@@ -16894,16 +16894,17 @@ void CGameSprite::sub_72FBF0()
 // checksum in field_9D10. That tail (0x72E759-0x72FB24) is still TODO here,
 // and the CGameSprite members at +0xAF8..+0xB28 are not declared yet, so no
 // tree code calls this function; the unit test pins the arithmetic.
-LONG ComputeSpriteUpdateChecksum(const DWORD *pValues) {
-  LONG nChecksum = 0;
-  DWORD dwWeight = 1;
+LONG ComputeSpriteUpdateChecksum(const DWORD* pValues)
+{
+    LONG nChecksum = 0;
+    DWORD dwWeight = 1;
 
-  for (INT i = 0; i < 9; i++) {
-    nChecksum += static_cast<LONG>(pValues[i] * dwWeight);
-    dwWeight += dwWeight;
-  }
+    for (INT i = 0; i < 9; i++) {
+        nChecksum += static_cast<LONG>(pValues[i] * dwWeight);
+        dwWeight += dwWeight;
+    }
 
-  return nChecksum;
+    return nChecksum;
 }
 // 0x72DE60
 BOOL CGameSprite::ProcessEffectList()
