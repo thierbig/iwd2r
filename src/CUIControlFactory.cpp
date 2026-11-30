@@ -4338,7 +4338,7 @@ void CUIControlButtonContractDialogChatMedium::OnLButtonUp(CPoint pt)
 
 // -----------------------------------------------------------------------------
 
-// 0x77A710
+// 0x77A800
 CUIControlButtonExpandDialogChatSmall::CUIControlButtonExpandDialogChatSmall(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
