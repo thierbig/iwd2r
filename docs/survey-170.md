@@ -9,9 +9,9 @@ made for this survey.
 | disposition | rows | bytes |
 |---|---:|---:|
 | **PORT** | **2** | **77** |
-| COVERED (already ported, compiler-generated, template/library instance) | 414 | 18,088 |
+| COVERED (already ported, compiler-generated, template/library instance) | 416 | 18,139 |
 | DROP (MP-only under ADR 0002) | 3 | 969 |
-| UNSURE (one world-map dtor pair, class identity) | 2 | 51 |
+| UNSURE | 0 | 0 |
 | **total** | **421** | **19,185** |
 
 The issue's row list was produced by marker/mention scanning, so it over-counts: a function already
@@ -195,8 +195,7 @@ Every row calls a **real class destructor carrying an exact `// 0xADDR` marker i
 
 ## DROP / ADR 0002 note
 
-No row in this slice is a removed-lobby row. The deleted-lobby scalar dtors in this address band (e.g. `CScreenMultiPlayer`'s `0x648E10`-type rows and the lobby-control destructors) are **not part of the 105**: they are already named in the docs (survey-159/PR bodies), so the issue's "no mention in docs" filter excludes them. The closest thing here is the connection-screen family: `CScreenConnection` itself and 18 `…Connection…` controls are multiplayer-flavoured, but they remain in the tree, are instantiated (screen by the engine, controls by the retained `GUICONN` factory branch) and their real dtors are marked — so under the survey rule they are **COVERED**, not DROP. If the maintainer would rather book multiplayer-only connection controls as DROP under ADR 0002, the candidates are:
-`0x602660, 0x6028A0, 0x602B60, 0x602EE0, 0x6030B0, 0x603450, 0x603820, 0x6039F0, 0x603C70, 0x604030, 0x604350, 0x6047B0, 0x604B20, 0x604D00, 0x604FB0, 0x605180, 0x6053B0, 0x605660` (plus `CScreenConnection` itself at `0x5FA8F0` if the whole screen counts). No port work changes either way — they are compiler artifacts of compiled classes.
+No row in this slice is a removed-lobby row. The deleted-lobby scalar dtors in this address band (e.g. `CScreenMultiPlayer`'s `0x648E10`-type rows and the lobby-control destructors) are **not part of the 105**: they are already named in the docs (survey-159/PR bodies), so the issue's "no mention in docs" filter excludes them. The closest thing here is the connection-screen family: `CScreenConnection` itself and 18 `…Connection…` controls are multiplayer-flavoured, but they remain in the tree, are instantiated (screen by the engine, controls by the retained `GUICONN` factory branch) and their real dtors are marked — so under the survey rule they are **COVERED**, not DROP. **Maintainer ruling (2026-11-30, #171 review): they stay COVERED** — ADR 0002's DROP is for code we removed from the tree, and `CScreenConnection` stays because single player uses it for new game and load; the 18 controls are its compiled controls, so no rebooking. Addresses, for the record: `0x602660, 0x6028A0, 0x602B60, 0x602EE0, 0x6030B0, 0x603450, 0x603820, 0x6039F0, 0x603C70, 0x604030, 0x604350, 0x6047B0, 0x604B20, 0x604D00, 0x604FB0, 0x605180, 0x6053B0, 0x605660` (plus `CScreenConnection` itself at `0x5FA8F0`). No port work changes either way — they are compiler artifacts of compiled classes.
 
 ## Survey corrections (Ghidra export-name quality)
 
@@ -360,9 +359,9 @@ more appear twice in the issue body (summary table and full table). Method:
 vtable-store scans for class attribution, the tree's `// 0xADDR` markers and class list,
 `compat/mfc_*`, and the `docs/wso/import-parked` metadata.
 
-**Counts:** **PORT 0** · **COVERED 103 rows / 3,721 B** · **UNSURE 2 rows / 51 B** ·
+**Counts:** **PORT 0** · **COVERED 105 rows / 3,772 B** · **UNSURE 0** ·
 **DROP 0**. 105 rows / 3,772 B total. Part C has 5 rows ≥64 B (the five named in the
-issue), all covered or unsure; the remaining 100 are 30-byte rows.
+issue), all covered; the remaining 100 are 30-byte rows.
 
 ## Pattern map (every address is in exactly one group)
 
@@ -374,7 +373,7 @@ issue), all covered or unsure; the remaining 100 are 30-byte rows.
 | **G4** | `std::vector`/fill instantiations of `CGameSpriteSpellListEntry` (16-byte element) | 3 | 152 | `0x728050`, `0x728090`, `0x6A0C40` | **COVERED** — the tree class uses `std::vector<CGameSpriteSpellListEntry>` and `m_List.push_back` (`src/CGameSpriteSpells.h:40`, `.cpp:23`); `0x6A0C40` is the 16-byte zero-fill copy in `CScreenWorldMap::StartWorldMap` (marker 0x69C2A0) |
 | **G5** | MFC `TString` copy-constructor/assign | 1 | 282 | `0x765FA0` | **COVERED** — `TString::Xran`/`TString::Detach` + grow/copy; the tree has `src/TString.h` and the ported `CGameSprite::CheckSpellUseful` (0x764880) is its only caller |
 | **G6** | compiler/SEH artifacts (local dtor, folded base-dtor stub) | 2 | 51 | `0x723AF0`, `0x769670` | **COVERED** — `0x723AF0` is the unwind-only local destructor (2 pointers + CString at +0x44); `0x769670` is a folded base dtor (`mov [this],0x85C244; ret`, the CSpawnPoint vtable) of the in-tree CSpawn family |
-| **G7** | unidentified world-map cluster dtor pair | 2 | 51 | `0x6A0A80`, `0x6A0C20` | **UNSURE** — see below |
+| **G7** | `CArray<CRect>` dtor pair of `CScreenWorldMap::m_aAreaRect` (maintainer identity) | 2 | 51 | `0x6A0A80`, `0x6A0C20` | **COVERED** — `CArray<CRect>::~CArray` + its scalar deleting dtor; see the resolved-row section below |
 
 ## G1 families (89 rows, all COVERED for the same reason)
 
@@ -406,19 +405,19 @@ issue), all covered or unsure; the remaining 100 are 30-byte rows.
 | 0x723AF0 | 44 | `FUN_00723af0` | compiler-generated local destructor (frees two pointers, `CString` at +0x44); only callers are unwind handlers | **COVERED** | compiler cleanup, no game body |
 | 0x769670 | 7 | `FUN_00769670` | folded base-class dtor stub: `mov [this], 0x85C244; ret` (0x85C244 = the CSpawnPoint vtable, stored by `CSpawnPoint::~` 0x76965A) | **COVERED** | compiler-generated base dtor of the in-tree CSpawn family |
 
-## UNSURE rows (2 rows / 51 B)
+## Previously-UNSURE rows, now resolved as COVERED (2 rows / 51 B)
 
-| address | B | evidence | why unsure |
+| address | B | evidence | resolution |
 |---|---|---|---|
-| 0x6A0A80 | 21 | complete dtor: stores vtable `0x85A884` into `[this]`, frees `[this+4]`; only caller is 0x6A0C20, otherwise unwind-only; `0x85A884` is also stored by `CScreenWorldMap::CScreenWorldMap` (0x69890D) and `CScreenWorldMap::~CScreenWorldMap` (0x6996C7) | sits in the CScreenWorldMap/CUIControl world-map cluster, but the class is not recovered; the tree's ported `~CScreenWorldMap` is 0x699650 and does not match this 21-byte body |
-| 0x6A0C20 | 30 | scalar-deleting dtor calling 0x6A0A80; referenced from `.rdata` at `0x85A888`, inside the same world-map vtable region (0x85A878–0x85A89C) | vtable owner/class not recovered; if it is an unported world-map screen class it would become a PORT (this pair would be the class dtor), but the available evidence does not decide between that and a compiler-generated variant of an already-modelled class |
+| 0x6A0A80 | 21 | complete dtor: stores vtable `0x85A884` into `[this]`, frees `[this+4]`; only caller is 0x6A0C20, otherwise unwind-only; `0x85A884` is also stored by `CScreenWorldMap::CScreenWorldMap` (0x69890D) and `CScreenWorldMap::~CScreenWorldMap` (0x6996C7) | **COVERED** — maintainer identity: `CArray<CRect>::~CArray`, the `m_aAreaRect` member at `src/CScreenWorldMap.h:104` (MFC `CArray` layout: vtable / `m_pData` / `m_nSize` / `m_nMaxSize` / `m_nGrowBy`), constructed by `CScreenWorldMap::CScreenWorldMap` at `this+0x100E`; `~CScreenWorldMap` (0x699650) inlines the same dtor at 0x6996C7. The tree models the member as `CArray<CRect>`; its implicit destructor emits this code. |
+| 0x6A0C20 | 30 | scalar-deleting dtor calling 0x6A0A80; referenced from `.rdata` at `0x85A888`, inside the same world-map vtable region (0x85A878–0x85A89C) | **COVERED** — the scalar deleting half of that same `CArray<CRect>` dtor (compiler-generated; the vtable owner is the array object at `CScreenWorldMap+0x100E`). |
 
 ## PORT verdict
 
-**No confirmed PORT rows.** The two UNSURE rows (0x6A0A80/0x6A0C20, 51 B) are the only
-possible PORT work and need the class identity resolved first (a `CScreenWorldMap`-family
-class not present in `src/`). Everything else in part C is compiler-, template- or
-already-ported-code covered.
+**No PORT rows.** The two rows previously held as UNSURE are the compiler-generated
+`CArray<CRect>` dtor pair of the `CScreenWorldMap::m_aAreaRect` member (maintainer
+identity, section above), so they are COVERED. Everything else in part C is compiler-,
+template- or already-ported-code covered.
 
 ## Corrections to earlier accounting / notes
 
@@ -609,19 +608,19 @@ Dispositions are complete; these are the rows where the *class/object name* is n
 
 ## Judgement calls, for the maintainer
 
-1. **Connection-screen controls (part B).** The 18 `CUIControlButtonConnection*` scalar dtors plus
-   `CScreenConnection`'s own are multiplayer-flavoured, but all remain in the tree, are instantiated
-   (the screen by the engine, the controls by the retained `GUICONN` factory branch) and their real
-   destructors are marked, so under the survey rule they are COVERED. If you'd rather book
-   multiplayer-only connection controls as DROP under ADR 0002, the addresses are listed in part B —
-   no port work changes either way (they are compiler artifacts of compiled classes).
-2. **`0x6A0A80` / `0x6A0C20` (part C, 21 B + 30 B) — the only UNSURE rows.** A dtor that stores
-   vtable `0x85A884` and frees `[this+4]`, plus its scalar dtor (referenced from `.rdata` at
-   `0x85A888` inside the world-map vtable region 0x85A878-0x85A89C). The class is not recovered; it
-   sits in the `CScreenWorldMap`/`CUIControl` world-map cluster, but the tree's ported
-   `~CScreenWorldMap` (0x699650) does not match this body. If it is an unported world-map class the
-   pair is the class dtor and would be a PORT; the available evidence does not decide. Needs the
-   class identity (Ghidra/owner) before a decision.
+1. **Connection-screen controls (part B) — ruling: COVERED.** The 18 `CUIControlButtonConnection*`
+   scalar dtors plus `CScreenConnection`'s own remain in the tree, are instantiated (the screen by
+   the engine, the controls by the retained `GUICONN` factory branch) and their real destructors are
+   marked. **Maintainer ruling (2026-11-30, #171 review): keep them COVERED** — ADR 0002's DROP is
+   for code we removed from the tree; `CScreenConnection` stays because single player uses it for
+   new game and load. The addresses are recorded in part B for the record; no port work changes.
+2. **`0x6A0A80` / `0x6A0C20` (part C, 21 B + 30 B) — resolved: COVERED.** Maintainer identity:
+   vtable `0x85A884` is MFC `CArray<CRect>`, the type of the `m_aAreaRect` member at
+   `src/CScreenWorldMap.h:104` (layout: vtable / `m_pData` / `m_nSize` / `m_nMaxSize` / `m_nGrowBy`).
+   The array is constructed by `CScreenWorldMap::CScreenWorldMap` at `CScreenWorldMap+0x100E`; the
+   21-byte body is `CArray<CRect>::~CArray` (stores the vtable, frees `m_pData`) and 0x6A0C20 is its
+   scalar deleting half. `~CScreenWorldMap` 0x699650 inlines the same dtor at 0x6996C7, and the
+   tree's `CArray<CRect>` member's implicit destructor emits the equivalent. COVERED, not PORT.
 3. **Park-entry retirement.** `docs/wso/import-parked/7A4F00.json` (`CNetwork::HasModems`) should be
    retired as DROP — its own note says it exists solely to feed DirectPlay's modem/serial setup,
    which ADR 0002 deletes. `import-parked/402940.json` goes with the `CResBinary::Demand` port (its
@@ -651,11 +650,11 @@ Dispositions are complete; these are the rows where the *class/object name* is n
    `0x728050`/`0x728090` are `std::vector<CGameSpriteSpellListEntry>` helpers (the tree member is a
    `std::vector`), and `0x765FA0` is an MSVC `TString` copy ctor for the ported
    `CGameSprite::CheckSpellUseful`.
-4. **Three marker typos to fix** (recorded as a follow-up; no behaviour change):
-   `CGameDoor::DebugDump`/`CGameContainer::DebugDump` (`0x47E040` → the real 0x4876E0 and its
-   neighbour), `CUIControlFactory.cpp:4341` (`0x77A710` → `0x77A800`), and
-   `CUIControlButtonWorldMapScroll`'s ctor+dtor both labelled `0x6A0310` where the exe dtor pair is
-   `0x6A0330`/`0x6A0350`.
+4. **Three marker typos — all fixed.** `CGameDoor::DebugDump` (`0x47E040` → 0x4876E0) and
+   `CGameContainer::DebugDump` landed in #172; `CUIControlFactory.cpp:4341` (`0x77A710` →
+   `0x77A800`) and `CUIControlButtonWorldMapScroll`'s dtor (`0x6A0310` → `0x6A0350`; the exe pair is
+   0x6A0330 scalar dtor / 0x6A0350 body) are corrected in this PR with evidence 77A800.md and
+   6A0350.md. No behaviour change.
 5. **`0x76C180` / `0x76C1B0`** (the `_SpawnReleasePointer` template instantiations) are missing from
    the issue's 421 list; they are documented in `src/CSpawn.cpp` and explain the COMDAT scalar-dtor
    rows 0x76C1E0/0x76C200.
