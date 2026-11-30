@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <cstring>
 #include <memory>
 #include <set>
 #include <string>
@@ -5240,4 +5241,277 @@ TEST_CASE("visual projectiles: the chain-lightning hop decodes to its carrier", 
     IcewindCProjectileChainLightning boltDirect(emptyTargets);
     CHECK(pBolt->m_speed == boltDirect.m_speed);
     delete pProjectile;
+}
+
+// The two AreaEffect halves that do not need a populated target list: with
+// m_bPreScan off the scan reports success and calls the folded empty Explode
+// slot whatever it found; with it on and nothing in range it reports failure
+// and does not call Explode. The target type is EA_ENEMY and both ranges 0,
+// so the start area's allied party and its neutral objects never enter the
+// lists.
+TEST_CASE("visual projectiles: the exploding AreaEffect fires and fails a pre-scan on an empty list", "[visualprojectile][data]")
+{
+    WORLD_OR_SKIP(world);
+    CGameArea* pArea = world.pArea;
+    const CPoint pos(world.pCharacter->GetPos().x + 60, world.pCharacter->GetPos().y);
+
+    class ProbeExploding : public CProjectileExploding {
+    public:
+        ProbeExploding()
+            : CProjectileExploding(CResRef("SPFIREBL"))
+        {
+        }
+        void Explode() override { nExplode++; }
+        int nExplode = 0;
+    };
+
+    CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+
+    ProbeExploding* pProjectile = new ProbeExploding();
+    LONG id = CGameObjectArray::INVALID_INDEX;
+    REQUIRE(pArray->Add(&id, pProjectile, INFINITE) == CGameObjectArray::SUCCESS);
+    pProjectile->m_id = id;
+    pProjectile->AddToArea(pArea, pos, 0, CGameObject::LIST_FRONT);
+    // The projectile's own m_pArea (CProjectile's field, the one the AI and
+    // AreaEffect read): CGameObject::AddToArea only sets the base class's.
+    pProjectile->m_pArea = pArea;
+    pArea->SortLists();
+    REQUIRE(id != CGameObjectArray::INVALID_INDEX);
+
+    pProjectile->m_targetType.Set(CAIObjectType::EA_ENEMY);
+    pProjectile->m_preCheckRange = 0;
+    pProjectile->m_strikeRange = 0;
+    pProjectile->m_bCheckNonSprites = 0;
+
+    pProjectile->m_bPreScan = 0;
+    CHECK(pProjectile->AreaEffect(FALSE) == TRUE);
+    CHECK(pProjectile->nExplode == 1);
+
+    pProjectile->m_bPreScan = 1;
+    CHECK(pProjectile->AreaEffect(TRUE) == FALSE);
+    CHECK(pProjectile->nExplode == 1);
+
+    pProjectile->RemoveFromArea();
+    CHECK(pArray->Delete(id, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE) == CGameObjectArray::SUCCESS);
+    delete pProjectile;
+    pArea->SortLists();
+}
+
+// The skull trap's linger: a scan hit re-arms m_lingerCountdown to
+// m_lingerPeriod without decrementing it in that tick, a miss leaves it at
+// zero, and the last strike removes the trap from the object array. The
+// weapon/flame linger above arms the same field but always decrements it at
+// the end of the tick.
+TEST_CASE("visual projectiles: the skull trap linger re-arms on a hit and removes itself on the last strike", "[visualprojectile][data]")
+{
+    WORLD_OR_SKIP(world);
+    CGameArea* pArea = world.pArea;
+    const CPoint pos(world.pCharacter->GetPos().x + 60, world.pCharacter->GetPos().y);
+    CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    pGame->m_nTimeStop = 0;
+    pGame->m_nTimeStopCaster = 0;
+
+    class ProbeSkullTrap : public CProjectileSkullTrap {
+    public:
+        ProbeSkullTrap()
+            : CProjectileSkullTrap(CResRef("SPFLMARR"), CResRef("SPFIREBL"), 96)
+        {
+        }
+        void Explode() override { }
+    };
+
+    auto Make = [&]() {
+        ProbeSkullTrap* pProjectile = new ProbeSkullTrap();
+        LONG id = CGameObjectArray::INVALID_INDEX;
+        REQUIRE(pArray->Add(&id, pProjectile, INFINITE) == CGameObjectArray::SUCCESS);
+        pProjectile->m_id = id;
+        pProjectile->AddToArea(pArea, pos, 0, CGameObject::LIST_FRONT);
+        pProjectile->m_pArea = pArea;
+        pArea->SortLists();
+        pProjectile->m_targetType.Set(CAIObjectType::EA_ENEMY);
+        pProjectile->m_preCheckRange = 0;
+        pProjectile->m_strikeRange = 0;
+        pProjectile->m_bCheckNonSprites = 0;
+        pProjectile->m_nState = 1;
+        pProjectile->m_lingerPeriod = 5;
+        pProjectile->m_lingerCountdown = 0;
+        return pProjectile;
+    };
+
+    // A hit (m_bPreScan off reports success) decrements the strikes and arms
+    // the period; the armed tick only decrements.
+    ProbeSkullTrap* pHit = Make();
+    pHit->m_bPreScan = 0;
+    pHit->m_strikesLeft = 2;
+    pHit->AIUpdate();
+    CHECK(pHit->m_strikesLeft == 1);
+    CHECK(pHit->m_lingerCountdown == 5);
+    pHit->AIUpdate();
+    CHECK(pHit->m_strikesLeft == 1);
+    CHECK(pHit->m_lingerCountdown == 4);
+
+    // A miss (pre-scan on, empty list) leaves both fields alone.
+    ProbeSkullTrap* pMiss = Make();
+    pMiss->m_bPreScan = 1;
+    pMiss->m_strikesLeft = 2;
+    pMiss->AIUpdate();
+    CHECK(pMiss->m_strikesLeft == 2);
+    CHECK(pMiss->m_lingerCountdown == 0);
+
+    // The last strike removes the trap (RemoveFromArea, Delete, the
+    // scalar-deleting dtor).
+    ProbeSkullTrap* pLast = Make();
+    pLast->m_bPreScan = 0;
+    pLast->m_strikesLeft = 1;
+    const LONG lastId = pLast->GetId();
+    REQUIRE(lastId != CGameObjectArray::INVALID_INDEX);
+    pLast->AIUpdate();
+    CHECK(!Alive(lastId));
+
+    // Clean up the two survivors: out of the area, out of the array, gone.
+    for (ProbeSkullTrap* pProjectile : { pHit, pMiss }) {
+        const LONG id = pProjectile->GetId();
+        pProjectile->RemoveFromArea();
+        CHECK(pArray->Delete(id, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE) == CGameObjectArray::SUCCESS);
+        delete pProjectile;
+    }
+    pArea->SortLists();
+}
+
+// The weapon/flame linger arms m_lingerPeriod and then decrements in the same
+// tick, with or without a hit; only a hit spends a strike. This is what
+// separates it from the skull trap above.
+TEST_CASE("visual projectiles: the weapon and flame linger re-arm and then decrement", "[visualprojectile][data]")
+{
+    WORLD_OR_SKIP(world);
+    CGameArea* pArea = world.pArea;
+    const CPoint pos(world.pCharacter->GetPos().x + 60, world.pCharacter->GetPos().y);
+    CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    pGame->m_nTimeStop = 0;
+    pGame->m_nTimeStopCaster = 0;
+
+    class ProbeWeapon : public CProjectileExplodingWeapon {
+    public:
+        void Explode() override { }
+    };
+
+    class ProbeFlame : public CProjectileExplodingFlame {
+    public:
+        void Explode() override { }
+    };
+
+    auto MakeWeapon = [&]() {
+        ProbeWeapon* pProjectile = new ProbeWeapon();
+        LONG id = CGameObjectArray::INVALID_INDEX;
+        REQUIRE(pArray->Add(&id, pProjectile, INFINITE) == CGameObjectArray::SUCCESS);
+        pProjectile->m_id = id;
+        pProjectile->AddToArea(pArea, pos, 0, CGameObject::LIST_FRONT);
+        pProjectile->m_pArea = pArea;
+        pArea->SortLists();
+        pProjectile->m_targetType.Set(CAIObjectType::EA_ENEMY);
+        pProjectile->m_preCheckRange = 0;
+        pProjectile->m_strikeRange = 0;
+        pProjectile->m_bCheckNonSprites = 0;
+        pProjectile->m_nState = 1;
+        pProjectile->m_lingerPeriod = 5;
+        pProjectile->m_lingerCountdown = 0;
+        return pProjectile;
+    };
+
+    auto MakeFlame = [&]() {
+        ProbeFlame* pProjectile = new ProbeFlame();
+        return pProjectile;
+    };
+
+    // A miss: the period is armed, then the tick decrements it; the strikes
+    // stay.
+    ProbeWeapon* pMiss = MakeWeapon();
+    pMiss->m_bPreScan = 1;
+    pMiss->m_strikesLeft = 3;
+    pMiss->AIUpdate();
+    CHECK(pMiss->m_strikesLeft == 3);
+    CHECK(pMiss->m_lingerCountdown == 4);
+
+    // A hit: same countdown, one strike spent.
+    ProbeWeapon* pHit = MakeWeapon();
+    pHit->m_bPreScan = 0;
+    pHit->m_strikesLeft = 3;
+    pHit->AIUpdate();
+    CHECK(pHit->m_strikesLeft == 2);
+    CHECK(pHit->m_lingerCountdown == 4);
+
+    // The flame uses the same linger tail.
+    ProbeFlame* pFlame = MakeFlame();
+    LONG flameId = CGameObjectArray::INVALID_INDEX;
+    REQUIRE(pArray->Add(&flameId, pFlame, INFINITE) == CGameObjectArray::SUCCESS);
+    pFlame->m_id = flameId;
+    pFlame->AddToArea(pArea, pos, 0, CGameObject::LIST_FRONT);
+    pFlame->m_pArea = pArea;
+    pArea->SortLists();
+    pFlame->m_targetType.Set(CAIObjectType::EA_ENEMY);
+    pFlame->m_preCheckRange = 0;
+    pFlame->m_strikeRange = 0;
+    pFlame->m_bCheckNonSprites = 0;
+    pFlame->m_nState = 1;
+    pFlame->m_lingerPeriod = 5;
+    pFlame->m_lingerCountdown = 0;
+    pFlame->m_bPreScan = 1;
+    pFlame->m_strikesLeft = 3;
+    pFlame->AIUpdate();
+    CHECK(pFlame->m_strikesLeft == 3);
+    CHECK(pFlame->m_lingerCountdown == 4);
+
+    for (auto* pProjectile : { static_cast<CProjectileExploding*>(pMiss),
+             static_cast<CProjectileExploding*>(pHit),
+             static_cast<CProjectileExploding*>(pFlame) }) {
+        const LONG id = pProjectile->GetId();
+        pProjectile->RemoveFromArea();
+        CHECK(pArray->Delete(id, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE) == CGameObjectArray::SUCCESS);
+        delete pProjectile;
+    }
+    pArea->SortLists();
+}
+
+// The exe slots of the ported virtuals: slot 0x000C for each AIUpdate
+// override and slot 0x0088 for Explode (the folded empty body on the
+// exploding intermediate, overridden by each leaf). The offsets are the
+// exe's (MSVC) numbering, as the /* 000C */ / /* 0088 */ header comments
+// spell them; the Itanium ABI the tests build with needs the same mapping
+// as tests/test_effects_iwd.cpp's MsvcSlot.
+namespace {
+
+#if !defined(_MSC_VER)
+template <typename MemberFunction>
+std::ptrdiff_t VtableSlot(MemberFunction fn)
+{
+    static_assert(sizeof(MemberFunction) == 2 * sizeof(std::ptrdiff_t),
+        "unexpected pointer-to-member-function representation");
+    std::ptrdiff_t representation[2];
+    std::memcpy(representation, &fn, sizeof(fn));
+    return representation[0] - 1;
+}
+
+std::ptrdiff_t MsvcSlot(std::ptrdiff_t abiOffset)
+{
+    return 4 * (abiOffset / static_cast<std::ptrdiff_t>(sizeof(void*)) - 1);
+}
+#endif
+
+} // namespace
+
+TEST_CASE("visual projectiles: the exploding family overrides the exe's AIUpdate 0x0C and Explode 0x88 slots", "[visualprojectile][vtable]")
+{
+#if defined(_MSC_VER)
+    SKIP("[iwd2r-skip] the MSVC pointer-to-member representation carries no vtable offset");
+#else
+    REQUIRE(MsvcSlot(VtableSlot(&CProjectileExplodingWeapon::AIUpdate)) == 0x0C);
+    REQUIRE(MsvcSlot(VtableSlot(&CProjectileExplodingFlame::AIUpdate)) == 0x0C);
+    REQUIRE(MsvcSlot(VtableSlot(&CProjectileSkullTrap::AIUpdate)) == 0x0C);
+    REQUIRE(MsvcSlot(VtableSlot(&CProjectileExploding::Explode)) == 0x88);
+    REQUIRE(MsvcSlot(VtableSlot(&CProjectileExplodingWeapon::Explode)) == 0x88);
+    REQUIRE(MsvcSlot(VtableSlot(&CProjectileExplodingFlame::Explode)) == 0x88);
+    REQUIRE(MsvcSlot(VtableSlot(&CProjectileSkullTrap::Explode)) == 0x88);
+#endif
 }
