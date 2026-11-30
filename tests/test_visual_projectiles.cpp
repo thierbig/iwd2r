@@ -5318,7 +5318,7 @@ TEST_CASE("visual projectiles: the skull trap linger re-arms on a hit and remove
             : CProjectileSkullTrap(CResRef("SPFLMARR"), CResRef("SPFIREBL"), 96)
         {
         }
-        void Explode() override {}
+        void Explode() override { }
     };
 
     auto Make = [&]() {
@@ -5394,12 +5394,12 @@ TEST_CASE("visual projectiles: the weapon and flame linger re-arm and then decre
 
     class ProbeWeapon : public CProjectileExplodingWeapon {
     public:
-        void Explode() override {}
+        void Explode() override { }
     };
 
     class ProbeFlame : public CProjectileExplodingFlame {
     public:
-        void Explode() override {}
+        void Explode() override { }
     };
 
     auto MakeWeapon = [&]() {
