@@ -999,7 +999,7 @@ void CProjectileExplodingWeapon::AIUpdate()
                     CGameObjectArray::THREAD_ASYNCH,
                     NULL,
                     INFINITE);
-                if (rc == FALSE) {
+                if (rc == CGameObjectArray::SUCCESS) {
                     delete this;
                 }
 
@@ -1047,8 +1047,12 @@ void CProjectileExplodingFlame::AIUpdate()
                 }
 
                 if (m_pArea != pTarget->m_pArea) {
+                    // The exe loads the id (0x52EDA5) before the RemoveSelf
+                    // virtual (0x52EDAA), because RemoveSelf can delete this.
+                    LONG nTargetId = m_targetId;
+
                     RemoveSelf();
-                    pGame->GetObjectArray()->ReleaseShare(m_targetId,
+                    pGame->GetObjectArray()->ReleaseShare(nTargetId,
                         CGameObjectArray::THREAD_ASYNCH,
                         INFINITE);
                     return;
@@ -1119,7 +1123,7 @@ void CProjectileExplodingFlame::AIUpdate()
                     CGameObjectArray::THREAD_ASYNCH,
                     NULL,
                     INFINITE);
-                if (rc == FALSE) {
+                if (rc == CGameObjectArray::SUCCESS) {
                     delete this;
                 }
 
@@ -1186,7 +1190,7 @@ void CProjectileSkullTrap::AIUpdate()
                 CGameObjectArray::THREAD_ASYNCH,
                 NULL,
                 INFINITE);
-            if (rc == FALSE) {
+            if (rc == CGameObjectArray::SUCCESS) {
                 delete this;
             }
 
