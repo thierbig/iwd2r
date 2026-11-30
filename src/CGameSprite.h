@@ -24,7 +24,7 @@
 // 0x4E7000: the weighted checksum the unported ProcessEffectList tail
 // (0x72E759-0x72FB24) takes over nine DWORDs before deciding to queue the
 // sprite-update message. pValues points at the first of the nine values (the
-// exe's caller passes the block base, whose first DWORD is skipped).
+// exe's caller passes CGameSprite+0xAFC, whose first DWORD is skipped).
 LONG ComputeSpriteUpdateChecksum(const DWORD* pValues);
 
 // SEQUENCE.IDS

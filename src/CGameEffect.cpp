@@ -16891,6 +16891,12 @@ CGameEffect* CGameEffectFamiliarBlock::Copy()
     return copy;
 }
 
+// 0x499370
+void CGameEffectFamiliarBlock::OnLoad(CGameSprite* pSprite)
+{
+    ApplyEffect(pSprite);
+}
+
 // 0x4B9E70
 BOOL CGameEffectFamiliarBlock::ApplyEffect(CGameSprite* pSprite)
 {
