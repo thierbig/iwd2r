@@ -1743,6 +1743,7 @@ public:
     CGameEffectFamiliarBlock(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
     BOOL ApplyEffect(CGameSprite* pSprite) override;
+    void OnLoad(CGameSprite* pSprite) override;
 };
 
 class CGameEffectBounceProjectile : public CGameEffect {

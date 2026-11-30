@@ -1268,3 +1268,22 @@ TEST_CASE("dominate (263) removal clears the list entry of the dominated sprite"
     delete pEffect;
     delete pSprite;
 }
+
+TEST_CASE("familiar block (196) OnLoad applies the effect", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    CGameEffect* pEffect = Make(CGAMEEFFECT_FAMILIARBLOCK, 0, 0, 0);
+    REQUIRE(dynamic_cast<CGameEffectFamiliarBlock*>(pEffect) != NULL);
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    pGame->field_4204 = 0;
+
+    pEffect->OnLoad(pSprite);
+
+    CHECK(pGame->field_4204 == pSprite->Animate());
+    CHECK(pEffect->m_done == !pSprite->Animate());
+
+    delete pEffect;
+    delete pSprite;
+}
