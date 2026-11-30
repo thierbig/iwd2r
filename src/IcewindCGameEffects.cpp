@@ -890,6 +890,97 @@ void IcewindCGameEffectSummon::sub_49DB60(int a1)
     field_190 = a1;
 }
 
+// 0x55F6D0
+// The exe vtable's slot-0 scalar deleting destructor; the out-of-line body
+// 0x55F6F0 it calls only resets the vtable to CGameEffect's (0x848848) and
+// destroys the CSound at +0x124. Our empty body leaves that to the member
+// and base-class destructors, which run in the same order.
+IcewindCGameEffectSummon::~IcewindCGameEffectSummon()
+{
+}
+
+// 0x49FC40
+// The exe's ICF-folded "return TRUE" stub: the class overrides CGameEffect's
+// slot-7 UsesDice so the effect is treated as using dice. The same six bytes
+// serve dozens of other classes (and CBaldurChitin accessors), hence the
+// shared marker address.
+BOOL IcewindCGameEffectSummon::UsesDice()
+{
+    return TRUE;
+}
+
+// 0x55F710
+// The caster is resolved once and remembered; m_numDice d m_diceSize + 1 each
+// is added to m_effectAmount for the summon count. Each summon that passes the
+// registry limit check spawns from m_res, optionally carrying a timed Unsummon
+// bounded by m_duration; the visual mode and the closing vfx both key off
+// m_dwFlags.
+//
+// Imported from the WSO fork in i071 (b2619ee5) and verified against the exe
+// there; restored here from that commit. The fork's m_pSprite spelling is the
+// in-tree field_18C (the 0x18C member store is the caster cache).
+BOOL IcewindCGameEffectSummon::ApplyEffect(CGameSprite* pSprite)
+{
+    ResolveSourceSprite();
+
+    if (field_18C == NULL) {
+        field_18C = pSprite;
+    }
+
+    int total = m_effectAmount;
+    for (DWORD i = 0; i < m_numDice; ++i) {
+        total += (m_diceSize == 0 ? 0 : rand() % static_cast<int>(m_diceSize)) + 1;
+    }
+
+    CGameSprite* pCaster = field_18C;
+    for (int i = 0; i < total; ++i) {
+        // re-lint: disable RE004 (address-derived in this tree: Icewind586B70::sub_586CA0 has no recovered name)
+        if (!Icewind586B70::Instance()->sub_586CA0(pCaster)) {
+            pCaster->FeedBack(CGameSprite::FEEDBACK_TOOMANYSUMMONED, 0, 0, 0, -1, 0, 0);
+            break;
+        }
+
+        CString resRef = m_res.GetResRefStr();
+        CGameSprite* pSpawned = SpawnFromResRef(resRef, &m_target);
+
+        // The exe gates the rider with three compares against the duration
+        // type constants (0, 3, 0x1000) and then repeats a != 1 test the
+        // in-set check already excludes.
+        if (pSpawned != NULL
+            && (m_durationType == 0 || m_durationType == 3 || m_durationType == 0x1000)) {
+            DWORD now = g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime;
+            CGameEffect* pUnsummon = IcewindMisc::CreateEffectSkillUnsummon(pSpawned,
+                (m_duration - now) / 15,
+                0);
+            pUnsummon->m_casterLevel = m_casterLevel;
+            pSpawned->AddEffect(pUnsummon, CGameAIBase::EFFECT_LIST_TIMED, TRUE, TRUE);
+        }
+
+        AddSummonVisualHit(pSpawned, (m_dwFlags != 0) ? 0x15 : 0);
+    }
+
+    int vfxId;
+    switch (m_dwFlags) {
+    case 1: vfxId = 0x120; break;
+    case 2: vfxId = 0x121; break;
+    case 3: vfxId = 0x122; break;
+    case 4: vfxId = 0x123; break;
+    case 5: vfxId = 0x124; break;
+    case 6: vfxId = 0x168; break;
+    case 0:
+    case 7: vfxId = 0; break;
+    default:
+        UTIL_ASSERT(FALSE);
+        vfxId = 0;
+        break;
+    }
+    PlayGroupVFX(vfxId);
+
+    m_done = TRUE;
+
+    return TRUE;
+}
+
 // 0x560140
 void IcewindCGameEffectSummon::ResolveSourceSprite()
 {
@@ -1475,6 +1566,12 @@ CGameEffect* IcewindCGameEffectDominate::Copy()
     delete effect;
     copy->CopyFromBase(this);
     return copy;
+}
+
+// 0x564580
+void IcewindCGameEffectDominate::OnRemove(CGameSprite* pSprite)
+{
+    Icewind586B70::Instance()->Remove(pSprite);
 }
 
 // 0x5645A0
