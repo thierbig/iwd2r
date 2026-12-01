@@ -580,6 +580,166 @@ TEST_CASE("ai: the sprite weapon triggers answer from the equipped weapon's abil
     equipment.m_items[nSlot] = NULL;
 }
 
+TEST_CASE("ai: the target-dependent sprite triggers answer FALSE without a target", "[ai][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+
+    CAIObjectType noTarget(0, 0, 0, 0, 0, 0, 0, 0, CGameObjectArray::INVALID_INDEX, 0, 0);
+    CAITrigger inRange(0x4063, noTarget, 0);
+    CAITrigger facing(0x40F3, noTarget, 0);
+    CAITrigger internal(0x40A0, noTarget, 0);
+    CAITrigger internalGT(0x40A1, noTarget, 0);
+    CAITrigger internalLT(0x40A2, noTarget, 0);
+    CAITrigger school(0x40A3, noTarget, 0);
+    CAITrigger weaponRanged(0x40A4, noTarget, 0);
+    CAITrigger modal(0x40B1, noTarget, 0);
+    CAITrigger spellValid(0x40F2, noTarget, 0);
+
+    CHECK(pSprite->EvaluateStatusTrigger(inRange) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(facing) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(internal) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(internalGT) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(internalLT) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(school) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(weaponRanged) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(modal) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(spellValid) == FALSE);
+}
+
+TEST_CASE("ai: the facing and six-arm target triggers answer from the target sprite", "[ai][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    CGameSprite* pTarget = MakeSprite();
+    pSprite->m_pos = CPoint(400, 300);
+    pTarget->m_pos = CPoint(480, 300);
+
+    CAIObjectType targetType(0, 0, 0, 0, 0, 0, 0, 0, pTarget->m_id, 0, 0);
+    CAITrigger facing(0x40F3, targetType, 0);
+
+    // ISFACINGOBJECT: the sprite's own direction against GetDirection on the
+    // target's position.
+    pSprite->m_nDirection = pSprite->GetDirection(pTarget->GetPos());
+    CHECK(pSprite->EvaluateStatusTrigger(facing) == TRUE);
+    pSprite->m_nDirection = static_cast<SHORT>((pSprite->m_nDirection + 3) & 0xF);
+    CHECK(pSprite->EvaluateStatusTrigger(facing) == FALSE);
+
+    // INTERNAL/GT/LT: the five WORD counters at m_baseStats.field_295 + 3;
+    // the exe zero-extends a counter and compares it signed against
+    // m_specific2 (GT = counter > specific2, LT = counter < specific2).
+    SHORT* pCounters = reinterpret_cast<SHORT*>(pTarget->m_baseStats.field_295 + 3);
+    pCounters[0] = 7;
+    pCounters[1] = 5;
+
+    CAITrigger internalEq(0x40A0, targetType, 0);
+    internalEq.m_specific2 = 7;
+    CHECK(pSprite->EvaluateStatusTrigger(internalEq) == TRUE);
+    internalEq.m_specific2 = 6;
+    CHECK(pSprite->EvaluateStatusTrigger(internalEq) == FALSE);
+
+    CAITrigger internalGT(0x40A1, targetType, 0);
+    internalGT.m_specific2 = 4;
+    CHECK(pSprite->EvaluateStatusTrigger(internalGT) == TRUE);
+    internalGT.m_specific2 = 7;
+    CHECK(pSprite->EvaluateStatusTrigger(internalGT) == FALSE);
+
+    CAITrigger internalLT(0x40A2, targetType, 0);
+    internalLT.m_specific2 = 9;
+    CHECK(pSprite->EvaluateStatusTrigger(internalLT) == TRUE);
+    internalLT.m_specific2 = 7;
+    CHECK(pSprite->EvaluateStatusTrigger(internalLT) == FALSE);
+
+    // Index outside the five counters answers FALSE even with a target.
+    CAITrigger internalOut(0x40A0, targetType, 5);
+    internalOut.m_specific2 = 7;
+    CHECK(pSprite->EvaluateStatusTrigger(internalOut) == FALSE);
+    internalOut.m_specificID = -1;
+    CHECK(pSprite->EvaluateStatusTrigger(internalOut) == FALSE);
+
+    // SCHOOL: (target->m_baseStats.m_specialization & 0x7FC0) == specificID.
+    pTarget->m_baseStats.m_specialization = 0x4040;
+    CAITrigger school(0x40A3, targetType, 0x4040);
+    CHECK(pSprite->EvaluateStatusTrigger(school) == TRUE);
+    school.m_specificID = 0x4000;
+    CHECK(pSprite->EvaluateStatusTrigger(school) == FALSE);
+
+    // MODALSTATE: the target's m_nModalState byte.
+    pTarget->m_nModalState = 3;
+    CAITrigger modal(0x40B1, targetType, 3);
+    CHECK(pSprite->EvaluateStatusTrigger(modal) == TRUE);
+    modal.m_specificID = 4;
+    CHECK(pSprite->EvaluateStatusTrigger(modal) == FALSE);
+
+    // ISWEAPONRANGED: the target's item at the sprite's selected-weapon slot,
+    // looked up by the target's selected-weapon ability; ability type 2 or 4.
+    BYTE nSlot = CGameSpriteEquipment::SLOT_MISC;
+    while (nSlot < CGameSpriteEquipment::NUM_SLOT
+        && pTarget->m_equipment.m_items[nSlot] != NULL) {
+        nSlot++;
+    }
+    REQUIRE(nSlot < CGameSpriteEquipment::NUM_SLOT);
+    pSprite->m_equipment.m_selectedWeapon = nSlot;
+    pTarget->m_equipment.m_selectedWeaponAbility = 0;
+    CAITrigger weaponRanged(0x40A4, targetType, 0);
+
+    pTarget->m_equipment.m_items[nSlot] = new CItem(CResRef("00BOWS01"), 0, 0, 0, 0, 0);
+    CHECK(pSprite->EvaluateStatusTrigger(weaponRanged) == TRUE);
+    delete pTarget->m_equipment.m_items[nSlot];
+    pTarget->m_equipment.m_items[nSlot] = new CItem(CResRef("00AX1H01"), 0, 0, 0, 0, 0);
+    CHECK(pSprite->EvaluateStatusTrigger(weaponRanged) == FALSE);
+    delete pTarget->m_equipment.m_items[nSlot];
+    pTarget->m_equipment.m_items[nSlot] = NULL;
+    CHECK(pSprite->EvaluateStatusTrigger(weaponRanged) == FALSE);
+}
+
+TEST_CASE("ai: InWeaponRange answers from the equipped weapon and target distance", "[ai][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    CGameSprite* pTarget = MakeSprite();
+
+    auto* areaStorage = static_cast<unsigned char*>(::operator new(sizeof(CGameArea)));
+    std::memset(areaStorage, 0, sizeof(CGameArea));
+    CGameArea* pArea = reinterpret_cast<CGameArea*>(areaStorage);
+    pSprite->m_pArea = pArea;
+    pTarget->m_pArea = pArea;
+
+    pSprite->m_pos = CPoint(400, 300);
+    pTarget->m_pos = pSprite->m_pos;
+
+    BYTE nSlot = CGameSpriteEquipment::SLOT_MISC;
+    while (nSlot < CGameSpriteEquipment::NUM_SLOT
+        && pSprite->m_equipment.m_items[nSlot] != NULL) {
+        nSlot++;
+    }
+    REQUIRE(nSlot < CGameSpriteEquipment::NUM_SLOT);
+    pSprite->m_equipment.m_selectedWeapon = nSlot;
+    pSprite->m_equipment.m_selectedWeaponAbility = 0;
+
+    CAIObjectType targetType(0, 0, 0, 0, 0, 0, 0, 0, pTarget->m_id, 0, 0);
+    CAITrigger inRange(0x4063, targetType, 0);
+
+    // No selected weapon: FALSE.
+    pSprite->m_equipment.m_items[nSlot] = NULL;
+    CHECK(pSprite->EvaluateStatusTrigger(inRange) == FALSE);
+
+    // A melee weapon is in range of a target on the same point (the area's
+    // CheckLOS returns TRUE at once when start == goal).
+    pSprite->m_equipment.m_items[nSlot] = new CItem(CResRef("00AX1H01"), 0, 0, 0, 0, 0);
+    CHECK(pSprite->EvaluateStatusTrigger(inRange) == TRUE);
+
+    // The same weapon is out of range of a target a thousand squares away;
+    // the distance gate answers FALSE before the line-of-sight check.
+    pTarget->m_pos = CPoint(pSprite->m_pos.x + 1000 * CPathSearch::GRID_SQUARE_SIZEX, pSprite->m_pos.y);
+    CHECK(pSprite->EvaluateStatusTrigger(inRange) == FALSE);
+
+    delete pSprite->m_equipment.m_items[nSlot];
+    pSprite->m_equipment.m_items[nSlot] = NULL;
+    pSprite->m_pArea = NULL;
+    pTarget->m_pArea = NULL;
+}
+
 TEST_CASE("ai: Dead and IsActive answer for a live sprite", "[ai][data]")
 {
     REQUIRE_ENGINE();

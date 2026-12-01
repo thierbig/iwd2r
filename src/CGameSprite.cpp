@@ -17510,30 +17510,200 @@ BOOL CGameSprite::EvaluateStatusTrigger(const CAITrigger& trigger)
         }
         break;
     }
-    case 0x4063: // InWeaponRange
-        // TODO: Incomplete (0x732237-0x732661): the weapon's range against
-        // the target from CGameAIBase_GetTargetShareAIType.
-        bResult = FALSE;
+    case 0x4063: { // InWeaponRange
+        // 0x732237-0x732661: the selected weapon's ability against the
+        // trigger's target. The item prelude is the same as
+        // HaveUsableWeaponEquipped (null item, null ability, the
+        // launcher/unusable kind 4 and spent charges answer FALSE, releasing
+        // the item first); the target is a sprite share from the decoded
+        // trigger cause. A ranged ability (low type byte 2) takes the
+        // launcher's range through GetLauncher + GetAbility(0); a melee one
+        // uses CountSquares. The reach is max(ability range, launcher range)
+        // + 1 plus half the two personal spaces, and the arm answers FALSE
+        // when reach^2 is below the squared distance; otherwise the target
+        // must be orderable and the area's line of sight must hold from the
+        // target to the sprite (the exe passes target, own position - the
+        // order CheckLOS's explored/visible tests read). ReleaseShare and
+        // CItem::Release run on every path that took the share/item. The
+        // decompile reuses one variable for the launcher ability and the
+        // result; separate pointers are used here.
+        CItem* pItem = m_equipment.m_items[m_equipment.m_selectedWeapon];
+        if (pItem != NULL) {
+            pItem->Demand();
+
+            ITEM_ABILITY* pAbility = pItem->GetAbility(m_equipment.m_selectedWeaponAbility);
+            if (pAbility == NULL
+                || static_cast<BYTE>(pAbility->type) == 4
+                || (pAbility->usageFlags == 3
+                    && pItem->GetUsageCount(m_equipment.m_selectedWeaponAbility) == 0
+                    && pAbility->maxUsageCount != 0)) {
+                pItem->Release();
+                break;
+            }
+
+            triggerCopy.m_triggerCause.Decode(this);
+            CGameSprite* pTarget = static_cast<CGameSprite*>(GetTargetShareAIType(triggerCopy.m_triggerCause, CGameObject::TYPE_SPRITE));
+            if (pTarget == NULL) {
+                pItem->Release();
+                break;
+            }
+
+            const CPoint& ptTarget = pTarget->GetPos();
+            const CPoint& ptSelf = GetPos();
+            CPoint ptTargetGrid(ptTarget.x / CPathSearch::GRID_SQUARE_SIZEX,
+                ptTarget.y / CPathSearch::GRID_SQUARE_SIZEY);
+            CPoint ptSelfGrid(ptSelf.x / CPathSearch::GRID_SQUARE_SIZEX,
+                ptSelf.y / CPathSearch::GRID_SQUARE_SIZEY);
+
+            LONG nDistance;
+            LONG nReach;
+            if (static_cast<BYTE>(pAbility->type) == 2) {
+                LONG dx = ptSelfGrid.x - ptTargetGrid.x;
+                LONG dy = ptSelfGrid.y - ptTargetGrid.y;
+                nDistance = dx * dx + dy * dy;
+
+                SHORT nLauncherSlot;
+                CItem* pLauncher = GetLauncher(pAbility, nLauncherSlot);
+                ITEM_ABILITY* pLauncherAbility = NULL;
+                if (pLauncher != NULL) {
+                    pLauncher->Demand();
+                    pLauncherAbility = pLauncher->GetAbility(0);
+                }
+
+                nReach = static_cast<LONG>(pAbility->range) + 1;
+                if (pLauncherAbility != NULL) {
+                    nReach = max(nReach, static_cast<LONG>(pLauncherAbility->range) + 1);
+                }
+
+                if (pLauncher != NULL) {
+                    pLauncher->Release();
+                }
+            } else {
+                nDistance = CAIUtil::CountSquares(ptSelfGrid, ptTargetGrid);
+                nDistance *= nDistance;
+                nReach = static_cast<LONG>(pAbility->range) + 1;
+            }
+
+            BYTE nSelfSpace = m_animation.GetPersonalSpace();
+            BYTE nTargetSpace = pTarget->m_animation.GetPersonalSpace();
+            BYTE nPersonal = static_cast<BYTE>(
+                ((static_cast<INT>(nTargetSpace) - 1) >> 1)
+                + ((static_cast<INT>(nSelfSpace) - 1) >> 1)
+                - 1);
+            LONG nAdjustedReach = static_cast<LONG>(static_cast<SHORT>(nReach)) + static_cast<LONG>(nPersonal);
+
+            BOOL bInRange = FALSE;
+            if (nDistance <= nAdjustedReach * nAdjustedReach) {
+                BOOLEAN bOrderable = pTarget->Orderable(FALSE);
+                // NOTE: The exe calls CheckLOS with the target as the start
+                // and the sprite as the goal (0x732603-0x73261D); its
+                // explored/visible checks are order-sensitive and read the
+                // target's explored tile and the sprite's visible one.
+                bInRange = m_pArea->CheckLOS(ptTarget, ptSelf, m_visibleTerrainTable, bOrderable);
+            }
+
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pTarget->GetId(),
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+            pItem->Release();
+            bResult = bInRange;
+        }
         break;
+    }
     case 0x40F3: // IsFacingObject
-        // TODO: Incomplete (0x732662-0x7326B1): the target from
-        // CGameAIBase_GetTargetShareAIType.
-        bResult = FALSE;
+        // 0x732662-0x7326B1: the sprite's own direction (0x5380) against
+        // GetDirection on the decoded target's position. GetTargetShareAIType
+        // hands the share to the sprite's target slot (SetTargetObject); the
+        // exe does not release it in this arm, so neither does the port (only
+        // InWeaponRange owns and releases its share).
+        triggerCopy.m_triggerCause.Decode(this);
+        {
+            CGameSprite* pTarget = static_cast<CGameSprite*>(GetTargetShareAIType(triggerCopy.m_triggerCause, CGameObject::TYPE_SPRITE));
+            if (pTarget != NULL) {
+                bResult = m_nDirection == GetDirection(pTarget->GetPos());
+            }
+        }
         break;
     case 0x40A0: // Internal
     case 0x40A1: // InternalGT
     case 0x40A2: // InternalLT
     case 0x40A3: // School
     case 0x40A4: // IsWeaponRanged
-    case 0x40B1: // ModalState
-        // TODO: Incomplete (0x7329D8-0x732C3F): the target from
-        // CGameAIBase_GetTargetShareAIType and its members.
-        bResult = FALSE;
+    case 0x40B1: { // ModalState
+        // 0x7329D8-0x732C3F: six contiguous arms over the decoded target
+        // share. Internal/GT/LT read the five WORD counters at
+        // m_baseStats.field_295 + 3 (the same spelling ExecuteAction's
+        // SetInternal/IncrementInternal use); the exe zero-extends the WORD
+        // and compares it signed against m_specific2, with GT = counter >
+        // specific2 and LT = counter < specific2. School masks the target's
+        // specialization with 0x7FC0. IsWeaponRanged looks the target's item
+        // at the sprite's selected-weapon slot up by the target's
+        // selectedWeaponAbility and takes the ability's low type byte 2 or 4.
+        // ModalState compares the target's modal-state byte. As in the exe,
+        // only the Internal/GT/LT arms check the target's object type, and
+        // the share stays with the sprite's target slot (no ReleaseShare).
+        triggerCopy.m_triggerCause.Decode(this);
+        CGameSprite* pTarget = static_cast<CGameSprite*>(GetTargetShareAIType(triggerCopy.m_triggerCause, CGameObject::TYPE_SPRITE));
+        if (pTarget != NULL) {
+            switch (triggerCopy.m_triggerID) {
+            case 0x40A0: // Internal
+            case 0x40A1: // InternalGT
+            case 0x40A2: { // InternalLT
+                LONG nIndex = triggerCopy.m_specificID;
+                if (pTarget->GetObjectType() == CGameObject::TYPE_SPRITE
+                    && nIndex >= 0 && nIndex < 5) {
+                    SHORT* pCounters = reinterpret_cast<SHORT*>(pTarget->m_baseStats.field_295 + 3);
+                    LONG nCounter = static_cast<LONG>(static_cast<WORD>(pCounters[nIndex]));
+                    if (triggerCopy.m_triggerID == 0x40A0) {
+                        bResult = nCounter == triggerCopy.m_specific2;
+                    } else if (triggerCopy.m_triggerID == 0x40A1) {
+                        bResult = nCounter > triggerCopy.m_specific2;
+                    } else {
+                        bResult = nCounter < triggerCopy.m_specific2;
+                    }
+                }
+                break;
+            }
+            case 0x40A3: // School
+                bResult = (pTarget->m_baseStats.m_specialization & 0x7FC0)
+                    == static_cast<DWORD>(triggerCopy.m_specificID);
+                break;
+            case 0x40A4: { // IsWeaponRanged
+                CItem* pItem = pTarget->m_equipment.m_items[m_equipment.m_selectedWeapon];
+                if (pItem != NULL) {
+                    pItem->Demand();
+                    ITEM_ABILITY* pAbility = pItem->GetAbility(pTarget->m_equipment.m_selectedWeaponAbility);
+                    pItem->Release();
+                    if (pAbility != NULL) {
+                        BYTE nType = static_cast<BYTE>(pAbility->type);
+                        bResult = nType == 2 || nType == 4;
+                    }
+                }
+                break;
+            }
+            case 0x40B1: // ModalState
+                bResult = static_cast<LONG>(pTarget->m_nModalState) == triggerCopy.m_specificID;
+                break;
+            }
+        }
         break;
+    }
     case 0x40F2: // IsSpellTargetValid
-        // TODO: Incomplete (0x732C40-0x732CA1): CGameSprite_CanTarget and
-        // CGameSprite_IsSpellTargetValid on the target.
-        bResult = FALSE;
+        // 0x732C40-0x732CA1: the decoded target sprite must pass
+        // CheckSpellTarget(target, m_flags) (the export's
+        // CGameSprite_CanTarget 0x764810) and then CheckSpellUseful(target,
+        // specificID, m_flags) (the export's CGameSprite_IsSpellTargetValid
+        // 0x764880). The share stays with the sprite's target slot (the exe
+        // does not release it in this arm).
+        triggerCopy.m_triggerCause.Decode(this);
+        {
+            CGameSprite* pTarget = static_cast<CGameSprite*>(GetTargetShareAIType(triggerCopy.m_triggerCause, CGameObject::TYPE_SPRITE));
+            if (pTarget != NULL
+                && CheckSpellTarget(pTarget, static_cast<DWORD>(triggerCopy.m_flags))
+                && CheckSpellUseful(pTarget, triggerCopy.m_specificID, static_cast<DWORD>(triggerCopy.m_flags))) {
+                bResult = TRUE;
+            }
+        }
         break;
     case 0x40F8: { // OutOfAmmo
         // 0x732CA2-0x732E62: the same selected-weapon prelude as the
