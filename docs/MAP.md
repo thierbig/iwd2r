@@ -1,13 +1,13 @@
 # Subsystem map
 
-Generated from commit `263bd428b` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
+Generated from commit `225c6d309` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
 
-Totals: 570 files, 418183 lines, 16 `TODO: Incomplete`, 11814 address comments.
+Totals: 570 files, 418244 lines, 13 `TODO: Incomplete`, 11816 address comments.
 
 | Family | Files | Lines | `TODO: Incomplete` | Address comments | Platform headers included |
 |---|---:|---:|---:|---:|---|
 | AI | 22 | 9434 | 0 | 420 | — |
-| Game | 113 | 141707 | 13 | 3138 | replay.h |
+| Game | 113 | 141768 | 10 | 3140 | replay.h |
 | Screens | 36 | 80236 | 0 | 2086 | — |
 | UI | 28 | 13942 | 0 | 521 | — |
 | Video | 34 | 32573 | 0 | 1196 | ddraw_shim.h, gl_compat.h |
@@ -18,4 +18,4 @@ Totals: 570 files, 418183 lines, 16 `TODO: Incomplete`, 11814 address comments.
 | Other | 122 | 56638 | 3 | 1933 | compose.h, replay.h, state_dump.h, text_fonts.h, text_layer.h, window.h |
 | compat | 33 | 3874 | 0 | 0 | win32_api.h |
 | platform | 77 | 15288 | 0 | 2 | affinity.h, clock.h, compose.h, crash.h, data_dir.h, ddraw_shim.h, dsound_shim.h, fs.h, gl_compat.h, gpu_probe.h, handles.h, imm_stub.h, input_settings.h, png.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, win32_api.h, window.h |
-| **Total** | 570 | 418183 | 16 | 11814 | |
+| **Total** | 570 | 418244 | 13 | 11816 | |

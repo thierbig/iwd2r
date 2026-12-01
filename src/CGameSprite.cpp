@@ -17819,23 +17819,84 @@ BOOL CGameSprite::EvaluateStatusTrigger(const CAITrigger& trigger)
         }
         break;
     case 0x4031: // HaveSpell
-        // TODO: Incomplete (0x731C09-0x731C8E): CGameAIBase_DecodeSpell
-        // and sub_725330 over the sprite's spells.
-        bResult = FALSE;
+        // NOTE: The original short-circuits to FALSE when both the trigger's
+        // spell id and the sprite's marked spell (field_588) are zero
+        // (0x731C0C-0x731C1A); the deleted TODO comment did not mention
+        // this branch. With either set, DecodeSpell spells the id out
+        // (0x731C1F-0x731C40) and sub_725330 searches the memorized lists
+        // with class mask 0xFFF, level 9 (all levels) and the usable check
+        // on (0x731C78).
+        if (triggerCopy.m_specificID != 0 || field_588 != 0) {
+            CString sSpell;
+            DecodeSpell(triggerCopy.m_specificID, sSpell);
+            if (!sSpell.IsEmpty()) {
+                CResRef resRef(sSpell);
+                DWORD dwClassMask = 0xFFF;
+                if (sub_725330(resRef, dwClassMask, 9, TRUE)) {
+                    bResult = TRUE;
+                }
+            }
+        }
         break;
-    case 0x4032: // HaveAnySpells
-        // TODO: Incomplete (0x731D53-0x731FCF): GetSpells,
-        // GetSpellsAtLevel and the grouped spell lists.
+    case 0x4032: { // HaveAnySpells
+        // The original walks the memorized lists (0x731D53-0x731FCF) and
+        // reads the per-level CRE-header count at CGameSpriteSpellList+0x18
+        // (`field_18`), not the live m_List size: the bard (class 2) and
+        // sorcerer (class 10) grouped lists level by level
+        // (0x731D67-0x731E27), then m_spells.m_spellsByClass[0..6] level by
+        // level (0x731E31-0x731F21), then m_domainSpells level by level
+        // (+0x4A80, 0x731F27-0x731F8F) and finally m_innateSpells.field_18
+        // (+0x4A9C, 0x731F87-0x731F92). The original also asserts the class
+        // and level indices (grouped list / file-format bounds, 0x731E4E-
+        // 0x731EEA); the tree's accessors carry the same asserts.
         bResult = FALSE;
+
+        const BYTE classes[2] = {
+            static_cast<BYTE>(CAIOBJECTTYPE_C_BARD),
+            static_cast<BYTE>(CAIOBJECTTYPE_C_SORCERER),
+        };
+        for (INT i = 0; i < 2 && !bResult; i++) {
+            CGameSpriteGroupedSpellList* pSpells = GetSpells(classes[i]);
+            for (UINT nLevel = 0; nLevel < pSpells->m_nHighestLevel && !bResult; nLevel++) {
+                bResult = GetSpellsAtLevel(classes[i], nLevel)->field_18 != 0;
+            }
+        }
+
+        for (UINT nClassIndex = 0; nClassIndex < CSPELLLIST_NUM_CLASSES && !bResult; nClassIndex++) {
+            CGameSpriteGroupedSpellList* pSpells = &m_spells.m_spellsByClass[nClassIndex];
+            for (UINT nLevel = 0; nLevel < pSpells->m_nHighestLevel && !bResult; nLevel++) {
+                bResult = pSpells->GetSpellsAtLevel(nLevel)->field_18 != 0;
+            }
+        }
+
+        if (!bResult) {
+            for (UINT nLevel = 0; nLevel < m_domainSpells.m_nHighestLevel && !bResult; nLevel++) {
+                bResult = m_domainSpells.GetSpellsAtLevel(nLevel)->field_18 != 0;
+            }
+        }
+
+        if (!bResult) {
+            bResult = m_innateSpells.field_18 != 0;
+        }
         break;
+    }
     case 0x40E2: // SetMarkedSpell
         if (trigger.m_specificID == 0) {
             field_588 = 0;
         } else if (field_588 == 0) {
-            // TODO: Incomplete (0x731CC5-0x731D26): the spell's resref
-            // through CGameAIBase_DecodeSpell (0x45D3E0) and, when not
-            // empty and sub_725330 (0x725330) finds it among the sprite's
-            // spells, field_588 = the trigger's specific.
+            // 0x731CC5-0x731D26: spell out the id through DecodeSpell
+            // (0x45D3E0), and when the resref is not empty and sub_725330
+            // (0x725330) finds it among the sprite's memorized spells
+            // (class mask 0xFFF, all levels, usable check on), mark it.
+            CString sSpell;
+            DecodeSpell(trigger.m_specificID, sSpell);
+            if (!sSpell.IsEmpty()) {
+                CResRef resRef(sSpell);
+                DWORD dwClassMask = 0xFFF;
+                if (sub_725330(resRef, dwClassMask, 9, TRUE)) {
+                    field_588 = trigger.m_specificID;
+                }
+            }
         }
         bResult = TRUE;
         break;
