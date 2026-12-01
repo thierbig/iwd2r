@@ -3,7 +3,9 @@
 #include "CBaldurChitin.h"
 #include "CGameArea.h"
 #include "CInfGame.h"
+#include "CInfinity.h"
 #include "CParticle.h"
+#include "CUtil.h"
 
 // 0x57CAC0
 CProjectile850F9C::CProjectile850F9C(const CString& sAnimation, const CString& sSound, BYTE nLoops, BYTE nDelay, const IcewindCVisualEffect& visualEffect)
@@ -87,11 +89,70 @@ void CProjectile850F9C::AIUpdate()
 // 0x57CFB0
 void CProjectile850F9C::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 {
-    // TODO: Incomplete. The original draws m_glow at the caster through
-    // CInfinity's FX functions.
     (void)pArea;
-    (void)pVidMode;
-    (void)a3;
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectiles.cpp
+    // __LINE__: 821
+    UTIL_ASSERT(pVidMode != NULL);
+
+    // Hidden while the caster's delay counts down (AIUpdate decrements it).
+    if (m_nDelay > 0) {
+        return;
+    }
+
+    if (!m_pArea->m_visibility.IsTileVisible(m_pArea->m_visibility.PointToTile(m_pos))) {
+        return;
+    }
+
+    CInfinity* pInfinity = &(m_pArea->m_cInfinity);
+
+    CRect rView;
+    rView.left = pInfinity->nCurrentX;
+    rView.top = pInfinity->nCurrentY;
+    rView.right = pInfinity->rViewPort.right - pInfinity->rViewPort.left + rView.left;
+    rView.bottom = pInfinity->rViewPort.bottom - pInfinity->rViewPort.top + rView.top;
+
+    CPoint ptPos;
+    ptPos.x = m_pos.x;
+    ptPos.y = m_pArea->GetHeightOffset(m_pos, m_listType) + m_pos.y - m_posZ;
+
+    CPoint ptReference;
+    CSize frameSize;
+    m_glow.GetCurrentCenterPoint(ptReference, FALSE);
+    m_glow.GetCurrentFrameSize(frameSize, FALSE);
+
+    CRect rFx(0, 0, frameSize.cx, frameSize.cy);
+
+    CRect rBounds;
+    rBounds.left = ptPos.x - ptReference.x;
+    rBounds.top = ptPos.y - ptReference.y;
+    rBounds.right = rFx.right - rFx.left + rBounds.left;
+    rBounds.bottom = rFx.bottom - rFx.top + rBounds.top;
+
+    CRect rVisible;
+    rVisible.IntersectRect(rBounds, rView);
+    if (rVisible.IsRectEmpty()) {
+        return;
+    }
+
+    // NOTE: The original picks the FX-prep flag from the visual-effect
+    // descriptor: COPYFROMBACK when it carries flags, CLEARFILL otherwise.
+    DWORD dwFlags = m_visualEffect.m_dwFlags != 0 ? CInfinity::FXPREP_COPYFROMBACK : CInfinity::FXPREP_CLEARFILL;
+
+    pInfinity->FXPrep(rFx, dwFlags, a3, ptPos, ptReference);
+    if (!pInfinity->FXLock(rFx, dwFlags)) {
+        return;
+    }
+
+    pInfinity->FXRender(&m_glow,
+        ptReference.x,
+        ptReference.y,
+        m_visualEffect.m_dwFlags,
+        m_visualEffect.m_nTransValue);
+
+    pInfinity->FXRenderClippingPolys(ptPos.x, ptPos.y, 0, ptReference, rBounds, FALSE, dwFlags);
+    pInfinity->FXUnlock(dwFlags, NULL, CPoint(0, 0));
+    pInfinity->FXBltFrom(a3, rFx, ptPos.x, ptPos.y, ptReference.x, ptReference.y, m_visualEffect.m_dwFlags | 1);
 }
 
 // 0x57D230

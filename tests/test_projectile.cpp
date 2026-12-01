@@ -1178,3 +1178,69 @@ TEST_CASE("screen shake send factory fills the tremor message", "[projectile][da
     handler.m_messageList.RemoveTail();
     delete pShake;
 }
+
+TEST_CASE("projectile: the trailing visual-effect block runs in both Fire copies and queues its message", "[projectile][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    ClearMessages();
+
+    CGameArea* pArea = pSprite->GetArea();
+    CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+
+    auto CheckFire = [&](CProjectile* pProjectile) {
+        pProjectile->m_sVisualEffect = "TRAILVEF";
+        pProjectile->Fire(pArea, pSprite->GetId(), pSprite->GetId(), pSprite->GetPos(), 0, 0);
+
+        // No type-1020 (VEF) resource exists in the install, so
+        // CVisualEffect::Load refuses to create the effect object and
+        // field_182 keeps the invalid id (the message is still built).
+        CHECK(pProjectile->field_182 == CGameObjectArray::INVALID_INDEX);
+
+        // Broadcast drops the BROADCAST_OTHERS message at once without a
+        // network service provider, so it never reaches the handler list.
+        CHECK(g_pBaldurChitin->m_cMessageHandler.m_messageList.IsEmpty());
+
+        LONG id = pProjectile->m_id;
+        REQUIRE(id != CGameObjectArray::INVALID_INDEX);
+        pProjectile->RemoveFromArea();
+        REQUIRE(pArray->Delete(id, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE) == CGameObjectArray::SUCCESS);
+        delete pProjectile;
+    };
+
+    // CProjectileBAM::Fire (0x52C050): its own copy of the block,
+    // 0x52C3D4-0x52C58B.
+    CheckFire(CProjectile::DecodeProjectile(3, NULL, 0));
+    // CProjectileSingleTarget::Fire (0x5791D0): 0x5794F1-0x5796A8.
+    CheckFire(new CProjectileSingleTarget());
+
+    ClearMessages();
+}
+
+TEST_CASE("projectile: CMessageProjectileTrailingVFX carries the trailing-effect fields and runs empty", "[projectile]")
+{
+    CPoint launch(11, 22);
+    CPoint target(33, 44);
+    CMessageProjectileTrailingVFX* pMessage = new CMessageProjectileTrailingVFX(CResRef("TRAILVEF"),
+        CString("AR1000"),
+        launch,
+        target,
+        7,
+        0x1005,
+        0x1006);
+
+    CHECK(pMessage->m_resRef == CResRef("TRAILVEF"));
+    CHECK(pMessage->m_resRef2 == CString("AR1000"));
+    CHECK(pMessage->m_launchX == 11);
+    CHECK(pMessage->m_launchY == 22);
+    CHECK(pMessage->m_targetX == 33);
+    CHECK(pMessage->m_targetY == 44);
+    CHECK(pMessage->m_launchHeight == 7);
+    CHECK(pMessage->GetSource() == 0x1005);
+    CHECK(pMessage->GetTarget() == 0x1006);
+    CHECK(pMessage->GetCommType() == CMessage::BROADCAST_OTHERS);
+
+    // The exe's Run is a bare ret; it must not hit CMessage::Run's assert.
+    pMessage->Run();
+
+    delete pMessage;
+}
