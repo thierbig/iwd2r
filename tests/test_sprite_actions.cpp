@@ -6860,3 +6860,61 @@ TEST_CASE("sprite: ReadySpell(resref) readies a keymap spell and queues its cast
     CHECK(pCharacter->m_triggerId == CGameObjectArray::INVALID_INDEX);
     CHECK(pCharacter->m_interrupt == TRUE);
 }
+
+TEST_CASE("effects: ProcessEffectList broadcasts the changed derived-state groups", "[effects][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    ClearMessages();
+
+    // Stale caches: every group's dirty check fires on this pass.
+    pCharacter->field_7536 = 0;
+    pCharacter->field_7532 = 1;
+    pCharacter->field_9D08 = -1;
+    pCharacter->field_9D0C = -1;
+    pCharacter->field_9D10 = -1;
+    pCharacter->m_bSendSpriteUpdate = FALSE;
+    pCharacter->field_562C = TRUE;
+
+    pCharacter->ProcessEffectList();
+
+    CHECK(pCharacter->m_bSendSpriteUpdate == TRUE);
+
+    // CMessageColorUpdate is BROADCAST, so in single player it reaches the
+    // message list. The three immunity messages are BROADCAST_OTHERS and are
+    // dropped by Broadcast, but their caches still refresh (checked below).
+    BOOL bColorUpdate = FALSE;
+    POSITION pos = g_pBaldurChitin->m_cMessageHandler.m_messageList.GetHeadPosition();
+    while (pos != NULL) {
+        CMessage* pMessage = g_pBaldurChitin->m_cMessageHandler.m_messageList.GetNext(pos);
+        if (dynamic_cast<CMessageColorUpdate*>(pMessage) != NULL) {
+            bColorUpdate = TRUE;
+        }
+    }
+    CHECK(bColorUpdate);
+
+    CHECK(pCharacter->field_7536 == pCharacter->m_derivedStats.m_appliedColorEffects.GetCount());
+    CHECK(pCharacter->field_7532 == pCharacter->m_derivedStats.m_appliedColorRanges.GetCount());
+    CHECK(pCharacter->field_9D08 == pCharacter->m_derivedStats.m_cImmunitiesWeapon.GetCount());
+    CHECK(pCharacter->field_9D0C == pCharacter->m_derivedStats.m_cImmunitiesProjectile.GetCount());
+    CHECK(pCharacter->field_9D10
+        == ComputeSpriteUpdateChecksum(
+            reinterpret_cast<const DWORD*>(&pCharacter->m_derivedStats.m_cImmunitiesSpellLevel.m_levels[1])));
+
+    ClearMessages();
+}

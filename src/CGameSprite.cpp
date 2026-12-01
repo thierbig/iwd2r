@@ -17306,20 +17306,149 @@ BOOL CGameSprite::ProcessEffectList()
                     }
                 }
 
-                // TODO: Incomplete (0x72F476-0x72F72B, B3): re-pace the
-                // in-flight walk -- rebuild m_posDelta from the animation move
-                // scale and m_posDest while a path is running.
+                // 0x72F476: re-pace the in-flight walk. When this pass
+                // changed the animation's move scale (the encumbrance / class
+                // movement logic above) while the sprite is still following a
+                // path, rebuild m_posDelta -- the fixed-point (<< EXACT_SCALE,
+                // 10) sub-pixel step m_posExact accrues each frame as the
+                // sprite slides from m_pos toward m_posDest -- so the rest of
+                // the slide runs at the new speed. m_pPath != NULL is the
+                // "still walking" gate; with the move scale unchanged
+                // (== field_72EA, cached above) the delta is already correct.
+                if (GetAnimation()->GetMoveScale() != field_72EA && m_pPath != NULL) {
+                    LONG dx = m_posDest.x - m_pos.x;
+                    LONG dy = m_posDest.y - m_pos.y;
 
-                // TODO: Incomplete (0x72F72B-0x72F8EC, B4): death-state colour
-                // ranges -- re-push the stone/ice palette into the animation
-                // and the applied colour-range list for petrified/frozen
-                // corpses.
+                    // The exe forms dy*dy*16/9 in 32-bit arithmetic (the
+                    // 0x38E38E39 magic) and takes CUtil_Hypotenuse (sqrt)
+                    // plus 0.5 straight into __ftol, which truncates; the
+                    // +0.5 is the rounding to nearest.
+                    INT nScale = static_cast<INT>(sqrt(static_cast<double>((dy * dy * 16) / 9 + dx * dx)) + 0.5);
 
-                // TODO: Incomplete (0x72F8EC-0x72FB24, B5b): the multiplayer
-                // peer state broadcast -- the CMessageColorUpdate /
-                // CMessageWeaponImmumityUpdate / CMessageProjectileImmumityUpdate
-                // / CMessageSpellLevelImmumityUpdate messages and the 0x4E7000
-                // checksum comparison.
+                    if (nScale == 0) {
+                        m_posDelta.x = 0;
+                        m_posDelta.y = 0;
+                    } else if (GetAnimation()->GetMoveScale() > 8) {
+                        // Fast movement: split the remaining distance into
+                        // whole frames and step one frame's worth toward the
+                        // destination.
+                        if (nScale >= GetAnimation()->GetMoveScale()) {
+                            nScale = (nScale + GetAnimation()->GetMoveScale() / 2) / GetAnimation()->GetMoveScale();
+                        } else {
+                            nScale = 1;
+                        }
+
+                        m_posDelta.x = (dx << EXACT_SCALE) / nScale;
+                        m_posDelta.y = (((dy * 4) / 3) << EXACT_SCALE) / nScale;
+                    } else {
+                        // Slow movement: scale the unit displacement by the
+                        // move scale, then spread it over the remaining
+                        // distance.
+                        m_posDelta.x = ((dx << EXACT_SCALE) * GetAnimation()->GetMoveScale()) / nScale;
+                        m_posDelta.y = ((((dy * 4) / 3) << EXACT_SCALE) * GetAnimation()->GetMoveScale()) / nScale;
+                    }
+                }
+
+                // 0x72F72B-0x72F8EC: death-state colour ranges. A stone-death
+                // sprite (STATE_STONE_DEATH, the exe's byte test 0x80) with a
+                // false-colour animation re-pushes the stone palette (72,
+                // CVidPalette::STONE) into the animation and the applied
+                // colour-range list: seven CColorRange entries (range 0..6)
+                // through SetColorRange. The frozen-death sprite
+                // (STATE_FROZEN_DEATH, 0x40) does the same with the ice
+                // palette (71, CVidPalette::ICE) and then calls
+                // SetColorRangeAll(ICE); the exe does not make that last call
+                // in the stone branch, and the port keeps the asymmetry. In
+                // both cases m_hasColorRangeEffects is set before the loop.
+                // The animation must be non-null (GetAnimation asserts).
+                if ((m_derivedStats.m_generalState & STATE_STONE_DEATH) != 0) {
+                    if (GetAnimation()->IsFalseColor()) {
+                        m_hasColorRangeEffects = TRUE;
+
+                        for (BYTE range = 0; range < 7; range++) {
+                            CColorRange* pColorRange = new CColorRange();
+                            pColorRange->m_range = range;
+                            pColorRange->m_color = CVidPalette::STONE;
+                            m_derivedStats.m_appliedColorRanges.AddTail(pColorRange);
+
+                            // NOTE: Uninline.
+                            GetAnimation()->SetColorRange(range, CVidPalette::STONE);
+                        }
+                    }
+                } else if ((m_derivedStats.m_generalState & STATE_FROZEN_DEATH) != 0) {
+                    if (GetAnimation()->IsFalseColor()) {
+                        m_hasColorRangeEffects = TRUE;
+
+                        for (BYTE range = 0; range < 7; range++) {
+                            CColorRange* pColorRange = new CColorRange();
+                            pColorRange->m_range = range;
+                            pColorRange->m_color = CVidPalette::ICE;
+                            m_derivedStats.m_appliedColorRanges.AddTail(pColorRange);
+
+                            // NOTE: Uninline.
+                            GetAnimation()->SetColorRange(range, CVidPalette::ICE);
+                        }
+
+                        // NOTE: Uninline.
+                        GetAnimation()->SetColorRangeAll(CVidPalette::ICE);
+                    }
+                }
+
+                // 0x72F8EC: multiplayer-peer sprite state broadcast. When the
+                // sprite is in an area and this host owns it (single player --
+                // no service provider -- or the local player is its remote
+                // owner), flag the sprite update and queue one message for each
+                // derived-stat group whose contents changed since the last
+                // tick; every group is dirty-checked against its cached
+                // count/mask, so an unchanged group sends nothing.
+                if (m_pArea != NULL
+                    && (g_pChitin->cNetwork.GetServiceProvider() == CNetwork::SERV_PROV_NULL
+                        || g_pChitin->cNetwork.m_idLocalPlayer == m_remotePlayerID)) {
+                    m_bSendSpriteUpdate = TRUE;
+
+                    // Colour: both cache slots are compared against the applied
+                    // colour-effect count exactly as the exe does; the
+                    // colour-range count refreshes the second slot.
+                    if (m_derivedStats.m_appliedColorEffects.GetCount() != field_7536
+                        || m_derivedStats.m_appliedColorEffects.GetCount() != field_7532) {
+                        CMessage* message = new CMessageColorUpdate(this, m_id, m_id);
+                        g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+                        field_7536 = m_derivedStats.m_appliedColorEffects.GetCount();
+                        field_7532 = m_derivedStats.m_appliedColorRanges.GetCount();
+                    }
+
+                    // Weapon immunities: keyed on the list count.
+                    if (m_derivedStats.m_cImmunitiesWeapon.GetCount() != field_9D08) {
+                        CMessage* message = new CMessageWeaponImmumityUpdate(this, m_id, m_id);
+                        g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+                        field_9D08 = m_derivedStats.m_cImmunitiesWeapon.GetCount();
+                    }
+
+                    // Projectile immunities: keyed on the list count.
+                    if (m_derivedStats.m_cImmunitiesProjectile.GetCount() != field_9D0C) {
+                        CMessage* message = new CMessageProjectileImmumityUpdate(this, m_id, m_id);
+                        g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+                        field_9D0C = m_derivedStats.m_cImmunitiesProjectile.GetCount();
+                    }
+
+                    // Spell-level immunities: keyed on the weighted checksum of
+                    // m_levels[1..9]; m_levels[0] (CGameSprite+0xAFC) is the
+                    // skipped first DWORD of the exe's block pointer.
+                    LONG nChecksum = ComputeSpriteUpdateChecksum(
+                        reinterpret_cast<const DWORD*>(&m_derivedStats.m_cImmunitiesSpellLevel.m_levels[1]));
+                    if (nChecksum != field_9D10) {
+                        CMessage* message = new CMessageSpellLevelImmumityUpdate(this, m_id, m_id);
+                        g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+                        // The exe recomputes the checksum for the store; the
+                        // input cannot have changed between the two calls.
+                        field_9D10 = ComputeSpriteUpdateChecksum(
+                            reinterpret_cast<const DWORD*>(&m_derivedStats.m_cImmunitiesSpellLevel.m_levels[1]));
+                    }
+                }
             }
 
             g_pBaldurChitin->GetActiveEngine()->UpdateCharacterStatus(m_id);
