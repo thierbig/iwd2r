@@ -623,4 +623,17 @@ TEST_CASE("the sprite-update checksum weights nine values by powers of two", "[d
     DWORD last[9] = {};
     last[8] = 3;
     CHECK(ComputeSpriteUpdateChecksum(last) == 768);
+
+    // In the exe the block is CGameSprite +0xAF8 and the nine hashed DWORDs
+    // are +0xB00..+0xB20 = CDerivedStats m_cImmunitiesSpellLevel.m_levels[1..9]
+    // (m_levels[0] at +0xAFC is the skipped first DWORD). With levels 1..10
+    // the weighted sum is 2*1 + 3*2 + 4*4 + 5*8 + 6*16 + 7*32 + 8*64 +
+    // 9*128 + 10*256 = 4608.
+    CDerivedStats stats;
+    for (INT i = 0; i < 10; i++) {
+        stats.m_cImmunitiesSpellLevel.m_levels[i] = i + 1;
+    }
+    CHECK(ComputeSpriteUpdateChecksum(
+              reinterpret_cast<const DWORD*>(&stats.m_cImmunitiesSpellLevel.m_levels[1]))
+        == 4608);
 }

@@ -8,6 +8,7 @@
 #include "FileFormat.h"
 
 #include <bitset>
+#include <cstddef>
 #include <list>
 #include <set>
 #include <string>
@@ -598,11 +599,11 @@ public:
     /* 0188 */ CImmunitiesProjectile m_cImmunitiesProjectile;
     /* 01A4 */ CImmunitiesEffect m_cImmunitiesEffect;
     /* 01C0 */ CImmunitiesAIType m_cImmunitiesAIType;
+    // 10 BOOLs = 0x28 bytes, +0x1DC..+0x204. The exe's +0xB00..+0xB20
+    // sprite-update checksum block (CGameSprite +0xAF8 passed to 0x4E7000)
+    // is m_levels[1..9]; m_levels[0] lives at +0xAFC and is the skipped
+    // first DWORD.
     /* 01DC */ CImmunitiesSpellLevel m_cImmunitiesSpellLevel;
-    /* 01E0 */ int field_1E0;
-    /* 01E4 */ int field_1E4;
-    /* 01E8 */ int field_1E8;
-    /* 01EC */ int field_1EC;
     /* 0204 */ CImmunitiesWeapon m_cImmunitiesWeapon;
     /* 0220 */ CSelectiveBonusList m_cToHitBonusList;
     /* 023C */ CSelectiveBonusList m_cDamageBonusList;
@@ -648,5 +649,28 @@ public:
     /* 0DAC */ BOOL m_disabledButtons[40];
     /* 0E4C */ BOOL m_disabledSpellTypes[3];
 };
+
+// Layout pin for the spell-level immunity block. The exe (32-bit) has
+// CImmunitiesSpellLevel at +0x1DC (10 BOOLs, exactly 0x28 bytes) with
+// CImmunitiesWeapon immediately after at +0x204. The host classes are wider
+// than their VC6 counterparts (CObject carries a vtable and the list nodes
+// hold 64-bit pointers), so the absolute exe offsets are pinned on the
+// mirror below while CDerivedStats itself pins the member order and the
+// absence of any member or padding between the two.
+static_assert(sizeof(CImmunitiesSpellLevel) == 0x28, "CImmunitiesSpellLevel is 10 BOOLs");
+static_assert(offsetof(CDerivedStats, m_cImmunitiesSpellLevel)
+        == offsetof(CDerivedStats, m_cImmunitiesAIType) + sizeof(CImmunitiesAIType),
+    "m_cImmunitiesSpellLevel must directly follow m_cImmunitiesAIType");
+static_assert(offsetof(CDerivedStats, m_cImmunitiesWeapon)
+        == offsetof(CDerivedStats, m_cImmunitiesSpellLevel) + sizeof(CImmunitiesSpellLevel),
+    "m_cImmunitiesWeapon must directly follow m_cImmunitiesSpellLevel");
+struct CDerivedStatsSpellLevelExeOffsets {
+    BYTE before[0x1DC];
+    CImmunitiesSpellLevel m_cImmunitiesSpellLevel;
+};
+static_assert(offsetof(CDerivedStatsSpellLevelExeOffsets, m_cImmunitiesSpellLevel) == 0x1DC,
+    "exe +0x1DC is CImmunitiesSpellLevel");
+static_assert(0x1DC + sizeof(CImmunitiesSpellLevel) == 0x204,
+    "exe +0x204 is CImmunitiesWeapon (the block is exactly 0x28 bytes)");
 
 #endif /* CDERIVEDSTATS_H_ */
