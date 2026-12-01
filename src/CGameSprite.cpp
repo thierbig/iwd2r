@@ -17210,10 +17210,101 @@ BOOL CGameSprite::ProcessEffectList()
                     m_animationRunning = FALSE;
                 }
 
-                // TODO: Incomplete (0x72F07A-0x72F476, B2): the per-tick
-                // intoxication decay and fatigue/morale luck penalties, the
-                // encumbrance walk-scale recompute and the portrait/button
-                // refresh.
+                // 0x72F07A-0x72F476: the per-tick intoxication decay, the
+                // intoxication/fatigue luck penalties and morale, the
+                // portrait/button refresh and the encumbrance walk scale.
+                {
+                    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+                    const CRuleTables& ruleTables = pGame->GetRuleTables();
+
+                    if (m_derivedStats.m_nIntoxication > 0) {
+                        // Decay once per game hour (the exe inlines the hour
+                        // as the product of the three time-scale bytes): the
+                        // CON row's recovery rate is subtracted from the base
+                        // intoxication, clamped at zero.
+                        if (field_44A % (CTimerWorld::TIMESCALE_MSEC_PER_SEC * CTimerWorld::TIMESCALE_SEC_PER_MIN * CTimerWorld::TIMESCALE_MIN_PER_HOUR)
+                                == 0
+                            && m_baseStats.m_intoxication > 0) {
+                            INT nIntoxicationRate;
+                            INT nRecoveryRate;
+                            INT nIntoxicationCap;
+                            ruleTables.GetIntoxicationInfo(static_cast<BYTE>(m_derivedStats.m_nCON),
+                                nIntoxicationRate,
+                                nRecoveryRate,
+                                nIntoxicationCap);
+
+                            INT nIntoxication = m_baseStats.m_intoxication - nRecoveryRate;
+                            m_baseStats.m_intoxication = static_cast<BYTE>(nIntoxication > 0 ? nIntoxication : 0);
+                        }
+
+                        // The intoxication row is both the luck penalty and
+                        // the morale adjustment. The exe adds the signed char
+                        // to the luck word and the raw byte to the morale
+                        // byte, then caps the morale at 20.
+                        char nIntoxicationMod = static_cast<char>(iwd2r_atol(ruleTables.m_tIntoxicationMod.GetAt(CPoint(0, m_derivedStats.m_nIntoxication))));
+
+                        m_derivedStats.m_nLuck += nIntoxicationMod;
+                        if (nIntoxicationMod != 0) {
+                            // NOTE: Uninline.
+                            AddPortraitIcon(5);
+                        }
+
+                        // NOTE: The original's byte add wraps a negative
+                        // modifier to the high byte before the 20 cap.
+                        BYTE nMorale = static_cast<BYTE>(m_baseStats.m_morale + static_cast<BYTE>(nIntoxicationMod));
+                        m_baseStats.m_morale = nMorale >= 20 ? 20 : nMorale;
+                    }
+
+                    // The fatigue row applies the same luck penalty (portrait
+                    // icon 39).
+                    char nFatigueMod = static_cast<char>(iwd2r_atol(ruleTables.m_tFatigueMod.GetAt(CPoint(0, m_derivedStats.m_nFatigue))));
+                    m_derivedStats.m_nLuck += nFatigueMod;
+                    if (nFatigueMod != 0) {
+                        // NOTE: Uninline.
+                        AddPortraitIcon(0x27);
+                    }
+
+                    CheckStatsChange();
+
+                    if (pGame->GetCharacterPortraitNum(m_id) != -1) {
+                        // NOTE: Uninline.
+                        pGame->GetButtonArray()->UpdateButtons();
+                    }
+
+                    // Only party-visible sprites recompute their walk scale;
+                    // the exe re-reads the portrait slot for this second block.
+                    if (pGame->GetCharacterPortraitNum(m_id) != -1) {
+                        DWORD nCarriedWeight = GetCarriedWeight();
+
+                        // m_tStrengthMod column 3 is the strength's weight
+                        // allowance (the exe reads it as a signed short before
+                        // the float math), scaled by the encumbrance percent
+                        // and truncated by __ftol.
+                        INT nAllowance = static_cast<SHORT>(iwd2r_atol(ruleTables.m_tStrengthMod.GetAt(CPoint(3, m_derivedStats.m_nSTR))));
+                        INT nEncumbranceMod = ruleTables.GetEncumbranceMod(this);
+
+                        INT nLimit = static_cast<INT>(static_cast<float>(nEncumbranceMod) / 100.0f * static_cast<float>(nAllowance));
+                        // The heavy limit is 120% of the normal one (the exe's
+                        // magic unsigned /100).
+                        DWORD nHeavyLimit = 120u * static_cast<DWORD>(nLimit) / 100u;
+
+                        if (nCarriedWeight > nHeavyLimit) {
+                            if (pGame->GetGameSave()->m_mode != 0x142) {
+                                // NOTE: Uninline.
+                                GetAnimation()->SetMoveScale(0);
+                                m_derivedStats.m_nEncumberance = 2;
+                            }
+                        } else if (nCarriedWeight > static_cast<DWORD>(nLimit)) {
+                            if (pGame->GetGameSave()->m_mode != 0x142) {
+                                // NOTE: Uninline.
+                                GetAnimation()->SetMoveScale(static_cast<BYTE>(GetAnimation()->GetMoveScale() >> 1));
+                                m_derivedStats.m_nEncumberance = 1;
+                            }
+                        } else {
+                            m_derivedStats.m_nEncumberance = 0;
+                        }
+                    }
+                }
 
                 // TODO: Incomplete (0x72F476-0x72F72B, B3): re-pace the
                 // in-flight walk -- rebuild m_posDelta from the animation move
