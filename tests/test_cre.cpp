@@ -696,3 +696,109 @@ TEST_CASE("CItem::Equip adds a ring's equipped effect and Unequip removes it", "
     none.Unequip(pSprite, CGameSpriteEquipment::SLOT_RING_LEFT, FALSE, FALSE);
     CHECK(pSprite->GetEquipedEffectList()->GetCount() == before);
 }
+
+// The ProcessEffectList tail's per-tick block (#173 B2): intoxication decay
+// and the intoxication/fatigue luck penalties, the morale adjustment and the
+// encumbrance level. All values are the vanilla data's: CON 9's recovery rate
+// is 12, the intoxication row 50 is -2 luck and the fatigue row 7 is -1; the
+// strength 9 allowance is 50 with the sprite's 100% encumbrance modifier.
+TEST_CASE("ProcessEffectList: intoxication decays per hour and penalises luck and morale", "[cre][data]")
+{
+    const char* env = std::getenv("IWD2_DATA");
+    if (env == nullptr || *env == '\0') {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+
+    std::vector<BYTE> bytes = LoadCharBase();
+    REQUIRE(bytes.size() > 900);
+    CGameSprite* pSprite = MakeSprite(bytes);
+    REQUIRE(pSprite != NULL);
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    const DWORD nSavedMode = pGame->m_gameSave.m_mode;
+    pGame->m_gameSave.m_mode = 0;
+    pSprite->m_id = 0x1001;
+    pGame->m_characterPortraits[0] = pSprite->m_id;
+
+    pSprite->m_baseStats.m_intoxication = 50;
+    pSprite->m_baseStats.m_fatigue = 7;
+    pSprite->m_baseStats.m_morale = 10;
+    pSprite->field_562C = 1;
+
+    pSprite->ProcessEffectList();
+
+    // The CON row's recovery rate (12) is subtracted once (field_44A is 0,
+    // so the hour gate passes).
+    CHECK(pSprite->m_baseStats.m_intoxication == 38);
+    // Intoxication row 50 gives -2 luck; the fatigue row 7 gives -1.
+    CHECK(pSprite->m_derivedStats.m_nLuck == -3);
+    CHECK(pSprite->m_baseStats.m_morale == 8);
+    CHECK(pSprite->m_portraitIcons.Find(reinterpret_cast<int*>(5)) != NULL);
+    CHECK(pSprite->m_portraitIcons.Find(reinterpret_cast<int*>(0x27)) != NULL);
+
+    // A small intoxication clamps at zero instead of underflowing.
+    pSprite->m_baseStats.m_intoxication = 5;
+    pSprite->field_562C = 1;
+    pSprite->ProcessEffectList();
+    CHECK(pSprite->m_baseStats.m_intoxication == 0);
+
+    pGame->m_characterPortraits[0] = CGameObjectArray::INVALID_INDEX;
+    pGame->m_gameSave.m_mode = nSavedMode;
+}
+
+TEST_CASE("ProcessEffectList: the encumbrance level follows the strength allowance and carried weight", "[cre][data]")
+{
+    const char* env = std::getenv("IWD2_DATA");
+    if (env == nullptr || *env == '\0') {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+
+    std::vector<BYTE> bytes = LoadCharBase();
+    REQUIRE(bytes.size() > 900);
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    const DWORD nSavedMode = pGame->m_gameSave.m_mode;
+    pGame->m_gameSave.m_mode = 0;
+
+    // Strength 9 allowance 50, 100% encumbrance modifier: normal limit 50,
+    // heavy limit 60. Plate mail weighs 50, an amulet 1.
+    struct Scenario {
+        int nPlates;
+        int nAmulets;
+        int nExpectedLevel;
+    };
+    const Scenario scenarios[] = {
+        { 0, 0, 0 },
+        { 1, 1, 1 }, // 51
+        { 2, 0, 2 }, // 100
+    };
+
+    LONG nId = 0x1001;
+    for (const Scenario& scenario : scenarios) {
+        CGameSprite* pSprite = MakeSprite(bytes);
+        REQUIRE(pSprite != NULL);
+
+        pSprite->m_id = nId++;
+        pGame->m_characterPortraits[0] = pSprite->m_id;
+
+        for (int i = 0; i < scenario.nPlates; i++) {
+            pSprite->m_equipment.m_items[2 + i] = new CItem(CResRef("00PLAT01"), 0, 0, 0, 0, 0);
+        }
+        for (int i = 0; i < scenario.nAmulets; i++) {
+            pSprite->m_equipment.m_items[0 + i] = new CItem(CResRef("00AMUL01"), 0, 0, 0, 0, 0);
+        }
+
+        pSprite->field_562C = 1;
+        pSprite->ProcessEffectList();
+
+        CHECK(pSprite->m_derivedStats.m_nEncumberance == scenario.nExpectedLevel);
+    }
+
+    pGame->m_characterPortraits[0] = CGameObjectArray::INVALID_INDEX;
+    pGame->m_gameSave.m_mode = nSavedMode;
+}
