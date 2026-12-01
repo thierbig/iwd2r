@@ -219,7 +219,20 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lPara
         return 0;
     }
 
-    // TODO: Incomplete.
+    // NOTE: The original's remaining message cases are deliberately not
+    // ported because the SDL platform never posts them. platform/window.cpp's
+    // Translate synthesises only WM_CLOSE, WM_SIZE, WM_MOVE, WM_ACTIVATEAPP,
+    // WM_KILLFOCUS, WM_MOUSEWHEEL, WM_SYSKEYDOWN (left-Alt combinations
+    // only), WM_DESTROY and WM_DISPLAYCHANGE; keys and mouse buttons are
+    // polled with GetAsyncKeyState, so WM_KEYDOWN (0x100), WM_SYSKEYUP
+    // (0x105), WM_SYSCHAR (0x106) and WM_IME_KEYDOWN (0x290) are dead.
+    // WM_SYSCOMMAND (0x112, the screen-saver and monitor-power ids) is never
+    // sent. WM_USER+3..+6 (0x403-0x406) are the DirectPlay/network messages
+    // removed with multiplayer under ADR 0002 (0x404 CNetwork::CreatePlayer,
+    // 0x405/0x406 the DirectPlay COM fillers). Exe branches not ported:
+    // 0x78DCCC-0x78DD2F, 0x78DD5C-0x78DD7E, 0x78D9CB-0x78D9D7,
+    // 0x78DE39-0x78DE5E, 0x78DEBF-0x78DEC8, 0x78DED6-0x78DEE6,
+    // 0x78DF57-0x78DF75, 0x78DF9C-0x78DFC0, 0x78DFC0-0x78DFDF.
 
     return DefWindowProcA(hWnd, Msg, wParam, lParam);
 }

@@ -887,7 +887,11 @@ void CVidPalette::RealizeRange(DWORD* pDestPalette, INT nBpp, DWORD dwFlags, CVI
 
     INT nEntry;
     if (nBpp == 16) {
-        // TODO: Incomplete.
+        // NOTE: 16-bpp palette realization (this loop and the 4..m_nEntries
+        // loop below) is deliberately not ported: iwd2r's presenter is 32 bpp
+        // only (see CVidCell::sub_7B49D0), so RealizeRange is never called
+        // with nBpp == 16 and the 16-bpp blitters that would consume this
+        // table are stubs for the same reason. See ruling P4-9.
     } else {
         if ((dwFlags & 0x1) != 0) {
             pDestPalette[0] &= ~0xFF000000;
@@ -1088,7 +1092,11 @@ void CVidPalette::RealizeRange(DWORD* pDestPalette, INT nBpp, DWORD dwFlags, CVI
     }
 
     if (nBpp == 16) {
-        // TODO: Incomplete.
+        // NOTE: 16-bpp palette realization is deliberately not ported:
+        // iwd2r's presenter is 32 bpp only (see CVidCell::sub_7B49D0), so
+        // RealizeRange is never called with nBpp == 16 and the 16-bpp
+        // blitters that would consume this table are stubs for the same
+        // reason. See ruling P4-9.
     } else {
         for (int index = 4; index < m_nEntries; index++) {
             DWORD color = nTransVal

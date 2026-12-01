@@ -3693,7 +3693,15 @@ BOOL CVidCell::sub_7D0950(DWORD* pSurface, LONG lPitch, DWORD dwFlags, INT nTran
 // 0x7B49D0
 BOOL CVidCell::sub_7B49D0(WORD* pSurface, LONG lPitch, DWORD dwFlags)
 {
-    // TODO: Incomplete.
+    // NOTE: The 16-bpp brightness blit (flag 0x200; the 32-bpp twin is
+    // sub_7D1190, oracle case vid/cell_brightness32) is deliberately not
+    // ported: iwd2r's presenter is 32 bpp only (platform/ddraw_shim.cpp
+    // SetDisplayMode rejects every other depth, GetDeviceCaps(BITSPIXEL)
+    // reports 32, and CVidInf's support test can never select 16), so no
+    // frame reaches this function. Same ruling as the 16-bpp CVidBlitter
+    // stubs (docs/followups.md, P4-9). The 16-bpp plain/translucent/brightest
+    // twins (0x7AF1C0, 0x7AFED0, 0x7AFB50) are ported only for their oracle
+    // cases.
 
     return TRUE;
 }
@@ -3701,7 +3709,15 @@ BOOL CVidCell::sub_7B49D0(WORD* pSurface, LONG lPitch, DWORD dwFlags)
 // 0x7D0C60
 BOOL CVidCell::sub_7D0C60(BYTE* pSurface, LONG lPitch, DWORD dwFlags)
 {
-    // TODO: Incomplete.
+    // NOTE: The 24-bpp brightness blit (flag 0x200; the 32-bpp twin is
+    // sub_7D1190, oracle case vid/cell_brightness32) is deliberately not
+    // ported: iwd2r's presenter is 32 bpp only (platform/ddraw_shim.cpp
+    // SetDisplayMode rejects every other depth, GetDeviceCaps(BITSPIXEL)
+    // reports 32, and CVidInf's support test can never select 24), so no
+    // frame reaches this function. Same ruling as the 16-bpp CVidBlitter
+    // stubs (docs/followups.md, P4-9). The 24-bpp plain/translucent/brightest
+    // twins (0x7CECD0, 0x7CF8D0, 0x7CF650) are ported only for their oracle
+    // cases.
 
     return TRUE;
 }
