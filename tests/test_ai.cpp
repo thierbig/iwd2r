@@ -386,6 +386,117 @@ TEST_CASE("ai: ExecuteAction answers NoAction, an unknown action and SetGlobal",
     ClearMessages();
 }
 
+TEST_CASE("ai: the sprite spell triggers answer from the memorized spell lists", "[ai][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    REQUIRE(pSprite->m_id != CGameObjectArray::INVALID_INDEX);
+
+    // Reset every sprite spell list and its per-level CRE count fields so the
+    // test controls what the triggers see.
+    auto ClearList = [](CGameSpriteSpellList& list) {
+        list.Clear();
+        list.field_10 = 0;
+        list.field_14 = 0;
+        list.field_18 = 0;
+    };
+    for (UINT i = 0; i < CSPELLLIST_NUM_CLASSES; i++) {
+        for (UINT nLevel = 0; nLevel < CSPELLLIST_MAX_LEVELS; nLevel++) {
+            ClearList(pSprite->m_spells.m_spellsByClass[i].m_lists[nLevel]);
+            ClearList(pSprite->m_domainSpells.m_lists[nLevel]);
+        }
+        pSprite->m_spells.m_spellsByClass[i].m_nHighestLevel = 0;
+    }
+    pSprite->m_domainSpells.m_nHighestLevel = 0;
+    ClearList(pSprite->m_innateSpells);
+    pSprite->field_588 = 0;
+
+    // A spell id that DecodeSpell spells out to a resref the game knows.
+    LONG nSpellId = 0;
+    UINT nSpellListID = 0;
+    for (LONG nID = 1000; nID < 4000; nID++) {
+        CString sSpell;
+        pSprite->DecodeSpell(nID, sSpell);
+        if (sSpell.IsEmpty()) {
+            continue;
+        }
+        CResRef resRef(sSpell);
+        UINT nListID;
+        if (g_pBaldurChitin->GetObjectGame()->m_spells.Find(resRef, nListID)) {
+            nSpellId = nID;
+            nSpellListID = nListID;
+            break;
+        }
+    }
+    REQUIRE(nSpellId != 0);
+
+    // HAVESPELL (0x4031): nothing memorized yet.
+    CAITrigger haveSpell(0x4031, nSpellId);
+    CHECK(pSprite->EvaluateStatusTrigger(haveSpell) == FALSE);
+
+    // Memorize it in the wizard list (class index 6), usable count 1.
+    pSprite->m_spells.m_spellsByClass[6].m_nHighestLevel = 1;
+    REQUIRE(pSprite->m_spells.m_spellsByClass[6].m_lists[0].Add(nSpellListID, 0, 1, 0) == TRUE);
+    CHECK(pSprite->EvaluateStatusTrigger(haveSpell) == TRUE);
+
+    // A spell id the sprite does not have answers FALSE.
+    CAITrigger haveMissing(0x4031, nSpellId + 1);
+    CHECK(pSprite->EvaluateStatusTrigger(haveMissing) == FALSE);
+
+    // The zero-specific short-circuit (0x731C0C-0x731C1A): with no marked
+    // spell it is FALSE, with field_588 set it decodes the marked spell.
+    CAITrigger haveMarked(0x4031, 0);
+    CHECK(pSprite->EvaluateStatusTrigger(haveMarked) == FALSE);
+    pSprite->field_588 = nSpellId;
+    CHECK(pSprite->EvaluateStatusTrigger(haveMarked) == TRUE);
+    pSprite->field_588 = 0;
+
+    // SETMARKEDSPELL (0x40E2): a memorized spell is copied into field_588,
+    // the specific 0 clears it, and a spell the sprite does not have leaves
+    // the field alone.
+    CAITrigger setMarked(0x40E2, nSpellId);
+    CHECK(pSprite->EvaluateStatusTrigger(setMarked) == TRUE);
+    CHECK(pSprite->field_588 == nSpellId);
+
+    CAITrigger setMissing(0x40E2, nSpellId + 1);
+    CHECK(pSprite->EvaluateStatusTrigger(setMissing) == TRUE);
+    CHECK(pSprite->field_588 == nSpellId);
+
+    CAITrigger clearMarked(0x40E2, 0);
+    CHECK(pSprite->EvaluateStatusTrigger(clearMarked) == TRUE);
+    CHECK(pSprite->field_588 == 0);
+
+    // A missing spell does not mark anything.
+    CAITrigger setMissingFromZero(0x40E2, nSpellId + 1);
+    CHECK(pSprite->EvaluateStatusTrigger(setMissingFromZero) == TRUE);
+    CHECK(pSprite->field_588 == 0);
+
+    // HAVEANYSPELLS (0x4032): FALSE with empty lists, TRUE from the
+    // per-level CRE count field (field_18) of a class list, the domain list
+    // and the innate list.
+    CAITrigger haveAny(0x4032, 0);
+    ClearList(pSprite->m_spells.m_spellsByClass[6].m_lists[0]);
+    pSprite->m_spells.m_spellsByClass[6].m_nHighestLevel = 0;
+    CHECK(pSprite->EvaluateStatusTrigger(haveAny) == FALSE);
+
+    pSprite->m_spells.m_spellsByClass[6].m_nHighestLevel = 1;
+    pSprite->m_spells.m_spellsByClass[6].m_lists[0].field_18 = 1;
+    CHECK(pSprite->EvaluateStatusTrigger(haveAny) == TRUE);
+    pSprite->m_spells.m_spellsByClass[6].m_lists[0].field_18 = 0;
+    pSprite->m_spells.m_spellsByClass[6].m_nHighestLevel = 0;
+
+    pSprite->m_domainSpells.m_nHighestLevel = 1;
+    pSprite->m_domainSpells.m_lists[0].field_18 = 1;
+    CHECK(pSprite->EvaluateStatusTrigger(haveAny) == TRUE);
+    pSprite->m_domainSpells.m_lists[0].field_18 = 0;
+    pSprite->m_domainSpells.m_nHighestLevel = 0;
+
+    pSprite->m_innateSpells.field_18 = 1;
+    CHECK(pSprite->EvaluateStatusTrigger(haveAny) == TRUE);
+    pSprite->m_innateSpells.field_18 = 0;
+    CHECK(pSprite->EvaluateStatusTrigger(haveAny) == FALSE);
+}
+
 TEST_CASE("ai: Dead and IsActive answer for a live sprite", "[ai][data]")
 {
     REQUIRE_ENGINE();
