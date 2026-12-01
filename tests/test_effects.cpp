@@ -1515,3 +1515,84 @@ TEST_CASE("ProcessEffectList resets a lingering forced action to the null action
     ClearActionAndMessageState(pSprite);
     delete pSprite;
 }
+
+TEST_CASE("ProcessEffectList enrolls a controlled sprite in the ally list", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    ClearActionAndMessageState(pSprite);
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    pSprite->m_startTypeAI.m_nEnemyAlly = CAIObjectType::EA_0x847C3A;
+    REQUIRE(pGame->m_allies.Find(reinterpret_cast<int*>(pSprite->m_id)) == NULL);
+    REQUIRE(pGame->m_familiars.Find(reinterpret_cast<int*>(pSprite->m_id)) == NULL);
+    REQUIRE(pGame->GetCharacterPortraitNum(pSprite->m_id) == -1);
+
+    RunEffectListBody(pSprite);
+
+    CHECK(pGame->m_allies.Find(reinterpret_cast<int*>(pSprite->m_id)) != NULL);
+
+    pGame->RemoveCharacterFromAllies(pSprite->m_id);
+    ClearActionAndMessageState(pSprite);
+    delete pSprite;
+}
+
+TEST_CASE("ProcessEffectList drops a hostile sprite from the ally list", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    ClearActionAndMessageState(pSprite);
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    pSprite->m_startTypeAI.m_nEnemyAlly = CAIObjectType::EA_GOODCUTOFF;
+    pGame->AddCharacterToAllies(pSprite->m_id);
+    REQUIRE(pGame->m_allies.Find(reinterpret_cast<int*>(pSprite->m_id)) != NULL);
+
+    RunEffectListBody(pSprite);
+
+    CHECK(pGame->m_allies.Find(reinterpret_cast<int*>(pSprite->m_id)) == NULL);
+
+    ClearActionAndMessageState(pSprite);
+    delete pSprite;
+}
+
+TEST_CASE("ProcessEffectList freezes the animation during a time stop", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    ClearActionAndMessageState(pSprite);
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    pGame->m_nTimeStop = 1;
+    pGame->m_nTimeStopCaster = -1;
+    pSprite->m_animationRunning = TRUE;
+
+    RunEffectListBody(pSprite);
+
+    CHECK(pSprite->m_animationRunning == FALSE);
+    CHECK(pSprite->GetAnimation()->GetMoveScale() == 0);
+
+    pGame->m_nTimeStop = 0;
+    pGame->m_nTimeStopCaster = -1;
+    ClearActionAndMessageState(pSprite);
+    delete pSprite;
+}
+
+TEST_CASE("ProcessEffectList keeps the animation live for an active sprite", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    ClearActionAndMessageState(pSprite);
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    pGame->m_nTimeStop = 0;
+    pGame->m_nTimeStopCaster = -1;
+    pSprite->m_animationRunning = FALSE;
+
+    RunEffectListBody(pSprite);
+
+    CHECK(pSprite->m_animationRunning == TRUE);
+
+    ClearActionAndMessageState(pSprite);
+    delete pSprite;
+}

@@ -17169,9 +17169,66 @@ BOOL CGameSprite::ProcessEffectList()
                     }
                 }
 
-                // TODO: Incomplete (0x72EF48-0x72FB24): the party-ally
-                // membership re-derivation, the animation/tick body and the
-                // sprite-update message tail (B1b-B5b).
+                // 0x72EF4B: re-derive the party-ally membership from the
+                // allegiance. A controlled sprite (EA_CONTROLLED or the
+                // EA_0x847C3A value) that the game is not already tracking as
+                // an ally or a familiar, and that holds no portrait slot, is
+                // enrolled in the ally list; a sprite at or past
+                // EA_GOODCUTOFF is dropped from it.
+                BYTE nEnemyAlly = m_typeAI.m_nEnemyAlly;
+                BOOL bAddedToAllies = FALSE;
+                if (nEnemyAlly == CAIObjectType::EA_0x847C3A
+                    || nEnemyAlly == CAIObjectType::EA_CONTROLLED) {
+                    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+                    if (pGame->m_allies.Find(reinterpret_cast<int*>(m_id)) == NULL
+                        && pGame->m_familiars.Find(reinterpret_cast<int*>(m_id)) == NULL
+                        && pGame->GetCharacterPortraitNum(m_id) == -1) {
+                        pGame->AddCharacterToAllies(m_id);
+                        bAddedToAllies = TRUE;
+                    }
+                }
+
+                if (!bAddedToAllies && nEnemyAlly >= CAIObjectType::EA_GOODCUTOFF) {
+                    g_pBaldurChitin->GetObjectGame()->RemoveCharacterFromAllies(m_id);
+                }
+
+                // 0x72EFF2: animation-active gate. An alive, un-held sprite
+                // that a time stop does not freeze out keeps its animation
+                // marked live; a helpless, caster-held or timed-out sprite has
+                // its movement animation frozen instead.
+                if (!sub_7245D0()
+                    && !m_derivedStats.m_bCasterHold
+                    && (g_pBaldurChitin->GetObjectGame()->m_nTimeStop == 0
+                        || g_pBaldurChitin->GetObjectGame()->m_nTimeStopCaster == m_id)) {
+                    if ((m_derivedStats.m_generalState & (STATE_DEAD | STATE_STONE_DEATH | STATE_FROZEN_DEATH)) == 0
+                        || m_nSequence == CGAMESPRITE_SEQ_DIE) {
+                        m_animationRunning = TRUE;
+                    }
+                } else {
+                    // NOTE: Uninline.
+                    GetAnimation()->SetMoveScale(0);
+                    m_animationRunning = FALSE;
+                }
+
+                // TODO: Incomplete (0x72F07A-0x72F476, B2): the per-tick
+                // intoxication decay and fatigue/morale luck penalties, the
+                // encumbrance walk-scale recompute and the portrait/button
+                // refresh.
+
+                // TODO: Incomplete (0x72F476-0x72F72B, B3): re-pace the
+                // in-flight walk -- rebuild m_posDelta from the animation move
+                // scale and m_posDest while a path is running.
+
+                // TODO: Incomplete (0x72F72B-0x72F8EC, B4): death-state colour
+                // ranges -- re-push the stone/ice palette into the animation
+                // and the applied colour-range list for petrified/frozen
+                // corpses.
+
+                // TODO: Incomplete (0x72F8EC-0x72FB24, B5b): the multiplayer
+                // peer state broadcast -- the CMessageColorUpdate /
+                // CMessageWeaponImmumityUpdate / CMessageProjectileImmumityUpdate
+                // / CMessageSpellLevelImmumityUpdate messages and the 0x4E7000
+                // checksum comparison.
             }
 
             g_pBaldurChitin->GetActiveEngine()->UpdateCharacterStatus(m_id);
