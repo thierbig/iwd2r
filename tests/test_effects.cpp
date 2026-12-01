@@ -1388,3 +1388,130 @@ TEST_CASE("ProcessEffectList changes the animation, restores the sequence and qu
     }
     delete pSprite;
 }
+
+namespace {
+
+void ClearActionAndMessageState(CGameSprite* pSprite)
+{
+    while (!pSprite->m_queuedActions.IsEmpty()) {
+        delete pSprite->m_queuedActions.RemoveHead();
+    }
+
+    CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
+    while (!handler.m_messageList.IsEmpty()) {
+        delete handler.m_messageList.RemoveHead();
+    }
+}
+
+// Puts the fixture sprite through ProcessEffectList's body once.
+void RunEffectListBody(CGameSprite* pSprite)
+{
+    pSprite->field_562C = TRUE;
+    pSprite->field_7430 = 0;
+    pSprite->field_5640 = 0;
+    pSprite->m_hasColorRangeEffects = FALSE;
+    pSprite->m_hasColorEffects = FALSE;
+    pSprite->ProcessEffectList();
+}
+
+}
+
+TEST_CASE("ProcessEffectList forces the Berserk action while berserk", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    ClearActionAndMessageState(pSprite);
+
+    // CCreatureFileHeader's general state is the base HandleEffects reloads
+    // the derived stats from, so the bit belongs here.
+    pSprite->m_baseStats.m_generalState &= ~STATE_PANIC;
+    pSprite->m_baseStats.m_generalState |= STATE_BERSERK;
+    pSprite->m_berserkActive = TRUE;
+    RunEffectListBody(pSprite);
+
+    REQUIRE(!pSprite->m_queuedActions.IsEmpty());
+    CAIAction* pAction = pSprite->m_queuedActions.GetHead();
+    CHECK(pAction->m_actionID == 124);
+    CHECK(pAction->m_specificID == 0x7FFFFFFF);
+    CHECK(pAction->m_dest.x == -1);
+    CHECK(pAction->m_dest.y == -1);
+    CHECK(pSprite->m_interrupt == TRUE);
+
+    ClearActionAndMessageState(pSprite);
+    delete pSprite;
+}
+
+TEST_CASE("ProcessEffectList forces the Panic action while panicking", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    ClearActionAndMessageState(pSprite);
+
+    pSprite->m_baseStats.m_generalState &= ~STATE_BERSERK;
+    pSprite->m_baseStats.m_generalState |= STATE_PANIC;
+    RunEffectListBody(pSprite);
+
+    REQUIRE(!pSprite->m_queuedActions.IsEmpty());
+    CAIAction* pAction = pSprite->m_queuedActions.GetHead();
+    CHECK(pAction->m_actionID == 24);
+    CHECK(pAction->m_specificID == 0);
+    CHECK(pAction->m_specificID2 == -1);
+    CHECK(pAction->m_dest.x == -1);
+    CHECK(pAction->m_dest.y == -1);
+    CHECK(pSprite->m_interrupt == TRUE);
+
+    ClearActionAndMessageState(pSprite);
+    delete pSprite;
+}
+
+TEST_CASE("ProcessEffectList clears the forced action when panic ends", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    ClearActionAndMessageState(pSprite);
+
+    // Panicking on entry (field_72EC captures the derived state at the start
+    // of the pass); Reload clears it because the base state is clean, so the
+    // body sees the panic-exit transition.
+    pSprite->m_baseStats.m_generalState &= ~(STATE_BERSERK | STATE_PANIC);
+    pSprite->m_derivedStats.m_generalState |= STATE_PANIC;
+    pSprite->m_moraleFailure = FALSE;
+    RunEffectListBody(pSprite);
+
+    // The Action ID went back to the null action (GetNextAction on an empty queue).
+    CHECK(pSprite->m_curAction.m_actionID == CAIAction::NO_ACTION);
+    // The panic-exit broadcast flag and the DropPath message.
+    CHECK(pSprite->m_bSendSpriteUpdate == TRUE);
+    BOOL bDropPathMessage = FALSE;
+    POSITION pos = g_pBaldurChitin->m_cMessageHandler.m_messageList.GetHeadPosition();
+    while (pos != NULL) {
+        CMessage* pMessage = g_pBaldurChitin->m_cMessageHandler.m_messageList.GetNext(pos);
+        if (dynamic_cast<CMessageDropPath*>(pMessage) != NULL) {
+            bDropPathMessage = TRUE;
+        }
+    }
+    CHECK(bDropPathMessage);
+    // No forced action queued: the null-action clear does not re-add one.
+    CHECK(pSprite->m_queuedActions.IsEmpty());
+
+    ClearActionAndMessageState(pSprite);
+    delete pSprite;
+}
+
+TEST_CASE("ProcessEffectList resets a lingering forced action to the null action", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    ClearActionAndMessageState(pSprite);
+
+    pSprite->m_baseStats.m_generalState &= ~(STATE_BERSERK | STATE_PANIC);
+    pSprite->m_curAction.m_actionID = 124;
+    RunEffectListBody(pSprite);
+
+    REQUIRE(!pSprite->m_queuedActions.IsEmpty());
+    CHECK(pSprite->m_queuedActions.GetHead()->m_actionID == CAIAction::NO_ACTION);
+    CHECK(pSprite->m_interrupt == TRUE);
+
+    ClearActionAndMessageState(pSprite);
+    delete pSprite;
+}
