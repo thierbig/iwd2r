@@ -12838,6 +12838,20 @@ CMessageColorUpdate::CMessageColorUpdate(CGameSprite* pSprite, LONG caller, LONG
     m_appliedColorEffects = pSprite->GetDerivedStats()->m_appliedColorEffects;
 }
 
+// 0x4F69B0
+CMessageProjectileTrailingVFX::CMessageProjectileTrailingVFX(const CResRef& resRef, const CString& area,
+    const CPoint& launch, CPoint targetPoint, SHORT launchHeight, LONG caller, LONG target)
+    : CMessage(caller, target)
+{
+    m_resRef = resRef;
+    m_resRef2 = area;
+    m_launchX = launch.x;
+    m_launchY = launch.y;
+    m_targetX = targetPoint.x;
+    m_targetY = targetPoint.y;
+    m_launchHeight = launchHeight;
+}
+
 // 0x4F6FC0
 CMessageColorUpdate::~CMessageColorUpdate()
 {
@@ -29294,6 +29308,14 @@ void CMessage96::Run()
 SHORT CMessageProjectileTrailingVFX::GetCommType()
 {
     return BROADCAST_OTHERS;
+}
+
+// 0x799CA0
+void CMessageProjectileTrailingVFX::Run()
+{
+    // NOTE: The exe's body is a bare `ret` (the same empty virtual as
+    // IcewindCGameEffectDominate's 0x799CA0 neighbours); the message only
+    // exists to announce a trailing effect to the other players.
 }
 
 // 0x511D00

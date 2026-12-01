@@ -8,9 +8,11 @@
 #include "CGameSprite.h"
 #include "CInfGame.h"
 #include "CInfinity.h"
+#include "CMessage.h"
 #include "CParticle.h"
 #include "CPathSearch.h"
 #include "CUtil.h"
+#include "CVisualEffect.h"
 
 #include <math.h>
 
@@ -587,16 +589,55 @@ void CProjectileBAM::Fire(CGameArea* pArea, LONG source, LONG target, CPoint tar
     }
 
     if (strcmp(m_sVisualEffect, "") != 0) {
-        // TODO: Incomplete (0x5794F1-0x5796A8). The original creates the
-        // visual effect object named m_sVisualEffect (0x554D20, from its VEF
-        // resource) at the launch point aimed at the target and keeps its id
-        // in field_182; it then sets the object's speed (+0x82) to m_speed
-        // and its flag +0x9A bit 0. The object's class is not ported, so
-        // field_182 stays INVALID_INDEX. NOTE: The original also queues a
-        // message (vtable 0x84D328, BROADCAST_OTHERS) with the effect, the
-        // area, the two points and the height; its Run is empty and it only
-        // goes to the other players (single player only,
-        // docs/adr/0002-single-player-only.md).
+        // 0x52C3D4-0x52C58B: this function's own copy of the trailing-VEF
+        // block (the same source as CProjectileSingleTarget::Fire's
+        // 0x5794F1-0x5796A8; an earlier TODO here cited that other range).
+        // NOTE: 0x579519 CVisualEffect::Load; the effect object's class is
+        // ported (src/CVisualEffect.cpp:246). Its speed/flags are set through
+        // the object-array deny loop below.
+        field_182 = CVisualEffect::Load(m_sVisualEffect,
+            pArea,
+            ptLaunch,
+            m_targetId,
+            ptTarget,
+            nSourceHeight);
+
+        // NOTE: The trailing effect is announced to the other players only;
+        // its Run is empty (vtable 0x84D328, CMessageProjectileTrailingVFX).
+        // Single player queues and drops it (docs/adr/0002-single-player-only.md).
+        CString sAreaName;
+        pArea->m_resRef.CopyToString(sAreaName);
+
+        CResRef cVisualEffectRes(m_sVisualEffect);
+        CMessageProjectileTrailingVFX* pMessage = new CMessageProjectileTrailingVFX(cVisualEffectRes,
+            sAreaName,
+            ptLaunch,
+            ptTarget,
+            static_cast<SHORT>(nSourceHeight),
+            m_id,
+            m_targetId);
+        g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
+
+        CVisualEffect* pVisualEffect;
+
+        BYTE rcVisualEffect;
+        do {
+            rcVisualEffect = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(field_182,
+                CGameObjectArray::THREAD_ASYNCH,
+                reinterpret_cast<CGameObject**>(&pVisualEffect),
+                INFINITE);
+        } while (rcVisualEffect == CGameObjectArray::SHARED || rcVisualEffect == CGameObjectArray::DENIED);
+
+        if (rcVisualEffect == CGameObjectArray::SUCCESS) {
+            // NOTE: 0x57966E/0x579678: the effect flies at the projectile's
+            // speed and carries the render flag bit 0.
+            pVisualEffect->m_nSpeed = m_speed;
+            pVisualEffect->m_flags |= 1;
+
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(field_182,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+        }
     }
 
     m_nStartDistance = (ptTarget.y - ptLaunch.y) * (ptTarget.y - ptLaunch.y) * 16 / 9
