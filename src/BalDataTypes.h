@@ -81,22 +81,23 @@ typedef struct UI_Control_Text_st {
     /* 0068 */ WORD field_68;
 } UI_CONTROL_EDIT;
 
-// TODO: Incomplete.
+// NOTE: Layout verified against CUIControlSlider::CUIControlSlider 0x4D5B90
+// (which reads every field through +0x32); sizeof 0x34 with pack(2).
 typedef struct UI_Control_Slider_st {
-    UI_CONTROL base;
-    RESREF refBackground;
-    RESREF refKnob;
-    SHORT nSequence;
-    SHORT nKnobFrame;
-    SHORT nActiveKnobFrame;
-    SHORT nKnobOffsetX;
-    SHORT nKnobOffsetY;
-    SHORT nKnobJumpWidth;
-    SHORT nKnobJumpCount;
-    SHORT nTrackMinY;
-    SHORT nTrackMaxY;
-    SHORT nTrackMinX;
-    SHORT nTrackMaxX;
+    /* 0000 */ UI_CONTROL base;
+    /* 000E */ RESREF refBackground;
+    /* 0016 */ RESREF refKnob;
+    /* 001E */ SHORT nSequence;
+    /* 0020 */ SHORT nKnobFrame;
+    /* 0022 */ SHORT nActiveKnobFrame;
+    /* 0024 */ SHORT nKnobOffsetX;
+    /* 0026 */ SHORT nKnobOffsetY;
+    /* 0028 */ SHORT nKnobJumpWidth;
+    /* 002A */ SHORT nKnobJumpCount;
+    /* 002C */ SHORT nTrackMinY;
+    /* 002E */ SHORT nTrackMaxY;
+    /* 0030 */ SHORT nTrackMinX;
+    /* 0032 */ SHORT nTrackMaxX;
 } UI_CONTROL_SLIDER;
 
 typedef struct UI_Control_Label_st {

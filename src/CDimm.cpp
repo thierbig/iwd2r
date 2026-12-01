@@ -316,10 +316,15 @@ BOOL CDimm::CDScan(USHORT a2)
 // 0x7828D0
 WORD CDimm::CDSwitch(WORD drive, CString& sDrive, BOOLEAN a3)
 {
-    // TODO: Incomplete.
-
-    // NOTE: Not in the original: it asks for the CD here; 0 is the player's
-    // cancel, on which the caller quits with exit code 0. Say why.
+    // NOTE: The CD request is deliberately not ported. The original opens the
+    // drive's CD volume and, when the disc is absent, asks the player to
+    // insert it and retries (the CFileFind loop, 0x7828D0-0x7838F6); our
+    // platform has no CD medium - platform/fs.cpp re-roots the install's HD0:
+    // aliases onto the data folder - so every resource is local and a failed
+    // drive lookup means the install is incomplete. Returning 0 keeps the
+    // original player-cancel semantics: the ported caller
+    // (CDimm::GetResFileName) still exits with EXIT_SUCCESS on it. Residual
+    // (docs/followups.md): aliases outside HD0 are not re-rooted.
     fprintf(stderr, "iwd2r: no drive holds %s (drives 0x%x); the CD request is not ported, quitting\n", static_cast<const char*>(sDrive), drive);
     fflush(stderr);
 
