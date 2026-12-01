@@ -1649,3 +1649,37 @@ TEST_CASE("effects-iwd: the mold touch and shroud of flame areas pick their targ
     pShroud->RemoveSelf();
     ClearMessages();
 }
+
+TEST_CASE("effects-iwd: the immunity update messages copy the sprite's immunity blocks", "[effects][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+
+    CDerivedStats* pStats = pSprite->GetDerivedStats();
+    pStats->m_cImmunitiesProjectile.AddTail(reinterpret_cast<DWORD*>(static_cast<INT_PTR>(0x1234)));
+    for (INT i = 0; i < 10; i++) {
+        pStats->m_cImmunitiesSpellLevel.m_levels[i] = i + 0x10;
+    }
+
+    // CMessageProjectileImmumityUpdate 0x514F60: the base records the ids
+    // (source = caller, target = target) and +0xC copies the sprite's list.
+    CMessageProjectileImmumityUpdate projectile(pSprite, 11, 22);
+    CHECK(projectile.GetSource() == 11);
+    CHECK(projectile.GetTarget() == 22);
+    CHECK(projectile.m_projectileImmunities.OnList(0x1234));
+
+    // CMessageSpellLevelImmumityUpdate 0x516CD0: +0xC copies the sprite's
+    // m_cImmunitiesSpellLevel (CDerivedStats +0x1DC..+0x204).
+    CMessageSpellLevelImmumityUpdate spellLevels(pSprite, 33, 44);
+    CHECK(spellLevels.GetSource() == 33);
+    CHECK(spellLevels.GetTarget() == 44);
+    for (INT i = 0; i < 10; i++) {
+        CHECK(spellLevels.m_spellLevelImmunities.m_levels[i] == i + 0x10);
+    }
+
+    // A NULL sprite only initializes the base: the block stays as the
+    // constructor left it (the exe's copy is guarded by a null test).
+    CMessageProjectileImmumityUpdate noSprite(NULL, 55, 66);
+    CHECK(noSprite.GetSource() == 55);
+    CHECK(noSprite.GetTarget() == 66);
+    CHECK(noSprite.m_projectileImmunities.IsEmpty());
+}

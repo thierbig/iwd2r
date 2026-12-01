@@ -27286,6 +27286,15 @@ void CMessageWeaponImmumityUpdate::Run()
 
 // -----------------------------------------------------------------------------
 
+// 0x516CD0
+CMessageSpellLevelImmumityUpdate::CMessageSpellLevelImmumityUpdate(CGameSprite* pSprite, LONG caller, LONG target)
+    : CMessage(caller, target)
+{
+    if (pSprite != NULL) {
+        m_spellLevelImmunities = pSprite->GetDerivedStats()->m_cImmunitiesSpellLevel;
+    }
+}
+
 // NOTE: The original folds this destructor into 0x4B2340, a body it shares
 // with the other message classes whose destructors do nothing of their own
 // (the original calls it 121-411 times per scenario, ours never calls this
@@ -29423,6 +29432,15 @@ BOOL CMessageProjectileTrailingVFX::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 SHORT CMessageProjectileImmumityUpdate::GetCommType()
 {
     return BROADCAST_OTHERS;
+}
+
+// 0x514F60
+CMessageProjectileImmumityUpdate::CMessageProjectileImmumityUpdate(CGameSprite* pSprite, LONG caller, LONG target)
+    : CMessage(caller, target)
+{
+    if (pSprite != NULL) {
+        m_projectileImmunities = pSprite->GetDerivedStats()->m_cImmunitiesProjectile;
+    }
 }
 
 // 0x514FF0
