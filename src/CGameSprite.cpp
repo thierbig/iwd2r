@@ -17394,11 +17394,61 @@ BOOL CGameSprite::ProcessEffectList()
                     }
                 }
 
-                // TODO: Incomplete (0x72F8EC-0x72FB24, B5b): the multiplayer
-                // peer state broadcast -- the CMessageColorUpdate /
-                // CMessageWeaponImmumityUpdate / CMessageProjectileImmumityUpdate
-                // / CMessageSpellLevelImmumityUpdate messages and the 0x4E7000
-                // checksum comparison.
+                // 0x72F8EC: multiplayer-peer sprite state broadcast. When the
+                // sprite is in an area and this host owns it (single player --
+                // no service provider -- or the local player is its remote
+                // owner), flag the sprite update and queue one message for each
+                // derived-stat group whose contents changed since the last
+                // tick; every group is dirty-checked against its cached
+                // count/mask, so an unchanged group sends nothing.
+                if (m_pArea != NULL
+                    && (g_pChitin->cNetwork.GetServiceProvider() == CNetwork::SERV_PROV_NULL
+                        || g_pChitin->cNetwork.m_idLocalPlayer == m_remotePlayerID)) {
+                    m_bSendSpriteUpdate = TRUE;
+
+                    // Colour: both cache slots are compared against the applied
+                    // colour-effect count exactly as the exe does; the
+                    // colour-range count refreshes the second slot.
+                    if (m_derivedStats.m_appliedColorEffects.GetCount() != field_7536
+                        || m_derivedStats.m_appliedColorEffects.GetCount() != field_7532) {
+                        CMessage* message = new CMessageColorUpdate(this, m_id, m_id);
+                        g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+                        field_7536 = m_derivedStats.m_appliedColorEffects.GetCount();
+                        field_7532 = m_derivedStats.m_appliedColorRanges.GetCount();
+                    }
+
+                    // Weapon immunities: keyed on the list count.
+                    if (m_derivedStats.m_cImmunitiesWeapon.GetCount() != field_9D08) {
+                        CMessage* message = new CMessageWeaponImmumityUpdate(this, m_id, m_id);
+                        g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+                        field_9D08 = m_derivedStats.m_cImmunitiesWeapon.GetCount();
+                    }
+
+                    // Projectile immunities: keyed on the list count.
+                    if (m_derivedStats.m_cImmunitiesProjectile.GetCount() != field_9D0C) {
+                        CMessage* message = new CMessageProjectileImmumityUpdate(this, m_id, m_id);
+                        g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+                        field_9D0C = m_derivedStats.m_cImmunitiesProjectile.GetCount();
+                    }
+
+                    // Spell-level immunities: keyed on the weighted checksum of
+                    // m_levels[1..9]; m_levels[0] (CGameSprite+0xAFC) is the
+                    // skipped first DWORD of the exe's block pointer.
+                    LONG nChecksum = ComputeSpriteUpdateChecksum(
+                        reinterpret_cast<const DWORD*>(&m_derivedStats.m_cImmunitiesSpellLevel.m_levels[1]));
+                    if (nChecksum != field_9D10) {
+                        CMessage* message = new CMessageSpellLevelImmumityUpdate(this, m_id, m_id);
+                        g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+                        // The exe recomputes the checksum for the store; the
+                        // input cannot have changed between the two calls.
+                        field_9D10 = ComputeSpriteUpdateChecksum(
+                            reinterpret_cast<const DWORD*>(&m_derivedStats.m_cImmunitiesSpellLevel.m_levels[1]));
+                    }
+                }
             }
 
             g_pBaldurChitin->GetActiveEngine()->UpdateCharacterStatus(m_id);
