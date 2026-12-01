@@ -23,12 +23,12 @@
 #include "CPathSearch.h"
 #include "CProjectile.h"
 #include "CProjectileSingleTarget.h"
+#include "CScreenChapter.h"
 #include "CScreenCharacter.h"
 #include "CScreenCreateChar.h"
 #include "CScreenInventory.h"
 #include "CScreenMap.h"
 #include "CScreenStore.h"
-#include "CScreenChapter.h"
 #include "CScreenWorld.h"
 #include "CScreenWorldMap.h"
 #include "CSpawn.h"
@@ -37,6 +37,7 @@
 #include "CUtil.h"
 #include "CVariableHash.h"
 #include "CVidInf.h"
+#include "CVisualEffect.h"
 #include "Icewind586B70.h"
 #include "IcewindCGameEffects.h"
 #include "IcewindCVisualEffect.h"
@@ -18982,11 +18983,27 @@ BOOL CGameSprite::HandleEffects()
 
         m_activeImprisonment = TRUE;
 
-        // TODO: Incomplete. The original takes the visual effect object
-        // field_72E2 from the object array (GetDeny, retried while it
-        // reports busy) and marks its effects for deletion with 0x555200
-        // before ReleaseDeny (0x7345C2-0x734634); IcewindCVisualEffect
-        // has no port of 0x555200 yet.
+        // 0x7345C2-0x734639: the imprisoned sprite's visual effect object
+        // (field_72E2) marks all of its effects for deletion.
+        {
+            CVisualEffect* pVisualEffect;
+
+            BYTE rc;
+            do {
+                rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(field_72E2,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    reinterpret_cast<CGameObject**>(&pVisualEffect),
+                    INFINITE);
+            } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+            if (rc == CGameObjectArray::SUCCESS) {
+                pVisualEffect->SetAllDelete();
+
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(field_72E2,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+            }
+        }
 
         m_bonusStats.BonusInit();
 
@@ -33329,9 +33346,50 @@ SHORT CGameSprite::sub_7615F0(int a1)
 }
 
 // 0x761650
+// The fixed polymorph/shapeshift re-equip sweep: the shape-change items are
+// searched for in the sprite's personal inventory and unequipped (or equipped
+// when the action flag says so), then the two fixed polymorph items are
+// equipped through the action's string1.
 void CGameSprite::sub_761650()
 {
-    // TODO: Incomplete.
+    static const char* sShapeItems[] = {
+        "00CIMHP1",
+        "00Troll1",
+        "11Veira3",
+        "40lycant",
+    };
+    static const char* sPolymorphItems[] = {
+        "41CIMIRR",
+        "41Oria",
+    };
+
+    CString sOriginal = m_curAction.GetString1();
+
+    // NOTE: The original zeroes m_curAction.m_specificID (CGameSprite+0x52C
+    // = m_curAction+0xB6; not m_modalCounter, which is +0x723C) here and then
+    // tests that same field below, so the Equip arm is dead in the original.
+    // Kept faithfully.
+    m_curAction.m_specificID = 0;
+
+    for (int nItem = 0; nItem < 4; nItem++) {
+        m_curAction.SetString1(CString(sShapeItems[nItem]));
+
+        SHORT nSlot = FindItemPersonal(m_curAction.GetString1(), 0, FALSE);
+        if (nSlot != -1) {
+            if (m_curAction.m_specificID == 0) {
+                m_equipment.m_items[nSlot]->Unequip(this, nSlot, TRUE, FALSE);
+            } else {
+                m_equipment.m_items[nSlot]->Equip(this, nSlot, FALSE);
+            }
+        }
+    }
+
+    for (int nItem = 0; nItem < 2; nItem++) {
+        m_curAction.SetString1(CString(sPolymorphItems[nItem]));
+        EquipItem();
+    }
+
+    m_curAction.SetString1(sOriginal);
 }
 
 // 0x761AB0
@@ -34166,8 +34224,12 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
                 && m_baseStats.m_skills[CGAMESPRITE_SKILL_CONCENTRATION] >= 4;
         }
     case CGAMESPRITE_FEAT_MERCANTILE_BACKGROUND:
-        // TODO: Incomplete.
-        return FALSE;
+        // 0x76369E: a human, a gray dwarf or a deep gnome.
+        return m_typeAI.m_nRace == CAIOBJECTTYPE_R_HUMAN
+            || (m_typeAI.m_nRace == CAIOBJECTTYPE_R_DWARF
+                && m_typeAI.m_nSubRace == CAIOBJECTTYPE_SUBRACE_DWARF_GRAY)
+            || (m_typeAI.m_nRace == CAIOBJECTTYPE_R_GNOME
+                && m_typeAI.m_nSubRace == CAIOBJECTTYPE_SUBRACE_GNOME_DEEP);
     case CGAMESPRITE_FEAT_RESIST_POISON:
         // A half-orc, or a dwarf of subrace 2 (0x7636E9), of character level
         // 1.
@@ -38290,20 +38352,30 @@ SHORT CGameSprite::GiveItem(CGameAIBase* pTarget)
 
     CItem* pItem;
     if (nSlot == -1) {
-        // TODO: Incomplete. The original's arm for a name not carried calls
-        // DropItemFromBag (0x722740, now ported, through CInfGame 0x5C8C30)
-        // and a miss is ACTION_ERROR, but a hit still runs Unequip(-1) and
-        // clears m_items[-1]: the write lands on +0x4AD4, the tail (field_18)
-        // of m_shapeshifts, an out-of-bounds original write whose target's
-        // meaning is unclear. Until that is understood the arm stays unwired,
-        // so an item in a bag is not given.
-        return ACTION_ERROR;
+        // 0x7575AE: the name is in a bag, not the personal inventory.
+        pItem = DropItemFromBag(m_curAction.GetString1());
+        if (pItem == NULL) {
+            return ACTION_ERROR;
+        }
     } else {
         pItem = m_equipment.m_items[nSlot];
     }
 
     Unequip(nSlot);
-    m_equipment.m_items[nSlot] = NULL;
+
+    // NOTE: 0x757601: the original stores m_equipment.m_items[nSlot] = NULL
+    // with the bag arm's nSlot still -1, so the store lands out of bounds at
+    // CGameSprite+0x4AD4, the last DWORD of m_shapeshifts (field_18). This is
+    // an original defect and is preserved: the tree's spell list is wider
+    // than the exe's (std::vector), so a literal m_items[-1] store would cover
+    // the vector tail rather than that field; writing the field the original
+    // actually zeroes keeps its observable effect (field_18 = 0) without a
+    // wider stray store.
+    if (nSlot == -1) {
+        m_shapeshifts.field_18 = 0;
+    } else {
+        m_equipment.m_items[nSlot] = NULL;
+    }
 
     if (pTarget->GetObjectType() == CGameObject::TYPE_SPRITE) {
         CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
