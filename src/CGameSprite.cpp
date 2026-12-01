@@ -17215,9 +17215,48 @@ BOOL CGameSprite::ProcessEffectList()
                 // encumbrance walk-scale recompute and the portrait/button
                 // refresh.
 
-                // TODO: Incomplete (0x72F476-0x72F72B, B3): re-pace the
-                // in-flight walk -- rebuild m_posDelta from the animation move
-                // scale and m_posDest while a path is running.
+                // 0x72F476: re-pace the in-flight walk. When this pass
+                // changed the animation's move scale (the encumbrance / class
+                // movement logic above) while the sprite is still following a
+                // path, rebuild m_posDelta -- the fixed-point (<< EXACT_SCALE,
+                // 10) sub-pixel step m_posExact accrues each frame as the
+                // sprite slides from m_pos toward m_posDest -- so the rest of
+                // the slide runs at the new speed. m_pPath != NULL is the
+                // "still walking" gate; with the move scale unchanged
+                // (== field_72EA, cached above) the delta is already correct.
+                if (GetAnimation()->GetMoveScale() != field_72EA && m_pPath != NULL) {
+                    LONG dx = m_posDest.x - m_pos.x;
+                    LONG dy = m_posDest.y - m_pos.y;
+
+                    // The exe forms dy*dy*16/9 in 32-bit arithmetic (the
+                    // 0x38E38E39 magic) and takes CUtil_Hypotenuse (sqrt)
+                    // plus 0.5 straight into __ftol, which truncates; the
+                    // +0.5 is the rounding to nearest.
+                    INT nScale = static_cast<INT>(sqrt(static_cast<double>((dy * dy * 16) / 9 + dx * dx)) + 0.5);
+
+                    if (nScale == 0) {
+                        m_posDelta.x = 0;
+                        m_posDelta.y = 0;
+                    } else if (GetAnimation()->GetMoveScale() > 8) {
+                        // Fast movement: split the remaining distance into
+                        // whole frames and step one frame's worth toward the
+                        // destination.
+                        if (nScale >= GetAnimation()->GetMoveScale()) {
+                            nScale = (nScale + GetAnimation()->GetMoveScale() / 2) / GetAnimation()->GetMoveScale();
+                        } else {
+                            nScale = 1;
+                        }
+
+                        m_posDelta.x = (dx << EXACT_SCALE) / nScale;
+                        m_posDelta.y = (((dy * 4) / 3) << EXACT_SCALE) / nScale;
+                    } else {
+                        // Slow movement: scale the unit displacement by the
+                        // move scale, then spread it over the remaining
+                        // distance.
+                        m_posDelta.x = ((dx << EXACT_SCALE) * GetAnimation()->GetMoveScale()) / nScale;
+                        m_posDelta.y = ((((dy * 4) / 3) << EXACT_SCALE) * GetAnimation()->GetMoveScale()) / nScale;
+                    }
+                }
 
                 // TODO: Incomplete (0x72F72B-0x72F8EC, B4): death-state colour
                 // ranges -- re-push the stone/ice palette into the animation

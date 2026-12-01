@@ -25,6 +25,7 @@
 #include <atomic>
 #include <chrono>
 #include <climits>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -1593,6 +1594,66 @@ TEST_CASE("ProcessEffectList keeps the animation live for an active sprite", "[e
 
     CHECK(pSprite->m_animationRunning == TRUE);
 
+    ClearActionAndMessageState(pSprite);
+    delete pSprite;
+}
+
+namespace {
+
+// Controls the move scale the ProcessEffectList animation calls see: the pass
+// caches it as field_72EA, then ResetMoveScale (called by the body) normalizes
+// it to 10, so B3 sees a change and rebuilds m_posDelta.
+class SteeringAnimationType : public CGameAnimationType {
+public:
+    void ResetMoveScale() override { m_moveScale = 10; }
+    BYTE GetMoveScale() override { return m_moveScale; }
+    BYTE GetMoveScaleDefault() override { return 10; }
+    void SetMoveScale(BYTE scale) override { m_moveScale = scale; }
+
+    BYTE m_moveScale = 0;
+};
+
+}
+
+TEST_CASE("ProcessEffectList re-paces the in-flight walk after a move-scale change", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    ClearActionAndMessageState(pSprite);
+
+    CGameAnimation* pAnimation = pSprite->GetAnimation();
+    CGameAnimationType* pOldAnimationType = pAnimation->m_animation;
+    SteeringAnimationType steering;
+    steering.m_moveScale = 5;
+    pAnimation->m_animation = &steering;
+
+    LONG* pPath = new LONG[1];
+    pPath[0] = 0;
+    pSprite->m_pPath = pPath;
+    pSprite->m_posDest = CPoint(pSprite->m_pos.x + 100, pSprite->m_pos.y + 60);
+
+    RunEffectListBody(pSprite);
+
+    pAnimation->m_animation = pOldAnimationType;
+
+    // The body normalized the 5 to 10, so B3 ran with the fast-movement branch.
+    REQUIRE(steering.m_moveScale == 10);
+
+    LONG dx = 100;
+    LONG dy = 60;
+    INT nScale = static_cast<INT>(sqrt(static_cast<double>((dy * dy * 16) / 9 + dx * dx)) + 0.5);
+    REQUIRE(nScale != 0);
+    REQUIRE(nScale >= 10);
+    nScale = (nScale + 10 / 2) / 10;
+    LONG nExpectedX = (dx << CGameSprite::EXACT_SCALE) / nScale;
+    LONG nExpectedY = (((dy * 4) / 3) << CGameSprite::EXACT_SCALE) / nScale;
+
+    CHECK(pSprite->m_posDelta.x == nExpectedX);
+    CHECK(pSprite->m_posDelta.y == nExpectedY);
+    CHECK((pSprite->m_posDelta.x != 0 || pSprite->m_posDelta.y != 0));
+
+    pSprite->m_pPath = NULL;
+    delete[] pPath;
     ClearActionAndMessageState(pSprite);
     delete pSprite;
 }
