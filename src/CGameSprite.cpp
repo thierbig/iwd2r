@@ -17001,14 +17001,28 @@ BOOL CGameSprite::ProcessEffectList()
                     GetAnimation()->SetMoveScale(static_cast<BYTE>(nMoveScale));
                 }
 
-                // TODO: Incomplete (0x72E3A8-0x72E70E): the color ranges
-                // (m_hasColorRangeEffects), the color
-                // effects (m_hasColorEffects), the animation change with
-                // its search bitmap update and sequence reset (field_5640),
-                // and their messages. The sequence reset calls SetSequence
-                // (0x707230) twice, which can draw rand (0x7077AE), so a
-                // creature whose animation changes here leaves our rand
-                // state behind the original's.
+                // The base-stat colour ranges (0x72E3A8-0x72E3FC): the
+                // seven values at m_baseStats.m_colors (CCreatureFileHeader
+                // +0x24, CGameSprite+0x5C8) go to the animation.
+                if (m_hasColorRangeEffects) {
+                    for (INT i = 0; i < 7; i++) {
+                        // NOTE: Uninline.
+                        GetAnimation()->SetColorRange(static_cast<BYTE>(i), m_baseStats.m_colors[i]);
+                    }
+                }
+
+                // The colour-effect reset (0x72E3FC-0x72E437).
+                if (m_hasColorEffects) {
+                    // NOTE: Uninline.
+                    GetAnimation()->ClearColorEffectsAll();
+                }
+
+                // TODO: Incomplete (0x72E437-0x72E70E): the animation change
+                // with its search bitmap update and sequence reset
+                // (field_5640), and their messages. The sequence reset calls
+                // SetSequence (0x707230) twice, which can draw rand
+                // (0x7077AE), so a creature whose animation changes here
+                // leaves our rand state behind the original's.
 
                 m_hasColorRangeEffects = FALSE;
                 m_hasColorEffects = FALSE;
