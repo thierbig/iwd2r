@@ -17086,9 +17086,92 @@ BOOL CGameSprite::ProcessEffectList()
 
                 m_bForceVisualEffects = TRUE;
 
-                // TODO: Incomplete (0x72E759-0x72FB24): the AI actions and
-                // messages that follow a change of state (the general
-                // state against field_72EC, the current action).
+                // 0x72E759: while berserk, force the Berserk() action. When
+                // the sprite is in STATE_BERSERK with the berserk timer live
+                // (m_berserkActive) and it is neither attacking nor already
+                // berserking, drop its current actions and path and push an
+                // empty-target Berserk() (ACTION.IDS 124).
+                if ((m_derivedStats.m_generalState & STATE_BERSERK) != 0
+                    && m_berserkActive
+                    && m_curAction.m_actionID != CAIAction::ATTACK
+                    && m_curAction.m_actionID != 124 /* Berserk() */) {
+                    CAIAction action;
+                    action.m_actionID = 124;
+                    action.m_specificID = 0x7FFFFFFF;
+                    action.m_specificID2 = 0;
+                    action.m_specificID3 = 0;
+                    action.m_dest.x = -1;
+                    action.m_dest.y = -1;
+                    action.m_string1 = "";
+                    action.m_string2 = "";
+                    action.m_internalFlags = 0;
+
+                    // NOTE: Uninline.
+                    ClearActions(FALSE);
+                    DropPath();
+                    m_interrupt = TRUE;
+                    AddAction(action);
+                }
+
+                // 0x72EC32: while panicking, force the Panic() action. Clear
+                // the sprite's actions and push an empty-target Panic()
+                // (ACTION.IDS 24).
+                if ((m_derivedStats.m_generalState & STATE_PANIC) != 0) {
+                    CAIAction action;
+                    action.m_actionID = 24;
+                    action.m_specificID = 0;
+                    action.m_specificID2 = -1;
+                    action.m_specificID3 = 0;
+                    action.m_dest.x = -1;
+                    action.m_dest.y = -1;
+                    action.m_string1 = "";
+                    action.m_string2 = "";
+                    action.m_internalFlags = 0;
+
+                    // NOTE: Uninline.
+                    ClearActions(FALSE);
+                    m_interrupt = TRUE;
+                    AddAction(action);
+                } else {
+                    // 0x72EA81: panic-exit idle. The sprite was panicking
+                    // last tick (the cached general state field_72EC has
+                    // STATE_PANIC) and its morale has not failed, so it has
+                    // just calmed down: drop its path and fall back to the
+                    // next queued action. A network owner also flags a
+                    // sprite-state broadcast.
+                    if ((field_72EC & STATE_PANIC) != 0 && !m_moraleFailure) {
+                        if (g_pChitin->cNetwork.GetServiceProvider() == CNetwork::SERV_PROV_NULL
+                            || g_pChitin->cNetwork.m_idLocalPlayer == m_remotePlayerID) {
+                            m_bSendSpriteUpdate = TRUE;
+                        }
+
+                        // NOTE: Uninline.
+                        ClearActions(FALSE);
+
+                        CMessage* message = new CMessageDropPath(m_id, m_id);
+                        g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+                        CAIAction action;
+                        SetCurrAction(GetNextAction(action));
+                    }
+
+                    // 0x72EC25: once a sprite is no longer panicking, clear a
+                    // lingering Berserk()/Panic() forced action back to the
+                    // null action.
+                    if (m_curAction.m_actionID == 124 /* Berserk() */
+                        || m_curAction.m_actionID == 24 /* Panic() */) {
+                        CAIAction action(CAIAction::NULL_ACTION);
+
+                        // NOTE: Uninline.
+                        ClearActions(FALSE);
+                        m_interrupt = TRUE;
+                        AddAction(action);
+                    }
+                }
+
+                // TODO: Incomplete (0x72EF48-0x72FB24): the party-ally
+                // membership re-derivation, the animation/tick body and the
+                // sprite-update message tail (B1b-B5b).
             }
 
             g_pBaldurChitin->GetActiveEngine()->UpdateCharacterStatus(m_id);
