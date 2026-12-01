@@ -1313,9 +1313,23 @@ public:
         m_nClearCalls++;
     }
 
+    BOOL IsFalseColor() override
+    {
+        return m_bFalseColor;
+    }
+
+    void SetColorRangeAll(BYTE rangeValue) override
+    {
+        m_nSetAllCalls++;
+        m_nSetAllValue = rangeValue;
+    }
+
     BYTE m_ranges[7];
     INT m_nSetCalls = 0;
     INT m_nClearCalls = 0;
+    INT m_nSetAllCalls = 0;
+    BYTE m_nSetAllValue = 0;
+    BOOL m_bFalseColor = TRUE;
 };
 
 }
@@ -1346,6 +1360,113 @@ TEST_CASE("ProcessEffectList applies the base-stat colour ranges and clears the 
     CHECK(recording.m_nClearCalls == 1);
 
     delete pSprite;
+}
+
+TEST_CASE("ProcessEffectList re-pushes the stone and ice death colour ranges", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+
+    // The exe's death-state block runs after HandleEffects; the derived
+    // general state is reloaded from the base stats there, so seed the base.
+    // A stone-death sprite re-pushes CVidPalette::STONE into seven ranges and
+    // the applied colour-range list, and does not call SetColorRangeAll.
+    {
+        CGameSprite* pSprite = MakeSprite();
+        CGameAnimation* pAnimation = pSprite->GetAnimation();
+        CGameAnimationType* pOldAnimationType = pAnimation->m_animation;
+        RecordingAnimationType recording;
+        pAnimation->m_animation = &recording;
+
+        pSprite->m_derivedStats.m_appliedColorRanges.ClearAll();
+        pSprite->m_baseStats.m_generalState = STATE_STONE_DEATH;
+        pSprite->m_hasColorRangeEffects = FALSE;
+        pSprite->m_hasColorEffects = FALSE;
+        pSprite->field_562C = TRUE;
+
+        pSprite->ProcessEffectList();
+
+        CHECK(pSprite->m_hasColorRangeEffects == TRUE);
+        CHECK(recording.m_nSetCalls == 7);
+        for (INT i = 0; i < 7; i++) {
+            CHECK(recording.m_ranges[i] == CVidPalette::STONE);
+        }
+        CHECK(recording.m_nSetAllCalls == 0);
+        REQUIRE(pSprite->m_derivedStats.m_appliedColorRanges.GetCount() == 7);
+        POSITION pos = pSprite->m_derivedStats.m_appliedColorRanges.GetHeadPosition();
+        for (INT i = 0; pos != NULL; i++) {
+            CColorRange* pColorRange = pSprite->m_derivedStats.m_appliedColorRanges.GetNext(pos);
+            REQUIRE(pColorRange != NULL);
+            CHECK(pColorRange->m_range == i);
+            CHECK(pColorRange->m_color == CVidPalette::STONE);
+        }
+
+        pAnimation->m_animation = pOldAnimationType;
+        delete pSprite;
+    }
+
+    // A frozen-death sprite pushes CVidPalette::ICE and, unlike the stone
+    // branch, ends with SetColorRangeAll(ICE).
+    {
+        CGameSprite* pSprite = MakeSprite();
+        CGameAnimation* pAnimation = pSprite->GetAnimation();
+        CGameAnimationType* pOldAnimationType = pAnimation->m_animation;
+        RecordingAnimationType recording;
+        pAnimation->m_animation = &recording;
+
+        pSprite->m_derivedStats.m_appliedColorRanges.ClearAll();
+        pSprite->m_baseStats.m_generalState = STATE_FROZEN_DEATH;
+        pSprite->m_hasColorRangeEffects = FALSE;
+        pSprite->m_hasColorEffects = FALSE;
+        pSprite->field_562C = TRUE;
+
+        pSprite->ProcessEffectList();
+
+        CHECK(pSprite->m_hasColorRangeEffects == TRUE);
+        CHECK(recording.m_nSetCalls == 7);
+        for (INT i = 0; i < 7; i++) {
+            CHECK(recording.m_ranges[i] == CVidPalette::ICE);
+        }
+        CHECK(recording.m_nSetAllCalls == 1);
+        CHECK(recording.m_nSetAllValue == CVidPalette::ICE);
+        REQUIRE(pSprite->m_derivedStats.m_appliedColorRanges.GetCount() == 7);
+        POSITION pos = pSprite->m_derivedStats.m_appliedColorRanges.GetHeadPosition();
+        for (INT i = 0; pos != NULL; i++) {
+            CColorRange* pColorRange = pSprite->m_derivedStats.m_appliedColorRanges.GetNext(pos);
+            REQUIRE(pColorRange != NULL);
+            CHECK(pColorRange->m_range == i);
+            CHECK(pColorRange->m_color == CVidPalette::ICE);
+        }
+
+        pAnimation->m_animation = pOldAnimationType;
+        delete pSprite;
+    }
+
+    // An animation that is not false-coloured takes neither branch, even for
+    // a stone-death sprite.
+    {
+        CGameSprite* pSprite = MakeSprite();
+        CGameAnimation* pAnimation = pSprite->GetAnimation();
+        CGameAnimationType* pOldAnimationType = pAnimation->m_animation;
+        RecordingAnimationType recording;
+        recording.m_bFalseColor = FALSE;
+        pAnimation->m_animation = &recording;
+
+        pSprite->m_derivedStats.m_appliedColorRanges.ClearAll();
+        pSprite->m_baseStats.m_generalState = STATE_STONE_DEATH;
+        pSprite->m_hasColorRangeEffects = FALSE;
+        pSprite->m_hasColorEffects = FALSE;
+        pSprite->field_562C = TRUE;
+
+        pSprite->ProcessEffectList();
+
+        CHECK(pSprite->m_hasColorRangeEffects == FALSE);
+        CHECK(recording.m_nSetCalls == 0);
+        CHECK(recording.m_nSetAllCalls == 0);
+        CHECK(pSprite->m_derivedStats.m_appliedColorRanges.GetCount() == 0);
+
+        pAnimation->m_animation = pOldAnimationType;
+        delete pSprite;
+    }
 }
 
 TEST_CASE("ProcessEffectList changes the animation, restores the sequence and queues the two messages", "[effects][data]")

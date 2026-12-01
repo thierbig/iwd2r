@@ -17219,10 +17219,50 @@ BOOL CGameSprite::ProcessEffectList()
                 // in-flight walk -- rebuild m_posDelta from the animation move
                 // scale and m_posDest while a path is running.
 
-                // TODO: Incomplete (0x72F72B-0x72F8EC, B4): death-state colour
-                // ranges -- re-push the stone/ice palette into the animation
-                // and the applied colour-range list for petrified/frozen
-                // corpses.
+                // 0x72F72B-0x72F8EC: death-state colour ranges. A stone-death
+                // sprite (STATE_STONE_DEATH, the exe's byte test 0x80) with a
+                // false-colour animation re-pushes the stone palette (72,
+                // CVidPalette::STONE) into the animation and the applied
+                // colour-range list: seven CColorRange entries (range 0..6)
+                // through SetColorRange. The frozen-death sprite
+                // (STATE_FROZEN_DEATH, 0x40) does the same with the ice
+                // palette (71, CVidPalette::ICE) and then calls
+                // SetColorRangeAll(ICE); the exe does not make that last call
+                // in the stone branch, and the port keeps the asymmetry. In
+                // both cases m_hasColorRangeEffects is set before the loop.
+                // The animation must be non-null (GetAnimation asserts).
+                if ((m_derivedStats.m_generalState & STATE_STONE_DEATH) != 0) {
+                    if (GetAnimation()->IsFalseColor()) {
+                        m_hasColorRangeEffects = TRUE;
+
+                        for (BYTE range = 0; range < 7; range++) {
+                            CColorRange* pColorRange = new CColorRange();
+                            pColorRange->m_range = range;
+                            pColorRange->m_color = CVidPalette::STONE;
+                            m_derivedStats.m_appliedColorRanges.AddTail(pColorRange);
+
+                            // NOTE: Uninline.
+                            GetAnimation()->SetColorRange(range, CVidPalette::STONE);
+                        }
+                    }
+                } else if ((m_derivedStats.m_generalState & STATE_FROZEN_DEATH) != 0) {
+                    if (GetAnimation()->IsFalseColor()) {
+                        m_hasColorRangeEffects = TRUE;
+
+                        for (BYTE range = 0; range < 7; range++) {
+                            CColorRange* pColorRange = new CColorRange();
+                            pColorRange->m_range = range;
+                            pColorRange->m_color = CVidPalette::ICE;
+                            m_derivedStats.m_appliedColorRanges.AddTail(pColorRange);
+
+                            // NOTE: Uninline.
+                            GetAnimation()->SetColorRange(range, CVidPalette::ICE);
+                        }
+
+                        // NOTE: Uninline.
+                        GetAnimation()->SetColorRangeAll(CVidPalette::ICE);
+                    }
+                }
 
                 // TODO: Incomplete (0x72F8EC-0x72FB24, B5b): the multiplayer
                 // peer state broadcast -- the CMessageColorUpdate /
