@@ -3,6 +3,7 @@
 
 #include "CBaldurChitin.h"
 #include "CCreatureFile.h"
+#include "CGameAnimationType.h"
 #include "CGameArea.h"
 #include "CGameEffect.h"
 #include "CGameEffectList.h"
@@ -1285,5 +1286,63 @@ TEST_CASE("familiar block (196) OnLoad applies the effect", "[effects][data]")
     CHECK(pEffect->m_done == !pSprite->Animate());
 
     delete pEffect;
+    delete pSprite;
+}
+
+namespace {
+
+// Records the animation setters ProcessEffectList drives.
+class RecordingAnimationType : public CGameAnimationType {
+public:
+    RecordingAnimationType()
+    {
+        for (INT i = 0; i < 7; i++) {
+            m_ranges[i] = 0;
+        }
+    }
+
+    void SetColorRange(BYTE colorRange, BYTE rangeValue) override
+    {
+        m_ranges[colorRange % 7] = rangeValue;
+        m_nSetCalls++;
+    }
+
+    void ClearColorEffectsAll() override
+    {
+        m_nClearCalls++;
+    }
+
+    BYTE m_ranges[7];
+    INT m_nSetCalls = 0;
+    INT m_nClearCalls = 0;
+};
+
+}
+
+TEST_CASE("ProcessEffectList applies the base-stat colour ranges and clears the colour effects", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    CGameAnimation* pAnimation = pSprite->GetAnimation();
+    CGameAnimationType* pOldAnimationType = pAnimation->m_animation;
+    RecordingAnimationType recording;
+    pAnimation->m_animation = &recording;
+
+    for (INT i = 0; i < 7; i++) {
+        pSprite->m_baseStats.m_colors[i] = static_cast<BYTE>(0x10 + i);
+    }
+    pSprite->m_hasColorRangeEffects = TRUE;
+    pSprite->m_hasColorEffects = TRUE;
+    pSprite->field_562C = TRUE;
+
+    pSprite->ProcessEffectList();
+
+    pAnimation->m_animation = pOldAnimationType;
+    REQUIRE(recording.m_nSetCalls == 7);
+    for (INT i = 0; i < 7; i++) {
+        CHECK(recording.m_ranges[i] == static_cast<BYTE>(0x10 + i));
+    }
+    CHECK(recording.m_nClearCalls == 1);
+
     delete pSprite;
 }
