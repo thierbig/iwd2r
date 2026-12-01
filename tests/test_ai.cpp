@@ -497,6 +497,89 @@ TEST_CASE("ai: the sprite spell triggers answer from the memorized spell lists",
     CHECK(pSprite->EvaluateStatusTrigger(haveAny) == FALSE);
 }
 
+TEST_CASE("ai: the sprite weapon triggers answer from the equipped weapon's ability", "[ai][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    REQUIRE(pSprite->m_id != CGameObjectArray::INVALID_INDEX);
+
+    CGameSpriteEquipment& equipment = pSprite->m_equipment;
+
+    // Take a free inventory slot and make it the selected weapon; the
+    // predicates read m_items[m_selectedWeapon] and m_selectedWeaponAbility.
+    BYTE nSlot = 0;
+    for (BYTE n = CGameSpriteEquipment::SLOT_MISC; n < CGameSpriteEquipment::NUM_SLOT; n++) {
+        if (equipment.m_items[n] == NULL) {
+            nSlot = n;
+            break;
+        }
+    }
+    REQUIRE(nSlot != 0);
+    equipment.m_selectedWeapon = nSlot;
+
+    auto setWeapon = [&](CItem* pItem, WORD nAbility) {
+        delete equipment.m_items[nSlot];
+        equipment.m_items[nSlot] = pItem;
+        equipment.m_selectedWeaponAbility = nAbility;
+    };
+
+    CAITrigger haveUsable(0x4058, 0);
+    CAITrigger outOfAmmo(0x40F8, 0);
+
+    // No selected weapon at all: both answer FALSE without demanding.
+    equipment.m_items[nSlot] = NULL;
+    equipment.m_selectedWeaponAbility = 0;
+    CHECK(pSprite->EvaluateStatusTrigger(haveUsable) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(outOfAmmo) == FALSE);
+
+    // A normal melee weapon: 00AX1H01 ability 0 has low type byte 1,
+    // usageFlags 2 and maxUsageCount 0 — usable, and not ranged.
+    setWeapon(new CItem(CResRef("00AX1H01"), 0, 0, 0, 0, 0), 0);
+    CHECK(pSprite->EvaluateStatusTrigger(haveUsable) == TRUE);
+    CHECK(pSprite->EvaluateStatusTrigger(outOfAmmo) == FALSE);
+
+    // Wrong ability kind: 00BOWS01's launcher ability has low type byte 4,
+    // which HaveUsableWeaponEquipped rejects and OutOfAmmo does not accept.
+    setWeapon(new CItem(CResRef("00BOWS01"), 0, 0, 0, 0, 0), 0);
+    CHECK(pSprite->EvaluateStatusTrigger(haveUsable) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(outOfAmmo) == FALSE);
+
+    // Out of ammo: 00AROW03's ability is ranged (low type byte 2) with
+    // usageFlags 1 and maxUsageCount 1. A zero stack count is out of ammo,
+    // one round left is not.
+    // The CItem constructors raise a stackable item's use counts to at least
+    // one, so the spent state is set explicitly.
+    CItem* pArrowEmpty = new CItem(CResRef("00AROW03"), 1, 0, 0, 0, 0);
+    pArrowEmpty->SetUsageCount(0, 0);
+    setWeapon(pArrowEmpty, 0);
+    CHECK(pSprite->EvaluateStatusTrigger(outOfAmmo) == TRUE);
+    setWeapon(new CItem(CResRef("00AROW03"), 1, 0, 0, 0, 0), 0);
+    CHECK(pSprite->EvaluateStatusTrigger(outOfAmmo) == FALSE);
+
+    // Spent charges: 00STAF03 ability 1 is a charged ability (low type byte 3,
+    // usageFlags 3, maxUsageCount 10); its use count is the item's second
+    // count, so GetUsageCount(1) is zero here and the staff is not usable.
+    CItem* pStaffSpent = new CItem(CResRef("00STAF03"), 1, 1, 0, 0, 0);
+    pStaffSpent->SetUsageCount(1, 0);
+    setWeapon(pStaffSpent, 1);
+    CHECK(pSprite->EvaluateStatusTrigger(haveUsable) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(outOfAmmo) == FALSE);
+    // One charge left makes it usable again (and still not ranged).
+    CItem* pStaffCharged = new CItem(CResRef("00STAF03"), 1, 1, 0, 0, 0);
+    pStaffCharged->SetUsageCount(1, 1);
+    setWeapon(pStaffCharged, 1);
+    CHECK(pSprite->EvaluateStatusTrigger(haveUsable) == TRUE);
+    CHECK(pSprite->EvaluateStatusTrigger(outOfAmmo) == FALSE);
+
+    // A missing ability index answers FALSE and still releases the demand.
+    setWeapon(new CItem(CResRef("00AX1H01"), 0, 0, 0, 0, 0), 1);
+    CHECK(pSprite->EvaluateStatusTrigger(haveUsable) == FALSE);
+    CHECK(pSprite->EvaluateStatusTrigger(outOfAmmo) == FALSE);
+
+    delete equipment.m_items[nSlot];
+    equipment.m_items[nSlot] = NULL;
+}
+
 TEST_CASE("ai: Dead and IsActive answer for a live sprite", "[ai][data]")
 {
     REQUIRE_ENGINE();
