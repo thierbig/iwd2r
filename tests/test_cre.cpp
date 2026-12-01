@@ -7,6 +7,7 @@
 #include "CInfGame.h"
 #include "CItem.h"
 #include "CScreenCreateChar.h"
+#include "CVisualEffect.h"
 #include "ScreenLayout.h"
 #include "data_view.h"
 #include "platform/data_dir.h"
@@ -695,4 +696,135 @@ TEST_CASE("CItem::Equip adds a ring's equipped effect and Unequip removes it", "
     none.Equip(pSprite, CGameSpriteEquipment::SLOT_RING_LEFT, FALSE);
     none.Unequip(pSprite, CGameSpriteEquipment::SLOT_RING_LEFT, FALSE, FALSE);
     CHECK(pSprite->GetEquipedEffectList()->GetCount() == before);
+}
+
+TEST_CASE("HandleEffects marks the imprisonment visual effect's animations for deletion", "[cre][data]")
+{
+    const char* env = std::getenv("IWD2_DATA");
+    if (env == nullptr || *env == '\0') {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+
+    std::vector<BYTE> bytes = LoadCharBase();
+    REQUIRE(bytes.size() > 900);
+    CGameSprite* pSprite = MakeSprite(bytes);
+    REQUIRE(pSprite != NULL);
+
+    CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+
+    CVisualEffect* pEffect = new CVisualEffect();
+    LONG nEffectId = CGameObjectArray::INVALID_INDEX;
+    REQUIRE(pArray->Add(&nEffectId, pEffect, INFINITE) == CGameObjectArray::SUCCESS);
+    pEffect->m_id = nEffectId;
+
+    CVEFVidCell* pCell = new CVEFVidCell();
+    LONG nCellId = CGameObjectArray::INVALID_INDEX;
+    REQUIRE(pArray->Add(&nCellId, pCell, INFINITE) == CGameObjectArray::SUCCESS);
+    pCell->m_id = nCellId;
+    pCell->m_bltFlagsExtra = 0;
+
+    pEffect->m_activeAnimations.AddTail(nCellId);
+    pSprite->field_72E2 = nEffectId;
+
+    pSprite->HandleEffects();
+
+    // CVisualEffect::SetAllDelete marks every active animation's extra blt
+    // flags with bit 0x20.
+    CHECK((pCell->m_bltFlagsExtra & 0x20) != 0);
+
+    pSprite->field_72E2 = CGameObjectArray::INVALID_INDEX;
+    REQUIRE(pArray->Delete(nEffectId, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE) == CGameObjectArray::SUCCESS);
+    REQUIRE(pArray->Delete(nCellId, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE) == CGameObjectArray::SUCCESS);
+    delete pEffect;
+    delete pCell;
+}
+
+TEST_CASE("the Mercantile Background feat check is human, gray dwarf or deep gnome", "[cre][data]")
+{
+    const char* env = std::getenv("IWD2_DATA");
+    if (env == nullptr || *env == '\0') {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+
+    std::vector<BYTE> bytes = LoadCharBase();
+    REQUIRE(bytes.size() > 900);
+    CGameSprite* pSprite = MakeSprite(bytes);
+    REQUIRE(pSprite != NULL);
+
+    pSprite->m_typeAI.m_nRace = CAIOBJECTTYPE_R_HUMAN;
+    pSprite->m_typeAI.m_nSubRace = 0;
+    CHECK(pSprite->sub_763200(46, 0) == TRUE);
+
+    pSprite->m_typeAI.m_nRace = CAIOBJECTTYPE_R_DWARF;
+    pSprite->m_typeAI.m_nSubRace = CAIOBJECTTYPE_SUBRACE_DWARF_GRAY;
+    CHECK(pSprite->sub_763200(46, 0) == TRUE);
+
+    pSprite->m_typeAI.m_nSubRace = CAIOBJECTTYPE_SUBRACE_DWARF_GOLD;
+    CHECK(pSprite->sub_763200(46, 0) == FALSE);
+
+    pSprite->m_typeAI.m_nRace = CAIOBJECTTYPE_R_GNOME;
+    pSprite->m_typeAI.m_nSubRace = CAIOBJECTTYPE_SUBRACE_GNOME_DEEP;
+    CHECK(pSprite->sub_763200(46, 0) == TRUE);
+
+    pSprite->m_typeAI.m_nSubRace = 0;
+    CHECK(pSprite->sub_763200(46, 0) == FALSE);
+
+    pSprite->m_typeAI.m_nRace = CAIOBJECTTYPE_R_ELF;
+    pSprite->m_typeAI.m_nSubRace = 0;
+    CHECK(pSprite->sub_763200(46, 0) == FALSE);
+}
+
+TEST_CASE("sub_761650 clears the action's specific id and restores its string", "[cre][data]")
+{
+    const char* env = std::getenv("IWD2_DATA");
+    if (env == nullptr || *env == '\0') {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+
+    std::vector<BYTE> bytes = LoadCharBase();
+    REQUIRE(bytes.size() > 900);
+    CGameSprite* pSprite = MakeSprite(bytes);
+    REQUIRE(pSprite != NULL);
+
+    CString sOriginal("TESTACTION");
+    pSprite->m_curAction.SetString1(sOriginal);
+    pSprite->m_curAction.m_specificID = 7;
+
+    pSprite->sub_761650();
+
+    CHECK(pSprite->m_curAction.GetString1() == sOriginal);
+    // The original zeroes m_curAction.m_specificID at entry (the Equip arm is
+    // dead because of it); the reset is preserved.
+    CHECK(pSprite->m_curAction.m_specificID == 0);
+}
+
+TEST_CASE("GiveItem's bag arm reports ACTION_ERROR when the bag has no such item", "[cre][data]")
+{
+    const char* env = std::getenv("IWD2_DATA");
+    if (env == nullptr || *env == '\0') {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+
+    std::vector<BYTE> bytes = LoadCharBase();
+    REQUIRE(bytes.size() > 900);
+    CGameSprite* pSprite = MakeSprite(bytes);
+    REQUIRE(pSprite != NULL);
+
+    const DWORD nShapeshiftTail = pSprite->m_shapeshifts.field_18;
+    pSprite->m_curAction.SetString1(CString("NOSUCHITEM"));
+
+    CHECK(pSprite->GiveItem(pSprite) == CGameAIBase::ACTION_ERROR);
+    CHECK(pSprite->m_shapeshifts.field_18 == nShapeshiftTail);
 }
