@@ -17017,12 +17017,63 @@ BOOL CGameSprite::ProcessEffectList()
                     GetAnimation()->ClearColorEffectsAll();
                 }
 
-                // TODO: Incomplete (0x72E437-0x72E70E): the animation change
-                // with its search bitmap update and sequence reset
-                // (field_5640), and their messages. The sequence reset calls
-                // SetSequence (0x707230) twice, which can draw rand
-                // (0x7077AE), so a creature whose animation changes here
-                // leaves our rand state behind the original's.
+                // The animation/equipment change (0x72E437-0x72E70E).
+                // NOTE: This is the one place in ProcessEffectList that can
+                // draw rand: the sequence reset calls SetSequence (0x707230)
+                // twice, and SetSequence reaches 0x7077AE when the sequence
+                // changes. The port keeps the original's call order, so the
+                // rand stream matches on animation-change paths; no character
+                // generation path reaches this block (the flags are set by
+                // equipment/polymorph effects).
+                if (field_7430 != 0 && field_5640 != 0) {
+                    SHORT nSavedSequence = m_nSequence;
+
+                    // NOTE: Uninline.
+                    UnequipAll(TRUE);
+
+                    // NOTE: Inlined CGameAnimation::GetListType (ObjAnimation.h
+                    // line 2086) and GetPersonalSpace (line 2093).
+                    if (GetArea() != NULL) {
+                        if (GetAnimation()->GetListType() != CGameObject::LIST_FLIGHT) {
+                            GetArea()->m_search.RemoveObject(CPoint(GetPos().x / CPathSearch::GRID_SQUARE_SIZEX,
+                                                                 GetPos().y / CPathSearch::GRID_SQUARE_SIZEY),
+                                GetAIType().m_nEnemyAlly,
+                                GetAnimation()->GetPersonalSpace(),
+                                field_54A8,
+                                field_7430);
+                        }
+                    }
+
+                    // NOTE: Inlined CGameAnimation::SetAnimationType.
+                    GetAnimation()->SetAnimationType(static_cast<USHORT>(m_baseStats.m_animationType),
+                        m_baseStats.m_colors,
+                        static_cast<WORD>(m_nDirection));
+
+                    if (GetArea() != NULL) {
+                        if (GetAnimation()->GetListType() != CGameObject::LIST_FLIGHT) {
+                            GetArea()->m_search.AddObject(CPoint(GetPos().x / CPathSearch::GRID_SQUARE_SIZEX,
+                                                              GetPos().y / CPathSearch::GRID_SQUARE_SIZEY),
+                                GetAIType().m_nEnemyAlly,
+                                GetAnimation()->GetPersonalSpace(),
+                                field_54A8,
+                                field_7430);
+                        }
+                    }
+
+                    SetSequence(CGAMESPRITE_SEQ_READY);
+                    SetSequence(static_cast<BYTE>(nSavedSequence));
+
+                    // NOTE: Uninline.
+                    EquipAll(TRUE);
+
+                    CMessage* pMessage = new CMessageAnimationChange(static_cast<WORD>(m_baseStats.m_animationType), m_id, m_id);
+                    g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
+                }
+
+                if (m_hasColorEffects || field_5640) {
+                    CMessage* pMessage = new CMessageColorReset(m_id, m_id);
+                    g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
+                }
 
                 m_hasColorRangeEffects = FALSE;
                 m_hasColorEffects = FALSE;

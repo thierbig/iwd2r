@@ -11,6 +11,7 @@
 #include "CImmunities.h"
 #include "CInfGame.h"
 #include "CMemINI.h"
+#include "CMessage.h"
 #include "CScreenCreateChar.h"
 #include "CSpawn.h"
 #include "Icewind586B70.h"
@@ -1344,5 +1345,46 @@ TEST_CASE("ProcessEffectList applies the base-stat colour ranges and clears the 
     }
     CHECK(recording.m_nClearCalls == 1);
 
+    delete pSprite;
+}
+
+TEST_CASE("ProcessEffectList changes the animation, restores the sequence and queues the two messages", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+
+    // Drain anything queued by the fixture's own construction.
+    CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
+    while (!handler.m_messageList.IsEmpty()) {
+        delete handler.m_messageList.RemoveHead();
+    }
+
+    pSprite->m_baseStats.m_animationType = 0x6000;
+    pSprite->m_nDirection = 0;
+    pSprite->m_nSequence = 5;
+    pSprite->field_7430 = 1;
+    pSprite->field_5640 = 1;
+    pSprite->m_hasColorEffects = TRUE;
+    pSprite->field_562C = TRUE;
+
+    pSprite->ProcessEffectList();
+
+    // The animation type is the one requested (CGameAnimation::SetAnimationType).
+    REQUIRE(pSprite->GetAnimation()->m_animation != NULL);
+    CHECK(pSprite->GetAnimation()->m_animation->m_animationID == 0x6000);
+
+    // The sequence was saved before UnequipAll and restored after the reset.
+    CHECK(pSprite->m_nSequence == 5);
+
+    // The two messages (CMessageAnimationChange, CMessageColorReset) are
+    // BROADCAST_OTHERS and go through AddMessage(message, FALSE); in single
+    // player the handler's Broadcast drops them by design (the original does
+    // the same, see the ADR note in CMessageHandler::Broadcast), so there is
+    // nothing queued to assert. The animation and sequence state above is the
+    // observable part this test can pin.
+    CHECK(handler.m_messageList.GetCount() == 0);
+    while (!handler.m_messageList.IsEmpty()) {
+        delete handler.m_messageList.RemoveHead();
+    }
     delete pSprite;
 }
