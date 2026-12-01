@@ -17909,11 +17909,32 @@ BOOL CGameSprite::EvaluateStatusTrigger(const CAITrigger& trigger)
     case 0x403B: // NumTimesTalkedToLT
         bResult = m_nNumberOfTimesTalkedTo < triggerCopy.m_specificID;
         break;
-    case 0x4058: // HaveUsableWeaponEquipped
-        // TODO: Incomplete (0x732016-0x732193): the selected weapon's
-        // ability (CItem::Demand, GetAbility, GetUsageCount).
-        bResult = FALSE;
+    case 0x4058: { // HaveUsableWeaponEquipped
+        // 0x732016-0x732193: the selected weapon's ability. A missing item
+        // answers FALSE without demanding anything. Otherwise demand it, take
+        // the ability at m_selectedWeaponAbility, and release on every path:
+        // a missing ability or the launcher/unusable kind (low type byte 4)
+        // is FALSE; the spent-charges case is FALSE too (usageFlags 3, no uses
+        // left, a positive maximum); everything else is usable. The exe
+        // inlines the same prelude in the OutOfAmmo arm below; kept inline
+        // here too (no shared helper).
+        CItem* pItem = m_equipment.m_items[m_equipment.m_selectedWeapon];
+        if (pItem != NULL) {
+            pItem->Demand();
+
+            ITEM_ABILITY* pAbility = pItem->GetAbility(m_equipment.m_selectedWeaponAbility);
+            if (pAbility != NULL
+                && static_cast<BYTE>(pAbility->type) != 4
+                && !(pAbility->usageFlags == 3
+                    && pItem->GetUsageCount(m_equipment.m_selectedWeaponAbility) == 0
+                    && pAbility->maxUsageCount != 0)) {
+                bResult = TRUE;
+            }
+
+            pItem->Release();
+        }
         break;
+    }
     case 0x4063: // InWeaponRange
         // TODO: Incomplete (0x732237-0x732661): the weapon's range against
         // the target from CGameAIBase_GetTargetShareAIType.
@@ -17939,11 +17960,31 @@ BOOL CGameSprite::EvaluateStatusTrigger(const CAITrigger& trigger)
         // CGameSprite_IsSpellTargetValid on the target.
         bResult = FALSE;
         break;
-    case 0x40F8: // OutOfAmmo
-        // TODO: Incomplete (0x732CA2-0x732E62): the selected weapon's
-        // ability and usage count.
-        bResult = FALSE;
+    case 0x40F8: { // OutOfAmmo
+        // 0x732CA2-0x732E62: the same selected-weapon prelude as the
+        // HaveUsableWeaponEquipped arm above, inlined again as the exe does.
+        // Only a ranged ability (low type byte 2) can be out of ammo:
+        // usageFlags 1 or 3 with no uses left and a positive maximum is TRUE,
+        // everything else (missing item or ability, other ability kinds,
+        // rounds left) is FALSE. CItem::Release runs on every path that
+        // demanded the item.
+        CItem* pItem = m_equipment.m_items[m_equipment.m_selectedWeapon];
+        if (pItem != NULL) {
+            pItem->Demand();
+
+            ITEM_ABILITY* pAbility = pItem->GetAbility(m_equipment.m_selectedWeaponAbility);
+            if (pAbility != NULL
+                && static_cast<BYTE>(pAbility->type) == 2
+                && (pAbility->usageFlags == 1 || pAbility->usageFlags == 3)
+                && pItem->GetUsageCount(m_equipment.m_selectedWeaponAbility) == 0
+                && pAbility->maxUsageCount != 0) {
+                bResult = TRUE;
+            }
+
+            pItem->Release();
+        }
         break;
+    }
     case 0x4059: // NumTimesInteracted
         if (triggerCopy.m_specificID < 24) {
             bResult = m_nNumberOfTimesInteractedWith[triggerCopy.m_specificID] == triggerCopy.m_specific2;
