@@ -4955,9 +4955,11 @@ BOOL IcewindCGameEffectAegis::ApplyEffect(CGameSprite* pSprite)
     // minor globe's.
     pStats->m_visualEffects.set(IWD_VFX_MINOR_GLOBE_OF_INVULNERABILITY, true);
 
-    pStats->field_1E0 = 1;
-    pStats->field_1E4 = 1;
-    pStats->field_1E8 = 1;
+    // The exe sets the spell-level immunity levels 1..3 (CDerivedStats
+    // +0x1E0/+0x1E4/+0x1E8 = m_levels[1..3], 0x56A36E/0x56A379/0x56A382).
+    pStats->m_cImmunitiesSpellLevel.m_levels[1] = TRUE;
+    pStats->m_cImmunitiesSpellLevel.m_levels[2] = TRUE;
+    pStats->m_cImmunitiesSpellLevel.m_levels[3] = TRUE;
 
     AddColorEffect(pSprite, 128, 96, 96, 30);
 
@@ -5652,9 +5654,10 @@ BOOL IcewindCGameEffectGlobeOfInvulnerability::ApplyEffect(CGameSprite* pSprite)
         AddPortraitIcon(pSprite, 96);
 
         pSprite->GetDerivedStats()->m_visualEffects.set(IWD_VFX_MINOR_GLOBE_OF_INVULNERABILITY);
-        pSprite->GetDerivedStats()->field_1E0 = 1;
-        pSprite->GetDerivedStats()->field_1E4 = 1;
-        pSprite->GetDerivedStats()->field_1E8 = 1;
+        // The exe sets levels 1..3 (0x56B5CA/0x56B5D0/0x56B5D6).
+        pSprite->GetDerivedStats()->m_cImmunitiesSpellLevel.m_levels[1] = TRUE;
+        pSprite->GetDerivedStats()->m_cImmunitiesSpellLevel.m_levels[2] = TRUE;
+        pSprite->GetDerivedStats()->m_cImmunitiesSpellLevel.m_levels[3] = TRUE;
         break;
     case 1:
         if (m_secondaryType) {
@@ -5667,10 +5670,11 @@ BOOL IcewindCGameEffectGlobeOfInvulnerability::ApplyEffect(CGameSprite* pSprite)
         AddPortraitIcon(pSprite, 97);
 
         pSprite->GetDerivedStats()->m_visualEffects.set(IWD_VFX_GLOBE_OF_INVULNERABILITY);
-        pSprite->GetDerivedStats()->field_1E0 = 1;
-        pSprite->GetDerivedStats()->field_1E4 = 1;
-        pSprite->GetDerivedStats()->field_1E8 = 1;
-        pSprite->GetDerivedStats()->field_1EC = 1;
+        // The exe sets levels 1..4 (0x56B662/0x56B668/0x56B66F/0x56B5DD).
+        pSprite->GetDerivedStats()->m_cImmunitiesSpellLevel.m_levels[1] = TRUE;
+        pSprite->GetDerivedStats()->m_cImmunitiesSpellLevel.m_levels[2] = TRUE;
+        pSprite->GetDerivedStats()->m_cImmunitiesSpellLevel.m_levels[3] = TRUE;
+        pSprite->GetDerivedStats()->m_cImmunitiesSpellLevel.m_levels[4] = TRUE;
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCGameEffects.cpp
