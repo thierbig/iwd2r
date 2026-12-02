@@ -16,7 +16,9 @@ BOOL CDimmKeyTable::AddKey(CResRef cResRef, USHORT nResType, RESID nID)
         return FALSE;
     }
 
-    // TODO: Refactor, looks ugly.
+    // NOTE: this is the original's linear-probing insert with
+    // ExtendTable()/re-hash (0x78AEF0); the loop shape is kept for parity, any
+    // cleanup is optional and out of scope.
     int n = static_cast<int>(hash);
     while (1) {
         if (bNotFound) {
@@ -216,7 +218,12 @@ CDimmKeyTableEntry* CDimmKeyTable::FindKey(const CResRef& resRef, USHORT nResTyp
 
         if (m_pEntries[k].resRef == "") {
             if (bWarningIfMissing) {
-                // TODO: Some kind of unused error logging code.
+                // NOTE: the original (0x78B410) builds
+                // "Could Not Find Resource: <resref>.<ext>\r\n" (through
+                // CChitin::TranslateType), strcmps it with "NONE" and
+                // discards the result - reachable from the
+                // FindKey(..., TRUE) callers but no output or side effect.
+                // The empty branch is faithful.
             }
             return NULL;
         }

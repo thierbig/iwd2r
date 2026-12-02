@@ -169,7 +169,12 @@ void yfSectionSizeManager::Add(int song, int section, int start, int size, int o
             }
         }
     } else {
-        // TODO: Unclear. Looks like some kind of unreachable optimization.
+        // KEEP: third-party yf-derived code. The branch (a not-found entry
+        // in a non-empty list) looks like an unreachable "insert into empty
+        // list" cleanup; settle it only with the upstream yf source, or a
+        // targeted review/trace of yfSectionSizeManager showing whether a
+        // null `sectionsizes` with a found neighbour can happen. No
+        // exe/project relevance.
         delete newSectionSize;
     }
 }

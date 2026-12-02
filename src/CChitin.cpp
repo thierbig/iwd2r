@@ -237,7 +237,10 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lPara
     return DefWindowProcA(hWnd, Msg, wParam, lParam);
 }
 
-// TODO: Check generated assembly once memory layout is complete.
+// KEEP: generated-assembly parity for 0x78E2A0 is still open. Settle once
+// every CChitin/CNetwork/CGameSpy member offset is pinned (the header still
+// carries #guess fields), then diff the compiler's generated constructor
+// against the exe instruction by instruction.
 //
 // 0x78E2A0
 CChitin::CChitin()
@@ -319,7 +322,10 @@ CChitin::CChitin()
     field_2EC = 0;
 }
 
-// TODO: Check generated assembly once memory layout is complete.
+// KEEP: generated-assembly parity for 0x78E930 (615-byte destructor body) is
+// still open. Same trigger as the constructor: complete the
+// CChitin/CNetwork/CGameSpy layout (the #guess offsets), then diff the
+// compiler's generated destructor against the exe.
 //
 // 0x78E930
 CChitin::~CChitin()

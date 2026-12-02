@@ -728,35 +728,38 @@ BOOL CAIObjectType::OfType(const CAIObjectType& type, BOOL bCheckForNonSprites, 
     }
 
     if (type.m_nAlignment != 0 && m_nAlignment != type.m_nAlignment) {
-        // TODO: Add constants.
+        // NOTE: the original compares partial alignment masks (0x40AFE0): the
+        // low nibble is the good/neutral/evil axis and the high nibble the
+        // lawful/neutral/chaotic one, so a request for a full alignment also
+        // matches the five combinations that share its axis values.
         switch (type.m_nAlignment) {
-        case 1:
-            if ((m_nAlignment & 0xF) != 1) {
+        case CAIOBJECTTYPE_ALIGNMENT_GOOD:
+            if ((m_nAlignment & 0xF) != CAIOBJECTTYPE_ALIGNMENT_GOOD) {
                 return FALSE;
             }
             break;
-        case 2:
-            if ((m_nAlignment & 0xF) != 2) {
+        case CAIOBJECTTYPE_ALIGNMENT_NEUTRAL_AXIS:
+            if ((m_nAlignment & 0xF) != CAIOBJECTTYPE_ALIGNMENT_NEUTRAL_AXIS) {
                 return FALSE;
             }
             break;
-        case 3:
-            if ((m_nAlignment & 0xF) != 3) {
+        case CAIOBJECTTYPE_ALIGNMENT_EVIL:
+            if ((m_nAlignment & 0xF) != CAIOBJECTTYPE_ALIGNMENT_EVIL) {
                 return FALSE;
             }
             break;
-        case 16:
-            if ((m_nAlignment & 0xF0) != 16) {
+        case CAIOBJECTTYPE_ALIGNMENT_LAWFUL:
+            if ((m_nAlignment & 0xF0) != CAIOBJECTTYPE_ALIGNMENT_LAWFUL) {
                 return FALSE;
             }
             break;
-        case 32:
-            if ((m_nAlignment & 0xF0) != 32) {
+        case CAIOBJECTTYPE_ALIGNMENT_NEUTRAL_ETHICS:
+            if ((m_nAlignment & 0xF0) != CAIOBJECTTYPE_ALIGNMENT_NEUTRAL_ETHICS) {
                 return FALSE;
             }
             break;
-        case 48:
-            if ((m_nAlignment & 0xF0) != 48) {
+        case CAIOBJECTTYPE_ALIGNMENT_CHAOTIC:
+            if ((m_nAlignment & 0xF0) != CAIOBJECTTYPE_ALIGNMENT_CHAOTIC) {
                 return FALSE;
             }
             break;
