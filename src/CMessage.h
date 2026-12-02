@@ -18,9 +18,6 @@
 #include "CResRef.h"
 #include "FileFormat.h"
 
-// TODO: Reuse from `CNetwork.h`.
-typedef DWORD PLAYER_ID;
-
 class CGameArea;
 class CGameContainer;
 class CGameDoor;
