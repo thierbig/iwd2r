@@ -1100,7 +1100,9 @@ void CInfGame::InitGame(BOOLEAN bProgressBarRequired, BOOLEAN bProgressBarInPlac
         UTIL_ASSERT_MSG(FALSE, "Could not clean out TempSave directory");
     }
 
-    // TODO: Use loop.
+    // NOTE: The original clears both arrays with the same rep-stosd/dword
+    // stores this memset produces (CInfGame +0x4B48/+0x4B78,
+    // 0x59F957-0x59F96C).
     memset(m_aServerStore, 0, sizeof(m_aServerStore));
     memset(m_nServerStoreDemands, 0, sizeof(m_nServerStoreDemands));
 
@@ -3582,7 +3584,12 @@ CGameArea* CInfGame::LoadArea(CString areaName, BYTE nTravelScreenImageToUse, BO
             m_gameAreas[cnt]->m_nInitialAreaID = 0;
             g_pBaldurChitin->GetObjectGame()->m_nAreaFirstObject = -1;
 
-            // TODO: Unclear.
+            // NOTE: Picks the first unused negative id for this area: starting
+            // at -1 and decrementing while the id is a network player
+            // location (`CNetwork::FindPlayerLocationByID`) or matches a
+            // loaded area's `m_nInitialAreaID`, then used for
+            // `m_nInitialAreaID` and `m_nUniqueAreaID`
+            // (0x5A2BFA-0x5A2C4C).
             DWORD idPlayer = -1;
             BOOLEAN bIDInUse = TRUE;
             while (bIDInUse) {
@@ -8767,7 +8774,9 @@ CString CInfGame::GetDirSave()
     return m_sMultiplayerSaveDir + m_sSaveGame + "\\";
 }
 
-// TODO: Somehow its different from function above. Figure out.
+// NOTE: The two functions return the same path; GetDirSave (0x5C0A80) only
+// builds it through an extra CString copy of `m_sMultiplayerSaveDir`, while
+// sub_5C0B30 (0x5C0B30) concatenates the fields directly.
 //
 // 0x5C0B30
 CString CInfGame::sub_5C0B30()
@@ -11026,8 +11035,9 @@ void CInfGame::MultiplayerSetCharacterCreationLocation()
 
                     bValueSet = TRUE;
 
-                    // TODO: Probably wrong, object released only when area is
-                    // not null.
+                    // NOTE: The original also releases only in this branch
+                    // (0x5C7766); a sprite without an area leaks its share in
+                    // the exe as well.
                     g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nCharacterId,
                         CGameObjectArray::THREAD_ASYNCH,
                         INFINITE);
@@ -11825,8 +11835,11 @@ INT CInfGame::ChangeStoreMarkup(const CResRef& cResStore,
     return 1;
 }
 
-// NOTE: Unclear why `nClass` is passed as pointer.
-// TODO: Move to `CRuleTables`.
+// NOTE: The exe keeps this on CInfGame (0x5CA5D0) and takes `nClass` by
+// reference (the function ends with `ret 4`), so the reference is the
+// authentic signature. The body is a literal class->index switch and no
+// CRuleTables data exists; moving it would be behaviour-free but would
+// diverge from the binary.
 //
 // 0x5CA5D0
 UINT CInfGame::GetSpellcasterIndex(const BYTE& nClass)
@@ -11856,8 +11869,10 @@ UINT CInfGame::GetSpellcasterIndex(const BYTE& nClass)
     UTIL_ASSERT_MSG(FALSE, sError);
 }
 
-// NOTE: Unclear why `nList` is passed as pointer.
-// TODO: Move to `CRuleTables`.
+// NOTE: The exe keeps this on CInfGame (0x5CA730) and takes `nList` by
+// reference (`ret 4`), so the reference is the authentic signature. The body
+// is a literal index->class switch and no CRuleTables data exists; moving it
+// would be behaviour-free but would diverge from the binary.
 //
 // 0x5CA730
 BYTE CInfGame::GetSpellcasterClass(const UINT& nIndex)
@@ -11887,8 +11902,10 @@ BYTE CInfGame::GetSpellcasterClass(const UINT& nIndex)
     UTIL_ASSERT_MSG(FALSE, sError);
 }
 
-// NOTE: Unclear why `nIndex` is passed as pointer.
-// TODO: Move to `CRuleTables`.
+// NOTE: The exe keeps this on CInfGame (0x5CA870) and takes `nIndex` by
+// reference (`ret 4`), so the reference is the authentic signature. The body
+// is a literal index->class-mask switch and no CRuleTables data exists;
+// moving it would be behaviour-free but would diverge from the binary.
 //
 // 0x5CA870
 DWORD CInfGame::GetSpellcasterClassMask(const UINT& nIndex)
@@ -11915,8 +11932,11 @@ DWORD CInfGame::GetSpellcasterClassMask(const UINT& nIndex)
     UTIL_ASSERT_MSG(FALSE, "Invalid spell caster class mask");
 }
 
-// NOTE: Unclear why `a1` is passed as pointer.
-// TODO: Move to `CRuleTables`.
+// NOTE: The exe keeps this on CInfGame (0x5CA910) and takes `a1` by
+// reference (`ret 4`), so the reference is the authentic signature. The body
+// is a bit-test chain over the specialization mask and no CRuleTables data
+// exists; moving it would be behaviour-free but would diverge from the
+// binary.
 //
 // 0x5CA910
 UINT CInfGame::GetSpellcasterDomainIndex(const DWORD& nSpecialization)
@@ -12005,7 +12025,8 @@ BYTE CInfGame::GetSpellType(const CResRef& resRef)
     CString sError(" ");
     sError.Format("*** Invalid spell: %s\n", (LPCSTR)resRef.GetResRefStr());
 
-    // TODO: Report error.
+    // NOTE: The original formats this message and drops it (no assert, no
+    // log), 0x5CABEE-0x5CAC15.
 
     return 0;
 }
@@ -12456,8 +12477,9 @@ const CResRef& CSpellResRefList::Get636(UINT nIndex)
     return m_pList[nIndex];
 }
 
-// FIXME: `nIndex` should not be reference.
-// TODO: Is it `operator[]`?
+// NOTE: Not `operator[]`: the exe function (0x5F6790) takes the index by
+// reference and returns `const CResRef&` after the two asserts, so the
+// reference is the authentic signature.
 //
 // 0x5F6790
 const CResRef& CSpellResRefList::Get(UINT& nIndex)
@@ -12530,7 +12552,10 @@ bool CSpellList::GetSpellLevel(const UINT& nID, UINT& nLevel)
     return false;
 }
 
-// TODO: Is it `operator[]`?
+// NOTE: Inlined in the exe as a direct `m_pList[nIndex].m_nID` read (e.g.
+// `GetSpellLevel`, 0x5CA26C-0x5CA271); no separate function exists, so
+// whether the original spelled it as `operator[]` is unrecoverable and has
+// no behavioural effect.
 //
 // NOTE: Inlined.
 UINT CSpellList::Get(UINT nIndex)

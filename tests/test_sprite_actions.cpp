@@ -6918,3 +6918,194 @@ TEST_CASE("effects: ProcessEffectList broadcasts the changed derived-state group
 
     ClearMessages();
 }
+
+TEST_CASE("sprite: ExecuteAction case 28 shares the AI base and runs RemoveTraps", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    CGameDoor* pDoor = FindDoor(pArea, "AR1000_Door1");
+    REQUIRE(pDoor != NULL);
+
+    CAIAction action;
+    action.m_actionID = 28;
+    action.m_acteeID.Set(pDoor->m_typeAI);
+    ClearMessages();
+    pCharacter->SetCurrAction(action);
+    // From the start the door is out of reach: RemoveTraps starts the walk.
+    CHECK(pCharacter->ExecuteAction() != CGameAIBase::ACTION_ERROR);
+    CHECK(pCharacter->m_curAction.m_dest == pDoor->GetPos());
+
+    bool bForcePick = false;
+    CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
+    POSITION pos = handler.m_messageList.GetHeadPosition();
+    while (pos != NULL) {
+        CMessage* pMessage = handler.m_messageList.GetNext(pos);
+        if (auto* pForce = dynamic_cast<CMessageSetForceActionPick*>(pMessage)) {
+            bForcePick = pForce->m_targetId == pDoor->GetId();
+        }
+    }
+    CHECK(bForcePick);
+
+    ClearMessages();
+}
+
+TEST_CASE("sprite: ExecuteAction case 47 shares the target and runs Formation", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    const CPoint pos = pCharacter->GetPos();
+    CGameSprite* pTarget = AddCreature(pArea, "10GOB", CPoint(pos.x + CPathSearch::GRID_SQUARE_SIZEX, pos.y));
+    REQUIRE(pTarget != NULL);
+    pArea->SortLists();
+
+    CAIAction action;
+    action.m_actionID = 47;
+    action.m_acteeID.Set(pTarget->m_typeAI);
+    action.m_dest = CPoint(1, 0);
+    ClearMessages();
+    pCharacter->SetCurrAction(action);
+    CHECK(pCharacter->ExecuteAction() != CGameAIBase::ACTION_ERROR);
+    CHECK(pCharacter->m_targetId == pTarget->GetId());
+
+    ClearMessages();
+}
+
+TEST_CASE("sprite: ExecuteAction case 89 runs Follow", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+
+    CAIAction action;
+    action.m_actionID = 89;
+    action.m_dest = CPoint(pCharacter->GetPos().x - 20 * CPathSearch::GRID_SQUARE_SIZEX,
+        pCharacter->GetPos().y);
+    pCharacter->SetCurrAction(action);
+    // Already past the segment bookkeeping: Follow goes straight to the
+    // movement check and, with no live path, queues the walk action.
+    pCharacter->m_actionCount = 1;
+    pCharacter->m_curAction.m_internalFlags |= 0x10000000;
+    CHECK(pCharacter->m_pPath == NULL);
+    CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_DONE);
+    REQUIRE(!pCharacter->m_queuedActions.IsEmpty());
+    CHECK(pCharacter->m_queuedActions.GetTail()->m_actionID == CAIAction::MOVETOPOINTNORECTICLE);
+    ClearMessages();
+}
+
+TEST_CASE("sprite: ExecuteAction case 94 resolves the enemy type and runs GroupAttack", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    const CPoint pos = pCharacter->GetPos();
+    CGameSprite* pTarget = AddCreature(pArea, "10GOB", CPoint(pos.x + CPathSearch::GRID_SQUARE_SIZEX, pos.y));
+    REQUIRE(pTarget != NULL);
+    pArea->SortLists();
+    pCharacter->GetAIType(); // the enemy type resolves against the live AI types
+
+    CAIAction action;
+    action.m_actionID = 94;
+    ClearMessages();
+    pCharacter->SetCurrAction(action);
+    // A NULL/unsuitable target still answers ACTION_DONE; the unported stub
+    // answered ACTION_ERROR.
+    CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_DONE);
+    ClearMessages();
+}
+
+TEST_CASE("sprite: ExecuteAction case 112 runs UseContainer", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    CGameDoor* pDoor = FindDoor(pArea, "AR1000_Door1");
+    REQUIRE(pDoor != NULL);
+
+    pCharacter->m_bSelected = TRUE;
+    CAIAction action;
+    action.m_actionID = 112;
+    action.m_specificID = pDoor->GetId();
+    ClearMessages();
+    pCharacter->SetCurrAction(action);
+    // Any object id is accepted for the share; from the start the door is out
+    // of reach, so the handler answers ACTION_DONE after the trigger messages.
+    CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_DONE);
+
+    bool bTrigger = false;
+    bool bForcePick = false;
+    CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
+    POSITION pos = handler.m_messageList.GetHeadPosition();
+    while (pos != NULL) {
+        CMessage* pMessage = handler.m_messageList.GetNext(pos);
+        if (dynamic_cast<CMessageSetTrigger*>(pMessage) != NULL) {
+            bTrigger = true;
+        } else if (dynamic_cast<CMessageSetForceActionPick*>(pMessage) != NULL) {
+            bForcePick = true;
+        }
+    }
+    CHECK(bTrigger);
+    CHECK(bForcePick);
+    ClearMessages();
+}

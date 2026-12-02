@@ -2233,7 +2233,10 @@ void CGameSprite::AIUpdate()
         BYTE green;
         BYTE blue;
 
-        // TODO: Check, probably wrong.
+        // NOTE: The four-phase flash arithmetic matches the exe exactly
+        // (0x6F7301-0x6F7447): PICKED_FLASH_PERIOD (20) split into four
+        // five-tick phases easing RGB(255,30,30) up to white, back down and
+        // then to black.
         if (nAsyncCounter < nQuarterPeriod) {
             red = static_cast<BYTE>(nAsyncCounter * GetRValue(rgbDamageColor) / nQuarterPeriod);
             green = static_cast<BYTE>(nAsyncCounter * GetGValue(rgbDamageColor) / nQuarterPeriod);
@@ -15149,10 +15152,12 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = ProtectPoint();
         goto done;
     case 28:
-        // RemoveTraps
-        // TODO: 0x7296AB-0x7296D2 not ported (0x759240).
-        returnValue = ACTION_ERROR;
-        goto done;
+        // RemoveTraps (0x7296AB-0x7296D2): the target is an AI-base object
+        // (door, container or trigger) and is shared.
+        pTarget = GetTargetShareType(CGameObject::TYPE_AIBASE);
+        bShare = TRUE;
+        returnValue = RemoveTraps(static_cast<CGameAIBase*>(pTarget));
+        goto release;
     case 29:
     case 184:
         // RunAwayFrom, RunAwayFromNoInterrupt (0x7296D2-0x7296FA)
@@ -15192,10 +15197,12 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = PlayDead();
         goto done;
     case 47:
-        // Formation
-        // TODO: 0x729B2D-0x729B4C not ported (0x745450).
-        returnValue = ACTION_ERROR;
-        goto done;
+        // Formation (0x729B2D-0x729B4C): the target is shared and the slot is
+        // m_curAction's dest offset.
+        pTarget = GetTargetShare();
+        bShare = TRUE;
+        returnValue = Formation(static_cast<CGameSprite*>(pTarget));
+        goto release;
     case 48:
         // JumpToPoint (0x729B4C-0x729B6C)
         returnValue = JumpToPoint(m_curAction.m_dest, TRUE);
@@ -15242,9 +15249,8 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = ACTION_DONE;
         goto done;
     case 89:
-        // Follow
-        // TODO: 0x729CE3-0x729CF3 not ported (0x74A7C0).
-        returnValue = ACTION_ERROR;
+        // Follow (0x729CE3-0x729CF3): walks the stored path.
+        returnValue = Follow();
         goto done;
     case 91:
         // LeaveArea (0x7295D5-0x7295E5)
@@ -15263,11 +15269,16 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = LeaveAreaName();
         goto done;
     case 94:
-        // GroupAttack
-        // TODO: 0x729E07-0x729E8F not ported (GetEnemyOf and
-        // GetTargetShareAIType before GroupAttack).
-        returnValue = ACTION_ERROR;
-        goto done;
+        // GroupAttack (0x729E07-0x729E8F): the target is resolved from the
+        // sprite's current enemy type with the TYPE_SPRITE filter.
+        {
+            CAIObjectType typeAI(CAIObjectType::ANYONE);
+            typeAI.m_nEnemyAlly = m_typeAI.GetEnemyOf().m_nEnemyAlly;
+            pTarget = GetTargetShareAIType(typeAI, CGameObject::TYPE_SPRITE);
+            bShare = TRUE;
+            returnValue = GroupAttack(static_cast<CGameSprite*>(pTarget));
+        }
+        goto release;
     case 95:
     case 192:
         // SpellPoint, SpellPointNoDec (0x729E8F-0x729E9F)
@@ -15384,10 +15395,10 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = ACTION_DONE;
         goto done;
     case 112:
-        // UseContainer
-        // TODO: 0x72A197-0x72A1A7 not ported (0x7555F0).
-        returnValue = ACTION_ERROR;
-        goto done;
+        // UseContainer (0x72A197-0x72A1A7): the container id is the action's
+        // specificID.
+        returnValue = UseContainer();
+        goto release;
     case 119:
         // DropInventory (0x72A764-0x72A787): everything droppable, no
         // exception.
@@ -16888,15 +16899,12 @@ void CGameSprite::sub_72FBF0()
 //
 // Weighted checksum over nine DWORDs: value i (i = 0..8) is multiplied by
 // 2^i (the exe starts at weight 1 and doubles it each iteration) and the
-// 32-bit products are summed. The exe's caller forms the block pointer at
-// 0x72FA55 with `lea edi, [esi+0xAFC]` and the helper pre-increments it
-// before reading, so the nine values hashed live at +0xB00..+0xB20 and the
-// dword at +0xAFC itself is not read. The two call sites are 0x72FA5D and
-// 0x72FAB2; the result is compared with field_9D10 to decide whether to
-// queue the update message at 0x516CD0 and store the new checksum in
-// field_9D10. That tail (0x72E759-0x72FB24) is still TODO here, and the
-// CGameSprite members at +0xAFC..+0xB24 are not declared yet, so no tree
-// code calls this function; the unit test pins the arithmetic.
+// 32-bit products are summed. ProcessEffectList forms the block pointer at
+// 0x72FA55 with `lea edi, [esi+0xAFC]` (the first DWORD is skipped by the
+// helper), so the nine hashed values are m_cImmunitiesSpellLevel.m_levels[1..9]
+// (+0xB00..+0xB20): the checksum is compared with field_9D10 at 0x72FA5D
+// and, when it differs, the spell-level update message (0x516CD0) is queued
+// and field_9D10 stores the new checksum (0x72FAB2).
 LONG ComputeSpriteUpdateChecksum(const DWORD* pValues)
 {
     LONG nChecksum = 0;
@@ -17822,11 +17830,10 @@ BOOL CGameSprite::EvaluateStatusTrigger(const CAITrigger& trigger)
     case 0x4031: // HaveSpell
         // NOTE: The original short-circuits to FALSE when both the trigger's
         // spell id and the sprite's marked spell (field_588) are zero
-        // (0x731C0C-0x731C1A); the deleted TODO comment did not mention
-        // this branch. With either set, DecodeSpell spells the id out
-        // (0x731C1F-0x731C40) and sub_725330 searches the memorized lists
-        // with class mask 0xFFF, level 9 (all levels) and the usable check
-        // on (0x731C78).
+        // (0x731C0C-0x731C1A). With either set, DecodeSpell spells the id
+        // out (0x731C1F-0x731C40) and sub_725330 searches the memorized
+        // lists with class mask 0xFFF, level 9 (all levels) and the usable
+        // check on (0x731C78).
         if (triggerCopy.m_specificID != 0 || field_588 != 0) {
             CString sSpell;
             DecodeSpell(triggerCopy.m_specificID, sSpell);
@@ -21096,9 +21103,11 @@ SHORT CGameSprite::Swing(CGameSprite* target)
 
                 if (m_curProjectile->m_projectileType == 304) {
                     INT nRandom = rand() % 1000000;
-                    // TODO: The original also stores it in the projectile's
-                    // +0x356 (the class DecodeProjectile builds for this
-                    // type; not ported).
+                    // The stored type is one less than the projectile id: 304
+                    // is the Whirlwind (type 305), whose m_wanderSeed
+                    // (+0x356) takes the same seed as the fire message's
+                    // +0x20.
+                    static_cast<CProjectileWhirlwind*>(m_curProjectile)->m_wanderSeed = nRandom;
                     pFire->field_20 = nRandom;
                 }
 
@@ -24229,8 +24238,10 @@ SHORT CGameSprite::Spell(CGameAIBase* target)
 
         if (m_curProjectile->m_projectileType == 304) {
             INT nRandom = rand() % 1000000;
-            // TODO: The original also stores it in the projectile's +0x356
-            // (not ported yet).
+            // The stored type is one less than the projectile id: 304 is the
+            // Whirlwind (type 305), whose m_wanderSeed (+0x356) takes the same
+            // seed as the fire message's +0x20.
+            static_cast<CProjectileWhirlwind*>(m_curProjectile)->m_wanderSeed = nRandom;
             pFire->field_20 = nRandom;
         }
 
@@ -26579,11 +26590,12 @@ SHORT CGameSprite::LeaveAreaLUA()
     pObjectArray->ReleaseDeny(m_id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
 
     if (bClientLoad && bNotLoaded) {
-        // TODO: 0x4373E0 not ported: the client asks the host for the area
-        // (CBaldurMessage 0x4373E0, the destination's name and resref) and
-        // takes the answer: 2 or 4 is ACTION_NORMAL, 0 ACTION_ERROR, 1
-        // ACTION_DONE, anything else goes on below after re-denying the
-        // sprite.
+        // NOTE: A networked client would ask the host for the area here
+        // (CBaldurMessage 0x4373E0, the destination's name and resref; 2 or
+        // 4 -> ACTION_NORMAL, 0 -> ACTION_ERROR, 1 -> ACTION_DONE).
+        // bClientLoad requires an established connection, so single player
+        // never enters this branch; the answer is ACTION_ERROR
+        // (docs/adr/0002-single-player-only.md).
         return ACTION_ERROR;
     }
 
@@ -30801,9 +30813,11 @@ SHORT CGameSprite::UseDoor()
     if (pDoor->InControl()) {
         pDoor->ToggleDoor(m_typeAI, FALSE);
     } else {
-        // TODO: 0x75AFD1-0x75B029 not ported: a multiplayer client asks the
-        // door's owner to toggle it (message vtable 0x848C58, the open
-        // state's inverse); a single-player game never gets here.
+        // NOTE: A networked client would ask the door's owner to toggle it
+        // here (0x75AFD1-0x75B029, message vtable 0x848C58, the open state's
+        // inverse); in single player the local player controls the door, so
+        // this branch is never reached
+        // (docs/adr/0002-single-player-only.md).
     }
 
     pGame->GetObjectArray()->ReleaseDeny(nDoorId,
@@ -31170,10 +31184,12 @@ SHORT CGameSprite::TryBash(CGameObject* pTarget)
                         || g_pChitin->cNetwork.m_idLocalPlayer == pTarget->m_remotePlayerID) {
                         pDoor->ToggleDoor(m_typeAI, FALSE);
                     } else {
-                        // TODO: 0x75CF8A-0x75CFD7 not ported: a multiplayer
-                        // client asks the door's owner to toggle it (message
-                        // vtable 0x848C58, the open state's inverse); a
-                        // single-player game never gets here.
+                        // NOTE: A networked client would ask the door's owner
+                        // to toggle it here (0x75CF8A-0x75CFD7, message vtable
+                        // 0x848C58, the open state's inverse); in single player
+                        // the local player controls the door, so this branch is
+                        // never reached
+                        // (docs/adr/0002-single-player-only.md).
                     }
                 }
             } else {
@@ -34675,9 +34691,10 @@ INT CGameSprite::GetSkillCost(UINT iSkillNumber, BYTE nClass)
     int v2 = 0;
     int v3 = 0;
 
-    // A way to bypass condition below without `goto`. Need a better
-    // understanding of the calculations to get rid of it.
-    // TODO: Review calculations.
+    // NOTE: `check` encodes the exe's two early exits from the class loop: a
+    // cost-1 class that matches nClass (0x7643D0) or follows a cost-2 match
+    // (0x7643D2) jumps straight to the level-sum path, while a completed loop
+    // with no such match returns 0 (0x76442F/0x764506).
     bool check = true;
 
     for (iClassType = 1; iClassType <= CAIOBJECT_CLASS_MAX; iClassType++) {
@@ -34962,7 +34979,9 @@ INT CGameSprite::GetRacialFavoredClass(DWORD& nSpecialization)
             iClass = CAIOBJECTTYPE_C_ROGUE;
             break;
         case CAIOBJECTTYPE_SUBRACE_HALFLING_GHOSTWISE:
-            // TODO: This does not look right.
+            // NOTE: The exe gives Ghostwise halflings the barbarian as their
+            // racial favored class (0x764659-0x76466D, class id 1); the pure
+            // and Strongheart subraces map to rogue (id 9).
             iClass = CAIOBJECTTYPE_C_BARBARIAN;
             break;
         }
@@ -36431,8 +36450,10 @@ BOOLEAN CGameSprite::sub_7256B0(const CResRef& resRef, const UINT& nLevel, BOOLE
 
     if (nLevel < CSPELLLIST_MAX_LEVELS) {
         nStartLevel = nLevel;
-        // TODO: Looks odd, should it be `nLevel + 1` as in the function above
-        // (0x725330) to check only one specific level?
+        // NOTE: The exe does use nLevel - 1 here (0x7256CE-0x7256D1: `dec
+        // eax`); the nLevel + 1 belongs to sub_725330 only. For levels 1..8
+        // the unsigned start >= end compare at 0x72571B makes the loop body
+        // unreachable (the original's quirk, kept).
         nEndLevel = nLevel - 1;
     }
 
