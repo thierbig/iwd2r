@@ -7305,8 +7305,8 @@ TEST_CASE("sprite: AIUpdate merges the global tint into the area tint for infrav
     const BYTE nMergedB = static_cast<BYTE>(GetBValue(rgbAreaTint) * 255 / 128);
     const COLORREF rgbMerged = RGB(nMergedR, nMergedG, nMergedB);
     const BYTE nMergedLuma = static_cast<BYTE>((299 * GetRValue(rgbMerged)
-                                                     + 587 * GetGValue(rgbMerged)
-                                                     + 114 * GetBValue(rgbMerged))
+                                                   + 587 * GetGValue(rgbMerged)
+                                                   + 114 * GetBValue(rgbMerged))
         / 2550);
     const BYTE nNightLuma = static_cast<BYTE>((299 * GetRValue(CInfinity::RGB_NIGHT_COLOR)
                                                   + 587 * GetGValue(CInfinity::RGB_NIGHT_COLOR)

@@ -3,6 +3,7 @@
 
 #include "mfc.h"
 
+#include "BalDataTypes.h"
 
 #define CNETWORK_MAX_SERVICE_PROVIDERS 5
 #define CNETWORK_MAX_SESSIONS 64
@@ -11,7 +12,6 @@
 // NOTE: Seen in `CNetwork::SendMessage` assertion.
 #define STATIC_MESSAGE_SIZE 0x8000
 
-typedef DWORD PLAYER_ID;
 
 typedef struct cnetworkwindow_queueentry_st {
     PLAYER_ID idFrom;
