@@ -3,12 +3,10 @@
 
 #include "mfc.h"
 
+#include "BalDataTypes.h"
 #include "CResRef.h"
 
 class CGameArea;
-
-// TODO: Reuse from `CNetwork`.
-typedef DWORD PLAYER_ID;
 
 #define MAX_AREAS_CHANGED 6
 

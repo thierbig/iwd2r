@@ -270,6 +270,14 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
         pProjectile->m_fireSoundRef = "";
         pProjectile->m_arrivalSoundRef = "";
         break;
+    case 45:
+        // 0x5201C0: the smoke jet (CProjectile84D838, vtable 0x84D838). The
+        // arm runs the CProjectile84E9C0 ctor with "Spsmkjet", no palette and
+        // flags 8, stamps the derived vtable, then clears both sound resrefs.
+        pProjectile = new CProjectile84D838("Spsmkjet", "", "", 8, 0);
+        pProjectile->m_fireSoundRef = "";
+        pProjectile->m_arrivalSoundRef = "";
+        break;
     case 56:
     case 59:
     case 60:
@@ -2799,25 +2807,13 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
             UTIL_ASSERT(FALSE);
         }
 
-        // TODO (0x51EB93-0x528DEF): the jump table at 0x528E7C
-        // builds one class per type, 2 to 386. Beyond the cases above:
-        // - types 19, 39, 43, 44, 46, 58, 61, 62, 63, 99, 106, 107, 191,
-        //   219-226, 259, 265 and 348 call UtilAssert and fall through to
-        //   the fallback below; the default path already reproduces that,
-        //   so they stay unwired;
-        // - TODO: 0x5201C0 (type 45): builds the CProjectile84E9C0 (ctor
-        //   0x535F20, like types 119-142) and then overwrites its vtable
-        //   with 0x84D838 - the memberless derived class
-        //   CProjectile84D838 (its Fire 0x5367C0 is in tree); the decoder
-        //   arm itself is not ported;
-        // DEVIATION (temporary): unported type -> instant projectile. The
-        // original reaches the fallback below only for types out of range
-        // and for the assert entries listed above. Until the other cases
-        // are ported, a replay differs in two ways: the effects land on
-        // the Fire frame instead of after the projectile's flight, and the
-        // instant projectile never calls GetObjectArray()->Add where the
-        // real classes do (some also add a VEF and sparkle objects), so
-        // every later object id shifts.
+        // NOTE: the jump table at 0x528E7C (0x51EB93-0x528DEF) builds one
+        // class per type, 2 to 386; every arm is ported above (the last gap,
+        // type 45's CProjectile84D838, is the case above). The types 19, 39,
+        // 43, 44, 46, 58, 61, 62, 63, 99, 106, 107, 191, 219-226, 259, 265
+        // and 348 assert and then fall through to the fallback below in the
+        // original too, so this default path is the exe's (release builds
+        // drop the assert).
         (void)pSprite;
         (void)nUnknown;
         break;

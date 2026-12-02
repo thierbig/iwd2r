@@ -6,6 +6,7 @@
 #define SCRIPTNAME_SIZE 32
 
 typedef DWORD STRREF;
+typedef DWORD PLAYER_ID;
 typedef char SCRIPTNAME[SCRIPTNAME_SIZE];
 
 #pragma pack(push)
