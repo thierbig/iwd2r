@@ -2799,17 +2799,16 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
             UTIL_ASSERT(FALSE);
         }
 
-        // TODO (0x51EB93-0x528DEF): the jump table at 0x528E7C
+        // NOTE (0x51EB93-0x528DEF): the jump table at 0x528E7C
         // builds one class per type, 2 to 386. Beyond the cases above:
         // - types 19, 39, 43, 44, 46, 58, 61, 62, 63, 99, 106, 107, 191,
         //   219-226, 259, 265 and 348 call UtilAssert and fall through to
         //   the fallback below; the default path already reproduces that,
         //   so they stay unwired;
-        // - TODO: 0x5201C0 (type 45): builds the CProjectile84E9C0 (ctor
-        //   0x535F20, like types 119-142) and then overwrites its vtable
-        //   with 0x84D838 - the memberless derived class
-        //   CProjectile84D838 (its Fire 0x5367C0 is in tree); the decoder
-        //   arm itself is not ported;
+        // - the type-45 arm (0x5201C0-0x520265) was the last unwired decoder
+        //   branch; it is ported in the #195 C-ports stream (builds the
+        //   memberless CProjectile84D838 over the CProjectile84E9C0 ctor
+        //   0x535F20, vtable 0x84D838);
         // DEVIATION (temporary): unported type -> instant projectile. The
         // original reaches the fallback below only for types out of range
         // and for the assert entries listed above. Until the other cases
