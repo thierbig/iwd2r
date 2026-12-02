@@ -1798,10 +1798,10 @@ TEST_CASE("sound: a two-chunk RIFF wave finds its fmt and data chunks", "[sound]
         bytes.push_back(static_cast<BYTE>(value >> 24));
     };
 
-    bytes.insert(bytes.end(), {'R', 'I', 'F', 'F'});
+    bytes.insert(bytes.end(), { 'R', 'I', 'F', 'F' });
     put32(40); // file size minus 8: 4 ("WAVE") + 24 (fmt) + 12 (data)
-    bytes.insert(bytes.end(), {'W', 'A', 'V', 'E'});
-    bytes.insert(bytes.end(), {'f', 'm', 't', ' '});
+    bytes.insert(bytes.end(), { 'W', 'A', 'V', 'E' });
+    bytes.insert(bytes.end(), { 'f', 'm', 't', ' ' });
     put32(16);
     put16(1); // WAVE_FORMAT_PCM
     put16(1); // channels
@@ -1809,9 +1809,9 @@ TEST_CASE("sound: a two-chunk RIFF wave finds its fmt and data chunks", "[sound]
     put32(22050); // average bytes per second
     put16(1); // block align
     put16(8); // bits per sample
-    bytes.insert(bytes.end(), {'d', 'a', 't', 'a'});
+    bytes.insert(bytes.end(), { 'd', 'a', 't', 'a' });
     put32(4);
-    bytes.insert(bytes.end(), {0x11, 0x22, 0x33, 0x44});
+    bytes.insert(bytes.end(), { 0x11, 0x22, 0x33, 0x44 });
     REQUIRE(bytes.size() == 48);
 
     CResWave wave;
@@ -1826,7 +1826,7 @@ TEST_CASE("sound: a two-chunk RIFF wave finds its fmt and data chunks", "[sound]
     CHECK(pFormat->wBitsPerSample == 8);
     CHECK(wave.GetWaveSize() == 4);
 
-    BYTE pcm[4] = {0, 0, 0, 0};
+    BYTE pcm[4] = { 0, 0, 0, 0 };
     wave.CopyWaveData(pcm);
     CHECK(pcm[0] == 0x11);
     CHECK(pcm[1] == 0x22);
