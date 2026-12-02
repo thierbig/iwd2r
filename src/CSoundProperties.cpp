@@ -3,9 +3,12 @@
 #include "CChitin.h"
 
 
-// TODO: Check usage in `CSoundProperties::Init`, probably there were no parens
-// used.
-#define KSPROPERTY_SUPPORT_SETGET (KSPROPERTY_SUPPORT_SET | KSPROPERTY_SUPPORT_GET)
+// 0x7C20E0: the original's KSPROPERTY_SUPPORT_SETGET macro was used without
+// parentheses, and the compiled QuerySupport tests require only
+// KSPROPERTY_SUPPORT_SET (bit 1: `(support & 2) | 1 == 3` at 0x7C21CE/
+// 0x7C2229/0x7C2294), not the GET bit. The macro is gone and the three tests
+// below state the original's check. The whole EAX path is dead in iwd2r:
+// CChitin::GetEAXActive() (0x78E6E0) is hard FALSE.
 
 #define DSPROPERTY_EAX_ALL 0
 #define DSPROPERTY_EAX_REVERBMIX 1
@@ -71,21 +74,21 @@ DWORD CSoundProperties::Init(LPDIRECTSOUND lpDirectSound)
     }
 
     if (SUCCEEDED(m_pKsPropertySet->QuerySupport(stru_8BD7D8, DSPROPERTY_EAX_ALL, &support))) {
-        if ((support & KSPROPERTY_SUPPORT_SETGET) == KSPROPERTY_SUPPORT_SETGET) {
+        if ((support & KSPROPERTY_SUPPORT_SET) == KSPROPERTY_SUPPORT_SET) {
             m_dwEAXProperties |= CSOUNDPROPERTIES_EAX_SUPPORTS_VMANAGEMENT_MODE;
             SetVManagmentMode(1);
         }
     }
 
     if (SUCCEEDED(m_pKsPropertySet->QuerySupport(stru_8BD7C8, DSPROPERTY_EAX_ALL, &support))) {
-        if ((support & KSPROPERTY_SUPPORT_SETGET) == KSPROPERTY_SUPPORT_SETGET) {
+        if ((support & KSPROPERTY_SUPPORT_SET) == KSPROPERTY_SUPPORT_SET) {
             m_dwEAXProperties |= CSOUNDPROPERTIES_EAX_SUPPORTS_ENVIRONMENT;
             SetEnvironmentPreset(EAX_ENVIRONMENT_GENERIC);
         }
     }
 
     if (SUCCEEDED(m_pKsPropertySet->QuerySupport(stru_8BD7E8, DSPROPERTY_EAX_REVERBMIX, &support))) {
-        if ((support & KSPROPERTY_SUPPORT_SETGET) == KSPROPERTY_SUPPORT_SETGET) {
+        if ((support & KSPROPERTY_SUPPORT_SET) == KSPROPERTY_SUPPORT_SET) {
             m_dwEAXProperties |= CSOUNDPROPERTIES_EAX_SUPPORTS_REVERBMIX;
         } else {
             return 0;
