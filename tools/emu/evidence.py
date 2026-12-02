@@ -8,7 +8,10 @@ measurement:
 - an `exemption:` line that opens with UNMEASURED is dropped, `kind:` becomes
   `trace` and a `trace_source:` line (the third form check_evidence.py
   accepts) is added -- every other field and the body stay as they are;
-- a file whose exemption says something else (a kept row's reason) keeps its
+- a `kind: read-only` file (checked against the disassembly only, issue
+  #203) is converted the same way: its exemption reason gives way to the
+  measurement (git history keeps it);
+- any other file (a replay/oracle row's reason, a frida trace) keeps its
   front matter untouched and only gets its `## Emulation` section.
 
 A case with any DIFF or ERROR is a finding, never a write: the caller prints
@@ -52,7 +55,8 @@ def _strip_quotes(value):
 def convert(text, source):
     """Rewrite `text`'s front matter into a measured trace document.
 
-    Drops the UNMEASURED exemption line, sets `kind: trace` and puts
+    Drops the UNMEASURED exemption line (or a `kind: read-only` row's
+    exemption), sets `kind: trace` and puts
     `source` in `trace_source:` (an emu trace_source already there is
     replaced, so a re-run updates the counts).  Any other front matter --
     a kept row's exemption, a frida trace_source, no exemption at all --
@@ -83,6 +87,9 @@ def convert(text, source):
     if exemption_at is not None and _strip_quotes(
             head[exemption_at].split(':', 1)[1]).startswith(UNMEASURED):
         pass  # the convertible kind: the exemption goes, the trace arrives
+    elif kind_at is not None and old_trace is None and _strip_quotes(
+            head[kind_at].split(':', 1)[1]) == 'read-only':
+        pass  # read-only row (#203): the measurement replaces the reason
     elif old_trace is not None and old_trace.startswith('emu '):
         pass  # already measured by an emu case: refresh the trace_source
     else:

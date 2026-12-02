@@ -2744,12 +2744,20 @@ EMU_EVIDENCE = ('---\n'
                 '\n'
                 'Imported from the WSO fork body.\n')
 
-# The same file with an exemption that is NOT an unmeasured import (a kept
-# row's reason): the front matter must survive untouched.
+# The same file with an exemption that is NOT an unmeasured import, on a
+# kind other than read-only (a kept replay row's reason): the front matter
+# must survive untouched.
 EMU_KEPT = EMU_EVIDENCE.replace(
     'exemption: unmeasured WSO import: world_entry, first_fight: '
     'not exercised\n',
-    'exemption: kept row, measured elsewhere\n')
+    'exemption: kept row, measured elsewhere\n').replace(
+        'kind: read-only\n', 'kind: replay\n')
+
+# A read-only row (issue #203): checked against the disassembly only.
+EMU_READ_ONLY = EMU_EVIDENCE.replace(
+    'exemption: unmeasured WSO import: world_entry, first_fight: '
+    'not exercised\n',
+    'exemption: "verified against the disassembly; builds one message"\n')
 
 EMU_SETS = [{'set': 'flag=0', 'verdict': 'EQUAL', 'detail': ''},
             {'set': 'flag=1', 'verdict': 'EQUAL(state)', 'detail': ''}]
@@ -2862,6 +2870,16 @@ class EmuEvidenceTest(unittest.TestCase):
         new, converted = emu_evidence.convert(frida, self.source())
         self.assertFalse(converted)
         self.assertEqual(new, frida)
+
+    def test_convert_upgrades_a_read_only_row(self):
+        new, converted = emu_evidence.convert(EMU_READ_ONLY, self.source())
+        self.assertTrue(converted)
+        fields = check_evidence.front_matter(new)
+        self.assertEqual(fields['kind'], 'trace')
+        self.assertEqual(fields['trace_source'], self.source())
+        self.assertNotIn('exemption', fields)
+        self.assertEqual(new.split('\n---\n', 1)[1],
+                         EMU_READ_ONLY.split('\n---\n', 1)[1])
 
     def test_convert_replaces_an_existing_trace_source(self):
         done, _ = emu_evidence.convert(EMU_EVIDENCE, self.source(2, 2))
