@@ -1244,3 +1244,49 @@ TEST_CASE("projectile: CMessageProjectileTrailingVFX carries the trailing-effect
 
     delete pMessage;
 }
+
+TEST_CASE("projectile: CMessageFireProjectile replicates the whirlwind's wander seed", "[projectile][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    ClearMessages();
+
+    CGameArea* pArea = pSprite->GetArea();
+    CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+    CNetwork& net = g_pChitin->cNetwork;
+    const INT nSavedProvider = net.m_nServiceProvider;
+    const PLAYER_ID nSavedLocalPlayer = net.m_idLocalPlayer;
+
+    // Run() only fires the projectile on a remote machine: pretend to be a
+    // player who does not own the target.
+    net.m_nServiceProvider = 1;
+    net.m_idLocalPlayer = 0x7F00;
+
+    CMessageFireProjectile* pMessage = new CMessageFireProjectile(305,
+        pSprite->GetId(),
+        pSprite->GetPos(),
+        0,
+        pSprite->GetId(),
+        pSprite->GetId(),
+        0);
+    pMessage->field_20 = 0x1234;
+    pMessage->Run();
+
+    bool found = false;
+    for (CGameObject* pObject : AddedObjects(pArea)) {
+        CProjectileWhirlwind* pWhirlwind = dynamic_cast<CProjectileWhirlwind*>(pObject);
+        if (pWhirlwind != NULL) {
+            CHECK(pWhirlwind->m_wanderSeed == 0x1234);
+            found = true;
+            LONG id = pWhirlwind->m_id;
+            pWhirlwind->RemoveFromArea();
+            REQUIRE(pArray->Delete(id, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE) == CGameObjectArray::SUCCESS);
+            delete pWhirlwind;
+        }
+    }
+    CHECK(found);
+
+    delete pMessage;
+    net.m_nServiceProvider = nSavedProvider;
+    net.m_idLocalPlayer = nSavedLocalPlayer;
+    ClearMessages();
+}

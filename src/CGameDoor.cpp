@@ -1484,7 +1484,10 @@ void CGameDoor::ToggleDoor(const CAIObjectType& cause, BOOL bForce)
             // NOTE: The SHORT at 0x84785C (116, TakePartyItem).
             m_curAction.m_actionID = 116;
             m_curAction.SetString1(m_keyType.GetResRefStr());
-            // TODO: 0x48A48B calls TakePartyItem (0x463B30, not ported).
+
+            // 0x48A48B: the door runs the TakePartyItem family's handler on
+            // itself with the action just built (0x463B30, already ported).
+            TakePartyItem();
         }
     }
 }
