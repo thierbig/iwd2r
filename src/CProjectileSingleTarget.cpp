@@ -436,7 +436,10 @@ void CProjectileSingleTarget::SetSequenceDirection(CVidCell* pVidCell)
         return;
     }
 
-    if (field_1DA == m_nDirection) {
+    // 0x57988a: `cmp word ptr [edi+0x1da], ax` -- a raw 16-bit compare, so
+    // a negative m_nDirection whose low word equals field_1DA still hits the
+    // early out (the WORD->int/SHORT->int promotion would miss it).
+    if (static_cast<SHORT>(field_1DA) == m_nDirection) {
         return;
     }
 
