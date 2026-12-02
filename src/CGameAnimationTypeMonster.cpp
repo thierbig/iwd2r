@@ -1519,7 +1519,7 @@ void CGameAnimationTypeMonster::CalculateFxRectMax(CRect& rFx, CPoint& ptReferen
 }
 
 // 0x6C2D70
-BOOLEAN CGameAnimationTypeMonster::GetCurrentSequenceAndFrame(SHORT nSequence, SHORT nFrame)
+BOOLEAN CGameAnimationTypeMonster::GetCurrentSequenceAndFrame(SHORT& nSequence, SHORT& nFrame)
 {
     nSequence = m_currentVidCell->m_nCurrentSequence;
     nFrame = m_currentVidCell->m_nCurrentFrame;
