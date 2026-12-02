@@ -7252,3 +7252,82 @@ TEST_CASE("sprite: ExecuteAction case 321 marks a spell from the packed string",
     ClearMessages();
 }
 
+TEST_CASE("sprite: AIUpdate merges the global tint into the area tint for infravision", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CInfinity* pInfinity = pArea->GetInfinity();
+    REQUIRE(pInfinity != NULL);
+
+    // The merge branch of the infravision block: area type bit 0x2 without the
+    // day/night override (0x40 + render code 0x2), night-time infravision on.
+    const BYTE nOldAreaType = pInfinity->m_areaType;
+    const BYTE nOldRenderCode = pInfinity->m_renderDayNightCode;
+    const BYTE nOldBrightness = g_pBaldurChitin->GetCurrentVideoMode()->rgbGlobalTint;
+    const BOOL bOldDarkvision = pGame->GetOptions()->m_bDarkvision;
+    const BOOL bOldSelected = pCharacter->m_bSelected;
+    const BOOLEAN bOldInfravisionOn = pCharacter->m_bInfravisionOn;
+    const DWORD dwOldState = pCharacter->m_derivedStats.m_generalState;
+    const int nOldInfravision = pArea->m_nInfravision;
+
+    pInfinity->m_areaType = static_cast<BYTE>((nOldAreaType | 0x20 | 0x2) & ~0x40);
+    pInfinity->m_renderDayNightCode = 0;
+    pGame->GetOptions()->m_bDarkvision = TRUE;
+    pCharacter->m_bSelected = TRUE;
+    pCharacter->m_derivedStats.m_generalState = (dwOldState | STATE_INFRAVISION) & ~STATE_SLEEPING;
+
+    // White global tint: merged = (area * 255) / 128 per channel.
+    CVidMode* pVidMode = g_pBaldurChitin->GetCurrentVideoMode();
+    pVidMode->rgbGlobalTint = RGB(255, 255, 255);
+    pCharacter->m_bInfravisionOn = FALSE;
+
+    CPoint pt;
+    pt.x = pCharacter->GetPos().x;
+    pt.y = pCharacter->GetPos().y + pCharacter->m_posZ
+        + pArea->GetHeightOffset(pCharacter->GetPos(), pCharacter->m_listType);
+    const COLORREF rgbAreaTint = pArea->GetTintColor(pt, pCharacter->m_listType);
+    const BYTE nMergedR = static_cast<BYTE>(GetRValue(rgbAreaTint) * 255 / 128);
+    const BYTE nMergedG = static_cast<BYTE>(GetGValue(rgbAreaTint) * 255 / 128);
+    const BYTE nMergedB = static_cast<BYTE>(GetBValue(rgbAreaTint) * 255 / 128);
+    const COLORREF rgbMerged = RGB(nMergedR, nMergedG, nMergedB);
+    const BYTE nMergedLuma = static_cast<BYTE>((299 * GetRValue(rgbMerged)
+                                                     + 587 * GetGValue(rgbMerged)
+                                                     + 114 * GetBValue(rgbMerged))
+        / 2550);
+    const BYTE nNightLuma = static_cast<BYTE>((299 * GetRValue(CInfinity::RGB_NIGHT_COLOR)
+                                                  + 587 * GetGValue(CInfinity::RGB_NIGHT_COLOR)
+                                                  + 114 * GetBValue(CInfinity::RGB_NIGHT_COLOR))
+        / 2550);
+
+    pCharacter->AIUpdate();
+
+    if (nMergedLuma > nNightLuma) {
+        CHECK(pCharacter->m_bInfravisionOn == FALSE);
+    } else {
+        CHECK(pCharacter->m_bInfravisionOn == TRUE);
+    }
+
+    pInfinity->m_areaType = nOldAreaType;
+    pInfinity->m_renderDayNightCode = nOldRenderCode;
+    pVidMode->rgbGlobalTint = nOldBrightness;
+    pGame->GetOptions()->m_bDarkvision = bOldDarkvision;
+    pCharacter->m_bSelected = bOldSelected;
+    pCharacter->m_bInfravisionOn = bOldInfravisionOn;
+    pCharacter->m_derivedStats.m_generalState = dwOldState;
+    pArea->m_nInfravision = nOldInfravision;
+    ClearMessages();
+}

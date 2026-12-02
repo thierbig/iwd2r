@@ -2123,8 +2123,15 @@ void CGameSprite::AIUpdate()
                 && (m_pArea->GetInfinity()->m_renderDayNightCode & 0x2) != 0)) {
             v4 = static_cast<BYTE>((299 * GetRValue(rgbTintColor) + 587 * GetGValue(rgbTintColor) + 114 * GetBValue(rgbTintColor)) / 2550);
         } else {
-            // TODO: Unclear math (merging global tint with area tint).
-            v4 = 0;
+            // The area's tint is multiplied by the global (day/night) tint per
+            // channel as (global * area) / 128, then the same weighted
+            // luminance as the night colour decides the infravision toggle.
+            COLORREF rgbGlobalTint = g_pBaldurChitin->GetCurrentVideoMode()->GetGlobalTintColor();
+            BYTE nRed = static_cast<BYTE>(GetRValue(rgbGlobalTint) * GetRValue(rgbTintColor) / 128);
+            BYTE nGreen = static_cast<BYTE>(GetGValue(rgbGlobalTint) * GetGValue(rgbTintColor) / 128);
+            BYTE nBlue = static_cast<BYTE>(GetBValue(rgbGlobalTint) * GetBValue(rgbTintColor) / 128);
+            COLORREF rgbMerged = RGB(nRed, nGreen, nBlue);
+            v4 = static_cast<BYTE>((299 * GetRValue(rgbMerged) + 587 * GetGValue(rgbMerged) + 114 * GetBValue(rgbMerged)) / 2550);
         }
 
         if (v4 > v3) {
