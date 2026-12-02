@@ -15405,9 +15405,10 @@ SHORT CGameSprite::ExecuteAction()
         goto done;
     case 112:
         // UseContainer (0x72A197-0x72A1A7): the container id is the action's
-        // specificID.
+        // specificID. The exe jumps straight to the done label at 0x72B30B
+        // (0x72A1A2), not through the release block.
         returnValue = UseContainer();
-        goto release;
+        goto done;
     case 119:
         // DropInventory (0x72A764-0x72A787): everything droppable, no
         // exception.
