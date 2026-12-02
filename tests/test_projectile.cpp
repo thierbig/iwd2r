@@ -9,6 +9,7 @@
 #include "CMessage.h"
 #include "CNetwork.h"
 #include "CProjectile.h"
+#include "CProjectile84E9C0.h"
 #include "CProjectile850F9C.h"
 #include "CProjectileArea.h"
 #include "CProjectileBAM.h"
@@ -1289,4 +1290,20 @@ TEST_CASE("projectile: CMessageFireProjectile replicates the whirlwind's wander 
     net.m_nServiceProvider = nSavedProvider;
     net.m_idLocalPlayer = nSavedLocalPlayer;
     ClearMessages();
+}
+
+TEST_CASE("projectile: the decoder builds the type-45 smoke jet", "[projectile][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    (void)pSprite;
+
+    CProjectile* pProjectile = CProjectile::DecodeProjectile(45, NULL, 0);
+    REQUIRE(pProjectile != NULL);
+    CProjectile84D838* pSmoke = dynamic_cast<CProjectile84D838*>(pProjectile);
+    REQUIRE(pSmoke != nullptr);
+    CHECK(pSmoke->m_projectileType == 44);
+    CHECK(pSmoke->m_fireSoundRef == CResRef(""));
+    CHECK(pSmoke->m_arrivalSoundRef == CResRef(""));
+    CHECK(pSmoke->m_dwFlags == 8);
+    delete pSmoke;
 }
