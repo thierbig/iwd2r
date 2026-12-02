@@ -7851,3 +7851,89 @@ TEST_CASE("ai: EvaluateStatusTrigger 84l HappinessLT CheckSkill", "[ai][data]")
 
     ClearMessages();
 }
+
+TEST_CASE("ai: the door's special cursors dispatch the exe's action ids", "[ai][data]")
+{
+    REQUIRE_ENGINE();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameDoor* pDoor = MakeDoor(0x2);
+
+    // A live party sprite for the group action to target.
+    CGameSprite* pSprite = MakeSprite();
+    pGame->m_group.m_memberList.AddTail(reinterpret_cast<LONG*>(static_cast<INT_PTR>(pSprite->GetId())));
+    pSprite->m_pArea = NULL;
+
+    const CPoint pt(0, 0);
+
+    // Bash (icon 12) on a locked, not door-bit-1 door: group action 148.
+    ClearMessages();
+    pGame->m_nState = 2;
+    pGame->m_iconIndex = 12;
+    pDoor->CGameDoor::OnActionButton(pt);
+    CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
+    REQUIRE(handler.m_messageList.GetCount() == 1);
+    auto* bash = dynamic_cast<CMessageAddAction*>(handler.m_messageList.GetHead());
+    REQUIRE(bash != nullptr);
+    CHECK(bash->m_action.m_actionID == 148);
+    CHECK(pGame->m_nState == 0);
+    CHECK(pGame->m_cButtonArray.m_nSelectedButton == 100);
+
+    // Bash falls through to the plain cursor when door bit 0 is set.
+    ClearMessages();
+    pGame->m_nState = 2;
+    pGame->m_iconIndex = 12;
+    pDoor->m_dwFlags = 0x3;
+    pDoor->CGameDoor::OnActionButton(pt);
+    CHECK(handler.m_messageList.GetCount() == 0);
+    CHECK(pGame->m_nState == 2);
+
+    // Thieving cursor (24), no trap, locked door: pick lock (145).
+    ClearMessages();
+    pGame->m_nState = 2;
+    pGame->m_iconIndex = 24;
+    pDoor->m_dwFlags = 0x2;
+    pDoor->CGameDoor::OnActionButton(pt);
+    REQUIRE(handler.m_messageList.GetCount() == 1);
+    auto* pick = dynamic_cast<CMessageAddAction*>(handler.m_messageList.GetHead());
+    REQUIRE(pick != nullptr);
+    CHECK(pick->m_action.m_actionID == 145);
+    CHECK(pGame->m_nState == 0);
+
+    // Thieving cursor with an activated and detected trap: disarm (28),
+    // even when the door is not locked.
+    ClearMessages();
+    pGame->m_nState = 2;
+    pGame->m_iconIndex = 24;
+    pDoor->m_dwFlags = 0;
+    pDoor->m_trapActivated = 1;
+    pDoor->m_trapDetected = 1;
+    pDoor->CGameDoor::OnActionButton(pt);
+    REQUIRE(handler.m_messageList.GetCount() == 1);
+    auto* disarm = dynamic_cast<CMessageAddAction*>(handler.m_messageList.GetHead());
+    REQUIRE(disarm != nullptr);
+    CHECK(disarm->m_action.m_actionID == 28);
+    CHECK(pGame->m_nState == 0);
+
+    // An undetected trap and an unlocked door: the plain cursor (no action,
+    // and no reset tail).
+    ClearMessages();
+    pGame->m_nState = 2;
+    pGame->m_iconIndex = 24;
+    pDoor->m_trapActivated = 0;
+    pDoor->m_trapDetected = 0;
+    pDoor->m_dwFlags = 0;
+    pDoor->CGameDoor::OnActionButton(pt);
+    CHECK(handler.m_messageList.GetCount() == 0);
+    CHECK(pGame->m_nState == 2);
+
+    // Spells cursor (20) asks the game to use magic on the door.
+    ClearMessages();
+    pGame->m_nState = 2;
+    pGame->m_iconIndex = 20;
+    pDoor->CGameDoor::OnActionButton(pt);
+    CHECK(pGame->m_nState == 0);
+
+    // The fixture door is leaked like the other MakeDoor callers: it is raw
+    // storage whose base class was never constructed, so deleting it would
+    // run a destructor over unconstructed members.
+}
