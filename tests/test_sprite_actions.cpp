@@ -7109,3 +7109,146 @@ TEST_CASE("sprite: ExecuteAction case 112 runs UseContainer", "[ai][data]")
     CHECK(bForcePick);
     ClearMessages();
 }
+TEST_CASE("sprite: ExecuteAction case 309 sets and clears the marked spell", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    ClearMessages();
+
+    // Id 0 clears the mark; the mark field is the sprite's field_588.
+    pCharacter->field_588 = 5;
+    CAIAction setSpell;
+    setSpell.m_actionID = 309;
+    setSpell.m_specificID = 0;
+    pCharacter->SetCurrAction(setSpell);
+    CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_DONE);
+    CHECK(pCharacter->field_588 == 0);
+
+    // An unknown spell id decodes to an empty resref and leaves the mark 0.
+    setSpell.m_specificID = 0x7FFFFFFF;
+    pCharacter->SetCurrAction(setSpell);
+    CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_DONE);
+    CHECK(pCharacter->field_588 == 0);
+    ClearMessages();
+}
+
+TEST_CASE("sprite: ExecuteAction case 311 waits for the selected spell", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    ClearMessages();
+
+    // No spell selected on either path: the direct ACTION_ERROR exit.
+    pCharacter->field_588 = 0;
+    CAIAction spellWait;
+    spellWait.m_actionID = 311;
+    spellWait.m_specificID = 0;
+    pCharacter->SetCurrAction(spellWait);
+    CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_ERROR);
+
+    // A real spell resource runs the demand/ability path; a low caster level
+    // leaves the wait unarmed and answers ACTION_DONE.
+    UINT nSpellId = 0;
+    REQUIRE(pGame->m_spells.Find(CResRef("SPPR613"), nSpellId));
+    spellWait.m_specificID = static_cast<LONG>(nSpellId);
+    pCharacter->SetCurrAction(spellWait);
+    CHECK(pCharacter->ExecuteAction() != CGameAIBase::ACTION_ERROR);
+    ClearMessages();
+}
+
+TEST_CASE("sprite: ExecuteAction case 321 marks a spell from the packed string", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    ClearMessages();
+
+    UINT nSpellId = 0;
+    REQUIRE(pGame->m_spells.Find(CResRef("SPPR613"), nSpellId));
+    CString sSpellId;
+    sSpellId.Format("%04d", static_cast<int>(nSpellId));
+    REQUIRE(sSpellId.GetLength() == 4);
+
+    // No target and no 0x20 flag: nothing to mark, ACTION_DONE.
+    pCharacter->field_588 = 0;
+    CAIAction mark;
+    mark.m_actionID = 321;
+    mark.m_specificID = 0;
+    mark.m_string1 = sSpellId;
+    pCharacter->SetCurrAction(mark);
+    CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_DONE);
+    CHECK(pCharacter->field_588 == 0);
+
+    // No resolvable actee: the empty default type resolves to the sprite
+    // itself, so pin an instance id that cannot resolve.
+    mark.m_acteeID.m_nInstance = 0x7FFFFFFF;
+
+    // 0x20 allows a missing target, but the 0x2/0x1 target checks then want
+    // one and answer ACTION_ERROR.
+    mark.m_specificID = 0x20;
+    pCharacter->SetCurrAction(mark);
+    CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_ERROR);
+    mark.m_specificID = 0x22;
+    pCharacter->SetCurrAction(mark);
+    CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_ERROR);
+
+    // A packed four-character spelling that is not a multiple of four.
+    mark.m_specificID = 0x20 | 0x2 | 0x1 | 0x8;
+    mark.m_string1 = "123";
+    pCharacter->SetCurrAction(mark);
+    CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_ERROR);
+
+    // 0x1|0x2|0x4|0x8: no target and no availability/usefulness checks; one
+    // rand draw picks the entry and the mark plus the actee AI type are set.
+    mark.m_specificID = 0x20 | 0x2 | 0x1 | 0x4 | 0x8;
+    mark.m_string1 = sSpellId;
+    mark.m_acteeID.m_nInstance = 0x7FFFFFFF;
+    pCharacter->field_588 = 0;
+    pCharacter->field_3BA.Set(CAIObjectType::NOONE);
+    pCharacter->SetCurrAction(mark);
+    CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_DONE);
+    CHECK(pCharacter->field_588 == static_cast<INT>(nSpellId));
+    CHECK(pCharacter->field_3BA.Equal(CAIObjectType::NOONE));
+    ClearMessages();
+}
+

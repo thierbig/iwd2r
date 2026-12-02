@@ -15856,9 +15856,22 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = ACTION_DONE;
         goto done;
     case 309:
-        // SetMarkedSpell
-        // TODO: 0x7296FA-0x7297AC not ported.
-        returnValue = ACTION_ERROR;
+        // SetMarkedSpell (0x7296FA-0x7297AC): marks the action's spell id
+        // (or clears the mark for id 0) only when the spell is available in
+        // the memorized lists (class mask 0xFFF, all levels, usable).
+        returnValue = ACTION_DONE;
+        if (m_curAction.m_specificID == 0) {
+            field_588 = 0;
+        } else if (field_588 == 0) {
+            CString sResRef;
+            DecodeSpell(m_curAction.m_specificID, sResRef);
+            if (!sResRef.IsEmpty()) {
+                DWORD dwClassMask = 0xFFF;
+                if (sub_725330(CResRef(sResRef), dwClassMask, 9, TRUE)) {
+                    field_588 = m_curAction.m_specificID;
+                }
+            }
+        }
         goto done;
     case 310:
         // SetTeamBit (0x729A3C-0x729A84)
@@ -15870,9 +15883,52 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = ACTION_DONE;
         goto done;
     case 311:
-        // SpellWait
-        // TODO: 0x72AEE4-0x72B229 not ported.
-        returnValue = ACTION_ERROR;
+        // SpellWait (0x72AEE4-0x72B229): wait for the selected spell's casting
+        // speed minus the mental-speed modifier.
+        if (m_curAction.m_specificID == 0) {
+            m_curAction.m_specificID = field_588;
+        }
+        {
+            CString sResRef;
+            DecodeSpell(m_curAction.m_specificID, sResRef);
+            if (sResRef.IsEmpty()) {
+                // NOTE: The exe exits directly here (0x72AF43) without
+                // updating the last action return.
+                return ACTION_ERROR;
+            }
+
+            CSpell spell { CResRef(sResRef) };
+            returnValue = ACTION_DONE;
+            if (spell.Demand()) {
+                SHORT nCasterLevel = GetCasterLevel(&spell, 0, 0);
+                const SPELL_ABILITY* pAbility = NULL;
+                INT nIndex = 0;
+                while (nIndex < spell.GetAbilityCount()) {
+                    const SPELL_ABILITY* pCandidate = spell.GetAbility(nIndex);
+                    if (pCandidate->minCasterLevel > nCasterLevel) {
+                        break;
+                    }
+                    pAbility = pCandidate;
+                    nIndex++;
+                }
+
+                if (pAbility != NULL) {
+                    SHORT nMentalSpeed = m_derivedStats.m_nMentalSpeed;
+                    INT nDelay = static_cast<INT>(pAbility->speedFactor) - nMentalSpeed;
+                    if (nDelay < 0) {
+                        nDelay = 0;
+                    }
+                    SHORT nWait = static_cast<SHORT>(nDelay - 1 - nMentalSpeed);
+                    if (nWait > 0) {
+                        m_curAction.m_actionID = CAIAction::WAIT;
+                        m_curAction.m_specificID = nWait;
+                        returnValue = Wait();
+                    }
+                }
+
+                spell.Release();
+            }
+        }
         goto done;
     case 317:
         // JumpToObject (0x729B6C-0x729BA8)
@@ -15891,10 +15947,85 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = ACTION_DONE;
         goto done;
     case 321:
-        // MarkSpellAndObject
-        // TODO: 0x7297D3-0x729A3C not ported.
-        returnValue = ACTION_ERROR;
-        goto done;
+        // MarkSpellAndObject (0x7297D3-0x729A3C): flags in specificID, the
+        // candidate spell ids packed four characters per entry in string1.
+        returnValue = ACTION_DONE;
+        if (field_588 != 0) {
+            goto done;
+        }
+        {
+            DWORD dwFlags = static_cast<DWORD>(m_curAction.m_specificID);
+            pTarget = GetTargetShareType(CGameObject::TYPE_SPRITE);
+            bShare = (pTarget != NULL);
+
+            if (pTarget == NULL && (dwFlags & 0x20) == 0) {
+                goto release;
+            }
+
+            if ((dwFlags & 0x2) == 0) {
+                if (pTarget == NULL) {
+                    returnValue = ACTION_ERROR;
+                    goto release;
+                }
+                if (!CheckSpellTarget(static_cast<CGameSprite*>(pTarget), dwFlags)) {
+                    goto release;
+                }
+            }
+
+            if ((dwFlags & 0x1) == 0) {
+                if (pTarget == NULL) {
+                    returnValue = ACTION_ERROR;
+                    goto release;
+                }
+                if (!SeeTarget(pTarget, FALSE)) {
+                    goto release;
+                }
+            }
+
+            CString sSpells = m_curAction.GetString1();
+            INT nCount = sSpells.GetLength() / 4;
+            if (sSpells.GetLength() - nCount * 4 > 0) {
+                returnValue = ACTION_ERROR;
+                goto release;
+            }
+
+            // NOTE: The exe reads rand() % count here even when count is 0
+            // (a divide-by-zero); the guard keeps the port from crashing on
+            // the same malformed action.
+            INT nStart = ((dwFlags & 0x4) != 0 && nCount > 0) ? rand() % nCount : 0;
+            for (INT nTried = 0; nTried < nCount && field_588 == 0; nTried++) {
+                INT nSpellId = static_cast<INT>(iwd2r_atol(sSpells.Mid(nStart * 4, 4).GetBuffer(0)));
+                BOOL bAvailable = TRUE;
+                if ((dwFlags & 0x8) == 0) {
+                    CString sResRef;
+                    DecodeSpell(nSpellId, sResRef);
+                    if (sResRef.IsEmpty()) {
+                        // NOTE: The exe exits directly here (0x7299E4),
+                        // before the release tail; the shared target stays
+                        // denied, as in the original.
+                        return ACTION_ERROR;
+                    }
+                    DWORD dwClassMask = 0xFFF;
+                    bAvailable = sub_725330(CResRef(sResRef), dwClassMask, 9, TRUE);
+                }
+
+                if (bAvailable
+                    && nSpellId != 0
+                    && ((dwFlags & 0x2) != 0
+                        || CheckSpellUseful(static_cast<CGameSprite*>(pTarget), nSpellId, dwFlags))) {
+                    field_588 = nSpellId;
+                    field_3BA.Set(pTarget != NULL
+                            ? static_cast<CGameSprite*>(pTarget)->GetAIType()
+                            : CAIObjectType::NOONE);
+                    break;
+                }
+
+                if (++nStart == nCount) {
+                    nStart = 0;
+                }
+            }
+        }
+        goto release;
     case 322:
         // MatchHP (0x729D77-0x729E07)
         pTarget = GetTargetShareType(CGameObject::TYPE_SPRITE);
