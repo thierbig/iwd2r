@@ -15149,10 +15149,12 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = ProtectPoint();
         goto done;
     case 28:
-        // RemoveTraps
-        // TODO: 0x7296AB-0x7296D2 not ported (0x759240).
-        returnValue = ACTION_ERROR;
-        goto done;
+        // RemoveTraps (0x7296AB-0x7296D2): the target is an AI-base object
+        // (door, container or trigger) and is shared.
+        pTarget = GetTargetShareType(CGameObject::TYPE_AIBASE);
+        bShare = TRUE;
+        returnValue = RemoveTraps(static_cast<CGameAIBase*>(pTarget));
+        goto release;
     case 29:
     case 184:
         // RunAwayFrom, RunAwayFromNoInterrupt (0x7296D2-0x7296FA)
@@ -15192,10 +15194,12 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = PlayDead();
         goto done;
     case 47:
-        // Formation
-        // TODO: 0x729B2D-0x729B4C not ported (0x745450).
-        returnValue = ACTION_ERROR;
-        goto done;
+        // Formation (0x729B2D-0x729B4C): the target is shared and the slot is
+        // m_curAction's dest offset.
+        pTarget = GetTargetShare();
+        bShare = TRUE;
+        returnValue = Formation(static_cast<CGameSprite*>(pTarget));
+        goto release;
     case 48:
         // JumpToPoint (0x729B4C-0x729B6C)
         returnValue = JumpToPoint(m_curAction.m_dest, TRUE);
@@ -15242,9 +15246,8 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = ACTION_DONE;
         goto done;
     case 89:
-        // Follow
-        // TODO: 0x729CE3-0x729CF3 not ported (0x74A7C0).
-        returnValue = ACTION_ERROR;
+        // Follow (0x729CE3-0x729CF3): walks the stored path.
+        returnValue = Follow();
         goto done;
     case 91:
         // LeaveArea (0x7295D5-0x7295E5)
@@ -15263,11 +15266,16 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = LeaveAreaName();
         goto done;
     case 94:
-        // GroupAttack
-        // TODO: 0x729E07-0x729E8F not ported (GetEnemyOf and
-        // GetTargetShareAIType before GroupAttack).
-        returnValue = ACTION_ERROR;
-        goto done;
+        // GroupAttack (0x729E07-0x729E8F): the target is resolved from the
+        // sprite's current enemy type with the TYPE_SPRITE filter.
+        {
+            CAIObjectType typeAI(CAIObjectType::ANYONE);
+            typeAI.m_nEnemyAlly = m_typeAI.GetEnemyOf().m_nEnemyAlly;
+            pTarget = GetTargetShareAIType(typeAI, CGameObject::TYPE_SPRITE);
+            bShare = TRUE;
+            returnValue = GroupAttack(static_cast<CGameSprite*>(pTarget));
+        }
+        goto release;
     case 95:
     case 192:
         // SpellPoint, SpellPointNoDec (0x729E8F-0x729E9F)
@@ -15384,10 +15392,10 @@ SHORT CGameSprite::ExecuteAction()
         returnValue = ACTION_DONE;
         goto done;
     case 112:
-        // UseContainer
-        // TODO: 0x72A197-0x72A1A7 not ported (0x7555F0).
-        returnValue = ACTION_ERROR;
-        goto done;
+        // UseContainer (0x72A197-0x72A1A7): the container id is the action's
+        // specificID.
+        returnValue = UseContainer();
+        goto release;
     case 119:
         // DropInventory (0x72A764-0x72A787): everything droppable, no
         // exception.
@@ -21096,9 +21104,11 @@ SHORT CGameSprite::Swing(CGameSprite* target)
 
                 if (m_curProjectile->m_projectileType == 304) {
                     INT nRandom = rand() % 1000000;
-                    // TODO: The original also stores it in the projectile's
-                    // +0x356 (the class DecodeProjectile builds for this
-                    // type; not ported).
+                    // The stored type is one less than the projectile id: 304
+                    // is the Whirlwind (type 305), whose m_wanderSeed
+                    // (+0x356) takes the same seed as the fire message's
+                    // +0x20.
+                    static_cast<CProjectileWhirlwind*>(m_curProjectile)->m_wanderSeed = nRandom;
                     pFire->field_20 = nRandom;
                 }
 
@@ -24229,8 +24239,10 @@ SHORT CGameSprite::Spell(CGameAIBase* target)
 
         if (m_curProjectile->m_projectileType == 304) {
             INT nRandom = rand() % 1000000;
-            // TODO: The original also stores it in the projectile's +0x356
-            // (not ported yet).
+            // The stored type is one less than the projectile id: 304 is the
+            // Whirlwind (type 305), whose m_wanderSeed (+0x356) takes the same
+            // seed as the fire message's +0x20.
+            static_cast<CProjectileWhirlwind*>(m_curProjectile)->m_wanderSeed = nRandom;
             pFire->field_20 = nRandom;
         }
 
