@@ -784,8 +784,12 @@ CResInfTile::CResInfTile(BOOLEAN a1, BOOLEAN a2)
 {
     m_nVRamTile = -1;
 
-    // TODO: Wrong.
-    m_nVRamFlags = 0;
+    // 0x5CBC80: the exe sets bit0 from a2 and clears bit1, preserving bits
+    // 2-7 of the field's previous value. That previous value is uninitialised
+    // (CResTile::CResTile 0x780650 never writes +0x70), an original defect
+    // kept here; only bit1 is read by CInfinity and bit0 is never read, so
+    // this is unobservable today.
+    m_nVRamFlags = static_cast<unsigned char>((m_nVRamFlags & 0xFC) | (a2 ? 1 : 0));
 
     m_renderCode = CVisibilityMap::EXPLORED_FULL;
 

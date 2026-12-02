@@ -310,8 +310,12 @@ DWORD CResFile::GetFileSize(RESID resID)
     }
 
     if (field_20 != NULL) {
-        // TODO: Object/structure?
-        return static_cast<DWORD>(reinterpret_cast<DWORD_PTR>(reinterpret_cast<unsigned char*>(field_20) + 2));
+        // 0x78A280: the exe dereferences the DWORD two bytes into the record
+        // field_20 points at; the tree used to return the address itself.
+        // field_20's producer is still not located (the fallback never fires
+        // in the Frida captures, docs/evidence/78A280.md), so the record's
+        // C++ type stays unknown.
+        return *reinterpret_cast<DWORD*>(reinterpret_cast<unsigned char*>(field_20) + 2);
     }
 
     return 0;

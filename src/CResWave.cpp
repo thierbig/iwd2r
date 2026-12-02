@@ -119,7 +119,12 @@ BOOL CResWave::ParseNormalWave(void* pData)
     }
 
     BYTE* pCurr = pBytes + 12;
-    BYTE* pEnd = pBytes + *reinterpret_cast<DWORD*>(pBytes + 4);
+    // 0x77E8A0: the exe's end is base + 8 + riffSize (it folds the RIFF size
+    // field into the header offset: `param_1[1] - 4 + (param_1 + 3)`). The
+    // size field excludes the 8-byte "RIFF"+size header, so the walk has to
+    // cover the whole file, including a final chunk whose header starts in
+    // its last 8 bytes.
+    BYTE* pEnd = pBytes + 8 + *reinterpret_cast<DWORD*>(pBytes + 4);
     while (pCurr < pEnd) {
         DWORD dwType = *reinterpret_cast<DWORD*>(pCurr);
         DWORD dwLength = *reinterpret_cast<DWORD*>(pCurr + 4);
@@ -147,8 +152,11 @@ BOOL CResWave::ParseNormalWave(void* pData)
             }
         }
 
-        // TODO: Unclear.
-        pCurr += (dwLength + 1) & ~1;
+        // 0x77E8A0: advance from the chunk data (header + 8) by its padded
+        // length. The tree used to advance from the chunk header, 8 bytes
+        // short, which misparsed every RIFF with more than one chunk before
+        // `data`.
+        pCurr += 8 + ((dwLength + 1) & ~1);
     }
 
     return FALSE;

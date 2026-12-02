@@ -12,6 +12,7 @@
 #include "CInfGame.h"
 #include "CMemINI.h"
 #include "CMessage.h"
+#include "CResWave.h"
 #include "CScreenCreateChar.h"
 #include "CSpawn.h"
 #include "Icewind586B70.h"
@@ -1777,4 +1778,102 @@ TEST_CASE("ProcessEffectList re-paces the in-flight walk after a move-scale chan
     delete[] pPath;
     ClearActionAndMessageState(pSprite);
     delete pSprite;
+}
+
+TEST_CASE("sound: a two-chunk RIFF wave finds its fmt and data chunks", "[sound][data]")
+{
+    REQUIRE_ENGINE();
+    // RIFF header, a 16-byte fmt chunk (plain PCM WAVEFORMAT), then a 4-byte
+    // data chunk. This is the shape the original chunk walk has to step over
+    // from the chunk data (header + 8), not from the chunk header.
+    std::vector<BYTE> bytes;
+    auto put16 = [&](WORD value) {
+        bytes.push_back(static_cast<BYTE>(value));
+        bytes.push_back(static_cast<BYTE>(value >> 8));
+    };
+    auto put32 = [&](DWORD value) {
+        bytes.push_back(static_cast<BYTE>(value));
+        bytes.push_back(static_cast<BYTE>(value >> 8));
+        bytes.push_back(static_cast<BYTE>(value >> 16));
+        bytes.push_back(static_cast<BYTE>(value >> 24));
+    };
+
+    bytes.insert(bytes.end(), { 'R', 'I', 'F', 'F' });
+    put32(40); // file size minus 8: 4 ("WAVE") + 24 (fmt) + 12 (data)
+    bytes.insert(bytes.end(), { 'W', 'A', 'V', 'E' });
+    bytes.insert(bytes.end(), { 'f', 'm', 't', ' ' });
+    put32(16);
+    put16(1); // WAVE_FORMAT_PCM
+    put16(1); // channels
+    put32(22050); // samples per second
+    put32(22050); // average bytes per second
+    put16(1); // block align
+    put16(8); // bits per sample
+    bytes.insert(bytes.end(), { 'd', 'a', 't', 'a' });
+    put32(4);
+    bytes.insert(bytes.end(), { 0x11, 0x22, 0x33, 0x44 });
+    REQUIRE(bytes.size() == 48);
+
+    CResWave wave;
+    // Parse (not ParseNormalWave directly) so m_bParsed is set for the getters.
+    REQUIRE(wave.Parse(bytes.data()) == TRUE);
+
+    const WAVEFORMATEX* pFormat = wave.GetWaveFormatPtr();
+    REQUIRE(pFormat != NULL);
+    CHECK(pFormat->wFormatTag == 1);
+    CHECK(pFormat->nChannels == 1);
+    CHECK(pFormat->nSamplesPerSec == 22050);
+    CHECK(pFormat->wBitsPerSample == 8);
+    CHECK(wave.GetWaveSize() == 4);
+
+    BYTE pcm[4] = { 0, 0, 0, 0 };
+    wave.CopyWaveData(pcm);
+    CHECK(pcm[0] == 0x11);
+    CHECK(pcm[1] == 0x22);
+    CHECK(pcm[2] == 0x33);
+    CHECK(pcm[3] == 0x44);
+}
+
+TEST_CASE("sound: a zero-length data chunk in the last 8 bytes is found", "[sound][data]")
+{
+    REQUIRE_ENGINE();
+    // RIFF header, a 16-byte fmt chunk, then a zero-length data chunk whose
+    // 8-byte header starts exactly at offset riffSize (36) - the last 8 bytes
+    // of the file. The loop end must be base + 8 + riffSize; with the old
+    // base + riffSize the loop stops before this chunk and the parse fails.
+    std::vector<BYTE> bytes;
+    auto put16 = [&](WORD value) {
+        bytes.push_back(static_cast<BYTE>(value));
+        bytes.push_back(static_cast<BYTE>(value >> 8));
+    };
+    auto put32 = [&](DWORD value) {
+        bytes.push_back(static_cast<BYTE>(value));
+        bytes.push_back(static_cast<BYTE>(value >> 8));
+        bytes.push_back(static_cast<BYTE>(value >> 16));
+        bytes.push_back(static_cast<BYTE>(value >> 24));
+    };
+
+    bytes.insert(bytes.end(), { 'R', 'I', 'F', 'F' });
+    put32(36); // file size minus 8: 4 ("WAVE") + 24 (fmt) + 8 (data header)
+    bytes.insert(bytes.end(), { 'W', 'A', 'V', 'E' });
+    bytes.insert(bytes.end(), { 'f', 'm', 't', ' ' });
+    put32(16);
+    put16(1); // WAVE_FORMAT_PCM
+    put16(1); // channels
+    put32(22050); // samples per second
+    put32(22050); // average bytes per second
+    put16(1); // block align
+    put16(8); // bits per sample
+    bytes.insert(bytes.end(), { 'd', 'a', 't', 'a' });
+    put32(0);
+    REQUIRE(bytes.size() == 44);
+
+    CResWave wave;
+    // Parse (not ParseNormalWave directly) so m_bParsed is set for the getters.
+    REQUIRE(wave.Parse(bytes.data()) == TRUE);
+
+    const WAVEFORMATEX* pFormat = wave.GetWaveFormatPtr();
+    REQUIRE(pFormat != NULL);
+    CHECK(pFormat->wFormatTag == 1);
+    CHECK(wave.GetWaveSize() == 0);
 }
