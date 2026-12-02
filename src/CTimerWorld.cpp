@@ -183,14 +183,19 @@ void CTimerWorld::CheckForTriggerEventAbsolute()
             return;
         }
 
+        // 0x54EF60 (dusk/dawn twins): 16682716 is 0xFE8EDC = 2^24 - TIME_DUSK
+        // (2^24-94500); the 2^24 wraps away through the <<8, so the expression
+        // is 255 - ((time - TIME_DUSK) << 8) / TIMESCALE_MSEC_PER_HOUR.
         if (time >= TIME_DUSK && time < TIME_NIGHT) {
-            BYTE nNewPercentage = -1 - ((time + 16682716) << 8) / TIMESCALE_MSEC_PER_HOUR;
+            BYTE nNewPercentage = static_cast<BYTE>(255 - ((time - TIME_DUSK) << 8) / TIMESCALE_MSEC_PER_HOUR);
             if (nNewPercentage != m_nLastPercentage) {
                 pActiveArea->SetDusk(nNewPercentage, TRUE);
                 m_nLastPercentage = nNewPercentage;
             }
         } else if (time >= TIME_DAWN && time < TIME_DAY) {
-            BYTE nNewPercentage = ((time + 16750216) << 8) / TIMESCALE_MSEC_PER_HOUR;
+            // 16750216 is 0xFF9688 = 2^24 - TIME_DAWN (2^24-27000); the 2^24
+            // wraps away through the <<8.
+            BYTE nNewPercentage = static_cast<BYTE>(((time - TIME_DAWN) << 8) / TIMESCALE_MSEC_PER_HOUR);
             if (nNewPercentage != m_nLastPercentage) {
                 pActiveArea->SetDawn(nNewPercentage, TRUE);
                 m_nLastPercentage = nNewPercentage;
@@ -224,15 +229,20 @@ void CTimerWorld::CheckForTriggerEventPast()
                     pActiveArea->SetApproachingDawn();
                 }
             } else if (time >= TIME_DAY) {
-                // TODO: Figure out constants, math should be simpler.
-                BYTE nNewPercentage = -1 - ((time + 16682716) << 8) / TIMESCALE_MSEC_PER_HOUR;
+                // 0x54F172: 16682716 is 0xFE8EDC = 2^24 - TIME_DUSK; the 2^24
+                // wraps away through the <<8, leaving
+                // 255 - ((time - TIME_DUSK) << 8) / TIMESCALE_MSEC_PER_HOUR.
+                BYTE nNewPercentage = static_cast<BYTE>(255 - ((time - TIME_DUSK) << 8) / TIMESCALE_MSEC_PER_HOUR);
                 if (nNewPercentage != m_nLastPercentage) {
                     pActiveArea->SetDusk(nNewPercentage, TRUE);
                     m_nLastPercentage = nNewPercentage;
                 }
             } else {
-                // TODO: Figure out constants, math should be simpler.
-                BYTE nNewPercentage = -1 - ((time + 16750216) << 8) / TIMESCALE_MSEC_PER_HOUR;
+                // 0x54F133: 16750216 is 0xFF9688 = 2^24 - TIME_DAWN, and the
+                // exe passes the plain quotient to SetDawn (no 255 -); the
+                // old -1 - here was wrong. The 2^24 wraps away through the
+                // <<8.
+                BYTE nNewPercentage = static_cast<BYTE>(((time - TIME_DAWN) << 8) / TIMESCALE_MSEC_PER_HOUR);
                 if (nNewPercentage != m_nLastPercentage) {
                     pActiveArea->SetDawn(nNewPercentage, TRUE);
                     m_nLastPercentage = nNewPercentage;
