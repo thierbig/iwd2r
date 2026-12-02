@@ -5840,7 +5840,9 @@ void CGameArea::RemoveObject(POSITION posVertList, BYTE listType, LONG id)
         }
     }
 
-    // TODO: `Find` calls look redunant.
+    // NOTE: The `Find` calls are the original's duplicate guard: `AddTail`
+    // runs only when the POSITION is not already in the list (0x4776D3/
+    // 0x4776ED/0x477707 tests, 0x477713 AddTail).
     switch (listType) {
     case CGAMEOBJECT_LIST_FRONT:
         if (m_lVertSortRemove.Find(posVertList) == NULL) {
@@ -6121,7 +6123,9 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
 void CGameArea::SetDay()
 {
     m_sndAmbientNight.Stop();
-    // TODO: Check cast.
+    // NOTE: The cast truncates the DWORD header field to the WORD member; the
+    // exe loads it as a word (`mov ax, [esi+0x94]`, 0x477EF3) and stores a
+    // word (`mov [esi+0x986], ax`, 0x477F02).
     m_sndAmbientDayVolume = static_cast<WORD>(m_headerSound.m_dayAmbientVolume);
 
     if (m_sndAmbientDay.IsSoundPlaying()) {
@@ -6150,7 +6154,8 @@ void CGameArea::SetDay()
 void CGameArea::SetNight()
 {
     m_sndAmbientDay.Stop();
-    // TODO: Check cast.
+    // NOTE: Same as SetDay: word load `[esi+0xA8]` (0x4781C3) and word store
+    // `[esi+0x988]` (0x4781D2), so the WORD cast is exact.
     m_sndAmbientNightVolume = static_cast<WORD>(m_headerSound.m_nightAmbientVolume);
 
     if (m_sndAmbientNight.IsSoundPlaying()) {
@@ -6716,7 +6721,10 @@ BYTE CGameArea::GetSong(SHORT slot)
         return -1;
     }
 
-    // TODO: Check casts.
+    // NOTE: The exe reads each DWORD music field as a byte and returns it in
+    // `al`, so the BYTE casts are exact (jump table 0x479E58; loads
+    // 0x479DD5-0x479DFD). Slot 256 picks day/night (0x479E05); >256 and the
+    // default return -1; a zero song becomes 0xFF (0x479E4C-0x479E50).
 
     BYTE song;
     if (slot != 256) {

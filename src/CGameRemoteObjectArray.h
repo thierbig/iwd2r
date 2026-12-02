@@ -7,7 +7,10 @@
 
 class CGameArea;
 
-// TODO: Reuse from `CNetwork`.
+// NOTE: This is `typedef DWORD PLAYER_ID`; `CNetwork.h` has the same typedef.
+// Recommendation: hoist the typedef into a small neutral header (e.g.
+// `BalDataTypes.h`) and include it from CNetwork.h, this header and
+// CMessage.h, so the object-array header does not pull in CNetwork.h.
 typedef DWORD PLAYER_ID;
 
 #define MAX_AREAS_CHANGED 6
