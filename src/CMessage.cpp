@@ -24988,7 +24988,9 @@ void CMessageFireProjectile::Run()
 
     if (pProjectile->m_projectileType == 304) {
         // 0x500906: type 305 builds CProjectileWhirlwind, whose +0x356 is
-        // CProjectileSingleTarget::m_wanderSeed.
+        // CProjectileSingleTarget::m_wanderSeed. Multiplayer replication only:
+        // in single player this Run returns before here (the guard above,
+        // ADR 0002).
         static_cast<CProjectileWhirlwind*>(pProjectile)->m_wanderSeed = field_20;
     }
 

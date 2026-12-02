@@ -591,7 +591,8 @@ void CProjectileBAM::Fire(CGameArea* pArea, LONG source, LONG target, CPoint tar
     if (strcmp(m_sVisualEffect, "") != 0) {
         // 0x52C3D4-0x52C58B: this function's own copy of the trailing-VEF
         // block (the same source as CProjectileSingleTarget::Fire's
-        // 0x5794F1-0x5796A8; an earlier TODO here cited that other range).
+        // 0x5794F1-0x5796A8; the pre-#173 text here cited the SingleTarget
+        // range only).
         // NOTE: 0x579519 CVisualEffect::Load; the effect object's class is
         // ported (src/CVisualEffect.cpp:246). Its speed/flags are set through
         // the object-array deny loop below.
