@@ -2124,12 +2124,14 @@ void CGameSprite::AIUpdate()
             v4 = static_cast<BYTE>((299 * GetRValue(rgbTintColor) + 587 * GetGValue(rgbTintColor) + 114 * GetBValue(rgbTintColor)) / 2550);
         } else {
             // The area's tint is multiplied by the global (day/night) tint per
-            // channel as (global * area) / 128, then the same weighted
-            // luminance as the night colour decides the infravision toggle.
+            // channel as (global * area) / 255 (the exe's imul 0x80808081;
+            // sar edx,7 is the compiler's division by 255), then the same
+            // weighted luminance as the night colour decides the infravision
+            // toggle.
             COLORREF rgbGlobalTint = g_pBaldurChitin->GetCurrentVideoMode()->GetGlobalTintColor();
-            BYTE nRed = static_cast<BYTE>(GetRValue(rgbGlobalTint) * GetRValue(rgbTintColor) / 128);
-            BYTE nGreen = static_cast<BYTE>(GetGValue(rgbGlobalTint) * GetGValue(rgbTintColor) / 128);
-            BYTE nBlue = static_cast<BYTE>(GetBValue(rgbGlobalTint) * GetBValue(rgbTintColor) / 128);
+            BYTE nRed = static_cast<BYTE>(GetRValue(rgbGlobalTint) * GetRValue(rgbTintColor) / 255);
+            BYTE nGreen = static_cast<BYTE>(GetGValue(rgbGlobalTint) * GetGValue(rgbTintColor) / 255);
+            BYTE nBlue = static_cast<BYTE>(GetBValue(rgbGlobalTint) * GetBValue(rgbTintColor) / 255);
             COLORREF rgbMerged = RGB(nRed, nGreen, nBlue);
             v4 = static_cast<BYTE>((299 * GetRValue(rgbMerged) + 587 * GetGValue(rgbMerged) + 114 * GetBValue(rgbMerged)) / 2550);
         }

@@ -7277,7 +7277,7 @@ TEST_CASE("sprite: AIUpdate merges the global tint into the area tint for infrav
     // day/night override (0x40 + render code 0x2), night-time infravision on.
     const BYTE nOldAreaType = pInfinity->m_areaType;
     const BYTE nOldRenderCode = pInfinity->m_renderDayNightCode;
-    const BYTE nOldBrightness = g_pBaldurChitin->GetCurrentVideoMode()->rgbGlobalTint;
+    const COLORREF nOldBrightness = g_pBaldurChitin->GetCurrentVideoMode()->rgbGlobalTint;
     const BOOL bOldDarkvision = pGame->GetOptions()->m_bDarkvision;
     const BOOL bOldSelected = pCharacter->m_bSelected;
     const BOOLEAN bOldInfravisionOn = pCharacter->m_bInfravisionOn;
@@ -7290,9 +7290,11 @@ TEST_CASE("sprite: AIUpdate merges the global tint into the area tint for infrav
     pCharacter->m_bSelected = TRUE;
     pCharacter->m_derivedStats.m_generalState = (dwOldState | STATE_INFRAVISION) & ~STATE_SLEEPING;
 
-    // White global tint: merged = (area * 255) / 128 per channel.
+    // A global tint of 200 and an area tint channel of 128 is the reviewer's
+    // pair: 200 * 128 is 200 under the old /128 divisor but 100 under the
+    // exe's /255, so this fixture cannot pass with the wrong divisor.
     CVidMode* pVidMode = g_pBaldurChitin->GetCurrentVideoMode();
-    pVidMode->rgbGlobalTint = RGB(255, 255, 255);
+    pVidMode->rgbGlobalTint = RGB(200, 200, 200);
     pCharacter->m_bInfravisionOn = FALSE;
 
     CPoint pt;
@@ -7300,14 +7302,26 @@ TEST_CASE("sprite: AIUpdate merges the global tint into the area tint for infrav
     pt.y = pCharacter->GetPos().y + pCharacter->m_posZ
         + pArea->GetHeightOffset(pCharacter->GetPos(), pCharacter->m_listType);
     const COLORREF rgbAreaTint = pArea->GetTintColor(pt, pCharacter->m_listType);
-    const BYTE nMergedR = static_cast<BYTE>(GetRValue(rgbAreaTint) * 255 / 128);
-    const BYTE nMergedG = static_cast<BYTE>(GetGValue(rgbAreaTint) * 255 / 128);
-    const BYTE nMergedB = static_cast<BYTE>(GetBValue(rgbAreaTint) * 255 / 128);
+    const BYTE nMergedR = static_cast<BYTE>(GetRValue(rgbAreaTint) * 200 / 255);
+    const BYTE nMergedG = static_cast<BYTE>(GetGValue(rgbAreaTint) * 200 / 255);
+    const BYTE nMergedB = static_cast<BYTE>(GetBValue(rgbAreaTint) * 200 / 255);
     const COLORREF rgbMerged = RGB(nMergedR, nMergedG, nMergedB);
     const BYTE nMergedLuma = static_cast<BYTE>((299 * GetRValue(rgbMerged)
                                                    + 587 * GetGValue(rgbMerged)
                                                    + 114 * GetBValue(rgbMerged))
         / 2550);
+    // The same inputs under the wrong /128 divisor.
+    const COLORREF rgbMerged128 = RGB(static_cast<BYTE>(GetRValue(rgbAreaTint) * 200 / 128),
+        static_cast<BYTE>(GetGValue(rgbAreaTint) * 200 / 128),
+        static_cast<BYTE>(GetBValue(rgbAreaTint) * 200 / 128));
+    const BYTE nMergedLuma128 = static_cast<BYTE>((299 * GetRValue(rgbMerged128)
+                                                      + 587 * GetGValue(rgbMerged128)
+                                                      + 114 * GetBValue(rgbMerged128))
+        / 2550);
+    INFO("area tint " << std::hex << static_cast<unsigned>(rgbAreaTint) << std::dec
+                      << " luma255 " << static_cast<int>(nMergedLuma)
+                      << " luma128 " << static_cast<int>(nMergedLuma128));
+    REQUIRE(nMergedLuma != nMergedLuma128);
     const BYTE nNightLuma = static_cast<BYTE>((299 * GetRValue(CInfinity::RGB_NIGHT_COLOR)
                                                   + 587 * GetGValue(CInfinity::RGB_NIGHT_COLOR)
                                                   + 114 * GetBValue(CInfinity::RGB_NIGHT_COLOR))
