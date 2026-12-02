@@ -17928,9 +17928,163 @@ void CGameSprite::CheckModal()
             Hide();
         }
         break;
-    case 3:
-        // TODO: 0x730EC4-0x731B04 not ported (turn undead).
+    case 3: {
+        // Turn undead (0x730EC4-0x731B04): sweep half the visual range for
+        // undead enemies, draw the affected count, then let each candidate's
+        // level roll decide between nothing, fleeing and being destroyed or
+        // commanded.
+        CAIObjectType type;
+        type.m_nEnemyAlly = CAIObjectType::EA_ENEMY;
+        type.m_nGeneral = CAIObjectType::G_UNDEAD;
+
+        CTypedPtrList<CPtrList, LONG*> targets;
+        m_pArea->GetAllInRange(m_pos,
+            type,
+            static_cast<SHORT>(GetVisualRange() >> 1),
+            GetVisibleTerrainTable(),
+            targets,
+            TRUE,
+            FALSE);
+
+        // 0x731058/0x73106C: the two "number affected" draws happen before
+        // the empty-list check; the exe draws two rand() % 4 and adds 2.
+        INT nAffected = (rand() % 4) + (rand() % 4) + 2;
+
+        // [esp+0x1C]: set by the flee and strong paths; ACT_06 plays once
+        // after the loop when any target was affected.
+        BOOL bAffected = FALSE;
+
+        POSITION pos = targets.GetHeadPosition();
+        while (pos != NULL) {
+            if (nAffected == 0) {
+                break;
+            }
+            nAffected--;
+
+            LONG nTargetId = static_cast<LONG>(reinterpret_cast<INT_PTR>(targets.GetNext(pos)));
+
+            CGameObject* pObject;
+            BYTE rc;
+            do {
+                rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(nTargetId,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    &pObject,
+                    INFINITE);
+            } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+            if (rc != CGameObjectArray::SUCCESS) {
+                continue;
+            }
+
+            if (pObject->GetObjectType() != CGameObject::TYPE_SPRITE) {
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nTargetId,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+                continue;
+            }
+
+            CGameSprite* pTarget = static_cast<CGameSprite*>(pObject);
+
+            // 0x73110A: per-candidate rand() % 4. The exe then tests the
+            // roll against 4, which a modulo-4 result can never equal; keep
+            // the test verbatim.
+            INT nRoll = rand() % 4;
+            if (nRoll == 4) {
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nTargetId,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+                continue;
+            }
+
+            SHORT nTurnLevel = m_derivedStats.m_nTurnUndeadLevel;
+            INT nTargetLevel = pTarget->m_derivedStats.m_nLevel;
+            INT nMargin = nTurnLevel - (nTargetLevel + nRoll);
+
+            if (nMargin < 5) {
+                // 0x7312E2: 0..4 turns the target; below 0 the turn fails.
+                if (nMargin >= 0) {
+                    bAffected = TRUE;
+
+                    // VISUALSPELLHIT (141) from the turner.
+                    ITEM_EFFECT effect;
+                    CGameEffect::ClearItemEffect(&effect, CGAMEEFFECT_VISUALSPELLHIT);
+                    effect.dwFlags = 0;
+                    CGameEffect* pEffect = CGameEffect::DecodeEffect(&effect,
+                        m_pos,
+                        m_id,
+                        CPoint(-1, -1));
+                    CMessage* message = new CMessageAddEffect(pEffect, m_id, nTargetId);
+                    g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+                    // TURNEDBY (8) with the turner as its cause.
+                    CAITrigger trigger(CAITRIGGER_TURNEDBY, m_typeAI, 0);
+                    message = new CMessageSetTrigger(trigger, m_id, nTargetId);
+                    g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+                    // RunAwayFromNoInterrupt (184), fleeing from the turner
+                    // (the acteeID: the exe's copy chain 0x7316BA-0x7319C3
+                    // sets it from this->m_typeAI at the action's +0x3E, and
+                    // the actorID comes from the prologue template's ANYONE).
+                    // m_specificID is the call budget (turn level * 100); the
+                    // dest is copied from an uninitialised template in the
+                    // exe and unused by the action, so the port uses (-1, -1).
+                    CAIAction action;
+                    action.m_actionID = 184;
+                    action.m_actorID.Set(CAIObjectType::ANYONE);
+                    action.m_acteeID.Set(m_typeAI);
+                    action.m_specificID = static_cast<LONG>(nTurnLevel) * 100;
+                    action.m_specificID2 = 0;
+                    action.m_specificID3 = 0;
+                    action.m_string1 = "";
+                    action.m_string2 = "";
+                    action.m_dest = CPoint(-1, -1);
+                    action.m_internalFlags = 0;
+                    message = new CMessageAddAction(action, m_id, nTargetId);
+                    g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+                }
+            } else {
+                // 0x731144: strong enough to destroy or command. The evil
+                // alignments (LE 0x13, NE 0x23, CE 0x33) are commanded; all
+                // other casters destroy.
+                bAffected = TRUE;
+
+                if (m_typeAI.m_nAlignment == 0x13
+                    || m_typeAI.m_nAlignment == 0x23
+                    || m_typeAI.m_nAlignment == 0x33) {
+                    // Dominate (263): duration type 0, 60 ticks, flags 4.
+                    ITEM_EFFECT effect;
+                    CGameEffect::ClearItemEffect(&effect, ICEWIND_CGAMEEFFECT_DOMINATE);
+                    effect.durationType = 0;
+                    effect.duration = 60;
+                    effect.dwFlags = 4;
+                    CGameEffect* pEffect = CGameEffect::DecodeEffect(&effect,
+                        m_pos,
+                        m_id,
+                        CPoint(-1, -1));
+                    CMessage* message = new CMessageAddEffect(pEffect, m_id, nTargetId);
+                    g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+                } else {
+                    // Death (13): amount 0, flags 8, sourced at the turner.
+                    CGameEffectDeath* pEffect = new CGameEffectDeath();
+                    pEffect->m_effectAmount = 0;
+                    pEffect->m_dwFlags = 8;
+                    pEffect->m_sourceID = m_id;
+                    CMessage* message = new CMessageAddEffect(pEffect, m_id, nTargetId);
+                    g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+                }
+            }
+
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nTargetId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+        }
+
+        if (bAffected) {
+            PlaySound(CResRef("ACT_06"));
+        }
+
         break;
+    }
     default:
         break;
     }

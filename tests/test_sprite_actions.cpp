@@ -7331,3 +7331,47 @@ TEST_CASE("sprite: AIUpdate merges the global tint into the area tint for infrav
     pArea->m_nInfravision = nOldInfravision;
     ClearMessages();
 }
+
+TEST_CASE("sprite: turn undead with nothing in range draws the affected count and does nothing", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+
+    // Keep CheckModal out of the party-member secret-door scan (which draws
+    // its own rand()), and make the turn-undead scan range zero so the sweep
+    // is empty whatever the loaded area contains.
+    pGame->m_characterPortraits[0] = CGameObjectArray::INVALID_INDEX;
+    pGame->m_nCharacters = 0;
+    pArea->m_visibility.field_E = 0;
+    pCharacter->field_44A = pCharacter->m_id;
+    pCharacter->m_nModalState = 4;
+    pCharacter->m_modalCounter = 0;
+    ClearMessages();
+
+    // 0x731058/0x73106C: the two affected-count draws are consumed before
+    // the empty list is discovered, so exactly two rand() draws happen and
+    // nothing is queued.
+    srand(RandSeed(1));
+    const unsigned int nBefore = iwd2r_rand_state();
+    pCharacter->CheckModal();
+    const unsigned int nAfter = iwd2r_rand_state();
+
+    CHECK(pCharacter->m_modalCounter == 1);
+    CHECK(RandDraws(nBefore, nAfter) == 2);
+    CHECK(Queued<CMessageAddEffect>().empty());
+    CHECK(Queued<CMessageSetTrigger>().empty());
+    CHECK(Queued<CMessageAddAction>().empty());
+}
