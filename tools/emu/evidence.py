@@ -211,8 +211,7 @@ def write_all(results, repo, orig_exe, ours_exe, run=None, echo=print,
         with open(path, 'w') as f:
             f.write(text)
         if converted:
-            echo('evidence: %s: kind: trace, %s exemption dropped'
-                 % (rel, UNMEASURED))
+            echo('evidence: %s: kind: trace, exemption dropped' % rel)
         else:
             echo('evidence: %s: front matter kept, Emulation section written'
                  % rel)
