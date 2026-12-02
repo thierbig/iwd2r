@@ -3129,8 +3129,14 @@ BOOLEAN CBaldurMessage::OnUpdateCharacterSlotReply(INT nMsgFrom, BYTE* pData, DW
         return FALSE;
     }
 
-    // TODO: 0x42E9C5-0x42EA1D the world screen's portrait control check that
-    // decides whether EnablePortrait runs; the port always enables it.
+    // NOTE: The exe (0x42E9C5-0x42EA1D) enables the portrait only when the
+    // character-slot reply says so: if the active engine is not the world
+    // engine it enables unconditionally, otherwise it asks the world engine's
+    // control (CUIManager::GetPanel(1) -> CUIPanel::GetControl(...),
+    // byte+0x1E) and enables only when that byte is non-zero. The reply is a
+    // host/client message (MP, ADR 0002); single player never receives it, so
+    // the unconditional EnablePortrait here is a deliberate SP-only
+    // simplification.
     pGame->EnablePortrait(static_cast<BYTE>(nSlot), TRUE);
 
     pSprite->Unmarshal(pCreature, TRUE, FALSE);
@@ -3295,8 +3301,11 @@ BOOLEAN CBaldurMessage::OnUpdateCharacterSlotReply(INT nMsgFrom, BYTE* pData, DW
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
 
-    // TODO: 0x42F060-0x42F07D the active engine's portrait refresh
-    // (vtable +0x108, the old character id) when EnablePortrait ran.
+    // NOTE: When the world screen's portrait control check passed (see the
+    // EnablePortrait site above, 0x42E9C5-0x42EA1D), the exe also calls
+    // pActiveEngine->vtbl[0x108](oldCharacterId) to refresh the previous
+    // slot's portrait (0x42F060-0x42F07D). Host/client only (MP, ADR 0002);
+    // single player never receives this reply.
 
     return TRUE;
 }
@@ -13690,7 +13699,11 @@ BYTE CMessageDoorOpen::GetMsgSubType()
 // 0x4FCF00
 void CMessageDoorOpen::MarshalMessage(BYTE** pData, DWORD* dwSize)
 {
-    // TODO: 0x4FCF00 not ported
+    // NOTE: 0x4FCF00 marshals the door-open message for the wire
+    // (SPEC_MSG_HEADER + the player id + the door's id/flags). Sending is
+    // host/client only (MP, ADR 0002): single player never opens a session,
+    // so the empty body is deliberate; the UnmarshalMessage half below stays
+    // for the host path.
 }
 
 // 0x4FD0E0
@@ -21742,8 +21755,9 @@ void CMessageUnlock::Run()
         if (pAIBase->GetObjectType() == CGameObject::TYPE_DOOR) {
             CGameDoor* pDoor = static_cast<CGameDoor*>(pAIBase);
 
-            // TODO: Unclear.
-            pDoor->m_dwFlags ^= (pDoor->m_dwFlags ^ m_dwFlags) & 0x2;
+            // NOTE: The exe computes `(door ^ msg) & 2 ^ door` (0x510A54-
+            // 0x510A66); the mask form below is the same expression.
+            pDoor->m_dwFlags = (pDoor->m_dwFlags & ~0x2) | (m_dwFlags & 0x2);
 
             CMessageDoorStatus* pMessage = new CMessageDoorStatus(pDoor,
                 m_targetId,
