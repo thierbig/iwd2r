@@ -244,17 +244,30 @@ BOOLEAN CUIControlScrollBar::OverThumb(const CPoint& pt)
     CSize size;
     m_cVidCell.GetFrameSize(m_nSequence, m_nThumbFrame, size, FALSE);
 
-    CPoint origin(m_ptOrigin.x + m_size.cx / 2 - size.cx / 2,
-        m_ptOrigin.y + field_144 + m_pScrollUpButton->m_size.cy);
-    CRect rect(origin, size);
+    // The original builds the thumb corner in 16 bits: the halving is a
+    // SAR on the full dwords (floor, 0x4E5036/0x4E503A -- not an int /2,
+    // which truncates toward zero), the left and top corner adds are
+    // 16-bit with a movsx seal (0x4E5048/0x4E504C/0x4E5056,
+    // 0x4E5053/0x4E5064), the scroll-up button's cy is read as a word
+    // (0x4E5044) and only right/bottom stay full width (0x4E505E/
+    // 0x4E506B).  The unsigned-short corner arithmetic reproduces those
+    // mod-2^16 sums exactly.
+    int nLeftHalf = (m_size.cx >> 1) - (size.cx >> 1);
+    short nLeft = static_cast<short>(static_cast<unsigned short>(nLeftHalf)
+        + static_cast<unsigned short>(m_ptOrigin.x));
+    short nTop = static_cast<short>(static_cast<unsigned short>(static_cast<
+            short>(m_pScrollUpButton->m_size.cy))
+        + static_cast<unsigned short>(field_144)
+        + static_cast<unsigned short>(m_ptOrigin.y));
+    CRect rect(CPoint(nLeft, nTop), size);
 
     if (!rect.PtInRect(pt)) {
         return FALSE;
     }
 
-    // NOTE: The original's rectangle corner is 16-bit (0x4E5048-0x4E5056)
-    // and the grab offset the low word of `pt.y` less it.
-    field_148 = static_cast<short>(pt.y - origin.y);
+    // 0x4E508B-0x4E5093: the low word of `pt.y` less the top word; the
+    // int form is the same value mod 2^16.
+    field_148 = static_cast<short>(pt.y - nTop);
     return TRUE;
 }
 
