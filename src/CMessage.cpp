@@ -24987,9 +24987,9 @@ void CMessageFireProjectile::Run()
     }
 
     if (pProjectile->m_projectileType == 304) {
-        // TODO: The original stores field_20 in the projectile's +0x356
-        // member, a member of the class DecodeProjectile builds for type 305
-        // (not ported yet).
+        // 0x500906: type 305 builds CProjectileWhirlwind, whose +0x356 is
+        // CProjectileSingleTarget::m_wanderSeed.
+        static_cast<CProjectileWhirlwind*>(pProjectile)->m_wanderSeed = field_20;
     }
 
     pProjectile->Fire(pObject->GetArea(),

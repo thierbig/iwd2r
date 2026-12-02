@@ -16652,13 +16652,11 @@ BOOL CGameEffectFindFamiliar::ApplyEffect(CGameSprite* pSprite)
     pFamiliar->SetFacing(rand() % 16);
 
     CProjectile* pProjectile = CProjectile::DecodeProjectile(0x90, pFamiliar, 0);
-    // NOTE: the exe calls SetColorRange directly on the CProjectileBAM built
-    // for projectile 0x90; the ported DecodeProjectile has no case 144 yet
-    // (its default DEVIATION returns the instant projectile).
-    static_cast<CProjectileBAM*>(pProjectile)->SetColorRange(0, 0x33);
-    // TODO: the exe then calls the projectile's vtbl+0x88 virtual with
-    // (pFamiliar->m_pArea, ptPlaced.x, ptPlaced.y + 1); CProjectileBAM
-    // declares no virtual in that slot — unported pending identification.
+    // NOTE: case 144 builds CProjectile84DFA4 (the spell-hit burst with the
+    // blue-green colour range), a CProjectileBAM.
+    static_cast<CProjectile84DFA4*>(pProjectile)->SetColorRange(0, 0x33);
+    // 0x4BA3C6: slot 0x88 on that class is PlayAt(area, (x, y + 1)).
+    static_cast<CProjectile84DFA4*>(pProjectile)->PlayAt(pFamiliar->m_pArea, CPoint(ptPlaced.x, ptPlaced.y + 1));
     CMessageFireProjectile* pFire = new CMessageFireProjectile(pProjectile->m_projectileType,
         pFamiliar->GetId(),
         ptPlaced,

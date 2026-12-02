@@ -9,6 +9,7 @@
 #include "CMessage.h"
 #include "CNetwork.h"
 #include "CProjectile.h"
+#include "CProjectile84E9C0.h"
 #include "CProjectile850F9C.h"
 #include "CProjectileArea.h"
 #include "CProjectileBAM.h"
@@ -1243,4 +1244,66 @@ TEST_CASE("projectile: CMessageProjectileTrailingVFX carries the trailing-effect
     pMessage->Run();
 
     delete pMessage;
+}
+
+TEST_CASE("projectile: CMessageFireProjectile replicates the whirlwind's wander seed", "[projectile][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    ClearMessages();
+
+    CGameArea* pArea = pSprite->GetArea();
+    CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+    CNetwork& net = g_pChitin->cNetwork;
+    const INT nSavedProvider = net.m_nServiceProvider;
+    const PLAYER_ID nSavedLocalPlayer = net.m_idLocalPlayer;
+
+    // Run() only fires the projectile on a remote machine: pretend to be a
+    // player who does not own the target.
+    net.m_nServiceProvider = 1;
+    net.m_idLocalPlayer = 0x7F00;
+
+    CMessageFireProjectile* pMessage = new CMessageFireProjectile(305,
+        pSprite->GetId(),
+        pSprite->GetPos(),
+        0,
+        pSprite->GetId(),
+        pSprite->GetId(),
+        0);
+    pMessage->field_20 = 0x1234;
+    pMessage->Run();
+
+    bool found = false;
+    for (CGameObject* pObject : AddedObjects(pArea)) {
+        CProjectileWhirlwind* pWhirlwind = dynamic_cast<CProjectileWhirlwind*>(pObject);
+        if (pWhirlwind != NULL) {
+            CHECK(pWhirlwind->m_wanderSeed == 0x1234);
+            found = true;
+            LONG id = pWhirlwind->m_id;
+            pWhirlwind->RemoveFromArea();
+            REQUIRE(pArray->Delete(id, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE) == CGameObjectArray::SUCCESS);
+            delete pWhirlwind;
+        }
+    }
+    CHECK(found);
+
+    delete pMessage;
+    net.m_nServiceProvider = nSavedProvider;
+    net.m_idLocalPlayer = nSavedLocalPlayer;
+    ClearMessages();
+}
+
+TEST_CASE("projectile: the decoder builds the type-45 smoke jet", "[projectile][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    (void)pSprite;
+
+    CProjectile* pProjectile = CProjectile::DecodeProjectile(45, NULL, 0);
+    REQUIRE(pProjectile != NULL);
+    CProjectile84D838* pSmoke = dynamic_cast<CProjectile84D838*>(pProjectile);
+    REQUIRE(pSmoke != nullptr);
+    CHECK(pSmoke->m_projectileType == 44);
+    CHECK(pSmoke->m_fireSoundRef == CResRef(""));
+    CHECK(pSmoke->m_arrivalSoundRef == CResRef(""));
+    CHECK(pSmoke->m_dwFlags == 8);
+    delete pSmoke;
 }
