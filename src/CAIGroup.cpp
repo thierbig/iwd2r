@@ -1154,10 +1154,202 @@ void CAIGroup::GroupSetTarget(CPoint target, BOOL additive, SHORT formationType,
         return;
     }
 
-    // TODO: 0x406774-0x4071CD not ported: a group of two or more takes its
-    // formation's offsets (0x405370, 0x405A10) around the point, each
-    // member's square adjusted (CGameArea::AdjustTarget), with a Face and,
-    // when the game's walk-sound option is on, a SmallWait of rand() % 7.
+    BOOL bLeader = TRUE;
+
+    CTypedPtrList<CPtrList, CAIAction*> actions;
+
+    RemoveFromSearch(&g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->m_search);
+
+    CPoint* pOffsets = NULL;
+    SHORT* pFaces = NULL;
+
+    if (m_memberList.GetHeadPosition() != NULL) {
+        INT nIndex = 0;
+
+        POSITION pos = m_memberList.GetHeadPosition();
+        while (pos != NULL) {
+            LONG nMemberId = static_cast<LONG>(reinterpret_cast<INT_PTR>(m_memberList.GetNext(pos)));
+
+            CGameSprite* pSprite;
+            BYTE rc;
+            do {
+                rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(nMemberId,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    reinterpret_cast<CGameObject**>(&pSprite),
+                    INFINITE);
+            } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+            if (rc != CGameObjectArray::SUCCESS) {
+                continue;
+            }
+
+            if (bLeader) {
+                bLeader = FALSE;
+
+                pSprite->PlaySound(CGameSprite::SOUND_SELECT_ACTION, TRUE, FALSE, FALSE);
+
+                // The formation faces from the cursor to the point, or from
+                // the leader when the cursor is on the point.
+                INT cursorX = cursor.x;
+                INT cursorY = cursor.y;
+                if (cursorX == -1 && cursorY == -1) {
+                    CPoint& ptLeader = pSprite->GetPos();
+                    cursorX = ptLeader.x;
+                    cursorY = ptLeader.y;
+                }
+
+                INT dx = target.x - cursorX;
+                INT dy = target.y - cursorY;
+                double dist = sqrt(static_cast<double>(dx * dx + dy * dy));
+                double angle = acos(static_cast<double>(abs(dx)) / dist);
+
+                if (dx < 0) {
+                    if (dy < 0) {
+                        angle = angle + 3.1415926535;
+                    } else {
+                        angle = 3.1415926535 - angle;
+                    }
+                } else if (dy < 0) {
+                    angle = 6.283185307 - angle;
+                }
+
+                // NOTE: The exe feeds the scaled degrees to __ftol without a
+                // NaN guard.
+                INT nAngle = static_cast<INT>(angle * -360.0 / 6.283185307);
+
+                pOffsets = GetOffsets(formationType, static_cast<SHORT>(static_cast<SHORT>(90 - nAngle) % 360), FALSE);
+                pFaces = GetFormationFaces(formationType, static_cast<SHORT>(static_cast<SHORT>(90 - nAngle) % 360));
+
+                INT targetX = target.x;
+                INT targetY = target.y;
+                POINT goal;
+                goal.x = targetX / CPathSearch::GRID_SQUARE_SIZEX;
+                goal.y = targetY / CPathSearch::GRID_SQUARE_SIZEY;
+
+                CPoint& ptLeader = pSprite->GetPos();
+                if (ptLeader.x / CPathSearch::GRID_SQUARE_SIZEX != goal.x
+                    || ptLeader.y / CPathSearch::GRID_SQUARE_SIZEY != goal.y) {
+                    BYTE nPersonalSpace = pSprite->GetAnimation()->GetPersonalSpace();
+                    if (!pSprite->GetArea()->AdjustTarget(CPoint(ptLeader.x / CPathSearch::GRID_SQUARE_SIZEX,
+                                                              ptLeader.y / CPathSearch::GRID_SQUARE_SIZEY),
+                            &goal,
+                            nPersonalSpace,
+                            10)) {
+                        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(nMemberId,
+                            CGameObjectArray::THREAD_ASYNCH,
+                            INFINITE);
+                        AddToSearch(&g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->m_search);
+                        delete[] pOffsets;
+                        delete[] pFaces;
+                        return;
+                    }
+                }
+
+                // Keep the exact point when its square survived the adjustment.
+                if (targetX / CPathSearch::GRID_SQUARE_SIZEX == goal.x
+                    && targetY / CPathSearch::GRID_SQUARE_SIZEY == goal.y) {
+                    target.x = targetX;
+                    target.y = targetY;
+                } else {
+                    target.x = goal.x * CPathSearch::GRID_SQUARE_SIZEX;
+                    target.y = goal.y * CPathSearch::GRID_SQUARE_SIZEY;
+                }
+            }
+
+            INT nOffsetX = (pOffsets[nIndex].x * CPathSearch::GRID_SQUARE_SIZEX) / OFFSET_MULTIPLIER;
+            INT nOffsetY = (pOffsets[nIndex].y * CPathSearch::GRID_SQUARE_SIZEY) / OFFSET_MULTIPLIER;
+
+            CAIAction* pFaceAction = new CAIAction(CAIAction::FACE, CPoint(-1, -1), pFaces[nIndex], -1);
+            pFaceAction->m_specificID3 = 0;
+            pFaceAction->m_internalFlags = 0;
+            actions.AddTail(pFaceAction);
+
+            POINT dest;
+            dest.x = (target.x + nOffsetX) / CPathSearch::GRID_SQUARE_SIZEX;
+            dest.y = (target.y + nOffsetY) / CPathSearch::GRID_SQUARE_SIZEY;
+
+            CPoint& ptPos = pSprite->GetPos();
+            INT destX;
+            INT destY;
+            if (ptPos.x / CPathSearch::GRID_SQUARE_SIZEX == dest.x
+                && ptPos.y / CPathSearch::GRID_SQUARE_SIZEY == dest.y) {
+                destX = target.x + nOffsetX;
+                destY = target.y + nOffsetY;
+            } else {
+                BYTE nPersonalSpace = pSprite->GetAnimation()->GetPersonalSpace();
+                if (pSprite->GetArea()->AdjustTarget(CPoint(ptPos.x / CPathSearch::GRID_SQUARE_SIZEX,
+                                                         ptPos.y / CPathSearch::GRID_SQUARE_SIZEY),
+                        &dest,
+                        nPersonalSpace,
+                        10)) {
+                    destX = target.x + nOffsetX;
+                    destY = target.y + nOffsetY;
+                } else {
+                    destX = target.x;
+                    destY = target.y;
+                }
+            }
+
+            if (pSprite->GetDerivedStats()->m_nEncumberance == 2) {
+                pSprite->FeedBack(CGameSprite::FEEDBACK_TOOHEAVY_STOPPED, 1, 0, 0, -1, 0, 0);
+            } else {
+                CAIAction* pMoveAction = new CAIAction(CAIAction::MOVETOPOINT, CPoint(destX, destY), 0, -1);
+                pMoveAction->m_specificID3 = 0;
+                pMoveAction->m_internalFlags = 0;
+                actions.AddTail(pMoveAction);
+
+                if (g_pBaldurChitin->GetObjectGame()->m_worldTime.m_active != FALSE) {
+                    CAIAction* pWaitAction = new CAIAction(CAIAction::SMALLWAIT,
+                        CPoint(-1, -1),
+                        static_cast<SHORT>(rand() % 7),
+                        -1);
+                    pWaitAction->m_specificID3 = 0;
+                    pWaitAction->m_internalFlags = 0;
+                    actions.AddTail(pWaitAction);
+                }
+
+                pSprite->m_userCommandPause = CGameSprite::USER_OVERRIDE_COUNT;
+                pSprite->m_triggerId = CGameObjectArray::INVALID_INDEX;
+
+                if (!additive) {
+                    pSprite->m_interrupt = TRUE;
+
+                    while (actions.GetCount() != 0) {
+                        CAIAction* action = actions.RemoveHead();
+                        pSprite->AddAction(*action);
+                        delete action;
+                    }
+                } else {
+                    if (pSprite->m_curAction.m_actionID != CAIAction::MOVETOPOINT
+                        && pSprite->m_curAction.m_actionID != CAIAction::FACE
+                        && pSprite->m_curAction.m_actionID != CAIAction::SMALLWAIT) {
+                        pSprite->m_interrupt = TRUE;
+                    }
+
+                    while (actions.GetCount() != 0) {
+                        CAIAction* action = actions.RemoveTail();
+                        pSprite->InsertAction(*action);
+                        delete action;
+                    }
+                }
+
+                actions.RemoveAll();
+            }
+
+            pSprite->m_inFormation = TRUE;
+            pSprite->m_groupMove = FALSE;
+
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(nMemberId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+
+            nIndex++;
+        }
+    }
+
+    delete[] pOffsets;
+    delete[] pFaces;
+    AddToSearch(&g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->m_search);
 }
 
 // 0x407280

@@ -1528,10 +1528,131 @@ void CGameDoor::OnActionButton(const CPoint& pt)
         pGame->m_lastClick.x = -1;
         pGame->m_lastClick.y = -1;
         pGame->m_lastTarget = CGameObjectArray::INVALID_INDEX;
-        // TODO: 0x487E10-0x488493, the special cursors on a door (spells,
-        // thieving, bashing; the switch on CInfGame::m_iconIndex at
-        // 0x488A1C/0x488A30) are not ported; the door does nothing.
-        return;
+
+        // 0x487E10-0x488493: the special cursors (bash, spells, thieving),
+        // dispatched on CInfGame::m_iconIndex through the byte table 0x488A30
+        // and jump table 0x488A1C.
+        switch (pGame->m_iconIndex) {
+        case 12: // 0x487E7D: bash a locked, non-door-locked door (148).
+            if ((m_dwFlags & 0x1) == 0 && (m_dwFlags & 0x2) != 0) {
+                CAIAction action;
+                action.m_actionID = 148;
+                action.m_acteeID.Set(m_typeAI);
+                pGroup->GroupAction(action, TRUE, NULL);
+
+                pGame->m_nState = 0;
+                pGame->m_cButtonArray.m_nSelectedButton = 100;
+                pGame->m_cButtonArray.UpdateState();
+                return;
+            }
+            // Fall through: the bash cursor on anything else is the plain
+            // cursor.
+        case 18: // 0x487E3D
+        case 40:
+        case 255:
+            CGameObject::OnActionButton(pt);
+            return;
+
+        case 20: // 0x487E51: cast a spell at the door.
+            pGame->UseMagicOnObject(m_id);
+
+            pGame->m_nState = 0;
+            pGame->m_cButtonArray.m_nSelectedButton = 100;
+            pGame->m_cButtonArray.UpdateState();
+            return;
+
+        case 24: // 0x488002: thieving cursor.
+            if (m_trapActivated != 0 && m_trapDetected != 0) {
+                // Disarm the detected trap: the selected character's Disable
+                // Device skill gates the group action (28).
+                SHORT nSelected = static_cast<SHORT>(g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter());
+                LONG nSelectedId = CGameObjectArray::INVALID_INDEX;
+                if (nSelected < pGame->m_nCharacters) {
+                    nSelectedId = pGame->m_characterPortraits[nSelected];
+                }
+
+                CGameSprite* pSelected;
+                BYTE rc;
+                do {
+                    rc = pGame->GetObjectArray()->GetShare(nSelectedId,
+                        CGameObjectArray::THREAD_ASYNCH,
+                        reinterpret_cast<CGameObject**>(&pSelected),
+                        INFINITE);
+                } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+                if (rc == CGameObjectArray::SUCCESS) {
+                    BYTE nSkill = pSelected->GetBaseStats()->m_skills[CGAMESPRITE_SKILL_DISABLE_DEVICE];
+                    pGame->GetObjectArray()->ReleaseShare(nSelectedId,
+                        CGameObjectArray::THREAD_ASYNCH,
+                        INFINITE);
+                    if (nSkill == 0) {
+                        return;
+                    }
+                }
+
+                CAIAction action;
+                action.m_actionID = 28;
+                action.m_acteeID.Set(m_typeAI);
+                pGroup->GroupAction(action, TRUE, NULL);
+
+                pGame->m_nState = 0;
+                pGame->m_cButtonArray.m_nSelectedButton = 100;
+                pGame->m_cButtonArray.UpdateState();
+                return;
+            }
+
+            if ((m_dwFlags & 0x2) == 0) {
+                // Nothing to pick or disarm: the thieving cursor is the plain
+                // cursor.
+                CGameObject::OnActionButton(pt);
+                return;
+            }
+
+            {
+                // Pick the lock: the selected character's Open Lock skill
+                // gates the group action (145).
+                SHORT nSelected = static_cast<SHORT>(g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter());
+                LONG nSelectedId = CGameObjectArray::INVALID_INDEX;
+                if (nSelected < pGame->m_nCharacters) {
+                    nSelectedId = pGame->m_characterPortraits[nSelected];
+                }
+
+                CGameSprite* pSelected;
+                BYTE rc;
+                do {
+                    rc = pGame->GetObjectArray()->GetShare(nSelectedId,
+                        CGameObjectArray::THREAD_ASYNCH,
+                        reinterpret_cast<CGameObject**>(&pSelected),
+                        INFINITE);
+                } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+                if (rc == CGameObjectArray::SUCCESS) {
+                    BYTE nSkill = pSelected->GetBaseStats()->m_skills[CGAMESPRITE_SKILL_OPEN_LOCK];
+                    pGame->GetObjectArray()->ReleaseShare(nSelectedId,
+                        CGameObjectArray::THREAD_ASYNCH,
+                        INFINITE);
+                    if (nSkill == 0) {
+                        return;
+                    }
+                }
+
+                CAIAction action;
+                action.m_actionID = 145;
+                action.m_acteeID.Set(m_typeAI);
+                pGroup->GroupAction(action, TRUE, NULL);
+
+                pGame->m_nState = 0;
+                pGame->m_cButtonArray.m_nSelectedButton = 100;
+                pGame->m_cButtonArray.UpdateState();
+                return;
+            }
+
+        default:
+            // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameDoor.cpp
+            // __LINE__: 978
+            UTIL_ASSERT(FALSE);
+            return;
+        }
     case 3:
         pGame->m_lastClick.x = -1;
         pGame->m_lastClick.y = -1;
