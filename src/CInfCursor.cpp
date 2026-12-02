@@ -175,7 +175,9 @@ void CInfCursor::SetCursor(INT nNewCursor, BOOLEAN bForce)
                 CSize size2;
                 m_vcToolTip.GetFrameSize(2, m_vcToolTip.field_5DC, size2, FALSE);
 
-                // TODO: Check cast.
+                // NOTE: The cast is exact: the exe halves both frame widths
+                // (sar ecx,1 / sar edx,1) and stores the 16-bit sum in
+                // field_5DE (SHORT).
                 m_vcToolTip.field_5DE = static_cast<short>((size1.cx / 2) + (size2.cx / 2));
                 m_vcToolTip.field_5E2 = 0;
 
@@ -406,7 +408,9 @@ void CInfToolTip::Initialize()
     CSize size2;
     GetFrameSize(2, 0, size2, FALSE);
 
-    // TODO: Check cast.
+    // NOTE: The cast is exact: the exe halves both frame widths (sar ecx,1 /
+    // sar edx,1) and stores the 16-bit sum; field_5DE/5E0 are SHORT
+    // (0x597F7B/0x597F7D/0x597F88).
     field_5DE = static_cast<short>((size2.cx / 2) + (size1.cx / 2));
     field_5E0 = field_5DE;
 

@@ -1311,7 +1311,10 @@ void CVidPalette::RealizeResource(DWORD* pDestPalette, INT nBpp, DWORD dwFlags, 
         if (bIs16) {
             WORD color = ((rgb.rgbRed >> v1) << dwRBitShift) | ((rgb.rgbGreen >> v2) << dwGBitShift) | ((rgb.rgbBlue >> v3) << dwBBitShift);
             if (color == v10) {
-                // TODO: Check.
+                // NOTE: v10 is the realized red key (0xFF << RShift) and v11
+                // its substitute (0xFF - 1) << RShift; the original (0x7C04B0)
+                // replaces the key so the mode's 0x00FF00 can never become a
+                // palette colour. The tree already does exactly this.
                 color = static_cast<WORD>(v11);
             }
             *pDestPalette++ = color;
