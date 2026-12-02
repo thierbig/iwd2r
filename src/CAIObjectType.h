@@ -224,6 +224,16 @@
 #define CAIOBJECTTYPE_SEX_MALE 1
 #define CAIOBJECTTYPE_SEX_FEMALE 2
 
+// The partial alignment masks CAIObjectType::sub_40AFE0 compares: the low
+// nibble is the good/neutral/evil axis, the high nibble the lawful/neutral/
+// chaotic one. The nine combinations below are the full values.
+#define CAIOBJECTTYPE_ALIGNMENT_GOOD 0x01
+#define CAIOBJECTTYPE_ALIGNMENT_NEUTRAL_AXIS 0x02
+#define CAIOBJECTTYPE_ALIGNMENT_EVIL 0x03
+#define CAIOBJECTTYPE_ALIGNMENT_LAWFUL 0x10
+#define CAIOBJECTTYPE_ALIGNMENT_NEUTRAL_ETHICS 0x20
+#define CAIOBJECTTYPE_ALIGNMENT_CHAOTIC 0x30
+
 #define CAIOBJECTTYPE_LAWFUL_GOOD 0x11
 #define CAIOBJECTTYPE_LAWFUL_NEUTRAL 0x12
 #define CAIOBJECTTYPE_LAWFUL_EVIL 0x13

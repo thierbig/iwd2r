@@ -212,7 +212,9 @@ void CImm::HandleCandidateList(HWND hWnd, LPARAM lParam)
 CString CImm::ParseCandidateList(LPCANDIDATELIST lpCandidateList)
 {
     CString sString("");
-    // TODO: Odd size.
+    // NOTE: 52 is the original's stack buffer size (0x7C2BD0's `local_40[52]`
+    // with `sprintf(buffer, "%d:%s  ")`); it can overflow for a candidate
+    // longer than 44 characters. Kept as the original defect.
     char buffer[52];
 
     DWORD dwPageSize = lpCandidateList->dwPageSize;

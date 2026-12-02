@@ -4667,7 +4667,10 @@ SHORT CGameAIBase::StartMusic()
         return ACTION_ERROR;
     }
 
-    // TODO: Check cast.
+    // NOTE: The cast is exact: CGameArea::PlaySong(SHORT slot, DWORD flags)
+    // (0x479E80) takes m_curAction.m_specificID as the slot and
+    // m_specificID2 as the flags; the exe pushes the slot as a dword but the
+    // callee declares SHORT.
     m_pArea->PlaySong(static_cast<SHORT>(m_curAction.m_specificID), m_curAction.m_specificID2);
 
     return ACTION_DONE;
