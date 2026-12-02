@@ -735,3 +735,109 @@ TEST_CASE("move: AIUpdateWalk leaves a sprite with no path where it is", "[move]
     CHECK(pSprite->GetPos() == dropped);
     CHECK(pSprite->m_pPath == NULL);
 }
+
+TEST_CASE("move: GroupSetTarget spreads a two-member group over its formation", "[move][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<CGameSprite*> party = NewGameWithParty(2);
+    if (party.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    REQUIRE(party.size() == 2);
+    REQUIRE(party[0]->GetArea() != NULL);
+
+    CAIGroup group;
+    for (CGameSprite* pSprite : party) {
+        group.m_memberList.AddTail(reinterpret_cast<LONG*>(static_cast<INT_PTR>(pSprite->GetId())));
+        pSprite->m_queuedActions.RemoveAll();
+        pSprite->m_interrupt = FALSE;
+    }
+
+    // Put the leader and the target in the same search square so the target
+    // itself is not adjusted; the explicit cursor fixes the formation angle.
+    const CPoint target(302, 250);
+    const CPoint cursor(296, 248);
+    party[0]->GetPos() = cursor;
+    REQUIRE(party[0]->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX == target.x / CPathSearch::GRID_SQUARE_SIZEX);
+    REQUIRE(party[0]->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY == target.y / CPathSearch::GRID_SQUARE_SIZEY);
+
+    // The angle the ported code derives: cursor -> target.
+    INT dx = target.x - cursor.x;
+    INT dy = target.y - cursor.y;
+    double dist = std::sqrt(static_cast<double>(dx * dx + dy * dy));
+    double angle = std::acos(static_cast<double>(std::abs(dx)) / dist);
+    if (dx < 0) {
+        if (dy < 0) {
+            angle = angle + 3.1415926535;
+        } else {
+            angle = 3.1415926535 - angle;
+        }
+    } else if (dy < 0) {
+        angle = 6.283185307 - angle;
+    }
+    INT nAngle = static_cast<INT>(angle * -360.0 / 6.283185307);
+    const SHORT direction = static_cast<SHORT>(static_cast<SHORT>(90 - nAngle) % 360);
+
+    CPoint* pOffsets = group.GetOffsets(1, direction, FALSE);
+    SHORT* pFaces = group.GetFormationFaces(1, direction);
+    REQUIRE(pOffsets != NULL);
+    REQUIRE(pFaces != NULL);
+
+    CPoint expected[2];
+    for (INT i = 0; i < 2; i++) {
+        expected[i].x = target.x + (pOffsets[i].x * CPathSearch::GRID_SQUARE_SIZEX) / CAIGroup::OFFSET_MULTIPLIER;
+        expected[i].y = target.y + (pOffsets[i].y * CPathSearch::GRID_SQUARE_SIZEY) / CAIGroup::OFFSET_MULTIPLIER;
+        // A member already standing on its walk-to square keeps the exact
+        // point (no AdjustTarget call); the leader stays on the target's
+        // square so the shared target is not adjusted either.
+        if (i != 0) {
+            party[i]->GetPos() = expected[i];
+        }
+    }
+    const SHORT expectedFaces[2] = { pFaces[0], pFaces[1] };
+    delete[] pOffsets;
+    delete[] pFaces;
+
+    group.GroupSetTarget(target, FALSE, 1, cursor);
+
+    for (INT i = 0; i < 2; i++) {
+        INFO("member " << i);
+        CGameSprite* pSprite = party[i];
+        CHECK(pSprite->m_queuedActions.GetCount() >= 2);
+        CHECK(pSprite->m_queuedActions.GetCount() <= 3); // FACE, MOVE and optional SMALLWAIT
+        CHECK(pSprite->m_inFormation == TRUE);
+        CHECK(pSprite->m_groupMove == FALSE);
+        CHECK(pSprite->m_userCommandPause == CGameSprite::USER_OVERRIDE_COUNT);
+        CHECK(pSprite->m_triggerId == CGameObjectArray::INVALID_INDEX);
+        CHECK(pSprite->m_interrupt == TRUE);
+        CHECK(pSprite->m_curAction.m_actionID == 0);
+
+        // AddAction puts the list at the head, so the tail is the FACE that
+        // runs first; the formation face is the per-member one.
+        CAIAction* pFace = pSprite->m_queuedActions.GetTail();
+        REQUIRE(pFace != NULL);
+        CHECK(pFace->m_actionID == CAIAction::FACE);
+        CHECK(pFace->m_specificID == expectedFaces[i]);
+        CHECK(pFace->m_dest == CPoint(-1, -1));
+
+        CAIAction* pMove = NULL;
+        POSITION pos = pSprite->m_queuedActions.GetHeadPosition();
+        while (pos != NULL) {
+            CAIAction* pAction = pSprite->m_queuedActions.GetNext(pos);
+            if (pAction->m_actionID == CAIAction::MOVETOPOINT) {
+                pMove = pAction;
+            }
+        }
+        REQUIRE(pMove != NULL);
+        INFO("dest " << pMove->m_dest.x << "," << pMove->m_dest.y
+                     << " expected " << expected[i].x << "," << expected[i].y);
+        CHECK(pMove->m_dest == expected[i]);
+        CHECK(pMove->m_specificID == 0);
+    }
+}
