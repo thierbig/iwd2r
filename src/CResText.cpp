@@ -35,7 +35,11 @@ BOOL CResText::Parse(void* pData)
 {
     m_string = ParseText(pData);
 
-    // TODO: Not sure where it is actually set.
+    // NOTE: nothing ever sets m_bParsed (CResText+0x50) TRUE: only the ctor
+    // and Release store 0, and neither this parse path (inlined in Demand
+    // 0x7808E0) nor CRes::Demand 0x77E390 writes +0x50. The original's
+    // post-Parse `if (!m_bParsed) return NULL` is therefore a dead negative
+    // check (Demand answers NULL after parsing); the tree matches.
     return m_bParsed;
 }
 

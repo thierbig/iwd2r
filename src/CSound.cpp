@@ -129,7 +129,11 @@ BOOL CSound::CopyData()
     int nBytesRead = pRes->CopyWaveData(reinterpret_cast<BYTE*>(pvAudioPtr1));
     pSoundBuffer->Unlock(pvAudioPtr1, dwAudioBytes1, pvAudioPtr2, dwAudioBytes2);
 
-    // TODO: Not sure what it means.
+    // NOTE: the original is literally `return nBytesRead != 0x4A6` (1190) at
+    // 0x7A9020; no named constant exists. CopyWaveData returns the decoded
+    // byte count on the WAVC path (and 0 on the uncompressed RIFF memcpy
+    // path), so this fails only for a compressed stream that decodes to
+    // exactly 1190 bytes - the original's asymmetry, kept as-is.
     return nBytesRead != 1190;
 }
 
