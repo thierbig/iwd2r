@@ -479,9 +479,11 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     """field_map: {orig this-offset: ours this-offset} — reconcile known class-layout
     divergence between the VC6 original and our MSVC rebuild before comparing.
     norm_vptr: constructors of virtual classes store their own image's vtable
-    pointer into `this`; the two images can never agree on that value, so zero
-    any own-image pointer written into `this` — the comparison then asks "was
-    a vptr stored, and at which offset", not "is it the same address".
+    pointer into the object; the two images can never agree on that value, so
+    zero any own-image pointer written into `this` or into a heap allocation
+    (a heap-constructed message's +0, e.g. FadeToColor's new CMessageFadeColor)
+    — the comparison then asks "was a vptr stored, and at which offset", not
+    "is it the same address".
     returns — the return value is part of the verdict (fix 1): 'void' ignores
     EAX; 'u8'/'u16'/'u32' compare EAX masked to that width (BOOLEAN/BYTE
     returns leave garbage in the upper bytes); 'ptr' compares through the same
@@ -538,7 +540,7 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     if norm_vptr:
         def zap(m, w):
             r, o, s, v = w
-            if r == 'this' and m.pe.image_base <= v < m.pe.image_base + m.pe.span:
+            if r in ('this', 'heap') and m.pe.image_base <= v < m.pe.image_base + m.pe.span:
                 return (r, o, s, 0)
             return w
         wo = [zap(mo, w) for w in wo]
