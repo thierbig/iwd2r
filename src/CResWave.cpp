@@ -147,8 +147,11 @@ BOOL CResWave::ParseNormalWave(void* pData)
             }
         }
 
-        // TODO: Unclear.
-        pCurr += (dwLength + 1) & ~1;
+        // 0x77E8A0: advance from the chunk data (header + 8) by its padded
+        // length. The tree used to advance from the chunk header, 8 bytes
+        // short, which misparsed every RIFF with more than one chunk before
+        // `data`.
+        pCurr += 8 + ((dwLength + 1) & ~1);
     }
 
     return FALSE;
