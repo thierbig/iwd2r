@@ -1,8 +1,8 @@
 ---
 address: 0x7ADBC0
 name: CVidCell::GetFrameCenterPoint
-exemption: "reads the cell's resource"
-kind: read-only
+kind: trace
+trace_source: emu c7adbc0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:f1063338f6d0d1e5fb477c7874e4dbba228315146e854c87f7967116356f2616 at:29f4daca27ce sets=14 equal=14
 ghidra_version: 12.1.4
 ---
 
@@ -106,3 +106,22 @@ bool CVidCell::GetFrameCenterPoint(short param_1,short param_2,int *param_3,char
 ## Notes
 
 Checked against the decompile. Matches: -1 picks the current sequence (and frame, which also takes the current sequence), the pRes assert (line 1176), FALSE when the demand fails, the signed sequence and frame asserts (1189, 1190), the frame's centre from the header or cell resource with m_bDoubleSize, released unless demanded. Only the comment on the frame assert's line changed: 1190 (0x4A6), not 1189.
+
+## Emulation
+
+- `A-current-both`: EQUAL
+- `B-current-seq`: EQUAL
+- `C-current-frame`: EQUAL
+- `D-happy-dem0`: EQUAL
+- `E-happy-dem1`: EQUAL
+- `F-frame-null`: EQUAL
+- `G-demand-false`: EQUAL
+- `H-edge-last`: EQUAL
+- `I-seq-oob-assert`: EQUAL
+- `J-frame-oob-assert`: EQUAL
+- `K-pres-null-assert`: EQUAL
+- `L-resdiff-arm`: EQUAL
+- `M-dbl-flag`: EQUAL
+- `N-center-extremes`: EQUAL
+
+Case module: tools/emu/cases/c7adbc0.py
