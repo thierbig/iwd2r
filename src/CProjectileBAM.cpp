@@ -460,9 +460,12 @@ void CProjectileBAM::SetSequenceDirection(CVidCell* pVidCell)
             pVidCell->SequenceSet(4);
             break;
         default:
-            // __FILE__: C:\Projects\Icewind2\src\Baldur\CProjectile.cpp
-            // __LINE__: 4930
-            UTIL_ASSERT(FALSE);
+            // __FILE__/__LINE__ literal per the exe assert arm at
+            // 0x52C943-0x52C954 (pushes 0x1342/"FALSE"/file, jmp 0x52C98B
+            // into the shared `call 0x780C00`).
+            CUtil::UtilAssert(0x1342,
+                "C:\\Projects\\Icewind2\\src\\Baldur\\CProjectile.cpp",
+                "FALSE", NULL);
             break;
         }
     } else if (field_1D8 == 8) {
@@ -482,9 +485,12 @@ void CProjectileBAM::SetSequenceDirection(CVidCell* pVidCell)
             pVidCell->SequenceSet(4);
             break;
         default:
-            // __FILE__: C:\Projects\Icewind2\src\Baldur\CProjectile.cpp
-            // __LINE__: 4965
-            UTIL_ASSERT(FALSE);
+            // __FILE__/__LINE__ literal per the exe assert arm at
+            // 0x52C97A-0x52C98B (pushes 0x1365/"FALSE"/file, shared
+            // `call 0x780C00`).
+            CUtil::UtilAssert(0x1365,
+                "C:\\Projects\\Icewind2\\src\\Baldur\\CProjectile.cpp",
+                "FALSE", NULL);
             break;
         }
     }

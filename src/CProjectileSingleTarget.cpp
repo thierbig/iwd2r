@@ -482,9 +482,12 @@ void CProjectileSingleTarget::SetSequenceDirection(CVidCell* pVidCell)
             pVidCell->SequenceSet(field_2A0 ? 0 : 8);
             break;
         default:
-            // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectileBAM.cpp
-            // __LINE__: 907
-            UTIL_ASSERT(FALSE);
+            // __FILE__/__LINE__ literal per the exe assert arm at
+            // 0x579946-0x579957 (pushes 0x38B/"FALSE"/file, jmp 0x5799ED
+            // into the shared `call 0x780C00`).
+            CUtil::UtilAssert(0x38B,
+                "C:\\Projects\\Icewind2\\src\\Baldur\\IcewindCProjectileBAM.cpp",
+                "FALSE", NULL);
             break;
         }
     } else if (field_1D8 == 8) {
@@ -504,9 +507,12 @@ void CProjectileSingleTarget::SetSequenceDirection(CVidCell* pVidCell)
             pVidCell->SequenceSet(4);
             break;
         default:
-            // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectileBAM.cpp
-            // __LINE__: 942
-            UTIL_ASSERT(FALSE);
+            // __FILE__/__LINE__ literal per the exe assert arm at
+            // 0x5799A1-0x5799B2 (pushes 0x3AE/"FALSE"/file, shared
+            // `call 0x780C00`).
+            CUtil::UtilAssert(0x3AE,
+                "C:\\Projects\\Icewind2\\src\\Baldur\\IcewindCProjectileBAM.cpp",
+                "FALSE", NULL);
             break;
         }
     } else if (field_1D8 == 2) {
@@ -534,9 +540,12 @@ void CProjectileSingleTarget::SetSequenceDirection(CVidCell* pVidCell)
             pVidCell->SequenceSet(1);
             break;
         default:
-            // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectileBAM.cpp
-            // __LINE__: 974
-            UTIL_ASSERT(FALSE);
+            // __FILE__/__LINE__ literal per the exe assert arm at
+            // 0x5799DC-0x5799ED (pushes 0x3CE/"FALSE"/file, shared
+            // `call 0x780C00`).
+            CUtil::UtilAssert(0x3CE,
+                "C:\\Projects\\Icewind2\\src\\Baldur\\IcewindCProjectileBAM.cpp",
+                "FALSE", NULL);
             break;
         }
     }
