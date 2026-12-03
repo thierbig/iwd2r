@@ -19217,6 +19217,11 @@ void CMessageSpriteEquipment::MarshalMessage(BYTE** pData, DWORD* dwSize)
 
     CGameObject* pObject;
 
+    // The exe constructs sResRef before the GetShare loop: its destructor
+    // runs even on the miss early-return (evidence 50B680.md, dtor before
+    // `*dwSize = 0`).
+    CString sResRef;
+
     BYTE rc;
     do {
         rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
@@ -19237,7 +19242,6 @@ void CMessageSpriteEquipment::MarshalMessage(BYTE** pData, DWORD* dwSize)
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
 
-    CString sResRef;
     SHORT nCount = 0;
     DWORD nSize = 0xE;
     for (INT nSlot = 0; nSlot < CGameSpriteEquipment::NUM_SLOT; nSlot++) {
