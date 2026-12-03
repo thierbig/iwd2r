@@ -30,25 +30,21 @@ stubbed with the deterministic bump allocator on each side (exe
 operator new[] 0x7FC95B / delete[] 0x7FC984; ours the scalar ??2 / ??3
 -- this path never touches ??_U) and ours' memcpy through the IAT with
 action 'copy', all inline_ok: allocator identity and block sizing are
-stdlib representation, not port semantics, and the state diff below
-documents the string representation divergence they serve.
+stdlib representation, not port semantics; the string member itself
+goes through the string lane (MEASURED below).
 
-MEASURED (oracle emu, 2026-12-02): DIFF, both sides complete (calls
-1/1 -- the base ctor's 256 argument agrees; return: both eax = this).
-Semantic bytes agree: m_nRadius 350 stored at exe +0x2AE / ours +0x2BC
-(field_map); both heap blocks carry "ARE_P27\\0", len 7 both sides.
-The divergence is pure VC6-TString vs MSVC2022-std::string
-representation, confined to this+0x508-0x510 + 0x51C and heap
-0x1000-0x1007: the exe's TString keeps {m_pData = 0x11001000+1 (VC6
-refcount-prefixed block), m_nLen 7, m_nRes 31} and its heap block is
-{refcount 0, "ARE_P27\\0" at +1}; ours' std::string keeps {buffer-union
-pointer = 0x11001000+0, _Mysize 7, _Myres 15} and its heap block is
-{"ARE_P27\\0" at +0}.  Member is 0x10 bytes in the exe vs 0x18 here,
-capacity 31 vs 15, pointer +1 vs +0, payload +1 vs +0.  Report:
-NEEDS-STATE (VC6 TString vs std::string representation) -- stdlib
-representation, not a port disagreement; state_diff has no byte mask
-and field_map cannot reconcile sub-member lanes of differently shaped
-string classes (same family as c56fdc0/c56fe30).
+MEASURED (oracle emu, 2026-12-03): EQUAL(layout), both sides complete (calls
+1/1 -- the base ctor's 0x100 argument agrees; return: both eax = this; writes
+orig=61 ours=39 kept 2/2, icount 149/130). The one assigned member goes through
+the string lane (CASE['strings'], exe m_pData -> our std::string): "ARE_P27" --
+built through the REAL Grow 0x44BE10 / Tidy 0x448D50 on both sides -- reads
+back identical from both sides.  What is left is the vtable store (exe dword
+0x850558, vptr_norm) and m_nRadius 350 (exe WORD +0x2AE / ours WORD +0x2BC via
+field_map), in the same order on both sides.  Before the lane (2026-12-02) the
+row was DIFF on pure VC6-TString vs MSVC2022-std::string representation
+(c575b90 family): the exe's TString kept {m_pData = heap+1 (refcount-prefixed
+block), m_nLen 7, m_nRes 31} where ours' std::string kept {pointer heap+0,
+_Mysize 7, _Myres 15} -- member 0x10 vs 0x18 bytes, capacity 31 vs 15.
 """
 
 CASE = {
@@ -62,6 +58,9 @@ CASE = {
     'members': ('m_nRadius',),
     'field_mapped': True,
     'vptr_norm': True,
+    # string lane: the assigned members, exe TString m_pData -> our
+    # std::string ("ARE_P27" m_explosion1.m_sound)
+    'strings': [{'orig': 0x4F6, 'ours': 0x50C}],
     'extra': {'base_orig': 0x56EDD0,
               'base_ours': ('map', '??0CProjectileArea@@QAE@G@Z'),
               'new_orig': 0x7FC95B, 'delete_orig': 0x7FC984,
