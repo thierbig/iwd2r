@@ -35041,7 +35041,12 @@ INT CGameSprite::GetSkillCost(UINT iSkillNumber, BYTE nClass)
         }
     }
 
-    if (m_baseStats.m_skills[iSkillNumber] < (nLevels + 3) / v3) {
+    // NOTE: The exe sign-extends the skill byte here (movsx ecx, BYTE PTR
+    // [edi+eax+0x7B4] at 0x7644EA) before the signed `cmp ecx,esi; jl`; the
+    // field is a signed byte, as the adjacent CGameSprite::GetSkillValue
+    // (0x7642D0) also testifies with its movsbl. Comparing the BYTE unsigned
+    // flips the result for stored values 0x80-0xFF.
+    if (static_cast<signed char>(m_baseStats.m_skills[iSkillNumber]) < (nLevels + 3) / v3) {
         return v2;
     }
 

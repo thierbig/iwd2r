@@ -1536,6 +1536,194 @@ void RacialFavoredClass(CaseContext& ctx)
     ::operator delete(storage);
 }
 
+
+// ---------------------------------------------------------------------------
+// rules/skill_cost
+
+// CGameSprite's skill bytes: CCreatureFileHeader's m_skills at +0x210 puts
+// m_baseStats.m_skills[i] at +0x7B4 + i. CRuleTables::m_tSkillCosts sits at
+// 0xD78 in CInfGame (the rule tables start at 0); the inlined GetAt at
+// 0x764371 reads the original C2DArray's m_pArray at +0x18, m_default at
+// +0x1C, m_nSizeX at +0x20 and m_nSizeY at +0x22.
+constexpr size_t kSpriteSkillOffset = 0x7B4;
+constexpr size_t kSkillCostsOffset = 0xD78;
+constexpr size_t kSkillCostSpriteBlockSize = 0x7800;
+constexpr size_t kSkillCostSpriteClassLevelsOffset = 0x967;
+
+// 0x764310 CGameSprite::GetSkillCost: the class loop's HasClass reads and
+// SKILCOST.2DA cell parses, the two cost-1 early exits, the cost-2 match flag
+// and the level-sum tail's (nLevels + 3) / v3 compare against the base skill
+// byte. The fixture is that table in both sides' CInfGame,
+// g_pBaldurChitin pointing at it, and the sprite's class levels and skill
+// bytes.
+//
+// NOTE: the exe sign-extends the skill byte at 0x7644EA (movsx ecx, BYTE PTR
+// [edi+eax+0x7B4]) before `cmp ecx,esi; jl`, while a plain BYTE compare is
+// unsigned. For stored values 0x80..0xFF the exe's negative value is always
+// below the tail's threshold and returns v2, so the sweep deliberately
+// includes that range and pins the sign extension src/CGameSprite.cpp now
+// makes.
+using SkillCostFn = int32_t(__fastcall*)(void* self, void* edx, uint32_t skill, uint32_t nClass);
+constexpr uintptr_t kGetSkillCost = 0x764310;
+
+// The synthetic SKILCOST.2DA: eleven class columns by sixteen skill rows, the
+// cell at (class - 1, skill) = (class + skill) % 3, so only the 0, 1 and 2
+// costs the function accepts occur (a cost above 2 asserts at 0x764413).
+std::string SyntheticSkillCosts()
+{
+    std::string text = "2DA V1.0\r\n0\r\n  ";
+    for (int column = 1; column <= CAIOBJECT_CLASS_MAX; ++column) {
+        text += column > 1 ? " " : "";
+        text += "CLASS" + std::to_string(column);
+    }
+    text += "\r\n";
+    for (int skill = 0; skill < CGAMESPRITE_SKILL_NUMSKILLS; ++skill) {
+        text += "SKILL" + std::to_string(skill);
+        for (int column = 1; column <= CAIOBJECT_CLASS_MAX; ++column) {
+            text += " " + std::to_string((column - 1 + skill) % 3);
+        }
+        text += "\r\n";
+    }
+    return text;
+}
+
+void CompareSkillCost(CaseContext& ctx, uint8_t* original, CGameSprite* ours,
+    const uint8_t (&levels)[CAIOBJECT_CLASS_MAX], uint8_t skillIndex, uint8_t skillValue, uint32_t nClass)
+{
+    ctx.SetInputs("GetSkillCost(" + std::to_string(skillIndex) + ", " + std::to_string(nClass)
+        + "), class levels " + Levels(levels) + ", m_baseStats.m_skills[" + std::to_string(skillIndex)
+        + "] = " + std::to_string(skillValue));
+    int32_t originalResult = 0;
+    ctx.CallOriginal([&] {
+        std::memcpy(original + kSkillCostSpriteClassLevelsOffset, levels, CAIOBJECT_CLASS_MAX);
+        std::memset(original + kSpriteSkillOffset, 0, CGAMESPRITE_SKILL_NUMSKILLS);
+        original[kSpriteSkillOffset + skillIndex] = skillValue;
+        originalResult = reinterpret_cast<SkillCostFn>(kGetSkillCost)(original, nullptr, skillIndex, nClass);
+    });
+    std::memcpy(ours->m_derivedStats.m_nClassLevels, levels, CAIOBJECT_CLASS_MAX);
+    std::memset(ours->m_baseStats.m_skills, 0, CGAMESPRITE_SKILL_NUMSKILLS);
+    ours->m_baseStats.m_skills[skillIndex] = skillValue;
+    const INT oursResult = ours->GetSkillCost(skillIndex, static_cast<BYTE>(nClass));
+    ctx.CountInputs(1);
+    oracle::Compare(ctx, originalResult, static_cast<int32_t>(oursResult));
+}
+
+void SkillCost(CaseContext& ctx)
+{
+    // Ours: a zeroed CInfGame whose m_tSkillCosts alone is constructed and
+    // parsed, a zeroed CBaldurChitin whose m_pObjectGame is that game, and a
+    // zeroed CGameSprite.
+    auto* gameStorage = static_cast<unsigned char*>(::operator new(sizeof(CInfGame)));
+    std::memset(gameStorage, 0, sizeof(CInfGame));
+    auto* oursGame = reinterpret_cast<CInfGame*>(gameStorage);
+    C2DArray* skillCosts = new (&oursGame->m_ruleTables.m_tSkillCosts) C2DArray();
+    skillCosts->LoadText(CString(SyntheticSkillCosts().c_str()));
+
+    OurChitinReset reset;
+    auto* chitinStorage = static_cast<unsigned char*>(::operator new(sizeof(CBaldurChitin)));
+    std::memset(chitinStorage, 0, sizeof(CBaldurChitin));
+    reinterpret_cast<CBaldurChitin*>(chitinStorage)->m_pObjectGame = oursGame;
+    g_pBaldurChitin = reinterpret_cast<CBaldurChitin*>(chitinStorage);
+
+    auto* spriteStorage = static_cast<unsigned char*>(::operator new(sizeof(CGameSprite)));
+    std::memset(spriteStorage, 0, sizeof(CGameSprite));
+    auto* ours = reinterpret_cast<CGameSprite*>(spriteStorage);
+
+    // The original: the same table laid out as its C2DArray at m_tSkillCosts,
+    // its chitin block pointing at a game that holds it, and the sprite block.
+    uint8_t* original = nullptr;
+    ctx.SetInputs("building the original's CInfGame, g_pBaldurChitin and sprite block");
+    ctx.CallOriginal([&] {
+        uint8_t* game = OriginalBlock(kRuleTablesSize);
+        FillOriginalTable(game + kSkillCostsOffset, *skillCosts);
+        uint8_t* chitin = OriginalBlock(kObjectGameOffset + 4);
+        const uint32_t gamePointer = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(game));
+        std::memcpy(chitin + kObjectGameOffset, &gamePointer, 4);
+        const uint32_t chitinPointer = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(chitin));
+        std::memcpy(reinterpret_cast<void*>(kBaldurChitin), &chitinPointer, 4);
+        original = OriginalBlock(kSkillCostSpriteBlockSize);
+    });
+
+    // The stored skill byte is what the tail compares: every value 0..255 for
+    // skill indexes 0, 1, 2 and 15 (the cells are periodic mod 3 over the
+    // classes, and 0 and 15 are the index edges) on the single-class configs
+    // that reach the level sum with v3 = 1 (a cost-1 class matching nClass)
+    // and v3 = 2 (a cost-2 class matching nClass), at levels on both sides of
+    // the tail's thresholds.
+    const int valueSweepSkills[] = { 0, 1, 2, 15 };
+    for (const int skillIndex : valueSweepSkills) {
+        int cost1Class = 0;
+        int cost2Class = 0;
+        for (int nClass = 1; nClass <= CAIOBJECT_CLASS_MAX; ++nClass) {
+            const int cost = (nClass - 1 + skillIndex) % 3;
+            if (cost == 1 && cost1Class == 0) {
+                cost1Class = nClass;
+            }
+            if (cost == 2 && cost2Class == 0) {
+                cost2Class = nClass;
+            }
+        }
+        for (const int level : { 1, 2, 3, 30, 127, 128, 254, 255 }) {
+            for (const int matchClass : { cost1Class, cost2Class }) {
+                uint8_t levels[CAIOBJECT_CLASS_MAX] = {};
+                levels[matchClass - 1] = static_cast<uint8_t>(level);
+                for (int value = 0; value <= 0xFF; ++value) {
+                    CompareSkillCost(ctx, original, ours, levels, static_cast<uint8_t>(skillIndex),
+                        static_cast<uint8_t>(value), static_cast<uint32_t>(matchClass));
+                }
+            }
+        }
+    }
+
+    // The branch set: no levels, each class alone, all eleven, ties and the
+    // cost-1 after cost-2 mixes that take the early exits, across nClass 0,
+    // the eleven classes, 12 and 0xFF, and skill bytes around the thresholds.
+    Picks picks(ctx.seed, 0x536B696C6C436F73ull); // "SkillCos"
+    const uint8_t values[] = { 0, 1, 2, 3, 4, 5, 6, 15, 16, 63, 64, 65, 126, 127, 128, 129, 191, 254, 255 };
+    const uint32_t classes[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0xFF };
+    const int classCount = static_cast<int>(sizeof(classes) / sizeof(classes[0]));
+    const int branchSkills[] = { 0, 1, 2 };
+    auto checkLevels = [&](const uint8_t (&levels)[CAIOBJECT_CLASS_MAX]) {
+        for (const int skillIndex : branchSkills) {
+            for (const uint32_t nClass : classes) {
+                for (const uint8_t value : values) {
+                    CompareSkillCost(ctx, original, ours, levels, static_cast<uint8_t>(skillIndex), value, nClass);
+                }
+            }
+        }
+    };
+    const uint8_t noLevels[CAIOBJECT_CLASS_MAX] = {};
+    checkLevels(noLevels);
+    for (int nClass = 1; nClass <= CAIOBJECT_CLASS_MAX; ++nClass) {
+        for (const int level : { 1, 255 }) {
+            uint8_t levels[CAIOBJECT_CLASS_MAX] = {};
+            levels[nClass - 1] = static_cast<uint8_t>(level);
+            checkLevels(levels);
+        }
+    }
+    for (const int level : { 1, 2, 30, 127, 128, 254, 255 }) {
+        uint8_t levels[CAIOBJECT_CLASS_MAX];
+        std::memset(levels, level, CAIOBJECT_CLASS_MAX);
+        checkLevels(levels);
+    }
+    uint8_t tie[CAIOBJECT_CLASS_MAX] = {};
+    tie[0] = 2;
+    tie[1] = 2;
+    checkLevels(tie);
+
+    // --iterations random inputs: random class levels, skill index, stored
+    // skill byte and nClass.
+    for (int i = 0; i < ctx.iterations; ++i) {
+        uint8_t levels[CAIOBJECT_CLASS_MAX];
+        for (uint8_t& level : levels) {
+            level = static_cast<uint8_t>(picks.Between(0, 255));
+        }
+        const int skillIndex = picks.Between(0, CGAMESPRITE_SKILL_NUMSKILLS - 1);
+        const uint8_t value = static_cast<uint8_t>(picks.Between(0, 255));
+        const uint32_t nClass = classes[picks.Between(0, classCount - 1)];
+        CompareSkillCost(ctx, original, ours, levels, static_cast<uint8_t>(skillIndex), value, nClass);
+    }
+}
 } // namespace
 
 ORACLE_CASE("rules/spell_automatic_picker", SpellAutomaticPicker);
@@ -1548,3 +1736,4 @@ ORACLE_CASE("rules/dstats_sum_sorcerer_wizard_levels", DStatsSumSorcererWizardLe
 ORACLE_CASE("rules/effective_character_level", EffectiveCharacterLevel);
 ORACLE_CASE("rules/racial_favored_class", RacialFavoredClass);
 ORACLE_CASE_PENDING("rules/dstats_ctor_zeroes_decrementing", DStatsCtorZeroesDecrementing, "ours cannot hold the +0x328..+0x3C7 state until CDerivedStats.h declares the two 10-entry decrementing arrays; original-only until then");
+ORACLE_CASE("rules/skill_cost", SkillCost);
