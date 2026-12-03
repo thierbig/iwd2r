@@ -1,0 +1,194 @@
+"""0x505DC0 CMessageSetDialogResRef::UnmarshalMessage(BYTE* pData, DWORD dwSize).
+
+    CAIObjectType localObject(0,...,0xffffffff,0,0);   (11 immediates; dead
+                                                        local, port omits it
+                                                        -- parity waiver)
+    UTIL_ASSERT(pData != NULL);                        (never fires here)
+    playerId = *(int*)(pData + 3);  objectId = *(int*)(pData + 7);
+    if (game->remoteObjectArray.Find(playerId, objectId, &localId) == 1)
+        m_targetId = localId;                          (this +4)
+    else
+        m_targetId = -1;                               (INVALID_INDEX; NO
+                                                        early FALSE -- decode
+                                                        continues, TRUE)
+    len = pData[0xB];                                  (BYTE)
+    copy(len bytes wire -> 9-byte scratch);            (vanilla: inline
+                                                        dword+byte loops;
+                                                        port: bounded copy,
+                                                        P4-10 domain 0..8)
+    CString_ConstructWithLength(scratch, len);         (port's CString(ptr,len))
+    m_cResRefDialog.operator=(temp);                   (this +0xC, CResRef::
+                                                        operator= 0x78ACC0)
+    UTIL_ASSERT(len + 0xC == dwSize);                  (never fires: dwSize
+                                                        is set to len + 0xC)
+    three CString dtors (temps);                       (count may differ per
+                                                        side -- inline_ok)
+    return TRUE;                                       (mov eax,1 always)
+
+Same wire shape and stub family as c508ba0 (CMessageStartTextScreen), only
+the owning class differs: m_cResRefDialog at this+0xC, this_size 0x10.
+The Find miss is not fatal: m_targetId gets INVALID_INDEX and the resref is
+still decoded.
+
+The dead CAIObjectType local is exe-only (the port omits it with a NOTE --
+the row's parity waiver), so its ctor stub is inline_ok: the call is dropped
+from both sequences and only its constant stores to a dead stack local
+would remain, which stack normalization drops anyway.
+
+The Assign/ctor family is stubbed so the wire layout is pinned by the
+compared CALL args: the CString ctor (scratch STACK*, len immediate) pair
+and the CResRef::operator= call whose ECX is this+0xC on both sides;
+m_cResRefDialog keeps its poisoned bytes (the assign is stubbed) and
+m_targetId's hit/miss store lands in the state comparison.
+
+Find's out-param is a plain stack local on both sides; the hit path reads
+the stub-written localId back, the miss path stores the -1 default.
+
+Returns 'u32' -- `virtual BOOL UnmarshalMessage(BYTE*, DWORD)`
+(src/CMessage.h): TRUE on every path, both sides.
+"""
+
+import struct
+
+# ours offsets verified against the CURRENT build's codegen, not the default
+# PDB pick: CInfGame has stale duplicate full records and the linked code
+# uses m_cRemoteObjectArray at game+0x36D4 (see c4fc390 for the full
+# derivation; 0x59EF80 GetRemoteObjectArray is `lea eax,[ecx+0x36d4]`).
+# m_pObjectGame = chitin+0x17EC is confirmed by the deref itself.
+CHITIN_GAME = {'orig': 0x1C54, 'ours': 0x17EC}   # -> CInfGame*
+GAME_RARRAY = {'orig': 0x375A, 'ours': 0x36D4}   # embedded remote array
+
+CASE = {
+    'name': 'CMessageSetDialogResRef::UnmarshalMessage',
+    'short': 'SetDialogResRef::Unmarshal',
+    'exe': 0x505DC0,
+    'ours': 'CMessageSetDialogResRef::UnmarshalMessage',
+    'convention': 'thiscall',
+    'this_class': 'CMessageSetDialogResRef',
+    'this_size': 0x10,                      # vptr + base ids + CResRef at 0xC
+    'members': ('m_targetId', 'm_cResRefDialog'),
+    'field_mapped': True,
+    'extra': {'chitin_orig': 0x8CF6DC,
+              'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+              'find_orig': 0x59B300,
+              'find_ours': ('map',
+                            '?Find@CGameRemoteObjectArray@@QAEHIHAAH@Z'),
+              'objctor_orig': 0x40AE80,
+              'objctor_ours': ('map',
+                               '??0CAIObjectType@@QAE@EEEEEEEEHEH@Z'),
+              'ctorptrlen_orig': 0x7FA7F5,
+              'ctorptrlen_ours': ('map', '??0CString@@QAE@PBDH@Z'),
+              'resrefassign_orig': 0x78ACC0,
+              'resrefassign_ours': ('map',
+                                    '??4CResRef@@QAE?AV0@ABVCString@@@Z'),
+              'cstringassign_orig': 0x7FCD07,
+              'cstringassign_ours': ('map', '??4CString@@QAEAAV0@ABV0@@Z'),
+              'cstringdtor_orig': 0x7FCC1A,
+              'cstringdtor_ours': ('map', '??1CString@@QAE@XZ'),
+              'ctor0arg_ours': ('map', '??0CString@@QAE@XZ'),
+              'objdtor_ours': ('map', '??1CAIObjectType@@QAE@XZ'),
+              # our rebuild may import memcpy for the wire->scratch copy;
+              # vanilla inlines dword+byte copy loops.
+              'memcpyiat_ours': ('import', 'memcpy'),
+              'assert_orig': 0x780C00,
+              'assert_ours': ('map', '?UtilAssert@CUtil@@SAXHPBD00@Z')},
+    'returns': 'u32',
+}
+
+
+def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    BLK_PTR[0] = BLK_LO
+    rl = len(inp['resref'])
+    wire_len = 0xC + rl                    # closing assert: len + 0xC == dwSize
+    this = blk_alloc(0x10)
+    pdata = blk_alloc(0x40)               # header at +0..2, wire at +3..
+    dwsize = blk_alloc(4)
+    chitin = blk_alloc(0x1C58)
+    game = blk_alloc(0x3900)              # one base, carved per side
+    rarray = game + 0x3800                # fixed both sides
+    game_side = rarray - GAME_RARRAY[side]
+    m = Machine(side, pe, addrs[side], 'thiscall', this, 0x10,
+                [('pData', pdata, 0x40, 'ref'), ('dwSize', dwsize, 4, 'val')])
+    m.set_arg('dwSize', 0, struct.pack('<I', wire_len))
+    off = ctx['off'][side]
+    m.set_this(off['m_targetId'], struct.pack('<I', 0xDEADBEEF))
+    m.uc.mem_write(this + off['m_cResRefDialog'], b'\x99' * 8)  # assign stubbed
+    m.uc.mem_write(pdata + 0, b'\xC7\xC6\xC5')            # spec header, skipped
+    m.uc.mem_write(pdata + 3, struct.pack('<i', inp['playerId']))
+    m.uc.mem_write(pdata + 7, struct.pack('<i', inp['objectId']))
+    m.uc.mem_write(pdata + 0xB, struct.pack('<B', rl))
+    m.uc.mem_write(pdata + 0xC, inp['resref'])
+    m.uc.mem_write(chitin + CHITIN_GAME[side], struct.pack('<I', game_side))
+    m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
+
+    # exe-only (the port omits the dead local, the row's parity waiver) --
+    # inline_ok drops it from both sequences; its 11 constant stores are
+    # dead-stack writes normalization drops anyway.
+    m.add_stub({'name': 'CAIObjectType::CAIObjectType', 'kind': 'code',
+                'addr': addrs['objctor_' + side], 'conv': 'thiscall',
+                'nargs': 11, 'pop': 44, 'default': {'ret': 0},
+                'inline_ok': True})
+    m.add_stub({'name': 'CGameRemoteObjectArray::Find', 'kind': 'code',
+                'addr': addrs['find_' + side], 'conv': 'thiscall',
+                'nargs': 3, 'pop': 12,
+                'default': {'writes': [(2, [inp['localId']])],
+                            'ret': inp['findRet']}})
+    # a real CString ctor returns `this` (the temp's address); ours' compiled
+    # CResRef::operator= call site pushes that retval as the SOURCE arg while
+    # the exe pushes fixed stack buffers -- top-level ret 'ecx'
+    # (machine.py:438) hands back the this-pointer ECX already holds, exactly
+    # what the real ctor does.  (ret 0 recorded a literal 0 in that arg.)
+    m.add_stub({'name': 'CString::CString(char*,int)', 'kind': 'code',
+                'addr': addrs['ctorptrlen_' + side], 'conv': 'thiscall',
+                'nargs': 2, 'pop': 8, 'ret': 'ecx'})
+    m.add_stub({'name': 'CResRef::operator=', 'kind': 'code',
+                'addr': addrs['resrefassign_' + side], 'conv': 'thiscall',
+                'nargs': 2, 'pop': 8, 'default': {'ret': 0}})
+    m.add_stub({'name': 'CUtil::UtilAssert', 'kind': 'code',
+                'addr': addrs['assert_' + side], 'conv': 'cdecl',
+                'nargs': 4, 'pop': 0, 'noreturn': True})
+    # codegen-shape asymmetries, none behavior:
+    m.add_stub({'name': 'CString::~CString', 'kind': 'code',
+                'addr': addrs['cstringdtor_' + side], 'conv': 'thiscall',
+                'nargs': 0, 'pop': 0, 'default': {'ret': 0},
+                'inline_ok': True})       # vanilla 3 dtors, ours may differ
+    m.add_stub({'name': 'CString::operator=', 'kind': 'code',
+                'addr': addrs['cstringassign_' + side], 'conv': 'thiscall',
+                'nargs': 1, 'pop': 4, 'default': {'ret': 0},
+                'inline_ok': True})       # vanilla never calls it here
+    if side == 'ours':
+        # the port omits the dead CAIObjectType local (parity waiver); these
+        # are defensive -- dropped if ours emits the matching call.
+        m.add_stub({'name': 'CString::CString', 'kind': 'code',
+                    'addr': addrs['ctor0arg_ours'], 'conv': 'thiscall',
+                    'nargs': 0, 'pop': 0, 'default': {'ret': 0},
+                    'inline_ok': True})
+        m.add_stub({'name': 'CAIObjectType::~CAIObjectType', 'kind': 'code',
+                    'addr': addrs['objdtor_ours'], 'conv': 'thiscall',
+                    'nargs': 0, 'pop': 0, 'default': {'ret': 0},
+                    'inline_ok': True})
+        # the wire->scratch copy vanilla inlines (dword+byte copy loops)
+        m.add_stub({'name': 'memcpy', 'kind': 'iat', 'addr': addrs['memcpyiat_ours'],
+                    'conv': 'cdecl', 'nargs': 3, 'pop': 0,
+                    'action': 'copy', 'inline_ok': True})
+    return m
+
+
+SETS = {
+    # Find hit: m_targetId = localId; plain 6-byte resref
+    'set1-hit': dict(playerId=0xAAAA, objectId=0x3333, localId=0x777,
+                     findRet=1, resref=b'AR3000'),
+    # Find miss: m_targetId = -1 (INVALID_INDEX), resref still decoded, TRUE
+    'set2-miss': dict(playerId=0x7FFFFFFF, objectId=-0x80000000, localId=0x777,
+                      findRet=0, resref=b'AR3000'),
+    # empty resref: length byte 0, no copy iterations, dwSize 0xC exactly
+    'set3-empty-resref': dict(playerId=0, objectId=-1, localId=-1,
+                              findRet=1, resref=b''),
+    # odd length exercises the byte-copy tail (vanilla); negative localId
+    'set4-odd-length': dict(playerId=0x99, objectId=0x7F001, localId=-2,
+                            findRet=1, resref=b'ODD'),
+    # boundary length 8 (dword loop full, no tail) with full-width ids, miss
+    'set5-boundary-fullwidth': dict(playerId=-5, objectId=0, localId=0,
+                                    findRet=0, resref=b'12345678'),
+}
