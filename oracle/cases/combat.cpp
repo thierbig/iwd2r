@@ -371,7 +371,6 @@ void LevelMagicResistance(CaseContext& ctx)
     }
 }
 
-
 //
 // CGameSprite::sub_763200 (0x763200), the feat prerequisite table: `ret 8`,
 // BOOL, (UINT nFeatNumber, INT a2). It reads the derived or base ability
@@ -400,7 +399,6 @@ uint32_t Address(const void* p)
 constexpr size_t kFeatRaceOffset = 0x26;
 constexpr size_t kFeatSubRaceOffset = 0x27;
 constexpr size_t kFeatSpriteLevelOffset = 0x966;
-
 
 using FeatPrerequisitesFn = int32_t(__fastcall*)(void* self, void* edx, uint32_t nFeatNumber, int32_t a2);
 constexpr uintptr_t kFeatPrerequisites = 0x763200;
