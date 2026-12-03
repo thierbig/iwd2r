@@ -437,6 +437,14 @@ class Machine:
         # thiscall stub that is the caller's `this`, i.e. "ctor returns this".
         if spec.get('ret') == 'ecx':
             retval = uc.reg_read(UC_X86_REG_ECX)
+        # spec['ret'] == 'arg0': hand back the first STACK argument -- the
+        # VC6 sret slot of a by-value struct return (CAIObjectType::GetName's
+        # CString result).  The caller derefs EAX immediately after the call
+        # (`mov eax,[eax]; mov eax,[eax-8]`), so the stub must return the
+        # slot the writes above filled.  _norm maps both sides' slots to
+        # 'STACK*', so the recorded ret compares equal.
+        if spec.get('ret') == 'arg0':
+            retval = stack_args[0]
         # spec['rets'] = [v1, v2, ...]: scripted per-call return sequence
         # (exhausts to 0), e.g. a GetAbility(i) that must vary with i.
         seq = spec.get('rets')
@@ -444,6 +452,17 @@ class Machine:
             i = self._retseq.get(spec['hook_addr'], 0)
             retval = seq[i] if i < len(seq) else 0
             self._retseq[spec['hook_addr']] = i + 1
+            # spec['rets_writes'] = [[(slot, [dwords]), ...], ...]: per-call
+            # writes consumed in lockstep with 'rets' (exhausts to none),
+            # e.g. two GetShare call sites in one body whose out-params must
+            # receive different objects.
+            wr = spec.get('rets_writes')
+            if wr is not None:
+                for slot, dwords in (wr[i] if i < len(wr) else []):
+                    ptr = stack_args[slot]
+                    for j, dw in enumerate(dwords):
+                        uc.mem_write(ptr + 4 * j, struct.pack('<I', dw & 0xFFFFFFFF))
+                        self._rec_write(ptr + 4 * j, 4, dw)
 
         self.calls.append([spec['name'], self._rec_args(spec, raw), self._norm(retval),
                            spec.get('inline_ok', False)])

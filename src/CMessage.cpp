@@ -22389,7 +22389,6 @@ BYTE CMessageSetDialogResRef::GetMsgSubType()
 // 0x505C00
 void CMessageSetDialogResRef::MarshalMessage(BYTE** pData, DWORD* dwSize)
 {
-    CResRef res;
     CString name;
     UTIL_ASSERT(pData != NULL && dwSize != NULL);
 
@@ -22411,8 +22410,9 @@ void CMessageSetDialogResRef::MarshalMessage(BYTE** pData, DWORD* dwSize)
             INFINITE);
     }
 
-    res = m_cResRefDialog;
-    res.CopyToString(name);
+    // The original calls CopyToString straight on the member (0x505CED:
+    // lea ecx,[esi+0xc]) -- no local CResRef temp.
+    m_cResRefDialog.CopyToString(name);
     *dwSize = name.GetLength() + 9;
     UTIL_ASSERT(*dwSize <= STATICBUFFERSIZE);
 
@@ -23103,7 +23103,6 @@ BYTE CMessageStartTextScreen::GetMsgSubType()
 // 0x5089E0
 void CMessageStartTextScreen::MarshalMessage(BYTE** pData, DWORD* dwSize)
 {
-    CResRef res;
     CString name;
     UTIL_ASSERT(pData != NULL && dwSize != NULL);
 
@@ -23125,8 +23124,9 @@ void CMessageStartTextScreen::MarshalMessage(BYTE** pData, DWORD* dwSize)
             INFINITE);
     }
 
-    res = m_screen;
-    res.CopyToString(name);
+    // The original calls CopyToString straight on the member (0x511ACD is
+    // the CMessage84 twin: lea ecx,[esi+0xc]) -- no local CResRef temp.
+    m_screen.CopyToString(name);
     *dwSize = name.GetLength() + 9;
     UTIL_ASSERT(*dwSize <= STATICBUFFERSIZE);
 
