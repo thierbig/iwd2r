@@ -506,8 +506,7 @@ void SpellListFindAvailableSpell(CaseContext& ctx)
     }
 }
 
-
-// The sprite spell lists' searches, the original's against ours.
+// --- 0x7256B0 CGameSprite::sub_7256B0 --------------------------------------
 //
 // CGameSprite::sub_7256B0 (0x7256B0, has_domain_spell) is __thiscall with
 // `ret 0xc`: (const CResRef& resRef, const UINT& nLevel, BOOLEAN a3), the
@@ -520,84 +519,76 @@ void SpellListFindAvailableSpell(CaseContext& ctx)
 // (default window 0..9) iterate. The loop walks the domain lists at
 // successive levels from the start level (the list pointer advances by
 // 0x1C per iteration) and, when a3 == TRUE, checks that same level list's
-// found entry field_8. Our body instead searches only the start level
-// (m_domainSpells.Find(nID, nStartLevel, nIndex), repeated) and checks
-// m_innateSpells.CheckF8 instead of the domain entry: the case keeps those
-// divergences as a finding (see the comment above SpellListHasDomainSpell),
-// so this case is expected to report failures against the current body.
+// found entry field_8.
 //
-// The two sprites are laid out by the case: the original's is a zeroed block
-// from its operator new (0x7FC95B) whose spell lists point at 0x10-byte
-// entries in a second block (one fixed slot per list, so an input just
-// rewrites the bounds); ours is zeroed CGameSprite storage with m_spells,
-// m_domainSpells and m_innateSpells placement-constructed and filled through
-// the ported vectors. The game is on both sides a zeroed block whose
-// CSpellResRefList at CInfGame+0x4BF8 points at the same four CResRefs, and
-// g_pBaldurChitin (the original's 0x8CF6DC and ours) reaches it through
-// m_pObjectGame (+0x1C54); ours is reset to null when the case ends. The
-// runner restores the original's .data before every case.
-uint8_t* OriginalBlock(size_t size)
-{
-    auto* at = static_cast<uint8_t*>(reinterpret_cast<OriginalNewFn>(kOriginalNew)(size));
-    std::memset(at, 0, size);
-    return at;
-}
+// This case keeps its own DomainSpell-prefixed fixture because, unlike the
+// shared one above, it also fills the innate list (a fourth pool slot) to pin
+// that the a3 check reads the found domain level's entry and not the innate
+// list's. The original's sprite is a zeroed block from its operator new
+// (0x7FC95B) whose spell lists point at 0x10-byte entries in a second block
+// (one fixed slot per list, so an input just rewrites the bounds); ours is
+// zeroed CGameSprite storage with m_spells, m_domainSpells and m_innateSpells
+// placement-constructed and filled through the ported vectors. The game is on
+// both sides a zeroed block whose CSpellResRefList at CInfGame+0x4BF8 points
+// at the same four CResRefs, and g_pBaldurChitin (the original's 0x8CF6DC and
+// ours) reaches it through m_pObjectGame (+0x1C54); ours is reset to null when
+// the case ends. The runner restores the original's .data before every case.
+// --- the 0x7256B0 case's fixture: the sprite, the game and the innate list --
 
-// --- the sprite and game fixtures of the spell-list lookups -----------------
-
-// The original sprite's member offsets (CGameSprite.h's comments; the
-// original inlines the list access, so these must be exact).
-constexpr size_t kSpriteBlockSize = 0x7800;
-constexpr size_t kSpellsOffset = 0x4284; // CGameSpriteSpells, seven 0x100 groups
-constexpr size_t kDomainSpellsOffset = 0x4984; // CGameSpriteGroupedSpellList
-constexpr size_t kInnateSpellsOffset = 0x4A84; // CGameSpriteSpellList
-constexpr size_t kClassStride = 0x100;
-constexpr size_t kLevelStride = 0x1C;
-constexpr size_t kGroupHighestOffset = 0xFC;
-constexpr size_t kListBeginOffset = 4; // the vector's begin inside the list
-constexpr size_t kListEndOffset = 8;
-constexpr size_t kEntryField8Offset = 8;
+// The original sprite's member offsets, the same layout as the shared fixture
+// above (CGameSprite.h's comments; the original inlines the list access, so
+// these must be exact); the entry pool adds the innate list's slot.
+constexpr size_t kDomainSpellSpriteBlockSize = 0x7800;
+constexpr size_t kDomainSpellSpellsOffset = 0x4284; // CGameSpriteSpells, seven 0x100 groups
+constexpr size_t kDomainSpellDomainSpellsOffset = 0x4984; // CGameSpriteGroupedSpellList
+constexpr size_t kDomainSpellInnateSpellsOffset = 0x4A84; // CGameSpriteSpellList
+constexpr size_t kDomainSpellClassStride = 0x100;
+constexpr size_t kDomainSpellLevelStride = 0x1C;
+constexpr size_t kDomainSpellGroupHighestOffset = 0xFC;
+constexpr size_t kDomainSpellListBeginOffset = 4; // the vector's begin inside the list
+constexpr size_t kDomainSpellListEndOffset = 8;
+constexpr size_t kDomainSpellEntryField8Offset = 8;
 
 // One entry pool slot per list (7*9 class levels, 9 domain levels, the innate
 // list), each holding at most four entries.
-constexpr UINT kNumClasses = CSPELLLIST_NUM_CLASSES;
-constexpr UINT kMaxLevels = CSPELLLIST_MAX_LEVELS;
-constexpr size_t kEntriesPerList = 4;
-constexpr size_t kSlotSize = kEntrySize * kEntriesPerList;
-constexpr size_t kClassLevels = kNumClasses * kMaxLevels;
-constexpr size_t kInnateSlot = kClassLevels + kMaxLevels;
-constexpr size_t kPoolSize = (kInnateSlot + 1) * kSlotSize;
+constexpr UINT kDomainSpellNumClasses = CSPELLLIST_NUM_CLASSES;
+constexpr UINT kDomainSpellMaxLevels = CSPELLLIST_MAX_LEVELS;
+constexpr size_t kDomainSpellEntriesPerList = 4;
+constexpr size_t kDomainSpellSlotSize = kEntrySize * kDomainSpellEntriesPerList;
+constexpr size_t kDomainSpellClassLevels = kDomainSpellNumClasses * kDomainSpellMaxLevels;
+constexpr size_t kDomainSpellInnateSlot = kDomainSpellClassLevels + kDomainSpellMaxLevels;
+constexpr size_t kDomainSpellPoolSize = (kDomainSpellInnateSlot + 1) * kDomainSpellSlotSize;
 
 // g_pBaldurChitin (0x8CF6DC), CBaldurChitin::m_pObjectGame (+0x1C54) and
 // CInfGame::m_spells (CInfGame.h).
-constexpr uintptr_t kBaldurChitin = 0x8CF6DC;
-constexpr size_t kObjectGameOffset = 0x1C54;
-constexpr size_t kGameSpellsOffset = 0x4BF8;
-constexpr size_t kGameBlockSize = 0x4C00;
+constexpr uintptr_t kDomainSpellBaldurChitin = 0x8CF6DC;
+constexpr size_t kDomainSpellObjectGameOffset = 0x1C54;
+constexpr size_t kDomainSpellGameSpellsOffset = 0x4BF8;
+constexpr size_t kDomainSpellGameBlockSize = 0x4C00;
 
-struct Entry {
+struct DomainSpellEntry {
     uint32_t id;
     uint32_t field8;
 };
 
 // One grouped list: nine level lists and their m_nHighestLevel.
-struct Group {
+struct DomainSpellGroup {
     uint32_t highest = 0;
-    std::vector<Entry> levels[kMaxLevels];
+    std::vector<DomainSpellEntry> levels[kDomainSpellMaxLevels];
 };
 
-struct SpriteSpells {
-    Group classes[kNumClasses];
-    Group domain;
-    std::vector<Entry> innate;
+struct DomainSpellSpriteSpells {
+    DomainSpellGroup classes[kDomainSpellNumClasses];
+    DomainSpellGroup domain;
+    std::vector<DomainSpellEntry> innate;
 };
 
 // The game's CSpellResRefList contents: four resrefs, the query among them.
-struct GameList {
+struct DomainSpellGameList {
     static constexpr UINT kCount = 4;
     CResRef entries[kCount];
 
-    GameList()
+    DomainSpellGameList()
     {
         const char* const names[kCount] = { "SPWI101", "SPWI202", "SPWI303", "SPWI404" };
         for (UINT i = 0; i < kCount; ++i) {
@@ -606,22 +597,22 @@ struct GameList {
     }
 };
 
-struct Fixture {
+struct DomainSpellFixture {
     uint8_t* originalSprite = nullptr;
     uint8_t* originalPool = nullptr;
     CGameSprite* ours = nullptr;
 };
 
-struct OurChitinReset {
-    ~OurChitinReset() { g_pBaldurChitin = nullptr; }
+struct DomainSpellChitinReset {
+    ~DomainSpellChitinReset() { g_pBaldurChitin = nullptr; }
 };
 
 // Both sides' sprites with the three spell-list members (ours) or their
 // hand-laid-out counterparts (the original), and both g_pBaldurChitin
 // pointing at a game whose CSpellResRefList holds game.
-Fixture MakeFixture(CaseContext& ctx, const GameList& game)
+DomainSpellFixture MakeDomainSpellFixture(CaseContext& ctx, const DomainSpellGameList& game)
 {
-    Fixture f;
+    DomainSpellFixture f;
 
     auto* spriteStorage = static_cast<unsigned char*>(::operator new(sizeof(CGameSprite)));
     std::memset(spriteStorage, 0, sizeof(CGameSprite));
@@ -637,26 +628,26 @@ Fixture MakeFixture(CaseContext& ctx, const GameList& game)
     std::memset(gameStorage, 0, sizeof(CInfGame));
     auto* oursGame = reinterpret_cast<CInfGame*>(gameStorage);
     oursGame->m_spells.m_pList = const_cast<CResRef*>(game.entries);
-    oursGame->m_spells.m_nCount = GameList::kCount;
+    oursGame->m_spells.m_nCount = DomainSpellGameList::kCount;
     chitin->m_pObjectGame = oursGame;
     g_pBaldurChitin = chitin;
 
     ctx.SetInputs("building both sides' sprites and g_pBaldurChitin");
     ctx.CallOriginal([&] {
-        f.originalSprite = OriginalBlock(kSpriteBlockSize);
-        f.originalPool = OriginalBlock(kPoolSize);
+        f.originalSprite = OriginalBlock(kDomainSpellSpriteBlockSize);
+        f.originalPool = OriginalBlock(kDomainSpellPoolSize);
 
-        uint8_t* originalGame = OriginalBlock(kGameBlockSize);
+        uint8_t* originalGame = OriginalBlock(kDomainSpellGameBlockSize);
         const uint32_t listPointer = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(game.entries));
-        const uint32_t listCount = GameList::kCount;
-        std::memcpy(originalGame + kGameSpellsOffset, &listPointer, 4);
-        std::memcpy(originalGame + kGameSpellsOffset + 4, &listCount, 4);
+        const uint32_t listCount = DomainSpellGameList::kCount;
+        std::memcpy(originalGame + kDomainSpellGameSpellsOffset, &listPointer, 4);
+        std::memcpy(originalGame + kDomainSpellGameSpellsOffset + 4, &listCount, 4);
 
-        uint8_t* originalChitin = OriginalBlock(kObjectGameOffset + 4);
+        uint8_t* originalChitin = OriginalBlock(kDomainSpellObjectGameOffset + 4);
         const uint32_t gamePointer = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(originalGame));
-        std::memcpy(originalChitin + kObjectGameOffset, &gamePointer, 4);
+        std::memcpy(originalChitin + kDomainSpellObjectGameOffset, &gamePointer, 4);
         const uint32_t chitinPointer = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(originalChitin));
-        std::memcpy(reinterpret_cast<void*>(kBaldurChitin), &chitinPointer, 4);
+        std::memcpy(reinterpret_cast<void*>(kDomainSpellBaldurChitin), &chitinPointer, 4);
     });
 
     return f;
@@ -665,23 +656,23 @@ Fixture MakeFixture(CaseContext& ctx, const GameList& game)
 // Fills one list on both sides: the original's bounds (begin at +4, end at
 // +8) over the input's entries in a fixed pool slot, ours through the
 // vector. An empty list gets begin == end, so it is scanned as empty.
-void FillList(Fixture& f, uint8_t* originalList, size_t slot, const std::vector<Entry>& entries,
-    CGameSpriteSpellList* oursList)
+void FillDomainSpellList(DomainSpellFixture& f, uint8_t* originalList, size_t slot,
+    const std::vector<DomainSpellEntry>& entries, CGameSpriteSpellList* oursList)
 {
-    uint8_t* at = f.originalPool + slot * kSlotSize;
+    uint8_t* at = f.originalPool + slot * kDomainSpellSlotSize;
     for (size_t i = 0; i < entries.size(); ++i) {
         uint8_t* entry = at + i * kEntrySize;
         std::memset(entry, 0, kEntrySize);
         std::memcpy(entry, &entries[i].id, 4);
-        std::memcpy(entry + kEntryField8Offset, &entries[i].field8, 4);
+        std::memcpy(entry + kDomainSpellEntryField8Offset, &entries[i].field8, 4);
     }
     const uint32_t begin = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(at));
     const uint32_t end = begin + static_cast<uint32_t>(entries.size() * kEntrySize);
-    std::memcpy(originalList + kListBeginOffset, &begin, 4);
-    std::memcpy(originalList + kListEndOffset, &end, 4);
+    std::memcpy(originalList + kDomainSpellListBeginOffset, &begin, 4);
+    std::memcpy(originalList + kDomainSpellListEndOffset, &end, 4);
 
     oursList->m_List.clear();
-    for (const Entry& input : entries) {
+    for (const DomainSpellEntry& input : entries) {
         CGameSpriteSpellListEntry entry = {};
         entry.m_nID = input.id;
         entry.field_8 = input.field8;
@@ -690,42 +681,44 @@ void FillList(Fixture& f, uint8_t* originalList, size_t slot, const std::vector<
 }
 
 // Sets every list of both sprites from spells.
-void FillSpells(Fixture& f, const SpriteSpells& spells)
+void FillDomainSpellSpells(DomainSpellFixture& f, const DomainSpellSpriteSpells& spells)
 {
-    for (UINT nClass = 0; nClass < kNumClasses; ++nClass) {
-        const Group& group = spells.classes[nClass];
-        const size_t groupOffset = kSpellsOffset + nClass * kClassStride;
-        std::memcpy(f.originalSprite + groupOffset + kGroupHighestOffset, &group.highest, 4);
+    for (UINT nClass = 0; nClass < kDomainSpellNumClasses; ++nClass) {
+        const DomainSpellGroup& group = spells.classes[nClass];
+        const size_t groupOffset = kDomainSpellSpellsOffset + nClass * kDomainSpellClassStride;
+        std::memcpy(f.originalSprite + groupOffset + kDomainSpellGroupHighestOffset, &group.highest, 4);
         f.ours->m_spells.m_spellsByClass[nClass].m_nHighestLevel = group.highest;
-        for (UINT nLevel = 0; nLevel < kMaxLevels; ++nLevel) {
-            FillList(f, f.originalSprite + groupOffset + nLevel * kLevelStride,
-                nClass * kMaxLevels + nLevel, group.levels[nLevel],
+        for (UINT nLevel = 0; nLevel < kDomainSpellMaxLevels; ++nLevel) {
+            FillDomainSpellList(f, f.originalSprite + groupOffset + nLevel * kDomainSpellLevelStride,
+                nClass * kDomainSpellMaxLevels + nLevel, group.levels[nLevel],
                 &f.ours->m_spells.m_spellsByClass[nClass].m_lists[nLevel]);
         }
     }
 
-    std::memcpy(f.originalSprite + kDomainSpellsOffset + kGroupHighestOffset, &spells.domain.highest, 4);
+    std::memcpy(f.originalSprite + kDomainSpellDomainSpellsOffset + kDomainSpellGroupHighestOffset,
+        &spells.domain.highest, 4);
     f.ours->m_domainSpells.m_nHighestLevel = spells.domain.highest;
-    for (UINT nLevel = 0; nLevel < kMaxLevels; ++nLevel) {
-        FillList(f, f.originalSprite + kDomainSpellsOffset + nLevel * kLevelStride, kClassLevels + nLevel,
-            spells.domain.levels[nLevel], &f.ours->m_domainSpells.m_lists[nLevel]);
+    for (UINT nLevel = 0; nLevel < kDomainSpellMaxLevels; ++nLevel) {
+        FillDomainSpellList(f,
+            f.originalSprite + kDomainSpellDomainSpellsOffset + nLevel * kDomainSpellLevelStride,
+            kDomainSpellClassLevels + nLevel, spells.domain.levels[nLevel],
+            &f.ours->m_domainSpells.m_lists[nLevel]);
     }
 
-    FillList(f, f.originalSprite + kInnateSpellsOffset, kInnateSlot, spells.innate, &f.ours->m_innateSpells);
+    FillDomainSpellList(f, f.originalSprite + kDomainSpellInnateSpellsOffset, kDomainSpellInnateSlot,
+        spells.innate, &f.ours->m_innateSpells);
 }
-
-// --- 0x7256B0 CGameSprite::sub_7256B0 --------------------------------------
 
 using HasDomainSpellFn = uint8_t(__fastcall*)(const void* self, void* edx, const CResRef* resRef,
     const uint32_t* nLevel, uint8_t a3);
 constexpr uintptr_t kHasDomainSpell = 0x7256B0;
 
-void CheckHasDomainSpell(CaseContext& ctx, Fixture& f, const CResRef& query, const SpriteSpells& spells,
-    uint32_t nLevel, uint8_t a3, const std::string& label)
+void CheckHasDomainSpell(CaseContext& ctx, DomainSpellFixture& f, const CResRef& query,
+    const DomainSpellSpriteSpells& spells, uint32_t nLevel, uint8_t a3, const std::string& label)
 {
     ctx.SetInputs("has_domain_spell(nLevel " + std::to_string(nLevel) + ", a3 " + std::to_string(a3) + ", "
         + label + ")");
-    FillSpells(f, spells);
+    FillDomainSpellSpells(f, spells);
 
     uint8_t originalResult = 0;
     ctx.CallOriginal([&] {
@@ -742,78 +735,76 @@ void CheckHasDomainSpell(CaseContext& ctx, Fixture& f, const CResRef& query, con
 // found-at-level-0 form (any other nLevel 0 loops 0..0xFFFFFFFF), nLevel 1..8
 // never enters the loop, nLevel 9 and above sweep levels 0..8.
 //
-// FINDING (against the current body, confirmed on the rig: 12 of the 27
-// inputs fail): the original walks the domain lists at successive levels from
-// the start level (0x725727-0x725730 builds the first level's list as
+// FINDING, fixed: the original walks the domain lists at successive levels
+// from the start level (0x725727-0x725730 builds the first level's list as
 // this+0x4988+0x1C*start, and the loop tail at 0x725818-0x725822 does
 // `add $0x1c, %esi` before comparing the running level to the end level; the
 // decompile shows the same `piVar4 += 7` dwords) and, for a3 == TRUE, checks
 // the found domain level entry's field_8 (0x7257b6-0x725815, the
-// CGameSpriteSpellList::Get inlined on that same level's list); our body
-// calls m_domainSpells.Find(nID, nStartLevel, nIndex) on every iteration and
-// then m_innateSpells.CheckF8(nIndex). The inputs that put the id at a level
-// other than the start level (original TRUE, ours FALSE: nLevel 9 with the
-// id at domain level 3, 5 or 8, and nLevel 10, 11, 100 and 0xFFFFFFFF with
-// the id at level 2), or that give the domain and innate entries different
-// field_8 (original TRUE/ours FALSE and original FALSE/ours TRUE), therefore
-// fail, and the evidence row stays read-only until the body is fixed.
+// CGameSpriteSpellList::Get inlined on that same level's list). Before the
+// fix the body searched only the start level on every iteration and read
+// m_innateSpells.CheckF8, so 12 of the 27 inputs failed on the rig; the
+// inputs that put the id at a level other than the start level (nLevel 9
+// with the id at domain level 3, 5 or 8, and nLevel 10, 11, 100 and
+// 0xFFFFFFFF with the id at level 2), or that give the domain and innate
+// entries different field_8, are the ones that pin the two shapes.
 void SpellListHasDomainSpell(CaseContext& ctx)
 {
-    OurChitinReset reset;
-    const GameList game;
+    DomainSpellChitinReset reset;
+    const DomainSpellGameList game;
     const CResRef query("SPWI101"); // game index 0
-    Fixture f = MakeFixture(ctx, game);
+    DomainSpellFixture f = MakeDomainSpellFixture(ctx, game);
 
     const uint32_t nID = 0;
     const uint32_t otherID = 2;
 
     // The original's window: nLevel 9 and above sweeps levels 0..8.
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[0].push_back({ nID, 1 });
         CheckHasDomainSpell(ctx, f, query, s, 9, FALSE, "the id at domain level 0");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[0].push_back({ otherID, 1 });
         s.domain.levels[3].push_back({ nID, 1 });
         CheckHasDomainSpell(ctx, f, query, s, 9, FALSE,
             "the id at domain level 3 only (the original's successive-level walk)");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[5].push_back({ nID, 0 });
         CheckHasDomainSpell(ctx, f, query, s, 9, FALSE, "the id at domain level 5 only, field_8 0");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[8].push_back({ nID, 0 });
         CheckHasDomainSpell(ctx, f, query, s, 9, FALSE, "the id at domain level 8 only, field_8 0");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         CheckHasDomainSpell(ctx, f, query, s, 9, FALSE, "absent from the sprite's lists");
     }
     for (uint32_t nLevel = 10; nLevel <= 11; ++nLevel) {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[2].push_back({ nID, 1 });
         CheckHasDomainSpell(ctx, f, query, s, nLevel, FALSE, "nLevel above the nine levels");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[2].push_back({ nID, 1 });
         CheckHasDomainSpell(ctx, f, query, s, 100, FALSE, "nLevel 100");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[2].push_back({ nID, 1 });
         CheckHasDomainSpell(ctx, f, query, s, 0xFFFFFFFFu, FALSE, "nLevel 0xFFFFFFFF");
     }
 
     // Levels 1..8: the original's nLevel - 1 end level makes the loop body
     // unreachable, so the result is FALSE whatever the lists hold.
-    for (uint32_t nLevel = 1; nLevel < kMaxLevels; ++nLevel) {
-        SpriteSpells s;
+    for (uint32_t nLevel = 1; nLevel < kDomainSpellMaxLevels; ++nLevel) {
+        DomainSpellSpriteSpells s;
         s.domain.levels[nLevel].push_back({ nID, 1 });
         CheckHasDomainSpell(ctx, f, query, s, nLevel, FALSE, "the id at the start level, unreachable window");
     }
@@ -821,57 +812,57 @@ void SpellListHasDomainSpell(CaseContext& ctx)
     // nLevel 0: only the found-at-level-0 form terminates (the end level
     // wraps to 0xFFFFFFFF); a3 FALSE skips the field_8 check.
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[0].push_back({ nID, 0 });
         CheckHasDomainSpell(ctx, f, query, s, 0, FALSE, "the id at domain level 0, field_8 0");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[0].push_back({ nID, 7 });
         CheckHasDomainSpell(ctx, f, query, s, 0, FALSE, "the id at domain level 0, field_8 7");
     }
 
     // a3 is compared with TRUE, so only 1 checks field_8; 2 and 0 do not.
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[0].push_back({ nID, 0 });
         CheckHasDomainSpell(ctx, f, query, s, 9, 2, "a3 2 with field_8 0");
     }
 
-    // a3 TRUE: the original reads the found domain entry's field_8; ours reads
-    // the innate list's entry at the same index (the finding above).
+    // a3 TRUE: both read the found domain level entry's field_8; the innate
+    // list holds the same id at the same index to show it is not the source.
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[0].push_back({ nID, 1 });
         s.innate.push_back({ nID, 1 });
         CheckHasDomainSpell(ctx, f, query, s, 9, TRUE, "domain and innate field_8 1");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[0].push_back({ nID, 0 });
         s.innate.push_back({ nID, 0 });
         CheckHasDomainSpell(ctx, f, query, s, 9, TRUE, "domain and innate field_8 0");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[0].push_back({ nID, 1 });
         s.innate.push_back({ nID, 0 });
         CheckHasDomainSpell(ctx, f, query, s, 9, TRUE, "domain field_8 1, innate field_8 0");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[0].push_back({ nID, 0 });
         s.innate.push_back({ nID, 1 });
         CheckHasDomainSpell(ctx, f, query, s, 9, TRUE, "domain field_8 0, innate field_8 1");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[2].push_back({ nID, 1 });
         s.innate.push_back({ nID, 0 });
         CheckHasDomainSpell(ctx, f, query, s, 9, TRUE, "the id at domain level 2 only, innate field_8 0");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[0].push_back({ otherID, 1 });
         s.domain.levels[0].push_back({ nID, 1 });
         s.innate.push_back({ otherID, 0 });
@@ -879,7 +870,7 @@ void SpellListHasDomainSpell(CaseContext& ctx)
         CheckHasDomainSpell(ctx, f, query, s, 9, TRUE, "domain level 0 index 1 field_8 1, innate index 0/1");
     }
     {
-        SpriteSpells s;
+        DomainSpellSpriteSpells s;
         s.domain.levels[0].push_back({ otherID, 1 });
         s.domain.levels[0].push_back({ nID, 0 });
         s.innate.push_back({ otherID, 0 });
