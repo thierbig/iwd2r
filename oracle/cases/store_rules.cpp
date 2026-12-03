@@ -165,6 +165,9 @@ constexpr uintptr_t kGetItemSellValue = 0x54BDC0;
 // CStore::IsItemAcceptable(CItem*) (0x54CA80): `ret 4`, the BOOL in eax.
 using AcceptableFn = uint32_t(__fastcall*)(void* self, void* edx, void* item);
 constexpr uintptr_t kIsItemAcceptable = 0x54CA80;
+// CStore::GetItem(INT, CItem&) (0x54C080): `ret 8`, BOOL in eax.
+using GetItemFn = uint32_t(__fastcall*)(void* self, void* edx, int32_t index, void* item);
+constexpr uintptr_t kGetItem = 0x54C080;
 
 void* OriginalNew(size_t size)
 {
@@ -205,6 +208,13 @@ uint32_t Read32(const uint8_t* at, size_t offset)
 {
     uint32_t value;
     std::memcpy(&value, at + offset, 4);
+    return value;
+}
+
+uint16_t Read16(const uint8_t* at, size_t offset)
+{
+    uint16_t value;
+    std::memcpy(&value, at + offset, 2);
     return value;
 }
 
@@ -373,6 +383,20 @@ StoreLine SellLine(const char* name, uint32_t storeFlags, uint32_t inStock, uint
     line.storeFlags = storeFlags;
     line.inStock = inStock;
     line.usage[0] = usage0;
+    return line;
+}
+
+StoreLine ItemLine(const char* name, uint16_t wear, uint32_t dynamicFlags, uint16_t usage0, uint16_t usage1,
+    uint16_t usage2, uint32_t storeFlags)
+{
+    StoreLine line;
+    line.name = name;
+    line.wear = wear;
+    line.dynamicFlags = dynamicFlags;
+    line.usage[0] = usage0;
+    line.usage[1] = usage1;
+    line.usage[2] = usage2;
+    line.storeFlags = storeFlags;
     return line;
 }
 
@@ -783,8 +807,180 @@ void IsItemAcceptable(CaseContext& ctx)
     }
 }
 
+// ---------------------------------------------------------------------------
+// CStore::GetItem (0x54C080)
+
+// The destination CItem is pre-seeded with the line's resref and prepared
+// resource (so CItem::SetResRef is a no-op, see the file comment) and with
+// sentinel wear, flags and use counts, so every store the function makes shows
+// in the comparison. `res` is the item behind the line at `index`.
+struct GetItemInput {
+    int32_t index = 0;
+    std::vector<StoreLine> lines;
+    ItemSpec res;
+    uint16_t destWear = 0xABCD;
+    uint32_t destFlags = 0xFFFFFFFFu;
+    uint16_t destUse[3] = { 0x1111, 0x2222, 0x3333 };
+};
+
+std::string GetItemText(const GetItemInput& in)
+{
+    std::string text = "GetItem(" + std::to_string(in.index) + "), item " + in.res.name + " (lore "
+        + std::to_string(in.res.loreValue) + ", abilities " + std::to_string(in.res.abilityCount) + ", stackable "
+        + std::to_string(in.res.maxStackable) + "), destination wear " + Hex(in.destWear) + " flags "
+        + Hex(in.destFlags) + " counts " + std::to_string(in.destUse[0]) + "/" + std::to_string(in.destUse[1]) + "/"
+        + std::to_string(in.destUse[2]);
+    for (const StoreLine& line : in.lines) {
+        text += " line (" + line.name + " wear " + Hex(line.wear) + " flags " + Hex(line.dynamicFlags) + " usage "
+            + std::to_string(line.usage[0]) + "/" + std::to_string(line.usage[1]) + "/"
+            + std::to_string(line.usage[2]) + " storeFlags " + Hex(line.storeFlags) + ")";
+    }
+    return text;
+}
+
+void AddOriginalItemFields(Fields& fields, const uint8_t* item, uint32_t res)
+{
+    fields.Add("m_wear", Read16(item, kItemWear));
+    fields.Add("m_flags", Read32(item, kItemFlags));
+    fields.Add("m_useCount1", Read16(item, kItemUseCount1));
+    fields.Add("m_useCount2", Read16(item, kItemUseCount2));
+    fields.Add("m_useCount3", Read16(item, kItemUseCount3));
+    fields.Add("pRes kept", Read32(item, kItemPRes) == res ? 1u : 0u);
+    fields.AddBytes("cResRef", item + kItemResRef, 8);
+}
+
+void AddOursItemFields(Fields& fields, const CItem* item, const CResItem* res)
+{
+    fields.Add("m_wear", static_cast<uint32_t>(item->m_wear));
+    fields.Add("m_flags", static_cast<uint32_t>(item->m_flags));
+    fields.Add("m_useCount1", static_cast<uint32_t>(item->m_useCount1));
+    fields.Add("m_useCount2", static_cast<uint32_t>(item->m_useCount2));
+    fields.Add("m_useCount3", static_cast<uint32_t>(item->m_useCount3));
+    fields.Add("pRes kept", item->pRes == res ? 1u : 0u);
+    fields.AddBytes("cResRef", item->cResRef.GetResRef(), 8);
+}
+
+// GetItem copies one inventory line into a CItem: the resref, the wear, the
+// dynamic flags, the identified (0x1) and unidentified (0x8) bits from the
+// store line's flag and the item's lore, and the three use counts through
+// SetUsageCount. Compared: the return and every field the function writes,
+// plus the pre-seeded resref and resource, which must survive untouched (a
+// re-demand inside SetResRef would show there).
+void GetItem(CaseContext& ctx)
+{
+    GlobalRestore restore;
+    InstallChitins(ctx);
+
+    auto run = [&](const GetItemInput& in) {
+        ctx.SetInputs(GetItemText(in));
+        Fields originalFields;
+        ctx.CallOriginal([&] {
+            uint8_t* store = BuildOriginalStore(in.lines);
+            OriginalItem pair = BuildOriginalItem(in.res);
+            Write16(pair.item, kItemWear, in.destWear);
+            Write32(pair.item, kItemFlags, in.destFlags);
+            Write16(pair.item, kItemUseCount1, in.destUse[0]);
+            Write16(pair.item, kItemUseCount2, in.destUse[1]);
+            Write16(pair.item, kItemUseCount3, in.destUse[2]);
+            const uint32_t returned = reinterpret_cast<GetItemFn>(kGetItem)(store, nullptr, in.index, pair.item);
+            originalFields.Add("return", returned);
+            AddOriginalItemFields(originalFields, pair.item, Address(pair.res));
+        });
+        CStore* store = BuildOursStore(in.lines);
+        OursItem pair = BuildOursItem(in.res);
+        pair.item->m_wear = in.destWear;
+        pair.item->m_flags = in.destFlags;
+        pair.item->m_useCount1 = in.destUse[0];
+        pair.item->m_useCount2 = in.destUse[1];
+        pair.item->m_useCount3 = in.destUse[2];
+        const uint32_t returned = static_cast<uint32_t>(store->GetItem(in.index, *pair.item));
+        Fields oursFields;
+        oursFields.Add("return", returned);
+        AddOursItemFields(oursFields, pair.item, pair.res);
+        ctx.CountInputs(1);
+        CompareFields(ctx, originalFields, oursFields);
+    };
+
+    const std::vector<StoreLine> one = { ItemLine("00SWDL01", 0, 0, 0, 0, 0, 0) };
+    const std::vector<StoreLine> three = { ItemLine("00SCRL01", 0, 0, 0, 0, 0, 0),
+        ItemLine("00SWDL01", 1, 2, 3, 4, 5, 0), ItemLine("00AMUL01", 0, 0, 0, 0, 0, 0) };
+
+    auto add = [&](int32_t index, const std::vector<StoreLine>& lines, const ItemSpec& res) {
+        GetItemInput in;
+        in.index = index;
+        in.lines = lines;
+        in.res = res;
+        run(in);
+    };
+
+    // Lore 0, no abilities and not stackable: only the identified flag lands,
+    // so the sentinel counts stay.
+    const ItemSpec plain = Item("00SWDL01", 0, 5, 100);
+    add(0, one, plain);
+    // Lore > 0 on a line not flagged 1: flag 8. The same item on a flagged
+    // line: flag 1 instead.
+    ItemSpec lore = plain;
+    lore.loreValue = 5;
+    add(0, one, lore);
+    add(0, { ItemLine("00SWDL01", 0, 0, 0, 0, 0, 1) }, lore);
+    add(0, { ItemLine("00SWDL01", 0, 2, 0, 0, 0, 1) }, plain);
+
+    // Three abilities: counts 0..2 all land. One ability: only count 0. No
+    // abilities but stackable: only count 0, through the max-stack arm.
+    ItemSpec threeAbilities = plain;
+    threeAbilities.abilityCount = 3;
+    add(0, { ItemLine("00SWDL01", 0, 0, 1, 2, 3, 0) }, threeAbilities);
+    add(0, { ItemLine("00SWDL01", 0, 1, 0, 1, 0, 0) }, threeAbilities);
+    ItemSpec oneAbility = plain;
+    oneAbility.abilityCount = 1;
+    add(0, { ItemLine("00SWDL01", 0, 0, 1, 2, 3, 0) }, oneAbility);
+    ItemSpec stack = plain;
+    stack.maxStackable = 2;
+    add(0, { ItemLine("00SWDL01", 0, 0, 1, 2, 3, 0) }, stack);
+    ItemSpec stackThree = threeAbilities;
+    stackThree.maxStackable = 2;
+    add(0, { ItemLine("00SWDL01", 0, 0, 0xFFFF, 0xFFFF, 0xFFFF, 0) }, stackThree);
+
+    // Every store value at its edge.
+    add(0, { ItemLine("00SWDL01", 0xFFFF, 0xFFFFFFFF, 0, 1, 0, 0) }, threeAbilities);
+    add(0, { ItemLine("00SWDL01", 1, 1, 0xFFFF, 0, 0, 0) }, threeAbilities);
+    add(0, { ItemLine("00SWDL01", 0, 0, 0, 0, 0, 0xFFFFFFFF) }, threeAbilities);
+
+    // Not found: the index equals the count or is out of range, so the line is
+    // never reached and the destination item keeps every pre-seeded value.
+    add(1, one, plain);
+    add(-1, one, plain);
+    add(-2, one, plain);
+    add(0x7FFFFFFF, one, plain);
+    add(-1, {}, plain);
+    add(0, {}, plain);
+
+    // The middle and the last of three lines.
+    add(1, three, plain);
+    add(2, three, Item("00AMUL01", 0, 5, 100));
+
+    // A line whose item id is empty: the destination's resref is empty too and
+    // its prepared resource keeps lore 0, so the getters agree whether they
+    // test the resref or the resource.
+    add(0, { ItemLine("", 0, 0, 0, 0, 0, 0) }, Item("", 0, 5, 0));
+
+    // The destination's sentinel fields replaced by zeroes, so a field the
+    // function leaves alone would show.
+    GetItemInput zeroed;
+    zeroed.index = 0;
+    zeroed.lines = one;
+    zeroed.res = plain;
+    zeroed.destWear = 0;
+    zeroed.destFlags = 0;
+    zeroed.destUse[0] = 0;
+    zeroed.destUse[1] = 0;
+    zeroed.destUse[2] = 0;
+    run(zeroed);
+}
+
 } // namespace
 
 ORACLE_CASE("store_rules/ctor", StoreConstructor);
 ORACLE_CASE("store_rules/sell_value", SellValue);
 ORACLE_CASE("store_rules/is_item_acceptable", IsItemAcceptable);
+ORACLE_CASE("store_rules/get_item", GetItem);
