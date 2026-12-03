@@ -394,6 +394,18 @@ class Machine:
             retval = dst
         elif action == 'free':
             retval = 0
+        elif action == 'assign_ecx':
+            # thiscall shared-pointer assign/copy-ctor primitive: store the
+            # 4-byte word at stack_args[0] through ECX (`this`), return ECX
+            # (*this).  Both implementations' real bodies (exe operator=
+            # 0x7FCD07 refcount dance, ours copy-ctor) reduce to this store;
+            # give both sides the SAME stub name so the calls compare while
+            # the string internals stay out of the case by construction.
+            val = struct.unpack('<I', uc.mem_read(stack_args[0], 4))[0]
+            ecx = uc.reg_read(UC_X86_REG_ECX)
+            uc.mem_write(ecx, struct.pack('<I', val))
+            self._rec_write(ecx, 4, val)
+            retval = ecx
         elif action == 'write_args':
             # e.g. SetRect(lprc, lprc+1..): store args[1:] as dwords through args[0]
             ptr = stack_args[0]
