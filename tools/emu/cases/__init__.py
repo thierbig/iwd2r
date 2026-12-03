@@ -14,6 +14,20 @@ Contract (see run.py):
           Optional pdb_sizeof: our-side sizeof used to pick the right full
           class record when stale TUs leave duplicates in the PDB (the
           default first-wins pick can disagree with the linked codegen).
+          Optional strings -- the string lane, for members that are the
+          exe's VC6 TString and our x86 std::string (same chars, different
+          shape, so every store that builds one DIFFs on representation):
+          [{'orig': this-offset of the TString m_pData pointer,
+            'ours': this-offset of the std::string}, ...], each offset in
+          its own side's layout (the TString is the 16 bytes around the
+          pointer: m_pData +4, m_nLen +8, m_nRes +0xC of the object; the
+          std::string is 24 bytes).  run_case decodes each member from the
+          side's emulated memory after the run and compares CONTENT; unequal
+          content is a DIFF with a `string <orig>/<ours>: orig=b'..'
+          ours=b'..'` line, and the stores into the string object and its
+          backing heap block are dropped from the write lists before the
+          write-seq / final-state comparison (machine.py, string lane).
+          Name every string member the function assigns; name nothing else.
   build(side, inp, pe, addrs, ctx) -> machine.Machine
           addrs: {'orig': VA, 'ours': VA, **CASE['extra'] resolved}
           ctx:   {'off': {side: {member: offset}}, 'sent': machine.SENT,

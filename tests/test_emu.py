@@ -277,6 +277,18 @@ class CaseContractTests(unittest.TestCase):
                         f"{name}: extra[{key!r}]: ours-side addresses must be "
                         '("map"|"import", name) specs, not build-pinned literals '
                         '(fix 2)')
+            self.assertIsInstance(mod.CASE.get('strings', []), list,
+                                  f"{name}: CASE['strings'] must be a list")
+            for i, s in enumerate(mod.CASE.get('strings', ())):
+                where = f"{name}: CASE['strings'][{i}]"
+                self.assertIsInstance(s, dict, where)
+                self.assertEqual(set(s), {'orig', 'ours'}, f'{where}: keys')
+                for k, v in s.items():
+                    self.assertIsInstance(v, int, f'{where}[{k!r}]: this-offset')
+                    self.assertGreaterEqual(v, 4 if k == 'orig' else 0,
+                                            f'{where}[{k!r}]: this-offset')   # m_pData >= +4
+                self.assertLess(s['orig'] + 12, mod.CASE['this_size'],
+                                f'{where}: the 16-byte TString must lie inside this')
             self.assertTrue(mod.SETS, f'{name}: SETS empty')
             self.assertTrue(callable(mod.build), f'{name}: build')
 
@@ -457,6 +469,123 @@ class UnicornGatedTests(unittest.TestCase):
         rc, out = self.run_patched('5295d0', tmp)
         self.assertEqual(rc, 1, out)
         self.assertIn('call diff', out)
+
+    # ---- string lane (CASE['strings']) -----------------------------------
+    # Two hand-assembled thiscall "ctors" stand in for the two builds.  Each
+    # stores `text` into a string member in its own representation, then a
+    # plain DWORD member at this+0x40, and returns this:
+    #   orig  the exe's 16-byte TString at this+0x10: operator new[] (stubbed
+    #         with the bump allocator, as the cases do) yields the block, the
+    #         chars go behind its one refcount byte (0x44BE4B `lea eax,[esi+2]`
+    #         = new char[nRes + 2]) and m_pData / m_nLen / m_nRes name it
+    #         (0x5734C5 `mov edi,[ebx+4]`)
+    #   ours  the 24-byte std::string at this+0x20, chars inline (_Myres 15),
+    #         or on the heap behind ptr with _Myres 15 (the 0x573460 shape: a
+    #         string first assigned into zeroed memory) or 31 (a long literal)
+
+    STR_ORIG, STR_OURS, STR_FIELD = 0x14, 0x20, 0x40
+    STR_LANE = [{'orig': STR_ORIG, 'ours': STR_OURS}]
+    _pe = None
+
+    def pe(self):
+        import machine
+        if not self.ORIG.exists():
+            self.skipTest('original exe not present')
+        if UnicornGatedTests._pe is None:
+            UnicornGatedTests._pe = machine.PeImage(self.ORIG)
+        return UnicornGatedTests._pe
+
+    def string_ctor(self, side, text, field, shape='inline', nul=True):
+        import struct
+        import machine
+        STR_ORIG, STR_OURS, STR_FIELD = self.STR_ORIG, self.STR_OURS, self.STR_FIELD
+        entry, new = machine.STUB_PAGE + 0x800, machine.STUB_PAGE
+        m = machine.Machine(side, self.pe(), entry, 'thiscall', machine.BLK_LO, 0x80, [])
+        mov_dword = lambda d, v: bytes([0xC7, 0x41, d]) + struct.pack('<I', v)   # [ecx+d8]
+        eax_dword = lambda d, v: bytes([0xC7, 0x40, d]) + struct.pack('<I', v)    # [eax+d8]
+        eax_byte = lambda d, v: bytes([0xC6, 0x40, d, v])
+        le32 = lambda b: int.from_bytes(b, 'little')
+        raw = text + (b'\0' if nul else b'')
+        code = bytearray()
+        if side == 'orig':
+            if not nul:                       # no NUL anywhere near: the scan must give up
+                m.uc.mem_write(machine.HEAP_LO, b'\x7f' * 0x3000)
+            m.add_stub({'name': 'operator new[]', 'kind': 'code', 'addr': new, 'conv': 'cdecl',
+                        'nargs': 1, 'pop': 0, 'action': 'bump_new', 'inline_ok': True})
+            code += b'\x68' + struct.pack('<I', 33)                     # push nRes + 2
+            code += b'\xe8' + struct.pack('<i', new - (entry + len(code) + 5))
+            code += b'\x83\xc4\x04\x40'                                # add esp,4; inc eax
+            code += bytes([0x89, 0x41, STR_ORIG])                      # mov [ecx+14h], eax
+            code += mov_dword(STR_ORIG + 4, len(text)) + mov_dword(STR_ORIG + 8, 31)
+            whole = len(raw) - len(raw) % 4
+            for i in range(0, whole, 4):                               # rep movsd
+                code += eax_dword(i, le32(raw[i:i + 4]))
+            for i in range(whole, len(raw)):                           # rep movsb tail
+                code += eax_byte(i, raw[i])
+        else:
+            res = 31 if shape == 'heap31' else 15
+            if shape != 'inline':
+                m._bump(res + 1)                                       # operator new(res + 1)
+            chars = machine.HEAP_LO + 0x1000 if shape != 'inline' else machine.BLK_LO + STR_OURS
+            code += b'\xb8' + struct.pack('<I', chars)                 # mov eax, chars
+            for i in range(0, len(raw), 4):                            # memcpy / inline fill
+                code += eax_dword(i, le32(raw[i:i + 4].ljust(4, b'\0')))
+            if shape != 'inline':
+                code += bytes([0x89, 0x41, STR_OURS])                  # mov [ecx+20h], eax
+            code += mov_dword(STR_OURS + 16, len(text)) + mov_dword(STR_OURS + 20, res)
+        code += mov_dword(STR_FIELD, field) + b'\x8b\xc1\xc3'         # mov eax,ecx; ret
+        m.uc.mem_write(entry, bytes(code))
+        return m
+
+    def run_string_lane(self, text_o=b'IStormX', text_u=b'IStormX', field_o=5, field_u=5,
+                        shape='inline', nul=True, lane=True):
+        import machine
+
+        def build(side, _inp, _pe):
+            if side == 'orig':
+                return self.string_ctor(side, text_o, field_o, nul=nul)
+            return self.string_ctor(side, text_u, field_u, shape)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            verdict = machine.run_case('string-lane', build, None, self.pe(), self.pe(),
+                                       returns='ptr', strings=self.STR_LANE if lane else None)
+        return verdict, buf.getvalue()
+
+    def test_string_lane_equal_content_is_equal(self):
+        """Same chars, different shape: EQUAL for every representation ours
+        can hold -- inline, and on the heap behind ptr with _Myres 15 or 31
+        (the bump_new zeroing of the TString block is logged in whole dwords
+        past the block's end, and must drop with it).  Without the lane the
+        very same runs are DIFF, so the lane is what reconciles them."""
+        for shape, text in (('inline', b'IStormX'), ('heap15', b'IStormX'),
+                            ('heap31', b'ARE_M04_' + b'x' * 12)):
+            with self.subTest(shape=shape):
+                verdict, out = self.run_string_lane(text_o=text, text_u=text, shape=shape)
+                self.assertEqual(verdict, 'EQUAL', out)
+                self.assertIn('(kept 1/1)', out)               # only the plain field is left
+                bare, _ = self.run_string_lane(text_o=text, text_u=text, shape=shape, lane=False)
+                self.assertEqual(bare, 'DIFF')
+
+    def test_string_lane_content_differs_is_diff(self):
+        """Different chars: DIFF, and the line names the lane and both
+        contents.  A TString with no NUL within the bound cannot be decoded
+        and is a DIFF too (orig=None), never a crash."""
+        verdict, out = self.run_string_lane(text_u=b'IStormY')
+        self.assertEqual(verdict, 'DIFF', out)
+        self.assertIn("string 0x14/0x20: orig=b'IStormX' ours=b'IStormY'", out)
+        verdict, out = self.run_string_lane(text_o=b'A' * 32, text_u=b'A' * 32,
+                                            shape='heap31', nul=False)
+        self.assertEqual(verdict, 'DIFF', out)
+        self.assertIn("string 0x14/0x20: orig=None ours=b'" + 'A' * 32 + "'", out)
+
+    def test_string_lane_other_field_still_differs(self):
+        """The lane is not a mask: equal strings and a plain member that
+        differs is still a DIFF, on the write-seq and final-state components."""
+        verdict, out = self.run_string_lane(field_u=6)
+        self.assertEqual(verdict, 'DIFF', out)
+        self.assertIn('write-seq diff', out)
+        self.assertIn('final-state diff', out)
+        self.assertNotIn('string 0x14/0x20', out)
 
 
 if __name__ == '__main__':

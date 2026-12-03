@@ -289,7 +289,8 @@ def main(argv=None):
                                                field_map=ctx['field_map'],
                                                norm_vptr=case.get('vptr_norm', False),
                                                vptr_keep=ctx['vptr_keep'],
-                                               returns=case['returns'])
+                                               returns=case['returns'],
+                                               strings=case.get('strings'))
             except Exception as e:
                 verdict, detail = 'ERROR', f'{type(e).__name__}: {e}'
             if verdict == 'ERROR' and not detail:

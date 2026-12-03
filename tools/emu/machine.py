@@ -493,8 +493,96 @@ def state_diff(sa, sb):
     return diffs
 
 
+# ---------------------------------------------------------------- string lane
+
+# The exe's VC6 TString and our MSVC2022 std::string hold the same chars in
+# different shapes, so a ctor that assigns a literal DIFFs on representation
+# alone (0x573460: ptr 0x11001001 / capacity 31 against ptr 0x11001000 /
+# _Myres 15, the same "ISto" first dword in both blocks).  A case names such
+# members in CASE['strings']; the lane compares their CONTENT first, then
+# takes the writes that only build the representation out of the write lists
+# before anything else is compared.
+#
+# TString (src/TString.h) is a 16-byte object: head dword +0, char pointer
+# m_pData +4, length m_nLen +8, capacity m_nRes +0xC.  The exe names it by
+# the pointer -- 0x5734A7 `lea ebx,[ebp+0x4E2]`, 0x5734C5 `mov edi,[ebx+4]`
+# -- so CASE['strings'] carries the m_pData offset and the lane covers the
+# whole object around it (the ctor stores m_nLen and m_nRes as well, and
+# PrepareAssign zero-stores all three).
+# The chars sit in one heap block whose header size comes from ONE read of
+# the exe's allocation, TString::Grow 0x44BE10: 0x44BE4B `lea eax,[esi+2]`
+# (esi = the new capacity | 0x1F, 31 for a short literal) then 0x44BE5C
+# `call 0x7FC95B` operator new[] -- `new char[nRes + 2]`: one refcount byte
+# ahead of the chars, the NUL behind them.  A data pointer p is backed by
+# [p - 1, p + nRes + 1).
+#
+# x86 std::string is 24 bytes: union {char buf[16]; char* ptr} +0, _Mysize
+# +16, _Myres +20; the chars sit in buf while _Myres < 16, behind ptr once
+# they outgrow it.
+TSTRING_HDR = 1              # refcount byte ahead of a TString's chars
+STRING_MAX = 4096            # bound of the NUL scan
+
+
+def _u32(m, addr):
+    return struct.unpack('<I', m.uc.mem_read(addr, 4))[0]
+
+
+def _cstring(m, ptr):
+    """Bytes up to the NUL at ptr (bounded); None when unreadable or unterminated."""
+    out = bytearray()
+    while len(out) < STRING_MAX:
+        n = min(64, STRING_MAX - len(out))
+        try:
+            chunk = bytes(m.uc.mem_read(ptr + len(out), n))
+        except UcError:
+            return None
+        i = chunk.find(b'\0')
+        if i >= 0:
+            return bytes(out + chunk[:i])
+        out += chunk
+    return None
+
+
+def _read_tstring(m, off):
+    """(chars, backing-block range | None) of the TString whose m_pData is at this+off."""
+    ptr, res = _u32(m, m.this_addr + off), _u32(m, m.this_addr + off + 8)
+    if not ptr and not res:
+        return b'', None          # zeroed object: nothing was ever assigned into it
+    text = _cstring(m, ptr)
+    if text is None:
+        return None, None
+    block = None
+    if HEAP_LO <= ptr < HEAP_LO + HEAP_SZ:
+        cap = res if res < HEAP_SZ else len(text)       # capacity clamps the block
+        block = (ptr - TSTRING_HDR - HEAP_LO, ptr + cap + 1 - HEAP_LO)   # heap offsets
+    return text, block
+
+
+def _read_std_string(m, off):
+    """(chars, backing-block range | None) of the std::string at this+off."""
+    base = m.this_addr + off
+    ptr, size, res = _u32(m, base), _u32(m, base + 16), _u32(m, base + 20)
+    if size > 1 << 24:              # no engine string runs to 16 MiB: a wrong offset
+        return None, None           # must not become a multi-gigabyte mem_read
+    # _Myres < 16 is the inline rule, but a +0 word that names the scratch
+    # heap is a heap block whatever _Myres says: measured on 0x573460, our
+    # assign helper 0x4137FA stores _Mysize/_Myres = 15 for a 7-char literal
+    # and still allocates new(0x10) and memcpys the chars into it (the base
+    # ctor is stubbed there, so the string was never default-constructed and
+    # grew from a zeroed capacity 0).
+    heap_backed = res >= 16 or HEAP_LO <= ptr < HEAP_LO + HEAP_SZ
+    try:
+        text = bytes(m.uc.mem_read(ptr if heap_backed else base, size))
+    except UcError:
+        return None, None
+    if not heap_backed:
+        return text, None
+    res = res if res < HEAP_SZ else size                # capacity clamps the block
+    return text, (ptr - HEAP_LO, ptr + res + 1 - HEAP_LO)                # heap offsets
+
+
 def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_map=None,
-             norm_vptr=False, vptr_keep=None, returns=None):
+             norm_vptr=False, vptr_keep=None, returns=None, strings=None):
     """field_map: {orig this-offset: ours this-offset} — reconcile known class-layout
     divergence between the VC6 original and our MSVC rebuild before comparing.
     norm_vptr: constructors of virtual classes store their own image's vtable
@@ -515,7 +603,24 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     returns leave garbage in the upper bytes); 'ptr' compares through the same
     region normalization the writes use, so equal heap/this-relative pointers
     are equal.  Each case takes its spec from the original's disassembly and
-    our header's signature and cites both in its docstring."""
+    our header's signature and cites both in its docstring.
+    strings — the string lane: [{'orig': this-offset of the TString m_pData
+    pointer, 'ours': this-offset of the std::string}, ...] (CASE['strings']).
+    Each named member is decoded from its side's emulated memory after the
+    run and compared by CONTENT; unequal content is a DIFF whatever else
+    matches (one `string <orig>/<ours>: orig=b'..' ours=b'..'` line each).
+    The writes that only build the representation -- the string object in
+    `this` (the exe's 16-byte TString around m_pData, our 24-byte
+    std::string) and the writes into its backing heap block -- leave the
+    write lists before the write-seq / final-state comparison, raw offsets,
+    ahead of field_map.  Everything else is compared as before: a non-string
+    field that differs is still a DIFF."""
+    for s in strings or ():
+        if (not isinstance(s, dict) or set(s) != {'orig', 'ours'}
+                or not all(isinstance(v, int) for v in s.values())):
+            raise ValueError("run_case: strings entries must be {'orig': int, 'ours': int} "
+                             '(this-offsets of the TString m_pData pointer and of the '
+                             f'std::string), got {s!r}')
     print(f'--- {name} ---')
     mo, mu = build('orig', inp, pe_o), build('ours', inp, pe_u)
     mo.start()
@@ -559,10 +664,44 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     inline_notes = sorted({c[0] for c in mo.calls + mu.calls if c[3]})
     calls_eq = co_f == cu_f
 
+    # string lane: content first, then the writes that only build the
+    # representation leave the lists (raw this-offsets, before field_map)
+    def brief(text):
+        r = repr(text)
+        return r if len(r) <= 60 else r[:57] + '...'
+    str_all, str_bad, str_lanes = [], [], {'orig': ([], []), 'ours': ([], [])}
+    for s in strings or ():
+        co_s, bo = _read_tstring(mo, s['orig'])
+        cu_s, bu = _read_std_string(mu, s['ours'])
+        line = (f"string {s['orig']:#x}/{s['ours']:#x}: orig={brief(co_s)} "
+                f"ours={brief(cu_s)}")
+        str_all.append(line)
+        if co_s != cu_s:
+            str_bad.append(line)
+        if co_s is not None:
+            str_lanes['orig'][0].append((s['orig'] - 4, s['orig'] + 12))   # the 16-byte object
+            if bo:
+                str_lanes['orig'][1].append(bo)
+        if cu_s is not None:
+            str_lanes['ours'][0].append((s['ours'], s['ours'] + 24))
+            if bu:
+                str_lanes['ours'][1].append(bu)
+
     def keep(w):
         return True if strict else w[0] not in ('stack', 'tib')
-    wo = [w for w in mo.writes if keep(w)]
-    wu = [w for w in mu.writes if keep(w)]
+
+    def drop_strings(m, w):
+        """string lane: the named strings were already compared by content."""
+        objs, blocks = str_lanes[m.side]
+        r, o, s, _v = w
+        if r == 'this' and any(lo <= o and o + s <= hi for lo, hi in objs):
+            return False
+        # overlap, not containment: the bump_new stub zeroes its block in whole
+        # dwords and the log over-records up to 3 bytes past the block's end
+        return not (r == 'heap' and any(o < hi and lo < o + s for lo, hi in blocks))
+
+    wo = [w for w in mo.writes if keep(w) and drop_strings(mo, w)]
+    wu = [w for w in mu.writes if keep(w) and drop_strings(mu, w)]
     if norm_vptr:
         def zap(m, w):
             r, o, s, v = w
@@ -584,10 +723,15 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
         verdict = 'EQUAL(layout)' if seq_eq else 'EQUAL(state,layout)'
     else:
         verdict = ('EQUAL' if seq_eq else 'EQUAL(state)') if (not sd and calls_eq and ret_eq) else 'DIFF'
+    if str_bad:
+        verdict = 'DIFF'
 
     print(f'  verdict: {verdict}   writes orig={len(mo.writes)} ours={len(mu.writes)} '
           f'(kept {len(wo)}/{len(wu)}{" strict" if strict else ""})   '
           f'calls {len(co_f)}/{len(cu_f)}   icount {mo.icount}/{mu.icount}')
+    for line in str_all:                    # unequal content always, the rest when verbose
+        if line in str_bad or verbose:
+            print(f'  {line}')
     if not ret_eq:
         print(f'  ret orig={ro} ours={ru} (ptr)' if returns == 'ptr'
               else f'  ret orig=0x{ro:08x} ours=0x{ru:08x} ({returns})')
