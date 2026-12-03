@@ -94,7 +94,7 @@ public:
 
     void TargetEnemy(CGameAIBase* pCaster);
     void TargetFriend(CGameAIBase* pCaster);
-    void SetTravelAnimation(const CResRef& resRef);
+    void SetTravelAnimation(CResRef resRef);
 
     /* 02AE */ WORD m_nRadius;
     /* 02B2 */ WORD m_nSecondaryType;

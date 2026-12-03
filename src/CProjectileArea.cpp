@@ -506,8 +506,11 @@ CProjectileArea84F580::CProjectileArea84F580()
     m_nRadius = 200;
 }
 
-// 0x572080
-void CProjectileArea::SetTravelAnimation(const CResRef& resRef)
+// 0x572080 -- the exe takes the CResRef BY VALUE: all five callers push the
+// temp's 8 content bytes (0x571EEC/0x57217C/0x57464C/0x576A09/0x5775F6, each
+// `mov 0x4(%eax),%ecx; mov (%eax),%edx; push %ecx; push %edx`), and the callee
+// reads them at [esp+4]/[esp+8].
+void CProjectileArea::SetTravelAnimation(CResRef resRef)
 {
     if (m_animation != NULL) {
         delete m_animation;
