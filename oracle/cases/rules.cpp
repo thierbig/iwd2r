@@ -811,10 +811,517 @@ void DStatsCtorZeroesDecrementing(CaseContext& ctx)
     }
 }
 
+// ---------------------------------------------------------------------------
+// rules/dstats_operator_assign, rules/dstats_bonus_init and
+// rules/dstats_sum_sorcerer_wizard_levels share the fixture the ctor case
+// above uses: the original's object is a full-size block (0xE58) from its
+// operator new, constructed by its ctor (0x443B30), which is what makes the
+// empty container sentinels the calls reach valid and installs the +0x188
+// vtable. Ours is a real CDerivedStats whose ctor runs our BonusInit. The
+// compared members are set by raw offset on the original and by name on ours;
+// +0x188 (the vtable: ours points into our engine's table) and the container
+// internals are never compared.
+
+// CDerivedStats::operator= (0x445330): __thiscall, `ret 4` at 0x445E33; ecx
+// is the destination, the source is the one stack argument.
+using DStatsAssignFn = void(__fastcall*)(void* self, void* edx, const void* src);
+constexpr uintptr_t kDStatsAssign = 0x445330;
+// CDerivedStats::BonusInit (0x445E40): __thiscall, no arguments (plain `ret`
+// at 0x446492).
+using DStatsBonusInitFn = void(__fastcall*)(void* self, void* edx);
+constexpr uintptr_t kDStatsBonusInit = 0x445E40;
+// CDerivedStats::SumSorcererWizardLevels (0x4478C0): __thiscall, no
+// arguments. The exe sums into a 32-bit eax, but its only caller (0x571A60)
+// reads al (`movzx di, al`), so BYTE is the honest return width here; a dword
+// comparison would report a false mismatch for sums past 255.
+using DStatsSumLevelsFn = uint8_t(__fastcall*)(const void* self, void* edx);
+constexpr uintptr_t kDStatsSumLevels = 0x4478C0;
+
+// CDerivedStats::m_classMask (+0x42) and the two 10-entry Value8 arrays
+// (+0x328 and +0x378, ending at +0x3C8: kDecrementingBegin/kDecrementingEnd).
+constexpr size_t kClassMaskOffset = 0x42;
+constexpr size_t kValue8EntryCount = 10;
+constexpr size_t kValue8ArrayBytes = kValue8EntryCount * 8;
+
+uint32_t RawValue(const uint8_t* block, size_t offset, int size)
+{
+    uint32_t value = 0;
+    std::memcpy(&value, block + offset, size);
+    return value;
+}
+
+void StoreRawValue(uint8_t* block, size_t offset, int size, uint32_t value)
+{
+    std::memcpy(block + offset, &value, size);
+}
+
+// One round's values for the members the cases set by offset on the original
+// and by name on ours: the kLimitFields scalars, the class mask, the eleven
+// class-level bytes and the twenty Value8 entries (two dwords each).
+struct StatsValues {
+    uint32_t limit[kLimitFieldCount] = {};
+    uint32_t classMask = 0;
+    uint8_t levels[CAIOBJECT_CLASS_MAX] = {};
+    uint32_t value8[2][kValue8EntryCount][2] = {};
+};
+
+void SetOriginalStats(uint8_t* block, const StatsValues& values)
+{
+    for (size_t i = 0; i < kLimitFieldCount; ++i) {
+        StoreRawValue(block, kLimitFields[i].offset, kLimitFields[i].size, values.limit[i]);
+    }
+    StoreRawValue(block, kClassMaskOffset, 4, values.classMask);
+    std::memcpy(block + kClassLevelsOffset, values.levels, CAIOBJECT_CLASS_MAX);
+    for (size_t array = 0; array < 2; ++array) {
+        for (size_t entry = 0; entry < kValue8EntryCount; ++entry) {
+            const size_t at = kDecrementingBegin + array * kValue8ArrayBytes + entry * 8;
+            StoreRawValue(block, at, 4, values.value8[array][entry][0]);
+            StoreRawValue(block, at + 4, 4, values.value8[array][entry][1]);
+        }
+    }
+}
+
+CDerivedStatsValue8& OurValue8(CDerivedStats& stats, size_t array, size_t entry)
+{
+    return array == 0 ? stats.field_328[entry] : stats.field_378[entry];
+}
+
+void SetOursStats(CDerivedStats& stats, const StatsValues& values)
+{
+    for (size_t i = 0; i < kLimitFieldCount; ++i) {
+        OurLimitField(stats, i, [&](auto& field) {
+            std::memcpy(&field, &values.limit[i], sizeof(field));
+        });
+    }
+    stats.m_classMask = values.classMask;
+    std::memcpy(stats.m_nClassLevels, values.levels, CAIOBJECT_CLASS_MAX);
+    for (size_t array = 0; array < 2; ++array) {
+        for (size_t entry = 0; entry < kValue8EntryCount; ++entry) {
+            CDerivedStatsValue8& value8 = OurValue8(stats, array, entry);
+            value8.field_0 = values.value8[array][entry][0];
+            value8.field_4 = values.value8[array][entry][1];
+        }
+    }
+}
+
+StatsValues ReadOriginalStats(const uint8_t* block)
+{
+    StatsValues values;
+    for (size_t i = 0; i < kLimitFieldCount; ++i) {
+        values.limit[i] = RawValue(block, kLimitFields[i].offset, kLimitFields[i].size);
+    }
+    values.classMask = RawValue(block, kClassMaskOffset, 4);
+    std::memcpy(values.levels, block + kClassLevelsOffset, CAIOBJECT_CLASS_MAX);
+    for (size_t array = 0; array < 2; ++array) {
+        for (size_t entry = 0; entry < kValue8EntryCount; ++entry) {
+            const size_t at = kDecrementingBegin + array * kValue8ArrayBytes + entry * 8;
+            values.value8[array][entry][0] = RawValue(block, at, 4);
+            values.value8[array][entry][1] = RawValue(block, at + 4, 4);
+        }
+    }
+    return values;
+}
+
+StatsValues ReadOursStats(CDerivedStats& stats)
+{
+    StatsValues values;
+    for (size_t i = 0; i < kLimitFieldCount; ++i) {
+        OurLimitField(stats, i, [&](auto& field) {
+            std::memcpy(&values.limit[i], &field, sizeof(field));
+        });
+    }
+    values.classMask = stats.m_classMask;
+    std::memcpy(values.levels, stats.m_nClassLevels, CAIOBJECT_CLASS_MAX);
+    for (size_t array = 0; array < 2; ++array) {
+        for (size_t entry = 0; entry < kValue8EntryCount; ++entry) {
+            const CDerivedStatsValue8& value8 = OurValue8(stats, array, entry);
+            values.value8[array][entry][0] = value8.field_0;
+            values.value8[array][entry][1] = value8.field_4;
+        }
+    }
+    return values;
+}
+
+// Compares the members the cases poison: kLimitFields by name, the class mask,
+// the eleven level bytes and the twenty Value8 entries.
+bool CompareStats(CaseContext& ctx, const StatsValues& original, const StatsValues& ours)
+{
+    for (size_t i = 0; i < kLimitFieldCount; ++i) {
+        const std::string label = std::string(kLimitFields[i].name) + " = ";
+        if (!oracle::Compare(ctx, label + std::to_string(original.limit[i]), label + std::to_string(ours.limit[i]))) {
+            return false;
+        }
+    }
+    if (!oracle::Compare(ctx, "classMask = " + std::to_string(original.classMask),
+            "classMask = " + std::to_string(ours.classMask))) {
+        return false;
+    }
+    for (size_t i = 0; i < CAIOBJECT_CLASS_MAX; ++i) {
+        const std::string label = "m_nClassLevels[" + std::to_string(i) + "] = ";
+        if (!oracle::Compare(ctx, label + std::to_string(original.levels[i]), label + std::to_string(ours.levels[i]))) {
+            return false;
+        }
+    }
+    for (size_t array = 0; array < 2; ++array) {
+        for (size_t entry = 0; entry < kValue8EntryCount; ++entry) {
+            for (size_t dword = 0; dword < 2; ++dword) {
+                const std::string label = std::string("field_") + (array == 0 ? "328" : "378")
+                    + "[" + std::to_string(entry) + "].field_" + (dword == 0 ? "0" : "4") + " = ";
+                if (!oracle::Compare(ctx, label + std::to_string(original.value8[array][entry][dword]),
+                        label + std::to_string(ours.value8[array][entry][dword]))) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+// A nonzero edge value for a field of `size` bytes: LimitValue's clamps and
+// sign boundaries, but never 0, so it cannot pass for a cleared field.
+uint32_t NonZeroLimitValue(std::mt19937& rng, int size)
+{
+    uint32_t value = LimitValue(rng, size);
+    if (value == 0) {
+        value = size == 1 ? 0x5A : (size == 2 ? 0x5A5A : 0x5A5A5A5A);
+    }
+    return value;
+}
+
+// Every kLimitFields member, the class mask, the eleven level bytes and every
+// dword of the twenty Value8 entries, poisoned with a nonzero value.
+void FillDirtyStats(std::mt19937& rng, StatsValues& values)
+{
+    for (size_t i = 0; i < kLimitFieldCount; ++i) {
+        values.limit[i] = NonZeroLimitValue(rng, kLimitFields[i].size);
+    }
+    static const uint32_t kClassMasks[] = { 0, 1, 0x200, 0x400, 0x600, 0x7FF, 0x800, 0x1000, 0xFFFFFFFE, 0xFFFFFFFF };
+    values.classMask = kClassMasks[rng() % (sizeof(kClassMasks) / sizeof(kClassMasks[0]))];
+    for (size_t i = 0; i < CAIOBJECT_CLASS_MAX; ++i) {
+        values.levels[i] = static_cast<uint8_t>(1 + rng() % 0xFF);
+    }
+    for (size_t array = 0; array < 2; ++array) {
+        for (size_t entry = 0; entry < kValue8EntryCount; ++entry) {
+            values.value8[array][entry][0] = rng() | 1;
+            values.value8[array][entry][1] = rng() | 1;
+        }
+    }
+}
+
+// The operator='s source: FillDirtyStats plus a distinctive tenth entry in
+// each Value8 array. The original's copy (0x4E7070) writes nine entries only,
+// so a destination whose entry 9 stays 0 proves the tenth is not copied.
+void FillSourceStats(std::mt19937& rng, StatsValues& values)
+{
+    FillDirtyStats(rng, values);
+    for (size_t array = 0; array < 2; ++array) {
+        values.value8[array][kValue8EntryCount - 1][0] = 0xDEADBEEF;
+        values.value8[array][kValue8EntryCount - 1][1] = 0xFEEDFACE;
+    }
+}
+
+// The operator='s destination: dirty everywhere except entry 9 of each Value8
+// array, which stays 0 so a tenth-entry copy would show.
+void FillDestinationStats(std::mt19937& rng, StatsValues& values)
+{
+    FillDirtyStats(rng, values);
+    for (size_t array = 0; array < 2; ++array) {
+        values.value8[array][kValue8EntryCount - 1][0] = 0;
+        values.value8[array][kValue8EntryCount - 1][1] = 0;
+    }
+}
+
+// The input line for a round: every value the case set, so the report's seed
+// plus the round reproduces it.
+std::string DescribeStats(const StatsValues& values)
+{
+    std::string text;
+    for (size_t i = 0; i < kLimitFieldCount; ++i) {
+        text += std::string(" ") + kLimitFields[i].name + "=" + std::to_string(values.limit[i]);
+    }
+    text += " classMask=" + std::to_string(values.classMask);
+    text += " levels=";
+    for (size_t i = 0; i < CAIOBJECT_CLASS_MAX; ++i) {
+        text += (i ? "," : "") + std::to_string(values.levels[i]);
+    }
+    text += " value8=";
+    for (size_t array = 0; array < 2; ++array) {
+        for (size_t entry = 0; entry < kValue8EntryCount; ++entry) {
+            for (size_t dword = 0; dword < 2; ++dword) {
+                char hex[16];
+                std::snprintf(hex, sizeof(hex), "%08X", values.value8[array][entry][dword]);
+                text += (array == 0 && entry == 0 && dword == 0) ? "" : ",";
+                text += hex;
+            }
+        }
+    }
+    return text;
+}
+
+// CDerivedStats::operator= (0x445330) against ours. Both operands are built
+// by the original's ctor so their containers hold valid empty sentinels; the
+// source's compared members and both Value8 arrays are then poisoned, the
+// destination's dirtied, and the copy's result compared. Edges: an all-zero
+// source overwriting a dirty destination, the class-mask/level-byte sweep,
+// seeded LimitValue edges, a poisoned tenth Value8 entry in the source (the
+// copy writes nine) and dst = dst self-assignment. The container-copy half
+// (0x4E7680/0x4E7720) only ever runs on empty containers: the original's
+// list nodes cannot be hand-built, which is stated in the evidence.
+void DStatsOperatorAssign(CaseContext& ctx)
+{
+    uint8_t* source = nullptr;
+    uint8_t* destination = nullptr;
+    ctx.SetInputs("constructing both operands with the original's CDerivedStats constructor (0x443B30)");
+    ctx.CallOriginal([&] {
+        source = OriginalBlock(kDStatsFullSize);
+        reinterpret_cast<DStatsCtorFn>(kDStatsCtor)(source, nullptr);
+        destination = OriginalBlock(kDStatsFullSize);
+        reinterpret_cast<DStatsCtorFn>(kDStatsCtor)(destination, nullptr);
+    });
+    // The fixture is only honest if the ctor ran: it installs the spell-level
+    // list vtable at +0x188 (the check the pending ctor case makes).
+    uintptr_t vtable = 0;
+    std::memcpy(&vtable, source + 0x188, sizeof(vtable));
+    ctx.SetInputs("checking the original's constructor installed the +0x188 vtable");
+    if (!oracle::Compare(ctx, static_cast<uintptr_t>(kDStatsSpellLevelVtable), vtable)) {
+        return;
+    }
+
+    CDerivedStats ourSource;
+    CDerivedStats ourDestination;
+    std::mt19937 rng(static_cast<uint32_t>(ctx.seed ^ 0x445330u));
+
+    auto check = [&](const StatsValues& sourceValues, const StatsValues& destinationValues,
+                     const std::string& inputs) {
+        ctx.SetInputs(inputs + " src:" + DescribeStats(sourceValues));
+        StatsValues original;
+        ctx.CallOriginal([&] {
+            SetOriginalStats(source, sourceValues);
+            SetOriginalStats(destination, destinationValues);
+            reinterpret_cast<DStatsAssignFn>(kDStatsAssign)(destination, nullptr, source);
+            original = ReadOriginalStats(destination);
+        });
+        SetOursStats(ourSource, sourceValues);
+        SetOursStats(ourDestination, destinationValues);
+        ourDestination = ourSource;
+        const StatsValues ours = ReadOursStats(ourDestination);
+        ctx.CountInputs(1);
+        CompareStats(ctx, original, ours);
+    };
+
+    // The ctor-state (all-zero) source overwriting a dirty destination.
+    StatsValues zeros;
+    StatsValues dirty;
+    FillDestinationStats(rng, dirty);
+    check(zeros, dirty, "ctor-state source onto a dirty destination;");
+
+    // The class mask and the eleven level bytes, over the bits the copy must
+    // keep intact.
+    for (const uint32_t mask : { 0u, 0x200u, 0x400u, 0x600u, 0x800u, 0x1000u, 0xFFFFFFFFu }) {
+        StatsValues sourceValues;
+        StatsValues destinationValues;
+        FillSourceStats(rng, sourceValues);
+        FillDestinationStats(rng, destinationValues);
+        sourceValues.classMask = mask;
+        for (size_t i = 0; i < CAIOBJECT_CLASS_MAX; ++i) {
+            sourceValues.levels[i] = static_cast<uint8_t>(mask == 0 ? 0xFF : 0x11 + i);
+        }
+        check(sourceValues, destinationValues, "class mask " + std::to_string(mask) + ";");
+    }
+
+    // Seeded rounds of the LimitValue edges and random bits, with the tenth
+    // entry of each Value8 array poisoned in the source only.
+    const int rounds = ctx.iterations < 200 ? 200 : ctx.iterations;
+    for (int round = 0; round < rounds; ++round) {
+        StatsValues sourceValues;
+        StatsValues destinationValues;
+        FillSourceStats(rng, sourceValues);
+        FillDestinationStats(rng, destinationValues);
+        check(sourceValues, destinationValues, "round " + std::to_string(round) + ";");
+    }
+
+    // dst = dst: self-assignment leaves the object as it was.
+    {
+        StatsValues dirtyValues;
+        FillDestinationStats(rng, dirtyValues);
+        ctx.SetInputs("self-assignment dst = dst, dst:" + DescribeStats(dirtyValues));
+        StatsValues original;
+        ctx.CallOriginal([&] {
+            SetOriginalStats(destination, dirtyValues);
+            reinterpret_cast<DStatsAssignFn>(kDStatsAssign)(destination, nullptr, destination);
+            original = ReadOriginalStats(destination);
+        });
+        SetOursStats(ourDestination, dirtyValues);
+        ourDestination = ourDestination;
+        const StatsValues ours = ReadOursStats(ourDestination);
+        ctx.CountInputs(1);
+        CompareStats(ctx, original, ours);
+    }
+}
+
+// CDerivedStats::BonusInit (0x445E40) against ours: the field-reset half. The
+// original object is ctor-built so the empty containers the ~30 clears
+// dereference are valid; every compared member and all twenty Value8 entries
+// are poisoned, BonusInit is called (twice on every third round, for
+// idempotence), and the cleared values compared. Container contents beyond
+// empty are not observable here: the original's nodes cannot be hand-built, so
+// the deleting ClearAll vs our RemoveAll on the six +0x4AC..+0x538 lists stays
+// a stated limit of the evidence.
+void DStatsBonusInit(CaseContext& ctx)
+{
+    uint8_t* block = nullptr;
+    ctx.SetInputs("constructing the original's CDerivedStats (0x443B30)");
+    ctx.CallOriginal([&] {
+        block = OriginalBlock(kDStatsFullSize);
+        reinterpret_cast<DStatsCtorFn>(kDStatsCtor)(block, nullptr);
+    });
+    uintptr_t vtable = 0;
+    std::memcpy(&vtable, block + 0x188, sizeof(vtable));
+    ctx.SetInputs("checking the original's constructor installed the +0x188 vtable");
+    if (!oracle::Compare(ctx, static_cast<uintptr_t>(kDStatsSpellLevelVtable), vtable)) {
+        return;
+    }
+
+    CDerivedStats ours;
+    std::mt19937 rng(static_cast<uint32_t>(ctx.seed ^ 0x445E40u));
+
+    auto check = [&](const StatsValues& values, int calls, const std::string& inputs) {
+        ctx.SetInputs(inputs + DescribeStats(values));
+        StatsValues original;
+        ctx.CallOriginal([&] {
+            SetOriginalStats(block, values);
+            for (int call = 0; call < calls; ++call) {
+                reinterpret_cast<DStatsBonusInitFn>(kDStatsBonusInit)(block, nullptr);
+            }
+            original = ReadOriginalStats(block);
+        });
+        SetOursStats(ours, values);
+        for (int call = 0; call < calls; ++call) {
+            ours.BonusInit();
+        }
+        const StatsValues oursValues = ReadOursStats(ours);
+        ctx.CountInputs(1);
+        CompareStats(ctx, original, oursValues);
+    };
+
+    // A freshly constructed pair: everything compared is already 0, so this
+    // is the no-op guard.
+    check(StatsValues {}, 1, "ctor-fresh pair;");
+
+    // Every compared member poisoned with a nonzero edge, plus every dword of
+    // both Value8 arrays (80 distinct nonzero bytes).
+    const int rounds = ctx.iterations < 200 ? 200 : ctx.iterations;
+    for (int round = 0; round < rounds; ++round) {
+        StatsValues values;
+        FillDirtyStats(rng, values);
+        check(values, round % 3 == 0 ? 2 : 1, "round " + std::to_string(round) + ";");
+    }
+
+    // A ctor-fresh object after the dirty rounds: a second original block
+    // constructed now, and a second CDerivedStats constructed here.
+    {
+        StatsValues original;
+        CDerivedStats freshOurs;
+        ctx.SetInputs("a second ctor-fresh object after the dirty rounds;");
+        ctx.CallOriginal([&] {
+            uint8_t* fresh = OriginalBlock(kDStatsFullSize);
+            reinterpret_cast<DStatsCtorFn>(kDStatsCtor)(fresh, nullptr);
+            reinterpret_cast<DStatsBonusInitFn>(kDStatsBonusInit)(fresh, nullptr);
+            original = ReadOriginalStats(fresh);
+        });
+        freshOurs.BonusInit();
+        ctx.CountInputs(1);
+        CompareStats(ctx, original, ReadOursStats(freshOurs));
+    }
+}
+
+// CDerivedStats::SumSorcererWizardLevels (0x4478C0) against ours: pure (no
+// callees, no state), reading only m_classMask (+0x42) and the eleven level
+// bytes (+0x47..+0x51), so a ctor-built block pins it. The BYTE return is
+// compared: the exe leaves the full sum in eax, its caller reads al, and the
+// two hints below (150+150, 128+128, 255+255) are the sums past a byte.
+void DStatsSumSorcererWizardLevels(CaseContext& ctx)
+{
+    uint8_t* block = nullptr;
+    ctx.SetInputs("constructing the original's CDerivedStats (0x443B30)");
+    ctx.CallOriginal([&] {
+        block = OriginalBlock(kDStatsFullSize);
+        reinterpret_cast<DStatsCtorFn>(kDStatsCtor)(block, nullptr);
+    });
+    CDerivedStats ours;
+
+    auto check = [&](uint32_t classMask, const uint8_t (&levels)[CAIOBJECT_CLASS_MAX]) {
+        ctx.SetInputs("m_classMask=" + std::to_string(classMask) + ", m_nClassLevels=" + Levels(levels));
+        uint8_t original = 0;
+        ctx.CallOriginal([&] {
+            std::memcpy(block + kClassMaskOffset, &classMask, 4);
+            std::memcpy(block + kClassLevelsOffset, levels, CAIOBJECT_CLASS_MAX);
+            original = reinterpret_cast<DStatsSumLevelsFn>(kDStatsSumLevels)(block, nullptr);
+        });
+        ours.m_classMask = classMask;
+        std::memcpy(ours.m_nClassLevels, levels, CAIOBJECT_CLASS_MAX);
+        const uint8_t oursLevel = ours.SumSorcererWizardLevels();
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, original, oursLevel);
+    };
+
+    uint8_t noLevels[CAIOBJECT_CLASS_MAX] = {};
+    uint8_t allLevels[CAIOBJECT_CLASS_MAX];
+    std::memset(allLevels, 0xFF, sizeof(allLevels));
+    auto checkClasses = [&](uint32_t classMask, int sorcerer, int wizard) {
+        uint8_t levels[CAIOBJECT_CLASS_MAX] = {};
+        levels[9] = static_cast<uint8_t>(sorcerer);
+        levels[10] = static_cast<uint8_t>(wizard);
+        check(classMask, levels);
+    };
+
+    check(0, noLevels); // no class bits, no levels: floor 1
+    check(0, allLevels); // no class bits, every level byte set: still 1
+    checkClasses(0x200, 0, 0); // sorcerer bit, level 0: floor 1
+    checkClasses(0x400, 0, 0); // wizard bit, level 0: floor 1
+    checkClasses(0x800, 255, 255); // bits outside 0x600 are ignored: 1
+    checkClasses(0x1000, 255, 255); // same
+    checkClasses(0x200, 1, 0); // a sum of 1
+    checkClasses(0x200, 7, 0); // sorcerer only
+    checkClasses(0x400, 0, 7); // wizard only
+    checkClasses(0x400, 0, 255); // wizard only, largest byte
+    checkClasses(0x600, 1, 1); // sorcerer + wizard
+    checkClasses(0x600, 3, 0); // wizard bit set, wizard byte 0
+    checkClasses(0x600, 0, 3); // sorcerer bit set, sorcerer byte 0
+    checkClasses(0x200, 1, 9); // wizard byte set but its bit is not
+    checkClasses(0x400, 9, 1); // sorcerer byte set but its bit is not
+    checkClasses(0x600, 255, 0); // a sum of 255
+    checkClasses(0x600, 0, 255);
+    checkClasses(0x600, 128, 128); // a sum of 256: low byte 0
+    checkClasses(0x600, 150, 150); // a sum of 300: low byte 44
+    checkClasses(0x600, 255, 255); // a sum of 510: low byte 254
+    check(0x600, allLevels); // only the two class bits count: 255 + 255
+    check(0xFFFFFFFFu, allLevels); // every class bit: 11 * 255 = 2805
+    check(0xFFFFFFFFu, noLevels); // every class bit, no levels: 1
+
+    // Seeded rounds of random masks and level bytes, with the 0x600 bits set
+    // on half of them.
+    std::mt19937 rng(static_cast<uint32_t>(ctx.seed ^ 0x4478C0u));
+    for (int round = 0; round < ctx.iterations; ++round) {
+        uint32_t classMask = rng();
+        if (rng() % 2 == 0) {
+            classMask |= 0x600;
+        }
+        uint8_t levels[CAIOBJECT_CLASS_MAX];
+        for (size_t i = 0; i < CAIOBJECT_CLASS_MAX; ++i) {
+            levels[i] = static_cast<uint8_t>(rng() % 3 == 0 ? 0 : (rng() >> 24));
+        }
+        check(classMask, levels);
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("rules/spell_automatic_picker", SpellAutomaticPicker);
 ORACLE_CASE("rules/starting_hp", StartingHitPoints);
 ORACLE_CASE("rules/roll_hit_points", RollHitPoints);
 ORACLE_CASE("rules/check_limits", CheckLimitsCase);
+ORACLE_CASE("rules/dstats_operator_assign", DStatsOperatorAssign);
+ORACLE_CASE("rules/dstats_bonus_init", DStatsBonusInit);
+ORACLE_CASE("rules/dstats_sum_sorcerer_wizard_levels", DStatsSumSorcererWizardLevels);
 ORACLE_CASE_PENDING("rules/dstats_ctor_zeroes_decrementing", DStatsCtorZeroesDecrementing, "ours cannot hold the +0x328..+0x3C7 state until CDerivedStats.h declares the two 10-entry decrementing arrays; original-only until then");
