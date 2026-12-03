@@ -53,6 +53,12 @@ public:
     /* 00F3 */ BYTE m_snapshotPersonalSpace;
 };
 
+/* The exe packs CSearchRequest to two bytes (ctor 0x548FD0 writes the DWORD
+ * m_collisionSearch at +0x02, m_removeSelf at +0x0A and m_searchBitmap at
+ * +0x10 after the byte m_frontList at +0x0E, and the allocation site
+ * 0x5097E3 passes 0x60 to operator new).  Unpacked, the BOOLs land at
+ * +0x04/+0x0C and sizeof drifts to 0x64. */
+#pragma pack(push, 2)
 class CSearchRequest {
 public:
     static const BYTE STATE_WAITING;
@@ -102,6 +108,10 @@ public:
     /* 005A */ SHORT m_nPath;
     /* 005C */ LONG* m_pPath;
 };
+
+#pragma pack(pop)
+static_assert(sizeof(CSearchRequest) == 0x60,
+              "CSearchRequest must match the packed exe layout (0x60)");
 
 void SearchThreadMain(void* userInfo);
 
