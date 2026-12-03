@@ -548,6 +548,14 @@ def state_diff(sa, sb):
 # x86 std::string is 24 bytes: union {char buf[16]; char* ptr} +0, _Mysize
 # +16, _Myres +20; the chars sit in buf while _Myres < 16, behind ptr once
 # they outgrow it.
+#
+# When the member is NEITHER of those shapes, an entry may carry explicit
+# 'orig_span'/'ours_span' (lo, hi) this-offsets to name exactly the
+# representation-divergent region: 0x57E030's m_sVisualEffect is a 4-byte
+# MFC CString on BOTH sides (compat/mfc_string.h: one m_pchData store each),
+# and the default reaches would swallow our real neighbours (m_animation)
+# while the exe's stay kept — an asymmetric drop the code did not make.
+# Defaults keep the canonical reaches for every existing case.
 TSTRING_HDR = 1              # refcount byte ahead of a TString's chars
 STRING_MAX = 4096            # bound of the NUL scan
 
@@ -645,12 +653,26 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     ahead of field_map.  Everything else is compared as before: a non-string
     field that differs is still a DIFF, and so is a named member that one
     side stored into and the other never touched (the zeroed emu `this`
-    decodes as the empty string exactly like a constructed one)."""
+    decodes as the empty string exactly like a constructed one).
+    An entry may also carry explicit 'orig_span'/'ours_span' (lo, hi)
+    this-offsets narrowing which of the member's representation writes
+    count as representation for the drop filter -- for a member that is
+    neither of the two canonical shapes (see the string-lane note at
+    TSTRING_HDR)."""
     for s in strings or ():
-        if (not isinstance(s, dict) or set(s) != {'orig', 'ours'}
-                or not all(isinstance(v, int) for v in s.values())):
+        keys = set(s)
+        spans_ok = all(
+            isinstance(s.get(k), tuple) and len(s.get(k)) == 2
+            and all(isinstance(x, int) for x in s.get(k))
+            for k in ('orig_span', 'ours_span') if k in keys)
+        if (not isinstance(s, dict)
+                or not keys <= {'orig', 'ours', 'orig_span', 'ours_span'}
+                or not {'orig', 'ours'} <= keys
+                or not all(isinstance(s[k], int) for k in ('orig', 'ours'))
+                or not spans_ok):
             raise ValueError("run_case: strings entries must be {'orig': int, 'ours': int} "
-                             '(this-offsets of the TString m_pData pointer and of the '
+                             'optionally with (lo, hi) this-offset spans '
+                             "(this-offsets of the TString m_pData pointer and of the "
                              f'std::string), got {s!r}')
     print(f'--- {name} ---')
     mo, mu = build('orig', inp, pe_o), build('ours', inp, pe_u)
@@ -722,11 +744,13 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
             str_bad.append(f"string {s['orig']:#x}/{s['ours']:#x}: stores into the object "
                            f'orig={no_s} ours={nu_s}')
         if co_s is not None:
-            str_lanes['orig'][0].append((s['orig'] - 4, s['orig'] + 12))   # the 16-byte object
+            o_lo, o_hi = s.get('orig_span') or (s['orig'] - 4, s['orig'] + 12)  # the 16-byte object
+            str_lanes['orig'][0].append((o_lo, o_hi))
             if bo:
                 str_lanes['orig'][1].append(bo)
         if cu_s is not None:
-            str_lanes['ours'][0].append((s['ours'], s['ours'] + 24))
+            u_lo, u_hi = s.get('ours_span') or (s['ours'], s['ours'] + 24)      # 24-byte std::string
+            str_lanes['ours'][0].append((u_lo, u_hi))
             if bu:
                 str_lanes['ours'][1].append(bu)
 
