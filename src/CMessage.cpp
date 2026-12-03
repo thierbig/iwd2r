@@ -18463,6 +18463,12 @@ void CMessage51::MarshalMessage(BYTE** pData, DWORD* dwSize)
 
     CGameObject* pObject;
 
+    // The exe constructs the local CString before the share loop and
+    // destructs it at the shared epilogue on EVERY exit, including the
+    // miss return (ctor at 0x50911c..0x50912a; miss arm 0x5091bf jumps to
+    // the epilogue 0x509706 whose 0x509712 calls CString_Destruct).
+    CString sArea;
+
     BYTE rc;
     do {
         rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
@@ -18480,7 +18486,6 @@ void CMessage51::MarshalMessage(BYTE** pData, DWORD* dwSize)
     LONG remoteId = pObject->m_remoteObjectID;
 
     CSearchRequest* pRequest = m_pSearchRequest;
-    CString sArea;
     BYTE nAreaLength = 0;
     if (pRequest != NULL) {
         pObject->m_pArea->m_resRef.CopyToString(sArea);
