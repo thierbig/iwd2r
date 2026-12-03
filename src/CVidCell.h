@@ -9,6 +9,13 @@
 
 class CVidPoly;
 
+// The exe lays CVidCell out packed to 2: m_bDoubleSize is a 4-byte store at
+// +0xD6 (unaligned), sizeof 0xDA -- every embed site agrees (CInfButtonSettings
+// icons at +0x14/+0xEE, stride 0xDA in CGameAnimationType* 0x40E->0x4E8,
+// CProjectileExploding cells at +0x2FA/+0x3D8 with the +0x3D4 DWORD between).
+// Unpacked, MSVC rounds the tail BOOL to +0xD8 and sizeof to 0xDC, shifting
+// every containing class by 2 bytes per CVidCell.
+#pragma pack(push, 2)
 class CVidCell : public CVidImage, public CResHelper<CResCell, 1000> {
 public:
     static DWORD dword_8BAC88;
@@ -107,5 +114,6 @@ public:
     /* 00D4 */ BOOLEAN m_bShadowOn;
     /* 00D6 */ BOOL m_bDoubleSize;
 };
+#pragma pack(pop)
 
 #endif /* CVIDCELL_H_ */
