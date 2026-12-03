@@ -19,7 +19,7 @@ public:
     int Release();
     BOOL Parse(void* pData);
 
-    MOSAICHEADER* m_pHeader;
+    /* 0050 */ MOSAICHEADER* m_pHeader;
     RGBQUAD* m_pPalettes;
     BYTE* m_pTileData;
     DWORD* m_pOffsets;
