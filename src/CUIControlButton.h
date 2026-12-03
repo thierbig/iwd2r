@@ -5,6 +5,16 @@
 #include "CVidCell.h"
 #include "CVidFont.h"
 
+// The exe lays CUIControlButton out packed to 2: the ctor (0x4D47D0)
+// constructs m_cVidCell with `lea 0x52(%esi)` -> 0x7ACD70 and m_cVidFont
+// with `lea 0x13e(%esi)` -> 0x792CA0, i.e. the CString* m_pText sits at
+// the unaligned +0x13A and CVidFont at +0x13E; the tail stores land at
+// +0x139/+0x64A/+0x656/+0x660/+0x662 (field_662 gets `movl $1,0x662`) and
+// the function ends `ret $0x10` at 0x4d4b53 -- sizeof 0x666 (the derived
+// inventory-history icon stores m_pItem at 0x666).  Unpacked, MSVC grows
+// the class by 4 (CVidCell 0xDC + pointer/font padding), pushing every
+// derived member up.
+#pragma pack(push, 2)
 class CUIControlButton : public CUIControlBase {
 public:
     static const BYTE LBUTTON;
@@ -51,7 +61,9 @@ public:
     /* 063E */ int field_63E;
     /* 0642 */ int field_642;
     /* 0646 */ BOOL m_bEnabled; // #guess
-    /* 064A */ int m_nTextLines;
+    /* 064A */ WORD m_nTextLines; // 2 bytes in the exe: field_64C sits at
+                                  // 0x64C right behind it (base ctor 0x4D47D0
+                                  // inits only the low byte, `movb $0,0x64a`)
     /* 064C */ int field_64C;
     /* 0650 */ BOOL m_bValid; // #guess
     /* 0654 */ short field_654;
@@ -62,5 +74,6 @@ public:
     /* 0660 */ unsigned char field_660;
     /* 0662 */ int field_662;
 };
+#pragma pack(pop)
 
 #endif /* CUICONTROLBUTTON_H_ */

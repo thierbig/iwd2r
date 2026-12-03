@@ -7,6 +7,15 @@
 
 class CUIPanel;
 
+// The exe lays CUIControl out packed to 2: the ctor (0x4D23B0) stores
+// m_pPanel as a dword at +0x6 -- unaligned, immediately after the byte at
+// +4 (store 0x4d240b `mov %eax,0x6(%esi)`, readback 0x4d24ce
+// `mov 0x6(%esi),%edx`) -- then m_nID at +0xa, m_ptOrigin at +0xe, and
+// CString m_sKey at +0x4e (`lea 0x4e(%esi),%ebp`); sizeof 0x52 (the
+// CUIControlButton ctor 0x4D47D0 constructs its CVidCell member with
+// `lea 0x52(%esi)`).  Unpacked, MSVC pads m_pPanel to +8 and the CString
+// to +0x50, sizeof 0x54, shifting every derived control by 2 bytes.
+#pragma pack(push, 2)
 class CUIControlBase {
 public:
     static CUIControlBase* CreateControl(CUIPanel* pPanel, UI_CONTROL* controlInfo);
@@ -50,7 +59,7 @@ public:
     }
 
     /* 0004 */ unsigned char field_4;
-    /* 0008 */ CUIPanel* m_pPanel; // #guess
+    /* 0006 */ CUIPanel* m_pPanel; // #guess
     /* 000A */ DWORD m_nID; // #guess
     /* 000E */ CPoint m_ptOrigin;
     /* 0016 */ CSize m_size;
@@ -68,5 +77,6 @@ public:
     /* 004C */ USHORT m_nToolTipHotKeyIndex2; // #guess
     /* 004E */ CString m_sKey; // #guess
 };
+#pragma pack(pop)
 
 #endif /* CUICONTROLBASE_H_ */

@@ -269,6 +269,13 @@ public:
     void KillFocus() override;
 };
 
+// The exe lays the derived icon packed to 2 as well: its ctor (0x633D50)
+// constructs CItem with `lea 0x66a(%esi),%ecx` -> 0x4E7840 and zeroes
+// +0x662/+0x666 (`movl $0x0,0x662/0x666`), i.e. m_pItem sits at 0x666 and
+// m_item at 0x66A.  Unpacked, CItem's align-4 members would pad m_item to
+// 0x66C.  (CItem itself stays unpacked; the pack(2) here is what places
+// m_item at 0x66A.)
+#pragma pack(push, 2)
 class CUIControlButtonInventoryHistoryIcon : public CUIControlButton {
 public:
     CUIControlButtonInventoryHistoryIcon(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
@@ -280,6 +287,7 @@ public:
     /* 0666 */ CItem* m_pItem;
     /* 066A */ CItem m_item;
 };
+#pragma pack(pop)
 
 class CUIControlButtonInventoryAbilitiesAbility : public CUIControlButton3State {
 public:

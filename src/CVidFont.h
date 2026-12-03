@@ -21,6 +21,11 @@ public:
     /* 0050 */ CPoint* m_aGlyphCoords;
 };
 
+// The exe lays CVidFont out packed to 2: sizeof 0x500 -- CUIControlButton's
+// ctor (0x4D47D0) constructs it at +0x13E and the next member field_63E
+// sits at +0x63E -- with HFONT m_hFont at the 2-mod-4 offset 0x4DA.  The
+// registry entry stays unpacked: all its offsets are 4-aligned either way.
+#pragma pack(push, 2)
 class CVidFont : public CVidCell {
 public:
     static BOOLEAN byte_8FB974[12];
@@ -66,5 +71,6 @@ public:
     /* 04F8 */ COLORREF m_rgbPaletteForegroundColor;
     /* 04FC */ COLORREF m_rgbPaletteBackgroundColor;
 };
+#pragma pack(pop)
 
 #endif /* CHVIDFONT_H_ */
