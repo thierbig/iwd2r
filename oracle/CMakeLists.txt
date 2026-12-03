@@ -68,7 +68,7 @@ constexpr uint32_t kVanillaCrtRanges[][2] = {
         cases/spell_list.cpp cases/effects.cpp cases/store_chat.cpp cases/rule_tables.cpp
         cases/timer.cpp cases/anim_types.cpp cases/aliases.cpp cases/chitin.cpp
         cases/store_spell.cpp cases/area_tint.cpp cases/messages_wire.cpp
-        cases/inf_game.cpp cases/item_ctors.cpp
+        cases/inf_game.cpp cases/item_ctors.cpp cases/store_rules.cpp
         $<TARGET_OBJECTS:iwd2r_engine>)
     target_include_directories(iwd2r_oracle PRIVATE "${PROJECT_SOURCE_DIR}"
         "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}/generated")
