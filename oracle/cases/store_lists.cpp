@@ -940,6 +940,15 @@ void RemoveFromStore(CaseContext& ctx)
             RemoveOnce(plain, { Line("TEST01", bit.first, 3, 0, 1) }, 0, Remove(bit.second, -1, 1)));
     }
 
+    // The removed flag pointer NULL and non-NULL on a stock draw and on the
+    // delete arm.
+    for (const bool withFlag : { true, false }) {
+        CompareRemoveSessions(ctx, kRemoveItemFromStore, "RemoveItemFromStore stock flag pointer",
+            RemoveOnce(plain, { Line("TEST01", 0, 3, 0, 1) }, 0, Remove(1, -1, 1, withFlag)));
+        CompareRemoveSessions(ctx, kRemoveItemFromStore, "RemoveItemFromStore delete flag pointer",
+            RemoveOnce(plain, { Line("TEST01", 0, 1, 0, 1) }, 0, Remove(1, -1, 1, withFlag)));
+    }
+
     // A line for another resref: the store route still marks it, the ret is 0.
     CompareRemoveSessions(ctx, kRemoveItemFromStore, "RemoveItemFromStore missing resref",
         RemoveOnce(plain, { Line("OTHER01", 0, 3, 0, 1) }, 0, Remove(1, -1, 1)));
@@ -1044,6 +1053,8 @@ void RemoveFromBag(CaseContext& ctx)
     for (const bool withFlag : { true, false }) {
         CompareRemoveSessions(ctx, kRemoveItemFromBag, "RemoveItemFromBag stack delete flag pointer",
             RemoveOnce(stack, { Line("TEST01", 0, 5, 0, 1) }, 0, Remove(0, -1, 1, withFlag)));
+        CompareRemoveSessions(ctx, kRemoveItemFromBag, "RemoveItemFromBag stack draw flag pointer",
+            RemoveOnce(stack, { Line("TEST01", 0, 5, 0, 3) }, 0, Remove(0, -1, 1, withFlag)));
     }
 
     // nIndex: one line selected, -1 the first match, out of range and -2.
@@ -1192,7 +1203,7 @@ void AddItemToBag(CaseContext& ctx)
         AddOnce(stack, { Line("OTHER01", 0, 1, 0, 1), Line("OTHER02", 0, 1, 0, 1) }, 4, 0xFFFF));
 
     // The capacity at the header's +0x94 against the number of lines walked.
-    for (const uint32_t capacity : { 0u, 1u, 2u, 3u, 0xFFFFu }) {
+    for (const uint32_t capacity : { 0u, 1u, 2u, 3u, 0xFFFFu, 0x10000u, 0x10001u }) {
         CompareAddSessions(ctx, kAddItemToBag, "AddItemToBag capacity",
             AddOnce(stack, { Line("OTHER01", 0, 1, 0, 1) }, 4, capacity));
         CompareAddSessions(ctx, kAddItemToBag, "AddItemToBag capacity two lines",
