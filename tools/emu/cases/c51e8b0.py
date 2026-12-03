@@ -64,7 +64,7 @@ CASE = {
     'exe': 0x51E8B0,
     'ours': ('map', '?UpdateRegeneratedPersistantEffects@@YAXAAV?$CTypedPtrList@'
                     'VCPtrList@@PAVCPersistantEffect@@@@PAVCGameSprite@@H@Z'),
-    'convention': 'thiscall (exe) / cdecl (ours: static free function)',
+    'convention': 'thiscall',   # exe side; ours is cdecl (docstring line 38)
     'this_class': 'CTypedPtrList<CPtrList,CPersistantEffect*>',
     'this_size': 0x10,
     'members': (),
