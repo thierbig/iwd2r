@@ -1074,7 +1074,7 @@ void RemoveFromBag(CaseContext& ctx)
 void AddItemExt(CaseContext& ctx)
 {
     GlobalRestore restore;
-    const ItemSpec stack = Item("TEST01", 4, 5);
+    ItemSpec stack = Item("TEST01", 4, 5);
     stack.use[0] = 2;
     stack.flags = 2;
     stack.wear = 3;
