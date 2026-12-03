@@ -30,8 +30,11 @@
 #pragma warning(push)
 #pragma warning(disable : 4121 4201)
 #endif
+#include "CBaldurChitin.h"
 #include "CChitin.h"
 #include "CDimmKeyTable.h"
+#include "CGameSprite.h"
+#include "CInfGame.h"
 #include "CItem.h"
 #include "CResItem.h"
 #include "CRuleTables.h"
@@ -862,9 +865,586 @@ void ItemConstructor(CaseContext& ctx)
     }
 }
 
+//
+// CGameSprite::sub_71CC90 (0x71CC90) adds the selected weapon's and the
+// off-hand's weapon specialization damage to
+// m_derivedStats.m_DamageBonusRight/Left: each hand's item goes through
+// sub_71CEA0 (0x71CEA0), whose sub_73D440 proficiency (item type to feat
+// counter, the club clamp and Tenser's Transformation) indexes a wspec.2da
+// column-1 cell (CRuleTables+0xBA4) parsed with atol. The table is
+// synthesized here instead of extracted, loaded into ours through
+// C2DArray::LoadText and laid out in the original's C2DArray inside a zeroed
+// CInfGame block g_pBaldurChitin reaches. The items are CItem pairs over a
+// hand-built ITM V2.0 blob with a parsed CResItem; the CResItem is flagged
+// for CDimm::InternalDemand's in-memory shortcut so Demand/Release never
+// touch a resource file (the side-specific flags ui_misc.cpp documents),
+// which is why the case hooks g_pChitin's asserts as the rest of this file
+// does.
+// ---------------------------------------------------------------------------
+// The weapon specialization table and the items/sprites for 0x71CEA0 and
+// 0x71CC90
+
+// The original CString constructor and the C2DArray layout, as tables.cpp
+// builds them (CString::CString(LPCSTR) is 0x7FCC88, declared above).
+// The original C2DArray: m_pNamesX 0x10, m_pNamesY 0x14, m_pArray 0x18,
+// m_default 0x1C, m_nSizeX 0x20, m_nSizeY 0x22; 0x24 bytes.
+constexpr size_t kC2DArraySize = 0x24;
+// CRuleTables::m_tWeaponSpecialization sits at CRuleTables+0xBA4 and
+// CInfGame's rule tables at CInfGame+0 (0x71CF58 reads game+0xBBC..0xBC6).
+constexpr size_t kWeaponSpecializationOffset = 0xBA4;
+constexpr size_t kOriginalGameSize = 0x1000;
+constexpr uintptr_t kBaldurChitin = 0x8CF6DC;
+constexpr size_t kObjectGameOffset = 0x1C54;
+
+// Both sprites are zeroed CGameSprite blocks; the items are the original's
+// CItem ctor (0x4E7840) objects over a parsed CResItem. The CResItem is
+// flagged for the in-memory CDimm::InternalDemand shortcut (the original
+// takes it for (dwFlags & 4) && !(dwFlags & 0x10) && (dwFlags & 0x20); ours
+// for (dwFlags & 4) && (dwFlags & 0x10), the side-specific flags ui_misc.cpp
+// documents), carries field_44 1 so Release never enters a critical section
+// and a high m_nID so no resource file is touched.
+constexpr size_t kSpriteBlockSize = 0x7800;
+constexpr size_t kResFlagsOffset = 0x04;
+constexpr size_t kResDataOffset = 0x08;
+constexpr size_t kResSizeOffset = 0x14;
+constexpr size_t kResField44Offset = 0x44;
+constexpr size_t kResIdOffset = 0x4C;
+constexpr size_t kItemResRefOffset = 0x0C;
+constexpr size_t kEquipmentItemsOffset = 0x4AD8;
+constexpr size_t kSelectedWeaponOffset = 0x4BA4;
+constexpr size_t kSelectedWeaponAbilityOffset = 0x4BA6;
+constexpr size_t kEquipmentField128Offset = 0x4B00;
+constexpr size_t kWeaponSetOffset = 0x4C68;
+constexpr size_t kBaseFeatsOffset = 0x75C;
+constexpr size_t kDamageBonusRightOffset = 0xA00;
+constexpr size_t kDamageBonusLeftOffset = 0xA04;
+constexpr size_t kDerivedField6Offset = 0x926;
+constexpr size_t kDerivedACMissileModOffset = 0x930;
+constexpr size_t kDerivedCriticalHitBonusOffset = 0x936;
+constexpr size_t kDerivedPhysicalSpeedOffset = 0x9E6;
+
+template <class T>
+T GetAt(const uint8_t* at)
+{
+    T value;
+    std::memcpy(&value, at, sizeof(T));
+    return value;
+}
+
+template <class T>
+void PutAt(uint8_t* at, T value)
+{
+    std::memcpy(at, &value, sizeof(T));
+}
+
+// A table as plain data: what our parse made of a 2DA text.
+struct TableData {
+    std::vector<std::string> namesX;
+    std::vector<std::string> namesY;
+    std::vector<std::string> cells;
+    std::string defaultValue;
+    int sizeX = 0;
+    int sizeY = 0;
+};
+
+// Our C2DArray's members, read directly so that the fixture never depends on
+// a function under test.
+struct TableMembers : C2DArray {
+    static const CString* NamesX(const C2DArray& t) { return t.*(&TableMembers::m_pNamesX); }
+    static const CString* NamesY(const C2DArray& t) { return t.*(&TableMembers::m_pNamesY); }
+    static const CString* Cells(const C2DArray& t) { return t.*(&TableMembers::m_pArray); }
+    static const CString& Default(const C2DArray& t) { return t.*(&TableMembers::m_default); }
+    static int SizeX(const C2DArray& t) { return t.*(&TableMembers::m_nSizeX); }
+    static int SizeY(const C2DArray& t) { return t.*(&TableMembers::m_nSizeY); }
+};
+
+TableData DataOf(const C2DArray& table)
+{
+    TableData data;
+    data.sizeX = TableMembers::SizeX(table);
+    data.sizeY = TableMembers::SizeY(table);
+    for (int x = 0; x < data.sizeX; ++x) {
+        data.namesX.push_back(static_cast<const char*>(TableMembers::NamesX(table)[x]));
+    }
+    for (int y = 0; y < data.sizeY; ++y) {
+        data.namesY.push_back(static_cast<const char*>(TableMembers::NamesY(table)[y]));
+    }
+    for (int i = 0; i < data.sizeX * data.sizeY; ++i) {
+        data.cells.push_back(static_cast<const char*>(TableMembers::Cells(table)[i]));
+    }
+    data.defaultValue = static_cast<const char*>(TableMembers::Default(table));
+    return data;
+}
+
+// new CString[n] as the original lays it out: the count, then n strings.
+uint32_t OriginalStringArray(const std::vector<std::string>& texts)
+{
+    auto* block = static_cast<uint32_t*>(OriginalNew(4 + 4 * texts.size()));
+    block[0] = static_cast<uint32_t>(texts.size());
+    for (size_t i = 0; i < texts.size(); ++i) {
+        reinterpret_cast<OriginalCStringFn>(kOriginalCString)(&block[1 + i], nullptr, texts[i].c_str());
+    }
+    return Address(block + 1);
+}
+
+// Fills the original C2DArray at `at` (zeroed by the caller).
+void FillOriginalTable(uint8_t* at, const TableData& data)
+{
+    const uint32_t namesX = OriginalStringArray(data.namesX);
+    const uint32_t namesY = OriginalStringArray(data.namesY);
+    const uint32_t cells = OriginalStringArray(data.cells);
+    std::memcpy(at + 0x10, &namesX, 4);
+    std::memcpy(at + 0x14, &namesY, 4);
+    std::memcpy(at + 0x18, &cells, 4);
+    reinterpret_cast<OriginalCStringFn>(kOriginalCString)(at + 0x1C, nullptr, data.defaultValue.c_str());
+    const int16_t sizeX = static_cast<int16_t>(data.sizeX);
+    const int16_t sizeY = static_cast<int16_t>(data.sizeY);
+    std::memcpy(at + 0x20, &sizeX, 2);
+    std::memcpy(at + 0x22, &sizeY, 2);
+}
+
+// A synthesized wspec.2da: row = proficiency, column 1 = the damage bonus.
+// Row 0 is the unarmed column the lookup never reaches (nProficiency > 0 is
+// required), rows 1..4 carry plain and negative values, 5..15 the int32
+// extremes, the decimal overflow cases VC6 atol wraps and our atol saturates
+// on, and text-to-number junk. The default is what an out-of-range
+// proficiency gets.
+const char kWeaponSpecializationTable[] = "2DA V1.0\r\n"
+                                          "-3\r\n"
+                                          "        ATTACKS DAMAGE\r\n"
+                                          "0       0       0\r\n"
+                                          "1       1       2\r\n"
+                                          "2       2       -4\r\n"
+                                          "3       3       7\r\n"
+                                          "4       4\r\n"
+                                          "5       5       +5\r\n"
+                                          "6       6       2147483647\r\n"
+                                          "7       7       -2147483648\r\n"
+                                          "8       8       99999999999\r\n"
+                                          "9       9       4294967296\r\n"
+                                          "10      10      -2147483649\r\n"
+                                          "11      11      32768\r\n"
+                                          "12      12      -32769\r\n"
+                                          "13      13      12abc\r\n"
+                                          "14      14      -0\r\n";
+
+struct WeaponTableFixture {
+    CInfGame* oursGame = nullptr;
+    uint8_t* originalGame = nullptr;
+};
+
+// Puts our g_pBaldurChitin back when the case ends.
+struct OurBaldurChitinReset {
+    ~OurBaldurChitinReset() { g_pBaldurChitin = nullptr; }
+};
+
+// Both sides' rule tables with the synthesized wspec table: ours through
+// C2DArray::LoadText inside a zeroed CInfGame's CRuleTables, the original's
+// laid out byte for byte in a zeroed game block g_pBaldurChitin reaches.
+WeaponTableFixture MakeWeaponTable(CaseContext& ctx, const std::string& text)
+{
+    WeaponTableFixture f;
+    auto* chitin = static_cast<unsigned char*>(::operator new(sizeof(CBaldurChitin)));
+    std::memset(chitin, 0, sizeof(CBaldurChitin));
+    auto* game = static_cast<unsigned char*>(::operator new(sizeof(CInfGame)));
+    std::memset(game, 0, sizeof(CInfGame));
+    f.oursGame = reinterpret_cast<CInfGame*>(game);
+    C2DArray* table = new (&f.oursGame->m_ruleTables.m_tWeaponSpecialization) C2DArray();
+    table->LoadText(CString(text.c_str()));
+    reinterpret_cast<CBaldurChitin*>(chitin)->m_pObjectGame = f.oursGame;
+    g_pBaldurChitin = reinterpret_cast<CBaldurChitin*>(chitin);
+
+    const TableData data = DataOf(*table);
+    ctx.SetInputs("building the original's weapon specialization table and g_pBaldurChitin");
+    ctx.CallOriginal([&] {
+        f.originalGame = OriginalBlock(kOriginalGameSize);
+        uint8_t* at = f.originalGame + kWeaponSpecializationOffset;
+        std::memset(at, 0, kC2DArraySize);
+        FillOriginalTable(at, data);
+        uint8_t* originalChitin = OriginalBlock(kObjectGameOffset + 4);
+        const uint32_t gamePointer = Address(f.originalGame);
+        std::memcpy(originalChitin + kObjectGameOffset, &gamePointer, 4);
+        const uint32_t chitinPointer = Address(originalChitin);
+        std::memcpy(reinterpret_cast<void*>(kBaldurChitin), &chitinPointer, 4);
+    });
+    return f;
+}
+
+// ---------------------------------------------------------------------------
+// Item fixtures: one CItem per specification on each side.
+
+// The synthesized ITM V2.0 resource: the 0x72-byte header, the ability array
+// at 0x80 and the effect array at 0xF0, so a one- or two-ability item is
+// fully inside the 0x100 bytes.
+constexpr size_t kItemFileSize = 0x100;
+constexpr uint32_t kItemAbilityOffset = 0x80;
+constexpr uint32_t kItemEffectsOffset = 0xF0;
+
+struct ItemSpec {
+    uint16_t itemType;
+    uint32_t itemFlags;
+    uint16_t abilityType;
+    uint16_t abilityCount;
+};
+
+std::vector<uint8_t> ItemFileBytes(const ItemSpec& spec)
+{
+    std::vector<uint8_t> bytes(kItemFileSize, 0);
+    std::memcpy(bytes.data(), "ITM ", 4);
+    std::memcpy(bytes.data() + 4, "V2.0", 4);
+    std::memcpy(bytes.data() + 0x18, &spec.itemFlags, 4);
+    std::memcpy(bytes.data() + 0x1C, &spec.itemType, 2);
+    std::memcpy(bytes.data() + 0x64, &kItemAbilityOffset, 4);
+    std::memcpy(bytes.data() + 0x68, &spec.abilityCount, 2);
+    std::memcpy(bytes.data() + 0x6A, &kItemEffectsOffset, 4);
+    ITEM_ABILITY ability {};
+    ability.type = spec.abilityType;
+    std::memcpy(bytes.data() + kItemAbilityOffset, &ability, sizeof(ability));
+    ITEM_ABILITY second {}; // type 0, so GetAbility(1) returns NULL.
+    std::memcpy(bytes.data() + kItemAbilityOffset + sizeof(ability), &second, sizeof(second));
+    return bytes;
+}
+
+struct SpecializationItem {
+    uint8_t* original = nullptr;
+    CItem* ours = nullptr;
+    uint8_t* originalRes = nullptr;
+    CResItem* oursRes = nullptr;
+};
+
+SpecializationItem MakeSpecializationItem(CaseContext& ctx, const ItemSpec& spec, const std::string& resRef)
+{
+    const std::vector<uint8_t> bytes = ItemFileBytes(spec);
+    uint8_t name[8] = {};
+    std::memcpy(name, resRef.data(), resRef.size() < 8 ? resRef.size() : 8);
+    uint8_t* blob = Leaked(ctx, bytes);
+
+    SpecializationItem item;
+    ctx.SetInputs("building the original's CItem/CResItem " + resRef);
+    ctx.CallOriginal([&] {
+        item.originalRes = OriginalBlock(kResItemSize);
+        reinterpret_cast<ResItemCtorFn>(kResItemCtor)(item.originalRes, nullptr);
+        reinterpret_cast<ParseFn>(kParse)(item.originalRes, nullptr, blob);
+        const uint32_t flags = 0x04 | 0x20;
+        const uint32_t data = Address(blob);
+        const uint32_t size = static_cast<uint32_t>(bytes.size());
+        const uint32_t field44 = 1;
+        const uint32_t id = 0xFF000000u;
+        std::memcpy(item.originalRes + kResFlagsOffset, &flags, 4);
+        std::memcpy(item.originalRes + kResDataOffset, &data, 4);
+        std::memcpy(item.originalRes + kResSizeOffset, &size, 4);
+        std::memcpy(item.originalRes + kResField44Offset, &field44, 4);
+        std::memcpy(item.originalRes + kResIdOffset, &id, 4);
+
+        item.original = OriginalBlock(kItemSize);
+        reinterpret_cast<ItemCtorFn>(kItemCtor)(item.original, nullptr);
+        const uint32_t resPointer = Address(item.originalRes);
+        std::memcpy(item.original + kItemResOffset, &resPointer, 4);
+        std::memcpy(item.original + kItemResRefOffset, name, 8);
+    });
+
+    item.oursRes = new CResItem();
+    item.oursRes->Parse(blob);
+    item.oursRes->dwFlags = CRes::RES_FLAG_0x04 | CRes::RES_FLAG_0x10;
+    item.oursRes->m_pData = blob;
+    item.oursRes->nSize = static_cast<DWORD>(bytes.size());
+    item.oursRes->field_18 = 0;
+    item.oursRes->field_40 = 0;
+    item.oursRes->field_44 = 1;
+    item.oursRes->m_nID = 0xFF000000;
+    item.oursRes->m_pDimmKeyTableEntry = nullptr;
+    item.ours = new CItem();
+    item.ours->pRes = item.oursRes;
+    item.ours->cResRef = CResRef(resRef.c_str());
+    return item;
+}
+
+// Every feat present, so GetFeatValue answers for any item type; the
+// per-feat specialization counter stays zero, so the low wspec rows are what
+// the lookup reaches.
+void SetAllFeats(uint8_t* original, CGameSprite* ours)
+{
+    for (int i = 0; i < 3; ++i) {
+        PutAt<uint32_t>(original + kBaseFeatsOffset + 4 * i, 0xFFFFFFFFu);
+        ours->m_baseStats.m_feats[i] = 0xFFFFFFFFu;
+    }
+}
+
+CGameSprite* NewOurSprite()
+{
+    auto* storage = static_cast<unsigned char*>(::operator new(sizeof(CGameSprite)));
+    std::memset(storage, 0, sizeof(CGameSprite));
+    return reinterpret_cast<CGameSprite*>(storage);
+}
+
+// The __fastcall pointer for the __thiscall (edx unused).
+using OffhandDamageBonusFn = void(__fastcall*)(void* self, void* edx);
+constexpr uintptr_t kOffhandDamageBonus = 0x71CC90;
+
+
+struct OffhandInputs {
+    int weaponIndex;
+    int offhandIndex; // -1: empty off-hand slot
+    uint8_t selectedWeapon;
+    uint8_t weaponSet;
+    uint16_t selectedWeaponAbility;
+    bool field128IsWeapon;
+    int32_t damageRight;
+    int32_t damageLeft;
+    int16_t field6;
+    int16_t acMissileMod;
+    int16_t criticalHitBonus;
+    int16_t physicalSpeed;
+};
+
+std::string Describe(const OffhandInputs& in)
+{
+    return "weapon " + std::to_string(in.weaponIndex) + ", offhand " + std::to_string(in.offhandIndex) + ", slot "
+        + std::to_string(in.selectedWeapon) + ", weapon set " + std::to_string(in.weaponSet) + ", ability "
+        + std::to_string(in.selectedWeaponAbility) + ", cached weapon " + (in.field128IsWeapon ? "yes" : "no")
+        + ", damage right/left " + std::to_string(in.damageRight) + "/" + std::to_string(in.damageLeft) + ", field 6 "
+        + std::to_string(in.field6) + ", AC missile " + std::to_string(in.acMissileMod) + ", crit "
+        + std::to_string(in.criticalHitBonus) + ", speed " + std::to_string(in.physicalSpeed);
+}
+
+// The six derived fields the call can move: the two damage bonuses through
+// sub_71CEA0 and the three style arms' targets (dead in the shipping exe, so
+// they must stay put) plus the ranged arm's speed.
+struct OffhandResults {
+    int32_t damageRight;
+    int32_t damageLeft;
+    int16_t field6;
+    int16_t acMissileMod;
+    int16_t criticalHitBonus;
+    int16_t physicalSpeed;
+};
+
+void ApplyOffhandSprite(uint8_t* original, CGameSprite* ours, const OffhandInputs& in,
+    const std::vector<SpecializationItem>& items)
+{
+    std::memset(original, 0, kSpriteBlockSize);
+    std::memset(ours, 0, sizeof(CGameSprite));
+
+    uint8_t* originalWeapon = nullptr;
+    CItem* ourWeapon = nullptr;
+    if (in.weaponIndex >= 0) {
+        originalWeapon = items[static_cast<size_t>(in.weaponIndex)].original;
+        ourWeapon = items[static_cast<size_t>(in.weaponIndex)].ours;
+    }
+    ours->m_equipment.m_items[in.selectedWeapon] = ourWeapon;
+    PutAt<uint32_t>(original + kEquipmentItemsOffset + 4 * in.selectedWeapon, Address(originalWeapon));
+
+    const uint8_t nOffhandSlot = static_cast<uint8_t>((in.weaponSet + 22) * 2);
+    if (in.offhandIndex >= 0) {
+        uint8_t* originalOffhand = items[static_cast<size_t>(in.offhandIndex)].original;
+        CItem* ourOffhand = items[static_cast<size_t>(in.offhandIndex)].ours;
+        ours->m_equipment.m_items[nOffhandSlot] = ourOffhand;
+        PutAt<uint32_t>(original + kEquipmentItemsOffset + 4 * nOffhandSlot, Address(originalOffhand));
+    }
+
+    ours->m_equipment.m_selectedWeapon = in.selectedWeapon;
+    original[kSelectedWeaponOffset] = in.selectedWeapon;
+    ours->m_equipment.m_selectedWeaponAbility = in.selectedWeaponAbility;
+    PutAt<uint16_t>(original + kSelectedWeaponAbilityOffset, in.selectedWeaponAbility);
+    ours->m_nWeaponSet = in.weaponSet;
+    original[kWeaponSetOffset] = in.weaponSet;
+    if (in.field128IsWeapon) {
+        ours->m_equipment.field_128 = ourWeapon;
+        PutAt<uint32_t>(original + kEquipmentField128Offset, Address(originalWeapon));
+    }
+
+    ours->m_derivedStats.m_DamageBonusRight = in.damageRight;
+    ours->m_derivedStats.m_DamageBonusLeft = in.damageLeft;
+    ours->m_derivedStats.field_6 = in.field6;
+    ours->m_derivedStats.m_nACMissileMod = in.acMissileMod;
+    ours->m_derivedStats.m_nCriticalHitBonus = in.criticalHitBonus;
+    ours->m_derivedStats.m_nPhysicalSpeed = in.physicalSpeed;
+    PutAt<int32_t>(original + kDamageBonusRightOffset, in.damageRight);
+    PutAt<int32_t>(original + kDamageBonusLeftOffset, in.damageLeft);
+    PutAt<int16_t>(original + kDerivedField6Offset, in.field6);
+    PutAt<int16_t>(original + kDerivedACMissileModOffset, in.acMissileMod);
+    PutAt<int16_t>(original + kDerivedCriticalHitBonusOffset, in.criticalHitBonus);
+    PutAt<int16_t>(original + kDerivedPhysicalSpeedOffset, in.physicalSpeed);
+
+    SetAllFeats(original, ours);
+}
+
+OffhandResults ReadOffhandResults(const uint8_t* original)
+{
+    OffhandResults results;
+    results.damageRight = GetAt<int32_t>(original + kDamageBonusRightOffset);
+    results.damageLeft = GetAt<int32_t>(original + kDamageBonusLeftOffset);
+    results.field6 = GetAt<int16_t>(original + kDerivedField6Offset);
+    results.acMissileMod = GetAt<int16_t>(original + kDerivedACMissileModOffset);
+    results.criticalHitBonus = GetAt<int16_t>(original + kDerivedCriticalHitBonusOffset);
+    results.physicalSpeed = GetAt<int16_t>(original + kDerivedPhysicalSpeedOffset);
+    return results;
+}
+
+OffhandResults ReadOurOffhandResults(const CGameSprite* ours)
+{
+    OffhandResults results;
+    results.damageRight = ours->m_derivedStats.m_DamageBonusRight;
+    results.damageLeft = ours->m_derivedStats.m_DamageBonusLeft;
+    results.field6 = ours->m_derivedStats.field_6;
+    results.acMissileMod = ours->m_derivedStats.m_nACMissileMod;
+    results.criticalHitBonus = ours->m_derivedStats.m_nCriticalHitBonus;
+    results.physicalSpeed = ours->m_derivedStats.m_nPhysicalSpeed;
+    return results;
+}
+
+std::string Show(const OffhandResults& results)
+{
+    return std::to_string(results.damageRight) + "/" + std::to_string(results.damageLeft) + ", field 6 "
+        + std::to_string(results.field6) + ", AC missile " + std::to_string(results.acMissileMod) + ", crit "
+        + std::to_string(results.criticalHitBonus) + ", speed " + std::to_string(results.physicalSpeed);
+}
+
+// CGameSprite::sub_71CC90 at 0x71CC90, the per-hand specialization damage
+// add of a stats recompute: the selected weapon, the off-hand slot by BYTE
+// arithmetic (2 * (weapon set + 22)), the slot-42 and item-type 47/53/49/41
+// off-hand exclusions (the raw re-read behind them decides Discipline even
+// when the excluded item is dropped), the two sub_71CEA0 calls, the
+// m_equipment.field_128 unchanged cache and the dead fighting-style arms. The
+// weapon and off-hand items are the fixture's CItem pairs (always a weapon in
+// the selected slot, so SelectWeaponAbility's fist fallback never runs); the
+// wspec cells are the low rows, so this case does not reach the atol overflow
+// cells 0x71CEA0's case does. The six derived fields the call can move are
+// compared, plus --iterations random draws over the same sets.
+void OffhandDamageBonus(CaseContext& ctx)
+{
+    ChitinRestore chitinRestore;
+    OurBaldurChitinReset baldurReset;
+    HookAsserts(ctx);
+    MakeWeaponTable(ctx, kWeaponSpecializationTable);
+
+    const ItemSpec specs[] = {
+        { 0, 0, 1, 1 }, // plain melee weapon
+        { 28, 0, 1, 1 }, // club
+        { 15, 0, 1, 1 }, // bow type
+        { 0, 2, 1, 1 }, // itemFlags & 2: the ranged arm
+        { 47, 0, 1, 1 }, // ammunition, excluded by type
+        { 53, 0, 1, 1 },
+        { 49, 0, 1, 1 },
+        { 41, 0, 1, 1 },
+        { 0, 0, 0, 1 }, // ability type 0
+        { 0, 0, 2, 1 }, // ability type 2
+    };
+
+    std::vector<SpecializationItem> items;
+    for (size_t i = 0; i < sizeof(specs) / sizeof(specs[0]); ++i) {
+        char resRef[9] = {};
+        std::snprintf(resRef, sizeof(resRef), "WSHAND%02u", static_cast<unsigned>(i));
+        items.push_back(MakeSpecializationItem(ctx, specs[i], resRef));
+    }
+
+    uint8_t* original = nullptr;
+    ctx.CallOriginal([&] { original = OriginalBlock(kSpriteBlockSize); });
+    CGameSprite* ours = NewOurSprite();
+
+    auto check = [&](const OffhandInputs& in) {
+        ctx.SetInputs(Describe(in));
+        OffhandResults originalResults {};
+        ctx.CallOriginal([&] {
+            ApplyOffhandSprite(original, ours, in, items);
+            reinterpret_cast<OffhandDamageBonusFn>(kOffhandDamageBonus)(original, nullptr);
+            originalResults = ReadOffhandResults(original);
+        });
+
+        ApplyOffhandSprite(original, ours, in, items);
+        ours->sub_71CC90();
+        const OffhandResults oursResults = ReadOurOffhandResults(ours);
+
+        ctx.CountInputs(1);
+        if (Show(originalResults) != Show(oursResults)) {
+            ctx.Fail(ctx.Inputs(), Show(originalResults), Show(oursResults));
+        }
+    };
+
+    const int offhands[] = { -1, 4, 5, 6, 7, 0, 1, 2 };
+    const int weapons[] = { 0, 1, 2, 3, 8, 9 };
+    for (const int weapon : weapons) {
+        for (const int offhand : offhands) {
+            for (const uint8_t weaponSet : { uint8_t { 0 }, uint8_t { 2 } }) {
+                for (const bool cached : { false, true }) {
+                    OffhandInputs in {};
+                    in.weaponIndex = weapon;
+                    in.offhandIndex = offhand;
+                    in.selectedWeapon = 10;
+                    in.weaponSet = weaponSet;
+                    in.field128IsWeapon = cached;
+                    in.damageRight = 4;
+                    in.damageLeft = -1;
+                    in.field6 = 3;
+                    in.acMissileMod = -2;
+                    in.criticalHitBonus = 1;
+                    in.physicalSpeed = 7;
+                    check(in);
+                }
+            }
+        }
+    }
+
+    // The off-hand slot's BYTE arithmetic: (set + 22) * 2 wraps.
+    for (const uint8_t weaponSet : { uint8_t { 1 }, uint8_t { 3 }, uint8_t { 106 }, uint8_t { 110 }, uint8_t { 112 },
+             uint8_t { 117 }, uint8_t { 255 } }) {
+        OffhandInputs in {};
+        in.weaponIndex = 0;
+        in.offhandIndex = 0;
+        in.selectedWeapon = 10;
+        in.weaponSet = weaponSet;
+        check(in);
+    }
+
+    // The selected weapon is slot 42: the off-hand item is dropped whatever it
+    // is.
+    {
+        OffhandInputs in {};
+        in.weaponIndex = 0;
+        in.offhandIndex = 0;
+        in.selectedWeapon = 42;
+        in.weaponSet = 0;
+        in.damageRight = 2;
+        in.damageLeft = 3;
+        check(in);
+        in.offhandIndex = -1;
+        check(in);
+    }
+
+    // Ability index 1 on a one-ability item: GetAbility returns NULL.
+    {
+        OffhandInputs in {};
+        in.weaponIndex = 0;
+        in.offhandIndex = 0;
+        in.selectedWeapon = 10;
+        in.selectedWeaponAbility = 1;
+        check(in);
+    }
+
+    uint64_t state = ctx.seed ^ 0x71CC90ull;
+    auto next = [&]() { return static_cast<uint32_t>(oracle::SplitMix64(&state)); };
+    const uint8_t weaponSets[] = { 0, 1, 2, 3, 106, 110, 112, 117, 255 };
+    for (int i = 0; i < ctx.iterations; ++i) {
+        OffhandInputs in {};
+        in.weaponIndex = weapons[next() % (sizeof(weapons) / sizeof(weapons[0]))];
+        in.offhandIndex = offhands[next() % (sizeof(offhands) / sizeof(offhands[0]))];
+        in.selectedWeapon = static_cast<uint8_t>(next() % 2 == 0 ? 10 : 42);
+        in.weaponSet = weaponSets[next() % (sizeof(weaponSets) / sizeof(weaponSets[0]))];
+        in.selectedWeaponAbility = static_cast<uint16_t>(next() % 2);
+        in.field128IsWeapon = next() % 2 != 0;
+        in.damageRight = static_cast<int32_t>(next() % 200) - 100;
+        in.damageLeft = static_cast<int32_t>(next() % 200) - 100;
+        in.field6 = static_cast<int16_t>(next());
+        in.acMissileMod = static_cast<int16_t>(next());
+        in.criticalHitBonus = static_cast<int16_t>(next());
+        in.physicalSpeed = static_cast<int16_t>(next());
+        check(in);
+    }
+}
 } // namespace
 
 ORACLE_CASE("items/res_item_parse", ResItemParse);
 ORACLE_CASE("items/tier_upgrade", TierUpgrade);
 ORACLE_CASE("items/use_count_roll", UseCountRoll);
 ORACLE_CASE("items/ctor", ItemConstructor);
+ORACLE_CASE("items/offhand_damage_bonus", OffhandDamageBonus);

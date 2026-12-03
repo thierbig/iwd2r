@@ -225,7 +225,154 @@ void IterativeAttackBonus(CaseContext& ctx)
     }
 }
 
+//
+// CGameSprite::sub_71E760 (0x71E760), the level-difference magic-resistance
+// tail of a stats recompute: `ret 8`, void. Every class level is kept zero on
+// both sides so the eleven ApplyClassAbilities arms stay guards and no rule
+// table is read; the tail is pure field arithmetic over m_typeAI's race
+// (+0x26) and subrace (+0x27) and the BYTE difference of the two levels
+// (sprite +0x966, the by-reference stats' +0x46): a drow or svirfneblin
+// subrace 1 gains one point of m_baseStats.m_resistMagicBase (+0x5F5) per
+// level gained, a lost level adds nothing.
+// ---------------------------------------------------------------------------
+// CGameSprite::sub_71E760 (0x71E760)
+
+// __thiscall(CDerivedStats&, int), `ret 8` at 0x71E9E6: both are stack
+// arguments of the __fastcall pointer (edx unused).
+using LevelMagicResistanceFn = void(__fastcall*)(void* self, void* edx, void* stats, int32_t bFeedBack);
+constexpr uintptr_t kLevelMagicResistance = 0x71E760;
+
+// m_typeAI.m_nRace (+0x26), m_nSubRace (+0x27), m_derivedStats.m_nLevel
+// (+0x966), m_baseStats.m_resistMagicBase (+0x5F5); the by-reference stats'
+// m_nLevel is at +0x46. The function reads no game state while the class
+// levels are zero.
+constexpr size_t kRaceOffset = 0x26;
+constexpr size_t kSubRaceOffset = 0x27;
+constexpr size_t kResistMagicBaseOffset = 0x5F5;
+constexpr size_t kSpriteLevelOffset = 0x966;
+constexpr size_t kStatsLevelOffset = 0x46;
+constexpr size_t kStatsBlockSize = 0x200;
+
+struct MagicResistanceInputs {
+    uint8_t race;
+    uint8_t subRace;
+    uint8_t level;
+    uint8_t statsLevel;
+    uint8_t resistMagicBase;
+};
+
+std::string Describe(const MagicResistanceInputs& in)
+{
+    return "race " + std::to_string(in.race) + ", subrace " + std::to_string(in.subRace) + ", level "
+        + std::to_string(in.level) + " over stats level " + std::to_string(in.statsLevel) + ", base resist magic "
+        + std::to_string(in.resistMagicBase);
+}
+
+// CGameSprite::sub_71E760 at 0x71E760: every level difference 0..255 with a
+// drow, lost levels in both reading orders, every race with subrace 0/1/2 and
+// level differences 0, 1, 2 and 8 (the +1 per level gained), the byte wrap of
+// a large base value, then --iterations random inputs. The base magic
+// resistance and the by-reference stats' level (which the function leaves
+// alone) are compared.
+void LevelMagicResistance(CaseContext& ctx)
+{
+    uint8_t* original = nullptr;
+    uint8_t* originalStats = nullptr;
+    ctx.SetInputs("building the original's sprite and stats blocks");
+    ctx.CallOriginal([&] {
+        original = OriginalBlock(kSpriteBlockSize);
+        originalStats = OriginalBlock(kStatsBlockSize);
+    });
+
+    auto* storage = static_cast<unsigned char*>(::operator new(sizeof(CGameSprite)));
+    std::memset(storage, 0, sizeof(CGameSprite));
+    auto* ours = reinterpret_cast<CGameSprite*>(storage);
+    auto* statsStorage = static_cast<unsigned char*>(::operator new(sizeof(CDerivedStats)));
+    std::memset(statsStorage, 0, sizeof(CDerivedStats));
+    auto* ourStats = reinterpret_cast<CDerivedStats*>(statsStorage);
+
+    auto check = [&](const MagicResistanceInputs& in) {
+        ctx.SetInputs(Describe(in));
+        uint8_t originalResult[2] = {};
+        ctx.CallOriginal([&] {
+            original[kRaceOffset] = in.race;
+            original[kSubRaceOffset] = in.subRace;
+            original[kSpriteLevelOffset] = in.level;
+            original[kResistMagicBaseOffset] = in.resistMagicBase;
+            originalStats[kStatsLevelOffset] = in.statsLevel;
+            reinterpret_cast<LevelMagicResistanceFn>(kLevelMagicResistance)(original, nullptr, originalStats, 1);
+            originalResult[0] = original[kResistMagicBaseOffset];
+            originalResult[1] = originalStats[kStatsLevelOffset];
+        });
+
+        ours->m_typeAI.m_nRace = in.race;
+        ours->m_typeAI.m_nSubRace = in.subRace;
+        ours->m_derivedStats.m_nLevel = in.level;
+        ours->m_baseStats.m_resistMagicBase = static_cast<signed char>(in.resistMagicBase);
+        ourStats->m_nLevel = in.statsLevel;
+        ours->sub_71E760(*ourStats, 1);
+        const uint8_t oursResult[2] = { static_cast<uint8_t>(ours->m_baseStats.m_resistMagicBase), ourStats->m_nLevel };
+
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, std::to_string(originalResult[0]) + " " + std::to_string(originalResult[1]),
+            std::to_string(oursResult[0]) + " " + std::to_string(oursResult[1]));
+    };
+
+    auto checkDiff = [&](int race, int subRace, int statsLevel, int level, int base) {
+        MagicResistanceInputs in {};
+        in.race = static_cast<uint8_t>(race);
+        in.subRace = static_cast<uint8_t>(subRace);
+        in.statsLevel = static_cast<uint8_t>(statsLevel);
+        in.level = static_cast<uint8_t>(level);
+        in.resistMagicBase = static_cast<uint8_t>(base);
+        check(in);
+    };
+    auto levelWith = [](int base, int diff) { return static_cast<uint8_t>((base + diff) & 0xFF); };
+
+    // Drow subrace 1: one point of magic resistance per level gained.
+    for (int diff = 0; diff <= 0xFF; diff++) {
+        checkDiff(CAIOBJECTTYPE_R_ELF, 1, 10, levelWith(10, diff), 0);
+    }
+
+    // A lost level adds nothing, in both reading orders.
+    for (const uint8_t statsLevel : { uint8_t { 0 }, uint8_t { 1 }, uint8_t { 10 }, uint8_t { 255 } }) {
+        for (const uint8_t level : { uint8_t { 0 }, uint8_t { 1 }, uint8_t { 10 }, uint8_t { 255 } }) {
+            checkDiff(CAIOBJECTTYPE_R_ELF, 1, statsLevel, level, 7);
+        }
+    }
+
+    // Every race with subrace 0, 1 and 2 at level differences 0, 1, 2 and 8.
+    for (const uint8_t race : { uint8_t { 0 }, uint8_t { 1 }, uint8_t { 2 }, uint8_t { 3 }, uint8_t { 4 },
+             uint8_t { 5 }, uint8_t { 6 }, uint8_t { 7 }, uint8_t { 0xFF } }) {
+        for (const uint8_t subRace : { uint8_t { 0 }, uint8_t { 1 }, uint8_t { 2 } }) {
+            for (const int diff : { 0, 1, 2, 8 }) {
+                checkDiff(race, subRace, 20, levelWith(20, diff), 0);
+            }
+        }
+    }
+
+    // The BYTE increment and the unsigned level subtraction wrap.
+    checkDiff(CAIOBJECTTYPE_R_GNOME, 1, 250, levelWith(250, 12), 250);
+    checkDiff(CAIOBJECTTYPE_R_GNOME, 1, 255, levelWith(255, 255), 0);
+
+    uint64_t state = ctx.seed ^ 0x71E760ull;
+    auto next = [&]() { return static_cast<uint32_t>(oracle::SplitMix64(&state)); };
+    const uint8_t races[] = { 0, 1, 2, 3, 4, 5, 6, 7, 0xFF };
+    const uint8_t subRaces[] = { 0, 1, 2, 3, 0xFF };
+    const uint8_t levels[] = { 0, 1, 2, 3, 10, 100, 254, 255 };
+    for (int i = 0; i < ctx.iterations; ++i) {
+        MagicResistanceInputs in {};
+        in.race = races[next() % (sizeof(races) / sizeof(races[0]))];
+        in.subRace = subRaces[next() % (sizeof(subRaces) / sizeof(subRaces[0]))];
+        in.statsLevel = levels[next() % (sizeof(levels) / sizeof(levels[0]))];
+        in.level = levels[next() % (sizeof(levels) / sizeof(levels[0]))];
+        in.resistMagicBase = static_cast<uint8_t>(next());
+        check(in);
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("combat/armor_class", ArmorClass);
 ORACLE_CASE("rules/iterative_attack_bonus", IterativeAttackBonus);
+ORACLE_CASE("combat/level_magic_resistance", LevelMagicResistance);
