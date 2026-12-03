@@ -934,13 +934,36 @@ void RacialFavoredClass(CaseContext& ctx)
 
     // Every arm of the switch, with the gender bytes the arm ignores too.
     const RaceArm arms[] = {
-        { 1, 0, 0 }, { 1, 0, 1 }, { 1, 0, 2 }, { 1, 0, 255 }, { 1, 1, 1 }, { 1, 2, 2 },
-        { 2, 0, 0 }, { 2, 0, 1 }, { 2, 0, 255 }, { 2, 1, 1 }, { 2, 1, 2 }, { 2, 2, 0 }, { 2, 2, 1 }, { 2, 2, 255 },
-        { 3, 0, 0 }, { 3, 0, 1 }, { 3, 0, 2 }, { 3, 1, 1 },
-        { 4, 0, 1 }, { 4, 1, 1 }, { 4, 2, 1 },
-        { 5, 0, 1 }, { 5, 1, 1 }, { 5, 2, 1 },
-        { 6, 0, 1 }, { 6, 1, 1 }, { 6, 2, 1 }, { 6, 255, 1 },
-        { 7, 0, 1 }, { 7, 1, 2 },
+        { 1, 0, 0 },
+        { 1, 0, 1 },
+        { 1, 0, 2 },
+        { 1, 0, 255 },
+        { 1, 1, 1 },
+        { 1, 2, 2 },
+        { 2, 0, 0 },
+        { 2, 0, 1 },
+        { 2, 0, 255 },
+        { 2, 1, 1 },
+        { 2, 1, 2 },
+        { 2, 2, 0 },
+        { 2, 2, 1 },
+        { 2, 2, 255 },
+        { 3, 0, 0 },
+        { 3, 0, 1 },
+        { 3, 0, 2 },
+        { 3, 1, 1 },
+        { 4, 0, 1 },
+        { 4, 1, 1 },
+        { 4, 2, 1 },
+        { 5, 0, 1 },
+        { 5, 1, 1 },
+        { 5, 2, 1 },
+        { 6, 0, 1 },
+        { 6, 1, 1 },
+        { 6, 2, 1 },
+        { 6, 255, 1 },
+        { 7, 0, 1 },
+        { 7, 1, 2 },
     };
     const int armCount = static_cast<int>(sizeof(arms) / sizeof(arms[0]));
 
@@ -953,7 +976,7 @@ void RacialFavoredClass(CaseContext& ctx)
         uint8_t level;
     };
     std::vector<LevelSet> sets;
-    auto addSet = [&](const uint8_t (&levels)[CAIOBJECT_CLASS_MAX], uint8_t level) {
+    auto addSet = [&](const uint8_t(&levels)[CAIOBJECT_CLASS_MAX], uint8_t level) {
         LevelSet set = {};
         std::memcpy(set.levels, levels, CAIOBJECT_CLASS_MAX);
         set.level = level;
