@@ -31,28 +31,20 @@ unbound VCRUNTIME140 _memcpy IAT slot).  Allocators stubbed with the
 deterministic bump allocator on each side (exe operator new[] 0x7FC95B
 / delete[] 0x7FC984; ours scalar ??2 / ??3) and ours' memcpy through
 the IAT with action 'copy', all inline_ok: allocator identity and
-block sizing are stdlib representation, not port semantics; the state
-diff below documents the string representation divergence they serve.
+block sizing are stdlib representation, not port semantics; the
+string member itself goes through the string lane (MEASURED below).
 
-MEASURED (oracle emu, 2026-12-02): DIFF, both sides complete (calls
-1/1 -- the base ctor's 0x100 argument agrees; return: both eax = this;
-icount 298/248).  Semantic bytes agree: the vtable store (exe dword
-0x850B70, vptr_norm), m_nRadius 300 (exe WORD +0x2AE / ours WORD
-+0x2BC via field_map), and the visualEffect flip -- exe field_1=1 /
-m_dwFlags|=0x200 through real 0x586A90 at +0x502, ours through real
-IcewindCVisualEffect::sub_586A90 (field_1 @+0x525, m_dwFlags @+0x52C)
--- none of these lanes appear in the final-state diff.  The
-divergence is pure VC6-TString vs MSVC2022-std::string representation
-(same family as c575b90): both heap blocks carry the identical
-"SoPainX\\0" payload dword 1632661331, but the exe's refcount-prefixed
-block puts it at heap+1 (ptr = 0x11001001, capacity lane 31) while
-ours puts it at heap+0 (ptr = 0x11001000, _Mysize 7, _Myres 15); the
-exe's string triple writes land at this+0x4E6/0x4EA/0x4EE vs ours
-0x4F4/0x504/0x508.  First differing bytes: this 0x4F5-0x504, heap
-0x1000-0x1007 (listing truncated at 8).  Report: NEEDS-STATE (VC6
-TString vs std::string representation) -- stdlib representation, not
-a port disagreement; state_diff has no byte mask and field_map cannot
-reconcile sub-member lanes of differently shaped string classes.
+MEASURED (oracle emu, 2026-12-03): EQUAL(state,layout), both sides complete
+(calls 1/1 -- the base ctor's 0x100 argument agrees; return: both eax = this;
+writes orig=117 ours=69 kept 4/4, icount 298/248). The two assigned members go
+through the string lane (CASE['strings'], exe m_pData -> our std::string):
+"SoPainX", "EFF_P49" read back identical from both sides.  What is left agrees
+in final state: the vtable store (exe dword 0x850B70, vptr_norm), m_nRadius 300
+(exe WORD +0x2AE / ours WORD +0x2BC via field_map) and the flip lane field_1 =
+1 / m_dwFlags |= 0x200. Only the flip's store order differs (its m_dwFlags
+before its field_1 on our side, after it in the exe) -- codegen, not a port
+disagreement.  Before the lane (2026-12-02) the row was NEEDS-STATE on pure
+VC6-TString vs MSVC2022-std::string representation (c575b90 family).
 """
 
 CASE = {
@@ -66,6 +58,11 @@ CASE = {
     'members': ('m_nRadius',),
     'field_mapped': True,
     'vptr_norm': True,
+    # string lane: the assigned members, exe TString m_pData -> our
+    # std::string ("SoPainX" m_explosion1.m_animation, "EFF_P49"
+    # m_explosion1.m_sound)
+    'strings': [{'orig': 0x4E6, 'ours': 0x4F4},
+                {'orig': 0x4F6, 'ours': 0x50C}],
     'extra': {'base_orig': 0x56EDD0,
               'base_ours': ('map', '??0CProjectileArea@@QAE@G@Z'),
               'new_orig': 0x7FC95B, 'delete_orig': 0x7FC984,
