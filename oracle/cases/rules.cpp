@@ -1250,7 +1250,7 @@ void DStatsSumSorcererWizardLevels(CaseContext& ctx)
     });
     CDerivedStats ours;
 
-    auto check = [&](uint32_t classMask, const uint8_t (&levels)[CAIOBJECT_CLASS_MAX]) {
+    auto check = [&](uint32_t classMask, const uint8_t(&levels)[CAIOBJECT_CLASS_MAX]) {
         ctx.SetInputs("m_classMask=" + std::to_string(classMask) + ", m_nClassLevels=" + Levels(levels));
         uint8_t original = 0;
         ctx.CallOriginal([&] {
