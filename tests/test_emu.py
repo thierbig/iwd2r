@@ -495,7 +495,7 @@ class UnicornGatedTests(unittest.TestCase):
             UnicornGatedTests._pe = machine.PeImage(self.ORIG)
         return UnicornGatedTests._pe
 
-    def string_ctor(self, side, text, field, shape='inline', nul=True):
+    def string_ctor(self, side, text, field, shape='inline', nul=True, skip=False):
         import struct
         import machine
         STR_ORIG, STR_OURS, STR_FIELD = self.STR_ORIG, self.STR_OURS, self.STR_FIELD
@@ -507,6 +507,9 @@ class UnicornGatedTests(unittest.TestCase):
         le32 = lambda b: int.from_bytes(b, 'little')
         raw = text + (b'\0' if nul else b'')
         code = bytearray()
+        if skip:                              # the "ctor" never touches the member
+            m.uc.mem_write(entry, mov_dword(STR_FIELD, field) + b'\x8b\xc1\xc3')
+            return m
         if side == 'orig':
             if not nul:                       # no NUL anywhere near: the scan must give up
                 m.uc.mem_write(machine.HEAP_LO, b'\x7f' * 0x3000)
@@ -538,13 +541,13 @@ class UnicornGatedTests(unittest.TestCase):
         return m
 
     def run_string_lane(self, text_o=b'IStormX', text_u=b'IStormX', field_o=5, field_u=5,
-                        shape='inline', nul=True, lane=True):
+                        shape='inline', nul=True, lane=True, skip_o=False, skip_u=False):
         import machine
 
         def build(side, _inp, _pe):
             if side == 'orig':
-                return self.string_ctor(side, text_o, field_o, nul=nul)
-            return self.string_ctor(side, text_u, field_u, shape)
+                return self.string_ctor(side, text_o, field_o, nul=nul, skip=skip_o)
+            return self.string_ctor(side, text_u, field_u, shape, skip=skip_u)
         buf = io.StringIO()
         with redirect_stdout(buf):
             verdict = machine.run_case('string-lane', build, None, self.pe(), self.pe(),
@@ -586,6 +589,18 @@ class UnicornGatedTests(unittest.TestCase):
         self.assertIn('write-seq diff', out)
         self.assertIn('final-state diff', out)
         self.assertNotIn('string 0x14/0x20', out)
+
+    def test_string_lane_one_side_never_constructs_is_diff(self):
+        """Both sides decode as b'' when one of them never stored into the
+        member at all (the emu `this` starts zeroed): that is not "equal
+        content", it is a missing construction -- DIFF, and the line names
+        the store counts.  Neither side storing (a set whose branch leaves
+        the member alone on both) stays EQUAL."""
+        verdict, out = self.run_string_lane(text_o=b'', text_u=b'', skip_u=True)
+        self.assertEqual(verdict, 'DIFF', out)
+        self.assertIn('string 0x14/0x20: stores into the object orig=3 ours=0', out)
+        verdict, out = self.run_string_lane(text_o=b'', text_u=b'', skip_o=True, skip_u=True)
+        self.assertEqual(verdict, 'EQUAL', out)
 
 
 if __name__ == '__main__':

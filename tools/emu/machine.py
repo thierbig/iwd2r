@@ -614,7 +614,9 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     std::string) and the writes into its backing heap block -- leave the
     write lists before the write-seq / final-state comparison, raw offsets,
     ahead of field_map.  Everything else is compared as before: a non-string
-    field that differs is still a DIFF."""
+    field that differs is still a DIFF, and so is a named member that one
+    side stored into and the other never touched (the zeroed emu `this`
+    decodes as the empty string exactly like a constructed one)."""
     for s in strings or ():
         if (not isinstance(s, dict) or set(s) != {'orig', 'ours'}
                 or not all(isinstance(v, int) for v in s.values())):
@@ -678,6 +680,18 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
         str_all.append(line)
         if co_s != cu_s:
             str_bad.append(line)
+        # An all-zero object decodes as the empty string on BOTH sides, so
+        # content alone cannot tell "constructed empty" from "never
+        # constructed" (0x56FDC0: the lane names two default-constructed
+        # members): a member that ONE side stored into and the other never
+        # touched is a DIFF, whatever the content says.
+        no_s = sum(1 for r, o, z, _v in mo.writes
+                   if r == 'this' and o < s['orig'] + 12 and s['orig'] - 4 < o + z)
+        nu_s = sum(1 for r, o, z, _v in mu.writes
+                   if r == 'this' and o < s['ours'] + 24 and s['ours'] < o + z)
+        if (no_s == 0) != (nu_s == 0):
+            str_bad.append(f"string {s['orig']:#x}/{s['ours']:#x}: stores into the object "
+                           f'orig={no_s} ours={nu_s}')
         if co_s is not None:
             str_lanes['orig'][0].append((s['orig'] - 4, s['orig'] + 12))   # the 16-byte object
             if bo:
@@ -729,7 +743,7 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     print(f'  verdict: {verdict}   writes orig={len(mo.writes)} ours={len(mu.writes)} '
           f'(kept {len(wo)}/{len(wu)}{" strict" if strict else ""})   '
           f'calls {len(co_f)}/{len(cu_f)}   icount {mo.icount}/{mu.icount}')
-    for line in str_all:                    # unequal content always, the rest when verbose
+    for line in str_all + [b for b in str_bad if b not in str_all]:   # bad always, rest verbose
         if line in str_bad or verbose:
             print(f'  {line}')
     if not ret_eq:

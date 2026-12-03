@@ -27,7 +27,11 @@ Contract (see run.py):
           ours=b'..'` line, and the stores into the string object and its
           backing heap block are dropped from the write lists before the
           write-seq / final-state comparison (machine.py, string lane).
-          Name every string member the function assigns; name nothing else.
+          Name every string member the function assigns or default-constructs;
+          name nothing else.  A named member that ONE side stored into and
+          the other never touched is a DIFF whatever the content says (the
+          zeroed emu `this` decodes as the empty string exactly like a
+          constructed one).
   build(side, inp, pe, addrs, ctx) -> machine.Machine
           addrs: {'orig': VA, 'ours': VA, **CASE['extra'] resolved}
           ctx:   {'off': {side: {member: offset}}, 'sent': machine.SENT,
