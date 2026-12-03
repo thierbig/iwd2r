@@ -401,7 +401,14 @@ class Machine:
             # 0x7FCD07 refcount dance, ours copy-ctor) reduce to this store;
             # give both sides the SAME stub name so the calls compare while
             # the string internals stay out of the case by construction.
-            val = struct.unpack('<I', uc.mem_read(stack_args[0], 4))[0]
+            # deref=False (operator=(const char*) shape): stack_args[0] IS the
+            # char* to store, not a pointer to the source object -- both
+            # implementations store an own-image string pointer (exe literal /
+            # ours Empty() singleton), which vptr_norm normalizes per side.
+            if spec.get('deref', True):
+                val = struct.unpack('<I', uc.mem_read(stack_args[0], 4))[0]
+            else:
+                val = stack_args[0] & 0xFFFFFFFF
             ecx = uc.reg_read(UC_X86_REG_ECX)
             uc.mem_write(ecx, struct.pack('<I', val))
             self._rec_write(ecx, 4, val)
