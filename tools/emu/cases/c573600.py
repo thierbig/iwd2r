@@ -31,30 +31,25 @@ delete[] 0x7FC984; ours scalar ??2 / ??3 plus the _memcpy IAT slot
 with action 'copy'), all inline_ok -- allocator identity is stdlib
 representation, not port semantics (family precedent c575b90).
 
-MEASURED (oracle emu, 2026-12-02): DIFF, both sides complete (calls
-1/1 -- the base ctor's 0x100 argument agrees; return: both eax =
-this; writes orig=293 ours=161 kept 137/66, icount 740/592).
-No differing byte below this+0x4F5: the vtable store (exe dword
-0x84FB98, vptr_norm), every scalar store (m_nRadius exe WORD +0x2AE /
-ours WORD +0x2BC via field_map, the interval/modulus/duration
-DWORDs, the flip lanes field_1 = 1 / m_dwFlags |= 0x200) lands below
-the string band and agrees.  The divergence is pure VC6-TString vs
-MSVC2022-std::string representation (c575b90 family): both heap
-blocks carry the identical first-payload dword 1869366089 ("IClo"),
-but the exe's refcount-prefixed block puts it at heap+1 (ptr lane
-0x11001001, capacity lane 31) while ours puts it at heap+0 (ptr lane
-0x11001000, _Mysize 7, _Myres 15); the exe's first string triple
-writes land at this+0x4E6/0x4EA/0x4EE vs ours 0x4F4/0x504/0x508.  write-seq
-[0]/[1] additionally swaps the field_65E store: the exe
-zeros it ('this', 1630, 4, 0) BEFORE its base call, ours (base
-ctor at entry) stores it after the vtable at ('this', 1692, 4, 0)
-via field_map -- both sides make the store and the lane agrees
-in final state.
-First differing bytes: this 0x4F5-0x504, heap 0x1000-0x1007
-(listing truncated at 8).  Report: NEEDS-STATE (VC6 TString vs
-std::string representation) -- stdlib representation, not a port
-disagreement; state_diff has no byte mask and field_map cannot
-reconcile sub-member lanes of differently shaped string classes.
+MEASURED (oracle emu, 2026-12-03): EQUAL(state,layout), both sides complete
+(calls 1/1 -- the base ctor's 0x100 argument agrees; return: both eax = this;
+writes orig=293 ours=161 kept 17/16, icount 740/592). The five assigned members
+go through the string lane (CASE['strings'], exe m_pData -> our std::string):
+"ICloudX", "EFF_M40", "ICloudR" (the second description +0x50E), "ICloudA",
+"ARE_M05" read back identical from both sides.  What is left agrees in final
+state: field_65E = 0, the vtable store (exe dword 0x84FB98, vptr_norm), the
+three flip lanes field_1 = 1 / m_dwFlags |= 0x200, the second description's
+field_2C = 1 / field_2E = 0xD, m_explosion3's flag bytes field_34 / field_35 =
+1, field_38 = 1500, field_44 = 1, m_nDuration 1050, field_1D8 and m_nRadius 100
+(exe WORD +0x2AE / ours WORD +0x2BC via field_map). The store order differs and
+both sides make every store: the exe zeros field_65E (exe +0x65E) before its
+vtable store where ours stores the vtable first and field_65E second (ours
++0x69C via field_map); The store order differs (each flip stores its m_dwFlags
+before its field_1 on our side, after it in the exe, and ours hoists field_1D8
+and m_nRadius ahead of the DWORDs) and ours fuses the two flag bytes into one
+WORD store 0x0101 where the exe writes two BYTEs -- codegen, not a port
+disagreement.  Before the lane (2026-12-02) the row was NEEDS-STATE on pure
+VC6-TString vs MSVC2022-std::string representation (c575b90 family).
 """
 
 CASE = {
@@ -68,6 +63,15 @@ CASE = {
     'members': ('m_nRadius',),
     'field_mapped': True,
     'vptr_norm': True,
+    # string lane: the assigned members, exe TString m_pData -> our
+    # std::string ("ICloudX" m_explosion1.m_animation, "EFF_M40"
+    # m_explosion1.m_sound, "ICloudR" the second description +0x50E, "ICloudA"
+    # m_explosion3.m_animation, "ARE_M05" m_explosion3.m_sound)
+    'strings': [{'orig': 0x4E6, 'ours': 0x4F4},
+                {'orig': 0x4F6, 'ours': 0x50C},
+                {'orig': 0x512, 'ours': 0x530},
+                {'orig': 0x544, 'ours': 0x574},
+                {'orig': 0x554, 'ours': 0x58C}],
     'extra': {'base_orig': 0x56EDD0,
               'base_ours': ('map', '??0CProjectileArea@@QAE@G@Z'),
               'new_orig': 0x7FC95B, 'delete_orig': 0x7FC984,
