@@ -18,7 +18,10 @@ CASE = {
     'ours': '?GetActivePanelID@CScreenWorld@@QAEHXZ',
     'convention': 'thiscall',
     'this_class': 'CScreenWorld',
-    'this_size': 0xEA8,
+    'this_size': 0xEA8,         # exe max annotation 0xEA4 (+4)
+    'pdb_sizeof': 4596,         # codegen record ti=115188 (field_EA4@0xEA0,
+                                # matches our mov eax,[ecx+0xea0] @0x7B7780);
+                                # stale-TU ti=27991 sizeof 4604 has it @0xEA8
     'members': ('field_EA4',),
     'field_mapped': True,
     'extra': {},
