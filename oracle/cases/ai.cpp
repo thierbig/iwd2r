@@ -845,17 +845,15 @@ void DecodeSpellCase(CaseContext& ctx)
 // comes from the original's operator new with its name built by the original
 // CString constructor (0x7FCC88), because the tail copies and strips it.
 //
-// The sweep below covers only the inputs where the two bodies agree. The
-// inputs where the original differs are recorded in docs/evidence/40AFE0.md
-// and are left out of this case: the original's name comparisons at 0x40B461
-// and 0x40B559 go through CompareStrings 0x7E8182 (lstrcmpi, case-insensitive)
-// while our body compares with strcmp; an alignment request outside the six
-// partial nibbles answers FALSE at 0x40B444 in the original while our switch
-// has no default; the original's class dispatch table (0x40B60C) also maps
-// class values 202..209 to class masks, which our switch (1..11) lacks; and
-// the arm at 0x40B173 answers FALSE for type.Equal(ANYONE) with
-// this.Equal(NOT_SPRITE) and no check for non-sprites, while our body tests
-// `this` for both and so never fires.
+// The sweep pins the arms where the two bodies had diverged and the fix
+// brought them together: the early arm at 0x40B173 (type.Equal(ANYONE) with
+// this.Equal(NOT_SPRITE) and no check for non-sprites answers FALSE), the name
+// comparisons at 0x40B461 and 0x40B559 through CompareStrings 0x7E8182
+// (lstrcmpi, case-insensitive), a request alignment outside the six partial
+// nibbles (0x40B444 answers FALSE), and the class dispatch table at 0x40B60C,
+// which also maps the CLASS.IDS values 202..209 to class masks. Those inputs
+// are the regression test for the fix and are recorded in
+// docs/evidence/40AFE0.md.
 using OfTypeFn = int32_t(__fastcall*)(const void* self, void* edx, const void* type,
     int32_t bCheckForNonSprites, int32_t bNoNonSprites);
 constexpr uintptr_t kOfType = 0x40AFE0;
@@ -1030,13 +1028,10 @@ void OfType(CaseContext& ctx)
         for (const TypeFields& type : staticTypes) {
             for (int32_t check = 0; check <= 1; ++check) {
                 for (int32_t no = 0; no <= 1; ++no) {
-                    // Reported finding: at 0x40B173 the original answers FALSE
-                    // for type == ANYONE, this == NOT_SPRITE and no check,
-                    // while our body tests `this` for both, so this one input
-                    // is left out of the case (see docs/evidence/40AFE0.md).
-                    if (selfStatic == kTypeNOT_SPRITE && &type == &staticTypes[0] && check == 0 && no == 0) {
-                        continue;
-                    }
+                    // 0x40B173: static NOT_SPRITE with an ANYONE-equal type
+                    // and no non-sprite check answers FALSE (this is the
+                    // regression input for the fixed `type.Equal(ANYONE)`
+                    // test; it used to be skipped).
                     inputs.push_back(OfTypeInput { TypeFields {}, selfStatic, type, check, no });
                 }
             }
@@ -1110,8 +1105,7 @@ void OfType(CaseContext& ctx)
         }
     }
     // Classes the original's table sends straight past the mask test: the
-    // unset class and the values the table has no arm for (the 202..209 arms
-    // exist in the original but not in ours, so they are a reported finding).
+    // unset class and the values the table has no arm for.
     const int outsideClasses[] = { 12, 50, 201, 210, 255 };
     for (int cls : outsideClasses) {
         const int32_t masks[] = { 0, 1, 0x7FF };
@@ -1128,12 +1122,28 @@ void OfType(CaseContext& ctx)
         type.classMask = 1;
         add(self, type, 0, 0);
     }
+    // The CLASS.IDS values 202..209 (0x40B60C) take the same arms as their
+    // base classes but accept a mask holding any of their bits: 202 BARD_ALL
+    // 0x02, 203 CLERIC_ALL 0x04, 204 DRUID_ALL 0x08, 205 FIGHTER_ALL 0x31
+    // (barbarian|fighter|monk), 206 PALADIN_ALL 0x40, 207 RANGER_ALL 0x80,
+    // 208 THIEF_ALL 0x100 (rogue) and 209 MAGE_ALL 0x600
+    // (sorcerer|wizard). The empty mask was the reported finding.
+    const int allClasses[] = { 202, 203, 204, 205, 206, 207, 208, 209 };
+    const int32_t allClassMasks[] = { 0, 0x02, 0x04, 0x08, 0x31, 0x40, 0x80, 0x100,
+        0x200, 0x400, 0x600, 0x7FF, -1 };
+    for (int cls : allClasses) {
+        for (int32_t classMask : allClassMasks) {
+            TypeFields self;
+            self.classMask = classMask;
+            TypeFields type;
+            type.cls = static_cast<uint8_t>(cls);
+            add(self, type, 0, 0);
+        }
+    }
 
     // alignment: the request values 1/2/3 match the low nibble and
-    // 0x10/0x20/0x30 the high one; a full alignment request must match
-    // exactly (the arm our body lacks for the requests outside the six partial
-    // values is a reported finding, so those requests only appear with an
-    // equal `this` alignment).
+    // 0x10/0x20/0x30 the high one; a request outside those six never matches
+    // (0x40B444) unless `this` holds exactly the same value.
     const uint8_t requestAligns[] = { 0, 1, 2, 3, 0x10, 0x20, 0x30 };
     const uint8_t selfAligns[] = { 0, 1, 2, 3, 0x10, 0x20, 0x30, 0x11, 0x12, 0x13, 0x21, 0x22, 0x23,
         0x31, 0x32, 0x33, 0x99, 0xFF, 0xF1, 0x1F, 0x0F, 0xF0 };
@@ -1154,11 +1164,27 @@ void OfType(CaseContext& ctx)
         type.alignment = align;
         add(self, type, 0, 0);
     }
+    // A request outside the six partial nibbles falls through to the FALSE
+    // tail at 0x40B444 unless `this` holds exactly the request: this was the
+    // reported finding (`this` 0x11 with a 0x12 request, 0x00 vs 0x11, 0x11
+    // vs 0x99, 0x01 vs 0xF1, and every full alignment against every other
+    // `this` value).
+    const uint8_t otherAligns[] = { 0x11, 0x12, 0x13, 0x21, 0x22, 0x23, 0x31, 0x32, 0x33,
+        0x99, 0xFF, 0xF1 };
+    for (uint8_t requestAlign : otherAligns) {
+        for (uint8_t selfAlign : selfAligns) {
+            TypeFields self;
+            self.alignment = selfAlign;
+            TypeFields type;
+            type.alignment = requestAlign;
+            add(self, type, 0, 0);
+        }
+    }
 
     // instance and name: a type instance of -1 skips the first test; the names
-    // are compared after their spaces are stripped, and the second test is
-    // skipped when the request's name is empty. Case-only differences are the
-    // reported finding and stay out.
+    // are compared case-insensitively (CompareStrings 0x7E8182) after their
+    // spaces are stripped, and the second test is skipped when the request's
+    // name is empty.
     const int32_t instances[] = { -1, 0, 1, 2, static_cast<int32_t>(0x80000000u) };
     const struct NamePair {
         const char* self;
@@ -1173,6 +1199,10 @@ void OfType(CaseContext& ctx)
         { "A  B", "A B" },
         { "Fighter", "Bard" },
         { "The Fighter", "TheFighter" },
+        // 0x40B461 and 0x40B559 are case-insensitive: these differ only in
+        // case, including across the instance test (1 vs 2).
+        { "Fighter", "fighter" },
+        { "A B", "a b" },
     };
     for (int32_t selfInstance : instances) {
         for (int32_t typeInstance : instances) {
@@ -1233,10 +1263,9 @@ void OfType(CaseContext& ctx)
 // Every spec carries all thirteen leading numbers: with fewer, both bodies read
 // an uninitialized local. A quoted name always carries its two trailing
 // numbers, because with none the second _sscanf leaves those locals
-// uninitialized. The geometry tails where the original differs (height 0 is a
-// rect there but our body's test is height > 0; a point with x == 0 or y == 0
-// is a point there but our body's test is x > 0 && y > 0) are left out of this
-// case and recorded in docs/evidence/40D450.md.
+// uninitialized. The geometry tails that used to differ (height 0 is a rect in
+// both bodies now; a point with x == 0 or y == 0 is a point in both now) are
+// the regression test for the fix and are recorded in docs/evidence/40D450.md.
 using ReadTypeFn = void(__fastcall*)(void* self, void* edx, const char* data);
 constexpr uintptr_t kReadType = 0x40D450;
 
@@ -1318,6 +1347,10 @@ void ReadType(CaseContext& ctx)
     // A point: x and y are parsed, y is scaled by 4/3, width is the radius.
     specs.push_back(zero13 + " [30.40]");
     specs.push_back(zero13 + " [1000.2000.-5.-6]");
+    // 0x40D5FA accepts x >= 0 && y >= 0, so an axis of 0 is a point.
+    specs.push_back(zero13 + " [0.40]");
+    specs.push_back(zero13 + " [30.0]");
+    specs.push_back(zero13 + " [0.0]");
     // Rectangles: y and height scale by 4/3, NormalizeRect orders both axes.
     specs.push_back(zero13 + " [10.20.30.40]");
     specs.push_back(zero13 + " [30.40.10.20]");
@@ -1326,6 +1359,10 @@ void ReadType(CaseContext& ctx)
     specs.push_back(zero13 + " [10.-20.30.40]");
     specs.push_back(zero13 + " [-30.40.10.20]");
     specs.push_back(zero13 + " [1000.2000.3000.4000]");
+    // 0x40D575 accepts height >= 0, so a zero height is a rect, not a point.
+    specs.push_back(zero13 + " [0.0.0.0]");
+    specs.push_back(zero13 + " [10.20.30.0]");
+    specs.push_back(zero13 + " [-10.20.5.0]");
     // Short and malformed geometry tails: three bracket numbers, a missing
     // closing bracket, a missing opening bracket, and trailing junk.
     specs.push_back(zero13 + " [1.2.3]");

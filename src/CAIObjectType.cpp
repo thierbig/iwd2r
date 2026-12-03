@@ -614,7 +614,9 @@ BOOL CAIObjectType::OfType(const CAIObjectType& type, BOOL bCheckForNonSprites, 
         return Equal(type);
     }
 
-    if (Equal(ANYONE)) {
+    // NOTE: 0x40B173 tests `type` for ANYONE and `this` for NOT_SPRITE; an
+    // arm testing `this` for both can never fire.
+    if (type.Equal(ANYONE)) {
         if (Equal(NOT_SPRITE) && !bCheckForNonSprites) {
             return FALSE;
         }
@@ -656,6 +658,15 @@ BOOL CAIObjectType::OfType(const CAIObjectType& type, BOOL bCheckForNonSprites, 
     }
 
     if (type.m_nClass != 0 && m_nClass != type.m_nClass) {
+        // NOTE: 0x40B5D4/0x40B60C dispatch through a byte table indexed by
+        // class - 1 that also maps the CLASS.IDS values 202..209 onto the
+        // same masks: 202 BARD_ALL, 203 CLERIC_ALL, 204 DRUID_ALL,
+        // 205 FIGHTER_ALL (0x31, the barbarian/fighter/monk bits),
+        // 206 PALADIN_ALL, 207 RANGER_ALL, 208 THIEF_ALL (the rogue bit) and
+        // 209 MAGE_ALL (0x600, the sorcerer/wizard bits). Classes 12..201
+        // and 210..255 index the table's 0x0D entry, which skips the test.
+        // There are no in-tree constants for the ids (CAIOBJECTTYPE_C_* ends
+        // at 11), so they are spelled as literals with the CLASS.IDS name.
         switch (type.m_nClass) {
         case CAIOBJECTTYPE_C_BARBARIAN:
             if ((m_nClassMask & CLASSMASK_BARBARIAN) == 0) {
@@ -663,16 +674,19 @@ BOOL CAIObjectType::OfType(const CAIObjectType& type, BOOL bCheckForNonSprites, 
             }
             break;
         case CAIOBJECTTYPE_C_BARD:
+        case 202: // BARD_ALL
             if ((m_nClassMask & CLASSMASK_BARD) == 0) {
                 return FALSE;
             }
             break;
         case CAIOBJECTTYPE_C_CLERIC:
+        case 203: // CLERIC_ALL
             if ((m_nClassMask & CLASSMASK_CLERIC) == 0) {
                 return FALSE;
             }
             break;
         case CAIOBJECTTYPE_C_DRUID:
+        case 204: // DRUID_ALL
             if ((m_nClassMask & CLASSMASK_DRUID) == 0) {
                 return FALSE;
             }
@@ -682,22 +696,30 @@ BOOL CAIObjectType::OfType(const CAIObjectType& type, BOOL bCheckForNonSprites, 
                 return FALSE;
             }
             break;
+        case 205: // FIGHTER_ALL
+            if ((m_nClassMask & (CLASSMASK_BARBARIAN | CLASSMASK_FIGHTER | CLASSMASK_MONK)) == 0) {
+                return FALSE;
+            }
+            break;
         case CAIOBJECTTYPE_C_MONK:
             if ((m_nClassMask & CLASSMASK_MONK) == 0) {
                 return FALSE;
             }
             break;
         case CAIOBJECTTYPE_C_PALADIN:
+        case 206: // PALADIN_ALL
             if ((m_nClassMask & CLASSMASK_PALADIN) == 0) {
                 return FALSE;
             }
             break;
         case CAIOBJECTTYPE_C_RANGER:
+        case 207: // RANGER_ALL
             if ((m_nClassMask & CLASSMASK_RANGER) == 0) {
                 return FALSE;
             }
             break;
         case CAIOBJECTTYPE_C_ROGUE:
+        case 208: // THIEF_ALL
             if ((m_nClassMask & CLASSMASK_ROGUE) == 0) {
                 return FALSE;
             }
@@ -709,6 +731,11 @@ BOOL CAIObjectType::OfType(const CAIObjectType& type, BOOL bCheckForNonSprites, 
             break;
         case CAIOBJECTTYPE_C_WIZARD:
             if ((m_nClassMask & CLASSMASK_WIZARD) == 0) {
+                return FALSE;
+            }
+            break;
+        case 209: // MAGE_ALL
+            if ((m_nClassMask & (CLASSMASK_SORCERER | CLASSMASK_WIZARD)) == 0) {
                 return FALSE;
             }
             break;
@@ -763,12 +790,20 @@ BOOL CAIObjectType::OfType(const CAIObjectType& type, BOOL bCheckForNonSprites, 
                 return FALSE;
             }
             break;
+        default:
+            // NOTE: 0x40B444: a request that is none of the six partial
+            // nibbles never matches (the original's dispatch has no arm and
+            // falls through to the FALSE tail; our switch used to fall
+            // through to the following tests instead).
+            return FALSE;
         }
     }
 
+    // NOTE: 0x40B461 compares the names with CompareStrings 0x7E8182
+    // (lstrcmpi), not case-sensitively.
     if (type.m_nInstance != -1
         && m_nInstance != type.m_nInstance
-        && m_sName != type.m_sName) {
+        && _stricmp(m_sName, type.m_sName) != 0) {
         return FALSE;
     }
 
@@ -794,7 +829,10 @@ BOOL CAIObjectType::OfType(const CAIObjectType& type, BOOL bCheckForNonSprites, 
     }
     sThisName = sTemp;
 
-    if (type.m_sName != "" && sThisName != sOtherName) {
+    // NOTE: 0x40B559 compares the space-stripped names with CompareStrings
+    // 0x7E8182 (lstrcmpi); the 0x40B543 empty-request test is the plain
+    // strcmp 0x7E7A54, which the CString comparison below keeps.
+    if (type.m_sName != "" && _stricmp(sThisName, sOtherName) != 0) {
         return FALSE;
     }
 
@@ -1790,7 +1828,10 @@ void CAIObjectType::Read(CString sData)
     m_SpecialCase[3] = static_cast<BYTE>(nSpecialCase[3]);
     m_SpecialCase[4] = static_cast<BYTE>(nSpecialCase[4]);
 
-    if (height > 0) {
+    // NOTE: 0x40D575 tests height >= 0 (jl jumps to the point arm), so a
+    // zero height is a rectangle, not a point; 0x40D5FA tests x >= 0 &&
+    // y >= 0 (each jl jumps to the NONE arm), so an axis of 0 is a point.
+    if (height >= 0) {
         CRect r;
         r.left = x;
         r.top = 4 * y / 3;
@@ -1800,7 +1841,7 @@ void CAIObjectType::Read(CString sData)
 
         m_rect = r;
         m_nLocationType = CAIOBJECTTYPE_LOCATION_TYPE_RECT;
-    } else if (x > 0 && y > 0) {
+    } else if (x >= 0 && y >= 0) {
         m_ptCenter.x = x;
         m_ptCenter.y = 4 * y / 3;
         m_nRadius = width;
