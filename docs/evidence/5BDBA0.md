@@ -1,8 +1,8 @@
 ---
 address: 0x5BDBA0
 name: CInfGame::sub_5BDBA0
-exemption: unmeasured WSO import: world_entry, first_fight, walk_and_talk, action_bar, equip_shots, inventory, level_up, world_map: not exercised
-kind: read-only
+oracle_case: inf_game-5BDBA0
+kind: oracle
 ghidra_version: 12.1.4
 ---
 
@@ -54,3 +54,10 @@ body (SetReputation) used min/max with the same final state; ours follows the
 exe's store order in the style of the sibling ReputationAdjustment (0x5BDC00,
 "1..20 in game terms, stored x10"). Semantics: set reputation to a1 whole
 points; a2 nonzero clamps to the 1..20 range.
+
+The oracle case inf_game-5BDBA0 compares it with the original on a zeroed
+CInfGame per side, m_nReputation seeded to 0x7FFF before every call: the
+WORD read back after a2 = 0 and a2 = 1 for a1 0, 1, 2, 19, 20, 21, 200,
+201, -1, -2, 0x7FFF, 0x8000 and 40000000 pins the 32-bit x10, the WORD
+truncation and the 16-bit 200/10 clamps (0x7FFF -> -10 and 0x8000 -> 0
+unclamped; 10/200 clamped).
