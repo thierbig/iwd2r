@@ -51,6 +51,23 @@
 //     arm, deletes the message and never reads g_pChitin (0x8CF6D8). A zeroed
 //     chitin block whose +0x1C54 is the game block therefore suffices; no
 //     hook of 0x4F7500 is needed.
+//
+//   GetSpellType (0x5CAAD0) = the four flat CSpellResRefLists checked in the
+//     exe's order: songs -> 3, shapeshifts -> 4, innate -> 2, spells -> 1,
+//     and 0 with the formatted-and-dropped CString. A list is the exe's
+//     {CResRef* m_pList; UINT m_nCount} at m_spells (+0x4BF8), m_innateSpells
+//     (+0x4C00), m_songs (+0x4C08) and m_shapeshifts (+0x4C10); each side gets
+//     its own layout (the original's offsets on its block, our named members
+//     on ours) filled with the same hand-built CResRef arrays, because our
+//     CInfGame is not laid out like the exe's. The exe overwrites ecx with
+//     g_pBaldurChitin->m_pObjectGame (+0x1C54) and reads the lists off that
+//     object, not off the `this` its caller passes, while our body reads
+//     this->m_*; the case therefore points 0x8CF6DC's m_pObjectGame at the
+//     original's game block and passes that same block as `this` (the normal
+//     call shape: every in-tree caller passes the game object, so there is no
+//     behavioural delta today), and calls ours on our game object with our
+//     g_pBaldurChitin->m_pObjectGame pointed at it. The qualification itself
+//     is a separate decision and is not "fixed" here.
 #ifdef _MSC_VER
 #pragma warning(push)
 #pragma warning(disable : 4121 4201)
@@ -112,6 +129,14 @@ constexpr uintptr_t kGetShapeshifts = 0x5F6800;
 // +0x4C00, m_songs +0x4C08, m_shapeshifts +0x4C10.
 constexpr uintptr_t kOriginalSpellsOffset = 0x4BF8;
 constexpr uintptr_t kOriginalShapeshiftsOffset = 0x4C10;
+
+// 0x5CAAD0 CInfGame::GetSpellType: BYTE (the caller reads al), one stack
+// argument, the CResRef by reference; ecx is overwritten with
+// g_pBaldurChitin->m_pObjectGame (+0x1C54) before the lists are read.
+using GetSpellTypeFn = BYTE(__fastcall*)(const void* self, void* edx, const void* resRef);
+constexpr uintptr_t kGetSpellType = 0x5CAAD0;
+constexpr uintptr_t kOriginalInnateOffset = 0x4C00;
+constexpr uintptr_t kOriginalSongsOffset = 0x4C08;
 
 // 0x5AF540 CInfGame::TakeFamiliarResRef.
 using TakeFamiliarResRefFn = void(__fastcall*)(void* self, void* edx, uint32_t nLevel,
@@ -561,9 +586,216 @@ void TakeFamiliarResRef(CaseContext& ctx)
     }
 }
 
+// ---------------------------------------------------------------------------
+// 0x5CAAD0 CInfGame::GetSpellType
+
+// The four flat CSpellResRefList contents, in CInfGame's declaration order:
+// spells, innate, songs, shapeshifts.
+struct SpellListContents {
+    std::vector<std::string> spells;
+    std::vector<std::string> innate;
+    std::vector<std::string> songs;
+    std::vector<std::string> shapeshifts;
+};
+
+// The 8-byte RESREF of a CResRef: zero-padded, as both sides' constructors
+// store a name. The case builds the bytes itself so the two sides compare the
+// same value (a CResRef ctor uppercases, which is what every real caller
+// passes).
+void PutResRef(uint8_t* at, const std::string& resref)
+{
+    std::memset(at, 0, kResRefSize);
+    const size_t length = resref.size() < kResRefSize ? resref.size() : kResRefSize;
+    std::memcpy(at, resref.data(), length);
+}
+
+// The original's list: a {CResRef* m_pList; UINT m_nCount} at `offset`
+// pointing at an array of 8-byte CResRef blocks from the original's operator
+// new. No entries leaves the member zeroed (m_pList NULL, m_nCount 0).
+void FillOriginalSpellList(uint8_t* game, size_t offset, const std::vector<std::string>& entries)
+{
+    if (entries.empty()) {
+        return;
+    }
+
+    uint8_t* list = OriginalBlock(kResRefSize * entries.size());
+    for (size_t i = 0; i < entries.size(); ++i) {
+        PutResRef(list + i * kResRefSize, entries[i]);
+    }
+    Put<uint32_t>(game + offset, Address(list));
+    Put<uint32_t>(game + offset + 4, static_cast<uint32_t>(entries.size()));
+}
+
+// Ours: the same list through the named member. The CInfGame fixture is never
+// constructed, so the array is set here and leaked with it.
+void FillOursSpellList(CSpellResRefList& list, const std::vector<std::string>& entries)
+{
+    list.m_pList = nullptr;
+    list.m_nCount = 0;
+    if (entries.empty()) {
+        return;
+    }
+
+    list.m_pList = new CResRef[entries.size()];
+    list.m_nCount = static_cast<UINT>(entries.size());
+    for (size_t i = 0; i < entries.size(); ++i) {
+        list.m_pList[i] = entries[i].c_str();
+    }
+}
+
+// Both sides' four lists, each in its own layout.
+void ConfigureSpellLists(uint8_t* original, CInfGame* ours, const SpellListContents& contents)
+{
+    // Zero every member first: an empty content arm is a NULL list with count
+    // 0 on both sides, and the offsets are per-layout (our CInfGame is not
+    // laid out like the exe's).
+    for (const uintptr_t offset : { kOriginalSpellsOffset, kOriginalInnateOffset, kOriginalSongsOffset,
+             kOriginalShapeshiftsOffset }) {
+        Put<uint32_t>(original + offset, 0);
+        Put<uint32_t>(original + offset + 4, 0);
+    }
+    FillOriginalSpellList(original, kOriginalSpellsOffset, contents.spells);
+    FillOriginalSpellList(original, kOriginalInnateOffset, contents.innate);
+    FillOriginalSpellList(original, kOriginalSongsOffset, contents.songs);
+    FillOriginalSpellList(original, kOriginalShapeshiftsOffset, contents.shapeshifts);
+
+    FillOursSpellList(ours->m_spells, contents.spells);
+    FillOursSpellList(ours->m_innateSpells, contents.innate);
+    FillOursSpellList(ours->m_songs, contents.songs);
+    FillOursSpellList(ours->m_shapeshifts, contents.shapeshifts);
+}
+
+// One comparison: both sides' GetSpellType for the same 8-byte resref. The
+// formatted-and-dropped invalid-spell CString is not observable, so the BYTE
+// return is the whole result.
+void CheckSpellType(CaseContext& ctx, uint8_t* originalGame, CInfGame* oursGame,
+    const std::string& resref)
+{
+    ctx.SetInputs("resRef \"" + resref + "\"");
+
+    BYTE originalResult = 0;
+    ctx.CallOriginal([&] {
+        uint8_t* argument = OriginalBlock(kResRefSize);
+        PutResRef(argument, resref);
+        originalResult = reinterpret_cast<GetSpellTypeFn>(kGetSpellType)(originalGame, nullptr,
+            argument);
+    });
+
+    const CResRef oursArgument(resref.c_str());
+    const BYTE oursResult = oursGame->GetSpellType(oursArgument);
+
+    ctx.CountInputs(1);
+    oracle::Compare(ctx, originalResult, oursResult);
+}
+
+void GetSpellType(CaseContext& ctx)
+{
+    OurGlobalsReset reset;
+
+    // The original's game and chitin: 0x8CF6DC + 0x1C54 points at the game
+    // block the exe reads the four lists off, and that same block is `this`.
+    uint8_t* originalGame = nullptr;
+    ctx.SetInputs("allocating the original's CInfGame and chitin blocks");
+    ctx.CallOriginal([&] {
+        originalGame = OriginalBlock(kOriginalGameSize);
+        uint8_t* chitin = OriginalBlock(kOriginalChitinSize);
+        Put<uint32_t>(chitin + kObjectGameOffset, Address(originalGame));
+        Put<uint32_t>(reinterpret_cast<uint8_t*>(kBaldurChitinGlobal), Address(chitin));
+    });
+
+    // Ours: the same call shape. Our body reads this->m_*, but every in-tree
+    // caller passes g_pBaldurChitin->GetObjectGame(), so the singleton carries
+    // our game object too.
+    CInfGame* oursGame = OursBlock<CInfGame>();
+    CBaldurChitin* oursChitin = OursBlock<CBaldurChitin>();
+    oursChitin->m_pObjectGame = oursGame;
+    g_pBaldurChitin = oursChitin;
+    g_pChitin = reinterpret_cast<CChitin*>(oursChitin);
+
+    const auto configure = [&](const SpellListContents& contents) {
+        ctx.CallOriginal([&] { ConfigureSpellLists(originalGame, oursGame, contents); });
+    };
+
+    // All four lists populated: a hit in each, the first/middle/last entry of
+    // a multi-entry list, resrefs shared by several lists (the precedence),
+    // and the fall-through 0 (absent, empty, prefix, one byte too long).
+    configure({
+        { "SPWI101", "DUAL0001", "DUAL0002", "DUAL0003", "SPWI102" },
+        { "SPIN101", "DUAL0001", "DUAL0002", "DUAL0003" },
+        { "SONG001", "DUAL0001" },
+        { "SHAP001", "DUAL0001", "DUAL0002" },
+    });
+    for (const char* resref : { "SPWI101", "SPWI102", "SPIN101", "SONG001", "SHAP001",
+             "DUAL0003", "DUAL0002", "DUAL0001", "NOTHERE", "", "SPWI", "SPWI101X" }) {
+        CheckSpellType(ctx, originalGame, oursGame, resref);
+    }
+
+    // Every pair of lists holding the same resref: the full order
+    // songs > shapeshifts > innate > spells.
+    configure({
+        { "SPWI201", "PSSP001", "PSHS001", "PNSP001" },
+        { "SPIN201", "PNSP001", "PSHI001", "PSHN001" },
+        { "SONG201", "PSHS001", "PSHI001", "PSHR001" },
+        { "SHAP201", "PSSP001", "PSHN001", "PSHR001" },
+    });
+    for (const char* resref : { "PSHR001", "PSHS001", "PSHI001", "PSHN001", "PSSP001", "PNSP001" }) {
+        CheckSpellType(ctx, originalGame, oursGame, resref);
+    }
+
+    // Each list alone (the other three empty arms), then all four empty.
+    configure({ { "SPWI301" }, {}, {}, {} });
+    CheckSpellType(ctx, originalGame, oursGame, "SPWI301");
+    CheckSpellType(ctx, originalGame, oursGame, "SPIN301");
+
+    configure({ {}, { "SPIN301" }, {}, {} });
+    CheckSpellType(ctx, originalGame, oursGame, "SPIN301");
+    CheckSpellType(ctx, originalGame, oursGame, "SPWI301");
+
+    configure({ {}, {}, { "SONG301" }, {} });
+    CheckSpellType(ctx, originalGame, oursGame, "SONG301");
+    CheckSpellType(ctx, originalGame, oursGame, "SPIN301");
+
+    configure({ {}, {}, {}, { "SHAP301" } });
+    CheckSpellType(ctx, originalGame, oursGame, "SHAP301");
+    CheckSpellType(ctx, originalGame, oursGame, "SONG301");
+
+    // All four empty: m_pList NULL, m_nCount 0.
+    configure({});
+    CheckSpellType(ctx, originalGame, oursGame, "");
+    CheckSpellType(ctx, originalGame, oursGame, "SPWI301");
+
+    // Index edges: a match at the middle and at the last entry of a longer
+    // list, and an all-zero (empty) resref sitting in a list, which the same
+    // 8-byte compare finds.
+    configure({
+        { "SPWI401", "SPWI402", "SPWI403" },
+        { "", "SPIN402" },
+        { "SONG401" },
+        { "SHAP401", "SHAP402" },
+    });
+    for (const char* resref : { "SPWI403", "SPWI402", "SPIN402", "SHAP402", "" }) {
+        CheckSpellType(ctx, originalGame, oursGame, resref);
+    }
+
+    // A non-NULL list with count 0: the loop reads the count, not the pointer,
+    // so the entry is a miss on both sides.
+    ctx.SetInputs("a non-NULL spells list with count 0");
+    ctx.CallOriginal([&] {
+        uint8_t* stray = OriginalBlock(kResRefSize);
+        PutResRef(stray, "SPWI501");
+        Put<uint32_t>(originalGame + kOriginalSpellsOffset, Address(stray));
+        Put<uint32_t>(originalGame + kOriginalSpellsOffset + 4, 0);
+    });
+    oursGame->m_spells.m_pList = new CResRef[1];
+    oursGame->m_spells.m_pList[0] = "SPWI501";
+    oursGame->m_spells.m_nCount = 0;
+    CheckSpellType(ctx, originalGame, oursGame, "SPWI501");
+}
+
 } // namespace
 
 ORACLE_CASE("inf_game-45B610", Sub45B610);
 ORACLE_CASE("inf_game-5BDBA0", Sub5BDBA0);
 ORACLE_CASE("inf_game-5F6800", GetShapeshifts);
 ORACLE_CASE("inf_game-5AF540", TakeFamiliarResRef);
+ORACLE_CASE("inf_game-5CAAD0", GetSpellType);
