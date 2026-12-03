@@ -555,7 +555,10 @@ std::string DumpOriginalLines(const uint8_t* store)
             text += "\nnode loop";
             break;
         }
-        const uint8_t* line = node + kMfcNodeData;
+        // A CPtrList node stores the element pointer at node+8 (the list is
+        // a CList<void*>, not a CList of inline records).
+        const uint8_t* line
+            = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(Read32(node, kMfcNodeData)));
         const uint16_t usage[3] = { Read16(line, kLineUsageCount), Read16(line, kLineUsageCount + 2),
             Read16(line, kLineUsageCount + 4) };
         text += "\n" + LineText(line + kLineItemId, Read16(line, kLineWear), usage, Read32(line, kLineDynamicFlags),
