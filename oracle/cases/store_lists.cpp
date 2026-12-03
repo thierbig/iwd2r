@@ -561,8 +561,7 @@ std::string DumpOriginalLines(const uint8_t* store)
             = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(Read32(node, kMfcNodeData)));
         const uint16_t usage[3] = { Read16(line, kLineUsageCount), Read16(line, kLineUsageCount + 2),
             Read16(line, kLineUsageCount + 4) };
-        text += "\n" + LineText(line + kLineItemId, Read16(line, kLineWear), usage, Read32(line, kLineDynamicFlags),
-            Read32(line, kLineInStock), Read32(line, kLineStoreFlags));
+        text += "\n" + LineText(line + kLineItemId, Read16(line, kLineWear), usage, Read32(line, kLineDynamicFlags), Read32(line, kLineInStock), Read32(line, kLineStoreFlags));
         node = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(Read32(node, kMfcNodeNext)));
     }
     if (walked != count) {
@@ -577,8 +576,7 @@ std::string DumpOursLines(CStore* store)
     POSITION pos = store->m_lInventory.GetHeadPosition();
     while (pos != nullptr) {
         const CStoreFileItem* line = store->m_lInventory.GetNext(pos);
-        text += "\n" + LineText(line->m_itemId, line->m_wear, line->m_usageCount, line->m_dynamicFlags,
-            line->m_nInStock, line->m_nStoreFlags);
+        text += "\n" + LineText(line->m_itemId, line->m_wear, line->m_usageCount, line->m_dynamicFlags, line->m_nInStock, line->m_nStoreFlags);
     }
     return text;
 }
