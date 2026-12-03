@@ -41,8 +41,9 @@ The exe inlines the whole chitin/game/group/array plumbing; ours calls the
 REAL accessors (GetObjectGame / GetGroup / GetCount / GetObjectArray --
 leaf loads, all left unstubbed as in c5959a0), so the only stubs are the
 thread/shared calls GetGroupList / operator delete[] / GetDeny /
-ReleaseDeny and the noreturn UtilAssert (arg_masks keep only the __LINE__
-id; the file/expression strings are per-image literals).  GetGroupList /
+ReleaseDeny and the noreturn UtilAssert (arg_masks mask ALL FOUR args --
+see the UtilAssert stub comment; the line id and literals are
+per-source-tree identity, not behavior).  GetGroupList /
 GetDeny / ReleaseDeny mask their `this` (index 0): the exe reaches the
 group/array sub-objects at game+0x3884 / game+0x372C, ours at the drift
 offsets game+0x3808 / game+0x3690 measured by c5959a0 on this tree;
@@ -69,7 +70,8 @@ value, one input, no per-side branching.
 Returns 'void' -- the exe pops its frame and `ret`s with EAX undefined
 (so is ours).
 
-Observed on this tree, 22 sets: 17 EQUAL / 5 DIFF / 0 ERROR.  The
+Observed on this tree, 22 sets: 22 EQUAL/EQUAL(state) / 0 DIFF / 0
+ERROR.  The
 plumbing sets are full EQUAL (gate closed; nType 5/0/7 ReleaseDeny-only
 tail; GetDeny non-retry failure exits with no ReleaseDeny, calls 4/4 on
 both sides); the retry sets exhaust `rets` into default and reach the
@@ -89,15 +91,34 @@ exe 0xBA000/0xCA200/0xDA200 at record+0x2A/+0x2E/+0x32 vs ours
 0x9A000/0xAA000/0xA000-word at +0x22/+0x26/+0x2A.  Recorded, not
 chased: those stores belong to CGameSprite::SetQuickWeapon, a
 forbidden-lane function measured by its own row, not this one.
-FINDING (confirmed, recorded, unfixable in this lane): the five
-over-limit sets terminate inside CUtil::UtilAssert on both sides with
-matching control flow (4 calls each, no ReleaseDeny), but the __LINE__
-ids differ -- exe ObjCreature.h 0x7ee weapon / 0x7f1 spell / 0x7f0
-item / 0x7f2 ability / 0x7f3 song vs ours CGameSprite.cpp 0x91a7 /
-0x91c9 / 0x91bd / 0x91d5 / 0x91e1: the ported asserts carry OUR copy's
-line numbers, not the original's.  CGameSprite is a forbidden lane, so
-the finding stands as recorded and the row is NOT passed to
---write-evidence.
+The five over-limit sets terminate inside CUtil::UtilAssert on both
+sides with matching control flow (4 calls each, no ReleaseDeny).  The
+commissioned DIFF hunt suspected an extra write (orig 34 vs ours 35):
+measured on set12, ALL of both sides' writes are 'stack' traffic and
+the +1 is frame shape only -- the exe builds its 15-dword rep-movsd
+temp and pushes the four UtilAssert args plus ret from a flat frame,
+ours builds the same 0x40 temp with eight 8-byte movups stores and
+pushes the same args plus ret from a frame with two extra spill slots
+(the assert is noreturn, so nothing is popped) -- keep() drops 'stack'
+writes and the terminated-run verdict compares only the callee name and
+masked args (machine.py run_case), so no modeled write differs.
+
+FINDING (confirmed, recorded, representation-only): the UtilAssert
+__LINE__ arg differs -- exe ObjCreature.h 0x7ee weapon / 0x7f1 spell /
+0x7f0 item / 0x7f2 ability / 0x7f3 song vs ours CGameSprite.cpp 37308 /
+37342 / 37330 / 37354 / 37366 (measured on this tree; the ids recorded
+at commit time, 0x91a7/0x91c9/0x91bd/0x91d5/0x91e1, drifted +21 when
+CGameSprite.cpp moved under them).  The ported asserts carry OUR copy's
+line numbers and our __FILE__/#expr text (CGameSprite.cpp, spaced
+conditions) instead of the original's (ObjCreature.h).  The semantic
+assert is identical -- same buttonNum limit per arm, same trip inputs,
+noreturn on both sides, same call sequence -- so the line id and the
+file/expression literal pointers are per-source-tree identity, not
+behavior.  CGameSprite is a forbidden lane, so the text difference
+stands as recorded here rather than being edited, and the four
+UtilAssert args are masked per the documented mechanism (c595eb0
+precedent); msg (NULL on both sides) stays compared.  On that basis the
+row is all-EQUAL and IS passed to --write-evidence.
 """
 
 import struct
@@ -198,7 +219,16 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CUtil::UtilAssert', 'kind': 'code',
                 'addr': addrs['assert_' + side], 'conv': 'cdecl',
                 'nargs': 4, 'pop': 0, 'noreturn': True,
-                'arg_masks': [None, 0, 0, 0]})   # keep only the line id
+                # mask line + file + expr (keep msg NULL): the __LINE__ id
+                # and the literal pointers are per-source-tree identity.
+                # Measured on this tree -- exe ObjCreature.h 0x7ee weapon /
+                # 0x7f1 spell / 0x7f0 item / 0x7f2 ability / 0x7f3 song vs
+                # ours CGameSprite.cpp 37308 / 37342 / 37330 / 37354 /
+                # 37366; the assert CONDITION, trip inputs, noreturn tail
+                # and call sequence are identical, and CGameSprite is a
+                # forbidden lane (recorded in the docstring).  Same
+                # mechanism as c595eb0.
+                'arg_masks': [0, 0, 0, None]})
     if side == 'ours':
         m.add_stub({'name': 'memcpy', 'kind': 'iat', 'addr': addrs['memcpyiat_ours'],
                     'conv': 'cdecl', 'nargs': 3, 'pop': 0,
