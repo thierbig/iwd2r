@@ -285,12 +285,31 @@ void Sub5BDBA0(CaseContext& ctx)
 
     static const ReputationInput kInputs[] = {
         // a2 = 0: the store happens, nothing clamps.
-        { 0, 0 }, { 1, 0 }, { 2, 0 }, { 20, 0 }, { 21, 0 }, { -1, 0 }, { -2, 0 },
-        { 0x7FFF, 0 }, { 0x8000, 0 }, { 40000000, 0 },
+        { 0, 0 },
+        { 1, 0 },
+        { 2, 0 },
+        { 20, 0 },
+        { 21, 0 },
+        { -1, 0 },
+        { -2, 0 },
+        { 0x7FFF, 0 },
+        { 0x8000, 0 },
+        { 40000000, 0 },
         // a2 = 1: the clamp arm. The product truncates to a WORD and the
         // clamp compares the WORD against 200 then 10.
-        { 0, 1 }, { 1, 1 }, { 2, 1 }, { 19, 1 }, { 20, 1 }, { 21, 1 }, { 200, 1 }, { 201, 1 },
-        { -1, 1 }, { -2, 1 }, { 0x7FFF, 1 }, { 0x8000, 1 }, { 40000000, 1 },
+        { 0, 1 },
+        { 1, 1 },
+        { 2, 1 },
+        { 19, 1 },
+        { 20, 1 },
+        { 21, 1 },
+        { 200, 1 },
+        { 201, 1 },
+        { -1, 1 },
+        { -2, 1 },
+        { 0x7FFF, 1 },
+        { 0x8000, 1 },
+        { 40000000, 1 },
     };
 
     for (const ReputationInput& input : kInputs) {
