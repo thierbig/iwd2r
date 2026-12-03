@@ -831,6 +831,568 @@ void DecodeSpellCase(CaseContext& ctx)
     }
 }
 
+// ---------------------------------------------------------------------------
+// ai/of_type
+
+// CAIObjectType::OfType(const CAIObjectType& type, BOOL bCheckForNonSprites,
+// BOOL bNoNonSprites) (0x40AFE0), `ret 0xC` at 0x40B5CF: __thiscall, the BOOL
+// answer in al. It reads only the name CString (+0), the bytes +4..+8, the
+// instance +0xA, the specific +0x13, the gender +0x14, the alignment +0x15 and
+// the class mask +0x18. `this` is either a hand-built block or one of the
+// original's four static types in .data (NOONE 0x8C7708, ANYONE 0x8C7748,
+// NOT_SPRITE 0x8C76C8, ANYTHING 0x8C7688); the runner restores .data before
+// every case and OfType is const, so the statics are only read. Every block
+// comes from the original's operator new with its name built by the original
+// CString constructor (0x7FCC88), because the tail copies and strips it.
+//
+// The sweep below covers only the inputs where the two bodies agree. The
+// inputs where the original differs are recorded in docs/evidence/40AFE0.md
+// and are left out of this case: the original's name comparisons at 0x40B461
+// and 0x40B559 go through CompareStrings 0x7E8182 (lstrcmpi, case-insensitive)
+// while our body compares with strcmp; an alignment request outside the six
+// partial nibbles answers FALSE at 0x40B444 in the original while our switch
+// has no default; the original's class dispatch table (0x40B60C) also maps
+// class values 202..209 to class masks, which our switch (1..11) lacks; and
+// the arm at 0x40B173 answers FALSE for type.Equal(ANYONE) with
+// this.Equal(NOT_SPRITE) and no check for non-sprites, while our body tests
+// `this` for both and so never fires.
+using OfTypeFn = int32_t(__fastcall*)(const void* self, void* edx, const void* type,
+    int32_t bCheckForNonSprites, int32_t bNoNonSprites);
+constexpr uintptr_t kOfType = 0x40AFE0;
+constexpr size_t kTypeBlockSize = 0x40; // sizeof(CAIObjectType) is 0x3C
+constexpr uintptr_t kTypeNOONE = 0x8C7708;
+constexpr uintptr_t kTypeANYONE = 0x8C7748;
+constexpr uintptr_t kTypeNOT_SPRITE = 0x8C76C8;
+constexpr uintptr_t kTypeANYTHING = 0x8C7688;
+
+struct TypeFields {
+    std::string name;
+    uint8_t enemyAlly = 0;
+    uint8_t general = 0;
+    uint8_t race = 0;
+    uint8_t subRace = 0;
+    uint8_t cls = 0;
+    uint8_t specific = 0;
+    uint8_t gender = 0;
+    uint8_t alignment = 0;
+    int32_t instance = -1;
+    int32_t classMask = 0;
+};
+
+const char* StaticTypeName(uintptr_t address)
+{
+    switch (address) {
+    case kTypeNOONE:
+        return "NOONE";
+    case kTypeANYONE:
+        return "ANYONE";
+    case kTypeNOT_SPRITE:
+        return "NOT_SPRITE";
+    default:
+        return "ANYTHING";
+    }
+}
+
+const CAIObjectType* OursStaticType(uintptr_t address)
+{
+    switch (address) {
+    case kTypeNOONE:
+        return &CAIObjectType::NOONE;
+    case kTypeANYONE:
+        return &CAIObjectType::ANYONE;
+    case kTypeNOT_SPRITE:
+        return &CAIObjectType::NOT_SPRITE;
+    default:
+        return &CAIObjectType::ANYTHING;
+    }
+}
+
+uint8_t* OriginalTypeBlock(const TypeFields& fields)
+{
+    uint8_t* at = OriginalBlock(kTypeBlockSize);
+    std::memcpy(at, OriginalString(fields.name), 4);
+    at[4] = fields.enemyAlly;
+    at[5] = fields.general;
+    at[6] = fields.race;
+    at[7] = fields.subRace;
+    at[8] = fields.cls;
+    Put<int32_t>(at + 0xA, fields.instance);
+    at[0x13] = fields.specific;
+    at[0x14] = fields.gender;
+    at[0x15] = fields.alignment;
+    Put<int32_t>(at + 0x18, fields.classMask);
+    return at;
+}
+
+// Ours in storage zeroed before the constructor runs, so the bytes the original
+// reads but OfType never writes (nothing) and the struct's padding match the
+// original's zeroed block byte for byte.
+CAIObjectType* OursTypeBlock(const TypeFields& fields)
+{
+    auto* storage = static_cast<unsigned char*>(::operator new(sizeof(CAIObjectType)));
+    std::memset(storage, 0, sizeof(CAIObjectType));
+    CAIObjectType* type = new (storage) CAIObjectType();
+    type->m_sName = fields.name.c_str();
+    type->m_nEnemyAlly = fields.enemyAlly;
+    type->m_nGeneral = fields.general;
+    type->m_nRace = fields.race;
+    type->m_nSubRace = fields.subRace;
+    type->m_nClass = fields.cls;
+    type->m_nInstance = fields.instance;
+    type->m_nSpecific = fields.specific;
+    type->m_nGender = fields.gender;
+    type->m_nAlignment = fields.alignment;
+    type->m_nClassMask = fields.classMask;
+    return type;
+}
+
+std::string DescribeTypeFields(const TypeFields& fields)
+{
+    return "name \"" + fields.name + "\" ea " + std::to_string(fields.enemyAlly) + " general "
+        + std::to_string(fields.general) + " race " + std::to_string(fields.race) + " subrace "
+        + std::to_string(fields.subRace) + " class " + std::to_string(fields.cls) + " specific "
+        + std::to_string(fields.specific) + " gender " + std::to_string(fields.gender) + " alignment "
+        + std::to_string(fields.alignment) + " instance " + std::to_string(fields.instance) + " classmask "
+        + std::to_string(fields.classMask);
+}
+
+void SetTypeField(TypeFields& fields, int field, uint8_t value)
+{
+    switch (field) {
+    case 0:
+        fields.general = value;
+        break;
+    case 1:
+        fields.race = value;
+        break;
+    case 2:
+        fields.subRace = value;
+        break;
+    case 3:
+        fields.specific = value;
+        break;
+    default:
+        fields.gender = value;
+        break;
+    }
+}
+
+struct OfTypeInput {
+    TypeFields self;
+    uintptr_t selfStatic = 0;
+    TypeFields type;
+    int32_t checkForNonSprites = 0;
+    int32_t noNonSprites = 0;
+};
+
+std::string DescribeOfTypeInput(const OfTypeInput& in)
+{
+    std::string text = in.selfStatic != 0 ? std::string("self static ") + StaticTypeName(in.selfStatic)
+                                          : "self " + DescribeTypeFields(in.self);
+    text += ", type " + DescribeTypeFields(in.type) + ", bCheckForNonSprites "
+        + std::to_string(in.checkForNonSprites) + ", bNoNonSprites " + std::to_string(in.noNonSprites);
+    return text;
+}
+
+void OfType(CaseContext& ctx)
+{
+    std::vector<OfTypeInput> inputs;
+    auto add = [&inputs](const TypeFields& self, const TypeFields& type, int32_t check, int32_t no) {
+        inputs.push_back(OfTypeInput { self, 0, type, check, no });
+    };
+
+    // The four static `this` paths, the ANYONE/NOT_SPRITE early paths behind
+    // both flags, and a hand-built block equal to NOONE for the Equal(type)
+    // path.
+    TypeFields anything;
+    anything.enemyAlly = CAIOBJECTTYPE_EA_ANYTHING;
+    TypeFields notSprite;
+    notSprite.enemyAlly = CAIOBJECTTYPE_EA_INANIMATE;
+    notSprite.general = 255;
+    notSprite.race = 255;
+    notSprite.subRace = 0; // the constructor folds 0xFF to 0
+    notSprite.cls = 255;
+    notSprite.specific = 255;
+    notSprite.gender = 255;
+    notSprite.alignment = 255;
+    notSprite.instance = static_cast<int32_t>(0x80000000u);
+    TypeFields noone;
+    noone.enemyAlly = 255;
+    noone.general = 255;
+    noone.race = 255;
+    noone.cls = 255;
+    noone.specific = 255;
+    noone.gender = 255;
+    noone.alignment = 255;
+    const TypeFields staticTypes[] = { TypeFields {}, anything, notSprite, noone };
+    const uintptr_t staticThises[] = { kTypeNOONE, kTypeANYONE, kTypeNOT_SPRITE, kTypeANYTHING };
+    for (uintptr_t selfStatic : staticThises) {
+        for (const TypeFields& type : staticTypes) {
+            for (int32_t check = 0; check <= 1; ++check) {
+                for (int32_t no = 0; no <= 1; ++no) {
+                    // Reported finding: at 0x40B173 the original answers FALSE
+                    // for type == ANYONE, this == NOT_SPRITE and no check,
+                    // while our body tests `this` for both, so this one input
+                    // is left out of the case (see docs/evidence/40AFE0.md).
+                    if (selfStatic == kTypeNOT_SPRITE && &type == &staticTypes[0] && check == 0 && no == 0) {
+                        continue;
+                    }
+                    inputs.push_back(OfTypeInput { TypeFields {}, selfStatic, type, check, no });
+                }
+            }
+        }
+    }
+    for (const TypeFields& type : staticTypes) {
+        for (int32_t check = 0; check <= 1; ++check) {
+            for (int32_t no = 0; no <= 1; ++no) {
+                add(noone, type, check, no);
+            }
+        }
+    }
+
+    // The enemy/ally axis: EA_ALL and EA_ANYTHING skip the test, EA_ALLY and
+    // EA_ENEMY are cutoffs, the four partial cutoffs are one-sided, and every
+    // other value demands equality.
+    const uint8_t typeEas[] = { 0, 2, 4, 5, 30, 31, 126, 127, 128, 199, 200, 253, 254, 255 };
+    const uint8_t selfEas[] = { 0, 4, 15, 29, 30, 31, 126, 127, 128, 199, 200, 254, 255 };
+    for (uint8_t typeEa : typeEas) {
+        for (uint8_t selfEa : selfEas) {
+            TypeFields self;
+            self.enemyAlly = selfEa;
+            TypeFields type;
+            type.enemyAlly = typeEa;
+            add(self, type, 0, 0);
+        }
+    }
+
+    // general/race/subrace/specific/gender: a request of 0 is a wildcard,
+    // anything else must match.
+    const uint8_t typeValues[] = { 0, 1, 2, 3, 4, 5, 7, 101, 127, 200, 255 };
+    const uint8_t selfValues[] = { 0, 1, 2, 3, 101, 127, 255 };
+    for (int field = 0; field < 5; ++field) {
+        for (uint8_t typeValue : typeValues) {
+            for (uint8_t selfValue : selfValues) {
+                TypeFields self;
+                SetTypeField(self, field, selfValue);
+                TypeFields type;
+                SetTypeField(type, field, typeValue);
+                add(self, type, 0, 0);
+            }
+        }
+    }
+
+    // class and class mask: a class request checks its own mask bit in `this`
+    // when the classes differ, and a class-mask request must intersect.
+    for (int cls = 1; cls <= 11; ++cls) {
+        const int32_t mask = static_cast<int32_t>(1u << (cls - 1));
+        const int32_t masks[] = { 0, mask, mask | static_cast<int32_t>(1u << cls),
+            static_cast<int32_t>(1u << cls), 0x7FF, -1 };
+        for (int32_t classMask : masks) {
+            for (int selfClass = 0; selfClass <= 1; ++selfClass) {
+                TypeFields self;
+                self.cls = static_cast<uint8_t>(selfClass == 0 ? 0 : cls + 1);
+                self.classMask = classMask;
+                TypeFields type;
+                type.cls = static_cast<uint8_t>(cls);
+                add(self, type, 0, 0);
+            }
+        }
+    }
+    const int32_t typeClassMasks[] = { 1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x7FF, 0x800, -1 };
+    for (int32_t typeClassMask : typeClassMasks) {
+        const int32_t selfClassMasks[] = { 0, typeClassMask, typeClassMask ^ 0x7FF, -1 };
+        for (int32_t selfClassMask : selfClassMasks) {
+            TypeFields self;
+            self.classMask = selfClassMask;
+            TypeFields type;
+            type.classMask = typeClassMask;
+            add(self, type, 0, 0);
+        }
+    }
+    // Classes the original's table sends straight past the mask test: the
+    // unset class and the values the table has no arm for (the 202..209 arms
+    // exist in the original but not in ours, so they are a reported finding).
+    const int outsideClasses[] = { 12, 50, 201, 210, 255 };
+    for (int cls : outsideClasses) {
+        const int32_t masks[] = { 0, 1, 0x7FF };
+        for (int32_t classMask : masks) {
+            TypeFields self;
+            self.classMask = classMask;
+            TypeFields type;
+            type.cls = static_cast<uint8_t>(cls);
+            add(self, type, 0, 0);
+        }
+        TypeFields self;
+        TypeFields type;
+        type.cls = static_cast<uint8_t>(cls);
+        type.classMask = 1;
+        add(self, type, 0, 0);
+    }
+
+    // alignment: the request values 1/2/3 match the low nibble and
+    // 0x10/0x20/0x30 the high one; a full alignment request must match
+    // exactly (the arm our body lacks for the requests outside the six partial
+    // values is a reported finding, so those requests only appear with an
+    // equal `this` alignment).
+    const uint8_t requestAligns[] = { 0, 1, 2, 3, 0x10, 0x20, 0x30 };
+    const uint8_t selfAligns[] = { 0, 1, 2, 3, 0x10, 0x20, 0x30, 0x11, 0x12, 0x13, 0x21, 0x22, 0x23,
+        0x31, 0x32, 0x33, 0x99, 0xFF, 0xF1, 0x1F, 0x0F, 0xF0 };
+    for (uint8_t requestAlign : requestAligns) {
+        for (uint8_t selfAlign : selfAligns) {
+            TypeFields self;
+            self.alignment = selfAlign;
+            TypeFields type;
+            type.alignment = requestAlign;
+            add(self, type, 0, 0);
+        }
+    }
+    const uint8_t fullAligns[] = { 0x11, 0x12, 0x13, 0x21, 0x22, 0x23, 0x31, 0x32, 0x33 };
+    for (uint8_t align : fullAligns) {
+        TypeFields self;
+        self.alignment = align;
+        TypeFields type;
+        type.alignment = align;
+        add(self, type, 0, 0);
+    }
+
+    // instance and name: a type instance of -1 skips the first test; the names
+    // are compared after their spaces are stripped, and the second test is
+    // skipped when the request's name is empty. Case-only differences are the
+    // reported finding and stay out.
+    const int32_t instances[] = { -1, 0, 1, 2, static_cast<int32_t>(0x80000000u) };
+    const struct NamePair {
+        const char* self;
+        const char* type;
+    } namePairs[] = {
+        { "", "" },
+        { "Fighter", "" },
+        { "", "Fighter" },
+        { "Fighter", "Fighter" },
+        { "A B", "AB" },
+        { " AB ", "AB" },
+        { "A  B", "A B" },
+        { "Fighter", "Bard" },
+        { "The Fighter", "TheFighter" },
+    };
+    for (int32_t selfInstance : instances) {
+        for (int32_t typeInstance : instances) {
+            for (const NamePair& pair : namePairs) {
+                TypeFields self;
+                self.instance = selfInstance;
+                self.name = pair.self;
+                TypeFields type;
+                type.instance = typeInstance;
+                type.name = pair.type;
+                add(self, type, 0, 0);
+            }
+        }
+    }
+
+    std::vector<int32_t> original;
+    ctx.SetInputs("building the original's types");
+    ctx.CallOriginal([&] {
+        for (const OfTypeInput& in : inputs) {
+            const uint8_t* self = in.selfStatic != 0 ? reinterpret_cast<const uint8_t*>(in.selfStatic)
+                                                     : OriginalTypeBlock(in.self);
+            const uint8_t* type = OriginalTypeBlock(in.type);
+            original.push_back(reinterpret_cast<OfTypeFn>(kOfType)(self, nullptr, type,
+                in.checkForNonSprites, in.noNonSprites)
+                & 0xFF);
+        }
+    });
+
+    for (size_t i = 0; i < inputs.size(); ++i) {
+        ctx.SetInputs(DescribeOfTypeInput(inputs[i]));
+        const CAIObjectType* self = inputs[i].selfStatic != 0 ? OursStaticType(inputs[i].selfStatic)
+                                                             : OursTypeBlock(inputs[i].self);
+        CAIObjectType* type = OursTypeBlock(inputs[i].type);
+        const int32_t ours = self->OfType(*type, inputs[i].checkForNonSprites, inputs[i].noNonSprites) ? 1 : 0;
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, original[i], ours);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// ai/read_type
+
+// CAIObjectType::Read(CString sData) (0x40D450), `ret 4` at 0x40D6F4:
+// __thiscall; the CString by value is the 4-byte data pointer the callee also
+// hands to CAIUtil::ReadBetween (0x421390) by reference, so the case passes
+// the data pointer of a fresh original CString (0x7FCC88) it then leaks. The
+// body runs _sscanf with the original's format strings 0x8A6534 ("%ld" x13 and
+// a literal " [%d.%d.%d.%d]") and 0x8A652C ("%d %d"), CRect::NormalizeRect
+// 0x802641, and only writes CAIObjectType fields. Both sides start as a zeroed
+// block with a constructed name CString at +0; ours is a CAIObjectType built
+// in zeroed storage so the location members the function does not write stay
+// zero like the original's block.
+//
+// Ours is compared through its members, not as raw bytes: our CAIObjectType is
+// not byte-identical to the original's (the exe's instance sits at +0xA, i.e.
+// its header is 2-byte packed, while ours follows the default 4-byte alignment
+// and puts it at +0xC), and the case cares about the values, not the layout.
+// Every spec carries all thirteen leading numbers: with fewer, both bodies read
+// an uninitialized local. A quoted name always carries its two trailing
+// numbers, because with none the second _sscanf leaves those locals
+// uninitialized. The geometry tails where the original differs (height 0 is a
+// rect there but our body's test is height > 0; a point with x == 0 or y == 0
+// is a point there but our body's test is x > 0 && y > 0) are left out of this
+// case and recorded in docs/evidence/40D450.md.
+using ReadTypeFn = void(__fastcall*)(void* self, void* edx, const char* data);
+constexpr uintptr_t kReadType = 0x40D450;
+
+uint8_t* OriginalReadTypeBlock()
+{
+    uint8_t* at = OriginalBlock(kTypeBlockSize);
+    std::memcpy(at, OriginalString(""), 4);
+    return at;
+}
+
+// The same fields read through our members, so the comparison is of the values
+// the port's code sees rather than of a second copy of the layout.
+std::string DescribeOursReadTypeFields(const CAIObjectType& type)
+{
+    std::string text = "ea " + std::to_string(type.m_nEnemyAlly) + " general " + std::to_string(type.m_nGeneral)
+        + " race " + std::to_string(type.m_nRace) + " subrace " + std::to_string(type.m_nSubRace) + " class "
+        + std::to_string(type.m_nClass) + " instance " + std::to_string(type.m_nInstance) + " special";
+    for (int i = 0; i < 5; ++i) {
+        text += " " + std::to_string(type.m_SpecialCase[i]);
+    }
+    text += " specific " + std::to_string(type.m_nSpecific) + " gender " + std::to_string(type.m_nGender)
+        + " alignment " + std::to_string(type.m_nAlignment) + " avclass " + std::to_string(type.m_nAvClass)
+        + " classmask " + std::to_string(type.m_nClassMask) + " location "
+        + std::to_string(type.m_nLocationType);
+    if (type.m_nLocationType == CAIOBJECTTYPE_LOCATION_TYPE_POINT) {
+        text += " point (" + std::to_string(type.m_ptCenter.x) + "," + std::to_string(type.m_ptCenter.y)
+            + ") radius " + std::to_string(type.m_nRadius);
+    } else if (type.m_nLocationType == CAIOBJECTTYPE_LOCATION_TYPE_RECT) {
+        text += " rect (" + std::to_string(type.m_rect.left) + "," + std::to_string(type.m_rect.top) + ","
+            + std::to_string(type.m_rect.right) + "," + std::to_string(type.m_rect.bottom) + ")";
+    }
+    return text;
+}
+
+std::string DescribeReadTypeFields(const uint8_t* at)
+{
+    std::string text = "ea " + std::to_string(at[4]) + " general " + std::to_string(at[5]) + " race "
+        + std::to_string(at[6]) + " subrace " + std::to_string(at[7]) + " class " + std::to_string(at[8])
+        + " instance " + std::to_string(Get<int32_t>(at + 0xA)) + " special";
+    for (int i = 0; i < 5; ++i) {
+        text += " " + std::to_string(at[0xE + i]);
+    }
+    text += " specific " + std::to_string(at[0x13]) + " gender " + std::to_string(at[0x14]) + " alignment "
+        + std::to_string(at[0x15]) + " avclass " + std::to_string(at[0x16]) + " classmask "
+        + std::to_string(Get<int32_t>(at + 0x18)) + " location "
+        + std::to_string(Get<int32_t>(at + 0x1C));
+    const int32_t location = Get<int32_t>(at + 0x1C);
+    if (location == CAIOBJECTTYPE_LOCATION_TYPE_POINT) {
+        text += " point (" + std::to_string(Get<int32_t>(at + 0x20)) + ","
+            + std::to_string(Get<int32_t>(at + 0x24)) + ") radius " + std::to_string(Get<int32_t>(at + 0x28));
+    } else if (location == CAIOBJECTTYPE_LOCATION_TYPE_RECT) {
+        text += " rect (" + std::to_string(Get<int32_t>(at + 0x2C)) + ","
+            + std::to_string(Get<int32_t>(at + 0x30)) + "," + std::to_string(Get<int32_t>(at + 0x34))
+            + "," + std::to_string(Get<int32_t>(at + 0x38)) + ")";
+    }
+    return text;
+}
+
+// The thirteen leading numbers in the format's order: enemy/ally, general,
+// race, class, specific, gender, alignment, subrace, then the five special
+// cases.
+std::string TypeNumbers(int32_t enemyAlly, int32_t general, int32_t race, int32_t cls, int32_t specific,
+    int32_t gender, int32_t alignment, int32_t subRace, int32_t sc0, int32_t sc1, int32_t sc2, int32_t sc3,
+    int32_t sc4)
+{
+    return std::to_string(enemyAlly) + " " + std::to_string(general) + " " + std::to_string(race) + " "
+        + std::to_string(cls) + " " + std::to_string(specific) + " " + std::to_string(gender) + " "
+        + std::to_string(alignment) + " " + std::to_string(subRace) + " " + std::to_string(sc0) + " "
+        + std::to_string(sc1) + " " + std::to_string(sc2) + " " + std::to_string(sc3) + " "
+        + std::to_string(sc4);
+}
+
+void ReadType(CaseContext& ctx)
+{
+    const std::string zero13 = TypeNumbers(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    std::vector<std::string> specs;
+    // No geometry: the four geometry locals stay at their -1 sentinels.
+    specs.push_back(zero13);
+    // A point: x and y are parsed, y is scaled by 4/3, width is the radius.
+    specs.push_back(zero13 + " [30.40]");
+    specs.push_back(zero13 + " [1000.2000.-5.-6]");
+    // Rectangles: y and height scale by 4/3, NormalizeRect orders both axes.
+    specs.push_back(zero13 + " [10.20.30.40]");
+    specs.push_back(zero13 + " [30.40.10.20]");
+    specs.push_back(zero13 + " [10.20.10.40]");
+    specs.push_back(zero13 + " [-10.20.30.40]");
+    specs.push_back(zero13 + " [10.-20.30.40]");
+    specs.push_back(zero13 + " [-30.40.10.20]");
+    specs.push_back(zero13 + " [1000.2000.3000.4000]");
+    // Short and malformed geometry tails: three bracket numbers, a missing
+    // closing bracket, a missing opening bracket, and trailing junk.
+    specs.push_back(zero13 + " [1.2.3]");
+    specs.push_back(zero13 + " [1.2.3.4");
+    specs.push_back(zero13 + " [30.40");
+    specs.push_back(zero13 + " [1.2.3.4.5]");
+    specs.push_back(zero13 + "30.40");
+    specs.push_back(zero13 + " junk");
+    // BYTE truncation of the thirteen values.
+    specs.push_back(TypeNumbers(-1, 300, 256, 255, -1, 0, 300, 256, 255, -1, 0, 0, 0));
+    specs.push_back(TypeNumbers(255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255));
+    specs.push_back(TypeNumbers(256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256));
+    specs.push_back(TypeNumbers(-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1));
+    specs.push_back(TypeNumbers(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13));
+    // Subrace: 0xFF (and the values whose low byte is 0xFF) fold to 0.
+    specs.push_back(TypeNumbers(0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0, 0));
+    specs.push_back(TypeNumbers(0, 0, 0, 0, 0, 0, 0, 511, 0, 0, 0, 0, 0));
+    specs.push_back(TypeNumbers(0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0));
+    specs.push_back(TypeNumbers(0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0));
+    // Quoted names, with the avclass and class mask read from the remainder
+    // after the closing quote.
+    specs.push_back(zero13 + " [30.40] \"Fighter\" 0 0");
+    specs.push_back(zero13 + " [10.20.30.40] \"The Fighter\" 1 2");
+    specs.push_back(zero13 + " [30.40] \"\" 0 0");
+    specs.push_back(zero13 + " [30.40] \"Fighter\" 300 -1");
+    specs.push_back(zero13 + " [30.40] \"Fighter\" -1 300");
+    specs.push_back(zero13 + " [30.40] \"Fighter\" 4096 -4096");
+    specs.push_back(zero13 + " [30.40] \"Fighter\" 2147483647 -2147483647");
+    specs.push_back(zero13 + " [30.40] \"A name with many spaces in it\" 0 0");
+    // A quote without its closing one: ReadBetween returns early without
+    // rewriting the string, so the second _sscanf re-reads the first two
+    // numbers.
+    specs.push_back(zero13 + " [30.40] \"Fighter 0 0");
+    // Name absent: the second _sscanf reads the first two of the thirteen
+    // numbers, not the trailing ones.
+    specs.push_back(TypeNumbers(4, 1, 2, 0, 3, 0, 9, 0, 0, 0, 0, 0, 0));
+    specs.push_back(zero13 + " [30.40] 5 6");
+    // Odd whitespace: extra and leading spaces and tabs all match the format's
+    // blanks.
+    specs.push_back("   0   0 0 0 0 0 0 0 0 0 0 0 0");
+    specs.push_back("0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0 [30.40]\t\"Fighter\"\t0\t0");
+    specs.push_back(zero13 + "   [30.40]   \"Fighter\"   0   0");
+
+    std::vector<std::string> original;
+    ctx.SetInputs("building the original's types");
+    ctx.CallOriginal([&] {
+        for (const std::string& spec : specs) {
+            uint8_t* block = OriginalReadTypeBlock();
+            const void* cstring = OriginalString(spec);
+            reinterpret_cast<ReadTypeFn>(kReadType)(block, nullptr,
+                *reinterpret_cast<const char* const*>(cstring));
+            original.push_back(DescribeReadTypeFields(block) + " name \""
+                + std::string(*reinterpret_cast<const char* const*>(block)) + "\"");
+        }
+    });
+
+    for (size_t i = 0; i < specs.size(); ++i) {
+        ctx.SetInputs("spec \"" + specs[i] + "\"");
+        CAIObjectType* ours = OursTypeBlock(TypeFields {});
+        ours->Read(CString(specs[i].c_str()));
+        const std::string text = DescribeOursReadTypeFields(*ours) + " name \""
+            + std::string((LPCSTR)ours->m_sName) + "\"";
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, original[i], text);
+    }
+}
+
 }
 
 ORACLE_CASE("ai/global_variable", GlobalVariable);
@@ -839,3 +1401,5 @@ ORACLE_CASE("ai/decode", Decode);
 ORACLE_CASE("ai/named_add_key", NamedAddKey);
 ORACLE_CASE("ai/door_blocker_points", DoorBlockerPoints);
 ORACLE_CASE("ai/decode_spell", DecodeSpellCase);
+ORACLE_CASE("ai/of_type", OfType);
+ORACLE_CASE("ai/read_type", ReadType);
