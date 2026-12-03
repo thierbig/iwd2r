@@ -249,6 +249,13 @@ def exe_offsets_dir(cls, header_dir):
             for name, off, _s in _exe_flat(header_index(header_dir), cls, warn)}
 
 
+def exe_members_dir(cls, header_dir):
+    """{member: (exe_offset, size)} for cls over every header under header_dir."""
+    warn = lambda msg: print(f'exe_offsets_dir: {msg}', file=sys.stderr)
+    return {name: (off, size)
+            for name, off, size in _exe_flat(header_index(header_dir), cls, warn)}
+
+
 # --------------------------------------------------------------- PDB parsing
 
 def _cache_path(pdb_path):
@@ -618,15 +625,25 @@ def _byte_map(texts, table, cls, ours_ti, warn, seen):
     exe = {n: (o, s) for n, o, s in _exe_flat(texts, cls, warn)}
     ours = {n: (o, s) for n, o, s in _our_flat(table, cls, warn, ti=ours_ti)}
     mtypes = _exe_member_types(texts, cls, warn)
-    m = {}
-    for name, (eo, es) in exe.items():
+    # The class's own (derived) members join first and win byte collisions
+    # against inherited ones: a derived block re-documents drifted members at
+    # their true absolute exe offsets (m_strikeRange 02A0 on
+    # CProjectileExploding), and where a base comment claims the same byte
+    # (base field_2A0/field_2A1 in CProjectileBAM), the derived comment is
+    # the authoritative layout for this class -- the exe stores there hit the
+    # derived member (0x52CCE0 ctor).
+    own = ({n for _o, _t, n, _d in texts[cls]['members']}
+           if cls in texts else set())
+
+    def join(name, derived):
+        eo, es = exe[name]
         if name not in ours:
-            continue
+            return
         oo, os_ = ours[name]
         if es is None or not os_:
             warn(f'{cls}.{name}: unknown size on one side '
                  f'(exe={es}, ours={os_}); skipped')
-            continue
+            return
         t, dims = mtypes.get(name, (None, ()))
         et = t.strip() if t else ''
         while et.startswith('const '):
@@ -637,9 +654,20 @@ def _byte_map(texts, table, cls, ours_ti, warn, seen):
             if oti is not None:
                 sub = _byte_map(texts, table, et, oti, warn, seen)
                 for ie, io in sub.items():
-                    m[eo + ie] = oo + io
+                    if derived:                    # own members override
+                        m[eo + ie] = oo + io
+                    else:                          # inherited: fill gaps only
+                        m.setdefault(eo + ie, oo + io)
         for i in range(min(es, os_)):
             m.setdefault(eo + i, oo + i)
+
+    m = {}
+    for name in exe:
+        if name in own:
+            join(name, True)
+    for name in exe:
+        if name not in own:
+            join(name, False)
     return m
 
 

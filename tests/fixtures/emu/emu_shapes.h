@@ -24,6 +24,25 @@ public:
     /* 0004 */ TNest k_nest;
 };
 
+/* Derived-wins shape (0x52CCE0): the base block documents bytes past where
+   ours' base ends (field_8), and the derived block re-documents one of those
+   absolute exe offsets under its real name -- the derived comment is the
+   authoritative layout for this class, so the join must let own members win
+   the byte collision instead of the base's field_8 (which ours keeps at 6,
+   inside the base, the way CProjectileBAM field_2A0/field_2A1 drifts). */
+class TBase {
+public:
+    /* 0000 */ BOOL m_flags;
+    /* 0004 */ short m_barShort;
+    /* 0008 */ short field_8;
+};
+
+class TDrift : public TBase {
+public:
+    /* 0008 */ short m_over; // re-documented over base field_8's bytes
+    /* 000C */ int m_tail;
+};
+
 class TFoo : public TBar {
 public:
     /* 0008 */ char m_tag;

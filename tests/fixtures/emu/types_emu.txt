@@ -45,6 +45,23 @@
              unique name: `.?AVTFoo@@`
              vtable: 0x1009, base list: 0x1004, field list: 0x1004
              options: has ctor / dtor | has unique name, sizeof 48
+    0x1015 | LF_FIELDLIST [size = 36]
+             - LF_MEMBER [name = `m_flags`, Type = 0x0074 (int), offset = 0, attrs = public]
+             - LF_MEMBER [name = `m_barShort`, Type = 0x0011 (short), offset = 4, attrs = public]
+             - LF_MEMBER [name = `field_8`, Type = 0x0011 (short), offset = 6, attrs = public]
+    0x1016 | LF_CLASS [size = 92] `TBase`
+             unique name: `.?AVTBase@@`
+             vtable: <no type>, base list: <no type>, field list: 0x1015
+             options: has ctor / dtor | has unique name, sizeof 8
+    0x1017 | LF_FIELDLIST [size = 48]
+             - LF_BCLASS
+               type = 0x1016, offset = 0, attrs = public
+             - LF_MEMBER [name = `m_over`, Type = 0x0011 (short), offset = 8, attrs = public]
+             - LF_MEMBER [name = `m_tail`, Type = 0x0074 (int), offset = 12, attrs = public]
+    0x1018 | LF_CLASS [size = 92] `TDrift`
+             unique name: `.?AVTDrift@@`
+             vtable: <no type>, base list: 0x1017, field list: 0x1017
+             options: has ctor / dtor | has unique name, sizeof 16
     0x1010 | LF_FIELDLIST [size = 48]
              - LF_MEMBER [name = `n_a`, Type = 0x0070 (char), offset = 0, attrs = public]
              - LF_MEMBER [name = `n_pad`, Type = 0x0074 (int), offset = 4, attrs = public]

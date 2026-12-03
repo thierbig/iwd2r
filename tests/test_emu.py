@@ -153,6 +153,22 @@ class FieldMapTests(unittest.TestCase):
         # silently degrades to the positional bridge (this assert is that
         # regression: 0x26 would come out 0x28 again)
 
+    def test_field_map_derived_wins_collision(self):
+        """A derived block re-documenting bytes the base block also claims
+        must win them: the derived comment is the authoritative layout for
+        the class (0x52CCE0 CProjectileExploding m_strikeRange 02A0 over
+        CProjectileBAM field_2A0).  The old single-pass setdefault join ran
+        bases first, let field_8 claim 0x8->0x6, and the derived member
+        silently degraded to the wrong bridge."""
+        table = layout._parse_pdb_types(PDB_TEXT)
+        with mock.patch.object(layout, 'load_pdb_types', return_value=table):
+            fm = layout.field_map('TDrift', FIX, FIX / 'types_emu.txt',
+                                  verbose=False)
+        expected = {0x0 + i: 0x0 + i for i in range(6)}        # TBase head
+        expected.update({0x8: 0x8, 0x9: 0x9})                  # m_over, not field_8
+        expected.update({0xC + i: 0xC + i for i in range(4)})  # m_tail
+        self.assertEqual(fm.map, expected)
+
 
 class CacheTests(unittest.TestCase):
     """the $XDG_CACHE_HOME/iwd2r/emu cache: key, hit, version invalidation."""
