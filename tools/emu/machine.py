@@ -494,7 +494,7 @@ def state_diff(sa, sb):
 
 
 def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_map=None,
-             norm_vptr=False, returns=None):
+             norm_vptr=False, vptr_keep=None, returns=None):
     """field_map: {orig this-offset: ours this-offset} — reconcile known class-layout
     divergence between the VC6 original and our MSVC rebuild before comparing.
     norm_vptr: constructors of virtual classes store their own image's vtable
@@ -502,7 +502,14 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     zero any own-image pointer written into `this` or into a heap allocation
     (a heap-constructed message's +0, e.g. FadeToColor's new CMessageFadeColor)
     — the comparison then asks "was a vptr stored, and at which offset", not
-    "is it the same address".
+    "is it the same address".  vptr_keep: {'orig': [(off, size), ...],
+    'ours': [...]} member ranges whose stores are plain data immediates — a
+    merged MSVC store of two adjacent WORDs can produce a dword that merely
+    lands inside the own image span (0x01000100) without being a pointer, and
+    data there compares by value, so the zap must not touch those writes
+    (0x52CCE0 m_strikeRange/m_preCheckRange); run.py coalesces touching
+    ranges before matching, so a fused store spanning two named neighbours
+    stays exempt too.
     returns — the return value is part of the verdict (fix 1): 'void' ignores
     EAX; 'u8'/'u16'/'u32' compare EAX masked to that width (BOOLEAN/BYTE
     returns leave garbage in the upper bytes); 'ptr' compares through the same
@@ -560,6 +567,9 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
         def zap(m, w):
             r, o, s, v = w
             if r in ('this', 'heap') and m.pe.image_base <= v < m.pe.image_base + m.pe.span:
+                keep = (vptr_keep or {}).get(m.side)
+                if keep and any(ko <= o and o + s <= ko + ks for ko, ks in keep):
+                    return w                       # plain data, compares by value
                 return (r, o, s, 0)
             return w
         wo = [zap(mo, w) for w in wo]

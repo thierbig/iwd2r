@@ -116,16 +116,18 @@ _LAYOUTS = {}
 
 
 def class_layout(cls, field_mapped, src_dir, pdb_path, pdb_sizeof=None):
-    """(orig {member: off}, ours {member: off}, field_map or None), memoized."""
+    """(orig {member: off}, ours {member: off}, field_map or None,
+    orig {member: (off, size)}, ours {member: (off, size)}), memoized."""
     key = (cls, field_mapped, src_dir, pdb_path, pdb_sizeof)
     if key not in _LAYOUTS:
         import layout
         off_o = layout.exe_offsets_dir(cls, src_dir)
-        off_u = {n: o for n, (o, _s) in
-                 layout.our_offsets(pdb_path, cls, sizeof=pdb_sizeof).items()}
+        ou_full = layout.our_offsets(pdb_path, cls, sizeof=pdb_sizeof)
+        off_u = {n: o for n, (o, _s) in ou_full.items()}
         fmap = (layout.field_map(cls, src_dir, pdb_path, sizeof=pdb_sizeof).map
                 if field_mapped else None)
-        _LAYOUTS[key] = (off_o, off_u, fmap)
+        _LAYOUTS[key] = (off_o, off_u, fmap,
+                         layout.exe_members_dir(cls, src_dir), ou_full)
     return _LAYOUTS[key]
 
 
@@ -226,11 +228,12 @@ def main(argv=None):
             if case.get('returns') not in ('void', 'u8', 'u16', 'u32', 'ptr'):
                 raise CaseError('CASE["returns"] missing or invalid: declare '
                                 "'void'|'u8'|'u16'|'u32'|'ptr' (fix 1)")
-            ctx = {'sent': machine.SENT, 'off': None, 'field_map': None}
+            ctx = {'sent': machine.SENT, 'off': None, 'field_map': None,
+                   'vptr_keep': None}
             if case['this_class']:
-                off_o, off_u, fmap = class_layout(case['this_class'], case['field_mapped'],
-                                                  args.src, pdb_path,
-                                                  case.get('pdb_sizeof'))
+                off_o, off_u, fmap, eo_full, eu_full = class_layout(
+                    case['this_class'], case['field_mapped'],
+                    args.src, pdb_path, case.get('pdb_sizeof'))
                 missing = [m for m in case['members']
                            if m not in off_o or m not in off_u]
                 if missing:
@@ -238,6 +241,31 @@ def main(argv=None):
                                     f'layout: {missing}')
                 ctx['off'] = {'orig': off_o, 'ours': off_u}
                 ctx['field_map'] = fmap
+                keep_names = case.get('vptr_keep_members')
+                if keep_names:
+                    miss = [n for n in keep_names if n not in off_o or n not in off_u]
+                    if miss:
+                        raise CaseError(f'{case["this_class"]}: vptr_keep_members '
+                                        f'missing from layout: {miss}')
+
+                    def coalesce(ranges):
+                        # MSVC fuses stores to adjacent members into one
+                        # wider store (two WORD 0x100 immediates -> dword
+                        # 0x01000100, 0x52CCE0 m_strikeRange/m_preCheckRange),
+                        # so a member-aligned exemption matches only if
+                        # touching ranges are unioned first.
+                        out = []
+                        for ko, ks in sorted(ranges):
+                            if out and ko <= out[-1][0] + out[-1][1]:
+                                out[-1] = (out[-1][0],
+                                           max(out[-1][1], ko + ks - out[-1][0]))
+                            else:
+                                out.append((ko, ks))
+                        return out
+
+                    ctx['vptr_keep'] = {
+                        'orig': coalesce([eo_full[n] for n in keep_names]),
+                        'ours': coalesce([eu_full[n] for n in keep_names])}
         except Exception as e:                           # setup failure for this case
             detail = f'{type(e).__name__}: {e}'
             print(f'0x{addr:X} {case.get("short", name)}: ERROR {detail}')
@@ -260,6 +288,7 @@ def main(argv=None):
                                                pe_o, pe_u, args.strict, args.verbose,
                                                field_map=ctx['field_map'],
                                                norm_vptr=case.get('vptr_norm', False),
+                                               vptr_keep=ctx['vptr_keep'],
                                                returns=case['returns'])
             except Exception as e:
                 verdict, detail = 'ERROR', f'{type(e).__name__}: {e}'
