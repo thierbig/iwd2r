@@ -1196,7 +1196,7 @@ void OfType(CaseContext& ctx)
                                                      : OriginalTypeBlock(in.self);
             const uint8_t* type = OriginalTypeBlock(in.type);
             original.push_back(reinterpret_cast<OfTypeFn>(kOfType)(self, nullptr, type,
-                in.checkForNonSprites, in.noNonSprites)
+                                   in.checkForNonSprites, in.noNonSprites)
                 & 0xFF);
         }
     });
@@ -1204,7 +1204,7 @@ void OfType(CaseContext& ctx)
     for (size_t i = 0; i < inputs.size(); ++i) {
         ctx.SetInputs(DescribeOfTypeInput(inputs[i]));
         const CAIObjectType* self = inputs[i].selfStatic != 0 ? OursStaticType(inputs[i].selfStatic)
-                                                             : OursTypeBlock(inputs[i].self);
+                                                              : OursTypeBlock(inputs[i].self);
         CAIObjectType* type = OursTypeBlock(inputs[i].type);
         const int32_t ours = self->OfType(*type, inputs[i].checkForNonSprites, inputs[i].noNonSprites) ? 1 : 0;
         ctx.CountInputs(1);
