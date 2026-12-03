@@ -31,6 +31,7 @@
 
 #include <list>
 #include <math.h>
+#include <new>
 
 // 0x529490
 CProjectile::CProjectile()
@@ -3468,13 +3469,24 @@ void CProjectileSkullTrap::Explode()
 
     BYTE nChunks = static_cast<BYTE>(rand() % 16 + 10);
     while (nChunks != 0) {
-        LONG nPosZDelta = rand() % 3 * 3 + 3; // the exe draws this one first
-        CPoint ptVelocity;
-        ptVelocity.y = rand() % 11 - 5; // …then y…
-        ptVelocity.x = rand() % 11 - 5; // …then x
-        new CGameChunk(m_nType, colorRangeValues, sSound, m_pArea, m_pos,
-            ptVelocity, -m_posZ, nPosZDelta, (CHUNK_DURATION + 1) << 2,
-            CHUNK_DURATION + 1);
+        // The exe's VC6 compiles `new CGameChunk(...)` as operator new, a
+        // NULL check that skips the whole body on failure, THEN the argument
+        // expressions and the ctor call.  clang evaluates ctor arguments
+        // before allocating, which would draw the three rands before the
+        // new and even on allocation failure -- observable, so the exe's
+        // order is spelled out (deterministic rand draws, exe 0x52f8df..
+        // 0x52f91b).
+        CGameChunk* pChunk = static_cast<CGameChunk*>(::operator new(sizeof(CGameChunk)));
+        if (pChunk != NULL) {
+            LONG nPosZDelta = rand() % 3 * 3 + 3; // the exe draws this one first
+            CPoint ptVelocity;
+            ptVelocity.y = rand() % 11 - 5; // …then y…
+            ptVelocity.x = rand() % 11 - 5; // …then x
+            ::new (static_cast<void*>(pChunk))
+                CGameChunk(m_nType, colorRangeValues, sSound, m_pArea, m_pos,
+                    ptVelocity, -m_posZ, nPosZDelta, (CHUNK_DURATION + 1) << 2,
+                    CHUNK_DURATION + 1);
+        }
         nChunks--;
     }
 }
