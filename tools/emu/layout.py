@@ -462,13 +462,36 @@ def _fieldlist_chain(table, ti):
     return out
 
 
-def _our_flat(table, cls, warn, seen=None, base_off=0):
+def _pick_full_record(table, cls, sizeof, warn):
+    """ti for cls's full definition.  With sizeof set, the one full record
+    with that sizeof: stale TUs leave DUPLICATE full definitions in the PDB
+    (different effective layout per TU), and the record matching the linked
+    codegen is not always the first (CUIControlBase 0x6B8A/0x1C1EC,
+    CInfButtonArray 0x5941/0x1C1EB)."""
+    ti = table['classes'].get(cls)
+    if ti is None or not sizeof:
+        return ti
+    rec = table['types'].get(str(ti), {})
+    if rec.get('sizeof') == sizeof:
+        return ti
+    hits = [k for k, r in table['types'].items()
+            if r.get('kind') == 'class' and r.get('name') == cls
+            and r.get('sizeof') == sizeof]
+    if len(hits) == 1:
+        return int(hits[0])          # types keys are decimal strings
+    warn(f'{cls}: {len(hits)} full PDB records with sizeof {sizeof}; '
+         f'keeping the default pick 0x{ti:X}')
+    return ti
+
+
+def _our_flat(table, cls, warn, seen=None, base_off=0, ti=None):
     """[(member, our_off, size)] for cls, inherited members included."""
     if seen and cls in seen:
         warn(f'{cls}: inheritance cycle')
         return []
     seen = (seen or frozenset()) | {cls}
-    ti = table['classes'].get(cls)
+    if ti is None:
+        ti = table['classes'].get(cls)
     if ti is None:
         warn(f'{cls}: class not found in PDB')
         return []
@@ -487,12 +510,13 @@ def _our_flat(table, cls, warn, seen=None, base_off=0):
     return out
 
 
-def our_offsets(pdb_path, cls, verbose=False):
+def our_offsets(pdb_path, cls, verbose=False, sizeof=None):
     """{member: (our_offset, size)} for cls from the build's PDB."""
     warn = lambda msg: print(f'our_offsets: {msg}', file=sys.stderr)
     table = load_pdb_types(pdb_path, verbose=verbose)
+    ti = _pick_full_record(table, cls, sizeof, warn)
     return {name: (off, size)
-            for name, off, size in _our_flat(table, cls, warn)}
+            for name, off, size in _our_flat(table, cls, warn, ti=ti)}
 
 
 # ------------------------------------------------------------------- join
@@ -510,7 +534,7 @@ def header_index(header_dir):
     return idx
 
 
-def field_map(cls, header_dir, pdb_path, verbose=False):
+def field_map(cls, header_dir, pdb_path, verbose=False, sizeof=None):
     """{exe_offset: our_offset} (byte-granular per member) for cls.
 
     Divergent offsets not covered by a shared member pass through unchanged
@@ -527,7 +551,8 @@ def field_map(cls, header_dir, pdb_path, verbose=False):
     texts = header_index(header_dir)
     exe = {n: (o, s) for n, o, s in _exe_flat(texts, cls, warn)}
     table = load_pdb_types(pdb_path, verbose=verbose)
-    ours = {n: (o, s) for n, o, s in _our_flat(table, cls, warn)}
+    ti = _pick_full_record(table, cls, sizeof, warn)
+    ours = {n: (o, s) for n, o, s in _our_flat(table, cls, warn, ti=ti)}
     m = {}
     for name, (eo, es) in exe.items():
         if name not in ours:

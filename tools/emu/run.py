@@ -115,14 +115,16 @@ def resolve(spec, machine, truth, publics, pe_u):
 _LAYOUTS = {}
 
 
-def class_layout(cls, field_mapped, src_dir, pdb_path):
+def class_layout(cls, field_mapped, src_dir, pdb_path, pdb_sizeof=None):
     """(orig {member: off}, ours {member: off}, field_map or None), memoized."""
-    key = (cls, field_mapped, src_dir, pdb_path)
+    key = (cls, field_mapped, src_dir, pdb_path, pdb_sizeof)
     if key not in _LAYOUTS:
         import layout
         off_o = layout.exe_offsets_dir(cls, src_dir)
-        off_u = {n: o for n, (o, _s) in layout.our_offsets(pdb_path, cls).items()}
-        fmap = layout.field_map(cls, src_dir, pdb_path).map if field_mapped else None
+        off_u = {n: o for n, (o, _s) in
+                 layout.our_offsets(pdb_path, cls, sizeof=pdb_sizeof).items()}
+        fmap = (layout.field_map(cls, src_dir, pdb_path, sizeof=pdb_sizeof).map
+                if field_mapped else None)
         _LAYOUTS[key] = (off_o, off_u, fmap)
     return _LAYOUTS[key]
 
@@ -227,7 +229,8 @@ def main(argv=None):
             ctx = {'sent': machine.SENT, 'off': None, 'field_map': None}
             if case['this_class']:
                 off_o, off_u, fmap = class_layout(case['this_class'], case['field_mapped'],
-                                                  args.src, pdb_path)
+                                                  args.src, pdb_path,
+                                                  case.get('pdb_sizeof'))
                 missing = [m for m in case['members']
                            if m not in off_o or m not in off_u]
                 if missing:

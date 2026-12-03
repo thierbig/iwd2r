@@ -11,6 +11,9 @@ Contract (see run.py):
           map-named body), ('import', 'dll!symbol') (IAT slot from our PE
           import table), or [spec, ...] for multi-site hooks.  Absence or
           ambiguity is a clean per-case ERROR 'not in this build: <name>'.
+          Optional pdb_sizeof: our-side sizeof used to pick the right full
+          class record when stale TUs leave duplicates in the PDB (the
+          default first-wins pick can disagree with the linked codegen).
   build(side, inp, pe, addrs, ctx) -> machine.Machine
           addrs: {'orig': VA, 'ours': VA, **CASE['extra'] resolved}
           ctx:   {'off': {side: {member: offset}}, 'sent': machine.SENT,
