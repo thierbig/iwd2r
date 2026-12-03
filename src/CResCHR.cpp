@@ -42,9 +42,7 @@ int CResCHR::Release()
 BOOL CResCHR::Parse(void* pData)
 {
     if (pData == NULL) {
-        // NOTE: The exe returns the current m_bParsed here (0x402305), not a
-        // hardcoded FALSE.
-        return m_bParsed;
+        return FALSE;
     }
 
     EXPORT_CHARACTER_HEADER* header = reinterpret_cast<EXPORT_CHARACTER_HEADER*>(pData);
