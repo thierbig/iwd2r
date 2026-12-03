@@ -12,20 +12,31 @@ same constants.
 Stubs: IcewindCVisualEffect ctor on both sides (exe 0x586A40; ours the
 map name), inline_ok; ours' compiler-generated
 CProjectileAreaExplosion::CProjectileAreaExplosion default ctor
-stubbed inline_ok too, for the same MSVC2022-std::string-internals
-reason as c56fdc0.  field_mapped through CProjectileAreaExplosion3 so
-the leaf's eight stores are compared at each side's own offsets.  No
+stubbed inline_ok as a codegen guard (MSVC2022 INLINES it into the
+leaf; it never fired in any run), for the same reason as c56fdc0.
+The two default-constructed string members inherited from
+CProjectileAreaExplosion go through the string lane (CASE['strings'],
+exe m_pData offsets 0x4/0x14 -> our std::string object bases
+0x0/0x18) exactly as c56fdc0: content compared, representation writes
+dropped.  field_mapped through CProjectileAreaExplosion3 so the
+leaf's eight stores are compared at each side's own offsets.  No
 stack args; returns 'ptr'.
 
-MEASURED (oracle emu --build, 2026-12-02): DIFF, and irreducible for
-the same reason as c56fdc0 -- MSVC2022 inlines the compiler-generated
-base ctor into the leaf (the stub never fires), so ours' inlined
-std::string init stores _Myres = 15 at this+0x14 and this+0x2C where
-the exe's VC6 empty strings are pure zero-fills.  Final state differs
-at exactly those two capacity bytes; every semantic byte (m_pPoints =
-NULL, field_30/34/35/36/44 = 0, field_38 = 0xFA, field_3C = 6,
-field_40 = 0x1E), the Icewind call, and the return agree.  Report:
-NEEDS-STATE (MSVC2022 inlined std::string capacity init).
+MEASURED (oracle emu --build, 2026-12-03): EQUAL(state,layout), both
+sides complete (calls 0/0; return: both eax = this; writes orig=28
+ours=31 kept 9/8, icount 42/46).  Both strings read b'' on both
+sides.  The sequence delta is MSVC codegen on the leaf: ours fuses
+the field_34/field_35 byte stores into one WORD store (the exe writes
+three BYTEs +0x34/+0x35/+0x36, ours a WORD + a BYTE) and orders
+field_38/field_3C ahead of the field_44 byte (exe order: all four
+bytes first) -- same bytes, same values, same final state (the
+c573460 fused-flag-bytes note).  Before the lane (2026-12-02) the row
+was DIFF/NEEDS-STATE for the same c56fdc0 reason -- ours' inlined
+std::string init stored _Myres = 15 at this+0x14 and this+0x2C where
+the exe's VC6 empty strings are pure zero-fills (the c573460 family,
+not a port disagreement); the lane carries exactly those two members
+and what is left (m_pPoints, field_30/34/35/36/38/3C/40/44 through
+the field_map) agrees in state.
 """
 
 CASE = {
@@ -40,6 +51,11 @@ CASE = {
                 'field_36', 'field_38', 'field_3C', 'field_40', 'field_44'),
     'field_mapped': True,
     'vptr_norm': True,
+    # string lane: the two inherited default-constructed members, exe
+    # TString m_pData -> our std::string (m_animation exe +0x0 / ours
+    # +0x0, m_sound exe +0x10 / ours +0x18)
+    'strings': [{'orig': 0x4, 'ours': 0x0},
+                {'orig': 0x14, 'ours': 0x18}],
     'extra': {'icewind_orig': 0x586A40,
               'icewind_ours': ('map', '??0IcewindCVisualEffect@@QAE@XZ'),
               'base_ours': ('map', '??0CProjectileAreaExplosion@@QAE@XZ')},

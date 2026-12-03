@@ -14,26 +14,28 @@ field_2C = 0; field_2E = 0x7FFFFFFF.
 Stubs: IcewindCVisualEffect ctor on both sides (exe 0x586A40; ours the
 map name), inline_ok.  Ours' compiler-generated
 CProjectileAreaExplosion::CProjectileAreaExplosion default ctor is
-stubbed inline_ok as well -- ours' MSVC2022 std::string writes
-_Mysize/_Myres into the string members, which the exe's byte-remapped
-zero-fills cannot mirror (VC6 std::string is 0x10 bytes, MSVC2022's
-0x18; the field_map covers only the shared 0x10), so the case measures
-the leaf's own stores.  field_mapped through CProjectileAreaExplosion2
-so field_2C/field_2E are compared at each side's own offset.  No stack
-args; returns 'ptr'.
+stubbed inline_ok as a codegen guard -- MSVC2022 INLINES it into the
+leaf (it never fired in any run), so the leaf's inlined std::string
+init is what executes on our side.  The two default-constructed string
+members go through the string lane (CASE['strings'], exe m_pData
+offsets 0x4/0x14 -> our std::string object bases 0x0/0x18): content
+compared (both sides decode b'' -- the exe's zero-filled VC6 TStrings
+and ours' _Myres-15 empty strings), the representation writes (the
+exe's zero-fills, ours' inlined buf-pointer/_Mysize/_Myres stores)
+dropped from the write-seq / final-state compare.  The leaf's own
+stores -- field_2C = 0, field_2E = 0x7FFFFFFF -- compare through the
+field_map at each side's own offset.  No stack args; returns 'ptr'.
 
-MEASURED (oracle emu --build, 2026-12-02): DIFF, and irreducible -- the
-base-ctor stub never fires because MSVC2022 INLINES the compiler-
-generated CProjectileAreaExplosion default ctor into the leaf (ours'
-call log holds only the IcewindCVisualEffect call), so ours' inlined
-std::string init stores _Myres = 15 at this+0x14 and this+0x2C while
-the exe writes nothing there (VC6 empty strings are pure zero-fills).
-final state differs at exactly those two capacity bytes; every
-semantic byte (string terminators/lengths, field_2C = 0, field_2E =
-0x7FFFFFFF), the Icewind call, and the return agree.  Report:
-NEEDS-STATE (MSVC2022 inlined std::string capacity init) -- stdlib
-representation, not a port disagreement; no case-side lever exists
-(state_diff has no byte mask; field_map remaps exe writes only).
+MEASURED (oracle emu --build, 2026-12-03): EQUAL(layout), both sides
+complete (calls 0/0 -- every callee is stubbed inline_ok or inlined;
+return: both eax = this; writes orig=21 ours=25 kept 2/2, icount
+35/40).  Both strings read b'' on both sides.  Before the lane
+(2026-12-02) the row was DIFF/NEEDS-STATE on pure stdlib
+representation: ours' inlined std::string init stores _Myres = 15 at
+this+0x14 and this+0x2C where the exe's VC6 empty strings are pure
+zero-fills -- the c573460 family, not a port disagreement; the lane
+now carries exactly those two members and what is left (field_2C,
+field_2E through the field_map) agrees in sequence and state.
 """
 
 CASE = {
@@ -47,6 +49,11 @@ CASE = {
     'members': ('field_2C', 'field_2E'),
     'field_mapped': True,
     'vptr_norm': True,
+    # string lane: the two default-constructed members, exe TString
+    # m_pData -> our std::string (m_animation at exe +0x0 / ours +0x0,
+    # m_sound at exe +0x10 / ours +0x18)
+    'strings': [{'orig': 0x4, 'ours': 0x0},
+                {'orig': 0x14, 'ours': 0x18}],
     'extra': {'icewind_orig': 0x586A40,
               'icewind_ours': ('map', '??0IcewindCVisualEffect@@QAE@XZ'),
               'base_ours': ('map', '??0CProjectileAreaExplosion@@QAE@XZ')},
