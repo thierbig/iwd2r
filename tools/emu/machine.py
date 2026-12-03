@@ -392,6 +392,16 @@ class Machine:
                 uc.mem_write(dst, data)
                 self._rec_write_bytes(dst, data)
             retval = dst
+        elif action == 'fill':
+            # memset(dst, val, n): write n copies of val's low byte at dst,
+            # recording the synthetic bytes (mirror of 'copy' for the
+            # (dst, val, n) ABI).
+            dst, val, n = stack_args[0], stack_args[1], stack_args[2]
+            if n:
+                data = bytes([val & 0xFF]) * n
+                uc.mem_write(dst, data)
+                self._rec_write_bytes(dst, data)
+            retval = dst
         elif action == 'free':
             retval = 0
         elif action == 'assign_ecx':
@@ -784,6 +794,8 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
         print('  final-state diff:')
         for k, offs in sd:
             print(f'    {k}: differing bytes at {["0x%x" % o for o in offs]}')
+            print(f'      orig bytes: {bytes(final_state(mo, wo)[k][o] for o in offs).hex()}')
+            print(f'      ours bytes: {bytes(final_state(mu, wu)[k][o] for o in offs).hex()}')
             print(f'      orig writes({k}): {[w for w in mo.writes if w[0] == k][:12]}')
             print(f'      ours writes({k}): {[w for w in mu.writes if w[0] == k][:12]}')
     print(f'  ret: orig=0x{mo.ret:08x} ours=0x{mu.ret:08x} ({returns}'
