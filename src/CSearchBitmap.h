@@ -110,8 +110,8 @@ public:
 };
 
 #pragma pack(pop)
-static_assert(sizeof(CSearchRequest) == 0x60,
-              "CSearchRequest must match the packed exe layout (0x60)");
+static_assert(sizeof(void*) != 4 || sizeof(CSearchRequest) == 0x60,
+              "CSearchRequest must match the packed exe layout (0x60) on 32-bit builds");
 
 void SearchThreadMain(void* userInfo);
 
