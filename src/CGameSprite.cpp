@@ -11974,7 +11974,9 @@ void CGameSprite::sub_71CEA0(CItem* pItem, int bLeftHand) // re-lint: disable RE
             if (nProficiency > 0) {
                 CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
-                nBonus = static_cast<SHORT>(atol(pGame->GetRuleTables().m_tWeaponSpecialization.GetAt(CPoint(1, nProficiency))));
+                // NOTE: The original's atol (ToNumber 0x7E7B03) is VC6's,
+                // which wraps modulo 2^32 on overflow where UCRT's saturates.
+                nBonus = static_cast<SHORT>(iwd2r_atol(pGame->GetRuleTables().m_tWeaponSpecialization.GetAt(CPoint(1, nProficiency))));
             }
         }
         pItem->Release();
