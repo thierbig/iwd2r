@@ -946,6 +946,37 @@ void GetItem(CaseContext& ctx)
     add(0, { ItemLine("00SWDL01", 1, 1, 0xFFFF, 0, 0, 0) }, threeAbilities);
     add(0, { ItemLine("00SWDL01", 0, 0, 0, 0, 0, 0xFFFFFFFF) }, threeAbilities);
 
+    // The use-count stores at their edges crossed with the ability counts and
+    // max-stackable values that decide which of them land; the line's wear and
+    // dynamic flags ride along as the other two values.
+    const uint16_t edges[3] = { 0, 1, 0xFFFF };
+    for (const uint16_t abilities : { uint16_t { 0 }, uint16_t { 1 }, uint16_t { 3 } }) {
+        for (const uint16_t maxStackable : { uint16_t { 1 }, uint16_t { 2 } }) {
+            for (const uint16_t use0 : edges) {
+                for (const uint16_t use1 : edges) {
+                    for (const uint16_t use2 : edges) {
+                        ItemSpec res = plain;
+                        res.abilityCount = abilities;
+                        res.maxStackable = maxStackable;
+                        add(0, { ItemLine("00SWDL01", use0, use1, use0, use1, use2, 0) }, res);
+                    }
+                }
+            }
+        }
+    }
+
+    // The lore and line-flag combinations that decide the identified and
+    // unidentified bits.
+    for (const uint16_t loreValue : { uint16_t { 0 }, uint16_t { 1 }, uint16_t { 0xFFFF } }) {
+        for (const uint32_t storeFlags : { 0u, 1u, 0xFFFFFFFFu }) {
+            for (const uint32_t dynamicFlags : { 0u, 1u, 0x8u, 0xFFFFFFFFu }) {
+                ItemSpec res = plain;
+                res.loreValue = loreValue;
+                add(0, { ItemLine("00SWDL01", 0, dynamicFlags, 0, 0, 0, storeFlags) }, res);
+            }
+        }
+    }
+
     // Not found: the index equals the count or is out of range, so the line is
     // never reached and the destination item keeps every pre-seeded value.
     add(1, one, plain);
