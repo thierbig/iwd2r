@@ -32,6 +32,7 @@
 #include "CAIObjectType.h"
 #include "CBaldurChitin.h"
 #include "CDerivedStats.h"
+#include "CGameSprite.h"
 #include "CInfGame.h"
 #include "CRuleTables.h"
 #include "msvc_rand.h"
@@ -811,10 +812,209 @@ void DStatsCtorZeroesDecrementing(CaseContext& ctx)
     }
 }
 
+// ---------------------------------------------------------------------------
+// rules/effective_character_level, rules/racial_favored_class
+
+// CGameSprite's fields as the two functions read them, from the exe:
+// CGameObject's m_typeAI at +0x20 holds the race byte at +0x26, the subrace
+// at +0x27 and the gender at +0x34; CDerivedStats at +0x920 holds m_nLevel at
+// +0x966 and the eleven class levels from +0x967.
+constexpr size_t kSpriteBlockSize = 0x7800;
+constexpr size_t kSpriteRaceOffset = 0x26;
+constexpr size_t kSpriteSubRaceOffset = 0x27;
+constexpr size_t kSpriteGenderOffset = 0x34;
+constexpr size_t kSpriteLevelOffset = 0x966;
+constexpr size_t kSpriteClassLevelsOffset = 0x967;
+
+// 0x764520 CGameSprite::GetEffectiveCharacterLevel: m_derivedStats.m_nLevel
+// plus the race/subrace switch (human aasimar and tiefling +1, drow +2, gray
+// dwarf +2, deep gnome +3). Three byte reads, no callees and no globals: both
+// sides are zeroed CGameSprite storage with only those bytes set, since
+// neither side's constructor can run without the game's resources.
+using EffectiveCharacterLevelFn = int32_t(__fastcall*)(void* self, void* edx);
+constexpr uintptr_t kGetEffectiveCharacterLevel = 0x764520;
+
+void EffectiveCharacterLevel(CaseContext& ctx)
+{
+    uint8_t* original = nullptr;
+    ctx.SetInputs("allocating the original's sprite block");
+    ctx.CallOriginal([&] { original = OriginalBlock(kSpriteBlockSize); });
+
+    auto* storage = static_cast<unsigned char*>(::operator new(sizeof(CGameSprite)));
+    std::memset(storage, 0, sizeof(CGameSprite));
+    auto* ours = reinterpret_cast<CGameSprite*>(storage);
+
+    // Every race byte by every subrace the switch tells apart and the level
+    // byte's edges (the level is a BYTE, so 0..255; the five adjusting
+    // combinations and their near misses are all in the product).
+    const uint8_t subRaces[] = { 0, 1, 2, 3, 4, 255 };
+    const uint8_t levels[] = { 0, 1, 2, 127, 128, 254, 255 };
+    for (int race = 0; race <= 0xFF; ++race) {
+        for (const uint8_t subRace : subRaces) {
+            for (const uint8_t level : levels) {
+                ctx.SetInputs("GetEffectiveCharacterLevel(race " + std::to_string(race) + ", subrace "
+                    + std::to_string(subRace) + ", level " + std::to_string(level) + ")");
+                int32_t originalResult = 0;
+                ctx.CallOriginal([&] {
+                    original[kSpriteRaceOffset] = static_cast<uint8_t>(race);
+                    original[kSpriteSubRaceOffset] = subRace;
+                    original[kSpriteLevelOffset] = level;
+                    originalResult = reinterpret_cast<EffectiveCharacterLevelFn>(kGetEffectiveCharacterLevel)(
+                        original, nullptr);
+                });
+                ours->m_typeAI.m_nRace = static_cast<BYTE>(race);
+                ours->m_typeAI.m_nSubRace = subRace;
+                ours->m_derivedStats.m_nLevel = level;
+                const INT oursResult = ours->GetEffectiveCharacterLevel();
+                ctx.CountInputs(1);
+                oracle::Compare(ctx, originalResult, static_cast<int32_t>(oursResult));
+            }
+        }
+    }
+    ::operator delete(storage);
+}
+
+// 0x764590 CGameSprite::GetRacialFavoredClass: the race/subrace/gender switch
+// into the class constants, plus CDerivedStats::GetBestClass (0x447AD0) and
+// m_nLevel for the pure human and half-elf arms; the DWORD out-parameter is
+// written (0 for every arm but the pure gnome's 0x400).
+using RacialFavoredClassFn = int32_t(__fastcall*)(void* self, void* edx, uint32_t* specialization);
+constexpr uintptr_t kGetRacialFavoredClass = 0x764590;
+
+// One (race, subrace, gender) the exe's switch handles without falling into
+// the UtilAssert at 0x764611/0x76469B (ours' UTIL_ASSERT_MSG mirrors it):
+// race 1..7, human and halfling subrace 0..2, elf subrace 0..2, and drow
+// gender 1 or 2.
+struct RaceArm {
+    uint8_t race;
+    uint8_t subRace;
+    uint8_t gender;
+};
+
+void CompareRacialFavoredClass(CaseContext& ctx, uint8_t* original, CGameSprite* ours, const RaceArm& arm,
+    const uint8_t (&levels)[CAIOBJECT_CLASS_MAX], uint8_t level)
+{
+    ctx.SetInputs("GetRacialFavoredClass(race " + std::to_string(arm.race) + ", subrace "
+        + std::to_string(arm.subRace) + ", gender " + std::to_string(arm.gender) + "), level "
+        + std::to_string(level) + ", class levels " + Levels(levels));
+    int32_t originalResult = 0;
+    uint32_t originalSpecialization = 0xDEADBEEF;
+    ctx.CallOriginal([&] {
+        original[kSpriteRaceOffset] = arm.race;
+        original[kSpriteSubRaceOffset] = arm.subRace;
+        original[kSpriteGenderOffset] = arm.gender;
+        original[kSpriteLevelOffset] = level;
+        std::memcpy(original + kSpriteClassLevelsOffset, levels, CAIOBJECT_CLASS_MAX);
+        originalResult = reinterpret_cast<RacialFavoredClassFn>(kGetRacialFavoredClass)(
+            original, nullptr, &originalSpecialization);
+    });
+    ours->m_typeAI.m_nRace = arm.race;
+    ours->m_typeAI.m_nSubRace = arm.subRace;
+    ours->m_typeAI.m_nGender = arm.gender;
+    ours->m_derivedStats.m_nLevel = level;
+    for (int i = 0; i < CAIOBJECT_CLASS_MAX; ++i) {
+        ours->m_derivedStats.m_nClassLevels[i] = levels[i];
+    }
+    DWORD oursSpecialization = 0xDEADBEEF;
+    const INT oursResult = ours->GetRacialFavoredClass(oursSpecialization);
+    ctx.CountInputs(1);
+    oracle::Compare(ctx, originalResult, static_cast<int32_t>(oursResult));
+    oracle::Compare(ctx, originalSpecialization, static_cast<uint32_t>(oursSpecialization));
+}
+
+void RacialFavoredClass(CaseContext& ctx)
+{
+    uint8_t* original = nullptr;
+    ctx.SetInputs("allocating the original's sprite block");
+    ctx.CallOriginal([&] { original = OriginalBlock(kSpriteBlockSize); });
+
+    auto* storage = static_cast<unsigned char*>(::operator new(sizeof(CGameSprite)));
+    std::memset(storage, 0, sizeof(CGameSprite));
+    auto* ours = reinterpret_cast<CGameSprite*>(storage);
+
+    // Every arm of the switch, with the gender bytes the arm ignores too.
+    const RaceArm arms[] = {
+        { 1, 0, 0 }, { 1, 0, 1 }, { 1, 0, 2 }, { 1, 0, 255 }, { 1, 1, 1 }, { 1, 2, 2 },
+        { 2, 0, 0 }, { 2, 0, 1 }, { 2, 0, 255 }, { 2, 1, 1 }, { 2, 1, 2 }, { 2, 2, 0 }, { 2, 2, 1 }, { 2, 2, 255 },
+        { 3, 0, 0 }, { 3, 0, 1 }, { 3, 0, 2 }, { 3, 1, 1 },
+        { 4, 0, 1 }, { 4, 1, 1 }, { 4, 2, 1 },
+        { 5, 0, 1 }, { 5, 1, 1 }, { 5, 2, 1 },
+        { 6, 0, 1 }, { 6, 1, 1 }, { 6, 2, 1 }, { 6, 255, 1 },
+        { 7, 0, 1 }, { 7, 1, 2 },
+    };
+    const int armCount = static_cast<int>(sizeof(arms) / sizeof(arms[0]));
+
+    // The class-level arrays: none (with m_nLevel 0 and not 0, which the pure
+    // arms branch on), each class alone at the byte's edges, all eleven, the
+    // two ties GetBestClass settles by first index, and an ascending and a
+    // descending set; then --iterations random ones.
+    struct LevelSet {
+        uint8_t levels[CAIOBJECT_CLASS_MAX];
+        uint8_t level;
+    };
+    std::vector<LevelSet> sets;
+    auto addSet = [&](const uint8_t (&levels)[CAIOBJECT_CLASS_MAX], uint8_t level) {
+        LevelSet set = {};
+        std::memcpy(set.levels, levels, CAIOBJECT_CLASS_MAX);
+        set.level = level;
+        sets.push_back(set);
+    };
+    const uint8_t noLevels[CAIOBJECT_CLASS_MAX] = {};
+    addSet(noLevels, 0);
+    addSet(noLevels, 1);
+    addSet(noLevels, 255);
+    for (int nClass = 1; nClass <= CAIOBJECT_CLASS_MAX; ++nClass) {
+        for (const int level : { 1, 30, 255 }) {
+            uint8_t levels[CAIOBJECT_CLASS_MAX] = {};
+            levels[nClass - 1] = static_cast<uint8_t>(level);
+            addSet(levels, static_cast<uint8_t>(level));
+        }
+    }
+    for (const int level : { 1, 2, 30, 127, 128, 254, 255 }) {
+        uint8_t levels[CAIOBJECT_CLASS_MAX];
+        std::memset(levels, level, CAIOBJECT_CLASS_MAX);
+        addSet(levels, static_cast<uint8_t>(CAIOBJECT_CLASS_MAX * level));
+    }
+    uint8_t tieFirst[CAIOBJECT_CLASS_MAX] = {};
+    tieFirst[0] = 5;
+    tieFirst[1] = 5;
+    addSet(tieFirst, 10);
+    uint8_t tieLate[CAIOBJECT_CLASS_MAX] = {};
+    tieLate[4] = 3;
+    tieLate[8] = 3;
+    addSet(tieLate, 6);
+    uint8_t ascending[CAIOBJECT_CLASS_MAX];
+    uint8_t descending[CAIOBJECT_CLASS_MAX];
+    for (int i = 0; i < CAIOBJECT_CLASS_MAX; ++i) {
+        ascending[i] = static_cast<uint8_t>(i + 1);
+        descending[i] = static_cast<uint8_t>(CAIOBJECT_CLASS_MAX - i);
+    }
+    addSet(ascending, 66);
+    addSet(descending, 66);
+
+    for (const LevelSet& set : sets) {
+        for (const RaceArm& arm : arms) {
+            CompareRacialFavoredClass(ctx, original, ours, arm, set.levels, set.level);
+        }
+    }
+    Picks picks(ctx.seed, 0x52616369616C4600ull); // "RacialF"
+    for (int i = 0; i < ctx.iterations; ++i) {
+        uint8_t levels[CAIOBJECT_CLASS_MAX];
+        for (uint8_t& level : levels) {
+            level = static_cast<uint8_t>(picks.Between(0, 255));
+        }
+        const RaceArm& arm = arms[picks.Between(0, armCount - 1)];
+        CompareRacialFavoredClass(ctx, original, ours, arm, levels, static_cast<uint8_t>(picks.Between(0, 255)));
+    }
+    ::operator delete(storage);
+}
+
 } // namespace
 
 ORACLE_CASE("rules/spell_automatic_picker", SpellAutomaticPicker);
 ORACLE_CASE("rules/starting_hp", StartingHitPoints);
 ORACLE_CASE("rules/roll_hit_points", RollHitPoints);
 ORACLE_CASE("rules/check_limits", CheckLimitsCase);
+ORACLE_CASE("rules/effective_character_level", EffectiveCharacterLevel);
+ORACLE_CASE("rules/racial_favored_class", RacialFavoredClass);
 ORACLE_CASE_PENDING("rules/dstats_ctor_zeroes_decrementing", DStatsCtorZeroesDecrementing, "ours cannot hold the +0x328..+0x3C7 state until CDerivedStats.h declares the two 10-entry decrementing arrays; original-only until then");
