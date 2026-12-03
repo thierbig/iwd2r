@@ -394,9 +394,12 @@ uint32_t Address(const void* p)
     return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
 }
 
-constexpr size_t kRaceOffset = 0x26;
-constexpr size_t kSubRaceOffset = 0x27;
-constexpr size_t kSpriteLevelOffset = 0x966;
+// The feat case's own sprite-field offsets: the merged
+// combat/level_magic_resistance block above names the same bytes with the
+// same values, so these carry the kFeat prefix to stay distinct.
+constexpr size_t kFeatRaceOffset = 0x26;
+constexpr size_t kFeatSubRaceOffset = 0x27;
+constexpr size_t kFeatSpriteLevelOffset = 0x966;
 
 
 using FeatPrerequisitesFn = int32_t(__fastcall*)(void* self, void* edx, uint32_t nFeatNumber, int32_t a2);
@@ -501,7 +504,7 @@ void ApplyFeatInputs(uint8_t* block, const FeatInputs& in)
     Put<int16_t>(block + kDerivedAbilityOffset + 2, in.derivedINT);
     Put<int16_t>(block + kDerivedAbilityOffset + 4, in.derivedWIS);
     Put<int16_t>(block + kDerivedAbilityOffset + 6, in.derivedDEX);
-    block[kSpriteLevelOffset] = in.level;
+    block[kFeatSpriteLevelOffset] = in.level;
     std::memcpy(block + kDerivedClassLevelOffset, in.derivedClassLevels, sizeof(in.derivedClassLevels));
     Put<uint32_t>(block + kDerivedClassMaskOffset, in.derivedClassMask);
     Put<int8_t>(block + kDerivedSkill13Offset, in.derivedSkill13);
@@ -517,8 +520,8 @@ void ApplyFeatInputs(uint8_t* block, const FeatInputs& in)
     block[kBaseAbilityOffset + 1] = in.baseINT;
     block[kBaseAbilityOffset + 2] = in.baseWIS;
     block[kBaseAbilityOffset + 3] = in.baseDEX;
-    block[kRaceOffset] = in.race;
-    block[kSubRaceOffset] = in.subRace;
+    block[kFeatRaceOffset] = in.race;
+    block[kFeatSubRaceOffset] = in.subRace;
     Put<uint32_t>(block + kAIClassMaskOffset, in.aiClassMask);
 }
 
