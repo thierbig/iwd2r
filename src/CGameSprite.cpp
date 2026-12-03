@@ -34398,7 +34398,15 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
         nWIS = m_baseStats.m_WISBase;
     }
 
+    // NOTE: The exe sign-extends the base-stat bytes it compares as
+    // thresholds -- m_attackBase (+0x5EC) at 0x763342, 0x763399, 0x763403,
+    // 0x76352A, 0x763589, 0x76388C and 0x7638EF, m_skills[Alchemy] (+0x7B4)
+    // at 0x76341C and m_skills[Concentration] (+0x7B7) at 0x763692: every
+    // `cmpb` is consumed by a signed `jl`/`jge`. Comparing the BYTEs unsigned
+    // flips the result for stored values 0x80-0xFF; cast at each comparison.
     switch (nFeatNumber) {
+    // NOTE: The exe's class list ends at the sorcerer (GetClassLevel(0xA) at
+    // 0x7632D7), not a second ranger arm.
     case CGAMESPRITE_FEAT_AEGIS_OF_RIME:
     case CGAMESPRITE_FEAT_AQUA_MORTIS:
     case CGAMESPRITE_FEAT_SCION_OF_STORMS:
@@ -34409,7 +34417,7 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
                    || m_derivedStats.GetClassLevel(CAIOBJECTTYPE_C_WIZARD) >= 7
                    || m_derivedStats.GetClassLevel(CAIOBJECTTYPE_C_PALADIN) >= 15
                    || m_derivedStats.GetClassLevel(CAIOBJECTTYPE_C_RANGER) >= 15
-                   || m_derivedStats.GetClassLevel(CAIOBJECTTYPE_C_RANGER) >= 8)
+                   || m_derivedStats.GetClassLevel(CAIOBJECTTYPE_C_SORCERER) >= 8)
             && m_derivedStats.m_nSkills[13] >= 10;
     case CGAMESPRITE_FEAT_AMBIDEXTERITY:
         return nDEX >= 15;
@@ -34437,7 +34445,7 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
     case CGAMESPRITE_FEAT_ARMORED_ARCANA:
         return m_derivedStats.HasClassMask(CLASSMASK_WIZARD | CLASSMASK_SORCERER | CLASSMASK_BARD);
     case CGAMESPRITE_FEAT_ARTERIAL_STRIKE:
-        return m_baseStats.m_rogueLevel > 0 && m_baseStats.m_attackBase >= 4;
+        return m_baseStats.m_rogueLevel > 0 && static_cast<signed char>(m_baseStats.m_attackBase) >= 4;
     case CGAMESPRITE_FEAT_BULLHEADED:
         return m_typeAI.m_nRace == CAIOBJECTTYPE_R_HUMAN
             || m_typeAI.m_nRace == CAIOBJECTTYPE_R_DWARF;
@@ -34447,7 +34455,7 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
         }
 
         if (GetFeatValue(CGAMESPRITE_FEAT_CLEAVE) >= 1) {
-            return m_baseStats.m_attackBase >= 4;
+            return static_cast<signed char>(m_baseStats.m_attackBase) >= 4;
         }
 
         return TRUE;
@@ -34455,16 +34463,18 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
         return m_derivedStats.HasClassMask(CLASSMASK_WIZARD | CLASSMASK_SORCERER | CLASSMASK_BARD)
             || m_derivedStats.HasClassMask(CLASSMASK_RANGER | CLASSMASK_PALADIN | CLASSMASK_DRUID | CLASSMASK_CLERIC);
     case CGAMESPRITE_FEAT_CRIPPLING_STRIKE:
+    case CGAMESPRITE_FEAT_SLIPPERY_MIND:
+        // NOTE: 0x7633DE is one body for both cases: rogue level > 9.
         return m_baseStats.m_rogueLevel >= 10;
     case CGAMESPRITE_FEAT_DEFLECT_ARROWS:
     case CGAMESPRITE_FEAT_DODGE:
     case CGAMESPRITE_FEAT_RAPID_SHOT:
         return nDEX >= 13;
     case CGAMESPRITE_FEAT_DIRTY_FIGHTING:
-        return nDEX >= 13 && m_baseStats.m_attackBase >= 2;
+        return nDEX >= 13 && static_cast<signed char>(m_baseStats.m_attackBase) >= 2;
     case CGAMESPRITE_FEAT_ENVENOM_WEAPON:
         return m_baseStats.m_rogueLevel > 0
-            && m_baseStats.m_skills[CGAMESPRITE_SKILL_ALCHEMY] >= 8;
+            && static_cast<signed char>(m_baseStats.m_skills[CGAMESPRITE_SKILL_ALCHEMY]) >= 8;
     case CGAMESPRITE_FEAT_EXOTIC_BASTARD:
         return GetFeatValue(CGAMESPRITE_FEAT_EXOTIC_BASTARD) != 2
             || m_baseStats.m_fighterLevel >= 4;
@@ -34480,20 +34490,23 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
         return m_baseStats.m_paladinLevel >= 3
             || m_baseStats.m_clericLevel > 0;
     case CGAMESPRITE_FEAT_FIENDSLAYER:
+        // NOTE: 0x7634F4 is `cmpb $0x8, 0x62D(%esi)`: paladin level > 7.
         return (GetFeatValue(CGAMESPRITE_FEAT_MARTIAL_LARGESWORD) >= 2
                    || GetFeatValue(CGAMESPRITE_FEAT_MARTIAL_GREATSWORD) >= 2)
-            && m_baseStats.m_paladinLevel >= 3;
+            && m_baseStats.m_paladinLevel >= 8;
     case CGAMESPRITE_FEAT_HAMSTRING:
         return m_baseStats.m_rogueLevel >= 3;
     case CGAMESPRITE_FEAT_HERETICS_BANE:
-        return m_baseStats.m_attackBase >= 4
+        return static_cast<signed char>(m_baseStats.m_attackBase) >= 4
             && m_derivedStats.HasClassMask(CLASSMASK_RANGER | CLASSMASK_PALADIN | CLASSMASK_DRUID | CLASSMASK_CLERIC);
     case CGAMESPRITE_FEAT_HEROIC_INSPIRATION:
+        // NOTE: 0x76356C reads +0x628, the bard level (+0x627 is the
+        // barbarian, +0x62D the paladin).
         return m_baseStats.m_barbarianLevel > 0
-            || m_baseStats.m_barbarianLevel > 0
+            || m_baseStats.m_bardLevel > 0
             || m_baseStats.m_paladinLevel > 0;
     case CGAMESPRITE_FEAT_IMPROVED_CRITICAL:
-        return m_baseStats.m_attackBase >= 8;
+        return static_cast<signed char>(m_baseStats.m_attackBase) >= 8;
     case CGAMESPRITE_FEAT_IMPROVED_EVASION:
         return m_baseStats.m_rogueLevel >= 10
             || m_baseStats.m_monkLevel >= 9;
@@ -34534,7 +34547,7 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
             }
 
             return nWeaponSpecializations >= 2
-                && m_baseStats.m_skills[CGAMESPRITE_SKILL_CONCENTRATION] >= 4;
+                && static_cast<signed char>(m_baseStats.m_skills[CGAMESPRITE_SKILL_CONCENTRATION]) >= 4;
         }
     case CGAMESPRITE_FEAT_MERCANTILE_BACKGROUND:
         // 0x76369E: a human, a gray dwarf or a deep gnome.
@@ -34543,6 +34556,9 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
                 && m_typeAI.m_nSubRace == CAIOBJECTTYPE_SUBRACE_DWARF_GRAY)
             || (m_typeAI.m_nRace == CAIOBJECTTYPE_R_GNOME
                 && m_typeAI.m_nSubRace == CAIOBJECTTYPE_SUBRACE_GNOME_DEEP);
+    case CGAMESPRITE_FEAT_POWER_ATTACK:
+        // NOTE: 0x7636D7 is `cmp cx, 0xD` under the shared signed `jl`: STR 13.
+        return nSTR >= 13;
     case CGAMESPRITE_FEAT_RESIST_POISON:
         // A half-orc, or a dwarf of subrace 2 (0x7636E9), of character level
         // 1.
@@ -34600,14 +34616,14 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
             return nLevels == 1;
         }
     case CGAMESPRITE_FEAT_STUNNING_FIST:
-        return (nDEX >= 13 && nWIS >= 13 && m_baseStats.m_attackBase >= 8)
+        return (nDEX >= 13 && nWIS >= 13 && static_cast<signed char>(m_baseStats.m_attackBase) >= 8)
             || m_baseStats.m_monkLevel > 0;
     case CGAMESPRITE_FEAT_SUBVOCAL_CASTING:
         return m_derivedStats.HasClassMask(CLASSMASK_WIZARD | CLASSMASK_SORCERER | CLASSMASK_BARD)
             || m_derivedStats.HasClassMask(CLASSMASK_RANGER | CLASSMASK_PALADIN | CLASSMASK_DRUID | CLASSMASK_CLERIC);
     case CGAMESPRITE_FEAT_WEAPON_FINESSE:
         return GetFeatValue(CGAMESPRITE_FEAT_SIMPLE_SMALLBLADE)
-            && m_baseStats.m_attackBase >= 1;
+            && static_cast<signed char>(m_baseStats.m_attackBase) >= 1;
     case CGAMESPRITE_FEAT_WILDSHAPE_BOAR:
     case CGAMESPRITE_FEAT_WILDSHAPE_PANTHER:
         return m_baseStats.m_druidLevel >= 5;
