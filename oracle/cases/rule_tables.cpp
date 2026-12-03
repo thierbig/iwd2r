@@ -1,4 +1,4 @@
-// The rule tables' druid shapeshift count, the original's against ours.
+// The rule tables' lookups, the original's against ours.
 //
 // This file includes engine headers and so must not include <windows.h>: it
 // reaches the original only through CallOriginal and fixed addresses.
@@ -13,10 +13,43 @@
 // LoadText seam on ours' side and filled byte-for-byte into the original's
 // C2DArray layout (array at +0x18, default at +0x1C, sizes at +0x20/+0x22)
 // on the original's. The original reads row nLevel - 1, column 0
-// (m_pArray[sizeX * (nLevel - 1)], the row bound against m_nSizeY) while
-// ours' GetAt(CPoint) reads column nLevel - 1 of row 0 (m_pArray[x +
-// sizeX * y] with x = nLevel - 1, y = 0): the diagonals 10 vs 1 and 20 vs
-// 2 at levels 2 and 3 are a mismatch finding, not something to fix.
+// (m_pArray[sizeX * (nLevel - 1)], the row bound against m_nSizeY); ours
+// passes CPoint(0, nLevel - 1) to GetAt(CPoint), which reads that same cell
+// (m_pArray[sizeX * (nLevel - 1)] with x = 0, y = nLevel - 1), so both sides
+// agree at every level and the case is green. (Before commit df03cac2 ours
+// passed CPoint(nLevel - 1, 0) and read cells 0/1/2 along the top row instead
+// of 0/10/20 down column 0; that was the mismatch the old note recorded.)
+//
+// The four table-read rows below compare a CRuleTables member table the
+// original filled by hand in its C2DArray layout (0x24 bytes: labels at
+// +0x10/+0x14, cells +0x18, default +0x1C, sizes +0x20/+0x22) with ours
+// parsed from the same synthesized 2DA text through C2DArray::LoadText:
+//
+// - 0x544BF0 GetStartingReputation, __thiscall `ret 4`, returns the low byte
+//   of atol(REPSTART[VALUE][alignment]) through C2DArray::GetAt(label, label)
+//   (the column is the global CString "VALUE" at 0x8DF2C0, the row the
+//   alignment string from GetAlignmentString 0x541C20). Only the nine valid
+//   alignment codes are swept: anything else UTIL_ASSERTs on both sides.
+// - 0x5457F0 GetSoundReverbMix, __thiscall `ret 8`, returns (float)atof(
+//   SOUNDCHANNEL[2][channel]) times (float)atof(REVERB[4][reverb]). The x87
+//   leaves the exact float product in st0, so the callee pointer returns
+//   float (the caller stores dword-sized) and the case compares its bit
+//   pattern.
+// - 0x545890 GetSoundEnvironment, __thiscall `ret 8`, wraps nReverb by
+//   REVERB's row count (m_nSizeY at 0xE06) and fills three floats from
+//   columns 1..3, then looks the column-0 name up in the EAX list. The list
+//   is left empty, so CAIIdList::Find (0x40A790) returns NULL and
+//   dwEnvironment is not written; the case pins that and the rounding of the
+//   three floats as bit patterns after poisoning the preset on both sides.
+// - 0x545DD0 GetSkillDescription, __thiscall `ret 4`, walks the SKILLS rows
+//   (id in column 0, the strref in column 2) and returns the first row's
+//   column-2 number, or -1. Ids, duplicate ids, a missing id, a missing
+//   description column (falls back to m_default), sign/junk cells, an empty
+//   table and a zero-column table are swept. The exe reuses its id argument
+//   as the sscanf target, so three malformed-input edges diverge from ours
+//   (ours reads an uninitialized DWORD / returns -1 for an empty table with a
+//   nonzero default); they are reported as a finding and are not compared
+//   here.
 //
 // 0x5468B0 (CInfGame_CheckUseMagicDevice) stays pending: it walks the
 // sprite's item slots through CGameSprite and CItem resrefs, which a case
@@ -36,9 +69,12 @@
 #include "oracle/runner/registry.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <new>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -134,9 +170,633 @@ void RuleTablesDruidShifts(CaseContext& ctx)
     CheckMaxShifts(ctx, rules, header, originalRules, originalHeader, 0, 2, 2);
 }
 
+// ---------------------------------------------------------------------------
+// The 2DA fixture shared by the four table-read rows below.
+//
+// The original parses 2DA text only inside C2DArray::Load (0x402B70), after
+// its resource manager hands it the resource, so a case lays the cells out in
+// the original's C2DArray by hand: ours parses a synthesized text with
+// C2DArray::LoadText, the parse's plain data (labels, cells, default, sizes)
+// is written into a zeroed 0x24-byte original C2DArray, and every string is
+// built by the original's CString(LPCSTR) 0x7FCC88. Same shape as tables.cpp's
+// file-local fixture; kept local here rather than refactored out of it.
+// ---------------------------------------------------------------------------
+
+// The original C2DArray: m_pNamesX at 0x10, m_pNamesY 0x14, m_pArray 0x18,
+// m_default 0x1C, m_nSizeX 0x20, m_nSizeY 0x22; 0x24 bytes (CRuleTables'
+// members are 0x24 apart).
+constexpr size_t kC2DArraySize = 0x24;
+// CInfGame::m_ruleTables runs from 0 to 0x1B58 (CInfGame.h).
+constexpr size_t kRuleTablesSize = 0x1B58;
+
+// The CRuleTables members the four rows read, at the original's offsets.
+constexpr size_t kSkillsOffset = 0xD0; // m_tSkills
+constexpr size_t kReputationStartOffset = 0xB80; // m_tReputationStart
+constexpr size_t kSoundChannelOffset = 0xDC0; // m_tSoundChannel
+constexpr size_t kReverbOffset = 0xDE4; // m_tReverb
+
+struct TableData {
+    std::vector<std::string> namesX; // column labels
+    std::vector<std::string> namesY; // row labels
+    std::vector<std::string> cells; // row by row
+    std::string defaultValue;
+    int sizeX = 0;
+    int sizeY = 0;
+};
+
+// Our C2DArray's members, read directly so that a fixture never depends on a
+// function under test. Pointers to protected members taken in a derived
+// class apply to any C2DArray.
+struct TableMembers : C2DArray {
+    static const CString* NamesX(const C2DArray& t) { return t.*(&TableMembers::m_pNamesX); }
+    static const CString* NamesY(const C2DArray& t) { return t.*(&TableMembers::m_pNamesY); }
+    static const CString* Cells(const C2DArray& t) { return t.*(&TableMembers::m_pArray); }
+    static const CString& Default(const C2DArray& t) { return t.*(&TableMembers::m_default); }
+    static int SizeX(const C2DArray& t) { return t.*(&TableMembers::m_nSizeX); }
+    static int SizeY(const C2DArray& t) { return t.*(&TableMembers::m_nSizeY); }
+};
+
+TableData DataOf(const C2DArray& table)
+{
+    TableData data;
+    data.sizeX = TableMembers::SizeX(table);
+    data.sizeY = TableMembers::SizeY(table);
+    for (int x = 0; x < data.sizeX; ++x) {
+        data.namesX.push_back(static_cast<const char*>(TableMembers::NamesX(table)[x]));
+    }
+    for (int y = 0; y < data.sizeY; ++y) {
+        data.namesY.push_back(static_cast<const char*>(TableMembers::NamesY(table)[y]));
+    }
+    for (int i = 0; i < data.sizeX * data.sizeY; ++i) {
+        data.cells.push_back(static_cast<const char*>(TableMembers::Cells(table)[i]));
+    }
+    data.defaultValue = static_cast<const char*>(TableMembers::Default(table));
+    return data;
+}
+
+// new CString[n] as the original lays it out: the count, then n strings.
+uint32_t OriginalStringArray(const std::vector<std::string>& texts)
+{
+    auto* block = static_cast<uint32_t*>(reinterpret_cast<OriginalNewFn>(kOriginalNew)(4 + 4 * texts.size()));
+    block[0] = static_cast<uint32_t>(texts.size());
+    for (size_t i = 0; i < texts.size(); ++i) {
+        reinterpret_cast<OriginalCStringFn>(kOriginalCString)(&block[1 + i], nullptr, texts[i].c_str());
+    }
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(block + 1));
+}
+
+// Fills the original C2DArray at `at` (zeroed by the caller).
+void FillOriginalTable(uint8_t* at, const TableData& data)
+{
+    const uint32_t namesX = OriginalStringArray(data.namesX);
+    const uint32_t namesY = OriginalStringArray(data.namesY);
+    const uint32_t cells = OriginalStringArray(data.cells);
+    std::memcpy(at + 0x10, &namesX, 4);
+    std::memcpy(at + 0x14, &namesY, 4);
+    std::memcpy(at + 0x18, &cells, 4);
+    reinterpret_cast<OriginalCStringFn>(kOriginalCString)(at + 0x1C, nullptr, data.defaultValue.c_str());
+    const int16_t sizeX = static_cast<int16_t>(data.sizeX);
+    const int16_t sizeY = static_cast<int16_t>(data.sizeY);
+    std::memcpy(at + 0x20, &sizeX, 2);
+    std::memcpy(at + 0x22, &sizeY, 2);
+}
+
+// A zeroed original CRuleTables block (0x1B58), the size of CInfGame's
+// member, to be filled table by table.
+uint8_t* NewOriginalRules()
+{
+    auto* rules = static_cast<uint8_t*>(reinterpret_cast<OriginalNewFn>(kOriginalNew)(kRuleTablesSize));
+    std::memset(rules, 0, kRuleTablesSize);
+    return rules;
+}
+
+// One table of the original's block: the CRuleTables member offset and the
+// data to lay out there.
+struct OriginalTable {
+    size_t offset;
+    const TableData* data;
+};
+
+void FillOriginalRuleTables(uint8_t* rules, std::initializer_list<OriginalTable> tables)
+{
+    for (const OriginalTable& table : tables) {
+        FillOriginalTable(rules + table.offset, *table.data);
+    }
+}
+
+// Our CRuleTables, zeroed storage with only the members a case constructs.
+// The storage is never freed: CRuleTables' destructor would destroy members
+// that were never constructed.
+struct OurRules {
+    unsigned char* storage = nullptr;
+    CRuleTables* rules = nullptr;
+
+    OurRules()
+    {
+        storage = static_cast<unsigned char*>(::operator new(sizeof(CRuleTables)));
+        std::memset(storage, 0, sizeof(CRuleTables));
+        rules = reinterpret_cast<CRuleTables*>(storage);
+    }
+};
+
+// Parses text into our table at `at` (zeroed storage) and returns it.
+C2DArray* LoadOursTable(C2DArray* at, const char* text)
+{
+    auto* table = new (at) C2DArray();
+    table->LoadText(CString(text));
+    return table;
+}
+
+// The bits of a float, for comparing what the exe stores against what we do.
+uint32_t FloatBits(float value)
+{
+    uint32_t bits = 0;
+    std::memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+struct NamedTable {
+    const char* name;
+    const char* text;
+};
+
+// ---------------------------------------------------------------------------
+// 0x544BF0 CRuleTables::GetStartingReputation
+// ---------------------------------------------------------------------------
+
+// __thiscall `ret 4`: this in ecx, the alignment byte pushed. The return is
+// undefined1 (the exe ends `mov %bl,%al`), so the pointer returns BYTE.
+using StartingReputationFn = uint8_t(__fastcall*)(const void* self, void* edx, uint32_t alignment);
+constexpr uintptr_t kGetStartingReputation = 0x544BF0;
+
+// The nine alignment codes GetAlignmentString accepts; every other byte
+// asserts on both sides, so these nine are the whole domain.
+const uint32_t kAlignments[9] = { 0x11, 0x12, 0x13, 0x21, 0x22, 0x23, 0x31, 0x32, 0x33 };
+
+// REPSTART texts. The nine alignment rows are L_G..C_E; the lookup goes
+// through GetAt(VALUE, alignmentString), so a missing row returns the default
+// and a missing VALUE column returns the default for every row.
+const NamedTable kReputationTables[] = {
+    { "normal",
+        "2DA V1.0\n"
+        "0\n"
+        " VALUE\n"
+        "L_G 50\n"
+        "L_N 40\n"
+        "L_E 30\n"
+        "N_G 20\n"
+        "N_N 10\n"
+        "N_E 5\n"
+        "C_G 4\n"
+        "C_N 2\n"
+        "C_E 0\n" },
+    // The caller takes the low byte of atol, so 256 wraps to 0 and -1/-2 to
+    // 255/254.
+    { "cell edges",
+        "2DA V1.0\n"
+        "0\n"
+        " VALUE\n"
+        "L_G 0\n"
+        "L_N 255\n"
+        "L_E 256\n"
+        "N_G -1\n"
+        "N_N 50\n"
+        "N_E -2\n"
+        "C_G -1\n"
+        "C_N 255\n"
+        "C_E 256\n" },
+    { "missing rows, default 0",
+        "2DA V1.0\n"
+        "0\n"
+        " VALUE\n"
+        "L_G 11\n"
+        "N_N 22\n"
+        "C_E 33\n" },
+    { "missing rows, default -1",
+        "2DA V1.0\n"
+        "-1\n"
+        " VALUE\n"
+        "L_G 11\n"
+        "N_N 22\n"
+        "C_E 33\n" },
+    { "wrong column label",
+        "2DA V1.0\n"
+        "0\n"
+        " VALUEX\n"
+        "L_G 50\n"
+        "L_N 40\n"
+        "L_E 30\n"
+        "N_G 20\n"
+        "N_N 10\n"
+        "N_E 5\n"
+        "C_G 4\n"
+        "C_N 2\n"
+        "C_E 0\n" },
+    { "extra columns",
+        "2DA V1.0\n"
+        "7\n"
+        " VALUE JUNK\n"
+        "L_G 50 9\n"
+        "L_N 40 9\n"
+        "L_E 30 9\n"
+        "N_G 20 9\n"
+        "N_N 10 9\n"
+        "N_E 5 9\n"
+        "C_G 4 9\n"
+        "C_N 2 9\n"
+        "C_E 0 9\n" },
+    // Load uppercases the stored labels, so the lookup (upper case, from
+    // GetAlignmentString) still matches.
+    { "lower-case row labels",
+        "2DA V1.0\n"
+        "0\n"
+        " VALUE\n"
+        "l_g 50\n"
+        "l_n 40\n"
+        "l_e 30\n"
+        "n_g 20\n"
+        "n_n 10\n"
+        "n_e 5\n"
+        "c_g 4\n"
+        "c_n 2\n"
+        "c_e 0\n" },
+};
+
+// The original includes GetAlignmentString (0x541C20) and C2DArray::GetAt
+// (0x403340), both run on the restored original .data; only the REPSTART
+// table is hand-built.
+void RuleTablesStartingReputation(CaseContext& ctx)
+{
+    for (const NamedTable& named : kReputationTables) {
+        OurRules ours;
+        C2DArray* oursTable = LoadOursTable(&ours.rules->m_tReputationStart, named.text);
+        const TableData data = DataOf(*oursTable);
+
+        uint8_t* original = nullptr;
+        ctx.SetInputs(std::string("REPSTART ") + named.name + ": building the original's CRuleTables");
+        ctx.CallOriginal([&] {
+            original = NewOriginalRules();
+            FillOriginalRuleTables(original, { { kReputationStartOffset, &data } });
+        });
+
+        for (const uint32_t alignment : kAlignments) {
+            char code[8];
+            std::snprintf(code, sizeof(code), "0x%02X", alignment);
+            ctx.SetInputs(std::string("REPSTART ") + named.name + ": GetStartingReputation(" + code + ")");
+
+            uint8_t originalResult = 0;
+            ctx.CallOriginal([&] {
+                originalResult = reinterpret_cast<StartingReputationFn>(kGetStartingReputation)(
+                    original, nullptr, alignment);
+            });
+            const BYTE oursResult = ours.rules->GetStartingReputation(static_cast<BYTE>(alignment));
+            ctx.CountInputs(1);
+            oracle::Compare(ctx, originalResult, static_cast<uint8_t>(oursResult));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5457F0 CRuleTables::GetSoundReverbMix
+// ---------------------------------------------------------------------------
+
+// __thiscall `ret 8`: this in ecx, two ints pushed. The exe leaves the exact
+// x87 float product in st0 and returns it, so the pointer returns float (the
+// game's CSound caller stores a dword) and the case compares bit patterns.
+using SoundReverbMixFn = float(__fastcall*)(const void* self, void* edx, int32_t channel, int32_t reverb);
+constexpr uintptr_t kGetSoundReverbMix = 0x5457F0;
+
+// SOUNDCHANNEL (3 columns, column 2 is the mix) and REVERB (5 columns,
+// column 4 is the mix). The body reads m_pArray directly: the two bounds
+// checks are `m_nSizeX < 3`/"row >= m_nSizeY"/negative for the channel and
+// `m_nSizeX < 5`/... for the reverb, and the miss reads m_default.
+const struct SoundReverbTables {
+    const char* name;
+    const char* channel;
+    const char* reverb;
+} kSoundReverbTables[] = {
+    { "normal",
+        "2DA V1.0\n"
+        "1.0\n"
+        " A B C\n"
+        "R0 0 0 0\n"
+        "R1 0 0 1.5\n"
+        "R2 9 9 -2\n"
+        "R3 9 9 2.5\n"
+        "R4 9 9 0.5\n",
+        "2DA V1.0\n"
+        "0.25\n"
+        " A B C D E\n"
+        "R0 0 0 0 0 1\n"
+        "R1 0 0 0 0 2\n"
+        "R2 0 0 0 0 3\n"
+        "R3 0 0 0 0 10\n" },
+    // Fewer than 3 channel columns and fewer than 5 reverb columns: every
+    // cell read is the default.
+    { "short tables",
+        "2DA V1.0\n"
+        "1.5\n"
+        " A B\n"
+        "R0 9 9\n"
+        "R1 9 9\n"
+        "R2 9 9\n",
+        "2DA V1.0\n"
+        "0.5\n"
+        " A B C D\n"
+        "R0 9 9 9 9\n"
+        "R1 9 9 9 9\n"
+        "R2 9 9 9 9\n" },
+    // Rounding edges: 0.1 * 3, 3.4e38 * 10 (overflow to inf), 1e-40 * 1e-40
+    // (underflow), a trailing-junk cell (atof stops at 'x') and a negative
+    // factor.
+    { "rounding",
+        "2DA V1.0\n"
+        "1.0\n"
+        " A B C\n"
+        "R0 0 0 0.1\n"
+        "R1 0 0 3.4e38\n"
+        "R2 0 0 1e-40\n"
+        "R3 0 0 1.5x\n"
+        "R4 0 0 -2\n",
+        "2DA V1.0\n"
+        "0.5\n"
+        " A B C D E\n"
+        "R0 0 0 0 0 3\n"
+        "R1 0 0 0 0 10\n"
+        "R2 0 0 0 0 1e-40\n"
+        "R3 0 0 0 0 0.5\n"
+        "R4 0 0 0 0 -1\n" },
+};
+
+// The index sweep: the two bounds checks' edges (negative, 0, last row, one
+// past, two past) on both arguments.
+void RuleTablesSoundReverbMix(CaseContext& ctx)
+{
+    for (const SoundReverbTables& named : kSoundReverbTables) {
+        OurRules ours;
+        C2DArray* oursChannel = LoadOursTable(&ours.rules->m_tSoundChannel, named.channel);
+        C2DArray* oursReverb = LoadOursTable(&ours.rules->m_tReverb, named.reverb);
+        const TableData channelData = DataOf(*oursChannel);
+        const TableData reverbData = DataOf(*oursReverb);
+
+        uint8_t* original = nullptr;
+        ctx.SetInputs(std::string("sound ") + named.name + ": building the original's CRuleTables");
+        ctx.CallOriginal([&] {
+            original = NewOriginalRules();
+            FillOriginalRuleTables(
+                original, { { kSoundChannelOffset, &channelData }, { kReverbOffset, &reverbData } });
+        });
+
+        const int channelLast = channelData.sizeY - 1;
+        const int reverbLast = reverbData.sizeY - 1;
+        const int channels[5] = { -1, 0, channelLast, channelData.sizeY, channelData.sizeY + 2 };
+        const int reverbs[5] = { -1, 0, reverbLast, reverbData.sizeY, 2 * reverbData.sizeY + 1 };
+        for (const int channel : channels) {
+            for (const int reverb : reverbs) {
+                ctx.SetInputs(std::string("sound ") + named.name + ": GetSoundReverbMix(" + std::to_string(channel)
+                    + ", " + std::to_string(reverb) + ")");
+
+                float originalResult = 0.0f;
+                ctx.CallOriginal([&] {
+                    originalResult = reinterpret_cast<SoundReverbMixFn>(kGetSoundReverbMix)(
+                        original, nullptr, channel, reverb);
+                });
+                const float oursResult = ours.rules->GetSoundReverbMix(channel, reverb);
+                ctx.CountInputs(1);
+                oracle::Compare(ctx, FloatBits(originalResult), FloatBits(oursResult));
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x545890 CRuleTables::GetSoundEnvironment
+// ---------------------------------------------------------------------------
+
+// __thiscall `ret 8`: this in ecx, the EAXPRESET reference and nReverb pushed.
+// Returns the preset index (nReverb % REVERB.m_nSizeY) in eax.
+using SoundEnvironmentFn = int32_t(__fastcall*)(const void* self, void* edx, void* preset, int32_t reverb);
+constexpr uintptr_t kGetSoundEnvironment = 0x545890;
+
+// REVERB texts: column 0 is the environment name, columns 1..3 are volume,
+// decay time and damping (atof each, then stored as float); the index wraps by
+// m_nSizeY. Column-count variants below make the missing columns read
+// m_default, as the bounds checks do.
+const NamedTable kSoundEnvironmentTables[] = {
+    { "five columns",
+        "2DA V1.0\n"
+        "0.5\n"
+        " ENV VOL DECAY DAMP EXTRA\n"
+        "R0 cave 0.5 1.5 2.5 9\n"
+        "R1 room 1 2 3 9\n"
+        "R2 hall 2.5 3.5 4.5 9\n"
+        "R3 none 0 0 0 9\n" },
+    { "four columns",
+        "2DA V1.0\n"
+        "0.5\n"
+        " ENV VOL DECAY DAMP\n"
+        "R0 cave 0.5 1.5 2.5\n"
+        "R1 room 1 2 3\n" },
+    { "three columns",
+        "2DA V1.0\n"
+        "0.75\n"
+        " ENV VOL DECAY\n"
+        "R0 cave 0.5 1.5\n"
+        "R1 room 1 2\n" },
+    { "two columns",
+        "2DA V1.0\n"
+        "0.75\n"
+        " ENV VOL\n"
+        "R0 cave 0.5\n"
+        "R1 room 1\n" },
+    { "one column",
+        "2DA V1.0\n"
+        "0.75\n"
+        " ENV\n"
+        "R0 cave\n"
+        "R1 room\n" },
+    { "zero columns",
+        "2DA V1.0\n"
+        "0.75\n"
+        "\n"
+        "R0\n"
+        "R1\n" },
+    // Rows that stop early leave the remaining cells empty (atof -> 0).
+    { "empty cells",
+        "2DA V1.0\n"
+        "0.75\n"
+        " ENV VOL DECAY DAMP\n"
+        "R0 cave\n"
+        "R1 room 1\n" },
+};
+
+// The preset is poisoned on both sides before the call; dwEnvironment is only
+// written when the EAX list lookup finds the name, and the list at +0xE08 is
+// left zeroed (CAIIdList::Find reads the list head at +0x1C = 0 and returns
+// NULL), so the case pins that it stays untouched.
+void RuleTablesSoundEnvironment(CaseContext& ctx)
+{
+    for (const NamedTable& named : kSoundEnvironmentTables) {
+        OurRules ours;
+        C2DArray* oursReverb = LoadOursTable(&ours.rules->m_tReverb, named.text);
+        new (&ours.rules->m_lEAXEnvironment) CAIIdList();
+        const TableData reverbData = DataOf(*oursReverb);
+
+        uint8_t* original = nullptr;
+        ctx.SetInputs(std::string("environment ") + named.name + ": building the original's CRuleTables");
+        ctx.CallOriginal([&] {
+            original = NewOriginalRules();
+            FillOriginalRuleTables(original, { { kReverbOffset, &reverbData } });
+        });
+
+        const int last = reverbData.sizeY - 1;
+        const int reverbs[8] = { 0, 1, last, reverbData.sizeY, reverbData.sizeY + 2, -1, -7,
+            reverbData.sizeY * 3 + 1 };
+        for (const int reverb : reverbs) {
+            const std::string base
+                = std::string("environment ") + named.name + ": GetSoundEnvironment(" + std::to_string(reverb) + ")";
+
+            EAXPRESET originalPreset;
+            EAXPRESET oursPreset;
+            std::memset(&originalPreset, 0xCD, sizeof(originalPreset));
+            std::memset(&oursPreset, 0xCD, sizeof(oursPreset));
+
+            int32_t originalResult = 0;
+            ctx.SetInputs(base + " building the presets");
+            ctx.CallOriginal([&] {
+                originalResult = reinterpret_cast<SoundEnvironmentFn>(kGetSoundEnvironment)(
+                    original, nullptr, &originalPreset, reverb);
+            });
+            const int oursResult = ours.rules->GetSoundEnvironment(oursPreset, reverb);
+            ctx.CountInputs(1);
+
+            ctx.SetInputs(base + " return");
+            oracle::Compare(ctx, originalResult, static_cast<int32_t>(oursResult));
+            ctx.SetInputs(base + " dwEnvironment");
+            oracle::Compare(ctx, static_cast<uint32_t>(originalPreset.dwEnvironment),
+                static_cast<uint32_t>(oursPreset.dwEnvironment));
+            ctx.SetInputs(base + " fVolume");
+            oracle::Compare(ctx, FloatBits(originalPreset.fVolume), FloatBits(oursPreset.fVolume));
+            ctx.SetInputs(base + " fDecayTime");
+            oracle::Compare(ctx, FloatBits(originalPreset.fDecayTime), FloatBits(oursPreset.fDecayTime));
+            ctx.SetInputs(base + " fDaming");
+            oracle::Compare(ctx, FloatBits(originalPreset.fDaming), FloatBits(oursPreset.fDaming));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x545DD0 CRuleTables::GetSkillDescription
+// ---------------------------------------------------------------------------
+
+// __thiscall `ret 4`: this in ecx, the id pushed. Returns the strref (DWORD).
+using SkillDescriptionFn = uint32_t(__fastcall*)(const void* self, void* edx, uint32_t id);
+constexpr uintptr_t kGetSkillDescription = 0x545DD0;
+
+// SKILLS texts: column 0 is the id, column 2 the description strref; column 1
+// (the name) is only there so column 2 exists. The body reads m_pArray
+// directly and bounds column 0 by m_nSizeX >= 1 and column 2 by m_nSizeX >= 3,
+// so a narrow table returns m_default's number. Texts are well formed on
+// purpose: the exe reuses its id argument as the sscanf target, which only
+// differs from ours for malformed cells or an empty table with a nonzero
+// default (reported as a finding, not compared here).
+const NamedTable kSkillTables[] = {
+    { "normal",
+        "2DA V1.0\n"
+        "0\n"
+        " ID NAME DESC\n"
+        "K0 0 name0 100\n"
+        "K1 1 name1 101\n"
+        "K2 2 name2 102\n"
+        "K3 7 name7 104\n" },
+    // The first matching row wins: the second row's 5 and its nonzero strref
+    // are never reached, so 5 yields -1.
+    { "duplicates",
+        "2DA V1.0\n"
+        "0\n"
+        " ID NAME DESC\n"
+        "K0 5 name0 0\n"
+        "K1 5 name1 205\n"
+        "K2 6 name6 106\n" },
+    // Fewer than 3 columns: the description column is missing and the default
+    // is read instead.
+    { "two columns, default 77",
+        "2DA V1.0\n"
+        "77\n"
+        " ID NAME\n"
+        "K0 0 name0\n"
+        "K1 1 name1\n" },
+    { "one column, default 0",
+        "2DA V1.0\n"
+        "0\n"
+        " ID\n"
+        "K0 4\n"
+        "K1 5\n" },
+    { "empty table",
+        "2DA V1.0\n"
+        "0\n" },
+    // No columns but rows: every id read is the default, so only the default's
+    // number can be found (and the description is then the same default).
+    { "zero columns, default 7",
+        "2DA V1.0\n"
+        "7\n"
+        "\n"
+        "R0\n"
+        "R1\n" },
+    // sscanf's edges on cells that are still numbers: sign, leading zeros,
+    // trailing junk, -0, negative ids and a description of 0 (-> -1).
+    { "signs and junk",
+        "2DA V1.0\n"
+        "0\n"
+        " ID NAME DESC\n"
+        "K0 +5 name0 +42\n"
+        "K1 007 name1 1234x\n"
+        "K2 7x name2 -1\n"
+        "K3 -0 name3 0\n"
+        "K4 -1 name4 55\n" },
+};
+
+// The ids looked up in every table: present, absent, and the 32-bit values
+// -1/-2 whose cells parse as "-1"/"-2".
+const uint32_t kSkillIds[] = { 0, 1, 2, 3, 4, 5, 6, 7, 42, 99, 0xFFFFFFFFu, 0xFFFFFFFEu };
+
+void RuleTablesSkillDescription(CaseContext& ctx)
+{
+    for (const NamedTable& named : kSkillTables) {
+        OurRules ours;
+        C2DArray* oursTable = LoadOursTable(&ours.rules->m_tSkills, named.text);
+        const TableData data = DataOf(*oursTable);
+
+        uint8_t* original = nullptr;
+        ctx.SetInputs(std::string("skills ") + named.name + ": building the original's CRuleTables");
+        ctx.CallOriginal([&] {
+            original = NewOriginalRules();
+            FillOriginalRuleTables(original, { { kSkillsOffset, &data } });
+        });
+
+        for (const uint32_t id : kSkillIds) {
+            ctx.SetInputs(std::string("skills ") + named.name + ": GetSkillDescription("
+                + std::to_string(id) + ")");
+
+            uint32_t originalResult = 0;
+            ctx.CallOriginal([&] {
+                originalResult = reinterpret_cast<SkillDescriptionFn>(kGetSkillDescription)(
+                    original, nullptr, id);
+            });
+            const DWORD oursResult = ours.rules->GetSkillDescription(static_cast<DWORD>(id));
+            ctx.CountInputs(1);
+            oracle::Compare(ctx, originalResult, static_cast<uint32_t>(oursResult));
+        }
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("rule_tables-543770", RuleTablesDruidShifts);
+ORACLE_CASE("rule_tables-544BF0", RuleTablesStartingReputation);
+ORACLE_CASE("rule_tables-5457F0", RuleTablesSoundReverbMix);
+ORACLE_CASE("rule_tables-545890", RuleTablesSoundEnvironment);
+ORACLE_CASE("rule_tables-545DD0", RuleTablesSkillDescription);
 ORACLE_CASE_PENDING("rule_tables-5468B0", nullptr,
     "walks the sprite's item slots through CGameSprite and CItem resrefs, "
     "which a case cannot set up");
