@@ -11974,7 +11974,9 @@ void CGameSprite::sub_71CEA0(CItem* pItem, int bLeftHand) // re-lint: disable RE
             if (nProficiency > 0) {
                 CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
-                nBonus = static_cast<SHORT>(atol(pGame->GetRuleTables().m_tWeaponSpecialization.GetAt(CPoint(1, nProficiency))));
+                // NOTE: The original's atol (ToNumber 0x7E7B03) is VC6's,
+                // which wraps modulo 2^32 on overflow where UCRT's saturates.
+                nBonus = static_cast<SHORT>(iwd2r_atol(pGame->GetRuleTables().m_tWeaponSpecialization.GetAt(CPoint(1, nProficiency))));
             }
         }
         pItem->Release();
@@ -36764,18 +36766,30 @@ BOOLEAN CGameSprite::sub_7256B0(const CResRef& resRef, const UINT& nLevel, BOOLE
         UTIL_ASSERT(FALSE);
     }
 
+    // NOTE: The exe walks the successive domain levels: it builds the first
+    // list as this+0x4988+0x1C*nStartLevel (0x725727-0x725730) and does
+    // `add $0x1C, %esi` on the list pointer before each end-level compare
+    // (0x725818-0x725822), so each iteration searches the current level's
+    // list, not the start level's again. Passing nCurrLevel (not nStartLevel)
+    // to the search keeps the nLevel 0 case terminating the way the exe does:
+    // its end level wraps to 0xFFFFFFFF, and the walk ends once the id is
+    // found, where searching only the start level never did when the id sat
+    // above it (a port-only infinite loop).
     for (UINT nCurrLevel = nStartLevel; nCurrLevel < nEndLevel; nCurrLevel++) {
         if (v1) {
             break;
         }
 
-        UINT nIndex;
+        UINT nIndex = 0;
 
         // NOTE: Uninline.
-        v1 = m_domainSpells.Find(nID, nStartLevel, nIndex);
+        v1 = m_domainSpells.Find(nID, nCurrLevel, nIndex);
         if (v1 == TRUE && a3 == TRUE) {
+            // NOTE: The exe reads the found entry's field_8 from the same
+            // domain level's list (0x7257B6-0x725815), not from the innate
+            // list.
             // NOTE: Uninline.
-            v1 = m_innateSpells.CheckF8(nIndex);
+            v1 = m_domainSpells.m_lists[nCurrLevel].CheckF8(nIndex);
         }
     }
 

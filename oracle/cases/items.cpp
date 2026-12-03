@@ -1440,6 +1440,328 @@ void OffhandDamageBonus(CaseContext& ctx)
         check(in);
     }
 }
+
+//
+// CGameSprite::sub_71CEA0 (0x71CEA0) adds one weapon's specialization damage
+// bonus to m_derivedStats.m_DamageBonusRight/Left: the item's ability, its
+// launcher, sub_73D440's item-type to feat-counter proficiency (with the
+// club-clamp and Tenser's Transformation), then a wspec.2da column-1 cell
+// (CRuleTables+0xBA4) parsed with atol. The table is synthesized here instead
+// of extracted, loaded into ours through C2DArray::LoadText and laid out in
+// the original's C2DArray inside a zeroed CInfGame block g_pBaldurChitin
+// reaches. The items are CItem pairs over a hand-built ITM V2.0 blob with a
+// parsed CResItem; the CResItem is flagged for CDimm::InternalDemand's
+// in-memory shortcut so Demand/Release never touch a resource file (the
+// side-specific flags ui_misc.cpp documents), which is why the case hooks
+// g_pChitin's asserts as the rest of this file does.
+
+// The feat whose counter sub_73D440 reads for a weapon item type, or 0 for
+// the types that do not read one.
+struct WspecItemTypeFeat {
+    uint16_t itemType;
+    uint32_t feat;
+};
+const WspecItemTypeFeat kWspecItemTypeFeats[] = {
+    { 15, 39 },
+    { 16, 57 },
+    { 19, 57 },
+    { 25, 38 },
+    { 26, 56 },
+    { 27, 53 },
+    { 29, 44 },
+    { 30, 44 },
+    { 69, 18 },
+    { 57, 41 },
+    { 17, 54 },
+    { 22, 54 },
+    { 44, 54 },
+    { 18, 55 },
+    { 24, 55 },
+    { 20, 43 },
+    { 21, 42 },
+    { 23, 40 },
+};
+
+uint32_t WspecFeatForItemType(uint16_t itemType)
+{
+    for (const WspecItemTypeFeat& entry : kWspecItemTypeFeats) {
+        if (entry.itemType == itemType) {
+            return entry.feat;
+        }
+    }
+    return 0;
+}
+
+// The per-feat upgrade counters GetFeatValue reads, with both the original's
+// byte offset and our member.
+struct WspecFeatCounterField {
+    uint32_t feat;
+    size_t originalOffset;
+    uint8_t CCreatureFileHeader::*member;
+};
+const WspecFeatCounterField kWspecFeatCounters[] = {
+    { 18, 0x78D, &CCreatureFileHeader::m_featBastardSword },
+    { 38, 0x777, &CCreatureFileHeader::m_featAxe },
+    { 39, 0x774, &CCreatureFileHeader::m_featBow },
+    { 40, 0x779, &CCreatureFileHeader::m_featFlail },
+    { 41, 0x77D, &CCreatureFileHeader::m_featGreatSword },
+    { 42, 0x77B, &CCreatureFileHeader::m_featHammer },
+    { 43, 0x77E, &CCreatureFileHeader::m_featLargeSword },
+    { 44, 0x77A, &CCreatureFileHeader::m_featPolearm },
+    { 53, 0x775, &CCreatureFileHeader::m_featCrossbow },
+    { 54, 0x778, &CCreatureFileHeader::m_featMace },
+    { 55, 0x776, &CCreatureFileHeader::m_featMissile },
+    { 56, 0x77C, &CCreatureFileHeader::m_featQuarterStaff },
+    { 57, 0x77F, &CCreatureFileHeader::m_featSmallBlade },
+};
+
+void WspecSetFeatCounter(uint8_t* original, CGameSprite* ours, uint32_t feat, uint8_t value)
+{
+    for (const WspecFeatCounterField& counter : kWspecFeatCounters) {
+        if (counter.feat == feat) {
+            if (original != nullptr) {
+                original[counter.originalOffset] = value;
+            }
+            if (ours != nullptr) {
+                ours->m_baseStats.*(counter.member) = value;
+            }
+            return;
+        }
+    }
+}
+
+// Every feat present (so GetFeatValue reads the counter) and every counter
+// zero but `feat`'s, so the specialization bonus comes from that counter
+// alone. Either side may be null.
+void WspecSetAllFeats(uint8_t* original, CGameSprite* ours, uint32_t feat, uint8_t counter)
+{
+    for (int i = 0; i < 3; ++i) {
+        if (original != nullptr) {
+            PutAt<uint32_t>(original + kBaseFeatsOffset + 4 * i, 0xFFFFFFFFu);
+        }
+        if (ours != nullptr) {
+            ours->m_baseStats.m_feats[i] = 0xFFFFFFFFu;
+        }
+    }
+    if (feat != 0) {
+        WspecSetFeatCounter(original, ours, feat, counter);
+    }
+}
+
+// m_derivedStats.m_spellStates sits at +0xA0C in the zeroed sprite block; the
+// original sets the SPLSTATE_TENSERS_TRANSFORMATION bit there.
+constexpr size_t kWspecDerivedSpellStatesOffset = 0xA0C;
+constexpr size_t kWspecTensersByte = kWspecDerivedSpellStatesOffset + SPLSTATE_TENSERS_TRANSFORMATION / 8;
+constexpr uint8_t kWspecTensersBit = static_cast<uint8_t>(1u << (SPLSTATE_TENSERS_TRANSFORMATION % 8));
+
+void WspecSetTensersTransformation(uint8_t* original, CGameSprite* ours, bool tensers)
+{
+    if (!tensers) {
+        return;
+    }
+    if (original != nullptr) {
+        original[kWspecTensersByte] |= kWspecTensersBit;
+    }
+    if (ours != nullptr) {
+        ours->m_derivedStats.m_spellStates.set(SPLSTATE_TENSERS_TRANSFORMATION);
+    }
+}
+
+// The __fastcall pointer for the __thiscall (edx unused).
+using WspecDamageFn = void(__fastcall*)(void* self, void* edx, void* item, int32_t bLeftHand);
+constexpr uintptr_t kWeaponSpecializationDamage = 0x71CEA0;
+
+// ---------------------------------------------------------------------------
+// CGameSprite::sub_71CEA0 (0x71CEA0)
+
+struct WspecInputs {
+    int itemIndex; // -1: a NULL item
+    uint32_t feat;
+    uint8_t counter;
+    bool tensers;
+    int32_t bLeftHand;
+    int32_t damageRight;
+    int32_t damageLeft;
+    uint16_t selectedWeaponAbility;
+};
+
+std::string WspecDescribe(const WspecInputs& in)
+{
+    return "item " + std::to_string(in.itemIndex) + ", feat " + std::to_string(in.feat) + " counter "
+        + std::to_string(in.counter) + ", tenser's " + (in.tensers ? "on" : "off") + ", left hand "
+        + std::to_string(in.bLeftHand) + ", damage right/left " + std::to_string(in.damageRight) + "/"
+        + std::to_string(in.damageLeft) + ", ability " + std::to_string(in.selectedWeaponAbility);
+}
+
+// CGameSprite::sub_71CEA0 at 0x71CEA0, one weapon's specialization damage
+// bonus into the right (bLeftHand 0) or left hand: the item's ability, its
+// launcher (always NULL here: ability type 2 comes with launcher type 0),
+// the sub_73D440 proficiency (item type to feat counter, the club clamp and
+// Tenser's Transformation), then the wspec table's column-1 cell parsed with
+// atol. Every item type sub_73D440 maps, every counter 0..15 (rows 0..15)
+// and 200 (out of range, the default cell), a NULL item, a NULL ability,
+// Tenser's Transformation on an unmapped and a mapped type, both hands and
+// several starting damage bonuses; then --iterations random inputs. The two
+// derived damage bonuses and each side's resource demand count after the call
+// are compared.
+void WeaponSpecializationDamage(CaseContext& ctx)
+{
+    ChitinRestore chitinRestore;
+    OurBaldurChitinReset baldurReset;
+    HookAsserts(ctx);
+    MakeWeaponTable(ctx, kWeaponSpecializationTable);
+
+    const ItemSpec specs[] = {
+        { 0, 0, 1, 1 }, // long sword, proficiency 1
+        { 28, 0, 1, 1 }, // club, proficiency 1 through the clamp
+        { 15, 0, 1, 1 },
+        { 1, 0, 1, 1 }, // unmapped: proficiency 0
+        { 25, 0, 1, 1 },
+        { 16, 0, 1, 2 }, // two abilities, so ability 1 exists (type 0)
+        { 26, 0, 1, 1 },
+        { 27, 0, 1, 1 },
+        { 29, 0, 1, 1 },
+        { 69, 0, 1, 1 },
+        { 19, 0, 1, 1 },
+        { 57, 0, 1, 1 },
+        { 17, 0, 1, 1 },
+        { 18, 0, 1, 1 },
+        { 20, 0, 1, 1 },
+        { 21, 0, 1, 1 },
+        { 22, 0, 1, 1 },
+        { 23, 0, 1, 1 },
+        { 24, 0, 1, 1 },
+        { 30, 0, 1, 1 },
+        { 44, 0, 1, 1 },
+        { 0, 0, 0, 1 }, // ability type 0: GetAbility returns NULL
+        { 0, 0, 2, 1 }, // ability type 2, no launcher slot
+    };
+
+    std::vector<SpecializationItem> items;
+    for (size_t i = 0; i < sizeof(specs) / sizeof(specs[0]); ++i) {
+        char resRef[9] = {};
+        std::snprintf(resRef, sizeof(resRef), "WSITEM%02u", static_cast<unsigned>(i));
+        items.push_back(MakeSpecializationItem(ctx, specs[i], resRef));
+    }
+
+    uint8_t* original = nullptr;
+    ctx.CallOriginal([&] { original = OriginalBlock(kSpriteBlockSize); });
+    CGameSprite* ours = NewOurSprite();
+
+    auto check = [&](const WspecInputs& in) {
+        ctx.SetInputs(WspecDescribe(in));
+        const SpecializationItem* item = in.itemIndex >= 0 ? &items[static_cast<size_t>(in.itemIndex)] : nullptr;
+        uint32_t originalDemands = 0;
+        int32_t originalBonus[2] = {};
+        ctx.CallOriginal([&] {
+            std::memset(original, 0, kSpriteBlockSize);
+            PutAt<uint16_t>(original + kSelectedWeaponAbilityOffset, in.selectedWeaponAbility);
+            PutAt<int32_t>(original + kDamageBonusRightOffset, in.damageRight);
+            PutAt<int32_t>(original + kDamageBonusLeftOffset, in.damageLeft);
+            WspecSetAllFeats(original, nullptr, in.feat, in.counter);
+            WspecSetTensersTransformation(original, nullptr, in.tensers);
+            uint8_t* originalItem = item != nullptr ? item->original : nullptr;
+            reinterpret_cast<WspecDamageFn>(kWeaponSpecializationDamage)(original, nullptr,
+                originalItem, in.bLeftHand);
+            originalBonus[0] = GetAt<int32_t>(original + kDamageBonusRightOffset);
+            originalBonus[1] = GetAt<int32_t>(original + kDamageBonusLeftOffset);
+            if (item != nullptr) {
+                originalDemands = GetAt<uint32_t>(item->originalRes + 0x40);
+            }
+        });
+
+        std::memset(ours, 0, sizeof(CGameSprite));
+        ours->m_equipment.m_selectedWeaponAbility = in.selectedWeaponAbility;
+        ours->m_derivedStats.m_DamageBonusRight = in.damageRight;
+        ours->m_derivedStats.m_DamageBonusLeft = in.damageLeft;
+        WspecSetAllFeats(nullptr, ours, in.feat, in.counter);
+        WspecSetTensersTransformation(nullptr, ours, in.tensers);
+        CItem* ourItem = item != nullptr ? item->ours : nullptr;
+        ours->sub_71CEA0(ourItem, in.bLeftHand);
+        const int32_t oursBonus[2] = { ours->m_derivedStats.m_DamageBonusRight,
+            ours->m_derivedStats.m_DamageBonusLeft };
+        const uint32_t oursDemands = item != nullptr ? static_cast<uint32_t>(item->oursRes->field_40) : 0;
+
+        ctx.CountInputs(1);
+        const std::string originalText = std::to_string(originalBonus[0]) + "/" + std::to_string(originalBonus[1])
+            + " demands " + std::to_string(originalDemands);
+        const std::string oursText = std::to_string(oursBonus[0]) + "/" + std::to_string(oursBonus[1]) + " demands "
+            + std::to_string(oursDemands);
+        if (originalText != oursText) {
+            ctx.Fail(ctx.Inputs(), originalText, oursText);
+        }
+    };
+
+    for (size_t itemIndex = 0; itemIndex < items.size(); ++itemIndex) {
+        const uint32_t feat = WspecFeatForItemType(specs[itemIndex].itemType);
+        WspecInputs in {};
+        in.itemIndex = static_cast<int>(itemIndex);
+        in.feat = feat;
+        in.damageRight = 5;
+        in.damageLeft = -2;
+        if (feat == 0) {
+            in.counter = 0;
+            in.bLeftHand = 0;
+            check(in);
+            in.bLeftHand = 1;
+            check(in);
+        } else {
+            for (uint8_t counter = 0; counter <= 15; ++counter) {
+                in.counter = counter;
+                in.bLeftHand = 0;
+                check(in);
+            }
+            in.counter = 200;
+            check(in);
+            in.counter = 1;
+            in.bLeftHand = 1;
+            check(in);
+        }
+    }
+
+    // A NULL item, a NULL ability and Tenser's Transformation at proficiency
+    // 0 and 1.
+    WspecInputs in {};
+    in.itemIndex = -1;
+    in.damageRight = 3;
+    in.damageLeft = 4;
+    in.bLeftHand = 0;
+    check(in);
+    in.bLeftHand = 1;
+    check(in);
+
+    in = WspecInputs {};
+    in.itemIndex = 21; // ability type 0
+    in.damageRight = 1;
+    check(in);
+    in.itemIndex = 22; // ability type 2
+    check(in);
+    in.itemIndex = 0;
+    in.selectedWeaponAbility = 1; // out of range: NULL ability
+    check(in);
+    in.selectedWeaponAbility = 0;
+    in.itemIndex = 3; // unmapped type, Tenser's lifts proficiency to 1
+    in.tensers = true;
+    check(in);
+    in.itemIndex = 0;
+    check(in);
+
+    uint64_t state = ctx.seed ^ 0x71CEA0ull;
+    auto next = [&]() { return static_cast<uint32_t>(oracle::SplitMix64(&state)); };
+    const uint8_t counterValues[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 200, 255 };
+    for (int i = 0; i < ctx.iterations; ++i) {
+        WspecInputs random {};
+        random.itemIndex = static_cast<int>(next() % items.size());
+        random.feat = WspecFeatForItemType(specs[static_cast<size_t>(random.itemIndex)].itemType);
+        random.counter = counterValues[next() % (sizeof(counterValues) / sizeof(counterValues[0]))];
+        random.tensers = next() % 4 == 0;
+        random.bLeftHand = static_cast<int32_t>(next() % 2);
+        random.damageRight = static_cast<int32_t>(next() % 200) - 100;
+        random.damageLeft = static_cast<int32_t>(next() % 200) - 100;
+        random.selectedWeaponAbility = static_cast<uint16_t>(next() % 2);
+        check(random);
+    }
+}
 } // namespace
 
 ORACLE_CASE("items/res_item_parse", ResItemParse);
@@ -1447,3 +1769,4 @@ ORACLE_CASE("items/tier_upgrade", TierUpgrade);
 ORACLE_CASE("items/use_count_roll", UseCountRoll);
 ORACLE_CASE("items/ctor", ItemConstructor);
 ORACLE_CASE("items/offhand_damage_bonus", OffhandDamageBonus);
+ORACLE_CASE("items/weapon_specialization_damage", WeaponSpecializationDamage);
