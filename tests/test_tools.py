@@ -27525,8 +27525,22 @@ class ReStatusTest(unittest.TestCase):
                          'excluded': {'seh_funclets': 1, 'thunks': 1}})
         self.assertEqual(s['recovered'], {'functions': 2, 'bytes': 300})
         self.assertEqual(s['verified'], {'functions': 1, 'bytes': 100,
-                         'by_kind': {'oracle': 1, 'replay': 0, 'trace': 0}})
+                         'by_kind': {'oracle': 1, 'replay': 0, 'trace': 0, 'emu': 0}})
         self.assertEqual(s['scenarios'], ['a'])
+
+    def test_emu_trace_counts_as_verified_and_fork_trace_does_not(self):
+        self.write(self.repo, 'docs/evidence/401100.md',
+                   '---\nkind: trace\ntrace_source: emu c401100 orig:%s ours:%s '
+                   'at:abcdef1 sets=2 equal=2\n---\nx\n' % ('a' * 64, 'b' * 64))
+        self.compute()
+        self.assertEqual(self.snap()['verified']['by_kind'],
+                         {'oracle': 1, 'replay': 0, 'trace': 0, 'emu': 1})
+        # a trace without an emu/frida source is the fork's, not ours
+        self.write(self.repo, 'docs/evidence/401100.md',
+                   '---\nkind: trace\ntrace_source: fork world_entry\n---\nx\n')
+        self.compute()
+        self.assertEqual(self.snap()['verified']['by_kind'],
+                         {'oracle': 1, 'replay': 0, 'trace': 0, 'emu': 0})
 
     def test_block_rendered_into_readme(self):
         self.compute()

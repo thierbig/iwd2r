@@ -49,7 +49,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BEGIN = '<!-- re-status:begin -->'
 END = '<!-- re-status:end -->'
 FUNCLETS = ('Unwind@', 'Catch@', 'Finally@')
-KINDS = ('oracle', 'replay', 'trace')
+KINDS = ('oracle', 'replay', 'trace', 'emu')
 
 
 def _load(name):
@@ -406,8 +406,12 @@ def evidence_kinds(repo):
         with open(path, encoding='utf-8', errors='replace') as f:
             fm = ce.front_matter(f.read())
         kind = fm.get('kind')
-        if kind == 'trace' and not fm.get('trace_source', '').startswith('frida '):
-            kind = 'fork-trace'  # the fork's measurement, not ours
+        if kind == 'trace':
+            source = fm.get('trace_source', '')
+            if source.startswith('emu '):
+                kind = 'emu'  # differential emulation of our build vs the original
+            elif not source.startswith('frida '):
+                kind = 'fork-trace'  # the fork's measurement, not ours
         out[_norm(os.path.basename(path)[:-3])] = kind
     return out
 
@@ -502,7 +506,8 @@ def render(s):
         f"**{_pct(v['functions'], g['functions'])}** ({v['functions']:,} / "
         f"{g['functions']:,}; {v['bytes']:,} bytes) | Recovered functions whose "
         f"evidence is an oracle case ({k['oracle']:,}), a replay checkpoint "
-        f"({k['replay']:,}) or a Frida trace of our build against the original ({k['trace']:,}); the rest "
+        f"({k['replay']:,}), a Frida trace of our build against the original ({k['trace']:,}) "
+        f"or a differential-emulator run of both ({k.get('emu', 0):,}); the rest "
         "depend on a reading of the decompile. |",
         f"| Scenarios matched | {len(s['scenarios'])} | {names}: scenarios "
         "with recorded original state dumps (`scenarios/*.expect.json`), "
