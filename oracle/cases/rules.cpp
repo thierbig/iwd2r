@@ -1536,7 +1536,6 @@ void RacialFavoredClass(CaseContext& ctx)
     ::operator delete(storage);
 }
 
-
 // ---------------------------------------------------------------------------
 // rules/skill_cost
 
@@ -1683,7 +1682,7 @@ void SkillCost(CaseContext& ctx)
     const uint32_t classes[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0xFF };
     const int classCount = static_cast<int>(sizeof(classes) / sizeof(classes[0]));
     const int branchSkills[] = { 0, 1, 2 };
-    auto checkLevels = [&](const uint8_t (&levels)[CAIOBJECT_CLASS_MAX]) {
+    auto checkLevels = [&](const uint8_t(&levels)[CAIOBJECT_CLASS_MAX]) {
         for (const int skillIndex : branchSkills) {
             for (const uint32_t nClass : classes) {
                 for (const uint8_t value : values) {
