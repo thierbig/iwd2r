@@ -20,7 +20,7 @@
 // passed CPoint(nLevel - 1, 0) and read cells 0/1/2 along the top row instead
 // of 0/10/20 down column 0; that was the mismatch the old note recorded.)
 //
-// The four table-read rows below compare a CRuleTables member table the
+// The five table-read rows below compare a CRuleTables member table the
 // original filled by hand in its C2DArray layout (0x24 bytes: labels at
 // +0x10/+0x14, cells +0x18, default +0x1C, sizes +0x20/+0x22) with ours
 // parsed from the same synthesized 2DA text through C2DArray::LoadText:
@@ -41,15 +41,22 @@
 //   is left empty, so CAIIdList::Find (0x40A790) returns NULL and
 //   dwEnvironment is not written; the case pins that and the rounding of the
 //   three floats as bit patterns after poisoning the preset on both sides.
+// - 0x545D80 GetSkillId, __thiscall `ret 4`, reads SKILLS[0][index] and
+//   returns its number, or m_default when the column or the row is out of
+//   range. The exe parses into its index argument (0x545DB6), so a cell that
+//   does not parse returns the index; the ids/indices swept include 0-7, 42,
+//   99 and 0xFFFFFFFF/0xFFFFFFFE, and the tables include non-numeric cells
+//   and a non-numeric default.
 // - 0x545DD0 GetSkillDescription, __thiscall `ret 4`, walks the SKILLS rows
 //   (id in column 0, the strref in column 2) and returns the first row's
 //   column-2 number, or -1. Ids, duplicate ids, a missing id, a missing
 //   description column (falls back to m_default), sign/junk cells, an empty
-//   table and a zero-column table are swept. The exe reuses its id argument
-//   as the sscanf target, so three malformed-input edges diverge from ours
-//   (ours reads an uninitialized DWORD / returns -1 for an empty table with a
-//   nonzero default); they are reported as a finding and are not compared
-//   here.
+//   table and a zero-column table are swept, and three malformed-input
+//   probes pin the exe's argument reuse (0x545E1B/0x545E7C): an empty table
+//   with a nonzero default, a non-numeric id cell in row 0, and a matched row
+//   whose description is not a number. The parse target is the id argument,
+//   so a failed parse leaves the sought id (or the last parsed row id) in
+//   place; ours parses into its id argument too (0x545E1B/0x545E7C).
 //
 // 0x5468B0 (CInfGame_CheckUseMagicDevice) stays pending: it walks the
 // sprite's item slots through CGameSprite and CItem resrefs, which a case
@@ -686,20 +693,24 @@ void RuleTablesSoundEnvironment(CaseContext& ctx)
 }
 
 // ---------------------------------------------------------------------------
-// 0x545DD0 CRuleTables::GetSkillDescription
+// 0x545D80 CRuleTables::GetSkillId (0x545DD0 GetSkillDescription)
 // ---------------------------------------------------------------------------
 
 // __thiscall `ret 4`: this in ecx, the id pushed. Returns the strref (DWORD).
 using SkillDescriptionFn = uint32_t(__fastcall*)(const void* self, void* edx, uint32_t id);
 constexpr uintptr_t kGetSkillDescription = 0x545DD0;
 
+// __thiscall `ret 4`: this in ecx, the index pushed. Returns the parsed id.
+using SkillIdFn = uint32_t(__fastcall*)(const void* self, void* edx, uint32_t index);
+constexpr uintptr_t kGetSkillId = 0x545D80;
+
 // SKILLS texts: column 0 is the id, column 2 the description strref; column 1
-// (the name) is only there so column 2 exists. The body reads m_pArray
-// directly and bounds column 0 by m_nSizeX >= 1 and column 2 by m_nSizeX >= 3,
-// so a narrow table returns m_default's number. Texts are well formed on
-// purpose: the exe reuses its id argument as the sscanf target, which only
-// differs from ours for malformed cells or an empty table with a nonzero
-// default (reported as a finding, not compared here).
+// (the name) is only there so column 2 exists. Both bodies read m_pArray
+// through C2DArray::GetAt(CPoint), which bounds column 0 by m_nSizeX >= 1 and
+// column 2 by m_nSizeX >= 3 and falls back to m_default when the row is out
+// of range, so a narrow table returns m_default's number. Both also parse
+// into their argument, whose old value survives a cell that does not parse:
+// the probes at the end of the list pin that on the description.
 const NamedTable kSkillTables[] = {
     { "normal",
         "2DA V1.0\n"
@@ -754,11 +765,92 @@ const NamedTable kSkillTables[] = {
         "K2 7x name2 -1\n"
         "K3 -0 name3 0\n"
         "K4 -1 name4 55\n" },
+    // The three malformed-input probes that exposed the finding: the exe
+    // parses into its id argument, so a failed parse keeps the old value.
+    // - Empty table, nonzero default: the loop never runs and the guard
+    //   `param_1 == iVar4` holds (the unparsed argument still equals the
+    //   sought id), so every id reads the default's 77.
+    { "empty table, default 77",
+        "2DA V1.0\n"
+        "77\n" },
+    // - A non-numeric id cell in row 0: the failed parse leaves the sought id
+    //   in the argument, the loop stops on row 0 and returns its description.
+    { "non-numeric id cell in row 0",
+        "2DA V1.0\n"
+        "0\n"
+        " ID NAME DESC\n"
+        "K0 abc name0 42\n"
+        "K1 1 name1 101\n" },
+    // - A matched row whose description is not a number: the failed parse
+    //   leaves the matched id in the argument, so the sought id comes back.
+    { "non-numeric description on a match",
+        "2DA V1.0\n"
+        "0\n"
+        " ID NAME DESC\n"
+        "K0 5 name5 abc\n" },
 };
 
-// The ids looked up in every table: present, absent, and the 32-bit values
-// -1/-2 whose cells parse as "-1"/"-2".
+// The ids looked up by GetSkillDescription and the indices passed to
+// GetSkillId: present, absent, and the 32-bit values -1/-2 whose cells parse
+// as "-1"/"-2".
 const uint32_t kSkillIds[] = { 0, 1, 2, 3, 4, 5, 6, 7, 42, 99, 0xFFFFFFFFu, 0xFFFFFFFEu };
+
+// SKILLS texts only the id reader needs: the probes above put the non-numeric
+// cell in row 0, where a failed parse coincides with index 0, so these put one
+// at index 1 and one in the default, where the exe returns the index and the
+// pre-fix fresh local was uninitialized.
+const NamedTable kSkillIdTables[] = {
+    { "non-numeric cells",
+        "2DA V1.0\n"
+        "77\n"
+        " ID NAME DESC\n"
+        "K0 0 name0 100\n"
+        "K1 abc name1 101\n"
+        "K2 2 name2 102\n"
+        "K3 - name3 103\n" },
+    { "non-numeric default",
+        "2DA V1.0\n"
+        "xx\n"
+        " ID NAME DESC\n"
+        "K0 0 name0 100\n" },
+};
+
+void CheckSkillId(CaseContext& ctx, const NamedTable& named)
+{
+    OurRules ours;
+    C2DArray* oursTable = LoadOursTable(&ours.rules->m_tSkills, named.text);
+    const TableData data = DataOf(*oursTable);
+
+    uint8_t* original = nullptr;
+    ctx.SetInputs(std::string("skills ") + named.name + ": building the original's CRuleTables");
+    ctx.CallOriginal([&] {
+        original = NewOriginalRules();
+        FillOriginalRuleTables(original, { { kSkillsOffset, &data } });
+    });
+
+    for (const uint32_t index : kSkillIds) {
+        ctx.SetInputs(std::string("skills ") + named.name + ": GetSkillId("
+            + std::to_string(index) + ")");
+
+        uint32_t originalResult = 0;
+        ctx.CallOriginal([&] {
+            originalResult = reinterpret_cast<SkillIdFn>(kGetSkillId)(original, nullptr, index);
+        });
+        const DWORD oursResult = ours.rules->GetSkillId(static_cast<DWORD>(index));
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, originalResult, static_cast<uint32_t>(oursResult));
+    }
+}
+
+void RuleTablesSkillId(CaseContext& ctx)
+{
+    for (const NamedTable& named : kSkillTables) {
+        CheckSkillId(ctx, named);
+    }
+    for (const NamedTable& named : kSkillIdTables) {
+        CheckSkillId(ctx, named);
+    }
+}
 
 void RuleTablesSkillDescription(CaseContext& ctx)
 {
@@ -796,6 +888,7 @@ ORACLE_CASE("rule_tables-543770", RuleTablesDruidShifts);
 ORACLE_CASE("rule_tables-544BF0", RuleTablesStartingReputation);
 ORACLE_CASE("rule_tables-5457F0", RuleTablesSoundReverbMix);
 ORACLE_CASE("rule_tables-545890", RuleTablesSoundEnvironment);
+ORACLE_CASE("rule_tables-545D80", RuleTablesSkillId);
 ORACLE_CASE("rule_tables-545DD0", RuleTablesSkillDescription);
 ORACLE_CASE_PENDING("rule_tables-5468B0", nullptr,
     "walks the sprite's item slots through CGameSprite and CItem resrefs, "

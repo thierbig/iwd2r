@@ -3424,21 +3424,38 @@ DWORD CRuleTables::GetSkillName(DWORD id) const
 // 0x545D80
 DWORD CRuleTables::GetSkillId(DWORD index) const
 {
+    // NOTE: The exe parses into its index argument (the sscanf target is
+    // &param_1 at 0x545DB6), so a cell that does not parse returns the index.
     const CString& sValue = m_tSkills.GetAt(CPoint(0, index));
-    DWORD id;
-    sscanf(sValue, "%d", &id);
-    return id;
+    sscanf(sValue, "%d", &index);
+    return index;
 }
 
 // 0x545DD0
 DWORD CRuleTables::GetSkillDescription(DWORD id) const
 {
-    for (SHORT nIndex = 0; nIndex < m_tSkills.GetHeight(); nIndex++) {
-        if (GetSkillId(nIndex) == id) {
-            const CString& sValue = m_tSkills.GetAt(CPoint(2, nIndex));
-            DWORD str;
-            sscanf(sValue, "%d", &str);
-            return str != 0 ? str : -1;
+    // NOTE: The exe keeps the sought id in iVar4 and parses both the id cells
+    // and the description into its id argument (the sscanf target is &param_1
+    // at 0x545E1B and 0x545E7C). A cell that does not parse leaves the
+    // previous value there, so a non-numeric id cell makes the loop stop on
+    // that row and an empty table still reads the description (and a
+    // non-numeric description returns the sought id). Keep both parses on the
+    // argument, starting at the sought id.
+    const DWORD nSought = id;
+    SHORT nIndex = 0;
+    const SHORT nHeight = m_tSkills.GetHeight();
+    if (0 < nHeight) {
+        do {
+            const CString& sValue = m_tSkills.GetAt(CPoint(0, nIndex));
+            sscanf(sValue, "%d", &id);
+        } while (id != nSought && ++nIndex < nHeight);
+    }
+
+    if (nIndex != nHeight || id == nSought) {
+        const CString& sValue = m_tSkills.GetAt(CPoint(2, nIndex));
+        sscanf(sValue, "%d", &id);
+        if (id != 0) {
+            return id;
         }
     }
 
