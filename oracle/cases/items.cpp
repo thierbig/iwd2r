@@ -1181,7 +1181,6 @@ CGameSprite* NewOurSprite()
 using OffhandDamageBonusFn = void(__fastcall*)(void* self, void* edx);
 constexpr uintptr_t kOffhandDamageBonus = 0x71CC90;
 
-
 struct OffhandInputs {
     int weaponIndex;
     int offhandIndex; // -1: empty off-hand slot
