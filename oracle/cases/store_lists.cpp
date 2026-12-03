@@ -111,17 +111,17 @@ constexpr size_t kOriginalDimm = 0x542;
 constexpr size_t kOriginalDimmKeyTable = 0x24C;
 
 // CDimmKeyTable: m_nEntries +0xC, m_pEntries +0x10; a CDimmKeyTableEntry is
-// 0x18 bytes: CResRef resRef +0, CRes* pRes +4, RESID nID +8, short field_10
-// +0xC, USHORT nResType +0xE, int bUpdated +0x10.
+// 0x18 bytes: CResRef resRef (eight bytes) +0, CRes* pRes +8, RESID nID +0xC,
+// short field_10 +0x10, USHORT nResType +0x12, int bUpdated +0x14.
 constexpr size_t kKeyTableEntries = 0xC;
 constexpr size_t kKeyTableArray = 0x10;
 constexpr size_t kKeyEntrySize = 0x18;
 constexpr size_t kKeyEntryResRef = 0x0;
-constexpr size_t kKeyEntryRes = 0x4;
-constexpr size_t kKeyEntryId = 0x8;
-constexpr size_t kKeyEntryRefs = 0xC;
-constexpr size_t kKeyEntryResType = 0xE;
-constexpr size_t kKeyEntryUpdated = 0x10;
+constexpr size_t kKeyEntryRes = 0x8;
+constexpr size_t kKeyEntryId = 0xC;
+constexpr size_t kKeyEntryRefs = 0x10;
+constexpr size_t kKeyEntryResType = 0x12;
+constexpr size_t kKeyEntryUpdated = 0x14;
 constexpr uint16_t kItemResType = 1005;
 
 // CRes/CResItem: dwFlags 4, m_pData 8, m_pCurrentList 0xC,
