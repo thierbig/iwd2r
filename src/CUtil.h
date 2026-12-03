@@ -9,12 +9,6 @@ class CUtil {
 public:
     static int Compress(BYTE* pDest, DWORD* nDestSize, const BYTE* pSrc, DWORD nSrcSize, int nLevel);
     static int Uncompress(BYTE* dest, DWORD* destLen, const BYTE* source, DWORD sourceLen);
-    // NOTE: __declspec(noreturn) is a project-wide codegen convenience (many
-    // assert-only ported arms have no return after the call and would fail
-    // MSVC C4716 without it), though the exe's UtilAssert 0x780C00 does
-    // return to its caller. Call sites that must emit a post-assert tail
-    // like the exe (e.g. CResCHR::Parse 0x402411 falls through to 0x40241B)
-    // go through a local non-noreturn alias instead (see CResCHR.cpp).
     __declspec(noreturn) static void UtilAssert(int nLineNumber, const char* szFileName, const char* pExp, const char* pText);
     static LONG UtilRandInt(LONG nRange, LONG nWeight);
     static int GetCurrentBitsPerPixels();
