@@ -58,8 +58,12 @@ def build(side, inp, pe, addrs, ctx):
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x68)      # flag lives at +0x50 (exe) / +0x64 (ours)
     buf = blk_alloc(0x10)
+    cell = blk_alloc(4)         # 'val' arg cell -- separate from buf: set_arg
+                                # stores the pointer INTO the cell, and a
+                                # shared cell would overwrite the magic at
+                                # buf+0 (valid-magic sets drove bad-magic)
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
-                [('pData', buf, 4, 'val')])
+                [('pData', cell, 4, 'val')])
 
     flag = inp.get('parsed', 0)
     # Same initial flag at both offsets (packing drift; see docstring).
