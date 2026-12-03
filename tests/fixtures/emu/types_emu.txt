@@ -6,6 +6,10 @@
     (char[4]) / m_bar 20 / m_pdb_only 24 / m_kind 28 (enum, int) /
     m_nester 32 (TNester, sizeof 16), sizeof 48.  TNest drifted: ours grew
     n_pad at 4, pushing n_b to 8 (exe keeps it at 4) -- sizeof 12 vs exe 8.
+    k_nest is typed through the forward reference 0x1014 (no fieldlist, no
+    sizeof), the way a stale-TU PDB really lists it: the nested join must
+    resolve it to the definition 0x1011 or the join silently degrades to
+    the positional bridge.
     0x1002 is the forward reference that must lose to the definition.
     0x1000 | LF_POINTER [size = 12]
              referent = 0x1003, mode = pointer, opts = None, kind = ptr32
@@ -51,8 +55,12 @@
              options: has ctor / dtor | has unique name, sizeof 12
     0x1012 | LF_FIELDLIST [size = 32]
              - LF_MEMBER [name = `k_flags`, Type = 0x0074 (int), offset = 0, attrs = public]
-             - LF_MEMBER [name = `k_nest`, Type = 0x1011, offset = 4, attrs = public]
+             - LF_MEMBER [name = `k_nest`, Type = 0x1014, offset = 4, attrs = public]
     0x1013 | LF_CLASS [size = 92] `TNester`
              unique name: `.?AVTNester@@`
              vtable: <no type>, base list: <no type>, field list: 0x1012
              options: has ctor / dtor | has unique name, sizeof 16
+    0x1014 | LF_CLASS [size = 92] `TNest`
+             unique name: `.?AVTNest@@`
+             vtable: <no type>, base list: <no type>, field list: <no type>
+             options: has unique name, forward reference

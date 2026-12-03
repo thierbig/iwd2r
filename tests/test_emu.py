@@ -147,6 +147,11 @@ class FieldMapTests(unittest.TestCase):
         # n_pad (0x26->0x28) instead of its true offset
         self.assertEqual(fm.map[0x26], 0x2C)
         self.assertEqual(fm.map[0x22], 0x24)        # n_a, covered by both
+        # k_nest is typed through the forward reference 0x1014 in the
+        # fixture: the join had to resolve it to the definition 0x1011 --
+        # on the raw fwdref _our_flat yields nothing and every nested byte
+        # silently degrades to the positional bridge (this assert is that
+        # regression: 0x26 would come out 0x28 again)
 
 
 class CacheTests(unittest.TestCase):

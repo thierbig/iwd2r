@@ -576,7 +576,11 @@ def _member_ti(table, ti, name, seen=None):
 
 def _class_ti(table, ti, seen=None):
     """ti resolved through modifiers/typedefs to a class record index
-    (None for pointers, arrays, builtins, enums)."""
+    (None for pointers, arrays, builtins, enums).  A forward reference
+    resolves by name to the full definition (the same lookup _tsize
+    makes); unresolved, it returns None, not the fwdref -- a fwdref has
+    no fieldlist, so _our_flat on it yields nothing and the nested join
+    would silently degrade to the positional bridge."""
     seen = seen or set()
     if ti is None or ti in seen:
         return None
@@ -586,7 +590,9 @@ def _class_ti(table, ti, seen=None):
         return None
     k = rec['kind']
     if k == 'class':
-        return ti
+        if rec.get('sizeof'):
+            return ti
+        return _class_ti(table, table['classes'].get(rec.get('name')), seen)
     if k in ('modifier', 'typedef'):
         return _class_ti(table, rec.get('referent'), seen)
     return None
