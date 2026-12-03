@@ -3,7 +3,9 @@
     Trimmed llvm-pdbutil-18 `dump -types` fixture for tests/test_emu.py.
     Our (MSVC) side of the shapes in emu_shapes.h: TBar at natural
     alignment (sizeof 8), TFoo = TBar + m_tag 8 / m_count 12 / m_bytes 16
-    (char[4]) / m_bar 20 / m_pdb_only 24 / m_kind 28 (enum, int), sizeof 32.
+    (char[4]) / m_bar 20 / m_pdb_only 24 / m_kind 28 (enum, int) /
+    m_nester 32 (TNester, sizeof 16), sizeof 48.  TNest drifted: ours grew
+    n_pad at 4, pushing n_b to 8 (exe keeps it at 4) -- sizeof 12 vs exe 8.
     0x1002 is the forward reference that must lose to the definition.
     0x1000 | LF_POINTER [size = 12]
              referent = 0x1003, mode = pointer, opts = None, kind = ptr32
@@ -29,6 +31,7 @@
              - LF_MEMBER [name = `m_bar`, Type = 0x1000, offset = 20, attrs = public]
              - LF_MEMBER [name = `m_pdb_only`, Type = 0x0011 (short), offset = 24, attrs = public]
              - LF_MEMBER [name = `m_kind`, Type = 0x1007, offset = 28, attrs = public]
+             - LF_MEMBER [name = `m_nester`, Type = 0x1013, offset = 32, attrs = public]
     0x1006 | LF_ARRAY [size = 16]
              size: 4, index type: 0x0022 (unsigned long), element type: 0x0070 (char)
     0x1007 | LF_ENUM [size = 96] `TFooKind`
@@ -37,4 +40,19 @@
     0x1008 | LF_CLASS [size = 92] `TFoo`
              unique name: `.?AVTFoo@@`
              vtable: 0x1009, base list: 0x1004, field list: 0x1004
-             options: has ctor / dtor | has unique name, sizeof 32
+             options: has ctor / dtor | has unique name, sizeof 48
+    0x1010 | LF_FIELDLIST [size = 48]
+             - LF_MEMBER [name = `n_a`, Type = 0x0070 (char), offset = 0, attrs = public]
+             - LF_MEMBER [name = `n_pad`, Type = 0x0074 (int), offset = 4, attrs = public]
+             - LF_MEMBER [name = `n_b`, Type = 0x0074 (int), offset = 8, attrs = public]
+    0x1011 | LF_CLASS [size = 92] `TNest`
+             unique name: `.?AVTNest@@`
+             vtable: <no type>, base list: <no type>, field list: 0x1010
+             options: has ctor / dtor | has unique name, sizeof 12
+    0x1012 | LF_FIELDLIST [size = 32]
+             - LF_MEMBER [name = `k_flags`, Type = 0x0074 (int), offset = 0, attrs = public]
+             - LF_MEMBER [name = `k_nest`, Type = 0x1011, offset = 4, attrs = public]
+    0x1013 | LF_CLASS [size = 92] `TNester`
+             unique name: `.?AVTNester@@`
+             vtable: <no type>, base list: <no type>, field list: 0x1012
+             options: has ctor / dtor | has unique name, sizeof 16

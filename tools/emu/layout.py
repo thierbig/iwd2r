@@ -534,25 +534,84 @@ def header_index(header_dir):
     return idx
 
 
-def field_map(cls, header_dir, pdb_path, verbose=False, sizeof=None):
-    """{exe_offset: our_offset} (byte-granular per member) for cls.
+def _exe_member_types(texts, cls, warn, seen=None):
+    """{member: (declared type, dims)} for cls, inherited members included
+    (own members override same-named base members)."""
+    seen = seen or set()
+    if cls in seen:
+        return {}
+    seen = seen | {cls}
+    rec = texts.get(cls)
+    if rec is None:
+        return {}
+    out = {}
+    for b in rec['bases']:
+        out.update(_exe_member_types(texts, b, warn, seen))
+    for _off, t, name, dims in rec['members']:
+        out[name] = (t, dims)
+    return out
 
-    Divergent offsets not covered by a shared member pass through unchanged
-    in run_case and surface as state diffs.  exe_only/ours_only list members
-    found on just one side.
+
+def _member_ti(table, ti, name, seen=None):
+    """PDB type index of member `name` in the class at ti: own fieldlist
+    chain first, then base classes.  None if not found."""
+    seen = seen or set()
+    if ti is None or ti in seen:
+        return None
+    seen = seen | {ti}
+    rec = table['types'].get(str(ti), {})
+    if rec.get('kind') != 'class':
+        return None
+    for fl in _fieldlist_chain(table, rec.get('fieldlist')):
+        for _off, mti, mname in fl['members']:
+            if mname == name:
+                return mti
+    for fl in _fieldlist_chain(table, rec.get('fieldlist')):
+        for _off, bti in fl['bclasses']:
+            hit = _member_ti(table, bti, name, seen)
+            if hit is not None:
+                return hit
+    return None
+
+
+def _class_ti(table, ti, seen=None):
+    """ti resolved through modifiers/typedefs to a class record index
+    (None for pointers, arrays, builtins, enums)."""
+    seen = seen or set()
+    if ti is None or ti in seen:
+        return None
+    seen = seen | {ti}
+    rec = table['types'].get(str(ti))
+    if rec is None:
+        return None
+    k = rec['kind']
+    if k == 'class':
+        return ti
+    if k in ('modifier', 'typedef'):
+        return _class_ti(table, rec.get('referent'), seen)
+    return None
+
+
+def _byte_map(texts, table, cls, ours_ti, warn, seen):
+    """{exe_offset: our_offset} byte map for cls, inherited members included.
+
+    Shared members join by name at each side's own offsets; a member whose
+    declared type is a class on both sides recurses, so nested layout drift
+    (VC6 TString vs MSVC std::string shifting later members) bridges by the
+    nested members' own offsets instead of assuming identical intra-member
+    layout.  Member bytes no name covers fall back to the positional bridge
+    (exe offset + i -> our offset + i): never worse than the pre-recursion
+    join, and it hides no difference -- bytes neither side names are padding
+    on both sides.
     """
-    warns = []
-
-    def warn(msg):
-        warns.append(msg)
-        if verbose:
-            print(f'field_map: {msg}', file=sys.stderr)
-
-    texts = header_index(header_dir)
+    key = (cls, ours_ti)
+    if key in seen:
+        warn(f'{cls}: join cycle')
+        return {}
+    seen = seen | {key}
     exe = {n: (o, s) for n, o, s in _exe_flat(texts, cls, warn)}
-    table = load_pdb_types(pdb_path, verbose=verbose)
-    ti = _pick_full_record(table, cls, sizeof, warn)
-    ours = {n: (o, s) for n, o, s in _our_flat(table, cls, warn, ti=ti)}
+    ours = {n: (o, s) for n, o, s in _our_flat(table, cls, warn, ti=ours_ti)}
+    mtypes = _exe_member_types(texts, cls, warn)
     m = {}
     for name, (eo, es) in exe.items():
         if name not in ours:
@@ -562,8 +621,42 @@ def field_map(cls, header_dir, pdb_path, verbose=False, sizeof=None):
             warn(f'{cls}.{name}: unknown size on one side '
                  f'(exe={es}, ours={os_}); skipped')
             continue
+        t, dims = mtypes.get(name, (None, ()))
+        et = t.strip() if t else ''
+        while et.startswith('const '):
+            et = et[6:].strip()
+        if not dims and et and not et.endswith(('*', '&')) \
+                and not et.startswith('enum ') and et in texts:
+            oti = _class_ti(table, _member_ti(table, ours_ti, name))
+            if oti is not None:
+                sub = _byte_map(texts, table, et, oti, warn, seen)
+                for ie, io in sub.items():
+                    m[eo + ie] = oo + io
         for i in range(min(es, os_)):
-            m[eo + i] = oo + i
-    exe_only = sorted(set(exe) - set(ours))
-    ours_only = sorted(set(ours) - set(exe))
-    return FieldMap(m, exe_only, ours_only)
+            m.setdefault(eo + i, oo + i)
+    return m
+
+
+def field_map(cls, header_dir, pdb_path, verbose=False, sizeof=None):
+    """{exe_offset: our_offset} (byte-granular per member) for cls.
+
+    Divergent offsets not covered by a shared member pass through unchanged
+    in run_case and surface as state diffs.  Members of class type join
+    recursively (_byte_map), so nested layout drift bridges by the nested
+    members' own offsets.  exe_only/ours_only list top-level members found
+    on just one side.
+    """
+    warns = []
+
+    def warn(msg):
+        warns.append(msg)
+        if verbose:
+            print(f'field_map: {msg}', file=sys.stderr)
+
+    texts = header_index(header_dir)
+    table = load_pdb_types(pdb_path, verbose=verbose)
+    ti = _pick_full_record(table, cls, sizeof, warn)
+    m = _byte_map(texts, table, cls, ti, warn, set())
+    exe = {n for n, _o, _s in _exe_flat(texts, cls, warn)}
+    ours = {n for n, _o, _s in _our_flat(table, cls, warn, ti=ti)}
+    return FieldMap(m, sorted(exe - ours), sorted(ours - exe))

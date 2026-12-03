@@ -9,6 +9,21 @@ public:
     virtual ~TBar();
 };
 
+/* Nested-drift shapes: ours' TNest grew an n_pad member (the VC6 TString vs
+   MSVC std::string stand-in), so k_nest's later members sit at different
+   intra offsets on the two sides -- TNest exe size 8, ours sizeof 12. */
+class TNest {
+public:
+    /* 0000 */ char n_a;
+    /* 0004 */ int n_b;
+};
+
+class TNester {
+public:
+    /* 0000 */ BOOL k_flags;
+    /* 0004 */ TNest k_nest;
+};
+
 class TFoo : public TBar {
 public:
     /* 0008 */ char m_tag;
@@ -16,8 +31,9 @@ public:
     /* 000E */ char m_bytes[4];
     /* 0012 */ TBar* m_bar;
     /* 0016 */ RESID m_exeOnly; // exe-only member, unknown type
-    /* 001A */ TFooKind m_kind; // enum-typed, no 'enum ' prefix
+    /* 001E */ TNester m_nester; // class-typed: joins recursively
+    /* 002A */ TFooKind m_kind; // enum-typed, no 'enum ' prefix; LAST member
     static int s_classData; // static: never a data member
     int helper(); // method: no offset comment
-    /* 001E */ virtual void* hook(int a); // commented method: skipped
+    /* 002E */ virtual void* hook(int a); // commented method: skipped
 };

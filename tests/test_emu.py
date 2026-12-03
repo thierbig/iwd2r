@@ -35,12 +35,13 @@ PDB_TEXT = (FIX / 'types_emu.txt').read_text()
 EXE_OFF_TFOO = {            # from the /* XXXX */ comments, pack(2)
     'm_flags': 0x0, 'm_barShort': 0x4,          # TBar base-relative, shifted
     'm_tag': 0x8, 'm_count': 0xA, 'm_bytes': 0xE, 'm_bar': 0x12,
-    'm_exeOnly': 0x16, 'm_kind': 0x1A,
+    'm_exeOnly': 0x16, 'm_nester': 0x1E, 'm_kind': 0x2A,
 }
 OURS_TFOO = {               # from the PDB, natural alignment
     'm_flags': (0x0, 4), 'm_barShort': (0x4, 2),
     'm_tag': (0x8, 1), 'm_count': (0xC, 4), 'm_bytes': (0x10, 4),
     'm_bar': (0x14, 4), 'm_pdb_only': (0x18, 2), 'm_kind': (0x1C, 4),
+    'm_nester': (0x20, 16),
 }
 
 
@@ -59,7 +60,8 @@ class HeaderParseTests(unittest.TestCase):
              (hex(0xE), 'char', 'm_bytes', ['4']),
              (hex(0x12), 'TBar*', 'm_bar', []),
              (hex(0x16), 'RESID', 'm_exeOnly', []),
-             (hex(0x1A), 'TFooKind', 'm_kind', [])])
+             (hex(0x1E), 'TNester', 'm_nester', []),
+             (hex(0x2A), 'TFooKind', 'm_kind', [])])
 
     def test_exe_offsets_flat(self):
         err = io.StringIO()          # m_kind's type is unknown by design
@@ -129,13 +131,22 @@ class FieldMapTests(unittest.TestCase):
             fm = layout.field_map('TFoo', FIX, FIX / 'types_emu.txt', verbose=False)
         expected = {}
         for eo, oo, n in [(0x0, 0x0, 4), (0x4, 0x4, 2), (0x8, 0x8, 1),
-                          (0xA, 0xC, 4), (0xE, 0x10, 4), (0x12, 0x14, 4)]:
+                          (0xA, 0xC, 4), (0xE, 0x10, 4), (0x12, 0x14, 4),
+                          # m_nester 0x1E->0x20: k_flags bytes, n_a, k_nest
+                          # padding bytes, then TNest.n_b through the nested
+                          # join (ours' n_pad pushed n_b from intra 4 to 8)
+                          (0x1E, 0x20, 4), (0x22, 0x24, 1), (0x23, 0x25, 3),
+                          (0x26, 0x2C, 4)]:
             for i in range(n):
                 expected[eo + i] = oo + i
         self.assertEqual(fm.map, expected)          # byte-granular, drifted
         self.assertEqual(fm.exe_only, ['m_exeOnly'])
         self.assertEqual(fm.ours_only, ['m_pdb_only'])
         self.assertNotIn(0x1A, fm.map)              # m_kind: exe size unknown
+        # the nested join: flat positional would map TNest.n_b onto ours'
+        # n_pad (0x26->0x28) instead of its true offset
+        self.assertEqual(fm.map[0x26], 0x2C)
+        self.assertEqual(fm.map[0x22], 0x24)        # n_a, covered by both
 
 
 class CacheTests(unittest.TestCase):
