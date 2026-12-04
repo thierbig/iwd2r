@@ -1377,8 +1377,8 @@ void UpdateFeats(CaseContext& ctx)
     // (Reflex +1).
     for (const int field : { 4, 5, 6 }) {
         const uint32_t feat = field == 4 ? CGAMESPRITE_FEAT_IRON_WILL
-            : field == 5               ? CGAMESPRITE_FEAT_LIGHTNING_REFLEXES
-                                       : CGAMESPRITE_FEAT_GREAT_FORTITUDE;
+            : field == 5                 ? CGAMESPRITE_FEAT_LIGHTNING_REFLEXES
+                                         : CGAMESPRITE_FEAT_GREAT_FORTITUDE;
         for (const int value : { 253, 254, 255 }) {
             FeatUpdateInputs in = baseline();
             SetFeatArmField(in, field, value);
