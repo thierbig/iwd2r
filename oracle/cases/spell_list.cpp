@@ -1201,7 +1201,7 @@ struct RemoveButtonView {
     int16_t itemType;
     int16_t itemNum;
     int16_t abilityNum;
-    std::array<uint8_t, 8> res;
+    std::string res;
     uint8_t nClass;
     uint8_t field1D;
     int16_t field1E;
@@ -1215,7 +1215,7 @@ RemoveButtonView OriginalButtonView(const uint8_t* at)
     view.itemType = ReadAt<int16_t>(at + 0x1A);
     view.itemNum = ReadAt<int16_t>(at + 0x1C);
     view.abilityNum = ReadAt<int16_t>(at + 0x1E);
-    std::memcpy(view.res.data(), at + 0x20, 8);
+    view.res.assign(reinterpret_cast<const char*>(at + 0x20), 8);
     view.nClass = at[0x36];
     view.field1D = at[0x37];
     view.field1E = ReadAt<int16_t>(at + 0x38);
@@ -1230,7 +1230,7 @@ RemoveButtonView OurButtonView(const CButtonData& button)
     view.itemType = button.m_abilityId.m_itemType;
     view.itemNum = button.m_abilityId.m_itemNum;
     view.abilityNum = button.m_abilityId.m_abilityNum;
-    std::memcpy(view.res.data(), button.m_abilityId.m_res.GetResRef(), 8);
+    view.res.assign(reinterpret_cast<const char*>(button.m_abilityId.m_res.GetResRef()), 8);
     view.nClass = button.m_abilityId.m_nClass;
     view.field1D = button.m_abilityId.field_1D;
     view.field1E = button.m_abilityId.field_1E;
