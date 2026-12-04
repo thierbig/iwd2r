@@ -2570,7 +2570,6 @@ void GlobeOfInvulnerability(CaseContext& ctx)
 
 } // namespace
 
-
 namespace {
 
 // ---------------------------------------------------------------------------
@@ -2885,8 +2884,7 @@ void ShroudOfFlame(CaseContext& ctx)
     {
         SpriteSeed target;
         target.gameTime = 1000000;
-        target.stats.spellStates[SPLSTATE_SHROUD_OF_FLAME / 32] =
-            1u << (SPLSTATE_SHROUD_OF_FLAME % 32);
+        target.stats.spellStates[SPLSTATE_SHROUD_OF_FLAME / 32] = 1u << (SPLSTATE_SHROUD_OF_FLAME % 32);
         run("spell state already set", target, base(), 1);
     }
     {
