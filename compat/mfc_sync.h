@@ -17,7 +17,14 @@ public:
 
 class CCriticalSection : public CSyncObject {
 public:
-    CCriticalSection() = default;
+    CCriticalSection()
+        : m_pvMutex(new std::recursive_mutex)
+    {
+    }
+    ~CCriticalSection() override
+    {
+        delete static_cast<std::recursive_mutex*>(m_pvMutex);
+    }
     CCriticalSection(const CCriticalSection&) = delete;
     CCriticalSection& operator=(const CCriticalSection&) = delete;
 
@@ -25,17 +32,24 @@ public:
     // The timeout is ignored: a critical section always waits.
     BOOL Lock(DWORD) override
     {
-        m_mutex.lock();
+        static_cast<std::recursive_mutex*>(m_pvMutex)->lock();
         return TRUE;
     }
     BOOL Unlock() override
     {
-        m_mutex.unlock();
+        static_cast<std::recursive_mutex*>(m_pvMutex)->unlock();
         return TRUE;
     }
 
 private:
-    std::recursive_mutex m_mutex;
+    // VC6/MFC layout parity: vptr + HANDLE + CRITICAL_SECTION(24) = 32
+    // bytes on 32-bit targets.  Embedding CCriticalSection in ~20 engine
+    // classes makes every later member drift +0x14 if the sync primitive
+    // is larger (std::recursive_mutex is 48 bytes on MSVC x86), so the
+    // mutex lives on the heap behind a pointer and the CRITICAL_SECTION
+    // footprint stays reserved.
+    void* m_pvMutex;
+    unsigned char m_sect[24];
 };
 
 class CMutex : public CSyncObject {
