@@ -30,7 +30,9 @@
 #pragma warning(push)
 #pragma warning(disable : 4121 4201)
 #endif
+#include "C2DArray.h"
 #include "CBaldurChitin.h"
+#include "CChitin.h"
 #include "CGameSprite.h"
 #include "CInfGame.h"
 #include "CRuleTables.h"
@@ -44,6 +46,7 @@
 
 #include <climits>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <new>
 #include <string>
@@ -1058,9 +1061,1006 @@ void FeatPrerequisites(CaseContext& ctx)
         check(in);
     }
 }
+// ---------------------------------------------------------------------------
+// The three rows below hand-build a full-size original CGameSprite the way
+// the exe lays it out: the CCreatureFileHeader m_baseStats at +0x5A4 and the
+// CDerivedStats m_derivedStats at +0x920. The file's older 0x7800 original
+// block stops short of the sprite members past +0x7800 (the field_9D15
+// spell-level checksum family), so these rows allocate 0xA000.
+// ---------------------------------------------------------------------------
+constexpr size_t kFullSpriteBlockSize = 0xA000;
+constexpr size_t kExeBaseStatsOffset = 0x5A4;
+constexpr size_t kExeDerivedStatsOffset = 0x920;
+constexpr size_t kBaseStatsSize = 0x37C; // sizeof(CCreatureFileHeader)
+constexpr size_t kDerivedTemplateSize = 0x188; // CDerivedStatsTemplate's end
+
+// ---------------------------------------------------------------------------
+// CGameSprite::sub_71E240 (0x71E240), the feat-counter refresh of a stats
+// recompute: `ret 8`, void, (const CCreatureFileHeader& before, const
+// CDerivedStats& before). The reachable arms are the eleven resistance/save
+// feats, each gated on "the before header's bit clear, the current
+// m_baseStats' bit set", with the 0..100 clamp on the four +5 resistances, and
+// the Toughness hit-point delta. Fourteen AddSpecialAbility arms and the
+// Stunning Fist arm are kept out of every input: they need the key table
+// (SPIN231/197/111/245/246/232/275-279/152/970/236/260) or the feat
+// prerequisite table, so their feat bits, the Stunning Fist bit and the Extra
+// Rage/Smiting/Turning bits stay clear. That is exactly where the survey's
+// open disagreement (the rage resref SPIN236/SPIN260 choice) lives, so the
+// case pins the feat-stat half only; the Toughness arm is reachable and is
+// covered (its delta != 0 guard is inert, the WSO doc's difference).
+// ---------------------------------------------------------------------------
+using UpdateFeatsFn = void(__fastcall*)(void* self, void* edx, void* beforeHeader, void* beforeStats);
+constexpr uintptr_t kUpdateFeats = 0x71E240;
+constexpr size_t kBeforeHeaderSize = 0x400; // sizeof(CCreatureFileHeader) + slack
+constexpr size_t kBeforeStatsSize = 0x200;
+
+// The exe's CGameSprite members the reachable arms read and write.
+constexpr size_t kExeHitPointsOffset = 0x5C0;
+constexpr size_t kExeMaxHitPointsBaseOffset = 0x5C2;
+constexpr size_t kExeSaveFortitudeOffset = 0x5EE;
+constexpr size_t kExeSaveReflexOffset = 0x5EF;
+constexpr size_t kExeSaveWillOffset = 0x5F0;
+constexpr size_t kExeResistFireOffset = 0x5F1;
+constexpr size_t kExeResistColdOffset = 0x5F2;
+constexpr size_t kExeResistElectricityOffset = 0x5F3;
+constexpr size_t kExeResistAcidOffset = 0x5F4;
+// The by-reference CCreatureFileHeader: m_feats at +0x1B8, m_featToughness at
+// +0x1DC (CCreatureFileHeader's own members).
+constexpr size_t kBeforeFeatsOffset = 0x1B8;
+constexpr size_t kBeforeFeatToughnessOffset = 0x1DC;
+
+// m_baseStats.m_feats in the sprite is the by-reference header's +0x1B8, so
+// kFeatsOffset (0x75C) names the same bytes; m_featToughness is at +0x780.
+constexpr size_t kFeatToughnessOffset = 0x780;
+
+// The feat bits the reachable arms test, by word. Everything else is an
+// AddSpecialAbility or Stunning Fist bit and stays clear.
+constexpr uint32_t kKeptFeatWord0 = 0x1u | 0x4u | 0x80u | 0x8000u | 0x4000000u; // Aegis, Aqua, Bullheaded, Discipline, Great Fortitude
+constexpr uint32_t kKeptFeatWord1 = 0x4u | 0x8u | 0x20u | 0x80000u | 0x8000000u; // Iron Will, Lightning Reflexes, Luck of Heroes, Scion of Storms, Snake Blood
+constexpr uint32_t kKeptFeatWord2 = 0x2u | 0x20u; // Spirit of Flame, Toughness
+
+struct FeatUpdateInputs {
+    uint32_t beforeFeats[3];
+    uint32_t currentFeats[3];
+    uint8_t beforeToughness;
+    uint8_t currentToughness;
+    int16_t hitPoints;
+    uint16_t maxHitPointsBase;
+    int8_t resistColdBase;
+    int8_t resistAcidBase;
+    int8_t resistElectricityBase;
+    int8_t resistFireBase;
+    uint8_t saveVSWillBase;
+    uint8_t saveVSReflexBase;
+    uint8_t saveVSFortitudeBase;
+};
+
+void SetFeatBit(uint32_t (&words)[3], uint32_t feat)
+{
+    words[feat >> 5] |= 1u << (feat & 0x1F);
+}
+
+std::string HexWord(uint32_t value)
+{
+    char text[16];
+    std::snprintf(text, sizeof(text), "0x%X", static_cast<unsigned>(value));
+    return text;
+}
+
+std::string DescribeFeatUpdate(const FeatUpdateInputs& in)
+{
+    return "before feats " + HexWord(in.beforeFeats[0]) + "/" + HexWord(in.beforeFeats[1]) + "/"
+        + HexWord(in.beforeFeats[2]) + ", current feats " + HexWord(in.currentFeats[0]) + "/"
+        + HexWord(in.currentFeats[1]) + "/" + HexWord(in.currentFeats[2]) + ", toughness "
+        + std::to_string(in.beforeToughness) + " -> " + std::to_string(in.currentToughness) + ", HP "
+        + std::to_string(in.hitPoints) + "/" + std::to_string(in.maxHitPointsBase)
+        + ", resist cold/acid/electricity/fire " + std::to_string(in.resistColdBase) + "/"
+        + std::to_string(in.resistAcidBase) + "/" + std::to_string(in.resistElectricityBase) + "/"
+        + std::to_string(in.resistFireBase) + ", saves fort/reflex/will " + std::to_string(in.saveVSFortitudeBase)
+        + "/" + std::to_string(in.saveVSReflexBase) + "/" + std::to_string(in.saveVSWillBase);
+}
+
+void ApplyFeatUpdateOriginal(uint8_t* sprite, uint8_t* beforeHeader, const FeatUpdateInputs& in)
+{
+    std::memcpy(beforeHeader + kBeforeFeatsOffset, in.beforeFeats, sizeof(in.beforeFeats));
+    beforeHeader[kBeforeFeatToughnessOffset] = in.beforeToughness;
+    std::memcpy(sprite + kFeatsOffset, in.currentFeats, sizeof(in.currentFeats));
+    sprite[kFeatToughnessOffset] = in.currentToughness;
+    Put<int16_t>(sprite + kExeHitPointsOffset, in.hitPoints);
+    Put<uint16_t>(sprite + kExeMaxHitPointsBaseOffset, in.maxHitPointsBase);
+    sprite[kExeSaveFortitudeOffset] = in.saveVSFortitudeBase;
+    sprite[kExeSaveReflexOffset] = in.saveVSReflexBase;
+    sprite[kExeSaveWillOffset] = in.saveVSWillBase;
+    Put<int8_t>(sprite + kExeResistFireOffset, in.resistFireBase);
+    Put<int8_t>(sprite + kExeResistColdOffset, in.resistColdBase);
+    Put<int8_t>(sprite + kExeResistElectricityOffset, in.resistElectricityBase);
+    Put<int8_t>(sprite + kExeResistAcidOffset, in.resistAcidBase);
+}
+
+void ApplyFeatUpdateOurs(CGameSprite* sprite, CCreatureFileHeader* beforeHeader, const FeatUpdateInputs& in)
+{
+    for (int i = 0; i < 3; ++i) {
+        beforeHeader->m_feats[i] = in.beforeFeats[i];
+        sprite->m_baseStats.m_feats[i] = in.currentFeats[i];
+    }
+    beforeHeader->m_featToughness = in.beforeToughness;
+    sprite->m_baseStats.m_featToughness = in.currentToughness;
+    sprite->m_baseStats.m_hitPoints = in.hitPoints;
+    sprite->m_baseStats.m_maxHitPointsBase = in.maxHitPointsBase;
+    sprite->m_baseStats.m_saveVSFortitudeBase = in.saveVSFortitudeBase;
+    sprite->m_baseStats.m_saveVSReflexBase = in.saveVSReflexBase;
+    sprite->m_baseStats.m_saveVSWillBase = in.saveVSWillBase;
+    sprite->m_baseStats.m_resistFireBase = in.resistFireBase;
+    sprite->m_baseStats.m_resistColdBase = in.resistColdBase;
+    sprite->m_baseStats.m_resistElectricityBase = in.resistElectricityBase;
+    sprite->m_baseStats.m_resistAcidBase = in.resistAcidBase;
+}
+
+std::string FeatUpdateState(const uint8_t* sprite)
+{
+    int16_t hitPoints = 0;
+    uint16_t maxHitPointsBase = 0;
+    std::memcpy(&hitPoints, sprite + kExeHitPointsOffset, sizeof(hitPoints));
+    std::memcpy(&maxHitPointsBase, sprite + kExeMaxHitPointsBaseOffset, sizeof(maxHitPointsBase));
+    return "cold " + std::to_string(static_cast<int>(static_cast<int8_t>(sprite[kExeResistColdOffset]))) + ", acid "
+        + std::to_string(static_cast<int>(static_cast<int8_t>(sprite[kExeResistAcidOffset]))) + ", electricity "
+        + std::to_string(static_cast<int>(static_cast<int8_t>(sprite[kExeResistElectricityOffset]))) + ", fire "
+        + std::to_string(static_cast<int>(static_cast<int8_t>(sprite[kExeResistFireOffset]))) + ", will "
+        + std::to_string(sprite[kExeSaveWillOffset]) + ", reflex " + std::to_string(sprite[kExeSaveReflexOffset])
+        + ", fortitude " + std::to_string(sprite[kExeSaveFortitudeOffset]) + ", HP " + std::to_string(hitPoints)
+        + ", max HP " + std::to_string(maxHitPointsBase);
+}
+
+std::string FeatUpdateState(const CGameSprite* sprite)
+{
+    const CCreatureFileHeader& base = sprite->m_baseStats;
+    return "cold " + std::to_string(static_cast<int>(base.m_resistColdBase)) + ", acid "
+        + std::to_string(static_cast<int>(base.m_resistAcidBase)) + ", electricity "
+        + std::to_string(static_cast<int>(base.m_resistElectricityBase)) + ", fire "
+        + std::to_string(static_cast<int>(base.m_resistFireBase)) + ", will "
+        + std::to_string(base.m_saveVSWillBase) + ", reflex " + std::to_string(base.m_saveVSReflexBase)
+        + ", fortitude " + std::to_string(base.m_saveVSFortitudeBase) + ", HP " + std::to_string(base.m_hitPoints)
+        + ", max HP " + std::to_string(base.m_maxHitPointsBase);
+}
+
+// The feat whose only reachable effect is a base-stat write, and the base-stat
+// byte it moves: 0 cold, 1 acid, 2 electricity, 3 fire, 4 Will, 5 Reflex,
+// 6 Fortitude, 7 all three saves (Luck of Heroes).
+struct FeatArm {
+    uint32_t feat;
+    int field;
+};
+
+const FeatArm kFeatArms[] = {
+    { CGAMESPRITE_FEAT_AEGIS_OF_RIME, 0 },
+    { CGAMESPRITE_FEAT_AQUA_MORTIS, 1 },
+    { CGAMESPRITE_FEAT_BULLHEADED, 4 },
+    { CGAMESPRITE_FEAT_DISCIPLINE, 4 },
+    { CGAMESPRITE_FEAT_GREAT_FORTITUDE, 6 },
+    { CGAMESPRITE_FEAT_IRON_WILL, 4 },
+    { CGAMESPRITE_FEAT_LIGHTNING_REFLEXES, 5 },
+    { CGAMESPRITE_FEAT_LUCK_OF_HEROES, 7 },
+    { CGAMESPRITE_FEAT_SCION_OF_STORMS, 2 },
+    { CGAMESPRITE_FEAT_SNAKE_BLOOD, 5 },
+    { CGAMESPRITE_FEAT_SPIRIT_OF_FLAME, 3 },
+};
+
+// The four +5-resistance arms, in the order their base-stat byte appears above.
+const uint32_t kBaatClampFeats[4] = { CGAMESPRITE_FEAT_AEGIS_OF_RIME, CGAMESPRITE_FEAT_AQUA_MORTIS,
+    CGAMESPRITE_FEAT_SCION_OF_STORMS, CGAMESPRITE_FEAT_SPIRIT_OF_FLAME };
+
+void SetFeatArmField(FeatUpdateInputs& in, int field, int value)
+{
+    switch (field) {
+    case 0:
+        in.resistColdBase = static_cast<int8_t>(value);
+        break;
+    case 1:
+        in.resistAcidBase = static_cast<int8_t>(value);
+        break;
+    case 2:
+        in.resistElectricityBase = static_cast<int8_t>(value);
+        break;
+    case 3:
+        in.resistFireBase = static_cast<int8_t>(value);
+        break;
+    case 4:
+        in.saveVSWillBase = static_cast<uint8_t>(value);
+        break;
+    case 5:
+        in.saveVSReflexBase = static_cast<uint8_t>(value);
+        break;
+    case 6:
+        in.saveVSFortitudeBase = static_cast<uint8_t>(value);
+        break;
+    default:
+        in.saveVSWillBase = static_cast<uint8_t>(value);
+        in.saveVSReflexBase = static_cast<uint8_t>(value);
+        in.saveVSFortitudeBase = static_cast<uint8_t>(value);
+        break;
+    }
+}
+
+// CGameSprite::sub_71E240 at 0x71E240: each of the eleven resistance/save bits
+// alone in the gain, already-set, cleared and neither state; the four
+// resistance clamps at -128, -5, -1, 0, 95, 96, 99, 100, 101 and 127 (all four
+// are signed bytes, so +5 wraps before the clamp); the save increments at the
+// 253/254/255 wrap; the Toughness delta 0, +1, -1, +5, -5, +127 and -128 and
+// the HP/max-HP SHORT wrap; combinations of all arms; then --iterations random
+// feat-word pairs over the same value sets. The nine touched fields are
+// compared, prefilled with values every arm changes.
+void UpdateFeats(CaseContext& ctx)
+{
+    uint8_t* original = nullptr;
+    uint8_t* originalHeader = nullptr;
+    uint8_t* originalStats = nullptr;
+    ctx.SetInputs("building the original's sprite, header and stats blocks");
+    ctx.CallOriginal([&] {
+        original = OriginalBlock(kFullSpriteBlockSize);
+        originalHeader = OriginalBlock(kBeforeHeaderSize);
+        originalStats = OriginalBlock(kBeforeStatsSize);
+    });
+
+    auto* storage = static_cast<unsigned char*>(::operator new(sizeof(CGameSprite)));
+    std::memset(storage, 0, sizeof(CGameSprite));
+    auto* ours = reinterpret_cast<CGameSprite*>(storage);
+    auto* ourHeaderStorage = static_cast<unsigned char*>(::operator new(sizeof(CCreatureFileHeader)));
+    std::memset(ourHeaderStorage, 0, sizeof(CCreatureFileHeader));
+    auto* ourHeader = reinterpret_cast<CCreatureFileHeader*>(ourHeaderStorage);
+    auto* ourStatsStorage = static_cast<unsigned char*>(::operator new(sizeof(CDerivedStats)));
+    std::memset(ourStatsStorage, 0, sizeof(CDerivedStats));
+    auto* ourStats = reinterpret_cast<CDerivedStats*>(ourStatsStorage);
+
+    auto check = [&](const FeatUpdateInputs& in) {
+        ctx.SetInputs(DescribeFeatUpdate(in));
+        std::string originalState;
+        ctx.CallOriginal([&] {
+            ApplyFeatUpdateOriginal(original, originalHeader, in);
+            reinterpret_cast<UpdateFeatsFn>(kUpdateFeats)(original, nullptr, originalHeader, originalStats);
+            originalState = FeatUpdateState(original);
+        });
+        ApplyFeatUpdateOurs(ours, ourHeader, in);
+        ours->sub_71E240(*ourHeader, *ourStats);
+        const std::string oursState = FeatUpdateState(ours);
+        ctx.CountInputs(1);
+        if (originalState != oursState) {
+            ctx.Fail(ctx.Inputs(), originalState, oursState);
+        }
+    };
+
+    auto baseline = [] {
+        FeatUpdateInputs in {};
+        in.hitPoints = 100;
+        in.maxHitPointsBase = 200;
+        SetFeatArmField(in, 0, 30);
+        SetFeatArmField(in, 1, 30);
+        SetFeatArmField(in, 2, 30);
+        SetFeatArmField(in, 3, 30);
+        SetFeatArmField(in, 4, 10);
+        SetFeatArmField(in, 5, 10);
+        SetFeatArmField(in, 6, 10);
+        return in;
+    };
+
+    for (const FeatArm& arm : kFeatArms) {
+        FeatUpdateInputs in = baseline(); // gained: the before bit is clear.
+        SetFeatBit(in.currentFeats, arm.feat);
+        check(in);
+
+        in = baseline(); // already had it: no gain.
+        SetFeatBit(in.beforeFeats, arm.feat);
+        SetFeatBit(in.currentFeats, arm.feat);
+        check(in);
+
+        in = baseline(); // lost it: no change.
+        SetFeatBit(in.beforeFeats, arm.feat);
+        check(in);
+
+        in = baseline(); // neither side: no change.
+        check(in);
+    }
+
+    // The four +5 resistances clamp to 0..100. The stored byte is signed, so
+    // the +5 wraps before the clamp at the top of the range.
+    for (int field = 0; field < 4; ++field) {
+        for (const int value : { -128, -5, -1, 0, 95, 96, 99, 100, 101, 127 }) {
+            FeatUpdateInputs in = baseline();
+            SetFeatArmField(in, field, value);
+            SetFeatBit(in.currentFeats, kBaatClampFeats[field]);
+            check(in);
+        }
+    }
+
+    // The save increments wrap as bytes: Bullheaded (Will +1), Discipline
+    // (Will +1), Great Fortitude (Fortitude +2), Iron Will (Will +2), Lightning
+    // Reflexes (Reflex +2), Luck of Heroes (all three +1) and Snake Blood
+    // (Reflex +1).
+    for (const int field : { 4, 5, 6 }) {
+        const uint32_t feat = field == 4 ? CGAMESPRITE_FEAT_IRON_WILL
+            : field == 5                 ? CGAMESPRITE_FEAT_LIGHTNING_REFLEXES
+                                         : CGAMESPRITE_FEAT_GREAT_FORTITUDE;
+        for (const int value : { 253, 254, 255 }) {
+            FeatUpdateInputs in = baseline();
+            SetFeatArmField(in, field, value);
+            SetFeatBit(in.currentFeats, feat);
+            check(in);
+        }
+    }
+    {
+        FeatUpdateInputs in = baseline(); // Luck of Heroes moves all three.
+        SetFeatArmField(in, 7, 255);
+        SetFeatBit(in.currentFeats, CGAMESPRITE_FEAT_LUCK_OF_HEROES);
+        check(in);
+    }
+
+    // Toughness: the feat bit gates the arm, the counter delta is what moves
+    // HP. delta 0 writes nothing; the WSO doc drops this guard, which is inert.
+    for (const int before : { 0, 10, 250 }) {
+        for (const int delta : { 0, 1, -1, 5, -5, 127, -128 }) {
+            FeatUpdateInputs in = baseline();
+            SetFeatBit(in.currentFeats, CGAMESPRITE_FEAT_TOUGHNESS);
+            in.beforeToughness = static_cast<uint8_t>(before);
+            in.currentToughness = static_cast<uint8_t>((before + delta) & 0xFF);
+            check(in);
+        }
+    }
+    {
+        FeatUpdateInputs in = baseline(); // the feat bit alone, delta 0.
+        SetFeatBit(in.currentFeats, CGAMESPRITE_FEAT_TOUGHNESS);
+        check(in);
+
+        in = baseline(); // no feat bit: a delta writes nothing.
+        in.beforeToughness = 10;
+        in.currentToughness = 15;
+        check(in);
+
+        in = baseline(); // the HP pair wraps as SHORTs.
+        SetFeatBit(in.currentFeats, CGAMESPRITE_FEAT_TOUGHNESS);
+        in.beforeToughness = 10;
+        in.currentToughness = 20;
+        in.hitPoints = 32767;
+        in.maxHitPointsBase = 65530;
+        check(in);
+
+        in.hitPoints = -32768;
+        in.maxHitPointsBase = 3;
+        check(in);
+    }
+
+    {
+        FeatUpdateInputs in = baseline(); // every reachable arm at once.
+        for (const FeatArm& arm : kFeatArms) {
+            SetFeatBit(in.currentFeats, arm.feat);
+        }
+        SetFeatBit(in.currentFeats, CGAMESPRITE_FEAT_TOUGHNESS);
+        in.beforeToughness = 0;
+        in.currentToughness = 3;
+        SetFeatArmField(in, 0, 99);
+        SetFeatArmField(in, 1, 96);
+        SetFeatArmField(in, 2, 100);
+        SetFeatArmField(in, 3, 127);
+        check(in);
+
+        in = baseline(); // one arm lost and one gained.
+        SetFeatBit(in.beforeFeats, CGAMESPRITE_FEAT_AEGIS_OF_RIME);
+        SetFeatBit(in.beforeFeats, CGAMESPRITE_FEAT_IRON_WILL);
+        SetFeatBit(in.currentFeats, CGAMESPRITE_FEAT_IRON_WILL);
+        SetFeatBit(in.currentFeats, CGAMESPRITE_FEAT_SNAKE_BLOOD);
+        check(in);
+    }
+
+    uint64_t state = ctx.seed ^ 0x71E240ull;
+    auto next = [&]() { return static_cast<uint32_t>(oracle::SplitMix64(&state)); };
+    const long long iterations = ctx.iterations > 0 ? ctx.iterations : 2000;
+    for (long long i = 0; i < iterations; ++i) {
+        FeatUpdateInputs in {};
+        in.beforeFeats[0] = next() & kKeptFeatWord0;
+        in.beforeFeats[1] = next() & kKeptFeatWord1;
+        in.beforeFeats[2] = next() & kKeptFeatWord2;
+        in.currentFeats[0] = next() & kKeptFeatWord0;
+        in.currentFeats[1] = next() & kKeptFeatWord1;
+        in.currentFeats[2] = next() & kKeptFeatWord2;
+        in.beforeToughness = static_cast<uint8_t>(next());
+        in.currentToughness = static_cast<uint8_t>(next());
+        in.hitPoints = static_cast<int16_t>(next());
+        in.maxHitPointsBase = static_cast<uint16_t>(next());
+        in.resistColdBase = static_cast<int8_t>(static_cast<int>(next() % 260) - 130);
+        in.resistAcidBase = static_cast<int8_t>(static_cast<int>(next() % 260) - 130);
+        in.resistElectricityBase = static_cast<int8_t>(static_cast<int>(next() % 260) - 130);
+        in.resistFireBase = static_cast<int8_t>(static_cast<int>(next() % 260) - 130);
+        in.saveVSWillBase = static_cast<uint8_t>(next());
+        in.saveVSReflexBase = static_cast<uint8_t>(next());
+        in.saveVSFortitudeBase = static_cast<uint8_t>(next());
+        check(in);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// CGameSprite::sub_723830 (0x723830), the base-attack-count refresh: plain
+// `ret`, void. It calls the virtual GetAIType() and discards the result, then
+// CRuleTables::sub_546B60(sprite, &bonus, &attacks, &step, FALSE) and stores
+// the low byte of the *second* out-parameter (the number of attacks) at
+// m_baseStats.m_numberOfAttacksBase (+0x5ED), clamped to 5 (dead in practice:
+// the callee caps the value at 4). The callee reads the class mask (from the
+// virtual GetAIType), the derived class levels and, for a bare-fisted monk,
+// the equipment's selected weapon and armour slot; FALSE skips the rapid-shot
+// item demand, so no ITM resource is touched. Both sprites carry a fake vtable
+// whose slot +0x10 answers with the sprite's own m_typeAI; the four BAAT
+// C2DArrays live in a zeroed game block reached through g_pBaldurChitin, laid
+// out by hand on the original's side and parsed from synthesized 2DA text on
+// ours (rule_tables.cpp's fixture shape).
+// ---------------------------------------------------------------------------
+using BaseAttackCountFn = void(__fastcall*)(void* self, void* edx);
+constexpr uintptr_t kBaseAttackCount = 0x723830;
+constexpr size_t kExeNumberOfAttacksBaseOffset = 0x5ED;
+constexpr size_t kExeDerivedClassLevelOffset = 0x967;
+constexpr size_t kExeEquipmentItemsOffset = 0x4AD8;
+constexpr size_t kExeSelectedWeaponOffset = 0x4BA4;
+// CRuleTables' four BAAT tables, the original's offsets (same as ours).
+constexpr size_t kExeBaatFgtOffset = 0x18A0;
+constexpr size_t kExeBaatNfgOffset = 0x18C4;
+constexpr size_t kExeBaatMagOffset = 0x18E8;
+constexpr size_t kExeBaatMkuOffset = 0x190C;
+constexpr size_t kExeRuleTablesSize = 0x1B58;
+constexpr uintptr_t kOriginalCString = 0x7FCC88;
+using OriginalCStringFn = void(__fastcall*)(void* self, void* edx, const char* text);
+constexpr int kBaatRows = 40;
+constexpr int32_t kBaatDefaults[4] = { -5, 2, 0, 5 };
+
+const uint32_t kClassMasks[11] = { CLASSMASK_BARBARIAN, CLASSMASK_BARD, CLASSMASK_CLERIC, CLASSMASK_DRUID,
+    CLASSMASK_FIGHTER, CLASSMASK_MONK, CLASSMASK_PALADIN, CLASSMASK_RANGER, CLASSMASK_ROGUE, CLASSMASK_SORCERER,
+    CLASSMASK_WIZARD };
+
+// One cell per class level 1..40: FGT = level, NFG = 2*level, MAG = 3*level,
+// MKU = 4*level, so a wrong table pick is a different bonus.
+int32_t BaatCell(int table, int level)
+{
+    switch (table) {
+    case 0:
+        return level <= 30 ? level : 0;
+    case 1:
+        return 2 * level;
+    case 2:
+        return 3 * level;
+    default:
+        return 4 * level;
+    }
+}
+
+std::string BaatText(int table)
+{
+    std::string text = "2DA V1.0\r\n" + std::to_string(kBaatDefaults[table]) + "\r\n VALUE\r\n";
+    for (int level = 1; level <= kBaatRows; ++level) {
+        text += "L" + std::to_string(level) + " " + std::to_string(BaatCell(table, level)) + "\r\n";
+    }
+    return text;
+}
+
+// new CString[n] as the original lays it out: the count, then n strings.
+uint32_t OriginalStringArray(const char* const* texts, int count)
+{
+    auto* block = static_cast<uint32_t*>(reinterpret_cast<OriginalNewFn>(kOriginalNew)(4 + 4 * count));
+    block[0] = static_cast<uint32_t>(count);
+    for (int i = 0; i < count; ++i) {
+        reinterpret_cast<OriginalCStringFn>(kOriginalCString)(&block[1 + i], nullptr, texts[i]);
+    }
+    return Address(block + 1);
+}
+
+// The original's C2DArray (0x24 bytes: m_pNamesX 0x10, m_pNamesY 0x14,
+// m_pArray 0x18, m_default 0x1C, m_nSizeX 0x20, m_nSizeY 0x22).
+void FillOriginalBaatTable(uint8_t* at, int table)
+{
+    const char* column = " VALUE";
+    const uint32_t namesX = OriginalStringArray(&column, 1);
+    char labels[kBaatRows][8];
+    const char* labelPointers[kBaatRows];
+    for (int i = 0; i < kBaatRows; ++i) {
+        std::snprintf(labels[i], sizeof(labels[i]), "L%d", i + 1);
+        labelPointers[i] = labels[i];
+    }
+    const uint32_t namesY = OriginalStringArray(labelPointers, kBaatRows);
+    char cells[kBaatRows][8];
+    const char* cellPointers[kBaatRows];
+    for (int i = 0; i < kBaatRows; ++i) {
+        std::snprintf(cells[i], sizeof(cells[i]), "%d", BaatCell(table, i + 1));
+        cellPointers[i] = cells[i];
+    }
+    const uint32_t cellArray = OriginalStringArray(cellPointers, kBaatRows);
+    char defaultText[8];
+    std::snprintf(defaultText, sizeof(defaultText), "%d", kBaatDefaults[table]);
+
+    std::memcpy(at + 0x10, &namesX, 4);
+    std::memcpy(at + 0x14, &namesY, 4);
+    std::memcpy(at + 0x18, &cellArray, 4);
+    reinterpret_cast<OriginalCStringFn>(kOriginalCString)(at + 0x1C, nullptr, defaultText);
+    const int16_t sizeX = 1;
+    const int16_t sizeY = kBaatRows;
+    std::memcpy(at + 0x20, &sizeX, 2);
+    std::memcpy(at + 0x22, &sizeY, 2);
+}
+
+struct BaseAttackInputs {
+    uint32_t classMask;
+    uint8_t classLevels[11]; // CAIOBJECTTYPE_C_BARBARIAN..WIZARD
+    uint8_t selectedWeapon;
+    bool armorWorn;
+};
+
+std::string DescribeBaseAttack(const BaseAttackInputs& in)
+{
+    std::string text = "class mask " + HexWord(in.classMask) + ", levels";
+    for (const uint8_t level : in.classLevels) {
+        text += " " + std::to_string(level);
+    }
+    return text + ", selected weapon " + std::to_string(in.selectedWeapon) + ", armour "
+        + (in.armorWorn ? "worn" : "none");
+}
+
+void ApplyBaseAttackOriginal(uint8_t* sprite, const BaseAttackInputs& in)
+{
+    Put<uint32_t>(sprite + kAIClassMaskOffset, in.classMask);
+    std::memcpy(sprite + kExeDerivedClassLevelOffset, in.classLevels, sizeof(in.classLevels));
+    sprite[kExeSelectedWeaponOffset] = in.selectedWeapon;
+    const uint32_t armor = in.armorWorn ? 1u : 0u;
+    std::memcpy(sprite + kExeEquipmentItemsOffset + 4 * CGameSpriteEquipment::SLOT_ARMOR, &armor, 4);
+    sprite[kExeNumberOfAttacksBaseOffset] = 0xAA;
+}
+
+void ApplyBaseAttackOurs(CGameSprite* sprite, const BaseAttackInputs& in)
+{
+    sprite->m_typeAI.m_nClassMask = static_cast<int>(in.classMask);
+    for (int i = 0; i < 11; ++i) {
+        sprite->m_derivedStats.m_nClassLevels[i] = in.classLevels[i];
+    }
+    sprite->m_equipment.m_selectedWeapon = in.selectedWeapon;
+    sprite->m_equipment.m_items[CGameSpriteEquipment::SLOT_ARMOR]
+        = in.armorWorn ? reinterpret_cast<CItem*>(1) : nullptr;
+    sprite->m_baseStats.m_numberOfAttacksBase = 0xAA;
+}
+
+// CGameSprite::sub_723830 at 0x723830: every class mask with levels 0..40 and
+// the 41/255 out-of-range rows (all fall back to the table default), the three
+// monk weapon/armour arms, multi-class sums across the four tables, the
+// pre-poisoned destination byte that the call must overwrite, then
+// --iterations random masks/levels/equipment. The stored byte is compared.
+void BaseAttackCount(CaseContext& ctx)
+{
+    uint8_t* original = nullptr;
+    uint8_t* originalChitin = nullptr;
+    uint8_t* originalGame = nullptr;
+    ctx.SetInputs("building the original's sprite, chitin, game and BAAT tables");
+    ctx.CallOriginal([&] {
+        original = OriginalBlock(kFullSpriteBlockSize);
+        void* vtable = FillVtable(g_originalAiTypeVtable, reinterpret_cast<void*>(&OriginalAiTypeStub));
+        Put<uint32_t>(original, Address(vtable));
+        originalChitin = OriginalBlock(kObjectGameOffset + 4);
+        originalGame = OriginalBlock(kExeRuleTablesSize + 4);
+        FillOriginalBaatTable(originalGame + kExeBaatFgtOffset, 0);
+        FillOriginalBaatTable(originalGame + kExeBaatNfgOffset, 1);
+        FillOriginalBaatTable(originalGame + kExeBaatMagOffset, 2);
+        FillOriginalBaatTable(originalGame + kExeBaatMkuOffset, 3);
+        const uint32_t gamePointer = Address(originalGame);
+        std::memcpy(originalChitin + kObjectGameOffset, &gamePointer, 4);
+        const uint32_t chitinPointer = Address(originalChitin);
+        std::memcpy(reinterpret_cast<void*>(kBaldurChitin), &chitinPointer, 4);
+    });
+
+    auto* storage = static_cast<unsigned char*>(::operator new(sizeof(CGameSprite)));
+    std::memset(storage, 0, sizeof(CGameSprite));
+    auto* ours = reinterpret_cast<CGameSprite*>(storage);
+    g_oursAITypeOffset = static_cast<size_t>(
+        reinterpret_cast<uint8_t*>(&ours->m_typeAI) - reinterpret_cast<uint8_t*>(ours));
+    void* oursVtable = FillVtable(g_oursAiTypeVtable, reinterpret_cast<void*>(&OursAiTypeStub));
+    Put<uint32_t>(storage, Address(oursVtable));
+
+    auto* gameStorage = static_cast<unsigned char*>(::operator new(sizeof(CInfGame)));
+    std::memset(gameStorage, 0, sizeof(CInfGame));
+    auto* game = reinterpret_cast<CInfGame*>(gameStorage);
+    C2DArray* tables[4] = {
+        new (&game->m_ruleTables.m_tBAATFGT) C2DArray(),
+        new (&game->m_ruleTables.m_tBAATNFG) C2DArray(),
+        new (&game->m_ruleTables.m_tBAATMAG) C2DArray(),
+        new (&game->m_ruleTables.m_tBAATMKU) C2DArray(),
+    };
+    for (int i = 0; i < 4; ++i) {
+        tables[i]->LoadText(CString(BaatText(i).c_str()));
+    }
+    auto* chitin = static_cast<CBaldurChitin*>(::operator new(sizeof(CBaldurChitin)));
+    std::memset(chitin, 0, sizeof(CBaldurChitin));
+    chitin->m_pObjectGame = game;
+    struct Restore {
+        CBaldurChitin* saved = g_pBaldurChitin;
+        ~Restore() { g_pBaldurChitin = saved; }
+    } restore;
+    g_pBaldurChitin = chitin;
+
+    auto check = [&](const BaseAttackInputs& in) {
+        ctx.SetInputs(DescribeBaseAttack(in));
+        int32_t originalResult = 0;
+        ctx.CallOriginal([&] {
+            ApplyBaseAttackOriginal(original, in);
+            reinterpret_cast<BaseAttackCountFn>(kBaseAttackCount)(original, nullptr);
+            originalResult = original[kExeNumberOfAttacksBaseOffset];
+        });
+        ApplyBaseAttackOurs(ours, in);
+        ours->sub_723830();
+        const int32_t oursResult = ours->m_baseStats.m_numberOfAttacksBase;
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, originalResult, oursResult);
+    };
+
+    auto single = [](int classIndex, int level) {
+        BaseAttackInputs in {};
+        in.classMask = kClassMasks[classIndex];
+        in.classLevels[classIndex] = static_cast<uint8_t>(level);
+        return in;
+    };
+
+    {
+        BaseAttackInputs in {}; // no class at all: (0-1)/5+1 = 1.
+        check(in);
+    }
+    for (int classIndex = 0; classIndex < 11; ++classIndex) {
+        for (const int level : { 0, 1, 2, 5, 6, 15, 16, 20, 21, 30, 31, 40, 41, 255 }) {
+            check(single(classIndex, level));
+        }
+    }
+    // The monk's three arms: bare-fisted unarmoured (MKU, step 3), bare-fisted
+    // in armour (NFG, step 5) and any other weapon (NFG, step 5).
+    for (const int level : { 0, 1, 2, 3, 6, 10, 20, 40, 41 }) {
+        BaseAttackInputs in = single(5, level);
+        in.selectedWeapon = CGameSpriteEquipment::SLOT_FIST;
+        check(in);
+
+        in.armorWorn = true;
+        check(in);
+
+        in = single(5, level);
+        in.selectedWeapon = 0;
+        check(in);
+    }
+    // Multi-class sums: a row from each table, and the all-classes mask.
+    for (const int level : { 1, 6, 20, 30 }) {
+        BaseAttackInputs in {};
+        in.classMask = CLASSMASK_FIGHTER | CLASSMASK_ROGUE;
+        in.classLevels[4] = static_cast<uint8_t>(level);
+        in.classLevels[8] = static_cast<uint8_t>(level);
+        check(in);
+
+        in = {};
+        in.classMask = CLASSMASK_MONK | CLASSMASK_FIGHTER;
+        in.classLevels[5] = static_cast<uint8_t>(level);
+        in.classLevels[4] = static_cast<uint8_t>(level);
+        in.selectedWeapon = CGameSpriteEquipment::SLOT_FIST;
+        check(in);
+
+        in = {};
+        in.classMask = CLASSMASK_PALADIN | CLASSMASK_CLERIC | CLASSMASK_SORCERER | CLASSMASK_WIZARD;
+        in.classLevels[6] = static_cast<uint8_t>(level);
+        in.classLevels[2] = static_cast<uint8_t>(level);
+        in.classLevels[9] = static_cast<uint8_t>(level);
+        in.classLevels[10] = static_cast<uint8_t>(level);
+        check(in);
+
+        in = {};
+        in.classMask = 0x7FF;
+        for (int i = 0; i < 11; ++i) {
+            in.classLevels[i] = static_cast<uint8_t>(level + i);
+        }
+        check(in);
+    }
+
+    uint64_t state = ctx.seed ^ 0x723830ull;
+    auto next = [&]() { return static_cast<uint32_t>(oracle::SplitMix64(&state)); };
+    const long long iterations = ctx.iterations > 0 ? ctx.iterations : 2000;
+    const uint8_t weapons[] = { 0, 3, 5, CGameSpriteEquipment::SLOT_FIST, 50 };
+    for (long long i = 0; i < iterations; ++i) {
+        BaseAttackInputs in {};
+        in.classMask = next() & 0x7FF;
+        for (int c = 0; c < 11; ++c) {
+            in.classLevels[c] = static_cast<uint8_t>(next() % 46);
+        }
+        in.selectedWeapon = weapons[next() % (sizeof(weapons) / sizeof(weapons[0]))];
+        in.armorWorn = (next() & 1) != 0;
+        check(in);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// CGameSprite::SetAtOffset (0x75F800): `__thiscall(short stat, int value, char
+// modify)`, `ret 0xc`, SHORT 1 for every arm and 0 for a stat outside
+// STAT_MAXHITPOINTS..STAT_PREVENTAISLOWDOWN. Almost pure field math: every arm
+// reads/writes m_baseStats and m_derivedStats, the eleven class-level arms call
+// CDerivedStats::GetClassLevel/SetClassLevel and CGameSprite::GetClassLevel/
+// SetClassLevel, and only STAT_DEX (0x28) calls ProcessEffectList after setting
+// field_562C. Four arms are guarded by UTIL_ASSERT_MSG(FALSE) (STAT_ARMORCLASS,
+// STAT_LEVEL, STAT_LEVEL2, STAT_LEVEL3) and one by UTIL_ASSERT (STAT_STREXTRA):
+// both sides' g_pChitin are the items.cpp assert-hook block, so the assert is
+// caught on both and compared as "asserted".
+//
+// The compare is over the whole CCreatureFileHeader m_baseStats region and the
+// CDerivedStatsTemplate prefix of m_derivedStats - the two regions every arm
+// writes - seeded byte for byte identically on both sides, with the changed
+// bytes listed per side. That pins each arm's target offset and width, and the
+// DEX arm's ProcessEffectList needs no more than its m_bAllowEffectListCall == 0
+// early return (the lists and the game stay empty/zeroed; the case pins the DEX
+// writes + field_562C + the counter the early return bumps, not
+// ProcessEffectList's own body).
+//
+// FINDINGS: three arm groups disagree with ours and are left out of the
+// comparison, so this file registers only the agreeing arms (the 0x75F800 row's
+// evidence stays read-only until src settles them):
+// - STAT_RESISTBLUDGEONING (22): the original stores the base
+//   m_resistCrushingBase byte (+0x5F9) but the *derived* short at derived+0x30,
+//   which is m_nResistSlashing; ours writes m_nResistCrushing at derived+0x32.
+//   SetAtOffset(22, 32767, FALSE): original base[+0x055=FF]
+//   derived[+0x030=FF +0x031=7F], ours base[+0x055=FF]
+//   derived[+0x032=FF +0x033=7F]. The decompile and the disassembly agree on
+//   the original's target (0x75fc3f `add word ptr [esi+0x30]`).
+// - STAT_USEMAGICDEVICE (94) with modify FALSE: the original's 0x5e arm only
+//   handles modify TRUE, and its else falls through to the post-switch store of
+//   MoveSilently's skill bytes (base+0x219 = m_skills[9], derived+0x14D); ours
+//   stores Use Magic Device (base+0x21E = m_skills[14], derived+0x152).
+//   SetAtOffset(94, 32767, FALSE): original base[+0x219=FF]
+//   derived[+0x14D=FF], ours base[+0x21E=FF] derived[+0x152=FF]; modify TRUE
+//   agrees (both write +0x21E/+0x152), so only the FALSE mode is left out.
+// - The eleven class-level arms (96..106): both sides move the derived class
+//   level and the base class-level byte identically, but the base
+//   characterLevel byte (+0x082) takes a different delta. The original adds
+//   `value - m_classLevels[iClassType - 1]` (its SetClassLevel 0x7627C0
+//   inlined at 0x7609c2 reads base+0x626+iClassType = classLevels[iClassType-1]),
+//   ours adds `value - m_classLevels[iClassType]`: src/CGameSprite.cpp:34004
+//   reads `m_baseStats.m_classLevels[iClassType]`, one class past the one it
+//   sets. SetAtOffset(96, 32767, FALSE): original base[+0x082=05 +0x083=FF],
+//   ours base[+0x082=F3 +0x083=FF]; the derived bytes agree. This one is an
+//   ours-bug candidate rather than an original quirk.
+// ---------------------------------------------------------------------------
+using SetAtOffsetFn = int16_t(__fastcall*)(void* self, void* edx, int16_t stat, int32_t value, char modify);
+constexpr uintptr_t kSetAtOffset = 0x75F800;
+constexpr size_t kExeField562COffset = 0x562C;
+constexpr size_t kExeField72A2Offset = 0x72A2;
+
+constexpr uintptr_t kChitin = 0x8CF6D8;
+constexpr size_t kChitinSize = 0x2000;
+constexpr size_t kChitinVtableSlots = 64;
+
+struct AssertCaught {
+    int line;
+};
+
+// Every slot answers: CChitin::ShutDown is virtual (+0x9C) and is the one the
+// original's and our CUtil::UtilAssert reach; the other slots are never called.
+void __fastcall ShutDownHook(void* self, void* edx, int line, const char* file, const char* text)
+{
+    (void)self;
+    (void)edx;
+    (void)file;
+    (void)text;
+    throw AssertCaught { line };
+}
+
+void* g_assertHookVtable[kChitinVtableSlots];
+
+void* AssertHookVtable()
+{
+    for (void*& slot : g_assertHookVtable) {
+        slot = reinterpret_cast<void*>(&ShutDownHook);
+    }
+    return g_assertHookVtable;
+}
+
+// The bytes of `now` that differ from the per-input seed: the written fields,
+// with their offsets, in region order. Two sides that write the same values at
+// the same offsets produce the same text.
+std::string ChangedBytes(const uint8_t* now, const uint8_t* seed, size_t size)
+{
+    std::string text;
+    for (size_t i = 0; i < size; ++i) {
+        if (now[i] == seed[i]) {
+            continue;
+        }
+        char item[24];
+        std::snprintf(item, sizeof(item), "+0x%03X=%02X ", static_cast<unsigned>(i), static_cast<unsigned>(now[i]));
+        text += item;
+    }
+    return text;
+}
+
+std::string SetAtOffsetState(bool asserted, int16_t result, const uint8_t* base, const uint8_t* baseSeed,
+    const uint8_t* derived, const uint8_t* derivedSeed, int32_t field562C, int16_t field72A2)
+{
+    std::string text = asserted ? "asserted" : "ret " + std::to_string(result);
+    text += "; base[" + ChangedBytes(base, baseSeed, kBaseStatsSize) + "] derived["
+        + ChangedBytes(derived, derivedSeed, kDerivedTemplateSize) + "]";
+    text += " field_562C " + std::to_string(field562C) + " field_72A2 " + std::to_string(field72A2);
+    return text;
+}
+
+// CGameSprite::SetAtOffset at 0x75F800, over the arms that agree with ours (see
+// the three findings above): both modify modes and values whose high bits test
+// each arm's store width; the SHORT/int wrapping edges; the five assert arms;
+// stats outside the switch (0, 0x6c and above the short range); the DEX arm
+// with its ProcessEffectList; then --iterations random stat/value/modify
+// inputs. The return, both written regions and the two fields outside them
+// (field_562C, field_72A2) are compared.
+void SetAtOffsetCase(CaseContext& ctx)
+{
+    uint8_t* original = nullptr;
+    uint8_t* originalChitin = nullptr;
+    uint8_t* originalGame = nullptr;
+    ctx.SetInputs("building the original's sprite, chitin/game blocks and assert hook");
+    ctx.CallOriginal([&] {
+        original = OriginalBlock(kFullSpriteBlockSize);
+        originalChitin = OriginalBlock(kChitinSize);
+        void* vtable = AssertHookVtable();
+        Put<uint32_t>(originalChitin, Address(vtable));
+        const uint32_t chitinPointer = Address(originalChitin);
+        std::memcpy(reinterpret_cast<void*>(kChitin), &chitinPointer, 4);
+        std::memcpy(reinterpret_cast<void*>(kBaldurChitin), &chitinPointer, 4);
+        originalGame = OriginalBlock(kObjectGameOffset + 4);
+        const uint32_t gamePointer = Address(originalGame);
+        std::memcpy(originalChitin + kObjectGameOffset, &gamePointer, 4);
+    });
+
+    auto* storage = static_cast<unsigned char*>(::operator new(sizeof(CGameSprite)));
+    std::memset(storage, 0, sizeof(CGameSprite));
+    auto* ours = reinterpret_cast<CGameSprite*>(storage);
+
+    struct AssertHooks {
+        CChitin* savedChitin = g_pChitin;
+        CBaldurChitin* savedBaldur = g_pBaldurChitin;
+        ~AssertHooks()
+        {
+            g_pChitin = savedChitin;
+            g_pBaldurChitin = savedBaldur;
+        }
+    } hooks;
+    auto* ourChitin = static_cast<CChitin*>(::operator new(sizeof(CChitin)));
+    std::memset(ourChitin, 0, sizeof(CChitin));
+    void* ourVtable = AssertHookVtable();
+    Put<uint32_t>(reinterpret_cast<uint8_t*>(ourChitin), Address(ourVtable));
+    auto* ourGame = static_cast<CInfGame*>(::operator new(sizeof(CInfGame)));
+    std::memset(ourGame, 0, sizeof(CInfGame));
+    auto* ourBaldur = static_cast<CBaldurChitin*>(::operator new(sizeof(CBaldurChitin)));
+    std::memset(ourBaldur, 0, sizeof(CBaldurChitin));
+    ourBaldur->m_pObjectGame = ourGame;
+    g_pChitin = ourChitin;
+    g_pBaldurChitin = ourBaldur;
+
+    uint64_t seedState = ctx.seed ^ 0x75F800ull;
+    auto nextSeed = [&]() { return oracle::SplitMix64(&seedState); };
+
+    auto check = [&](int16_t stat, int32_t value, char modify) {
+        const uint64_t seedValue = nextSeed();
+        ctx.SetInputs("SetAtOffset(" + std::to_string(stat) + ", " + std::to_string(value) + ", modify "
+            + std::to_string(static_cast<int>(modify)) + ")");
+
+        uint8_t seedBase[kBaseStatsSize];
+        uint8_t seedDerived[kDerivedTemplateSize];
+        uint64_t s = seedValue;
+        for (uint8_t& byte : seedBase) {
+            byte = static_cast<uint8_t>(oracle::SplitMix64(&s));
+        }
+        for (uint8_t& byte : seedDerived) {
+            byte = static_cast<uint8_t>(oracle::SplitMix64(&s));
+        }
+
+        int16_t originalResult = 0;
+        bool originalAsserted = false;
+        ctx.CallOriginal([&] {
+            std::memcpy(original + kExeBaseStatsOffset, seedBase, sizeof(seedBase));
+            std::memcpy(original + kExeDerivedStatsOffset, seedDerived, sizeof(seedDerived));
+            Put<int32_t>(original + kExeField562COffset, 0);
+            Put<int16_t>(original + kExeField72A2Offset, 0);
+            try {
+                originalResult = reinterpret_cast<SetAtOffsetFn>(kSetAtOffset)(original, nullptr, stat, value, modify);
+            } catch (const AssertCaught&) {
+                originalAsserted = true;
+            }
+        });
+
+        std::memcpy(&ours->m_baseStats, seedBase, sizeof(seedBase));
+        std::memcpy(reinterpret_cast<uint8_t*>(&ours->m_derivedStats), seedDerived, sizeof(seedDerived));
+        ours->field_562C = 0;
+        ours->field_72A2 = 0;
+        int16_t oursResult = 0;
+        bool oursAsserted = false;
+        try {
+            oursResult = ours->SetAtOffset(static_cast<DWORD>(stat), static_cast<DWORD>(value),
+                static_cast<BOOL>(modify));
+        } catch (const AssertCaught&) {
+            oursAsserted = true;
+        }
+
+        int32_t originalField562C = 0;
+        int16_t originalField72A2 = 0;
+        std::memcpy(&originalField562C, original + kExeField562COffset, sizeof(originalField562C));
+        std::memcpy(&originalField72A2, original + kExeField72A2Offset, sizeof(originalField72A2));
+
+        ctx.CountInputs(1);
+        const std::string originalState = SetAtOffsetState(originalAsserted, originalResult,
+            original + kExeBaseStatsOffset, seedBase, original + kExeDerivedStatsOffset, seedDerived,
+            originalField562C, originalField72A2);
+        const std::string oursState = SetAtOffsetState(oursAsserted, oursResult,
+            reinterpret_cast<const uint8_t*>(&ours->m_baseStats), seedBase,
+            reinterpret_cast<const uint8_t*>(&ours->m_derivedStats), seedDerived, ours->field_562C,
+            ours->field_72A2);
+        if (originalState != oursState) {
+            ctx.Fail(ctx.Inputs(), originalState, oursState);
+        }
+    };
+
+    // Every agreeing arm, both modify modes, values whose high bits test the
+    // store width (SHORT arms keep the low 16 bits, BYTE arms the low 8, the
+    // int arms the whole value). STAT_RESISTBLUDGEONING (22), the eleven
+    // class-level arms (96..106) and STAT_USEMAGICDEVICE's FALSE mode are the
+    // findings above and stay out.
+    for (int stat = 1; stat <= 0x6b; ++stat) {
+        if (stat == STAT_RESISTBLUDGEONING || (stat >= STAT_CLASSLEVELBARBARIAN && stat <= STAT_CLASSLEVELWIZARD)) {
+            continue;
+        }
+        for (const int32_t value : { 0x7FFF, 0x12345678 }) {
+            if (stat != STAT_USEMAGICDEVICE) {
+                check(static_cast<int16_t>(stat), value, 0);
+            }
+            check(static_cast<int16_t>(stat), value, 1);
+        }
+    }
+
+    // Width/wrap edges on one arm of each store width: SHORT (1 max HP, 3 AC
+    // mod), BYTE+SHORT (7 THAC0, 8 attacks), the three saves (9..11), int
+    // (0x2b XP value, 0x51 min HP), char+int (0x2e, 0x5d) and the last arm
+    // (0x6b).
+    for (const int16_t stat : { int16_t { 1 }, int16_t { 3 }, int16_t { 7 }, int16_t { 8 }, int16_t { 9 },
+             int16_t { 0x0A }, int16_t { 0x0B }, int16_t { 0x2B }, int16_t { 0x2E }, int16_t { 0x2F },
+             int16_t { 0x32 }, int16_t { 0x4D }, int16_t { 0x51 }, int16_t { 0x5D }, int16_t { 0x6B } }) {
+        for (const int32_t value : { -1, 0x10000, -32768, 0x7FFFFFFF, 0x8000, 0xFFFF }) {
+            check(stat, value, 0);
+            check(stat, value, 1);
+        }
+    }
+
+    // The eleven class-level arms (0x60..0x6a) are the third finding above: the
+    // original's base characterLevel delta reads classLevels[iClassType-1],
+    // ours classLevels[iClassType]. They stay out until that is settled; the
+    // derived class level, the base class-level byte and the rest of the arm
+    // agree.
+
+    // The DEX arm with its ProcessEffectList: both early returns bump
+    // field_72A2 and leave field_562C set.
+    for (const int32_t value : { 0, 1, -1, 0x7FFF }) {
+        check(STAT_DEX, value, 0);
+        check(STAT_DEX, value, 1);
+    }
+
+    // Stats outside the switch: the default returns 0 and writes nothing.
+    for (const int16_t stat : { int16_t { 0 }, int16_t { 0x6C }, int16_t { 0x7FFF }, int16_t { -1 },
+             int16_t { -2 }, int16_t { 0x100 } }) {
+        check(stat, 0x1234, 0);
+        check(stat, 0x1234, 1);
+    }
+
+    uint64_t state = ctx.seed ^ 0x75F8001ull;
+    auto next = [&]() { return static_cast<uint32_t>(oracle::SplitMix64(&state)); };
+    const long long iterations = ctx.iterations > 0 ? ctx.iterations : 2000;
+    for (long long i = 0; i < iterations; ++i) {
+        int16_t stat = static_cast<int16_t>(1 + next() % 0x6B);
+        while (stat == STAT_RESISTBLUDGEONING
+            || (stat >= STAT_CLASSLEVELBARBARIAN && stat <= STAT_CLASSLEVELWIZARD)) {
+            stat = static_cast<int16_t>(1 + next() % 0x6B);
+        }
+        const int32_t value = static_cast<int32_t>(next());
+        const char modify = stat == STAT_USEMAGICDEVICE ? 1 : static_cast<char>(next() & 1);
+        check(stat, value, modify);
+    }
+}
 } // namespace
 
 ORACLE_CASE("combat/armor_class", ArmorClass);
 ORACLE_CASE("rules/iterative_attack_bonus", IterativeAttackBonus);
 ORACLE_CASE("combat/level_magic_resistance", LevelMagicResistance);
 ORACLE_CASE("combat/feat_prerequisites", FeatPrerequisites);
+ORACLE_CASE("combat/update_feats", UpdateFeats);
+ORACLE_CASE("combat/base_attack_count", BaseAttackCount);
+ORACLE_CASE("combat/set_at_offset", SetAtOffsetCase);
