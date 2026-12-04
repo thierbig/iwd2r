@@ -1012,6 +1012,7 @@ RemoveFixture MakeRemoveFixture(CaseContext& ctx)
     auto* engine = static_cast<uint8_t*>(::operator new(0x10));
     std::memset(engine, 0, 0x10);
     const uint32_t vtable = AddressOf(RemoveEngineVtable());
+    const uint32_t enginePointer = AddressOf(engine);
     std::memcpy(engine, &vtable, 4);
     chitin->pActiveEngine = reinterpret_cast<CWarp*>(engine);
 
@@ -1027,7 +1028,7 @@ RemoveFixture MakeRemoveFixture(CaseContext& ctx)
         uint8_t* originalChitin = OriginalBlock(kRemoveObjectGameOffset + 4);
         const uint32_t gamePointer = AddressOf(f.originalGame);
         std::memcpy(originalChitin + kRemoveObjectGameOffset, &gamePointer, 4);
-        std::memcpy(originalChitin + kRemoveActiveEngineOffset, &vtable, 4);
+        std::memcpy(originalChitin + kRemoveActiveEngineOffset, &enginePointer, 4);
         const uint32_t chitinPointer = AddressOf(originalChitin);
         std::memcpy(reinterpret_cast<void*>(kRemoveChitin), &chitinPointer, 4);
     });
