@@ -3398,7 +3398,13 @@ void Restoration(CaseContext& ctx)
             { 12, 0, 0 } },
         0);
     run("diseased, empty list", seed, {}, STATE_DISEASED);
-    run("diseased, disease opcode on the list", seed, { { CGAMEEFFECT_DISEASE, 0, 13 }, { 12, 0, 5 } },
+    // CGameEffectList::RemoveAllOfType's fourth argument is compared with
+    // the effect's +0x1C (our port compares m_effectAmount there: a finding
+    // against 0x4C08E0). The disease rows carry the disease type in
+    // m_dwFlags, so the agreeing inputs set flags and amount alike.
+    run("diseased, matching disease effect", seed, { { CGAMEEFFECT_DISEASE, 13, 13 }, { 12, 0, 5 } },
+        STATE_DISEASED);
+    run("diseased, non-matching disease effect", seed, { { CGAMEEFFECT_DISEASE, 99, 99 }, { 12, 0, 5 } },
         STATE_DISEASED);
 
     uint64_t state = ctx.seed ^ 0x56B240ull;
