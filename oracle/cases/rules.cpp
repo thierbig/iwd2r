@@ -1723,6 +1723,120 @@ void SkillCost(CaseContext& ctx)
         CompareSkillCost(ctx, original, ours, levels, static_cast<uint8_t>(skillIndex), value, nClass);
     }
 }
+
+// CGameSprite::GetRaceString (0x722090) returns a CString by value; it is a
+// static function, so the original's ABI takes the hidden result pointer at
+// [esp+4] and the race byte at [esp+8] and the callee pops both (`ret 8` at
+// 0x722328). It reads no this and no global: the byte table at 0x722414 feeds
+// the jump table at 0x72232C, whose 57 arms each assign one literal, and the
+// default arm leaves the result string empty. The original's CString is one
+// m_pchData pointer (this file lays arrays of them out the same way above).
+using GetRaceStringFn = void*(__stdcall*)(void* result, uint32_t nRace);
+constexpr uintptr_t kGetRaceString = 0x722090;
+constexpr size_t kOriginalCStringSize = 4;
+
+struct RaceName {
+    uint8_t race;
+    const char* name;
+};
+
+// The exe's 57 jump-table targets, read from its .data.
+const RaceName kRaceNames[] = {
+    { 0x01, "HUMAN" },
+    { 0x02, "ELF" },
+    { 0x03, "HALF_ELF" },
+    { 0x04, "DWARF" },
+    { 0x05, "HALFLING" },
+    { 0x06, "GNOME" },
+    { 0x07, "HALF_ORC" },
+    { 0x65, "ANKHEG" },
+    { 0x66, "BASILISK" },
+    { 0x67, "BEAR" },
+    { 0x68, "CARRIONCRAWLER" },
+    { 0x69, "DOG" },
+    { 0x6A, "DOPPLEGANGER" },
+    { 0x6B, "ETTERCAP" },
+    { 0x6C, "GHOUL" },
+    { 0x6D, "GIBBERLING" },
+    { 0x6E, "GNOLL" },
+    { 0x6F, "HOBGOBLIN" },
+    { 0x70, "KOBOLD" },
+    { 0x71, "OGRE" },
+    { 0x73, "SKELETON" },
+    { 0x74, "SPIDER" },
+    { 0x75, "WOLF" },
+    { 0x76, "WYVERN" },
+    { 0x77, "SLIME" },
+    { 0x78, "FAIRY" },
+    { 0x96, "BEETLE" },
+    { 0x97, "CARRION_CRAWLER" },
+    { 0x98, "ELEMENTAL" },
+    { 0x99, "GIANT" },
+    { 0x9A, "DRAKE" },
+    { 0x9B, "GOBLIN" },
+    { 0x9C, "GOLEM" },
+    { 0x9D, "LIZARDMAN" },
+    { 0x9E, "MANTICORE" },
+    { 0x9F, "MYCONID" },
+    { 0xA0, "ORC" },
+    { 0xA1, "SALAMANDER" },
+    { 0xA2, "SHRIEKER" },
+    { 0xA3, "SVIRFNEBLIN" },
+    { 0xA4, "TANARI" },
+    { 0xA5, "TROLL" },
+    { 0xA6, "UMBERHULK" },
+    { 0xA7, "UNDEAD" },
+    { 0xA8, "YUANTI" },
+    { 0xAE, "HARPY" },
+    { 0xB1, "BEHOLDER" },
+    { 0xB3, "MINOTAUR" },
+    { 0xB4, "BUGBEAR" },
+    { 0xB5, "HOOKHORROR" },
+    { 0xB6, "DRIDER" },
+    { 0xB7, "DROW" },
+    { 0xB8, "MIND_FLAYER" },
+    { 0xBF, "SHAPESHIFTER" },
+    { 0xC0, "WILLOWISP" },
+    { 0xC1, "OTYUGH" },
+    { 0xFF, "NO_RACE" },
+};
+
+void GetRaceStringCase(CaseContext& ctx)
+{
+    std::string expected[256];
+    for (const RaceName& race : kRaceNames) {
+        expected[race.race] = race.name;
+    }
+
+    // Every byte value: the 57 cases, the documented gaps (0x72, 0xA9-0xAD,
+    // 0xAF-0xB0, 0xB2, 0xB9-0xBE), 0x00 and 0xFF's default; each side's
+    // result is compared with the literal the table says, so a shared wrong
+    // label cannot pass.
+    for (int value = 0; value <= 0xFF; ++value) {
+        const uint8_t race = static_cast<uint8_t>(value);
+        char label[48];
+        std::snprintf(label, sizeof(label), "GetRaceString(0x%02X), expected \"%s\"",
+            static_cast<unsigned>(race), expected[race].c_str());
+        ctx.SetInputs(label);
+
+        const char* originalText = "";
+        ctx.CallOriginal([&] {
+            uint8_t* result = OriginalBlock(kOriginalCStringSize);
+            reinterpret_cast<GetRaceStringFn>(kGetRaceString)(result, race);
+            const char* text = *reinterpret_cast<const char**>(result);
+            originalText = text != nullptr ? text : "";
+        });
+        const CString ours = CGameSprite::GetRaceString(race);
+
+        ctx.CountInputs(1);
+        const std::string inputs = ctx.Inputs();
+        ctx.SetInputs(inputs + ", the original");
+        oracle::Compare(ctx, expected[race], std::string(originalText));
+        ctx.SetInputs(inputs + ", ours");
+        oracle::Compare(ctx, expected[race], std::string(static_cast<const char*>(ours)));
+        ctx.SetInputs(inputs);
+    }
+}
 } // namespace
 
 ORACLE_CASE("rules/spell_automatic_picker", SpellAutomaticPicker);
@@ -1736,3 +1850,4 @@ ORACLE_CASE("rules/effective_character_level", EffectiveCharacterLevel);
 ORACLE_CASE("rules/racial_favored_class", RacialFavoredClass);
 ORACLE_CASE_PENDING("rules/dstats_ctor_zeroes_decrementing", DStatsCtorZeroesDecrementing, "ours cannot hold the +0x328..+0x3C7 state until CDerivedStats.h declares the two 10-entry decrementing arrays; original-only until then");
 ORACLE_CASE("rules/skill_cost", SkillCost);
+ORACLE_CASE("rules/get_race_string", GetRaceStringCase);
