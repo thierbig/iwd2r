@@ -1491,8 +1491,10 @@ SpeakInput BaseSpeak()
 // Each gate in turn (the active trio, cutScene, silence, sleep against the
 // animation id, the three death bits, helplessness, the three spell states,
 // time stop against the id, the dialog-interrupt flag and charmed), then
-// --iterations random inputs over the same fields, then the two borders: a cut
-// scene short-circuits every later gate to TRUE, while charmed sits last.
+// --iterations random inputs over the same fields. The returned BOOL is
+// compared, and the body writes nothing, so the seeded sprite and game blocks
+// must come back byte for byte (the cut scene short-circuits every later gate
+// to TRUE; charmed sits last).
 void CanSpeakCase(CaseContext& ctx)
 {
     OurChitinReset reset;
@@ -1514,6 +1516,10 @@ void CanSpeakCase(CaseContext& ctx)
     std::memset(oursAnimation, 0, 8);
     ours->m_animation.m_animation = reinterpret_cast<CGameAnimationType*>(oursAnimation);
     CInfGame* oursGame = OursGame();
+    // The body writes nothing: the seeded sprite and game blocks must come
+    // back byte for byte.
+    std::vector<uint8_t> spriteBefore(kCanSpeakSpriteSize);
+    std::vector<uint8_t> gameBefore(kCanSpeakGameSize);
 
     auto check = [&](const SpeakInput& in) {
         ctx.SetInputs("CanSpeak(ignoreDeath " + std::to_string(in.ignoreDeath) + ", ignoreSilence "
@@ -1538,10 +1544,14 @@ void CanSpeakCase(CaseContext& ctx)
         Put<int32_t>(game + kSpeakCutSceneOffset, in.cutScene);
         Put<int32_t>(game + kSpeakTimeStopOffset, in.timeStop);
         Put<int32_t>(game + kSpeakTimeStopCasterOffset, in.timeStopCaster);
+        std::memcpy(spriteBefore.data(), sprite, kCanSpeakSpriteSize);
+        std::memcpy(gameBefore.data(), game, kCanSpeakGameSize);
         int32_t originalResult = 0;
         ctx.CallOriginal([&] {
             originalResult = reinterpret_cast<CanSpeakFn>(kCanSpeak)(sprite, nullptr, in.ignoreDeath, in.ignoreSilence);
         });
+        const bool nothingWritten = std::memcmp(spriteBefore.data(), sprite, kCanSpeakSpriteSize) == 0
+            && std::memcmp(gameBefore.data(), game, kCanSpeakGameSize) == 0;
 
         ours->m_active = in.active;
         ours->m_activeAI = in.activeAI;
@@ -1562,6 +1572,8 @@ void CanSpeakCase(CaseContext& ctx)
         const BOOL oursResult = ours->CanSpeak(in.ignoreDeath, in.ignoreSilence);
         ctx.CountInputs(1);
         oracle::Compare(ctx, originalResult, static_cast<int32_t>(oursResult));
+        oracle::Compare(ctx, std::string("nothing written"),
+            nothingWritten ? std::string("nothing written") : std::string("a byte changed"));
     };
 
     std::vector<SpeakInput> inputs;
