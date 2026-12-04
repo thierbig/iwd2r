@@ -1,8 +1,8 @@
 ---
 address: 0x6FBAD0
 name: CGameSprite::ChangeDirection
-exemption: "needs a sprite with an animation and the game's world timer; tests/test_sprite_actions.cpp [ai][data] checks the turn gating"
-kind: read-only
+exemption: "needs a sprite with an animation and the game's world timer; tests/test_sprite_actions.cpp [ai][data] checks the turn gating; replay compare (walk_and_talk: the leg-6 turns at frames 2940-2954, and every world checkpoint compares world.party[].facing plus the action/modal fields)"
+kind: replay
 ghidra_version: 12.1.4
 ---
 
