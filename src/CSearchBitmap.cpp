@@ -380,8 +380,11 @@ void CSearchBitmap::RemoveObject(const CPoint& point, BYTE sourceSide, BYTE pers
 
             CSingleLock lock(&m_critSect, FALSE);
             if (lock.Lock(INFINITE)) {
-                for (int x = minX; x <= maxX; x++) {
-                    for (int y = minY; y <= maxY; y++) {
+                // NOTE: The exe walks y in the outer loop and x in the inner
+                // loop (row-major over the cost grid), so the per-cell write
+                // order follows rows, not columns.
+                for (int y = minY; y <= maxY; y++) {
+                    for (int x = minX; x <= maxX; x++) {
                         int index = y * m_GridSquareDimensions.cx + x;
                         if (bBumpable) {
                             m_pDynamicCost[index] = (m_pDynamicCost[index] & ~0xE) | ((m_pDynamicCost[index] - 2) & 0xE);
