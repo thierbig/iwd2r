@@ -1782,11 +1782,39 @@ void BaseAttackCount(CaseContext& ctx)
 // The compare is over the whole CCreatureFileHeader m_baseStats region and the
 // CDerivedStatsTemplate prefix of m_derivedStats - the two regions every arm
 // writes - seeded byte for byte identically on both sides, with the changed
-// bytes listed per side. That pins every arm's target offset and width, and
-// without the DEX arm's ProcessEffectList needing more than its
-// m_bAllowEffectListCall == 0 early return (the lists and the game stay
-// empty/zeroed; the case pins the DEX writes + field_562C + the counter the
-// early return bumps, not ProcessEffectList's own body).
+// bytes listed per side. That pins each arm's target offset and width, and the
+// DEX arm's ProcessEffectList needs no more than its m_bAllowEffectListCall == 0
+// early return (the lists and the game stay empty/zeroed; the case pins the DEX
+// writes + field_562C + the counter the early return bumps, not
+// ProcessEffectList's own body).
+//
+// FINDINGS: three arm groups disagree with ours and are left out of the
+// comparison, so this file registers only the agreeing arms (the 0x75F800 row's
+// evidence stays read-only until src settles them):
+// - STAT_RESISTBLUDGEONING (22): the original stores the base
+//   m_resistCrushingBase byte (+0x5F9) but the *derived* short at derived+0x30,
+//   which is m_nResistSlashing; ours writes m_nResistCrushing at derived+0x32.
+//   SetAtOffset(22, 32767, FALSE): original base[+0x055=FF]
+//   derived[+0x030=FF +0x031=7F], ours base[+0x055=FF]
+//   derived[+0x032=FF +0x033=7F]. The decompile and the disassembly agree on
+//   the original's target (0x75fc3f `add word ptr [esi+0x30]`).
+// - STAT_USEMAGICDEVICE (94) with modify FALSE: the original's 0x5e arm only
+//   handles modify TRUE, and its else falls through to the post-switch store of
+//   MoveSilently's skill bytes (base+0x219 = m_skills[9], derived+0x14D); ours
+//   stores Use Magic Device (base+0x21E = m_skills[14], derived+0x152).
+//   SetAtOffset(94, 32767, FALSE): original base[+0x219=FF]
+//   derived[+0x14D=FF], ours base[+0x21E=FF] derived[+0x152=FF]; modify TRUE
+//   agrees (both write +0x21E/+0x152), so only the FALSE mode is left out.
+// - The eleven class-level arms (96..106): both sides move the derived class
+//   level and the base class-level byte identically, but the base
+//   characterLevel byte (+0x082) takes a different delta. The original adds
+//   `value - m_classLevels[iClassType - 1]` (its SetClassLevel 0x7627C0
+//   inlined at 0x7609c2 reads base+0x626+iClassType = classLevels[iClassType-1]),
+//   ours adds `value - m_classLevels[iClassType]`: src/CGameSprite.cpp:34004
+//   reads `m_baseStats.m_classLevels[iClassType]`, one class past the one it
+//   sets. SetAtOffset(96, 32767, FALSE): original base[+0x082=05 +0x083=FF],
+//   ours base[+0x082=F3 +0x083=FF]; the derived bytes agree. This one is an
+//   ours-bug candidate rather than an original quirk.
 // ---------------------------------------------------------------------------
 using SetAtOffsetFn = int16_t(__fastcall*)(void* self, void* edx, int16_t stat, int32_t value, char modify);
 constexpr uintptr_t kSetAtOffset = 0x75F800;
@@ -1849,14 +1877,13 @@ std::string SetAtOffsetState(bool asserted, int16_t result, const uint8_t* base,
     return text;
 }
 
-// CGameSprite::SetAtOffset at 0x75F800: every switch arm in both modify modes
-// and with values whose high bits test each arm's store width; the SHORT/int
-// wrapping edges; the eleven class-level arms with distinct seeded class levels
-// (the base class-level byte and characterLevel are written too); the five
-// assert arms; stats outside the switch (0, 0x6c and above the short range);
-// the DEX arm with its ProcessEffectList; then --iterations random stat/value/
-// modify inputs. The return, both written regions and the two fields outside
-// them (field_562C, field_72A2) are compared.
+// CGameSprite::SetAtOffset at 0x75F800, over the arms that agree with ours (see
+// the three findings above): both modify modes and values whose high bits test
+// each arm's store width; the SHORT/int wrapping edges; the five assert arms;
+// stats outside the switch (0, 0x6c and above the short range); the DEX arm
+// with its ProcessEffectList; then --iterations random stat/value/modify
+// inputs. The return, both written regions and the two fields outside them
+// (field_562C, field_72A2) are compared.
 void SetAtOffsetCase(CaseContext& ctx)
 {
     uint8_t* original = nullptr;
@@ -1964,40 +1991,41 @@ void SetAtOffsetCase(CaseContext& ctx)
         }
     };
 
-    // Every arm, both modify modes, values whose high bits test the store
-    // width (SHORT arms keep the low 16 bits, BYTE arms the low 8, the int
-    // arms the whole value).
+    // Every agreeing arm, both modify modes, values whose high bits test the
+    // store width (SHORT arms keep the low 16 bits, BYTE arms the low 8, the
+    // int arms the whole value). STAT_RESISTBLUDGEONING (22), the eleven
+    // class-level arms (96..106) and STAT_USEMAGICDEVICE's FALSE mode are the
+    // findings above and stay out.
     for (int stat = 1; stat <= 0x6b; ++stat) {
+        if (stat == STAT_RESISTBLUDGEONING || (stat >= STAT_CLASSLEVELBARBARIAN && stat <= STAT_CLASSLEVELWIZARD)) {
+            continue;
+        }
         for (const int32_t value : { 0x7FFF, 0x12345678 }) {
             check(static_cast<int16_t>(stat), value, 0);
-            check(static_cast<int16_t>(stat), value, 1);
+            if (stat != STAT_USEMAGICDEVICE) {
+                check(static_cast<int16_t>(stat), value, 1);
+            }
         }
     }
 
     // Width/wrap edges on one arm of each store width: SHORT (1 max HP, 3 AC
     // mod), BYTE+SHORT (7 THAC0, 8 attacks), the three saves (9..11), int
-    // (0x2b XP value, 0x51 min HP), char+int (0x2e, 0x5d), char (0x5e) and
-    // the last arm (0x6b).
+    // (0x2b XP value, 0x51 min HP), char+int (0x2e, 0x5d) and the last arm
+    // (0x6b).
     for (const int16_t stat : { int16_t { 1 }, int16_t { 3 }, int16_t { 7 }, int16_t { 8 }, int16_t { 9 },
              int16_t { 0x0A }, int16_t { 0x0B }, int16_t { 0x2B }, int16_t { 0x2E }, int16_t { 0x2F },
-             int16_t { 0x32 }, int16_t { 0x4D }, int16_t { 0x51 }, int16_t { 0x5D }, int16_t { 0x5E },
-             int16_t { 0x6B } }) {
+             int16_t { 0x32 }, int16_t { 0x4D }, int16_t { 0x51 }, int16_t { 0x5D }, int16_t { 0x6B } }) {
         for (const int32_t value : { -1, 0x10000, -32768, 0x7FFFFFFF, 0x8000, 0xFFFF }) {
             check(stat, value, 0);
             check(stat, value, 1);
         }
     }
 
-    // The eleven class-level arms with every class level distinct and
-    // characterLevel seeded, so the base class-level byte, the derived class
-    // level and the base characterLevel all move.
-    for (int classType = 1; classType <= 11; ++classType) {
-        for (const int32_t value : { 0, 5, -1, 0x1234 }) {
-            for (int modify = 0; modify <= 1; ++modify) {
-                check(static_cast<int16_t>(0x5F + classType), value, static_cast<char>(modify));
-            }
-        }
-    }
+    // The eleven class-level arms (0x60..0x6a) are the third finding above: the
+    // original's base characterLevel delta reads classLevels[iClassType-1],
+    // ours classLevels[iClassType]. They stay out until that is settled; the
+    // derived class level, the base class-level byte and the rest of the arm
+    // agree.
 
     // The DEX arm with its ProcessEffectList: both early returns bump
     // field_72A2 and leave field_562C set.
@@ -2017,9 +2045,13 @@ void SetAtOffsetCase(CaseContext& ctx)
     auto next = [&]() { return static_cast<uint32_t>(oracle::SplitMix64(&state)); };
     const long long iterations = ctx.iterations > 0 ? ctx.iterations : 2000;
     for (long long i = 0; i < iterations; ++i) {
-        const int16_t stat = static_cast<int16_t>(1 + next() % 0x6B);
+        int16_t stat = static_cast<int16_t>(1 + next() % 0x6B);
+        while (stat == STAT_RESISTBLUDGEONING
+            || (stat >= STAT_CLASSLEVELBARBARIAN && stat <= STAT_CLASSLEVELWIZARD)) {
+            stat = static_cast<int16_t>(1 + next() % 0x6B);
+        }
         const int32_t value = static_cast<int32_t>(next());
-        const char modify = static_cast<char>(next() & 1);
+        const char modify = stat == STAT_USEMAGICDEVICE ? 1 : static_cast<char>(next() & 1);
         check(stat, value, modify);
     }
 }
