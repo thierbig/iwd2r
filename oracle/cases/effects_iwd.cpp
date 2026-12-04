@@ -2008,32 +2008,30 @@ void Opcode261(CaseContext& ctx)
 void Hopelessness(CaseContext& ctx)
 {
     constexpr uint32_t kAddress = 0x567450;
-    auto run = [&](const std::string& name, int32_t amount, uint32_t generalState, uint32_t spellStateBits,
-                   uint8_t field9D15, const std::vector<uint32_t>& spellStateSeeds) {
+    auto run = [&](const std::string& name, uint32_t generalState, uint32_t spellStateBits,
+                   uint8_t field9D15, int calls) {
         SpriteSeed target;
         target.stats.generalState = generalState;
         target.stats.spellStates[0] = spellStateBits;
         target.field9D15 = field9D15;
         std::vector<EffectSetup> effects;
-        for (uint32_t seedBits : spellStateSeeds) {
+        for (int i = 0; i < calls; ++i) {
             EffectSetup setup;
             setup.effectID = 0;
-            setup.effectAmount = amount;
             setup.dwFlags = 0;
             setup.secondaryType = 0;
             setup.done = 1; // the row clears it on the write arm
             setup.applyAddress = kAddress;
             effects.push_back(setup);
-            (void)seedBits;
         }
         CheckEffectRow<IcewindCGameEffectHopelessness>(ctx, name, target, effects, true, 0, nullptr);
     };
     // The spell state the row sets is bit 0 (SPLSTATE_HOPELESSNESS).
-    run("clear state", 0, 0, 0, 0, { 0 });
-    run("state already set", 0, 0, 1u, 0, { 0 });
-    run("general state seeded, clear", 0, 0xDEADBEEFu, 0, 0, { 0 });
-    run("field_9D15 already 1", 0, 0, 0, 1, { 0 });
-    run("twice", 0, 0, 0, 0, { 0, 0 });
+    run("clear state", 0, 0, 0, 1);
+    run("state already set", 0, 1u, 0, 1);
+    run("general state seeded, clear", 0xDEADBEEFu, 0, 0, 1);
+    run("field_9D15 already 1", 0, 0, 1, 1);
+    run("twice", 0, 0, 0, 2);
 
     const long long iterations = ctx.iterations > 80 ? 80 : ctx.iterations;
     uint64_t state = ctx.seed ^ 0x567450ull;
@@ -3308,8 +3306,7 @@ void Restoration(CaseContext& ctx)
         OurChitinReset reset;
         SpriteSeed target = seed;
         target.stats.generalState = generalState;
-        OurEngine oursEngine = MakeOurEngine(0);
-        (void)oursEngine;
+        MakeOurEngine(0);
         CGameSprite* oursSprite = MakeOurSprite(target);
         for (const TimedEffectSeed& timed : effects) {
             oursSprite->m_timedEffectList.AddTail(
