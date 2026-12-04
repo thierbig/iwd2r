@@ -95,14 +95,11 @@ constexpr size_t kEffectField118Offset = 0x118;
 // CGameSprite offsets in the exe.
 constexpr size_t kSpriteAITypeOffset = 0x20;
 constexpr size_t kSpriteIdOffset = 0x5C;
-constexpr size_t kSpriteBaseStatsOffset = 0x5A4;
 constexpr size_t kSpriteBaseFlagsOffset = 0x5AC;
 constexpr size_t kSpriteBaseGeneralStateOffset = 0x5BC;
 constexpr size_t kSpriteBaseHitPointsOffset = 0x5C0;
-constexpr size_t kSpriteDerivedStatsOffset = 0x920;
 constexpr size_t kSpriteDerivedGeneralStateOffset = 0x920;
 constexpr size_t kSpriteDerivedMaxHitPointsOffset = 0x924;
-constexpr size_t kSpriteTempStatsOffset = 0x1778;
 constexpr size_t kSpriteTempGeneralStateOffset = 0x1778;
 constexpr size_t kSpriteTempMaxHitPointsOffset = 0x177C;
 constexpr size_t kSpriteTempLuckOffset = 0x17B4;
