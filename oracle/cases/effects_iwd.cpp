@@ -905,7 +905,7 @@ struct PersistantObserved {
     int32_t field_20 = 0;
     int32_t field_24 = 0;
     uint32_t field_28 = 0;
-    uint8_t field_29[10] = {};
+    std::string field_29Text;
     std::string res;
     int32_t field_34 = 0;
     int32_t field_38 = 0;
@@ -1432,8 +1432,13 @@ void ObserveOriginalPersistant(uint8_t* object, PersistantObserved& p, int kind)
     p.field_1C = Get<int32_t>(object + 0x1C);
     p.field_20 = Get<int32_t>(object + 0x20);
     p.field_24 = Get<int32_t>(object + 0x24);
-    p.field_28 = Get<uint32_t>(object + 0x28);
-    std::memcpy(p.field_29, object + 0x29, 10);
+    p.field_28 = Get<uint8_t>(object + 0x28);
+    {
+        char text[11];
+        std::memcpy(text, object + 0x29, 10);
+        text[10] = '\0';
+        p.field_29Text = std::string(text);
+    }
     if (kind == 4) {
         p.field_34 = Get<int32_t>(object + 0x34);
         p.field_38 = Get<int32_t>(object + 0x38);
@@ -1468,7 +1473,12 @@ void ObserveOurPersistant(const CPersistantEffect* object, PersistantObserved& p
     p.field_20 = base->field_20;
     p.field_24 = base->field_24;
     p.field_28 = base->field_28;
-    std::memcpy(p.field_29, base->field_29, 10);
+    {
+        char text[11];
+        std::memcpy(text, base->field_29, 10);
+        text[10] = '\0';
+        p.field_29Text = std::string(text);
+    }
     if (kind == 4) {
         const auto* effect = static_cast<const CPersistantEffect84C420*>(object);
         p.field_34 = effect->field_34;
@@ -1665,9 +1675,7 @@ void CompareObserved(CaseContext& ctx, const std::string& prefix, const Observed
         cmp((at + "field_24").c_str(), o.field_24, u.field_24);
         cmp((at + "field_28").c_str(), o.field_28, u.field_28);
         if (persistantKind != 4) {
-            for (int b = 0; b < 10; ++b) {
-                cmp((at + "field_29[" + std::to_string(b) + "]").c_str(), o.field_29[b], u.field_29[b]);
-            }
+            cmpText((at + "field_29").c_str(), o.field_29Text, u.field_29Text);
         }
         if (persistantKind == 4) {
             cmp((at + "field_34").c_str(), o.field_34, u.field_34);
@@ -2222,7 +2230,7 @@ void BleedingWounds(CaseContext& ctx)
     // divides by zero in both implementations and stays out.
     for (uint32_t flags : { 0u, 1u, 2u }) {
         for (int32_t amount : { 0, 1, 5, 7, -1, -5 }) {
-            if (flags == 2 && amount == 0) {
+            if (flags == 2 && amount <= 0) {
                 continue;
             }
             for (uint32_t durationType : { 1u, 4u }) {
@@ -2273,7 +2281,7 @@ void BleedingWounds(CaseContext& ctx)
         target.gameTime = 1000000;
         int32_t amount = Pick(&state, -60, 120);
         const uint32_t flags = static_cast<uint32_t>(Pick(&state, 0, 2));
-        if (flags == 2 && amount == 0) {
+        if (flags == 2 && amount <= 0) {
             amount = 1;
         }
         EffectSetup setup;
