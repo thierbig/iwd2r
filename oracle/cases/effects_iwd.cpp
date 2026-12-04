@@ -2424,6 +2424,8 @@ void PersistantEffect(CaseContext& ctx)
         setup.duration = 600;
         setup.sourceID = 77;
         run("two entries", setup, 2);
+        setup.secondaryType = 1; // stamps m_special with the world clock
+        run("secondary type stamps the special", setup, 1);
     }
 
     const long long iterations = ctx.iterations > 80 ? 80 : ctx.iterations;
