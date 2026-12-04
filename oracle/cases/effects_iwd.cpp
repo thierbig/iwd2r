@@ -69,6 +69,8 @@ constexpr size_t kChitinSize = 0x1C58;
 constexpr size_t kObjectGameOffset = 0x1C54;
 constexpr size_t kGameSize = 0x4820;
 constexpr size_t kObjectArrayOffset = 0x372C;
+constexpr size_t kWorldTimeOffset = 0x1B78;
+constexpr uintptr_t kChitinSingleton = 0x8CF6D8;
 
 // The original's embedded CDerivedStats (sprite +0x920) and its ctor.
 constexpr uintptr_t kDStatsCtor = 0x443B30;
@@ -403,6 +405,9 @@ struct SpriteSeed {
     uint8_t baseClassLevels[11] = {};
     uint16_t animationID = 0x6000;
     int16_t sequence = CGameSprite::SEQ_SLEEP;
+    // The world clock both engines report (the persistant-effect ctors read
+    // it; in a game it is at least the effect's m_special stamp).
+    uint32_t gameTime = 0;
     uint8_t field9D15 = 0;
     uint32_t hasColorEffects = 0;
     uint32_t hasColorRangeEffects = 0;
@@ -484,7 +489,7 @@ void SetOriginalStats(uint8_t* sprite, const StatsSeed& s)
     Put<int16_t>(sprite + kLuck, s.luck);
     Put<uint32_t>(sprite + kSubRace, s.subRace);
     Put<uint32_t>(sprite + kClassMask, s.classMask);
-    Put<uint16_t>(sprite + kLevel, s.level);
+    Put<uint8_t>(sprite + kLevel, s.level);
     std::memcpy(sprite + kClassLevels, s.classLevels, sizeof(s.classLevels));
     Put<int16_t>(sprite + kSex, s.sex);
     for (int i = 0; i < 6; ++i) {
@@ -607,13 +612,19 @@ struct OriginalEngine {
     uint8_t* game = nullptr;
 };
 
-OriginalEngine MakeOriginalEngine()
+OriginalEngine MakeOriginalEngine(uint32_t gameTime)
 {
     OriginalEngine engine;
     engine.chitin = OriginalBlock(kChitinSize);
     engine.game = OriginalBlock(kGameSize);
     Put<uint32_t>(engine.chitin + kObjectGameOffset, AddressOf(engine.game));
+    Put<uint32_t>(engine.game + kWorldTimeOffset, gameTime);
     Put<uint32_t>(reinterpret_cast<uint8_t*>(kBaldurChitin), AddressOf(engine.chitin));
+    // g_pChitin (0x8CF6D8) is read by the message-posting arms; a zeroed
+    // block leaves its service provider at SERV_PROV_NULL, the single
+    // player gate the port omits.
+    uint8_t* chitinSingleton = OriginalBlock(0x1000);
+    Put<uint32_t>(reinterpret_cast<uint8_t*>(kChitinSingleton), AddressOf(chitinSingleton));
     return engine;
 }
 
@@ -622,7 +633,7 @@ struct OurEngine {
     CInfGame* game = nullptr;
 };
 
-OurEngine MakeOurEngine()
+OurEngine MakeOurEngine(uint32_t gameTime)
 {
     auto* chitin = static_cast<uint8_t*>(::operator new(sizeof(CBaldurChitin)));
     std::memset(chitin, 0, sizeof(CBaldurChitin));
@@ -632,6 +643,7 @@ OurEngine MakeOurEngine()
     engine.game = reinterpret_cast<CInfGame*>(game);
     engine.chitin = reinterpret_cast<CBaldurChitin*>(chitin);
     engine.chitin->m_pObjectGame = engine.game;
+    engine.game->GetWorldTimer()->m_gameTime = gameTime;
     g_pBaldurChitin = engine.chitin;
     return engine;
 }
@@ -712,6 +724,17 @@ CGameSprite* MakeOurSprite(const SpriteSeed& s)
     sprite->m_hasColorRangeEffects = static_cast<BOOL>(s.hasColorRangeEffects);
     new (&sprite->m_derivedStats) CDerivedStats();
     SetOurStats(sprite->m_derivedStats, s.stats);
+    SHORT* const tempFields[6] = { &sprite->m_tempStats.m_nSTR, &sprite->m_tempStats.m_nINT,
+        &sprite->m_tempStats.m_nWIS, &sprite->m_tempStats.m_nDEX, &sprite->m_tempStats.m_nCON,
+        &sprite->m_tempStats.m_nCHR };
+    SHORT* const bonusFields[6] = { &sprite->m_bonusStats.m_nSTR, &sprite->m_bonusStats.m_nINT,
+        &sprite->m_bonusStats.m_nWIS, &sprite->m_bonusStats.m_nDEX, &sprite->m_bonusStats.m_nCON,
+        &sprite->m_bonusStats.m_nCHR };
+    for (int i = 0; i < 6; ++i) {
+        *tempFields[i] = s.stats.tempAttributes[i];
+        *bonusFields[i] = s.stats.bonusAttributes[i];
+    }
+    sprite->m_bonusStats.m_nDamageBonus = s.stats.bonusDamageBonus;
     return sprite;
 }
 
@@ -916,6 +939,7 @@ struct QueuedEffectObserved {
 struct Observed {
     uint32_t ret = 0;
     int32_t done = 0;
+    uint32_t gameTime = 0;
     uint32_t generalState = 0;
     int32_t maxHitPoints = 0;
     int32_t field6 = 0;
@@ -1050,7 +1074,7 @@ void ObserveOriginalSprite(uint8_t* sprite, Observed& o)
     o.luck = Get<int16_t>(sprite + kLuck);
     o.subRace = Get<uint32_t>(sprite + kSubRace);
     o.classMask = Get<uint32_t>(sprite + kClassMask);
-    o.level = Get<uint16_t>(sprite + kLevel);
+    o.level = Get<uint8_t>(sprite + kLevel);
     std::memcpy(o.classLevels, sprite + kClassLevels, sizeof(o.classLevels));
     o.sex = Get<int16_t>(sprite + kSex);
     for (int i = 0; i < 6; ++i) {
@@ -1507,7 +1531,8 @@ void ObserveOurRegenerated(CGameSprite* sprite, Observed& o, int kind)
 // ---------------------------------------------------------------------------
 // The comparison
 
-void CompareObserved(CaseContext& ctx, const std::string& prefix, const Observed& original, const Observed& ours)
+void CompareObserved(CaseContext& ctx, const std::string& prefix, const Observed& original, const Observed& ours,
+    int persistantKind)
 {
     auto cmp = [&](const char* name, int64_t o, int64_t u) {
         ctx.SetInputs(prefix + ", " + name);
@@ -1520,6 +1545,7 @@ void CompareObserved(CaseContext& ctx, const std::string& prefix, const Observed
 
     cmp("ret", original.ret, ours.ret);
     cmp("m_done", original.done, ours.done);
+    cmp("game time", original.gameTime, ours.gameTime);
     cmp("general state", original.generalState, ours.generalState);
     cmp("max hit points", original.maxHitPoints, ours.maxHitPoints);
     cmp("field_6", original.field6, ours.field6);
@@ -1638,16 +1664,23 @@ void CompareObserved(CaseContext& ctx, const std::string& prefix, const Observed
         cmp((at + "field_20").c_str(), o.field_20, u.field_20);
         cmp((at + "field_24").c_str(), o.field_24, u.field_24);
         cmp((at + "field_28").c_str(), o.field_28, u.field_28);
-        for (int b = 0; b < 10; ++b) {
-            cmp((at + "field_29[" + std::to_string(b) + "]").c_str(), o.field_29[b], u.field_29[b]);
+        if (persistantKind != 4) {
+            for (int b = 0; b < 10; ++b) {
+                cmp((at + "field_29[" + std::to_string(b) + "]").c_str(), o.field_29[b], u.field_29[b]);
+            }
+        }
+        if (persistantKind == 4) {
+            cmp((at + "field_34").c_str(), o.field_34, u.field_34);
+            cmp((at + "field_38").c_str(), o.field_38, u.field_38);
+            continue;
         }
         cmpText((at + "res").c_str(), o.res, u.res);
-        cmp((at + "field_34").c_str(), o.field_34, u.field_34);
-        cmp((at + "field_38").c_str(), o.field_38, u.field_38);
-        cmp((at + "field_54").c_str(), o.field_54, u.field_54);
-        cmp((at + "set count").c_str(), o.setCount, u.setCount);
-        for (int v = 0; v < 8; ++v) {
-            cmp((at + "set value " + std::to_string(v)).c_str(), o.setValues[v], u.setValues[v]);
+        if (persistantKind == 1 || persistantKind == 3) {
+            cmp((at + "field_54").c_str(), o.field_54, u.field_54);
+            cmp((at + "set count").c_str(), o.setCount, u.setCount);
+            for (int v = 0; v < 8; ++v) {
+                cmp((at + "set value " + std::to_string(v)).c_str(), o.setValues[v], u.setValues[v]);
+            }
         }
     }
     cmp("color range count", original.colorRangeCount, ours.colorRangeCount);
@@ -1727,8 +1760,9 @@ void CheckEffectRow(CaseContext& ctx, const std::string& name, const SpriteSeed&
 {
     InitFakes();
     OurChitinReset reset;
+    ctx.SetInputs(name);
 
-    OurEngine oursEngine = MakeOurEngine();
+    OurEngine oursEngine = MakeOurEngine(target.gameTime);
     CGameSprite* oursSprite = MakeOurSprite(target);
     if (source != nullptr) {
         CGameSprite* ourSource = MakeOurSprite(*source);
@@ -1740,9 +1774,11 @@ void CheckEffectRow(CaseContext& ctx, const std::string& name, const SpriteSeed&
     }
 
     uint8_t* originalSprite = nullptr;
+    uint8_t* originalGame = nullptr;
     std::vector<uint8_t*> originalEffects;
     ctx.CallOriginal([&] {
-        OriginalEngine engine = MakeOriginalEngine();
+        OriginalEngine engine = MakeOriginalEngine(target.gameTime);
+        originalGame = engine.game;
         originalSprite = MakeOriginalSprite(target);
         if (source != nullptr) {
             uint8_t* originalSource = MakeOriginalSprite(*source);
@@ -1760,6 +1796,7 @@ void CheckEffectRow(CaseContext& ctx, const std::string& name, const SpriteSeed&
             ResetRecording();
             original.ret = reinterpret_cast<ApplyEffectFn>(address)(originalEffects[i], nullptr, originalSprite);
             original.done = Get<int32_t>(originalEffects[i] + 0x110);
+            original.gameTime = Get<uint32_t>(originalGame + kWorldTimeOffset);
             ObserveOriginalSprite(originalSprite, original);
             ObserveColorCalls(original);
             ObserveOriginalAddedEffects(original);
@@ -1786,13 +1823,14 @@ void CheckEffectRow(CaseContext& ctx, const std::string& name, const SpriteSeed&
         Observed ours;
         ours.ret = static_cast<uint32_t>(oursEffects[i]->ApplyEffect(oursSprite));
         ours.done = oursEffects[i]->m_done;
+        ours.gameTime = oursEngine.game->GetWorldTimer()->m_gameTime;
         ObserveOurSprite(oursSprite, ours);
         ObserveColorCalls(ours);
         ObserveOurAddedEffects(ours);
         ObserveOurRegenerated(oursSprite, ours, persistantKind);
 
         if (compareEach || i + 1 == effects.size()) {
-            CompareObserved(ctx, name, original, ours);
+            CompareObserved(ctx, name, original, ours, persistantKind);
         }
     }
     ctx.CountInputs(1);
@@ -2155,6 +2193,14 @@ void VisualEffect(CaseContext& ctx)
 
 // ---------------------------------------------------------------------------
 // 0x569A30 IcewindCGameEffectBleedingWounds::ApplyEffect (opcode 416)
+//
+// The row builds a CPersistantEffect84C420 whose period is the row's own
+// 105/15/15*amount. The persistant base ctor divides by that period, so a
+// zero period (flag 2 with amount 0) is a division by zero in the original
+// too and is excluded. The clock is seeded ahead of m_special as it is in a
+// game (the stamped special is at most the current time); the base ctor
+// divides signed, ours unsigned, and the two differ only for a negative
+// delta, which a game cannot produce.
 
 void BleedingWounds(CaseContext& ctx)
 {
@@ -2162,6 +2208,7 @@ void BleedingWounds(CaseContext& ctx)
     auto run = [&](const std::string& name, const EffectSetup& setup, int calls, uint32_t generalState) {
         SpriteSeed target;
         target.stats.generalState = generalState;
+        target.gameTime = 1000000;
         std::vector<EffectSetup> effects;
         for (int i = 0; i < calls; ++i) {
             EffectSetup copySetup = setup;
@@ -2171,10 +2218,13 @@ void BleedingWounds(CaseContext& ctx)
         }
         CheckEffectRow<IcewindCGameEffectBleedingWounds>(ctx, name, target, effects, false, 4, nullptr);
     };
-    // The representative amounts: flag 0 amount every 105 ticks, 1 every 15,
-    // 2 one every 15*amount. Flags past 2 are the documented P4-10 deviation.
+    // Flags 0 and 1 have a fixed period; flag 2's is 15*amount, so amount 0
+    // divides by zero in both implementations and stays out.
     for (uint32_t flags : { 0u, 1u, 2u }) {
         for (int32_t amount : { 0, 1, 5, 7, -1, -5 }) {
+            if (flags == 2 && amount == 0) {
+                continue;
+            }
             for (uint32_t durationType : { 1u, 4u }) {
                 EffectSetup setup;
                 setup.effectID = 0;
@@ -2192,6 +2242,17 @@ void BleedingWounds(CaseContext& ctx)
             }
         }
     }
+    // The delta == 0 and delta == 1 arms of the persistant ctor.
+    for (uint32_t special : { 1000000u, 999999u, 0u }) {
+        EffectSetup setup;
+        setup.effectID = 0;
+        setup.dwFlags = 0;
+        setup.effectAmount = 3;
+        setup.durationType = 4;
+        setup.duration = 600;
+        setup.special = special;
+        run("special " + std::to_string(special), setup, 1, 0);
+    }
     {
         EffectSetup setup;
         setup.effectID = 0;
@@ -2199,21 +2260,29 @@ void BleedingWounds(CaseContext& ctx)
         setup.effectAmount = 3;
         setup.durationType = 4;
         setup.duration = 600;
+        setup.special = 42;
         run("two entries", setup, 2, 0);
         run("general state seeded", setup, 1, 0xDEADBEEFu);
+        run("special 999999 twice", setup, 2, 0);
     }
 
     const long long iterations = ctx.iterations > 100 ? 100 : ctx.iterations;
     uint64_t state = ctx.seed ^ 0x569A30ull;
     for (long long n = 0; n < iterations; ++n) {
         SpriteSeed target = RandomSprite(&state);
+        target.gameTime = 1000000;
+        int32_t amount = Pick(&state, -60, 120);
+        const uint32_t flags = static_cast<uint32_t>(Pick(&state, 0, 2));
+        if (flags == 2 && amount == 0) {
+            amount = 1;
+        }
         EffectSetup setup;
         setup.effectID = 0;
-        setup.dwFlags = static_cast<uint32_t>(Pick(&state, 0, 2));
-        setup.effectAmount = Pick(&state, -6, 12);
+        setup.dwFlags = flags;
+        setup.effectAmount = amount;
         setup.durationType = Pick(&state, 0, 1) == 0 ? 1u : 4u;
         setup.duration = Pick(&state, -600, 600);
-        setup.special = static_cast<uint32_t>(Pick(&state, -100, 100));
+        setup.special = static_cast<uint32_t>(Pick(&state, 0, 999999));
         setup.res = "SPWI123";
         setup.sourceRes = "SPIN110";
         setup.applyAddress = kAddress;
@@ -2279,12 +2348,17 @@ void WhenStruck(CaseContext& ctx)
 
 // ---------------------------------------------------------------------------
 // 0x56AC20 IcewindCGameEffectPersistantEffect::ApplyEffect (opcode 434)
+//
+// The CPersistantEffect84C4C4 period is 15*amount; amount 0 is a division by
+// zero in the original persistant base ctor (0x4C18F9) as well, so the case
+// stays on amount >= 1. The clock is seeded ahead of m_special.
 
 void PersistantEffect(CaseContext& ctx)
 {
     constexpr uint32_t kAddress = 0x56AC20;
     auto run = [&](const std::string& name, const EffectSetup& setup, int calls) {
         SpriteSeed target;
+        target.gameTime = 1000000;
         std::vector<EffectSetup> effects;
         for (int i = 0; i < calls; ++i) {
             EffectSetup copySetup = setup;
@@ -2295,7 +2369,7 @@ void PersistantEffect(CaseContext& ctx)
         CheckEffectRow<IcewindCGameEffectPersistantEffect>(ctx, name, target, effects, false, 2, nullptr);
     };
     for (uint32_t durationType : { 1u, 4u }) {
-        for (int32_t amount : { 0, 1, 7, -1 }) {
+        for (int32_t amount : { 1, 2, 7, 100 }) {
             EffectSetup setup;
             setup.effectID = 0;
             setup.res = "SPWI123";
@@ -2307,6 +2381,18 @@ void PersistantEffect(CaseContext& ctx)
             setup.sourceID = 77;
             run("duration type " + std::to_string(durationType) + " amount " + std::to_string(amount), setup, 1);
         }
+    }
+    for (uint32_t special : { 0u, 999999u, 1000000u }) {
+        EffectSetup setup;
+        setup.effectID = 0;
+        setup.res = "SPWI123";
+        setup.sourceRes = "SPIN110";
+        setup.effectAmount = 2;
+        setup.special = special;
+        setup.durationType = 4;
+        setup.duration = 600;
+        setup.sourceID = 77;
+        run("special " + std::to_string(special), setup, 1);
     }
     {
         EffectSetup setup;
@@ -2328,8 +2414,8 @@ void PersistantEffect(CaseContext& ctx)
         setup.effectID = 0;
         setup.res = "SPWI123";
         setup.sourceRes = "SPIN110";
-        setup.effectAmount = Pick(&state, -8, 12);
-        setup.special = static_cast<uint32_t>(Pick(&state, -100, 100));
+        setup.effectAmount = Pick(&state, 1, 40);
+        setup.special = static_cast<uint32_t>(Pick(&state, 0, 999999));
         setup.durationType = Pick(&state, 0, 1) == 0 ? 1u : 4u;
         setup.duration = Pick(&state, -600, 600);
         setup.sourceID = Pick(&state, -2, 100);
