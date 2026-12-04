@@ -11892,6 +11892,12 @@ BOOL CGameEffectLevel::ApplyEffect(CGameSprite* pSprite)
             return TRUE;
         }
 
+        // NOTE: The mode 1 temporary arm writes the derived stats, not the
+        // bonus stats: the exe computes from m_derivedStats (level +0x966,
+        // class levels +0x967) at 0x4B7833-0x4B7868 and passes
+        // `lea ecx, [edi + 0x920]` (0x4B786A) to CDerivedStats::SetClassLevel.
+        // Only the mode 0 temporary arm (0x4B7908, `[ebx + 0x25D0]`) writes
+        // m_bonusStats.
         nNewLevel = pSprite->m_derivedStats.m_nLevel - pSprite->m_derivedStats.m_nClassLevels[m_special] + nAmount;
         if (nNewLevel > 30) {
             nAmount += 30 - nNewLevel;
@@ -11900,7 +11906,7 @@ BOOL CGameEffectLevel::ApplyEffect(CGameSprite* pSprite)
             nAmount -= nNewLevel;
         }
 
-        pSprite->m_bonusStats.SetClassLevel(m_special, nAmount);
+        pSprite->m_derivedStats.SetClassLevel(m_special, nAmount);
         break;
     case 2:
         if (m_durationType == 1) {
