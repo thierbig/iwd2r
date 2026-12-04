@@ -423,6 +423,19 @@ class Machine:
             uc.mem_write(ecx, struct.pack('<I', val))
             self._rec_write(ecx, 4, val)
             retval = ecx
+        elif action == 'clear_len':
+            # thiscall CString::Empty-shaped primitive: the observable
+            # contract is "nDataLength becomes 0" -- both implementations
+            # keep the length at [m_pchData-8] (CStringData header), and
+            # loop gates like CSpawnFile::ParseData's `cmp dword [ecx-8],0`
+            # read it there for real.  Write that dword through the
+            # object's buffer pointer; the real bodies are not runnable
+            # here (exe COW release path 0x7FCB51, ours free() in
+            # compat/mfc_string.cpp Release for any non-singleton buffer).
+            ptr = struct.unpack('<I', uc.mem_read(uc.reg_read(UC_X86_REG_ECX), 4))[0]
+            uc.mem_write(ptr - 8, struct.pack('<i', 0))
+            self._rec_write(ptr - 8, 4, 0)
+            retval = 0
         elif action == 'write_args':
             # e.g. SetRect(lprc, lprc+1..): store args[1:] as dwords through args[0]
             ptr = stack_args[0]
