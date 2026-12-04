@@ -3906,10 +3906,16 @@ TEST_CASE("ai: ExecuteAction 244 and 245 journal delete and quest done", "[ai][d
 
 // Task 83f's CInfGame::ChangeStoreMarkup (0x5C9C90) session arms, driven
 // through the member with the network flags faked (GetSessionOpen and
-// GetSessionHosting read plain members). The host broadcasts the markups and
-// applies them to its server-side copy; a client that already owns a local
-// copy of the store is the replay gate: it broadcasts a store demand with
-// the markups and invalidates its local copy.
+// GetSessionHosting read plain members). The markup's comm type is
+// BROADCAST_FORCED_OTHERS -- the exe's folded body 0x4536E0 loads
+// 0x848210 = 5 (emu case 0x4536E0) -- so the AddMessage wrapper 0x4F7500
+// (which reads the vtable slot at *0x4) routes it through
+// Broadcast(message, FALSE, TRUE): others only, and with the marshaling
+// omitted (ADR 0002) the single-player provider deletes the message
+// instead of queuing it. Neither arm's queue ever holds a markup; the
+// observable effects are the server store's header (host) and the local
+// copy's invalidation (client). The replay-gate demand is BROADCAST_FORCED
+// (0x43E170, emu case 0x43E170) and does queue to self.
 TEST_CASE("ai: ChangeStoreMarkup host and client arms with a session", "[ai][data]")
 {
     REQUIRE_ENGINE();
@@ -3925,12 +3931,15 @@ TEST_CASE("ai: ChangeStoreMarkup host and client arms with a session", "[ai][dat
     CHECK(pGame->ChangeStoreMarkup(CResRef("53HEGGR"), 150, 250, 10) == 1);
     {
         const std::vector<CMessageStoreMarkup*> markups = Queued<CMessageStoreMarkup>();
-        REQUIRE(markups.size() == 1);
-        CHECK(markups[0]->m_store == CResRef("53HEGGR"));
-        CHECK(markups[0]->m_nBuyMarkUp == 150);
-        CHECK(markups[0]->m_nSellMarkDown == 250);
-        CHECK(markups[0]->m_nAdditionalMarkDown == 10);
-        CHECK(markups[0]->GetMsgSubType() == CBaldurMessage::MSG_SUBTYPE_CMESSAGE_STORE_MARKUP);
+        REQUIRE(markups.empty());
+        // The payload fields are checked on a standalone message: the queued
+        // one is deleted by Broadcast before any test code can look at it.
+        CMessageStoreMarkup markup(CResRef("53HEGGR"), 150, 250, 10, -1, -1);
+        CHECK(markup.m_store == CResRef("53HEGGR"));
+        CHECK(markup.m_nBuyMarkUp == 150);
+        CHECK(markup.m_nSellMarkDown == 250);
+        CHECK(markup.m_nAdditionalMarkDown == 10);
+        CHECK(markup.GetMsgSubType() == CBaldurMessage::MSG_SUBTYPE_CMESSAGE_STORE_MARKUP);
     }
     // The host already owns the store: no store demand is queued.
     CHECK(Queued<CMessageStoreDemand>().empty());
@@ -3966,12 +3975,10 @@ TEST_CASE("ai: ChangeStoreMarkup host and client arms with a session", "[ai][dat
         const std::vector<CMessageStoreDemand*> demands = Queued<CMessageStoreDemand>();
         REQUIRE(demands.size() == 1);
         CHECK(demands[0]->m_store == CResRef("50NYM"));
+        // Same BROADCAST_FORCED_OTHERS deletion as the host arm: the client's
+        // own queue never holds its markup broadcast either.
         const std::vector<CMessageStoreMarkup*> markups = Queued<CMessageStoreMarkup>();
-        REQUIRE(markups.size() == 1);
-        CHECK(markups[0]->m_store == CResRef("50NYM"));
-        CHECK(markups[0]->m_nBuyMarkUp == 111);
-        CHECK(markups[0]->m_nSellMarkDown == 222);
-        CHECK(markups[0]->m_nAdditionalMarkDown == 3);
+        REQUIRE(markups.empty());
     }
     network.m_bConnectionEstablished = bConnectionBefore;
     network.m_bIsHost = bHostBefore;
