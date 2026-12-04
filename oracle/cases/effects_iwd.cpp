@@ -2021,6 +2021,7 @@ void Hopelessness(CaseContext& ctx)
             setup.effectAmount = amount;
             setup.dwFlags = 0;
             setup.secondaryType = 0;
+            setup.done = 1; // the row clears it on the write arm
             setup.applyAddress = kAddress;
             effects.push_back(setup);
             (void)seedBits;
@@ -2069,6 +2070,7 @@ void ArmorOfFaith(CaseContext& ctx)
             EffectSetup setup;
             setup.effectID = 0;
             setup.secondaryType = 0;
+            setup.done = 1; // the row clears it on the write arm
             setup.applyAddress = kAddress;
             effects.push_back(setup);
         }
@@ -2089,6 +2091,7 @@ void ArmorOfFaith(CaseContext& ctx)
             EffectSetup setup;
             setup.effectID = 0;
             setup.secondaryType = 0;
+            setup.done = 1; // the row clears it on the write arm
             setup.applyAddress = kAddress;
             effects.push_back(setup);
         }
@@ -2153,6 +2156,7 @@ void DeathWard(CaseContext& ctx)
             EffectSetup setup;
             setup.effectID = 0;
             setup.secondaryType = 0;
+            setup.done = 1; // the row clears it on the write arm
             setup.applyAddress = kAddress;
             effects.push_back(setup);
         }
@@ -2174,6 +2178,7 @@ void DeathWard(CaseContext& ctx)
             EffectSetup setup;
             setup.effectID = 0;
             setup.secondaryType = 0;
+            setup.done = 1; // the row clears it on the write arm
             setup.applyAddress = kAddress;
             effects.push_back(setup);
         }
@@ -2867,6 +2872,7 @@ void ShroudOfFlame(CaseContext& ctx)
         setup.duration = 600;
         setup.sourceID = 77;
         setup.sourceRes = "SPIN110";
+        setup.done = 1; // the dead / already-set arms set it
         setup.applyAddress = kAddress;
         return setup;
     };
