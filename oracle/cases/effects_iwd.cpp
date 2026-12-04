@@ -43,6 +43,7 @@
 #include "CGameSprite.h"
 #include "CInfGame.h"
 #include "CTimerWorld.h"
+#include "Icewind586B70.h"
 #include "IcewindCGameEffects.h"
 #include "IcewindMisc.h"
 #ifdef _MSC_VER
@@ -138,6 +139,7 @@ constexpr size_t kAppliedColorEffects = 0xEB0;
 // The exotic STL containers: VC6 std::set<int> nodes and the nil sentinels.
 constexpr uintptr_t kNil13F0 = 0x8D13F0; // std::set<int> (natural immunities)
 constexpr uintptr_t kNil13F4 = 0x8D13F4; // std::set<INT> (damage types)
+constexpr uintptr_t kNil48B4 = 0x8D48B4; // std::set<void*> (persistant excluded ids)
 constexpr size_t kSetHead = 0x04;
 constexpr size_t kSetSize = 0x0C;
 constexpr size_t kTreeNodeLeft = 0x00;
@@ -723,6 +725,9 @@ CGameSprite* MakeOurSprite(const SpriteSeed& s)
     sprite->m_hasColorEffects = static_cast<BOOL>(s.hasColorEffects);
     sprite->m_hasColorRangeEffects = static_cast<BOOL>(s.hasColorRangeEffects);
     new (&sprite->m_derivedStats) CDerivedStats();
+    new (&sprite->m_equipedEffectList) CGameEffectList();
+    new (&sprite->m_timedEffectList) CGameEffectList();
+    new (&sprite->m_portraitIcons) CTypedPtrList<CPtrList, int*>();
     SetOurStats(sprite->m_derivedStats, s.stats);
     SHORT* const tempFields[6] = { &sprite->m_tempStats.m_nSTR, &sprite->m_tempStats.m_nINT,
         &sprite->m_tempStats.m_nWIS, &sprite->m_tempStats.m_nDEX, &sprite->m_tempStats.m_nCON,
@@ -1453,7 +1458,7 @@ void ObserveOriginalPersistant(uint8_t* object, PersistantObserved& p, int kind)
             p.field_54 = Get<int32_t>(object + 0x54);
             p.setCount = Get<int32_t>(object + 0x64);
             int32_t values[8] = {};
-            ReadOriginalSet(object + 0x58, kNil13F0, values, p.setCount, 8);
+            ReadOriginalSet(object + 0x58, kNil48B4, values, p.setCount, 8);
             for (int i = 0; i < 8; ++i) {
                 p.setValues[i] = values[i];
             }
@@ -2556,6 +2561,843 @@ void GlobeOfInvulnerability(CaseContext& ctx)
 }
 
 } // namespace
+
+
+namespace {
+
+// ---------------------------------------------------------------------------
+// Hand-built original effects for the removal path: the list's RemoveEffect
+// deletes the effect through its vtable's scalar deleting destructor.
+
+using OriginalDeleteFn = void(__cdecl*)(void*);
+constexpr uintptr_t kOriginalDelete = 0x7FC984;
+
+void* __fastcall DeletingDtorStub(void* self, void*, uint32_t flags)
+{
+    if ((flags & 1) != 0) {
+        reinterpret_cast<OriginalDeleteFn>(kOriginalDelete)(self);
+    }
+    return self;
+}
+
+void* g_removableVtable[0x40];
+
+void InitRemovableVtable()
+{
+    static bool initialized = false;
+    if (initialized) {
+        return;
+    }
+    for (void*& slot : g_removableVtable) {
+        slot = reinterpret_cast<void*>(&NeutralStub);
+    }
+    g_removableVtable[0] = reinterpret_cast<void*>(&DeletingDtorStub);
+    initialized = true;
+}
+
+uint8_t* MakeOriginalPlainEffect(uint32_t effectID, uint32_t dwFlags, int32_t amount)
+{
+    uint8_t* effect = OriginalBlock(kEffectSize);
+    Put<uint32_t>(effect, AddressOf(g_removableVtable));
+    Put<uint32_t>(effect + 0x0C, effectID);
+    Put<int32_t>(effect + 0x18, amount);
+    Put<uint32_t>(effect + 0x1C, dwFlags);
+    return effect;
+}
+
+EffectSetup EffectSetupForRow(uint32_t address)
+{
+    EffectSetup setup;
+    setup.effectID = 0;
+    setup.secondaryType = 0;
+    setup.applyAddress = address;
+    return setup;
+}
+
+// ---------------------------------------------------------------------------
+// 0x564580 IcewindCGameEffectDominate::OnRemove
+//
+// Only the sprite id and the six-entry Icewind586B70 registry are read: ours
+// is the class instance with its std::vector<Entry>; the original gets its
+// ctor (0x586B70) on a block, its static pointer 0x8E6400 pointed at it and
+// the entries written through the VC6 vector's (allocator byte, _First,
+// _Last, _End) header. The entries are 0xA bytes in the exe.
+
+using RegistryCtorFn = void(__fastcall*)(void* self, void* edx);
+constexpr uintptr_t kRegistryCtor = 0x586B70;
+constexpr uintptr_t kRegistryInstance = 0x8E6400;
+constexpr size_t kRegistryEntrySize = 0x0A;
+
+struct RegistrySeed {
+    int32_t field0[6] = {};
+    int32_t field4[6] = {};
+    uint8_t field8[6] = {};
+    int32_t spriteId = 0;
+};
+
+void DominateOnRemove(CaseContext& ctx)
+{
+    InitFakes();
+    OurChitinReset reset;
+
+    auto run = [&](const std::string& name, const RegistrySeed& seed) {
+        ctx.SetInputs(name);
+        SpriteSeed target;
+        target.id = seed.spriteId;
+        CGameSprite* oursSprite = MakeOurSprite(target);
+        auto* oursRegistry = new Icewind586B70();
+        oursRegistry->mEntries.resize(6);
+        for (int i = 0; i < 6; ++i) {
+            oursRegistry->mEntries[i].field_0 = seed.field0[i];
+            oursRegistry->mEntries[i].field_4 = seed.field4[i];
+            oursRegistry->mEntries[i].field_8 = seed.field8[i] != 0;
+        }
+        Icewind586B70::mInstance = oursRegistry;
+        auto* oursEffect = MakeOurEffect<IcewindCGameEffectDominate>(EffectSetupForRow(0x564580));
+
+        uint8_t* originalRegistry = nullptr;
+        ctx.CallOriginal([&] {
+            MakeOriginalEngine(0);
+            uint8_t* originalSprite = OriginalBlock(0x100);
+            Put<int32_t>(originalSprite + kIdOffset, seed.spriteId);
+            originalRegistry = OriginalBlock(0x20);
+            reinterpret_cast<RegistryCtorFn>(kRegistryCtor)(originalRegistry, nullptr);
+            const uint32_t first = Get<uint32_t>(originalRegistry + 4);
+            for (int i = 0; i < 6; ++i) {
+                uint8_t* entry = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(first + i * kRegistryEntrySize));
+                Put<int32_t>(entry, seed.field0[i]);
+                Put<int32_t>(entry + 4, seed.field4[i]);
+                Put<uint8_t>(entry + 8, seed.field8[i]);
+            }
+            Put<uint32_t>(reinterpret_cast<uint8_t*>(kRegistryInstance), AddressOf(originalRegistry));
+            uint8_t* effect = OriginalBlock(kEffectSize);
+            reinterpret_cast<ApplyEffectFn>(0x564580)(effect, nullptr, originalSprite);
+        });
+
+        oursEffect->OnRemove(oursSprite);
+        ctx.CountInputs(1);
+        const uint32_t first = Get<uint32_t>(originalRegistry + 4);
+        const std::string at = name + ", entry ";
+        for (int i = 0; i < 6; ++i) {
+            const uint8_t* entry = reinterpret_cast<const uint8_t*>(
+                static_cast<uintptr_t>(first + i * kRegistryEntrySize));
+            ctx.SetInputs(at + std::to_string(i) + " field_0");
+            oracle::Compare(ctx, Get<int32_t>(entry), oursRegistry->mEntries[i].field_0);
+            ctx.SetInputs(at + std::to_string(i) + " field_4");
+            oracle::Compare(ctx, Get<int32_t>(entry + 4), oursRegistry->mEntries[i].field_4);
+            ctx.SetInputs(at + std::to_string(i) + " field_8");
+            oracle::Compare(ctx, static_cast<int>(Get<uint8_t>(entry + 8)),
+                static_cast<int>(oursRegistry->mEntries[i].field_8));
+        }
+    };
+
+    RegistrySeed clear;
+    clear.spriteId = 10;
+    run("a matching entry at 0", clear);
+
+    RegistrySeed first;
+    first.spriteId = 10;
+    first.field0[0] = 10;
+    first.field4[0] = 20;
+    first.field8[0] = 1;
+    run("a matching entry with fields set", first);
+
+    RegistrySeed others;
+    others.spriteId = 10;
+    others.field0[0] = 10;
+    others.field4[0] = 20;
+    others.field8[0] = 1;
+    others.field0[1] = 11;
+    others.field4[1] = 21;
+    others.field8[1] = 1;
+    others.field0[5] = 10;
+    others.field4[5] = 25;
+    others.field8[5] = 1;
+    run("matching entries 0 and 5", others);
+
+    RegistrySeed all;
+    all.spriteId = 10;
+    for (int i = 0; i < 6; ++i) {
+        all.field0[i] = i + 1;
+        all.field4[i] = 100 + i;
+        all.field8[i] = static_cast<uint8_t>(i % 2);
+    }
+    all.field0[3] = 10;
+    all.field4[3] = 103;
+    all.field8[3] = 1;
+    run("all six populated, one matching", all);
+
+    uint64_t state = ctx.seed ^ 0x564580ull;
+    const long long iterations = ctx.iterations > 80 ? 80 : ctx.iterations;
+    for (long long n = 0; n < iterations; ++n) {
+        RegistrySeed seed;
+        seed.spriteId = Pick(&state, 1, 30);
+        for (int i = 0; i < 6; ++i) {
+            seed.field0[i] = Pick(&state, 0, 30);
+            seed.field4[i] = Pick(&state, 0, 100);
+            seed.field8[i] = static_cast<uint8_t>(Pick(&state, 0, 1));
+        }
+        run("random " + std::to_string(n), seed);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The Copy() rows: 0x564D40 (264), 0x564F80 (449), 0x5651A0 (265)
+//
+// The copy loop dispatches the class Copy() on `this`, so the original's
+// object needs the class vtable (Copy at +4). The source share fails with
+// m_sourceID -1, taking the no-source done path; the projectile arms need a
+// live area and the spell resource.
+
+template <class T>
+void CopyRow(CaseContext& ctx, uint32_t address, uint32_t vtable, bool checksDead)
+{
+    auto run = [&](const std::string& name, const EffectSetup& setup, const SpriteSeed& target) {
+        CheckEffectRow<T>(ctx, name, target, { setup }, false, 0, nullptr);
+    };
+    for (int32_t amount : { 0, 1, 2, 3, 9, -1 }) {
+        for (uint32_t generalState : { 0u, 0x800u, 0xDEADBEEFu }) {
+            if (!checksDead && generalState != 0) {
+                continue;
+            }
+            SpriteSeed target;
+            target.stats.generalState = generalState;
+            EffectSetup setup;
+            setup.effectAmount = amount;
+            setup.duration = 123;
+            setup.durationType = 2;
+            setup.dwFlags = 0x55;
+            setup.casterLevel = 7;
+            setup.res = "SPWI123";
+            setup.sourceRes = "SPIN110";
+            setup.sourceID = -1;
+            setup.vtable = vtable;
+            setup.applyAddress = address;
+            run("amount " + std::to_string(amount) + " general state " + std::to_string(generalState),
+                setup, target);
+        }
+    }
+    uint64_t state = ctx.seed ^ address;
+    const long long iterations = ctx.iterations > 40 ? 40 : ctx.iterations;
+    for (long long n = 0; n < iterations; ++n) {
+        SpriteSeed target = RandomSprite(&state);
+        if (checksDead && Pick(&state, 0, 1) == 0) {
+            target.stats.generalState |= STATE_DEAD;
+        }
+        EffectSetup setup;
+        setup.effectAmount = Pick(&state, 0, 8);
+        setup.duration = Pick(&state, -50, 500);
+        setup.durationType = static_cast<uint32_t>(Pick(&state, 0, 3));
+        setup.dwFlags = static_cast<uint32_t>(Pick(&state, 0, 255));
+        setup.casterLevel = static_cast<uint32_t>(Pick(&state, 0, 40));
+        setup.res = "SPWI123";
+        setup.sourceRes = "SPIN110";
+        setup.sourceID = -1;
+        setup.vtable = vtable;
+        setup.applyAddress = address;
+        run("random " + std::to_string(n), setup, target);
+    }
+}
+
+void StaticCharge(CaseContext& ctx) { CopyRow<IcewindCGameEffectStaticCharge>(ctx, 0x564D40, 0x84B818, true); }
+void CallLightning(CaseContext& ctx) { CopyRow<IcewindCGameEffectCallLightning>(ctx, 0x564F80, 0x84B840, false); }
+void CloakOfFear(CaseContext& ctx) { CopyRow<IcewindCGameEffectCloakOfFear>(ctx, 0x5651A0, 0x84B868, true); }
+
+// ---------------------------------------------------------------------------
+// 0x565CB0 IcewindCGameEffectShroudOfFlame::ApplyEffect (opcode 278)
+
+void ShroudOfFlame(CaseContext& ctx)
+{
+    constexpr uint32_t kAddress = 0x565CB0;
+    auto run = [&](const std::string& name, const SpriteSeed& target, const EffectSetup& setup, int calls) {
+        std::vector<EffectSetup> effects;
+        for (int i = 0; i < calls; ++i) {
+            effects.push_back(setup);
+        }
+        CheckEffectRow<IcewindCGameEffectShroudOfFlame>(ctx, name, target, effects, false, 3, nullptr);
+    };
+    auto base = [&]() {
+        EffectSetup setup;
+        setup.effectID = 0;
+        setup.secondaryType = 0;
+        setup.special = 42;
+        setup.duration = 600;
+        setup.sourceID = 77;
+        setup.sourceRes = "SPIN110";
+        setup.applyAddress = kAddress;
+        return setup;
+    };
+    {
+        SpriteSeed target;
+        target.gameTime = 1000000;
+        run("fresh sprite", target, base(), 1);
+        run("fresh sprite twice", target, base(), 2);
+    }
+    {
+        SpriteSeed target;
+        target.gameTime = 1000000;
+        target.stats.spellStates[SPLSTATE_SHROUD_OF_FLAME / 32] =
+            1u << (SPLSTATE_SHROUD_OF_FLAME % 32);
+        run("spell state already set", target, base(), 1);
+    }
+    {
+        SpriteSeed target;
+        target.gameTime = 1000000;
+        target.stats.generalState = STATE_DEAD;
+        run("dead sprite", target, base(), 1);
+    }
+    {
+        SpriteSeed target;
+        target.gameTime = 1000000;
+        target.stats.generalState = 0xDEADBEEFu;
+        for (uint32_t& bits : target.stats.spellStates) {
+            bits = 0xFFFFFFFFu;
+        }
+        EffectSetup setup = base();
+        setup.special = 0;
+        setup.duration = -600;
+        run("state already set, negative duration", target, setup, 1);
+    }
+    {
+        const long long iterations = ctx.iterations > 60 ? 60 : ctx.iterations;
+        uint64_t state = ctx.seed ^ 0x565CB0ull;
+        for (long long n = 0; n < iterations; ++n) {
+            SpriteSeed target = RandomSprite(&state);
+            target.gameTime = 1000000;
+            EffectSetup setup = base();
+            setup.special = static_cast<uint32_t>(Pick(&state, 0, 999999));
+            setup.duration = Pick(&state, -600, 600);
+            setup.sourceID = Pick(&state, -1, 100);
+            run("random " + std::to_string(n), target, setup, 1);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5663F0 IcewindCGameEffectVitriolicSphere::ApplyEffect (opcode 281)
+
+void VitriolicSphere(CaseContext& ctx)
+{
+    constexpr uint32_t kAddress = 0x5663F0;
+    auto run = [&](const std::string& name, const SpriteSeed& target, const EffectSetup& setup,
+                   const SpriteSeed* source) {
+        CheckEffectRow<IcewindCGameEffectVitriolicSphere>(ctx, name, target, { setup }, false, 0, source);
+    };
+    SpriteSeed source;
+    source.id = kSourceObjectId;
+    source.posX = 111;
+    source.posY = -222;
+    auto base = [&]() {
+        EffectSetup setup;
+        setup.effectID = 0;
+        setup.secondaryType = 0;
+        setup.sourceID = kSourceObjectId;
+        setup.spellLevel = 3;
+        setup.diceSize = 6;
+        setup.savingThrow = 0;
+        setup.vtable = 0x84BAC0;
+        setup.applyAddress = kAddress;
+        return setup;
+    };
+    for (uint32_t numDice : { 0u, 1u, 2u, 3u, 5u, 9u }) {
+        for (uint32_t spellLevel : { 0u, 1u, 9u }) {
+            SpriteSeed target;
+            EffectSetup setup = base();
+            setup.numDice = numDice;
+            setup.spellLevel = spellLevel;
+            run("dice " + std::to_string(numDice) + " level " + std::to_string(spellLevel), target, setup, &source);
+        }
+    }
+    {
+        SpriteSeed target;
+        EffectSetup setup = base();
+        setup.sourceID = -1;
+        run("no source", target, setup, nullptr);
+        SpriteSeed deadTarget;
+        deadTarget.stats.generalState = STATE_DEAD;
+        run("no source dead", deadTarget, setup, nullptr);
+    }
+    {
+        const long long iterations = ctx.iterations > 40 ? 40 : ctx.iterations;
+        uint64_t state = ctx.seed ^ 0x5663F0ull;
+        for (long long n = 0; n < iterations; ++n) {
+            SpriteSeed target = RandomSprite(&state);
+            SpriteSeed randomSource = RandomSprite(&state);
+            randomSource.id = kSourceObjectId;
+            EffectSetup setup = base();
+            setup.numDice = static_cast<uint32_t>(Pick(&state, 0, 12));
+            setup.diceSize = static_cast<uint32_t>(Pick(&state, 1, 12));
+            setup.spellLevel = static_cast<uint32_t>(Pick(&state, 0, 9));
+            run("random " + std::to_string(n), target, setup, &randomSource);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5675E0 IcewindCGameEffectApplyEffectsList::ApplyEffect (opcode 402)
+
+SpriteSeed PredicateProfile(int profile)
+{
+    SpriteSeed sprite;
+    sprite.id = 42;
+    switch (profile) {
+    case 0:
+        break;
+    case 1: // undead
+        sprite.aiGeneral = CAIOBJECTTYPE_G_UNDEAD;
+        sprite.aiRace = CAIOBJECTTYPE_R_GHOUL;
+        sprite.aiAlignment = CAIOBJECTTYPE_NEUTRAL_EVIL;
+        sprite.animationID = 0xE308;
+        sprite.stats.generalState = STATE_DEAD;
+        break;
+    case 2: // humanoid human paladin
+        sprite.aiGeneral = CAIOBJECTTYPE_G_HUMANOID;
+        sprite.aiRace = CAIOBJECTTYPE_R_HUMAN;
+        sprite.aiClassMask = CLASSMASK_PALADIN;
+        sprite.aiAlignment = CAIOBJECTTYPE_LAWFUL_GOOD;
+        sprite.aiGender = CAIOBJECTTYPE_SEX_MALE;
+        sprite.animationID = 0x6100;
+        break;
+    case 3: // animal drow elf
+        sprite.aiGeneral = CAIOBJECTTYPE_G_ANIMAL;
+        sprite.aiRace = CAIOBJECTTYPE_R_ELF;
+        sprite.aiSubRace = CAIOBJECTTYPE_SUBRACE_ELF_DROW;
+        sprite.aiAlignment = CAIOBJECTTYPE_CHAOTIC_NEUTRAL;
+        sprite.animationID = 0x7200;
+        break;
+    case 4: // gray dwarf and the large frame
+        sprite.aiRace = CAIOBJECTTYPE_R_DWARF;
+        sprite.aiSubRace = CAIOBJECTTYPE_SUBRACE_DWARF_GRAY;
+        sprite.aiAlignment = CAIOBJECTTYPE_CHAOTIC_EVIL;
+        sprite.animationID = ANIM_UMBER_HULK;
+        break;
+    case 5: // immune to fire and cold, blind and summoned
+        sprite.stats.resists[0] = 100;
+        sprite.stats.resists[1] = 150;
+        sprite.baseGeneralState = STATE_BLIND | STATE_SUMMONED_CREATURE;
+        sprite.stats.generalState = STATE_BLIND;
+        break;
+    case 6: // deafened and below the hit point amount
+        sprite.stats.spellStates[SPLSTATE_DEAFENED / 32] |= 1u << (SPLSTATE_DEAFENED % 32);
+        sprite.baseHitPoints = 5;
+        sprite.animationID = ANIM_MINOTAUR;
+        break;
+    case 7: // outsider with the elemental race
+        sprite.aiRace = CAIOBJECTTYPE_R_ELEMENTAL;
+        sprite.animationID = ANIM_DJINNI;
+        sprite.aiGeneral = CAIOBJECTTYPE_G_MONSTER;
+        break;
+    case 8: // golem, immune to fire and cold
+        sprite.aiRace = CAIOBJECTTYPE_R_GOLEM;
+        sprite.stats.resists[0] = 100;
+        sprite.stats.resists[1] = 100;
+        sprite.animationID = ANIM_GOLEM_IRON;
+        break;
+    case 9: // goblin humanoid male, large frame
+        sprite.aiRace = CAIOBJECTTYPE_R_GOBLIN;
+        sprite.animationID = ANIM_UMBER_HULK;
+        sprite.aiAlignment = CAIOBJECTTYPE_LAWFUL_GOOD;
+        sprite.aiGeneral = CAIOBJECTTYPE_G_HUMANOID;
+        sprite.aiGender = CAIOBJECTTYPE_SEX_MALE;
+        break;
+    default:
+        break;
+    }
+    return sprite;
+}
+
+void ApplyEffectsList(CaseContext& ctx)
+{
+    constexpr uint32_t kAddress = 0x5675E0;
+    auto run = [&](const std::string& name, const SpriteSeed& target, uint32_t flags, int32_t amount,
+                   int32_t sourceID) {
+        EffectSetup setup;
+        setup.effectID = 0;
+        setup.dwFlags = flags;
+        setup.effectAmount = amount;
+        setup.sourceID = sourceID;
+        setup.secondaryType = 0;
+        setup.applyAddress = kAddress;
+        CheckEffectRow<IcewindCGameEffectApplyEffectsList>(ctx, name, target, { setup }, false, 0, nullptr);
+    };
+    const int32_t amounts[] = { -5, 0, 5, 50, 100 };
+    for (int profile = 0; profile < 10; ++profile) {
+        SpriteSeed target = PredicateProfile(profile);
+        for (uint32_t flags = 0; flags <= 92; ++flags) {
+            const int32_t amount = amounts[flags % 5];
+            const int32_t sourceID = (flags == 43 || flags == 44)
+                ? (flags == 43 ? target.id : target.id + 1)
+                : -1;
+            run("profile " + std::to_string(profile) + " flag " + std::to_string(flags),
+                target, flags, amount, sourceID);
+        }
+        run("profile " + std::to_string(profile) + " flag 43 self", target, 43, 0, target.id);
+        run("profile " + std::to_string(profile) + " flag 44 self", target, 44, 0, target.id);
+        run("profile " + std::to_string(profile) + " flag 43 other", target, 43, 0, target.id + 1);
+        run("profile " + std::to_string(profile) + " flag 44 other", target, 44, 0, target.id + 1);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x568D00 IcewindCGameEffectFireshield::ApplyEffect (opcode 406)
+
+void Fireshield(CaseContext& ctx)
+{
+    constexpr uint32_t kAddress = 0x568D00;
+    auto run = [&](const std::string& name, const SpriteSeed& target, const EffectSetup& setup, int calls) {
+        std::vector<EffectSetup> effects;
+        for (int i = 0; i < calls; ++i) {
+            effects.push_back(setup);
+        }
+        CheckEffectRow<IcewindCGameEffectFireshield>(ctx, name, target, effects, false, 0, nullptr);
+    };
+    auto base = [&]() {
+        EffectSetup setup;
+        setup.effectID = 0;
+        setup.secondaryType = 0;
+        setup.sourceRes = "SPIN110";
+        setup.res = "SPWI302";
+        setup.casterLevel = 7;
+        setup.targetX = 111;
+        setup.targetY = -222;
+        setup.sourceID = 77;
+        setup.done = 1; // the row clears it at the end
+        setup.applyAddress = kAddress;
+        return setup;
+    };
+    for (uint32_t flags : { 0u, 1u, 2u, 3u, 255u }) {
+        SpriteSeed target;
+        EffectSetup setup = base();
+        setup.dwFlags = flags;
+        run("flags " + std::to_string(flags), target, setup, 1);
+    }
+    for (uint32_t flags : { 0u, 1u }) {
+        {
+            SpriteSeed target;
+            target.stats.spellStates[0] = flags == 0
+                ? (1u << SPLSTATE_RED_FIRESHIELD)
+                : (1u << SPLSTATE_BLUE_FIRESHIELD);
+            EffectSetup setup = base();
+            setup.dwFlags = flags;
+            run("flags " + std::to_string(flags) + " state set", target, setup, 1);
+        }
+        {
+            SpriteSeed target;
+            EffectSetup setup = base();
+            setup.dwFlags = flags;
+            run("flags " + std::to_string(flags) + " two entries", target, setup, 2);
+        }
+    }
+    {
+        const long long iterations = ctx.iterations > 60 ? 60 : ctx.iterations;
+        uint64_t state = ctx.seed ^ 0x568D00ull;
+        for (long long n = 0; n < iterations; ++n) {
+            SpriteSeed target = RandomSprite(&state);
+            EffectSetup setup = base();
+            setup.dwFlags = static_cast<uint32_t>(Pick(&state, 0, 3));
+            setup.casterLevel = static_cast<uint32_t>(Pick(&state, 0, 40));
+            setup.targetX = Pick(&state, -1000, 1000);
+            setup.targetY = Pick(&state, -1000, 1000);
+            run("random " + std::to_string(n), target, setup, static_cast<int>(Pick(&state, 1, 2)));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x569470 IcewindCGameEffectAreaOfEffect::ApplyEffect (opcode 417)
+
+void AreaOfEffect(CaseContext& ctx)
+{
+    constexpr uint32_t kAddress = 0x569470;
+    auto run = [&](const std::string& name, const SpriteSeed& target, const EffectSetup& setup, int calls) {
+        std::vector<EffectSetup> effects;
+        for (int i = 0; i < calls; ++i) {
+            effects.push_back(setup);
+        }
+        CheckEffectRow<IcewindCGameEffectAreaOfEffect>(ctx, name, target, effects, false, 1, nullptr);
+    };
+    auto base = [&]() {
+        EffectSetup setup;
+        setup.effectID = 0;
+        setup.res = "SPWI123";
+        setup.sourceRes = "SPIN110";
+        setup.effectAmount = 3;
+        setup.special = 42;
+        setup.sourceID = 77;
+        setup.applyAddress = kAddress;
+        return setup;
+    };
+    for (uint32_t flags : { 0u, 1u, 2u, 3u, 4u, 255u }) {
+        for (uint32_t durationType : { 1u, 4u }) {
+            SpriteSeed target;
+            target.gameTime = 1000000;
+            EffectSetup setup = base();
+            setup.dwFlags = flags;
+            setup.durationType = durationType;
+            setup.duration = 600;
+            setup.secondaryType = 0;
+            run("flags " + std::to_string(flags) + " duration type " + std::to_string(durationType),
+                target, setup, 1);
+        }
+    }
+    {
+        SpriteSeed target;
+        target.gameTime = 1000000;
+        EffectSetup setup = base();
+        setup.dwFlags = 1;
+        setup.durationType = 4;
+        setup.duration = 600;
+        run("flags 1 two entries", target, setup, 2);
+        EffectSetup stamped = setup;
+        stamped.secondaryType = 1;
+        run("flags 1 secondary type stamps the special", target, stamped, 1);
+        SpriteSeed dead;
+        dead.gameTime = 1000000;
+        dead.stats.generalState = STATE_DEAD;
+        run("dead sprite", dead, setup, 1);
+    }
+    {
+        const long long iterations = ctx.iterations > 60 ? 60 : ctx.iterations;
+        uint64_t state = ctx.seed ^ 0x569470ull;
+        for (long long n = 0; n < iterations; ++n) {
+            SpriteSeed target = RandomSprite(&state);
+            target.gameTime = 1000000;
+            EffectSetup setup = base();
+            setup.dwFlags = static_cast<uint32_t>(Pick(&state, 0, 4));
+            setup.durationType = Pick(&state, 0, 1) == 0 ? 1u : 4u;
+            setup.duration = Pick(&state, -600, 600);
+            setup.effectAmount = Pick(&state, -3, 10);
+            setup.special = static_cast<uint32_t>(Pick(&state, 0, 999999));
+            setup.secondaryType = 0;
+            run("random " + std::to_string(n), target, setup, 1);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x56A230 IcewindCGameEffectAegis::ApplyEffect (opcode 426)
+
+void Aegis(CaseContext& ctx)
+{
+    constexpr uint32_t kAddress = 0x56A230;
+    auto run = [&](const std::string& name, const SpriteSeed& target, const EffectSetup& setup, int calls) {
+        std::vector<EffectSetup> effects;
+        for (int i = 0; i < calls; ++i) {
+            effects.push_back(setup);
+        }
+        CheckEffectRow<IcewindCGameEffectAegis>(ctx, name, target, effects, false, 0, nullptr);
+    };
+    auto base = [&]() {
+        EffectSetup setup;
+        setup.effectID = 0;
+        setup.secondaryType = 0;
+        setup.applyAddress = kAddress;
+        return setup;
+    };
+    for (uint32_t stateSet : { 0u, 1u }) {
+        for (uint32_t secondaryType : { 0u, 1u }) {
+            for (int32_t amount : { 0, 3, 8, 12 }) {
+                for (int32_t stoneSkins : { 0, 4, 8, 20 }) {
+                    SpriteSeed target;
+                    target.stats.spellStates[SPLSTATE_AEGIS / 32] = stateSet << (SPLSTATE_AEGIS % 32);
+                    target.stats.stoneSkins = stoneSkins;
+                    EffectSetup setup = base();
+                    setup.secondaryType = secondaryType;
+                    setup.effectAmount = amount;
+                    run("state " + std::to_string(stateSet) + " secondary " + std::to_string(secondaryType)
+                            + " amount " + std::to_string(amount) + " skins " + std::to_string(stoneSkins),
+                        target, setup, 1);
+                }
+            }
+        }
+    }
+    {
+        SpriteSeed target;
+        target.stats.field_8 = 7;
+        EffectSetup setup = base();
+        setup.effectAmount = 2;
+        run("field_8 above the maximum", target, setup, 1);
+        run("two calls", target, setup, 2);
+    }
+    {
+        const long long iterations = ctx.iterations > 60 ? 60 : ctx.iterations;
+        uint64_t state = ctx.seed ^ 0x56A230ull;
+        for (long long n = 0; n < iterations; ++n) {
+            SpriteSeed target = RandomSprite(&state);
+            EffectSetup setup = base();
+            setup.effectAmount = Pick(&state, -5, 20);
+            setup.secondaryType = static_cast<uint32_t>(Pick(&state, 0, 1));
+            run("random " + std::to_string(n), target, setup, static_cast<int>(Pick(&state, 1, 2)));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x56B240 IcewindCGameEffectRestoration::ApplyEffect (opcode 447)
+//
+// The sprite's timed effect list carries hand-built CGameEffects: ours a
+// CGameEffectList built by the engine's own lists, the original's MFC CObList
+// nodes over 0x190-byte original effect blocks with a fake vtable whose slot
+// 0 frees them (the removal path deletes the effect). sub_56B340 reads the
+// effect's opcode/flags/amount and the sprite's temp stats only, and its
+// UTIL_ASSERT arm is unreachable for the inputs chosen.
+
+struct TimedEffectSeed {
+    uint32_t effectID;
+    uint32_t dwFlags;
+    int32_t amount;
+};
+
+void Restoration(CaseContext& ctx)
+{
+    constexpr uint32_t kAddress = 0x56B240;
+    InitFakes();
+    InitRemovableVtable();
+    auto run = [&](const std::string& name, const SpriteSeed& seed,
+                   const std::vector<TimedEffectSeed>& effects, uint32_t generalState) {
+        ctx.SetInputs(name);
+        OurChitinReset reset;
+        SpriteSeed target = seed;
+        target.stats.generalState = generalState;
+        OurEngine oursEngine = MakeOurEngine(0);
+        (void)oursEngine;
+        CGameSprite* oursSprite = MakeOurSprite(target);
+        for (const TimedEffectSeed& timed : effects) {
+            auto* effect = new CGameEffect();
+            effect->m_effectID = timed.effectID;
+            effect->m_dwFlags = timed.dwFlags;
+            effect->m_effectAmount = timed.amount;
+            oursSprite->m_timedEffectList.AddTail(effect);
+        }
+        auto* oursEffect = MakeOurEffect<IcewindCGameEffectRestoration>(EffectSetupForRow(kAddress));
+
+        uint8_t* originalSprite = nullptr;
+        uint8_t* originalThis = nullptr;
+        uint32_t originalRet = 0;
+        ctx.CallOriginal([&] {
+            MakeOriginalEngine(0);
+            originalSprite = MakeOriginalSprite(target);
+            uint8_t* list = originalSprite + kTimedEffectListOffset;
+            uint32_t head = 0;
+            uint32_t tail = 0;
+            for (const TimedEffectSeed& timed : effects) {
+                uint8_t* effect = MakeOriginalPlainEffect(timed.effectID, timed.dwFlags, timed.amount);
+                uint8_t* node = OriginalBlock(0x0C);
+                Put<uint32_t>(node + 0x08, AddressOf(effect));
+                if (head == 0) {
+                    head = AddressOf(node);
+                } else {
+                    Put<uint32_t>(reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(tail)), AddressOf(node));
+                    Put<uint32_t>(node + 0x04, tail);
+                }
+                tail = AddressOf(node);
+            }
+            Put<uint32_t>(list + kObListHead, head);
+            Put<uint32_t>(list + 0x08, tail);
+            Put<int32_t>(list + kObListCount, static_cast<int32_t>(effects.size()));
+            originalThis = MakeOriginalPlainEffect(0, 0, 0);
+            originalRet = reinterpret_cast<ApplyEffectFn>(kAddress)(originalThis, nullptr, originalSprite);
+        });
+
+        const uint32_t oursRet = static_cast<uint32_t>(oursEffect->ApplyEffect(oursSprite));
+        ctx.CountInputs(1);
+        std::vector<int32_t> oursIDs;
+        {
+            POSITION pos = oursSprite->m_timedEffectList.GetHeadPosition();
+            while (pos != nullptr) {
+                oursIDs.push_back(static_cast<int32_t>(oursSprite->m_timedEffectList.GetNext(pos)->m_effectID));
+            }
+        }
+        std::vector<int32_t> originalIDs;
+        {
+            const uint32_t head = Get<uint32_t>(originalSprite + kTimedEffectListOffset + kObListHead);
+            uint32_t node = head;
+            while (node != 0 && originalIDs.size() < 8) {
+                const uint8_t* at = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(node));
+                const uint32_t effect = Get<uint32_t>(at + kObListNodeData);
+                originalIDs.push_back(effect != 0
+                        ? Get<int32_t>(reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(effect)) + 0x0C)
+                        : -1);
+                node = Get<uint32_t>(at);
+            }
+        }
+        ctx.SetInputs(name + ", ret");
+        oracle::Compare(ctx, originalRet, oursRet);
+        ctx.SetInputs(name + ", m_done");
+        oracle::Compare(ctx, Get<int32_t>(originalThis + 0x110), static_cast<int32_t>(oursEffect->m_done));
+        ctx.SetInputs(name + ", timed count");
+        oracle::Compare(ctx, static_cast<int>(originalIDs.size()), static_cast<int>(oursIDs.size()));
+        for (size_t i = 0; i < 8; ++i) {
+            ctx.SetInputs(name + ", timed effect " + std::to_string(i));
+            oracle::Compare(ctx, i < originalIDs.size() ? originalIDs[i] : -1,
+                i < oursIDs.size() ? oursIDs[i] : -1);
+        }
+    };
+
+    // The opcodes sub_56B340 recognizes: STR 44, DEX 15, CON 10, INT 19,
+    // WIS 49, CHR 6; any other id is left on the list. Flags 0 with a
+    // negative amount, flags 0/1 with an amount under the temp stat and
+    // flags 2 with an amount under 100 are removed; the assert arms are
+    // avoided by construction.
+    SpriteSeed seed;
+    seed.stats.tempAttributes[0] = 10; // STR
+    seed.stats.tempAttributes[1] = 12; // INT
+    seed.stats.tempAttributes[2] = 14; // WIS
+    seed.stats.tempAttributes[3] = 16; // DEX
+    seed.stats.tempAttributes[4] = 18; // CON
+    seed.stats.tempAttributes[5] = 20; // CHR
+    run("empty list", seed, {}, 0);
+    run("a non-stat effect", seed, { { 12, 0, 5 } }, 0);
+    run("STR negative amount", seed, { { CGAMEEFFECT_STR, 0, -5 } }, 0);
+    run("STR under the temp stat", seed, { { CGAMEEFFECT_STR, 0, 5 }, { 12, 0, 5 } }, 0);
+    run("DEX under the temp stat", seed, { { CGAMEEFFECT_DEX, 1, 5 } }, 0);
+    run("CON flags 2 under 100", seed, { { CGAMEEFFECT_CON, 2, 50 } }, 0);
+    run("all six stats matched and one left", seed,
+        { { CGAMEEFFECT_STR, 0, -1 }, { CGAMEEFFECT_DEX, 0, 1 }, { CGAMEEFFECT_CON, 0, 1 },
+            { CGAMEEFFECT_INT, 0, 1 }, { CGAMEEFFECT_WIS, 0, 1 }, { CGAMEEFFECT_CHR, 0, 1 },
+            { 12, 0, 0 } },
+        0);
+    run("diseased, empty list", seed, {}, STATE_DISEASED);
+    run("diseased, disease opcode on the list", seed, { { CGAMEEFFECT_DISEASE, 0, 13 }, { 12, 0, 5 } },
+        STATE_DISEASED);
+
+    uint64_t state = ctx.seed ^ 0x56B240ull;
+    const long long iterations = ctx.iterations > 60 ? 60 : ctx.iterations;
+    static const uint32_t statIDs[] = { CGAMEEFFECT_STR, CGAMEEFFECT_DEX, CGAMEEFFECT_CON,
+        CGAMEEFFECT_INT, CGAMEEFFECT_WIS, CGAMEEFFECT_CHR, 12, 0, 3 };
+    for (long long n = 0; n < iterations; ++n) {
+        SpriteSeed randomSeed = RandomSprite(&state);
+        std::vector<TimedEffectSeed> effects;
+        const int count = static_cast<int>(Pick(&state, 0, 4));
+        for (int i = 0; i < count; ++i) {
+            TimedEffectSeed timed;
+            timed.effectID = statIDs[Pick(&state, 0, 8)];
+            timed.dwFlags = static_cast<uint32_t>(Pick(&state, 0, 2));
+            if (timed.dwFlags == 2) {
+                timed.amount = Pick(&state, -5, 99);
+            } else {
+                timed.amount = Pick(&state, -20, 99);
+            }
+            effects.push_back(timed);
+        }
+        const uint32_t generalState = Pick(&state, 0, 1) == 0 ? 0u : STATE_DISEASED;
+        run("random " + std::to_string(n), randomSeed, effects, generalState);
+    }
+}
+
+} // namespace
+
+ORACLE_CASE("effects_iwd/dominate_on_remove", DominateOnRemove);
+ORACLE_CASE("effects_iwd/opcode_264", StaticCharge);
+ORACLE_CASE("effects_iwd/opcode_449", CallLightning);
+ORACLE_CASE("effects_iwd/opcode_265", CloakOfFear);
+ORACLE_CASE("effects_iwd/shroud_of_flame", ShroudOfFlame);
+ORACLE_CASE("effects_iwd/opcode_281", VitriolicSphere);
+ORACLE_CASE("effects_iwd/opcode_402", ApplyEffectsList);
+ORACLE_CASE("effects_iwd/fireshield", Fireshield);
+ORACLE_CASE("effects_iwd/opcode_417", AreaOfEffect);
+ORACLE_CASE("effects_iwd/aegis", Aegis);
+ORACLE_CASE("effects_iwd/restoration", Restoration);
 
 ORACLE_CASE("effects_iwd/opcode_261", Opcode261);
 ORACLE_CASE("effects_iwd/hopelessness", Hopelessness);
