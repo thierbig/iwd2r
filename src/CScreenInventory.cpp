@@ -5895,7 +5895,13 @@ void CUIControlButtonInventorySlot::OnLButtonUp(CPoint pt)
         } else {
             INT nSlot = pInventory->GetSlotByPosition(pt);
             if (nSlot == -1) {
-                INT nPortrait = pInventory->GetPortraitByPosition(m_pPanel->m_ptOrigin + pt);
+                // The exe builds the portrait point in its only coordinate
+                // locals (0x62d945 `add ebp,ecx`, 0x62d94d
+                // `mov [esp+0x1c],edx`) and never restores them, so the tail
+                // at 0x62d9dd forwards the offset point to the base handler
+                // on both portrait paths.
+                pt = m_pPanel->m_ptOrigin + pt;
+                INT nPortrait = pInventory->GetPortraitByPosition(pt);
                 if (nPortrait != -1) {
                     pInventory->BeginSwap();
                     pInventory->SwapWithPortrait(nPortrait, TRUE);
