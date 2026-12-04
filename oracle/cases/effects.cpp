@@ -692,6 +692,4 @@ ORACLE_CASE("effects-452E70", EffectDeathCopy);
 
 ORACLE_CASE("effects/non_cumulative_luck", NonCumulativeLuck);
 
-
 ORACLE_CASE("effects/persistant_copy", PersistantCopyCase);
-
