@@ -1280,6 +1280,7 @@ void CheckRemoveSpecialAbility(CaseContext& ctx, RemoveFixture& f, const RemoveI
 {
     ctx.SetInputs(input.label);
     ApplyOurRemoveInput(f, input);
+    f.ours->RemoveSpecialAbility(input.query);
     ctx.CallOriginal([&] {
         ApplyOriginalRemoveInput(f, input);
         reinterpret_cast<RemoveSpecialAbilityFn>(kRemoveSpecialAbility)(f.originalSprite, nullptr, &input.query);
@@ -1395,6 +1396,10 @@ void RemoveSpecialAbilityCase(CaseContext& ctx)
     // quick weapon loses its one use (cleared), a quick spell is greyed out
     // with a count of 0, and a button that does not match is left alone.
     {
+        RemoveInput plain = base("global, no matching button", songRes);
+        plain.global = true;
+        check(plain);
+
         RemoveInput input = base("global, a matching quick weapon with one use", songRes);
         input.global = true;
         input.weapons[0] = MatchButton(songRes, 1);
