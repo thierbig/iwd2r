@@ -123,7 +123,9 @@ constexpr size_t kVtableApplyEffect = 0x08;
 constexpr size_t kVtableGetAIType = 0x10;
 constexpr size_t kVtableOnRemove = 0x24;
 constexpr size_t kVtableAddEffect = 0x78;
-constexpr size_t kVtableSlots = 0x7C / 4;
+// The arrays are indexed by byte offset / 4; kNoSlot disables a slot.
+constexpr size_t kVtableSlots = 0x80 / 4;
+constexpr size_t kNoSlot = 0x80;
 
 void* OriginalNew(size_t size)
 {
@@ -248,30 +250,29 @@ void FillVtable(void* (&vtable)[kVtableSlots], size_t applyEffect, size_t getAIT
     for (size_t slot = 0; slot < kVtableSlots; ++slot) {
         vtable[slot] = reinterpret_cast<void*>(&NeutralStub);
     }
-    if (applyEffect < kVtableSlots) {
+    if (applyEffect < kNoSlot) {
         vtable[applyEffect / 4] = applyEffectStub;
     }
-    if (getAIType < kVtableSlots) {
+    if (getAIType < kNoSlot) {
         vtable[getAIType / 4] = getAITypeStub;
     }
-    if (onRemove < kVtableSlots) {
+    if (onRemove < kNoSlot) {
         vtable[onRemove / 4] = onRemoveStub;
     }
-    if (addEffect < kVtableSlots) {
+    if (addEffect < kNoSlot) {
         vtable[addEffect / 4] = addEffectStub;
     }
 }
 
 void BuildVtables()
 {
-    FillVtable(g_effectVtable, kVtableApplyEffect, kVtableSlots, kVtableOnRemove, kVtableSlots,
+    FillVtable(g_effectVtable, kVtableApplyEffect, kNoSlot, kVtableOnRemove, kNoSlot,
         reinterpret_cast<void*>(&ApplyEffectStub), nullptr, reinterpret_cast<void*>(&OnRemoveStub), nullptr);
-    FillVtable(g_originalSpriteVtable, kVtableSlots, kVtableGetAIType, kVtableSlots, kVtableAddEffect,
+    FillVtable(g_originalSpriteVtable, kNoSlot, kVtableGetAIType, kNoSlot, kVtableAddEffect,
         nullptr, reinterpret_cast<void*>(&OriginalAITypeStub), nullptr, reinterpret_cast<void*>(&AddEffectStub));
-    FillVtable(g_oursSpriteVtable, kVtableSlots, kVtableGetAIType, kVtableSlots, kVtableAddEffect,
+    FillVtable(g_oursSpriteVtable, kNoSlot, kVtableGetAIType, kNoSlot, kVtableAddEffect,
         nullptr, reinterpret_cast<void*>(&OursAITypeStub), nullptr, reinterpret_cast<void*>(&AddEffectStub));
-    FillVtable(g_chitinVtable, kVtableSlots, kVtableSlots, kVtableSlots, kVtableSlots,
-        nullptr, nullptr, nullptr, nullptr);
+    FillVtable(g_chitinVtable, kNoSlot, kNoSlot, kNoSlot, kNoSlot, nullptr, nullptr, nullptr, nullptr);
 }
 
 // Puts our globals back when the case ends, however it ends.
