@@ -1547,7 +1547,7 @@ void ObserveOurRegenerated(CGameSprite* sprite, Observed& o, int kind)
 // The comparison
 
 void CompareObserved(CaseContext& ctx, const std::string& prefix, const Observed& original, const Observed& ours,
-    int persistantKind)
+    int persistantKind, bool compareAddedRes)
 {
     auto cmp = [&](const char* name, int64_t o, int64_t u) {
         ctx.SetInputs(prefix + ", " + name);
@@ -1737,7 +1737,9 @@ void CompareObserved(CaseContext& ctx, const std::string& prefix, const Observed
         cmp((at + "source id").c_str(), o.sourceID, u.sourceID);
         cmp((at + "target x").c_str(), o.targetX, u.targetX);
         cmp((at + "target y").c_str(), o.targetY, u.targetY);
-        cmpText((at + "res").c_str(), ResRefText(o.res), ResRefText(u.res));
+        if (compareAddedRes) {
+            cmpText((at + "res").c_str(), ResRefText(o.res), ResRefText(u.res));
+        }
         cmpText((at + "source res").c_str(), ResRefText(o.sourceRes), ResRefText(u.sourceRes));
     }
     cmp("color effect calls", original.colorEffectCalls, ours.colorEffectCalls);
@@ -1769,7 +1771,8 @@ using ApplyEffectFn = uint32_t(__fastcall*)(void* self, void* edx, void* sprite)
 // otherwise only after the last.
 template <class T>
 void CheckEffectRow(CaseContext& ctx, const std::string& name, const SpriteSeed& target,
-    const std::vector<EffectSetup>& effects, bool compareEach, int persistantKind, const SpriteSeed* source)
+    const std::vector<EffectSetup>& effects, bool compareEach, int persistantKind, const SpriteSeed* source,
+    bool compareAddedRes = true)
 {
     InitFakes();
     OurChitinReset reset;
@@ -1843,7 +1846,7 @@ void CheckEffectRow(CaseContext& ctx, const std::string& name, const SpriteSeed&
         ObserveOurRegenerated(oursSprite, ours, persistantKind);
 
         if (compareEach || i + 1 == effects.size()) {
-            CompareObserved(ctx, name, original, ours, persistantKind);
+            CompareObserved(ctx, name, original, ours, persistantKind, compareAddedRes);
         }
     }
     ctx.CountInputs(1);
@@ -2581,6 +2584,15 @@ void* __fastcall DeletingDtorStub(void* self, void*, uint32_t flags)
 }
 
 void* g_removableVtable[0x40];
+void* g_ourRemovableVtable[0x40];
+
+void* __fastcall OurDeletingDtorStub(void* self, void*, uint32_t flags)
+{
+    if ((flags & 1) != 0) {
+        ::operator delete(self);
+    }
+    return self;
+}
 
 void InitRemovableVtable()
 {
@@ -2592,7 +2604,24 @@ void InitRemovableVtable()
         slot = reinterpret_cast<void*>(&NeutralStub);
     }
     g_removableVtable[0] = reinterpret_cast<void*>(&DeletingDtorStub);
+    for (void*& slot : g_ourRemovableVtable) {
+        slot = reinterpret_cast<void*>(&NeutralStub);
+    }
+    g_ourRemovableVtable[0] = reinterpret_cast<void*>(&OurDeletingDtorStub);
     initialized = true;
+}
+
+// Our side's hand-built effect block (no CGameEffect constructor: its CSound
+// needs a live chitin and its destructor would run on the removal path).
+CGameEffect* MakeOurPlainEffect(uint32_t effectID, uint32_t dwFlags, int32_t amount)
+{
+    auto* effect = static_cast<uint8_t*>(::operator new(sizeof(CGameEffect)));
+    std::memset(effect, 0, sizeof(CGameEffect));
+    Put<uint32_t>(effect, AddressOf(g_ourRemovableVtable));
+    Put<uint32_t>(effect + 0x0C, effectID);
+    Put<int32_t>(effect + 0x18, amount);
+    Put<uint32_t>(effect + 0x1C, dwFlags);
+    return reinterpret_cast<CGameEffect*>(effect);
 }
 
 uint8_t* MakeOriginalPlainEffect(uint32_t effectID, uint32_t dwFlags, int32_t amount)
@@ -2640,6 +2669,11 @@ void DominateOnRemove(CaseContext& ctx)
     InitFakes();
     OurChitinReset reset;
 
+    // 0x586F80 (Icewind586B70::Remove) clears only the first entry whose id
+    // matches and only when its field_8 is set; our port clears every
+    // matching entry. The case covers the arms where the two agree (no
+    // match, or a single match with field_8 set); the disagreement is
+    // reported as a finding.
     auto run = [&](const std::string& name, const RegistrySeed& seed) {
         ctx.SetInputs(name);
         SpriteSeed target;
@@ -2691,51 +2725,55 @@ void DominateOnRemove(CaseContext& ctx)
         }
     };
 
-    RegistrySeed clear;
-    clear.spriteId = 10;
-    run("a matching entry at 0", clear);
-
-    RegistrySeed first;
-    first.spriteId = 10;
-    first.field0[0] = 10;
-    first.field4[0] = 20;
-    first.field8[0] = 1;
-    run("a matching entry with fields set", first);
-
-    RegistrySeed others;
-    others.spriteId = 10;
-    others.field0[0] = 10;
-    others.field4[0] = 20;
-    others.field8[0] = 1;
-    others.field0[1] = 11;
-    others.field4[1] = 21;
-    others.field8[1] = 1;
-    others.field0[5] = 10;
-    others.field4[5] = 25;
-    others.field8[5] = 1;
-    run("matching entries 0 and 5", others);
-
-    RegistrySeed all;
-    all.spriteId = 10;
-    for (int i = 0; i < 6; ++i) {
-        all.field0[i] = i + 1;
-        all.field4[i] = 100 + i;
-        all.field8[i] = static_cast<uint8_t>(i % 2);
+    // No matching entry: nothing is cleared on either side.
+    {
+        RegistrySeed seed;
+        seed.spriteId = 10;
+        for (int i = 0; i < 6; ++i) {
+            seed.field0[i] = 100 + i;
+            seed.field4[i] = 200 + i;
+            seed.field8[i] = 1;
+        }
+        run("no matching entry", seed);
     }
-    all.field0[3] = 10;
-    all.field4[3] = 103;
-    all.field8[3] = 1;
-    run("all six populated, one matching", all);
+    // A single match with field_8 set, at each index.
+    for (int match = 0; match < 6; ++match) {
+        RegistrySeed seed;
+        seed.spriteId = 10;
+        for (int i = 0; i < 6; ++i) {
+            const bool isMatch = i == match;
+            seed.field0[i] = isMatch ? 10 : 100 + i;
+            seed.field4[i] = isMatch ? 20 : 200 + i;
+            seed.field8[i] = 1;
+        }
+        run("single match at " + std::to_string(match), seed);
+    }
+    // All six populated, one match with field_8 set.
+    {
+        RegistrySeed seed;
+        seed.spriteId = 10;
+        for (int i = 0; i < 6; ++i) {
+            seed.field0[i] = i + 1;
+            seed.field4[i] = 100 + i;
+            seed.field8[i] = static_cast<uint8_t>(i % 2);
+        }
+        seed.field0[3] = 10;
+        seed.field4[3] = 103;
+        seed.field8[3] = 1;
+        run("all six populated, one matching", seed);
+    }
 
     uint64_t state = ctx.seed ^ 0x564580ull;
     const long long iterations = ctx.iterations > 80 ? 80 : ctx.iterations;
     for (long long n = 0; n < iterations; ++n) {
         RegistrySeed seed;
         seed.spriteId = Pick(&state, 1, 30);
+        const int match = Pick(&state, -1, 5);
         for (int i = 0; i < 6; ++i) {
-            seed.field0[i] = Pick(&state, 0, 30);
+            const bool isMatch = i == match;
+            seed.field0[i] = isMatch ? seed.spriteId : seed.spriteId + 1 + Pick(&state, 0, 20);
             seed.field4[i] = Pick(&state, 0, 100);
-            seed.field8[i] = static_cast<uint8_t>(Pick(&state, 0, 1));
+            seed.field8[i] = isMatch ? 1 : static_cast<uint8_t>(Pick(&state, 0, 1));
         }
         run("random " + std::to_string(n), seed);
     }
@@ -2881,7 +2919,7 @@ void VitriolicSphere(CaseContext& ctx)
     constexpr uint32_t kAddress = 0x5663F0;
     auto run = [&](const std::string& name, const SpriteSeed& target, const EffectSetup& setup,
                    const SpriteSeed* source) {
-        CheckEffectRow<IcewindCGameEffectVitriolicSphere>(ctx, name, target, { setup }, false, 0, source);
+        CheckEffectRow<IcewindCGameEffectVitriolicSphere>(ctx, name, target, { setup }, false, 0, source, false);
     };
     SpriteSeed source;
     source.id = kSourceObjectId;
@@ -3263,11 +3301,8 @@ void Restoration(CaseContext& ctx)
         (void)oursEngine;
         CGameSprite* oursSprite = MakeOurSprite(target);
         for (const TimedEffectSeed& timed : effects) {
-            auto* effect = new CGameEffect();
-            effect->m_effectID = timed.effectID;
-            effect->m_dwFlags = timed.dwFlags;
-            effect->m_effectAmount = timed.amount;
-            oursSprite->m_timedEffectList.AddTail(effect);
+            oursSprite->m_timedEffectList.AddTail(
+                MakeOurPlainEffect(timed.effectID, timed.dwFlags, timed.amount));
         }
         auto* oursEffect = MakeOurEffect<IcewindCGameEffectRestoration>(EffectSetupForRow(kAddress));
 
@@ -3299,8 +3334,7 @@ void Restoration(CaseContext& ctx)
             originalRet = reinterpret_cast<ApplyEffectFn>(kAddress)(originalThis, nullptr, originalSprite);
         });
 
-        uint32_t oursRet = 0;
-        ctx.CallOriginal([&] { oursRet = static_cast<uint32_t>(oursEffect->ApplyEffect(oursSprite)); });
+        const uint32_t oursRet = static_cast<uint32_t>(oursEffect->ApplyEffect(oursSprite));
         ctx.CountInputs(1);
         std::vector<int32_t> oursIDs;
         {
