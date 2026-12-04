@@ -56,6 +56,9 @@ private:
     static_assert(sizeof(m_sect) == 24, "CRITICAL_SECTION footprint");
 };
 
+static_assert(sizeof(void*) != 4 || sizeof(CCriticalSection) == 32,
+              "CCriticalSection must match MFC's 32-byte layout on 32-bit builds");
+
 class CMutex : public CSyncObject {
 public:
     explicit CMutex(BOOL initiallyOwn = FALSE)
