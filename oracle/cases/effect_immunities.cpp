@@ -357,7 +357,7 @@ void CheckApplyEquipItemType(CaseContext& ctx, const EquipTypeInput& in)
     ctx.SetInputs("type " + std::to_string(in.type) + ", error " + std::to_string(in.error)
         + (in.second ? ", second type " + std::to_string(in.secondType) + ", second error "
                     + std::to_string(in.secondError)
-                      : ""));
+                     : ""));
 
     auto* ours = NewOurSprite();
     new (&ours->m_derivedStats.field_2AC) CImmunitiesItemTypeEquipList();

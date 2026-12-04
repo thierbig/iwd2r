@@ -252,9 +252,7 @@ std::string OriginalColorEffects(const uint8_t* sprite)
             text += " [null effect]";
             break;
         }
-        text += " [" + DescribeColorEffect(static_cast<uint32_t>(effect[0]), static_cast<uint32_t>(effect[1]),
-                           ReadU32(effect + kColorEffectTintOffset),
-                           static_cast<uint32_t>(effect[kColorEffectPeriodOffset]))
+        text += " [" + DescribeColorEffect(static_cast<uint32_t>(effect[0]), static_cast<uint32_t>(effect[1]), ReadU32(effect + kColorEffectTintOffset), static_cast<uint32_t>(effect[kColorEffectPeriodOffset]))
             + "]";
         node = ReadPtr(node);
     }
@@ -269,9 +267,7 @@ std::string OursColorEffects(const CGameSprite* sprite)
     POSITION position = list.GetHeadPosition();
     while (position != nullptr) {
         const CColorEffect* effect = list.GetNext(position);
-        text += " [" + DescribeColorEffect(static_cast<uint32_t>(effect->m_effectType),
-                           static_cast<uint32_t>(effect->m_range), effect->m_tintColor,
-                           static_cast<uint32_t>(effect->m_periodLength))
+        text += " [" + DescribeColorEffect(static_cast<uint32_t>(effect->m_effectType), static_cast<uint32_t>(effect->m_range), effect->m_tintColor, static_cast<uint32_t>(effect->m_periodLength))
             + "]";
     }
     return text;
@@ -282,9 +278,7 @@ std::string DescribeAnimationLog(const AnimationLog& log)
     std::string text = "count " + std::to_string(log.count);
     for (size_t i = 0; i < log.count; ++i) {
         const AnimationCall& call = log.calls[i];
-        text += " [" + DescribeColorEffect(static_cast<uint32_t>(call.effectType),
-                           static_cast<uint32_t>(call.range), static_cast<uint32_t>(call.tint),
-                           static_cast<uint32_t>(call.period))
+        text += " [" + DescribeColorEffect(static_cast<uint32_t>(call.effectType), static_cast<uint32_t>(call.range), static_cast<uint32_t>(call.tint), static_cast<uint32_t>(call.period))
             + "]";
     }
     return text;
