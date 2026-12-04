@@ -50,6 +50,10 @@ private:
     // footprint stays reserved.
     void* m_pvMutex;
     unsigned char m_sect[24];
+
+    // m_sect is deliberately never read (see above); the assert is its one
+    // reference and pins the reserved footprint.
+    static_assert(sizeof(m_sect) == 24, "CRITICAL_SECTION footprint");
 };
 
 class CMutex : public CSyncObject {
