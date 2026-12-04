@@ -436,6 +436,37 @@ class Machine:
             uc.mem_write(ptr - 8, struct.pack('<i', 0))
             self._rec_write(ptr - 8, 4, 0)
             retval = 0
+        elif action in ('append_char', 'append_str'):
+            # thiscall CString += primitive: append stack_args[0]'s low byte
+            # (char overload) or the NUL-terminated bytes read at
+            # stack_args[0] (LPCTSTR overload) at the object's buffer and
+            # grow nDataLength at [ptr-8] -- loop gates and the inline
+            # GetAt-style last-char checks read both for real.  In-place is
+            # the honest COW shortcut: every blob these stubs touch is a
+            # case-owned fixture with nRefs -1 (locked -> no copy) and spare
+            # nAllocLength, so neither implementation would allocate; the
+            # real bodies are not runnable here (exe 0x7FCFAA GetBuffer/COW
+            # machinery, ours compat CString realloc + free of the
+            # bump-allocated blob header).  Recorded per byte so final state
+            # stays exact.
+            ptr = struct.unpack('<I', uc.mem_read(uc.reg_read(UC_X86_REG_ECX), 4))[0]
+            if action == 'append_char':
+                data = bytes([stack_args[0] & 0xFF])
+            else:
+                src = stack_args[0] & 0xFFFFFFFF
+                data = b''
+                while True:
+                    b = uc.mem_read(src + len(data), 1)[0]
+                    if b == 0:
+                        break
+                    data += bytes([b])
+            old = struct.unpack('<i', uc.mem_read(ptr - 8, 4))[0]
+            uc.mem_write(ptr + old, data + b'\0')
+            for i, b in enumerate(data + b'\0'):
+                self._rec_write(ptr + old + i, 1, b)
+            uc.mem_write(ptr - 8, struct.pack('<i', old + len(data)))
+            self._rec_write(ptr - 8, 4, old + len(data))
+            retval = 0
         elif action == 'write_args':
             # e.g. SetRect(lprc, lprc+1..): store args[1:] as dwords through args[0]
             ptr = stack_args[0]
