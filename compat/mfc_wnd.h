@@ -10,6 +10,10 @@ public:
         : m_hWnd(NULL)
     {
     }
+    // The exe CWnd is polymorphic (ctor 0x7fe17f stores vptr 0x860138 at
+    // [esi]; deleting dtor 0x7fe1a1) and spans 0x3c bytes: vptr, m_hWnd at
+    // +4, unknown +8..+0x1b, zeroed +0x1c..+0x3b (memset in the ctor).
+    virtual ~CWnd() { }
 
     BOOL Attach(HWND hWnd)
     {
@@ -53,4 +57,5 @@ public:
     }
 
     HWND m_hWnd;
+    unsigned char field_008[0x34] = { };
 };

@@ -37,9 +37,12 @@ protected:
     static POSITION Pos(CNode* node) { return reinterpret_cast<POSITION>(node); }
 
 public:
+    // The exe ctor stores the block size in m_nBlockSize but never uses it
+    // for allocation (0x7fbdcd: mov ecx,[esp+4]; mov [eax+0x18],ecx; ret 4);
+    // we store it for layout parity and keep our own allocation scheme.
     CList(int blockSize = 10)
     {
-        (void)blockSize;
+        m_nBlockSize = blockSize;
     }
     CList(const CList&) = delete;
     CList& operator=(const CList&) = delete;
@@ -269,9 +272,16 @@ public:
     }
 
 protected:
+    // MFC layout (exe CObList ctor 0x7fbdcd, CPtrList ctor 0x7fb239, CDimm
+    // ctor 0x781e60 CObLists at +0xa with 0x1c stride): vptr, head, tail,
+    // free-node list, block list, count, block size = 0x1c bytes. The two
+    // node-allocator members are part of the layout but unused here.
     CNode* m_pNodeHead = nullptr;
     CNode* m_pNodeTail = nullptr;
+    CNode* m_pNodeFree = nullptr;
+    CNode* m_pBlocks = nullptr;
     int m_nCount = 0;
+    int m_nBlockSize = 0;
 };
 
 class CPtrList : public CList<void*, void*> {

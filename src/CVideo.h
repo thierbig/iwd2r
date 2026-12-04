@@ -10,6 +10,11 @@
 
 class CVidMode;
 
+// The exe compiles this class under pack(2): ctor 0x794fc0 stores the dword
+// field_11E at the 2-mod-4 offset +0x11E and pins every member at its
+// annotated offset (cVidBlitter ctor 0x7b6780 at +0x8, CResRef ctor 0x78a960
+// at +0x114, m_hWnd at +0x164 via 0x795312), so sizeof is 0x168 here.
+#pragma pack(push, 2)
 class CVideo {
 public:
     static const USHORT word_85DE2C;
@@ -68,8 +73,9 @@ public:
     /* 014E */ CVidMode* m_pVidModes[4];
     /* 015E */ CVidMode* m_pCurrentVidMode;
     /* 0162 */ BOOLEAN m_bExclusiveMode;
-    /* 0162 */ BOOLEAN m_bFullscreen;
+    /* 0163 */ BOOLEAN m_bFullscreen;
     /* 0164 */ HWND m_hWnd; // #guess
 };
+#pragma pack(pop)
 
 #endif /* CVIDEO_H_ */

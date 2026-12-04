@@ -14,7 +14,11 @@
 template <class TYPE, class ARG_TYPE = const TYPE&>
 class CArray : public CObject {
 public:
-    CArray() = default;
+    CArray()
+    {
+        static_assert(sizeof(void*) != 4 || kLayoutPad == 4,
+            "32-bit std::vector must be 0xc bytes to match the exe MFC CArray");
+    }
 
     int GetSize() const { return static_cast<int>(m_data.size()); }
     int GetCount() const { return GetSize(); }
@@ -100,6 +104,13 @@ public:
 
 protected:
     std::vector<TYPE> m_data;
+    // Exe MFC CArray is vptr + m_pData/m_nSize/m_nMaxSize/m_nGrowBy = 0x14
+    // bytes (CObArray ctor 0x7fbef7 vptr 0x860554, CDWordArray ctor 0x7fbbff
+    // vptr 0x85fd1c; CSM ctor anchors m_aChannels +0x54 -> +0x68 and
+    // m_aMusicSlots +0x100 -> +0x114). Pad to the same size on 32-bit builds.
+    static constexpr int kVecBody = static_cast<int>(sizeof(std::vector<TYPE>));
+    static constexpr int kLayoutPad = 0x10 - kVecBody;
+    unsigned char m_layoutPad[kLayoutPad > 0 ? kLayoutPad : 1];
 };
 
 class CPtrArray : public CArray<void*, void*> { };

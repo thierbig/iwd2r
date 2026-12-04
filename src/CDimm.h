@@ -12,6 +12,11 @@ class CRes;
 class CResFile;
 
 // #memory-identical
+// The exe compiles this class under pack(2): its ctor 0x781e60 anchors the
+// seven CObLists at +0xa/+0x26/+0x42/+0x5e/+0x7a/+0x96/+0xb2 and cResCache
+// at +0xf0, and CChitin ctor 0x78e2a0 places the object at CChitin+0x542
+// (`lea ecx,[edx+0x542]` at 0x78b05c), so sizeof is 0x2a8 here.
+#pragma pack(push, 2)
 class CDimm {
 public:
     // #guess
@@ -118,5 +123,6 @@ public:
     /* 02A5 */ BOOLEAN m_bTemporaryKeyAdd;
     /* 02A6 */ BOOLEAN m_bTemporaryDirAdd; // #guess
 };
+#pragma pack(pop)
 
 #endif /* CDIMM_H_ */

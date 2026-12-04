@@ -14,6 +14,12 @@
 
 class CSound;
 
+// The exe compiles this class under pack(2): ctor 0x7aad80 anchors every
+// member at its annotated offset (CObArray m_aChannels +0x54, three CObLists
+// +0x68/+0x84/+0xa0, CDWordArray +0x100, CString +0x114, CSoundProperties
+// +0x128, CUnknown2 +0x144) and stores a byte at +0x178 (0x7aae9e), so
+// sizeof is 0x17a; 0x7aaeb0 `mov [esi], ebx` shows it has no vptr.
+#pragma pack(push, 2)
 class CSoundMixer {
 public:
     CSoundMixer();
@@ -63,6 +69,7 @@ public:
     /* 0000 */ int field_0;
     /* 0004 */ IDirectSound* m_pDirectSound; // #guess
     /* 0008 */ IDirectSoundBuffer* m_pPrimarySoundBuffer; // #guess
+    /* 000C */ unsigned char field_00C[0x30]; // spans +0x00c..+0x03c, ctor zeroes only +0x008 and +0x03c..+0x052
     /* 003C */ BOOL m_bMixerInitialized;
     /* 0040 */ int field_40;
     /* 0044 */ BOOL m_bInLoopingUpdate;
@@ -100,7 +107,8 @@ public:
     /* 013C */ IDirectSound3DListener* m_pDirectSound3DListener; // #guess
     /* 0140 */ DWORD m_dwEAXProperties;
     /* 0144 */ CUnknown2 field_144;
-    /* 0178 */ int field_178;
+    /* 0178 */ unsigned char field_178; // exe stores a byte here (0x7aae9e: mov byte ptr [esi + 0x178], bl)
 };
+#pragma pack(pop)
 
 #endif /* CSOUNDMIXER_H_ */
