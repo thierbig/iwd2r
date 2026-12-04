@@ -3334,7 +3334,8 @@ void Restoration(CaseContext& ctx)
             originalRet = reinterpret_cast<ApplyEffectFn>(kAddress)(originalThis, nullptr, originalSprite);
         });
 
-        const uint32_t oursRet = static_cast<uint32_t>(oursEffect->ApplyEffect(oursSprite));
+        uint32_t oursRet = 0;
+        ctx.CallOriginal([&] { oursRet = static_cast<uint32_t>(oursEffect->ApplyEffect(oursSprite)); });
         ctx.CountInputs(1);
         std::vector<int32_t> oursIDs;
         {
