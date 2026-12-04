@@ -282,11 +282,22 @@ class CaseContractTests(unittest.TestCase):
             for i, s in enumerate(mod.CASE.get('strings', ())):
                 where = f"{name}: CASE['strings'][{i}]"
                 self.assertIsInstance(s, dict, where)
-                self.assertEqual(set(s), {'orig', 'ours'}, f'{where}: keys')
-                for k, v in s.items():
-                    self.assertIsInstance(v, int, f'{where}[{k!r}]: this-offset')
-                    self.assertGreaterEqual(v, 4 if k == 'orig' else 0,
+                # The runner's contract (machine.py run_case validation):
+                # {'orig', 'ours'} required, optional (lo, hi)
+                # 'orig_span'/'ours_span' this-offset spans.
+                self.assertTrue({'orig', 'ours'} <= set(s)
+                                and set(s) <= {'orig', 'ours', 'orig_span',
+                                               'ours_span'},
+                                f'{where}: keys')
+                for k in ('orig', 'ours'):
+                    self.assertIsInstance(s[k], int, f'{where}[{k!r}]: this-offset')
+                    self.assertGreaterEqual(s[k], 4 if k == 'orig' else 0,
                                             f'{where}[{k!r}]: this-offset')   # m_pData >= +4
+                for k in ('orig_span', 'ours_span'):
+                    if k in s:
+                        self.assertEqual(len(s[k]), 2, f'{where}[{k!r}]: span')
+                        self.assertTrue(all(isinstance(x, int) for x in s[k]),
+                                        f'{where}[{k!r}]: span')
                 self.assertLess(s['orig'] + 12, mod.CASE['this_size'],
                                 f'{where}: the 16-byte TString must lie inside this')
             self.assertTrue(mod.SETS, f'{name}: SETS empty')

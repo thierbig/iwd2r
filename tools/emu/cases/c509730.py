@@ -69,7 +69,7 @@ CASE = {
     'this_class': 'CMessage51',
     'this_size': 0x1C,
     'field_mapped': False,
-    'members': [],
+    'members': (),
     'extra': {'chitin_orig': 0x8CF6DC,
               'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
               'find_orig': 0x59B300,
