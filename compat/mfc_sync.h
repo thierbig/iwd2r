@@ -57,7 +57,7 @@ private:
 };
 
 static_assert(sizeof(void*) != 4 || sizeof(CCriticalSection) == 32,
-              "CCriticalSection must match MFC's 32-byte layout on 32-bit builds");
+    "CCriticalSection must match MFC's 32-byte layout on 32-bit builds");
 
 class CMutex : public CSyncObject {
 public:
