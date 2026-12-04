@@ -2001,10 +2001,10 @@ void SetAtOffsetCase(CaseContext& ctx)
             continue;
         }
         for (const int32_t value : { 0x7FFF, 0x12345678 }) {
-            check(static_cast<int16_t>(stat), value, 0);
             if (stat != STAT_USEMAGICDEVICE) {
-                check(static_cast<int16_t>(stat), value, 1);
+                check(static_cast<int16_t>(stat), value, 0);
             }
+            check(static_cast<int16_t>(stat), value, 1);
         }
     }
 
