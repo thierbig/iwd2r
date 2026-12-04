@@ -80,7 +80,6 @@ constexpr size_t kIdOffset = 0x5C;
 constexpr size_t kPosOffset = 0x06;
 constexpr size_t kTypeAIOffset = 0x20;
 constexpr size_t kBaseStatsOffset = 0x5A4;
-constexpr size_t kAnimationOffset = 0x50EC;
 constexpr size_t kAnimationTypePointerOffset = 0x50F0;
 constexpr size_t kSequenceOffset = 0x5348;
 constexpr size_t kTimedEffectListOffset = 0x5526;
@@ -142,8 +141,6 @@ constexpr size_t kSetSize = 0x0C;
 constexpr size_t kTreeNodeLeft = 0x00;
 constexpr size_t kTreeNodeRight = 0x08;
 constexpr size_t kTreeNodeValue = 0x0C;
-constexpr size_t kTreeNilSize = 0x00;
-constexpr size_t kNodeSize = 0x14;
 // VC6 std::list (when-struck list): allocator byte, head, size.
 constexpr size_t kListHead = 0x04;
 constexpr size_t kListSize = 0x08;
@@ -185,10 +182,11 @@ uint8_t* OriginalBlock(size_t size)
     return at;
 }
 
-template <typename T>
-void Put(uint8_t* at, T value)
+template <typename T, typename U>
+void Put(uint8_t* at, U value)
 {
-    std::memcpy(at, &value, sizeof(T));
+    T typed = static_cast<T>(value);
+    std::memcpy(at, &typed, sizeof(T));
 }
 
 template <typename T>
@@ -279,7 +277,7 @@ void __fastcall ColorEffectAllStub(void* self, void*, uint32_t effectType, uint3
 }
 
 // CGameAnimationType::SetColorRangeAll(BYTE): one pushed dword.
-void __fastcall ColorRangeAllStub(void* self, void*, uint32_t range)
+void __fastcall ColorRangeAllStub(void*, void*, uint32_t range)
 {
     if (g_colorRangeCount < 8) {
         g_colorRangeArgs[g_colorRangeCount] = range;
@@ -556,7 +554,7 @@ void SetOurStats(CDerivedStats& stats, const StatsSeed& s)
     stats.m_nLuck = s.luck;
     stats.m_nSubRace = s.subRace;
     stats.m_classMask = s.classMask;
-    stats.m_nLevel = s.level;
+    stats.m_nLevel = static_cast<BYTE>(s.level);
     std::memcpy(stats.m_nClassLevels, s.classLevels, sizeof(s.classLevels));
     stats.m_nSex = s.sex;
     stats.m_nSTR = s.attributes[0];
@@ -589,7 +587,7 @@ void SetOurStats(CDerivedStats& stats, const StatsSeed& s)
     stats.field_138 = s.field_138;
     stats.m_nMirrorImages = s.mirrorImages;
     for (int i = 0; i < 10; ++i) {
-        stats.m_cImmunitiesSpellLevel.m_levels[i] = s.immunityLevels[i];
+        stats.m_cImmunitiesSpellLevel.m_levels[i] = static_cast<BOOL>(s.immunityLevels[i]);
     }
     for (int word = 0; word < 8; ++word) {
         for (int bit = 0; bit < 32; ++bit) {
@@ -710,8 +708,8 @@ CGameSprite* MakeOurSprite(const SpriteSeed& s)
     Put<uint16_t>(g_animationType + 4, s.animationID);
     sprite->m_nSequence = s.sequence;
     sprite->field_9D15 = s.field9D15;
-    sprite->m_hasColorEffects = s.hasColorEffects;
-    sprite->m_hasColorRangeEffects = s.hasColorRangeEffects;
+    sprite->m_hasColorEffects = static_cast<BOOL>(s.hasColorEffects);
+    sprite->m_hasColorRangeEffects = static_cast<BOOL>(s.hasColorRangeEffects);
     new (&sprite->m_derivedStats) CDerivedStats();
     SetOurStats(sprite->m_derivedStats, s.stats);
     return sprite;
@@ -1906,15 +1904,6 @@ SpriteSeed RandomSprite(uint64_t* state)
     sprite.hasColorEffects = static_cast<uint32_t>(Pick(state, 0, 1));
     sprite.hasColorRangeEffects = static_cast<uint32_t>(Pick(state, 0, 1));
     return sprite;
-}
-
-std::string DescribeSetup(const EffectSetup& s)
-{
-    return "amount " + std::to_string(s.effectAmount) + ", flags " + std::to_string(s.dwFlags)
-        + ", duration type " + std::to_string(s.durationType) + ", duration " + std::to_string(s.duration)
-        + ", special " + std::to_string(s.special) + ", secondary " + std::to_string(s.secondaryType)
-        + ", caster " + std::to_string(s.casterLevel) + ", source " + std::to_string(s.sourceID)
-        + ", res \"" + std::string(s.res) + "\"";
 }
 
 // ---------------------------------------------------------------------------
