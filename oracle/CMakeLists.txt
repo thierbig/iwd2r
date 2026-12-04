@@ -65,7 +65,7 @@ constexpr uint32_t kVanillaCrtRanges[][2] = {
         cases/tables.cpp cases/pending.cpp cases/rules.cpp cases/save_load.cpp cases/items.cpp cases/vid.cpp cases/vis.cpp cases/spawn.cpp cases/ai.cpp
         cases/area.cpp cases/infinity.cpp cases/move.cpp cases/blood.cpp cases/wind_paladin.cpp cases/combat.cpp cases/ui_misc.cpp
         cases/store_spell.cpp cases/area_tint.cpp cases/messages.cpp cases/projectile.cpp
-        cases/spell_list.cpp cases/effects.cpp cases/effects_stats.cpp cases/effects_core.cpp cases/effects_iwd.cpp cases/store_chat.cpp cases/rule_tables.cpp
+        cases/spell_list.cpp cases/effects.cpp cases/effects_stats.cpp cases/effects_core.cpp cases/effects_color.cpp cases/effect_immunities.cpp cases/effects_iwd.cpp cases/store_chat.cpp cases/rule_tables.cpp
         cases/timer.cpp cases/anim_types.cpp cases/aliases.cpp cases/chitin.cpp
         cases/store_spell.cpp cases/area_tint.cpp cases/messages_wire.cpp
         cases/inf_game.cpp cases/item_ctors.cpp cases/store_rules.cpp cases/store_lists.cpp
