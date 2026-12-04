@@ -200,7 +200,13 @@ BOOL CDimmKeyTable::ExtendTable()
 }
 
 // 0x78B410
-CDimmKeyTableEntry* CDimmKeyTable::FindKey(const CResRef& resRef, USHORT nResType, BOOL bWarningIfMissing)
+// 0x78B410.  nResType is 32-bit here: the exe reads the full dword
+// (mov ebx,[esp+0x44] @0x78b460), pushes it whole into Hash (@0x78b465),
+// and compares it full-width against the zero-extended entry WORD
+// (cmp edx,ebx @0x78b490) -- an argument above 0xFFFF can never match.
+// A USHORT parameter truncated the value and found entries the exe
+// cannot (emu type-high-bits set).
+CDimmKeyTableEntry* CDimmKeyTable::FindKey(const CResRef& resRef, int nResType, BOOL bWarningIfMissing)
 {
     BOOL done = FALSE;
 
