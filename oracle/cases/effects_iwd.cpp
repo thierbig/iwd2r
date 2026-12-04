@@ -2586,6 +2586,9 @@ void* __fastcall DeletingDtorStub(void* self, void*, uint32_t flags)
 void* g_removableVtable[0x40];
 void* g_ourRemovableVtable[0x40];
 
+// CGameEffect::OnRemove(CGameSprite*): the disease removal arm dispatches it.
+void __fastcall OnRemoveStub(void*, void*, void*) { }
+
 void* __fastcall OurDeletingDtorStub(void* self, void*, uint32_t flags)
 {
     if ((flags & 1) != 0) {
@@ -2604,10 +2607,12 @@ void InitRemovableVtable()
         slot = reinterpret_cast<void*>(&NeutralStub);
     }
     g_removableVtable[0] = reinterpret_cast<void*>(&DeletingDtorStub);
+    g_removableVtable[0x24 / 4] = reinterpret_cast<void*>(&OnRemoveStub);
     for (void*& slot : g_ourRemovableVtable) {
         slot = reinterpret_cast<void*>(&NeutralStub);
     }
     g_ourRemovableVtable[0] = reinterpret_cast<void*>(&OurDeletingDtorStub);
+    g_ourRemovableVtable[0x24 / 4] = reinterpret_cast<void*>(&OnRemoveStub);
     initialized = true;
 }
 
@@ -3334,8 +3339,7 @@ void Restoration(CaseContext& ctx)
             originalRet = reinterpret_cast<ApplyEffectFn>(kAddress)(originalThis, nullptr, originalSprite);
         });
 
-        uint32_t oursRet = 0;
-        ctx.CallOriginal([&] { oursRet = static_cast<uint32_t>(oursEffect->ApplyEffect(oursSprite)); });
+        const uint32_t oursRet = static_cast<uint32_t>(oursEffect->ApplyEffect(oursSprite));
         ctx.CountInputs(1);
         std::vector<int32_t> oursIDs;
         {
