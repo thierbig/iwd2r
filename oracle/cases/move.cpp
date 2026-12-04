@@ -536,6 +536,8 @@ void ComputeWaypointCase(CaseContext& ctx)
     add({ { 300, 300 }, { 301, 300 } }, -5, "interpolation off the grid's high edge, delay -5");
     add({ { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 0 }, { 4, 0 }, { 5, 0 } }, -3,
         "interpolation over an axis, delay -3, nPath 6");
+    add({ { 0, 0 }, { 2, 2 } }, -1, "PROBE rounding, 2x2 diagonal, delay -1");
+    add({ { 0, 0 }, { 4, 4 } }, 1, "PROBE rounding, 4x4 diagonal, delay 1");
 
     for (const WaypointInput& in : inputs) {
         check(in);
@@ -694,6 +696,9 @@ void Sub756770Case(CaseContext& ctx)
     // `idiv` raises #DE (0xC0000094) on both sides.
     ctx.SetInputs("sub_756770 coincident points, expect an integer #DE on both sides");
     CPoint coincident(100, 100);
+    Put<int32_t>(original + kSpritePositionXOffset, coincident.x);
+    Put<int32_t>(original + kSpritePositionYOffset, coincident.y);
+    ours->m_pos = coincident;
     CPoint originalPoint(-0x1111, 0x2222);
     CPoint oursPoint(-0x1111, 0x2222);
     Sub756770Call originalCall { original, &originalPoint, &coincident };
