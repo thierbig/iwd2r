@@ -1480,7 +1480,10 @@ BOOL IcewindCGameEffectImmunityToResource::ApplyEffect(CGameSprite* pSprite)
         }
     }
 
-    std::string sRes(m_res.GetResRefStr());
+    // NOTE: The inserted string comes from the resref at +0x90 (m_sourceRes,
+    // `lea ecx,[esi+0x90]` at 0x56424B), not +0x2C; the type-1 lookup above
+    // reads m_res (`lea ecx,[esi+0x2c]` at 0x5642E9).
+    std::string sRes(m_sourceRes.GetResRefStr());
     if (sRes.length() == 0) {
         m_done = TRUE;
         return TRUE;
