@@ -158,6 +158,17 @@ void PutResRef(uint8_t* at, const char* text)
     std::memcpy(at, text, length < 8 ? length : 8);
 }
 
+// The original's fixture effect is a zeroed block whose resref bytes are put
+// in as they are, while ours is a real object whose constructor has already
+// run CResRef::operator=(BYTE*), which uppercases. Overwrite the member with
+// the same raw bytes so both sides read the same field.
+void SetRawResRef(CResRef& resRef, const char* text)
+{
+    uint8_t bytes[8];
+    PutResRef(bytes, text);
+    std::memcpy(const_cast<BYTE*>(resRef.GetResRef()), bytes, sizeof(bytes));
+}
+
 std::string HexBytes(const uint8_t* at, size_t count)
 {
     const char digits[] = "0123456789ABCDEF";
@@ -227,7 +238,7 @@ std::string OursEquipItemEntries(const CGameSprite* sprite)
     POSITION position = list.GetHeadPosition();
     while (position != nullptr) {
         const CImmunitiesItemEquip* entry = list.GetNext(position);
-        text += " [res " + HexBytes(entry->m_res.GetResRef(), 8) + ", error " + std::to_string(entry->m_error)
+        text += " [res " + HexBytes(entry->m_res.GetResRef(), 8) + ", error " + std::to_string(static_cast<int32_t>(entry->m_error))
             + ", effect " + (entry->m_pEffect == nullptr ? "null" : "set") + "]";
     }
     return text;
@@ -248,8 +259,8 @@ void CheckApplyEquipItem(CaseContext& ctx, const EquipItemInput& in)
     for (int i = 0; i < calls; ++i) {
         ITEM_EFFECT itemEffect;
         std::memset(&itemEffect, 0, sizeof(itemEffect));
-        PutResRef(itemEffect.res, resrefs[i]);
         auto* effect = new CGameEffectApplyEffectEquipItem(&itemEffect, CPoint(0, 0), 0, CPoint(0, 0));
+        SetRawResRef(effect->m_res, resrefs[i]);
         oursReturns[i] = effect->ApplyEffect(ours);
         oursDone = effect->m_done;
     }
@@ -333,7 +344,7 @@ std::string OursEquipTypeEntries(const CGameSprite* sprite)
     POSITION position = list.GetHeadPosition();
     while (position != nullptr) {
         const CImmunitiesItemTypeEquip* entry = list.GetNext(position);
-        text += " [type " + std::to_string(entry->m_type) + ", error " + std::to_string(entry->m_error)
+        text += " [type " + std::to_string(entry->m_type) + ", error " + std::to_string(static_cast<int32_t>(entry->m_error))
             + ", effect " + (entry->m_pEffect == nullptr ? "null" : "set") + "]";
     }
     return text;
@@ -495,7 +506,6 @@ CGameEffect* NewOurSetEffect(bool icewind, const SetCall& call)
     std::memset(&itemEffect, 0, sizeof(itemEffect));
     itemEffect.effectID = static_cast<WORD>(icewind ? 258 : 290);
     itemEffect.dwFlags = 0;
-    PutResRef(itemEffect.res, call.res);
 
     CGameEffect* effect;
     if (icewind) {
@@ -504,7 +514,8 @@ CGameEffect* NewOurSetEffect(bool icewind, const SetCall& call)
         effect = new CGameEffectImmunitySpell(&itemEffect, CPoint(0, 0), 0, CPoint(0, 0));
     }
     effect->m_secondaryType = 0;
-    effect->m_sourceRes = call.sourceRes;
+    SetRawResRef(effect->m_res, call.res);
+    SetRawResRef(effect->m_sourceRes, call.sourceRes);
     return effect;
 }
 
