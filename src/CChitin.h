@@ -327,20 +327,4 @@ static_assert(sizeof(void*) != 4 || sizeof(CDWordArray) == 0x14, "");
 
 extern CChitin* g_pChitin;
 
-template<int... Vs> struct T91Probe;
-T91Probe<(int)sizeof(CChitin),
-         (int)offsetof(CChitin, cWnd),
-         (int)offsetof(CChitin, field_B4),
-         (int)offsetof(CChitin, field_C4),
-         (int)offsetof(CChitin, m_sCommandLine),
-         (int)offsetof(CChitin, field_E8),
-         (int)offsetof(CChitin, dwPlatformId),
-         (int)offsetof(CChitin, m_nScreenWidth),
-         (int)sizeof(CRITICAL_SECTION),
-         (int)sizeof(RECT),
-         (int)sizeof(CString),
-         (int)sizeof(CVideo),
-         (int)sizeof(CNetworkWindow),
-         (int)sizeof(CTypedPtrList<CPtrList, int>)> t91ProbeInstance;
-
 #endif /* CCHITIN_H_ */
