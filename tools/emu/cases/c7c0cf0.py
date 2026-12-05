@@ -22,28 +22,39 @@ build-independent friendly name -- truth._map_matches wildcards the
 per-build MSVC anon-ns hash):
 same body with the CList<PAX> layout instead of CObList -- head/tail/
 count still +4/+8/+0xC (both listings read/write head at +4 and the
-entry at node+8, byte-identical walk code), but the CCriticalSection
-object sits at this+0x10 and its vtable dispatch differs: Lock = slot
-+4 with a DWORD stack arg (-1), Unlock = slot +8.  The inlined
-RemoveAll (node frees through ??3@YAXPAXI@Z, zeros to +4/+8/+0xC) and
-the second CList base walk (head already NULL, skipped) are ours-only
-detail; ours stores NO crit-sect vtable and makes NO DeleteCriticalSection
-call (the compiled CCriticalSection has no teardown in this dtor).
+entry at node+8, byte-identical walk code), and since the 32-byte
+CCriticalSection change BOTH sides embed it at this+0x1C; ours
+dispatches Lock = slot +4 with a DWORD stack arg (-1) and Unlock =
+slot +8 (the compiled vtable 0xc495fc hangs 0x499a10 Lock UAEHI at
++4 and 0x499bd0 Unlock UAEHX at +8 -- the functions stubbed below).
+The inlined RemoveAll (node frees through ??3@YAXPAXI@Z, zeros to
++4/+8/+0xC) and the second CList base walk (head already NULL,
+skipped) are ours-only detail.  Ours' tail now INLINES the
+CCriticalSection teardown the exe reaches through its vtable: it
+stores the crit vtable 0xc495fc at +0x1C (zapped by vptr_norm like
+the exe's 0x848218 store) and operator-deletes the 0x30
+CRITICAL_SECTION heap blob pointed to by +0x20 (ctor: operator
+new(0x30) -> +0x20; blob seeded 0 so the call is free(0), absorbed
+by the inline_ok opdel stub, symmetric to the exe's inline_ok
+DeleteCriticalSection on its inline m_sect).  Ours gained three
+ctor-zeroed dwords at +0x10/+0x14/+0x18 (last one 0xa) that nothing
+in either dtor reads.
 
 The compared sequence is therefore Lock -> N x entry deleting dtor ->
 Unlock, identical on both sides, with the crit-sect plumbing absorbed
 by masks and the one-sided tails by inline_ok: Lock (exe EnterCriticalSection
-IAT 0x8472CC / ours ?Lock@CCriticalSection@@UAEHI@Z 0x4994A0) gets
-arg_masks [0,0] -- index 0 hides the differing this-and (this+0x1C vs
-this+0x10 register arg; ours is a virtual thiscall, exe an IAT stdcall
-with the same 1-arg pop) and index 1 hides the differing payload (exe
-&CRITICAL_SECTION vs ours' -1 timeout); the entry deleting dtor (exe
-0x7C1D40 / ours ??_GCVidPolyEdgeCacheEntry@@UAEPAXI@Z 0x845790, seeded
+IAT 0x8472CC / ours ?Lock@CCriticalSection@@UAEHI@Z, 0x499a10 this
+build) gets arg_masks [0,0] -- index 0 hides the differing this (exe
+&CRITICAL_SECTION this+0x24 vs ours' crit object this+0x1C; ours is a
+virtual thiscall, exe an IAT stdcall with the same 1-arg pop) and
+index 1 hides the differing payload (exe &CRITICAL_SECTION vs ours'
+-1 timeout); the entry deleting dtor (exe 0x7C1D40 / ours
+??_GCVidPolyEdgeCacheEntry@@UAEPAXI@Z, 0x847a70 this build, seeded
 into a fake per-entry vtable slot 0 on each side) masks index 0 (the
 entry pointer, per-side blk) keeping the compared flag arg 1; Unlock
-(exe 0x429710 via a fake crit vtable seeded at this+0x1C slot +0x14 /
-ours 0x499660 via a fake seeded at this+0x10 slot +8) masks index 0
-(the crit-sect object address).  inline_ok one-sided stubs hide the
+(exe 0x429710 via the fake crit vtable seeded at this+0x1C slot
++0x14 / ours 0x499bd0 via the fake seeded at this+0x1C slot +8)
+masks index 0 (the crit-sect object address).  inline_ok one-sided stubs hide the
 tails each side inlines: exe RemoveAll 0x7FB278, base dtor 0x7E6C89,
 CObList::~CObList 0x7FB298, DeleteCriticalSection IAT 0x8472D0; ours
 operator delete ??3@YAXPAXI@Z with action 'free' (a real CRT free would
@@ -51,8 +62,9 @@ corrupt the emulated heap; the exe's frees live inside its stubbed
 RemoveAll).  'vptr_norm' True is what makes the STATE comparison work:
 every executed store on either side is a vtable store whose value is
 that side's image address (exe 0x85EB24 at +0 and 0x848218 at +0x1C;
-ours 0xC79614/0xC45880/0xC45874 at +0) -- norm zaps all of them to 0 on
-both sides -- or an explicit zero (ours' +4/+8/+0xC), while the exe's
+ours 0xc7b948/0xc47880/0xc47874 at +0 and 0xc495fc at +0x1C) -- norm
+zaps all of them to 0 on both sides -- or an explicit zero (ours'
++4/+8/+0xC), while the exe's
 RemoveAll is stubbed so it never writes the list head; seeds are taken
 before the init snapshots, so the reconstructed final state is
 all-zeros on both sides for every set (the standing c7b0b20 seeds-
@@ -74,7 +86,9 @@ CASE = {
     'ours': 'CVidPolyEdgeCache::~CVidPolyEdgeCache',
     'convention': 'thiscall',
     'this_class': 'CVidPolyEdgeCache',
-    'this_size': 0x48,           # exe real 0x3C (crit sect ends 0x3C), ours 0x44
+    'this_size': 0x48,           # exe real 0x3C (crit sect ends 0x3C);
+                                 # ours ~0x24 (crit +0x1C, blob ptr +0x20);
+                                 # the shared block must cover the exe side
     'members': (),
     'field_mapped': False,
     'vptr_norm': True,           # every executed store is an image vtable value
@@ -123,16 +137,25 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(8, struct.pack('<I', prev))    # tail (same node chain)
     m.set_this(0xC, struct.pack('<i', inp['nodes']))
 
-    # Fake crit-sect object: exe at this+0x1C (vtable slot +0x14 = Unlock),
-    # ours at this+0x10 (slots +4 Lock / +8 Unlock)
+    # Fake crit-sect object at this+0x1C on BOTH sides (exe CRITICAL_SECTION
+    # embed / ours CCriticalSection embed after the 32-byte layout change):
+    # exe dispatches Unlock through vtable slot +0x14, ours through slots
+    # +4 Lock (BOOL arg, -1 here) / +8 Unlock (real compiled vtable
+    # 0xc495fc: +4 -> 0x499a10 Lock UAEHI, +8 -> 0x499bd0 Unlock UAEHX --
+    # the exact functions stubbed below).
     cvt = blk_alloc(0x20)
     if side == 'orig':
         m.uc.mem_write(cvt + 0x14, struct.pack('<I', addrs['unlock_orig']))
-        m.set_this(0x1C, struct.pack('<I', cvt))
     else:
         m.uc.mem_write(cvt + 4, struct.pack('<I', addrs['lock_ours']))
         m.uc.mem_write(cvt + 8, struct.pack('<I', addrs['unlock_ours']))
-        m.set_this(0x10, struct.pack('<I', cvt))
+    m.set_this(0x1C, struct.pack('<I', cvt))
+    # ours' inlined CCriticalSection teardown operator-deletes the 0x30
+    # heap blob whose pointer lives at this+0x20; seeded 0 so the call is
+    # free(0) -- a no-op, symmetric to the exe's inline_ok
+    # DeleteCriticalSection on its inline m_sect (nothing compared).
+    if side == 'ours':
+        m.set_this(0x20, struct.pack('<I', 0))
 
     # -- compared on both sides (same names) --
     m.add_stub({'name': 'CCriticalSection::Lock',
