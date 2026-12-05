@@ -45,14 +45,20 @@ Returns 'u32' -- `virtual BOOL UnmarshalMessage(BYTE*, DWORD)`
 """
 
 import struct
+from pathlib import Path
 
-# ours offsets verified against the CURRENT build's codegen, not the default
-# PDB pick: CInfGame has stale duplicate full records and the linked code
-# uses m_cRemoteObjectArray at game+0x36D4 (see c4fc390 for the full
-# derivation; 0x59EF80 GetRemoteObjectArray is `lea eax,[ecx+0x36d4]`).
-# m_pObjectGame = chitin+0x17EC is confirmed by the deref itself.
-CHITIN_GAME = {'orig': 0x1C54, 'ours': 0x17EC}   # -> CInfGame*
-GAME_RARRAY = {'orig': 0x375A, 'ours': 0x36D4}   # embedded remote array
+# exe side: the frozen binary's own offsets.  ours side: resolved live from
+# the build's PDB in build() (c467a80 pattern).  The hand pins this case
+# carried before (m_pObjectGame 0x17EC, m_cRemoteObjectArray 0x36D4) were
+# right for the 2026-12-03 build but rotted when main landed the CChitin
+# pack(2) (532e51c32) and MFC-order CList (ae989a6df) fixes: ours' real
+# offsets moved (m_pObjectGame to 0x1C54 -- now IDENTICAL to the exe's --
+# m_cRemoteObjectArray to 0x370C) and the stale seeds zeroed ours' game
+# pointer, so the Find arg came out the bare immediate.  layout.our_offsets
+# with the max-index-wins PDB pick (c552f532a) returns exactly the linked
+# codegen's immediates and self-heals future layout work.
+CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
+GAME_RARRAY_ORIG = 0x375A   # embedded remote array (exe constant)
 
 CASE = {
     'name': 'CMessageStartTextScreen::UnmarshalMessage',
@@ -94,6 +100,15 @@ CASE = {
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    if side == 'ours':
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        chitin_game = layout.our_offsets(
+            pdb, 'CBaldurChitin')['m_pObjectGame'][0]
+        game_rarray = layout.our_offsets(
+            pdb, 'CInfGame')['m_cRemoteObjectArray'][0]
+    else:
+        chitin_game, game_rarray = CHITIN_GAME_ORIG, GAME_RARRAY_ORIG
     BLK_PTR[0] = BLK_LO
     rl = len(inp['resref'])
     wire_len = 0xC + rl                    # closing assert: len + 0xC == dwSize
@@ -103,7 +118,7 @@ def build(side, inp, pe, addrs, ctx):
     chitin = blk_alloc(0x1C58)
     game = blk_alloc(0x3900)              # one base, carved per side
     rarray = game + 0x3800                # fixed both sides
-    game_side = rarray - GAME_RARRAY[side]
+    game_side = rarray - game_rarray
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x14,
                 [('pData', pdata, 0x40, 'ref'), ('dwSize', dwsize, 4, 'val')])
     m.set_arg('dwSize', 0, struct.pack('<I', wire_len))
@@ -115,7 +130,7 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(pdata + 7, struct.pack('<i', inp['objectId']))
     m.uc.mem_write(pdata + 0xB, struct.pack('<B', rl))
     m.uc.mem_write(pdata + 0xC, inp['resref'])
-    m.uc.mem_write(chitin + CHITIN_GAME[side], struct.pack('<I', game_side))
+    m.uc.mem_write(chitin + chitin_game, struct.pack('<I', game_side))
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
 
     # exe-only (the port omits the dead local, the row's parity waiver) --

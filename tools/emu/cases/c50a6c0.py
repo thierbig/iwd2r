@@ -37,11 +37,12 @@ SPEC_MSG_HEADER_LENGTH (vanilla 0x85E670, ours 0xBFDA90) and
 CGameObjectArray::INVALID_INDEX (vanilla 0x851878, ours 0xBF38E0) are
 file-initialized .data on BOTH sides (probed: 3 and 0xFFFFFFFF), so each
 side reads its own copy.  The chitin->game and game->remote-array walk
-is the family's: vanilla inlines [chitin+0x1C54] then lea game+0x375A,
-ours calls CBaldurChitin::GetObjectGame ([ecx+0x17EC]) and embeds the
-array at game+0x3708; one game block carved per side pins the embedded
-array at gamebase+0x3800 so the Find stub's this-pointer normalizes
-equal.  g_pBaldurChitin is a setup write (vanilla 0x8CF6DC zero tail,
+is the family's: vanilla inlines [chitin+0x1C54] then lea game+0x375A;
+ours' offsets (m_pObjectGame 0x1C54 -- identical to the exe since
+main's CChitin pack(2) fix -- m_cRemoteObjectArray 0x370C) resolve
+live from the build's PDB in build() (see the pin note below); one
+game block carved per side pins the embedded array at gamebase+0x3800
+so the Find stub's this-pointer normalizes equal.  g_pBaldurChitin is a setup write (vanilla 0x8CF6DC zero tail,
 ours the map symbol ?g_pBaldurChitin).
 
 The CString trio never runs: stubbed on both sides, so no allocator or
@@ -67,9 +68,20 @@ Returns 'u32' -- `virtual BOOL UnmarshalMessage(BYTE*, DWORD)`
 """
 
 import struct
+from pathlib import Path
 
-CHITIN_GAME = {'orig': 0x1C54, 'ours': 0x17EC}   # -> CInfGame*
-GAME_RARRAY = {'orig': 0x375A, 'ours': 0x3708}   # embedded remote array
+# exe side: the frozen binary's own offsets.  ours side: resolved live from
+# the build's PDB in build() (c467a80 pattern).  The hand pins this case
+# carried before (m_pObjectGame 0x17EC, m_cRemoteObjectArray 0x3708) were
+# right for the 2026-12-03 build but rotted when main landed the CChitin
+# pack(2) (532e51c32) and MFC-order CList (ae989a6df) fixes: ours' real
+# offsets moved (m_pObjectGame to 0x1C54 -- now IDENTICAL to the exe's --
+# m_cRemoteObjectArray to 0x370C) and the stale seeds zeroed ours' game
+# pointer, so the Find arg came out the bare immediate.  layout.our_offsets
+# with the max-index-wins PDB pick (c552f532a) returns exactly the linked
+# codegen's immediates and self-heals future layout work.
+CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
+GAME_RARRAY_ORIG = 0x375A   # embedded remote array (exe constant)
 
 CASE = {
     'name': 'CMessageSetVariable::UnmarshalMessage',
@@ -99,6 +111,15 @@ CASE = {
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    if side == 'ours':
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        chitin_game = layout.our_offsets(
+            pdb, 'CBaldurChitin')['m_pObjectGame'][0]
+        game_rarray = layout.our_offsets(
+            pdb, 'CInfGame')['m_cRemoteObjectArray'][0]
+    else:
+        chitin_game, game_rarray = CHITIN_GAME_ORIG, GAME_RARRAY_ORIG
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x20)                # covers 0x1E (vanilla) too
     pdata = blk_alloc(0x40)               # payload at +3..+24+L1+L2
@@ -106,7 +127,7 @@ def build(side, inp, pe, addrs, ctx):
     chitin = blk_alloc(0x1C58)
     game = blk_alloc(0x3900)              # one base, carved per side
     rarray = game + 0x3800                # fixed both sides
-    game_side = rarray - GAME_RARRAY[side]
+    game_side = rarray - game_rarray
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x20,
                 [('pData', pdata, 0x40, 'ref'), ('dwSize', dwsize, 4, 'val')])
     m.set_this(ctx['off'][side]['m_targetId'],
@@ -142,7 +163,7 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(pdata + p + 4, bytes([inp['bIncrement']]))
     m.uc.mem_write(pdata + p + 5, struct.pack('<I', inp['dwFlags']))
     m.uc.mem_write(dwsize, struct.pack('<I', 24 + len(s1) + len(s2)))
-    m.uc.mem_write(chitin + CHITIN_GAME[side], struct.pack('<I', game_side))
+    m.uc.mem_write(chitin + chitin_game, struct.pack('<I', game_side))
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
     return m
 
