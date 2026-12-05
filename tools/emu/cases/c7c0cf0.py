@@ -16,7 +16,10 @@ vtable 0x85FC44, conditionally deletes m_hObject -- m_hObject is 0, and
 the whole tail is stubbed anyway), and CObList::~CObList 0x7FB298;
 unwind; bare ret.
 
-Ours is ??1CVidPolyEdgeCache@?A0x80692f3d@@UAE@XZ (src/CVidPoly.cpp):
+Ours is the anonymous-namespace CVidPolyEdgeCache dtor of src/CVidPoly.cpp
+(decorated ??1CVidPolyEdgeCache@?A0x<hash>@@UAE@XZ; requested by the
+build-independent friendly name -- truth._map_matches wildcards the
+per-build MSVC anon-ns hash):
 same body with the CList<PAX> layout instead of CObList -- head/tail/
 count still +4/+8/+0xC (both listings read/write head at +4 and the
 entry at node+8, byte-identical walk code), but the CCriticalSection
@@ -68,7 +71,7 @@ CASE = {
     'name': 'CVidPolyEdgeCache::~CVidPolyEdgeCache',
     'short': 'CVidPolyEdgeCache::dtor',
     'exe': 0x7C0CF0,
-    'ours': '??1CVidPolyEdgeCache@?A0x80692f3d@@UAE@XZ',
+    'ours': 'CVidPolyEdgeCache::~CVidPolyEdgeCache',
     'convention': 'thiscall',
     'this_class': 'CVidPolyEdgeCache',
     'this_size': 0x48,           # exe real 0x3C (crit sect ends 0x3C), ours 0x44
