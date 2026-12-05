@@ -3,7 +3,8 @@ palette-range BAM ctor family, AcidBlob leaf (vtable 0x84E504, evidence
 docs/evidence/532260.md; c5319a0.py is the fixture and carries the full
 stubbing rationale -- base ctor + SequenceSet stubbed both sides,
 SetRange/SetPalette/CString op= inline_ok, master-bitmap chain through
-real GetObjectGame/GetMasterBitmap with the fake game at +0x9A).
+real GetObjectGame/GetMasterBitmap with the fake game seeded so ours'
+GetMasterBitmap returns the pointer the exe's inline add pushes).
 
 Vanilla (exe disasm, evidence + listing /tmp/task-89-t3b3/x532260.txt):
 temp CResRef("ACIDBLOB" 0x8AD0D4) through 0x78A9D0 (0x53228f) forwarded
@@ -35,6 +36,13 @@ c531be0/c5319a0 -- the arg pointers are per-side &m_palette offsets).
 """
 
 import struct
+from pathlib import Path
+
+# exe-side seams, frozen listing literals (0x5322b3-0x5322bd): the chitin
+# member holding CInfGame* and the inlined GetMasterBitmap lea displacement
+# (CInfGame::m_rgbMasterBitmap, src/CInfGame.h frozen header comment).
+EXE_G_GAME_MEMBER = 0x1C54
+EXE_MASTER = 0x3672
 
 CASE = {
     'name': 'CProjectileAcidBlob::CProjectileAcidBlob',
@@ -48,8 +56,9 @@ CASE = {
                 'm_sVisualEffect', 'm_animation'),
     'field_mapped': True,
     'vptr_norm': True,
-    # string lane: exe VC6 CString m_sVisualEffect (+0x17E) vs ours compat
-    # CString (+0x194) -- c530790/c5319a0 split
+    # string lane: exe VC6 CString m_sVisualEffect (+0x17E, frozen listing)
+    # vs ours compat CString -- ours offset resolved live in build() from the
+    # build PDB (the +0x194 landing literal drifted with the layout move)
     'strings': [{'orig': 0x17E, 'ours': 0x194}],
     'extra': {'base_orig': 0x52AD60,
               'base_ours': ('map', '??0CProjectileBAM@@QAE@VCResRef@@@Z'),
@@ -77,16 +86,33 @@ def build(side, inp, pe, addrs, ctx):
     off = ctx['off'][side]
     m.set_this(off['m_animation'],
                struct.pack('<I', ctx['sent']['vidcell']))
-    # master-bitmap chain (c5319a0): fake game at +0x9A on ours so the real
-    # GetMasterBitmap lea lands on the same pointer the exe's inlined
-    # `add ecx,0x3672` pushes; setup-time mem_write never enters the log.
-    game = blk_alloc(0x4000 + 0x9A)
+    # master-bitmap chain (c5319a0): task-76b layout rule -- no ours-side
+    # member offset hard-coded.  The exe inline is `mov eax,[g_chitin];
+    # mov ecx,[eax+0x1C54]; add ecx,0x3672; push ecx`; ours runs the real
+    # GetObjectGame/GetMasterBitmap pair, so the fixture seeds ours'
+    # [chitin + m_pObjectGame] with a fake game chosen so the real
+    # GetMasterBitmap's `lea eax,[ecx+m_rgbMasterBitmap]` returns the SAME
+    # pointer the exe's inline pushes (fake = game + EXE_MASTER - ours
+    # m_rgbMasterBitmap, both resolved live; the +0x9A landing literal was
+    # that delta frozen at 0x35D8 and drifted with the layout move).
+    game = blk_alloc(0x4000)               # covers the +0x3672 member either way
     chitin = blk_alloc(0x2000)
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
     if side == 'orig':
-        m.uc.mem_write(chitin + 0x1C54, struct.pack('<I', game))
+        m.uc.mem_write(chitin + EXE_G_GAME_MEMBER,
+                       struct.pack('<I', game))
     else:
-        m.uc.mem_write(chitin + 0x17EC, struct.pack('<I', game + 0x9A))
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        gog = layout.our_offsets(pdb, 'CBaldurChitin')['m_pObjectGame'][0]
+        master = layout.our_offsets(pdb, 'CInfGame')['m_rgbMasterBitmap'][0]
+        # string lane ours offset lives too: machine.py validates the lane
+        # ints before build() and consumes it after both builds, so patching
+        # CASE here is seen by the comparison (c4f8fa0 precedent)
+        CASE['strings'][0]['ours'] = layout.our_offsets(
+            pdb, CASE['this_class'])['m_sVisualEffect'][0]
+        m.uc.mem_write(chitin + gog,
+                       struct.pack('<I', game + (EXE_MASTER - master)))
     m.add_stub({'name': 'CProjectileBAM::CProjectileBAM', 'kind': 'code',
                 'addr': addrs['base_' + side], 'conv': 'thiscall',
                 'nargs': 2, 'pop': 8, 'ret': 'ecx'})
