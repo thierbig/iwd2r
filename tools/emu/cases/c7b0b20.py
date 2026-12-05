@@ -20,12 +20,15 @@ Ours is ??1CVidMosaic@@QAE@XZ (src/CVidMosaic.cpp): the same body via
 the CResHelper<CResMosaic,1000+4> template dtor
 (src/CRes.h:60 ~CResHelper: `if (pRes != NULL && cResRef != "") ...`
 then `pRes = NULL;`) and the CVidImage base tail out-of-line as
-??1CVidImage@@QAE@XZ (0x82C860, verified in our built binary: dec
-ds:0x1025D24, conditional free of ds:0x1025D20 through the unsized
-??_V@YAXPAX@Z, then CVidPalette::~CVidPalette on this+0x4).  The compiled
-offsets are the EXE offsets exactly (both disasms read bLoading 0xA0 /
-pRes 0xA4 / cResRef 0xA8 / palette +0x4), so the seed uses hardcoded
-constants and 'members' is left empty -- the c634390 shape.
+??1CVidImage@@QAE@XZ (dec m_nBlendTableRefs, conditional free of
+m_pBlendTable through the unsized ??_V@YAXPAX@Z when the counter hits
+zero and the table is non-null, then CVidPalette::~CVidPalette on
+this+0x4).  The compiled member offsets are the EXE offsets exactly
+(both disasms read bLoading 0xA0 / pRes 0xA4 / cResRef 0xA8 / palette
++0x4), so the seed uses hardcoded constants and 'members' is left
+empty -- the c634390 shape; the blend-table STATICS are per-side
+addresses resolved live from the build map for ours (task-76b layout
+rule; the frozen landing literals drifted with later .data changes).
 
 The compare runs REAL and unstubbed on both sides and is semantically
 EXACT: the exe's 0x78AB40 folds a-z by -0x20 on both operands (literal
@@ -94,12 +97,19 @@ CASE = {
               'opdel_orig': 0x7FC984,
               'opdel_ours': ['??_V@YAXPAXI@Z', '??_V@YAXPAX@Z'],
               'palette_orig': 0x7BEEE0,
-              'palette_ours': ('map', '??1CVidPalette@@QAE@XZ')},
+              'palette_ours': ('map', '??1CVidPalette@@QAE@XZ'),
+              # blend-table statics, per side: counter m_nBlendTableRefs and
+              # table m_pBlendTable.  exe frozen listing literals; ours
+              # resolved live from the build map (task-76b layout rule --
+              # the frozen 0x1025D24/0x1025D20 landing literals drifted
+              # 0x2014 with later .data changes and ours dec'd a zeroed
+              # cell, never firing the delete).
+              'brefs_orig': 0x9068F8,
+              'brefs_ours': ('map', '?m_nBlendTableRefs@CVidImage@@2HA'),
+              'btbl_orig': 0x9060F0,
+              'btbl_ours': ('map', '?m_pBlendTable@CVidImage@@2PAEA')},
     'returns': 'void',
 }
-
-# Blend-table statics, per side: (counter m_nBlendTableRefs, table m_pBlendTable)
-STATICS = {'orig': (0x9068F8, 0x9060F0), 'ours': (0x1025D24, 0x1025D20)}
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -113,7 +123,7 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(0xA0, struct.pack('<I', inp['loading']))          # bLoading
     ref = inp['ref'].encode().ljust(8, b'\0')                    # cResRef @0xA8
     m.set_this(0xA8, ref)
-    refs, tbl = STATICS[side]
+    refs, tbl = addrs['brefs_' + side], addrs['btbl_' + side]
     m.uc.mem_write(refs, struct.pack('<i', inp['refs']))
     if inp['table']:             # m_pBlendTable -- same address both sides
         tab = blk_alloc(0x400)
