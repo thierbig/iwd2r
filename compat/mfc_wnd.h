@@ -57,5 +57,5 @@ public:
     }
 
     HWND m_hWnd;
-    unsigned char field_008[0x34] = { };
+    unsigned char field_008[0x34] = {};
 };

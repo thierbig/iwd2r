@@ -274,13 +274,13 @@ public:
 protected:
     // MFC layout (exe CObList ctor 0x7fbdcd, CPtrList ctor 0x7fb239, CDimm
     // ctor 0x781e60 CObLists at +0xa with 0x1c stride): vptr, head, tail,
-    // free-node list, block list, count, block size = 0x1c bytes. The two
+    // count, free-node list, block list, block size = 0x1c bytes (MFC afxcoll.h order; m_nCount +0xC, m_nBlockSize +0x18). The two
     // node-allocator members are part of the layout but unused here.
     CNode* m_pNodeHead = nullptr;
     CNode* m_pNodeTail = nullptr;
+    int m_nCount = 0;
     CNode* m_pNodeFree = nullptr;
     CNode* m_pBlocks = nullptr;
-    int m_nCount = 0;
     int m_nBlockSize = 0;
 };
 

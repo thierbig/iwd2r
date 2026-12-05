@@ -269,7 +269,7 @@ public:
     /* 1AB2 */ DWORD field_1AB2[16];
     /* 1AF2 */ DWORD field_1AF2[16];
     /* 1B32 */ unsigned char field_1B32[64];
-    /* 1B72 */ unsigned char field_1B72[0xC0]; // spans +0x1b72..+0x1c32, no known exe accesses
+    /* 1B72 */ unsigned char field_1B72[192]; // spans +0x1b72..+0x1c32, no known exe accesses
     /* 1C32 */ CRITICAL_SECTION field_1C32;
     /* 1C4A */ unsigned char field_1C4A;
     /* 1C4C */ int field_1C4C;
