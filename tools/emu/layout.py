@@ -570,7 +570,14 @@ def _exe_member_types(texts, cls, warn, seen=None):
 
 def _member_ti(table, ti, name, seen=None):
     """PDB type index of member `name` in the class at ti: own fieldlist
-    chain first, then base classes.  None if not found."""
+    chain first, then base classes.  None if not found.  A base walked
+    through _class_ti: derived records often carry empty fieldlists and
+    a sizeof-0 forward-ref base ti (CProjectile84DAD4 -> ti 18618 has
+    zero members and no fieldlist), so the raw bti finds nothing and
+    every inherited member would miss -- resolving the base by name
+    lands on the full definition (a stale duplicate is fine here: only
+    the member TYPE index is wanted, offsets never come from this
+    walk)."""
     seen = seen or set()
     if ti is None or ti in seen:
         return None
@@ -584,7 +591,7 @@ def _member_ti(table, ti, name, seen=None):
                 return mti
     for fl in _fieldlist_chain(table, rec.get('fieldlist')):
         for _off, bti in fl['bclasses']:
-            hit = _member_ti(table, bti, name, seen)
+            hit = _member_ti(table, _class_ti(table, bti, seen), name, seen)
             if hit is not None:
                 return hit
     return None
@@ -614,7 +621,7 @@ def _class_ti(table, ti, seen=None):
     return None
 
 
-def _byte_map(texts, table, cls, ours_ti, warn, seen):
+def _byte_map(texts, table, cls, ours_ti, warn, seen, sizeof=None):
     """{exe_offset: our_offset} byte map for cls, inherited members included.
 
     Shared members join by name at each side's own offsets; a member whose
@@ -624,7 +631,12 @@ def _byte_map(texts, table, cls, ours_ti, warn, seen):
     layout.  Member bytes no name covers fall back to the positional bridge
     (exe offset + i -> our offset + i): never worse than the pre-recursion
     join, and it hides no difference -- bytes neither side names are padding
-    on both sides.
+    on both sides.  sizeof goes to the ours flatten: a derived record's own
+    fieldlist is empty and its base ti a forward ref, so without the filter
+    the base re-picks by name and lands on the stale record's offsets
+    (CProjectile84DAD4's inherited members came out 0xC low).  Nested
+    recursions pass the nested record's OWN sizeof instead of the outer
+    one -- 436 means CProjectile, nothing to CSound.
     """
     key = (cls, ours_ti)
     if key in seen:
@@ -632,7 +644,8 @@ def _byte_map(texts, table, cls, ours_ti, warn, seen):
         return {}
     seen = seen | {key}
     exe = {n: (o, s) for n, o, s in _exe_flat(texts, cls, warn)}
-    ours = {n: (o, s) for n, o, s in _our_flat(table, cls, warn, ti=ours_ti)}
+    ours = {n: (o, s) for n, o, s in
+            _our_flat(table, cls, warn, ti=ours_ti, sizeof=sizeof)}
     mtypes = _exe_member_types(texts, cls, warn)
     # The class's own (derived) members join first and win byte collisions
     # against inherited ones: a derived block re-documents drifted members at
@@ -661,7 +674,9 @@ def _byte_map(texts, table, cls, ours_ti, warn, seen):
                 and not et.startswith('enum ') and et in texts:
             oti = _class_ti(table, _member_ti(table, ours_ti, name))
             if oti is not None:
-                sub = _byte_map(texts, table, et, oti, warn, seen)
+                nsize = table['types'].get(str(oti), {}).get('sizeof')
+                sub = _byte_map(texts, table, et, oti, warn, seen,
+                                sizeof=nsize)
                 for ie, io in sub.items():
                     if derived:                    # own members override
                         m[eo + ie] = oo + io
@@ -699,7 +714,8 @@ def field_map(cls, header_dir, pdb_path, verbose=False, sizeof=None):
     texts = header_index(header_dir)
     table = load_pdb_types(pdb_path, verbose=verbose)
     ti = _pick_full_record(table, cls, sizeof, warn)
-    m = _byte_map(texts, table, cls, ti, warn, set())
+    m = _byte_map(texts, table, cls, ti, warn, set(), sizeof=sizeof)
     exe = {n for n, _o, _s in _exe_flat(texts, cls, warn)}
-    ours = {n for n, _o, _s in _our_flat(table, cls, warn, ti=ti)}
+    ours = {n for n, _o, _s in
+            _our_flat(table, cls, warn, ti=ti, sizeof=sizeof)}
     return FieldMap(m, sorted(exe - ours), sorted(ours - exe))
