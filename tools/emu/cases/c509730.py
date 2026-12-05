@@ -51,9 +51,20 @@ offsets; m_sourceId is never written by either body and must survive poisoned.
 """
 
 import struct
+from pathlib import Path
 
-CHITIN_GAME = {'orig': 0x1C54, 'ours': 0x17EC}
-GAME_RARRAY = {'orig': 0x375A, 'ours': 0x36D4}
+# exe side: the frozen binary's own offsets.  ours side: resolved live from
+# the build's PDB in build() (c467a80 pattern).  The hand pins this case
+# carried before (m_pObjectGame 0x17EC, m_cRemoteObjectArray 0x36D4) were
+# right for the 2026-12-03 build but rotted when main landed the CChitin
+# pack(2) (532e51c32) and MFC-order CList (ae989a6df) fixes: ours' real
+# offsets moved (m_pObjectGame to 0x1C54 -- now IDENTICAL to the exe's --
+# m_cRemoteObjectArray to 0x370C) and the stale seeds zeroed ours' game
+# pointer, so the Find arg came out the bare immediate.  layout.our_offsets
+# with the max-index-wins PDB pick (c552f532a) returns exactly the linked
+# codegen's immediates and self-heals future layout work.
+CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
+GAME_RARRAY_ORIG = 0x375A   # embedded remote array (exe constant)
 # Ours' compiled CChitin keeps pActiveEngine at +0x1EC (GetActiveEngine
 # 0x48E4D0 = mov eax,[ecx+0x1EC]; the exe reads +0x3C4), and ours' CVidMode
 # holds the fps byte at +0xB4 (exe +0x94).  Fixture offsets, not behavior.
@@ -144,6 +155,15 @@ def _wire(inp):
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    if side == 'ours':
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        chitin_game = layout.our_offsets(
+            pdb, 'CBaldurChitin')['m_pObjectGame'][0]
+        game_rarray = layout.our_offsets(
+            pdb, 'CInfGame')['m_cRemoteObjectArray'][0]
+    else:
+        chitin_game, game_rarray = CHITIN_GAME_ORIG, GAME_RARRAY_ORIG
     BLK_PTR[0] = BLK_LO
     wire, wire_len = _wire(inp)
     this = blk_alloc(0x1C)
@@ -154,7 +174,7 @@ def build(side, inp, pe, addrs, ctx):
     engine = blk_alloc(0x20)
     vid = blk_alloc(0x100)
     rarray = game + 0x3800
-    game_side = rarray - GAME_RARRAY[side]
+    game_side = rarray - game_rarray
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x1C,
                 [('pData', pdata, 0x80, 'ref'), ('dwSize', dwsize, 4, 'val')])
     m.set_arg('dwSize', 0, struct.pack('<I', wire_len))
@@ -170,7 +190,7 @@ def build(side, inp, pe, addrs, ctx):
     # Engine chain for the native CSearchRequest ctor: chitin -> game
     # (remote object array), chitin+pActiveEngine -> engine, engine+4 -> vid
     # with a ZERO fps byte (GetFrameRate returns 0 -> the <10 arms).
-    m.uc.mem_write(chitin + CHITIN_GAME[side], struct.pack('<I', game_side))
+    m.uc.mem_write(chitin + chitin_game, struct.pack('<I', game_side))
     m.uc.mem_write(chitin + ENGINE_SLOT[side], struct.pack('<I', engine))
     m.uc.mem_write(engine + 4, struct.pack('<I', vid))
     m.uc.mem_write(vid + FPS_OFF[side], b'\x00')
