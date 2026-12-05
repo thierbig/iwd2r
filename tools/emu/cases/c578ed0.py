@@ -88,9 +88,9 @@ Stub waivers (arg_masks / placement), none hiding a semantic diff:
 """
 
 import struct
+from pathlib import Path
 
 EXE_OFF = {'game_in_chitin': 0x1C54, 'array': 0x372C, 'gchitin': 0x8CF6DC}
-OURS_OFF = {'game_in_chitin': 0x17EC, 'array': 0x3690, 'gchitin': 0xEC715C}
 
 CASE = {
     'name': 'CProjectileSingleTarget::UpdateBasedOnTargetPoint',
@@ -106,7 +106,9 @@ CASE = {
                 'm_randomMaxY', 'm_targetPos', 'm_driftDecay',
                 'field_182', 'm_nDirection'),
     'field_mapped': True,
-    'extra': {'gd_orig': 0x599C70,
+    'extra': {'gchitin_orig': 0x8CF6DC,
+              'gchitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+              'gd_orig': 0x599C70,
               'gd_ours': ('map', '?GetDeny@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z'),
               'rd_orig': 0x59A010,
               'rd_ours': ('map', '?ReleaseDeny@CGameObjectArray@@QAEEHEI@Z'),
@@ -126,7 +128,20 @@ def _base(v):
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
-    off = EXE_OFF if side == 'orig' else OURS_OFF
+    # Per-image seams: the exe side is frozen (listing literals); ours
+    # resolves live from the build PDB and the map (task-94c, c594170
+    # precedent) so a main layout move can not rot the fixture.  'array'
+    # is unused (GetDeny's `this` is masked) and gone from the resolved
+    # dict.
+    if side == 'orig':
+        off = EXE_OFF
+        gchitin = addrs['gchitin_orig']
+    else:
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        off = {'game_in_chitin': (layout.our_offsets(pdb, 'CBaldurChitin')
+                                  ['m_pObjectGame'][0])}
+        gchitin = addrs['gchitin_ours']
     xarg = blk_alloc(4)
     yarg = blk_alloc(4)
     this = blk_alloc(0x2C0)
@@ -166,7 +181,7 @@ def build(side, inp, pe, addrs, ctx):
     seed('m_posZ', '<I', inp.get('posz', 0xABCD1234) & 0xFFFFFFFF)
 
     # g_pBaldurChitin -> chitin -> active game (deny block only)
-    m.uc.mem_write(off['gchitin'], struct.pack('<I', chitin))
+    m.uc.mem_write(gchitin, struct.pack('<I', chitin))
     m.uc.mem_write(chitin + off['game_in_chitin'], struct.pack('<I', game))
 
     # NB: 'writes' slots index the STACK args only (this excluded); a
