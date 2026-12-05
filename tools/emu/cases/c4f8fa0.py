@@ -70,9 +70,13 @@
     Game alignment, task-76b layout rule: no ours-side member offset is
     hard-coded.  Vanilla loads its chitin +0x1C54 member -> CInfGame G,
     Find this = G+0x375A (0x4F900B lea).  Ours reaches the game through
-    GetObjectGame, stubbed inline_ok with ret game+0x52 so the REAL
-    `lea ecx,[eax+0x3708]` lands at G+0x375A.  this-class seeds go
-    through ctx['off'][side] (tools/emu/layout.py field map).
+    GetObjectGame, stubbed inline_ok with ret game + (0x375A - its
+    m_cRemoteObjectArray) so the REAL `lea ecx,[eax+off]` lands at
+    G+0x375A -- the offset is resolved live from the build PDB
+    (m_cRemoteObjectArray was 0x3708 at landing, drifted to 0x370C with
+    the CArray growth, which is exactly the +4 this case originally
+    tripped over).  this-class seeds go through ctx['off'][side]
+    (tools/emu/layout.py field map).
 
     KEPT stubs (identical multiset both sides): Find, CResRef(BYTE*)
     ctor, CItem ctor, CItem::SetResRef, ~CItem, UtilAssert (noreturn,
@@ -83,8 +87,10 @@
 """
 
 import struct
+from pathlib import Path
 
 VAN_GAME_MEMBER = 0x1C54    # chitin member holding CInfGame* (read, not called)
+VAN_FIND_TARGET = 0x375A    # exe lea 0x4F900B: Find this = G+0x375A
 
 CASE = {
     'name': 'CMessageAddItem::UnmarshalMessage',
@@ -190,10 +196,16 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['assert_' + side], 'conv': 'cdecl',
                 'nargs': 4, 'pop': 0, 'noreturn': True})
     if side != 'orig':
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        roa = layout.our_offsets(
+            pdb, 'CInfGame')['m_cRemoteObjectArray'][0]
         m.add_stub({'name': 'CBaldurChitin::GetObjectGame', 'kind': 'code',
                     'addr': addrs['gog_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0,
-                    'default': {'ret': game + 0x52},   # 0x375A - 0x3708
+                    # exe's Find this = G+0x375A; ours then leas
+                    # [eax + m_cRemoteObjectArray] (live-resolved)
+                    'default': {'ret': game + (VAN_FIND_TARGET - roa)},
                     'inline_ok': True})
         m.add_stub({'name': 'memcpy', 'kind': 'iat',
                     'addr': addrs['memcpy_ours'], 'conv': 'cdecl',
