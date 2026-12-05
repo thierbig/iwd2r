@@ -9,8 +9,8 @@ x/y from wire +0xD/+0x11 into this+0xC/0x10 and returns 1.  bSearch==1
 allocates a packed CSearchRequest (0x60, operator new 0x7FC95B -- VC6 folds
 scalar and array news to one address) and runs the REAL ctor 0x548FD0
 natively, whose GetFrameRate chain (g_pBaldurChitin -> pActiveEngine ->
-engine+4 -> vid fps byte; the exe walks chitin+0x3C4 and vid+0x94, ours
-chitin+0x1EC and vid+0xB4 -- ours' compiled CChitin/CVidMode layouts differ)
+engine+4 -> vid fps byte; exe walks chitin+0x3C4 and vid+0x94, ours its
+own compiled CChitin::pActiveEngine / CVidMode fps slot, resolved live)
 reads fps=0 in both engines, taking the <10 arms:
 minNodes=MINNODES*(0+1)/10=50, minNodesBack=20 (MINNODES/MAXNODES/... are
 statically initialized in OUR image too, so the ctor writes compare).  The
@@ -65,11 +65,9 @@ from pathlib import Path
 # codegen's immediates and self-heals future layout work.
 CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
 GAME_RARRAY_ORIG = 0x375A   # embedded remote array (exe constant)
-# Ours' compiled CChitin keeps pActiveEngine at +0x1EC (GetActiveEngine
-# 0x48E4D0 = mov eax,[ecx+0x1EC]; the exe reads +0x3C4), and ours' CVidMode
-# holds the fps byte at +0xB4 (exe +0x94).  Fixture offsets, not behavior.
-ENGINE_SLOT = {'orig': 0x3C4, 'ours': 0x1EC}
-FPS_OFF = {'orig': 0x94, 'ours': 0xB4}
+ENGINE_SLOT_ORIG = 0x3C4    # exe: chitin + pActiveEngine
+FPS_OFF_ORIG = 0x94         # exe: vid fps byte (ours resolved live:
+                            # CVidMode::field_94, was 0xB4 at landing)
 
 CASE = {
     'name': 'CMessage51::UnmarshalMessage',
@@ -162,8 +160,12 @@ def build(side, inp, pe, addrs, ctx):
             pdb, 'CBaldurChitin')['m_pObjectGame'][0]
         game_rarray = layout.our_offsets(
             pdb, 'CInfGame')['m_cRemoteObjectArray'][0]
+        engine_slot = layout.our_offsets(
+            pdb, 'CBaldurChitin')['pActiveEngine'][0]
+        fps_off = layout.our_offsets(pdb, 'CVidMode')['field_94'][0]
     else:
         chitin_game, game_rarray = CHITIN_GAME_ORIG, GAME_RARRAY_ORIG
+        engine_slot, fps_off = ENGINE_SLOT_ORIG, FPS_OFF_ORIG
     BLK_PTR[0] = BLK_LO
     wire, wire_len = _wire(inp)
     this = blk_alloc(0x1C)
@@ -191,9 +193,9 @@ def build(side, inp, pe, addrs, ctx):
     # (remote object array), chitin+pActiveEngine -> engine, engine+4 -> vid
     # with a ZERO fps byte (GetFrameRate returns 0 -> the <10 arms).
     m.uc.mem_write(chitin + chitin_game, struct.pack('<I', game_side))
-    m.uc.mem_write(chitin + ENGINE_SLOT[side], struct.pack('<I', engine))
+    m.uc.mem_write(chitin + engine_slot, struct.pack('<I', engine))
     m.uc.mem_write(engine + 4, struct.pack('<I', vid))
-    m.uc.mem_write(vid + FPS_OFF[side], b'\x00')
+    m.uc.mem_write(vid + fps_off, b'\x00')
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
     m.add_stub({'name': 'CGameRemoteObjectArray::Find', 'kind': 'code',
                 'addr': addrs['find_' + side], 'conv': 'thiscall',
