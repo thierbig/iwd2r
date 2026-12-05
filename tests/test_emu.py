@@ -121,6 +121,46 @@ class PdbParseTests(unittest.TestCase):
         self.assertEqual(layout._tsize(self.table, 0x1000, str), 4)   # pointer
         self.assertEqual(layout._tsize(self.table, 0x1006, str), 4)   # array
 
+    def test_duplicate_full_records_pick_highest_index(self):
+        """Stale TUs leave SEVERAL full LF_CLASS records for one name; the
+        PDB type stream is append-only, so the linked codegen follows the
+        HIGHEST index (CBaldurChitin: five full records, live = 0x1C5F5
+        sizeof 20368 with m_cMessageHandler 18896 = the exe's six
+        `lea eax,[ecx+0x49d0]` sites; the old first-wins setdefault picked
+        the dead 17860 record and mis-seeded every chitin-anchored case).
+        The stale record sits LAST in this dump text, so both first-wins
+        and last-seen-wins would pick 0x2002 -- 0x2004 must win on index,
+        not position.  A forward reference also resolves through the same
+        pick (_tsize by name -> the newest sizeof)."""
+        text = (
+            "    0x2000 | LF_CLASS [size = 60] `TDup`\n"
+            "             unique name: `.?AVTDup@@`\n"
+            "             vtable: <no type>, base list: <no type>, field list: <no type>\n"
+            "             options: forward ref (-> 0x2004), sizeof 0\n"
+            "    0x2004 | LF_CLASS [size = 92] `TDup`\n"
+            "             unique name: `.?AVTDup@@`\n"
+            "             vtable: <no type>, base list: <no type>, field list: 0x2003\n"
+            "             options: has unique name, sizeof 12\n"
+            "    0x2003 | LF_FIELDLIST [size = 48]\n"
+            "             - LF_MEMBER [name = `m_new`, Type = 0x0074 (int), offset = 0, attrs = public]\n"
+            "             - LF_MEMBER [name = `m_tail`, Type = 0x0074 (int), offset = 4, attrs = public]\n"
+            "    0x2002 | LF_CLASS [size = 92] `TDup`\n"
+            "             unique name: `.?AVTDup@@`\n"
+            "             vtable: <no type>, base list: <no type>, field list: 0x2001\n"
+            "             options: has unique name, sizeof 8\n"
+            "    0x2001 | LF_FIELDLIST [size = 36]\n"
+            "             - LF_MEMBER [name = `m_old`, Type = 0x0074 (int), offset = 0, attrs = public]\n"
+        )
+        table = layout._parse_pdb_types(text)
+        self.assertEqual(table['classes']['TDup'], 0x2004)
+        self.assertEqual(layout._tsize(table, 0x2000, str), 12)   # via the pick
+        err = io.StringIO()
+        with redirect_stderr(err):
+            flat = layout._our_flat(table, 'TDup', str)
+        self.assertEqual({n: (o, s) for n, o, s in flat},
+                         {'m_new': (0, 4), 'm_tail': (4, 4)})
+        self.assertEqual(err.getvalue(), '')
+
 
 class FieldMapTests(unittest.TestCase):
     """the exe <-> ours join."""

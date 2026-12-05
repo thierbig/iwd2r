@@ -28,9 +28,11 @@ from pathlib import Path
 
 PDBUTIL = 'llvm-pdbutil-18'
 
-# bump when the parsed-table shape changes (e.g. synthetic basic records);
-# caches with a different version are treated as absent
-CACHE_VERSION = 2
+# bump when the parsed-table shape changes (e.g. synthetic basic records)
+# or the parse changes what it stores (v3: duplicate class records now
+# collapse to the highest index, not the first); caches with a different
+# version are treated as absent
+CACHE_VERSION = 3
 
 # --------------------------------------------------------------- type sizes
 
@@ -319,7 +321,24 @@ def _parse_pdb_types(text):
                     rec['sizeof'] = int(sm.group(1))
                 i += 1
             if rec['fieldlist'] is not None:
-                classes.setdefault(name, idx)
+                # The type stream is append-only, so a class whose layout
+                # changed across incremental builds carries SEVERAL full
+                # records, and the stale ones have the LOWER indices: the
+                # linked codegen follows the newest TU's record.  Measured
+                # on the CBaldurChitin incident (2026-12-05): five full
+                # records, only the highest (0x1C5F5, sizeof 20368) has
+                # m_cMessageHandler at 18896 -- exactly the six
+                # `lea eax,[ecx+0x49d0]` sites of the linked exe, with zero
+                # hits for the first-wins pick's 0x45c4.  Same shape as the
+                # CUIControlBase 0x6B8A/0x1C1EC and CInfButtonArray
+                # 0x5941/0x1C1EB precedents in _pick_full_record (there,
+                # too, the live record is the higher index).  First-wins
+                # setdefault therefore picked a systematically DEAD layout
+                # and mis-seeded every chitin-anchored emu case; the
+                # default pick is the HIGHEST index.
+                old = classes.get(name)
+                if old is None or idx > old:
+                    classes[name] = idx
         elif kind == 'ENUM':
             nm = re.match(r'\s*`([^`]+)`', rest)
             name = nm.group(1) if nm else ''
