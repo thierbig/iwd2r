@@ -587,11 +587,27 @@ def parse_map(text):
     return out
 
 
+# MSVC anonymous-namespace qualifier: ?A0x<8 hex digits> sits between the
+# scope and the closing @@, and the hash is per-build (a name hard-coding it
+# goes stale on the next rebuild -- c7c1d70's ??0CVidPolyEdgeCache@?A0x...).
+# _ANON_SEG (with the trailing @) splits/joins decorated requests; the
+# friendly-name shape must NOT eat that @, or the symbol's closing @@ is
+# left with only one.
+_ANON_RX = re.compile(r'@\?A0x[0-9a-f]+@')
+_ANON_SEG = r'@\?A0x[0-9a-f]+@'
+_ANON_QUAL = r'@\?A0x[0-9a-f]+'         # same, without the qualifier's own @
+
+
 def _map_matches(name, publics):
     """{rva: decorated name} of every public that is Class::Method (decorated
     ?Method@Class@@...), Class::Class (??0Class@@...), Class::~Class
     (??1Class@@...; the scalar deleting destructor ??_G is another symbol) or
-    a plain name."""
+    a plain name.  Anonymous-namespace qualifiers are matched by SHAPE, not
+    literally: a decorated request's hash segments are wildcarded (so a
+    name from an older build still resolves) and a friendly name also
+    matches the same public carrying one.  Zero or several matches are
+    returned as found -- run.py's map_addr turns either into a loud
+    CaseError."""
     parts = name.split('::')
     if len(parts) >= 2 and parts[-1] == '~' + parts[-2]:
         prefix = '??1' + '@'.join(reversed(parts[:-1])) + '@@'      # destructor
@@ -599,9 +615,13 @@ def _map_matches(name, publics):
         prefix = '??0' + '@'.join(reversed(parts[:-1])) + '@@'      # constructor
     else:
         prefix = '?' + '@'.join(reversed(parts)) + '@@'
+    if '@?A0x' in name:     # decorated request: wildcard every hash segment
+        pat = _ANON_SEG.join(re.escape(p) for p in _ANON_RX.split(name))
+    else:                   # friendly name: the scope may carry a qualifier
+        pat = re.escape(prefix[:-2]) + '(?:' + _ANON_QUAL + ')?@@'
     found = {}
     for decorated, rva in publics.items():
-        if decorated.startswith(prefix) or (len(parts) == 1 and decorated in (name, '_' + name)):
+        if re.match(pat, decorated) or (len(parts) == 1 and decorated in (name, '_' + name)):
             found.setdefault(rva, decorated)
     return found
 

@@ -304,6 +304,68 @@ class CaseContractTests(unittest.TestCase):
             self.assertTrue(callable(mod.build), f'{name}: build')
 
 
+class MapMatchesTests(unittest.TestCase):
+    """truth._map_matches resolves MSVC anonymous-namespace symbols by SHAPE:
+    the per-build hash in ?A0x<8hex> must never be hard-coded in a case
+    (c7c1d70 died on the next rebuild with a stale ?A0x578baf65).  Decorated
+    requests wildcard every hash segment; friendly names optionally match the
+    qualifier on the public.  Zero or several matches come back as found --
+    run.py's map_addr turns either into a loud CaseError."""
+
+    PUBLICS = {
+        '??0CVidPolyEdgeCache@?A0x93688776@@QAE@XZ': 0x4467A0,
+        '??0CVidPolyEdgeCacheEntry@?A0x93688776@@QAE@XZ': 0x4468B0,
+        '??1CVidPolyEdgeCache@?A0x93688776@@UAE@XZ': 0x4468E0,
+        '??_GCVidPolyEdgeCache@?A0x93688776@@UAEPAXI@Z': 0x446A40,
+        '??_GCVidPolyEdgeCacheEntry@?A0x93688776@@UAEPAXI@Z': 0x446A70,
+        '?Lock@CCriticalSection@@UAEHI@Z': 0x1234,
+        '??0CCriticalSection@@QAE@XZ': 0x1200,
+        '??1CCriticalSection@@UAE@XZ': 0x1210,
+        '?GetFileName@CResFile@@UAE?AVCString@@XZ': 0x78A0F0,
+    }
+
+    def found(self, name):
+        import truth
+        return truth._map_matches(name, self.PUBLICS)
+
+    def assert_one(self, name, rva):
+        found = self.found(name)
+        self.assertEqual({rva}, set(found), f'{name}: got {found}')
+
+    def test_friendly_names_carrying_anon_qualifier(self):
+        self.assert_one('CVidPolyEdgeCache::CVidPolyEdgeCache', 0x4467A0)
+        self.assert_one('CVidPolyEdgeCache::~CVidPolyEdgeCache', 0x4468E0)
+        self.assert_one('CVidPolyEdgeCacheEntry::CVidPolyEdgeCacheEntry',
+                        0x4468B0)
+
+    def test_stale_hash_decorated_requests_resolve(self):
+        # hashes from two older builds; the current build carries 93688776
+        self.assert_one('??0CVidPolyEdgeCache@?A0x578baf65@@QAE@XZ', 0x4467A0)
+        self.assert_one('??1CVidPolyEdgeCache@?A0x80692f3d@@UAE@XZ', 0x4468E0)
+        self.assert_one('??0CVidPolyEdgeCache@?A0x93688776@@QAE@XZ', 0x4467A0)
+
+    def test_plain_names(self):
+        self.assert_one('CCriticalSection::Lock', 0x1234)
+        self.assert_one('CCriticalSection::CCriticalSection', 0x1200)
+        self.assert_one('CCriticalSection::~CCriticalSection', 0x1210)
+        self.assert_one('CResFile::GetFileName', 0x78A0F0)
+
+    def test_unresolvable_shapes_return_empty(self):
+        # a raw ??_G name without its hash clause matches nothing: the scalar
+        # deleting destructor is a separate symbol and the hash-free shape is
+        # not a friendly name -- such cases keep a current-build literal
+        # (c7c0cf0's entrydtor_ours)
+        self.assertEqual({}, self.found('??_GCVidPolyEdgeCache@@UAEPAXI@Z'))
+        # no ??1 CVidPolyEdgeCacheEntry public exists (only its ??_G), so the
+        # friendly destructor request of that class finds nothing
+        self.assertEqual({}, self.found(
+            'CVidPolyEdgeCacheEntry::~CVidPolyEdgeCacheEntry'))
+        self.assertEqual({}, self.found('NoSuchClass::NoSuchMethod'))
+        # a mismatching return/args clause must not leak in through the
+        # wildcard: ?Lock has an H (u8) argument, not a full CString return
+        self.assertEqual({}, self.found('CCriticalSection::~CVidPolyEdgeCache'))
+
+
 class UnicornGatedTests(unittest.TestCase):
     """machine.py needs Unicorn, which lives only in the emulation venv: run
     with ~/.local/share/iwd2r/emu-venv/bin/python -I tests/test_emu.py.
