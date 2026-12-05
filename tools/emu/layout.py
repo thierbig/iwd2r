@@ -474,7 +474,12 @@ def _pick_full_record(table, cls, sizeof, warn):
     with that sizeof: stale TUs leave DUPLICATE full definitions in the PDB
     (different effective layout per TU), and the record matching the linked
     codegen is not always the first (CUIControlBase 0x6B8A/0x1C1EC,
-    CInfButtonArray 0x5941/0x1C1EB)."""
+    CInfButtonArray 0x5941/0x1C1EB).  A dict picks PER CLASS: a with-members
+    derivative (CProjectileSingleTarget 712) and its base (CProjectile 436)
+    have different linked sizeofs, and the same int would leave one of the
+    two on the stale first-wins record."""
+    if isinstance(sizeof, dict):
+        sizeof = sizeof.get(cls)    # classes absent from the dict: default
     ti = table['classes'].get(cls)
     if ti is None or not sizeof:
         return ti

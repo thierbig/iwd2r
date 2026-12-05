@@ -117,8 +117,12 @@ _LAYOUTS = {}
 
 def class_layout(cls, field_mapped, src_dir, pdb_path, pdb_sizeof=None):
     """(orig {member: off}, ours {member: off}, field_map or None,
-    orig {member: (off, size)}, ours {member: (off, size)}), memoized."""
-    key = (cls, field_mapped, src_dir, pdb_path, pdb_sizeof)
+    orig {member: (off, size)}, ours {member: (off, size)}), memoized.
+    pdb_sizeof may be a per-class dict (layout._pick_full_record); only
+    the cache key needs the hashable normalization."""
+    key = (cls, field_mapped, src_dir, pdb_path,
+           tuple(sorted(pdb_sizeof.items())) if isinstance(pdb_sizeof, dict)
+           else pdb_sizeof)
     if key not in _LAYOUTS:
         import layout
         off_o = layout.exe_offsets_dir(cls, src_dir)
