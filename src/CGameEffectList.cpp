@@ -4,13 +4,14 @@
 #include "CGameSprite.h"
 #include "CUtil.h"
 
-// NOTE: Inlined.  The exe ctor initializes only the CPtrList base
-// (CPtrList_Construct 0x7FB239 with block size 10) and stores the
-// CGameEffectList vtable 0x848544 -- both inline sites (0x44831D,
-// 0x5294C9 in CProjectile::CProjectile) leave m_posNext/m_posCurrent/
-// m_newEffect/m_retry uninitialized until first assignment
-// (HandleList 0x4C0FA0 and the RemoveAll* paths set them before use).
-CGameEffectList::CGameEffectList() {}
+// NOTE: Inlined.
+CGameEffectList::CGameEffectList()
+{
+    m_posNext = NULL;
+    m_posCurrent = NULL;
+    m_newEffect = FALSE;
+    m_retry = FALSE;
+}
 
 // NOTE: Inlined.
 CGameEffectList::~CGameEffectList()
