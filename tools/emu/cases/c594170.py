@@ -17,9 +17,12 @@ always runs and the function returns TRUE; non-SUCCESS deny returns
 FALSE without dispatch or release.
 
 Our port (src/CInfButtonArray.cpp sub_594170 at 0x629bd0) is the same
-shape with per-side layout drift: m_nState +0x1954 (cmpl at 0x629bd9),
-group +0x3808, array +0x3690, helpers out of line through incremental
-link thunks (0x40ca22/0x402c1b/0x416f86/0x40932c).  Everything except
+shape with per-side layout drift (m_nState cmpl at 0x629bd9; helpers
+out of line through incremental link thunks
+0x40ca22/0x402c1b/0x416f86/0x40932c).  The fixture seeds ours' seams
+(state, game, group list) LIVE from the build PDB and resolves
+g_pBaldurChitin through the map -- frozen ours-side literals rotted
+when main moved CList/CCriticalSection/CArray (task 94c).  Everything except
 GetDeny/ReleaseDeny/sub_594280 runs REAL on both sides.  Byte table at
 0x629c90 has zeros at exactly {0,2,7,0xb,0x4d,0x4e,0x4f} — the same
 seven types; dispatch arm 0x629c48.
@@ -45,13 +48,11 @@ side with the wrong state offset would fail the gate and return FALSE.
 """
 
 import struct
+from pathlib import Path
 
 EXE_OFF = {'game_in_chitin': 0x1C54, 'group': 0x3884, 'grp_count': 0x12,
            'grp_head': 0xA, 'array': 0x372C, 'state': 0x1982,
            'gchitin': 0x8CF6DC}
-OURS_OFF = {'game_in_chitin': 0x17EC, 'group': 0x3808, 'grp_count': 0x14,
-            'grp_head': 0xC, 'array': 0x3690, 'state': 0x1954,
-            'gchitin': 0xEC715C}
 
 CASE = {
     'name': 'CInfButtonArray::sub_594170',
@@ -63,7 +64,9 @@ CASE = {
     'this_size': 0x2000,
     'members': (),
     'field_mapped': False,
-    'extra': {'gd_orig': 0x599C70,
+    'extra': {'gchitin_orig': 0x8CF6DC,
+              'gchitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+              'gd_orig': 0x599C70,
               'gd_ours': ('map', '?GetDeny@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z'),
               'rd_orig': 0x59A010,
               'rd_ours': ('map', '?ReleaseDeny@CGameObjectArray@@QAEEHEI@Z'),
@@ -76,7 +79,26 @@ CASE = {
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
-    off = EXE_OFF if side == 'orig' else OURS_OFF
+    # Per-image seams: the exe side is frozen (listing literals); ours
+    # resolves live from the build PDB and the map (task-76b layout rule,
+    # c509730 / c405f60 precedent) so a main layout move can not rot the
+    # fixture.  'array' was ours-dead (GetDeny's `this` is masked) and is
+    # gone from the resolved dict.
+    if side == 'orig':
+        off = EXE_OFF
+        gchitin = addrs['gchitin_orig']
+    else:
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        grp = layout.our_offsets(pdb, 'CAIGroup')['m_memberList'][0]
+        off = {'game_in_chitin': (layout.our_offsets(pdb, 'CBaldurChitin')
+                                  ['m_pObjectGame'][0]),
+               'group': layout.our_offsets(pdb, 'CInfGame')['m_group'][0],
+               # CList seam: m_pNodeHead +4, m_nCount +0xC (c405f60)
+               'grp_head': grp + 4, 'grp_count': grp + 0xC,
+               'state': (layout.our_offsets(pdb, 'CInfButtonArray')
+                         ['m_nState'][0])}
+        gchitin = addrs['gchitin_ours']
     dummy = blk_alloc(0x10)
     this = blk_alloc(0x2000)
     nbtn = blk_alloc(4)
@@ -93,7 +115,7 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(this + off['state'],
                    struct.pack('<i', inp.get('state', 114)))
     # global g_pBaldurChitin -> chitin; chitin -> active game
-    m.uc.mem_write(off['gchitin'], struct.pack('<I', chitin))
+    m.uc.mem_write(gchitin, struct.pack('<I', chitin))
     m.uc.mem_write(chitin + off['game_in_chitin'], struct.pack('<I', game))
     # group count + leader list for the real CAIGroup::GetGroupLeader
     m.uc.mem_write(group + off['grp_count'], struct.pack('<i', inp.get('count', 1)))
