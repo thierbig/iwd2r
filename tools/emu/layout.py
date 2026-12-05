@@ -491,14 +491,21 @@ def _pick_full_record(table, cls, sizeof, warn):
     return ti
 
 
-def _our_flat(table, cls, warn, seen=None, base_off=0, ti=None):
-    """[(member, our_off, size)] for cls, inherited members included."""
+def _our_flat(table, cls, warn, seen=None, base_off=0, ti=None, sizeof=None):
+    """[(member, our_off, size)] for cls, inherited members included.
+
+    sizeof propagates to BASE classes: a derived record's own fieldlist
+    is often empty (all members inherited) and its base ti is a forward
+    ref, so the base resolves by name -- and without the sizeof filter
+    that lands on the stale first-wins record (CProjectile84DAD4
+    flattened via CProjectile sizeof 424 instead of the linked 436).
+    """
     if seen and cls in seen:
         warn(f'{cls}: inheritance cycle')
         return []
     seen = (seen or frozenset()) | {cls}
     if ti is None:
-        ti = table['classes'].get(cls)
+        ti = _pick_full_record(table, cls, sizeof, warn)
     if ti is None:
         warn(f'{cls}: class not found in PDB')
         return []
@@ -508,7 +515,8 @@ def _our_flat(table, cls, warn, seen=None, base_off=0, ti=None):
         for off, bti in fl['bclasses']:
             brec = table['types'].get(str(bti), {})
             bname = brec.get('name') or f'<type 0x{bti:X}>'
-            out += _our_flat(table, bname, warn, seen, base_off + off)
+            out += _our_flat(table, bname, warn, seen, base_off + off,
+                             sizeof=sizeof)
         for off, mti, name in fl['members']:
             size = _tsize(table, mti, warn)
             if size is None:
@@ -523,7 +531,8 @@ def our_offsets(pdb_path, cls, verbose=False, sizeof=None):
     table = load_pdb_types(pdb_path, verbose=verbose)
     ti = _pick_full_record(table, cls, sizeof, warn)
     return {name: (off, size)
-            for name, off, size in _our_flat(table, cls, warn, ti=ti)}
+            for name, off, size in _our_flat(table, cls, warn, ti=ti,
+                                             sizeof=sizeof)}
 
 
 # ------------------------------------------------------------------- join
