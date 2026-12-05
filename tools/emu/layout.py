@@ -636,7 +636,12 @@ def _byte_map(texts, table, cls, ours_ti, warn, seen, sizeof=None):
     the base re-picks by name and lands on the stale record's offsets
     (CProjectile84DAD4's inherited members came out 0xC low).  Nested
     recursions pass the nested record's OWN sizeof instead of the outer
-    one -- 436 means CProjectile, nothing to CSound.
+    one -- 436 means CProjectile, nothing to CSound.  Nested keys are
+    clipped to the parent member's exe extent: an embedding can be smaller
+    than the exe class itself (CProjectile carries a 0x1C CTypedPtrList
+    where the exe CGameEffectList class is 0x2C, own members m_posNext..
+    m_retry at +0x1C..+0x2C), and unclipped nested keys land on the bytes
+    of the parent members that follow.
     """
     key = (cls, ours_ti)
     if key in seen:
@@ -678,6 +683,22 @@ def _byte_map(texts, table, cls, ours_ti, warn, seen, sizeof=None):
                 sub = _byte_map(texts, table, et, oti, warn, seen,
                                 sizeof=nsize)
                 for ie, io in sub.items():
+                    if ie >= es:
+                        # exe bytes past this member's exe extent belong to
+                        # the NEXT parent member, not the embedded object
+                        # (CProjectile's m_effectList embeds a plain 0x1C
+                        # CTypedPtrList while the exe CGameEffectList class
+                        # is 0x2C -- HandleList 0x4C0FA0 stores m_posNext/
+                        # m_posCurrent at +0x1C/+0x20 on CGameSprite's lists
+                        # 0x54FA/0x5526, exactly 0x2C apart, but
+                        # DecodeProjectile's sparkle stores put
+                        # m_nSparkleColour at proj+0x9A = list+0x1C; without
+                        # the clip the nested m_posNext..m_retry keys
+                        # 0x9A..0xA9 overrode the parent's own-member joins
+                        # m_nSparkleColour 0x9A->0xB4, m_posExactX 0x9C->
+                        # 0xB8, m_posExactY 0xA0->0xBC, m_deltaX 0xA4->0xC0,
+                        # m_deltaY 0xA8->0xC4)
+                        continue
                     if derived:                    # own members override
                         m[eo + ie] = oo + io
                     else:                          # inherited: fill gaps only
