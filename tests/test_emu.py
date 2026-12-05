@@ -14,6 +14,7 @@ import io
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -26,6 +27,7 @@ sys.path.insert(0, str(EMU))
 sys.path.insert(1, str(ROOT / 'tools'))
 
 import layout                                               # noqa: E402
+import sweep                                                # noqa: E402
 import winhome                                              # noqa: E402
 
 
@@ -714,6 +716,126 @@ class UnicornGatedTests(unittest.TestCase):
         self.assertIn('string 0x14/0x20: stores into the object orig=3 ours=0', out)
         verdict, out = self.run_string_lane(text_o=b'', text_u=b'', skip_o=True, skip_u=True)
         self.assertEqual(verdict, 'EQUAL', out)
+
+
+class SweepTests(unittest.TestCase):
+    """tools/emu/sweep.py: evidence-row discovery and verdict parsing.
+
+    The regression sweep re-runs every `kind: trace` row whose
+    trace_source is an emu measurement; both halves of that contract
+    are pure text parsing and run on the stdlib alone.
+    """
+
+    def _evidence(self, rows):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for name, text in rows.items():
+            (Path(tmp.name) / name).write_text(text)
+        return tmp.name
+
+    def test_parse_trace_sources_picks_only_emu_traces(self):
+        """kind: trace + a conforming emu trace_source qualifies; frida
+        traces, unmeasured rows and a sets!=equal "measurement" (which
+        evidence.trace_source() cannot produce) do not."""
+        orig, ours = 'a' * 64, 'b' * 64
+        rows = {
+            '571B30.md':
+                '---\naddress: 0x571B30\nname: CoD::ApplyToTargets\n'
+                'kind: trace\ntrace_source: emu c571b30 orig:%s ours:%s '
+                'at:1ee789268 sets=16 equal=16\nghidra_version: 12.1.4\n'
+                '---\n\n# 0x571B30 body\n' % (orig, ours),
+            '407FC0.md':                    # another harness's measurement
+                '---\naddress: 0x407FC0\nkind: trace\ntrace_source: frida '
+                'i003-first_fight orig:%s\n---\n\n' % ('c' * 32),
+            '40CB20.md':                    # never measured by the emu
+                '---\naddress: 0x40CB20\nkind: exempt\nexemption: '
+                'unmeasured WSO import\n---\n\n',
+            '4029F0.md':                    # fabricated: sets != equal
+                '---\naddress: 0x4029F0\nkind: trace\ntrace_source: emu '
+                'c4029f0 orig:%s ours:%s at:c24698d5c sets=4 equal=3\n'
+                '---\n\n' % (orig, ours),
+            '401B60.md':                    # trace_source but kind missing
+                '---\naddress: 0x401B60\ntrace_source: emu c401b60 '
+                'orig:%s ours:%s at:c24698d5c sets=2 equal=2\n---\n\n'
+                % (orig, ours),
+        }
+        traced = sweep.parse_trace_sources(self._evidence(rows))
+        self.assertEqual(sorted(traced), ['c571b30'])
+        addrs, files = zip(*traced['c571b30'])
+        self.assertEqual(list(addrs), [0x571B30])
+        self.assertEqual([f.name for f in files], ['571B30.md'])
+
+    def test_parse_trace_sources_no_front_matter(self):
+        """A body-only file and an unterminated front matter are skipped,
+        not errors (the dir also holds non-evidence markdown)."""
+        d = self._evidence({
+            'PLAIN.md': '# just a body\n',
+            'HANGING.md': '---\naddress: 0x1\nkind: trace\n',
+        })
+        self.assertEqual(sweep.parse_trace_sources(d), {})
+
+    RUN_SAMPLE = '\n'.join([
+        # clean per-set lines, EQUAL and the EQUAL(state) variant
+        '0x571B30 CoD::ApplyToTargets set1-empty: EQUAL',
+        '0x4029F0 ProjArrow::ctor set2: EQUAL(state)',
+        # machine.py's own log is relayed INDENTED for non-EQUAL sets and
+        # must not parse as verdicts ...
+        '  --- CProjectileCircleOfDeath::ApplyToTargets set9-break-mid ---',
+        '    verdict: DIFF   writes orig=104 ours=158 (kept 0/0)   '
+        'calls 8/14   icount 336/475',
+        '    call diff (first 6):',
+        "      [7] orig ['CProjectileArea::ApplyToTargets', "
+        "['0x00000000'], '0x00000000', False]",
+        "          ours ['CGameObjectArray::GetShare', ['0x00000000'], "
+        "'0x00000000', False]",
+        # ... while the unindented per-set line right after it does
+        '0x571B30 CoD::ApplyToTargets set9-break-mid: DIFF inline-ok '
+        "one-sided (ignored): ['VC6 std::list NewNode'] ; call diff "
+        '(first 6):',
+        # a case whose SETUP failed: no set name at all
+        '0x7B0B20 CVidMosaic::dtor: ERROR RuntimeError: pdb gone',
+        # oracle's own chatter and the closing summary
+        'emu: wrote /tmp/emu.json',
+        'emu: 3 cases, 3 sets: 1 EQUAL, 1 DIFF, 1 ERROR',
+    ])
+
+    def test_parse_verdicts(self):
+        verdicts, summary = sweep.parse_verdicts(self.RUN_SAMPLE)
+        self.assertEqual(verdicts, {
+            0x571B30: [
+                ('set1-empty', 'EQUAL', ''),
+                ('set9-break-mid', 'DIFF',
+                 "inline-ok one-sided (ignored): ['VC6 std::list NewNode']"
+                 ' ; call diff (first 6):'),
+            ],
+            0x4029F0: [('set2', 'EQUAL(state)', '')],
+            0x7B0B20: [('', 'ERROR', 'RuntimeError: pdb gone')],
+        })
+        self.assertEqual(summary, {'cases': 3, 'sets': 3, 'EQUAL': 1,
+                                   'DIFF': 1, 'ERROR': 1})
+
+    def test_parse_verdicts_clean_run(self):
+        out = ('\n'.join([
+            '0x7B0B20 CVidMosaic::dtor set1-null-res: EQUAL',
+            '0x7B0B20 CVidMosaic::dtor set2-full-release: EQUAL',
+            'emu: 1 cases, 2 sets: 2 EQUAL, 0 DIFF, 0 ERROR',
+        ]) + '\n')
+        verdicts, summary = sweep.parse_verdicts(out)
+        self.assertEqual(verdicts,
+                         {0x7B0B20: [('set1-null-res', 'EQUAL', ''),
+                                     ('set2-full-release', 'EQUAL', '')]})
+        self.assertEqual(summary['EQUAL'], 2)
+        self.assertTrue(all(v.startswith('EQUAL')
+                            for sets in verdicts.values()
+                            for _, v, _ in sets))
+
+    def test_parse_verdicts_no_summary(self):
+        """A run.py that died before its summary parses as no verdicts:
+        sweep treats that as a setup failure (exit 2), not a pass."""
+        verdicts, summary = sweep.parse_verdicts(
+            'Traceback (most recent call last):\n  ...\nModuleNotFoundError')
+        self.assertEqual(verdicts, {})
+        self.assertIsNone(summary)
 
 
 if __name__ == '__main__':
