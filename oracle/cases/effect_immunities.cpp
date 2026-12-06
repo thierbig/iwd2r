@@ -3,11 +3,12 @@
 //   0x4BE9A0 CGameEffectApplyEffectEquipItem::ApplyEffect      (opcode 182)
 //   0x4BEB60 CGameEffectApplyEffectEquipItemType::ApplyEffect  (opcode 183)
 //   0x4BFE20 CGameEffectImmunitySpell::ApplyEffect             (opcodes 206/290)
+//   0x564200 IcewindCGameEffectImmunityToResource::ApplyEffect (opcode 258)
 //
-// The same fixture also probes 0x564200 IcewindCGameEffectImmunityToResource
-// ::ApplyEffect (opcode 258) and disagrees with ours: the original builds the
-// inserted string from the resref at +0x90 (m_sourceRes), ours from +0x2C
-// (m_res). The row is a finding, so it is not registered here.
+// 0x564200 builds the inserted string from the resref at effect+0x90
+// (m_sourceRes, `lea ecx,[esi+0x90]` at 0x56424B); its mode-1 variable lookup
+// reads +0x2C (m_res, 0x5642E9). The earlier probe of this row was a finding
+// (ours inserted +0x2C); src now matches and the row is registered below.
 //
 // This file includes engine headers and so must not include <windows.h>: it
 // reaches the original only through CallOriginal and fixed addresses.
@@ -36,6 +37,7 @@
 #endif
 #include "CGameEffect.h"
 #include "CGameSprite.h"
+#include "IcewindCGameEffects.h"
 #ifdef _MSC_VER
 #pragma warning(pop)
 #endif
@@ -62,6 +64,7 @@ using ApplyEffectFn = int32_t(__fastcall*)(void* self, void* edx, void* sprite);
 constexpr uintptr_t kApplyEquipItem = 0x4BE9A0;
 constexpr uintptr_t kApplyEquipItemType = 0x4BEB60;
 constexpr uintptr_t kImmunitySpell = 0x4BFE20;
+constexpr uintptr_t kImmunityToResource = 0x564200;
 
 // The original's sizeof(CGameSprite).
 constexpr size_t kSpriteBlockSize = 0xA000;
@@ -423,9 +426,10 @@ struct SetInput {
     bool two;
 };
 
-// m_dwFlags 0 makes Evaluate return FALSE without touching the sprite, and
-// m_secondaryType 0 skips the item/spell feedback, so mode 0's resource-set
-// insert and the empty-resource m_done are all that runs.
+// m_dwFlags 0 skips the mode-1 variable lookup (and, for 0x4BFE20, makes
+// Evaluate return FALSE without touching the sprite); m_secondaryType 0 skips
+// the item/spell feedback. So the resource-set insert and the empty-resource
+// m_done are all that runs.
 const SetInput kSetInputs[] = {
     { { "SPWI112", "" }, { "", "" }, false },
     { { "", "SPWI112" }, { "", "" }, false },
@@ -500,21 +504,27 @@ std::string OursResourceImmunities(const CGameSprite* sprite)
     return text;
 }
 
-CGameEffect* NewOurSetEffect(const SetCall& call)
+// MakeEffect builds ours; icewind selects the 0x564200 class.
+CGameEffect* NewOurSetEffect(bool icewind, const SetCall& call)
 {
     ITEM_EFFECT itemEffect;
     std::memset(&itemEffect, 0, sizeof(itemEffect));
-    itemEffect.effectID = static_cast<WORD>(290);
+    itemEffect.effectID = static_cast<WORD>(icewind ? 258 : 290);
     itemEffect.dwFlags = 0;
 
-    auto* effect = new CGameEffectImmunitySpell(&itemEffect, CPoint(0, 0), 0, CPoint(0, 0));
+    CGameEffect* effect;
+    if (icewind) {
+        effect = new IcewindCGameEffectImmunityToResource(&itemEffect, CPoint(0, 0), 0, CPoint(0, 0));
+    } else {
+        effect = new CGameEffectImmunitySpell(&itemEffect, CPoint(0, 0), 0, CPoint(0, 0));
+    }
     effect->m_secondaryType = 0;
     SetRawResRef(effect->m_res, call.res);
     SetRawResRef(effect->m_sourceRes, call.sourceRes);
     return effect;
 }
 
-void CheckSetInsert(CaseContext& ctx, const SetInput& in)
+void CheckSetInsert(CaseContext& ctx, uintptr_t applyEffect, bool icewind, const SetInput& in)
 {
     ctx.SetInputs("m_res \"" + std::string(in.first.res) + "\", m_sourceRes " + std::string("\"")
         + in.first.sourceRes + "\""
@@ -530,7 +540,7 @@ void CheckSetInsert(CaseContext& ctx, const SetInput& in)
     int32_t oursReturns[2] = { 0, 0 };
     int32_t oursDone[2] = { 0, 0 };
     for (int i = 0; i < callCount; ++i) {
-        CGameEffect* effect = NewOurSetEffect(calls[i]);
+        CGameEffect* effect = NewOurSetEffect(icewind, calls[i]);
         oursReturns[i] = effect->ApplyEffect(ours);
         oursDone[i] = effect->m_done;
     }
@@ -544,12 +554,12 @@ void CheckSetInsert(CaseContext& ctx, const SetInput& in)
         BuildOriginalEmptySet(sprite);
         for (int i = 0; i < callCount; ++i) {
             auto* effect = OriginalBlock(kEffectBlockSize);
-            WriteU32(effect + kEffectIDOffset, 290u);
+            WriteU32(effect + kEffectIDOffset, static_cast<uint32_t>(icewind ? 258u : 290u));
             WriteI32(effect + kEffectDwFlagsOffset, 0);
             WriteU32(effect + kEffectSecondaryTypeOffset, 0);
             PutResRef(effect + kEffectResOffset, calls[i].res);
             PutResRef(effect + kEffectSourceResOffset, calls[i].sourceRes);
-            originalReturns[i] = reinterpret_cast<ApplyEffectFn>(kImmunitySpell)(effect, nullptr, sprite);
+            originalReturns[i] = reinterpret_cast<ApplyEffectFn>(applyEffect)(effect, nullptr, sprite);
             originalDone[i] = ReadI32(effect + kEffectDoneOffset);
         }
         originalSet = OriginalResourceImmunities(sprite);
@@ -587,7 +597,14 @@ void RunEquipItemType(CaseContext& ctx)
 void RunImmunitySpell(CaseContext& ctx)
 {
     for (const SetInput& in : kSetInputs) {
-        CheckSetInsert(ctx, in);
+        CheckSetInsert(ctx, kImmunitySpell, false, in);
+    }
+}
+
+void RunImmunityToResource(CaseContext& ctx)
+{
+    for (const SetInput& in : kSetInputs) {
+        CheckSetInsert(ctx, kImmunityToResource, true, in);
     }
 }
 
@@ -596,3 +613,4 @@ void RunImmunitySpell(CaseContext& ctx)
 ORACLE_CASE("effect_immunities/apply_equip_item", RunEquipItem);
 ORACLE_CASE("effect_immunities/apply_equip_item_type", RunEquipItemType);
 ORACLE_CASE("effect_immunities/immunity_spell", RunImmunitySpell);
+ORACLE_CASE("effect_immunities/immunity_to_resource", RunImmunityToResource);
