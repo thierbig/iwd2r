@@ -808,8 +808,7 @@ void RemoveEffectOfResource(CaseContext& ctx)
         std::vector<ListEntry> timedEntries;
         pick(equipedEntries);
         pick(timedEntries);
-        CheckRemoveEffect(ctx, MakeInput(pool[next() % 7], next() % 4, std::move(equipedEntries),
-                                  std::move(timedEntries)));
+        CheckRemoveEffect(ctx, MakeInput(pool[next() % 7], next() % 4, std::move(equipedEntries), std::move(timedEntries)));
     }
 }
 
