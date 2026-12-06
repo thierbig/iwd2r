@@ -26,8 +26,15 @@
 //
 // Calling conventions (objdump of the vanilla exe): __thiscall, called here
 // through __fastcall pointers whose edx argument is unused.
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4121 4201)
+#endif
 #include "CBlood.h"
 #include "CParticle.h"
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 #include "msvc_rand.h"
 
 #include "oracle/runner/compare.h"
