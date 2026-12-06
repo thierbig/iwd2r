@@ -46,14 +46,9 @@ CDimm::CDimm()
 CDimm::~CDimm()
 {
     m_lDirectories.RemoveAll();
-
-    // NOTE: the `free` at +0x250 is CDimmKeyTable's inlined destructor
-    // freeing m_cKeyTable.m_pResFileNameEntries (m_cKeyTable starts at 0x24C,
-    // the field at +4); the other key-table members are implicitly destroyed.
-    if (m_cKeyTable.m_pResFileNameEntries != NULL) {
-        free(m_cKeyTable.m_pResFileNameEntries);
-        m_cKeyTable.m_pResFileNameEntries = NULL;
-    }
+    // The free of m_cKeyTable.m_pResFileNameEntries (+0x250) belongs to
+    // ~CDimmKeyTable and is emitted at the member-dtor slot: after
+    // m_lDirectories, before cResCache.
 }
 
 // 0x782240

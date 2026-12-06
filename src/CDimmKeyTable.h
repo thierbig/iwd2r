@@ -1,6 +1,8 @@
 #ifndef CDIMMKEYTABLE_H_
 #define CDIMMKEYTABLE_H_
 
+#include <stdlib.h>
+
 #include "CResRef.h"
 #include "ChDataTypes.h"
 
@@ -30,6 +32,16 @@ public:
         m_pEntries = NULL;
         field_1C = 0;
         field_20 = 0;
+    }
+
+    // 0x7820d4: inlined at the member-dtor slot of ~CDimm (after
+    // m_lDirectories, before cResCache).
+    ~CDimmKeyTable()
+    {
+        if (m_pResFileNameEntries != NULL) {
+            free(m_pResFileNameEntries);
+            m_pResFileNameEntries = NULL;
+        }
     }
 
     BOOL AddKey(CResRef cResRef, USHORT nResType, RESID nID);
