@@ -436,21 +436,15 @@ WaypointInput WaypointsOf(const std::vector<std::pair<int32_t, int32_t>>& cells,
 // lengths are 1 or sqrt(2) on both sides. The result point, the index, the
 // reached-end flag and the whole path array are compared.
 //
-// FINDING (the 0x734720 evidence stays read-only until src settles it): the
-// interpolation divisor is round-to-nearest in the exe but truncated in ours.
-// 0x7348f3-0x734901 is `call CUtil_Hypotenuse` (the CRT sqrt, 0x7E8034),
-// `fadd qword ptr [0x848dd0]` (the double 0.5 in .rdata), `call __ftol`:
-// iDist = (LONG)(sqrt(dx*dx + dy*dy) + 0.5). Ours spells
-// `LONG iDist = (LONG)dist;` (src/CGameSprite.cpp:19261). A segment whose
-// length has a fractional part of at least 0.5 therefore lands elsewhere:
-// - path cells (0,0),(2,2), nPath 2, delay -1 (sqrt(8) = 2.828: divisor 3 in
-//   the exe, 2 in ours): original result (64,48), rewritten cell 0x189C4;
-//   ours (80,60), 0x18885.
-// - path cells (0,0),(4,4), nPath 2, delay 1 (sqrt(32) = 5.657: 6 vs 5):
-//   original result (32,24), rewritten cell 0x18C42; ours (16,12), 0x18D81.
-// Those two are left out of the comparison. The other interpolation inputs
-// below use segments whose length is an integer or has a fraction under 0.5
-// (both sides agree), and the random walks stay on adjacent cells.
+// The interpolation divisor is round-to-nearest in the exe: 0x7348f3-0x734901
+// is `call CUtil_Hypotenuse` (the CRT sqrt, 0x7E8034), `fadd qword ptr
+// [0x848dd0]` (the double 0.5 in .rdata), `call __ftol`:
+// iDist = (LONG)(sqrt(dx*dx + dy*dy) + 0.5); the tree spells it the same way
+// since the 0x734720 fix. Two inputs pin the rounding where truncation lands
+// elsewhere: cells (0,0),(2,2) with delay -1 (sqrt(8) = 2.828, divisor 3, not
+// 2) and cells (0,0),(4,4) with delay 1 (sqrt(32) = 5.657, divisor 6, not 5).
+// The remaining interpolations use integer lengths or fractions under 0.5,
+// and the random walks stay on adjacent cells.
 void ComputeWaypointCase(CaseContext& ctx)
 {
     LONG* originalPath = nullptr;
@@ -552,9 +546,9 @@ void ComputeWaypointCase(CaseContext& ctx)
     add({ { 300, 300 }, { 301, 300 } }, -5, "interpolation off the grid's high edge, delay -5");
     add({ { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 0 }, { 4, 0 }, { 5, 0 } }, -3,
         "interpolation over an axis, delay -3, nPath 6");
-    // Non-adjacent segments whose length is an integer or a fraction under 0.5,
-    // so the exe's round-to-nearest divisor equals our truncating one (the
-    // fractional-at-least-0.5 segments are the finding above).
+    // Non-adjacent segments of integer length (both sides agree), then the two
+    // whose length's fraction reaches 0.5 and so pins the exe's rounding of the
+    // interpolation divisor.
     add({ { 0, 0 }, { 4, 2 } }, 1, "interpolation over a 4x2 segment, delay 1");
     add({ { 0, 0 }, { 5, 2 } }, 1, "interpolation over a 5x2 segment, delay 1");
     add({ { 0, 0 }, { 6, 2 } }, 1, "interpolation over a 6x2 segment, delay 1");
@@ -562,6 +556,8 @@ void ComputeWaypointCase(CaseContext& ctx)
     add({ { 0, 0 }, { 3, 4 } }, 1, "interpolation over a 3-4-5 triangle, delay 1");
     add({ { 0, 0 }, { 6, 8 } }, 2, "interpolation over a 6-8-10 triangle, delay 2");
     add({ { 0, 0 }, { 5, 12 } }, 3, "interpolation over a 5-12-13 triangle, delay 3");
+    add({ { 0, 0 }, { 2, 2 } }, -1, "interpolation over a sqrt(8) segment, delay -1");
+    add({ { 0, 0 }, { 4, 4 } }, 1, "interpolation over a sqrt(32) segment, delay 1");
 
     for (const WaypointInput& in : inputs) {
         check(in);
