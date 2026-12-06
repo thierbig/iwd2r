@@ -2,16 +2,16 @@
 
 Evidence + exe disasm: `mov eax,[ecx+0x499e]; ret` -- dword read of
 m_bFontRectOutline (/* 499E */, src/CBaldurChitin.h:189).  Ours
-(src/CBaldurChitin.cpp) is the same getter but our compiled class sits
-0x3DA below the annotations (our disasm: mov eax,[ecx+0x45c4]
-@0x48E3B0), so the flag is seeded through ctx['off'][side] -- pure
-read, field_mapped stays off, no other state.  Our PDB carries two
-full CBaldurChitin records (stale-TU duplicates: 0x5CA8 sizeof 19328
-with the flag at 0x45D8 -- wrong; 0x1C1EE sizeof 19304 with it at
-0x45C4 -- matches the linked codegen), and first-wins picks the stale
-one, so 'pdb_sizeof' 19304 selects the right record.  this_size is
-the exe max annotation (+4); the drift means our side only needs
-0x45C8 but the shared this block must cover the exe's 0x49A2.  Sets
+(src/CBaldurChitin.cpp) is the same getter; our compiled displacement
+resolves LIVE from the build PDB through ctx['off'][side] -- pure
+read, field_mapped stays off, no other state.  The landing literal
+0x45C4 (pdb_sizeof 19304 pin) drifted when main moved the compat
+CList/CCriticalSection/CArray layouts and pinned CChitin to the exe:
+the current codegen reads [ecx+0x49F0] and the pin now selects the
+STALE full record (flag 0x45C4), so the pin is dropped and the
+highest-index pick (c552f532a) resolves the current record -- the
+c509730 rot pattern, ours-side offsets never hard-coded.  this_size
+is the exe max annotation (+4), which also covers ours' 0x49F4.  Sets
 drive 0, 1, and a non-boolean 2 to catch any masking difference.
 """
 
@@ -25,7 +25,6 @@ CASE = {
     'convention': 'thiscall',
     'this_class': 'CBaldurChitin',
     'this_size': 0x4F44,        # exe max annotation 0x4F40 (+4)
-    'pdb_sizeof': 19304,
     'members': ('m_bFontRectOutline',),
     'field_mapped': False,
     'extra': {},
