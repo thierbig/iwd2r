@@ -3,7 +3,14 @@
 // This file includes engine headers and so must not include <windows.h>
 // (compat's win_types.h defines the same names): it reaches the original only
 // through CallOriginal and the addresses in vanilla_config.h.
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4121 4201)
+#endif
 #include "IcewindMisc.h"
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 #include "msvc_rand.h"
 
 #include "oracle/runner/compare.h"

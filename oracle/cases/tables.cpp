@@ -21,9 +21,16 @@
 // CRuleTables methods are __thiscall (this in ecx, callee pops), called here
 // through __fastcall pointers whose edx argument is unused. None returns a
 // struct, so there is no hidden return pointer.
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4121 4201)
+#endif
 #include "C2DArray.h"
 #include "CRuleTables.h"
 
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 #include "oracle/runner/compare.h"
 #include "oracle/runner/generators.h"
 #include "oracle/runner/registry.h"
