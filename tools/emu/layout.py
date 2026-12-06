@@ -559,6 +559,33 @@ def our_offsets(pdb_path, cls, verbose=False, sizeof=None):
                                              sizeof=sizeof)}
 
 
+def nested_offset(pdb_path, cls, path, verbose=False, sizeof=None):
+    """Byte offset of a nested member, resolved live through the build PDB:
+    path ('m_explosion3', 'm_sound') walks cls -> m_explosion3 -> m_sound,
+    each step's offset taken from that step's own record, so cases never
+    hard-code ours-side offsets (the layout-move rot: c509730 / c467a80 /
+    c536fc0 pattern).  sizeof pins only the TOP-level record; nested steps
+    use the default pick (member type records are shared, not stale
+    duplicated per TU).  Raises KeyError loudly on a stale path -- a
+    silently wrong offset would fake an EQUAL."""
+    warn = lambda msg: print(f'nested_offset: {msg}', file=sys.stderr)
+    table = load_pdb_types(pdb_path, verbose=verbose)
+    ti = _pick_full_record(table, cls, sizeof, warn)
+    flat = {name: off for name, off, _size
+            in _our_flat(table, cls, warn, ti=ti, sizeof=sizeof)}
+    off = flat[path[0]]            # KeyError = stale path, loud
+    mti = _member_ti(table, ti, path[0])
+    for name in path[1:]:
+        cti = _class_ti(table, mti)
+        if cti is None:
+            raise KeyError(f'{cls}.' + '.'.join(path)
+                           + f': {path[0]} is not a class-typed member')
+        sub = {n: o for n, o, _s in _our_flat(table, cls, warn, ti=cti)}
+        off += sub[name]           # KeyError = stale path, loud
+        mti = _member_ti(table, cti, name)
+    return off
+
+
 # ------------------------------------------------------------------- join
 
 def header_index(header_dir):
