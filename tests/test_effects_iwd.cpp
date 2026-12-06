@@ -934,13 +934,32 @@ TEST_CASE("effects-iwd: immunity to resource (258) type 1 checks and clears the 
     CHECK(pEffect->ApplyEffect(pSprite) == TRUE);
     CHECK(pEffect->m_done == TRUE);
 
-    // Type 0 with a resref: added to the resource immunities.
+    // Type 0 inserts the resref at m_sourceRes (+0x90), not m_res (+0x2C):
+    // the exe reads the insert string from 0x564246 and only the type-1
+    // variable lookup from m_res. m_res alone must not be inserted.
     pSprite->GetDerivedStats()->m_resourceImmunities.clear();
     pEffect = Decode(pSprite, ICEWIND_CGAMEEFFECT_IMMUNITYTORESOURCE, 0, 0);
     pEffect->m_res = "SPWI112";
     CHECK(pEffect->ApplyEffect(pSprite) == TRUE);
     CHECK(pEffect->m_done == FALSE);
+    CHECK(pSprite->GetDerivedStats()->m_resourceImmunities.empty());
+
+    // m_sourceRes is the one inserted.
+    pSprite->GetDerivedStats()->m_resourceImmunities.clear();
+    pEffect = Decode(pSprite, ICEWIND_CGAMEEFFECT_IMMUNITYTORESOURCE, 0, 0);
+    pEffect->m_sourceRes = "SPWI112";
+    CHECK(pEffect->ApplyEffect(pSprite) == TRUE);
+    CHECK(pEffect->m_done == FALSE);
     CHECK(pSprite->GetDerivedStats()->m_resourceImmunities.count("SPWI112") == 1);
+
+    // Both set differently: the m_sourceRes one wins.
+    pSprite->GetDerivedStats()->m_resourceImmunities.clear();
+    pEffect = Decode(pSprite, ICEWIND_CGAMEEFFECT_IMMUNITYTORESOURCE, 0, 0);
+    pEffect->m_res = "SPWI112";
+    pEffect->m_sourceRes = "SPPR101";
+    CHECK(pEffect->ApplyEffect(pSprite) == TRUE);
+    CHECK(pSprite->GetDerivedStats()->m_resourceImmunities.count("SPPR101") == 1);
+    CHECK(pSprite->GetDerivedStats()->m_resourceImmunities.count("SPWI112") == 0);
     pSprite->GetDerivedStats()->m_resourceImmunities.clear();
 }
 
