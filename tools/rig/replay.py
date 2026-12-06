@@ -121,26 +121,28 @@ def recorder_environment(script_win, replay_dir_win, seed, dump_every):
             'IWD2R_SEED': str(seed)}
 
 
-def driver_config(injector_win, recorder_win, exe_win, game_win,
-                  results_win, tools_win, script_win, seed, dump_every,
-                  timeout):
+def driver_config(injector_win, recorder_win, exe_win, game_win, script_win,
+                  seed, dump_every, timeout):
     """config.json for tools/sandbox/replay-driver.ps1, the same fields
-    tools/winsandbox.py's replay_driver_config writes. Paths are the
-    sandbox's; the game path is the host's because the copy names it."""
-    replay_dir = results_win + r'\replay'
+    tools/winsandbox.py's replay_driver_config writes. Every path is the
+    *sandbox's*: the build is mapped read-only at BOX_ORACLE and the run
+    folder's results and tools at BOX_RESULTS/BOX_TOOLS, so the host paths
+    would not resolve inside. Only the game stays at its host path, because
+    the copy's INI names it."""
+    replay_dir = BOX_REPLAY_DIR
     return {
         'injector': injector_win,
         'recorder': recorder_win,
         'exe': exe_win,
         'workdir': game_win,
         'replay_dir': replay_dir,
-        'results': results_win,
+        'results': BOX_RESULTS,
         'env': recorder_environment(script_win, replay_dir, seed, dump_every),
         'timeout': timeout,
         'backstop': timeout + BACKSTOP,
-        'exclusions': [BOX_ORACLE, game_win, results_win],
+        'exclusions': [BOX_ORACLE, game_win, BOX_RESULTS],
         'stop_audio': False,
-        'directplay': tools_win + r'\directplay',
+        'directplay': BOX_TOOLS + r'\directplay',
         'shutdown': True,
     }
 
@@ -320,8 +322,9 @@ def run_record(args):
     os.makedirs(tools)
     shutil.copyfile(script, os.path.join(results, 'replay', 'scenario.txt'))
     config = driver_config(
-        injector, recorder, os.path.join(game, 'iwd2.exe'), game, results,
-        tools, BOX_REPLAY_DIR + r'\scenario.txt', args.seed, args.dump_every,
+        BOX_ORACLE + r'\injector.exe', BOX_ORACLE + r'\recorder.dll',
+        os.path.join(game, 'iwd2.exe'), game,
+        BOX_REPLAY_DIR + r'\scenario.txt', args.seed, args.dump_every,
         args.timeout)
     with open(os.path.join(tools, 'config.json'), 'w') as f:
         json.dump(config, f, indent=1)

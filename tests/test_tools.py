@@ -28355,26 +28355,31 @@ class ReplayRigTest(unittest.TestCase):
                                r'C:\iwd2r\results\replay',
                                'IWD2R_DUMP_EVERY': '60', 'IWD2R_SEED': '7'})
 
-    def test_driver_config_has_the_fields_replay_driver_reads(self):
+    def test_driver_config_paths_are_the_sandbox_s(self):
         cfg = rig_replay.driver_config(
             r'C:\iwd2r\oracle\injector.exe',
             r'C:\iwd2r\oracle\recorder.dll',
             r'C:\game\iwd2.exe', r'C:\game',
-            r'C:\iwd2r\results', r'C:\iwd2r\tools',
             r'C:\iwd2r\results\replay\scenario.txt', 3, 30, 120)
-        self.assertEqual(cfg['injector'], r'C:\iwd2r\oracle\injector.exe')
-        self.assertEqual(cfg['recorder'], r'C:\iwd2r\oracle\recorder.dll')
+        self.assertEqual(cfg['injector'], rig_replay.BOX_ORACLE +
+                         r'\injector.exe')
+        self.assertEqual(cfg['recorder'], rig_replay.BOX_ORACLE +
+                         r'\recorder.dll')
         self.assertEqual(cfg['exe'], r'C:\game\iwd2.exe')
         self.assertEqual(cfg['workdir'], r'C:\game')
-        self.assertEqual(cfg['replay_dir'], r'C:\iwd2r\results\replay')
-        self.assertEqual(cfg['results'], r'C:\iwd2r\results')
+        self.assertEqual(cfg['replay_dir'], rig_replay.BOX_REPLAY_DIR)
+        self.assertEqual(cfg['results'], rig_replay.BOX_RESULTS)
         self.assertEqual(cfg['env']['IWD2R_SEED'], '3')
         self.assertEqual(cfg['env']['IWD2R_DUMP_EVERY'], '30')
+        self.assertEqual(cfg['env']['IWD2R_SCRIPT'], rig_replay.BOX_REPLAY_DIR +
+                         r'\scenario.txt')
         self.assertEqual(cfg['timeout'], 120)
         self.assertEqual(cfg['backstop'], 120 + rig_replay.BACKSTOP)
+        self.assertIn(rig_replay.BOX_ORACLE, cfg['exclusions'])
         self.assertIn(r'C:\game', cfg['exclusions'])
-        self.assertEqual(cfg['directplay'],
-                         r'C:\iwd2r\tools\directplay')
+        self.assertIn(rig_replay.BOX_RESULTS, cfg['exclusions'])
+        self.assertEqual(cfg['directplay'], rig_replay.BOX_TOOLS +
+                         r'\directplay')
         self.assertFalse(cfg['stop_audio'])
         self.assertTrue(cfg['shutdown'])
 
