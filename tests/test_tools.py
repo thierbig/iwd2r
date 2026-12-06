@@ -1,8 +1,8 @@
 """Tests for tools/gen_map.py, tools/check_evidence.py, tools/gen_fields.py,
 tools/minischema.py, tools/shaders.py, tools/xrec.py, tools/wso_fetch.py,
-tools/wave.py and the pure parts of tools/play.py, tools/realinput.py,
-tools/winsandbox.py, tools/oracle.py, tools/ghidra/labels.py and the project
-bookkeeping of tools/ghidra/make_dll_project.py.
+tools/wave.py, the pure parts of tools/rig/replay.py, tools/play.py,
+tools/realinput.py, tools/winsandbox.py, tools/oracle.py, tools/ghidra/labels.py
+and the project bookkeeping of tools/ghidra/make_dll_project.py.
 
 Run from the repository root: python3 -I tests/test_tools.py
 
@@ -158,6 +158,7 @@ triage = load_tool('triage')
 driver = load_tool('driver')
 coverage = load_tool('coverage')
 shaders = load_tool('shaders')
+rig_replay = load_tool('rig/replay')
 
 
 def load_ghidra_tool(name):
@@ -28317,6 +28318,141 @@ class ChrFixtureTest(unittest.TestCase):
             (5, 4): [9, 13],
             (5, 5): [32],
         })
+
+
+class ReplayRigTest(unittest.TestCase):
+    """tools/rig/replay.py: the formats a two-host replay hands the sandbox
+    driver and the recorder (the halves that touch a machine are not tested
+    here)."""
+
+    INI = '[Game Options]\nFull Screen=1\nResolution=1024\n' \
+          '[Sounds]\nVolume Movie=90\nVolume Music=80\nVolume Voices=70\n' \
+          'Volume Ambients=60\nVolume SFX=50\n'
+
+    def test_sandbox_ini_is_windowed_at_800x600_and_muted(self):
+        text = rig_replay.sandbox_ini(self.INI)
+        self.assertIn('Full Screen=0\n', text)
+        self.assertIn('Resolution=800\n', text)
+        for key in ('Movie', 'Music', 'Voices', 'Ambients', 'SFX'):
+            self.assertIn('Volume %s=0\n' % key, text)
+        # Everything else is kept.
+        self.assertIn('[Game Options]\n', text)
+        self.assertIn('[Sounds]\n', text)
+
+    def test_sandbox_ini_rejects_a_missing_key(self):
+        with self.assertRaises(ValueError):
+            rig_replay.sandbox_ini('[Game Options]\nResolution=800\n')
+        with self.assertRaises(ValueError):
+            rig_replay.sandbox_ini('[Game Options]\nFull Screen=0\n')
+
+    def test_recorder_environment_names_the_paths_the_recorder_reads(self):
+        env = rig_replay.recorder_environment(
+            r'C:\iwd2r\results\replay\scenario.txt',
+            r'C:\iwd2r\results\replay', 7, 60)
+        self.assertEqual(env, {'IWD2R_SCRIPT':
+                               r'C:\iwd2r\results\replay\scenario.txt',
+                               'IWD2R_REPLAY_DIR':
+                               r'C:\iwd2r\results\replay',
+                               'IWD2R_DUMP_EVERY': '60', 'IWD2R_SEED': '7'})
+
+    def test_driver_config_has_the_fields_replay_driver_reads(self):
+        cfg = rig_replay.driver_config(
+            r'C:\iwd2r\oracle\injector.exe',
+            r'C:\iwd2r\oracle\recorder.dll',
+            r'C:\game\iwd2.exe', r'C:\game',
+            r'C:\iwd2r\results', r'C:\iwd2r\tools',
+            r'C:\iwd2r\results\replay\scenario.txt', 3, 30, 120)
+        self.assertEqual(cfg['injector'], r'C:\iwd2r\oracle\injector.exe')
+        self.assertEqual(cfg['recorder'], r'C:\iwd2r\oracle\recorder.dll')
+        self.assertEqual(cfg['exe'], r'C:\game\iwd2.exe')
+        self.assertEqual(cfg['workdir'], r'C:\game')
+        self.assertEqual(cfg['replay_dir'], r'C:\iwd2r\results\replay')
+        self.assertEqual(cfg['results'], r'C:\iwd2r\results')
+        self.assertEqual(cfg['env']['IWD2R_SEED'], '3')
+        self.assertEqual(cfg['env']['IWD2R_DUMP_EVERY'], '30')
+        self.assertEqual(cfg['timeout'], 120)
+        self.assertEqual(cfg['backstop'], 120 + rig_replay.BACKSTOP)
+        self.assertIn(r'C:\game', cfg['exclusions'])
+        self.assertEqual(cfg['directplay'],
+                         r'C:\iwd2r\tools\directplay')
+        self.assertFalse(cfg['stop_audio'])
+        self.assertTrue(cfg['shutdown'])
+
+    def test_wsb_maps_the_four_folders_with_their_access(self):
+        folders = rig_replay.replay_folders(
+            r'C:\build', r'C:\game', r'C:\run')
+        text = rig_replay.wsb_text(folders, 'powershell.exe -File x.ps1')
+        root = ET.fromstring(text)
+        self.assertEqual(root.find('vGPU').text, 'Enable')
+        self.assertEqual(root.find('Networking').text, 'Disable')
+        self.assertEqual(root.find('MemoryInMB').text,
+                         str(rig_replay.MEMORY_MB))
+        mapped = [(f.find('HostFolder').text, f.find('SandboxFolder').text,
+                   f.find('ReadOnly').text)
+                  for f in root.find('MappedFolders')]
+        self.assertEqual(mapped, [
+            (r'C:\build', rig_replay.BOX_ORACLE, 'true'),
+            (r'C:\game', r'C:\game', 'false'),
+            (r'C:\run\results', rig_replay.BOX_RESULTS, 'false'),
+            (r'C:\run\tools', rig_replay.BOX_TOOLS, 'true'),
+        ])
+        self.assertEqual(root.find('LogonCommand/Command').text,
+                         'powershell.exe -File x.ps1')
+
+    def test_logon_command_runs_the_replay_driver_with_the_config(self):
+        command = rig_replay.logon_command()
+        self.assertIn('replay-driver.ps1', command)
+        self.assertIn(r'C:\iwd2r\tools\config.json', command)
+
+    def test_launch_task_command_is_an_interactive_scheduled_task(self):
+        command = rig_replay.launch_task_command(
+            r'C:\run\run.wsb', 'MARVIN\\barto')
+        self.assertIn('Register-ScheduledTask', command)
+        self.assertIn('-LogonType Interactive', command)
+        self.assertIn('-RunLevel Limited', command)
+        self.assertIn('Start-ScheduledTask', command)
+        self.assertIn('MARVIN\\barto', command)
+        self.assertIn('run.wsb', command)
+        self.assertIn('WindowsSandbox.exe', command)
+
+    def test_staging_plan_matches_names_case_insensitively(self):
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, 'DPLAYX.DLL'), 'w').close()
+            open(os.path.join(d, 'dpnet.dll'), 'w').close()
+            pairs, missing = rig_replay.staging_plan(
+                d, ('dplayx.dll', 'dpnet.dll', 'missing.dll'))
+        self.assertEqual([name for _, name in pairs],
+                         ['dplayx.dll', 'dpnet.dll'])
+        self.assertEqual([os.path.basename(source) for source, _ in pairs],
+                         ['DPLAYX.DLL', 'dpnet.dll'])
+        self.assertEqual(missing, ['missing.dll'])
+
+    def test_sandbox_running_reads_the_tasklist_listing(self):
+        self.assertTrue(rig_replay.sandbox_running(
+            '"WindowsSandbox.exe","1234","Console","1","10,000 K"'))
+        self.assertTrue(rig_replay.sandbox_running(
+            '"WindowsSandboxRemoteSession.exe","1","Console","1","1 K"'))
+        self.assertFalse(rig_replay.sandbox_running('"explorer.exe","1"'))
+        self.assertFalse(rig_replay.sandbox_running(''))
+
+    def test_build_dir_is_the_preset_output(self):
+        self.assertEqual(
+            rig_replay.build_dir(r'C:\wt\tree'),
+            os.path.join(r'C:\wt\tree', 'build', 'windows-msvc-x86',
+                         'oracle', 'RelWithDebInfo'))
+
+    def test_required_arguments(self):
+        # Both subcommands require their inputs; the parser exits rather than
+        # running half a rig operation.
+        quiet = io.StringIO()
+        with contextlib.redirect_stderr(quiet):
+            with self.assertRaises(SystemExit):
+                rig_replay.main([])
+            with self.assertRaises(SystemExit):
+                rig_replay.main(['record'])
+            with self.assertRaises(SystemExit):
+                rig_replay.main(['compare'])
+
 
 
 if __name__ == '__main__':
