@@ -63,19 +63,26 @@ GetMessageHandler = pure &member) run unwatched.
 
 Layout reconciliation (setup only, per c467900): inputs written at each
 side's own offsets (CGameArea m_lVertSort exe 0x992 via src comment /
-ours 2460 via iwd2r.pdb; both CList flavors keep the VC6 vptr@0,
+ours via iwd2r.pdb; both CList flavors keep the VC6 vptr@0,
 head@4, tail@8 shape, so the tail pointer sits at list+8 on both sides
 and hand-built 12-byte nodes {pNext, pPrev, data} walk identically);
 the fake chitin is placed per side as BLK_LO+0x2000+(0x4980-handler) so
 BOTH handlers land on one address (exe +0x4980; ours m_cMessageHandler
-verified IN-BINARY as 0x45b0 -- ours' compiled accessor 0x48E9F0 behind
-the incremental-link thunk 0x4015cd is `lea eax,[ecx+0x45b0]; ret`;
-iwd2r.pdb says 0x45c4, wrong by +0x14, the bytes win) and the
+read LIVE from the build PDB -- c467a80 pattern) and the
 AddMessage `this` compares equal; the game pointer is seeded into the
-chitin at each side's own m_pObjectGame offset (exe +0x1c54, ours
-+0x17ec) shifted by GAME_SHIFT = m_cObjectArray exe 0x372c - ours 0x3690
-= 0x9c (c47a1c0 precedent) so both sides pass the same array address
-into GetShare/ReleaseShare.  CGameObject::m_id exe +0x5c / ours +0x64.
+chitin at each side's own m_pObjectGame offset (exe +0x1c54 via src
+comment, ours via iwd2r.pdb) shifted by m_cObjectArray exe 0x372c -
+ours' PDB-read offset (0x50 at time of writing) so both sides pass the
+same array address into GetShare/ReleaseShare.  CGameObject::m_id per
+side comes from class_layout's own ctx['off'] (exe +0x5c / ours +0x64).
+All ours-side offsets were hard-coded 2026-12-03 values until main's
+CBaldurChitin/CInfGame gained members (m_cMessageHandler 0x45b0 ->
+0x49d0, m_cObjectArray 0x3690 -> 0x36dc) and every call-arg cell DIFFed
+(fixture rot, measured 2026-12-06) -- hence the live reads.  History:
+that first pdb read WAS stale for m_cMessageHandler (+0x14, bytes won
+then); the current build's pdb agrees with ours' compiled accessor
+again, and a future stale-pdb regression now fails loudly in the call
+args instead of silently passing.
 
 KNOWN-DIVERGENCE (full-pass sets type1-full / type49-full /
 boundary-id-max-full / multi-node-full, kept on purpose): when the type
@@ -92,7 +99,7 @@ record.  Everything before msg+0xc (vtable zap, caller/target ids) and
 every branch arm around the payload (empty, self-skip, share-miss,
 type-fail, new-null) is EQUAL.
 
-MEASURED (oracle emu, 2026-12-03): 9 EQUAL + the four documented DIFFs
+MEASURED (oracle emu, 2026-12-06): 9 EQUAL + the four documented DIFFs
 above (calls 5/5 everywhere on the full sets; only the heap payload
 write sequence diverges); see docs/evidence/4637B0.md.
 """
@@ -100,8 +107,8 @@ write sequence diverges); see docs/evidence/4637B0.md.
 import struct
 
 VT_BASE = 0x800
-GAME_SHIFT = 0x9C          # CInfGame m_cObjectArray exe 0x372c / ours 0x3690
-POBJ_MID = {'orig': 0x5C, 'ours': 0x64}    # CGameObject::m_id per image
+EXE_OBJARR = 0x372C        # CInfGame m_cObjectArray, exe inline `lea ecx,[eax+0x372c]`
+EXE_HANDLER = 0x4980       # CBaldurChitin m_cMessageHandler, exe inline `lea ecx,[chitin+0x4980]`
 
 CASE = {
     'name': 'CGameAIBase::ClearAllActions',
@@ -138,8 +145,12 @@ _GEO = {}           # side -> {mpgame, handler, lvert} offsets
 
 
 def _geo(side, pe):
-    """CBaldurChitin m_pObjectGame / m_cMessageHandler and CGameArea
-    m_lVertSort, per side (exe: src /* XXXX */ comments; ours: pdb)."""
+    """CBaldurChitin m_pObjectGame / m_cMessageHandler, CInfGame
+    m_cObjectArray and CGameArea m_lVertSort, per side (exe: src
+    /* XXXX */ comments, vanilla literals that never rot; ours: the
+    build PDB, read live -- c467a80 pattern -- so a main-side layout
+    move cannot silently keep stale constants: the fixture lands the
+    shared addresses wrong and the call-arg cells DIFF loudly)."""
     if side not in _GEO:
         from pathlib import Path
         import layout
@@ -154,15 +165,9 @@ def _geo(side, pe):
             pdb = Path(pe.path).with_suffix('.pdb')
             ch = layout.our_offsets(pdb, 'CBaldurChitin')
             _GEO[side] = {'mpgame': ch['m_pObjectGame'][0],
-                          # iwd2r.pdb says m_cMessageHandler = 0x45c4, but
-                          # ours' COMPILED accessor (0x48E9F0, reached from
-                          # ClearAllActions through the incremental-link
-                          # thunk 0x4015cd) is `lea eax,[ecx+0x45b0]; ret`
-                          # -- the bytes win by 0x14.  Placing the chitin
-                          # from the pdb value lands ours' handler 0x14
-                          # past the shared fixture address and every
-                          # AddMessage this diffs (measured, first run).
-                          'handler': 0x45B0,
+                          'handler': ch['m_cMessageHandler'][0],
+                          'objarr': layout.our_offsets(
+                              pdb, 'CInfGame')['m_cObjectArray'][0],
                           'lvert': layout.our_offsets(
                               pdb, 'CGameArea')['m_lVertSort'][0]}
     return _GEO[side]
@@ -184,13 +189,15 @@ def build(side, inp, pe, addrs, ctx):
 
     # fake chitin placed so BOTH handlers land on BLK_LO+0x2000+0x4980
     # (exe inlines lea ecx,[chitin+0x4980]; ours' GetMessageHandler
-    # returns & m_cMessageHandler at its own offset).  The m_pObjectGame
-    # slot inside it is READ on both sides (exe inline, ours real
-    # accessor), so the game pointer goes there, shifted on ours by
-    # GAME_SHIFT so both object-array addresses agree.
-    chitin = BLK_LO + 0x2000 + (0x4980 - geo['handler'])
+    # returns & m_cMessageHandler at its own, PDB-read offset).  The
+    # m_pObjectGame slot inside it is READ on both sides (exe inline,
+    # ours real accessor), so the game pointer goes there, shifted on
+    # ours so both object-array addresses agree (exe 0x372c inline vs
+    # ours' own offset -- was a hard-coded GAME_SHIFT 0x9c until main's
+    # CInfGame gained members and moved m_cObjectArray 0x3690 -> 0x36dc).
+    chitin = BLK_LO + 0x2000 + (EXE_HANDLER - geo['handler'])
     assert BLK_LO <= chitin < BLK_LO + 0x8000, hex(chitin)
-    game_side = game + (GAME_SHIFT if side == 'ours' else 0)
+    game_side = game + (EXE_OBJARR - geo['objarr'] if side == 'ours' else 0)
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
     m.uc.mem_write(chitin + geo['mpgame'], struct.pack('<I', game_side))
 
@@ -210,10 +217,12 @@ def build(side, inp, pe, addrs, ctx):
                    struct.pack('<I', nodes[0] if nodes else 0))
 
     # fake shared object: vtable with GetObjectType at slot +4 (both
-    # images) and a seed m_id for the message ctors to read.
+    # images) and a seed m_id for the message ctors to read, at the
+    # CGameObject::m_id offset class_layout resolved for THIS side
+    # (exe 0x5c / ours 0x64 at time of writing).
     m.uc.mem_write(pobj, struct.pack('<I', vtbl))
     m.uc.mem_write(vtbl + 4, struct.pack('<I', STUB_PAGE + VT_BASE))
-    m.uc.mem_write(pobj + POBJ_MID[side], struct.pack('<I', 0x66))
+    m.uc.mem_write(pobj + off['m_id'], struct.pack('<I', 0x66))
 
     if side == 'orig':
         # slot 0x84713c (.rdata RVA 0x44713c) is the UNBOUND IAT entry for
