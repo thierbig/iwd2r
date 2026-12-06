@@ -170,7 +170,12 @@ CVisualEffect::CVisualEffect()
     m_nDirection = 0;
     m_nNewDirection = 0;
     memcpy(m_terrainTable, DEFAULT_TERRAIN_TABLE, sizeof(m_terrainTable));
-    m_AISpeed = AI_SPEED_NORMAL;
+    // 0x55498F: mov cl, byte ptr [0x84C513] (AI_SPEED_HASTED == 0; the exe
+    // dump reads 0x84C511=0x01 NORMAL, 0x84C512=0x03 SLOWED, 0x84C513=0x00
+    // HASTED) then 0x554995: mov byte ptr [esi+0x6A], cl.  The base ctor
+    // 0x4C7B9C hard-codes AI_SPEED_NORMAL (1); the derived ctor overwrites
+    // it with HASTED.
+    m_AISpeed = AI_SPEED_HASTED;
 }
 
 // 0x5549D0

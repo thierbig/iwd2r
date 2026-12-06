@@ -804,6 +804,37 @@ TEST_CASE("ProcessEffectList: the encumbrance level follows the strength allowan
     pGame->m_gameSave.m_mode = nSavedMode;
 }
 
+TEST_CASE("CVisualEffect ctor starts m_AISpeed at AI_SPEED_HASTED, not NORMAL", "[cre]")
+{
+    // 0x55498F reads byte [0x84C513] (AI_SPEED_HASTED == 0) into +0x6A,
+    // overwriting the base ctor 0x4C7B9C's hard-coded AI_SPEED_NORMAL (1).
+    // The constants themselves are pinned at the exe dump values
+    // (0x84C511=0x01, 0x84C512=0x03, 0x84C513=0x00).
+    CHECK(CGameObject::AI_SPEED_NORMAL == 1);
+    CHECK(CGameObject::AI_SPEED_SLOWED == 3);
+    CHECK(CGameObject::AI_SPEED_HASTED == 0);
+
+    // The dtor walks g_pBaldurChitin->GetObjectGame()->GetObjectArray(), so
+    // without an engine the object cannot be destroyed here; the ctor under
+    // test is engine-free.
+    CVisualEffect* effect = new CVisualEffect();
+    CHECK(effect->m_AISpeed == CGameObject::AI_SPEED_HASTED);
+    CHECK(effect->m_nSpeed == -1);
+    CHECK(effect->m_nDuration == -1);
+    CHECK(effect->m_nExistanceCounter == 0);
+    CHECK(effect->m_nDirection == 0);
+    CHECK(effect->m_nNewDirection == 0);
+    CHECK(effect->m_terrainTable[0] == 255);
+    CHECK(effect->m_terrainTable[8] == 255);
+    CHECK(effect->m_terrainTable[12] == 255);
+    CHECK(effect->m_terrainTable[15] == 5);
+    CHECK(effect->m_activeAnimations.IsEmpty());
+    CHECK(effect->m_timedEvents.IsEmpty());
+    CHECK(effect->m_triggeredEvents.IsEmpty());
+    // Deliberately leaked: destroying would call the dtor, which walks
+    // g_pBaldurChitin->GetObjectGame()->GetObjectArray() and needs an engine.
+}
+
 TEST_CASE("HandleEffects marks the imprisonment visual effect's animations for deletion", "[cre][data]")
 {
     const char* env = std::getenv("IWD2_DATA");
