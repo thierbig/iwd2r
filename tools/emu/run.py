@@ -249,8 +249,13 @@ def main(argv=None):
                 # lets fixtures size the this block without hard-coding an
                 # ours-side extent that rots when the layout moves
                 # (c509730 / c57e490 pattern).
-                ctx['our_end'] = -(-max(o + s
-                                        for o, s in eu_full.values()) // 4) * 4
+                # 0 when ours' PDB has no full member record for the class
+                # (e.g. CVidPolyEdgeCache): there is nothing live to size
+                # from, and our_end only ever ENLARGES a block, so the
+                # case's exe-derived this_size stands.
+                ctx['our_end'] = (-(-max(o + s
+                                         for o, s in eu_full.values()) // 4) * 4
+                                  if eu_full else 0)
                 keep_names = case.get('vptr_keep_members')
                 if keep_names:
                     miss = [n for n in keep_names if n not in off_o or n not in off_u]
