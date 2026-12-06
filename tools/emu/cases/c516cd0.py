@@ -12,11 +12,13 @@ src/CMessage.h pins m_targetId +4 / m_sourceId +8); the derived vtable
 [esp+0x18]) is non-NULL the ten-BOOL block at pSprite+0xAFC is copied
 into this+0xC through CImmunitiesSpellLevel::operator= 0x4e7030;
 `ret 0xC`.  pSprite+0xAFC = m_derivedStats(+0x920)+0x1DC =
-CDerivedStats::m_cImmunitiesSpellLevel -- ours' offsets are IDENTICAL
-(src/CGameSprite.h +0x920, src/CDerivedStats.h +0x1DC, with the
-adjacency static_asserts), so the fixture block sits at pSprite+0xAFC
-on both sides (each side's sprite pointer is its own fixture image:
-exe at the heap base, ours +0xd14 like c405e00).
+CDerivedStats::m_cImmunitiesSpellLevel (frozen exe literals).  Ours'
+offsets resolve LIVE from the build PDB: m_derivedStats and
+m_cImmunitiesSpellLevel (the landing literals 0x954 + 0x1B8 = 0xB0C
+both drifted +0x24 with the layout move -- c509730 rot; the block now
+sits at +0xB54), so the fixture block is seeded where ours' real
+operator= reads it (each side's sprite pointer is its own fixture
+image: exe at the heap base, ours +0xd14 like c405e00).
 
 Everything runs REAL on both sides -- no stubs at all: the operator=
 is the plain ten-dword loop (exe 0x4e7030 vs ours
@@ -32,6 +34,7 @@ returns 'ptr' (eax = this), vtable stamps normalize (vptr_norm).
 """
 
 import struct
+from pathlib import Path
 
 CASE = {
     'name': 'CMessageSpellLevelImmumityUpdate::CMessageSpellLevelImmumityUpdate',
@@ -65,11 +68,19 @@ def build(side, inp, pe, addrs, ctx):
     pobj = sprite if side == 'orig' else sprite + 0xD14
 
     # Source block = CDerivedStats::m_cImmunitiesSpellLevel, per side's
-    # own layout (same field, measured offsets): exe walks
-    # pSprite+0x920 (m_derivedStats) +0x1DC = +0xAFC; ours calls
-    # GetDerivedStats = lea [ecx+0x954] (0x5c5cd0) then the ctor adds
-    # +0x1b8 (0x671abd) = +0xB0C total.
-    blk = pobj + (0xAFC if side == 'orig' else 0xB0C)
+    # own layout: exe walks pSprite+0x920 (m_derivedStats) +0x1DC = +0xAFC
+    # (frozen listing literals); ours resolves LIVE from the build PDB --
+    # the landing literals 0x954 + 0x1B8 = 0xB0C drifted +0x24 with the
+    # layout move (c509730 rot pattern).
+    if side == 'orig':
+        blk = pobj + 0xAFC
+    else:
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        blk = pobj + (layout.our_offsets(pdb, 'CGameSprite')
+                      ['m_derivedStats'][0]
+                      + layout.our_offsets(pdb, 'CDerivedStats')
+                      ['m_cImmunitiesSpellLevel'][0])
     m.uc.mem_write(blk, struct.pack('<10I', *inp['levels']))
 
     m.uc.mem_write(caller, struct.pack('<I', inp['caller'] & 0xFFFFFFFF))

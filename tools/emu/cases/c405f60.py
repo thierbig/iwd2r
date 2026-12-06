@@ -40,14 +40,21 @@ Stubbed (identical contract to c405e00):
   (STUB_PAGE+0x120/+0x140/+0x100/+0x160/+0x180) with the same defaults.
 
 Layout reconciliation: verbatim c405e00's -- CAIGroup head exe +0xa vs
-ours +0xc; sprite m_animation exe +0x50f0 vs ours +0x4480, bumpable
-exe +0x54a8 vs ours +0x4834, flag exe sprite+0x7430 vs ours
-sprite+0xd14+0x671c (identical absolute); CSearchBitmap stride exe
-+0xe6 vs ours +0xf8, height +0xea vs +0xfc, cost base +0xba vs +0xb8,
-crit +0xc6 vs +0xc4 (exe slots +0xc/+0x14, ours +4/+8, shared
-Lock/Unlock vstubs); game seam chitin+exe 0x1c54 / ours 0x17ec planted
-+0x9c; deny bytes exe 0x85186c/70/71/73 vs ours 0xC548E8/EC/ED/EF;
-grid exe 0x84d6a0/a1 vs ours 0xC5F74C/D.
+ours m_memberList+4; sprite m_animation exe +0x50f0, bumpable exe
++0x54a8, flag exe +0x7430 -- ours' three resolve live from the build
+PDB (CGameSprite m_animation / field_54A8 / field_7430; our headers
+name them field_*), with ours' object pointer padded so the flag byte
+stays at the exe's absolute address (AddObject's callee writes
+compare); CSearchBitmap cost/grid/crit ours-resolved live (exe +0xba,
++0xe6, +0xc6; exe crit slots +0xc/+0x14, ours +4/+8, shared
+Lock/Unlock vstubs); game seam exe chitin+0x1c54, ours
+CBaldurChitin.m_pObjectGame live, planted so both sides compute
+GetDeny this = game+0x372c (exe m_cObjectArray) even though ours' own
+array offset differs; deny/grid constants exe 0x85186c/70/71/73 and
+0x84d6a0/a1 frozen, ours via named static-const map symbols
+(?SUCCESS/?SHARED/?DENIED/?THREAD_ASYNCH@CGameObjectArray,
+?GRID_SQUARE_SIZEx/y@CPathSearch) -- the 0xC548E8-class literals this
+case used before were build-specific and rotted when .data shifted.
 
 Undriven arms, by design: the callee bounds/lock asserts, the exe
 m_animation NULL UtilAssert (ours omits it), deny-forever.
@@ -62,6 +69,7 @@ addresses, and AddObject/RemoveObject's stack args are not compared
 """
 
 import struct
+from pathlib import Path
 
 CASE = {
     'name': 'CAIGroup::AddToSearch',
@@ -81,6 +89,14 @@ CASE = {
         'ps_ours': ('map', '?GetPersonalSpace@CGameAnimation@@QAEEXZ'),
         'chitin_orig': 0x8CF6DC,
         'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+        # Ours reads its status/grid constants from named static const BYTE
+        # globals; resolve them live (fix 2 -- never a build-specific literal).
+        'suc_ours': ('map', '?SUCCESS@CGameObjectArray@@2EB'),
+        'shr_ours': ('map', '?SHARED@CGameObjectArray@@2EB'),
+        'den_ours': ('map', '?DENIED@CGameObjectArray@@2EB'),
+        'ta_ours': ('map', '?THREAD_ASYNCH@CGameObjectArray@@2EB'),
+        'gx_ours': ('map', '?GRID_SQUARE_SIZEX@CPathSearch@@2EB'),
+        'gy_ours': ('map', '?GRID_SQUARE_SIZEY@CPathSearch@@2EB'),
     },
     'returns': 'void',
 }
@@ -117,14 +133,51 @@ def build(side, inp, pe, addrs, ctx):
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
                 [('bitmap', bm, 0x200, 'ref')])
 
+    # Per-image layout seams.  The exe side is frozen (listing); ours
+    # resolves live from the build PDB (c509730 precedent) so a main
+    # layout change can not rot the fixture.  Both members are named
+    # field_* in our headers, so the PDB names are the exe offsets.
+    EXE_SPRITE_ANIM = 0x50F0
+    EXE_SPRITE_BUMP = 0x54A8
+    EXE_SPRITE_FLAG = 0x7430
+    EXE_ARRAY_OFF = 0x372C          # CInfGame m_cObjectArray
+
+    if side == 'ours':
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        spr = layout.our_offsets(pdb, 'CGameSprite')
+        anim_off = spr['m_animation'][0]
+        bump_off = spr['field_54A8'][0]
+        flag_off = spr['field_7430'][0]
+        # CPtrList m_pNodeHead sits at list+4 (after the CObject vfptr).
+        head = (layout.our_offsets(pdb, 'CAIGroup')['m_memberList'][0] + 4)
+        sbm = layout.our_offsets(pdb, 'CSearchBitmap')
+        cost_off = sbm['m_pDynamicCost'][0]
+        grid_off = sbm['m_GridSquareDimensions'][0]
+        crit_off = sbm['m_critSect'][0]
+        game_in_chitin = (layout.our_offsets(pdb, 'CBaldurChitin')
+                          ['m_pObjectGame'][0])
+        array_off = (layout.our_offsets(pdb, 'CInfGame')
+                     ['m_cObjectArray'][0])
+        # Plant the CInfGame pointer so ours' GetObjectArray() leaf
+        # lands on the same absolute address the exe computes
+        # (game + 0x372C): the stub compares GetDeny's `this`.
+        game_pad = EXE_ARRAY_OFF - array_off
+    else:
+        anim_off, bump_off, flag_off = (EXE_SPRITE_ANIM, EXE_SPRITE_BUMP,
+                                        EXE_SPRITE_FLAG)
+        head = 0xA
+        cost_off, grid_off, crit_off = 0xBA, 0xE6, 0xC6
+        game_in_chitin, game_pad = 0x1C54, 0
+
     # Sprite blob on the scratch heap (identical address both sides);
-    # ours' object pointer sits at sprite+0xd14 (field-drift pad).
+    # ours' object pointer sits at the pad that puts field_7430 at the
+    # exe's absolute flag address (AddObject's callee writes compare).
     sprite = m.preseed_heap(0x7500, b'\x00' * 0x74FF, 0)
-    pobj = sprite if side == 'orig' else sprite + 0xD14
+    pobj = sprite + (EXE_SPRITE_FLAG - flag_off)
 
     # CAIGroup list: nodes {+0 next, +4 prev, +8 id}, head ptr at
-    # exe +0xa / ours +0xc, 0 for the empty list.
-    head = 0xA if side == 'orig' else 0xC
+    # exe +0xa / ours m_memberList+4, 0 for the empty list.
     chain = nodes + [0]
     for i, node in enumerate(nodes):
         m.uc.mem_write(node, struct.pack('<III', chain[i + 1], 0,
@@ -149,51 +202,39 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(pobj, struct.pack('<I', sprvt))
 
     # Sprite fields, per image (flag byte absolute-identical).
-    if side == 'orig':
-        m.uc.mem_write(sprite + 0x50F0, struct.pack('<I', animblob))
-        m.uc.mem_write(sprite + 0x54A8, struct.pack('<I', inp['bumpable']))
-        m.uc.mem_write(sprite + 0x7430, bytes([inp['flag'] & 0xFF]))
-    else:
-        m.uc.mem_write(pobj + 0x4480, struct.pack('<I', animblob))
-        m.uc.mem_write(pobj + 0x4834, struct.pack('<I', inp['bumpable']))
-        m.uc.mem_write(pobj + 0x671C, bytes([inp['flag'] & 0xFF]))
+    m.uc.mem_write(pobj + anim_off, struct.pack('<I', animblob))
+    m.uc.mem_write(pobj + bump_off, struct.pack('<I', inp['bumpable']))
+    m.uc.mem_write(pobj + flag_off, bytes([inp['flag'] & 0xFF]))
 
-    # CSearchBitmap fixture (c405e00 offsets).
+    # CSearchBitmap fixture (exe offsets; ours resolved live).
     m.uc.mem_write(cost, bytes([inp['seed'] & 0xFF]) * 0x190)
+    m.uc.mem_write(bm + cost_off, struct.pack('<I', cost))
+    m.uc.mem_write(bm + grid_off, struct.pack('<II', 16, 12))
     if side == 'orig':
-        m.uc.mem_write(bm + 0xBA, struct.pack('<I', cost))
-        m.uc.mem_write(bm + 0xE6, struct.pack('<I', 16))
-        m.uc.mem_write(bm + 0xEA, struct.pack('<I', 12))
-        m.uc.mem_write(bm + 0xC6, struct.pack('<I', critvt_o))
+        m.uc.mem_write(bm + crit_off, struct.pack('<I', critvt_o))
         m.uc.mem_write(critvt_o + 0x0C, struct.pack('<I', LOCKV))
         m.uc.mem_write(critvt_o + 0x14, struct.pack('<I', UNLOCKV))
     else:
-        m.uc.mem_write(bm + 0xB8, struct.pack('<I', cost))
-        m.uc.mem_write(bm + 0xF8, struct.pack('<I', 16))
-        m.uc.mem_write(bm + 0xFC, struct.pack('<I', 12))
-        m.uc.mem_write(bm + 0xC4, struct.pack('<I', critvt_m))
+        m.uc.mem_write(bm + crit_off, struct.pack('<I', critvt_m))
         m.uc.mem_write(critvt_m + 0x04, struct.pack('<I', LOCKV))
         m.uc.mem_write(critvt_m + 0x08, struct.pack('<I', UNLOCKV))
 
-    # Globals (c405e00 seam).
+    # Globals (c405e00 seam); ours' constants via map-resolved addresses.
     if side == 'orig':
-        m.uc.mem_write(addrs['chitin_orig'], struct.pack('<I', chitin))
-        m.uc.mem_write(chitin + 0x1C54, struct.pack('<I', game))
-        m.uc.mem_write(0x85186C, bytes([0]))   # SUCCESS
-        m.uc.mem_write(0x851870, bytes([4]))   # retry state 1
-        m.uc.mem_write(0x851871, bytes([5]))   # retry state 2
-        m.uc.mem_write(0x851873, bytes([4]))   # THREAD_ASYNCH flag
-        m.uc.mem_write(0x84D6A0, bytes([16]))  # grid cx
-        m.uc.mem_write(0x84D6A1, bytes([12]))  # grid cy
+        suc, shr, den, ta = 0x85186C, 0x851870, 0x851871, 0x851873
+        gx, gy = 0x84D6A0, 0x84D6A1
     else:
-        m.uc.mem_write(addrs['chitin_ours'], struct.pack('<I', chitin))
-        m.uc.mem_write(chitin + 0x17EC, struct.pack('<I', game + 0x9C))
-        m.uc.mem_write(0xC548E8, bytes([0]))
-        m.uc.mem_write(0xC548EC, bytes([4]))
-        m.uc.mem_write(0xC548ED, bytes([5]))
-        m.uc.mem_write(0xC548EF, bytes([4]))
-        m.uc.mem_write(0xC5F74C, bytes([16]))
-        m.uc.mem_write(0xC5F74D, bytes([12]))
+        suc, shr, den, ta = (addrs['suc_ours'], addrs['shr_ours'],
+                             addrs['den_ours'], addrs['ta_ours'])
+        gx, gy = addrs['gx_ours'], addrs['gy_ours']
+    m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
+    m.uc.mem_write(chitin + game_in_chitin, struct.pack('<I', game + game_pad))
+    m.uc.mem_write(suc, bytes([0]))        # SUCCESS
+    m.uc.mem_write(shr, bytes([4]))        # retry state 1
+    m.uc.mem_write(den, bytes([5]))        # retry state 2
+    m.uc.mem_write(ta, bytes([4]))         # THREAD_ASYNCH flag
+    m.uc.mem_write(gx, bytes([16]))        # grid cx
+    m.uc.mem_write(gy, bytes([12]))        # grid cy
 
     gd = {'name': 'CGameObjectArray::GetDeny', 'kind': 'code',
           'addr': addrs['gd_' + side], 'conv': 'thiscall',

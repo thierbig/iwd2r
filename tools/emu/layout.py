@@ -28,9 +28,11 @@ from pathlib import Path
 
 PDBUTIL = 'llvm-pdbutil-18'
 
-# bump when the parsed-table shape changes (e.g. synthetic basic records);
-# caches with a different version are treated as absent
-CACHE_VERSION = 2
+# bump when the parsed-table shape changes (e.g. synthetic basic records)
+# or the parse changes what it stores (v3: duplicate class records now
+# collapse to the highest index, not the first); caches with a different
+# version are treated as absent
+CACHE_VERSION = 3
 
 # --------------------------------------------------------------- type sizes
 
@@ -319,7 +321,24 @@ def _parse_pdb_types(text):
                     rec['sizeof'] = int(sm.group(1))
                 i += 1
             if rec['fieldlist'] is not None:
-                classes.setdefault(name, idx)
+                # The type stream is append-only, so a class whose layout
+                # changed across incremental builds carries SEVERAL full
+                # records, and the stale ones have the LOWER indices: the
+                # linked codegen follows the newest TU's record.  Measured
+                # on the CBaldurChitin incident (2026-12-05): five full
+                # records, only the highest (0x1C5F5, sizeof 20368) has
+                # m_cMessageHandler at 18896 -- exactly the six
+                # `lea eax,[ecx+0x49d0]` sites of the linked exe, with zero
+                # hits for the first-wins pick's 0x45c4.  Same shape as the
+                # CUIControlBase 0x6B8A/0x1C1EC and CInfButtonArray
+                # 0x5941/0x1C1EB precedents in _pick_full_record (there,
+                # too, the live record is the higher index).  First-wins
+                # setdefault therefore picked a systematically DEAD layout
+                # and mis-seeded every chitin-anchored emu case; the
+                # default pick is the HIGHEST index.
+                old = classes.get(name)
+                if old is None or idx > old:
+                    classes[name] = idx
         elif kind == 'ENUM':
             nm = re.match(r'\s*`([^`]+)`', rest)
             name = nm.group(1) if nm else ''
@@ -474,7 +493,12 @@ def _pick_full_record(table, cls, sizeof, warn):
     with that sizeof: stale TUs leave DUPLICATE full definitions in the PDB
     (different effective layout per TU), and the record matching the linked
     codegen is not always the first (CUIControlBase 0x6B8A/0x1C1EC,
-    CInfButtonArray 0x5941/0x1C1EB)."""
+    CInfButtonArray 0x5941/0x1C1EB).  A dict picks PER CLASS: a with-members
+    derivative (CProjectileSingleTarget 712) and its base (CProjectile 436)
+    have different linked sizeofs, and the same int would leave one of the
+    two on the stale first-wins record."""
+    if isinstance(sizeof, dict):
+        sizeof = sizeof.get(cls)    # classes absent from the dict: default
     ti = table['classes'].get(cls)
     if ti is None or not sizeof:
         return ti
@@ -491,14 +515,21 @@ def _pick_full_record(table, cls, sizeof, warn):
     return ti
 
 
-def _our_flat(table, cls, warn, seen=None, base_off=0, ti=None):
-    """[(member, our_off, size)] for cls, inherited members included."""
+def _our_flat(table, cls, warn, seen=None, base_off=0, ti=None, sizeof=None):
+    """[(member, our_off, size)] for cls, inherited members included.
+
+    sizeof propagates to BASE classes: a derived record's own fieldlist
+    is often empty (all members inherited) and its base ti is a forward
+    ref, so the base resolves by name -- and without the sizeof filter
+    that lands on the stale first-wins record (CProjectile84DAD4
+    flattened via CProjectile sizeof 424 instead of the linked 436).
+    """
     if seen and cls in seen:
         warn(f'{cls}: inheritance cycle')
         return []
     seen = (seen or frozenset()) | {cls}
     if ti is None:
-        ti = table['classes'].get(cls)
+        ti = _pick_full_record(table, cls, sizeof, warn)
     if ti is None:
         warn(f'{cls}: class not found in PDB')
         return []
@@ -508,7 +539,8 @@ def _our_flat(table, cls, warn, seen=None, base_off=0, ti=None):
         for off, bti in fl['bclasses']:
             brec = table['types'].get(str(bti), {})
             bname = brec.get('name') or f'<type 0x{bti:X}>'
-            out += _our_flat(table, bname, warn, seen, base_off + off)
+            out += _our_flat(table, bname, warn, seen, base_off + off,
+                             sizeof=sizeof)
         for off, mti, name in fl['members']:
             size = _tsize(table, mti, warn)
             if size is None:
@@ -523,7 +555,35 @@ def our_offsets(pdb_path, cls, verbose=False, sizeof=None):
     table = load_pdb_types(pdb_path, verbose=verbose)
     ti = _pick_full_record(table, cls, sizeof, warn)
     return {name: (off, size)
-            for name, off, size in _our_flat(table, cls, warn, ti=ti)}
+            for name, off, size in _our_flat(table, cls, warn, ti=ti,
+                                             sizeof=sizeof)}
+
+
+def nested_offset(pdb_path, cls, path, verbose=False, sizeof=None):
+    """Byte offset of a nested member, resolved live through the build PDB:
+    path ('m_explosion3', 'm_sound') walks cls -> m_explosion3 -> m_sound,
+    each step's offset taken from that step's own record, so cases never
+    hard-code ours-side offsets (the layout-move rot: c509730 / c467a80 /
+    c536fc0 pattern).  sizeof pins only the TOP-level record; nested steps
+    use the default pick (member type records are shared, not stale
+    duplicated per TU).  Raises KeyError loudly on a stale path -- a
+    silently wrong offset would fake an EQUAL."""
+    warn = lambda msg: print(f'nested_offset: {msg}', file=sys.stderr)
+    table = load_pdb_types(pdb_path, verbose=verbose)
+    ti = _pick_full_record(table, cls, sizeof, warn)
+    flat = {name: off for name, off, _size
+            in _our_flat(table, cls, warn, ti=ti, sizeof=sizeof)}
+    off = flat[path[0]]            # KeyError = stale path, loud
+    mti = _member_ti(table, ti, path[0])
+    for name in path[1:]:
+        cti = _class_ti(table, mti)
+        if cti is None:
+            raise KeyError(f'{cls}.' + '.'.join(path)
+                           + f': {path[0]} is not a class-typed member')
+        sub = {n: o for n, o, _s in _our_flat(table, cls, warn, ti=cti)}
+        off += sub[name]           # KeyError = stale path, loud
+        mti = _member_ti(table, cti, name)
+    return off
 
 
 # ------------------------------------------------------------------- join
@@ -561,7 +621,14 @@ def _exe_member_types(texts, cls, warn, seen=None):
 
 def _member_ti(table, ti, name, seen=None):
     """PDB type index of member `name` in the class at ti: own fieldlist
-    chain first, then base classes.  None if not found."""
+    chain first, then base classes.  None if not found.  A base walked
+    through _class_ti: derived records often carry empty fieldlists and
+    a sizeof-0 forward-ref base ti (CProjectile84DAD4 -> ti 18618 has
+    zero members and no fieldlist), so the raw bti finds nothing and
+    every inherited member would miss -- resolving the base by name
+    lands on the full definition (a stale duplicate is fine here: only
+    the member TYPE index is wanted, offsets never come from this
+    walk)."""
     seen = seen or set()
     if ti is None or ti in seen:
         return None
@@ -575,7 +642,7 @@ def _member_ti(table, ti, name, seen=None):
                 return mti
     for fl in _fieldlist_chain(table, rec.get('fieldlist')):
         for _off, bti in fl['bclasses']:
-            hit = _member_ti(table, bti, name, seen)
+            hit = _member_ti(table, _class_ti(table, bti, seen), name, seen)
             if hit is not None:
                 return hit
     return None
@@ -605,7 +672,7 @@ def _class_ti(table, ti, seen=None):
     return None
 
 
-def _byte_map(texts, table, cls, ours_ti, warn, seen):
+def _byte_map(texts, table, cls, ours_ti, warn, seen, sizeof=None):
     """{exe_offset: our_offset} byte map for cls, inherited members included.
 
     Shared members join by name at each side's own offsets; a member whose
@@ -615,7 +682,17 @@ def _byte_map(texts, table, cls, ours_ti, warn, seen):
     layout.  Member bytes no name covers fall back to the positional bridge
     (exe offset + i -> our offset + i): never worse than the pre-recursion
     join, and it hides no difference -- bytes neither side names are padding
-    on both sides.
+    on both sides.  sizeof goes to the ours flatten: a derived record's own
+    fieldlist is empty and its base ti a forward ref, so without the filter
+    the base re-picks by name and lands on the stale record's offsets
+    (CProjectile84DAD4's inherited members came out 0xC low).  Nested
+    recursions pass the nested record's OWN sizeof instead of the outer
+    one -- 436 means CProjectile, nothing to CSound.  Nested keys are
+    clipped to the parent member's exe extent: an embedding can be smaller
+    than the exe class itself (CProjectile carries a 0x1C CTypedPtrList
+    where the exe CGameEffectList class is 0x2C, own members m_posNext..
+    m_retry at +0x1C..+0x2C), and unclipped nested keys land on the bytes
+    of the parent members that follow.
     """
     key = (cls, ours_ti)
     if key in seen:
@@ -623,7 +700,8 @@ def _byte_map(texts, table, cls, ours_ti, warn, seen):
         return {}
     seen = seen | {key}
     exe = {n: (o, s) for n, o, s in _exe_flat(texts, cls, warn)}
-    ours = {n: (o, s) for n, o, s in _our_flat(table, cls, warn, ti=ours_ti)}
+    ours = {n: (o, s) for n, o, s in
+            _our_flat(table, cls, warn, ti=ours_ti, sizeof=sizeof)}
     mtypes = _exe_member_types(texts, cls, warn)
     # The class's own (derived) members join first and win byte collisions
     # against inherited ones: a derived block re-documents drifted members at
@@ -652,8 +730,26 @@ def _byte_map(texts, table, cls, ours_ti, warn, seen):
                 and not et.startswith('enum ') and et in texts:
             oti = _class_ti(table, _member_ti(table, ours_ti, name))
             if oti is not None:
-                sub = _byte_map(texts, table, et, oti, warn, seen)
+                nsize = table['types'].get(str(oti), {}).get('sizeof')
+                sub = _byte_map(texts, table, et, oti, warn, seen,
+                                sizeof=nsize)
                 for ie, io in sub.items():
+                    if ie >= es:
+                        # exe bytes past this member's exe extent belong to
+                        # the NEXT parent member, not the embedded object
+                        # (CProjectile's m_effectList embeds a plain 0x1C
+                        # CTypedPtrList while the exe CGameEffectList class
+                        # is 0x2C -- HandleList 0x4C0FA0 stores m_posNext/
+                        # m_posCurrent at +0x1C/+0x20 on CGameSprite's lists
+                        # 0x54FA/0x5526, exactly 0x2C apart, but
+                        # DecodeProjectile's sparkle stores put
+                        # m_nSparkleColour at proj+0x9A = list+0x1C; without
+                        # the clip the nested m_posNext..m_retry keys
+                        # 0x9A..0xA9 overrode the parent's own-member joins
+                        # m_nSparkleColour 0x9A->0xB4, m_posExactX 0x9C->
+                        # 0xB8, m_posExactY 0xA0->0xBC, m_deltaX 0xA4->0xC0,
+                        # m_deltaY 0xA8->0xC4)
+                        continue
                     if derived:                    # own members override
                         m[eo + ie] = oo + io
                     else:                          # inherited: fill gaps only
@@ -690,7 +786,8 @@ def field_map(cls, header_dir, pdb_path, verbose=False, sizeof=None):
     texts = header_index(header_dir)
     table = load_pdb_types(pdb_path, verbose=verbose)
     ti = _pick_full_record(table, cls, sizeof, warn)
-    m = _byte_map(texts, table, cls, ti, warn, set())
+    m = _byte_map(texts, table, cls, ti, warn, set(), sizeof=sizeof)
     exe = {n for n, _o, _s in _exe_flat(texts, cls, warn)}
-    ours = {n for n, _o, _s in _our_flat(table, cls, warn, ti=ti)}
+    ours = {n for n, _o, _s in
+            _our_flat(table, cls, warn, ti=ti, sizeof=sizeof)}
     return FieldMap(m, sorted(exe - ours), sorted(ours - exe))

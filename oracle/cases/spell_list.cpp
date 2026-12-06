@@ -55,6 +55,7 @@
 #include "oracle/runner/generators.h"
 #include "oracle/runner/registry.h"
 
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <new>
@@ -878,8 +879,656 @@ void SpellListHasDomainSpell(CaseContext& ctx)
         CheckHasDomainSpell(ctx, f, query, s, 9, TRUE, "domain index 1 field_8 0, innate index 1 field_8 1");
     }
 }
+// --- 0x71BC60 CGameSprite::RemoveSpecialAbility -----------------------------
+// __thiscall, `ret 4` at 0x71BE76: (const CResRef& cResInnateSpell). The
+// resref is copied to a CString, then the game's master song lookup (+0x4C08),
+// shapeshifts (+0x4C10) and innate list (+0x4C00) are searched in that ladder
+// order; a hit is searched again for the id it removes from the sprite's
+// m_songs (+0x4AA0), m_shapeshifts (+0x4ABC) or m_innateSpells (+0x4A84)
+// through CGameSpriteSpellList::Remove (0x725B50: begin at +4, end at +8,
+// 0x10-byte entries shifted down past the match, +0x10 adjusted by the
+// smaller of the two counts). The tail builds a CAbilityId with item type 1
+// and the resref as its resource and calls CheckQuickLists (0x71ABA0) with
+// change -1; with m_bGlobal (+0x4C52) set it runs the quick-button arrays
+// (weapons +0x342C, spells +0x360C, 0x3C bytes each, count +0x18, ability
+// +0x1A, m_bDisabled +0x3A), whose tail reads g_pBaldurChitin's active engine
+// (+0x3C4) and the game group (+0x3884). A fake engine whose vtable answers
+// anything and a zeroed game keep that tail to two reads on both sides.
+constexpr uintptr_t kRemoveChitin = 0x8CF6DC;
+constexpr size_t kRemoveObjectGameOffset = 0x1C54;
+constexpr size_t kRemoveActiveEngineOffset = 0x3C4;
+constexpr size_t kRemoveGameBlockSize = 0x4C20;
+constexpr size_t kRemoveGameInnateOffset = 0x4C00;
+constexpr size_t kRemoveGameSongsOffset = 0x4C08;
+constexpr size_t kRemoveGameShapeshiftsOffset = 0x4C10;
+constexpr size_t kRemoveSpriteInnateOffset = 0x4A84;
+constexpr size_t kRemoveSpriteSongsOffset = 0x4AA0;
+constexpr size_t kRemoveSpriteShapeshiftsOffset = 0x4ABC;
+constexpr size_t kRemoveListField10Offset = 0x10;
+constexpr size_t kRemoveGlobalOffset = 0x4C52;
+constexpr size_t kRemoveQuickWeaponsOffset = 0x342C;
+constexpr size_t kRemoveQuickSpellsOffset = 0x360C;
+constexpr size_t kRemoveButtonSize = 0x3C;
+constexpr size_t kRemoveField3D3AOffset = 0x3D3A;
+constexpr size_t kRemoveMaxListEntries = 4;
+constexpr size_t kRemoveListSize = 0x1C;
+
+using RemoveSpecialAbilityFn = void(__fastcall*)(void* self, void* edx, const void* cResInnateSpell);
+constexpr uintptr_t kRemoveSpecialAbility = 0x71BC60;
+
+uint32_t AddressOf(const void* p)
+{
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+}
+
+template <class T>
+T ReadAt(const uint8_t* at)
+{
+    T value;
+    std::memcpy(&value, at, sizeof(T));
+    return value;
+}
+
+// Every slot: GetSelectedCharacter is the only vtable call either side makes.
+int __fastcall RemoveFakeSelectedCharacter(void*, void*)
+{
+    return 0x7FFF;
+}
+
+void* g_removeEngineVtable[0x40];
+
+void* RemoveEngineVtable()
+{
+    static bool initialized = false;
+    if (!initialized) {
+        for (void*& slot : g_removeEngineVtable) {
+            slot = reinterpret_cast<void*>(&RemoveFakeSelectedCharacter);
+        }
+        initialized = true;
+    }
+    return g_removeEngineVtable;
+}
+
+struct RemoveEntry {
+    uint32_t id;
+    uint32_t field4;
+    uint32_t field8;
+    uint32_t fieldC;
+};
+
+struct RemoveQuickButton {
+    int16_t count = 0;
+    int16_t itemType = -1;
+    int16_t itemNum = -1;
+    int16_t abilityNum = -1;
+    CResRef res;
+    uint8_t nClass = 0;
+    uint8_t field1D = 0;
+    int16_t field1E = 0;
+};
+
+struct RemoveInput {
+    std::string label;
+    std::vector<CResRef> gameInnate;
+    std::vector<CResRef> gameSongs;
+    std::vector<CResRef> gameShapeshifts;
+    std::vector<RemoveEntry> spriteInnate;
+    std::vector<RemoveEntry> spriteSongs;
+    std::vector<RemoveEntry> spriteShapeshifts;
+    CResRef query;
+    bool global = false;
+    std::array<RemoveQuickButton, 8> weapons {};
+    std::array<RemoveQuickButton, 9> spells {};
+};
+
+struct RemoveFixture {
+    uint8_t* originalSprite = nullptr;
+    uint8_t* originalInnatePool = nullptr;
+    uint8_t* originalSongsPool = nullptr;
+    uint8_t* originalShapeshiftsPool = nullptr;
+    uint8_t* originalGame = nullptr;
+    CGameSprite* ours = nullptr;
+    CInfGame* oursGame = nullptr;
+};
+
+RemoveFixture MakeRemoveFixture(CaseContext& ctx)
+{
+    RemoveFixture f;
+    auto* spriteStorage = static_cast<unsigned char*>(::operator new(sizeof(CGameSprite)));
+    std::memset(spriteStorage, 0, sizeof(CGameSprite));
+    f.ours = reinterpret_cast<CGameSprite*>(spriteStorage);
+    new (&f.ours->m_innateSpells) CGameSpriteSpellList();
+    new (&f.ours->m_songs) CGameSpriteSpellList();
+    new (&f.ours->m_shapeshifts) CGameSpriteSpellList();
+
+    auto* chitinStorage = static_cast<unsigned char*>(::operator new(sizeof(CBaldurChitin)));
+    std::memset(chitinStorage, 0, sizeof(CBaldurChitin));
+    auto* chitin = reinterpret_cast<CBaldurChitin*>(chitinStorage);
+    auto* gameStorage = static_cast<unsigned char*>(::operator new(sizeof(CInfGame)));
+    std::memset(gameStorage, 0, sizeof(CInfGame));
+    f.oursGame = reinterpret_cast<CInfGame*>(gameStorage);
+    chitin->m_pObjectGame = f.oursGame;
+
+    auto* engine = static_cast<uint8_t*>(::operator new(0x10));
+    std::memset(engine, 0, 0x10);
+    const uint32_t vtable = AddressOf(RemoveEngineVtable());
+    const uint32_t enginePointer = AddressOf(engine);
+    std::memcpy(engine, &vtable, 4);
+    chitin->pActiveEngine = reinterpret_cast<CWarp*>(engine);
+
+    g_pBaldurChitin = chitin;
+
+    ctx.SetInputs("building both sides' sprites, game and g_pBaldurChitin");
+    ctx.CallOriginal([&] {
+        f.originalSprite = OriginalBlock(kSpriteBlockSize);
+        f.originalInnatePool = OriginalBlock(kRemoveMaxListEntries * kEntrySize);
+        f.originalSongsPool = OriginalBlock(kRemoveMaxListEntries * kEntrySize);
+        f.originalShapeshiftsPool = OriginalBlock(kRemoveMaxListEntries * kEntrySize);
+        f.originalGame = OriginalBlock(kRemoveGameBlockSize);
+        uint8_t* originalChitin = OriginalBlock(kRemoveObjectGameOffset + 4);
+        const uint32_t gamePointer = AddressOf(f.originalGame);
+        std::memcpy(originalChitin + kRemoveObjectGameOffset, &gamePointer, 4);
+        std::memcpy(originalChitin + kRemoveActiveEngineOffset, &enginePointer, 4);
+        const uint32_t chitinPointer = AddressOf(originalChitin);
+        std::memcpy(reinterpret_cast<void*>(kRemoveChitin), &chitinPointer, 4);
+    });
+    return f;
+}
+
+void FillOriginalRemoveList(uint8_t* list, uint8_t* pool, const std::vector<RemoveEntry>& entries)
+{
+    std::memset(list, 0, kRemoveListSize);
+    std::memset(pool, 0, kRemoveMaxListEntries * kEntrySize);
+    for (size_t i = 0; i < entries.size(); ++i) {
+        std::memcpy(pool + i * kEntrySize, &entries[i], sizeof(RemoveEntry));
+    }
+    const uint32_t begin = AddressOf(pool);
+    const uint32_t end = begin + static_cast<uint32_t>(entries.size() * kEntrySize);
+    std::memcpy(list + kListBeginOffset, &begin, 4);
+    std::memcpy(list + kListEndOffset, &end, 4);
+}
+
+void FillOurRemoveList(CGameSpriteSpellList* list, const std::vector<RemoveEntry>& entries)
+{
+    list->m_List.clear();
+    for (const RemoveEntry& input : entries) {
+        CGameSpriteSpellListEntry entry = {};
+        entry.m_nID = input.id;
+        entry.field_4 = input.field4;
+        entry.field_8 = input.field8;
+        entry.field_C = input.fieldC;
+        list->m_List.push_back(entry);
+    }
+}
+
+void SetOriginalGameList(uint8_t* game, size_t offset, const std::vector<CResRef>& resRefs)
+{
+    const uint32_t pointer = resRefs.empty() ? 0 : AddressOf(resRefs.data());
+    const uint32_t count = static_cast<uint32_t>(resRefs.size());
+    std::memcpy(game + offset, &pointer, 4);
+    std::memcpy(game + offset + 4, &count, 4);
+}
+
+void SetOurGameList(CSpellResRefList& list, const std::vector<CResRef>& resRefs)
+{
+    list.m_pList = resRefs.empty() ? nullptr : const_cast<CResRef*>(resRefs.data());
+    list.m_nCount = static_cast<UINT>(resRefs.size());
+}
+
+// The original's CButtonData as its constructor leaves it, then this input's
+// fields: m_name +0x08 and m_launcherName +0x14 are -1, the ability's
+// itemType/itemNum/abilityNum +0x1A/+0x1C/+0x1E are -1, its resource +0x20 is
+// empty and field_10/field_14/field_18 +0x2A/+0x2E/+0x32 are -1.
+void WriteOriginalQuickButton(uint8_t* at, const RemoveQuickButton& input)
+{
+    std::memset(at, 0, kRemoveButtonSize);
+    const int32_t minusOne = -1;
+    const int16_t zero = 0;
+    std::memcpy(at + 0x08, &minusOne, 4);
+    std::memcpy(at + 0x14, &minusOne, 4);
+    std::memcpy(at + 0x18, &input.count, 2);
+    std::memcpy(at + 0x1A, &input.itemType, 2);
+    std::memcpy(at + 0x1C, &input.itemNum, 2);
+    std::memcpy(at + 0x1E, &input.abilityNum, 2);
+    std::memcpy(at + 0x20, input.res.GetResRef(), 8);
+    std::memcpy(at + 0x28, &zero, 2);
+    std::memcpy(at + 0x2A, &minusOne, 4);
+    std::memcpy(at + 0x2E, &minusOne, 4);
+    std::memcpy(at + 0x32, &minusOne, 4);
+    at[0x36] = input.nClass;
+    at[0x37] = input.field1D;
+    std::memcpy(at + 0x38, &input.field1E, 2);
+    at[0x3A] = 0;
+    at[0x3B] = 1;
+}
+
+void WriteOurQuickButton(CButtonData& at, const RemoveQuickButton& input)
+{
+    CButtonData button;
+    button.m_count = input.count;
+    button.m_abilityId.m_itemType = input.itemType;
+    button.m_abilityId.m_itemNum = input.itemNum;
+    button.m_abilityId.m_abilityNum = input.abilityNum;
+    button.m_abilityId.m_res = input.res;
+    button.m_abilityId.m_nClass = input.nClass;
+    button.m_abilityId.field_1D = input.field1D;
+    button.m_abilityId.field_1E = input.field1E;
+    at = button;
+}
+
+void ApplyOurRemoveInput(RemoveFixture& f, const RemoveInput& input)
+{
+    FillOurRemoveList(&f.ours->m_innateSpells, input.spriteInnate);
+    FillOurRemoveList(&f.ours->m_songs, input.spriteSongs);
+    FillOurRemoveList(&f.ours->m_shapeshifts, input.spriteShapeshifts);
+    f.ours->m_bGlobal = input.global ? TRUE : FALSE;
+    for (size_t i = 0; i < input.weapons.size(); ++i) {
+        WriteOurQuickButton(f.ours->m_quickWeapons[i], input.weapons[i]);
+    }
+    for (size_t i = 0; i < input.spells.size(); ++i) {
+        WriteOurQuickButton(f.ours->m_quickSpells[i], input.spells[i]);
+    }
+    SetOurGameList(f.oursGame->m_innateSpells, input.gameInnate);
+    SetOurGameList(f.oursGame->m_songs, input.gameSongs);
+    SetOurGameList(f.oursGame->m_shapeshifts, input.gameShapeshifts);
+}
+
+void ApplyOriginalRemoveInput(RemoveFixture& f, const RemoveInput& input)
+{
+    std::memset(f.originalSprite, 0, kSpriteBlockSize);
+    FillOriginalRemoveList(f.originalSprite + kRemoveSpriteInnateOffset, f.originalInnatePool,
+        input.spriteInnate);
+    FillOriginalRemoveList(f.originalSprite + kRemoveSpriteSongsOffset, f.originalSongsPool, input.spriteSongs);
+    FillOriginalRemoveList(f.originalSprite + kRemoveSpriteShapeshiftsOffset, f.originalShapeshiftsPool,
+        input.spriteShapeshifts);
+    if (input.global) {
+        f.originalSprite[kRemoveGlobalOffset] = 1;
+    }
+    for (size_t i = 0; i < input.weapons.size(); ++i) {
+        WriteOriginalQuickButton(f.originalSprite + kRemoveQuickWeaponsOffset + i * kRemoveButtonSize,
+            input.weapons[i]);
+    }
+    for (size_t i = 0; i < input.spells.size(); ++i) {
+        WriteOriginalQuickButton(f.originalSprite + kRemoveQuickSpellsOffset + i * kRemoveButtonSize,
+            input.spells[i]);
+    }
+    SetOriginalGameList(f.originalGame, kRemoveGameInnateOffset, input.gameInnate);
+    SetOriginalGameList(f.originalGame, kRemoveGameSongsOffset, input.gameSongs);
+    SetOriginalGameList(f.originalGame, kRemoveGameShapeshiftsOffset, input.gameShapeshifts);
+}
+
+template <class T>
+void CompareRemoveValue(CaseContext& ctx, const std::string& inputs, const std::string& what, const T& original,
+    const T& ours)
+{
+    if (!(original == ours)) {
+        ctx.SetInputs(inputs + ", " + what);
+        oracle::Compare(ctx, original, ours);
+    }
+}
+
+// The list's count, field_10 and every entry's four fields on both sides.
+void CompareOriginalRemoveList(CaseContext& ctx, const uint8_t* originalList, const CGameSpriteSpellList& oursList,
+    const std::string& name, const std::string& inputs)
+{
+    const uint32_t begin = ReadAt<uint32_t>(originalList + kListBeginOffset);
+    const uint32_t end = ReadAt<uint32_t>(originalList + kListEndOffset);
+    const size_t count = begin == 0 && end == 0 ? 0 : static_cast<size_t>(end - begin) / kEntrySize;
+
+    CompareRemoveValue(ctx, inputs, name + " count", count, oursList.m_List.size());
+    CompareRemoveValue(ctx, inputs, name + " field_10", ReadAt<uint32_t>(originalList + kRemoveListField10Offset),
+        static_cast<uint32_t>(oursList.field_10));
+
+    for (size_t i = 0; i < count; ++i) {
+        RemoveEntry entry;
+        std::memcpy(&entry, reinterpret_cast<const void*>(begin + i * kEntrySize), sizeof(entry));
+        CGameSpriteSpellListEntry oursEntry = {};
+        if (i < oursList.m_List.size()) {
+            oursEntry = oursList.m_List[i];
+        }
+        const std::string prefix = name + " entry " + std::to_string(i) + " ";
+        CompareRemoveValue(ctx, inputs, prefix + "id", entry.id, static_cast<uint32_t>(oursEntry.m_nID));
+        CompareRemoveValue(ctx, inputs, prefix + "field_4", entry.field4,
+            static_cast<uint32_t>(oursEntry.field_4));
+        CompareRemoveValue(ctx, inputs, prefix + "field_8", entry.field8,
+            static_cast<uint32_t>(oursEntry.field_8));
+        CompareRemoveValue(ctx, inputs, prefix + "field_C", entry.fieldC,
+            static_cast<uint32_t>(oursEntry.field_C));
+    }
+}
+
+struct RemoveButtonView {
+    int16_t count;
+    int16_t itemType;
+    int16_t itemNum;
+    int16_t abilityNum;
+    std::string res;
+    uint8_t nClass;
+    uint8_t field1D;
+    int16_t field1E;
+    uint8_t disabled;
+};
+
+RemoveButtonView OriginalButtonView(const uint8_t* at)
+{
+    RemoveButtonView view = {};
+    view.count = ReadAt<int16_t>(at + 0x18);
+    view.itemType = ReadAt<int16_t>(at + 0x1A);
+    view.itemNum = ReadAt<int16_t>(at + 0x1C);
+    view.abilityNum = ReadAt<int16_t>(at + 0x1E);
+    view.res.assign(reinterpret_cast<const char*>(at + 0x20), 8);
+    view.nClass = at[0x36];
+    view.field1D = at[0x37];
+    view.field1E = ReadAt<int16_t>(at + 0x38);
+    view.disabled = at[0x3A];
+    return view;
+}
+
+RemoveButtonView OurButtonView(const CButtonData& button)
+{
+    RemoveButtonView view = {};
+    view.count = button.m_count;
+    view.itemType = button.m_abilityId.m_itemType;
+    view.itemNum = button.m_abilityId.m_itemNum;
+    view.abilityNum = button.m_abilityId.m_abilityNum;
+    view.res.assign(reinterpret_cast<const char*>(button.m_abilityId.m_res.GetResRef()), 8);
+    view.nClass = button.m_abilityId.m_nClass;
+    view.field1D = button.m_abilityId.field_1D;
+    view.field1E = button.m_abilityId.field_1E;
+    view.disabled = button.m_bDisabled;
+    return view;
+}
+
+void CompareRemoveButton(CaseContext& ctx, const uint8_t* originalButton, const CButtonData& oursButton,
+    const std::string& name, const std::string& inputs)
+{
+    const RemoveButtonView original = OriginalButtonView(originalButton);
+    const RemoveButtonView ours = OurButtonView(oursButton);
+    CompareRemoveValue(ctx, inputs, name + " count", original.count, ours.count);
+    CompareRemoveValue(ctx, inputs, name + " disabled", original.disabled, ours.disabled);
+    CompareRemoveValue(ctx, inputs, name + " item type", original.itemType, ours.itemType);
+    CompareRemoveValue(ctx, inputs, name + " item number", original.itemNum, ours.itemNum);
+    CompareRemoveValue(ctx, inputs, name + " ability number", original.abilityNum, ours.abilityNum);
+    CompareRemoveValue(ctx, inputs, name + " resource", original.res, ours.res);
+    CompareRemoveValue(ctx, inputs, name + " class", original.nClass, ours.nClass);
+    CompareRemoveValue(ctx, inputs, name + " field_1D", original.field1D, ours.field1D);
+    CompareRemoveValue(ctx, inputs, name + " field_1E", original.field1E, ours.field1E);
+}
+
+void CompareRemoveSpecialAbility(CaseContext& ctx, const RemoveFixture& f, const std::string& inputs)
+{
+    CompareOriginalRemoveList(ctx, f.originalSprite + kRemoveSpriteInnateOffset, f.ours->m_innateSpells,
+        "innate", inputs);
+    CompareOriginalRemoveList(ctx, f.originalSprite + kRemoveSpriteSongsOffset, f.ours->m_songs, "songs", inputs);
+    CompareOriginalRemoveList(ctx, f.originalSprite + kRemoveSpriteShapeshiftsOffset, f.ours->m_shapeshifts,
+        "shapeshifts", inputs);
+    for (size_t i = 0; i < 8; ++i) {
+        CompareRemoveButton(ctx, f.originalSprite + kRemoveQuickWeaponsOffset + i * kRemoveButtonSize,
+            f.ours->m_quickWeapons[i], "quick weapon " + std::to_string(i), inputs);
+    }
+    for (size_t i = 0; i < 9; ++i) {
+        CompareRemoveButton(ctx, f.originalSprite + kRemoveQuickSpellsOffset + i * kRemoveButtonSize,
+            f.ours->m_quickSpells[i], "quick spell " + std::to_string(i), inputs);
+    }
+    for (size_t i = 0; i < 8; ++i) {
+        CompareRemoveValue(ctx, inputs, "field_3D3A[" + std::to_string(i) + "]",
+            static_cast<uint32_t>(f.originalSprite[kRemoveField3D3AOffset + i]),
+            static_cast<uint32_t>(f.ours->field_3D3A[i]));
+    }
+}
+
+void CheckRemoveSpecialAbility(CaseContext& ctx, RemoveFixture& f, const RemoveInput& input)
+{
+    ctx.SetInputs(input.label);
+    ApplyOurRemoveInput(f, input);
+    f.ours->RemoveSpecialAbility(input.query);
+    ctx.CallOriginal([&] {
+        ApplyOriginalRemoveInput(f, input);
+        reinterpret_cast<RemoveSpecialAbilityFn>(kRemoveSpecialAbility)(f.originalSprite, nullptr, &input.query);
+    });
+    ctx.CountInputs(1);
+    CompareRemoveSpecialAbility(ctx, f, ctx.Inputs());
+}
+
+RemoveInput MakeRemoveInput(const std::string& label, const CResRef& query,
+    const std::vector<CResRef>& gameInnate, const std::vector<CResRef>& gameSongs,
+    const std::vector<CResRef>& gameShapeshifts, const std::vector<RemoveEntry>& spriteInnate,
+    const std::vector<RemoveEntry>& spriteSongs, const std::vector<RemoveEntry>& spriteShapeshifts)
+{
+    RemoveInput input;
+    input.label = label;
+    input.query = query;
+    input.gameInnate = gameInnate;
+    input.gameSongs = gameSongs;
+    input.gameShapeshifts = gameShapeshifts;
+    input.spriteInnate = spriteInnate;
+    input.spriteSongs = spriteSongs;
+    input.spriteShapeshifts = spriteShapeshifts;
+    return input;
+}
+
+RemoveQuickButton MatchButton(const CResRef& res, int16_t count)
+{
+    RemoveQuickButton button;
+    button.count = count;
+    button.itemType = 1;
+    button.res = res;
+    return button;
+}
+
+void RemoveSpecialAbilityCase(CaseContext& ctx)
+{
+    OurChitinReset reset;
+    RemoveFixture f = MakeRemoveFixture(ctx);
+
+    const CResRef songRes("SPIN201");
+    const CResRef shapeRes("SPIN301");
+    const CResRef innateRes("SPIN401");
+    const CResRef bothRes("SPIN999");
+    const CResRef absentRes("SPIN000");
+    const CResRef emptyRes;
+
+    const std::vector<CResRef> gameInnate = { innateRes, bothRes, emptyRes };
+    const std::vector<CResRef> gameSongs = { songRes, bothRes };
+    const std::vector<CResRef> gameShapeshifts = { shapeRes, bothRes };
+
+    const std::vector<RemoveEntry> innateEntries = { { 0, 10, 20, 30 }, { 1, 11, 21, 31 }, { 2, 12, 22, 32 } };
+    const std::vector<RemoveEntry> songEntries = { { 0, 1, 2, 3 }, { 1, 4, 5, 6 } };
+    const std::vector<RemoveEntry> shapeEntries = { { 0, 7, 8, 9 }, { 1, 10, 11, 12 } };
+    const std::vector<RemoveEntry> noEntries;
+
+    auto check = [&](const RemoveInput& input) { CheckRemoveSpecialAbility(ctx, f, input); };
+    auto base = [&](const std::string& label, const CResRef& query) {
+        return MakeRemoveInput(label, query, gameInnate, gameSongs, gameShapeshifts, innateEntries, songEntries,
+            shapeEntries);
+    };
+
+    // The three arms alone: the id in that arm's game list and in the sprite
+    // list is removed, the other two lists keep their entries.
+    check(base("resref in the songs", songRes));
+    check(base("resref in the shapeshifts", shapeRes));
+    check(base("resref in the innate list", innateRes));
+
+    // The ladder order: present in all three, the songs win; present in the
+    // shapeshifts and innate, the shapeshifts win; the empty resref in the
+    // innate list only (the empty entries in the other game lists do not
+    // match because those lists have none).
+    check(base("resref in all three game lists", bothRes));
+    {
+        RemoveInput input = MakeRemoveInput("resref in the shapeshifts and innate", bothRes, gameInnate,
+            gameSongs, { bothRes }, innateEntries, noEntries, shapeEntries);
+        check(input);
+        RemoveInput innateOnly = MakeRemoveInput("resref in the innate list only", bothRes,
+            { bothRes }, {}, {}, innateEntries, noEntries, noEntries);
+        check(innateOnly);
+    }
+    check(base("the empty resref", emptyRes));
+
+    // No match at all, and a match whose id the sprite list does not hold.
+    check(base("resref in no game list", absentRes));
+    {
+        RemoveInput input = MakeRemoveInput("songs hit but the sprite has no such id", songRes, gameInnate,
+            gameSongs, gameShapeshifts, innateEntries, { { 5, 1, 2, 3 } }, shapeEntries);
+        check(input);
+        // The songs hit stops the ladder, so the shapeshifts hit is not
+        // reached even though its sprite id is there.
+        RemoveInput ladder = MakeRemoveInput("songs hit without the id, shapeshifts hit with it", bothRes,
+            gameInnate, gameSongs, { bothRes }, innateEntries, { { 5, 1, 2, 3 } }, shapeEntries);
+        check(ladder);
+    }
+
+    // Empty and full sprite lists, a repeated id, and the fields around the
+    // removed entry.
+    {
+        RemoveInput input = MakeRemoveInput("empty sprite lists", songRes, gameInnate, gameSongs,
+            gameShapeshifts, noEntries, noEntries, noEntries);
+        check(input);
+        RemoveInput repeated = MakeRemoveInput("the id twice in the songs", songRes, gameInnate, gameSongs,
+            gameShapeshifts, { { 0, 1, 2, 3 } }, { { 0, 4, 5, 6 }, { 0, 7, 8, 9 }, { 1, 10, 11, 12 } },
+            { { 0, 13, 14, 15 } });
+        check(repeated);
+        RemoveInput full = MakeRemoveInput("four entries, the match in the middle", innateRes, gameInnate,
+            gameSongs, gameShapeshifts, { { 3, 1, 2, 3 }, { 0, 4, 5, 6 }, { 2, 7, 8, 9 }, { 1, 10, 11, 12 } },
+            songEntries, shapeEntries);
+        check(full);
+    }
+
+    // The quick buttons: m_bGlobal set reaches the button arrays; a matching
+    // quick weapon loses its one use (cleared), a quick spell is greyed out
+    // with a count of 0, and a button that does not match is left alone.
+    {
+        RemoveInput plain = base("global, no matching button", songRes);
+        plain.global = true;
+        check(plain);
+
+        RemoveInput input = base("global, a matching quick weapon with one use", songRes);
+        input.global = true;
+        input.weapons[0] = MatchButton(songRes, 1);
+        check(input);
+
+        RemoveInput twoUses = base("global, a matching quick weapon with two uses", songRes);
+        twoUses.global = true;
+        twoUses.weapons[0] = MatchButton(songRes, 2);
+        check(twoUses);
+
+        RemoveInput none = base("global, a matching quick weapon with no uses", songRes);
+        none.global = true;
+        none.weapons[3] = MatchButton(songRes, 0);
+        check(none);
+
+        RemoveInput twice = base("global, two matching quick weapons", songRes);
+        twice.global = true;
+        twice.weapons[0] = MatchButton(songRes, 1);
+        twice.weapons[5] = MatchButton(songRes, 2);
+        check(twice);
+
+        RemoveInput spell = base("global, a matching quick spell with one use", songRes);
+        spell.global = true;
+        spell.spells[2] = MatchButton(songRes, 1);
+        check(spell);
+
+        RemoveInput spellTwo = base("global, a matching quick spell with two uses", songRes);
+        spellTwo.global = true;
+        spellTwo.spells[2] = MatchButton(songRes, 2);
+        check(spellTwo);
+
+        RemoveInput spellNone = base("global, a matching quick spell with no uses", songRes);
+        spellNone.global = true;
+        spellNone.spells[0] = MatchButton(songRes, 0);
+        check(spellNone);
+
+        RemoveInput spells = base("global, two matching quick spells", songRes);
+        spells.global = true;
+        spells.spells[2] = MatchButton(songRes, 1);
+        spells.spells[8] = MatchButton(songRes, 2);
+        check(spells);
+
+        RemoveInput both = base("global, a matching weapon and spell", songRes);
+        both.global = true;
+        both.weapons[0] = MatchButton(songRes, 1);
+        both.spells[2] = MatchButton(songRes, 1);
+        check(both);
+
+        RemoveInput other = base("global, the buttons hold another resref", shapeRes);
+        other.global = true;
+        other.weapons[0] = MatchButton(songRes, 1);
+        other.spells[2] = MatchButton(songRes, 2);
+        check(other);
+
+        RemoveInput mixed = base("global, a matching and a different button", songRes);
+        mixed.global = true;
+        mixed.weapons[1] = MatchButton(songRes, 1);
+        mixed.weapons[2] = MatchButton(absentRes, 3);
+        {
+            RemoveQuickButton otherType;
+            otherType.count = 4;
+            otherType.itemType = 2;
+            mixed.weapons[4] = otherType;
+        }
+        mixed.spells[4] = MatchButton(songRes, 1);
+        mixed.spells[5] = MatchButton(absentRes, 2);
+        check(mixed);
+    }
+
+    // --iterations random inputs (400 at most) over the same fixtures.
+    uint64_t state = ctx.seed ^ 0x71BC60ull;
+    auto next = [&]() { return static_cast<uint32_t>(oracle::SplitMix64(&state)); };
+    const int randomInputs = ctx.iterations < 400 ? ctx.iterations : 400;
+    const std::vector<CResRef> resPool = { songRes, shapeRes, innateRes, bothRes, absentRes, emptyRes };
+    for (int i = 0; i < randomInputs; ++i) {
+        RemoveInput input;
+        input.label = "random input " + std::to_string(i);
+        input.query = resPool[next() % resPool.size()];
+        const size_t innateCount = next() % 4;
+        for (size_t e = 0; e < innateCount; ++e) {
+            input.gameInnate.push_back(resPool[next() % resPool.size()]);
+        }
+        const size_t songsCount = next() % 3;
+        for (size_t e = 0; e < songsCount; ++e) {
+            input.gameSongs.push_back(resPool[next() % resPool.size()]);
+        }
+        const size_t shapeshiftsCount = next() % 3;
+        for (size_t e = 0; e < shapeshiftsCount; ++e) {
+            input.gameShapeshifts.push_back(resPool[next() % resPool.size()]);
+        }
+        const size_t innateEntriesCount = next() % (kRemoveMaxListEntries + 1);
+        for (size_t e = 0; e < innateEntriesCount; ++e) {
+            input.spriteInnate.push_back(
+                { next() % 4, next() % 100, next() % 100, next() % 100 });
+        }
+        const size_t songsEntriesCount = next() % (kRemoveMaxListEntries + 1);
+        for (size_t e = 0; e < songsEntriesCount; ++e) {
+            input.spriteSongs.push_back({ next() % 4, next() % 100, next() % 100, next() % 100 });
+        }
+        const size_t shapeshiftsEntriesCount = next() % (kRemoveMaxListEntries + 1);
+        for (size_t e = 0; e < shapeshiftsEntriesCount; ++e) {
+            input.spriteShapeshifts.push_back(
+                { next() % 4, next() % 100, next() % 100, next() % 100 });
+        }
+        input.global = next() % 2 == 0;
+        if (input.global) {
+            for (size_t b = 0; b < input.weapons.size(); ++b) {
+                if (next() % 3 == 0) {
+                    input.weapons[b] = MatchButton(input.query, static_cast<int16_t>(next() % 3));
+                } else if (next() % 3 == 0) {
+                    input.weapons[b] = MatchButton(absentRes, static_cast<int16_t>(next() % 3));
+                }
+            }
+            for (size_t b = 0; b < input.spells.size(); ++b) {
+                if (next() % 3 == 0) {
+                    input.spells[b] = MatchButton(input.query, static_cast<int16_t>(next() % 3));
+                } else if (next() % 3 == 0) {
+                    input.spells[b] = MatchButton(absentRes, static_cast<int16_t>(next() % 3));
+                }
+            }
+        }
+        check(input);
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("spell_list-725E70", SpellListFind);
 ORACLE_CASE("spell_list-727720", SpellListFindAvailableSpell);
 ORACLE_CASE("spell_list-7256B0", SpellListHasDomainSpell);
+ORACLE_CASE("spell_list/remove_special_ability", RemoveSpecialAbilityCase);

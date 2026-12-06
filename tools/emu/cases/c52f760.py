@@ -59,12 +59,15 @@ Stub waivers, none hiding a semantic diff:
   without it the temp stays zero and the request path would be skipped.
 
 Layout: exe native 0x4B8 (the decoder's operator-new size; m_explodeSound at
-+0x4B4 is the 4-byte VC6 CString), ours sizeof 0x4E0 (ours' DecodeProjectile
-news 0x4E0 at 0x6c4f9c; m_pos +0x8/+0xC, m_posZ +0x10, m_pArea +0xFC, m_nType
-+0x4D8, m_explodeSound CString +0x4DC -- read off ours' Explode disasm).
-field_mapped: the m_explodeSound member offsets drift (+0x4B4 exe / +0x4DC
-ours) and both sides store the same MFC-shaped CString (single data pointer,
-length header at ptr-8) -- seeded by hand per side, no automatic field map.
++0x4B4 is the 4-byte VC6 CString), ours larger (member tail m_nType +0x4E4 /
+m_explodeSound +0x4E8 ends 0x4EC), so this_size covers both (0x4F0).  Task-76b
+layout rule: no member offset hard-coded here -- all five seeds come from
+ctx['off'][side], the exe side the frozen listing-verified header comments
+(m_pos 0x0006, m_posZ 0x000E, m_pArea 0x00EA, m_nType 0x04B2, m_explodeSound
+0x04B4), ours live from the build PDB at run time (the pre-fix ours literals
+0x8/0x10/0xFC/0x4D8/0x4DC were build-specific and drifted with the layout
+move -- the stale 0x4DC CString seed handed ours' real CResRef(const CString&)
+wrapper a NULL data pointer and faulted at its ptr-8 length read).
 
 The rand()%16+10 loop-skip arm is dead on both sides: rem+10 is in [10, 25]
 (rem negative goes through the same and/dec/or/inc fixup), never 0 -- the je
@@ -93,8 +96,8 @@ inside it, placement-new ctor) -- the case here did not change.
 
 Report: EQUAL(layout) -- the observable call/argument surface matches
 call-for-call after the ordering fix; the residual delta the differ folds
-into "layout" is the documented drift set (this_size 0x4B8/0x4E0, CGameChunk
-0x100/0x10C, &m_pos pointer value) and the undrivable cancel arm (pRes == 0
+into "layout" is the documented drift set (this_size 0x4B8 exe / ours live,
+CGameChunk 0x100/0x10C, &m_pos pointer value) and the undrivable cancel arm (pRes == 0
 on both sides by the stubbed CSound ctor's zero-fill -- same real condition,
 same skip).
 """
@@ -108,7 +111,7 @@ CASE = {
     'ours': 'CProjectileSkullTrap::Explode',
     'convention': 'thiscall',
     'this_class': 'CProjectileSkullTrap',
-    'this_size': 0x4E0,
+    'this_size': 0x4F0,     # exe members end 0x4B8; ours' tail ends 0x4EC
     'members': ('m_pos', 'm_posZ', 'm_pArea', 'm_nType', 'm_explodeSound'),
     'field_mapped': True,
     'extra': {
@@ -172,19 +175,14 @@ def build(side, inp, pe, addrs, ctx):
     px, py, pz = inp['posx'], inp['posy'], inp['posz']
     # VC6 CString and compat CString share the MFC representation: a single
     # data pointer whose length header lives at ptr-8 -- so BOTH sides' member
-    # is seeded as a pointer into the same-shaped namebuf block.
-    if side == 'orig':
-        seed(this + 0x006, '<ii', px, py)
-        seed(this + 0x00E, '<i', pz)
-        seed(this + 0x0EA, '<I', area)
-        seed(this + 0x4B2, '<H', inp['nType'])
-        seed(this + 0x4B4, '<I', namebuf + 8)   # VC6 CString = data pointer
-    else:
-        seed(this + 0x008, '<ii', px, py)
-        seed(this + 0x010, '<i', pz)
-        seed(this + 0x0FC, '<I', area)
-        seed(this + 0x4D8, '<H', inp['nType'])
-        seed(this + 0x4DC, '<I', namebuf + 8)
+    # is seeded as a pointer into the same-shaped namebuf block.  Offsets are
+    # ctx['off'][side]: exe = frozen header comments, ours = live build PDB.
+    off = ctx['off'][side]
+    seed(this + off['m_pos'], '<ii', px, py)
+    seed(this + off['m_posZ'], '<i', pz)
+    seed(this + off['m_pArea'], '<I', area)
+    seed(this + off['m_nType'], '<H', inp['nType'])
+    seed(this + off['m_explodeSound'], '<I', namebuf + 8)
 
     def stub(name, addr, conv, nargs, pop, masks=None, **kw):
         d = {'name': name, 'kind': 'code', 'addr': addr, 'conv': conv,

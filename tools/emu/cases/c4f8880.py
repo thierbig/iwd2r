@@ -48,12 +48,16 @@
 
     Game alignment, task-76b layout rule: NO ours-side member offset
     appears in this file.  Vanilla reads its chitin member +0x1C54 to get
-    the CInfGame G, then Find this = G+0x375A, GetDeny/ReleaseDeny this =
-    G+0x372C as REAL loads.  Ours reaches the game through accessors --
-    GetObjectGame/GetObjectArray -- which are stubbed inline_ok with
-    scripted returns game+0x52 (derived: 0x375A - ours' lea 0x3708, so the
-    REAL `lea ecx,[eax+0x3708]` lands at G+0x375A) and game+0x372C, so the
-    KEPT stubs record identical this values on both sides.
+    the CInfGame G (0x4f88d7/0x4f89fe/0x4f8ad8), then Find this =
+    G+0x375A (`lea ecx,[edx+0x375a]` 0x4f88e7), GetDeny/ReleaseDeny this
+    = G+0x372C (`lea ecx,[edi+0x372c]` 0x4f8af6/0x4f8bd3) as REAL loads.
+    Ours reaches the game through accessors -- GetObjectGame/
+    GetObjectArray -- which are stubbed inline_ok with scripted returns
+    game + (0x375A - ours' m_cRemoteObjectArray), the pad resolved LIVE
+    from the build PDB (0x52 at landing when the array sat at 0x3708; it
+    moved to 0x370C with the CArray growth and froze the landing pad --
+    the c4f8fa0 precedent) -- and game+0x372C, so the KEPT stubs record
+    identical this values on both sides.
 
     eff-block offsets (+0x44/+0x90/+0xC4/+0xC8/+0x10C/+0x188) are
     code-identical immediates in both disassemblies -- not layout-derived;
@@ -75,6 +79,7 @@
 """
 
 import struct
+from pathlib import Path
 
 WIRE_SIZE = 0x5C
 
@@ -83,6 +88,7 @@ VAN_CTOR0 = 0x78A960        # CResRef::CResRef()
 VAN_OPCHAR = 0x78AD40       # CResRef::operator=(char const*)  "DEFAULT"
 VAN_SETRESREF = 0x4699F0    # CSpell::SetResRef(...)
 VAN_GAME_MEMBER = 0x1C54    # chitin member holding CInfGame* (read, not called)
+VAN_FIND_TARGET = 0x375A    # exe lea 0x4f88e7: Find this = G+0x375A
 
 CASE = {
     'name': 'CMessageAddEffect::UnmarshalMessage',
@@ -249,11 +255,20 @@ def build(side, inp, pe, addrs, ctx):
                         'default': {'ret': 0}, 'inline_ok': True})
     else:
         # accessors scripted so the REAL ours lea/call sites produce the
-        # vanilla this values -- no ours member literals anywhere
+        # vanilla this values -- no ours member literals anywhere; the
+        # GetObjectGame pad is exe_Find_this - ours' m_cRemoteObjectArray,
+        # resolved live from the build PDB (0x52 at landing, frozen when
+        # the array grew 0x3708 -> 0x370C -- the c4f8fa0 precedent)
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        roa = layout.our_offsets(
+            pdb, 'CInfGame')['m_cRemoteObjectArray'][0]
         m.add_stub({'name': 'CBaldurChitin::GetObjectGame', 'kind': 'code',
                     'addr': addrs['gog_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0,
-                    'default': {'ret': game + 0x52},   # 0x375A - 0x3708
+                    # exe's Find this = G+0x375A; ours then leas
+                    # [eax + m_cRemoteObjectArray] (live-resolved)
+                    'default': {'ret': game + (VAN_FIND_TARGET - roa)},
                     'inline_ok': True})
         m.add_stub({'name': 'CInfGame::GetObjectArray', 'kind': 'code',
                     'addr': addrs['goa_ours'], 'conv': 'thiscall',

@@ -18,9 +18,23 @@
 
 // ---- threads.cpp: threads, events, semaphores, mutexes, critical sections ----
 
+// The engine classes embed kernel32's CRITICAL_SECTION by value, so the shim
+// object must occupy the same bytes as the exe's: the 24-byte
+// RTL_CRITICAL_SECTION (x86: DebugInfo, LockCount, RecursionCount,
+// OwningThread, LockSemaphore, SpinCount). The exe's own layouts pin this —
+// CChitin's five consecutive critical sections sit at +0x2fc/+0x314/+0x32c/
+// +0x344/+0x35c (0x18 stride), CNetwork's ctor 0x7a3fd0 places two at
+// +0xf52/+0xf6a, and CResCache's at +0x144 fills its 0x15c size exactly. The
+// shim's state stays on the heap behind `impl` (occupying the DebugInfo
+// slot); the remaining 20 bytes are reserved footprint, never read or
+// written.
 struct CRITICAL_SECTION {
     void* impl;
+    unsigned char rtl_fields[0x14]; // LockCount..SpinCount, unused by the shim
 };
+
+static_assert(sizeof(void*) != 4 || sizeof(CRITICAL_SECTION) == 0x18,
+    "CRITICAL_SECTION must occupy the exe's 24-byte RTL_CRITICAL_SECTION footprint on 32-bit builds");
 
 uintptr_t _beginthread(void (*start)(void*), unsigned stackSize, void* arg);
 DWORD GetCurrentThreadId();

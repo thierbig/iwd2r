@@ -26,11 +26,14 @@ asymmetry precedent.
 
 Ours (src/CProjectileArea.cpp:918): same shape arm-for-arm -- budget from
 sub_571A60 (real out-of-line, stubbed here), GetShare/ReleaseShare out of
-line on the same drifted offsets (game [chitin+0x17EC], array +0x3690),
-GetObjectType vcall on the fake vtable slot +4, GetLevel() =
-&m_derivedStats (+0x954) + m_nLevel (+0x46) -> byte at pobj+0x99A (no
-flag pick on either side), std::list<LONG> push_back (??2 per keep) and
-base ApplyToTargets direct.
+line through real GetObjectGame/GetObjectArray on OUR layout (seed seams
+resolved live from the build PDB, task-76b layout rule -- the frozen
+0x17EC/0x3690/0x954 landing literals drifted with the MFC CList /
+CCriticalSection / CArray moves and made ours read an unseeded zero
+level byte -> budget never decremented -> walk-all), GetObjectType vcall
+on the fake vtable slot +4, GetLevel() = &m_derivedStats (live offset)
++ m_nLevel (+0x46, same both sides) (no flag pick on either side),
+std::list<LONG> push_back (??2 per keep) and base ApplyToTargets direct.
 
 Compared surface: budget helper (1 call), the GetShare/GetObjectType/
 ReleaseShare walk sequences (walk order, ids, per-target object
@@ -62,9 +65,11 @@ the c4c0830 asymmetry, harmless in dropped memory.
 """
 
 import struct
+from pathlib import Path
 
 EXE_OFF = {'game_in_chitin': 0x1C54, 'array': 0x372C, 'derived': 0x920}
-OURS_OFF = {'game_in_chitin': 0x17EC, 'array': 0x3690, 'derived': 0x954}
+# ours-side seams are resolved live in build() from the build PDB
+# (task-76b layout rule) -- never hard-coded.
 LEVEL_IN_STATS = 0x46          # CDerivedStats::m_nLevel, same on both sides
 IDS = (0x11, 0x22, 0x33, 0x44, 0x55, 0x66)
 N_POBJ = 6                     # fixture sprites; targets never exceed this
@@ -105,7 +110,22 @@ CASE = {
 def build(side, inp, pe, addrs, ctx):
     from machine import (BLK_LO, BLK_PTR, STACK_LO, Machine, blk_alloc)
     BLK_PTR[0] = BLK_LO
-    off = EXE_OFF if side == 'orig' else OURS_OFF
+    if side == 'orig':
+        off = EXE_OFF
+    else:
+        # task-76b layout rule: ours' real GetObjectGame / GetObjectArray /
+        # GetDerivedStats walk OUR memory, so the seed offsets must match the
+        # current build -- resolved live from the build PDB, never frozen
+        # (c509730 / fa1b88edb precedent; the frozen 0x17EC / 0x3690 / 0x954
+        # landing literals drifted with the MFC CList / CCriticalSection /
+        # CArray layout moves).
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        off = {'game_in_chitin': layout.our_offsets(
+                   pdb, 'CBaldurChitin')['m_pObjectGame'][0],
+               'array': layout.our_offsets(pdb, 'CInfGame')['m_cObjectArray'][0],
+               'derived': layout.our_offsets(
+                   pdb, 'CGameSprite')['m_derivedStats'][0]}
     # bump-area budget: BLK usable span is 32K (machine.blk_alloc asserts
     # < SENT['anim']), so no chitin block -- only [chitin+off] is ever
     # dereferenced, and pointing g_pBaldurChitin at a free dword inside the
@@ -114,7 +134,10 @@ def build(side, inp, pe, addrs, ctx):
     this = blk_alloc(CASE['this_size'])
     lst = blk_alloc(0x40)
     game = blk_alloc(0x3740)                    # spans both sides' array offset
-    pobjs = [blk_alloc(0x9A0) for _ in range(N_POBJ)]
+    # sprite block must hold the level byte on BOTH sides: exe 0x966,
+    # ours live m_derivedStats(0x978)+0x46 = 0x9BF (sizes identical per
+    # side so fixture addresses meet after _norm)
+    pobjs = [blk_alloc(0x9C0) for _ in range(N_POBJ)]
     lref = lst if side == 'orig' else lst + 4   # VC6 head at +4, ours at +0
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
                 [('targets', lref, 0, 'ref')])
@@ -131,7 +154,7 @@ def build(side, inp, pe, addrs, ctx):
 
     # sprite fixtures: fake vtable (slot +4 = CGameObject::GetObjectType)
     # and the level byte at this side's derived-stats m_nLevel offset --
-    # exe reads pobj+0x966 directly, ours pobj+0x954+0x46 = +0x99A.
+    # exe reads pobj+0x966 directly, ours at its live m_derivedStats +0x46.
     levels = inp['levels']
     for i, po in enumerate(pobjs):
         lv = levels[i] if i < len(levels) else 0

@@ -15,6 +15,10 @@
 // so on this engine the class never gets past WSAStartup and the whole
 // heartbeat stays off - the single-player decision (ADR 0002) with the row's
 // bodies whole.
+//
+// The exe compiles this class under pack(2) (ctor 0x4d0930 stores the dword
+// m_dwLastHeartbeat at the 2-mod-4 offset +0x02), so sizeof is 0x2c here.
+#pragma pack(push, 2)
 class CGameSpy {
 public:
     CGameSpy();
@@ -46,5 +50,6 @@ public:
     /* 0026 */ BOOLEAN m_bHostResolved;
     /* 0028 */ int m_nRetries;
 };
+#pragma pack(pop)
 
 #endif /* CGAMESPY_H_ */

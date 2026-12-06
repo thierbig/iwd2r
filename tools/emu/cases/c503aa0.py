@@ -16,7 +16,7 @@
     while (rc == SHARED(4) || rc == DENIED(5));
         (chitin global -> CInfGame -> +0x372C array; exe inlines the chain,
         ours outlines GetObjectGame/GetObjectArray as 2-instruction natives
-        landing on the same absolute address via GAME_SHIFT)
+        landing on the same absolute address via game_shift)
     if (rc == SUCCESS(0)) {
         player = pObject->m_remotePlayerID;    (pobj+0x62 exe / +0x6C ours)
         remoteId = pObject->m_remoteObjectID;  (pobj+0x66 / +0x70)
@@ -69,12 +69,22 @@ Returns 'void' -- `virtual void MarshalMessage(BYTE**, DWORD*)`
 """
 
 import struct
+from pathlib import Path
 
-CHITIN_GAME = {'orig': 0x1C54, 'ours': 0x17EC}   # -> CInfGame*
-GAME_ARRAY = {'orig': 0x372C, 'ours': 0x3690}    # embedded array offset
+# exe side: the frozen binary's own offsets.  ours side: resolved live from
+# the build's PDB in build() (c467a80 pattern).  The hand pins this case
+# carried before (m_pObjectGame 0x17EC, m_cObjectArray 0x3690) were right
+# for the 2026-12-03 build but rotted when main landed the CChitin pack(2)
+# (532e51c32) and MFC-order CList (ae989a6df) fixes: ours' real offsets
+# moved (m_pObjectGame to 0x1C54 -- now IDENTICAL to the exe's --
+# m_cObjectArray to 0x36DC) and the stale seeds zeroed ours' game pointer.
+# layout.our_offsets with the max-index-wins PDB pick (c552f532a) returns
+# exactly the linked codegen's immediates and self-heals future layout
+# work.
+CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
+GAME_ARRAY_ORIG = 0x372C    # embedded CGameObjectArray (exe constant)
 POBJ_PLAYER = {'orig': 0x62, 'ours': 0x6C}
 POBJ_OBJECT = {'orig': 0x66, 'ours': 0x70}
-GAME_SHIFT = GAME_ARRAY['orig'] - GAME_ARRAY['ours']
 THIS_SIZE = 0x40                                 # see docstring
 
 CASE = {
@@ -117,6 +127,17 @@ CASE = {
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    if side == 'ours':
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        chitin_game = layout.our_offsets(
+            pdb, 'CBaldurChitin')['m_pObjectGame'][0]
+        game_array = layout.our_offsets(
+            pdb, 'CInfGame')['m_cObjectArray'][0]
+        game_shift = GAME_ARRAY_ORIG - game_array
+    else:
+        chitin_game, game_array = CHITIN_GAME_ORIG, GAME_ARRAY_ORIG
+        game_shift = 0
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(THIS_SIZE)
     ppdata = blk_alloc(0x100)                # wire buffer, header + name
@@ -124,7 +145,7 @@ def build(side, inp, pe, addrs, ctx):
     chitin = blk_alloc(0x1C58)
     game = blk_alloc(0x3900)
     pobj = blk_alloc(0x78)
-    game_side = game + (GAME_SHIFT if side == 'ours' else 0)
+    game_side = game + game_shift
     null_p = inp.get('nullP', False)
     null_d = inp.get('nullD', False)
     if null_p:
@@ -152,7 +173,7 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(ppdata + 8, b'\0' * 0xF0)   # deterministic wire bytes
     if not null_d:
         m.uc.mem_write(dwsize, struct.pack('<I', 0xEEEEEEEE))
-    m.uc.mem_write(chitin + CHITIN_GAME[side], struct.pack('<I', game_side))
+    m.uc.mem_write(chitin + chitin_game, struct.pack('<I', game_side))
     m.uc.mem_write(pobj + POBJ_PLAYER[side], struct.pack('<i', inp['playerId']))
     m.uc.mem_write(pobj + POBJ_OBJECT[side], struct.pack('<i', inp['objectId']))
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))

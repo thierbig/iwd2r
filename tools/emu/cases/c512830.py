@@ -17,14 +17,16 @@ Setup (block addresses identical both sides, so every compared pointer
 normalizes equal).  g_pBaldurChitin is a setup write: vanilla's 0x8CF6DC
 is in the zero tail of .data (probed), ours is the map symbol
 ?g_pBaldurChitin.  The chitin->game and game->array steps differ per
-side, because our build's layout drifts from the offsets our headers
-document (vanilla's): vanilla inlines [chitin+0x1C54] and game+0x372C,
-while ours calls CBaldurChitin::GetObjectGame ([ecx+0x17EC]) and
-CInfGame::GetObjectArray (lea ecx+0x36C4) -- the helpers run for real,
-unstubbed, on the fixture blocks.  So one game block is carved per side
+side: vanilla inlines [chitin+0x1C54] and game+0x372C, while ours
+calls CBaldurChitin::GetObjectGame ([ecx+0x1C54] since main's CChitin
+pack(2) fix) and CInfGame::GetObjectArray (lea ecx+0x36DC) -- both
+offsets resolved live from the build's PDB in build() -- the helpers
+run for real, unstubbed, on the fixture blocks.  So one game block is
+carved per side
 at the offsets that put the embedded CGameObjectArray at ONE fixed
-address (gamebase+0x372C both sides: ours' game pointer is gamebase+0x68
-so that +0x36C4 lands there too), and pObject's m_remotePlayerID /
+address (gamebase+0x372C both sides: ours' stored game pointer is
+gamebase+0x50 -- game_shift = 0x372C-0x36DC -- so +0x36DC lands there
+too), and pObject's m_remotePlayerID /
 m_remoteObjectID are preseeded at +0x62/+0x66 on vanilla but +0x6C/+0x70
 on ours (same drift; each side reads its own member).  Wire payload and
 every compared value are unaffected by the drift; it is a parity-gate
@@ -62,12 +64,22 @@ m_summonedId (+0xC).
 """
 
 import struct
+from pathlib import Path
 
-CHITIN_GAME = {'orig': 0x1C54, 'ours': 0x17EC}   # -> CInfGame*
-GAME_ARRAY = {'orig': 0x372C, 'ours': 0x36C4}   # embedded array offset
+# exe side: the frozen binary's own offsets.  ours side: resolved live from
+# the build's PDB in build() (c467a80 pattern).  The hand pins this case
+# carried before (m_pObjectGame 0x17EC, m_cObjectArray 0x36C4) were right
+# for the 2026-12-03 build but rotted when main landed the CChitin pack(2)
+# (532e51c32) and MFC-order CList (ae989a6df) fixes: ours' real offsets
+# moved (m_pObjectGame to 0x1C54 -- now IDENTICAL to the exe's --
+# m_cObjectArray to 0x36DC) and the stale seeds zeroed ours' game pointer.
+# layout.our_offsets with the max-index-wins PDB pick (c552f532a) returns
+# exactly the linked codegen's immediates and self-heals future layout
+# work.
+CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
+GAME_ARRAY_ORIG = 0x372C    # embedded CGameObjectArray (exe constant)
 POBJ_PLAYER = {'orig': 0x62, 'ours': 0x6C}
 POBJ_OBJECT = {'orig': 0x66, 'ours': 0x70}
-GAME_SHIFT = GAME_ARRAY['orig'] - GAME_ARRAY['ours']   # ours' game ptr shift
 
 CASE = {
     'name': 'CMessageUnsummon::MarshalMessage',
@@ -93,6 +105,17 @@ CASE = {
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    if side == 'ours':
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        chitin_game = layout.our_offsets(
+            pdb, 'CBaldurChitin')['m_pObjectGame'][0]
+        game_array = layout.our_offsets(
+            pdb, 'CInfGame')['m_cObjectArray'][0]
+        game_shift = GAME_ARRAY_ORIG - game_array
+    else:
+        chitin_game, game_array = CHITIN_GAME_ORIG, GAME_ARRAY_ORIG
+        game_shift = 0
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x10)
     ppdata = blk_alloc(0x20)             # [0] -> buffer at +8; payload lands here
@@ -100,13 +123,13 @@ def build(side, inp, pe, addrs, ctx):
     chitin = blk_alloc(0x1C58)
     game = blk_alloc(0x3900)             # one base, carved per side (docstring)
     pobj = blk_alloc(0x78)               # covers m_remote*ID on both layouts
-    game_side = game + (GAME_SHIFT if side == 'ours' else 0)
+    game_side = game + game_shift
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x10,
                 [('ppData', ppdata, 0x20, 'ref'), ('dwSize', dwsize, 4, 'ref')])
     m.set_this(ctx['off'][side]['m_summonedId'],
                struct.pack('<i', inp['summonedId']))
     m.uc.mem_write(ppdata, struct.pack('<I', ppdata + 8))
-    m.uc.mem_write(chitin + CHITIN_GAME[side], struct.pack('<I', game_side))
+    m.uc.mem_write(chitin + chitin_game, struct.pack('<I', game_side))
     m.uc.mem_write(pobj + POBJ_PLAYER[side], struct.pack('<I', inp['playerId']))
     m.uc.mem_write(pobj + POBJ_OBJECT[side], struct.pack('<i', inp['objectId']))
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))

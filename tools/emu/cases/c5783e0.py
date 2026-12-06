@@ -35,6 +35,7 @@ Complete dtor: no flags arg, returns 'void'.
 """
 
 import struct
+from pathlib import Path
 
 CASE = {
     'name': 'CProjectileSingleTarget::~CProjectileSingleTarget',
@@ -60,20 +61,27 @@ CASE = {
     'returns': 'void',
 }
 
-ANIM = {'orig': 0x192, 'ours': 0x1A8}
-SHADOW = {'orig': 0x196, 'ours': 0x1AC}
-
-
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(CASE['this_size'])
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'], [])
+    # m_animation / m_shadow: exe this+0x192/0x196 (frozen listing
+    # literals); ours resolves LIVE from the build PDB -- the landing
+    # literals 0x1a8/0x1ac drifted +0xC with the layout move (c509730 rot
+    # pattern), so the dtor's NULL guards fire on the right members.
+    if side == 'orig':
+        anim_off, shadow_off = 0x192, 0x196
+    else:
+        import layout
+        st = layout.our_offsets(Path(pe.path).with_suffix('.pdb'),
+                                CASE['this_class'])
+        anim_off, shadow_off = st['m_animation'][0], st['m_shadow'][0]
     if inp['live']:
         anim = blk_alloc(0x100)                # one live CVidCell
         shadow = blk_alloc(0x100)              # the second
-        m.set_this(ANIM[side], struct.pack('<I', anim))
-        m.set_this(SHADOW[side], struct.pack('<I', shadow))
+        m.set_this(anim_off, struct.pack('<I', anim))
+        m.set_this(shadow_off, struct.pack('<I', shadow))
     m.add_stub({'name': 'CVidCell::~CVidCell', 'kind': 'code',
                 'addr': addrs['vidcell_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0})

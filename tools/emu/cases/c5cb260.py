@@ -41,9 +41,10 @@ way.)
 Layout: CInfTileSet has no vptr and identical offsets on both sides
 (m_rgbAddColor +0x0, m_rgbTintColor +0x4, m_cVidTile +0x8, m_pResTiles
 +0xB4 with three slots to 0xC0 -- literal offsets, no field map).
-CResInfTile differs: exe m_pDualTileRes at +0x6C, ours at +0x80 (the
-header comment documents the exe) -- the fixture writes the dual
-pointer per side, so SetRes in the dual arms observes it.  a6 stays
+CResInfTile's m_pDualTileRes: exe +0x6C (frozen listing literal), ours
+resolved LIVE from the build PDB (the landing literal +0x80 drifted
+when the main CRes-base layout move shrank the base -- ours now sits
+at +0x6C too; see the regression note in build()).  a6 stays
 <= 0xFF in every set: it is a BYTE parameter, ours pushes the movzx'd
 byte while the exe pushes the raw dword, and the stub compares the
 full slot.
@@ -93,6 +94,7 @@ CASE = {
 
 def build(side, inp, pe, addrs, ctx):
     import struct
+    from pathlib import Path
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     p = struct.pack
     BLK_PTR[0] = BLK_LO
@@ -133,8 +135,19 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(0xB4, p('<I', tiles))
     for i in range(3):
         m.uc.mem_write(tiles + 4 * i, p('<I', t[i]))
-    # CResInfTile::m_pDualTileRes: exe +0x6C, ours compiled +0x80.
-    dual_at = 0x6C if side == 'orig' else 0x80
+    # CResInfTile::m_pDualTileRes: exe +0x6C (frozen listing literal);
+    # ours resolves LIVE from the build PDB -- the landing literal 0x80
+    # drifted when the main CRes-base layout move shrank the base (the
+    # c509730 rot pattern), so the seed landed at +0x80 while ours'
+    # compiled dual arms read +0x6C and found NULL, passing 0 to SetRes
+    # in exactly the four dual-tile sets.
+    if side == 'orig':
+        dual_at = 0x6C
+    else:
+        import layout
+        dual_at = layout.our_offsets(
+            Path(pe.path).with_suffix('.pdb'),
+            'CResInfTile')['m_pDualTileRes'][0]
     for b in t:
         m.uc.mem_write(b + dual_at, p('<I', dual))
 

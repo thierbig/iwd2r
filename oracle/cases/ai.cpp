@@ -34,6 +34,7 @@
 #include "CGameArea.h"
 #include "CGameDoor.h"
 #include "CGameObjectArray.h"
+#include "CGameSprite.h"
 #include "CInfGame.h"
 #include "CSearchBitmap.h"
 #include "CVariableHash.h"
@@ -184,11 +185,13 @@ CInfGame* OursGame()
     return pGame;
 }
 
-// The original's chitin and game, g_pBaldurChitin pointing at them.
-uint8_t* OriginalGame()
+// The original's chitin and game, g_pBaldurChitin pointing at them. The game
+// block is kGameSize unless a caller needs members past it (CanSpeak reads
+// m_nTimeStop at 0x4B40).
+uint8_t* OriginalGame(size_t gameSize = kGameSize)
 {
     uint8_t* chitin = OriginalBlock(kChitinSize);
-    uint8_t* game = OriginalBlock(kGameSize);
+    uint8_t* game = OriginalBlock(gameSize);
     Put<uint32_t>(chitin + kObjectGameOffset, Address(game));
     Put<uint32_t>(reinterpret_cast<uint8_t*>(kBaldurChitin), Address(chitin));
     reinterpret_cast<HashCtorFn>(kVariableHashCtor)(game + kGameVariablesOffset, nullptr, 512);
@@ -1430,6 +1433,283 @@ void ReadType(CaseContext& ctx)
     }
 }
 
+// ---------------------------------------------------------------------------
+// ai/can_speak
+
+// CGameSprite::CanSpeak(BOOL ignoreDeath, BOOL ignoreSilence) (0x7010A0):
+// __thiscall, `ret 8`. Reads the three active flags (+0x50A6/+0x50AA/+0x50AE),
+// the general state (+0x920), the animation id (m_animation.m_animation at
+// +0x50F0, the id at +4), 0x724C, the id (+0x5C) and the spell-states bitset at
+// +0xA0C (0x4C4BF0 is std::bitset<256>::test; SPLSTATE_HOPELESSNESS 0,
+// SPLSTATE_HELD 7 and SPLSTATE_OTILUKES_RESILIENT_SPHERE 21 all live in its
+// low dword), and the game's cutScene (+0x43E6), m_nTimeStop (+0x4B40) and
+// m_nTimeStopCaster (+0x4B44). The body writes nothing. Ours is zeroed
+// CGameSprite storage with the same members set.
+using CanSpeakFn = int32_t(__fastcall*)(void* self, void* edx, int32_t ignoreDeath, int32_t ignoreSilence);
+constexpr uintptr_t kCanSpeak = 0x7010A0;
+constexpr size_t kCanSpeakSpriteSize = 0x7260;
+constexpr size_t kCanSpeakGameSize = 0x4B50;
+constexpr size_t kSpeakActiveOffset = 0x50A6;
+constexpr size_t kSpeakActiveAIOffset = 0x50AA;
+constexpr size_t kSpeakActiveImprisonmentOffset = 0x50AE;
+constexpr size_t kSpeakGeneralStateOffset = 0x920;
+constexpr size_t kSpeakSpellStatesOffset = 0xA0C;
+constexpr size_t kSpeakAnimationPointerOffset = 0x50F0;
+constexpr size_t kSpeakAllowDialogInterruptOffset = 0x724C;
+constexpr size_t kSpeakSpriteIdOffset = 0x5C;
+constexpr size_t kSpeakCutSceneOffset = 0x43E6;
+constexpr size_t kSpeakTimeStopOffset = 0x4B40;
+constexpr size_t kSpeakTimeStopCasterOffset = 0x4B44;
+
+struct SpeakInput {
+    int32_t active;
+    int32_t activeAI;
+    int32_t activeImprisonment;
+    uint32_t generalState;
+    uint32_t spellStates; // low dword of the bitset: bits 0, 7 and 21
+    uint32_t animationId;
+    int32_t cutScene;
+    int32_t timeStop;
+    int32_t timeStopCaster;
+    int32_t spriteId;
+    int32_t allowDialogInterrupt;
+    int32_t ignoreDeath;
+    int32_t ignoreSilence;
+};
+
+// An input that passes every gate.
+SpeakInput BaseSpeak()
+{
+    SpeakInput in = {};
+    in.active = 1;
+    in.activeAI = 1;
+    in.activeImprisonment = 1;
+    in.allowDialogInterrupt = 1;
+    return in;
+}
+
+// Each gate in turn (the active trio, cutScene, silence, sleep against the
+// animation id, the three death bits, helplessness, the three spell states,
+// time stop against the id, the dialog-interrupt flag and charmed), then
+// --iterations random inputs over the same fields. The returned BOOL is
+// compared, and the body writes nothing, so the seeded sprite and game blocks
+// must come back byte for byte (the cut scene short-circuits every later gate
+// to TRUE; charmed sits last).
+void CanSpeakCase(CaseContext& ctx)
+{
+    OurChitinReset reset;
+
+    uint8_t* sprite = nullptr;
+    uint8_t* originalAnimation = nullptr;
+    uint8_t* game = nullptr;
+    ctx.SetInputs("allocating the original's sprite, animation and game");
+    ctx.CallOriginal([&] {
+        sprite = OriginalBlock(kCanSpeakSpriteSize);
+        originalAnimation = OriginalBlock(8);
+        game = OriginalGame(kCanSpeakGameSize);
+    });
+
+    auto* storage = static_cast<unsigned char*>(::operator new(sizeof(CGameSprite)));
+    std::memset(storage, 0, sizeof(CGameSprite));
+    auto* ours = reinterpret_cast<CGameSprite*>(storage);
+    auto* oursAnimation = static_cast<unsigned char*>(::operator new(8));
+    std::memset(oursAnimation, 0, 8);
+    ours->m_animation.m_animation = reinterpret_cast<CGameAnimationType*>(oursAnimation);
+    CInfGame* oursGame = OursGame();
+    // The body writes nothing: the seeded sprite and game blocks must come
+    // back byte for byte.
+    std::vector<uint8_t> spriteBefore(kCanSpeakSpriteSize);
+    std::vector<uint8_t> gameBefore(kCanSpeakGameSize);
+
+    auto check = [&](const SpeakInput& in) {
+        ctx.SetInputs("CanSpeak(ignoreDeath " + std::to_string(in.ignoreDeath) + ", ignoreSilence "
+            + std::to_string(in.ignoreSilence) + "): active " + std::to_string(in.active) + "/"
+            + std::to_string(in.activeAI) + "/" + std::to_string(in.activeImprisonment) + ", state "
+            + std::to_string(in.generalState) + ", spell states " + std::to_string(in.spellStates) + ", animation "
+            + std::to_string(in.animationId) + ", cut scene " + std::to_string(in.cutScene) + ", time stop "
+            + std::to_string(in.timeStop) + "/" + std::to_string(in.timeStopCaster) + ", id "
+            + std::to_string(in.spriteId) + ", dialog interrupt " + std::to_string(in.allowDialogInterrupt));
+
+        std::memset(sprite, 0, kCanSpeakSpriteSize);
+        Put<int32_t>(sprite + kSpeakActiveOffset, in.active);
+        Put<int32_t>(sprite + kSpeakActiveAIOffset, in.activeAI);
+        Put<int32_t>(sprite + kSpeakActiveImprisonmentOffset, in.activeImprisonment);
+        Put<uint32_t>(sprite + kSpeakGeneralStateOffset, in.generalState);
+        Put<uint32_t>(sprite + kSpeakSpellStatesOffset, in.spellStates);
+        Put<int32_t>(sprite + kSpeakSpriteIdOffset, in.spriteId);
+        Put<uint8_t>(sprite + kSpeakAllowDialogInterruptOffset, static_cast<uint8_t>(in.allowDialogInterrupt));
+        std::memset(originalAnimation, 0, 8);
+        Put<uint16_t>(originalAnimation + 4, static_cast<uint16_t>(in.animationId));
+        Put<uint32_t>(sprite + kSpeakAnimationPointerOffset, Address(originalAnimation));
+        Put<int32_t>(game + kSpeakCutSceneOffset, in.cutScene);
+        Put<int32_t>(game + kSpeakTimeStopOffset, in.timeStop);
+        Put<int32_t>(game + kSpeakTimeStopCasterOffset, in.timeStopCaster);
+        std::memcpy(spriteBefore.data(), sprite, kCanSpeakSpriteSize);
+        std::memcpy(gameBefore.data(), game, kCanSpeakGameSize);
+        int32_t originalResult = 0;
+        ctx.CallOriginal([&] {
+            originalResult = reinterpret_cast<CanSpeakFn>(kCanSpeak)(sprite, nullptr, in.ignoreDeath, in.ignoreSilence);
+        });
+        const bool nothingWritten = std::memcmp(spriteBefore.data(), sprite, kCanSpeakSpriteSize) == 0
+            && std::memcmp(gameBefore.data(), game, kCanSpeakGameSize) == 0;
+
+        ours->m_active = in.active;
+        ours->m_activeAI = in.activeAI;
+        ours->m_activeImprisonment = in.activeImprisonment;
+        ours->m_derivedStats.m_generalState = in.generalState;
+        ours->m_derivedStats.m_spellStates.reset();
+        ours->m_derivedStats.m_spellStates.set(
+            static_cast<size_t>(SPLSTATE_HOPELESSNESS), (in.spellStates & 0x1u) != 0);
+        ours->m_derivedStats.m_spellStates.set(static_cast<size_t>(SPLSTATE_HELD), (in.spellStates & 0x80u) != 0);
+        ours->m_derivedStats.m_spellStates.set(
+            static_cast<size_t>(SPLSTATE_OTILUKES_RESILIENT_SPHERE), (in.spellStates & 0x200000u) != 0);
+        Put<uint16_t>(oursAnimation + 4, static_cast<uint16_t>(in.animationId));
+        ours->m_bAllowDialogInterrupt = static_cast<BOOLEAN>(in.allowDialogInterrupt != 0);
+        ours->m_id = in.spriteId;
+        oursGame->m_gameSave.m_cutScene = in.cutScene;
+        oursGame->m_nTimeStop = in.timeStop;
+        oursGame->m_nTimeStopCaster = in.timeStopCaster;
+        const BOOL oursResult = ours->CanSpeak(in.ignoreDeath, in.ignoreSilence);
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, originalResult, static_cast<int32_t>(oursResult));
+        oracle::Compare(ctx, std::string("nothing written"),
+            nothingWritten ? std::string("nothing written") : std::string("a byte changed"));
+    };
+
+    std::vector<SpeakInput> inputs;
+    auto add = [&](const SpeakInput& in) { inputs.push_back(in); };
+
+    // The active trio: any zero returns 0 before anything else.
+    for (int32_t mask = 0; mask < 8; ++mask) {
+        SpeakInput in = BaseSpeak();
+        in.active = (mask & 1) != 0;
+        in.activeAI = (mask & 2) != 0;
+        in.activeImprisonment = (mask & 4) != 0;
+        add(in);
+    }
+
+    // cutScene is compared to 1 exactly and short-circuits to TRUE; 2 does not.
+    for (int32_t cutScene = 0; cutScene <= 2; ++cutScene) {
+        SpeakInput in = BaseSpeak();
+        in.cutScene = cutScene;
+        add(in);
+    }
+    {
+        SpeakInput in = BaseSpeak();
+        in.cutScene = 1;
+        in.generalState = STATE_SILENCED | STATE_DEAD;
+        in.allowDialogInterrupt = 0;
+        add(in);
+    }
+
+    // Silence and the sleeping gate against the animation id (only
+    // 0x4000..0x4FFF with the id past 0x43FF passes).
+    for (int32_t ignoreSilence = 0; ignoreSilence <= 1; ++ignoreSilence) {
+        const uint32_t silencedStates[] = { 0, STATE_SILENCED, STATE_SILENCED | STATE_DEAD };
+        for (uint32_t generalState : silencedStates) {
+            SpeakInput in = BaseSpeak();
+            in.ignoreSilence = ignoreSilence;
+            in.ignoreDeath = 1;
+            in.generalState = generalState;
+            add(in);
+        }
+    }
+    const uint32_t animationIds[] = { 0x0000, 0x3FFF, 0x4000, 0x43FF, 0x4400, 0x4FFF, 0x5000, 0xFFFF };
+    const uint32_t sleepingStates[] = { 0, STATE_SLEEPING, STATE_SLEEPING | STATE_SILENCED };
+    for (uint32_t animationId : animationIds) {
+        for (uint32_t generalState : sleepingStates) {
+            SpeakInput in = BaseSpeak();
+            in.ignoreSilence = 1;
+            in.generalState = generalState;
+            in.animationId = animationId;
+            add(in);
+        }
+    }
+
+    // The three death bits, helplessness and charmed, with and without the
+    // matching ignore flag.
+    const uint32_t combatStates[] = { 0, STATE_DEAD, STATE_STONE_DEATH, STATE_FROZEN_DEATH, STATE_DEAD | STATE_STONE_DEATH,
+        STATE_DEAD | STATE_FROZEN_DEATH, STATE_HELPLESS, STATE_CHARMED, STATE_HELPLESS | STATE_CHARMED };
+    for (int32_t ignoreDeath = 0; ignoreDeath <= 1; ++ignoreDeath) {
+        for (uint32_t generalState : combatStates) {
+            SpeakInput in = BaseSpeak();
+            in.ignoreDeath = ignoreDeath;
+            in.generalState = generalState;
+            add(in);
+        }
+    }
+
+    // The three spell states the body tests, alone and combined.
+    for (int32_t mask = 0; mask < 8; ++mask) {
+        SpeakInput in = BaseSpeak();
+        if ((mask & 1) != 0) {
+            in.spellStates |= 0x1u;
+        }
+        if ((mask & 2) != 0) {
+            in.spellStates |= 0x80u;
+        }
+        if ((mask & 4) != 0) {
+            in.spellStates |= 0x200000u;
+        }
+        add(in);
+    }
+
+    // Time stop: only a non-zero timer whose caster is another sprite blocks.
+    const int32_t casters[] = { 0, 5, 6 };
+    for (int32_t timeStop = 0; timeStop <= 2; ++timeStop) {
+        for (int32_t timeStopCaster : casters) {
+            SpeakInput in = BaseSpeak();
+            in.spriteId = 5;
+            in.timeStop = timeStop;
+            in.timeStopCaster = timeStopCaster;
+            add(in);
+        }
+    }
+
+    // The dialog-interrupt flag and charmed returning !charmed.
+    for (int32_t allowDialogInterrupt = 0; allowDialogInterrupt <= 1; ++allowDialogInterrupt) {
+        SpeakInput in = BaseSpeak();
+        in.allowDialogInterrupt = allowDialogInterrupt;
+        add(in);
+    }
+    {
+        SpeakInput in = BaseSpeak();
+        in.generalState = STATE_CHARMED;
+        add(in);
+    }
+
+    for (const SpeakInput& in : inputs) {
+        check(in);
+    }
+
+    uint64_t state = ctx.seed ^ 0x7010A0ull;
+    oracle::RandomGen<uint32_t> bits(oracle::SplitMix64(&state));
+    auto between = [&](int32_t lo, int32_t hi) {
+        return static_cast<int32_t>(lo + static_cast<int32_t>(*bits.Next() % static_cast<uint32_t>(hi - lo + 1)));
+    };
+    const uint32_t statePool[] = { 0, STATE_SILENCED, STATE_SLEEPING, STATE_DEAD, STATE_STONE_DEATH, STATE_FROZEN_DEATH,
+        STATE_HELPLESS, STATE_CHARMED, STATE_SILENCED | STATE_SLEEPING, STATE_DEAD | STATE_STONE_DEATH | STATE_FROZEN_DEATH,
+        0xFFFFFFFFu };
+    const uint32_t spellPool[] = { 0, 0x1u, 0x80u, 0x200000u, 0x200081u, 0x200001u, 0x81u, 0x200000u | 0x81u };
+    for (int i = 0; i < ctx.iterations; ++i) {
+        SpeakInput in = BaseSpeak();
+        in.active = between(0, 1);
+        in.activeAI = between(0, 1);
+        in.activeImprisonment = between(0, 1);
+        in.generalState = statePool[between(0, static_cast<int32_t>(sizeof(statePool) / sizeof(statePool[0])) - 1)];
+        in.spellStates = spellPool[between(0, static_cast<int32_t>(sizeof(spellPool) / sizeof(spellPool[0])) - 1)];
+        in.animationId = animationIds[between(0, static_cast<int32_t>(sizeof(animationIds) / sizeof(animationIds[0])) - 1)];
+        in.cutScene = between(0, 2);
+        in.timeStop = between(0, 1);
+        in.timeStopCaster = between(0, 6);
+        in.spriteId = between(0, 6);
+        in.allowDialogInterrupt = between(0, 1);
+        in.ignoreDeath = between(0, 1);
+        in.ignoreSilence = between(0, 1);
+        check(in);
+    }
+}
+
 }
 
 ORACLE_CASE("ai/global_variable", GlobalVariable);
@@ -1440,3 +1720,4 @@ ORACLE_CASE("ai/door_blocker_points", DoorBlockerPoints);
 ORACLE_CASE("ai/decode_spell", DecodeSpellCase);
 ORACLE_CASE("ai/of_type", OfType);
 ORACLE_CASE("ai/read_type", ReadType);
+ORACLE_CASE("ai/can_speak", CanSpeakCase);

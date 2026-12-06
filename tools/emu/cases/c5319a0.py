@@ -39,10 +39,16 @@ writes) and the exe's inlined loads read preseeded memory, so neither
 side contributes a call record.  Both sides must hand SetRange the SAME
 master pointer (it is blk-region -- _norm prints it raw): the fake chitin
 and fake game are blk chunks; exe preseed [0x8CF6DC]=chitin,
-[chitin+0x1C54]=game (exe pushes game+0x3672); ours preseed
-[g_pBaldurChitin]=chitin, [chitin+0x17EC]=game+0x9A (ours lea
-(game+0x9A)+0x35D8 = game+0x3672 -- same push value).  Setup-time
-mem_write does not enter the write log (machine.py).
+[chitin+0x1C54]=game (exe pushes game+0x3672, frozen listing literals);
+ours preseed [g_pBaldurChitin]=chitin, [chitin+m_pObjectGame]=game+delta
+with delta = exe 0x3672 - ours m_rgbMasterBitmap, both live from the
+build PDB (task-76b layout rule, c509730 precedent -- the landing
+literals 0x17EC/0x35D8/+0x9A drifted with the layout move), so ours' lea
+lands on game+0x3672 -- same push value.  The ours string lane
+(m_sVisualEffect) resolves live too (machine.py validates the lane ints
+before build() and consumes it after both builds, so patching CASE here
+is seen by the comparison -- c4f8fa0 precedent).  Setup-time mem_write
+does not enter the write log (machine.py).
 
 Stubbing (c531BE0 fixture): base ctor NOT inline_ok (the by-value CResRef
 dwords must agree); SequenceSet NOT inline_ok (pins m_animation through
@@ -59,6 +65,13 @@ the *5 multiply (0, small, -32768, 0xFFFF).
 """
 
 import struct
+from pathlib import Path
+
+# exe-side seams, frozen listing literals (0x5319f3-0x531a04): the chitin
+# member holding CInfGame* and the inlined GetMasterBitmap lea displacement
+# (CInfGame::m_rgbMasterBitmap, src/CInfGame.h frozen header comment).
+EXE_G_GAME_MEMBER = 0x1C54
+EXE_MASTER = 0x3672
 
 CASE = {
     'name': 'CProjectileSlingStone::CProjectileSlingStone',
@@ -72,8 +85,9 @@ CASE = {
                 'm_sVisualEffect', 'm_animation'),
     'field_mapped': True,
     'vptr_norm': True,
-    # string lane: exe VC6 CString m_sVisualEffect (+0x17E) vs ours compat
-    # CString (+0x194) -- same class split as rows 3/4/5 and c530790
+    # string lane: exe VC6 CString m_sVisualEffect (+0x17E, frozen listing)
+    # vs ours compat CString -- ours offset resolved live in build() from the
+    # build PDB (the +0x194 landing literal drifted with the layout move)
     'strings': [{'orig': 0x17E, 'ours': 0x194}],
     'extra': {'base_orig': 0x52AD60,
               'base_ours': ('map', '??0CProjectileBAM@@QAE@VCResRef@@@Z'),
@@ -102,16 +116,34 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(off['m_speed'], struct.pack('<H', inp['speed'] & 0xFFFF))
     m.set_this(off['m_animation'],
                struct.pack('<I', ctx['sent']['vidcell']))
-    # master-bitmap chain: fake chitin/game in blk scratch; the fake game
-    # sits at game+0x9A on ours so the real GetMasterBitmap lea lands on the
-    # same pointer the exe's inlined `add ecx,0x3672` pushes.
-    game = blk_alloc(0x4000 + 0x9A)
+    # master-bitmap chain: fake chitin/game in blk scratch; task-76b layout
+    # rule -- no ours-side member offset hard-coded.  The exe inline is
+    # `mov eax,[g_chitin]; mov ecx,[eax+0x1C54]; add ecx,0x3672; push ecx`;
+    # ours runs the real GetObjectGame/GetMasterBitmap pair, so the fixture
+    # seeds ours' [chitin + m_pObjectGame] with a fake game chosen so the
+    # real GetMasterBitmap's `lea eax,[ecx+m_rgbMasterBitmap]` returns the
+    # SAME pointer the exe's inline pushes (fake = game + EXE_MASTER - ours
+    # m_rgbMasterBitmap, both resolved live; the landing literal game+0x9A
+    # was that delta frozen at m_rgbMasterBitmap=0x35D8 and drifted with the
+    # layout move).
+    game = blk_alloc(0x4000 + 0x9A)        # covers the +0x3672 member either way
     chitin = blk_alloc(0x2000)
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
     if side == 'orig':
-        m.uc.mem_write(chitin + 0x1C54, struct.pack('<I', game))
+        m.uc.mem_write(chitin + EXE_G_GAME_MEMBER,
+                       struct.pack('<I', game))
     else:
-        m.uc.mem_write(chitin + 0x17EC, struct.pack('<I', game + 0x9A))
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        gog = layout.our_offsets(pdb, 'CBaldurChitin')['m_pObjectGame'][0]
+        master = layout.our_offsets(pdb, 'CInfGame')['m_rgbMasterBitmap'][0]
+        # string lane ours offset lives too: machine.py validates the lane
+        # ints before build() and consumes it after both builds, so patching
+        # CASE here is seen by the comparison (c4f8fa0 precedent)
+        CASE['strings'][0]['ours'] = layout.our_offsets(
+            pdb, CASE['this_class'])['m_sVisualEffect'][0]
+        m.uc.mem_write(chitin + gog,
+                       struct.pack('<I', game + (EXE_MASTER - master)))
     m.add_stub({'name': 'CProjectileBAM::CProjectileBAM', 'kind': 'code',
                 'addr': addrs['base_' + side], 'conv': 'thiscall',
                 'nargs': 2, 'pop': 8, 'ret': 'ecx'})

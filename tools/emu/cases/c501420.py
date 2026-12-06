@@ -82,19 +82,31 @@ sName temp right after operator= where ours dtors it at iteration end) --
 every dtor stub is inline_ok on both sides, which drops all of them from
 the call-sequence compare without touching state.
 
-ours outlines CBaldurChitin::GetObjectGame (call 0x40ca22 -> 0x48ebd0) where
+ours outlines CBaldurChitin::GetObjectGame (`mov eax,[ecx+0x1c54]; ret`
+at 0x48ef30) where
 the exe inlines `mov edx,[0x8cf6dc]; mov edx,[edx+0x1c54]` -- ours-only
-inline_ok stub defaulting to game_side (= rarray - GAME_RARRAY[side]), so
-ours' `lea ecx,[eax+0x36d4]` lands on the same rarray the exe builds from
+inline_ok stub defaulting to game_side (= rarray - game_rarray), so
+ours' `lea ecx,[eax+0x370c]` lands on the same rarray the exe builds from
 [chitin+0x1c54]+0x375a.  Find's recorded `this` compares equal both sides.
 
 Returns BOOL (u32): TRUE 1 / FALSE 0.
 """
 
 import struct
+from pathlib import Path
 
-CHITIN_GAME = {'orig': 0x1C54, 'ours': 0x17EC}   # -> CInfGame*
-GAME_RARRAY = {'orig': 0x375A, 'ours': 0x36D4}   # embedded array offset
+# exe side: the frozen binary's own offsets.  ours side: resolved live from
+# the build's PDB in build() (c467a80 pattern).  The hand pins this case
+# carried before (m_pObjectGame 0x17EC, m_cRemoteObjectArray 0x36D4) were
+# right for the 2026-12-03 build but rotted when main landed the CChitin
+# pack(2) (532e51c32) and MFC-order CList (ae989a6df) fixes: ours' real
+# offsets moved (m_pObjectGame to 0x1C54 -- now IDENTICAL to the exe's --
+# m_cRemoteObjectArray to 0x370C) and the stale seeds zeroed ours' game
+# pointer, so the Find arg came out the bare immediate.  layout.our_offsets
+# with the max-index-wins PDB pick (c552f532a) returns exactly the linked
+# codegen's immediates and self-heals future layout work.
+CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
+GAME_RARRAY_ORIG = 0x375A   # embedded remote array (exe constant)
 THIS_SIZE = 0x100                                # see docstring
 
 CASE = {
@@ -162,6 +174,15 @@ def _wire(inp):
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    if side == 'ours':
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        chitin_game = layout.our_offsets(
+            pdb, 'CBaldurChitin')['m_pObjectGame'][0]
+        game_rarray = layout.our_offsets(
+            pdb, 'CInfGame')['m_cRemoteObjectArray'][0]
+    else:
+        chitin_game, game_rarray = CHITIN_GAME_ORIG, GAME_RARRAY_ORIG
     BLK_PTR[0] = BLK_LO
     wire, wire_len = _wire(inp)
     this = blk_alloc(THIS_SIZE)              # alloc the max BOTH sides so
@@ -175,7 +196,7 @@ def build(side, inp, pe, addrs, ctx):
     chitin = blk_alloc(0x1C58)
     game = blk_alloc(0x3900)
     rarray = game + 0x3800
-    game_side = rarray - GAME_RARRAY[side]
+    game_side = rarray - game_rarray
     m = Machine(side, pe, addrs[side], 'thiscall', this, THIS_SIZE,
                 [('pData', pdata, pdata_size,
                   'val' if inp.get('null') else 'ref'),
@@ -186,7 +207,7 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(pdata, wire)
     m.set_this(off['m_targetId'], struct.pack('<I', 0xDEAD0000))
     m.set_this(off['m_sourceId'], struct.pack('<I', 0xFEEDFACE))  # never read
-    m.uc.mem_write(chitin + CHITIN_GAME[side], struct.pack('<I', game_side))
+    m.uc.mem_write(chitin + chitin_game, struct.pack('<I', game_side))
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
 
     m.add_stub({'name': 'CGameRemoteObjectArray::Find', 'kind': 'code',

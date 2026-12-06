@@ -19,10 +19,18 @@ class CRes;
 class CVidMode;
 class CWarp;
 
+// The exe compiles this class under pack(2): the CChitin ctor 0x78e2a0 pins
+// dwPlatformId at the 2-mod-4 offset +0xfa, m_sStartUpGameSpyLocation at
+// +0x132, cDimm at +0x542 (`lea ecx,[edx+0x542]` at 0x78b05c) and the whole
+// object spans 0x1c50.
+#pragma pack(push, 2)
 class CChitin {
 public:
     CChitin();
-    virtual ~CChitin();
+    // The exe vtable 0x85dc28 has SynchronousUpdate (0x790b70) in slot 0 and
+    // no destructor slot anywhere in its 68 entries, so the destructor is not
+    // virtual here (a virtual dtor would shift every override by one slot).
+    ~CChitin();
     static void GetGameVersionInfo(HINSTANCE hInstance);
     void InitResources();
     BOOL InitInstance();
@@ -93,10 +101,12 @@ public:
     /* 008C */ virtual BOOLEAN GetGameSpyResponse(BYTE type, BYTE** pData, DWORD* dwSize);
     /* 0090 */ virtual void AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD dw1, DWORD dw2);
     /* 0094 */ virtual BOOLEAN FlipFullScreenMode(BOOLEAN bSave);
+    /* 0098 */ virtual void SelectEngine(CWarp* pNewEngine);
+    /* 009C */ virtual void ShutDown(int nLineNumber, const char* szFileName, const char* text);
     /* 00A0 */ virtual const char* GetIniFileName();
     /* 00A4 */ virtual const char* GetKeyFileName();
     /* 00A8 */ virtual const char* GetLogFileName();
-    /* 00A8 */ virtual const char* GetErrFileName();
+    /* 00AC */ virtual const char* GetErrFileName();
     /* 00B0 */ virtual void SaveBitsPerPixel(USHORT nBpp);
     /* 00B4 */ virtual UINT GetSavedBitsPerPixel();
     /* 00B8 */ virtual BYTE GetNumberSoundChannels();
@@ -105,8 +115,6 @@ public:
     /* 00C4 */ virtual void PreLoadFonts();
     /* 00C8 */ virtual void UnloadFonts();
     /* 00CC */ virtual void SetSoundVolumes();
-    /* 0098 */ virtual void SelectEngine(CWarp* pNewEngine);
-    /* 009C */ virtual void ShutDown(int nLineNumber, const char* szFileName, const char* text);
     /* 00D0 */ virtual WORD GetMultiplayerGameSpyPort();
     /* 00D4 */ virtual WORD GetMultiplayerDirectPlayPort();
     /* 00D8 */ virtual void SetRenderCount(BYTE nCount);
@@ -185,8 +193,9 @@ public:
     /* 0132 */ CString m_sStartUpGameSpyLocation;
     /* 0136 */ int field_136;
     /* 013A */ int field_13A;
-    /* 01E3 */ int field_13E;
+    /* 013E */ int field_13E;
     /* 0142 */ int field_142;
+    /* 0146 */ unsigned char field_146[2]; // spans +0x146..+0x148, no known exe accesses
     /* 0148 */ int m_bInMouseWheelQueue;
     // FIXME: Looks like this list stores `wParam` values of `WM_MOUSEWHEEL`
     // disguised as pointers. There are more specialized collections for such
@@ -260,10 +269,61 @@ public:
     /* 1AB2 */ DWORD field_1AB2[16];
     /* 1AF2 */ DWORD field_1AF2[16];
     /* 1B32 */ unsigned char field_1B32[64];
+    /* 1B72 */ unsigned char field_1B72[192]; // spans +0x1b72..+0x1c32, no known exe accesses
     /* 1C32 */ CRITICAL_SECTION field_1C32;
     /* 1C4A */ unsigned char field_1C4A;
     /* 1C4C */ int field_1C4C;
 };
+#pragma pack(pop)
+
+// Layout pins (32-bit builds only): every CChitin data member sits at the
+// exe's offset and the whole object spans 0x1c50, matching the ctor
+// 0x78e2a0 and the deref sites cited on each embedded class.
+static_assert(sizeof(void*) != 4 || sizeof(CChitin) == 0x1C50, "CChitin must span 0x1c50 on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, cDimm) == 0x542, "cDimm sits at CChitin+0x542 in the exe (0x78b05c)");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, lEngines) == 0x54, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, cWnd) == 0x78, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, dwPlatformId) == 0xFA, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, m_sStartUpGameSpyLocation) == 0x132, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, field_13E) == 0x13E, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, m_bInMouseWheelQueue) == 0x148, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, cImm) == 0x1A8, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, m_sFontName) == 0x2E8, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, pActiveEngine) == 0x3C4, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, cSoundMixer) == 0x3C8, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, cVideo) == 0x7EA, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, cNetwork) == 0x952, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, cGameSpy) == 0x18D4, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, field_1900) == 0x1900, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, m_bPointerUpdated) == 0x1902, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, m_ptPointer) == 0x1906, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, lAliases) == 0x1916, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, field_1932) == 0x1932, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, m_bDisplayStale) == 0x193A, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, m_csPointerPosition) == 0x194A, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, cProgressBar) == 0x196A, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, m_dwThreadIds) == 0x19D6, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, m_nThreads) == 0x1A26, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, field_1B72) == 0x1B72, "");
+static_assert(sizeof(void*) != 4 || offsetof(CChitin, field_1C4C) == 0x1C4C, "");
+
+// Embedded and compat class sizes corrected to the exe's (see each class
+// header for the two-or-more exe sites backing its size).
+static_assert(sizeof(void*) != 4 || sizeof(CImm) == 0x140, "");
+static_assert(sizeof(void*) != 4 || sizeof(CSoundMixer) == 0x17A, "");
+static_assert(sizeof(void*) != 4 || sizeof(CDimm) == 0x2A8, "");
+static_assert(sizeof(void*) != 4 || sizeof(CVideo) == 0x168, "");
+static_assert(sizeof(void*) != 4 || sizeof(CVidBlitter) == 0x100, "");
+static_assert(sizeof(void*) != 4 || sizeof(CNetwork) == 0xF82, "");
+static_assert(sizeof(void*) != 4 || sizeof(CNetworkWindow) == 0x88, "");
+static_assert(sizeof(void*) != 4 || sizeof(CGameSpy) == 0x2C, "");
+static_assert(sizeof(void*) != 4 || sizeof(CProgressBar) == 0x6C, "");
+static_assert(sizeof(void*) != 4 || sizeof(CUnknown1) == 2, "");
+static_assert(sizeof(void*) != 4 || sizeof(CWnd) == 0x3C, "");
+static_assert(sizeof(void*) != 4 || sizeof(CObList) == 0x1C, "");
+static_assert(sizeof(void*) != 4 || sizeof(CPtrList) == 0x1C, "");
+static_assert(sizeof(void*) != 4 || sizeof(CObArray) == 0x14, "");
+static_assert(sizeof(void*) != 4 || sizeof(CDWordArray) == 0x14, "");
 
 extern CChitin* g_pChitin;
 
