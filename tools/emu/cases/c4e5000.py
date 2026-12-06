@@ -25,13 +25,19 @@ GetFrameSize call record.  Ours inlines the same predicate (its
 PtInRect import is unreferenced; the patched slot is inert), and the
 inlined comparisons are semantically identical to the machine code.
 
-The per-side class layouts drift (exe m_cVidCell 0x58/m_ptOrigin 0xE/
-field_148 0x148, ours 0x5C/0x10/0x150), so field_mapped is True and
-every fixture goes through ctx['off'][side]; the button fixture's cy
-sits at +0x1a (exe word) / +0x1c (ours dword) and is written per side
-with the matching width.
+LAYOUT, resolved live: the class layouts USED to drift (exe m_cVidCell
+0x58 / m_ptOrigin 0xE / field_148 0x148, ours 0x5C/0x10/0x150) -- the
+CList/CArray wave shrank ours back to exe parity member-for-member
+(live PDB 0x58/0xE/0x148; ours disasm: lea ecx,[esi+0x58], mov ax,
+word ptr [btn+0x1a], mov word ptr [esi+0x148],cx).  field_mapped stays
+True and every fixture still goes through ctx['off'][side] (equal on
+both sides today), and the button cy is seeded as a WORD at +0x1A on
+BOTH sides -- ours' read is word-exact now.  The stale ours seed
+(dword bcy at +0x1C, read by ours as word 0 at +0x1A) made ours double
+every field_148 write and flip miss-top into a hit.
 
-Returns 'u8' -- BOOLEAN in EAX.
+Returns 'u8' -- BOOLEAN in EAX (compare masks to the low byte; ours
+leaves GetFrameSize plumbing in eax's upper bytes on the hit path).
 """
 
 CASE = {
@@ -89,11 +95,9 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(off['m_nThumbFrame'], struct.pack('<H', inp['thumb'] & 0xFFFF))
     m.set_this(off['m_pScrollUpButton'], struct.pack('<I', pbtn))
     m.set_this(off['field_144'], struct.pack('<h', inp['f144']))
-    # exe reads the button cy as a word at +0x1a, ours as a dword at +0x1c
-    if side == 'orig':
-        m.uc.mem_write(pbtn + 0x1A, struct.pack('<H', inp['bcy'] & 0xFFFF))
-    else:
-        m.uc.mem_write(pbtn + 0x1C, struct.pack('<i', inp['bcy']))
+    # button cy: a WORD at +0x1A on BOTH sides now (exe parity -- ours
+    # reads mov ax, word ptr [btn+0x1a])
+    m.uc.mem_write(pbtn + 0x1A, struct.pack('<H', inp['bcy'] & 0xFFFF))
     m.uc.mem_write(code, _PTINRECT)
     m.uc.mem_write(addrs['ptinrect_' + side], struct.pack('<I', code))
 
@@ -132,32 +136,32 @@ SETS = {
     'hit-top-edge': _s(pty=56),
     'miss-top': _s(pty=55),
     'miss-bottom': _s(pty=68),
-    # floor-vs-trunc halving: m_size.cx = -3, exe sar -> left -4, ours
-    # pre-trunc -3; pt.y = 60 is inside [56, 68) so only x decides:
-    # pt.x = -4 hits the exe rect and misses ours
+    # floor-vs-trunc halving: m_size.cx = -3, SAR on the full dword ->
+    # left -4 on BOTH sides (ours matches the exe now); pt.y = 60 is
+    # inside [56, 68) so only x decides: pt.x = -4 hits the floored rect
     'sar-floor-scx': _s(ox=0, scx=-3, fcx=4, ptx=-4, pty=60),
     # same rect, pt.x = -3: left-inclusive with a negative left
     'sar-floor-scx-edge': _s(ox=0, scx=-3, fcx=4, ptx=-3, pty=60),
-    # the left corner add wraps at 16 bits: (0x20000 sar 1) - 2 keeps
-    # low16 0xFFFE = -2, ours pre keeps 65534; pt.x = 0 hits exe only
+    # the left corner add wraps at 16 bits on both sides: (0x20000
+    # sar 1) - 2 keeps low16 0xFFFE = -2; pt.x = 0 is inside [-2, 2)
     'wrap-left16': _s(ox=0, scx=0x20000, fcx=4, oy=0, bcy=0, f144=0,
                       ptx=0, pty=1),
-    # same rect, pt exactly on the exe's wrapped left edge
+    # same rect, pt exactly on the wrapped left edge
     'wrap-left16-edge': _s(ox=0, scx=0x20000, fcx=4, oy=0, bcy=0, f144=0,
                            ptx=-2, pty=1),
-    # the top corner sum wraps: 0x7FFF + 2 -> (short)0x8001 = -32767,
-    # ours pre keeps 32769; pt.y = -32760 is inside the exe's wrapped
-    # rect [-32767, -32755) and outside ours; field_148 = 7
+    # the top corner sum wraps at 16 bits on both sides: 0x7FFF + 2 ->
+    # (short)0x8001 = -32767; pt.y = -32760 is inside the wrapped rect
+    # [-32767, -32755); field_148 = 7
     'wrap-top16': _s(oy=0, bcy=0x7FFF, f144=2, ptx=112, pty=-32760),
     # deeper in the wrapped-top rect, field_148 = 11
     'wrap-top16-f148': _s(oy=0, bcy=0x7FFF, f144=2, ptx=112, pty=-32756),
     # the wrapped rect's bottom is exclusive: pt.y = -32755 misses
     'wrap-top16-bottom': _s(oy=0, bcy=0x7FFF, f144=2, ptx=112, pty=-32755),
-    # the button cy is read as a WORD by the exe: 0x10002 means 2 there,
-    # ours pre reads the full dword; pt.y = 3 hits exe only
+    # the button cy is read as a WORD on both sides: 0x10002 means 2
+    # everywhere; pins ours' word read (the stale dword seed rotted here)
     'word-cy-high-bits': _s(oy=0, bcy=0x10002, f144=0, ptx=112, pty=3),
-    # m_ptOrigin.x enters the left corner through its low word:
-    # 0x10002 means 2 there, ours pre adds the full dword
+    # m_ptOrigin.x enters the left corner through its low word on both
+    # sides: 0x10002 means 2 there
     'word-ox-high-bits': _s(ox=0x10002, ptx=115, pty=60),
     # same for m_ptOrigin.y in the top corner
     'word-oy-high-bits': _s(oy=0x10002, ptx=120, pty=58),
