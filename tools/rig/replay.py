@@ -300,7 +300,11 @@ def run_record(args):
         if not os.path.isfile(path):
             sys.exit('replay: no %s; build iwd2r_injector iwd2r_recorder'
                      % path)
-    script = os.path.abspath(args.scenario)
+    # A relative scenario is looked up in the tree (as tools/oracle.py's
+    # scenario_path does), so the command works from any directory.
+    script = args.scenario if os.path.isabs(args.scenario) \
+        else os.path.join(tree, args.scenario)
+    script = os.path.abspath(script)
     if not os.path.isfile(script):
         sys.exit('replay: no scenario %s' % script)
     if args.deploy_runtime:
