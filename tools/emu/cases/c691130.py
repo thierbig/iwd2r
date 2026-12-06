@@ -7,6 +7,17 @@ load, src/CInfButtonArray.cpp:2978).  Ours (src/CScreenWorld.cpp:4035)
 `return field_EA4;` with the /* 0EA4 */ offset (src/CScreenWorld.h:169).
 field_mapped through CScreenWorld; each set seeds field_EA4 at that
 side's own offset.  Sets cover zero, the in-range panel id, and -1.
+
+Regression fix (2026-12-05): the CASE pinned pdb_sizeof 4596 (the
+record that matched ours' LANDING codegen mov eax,[ecx+0xea0]).  The
+main layout move shifted ours' CScreenWorld so the live codegen now
+reads [ecx+0xea4] (verified: ?GetActivePanelID@CScreenWorld@@QAEHXZ at
+RVA 0x3b8440 = VA 0x7B9440), while the pinned 4596 record still put
+field_EA4 at 0xEA0 -- the fixture seeded one dword below where ours
+actually reads, so set2/set3 returned 0 (c422c50 stale-pin pattern,
+now stale in the other direction).  The pin is dropped: layout.py's
+highest-index pick (c552f532a) gives field_EA4@0xEA4, matching the
+live code; the exe's 0xEA4 is a frozen listing literal.
 """
 
 import struct
@@ -19,9 +30,6 @@ CASE = {
     'convention': 'thiscall',
     'this_class': 'CScreenWorld',
     'this_size': 0xEA8,         # exe max annotation 0xEA4 (+4)
-    'pdb_sizeof': 4596,         # codegen record ti=115188 (field_EA4@0xEA0,
-                                # matches our mov eax,[ecx+0xea0] @0x7B7780);
-                                # stale-TU ti=27991 sizeof 4604 has it @0xEA8
     'members': ('field_EA4',),
     'field_mapped': True,
     'extra': {},
