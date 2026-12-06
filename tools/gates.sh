@@ -323,6 +323,20 @@ step "decompiler evidence (base $BASE)" python3 -I tools/check_evidence.py --bas
 parity_py=python3
 parity_venv="${IWD2R_HOME:-$HOME/.local/share/iwd2r}/parity-venv/bin/python"
 [ -x "$parity_venv" ] && parity_py="$parity_venv"
+# Emulator regression sweep (tools/emu/sweep.py): every evidence row whose
+# kind is trace with an emu trace_source is re-run against this worktree's x86
+# build; any set that is no longer EQUAL fails the gate (a layout change once
+# silently broke 47 verified rows). Skipped without the vanilla exe.
+emu_sweep_step() {
+    local exe
+    exe=$(python3 -I -c "import sys; sys.path.insert(0, 'tools'); import oracle; print(oracle.VANILLA_EXE)")
+    if [ ! -f "$exe" ]; then
+        echo "emu regression sweep: skipped (no vanilla exe)"
+        return 0
+    fi
+    python3 -I tools/oracle.py emu 0x405E00 --build >/dev/null || return 1
+    python3 -I tools/emu/sweep.py
+}
 parity_step() {
     local exe
     if [ "$REQUIRE_COMPLETE_PARITY" = 1 ]; then
@@ -337,6 +351,7 @@ parity_step() {
     fi
 }
 gated_step "structural parity (base $BASE)" parity_step
+gated_step "emu regression sweep" emu_sweep_step
 format_check() {
     local files
     files=$(git diff --name-only --diff-filter=d 4fa36bc -- '*.cpp' '*.h' | grep -v '^src/' || true)
