@@ -245,6 +245,12 @@ def main(argv=None):
                                     f'layout: {missing}')
                 ctx['off'] = {'orig': off_o, 'ours': off_u}
                 ctx['field_map'] = fmap
+                # ours' live object end (4-aligned) from the build PDB --
+                # lets fixtures size the this block without hard-coding an
+                # ours-side extent that rots when the layout moves
+                # (c509730 / c57e490 pattern).
+                ctx['our_end'] = -(-max(o + s
+                                        for o, s in eu_full.values()) // 4) * 4
                 keep_names = case.get('vptr_keep_members')
                 if keep_names:
                     miss = [n for n in keep_names if n not in off_o or n not in off_u]
