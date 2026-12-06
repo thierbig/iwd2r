@@ -207,7 +207,8 @@ def staging_plan(source_dir, names):
 def launch_task_command(wsb, user, task=SANDBOX_TASK):
     """The PowerShell that starts Windows Sandbox in the logged-on user's
     session: an interactive scheduled task, because SSH is session 0 and the
-    sandbox does not start there."""
+    sandbox does not start there. The .wsb path is double-quoted inside the
+    single-quoted -Argument value (spaces in a rig path)."""
     return (
         "$a = New-ScheduledTaskAction -Execute '{exe}' -Argument '\"{wsb}\"'; "
         "$p = New-ScheduledTaskPrincipal -UserId '{user}' "

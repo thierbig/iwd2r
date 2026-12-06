@@ -28414,6 +28414,9 @@ class ReplayRigTest(unittest.TestCase):
         self.assertIn('MARVIN\\barto', command)
         self.assertIn('run.wsb', command)
         self.assertIn('WindowsSandbox.exe', command)
+        # The .wsb path is double-quoted inside the single-quoted argument,
+        # so a rig path with spaces stays one argument.
+        self.assertIn(' -Argument \'"C:\\run\\run.wsb"\'', command)
 
     def test_staging_plan_matches_names_case_insensitively(self):
         with tempfile.TemporaryDirectory() as d:
