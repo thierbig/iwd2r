@@ -2375,9 +2375,10 @@ void WhenStruck(CaseContext& ctx)
 void PersistantEffect(CaseContext& ctx)
 {
     constexpr uint32_t kAddress = 0x56AC20;
-    auto run = [&](const std::string& name, const EffectSetup& setup, int calls) {
+    auto run = [&](const std::string& name, const EffectSetup& setup, int calls,
+                   uint32_t gameTime = 1000000) {
         SpriteSeed target;
-        target.gameTime = 1000000;
+        target.gameTime = gameTime;
         std::vector<EffectSetup> effects;
         for (int i = 0; i < calls; ++i) {
             EffectSetup copySetup = setup;
@@ -2427,6 +2428,22 @@ void PersistantEffect(CaseContext& ctx)
         setup.secondaryType = 1; // stamps m_special with the world clock
         run("secondary type stamps the special", setup, 1);
     }
+    // The constructor's division (0x4C18A0) is signed: with the clock behind
+    // the effect's m_special stamp the delta is negative. Period 105 (15 * 7),
+    // special 42, clock 0: the exe stores field_20 147, an unsigned division
+    // 101.
+    {
+        EffectSetup setup;
+        setup.effectID = 0;
+        setup.res = "SPWI123";
+        setup.sourceRes = "SPIN110";
+        setup.effectAmount = 7;
+        setup.special = 42;
+        setup.durationType = 4;
+        setup.duration = 600;
+        setup.sourceID = 77;
+        run("clock behind the special (0x4C18A0 signed division)", setup, 1, 0);
+    }
 
     const long long iterations = ctx.iterations > 80 ? 80 : ctx.iterations;
     uint64_t state = ctx.seed ^ 0x56AC20ull;
@@ -2442,6 +2459,115 @@ void PersistantEffect(CaseContext& ctx)
         setup.sourceID = Pick(&state, -2, 100);
         setup.applyAddress = kAddress;
         run("random " + std::to_string(n), setup, static_cast<int>(Pick(&state, 1, 2)));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x4C18A0 CPersistantEffect84C4A4::CPersistantEffect84C4A4 (the base ctor the
+// persistant-effect family and the effect bodies chain to)
+
+using PersistantCtorFn = void(__fastcall*)(void* self, void* edx, int period, int special,
+    int duration);
+
+void PersistantEffectCtor(CaseContext& ctx)
+{
+    auto run = [&](const std::string& name, uint32_t gameTime, int period, int special,
+                   int duration) {
+        ctx.SetInputs(name);
+        OurChitinReset reset;
+        MakeOurEngine(gameTime);
+        // The base class is abstract (ApplyEffect is pure), so build through
+        // the cheapest concrete subclass; its own field is a resref string
+        // and the ctor under test is the base ctor it chains to.
+        auto* ours = new CPersistantEffect84C4C4("", period, special, duration);
+
+        uint8_t* original = nullptr;
+        ctx.CallOriginal([&] {
+            MakeOriginalEngine(gameTime);
+            original = OriginalBlock(0x40);
+            // __thiscall: `this` in ecx and three int arguments on the stack
+            // (`ret 0xc`), called through a __fastcall pointer whose edx is
+            // unused.
+            reinterpret_cast<PersistantCtorFn>(static_cast<uintptr_t>(0x4C18A0))(
+                original, nullptr, period, special, duration);
+        });
+
+        const auto cmp = [&](const std::string& field, auto originalValue, auto oursValue) {
+            ctx.SetInputs(name + " " + field);
+            oracle::Compare(ctx, originalValue, oursValue);
+        };
+        cmp("m_done", Get<int32_t>(original + 0x04), static_cast<int32_t>(ours->m_done));
+        cmp("m_deleted", Get<int32_t>(original + 0x08), static_cast<int32_t>(ours->m_deleted));
+        cmp("m_numDamage", Get<int16_t>(original + 0x0C),
+            static_cast<int16_t>(ours->m_numDamage));
+        cmp("m_persistantType", Get<int16_t>(original + 0x0E),
+            static_cast<int16_t>(ours->m_persistantType));
+        cmp("m_sourceID", Get<int32_t>(original + 0x10),
+            static_cast<int32_t>(ours->m_sourceID));
+        cmp("m_counter", Get<int32_t>(original + 0x14), static_cast<int32_t>(ours->m_counter));
+        cmp("field_18", Get<int32_t>(original + 0x18), ours->field_18);
+        cmp("field_1C", Get<int32_t>(original + 0x1C), ours->field_1C);
+        cmp("field_20", Get<int32_t>(original + 0x20), ours->field_20);
+        cmp("field_24", Get<int32_t>(original + 0x24), ours->field_24);
+        cmp("field_28", Get<uint8_t>(original + 0x28), ours->field_28);
+        ctx.CountInputs(1);
+    };
+
+    // The finding's probe input: the clock is behind the effect's m_special
+    // stamp, so the delta is negative and the exe's signed division differs
+    // from the unsigned one (field_20 147, not 101).
+    run("probe: clock 0, special 42, period 105", 0, 105, 42, 600);
+    run("probe: duration 0", 0, 105, 42, 0);
+
+    // The delta values either side of the ctor's `delta == 0` and
+    // `delta == 1` arms, and around whole periods.
+    run("clock 0, special 0", 0, 105, 0, 600); // delta 0
+    run("clock 0, special 1", 0, 105, 1, 600); // delta -1
+    run("clock 0, special 2", 0, 105, 2, 600); // delta -2
+    run("clock 0, special 104", 0, 105, 104, 600); // -1 < quotient < 0
+    run("clock 0, special 105", 0, 105, 105, 600); // delta = -period
+    run("clock 0, special 106", 0, 105, 106, 600); // just past -period
+    run("clock 0, special 210", 0, 105, 210, 600); // delta = -2 periods
+    run("clock 0, special 211", 0, 105, 211, 600);
+    run("clock 0, special 1000000", 0, 105, 1000000, 600);
+    // The clock-equals-stamp arms (delta 0 and 1).
+    run("clock 1000000, special 1000000", 1000000, 105, 1000000, 600);
+    run("clock 1000000, special 999999", 1000000, 105, 999999, 600);
+    // Positive deltas, where a signed and an unsigned division agree: the
+    // arms still pin the arithmetic.
+    run("clock 1000000, special 1", 1000000, 105, 1, 600);
+    run("clock 1000000, special 0", 1000000, 105, 0, 600);
+    // The period is 15 * m_effectAmount in the effect bodies, negative for a
+    // negative amount.
+    run("negative period, positive delta", 1000000, -105, 999000, 600);
+    run("negative period, zero delta", 42, -105, 42, 600);
+    run("negative period, negative delta", 0, -105, 42, 600);
+    run("period -1, positive delta", 1000000, -1, 999000, 600);
+    // Small periods, where truncating the quotient moves field_20 the most.
+    for (int period : { 1, 2, 3, 7, 15, 105, 600 }) {
+        for (int special : { 0, 1, 2, 3, 42, 100 }) {
+            run("period " + std::to_string(period) + ", clock 0, special "
+                    + std::to_string(special),
+                0, period, special, 60);
+        }
+    }
+    // A clock past 2^31: the exe subtracts with `sub` and reads the delta as
+    // signed, so these are large negative deltas.
+    run("clock 0xF0000000, special 42", 0xF0000000u, 105, 42, 600);
+    run("clock 0xFFFFFFFF, special 0", 0xFFFFFFFFu, 105, 0, 600);
+
+    // Random inputs over the reachable shape: both signs of the delta, both
+    // signs of the period, and magnitudes that cannot overflow the int
+    // multiplication.
+    const long long iterations = ctx.iterations > 200 ? 200 : ctx.iterations;
+    uint64_t state = ctx.seed ^ 0x4C18A0ull;
+    for (long long n = 0; n < iterations; ++n) {
+        const int period = static_cast<int>(Pick(&state, 1, 200))
+            * (Pick(&state, 0, 1) == 0 ? 1 : -1);
+        const int special = Pick(&state, -1000000, 1000000);
+        const uint32_t gameTime = static_cast<uint32_t>(Pick(&state, -1000000, 1000000));
+        run("random " + std::to_string(n), gameTime, period, special,
+            Pick(&state, 0, 600));
     }
 }
 
@@ -3457,6 +3583,7 @@ ORACLE_CASE("effects_iwd/visual_effect", VisualEffect);
 ORACLE_CASE("effects_iwd/bleeding_wounds", BleedingWounds);
 ORACLE_CASE("effects_iwd/when_struck", WhenStruck);
 ORACLE_CASE("effects_iwd/persistant_effect", PersistantEffect);
+ORACLE_CASE("effects_iwd/persistant_effect_ctor", PersistantEffectCtor);
 ORACLE_CASE("effects_iwd/damage_reduction", DamageReduction);
 ORACLE_CASE("effects_iwd/protection_from_arrows", ProtectionFromArrows);
 ORACLE_CASE("effects_iwd/globe_of_invulnerability", GlobeOfInvulnerability);
