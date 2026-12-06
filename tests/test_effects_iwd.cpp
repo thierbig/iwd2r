@@ -925,6 +925,9 @@ TEST_CASE("effects-iwd: immunity to resource (258) type 1 checks and clears the 
     pVariable->m_intValue = 3;
     pEffect = Decode(pSprite, ICEWIND_CGAMEEFFECT_IMMUNITYTORESOURCE, 1, 0);
     pEffect->m_res = "IWD2RTST";
+    // The insert string comes from m_sourceRes; with it empty the body would
+    // set m_done at once, so the type-1 arm seeds both resrefs.
+    pEffect->m_sourceRes = "IWD2RTST";
     CHECK(pEffect->ApplyEffect(pSprite) == TRUE);
     CHECK(pEffect->m_done == FALSE);
     CHECK(pVariable->m_intValue == 0);
@@ -941,7 +944,8 @@ TEST_CASE("effects-iwd: immunity to resource (258) type 1 checks and clears the 
     pEffect = Decode(pSprite, ICEWIND_CGAMEEFFECT_IMMUNITYTORESOURCE, 0, 0);
     pEffect->m_res = "SPWI112";
     CHECK(pEffect->ApplyEffect(pSprite) == TRUE);
-    CHECK(pEffect->m_done == FALSE);
+    // No m_sourceRes: the body finishes with nothing inserted.
+    CHECK(pEffect->m_done == TRUE);
     CHECK(pSprite->GetDerivedStats()->m_resourceImmunities.empty());
 
     // m_sourceRes is the one inserted.
