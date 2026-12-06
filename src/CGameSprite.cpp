@@ -19258,7 +19258,13 @@ void CGameSprite::ComputeWaypoint(CPoint& result, LONG** ppPath, SHORT* pnPath, 
         LONG dx = lastX - prevX;
         LONG dy = lastY - prevY;
         double dist = sqrt((double)(dx * dx + dy * dy));
-        LONG iDist = (LONG)dist;
+        // NOTE: The exe rounds the segment length to nearest: `call
+        // CUtil_Hypotenuse` (0x7348F3), `fadd qword ptr [0x848DD0]` (the
+        // double 0.5 in .rdata; 0x7348F8), then `call __ftol` (0x734901),
+        // i.e. iDist = (LONG)(sqrt(dx*dx + dy*dy) + 0.5). Truncating instead
+        // moved the interpolated waypoint whenever the segment length's
+        // fraction reached 0.5 (e.g. sqrt(8) rounds to 3, not 2).
+        LONG iDist = (LONG)(dist + 0.5);
         lastX = lastX + (((prevX - lastX) * 0x400 * targetSquares) / iDist >> 10);
         lastY = lastY + (((prevY - lastY) * 0x400 * targetSquares) / iDist >> 10);
         pPath[nPath - 1] = (CPathSearch::GRID_ACTUALY - lastY - 1) * CPathSearch::GRID_ACTUALX + lastX;
