@@ -8,40 +8,42 @@ this as argument; then reads [this+0x40] (the demand count) INLINE and, when
 it is <= 0 (`cmp/jg`), zeroes [this+0x58], [this+0x60], [this+0x64]
 (bParsed / pBitmapFileHeader / pBitmapInfoHeader per docs/evidence/77F190.md
 -- despite the Ghidra name the function never decrements the count itself).
-Plain `ret`, returns nothing.  Ours (src/CResBitmap.cpp:257, compiled
-0x6e7e00): `mov 0xec7158,%ecx` (our g_pChitin), `lea 0x304(%ecx),%ecx`
-(our cDimm -- the CChitin.h `/* 0542 */` guess comment does NOT match our
-compiled layout), call Release, then calls CRes::GetDemands via ILT 0x411efa
-(the exe inlined the field read) and clears +0x6C/+0x74/+0x78.
+Plain `ret`, returns nothing.  Ours (src/CResBitmap.cpp:257) compiles the
+identical shape: mov <g_pChitin literal>,%ecx; lea 0x542(%ecx),%ecx (cDimm);
+call Release; call CRes::GetDemands via the ILT (the exe inlined the field
+read); and clears the same +0x58/+0x60/+0x64 -- the 2026-12-06 CRes/CChitin
+relayout aligned ours to the exe stride (verified by objdump of both
+listings; the NEEDS-STATE packing-drift report this case used to carry is
+obsolete).
 
-KNOWN LAYOUT DRIFT, reported NEEDS-STATE (CRes/CChitin packing): every field
-touch point sits at a different compiled address on our side -- the cleared
-fields at +0x6C/+0x74/+0x78 vs the exe's +0x58/+0x60/+0x64 (our CRes base
-compiles 0x14 larger, c4028a0 precedent), and cDimm at g_pChitin+0x304 vs
-the exe's +0x542.  The clears are WRITES at drifted addresses, so the
-rows-1/2 dual-preseed trick (read-only fields) cannot apply: with
-this_size = 0x40 both sides' clear offsets (+0x58 onward) fall outside the
-state snapshot, so clearing sets land EQUAL(state) at best -- the divergence
-shows only as a write-sequence address difference.  Fixing the layout means
-resizing CRes (base of every resource class) and CChitin -- coordinator
-scope, not a row fix.
+Ours-side constants are read LIVE (c509100 pattern): the g_pChitin .data
+literal address resolves from iwd2r.map via a ('map', ...) extra, and ours'
+cDimm offset + the three cleared-member offsets come from the build PDB in
+the ours build only.  The exe side keeps vanilla literals (0x8CF6D8,
++0x542, +0x58/+0x60/+0x64), which never rot.  (The hard-coded ours values
+this case used before -- literal 0xEC7158, cDimm +0x304 -- rotted with that
+same relayout and produced ours Release(blk+0x80 -> 0x542) on every set.)
 
 cDimm reconciliation: the Release stub records its ECX bit-exactly (stub
-thiscall index 0), and the exe computes it as [literal]+0x542 while ours
-computes [literal]+0x304 -- so the two g_pChitin literals are seeded with
-values 0x23E apart, making both sides compute and pass the IDENTICAL cDimm
-address to the stub.  The exe's literal is 0x8CF6D8 (annotate), ours'
-0xEC7158 (iwd2r.map, section 3 = .data).  The computed address is only ever
-passed to the stubbed Release (action free), never dereferenced.
+thiscall index 0), and both sides compute the cDimm address as
+[g_pChitin literal] + <per-side cDimm offset> -- each literal is seeded
+with (cdimm - its own side's offset), so both sides pass the IDENTICAL
+cDimm address to the stub.  The computed address is only ever passed to the
+stubbed Release (action free), never dereferenced.
 
 Stubbed both sides, NOT inline_ok: CDimm::Release -- its recorded
 (cDimm, this-res) call is the core semantic pin on every set.  Ours-only
 CRes::GetDemands is inline_ok (scripted ret = the demand count; the exe
 reads [this+0x40] inline, so ours' extra call must not appear in the
 normalized log).  Returns 'void'.
+
+MEASURED (2026-12-06, post-relayout): 5 EQUAL -- the two clear sets
+(demands 0 / -1) and the three skip sets (demands 1 / 2 / 0x7FFFFFFF) all
+match bit-exactly, every set recording CDimm::Release(<same cdimm>, this).
 """
 
 import struct
+from pathlib import Path
 
 CASE = {
     'name': 'CResBitmap::DecrementDemands',
@@ -55,39 +57,50 @@ CASE = {
     'field_mapped': False,
     'extra': {'rel_orig': 0x787BA0,
               'rel_ours': ('map', '?Release@CDimm@@QAEHPAVCRes@@@Z'),
-              'gd_ours': ('map', '?GetDemands@CRes@@QAEHXZ')},
+              'gd_ours': ('map', '?GetDemands@CRes@@QAEHXZ'),
+              'gpc_ours': ('map', '?g_pChitin@@3PAVCChitin@@A')},
     'returns': 'void',
 }
 
-EXE_GPCHITIN = 0x8CF6D8        # exe .data literal (annotate 0x77f190)
-OURS_GPCHITIN = 0xEC7158       # ours .data literal (iwd2r.map)
-EXE_CDIMM_OFF = 0x542          # exe: lea ecx,[eax+0x542]
-OURS_CDIMM_OFF = 0x304         # ours compiled: lea 0x304(%ecx),%ecx
+EXE_GPCHITIN = 0x8CF6D8        # exe .data literal (objdump 0x77f190: mov 0x8cf6d8)
+EXE_CDIMM_OFF = 0x542          # exe: lea 0x542(%eax),%ecx
 
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
-    res = blk_alloc(0x80)       # clear fields at +0x58..+0x64 exe / +0x6C..+0x78 ours
+    res = blk_alloc(0x80)       # clear fields at +0x58/+0x60/+0x64 both sides
     cdimm = blk_alloc(0x10)     # only ever passed in ECX to the stubbed Release
     m = Machine(side, pe, addrs[side], 'thiscall', res, 0x40, [])
 
     demands = inp['demands']
-    # exe reads the count at [this+0x40] inline; ours' real GetDemands field
-    # sits at +0x54 (packing drift) -- preseeded too, though stubbed.
+    # the exe reads the count at [this+0x40] inline; ours reads it through
+    # the stubbed GetDemands, so this write is exe-side input only.
     m.uc.mem_write(res + 0x40, struct.pack('<i', demands))
-    m.uc.mem_write(res + 0x54, struct.pack('<i', demands))
-    # Non-zero sentinels at every clear offset on both layouts: a clear set's
-    # writes stay visible in the write sequence, a skip set provably leaves
-    # them untouched.  All offsets are above this_size, snapshot-free.
-    for off in (0x58, 0x60, 0x64, 0x6C, 0x74, 0x78):
+    # Non-zero sentinels at every clear offset: a clear set's writes stay
+    # visible in the write sequence, a skip set provably leaves them
+    # untouched.  The exe offsets are vanilla literals; ours' come live from
+    # the build PDB (ctx['off']['ours'], populated because this_class is
+    # set).  All sit above this_size, snapshot-free.
+    clears = {0x58, 0x60, 0x64}
+    if side == 'ours':
+        clears |= {ctx['off']['ours'][n] for n in
+                   ('bParsed', 'pBitmapFileHeader', 'pBitmapInfoHeader')}
+    for off in clears:
         m.uc.mem_write(res + off, struct.pack('<I', 0xBEEF0000 | off))
 
     # g_pChitin literals seeded so both sides compute the SAME cDimm address
-    # (exe +0x542 vs ours +0x304; see docstring).
-    gval = (cdimm - EXE_CDIMM_OFF) if side == 'orig' else (cdimm - OURS_CDIMM_OFF)
-    lit = EXE_GPCHITIN if side == 'orig' else OURS_GPCHITIN
-    m.uc.mem_write(lit, struct.pack('<I', gval & 0xFFFFFFFF))
+    # (per-side cDimm offset: exe literal +0x542, ours read live from the
+    # build PDB -- the literal ADDRESS itself is vanilla exe vs
+    # map-resolved ours).
+    if side == 'orig':
+        lit, cdim_off = EXE_GPCHITIN, EXE_CDIMM_OFF
+    else:
+        import layout
+        cdim_off = layout.our_offsets(
+            str(Path(pe.path).with_suffix('.pdb')), 'CChitin')['cDimm'][0]
+        lit = addrs['gpc_ours']
+    m.uc.mem_write(lit, struct.pack('<I', (cdimm - cdim_off) & 0xFFFFFFFF))
 
     m.add_stub({'name': 'CDimm::Release', 'kind': 'code',
                 'addr': addrs['rel_' + side], 'conv': 'thiscall',
