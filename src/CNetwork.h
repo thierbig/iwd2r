@@ -20,6 +20,12 @@ typedef struct cnetworkwindow_queueentry_st {
     DWORD dwSize;
 } CNETWORKWINDOW_QUEUEENTRY;
 
+// Both classes here are compiled pack(2) in the exe: CNetworkWindow spans
+// 0x88 (the CNetwork ctor 0x7a3fd0 builds m_pSlidingWindow[6] at +0x79a with
+// stride 0x88 and the next member lands at +0xb52), and CNetwork spans 0xf82
+// (its ctor anchors the CString arrays and the CRITICAL_SECTIONs at
+// +0xf52/+0xf6a; the tail rounds to the 2-mod-4 sizeof).
+#pragma pack(push, 2)
 class CNetworkWindow {
 public:
     static const DWORD DEFAULT_PACKET_TIMEOUT;
@@ -71,7 +77,9 @@ public:
     /* 0080 */ DWORD m_nPlayerTimeout;
     /* 0084 */ DWORD m_nNoMessageTimeout;
 };
+#pragma pack(pop)
 
+#pragma pack(push, 2)
 class CNetwork {
 public:
     static const CString MG;
@@ -186,6 +194,7 @@ public:
     PLAYER_ID GetHostPlayerID();
     void GetHostPlayerName(CString& sHostName);
 
+    /* 0000 */ unsigned char field_0[8]; // spans +0x000..+0x008, silent in the exe ctor 0x7a3fd0
     /* 0008 */ GUID m_nApplicationGuid;
     /* 0018 */ BOOLEAN m_bApplicationGuidDefined;
     /* 0019 */ unsigned char field_19;
@@ -208,6 +217,7 @@ public:
     /* 00FE */ CString m_sPhoneNumber;
     /* 0102 */ UINT m_nSerialPort;
     /* 0106 */ UINT m_nSerialBaudRate;
+    /* 010A */ unsigned char field_10A[0x16]; // spans +0x10a..+0x120, no known exe accesses
     /* 0120 */ BOOLEAN m_bSessionEnumerated;
     /* 0121 */ BOOLEAN m_bSessionSelected;
     /* 0122 */ INT m_nSession;
@@ -221,6 +231,7 @@ public:
     /* 0680 */ BOOLEAN m_bSessionPasswordEnabled;
     /* 0682 */ CString m_sSessionPassword;
     /* 0686 */ BOOLEAN m_bAllowNewConnections;
+    /* 0687 */ unsigned char field_687[0x51]; // spans +0x687..+0x6d8, no known exe accesses
     /* 06D8 */ LPVOID m_pLastSessionBuffer;
     /* 06DC */ DWORD m_dwLastSessionBufferSize;
     /* 06E0 */ BOOLEAN m_bConnectionEstablished;
@@ -254,6 +265,7 @@ public:
     /* 0F52 */ CRITICAL_SECTION field_F52;
     /* 0F6A */ CRITICAL_SECTION field_F6A;
 };
+#pragma pack(pop)
 
 // The prefix of DirectPlay's DPSESSIONDESC2A that the session-enumeration
 // callback reads (the tree carries no DirectPlay headers): dwFlags at +4,

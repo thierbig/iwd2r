@@ -5,15 +5,18 @@
                                                             [chitin+0x1C54];
                                                             ours: real
                                                             GetObjectGame
-                                                            [chitin+0x17EC])
+                                                            [chitin+m_pObjectGame,
+                                                            live PDB])
     if (game->GetGroup()->GetCount() == 0) return;         (exe: dword gate
                                                             [game+0x3896] =
                                                             group_exe+0x12;
                                                             ours: real
                                                             GetGroup ->
-                                                            game+0x3808, real
+                                                            game+m_group,
+                                                            live PDB, real
                                                             byte GetCount
-                                                            [group+0x14])
+                                                            [list m_nCount,
+                                                            live PDB])
     id = (group->GetGroupList())[0];  delete[] GetGroupList();   (stubbed)
     do { rc = array.GetDeny(id, THREAD_ASYNCH, &pSprite, INFINITE); }
     while (rc == SHARED || rc == DENIED);
@@ -45,8 +48,13 @@ ReleaseDeny and the noreturn UtilAssert (arg_masks mask ALL FOUR args --
 see the UtilAssert stub comment; the line id and literals are
 per-source-tree identity, not behavior).  GetGroupList /
 GetDeny / ReleaseDeny mask their `this` (index 0): the exe reaches the
-group/array sub-objects at game+0x3884 / game+0x372C, ours at the drift
-offsets game+0x3808 / game+0x3690 measured by c5959a0 on this tree;
+group/array sub-objects at game+0x3884 / game+0x372C (frozen listing
+literals), ours at CInfGame::m_group / m_cObjectArray resolved live from
+the build PDB (task-76b layout rule, c509730 precedent -- the landing
+literals 0x3808/0x3690/0x14 drifted with the MFC CList /
+CCriticalSection / CArray layout moves and the stale chitin seed read
+back NULL through ours' real GetObjectGame, faulting every set at
+0x48ef30);
 GetDeny also masks the THREAD_ASYNCH byte (index 2, 0xFF) -- ours' `mov
 cl,[...]` carries dead upper bytes.  Same drift handling as c5959a0.
 
@@ -123,10 +131,17 @@ row is all-EQUAL and IS passed to --write-evidence.
 
 import struct
 
+# exe seams, frozen listing literals (the chitin->game member, the
+# CAIGroup/CGameObjectArray sub-objects inside CInfGame, and the inlined
+# party-count gate).  ours' seams are resolved live in build() from the
+# build PDB -- ours really calls GetObjectGame/GetGroup/GetCount, so
+# these are fixture seed offsets, not stub pads; the landing literals
+# 0x17EC/0x3808/0x3690/0x14 drifted with the layout moves.
 EXE_OFF = {'game_in_chitin': 0x1C54, 'group': 0x3884, 'grp_count': 0x12,
-           'array': 0x372C, 'gchitin': 0x8CF6DC}
-OURS_OFF = {'game_in_chitin': 0x17EC, 'group': 0x3808, 'grp_count': 0x14,
-            'array': 0x3690, 'gchitin': 0xEC715C}
+           'array': 0x372C}
+# exe chitin 0x8CF6DC / ours g_pBaldurChitin are resolved per side from
+# the extra table below ('chitin_orig' literal, 'chitin_ours' map
+# symbol), never hard-coded here.
 
 CASE = {
     'name': 'CInfButtonArray::sub_588CB0',
@@ -161,7 +176,27 @@ CASE = {
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
-    off = EXE_OFF if side == 'orig' else OURS_OFF
+    if side == 'orig':
+        off = EXE_OFF
+        gchitin = addrs['chitin_orig']
+    else:
+        # ours-side seams resolved live from the build PDB (task-76b
+        # layout rule; c509730 / fa1b88edb precedent): our real
+        # GetObjectGame/GetGroup/GetCount walk OUR memory, so the seed
+        # offsets must match the current build, never a landing literal.
+        import layout
+        from pathlib import Path
+        pdb = Path(pe.path).with_suffix('.pdb')
+        mlist = layout.our_offsets(pdb, 'CAIGroup')['m_memberList'][0]
+        ig = layout.our_offsets(pdb, 'CInfGame')
+        off = {'game_in_chitin': (layout.our_offsets(pdb, 'CBaldurChitin')
+                                  ['m_pObjectGame'][0]),
+               'group': ig['m_group'][0],
+               # CAIGroup::GetCount returns the MFC CList m_nCount inside
+               # m_memberList (m_pNodeHead +4, m_pNodeTail +8, count +0xC)
+               'grp_count': mlist + 0xC,
+               'array': ig['m_cObjectArray'][0]}
+        gchitin = addrs['chitin_ours']
     BLK_PTR[0] = BLK_LO
     dummy = blk_alloc(0x10)      # static fn: no this, never dereferenced
     pbd = blk_alloc(0x40)        # *pButtonData (exe sizeof 0x3C, ours 0x40)
@@ -193,7 +228,7 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(game + off['group'] + off['grp_count'],
                    struct.pack('<I', inp['count']))
     m.uc.mem_write(grouplist, struct.pack('<i', inp['leaderId']))
-    m.uc.mem_write(off['gchitin'], struct.pack('<I', chitin))
+    m.uc.mem_write(gchitin, struct.pack('<I', chitin))
 
     m.add_stub({'name': 'CAIGroup::GetGroupList', 'kind': 'code',
                 'addr': addrs['getgrouplist_' + side], 'conv': 'thiscall',

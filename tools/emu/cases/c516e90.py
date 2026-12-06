@@ -25,17 +25,30 @@ slot 2 and returns 1; miss returns 0), UtilAssert cdecl noreturn (only a
 null pData reaches it).  The chitin->game->remote-array walk is carved
 per side so the embedded remote array sits at one fixed address
 (rarray = gamebase+0x3800): vanilla inlines [chitin+0x1C54] and
-lea game+0x375A, ours reads [chitin+0x17EC] and game+0x3708 (c50a6c0's
-family setup; g_pBaldurChitin is a setup write).
+lea game+0x375A; ours' offsets (m_pObjectGame 0x1C54 -- identical to
+the exe since main's CChitin pack(2) fix -- m_cRemoteObjectArray
+0x370C) resolve live from the build's PDB in build() (c50a6c0's family
+setup; g_pBaldurChitin is a setup write).
 
 Returns 'u32' -- `virtual BOOL UnmarshalMessage(BYTE*, DWORD)`
 (src/CMessage.h): TRUE on hit, FALSE on miss.
 """
 
 import struct
+from pathlib import Path
 
-CHITIN_GAME = {'orig': 0x1C54, 'ours': 0x17EC}   # -> CInfGame*
-GAME_RARRAY = {'orig': 0x375A, 'ours': 0x3708}   # embedded remote array
+# exe side: the frozen binary's own offsets.  ours side: resolved live from
+# the build's PDB in build() (c467a80 pattern).  The hand pins this case
+# carried before (m_pObjectGame 0x17EC, m_cRemoteObjectArray 0x3708) were
+# right for the 2026-12-03 build but rotted when main landed the CChitin
+# pack(2) (532e51c32) and MFC-order CList (ae989a6df) fixes: ours' real
+# offsets moved (m_pObjectGame to 0x1C54 -- now IDENTICAL to the exe's --
+# m_cRemoteObjectArray to 0x370C) and the stale seeds zeroed ours' game
+# pointer, so the Find arg came out the bare immediate.  layout.our_offsets
+# with the max-index-wins PDB pick (c552f532a) returns exactly the linked
+# codegen's immediates and self-heals future layout work.
+CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
+GAME_RARRAY_ORIG = 0x375A   # embedded remote array (exe constant)
 
 CASE = {
     'name': 'CMessageSpellLevelImmumityUpdate::UnmarshalMessage',
@@ -60,6 +73,15 @@ CASE = {
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    if side == 'ours':
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        chitin_game = layout.our_offsets(
+            pdb, 'CBaldurChitin')['m_pObjectGame'][0]
+        game_rarray = layout.our_offsets(
+            pdb, 'CInfGame')['m_cRemoteObjectArray'][0]
+    else:
+        chitin_game, game_rarray = CHITIN_GAME_ORIG, GAME_RARRAY_ORIG
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x34)
     pdata = blk_alloc(0x40)               # payload at +3..+50
@@ -67,7 +89,7 @@ def build(side, inp, pe, addrs, ctx):
     chitin = blk_alloc(0x1C58)
     game = blk_alloc(0x3900)              # one base, carved per side
     rarray = game + 0x3800                # fixed both sides
-    game_side = rarray - GAME_RARRAY[side]
+    game_side = rarray - game_rarray
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x34,
                 [('pData', pdata, 0x40, 'ref'), ('dwSize', dwsize, 4, 'val')])
     blob = struct.pack('<10i', *inp['blob'])
@@ -82,7 +104,7 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(pdata + 7, struct.pack('<i', inp['objectId']))
     m.uc.mem_write(pdata + 11, blob)
     m.uc.mem_write(dwsize, struct.pack('<I', 51))  # 3+4+4+40, unread
-    m.uc.mem_write(chitin + CHITIN_GAME[side], struct.pack('<I', game_side))
+    m.uc.mem_write(chitin + chitin_game, struct.pack('<I', game_side))
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
     m.add_stub({'name': 'CGameRemoteObjectArray::Find', 'kind': 'code',
                 'addr': addrs['find_' + side], 'conv': 'thiscall',

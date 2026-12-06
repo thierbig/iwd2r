@@ -44,9 +44,16 @@ skips deallocate entirely, so the call sequences can never match
 sides (exe 0x5783E0; ours the map-named
 CProjectileSingleTarget::~CProjectileSingleTarget).  vptr_norm;
 complete dtor: no flags arg, returns 'void'.
+
+The ours-side fixture offsets resolve LIVE from the build PDB: the
+landing literal for m_puffPoints (0x308, docstring drift now +0xC after
+the main layout move -- the c509730 rot pattern) left the vector dtor's
+_Myfirst guard reading NULL, so the delete arm silently vanished; exe
+0x2F6/0x2FA/0x2FE stay frozen listing literals.
 """
 
 import struct
+from pathlib import Path
 
 CASE = {
     'name': 'CProjectile850DDC::~CProjectile850DDC',
@@ -84,9 +91,16 @@ def build(side, inp, pe, addrs, ctx):
                     'addr': addrs['del_orig'], 'conv': 'cdecl',
                     'nargs': 1, 'pop': 0, 'action': 'free'})
     else:
-        m.set_this(0x308, struct.pack('<I', seed))          # _Myfirst
-        m.set_this(0x30C, struct.pack('<I', seed + 8))      # _Mylast (unread)
-        m.set_this(0x310, struct.pack('<I', seed + 8))      # _Myend: size 8
+        # m_puffPoints resolves LIVE from the build PDB -- the landing
+        # literal 0x308 drifted +0xC with the layout move (c509730 rot
+        # pattern), so the vector dtor's _Myfirst guard found NULL and
+        # skipped the delete.
+        import layout
+        vec = layout.our_offsets(Path(pe.path).with_suffix('.pdb'),
+                                 CASE['this_class'])['m_puffPoints'][0]
+        m.set_this(vec, struct.pack('<I', seed))            # _Myfirst
+        m.set_this(vec + 4, struct.pack('<I', seed + 8))    # _Mylast (unread)
+        m.set_this(vec + 8, struct.pack('<I', seed + 8))    # _Myend: size 8
         m.add_stub({'name': 'operator delete', 'kind': 'code',
                     'addr': addrs['dels_ours'], 'conv': 'cdecl',
                     'nargs': 1, 'pop': 0, 'action': 'free'})

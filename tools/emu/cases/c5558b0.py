@@ -33,11 +33,16 @@ initializers never run in the emu; the exe's .data raw ends at VA
 initializer for ?WEATHER_TRANSITION_TIME@CWeather@@2GB), so the case
 pokes them per side: exe WTT dword 0x8E1C50, ours WORD 0x102D724; exe
 chitin 0x8CF6DC, ours g_pBaldurChitin (map, 0xEC715C).  The game/master
-chain: exe chitin+0x1C54 -> game, game+0x3812 -> master; ours chitin
-+0x17EC -> game, game+0x37D8 -> master (PDB-measured drift; ours really
-calls GetObjectGame at 0x84CE73 -- real, unstubbed, reads chitin
-+0x17EC -- then reads game+0x37D8 at 0x84CE7A and calls the
-CancelCurrentWeather ILT 0x413A02, stubbed both sides).
+chain: exe chitin+0x1C54 -> game, game+0x3812 -> master (frozen listing
+literals 0x5559ae/0x5559b4, call 0x5559bb); ours' two offsets are
+resolved live in build() from the build PDB -- ours really calls
+GetObjectGame at 0x84CE73 (real, unstubbed) which reads
+[chitin + m_pObjectGame], then reads [game + m_pGameAreaMaster] at
+0x84CE7A and calls the CancelCurrentWeather ILT 0x413A02, stubbed both
+sides.  Both ours offsets drifted from their landing literals 0x17EC/
+0x37D8 with the layout move (m_pObjectGame now 0x1C54, matching the
+exe; the stale chitin seed read back NULL through the real accessor and
+faulted the cancel arm at 0x84f3ba).
 
 field_mapped: m_nWeatherLevel WORD this+6 (both), m_nWeatherEndTime
 this+8 (both), m_nWeatherDuration this+0x10 (both), m_bUpgrading BYTE
@@ -75,8 +80,15 @@ CASE = {
     'returns': 'void',
 }
 
-_CHITIN_GAME = {'orig': 0x1C54, 'ours': 0x17EC}
-_GAME_MASTER = {'orig': 0x3812, 'ours': 0x37D8}
+# exe seams, frozen listing literals (exe cancel arm 0x5559ae -> 0x5559bb):
+# the chitin member holding CInfGame* and the CInfGame member carrying
+# CancelCurrentWeather's master-area pointer.  ours' two offsets are
+# resolved live in build() from the build PDB -- ours' GetObjectGame is
+# REAL here (unstubbed), so these are fixture seed offsets, not stub pads;
+# the landing literals 0x17EC/0x37D8 drifted with the layout move (ours
+# m_pObjectGame now reads 0x1C54, matching the exe).
+_CHITIN_GAME = {'orig': 0x1C54}
+_GAME_MASTER = {'orig': 0x3812}
 _WTT = 150  # compile-time constant, src/CWeather.cpp:35
 
 
@@ -103,11 +115,22 @@ def build(side, inp, pe, addrs, ctx):
     if side == 'orig':
         m.uc.mem_write(addrs['wtt_orig'], struct.pack('<I', _WTT))
         m.uc.mem_write(addrs['gchitin_orig'], struct.pack('<I', chitin))
+        m.uc.mem_write(chitin + _CHITIN_GAME[side], struct.pack('<I', game))
+        m.uc.mem_write(game + _GAME_MASTER[side], struct.pack('<I', master))
     else:
         m.uc.mem_write(addrs['wtt_ours'], struct.pack('<H', _WTT))
         m.uc.mem_write(addrs['gchitin_ours'], struct.pack('<I', chitin))
-    m.uc.mem_write(chitin + _CHITIN_GAME[side], struct.pack('<I', game))
-    m.uc.mem_write(game + _GAME_MASTER[side], struct.pack('<I', master))
+        # ours' GetObjectGame is real, so the fixture seeds OUR memory:
+        # [chitin + m_pObjectGame] = game and [game + m_pGameAreaMaster]
+        # = master, both offsets resolved live from the build PDB
+        # (task-76b layout rule -- no ours-side member offset hard-coded;
+        # c4f8fa0 precedent)
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        gog = layout.our_offsets(pdb, 'CBaldurChitin')['m_pObjectGame'][0]
+        gmst = layout.our_offsets(pdb, 'CInfGame')['m_pGameAreaMaster'][0]
+        m.uc.mem_write(chitin + gog, struct.pack('<I', game))
+        m.uc.mem_write(game + gmst, struct.pack('<I', master))
     m.add_stub({'name': 'CWeather::CancelCurrentWeather', 'kind': 'code',
                 'addr': addrs['cancel_' + side], 'conv': 'thiscall',
                 'nargs': 2, 'pop': 8, 'default': {'ret': 0}})
@@ -115,6 +138,7 @@ def build(side, inp, pe, addrs, ctx):
 
 
 import struct
+from pathlib import Path
 
 
 def _s(**kw):

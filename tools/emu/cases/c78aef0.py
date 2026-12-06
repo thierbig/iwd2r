@@ -32,23 +32,17 @@ registered on both sides and NOT inline_ok, so its call count and
 arguments compare: demands-zero makes one call (pRes,1,0), the SetID
 internal arm adds a second (pRes,0,0).
 
-NEEDS-STATE (two sets): match-init1-demands-zero-dump and
-setid-internal-dump reach the Dump call and differ in exactly one cell
--- the thiscall ecx.  The exe computes it as lea ecx,[edx+0x542]
-(@0x78b05c): g_pChitin->cDimm sits at exe CChitin+0x542; ours compiles
-the same member at +0x2f0 (PDB offsets).  Everything else matches: call
-count, the (pRes,1,0)/(pRes,0,0) argument lists, and every recorded
-write.  Root cause: our CChitin's member span between cImm (~0x1A8)
-and cDimm (annotated /* 0542 */ in src/CChitin.h) is short by 0x252 --
-CImm/CSoundMixer are smaller than the exe's and the header's
-data-offset annotation block is internally inconsistent (duplicated,
-out-of-order and impossible offsets), so closing the gap means
-re-deriving ~0x252 bytes of CChitin member range from exe listings, a
-CChitin-lane project outside this batch.  Per the brief the ecx
-difference is NOT stepped around (no inline_ok on Dump, no per-side
-expected args), so these two sets stay an honest DIFF until that lane
-lands.  The other eleven sets gate out before the g_pChitin deref and
-are unaffected.
+The two Dump-path sets (match-init1-demands-zero-dump and
+setid-internal-dump) used to be an honest DIFF: the exe computes the
+Dump thiscall ecx as lea ecx,[edx+0x542] (@0x78b05c,
+g_pChitin->cDimm), ours compiled the member at +0x2f0.  FIXED by the
+CChitin layout task: the exe compiles CChitin and its embedded
+resource classes under VC6 pack(2) and embeds 24-byte
+RTL_CRITICAL_SECTIONs (the shim type used to be 4 bytes); our headers
+now match member-for-member and src/CChitin.h pins the result with
+guarded static_asserts (cDimm at +0x542, sizeof(CChitin) 0x1c50 on
+32-bit builds), so both sets run EQUAL(state) -- the thiscall ecx
+matches, nothing stepped around.
 
 The other layout DIFF this row surfaced -- ours' CCriticalSection was
 52 bytes (vptr + std::recursive_mutex 48) against MFC's 32, drifting

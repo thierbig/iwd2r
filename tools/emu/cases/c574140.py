@@ -80,11 +80,36 @@ CASE = {
 }
 
 
+# exe m_pData literal -> the member it names (src/CProjectileArea.h:
+# m_explosion1 /* 04E2 */, m_explosion2 /* 050E */, m_explosion3 /* 0540 */;
+# VC6 TString m_pData at +4).  Ours' std::string offsets resolve LIVE in
+# build() (layout.nested_offset) -- the landing literals 0x4F4/0x50C/0x530/
+# 0x574/0x58C drifted with the layout move (c509730 rot pattern).
+_EXE_STRING_PATHS = {
+    0x4E6: ('m_explosion1', 'm_animation'),
+    0x4F6: ('m_explosion1', 'm_sound'),
+    0x512: ('m_explosion2', 'm_animation'),
+    0x544: ('m_explosion3', 'm_animation'),
+    0x554: ('m_explosion3', 'm_sound'),
+}
+
+
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(CASE['this_size'])
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'], [])
+    if side == 'ours':
+        # string-lane ours offsets resolve LIVE from the build PDB;
+        # machine.py validates the lane ints before build() and consumes it
+        # after both builds, so patching CASE here is seen by the
+        # comparison (c5319a0 precedent)
+        from pathlib import Path
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        for entry in CASE['strings']:
+            entry['ours'] = layout.nested_offset(
+                pdb, CASE['this_class'], _EXE_STRING_PATHS[entry['orig']])
     m.add_stub({'name': 'CProjectileArea::CProjectileArea', 'kind': 'code',
                 'addr': addrs['base_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'ret': 'ecx'})

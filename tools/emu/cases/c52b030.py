@@ -57,6 +57,7 @@ same fixture object is destroyed and freed), writes 32/30, the extra three
 ours stores being the compat list field nulls at this+0x8c/0x90/0x94.
 """
 import struct
+from pathlib import Path
 
 CASE = {
     'name': 'CProjectileBAM::~CProjectileBAM',
@@ -92,13 +93,21 @@ def build(side, inp, pe, addrs, ctx):
     shadow = blk_alloc(0x40)
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
                 [('anim', anim, 0x40, 'val'), ('shadow', shadow, 0x40, 'val')])
-    # m_animation: exe this+0x192 / ours this+0x1a8; m_shadow: 0x196 / 0x1ac.
+    # m_animation / m_shadow: exe this+0x192/0x196 (frozen listing
+    # literals); ours resolves LIVE from the build PDB -- the landing
+    # literals 0x1a8/0x1ac drifted +0xC with the layout move (c509730 rot
+    # pattern), so the dtor's NULL guards fire on the right members.
+    if side == 'orig':
+        anim_off, shadow_off = 0x192, 0x196
+    else:
+        import layout
+        bam = layout.our_offsets(Path(pe.path).with_suffix('.pdb'),
+                                 CASE['this_class'])
+        anim_off, shadow_off = bam['m_animation'][0], bam['m_shadow'][0]
     if inp['anim']:
-        off = 0x192 if side == 'orig' else 0x1a8
-        m.set_this(off, struct.pack('<I', anim if not inp['swap'] else shadow))
+        m.set_this(anim_off, struct.pack('<I', anim if not inp['swap'] else shadow))
     if inp['shadow']:
-        off = 0x196 if side == 'orig' else 0x1ac
-        m.set_this(off, struct.pack('<I', shadow if not inp['swap'] else anim))
+        m.set_this(shadow_off, struct.pack('<I', shadow if not inp['swap'] else anim))
 
     m.add_stub({'name': 'CVidCell::~CVidCell', 'kind': 'code',
                 'addr': addrs['dtor_vid_' + side], 'conv': 'thiscall',

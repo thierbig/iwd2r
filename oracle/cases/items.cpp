@@ -1762,6 +1762,170 @@ void WeaponSpecializationDamage(CaseContext& ctx)
         check(random);
     }
 }
+// --- 0x71D310 CGameSprite::FindItemPersonal ---------------------------------
+// __thiscall, `ret 0xc` at 0x71D3B1: (const CString& sName, int number,
+// BOOL restrictToEquiped), SHORT in ax. It copies and upper-cases the name,
+// then walks 51 slots (18 when restrictToEquiped is nonzero, 0x71D348) whose
+// item's cResRef (+0xC, no ITM demand) equals the name; CResRef's
+// operator==(const CString&) (0x78ABA0) compares the eight bytes up to a NUL
+// in both, counting the matches down to `number`, and answers -1 for none.
+// The item blocks are zeroed: the original's from its operator new with only
+// cResRef at +0xC written, ours CItem storage whose cResRef member is set.
+using FindItemPersonalFn = int16_t(__fastcall*)(const void* self, void* edx, const void* sName,
+    int32_t number, int32_t restrictToEquiped);
+constexpr uintptr_t kFindItemPersonal = 0x71D310;
+
+struct FindItem {
+    uint8_t* original = nullptr;
+    CItem* ours = nullptr;
+};
+
+std::vector<FindItem> MakeFindItems(CaseContext& ctx, const std::vector<std::string>& names)
+{
+    std::vector<FindItem> items;
+    for (const std::string& name : names) {
+        FindItem item;
+        ctx.SetInputs("building the CItem fixtures for " + Quoted(name));
+        ctx.CallOriginal([&] {
+            item.original = OriginalBlock(kItemSize);
+            const CResRef resRef(name.c_str());
+            std::memcpy(item.original + kItemResRefOffset, resRef.GetResRef(), RESREF_SIZE);
+        });
+        auto* storage = static_cast<unsigned char*>(::operator new(sizeof(CItem)));
+        std::memset(storage, 0, sizeof(CItem));
+        item.ours = reinterpret_cast<CItem*>(storage);
+        item.ours->cResRef = CResRef(name.c_str());
+        items.push_back(item);
+    }
+    return items;
+}
+
+struct FindSlot {
+    int slot;
+    size_t item;
+};
+
+struct FindLayout {
+    std::string label;
+    std::vector<FindSlot> slots;
+};
+
+void ApplyFindLayout(uint8_t* original, CGameSprite* ours, const FindLayout& layout,
+    const std::vector<FindItem>& items)
+{
+    std::memset(original, 0, kSpriteBlockSize);
+    std::memset(ours, 0, sizeof(CGameSprite));
+    for (const FindSlot& entry : layout.slots) {
+        ours->m_equipment.m_items[entry.slot] = items[entry.item].ours;
+        PutAt<uint32_t>(original + kEquipmentItemsOffset + 4 * entry.slot,
+            Address(items[entry.item].original));
+    }
+}
+
+void CheckFindItemPersonal(CaseContext& ctx, uint8_t* original, CGameSprite* ours,
+    const std::vector<FindItem>& items, const FindLayout& layout, const std::string& name, int32_t number,
+    int32_t restrictToEquiped)
+{
+    ctx.SetInputs(layout.label + ", FindItemPersonal(" + Quoted(name) + ", " + std::to_string(number) + ", "
+        + std::to_string(restrictToEquiped) + ")");
+    ApplyFindLayout(original, ours, layout, items);
+
+    int16_t originalResult = 0;
+    ctx.CallOriginal([&] {
+        originalResult = reinterpret_cast<FindItemPersonalFn>(kFindItemPersonal)(original, nullptr,
+            OriginalString(name), number, restrictToEquiped);
+    });
+    const CString oursName(name.c_str());
+    const int16_t oursResult = ours->FindItemPersonal(oursName, number, static_cast<BOOL>(restrictToEquiped));
+
+    ctx.CountInputs(1);
+    oracle::Compare(ctx, originalResult, oursResult);
+}
+
+void FindItemPersonalCase(CaseContext& ctx)
+{
+    // The item pool: the resref is built as a CResRef, so it is upper-cased
+    // and cut at eight characters the way both sides store it.
+    const std::vector<std::string> itemNames = { "SWORD", "SWORDXXX", "LONGSWORD", "AXE", "", "SWORDXXY",
+        "LONGSWOR" };
+    const size_t kSword = 0;
+    const size_t kSword8 = 1;
+    const size_t kLong = 2;
+    const size_t kEmpty = 4;
+    const size_t kSwordY = 5;
+    const size_t kLong8 = 6;
+    const std::vector<FindItem> items = MakeFindItems(ctx, itemNames);
+
+    const std::vector<FindLayout> layouts = {
+        { "no items", {} },
+        { "SWORD in slot 0", { { 0, kSword } } },
+        { "SWORD in slot 50", { { 50, kSword } } },
+        { "SWORD in slots 0 and 50", { { 0, kSword }, { 50, kSword } } },
+        { "SWORD in slots 0, 1 and 2", { { 0, kSword }, { 1, kSword }, { 2, kSword } } },
+        { "SWORD in slots 17 and 18", { { 17, kSword }, { 18, kSword } } },
+        { "SWORD in slot 18 only", { { 18, kSword } } },
+        { "SWORDXXX in slot 0 and SWORD in slot 1", { { 0, kSword8 }, { 1, kSword } } },
+        { "the empty resref in slot 0", { { 0, kEmpty } } },
+        { "SWORDXXY in slot 3", { { 3, kSwordY } } },
+        { "LONGSWOR in slot 4 and SWORD in slot 5", { { 4, kLong8 }, { 5, kSword } } },
+        { "LONGSWORD in slot 6", { { 6, kLong } } },
+    };
+
+    uint8_t* original = nullptr;
+    ctx.CallOriginal([&] { original = OriginalBlock(kSpriteBlockSize); });
+    CGameSprite* ours = NewOurSprite();
+
+    // Every layout with every name at number 0, restricted and unrestricted.
+    const std::vector<std::string> names = { "SWORD", "sword", "SwOrD", "SWORDXXX", "SWORDXXY", "LONGSWORD",
+        "LONGSWOR", "LONGSWORX", "", "SWORDX", "AXE", "XX" };
+    for (const FindLayout& layout : layouts) {
+        for (const std::string& name : names) {
+            for (const int32_t restrict : { 0, 1 }) {
+                CheckFindItemPersonal(ctx, original, ours, items, layout, name, 0, restrict);
+            }
+        }
+    }
+
+    // Two and three matches: number 0, 1, 2, 3 and past the end, and a
+    // negative number (the body treats it as 0).
+    for (const FindLayout& layout : { layouts[3], layouts[4] }) {
+        for (const int32_t number : { -2, -1, 0, 1, 2, 3, 4 }) {
+            for (const int32_t restrict : { 0, 1 }) {
+                CheckFindItemPersonal(ctx, original, ours, items, layout, "SWORD", number, restrict);
+            }
+        }
+    }
+
+    // restrictToEquiped trims the scan to slots 0-17; any nonzero value does.
+    for (const int32_t restrict : { 0, 1, 2, 0x7FFFFFFF, -1 }) {
+        for (const int32_t number : { 0, 1 }) {
+            CheckFindItemPersonal(ctx, original, ours, items, layouts[5], "SWORD", number, restrict);
+            CheckFindItemPersonal(ctx, original, ours, items, layouts[6], "SWORD", number, restrict);
+        }
+    }
+
+    // The name/resref comparison: case-insensitive, ended by the NUL in both,
+    // eight characters wide (a longer name matches its first eight, a longer
+    // item resref does not match a shorter name), the empty name matching an
+    // empty resref, and a name that is a prefix of a stored resref.
+    for (const FindLayout& layout : { layouts[7], layouts[8], layouts[10], layouts[11] }) {
+        for (const std::string& name : names) {
+            CheckFindItemPersonal(ctx, original, ours, items, layout, name, 0, 0);
+        }
+    }
+
+    // --iterations random inputs over the same layouts, names, numbers and
+    // restrict values.
+    uint64_t state = ctx.seed ^ 0x71D310ull;
+    auto next = [&]() { return static_cast<uint32_t>(oracle::SplitMix64(&state)); };
+    for (int i = 0; i < ctx.iterations; ++i) {
+        const FindLayout& layout = layouts[next() % layouts.size()];
+        const std::string& name = names[next() % names.size()];
+        const int32_t number = static_cast<int32_t>(next() % 6) - 2;
+        const int32_t restrict = next() % 3 == 0 ? static_cast<int32_t>(next() % 4) : 0;
+        CheckFindItemPersonal(ctx, original, ours, items, layout, name, number, restrict);
+    }
+}
 } // namespace
 
 ORACLE_CASE("items/res_item_parse", ResItemParse);
@@ -1770,3 +1934,4 @@ ORACLE_CASE("items/use_count_roll", UseCountRoll);
 ORACLE_CASE("items/ctor", ItemConstructor);
 ORACLE_CASE("items/offhand_damage_bonus", OffhandDamageBonus);
 ORACLE_CASE("items/weapon_specialization_damage", WeaponSpecializationDamage);
+ORACLE_CASE("items/find_item_personal", FindItemPersonalCase);

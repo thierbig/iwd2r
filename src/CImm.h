@@ -44,6 +44,7 @@ public:
     static const CSize PADDING;
 
     /* 0000 */ DWORD m_dwState;
+    /* 0004 */ unsigned char field_004[0x100]; // spans +0x004..+0x104, no known exe accesses (ctor 0x7c2480-era stores start at +0x108)
     /* 0104 */ HKL m_hKeyboardLayout;
     /* 0108 */ CCriticalSection m_cCriticalSection;
     /* 0128 */ int field_128;

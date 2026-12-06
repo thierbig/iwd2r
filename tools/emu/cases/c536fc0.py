@@ -12,14 +12,13 @@ sprite+0xAFC with the BYTE and returns slot != 0.
 OnList is stubbed with a per-set return value, so the recorded call
 carries the real comparison: the zero-extended type argument, plus the
 callee-this -- an interior pointer into the sprite whose offset IS the
-per-side layout (exe sprite+0xAA8 = CDerivedStats base 0x920 + 0x188;
-ours sprite+0xADC = 0x954 + 0x188, PDB-measured), so it normalizes to
-different raw blk+offset strings and arg_masks[0] masks it, the same
-callee-this layout-drift artifact as the c4e5000 GetFrameSize stub.
-(Ours' m_derivedStats sits at 0x954, not the /* 0920 */ comment, and
-CDerivedStats::m_cImmunitiesSpellLevel at 0x1B8, not 0x1DC -- facts of
-those classes, not of this function; the case fixtures each side at
-its own layout and measures the function's semantics: which list, the
+per-side layout (exe sprite+0xAA8 = CDerivedStats base 0x920 + 0x188,
+frozen listing literals; ours = m_derivedStats + 0x188, resolved LIVE
+from the build PDB -- the landing literals 0x954 + 0x188 drifted with
+the layout move), so it normalizes to different raw blk+offset strings
+and arg_masks[0] masks it, the same callee-this layout-drift artifact
+as the c4e5000 GetFrameSize stub.  (The case fixtures each side at its
+own layout and measures the function's semantics: which list, the
 zero-extended type, the BYTE bound and the slot index.)
 The spell-level table is filled with a per-index pattern so a wrong
 index reads a non-zero neighbour slot and diverges; sets that need the
@@ -50,17 +49,30 @@ CASE = {
 }
 
 _SPRITE_SIZE = 0xB40
-# sprite + CDerivedStats base + m_cImmunitiesProjectile:
-#   orig 0x920 + 0x188 = 0xAA8, ours 0x954 + 0x188 = 0xADC
-# ... and + m_cImmunitiesSpellLevel:
-#   orig 0x920 + 0x1DC = 0xAFC, ours 0x954 + 0x1B8 = 0xB0C
-_IMM_OFF = {'orig': 0xAA8, 'ours': 0xADC}
-_LVL_OFF = {'orig': 0xAFC, 'ours': 0xB0C}
+# sprite + CDerivedStats + immunity member; exe literals are frozen listing
+# truth (0x920 + 0x188 / 0x1DC), ours side resolves LIVE from the build PDB
+# in build() (the landing literals 0x954 + 0x188 / 0x1B8 drifted with the
+# layout move -- c536fc0 rot).
+_IMM_OFF = {'orig': 0xAA8}
+_LVL_OFF = {'orig': 0xAFC}
+
+
+def _ours_immunity_offsets(pdb):
+    import layout
+    dso = layout.our_offsets(pdb, 'CDerivedStats')
+    stats = layout.our_offsets(pdb, 'CGameSprite')['m_derivedStats'][0]
+    return (stats + dso['m_cImmunitiesProjectile'][0],
+            stats + dso['m_cImmunitiesSpellLevel'][0])
 
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    from pathlib import Path
     BLK_PTR[0] = BLK_LO
+    imm_off, lvl_off = _IMM_OFF.get(side), _LVL_OFF.get(side)
+    if side == 'ours':
+        imm_off, lvl_off = _ours_immunity_offsets(
+            Path(pe.path).with_suffix('.pdb'))
     this = blk_alloc(0x1A0)
     spr = blk_alloc(_SPRITE_SIZE)
     off = ctx['off'][side]
@@ -75,7 +87,7 @@ def build(side, inp, pe, addrs, ctx):
         val = 0 if i == inp.get('zero_slot', -1) else 0x11110000 + i
         if poke and i == poke[0]:
             val = poke[1]
-        m.uc.mem_write(spr + _LVL_OFF[side] + 4 * i, struct.pack('<I', val))
+        m.uc.mem_write(spr + lvl_off + 4 * i, struct.pack('<I', val))
 
     # arg_masks[0] masks the callee's `this`: both sides pass the
     # m_cImmunitiesProjectile subobject at their own sprite offset, and

@@ -14,15 +14,25 @@ CObList_Destruct on this+0x7e (0x530c51); stamp 0x8486b0 (0x530c56);
 RemoveFromArea 0x4c7f60 (0x530c66); CString_Destruct on this+0x20
 (0x530c76); plain ret (0x530c8b).
 
-Ours (iwd2r.map): ??1CProjectile84E030@@UAE@XZ 0x6db0a0 -> ??1?$CList@
-PAXPAX@@UAE@XZ 0x46b5c0 on m_projectiles at this+0x2c0 (ILT 0x410cad;
-compat CList frees 12-byte nodes with ??3, no MFC free pool), stamp
-0xc6470c, jmp 0x40340e -> ??1CProjectileBAM@@UAE@XZ 0x6db0f0 (the chain
-cased at c52b030.py: ??1CVidCell 0x81b810 / ??3@YAXPAXI@Z 0xb98b53 /
-??1CVidBitmap 0x816f70 / ??1CVidPalette 0x842ae0 / ??1CProjectile
-0x6bd3e0 -> ??1CString 0x8fda60 / ??1CSound 0x7d3220 / ??1CGameEffectList
-0x594730 / ??1CGameObject 0x597e00 -> RemoveFromArea 0x598810 +
-??1CAIObjectType 0x4730c0 -> jmp ??1CString).
+Ours (iwd2r.map, re-verified 2026-12-05 in the linked RelWithDebInfo exe
+after Task 92's compat CList grew to the MFC 0x1C-byte layout -- every
+ours member behind m_effectList moved +0xC): ??1CProjectile84E030@@UAE@XZ
+0x6dc800 -> ??1?$CList@PAXPAX@@UAE@XZ 0x46b790 on m_projectiles at
+this+0x2cc (ILT 0x410ca3; compat CList frees 12-byte nodes with ??3, no
+MFC free pool), stamp 0xc66874, jmp 0x403409 -> ??1CProjectileBAM@@UAE@XZ
+0x6dc850: m_animation [esi+0x1b4] and m_shadow [esi+0x1b8] (was
++0x1a8/+0x1ac pre-MFC; `mov edi,[esi+0x1b4]` / `mov edi,[esi+0x1b8]`
+at 0x6dc850), then the chain cased at c52b030.py: ??1CVidCell 0x81da70 /
+??3@YAXPAXI@Z 0xb9af33 / ??1CVidBitmap 0x8191d0 (on this+0x208) /
+??1CVidPalette 0x844c90 (on this+0x1bc) / ??1CProjectile 0x6bead0 ->
+??1CString 0x8ffe40 / ??1CSound 0x7d5020 / ??1CGameEffectList 0x5956c0 /
+??1CGameObject 0x598dc0 -> RemoveFromArea 0x5997d0 + ??1CAIObjectType
+0x473360 -> jmp ??1CString.  The base ??1CProjectile also walks the
+effects list from its m_pNodeHead +0x8C, frees the 12-byte nodes
+(`push 0xc; call ??3`), then nulls +0x8C/+0x90/+0x94 (head/tail/count)
+-- three ours-only zero stores the exe never makes (the exe's list
+teardown runs inside the stubbed hooks); zeros keep final state equal,
+so the verdict stays EQUAL(state).
 
 Stub plan: same as c52b030 (CVidCell dtor + operator delete compared
 unmasked on arg:anim; CVidBitmap/CVidPalette/CString/CSound compared with
@@ -31,7 +41,7 @@ inline_ok).  The list dtor needs one exe hook at 0x7fb298 (BOTH sites —
 the leading m_projectiles teardown and the effects-list teardown share
 that address) matched by TWO ours hooks under the same name:
 ??1?$CList@PAXPAX@@UAE@XZ for m_projectiles (exe this+0x2a2 vs ours
-this+0x2c0) and ??1CGameEffectList@@UAE@XZ for the effects list (exe
+this+0x2cc) and ??1CGameEffectList@@UAE@XZ for the effects list (exe
 this+0x7e vs ours this+0x88); all arg_masks [0].
 
 The m_projectiles NODE-WALK arm is not exercised (same compat-CList lane
@@ -43,11 +53,14 @@ lists, so coverage is the unconditional m_projectiles teardown, the
 null/anim/shadow delete arms, the member-dtor chain and the base
 teardown.
 
-MEASURED: python3 tools/oracle.py emu 0x530B60 --build -> 5/5 sets
-EQUAL(state).  set2 verbose: calls 10/10 (the exe hook at 0x7fb298 covers
-both its list-dtor sites; ours matches site-for-site via the CList@PAXPAX
-and CGameEffectList hooks under the same name), writes 34/33, the extra
-ours store being the compat effects-list field nulls.
+MEASURED (re-run 2026-12-05 after moving ours' anim/shadow seeds to the
+post-MFC offsets 0x1b4/0x1b8): python3 tools/oracle.py emu 0x530B60
+--build -> 5/5 sets EQUAL(state), calls 8/8 (both-null), 10/10 (one
+pointer), 12/12 (both) -- ours now takes the same null/anim/shadow arms
+as the exe site-for-site via the CList@PAXPAX and CGameEffectList hooks
+under the same name.  Writes 34/33: the extra ours store is the
+effects-list field nulls at +0x8C/+0x90/+0x94 (three zero stores) minus
+the zapped-vtable accounting; state equal on every compared cell.
 """
 import struct
 
@@ -87,12 +100,13 @@ def build(side, inp, pe, addrs, ctx):
     shadow = blk_alloc(0x40)
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
                 [('anim', anim, 0x40, 'val'), ('shadow', shadow, 0x40, 'val')])
-    # m_animation: exe this+0x192 / ours this+0x1a8; m_shadow: 0x196 / 0x1ac.
+    # m_animation: exe this+0x192 / ours this+0x1b4; m_shadow: 0x196 / 0x1b8
+    # (ours +0xC post-MFC-CList; both verified in the linked dtors).
     if inp['anim']:
-        off = 0x192 if side == 'orig' else 0x1a8
+        off = 0x192 if side == 'orig' else 0x1b4
         m.set_this(off, struct.pack('<I', anim if not inp['swap'] else shadow))
     if inp['shadow']:
-        off = 0x196 if side == 'orig' else 0x1ac
+        off = 0x196 if side == 'orig' else 0x1b8
         m.set_this(off, struct.pack('<I', shadow if not inp['swap'] else anim))
 
     m.add_stub({'name': 'CVidCell::~CVidCell', 'kind': 'code',

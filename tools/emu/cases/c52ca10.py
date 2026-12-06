@@ -49,7 +49,8 @@ line id 0xce3 and its own file-path pointer, which also must never
 appear as a case constant).  Master-bitmap chain fixture identical to
 the family (c5319a0): exe inlines `mov eax,[0x8cf6dc]; mov
 ecx,[eax+0x1c54]; add ecx,0x3672` while ours calls REAL un-stubbed
-GetObjectGame + GetMasterBitmap with game parked at +0x9A.
+GetObjectGame + GetMasterBitmap with the fake game seeded so ours'
+GetMasterBitmap returns the pointer the exe's inline add pushes.
 
 this_size 0x2BA = ours' max end (exe decoder news 0x2AE); field_mapped
 carries the clear blocks + flags through the BAM header's exe comments
@@ -70,6 +71,13 @@ identically (same fixture limit as the family).
 """
 
 import struct
+from pathlib import Path
+
+# exe-side seams, frozen listing literals (0x52cb2b-0x52cb3c): the chitin
+# member holding CInfGame* and the inlined GetMasterBitmap lea displacement
+# (CInfGame::m_rgbMasterBitmap, src/CInfGame.h frozen header comment).
+EXE_G_GAME_MEMBER = 0x1C54
+EXE_MASTER = 0x3672
 
 CASE = {
     'name': 'CProjectileSparkle::CProjectileSparkle',
@@ -88,8 +96,9 @@ CASE = {
                 'field_E6'),
     'field_mapped': True,
     'vptr_norm': True,
-    # string lane: exe VC6 CString m_sVisualEffect (+0x17E) vs ours compat
-    # CString (+0x194) -- c530790/c5319a0 split
+    # string lane: exe VC6 CString m_sVisualEffect (+0x17E, frozen listing)
+    # vs ours compat CString -- ours offset resolved live in build() from the
+    # build PDB (the +0x194 landing literal drifted with the layout move)
     'strings': [{'orig': 0x17E, 'ours': 0x194}],
     'extra': {'base_orig': 0x52AD60,
               'base_ours': ('map', '??0CProjectileBAM@@QAE@VCResRef@@@Z'),
@@ -124,16 +133,33 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(off['field_E6'], struct.pack('<I', inp['fE6'] & 0xFFFFFFFF))
     m.set_this(off['m_animation'],
                struct.pack('<I', ctx['sent']['vidcell']))
-    # master-bitmap chain (c5319a0): fake game at +0x9A on ours so the real
-    # GetMasterBitmap lea lands on the same pointer the exe's inlined
-    # `add ecx,0x3672` pushes; setup-time mem_write never enters the log.
-    game = blk_alloc(0x4000 + 0x9A)
+    # master-bitmap chain (c5319a0): task-76b layout rule -- no ours-side
+    # member offset hard-coded.  The exe inline is `mov eax,[g_chitin];
+    # mov ecx,[eax+0x1C54]; add ecx,0x3672; push ecx`; ours runs the real
+    # GetObjectGame/GetMasterBitmap pair, so the fixture seeds ours'
+    # [chitin + m_pObjectGame] with a fake game chosen so the real
+    # GetMasterBitmap's `lea eax,[ecx+m_rgbMasterBitmap]` returns the SAME
+    # pointer the exe's inline pushes (fake = game + EXE_MASTER - ours
+    # m_rgbMasterBitmap, both resolved live; the +0x9A landing literal was
+    # that delta frozen at 0x35D8 and drifted with the layout move).
+    game = blk_alloc(0x4000)               # covers the +0x3672 member either way
     chitin = blk_alloc(0x2000)
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
     if side == 'orig':
-        m.uc.mem_write(chitin + 0x1C54, struct.pack('<I', game))
+        m.uc.mem_write(chitin + EXE_G_GAME_MEMBER,
+                       struct.pack('<I', game))
     else:
-        m.uc.mem_write(chitin + 0x17EC, struct.pack('<I', game + 0x9A))
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        gog = layout.our_offsets(pdb, 'CBaldurChitin')['m_pObjectGame'][0]
+        master = layout.our_offsets(pdb, 'CInfGame')['m_rgbMasterBitmap'][0]
+        # string lane ours offset lives too: machine.py validates the lane
+        # ints before build() and consumes it after both builds, so patching
+        # CASE here is seen by the comparison (c4f8fa0 precedent)
+        CASE['strings'][0]['ours'] = layout.our_offsets(
+            pdb, CASE['this_class'])['m_sVisualEffect'][0]
+        m.uc.mem_write(chitin + gog,
+                       struct.pack('<I', game + (EXE_MASTER - master)))
     # base ctor records the two forwarded CResRef temp dwords (nargs 2,
     # pop 8) -- the resref-bytes witness, c5806c0's waiver
     m.add_stub({'name': 'CProjectileBAM::CProjectileBAM', 'kind': 'code',

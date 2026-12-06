@@ -12,61 +12,60 @@ the base vtable 0x84D7B8 stamped MID-CONSTRUCTION at 0x57F2A5; the zero
 store set; m_callBackProjectile +0x7A = 0xFFFFFFFF literal; two CResRef
 operator= 0x78AD40 ("") on +0x152/+0x15E; +0x182 = [0x851878]) -- and
 then the derived stamp `movl $0x85133c,(%esi)` at 0x57F33E, eax = this,
-plain ret.  Ours (src/CProjectile.cpp:5059, listing
-/tmp/task-88/o57F210.txt): the empty-bodied derived ctor compiles to
-`call ??0CProjectile@@QAE@XZ` (ILT 0x41d9a8 -> 0x6b9290, the real base
-ctor -- row 3's entry point -- whose body performs the same member
-construction at the shifted layout per row 3's docstring) followed by
-`movl $0xc5fdc0,(%esi)` (the derived vtable), eax = this.
+plain ret.  Ours (src/CProjectile.cpp:5059, re-verified 2026-12-05 in
+the linked RelWithDebInfo exe post-MFC-CList): the empty-bodied derived
+ctor 0x6ba7c0 compiles to `call ??0CProjectile@@QAE@XZ` (ILT 0x41d9a8
+-> jmp 0x6baa90, the real base ctor -- 0x529490's entry point, whose
+body performs the same member construction at the shifted layout per
+that case's docstring) followed by `movl $0xc61f08,(%esi)` (the
+derived vtable), eax = this.  Ours' base-ctor vtable stamp inside
+??0CProjectile is 0xc61c88.
 
 Because ours' base ctor runs REAL, the exe's inline store list is
 compared against ours' base-ctor-internal store list: same callees in
 the same order (list ctor, CSound ctor, three CResRef ctors, two ""
 assigns, all real on both sides), same mapped offsets, same constants.
 Only the CGameObject base ctor is stubbed on both sides (exe 0x4C7B30;
-ours ??0CGameObject@@QAE@XZ = 0x597b60 -- ours reaches it through ILT
-0x4149e3 inside CProjectile::CProjectile, the hook at the target still
-intercepts, the row-3 precedent), nargs 0, pop 0, ret 'ecx': the exe
+ours ??0CGameObject@@QAE@XZ = 0x598c60 -- ours reaches it through ILT
+0x4149de inside ??0CProjectile, the hook at the target still
+intercepts, the 0x529490 precedent), nargs 0, pop 0, ret 'ecx': the exe
 CGameObject ctor stores non-zero state and makes nested CAIObjectType
 calls with the exe-image literal 0x8C76C8 -- CAIObjectType layout is
 the known 64-vs-60-byte divergence, and compared stubs are impossible
 for member-subobject callees whose 'this' is blk+0xNN.  The vtable
 stores (exe base 0x84D7B8 mid-construction + derived 0x85133C final;
-ours base 0xC60F94 inside the base ctor + derived 0xC5FDC0) are
+ours base 0xc61c88 inside the base ctor + derived 0xc61f08) are
 image-span writes -- kept in the log, invisible to final_state via
 vptr_norm.
 
-KNOWN-DIVERGENCE (NEEDS-STATE, same as row 3 / 0x529490):
-the exe's inlined body stores m_nBlockSize = 10 at +0x96 through the
-list ctor's `push 0xa`; ours' compat CList deliberately discards
-blockSize (compat/mfc_list.h:40-43), so nothing ever writes 10 on our
-side.  Fixing it would resize CList -> CTypedPtrList ->
-CGameEffectList and shift every containing object (CGameSprite =
-Bart's forbidden lane); the row-3 ruling (a9991322f) applies
-unchanged -- NOT stubbed around (masking the list ctor on both sides
-would write agreed bytes and hide a real difference, which the brief
-forbids).
+The pre-relayout KNOWN-DIVERGENCE here (exe writes m_nBlockSize = 10
+at +0x96 through the list ctor's `push 0xa`; ours' old compat CList
+discarded blockSize) is RESOLVED by Task 92: compat CList grew to the
+MFC layout (m_nBlockSize at +0x18, stored by the ctor; m_nCount at
++0xC) and ours' CGameEffectList ctor constructs the CPtrList base with
+block size 10, so ours writes 10 at list+0x18 = +0xA0, exactly where
+the field map puts exe +0x96.  Siblings 0x529490/0x529CE0/0x530790
+re-verified EQUAL(state,layout) on the same fix.  0x529490's case also
+documents the CGameEffectList ctor revert (aa0c450dd): ours keeps the
+NSDMI zero-init of m_posNext/m_posCurrent/m_newEffect/m_retry where
+the exe leaves them uninitialized -- all zeros in the emu either way,
+a documented divergence.
 
-The string lane {'orig': 0x17E, 'ours': 0x194} absorbs the
+The string lane {'orig': 0x17E, 'ours': 0x1A0} absorbs the
 representation-divergent CString/neighbor region on both sides (exe
-nil pool + [0x851878] at +0x182, ours compat CString at +0x194 with
-its own -1 pool store at +0x198), exactly as row 3.
+nil pool + [0x851878] at +0x182, ours compat CString at +0x1A0 with
+its own -1 pool store at +0x1A4; was +0x194/+0x198 pre-MFC), exactly
+as 0x529490.
 
-MEASURED (oracle emu, 2026-12-03): DIFF -- `verdict: DIFF writes
-orig=126 ours=141 (kept 66/59) calls 1/1 icount 229/301`; the
-final-state diff is exactly ONE byte, printed at ours raw 0xa0
-(CGameEffectList +0x18): orig's write log carries ('this',150,4,10)
-(exe +0x96 = m_nBlockSize 10) while ours' structural slot stays 0 --
-identical to row 3's finding, inherited through the shared base
-construction.  Everything else agrees: calls 1/1 (the stubbed
-CGameObject base ctor on both sides; ours' base CProjectile ctor ran
-real through the unstubbed ILT 0x41d9a8 -> 0x6b9290), ret both = this
-(0x12000000 masked display), the write-seq head-diff is store ORDER
-only (the exe's inlined body interleaves the member constructions;
-ours goes through the base ctor's order), all mapped stores match
-through field_map, and the string lane reads b'' on both sides.
-NEEDS-STATE on the one byte per the row-3 ruling and the
-known-limitations clause (one run = the one check).
+MEASURED (oracle emu, 2026-12-05, post-MFC-CList): EQUAL(state,layout)
+-- `writes orig=126 ours=144 (kept 66/62) calls 1/1 icount 229/304`,
+ret both = this (0x12000000 masked display).  State value-equal on
+every compared cell including blockSize 10 at list+0x18 on both sides
+(the pre-relayout one-byte m_nBlockSize divergence is gone) and the
+kept string-lane bytes; the write-seq delta is the same codegen-shape
+story as 0x529490 (ours runs a REAL CGameEffectList ctor with NSDMI
+zeros while the exe inlines CPtrList_Construct and stamps the vtable
+after; ours' 18 extra zero/granularity stores).
 """
 
 CASE = {
@@ -81,9 +80,12 @@ CASE = {
                 'm_sVisualEffect', 'm_sourceRes'),
     'field_mapped': True,
     'vptr_norm': True,
+    # duplicate PDB records from stale TUs: first-wins picks sizeof 424
+    # (pre-MFC-CList layout); the linked codegen record is 436 = 0x1B4
+    'pdb_sizeof': 436,
     # string lane: exe VC6 CString m_sVisualEffect (nil pool ptr at
-    # +0x17E, neighbor dwords +0x182) vs ours compat CString at +0x194
-    'strings': [{'orig': 0x17E, 'ours': 0x194}],
+    # +0x17E, neighbor dwords +0x182) vs ours compat CString at +0x1A0
+    'strings': [{'orig': 0x17E, 'ours': 0x1A0}],
     'extra': {'base_orig': 0x4C7B30,
               'base_ours': ('map', '??0CGameObject@@QAE@XZ')},
     'returns': 'ptr',

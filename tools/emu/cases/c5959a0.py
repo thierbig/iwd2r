@@ -36,15 +36,12 @@ a wrong struct offset would read unseeded zero instead.
 """
 
 import struct
+from pathlib import Path
 
 EXE_OFF = {'game_in_chitin': 0x1C54, 'group': 0x3884, 'grp_count': 0x12,
            'grp_head': 0xA, 'array': 0x372C, 'flag': 0x72A4,
            'derived': 0x920, 'temp': 0x1778, 'dis_base': 0xDAC,
            'gchitin': 0x8CF6DC}
-OURS_OFF = {'game_in_chitin': 0x17EC, 'group': 0x3808, 'grp_count': 0x14,
-            'grp_head': 0xC, 'array': 0x3690, 'flag': 0x6610,
-            'derived': 0x954, 'temp': 0x152C, 'dis_base': 0xB2C,
-            'gchitin': 0xEC715C}
 
 CASE = {
     'name': 'CInfButtonArray::sub_5959A0',
@@ -56,7 +53,9 @@ CASE = {
     'this_size': 0x10,
     'members': (),
     'field_mapped': False,
-    'extra': {'gs_orig': 0x599A50,
+    'extra': {'gchitin_orig': 0x8CF6DC,
+              'gchitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+              'gs_orig': 0x599A50,
               'gs_ours': ('map', '?GetShare@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z'),
               'rs_orig': 0x599E70,
               'rs_ours': ('map', '?ReleaseShare@CGameObjectArray@@QAEEHEI@Z')},
@@ -67,7 +66,30 @@ CASE = {
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
-    off = EXE_OFF if side == 'orig' else OURS_OFF
+    # Per-image seams: the exe side is frozen (listing literals); ours
+    # resolves live from the build PDB and the map (task-94c, c594170 /
+    # c405f60 precedent) so a main layout move can not rot the fixture.
+    # 'array' is unused (GetShare's `this` is masked) and gone from the
+    # resolved dict.
+    if side == 'orig':
+        off = EXE_OFF
+        gchitin = addrs['gchitin_orig']
+    else:
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        grp = layout.our_offsets(pdb, 'CAIGroup')['m_memberList'][0]
+        spr = layout.our_offsets(pdb, 'CGameSprite')
+        off = {'game_in_chitin': (layout.our_offsets(pdb, 'CBaldurChitin')
+                                  ['m_pObjectGame'][0]),
+               'group': layout.our_offsets(pdb, 'CInfGame')['m_group'][0],
+               # CList seam: m_pNodeHead +4, m_nCount +0xC (c405f60)
+               'grp_head': grp + 4, 'grp_count': grp + 0xC,
+               'flag': spr['m_bAllowEffectListCall'][0],
+               'derived': spr['m_derivedStats'][0],
+               'temp': spr['m_tempStats'][0],
+               'dis_base': (layout.our_offsets(pdb, 'CDerivedStats')
+                            ['m_disabledButtons'][0])}
+        gchitin = addrs['gchitin_ours']
     dummy = blk_alloc(0x10)
     nbtn = blk_alloc(4)
     chitin = blk_alloc(0x1C58)
@@ -80,7 +102,7 @@ def build(side, inp, pe, addrs, ctx):
     m.set_arg('nButton', 0, struct.pack('<i', inp['nButton']))
 
     # global g_pBaldurChitin -> chitin; chitin -> active game
-    m.uc.mem_write(off['gchitin'], struct.pack('<I', chitin))
+    m.uc.mem_write(gchitin, struct.pack('<I', chitin))
     m.uc.mem_write(chitin + off['game_in_chitin'], struct.pack('<I', game))
     # group count: exe inline gate [game+0x3896] == group_exe+0x12; ours
     # GetCount byte / GetGroupLeader dword at group_ours+0x14 — one seed

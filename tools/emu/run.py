@@ -117,8 +117,12 @@ _LAYOUTS = {}
 
 def class_layout(cls, field_mapped, src_dir, pdb_path, pdb_sizeof=None):
     """(orig {member: off}, ours {member: off}, field_map or None,
-    orig {member: (off, size)}, ours {member: (off, size)}), memoized."""
-    key = (cls, field_mapped, src_dir, pdb_path, pdb_sizeof)
+    orig {member: (off, size)}, ours {member: (off, size)}), memoized.
+    pdb_sizeof may be a per-class dict (layout._pick_full_record); only
+    the cache key needs the hashable normalization."""
+    key = (cls, field_mapped, src_dir, pdb_path,
+           tuple(sorted(pdb_sizeof.items())) if isinstance(pdb_sizeof, dict)
+           else pdb_sizeof)
     if key not in _LAYOUTS:
         import layout
         off_o = layout.exe_offsets_dir(cls, src_dir)
@@ -241,6 +245,17 @@ def main(argv=None):
                                     f'layout: {missing}')
                 ctx['off'] = {'orig': off_o, 'ours': off_u}
                 ctx['field_map'] = fmap
+                # ours' live object end (4-aligned) from the build PDB --
+                # lets fixtures size the this block without hard-coding an
+                # ours-side extent that rots when the layout moves
+                # (c509730 / c57e490 pattern).
+                # 0 when ours' PDB has no full member record for the class
+                # (e.g. CVidPolyEdgeCache): there is nothing live to size
+                # from, and our_end only ever ENLARGES a block, so the
+                # case's exe-derived this_size stands.
+                ctx['our_end'] = (-(-max(o + s
+                                         for o, s in eu_full.values()) // 4) * 4
+                                  if eu_full else 0)
                 keep_names = case.get('vptr_keep_members')
                 if keep_names:
                     miss = [n for n in keep_names if n not in off_o or n not in off_u]

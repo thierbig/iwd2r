@@ -21,17 +21,16 @@ new(0x18); 24-byte header copy (inline dwords); m_pBamHeader = pData;
 m_bParsed = 1; m_bParsing = 0; CSingleLock_Unlock 0x7e6cf7 TWICE
 (explicit + unconditional MFC dtor call); return [this+0x50].
 
-Ours (?Parse@CResCellHeader@@QAEHPAX@Z 0x6eb8d0, disasm 0x6eb8d0-
-0x6ebd00): same structure.  NULL -> return m_bParsed -- SAME arm as
-the exe for this class (unlike CResCHR, controller divergence there
+Ours (?Parse@CResCellHeader@@QAEHPAX@Z, map-resolved; 0x6ed030 in the
+current build): same structure.  NULL -> return m_bParsed -- SAME arm
+as the exe for this class (unlike CResCHR, controller divergence there
 does not apply).  Magic/version inline compares.  CSingleLock is
 INLINED (m_pObject store, no ctor call; crit at this+0x20 on both
-sides -- the +0x14 member drift starts only after the crit section):
-Lock = virtual dispatch through the crit vtable slot +4 with stack
-arg -1, Unlock = slot +8 (0x6ebb42/0x6ebb59) -- the fake crit vtable
-seeded at this+0x20 carries ours' CCriticalSection::Lock/Unlock
-bodies; the exe side never derefs its crit (its CSingleLock methods
-are stubbed) but gets the same seed for state symmetry.  operator
+sides): Lock = virtual dispatch through the crit vtable slot +4 with
+stack arg -1, Unlock = slot +8 -- the fake crit vtable seeded at
+this+0x20 carries ours' CCriticalSection::Lock/Unlock bodies; the exe
+side never derefs its crit (its CSingleLock methods are stubbed) but
+gets the same seed for state symmetry.  operator
 new[] ??_U@YAPAXI@Z (frames/sequences/framelist), scalar ??2@YAPAXI@Z
 (header copy), both cdecl (caller cleans); delete ??3@YAXPAXI@Z
 (ptr,size) cdecl; copies through the _memcpy IAT thunk ('import',
@@ -52,15 +51,16 @@ Our memcpy is ours-only inline_ok + action 'copy' (exe's copies are
 inline movs) -- per c44ba90 the chunked write log replays into the
 bump_new/preseed heap blocks identically on both sides.
 
-KNOWN LAYOUT DRIFT, handled by 'field_mapped' (NOT uniform -- hand
-math would be wrong): crit at 0x20 EQUAL both sides, m_nResSizeActual
-0x1C EQUAL; after the crit ours runs +0x14 (m_bParsed 0x50->0x64,
-m_pBamHeader 0x54->0x68, m_pBamHeaderCopy 0x58->0x6C, m_pFrames
-0x5C->0x70, m_pSequences 0x60->0x74, m_pFrameList 0x64->0x78,
-m_nFrameListSize 0x68->0x7C, m_doubleSizeFrameEntry 0x6A->0x80) but
-m_bParsing drifts +0x16 (0x76->0x8C, BOOL dword alignment) --
-members are the eight named fields, this_size 0x90 covers ours'
-0x8C+4.  Not driven: both UtilAssert arms (above) and the new-returns-
+LAYOUT, resolved live (NOT hand math): crit at 0x20 EQUAL both sides,
+m_nResSizeActual 0x1C EQUAL; after the crit ours currently matches the
+exe member-for-member through m_nFrameListSize (live PDB + our
+disassembly: m_bParsed 0x50, m_pBamHeaderCopy 0x58, m_pFrames 0x5C,
+m_pSequences 0x60, m_pFrameList 0x64, m_nFrameListSize WORD 0x68) --
+only m_doubleSizeFrameEntry (exe 0x6A -> ours 0x6C) and m_bParsing
+(exe 0x76 -> ours 0x78, dword) drift; this_size 0x90 covers both.
+Every named-member seed goes through ctx['off'][side] so a future
+layout wave cannot rot this case again (the frozen ours tuple it used
+to carry did exactly that, twice).  Not driven: both UtilAssert arms (above) and the new-returns-
 NULL asserts (bump_new never returns NULL).  Store granularity: the exe
 copies the 24-byte header as inline dwords, ours as SSE 8-byte stores of
 the identical bytes -- final state matches per byte, so the write-seq
@@ -83,7 +83,8 @@ CASE = {
     'ours': ('map', '?Parse@CResCellHeader@@QAEHPAX@Z'),
     'convention': 'thiscall',
     'this_class': 'CResCellHeader',
-    'this_size': 0x90,           # ours' m_bParsing ends at 0x90
+    'this_size': 0x90,           # covers exe (m_bParsing ends 0x7A)
+                                 # and ours (0x7C) with slack
     'members': ('m_bParsed', 'm_pBamHeader', 'm_pBamHeaderCopy',
                 'm_pFrames', 'm_pSequences', 'm_pFrameList',
                 'm_nFrameListSize', 'm_bParsing'),
@@ -137,29 +138,30 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(0x1C, struct.pack('<I', N_TABLE + 4))
 
     flag = inp.get('parsed', 0)
-    # Per-side offsets ONLY.  The two layouts collide (exe m_pFrameList 0x64
-    # is ours' m_bParsed 0x64; ours' 0x74/0x78 dwords overlap the exe's
-    # m_bParsing DWORD at 0x76 bytes 0x76-0x79), so seeding the other
-    # side's offsets corrupts live fields -- ours' m_pSequences preseed made
-    # the exe read m_bParsing != 0 and fire UtilAssert 0xcc6.
-    if side == 'orig':    # E: parsed, copy, frames, seqs, framelist, fnlsize
-        p = (0x50, 0x58, 0x5C, 0x60, 0x64, 0x68)
-    else:                 # O: same members after the +0x14 drift
-        p = (0x64, 0x6C, 0x70, 0x74, 0x78, 0x7C)
-    m.set_this(p[0], struct.pack('<I', flag))                # m_bParsed
+    # Per-side offsets LIVE from the run's layout (ctx['off']) -- the
+    # frozen ours tuple rotted twice (the CList/CArray wave put ours
+    # +0x14 past the exe, then pulled it back to exe parity through
+    # m_nFrameListSize), and the last frozen tuple seeded pre_fl into
+    # what had become ours' real m_bParsing (0x78): the nonzero flag
+    # fired ours' !m_bParsing assert arm (unstubbed UtilAssert abort ->
+    # garbage eip), and the parsed flag missed ours' real m_bParsed
+    # (0x50), flipping the null-buffer return.  Resolving every seed
+    # through ctx['off'] removes the whole class of rot.
+    off = ctx['off'][side]
+    m.set_this(off['m_bParsed'], struct.pack('<I', flag))
     if inp.get('pre_frames'):
-        m.set_this(p[2], struct.pack('<I', blk_alloc(0x40)))
+        m.set_this(off['m_pFrames'], struct.pack('<I', blk_alloc(0x40)))
     if inp.get('pre_seqs'):
-        m.set_this(p[3], struct.pack('<I', blk_alloc(0x20)))
+        m.set_this(off['m_pSequences'], struct.pack('<I', blk_alloc(0x20)))
     if inp.get('fnl') is not None or inp.get('pre_fl'):
-        m.set_this(p[4], struct.pack('<I', blk_alloc(0x20)))
+        m.set_this(off['m_pFrameList'], struct.pack('<I', blk_alloc(0x20)))
     if inp.get('fnl') is not None:
-        m.set_this(p[5], struct.pack('<H', inp['fnl']))      # WORD size
+        m.set_this(off['m_nFrameListSize'], struct.pack('<H', inp['fnl']))
     if inp.get('pre_copy'):
         copy = blk_alloc(0x18)
         m.uc.mem_write(copy + 8, struct.pack('<H', inp['copy_frames']))
         m.uc.mem_write(copy + 10, struct.pack('<B', inp['copy_seqs']))
-        m.set_this(p[1], struct.pack('<I', copy))
+        m.set_this(off['m_pBamHeaderCopy'], struct.pack('<I', copy))
 
     if inp['hdr'] is not None:
         m.uc.mem_write(buf + 0, struct.pack('<I', BAH[0]))

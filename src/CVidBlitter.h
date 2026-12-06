@@ -5,6 +5,10 @@
 
 #include "platform/ddraw_shim.h"
 
+// The exe compiles this class under pack(2) (its ctor 0x7b6780 stores dwords
+// at +0xDE/+0xE2, and the CVideo ctor 0x794fc0 spans it +0x8..+0x108), so
+// sizeof is 0x100 here.
+#pragma pack(push, 2)
 class CVidBlitter {
 public:
     typedef HRESULT (CVidBlitter::*BltFunc)(IDirectDrawSurface*, LPRECT, IDirectDrawSurface*, LPRECT, DWORD, LPDDBLTFX);
@@ -41,5 +45,6 @@ public:
     /* 00F8 */ BltFunc m_pfnBltFast; // #guess
     /* 00FC */ BltFunc m_pfnSrcKeyBltFast; // #guess
 };
+#pragma pack(pop)
 
 #endif /* CVIDBLITTER_H_ */

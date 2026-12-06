@@ -14,6 +14,7 @@ import io
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -26,6 +27,7 @@ sys.path.insert(0, str(EMU))
 sys.path.insert(1, str(ROOT / 'tools'))
 
 import layout                                               # noqa: E402
+import sweep                                                # noqa: E402
 import winhome                                              # noqa: E402
 
 
@@ -120,6 +122,46 @@ class PdbParseTests(unittest.TestCase):
         self.assertEqual(layout._tsize(self.table, 0x1007, str), 4)   # enum
         self.assertEqual(layout._tsize(self.table, 0x1000, str), 4)   # pointer
         self.assertEqual(layout._tsize(self.table, 0x1006, str), 4)   # array
+
+    def test_duplicate_full_records_pick_highest_index(self):
+        """Stale TUs leave SEVERAL full LF_CLASS records for one name; the
+        PDB type stream is append-only, so the linked codegen follows the
+        HIGHEST index (CBaldurChitin: five full records, live = 0x1C5F5
+        sizeof 20368 with m_cMessageHandler 18896 = the exe's six
+        `lea eax,[ecx+0x49d0]` sites; the old first-wins setdefault picked
+        the dead 17860 record and mis-seeded every chitin-anchored case).
+        The stale record sits LAST in this dump text, so both first-wins
+        and last-seen-wins would pick 0x2002 -- 0x2004 must win on index,
+        not position.  A forward reference also resolves through the same
+        pick (_tsize by name -> the newest sizeof)."""
+        text = (
+            "    0x2000 | LF_CLASS [size = 60] `TDup`\n"
+            "             unique name: `.?AVTDup@@`\n"
+            "             vtable: <no type>, base list: <no type>, field list: <no type>\n"
+            "             options: forward ref (-> 0x2004), sizeof 0\n"
+            "    0x2004 | LF_CLASS [size = 92] `TDup`\n"
+            "             unique name: `.?AVTDup@@`\n"
+            "             vtable: <no type>, base list: <no type>, field list: 0x2003\n"
+            "             options: has unique name, sizeof 12\n"
+            "    0x2003 | LF_FIELDLIST [size = 48]\n"
+            "             - LF_MEMBER [name = `m_new`, Type = 0x0074 (int), offset = 0, attrs = public]\n"
+            "             - LF_MEMBER [name = `m_tail`, Type = 0x0074 (int), offset = 4, attrs = public]\n"
+            "    0x2002 | LF_CLASS [size = 92] `TDup`\n"
+            "             unique name: `.?AVTDup@@`\n"
+            "             vtable: <no type>, base list: <no type>, field list: 0x2001\n"
+            "             options: has unique name, sizeof 8\n"
+            "    0x2001 | LF_FIELDLIST [size = 36]\n"
+            "             - LF_MEMBER [name = `m_old`, Type = 0x0074 (int), offset = 0, attrs = public]\n"
+        )
+        table = layout._parse_pdb_types(text)
+        self.assertEqual(table['classes']['TDup'], 0x2004)
+        self.assertEqual(layout._tsize(table, 0x2000, str), 12)   # via the pick
+        err = io.StringIO()
+        with redirect_stderr(err):
+            flat = layout._our_flat(table, 'TDup', str)
+        self.assertEqual({n: (o, s) for n, o, s in flat},
+                         {'m_new': (0, 4), 'm_tail': (4, 4)})
+        self.assertEqual(err.getvalue(), '')
 
 
 class FieldMapTests(unittest.TestCase):
@@ -302,6 +344,68 @@ class CaseContractTests(unittest.TestCase):
                                 f'{where}: the 16-byte TString must lie inside this')
             self.assertTrue(mod.SETS, f'{name}: SETS empty')
             self.assertTrue(callable(mod.build), f'{name}: build')
+
+
+class MapMatchesTests(unittest.TestCase):
+    """truth._map_matches resolves MSVC anonymous-namespace symbols by SHAPE:
+    the per-build hash in ?A0x<8hex> must never be hard-coded in a case
+    (c7c1d70 died on the next rebuild with a stale ?A0x578baf65).  Decorated
+    requests wildcard every hash segment; friendly names optionally match the
+    qualifier on the public.  Zero or several matches come back as found --
+    run.py's map_addr turns either into a loud CaseError."""
+
+    PUBLICS = {
+        '??0CVidPolyEdgeCache@?A0x93688776@@QAE@XZ': 0x4467A0,
+        '??0CVidPolyEdgeCacheEntry@?A0x93688776@@QAE@XZ': 0x4468B0,
+        '??1CVidPolyEdgeCache@?A0x93688776@@UAE@XZ': 0x4468E0,
+        '??_GCVidPolyEdgeCache@?A0x93688776@@UAEPAXI@Z': 0x446A40,
+        '??_GCVidPolyEdgeCacheEntry@?A0x93688776@@UAEPAXI@Z': 0x446A70,
+        '?Lock@CCriticalSection@@UAEHI@Z': 0x1234,
+        '??0CCriticalSection@@QAE@XZ': 0x1200,
+        '??1CCriticalSection@@UAE@XZ': 0x1210,
+        '?GetFileName@CResFile@@UAE?AVCString@@XZ': 0x78A0F0,
+    }
+
+    def found(self, name):
+        import truth
+        return truth._map_matches(name, self.PUBLICS)
+
+    def assert_one(self, name, rva):
+        found = self.found(name)
+        self.assertEqual({rva}, set(found), f'{name}: got {found}')
+
+    def test_friendly_names_carrying_anon_qualifier(self):
+        self.assert_one('CVidPolyEdgeCache::CVidPolyEdgeCache', 0x4467A0)
+        self.assert_one('CVidPolyEdgeCache::~CVidPolyEdgeCache', 0x4468E0)
+        self.assert_one('CVidPolyEdgeCacheEntry::CVidPolyEdgeCacheEntry',
+                        0x4468B0)
+
+    def test_stale_hash_decorated_requests_resolve(self):
+        # hashes from two older builds; the current build carries 93688776
+        self.assert_one('??0CVidPolyEdgeCache@?A0x578baf65@@QAE@XZ', 0x4467A0)
+        self.assert_one('??1CVidPolyEdgeCache@?A0x80692f3d@@UAE@XZ', 0x4468E0)
+        self.assert_one('??0CVidPolyEdgeCache@?A0x93688776@@QAE@XZ', 0x4467A0)
+
+    def test_plain_names(self):
+        self.assert_one('CCriticalSection::Lock', 0x1234)
+        self.assert_one('CCriticalSection::CCriticalSection', 0x1200)
+        self.assert_one('CCriticalSection::~CCriticalSection', 0x1210)
+        self.assert_one('CResFile::GetFileName', 0x78A0F0)
+
+    def test_unresolvable_shapes_return_empty(self):
+        # a raw ??_G name without its hash clause matches nothing: the scalar
+        # deleting destructor is a separate symbol and the hash-free shape is
+        # not a friendly name -- such cases keep a current-build literal
+        # (c7c0cf0's entrydtor_ours)
+        self.assertEqual({}, self.found('??_GCVidPolyEdgeCache@@UAEPAXI@Z'))
+        # no ??1 CVidPolyEdgeCacheEntry public exists (only its ??_G), so the
+        # friendly destructor request of that class finds nothing
+        self.assertEqual({}, self.found(
+            'CVidPolyEdgeCacheEntry::~CVidPolyEdgeCacheEntry'))
+        self.assertEqual({}, self.found('NoSuchClass::NoSuchMethod'))
+        # a mismatching return/args clause must not leak in through the
+        # wildcard: ?Lock has an H (u8) argument, not a full CString return
+        self.assertEqual({}, self.found('CCriticalSection::~CVidPolyEdgeCache'))
 
 
 class UnicornGatedTests(unittest.TestCase):
@@ -612,6 +716,126 @@ class UnicornGatedTests(unittest.TestCase):
         self.assertIn('string 0x14/0x20: stores into the object orig=3 ours=0', out)
         verdict, out = self.run_string_lane(text_o=b'', text_u=b'', skip_o=True, skip_u=True)
         self.assertEqual(verdict, 'EQUAL', out)
+
+
+class SweepTests(unittest.TestCase):
+    """tools/emu/sweep.py: evidence-row discovery and verdict parsing.
+
+    The regression sweep re-runs every `kind: trace` row whose
+    trace_source is an emu measurement; both halves of that contract
+    are pure text parsing and run on the stdlib alone.
+    """
+
+    def _evidence(self, rows):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for name, text in rows.items():
+            (Path(tmp.name) / name).write_text(text)
+        return tmp.name
+
+    def test_parse_trace_sources_picks_only_emu_traces(self):
+        """kind: trace + a conforming emu trace_source qualifies; frida
+        traces, unmeasured rows and a sets!=equal "measurement" (which
+        evidence.trace_source() cannot produce) do not."""
+        orig, ours = 'a' * 64, 'b' * 64
+        rows = {
+            '571B30.md':
+                '---\naddress: 0x571B30\nname: CoD::ApplyToTargets\n'
+                'kind: trace\ntrace_source: emu c571b30 orig:%s ours:%s '
+                'at:1ee789268 sets=16 equal=16\nghidra_version: 12.1.4\n'
+                '---\n\n# 0x571B30 body\n' % (orig, ours),
+            '407FC0.md':                    # another harness's measurement
+                '---\naddress: 0x407FC0\nkind: trace\ntrace_source: frida '
+                'i003-first_fight orig:%s\n---\n\n' % ('c' * 32),
+            '40CB20.md':                    # never measured by the emu
+                '---\naddress: 0x40CB20\nkind: exempt\nexemption: '
+                'unmeasured WSO import\n---\n\n',
+            '4029F0.md':                    # fabricated: sets != equal
+                '---\naddress: 0x4029F0\nkind: trace\ntrace_source: emu '
+                'c4029f0 orig:%s ours:%s at:c24698d5c sets=4 equal=3\n'
+                '---\n\n' % (orig, ours),
+            '401B60.md':                    # trace_source but kind missing
+                '---\naddress: 0x401B60\ntrace_source: emu c401b60 '
+                'orig:%s ours:%s at:c24698d5c sets=2 equal=2\n---\n\n'
+                % (orig, ours),
+        }
+        traced = sweep.parse_trace_sources(self._evidence(rows))
+        self.assertEqual(sorted(traced), ['c571b30'])
+        addrs, files = zip(*traced['c571b30'])
+        self.assertEqual(list(addrs), [0x571B30])
+        self.assertEqual([f.name for f in files], ['571B30.md'])
+
+    def test_parse_trace_sources_no_front_matter(self):
+        """A body-only file and an unterminated front matter are skipped,
+        not errors (the dir also holds non-evidence markdown)."""
+        d = self._evidence({
+            'PLAIN.md': '# just a body\n',
+            'HANGING.md': '---\naddress: 0x1\nkind: trace\n',
+        })
+        self.assertEqual(sweep.parse_trace_sources(d), {})
+
+    RUN_SAMPLE = '\n'.join([
+        # clean per-set lines, EQUAL and the EQUAL(state) variant
+        '0x571B30 CoD::ApplyToTargets set1-empty: EQUAL',
+        '0x4029F0 ProjArrow::ctor set2: EQUAL(state)',
+        # machine.py's own log is relayed INDENTED for non-EQUAL sets and
+        # must not parse as verdicts ...
+        '  --- CProjectileCircleOfDeath::ApplyToTargets set9-break-mid ---',
+        '    verdict: DIFF   writes orig=104 ours=158 (kept 0/0)   '
+        'calls 8/14   icount 336/475',
+        '    call diff (first 6):',
+        "      [7] orig ['CProjectileArea::ApplyToTargets', "
+        "['0x00000000'], '0x00000000', False]",
+        "          ours ['CGameObjectArray::GetShare', ['0x00000000'], "
+        "'0x00000000', False]",
+        # ... while the unindented per-set line right after it does
+        '0x571B30 CoD::ApplyToTargets set9-break-mid: DIFF inline-ok '
+        "one-sided (ignored): ['VC6 std::list NewNode'] ; call diff "
+        '(first 6):',
+        # a case whose SETUP failed: no set name at all
+        '0x7B0B20 CVidMosaic::dtor: ERROR RuntimeError: pdb gone',
+        # oracle's own chatter and the closing summary
+        'emu: wrote /tmp/emu.json',
+        'emu: 3 cases, 3 sets: 1 EQUAL, 1 DIFF, 1 ERROR',
+    ])
+
+    def test_parse_verdicts(self):
+        verdicts, summary = sweep.parse_verdicts(self.RUN_SAMPLE)
+        self.assertEqual(verdicts, {
+            0x571B30: [
+                ('set1-empty', 'EQUAL', ''),
+                ('set9-break-mid', 'DIFF',
+                 "inline-ok one-sided (ignored): ['VC6 std::list NewNode']"
+                 ' ; call diff (first 6):'),
+            ],
+            0x4029F0: [('set2', 'EQUAL(state)', '')],
+            0x7B0B20: [('', 'ERROR', 'RuntimeError: pdb gone')],
+        })
+        self.assertEqual(summary, {'cases': 3, 'sets': 3, 'EQUAL': 1,
+                                   'DIFF': 1, 'ERROR': 1})
+
+    def test_parse_verdicts_clean_run(self):
+        out = ('\n'.join([
+            '0x7B0B20 CVidMosaic::dtor set1-null-res: EQUAL',
+            '0x7B0B20 CVidMosaic::dtor set2-full-release: EQUAL',
+            'emu: 1 cases, 2 sets: 2 EQUAL, 0 DIFF, 0 ERROR',
+        ]) + '\n')
+        verdicts, summary = sweep.parse_verdicts(out)
+        self.assertEqual(verdicts,
+                         {0x7B0B20: [('set1-null-res', 'EQUAL', ''),
+                                     ('set2-full-release', 'EQUAL', '')]})
+        self.assertEqual(summary['EQUAL'], 2)
+        self.assertTrue(all(v.startswith('EQUAL')
+                            for sets in verdicts.values()
+                            for _, v, _ in sets))
+
+    def test_parse_verdicts_no_summary(self):
+        """A run.py that died before its summary parses as no verdicts:
+        sweep treats that as a setup failure (exit 2), not a pass."""
+        verdicts, summary = sweep.parse_verdicts(
+            'Traceback (most recent call last):\n  ...\nModuleNotFoundError')
+        self.assertEqual(verdicts, {})
+        self.assertIsNone(summary)
 
 
 if __name__ == '__main__':

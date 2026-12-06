@@ -148,6 +148,7 @@ _POSZ = 10
 
 def build(side, inp, pe, addrs, ctx):
     import struct
+    from pathlib import Path
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     p = struct.pack
     BLK_PTR[0] = BLK_LO
@@ -162,6 +163,13 @@ def build(side, inp, pe, addrs, ctx):
     m.set_arg('a3', 0, p('<I', inp['a3']))
 
     # CGameArea / CInfinity fixture - identical VALUES, per-side offsets.
+    # Exe side frozen (listing literals); ours resolves LIVE from the
+    # build PDB (task-94c): m_pArea and the sprite fields moved with the
+    # CProjectile/CGameObjectArray shuffle (m_pArea 0xfc -> 0x108), and
+    # the CInfinity embed base moved inside CGameArea (0x490 -> 0x4d0)
+    # when CCriticalSection grew to 32 bytes — frozen ours literals
+    # faulted before the first stub call (UC_ERR_READ_UNMAPPED at
+    # 0x6e0c08, mov 0x520(%ecx) through a null m_pArea).
     if side == 'orig':
         for off, v in ((0x55c, 20), (0x560, 30), (0x514, 20), (0x51c, 220),
                        (0x518, 30), (0x520, 190), (0x550, 300)):
@@ -169,11 +177,22 @@ def build(side, inp, pe, addrs, ctx):
         m.set_arg('area', 0x866, p('<H', 100))   # m_visibility width word
         o = dict(mparea=0xea, px=6, py=0xa, lt=0x1a, pz=0xe, tr=0x290)
     else:
-        for off, v in ((0x4e0, 220), (0x524, 30), (0x4d8, 20), (0x520, 20),
-                       (0x4dc, 30), (0x4e4, 190), (0x514, 300)):
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        ga = layout.our_offsets(pdb, 'CGameArea')
+        inf = ga['m_cInfinity'][0]
+        cvm = layout.our_offsets(pdb, 'CVisibilityMap')
+        spr = layout.our_offsets(pdb, 'CProjectileShaft')
+        for off, v in ((inf + 0x50, 220), (inf + 0x94, 30), (inf + 0x48, 20),
+                       (inf + 0x90, 20), (inf + 0x4c, 30), (inf + 0x54, 190),
+                       (inf + 0x84, 300)):
             m.set_arg('area', off, p('<I', v))
-        m.set_arg('area', 0x856, p('<H', 100))   # m_visibility width word
-        o = dict(mparea=0xfc, px=8, py=0xc, lt=0x1c, pz=0x10, tr=0x2a8)
+        # m_visibility.m_nWidth (the PointToTile width word)
+        m.set_arg('area', ga['m_visibility'][0] + cvm['m_nWidth'][0],
+                  p('<H', 100))
+        o = dict(mparea=spr['m_pArea'][0], px=spr['m_pos'][0],
+                 py=spr['m_pos'][0] + 4, lt=spr['m_listType'][0],
+                 pz=spr['m_posZ'][0], tr=spr['m_bTransparent'][0])
     m.set_this(o['mparea'], p('<I', area))       # m_pArea
     m.set_this(o['px'], p('<ii', inp['mx'], inp['my']))   # m_pos
     m.set_this(o['lt'], p('<B', 3))              # m_listType

@@ -5,6 +5,9 @@
 
 #define CPROGRESSBAR_MAX_PLAYERS 6
 
+// The exe compiles this class under pack(2) (ctor 0x78bb60 stores the dword
+// m_nWaitingReason at the 2-mod-4 offset +0x16), so sizeof is 0x6c here.
+#pragma pack(push, 2)
 class CProgressBar {
 public:
     // NOTE: The `Initialize` function is called in implicit part of `CChitin`
@@ -41,5 +44,6 @@ public:
     /* 003C */ LONG m_nRemoteActionTarget[CPROGRESSBAR_MAX_PLAYERS];
     /* 0054 */ LONG m_nRemoteWaitingReason[CPROGRESSBAR_MAX_PLAYERS];
 };
+#pragma pack(pop)
 
 #endif /* CPROGRESSBAR_H_ */

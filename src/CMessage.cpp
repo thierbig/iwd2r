@@ -26859,7 +26859,7 @@ CMessageStoreMarkup::CMessageStoreMarkup(const CResRef& store,
 // 0x4536E0
 SHORT CMessageStoreMarkup::GetCommType()
 {
-    return BROADCAST_FORCED;
+    return BROADCAST_FORCED_OTHERS;
 }
 
 // 0x40A0E0

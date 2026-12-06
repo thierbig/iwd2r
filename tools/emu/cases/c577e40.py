@@ -2,8 +2,10 @@
 single-target projectile default ctor (vtable 0x850CAC; sole caller
 0x579B40; sibling 0x578110 differs only in seeding +0x192 m_animation;
 evidence docs/evidence/577E40.md; port src/CProjectileSingleTarget.cpp
-:21; exe listing /tmp/task-89-t3b2/x577e40.txt, ours
-/tmp/task-89-t3b2/o577e40.txt at 0x6e0170).
+:21; exe listing /tmp/task-89-t3b2/x577e40.txt, ours re-verified
+2026-12-05 in the post-MFC-CList RelWithDebInfo exe:
+??0CProjectileSingleTarget@@QAE@XZ = 0x6e18d0 -- the 0x6e0170 of the
+pre-MFC build is a stale address).
 
 Shape: NO stack args on either side, and no branch arms -- one 'main'
 set.  The exe inlines the whole CProjectile base construction FLAT
@@ -11,42 +13,53 @@ set.  The exe inlines the whole CProjectile base construction FLAT
 ctor 0x7A8BB0, three CResRef ctors 0x78A960 at +0x152/+0x15E/+0x18A,
 the +0x17E m_sVisualEffect nil-pool inline store from 0x8C1758, two
 CResRef::operator= 0x78AD40) while ours calls the out-of-line base ctor
-??0CProjectile@@QAE@XZ (ILT 0x41d9a8 -> 0x6b93a0) which constructs the
-same members (CGameEffectList ctor inlining the compat CList stores,
-compat CString ctor replacing the exe's inline nil-pool store,
+??0CProjectile@@QAE@XZ (ILT 0x41d9a8 -> 0x6baa90) which constructs the
+same members (CGameEffectList ctor inlining the MFC-layout CList
+stores, compat CString ctor replacing the exe's inline nil-pool store,
 __security_check_cookie).  Both bases run real; allocation-free in
-this path per c530790/c57e030's measured runs.  Stubbed on BOTH sides,
+this path per c530790's measured runs.  Stubbed on BOTH sides,
 four pairs: the CGameObject base ctor (exe 0x4C7B30, ours
 ??0CGameObject@@QAE@XZ -- the CAIObjectType 64-vs-60-byte divergence,
 c530790/row-3 precedent) and the three embedded-object ctors
 (CVidPalette / CVidBitmap / IcewindCVisualEffect) whose bodies are
 cross-TU video chains not under test here (see waivers).
 
-Derived body mirrors at the drifted layout (exe +0x70 -> ours +0x7a
-m_speed, +0x7a -> +0x84 m_callBackProjectile, +0xd0 -> +0xe0 terrain,
-+0xe6 -> +0xf8, +0x152 -> +0x164 m_fireSoundRef, +0x17e -> +0x194
-m_sVisualEffect, +0x192 -> +0x1a8 m_animation, +0x19a -> +0x1b0
-m_palette, +0x1be/1c2/1c6 -> +0x1d4/1d8/1dc, +0x1d4/1d8/1dc/1de ->
-+0x1e0/1e4/1e8/1ec, +0x1e2 -> +0x1f0 m_bitmap, +0x29c/29d/29e ->
-packed dword +0x2a8, +0x2a0/2a1 -> packed word +0x2ac): m_speed = 20,
-the zero-store block, the terrain table 16 bytes (exe four dwords from
-[0x8A8154..0x8A8160] vs ours one movups from [0xC54490] -- same bytes,
-both verified identical), m_callBackProjectile and field_182 =
-[0x851878]/[0xC548F4] -- both globals verified FFFFFFFF
-(CGameObjectArray::INVALID_INDEX) in the binaries -- m_sVisualEffect =
-"" through the real CString operator= (exe 0x7FCD57, ours 0x8fdac0),
-field_1C2 = 1, field_182 second store, m_bHasHeight byte 1 (+0x16a ->
-+0x17c), field_2A0/field_2A1 bytes 1 -> packed word 0x101 at +0x2ac.
-The nPaletteType argument to the CVidPalette ctor comes from each
-side's own data global (exe word [0x85E84A], ours word [0xC794BC],
-both verified 1 = CVidPalette::TYPE_RANGE), not a stack arg.
+Derived body mirrors at the post-MFC layout (exe -> ours): m_speed
++0x70 -> +0x7a = 0x14 (20), the zero-store block joins byte-granular
+through the field map, the terrain table 16 bytes (exe four dwords
+from [0x8A8154..0x8A8160] into +0xd0 vs ours one movups from
+[0xC56490] into +0xec -- all 16 bytes verified identical in the two
+binaries), m_callBackProjectile +0x7a -> +0x84 and field_182
++0x182 -> +0x1a4 -- ours loads [0xC568F4] for BOTH (the exe's
+[0x851878] analog; both globals verified 0xFFFFFFFF =
+CGameObjectArray::INVALID_INDEX), m_sVisualEffect +0x17e -> +0x1a0
+= "" through the real CString operator= (exe 0x7FCD57, ours
+??4CString@@QAEAAV0@PBD@Z via ILT 0x420243 -> 0x8ffea0),
+field_1C2 +0x1c2 -> +0x1e4 = 1, field_182 second store, m_bHasHeight
+byte 1 (+0x16a -> +0x188), the +0x29c/29d/29e triple -> packed dword
++0x2b4 = 0x7fff0000, +0x2a0/2a1 bytes 1 -> packed word +0x2b8 =
+0x101, m_animation +0x192 -> +0x1b4, m_shadow +0x196 -> +0x1b8,
++0x1c6 -> +0x1e8, +0x1d4 -> +0x1ec, +0x1de -> +0x1f8, +0x1da ->
++0x1f2, field_E6 +0xe6 -> +0x104 = 0x20000.  The nPaletteType
+argument to the CVidPalette ctor comes from each side's own data
+global (exe word [0x85E84A], ours word [0xC7B4BC], both verified
+1 = CVidPalette::TYPE_RANGE), not a stack arg.
+
+pdb_sizeof {'CProjectileSingleTarget': 712, 'CProjectile': 436}: a
+WITH-MEMBERS derivative cannot take the single int the memberless
+rows use -- the linked derived record is 712 (ti 0x1C44A) vs stale
+first-wins 700 (0x88A6), and the linked base CProjectile record is
+436 (0x1C439) vs stale 424; a single int leaves whichever class it
+does not name on its stale record (the base flattening landed on
+424: m_sound 0x100, m_sVisualEffect 0x194, m_sourceRes 0x1a0 --
+exactly the mixed wrong map this case originally ran with).
 
 Stub waivers (arg_masks / placement), none hiding a semantic diff:
 - Member-offset pointer ARGS are masked, because _norm can only
   normalize whole-object pointers (this_addr/blk allocs/sentinels):
-  &m_palette (exe +0x19a vs ours +0x1b0) on the CVidPalette ctor
-  [0,None]; &m_bitmap (exe +0x1e2 vs ours +0x1f0) on the CVidBitmap
-  ctor [0]; &m_ice (exe +0x2a2 vs ours +0x2b0) on the
+  &m_palette (exe +0x19a vs ours +0x1bc) on the CVidPalette ctor
+  [0,None]; &m_bitmap (exe +0x1e2 vs ours +0x1fc) on the CVidBitmap
+  ctor [0]; &m_ice (exe +0x2a2 vs ours +0x2bc) on the
   IcewindCVisualEffect ctor [0].  The latter two use a constant ret
   because 'ret': 'ecx' would record the same unnormalizable member
   pointers.  CVidPalette ctor's nPaletteType (arg1) compares
@@ -55,7 +68,7 @@ Stub waivers (arg_masks / placement), none hiding a semantic diff:
   real CString operator= 0x7FCD57 runs and calls SafeStrlen through
   that unbound slot; the argument is the verified-empty static ""
   (0x8C5CF8) so length 0 is faithful and AssignCopy's no-alloc path
-  executes for real.  ours' compat operator= 0x8FDAC0 is statically
+  executes for real.  ours' compat operator= (0x8ffea0) is statically
   linked and takes its own length inline -- one-sided VC6 CRT
   plumbing, recorded inline_ok and excluded (c572830/c57e030
   precedent: asymmetric CRT plumbing stubs).
@@ -65,41 +78,37 @@ Stub waivers (arg_masks / placement), none hiding a semantic diff:
   their stores land where the exe's flat inlines land -- the verdict
   is final-state bytes plus stub calls, not raw icount.
 
-KNOWN-DIVERGENCE (NEEDS-STATE, same as rows 3/4/5, 0x530790 and
-0x57E030): the exe's base-construction chain stores m_nBlockSize = 10
-through the list ctor's `push 0xa`; ours' compat CList deliberately
-discards blockSize (compat/mfc_list.h:40-43).  The row-3 ruling
-(a9991322f) applies unchanged -- NOT stubbed around.
+The pre-relayout KNOWN-DIVERGENCE here (exe writes m_nBlockSize = 10
+at +0x96 through the list ctor's `push 0xa`; ours' old compat CList
+discarded blockSize) is RESOLVED by Task 92: compat CList grew to the
+MFC layout (m_nBlockSize at +0x18, stored by the ctor; m_nCount at
++0xC) and ours' base CProjectile ctor constructs the CPtrList base
+with block size 10, so ours writes 10 at list+0x18 = +0xA0, exactly
+where the field map puts exe +0x96 -- same resolution as rows
+0x57F210/0x530790.
 
-MEASURED: verdict: DIFF writes orig=198 ours=206 (kept 112/97)
-calls 4/4 icount 369/431.  The call lists align fully after the
-masks: lstrlenA is inline-ok one-sided (ignored), the four stub pairs
-compare clean (CGameObject ctor, CVidPalette ctor with nPaletteType 1
-from each side's data global, CVidBitmap ctor, ICE ctor).  The
-final-state diff is exactly ONE byte, printed at ours raw 0xa0:
-orig's write log carries ('this', 150, 4, 10) (exe +0x96 =
-m_nBlockSize 10) while ours' structural slot stays 0 -- identical to
-rows 3/4/5, 0x530790 and 0x57E030 (same shared base-construction
-chain; even the surrounding mapped write lists are byte-for-byte the
-same); the printed write-seq deltas are ORDER-only (the same offsets
-in the two sides' construction orders, the verdict is driven by the
-byte).  ret is `this` on both sides (0x12000000, ptr).
-
-NEEDS-STATE on the one byte per the row-3 ruling (a9991322f) and the
-known-limitations clause (one run = the one check).  Fixing it would
-resize CList -> CTypedPtrList -> the CProjectile list and shift every
-containing object (CGameSprite is Bart's forbidden lane); masking the
-list ctor on both sides would write agreed bytes and hide a real
-difference, which the brief forbids.  Evidence stays kind: read-only;
-this address must NOT join the --write-evidence set.
+MEASURED (oracle emu, 2026-12-05, post-MFC-CList): EQUAL(state,layout)
+-- `writes orig=198 ours=209 (kept 112/100) calls 4/4 icount 369/434`,
+ret both = this (0x12000000), string lane orig=b'' ours=b''.  calls
+4/4: the four stub pairs compare clean -- CGameObject ctor, CVidPalette
+ctor with nPaletteType 0x1 from each side's own data global, CVidBitmap
+ctor, IcewindCVisualEffect ctor -- and the one-sided lstrlenA is
+inline-ok (ignored).  The kept write lists include mapped
+('this', 0xa0, 4, 10) on BOTH sides (exe +0x96 -> map 0xa0; ours
+list+0x18): the pre-relayout one-byte m_nBlockSize divergence is gone.
+The write-seq delta is the codegen-shape story of rows 1-2 -- ours
+runs a REAL out-of-line base ctor (+ CGameEffectList ctor + compat
+CString operator=) where the exe inlines flat, and the compiler
+reorders the derived-body zero/granularity stores -- order-only
+deltas, every kept cell value-equal.
 """
 
 import struct
 
 EXE_OFF = {'m_animation': 0x192, 'm_speed': 0x70, 'm_fireSoundRef': 0x152,
            'm_callBackProjectile': 0x7A, 'field_E6': 0xE6}
-OURS_OFF = {'m_animation': 0x1A8, 'm_speed': 0x7A, 'm_fireSoundRef': 0x164,
-            'm_callBackProjectile': 0x84, 'field_E6': 0xF8}
+OURS_OFF = {'m_animation': 0x1B4, 'm_speed': 0x7A, 'm_fireSoundRef': 0x170,
+            'm_callBackProjectile': 0x84, 'field_E6': 0x104}
 
 CASE = {
     'name': 'CProjectileSingleTarget::CProjectileSingleTarget',
@@ -116,14 +125,24 @@ CASE = {
                 'm_callBackProjectile'),
     'field_mapped': True,
     'vptr_norm': True,
+    # a WITH-MEMBERS derivative: the linked codegen record is sizeof 712
+    # (ti 0x1C44A) while the stale first-wins pick is 700 (0x88A6), and its
+    # base CProjectile's linked record is 436 (0x1C439) vs stale 424 --
+    # a single int cannot pick both, so per-class sizeofs it is.  Without
+    # this the base flattens through the stale 424 fieldlist (m_sound
+    # 0x100, m_sVisualEffect 0x194, m_sourceRes 0x1a0) while the derived
+    # members use the linked 712 offsets (m_animation 0x1b4) -- a mixed,
+    # wrong map (CProjectileSingleTarget + CProjectile are exactly the
+    # pair that forced layout._pick_full_record to take a dict).
+    'pdb_sizeof': {'CProjectileSingleTarget': 712, 'CProjectile': 436},
     # string lane: m_sVisualEffect is a 4-byte MFC CString on BOTH sides
     # (src/CProjectile.h:76 CString = compat/mfc_string.h single m_pchData;
     # exe nil-pool ptr at +0x17E) -- the spans narrow to the
-    # representation-divergent pointer store itself, so the +0x182/+0x198
-    # INVALID_INDEX pool stores and m_animation (+0x192 -> +0x1a8 via
-    # field_map) stay in the write lists and must agree.
-    'strings': [{'orig': 0x17E, 'ours': 0x194,
-                 'orig_span': (0x17E, 0x182), 'ours_span': (0x194, 0x198)}],
+    # representation-divergent pointer store itself, so the +0x182/
+    # +0x1A4 INVALID_INDEX pool stores and m_animation (+0x192 -> +0x1b4
+    # via field_map) stay in the write lists and must agree.
+    'strings': [{'orig': 0x17E, 'ours': 0x1A0,
+                 'orig_span': (0x17E, 0x182), 'ours_span': (0x1A0, 0x1A4)}],
     'extra': {'base_orig': 0x4C7B30,
               'base_ours': ('map', '??0CGameObject@@QAE@XZ'),
               'pal_orig': 0x7BEEA0,

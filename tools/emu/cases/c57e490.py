@@ -59,6 +59,17 @@ fields the header pins at 0x2AE-0x2B9); the exe's separate byte pairs
 (+0x2B8/+0x2B9, +0x2AE/+0x2AF) vs our fused WORD stores and exe's three
 dword ve stores vs our movq+dword lower to EQUAL(state,layout) granularity.
 
+Regression fix (2026-12-05): the this fixture was sized for ours' LANDING
+layout (0x2D0 = max derived offset 0x2C9 aligned).  The main layout move
+(+0xC, the c509730 rot pattern) pushed ours' live derived members past
+it -- m_nLoopCount now 0x2D0, the fused m_bPickRandomSequence/
+m_bDestroyOnEndOfSequence WORD now 0x2D4/0x2D5 -- and since blk_alloc is
+sequential, the two stamp stores landed INSIDE the sResRef arg block and
+were recorded as ('arg:sResRef', 0/4) writes.  The this block is now
+sized LIVE from the PDB field map (max member end, 4-aligned, floored at
+the exe's 0x2D0) on both sides; the offsets themselves were already
+live-resolved (field_map).
+
 SETS cover the conversion arms: len 0 (both jle/je zero arms), len 6
 (copy + uppercase below the cap), len 12 (min(len,8) truncation + uppercase
 at the cap), and an all-zero IcewindCVisualEffect ref against distinctive
@@ -112,7 +123,16 @@ CASE = {
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
-    this = blk_alloc(CASE['this_size'])
+    # this_size: the exe max annotation 0x2D0 is the floor; ours' live end
+    # comes from the PDB-resolved field map (ctx['our_end'], precomputed on
+    # both sides) -- the +0xC layout drift pushed m_nLoopCount to 0x2D0 and
+    # the fused TRUE word to 0x2D4/0x2D5, PAST the exe-sized block, so those
+    # two stamp stores spilled into the sequentially allocated sResRef arg
+    # block and were recorded as 'arg:sResRef' writes (the c509730 rot
+    # pattern applied to the block size, not an offset).  Both sides get the
+    # same padded block; the exe leaves the tail zeros untouched.
+    size = max(CASE['this_size'], ctx.get('our_end') or 0)
+    this = blk_alloc(size)
     s = inp['s']
     # Two pushed args == (CString, const ve&).  'val' pushes the block's
     # first dword = the VC6 by-value CString's m_pchData (X+0x10), so the
@@ -122,7 +142,7 @@ def build(side, inp, pe, addrs, ctx):
     # both conversions then read the same len/data.
     sr = blk_alloc(0x20)
     ve = blk_alloc(12)
-    m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
+    m = Machine(side, pe, addrs[side], 'thiscall', this, size,
                 [('sResRef', sr, 0x20, 'val'), ('ve', ve, 12, 'ref')])
     m.set_arg('sResRef', 0, struct.pack('<Iiii', sr + 0x10, 1, len(s),
                                         len(s)) + bytes(s) + b'\0')
