@@ -8,8 +8,10 @@
     remoteId = pObject->m_remoteObjectID;              (pobj+0x66 / ours +0x70)
     pRequest = m_pSearchRequest;                       (this+0x14)
     if (pRequest) { area = pObject->m_pArea;           (pobj+0x12 / ours +0x14)
-        CResRef tmp = area->m_resRef;                  (area+0x1F0 / ours +0x1E4;
-            exe: ctor 0x78A960 + operator= 0x78AC30 into a stack temp -- runs
+        CResRef tmp = area->m_resRef;                  (area+0x1F0 both sides --
+            ours' CGameArea was aligned to the exe stride; doc-only, ours
+            never derefs the area)
+        exe: ctor 0x78A960 + operator= 0x78AC30 into a stack temp -- runs
             NATIVE, stack writes dropped; ours copies without a call token,
             parity waiver w121-msg2)
         tmp.CopyToString(&sArea);                      (0x78A9F0; exe `this` is
@@ -80,7 +82,9 @@ NOTE): the recorded ReleaseShare arg is this->m_sourceId on BOTH sides,
 so the stub args compare equal; the defect is in which id leaks, visible
 only to the array, which is stubbed.
 
-Per-side offsets (PDB probe 2026-12-03, src/CSearchBitmap.h comments):
+Per-side offsets (exe column vanilla; ours column = 2026-12-03 probe,
+superseded -- _geo live-reads the build PDB, and ours' CSearchRequest
+was since aligned to the exe stride so its ours offsets == exe):
 CSearchRequest exe / ours -- m_collisionSearch +2/+4, m_sourceSide
 +6/+8, counts +7/8/9 vs +9/A/B, m_removeSelf +0xA/+0xC, m_frontList
 +0xE/+0x10, m_terrainTable +0x14/+0x18, m_pathSmooth +0x24/+0x28,
@@ -91,17 +95,27 @@ side, values identical.  CGameObject::m_pArea exe +0x12 / ours +0x14;
 CGameArea::m_resRef exe +0x1F0 / ours +0x1E4 (the exe's native resref
 copy reads there; ours never derefs the area -- stub-driven).  The
 chitin->game->array chain: exe inlines 0x8CF6DC -> +0x1C54 -> +0x372C;
-ours inlines -> +0x17EC -> +0x3690 (same codegen shape as c4fae00).
+ours inlines through its own globals and offsets (same codegen shape as
+c4fae00).  Every ours-side offset above is read live from the build PDB
+(c467a80 pattern, _geo below): the hard-coded 2026-12-03 values rotted
+by 2026-12-06 (m_pObjectGame 0x17ec->0x1c54, m_cObjectArray
+0x3690->0x36dc) and ours' CSearchRequest / CGameArea were aligned to the
+exe stride (ours offsets now == exe, m_resRef 0x1e4->0x1f0).
 
 Returns 'void' -- `virtual void MarshalMessage(BYTE**, DWORD*)`
 (src/CMessage.h): EAX is not part of the contract.
 
-MEASURED (oracle emu, 2026-12-03): 4 EQUAL + the four documented search
-DIFFs above; see docs/evidence/509100.md.
+MEASURED (oracle emu, 2026-12-06): 4 EQUAL + the four documented search
+DIFFs above (2026-12-06 layout rot had made the point sets DIFF too;
+live-PDB reads restored them); see docs/evidence/509100.md.
 """
 
 import struct
+from pathlib import Path
 
+# Per-side offsets.  Exe column: vanilla literals (never rot).  Ours
+# column is the stale 2026-12-03 measurement, kept as history only --
+# _geo() below replaces it with live PDB reads at case-build time.
 CHITIN_GAME = {'orig': 0x1C54, 'ours': 0x17EC}   # -> CInfGame*
 GAME_ARRAY = {'orig': 0x372C, 'ours': 0x3690}    # embedded array offset
 POBJ_PLAYER = {'orig': 0x62, 'ours': 0x6C}
@@ -132,6 +146,44 @@ REQ = {
     'm_maxNodesBack': {'orig': 0x50, 'ours': 0x54},
     'm_bBump': {'orig': 0x54, 'ours': 0x58},
 }
+
+_GEO = {}
+
+
+def _geo(side, pe):
+    """Per-side offsets for build(): the exe side comes from the literal
+    tables above (vanilla, never rot); the ours side is read live from the
+    build PDB at case-build time (c467a80 pattern) -- the hard-coded
+    2026-12-03 ours values rotted by 2026-12-06 (CBaldurChitin::
+    m_pObjectGame 0x17ec->0x1c54, CInfGame::m_cObjectArray 0x3690->0x36dc)
+    and ours' CSearchRequest / CGameArea were aligned to the exe stride
+    (ours offsets now == exe, e.g. m_resRef 0x1e4->0x1f0)."""
+    if side in _GEO:
+        return _GEO[side]
+    if side == 'orig':
+        _GEO[side] = {'chitin': CHITIN_GAME['orig'],
+                      'array': GAME_ARRAY['orig'],
+                      'player': POBJ_PLAYER['orig'],
+                      'object': POBJ_OBJECT['orig'],
+                      'area': POBJ_AREA['orig'],
+                      'resref': AREA_RESREF['orig'],
+                      'req': {k: v['orig'] for k, v in REQ.items()}}
+        return _GEO[side]
+    import layout
+    pdb = Path(pe.path).with_suffix('.pdb')
+    req = layout.our_offsets(pdb, 'CSearchRequest')
+    cg = layout.our_offsets(pdb, 'CGameObject')
+    _GEO[side] = {'chitin': layout.our_offsets(
+                      pdb, 'CBaldurChitin')['m_pObjectGame'][0],
+                  'array': layout.our_offsets(
+                      pdb, 'CInfGame')['m_cObjectArray'][0],
+                  'player': cg['m_remotePlayerID'][0],
+                  'object': cg['m_remoteObjectID'][0],
+                  'area': cg['m_pArea'][0],
+                  'resref': layout.our_offsets(
+                      pdb, 'CGameArea')['m_resRef'][0],
+                  'req': {k: req[k][0] for k in REQ}}
+    return _GEO[side]
 
 CASE = {
     'name': 'CMessage51::MarshalMessage',
@@ -171,13 +223,14 @@ CASE = {
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
+    g = _geo(side, pe)          # ours PDB only reachable in the ours build
     rl = len(inp['name'])
     n1, n2, n3 = inp['n1'], inp['n2'], inp['n3']
     wire_need = 8 + rl + 0x55 + 8 * (n1 + n2 + n3)
     this = blk_alloc(0x1C)
     ppdata = blk_alloc(max(0x100, wire_need + 8))   # wire at +8
     dwsize = blk_alloc(4)
-    chitin = blk_alloc(0x1C58)
+    chitin = blk_alloc(max(0x1C58, g['chitin'] + 8))
     game = blk_alloc(0x3900)                 # one base, carved per side
     pobj = blk_alloc(0x78)
     area = blk_alloc(0x200)                  # exe's native resref copy reads
@@ -187,7 +240,7 @@ def build(side, inp, pe, addrs, ctx):
     pts = blk_alloc(max(8, 8 * n3))
     rblk = blk_alloc(8 + rl + 4)             # fake CString data: len at -8
     rdata = rblk + 8
-    game_side = game + (GAME_ARRAY['orig'] - GAME_ARRAY['ours']
+    game_side = game + (GAME_ARRAY['orig'] - g['array']
                         if side == 'ours' else 0)
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x1C,
                 [('ppData', ppdata, max(0x100, wire_need + 8), 'ref'),
@@ -202,14 +255,14 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(off['m_frontList'], struct.pack('<B', inp['frontList']))
     m.uc.mem_write(ppdata, struct.pack('<I', ppdata + 8))
     m.uc.mem_write(dwsize, struct.pack('<I', 0xEEEEEEEE))
-    m.uc.mem_write(chitin + CHITIN_GAME[side], struct.pack('<I', game_side))
+    m.uc.mem_write(chitin + g['chitin'], struct.pack('<I', game_side))
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
-    m.uc.mem_write(pobj + POBJ_PLAYER[side], struct.pack('<i', inp['playerId']))
-    m.uc.mem_write(pobj + POBJ_OBJECT[side], struct.pack('<i', inp['objectId']))
-    m.uc.mem_write(pobj + POBJ_AREA[side], struct.pack('<I', area))
+    m.uc.mem_write(pobj + g['player'], struct.pack('<i', inp['playerId']))
+    m.uc.mem_write(pobj + g['object'], struct.pack('<i', inp['objectId']))
+    m.uc.mem_write(pobj + g['area'], struct.pack('<I', area))
     # the request block, seeded per side at the per-side offsets
     for i in range(16):
-        m.uc.mem_write(req + REQ['m_terrainTable'][side] + i,
+        m.uc.mem_write(req + g['req']['m_terrainTable'] + i,
                        bytes([0xA0 + i]))
     for k, fmt, val in (('m_collisionDelay', '<B', inp['delay']),
                         ('m_sourceSide', '<B', 2),
@@ -217,19 +270,19 @@ def build(side, inp, pe, addrs, ctx):
                         ('m_nTargetIds', '<B', n2),
                         ('m_nTargetPoints', '<B', n3),
                         ('m_frontList', '<B', 5)):
-        m.uc.mem_write(req + REQ[k][side], struct.pack(fmt, val))
+        m.uc.mem_write(req + g['req'][k], struct.pack(fmt, val))
     for k, val in (('m_collisionSearch', 1), ('m_removeSelf', 1),
                    ('m_pathSmooth', 1), ('m_exclusiveTargetPoints', 1),
                    ('m_sourceId', inp['reqSourceId']),
                    ('m_minNodes', 0x01020304), ('m_maxNodes', 0x05060708),
                    ('m_minNodesBack', -1), ('m_maxNodesBack', -2),
                    ('m_bBump', 3)):
-        m.uc.mem_write(req + REQ[k][side], struct.pack('<i', val))
-    m.uc.mem_write(req + REQ['m_sourcePt'][side],
+        m.uc.mem_write(req + g['req'][k], struct.pack('<i', val))
+    m.uc.mem_write(req + g['req']['m_sourcePt'],
                    struct.pack('<ii', 11, 22))
-    m.uc.mem_write(req + REQ['m_partyIds'][side], struct.pack('<I', party))
-    m.uc.mem_write(req + REQ['m_targetIds'][side], struct.pack('<I', targ))
-    m.uc.mem_write(req + REQ['m_targetPoints'][side], struct.pack('<I', pts))
+    m.uc.mem_write(req + g['req']['m_partyIds'], struct.pack('<I', party))
+    m.uc.mem_write(req + g['req']['m_targetIds'], struct.pack('<I', targ))
+    m.uc.mem_write(req + g['req']['m_targetPoints'], struct.pack('<I', pts))
     for i, v in enumerate(inp['party'][:n1]):
         m.uc.mem_write(party + 4 * i, struct.pack('<i', v))
     for i, v in enumerate(inp['targs'][:n2]):
