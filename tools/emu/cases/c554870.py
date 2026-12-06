@@ -28,7 +28,15 @@ vptr_norm zaps the per-image vtable stores (derived vtable + three list
 vtables each side).
 
 Stub plan -- CGameObject::CGameObject, both sides (kind code, 0 args):
-the exe base ctor 0x4C7B30 is not safely runnable here.  Its CString
+the exe base ctor 0x4C7B30 is not safely runnable here.  Ours' extent
+zero goes through the vcruntime memset import (call -> jmp [slot]
+thunk), so the slot must be stubbed ours-side (kind iat, action fill;
+c48adc0 precedent): with /INCREMENTAL the slot's file value is a
+linker leftover -- a stale thunk address -- and executing it lands in
+whatever code now occupies that address (668ce5d87's relink reused the
+old memset-thunk address for an fs.obj unwind funclet; before that the
+leftover happened to be runnable fill code, which is why the case
+passed unstubbed earlier).  The exe base ctor
 member-initialization path walks runtime-initialized globals that a raw
 image load leaves at file values, and the instrumented trail shows the
 fault chain 0x40AE80 -> assign helper 0x7FCD57 -> 0x4A373C -> 0x4F7500
@@ -69,7 +77,8 @@ CASE = {
                 'm_posDelta', 'm_terrainTable'),
     'field_mapped': True,
     'extra': {'base_orig': 0x4C7B30,
-              'base_ours': ('map', '??0CGameObject@@QAE@XZ')},
+              'base_ours': ('map', '??0CGameObject@@QAE@XZ'),
+              'memset_ours': ('import', 'memset')},
     'vptr_norm': True,
     'returns': 'ptr',
 }
@@ -105,6 +114,14 @@ def build(side, inp, pe, addrs, ctx):
                 'kind': 'code', 'addr': addrs['base_' + side],
                 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
                 'action': 'plain', 'ret': 0})
+    if side == 'ours':
+        # Ours' extent zero calls memset through the vcruntime IAT (the
+        # exe inlines rep stosd); the slot's file value is an incremental
+        # -link leftover (see docstring), so it must be stubbed.
+        m.add_stub({'name': 'memset', 'kind': 'iat',
+                    'addr': addrs['memset_ours'], 'conv': 'cdecl',
+                    'nargs': 3, 'pop': 0, 'action': 'fill',
+                    'inline_ok': True})
 
     fill = inp.get('fill', 0xCC)
     for name, nbytes in SEED_MEMBERS:
