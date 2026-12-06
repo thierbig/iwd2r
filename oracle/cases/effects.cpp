@@ -686,6 +686,256 @@ void PersistantCopyCase(CaseContext& ctx)
     }
 }
 
+// -----------------------------------------------------------------------------
+// 0x4B7770 CGameEffectLevel::ApplyEffect (opcode 96)
+//
+// The case pins two port fixes (2026-12-04), the exe's behaviour against ours:
+//
+// 1. The mode 1 temporary arm writes the derived stats, not the bonus stats.
+//    The exe computes the change from the derived stats at 0x4B7833..0x4B7868
+//    and passes `lea ecx, [edi + 0x920]` (0x4B786A, edi = pSprite) to
+//    CDerivedStats::SetClassLevel; only the mode 0 temporary arm (0x4B7908,
+//    `[ebx + 0x25D0]`) writes m_bonusStats. The port called
+//    pSprite->m_bonusStats.SetClassLevel for both (src/CGameEffect.cpp,
+//    CGameEffectLevel::ApplyEffect); input "flags 1, duration type 0, special
+//    1, amount 1, seed 0" compared derived level 1 / bonus level 0 in the
+//    original against 0 / 1 in ours, over 247 of the 331 failing inputs.
+// 2. The callee CGameSprite::SetClassLevel (0x7627C0) computes the character
+//    level delta from m_classLevels[iClassType - 1]: `mov dl, byte ptr
+//    [edi + esi + 0x626]` at 0x762803 reads classLevels[iClassType - 1],
+//    because m_classLevels starts at 0x627, and 0x762812 adds
+//    nLevel - that byte to m_characterLevel (0x626). The port read
+//    m_baseStats.m_classLevels[iClassType] (src/CGameSprite.cpp,
+//    CGameSprite::SetClassLevel), so the permanent arms left the base
+//    character level off by classLevels[m_special] -
+//    classLevels[m_special - 1] (84 failures, e.g. "flags 0, duration type 1,
+//    special 1, amount -40, seed 1": original 0, ours 254).
+
+constexpr uintptr_t kLevelApply = 0x4B7770;
+
+struct LevelInput {
+    int32_t flags = 0;
+    int32_t durationType = 0;
+    int32_t special = 0;
+    int32_t amount = 0;
+    uint8_t characterLevel = 0;
+    uint8_t baseClassLevels[kClassCount] = {};
+    uint8_t derivedLevel = 0;
+    uint8_t derivedClassLevels[kClassCount] = {};
+    uint8_t bonusLevel = 0;
+    uint8_t bonusClassLevels[kClassCount] = {};
+    uint32_t bonusClassMask = 0;
+    std::string name;
+};
+
+// The seeds put different values at m_classLevels[m_special] (which the body's
+// own character-level arithmetic reads) and at m_classLevels[m_special - 1]
+// (which GetClassLevel and SetClassLevel read), so a wrong index shows; the
+// levels also cross the 0 and 30 clamps.
+LevelInput MakeLevelInput(int32_t flags, int32_t durationType, int32_t special, int32_t amount, int seed)
+{
+    LevelInput in;
+    in.flags = flags;
+    in.durationType = durationType;
+    in.special = special;
+    in.amount = amount;
+
+    switch (seed) {
+    case 0:
+        break;
+    case 1:
+        in.characterLevel = 2;
+        in.baseClassLevels[special - 1] = 5;
+        in.baseClassLevels[special] = 7;
+        in.derivedLevel = 3;
+        in.derivedClassLevels[special - 1] = 1;
+        in.derivedClassLevels[special] = 2;
+        in.bonusLevel = 0;
+        in.bonusClassLevels[special - 1] = 1;
+        in.bonusClassLevels[special] = 2;
+        in.bonusClassMask = 1u << (special - 1);
+        break;
+    case 2:
+        in.characterLevel = 20;
+        in.baseClassLevels[special - 1] = 10;
+        in.baseClassLevels[special] = 12;
+        in.derivedLevel = 20;
+        in.derivedClassLevels[special - 1] = 10;
+        in.derivedClassLevels[special] = 12;
+        in.bonusLevel = 19;
+        in.bonusClassLevels[special - 1] = 9;
+        in.bonusClassLevels[special] = 11;
+        in.bonusClassMask = 0x5u;
+        break;
+    case 3:
+        in.characterLevel = 30;
+        in.baseClassLevels[special - 1] = 30;
+        in.baseClassLevels[special] = 30;
+        in.derivedLevel = 30;
+        in.derivedClassLevels[special - 1] = 30;
+        in.derivedClassLevels[special] = 30;
+        in.bonusLevel = 30;
+        in.bonusClassLevels[special - 1] = 30;
+        in.bonusClassLevels[special] = 30;
+        in.bonusClassMask = 0x7FFu;
+        break;
+    default:
+        in.characterLevel = 250;
+        in.baseClassLevels[special - 1] = 255;
+        in.baseClassLevels[special] = 0;
+        in.derivedLevel = 200;
+        in.derivedClassLevels[special - 1] = 255;
+        in.derivedClassLevels[special] = 0;
+        in.bonusLevel = 240;
+        in.bonusClassLevels[special - 1] = 255;
+        in.bonusClassLevels[special] = 0;
+        in.bonusClassMask = 0xFFFFFFFFu;
+        break;
+    }
+
+    in.name = "flags " + std::to_string(flags) + ", duration type " + std::to_string(durationType) + ", special "
+        + std::to_string(special) + ", amount " + std::to_string(amount) + ", seed " + std::to_string(seed);
+    return in;
+}
+
+std::vector<LevelInput> LevelInputs()
+{
+    std::vector<LevelInput> inputs;
+    const int32_t amounts[] = { -40, -1, 0, 1, 30, 31, 40 };
+
+    // Mode 0 adds and mode 1 sets; both clamp the change so the character
+    // level stays in 0..30, and both have a permanent (duration type 1) and a
+    // temporary arm (permanent writes the base stats through
+    // CGameSprite::SetClassLevel; temporary writes the derived stats for mode
+    // 1 and the bonus stats for mode 0).
+    for (const int32_t flags : { 0, 1 }) {
+        for (const int32_t durationType : { 0, 1 }) {
+            for (const int32_t special : { 1, 10 }) {
+                for (int seed = 0; seed < 5; seed++) {
+                    for (const int32_t amount : amounts) {
+                        inputs.push_back(MakeLevelInput(flags, durationType, special, amount, seed));
+                    }
+                }
+            }
+        }
+    }
+    // Mode 2 only ends a permanent effect; over a temporary one it does
+    // nothing.
+    for (const int32_t durationType : { 0, 1 }) {
+        for (const int32_t special : { 1, 10 }) {
+            for (const int32_t amount : { -1, 0, 40 }) {
+                inputs.push_back(MakeLevelInput(2, durationType, special, amount, 0));
+            }
+        }
+    }
+    return inputs;
+}
+
+void WriteOriginalLevelSprite(uint8_t* at, const LevelInput& in)
+{
+    Put<uint8_t>(at, kOriginalCharacterLevel, in.characterLevel);
+    Put<uint8_t>(at, kOriginalDerivedLevel, in.derivedLevel);
+    Put<uint8_t>(at, kOriginalBonusLevel, in.bonusLevel);
+    Put<uint32_t>(at, kOriginalBonusClassMask, in.bonusClassMask);
+    for (int i = 0; i < kClassCount; i++) {
+        Put<uint8_t>(at, kOriginalBaseClassLevels + i, in.baseClassLevels[i]);
+        Put<uint8_t>(at, kOriginalDerivedClassLevels + i, in.derivedClassLevels[i]);
+        Put<uint8_t>(at, kOriginalBonusClassLevels + i, in.bonusClassLevels[i]);
+    }
+}
+
+void WriteOurLevelSprite(CGameSprite* sprite, const LevelInput& in)
+{
+    sprite->m_baseStats.m_characterLevel = in.characterLevel;
+    sprite->m_derivedStats.m_nLevel = in.derivedLevel;
+    sprite->m_bonusStats.m_nLevel = in.bonusLevel;
+    sprite->m_bonusStats.m_classMask = in.bonusClassMask;
+    for (int i = 0; i < kClassCount; i++) {
+        sprite->m_baseStats.m_classLevels[i] = in.baseClassLevels[i];
+        sprite->m_derivedStats.m_nClassLevels[i] = in.derivedClassLevels[i];
+        sprite->m_bonusStats.m_nClassLevels[i] = in.bonusClassLevels[i];
+    }
+}
+
+void CompareLevel(CaseContext& ctx, int32_t originalResult, int32_t oursResult, const SpriteFixture& sprite,
+    const uint8_t* originalEffect, const CGameEffect& oursEffect)
+{
+    CompareField(ctx, "return", originalResult, oursResult);
+    CompareField(ctx, "m_done", At<int32_t>(originalEffect, kEffectDone), oursEffect.m_done);
+    CompareField(ctx, "m_forceRepass", At<int32_t>(originalEffect, kEffectForceRepass), oursEffect.m_forceRepass);
+    CompareField(ctx, "base character level", At<uint8_t>(sprite.original, kOriginalCharacterLevel),
+        sprite.ours->m_baseStats.m_characterLevel);
+    CompareField(ctx, "derived level", At<uint8_t>(sprite.original, kOriginalDerivedLevel),
+        sprite.ours->m_derivedStats.m_nLevel);
+    CompareField(ctx, "bonus level", At<uint8_t>(sprite.original, kOriginalBonusLevel),
+        sprite.ours->m_bonusStats.m_nLevel);
+    CompareField(ctx, "bonus class mask", At<uint32_t>(sprite.original, kOriginalBonusClassMask),
+        sprite.ours->m_bonusStats.m_classMask);
+    for (int i = 0; i < kClassCount; i++) {
+        CompareField(ctx, "base class level " + std::to_string(i),
+            At<uint8_t>(sprite.original, kOriginalBaseClassLevels + i), sprite.ours->m_baseStats.m_classLevels[i]);
+        CompareField(ctx, "derived class level " + std::to_string(i),
+            At<uint8_t>(sprite.original, kOriginalDerivedClassLevels + i),
+            sprite.ours->m_derivedStats.m_nClassLevels[i]);
+        CompareField(ctx, "bonus class level " + std::to_string(i),
+            At<uint8_t>(sprite.original, kOriginalBonusClassLevels + i),
+            sprite.ours->m_bonusStats.m_nClassLevels[i]);
+    }
+}
+
+void LevelApply(CaseContext& ctx)
+{
+    OurChitinReset chitinReset;
+    g_pChitin = NewZeroedChitin();
+    const ApplyEffectFn apply = reinterpret_cast<ApplyEffectFn>(kLevelApply);
+
+    SpriteFixture sprite;
+    AllocateSprite(ctx, sprite);
+
+    uint8_t* originalEffect = nullptr;
+    ctx.SetInputs("allocating the original's effect block");
+    ctx.CallOriginal([&] { originalEffect = OriginalBlock(kEffectSize); });
+
+    const std::vector<LevelInput> inputs = LevelInputs();
+    for (const LevelInput& in : inputs) {
+        ctx.SetInputs(in.name);
+
+        std::memset(sprite.ours, 0, sizeof(CGameSprite));
+        WriteOurLevelSprite(sprite.ours, in);
+
+        ITEM_EFFECT itemEffect = {};
+        itemEffect.effectID = CGAMEEFFECT_LEVEL;
+        itemEffect.effectAmount = in.amount;
+        itemEffect.dwFlags = static_cast<DWORD>(in.flags);
+        itemEffect.durationType = static_cast<WORD>(in.durationType);
+        itemEffect.special = static_cast<DWORD>(in.special);
+        const CPoint origin;
+        CGameEffectLevel effect(&itemEffect, origin, -1, origin);
+        effect.m_effectAmount = in.amount;
+        effect.m_dwFlags = static_cast<DWORD>(in.flags);
+        effect.m_durationType = static_cast<DWORD>(in.durationType);
+        effect.m_special = static_cast<DWORD>(in.special);
+        effect.m_done = FALSE;
+        effect.m_forceRepass = FALSE;
+        const int32_t oursResult = effect.ApplyEffect(sprite.ours) ? 1 : 0;
+
+        int32_t originalResult = 0;
+        ctx.CallOriginal([&] {
+            std::memset(sprite.original, 0, kOriginalSpriteSize);
+            WriteOriginalLevelSprite(sprite.original, in);
+            std::memset(originalEffect, 0, kEffectSize);
+            Put<int32_t>(originalEffect, kEffectAmount, in.amount);
+            Put<int32_t>(originalEffect, kEffectDwFlags, in.flags);
+            Put<int32_t>(originalEffect, kEffectDurationType, in.durationType);
+            Put<int32_t>(originalEffect, kEffectSpecial, in.special);
+            originalResult = apply(originalEffect, nullptr, sprite.original);
+        });
+
+        ctx.CountInputs(1);
+        CompareLevel(ctx, originalResult, oursResult, sprite, originalEffect, effect);
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("effects-452E70", EffectDeathCopy);
@@ -693,3 +943,5 @@ ORACLE_CASE("effects-452E70", EffectDeathCopy);
 ORACLE_CASE("effects/non_cumulative_luck", NonCumulativeLuck);
 
 ORACLE_CASE("effects/persistant_copy", PersistantCopyCase);
+
+ORACLE_CASE("effects/level", LevelApply);

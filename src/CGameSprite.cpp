@@ -34001,7 +34001,14 @@ void CGameSprite::SetClassLevel(INT iClassType, INT nLevel)
     // __LINE__: 28719
     UTIL_ASSERT(iClassType <= CAIOBJECT_CLASS_MAX);
 
-    m_baseStats.m_characterLevel += static_cast<BYTE>(nLevel) - m_baseStats.m_classLevels[iClassType];
+    // NOTE: The base stats' m_characterLevel is the byte at +0x626 and
+    // m_classLevels starts at +0x627, so the exe's `mov dl, byte ptr
+    // [edi + esi + 0x626]` (0x762803, edi = iClassType, esi = this) reads
+    // m_classLevels[iClassType - 1]; the
+    // `add byte ptr [esi + 0x626], cl` at 0x762812 then moves the character
+    // level by nLevel - that class's old level, and the store at 0x762818
+    // writes the new level back to the same slot.
+    m_baseStats.m_characterLevel += static_cast<BYTE>(nLevel) - m_baseStats.m_classLevels[iClassType - 1];
     m_baseStats.m_classLevels[iClassType - 1] = static_cast<BYTE>(nLevel);
 }
 
