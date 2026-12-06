@@ -288,6 +288,22 @@ def copy_vanilla(vanilla, game, install_hint=None):
     return game
 
 
+def remove_tree(path, attempts=15, delay=2):
+    """Remove a run folder. A sandbox that was just closed still holds its
+    mapped folders for a few seconds (WinError 32), so the removal retries
+    instead of failing the run."""
+    for attempt in range(attempts):
+        if not os.path.isdir(path):
+            return
+        try:
+            shutil.rmtree(path)
+            return
+        except PermissionError:
+            if attempt + 1 == attempts:
+                raise
+            time.sleep(delay)
+
+
 def kill_sandbox():
     for name in SANDBOX_PROCESSES:
         subprocess.run([TASKKILL_EXE, '/IM', name, '/F'],
@@ -314,8 +330,7 @@ def run_record(args):
         deploy_runtime(build, args.syswow64)
     game = copy_vanilla(args.vanilla, args.game, args.install_hint)
     out = os.path.abspath(args.out)
-    if os.path.isdir(out):
-        shutil.rmtree(out)
+    remove_tree(out)
     results = os.path.join(out, 'results')
     tools = os.path.join(out, 'tools')
     os.makedirs(os.path.join(results, 'replay'))
