@@ -310,6 +310,20 @@ def kill_sandbox():
                        capture_output=True)
 
 
+def wait_sandbox_gone(timeout=30):
+    """Wait until no sandbox process is left. A sandbox that is still
+    shutting down keeps its mapped folders and makes the next launch exit at
+    once without running its logon command, so a recording starts from a
+    clean host."""
+    end = time.time() + timeout
+    while time.time() < end:
+        listing = run_command([TASKLIST_EXE, '/FO', 'CSV', '/NH']).stdout
+        if not sandbox_running(listing):
+            return True
+        time.sleep(2)
+    return False
+
+
 def run_record(args):
     tree = os.path.abspath(args.tree)
     build = os.path.abspath(args.build or build_dir(tree))
@@ -360,7 +374,9 @@ def run_record(args):
         f.write(wsb_text(replay_folders(build, game, out), logon_command()))
     listing = run_command([TASKLIST_EXE, '/FO', 'CSV', '/NH']).stdout
     if sandbox_running(listing):
-        sys.exit('replay: a Windows Sandbox is already running')
+        kill_sandbox()
+        if not wait_sandbox_gone():
+            sys.exit('replay: a Windows Sandbox is still running')
     run_command([POWERSHELL, '-NoProfile', '-ExecutionPolicy', 'Bypass',
                  '-Command',
                  launch_task_command(wsb, args.user or current_user())])
@@ -370,6 +386,7 @@ def run_record(args):
     while not os.path.isfile(done):
         if time.time() > end:
             kill_sandbox()
+            wait_sandbox_gone()
             sys.exit('replay: the sandbox wrote no done.txt within %d s'
                      % (args.timeout + BACKSTOP + BOOT_ALLOWANCE))
         time.sleep(2)
@@ -377,6 +394,7 @@ def run_record(args):
     while time.time() < end:
         time.sleep(1)
     kill_sandbox()
+    wait_sandbox_gone()
 
     def read(name):
         path = os.path.join(results, name)
