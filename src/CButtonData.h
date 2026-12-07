@@ -4,6 +4,13 @@
 #include "BalDataTypes.h"
 #include "CResRef.h"
 
+// CGAMESAVE structure: the exe embeds CAbilityId at CButtonData+0x1A
+// (ObjCreature.h quick-array records are 0x3C apart, emu c587f80), so
+// both classes compile at pack(2) -- default packing 4-aligns m_abilityId
+// to 0x1C and grows the record to 0x40, shifting every CGameSprite
+// member after the quick arrays.
+#pragma pack(push, 2)
+
 class CAbilityId {
 public:
     CAbilityId();
@@ -36,5 +43,7 @@ public:
     /* 003A */ BOOLEAN m_bDisabled;
     /* 003B */ BOOLEAN m_bDisplayCount;
 };
+
+#pragma pack(pop)
 
 #endif /* CBUTTONDATA_H_ */

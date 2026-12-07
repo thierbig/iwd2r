@@ -478,6 +478,25 @@ TEST_CASE("weather: the wind's ambient share", "[weather][data]")
 
 // The constructor (0x5879E0): state 0, button 100 selected, the default
 // customizable buttons.
+// exe layout (emu c587f80, 0x587F80 item arm 0x588058: stride lea
+// esi,[esi+ecx*4+0x3828] with ecx = buttonNum*3*4 -- records 0x3C apart;
+// CAbilityId copied at edi+0x1A (0x58809b), the two BOOLEANs at +0x3A and
+// +0x3B).  CButtonData.h compiles at pack(2); default packing 4-aligns
+// m_abilityId to 0x1C and grows the record to 0x40, shifting every
+// CGameSprite member after the quick arrays (ours' strides were 0x40
+// vs the exe's 0x3C before the fix).
+TEST_CASE("action bar: CButtonData packs to the exe's 0x3C record", "[actionbar][data]")
+{
+    static_assert(sizeof(CAbilityId) == 0x20, "exe CAbilityId size");
+    static_assert(offsetof(CAbilityId, m_res) == 0x6, "exe CAbilityId layout");
+    static_assert(sizeof(CButtonData) == 0x3C, "exe CButtonData size");
+    static_assert(offsetof(CButtonData, m_count) == 0x18, "exe CButtonData layout");
+    static_assert(offsetof(CButtonData, m_abilityId) == 0x1A, "exe embeds CAbilityId unaligned");
+    static_assert(offsetof(CButtonData, m_bDisabled) == 0x3A, "exe CButtonData layout");
+    static_assert(offsetof(CButtonData, m_bDisplayCount) == 0x3B, "exe CButtonData layout");
+    CHECK(sizeof(CButtonData) == 0x3C);
+}
+
 TEST_CASE("action bar: the constructor's defaults", "[actionbar][data]")
 {
     if (DataDir() == nullptr) {
