@@ -18757,7 +18757,17 @@ CPersistantEffect84C4A4::CPersistantEffect84C4A4(int a1, int a2, int a3)
     field_24 = a1;
     field_28 = 1;
 
-    ULONG delta = g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime - a2;
+    // NOTE: The clock-minus-stamp subtraction is 32-bit (`sub eax, esi` at
+    // 0x4C18EF) and the quotient is a *signed* division: 0x4C18F8 `cdq`
+    // followed by 0x4C18F9 `idivl %edi`, with the period in edi. The port
+    // divided as ULONG, which disagreed whenever the delta is negative or
+    // the period is: clock 0, m_special 42, period 105 stores 147 (0x93) in
+    // the exe and stored 101 (0x65) here. A normal game cannot reach it (the
+    // stamp is the clock at creation and the opcode periods are positive),
+    // but the effect bodies seed m_special from the effect, so special >
+    // gameTime and 15 * m_effectAmount < 0 are real inputs to this ctor.
+    const int delta = static_cast<int>(g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime
+        - static_cast<ULONG>(a2));
     if (delta == 0 || delta == 1) {
         field_20 = a2;
     } else {
