@@ -366,10 +366,17 @@ inline BOOL EqualRect(const RECT* a, const RECT* b)
 inline BOOL IsRectEmpty(const RECT* r) { return r->right <= r->left || r->bottom <= r->top; }
 
 // Right and bottom edges are exclusive.
+#ifndef _MSC_VER
 inline BOOL PtInRect(const RECT* r, POINT p)
 {
     return p.x >= r->left && p.x < r->right && p.y >= r->top && p.y < r->bottom;
 }
+#else
+// The vanilla binary calls user32!PtInRect through its import table
+// (exe IAT slot 0x8474F8); keep ours on the import too so the emulated
+// call stream matches.
+extern "C" __declspec(dllimport) BOOL WINAPI PtInRect(const RECT* r, POINT p);
+#endif
 
 inline BOOL OffsetRect(RECT* r, int dx, int dy)
 {

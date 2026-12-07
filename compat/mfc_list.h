@@ -290,6 +290,15 @@ public:
         : CList<void*, void*>(blockSize)
     {
     }
+
+    // Out of line (mfc_list.cpp): the vanilla binary calls a real
+    // CPtrList::AddTail (exe 0x7FBE4E) instead of inlining the node
+    // link into every caller.  Declaring these hides the base's inline
+    // overloads, so CTypedPtrList's BASE_CLASS::AddTail forwarding
+    // resolves here too; the list-merge overload keeps it from being
+    // silently converted to the void* element form.
+    POSITION AddTail(void* newElement);
+    void AddTail(CPtrList* pNewList);
 };
 
 class CObList : public CList<CObject*, CObject*> {
