@@ -268,8 +268,8 @@ void CProjectileArea::OnArrival()
         m_explosionSound.Play(m_pos.x, m_pos.y, 0, FALSE);
     }
 
-    if (!m_explosion2.m_sound.empty()) {
-        CString sSound(m_explosion2.m_sound.c_str());
+    if (!m_explosion3.m_sound.empty()) {
+        CString sSound(m_explosion3.m_sound.c_str());
         m_loopingSound.SetResRef(CResRef(sSound), TRUE, TRUE);
         m_loopingSound.SetLoopingFlag(TRUE);
         m_loopingSound.SetChannel(14, reinterpret_cast<DWORD_PTR>(m_pArea));
