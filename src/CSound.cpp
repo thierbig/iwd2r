@@ -82,7 +82,13 @@ CSound::~CSound()
             ExclusiveStop();
         }
     } else {
-        ExclusiveStop();
+        // exe 0x7A8E74-0x7A8EF1: the uninitialized-mixer arm only walks
+        // the looping list when m_nLooping is set and never calls
+        // ExclusiveStop (0x7A8E77 je 0x7A8EF1 skips straight to the
+        // sound-buffer release when looping == 0)
+        if (m_nLooping) {
+            m_pSoundMixer->RemoveFromLoopingList(this);
+        }
     }
 }
 
