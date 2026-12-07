@@ -98,7 +98,6 @@ flag=0, delta=0:
 from pathlib import Path
 
 import layout
-from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
 
 # The exe's .data/.bss addresses (vanilla iwd2.exe, listing-verified).
 EXE_PANEL = 0x8AE4A0          # s_nPanelX .. s_nLine4Y (7 dwords, 28 bytes)
@@ -149,6 +148,7 @@ CASE = {
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     pdb = Path(pe.path).with_suffix('.pdb')
 
