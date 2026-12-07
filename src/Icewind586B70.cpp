@@ -163,11 +163,19 @@ void Icewind586B70::sub_586F20(CGameSprite* sprite1, CGameSprite* sprite2)
 // 0x586F80
 void Icewind586B70::Remove(CGameSprite* sprite)
 {
+    // NOTE: 0x586F92 scans for the first entry whose field_0 equals the
+    // sprite id and stops there -- a later entry with the same id is never
+    // looked at. 0x586FA2 then tests that entry's field_8 and clears the
+    // entry only when it is non-zero; with field_8 clear the function
+    // returns without clearing anything (and without scanning further).
     for (std::vector<Entry>::iterator it = mEntries.begin(); it < mEntries.end(); it++) {
         if (sprite->GetId() == it->field_0) {
-            it->field_0 = 0;
-            it->field_4 = 0;
-            it->field_8 = false;
+            if (it->field_8) {
+                it->field_0 = 0;
+                it->field_4 = 0;
+                it->field_8 = false;
+            }
+            break;
         }
     }
 }

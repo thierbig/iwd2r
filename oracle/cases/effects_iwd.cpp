@@ -2678,11 +2678,11 @@ void DominateOnRemove(CaseContext& ctx)
     InitFakes();
     OurChitinReset reset;
 
-    // 0x586F80 (Icewind586B70::Remove) clears only the first entry whose id
-    // matches and only when its field_8 is set; our port clears every
-    // matching entry. The case covers the arms where the two agree (no
-    // match, or a single match with field_8 set); the disagreement is
-    // reported as a finding.
+    // 0x586F80 (Icewind586B70::Remove): 0x586F92 scans for the first entry
+    // whose field_0 matches and stops there, and 0x586FA2 clears that entry
+    // only when its field_8 is set. The two-entry shapes below are the ones
+    // a clear-every-match port gets wrong; the rest of the inputs cover the
+    // agreeing arms.
     auto run = [&](const std::string& name, const RegistrySeed& seed) {
         ctx.SetInputs(name);
         SpriteSeed target;
@@ -2771,18 +2771,60 @@ void DominateOnRemove(CaseContext& ctx)
         seed.field8[3] = 1;
         run("all six populated, one matching", seed);
     }
+    // Two entries with the same id: the exe clears the first match only
+    // (0x586F92 stops scanning there), so the later match is kept. This is
+    // the reported failing input: sprite 10 against entries 0 {10,20,1} and
+    // 5 {10,25,1} -- the original keeps entry 5 where the clear-every-match
+    // port emptied it too.
+    {
+        RegistrySeed seed;
+        seed.spriteId = 10;
+        seed.field0[0] = 10;
+        seed.field4[0] = 20;
+        seed.field8[0] = 1;
+        seed.field0[1] = 11;
+        seed.field4[1] = 21;
+        seed.field8[1] = 1;
+        seed.field0[5] = 10;
+        seed.field4[5] = 25;
+        seed.field8[5] = 1;
+        run("two matches, both field_8 set", seed);
+    }
+    // The first match has field_8 clear and a later entry matches with
+    // field_8 set: 0x586FA2 sees the first match's clear field_8 and returns,
+    // so the later match is kept untouched.
+    {
+        RegistrySeed seed;
+        seed.spriteId = 10;
+        seed.field0[0] = 10;
+        seed.field4[0] = 20;
+        seed.field8[0] = 0;
+        seed.field0[1] = 11;
+        seed.field4[1] = 21;
+        seed.field8[1] = 1;
+        seed.field0[5] = 10;
+        seed.field4[5] = 25;
+        seed.field8[5] = 1;
+        run("first match field_8 clear, later match set", seed);
+    }
 
     uint64_t state = ctx.seed ^ 0x564580ull;
     const long long iterations = ctx.iterations > 80 ? 80 : ctx.iterations;
     for (long long n = 0; n < iterations; ++n) {
         RegistrySeed seed;
         seed.spriteId = Pick(&state, 1, 30);
-        const int match = Pick(&state, -1, 5);
+        const int firstMatch = Pick(&state, -1, 5);
+        // Half the draws get a second, distinct matching entry so the
+        // first-match rule is exercised in both directions.
+        int secondMatch = -1;
+        if (firstMatch != -1 && Pick(&state, 0, 1) == 0) {
+            secondMatch = (firstMatch + Pick(&state, 1, 5)) % 6;
+        }
         for (int i = 0; i < 6; ++i) {
-            const bool isMatch = i == match;
+            const bool isMatch = i == firstMatch || i == secondMatch;
             seed.field0[i] = isMatch ? seed.spriteId : seed.spriteId + 1 + Pick(&state, 0, 20);
             seed.field4[i] = Pick(&state, 0, 100);
-            seed.field8[i] = isMatch ? 1 : static_cast<uint8_t>(Pick(&state, 0, 1));
+            seed.field8[i] = static_cast<uint8_t>(Pick(&state, 0, 1));
         }
         run("random " + std::to_string(n), seed);
     }

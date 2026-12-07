@@ -1268,17 +1268,40 @@ TEST_CASE("dominate (263) removal clears the list entry of the dominated sprite"
 
     Icewind586B70* pList = Icewind586B70::Instance();
     std::vector<Icewind586B70::Entry> oldEntries = pList->mEntries;
+
+    // The scan stops at the first entry whose field_0 is the sprite id, so the
+    // entry in front of the real one must belong to another sprite. A bare
+    // sprite's id is 0, which is also the default entry's field_0.
     pList->mEntries.assign(2, Icewind586B70::Entry());
+    pList->mEntries[0].field_0 = pSprite->GetId() + 1;
+    pList->mEntries[0].field_4 = 3;
     pList->mEntries[1].field_0 = pSprite->GetId();
     pList->mEntries[1].field_4 = 7;
     pList->mEntries[1].field_8 = true;
 
     pEffect->OnRemove(pSprite);
 
-    CHECK(pList->mEntries[0].field_0 == 0);
+    CHECK(pList->mEntries[0].field_0 == pSprite->GetId() + 1);
+    CHECK(pList->mEntries[0].field_4 == 3);
     CHECK(pList->mEntries[1].field_0 == 0);
     CHECK(pList->mEntries[1].field_4 == 0);
     CHECK(pList->mEntries[1].field_8 == false);
+
+    // A first match whose field_8 is clear is neither cleared nor skipped: the
+    // later entry for the same sprite is left alone (0x586F92 stops there).
+    pList->mEntries.assign(2, Icewind586B70::Entry());
+    pList->mEntries[0].field_0 = pSprite->GetId();
+    pList->mEntries[0].field_4 = 11;
+    pList->mEntries[1].field_0 = pSprite->GetId();
+    pList->mEntries[1].field_4 = 7;
+    pList->mEntries[1].field_8 = true;
+
+    pEffect->OnRemove(pSprite);
+
+    CHECK(pList->mEntries[0].field_4 == 11);
+    CHECK(pList->mEntries[1].field_0 == pSprite->GetId());
+    CHECK(pList->mEntries[1].field_4 == 7);
+    CHECK(pList->mEntries[1].field_8 == true);
 
     pList->mEntries = oldEntries;
     delete pEffect;
