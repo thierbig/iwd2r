@@ -2850,8 +2850,10 @@ BOOLEAN CBaldurMessage::OnUpdateDemandCharacterSlot(INT nMsgFrom, BYTE* pMessage
     bSendCharInfo = g_pBaldurChitin->GetObjectGame()->GetCharacterSlot(nCharacterSlot) != CGameObjectArray::INVALID_INDEX;
     g_pChitin->cNetwork.GetPlayerName(nMsgFrom, sPlayerName);
 
-    // NOTE: The original also constructs and destroys an unused CSound local
-    // here (the same dead local DemandCharacterSlotReply has); omitted.
+    // NOTE: 0x42E0C0-0x42E1AF constructs no CSound local (the only calls in
+    // the exe listing are 0x5BD650 GetCharacterSlot at 0x42e142, 0x7A7240
+    // GetPlayerName at 0x42e16a, 0x42E1B0 at 0x42e17c, and the 0x7FCC1A
+    // CString dtor twice) -- nothing to omit here.
     sub_42E1B0(sPlayerName, nCharacterSlot, bSendCharInfo);
 
     return TRUE;
