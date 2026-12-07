@@ -34,8 +34,8 @@ public:
 
     CResRef m_cResRef;
     CWorldMapHeader m_cHeader;
-    CWorldMapData* m_pData;
-    CWorldMapArea** m_ppAreas;
+    /* 0010 */ CWorldMapData* m_pData;
+    /* 0014 */ CWorldMapArea** m_ppAreas;
     CWorldMapLinks** m_ppLinks;
 };
 
