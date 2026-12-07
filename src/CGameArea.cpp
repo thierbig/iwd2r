@@ -1602,9 +1602,11 @@ void CGameArea::GetAllInPoly(const CRect& rBounding, CPoint* pPoly, SHORT nPoly,
                 &pObject,
                 INFINITE);
             if (rc == CGameObjectArray::SUCCESS) {
-                if ((pObject->GetObjectType() != CGameObject::TYPE_SPRITE
-                        || static_cast<CGameSprite*>(pObject)->GetBaseStats()->field_294 != 1)
-                    && rBounding.PtInRect(pObject->GetPos())
+                // exe loop 2 (0x46D9B6-0x46DAA9) has NO field_294 gate --
+                // only loop 1 does (0x46D85F).  Gate order: PtInRect,
+                // IsPtInPoly, m_active/m_activeAI, GetAboveGround, then
+                // the STATE_DEAD pair below.
+                if (rBounding.PtInRect(pObject->GetPos())
                     && CVidPoly::IsPtInPoly(pPoly, nPoly, pObject->GetPos())
                     && (pObject->GetObjectType() != CGameObject::TYPE_SPRITE
                         || (static_cast<CGameSprite*>(pObject)->m_active
