@@ -94,10 +94,9 @@ CASE = {
     'extra': {
         'gchitin_orig': 0x8CF6D8,
         'gchitin_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
-        'addtail_ours': (
-            'map',
-            '?AddTail@?$CTypedPtrList@VCPtrList@@PAVCGameEffect@@@'
-            '@QAEPAU__POSITION@@PAVCGameEffect@@@Z'),
+        # CPtrList::AddTail is out of line (compat/mfc_list.cpp, like the
+        # exe's 0x7FBE4E); the CTypedPtrList wrapper inlines down to it.
+        'addtail_ours': ('map', '?AddTail@CPtrList@@QAEPAU__POSITION@@PAX@Z'),
     },
     'returns': 'void',
 }

@@ -222,11 +222,12 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(game + game_pad + cinf['m_iconIndex'][0],
                        bytes([inp['icon']]))
 
-    # PtInRect: orig-only IAT stub, stdcall 3 args (callee pops 12);
-    # inline_ok drops the one-sided record.  ret computed from the same
-    # rect/pt values both sides branch on.
+    # PtInRect: IAT stub on BOTH sides, stdcall 3 args (callee pops 12):
+    # ours calls the user32 import too (compat/win_types.h dllimport on
+    # MSVC).  ret computed from the same rect/pt values both sides branch
+    # on.
     m.add_stub({'name': 'USER32 PtInRect', 'kind': 'iat',
-                'addr': addrs['ptinrect_orig'], 'conv': 'stdcall',
+                'addr': addrs['ptinrect_' + side], 'conv': 'stdcall',
                 'nargs': 3, 'pop': 12, 'inline_ok': True,
                 'default': {'ret': _ptin_rect(inp['px'], inp['py'])}})
     # IsPartyLeader(): receiver drifted (exe lea game+0x3884 / ours
