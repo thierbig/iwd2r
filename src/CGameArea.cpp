@@ -1612,8 +1612,12 @@ void CGameArea::GetAllInPoly(const CRect& rBounding, CPoint* pPoly, SHORT nPoly,
                     && (pObject->GetObjectType() != CGameObject::TYPE_SPRITE
                         || static_cast<CGameSprite*>(pObject)->GetAnimation()->GetAboveGround())
                     && (pObject->GetObjectType() != CGameObject::TYPE_SPRITE
-                        || ((static_cast<CGameSprite*>(pObject)->GetDerivedStats()->m_generalState & STATE_DEAD) != 0
-                            && (static_cast<CGameSprite*>(pObject)->GetBaseStats()->m_generalState & STATE_DEAD) != 0))) {
+                        // exe 0x46DA8B-0x46DAA4: a sprite with EITHER
+                        // 0x800 (STATE_DEAD) bit set is skipped (jne past
+                        // the AddTail); accumulate only when BOTH are
+                        // clear.
+                        || ((static_cast<CGameSprite*>(pObject)->GetDerivedStats()->m_generalState & STATE_DEAD) == 0
+                            && (static_cast<CGameSprite*>(pObject)->GetBaseStats()->m_generalState & STATE_DEAD) == 0))) {
                     targets.AddTail(reinterpret_cast<LONG*>(nId));
                 }
 
