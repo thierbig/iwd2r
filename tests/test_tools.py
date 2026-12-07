@@ -28461,6 +28461,195 @@ class ReplayRigTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 rig_replay.main(['compare'])
 
+    # The scenario header directives oracle.py's replay path honours
+    # ("# fixtures:" and "# cheats:") are read with tools/realinput.py and
+    # staged around the launch; these tests pin the parsing, the staging and
+    # the error handling without running an engine.
+
+    def scenario_tree(self, tmp, header):
+        """tmp/scenarios/x.txt with header, its chr/A.CHR and chr/B.CHR
+        fixtures, and the script path; the header the caller passes is
+        everything before the first command."""
+        scenarios = os.path.join(tmp, 'scenarios')
+        os.makedirs(os.path.join(scenarios, 'chr'))
+        for name in ('A.CHR', 'B.CHR'):
+            with open(os.path.join(scenarios, 'chr', name), 'wb') as f:
+                f.write(name.encode())
+        script = os.path.join(scenarios, 'x.txt')
+        with open(script, 'w') as f:
+            f.write(header + 'wait 1\n')
+        return scenarios, script
+
+    def test_scenario_header_directives_are_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scenarios, script = self.scenario_tree(
+                tmp, '# timeout: 900\n'
+                     '# fixtures: chr/A.CHR:0A.CHR, chr/B.CHR\n'
+                     '# cheats: 1\n')
+            self.assertEqual(rig_replay.scenario_fixtures(script), [
+                (os.path.join(scenarios, 'chr', 'A.CHR'), '0A.CHR'),
+                (os.path.join(scenarios, 'chr', 'B.CHR'), 'B.CHR')])
+            self.assertTrue(rig_replay.scenario_cheats(script))
+            # Directives after the first command are not header lines (the
+            # same header rule realinput.header_timeout reads).
+            with open(script, 'w') as f:
+                f.write('wait 1\n# cheats: 1\n# fixtures: chr/A.CHR:0A.CHR\n')
+            self.assertEqual(rig_replay.scenario_fixtures(script), [])
+            self.assertFalse(rig_replay.scenario_cheats(script))
+
+    def test_missing_fixture_exits_before_a_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, script = self.scenario_tree(
+                tmp, '# fixtures: chr/NOPE.CHR:0N.CHR\n')
+            with self.assertRaises(SystemExit) as cm:
+                rig_replay.scenario_fixtures(script)
+            self.assertIn('fixtures path', str(cm.exception))
+            self.assertIn('no file', str(cm.exception))
+
+    def test_bad_cheats_header_exits_before_a_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, script = self.scenario_tree(tmp, '# cheats: 1 (note)\n')
+            with self.assertRaises(SystemExit) as cm:
+                rig_replay.scenario_cheats(script)
+            self.assertIn('cheats needs 0 or 1', str(cm.exception))
+
+    def test_two_fixtures_under_one_alias_are_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, script = self.scenario_tree(
+                tmp, '# fixtures: chr/A.CHR:0A.CHR, chr/B.CHR:0A.CHR\n')
+            with self.assertRaises(SystemExit) as cm:
+                rig_replay.scenario_fixtures(script)
+            self.assertIn('stages', str(cm.exception))
+            self.assertIn('twice', str(cm.exception))
+
+    def test_prepare_and_restore_character_fixtures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scenarios, script = self.scenario_tree(
+                tmp, '# fixtures: chr/A.CHR:0A.CHR, chr/B.CHR:0B.CHR\n')
+            fixtures = rig_replay.scenario_fixtures(script)
+            game = os.path.join(tmp, 'game')
+            characters = os.path.join(game, 'Characters')
+            os.makedirs(characters)
+            # The alias already exists in the copy: the staging replaces it
+            # and the restore brings its prior bytes back (the collision the
+            # Characters folder's real entries are).
+            with open(os.path.join(characters, '0A.CHR'), 'wb') as f:
+                f.write(b'prior')
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                prior = rig_replay.prepare_character_fixtures(game,
+                                                              fixtures)
+            self.assertEqual([name for name, _ in prior],
+                             ['0A.CHR', '0B.CHR'])
+            self.assertEqual(prior[0][1], b'prior')
+            self.assertIsNone(prior[1][1])
+            with open(os.path.join(characters, '0A.CHR'), 'rb') as f:
+                self.assertEqual(f.read(), b'A.CHR')
+            with open(os.path.join(characters, '0B.CHR'), 'rb') as f:
+                self.assertEqual(f.read(), b'B.CHR')
+            self.assertIn('staged', out.getvalue())
+            # A file the run itself exported under a staged name goes with
+            # the staged one (the copy had none before the run).
+            with open(os.path.join(characters, '0B.CHR'), 'wb') as f:
+                f.write(b"the run's own export")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                rig_replay.restore_character_fixtures(game, prior)
+            with open(os.path.join(characters, '0A.CHR'), 'rb') as f:
+                self.assertEqual(f.read(), b'prior')
+            self.assertFalse(os.path.exists(os.path.join(characters,
+                                                         '0B.CHR')))
+            self.assertIn('restored', out.getvalue())
+            self.assertIn('removed', out.getvalue())
+            # A copy without a Characters folder gets one for the staging.
+            bare = os.path.join(tmp, 'bare')
+            os.makedirs(bare)
+            with contextlib.redirect_stdout(io.StringIO()):
+                prior = rig_replay.prepare_character_fixtures(
+                    bare, fixtures[:1])
+            self.assertTrue(os.path.isfile(
+                os.path.join(bare, 'Characters', '0A.CHR')))
+            with contextlib.redirect_stdout(io.StringIO()):
+                rig_replay.restore_character_fixtures(bare, prior)
+            self.assertFalse(os.path.exists(
+                os.path.join(bare, 'Characters', '0A.CHR')))
+
+    def test_cheats_ini(self):
+        text = ('[Program Options]\r\nResolution=800\r\n'
+                '[Game Options]\r\nCheats=0\r\nDifficulty=0\r\n'
+                '[Characters]\r\n')
+        # A run that does not opt in leaves the ini byte-identical.
+        self.assertEqual(rig_replay.cheats_ini(text, False), text)
+        self.assertEqual(rig_replay.cheats_ini(text, True),
+                         '[Program Options]\r\nResolution=800\r\n'
+                         '[Game Options]\r\nCheats=1\r\nDifficulty=0\r\n'
+                         '[Characters]\r\n')
+        # A copy without the key gains it at the top of the section.
+        bare = text.replace('Cheats=0\r\n', '')
+        self.assertEqual(rig_replay.cheats_ini(bare, True),
+                         '[Program Options]\r\nResolution=800\r\n'
+                         '[Game Options]\r\nCheats=1\r\nDifficulty=0\r\n'
+                         '[Characters]\r\n')
+        self.assertEqual(rig_replay.cheats_ini_value(text), '0')
+        self.assertEqual(rig_replay.cheats_ini_value(
+            text.replace('Cheats=0', 'Cheats=1')), '1')
+        self.assertIsNone(rig_replay.cheats_ini_value(bare))
+        for broken in ('Cheats=1\r\n', '[Program Options]\r\nCheats=1\r\n'):
+            with self.assertRaises(ValueError):
+                rig_replay.cheats_ini(broken, True)
+
+    def test_prepare_and_restore_cheats_ini_scoped_to_the_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = os.path.join(tmp, 'game')
+            os.makedirs(game)
+            ini = os.path.join(game, 'Icewind2.ini')
+            with open(ini, 'wb') as f:
+                f.write(b'[Game Options]\r\nCheats=0\r\n')
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(
+                    rig_replay.prepare_cheats_ini(game, True), '0')
+                with open(ini, 'rb') as f:
+                    self.assertEqual(f.read(),
+                                     b'[Game Options]\r\nCheats=1\r\n')
+                # The original writes its console history back at exit.
+                with open(ini, 'ab') as f:
+                    f.write(b'[Lua Edit]\r\nHistory=SETCURRENTXP(4000)\r\n')
+                rig_replay.restore_cheats_ini(game, '0')
+            self.assertIn('set Cheats=1', out.getvalue())
+            # Only the Cheats key went back; the write-back survived.
+            with open(ini, 'rb') as f:
+                self.assertEqual(f.read(), b'[Game Options]\r\nCheats=0\r\n'
+                                 b'[Lua Edit]\r\n'
+                                 b'History=SETCURRENTXP(4000)\r\n')
+            # An opt-in on a copy without the key removes it again on
+            # restore (the original then defaults the cheats to 0).
+            with open(ini, 'wb') as f:
+                f.write(b'[Game Options]\r\nSound=1\r\n')
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertIsNone(
+                    rig_replay.prepare_cheats_ini(game, True))
+                rig_replay.restore_cheats_ini(game, None)
+            with open(ini, 'rb') as f:
+                self.assertEqual(f.read(), b'[Game Options]\r\nSound=1\r\n')
+            # No opt-in writes nothing at all.
+            with open(ini, 'wb') as f:
+                f.write(b'[Game Options]\r\nCheats=0\r\n')
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertIsNone(
+                    rig_replay.prepare_cheats_ini(game, False))
+            self.assertNotIn('set Cheats', out.getvalue())
+            with open(ini, 'rb') as f:
+                self.assertEqual(f.read(), b'[Game Options]\r\nCheats=0\r\n')
+            # An ini without the section is refused, not guessed at, and is
+            # left as it was.
+            with open(ini, 'wb') as f:
+                f.write(b'[Program Options]\r\n')
+            with self.assertRaises(ValueError):
+                rig_replay.prepare_cheats_ini(game, True)
+            with open(ini, 'rb') as f:
+                self.assertEqual(f.read(), b'[Program Options]\r\n')
+            # A copy with no icewind2.ini is an error too, not a guess.
+            with self.assertRaises(RuntimeError):
+                rig_replay.prepare_cheats_ini(tmp, True)
+
 
 
 if __name__ == '__main__':

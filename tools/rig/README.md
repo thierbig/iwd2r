@@ -37,6 +37,30 @@ The recorder's dumps land in `<out>/results/replay/`.
 scenario with the same seed and dump interval, then compares every checkpoint
 and periodic dump in `<run>/original/` with ours in `<run>/ours/`.
 
+## Scenario header directives
+
+Both halves honour the scenario header directives `oracle.py` reads (the
+parser is `tools/realinput.py`), so a fixture-based scenario runs on the rig
+the same way it does through `oracle.py`:
+
+- `# fixtures: chr/X.CHR:0X.CHR[, ...]` stages each CHR into the game copy's
+  `Characters` folder before the launch and puts the folder back afterwards:
+  a file the copy already had under the alias gets its prior bytes back, and
+  an alias the copy did not have is removed, together with whatever the run
+  itself exported under that name. The path is relative to the `scenarios`
+  root; the name after the colon is the alias both engines see in chargen's
+  import list, so it has to sort ahead of the folder's real entries. `record`
+  stages into the `--game` copy, `compare` into the `--home` oracle copy.
+- `# cheats: 1` sets `[Game Options] Cheats=1` in the copy's `icewind2.ini`
+  for the run, then restores the prior value (only that key, so the run's own
+  INI write-back survives). `# cheats: 0` and no line at all leave the INI as
+  the run prepared it.
+
+A header naming a fixture that is not a file, junk after `# cheats:`, two
+fixtures staged under one name, or a copy whose INI has no `[Game Options]`
+section is an error before the run touches anything; the run half's staging
+is undone in a `finally`, a killed recording included.
+
 ## Prerequisites
 
 Windows host:

@@ -37,10 +37,12 @@ Three things a WSL-less rig has to do itself, and this module encodes:
   replay-driver.ps1 installs them into the sandbox's SysWOW64.
 
 The module keeps the file-format helpers pure (INI rewrite, recorder
-environment, driver config, .wsb text, staging plans) so they are testable on
-any host; only run_record/run_compare touch a machine.
+environment, driver config, .wsb text, staging plans, the scenario header
+directives' staging) so they are testable on any host; only
+run_record/run_compare touch a machine.
 
-Standard library only.
+Standard library only, plus the repository's tools/realinput.py (the scenario
+header parser oracle.py reads the same directives with).
 """
 
 import argparse
@@ -206,6 +208,201 @@ def staging_plan(source_dir, names):
     return pairs, missing
 
 
+# The scenario header directives oracle.py honours on a replay: "# fixtures:"
+# stages character files into the copy's Characters folder around the launch
+# and "# cheats: 1" sets the copy's [Game Options] Cheats for it. The staging
+# helpers below mirror oracle.prepare_character_fixtures,
+# prepare_cheats_ini/restore_cheats_ini and their header readers; they are
+# duplicated here because the record half runs on the Windows host without
+# importing oracle.py, and the compare half must stage exactly what the
+# recording's half did.
+
+
+def load_realinput():
+    """tools/realinput.py from this checkout: the scenario header parser
+    oracle.py reads the run directives with, imported the same way there
+    (python3 -I keeps the script's folder off sys.path)."""
+    tools = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import realinput
+    return realinput
+
+
+def scenario_fixtures(script):
+    """A scenario's "# fixtures:" character list (realinput
+    .load_header_fixtures): the run stages them into the game copy's
+    Characters folder around the launch, as oracle.record_original does.
+    Exits for a header that names no file, as oracle.scenario_fixtures
+    does."""
+    realinput = load_realinput()
+    try:
+        return realinput.load_header_fixtures(script)
+    except realinput.ScenarioError as e:
+        sys.exit('replay: %s' % e)
+
+
+def scenario_cheats(script):
+    """Whether a scenario's header opts the run into the original's cheats
+    (realinput.load_header_cheats): "# cheats: 1" writes [Game Options]
+    Cheats=1 into the copy's icewind2.ini for the run. Exits for a value that
+    is not 0 or 1, as oracle's header reading does."""
+    realinput = load_realinput()
+    try:
+        return realinput.load_header_cheats(script)
+    except realinput.ScenarioError as e:
+        sys.exit('replay: %s' % e)
+
+
+def ini_path(game):
+    """The copy's icewind2.ini path (the case-insensitive lookup
+    oracle._ini_path does), or RuntimeError when the copy has none."""
+    names = {name.lower(): name for name in os.listdir(game)}
+    if 'icewind2.ini' not in names:
+        raise RuntimeError('%s has no icewind2.ini' % game)
+    return os.path.join(game, names['icewind2.ini'])
+
+
+def _cheats_key(text, value):
+    """icewind2.ini's text with the [Game Options] Cheats key set to value
+    ('0'/'1') or removed (None). Raises ValueError when there is no
+    [Game Options] section, rather than guessing where the key belongs."""
+    m = re.search(r'^\[Game Options\][^\r\n]*(?:\r?\n)', text,
+                  re.MULTILINE)
+    if not m:
+        raise ValueError('icewind2.ini has no [Game Options] section')
+    end = text.find('\n[', m.end())
+    body = text[m.end():end] if end >= 0 else text[m.end():]
+    tail = text[end:] if end >= 0 else ''
+    if value is None:
+        body = re.sub(r'^Cheats=[^\r\n]*\r?\n?', '', body,
+                      flags=re.MULTILINE)
+    elif re.search(r'^Cheats=', body, re.MULTILINE):
+        body = re.sub(r'^(Cheats=)[^\r\n]*', r'\g<1>' + value, body,
+                      flags=re.MULTILINE)
+    else:
+        eol = '\r\n' if '\r\n' in text else '\n'
+        body = 'Cheats=%s%s%s' % (value, eol, body)
+    return text[:m.end()] + body + tail
+
+
+def cheats_ini(text, on):
+    """icewind2.ini's text with the original's cheats on
+    ([Game Options] Cheats=1) for a run that opted in; the text unchanged
+    otherwise, so a run that does not opt in leaves the ini
+    byte-identical."""
+    if not on:
+        return text
+    return _cheats_key(text, '1')
+
+
+def cheats_ini_value(text):
+    """The [Game Options] Cheats value ('0'/'1'/...), or None when the key
+    is absent (the original then defaults to 0)."""
+    m = re.search(r'^\[Game Options\][^\r\n]*(?:\r?\n)', text,
+                  re.MULTILINE)
+    if not m:
+        return None
+    end = text.find('\n[', m.end())
+    body = text[m.end():end] if end >= 0 else text[m.end():]
+    key = re.search(r'^Cheats=([^\r\n]*)', body, re.MULTILINE)
+    return key.group(1) if key else None
+
+
+def set_cheats_ini(path, on):
+    """cheats_ini applied to the icewind2.ini at path. Writes only when the
+    run opted in and the text changes. Raises ValueError when the ini has no
+    [Game Options] section (cheats_ini), before writing anything."""
+    if not on:
+        return
+    with open(path, 'rb') as f:
+        old = f.read()
+    text = old.decode('latin-1')
+    new = cheats_ini(text, True)
+    if new != text:
+        with open(path, 'wb') as f:
+            f.write(new.encode('latin-1'))
+        print('set Cheats=1 in %s' % path)
+
+
+def prepare_cheats_ini(game, on):
+    """Turn the copy's [Game Options] Cheats on for one opted-in run; returns
+    the prior Cheats value for restore_cheats_ini ('0'/'1'/..., None when the
+    key was absent), or None with nothing written when there is no opt-in --
+    the caller restores only for an opt-in run. Raises ValueError (and writes
+    nothing) when the ini has no [Game Options] section."""
+    if not on:
+        return None
+    path = ini_path(game)
+    with open(path, 'rb') as f:
+        text = f.read().decode('latin-1')
+    prior = cheats_ini_value(text)
+    set_cheats_ini(path, True)
+    return prior
+
+
+def restore_cheats_ini(game, prior):
+    """Put the copy's Cheats key back to prior (prepare_cheats_ini's return)
+    after an opted-in run: prior None removes the key (it was absent before
+    the run). Only that key changes, so the run's own ini write-back (its
+    console history) survives."""
+    path = ini_path(game)
+    with open(path, 'rb') as f:
+        old = f.read()
+    text = old.decode('latin-1')
+    new = _cheats_key(text, prior)
+    if new != text:
+        with open(path, 'wb') as f:
+            f.write(new.encode('latin-1'))
+        print('restored Cheats in %s' % path)
+
+
+def prepare_character_fixtures(game, fixtures):
+    """Copy a scenario's character fixtures (load_header_fixtures' [(source,
+    name)] list) into the copy's Characters folder for the run, so both
+    engines read them through their own roots; returns the [(name, prior
+    bytes or None)] list restore_character_fixtures wants. None means the
+    copy had no file of that name, so the restore removes the staged one --
+    and a file the run itself exported under that name with it."""
+    folder = os.path.join(game, 'Characters')
+    os.makedirs(folder, exist_ok=True)
+    prior = []
+    for source, name in fixtures:
+        path = os.path.join(folder, name)
+        old = None
+        if os.path.exists(path):
+            with open(path, 'rb') as f:
+                old = f.read()
+        shutil.copyfile(source, path)
+        print('staged %s as %s' % (source, path))
+        prior.append((name, old))
+    return prior
+
+
+def restore_character_fixtures(game, prior):
+    """Put the copy's Characters folder back after prepare_character_fixtures:
+    each staged name gets its prior bytes back, or is removed when the copy
+    had none (whatever the run left there)."""
+    folder = os.path.join(game, 'Characters')
+    for name, old in prior:
+        path = os.path.join(folder, name)
+        if old is None:
+            if os.path.exists(path):
+                os.remove(path)
+                print('removed %s' % path)
+            continue
+        if not os.path.exists(path):
+            with open(path, 'wb') as f:
+                f.write(old)
+            print('restored %s' % path)
+            continue
+        with open(path, 'rb') as f:
+            if f.read() != old:
+                with open(path, 'wb') as f:
+                    f.write(old)
+                print('restored %s' % path)
+
+
 def launch_task_command(wsb, user, task=SANDBOX_TASK):
     """The PowerShell that starts Windows Sandbox in the logged-on user's
     session: an interactive scheduled task, because SSH is session 0 and the
@@ -273,10 +470,7 @@ def copy_vanilla(vanilla, game, install_hint=None):
         if os.path.isdir(game):
             shutil.rmtree(game)
         shutil.copytree(vanilla, game)
-    names = {name.lower(): name for name in os.listdir(game)}
-    if 'icewind2.ini' not in names:
-        raise RuntimeError('%s has no icewind2.ini' % game)
-    path = os.path.join(game, names['icewind2.ini'])
+    path = ini_path(game)
     with open(path, 'rb') as f:
         text = f.read().decode('latin-1')
     if install_hint:
@@ -340,6 +534,12 @@ def run_record(args):
     script = os.path.abspath(script)
     if not os.path.isfile(script):
         sys.exit('replay: no scenario %s' % script)
+    # The scenario header directives oracle.py honours for a run: staging the
+    # CHRs and turning the cheats on happen around the launch below. Parsed
+    # before the run folder is touched, so a header that names no fixture
+    # fails before anything is removed.
+    fixtures = scenario_fixtures(script)
+    cheats = scenario_cheats(script)
     if args.deploy_runtime:
         deploy_runtime(build, args.syswow64)
     game = copy_vanilla(args.vanilla, args.game, args.install_hint)
@@ -377,24 +577,47 @@ def run_record(args):
         kill_sandbox()
         if not wait_sandbox_gone():
             sys.exit('replay: a Windows Sandbox is still running')
-    run_command([POWERSHELL, '-NoProfile', '-ExecutionPolicy', 'Bypass',
-                 '-Command',
-                 launch_task_command(wsb, args.user or current_user())])
-    print('recording %s in a fresh Windows Sandbox' % os.path.basename(script))
-    done = os.path.join(results, 'done.txt')
-    end = time.time() + args.timeout + BACKSTOP + BOOT_ALLOWANCE
-    while not os.path.isfile(done):
-        if time.time() > end:
-            kill_sandbox()
-            wait_sandbox_gone()
-            sys.exit('replay: the sandbox wrote no done.txt within %d s'
-                     % (args.timeout + BACKSTOP + BOOT_ALLOWANCE))
-        time.sleep(2)
-    end = time.time() + CLOSE_TIMEOUT
-    while time.time() < end:
-        time.sleep(1)
-    kill_sandbox()
-    wait_sandbox_gone()
+    # The scenario's fixtures and its cheats go into the copy for the launch
+    # and come out after it, whatever the launch did (a killed run
+    # included) -- the staging oracle.record_original does, moved after the
+    # sandbox cleanup so nothing writes the copy while an old sandbox still
+    # maps it.
+    prior_cheats = None
+    cheats_staged = False
+    prior_fixtures = []
+    try:
+        if cheats:
+            try:
+                prior_cheats = prepare_cheats_ini(game, True)
+            except ValueError as e:
+                sys.exit('replay: %s: %s' % (ini_path(game), e))
+            cheats_staged = True
+        if fixtures:
+            prior_fixtures = prepare_character_fixtures(game, fixtures)
+        run_command([POWERSHELL, '-NoProfile', '-ExecutionPolicy', 'Bypass',
+                     '-Command',
+                     launch_task_command(wsb, args.user or current_user())])
+        print('recording %s in a fresh Windows Sandbox'
+              % os.path.basename(script))
+        done = os.path.join(results, 'done.txt')
+        end = time.time() + args.timeout + BACKSTOP + BOOT_ALLOWANCE
+        while not os.path.isfile(done):
+            if time.time() > end:
+                kill_sandbox()
+                wait_sandbox_gone()
+                sys.exit('replay: the sandbox wrote no done.txt within %d s'
+                         % (args.timeout + BACKSTOP + BOOT_ALLOWANCE))
+            time.sleep(2)
+        end = time.time() + CLOSE_TIMEOUT
+        while time.time() < end:
+            time.sleep(1)
+        kill_sandbox()
+        wait_sandbox_gone()
+    finally:
+        if cheats_staged:
+            restore_cheats_ini(game, prior_cheats)
+        if prior_fixtures:
+            restore_character_fixtures(game, prior_fixtures)
 
     def read(name):
         path = os.path.join(results, name)
@@ -463,6 +686,12 @@ def run_compare(args):
     screens = oracle.load_screens()
     known = oracle.load_known()
     timeout = oracle.replay_timeout(args.timeout, script)
+    # The header directives the original's recording honoured must hold for
+    # our half too, or the two runs read different characters/cheats. Parsed
+    # even when the run is skipped in favour of an existing ours/: a header
+    # this half cannot stage is an error before it compares anything.
+    fixtures = scenario_fixtures(script)
+    cheats = scenario_cheats(script)
     exe = args.exe or os.path.join(root, 'build', 'linux-gcc', 'iwd2r')
     if not os.path.isfile(exe):
         sys.exit('replay: no Linux engine at %s' % exe)
@@ -472,8 +701,25 @@ def run_compare(args):
           % (os.path.basename(script), args.seed, len(names), timeout))
     ours = os.path.join(run_dir, 'ours')
     if not os.path.isdir(ours):
-        oracle.run_ours(exe, game, script, actions, args.seed, timeout,
-                        oracle.REPLAY_DUMP_EVERY, run_dir, 'ours')
+        prior_cheats = None
+        cheats_staged = False
+        prior_fixtures = []
+        try:
+            if cheats:
+                try:
+                    prior_cheats = prepare_cheats_ini(game, True)
+                except ValueError as e:
+                    sys.exit('replay: %s: %s' % (ini_path(game), e))
+                cheats_staged = True
+            if fixtures:
+                prior_fixtures = prepare_character_fixtures(game, fixtures)
+            oracle.run_ours(exe, game, script, actions, args.seed, timeout,
+                            oracle.REPLAY_DUMP_EVERY, run_dir, 'ours')
+        finally:
+            if cheats_staged:
+                restore_cheats_ini(game, prior_cheats)
+            if prior_fixtures:
+                restore_character_fixtures(game, prior_fixtures)
     counts = {}
     lines, failures, _ = oracle.compare_checkpoints(
         original, ours, names, screens, known, counts)
