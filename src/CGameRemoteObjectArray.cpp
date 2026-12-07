@@ -97,31 +97,17 @@ BOOL CGameRemoteObjectArray::Add(PLAYER_ID remotePlayerID, LONG remoteObjectID, 
         m_nArraySize = nNewArraySize;
     }
 
-    // NOTE: Uninline. The original's duplicate check (0x59AFB5..0x59B029)
-    // is NOT a Find(remotePlayerID, remoteObjectID, ...) call: it buckets by
-    // remotePlayerID (0x59AFBB-0x59AFBE) but compares CROSSWISE —
-    // entry->remotePlayerID against remoteObjectID and entry->remoteObjectID
-    // against remotePlayerID (0x59AFD5/0x59AFD9). No Find() argument order
-    // reproduces both the bucket and the compare sides, so the walk is
-    // inlined here; Find() keeps its straight compare for its other callers.
-    SHORT nDupIndex = (remotePlayerID >> 16) & SHORT_MAX;
-
-    CGameRemoteObjectListEntry* pDup = NULL;
-    if (nDupIndex < m_nArraySize) {
-        pDup = m_pArray[nDupIndex];
-        while (pDup != NULL) {
-            if (pDup->remotePlayerID == remoteObjectID
-                && pDup->remoteObjectID == remotePlayerID) {
-                break;
-            }
-            pDup = pDup->pNext;
-        }
-    }
-
-    if (pDup != NULL) {
+    // NOTE: Uninline. The original's inlined duplicate check
+    // (0x59AFB5..0x59B029) buckets by remotePlayerID (0x59AFBB-0x59AFBE) and
+    // compares CROSSWISE: entry->remotePlayerID against remoteObjectID and
+    // entry->remoteObjectID against remotePlayerID (0x59AFD5/0x59AFD9).
+    // Find() buckets by its second argument and compares straight, so
+    // Find(remoteObjectID, remotePlayerID, ...) is exactly that walk.
+    LONG tempObjectID;
+    if (Find(remoteObjectID, remotePlayerID, tempObjectID)) {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
         // __LINE__: 1313
-        UTIL_ASSERT(localObjectID == pDup->localObjectID);
+        UTIL_ASSERT(localObjectID == tempObjectID);
 
         return FALSE;
     }
