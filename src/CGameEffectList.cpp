@@ -72,8 +72,16 @@ void CGameEffectList::RemoveAllOfType(CGameSprite* pSprite, WORD effectID, POSIT
                 bLeaveNext = TRUE;
             }
 
+            // NOTE: The second filter compares the argument against the
+            // effect's m_dwFlags (the dword at runtime +0x1C, compare at
+            // 0x4C0941), not its amount: CGameEffectBase has no vtable, so
+            // the member headers sit one pointer below the runtime offsets
+            // and +0x1C is m_dwFlags, while m_effectAmount is at +0x18. The
+            // callers pass a portrait icon/flag number here (0x4C4260 and
+            // 0x4C42A0 pass 13/14 for the icon), which the effect stores in
+            // m_dwFlags.
             if (effectID == pEffect->m_effectID
-                && (effectAmount == -1 || effectAmount == pEffect->m_effectAmount)) {
+                && (effectAmount == -1 || static_cast<DWORD>(effectAmount) == pEffect->m_dwFlags)) {
                 // NOTE: When the node to leave was skipped just above, the
                 // original removes that node instead of this one (ECX still
                 // holds it, 0x4C0946) and deletes this effect while its node

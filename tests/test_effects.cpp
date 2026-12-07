@@ -556,16 +556,18 @@ TEST_CASE("RemoveAllOfType removes the matching effects but the one to leave", "
     CGameSprite* pSprite = MakeSprite();
     CGameEffectList list;
 
-    CGameEffect* pFirst = Make(CGAMEEFFECT_LUCK, 0, 1, 0);
-    CGameEffect* pKeep = Make(CGAMEEFFECT_LUCK, 0, 2, 0);
-    CGameEffect* pOther = Make(CGAMEEFFECT_CHR, 0, 1, 0);
-    CGameEffect* pLast = Make(CGAMEEFFECT_LUCK, 0, 2, 0);
+    // The fourth argument filters m_dwFlags (0x4C0941), not m_effectAmount:
+    // the effects' amounts deliberately differ from their flags.
+    CGameEffect* pFirst = Make(CGAMEEFFECT_LUCK, 1, 3, 0);
+    CGameEffect* pKeep = Make(CGAMEEFFECT_LUCK, 2, 4, 0);
+    CGameEffect* pOther = Make(CGAMEEFFECT_CHR, 1, 5, 0);
+    CGameEffect* pLast = Make(CGAMEEFFECT_LUCK, 2, 6, 0);
     list.AddTail(pFirst);
     POSITION posKeep = list.AddTail(pKeep);
     list.AddTail(pOther);
     list.AddTail(pLast);
 
-    SECTION("any amount")
+    SECTION("any flag value")
     {
         list.RemoveAllOfType(pSprite, CGAMEEFFECT_LUCK, posKeep, -1);
         REQUIRE(list.GetCount() == 2);
@@ -579,7 +581,7 @@ TEST_CASE("RemoveAllOfType removes the matching effects but the one to leave", "
         CHECK(list.m_posNext == posNext);
     }
 
-    SECTION("a given amount")
+    SECTION("a given flag value")
     {
         list.RemoveAllOfType(pSprite, CGAMEEFFECT_LUCK, posKeep, 2);
         REQUIRE(list.GetCount() == 3);
@@ -589,6 +591,16 @@ TEST_CASE("RemoveAllOfType removes the matching effects but the one to leave", "
         POSITION posNext = posKeep;
         list.GetNext(posNext);
         CHECK(list.m_posNext == posNext);
+    }
+
+    SECTION("the amount does not filter")
+    {
+        // No effect has flags 3, though pFirst's amount is 3: the exe's
+        // filter is m_dwFlags, so nothing is removed.
+        list.RemoveAllOfType(pSprite, CGAMEEFFECT_LUCK, posKeep, 3);
+        REQUIRE(list.GetCount() == 4);
+        CHECK(list.GetHead() == pFirst);
+        CHECK(list.GetTail() == pLast);
     }
 
     SECTION("no node to leave")
