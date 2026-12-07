@@ -1,8 +1,8 @@
 ---
 address: 0x4CEBE0
 name: CGameTrigger::IsOver
-exemption: "needs an area with its triggers and a party; pinned by tests/test_creature_render.cpp "trigger: a travel region is picked inside its bounds""
-kind: read-only
+kind: trace
+trace_source: emu c4cebe0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:70c4db4e202f61f817f292ec5bbf00312fbceedc9a2cbb126577bc9116a1bd3c at:dcf2e7c64c0b sets=13 equal=13
 ghidra_version: 12.1.4
 ---
 
@@ -77,3 +77,21 @@ matches the original at all 35 checkpoints, and the cursor in the
 IsOverActivate (0x4CECB0) has the same inversion. It is not changed here:
 it decides when a creature sets a trap or travel region off, which is
 simulation, not the pointer.
+
+## Emulation
+
+- `basic`: EQUAL(layout)
+- `unpickable`: EQUAL(layout)
+- `flags-low`: EQUAL(layout)
+- `non-trap`: EQUAL(layout)
+- `not-activated`: EQUAL(layout)
+- `not-detected`: EQUAL(layout)
+- `state`: EQUAL(layout)
+- `icon`: EQUAL(layout)
+- `rect-out`: EQUAL(layout)
+- `rect-edge`: EQUAL(layout)
+- `no-leader`: EQUAL(layout)
+- `poly-in`: EQUAL(layout)
+- `poly-out`: EQUAL(layout)
+
+Case module: tools/emu/cases/c4cebe0.py
