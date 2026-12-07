@@ -88,6 +88,12 @@ CASE = {
     # receiver untouched by both bodies (exe even runs as cdecl); the
     # member drift writes are blk-region, so no field_map -- EQUAL(state)
     'this_class': None,
+    # contract keys; runtime-inert with this_class None (run.py only
+    # dereferences members/field_mapped under a real class, and build()
+    # allocates the receiver block itself at 0x10)
+    'this_size': 0x10,
+    'members': (),
+    'field_mapped': False,
     'extra': {'find_orig': 0x59B300,
               'find_ours': ('map', '?Find@CGameRemoteObjectArray@@QAEHIHAAH@Z'),
               'apr_orig': 0x5AE020,
