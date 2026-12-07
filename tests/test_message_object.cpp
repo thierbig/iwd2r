@@ -186,8 +186,13 @@ TEST_CASE("remote object array: Add stores an entry in an empty bucket", "[msg][
     CHECK(nLocal == nObject);
     CHECK(pRemote->Find(3, 4, nLocal) == TRUE);
 
-    // A duplicate pair is refused.
-    CHECK(pRemote->Add(3, 4, nObject, FALSE) == FALSE);
+    // The original's duplicate check buckets by remotePlayerID but compares
+    // CROSSWISE (0x59AFB5 walk; 0x59AFD5/0x59AFD9 compare entry.rpid with
+    // the new roid and entry.roid with the new rpid), so a swapped-arg Add
+    // is refused while an exact re-add slips through and appends a second
+    // node (prepend at 0x59B07D).
+    CHECK(pRemote->Add(4, 3, nObject, FALSE) == FALSE);
+    CHECK(pRemote->Add(3, 4, nObject, FALSE) == TRUE);
 }
 
 TEST_CASE("remote object array: UnmarshalControlChanges starts after the spec header", "[msg][network]")
