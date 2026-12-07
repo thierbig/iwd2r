@@ -220,14 +220,19 @@ class Machine:
 
     def preseed_heap(self, size, content, refcount):
         """One deterministic pre-run allocation; returns the data pointer."""
+        assert len(content) <= size, 'preseed content larger than reservation'
         addr = self._bump(size)
         buf = bytes([refcount & 0xFF]) + content
-        self.uc.mem_write(addr, buf.ljust(size, b'\0'))
+        # Reserve/write size+1: the leading refcount byte lives INSIDE the
+        # block, but must not eat the last content byte when len == size
+        # (fix 86e23c0: that byte used to spill onto the next preseed's
+        # refcount slot and be zeroed by it, corrupting vtable pointers).
+        self.uc.mem_write(addr, buf.ljust(size + 1, b'\0'))
         return addr + 1
 
     def _bump(self, size):
         addr = (self.bump + 7) & ~7
-        self.bump = addr + size
+        self.bump = addr + size + 1      # +1: the refcount byte's own slot
         assert self.bump < HEAP_LO + HEAP_SZ, 'scratch heap exhausted'
         return addr
 

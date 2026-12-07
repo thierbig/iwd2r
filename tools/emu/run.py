@@ -256,7 +256,7 @@ def main(argv=None):
                 raise CaseError('CASE["returns"] missing or invalid: declare '
                                 "'void'|'u8'|'u16'|'u32'|'ptr' (fix 1)")
             ctx = {'sent': machine.SENT, 'off': None, 'field_map': None,
-                   'vptr_keep': None}
+                   'vptr_keep': None, 'pdb': str(pdb_path)}
             if case['this_class']:
                 off_o, off_u, fmap, eo_full, eu_full = class_layout(
                     case['this_class'], case['field_mapped'],

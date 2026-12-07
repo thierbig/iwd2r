@@ -635,6 +635,27 @@ class UnicornGatedTests(unittest.TestCase):
         m._apply_stub(m.stubs[machine.STUB_PAGE + 0x10])
         self.assertEqual(m.terminated, ('Assert', ['0x00000000']))
 
+    def test_preseed_heap_full_size_blob_survives_next_preseed(self):
+        """A preseed_heap blob with len(content) == size keeps its LAST
+        content byte once the next blob is preseeded: the refcount byte
+        lives inside the reservation and the write pads to size+1, so the
+        neighbour's refcount slot can never land on this block's final
+        byte (previously _bump reserved exactly `size`, the size+1 write
+        spilled the last byte onto the next 8-aligned block, and that
+        block's refcount zeroed it -- c45c030's [objvt+0x1c] GetPos
+        pointer lost its high byte exactly this way)."""
+        import machine
+        if not self.ORIG.exists():
+            self.skipTest('original exe not present')
+        m = machine.Machine('orig', machine.PeImage(self.ORIG), machine.STUB_PAGE,
+                            'cdecl', machine.BLK_LO, 0x40, [])
+        p1 = m.preseed_heap(8, b'\x11' * 8, 0)
+        self.assertEqual(bytes(m.uc.mem_read(p1 + 7, 1)), b'\x11')
+        p2 = m.preseed_heap(8, b'\x22' * 8, 0)
+        self.assertEqual(bytes(m.uc.mem_read(p1 + 7, 1)), b'\x11')
+        self.assertEqual(bytes(m.uc.mem_read(p2 - 1, 1)), b'\x00')
+        self.assertEqual(bytes(m.uc.mem_read(p2, 8)), b'\x22' * 8)
+
     # ---- negative controls (task-73 fix 4) -----------------------------
     # Each control copies the i077 build's iwd2r.exe/iwd2r.map into a temp
     # dir (pdb symlinked), flips ONE byte inside a map-resolved function
