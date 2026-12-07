@@ -5182,16 +5182,17 @@ TEST_CASE("visual projectiles: the type-312 Fire throws four bolts in a cross", 
     // The four spread points, in the exe's construction order, are the
     // target (dx, dy), the two perpendiculars (-dy, dx) and (dy, -dx), then
     // the point straight behind the caster (-dx, -dy). Each child's own
-    // Fire (0x580B30) then pushes its point m_beamRange (300) further
-    // along the source->point heading; at distance 50 that is
-    // 1 + 300 / 50 = 7 times the offset, so the observed launch points are
+    // Fire (0x580B30) then places its end m_beamRange (300) from the SOURCE
+    // along the source->point heading (the exe passes the caster's GetPos
+    // copy as sub_5847B0's base, 0x580B9D/0x580BA7); at distance 50 that is
+    // 300 / 50 = 6 times the offset, so the observed launch points are
     // spelled out below as exact source-relative literals rather than
     // derived from the code under test.
     const CPoint launched[4] = {
-        CPoint(sourcePos.x + 7 * 30, sourcePos.y + 7 * 40),
-        CPoint(sourcePos.x + 7 * -40, sourcePos.y + 7 * 30),
-        CPoint(sourcePos.x + 7 * 40, sourcePos.y + 7 * -30),
-        CPoint(sourcePos.x + 7 * -30, sourcePos.y + 7 * -40),
+        CPoint(sourcePos.x + 6 * 30, sourcePos.y + 6 * 40),
+        CPoint(sourcePos.x + 6 * -40, sourcePos.y + 6 * 30),
+        CPoint(sourcePos.x + 6 * 40, sourcePos.y + 6 * -30),
+        CPoint(sourcePos.x + 6 * -30, sourcePos.y + 6 * -40),
     };
     std::vector<LONG> ids;
     for (int i = 0; i < 4; i++) {
