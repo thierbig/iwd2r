@@ -28,6 +28,8 @@ sys.path.insert(1, str(ROOT / 'tools'))
 
 import layout                                               # noqa: E402
 import sweep                                                # noqa: E402
+import struct                                               # noqa: E402
+import g2                                                   # noqa: E402
 import winhome                                              # noqa: E402
 
 
@@ -973,6 +975,112 @@ class SweepTests(unittest.TestCase):
             'Traceback (most recent call last):\n  ...\nModuleNotFoundError')
         self.assertEqual(verdicts, {})
         self.assertIsNone(summary)
+
+
+class FakeUc:
+    """records mem_write calls; plant_g2 needs only this much of Unicorn."""
+
+    def __init__(self):
+        self.writes = {}
+
+    def mem_write(self, addr, data):
+        self.writes[addr] = bytes(data)
+
+
+class G2SeamTests(unittest.TestCase):
+    """tools/emu/g2.py: aux arena bump + dual-side G2 seam planting.
+
+    Pure fixture logic (no Unicorn): a FakeUc records the plants, and the
+    ours side passes an explicit offs dict so no PDB is needed."""
+
+    def setUp(self):
+        g2.AUX_PTR[0] = g2.AUX_LO
+
+    def test_aux_alloc_alignment_and_exhaustion(self):
+        a = g2.aux_alloc(1)                    # rounds up to 16
+        self.assertEqual(a, g2.AUX_LO)
+        self.assertEqual(g2.AUX_PTR[0], g2.AUX_LO + 0x10)
+        b = g2.aux_alloc(0x11)                 # rounds up to 0x20
+        self.assertEqual(b, g2.AUX_LO + 0x10)
+        self.assertEqual(g2.AUX_PTR[0], g2.AUX_LO + 0x30)
+        g2.AUX_PTR[0] = g2.AUX_LO + g2.AUX_SZ - 8
+        with self.assertRaises(AssertionError):
+            g2.aux_alloc(0x10)
+
+    def test_orig_side_plants_exe_literals(self):
+        uc = FakeUc()
+        game, chitin = 0x1400000, 0x1410000
+        addrs = {'chitin_orig': 0x8CF6DC}
+        pad, arrobj = g2.plant_g2(mock.Mock(uc=uc), 'orig', addrs,
+                                  game, chitin, {'tstop': 7, 'tcast': 0x1234})
+        self.assertEqual(pad, 0)
+        self.assertEqual(arrobj, game + g2.EXE_ARRAY_OFF)
+        self.assertEqual(uc.writes[addrs['chitin_orig']],
+                         struct.pack('<I', chitin))
+        self.assertEqual(uc.writes[chitin + g2.EXE_G_GAME_MEMBER],
+                         struct.pack('<I', game))
+        self.assertEqual(uc.writes[game + g2.EXE_TIMESTOP],
+                         struct.pack('<i', 7))
+        self.assertEqual(uc.writes[game + g2.EXE_TIMESTOP_CASTER],
+                         struct.pack('<I', 0x1234))
+        # self-referential array object: load or lea agree
+        self.assertEqual(uc.writes[arrobj], struct.pack('<I', arrobj))
+
+    def test_ours_side_plants_padded_game_and_live_offsets(self):
+        uc = FakeUc()
+        game, chitin = 0x1400000, 0x1410000
+        addrs = {'chitin_ours': 0xEC9154}
+        offs = {'ch': 0x1C54, 'arr': 0x36DC, 'ts': 0x4AF0, 'tsc': 0x4AF4}
+        pad, arrobj = g2.plant_g2(mock.Mock(uc=uc), 'ours', addrs,
+                                  game, chitin, {'tstop': -1, 'tcast': 3},
+                                  offs=offs)
+        # game_pad makes ours' native `lea [reg+arr]` land at exe's 0x372C
+        self.assertEqual(pad, g2.EXE_ARRAY_OFF - offs['arr'])
+        self.assertEqual(pad, 0x50)
+        self.assertEqual(arrobj, game + g2.EXE_ARRAY_OFF)
+        self.assertEqual(uc.writes[addrs['chitin_ours']],
+                         struct.pack('<I', chitin))
+        self.assertEqual(uc.writes[chitin + offs['ch']],
+                         struct.pack('<I', game + pad))
+        self.assertEqual(uc.writes[game + pad + offs['ts']],
+                         struct.pack('<i', -1))
+        self.assertEqual(uc.writes[game + pad + offs['tsc']],
+                         struct.pack('<I', 3))
+        self.assertEqual(uc.writes[arrobj], struct.pack('<I', arrobj))
+
+    def test_ours_side_requires_offs_and_bounds_checks(self):
+        uc = FakeUc()
+        with self.assertRaises(AssertionError):
+            g2.plant_g2(mock.Mock(uc=uc), 'ours', {'chitin_ours': 1},
+                        0x1400000, 0x1410000, {'tstop': 0, 'tcast': 0})
+        bad_ch = {'ch': g2.CHITIN_SZ, 'arr': 0x36DC,
+                  'ts': 0x10, 'tsc': 0x14}
+        with self.assertRaises(AssertionError):
+            g2.plant_g2(mock.Mock(uc=uc), 'ours', {'chitin_ours': 1},
+                        0x1400000, 0x1410000, {'tstop': 0, 'tcast': 0},
+                        offs=bad_ch)
+        bad_ts = {'ch': 0x1C50, 'arr': 0x36DC,
+                  'ts': 0x4B10, 'tsc': 0x14}    # pad 0x50 + 0x4B10 + 4 > GAME_SZ
+        with self.assertRaises(AssertionError):
+            g2.plant_g2(mock.Mock(uc=uc), 'ours', {'chitin_ours': 1},
+                        0x1400000, 0x1410000, {'tstop': 0, 'tcast': 0},
+                        offs=bad_ts)
+
+    def test_ours_g2_offsets_reads_layout_live(self):
+        """offsets come from layout.our_offsets on the build PDB, never
+        hard-coded (the layout-move rot)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            def fake_offsets(pdb, cls):
+                self.assertEqual(Path(pdb).suffix, '.pdb')
+                return {'CBaldurChitin': {'m_pObjectGame': (0x1C54, 4)},
+                        'CInfGame': {'m_cObjectArray': (0x36DC, 4),
+                                     'm_nTimeStop': (0x4AF0, 4),
+                                     'm_nTimeStopCaster': (0x4AF4, 4)}}[cls]
+            with mock.patch.object(layout, 'our_offsets',
+                                   mock.Mock(side_effect=fake_offsets)):
+                offs = g2.ours_g2_offsets(Path(tmp) / 'fake.pdb')
+        self.assertEqual(offs, {'ch': 0x1C54, 'arr': 0x36DC,
+                                'ts': 0x4AF0, 'tsc': 0x4AF4})
 
 
 if __name__ == '__main__':
