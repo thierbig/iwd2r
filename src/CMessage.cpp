@@ -4909,8 +4909,15 @@ BOOLEAN CBaldurMessage::SendCharacterPartyOrderStatus()
 
     SHORT nOverflowCount = static_cast<SHORT>(pGame->m_characterOverflow.GetSize());
     LONG* pOverflowIds = NULL;
+    PLAYER_ID* pOverflowPlayers = NULL;
+    LONG* pOverflowObjects = NULL;
     if (nOverflowCount != 0) {
+        // 0x4326c8-0x4326f0: the exe operator-new's all three arrays up front,
+        // ids (new#1), overflow objects (new#2), overflow players (new#3),
+        // before the character-share walk; keep ours in the same order.
         pOverflowIds = new LONG[nOverflowCount];
+        pOverflowObjects = new LONG[nOverflowCount];
+        pOverflowPlayers = new PLAYER_ID[nOverflowCount];
         for (SHORT nIndex = 0; nIndex < nOverflowCount; nIndex++) {
             pOverflowIds[nIndex] = static_cast<LONG>(reinterpret_cast<INT_PTR>(pGame->m_characterOverflow.GetAt(nIndex)));
         }
@@ -4942,11 +4949,7 @@ BOOLEAN CBaldurMessage::SendCharacterPartyOrderStatus()
         }
     }
 
-    PLAYER_ID* pOverflowPlayers = NULL;
-    LONG* pOverflowObjects = NULL;
     if (nOverflowCount != 0) {
-        pOverflowPlayers = new PLAYER_ID[nOverflowCount];
-        pOverflowObjects = new LONG[nOverflowCount];
         for (SHORT nIndex = 0; nIndex < nOverflowCount; nIndex++) {
             CGameObject* pObject;
 
