@@ -263,6 +263,143 @@ class CacheTests(unittest.TestCase):
                                  layout.CACHE_VERSION)
 
 
+class DataSymbolTests(unittest.TestCase):
+    """file-scope statics: the S_LDATA32 dump parse (DECIMAL addr!), TU-local
+    keying, cache roundtrip, and our_data_symbols' loud ambiguity."""
+
+    # llvm-pdbutil-18 `dump -symbols` shape: `Mod N | \`obj path\`:` headers,
+    # S_LDATA32 records with an `addr =` continuation line (real storage) or
+    # without one (register/local -- skipped).  addr is section:offset,
+    # both DECIMAL.
+    DUMP_TEXT = (
+        "Mod 1 | `C:\\build\\CSwitchCDStatus.obj`:\n"
+        "    12 | S_LDATA32 [size = 20] `s_nPanelX`\n"
+        "             addr = 0003:5544\n"
+        "Mod 2 | `C:\\build\\nameMangler.obj`:\n"
+        "    13 | S_LDATA32 [size = 4] `s_count`\n"
+        "             addr = 0003:100\n"
+        "Mod 3 | `C:\\build\\other.obj`:\n"
+        "    14 | S_LDATA32 [size = 4] `s_count`\n"
+        "             addr = 0004:200\n"
+        "    15 | S_LDATA32 [size = 4] `s_reg`\n"
+        "             kind: register, flags: none\n"
+    )
+
+    def _load(self, tmp):
+        """load_pdb_data_symbols with the dump stubbed; returns (syms, ran)."""
+        with mock.patch.dict('os.environ', {'XDG_CACHE_HOME': tmp}):
+            pdb = Path(tmp) / 'fake.pdb'
+            pdb.write_bytes(b'x')
+            done = subprocess.CompletedProcess([], 0, stdout=self.DUMP_TEXT)
+            with mock.patch.object(layout.subprocess, 'run',
+                                   mock.Mock(return_value=done)) as ran:
+                syms = layout.load_pdb_data_symbols(pdb)
+                layout.load_pdb_data_symbols(pdb)   # second: served from cache
+            return syms, ran
+
+    def test_parse_decimal_addr_tu_local_keying(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            syms, ran = self._load(tmp)
+            self.assertEqual(ran.call_count, 1)     # cache hit on the second
+            # DECIMAL, not hex: 0003:5544 is 5544, never 0x5544 -- the
+            # s_nPanelX VA 0xEA55A8 was verified against compiled code.
+            self.assertEqual(
+                syms,
+                {('CSwitchCDStatus', 's_nPanelX'): (3, 5544),
+                 ('nameMangler', 's_count'): (3, 100),
+                 ('other', 's_count'): (4, 200)})
+            # key check: TU-local names collide under one key only when the
+            # SAME TU's linker-folded duplicate records collapse.
+            self.assertNotIn('s_reg', {n for _m, n in syms})
+
+    def test_identical_duplicate_storage_collapses(self):
+        """The same TU listed twice with the same storage (a linker-folded
+        section keeps both records) collapses to one entry under its
+        (stem, name) key; a DIFFERENT TU's same-named static is a separate
+        TU-local record and must NOT collapse."""
+        import tempfile
+        dup = ("Mod 1 | `C:\\a\\twin.obj`:\n"
+               "     1 | S_LDATA32 [size = 4] `s_two`\n"
+               "             addr = 0003:40\n"
+               "     2 | S_LDATA32 [size = 4] `s_two`\n"
+               "             addr = 0003:40\n"
+               "Mod 2 | `C:\\a\\twin2.obj`:\n"
+               "     3 | S_LDATA32 [size = 4] `s_two`\n"
+               "             addr = 0003:40\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.dict('os.environ', {'XDG_CACHE_HOME': tmp}):
+                pdb = Path(tmp) / 'fake.pdb'
+                pdb.write_bytes(b'x')
+                done = subprocess.CompletedProcess([], 0, stdout=dup)
+                with mock.patch.object(layout.subprocess, 'run',
+                                       mock.Mock(return_value=done)):
+                    syms = layout.load_pdb_data_symbols(pdb)
+            self.assertEqual(sorted(syms), [('twin', 's_two'),
+                                            ('twin2', 's_two')])
+
+    # Section numbering is 1-based over the section table; the real build's
+    # .data sits at index 3, rva 0xEA4000 (s_nPanelX = 0x400000 + 0xEA4000
+    # + 0x15A8, verified against the compiled Init).
+    FAKE_PE_SECTIONS = [('.text', 0x1000), ('.rdata', 0x8C7000),
+                        ('.data', 0xEA4000), ('.idata', 0xF10000)]
+
+    def _our(self, tmp, names, module=None):
+        class FakePe:
+            image_base = 0x400000
+            sections = DataSymbolTests.FAKE_PE_SECTIONS
+        with mock.patch.dict('os.environ', {'XDG_CACHE_HOME': tmp}):
+            with mock.patch.object(layout, 'load_pdb_data_symbols',
+                                   mock.Mock(return_value={
+                                       ('CSwitchCDStatus', 's_nPanelX'):
+                                           (3, 5544),
+                                       ('nameMangler', 's_count'): (3, 100),
+                                       ('other', 's_count'): (4, 200)})):
+                return layout.our_data_symbols(Path(tmp) / 'fake.pdb',
+                                               FakePe(), names, module=module)
+
+    def test_our_data_symbols_resolves_va(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            va = self._our(tmp, 's_nPanelX')
+            # image_base 0x400000 + .data rva 0xEA4000 + offset 5544.
+            self.assertEqual(va, 0x400000 + 0xEA4000 + 5544)
+            both = self._our(tmp, ['s_nPanelX'])
+            self.assertEqual(both, {'s_nPanelX': va})
+
+    def test_our_data_symbols_module_tiebreak(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self._our(tmp, 's_count', module='nameMangler'),
+                             0x400000 + 0xEA4000 + 100)
+            self.assertEqual(self._our(tmp, 's_count', module='other'),
+                             0x400000 + 0xF10000 + 200)
+
+    def test_our_data_symbols_ambiguous_bare_name_raises(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(KeyError) as cm:
+                self._our(tmp, 's_count')
+            self.assertIn('pass module=', str(cm.exception))
+            with self.assertRaises(KeyError) as cm2:
+                self._our(tmp, 's_count', module='nowhere')
+            self.assertIn('no S_LDATA32 storage record', str(cm2.exception))
+
+    def test_our_data_symbols_section_out_of_range(self):
+        import tempfile
+        bad = {('x', 's_bad'): (9, 0)}
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.dict('os.environ', {'XDG_CACHE_HOME': tmp}):
+                with mock.patch.object(layout, 'load_pdb_data_symbols',
+                                       mock.Mock(return_value=bad)):
+                    with self.assertRaises(KeyError) as cm:
+                        layout.our_data_symbols(Path(tmp) / 'fake.pdb',
+                                                mock.Mock(sections=[],
+                                                          image_base=0),
+                                                's_bad')
+            self.assertIn('out of range', str(cm.exception))
+
+
 class CaseContractTests(unittest.TestCase):
     """every tools/emu/cases/c*.py honors the runner's module contract.
     Needs no Unicorn: case modules import machine only inside build()."""

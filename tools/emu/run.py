@@ -196,7 +196,7 @@ def main(argv=None):
     try:
         import machine
         import truth
-        import layout                                    # noqa: F401 (sanity)
+        import layout
     except ImportError as e:
         print(f'emu: {e}\nUnicorn lives only in the emulation venv; set it up with:\n  {VENV_SETUP}',
               file=sys.stderr)
@@ -229,6 +229,29 @@ def main(argv=None):
                      for k, v in case['extra'].items()}
             addrs['orig'] = case['exe']
             addrs['ours'] = resolve(case['ours'], machine, truth, publics, pe_u)
+            # image-globals lane (CASE['image']): [{name, orig, ours, size}].
+            # orig may be an int (vanilla VA, fixed by the exe) or a normal
+            # spec; ours may be ('sym', static_name) -- resolved live through
+            # the build PDB's S_LDATA32 records (file-scope statics are in no
+            # map) -- or a normal spec.  An ours-side int literal is banned
+            # like every other ours-side address (fix 2).
+            img_watch = []
+            for w in case.get('image') or ():
+                vo = (w['orig'] if isinstance(w['orig'], int)
+                      else resolve(w['orig'], machine, truth, publics, pe_u))
+                spec_u = w['ours']
+                if isinstance(spec_u, int):
+                    raise CaseError(f'image[{w.get("name", "?")}]: ours-side '
+                                    'address must be ("sym"|"map"|"import", '
+                                    'name), not a literal (fix 2)')
+                if isinstance(spec_u, tuple) and len(spec_u) in (2, 3) \
+                        and spec_u[0] == 'sym':
+                    vu = layout.our_data_symbols(pdb_path, pe_u, spec_u[1],
+                                                 *(spec_u[2:]))
+                else:
+                    vu = resolve(spec_u, machine, truth, publics, pe_u)
+                img_watch.append({'name': w.get('name', '?'), 'orig': vo,
+                                  'ours': vu, 'size': w['size']})
             if case.get('returns') not in ('void', 'u8', 'u16', 'u32', 'ptr'):
                 raise CaseError('CASE["returns"] missing or invalid: declare '
                                 "'void'|'u8'|'u16'|'u32'|'ptr' (fix 1)")
@@ -305,7 +328,8 @@ def main(argv=None):
                                                norm_vptr=case.get('vptr_norm', False),
                                                vptr_keep=ctx['vptr_keep'],
                                                returns=case['returns'],
-                                               strings=case.get('strings'))
+                                               strings=case.get('strings'),
+                                               image_watch=img_watch)
             except Exception as e:
                 verdict, detail = 'ERROR', f'{type(e).__name__}: {e}'
             if verdict == 'ERROR' and not detail:

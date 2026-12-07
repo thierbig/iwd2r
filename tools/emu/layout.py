@@ -586,6 +586,110 @@ def nested_offset(pdb_path, cls, path, verbose=False, sizeof=None):
     return off
 
 
+# ------------------------------------------------------- PDB data symbols
+
+_SYM_LDATA = re.compile(r'^\s*\d+ \| S_LDATA32 \[size = \d+\] `([^`]+)`\s*$')
+_SYM_ADDR = re.compile(r'addr = (\d{4}):(\d+)')
+_SYM_MOD = re.compile(r'^Mod (\d+) \| `(.+)`:\s*$')
+
+
+def load_pdb_data_symbols(pdb_path, verbose=False):
+    """{(obj stem, name): (section (1-based), byte offset in section)} for
+    every S_LDATA32 storage record in the build PDB -- file-scope statics
+    live here and nowhere else: they are absent from the link map (only
+    publics are listed) and from -types.  llvm-pdbutil-18 prints the address
+    DECIMAL (s_nPanelX's `addr = 0003:5544` is 0x15A8 into section 3, i.e.
+    VA 0xEA55A8 when section 3 sits at 0xEA4000 -- verified against the
+    compiled code of CSwitchCDStatus::Init twice); parse base 10, never 16.
+    Records are keyed by the owning module's obj stem because a file-scope
+    static is TU-LOCAL: several TUs may each carry their own same-named
+    static at different storages (nameMangler exists in two), so a bare
+    name is ambiguous and the caller disambiguates via our_data_symbols'
+    module hint.  Duplicate records with identical storage (the linker
+    keeps both TU's records when the linker folded the sections) collapse.
+    Records without an `addr =` continuation (register-allocated locals)
+    and S_FILESTATIC enreg dummies are skipped: only real storage
+    addresses count.  Cached by pdb size+mtime like load_pdb_types (the
+    full dump is ~8s and every case build() would otherwise pay it)."""
+    pdb_path = Path(pdb_path)
+    st = pdb_path.stat()
+    base = os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache')
+    cache = Path(base) / 'iwd2r' / 'emu' / \
+        f'data-{st.st_size}-{int(st.st_mtime)}.json'
+    if cache.exists():
+        try:
+            data = json.loads(cache.read_text())
+            if data.get('_v') == CACHE_VERSION:
+                return {(m, n): (s, o) for m, n, s, o in data['items']}
+        except (ValueError, OSError, TypeError):
+            pass
+    out = subprocess.run([PDBUTIL, 'dump', '-symbols', str(pdb_path)],
+                         capture_output=True, text=True, check=True)
+    syms = {}
+    mod = None
+    lines = out.stdout.splitlines()
+    for i, line in enumerate(lines):
+        mm = _SYM_MOD.match(line)
+        if mm:
+            # llvm-pdbutil prints the obj's full Windows path; POSIX Path
+            # treats backslashes as name characters, so normalize first or
+            # the "stem" is the whole path string.
+            mod = Path(mm.group(2).replace('\\', '/')).stem
+            continue
+        m = _SYM_LDATA.match(line)
+        if not m or mod is None or i + 1 >= len(lines):
+            continue
+        cont = lines[i + 1]
+        am = _SYM_ADDR.search(cont)
+        if not am:                       # register/local record: no storage
+            continue
+        sec, off = int(am.group(1), 10), int(am.group(2), 10)
+        syms[(mod, m.group(1))] = (sec, off)
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cache.with_suffix('.tmp')
+        tmp.write_text(json.dumps(
+            {'_v': CACHE_VERSION,
+             'items': [[m, n, s, o] for (m, n), (s, o) in syms.items()]}))
+        tmp.replace(cache)
+    except OSError as e:
+        if verbose:
+            print(f'layout: cache write failed: {e}', file=sys.stderr)
+    return syms
+
+
+def our_data_symbols(pdb_path, pe, names, module=None):
+    """{name: VA} for the named file-scope statics in OUR build, resolved
+    live through the build PDB + the emu PE wrapper's section table (never a
+    hard-coded ours-side VA -- fix 2).  names may be a single string or an
+    iterable.  module is the owning TU's obj-stem substring tiebreak
+    (e.g. 'CSwitchCDStatus') needed whenever the same static name exists in
+    more than one TU -- without it an ambiguous name raises loudly rather
+    than guessing (a silently wrong address would fake an EQUAL).  A name
+    with no S_LDATA32 storage record raises KeyError loudly too."""
+    single = isinstance(names, str)
+    wanted = [names] if single else list(names)
+    syms = load_pdb_data_symbols(pdb_path)
+    out = {}
+    for name in wanted:
+        hits = {(s, so) for (m, n), (s, so) in syms.items()
+                if n == name and (module is None or module in m)}
+        if not hits:
+            raise KeyError(f'no S_LDATA32 storage record for {name!r}'
+                           + (f' in module ~{module!r}' if module else '')
+                           + f' in {pdb_path}')
+        if len(hits) > 1:
+            raise KeyError(f'{name!r} is ambiguous'
+                           + (f' even in module ~{module!r}' if module else '')
+                           + f': {sorted(hits)} -- pass module=')
+        sec, off = hits.pop()
+        if not 1 <= sec <= len(pe.sections):
+            raise KeyError(f'{name}: section {sec} out of range '
+                           f'({len(pe.sections)} sections)')
+        out[name] = pe.image_base + pe.sections[sec - 1][1] + off
+    return out[names] if single else out
+
+
 # ------------------------------------------------------------------- join
 
 def header_index(header_dir):

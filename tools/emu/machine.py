@@ -663,7 +663,8 @@ def _read_std_string(m, off):
 
 
 def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_map=None,
-             norm_vptr=False, vptr_keep=None, returns=None, strings=None):
+             norm_vptr=False, vptr_keep=None, returns=None, strings=None,
+             image_watch=None):
     """field_map: {orig this-offset: ours this-offset} — reconcile known class-layout
     divergence between the VC6 original and our MSVC rebuild before comparing.
     norm_vptr: constructors of virtual classes store their own image's vtable
@@ -698,6 +699,17 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     field that differs is still a DIFF, and so is a named member that one
     side stored into and the other never touched (the zeroed emu `this`
     decodes as the empty string exactly like a constructed one).
+    image_watch -- the image-globals lane: [{'name', 'orig', 'ours', 'size'},
+    ...] of per-side VAs into each image's data/BSS (run.py resolves the
+    CASE['image'] specs; ours-side statics come from layout.our_data_symbols,
+    the build PDB).  After the run each watched span is re-read from both
+    emulators and compared BYTE-WISE; any mismatch is a DIFF whatever the
+    other lanes said, and each watched name prints once.  This is the only
+    way a function whose effects are image-global writes (Init layout
+    adjusters, palette fiddles) can be compared at all: such writes stay in
+    the write-seq with side-specific raw addresses (relocation + store
+    shape), final_state never sees them (it replays this/arg/heap only), and
+    stubs are no help -- the point IS the values.
     An entry may also carry explicit 'orig_span'/'ours_span' (lo, hi)
     this-offsets narrowing which of the member's representation writes
     count as representation for the drop filter -- for a member that is
@@ -837,11 +849,25 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     if str_bad:
         verdict = 'DIFF'
 
+    img_bad = []
+    if image_watch:
+        for w in image_watch:
+            vo = bytes(mo.uc.mem_read(w['orig'], w['size']))
+            vu = bytes(mu.uc.mem_read(w['ours'], w['size']))
+            if vo == vu:
+                img_bad.append(f'image {w["name"]}: {vo.hex()} == {vu.hex()}')
+            else:
+                img_bad.append(f'image {w["name"]}: orig={vo.hex()} '
+                               f'ours={vu.hex()}')
+                verdict = 'DIFF'
+
     print(f'  verdict: {verdict}   writes orig={len(mo.writes)} ours={len(mu.writes)} '
           f'(kept {len(wo)}/{len(wu)}{" strict" if strict else ""})   '
           f'calls {len(co_f)}/{len(cu_f)}   icount {mo.icount}/{mu.icount}')
-    for line in str_all + [b for b in str_bad if b not in str_all]:   # bad always, rest verbose
-        if line in str_bad or verbose:
+    # one merged pass: string/image lane lines print when bad (or verbose);
+    # each watched image name prints exactly once either way
+    for line in str_all + img_bad + [b for b in str_bad if b not in str_all]:
+        if line in str_bad or line in img_bad or verbose:
             print(f'  {line}')
     if not ret_eq:
         print(f'  ret orig={ro} ours={ru} (ptr)' if returns == 'ptr'
