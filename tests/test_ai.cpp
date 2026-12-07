@@ -7894,10 +7894,10 @@ TEST_CASE("ai: the door's special cursors dispatch the exe's action ids", "[ai][
     CHECK(handler.m_messageList.GetCount() == 0);
     CHECK(pGame->m_nState == 2);
 
-    // Thieving cursor (24), no trap, locked door: pick lock (145).
+    // Thieving cursor (0x24 = 36), no trap, locked door: pick lock (145).
     ClearMessages();
     pGame->m_nState = 2;
-    pGame->m_iconIndex = 24;
+    pGame->m_iconIndex = 36;
     pDoor->m_dwFlags = 0x2;
     pDoor->CGameDoor::OnActionButton(pt);
     REQUIRE(handler.m_messageList.GetCount() == 1);
@@ -7910,7 +7910,7 @@ TEST_CASE("ai: the door's special cursors dispatch the exe's action ids", "[ai][
     // even when the door is not locked.
     ClearMessages();
     pGame->m_nState = 2;
-    pGame->m_iconIndex = 24;
+    pGame->m_iconIndex = 36;
     pDoor->m_dwFlags = 0;
     pDoor->m_trapActivated = 1;
     pDoor->m_trapDetected = 1;
@@ -7925,7 +7925,7 @@ TEST_CASE("ai: the door's special cursors dispatch the exe's action ids", "[ai][
     // and no reset tail).
     ClearMessages();
     pGame->m_nState = 2;
-    pGame->m_iconIndex = 24;
+    pGame->m_iconIndex = 36;
     pDoor->m_trapActivated = 0;
     pDoor->m_trapDetected = 0;
     pDoor->m_dwFlags = 0;

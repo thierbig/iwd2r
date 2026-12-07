@@ -1561,7 +1561,7 @@ void CGameDoor::OnActionButton(const CPoint& pt)
             pGame->m_cButtonArray.UpdateState();
             return;
 
-        case 24: // 0x488002: thieving cursor.
+        case 0x24: // 0x488002: thieving cursor (0x24 = 36, not decimal 24).
             if (m_trapActivated != 0 && m_trapDetected != 0) {
                 // Disarm the detected trap: the selected character's Disable
                 // Device skill gates the group action (28).
