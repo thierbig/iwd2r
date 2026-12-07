@@ -59,8 +59,8 @@ void CSwitchCDStatus::Init()
     int y;
 
     if (g_pBaldurChitin->field_4A28 == 0) {
-        x = (CVideo::SCREENWIDTH - 800) / 2;
-        y = (CVideo::SCREENHEIGHT - 600) / 2;
+        x = (CVideo::SCREENWIDTH - CBaldurChitin::DEFAULT_SCREEN_WIDTH) / 2;
+        y = (CVideo::SCREENHEIGHT - CBaldurChitin::DEFAULT_SCREEN_HEIGHT) / 2;
     } else {
         s_nPanelX *= 2;
         s_nPanelY *= 2;
@@ -73,8 +73,8 @@ void CSwitchCDStatus::Init()
         s_nTextY *= 2;
         s_nTextSize[0] *= 2;
         s_nTextSize[1] *= 2;
-        x = (CVideo::SCREENWIDTH >> 1) - 800;
-        y = (CVideo::SCREENHEIGHT >> 1) - 600;
+        x = (CVideo::SCREENWIDTH >> 1) - CBaldurChitin::DEFAULT_SCREEN_WIDTH;
+        y = (CVideo::SCREENHEIGHT >> 1) - CBaldurChitin::DEFAULT_SCREEN_HEIGHT;
     }
 
     s_nPanelX += x;
