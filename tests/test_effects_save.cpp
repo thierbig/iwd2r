@@ -1830,6 +1830,74 @@ TEST_CASE("Replace self (0x4BD050) puts the new creature where the old one stood
     ClearMessages();
 }
 
+// GetAllInRange (0x46D140) walks m_lVertSort in ascending row order and the
+// exe ends the WHOLE walk at the first row past the window's bottom
+// (0x46d361: release and return) — rows behind that row are never looked
+// at. A row above the window is skipped and the walk goes on (0x46d332).
+// Ours once filtered on abs(row delta) instead, so an out-of-order front
+// list kept scanning past the break point.
+TEST_CASE("GetAllInRange (0x46D140) stops the row-sorted walk past the window", "[effects][checksave][data]")
+{
+    PROBE_OR_SKIP(pProbe);
+    CGameSprite* pGoblin = MakeGoblin();
+    Neutralize(pGoblin);
+    pGoblin->m_active = TRUE;
+    pGoblin->m_activeAI = TRUE;
+    ClearMessages();
+    CGameArea* pArea = pProbe->GetArea();
+    REQUIRE(pArea != NULL);
+    const CPoint center = pProbe->GetPos();
+    const SHORT nRange = 100;
+
+    // SortLists pulls the new area creature onto the front list; then move
+    // it to the head so the walk meets it before everything else.
+    auto toHead = [&](CGameSprite* pSprite) {
+        pArea->SortLists();
+        pArea->m_lVertSort.RemoveAt(pSprite->GetVertListPos());
+        pSprite->m_posVertList = pArea->m_lVertSort.AddHead(reinterpret_cast<int*>(static_cast<INT_PTR>(pSprite->GetId())));
+    };
+
+    auto collect = [&]() {
+        CTypedPtrList<CPtrList, LONG*> targets;
+        pArea->GetAllInRange(center,
+            CAIObjectType::ANYONE,
+            nRange,
+            pProbe->GetTerrainTable(),
+            targets,
+            FALSE,
+            FALSE);
+        std::vector<LONG> got;
+        POSITION pos = targets.GetHeadPosition();
+        while (pos != NULL) {
+            got.push_back(static_cast<LONG>(reinterpret_cast<INT_PTR>(targets.GetNext(pos))));
+        }
+        return got;
+    };
+
+    SECTION("a row past the window's bottom ends the walk: nothing behind it is added")
+    {
+        pGoblin->AddToArea(pArea, CPoint(center.x, center.y + 12000), 0, CGameObject::LIST_FRONT);
+        REQUIRE(pGoblin->GetArea() == pArea);
+        toHead(pGoblin);
+        // 4 * 12000 / 3 = 16000 rows past the bottom: the walk breaks at
+        // the head, so even the probe standing in range stays out.
+        const std::vector<LONG> got = collect();
+        CHECK(got.empty());
+    }
+
+    SECTION("a sprite in range at the head is added first")
+    {
+        pGoblin->AddToArea(pArea, CPoint(center.x + 10, center.y + 20), 0, CGameObject::LIST_FRONT);
+        REQUIRE(pGoblin->GetArea() == pArea);
+        toHead(pGoblin);
+        const std::vector<LONG> got = collect();
+        REQUIRE(!got.empty());
+        CHECK(got[0] == pGoblin->GetId());
+    }
+
+    ClearMessages();
+}
+
 // A damage effect's DisplayString is the shared empty slot (0x4A51D0), not
 // the base's effect text line: with effect text bit 8 the only line a hit
 // shows is the feedback line (0x4AA6D0).

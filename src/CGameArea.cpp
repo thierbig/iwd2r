@@ -1419,8 +1419,20 @@ void CGameArea::GetAllInRange(const CPoint& center, const CAIObjectType& type, S
             if (pObject->GetObjectType() != CGameObject::TYPE_SPRITE
                 || static_cast<CGameSprite*>(pObject)->GetBaseStats()->field_294 != 1) {
                 const CPoint& ptObject = pObject->GetPos();
-                if (abs(pt.y - 4 * ptObject.y / 3) <= range
-                    && (4 * ptObject.y / 3 - pt.y) * (4 * ptObject.y / 3 - pt.y) + (ptObject.x - pt.x) * (ptObject.x - pt.x) <= range * range
+                // The exe gates the candidate on two SIGNED row comparisons,
+                // not on abs(row delta): m_lVertSort walks rows in ascending
+                // order, so once a row is past the window's bottom the whole
+                // walk ends (0x46d361: release and return); a row above the
+                // window is skipped and the walk goes on (0x46d332).
+                const LONG nRow = 4 * ptObject.y / 3;
+                if (nRow - pt.y > range) {
+                    m_pGame->GetObjectArray()->ReleaseShare(nId,
+                        CGameObjectArray::THREAD_ASYNCH,
+                        INFINITE);
+                    break;
+                }
+                if (pt.y - nRow <= range
+                    && (nRow - pt.y) * (nRow - pt.y) + (ptObject.x - pt.x) * (ptObject.x - pt.x) <= range * range
                     && pObject->GetAIType().OfType(type, checkForNonSprites, !checkForNonSprites)
                     && (!lineOfSight
                         || CheckLOS(center, pObject->GetPos(), terrainTable, FALSE))
