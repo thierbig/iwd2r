@@ -155,8 +155,10 @@ def build(side, inp, pe, addrs, ctx):
         import layout
         pdb = Path(pe.path).with_suffix('.pdb')
         g2offs = g2.ours_g2_offsets(pdb)
+        parea = layout.our_offsets(pdb, 'CGameObject')['m_pArea'][0]
     else:
         g2offs = None
+        parea = 0x12                       # exe 0x574af0 (frozen listing)
 
     BLK_PTR[0] = BLK_LO
     # same order both sides -> same absolute addresses -> pointers compare
@@ -206,7 +208,7 @@ def build(side, inp, pe, addrs, ctx):
     # 0x599370 which reads [pObject+0x14].  The two dwords OVERLAP (bytes
     # 14/15 differ: 00 12 vs d0 02), so one blob cannot serve both --
     # planted per side (pre-run plants never compare).
-    m.uc.mem_write(pobject + (0x12 if side == 'orig' else 0x14),
+    m.uc.mem_write(pobject + parea,
                    struct.pack('<I', area))
     # outdoor bit0 of the area byte at +0x40 (same offset both sides)
     m.uc.mem_write(area + 0x40, bytes([1 if inp['outdoor'] else 0]))
