@@ -247,8 +247,8 @@ public:
     // 33 in-range passes. The rake length is stamped to 400 (the disruption
     // and breath entries retune to 600).
     CProjectileLightningBolt(const char* szResRef);
-    // 0x580B30. Reads the caster's position, pushes the target point out to
-    // m_beamRange past the target along the caster->target heading, then
+    // 0x580B30. Reads the caster's position, places the bolt's end
+    // m_beamRange from the caster along the caster->target heading, then
     // launches through the base Fire.
     /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override;
     // The dtor body 0x580770 stays parked (docs/wso/import-parked/580770.json

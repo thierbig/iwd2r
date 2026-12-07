@@ -5282,9 +5282,10 @@ CProjectileLightningBolt::CProjectileLightningBolt(const char* szResRef)
 }
 
 // 0x580B30
-// Push the picked target point out to m_beamRange past it along the caster->
-// target heading, so the bolt overshoots its mark and rakes the whole line,
-// then launch through the base.
+// Place the bolt's end m_beamRange from the CASTER along the caster->target
+// heading (exe 0x580BA7 passes the shared object's GetPos point as
+// sub_5847B0's base and the picked point only through dx/dy), then launch
+// through the base.
 void CProjectileLightningBolt::Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType)
 {
     CGameObject* pSource;
@@ -5292,7 +5293,7 @@ void CProjectileLightningBolt::Fire(CGameArea* pArea, LONG source, LONG target, 
             source, CGameObjectArray::THREAD_ASYNCH, &pSource, INFINITE)
         == CGameObjectArray::SUCCESS) {
         const CPoint& casterPos = pSource->GetPos();
-        CPoint endPoint = IcewindMisc::sub_5847B0(targetPos,
+        CPoint endPoint = IcewindMisc::sub_5847B0(casterPos,
             targetPos.x - casterPos.x, targetPos.y - casterPos.y, m_beamRange);
         g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(
             source, CGameObjectArray::THREAD_ASYNCH, INFINITE);

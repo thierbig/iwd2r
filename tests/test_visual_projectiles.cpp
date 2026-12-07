@@ -1023,6 +1023,33 @@ TEST_CASE("visual projectiles: a spell hit draws on its target", "[visualproject
     ClearMessages();
 }
 
+// CProjectileLightningBolt::Fire (0x580B30) places the bolt's end
+// m_beamRange from the CASTER along the caster->target heading (the exe
+// bases IcewindMisc::sub_5847B0 on the shared source's GetPos, the picked
+// point enters only through dx/dy). A cast 40 east with a 25 beam stops 25
+// east of the caster, not 25 past the cast point. With no target object the
+// endpoint is the projectile's stored target.
+TEST_CASE("visual projectiles: a lightning bolt ends its beam m_beamRange from the caster", "[visualprojectile][data]")
+{
+    WORLD_OR_SKIP(world);
+    CGameArea* pArea = world.pArea;
+    CGameSprite* pCaster = world.pCharacter;
+
+    CProjectileLightningBolt* pBolt = new CProjectileLightningBolt("LightnT");
+    pBolt->m_beamRange = 25;
+    pBolt->m_bLimitedLifetime = TRUE;
+    const CPoint caster = pCaster->GetPos();
+    const CPoint cast(caster.x + 40, caster.y);
+    pBolt->Fire(pArea, pCaster->GetId(), CGameObjectArray::INVALID_INDEX, cast, 0, 0);
+    const LONG id = pBolt->GetId();
+    REQUIRE(id != CGameObjectArray::INVALID_INDEX);
+    CHECK(pBolt->m_targetPos == CPoint(caster.x + 25, caster.y));
+    ClearMessages();
+
+    CHECK(UpdateUntilGone(id, 400) > 0);
+    pArea->SortLists();
+}
+
 namespace {
 
 // A point near `near` whose grid square and its neighbours are open ground
