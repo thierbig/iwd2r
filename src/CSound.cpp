@@ -73,14 +73,17 @@ CSound::~CSound()
 {
     if (m_pSoundMixer->GetMixerInitialized()) {
         if (m_bFireForget) {
+            // exe 0x7A8E63-0x7A8E6B: the buffer now belongs to the mixer's
+            // voice, so this arm jumps past the buffer release (0x7A8F01).
             m_pSoundMixer->TransferBuffer(this);
-        } else {
-            if (m_nLooping) {
-                m_pSoundMixer->RemoveFromLoopingList(this);
-            }
-
-            ExclusiveStop();
+            return;
         }
+
+        if (m_nLooping) {
+            m_pSoundMixer->RemoveFromLoopingList(this);
+        }
+
+        ExclusiveStop();
     } else {
         // exe 0x7A8E74-0x7A8EF1: the uninitialized-mixer arm only walks
         // the looping list when m_nLooping is set and never calls
@@ -89,6 +92,13 @@ CSound::~CSound()
         if (m_nLooping) {
             m_pSoundMixer->RemoveFromLoopingList(this);
         }
+    }
+
+    // exe 0x7A8EF1-0x7A8EFE: every arm but fire-forget releases the
+    // buffer (vtable +8 = Release) and clears the pointer.
+    if (pSoundBuffer != NULL) {
+        pSoundBuffer->Release();
+        pSoundBuffer = NULL;
     }
 }
 

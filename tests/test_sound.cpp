@@ -28,6 +28,7 @@
 #include "CResRef.h"
 #include "CSound.h"
 #include "CSoundMixer.h"
+#include "platform/dsound_shim.h"
 
 #include <climits>
 
@@ -64,7 +65,7 @@ private:
 
 TEST_CASE("sound: dtor without an initialized mixer removes looping sounds "
           "from the looping list only",
-          "[sound]")
+    "[sound]")
 {
     ChitinScope chitin;
     CSoundMixer& mixer = g_pChitin->cSoundMixer;
@@ -93,7 +94,7 @@ TEST_CASE("sound: dtor without an initialized mixer removes looping sounds "
 
 TEST_CASE("sound: dtor without an initialized mixer leaves non-looping "
           "sounds untouched",
-          "[sound]")
+    "[sound]")
 {
     ChitinScope chitin;
     CSoundMixer& mixer = g_pChitin->cSoundMixer;
@@ -104,7 +105,7 @@ TEST_CASE("sound: dtor without an initialized mixer leaves non-looping "
     sound->cResRef = CResRef("AMB1");
     mixer.m_lWaiting.AddTail(sound);
 
-    delete sound;   // exe 0x7A8E74-0x7A8E77: looping == 0 skips the whole arm
+    delete sound; // exe 0x7A8E74-0x7A8E77: looping == 0 skips the whole arm
 
     // The waiting list must survive: no ExclusiveStop/RemoveWaiting call.
     CHECK(mixer.m_lWaiting.Find(sound) != NULL);
@@ -112,7 +113,7 @@ TEST_CASE("sound: dtor without an initialized mixer leaves non-looping "
 
 TEST_CASE("sound: default constructor plants the mixer static and the "
           "resource-swap defaults",
-          "[sound]")
+    "[sound]")
 {
     ChitinScope chitin;
     CSoundMixer& mixer = g_pChitin->cSoundMixer;
@@ -126,4 +127,45 @@ TEST_CASE("sound: default constructor plants the mixer static and the "
     CHECK(sound.m_nPriority == INT_MAX);
     CHECK(sound.m_nRange == 768);
     CHECK(sound.cResRef == CResRef(""));
+}
+
+TEST_CASE("sound: dtor releases the sound buffer unless fire-forget",
+    "[sound]")
+{
+    // exe 0x7A8EF1-0x7A8EFE: [this+0x58]->Release(), then the pointer is
+    // cleared; only the initialized fire-forget arm (TransferBuffer,
+    // 0x7A8E6B jmp 0x7A8F01) skips it.
+    ChitinScope chitin;
+    CSoundMixer& mixer = g_pChitin->cSoundMixer;
+    REQUIRE(mixer.GetMixerInitialized() == FALSE);
+
+    platform::dsound::UseNullBackend(true);
+    IDirectSound* ds = nullptr;
+    REQUIRE(DirectSoundCreate(nullptr, &ds, nullptr) == DS_OK);
+    REQUIRE(ds->SetCooperativeLevel(nullptr, DSSCL_EXCLUSIVE) == DS_OK);
+
+    WAVEFORMATEX wfx = {};
+    wfx.wFormatTag = WAVE_FORMAT_PCM;
+    wfx.nChannels = 1;
+    wfx.nSamplesPerSec = 22050;
+    wfx.wBitsPerSample = 16;
+    wfx.nBlockAlign = 2;
+    wfx.nAvgBytesPerSec = 22050 * 2;
+    DSBUFFERDESC desc = {};
+    desc.dwSize = sizeof(desc);
+    desc.dwBufferBytes = 4410;
+    desc.lpwfxFormat = &wfx;
+    IDirectSoundBuffer* buf = nullptr;
+    REQUIRE(ds->CreateSoundBuffer(&desc, &buf, nullptr) == DS_OK);
+
+    // Hold an extra reference so the dtor's Release is observable.
+    REQUIRE(buf->AddRef() == 2);
+
+    CSound* sound = new CSound();
+    sound->cResRef = CResRef("AMB1");
+    sound->pSoundBuffer = buf;
+    delete sound;
+
+    CHECK(buf->Release() == 0);
+    CHECK(ds->Release() == 0);
 }
