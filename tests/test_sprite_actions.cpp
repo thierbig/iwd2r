@@ -7389,3 +7389,68 @@ TEST_CASE("sprite: turn undead with nothing in range draws the affected count an
     CHECK(Queued<CMessageSetTrigger>().empty());
     CHECK(Queued<CMessageAddAction>().empty());
 }
+
+TEST_CASE("sprite: AIUpdate reads the area count before RemoveFromArea clears the pointer", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    REQUIRE(pGame->GetCharacterPortraitNum(pCharacter->m_id) != CGameObjectArray::INVALID_INDEX);
+    REQUIRE(pCharacter->m_pArea == pArea);
+    REQUIRE(pArea->m_nCharacters == 1);
+
+    // The TWITCH case for a dead party member in control with no twitches
+    // left: AIUpdate calls RemoveFromArea, whose CGameObject half
+    // (0x4C7F91) clears m_pArea, and then tests the area's character count.
+    // The exe loads m_pArea into a register at 0x6F8A60, before the virtual
+    // RemoveFromArea call at 0x6F8A65, and reads m_nCharacters through that
+    // pointer at 0x6F8A68: the cleared member is never the read's base, so
+    // the count is the one RemoveFromArea just decremented.
+    const DWORD dwOldState = pCharacter->m_derivedStats.m_generalState;
+    const DWORD dwOldBaseState = pCharacter->m_baseStats.m_generalState;
+    const SHORT nOldSequence = pCharacter->m_nSequence;
+    const BYTE nOldTwitches = pCharacter->m_nTwitches;
+    const BOOLEAN bOldTimerActive = pGame->GetWorldTimer()->m_active;
+    const SHORT nOldCanBeSeen = pCharacter->m_canBeSeen;
+    pGame->GetWorldTimer()->m_active = TRUE;
+    // Seen, so the time-of-day mask cannot deactivate it before the switch.
+    pCharacter->m_canBeSeen = 1;
+    // Both halves: a derived-only DEAD bit was cleared again before the
+    // TWITCH case, so the base state has to carry the death.
+    pCharacter->m_baseStats.m_generalState |= STATE_DEAD;
+    pCharacter->m_derivedStats.m_generalState |= STATE_DEAD;
+    pCharacter->m_nSequence = CGAMESPRITE_SEQ_TWITCH;
+    pCharacter->m_nTwitches = 0;
+    pCharacter->m_active = TRUE;
+    pCharacter->m_animationRunning = TRUE;
+    pCharacter->m_AIInhibitor = 0;
+    pCharacter->m_removeFromArea = FALSE;
+
+    // With the member reloaded the read faults (SIGSEGV at 0x209, the area's
+    // character count); through the cached pointer it is the count
+    // RemoveFromArea just decremented, 0.
+    pCharacter->AIUpdate();
+
+    CHECK(pCharacter->m_pArea == NULL);
+    CHECK(pArea->m_nCharacters == 0);
+
+    pGame->GetWorldTimer()->m_active = bOldTimerActive;
+    pCharacter->m_canBeSeen = nOldCanBeSeen;
+    pCharacter->m_baseStats.m_generalState = dwOldBaseState;
+    pCharacter->m_derivedStats.m_generalState = dwOldState;
+    pCharacter->m_nSequence = nOldSequence;
+    pCharacter->m_nTwitches = nOldTwitches;
+}
