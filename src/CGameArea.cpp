@@ -1257,8 +1257,11 @@ LONG CGameArea::GetNearestTravelTrigger(LONG startObject, SHORT range, const BYT
                 const CPoint& pt = pObject->GetPos();
                 LONG dy = ptStartScaled.y - 4 * pt.y / 3;
                 LONG nDistance = dy * dy;
-                if (nDistance < nBest
-                    && pObject->GetObjectType() == CGameObject::TYPE_TRIGGER
+                // NOTE: The original does not pre-gate on dy² here; it tests
+                // GetObjectType, then triggerType, then CheckLOS, and only
+                // then compares the full dx²+dy² total against nBest (exe
+                // 0x46CC27-0x46CCB8). Keep that order.
+                if (pObject->GetObjectType() == CGameObject::TYPE_TRIGGER
                     && static_cast<CGameTrigger*>(pObject)->m_triggerType == 2
                     && (!checkLOS || CheckLOS(ptStart, pObject->GetPos(), terrainTable, TRUE))) {
                     LONG dx = ptStartScaled.x - pt.x;
