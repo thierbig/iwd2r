@@ -2595,8 +2595,15 @@ void CGameSprite::AIUpdate()
                             || (pGame->GetCharacterPortraitNum(m_id) != -1
                                 && (m_derivedStats.m_generalState & STATE_STONE_DEATH) != 0)) {
                             if (InControl()) {
+                                // The exe loads m_pArea (0x6F8A60) before the
+                                // RemoveFromArea virtual (0x6F8A65) and reads
+                                // the count through it (0x6F8A68): the call
+                                // clears the member itself (0x4C7F91), so the
+                                // read must not reload it.
+                                CGameArea* pArea = m_pArea;
+
                                 RemoveFromArea();
-                                if (m_pArea->m_nCharacters == 0) {
+                                if (pArea->m_nCharacters == 0) {
                                     pGame->SelectCharacter(pGame->GetProtagonist(), FALSE);
                                     pGame->SelectToolbar();
                                     if (g_pBaldurChitin->GetActiveEngine() != g_pBaldurChitin->GetScreenWorld()
