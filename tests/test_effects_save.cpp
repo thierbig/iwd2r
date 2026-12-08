@@ -1898,6 +1898,94 @@ TEST_CASE("GetAllInRange (0x46D140) stops the row-sorted walk past the window", 
     ClearMessages();
 }
 
+// ApplyEffectToSprites (0x46E130) hands a CMessageAddEffect copy of the
+// effect to every sprite that passes its filters: bNotParty skips party
+// members (the arena flag closed in this environment), bMatchSpecific
+// filters on the AI specific value and pExclude drops one object. The
+// goblin is not a party member (portrait -1), the probe is.
+TEST_CASE("ApplyEffectToSprites (0x46E130) filters party + specific + exclude", "[effects][checksave][data]")
+{
+    PROBE_OR_SKIP(pProbe);
+    CGameSprite* pGoblin = MakeGoblin();
+    Neutralize(pGoblin);
+    pGoblin->m_active = TRUE;
+    pGoblin->m_activeAI = TRUE;
+    ClearMessages();
+    CGameArea* pArea = pProbe->GetArea();
+    REQUIRE(pArea != NULL);
+    const CPoint center = pProbe->GetPos();
+    pGoblin->AddToArea(pArea, CPoint(center.x + 10, center.y + 20), 0, CGameObject::LIST_FRONT);
+    REQUIRE(pGoblin->GetArea() == pArea);
+    pArea->SortLists();
+
+    std::unique_ptr<CGameEffect> pEffect = Decode(CGAMEEFFECT_DAMAGE, 0, 3, pProbe->GetId());
+    const BYTE nSpecific = static_cast<BYTE>(pGoblin->GetAIType().m_nSpecific);
+    const BYTE nOther = static_cast<BYTE>(nSpecific + 1);
+
+    // Whether the walk handed the effect to the goblin / the probe (the
+    // start area may carry other creatures, so no exact counts).
+    auto gotFor = [&](LONG nId) {
+        for (CMessage* pMessage : Messages()) {
+            CMessageAddEffect* pAdd = dynamic_cast<CMessageAddEffect*>(pMessage);
+            if (pAdd != nullptr && pAdd->GetTarget() == nId) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    SECTION("no filters: the goblin and the probe both get a copy")
+    {
+        pArea->ApplyEffectToSprites(pEffect.get(), FALSE, FALSE, 0, NULL);
+        CHECK(gotFor(pGoblin->GetId()));
+        CHECK(gotFor(pProbe->GetId()));
+    }
+
+    SECTION("bNotParty: the party probe is skipped, the goblin is not")
+    {
+        pArea->ApplyEffectToSprites(pEffect.get(), TRUE, FALSE, 0, NULL);
+        CHECK(gotFor(pGoblin->GetId()));
+        CHECK(!gotFor(pProbe->GetId()));
+    }
+
+    SECTION("bNotParty with the arena flag set still skips under no network")
+    {
+        CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+        const int arena = pGame->m_gameSave.field_1AC;
+        pGame->m_gameSave.field_1AC = 1;
+        pArea->ApplyEffectToSprites(pEffect.get(), TRUE, FALSE, 0, NULL);
+        pGame->m_gameSave.field_1AC = arena;
+        CHECK(gotFor(pGoblin->GetId()));
+        CHECK(!gotFor(pProbe->GetId()));
+    }
+
+    SECTION("bMatchSpecific: only the matching AI specific value passes")
+    {
+        pArea->ApplyEffectToSprites(pEffect.get(), FALSE, TRUE, nOther, NULL);
+        CHECK(!gotFor(pGoblin->GetId()));
+        CHECK(!gotFor(pProbe->GetId()));
+
+        ClearMessages();
+        pArea->ApplyEffectToSprites(pEffect.get(), FALSE, TRUE, nSpecific, NULL);
+        CHECK(gotFor(pGoblin->GetId()));
+        CHECK(gotFor(pProbe->GetId()));
+    }
+
+    SECTION("pExclude: the excluded sprite gets nothing")
+    {
+        pArea->ApplyEffectToSprites(pEffect.get(), TRUE, FALSE, 0, pGoblin);
+        CHECK(!gotFor(pGoblin->GetId()));
+        CHECK(!gotFor(pProbe->GetId()));
+
+        ClearMessages();
+        pArea->ApplyEffectToSprites(pEffect.get(), FALSE, FALSE, 0, pGoblin);
+        CHECK(!gotFor(pGoblin->GetId()));
+        CHECK(gotFor(pProbe->GetId()));
+    }
+
+    ClearMessages();
+}
+
 // A damage effect's DisplayString is the shared empty slot (0x4A51D0), not
 // the base's effect text line: with effect text bit 8 the only line a hit
 // shows is the feedback line (0x4AA6D0).

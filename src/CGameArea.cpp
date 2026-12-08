@@ -1855,11 +1855,11 @@ void CGameArea::ApplyEffectToSprites(CGameEffect* pEffect, BOOL bNotParty, BOOL 
     //   4 all creatures, 5 all but the party, 6 the caster's AI specific,
     //   7 the target's AI specific, 8 all but the caster.
     //
-    // NOTE: The original releases the share after the type and hidden checks
-    // and takes it again for each later filter (party and network, specific,
-    // exclude), releasing it before the message. A THREAD_ASYNCH share keeps
-    // no count (ReleaseShare returns at once), so holding one share across the
-    // filters is the same.
+    // NOTE: The original releases the validation share as soon as the type
+    // and hidden checks pass (0x46E1C8) and takes a fresh share for each of
+    // the three later filters (party and network, specific, exclude),
+    // releasing it again before moving on; a filter whose GetShare fails
+    // continues without releasing, since nothing is held at that point.
     POSITION pos = m_lVertSort.GetHeadPosition();
     while (pos != NULL) {
         LONG nId = static_cast<LONG>(reinterpret_cast<INT_PTR>(m_lVertSort.GetNext(pos)));
@@ -1893,14 +1893,17 @@ void CGameArea::ApplyEffectToSprites(CGameEffect* pEffect, BOOL bNotParty, BOOL 
             continue;
         }
 
+        // The validation share ends here (exe 0x46E1C8); every later filter
+        // takes its own share.
+        m_pGame->GetObjectArray()->ReleaseShare(nId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+
         if (bNotParty && m_pGame->GetCharacterPortraitNum(nId) != -1) {
             // A party member, which the callers of this path want skipped
             // unless m_gameSave.field_1AC (CInfGame +0x43D8, the fork's arena
             // flag) is set and another player owns it.
             if (m_pGame->m_gameSave.field_1AC == 0) {
-                m_pGame->GetObjectArray()->ReleaseShare(nId,
-                    CGameObjectArray::THREAD_ASYNCH,
-                    INFINITE);
                 continue;
             }
 
@@ -1908,33 +1911,64 @@ void CGameArea::ApplyEffectToSprites(CGameEffect* pEffect, BOOL bNotParty, BOOL 
                 CGameObjectArray::THREAD_ASYNCH,
                 &pObject,
                 INFINITE);
-            if (rcParty != CGameObjectArray::SUCCESS
-                || g_pChitin->cNetwork.m_nServiceProvider == 0
+            if (rcParty != CGameObjectArray::SUCCESS) {
+                continue;
+            }
+
+            if (g_pChitin->cNetwork.m_nServiceProvider == 0
                 || g_pChitin->cNetwork.m_idLocalPlayer == pObject->m_remotePlayerID) {
                 m_pGame->GetObjectArray()->ReleaseShare(nId,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
                 continue;
             }
-        }
 
-        if (bMatchSpecific && pObject->GetAIType().m_nSpecific != nSpecific) {
             m_pGame->GetObjectArray()->ReleaseShare(nId,
                 CGameObjectArray::THREAD_ASYNCH,
                 INFINITE);
-            continue;
         }
 
-        if (pExclude != NULL && pObject == pExclude) {
+        if (bMatchSpecific) {
+            BYTE rcSpecific = m_pGame->GetObjectArray()->GetShare(nId,
+                CGameObjectArray::THREAD_ASYNCH,
+                &pObject,
+                INFINITE);
+            if (rcSpecific != CGameObjectArray::SUCCESS) {
+                continue;
+            }
+
+            if (pObject->GetAIType().m_nSpecific != nSpecific) {
+                m_pGame->GetObjectArray()->ReleaseShare(nId,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+                continue;
+            }
+
             m_pGame->GetObjectArray()->ReleaseShare(nId,
                 CGameObjectArray::THREAD_ASYNCH,
                 INFINITE);
-            continue;
         }
 
-        m_pGame->GetObjectArray()->ReleaseShare(nId,
-            CGameObjectArray::THREAD_ASYNCH,
-            INFINITE);
+        if (pExclude != NULL) {
+            BYTE rcExclude = m_pGame->GetObjectArray()->GetShare(nId,
+                CGameObjectArray::THREAD_ASYNCH,
+                &pObject,
+                INFINITE);
+            if (rcExclude != CGameObjectArray::SUCCESS) {
+                continue;
+            }
+
+            if (pObject == pExclude) {
+                m_pGame->GetObjectArray()->ReleaseShare(nId,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+                continue;
+            }
+
+            m_pGame->GetObjectArray()->ReleaseShare(nId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+        }
 
         CMessageAddEffect* pMessage = new CMessageAddEffect(pEffect->Copy(), nId, nId);
         g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
