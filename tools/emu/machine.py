@@ -489,8 +489,16 @@ class Machine:
             for slot, dwords in r.get('writes', []):
                 ptr = stack_args[slot]
                 for i, dw in enumerate(dwords):
-                    uc.mem_write(ptr + 4 * i, struct.pack('<I', dw & 0xFFFFFFFF))
-                    self._rec_write(ptr + 4 * i, 4, dw)
+                    # an item may be (value, nbytes): a sub-dword store,
+                    # e.g. a short& out-param the exe writes with
+                    # mov WORD PTR.  Recording the real size keeps the
+                    # write-seq lanes honest about neighbouring stack
+                    # bytes a DWORD store would clobber (in the exe an
+                    # ESP-relative frame often packs locals tightly).
+                    val, nb = dw if isinstance(dw, tuple) else (dw, 4)
+                    uc.mem_write(ptr + 4 * i,
+                                 struct.pack('<I', val & 0xFFFFFFFF)[:nb])
+                    self._rec_write(ptr + 4 * i, nb, val)
 
         # spec['ret'] == 'ecx': hand back whatever ECX holds now -- for a
         # thiscall stub that is the caller's `this`, i.e. "ctor returns this".
@@ -514,14 +522,17 @@ class Machine:
             # spec['rets_writes'] = [[(slot, [dwords]), ...], ...]: per-call
             # writes consumed in lockstep with 'rets' (exhausts to none),
             # e.g. two GetShare call sites in one body whose out-params must
-            # receive different objects.
+            # receive different objects.  A dwords item may be
+            # (value, nbytes) for a sub-dword store, same as 'writes'.
             wr = spec.get('rets_writes')
             if wr is not None:
                 for slot, dwords in (wr[i] if i < len(wr) else []):
                     ptr = stack_args[slot]
                     for j, dw in enumerate(dwords):
-                        uc.mem_write(ptr + 4 * j, struct.pack('<I', dw & 0xFFFFFFFF))
-                        self._rec_write(ptr + 4 * j, 4, dw)
+                        val, nb = dw if isinstance(dw, tuple) else (dw, 4)
+                        uc.mem_write(ptr + 4 * j,
+                                     struct.pack('<I', val & 0xFFFFFFFF)[:nb])
+                        self._rec_write(ptr + 4 * j, nb, val)
 
         self.calls.append([spec['name'], self._rec_args(spec, raw), self._norm(retval),
                            spec.get('inline_ok', False)])

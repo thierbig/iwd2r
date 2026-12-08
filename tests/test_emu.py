@@ -603,6 +603,56 @@ class UnicornGatedTests(unittest.TestCase):
             rets.append(m.calls[-1][2])
         self.assertEqual(rets, ['0x00000007', '0x00000008', '0x00000000'])
 
+    def test_stub_sized_writes(self):
+        """'writes' / 'rets_writes' items may be (value, nbytes) for a
+        sub-dword store: only the low nbytes land in memory and the
+        recorded size is nbytes, so a short& out-param whose exe-side
+        neighbours share the dword keeps them (the real callee's
+        mov WORD PTR).  Plain ints stay 4-byte stores.  Drives
+        _apply_stub directly, like the rets-sequence test."""
+        import struct
+        import machine
+        from unicorn.x86_const import UC_X86_REG_ESP
+        if not self.ORIG.exists():
+            self.skipTest('original exe not present')
+        m = machine.Machine('orig', machine.PeImage(self.ORIG), machine.STUB_PAGE,
+                            'cdecl', machine.BLK_LO, 0x40, [])
+        m.entry_esp = machine.ESP0            # start() sets it; needed for
+        buf = machine.ESP0 - 0x100            # scratch below the entry frame
+        m.add_stub({'name': 'shortout', 'kind': 'code', 'addr': machine.STUB_PAGE,
+                    'conv': 'cdecl', 'nargs': 1, 'pop': 0,
+                    'default': {'writes': [(0, [(0xAABB, 2)])]}})
+        m.add_stub({'name': 'dwordout', 'kind': 'code',
+                    'addr': machine.STUB_PAGE + 0x10,
+                    'conv': 'cdecl', 'nargs': 1, 'pop': 0,
+                    'default': {'writes': [(0, [0x44332211])]}})
+        m.add_stub({'name': 'seqout', 'kind': 'code',
+                    'addr': machine.STUB_PAGE + 0x20,
+                    'conv': 'cdecl', 'nargs': 1, 'pop': 0,
+                    'rets': [1, 2],
+                    'rets_writes': [[(0, [(0xBEEF, 2)])], [(0, [0xCAFED00D])]]})
+
+        def call(addr):
+            m.uc.mem_write(buf, b'\x11\x22\x33\x44\x55\x66\x77\x88')
+            esp = machine.ESP0 - 0x10
+            m.uc.mem_write(esp, struct.pack('<II', machine.RET_MAGIC, buf))
+            m.uc.reg_write(UC_X86_REG_ESP, esp)
+            m._apply_stub(m.stubs[addr])
+            return bytes(m.uc.mem_read(buf, 8))
+
+        self.assertEqual(call(machine.STUB_PAGE),
+                         b'\xbb\xaa\x33\x44\x55\x66\x77\x88')     # low word only
+        self.assertEqual(m.writes[-1], ('stack', -0x100, 2, 0xAABB))
+        self.assertEqual(call(machine.STUB_PAGE + 0x10),
+                         b'\x11\x22\x33\x44\x55\x66\x77\x88')     # full dword
+        self.assertEqual(m.writes[-1], ('stack', -0x100, 4, 0x44332211))
+        self.assertEqual(call(machine.STUB_PAGE + 0x20),          # rets_writes 1
+                         b'\xef\xbe\x33\x44\x55\x66\x77\x88')
+        self.assertEqual(m.writes[-1], ('stack', -0x100, 2, 0xBEEF))
+        self.assertEqual(call(machine.STUB_PAGE + 0x20),          # call 2: dword
+                         b'\x0d\xd0\xfe\xca\x55\x66\x77\x88')
+        self.assertEqual(m.writes[-1], ('stack', -0x100, 4, 0xCAFED00D))
+
     def test_stub_arg_masks(self):
         """arg_masks compares a recorded call argument at its declared
         parameter width: a BYTE parameter pushed with garbage upper bits
