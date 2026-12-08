@@ -13,11 +13,11 @@
     "bytes": 3607819
   },
   "verified": {
-    "functions": 1007,
-    "bytes": 819792,
+    "functions": 1008,
+    "bytes": 822701,
     "by_kind": {
       "oracle": 304,
-      "replay": 165,
+      "replay": 166,
       "trace": 221,
       "emu": 317
     }

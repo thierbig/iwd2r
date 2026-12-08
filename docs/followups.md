@@ -66,6 +66,34 @@ These are in `oracle/replay/` and `tools/`.
 - A test that aborts inside the engine (an engine assertion, `_Exit`) leaves its `/tmp/iwd2r-view-*` folder behind: `DataView`'s destructor never runs. A normal Catch2 failure cleans up. Sweep stale views at the start of a run, or register the view for removal in the crash handler.
 - The replay mode's timers and clock have no data-free test: `platform::replay::SetTimer`, `KillTimer`, `FireTimers` (including its re-arm of periodic timers) and the virtual wall clock (`WallClock`, `NowMs`) in `platform/replay.cpp` are exercised only by the Windows `replay compare`, so a regression there shows up only as a timing difference against the original. `tests/test_clock.cpp` covers the real-time clock, not these.
 
+- **Replay object ids carry the object array's slot state, not just the object
+  (picklock AR1005 ids, 2026-12-08).** `CGameObjectArray::Add` (0x59A0F0)
+  builds an id as `(arrayIndex << 16) | m_nNextObjectId`: the low half is the
+  array's create counter, the high half the entry's slot, taken LIFO from the
+  deleted-slot list (`Delete`, 0x59A530). The low half therefore says how many
+  objects existed before this one; the high half also depends on every
+  create/delete in between. In `scenarios/picklock.txt` the 11 NPC barks on the
+  AR1000 walk are `CGameText` objects (`FloatText`, 0x4C80E0) each living 100
+  or 200 frames (`SetText`, 0x4CB4B0, sets `5 * 10 * m_nLines`; `AIUpdate`,
+  0x4CB720, decrements it once per matching AI update, gated by `DoAIUpdate`,
+  0x4CB700), so their add/remove interleaving alone fixes the slots AR1005's
+  three creatures get. Recording `picklock1` has the original's
+  `(arrayIndex, objectId)` = (113,122), (114,123), (115,124) and ours
+  (112,122), (111,123), (114,124). The objectId halves are the same set (the
+  12 creates between the party sprite, n=109, and the first creature, n=122,
+  are the 11 texts and the area marker), so this is not an id-formula,
+  load-order or ARE-order divergence. Everything before the barks matches
+  (AR1000's 36 creature ids and the party's 0x6D006D), and the recording's
+  first compared dump difference is already the frame-3570 walk divergence
+  (`world.party[0].x` 1675 vs 1674, the s218-walkfix track); the six barks at
+  frames 4194-4906 are all after it, and a bark's frame is driven by the
+  party's position and AI. Re-run this compare after the walk fix; the ids
+  should follow. If they do not, suspect bark timing or a text's `m_nLines`
+  (it sets the lifetime), not `CGameObjectArray`. The same recording's AR1005
+  goblin hp (original 6->3, ours 6->5) does not come from the ids:
+  `globals.ai_rng_state` first differs in the frame dumps at 4320, after the
+  same walk divergence, so the attack rolls differ.
+
 ## Tooling
 
 - `replay compare` reports a `known_differences.json` entry that matched nothing, but does not fail on it. An entry carries no scenario, so one valid for another scenario would look stale. It stays a warning until entries carry a `scenario` field.
