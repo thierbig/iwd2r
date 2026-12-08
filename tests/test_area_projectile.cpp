@@ -125,8 +125,7 @@ public:
     // Silence every mixer touch made after this call (see the ctor note).
     void SilenceMixer()
     {
-        CSound::m_pSoundMixer =
-            reinterpret_cast<CSoundMixer*>(m_mixerStorage.data());
+        CSound::m_pSoundMixer = reinterpret_cast<CSoundMixer*>(m_mixerStorage.data());
     }
 
 private:
