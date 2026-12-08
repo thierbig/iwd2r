@@ -1,0 +1,260 @@
+# Area eighteen replay row 0x7586E0 CGameSprite::PickPockets: a rogue with
+# Pick Pockets ranks arms the thieving cursor and picks Hedron Kerdos's
+# pocket in the start area (AR1000). The action is 25, issued by
+# CGameSprite::OnActionButton's state 2 arm (GetIconIndex 36/40) after the
+# skill gate `baseStats.m_skills[PICK_POCKET] != 0`; the checks and the
+# transfers (the rand()%20 roll, the slot scan, rand()%3 gold-or-item, and
+# the stolen item into the personal inventory or game.party_gold) are all
+# inside the function.
+#
+# Why a new scenario: the existing inventory scenario's Fighter has Pick
+# Pockets 0, so the gate breaks before the action is issued; nothing in the
+# chargen roster of the existing scenarios can reach the row. This file is
+# the same start-area prefix as world_entry/inventory with the class changed
+# to Rogue (class row 9 at y 408) and both thieving skills trained, so no
+# existing step or checkpoint changes.
+#
+# The build: Moon Elf (race 2) Rogue (class 9, Chaotic Good), STR 10,
+# DEX 16 (four raises), CON 10 (two raises), INT/WIS/CHA 10; 16 skill
+# points: Open Lock 4, Pick Pockets 4, Move Silently 4, Hide 4 (all class
+# skills at cost 1, rank cap 4 at level 1); feat Ambidexterity (DEX 16 meets
+# its requirement). Chargen geometry is first_fight.txt's: Gender (400,128),
+# Male (400,286), Elf (400,163 then 400,198), Class (400,198 then the row),
+# Chaotic Good (400,233 then 400,198), abilities tab (400,268) with + at
+# x 499 rows STR 170/DEX 206/CON 242/INT 278/WIS 314/CHA 350, Skills
+# (400,303) with the list scrolled two rows down (scrollbar down arrow
+# 536,502) so that Move Silently (424), Open Lock (460) and Pick Pockets
+# (496) are on screen with their + at x 497, Feats (499,168 = Ambidexterity
+# for this list order), Appearance (400,338), Name (400,373) typed Probe,
+# Done (458,268), Party Formation Done (634,507), chapter Done (514,549).
+#
+# The thieving cursor: the rogue's action bar slot 3 (141,463) is the Skills
+# button (tooltip "Skills (D)"); it pages the bar to the modal skills list,
+# where Search is slot 1, Thieving slot 2 (103,463) and Stealth slot 3; the
+# click on Thieving arms state 2 / icon 36, the pickpocket arm. The next
+# click on a sprite issues action 25.
+#
+# Target: Hedron Kerdos (10HEDRON) at 2503,900, level 6, WIS 14, so the roll
+# is rand()%20 + (WIS modifier + level) + 1 against the rogue's Pick Pockets
+# skill + 10; the centred view puts him at screen 489,210 (the view is
+# centred on the party at 2414,897 with the two 528,460 clicks, first_fight's
+# recipe). Picking his pocket steals one of his items: the first run of this
+# scenario with seed 1 takes 00DAGG01 into the party's personal inventory
+# slot 18 and prints "Pick Pick Succeeded" (sic) in the feedback line; a gold
+# draw (rand()%3 == 0) raises game.party_gold instead.
+#
+# Status (2026-12-07, s218-e2): recorded with the original on MARVIN (seed 1,
+# injector exit 0, last frame 3063) and compared on FW13CACHY with
+# tools/rig/replay.py compare: both sides match at all 33 checkpoints and all
+# 102 periodic frame dumps. Our side, like the original, has chargen.class 9,
+# derived skills Pick Pockets 7 / Open Lock 7, and 00DAGG01 in personal
+# inventory slot 18 at the pickpocket checkpoints.
+#
+# PickLock (0x75BC70) is NOT in this scenario: its only locked targets in
+# AR1000 are the doors AR1000_Door1 (closed rect 958,486-1005,540, walk-to
+# 981,583) and AR1000_Door2 (2252,455-2503,601, walk-to 2363,600), and both
+# are outside the walkable prologue area: with the view centred on either
+# door's polygon the click cursor is the no-entry cursor and the party does
+# not path there (verified on our side with the area-map centring trick,
+# from the ship and from the dock at 2136,1001). No container in AR1000 is
+# locked either (all 25 have flags 0 and lock difficulty 100), so the
+# locked-target branch of PickLock cannot be reached in this area; the row
+# is covered by its own scenario against a reachable locked container in
+# AR1005 instead.
+# timeout: 360
+wait 60
+checkpoint menu
+# New Game (645,262), Done (537,562), slot 1 Create Character (530,100).
+click 645 262
+wait 90
+click 537 562
+wait 60
+click 530 100
+wait 90
+checkpoint chargen
+click 400 128
+wait 30
+click 400 286
+wait 20
+checkpoint male
+click 536 562
+wait 30
+checkpoint appearance
+click 536 562
+wait 30
+checkpoint gender_done
+# Race (400,163): Elf (400,198), Next.
+click 400 163
+wait 30
+click 400 198
+wait 20
+checkpoint elf
+click 536 562
+wait 30
+checkpoint race_done
+# Class (400,198): Rogue is row 9 at (400,408), Next.
+click 400 198
+wait 30
+click 400 408
+wait 30
+checkpoint rogue
+click 536 562
+wait 30
+checkpoint class_done
+# Alignment (400,233): Chaotic Good (400,198), Next.
+click 400 233
+wait 30
+click 400 198
+wait 20
+checkpoint chaotic_good
+click 536 562
+wait 30
+checkpoint alignment_done
+# Abilities (400,268): DEX four raises, CON two raises; 8 points stay
+# unspent and Yes (338,331) keeps them.
+click 400 268
+wait 30
+checkpoint abilities
+click 499 206
+wait 15
+click 499 206
+wait 15
+click 499 206
+wait 15
+click 499 206
+wait 15
+checkpoint dex_up
+click 499 242
+wait 15
+click 499 242
+wait 15
+checkpoint con_up
+click 536 562
+wait 30
+checkpoint points_prompt
+click 338 331
+wait 30
+checkpoint abilities_done
+# Skills (400,303): scroll the list two rows (down arrow 536,502) so Move
+# Silently (424), Open Lock (460) and Pick Pockets (496) show; then four
+# ranks each of Open Lock, Pick Pockets, Move Silently and Hide (316) for
+# the 16 points. Next stays disabled until every point is spent.
+click 400 303
+wait 30
+click 536 502
+wait 20
+click 536 502
+wait 20
+checkpoint skills_scrolled
+click 497 460
+wait 15
+click 497 460
+wait 15
+click 497 460
+wait 15
+click 497 460
+wait 15
+click 497 496
+wait 15
+click 497 496
+wait 15
+click 497 496
+wait 15
+click 497 496
+wait 15
+click 497 424
+wait 15
+click 497 424
+wait 15
+click 497 424
+wait 15
+click 497 424
+wait 15
+click 497 316
+wait 15
+click 497 316
+wait 15
+click 497 316
+wait 15
+click 497 316
+wait 20
+checkpoint skills_spent
+click 536 562
+wait 30
+# Feats: Ambidexterity is this class list's first row (499,168); Next.
+checkpoint feats
+click 499 168
+wait 20
+checkpoint feat_chosen
+click 536 562
+wait 30
+checkpoint feats_done
+# Appearance, Sound, both Next; Name (400,373) Probe; Done (458,268).
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+click 400 373
+wait 30
+type Probe
+wait 15
+click 458 268
+wait 30
+checkpoint named
+# Next finishes the character; Party Formation Done starts the game on the
+# chapter screen, whose Done loads AR1000.
+click 536 562
+wait 60
+checkpoint party_formation
+click 634 507
+wait 150
+checkpoint chapter
+click 514 549
+wait 150
+checkpoint world
+wait 300
+checkpoint world_settled
+# Hedron's opening dialog (entry 0), the same five replies as first_fight.
+checkpoint opening_dialog
+click 300 399
+wait 60
+click 340 437
+wait 60
+click 250 386
+wait 60
+click 280 437
+wait 60
+click 398 583
+wait 60
+click 250 399
+wait 120
+checkpoint opening_done
+# Centre the view on the party (2414,897): screen 400,216.
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+checkpoint view_centered
+# The bar's Skills button (141,463) opens the modal skills: Search (27),
+# Thieving (103), Stealth (141); Thieving arms the pickpocket cursor.
+click 141 463
+wait 30
+checkpoint thieving_mode
+click 103 463
+wait 30
+checkpoint thieving_armed
+shot thieving_armed
+# Hedron Kerdos at 2503,900 -> screen 489,210; the action walks Probe up and
+# picks his pocket: the dump carries the stolen item in the party's
+# inventory (slot 18, 00DAGG01 with seed 1) or party_gold, and the AI rand
+# draws that follow.
+click 489 210
+wait 80
+checkpoint pickpocket
+shot pickpocket
+wait 80
+checkpoint pickpocket_done
+quit
