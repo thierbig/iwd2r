@@ -1,9 +1,9 @@
 """0x4876E0 CGameDoor::DebugDump(const CString& message, BOOLEAN bEchoToScreen).
 
-Differential contract: the 12 CString::Format calls and the 14
-CScreenWorld::DisplayText calls (recorded, compared: world `this`,
-lMarker -1, bMoveToTop FALSE; sName/sText pointers masked -- exe builds
-them as stack temps, ours passes the msg arg block / stack temps).  The
+Differential contract: the 14 CScreenWorld::DisplayText calls (recorded,
+compared: world `this`, lMarker -1, bMoveToTop FALSE; sName/sText
+pointers masked -- exe builds them as stack temps, ours passes the msg
+arg block / stack temps) and the write-seq/final-state lanes.  The
 echo gate is driven both ways (echo_false: 0 calls both sides -- exe
 0x487712 reads the echo byte and jumps to the epilogue 0x487be5; ours
 wraps everything in if (bEchoToScreen)) and every flag arm across the
@@ -16,9 +16,12 @@ FINDING (fixed in this commit, src/CGameDoor.cpp): the exe prints a
 its regression set.
 
 Waivers (calls_eq-excluded or masked, by construction):
-1. Content parity at the stubs: Format literals and varargs are not
-   compared (c5a69b0 precedent) -- only the call count and the compared
-   DisplayText args carry the arm.
+1. The 12 CString::Format calls are inline_ok on BOTH sides (c5a69b0
+   precedent): the exe's 0x7faee8 is a cdecl variadic thunk (prologue
+   mov ecx,[esp+4]; lea eax,[esp+0xc] = &varargs; push va_list; push
+   fmt; call 0x7fab9b) whose arg layout differs from ours' thiscall
+   FormatPrintf -- the arm is carried by the compared DisplayText count
+   (14 both sides; a missing Format line is a missing DisplayText line).
 2. VC6 hoists the per-line "" temps into function-scope slots defaulted
    from the [0x8c1758] empty singleton, assigned per site via
    CString::operator=(LPCSTR) 0x7fcc88 and torn down by ~CString
@@ -28,9 +31,11 @@ Waivers (calls_eq-excluded or masked, by construction):
 3. ours' line-1 temp CString("DEBUG DUMP: CGameDoor") allocates through
    the CRT (std::malloc/std::memcpy/std::free in compat/mfc_string.cpp);
    the exe builds the same text by operator= from .rdata with no
-   allocation.  ours' IAT slots are bound to no-op stubs that return a
-   BLK-region scratch buffer (uncompared region) -- harness allocation,
-   not ours.
+   allocation.  ours' IAT slots are bound to no-op stubs; malloc returns
+   a low STACK-region scratch buffer (frames grow down from ESP0 =
+   STACK_LO+0xFF000, so +0x1000 is untouched) -- the ctor's CStringData
+   stores land in the stack region and are dropped by the write filter;
+   harness allocation, not ours.
 4. exe-only CResRef::GetResRef 0x78aa20 inline_ok ret-by-ecx (ours'
    conversion may inline; its buffer pointer is consumed by the masked
    Format vararg anyway).
@@ -90,7 +95,7 @@ def build(side, inp, pe, addrs, ctx):
     import struct
     from pathlib import Path
 
-    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    from machine import BLK_LO, BLK_PTR, STACK_LO, Machine, blk_alloc
     from layout import our_offsets
 
     p = struct.pack
@@ -102,7 +107,10 @@ def build(side, inp, pe, addrs, ctx):
     msg = blk_alloc(4)
     msgdata = blk_alloc(0x20)
     echo = blk_alloc(4)
-    scratch = blk_alloc(0x40)          # ours' malloc stand-in (waiver 3)
+    # ours' malloc stand-in (waiver 3): low stack region -- frames grow
+    # down from ESP0 = STACK_LO+0xFF000, so +0x1000 is untouched; the
+    # ctor's CStringData stores there are dropped by the write filter
+    scratch = STACK_LO + 0x1000
 
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
                 [('msg', msg, 4, 'ref'), ('echo', echo, 4, 'val')])
@@ -146,16 +154,14 @@ def build(side, inp, pe, addrs, ctx):
     w(addrs['chitin_orig'] if side == 'orig' else addrs['chitin_ours'],
       p('<I', chitin))
 
-    # The compared contract: 12 Format + 14 DisplayText per side.  fmt's
-    # `this` is sTemp (stack temps both sides -> generic 'STACK*'); the
-    # literal pointer is masked.  DisplayText compares the world `this`
-    # and the -1/FALSE markers; sName/sText pointers are masked.
+    # The compared contract: 14 DisplayText per side (world `this` and the
+    # -1/FALSE markers compared; sName/sText pointers masked).  Format is
+    # inline_ok both sides (waiver 1 -- exe thunk vs thiscall arg layouts).
     m.add_stub({'name': 'CString::Format', 'kind': 'code',
                 'addr': addrs['fmt_orig'] if side == 'orig'
                 else addrs['fmt_ours'],
                 'conv': 'thiscall', 'nargs': 1, 'pop': 0,
-                'arg_masks': [None, 0],
-                'default': {'ret': 0}})
+                'inline_ok': True, 'default': {'ret': 0}})
     m.add_stub({'name': 'CScreenWorld::DisplayText', 'kind': 'code',
                 'addr': addrs['dt_orig'] if side == 'orig'
                 else addrs['dt_ours'],
@@ -192,10 +198,11 @@ def build(side, inp, pe, addrs, ctx):
                     'nargs': 1, 'pop': 4, 'inline_ok': True,
                     'default': {'ret': 1}})
     else:
-        # ours' line-1 temp allocates through the CRT (waiver 3): return a
-        # BLK-region scratch buffer (uncompared) and let the ctor's own
-        # stores fill it; memcpy/free are no-ops.  Plain stubs -- bump_new/
-        # copy would RECORD heap writes the allocation-free exe can't match.
+        # ours' line-1 temp allocates through the CRT (waiver 3): return
+        # the low STACK-region scratch and let the ctor's own stores fill
+        # it (dropped by the write filter); memcpy/free are no-ops.  Plain
+        # stubs -- bump_new/copy would RECORD heap writes the
+        # allocation-free exe can't match.
         m.add_stub({'name': 'malloc', 'kind': 'iat',
                     'addr': addrs['malloc_ours'], 'conv': 'cdecl',
                     'nargs': 1, 'pop': 0, 'inline_ok': True,
