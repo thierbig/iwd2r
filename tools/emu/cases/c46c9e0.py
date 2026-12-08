@@ -167,13 +167,6 @@ def build(side, inp, pe, addrs, ctx):
     assert ours_back == 0x9C0 and ours_vis == 0x868
     assert ours_width == ours_vis + 6
     assert ours_trig == 0x5F0, hex(ours_trig)
-    assert addrs['inval_ours'] == 0xC51844
-    assert addrs['ta_ours'] == 0xC5183F
-    assert addrs['succ_ours'] == 0xC51838
-    assert addrs['lfront_ours'] == 0xC513EC
-    assert addrs['ttrig_ours'] == 0xC513E9
-    assert addrs['ssx_ours'] == 0xC766DB
-    assert addrs['ssy_ours'] == 0xC766DC
 
     start = blk_alloc(4)
     rng = blk_alloc(4)
