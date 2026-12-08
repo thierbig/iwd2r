@@ -552,6 +552,12 @@ void CGameDoor::DebugDump(const CString& message, BOOLEAN bEchoToScreen)
             -1,
             FALSE);
 
+        sTemp.Format("Reset Trap: %s", (m_dwFlags & 0x4) != 0 ? "TRUE" : "FALSE");
+        pWorld->DisplayText(CString(""),
+            sTemp,
+            -1,
+            FALSE);
+
         sTemp.Format("Trap Detection Difficulty: %d%%", m_trapDetectionDifficulty);
         pWorld->DisplayText(CString(""),
             sTemp,
