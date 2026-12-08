@@ -1,1 +1,44 @@
-[]
+[
+  {
+    "field": "world.explored_count",
+    "checkpoint": "north3",
+    "reason": "nondeterministic on the original: two recordings of the same scenario prefix disagree at this checkpoint. replay-runs/bash1 (original 1741) and replay-runs/bash2 (original 1742) have identical checkpoint dumps otherwise, and our engine matches the bash1 value; the original's visibility sweep reveals one boundary tile at a timing-dependent frame, so neither count is a port defect",
+    "evidence": "0x551840"
+  },
+  {
+    "field": "world.explored_count",
+    "checkpoint": "frame-6420",
+    "reason": "nondeterministic on the original: replay-runs/bash2's original reveals one boundary tile a few frames before replay-runs/bash1's original (identical scenario prefix, identical dumps otherwise); ours matches the bash1 timing. The world.explored_count difference lasts from frame-6420 to frame-6660 and resolves at frame-6690, where both sides count 1792",
+    "evidence": "0x551840"
+  },
+  {
+    "field": "world.explored_count",
+    "checkpoint": "frame-6450",
+    "reason": "nondeterministic on the original: replay-runs/bash2's original reveals one boundary tile a few frames before replay-runs/bash1's original (identical scenario prefix, identical dumps otherwise); ours matches the bash1 timing. The world.explored_count difference lasts from frame-6420 to frame-6660 and resolves at frame-6690, where both sides count 1792",
+    "evidence": "0x551840"
+  },
+  {
+    "field": "world.explored_count",
+    "checkpoint": "frame-6480",
+    "reason": "nondeterministic on the original: replay-runs/bash2's original reveals one boundary tile a few frames before replay-runs/bash1's original (identical scenario prefix, identical dumps otherwise); ours matches the bash1 timing. The world.explored_count difference lasts from frame-6420 to frame-6660 and resolves at frame-6690, where both sides count 1792",
+    "evidence": "0x551840"
+  },
+  {
+    "field": "world.explored_count",
+    "checkpoint": "frame-6600",
+    "reason": "nondeterministic on the original: replay-runs/bash2's original reveals one boundary tile a few frames before replay-runs/bash1's original (identical scenario prefix, identical dumps otherwise); ours matches the bash1 timing. The world.explored_count difference lasts from frame-6420 to frame-6660 and resolves at frame-6690, where both sides count 1792",
+    "evidence": "0x551840"
+  },
+  {
+    "field": "world.explored_count",
+    "checkpoint": "frame-6630",
+    "reason": "nondeterministic on the original: replay-runs/bash2's original reveals one boundary tile a few frames before replay-runs/bash1's original (identical scenario prefix, identical dumps otherwise); ours matches the bash1 timing. The world.explored_count difference lasts from frame-6420 to frame-6660 and resolves at frame-6690, where both sides count 1792",
+    "evidence": "0x551840"
+  },
+  {
+    "field": "world.explored_count",
+    "checkpoint": "frame-6660",
+    "reason": "nondeterministic on the original: replay-runs/bash2's original reveals one boundary tile a few frames before replay-runs/bash1's original (identical scenario prefix, identical dumps otherwise); ours matches the bash1 timing. The world.explored_count difference lasts from frame-6420 to frame-6660 and resolves at frame-6690, where both sides count 1792",
+    "evidence": "0x551840"
+  }
+]

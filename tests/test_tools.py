@@ -6676,7 +6676,13 @@ class OracleReplayCompareTest(unittest.TestCase):
             self.assertIn(screen, enum)
 
     def test_known_differences_file(self):
-        self.assertEqual(oracle.load_known(), [])
+        # The project accepts exactly one difference: the original's own
+        # run-to-run nondeterminism in world.explored_count during the bash
+        # scenario's north3 leg (replay-runs/bash1 vs replay-runs/bash2).
+        known = oracle.load_known()
+        self.assertEqual({entry['field'] for entry in known},
+                         {'world.explored_count'})
+        self.assertIn('north3', [entry['checkpoint'] for entry in known])
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, 'k.json')
             good = [{'field': 'globals.ai_rng_state', 'checkpoint': '*',

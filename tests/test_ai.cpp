@@ -7885,6 +7885,31 @@ TEST_CASE("ai: the door's special cursors dispatch the exe's action ids", "[ai][
     CHECK(pGame->m_nState == 0);
     CHECK(pGame->m_cButtonArray.m_nSelectedButton == 100);
 
+    // 0x487F4B-0x487F7D: the exe calls GroupAction with a copy of the static
+    // NULL_ACTION at 0x8C6118 and the bash action as the leader action, so
+    // only the group's leader is handed action 148; the other selected members
+    // get NULL_ACTION. The leader is the first member of the group list.
+    CGameSprite* pSprite2 = MakeSprite();
+    pGame->m_group.m_memberList.AddTail(
+        reinterpret_cast<LONG*>(static_cast<INT_PTR>(pSprite2->GetId())));
+    pSprite2->m_pArea = NULL;
+    ClearMessages();
+    pGame->m_nState = 2;
+    pGame->m_iconIndex = 12;
+    pDoor->CGameDoor::OnActionButton(pt);
+    REQUIRE(handler.m_messageList.GetCount() == 2);
+    POSITION pos = handler.m_messageList.GetHeadPosition();
+    auto* leaderAction = dynamic_cast<CMessageAddAction*>(handler.m_messageList.GetNext(pos));
+    REQUIRE(leaderAction != nullptr);
+    CHECK(leaderAction->m_action.m_actionID == 148);
+    CHECK(leaderAction->GetSource() == pSprite->GetId());
+    auto* memberAction = dynamic_cast<CMessageAddAction*>(handler.m_messageList.GetNext(pos));
+    REQUIRE(memberAction != nullptr);
+    CHECK(memberAction->m_action.m_actionID == CAIAction::NO_ACTION);
+    CHECK(memberAction->GetSource() == pSprite2->GetId());
+    CHECK(pGame->m_nState == 0);
+    pGame->m_group.m_memberList.RemoveTail();
+
     // Bash falls through to the plain cursor when door bit 0 is set.
     ClearMessages();
     pGame->m_nState = 2;

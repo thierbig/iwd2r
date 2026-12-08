@@ -1538,7 +1538,14 @@ void CGameDoor::OnActionButton(const CPoint& pt)
                 CAIAction action;
                 action.m_actionID = 148;
                 action.m_acteeID.Set(m_typeAI);
-                pGroup->GroupAction(action, TRUE, NULL);
+                // 0x487F4B-0x487F7D: the exe copies the static NULL_ACTION at
+                // 0x8C6118 into the by-value group action and passes the bash
+                // action as the leader action, so the group's leader bashes
+                // and the other selected members are handed NULL_ACTION (the
+                // container's icon-12 arm at 0x47EC92-0x47ECC4 has the same
+                // shape). The bash2 recording shows the original leaving the
+                // second selected character at action 0.
+                pGroup->GroupAction(CAIAction::NULL_ACTION, TRUE, &action);
 
                 pGame->m_nState = 0;
                 pGame->m_cButtonArray.m_nSelectedButton = 100;
