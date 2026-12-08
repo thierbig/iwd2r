@@ -35,12 +35,25 @@ The constants both sides classify against agree: exe .data 0x84ec10
 0x84ec1c = 0x6978 (27000 DAWN), 0x84ec34 = 0x182b8 (99000 NIGHT); ours'
 CTimerWorld statics are the same values, so no stubs needed for them.
 
-Widely-driven arms this file does NOT reach yet (deep-set extension
-planned): the post-gate HOUR draw (exe 0x46ff6c-0x46ff82, guarded by
-[0x84ec14] != 0), AddCurrentTime/FeedBack, the party walk, the LOS
-ring, and the whole spawn tail.  The sets below cover the activation
-gate, the day/night classification, hit and miss on both chances, and
-both zero gates.
+Undriven arms (fixture waivers, not stepping around any code delta):
+ 1. The whole success path past the zero gates (exe 0x46ff6c-0x470957:
+    the HOUR draw guarded by [0x84ec14] != 0, AddCurrentTime/FeedBack,
+    the protagonist walk, the nine-ray LOS ring, the spawn loop) is
+    not driven.  It has no early exit -- every success set would run
+    the spawn loop, which needs ~25 twin stubs (CCreatureFile
+    SetResRef/GetData/GetDataSize/ReleaseData/GetResRef, the CGameSprite
+    operator-new + ctor pair, SetResRef x2, GetDirection, GetOffsets,
+    GetCount, GetNearestOpenSquare, GetTerrainTable, GetPersonalSpace,
+    AddToArea, SetFacing, DisplayTextRef); the ctor half is
+    CGameSprite-class machinery (Bart's lane), and the row's turn
+    budget closed before that fixture could converge.
+ 2. The m_nCharacters == 0 protagonist position is a documented
+    divergence (ours starts ptProtagonist at (0, 0), see the NOTE in
+    src/CGameArea.cpp; the exe reads an unset stack point) -- a set
+    there would DIFF by construction, so none exists.
+The sets below cover the activation gate, the day/night classification
+(sub-DAWN and >= NIGHT both land on probNight), hit and miss on both
+chances, and both zero gates.
 
 Expected verdict: EQUAL per set.
 """
