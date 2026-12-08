@@ -43,11 +43,12 @@
 # slot 18 and prints "Pick Pick Succeeded" (sic) in the feedback line; a gold
 # draw (rand()%3 == 0) raises game.party_gold instead.
 #
-# Status (2026-12-07, s218-e2): played on our side only (replay mode,
-# headless, seed 1): runs reach 00DAGG01 in inventory slot 18 at the
-# pickpocket checkpoint; chargen.class is 9 and the derived skills carry
-# Pick Pockets 7 (4 ranks + DEX) and Open Lock 7. The original recording is
-# still needed (MARVIN) for the record+compare evidence.
+# Status (2026-12-07, s218-e2): recorded with the original on MARVIN (seed 1,
+# injector exit 0, last frame 3063) and compared on FW13CACHY with
+# tools/rig/replay.py compare: both sides match at all 33 checkpoints and all
+# 102 periodic frame dumps. Our side, like the original, has chargen.class 9,
+# derived skills Pick Pockets 7 / Open Lock 7, and 00DAGG01 in personal
+# inventory slot 18 at the pickpocket checkpoints.
 #
 # PickLock (0x75BC70) is NOT in this scenario: its only locked targets in
 # AR1000 are the doors AR1000_Door1 (closed rect 958,486-1005,540, walk-to
@@ -57,7 +58,9 @@
 # not path there (verified on our side with the area-map centring trick,
 # from the ship and from the dock at 2136,1001). No container in AR1000 is
 # locked either (all 25 have flags 0 and lock difficulty 100), so the
-# locked-target branch of PickLock cannot be reached in this area.
+# locked-target branch of PickLock cannot be reached in this area; the row
+# is covered by its own scenario against a reachable locked container in
+# AR1005 instead.
 # timeout: 360
 wait 60
 checkpoint menu
