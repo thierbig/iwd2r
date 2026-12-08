@@ -16242,8 +16242,13 @@ void CGameSprite::ProcessAI()
                 field_72AA = TRUE;
                 m_animation.SetMoveScale(6);
 
+                // The distance is rounded to nearest before __ftol: the exe calls
+                // CUtil_Hypotenuse (0x7E8034), then fadds the 0.5 double at 0x848DD0
+                // (the fadd at 0x72BCAD) and truncates with __ftol (0x72BCB6), like
+                // the walk step and the 0x72F50B re-pace.
                 nDistance = static_cast<LONG>(sqrt(static_cast<double>((m_posDest.y - m_pos.y) * (m_posDest.y - m_pos.y) * 16 / 9
-                    + (m_posDest.x - m_pos.x) * (m_posDest.x - m_pos.x))));
+                                                  + (m_posDest.x - m_pos.x) * (m_posDest.x - m_pos.x)))
+                    + 0.5);
                 if (nDistance != 0) {
                     m_posDelta.x = static_cast<LONG>((m_posDest.x - m_pos.x) * 1024 * static_cast<UINT>(m_animation.GetMoveScale())) / nDistance;
                     m_posDelta.y = static_cast<LONG>((m_posDest.y - m_pos.y) * 4 / 3 * 1024 * static_cast<UINT>(m_animation.GetMoveScale())) / nDistance;
@@ -16258,8 +16263,13 @@ void CGameSprite::ProcessAI()
             m_animation.SetMoveScale(6);
 
             if (field_72A8 != 6) {
+                // The distance is rounded to nearest before __ftol: the exe calls
+                // CUtil_Hypotenuse (0x7E8034), then fadds the 0.5 double at 0x848DD0
+                // (the fadd at 0x72BE48) and truncates with __ftol (0x72BE51), like
+                // the walk step and the 0x72F50B re-pace.
                 nDistance = static_cast<LONG>(sqrt(static_cast<double>((m_posDest.y - m_pos.y) * (m_posDest.y - m_pos.y) * 16 / 9
-                    + (m_posDest.x - m_pos.x) * (m_posDest.x - m_pos.x))));
+                                                  + (m_posDest.x - m_pos.x) * (m_posDest.x - m_pos.x)))
+                    + 0.5);
                 if (nDistance != 0) {
                     m_posDelta.x = static_cast<LONG>((m_posDest.x - m_pos.x) * 1024 * static_cast<UINT>(m_animation.GetMoveScale())) / nDistance;
                     m_posDelta.y = static_cast<LONG>((m_posDest.y - m_pos.y) * 4 / 3 * 1024 * static_cast<UINT>(m_animation.GetMoveScale())) / nDistance;
@@ -16275,8 +16285,12 @@ void CGameSprite::ProcessAI()
         field_562C = TRUE;
 
         if (field_72A8 != 6) {
+            // The distance is rounded to nearest before __ftol: the exe calls
+            // CUtil_Hypotenuse (0x7E8034), then fadds the 0.5 double at 0x848DD0
+            // (the fadd at 0x72BFE7) and truncates with __ftol (0x72BFF0).
             nDistance = static_cast<LONG>(sqrt(static_cast<double>((m_posDest.y - m_pos.y) * (m_posDest.y - m_pos.y) * 16 / 9
-                + (m_posDest.x - m_pos.x) * (m_posDest.x - m_pos.x))));
+                                              + (m_posDest.x - m_pos.x) * (m_posDest.x - m_pos.x)))
+                + 0.5);
             if (nDistance != 0) {
                 m_posDelta.x = static_cast<LONG>((m_posDest.x - m_pos.x) * 1024 * static_cast<UINT>(m_animation.GetMoveScale())) / nDistance;
                 m_posDelta.y = static_cast<LONG>((m_posDest.y - m_pos.y) * 4 / 3 * 1024 * static_cast<UINT>(m_animation.GetMoveScale())) / nDistance;
