@@ -5394,13 +5394,13 @@ void __stdcall SpawnCorcatCreature(CGameArea* pArea, const CPoint& pt, SHORT nDi
         0x7FFFFFFF,
         CPoint(-1, -1),
         0);
-    // NOTE: the exe has no null branch between the allocation and the
-    // SetResRef below (an OOM would dereference NULL there); the port stops
-    // here instead, keeping the CRE release on the way out.
-    if (pNewSprite == NULL) {
-        creatureFile.ReleaseData();
-        return;
-    }
+    // NOTE: the exe's only null test sits between the allocation and the
+    // ctor (0x581AF2: on NULL it skips the ctor but still runs the resref
+    // setup below -- undefined behaviour on OOM), and its later test at
+    // 0x581B61 (after SetResRef/ReleaseData) is dead: a NULL sprite already
+    // crashed there.  The port checks once, up front, cleanly -- same
+    // reachable behaviour for any non-NULL allocation, which is the only
+    // defined case.
 
     pNewSprite->SetResRef(CResRef(creatureFile.GetResRef().GetResRefStr()));
     creatureFile.ReleaseData();
