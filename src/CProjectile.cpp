@@ -5338,9 +5338,10 @@ CProjectile8515DC::CProjectile8515DC()
     m_lifeSpan = 10;
 }
 
-static void SpawnCorcatCreature(CGameArea* pArea, const CPoint& pt, SHORT nDirection);
+static void __stdcall SpawnCorcatCreature(CGameArea* pArea, const CPoint& pt, SHORT nDirection);
 
 // 0x5818F0
+// __stdcall: the exe returns `ret 0xC` (0x581C82), callee-cleaned three args.
 // Type 352's Fire: a host-only routine that spawns five fixed "corcat"
 // creature sprites at grid positions around 0xB00/0x800 with facings 14/14/
 // 14/12/12. It ignores every argument but pArea. The exe's first check is
@@ -5376,7 +5377,7 @@ void CProjectile84DAD4::Fire(CGameArea* pArea, LONG source, LONG target, CPoint 
 // animation list type, and sets the facing. The exe's static CString
 // (0x8E52C0, guarded by 0x8E4EB0, destructor registered at 0x581C90) is the
 // function-local `static CString` below.
-void SpawnCorcatCreature(CGameArea* pArea, const CPoint& pt, SHORT nDirection)
+void __stdcall SpawnCorcatCreature(CGameArea* pArea, const CPoint& pt, SHORT nDirection)
 {
     static CString s_corcat = "corcat";
 
