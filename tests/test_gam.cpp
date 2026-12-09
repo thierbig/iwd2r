@@ -1044,6 +1044,102 @@ TEST_CASE("gam: SortLists drops a queued object deleted before the sort", "[gam]
     CHECK(FrontIds(pArea) == front);
 }
 
+// RemoveObject's (0x477550) duplicate guard is asymmetric in the original:
+// front/back append on a Find MISS (0x47770E/0x4776F4 `jne 0x477718` over
+// the 0x477713 AddTail) while the FLIGHT arm is branch-INVERTED (0x4776D8
+// test / 0x4776DA `je 0x477718` on miss, 0x4776DC `jmp 0x477710` on hit),
+// so a flight remove re-appends a duplicate and drops a new entry.  The
+// session-open walk arm removes the queued id and RETURNS early, skipping
+// the guard (0x477699 RemoveAt, 0x4776B8 leave, 0x4776C1 ret).  Driven on
+// real compat lists; the walk arm uses the network flags faked
+// (GetSessionOpen reads the plain member m_bConnectionEstablished).
+TEST_CASE("gam: RemoveObject's flight duplicate guard is inverted vs front/back", "[gam][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    NewGameWithOneCharacter(cre, "Probe");
+    pGame->UpdateCharacterSlots();
+    pGame->SetupCharacters(FALSE);
+    CGameArea* pArea = pGame->m_pGameAreaMaster;
+    REQUIRE(pArea != NULL);
+
+    int sentinel = 0;
+    const POSITION pos = reinterpret_cast<POSITION>(&sentinel);
+
+    // Closed session (the engine's default): only the duplicate guard
+    // runs.  Front and back append on a miss and keep their single entry
+    // on a hit.
+    CHECK(pArea->m_lVertSortRemove.IsEmpty());
+    pArea->RemoveObject(pos, CGAMEOBJECT_LIST_FRONT, 0x1234);
+    CHECK(pArea->m_lVertSortRemove.GetCount() == 1);
+    pArea->RemoveObject(pos, CGAMEOBJECT_LIST_FRONT, 0x1234);
+    CHECK(pArea->m_lVertSortRemove.GetCount() == 1);
+
+    CHECK(pArea->m_lVertSortBackRemove.IsEmpty());
+    pArea->RemoveObject(pos, CGAMEOBJECT_LIST_BACK, 0x1234);
+    CHECK(pArea->m_lVertSortBackRemove.GetCount() == 1);
+    pArea->RemoveObject(pos, CGAMEOBJECT_LIST_BACK, 0x1234);
+    CHECK(pArea->m_lVertSortBackRemove.GetCount() == 1);
+
+    // Flight is inverted: a NEW entry is dropped ...
+    CHECK(pArea->m_lVertSortFlightRemove.IsEmpty());
+    pArea->RemoveObject(pos, CGAMEOBJECT_LIST_FLIGHT, 0x1234);
+    CHECK(pArea->m_lVertSortFlightRemove.IsEmpty());
+    // ... and a DUPLICATE is re-appended.
+    int flightSentinel = 0;
+    pArea->m_lVertSortFlightRemove.AddTail(reinterpret_cast<POSITION>(&flightSentinel));
+    pArea->RemoveObject(reinterpret_cast<POSITION>(&flightSentinel), CGAMEOBJECT_LIST_FLIGHT, 0x1234);
+    CHECK(pArea->m_lVertSortFlightRemove.GetCount() == 2);
+
+    // Session-open walk arm, network flags faked and restored.  A walk hit
+    // RemoveAt's the queued id and RETURNS early, skipping the guard
+    // (0x477699 RemoveAt, 0x4776B8 leave, 0x4776C1 ret): the add list is
+    // drained, the remove lists untouched.  A walk MISS falls through to
+    // the guard, where flight's inverted arm re-appends the duplicate.
+    // Setup queued real object ids into the add lists; drop them raw
+    // (SortLists itself is unusable here -- it RemoveAt's the *Remove
+    // entries through the main lists, and ours below are sentinel values).
+    while (!pArea->m_lVertSortAdd.IsEmpty())
+        pArea->m_lVertSortAdd.RemoveHead();
+    while (!pArea->m_lVertSortBackAdd.IsEmpty())
+        pArea->m_lVertSortBackAdd.RemoveHead();
+    while (!pArea->m_lVertSortFlightAdd.IsEmpty())
+        pArea->m_lVertSortFlightAdd.RemoveHead();
+    REQUIRE(pArea->m_lVertSortAdd.IsEmpty());
+    REQUIRE(pArea->m_lVertSortFlightAdd.IsEmpty());
+    CNetwork& network = g_pChitin->cNetwork;
+    const BOOLEAN bConnectionBefore = network.m_bConnectionEstablished;
+    network.m_bConnectionEstablished = TRUE;
+    pArea->m_lVertSortAdd.AddTail(reinterpret_cast<int*>(static_cast<INT_PTR>(0xABCD)));
+    pArea->RemoveObject(pos, CGAMEOBJECT_LIST_FRONT, 0xABCD);
+    CHECK(pArea->m_lVertSortAdd.IsEmpty());
+    CHECK(pArea->m_lVertSortRemove.GetCount() == 1);
+    pArea->m_lVertSortFlightAdd.AddTail(reinterpret_cast<int*>(static_cast<INT_PTR>(0xABCE)));
+    pArea->RemoveObject(reinterpret_cast<POSITION>(&flightSentinel), CGAMEOBJECT_LIST_FLIGHT, 0xABCF);
+    CHECK(pArea->m_lVertSortFlightAdd.GetCount() == 1);
+    CHECK(pArea->m_lVertSortFlightRemove.GetCount() == 3);
+    network.m_bConnectionEstablished = bConnectionBefore;
+
+    // Leave the sort machinery the empty lists it expects.
+    while (!pArea->m_lVertSortRemove.IsEmpty())
+        pArea->m_lVertSortRemove.RemoveHead();
+    while (!pArea->m_lVertSortBackRemove.IsEmpty())
+        pArea->m_lVertSortBackRemove.RemoveHead();
+    while (!pArea->m_lVertSortFlightRemove.IsEmpty())
+        pArea->m_lVertSortFlightRemove.RemoveHead();
+}
+
 // M1 Review Focus 2, the two-area save: AR1001 loaded beside AR1000 (its
 // creatures carry effect 261, IcewindCGameEffectImmunityToEffectAndResource,
 // whose ApplyEffect is ported). AR1001 is in MASTAREA.2DA, so loading it

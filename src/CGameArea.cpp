@@ -5895,9 +5895,13 @@ void CGameArea::RemoveObject(POSITION posVertList, BYTE listType, LONG id)
         }
     }
 
-    // NOTE: The `Find` calls are the original's duplicate guard: `AddTail`
-    // runs only when the POSITION is not already in the list (0x4776D3/
-    // 0x4776ED/0x477707 tests, 0x477713 AddTail).
+    // NOTE: The `Find` calls are the original's duplicate guard, but the
+    // flight arm is branch-INVERTED vs the front/back arms: front/back
+    // AddTail only on a Find MISS (0x47770E/0x4776F4 `jne` over 0x477713
+    // AddTail), while flight AddTail runs on a Find HIT (0x4776D8 test /
+    // 0x4776DA `je 0x477718` on miss, 0x4776DC `jmp 0x477710` on hit) --
+    // duplicates re-append and genuinely new flight entries are dropped.
+    // Reproduced verbatim; do not "fix" the asymmetry.
     switch (listType) {
     case CGAMEOBJECT_LIST_FRONT:
         if (m_lVertSortRemove.Find(posVertList) == NULL) {
@@ -5910,7 +5914,8 @@ void CGameArea::RemoveObject(POSITION posVertList, BYTE listType, LONG id)
         }
         break;
     case CGAMEOBJECT_LIST_FLIGHT:
-        if (m_lVertSortFlightRemove.Find(posVertList) == NULL) {
+        // Inverted guard, per the NOTE above.
+        if (m_lVertSortFlightRemove.Find(posVertList) != NULL) {
             m_lVertSortFlightRemove.AddTail(posVertList);
         }
         break;
