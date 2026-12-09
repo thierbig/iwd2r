@@ -15,6 +15,7 @@
 #include "CVisualEffect.h"
 
 #include <math.h>
+#include <new>
 
 // 0x52AD60
 CProjectileBAM::CProjectileBAM(CResRef resRef)
@@ -1067,11 +1068,11 @@ void CProjectileExplodingFlame::AIUpdate()
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
+    CString sEmpty; // the original constructs this before the time-stop gate
+
     if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
         return;
     }
-
-    CString sEmpty;
 
     if (m_nState == 0) {
         m_animation->FrameAdvance();
@@ -1118,33 +1119,48 @@ void CProjectileExplodingFlame::AIUpdate()
                 UpdateBasedOnTargetPoint(ptTarget.x, ptTarget.y);
             }
 
+            // The exe (0x52EE2C-0x52EE3E) stores the incremented tick in both
+            // arms and spawns the trail iff the OLD tick was 0, so the BYTE
+            // wraps at 256; it is never reset after a spawn.
             if (++m_trailTick == 1) {
-                m_trailTick = 0;
-
                 for (int nChunk = 0; nChunk < 3; nChunk++) {
-                    LONG nRandX = rand();
-                    LONG nRandY = rand();
+                    // The exe's VC6 compiles `new CGameObject85BF7C(...)` as
+                    // operator new (0x52EE44/0x52EF15/0x52EFC1), a NULL check
+                    // that skips the whole chunk body on failure, THEN the two
+                    // rand draws and the ctor call.  clang evaluates ctor
+                    // arguments before allocating, which would draw the rands
+                    // before the new and even on failure -- observable, so the
+                    // exe's order is spelled out (deterministic rand draws,
+                    // exe 0x52EE44..0x52F091).
+                    CGameObject85BF7C* pTrail =
+                        static_cast<CGameObject85BF7C*>(
+                            ::operator new(sizeof(CGameObject85BF7C)));
+                    if (pTrail != NULL) {
+                        LONG nRandX = rand();
+                        LONG nRandY = rand();
 
-                    LONG nDivisor = nChunk == 0 ? (m_deltaX << 2) / 3
-                                   : nChunk == 1 ? m_deltaX
-                                                 : (m_deltaX << 1) / 3;
-                    LONG nDivisorY = nChunk == 0 ? (m_deltaY << 2) / 3
-                                    : nChunk == 1 ? m_deltaY
-                                                  : (m_deltaY << 1) / 3;
+                        LONG nDivisor = nChunk == 0 ? (m_deltaX << 2) / 3
+                                       : nChunk == 1 ? m_deltaX
+                                                     : (m_deltaX << 1) / 3;
+                        LONG nDivisorY = nChunk == 0 ? (m_deltaY << 2) / 3
+                                        : nChunk == 1 ? m_deltaY
+                                                      : (m_deltaY << 1) / 3;
 
-                    LONG nX = (m_pos.x - 2 + nRandY % 5) * 0x400 - nDivisor;
-                    LONG nY = (m_pos.y - 2 + nRandX % 5) * 0x400 - nDivisorY;
+                        LONG nX = (m_pos.x - 2 + nRandY % 5) * 0x400 - nDivisor;
+                        LONG nY = (m_pos.y - 2 + nRandX % 5) * 0x400 - nDivisorY;
 
-                    new CGameObject85BF7C(0x300,
-                        m_trailColorRanges,
-                        sEmpty,
-                        m_pArea,
-                        CPoint(nX, nY),
-                        -m_posZ,
-                        CPoint(0, 0),
-                        0,
-                        0,
-                        1);
+                        ::new (static_cast<void*>(pTrail))
+                            CGameObject85BF7C(0x300,
+                                m_trailColorRanges,
+                                sEmpty,
+                                m_pArea,
+                                CPoint(nX, nY),
+                                -m_posZ,
+                                CPoint(0, 0),
+                                0,
+                                0,
+                                1);
+                    }
                 }
             }
 
