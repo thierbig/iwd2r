@@ -112,7 +112,7 @@ void CProjectileArea::AIUpdate()
         m_nTriggerCountdown = m_nTriggerInterval;
     }
 
-    if (!m_explosion2.m_sound.empty() && !m_loopingSound.IsSoundPlaying()) {
+    if (!m_explosion3.m_sound.empty() && !m_loopingSound.IsSoundPlaying()) {
         m_loopingSound.Play(m_pos.x, m_pos.y, 0, FALSE);
     }
 

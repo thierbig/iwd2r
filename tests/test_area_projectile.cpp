@@ -14,8 +14,10 @@
 #define NOMINMAX
 #include <catch2/catch_test_macros.hpp>
 
+#include "CBaldurChitin.h"
 #include "CChitin.h"
 #include "CDimmKeyTable.h"
+#include "CInfGame.h"
 #include "CProjectileArea.h"
 #include "CSound.h"
 #include "CSoundMixer.h"
@@ -55,6 +57,7 @@ public:
     AreaFixture()
     {
         m_pPreviousChitin = g_pChitin;
+        m_pPreviousBaldur = g_pBaldurChitin;
         m_pPreviousMixer = CSound::m_pSoundMixer;
         m_previousWarpChitin = CWarp::pChitin;
         m_previousWarpDimm = CWarp::pDimm;
@@ -96,6 +99,17 @@ public:
         // chitin's uninitialised mixer; tests re-point it after
         // constructing.
         m_mixerStorage.assign(sizeof(CSoundMixer), 0);
+
+        // A zeroed CBaldurChitin with a zeroed CInfGame behind
+        // m_pObjectGame (the test_cluaconsole.cpp precedent): AIUpdate's
+        // time-stop head reads g_pBaldurChitin->GetObjectGame() and gates
+        // on game->m_nTimeStop != 0 (exe [game+0x4b40], 0x56fb18) before
+        // comparing m_nTimeStopCaster (exe [game+0x4b44], 0x56fb25); a
+        // zeroed game takes the no-time-stop path.
+        m_baldurStorage.assign(sizeof(CBaldurChitin), 0);
+        m_gameStorage.assign(sizeof(CInfGame), 0);
+        g_pBaldurChitin = reinterpret_cast<CBaldurChitin*>(m_baldurStorage.data());
+        g_pBaldurChitin->m_pObjectGame = reinterpret_cast<CInfGame*>(m_gameStorage.data());
     }
 
     ~AreaFixture()
@@ -112,6 +126,7 @@ public:
         delete m_pEngine;
         m_pEngine = NULL;
         g_pChitin = m_pPreviousChitin;
+        g_pBaldurChitin = m_pPreviousBaldur;
         CSound::m_pSoundMixer = m_pPreviousMixer;
         CWarp::pChitin = m_previousWarpChitin;
         CWarp::pDimm = m_previousWarpDimm;
@@ -130,6 +145,7 @@ public:
 
 private:
     CChitin* m_pPreviousChitin = NULL;
+    CBaldurChitin* m_pPreviousBaldur = NULL;
     CSoundMixer* m_pPreviousMixer = NULL;
     CChitin* m_previousWarpChitin = NULL;
     CDimm* m_previousWarpDimm = NULL;
@@ -140,6 +156,8 @@ private:
     CWarp* m_pEngine = NULL;
     std::vector<CDimmKeyTableEntry> m_entries;
     std::vector<unsigned char> m_mixerStorage;
+    std::vector<unsigned char> m_baldurStorage;
+    std::vector<unsigned char> m_gameStorage;
 };
 
 } // namespace
@@ -231,4 +249,100 @@ TEST_CASE("area arrival (0x56F410): the arrival sound is requested on m_sound", 
     // No explosion sound was planted: both blocks skipped.
     CHECK(proj.m_explosionSound.GetResRef() == "");
     CHECK(proj.m_loopingSound.GetResRef() == "");
+}
+
+namespace {
+// AIUpdate's trigger tail fetches its targets through the virtual
+// GetTargets/ApplyToTargets pair; the real GetTargets walks m_pArea,
+// which these tests plant as a raw pointer, so the tick tests substitute
+// empty overrides.
+class TickProjectile : public CProjectileArea {
+public:
+    explicit TickProjectile(int id)
+        : CProjectileArea(id)
+    {
+    }
+
+    std::list<LONG> GetTargets() override
+    {
+        return std::list<LONG>();
+    }
+
+    void ApplyToTargets(std::list<LONG>& targets) override
+    {
+        (void)targets;
+    }
+};
+} // namespace
+
+// The looping sound replays from the THIRD explosion description; the
+// second one is the decoy -- the exe's tick gate (0x56fd5b) reads
+// +0x558, m_explosion3.m_sound.m_nLen, not +0x51E,
+// m_explosion2.m_sound.m_nLen (the same slip OnArrival's 0x56f6d7 block
+// had, fixed there already).
+TEST_CASE("area tick (0x56FAF0): the looping gate reads the third explosion's sound", "[areaprojectile]")
+{
+    AreaFixture fixture;
+
+    TickProjectile proj(30);
+    fixture.SilenceMixer();
+    proj.m_pos = CPoint(120, 240);
+    proj.m_pArea = reinterpret_cast<CGameArea*>(0x1234);
+    proj.m_bExploded = TRUE;
+    proj.m_nTriggerCountdown = 1;
+    proj.m_nTriggerInterval = 1;
+    proj.m_nDuration = 10;
+    proj.m_explosion2.m_sound = "BBB00002";
+    proj.m_explosion3.m_sound = "CCC00003";
+    // OnArrival's channel state without the mixer machinery (SetChannel
+    // needs an initialized mixer): the area id must match the mixer's
+    // active area or Play returns before storing the coordinates, and a
+    // negative mixer listener x takes Play's early range-volume arm
+    // (src/CSound.cpp:709) so the pan/range division never runs on the
+    // zeroed mixer's m_nPanRange.
+    proj.m_loopingSound.m_nArea = reinterpret_cast<DWORD_PTR>(proj.m_pArea);
+    CSoundMixer* pMixer = static_cast<CSoundMixer*>(CSound::m_pSoundMixer);
+    pMixer->m_nActiveArea = reinterpret_cast<DWORD_PTR>(proj.m_pArea);
+    pMixer->m_nXCoordinate = -1;
+    proj.m_loopingSound.m_nXCoordinate = -77;
+
+    proj.AIUpdate();
+
+    // The gate passed on m_explosion3.m_sound: Play stored the tick's
+    // position into the looping sound.
+    CHECK(proj.m_loopingSound.m_nXCoordinate == 120);
+    CHECK(proj.m_loopingSound.m_nYCoordinate == 240);
+    CHECK(proj.m_loopingSound.m_nZCoordinate == 0);
+    // The trigger reloaded from the interval; the duration still ticked.
+    CHECK(proj.m_nTriggerCountdown == 1);
+    CHECK(proj.m_nDuration == 9);
+}
+
+TEST_CASE("area tick (0x56FAF0): an empty third sound leaves the loop silent", "[areaprojectile]")
+{
+    AreaFixture fixture;
+
+    TickProjectile proj(30);
+    fixture.SilenceMixer();
+    proj.m_pos = CPoint(120, 240);
+    proj.m_pArea = reinterpret_cast<CGameArea*>(0x1234);
+    proj.m_bExploded = TRUE;
+    proj.m_nTriggerCountdown = 1;
+    proj.m_nTriggerInterval = 1;
+    proj.m_nDuration = 10;
+    // Only the decoy second explosion carries a sound -- the pre-fix
+    // port gated on it and played; the exe ignores it here.
+    proj.m_explosion2.m_sound = "BBB00002";
+    proj.m_explosion3.m_sound = "";
+    proj.m_loopingSound.m_nArea = reinterpret_cast<DWORD_PTR>(proj.m_pArea);
+    static_cast<CSoundMixer*>(CSound::m_pSoundMixer)->m_nActiveArea = reinterpret_cast<DWORD_PTR>(proj.m_pArea);
+    proj.m_loopingSound.m_nXCoordinate = -77;
+
+    proj.AIUpdate();
+
+    // Play never ran: the coordinates are untouched.
+    CHECK(proj.m_loopingSound.m_nXCoordinate == -77);
+    CHECK(proj.m_loopingSound.m_nYCoordinate == 0);
+    CHECK(proj.m_nTriggerCountdown == 1);
+    CHECK(proj.m_nDuration == 9);
 }
