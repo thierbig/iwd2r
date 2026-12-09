@@ -5398,9 +5398,13 @@ void __stdcall SpawnCorcatCreature(CGameArea* pArea, const CPoint& pt, SHORT nDi
     // ctor (0x581AF2: on NULL it skips the ctor but still runs the resref
     // setup below -- undefined behaviour on OOM), and its later test at
     // 0x581B61 (after SetResRef/ReleaseData) is dead: a NULL sprite already
-    // crashed there.  The port checks once, up front, cleanly -- same
-    // reachable behaviour for any non-NULL allocation, which is the only
-    // defined case.
+    // crashed there.  The port checks once, here, cleanly (never copy the
+    // UB) -- same reachable behaviour for any non-NULL allocation, which is
+    // the only defined case.
+    if (pNewSprite == NULL) {
+        creatureFile.ReleaseData();
+        return;
+    }
 
     pNewSprite->SetResRef(CResRef(creatureFile.GetResRef().GetResRefStr()));
     creatureFile.ReleaseData();
