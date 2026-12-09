@@ -24,6 +24,7 @@
 #include "CTimerWorld.h"
 #include "CVidPalette.h"
 #include "IcewindCGameEffects.h"
+#include "IcewindMisc.h"
 #include "engine_world.h"
 #include "msvc_rand.h"
 #include "render_surfaces.h"
@@ -5542,4 +5543,25 @@ TEST_CASE("visual projectiles: the exploding family overrides the exe's AIUpdate
     REQUIRE(MsvcSlot(VtableSlot(&CProjectileExplodingFlame::Explode)) == 0x88);
     REQUIRE(MsvcSlot(VtableSlot(&CProjectileSkullTrap::Explode)) == 0x88);
 #endif
+}
+
+// IcewindMisc::sub_5847B0 (0x5847B0) rounds the WHOLE coordinate sum in one
+// truncation: the exe computes x87 doubles radius*radius/(x*x+y*y), sqrt,
+// then per coordinate fld v; fmul x; fild pt.x; fadd; __ftol -- the base
+// point is inside the cast. A fractional negative delta therefore rounds
+// into the base (20 + (-19.799) truncates to 0), not away from it.
+TEST_CASE("projectile beam corner points round the coordinate sum", "[projectile][geometry]")
+{
+    // 28/28.284... = 0.9899494936...: the two perpendiculars of a beam from
+    // (10,20) towards (30,40) with the distance 28 -- the case that caught
+    // the old delta-truncating port ((29,1)/(−9,1) instead of (29,0)/(−9,0)).
+    CHECK(IcewindMisc::sub_5847B0(CPoint(10, 20), 20, -20, 28) == CPoint(29, 0));
+    CHECK(IcewindMisc::sub_5847B0(CPoint(10, 20), -20, 20, 28) == CPoint(-9, 39));
+    CHECK(IcewindMisc::sub_5847B0(CPoint(10, 20), -20, -20, 28) == CPoint(-9, 0));
+
+    // An exact unit ratio stays exact.
+    CHECK(IcewindMisc::sub_5847B0(CPoint(100, 200), 3, 4, 5) == CPoint(103, 204));
+
+    // The zero guard returns the base point untouched.
+    CHECK(IcewindMisc::sub_5847B0(CPoint(7, -3), 0, 0, 28) == CPoint(7, -3));
 }

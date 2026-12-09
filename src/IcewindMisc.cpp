@@ -73,8 +73,15 @@ CPoint IcewindMisc::sub_584610(INT nDirection)
 CPoint IcewindMisc::sub_5847B0(const CPoint& pt, int x, int y, int radius)
 {
     if (x != 0 || y != 0) {
-        float v1 = static_cast<float>(sqrt(static_cast<float>(radius * radius) / static_cast<float>(x * x + y * y)));
-        return CPoint(pt.x + static_cast<int>(x * v1), pt.y + static_cast<int>(y * v1));
+        // The exe converts radius*radius and x*x+y*y to x87 doubles, divides,
+        // and takes the sqrt as a double; each result coordinate is then ONE
+        // truncation of the whole sum pt.x + x*v (fld v; fmul x; fild pt.x;
+        // fadd; __ftol) — the base point is inside the cast, so a
+        // fractional-negative delta rounds into the base instead of away
+        // from it (pt=(10,20), x=20, y=-20, radius=28 gives (29,0), not
+        // (29,1)).
+        double v1 = sqrt(static_cast<double>(radius * radius) / static_cast<double>(x * x + y * y));
+        return CPoint(static_cast<int>(pt.x + x * v1), static_cast<int>(pt.y + y * v1));
     } else {
         return pt;
     }
