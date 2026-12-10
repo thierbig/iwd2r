@@ -6221,14 +6221,24 @@ void CGameArea::SetNight()
     if (m_sndAmbientNight.IsSoundPlaying()) {
         m_sndAmbientNight.SetVolume(m_sndAmbientNightVolume * m_sndAmbientVolume / 100);
     } else {
+        // NOTE: The exe picks the resref before any request work: the == 1 arm
+        // builds the temp from m_headerSound.m_nightAmbient (0x478231, temp
+        // from [esi+0x98]) and the != 1 arm from m_nightAmbientExtended
+        // (0x47831A, byte-identical shape from [esi+0xa0]); both converge on
+        // the common SetLoopingFlag/SetChannel/SetVolume/Play tail at
+        // 0x478400, which is why the play block sits OUTSIDE the memory-amount
+        // if/else (same shape as SetDay).
         if (g_pChitin->cDimm.GetMemoryAmount() == 1) {
             m_sndAmbientNight.SetResRef(CResRef(m_headerSound.m_nightAmbient), TRUE, TRUE);
-            if (m_sndAmbientNight.GetResRef() != "") {
-                m_sndAmbientNight.SetLoopingFlag(TRUE);
-                m_sndAmbientNight.SetChannel(1, reinterpret_cast<DWORD_PTR>(this));
-                m_sndAmbientNight.SetVolume(m_sndAmbientNightVolume * m_sndAmbientVolume / 100);
-                m_sndAmbientNight.Play(FALSE);
-            }
+        } else {
+            m_sndAmbientNight.SetResRef(CResRef(m_headerSound.m_nightAmbientExtended), TRUE, TRUE);
+        }
+
+        if (m_sndAmbientNight.GetResRef() != "") {
+            m_sndAmbientNight.SetLoopingFlag(TRUE);
+            m_sndAmbientNight.SetChannel(1, reinterpret_cast<DWORD_PTR>(this));
+            m_sndAmbientNight.SetVolume(m_sndAmbientNightVolume * m_sndAmbientVolume / 100);
+            m_sndAmbientNight.Play(FALSE);
         }
     }
 
