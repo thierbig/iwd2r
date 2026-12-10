@@ -1119,10 +1119,12 @@ void CProjectileExplodingFlame::AIUpdate()
                 UpdateBasedOnTargetPoint(ptTarget.x, ptTarget.y);
             }
 
-            // The exe (0x52EE2C-0x52EE3E) stores the incremented tick in both
-            // arms and spawns the trail iff the OLD tick was 0, so the BYTE
-            // wraps at 256; it is never reset after a spawn.
+            // The exe (0x52EE2C-0x52EE3E) stores the incremented tick and
+            // spawns the trail iff it became 1; the spawn path then resets it
+            // to 0 before the first allocation (0x52EE49).
             if (++m_trailTick == 1) {
+                m_trailTick = 0;
+
                 for (int nChunk = 0; nChunk < 3; nChunk++) {
                     // The exe's VC6 compiles `new CGameObject85BF7C(...)` as
                     // operator new (0x52EE44/0x52EF15/0x52EFC1), a NULL check
