@@ -1,6 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <type_traits>
+
 #include "C2DArray.h"
+#include "CAIIdList.h"
 
 namespace {
 
@@ -51,4 +54,18 @@ TEST_CASE("C2DArray::Find(CString&, CPoint&) finds every row label", "[2da]")
     REQUIRE_FALSE(table.Find(missing, location));
     REQUIRE(location.x == -7);
     REQUIRE(location.y == -7);
+}
+
+// The exe CAIIdList carries its own virtual destructor: its ctor writes the
+// class vtable 0x847C24 at this+0 (0x40A2EF) and vtable slot 0 is the scalar
+// deleting dtor 0x40A260.  Ours had a non-virtual ~CAIIdList, which put no
+// vptr at +0 and shifted every member -4 (m_fileName 0x10 vs 0x14, m_idList
+// 0x14 vs 0x18, ...).  CRuleTables embeds three CAIIdLists and three
+// C2DArrays, so the whole table object was misaligned with the exe.
+TEST_CASE("CAIIdList matches the exe object shape", "[caiidlist][layout]")
+{
+    REQUIRE(std::has_virtual_destructor<CAIIdList>::value);
+    // 32-bit MSVC only: on 64-bit the pointer-sized members widen.
+    static_assert(sizeof(void*) != 4 || sizeof(CAIIdList) == 0x40,
+        "exe sizeof(CAIIdList) is 0x40");
 }
