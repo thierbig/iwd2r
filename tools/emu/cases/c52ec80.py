@@ -59,7 +59,7 @@ Waivers (all listing-verified under /tmp/task97-nsb9f):
     never reach the record on either side.
 
  3. Object-array alignment: exe reaches the CGameObjectArray at
-    game+0x372c, ours at game+m_cObjectArray (0x36dc, PDB-asserted);
+    game+0x372c, ours at game+m_cObjectArray (0x36f8, PDB-asserted);
     the array object sits at BLK_LO+0x8000 ('sent:anim'), game =
     A_obj - arr and chitin = game - m_pObjectGame (0x1c54,
     PDB-asserted) PER SIDE with the per-side global planted (exe
@@ -268,7 +268,7 @@ def _geo(side, pe):
     assert tr['m_lingerCountdown'][0] == 0x2D6
     assert tr['m_trailColorRanges'][0] == 0x4E4
     assert tr['m_trailTick'][0] == 0x4EB
-    assert ig['m_cObjectArray'][0] == 0x36DC
+    assert ig['m_cObjectArray'][0] == 0x36F8
     assert ch['m_pObjectGame'][0] == 0x1C54
     return {'pos': tr['m_pos'][0], 'posz': tr['m_posZ'][0],
             'speed': tr['m_speed'][0], 'tid': tr['m_targetId'][0],

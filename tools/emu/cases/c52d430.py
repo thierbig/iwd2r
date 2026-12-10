@@ -57,7 +57,7 @@ Waivers (all listing-verified under /tmp/task97-nsb9f):
     reaches the record.
 
  5. Object-array alignment: exe reaches the CGameObjectArray at
-    game+0x372c, ours at game+m_cObjectArray (0x36dc, PDB-asserted).
+    game+0x372c, ours at game+m_cObjectArray (0x36f8, PDB-asserted).
     The shared array object is placed at BLK_LO+0x8000 ('sent:anim');
     game = A_obj - arr-offset and chitin = game - m_pObjectGame
     (0x1c54, PDB-asserted) PER SIDE, and the per-side chitin global
@@ -245,7 +245,7 @@ def _geo(side, pe):
     assert tr['m_bPreScan'][0] == 0x2D8
     assert tr['m_targetType'][0] == 0x2DC
     assert tr['m_bCheckNonSprites'][0] == 0x320
-    assert ig['m_cObjectArray'][0] == 0x36DC
+    assert ig['m_cObjectArray'][0] == 0x36F8
     assert ch['m_pObjectGame'][0] == 0x1C54
     assert sp['m_posOld'][0] == 0x4A5C
     return {'pos': tr['m_pos'][0], 'vlist': tr['m_posVertList'][0],

@@ -37,7 +37,7 @@ Waivers, all listing-verified (430dc0.txt / dc0-ours.txt):
     calls its real GetSessionOpen / GetSessionHosting accessors over
     chitin+0x952 (live CNetwork m_bConnectionEstablished / m_bIsHost
     offsets, landing on the same chitin+0x1032/+0x1033 bytes) and reads
-    the destroy byte at the frozen-in-code [game_ptr+0x1B79] (live
+    the destroy byte at the frozen-in-code [game_ptr+0x1B95] (live
     CInfGame m_bInDestroyGame, drift-asserted; exe 0x1B93 -- different
     compilers) through its real GetObjectGame.  The game pointer
     carries game_pad = 0x372C minus the live m_cObjectArray offset so
@@ -254,7 +254,7 @@ def build(side, inp, pe, addrs, ctx):
         # drift asserts: these six appear as literals in ours' own
         # 0x69d810 listing (and exe's) -- verify the PDB agrees
         assert hp_rel == 0x10E0 and names_rel == 0x1088 and lid_rel == 0x104C
-        assert destroy_rel == 0x1B79, hex(destroy_rel)
+        assert destroy_rel == 0x1B95, hex(destroy_rel)
         assert rid_rel == 0x6C and oid_rel == 0x70
     else:
         rid_rel, oid_rel = EXE_SPRITE_RID, EXE_SPRITE_OID
