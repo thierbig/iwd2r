@@ -11,7 +11,8 @@ target wheel: m_targetId == INVALID_INDEX -> UpdateBasedOnTargetPoint
 -> RemoveSelf; shared area == m_pArea -> GetPos + ReleaseShare +
 UpdateBasedOnTargetPoint(shared pos); mismatch -> RemoveSelf +
 ReleaseShare.  Then the trail gate: byte m_trailTick incremented and
-stored UNCONDITIONALLY (wraps at 256), spawn iff the OLD tick was 0:
+stored, spawn iff it became 1, and the spawn path resets it to 0
+(0x52EE49) before the first allocation:
 three chunks, each operator-new first (null -> skip the whole chunk),
 then two rand draws, then the trail ctor (VC6 order -- ours' clang port
 spells it out with operator new + placement new, see the src comment).
@@ -26,7 +27,7 @@ otherwise the reloaded countdown is decremented.
 
 Expected verdict: EQUAL per set -- 'returns' is 'void', the measured
 surface is the stub call streams plus the surviving this-object state
-(m_trailTick wrap, m_lingerCountdown reload/dec, m_strikesLeft dec).
+(m_trailTick reset, m_lingerCountdown reload/dec, m_strikesLeft dec).
 
 Waivers (all listing-verified under /tmp/task97-nsb9f):
 
