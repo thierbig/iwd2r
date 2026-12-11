@@ -20,9 +20,9 @@ are dispositioned only, never touched (task rule).
 | 0x48B8E0 | 2551 | ConstructHardcodedStrings | COVERED | survey-170: MSVC static initializer building CGameEffect::EFFECT_NAME[]; the table is ported at src/CGameEffect.cpp:40 — compiler output of ported data. |
 | 0x5017E0 | 2036 | CMessageInsertResponse::MarshalMessage | — | pending triage. |
 | 0x7A4780 | 1547 | CNetwork_AttemptToSetDirectPlayLobbyObject | DROP | DirectPlay lobby-object configuration (name); survey-170 part D drops the 0x7Axxxx DirectPlay cluster under ADR 0002. |
-| 0x4ECC70 | 1447 | FUN_004ecc70 (CtrlAltDelete_AddSpell) | PORT | 85-series port complete (src/CtrlAltDelete.cpp, evidence docs/evidence/4ECC70.md); unrecovered only because its marker line carries prose — restandalone this task. |
+| 0x4ECC70 | 1447 | FUN_004ecc70 (CtrlAltDelete_AddSpell) | PORT | 85-series port complete (src/CtrlAltDelete.cpp, evidence docs/evidence/4ECC70.md); unrecovered only because its marker line carries prose — restandalone committed (cb9510cfa). |
 | 0x501FE0 | 1411 | CMessageInsertResponse::UnmarshalMessage | — | pending triage. |
-| 0x4EC390 | 1243 | CtrlAltDelete_CreateCreature | PORT | port complete with evidence 4EC390.md; prose marker fix this task. |
+| 0x4EC390 | 1243 | CtrlAltDelete_CreateCreature | PORT | port complete with evidence 4EC390.md; prose-marker fix committed (cb9510cfa). |
 | 0x4373E0 | 1387 | FUN_004373e0 | DROP | survey-190: CBaldurMessage multiplayer ask, omitted per ADR 0002 (SP branch unreachable; note at src/CGameSprite.cpp:26884). |
 | 0x57B210 | 1385 | FUN_0057b210 | — | pending triage. |
 | 0x7BE5A0 | 1239 | FUN_007be5a0 | — | pending triage. |
@@ -41,10 +41,10 @@ are dispositioned only, never touched (task rule).
 | 0x449B80 | 835 | FUN_00449b80 | — | pending triage. |
 | 0x4218F0 | 776 | WinMain | — | pending triage; src/CChitin.cpp ports CChitin::WinMain under marker 0x7926B0, so this row is the exe entry path — verdict this task. |
 | 0x57C7B0 | 771 | FUN_0057c7b0 | — | pending triage. |
-| 0x4ED730 | 757 | CLUAConsole_CheckVar | PORT | port complete with evidence 4ED730.md; prose marker fix this task. |
+| 0x4ED730 | 757 | CLUAConsole_CheckVar | PORT | port complete with evidence 4ED730.md; prose-marker fix committed (cb9510cfa). |
 | 0x449110 | 752 | FUN_00449110 | — | pending triage. |
 | 0x438F90 | 697 | FUN_00438f90 | — | pending triage (CInfGame.cpp mention; Bart rule). |
-| 0x4EDCA0 | 692 | FUN_004edca0 (CtrlAltDelete_AddSpellClass) | PORT | port complete with evidence 4EDCA0.md; prose marker fix this task. |
+| 0x4EDCA0 | 692 | FUN_004edca0 (CtrlAltDelete_AddSpellClass) | PORT | port complete with evidence 4EDCA0.md; prose-marker fix committed (cb9510cfa). |
 | 0x7A38B0 | 672 | FUN_007a38b0 | — | pending triage (DirectPlay-cluster suspect). |
 | 0x5962E0 | 662 | FUN_005962e0 | — | pending triage. |
 | 0x5125A0 | 655 | FUN_005125a0 | — | pending triage (CMessage.h mention references ADR 0002). |
@@ -66,18 +66,18 @@ are dispositioned only, never touched (task rule).
 | 0x448DD0 | 572 | FUN_00448dd0 | — | pending triage (572 cluster). |
 | 0x448740 | 572 | FUN_00448740 | — | pending triage (572 cluster). |
 | 0x57AB70 | 570 | FUN_0057ab70 | — | pending triage. |
-| 0x4ED2C0 | 570 | FUN_004ed2c0 (CtrlAltDelete_Hans) | PORT | port complete with evidence 4ED2C0.md; prose marker fix this task. |
+| 0x4ED2C0 | 570 | FUN_004ed2c0 (CtrlAltDelete_Hans) | PORT | port complete with evidence 4ED2C0.md; prose-marker fix committed (cb9510cfa). |
 | 0x7B3FF8 | 562 | FUN_007b3ff8 | — | pending triage. |
-| 0x4ED500 | 557 | FUN_004ed500 (CtrlAltDelete_AddItem) | PORT | port complete with evidence 4ED500.md; prose marker fix this task. |
+| 0x4ED500 | 557 | FUN_004ed500 (CtrlAltDelete_AddItem) | PORT | port complete with evidence 4ED500.md; prose-marker fix committed (cb9510cfa). |
 | 0x502B40 | 541 | CMessageLoadDialog::MarshalMessage | — | pending triage. |
-| 0x4EC870 | 517 | FUN_004ec870 (CtrlAltDelete_CreateItem) | PORT | port complete with evidence 4EC870.md; prose marker fix this task. |
+| 0x4EC870 | 517 | FUN_004ec870 (CtrlAltDelete_CreateItem) | PORT | port complete with evidence 4EC870.md; prose-marker fix committed (cb9510cfa). |
 | 0x5876D0 | 516 | FUN_005876d0 | — | pending triage. |
 | 0x56F1F0 | 507 | FUN_0056f1f0 | — | pending triage. |
 | 0x447F30 | 506 | FUN_00447f30 | — | pending triage. |
 | 0x444EA0 | 505 | FUN_00444ea0 | — | pending triage. |
 | 0x55FF40 | 498 | FUN_0055ff40 | — | pending triage. |
 | 0x7A5150 | 494 | CNetwork_B3AUTO_007a5150 | — | pending triage (DirectPlay-cluster suspect). |
-| 0x4EDAB0 | 492 | FUN_004edab0 (CtrlAltDelete_SetChapter) | PORT | port complete with evidence 4EDAB0.md; prose marker fix this task. |
+| 0x4EDAB0 | 492 | FUN_004edab0 (CtrlAltDelete_SetChapter) | PORT | port complete with evidence 4EDAB0.md; prose-marker fix committed (cb9510cfa). |
 | 0x44B2D0 | 471 | FUN_0044b2d0 | — | pending triage. |
 | 0x434BA0 | 469 | FUN_00434ba0 | — | pending triage (CGameAIBase.cpp mention). |
 | 0x44B6C0 | 465 | FUN_0044b6c0 | — | pending triage. |
@@ -90,7 +90,7 @@ are dispositioned only, never touched (task rule).
 | 0x436290 | 417 | FUN_00436290 | — | pending triage (CInfGame.cpp mention; Bart rule). |
 | 0x55B010 | 414 | FUN_0055b010 | — | pending triage (IcewindCProjectileTargetMap mention). |
 | 0x44BF20 | 411 | FUN_0044bf20 | — | pending triage. |
-| 0x4ECAD0 | 402 | FUN_004ecad0 (CtrlAltDelete_SetGlobal) | PORT | port complete with evidence 4ECAD0.md; prose marker fix this task. |
+| 0x4ECAD0 | 402 | FUN_004ecad0 (CtrlAltDelete_SetGlobal) | PORT | port complete with evidence 4ECAD0.md; prose-marker fix committed (cb9510cfa). |
 | 0x4450A0 | 401 | FUN_004450a0 | — | pending triage (CDerivedStats.cpp mention; Bart rule). |
 | 0x5154E0 | 397 | CMessage105::MarshalMessage | — | pending triage. |
 | 0x444D10 | 391 | FUN_00444d10 | — | pending triage (CGameEffect.cpp + CDerivedStats.cpp mentions; Bart rule). |
@@ -115,8 +115,8 @@ are dispositioned only, never touched (task rule).
 | 0x529660 | 327 | FUN_00529660 | — | pending triage (src comment refs at CProjectile.cpp/CProjectileBAM.h). |
 | 0x502D60 | 325 | CMessageLoadDialog::UnmarshalMessage | — | pending triage. |
 | 0x57F780 | 324 | FUN_0057f780 | — | pending triage. |
-| 0x57F210 | 324 | FUN_0057f210 (CProjectile85133C::CProjectile85133C) | PORT | exe ctor = the base CProjectile ctor (0x529490) inlined whole (callees CGameObject::CGameObject 0x4C7B30, container 0x5371A0, CResRef::CResRef 0x78A960, CResRef::operator= 0x78AD40, CSound::Ctor 0x7A8BB0 — callgraph); src/CProjectile.cpp:5070 body is comment-only, which re_status rules a stub (rule 4 trips on unnamed FUN_005371a0 and CResRef::operator=). Restate the inlined stores as real statements, per recovered sibling 0x530790 — this task. |
-| 0x529CE0 | 324 | FUN_00529ce0 (CProjectile84DAD4::CProjectile84DAD4) | PORT | same shape as 0x57F210 at src/CProjectile.cpp:3257 (class adds no members; exe body is the inlined base ctor) — this task. |
+| 0x57F210 | 324 | FUN_0057f210 (CProjectile85133C::CProjectile85133C) | PORT | exe ctor = the base CProjectile ctor (0x529490) inlined whole (callees CGameObject::CGameObject 0x4C7B30, container 0x5371A0, CResRef::CResRef 0x78A960, CResRef::operator= 0x78AD40, CSound::Ctor 0x7A8BB0 — callgraph); src/CProjectile.cpp:5070 body is comment-only, which re_status rules a stub (rule 4 trips on unnamed FUN_005371a0 and CResRef::operator=). Restate the inlined stores as real statements, per recovered sibling 0x530790 — done (f9fd2b70e). |
+| 0x529CE0 | 324 | FUN_00529ce0 (CProjectile84DAD4::CProjectile84DAD4) | PORT | same shape as 0x57F210 at src/CProjectile.cpp:3257 (class adds no members; exe body is the inlined base ctor) — done (9de1e7229). |
 | 0x78C90B | 312 | FUN_0078c90b | — | pending triage. |
 | 0x431F10 | 306 | FUN_00431f10 | — | pending triage. |
 | 0x596670 | 303 | FUN_00596670 | — | pending triage. |
@@ -124,5 +124,6 @@ are dispositioned only, never touched (task rule).
 | 0x533E10 | 300 | FUN_00533e10 | — | pending triage. |
 | 0x531230 | 300 | FUN_00531230 | — | pending triage. |
 
-Progress: PORT 11 (9 console-marker fixes + 0x529CE0 + 0x57F210), COVERED 4,
-DROP 3, triage continues top-down.
+Progress: PORT 11 committed (9 console-marker fixes cb9510cfa + 0x529CE0
+9de1e7229 + 0x57F210 f9fd2b70e), COVERED 4, DROP 3, triage continues
+top-down.
