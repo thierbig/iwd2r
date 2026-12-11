@@ -25,7 +25,7 @@ are dispositioned only, never touched (task rule).
 | 0x4EC390 | 1243 | CtrlAltDelete_CreateCreature | PORT | port complete with evidence 4EC390.md; prose-marker fix committed (cb9510cfa). |
 | 0x4373E0 | 1387 | FUN_004373e0 | DROP | survey-190: CBaldurMessage multiplayer ask, omitted per ADR 0002 (SP branch unreachable; note at src/CGameSprite.cpp:26884). |
 | 0x57B210 | 1385 | IcewindCProjectileScorcher::AIUpdate | DROP | parked import, batch i058 (docs/wso/import-parked/57B210.json): the life-span-0 exit is `delete this` through the scalar deleting dtor 0x57B080 and "AIUpdate cannot link without that dtor defined"; the class deliberately leaves slots 0x0000/0x000C undeclared so the vtable still emits against the 0x57AEB0 ctor's store (src/CProjectileSingleTarget.h:121-129). Verified this round: the dependency is still missing — no 0x57B080/0x57B0A0 marker anywhere in tree (survey-163.md:610's "0x57B0A0 (297, ported)" is stale), so the survey-170 park-retirement precedent (0x402940, retired once its dependency landed) does not apply, and porting AIUpdate would first require the dtor plus the declared-dtor vtable restructure the header warns against. Honest divergence note: this is not MP-only — a fired Scorcher runs AIUpdate per-tick in SP, and the in-tree class runs the inherited base AIUpdate instead of this Scorcher-specific body (34-call walk: CGameObjectArray GetDeny/ReleaseDeny over the effect list, sprite SetDirection, CUtil::Hypotenuse distance gate, CSound::SetCoordinates). |
-| 0x7BE5A0 | 1239 | FUN_007be5a0 | — | pending triage. |
+| 0x7BE5A0 | 1239 | CVidInf::PrintSurfaceToBmp 3d variant | DROP | the 3d-accelerated twin of PrintSurfaceToBmp 0x79EC20 — reads the OpenGL frame buffer instead of locking the surface; omitted in tree per spec 4.3 (iwd2r refuses the 3d mode): the port's 3d branch keeps the omission with the in-code NOTE "The original calls its 3d variant (0x7BE5A0) here … so it is not ported" and returns FALSE (src/CVidInf.cpp:2026-2028; evidence 79EC20.md:347 records the same omission, review-verified), so the body is unreachable in every supported configuration. Call scan agrees: GL entry points through 0x907610/0x907820/0x9078C4/0x9078C8, operator_new for the output buffer, and the already-ported CVidMode::CheckResults3d 0x7BEA80 (src/CVideo3d.cpp:2365). |
 | 0x431560 | 1112 | FUN_00431560 | — | pending triage (CInfGame.cpp mention; Bart rule — disposition only). |
 | 0x449ED0 | 1061 | UnknownContainerDerived_Remove | — | pending triage. |
 | 0x784470 | 1036 | CResourceManager_CopyMPTempFiles | — | pending triage (MP-suspect). |
@@ -127,8 +127,9 @@ are dispositioned only, never touched (task rule).
 Progress: PORT 17 committed (9 console-marker fixes cb9510cfa + 0x529CE0
 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
 0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60
-de06d1dd0), COVERED 4, DROP 10 (3 old + 0x5154E0/0x515670 CMessageGroup
+de06d1dd0), COVERED 4, DROP 11 (3 old + 0x5154E0/0x515670 CMessageGroup
 MP-only codecs per survey-163 + 0x5125A0/0x512310 CMessageAddSummonLink
 omitted overrides per evidence 55FAD0.md + 0x516910/0x516B70 CMessage117
 MP-only mirror per survey-163 + 0x57B210 Scorcher AIUpdate parked i058, dtor
-dependency still unported), triage continues top-down.
+dependency still unported + 0x7BE5A0 PrintSurfaceToBmp 3d variant per spec 4.3,
+NOTE at src/CVidInf.cpp:2026), triage continues top-down.
