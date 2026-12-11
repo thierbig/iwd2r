@@ -55,8 +55,8 @@ are dispositioned only, never touched (task rule).
 | 0x4C54E0 | 611 | FUN_004c54e0 | COVERED | `_Tree` insert-node instance, 0x14-node/SetP1ToP2 shape with nil singleton 0x8D48B4; callers 0x4C45A0/0x4C4690/0x569470 (IcewindCGameEffectAreaOfEffect::ApplyEffect — Bart rule) (callgraph) — compiler template output. |
 | 0x44AB10 | 611 | FUN_0044ab10 | COVERED | already 84n-classified (b): `_Tree` insert-node + SetP1ToP2 value copy + rebalance tail for nil 0x8D13F0, twin of 0x449910 (docs/evidence/cluster-440000-44C3FF.md); callers 0x448DD0/0x4C0250 (CGameEffectStoneSkins::ApplyEffect — Bart rule)/0x5644D0/0x569090/0x56A230 (IcewindCGameEffect ApplyEffects — Bart rule) — compiler template output. |
 | 0x449910 | 611 | RedBlackTree_AddValueInternal | COVERED | already 84n-classified (b): `_Tree` insert-node + SetP1ToP2 value copy + inline rebalance for nil 0x8D13F4, twin of 0x44AB10 (docs/evidence/cluster-440000-44C3FF.md); callers 0x447E50 (in-tree CDamageReduction::AddDamageType, src/CDerivedStats.cpp) and 0x448740 — compiler template output of the std::set/std::map members the tree spells natively. |
-| 0x4C4C90 | 607 | FUN_004c4c90 | — | pending triage. |
-| 0x437D70 | 593 | FUN_00437d70 | — | pending triage (CInfGame.cpp marker-above; Bart rule — disposition only). |
+| 0x4C4C90 | 607 | FUN_004c4c90 | COVERED | `std::map` operator[]-shaped find-or-insert on the nil-0x8D13E8 TString flavor (same shape as the 84n row 0x44B2D0): TString::Compare 0x4C5ED0 walk, NewUnknownContainer4 0x4C5D10 `_Tree::_Init`, insert via 0x4C5870, TString::ConstructCopy 0x44BA90, walkers 0x4C5C50/0x4C5CB0/0x4C5D30; sole caller 0x4BFE20 is the ported CGameEffectImmunitySpell::ApplyEffect (callgraph; src/CGameEffect.cpp:17171) — compiler template output of a ported class. |
+| 0x437D70 | 593 | FUN_00437d70 | DROP | CBaldurMessage send of the LEAVEAREALUA 88/65 area-transition broadcast — the tree's note at src/CInfGame.cpp:10096-10100 ("builds the LEAVEAREALUA 88/65 broadcast and 0x437D70 sends it. Not ported: there is no other player"); sole caller 0x5C3B20 is the ported CInfGame method (callgraph; src/CInfGame.cpp:10060) — multiplayer-only per ADR 0002. |
 | 0x7A4F00 | 589 | FUN_007a4f00 | DROP | survey-170 part D: CNetwork::HasModems — WinReg modem enumeration for DirectPlay; park batch i023 recommends DROP and retiring the park entry. |
 | 0x4FDD30 | 588 | CMessageContinueDialog::UnmarshalMessage | PORT | the unmarshal half of the ContinueDialog codec — completes the pair with 0x4FD930 (11848f013); ported whole (e55aee7e4, evidence 4FDD30.md): four CGameRemoteObjectArray::Find 0x59B300 blocks with the exe's four distinct miss semantics (target/character write INVALID_INDEX unconditionally, sprite leaves the member on a non-sentinel miss, talker returns FALSE before the character block is read), both asserts kept, no dwSize check; the round-trip test (24 assertions) pins the 57-byte wire layout, the sentinel arms and all four miss arms, with the frame subtype byte 113 taken from the class vtable 0x84905C slot 3 (0x4844C0 reads [0x84CF48]). |
 | 0x55B5E0 | 585 | FUN_0055b5e0 | — | pending triage. |
@@ -127,10 +127,10 @@ are dispositioned only, never touched (task rule).
 Progress: table 106 rows — PORT 17 committed (9 console-marker fixes cb9510cfa +
 0x529CE0 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
 0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60 de06d1dd0),
-COVERED 23 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
+COVERED 24 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
 std::vector inserts 0x449110/0x449B80/0x56DB30, std::deque pop 0x5962E0, _Tree insert
 0x4C5870, and the 611×6 _Tree insert-node cluster 0x570E00/0x55C800/0x55C510/0x4C54E0/
-0x44AB10/0x449910 across five node flavors), DROP 17 (3 old + the MP-only codec/mirror rows + 0x43D8D0 CBaldurMessage
-save ask + 0x438F90 CBaldurMessage transition tell + 0x7A38B0 CNetworkWindow::SendCall +
+0x44AB10/0x449910 across five node flavors, map find-or-insert 0x4C4C90), DROP 18 (3 old + the MP-only codec/mirror rows + 0x43D8D0 CBaldurMessage
+save ask + 0x438F90/0x437D70 CBaldurMessage transition tell + LEAVEAREALUA send + 0x7A38B0 CNetworkWindow::SendCall +
 0x57C7B0 Scorcher DeliverEffects parked i052 + 0x7BE5A0 PrintSurfaceToBmp 3d variant per
 spec 4.3, NOTE at src/CVidInf.cpp:2026), triage continues top-down.
