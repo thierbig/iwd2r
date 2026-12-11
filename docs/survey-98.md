@@ -73,7 +73,7 @@ are dispositioned only, never touched (task rule).
 | 0x4EC870 | 517 | FUN_004ec870 (CtrlAltDelete_CreateItem) | PORT | port complete with evidence 4EC870.md; prose-marker fix committed (cb9510cfa). |
 | 0x5876D0 | 516 | FUN_005876d0 | COVERED | `std::vector<4-byte>::insert(pos, n, value)` out-of-line instantiation — same grow/copy-prefix/fill-n/copy-tail/delete shape as the COVERED 0x57AB70 and 0x56DB30, with ÷4 (`sar 2`, `[eax*4]`, stride-4 copy loops) for the element the ported caller inserts; caller 0x587510 is ported as `std::vector<int> Icewind586B70::sub_587510()` (src/Icewind586B70.cpp:350), whose sole caller 0x5AC430 CInfGame::SaveGame is ported (src/CInfGame.cpp) — compiler template output of a ported class. |
 | 0x56F1F0 | 507 | FUN_0056f1f0 | COVERED | already ported: the `// 0x56F1F0` marker sits above `CProjectileArea::~CProjectileArea()` (src/CProjectile.cpp:3778-3781) — the exe body is the compiler-generated member destruction (vtable 0x84f1c4 set, two CSound dtors at +0x5ea/+0x586, three Tidied CStrings, refcount decrement-or-delete pairs), which the C++ compiler emits from the documented empty-brace body; 36 of its 39 callers (0x81FEB0-0x8205D0) are 8-byte `Unwind@` EH cleanup funclets, the rest (0x56F070/0x5751B0/0x5776D0) are small glue around the family. |
-| 0x447F30 | 506 | FUN_00447f30 | — | pending triage. |
+| 0x447F30 | 506 | FUN_00447f30 | COVERED | `std::vector<0x24-struct>::push_back(const T&)` out-of-line instantiation — sibling of the 84n-cluster row 0x449B80 (docs/evidence/cluster-440000-44C3FF.md): no-grow fast path when spare capacity >= 1, else operator_new(max(2*size,1)*36), copy all elements via the struct copy ctor 0x44B8A0, construct 1 copy of the value via fill helper 0x44AF30, move glue 0x448C00/0x448BD0, operator_delete, ret 4; ÷36 via magic 0x38E38E39; all three callers ported: 0x4C0250 CGameEffectStoneSkins::ApplyEffect (src/CGameEffect.cpp:17804), 0x56ADC0 DamageReduction and 0x56AF80 ProtectionFromArrows ApplyEffect (src/IcewindCGameEffects.cpp:5328/5375) — compiler template output serving ported code. |
 | 0x444EA0 | 505 | FUN_00444ea0 | — | pending triage. |
 | 0x55FF40 | 498 | FUN_0055ff40 | — | pending triage. |
 | 0x7A5150 | 494 | CNetwork_B3AUTO_007a5150 | — | pending triage (DirectPlay-cluster suspect). |
@@ -127,7 +127,7 @@ are dispositioned only, never touched (task rule).
 Progress: table 106 rows — PORT 17 committed (9 console-marker fixes cb9510cfa +
 0x529CE0 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
 0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60 de06d1dd0),
-COVERED 34 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
+COVERED 35 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
 std::vector inserts 0x449110/0x449B80/0x56DB30, std::deque pop 0x5962E0, _Tree insert
 0x4C5870, and the 611×6 _Tree insert-node cluster 0x570E00/0x55C800/0x55C510/0x4C54E0/
 0x44AB10/0x449910 across five node flavors, map find-or-insert 0x4C4C90, the 572×5 find-or-insert wrappers 0x55BE00/0x55BBC0/0x4C4690/0x448DD0/0x448740 + 0x55B5E0), DROP 18 (3 old + the MP-only codec/mirror rows + 0x43D8D0 CBaldurMessage
