@@ -1893,6 +1893,139 @@ TEST_CASE("msg: CMessageAddAction round-trips a populated action", "[network][ms
     CheckActionEqual(action, received.m_action);
 }
 
+// CMessageInsertResponse::MarshalMessage (0x5017E0) / UnmarshalMessage
+// (0x501FE0): the response codec is the AddAction codec with a header of
+// its own — the target's remote ids, the three dialog flags, the four
+// response numbers and the action count, then each action in AddAction's
+// action layout. An empty action gives 30 + 110 = 140 bytes.
+TEST_CASE("msg: CMessageInsertResponse round-trips a response", "[network][msg]")
+{
+    ChitinScope chitin;
+    MessageGameScope game;
+    const LONG nTarget = game.AddObject(7, 0x00010002);
+    game.MapRemote(7, 0x00010002, nTarget);
+
+    CAIAction action;
+    action.m_actionID = CAIAction::NO_ACTION;
+    action.m_actorID = CAIObjectType(0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0);
+    action.m_acteeID = CAIObjectType(0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0);
+    action.m_acteeID2 = CAIObjectType(0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0);
+    action.m_specificID = 0;
+    action.m_specificID2 = 0;
+    action.m_specificID3 = 0;
+    action.m_string1 = "";
+    action.m_string2 = "";
+    action.m_dest = CPoint(0, 0);
+    action.m_internalFlags = 0;
+
+    CAIResponse response;
+    response.m_weight = 3;
+    response.m_responseNum = 5;
+    response.m_responseSetNum = 7;
+    response.m_scriptNum = 9;
+    response.Add(action);
+    // The ctor copies through CAIResponse::Set, which carries only m_weight:
+    // the wire sees weight 3 and the fresh-response defaults (-1) for the
+    // other three numbers, not 5/7/9.
+
+    CMessageInsertResponse message(response, 1, 0, 1, 0, nTarget);
+    CHECK(message.GetCommType() == CMessage::SEND);
+    CHECK(message.GetMsgType() == CBaldurMessage::MSG_TYPE_CMESSAGE);
+    CHECK(message.GetMsgSubType() == CBaldurMessage::MSG_SUBTYPE_CMESSAGE_INSERT_RESPONSE);
+
+    BYTE packed[0x4000];
+    memset(packed, 0xCD, sizeof(packed));
+    BYTE* pPacked = packed;
+    DWORD packedSize = 0;
+    message.MarshalMessage(&pPacked, &packedSize);
+
+    CHECK(pPacked == packed);
+    CHECK(packedSize == 140);
+    CHECK(packed[packedSize] == 0xCD);
+
+    BYTE expected[0x4000];
+    DWORD expectedSize = 0;
+    auto put = [&](const void* p, DWORD n) {
+        memcpy(expected + expectedSize, p, n);
+        expectedSize += n;
+    };
+
+    const PLAYER_ID targetPlayer = 7;
+    const LONG targetRemote = 0x00010002;
+    const BOOL checkCurrent = 1;
+    const BOOL clearActions = 0;
+    const BOOL instantActions = 1;
+    const SHORT weight = 3;
+    const SHORT responseNum = -1;
+    const SHORT responseSetNum = -1;
+    const SHORT scriptNum = -1;
+    const SHORT actionCount = 1;
+    put(&targetPlayer, sizeof(targetPlayer));
+    put(&targetRemote, sizeof(targetRemote));
+    put(&checkCurrent, sizeof(checkCurrent));
+    put(&clearActions, sizeof(clearActions));
+    put(&instantActions, sizeof(instantActions));
+    put(&weight, sizeof(weight));
+    put(&responseNum, sizeof(responseNum));
+    put(&responseSetNum, sizeof(responseSetNum));
+    put(&scriptNum, sizeof(scriptNum));
+    put(&actionCount, sizeof(actionCount));
+    const SHORT actionID = CAIAction::NO_ACTION;
+    put(&actionID, sizeof(actionID));
+    for (int index = 0; index < 3; index++) {
+        const SHORT nameLength = 0;
+        put(&nameLength, sizeof(nameLength));
+        const BYTE selectors[9] = {};
+        put(selectors, sizeof(selectors));
+        const DWORD classMask = 0;
+        put(&classMask, sizeof(classMask));
+        const PLAYER_ID instancePlayer = 0;
+        const LONG instanceRemote = CGameObjectArray::INVALID_INDEX;
+        put(&instancePlayer, sizeof(instancePlayer));
+        put(&instanceRemote, sizeof(instanceRemote));
+        const BYTE specialCase[5] = {};
+        put(specialCase, sizeof(specialCase));
+    }
+    const LONG zero = 0;
+    put(&zero, sizeof(zero));
+    put(&zero, sizeof(zero));
+    put(&zero, sizeof(zero));
+    const SHORT stringLength = 0;
+    put(&stringLength, sizeof(stringLength));
+    put(&stringLength, sizeof(stringLength));
+    put(&zero, sizeof(zero));
+    put(&zero, sizeof(zero));
+    REQUIRE(expectedSize == packedSize);
+    CHECK(memcmp(packed, expected, packedSize) == 0);
+
+    BYTE packet[0x4000 + 3];
+    packet[0] = CNetwork::SPEC_MSG_FLAG_ENABLED;
+    packet[1] = CBaldurMessage::MSG_TYPE_CMESSAGE;
+    packet[2] = CBaldurMessage::MSG_SUBTYPE_CMESSAGE_INSERT_RESPONSE;
+    memcpy(packet + CNetwork::SPEC_MSG_HEADER_LENGTH, packed, packedSize);
+
+    // The ctor deep-copies through CAIResponse::Set, so the received side
+    // must start from an empty response — one holding `action` would hold
+    // two after the unmarshal appends its own.
+    CAIResponse empty;
+    CMessageInsertResponse received(empty, 0, 0, 0, 0, CGameObjectArray::INVALID_INDEX);
+    CHECK(received.UnmarshalMessage(packet, CNetwork::SPEC_MSG_HEADER_LENGTH + packedSize) == TRUE);
+    CHECK(received.m_targetId == nTarget);
+    CHECK(received.m_checkCurrentResponse == 1);
+    CHECK(received.m_clearActions == 0);
+    CHECK(received.m_bInstantActions == 1);
+    CHECK(received.m_response.m_weight == 3);
+    CHECK(received.m_response.m_responseNum == -1);
+    CHECK(received.m_response.m_responseSetNum == -1);
+    CHECK(received.m_response.m_scriptNum == -1);
+    POSITION pos = received.m_response.m_actionList.GetHeadPosition();
+    REQUIRE(pos != NULL);
+    CAIAction* pUnmarshaled = received.m_response.m_actionList.GetNext(pos);
+    REQUIRE(pUnmarshaled != NULL);
+    CheckActionEqual(action, *pUnmarshaled);
+    CHECK(pos == NULL);
+}
+
 // The failure values: a target the object array cannot share makes the
 // marshaller write nothing and zero the size; a wire target the remote map
 // cannot resolve leaves m_targetId alone; and an object instance whose

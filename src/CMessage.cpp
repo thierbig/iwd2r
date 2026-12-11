@@ -29072,6 +29072,149 @@ void CMessageInsertResponse::MarshalMessage(BYTE** pData, DWORD* dwSize)
     UTIL_ASSERT(cnt == *dwSize);
 }
 
+// 0x501FE0
+BOOL CMessageInsertResponse::UnmarshalMessage(BYTE* pData, DWORD dwSize)
+{
+    CAIObjectType objectType(0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0);
+    CAIAction action;
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 13769
+    UTIL_ASSERT(pData != NULL);
+
+    DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
+
+    PLAYER_ID remotePlayerID = *reinterpret_cast<PLAYER_ID*>(pData + cnt);
+    cnt += sizeof(PLAYER_ID);
+
+    LONG remoteObjectID = *reinterpret_cast<LONG*>(pData + cnt);
+    cnt += sizeof(LONG);
+
+    LONG localObjectID;
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
+        return FALSE;
+    }
+
+    m_targetId = localObjectID;
+
+    m_checkCurrentResponse = *reinterpret_cast<BOOL*>(pData + cnt);
+    cnt += sizeof(BOOL);
+
+    m_clearActions = *reinterpret_cast<BOOL*>(pData + cnt);
+    cnt += sizeof(BOOL);
+
+    m_bInstantActions = *reinterpret_cast<BOOL*>(pData + cnt);
+    cnt += sizeof(BOOL);
+
+    m_response.m_weight = *reinterpret_cast<SHORT*>(pData + cnt);
+    cnt += sizeof(SHORT);
+
+    m_response.m_responseNum = *reinterpret_cast<SHORT*>(pData + cnt);
+    cnt += sizeof(SHORT);
+
+    m_response.m_responseSetNum = *reinterpret_cast<SHORT*>(pData + cnt);
+    cnt += sizeof(SHORT);
+
+    m_response.m_scriptNum = *reinterpret_cast<SHORT*>(pData + cnt);
+    cnt += sizeof(SHORT);
+
+    SHORT nActions = *reinterpret_cast<SHORT*>(pData + cnt);
+    cnt += sizeof(SHORT);
+
+    while (nActions != 0) {
+        action.m_actionID = *reinterpret_cast<SHORT*>(pData + cnt);
+        cnt += sizeof(SHORT);
+
+        for (int index = 0; index < 3; index++) {
+            SHORT nameLength = *reinterpret_cast<SHORT*>(pData + cnt);
+            cnt += sizeof(SHORT);
+
+            CString sName(reinterpret_cast<const char*>(pData + cnt), nameLength);
+            cnt += nameLength;
+
+            objectType.m_sName = sName;
+
+            objectType.m_nEnemyAlly = pData[cnt++];
+            objectType.m_nGeneral = pData[cnt++];
+            objectType.m_nRace = pData[cnt++];
+            objectType.m_nSubRace = pData[cnt++];
+            objectType.m_nClass = pData[cnt++];
+            objectType.m_nSpecific = pData[cnt++];
+            objectType.m_nGender = pData[cnt++];
+            objectType.m_nAlignment = pData[cnt++];
+            objectType.m_nAvClass = pData[cnt++];
+
+            objectType.m_nClassMask = *reinterpret_cast<DWORD*>(pData + cnt);
+            cnt += sizeof(DWORD);
+
+            PLAYER_ID instancePlayerID = *reinterpret_cast<PLAYER_ID*>(pData + cnt);
+            cnt += sizeof(PLAYER_ID);
+
+            LONG instanceObjectID = *reinterpret_cast<LONG*>(pData + cnt);
+            cnt += sizeof(LONG);
+
+            LONG instance;
+            if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(instancePlayerID, instanceObjectID, instance) == TRUE) {
+                objectType.m_nInstance = instance;
+            } else if (instancePlayerID == 0 && instanceObjectID == CGameObjectArray::INVALID_INDEX) {
+                objectType.m_nInstance = CGameObjectArray::INVALID_INDEX;
+            } else {
+                return FALSE;
+            }
+
+            objectType.SetSpecialCase(pData + cnt);
+            cnt += 5 * sizeof(BYTE);
+
+            switch (index) {
+            case 0:
+                action.m_actorID.Set(objectType);
+                break;
+            case 1:
+                action.m_acteeID.Set(objectType);
+                break;
+            default:
+                action.m_acteeID2.Set(objectType);
+                break;
+            }
+        }
+
+        action.m_specificID = *reinterpret_cast<LONG*>(pData + cnt);
+        cnt += sizeof(LONG);
+
+        action.m_specificID2 = *reinterpret_cast<LONG*>(pData + cnt);
+        cnt += sizeof(LONG);
+
+        action.m_specificID3 = *reinterpret_cast<LONG*>(pData + cnt);
+        cnt += sizeof(LONG);
+
+        SHORT stringLength = *reinterpret_cast<SHORT*>(pData + cnt);
+        cnt += sizeof(SHORT);
+        action.SetString1(CString(reinterpret_cast<const char*>(pData + cnt), stringLength));
+        cnt += stringLength;
+
+        stringLength = *reinterpret_cast<SHORT*>(pData + cnt);
+        cnt += sizeof(SHORT);
+        action.SetString2(CString(reinterpret_cast<const char*>(pData + cnt), stringLength));
+        cnt += stringLength;
+
+        action.m_dest.x = *reinterpret_cast<LONG*>(pData + cnt);
+        cnt += sizeof(LONG);
+
+        action.m_dest.y = *reinterpret_cast<LONG*>(pData + cnt);
+        cnt += sizeof(LONG);
+
+        m_response.Add(action);
+
+        nActions--;
+    }
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 13981
+    UTIL_ASSERT(cnt == dwSize);
+
+    return TRUE;
+}
+
 // 0x502570
 void CMessageInsertResponse::Run()
 {
