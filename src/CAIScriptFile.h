@@ -39,8 +39,8 @@ public:
     CAIObjectType ParseObjectType(CString& sLine);
     CAIObjectType ParseObjectFunction(CString sLine);
     CAIObjectType ParseObjectAtomic(CString sLine);
-    CString ReadToChar(CString sLine, char c);
-    CString ReadAfterChar(CString sLine, char c);
+    CString ReadToChar(const CString& sLine, char c);
+    CString ReadAfterChar(const CString& sLine, char c);
     BOOL LoadAllLists(CString a1);
     SHORT DecodeActionType(CString IDLine, LONG& paramCount);
     CString GetParameterType(CString param);

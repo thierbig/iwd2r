@@ -2251,7 +2251,7 @@ CAIObjectType CAIScriptFile::ParseObjectAtomic(CString sLine)
 // character).
 //
 // 0x41DF20
-CString CAIScriptFile::ReadToChar(CString sLine, char c)
+CString CAIScriptFile::ReadToChar(const CString& sLine, char c)
 {
     CString sString("");
 
@@ -2270,7 +2270,7 @@ CString CAIScriptFile::ReadToChar(CString sLine, char c)
 // FIXME: Use reference.
 //
 // 0x41DFE0
-CString CAIScriptFile::ReadAfterChar(CString sLine, char c)
+CString CAIScriptFile::ReadAfterChar(const CString& sLine, char c)
 {
     CString sString("");
 
