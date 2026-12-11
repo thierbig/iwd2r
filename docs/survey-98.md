@@ -113,7 +113,7 @@ are dispositioned only, never touched (task rule).
 | 0x5800E0 | 330 | FUN_005800e0 | — | pending triage. |
 | 0x582790 | 329 | FUN_00582790 | — | pending triage. |
 | 0x529660 | 327 | FUN_00529660 | — | pending triage (src comment refs at CProjectile.cpp/CProjectileBAM.h). |
-| 0x502D60 | 325 | CMessageLoadDialog::UnmarshalMessage | — | pending triage. |
+| 0x502D60 | 325 | CMessageLoadDialog::UnmarshalMessage | PORT | the unmarshal half of the LoadDialog codec — completes the pair with 0x502B40 (de06d1dd0, evidence 502D60.md): two CGameRemoteObjectArray::Find 0x59B300 blocks over the target and talker pairs with the exe's asymmetric miss semantics (target writes INVALID_INDEX unconditionally and still succeeds; talker accepts only the marshal's own (0, INVALID_INDEX) sentinel, any other unmatched pair returns FALSE with m_nTalkerId untouched), m_sDialog via the CString temp sequence 0x7FA7F5/0x7FCD07/0x7FCC1A, asserts __LINE__ 14390/14442; the round-trip test (19 assertions) pins the 20-byte wire, the subtype byte 30 and all three miss arms. |
 | 0x57F780 | 324 | FUN_0057f780 | — | pending triage. |
 | 0x57F210 | 324 | FUN_0057f210 (CProjectile85133C::CProjectile85133C) | PORT | exe ctor = the base CProjectile ctor (0x529490) inlined whole (callees CGameObject::CGameObject 0x4C7B30, container 0x5371A0, CResRef::CResRef 0x78A960, CResRef::operator= 0x78AD40, CSound::Ctor 0x7A8BB0 — callgraph); src/CProjectile.cpp:5070 body is comment-only, which re_status rules a stub (rule 4 trips on unnamed FUN_005371a0 and CResRef::operator=). Restate the inlined stores as real statements, per recovered sibling 0x530790 — done (f9fd2b70e). |
 | 0x529CE0 | 324 | FUN_00529ce0 (CProjectile84DAD4::CProjectile84DAD4) | PORT | same shape as 0x57F210 at src/CProjectile.cpp:3257 (class adds no members; exe body is the inlined base ctor) — done (9de1e7229). |
@@ -124,7 +124,7 @@ are dispositioned only, never touched (task rule).
 | 0x533E10 | 300 | FUN_00533e10 | — | pending triage. |
 | 0x531230 | 300 | FUN_00531230 | — | pending triage. |
 
-Progress: PORT 16 committed (9 console-marker fixes cb9510cfa + 0x529CE0
+Progress: PORT 17 committed (9 console-marker fixes cb9510cfa + 0x529CE0
 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
-0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b),
-COVERED 4, DROP 3, triage continues top-down.
+0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60
+de06d1dd0), COVERED 4, DROP 3, triage continues top-down.
