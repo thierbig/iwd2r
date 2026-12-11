@@ -1,11 +1,13 @@
 {
   "at": "2026-12-11",
   "ghidra": {
-    "functions": 11740,
-    "bytes": 3959733,
+    "functions": 8903,
+    "bytes": 3785205,
     "excluded": {
       "seh_funclets": 19632,
-      "thunks": 7
+      "thunks": 7,
+      "seh_stubs": 1636,
+      "library": 1201
     }
   },
   "recovered": {
@@ -13,13 +15,13 @@
     "bytes": 3607819
   },
   "verified": {
-    "functions": 1054,
-    "bytes": 860661,
+    "functions": 1056,
+    "bytes": 861542,
     "by_kind": {
       "oracle": 304,
       "replay": 167,
       "trace": 221,
-      "emu": 362
+      "emu": 364
     }
   },
   "scenarios": [

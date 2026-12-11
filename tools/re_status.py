@@ -49,6 +49,27 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BEGIN = '<!-- re-status:begin -->'
 END = '<!-- re-status:end -->'
 FUNCLETS = ('Unwind@', 'Catch@', 'Finally@')
+# Ghidra's names for the compiler's 10-byte SEH unwind stubs (mov eax, table;
+# jmp ___CxxFrameHandler).  Like the funclets they are compiler output, not
+# code anyone writes, so they leave the denominator too.
+SEH_STUBS = ('SEH_',)
+# Library code the exe links statically and the port takes from its own
+# toolchain instead (third_party/zlib, the host CRT and our MFC shim).  Found
+# 2026-12-10 by the zlib message strings (0x7D8B6C, 0x7DC7FA and 0x7DD577
+# reference "incorrect header check", "invalid stored block" and
+# "oversubscribed") and by the import thunks at 0x7DE120 after which only
+# MSVC CRT/MFC code follows.  A function in these ranges that src/ does
+# recover (a game function the linker placed there) still counts.
+LIBRARY_RANGES = (
+    (0x7D70F0, 0x7D8E80, 'zlib'),
+    (0x7DA0D0, 0x7DE120, 'zlib'),
+    (0x7DE120, 0x10000000, 'MSVC CRT/MFC and import thunks'),
+)
+
+
+def _in_library(address):
+    x = int(address, 16)
+    return any(lo <= x < hi for lo, hi, _ in LIBRARY_RANGES)
 KINDS = ('oracle', 'replay', 'trace', 'emu')
 
 
@@ -432,8 +453,6 @@ def compute(repo, exports):
     funclets = sum(1 for _, n, _ in rows if n.startswith(FUNCLETS))
     thunks = sum(1 for _, n, _ in rows
                  if n.startswith('thunk_') and not n.startswith(FUNCLETS))
-    den = [(a, s) for a, n, s in rows
-           if not n.startswith(FUNCLETS) and not n.startswith('thunk_')]
     table = {a: (n, s) for a, n, s in rows}
     graph_path = os.path.join(exports, 'callgraph.tsv')
     graph = read_graph(graph_path) if os.path.isfile(graph_path) else None
@@ -442,6 +461,13 @@ def compute(repo, exports):
               'every empty constructor and destructor a stub', file=sys.stderr)
     recfn, added, demoted, kept = scan(repo, table, graph)
     rec = set(recfn)
+    code = [(a, n, s) for a, n, s in rows
+            if not n.startswith(FUNCLETS) and not n.startswith('thunk_')]
+    seh_stubs = sum(1 for _, n, _ in code if n.startswith(SEH_STUBS))
+    library = sum(1 for a, n, _ in code if not n.startswith(SEH_STUBS)
+                  and _in_library(a) and a not in rec)
+    den = [(a, s) for a, n, s in code if not n.startswith(SEH_STUBS)
+           and not (_in_library(a) and a not in rec)]
     names = {a: n for a, n, _ in rows}
     mismatched = sorted(
         (a, recfn[a], names[a]) for a in rec & set(names)
@@ -470,7 +496,8 @@ def compute(repo, exports):
     return {
         'at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d'),
         'ghidra': {'functions': len(den), 'bytes': sum(s for _, s in den),
-                   'excluded': {'seh_funclets': funclets, 'thunks': thunks}},
+                   'excluded': {'seh_funclets': funclets, 'thunks': thunks,
+                                'seh_stubs': seh_stubs, 'library': library}},
         'recovered': {'functions': len(recovered),
                       'bytes': sum(s for _, s in recovered)},
         'verified': {'functions': len(verified),
@@ -498,7 +525,10 @@ def render(s):
         f"| `.text` code recovered | **{_pct(r['bytes'], g['bytes'])}** "
         f"({r['bytes']:,} / {g['bytes']:,} bytes) | Byte-weighted, over the "
         f"{g['functions']:,} functions Ghidra lists minus {ex['seh_funclets']:,} "
-        f"SEH funclets and {ex['thunks']:,} thunks. |",
+        f"SEH funclets, {ex.get('seh_stubs', 0):,} SEH unwind stubs, "
+        f"{ex['thunks']:,} thunks and {ex.get('library', 0):,} functions of "
+        "the statically linked libraries the port takes from its own "
+        "toolchain (zlib, the MSVC CRT and MFC). |",
         f"| Functions recovered | **{_pct(r['functions'], g['functions'])}** "
         f"({r['functions']:,} / {g['functions']:,}) | By count, same "
         "denominator; a function counts once its body is more than a stub: a body whose only code is a constant return or nothing stays a stub when it carries a TODO, NotImplemented or assert(false) (as does any body with NotImplemented or assert(false) in its code), any statement counts, and an empty body counts when the exe's function is at most 16 bytes or is a constructor/destructor calling only base/member constructors, destructors and the compiler's member construction/destruction helpers (`operator new`/`operator delete`, `construct_array`, `array_destruct`, the `eh vector` iterators); a destructor may also call what the exe destructor of its base classes calls (the inlined base destructor). |",

@@ -27529,11 +27529,27 @@ class ReStatusTest(unittest.TestCase):
         s = self.snap()
         self.assertRegex(s['at'], r'^\d{4}-\d\d-\d\d$')
         self.assertEqual(s['ghidra'], {'functions': 3, 'bytes': 350,
-                         'excluded': {'seh_funclets': 1, 'thunks': 1}})
+                         'excluded': {'seh_funclets': 1, 'thunks': 1,
+                                      'seh_stubs': 0, 'library': 0}})
         self.assertEqual(s['recovered'], {'functions': 2, 'bytes': 300})
         self.assertEqual(s['verified'], {'functions': 1, 'bytes': 100,
                          'by_kind': {'oracle': 1, 'replay': 0, 'trace': 0, 'emu': 0}})
         self.assertEqual(s['scenarios'], ['a'])
+
+    def test_seh_stubs_and_unrecovered_library_code_leave_the_denominator(self):
+        with open(os.path.join(self.exports, 'functions.tsv'), 'a') as f:
+            f.write('803F18\tSEH_4062B0\t10\n'        # compiler unwind stub
+                    '7E7A54\tstrcmp\t175\n'           # CRT, not in src
+                    '7DBF70\tFUN_007dbf70\t3281\n'    # zlib, not in src
+                    '848F48\tCMessageX::GetCommType\t85\n')  # recovered, stays
+        self.write(self.repo, 'src/Late.cpp',
+                   '// 0x848F48\n' + self.REAL.replace('Foo::Bar', 'CMessageX::GetCommType'))
+        self.compute()
+        s = self.snap()
+        self.assertEqual(s['ghidra'], {'functions': 4, 'bytes': 435,
+                         'excluded': {'seh_funclets': 1, 'thunks': 1,
+                                      'seh_stubs': 1, 'library': 2}})
+        self.assertEqual(s['recovered'], {'functions': 3, 'bytes': 385})
 
     def test_emu_trace_counts_as_verified_and_fork_trace_does_not(self):
         self.write(self.repo, 'docs/evidence/401100.md',
