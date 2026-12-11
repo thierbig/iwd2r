@@ -29027,6 +29027,91 @@ BYTE CMessageLoadDialog::GetMsgSubType()
     return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_LOAD_DIALOG;
 }
 
+// 0x502B40
+void CMessageLoadDialog::MarshalMessage(BYTE** pData, DWORD* dwSize)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 14285
+    UTIL_ASSERT(pData != NULL && dwSize != NULL);
+
+    CGameObject* pObject;
+
+    BYTE rc;
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        *dwSize = 0;
+        return;
+    }
+
+    PLAYER_ID remotePlayerID = pObject->m_remotePlayerID;
+    LONG remoteObjectID = pObject->m_remoteObjectID;
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    // The exe stores 0xA into *dwSize here (0x502C0D) but the store is dead —
+    // it is never read before the size computation below overwrites it
+    // (0x502C1F).
+    *dwSize = 0xA;
+
+    *dwSize = m_sDialog.GetLength() + 0x12;
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 14308
+    UTIL_ASSERT(*dwSize <= STATICBUFFERSIZE);
+
+    DWORD cnt = 0;
+
+    *reinterpret_cast<PLAYER_ID*>(*pData + cnt) = remotePlayerID;
+    cnt += sizeof(PLAYER_ID);
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = remoteObjectID;
+    cnt += sizeof(LONG);
+
+    SHORT nameLength = static_cast<SHORT>(m_sDialog.GetLength());
+    *reinterpret_cast<SHORT*>(*pData + cnt) = nameLength;
+    cnt += sizeof(SHORT);
+
+    memcpy(*pData + cnt, m_sDialog.GetBuffer(nameLength), nameLength);
+    cnt += nameLength;
+
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_nTalkerId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    if (rc == CGameObjectArray::SUCCESS) {
+        *reinterpret_cast<PLAYER_ID*>(*pData + cnt) = pObject->m_remotePlayerID;
+        cnt += sizeof(PLAYER_ID);
+
+        *reinterpret_cast<LONG*>(*pData + cnt) = pObject->m_remoteObjectID;
+        cnt += sizeof(LONG);
+
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_nTalkerId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+    } else {
+        *reinterpret_cast<PLAYER_ID*>(*pData + cnt) = 0;
+        cnt += sizeof(PLAYER_ID);
+
+        *reinterpret_cast<LONG*>(*pData + cnt) = CGameObjectArray::INVALID_INDEX;
+        cnt += sizeof(LONG);
+    }
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 14362
+    UTIL_ASSERT(cnt == *dwSize);
+}
+
 // 0x502EB0
 void CMessageLoadDialog::Run()
 {
