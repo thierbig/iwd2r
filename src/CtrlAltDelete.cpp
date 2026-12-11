@@ -50,7 +50,8 @@ void CtrlAltDelete_MoveToArea(CString sAreaName)
     }
 }
 
-// 0x4EC390 void CtrlAltDelete_CreateCreature(CString sName) — 1,243 bytes
+// 0x4EC390
+// void CtrlAltDelete_CreateCreature(CString sName) — 1,243 bytes
 // (0x4EC390-0x4EC86A). ecx is saved in esi and forwarded to 0x4EC1C0 on the
 // error path only, which never reads it.
 //
@@ -157,7 +158,8 @@ void CtrlAltDelete_SetCurrentXP(DWORD dwCurrentXP)
     g_pBaldurChitin->GetScreenWorld()->SetCurrentXP(dwCurrentXP);
 }
 
-// 0x4EC870 void CtrlAltDelete_CreateItem(CString sItem, WORD wUseCount1,
+// 0x4EC870
+// void CtrlAltDelete_CreateItem(CString sItem, WORD wUseCount1,
 // WORD wUseCount2, WORD wUseCount3) — 517 bytes (0x4EC870-0x4ECA75). The
 // CREATEITEM console command. The dispatcher's command-word resolver
 // (0x583E60) matches the obfuscated literal at 0x8AF680 — the console
@@ -239,7 +241,8 @@ void CtrlAltDelete_CreateItem(CString sItem, WORD wUseCount1, WORD wUseCount2, W
     }
 }
 
-// 0x4ECAD0 void CtrlAltDelete_SetGlobal(CString sName, CString sScope,
+// 0x4ECAD0
+// void CtrlAltDelete_SetGlobal(CString sName, CString sScope,
 // DWORD dwValue) — 402 bytes (0x4ECAD0-0x4ECC62). The SETGLOBAL console
 // command: the dispatcher's resolver (0x583E60) matches the obfuscated
 // literal at 0x8AF6C8, which decodes to "SETGLOBAL", maps it to id 29, and
@@ -289,7 +292,8 @@ void CtrlAltDelete_SetGlobal(CString sName, CString sScope, DWORD dwValue)
     }
 }
 
-// 0x4ECC70 void CtrlAltDelete_AddSpell(CString sSpell, DWORD dwCount) — 1447
+// 0x4ECC70
+// void CtrlAltDelete_AddSpell(CString sSpell, DWORD dwCount) — 1447
 // bytes (0x4ECC70-0x4ED216; the GetSpellType switch's jump table sits at
 // 0x4ED218). ecx (the console) is saved in esi at 0x4ECC8C and forwarded to
 // CtrlAltDelete_DisplayText (0x4EC1C0, with the original esi before the
@@ -485,7 +489,8 @@ void CtrlAltDelete_AddItemPack()
     CtrlAltDelete_AddItem(CString("scrlpet"), 1, 0, 0);
 }
 
-// 0x4ED2C0 void CtrlAltDelete_Hans() — 570 bytes (0x4ED2C0-0x4ED4F9). The
+// 0x4ED2C0
+// void CtrlAltDelete_Hans() — 570 bytes (0x4ED2C0-0x4ED4F9). The
 // HANS console command: the dispatcher's command-word resolver (0x583E60)
 // maps the word to id 0xD and the dispatch arm calls here with no
 // arguments, handing the handler this+0x40. ecx is not read.
@@ -509,7 +514,8 @@ void CtrlAltDelete_Hans()
     g_pBaldurChitin->GetObjectGame()->GetGroup()->GroupAction(cAction, TRUE, NULL);
 }
 
-// 0x4ED500 void CtrlAltDelete_AddItem(CString sItem, WORD wUseCount1,
+// 0x4ED500
+// void CtrlAltDelete_AddItem(CString sItem, WORD wUseCount1,
 // WORD wUseCount2, WORD wUseCount3) — 557 bytes (0x4ED500-0x4ED72D). ecx (the
 // dispatcher's this, which the item pack handler forwards) is not read.
 //
@@ -589,7 +595,8 @@ void CtrlAltDelete_AddItem(CString sItem, WORD wUseCount1, WORD wUseCount2, WORD
     }
 }
 
-// 0x4ED730 void CtrlAltDelete_CheckVar(CString sName, CString sScope) —
+// 0x4ED730
+// void CtrlAltDelete_CheckVar(CString sName, CString sScope) —
 // 757 bytes (0x4ED730-0x4EDA25), ret 8: two by-value CString arguments.
 // The CHECKVAR console command: the resolver (0x583E60) maps the word to
 // id 0x12 and the dispatch arm at 0x583B26 calls here from 0x583B77 once
@@ -666,7 +673,8 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
     }
 }
 
-// 0x4EDAB0 void CtrlAltDelete_SetChapter(INT nChapter) — 492 bytes
+// 0x4EDAB0
+// void CtrlAltDelete_SetChapter(INT nChapter) — 492 bytes
 // (0x4EDAB0-0x4EDC9B), ret 0x4: one DWORD argument. The SETCHAPTER console
 // command: the resolver maps the word to id 0x25 and the dispatch arm calls
 // here with -1 when no argument was parsed and the parsed value otherwise,
@@ -707,7 +715,8 @@ void CtrlAltDelete_SetChapter(INT nChapter)
     }
 }
 
-// 0x4EDCA0 void CtrlAltDelete_AddSpellClass(const BYTE& nClass, DWORD dwCount)
+// 0x4EDCA0
+// void CtrlAltDelete_AddSpellClass(const BYTE& nClass, DWORD dwCount)
 // — 692 bytes (0x4EDCA0-0x4EDF53). ecx (the console) is not read: it is
 // overwritten at entry and the game comes from the global. Called only by
 // CtrlAltDelete_AddSpell (0x4ECC70), which forwards its own ecx with every
