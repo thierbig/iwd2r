@@ -21,7 +21,7 @@ are dispositioned only, never touched (task rule).
 | 0x5017E0 | 2036 | CMessageInsertResponse::MarshalMessage | PORT | the marshal half of the InsertResponse network codec — real game code, and the src convention keeps all 232 CMessage Marshal/Unmarshal bodies (src/CMessage.h:1717-1719 omits only the two ADR-0002 MP asks); ported whole (bc89bd992, evidence 5017E0.md) with the three live UTIL_ASSERTs; the round-trip test lands with the paired 0x501FE0 Unmarshal port. |
 | 0x7A4780 | 1547 | CNetwork_AttemptToSetDirectPlayLobbyObject | DROP | DirectPlay lobby-object configuration (name); survey-170 part D drops the 0x7Axxxx DirectPlay cluster under ADR 0002. |
 | 0x4ECC70 | 1447 | FUN_004ecc70 (CtrlAltDelete_AddSpell) | PORT | 85-series port complete (src/CtrlAltDelete.cpp, evidence docs/evidence/4ECC70.md); unrecovered only because its marker line carries prose — restandalone committed (cb9510cfa). |
-| 0x501FE0 | 1411 | CMessageInsertResponse::UnmarshalMessage | — | pending triage. |
+| 0x501FE0 | 1411 | CMessageInsertResponse::UnmarshalMessage | PORT | the unmarshal half of the InsertResponse codec — completes the pair with 0x5017E0 (bc89bd992); ported whole (8ea52e771, evidence 501FE0.md) with both fail arms kept and asserts at __LINE__ 13769/13981; the round-trip test that 5017E0.md's exemption promised lands with it (84 assertions, pins the CAIResponse::Set-only-copies-m_weight wire quirk). |
 | 0x4EC390 | 1243 | CtrlAltDelete_CreateCreature | PORT | port complete with evidence 4EC390.md; prose-marker fix committed (cb9510cfa). |
 | 0x4373E0 | 1387 | FUN_004373e0 | DROP | survey-190: CBaldurMessage multiplayer ask, omitted per ADR 0002 (SP branch unreachable; note at src/CGameSprite.cpp:26884). |
 | 0x57B210 | 1385 | FUN_0057b210 | — | pending triage. |
@@ -124,6 +124,6 @@ are dispositioned only, never touched (task rule).
 | 0x533E10 | 300 | FUN_00533e10 | — | pending triage. |
 | 0x531230 | 300 | FUN_00531230 | — | pending triage. |
 
-Progress: PORT 12 committed (9 console-marker fixes cb9510cfa + 0x529CE0
-9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992), COVERED 4, DROP 3,
-triage continues top-down.
+Progress: PORT 13 committed (9 console-marker fixes cb9510cfa + 0x529CE0
+9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771),
+COVERED 4, DROP 3, triage continues top-down.
