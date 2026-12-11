@@ -127,10 +127,10 @@ are dispositioned only, never touched (task rule).
 Progress: table 106 rows — PORT 17 committed (9 console-marker fixes cb9510cfa +
 0x529CE0 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
 0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60 de06d1dd0),
-COVERED 21 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
+COVERED 23 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
 std::vector inserts 0x449110/0x449B80/0x56DB30, std::deque pop 0x5962E0, _Tree insert
 0x4C5870, and the 611×6 _Tree insert-node cluster 0x570E00/0x55C800/0x55C510/0x4C54E0/
-0x44AB10/0x449910 across five node flavors), DROP 15 (3 old + the MP-only codec/mirror rows + 0x43D8D0 CBaldurMessage
+0x44AB10/0x449910 across five node flavors), DROP 17 (3 old + the MP-only codec/mirror rows + 0x43D8D0 CBaldurMessage
 save ask + 0x438F90 CBaldurMessage transition tell + 0x7A38B0 CNetworkWindow::SendCall +
 0x57C7B0 Scorcher DeliverEffects parked i052 + 0x7BE5A0 PrintSurfaceToBmp 3d variant per
 spec 4.3, NOTE at src/CVidInf.cpp:2026), triage continues top-down.
