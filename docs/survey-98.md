@@ -24,7 +24,7 @@ are dispositioned only, never touched (task rule).
 | 0x501FE0 | 1411 | CMessageInsertResponse::UnmarshalMessage | PORT | the unmarshal half of the InsertResponse codec — completes the pair with 0x5017E0 (bc89bd992); ported whole (8ea52e771, evidence 501FE0.md) with both fail arms kept and asserts at __LINE__ 13769/13981; the round-trip test that 5017E0.md's exemption promised lands with it (84 assertions, pins the CAIResponse::Set-only-copies-m_weight wire quirk). |
 | 0x4EC390 | 1243 | CtrlAltDelete_CreateCreature | PORT | port complete with evidence 4EC390.md; prose-marker fix committed (cb9510cfa). |
 | 0x4373E0 | 1387 | FUN_004373e0 | DROP | survey-190: CBaldurMessage multiplayer ask, omitted per ADR 0002 (SP branch unreachable; note at src/CGameSprite.cpp:26884). |
-| 0x57B210 | 1385 | FUN_0057b210 | — | pending triage. |
+| 0x57B210 | 1385 | IcewindCProjectileScorcher::AIUpdate | DROP | parked import, batch i058 (docs/wso/import-parked/57B210.json): the life-span-0 exit is `delete this` through the scalar deleting dtor 0x57B080 and "AIUpdate cannot link without that dtor defined"; the class deliberately leaves slots 0x0000/0x000C undeclared so the vtable still emits against the 0x57AEB0 ctor's store (src/CProjectileSingleTarget.h:121-129). Verified this round: the dependency is still missing — no 0x57B080/0x57B0A0 marker anywhere in tree (survey-163.md:610's "0x57B0A0 (297, ported)" is stale), so the survey-170 park-retirement precedent (0x402940, retired once its dependency landed) does not apply, and porting AIUpdate would first require the dtor plus the declared-dtor vtable restructure the header warns against. Honest divergence note: this is not MP-only — a fired Scorcher runs AIUpdate per-tick in SP, and the in-tree class runs the inherited base AIUpdate instead of this Scorcher-specific body (34-call walk: CGameObjectArray GetDeny/ReleaseDeny over the effect list, sprite SetDirection, CUtil::Hypotenuse distance gate, CSound::SetCoordinates). |
 | 0x7BE5A0 | 1239 | FUN_007be5a0 | — | pending triage. |
 | 0x431560 | 1112 | FUN_00431560 | — | pending triage (CInfGame.cpp mention; Bart rule — disposition only). |
 | 0x449ED0 | 1061 | UnknownContainerDerived_Remove | — | pending triage. |
@@ -127,7 +127,8 @@ are dispositioned only, never touched (task rule).
 Progress: PORT 17 committed (9 console-marker fixes cb9510cfa + 0x529CE0
 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
 0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60
-de06d1dd0), COVERED 4, DROP 9 (3 old + 0x5154E0/0x515670 CMessageGroup
+de06d1dd0), COVERED 4, DROP 10 (3 old + 0x5154E0/0x515670 CMessageGroup
 MP-only codecs per survey-163 + 0x5125A0/0x512310 CMessageAddSummonLink
 omitted overrides per evidence 55FAD0.md + 0x516910/0x516B70 CMessage117
-MP-only mirror per survey-163), triage continues top-down.
+MP-only mirror per survey-163 + 0x57B210 Scorcher AIUpdate parked i058, dtor
+dependency still unported), triage continues top-down.
