@@ -47,7 +47,7 @@ are dispositioned only, never touched (task rule).
 | 0x4EDCA0 | 692 | FUN_004edca0 (CtrlAltDelete_AddSpellClass) | PORT | port complete with evidence 4EDCA0.md; prose-marker fix committed (cb9510cfa). |
 | 0x7A38B0 | 672 | FUN_007a38b0 | — | pending triage (DirectPlay-cluster suspect). |
 | 0x5962E0 | 662 | FUN_005962e0 | — | pending triage. |
-| 0x5125A0 | 655 | FUN_005125a0 | — | pending triage (CMessage.h mention references ADR 0002). |
+| 0x5125A0 | 655 | CMessageAddSummonLink::Run | DROP | the staging decision already recorded at class creation (src/CMessage.h:1714-1718; evidence 55FAD0.md: "the network overrides 0x512310/0x5124D0/0x5125A0 are omitted per the single-player ADR, like CMessage89/CMessage96") — the class inherits the fully-defined CMessage vtable and adds none. Verified against the listing (5125A0.txt) this round: Run's only effect is a guarded re-registration of (master, summoned) via Icewind586B70::sub_586D60 0x586D60 (0x5127d2-0x5127d9) — the same call SpawnFromResRef performs inline (src/IcewindCGameEffects.cpp:1133) — behind GetDeny resolution plus per-sprite guards ([global+0x96E] filter flag; sprite+0x62 vs [global+0x104C]; virtual type == 0x31) that exit early for a freshly spawned summon, so the exe's Run does nothing on the posted message in single player and the inherited base Run preserves behavior. |
 | 0x4C5870 | 619 | FUN_004c5870 | — | pending triage. |
 | 0x570E00 | 611 | FUN_00570e00 | — | pending triage (611 cluster ×6). |
 | 0x55C800 | 611 | FUN_0055c800 | — | pending triage (611 cluster). |
@@ -84,7 +84,7 @@ are dispositioned only, never touched (task rule).
 | 0x44B8A0 | 453 | FUN_0044b8a0 | — | pending triage. |
 | 0x435C30 | 453 | FUN_00435c30 | — | pending triage. |
 | 0x4356E0 | 453 | FUN_004356e0 | — | pending triage (CScreenWorldMap.cpp caller mention). |
-| 0x512310 | 446 | FUN_00512310 | — | pending triage (CMessage.h mention references ADR 0002). |
+| 0x512310 | 446 | CMessageAddSummonLink::MarshalMessage | DROP | same staging decision as the Run row — evidence 55FAD0.md read the class vtable 0x84D360 out of the image (+0x10 Marshal 0x512310, +0x14 Unmarshal 0x5124D0, +0x18 Run 0x5125A0) and staged the class without the overrides under ADR-0002 (src/CMessage.h:1714-1718, precedent CMessage89/CMessage96); the marshal is broadcast-only — in a single-player game no posted message is ever serialized (the drain loop Runs them locally), so the port would have no caller. |
 | 0x44B500 | 438 | FUN_0044b500 | — | pending triage. |
 | 0x4291F0 | 431 | FUN_004291f0 | — | pending triage. |
 | 0x436290 | 417 | FUN_00436290 | — | pending triage (CInfGame.cpp mention; Bart rule). |
@@ -127,5 +127,6 @@ are dispositioned only, never touched (task rule).
 Progress: PORT 17 committed (9 console-marker fixes cb9510cfa + 0x529CE0
 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
 0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60
-de06d1dd0), COVERED 4, DROP 5 (3 old + 0x5154E0/0x515670 CMessageGroup
-MP-only codecs per survey-163), triage continues top-down.
+de06d1dd0), COVERED 4, DROP 7 (3 old + 0x5154E0/0x515670 CMessageGroup
+MP-only codecs per survey-163 + 0x5125A0/0x512310 CMessageAddSummonLink
+omitted overrides per evidence 55FAD0.md), triage continues top-down.
