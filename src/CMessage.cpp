@@ -14145,6 +14145,100 @@ void CMessageContinueDialog::MarshalMessage(BYTE** pData, DWORD* dwSize)
     UTIL_ASSERT(cnt == *dwSize);
 }
 
+// 0x4FDD30
+BOOL CMessageContinueDialog::UnmarshalMessage(BYTE* pData, DWORD dwSize)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 9976
+    UTIL_ASSERT(pData != NULL);
+
+    DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
+
+    PLAYER_ID remotePlayerID = *reinterpret_cast<PLAYER_ID*>(pData + cnt);
+    cnt += sizeof(PLAYER_ID);
+
+    LONG remoteObjectID = *reinterpret_cast<LONG*>(pData + cnt);
+    cnt += sizeof(LONG);
+
+    LONG localObjectID;
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
+        m_targetId = localObjectID;
+    } else {
+        m_targetId = CGameObjectArray::INVALID_INDEX;
+    }
+
+    SHORT nameLength = *reinterpret_cast<SHORT*>(pData + cnt);
+    cnt += sizeof(SHORT);
+
+    m_name = CString(reinterpret_cast<const char*>(pData + cnt), nameLength);
+    cnt += nameLength;
+
+    m_entryIndex = *reinterpret_cast<LONG*>(pData + cnt);
+    cnt += sizeof(LONG);
+
+    m_marker = *reinterpret_cast<LONG*>(pData + cnt);
+    cnt += sizeof(LONG);
+
+    m_nameColor = *reinterpret_cast<COLORREF*>(pData + cnt);
+    cnt += sizeof(LONG);
+
+    remotePlayerID = *reinterpret_cast<PLAYER_ID*>(pData + cnt);
+    cnt += sizeof(PLAYER_ID);
+
+    remoteObjectID = *reinterpret_cast<LONG*>(pData + cnt);
+    cnt += sizeof(LONG);
+
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
+        m_sourceSpriteId = localObjectID;
+    } else if (remoteObjectID == CGameObjectArray::INVALID_INDEX && remotePlayerID == 0) {
+        m_sourceSpriteId = CGameObjectArray::INVALID_INDEX;
+    }
+
+    SHORT nextDialogLength = *reinterpret_cast<SHORT*>(pData + cnt);
+    cnt += sizeof(SHORT);
+
+    m_nextDialog = CString(reinterpret_cast<const char*>(pData + cnt), nextDialogLength);
+    cnt += nextDialogLength;
+
+    remotePlayerID = *reinterpret_cast<PLAYER_ID*>(pData + cnt);
+    cnt += sizeof(PLAYER_ID);
+
+    remoteObjectID = *reinterpret_cast<LONG*>(pData + cnt);
+    cnt += sizeof(LONG);
+
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
+        m_talkerIndex = localObjectID;
+    } else if (remoteObjectID != CGameObjectArray::INVALID_INDEX || remotePlayerID != 0) {
+        return FALSE;
+    } else {
+        m_talkerIndex = CGameObjectArray::INVALID_INDEX;
+    }
+
+    remotePlayerID = *reinterpret_cast<PLAYER_ID*>(pData + cnt);
+    cnt += sizeof(PLAYER_ID);
+
+    remoteObjectID = *reinterpret_cast<LONG*>(pData + cnt);
+    cnt += sizeof(LONG);
+
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
+        m_characterIndex = localObjectID;
+    } else {
+        m_characterIndex = CGameObjectArray::INVALID_INDEX;
+    }
+
+    m_nextEntryIndex = *reinterpret_cast<LONG*>(pData + cnt);
+    cnt += sizeof(LONG);
+
+    m_flag = *reinterpret_cast<BYTE*>(pData + cnt);
+    cnt += sizeof(BYTE);
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 10068
+    UTIL_ASSERT(cnt == dwSize);
+
+    return TRUE;
+}
+
 // -----------------------------------------------------------------------------
 
 // 0x4F54C0

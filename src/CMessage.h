@@ -812,6 +812,7 @@ public:
         LONG characterIndex, LONG nextEntryIndex, BYTE flag, LONG id);
 
     void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
+    BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
 
     /* 000C */ CString m_name;
     /* 0010 */ LONG m_entryIndex;

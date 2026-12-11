@@ -2026,6 +2026,129 @@ TEST_CASE("msg: CMessageInsertResponse round-trips a response", "[network][msg]"
     CHECK(pos == NULL);
 }
 
+// CMessageContinueDialog::MarshalMessage (0x4FD930) / UnmarshalMessage
+// (0x4FDD30): the target's and source sprite's remote pairs, the two
+// length-prefixed strings, four scalars and a flag byte. 0x20 + 0x15 = 53
+// fixed bytes; the test uses two-byte strings, so 57.
+TEST_CASE("msg: CMessageContinueDialog round-trips a dialog continuation", "[network][msg]")
+{
+    ChitinScope chitin;
+    MessageGameScope game;
+    const LONG nTarget = game.AddObject(7, 0x00010002);
+    game.MapRemote(7, 0x00010002, nTarget);
+    const LONG nSprite = game.AddObject(7, 0x00020001);
+    game.MapRemote(7, 0x00020001, nSprite);
+
+    // The talker and character ids stay unmapped: the marshal's tolerant
+    // arms write the (0, INVALID_INDEX) sentinel pair for them (evidence
+    // 4FD930.md), which the unmarshal reads back through its sentinel arms.
+    CMessageContinueDialog message(0x22, 0x44, 0x00FF7F3F, CString("go"), nSprite,
+        CString("nh"), CGameObjectArray::INVALID_INDEX, CGameObjectArray::INVALID_INDEX,
+        0x77, 9, nTarget);
+
+    BYTE packed[0x4000];
+    memset(packed, 0xCD, sizeof(packed));
+    BYTE* pPacked = packed;
+    DWORD packedSize = 0;
+    message.MarshalMessage(&pPacked, &packedSize);
+
+    CHECK(pPacked == packed);
+    CHECK(packedSize == 57);
+    CHECK(packed[packedSize] == 0xCD);
+
+    BYTE expected[0x4000];
+    DWORD expectedSize = 0;
+    auto put = [&](const void* p, DWORD n) {
+        memcpy(expected + expectedSize, p, n);
+        expectedSize += n;
+    };
+
+    const PLAYER_ID targetPlayer = 7;
+    const LONG targetRemote = 0x00010002;
+    const SHORT nameLength = 2;
+    const LONG entryIndex = 0x22;
+    const LONG marker = 0x44;
+    const COLORREF nameColor = 0x00FF7F3F;
+    const PLAYER_ID spritePlayer = 7;
+    const LONG spriteRemote = 0x00020001;
+    const SHORT nextDialogLength = 2;
+    const PLAYER_ID unsharedPlayer = 0;
+    const LONG unsharedRemote = CGameObjectArray::INVALID_INDEX;
+    const LONG nextEntryIndex = 0x77;
+    const BYTE flag = 9;
+    put(&targetPlayer, sizeof(targetPlayer));
+    put(&targetRemote, sizeof(targetRemote));
+    put(&nameLength, sizeof(nameLength));
+    put("go", 2);
+    put(&entryIndex, sizeof(entryIndex));
+    put(&marker, sizeof(marker));
+    put(&nameColor, sizeof(nameColor));
+    put(&spritePlayer, sizeof(spritePlayer));
+    put(&spriteRemote, sizeof(spriteRemote));
+    put(&nextDialogLength, sizeof(nextDialogLength));
+    put("nh", 2);
+    put(&unsharedPlayer, sizeof(unsharedPlayer));
+    put(&unsharedRemote, sizeof(unsharedRemote));
+    put(&unsharedPlayer, sizeof(unsharedPlayer));
+    put(&unsharedRemote, sizeof(unsharedRemote));
+    put(&nextEntryIndex, sizeof(nextEntryIndex));
+    put(&flag, sizeof(flag));
+    REQUIRE(expectedSize == packedSize);
+    CHECK(memcmp(packed, expected, packedSize) == 0);
+
+    // The frame subtype byte is the exe's own: the class vtable 0x84905C's
+    // GetMsgSubType slot is the ICF-folded getter 0x4844C0 reading the byte
+    // 113 (MSG_SUBTYPE_CMESSAGE_PICKED_DIALOG_RESPONSE). The port class has
+    // no getter overrides (the base versions assert FALSE), so none are
+    // called here and packet[2] carries that constant directly.
+    BYTE packet[0x4000 + 3];
+    packet[0] = CNetwork::SPEC_MSG_FLAG_ENABLED;
+    packet[1] = CBaldurMessage::MSG_TYPE_CMESSAGE;
+    packet[2] = CBaldurMessage::MSG_SUBTYPE_CMESSAGE_PICKED_DIALOG_RESPONSE;
+    memcpy(packet + CNetwork::SPEC_MSG_HEADER_LENGTH, packed, packedSize);
+
+    CMessageContinueDialog received(0, 0, 0, CString(""), CGameObjectArray::INVALID_INDEX,
+        CString(""), CGameObjectArray::INVALID_INDEX, CGameObjectArray::INVALID_INDEX,
+        0, 0, CGameObjectArray::INVALID_INDEX);
+    CHECK(received.UnmarshalMessage(packet, CNetwork::SPEC_MSG_HEADER_LENGTH + packedSize) == TRUE);
+    CHECK(received.m_targetId == nTarget);
+    CHECK(received.m_name == "go");
+    CHECK(received.m_entryIndex == 0x22);
+    CHECK(received.m_marker == 0x44);
+    CHECK(received.m_nameColor == 0x00FF7F3F);
+    CHECK(received.m_sourceSpriteId == nSprite);
+    CHECK(received.m_nextDialog == "nh");
+    CHECK(received.m_talkerIndex == CGameObjectArray::INVALID_INDEX);
+    CHECK(received.m_characterIndex == CGameObjectArray::INVALID_INDEX);
+    CHECK(received.m_nextEntryIndex == 0x77);
+    CHECK(received.m_flag == 9);
+
+    // The miss arms: a wire target the remote map cannot resolve writes
+    // INVALID_INDEX unconditionally, a non-sentinel sprite pair leaves the
+    // member alone, and a non-sentinel talker pair makes the unmarshal fail
+    // with the talker member untouched — the talker block sits before the
+    // character block (0x4FDEA5 before 0x4FDEEB), so the FALSE exit leaves
+    // m_characterIndex at its constructor value too (payload offsets: target
+    // 0/4, sprite 24/28, talker 36/40).
+    const LONG missTargetRemote = 0x77770002;
+    const LONG missSpriteRemote = 0x77770003;
+    const LONG missTalkerRemote = 0x77770001;
+    memcpy(packet + CNetwork::SPEC_MSG_HEADER_LENGTH + 4, &missTargetRemote,
+        sizeof(missTargetRemote));
+    memcpy(packet + CNetwork::SPEC_MSG_HEADER_LENGTH + 28, &missSpriteRemote,
+        sizeof(missSpriteRemote));
+    memcpy(packet + CNetwork::SPEC_MSG_HEADER_LENGTH + 40, &missTalkerRemote,
+        sizeof(missTalkerRemote));
+
+    CMessageContinueDialog failed(0, 0, 0, CString(""), -43, CString(""), -42, -41, 0, 0,
+        CGameObjectArray::INVALID_INDEX);
+    CHECK(failed.UnmarshalMessage(packet, CNetwork::SPEC_MSG_HEADER_LENGTH + packedSize) == FALSE);
+    CHECK(failed.m_targetId == CGameObjectArray::INVALID_INDEX);
+    CHECK(failed.m_sourceSpriteId == -43);
+    CHECK(failed.m_talkerIndex == -42);
+    CHECK(failed.m_characterIndex == -41);
+}
+
 // The failure values: a target the object array cannot share makes the
 // marshaller write nothing and zero the size; a wire target the remote map
 // cannot resolve leaves m_targetId alone; and an object instance whose
