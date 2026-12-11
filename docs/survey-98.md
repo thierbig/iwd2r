@@ -1,0 +1,128 @@
+# Survey 98 — the 106 large unrecovered game functions (>= 300 bytes)
+
+Task 98 triage: classify every row of
+`~/.local/share/iwd2r/driver-scripts/task-98-big-unwritten-rows.txt` (the
+unrecovered game functions of 300 bytes or more; library code, SEH stubs, the
+MP screen and Bart's classes already filtered out) and port the rows that are
+real game code with no body in src/. Dispositions: PORT (real game code, no
+body in src/), COVERED (already in src/ under another marker, inlined, or
+compiler/template/library output of a ported class), DROP (multiplayer-only
+under ADR 0002, or dead), UNSURE.
+
+Listings land in `/tmp/task98/<ADDR>.txt` via
+`$HOME/.local/share/iwd2r/parity-venv/bin/python -I tools/parity/annotate.py
+0xADDR`. This table is committed as triage proceeds; "—" marks rows not yet
+classified in list order. Bart-class rows (CInfGame, CDerivedStats, CScreen*)
+are dispositioned only, never touched (task rule).
+
+| Address | Size | Name | Disposition | Reason |
+|---|---|---|---|---|
+| 0x48B8E0 | 2551 | ConstructHardcodedStrings | COVERED | survey-170: MSVC static initializer building CGameEffect::EFFECT_NAME[]; the table is ported at src/CGameEffect.cpp:40 — compiler output of ported data. |
+| 0x5017E0 | 2036 | CMessageInsertResponse::MarshalMessage | — | pending triage. |
+| 0x7A4780 | 1547 | CNetwork_AttemptToSetDirectPlayLobbyObject | DROP | DirectPlay lobby-object configuration (name); survey-170 part D drops the 0x7Axxxx DirectPlay cluster under ADR 0002. |
+| 0x4ECC70 | 1447 | FUN_004ecc70 (CtrlAltDelete_AddSpell) | PORT | 85-series port complete (src/CtrlAltDelete.cpp, evidence docs/evidence/4ECC70.md); unrecovered only because its marker line carries prose — restandalone this task. |
+| 0x501FE0 | 1411 | CMessageInsertResponse::UnmarshalMessage | — | pending triage. |
+| 0x4EC390 | 1243 | CtrlAltDelete_CreateCreature | PORT | port complete with evidence 4EC390.md; prose marker fix this task. |
+| 0x4373E0 | 1387 | FUN_004373e0 | DROP | survey-190: CBaldurMessage multiplayer ask, omitted per ADR 0002 (SP branch unreachable; note at src/CGameSprite.cpp:26884). |
+| 0x57B210 | 1385 | FUN_0057b210 | — | pending triage. |
+| 0x7BE5A0 | 1239 | FUN_007be5a0 | — | pending triage. |
+| 0x431560 | 1112 | FUN_00431560 | — | pending triage (CInfGame.cpp mention; Bart rule — disposition only). |
+| 0x449ED0 | 1061 | UnknownContainerDerived_Remove | — | pending triage. |
+| 0x784470 | 1036 | CResourceManager_CopyMPTempFiles | — | pending triage (MP-suspect). |
+| 0x4FD930 | 1022 | CMessageContinueDialog::MarshalMessage | — | pending triage. |
+| 0x582270 | 1017 | FUN_00582270 | — | pending triage (1017-byte cluster ×6 — template verdict pending). |
+| 0x570780 | 1017 | FUN_00570780 | — | pending triage (1017 cluster). |
+| 0x55C040 | 1017 | FUN_0055c040 | — | pending triage (1017 cluster). |
+| 0x4C5010 | 1017 | FUN_004c5010 | — | pending triage (1017 cluster). |
+| 0x44A550 | 1017 | FUN_0044a550 | — | pending triage (1017 cluster). |
+| 0x449400 | 1017 | FUN_00449400 | — | pending triage (1017 cluster). |
+| 0x43D8D0 | 876 | FUN_0043d8d0 | — | pending triage (CInfGame.cpp mention; Bart rule). |
+| 0x56DB30 | 836 | FUN_0056db30 | — | pending triage. |
+| 0x449B80 | 835 | FUN_00449b80 | — | pending triage. |
+| 0x4218F0 | 776 | WinMain | — | pending triage; src/CChitin.cpp ports CChitin::WinMain under marker 0x7926B0, so this row is the exe entry path — verdict this task. |
+| 0x57C7B0 | 771 | FUN_0057c7b0 | — | pending triage. |
+| 0x4ED730 | 757 | CLUAConsole_CheckVar | PORT | port complete with evidence 4ED730.md; prose marker fix this task. |
+| 0x449110 | 752 | FUN_00449110 | — | pending triage. |
+| 0x438F90 | 697 | FUN_00438f90 | — | pending triage (CInfGame.cpp mention; Bart rule). |
+| 0x4EDCA0 | 692 | FUN_004edca0 (CtrlAltDelete_AddSpellClass) | PORT | port complete with evidence 4EDCA0.md; prose marker fix this task. |
+| 0x7A38B0 | 672 | FUN_007a38b0 | — | pending triage (DirectPlay-cluster suspect). |
+| 0x5962E0 | 662 | FUN_005962e0 | — | pending triage. |
+| 0x5125A0 | 655 | FUN_005125a0 | — | pending triage (CMessage.h mention references ADR 0002). |
+| 0x4C5870 | 619 | FUN_004c5870 | — | pending triage. |
+| 0x570E00 | 611 | FUN_00570e00 | — | pending triage (611 cluster ×6). |
+| 0x55C800 | 611 | FUN_0055c800 | — | pending triage (611 cluster). |
+| 0x55C510 | 611 | FUN_0055c510 | — | pending triage (611 cluster). |
+| 0x4C54E0 | 611 | FUN_004c54e0 | — | pending triage (611 cluster). |
+| 0x44AB10 | 611 | FUN_0044ab10 | — | pending triage (611 cluster). |
+| 0x449910 | 611 | RedBlackTree_AddValueInternal | — | pending triage (611 cluster; 0x44xxxx container family). |
+| 0x4C4C90 | 607 | FUN_004c4c90 | — | pending triage. |
+| 0x437D70 | 593 | FUN_00437d70 | — | pending triage (CInfGame.cpp marker-above; Bart rule — disposition only). |
+| 0x7A4F00 | 589 | FUN_007a4f00 | DROP | survey-170 part D: CNetwork::HasModems — WinReg modem enumeration for DirectPlay; park batch i023 recommends DROP and retiring the park entry. |
+| 0x4FDD30 | 588 | CMessageContinueDialog::UnmarshalMessage | — | pending triage. |
+| 0x55B5E0 | 585 | FUN_0055b5e0 | — | pending triage. |
+| 0x55BE00 | 572 | FUN_0055be00 | — | pending triage (572 cluster ×5). |
+| 0x55BBC0 | 572 | FUN_0055bbc0 | — | pending triage (572 cluster). |
+| 0x4C4690 | 572 | FUN_004c4690 | — | pending triage (572 cluster). |
+| 0x448DD0 | 572 | FUN_00448dd0 | — | pending triage (572 cluster). |
+| 0x448740 | 572 | FUN_00448740 | — | pending triage (572 cluster). |
+| 0x57AB70 | 570 | FUN_0057ab70 | — | pending triage. |
+| 0x4ED2C0 | 570 | FUN_004ed2c0 (CtrlAltDelete_Hans) | PORT | port complete with evidence 4ED2C0.md; prose marker fix this task. |
+| 0x7B3FF8 | 562 | FUN_007b3ff8 | — | pending triage. |
+| 0x4ED500 | 557 | FUN_004ed500 (CtrlAltDelete_AddItem) | PORT | port complete with evidence 4ED500.md; prose marker fix this task. |
+| 0x502B40 | 541 | CMessageLoadDialog::MarshalMessage | — | pending triage. |
+| 0x4EC870 | 517 | FUN_004ec870 (CtrlAltDelete_CreateItem) | PORT | port complete with evidence 4EC870.md; prose marker fix this task. |
+| 0x5876D0 | 516 | FUN_005876d0 | — | pending triage. |
+| 0x56F1F0 | 507 | FUN_0056f1f0 | — | pending triage. |
+| 0x447F30 | 506 | FUN_00447f30 | — | pending triage. |
+| 0x444EA0 | 505 | FUN_00444ea0 | — | pending triage. |
+| 0x55FF40 | 498 | FUN_0055ff40 | — | pending triage. |
+| 0x7A5150 | 494 | CNetwork_B3AUTO_007a5150 | — | pending triage (DirectPlay-cluster suspect). |
+| 0x4EDAB0 | 492 | FUN_004edab0 (CtrlAltDelete_SetChapter) | PORT | port complete with evidence 4EDAB0.md; prose marker fix this task. |
+| 0x44B2D0 | 471 | FUN_0044b2d0 | — | pending triage. |
+| 0x434BA0 | 469 | FUN_00434ba0 | — | pending triage (CGameAIBase.cpp mention). |
+| 0x44B6C0 | 465 | FUN_0044b6c0 | — | pending triage. |
+| 0x44B8A0 | 453 | FUN_0044b8a0 | — | pending triage. |
+| 0x435C30 | 453 | FUN_00435c30 | — | pending triage. |
+| 0x4356E0 | 453 | FUN_004356e0 | — | pending triage (CScreenWorldMap.cpp caller mention). |
+| 0x512310 | 446 | FUN_00512310 | — | pending triage (CMessage.h mention references ADR 0002). |
+| 0x44B500 | 438 | FUN_0044b500 | — | pending triage. |
+| 0x4291F0 | 431 | FUN_004291f0 | — | pending triage. |
+| 0x436290 | 417 | FUN_00436290 | — | pending triage (CInfGame.cpp mention; Bart rule). |
+| 0x55B010 | 414 | FUN_0055b010 | — | pending triage (IcewindCProjectileTargetMap mention). |
+| 0x44BF20 | 411 | FUN_0044bf20 | — | pending triage. |
+| 0x4ECAD0 | 402 | FUN_004ecad0 (CtrlAltDelete_SetGlobal) | PORT | port complete with evidence 4ECAD0.md; prose marker fix this task. |
+| 0x4450A0 | 401 | FUN_004450a0 | — | pending triage (CDerivedStats.cpp mention; Bart rule). |
+| 0x5154E0 | 397 | CMessage105::MarshalMessage | — | pending triage. |
+| 0x444D10 | 391 | FUN_00444d10 | — | pending triage (CGameEffect.cpp + CDerivedStats.cpp mentions; Bart rule). |
+| 0x440270 | 385 | CCacheStatus::~CCacheStatus | COVERED | the exe dtor is the compiler's reverse-order member teardown of the ported member model (m_mosBorders[4] @0x20, CVidMosaic singles, CVidFont ×3, CVidCell, CString @0x1BEE — listing 440270.txt); our empty ~CCacheStatus (src/CCacheStatus.cpp:166) compiles to the same teardown. re_status rule 4 only stumbles on two unnamed Ghidra callee rows: FUN_007e6c89 is the inlined CString-dtor body (vtable stamp 0x85FC44 + buffer free, listing 7e6c89.txt) and '9D' is the indirect dtor slot [0x8472D0]. No honest statement exists to add (explicit member-dtor calls would double-destroy). |
+| 0x515670 | 383 | CMessage105::UnmarshalMessage | — | pending triage. |
+| 0x44C0C0 | 368 | FUN_0044c0c0 | — | pending triage. |
+| 0x516910 | 354 | CMessage117::MarshalMessage | — | pending triage. |
+| 0x581DD0 | 353 | FUN_00581dd0 | — | pending triage. |
+| 0x5803E0 | 353 | FUN_005803e0 | — | pending triage. |
+| 0x52F600 | 351 | FUN_0052f600 | — | pending triage. |
+| 0x516B70 | 349 | FUN_00516b70 | — | pending triage. |
+| 0x45E4C0 | 344 | FUN_0045e4c0 | COVERED | survey-170 part A: STL template instance (vtable 0x869C80). |
+| 0x7A7670 | 341 | CNetwork_B3AUTO_007a7670 | — | pending triage (DirectPlay-cluster suspect). |
+| 0x45E6D0 | 341 | FUN_0045e6d0 | COVERED | survey-170 part A: STL template instance (vtable 0x869CA0). |
+| 0x583550 | 337 | FUN_00583550 | — | pending triage. |
+| 0x52EB30 | 332 | FUN_0052eb30 | — | pending triage (332 cluster ×4). |
+| 0x52E380 | 332 | FUN_0052e380 | — | pending triage (332 cluster). |
+| 0x52CE30 | 332 | FUN_0052ce30 | — | pending triage (332 cluster). |
+| 0x529800 | 332 | FUN_00529800 | — | pending triage (332 cluster). |
+| 0x5800E0 | 330 | FUN_005800e0 | — | pending triage. |
+| 0x582790 | 329 | FUN_00582790 | — | pending triage. |
+| 0x529660 | 327 | FUN_00529660 | — | pending triage (src comment refs at CProjectile.cpp/CProjectileBAM.h). |
+| 0x502D60 | 325 | CMessageLoadDialog::UnmarshalMessage | — | pending triage. |
+| 0x57F780 | 324 | FUN_0057f780 | — | pending triage. |
+| 0x57F210 | 324 | FUN_0057f210 (CProjectile85133C::CProjectile85133C) | PORT | exe ctor = the base CProjectile ctor (0x529490) inlined whole (callees CGameObject::CGameObject 0x4C7B30, container 0x5371A0, CResRef::CResRef 0x78A960, CResRef::operator= 0x78AD40, CSound::Ctor 0x7A8BB0 — callgraph); src/CProjectile.cpp:5070 body is comment-only, which re_status rules a stub (rule 4 trips on unnamed FUN_005371a0 and CResRef::operator=). Restate the inlined stores as real statements, per recovered sibling 0x530790 — this task. |
+| 0x529CE0 | 324 | FUN_00529ce0 (CProjectile84DAD4::CProjectile84DAD4) | PORT | same shape as 0x57F210 at src/CProjectile.cpp:3257 (class adds no members; exe body is the inlined base ctor) — this task. |
+| 0x78C90B | 312 | FUN_0078c90b | — | pending triage. |
+| 0x431F10 | 306 | FUN_00431f10 | — | pending triage. |
+| 0x596670 | 303 | FUN_00596670 | — | pending triage. |
+| 0x534790 | 300 | FUN_00534790 | — | pending triage. |
+| 0x533E10 | 300 | FUN_00533e10 | — | pending triage. |
+| 0x531230 | 300 | FUN_00531230 | — | pending triage. |
+
+Progress: PORT 11 (9 console-marker fixes + 0x529CE0 + 0x57F210), COVERED 4,
+DROP 3, triage continues top-down.
