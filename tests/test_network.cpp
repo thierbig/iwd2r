@@ -2149,6 +2149,100 @@ TEST_CASE("msg: CMessageContinueDialog round-trips a dialog continuation", "[net
     CHECK(failed.m_characterIndex == -41);
 }
 
+// CMessageLoadDialog::MarshalMessage (0x502B40) / UnmarshalMessage
+// (0x502D60): the target's remote pair, a length-prefixed dialog string and
+// the talker's remote pair. 0x12 = 18 fixed bytes; the test uses a two-byte
+// string, so 20.
+TEST_CASE("msg: CMessageLoadDialog round-trips a dialog load", "[network][msg]")
+{
+    ChitinScope chitin;
+    MessageGameScope game;
+    const LONG nTarget = game.AddObject(7, 0x00010002);
+    game.MapRemote(7, 0x00010002, nTarget);
+    const LONG nTalker = game.AddObject(7, 0x00020001);
+    game.MapRemote(7, 0x00020001, nTalker);
+
+    CMessageLoadDialog message(CString("go"), nTalker, 0x55, nTarget);
+
+    BYTE packed[0x4000];
+    memset(packed, 0xCD, sizeof(packed));
+    BYTE* pPacked = packed;
+    DWORD packedSize = 0;
+    message.MarshalMessage(&pPacked, &packedSize);
+
+    CHECK(pPacked == packed);
+    CHECK(packedSize == 20);
+    CHECK(packed[packedSize] == 0xCD);
+
+    BYTE expected[0x4000];
+    DWORD expectedSize = 0;
+    auto put = [&](const void* p, DWORD n) {
+        memcpy(expected + expectedSize, p, n);
+        expectedSize += n;
+    };
+
+    const PLAYER_ID targetPlayer = 7;
+    const LONG targetRemote = 0x00010002;
+    const SHORT dialogLength = 2;
+    const PLAYER_ID talkerPlayer = 7;
+    const LONG talkerRemote = 0x00020001;
+    put(&targetPlayer, sizeof(targetPlayer));
+    put(&targetRemote, sizeof(targetRemote));
+    put(&dialogLength, sizeof(dialogLength));
+    put("go", 2);
+    put(&talkerPlayer, sizeof(talkerPlayer));
+    put(&talkerRemote, sizeof(talkerRemote));
+    REQUIRE(expectedSize == packedSize);
+    CHECK(memcmp(packed, expected, packedSize) == 0);
+
+    // The frame subtype byte is the port class's own GetMsgSubType
+    // (0x4F5B10) returning MSG_SUBTYPE_CMESSAGE_LOAD_DIALOG (30).
+    BYTE packet[0x4000 + 3];
+    packet[0] = CNetwork::SPEC_MSG_FLAG_ENABLED;
+    packet[1] = CBaldurMessage::MSG_TYPE_CMESSAGE;
+    packet[2] = CBaldurMessage::MSG_SUBTYPE_CMESSAGE_LOAD_DIALOG;
+    memcpy(packet + CNetwork::SPEC_MSG_HEADER_LENGTH, packed, packedSize);
+
+    CMessageLoadDialog received(CString(""), CGameObjectArray::INVALID_INDEX, 0,
+        CGameObjectArray::INVALID_INDEX);
+    CHECK(received.UnmarshalMessage(packet, CNetwork::SPEC_MSG_HEADER_LENGTH + packedSize) == TRUE);
+    CHECK(received.m_targetId == nTarget);
+    CHECK(received.m_sDialog == "go");
+    CHECK(received.m_nTalkerId == nTalker);
+
+    // The miss arms: a wire target the remote map cannot resolve writes
+    // INVALID_INDEX unconditionally and the unmarshal still succeeds, a
+    // sentinel talker pair (0, INVALID_INDEX — the marshal's own miss arm)
+    // writes INVALID_INDEX and still succeeds, and a non-sentinel talker
+    // pair makes the unmarshal fail with the talker member untouched (the
+    // target and string blocks precede it, so they carry the patched
+    // packet's values; payload offsets: target 0/4, length 8, string 10,
+    // talker 12/16).
+    const LONG missTargetRemote = 0x77770002;
+    memcpy(packet + CNetwork::SPEC_MSG_HEADER_LENGTH + 4, &missTargetRemote,
+        sizeof(missTargetRemote));
+    CHECK(received.UnmarshalMessage(packet, CNetwork::SPEC_MSG_HEADER_LENGTH + packedSize) == TRUE);
+    CHECK(received.m_targetId == CGameObjectArray::INVALID_INDEX);
+
+    const PLAYER_ID sentinelPlayer = 0;
+    const LONG sentinelRemote = CGameObjectArray::INVALID_INDEX;
+    memcpy(packet + CNetwork::SPEC_MSG_HEADER_LENGTH + 12, &sentinelPlayer,
+        sizeof(sentinelPlayer));
+    memcpy(packet + CNetwork::SPEC_MSG_HEADER_LENGTH + 16, &sentinelRemote,
+        sizeof(sentinelRemote));
+    CHECK(received.UnmarshalMessage(packet, CNetwork::SPEC_MSG_HEADER_LENGTH + packedSize) == TRUE);
+    CHECK(received.m_nTalkerId == CGameObjectArray::INVALID_INDEX);
+
+    const LONG missTalkerRemote = 0x77770001;
+    memcpy(packet + CNetwork::SPEC_MSG_HEADER_LENGTH + 16, &missTalkerRemote,
+        sizeof(missTalkerRemote));
+    CMessageLoadDialog failed(CString(""), -43, 0, -42);
+    CHECK(failed.UnmarshalMessage(packet, CNetwork::SPEC_MSG_HEADER_LENGTH + packedSize) == FALSE);
+    CHECK(failed.m_targetId == CGameObjectArray::INVALID_INDEX);
+    CHECK(failed.m_sDialog == "go");
+    CHECK(failed.m_nTalkerId == -43);
+}
+
 // The failure values: a target the object array cannot share makes the
 // marshaller write nothing and zero the size; a wire target the remote map
 // cannot resolve leaves m_targetId alone; and an object instance whose
