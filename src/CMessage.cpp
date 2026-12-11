@@ -2638,7 +2638,15 @@ void CBaldurMessage::UpdateDemandCharacters(BOOLEAN bUpdateAllCharacters, INT nU
                 while (!g_pChitin->cNetwork.PeekSpecificMessage(sPlayerName,
                     MSG_TYPE_PLAYERCHAR,
                     MSG_SUBTYPE_PLAYERCHAR_UPDATE_REPLY)) {
-                    if (!g_pChitin->cNetwork.m_bConnectionEstablished) {
+                    // NOTE: The exe compares the connection-state byte with 1
+                    // (0x42DAC4; bl is set to 1 at 0x42D8C2 and never
+                    // reassigned), not with zero — any state other than
+                    // "established" leaves the wait and skips the reply fetch.
+                    // Every connection-state test below the top-of-function
+                    // early return (compare-with-1 at 0x42DA56, 0x42DAC4,
+                    // 0x42DB25, 0x42DBA7 and 0x42DC15; the top gate itself
+                    // is a zero test at 0x42D88B) uses this same form.
+                    if (g_pChitin->cNetwork.m_bConnectionEstablished != TRUE) {
                         break;
                     }
 
@@ -2653,7 +2661,7 @@ void CBaldurMessage::UpdateDemandCharacters(BOOLEAN bUpdateAllCharacters, INT nU
                 }
 
                 BOOLEAN bReplied = FALSE;
-                if (g_pChitin->cNetwork.m_bConnectionEstablished
+                if (g_pChitin->cNetwork.m_bConnectionEstablished == TRUE
                     && g_pChitin->cNetwork.GetPlayerID(nControlledBy) != 0) {
                     DWORD dwSize;
                     BYTE* pMessage = g_pChitin->cNetwork.FetchSpecificMessage(sPlayerName,
@@ -2669,7 +2677,7 @@ void CBaldurMessage::UpdateDemandCharacters(BOOLEAN bUpdateAllCharacters, INT nU
                 // skips this when the controller's reply was fetched.
                 if (bReplied == FALSE
                     && g_pChitin->cNetwork.m_bIsHost != TRUE
-                    && g_pChitin->cNetwork.m_bConnectionEstablished
+                    && g_pChitin->cNetwork.m_bConnectionEstablished == TRUE
                     && static_cast<BYTE>(g_pChitin->cNetwork.m_nHostPlayer) != static_cast<BYTE>(nControlledBy)) {
                     INT nHostPlayer = g_pChitin->cNetwork.m_nHostPlayer;
 
@@ -2679,7 +2687,7 @@ void CBaldurMessage::UpdateDemandCharacters(BOOLEAN bUpdateAllCharacters, INT nU
                     while (!g_pChitin->cNetwork.PeekSpecificMessage(sPlayerName,
                         MSG_TYPE_PLAYERCHAR,
                         MSG_SUBTYPE_PLAYERCHAR_UPDATE_REPLY)) {
-                        if (!g_pChitin->cNetwork.m_bConnectionEstablished) {
+                        if (g_pChitin->cNetwork.m_bConnectionEstablished != TRUE) {
                             break;
                         }
 
@@ -2693,7 +2701,7 @@ void CBaldurMessage::UpdateDemandCharacters(BOOLEAN bUpdateAllCharacters, INT nU
                         SleepEx(60, FALSE);
                     }
 
-                    if (g_pChitin->cNetwork.m_bConnectionEstablished
+                    if (g_pChitin->cNetwork.m_bConnectionEstablished == TRUE
                         && g_pChitin->cNetwork.GetPlayerID(nHostPlayer) != 0) {
                         DWORD dwSize;
                         BYTE* pMessage = g_pChitin->cNetwork.FetchSpecificMessage(sPlayerName,

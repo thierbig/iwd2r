@@ -1396,6 +1396,17 @@ TEST_CASE("CBaldurMessage::UpdateDemandCharacters walks the slots and drives the
     CHECK(g_pChitin->cProgressBar.m_nActionProgress == 0);
     CHECK(g_pChitin->cProgressBar.m_bWaiting == FALSE);
 
+    // A connection state other than 0 or 1 still enters the walk: the
+    // top-of-function early return (0x42D88B, test dl,dl) compares the byte
+    // with zero, while the wait-loop and reply-fetch gates below
+    // (0x42DA56/0x42DAC4/0x42DB25/0x42DBA7/0x42DC15, cmp with bl == 1)
+    // compare it with 1. The slot walk here never reaches those gates (all
+    // characters absent), so "2" behaves like "1" for the bar; the gate
+    // itself is pinned differentially by tools/emu/cases/c42d860.py.
+    network.m_bConnectionEstablished = 2;
+    g_pChitin->cProgressBar.m_nActionProgress = 0;
+    message.UpdateDemandCharacters(TRUE, 0, TRUE);
+    CHECK(g_pChitin->cProgressBar.m_nActionProgress == 6 * 500000);
     network.m_bConnectionEstablished = TRUE;
     network.m_nServiceProvider = CNetwork::SERV_PROV_NULL;
     network.m_bIsHost = TRUE;
