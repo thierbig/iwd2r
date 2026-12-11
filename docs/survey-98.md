@@ -69,7 +69,7 @@ are dispositioned only, never touched (task rule).
 | 0x4ED2C0 | 570 | FUN_004ed2c0 (CtrlAltDelete_Hans) | PORT | port complete with evidence 4ED2C0.md; prose-marker fix committed (cb9510cfa). |
 | 0x7B3FF8 | 562 | FUN_007b3ff8 | — | pending triage. |
 | 0x4ED500 | 557 | FUN_004ed500 (CtrlAltDelete_AddItem) | PORT | port complete with evidence 4ED500.md; prose-marker fix committed (cb9510cfa). |
-| 0x502B40 | 541 | CMessageLoadDialog::MarshalMessage | — | pending triage. |
+| 0x502B40 | 541 | CMessageLoadDialog::MarshalMessage | PORT | ported whole (761baee3b, evidence 502B40.md): hard-gated GetShare on m_targetId (`*dwSize=0; return`), dead `*dwSize=0xA` store, size `m_sDialog.GetLength() + 0x12`, wire = target remotePlayerID/remoteObjectID pair + SHORT length + dialog bytes (GetBuffer 0x7FCFFE + rep movs) + tolerant m_nTalkerId share (0/INVALID_INDEX on miss); asserts __LINE__ 14285/14308/14362; round-trip test lands with the paired 0x502D60 unmarshal port per the 0x5017E0 precedent. |
 | 0x4EC870 | 517 | FUN_004ec870 (CtrlAltDelete_CreateItem) | PORT | port complete with evidence 4EC870.md; prose-marker fix committed (cb9510cfa). |
 | 0x5876D0 | 516 | FUN_005876d0 | — | pending triage. |
 | 0x56F1F0 | 507 | FUN_0056f1f0 | — | pending triage. |
@@ -124,7 +124,7 @@ are dispositioned only, never touched (task rule).
 | 0x533E10 | 300 | FUN_00533e10 | — | pending triage. |
 | 0x531230 | 300 | FUN_00531230 | — | pending triage. |
 
-Progress: PORT 15 committed (9 console-marker fixes cb9510cfa + 0x529CE0
+Progress: PORT 16 committed (9 console-marker fixes cb9510cfa + 0x529CE0
 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
-0x4FD930 11848f013 + 0x4FDD30 e55aee7e4),
+0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b),
 COVERED 4, DROP 3, triage continues top-down.
