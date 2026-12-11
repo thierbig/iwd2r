@@ -39,7 +39,7 @@ are dispositioned only, never touched (task rule).
 | 0x43D8D0 | 876 | FUN_0043d8d0 | — | pending triage (CInfGame.cpp mention; Bart rule). |
 | 0x56DB30 | 836 | FUN_0056db30 | — | pending triage. |
 | 0x449B80 | 835 | FUN_00449b80 | — | pending triage. |
-| 0x4218F0 | 776 | WinMain | — | pending triage; src/CChitin.cpp ports CChitin::WinMain under marker 0x7926B0, so this row is the exe entry path — verdict this task. |
+| 0x4218F0 | 776 | WinMain | COVERED | the exe PE entry's game content is the ported chain: stack CBaldurChitin (0x421E40, src/CBaldurChitin.cpp:154) → CBaldurChitin::Init (0x423800, :873) → CChitin::WinMain (0x7926B0, src/CChitin.cpp:762 — called at 0x421BCE in listing 4218F0.txt) → ~CBaldurChitin (0x422EB0, :677); src/main.cpp replays exactly this sequence (baldurChitin.Init + WinMain at main.cpp:171-172). The residue is Win32-only process scaffolding — OS-version probe 0x421820 ("Service Pack %d" sscanf, NT4 SP5 gate), "Operating System Not Supported" dialog, Global\Icewind2 mutex, reg32.exe self-registration, GetMessage pump — which the cross-platform entry replaces by design. |
 | 0x57C7B0 | 771 | FUN_0057c7b0 | — | pending triage. |
 | 0x4ED730 | 757 | CLUAConsole_CheckVar | PORT | port complete with evidence 4ED730.md; prose-marker fix committed (cb9510cfa). |
 | 0x449110 | 752 | FUN_00449110 | — | pending triage. |
