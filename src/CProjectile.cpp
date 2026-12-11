@@ -3223,11 +3223,18 @@ void CProjectileBAM::SetVidCell(CResRef resRef)
     m_animation = new CVidCell(resRef, FALSE);
 }
 
-// 0x529660: point the alternate palette bitmap (field_1E2) at the named
-// resource, clear its double-size flag, and arm it (field_29C) as the
-// palette Render swaps in for the cell.
+// 0x529660
+// (the exe takes the CString its caller built from the literal; ours takes
+// the name directly) — points the alternate palette bitmap (field_1E2) at
+// the named resource, clears its double-size flag, and arms it (field_29C)
+// as the palette Render swaps in for the cell. The exe's empty-name arm
+// returns before the CResRef and the two tail stores; every caller passes
+// a literal.
 void CProjectileBAM::SetAltPalette(const char* sName)
 {
+    if (sName == NULL || sName[0] == '\0') {
+        return;
+    }
     field_1E2.SetResRef(CResRef(sName), TRUE, TRUE);
     field_1E2.m_bDoubleSize = FALSE;
     field_29C = 1;
