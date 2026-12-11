@@ -92,10 +92,10 @@ are dispositioned only, never touched (task rule).
 | 0x44BF20 | 411 | FUN_0044bf20 | — | pending triage. |
 | 0x4ECAD0 | 402 | FUN_004ecad0 (CtrlAltDelete_SetGlobal) | PORT | port complete with evidence 4ECAD0.md; prose-marker fix committed (cb9510cfa). |
 | 0x4450A0 | 401 | FUN_004450a0 | — | pending triage (CDerivedStats.cpp mention; Bart rule). |
-| 0x5154E0 | 397 | CMessage105::MarshalMessage | — | pending triage. |
+| 0x5154E0 | 397 | CMessage105::MarshalMessage | DROP | CMessage105 = CMessageGroup (vtable 0x84D564) — survey-163.md:234 already dispositions this codec: reached only from the omitted network send block; the class's creator 0x5152C0, getter 0x515400 (src/CMessage.cpp:29951) and Run 0x5157F0 (src/CMessage.cpp:29957) are in tree. Verified here: the only non-vtable caller the exe shows for either codec is CMessageHandler::AsynchronousUpdate 0x4EE020 (evidence 4EE020.md), and our port of that function documents the caller block's omission verbatim (src/CMessage.cpp:10331-10333, ADR-0002 single-player-only), so porting the marshal would add dead code with no caller. |
 | 0x444D10 | 391 | FUN_00444d10 | — | pending triage (CGameEffect.cpp + CDerivedStats.cpp mentions; Bart rule). |
 | 0x440270 | 385 | CCacheStatus::~CCacheStatus | COVERED | the exe dtor is the compiler's reverse-order member teardown of the ported member model (m_mosBorders[4] @0x20, CVidMosaic singles, CVidFont ×3, CVidCell, CString @0x1BEE — listing 440270.txt); our empty ~CCacheStatus (src/CCacheStatus.cpp:166) compiles to the same teardown. re_status rule 4 only stumbles on two unnamed Ghidra callee rows: FUN_007e6c89 is the inlined CString-dtor body (vtable stamp 0x85FC44 + buffer free, listing 7e6c89.txt) and '9D' is the indirect dtor slot [0x8472D0]. No honest statement exists to add (explicit member-dtor calls would double-destroy). |
-| 0x515670 | 383 | CMessage105::UnmarshalMessage | — | pending triage. |
+| 0x515670 | 383 | CMessage105::UnmarshalMessage | DROP | survey-163.md:235's disposition holds — reached only from the omitted network receive block; verified: the exe's one direct caller is CMessageHandler::AsynchronousUpdate 0x4EE020 (evidence 4EE020.md shows `FUN_00515670(); if (…!=0) CMessageGroup_Run();`), and that block is the one our ported AsynchronousUpdate marks omitted (src/CMessage.cpp:10331-10333, ADR-0002 single-player-only); Run 0x5157F0 is in tree, so the class is otherwise recovered. |
 | 0x44C0C0 | 368 | FUN_0044c0c0 | — | pending triage. |
 | 0x516910 | 354 | CMessage117::MarshalMessage | — | pending triage. |
 | 0x581DD0 | 353 | FUN_00581dd0 | — | pending triage. |
@@ -127,4 +127,5 @@ are dispositioned only, never touched (task rule).
 Progress: PORT 17 committed (9 console-marker fixes cb9510cfa + 0x529CE0
 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
 0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60
-de06d1dd0), COVERED 4, DROP 3, triage continues top-down.
+de06d1dd0), COVERED 4, DROP 5 (3 old + 0x5154E0/0x515670 CMessageGroup
+MP-only codecs per survey-163), triage continues top-down.
