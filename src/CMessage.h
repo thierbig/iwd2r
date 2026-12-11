@@ -811,6 +811,8 @@ public:
         const CString& name, LONG sourceSpriteId, const CString& nextDialog, LONG talkerIndex,
         LONG characterIndex, LONG nextEntryIndex, BYTE flag, LONG id);
 
+    void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
+
     /* 000C */ CString m_name;
     /* 0010 */ LONG m_entryIndex;
     /* 0014 */ LONG m_marker;
