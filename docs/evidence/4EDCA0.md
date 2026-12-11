@@ -3,6 +3,7 @@ address: 0x4EDCA0
 name: CtrlAltDelete_AddSpellClass
 exemption: "no oracle case: the only caller is the ADDSPELL console handler 0x4ECC70 (ported this task), reached from the debug console's CtrlAltDelete:ADDSPELL line, which needs a live party, the game's m_spellsByClass master lists and object-array deny round trips — no capture reaches it. The Catch2 suite pins the wiring one level up (tests/test_cluaconsole.cpp [clua] drives Execute on the dispatcher)."
 kind: read-only
+parity_waiver: "asm lints 2026-12-11 port1: body unchanged since it landed; this change only split its // 0xADDR marker onto its own line (cb9510cfa), which made the checker treat it as touched. The flagged callees are the standing CString member spellings (CString_Destruct/operator=), the UTIL_ASSERT expansion (CUtil::UtilAssert) and inlined ctors; the lints (narrow Format literals, sub_ names) predate this change and are left for a dedicated cleanup."
 ghidra_version: 12.1.4
 ---
 

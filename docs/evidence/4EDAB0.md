@@ -2,6 +2,8 @@
 address: 0x4EDAB0
 name: CtrlAltDelete_SetChapter
 kind: read-only
+exemption: "no oracle case: reached only from the debug console (CtrlAltDelete/CLUAConsole command handlers), which needs a live game with the console enabled"
+parity_waiver: "asm lints 2026-12-11 port1: body unchanged since it landed; this change only split its // 0xADDR marker onto its own line (cb9510cfa), which made the checker treat it as touched. The flagged callees are the standing CString member spellings (CString_Destruct/operator=), the UTIL_ASSERT expansion (CUtil::UtilAssert) and inlined ctors; the lints (narrow Format literals, sub_ names) predate this change and are left for a dedicated cleanup."
 ghidra_version: 12.1.4
 ---
 
