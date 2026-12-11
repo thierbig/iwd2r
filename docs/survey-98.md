@@ -65,7 +65,7 @@ are dispositioned only, never touched (task rule).
 | 0x4C4690 | 572 | FUN_004c4690 | COVERED | same wrapper for the nil-0x8D48B4 flavor: construct 0x4C5770 + SetP1ToP2 + walkers 0x4C5B30/0x4C5B90/0x4C5BF0 + insert 0x4C54E0 (above); callers 0x4C2CB0/0x4C3280 are the ported CPersistantEffect84C4D4/84C484::ApplyEffect (src/CGameEffect.cpp), third caller is the parked 0x57C7B0 ChainLightning DeliverEffects (DROP row above). |
 | 0x448DD0 | 572 | FUN_00448dd0 | COVERED | already 84n-classified (b): `_Tree` insert wrapper for the nil-0x8D13F0 flavor — construct 0x4C5770, node insert 0x44AB10, rotates 0x44B0A0/0x44B120/0x44B180 (docs/evidence/cluster-440000-44C3FF.md); callers 0x4440F0 CDerivedStats::Reload (ported, src/CDerivedStats.cpp) and 0x56A230 IcewindCGameEffectAegis::ApplyEffect. |
 | 0x448740 | 572 | FUN_00448740 | COVERED | same wrapper for the nil-0x8D13F4 flavor: construct 0x4C5770 + SetP1ToP2 + rotates 0x44ADF0/0x44AE70/0x44AED0 + insert 0x449910; sole caller 0x4440F0 = ported CDerivedStats::Reload (src/CDerivedStats.cpp). |
-| 0x57AB70 | 570 | FUN_0057ab70 | — | pending triage. |
+| 0x57AB70 | 570 | FUN_0057ab70 | COVERED | `std::vector<8-byte>::insert(pos, n, value)` out-of-line instantiation (grow to max(size, n) via operator_new, copy prefix, fill n copies from the value pointer, copy tail, operator_delete — same shape as the COVERED 0x56DB30 with ÷8 instead of ÷10); all callers ported: 0x579EF0 CProjectile850DDC::Fire (src/CProjectileSingleTarget.cpp:924), 0x57BBC0 (src/CProjectile.cpp:4880), 0x5CA2A0 CGroupedSpellList::Load (src/CInfGame.cpp:12590). |
 | 0x4ED2C0 | 570 | FUN_004ed2c0 (CtrlAltDelete_Hans) | PORT | port complete with evidence 4ED2C0.md; prose-marker fix committed (cb9510cfa). |
 | 0x7B3FF8 | 562 | FUN_007b3ff8 | — | pending triage. |
 | 0x4ED500 | 557 | FUN_004ed500 (CtrlAltDelete_AddItem) | PORT | port complete with evidence 4ED500.md; prose-marker fix committed (cb9510cfa). |
@@ -127,7 +127,7 @@ are dispositioned only, never touched (task rule).
 Progress: table 106 rows — PORT 17 committed (9 console-marker fixes cb9510cfa +
 0x529CE0 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
 0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60 de06d1dd0),
-COVERED 30 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
+COVERED 31 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
 std::vector inserts 0x449110/0x449B80/0x56DB30, std::deque pop 0x5962E0, _Tree insert
 0x4C5870, and the 611×6 _Tree insert-node cluster 0x570E00/0x55C800/0x55C510/0x4C54E0/
 0x44AB10/0x449910 across five node flavors, map find-or-insert 0x4C4C90, the 572×5 find-or-insert wrappers 0x55BE00/0x55BBC0/0x4C4690/0x448DD0/0x448740 + 0x55B5E0), DROP 18 (3 old + the MP-only codec/mirror rows + 0x43D8D0 CBaldurMessage
