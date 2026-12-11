@@ -97,11 +97,11 @@ are dispositioned only, never touched (task rule).
 | 0x440270 | 385 | CCacheStatus::~CCacheStatus | COVERED | the exe dtor is the compiler's reverse-order member teardown of the ported member model (m_mosBorders[4] @0x20, CVidMosaic singles, CVidFont ×3, CVidCell, CString @0x1BEE — listing 440270.txt); our empty ~CCacheStatus (src/CCacheStatus.cpp:166) compiles to the same teardown. re_status rule 4 only stumbles on two unnamed Ghidra callee rows: FUN_007e6c89 is the inlined CString-dtor body (vtable stamp 0x85FC44 + buffer free, listing 7e6c89.txt) and '9D' is the indirect dtor slot [0x8472D0]. No honest statement exists to add (explicit member-dtor calls would double-destroy). |
 | 0x515670 | 383 | CMessage105::UnmarshalMessage | DROP | survey-163.md:235's disposition holds — reached only from the omitted network receive block; verified: the exe's one direct caller is CMessageHandler::AsynchronousUpdate 0x4EE020 (evidence 4EE020.md shows `FUN_00515670(); if (…!=0) CMessageGroup_Run();`), and that block is the one our ported AsynchronousUpdate marks omitted (src/CMessage.cpp:10331-10333, ADR-0002 single-player-only); Run 0x5157F0 is in tree, so the class is otherwise recovered. |
 | 0x44C0C0 | 368 | FUN_0044c0c0 | — | pending triage. |
-| 0x516910 | 354 | CMessage117::MarshalMessage | — | pending triage. |
+| 0x516910 | 354 | CMessage117::MarshalMessage | DROP | survey-163.md:236's disposition stands — MP-only mirror class (vtable 0x84D45C, comm type BROADCAST_FORCED_OTHERS): the codec is reached only from the omitted network send block, and its senders IcewindCGameEffectFireshield::ApplyEffect 0x568D00 / WhenStruck::ApplyEffect 0x56A5A0 omit the creation in tree with the NOTE at the send site ("The entry is sent to the other players here (vtable 0x84D45C). Omitted: single player only", src/IcewindCGameEffects.cpp:4160-4162 and the WhenStruck mirror) — nothing in single player constructs or serializes the message. |
 | 0x581DD0 | 353 | FUN_00581dd0 | — | pending triage. |
 | 0x5803E0 | 353 | FUN_005803e0 | — | pending triage. |
 | 0x52F600 | 351 | FUN_0052f600 | — | pending triage. |
-| 0x516B70 | 349 | FUN_00516b70 | — | pending triage. |
+| 0x516B70 | 349 | CMessage117::Run | DROP | survey-163.md:238's disposition stands — comm type BROADCAST_FORCED_OTHERS (folded GetCommType 0x4536E0), so Run executes only on remote clients; single player never constructs the message (see the 0x516910 row) and nothing reaches the drain loop, so there is no SP path to the body. |
 | 0x45E4C0 | 344 | FUN_0045e4c0 | COVERED | survey-170 part A: STL template instance (vtable 0x869C80). |
 | 0x7A7670 | 341 | CNetwork_B3AUTO_007a7670 | — | pending triage (DirectPlay-cluster suspect). |
 | 0x45E6D0 | 341 | FUN_0045e6d0 | COVERED | survey-170 part A: STL template instance (vtable 0x869CA0). |
@@ -127,6 +127,7 @@ are dispositioned only, never touched (task rule).
 Progress: PORT 17 committed (9 console-marker fixes cb9510cfa + 0x529CE0
 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
 0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60
-de06d1dd0), COVERED 4, DROP 7 (3 old + 0x5154E0/0x515670 CMessageGroup
+de06d1dd0), COVERED 4, DROP 9 (3 old + 0x5154E0/0x515670 CMessageGroup
 MP-only codecs per survey-163 + 0x5125A0/0x512310 CMessageAddSummonLink
-omitted overrides per evidence 55FAD0.md), triage continues top-down.
+omitted overrides per evidence 55FAD0.md + 0x516910/0x516B70 CMessage117
+MP-only mirror per survey-163), triage continues top-down.
