@@ -19,12 +19,6 @@
 # CMessage.cpp carries the // 0xADDR comments); evidence under
 # docs/evidence/<ADDR>.md. i059 parked 0x502B40: its fork body is a TODO
 # stub (docs/wso/import-parked/502B40.json).
-0x4FD930 CMessageContinueDialog::MarshalMessage
-0x4FDD30 CMessageContinueDialog::UnmarshalMessage
-0x5017E0 CMessageInsertResponse::MarshalMessage
-0x501FE0 CMessageInsertResponse::UnmarshalMessage
-0x502B40 CMessageLoadDialog::MarshalMessage
-0x502D60 CMessageLoadDialog::UnmarshalMessage
 0x5154E0 CMessage105::MarshalMessage
 0x515670 CMessage105::UnmarshalMessage
 0x516910 CMessage117::MarshalMessage
