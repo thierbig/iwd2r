@@ -59,12 +59,12 @@ are dispositioned only, never touched (task rule).
 | 0x437D70 | 593 | FUN_00437d70 | DROP | CBaldurMessage send of the LEAVEAREALUA 88/65 area-transition broadcast — the tree's note at src/CInfGame.cpp:10096-10100 ("builds the LEAVEAREALUA 88/65 broadcast and 0x437D70 sends it. Not ported: there is no other player"); sole caller 0x5C3B20 is the ported CInfGame method (callgraph; src/CInfGame.cpp:10060) — multiplayer-only per ADR 0002. |
 | 0x7A4F00 | 589 | FUN_007a4f00 | DROP | survey-170 part D: CNetwork::HasModems — WinReg modem enumeration for DirectPlay; park batch i023 recommends DROP and retiring the park entry. |
 | 0x4FDD30 | 588 | CMessageContinueDialog::UnmarshalMessage | PORT | the unmarshal half of the ContinueDialog codec — completes the pair with 0x4FD930 (11848f013); ported whole (e55aee7e4, evidence 4FDD30.md): four CGameRemoteObjectArray::Find 0x59B300 blocks with the exe's four distinct miss semantics (target/character write INVALID_INDEX unconditionally, sprite leaves the member on a non-sentinel miss, talker returns FALSE before the character block is read), both asserts kept, no dwSize check; the round-trip test (24 assertions) pins the 57-byte wire layout, the sentinel arms and all four miss arms, with the frame subtype byte 113 taken from the class vtable 0x84905C slot 3 (0x4844C0 reads [0x84CF48]). |
-| 0x55B5E0 | 585 | FUN_0055b5e0 | — | pending triage. |
-| 0x55BE00 | 572 | FUN_0055be00 | — | pending triage (572 cluster ×5). |
-| 0x55BBC0 | 572 | FUN_0055bbc0 | — | pending triage (572 cluster). |
-| 0x4C4690 | 572 | FUN_004c4690 | — | pending triage (572 cluster). |
-| 0x448DD0 | 572 | FUN_00448dd0 | — | pending triage (572 cluster). |
-| 0x448740 | 572 | FUN_00448740 | — | pending triage (572 cluster). |
+| 0x55B5E0 | 585 | FUN_0055b5e0 | COVERED | std::map find-or-insert of the CProjectileTargetMap flavor (construct 0x4C5770, SetP1ToP2 0x517000, walkers 0x55CB50/0x55CBB0/0x55CC10, insert 0x55C510 above, tail-call 0x55BE00); callers 0x55AD90/0x55B1B0 are ported (src/IcewindCProjectileTargetMap.cpp) — compiler template output of a ported class. |
+| 0x55BE00 | 572 | FUN_0055be00 | COVERED | same 572 wrapper shape as 0x55B5E0 minus the tail call: construct 0x4C5770 + SetP1ToP2 0x517000 + walkers 0x55CB50/0x55CBB0/0x55CC10 + insert 0x55C510; sole caller 0x55B5E0 (this cluster). |
+| 0x55BBC0 | 572 | FUN_0055bbc0 | COVERED | same wrapper for the nil-0x8E28C0 0x1C-node flavor: helpers 0x55CB30/0x55CA70/0x55CAD0/0x55CC70, value copy FUN_0055CCD0, insert 0x55C800 (above); caller 0x55A890 is ported (src/IcewindCProjectileTargetMap.cpp). |
+| 0x4C4690 | 572 | FUN_004c4690 | COVERED | same wrapper for the nil-0x8D48B4 flavor: construct 0x4C5770 + SetP1ToP2 + walkers 0x4C5B30/0x4C5B90/0x4C5BF0 + insert 0x4C54E0 (above); callers 0x4C2CB0/0x4C3280 are the ported CPersistantEffect84C4D4/84C484::ApplyEffect (src/CGameEffect.cpp), third caller is the parked 0x57C7B0 ChainLightning DeliverEffects (DROP row above). |
+| 0x448DD0 | 572 | FUN_00448dd0 | COVERED | already 84n-classified (b): `_Tree` insert wrapper for the nil-0x8D13F0 flavor — construct 0x4C5770, node insert 0x44AB10, rotates 0x44B0A0/0x44B120/0x44B180 (docs/evidence/cluster-440000-44C3FF.md); callers 0x4440F0 CDerivedStats::Reload (ported, src/CDerivedStats.cpp) and 0x56A230 IcewindCGameEffectAegis::ApplyEffect. |
+| 0x448740 | 572 | FUN_00448740 | COVERED | same wrapper for the nil-0x8D13F4 flavor: construct 0x4C5770 + SetP1ToP2 + rotates 0x44ADF0/0x44AE70/0x44AED0 + insert 0x449910; sole caller 0x4440F0 = ported CDerivedStats::Reload (src/CDerivedStats.cpp). |
 | 0x57AB70 | 570 | FUN_0057ab70 | — | pending triage. |
 | 0x4ED2C0 | 570 | FUN_004ed2c0 (CtrlAltDelete_Hans) | PORT | port complete with evidence 4ED2C0.md; prose-marker fix committed (cb9510cfa). |
 | 0x7B3FF8 | 562 | FUN_007b3ff8 | — | pending triage. |
@@ -127,10 +127,10 @@ are dispositioned only, never touched (task rule).
 Progress: table 106 rows — PORT 17 committed (9 console-marker fixes cb9510cfa +
 0x529CE0 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
 0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60 de06d1dd0),
-COVERED 24 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
+COVERED 30 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
 std::vector inserts 0x449110/0x449B80/0x56DB30, std::deque pop 0x5962E0, _Tree insert
 0x4C5870, and the 611×6 _Tree insert-node cluster 0x570E00/0x55C800/0x55C510/0x4C54E0/
-0x44AB10/0x449910 across five node flavors, map find-or-insert 0x4C4C90), DROP 18 (3 old + the MP-only codec/mirror rows + 0x43D8D0 CBaldurMessage
+0x44AB10/0x449910 across five node flavors, map find-or-insert 0x4C4C90, the 572×5 find-or-insert wrappers 0x55BE00/0x55BBC0/0x4C4690/0x448DD0/0x448740 + 0x55B5E0), DROP 18 (3 old + the MP-only codec/mirror rows + 0x43D8D0 CBaldurMessage
 save ask + 0x438F90/0x437D70 CBaldurMessage transition tell + LEAVEAREALUA send + 0x7A38B0 CNetworkWindow::SendCall +
 0x57C7B0 Scorcher DeliverEffects parked i052 + 0x7BE5A0 PrintSurfaceToBmp 3d variant per
 spec 4.3, NOTE at src/CVidInf.cpp:2026), triage continues top-down.
