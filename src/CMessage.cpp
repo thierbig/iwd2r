@@ -4512,6 +4512,14 @@ BOOLEAN CBaldurMessage::OnSwapItemRequest(INT nMsgFrom, BYTE* pMessage, DWORD dw
     nOffset += sizeof(DWORD);
     DWORD nRemoteObjectID = *reinterpret_cast<DWORD*>(pMessage + nOffset);
     nOffset += sizeof(DWORD);
+
+    // NOTE: The exe resolves the remote object right after the ids and BEFORE
+    // parsing slotNum/count/hasItem (Find call at 0x431A1D, slotNum read at
+    // 0x431A2E).
+    LONG nLocalObjectID = 0;
+    BOOLEAN bResult = g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(
+        nRemotePlayerID, nRemoteObjectID, nLocalObjectID);
+
     SHORT nSlotNum = *reinterpret_cast<SHORT*>(pMessage + nOffset);
     nOffset += sizeof(SHORT);
     SHORT nCount = *reinterpret_cast<SHORT*>(pMessage + nOffset);
@@ -4546,10 +4554,6 @@ BOOLEAN CBaldurMessage::OnSwapItemRequest(INT nMsgFrom, BYTE* pMessage, DWORD dw
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CBaldurMessage.cpp
     // __LINE__: 6751
     UTIL_ASSERT_MSG(nOffset == dwSize, "cnt == dwSize");
-
-    LONG nLocalObjectID = 0;
-    BOOLEAN bResult = g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(
-        nRemotePlayerID, nRemoteObjectID, nLocalObjectID);
 
     // The handler refuses to swap while the blocking-message loop runs.
     if (m_bInHandleBlockingMessages == TRUE) {
