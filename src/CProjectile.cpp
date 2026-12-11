@@ -5093,15 +5093,38 @@ CProjectile8511AC::CProjectile8511AC(const char* szResRef)
 // 0x57F210
 CProjectile85133C::CProjectile85133C()
 {
-    // The exe inlines the base CProjectile constructor (0x529490) whole —
-    // the CGameObject base call (0x4C7B30), the m_effectList container
-    // (0x5371A0), the CSound member (0x7A8BB0), the three CResRef members
-    // (0x78A960) and the base's own "" assigns (0x78AD40) — stamping the
-    // base vtable 0x84D7B8 mid-construction (0x57F2A5) before installing
-    // 0x85133C (0x57F33E); the implicit CProjectile() performs the same
-    // stores — the instruction-level match of this same inlined body is
-    // recorded in docs/evidence/530790.md for ctor 0x530790. The class
-    // adds no members, so there is nothing further to construct.
+    // NOTE: The exe has the base CProjectile constructor (0x529490) inlined
+    // here whole — the CGameObject base call (0x4C7B30), the m_effectList
+    // container (0x5371A0), the CSound member (0x7A8BB0), the three CResRef
+    // members (0x78A960) and the base's own "" assigns (0x78AD40) — stamping
+    // the base vtable 0x84D7B8 mid-construction (0x57F2A5) before installing
+    // 0x85133C (0x57F33E); the implicit base construction already performs
+    // these stores, so the re-statement below mirrors the exe's instruction
+    // stream rather than adding state. The member-store sequence is identical
+    // to sibling 0x530790 (verified store-for-store; only the final vtable
+    // stamp differs).
+    m_nSpellLevel = 0;
+    m_projectileType = 0;
+    m_speed = 0;
+    m_sourceId = 0;
+    m_targetId = 0;
+    m_nSparkleColour = 0;
+    m_driftDecay = 0;
+    field_E6 = 0;
+    m_pArea = NULL;
+    m_nStartHeight = 0;
+    m_nCurrentHeight = 0;
+    m_nStartDistance = 0;
+    field_17C = 0;
+    m_callBackProjectile = CGameObjectArray::INVALID_INDEX;
+    m_bHasHeight = FALSE;
+    m_bTrackTargetHeight = FALSE;
+    m_bSparkle = FALSE;
+    m_fireSoundRef = "";
+    m_loopFireSound = FALSE;
+    m_arrivalSoundRef = "";
+    m_loopArrivalSound = FALSE;
+    field_182 = CGameObjectArray::INVALID_INDEX;
 }
 
 // 0x57F390
