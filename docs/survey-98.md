@@ -86,7 +86,7 @@ are dispositioned only, never touched (task rule).
 | 0x4356E0 | 453 | FUN_004356e0 | DROP | multiplayer-only under ADR 0002: the client's ask-the-host-to-travel CBaldurMessage. Sole caller 0x69ACF0 is ported at src/CScreenWorldMap.cpp:840 and documents the omission in-body at src/CScreenWorldMap.cpp:1036-1038: "NOTE: A client asks the host to travel (0x69B545-0x69B5C4, CBaldurMessage 0x4356E0); not ported, iwd2r has no multiplayer." — the port's client branch sets m_bClickedArea = TRUE and returns instead. |
 | 0x512310 | 446 | CMessageAddSummonLink::MarshalMessage | DROP | same staging decision as the Run row — evidence 55FAD0.md read the class vtable 0x84D360 out of the image (+0x10 Marshal 0x512310, +0x14 Unmarshal 0x5124D0, +0x18 Run 0x5125A0) and staged the class without the overrides under ADR-0002 (src/CMessage.h:1714-1718, precedent CMessage89/CMessage96); the marshal is broadcast-only — in a single-player game no posted message is ever serialized (the drain loop Runs them locally), so the port would have no caller. |
 | 0x44B500 | 438 | FUN_0044b500 | COVERED | COMDAT twin of 0x44B2D0 — already 84n-classified (b) (docs/evidence/cluster-440000-44C3FF.md row 60, identical nine-callee set to row 59). Self-assignment-guarded copy of the 0x24-byte `CDamageReduction` value including its nested `std::set<INT>` tree (node ctor 0x44B1E0 + _Tree::erase 0x449400 against nil 0x8D13F4, src/CDerivedStats.h:558); sole caller is the survey's own COVERED row 0x447F30 push_back (calls it at 0x4480CF/0x44810F to relocate elements when pushing into place); the ported CDerivedStats::operator= (src/CDerivedStats.cpp:483) gets the same semantics from real C++ vector/element copies. |
-| 0x4291F0 | 431 | FUN_004291f0 | — | pending triage. |
+| 0x4291F0 | 431 | FUN_004291f0 | COVERED | MSVC C++-library ostream insertion (operator<<(const char*) shape: sentry 0x429170, lock 0x7F964A/0x7F9A0E, width-minus-strlen fill loop through the streambuf — buffer fast path *pptr++ = fill or overflow vtable+4, bulk write via streambuf vtable+0x1c, failbit state ORs, width reset at +0x14). Sole caller is the exe's WinMain 0x4218F0 emitting the startup banner: FUN_004291f0(&DAT_00a18ce0, s_BEGIN_LOGGING_SESSION_008a6bcc), then 0x428F90(10) = the newline insert. The port does this natively with real std::ostream::operator<< — std::cout << "BEGIN LOGGING SESSION"; at src/main.cpp:142. |
 | 0x436290 | 417 | FUN_00436290 | — | pending triage (CInfGame.cpp mention; Bart rule). |
 | 0x55B010 | 414 | FUN_0055b010 | — | pending triage (IcewindCProjectileTargetMap mention). |
 | 0x44BF20 | 411 | FUN_0044bf20 | — | pending triage. |
@@ -127,7 +127,7 @@ are dispositioned only, never touched (task rule).
 Progress: table 106 rows — PORT 17 committed (9 console-marker fixes cb9510cfa +
 0x529CE0 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
 0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60 de06d1dd0),
-COVERED 41 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
+COVERED 42 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, the
 std::vector inserts 0x449110/0x449B80/0x56DB30, std::deque pop 0x5962E0, _Tree insert
 0x4C5870, and the 611×6 _Tree insert-node cluster 0x570E00/0x55C800/0x55C510/0x4C54E0/
 0x44AB10/0x449910 across five node flavors, map find-or-insert 0x4C4C90, the 572×5 find-or-insert wrappers 0x55BE00/0x55BBC0/0x4C4690/0x448DD0/0x448740 + 0x55B5E0), DROP 22 (3 old + the MP-only codec/mirror rows + 0x43D8D0 CBaldurMessage
