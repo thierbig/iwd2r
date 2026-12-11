@@ -43,12 +43,12 @@ are dispositioned only, never touched (task rule).
 | 0x57C7B0 | 771 | FUN_0057c7b0 | DROP | parked import, batch i052 (docs/wso/import-parked/57C7B0.json): IcewindCProjectileChainLightning::DeliverEffects — "dependency outside the batch's files: CProjectileTravelling hierarchy — the class exists only in the fork … and our CProjectile.h/.cpp have no CProjectileTravelling at all". The tree leaves vtable slot 0x0078 undeclared and lets the class inherit the base (src/CProjectileSingleTarget.h:182-183), so nothing dispatches here until the park resolves — same family as the survey's 0x57B210 Scorcher AIUpdate row. Its own shape is game code (IcewindCProjectiles.cpp assert "areaPtr != NULL", DeliverEffects ×2, GetShare/ReleaseShare), but porting it first requires the parked hierarchy. |
 | 0x4ED730 | 757 | CLUAConsole_CheckVar | PORT | port complete with evidence 4ED730.md; prose-marker fix committed (cb9510cfa). |
 | 0x449110 | 752 | FUN_00449110 | COVERED | 84n cluster doc: `std::vector<0x10-POD>::insert` out-of-line instantiation — grow/move loop with the 0x4464A0 16-byte element copy helper (docs/evidence/cluster-440000-44C3FF.md). |
-| 0x438F90 | 697 | FUN_00438f90 | — | pending triage (CInfGame.cpp mention; Bart rule). |
+| 0x438F90 | 697 | FUN_00438f90 | DROP | CBaldurMessage area-transition tell — the tree's own note at src/CInfGame.cpp:10518-10521 ("tells the other players of the transition. Not ported: there is no other player"); sole caller 0x5C4AD0 is the ported CInfGame::sub_5C4AD0 (callgraph; src/CInfGame.cpp:10452) — multiplayer-only per ADR 0002. |
 | 0x4EDCA0 | 692 | FUN_004edca0 (CtrlAltDelete_AddSpellClass) | PORT | port complete with evidence 4EDCA0.md; prose-marker fix committed (cb9510cfa). |
-| 0x7A38B0 | 672 | FUN_007a38b0 | — | pending triage (DirectPlay-cluster suspect). |
-| 0x5962E0 | 662 | FUN_005962e0 | — | pending triage. |
+| 0x7A38B0 | 672 | FUN_007a38b0 | DROP | CNetworkWindow::SendCall (assert "CNetworkWindow::SendCall: Null message being sent!", Chitin\ChNetwork.cpp; callees FrameSend 0x7A2590, CheckOutgoingQueueForAppendableMsgs 0x7A2510, AddToIncomingQueue 0x7A1F50): sole caller is the exe CNetwork::ThreadLoop 0x7A75B0, whose whole send block is gated on `cmp byte ptr [ebp+0x6e0], 1` (m_bConnectionEstablished) at 0x7A75B5 (listing 7A75B0.txt); the tree's port src/CNetwork.cpp:2118 keeps only the single-player delta tail and DirectPlay is gone (FetchFrame NOTE) — multiplayer-only per ADR 0002. |
+| 0x5962E0 | 662 | FUN_005962e0 | COVERED | std::deque<INT> front-pop for CInfButtonArray::m_stateStack: reads the 16-byte begin iterator at this+0x14 and _Myoff at +4 (VS2003 deque layout), glue callees 0x5968C0/0x596980/0x596580 call only operator_delete — a pop, never a new block; the tree spells the member as CList<INT,INT> (src/CInfButtonArray.h:89-93) and the exe's three call sites in OnLButtonPressed 0x58FF20 (0x5912e7/0x591b55/0x592378: pop then SetState 0x589110) are spelled in the port as the inlined stack pops → sub_589FF0 0x589FF0 with m_stateStack.RemoveHead (src/CInfButtonArray.cpp:3067-3068, 3182-3186; port at :1080, RemoveHead at :1092). |
 | 0x5125A0 | 655 | CMessageAddSummonLink::Run | DROP | the staging decision already recorded at class creation (src/CMessage.h:1714-1718; evidence 55FAD0.md: "the network overrides 0x512310/0x5124D0/0x5125A0 are omitted per the single-player ADR, like CMessage89/CMessage96") — the class inherits the fully-defined CMessage vtable and adds none. Verified against the listing (5125A0.txt) this round: Run's only effect is a guarded re-registration of (master, summoned) via Icewind586B70::sub_586D60 0x586D60 (0x5127d2-0x5127d9) — the same call SpawnFromResRef performs inline (src/IcewindCGameEffects.cpp:1133) — behind GetDeny resolution plus per-sprite guards ([global+0x96E] filter flag; sprite+0x62 vs [global+0x104C]; virtual type == 0x31) that exit early for a freshly spawned summon, so the exe's Run does nothing on the posted message in single player and the inherited base Run preserves behavior. |
-| 0x4C5870 | 619 | FUN_004c5870 | — | pending triage. |
+| 0x4C5870 | 619 | FUN_004c5870 | COVERED | `_Tree` insert for the nil-0x8D13E8 TString flavor: operator_new(0x20) node, nil 0x8D13E8 linked into node+0/+8, key at node+4, TString::ConstructCopy 0x44BA90 value copy, StringContainer_Compare, inline rebalance — the same flavor family the 84n cluster classified as compiler output (docs/evidence/cluster-440000-44C3FF.md rows 0x449ED0/0x44A300/0x44A460/0x44A4F0); callers 0x4C4C90 (its own pending row) and 0x564200, the ported IcewindCGameEffectImmunityToResource::ApplyEffect (callgraph; src/IcewindCGameEffects.cpp:1462). |
 | 0x570E00 | 611 | FUN_00570e00 | — | pending triage (611 cluster ×6). |
 | 0x55C800 | 611 | FUN_0055c800 | — | pending triage (611 cluster). |
 | 0x55C510 | 611 | FUN_0055c510 | — | pending triage (611 cluster). |
@@ -124,12 +124,12 @@ are dispositioned only, never touched (task rule).
 | 0x533E10 | 300 | FUN_00533e10 | — | pending triage. |
 | 0x531230 | 300 | FUN_00531230 | — | pending triage. |
 
-Progress: PORT 17 committed (9 console-marker fixes cb9510cfa + 0x529CE0
-9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
-0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60
-de06d1dd0), COVERED 4, DROP 11 (3 old + 0x5154E0/0x515670 CMessageGroup
-MP-only codecs per survey-163 + 0x5125A0/0x512310 CMessageAddSummonLink
-omitted overrides per evidence 55FAD0.md + 0x516910/0x516B70 CMessage117
-MP-only mirror per survey-163 + 0x57B210 Scorcher AIUpdate parked i058, dtor
-dependency still unported + 0x7BE5A0 PrintSurfaceToBmp 3d variant per spec 4.3,
-NOTE at src/CVidInf.cpp:2026), triage continues top-down.
+Progress: table 106 rows — PORT 17 committed (9 console-marker fixes cb9510cfa +
+0x529CE0 9de1e7229 + 0x57F210 f9fd2b70e + 0x5017E0 bc89bd992 + 0x501FE0 8ea52e771 +
+0x4FD930 11848f013 + 0x4FDD30 e55aee7e4 + 0x502B40 761baee3b + 0x502D60 de06d1dd0),
+COVERED 15 (incl. the 84n-cluster STL rows, the 1017×6 _Tree::erase twins, and the
+std::vector inserts 0x449110/0x449B80/0x56DB30, std::deque pop 0x5962E0, _Tree insert
+0x4C5870), DROP 15 (3 old + the MP-only codec/mirror rows + 0x43D8D0 CBaldurMessage
+save ask + 0x438F90 CBaldurMessage transition tell + 0x7A38B0 CNetworkWindow::SendCall +
+0x57C7B0 Scorcher DeliverEffects parked i052 + 0x7BE5A0 PrintSurfaceToBmp 3d variant per
+spec 4.3, NOTE at src/CVidInf.cpp:2026), triage continues top-down.
