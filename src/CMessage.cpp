@@ -4710,9 +4710,34 @@ BOOLEAN CBaldurMessage::CharacterPartyOrderRequest()
         return FALSE;
     }
 
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+
+    LONG desired[CINFGAME_MAXCHARACTERS];
+    for (INT nSlot = 0; nSlot < CINFGAME_MAXCHARACTERS; nSlot++) {
+        desired[nSlot] = pGame->GetCharacterSlot(nSlot);
+    }
+
+    SHORT nOverflowCount = static_cast<SHORT>(pGame->m_characterOverflow.GetSize());
+
+    // The exe allocates all three bench arrays up front, BEFORE the host
+    // gate: ids from m_characterOverflow (0x432102), then the bench result
+    // arrays the walk below fills (0x43210E ids-order objects, 0x43211A
+    // players), and only then takes the host branch, which leaks them
+    // (0x432170-0x432184).
+    LONG* pOverflowIds = NULL;
+    LONG* pOverflowObjects = NULL;
+    PLAYER_ID* pOverflowPlayers = NULL;
+    if (nOverflowCount != 0) {
+        pOverflowIds = new LONG[nOverflowCount];
+        pOverflowObjects = new LONG[nOverflowCount];
+        pOverflowPlayers = new PLAYER_ID[nOverflowCount];
+        for (SHORT nIndex = 0; nIndex < nOverflowCount; nIndex++) {
+            pOverflowIds[nIndex] = static_cast<LONG>(reinterpret_cast<INT_PTR>(pGame->m_characterOverflow.GetAt(nIndex)));
+        }
+    }
+
     // The host answers a roster change with the status broadcast instead of
-    // asking itself; the exe builds the roster arrays first and then takes
-    // this branch, which only leaks them (0x4321DC).
+    // asking itself.
     if (g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
         return SendCharacterPartyOrderStatus();
     }
@@ -4725,22 +4750,6 @@ BOOLEAN CBaldurMessage::CharacterPartyOrderRequest()
 
     if (strcmp(sHostName, "") == 0) {
         return FALSE;
-    }
-
-    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-
-    LONG desired[CINFGAME_MAXCHARACTERS];
-    for (INT nSlot = 0; nSlot < CINFGAME_MAXCHARACTERS; nSlot++) {
-        desired[nSlot] = pGame->GetCharacterSlot(nSlot);
-    }
-
-    SHORT nOverflowCount = static_cast<SHORT>(pGame->m_characterOverflow.GetSize());
-    LONG* pOverflowIds = NULL;
-    if (nOverflowCount != 0) {
-        pOverflowIds = new LONG[nOverflowCount];
-        for (SHORT nIndex = 0; nIndex < nOverflowCount; nIndex++) {
-            pOverflowIds[nIndex] = static_cast<LONG>(reinterpret_cast<INT_PTR>(pGame->m_characterOverflow.GetAt(nIndex)));
-        }
     }
 
     // The six slots and the bench are sent as {PLAYER_ID; LONG} remote pairs;
@@ -4771,11 +4780,7 @@ BOOLEAN CBaldurMessage::CharacterPartyOrderRequest()
         }
     }
 
-    PLAYER_ID* pOverflowPlayers = NULL;
-    LONG* pOverflowObjects = NULL;
     if (nOverflowCount != 0) {
-        pOverflowPlayers = new PLAYER_ID[nOverflowCount];
-        pOverflowObjects = new LONG[nOverflowCount];
         for (SHORT nIndex = 0; nIndex < nOverflowCount; nIndex++) {
             CGameObject* pObject;
 
