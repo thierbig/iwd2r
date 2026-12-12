@@ -59,13 +59,13 @@ Waivers (all listing-verified under /tmp/task97-nsb9f):
     between the generations, which can demote the seq lane to
     EQUAL(state,layout) -- state stays byte-equal; layouts unchanged.
 
- 6. Fixture globals on ours (0xec5150 Dimm receiver source, 0xec5154
-    read-then-discarded chitin ptr, 0xc434cb "" source, 0xc52488 /
-    0xc528e8 bytes) are fixture literals, verified against the build
-    by disassembly (0x6d9ca1/0x6d9d70/0x6d9d07/0x6d9ce4/0x6d9cc3) and
-    pefile byte dumps; only [0xec5150] is SEEDED (ours derives the
-    GetResObject receiver DIMM+0x542 through real code).  Exe seeds
-    [0x8cf6dc]=G, [G+0x1c54]=OA0, [0x8cf6d8]=DIMM for the same reason.
+ 6. The Dimm receiver source is SEEDED both sides (ours derives the
+    GetResObject receiver DIMM+0x542 through real code over [g_pChitin],
+    map-resolved -- the build-time literal 0xEC5150 died in the pack(2)
+    relink; current g_pChitin = 0xEC61A0).  Exe seeds [0x8cf6dc]=G,
+    [G+0x1c54]=OA0, [0x8cf6d8]=DIMM for the same reason.  The remaining
+    ours image literals below ("" source 0xc434cb, SUCCESS 0xc528e8,
+    listType 0xc52488) are drift-asserted, not seeded.
 
  7. Exe quirk kept: the loop word is read into EAX and parked in the
     pArea ARG SLOT ([esp+0x20], 0x533b68, read back 0x533c69) -- the
@@ -138,8 +138,9 @@ EXE_CHITIN_OFF = 0x1C54         # [G+0x1c54] -> object-array base
 EXE_BALDUR_GLOB = 0x8CF6D8      # chitin ptr (Dimm receiver +0x542)
 EXE_VPTR = 0x84E724             # real cell vptr (slot 0 = deleting dtor)
 
-# ours fixture literals (disasm+pefile verified, see waiver 6)
-OURS_DIMM_GLOB = 0xEC5150       # seeded: GetResObject receiver source
+# ours-side Dimm receiver source: the live g_pChitin global (map
+# resolved, relink-stable -- the old 0xEC5150 literal died in the
+# pack(2) relink); seeded like the exe, see waiver 6
 OURS_VPTR_NAME = '??_7CProjectileSprayCell@@6B@'
 
 CASE = {
@@ -198,6 +199,9 @@ CASE = {
         # real vptrs for the delete arm
         'vptr_orig': EXE_VPTR,
         'vptr_ours': ('map', OURS_VPTR_NAME),
+        # seeded Dimm receiver source (mirror of exe 0x8cf6d8): live
+        # g_pChitin global, map resolved -- relink-stable
+        'gchitin_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
     },
     'returns': 'void',
 }
@@ -298,7 +302,7 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(G + EXE_CHITIN_OFF, struct.pack('<I', OA0))
         m.uc.mem_write(EXE_BALDUR_GLOB, struct.pack('<I', DIMM))
     else:
-        m.uc.mem_write(OURS_DIMM_GLOB, struct.pack('<I', DIMM))
+        m.uc.mem_write(addrs['gchitin_ours'], struct.pack('<I', DIMM))
 
     # stubbed callees (intercepted, COMPARED).  pops match the real
     # thiscall callee-cleanup so native and stub frames stay balanced.
