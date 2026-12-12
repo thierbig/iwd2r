@@ -6673,10 +6673,9 @@ BOOLEAN CBaldurMessage::OnMapWorldTravelRequest(INT nMsgFrom, BYTE* pData, DWORD
     (void)nMsgFrom;
     (void)dwSize;
 
-    if (!g_pChitin->cNetwork.GetSessionOpen()
-        || g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
-        return FALSE;
-    }
+    // The original (0x435E00) performs no session or role check on this path;
+    // unlike the announce handler it trusts the message pump that dispatched
+    // it (emulation-measured against 0x435e00-0x43604d).
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
     CScreenWorldMap* pWorldMap = g_pBaldurChitin->m_pEngineWorldMap;

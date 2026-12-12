@@ -3147,12 +3147,13 @@ TEST_CASE("msg: OnResourceRequest takes only a hosting session's hand-off", "[ne
 }
 
 // -----------------------------------------------------------------------------
-// #121 G15 follow-up: the two mapworld travel handlers (0x4358B0 announce on
-// the host, 0x435E00 request on a client). Both parse the same payload and
-// call CScreenWorldMap::MoveToArea, so only the guards are driven here; the
-// passing path needs a live world map and area.
+// #121 G15 follow-up: the mapworld travel announce handler (0x4358B0, host
+// only). Only the guards are driven here; the passing path needs a live world
+// map and area. The request handler 0x435E00 has no session or role guard in
+// the original (verified against 0x435e00-0x43604d) — the session/role checks
+// that used to sit in our port were removed to match.
 
-TEST_CASE("msg: the mapworld travel handlers refuse a closed session", "[network][msg]")
+TEST_CASE("msg: the mapworld travel announce refuses a closed session", "[network][msg]")
 {
     ChitinScope chitin;
     MessageGameScope game;
@@ -3164,15 +3165,11 @@ TEST_CASE("msg: the mapworld travel handlers refuse a closed session", "[network
         CBaldurMessage::MSG_SUBTYPE_MAPWORLD_TRAVEL_ANNOUNCE);
     CHECK(message.OnMapWorldTravelAnnounce(0, pData, 64) == FALSE);
 
-    pData = G15Packet(CBaldurMessage::MSG_TYPE_MAPWORLD,
-        CBaldurMessage::MSG_SUBTYPE_MAPWORLD_TRAVEL_REQUEST);
-    CHECK(message.OnMapWorldTravelRequest(0, pData, 64) == FALSE);
-
     G15Session(FALSE, FALSE);
     g_pChitin->cNetwork.m_nServiceProvider = CNetwork::SERV_PROV_NULL;
 }
 
-TEST_CASE("msg: the mapworld travel handlers refuse the wrong role", "[network][msg]")
+TEST_CASE("msg: the mapworld travel announce refuses the wrong role", "[network][msg]")
 {
     ChitinScope chitin;
     MessageGameScope game;
@@ -3184,12 +3181,6 @@ TEST_CASE("msg: the mapworld travel handlers refuse the wrong role", "[network][
     BYTE* pData = G15Packet(CBaldurMessage::MSG_TYPE_MAPWORLD,
         CBaldurMessage::MSG_SUBTYPE_MAPWORLD_TRAVEL_ANNOUNCE);
     CHECK(message.OnMapWorldTravelAnnounce(0, pData, 64) == FALSE);
-
-    // The request is handled by a client only.
-    G15Session(TRUE, TRUE);
-    pData = G15Packet(CBaldurMessage::MSG_TYPE_MAPWORLD,
-        CBaldurMessage::MSG_SUBTYPE_MAPWORLD_TRAVEL_REQUEST);
-    CHECK(message.OnMapWorldTravelRequest(0, pData, 64) == FALSE);
 
     G15Session(FALSE, FALSE);
     g_pChitin->cNetwork.m_nServiceProvider = CNetwork::SERV_PROV_NULL;
