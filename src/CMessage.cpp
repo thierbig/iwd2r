@@ -5564,7 +5564,6 @@ BOOLEAN CBaldurMessage::WaitForSignal(BYTE signalType, BYTE signalToWaitFor)
     BOOLEAN signalReceived[CNETWORK_MAX_PLAYERS + 2];
     DWORD dwSize;
     BYTE* pMessage;
-    INT nHostPlayer;
     BYTE nQueue;
     INT nQueueChecked;
     BOOLEAN bComplete;
@@ -5574,13 +5573,15 @@ BOOLEAN CBaldurMessage::WaitForSignal(BYTE signalType, BYTE signalToWaitFor)
     }
 
     // NOTE: Deviation. The original reads only the low byte of the host
-    // player number, which makes its `== -1` test dead, and a host of -1
-    // (0xFF) would then index past its eight-byte array and corrupt the
-    // stack. Ours reads the whole INT and maps -1 to 0.
-    nHostPlayer = g_pChitin->cNetwork.m_nHostPlayer;
-    if (nHostPlayer == -1) {
-        nHostPlayer = 0;
-    }
+    // player number (byte [chitin+0x10e0], 0x4339a6..0x4339ac). Its
+    // `== -1` remap is dead: the byte is masked with `and edx,0xff`
+    // (0x4339b6) before the compare against -1 (0x4339bc), so the remap
+    // at 0x4339c1 can never run. With a host byte outside 0..5 the
+    // original writes its pre-mark out of bounds past the six-byte
+    // marked array (0x4339e6 / 0x433a00), corrupting the caller's
+    // stack; ours keeps the indexed store in bounds instead (bytes 6..7
+    // hit our wider 8-byte local, >= 8 trips the compiler range check).
+    const BYTE nHostPlayer = static_cast<BYTE>(g_pChitin->cNetwork.m_nHostPlayer);
 
     if (signalType == SIGNAL_SERVER) {
         for (INT nPlayer = 0; nPlayer < CNETWORK_MAX_PLAYERS; nPlayer++) {
