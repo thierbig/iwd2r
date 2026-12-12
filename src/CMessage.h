@@ -25,6 +25,14 @@ class CGameEffect;
 class CGameSprite;
 class CSearchRequest;
 
+// The exe compiles CBaldurMessage at pack(2): every member offset from
+// 0x82 up is even but not 4-aligned (voters 0x82, field_9A 0x9A,
+// m_pRemovedPlayerID 0xBA, m_nDialogReplyUpdates 0xD6, strings 0xE6/0xEA)
+// and sizeof == 0xF8 (last BOOLEAN at 0xF6 rounds to the pack bound).
+// Natural alignment drifts the whole tail +2.  Wrap
+// ONLY this class -- the other classes in this header match the exe at
+// default packing.
+#pragma pack(push, 2)
 class CBaldurMessage {
 public:
     static const BYTE MSG_TYPE_PROGRESSBAR;
@@ -540,6 +548,22 @@ public:
     /* 00F5 */ BOOLEAN m_bInReputationChange;
     /* 00F6 */ BOOLEAN m_bInMessageSetDrawPoly;
 };
+#pragma pack(pop)
+
+// exe layout pins (iwd2.exe 0x43B4E0 ResolveDeleteAreaPoll writes voters at
+// this+0x82+4i; field_9A is a CCriticalSection 0x9A..0xB9).  Guarded to the
+// 32-bit build -- the 64-bit Linux build has no exe-layout contract.
+static_assert(sizeof(void*) != 4 ||
+                  offsetof(CBaldurMessage, m_pnDeleteAreaVoters) == 0x82,
+              "CBaldurMessage exe layout: voters at 0x82");
+static_assert(sizeof(void*) != 4 ||
+                  offsetof(CBaldurMessage, field_9A) == 0x9A,
+              "CBaldurMessage exe layout: field_9A at 0x9A");
+static_assert(sizeof(void*) != 4 ||
+                  offsetof(CBaldurMessage, m_pRemovedPlayerID) == 0xBA,
+              "CBaldurMessage exe layout: m_pRemovedPlayerID at 0xBA");
+static_assert(sizeof(void*) != 4 || sizeof(CBaldurMessage) == 0xF8,
+              "CBaldurMessage exe sizeof 0xF8 (pack(2), last byte at 0xF6)");
 
 class CMessage {
 public:
