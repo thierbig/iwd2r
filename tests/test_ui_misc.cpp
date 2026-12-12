@@ -3392,6 +3392,76 @@ TEST_CASE("notes: Add writes and updates the list without the map screen", "[uim
     ::operator delete(storage);
 }
 
+// sub_47B150's square match is a conjunction in the exe (0x47B150 at
+// 0x47b1b2-0x47b1bb: cmp WORD [edi],ax / jne next-node, then cmp WORD
+// [edi+2],cx / je match): a note that shares only one coordinate with the
+// argument is a different square and the walk must pass it by. The OR we had
+// let a text-bearing call on a neighbouring square rewrite the wrong note's
+// flags and reference.
+TEST_CASE("notes: the 0x47B150 square match needs both coordinates", "[uimisc][notes]")
+{
+    CChitin* pSavedChitin = g_pChitin;
+    CBaldurChitin* pSavedBaldur = g_pBaldurChitin;
+    std::unique_ptr<unsigned char[]> chitinStorage(new unsigned char[sizeof(CBaldurChitin)]());
+    g_pChitin = reinterpret_cast<CChitin*>(chitinStorage.get());
+    g_pBaldurChitin = reinterpret_cast<CBaldurChitin*>(chitinStorage.get());
+    struct Restore {
+        CChitin* pChitin;
+        CBaldurChitin* pBaldur;
+        ~Restore()
+        {
+            g_pChitin = pChitin;
+            g_pBaldurChitin = pBaldur;
+        }
+    } restore { pSavedChitin, pSavedBaldur };
+
+    auto* storage = static_cast<unsigned char*>(::operator new(sizeof(CGameAreaNotes)));
+    std::memset(storage, 0, sizeof(CGameAreaNotes));
+    auto* notes = reinterpret_cast<CGameAreaNotes*>(storage);
+    notes->m_bInitialized = TRUE;
+
+    CAreaUserNote first = {};
+    first.m_startX = 8;
+    first.m_startY = 2;
+    first.m_note = 100;
+    first.m_id = 11;
+    notes->AddANote(first);
+
+    // Same X, different Y: not this note's square -> FALSE, note untouched.
+    CHECK(notes->sub_47B150(8, 9, CString("sturdy"), 0x00020000, 300) == FALSE);
+    CHECK(notes->m_areaNoteList.GetCount() == 1);
+    {
+        CAreaUserNote* pNote = notes->m_areaNoteList.GetHead();
+        CHECK(pNote->m_note == 100);
+        CHECK(pNote->m_dwflags == 0);
+    }
+
+    // Same Y, different X: the same answer.
+    CHECK(notes->sub_47B150(7, 2, CString("sturdy"), 0x00020000, 300) == FALSE);
+    {
+        CAreaUserNote* pNote = notes->m_areaNoteList.GetHead();
+        CHECK(pNote->m_note == 100);
+        CHECK(pNote->m_dwflags == 0);
+    }
+
+    // Both coordinates: the update path takes the note (the zeroed override's
+    // Fetch misses, so the -1-skipping reference arm runs, as in the Add test
+    // above).
+    CHECK(notes->sub_47B150(8, 2, CString("sturdy"), 0x00020000, 300) == TRUE);
+    {
+        CAreaUserNote* pNote = notes->m_areaNoteList.GetHead();
+        CHECK(pNote->m_dwflags == 0x00020000);
+        CHECK(pNote->m_note == 300);
+    }
+
+    POSITION pos = notes->m_areaNoteList.GetHeadPosition();
+    while (pos != NULL) {
+        delete notes->m_areaNoteList.GetNext(pos);
+    }
+    notes->m_areaNoteList.RemoveAll();
+    ::operator delete(storage);
+}
+
 // CImm::sub_7C3020 (0x7C3020), the composition window's rect (report-T80.md
 // §2.10; WSO calls it GetCompositionWindowRect): the mosaic's size from a
 // synthetic MOS resource, the height three lines of the edit's font plus the
