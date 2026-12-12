@@ -8484,7 +8484,6 @@ BOOLEAN CBaldurMessage::SendAreaMapNoteToServer(CString sArea, WORD nStartX, WOR
     BYTE* pByteMessage;
     DWORD dwSize;
     DWORD cnt;
-    DWORD nAreaLength;
     DWORD nNoteLength;
 
     if (!g_pChitin->cNetwork.GetSessionOpen()
@@ -8501,7 +8500,14 @@ BOOLEAN CBaldurMessage::SendAreaMapNoteToServer(CString sArea, WORD nStartX, WOR
         return FALSE;
     }
 
-    nAreaLength = sArea.GetLength();
+    // The exe masks the area length to a BYTE before every use (and ebp,
+    // 0xff at 0x43a2f8; threshold 0x43a302..0x43a30c, GetBuffer arg 0x43a368,
+    // copy 0x43a379..0x43a390, X/Y/note offsets 0x43a397/0x43a3a0/0x43a3a7,
+    // wire size 0x43a3fc): a 300-char area goes out as 44 bytes, not 300.
+    // buf[0] gets the full length's low byte (0x43a36d) -- the same value.
+    // The NOTE length stays full-width on both sides (dword store 0x43a3a7,
+    // full copy 0x43a3bd..0x43a3d4).
+    const BYTE nAreaLength = static_cast<BYTE>(sArea.GetLength());
     nNoteLength = sNote.GetLength();
 
     dwSize = sizeof(BYTE)
