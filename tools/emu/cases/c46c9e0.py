@@ -39,12 +39,14 @@ Deltas the fixture carries:
     sides (exe 0x46cac4 -> dtor at 0x46ccf7, return ebx =
     INVALID_INDEX; ours 0x52d0cf jne 0x52d081 -> dtor, esi =
     [INVALID_INDEX]).  Set 'vlt-not-front' pins it.
- 6. Ours' CAIObjectType default ctor has no .map mangle, so the ctor
-    stub is keyed by the ILT thunk literal 0x41CB4D under extra key
-    'ctthunk' (run.py rejects ours-side int extras ending '_ours').
-    The ctor call (ours 0x52cf6f) precedes the reordered loop region,
-    so the thunk survives the src fix; if a one-sided ctor call ever
-    DIFFs, re-derive the shifted thunk from the fresh binary.
+ 6. Ours' zero-arg CAIObjectType() call resolves to the 11-param
+    all-defaulted ctor (src/CAIObjectType.h:407, mangled
+    ??0CAIObjectType@@QAE@EEEEEEEEHEH@Z -- MSVC mangles don't collapse
+    defaults, so the .map DOES carry it at 0x472590; the call enters
+    through the ILT thunk 0x41cb7a, current build).  The stub rides the
+    ('map', mangled) extra 'ctor_ours', relink-stable; the old
+    thunk-literal pin 0x41CB4D died in the pack(2) relink (the slot is
+    unrelated code now).
  7. Arg-home reuse differs: the exe reuses its stack-arg homes (arg2
     E+8 is the range home at entry 0x46c9f8 AND the gs OUT slot via
     the [esp+0x7c] leas at 0x46ca6e/0x46cbf0; arg1 E+4 doubles as the
@@ -129,10 +131,10 @@ CASE = {
         'cls_orig': 0x46A820,
         'cls_ours': ('map', '?CheckLOS@CGameArea@@QAEHABVCPoint@@0PBEE@Z'),
         'ctor_orig': 0x40AE80,
-        # ours-side CAIObjectType() has no .map mangle -> ILT thunk
-        # literal (key must NOT end '_ours': run.py bans ours-side
-        # int extras).  See docstring waiver 6.
-        'ctthunk': 0x41CB4D,
+        # ours-side zero-arg call resolves to the 11-defaulted-param
+        # ctor (src/CAIObjectType.h:407); MSVC mangles don't collapse
+        # defaults, so the map DOES carry it (see docstring waiver 6).
+        'ctor_ours': ('map', '??0CAIObjectType@@QAE@EEEEEEEEHEH@Z'),
         'set_orig': 0x40B6E0,
         'set_ours': ('map', '?Set@CAIObjectType@@QAEXABV1@@Z'),
         'dtor_orig': 0x7FCC1A,
@@ -277,7 +279,7 @@ def build(side, inp, pe, addrs, ctx):
     # GetAIType's blob (a ref == pointer); this frames are stack leas
     # -> 'STACK*' on both sides, mask 0 anyway.
     m.add_stub({'name': 'CAIObjectType::CAIObjectType', 'kind': 'code',
-                'addr': addrs['ctor_orig'] if side == 'orig' else addrs['ctthunk'],
+                'addr': addrs['ctor_' + side],
                 'conv': 'thiscall',
                 'nargs': 11, 'pop': 0x2C,
                 'arg_masks': [0] + [None] * 11, 'default': {'ret': 0}})
