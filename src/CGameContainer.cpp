@@ -328,10 +328,13 @@ void CGameContainer::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOO
         }
 
         if (m_trapDetected != 0) {
-            // NOTE: the original only reaches the send below when a byte at
-            // g_pBaldurChitin + 0x497E reads 0 as well; that CBaldurChitin field
-            // is not yet mapped in our tree, so the extra gate is unrecovered.
-            if (m_drawPoly != 400) {
+            // exe order (0x47CF0B..0x47CF24): m_drawPoly == 400 is
+            // store-only, then CBaldurMessage::m_bInMessageSetDrawPoly
+            // (byte at g_pBaldurChitin+0x497E) gates the send; the
+            // m_drawPoly = 400 store runs on every path.
+            if (m_drawPoly != 400 &&
+                !g_pBaldurChitin->GetBaldurMessage()
+                     ->m_bInMessageSetDrawPoly) {
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(
                     new CMessageSetDrawPoly(400, m_id, m_id), FALSE);
             }
