@@ -67,8 +67,10 @@ Waivers (all listing-verified against /tmp/task97-nsb9f listings):
     ours reads g_pBaldurChitin and takes &m_cMessageHandler at its own
     PDB offset).  The m_bInMessageSetDrawPoly flag byte sits at
     handler-2 on BOTH sides (exe 0x497E vs handler 0x4980; ours
-    m_cBaldurMessage+0xfa vs m_cMessageHandler 0x49d0 -- asserted in
-    _geo), so ONE plant at t1-2 serves both sides' drawPoly gate.
+    m_cBaldurMessage + sizeof(CBaldurMessage), i.e. handler-2 -- asserted
+    in _geo; the pack(2) CBaldurMessage fix moved ours' handler
+    0x49D0 -> 0x49CC, so the flag byte sits at 0x49CA), so ONE plant at
+    t1-2 serves both sides' drawPoly gate.
     m_pObjectGame is NOT read in any covered set; no plant.
 
  6. Arm coverage: SUMMON (op 0x43 -> 0x4cdbda) needs the live
@@ -172,7 +174,10 @@ def _geo(side, pe):
     assert tr['m_id'][0] == 0x64
     assert tr['m_typeAI'][0] == 0x24
     handler = ch['m_cMessageHandler'][0]
-    assert handler == 0x49D0
+    # absolute pin (was 0x49D0 before the pack(2) CBaldurMessage fix
+    # shrank sizeof 0xFC -> 0xF8); the geometric assert below is what
+    # the chitin trick actually relies on
+    assert handler == 0x49CC
     # the drawPoly flag byte sits at handler-2 on this side too, so the
     # shared plant at t1-2 lands on m_cBaldurMessage.m_bInMessageSetDrawPoly
     assert handler - ch['m_cBaldurMessage'][0] - \
