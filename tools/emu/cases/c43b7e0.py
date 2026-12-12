@@ -18,11 +18,12 @@ STATE_DEAD (0x800) on the sprite -- the first alive slot releases the share
 and resolves TRUE (unless pending, which forces FALSE at the final gate),
 an exhausted all-dead walk falls out FALSE.
 
-Dual-planted message layout (exe listing vs live PDB; ours' src/ comments
-are stale, the case asserts ours' offsets at build time):
+Dual-planted message layout (exe listing vs live PDB; both sides now
+compile CBaldurMessage at pack(2) -- src/CMessage.h pragma pack -- and
+the build-time asserts below stay as drift alarms):
     field                     exe    ours          values planted
     m_pnDeleteAreaVotes[6]     7C b   7C b          inp votes bytes
-    m_pnDeleteAreaVoters[6]    82 d   84 d (drift)  inp voters dwords
+    m_pnDeleteAreaVoters[6]    82 d   82 d          inp voters dwords
     CChitin::m_nLocalPlayer   10DC b 10DC d (width drift; upper bytes
                                zero-planted so the dword read sees the
                                same value the exe's byte read does)
@@ -150,7 +151,7 @@ def build(side, inp, pe, addrs, ctx):
         pdb = Path(pe.path).with_suffix('.pdb')
         cf = layout.our_offsets(pdb, 'CBaldurMessage')
         assert cf['m_pnDeleteAreaVotes'][0] == 124
-        assert cf['m_pnDeleteAreaVoters'][0] == 132
+        assert cf['m_pnDeleteAreaVoters'][0] == 130
         off_state = layout.nested_offset(pdb, 'CGameSprite',
                                          ('m_baseStats', 'm_generalState'))
         assert off_state == 0x614
