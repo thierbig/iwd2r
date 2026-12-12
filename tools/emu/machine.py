@@ -515,16 +515,21 @@ class Machine:
         # spec['rets'] = [v1, v2, ...]: scripted per-call return sequence
         # (exhausts to 0), e.g. a GetAbility(i) that must vary with i.
         seq = spec.get('rets')
-        if seq is not None:
+        # spec['rets_writes'] = [[(slot, [dwords]), ...], ...]: per-call
+        # writes consumed in lockstep with 'rets' (or, with no 'rets', with
+        # their own call counter) and exhausting to none, e.g. two GetShare
+        # call sites in one body whose out-params must receive different
+        # objects.  A dwords item may be (value, nbytes) for a sub-dword
+        # store, same as 'writes'.  Without 'rets' the spec's 'ret' still
+        # supplies EAX -- that combination is how a VC6 sret stub (CString
+        # operator+/Left, ret 'arg0') hands back the callee-written result
+        # slot while the writes materialize the result string.
+        wr = spec.get('rets_writes')
+        if seq is not None or wr is not None:
             i = self._retseq.get(spec['hook_addr'], 0)
-            retval = seq[i] if i < len(seq) else 0
+            if seq is not None:
+                retval = seq[i] if i < len(seq) else 0
             self._retseq[spec['hook_addr']] = i + 1
-            # spec['rets_writes'] = [[(slot, [dwords]), ...], ...]: per-call
-            # writes consumed in lockstep with 'rets' (exhausts to none),
-            # e.g. two GetShare call sites in one body whose out-params must
-            # receive different objects.  A dwords item may be
-            # (value, nbytes) for a sub-dword store, same as 'writes'.
-            wr = spec.get('rets_writes')
             if wr is not None:
                 for slot, dwords in (wr[i] if i < len(wr) else []):
                     ptr = stack_args[slot]
