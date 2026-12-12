@@ -8967,7 +8967,11 @@ BOOLEAN CBaldurMessage::SendDeleteAreaVote(CString sArea, BOOLEAN bVote)
         return FALSE;
     }
 
-    DWORD nAreaLength = sArea.GetLength();
+    // The exe masks the length to a BYTE before every use (and ebx, 0xff at
+    // 0x43b261; threshold 0x43b267..0x43b272, copy 0x43b2b3..0x43b2c4, vote
+    // index 0x43b2ca, wire size 0x43b2e4): a 300-char name goes out as 46
+    // bytes, not 302.
+    const BYTE nAreaLength = static_cast<BYTE>(sArea.GetLength());
     DWORD dwSize = sizeof(BYTE) + nAreaLength + sizeof(BYTE);
 
     BYTE* pByteMessage = CreateBuffer(dwSize);
