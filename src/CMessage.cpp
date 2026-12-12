@@ -2260,6 +2260,10 @@ BOOLEAN CBaldurMessage::OnSettingsArbitrationLockStatus(INT nMsgFrom, BYTE* pMes
         return FALSE;
     }
 
+    if (dwSize != static_cast<DWORD>(CNetwork::SPEC_MSG_HEADER_LENGTH + 2)) {
+        return FALSE;
+    }
+
     nMsgPtr = CNetwork::SPEC_MSG_HEADER_LENGTH;
 
     bStatus = *reinterpret_cast<BOOLEAN*>(pMessage + nMsgPtr);

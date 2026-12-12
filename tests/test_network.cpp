@@ -2916,6 +2916,34 @@ TEST_CASE("msg: the G15 receive handlers refuse the wrong role", "[network][msg]
 }
 
 // -----------------------------------------------------------------------------
+// 0x42CDA0 OnSettingsArbitrationLockStatus. The client handler requires the
+// SPEC header plus exactly two payload bytes (dwSize == 5), reads the lock
+// status and its v1 byte, and stores them in the shared multiplayer
+// settings when the sender is the host.
+
+TEST_CASE("msg: OnSettingsArbitrationLockStatus requires the SPEC+2 payload size",
+    "[network][msg]")
+{
+    ChitinScope chitin;
+    MessageGameScope game;
+    G15Session(TRUE, FALSE);
+
+    CBaldurMessage message;
+    BYTE* pData = G15Packet(CBaldurMessage::MSG_TYPE_MPSETTINGS,
+        CBaldurMessage::MSG_SUBTYPE_MPSETTINGS_LOCK_STATUS);
+    pData[3] = 1;
+    pData[4] = 0x5A;
+
+    CHECK(message.OnSettingsArbitrationLockStatus(0, pData, 5) == TRUE);
+    CHECK(message.OnSettingsArbitrationLockStatus(0, pData, 4) == FALSE);
+    CHECK(message.OnSettingsArbitrationLockStatus(0, pData, 6) == FALSE);
+    CHECK(g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->m_bArbitrationLockStatus == 1);
+
+    G15Session(FALSE, FALSE);
+    g_pChitin->cNetwork.m_nServiceProvider = CNetwork::SERV_PROV_NULL;
+}
+
+// -----------------------------------------------------------------------------
 // #121 G12b: CMessage83 / CMessage84 (subtypes 83/84). The payload is the
 // target's remote pair, a one-byte resref length and the resref bytes; Run
 // only denies and releases the target.
