@@ -927,6 +927,66 @@ class UnicornGatedTests(unittest.TestCase):
         verdict, out = self.run_string_lane(text_o=b'', text_u=b'', skip_o=True, skip_u=True)
         self.assertEqual(verdict, 'EQUAL', out)
 
+    # -- image watch -------------------------------------------------------
+
+    IMG_ADDR = 0x3000          # inside the mapped image, past the headers
+
+    def image_writer(self, side, byte, off):
+        """A minimal 'function' storing one byte into the image and
+        returning: the smallest body that drives an image-watch set."""
+        import struct
+        import machine
+        entry = machine.STUB_PAGE + 0x400
+        m = machine.Machine(side, self.pe(), entry, 'thiscall',
+                            machine.BLK_LO, 0x10, [])
+        addr = machine.IMAGE_BASE + self.IMG_ADDR
+        m.uc.mem_write(addr, b'\x00' * 16)          # deterministic baseline
+        code = (b'\xc6\x05' + struct.pack('<I', addr + off) + bytes([byte])
+                + b'\xc3')                          # mov byte [addr+off], imm8; ret
+        m.uc.mem_write(entry, code)
+        return m
+
+    def watch(self):
+        import machine
+        return [{'name': 'wx', 'orig': machine.IMAGE_BASE + self.IMG_ADDR,
+                 'ours': machine.IMAGE_BASE + self.IMG_ADDR, 'size': 16,
+                 'mask': [8]}]
+
+    def test_image_watch_masked_divergence_is_kept(self):
+        """A byte offset named in the watch's mask is a kept divergence:
+        the note carries the offsets and both values, the verdict stays
+        EQUAL(state) (the write ledgers differ but state_diff replays
+        this/arg/heap only -- image globals are outside it), and an
+        unmasked offset differing is still a hard DIFF (c43a910: the exe
+        writes LOBYTE(return address) into the packet tail where ours
+        writes the intended id; the mask reaches exactly those bytes)."""
+        import io
+        import machine
+        from contextlib import redirect_stdout
+
+        def build(side, _inp, _pe):
+            return self.image_writer(side, 0x5A if side == 'ours' else 0x00,
+                                     off=8)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            verdict = machine.run_case('imgmask', build, None, self.pe(),
+                                       self.pe(), returns='void',
+                                       image_watch=self.watch())
+        self.assertEqual(verdict, 'EQUAL(state)', buf.getvalue())
+        self.assertIn('kept-divergence mask: offsets [8]', buf.getvalue())
+        self.assertIn('orig=[0] ours=[90]', buf.getvalue())
+
+        def build_outside(side, _inp, _pe):
+            return self.image_writer(side, 0x5A if side == 'ours' else 0x00,
+                                     off=3)
+        buf2 = io.StringIO()
+        with redirect_stdout(buf2):
+            verdict2 = machine.run_case('imgmask', build_outside, None,
+                                        self.pe(), self.pe(), returns='void',
+                                        image_watch=self.watch())
+        self.assertEqual(verdict2, 'DIFF', buf2.getvalue())
+        self.assertIn('image wx:', buf2.getvalue())
+
 
 class SweepTests(unittest.TestCase):
     """tools/emu/sweep.py: evidence-row discovery and verdict parsing.

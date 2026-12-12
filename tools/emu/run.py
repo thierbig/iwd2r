@@ -251,7 +251,8 @@ def main(argv=None):
                 else:
                     vu = resolve(spec_u, machine, truth, publics, pe_u)
                 img_watch.append({'name': w.get('name', '?'), 'orig': vo,
-                                  'ours': vu, 'size': w['size']})
+                                  'ours': vu, 'size': w['size'],
+                                  'mask': w.get('mask')})
             if case.get('returns') not in ('void', 'u8', 'u16', 'u32', 'ptr'):
                 raise CaseError('CASE["returns"] missing or invalid: declare '
                                 "'void'|'u8'|'u16'|'u32'|'ptr' (fix 1)")

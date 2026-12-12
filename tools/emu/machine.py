@@ -875,12 +875,21 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
         for w in image_watch:
             vo = bytes(mo.uc.mem_read(w['orig'], w['size']))
             vu = bytes(mu.uc.mem_read(w['ours'], w['size']))
-            if vo == vu:
-                img_bad.append(f'image {w["name"]}: {vo.hex()} == {vu.hex()}')
-            else:
+            mask = w.get('mask') or ()
+            diff = [i for i in range(w['size']) if vo[i] != vu[i]]
+            bad = [i for i in diff if i not in mask]
+            if bad:
                 img_bad.append(f'image {w["name"]}: orig={vo.hex()} '
                                f'ours={vu.hex()}')
                 verdict = 'DIFF'
+            else:
+                note = ''
+                if diff:
+                    note = (f' (kept-divergence mask: offsets {diff}'
+                            f' orig={[vo[i] for i in diff]}'
+                            f' ours={[vu[i] for i in diff]})')
+                img_bad.append(f'image {w["name"]}: {vo.hex()} == '
+                               f'{vu.hex()}{note}')
 
     print(f'  verdict: {verdict}   writes orig={len(mo.writes)} ours={len(mu.writes)} '
           f'(kept {len(wo)}/{len(wu)}{" strict" if strict else ""})   '
