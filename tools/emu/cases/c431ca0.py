@@ -66,8 +66,8 @@ at ptr-8, chars at ptr) through its out-param -- the c511640/c4369e0 idiom
 -- driving the length read and the copy from the case.
 
 Image watch 'wxbuf' (27 bytes = max payload 19 + 8 resref chars): exe
-0x8D8FE4 vs ours ?STATICBUFFER@@3PAEA (map-level public; asserted to sit at
-ours' compiled immediate 0xEDC3D8).  Both windows zero-planted in build()
+0x8D8FE4 vs ours ?STATICBUFFER@@3PAEA (map-level public; map-resolved, relink-stable --
+never a literal).  Both windows zero-planted in build()
 (ours' STATICBUFFER carries unrelated linker bytes at rest; sets shorter
 than 27 compare unwritten tail bytes).
 
@@ -178,7 +178,6 @@ def build(side, inp, pe, addrs, ctx):
     else:
         assert m.uc.mem_read(addrs['sga_ours'], 4) == \
             struct.pack('<I', 0x200)
-        assert addrs['staticbuf_ours'] == 0xEDC3D8   # ours' compiled immediates
 
     # -- ours-side layout (live PDB): CNetwork embed + CItem reads ---------
     wear_off, flags_off = 0x1A, 0x1C       # exe-listing-verified ours values

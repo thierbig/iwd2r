@@ -103,8 +103,8 @@ The wX/wY arg dwords are planted with garbage upper halves
 payload, and the watched payload bytes prove it.
 
 Image watch 'wxbuf' = the STATIC message buffer window, 32 bytes (max
-watched payload 27): exe 0x8D8FE4 vs ours ?STATICBUFFER@@3PAEA (asserted
-== ours' compiled immediate 0xEDC3D8), zero-planted in build().  'long'
+watched payload 27): exe 0x8D8FE4 vs ours ?STATICBUFFER@@3PAEA (map-resolved,
+relink-stable), zero-planted in build().  'long'
 writes to the heap blob instead, so its static window stays zero on both
 sides and its parity rides on the recorded new/SSM/delete stream (pinned
 dwSize 0x4215, compared size/ptr args).
@@ -221,7 +221,6 @@ def build(side, inp, pe, addrs, ctx):
             struct.pack('<I', 0x100)    # ours: same flag dword, ORed equal
         assert m.uc.mem_read(addrs['sga_ours'], 4) == \
             struct.pack('<I', 0x200)
-        assert addrs['staticbuf_ours'] == 0xEDC3D8   # ours' compiled immediate
         # ours reads the guards through real leaf accessors off cNetwork
         import layout
         pdb = Path(pe.path).with_suffix('.pdb')

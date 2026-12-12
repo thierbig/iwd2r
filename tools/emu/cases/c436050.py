@@ -54,8 +54,8 @@ planted so the WIRE bytes are identical):
     cosmetic.
   - The ctor's literal argument: exe 0x8C5CF8 vs ours 0xC434CB per-side
     RVAs of "" -- masked (the exe-side literal asserted NUL live).
-  - SSM buffer pointer: per-side static-buffer RVAs (0x8D8FE4 vs
-    0xEDC3D8) -- masked; the payload BYTES compare through the watch.
+  - SSM buffer pointer: per-side static-buffer RVAs (exe 0x8D8FE4 vs ours'
+    map-resolved STATICBUFFER) -- masked; the payload BYTES compare through the watch.
   - Copy granularity: exe rep movsd/movsb vs ours one memcpy block -- the
     copied BYTES are what the watch compares (c43dd20 precedent).
 
@@ -82,8 +82,8 @@ Never reached (no stubs): both sides' operator new heap arm, the exe's
   null-check bail and post-send delete (all on the >0x4000 arm, above).
 
 Image watch 'wxbuf' (0x110 bytes = max driven payload 256+1... 0x100):
-exe 0x8D8FE4 vs ours ?STATICBUFFER@@3PAEA (asserted to sit at ours'
-compiled immediate 0xEDC3D8).  Both windows zero-planted in build()
+exe 0x8D8FE4 vs ours ?STATICBUFFER@@3PAEA (map-resolved, relink-stable,
+never a literal).  Both windows zero-planted in build()
 (ours' STATICBUFFER carries unrelated linker bytes at rest).
 
 Image constants (asserted live, never planted): exe SSM type byte
@@ -217,7 +217,6 @@ def build(side, inp, pe, addrs, ctx):
             struct.pack('<I', 0x100)
         assert m.uc.mem_read(addrs['sga_ours'], 4) == \
             struct.pack('<I', 0x200)
-        assert addrs['staticbuf_ours'] == 0xEDC3D8  # ours' compiled immediate
 
     # -- plants ------------------------------------------------------------
     m.set_arg('name', 0, struct.pack('<I', strb_data))  # by-value CString
@@ -291,7 +290,7 @@ def build(side, inp, pe, addrs, ctx):
          # receiver chitin+0x952, flags 0x300, type 109, subtype 82 and
          # dwSize compared; &s masked (exe lea'd frame temp vs ours' push
          # of the ctor ret, above); buf ptr masked (per-side static
-         # RVAs 0x8D8FE4 vs 0xEDC3D8 -- the PAYLOAD bytes compare
+         # RVAs 0x8D8FE4 vs ours' live STATICBUFFER RVA -- the PAYLOAD bytes compare
          # through the watch)
          default={'ret': 1})
     return m

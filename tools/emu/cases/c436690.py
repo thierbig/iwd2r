@@ -83,7 +83,7 @@ at chitin+0x1088+4*hp is NOT planted: it is only ever pushed as the
 inline_ok operator= argument, never read.
 
 Image watch 'wxbuf' (16 bytes = max payload 9): exe 0x8D8FE4 vs ours
-?STATICBUFFER@@3PAEA (asserted == ours' compiled immediate 0xEDC3D8), both
+?STATICBUFFER@@3PAEA (map-resolved, relink-stable), both
 windows zero-planted in build().
 
 Masks: CopyToString receiver (exe ARG1 slot vs ours ebp+0x8 -- same wire
@@ -183,7 +183,6 @@ def build(side, inp, pe, addrs, ctx):
     else:
         assert m.uc.mem_read(addrs['sga_ours'], 4) == \
             struct.pack('<I', 0x200)
-        assert addrs['staticbuf_ours'] == 0xEDC3D8   # ours' compiled immediates
         # ours reads the guards through real leaf accessors off cNetwork
         import layout
         pdb = Path(pe.path).with_suffix('.pdb')

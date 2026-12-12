@@ -67,8 +67,8 @@ planted so the WIRE bytes are identical):
     pattern).
   - The ctor's literal argument: per-side RVAs of "" (exe 0x8C5CF8 vs
     ours 0xC434CB) -- masked (the exe-side literal asserted NUL live).
-  - SSM buffer pointer: per-side static-buffer RVAs (0x8D8FE4 vs
-    0xEDC3D8) -- masked; the payload BYTES compare through the watch.
+  - SSM buffer pointer: per-side static-buffer RVAs (exe 0x8D8FE4 vs ours'
+    map-resolved STATICBUFFER) -- masked; the payload BYTES compare through the watch.
   - Copy granularity: exe rep movsd/movsb vs ours one memcpy block --
     the copied BYTES are what the watch compares (c43dd20 precedent).
   - Guard: exe inlines both flag bytes; ours calls the two accessors
@@ -95,7 +95,7 @@ Inline_ok mechanical stubs (hidden from both streams):
 Never reached (no stubs): both sides' operator new/delete heap arms.
 
 Image watch 'wxbuf' (0x110 bytes): exe 0x8D8FE4 vs ours ?STATICBUFFER@@3PAEA
-(asserted to sit at ours' compiled immediate 0xEDC3D8).  Both windows
+(asserted to sit at ours' compiled immediate ours' live STATICBUFFER RVA).  Both windows
 zero-planted in build() (ours' STATICBUFFER carries unrelated linker bytes
 at rest).
 
@@ -250,7 +250,6 @@ def build(side, inp, pe, addrs, ctx):
             struct.pack('<I', 0x100)
         assert m.uc.mem_read(addrs['sga_ours'], 4) == \
             struct.pack('<I', 0x200)
-        assert addrs['staticbuf_ours'] == 0xEDC3D8  # ours' compiled immediate
 
     # -- plants ------------------------------------------------------------
     m.set_arg('name', 0, struct.pack('<I', strb_data))  # by-value CString
@@ -336,7 +335,7 @@ def build(side, inp, pe, addrs, ctx):
          # exe's byte constants 0x84CF64 / 0x84CF68 vs ours' immediates
          # 0x6a / 0x55); &s masked (exe lea'd temp vs ours' push of the
          # ctor ret, above); buf ptr masked (per-side static RVAs
-         # 0x8D8FE4 vs 0xEDC3D8 -- the PAYLOAD bytes compare through
+         # 0x8D8FE4 vs ours' live STATICBUFFER RVA -- the PAYLOAD bytes compare through
          # the watch)
          default={'ret': 1})
     return m

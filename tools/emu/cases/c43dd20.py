@@ -92,8 +92,8 @@ size+8 > 0x4000), ours' scalar-size delete 0xB96033 (heap arm only), the
 post-send buffer free (same heap arm).
 
 Image watch 'wxbuf' (0x60 bytes = max driven payload 0x58): exe 0x8D8FE4
-vs ours ?STATICBUFFER@@3PAEA (map-level public; asserted to sit at ours'
-compiled immediate 0xEDC3D8).  Both windows zero-planted in build()
+vs ours ?STATICBUFFER@@3PAEA (map-level public; map-resolved, relink-stable,
+never a literal).  Both windows zero-planted in build()
 (ours' STATICBUFFER carries unrelated linker bytes at rest; sets shorter
 than the window compare unwritten tail bytes).  The marshal source blob is
 planted with the same deterministic pattern on both sides so the copied
@@ -256,7 +256,6 @@ def build(side, inp, pe, addrs, ctx):
     else:
         assert m.uc.mem_read(addrs['sga_ours'], 4) == \
             struct.pack('<I', 0x200)
-        assert addrs['staticbuf_ours'] == 0xEDC3D8  # ours' compiled immediate
         # exe-vs-ours offsets verified live (never literal on ours' side)
         import layout
         pdb = Path(pe.path).with_suffix('.pdb')
