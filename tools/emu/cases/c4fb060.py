@@ -93,7 +93,7 @@ CASE = {
               'setresref_ours': ('map',
                                  '?SetResRef@CItem@@QAEXABVCResRef@@H@Z'),
               'itemdtor_orig': 0x4E8180,
-              'itemdtor_ours': ('map', '??1CItem@@QAE@XZ'),
+              'itemdtor_ours': ('map', '??1CItem@@UAE@XZ'),
               # our rebuild may import memcpy for the wire reads; vanilla
               # inlines movs loops.
               'memcpyiat_ours': ('import', 'memcpy'),

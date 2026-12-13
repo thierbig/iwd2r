@@ -223,14 +223,14 @@ def build(side, inp, pe, addrs, ctx):
         assert off['m_id'] == 0x5C
     else:
         # live pdb offsets (field_map bridges the real drift)
-        assert off['m_sourceId'] == 0x7C
-        assert off['m_targetId'] == 0x80
-        assert off['m_pArea'] == 0x108
-        assert off['m_sound'] == 0x10C
-        assert off['m_fireSoundRef'] == 0x170
-        assert off['m_loopFireSound'] == 0x178
+        assert off['m_sourceId'] == 0x78
+        assert off['m_targetId'] == 0x7C
+        assert off['m_pArea'] == 0x104
+        assert off['m_sound'] == 0x108
+        assert off['m_fireSoundRef'] == 0x16C
+        assert off['m_loopFireSound'] == 0x174
         assert off['m_pos'] == 8
-        assert off['m_id'] == 0x64
+        assert off['m_id'] == 0x60
 
     # fake vtable: slot 0 deleting dtor, slot +0x78 DeliverEffects,
     # rest a loud sentinel.  ours' anchors are its real mapped callees.

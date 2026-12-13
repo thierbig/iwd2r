@@ -155,7 +155,7 @@ CASE = {
     'field_mapped': True,
     'vptr_norm': True,
     # string lane: exe VC6 CString m_sVisualEffect (nil pool ptr at
-    # +0x17E) vs ours compat CString at +0x1A0.  The member is a 4-byte
+    # +0x17E) vs ours compat CString at +0x19C.  The member is a 4-byte
     # MFC CString on BOTH sides (compat/mfc_string.h one-store shape), so
     # the DEFAULT reaches (exe orig-4..orig+12, ours +0..+24) would
     # swallow neighbour stores the lane never ran -- exe's field_182
@@ -163,9 +163,9 @@ CASE = {
     # orig's field-mapped 0x192->0x1B4 stayed kept => phantom state diff
     # at 0x1b4/0x1b5/0x1b7, since final_state is built from the FILTERED
     # write lists).  Explicit narrow spans, c577e40/c57e030 precedent:
-    'strings': [{'orig': 0x17E, 'ours': 0x1A0,
+    'strings': [{'orig': 0x17E, 'ours': 0x19C,
                  'orig_span': (0x17E, 0x182),
-                 'ours_span': (0x1A0, 0x1A4)}],
+                 'ours_span': (0x19C, 0x1A0)}],
     'extra': {
         'base_orig': 0x4C7B30,      # frozen: CGameObject::CGameObject
         'base_ours': ('map', '??0CGameObject@@QAE@XZ'),

@@ -172,10 +172,10 @@ def build(side, inp, pe, addrs, ctx):
     else:
         # live pdb offsets; field_map bridges m_id (real drift), the
         # read-only trio is planted per side below
-        assert off['m_id'] == 0x64
+        assert off['m_id'] == 0x60
         assert off['m_pos'] == 0x8
         assert off['m_posZ'] == 0x10
-        assert off['m_animation'] == 0x1B4
+        assert off['m_animation'] == 0x1B0
 
     # chitin -> CInfGame -> array + per-side timestop dwords
     game_pad, _arrobj = g2.plant_g2(m, side, addrs, game, chitin, inp,

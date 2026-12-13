@@ -255,7 +255,7 @@ def build(side, inp, pe, addrs, ctx):
         # 0x69d810 listing (and exe's) -- verify the PDB agrees
         assert hp_rel == 0x10E0 and names_rel == 0x1088 and lid_rel == 0x104C
         assert destroy_rel == 0x1B95, hex(destroy_rel)
-        assert rid_rel == 0x6C and oid_rel == 0x70
+        assert rid_rel == 0x68 and oid_rel == 0x6C
     else:
         rid_rel, oid_rel = EXE_SPRITE_RID, EXE_SPRITE_OID
         destroy_rel = EXE_DESTROY
@@ -294,9 +294,10 @@ def build(side, inp, pe, addrs, ctx):
 
     # object fields planted at BOTH sides' offsets (reads not compared,
     # waiver 4)
-    m.uc.mem_write(spr + EXE_SPRITE_RID, pack('<I', inp['rid']))
+    # one side's offsets only: since the #246 packing moved ours' pair to
+    # 0x68/0x6C, the exe's 0x62/0x66 dword plants overlap them and the
+    # later write would zero the earlier one (each side reads its own only)
     m.uc.mem_write(spr + rid_rel, pack('<I', inp['rid']))
-    m.uc.mem_write(spr + EXE_SPRITE_OID, pack('<I', inp['oid']))
     m.uc.mem_write(spr + oid_rel, pack('<I', inp['oid']))
 
     # vtable: slot 1 = GetObjectType (waiver 6)

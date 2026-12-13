@@ -207,10 +207,10 @@ def build(side, inp, pe, addrs, ctx):
         assert layout.our_offsets(pdb, 'CChitin')['cNetwork'][0] == 0x952
         assert layout.our_offsets(pdb, 'CBaldurChitin')['m_pObjectGame'][0] == 0x1C54
         gs = layout.our_offsets(pdb, 'CGameSprite')
-        assert gs['m_id'][0] == 0x64
-        assert gs['m_baseStats'][0] == 0x5FC
+        assert gs['m_id'][0] == 0x60
+        assert gs['m_baseStats'][0] == 0x5B0
         assert layout.nested_offset(pdb, 'CGameSprite',
-                                    ('m_baseStats', 'm_biography')) == 0x79C
+                                    ('m_baseStats', 'm_biography')) == 0x750
         bm = layout.our_offsets(pdb, 'CBaldurMessage')
         assert bm['m_bInOnObjectAdd'][0] == 0   # shares the exe's flag byte
         tbl = layout.load_pdb_types(pdb)
@@ -234,7 +234,10 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(msg + bio + 4, b'BIO!')
 
     # sprite identity fields at each side's own offsets, same values
-    sid_off, bio_off = ((0x5C, 0x744) if side == 'orig' else (0x64, 0x79C))
+    sid_off, bio_off = ((0x5C, 0x744) if side == 'orig' else
+                        (gs['m_id'][0],
+                         layout.nested_offset(pdb, 'CGameSprite',
+                                              ('m_baseStats', 'm_biography'))))
     m.uc.mem_write(SPRITE_PAGE + sid_off, pack('<I', inp['m_id']))
     m.uc.mem_write(SPRITE_PAGE + bio_off, pack('<I', inp['strref']))
 

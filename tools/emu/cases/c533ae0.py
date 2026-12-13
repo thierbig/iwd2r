@@ -226,14 +226,14 @@ def _geo(side, pe):
                 'garea': EXE_GUARD_AREA, 'gpvl': EXE_GUARD_PVL}
     pdb = Path(pe.path).with_suffix('.pdb')
     tr = layout.our_offsets(pdb, 'CProjectileSprayCell')
-    assert tr['m_id'][0] == 0x64
+    assert tr['m_id'][0] == 0x60
     assert tr['m_pos'][0] == 8
     assert tr['m_pos'][0] + 4 == 0xC
-    assert tr['m_pArea'][0] == 0x108
-    assert tr['m_sound'][0] == 0x10C
+    assert tr['m_pArea'][0] == 0x104
+    assert tr['m_sound'][0] == 0x108
     assert tr['m_pArea'][0] + 4 == tr['m_sound'][0]
-    assert tr['m_fireSoundRef'][0] == 0x170
-    assert tr['m_loopFireSound'][0] == 0x178
+    assert tr['m_fireSoundRef'][0] == 0x16C
+    assert tr['m_loopFireSound'][0] == 0x174
     assert tr['m_fireSoundRef'][0] + 8 == tr['m_loopFireSound'][0]
     bl = layout.nested_offset(pdb, 'CProjectileSprayCell',
                               ('m_sound', 'bLoading'))
@@ -241,9 +241,9 @@ def _geo(side, pe):
                               ('m_sound', 'pRes'))
     cr = layout.nested_offset(pdb, 'CProjectileSprayCell',
                               ('m_sound', 'cResRef'))
-    assert bl == tr['m_sound'][0] + 4 == 0x110
-    assert pr == tr['m_sound'][0] + 8 == 0x114
-    assert cr == tr['m_sound'][0] + 0xC == 0x118
+    assert bl == tr['m_sound'][0] + 4 == 0x10C
+    assert pr == tr['m_sound'][0] + 8 == 0x110
+    assert cr == tr['m_sound'][0] + 0xC == 0x114
     # BASE CGameObject guard members (ours' real offsets via the PDB;
     # querying CGameObject avoids the derived shadow m_pArea)
     tr2 = layout.our_offsets(pdb, 'CGameObject')

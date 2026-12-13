@@ -52,8 +52,10 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(off['m_bSkipSource'], bytes([inp['skip']]))
 
     owner = blk_alloc(0x80)
-    m.uc.mem_write(owner + 0x72, struct.pack('<I', inp['owner_id']))
-    m.uc.mem_write(owner + 0x7C, struct.pack('<I', inp['owner_id']))
+    # owner source id: exe +0x72, ours +0x78 after the #246 CProjectile
+    # packing (the old +0x7C is m_targetId now); plant this side's only
+    own_off = 0x72 if side == 'orig' else 0x78
+    m.uc.mem_write(owner + own_off, struct.pack('<I', inp['owner_id']))
     m.set_this(4, struct.pack('<I', owner))         # m_pOwner, both sides
 
     head = 4 if side == 'orig' else 0               # anchor _Next offset

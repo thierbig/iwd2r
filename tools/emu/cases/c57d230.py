@@ -217,13 +217,13 @@ def build(side, inp, pe, addrs, ctx):
         assert off['m_targetPos'] == 0xC8
     else:
         # live pdb offsets; field_map bridges all seven (real drift)
-        assert off['m_id'] == 0x64
-        assert off['m_sourceId'] == 0x7C
-        assert off['m_targetId'] == 0x80
-        assert off['m_pArea'] == 0x108
-        assert off['m_posExactX'] == 0xB8
-        assert off['m_posExactY'] == 0xBC
-        assert off['m_targetPos'] == 0xE4
+        assert off['m_id'] == 0x60
+        assert off['m_sourceId'] == 0x78
+        assert off['m_targetId'] == 0x7C
+        assert off['m_pArea'] == 0x104
+        assert off['m_posExactX'] == 0xB4
+        assert off['m_posExactY'] == 0xB8
+        assert off['m_targetPos'] == 0xE0
     m.set_this(0, struct.pack('<I', vtbl))
     m.set_this(off['m_sourceId'], struct.pack('<I', inp['source']))
     m.set_this(off['m_targetId'], struct.pack('<I', inp['target']))

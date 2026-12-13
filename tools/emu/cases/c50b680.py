@@ -83,12 +83,12 @@ from pathlib import Path
 # work.
 CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
 GAME_ARRAY_ORIG = 0x372C    # embedded CGameObjectArray (exe constant)
-POBJ_PLAYER = {'orig': 0x62, 'ours': 0x6C}
-POBJ_OBJECT = {'orig': 0x66, 'ours': 0x70}
+POBJ_PLAYER = {'orig': 0x62, 'ours': 0x68}
+POBJ_OBJECT = {'orig': 0x66, 'ours': 0x6C}
 # CItem-interior offsets, item-relative (m_items[] holds CItem* directly)
-ITEM_CRESREF = {'orig': 0x0C, 'ours': 0x08}
-ITEM_WEAR = {'orig': 0x1E, 'ours': 0x1A}
-ITEM_FLAGS = {'orig': 0x20, 'ours': 0x1C}
+ITEM_CRESREF = {'orig': 0x0C, 'ours': 0x0C}
+ITEM_WEAR = {'orig': 0x1E, 'ours': 0x1E}
+ITEM_FLAGS = {'orig': 0x20, 'ours': 0x20}
 THIS_SIZE = 0x140                                # see docstring
 EQ_ITEMS = 0x0C                                  # m_equipment.m_items, both sides
 EQ_SELWEAP = 0xD8                                # m_selectedWeapon, both sides

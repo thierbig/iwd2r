@@ -16,8 +16,9 @@ node's address, the size counter coincides at block+8 on both sides, and
 the sentinel node lives OFF that slot (at lst+0x20) so unlink writes
 land at identical heap offsets on both sides.
 
-m_sourceId (exe offset +0x72) is preseeded at +0x72 AND +0x7C on both
-sides: objdump of our build shows it reads `mov 0x7c(%ebx),%esi` -- our
+m_sourceId (exe offset +0x72) is preseeded at the reading side's own
+offset (+0x78 for ours: objdump of our build shows `mov 0x78(%ebx),%esi`
+-- our
 compiled CProjectile puts the field +0xA above the exe's (known packing
 drift behind the CAIObjectType member); the value is what the compare
 sees, and the case can still reach EQUAL.
@@ -60,10 +61,10 @@ def build(side, inp, pe, addrs, ctx):
     lref = lst if side == 'orig' else lst + 4   # VC6 head at +4, ours at +0
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x700,
                 [('targets', lref, 0, 'ref')])
-    # m_sourceId: exe reads +0x72, ours reads +0x7C (packing drift) --
-    # preseed BOTH offsets so the compare sees the same value.
-    m.uc.mem_write(this + 0x72, struct.pack('<I', inp['source']))
-    m.uc.mem_write(this + 0x7C, struct.pack('<I', inp['source']))
+    # m_sourceId: exe reads +0x72, ours +0x78 (#246 packing); one plant
+    # per side -- the two dwords are close enough to overlap neighbours
+    src_off = 0x72 if side == 'orig' else 0x78
+    m.uc.mem_write(this + src_off, struct.pack('<I', inp['source']))
     # Fake vtable: [this+0] -> table at this+0x600; slot +0x98 -> stub
     m.set_this(0, struct.pack('<I', this + 0x600))
     m.set_this(0x600 + 0x98, struct.pack('<I', addrs['sec_' + side]))

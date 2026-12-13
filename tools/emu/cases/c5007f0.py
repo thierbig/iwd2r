@@ -165,9 +165,9 @@ def build(side, inp, pe, addrs, ctx):
         assert mf['field_1E'] == (32, 1)
         assert mf['field_20'] == (36, 4)
         assert go['m_pArea'] == (20, 4)
-        assert go['m_id'] == (100, 4)
-        assert go['m_remotePlayerID'] == (108, 4)
-        assert pr['m_projectileType'] == (120, 2)
+        assert go['m_id'] == (96, 4)
+        assert go['m_remotePlayerID'] == (104, 4)
+        assert pr['m_projectileType'] == (116, 2)
         ofs = dict(target=mf['m_targetId'][0],
                    ptype=mf['m_projectileType'][0],
                    tid2=mf['m_projectileTargetId'][0],

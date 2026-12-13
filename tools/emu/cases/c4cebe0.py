@@ -184,13 +184,13 @@ def build(side, inp, pe, addrs, ctx):
         assert off['m_nPolygon'] == 0x5E2
     else:
         # live pdb offsets; field_map bridges all seven (real drift)
-        assert off['m_dwFlags'] == 0x630
-        assert off['m_triggerType'] == 0x5F0
-        assert off['m_trapActivated'] == 0x66C
-        assert off['m_trapDetected'] == 0x66E
-        assert off['m_rBounding'] == 0x5F4
-        assert off['m_pPolygon'] == 0x638
-        assert off['m_nPolygon'] == 0x63C
+        assert off['m_dwFlags'] == 0x5E4
+        assert off['m_triggerType'] == 0x5A4
+        assert off['m_trapActivated'] == 0x620
+        assert off['m_trapDetected'] == 0x622
+        assert off['m_rBounding'] == 0x5A8
+        assert off['m_pPolygon'] == 0x5EC
+        assert off['m_nPolygon'] == 0x5F0
 
     # chitin -> CInfGame -> array + per-side timestop dwords (array and
     # timestop unused by IsOver, planted by the seam anyway)

@@ -206,10 +206,10 @@ def build(side, inp, pe, addrs, ctx):
     if side == 'ours':
         import layout
         gs = layout.our_offsets(pdb, 'CGameSprite')
-        assert gs['m_id'][0] == 0x64
-        assert gs['m_baseStats'][0] == 0x5FC
+        assert gs['m_id'][0] == 0x60
+        assert gs['m_baseStats'][0] == 0x5B0
         assert layout.nested_offset(pdb, 'CGameSprite',
-                                    ('m_baseStats', 'm_biography')) == 0x79C
+                                    ('m_baseStats', 'm_biography')) == 0x750
         assert layout.our_offsets(pdb, 'CChitin')['cNetwork'][0] == 0x952
         net = layout.our_offsets(pdb, 'CNetwork')
         assert net['m_bConnectionEstablished'][0] == 0x6E0

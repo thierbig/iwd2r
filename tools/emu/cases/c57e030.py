@@ -27,8 +27,8 @@ trivial dtor, so neither side's temp needs cleanup and the differing
 ABI shapes leave no state.
 
 Derived body mirrors at the post-MFC layout (exe -> ours): m_animation
-+0x192 -> +0x1b4, m_speed +0x70 -> +0x7a, m_fireSoundRef +0x152 ->
-+0x170, m_palette +0x19a -> +0x1bc, m_bitmap +0x1e2 -> +0x208,
++0x192 -> +0x1b0, m_speed +0x70 -> +0x76, m_fireSoundRef +0x152 ->
++0x16c, m_palette +0x19a -> +0x1b8, m_bitmap +0x1e2 -> +0x204,
 m_callBackProjectile +0x7a -> +0x84, field_E6 +0xe6 -> +0x104,
 +0x1be/1c2/1c6/1ca/1ce/1d2/1d4 -> +0x1e0/1e4/1e8/1ec/1f0/1f4/1f8:
 SequenceSet(0) through m_animation, m_speed <<= 1, the constant store
@@ -138,9 +138,9 @@ import struct
 EXE_OFF = {'m_animation': 0x192, 'm_speed': 0x70, 'm_fireSoundRef': 0x152,
            'm_callBackProjectile': 0x7A, 'field_E6': 0xE6,
            'gchitin': 0x8CF6DC, 'game_in_chitin': 0x1C54}
-OURS_OFF = {'m_animation': 0x1B4, 'm_speed': 0x7A, 'm_fireSoundRef': 0x170,
-            'm_callBackProjectile': 0x84, 'field_E6': 0x104,
-            'gchitin': 0xEC9154, 'game_in_chitin': 0x1C54}
+OURS_OFF = {'m_animation': 0x1B0, 'm_speed': 0x76, 'm_fireSoundRef': 0x16C,
+            'm_callBackProjectile': 0x80, 'field_E6': 0x100,
+            'gchitin': 0xEC51C4, 'game_in_chitin': 0x1C54}
 
 CASE = {
     'name': 'CProjectile8510A4::CProjectile8510A4',
@@ -170,8 +170,8 @@ CASE = {
     # region then compares honestly: the +0x182/+0x1A4 INVALID_INDEX pool
     # stores (both verified FFFFFFFF) and m_animation (+0x192 -> +0x1b4 via
     # field_map) stay in the write lists and must agree.
-    'strings': [{'orig': 0x17E, 'ours': 0x1A0,
-                 'orig_span': (0x17E, 0x182), 'ours_span': (0x1A0, 0x1A4)}],
+    'strings': [{'orig': 0x17E, 'ours': 0x19C,
+                 'orig_span': (0x17E, 0x182), 'ours_span': (0x19C, 0x1A0)}],
     'extra': {'base_orig': 0x4C7B30,
               'base_ours': ('map', '??0CGameObject@@QAE@XZ'),
               'ua_orig': 0x780C00,
