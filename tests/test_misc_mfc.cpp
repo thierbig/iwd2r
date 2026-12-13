@@ -1,10 +1,62 @@
 #define NOMINMAX
 #include <catch2/catch_test_macros.hpp>
 
+#include "CBaldurEngine.h"
+#include "CRes.h"
 #include "compat/mfc.h"
 
 #include <ctime>
+#include <cstring>
 #include <string>
+
+namespace {
+
+// The raw vtable index of a virtual function under the Itanium ABI: the
+// first word of a virtual member-function pointer is the byte offset of its
+// entry from the vtable's address point. The exe (MSVC) counts every
+// CObject-based class one slot lower: MFC's CObject has a single destructor
+// entry (CScreenMap's vftable 0x85638C: +0x00 the GetRuntimeClass thunk,
+// +0x04 the scalar deleting dtor, +0x08 the empty Serialize, the derived
+// class's first own virtual at +0x0C), while an Itanium vtable carries the
+// D1/D0 destructor pair. So everywhere below, exe offset / 4 == index - 1.
+template <class Mfp>
+long RawIndex(Mfp fn)
+{
+    static_assert(sizeof(Mfp) == 2 * sizeof(void*),
+        "unexpected pointer-to-member-function representation");
+    long rep[2];
+    std::memcpy(rep, &fn, sizeof(fn));
+    return rep[0] / static_cast<long>(sizeof(void*));
+}
+
+} // namespace
+
+TEST_CASE("misc mfc: CObject carries the exe's three-slot vtable prefix", "[misc][vtable]")
+{
+#if defined(_MSC_VER)
+    SKIP("[iwd2r-skip] the MSVC pointer-to-member representation carries no vtable offset");
+#else
+    // The prefix: GetRuntimeClass, the dtor pair, Serialize.
+    CHECK(RawIndex(&CObject::GetRuntimeClass) == 0);
+    CHECK(RawIndex(&CObject::Serialize) == 3);
+    // The first own virtuals land right behind it: CWarp's
+    // InvalidateCursorRect at exe +0x0C, and CRes::OnResourceFreed at exe
+    // +0x0C (CRes.h's annotations), each +1 here for the D1/D0 pair.
+    CHECK(RawIndex(&CWarp::InvalidateCursorRect) == 4);
+    CHECK(RawIndex(&CRes::OnResourceFreed) == 4);
+    // The whole CWarp block keeps its exe order and length: TimerUpdate is
+    // CWarp's 48th own virtual (exe +0xC8), and CBaldurEngine::GetManager
+    // follows it at exe +0xCC -- the slot the exe's GetManager call sites
+    // (0x47BCD1, 0x47BD25) call through, which used to find +0xC4 instead.
+    CHECK(RawIndex(&CWarp::TimerUpdate) == RawIndex(&CWarp::InvalidateCursorRect) + 47);
+    CHECK(RawIndex(&CBaldurEngine::GetManager) == RawIndex(&CWarp::TimerUpdate) + 1);
+    CHECK(RawIndex(&CBaldurEngine::GetSelectedCharacter) == RawIndex(&CBaldurEngine::GetManager) + 1);
+    // CScreenMap's overrides keep their exe slots too: EngineActivated at
+    // exe +0x14 and CancelEngine at exe +0x104.
+    CHECK(RawIndex(&CScreenMap::EngineActivated) == 6);
+    CHECK(RawIndex(&CScreenMap::CancelEngine) == 66);
+#endif
+}
 
 TEST_CASE("misc CTime current time is close to time()", "[misc]")
 {
