@@ -271,7 +271,7 @@ Every row's own reason and proposed scenario is in the tables below.
 | 0x70B2F0 | CGameSprite::Marshal | REPLAY | Scenario `scenarios/pending/save_load.txt` via `replay crossload` (tools/savediff.py compares the saves as data, game file and each area byte by byte): this row writes the party CRE block into the game file, so a wrong byte shows there; the Catch2 `tests/test_cre.cpp` round-trip only checks ours. |
 | 0x70BEE0 | CGameSprite::Marshal | SKIP | Party-creature Marshal; decided by WSO `dump-70BEE0` (b007, side ours) and pinned in-tree by `tests/test_gam.cpp` (GAM carries the "CRE V2.2" block). |
 | 0x70C600 | CGameSprite::Unmarshal | REPLAY | Scenario `scenarios/pending/load_game.txt` via `replay crossload` (each engine loads the other's save and the loaded states are compared at the checkpoints/dumps: xp, level, class levels, inventory, skills, facing); only the QSLOTS reset arm at the tail is amply covered by that loaded state. |
-| 0x70CF90 | CGameSprite::Unmarshal | SKIP | Decided by WSO `dump-70CF90` (b004, side ours); the version-upgrade arms are also driven by `tests/test_creature_upgrade.cpp` and `tests/test_cre.cpp`. One dependency risk is noted below. |
+| 0x70CF90 | CGameSprite::Unmarshal | SKIP | Decided by WSO `dump-70CF90` (b004, side ours); the version-upgrade arms are also driven by `tests/test_creature_upgrade.cpp` and `tests/test_cre.cpp`. The `CRuleTables::sub_546B60` dependency noted below is gone. |
 | 0x714F70 | CGameSprite_GetSpellQuickButtons | SKIP | Decided by WSO `dump-714F70` (b010, side ours — the per-class spell list with the "ability pointer set once" quirk). |
 | 0x7155C0 | CGameSprite_GetDomainQuickButtons | SKIP | Decided by WSO `dump-7155C0` (b010, side ours — the cleric domain list over `m_domainSpells`). |
 | 0x715BD0 | CGameSprite_GetInnateQuickButtons | SKIP | Decided by WSO `dump-715BD0` (b007, side ours — innate then shapeshift lists with the shared ability pointer). |
@@ -283,7 +283,7 @@ Every row's own reason and proposed scenario is in the tables below.
 | 0x719180 | CGameSprite::ReadySpell(CString) | NEEDS-STATE | Reached only from the keymap block of `CScreenWorld::OnKeyDown` (0x6894A5) with a keymap binding a spell resref (no default binding), the path demands a `CSpell` (resource manager), and the readying's effect — `m_currentUseButton.m_abilityId`/`m_targetType`, icon, cursor mode — is not in the replay dump. |
 | 0x71B9C0 | CGameSprite::AddSpecialAbility | NEEDS-STATE | Gated on `g_pChitin->cDimm.m_cKeyTable.FindKey(res, 1006, TRUE)` (CHITIN.KEY-loaded key table); the song/shapeshift/innate lists it mutates are not in the replay dump, so even a replay could not assert the add. |
 | 0x71BC60 | CGameSprite::RemoveSpecialAbility | CASEABLE | No key-table gate: the three game lists and the sprite's three spell lists are the hand-built fixtures `oracle/cases/spell_list.cpp`/`inf_game.cpp` already build; `CheckQuickLists(-1,FALSE,FALSE)` early-outs on an empty ally list; compare which list lost the id. |
-| 0x71C0C0 | CGameSprite::CheckStatsChange | REPLAY | Runs in the original in all 12 recorded scenarios (17–257 hits per map, `docs/wso/coverage.json`) and its writes are dumped (party hp/max_hp, game.members level/class_levels/xp); prerequisite: our sole caller range 0x72E759-0x72FB24 (ProcessEffectList) is still TODO, so ours never runs it yet. |
+| 0x71C0C0 | CGameSprite::CheckStatsChange | REPLAY | Runs in the original in all 12 recorded scenarios (17–257 hits per map, `docs/wso/coverage.json`) and its writes are dumped (party hp/max_hp, game.members level/class_levels/xp); the caller range 0x72E759-0x72FB24 is ported (#173 B2, `84a1912f`) and ours calls it at `src/CGameSprite.cpp:17440`, so the row is drivable now — its compare has not been run since. |
 | 0x71D310 | CGameSprite::FindItemPersonal | CASEABLE | The loop reads only `m_equipment.m_items[slot]` and the item's `cResRef` (+0xC) — no ITM load; zeroed original sprite + zeroed CItem blocks and zeroed CGameSprite storage with the same item pointers on ours. |
 | 0x71E240 | CGameSprite_Update_Feats | CASEABLE | Eleven resistance/save feat branches plus the Toughness delta are pure `m_baseStats` field math over two hand-seeded feat-word sets; the fourteen `AddSpecialAbility` arms are kept out of the case's inputs (they need the key table). |
 | 0x71F480 | CGameSprite::GetLightLevel | REPLAY | Needs a live area (height map via `CGameArea::GetHeightOffset`, area tint) and the video mode's global tint; a scenario that toggles the stealth modal (action → `CGameSprite::Hide` 0x757B40) runs it in-game, the hide outcome shows in later combat (hp) — the level itself is never dumped. |
@@ -367,7 +367,7 @@ Every row's own reason and proposed scenario is in the tables below.
 | 0x4C2990 | CPersistantEffect84C494::Copy | CASEABLE | A pure 0x38-byte copy (`operator new` + inlined copy ctors) with no sprite, area, game or virtuals on `this`; the class has no `CString`/`std::string`/`CList`, so our field layout matches the exe's 0x04..0x38 byte for byte (only the vptr differs). |
 | 0x4C2CB0 | CPersistantEffect84C4D4::ApplyEffect | REPLAY | The Shroud of Flame tick (opcode 278, SPWI511 level 5). New scenario: the imported-caster route with `RYSSC12C.CHR` (sorcerer 12 can cast level 5), Shroud of Flame memorized and rested, cast on a party member; the checkpoint asserts the party's `timed_effects` count/hp and `rng_state`. |
 | 0x4C3280 | CPersistantEffect84C484::ApplyEffect | REPLAY | The Mold Touch tick (opcode-484 disease effect on SPPR322, a level-3 druid spell). New scenario: the `chr_druid_cast` fixture route (`RYSDRD7C.CHR`, druid 7) with Mold Touch memorized and rested (the scenario notes the "cannot rest in AR1000" blocker, so the CHR must be exported after a rest) casts it at the goblin; the checkpoint asserts the enemy's `timed_effects`/hp (the tick adds a damage effect) and `rng_state` (the d6). |
-| 0x51E8B0 | CPersistantEffectListRegenerated::AIUpdate | REPLAY | The regenerated-persistant-effect list walk runs every tick while any such effect is live; no existing scenario creates one (the start-area content has no regeneration/Shroud of Flame/Mold Touch/Ghoul Touch), so a new scenario is needed: the imported-caster route above (Ghoul Touch 0x4C1C00, or Shroud of Flame 0x4C2CB0 / Mold Touch 0x4C3280) puts the effect on the list and the walk runs each AI update; the checkpoint's `timed_effects` counts and `rng_state` compare it. The emu case `tools/emu/cases/c51e8b0.py` exists but cannot be written as evidence (its one known divergence, below). |
+| 0x51E8B0 | CPersistantEffectListRegenerated::AIUpdate | REPLAY | Ours runs the walk (`UpdateRegeneratedPersistantEffects`, `src/CGameSprite.cpp:18672`, called from `HandlePersistantEffects` at `:18716`); the regenerated-persistant-effect list runs every tick while any such effect is live, and no existing scenario creates one (the start-area content has no regeneration/Shroud of Flame/Mold Touch/Ghoul Touch), so a new scenario is needed: the imported-caster route above (Ghoul Touch 0x4C1C00, or Shroud of Flame 0x4C2CB0 / Mold Touch 0x4C3280) puts the effect on the list and the walk runs each AI update; the checkpoint's `timed_effects` counts and `rng_state` compare it. The emu case `tools/emu/cases/c51e8b0.py` drives every branch but cannot be written as evidence (its one known divergence, below). |
 
 ## Boundary rows (name-filter edge of the 245)
 
@@ -398,9 +398,9 @@ One row is in the 242 by content but not by name, and three more are the maintai
   (`cmp BYTE PTR [ebp+0x0],2` at 0x7396B3 and 0x7393ED; 0x7388DE in Attack) where ours compares the full
   WORD (`src/CGameSprite.cpp:17547`, 0x...); a non-zero high byte changes the arm. The `ranged_fight` replay
   should settle it.
-- **0x71C0C0** — one-sided live divergence: the original runs it in all twelve scenarios, ours never does
-  because `CGameSprite::ProcessEffectList` 0x72E759-0x72FB24 is still TODO. The row becomes replay-able once
-  that port lands.
+- **0x71C0C0** — the one-sided live divergence is closed: the original runs it in all twelve scenarios and
+  ours now calls it from `ProcessEffectList` (`src/CGameSprite.cpp:17440`) since the 0x72E759-0x72FB24 tail
+  was ported (#173 B2). What is left is the compare, not a port.
 - **0x56ADC0 `DamageReduction`** — documented M3-8 deviation: the original takes the reduction from its
   stack argument (0x56ADF8) where ours uses 0x7FFFFFFF; any case with `m_effectAmount != 0` will DIFF by
   design, so pin the `amount == 0` ladder and flag the divergent arm for a decision.
@@ -409,12 +409,15 @@ One row is in the 242 by content but not by name, and three more are the maintai
 - **0x704D40 `RenderPortrait`** — a rule-2 probe records a real render divergence: ours paints the selected
   PC's border and the attacked goblin's ground ring green `RGB(0,250,0)` where vanilla paints white
   (`src/CGameSprite.cpp:6127/:6137`); reported, pixels are outside checkpoint dumps.
-- **0x70CF90 `Unmarshal`** — behind it, `CRuleTables::sub_546B60` is still a stub leaving outputs unset, so
-  a CRE with no base attack bonus gets indeterminate attack values after Unmarshal; a port prerequisite.
+- **0x70CF90 `Unmarshal`** — the dependency this survey flagged is met: `CRuleTables::sub_546B60` is ported
+  (`src/CRuleTables.cpp:3745`, `// 0x546B60`) and fills its four outputs, so a CRE with no base attack bonus
+  no longer gets indeterminate attack values after Unmarshal.
 - **Stale evidence**: `docs/evidence/70B2F0.md` still says our `CCreatureFileHeader` is 0x2AC with a zeroed
   tail; `src/FileFormat.h:590` now asserts 0x37C.
-- **0x51E8B0 `CPersistantEffectListRegenerated::AIUpdate`** — a real source-level omission reported in its
-  note (the walk does not run in ours), unobservable in the dump until the spell tick is expressed there.
+- **0x51E8B0 `CPersistantEffectListRegenerated::AIUpdate`** — the walk does run in ours
+  (`UpdateRegeneratedPersistantEffects`, `src/CGameSprite.cpp:18672`); the old "source-level omission" premise
+  is gone. It stays unobservable in the dump until a scenario puts a regenerated effect on the list, and the
+  emu case cannot close it instead because our port has no member for the exe's per-walk counter at list+0x1C.
 - **0x75F800 `SetAtOffset`** is the one row here where our tree deliberately deviates (the DEX arm calls
   `ProcessEffectList` and the whole effect-list path is TODO) — the case should treat that arm as a replay
   item, not an oracle one.

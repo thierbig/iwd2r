@@ -1,27 +1,27 @@
 {
-  "at": "2026-12-11",
+  "at": "2026-12-13",
   "ghidra": {
-    "functions": 8903,
-    "bytes": 3785205,
+    "functions": 8902,
+    "bytes": 3785622,
     "excluded": {
       "seh_funclets": 19632,
       "thunks": 7,
       "seh_stubs": 1636,
-      "library": 1201
+      "library": 1206
     }
   },
   "recovered": {
     "functions": 7765,
-    "bytes": 3621394
+    "bytes": 3621816
   },
   "verified": {
-    "functions": 1071,
-    "bytes": 867565,
+    "functions": 1118,
+    "bytes": 895890,
     "by_kind": {
       "oracle": 304,
       "replay": 167,
       "trace": 221,
-      "emu": 379
+      "emu": 426
     }
   },
   "scenarios": [
