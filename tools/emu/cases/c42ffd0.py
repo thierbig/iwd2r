@@ -26,9 +26,8 @@ traffic, SetResRef, AI-type copies, remote-ID stamps (exe +0x62/+0x66 vs ours
 +0x6C/+0x70) and m_nEnemyAlly never reach the write-seq compare, so the known
 exe/ours CGameSprite size divergence (exe asks operator-new for 0x9D16, ours
 0x9442) stays invisible.  Only the PLANTS are read: m_id (exe +0x5C / ours
-+0x64, asserted) = 0x77 (feeds the compared InitiateControl third arg and
-AddCharacterToAllies arg), m_liveTypeAI 64 bytes (exe +0x3DFA / ours +0x39E8,
-asserted), m_animation.m_animation (exe +0x50F0 / ours +0x47DC, asserted) =
+read live) = 0x77 (feeds the compared InitiateControl third arg and
+AddCharacterToAllies arg), m_liveTypeAI 64 bytes (exe +0x3DFA / ours read live), m_animation.m_animation (exe +0x50F0 / ours read live) =
 ANIMOBJ_PAGE so the UTIL_ASSERT_MSG guard passes on both sides.
 
 Waivers (all confirmed against the listing before writing this case):
@@ -243,9 +242,12 @@ def build(side, inp, pe, addrs, ctx):
     if side == 'ours':
         import layout
         gs = layout.our_offsets(pdb, 'CGameSprite')
-        assert gs['m_id'][0] == 0x64
-        assert gs['m_liveTypeAI'][0] == 0x39E8
-        assert layout.nested_offset(pdb, 'CGameSprite', ('m_animation', 'm_animation')) == 0x47DC
+        # read live: #249's CAIObjectType packing moved the sprite members
+        # (m_id 0x64 -> 0x60, m_liveTypeAI 0x39E8 -> 0x399C,
+        # m_animation.m_animation 0x47DC -> 0x4784)
+        ours_sprite = (gs['m_id'][0], gs['m_liveTypeAI'][0],
+                       layout.nested_offset(pdb, 'CGameSprite',
+                                            ('m_animation', 'm_animation')))
         # cNetwork sits at chitin+0x952; +0x6E0 composes to exe's literal 0x1032
         assert layout.nested_offset(pdb, 'CChitin', ('cNetwork', 'm_bConnectionEstablished')) == 0x1032
         assert layout.nested_offset(pdb, 'CChitin', ('cNetwork', 'm_nLocalPlayer')) == 0x10DC
@@ -289,7 +291,7 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(chitin + 0x10DC, pack('<I', inp['local']))
     m.uc.mem_write(baldur + 0x1C54, pack('<I', GAME_PAGE))
     m.uc.mem_write(SPRITE_PAGE, pack('<I', SPRVT_PAGE))
-    mid, ltai, anim = (0x5C, 0x3DFA, 0x50F0) if side == 'orig' else (0x64, 0x39E8, 0x47DC)
+    mid, ltai, anim = (0x5C, 0x3DFA, 0x50F0) if side == 'orig' else ours_sprite
     m.uc.mem_write(SPRITE_PAGE + mid, pack('<I', 0x77))
     m.uc.mem_write(SPRITE_PAGE + ltai, bytes(range(64)))
     m.uc.mem_write(SPRITE_PAGE + anim, pack('<I', ANIMOBJ_PAGE))
