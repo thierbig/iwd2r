@@ -5425,6 +5425,7 @@ class MiniSchemaTest(unittest.TestCase):
                 'world': {'area': 'AR1000', 'party': [member],
                           'doors': [{'name': 'DOOR01', 'open': 0,
                                      'locked': 1}],
+                          'container': 0x40003,
                           'dialog': {'active': 1, 'speaker': 3, 'entry': 0,
                                      'responses': 2},
                           'explored_count': 12, 'creatures': 3,

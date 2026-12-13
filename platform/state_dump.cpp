@@ -99,7 +99,8 @@ namespace {
         const std::string dialog = "{\"active\": " + Number(g.active) + ", \"speaker\": " + Number(g.speaker)
             + ", \"entry\": " + Number(g.entry) + ", \"responses\": " + Number(g.responses) + "}";
         return "{\"area\": " + JsonString(w.area) + ", \"party\": " + party + ", \"doors\": " + doors
-            + ", \"dialog\": " + dialog + ", \"explored_count\": " + Number(w.exploredCount)
+            + ", \"container\": " + Number(w.container) + ", \"dialog\": " + dialog
+            + ", \"explored_count\": " + Number(w.exploredCount)
             + ", \"creatures\": " + Number(w.creatures)
             + ", \"enemy_creatures\": " + enemies + "}";
     }

@@ -651,8 +651,12 @@ void CGameContainer::OnActionButton(const CPoint& pt)
             CAIObjectType containerType(0, 0, 0, 0, 0, 0, 0, 0, GetId(), 0, 0);
 
             // Only the group leader walks to the pile and opens it; the rest of
-            // the group is given NULL_ACTION.
-            CAIAction useContainer(AI_ACTION_USECONTAINER, containerType, 0, 0, 0);
+            // the group is given NULL_ACTION. The action's specificID is the
+            // container id (the exe's `local_3a6 = uVar2`, uVar2 = m_id read at
+            // 0x47EBF7): CGameSprite::UseContainer reads the target from
+            // m_curAction.m_specificID (sprite+0x52C in the exe), not from
+            // m_acteeID.
+            CAIAction useContainer(AI_ACTION_USECONTAINER, containerType, GetId(), 0, 0);
             pGroup->GroupAction(CAIAction(), TRUE, &useContainer);
 
             CAIAction moveToPile(CAIAction::MOVETOPOINT, m_ptWalkToUse, 0, -1);
