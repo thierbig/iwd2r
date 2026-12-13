@@ -758,9 +758,12 @@ void CheckLimitsCase(CaseContext& ctx)
 // The exe's CDerivedStats constructor zeroes the two 10-entry
 // decrementing arrays at +0x328 and +0x378 (0x443CA3, 0x443CB9) and, after
 // BonusInit, empties them again (0x4E7050 at 0x443FD5, 0x443FE0).  Our
-// header does not declare those members yet, so ours cannot hold this
-// state and the case stays pending: it checks the original's contract,
-// not a comparison.
+// header declares both now (field_328/field_378, src/CDerivedStats.h:620-621)
+// and our ctor zero-initializes them and calls ClearValue8Array on them at
+// the same points (src/CDerivedStats.cpp:47-49), so the state is comparable;
+// what keeps the case original-only is that nobody has written the ours-side
+// half (construct a real CDerivedStats and compare the same 160 bytes).  It
+// checks the original's contract, not a comparison, until that half exists.
 //
 // The fixture is the raw pre-construction bytes of the object: a full-size
 // block from the original's operator new (0xE58 bytes, the exe's sizeof
@@ -1848,6 +1851,6 @@ ORACLE_CASE("rules/dstats_bonus_init", DStatsBonusInit);
 ORACLE_CASE("rules/dstats_sum_sorcerer_wizard_levels", DStatsSumSorcererWizardLevels);
 ORACLE_CASE("rules/effective_character_level", EffectiveCharacterLevel);
 ORACLE_CASE("rules/racial_favored_class", RacialFavoredClass);
-ORACLE_CASE_PENDING("rules/dstats_ctor_zeroes_decrementing", DStatsCtorZeroesDecrementing, "ours cannot hold the +0x328..+0x3C7 state until CDerivedStats.h declares the two 10-entry decrementing arrays; original-only until then");
+ORACLE_CASE_PENDING("rules/dstats_ctor_zeroes_decrementing", DStatsCtorZeroesDecrementing, "original-only: the case checks the original ctor's contract against literals; the arrays are declared now (src/CDerivedStats.h:620-621) and our ctor zeroes and empties them at the same points, so only the ours-side half of the comparison is missing");
 ORACLE_CASE("rules/skill_cost", SkillCost);
 ORACLE_CASE("rules/get_race_string", GetRaceStringCase);

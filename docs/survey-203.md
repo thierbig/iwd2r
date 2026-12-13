@@ -290,16 +290,19 @@ Things the reading turned up that are not simply "flip the evidence":
   domain level 0 already holds the id; the case must use the found form, never that one.
 - **0x71CC90 — fixture note.** The exe constructor never initializes `m_equipment.field_128`
   (sprite+0x4B00) and no writer is ported; the fixture seeds it on both sides.
-- **Stale pending reason.** `rules/dstats_ctor_zeroes_decrementing` says ours cannot hold the
-  `+0x328..+0x3C7` state until `CDerivedStats.h` declares the decrementing arrays; the area-15 layout
-  fix declares `field_328[10]`/`field_378[10]` (`src/CDerivedStats.h:620-621`), so the pending text
-  should be revisited by its owner.
+- **Stale pending reason (fixed 2026-12-13).** `rules/dstats_ctor_zeroes_decrementing` said ours could
+  not hold the `+0x328..+0x3C7` state until `CDerivedStats.h` declares the decrementing arrays; the
+  area-15 layout fix declares `field_328[10]`/`field_378[10]` (`src/CDerivedStats.h:620-621`) and our
+  ctor zeroes and empties them where the exe does (`src/CDerivedStats.cpp:21-24`, `:47-49`). The case's
+  pending text now names the one thing actually missing — the ours-side half of the comparison — instead
+  of a blocker that no longer exists (`oracle/cases/rules.cpp`, `docs/evidence/443B30.md`).
 - **CItem getters without an evidence row.** `src/CItem.cpp` has early returns on `cResRef == ""` /
   `pRes == NULL` (lines 266, 823, 981, 1094, 1115, 1136) that no evidence row records — `#guess`-shaped
   port additions; the `GetItem` empty-id input in batch 9 tests the shape directly.
-- **0x744C00 stale evidence (out of scope 1).** `docs/evidence/744C00.md` still claims the landed
-  0x760C50 port's cornered tail returns `ACTION_DONE`; commit `68329efd` fixed body, test and
-  `760C50.md`, but `744C00.md` was not updated. Our body is correct; the note is stale.
+- **0x744C00 stale evidence (out of scope 1; fixed 2026-12-13).** `docs/evidence/744C00.md` had claimed
+  the landed 0x760C50 port's cornered tail returns `ACTION_DONE`; commit `68329efd` fixed body, test and
+  `760C50.md`, and `744C00.md` now records that fix instead of the deviation. Our body was correct all
+  along — the note was the stale part.
 
 ## Not in this survey
 
