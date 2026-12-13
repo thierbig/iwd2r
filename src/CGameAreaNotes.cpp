@@ -265,7 +265,7 @@ BOOL CGameAreaNotes::sub_47B150(WORD startX, WORD startY, CString szNote, DWORD 
         POSITION pos = m_areaNoteList.GetHeadPosition();
         while (pos != NULL) {
             CAreaUserNote* pNote = m_areaNoteList.GetAt(pos);
-            if (pNote->m_startX == startX && pNote->m_startY == startY) {
+            if (pNote->m_startX == startX || pNote->m_startY == startY) {
                 if (szNote.GetLength() != 0) {
                     pNote->m_dwflags = dwFlags;
                     if (g_pBaldurChitin->GetTlkTable().m_override.Fetch(pNote->m_note, strRes)) {
