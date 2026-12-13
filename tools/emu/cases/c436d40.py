@@ -180,7 +180,7 @@ def build(side, inp, pe, addrs, ctx):
         mps = layout.our_offsets(pdb, 'CInfGame')['m_multiplayerSettings'][0]
         assert mps == 0x1BB4          # the masked GetPermission receiver
         paused = layout.our_offsets(pdb, 'CScreenWorld')['m_bHardPaused'][0]
-        assert paused == 0x144        # exe's BYTE at 0x146 vs ours' DWORD
+        assert paused == 0x148        # exe's BYTE at 0x146 vs ours' DWORD
 
     # plants
     m.uc.mem_write(addrs['chitin_' + side], pack('<I', chitin))

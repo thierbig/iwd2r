@@ -180,7 +180,10 @@ def build(side, inp, pe, addrs, ctx):
     # ours' CheckEnableLeftPanel is a virtual call: [engineWorld] -> vtbl,
     # [vtbl+0xF4] -> the stub (same real address the exe calls directly)
     m.uc.mem_write(engine, struct.pack('<I', vtbl))
-    m.uc.mem_write(vtbl + 0xF4, struct.pack('<I', addrs['cep_' + side]))
+    # #248 CObject vtable prefix (+2 slots) puts ours' CheckEnableLeftPanel
+    # on +0xFC where the exe's is +0xF4
+    m.uc.mem_write(vtbl + (0xF4 if side == 'orig' else 0xFC),
+                   struct.pack('<I', addrs['cep_' + side]))
 
     # message blob: 3-byte spec header (unread here), 6 pairs, count byte,
     # bench pairs; dwSize = the real wire length

@@ -130,9 +130,9 @@ EXE_SEL_TRIGGER = 0x428614      # [vt+0x2C] SelectEngine
 EXE_GSC_TRIGGER = 0x428618      # [vt+0xD0] GetSelectedCharacter
 EXE_OPC_TRIGGER = 0x42861C      # [vt+0xE0] OnPortraitLClick
 # ours vtable slot RVAs differ: +0x24/+0xC8/+0xD8 (vs exe +0x2C/+0xD0/+0xE0)
-OURS_SEL_SLOT = 0x24
-OURS_GSC_SLOT = 0xC8
-OURS_OPC_SLOT = 0xD8
+OURS_SEL_SLOT = 0x2C
+OURS_GSC_SLOT = 0xD0
+OURS_OPC_SLOT = 0xE0
 EXE_SEL_SLOT = 0x2C
 EXE_GSC_SLOT = 0xD0
 EXE_OPC_SLOT = 0xE0
