@@ -1,0 +1,261 @@
+# The ranged attack: a thrown weapon at the start area's first goblin. It is
+# first_fight.txt's fight with a ranged weapon instead of the Magic Missile,
+# and it covers the ranged branch of the attack: CGameSprite::Swing's missile
+# frame (the projectile is decoded from the ability's missileType and handed
+# to CGameSprite::ApplyProjectileEffects with the weapon and its ability), the
+# ammunition loop in ApplyProjectileEffects, and the melee answer that follows
+# once the thrown item is spent.
+#
+# The party is the imported level-12 sorcerer chr_sorcerer_cast.txt uses
+# (RYSSC12C.CHR), with one change to the fixture: the character's starting
+# staff (00STAF01, item 0 in its weapon slot) is a thrown dart (00DART01,
+# three of them in use count 1). Both are ITEM_ABILITY type 2 -- Swing's
+# missile branch -- but the dart needs no launcher (launcherType 0), so a
+# single fixture item is enough to make the party fire; the bow/arrow launcher
+# pair would need two item entries and a second slot.
+#
+# The import, the walk and the fight are chr_sorcerer_projectiles.txt's
+# (validated both engines, runs/20261106-141621 and 20261105-221004): the
+# import puts the file's level 12 into game.members[].level, the legs to the
+# goblin are first_fight's, leg 6's Enemy Sighted auto-pause stops the party,
+# Space resumes the leg-7 walk, and the goblin's script brings it to 504,882
+# where its first attack auto-pauses the game (Attacked, 0x2).
+#
+# The throw: centred on the party the view is 168,690 and the goblin sits at
+# screen 336,192 (the same geometry chr_sorcerer_projectiles records for its
+# early stop: our engine and the original both end the leg-7 walk at 568,906,
+# about 63 units east of first_fight's 519,902); clicking it is an attack
+# order, like the melee click of first_fight. CHECK in thrown: the party's
+# action is 3 (Attack) or 38 (Swing) while the goblin stands 60-70 units away,
+# and in landed: the goblin's hp drops (a dart is 1d3, roll from the same
+# seed) at that distance -- the ranged hit. The second throw follows once the
+# first round ends; the fight is left there rather than played out.
+#
+# Coordinates for Resolution=800, seed 1.
+#
+# timeout: 900
+# fixtures: chr/RYSSC12D.CHR:0SORC12.CHR
+
+wait 150
+checkpoint menu
+# New Game (645,262), Done (537,562) with New Party selected, then the
+# first slot's Create Character (530,100): chargen hosts the import.
+click 645 262
+wait 180
+click 537 562
+wait 150
+click 530 100
+wait 150
+checkpoint chargen
+# Import is the second button of the bottom bar, centred (260,562); row 1 of
+# its list (391,126) is 0SORC12.CHR, and Done (536,562) imports it.
+click 260 562
+wait 30
+checkpoint import_popup
+click 391 126
+wait 20
+click 536 562
+wait 60
+checkpoint imported_chargen
+# The imported character finishes the way a fresh one does: Appearance
+# (400,338), Next to Sound, Next back, Name (400,373), Done (458,268), then
+# Finish (536,562). The import prefills the name, so no type step.
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+click 400 373
+wait 30
+click 458 268
+wait 30
+checkpoint named
+click 536 562
+wait 60
+checkpoint party_formation
+# Done (634,507) starts the game on the chapter screen; its Done (514,549)
+# loads the start area into the world screen.
+click 634 507
+wait 150
+checkpoint chapter
+click 514 549
+wait 150
+checkpoint world
+# The import proof: this checkpoint's game.members[].level reads 12.
+checkpoint imported
+wait 300
+checkpoint world_settled
+# The opening dialog (Hedron, entry 0), as in first_fight.
+checkpoint opening_dialog
+click 300 399
+wait 60
+click 340 437
+wait 60
+click 250 386
+wait 60
+click 280 437
+wait 60
+click 398 583
+wait 60
+click 250 399
+wait 120
+checkpoint opening_done
+# Centre the view on the sorcerer: the legs need the view exact.
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 314 224
+wait 90
+checkpoint moved
+# Hedron's circle: the dialog opens at entry 34 with 5 responses, and
+# "Nothing today, thanks. Farewell." (5) then "Very well. Farewell." (1)
+# end it.
+move 497 217
+wait 5
+click 497 217
+wait 90
+checkpoint dialog
+origin ui
+click 260 424
+wait 60
+click 220 399
+wait 60
+checkpoint dialog_end
+# Leg 1: centre, walk to below the gangplank (2104,1002).
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 56 312
+wait 150
+# Leg 2: centre, walk along the dock (1784,960).
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 80 174
+wait 150
+# Leg 3: centre, walk west; Reig stops the party with his dialog.
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 144 180
+wait 150
+checkpoint reig_dialog
+# Reig's dialog, first_fight's responses.
+origin ui
+click 290 386
+wait 60
+click 340 399
+wait 60
+click 398 583
+wait 60
+click 398 583
+wait 60
+click 398 583
+wait 60
+click 340 424
+wait 60
+click 300 399
+wait 60
+click 230 386
+wait 60
+click 398 583
+wait 60
+click 250 386
+wait 60
+click 250 386
+wait 60
+click 300 450
+wait 60
+checkpoint reig_farewell
+click 230 386
+wait 90
+checkpoint reig_done
+# Leg 4: centre, walk past Reig and Jon (1352,846).
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 85 113
+wait 150
+# Leg 5: centre, walk to in front of the houses (1032,972).
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 80 342
+wait 150
+# Leg 6: centre and walk west; the goblin comes into view and the game
+# auto-pauses (Enemy Sighted).
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 128 269
+wait 150
+checkpoint leg6
+# Leg 7: the game is paused already. Centre and give the walk to the
+# north-south path the goblin stands on (505,889).
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 160 82
+wait 150
+checkpoint goblin_sighted
+shot goblin_sighted
+# Space ends the pause: the sorcerer walks on and stops at 568,906; the
+# goblin's script brings it to 504,882 and its first attack auto-pauses the
+# game (Attacked, 0x2).
+key SPACE
+wait 80
+checkpoint engaged
+shot engaged
+wait 120
+checkpoint attacked
+# Centre on the sorcerer (view 168,690; the goblin at screen 336,192) and
+# click the goblin: an attack order with the dart.
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+checkpoint throw_order
+move 336 192
+wait 5
+click 336 192
+wait 10
+# Space bursts: the goblin's every hit re-pauses (Attacked), and one Space
+# does not outlast it.
+key SPACE
+wait 30
+key SPACE
+wait 30
+key SPACE
+wait 30
+key SPACE
+wait 30
+key SPACE
+wait 60
+checkpoint thrown
+shot thrown
+# The dart's flight and the round after it.
+wait 300
+checkpoint landed
+shot landed
+key SPACE
+wait 120
+wait 300
+checkpoint after
+shot after
+quit
