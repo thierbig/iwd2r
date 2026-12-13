@@ -92,12 +92,12 @@ sum of the fourteen batches is the 61 caseable rows.
 | `summon` (new) | new | 0x55F710, 0x55FAD0, 0x55F930, 0x55FA10, 0x560140, 0x4B9EB0 |
 | `spell_effects` (new, save-based) | new | 0x4B6620, 0x55DEB0, 0x55F260, 0x4C0250 |
 | `cleave` (new) | new | 0x4B9AA0 |
-| `ranged_fight` (new) | new | 0x71F860 (and it can settle the 0x738E70 BYTE-vs-WORD finding) |
+| `ranged_fight` (new) | **landed** (`scenarios/ranged_fight.txt`, 26 checkpoints, compare green) | 0x71F860 |
 | `companion_scripts` (new) | new | 0x7496E0, 0x749FC0, 0x74A7C0 |
 | `idle_walk` (new) | new | 0x747F80, 0x748CA0 |
 | `flee` (new) | new | 0x744C00 |
 | `formation_slots` (new) | new | 0x73EA80 |
-| `animal_rage` (new) | new | 0x738E70 |
+| `animal_rage` (new) | **not recordable** — the state has no issuer in this game's data (see the 0x738E70 finding) | 0x738E70 |
 | `paladin_fall` (new) | new | 0x737990 |
 | `scripted_travel` (new) | new | 0x74B340, 0x74F6D0 |
 | `edge_travel` (new) | new | 0x74C0D0 |
@@ -305,7 +305,7 @@ Every row's own reason and proposed scenario is in the tables below.
 | 0x71D310 | CGameSprite::FindItemPersonal | CASEABLE | The loop reads only `m_equipment.m_items[slot]` and the item's `cResRef` (+0xC) — no ITM load; zeroed original sprite + zeroed CItem blocks and zeroed CGameSprite storage with the same item pointers on ours. |
 | 0x71E240 | CGameSprite_Update_Feats | CASEABLE | Eleven resistance/save feat branches plus the Toughness delta are pure `m_baseStats` field math over two hand-seeded feat-word sets; the fourteen `AddSpecialAbility` arms are kept out of the case's inputs (they need the key table). |
 | 0x71F480 | CGameSprite::GetLightLevel | REPLAY | Needs a live area (height map via `CGameArea::GetHeightOffset`, area tint) and the video mode's global tint; a scenario that toggles the stealth modal (action → `CGameSprite::Hide` 0x757B40) runs it in-game, the hide outcome shows in later combat (hp) — the level itself is never dumped. |
-| 0x71F860 | CGameSprite::ApplyProjectileEffects | REPLAY | Real ammunition/launcher ITMs are demanded and the effects are posted to the message queue/projectile/area sprite lists — not fixture-able; a ranged-combat scenario (equip a bow + arrows, shoot the AR1000 goblin) drives it, enemy hp/effect counts are dumped. |
+| 0x71F860 | CGameSprite::ApplyProjectileEffects | REPLAY | Real ammunition/launcher ITMs are demanded and the effects are posted to the message queue/projectile/area sprite lists — not fixture-able; `ranged_fight` drives the ammunition half (a thrown dart: action 3 at range, the dart consumed, the hit goblin's hp 4 -> 1) and the compare is green; the launcher pair (bow + arrows) needs a two-item fixture. |
 | 0x71FC00 | CGameSprite::SetModalState | REPLAY | Its state effect is `m_nModalState` (dumped as `world.party[i].modal`); the battle-song arm additionally targets the area's sprite lists and posts one effect message per target (enemy `timed_effects`/`equiped_effects`), and the toolbar update is the click path's `SetCurrAction`; extend `scenarios/action_bar.txt` to press a modal-mode button (search/stealth), the song arm needs a bard CHR. |
 | 0x722090 | CGameSprite_GetRaceString | CASEABLE | A static `CString GetRaceString(BYTE)` — a 56-case jump table of literals, no `this`, no globals: sweep all 256 bytes (56 hits, the documented gaps 0x72/0xA9-0xAD/0xAF-0xB0/0xB2/0xB9-0xBE, 0xFF, default→empty) and compare the returned string. |
 | 0x722740 | CGameSprite::DropItemFromBag | NEEDS-STATE | Needs a real item-type-58 bag whose contents are read through `CItem::RemoveItemFromBag` (ITM/bag resource via the resource manager), and the replay dump records only the 51 top-level slots — never a bag's contents. |
@@ -321,7 +321,7 @@ Every row's own reason and proposed scenario is in the tables below.
 | 0x7349A0 | CGameSprite::FeedBack | REPLAY | Its only delta is the unsigned compare in the FEEDBACK_ATTACKS path (before it, ours asserted in `GetCharacterSlot` on the first attack): `first_fight` runs it on every melee blow — the assertion/exit is the observable, the feedback text itself is not dumped. |
 | 0x737990 | CGameSprite::CheckReputation | REPLAY | The paladin/ranger fall rewrites `classLevels`/`xp`, which the dump records; a scenario must stage a paladin party member (the body is entered only with the CRE 0x800 party flag) and push reputation below 70, then trigger a stats recompute — no recorded party is a fallen paladin, so today only the early returns run (17–257 calls per map in `docs/wso/coverage.json`). |
 | 0x737EF0 | CGameSprite_Attack | REPLAY | The doc's Rule-2 probe: `first_fight` seed 1 matched 39/39 checkpoints with this body running on both sides through both ExecuteAction call sites (action 3 goblin, action 105 AttackOneRound); hp/action/rand state are dumped. |
-| 0x738E70 | CGameSprite_AttackReevaluate | REPLAY | Action 134 is issued by no shipped script (the doc's scan of 2,491 BCS: zero records) — only the engine's animal-rage re-evaluation adds it; a new capture with animal rage active is the stated decider (its `Swing`/`MoveToObject` effects then show in hp/positions). |
+| 0x738E70 | CGameSprite_AttackReevaluate | NEEDS-STATE | Action 134 is issued by no shipped script (zero records in the 2,491 BCS scan), and the engine's two issuers cannot fire: the animal-rage state needs opcode 279 with `m_dwFlags` 1 and the only resource carrying opcode 279 (SPPR517) has `m_dwFlags` 0 and is referenced by nothing, while opcode 263 (Dominate) is in no SPL and no ITM. Stays read-only on that proof; the width question is closed by the fix below. |
 | 0x739B60 | CGameSprite_Swing | REPLAY | The melee round's frame-by-frame handler, run in `first_fight`'s exchange (same 39/39 match); the blow's damage is dumped as enemy hp and its one framing `rand` shifts `rng_state`. |
 | 0x73EA80 | CGameSprite_B3AUTO_0073ea80 | REPLAY | Action 215 (engine-internal formation-slot request): no recorded scenario issues it; a new multi-member-formation scenario must reach the request (the Catch2 test builds it "around Hedron"), then the follower's action/position dump is the assertion. |
 | 0x740270 | CGameSprite_Spell | REPLAY | The cast handler behind action 31/191: `first_fight`'s Magic Missile checkpoint and `spell_showcase` (47 hits) drive it; enemy hp and effect counts are dumped. |
@@ -413,10 +413,25 @@ One row is in the 242 by content but not by name, and three more are the maintai
   `m_effectAmount`. The fix landed as #236 (`037d7de6`) with the batch-6 case
   `effect_lists/remove_all_of_type` as its regression test (9 of 226 inputs disagreed before, 0 after), so
   the node-dangling question is decided by the same case and the row needs nothing further.
-- **0x738E70 (and 0x737EF0)** — real width divergence: the exe byte-compares `ITEM_ABILITY::type`
-  (`cmp BYTE PTR [ebp+0x0],2` at 0x7396B3 and 0x7393ED; 0x7388DE in Attack) where ours compares the full
-  WORD (`src/CGameSprite.cpp:17547`, 0x...); a non-zero high byte changes the arm. The `ranged_fight` replay
-  should settle it.
+- **0x738E70 (and 0x737EF0)** — the BYTE-vs-WORD width divergence: the exe byte-compares
+  `ITEM_ABILITY::type` (`cmp BYTE PTR [ebp+0x0],2` at 0x7396B3 and 0x7393ED; 0x7388DE in Attack) where ours
+  compared the full WORD (`src/CGameSprite.cpp:17547` then). **Closed as fixed**: the adopt-fork-deltas
+  commit (`adce39d1`) changed both bodies to `(curAttack->type & 0xFF) == 2` / `static_cast<BYTE>(curAttack->type) == 2`
+  (`src/CGameSprite.cpp:21165` and `:20855`), and the `== 4` unusable arms were already masked; no WORD compare
+  of the field is left in either body. The `ranged_fight` recording drives the ranged arm on the Attack side
+  (0x737EF0's `Swing` missile frame); AttackReevaluate's own body stays unreachable (next bullet).
+- **0x738E70 reachability, measured 2026-12-13**: no capture can reach the body. Zero action-134 records in
+  every shipped script, and neither engine-side issuer can fire from this game's data — the animal-rage state
+  needs opcode 279 with `m_dwFlags == 1`, the only resource carrying opcode 279 (SPPR517, level 5) has
+  `m_dwFlags == 0`, and nothing references SPPR517 (no CRE, ITM, ARE or BCS); opcode 263 (Dominate) is in no
+  SPL and no ITM. Detail and scans are in the evidence file.
+- **Clicking a creature while the auto-pause is centring**: the first `ranged_fight` recordings diverged at the
+  attack click — the original read it as a ground move (the party walked to 552,918) and ours as an attack on
+  the goblin (action 3, the dart consumed) — with the checkpoint's screenshot pixel-identical on both sides.
+  What fits: the auto-pause's centre scroll was still animating when the click was processed, so the two sides
+  mapped the same screen point to different world points even though the frame they dumped was the same. A
+  `wait 150` after the centre clicks settles the scroll and the click then agrees (compare green, frames
+  4881-5826). Worth knowing for every scenario that clicks a creature at an auto-pause.
 - **0x71C0C0** — the one-sided live divergence is closed: the original runs it in all twelve scenarios and
   ours now calls it from `ProcessEffectList` (`src/CGameSprite.cpp:17440`) since the 0x72E759-0x72FB24 tail
   was ported (#173 B2). What is left is the compare, not a port.
