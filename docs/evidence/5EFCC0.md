@@ -2,7 +2,7 @@
 address: 0x5EFCC0
 name: CScreenCharacter::sub_5EFCC0
 kind: trace
-trace_source: emu c5efcc0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:845db8f0917db9ea6f99b362df4a21270bbce29038623160bb7d529f48d4b38f at:72b9fcbf0164 sets=18 equal=18
+trace_source: emu c5efcc0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:27795dc69794e28ea39d1511e97fd184ff3501b84b7de124018b275d201f5f71 at:f4d2b950f7be sets=18 equal=18
 ghidra_version: 12.1.4
 parity_waiver: "asm lints 2026-12-12 task97: the one asm flag is CString_Destruct (0x7FCC1A) -- a real call (listing 0x5eff54 / 0x5eff65, five sites total) but VC6 CString runtime machinery; ours runs the compat mfc_string.h equivalent instead of porting runtime bodies (47B150.md / 4AB370.md precedent, same waiver shape).  In the emu case it is stubbed at the real exe address and inline_ok (case waiver 4: fire counts differ one-sided -- the exe lets several arms' temps fall to shared destruct tails while ours destructs every arm through the 0x4205b3 jmp thunk -- so the per-arm dtor counts stay out of the compared stream; arm selection is pinned by the compared fmt literal bytes).  lints RE004 x2 (L10743 sub_5EFCC0, L10788 sub_5EFB60): both functions are understood (this evidence, the emu case, the unit test; 0x5EFB60 is ported in the same file and gets its own emu row in this batch), but the Ghidra-side rename is out of this lane; precedents 47B150 and 4AB370 landed with the same accepted warning.  lints RE003 x12 (the (LPCSTR)FetchString(...) casts at the fprintf sites): LPCSTR is CString's char*-conversion operator -- the exact value the exe also passes (its `mov (%eax),%ecx` deref of the fetched temp, listing 0x5efd1d / 0x5efd4f), so the IntelliSense/Unicode trap the lint guards against does not apply; no CString is constructed from these pointers."
 ---
@@ -228,3 +228,4 @@ byte-verified ours-.rdata 0xc689c8..0xc68a48 vs exe-.data
 - `u3-id1-eq1-d1`: EQUAL
 
 Case module: tools/emu/cases/c5efcc0.py
+
