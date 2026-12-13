@@ -184,4 +184,32 @@ key ESCAPE
 wait 30
 shot bar_07_escape
 checkpoint bar_done
+# #218 R4: the modal row, and the stealth attempt behind CGameSprite::Hide.
+# The bar's Skills button (141,463) pages it to the modal row: stealth
+# (27,463), search (65,463), thieving (103,463) and turn undead (141,463).
+click 141 463
+wait 60
+checkpoint modal_row
+# Search on: SetModalState(2) and FEEDBACK_SEARCHSTART; the state stays
+# until it is switched off.
+click 65 463
+wait 60
+checkpoint search_on
+# Search off: SetModalState(0) and FEEDBACK_SEARCHEND.
+click 65 463
+wait 60
+checkpoint search_off
+# Back to the modal row, then stealth: SetModalState(3) with m_bHiding, a
+# CMessageAddAction of action 15 (HIDE) and the bar's update; Hide() then
+# reads GetLightLevel for its roll and, on a failed one, calls
+# SetModalState(0) again (the state the checkpoints below see).
+click 141 463
+wait 60
+checkpoint modal_row_again
+click 27 463
+wait 120
+checkpoint stealth
+shot stealth
+wait 120
+checkpoint stealth_settled
 quit
