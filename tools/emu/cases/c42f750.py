@@ -29,8 +29,8 @@ handle->pointer conversion, and the payload copies (rep movsd/movsb).
 Ours calls real helpers -- all hidden inline_ok ours-side: GetSessionOpen
 (real fn over m_bConnectionEstablished at cNetwork+0x6E0 == chitin+0x1032,
 both offsets asserted live), GetObjectGame, GetObjectArray, GetBaseStats
-(ret sprite+0x5FC asserted live; the bio strref planted at
-sprite+0x79C = m_baseStats 0x5FC + CCreatureFileHeader::m_biography 0x1A0,
+(ret sprite+m_baseStats read live; the bio strref planted at
+sprite+m_baseStats+CCreatureFileHeader::m_biography 0x1A0,
 same value the exe reads at sprite+0x744), GetLength
 (ret = biolen per set), UnmarshalPtr (handle 0 -> NULL), and the
 memcpy/memset IAT (copy/fill actions).
@@ -196,9 +196,13 @@ def build(side, inp, pe, addrs, ctx):
         assert layout.our_offsets(
             pdb, 'CBaldurChitin')['m_pObjectGame'][0] == 0x1C54
         gs = layout.our_offsets(pdb, 'CGameSprite')
-        assert gs['m_baseStats'][0] == 0x5FC
-        assert layout.nested_offset(pdb, 'CGameSprite',
-                                    ('m_baseStats', 'm_biography')) == 0x79C
+        # m_baseStats moves with the CGameSprite hierarchy (0x5FC before
+        # #249 packed CAIObjectType, 0x5B0 after): read it live and pin only
+        # the CCreatureFileHeader-relative part, which must not drift.
+        ours_bs = gs['m_baseStats'][0]
+        ours_bio = layout.nested_offset(pdb, 'CGameSprite',
+                                        ('m_baseStats', 'm_biography'))
+        assert ours_bio == ours_bs + 0x1A0, hex(ours_bio)
         tbl = layout.load_pdb_types(pdb)
         ti = layout._pick_full_record(tbl, 'CSavedGamePartyCreature', None,
                                       lambda _m: None)
@@ -219,10 +223,10 @@ def build(side, inp, pe, addrs, ctx):
         # ours reads it through m_bConnectionEstablished (stubbed here);
         # plant the same byte at the ours-effective address for symmetry.
         # The bio strref sits at the sprite-level nested offset
-        # m_baseStats(0x5FC) + CCreatureFileHeader::m_biography(0x1A0)
-        # = 0x79C (asserted live above).
+        # m_baseStats + CCreatureFileHeader::m_biography(0x1A0), both read
+        # live above.
         m.uc.mem_write(chit + 0x952 + 0x6E0, struct.pack('<B', inp['open']))
-        m.uc.mem_write(sprite + 0x79C, struct.pack('<I', inp['strref']))
+        m.uc.mem_write(sprite + ours_bio, struct.pack('<I', inp['strref']))
         m.uc.mem_write(addrs['staticbuf_ours'], b'\x00' * 32)
     # strRes fixture: len header at bio-8 feeds the exe's real GetLength
     # read; ours' GetLength stub returns the same value per set.
@@ -312,7 +316,7 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'CGameSprite::GetBaseStats', 'kind': 'code',
                     'addr': addrs['gbs_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'arg_masks': [0],
-                    'default': {'ret': sprite + 0x5FC}, 'inline_ok': True})
+                    'default': {'ret': sprite + ours_bs}, 'inline_ok': True})
         m.add_stub({'name': 'CString::GetLength', 'kind': 'code',
                     'addr': addrs['gln_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'arg_masks': [0],
