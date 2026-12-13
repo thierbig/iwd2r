@@ -8180,9 +8180,14 @@ BOOL CGameEffectSpellMemorizationMage::ApplyEffect(CGameSprite* pSprite)
     }
 
     if (typeAI.IsClassValid(CAIObjectType::C_SORCERER)) {
-        // NOTE: The original copies the grouped spell list through
-        // CGameSprite::GetSpells (0x724730) and 0x444D10 and destroys the copy
-        // (0x7E78DE); the result is unused, so it is not reproduced.
+        // NOTE: The original binds the grouped list to a reference and
+        // assigns this class's own grouped list over it before walking
+        // (0x444D10 with the referenced list as the destination), so this
+        // block walks a copy of the sprite's spellbook for the class rather
+        // than the derived-stats list the first block walks. The overwrite
+        // of the derived-stats list is a real side effect.
+        *pSpells = *pSprite->GetSpells(CAIObjectType::C_SORCERER);
+
         DWORD nMask = 1;
 
         for (UINT nLevel = 0; nLevel < pSpells->m_nHighestLevel; nLevel++, nMask <<= 1) {
@@ -8212,9 +8217,14 @@ BOOL CGameEffectSpellMemorizationMage::ApplyEffect(CGameSprite* pSprite)
     }
 
     if (typeAI.IsClassValid(CAIObjectType::C_WIZARD)) {
-        // NOTE: The original copies the grouped spell list through
-        // CGameSprite::GetSpells (0x724730) and 0x444D10 and destroys the copy
-        // (0x7E78DE); the result is unused, so it is not reproduced.
+        // NOTE: The original binds the grouped list to a reference and
+        // assigns this class's own grouped list over it before walking
+        // (0x444D10 with the referenced list as the destination), so this
+        // block walks a copy of the sprite's spellbook for the class rather
+        // than the derived-stats list the first block walks. The overwrite
+        // of the derived-stats list is a real side effect.
+        *pSpells = *pSprite->GetSpells(CAIObjectType::C_WIZARD);
+
         DWORD nMask = 1;
 
         for (UINT nLevel = 0; nLevel < pSpells->m_nHighestLevel; nLevel++, nMask <<= 1) {
@@ -9674,9 +9684,14 @@ BOOL CGameEffectSpellMemoizationCleric::ApplyEffect(CGameSprite* pSprite)
     }
 
     if (typeAI.IsClassValid(CAIObjectType::C_DRUID)) {
-        // NOTE: The original copies the grouped spell list through
-        // CGameSprite::GetSpells (0x724730) and 0x444D10 and destroys the copy
-        // (0x7E78DE); the result is unused, so it is not reproduced.
+        // NOTE: The original binds the grouped list to a reference and
+        // assigns this class's own grouped list over it before walking
+        // (0x444D10 with the referenced list as the destination), so this
+        // block walks a copy of the sprite's spellbook for the class rather
+        // than the derived-stats list the first block walks. The overwrite
+        // of the derived-stats list is a real side effect.
+        *pSpells = *pSprite->GetSpells(CAIObjectType::C_DRUID);
+
         DWORD nMask = 1;
 
         for (UINT nLevel = 0; nLevel < pSpells->m_nHighestLevel; nLevel++, nMask <<= 1) {
@@ -9706,9 +9721,14 @@ BOOL CGameEffectSpellMemoizationCleric::ApplyEffect(CGameSprite* pSprite)
     }
 
     if (typeAI.IsClassValid(CAIObjectType::C_PALADIN)) {
-        // NOTE: The original copies the grouped spell list through
-        // CGameSprite::GetSpells (0x724730) and 0x444D10 and destroys the copy
-        // (0x7E78DE); the result is unused, so it is not reproduced.
+        // NOTE: The original binds the grouped list to a reference and
+        // assigns this class's own grouped list over it before walking
+        // (0x444D10 with the referenced list as the destination), so this
+        // block walks a copy of the sprite's spellbook for the class rather
+        // than the derived-stats list the first block walks. The overwrite
+        // of the derived-stats list is a real side effect.
+        *pSpells = *pSprite->GetSpells(CAIObjectType::C_PALADIN);
+
         DWORD nMask = 1;
 
         for (UINT nLevel = 0; nLevel < pSpells->m_nHighestLevel; nLevel++, nMask <<= 1) {
@@ -9738,9 +9758,14 @@ BOOL CGameEffectSpellMemoizationCleric::ApplyEffect(CGameSprite* pSprite)
     }
 
     if (typeAI.IsClassValid(CAIObjectType::C_RANGER)) {
-        // NOTE: The original copies the grouped spell list through
-        // CGameSprite::GetSpells (0x724730) and 0x444D10 and destroys the copy
-        // (0x7E78DE); the result is unused, so it is not reproduced.
+        // NOTE: The original binds the grouped list to a reference and
+        // assigns this class's own grouped list over it before walking
+        // (0x444D10 with the referenced list as the destination), so this
+        // block walks a copy of the sprite's spellbook for the class rather
+        // than the derived-stats list the first block walks. The overwrite
+        // of the derived-stats list is a real side effect.
+        *pSpells = *pSprite->GetSpells(CAIObjectType::C_RANGER);
+
         DWORD nMask = 1;
 
         for (UINT nLevel = 0; nLevel < pSpells->m_nHighestLevel; nLevel++, nMask <<= 1) {
