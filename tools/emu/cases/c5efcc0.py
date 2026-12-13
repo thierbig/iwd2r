@@ -175,8 +175,8 @@ def build(side, inp, pe, addrs, ctx):
     if side == 'ours':
         import layout
         pdb = Path(pe.path).with_suffix('.pdb')
-        assert layout.our_offsets(pdb, 'CItem')['m_flags'][0] == 0x1C
-        flag_off = 0x1C
+        flag_off = layout.our_offsets(pdb, 'CItem')['m_flags'][0]
+        assert flag_off == 0x20
     else:
         flag_off = 0x20
     m.uc.mem_write(item + flag_off, struct.pack('<I', inp['flags']))

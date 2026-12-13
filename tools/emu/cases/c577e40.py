@@ -32,7 +32,7 @@ from [0x8A8154..0x8A8160] into +0xd0 vs ours one movups from
 binaries), m_callBackProjectile +0x7a -> +0x84 and field_182
 +0x182 -> +0x1a4 -- ours loads [0xC568F4] for BOTH (the exe's
 [0x851878] analog; both globals verified 0xFFFFFFFF =
-CGameObjectArray::INVALID_INDEX), m_sVisualEffect +0x17e -> +0x1a0
+CGameObjectArray::INVALID_INDEX), m_sVisualEffect +0x17e -> +0x19c
 = "" through the real CString operator= (exe 0x7FCD57, ours
 ??4CString@@QAEAAV0@PBD@Z via ILT 0x420243 -> 0x8ffea0),
 field_1C2 +0x1c2 -> +0x1e4 = 1, field_182 second store, m_bHasHeight
@@ -107,8 +107,8 @@ import struct
 
 EXE_OFF = {'m_animation': 0x192, 'm_speed': 0x70, 'm_fireSoundRef': 0x152,
            'm_callBackProjectile': 0x7A, 'field_E6': 0xE6}
-OURS_OFF = {'m_animation': 0x1B4, 'm_speed': 0x7A, 'm_fireSoundRef': 0x170,
-            'm_callBackProjectile': 0x84, 'field_E6': 0x104}
+OURS_OFF = {'m_animation': 0x1B0, 'm_speed': 0x76, 'm_fireSoundRef': 0x16C,
+            'm_callBackProjectile': 0x80, 'field_E6': 0x100}
 
 CASE = {
     'name': 'CProjectileSingleTarget::CProjectileSingleTarget',
@@ -141,8 +141,8 @@ CASE = {
     # representation-divergent pointer store itself, so the +0x182/
     # +0x1A4 INVALID_INDEX pool stores and m_animation (+0x192 -> +0x1b4
     # via field_map) stay in the write lists and must agree.
-    'strings': [{'orig': 0x17E, 'ours': 0x1A0,
-                 'orig_span': (0x17E, 0x182), 'ours_span': (0x1A0, 0x1A4)}],
+    'strings': [{'orig': 0x17E, 'ours': 0x19C,
+                 'orig_span': (0x17E, 0x182), 'ours_span': (0x19C, 0x1A0)}],
     'extra': {'base_orig': 0x4C7B30,
               'base_ours': ('map', '??0CGameObject@@QAE@XZ'),
               'pal_orig': 0x7BEEA0,

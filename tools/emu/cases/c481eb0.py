@@ -136,7 +136,7 @@ CASE = {
         'itemctor_orig': 0x4E7840,
         'itemctor_ours': ('map', '??0CItem@@QAE@XZ'),
         'itemdtor_orig': 0x4E8180,
-        'itemdtor_ours': ('map', '??1CItem@@QAE@XZ'),
+        'itemdtor_ours': ('map', '??1CItem@@UAE@XZ'),
         'adi_orig': 0x5BF4B0,
         'adi_ours': ('map', '?AddDisposableItem@CInfGame@@QAEXPAVCItem@@@Z'),
         's480_orig': 0x480480,
@@ -174,9 +174,9 @@ def _geo(side, pe):
             cc = layout.our_offsets(pdb, 'CGameContainer')
             ch = layout.our_offsets(pdb, 'CBaldurChitin')
             assert cc['m_pArea'][0] == 0x14, hex(cc['m_pArea'][0])
-            assert cc['m_id'][0] == 0x64, hex(cc['m_id'][0])
+            assert cc['m_id'][0] == 0x60, hex(cc['m_id'][0])
             lst = cc['m_lstItems'][0]      # embedded CPtrList base: vptr
-            assert lst == 0x608, hex(lst)  # head/tail/count at +4/+8/+0xC
+            assert lst == 0x5BC, hex(lst)  # head/tail/count at +4/+8/+0xC
             _GEO[side] = {'mpa': cc['m_pArea'][0], 'mid': cc['m_id'][0],
                           'head': lst + 4, 'tail': lst + 8,
                           'count': lst + 0xC,

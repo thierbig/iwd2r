@@ -236,11 +236,13 @@ def build(side, inp, pe, addrs, ctx):
 
     # object fields planted at BOTH sides' offsets (reads not compared,
     # waiver 4)
-    m.uc.mem_write(spr + EXE_SPRITE_AREA, pack('<I', inp['area']))
+    # m_pArea sits at exe 0x12 / ours 0x14 -- overlapping dwords, so each
+    # side plants only its own (see the rid/oid note below)
     m.uc.mem_write(spr + area_rel, pack('<I', inp['area']))
-    m.uc.mem_write(spr + EXE_SPRITE_RID, pack('<I', inp['rid']))
+    # one side's offsets only: since the #246 packing moved ours' pair to
+    # 0x68/0x6C, the exe's 0x62/0x66 dword plants overlap them and the
+    # later write would zero the earlier one (each side reads its own only)
     m.uc.mem_write(spr + rid_rel, pack('<I', inp['rid']))
-    m.uc.mem_write(spr + EXE_SPRITE_OID, pack('<I', inp['oid']))
     m.uc.mem_write(spr + oid_rel, pack('<I', inp['oid']))
 
     # vtable: slot 0 deleting dtor, slot 1 GetObjectType, slot 18

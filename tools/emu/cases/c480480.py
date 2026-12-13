@@ -151,13 +151,13 @@ def build(side, inp, pe, addrs, ctx):
         eo = layout.our_offsets(pdb, 'CNamedCreatureVariableHashEntry')
         ho = layout.our_offsets(pdb, 'CNamedCreatureVariableHash')
         assert oo['m_pArea'][0] == 0x14
-        assert oo['m_id'][0] == 0x64
-        assert oo['m_lstItems'][0] == 0x608
+        assert oo['m_id'][0] == 0x60
+        assert oo['m_lstItems'][0] == 0x5BC
         assert layout.nested_offset(pdb, 'CGameContainer',
-                                    ('m_lstItems', 'm_pNodeHead')) == 0x60C
+                                    ('m_lstItems', 'm_pNodeHead')) == 0x5C0
         assert layout.nested_offset(pdb, 'CGameContainer',
-                                    ('m_lstItems', 'm_nCount')) == 0x614
-        assert io['cResRef'][0] == 8
+                                    ('m_lstItems', 'm_nCount')) == 0x5C8
+        assert io['cResRef'][0] == 12
         assert vo['m_name'][0] == 0 and vo['m_name'][1] == 32  # inline char[32]
         assert vo['m_intValue'][0] == 0x28
         assert eo['m_pNext'][0] == 0x54
@@ -206,10 +206,10 @@ def build(side, inp, pe, addrs, ctx):
     # ---- this: CGameContainer --------------------------------------------
     m.uc.mem_write(this + lst + 4, pack('<I', NODE_PAGE))    # m_pNodeHead
     m.uc.mem_write(this + lst + 0xC, pack('<I', 1))          # m_nCount
-    m.uc.mem_write(this + (0x14 if side == 'ours' else 0x12),
-                   pack('<I', AREA_PAGE))                    # m_pArea
-    m.uc.mem_write(this + (0x64 if side == 'ours' else 0x5C),
-                   pack('<I', MID))                          # m_id
+    area_off = oo['m_pArea'][0] if side == 'ours' else 0x12
+    id_off = oo['m_id'][0] if side == 'ours' else 0x5C
+    m.uc.mem_write(this + area_off, pack('<I', AREA_PAGE))   # m_pArea
+    m.uc.mem_write(this + id_off, pack('<I', MID))           # m_id
 
     # ---- area: named-creature hash ----------------------------------------
     buckets = ENTRY if inp['found'] else 0

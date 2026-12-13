@@ -119,8 +119,8 @@ from pathlib import Path
 # work.
 CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
 GAME_ARRAY_ORIG = 0x372C    # embedded CGameObjectArray (exe constant)
-POBJ_PLAYER = {'orig': 0x62, 'ours': 0x6C}
-POBJ_OBJECT = {'orig': 0x66, 'ours': 0x70}
+POBJ_PLAYER = {'orig': 0x62, 'ours': 0x68}
+POBJ_OBJECT = {'orig': 0x66, 'ours': 0x6C}
 # CAIObjectType intra offsets, relative to m_lAttacker (this+0xC BOTH sides
 # -- the instance pair seeds at 0xA/0xC land on both, proving la equal).
 # Derived from the this-offsets in the docstring (exe listing + PDB dump):
@@ -130,13 +130,13 @@ POBJ_OBJECT = {'orig': 0x66, 'ours': 0x70}
 # classmask pair is empirically pinned (c507640 run, set5 dump).  The five
 # selectors at intra 0x4..0x8 are identical both sides.
 INTRA = {
-    'instance':  {'orig': 0xA,  'ours': 0xC},
-    'special':   {'orig': 0xE,  'ours': 0x10},
-    'specific':  {'orig': 0x13, 'ours': 0x15},
-    'gender':    {'orig': 0x14, 'ours': 0x16},
-    'alignment': {'orig': 0x15, 'ours': 0x17},
-    'avclass':   {'orig': 0x16, 'ours': 0x18},
-    'classmask': {'orig': 0x18, 'ours': 0x1C},
+    'instance':  {'orig': 0xA,  'ours': 0xA},
+    'special':   {'orig': 0xE,  'ours': 0xE},
+    'specific':  {'orig': 0x13, 'ours': 0x13},
+    'gender':    {'orig': 0x14, 'ours': 0x14},
+    'alignment': {'orig': 0x15, 'ours': 0x15},
+    'avclass':   {'orig': 0x16, 'ours': 0x16},
+    'classmask': {'orig': 0x18, 'ours': 0x18},
 }
 SELECTORS = [0x11, 0x22, 0x33, 0x44, 0x55]       # enemyAlly..class
 SPECIAL = [0xE1, 0xE2, 0xE3, 0xE4, 0xE5]

@@ -103,10 +103,10 @@ def build(side, inp, pe, addrs, ctx):
     # m_animation: exe this+0x192 / ours this+0x1b4; m_shadow: 0x196 / 0x1b8
     # (ours +0xC post-MFC-CList; both verified in the linked dtors).
     if inp['anim']:
-        off = 0x192 if side == 'orig' else 0x1b4
+        off = 0x192 if side == 'orig' else 0x1b0
         m.set_this(off, struct.pack('<I', anim if not inp['swap'] else shadow))
     if inp['shadow']:
-        off = 0x196 if side == 'orig' else 0x1b8
+        off = 0x196 if side == 'orig' else 0x1b4
         m.set_this(off, struct.pack('<I', shadow if not inp['swap'] else anim))
 
     m.add_stub({'name': 'CVidCell::~CVidCell', 'kind': 'code',

@@ -269,10 +269,12 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(addrs['baldur_' + side], struct.pack('<I', baldur))
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chit))
     # header source dwords at BOTH sides' offsets (wire-identical bytes)
-    m.uc.mem_write(sprite + 0x62, struct.pack('<I', PID))   # exe playerID
-    m.uc.mem_write(sprite + 0x66, struct.pack('<I', OID))   # exe objectID
-    m.uc.mem_write(sprite + 0x6C, struct.pack('<I', PID))   # ours playerID
-    m.uc.mem_write(sprite + 0x70, struct.pack('<I', OID))   # ours objectID
+    # one side's pair only: after the #246 packing ours' dwords at
+    # 0x68/0x6C overlap the exe's 0x66 plant, so a both-sides plant
+    # corrupts the earlier one (each side reads its own)
+    spr_pid, spr_oid = ((0x62, 0x66) if side == 'orig' else (0x68, 0x6C))
+    m.uc.mem_write(sprite + spr_pid, struct.pack('<I', PID))  # playerID
+    m.uc.mem_write(sprite + spr_oid, struct.pack('<I', OID))  # objectID
     # the marshal source pattern (copied to buf+8 and watch-compared)
     m.uc.mem_write(mblob, MARSHAL_PAT)
     # zero the watched static-buffer windows BEFORE the run (ours'

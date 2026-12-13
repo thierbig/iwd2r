@@ -104,6 +104,16 @@ Linux host:
 - **The game INI's `[Alias]` paths must name the game copy**, which is also
   the path it has inside the sandbox, so the copy's INI is rewritten when it
   is made (`--install-hint` names the path it came from).
+- **Every mapped `HostFolder` must be on `C:`.** A `.wsb` with any
+  `HostFolder` on `D:` starts the sandbox and then silently never runs the
+  `LogonCommand`, so `record` waits for a `done.txt` that never appears.
+  Building under `D:\Work` is fine; only the sandbox mappings have to be on
+  `C:`.
+- **A wedged sandbox leaves an orphan `vmmemWindowsSandbox`** that
+  `taskkill` cannot kill (no process to target from the host). Recover with
+  an elevated scheduled task (`-RunLevel Highest`) running
+  `C:\Windows\System32\hcsdiag.exe kill <id>` (`hcsdiag list` names the id);
+  a plain non-elevated `hcsdiag` run is refused.
 
 ## Verification
 

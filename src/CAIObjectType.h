@@ -251,6 +251,17 @@
 class CGameAIBase;
 class CGameObject;
 
+// The exe's CAIObjectType is packed to 2 and measures 0x3C: m_nInstance
+// sits at +0x0A, 2 mod 4 (the member annotations below are the exe's own
+// offsets, and CAITrigger::CAITrigger(0x420D10) places its
+// CAIObjectType cause at +0x06 and m_flags at +0x42 = 0x06+0x3C).
+// Unpacked here the align-4 int rounded m_nInstance to +0x0C and every
+// later member ran +4, so the object measured 0x40 against the exe's 0x3C
+// and every CAIObjectType the engine embeds (ten of them in CGameAIBase,
+// one per CMessageSetLastObject-style message) sat wide of its annotated
+// offset. This is the 64-versus-60 divergence survey-218 ledgered as a
+// known layout blocker and #246 part B names as the trigger-struct cause.
+#pragma pack(push, 2)
 class CAIObjectType {
 public:
     static const BYTE EA_ALL;
@@ -469,5 +480,14 @@ public:
     /* 0028 */ int m_nRadius;
     /* 002C */ CRect m_rect;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CAIObjectType) == 0x3C,
+    "CAIObjectType must span 0x3C on 32-bit builds (the exe measures it at +0x06..+0x42 inside CAITrigger)");
+static_assert(sizeof(void*) != 4 || offsetof(CAIObjectType, m_nInstance) == 0x0A,
+    "m_nInstance sits at CAIObjectType+0x0A in the exe (2 mod 4)");
+static_assert(sizeof(void*) != 4 || offsetof(CAIObjectType, m_nClassMask) == 0x18,
+    "m_nClassMask sits at CAIObjectType+0x18 in the exe");
+#pragma pack(pop)
 
 #endif /* CAIOBJECTTYPE_H_ */

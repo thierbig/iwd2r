@@ -224,6 +224,17 @@
 
 class CGameAIBase;
 
+// The exe's CAITrigger is packed to 2 and measures 0x56: its ctor
+// (0x420D10) stores m_flags/m_specific2/m_specific3 at +0x42/+0x46/+0x4A
+// and constructs the two CStrings with `lea ecx,[esi+0x4e]` /
+// `lea ebx,[esi+0x52]` -- 2 mod 4, straight behind m_triggerID at +0 and
+// the 0x3C CAIObjectType cause at +0x06. Unpacked here m_specificID
+// rounded to +0x04 and the align-4 tail pushed the object to 0x5C, which
+// is where CMessageSetTrigger (CMessage + the embedded trigger) measured
+// 0x68 against the exe's 0x62 -- the second of #246 part B's two struct
+// findings, and the cause of the DETECTTRAPS heap-tail DIFF in the
+// 0x4CD650 emu case.
+#pragma pack(push, 2)
 class CAITrigger {
 public:
     static const SHORT NO_TRIGGER;
@@ -266,5 +277,18 @@ public:
     /* 004E */ CString m_string1;
     /* 0052 */ CString m_string2;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CAITrigger) == 0x56,
+    "CAITrigger must span 0x56 on 32-bit builds (m_string2 ends at +0x56)");
+static_assert(sizeof(void*) != 4 || offsetof(CAITrigger, m_specificID) == 0x02,
+    "m_specificID sits at CAITrigger+0x02 in the exe (2 mod 4)");
+static_assert(sizeof(void*) != 4 || offsetof(CAITrigger, m_triggerCause) == 0x06,
+    "m_triggerCause sits at CAITrigger+0x06 in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CAITrigger, m_flags) == 0x42,
+    "m_flags sits at CAITrigger+0x42 in the exe (0x420d6b)");
+static_assert(sizeof(void*) != 4 || offsetof(CAITrigger, m_string1) == 0x4E,
+    "m_string1 sits at CAITrigger+0x4E in the exe (the ctor's lea at 0x420d4d)");
+#pragma pack(pop)
 
 #endif /* CAITRIGGER_H_ */

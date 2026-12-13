@@ -86,7 +86,7 @@ def build(side, inp, pe, addrs, ctx):
     m.set_arg('dest.y', 0, struct.pack('<i', inp['dest'][1]))
     m.set_arg('speed', 0, struct.pack('<i', inp['speed']))
     m.set_this(off['m_pArea'], struct.pack('<I', area))
-    spec_inner = 0xB6 if side == 'orig' else 0xC4
+    spec_inner = 0xB6 if side == 'orig' else 0xB8
     m.set_this(off['m_curAction'] + spec_inner,
                struct.pack('<i', inp['specificId']))
 

@@ -116,7 +116,7 @@ CASE = {
               'setresref_ours': ('map',
                                  '?SetResRef@CItem@@QAEXABVCResRef@@H@Z'),
               'itemdtor_orig': 0x4E8180,
-              'itemdtor_ours': ('map', '??1CItem@@QAE@XZ'),
+              'itemdtor_ours': ('map', '??1CItem@@UAE@XZ'),
               'assert_orig': 0x780C00,
               'assert_ours': ('map', '?UtilAssert@CUtil@@SAXHPBD00@Z'),
               # ours-only inline_ok: the accessor replaces vanilla's inline

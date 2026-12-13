@@ -62,12 +62,12 @@ from pathlib import Path
 # work.
 CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
 GAME_ARRAY_ORIG = 0x372C    # embedded CGameObjectArray (exe constant)
-POBJ_PLAYER = {'orig': 0x62, 'ours': 0x6C}
-POBJ_OBJECT = {'orig': 0x66, 'ours': 0x70}
+POBJ_PLAYER = {'orig': 0x62, 'ours': 0x68}
+POBJ_OBJECT = {'orig': 0x66, 'ours': 0x6C}
 # CItem-interior offsets relative to `this` (m_item at this+0xC both sides)
-ITEM_CRESREF = {'orig': 0x18, 'ours': 0x14}
-ITEM_WEAR = {'orig': 0x2A, 'ours': 0x26}
-ITEM_FLAGS = {'orig': 0x2C, 'ours': 0x28}
+ITEM_CRESREF = {'orig': 0x18, 'ours': 0x18}
+ITEM_WEAR = {'orig': 0x2A, 'ours': 0x2A}
+ITEM_FLAGS = {'orig': 0x2C, 'ours': 0x2C}
 
 CASE = {
     'name': 'CMessageContainerAddItem::MarshalMessage',

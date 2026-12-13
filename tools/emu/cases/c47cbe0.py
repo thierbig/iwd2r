@@ -196,13 +196,13 @@ def _geo(side, pe):
     ch = layout.our_offsets(pdb, 'CBaldurChitin')
     bm = layout.our_offsets(pdb, 'CBaldurMessage')
     assert ge['m_effectID'] == (0xC, 4)
-    assert gc['m_lockDifficulty'] == (0x8C8, 2)
-    assert gc['m_dwFlags'] == (0x8CC, 4)
-    assert gc['m_trapDetectionDifficulty'] == (0x8D0, 2)
-    assert gc['m_trapActivated'] == (0x8D4, 2)
-    assert gc['m_trapDetected'] == (0x8D6, 2)
-    assert gc['m_drawPoly'] == (0x914, 2)
-    assert gc['m_id'] == (0x64, 4)
+    assert gc['m_lockDifficulty'] == (0x87C, 2)
+    assert gc['m_dwFlags'] == (0x880, 4)
+    assert gc['m_trapDetectionDifficulty'] == (0x884, 2)
+    assert gc['m_trapActivated'] == (0x888, 2)
+    assert gc['m_trapDetected'] == (0x88A, 2)
+    assert gc['m_drawPoly'] == (0x8C8, 2)
+    assert gc['m_id'] == (0x60, 4)
     assert gc['m_typeAI'][0] == 0x24
     handler = ch['m_cMessageHandler'][0]
     # absolute pin (was 0x49D0 before the pack(2) CBaldurMessage fix

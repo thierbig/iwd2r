@@ -123,10 +123,10 @@ def build(side, inp, pe, addrs, ctx):
         assert off['m_pArea'] == 0xEA
     else:
         # live pdb offsets; field_map bridges all four (real drift)
-        assert off['m_sourceId'] == 0x7C
-        assert off['m_targetId'] == 0x80
-        assert off['m_callBackProjectile'] == 0x84
-        assert off['m_pArea'] == 0x108
+        assert off['m_sourceId'] == 0x78
+        assert off['m_targetId'] == 0x7C
+        assert off['m_callBackProjectile'] == 0x80
+        assert off['m_pArea'] == 0x104
 
     # fake vtable: slot 0 deleting dtor, slot +0x70 OnArrival, rest a
     # loud sentinel.  ours' anchors are its real mapped callees.
