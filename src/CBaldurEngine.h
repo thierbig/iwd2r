@@ -9,6 +9,15 @@ class CUIControlScrollBar;
 class CUIControlTextDisplay;
 class CUIPanel;
 
+// The exe's CBaldurEngine is packed to 2: its three scrollbar pointers sit
+// at +0xFA/+0xFE/+0x102 -- 2 mod 4, straight behind m_cUIManager, which
+// measures 0xCA in the exe (CUIManager.h's pins) and ends at +0x30+0xCA.
+// Unpacked, they followed CUIManager's short 0xC8 footprint at +0xF8 and
+// the whole object spanned 0x104 against the exe's 0x106, which is where
+// CScreenMap's m_pVirtualKeys starts (+0x106; the exe's shared
+// GetVirtualKeys body at 0x699610 is `lea eax, [ecx+0x106]; ret`), and
+// CScreenMap::GetCtrlKey (0x6405A0) reads m_bCtrlKeyDown at +0x1374.
+#pragma pack(push, 2)
 class CBaldurEngine : public CWarp {
 public:
     static const CResRef RESREF_SOUND_CLICKLEFT;
@@ -198,5 +207,14 @@ public:
     /* 00FE */ CUIControlScrollBar* field_FE;
     /* 0102 */ CUIControlScrollBar* field_102;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CBaldurEngine) == 0x106,
+    "CBaldurEngine must span 0x106 on 32-bit builds (field_102 ends at +0x106)");
+static_assert(sizeof(void*) != 4 || offsetof(CBaldurEngine, m_cUIManager) == 0x30,
+    "m_cUIManager sits at CBaldurEngine+0x30");
+static_assert(sizeof(void*) != 4 || offsetof(CBaldurEngine, m_pCurrentScrollBar) == 0xFA,
+    "m_pCurrentScrollBar sits at CBaldurEngine+0xFA in the exe (2 mod 4)");
+#pragma pack(pop)
 
 #endif /* CBALDURENGINE_H_ */
