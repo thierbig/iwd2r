@@ -217,22 +217,41 @@ def build(side, inp, pe, addrs, ctx):
     # this-window: zero, then plant per-side fields, then symmetric
     # re-snapshot.
     w(this_addr, bytes(THIS_SIZE))
-    w(this_addr + EXE_OFF_ID, struct.pack('<I', inp['id']))
-    w(this_addr + ours_id, struct.pack('<I', inp['id']))
-    w(this_addr + EXE_OFF_LIST_COUNT,
-      struct.pack('<I', inp['list_count'] & 0xFFFFFFFF))
-    w(this_addr + ours_lst, struct.pack('<I', inp['list_count'] & 0xFFFFFFFF))
-    w(this_addr + EXE_OFF_CTYPE, struct.pack('<H', inp['ctype'] & 0xFFFF))
-    w(this_addr + ours_ctype, struct.pack('<H', inp['ctype'] & 0xFFFF))
-    w(this_addr + EXE_OFF_WALK, bytes(8))
-    w(this_addr + ours_walk, bytes(8))
-    w(this_addr + EXE_OFF_FLAGS, struct.pack('<B', inp['flags'] & 0xFF))
-    w(this_addr + ours_flags, struct.pack('<I', inp['flags'] & 0xFFFFFFFF))
-    w(this_addr + EXE_OFF_TRAPACT, struct.pack('<H', inp['trap_act'] & 0xFFFF))
-    w(this_addr + ours_tact, struct.pack('<H', inp['trap_act'] & 0xFFFF))
-    w(this_addr + EXE_OFF_TRAPDET, struct.pack('<H', inp['trap_det'] & 0xFFFF))
-    w(this_addr + ours_tdet, struct.pack('<H', inp['trap_det'] & 0xFFFF))
-    m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
+    # (exe_off, exe_bytes, ours_off, ours_bytes): since #249 packed the
+    # hierarchy, ours' fields sit within bytes of the exe's (ours list count
+    # 0x5C8..0x5CB overlaps the exe's ctype word at 0x5CA), so the two
+    # plants can clobber each other.  Write the other side's plants first
+    # and this side's own plants last, so each side reads exactly its inputs.
+    plants = (
+        (EXE_OFF_ID, struct.pack('<I', inp['id']),
+         ours_id, struct.pack('<I', inp['id'])),
+        (EXE_OFF_LIST_COUNT, struct.pack('<I', inp['list_count'] & 0xFFFFFFFF),
+         ours_lst, struct.pack('<I', inp['list_count'] & 0xFFFFFFFF)),
+        (EXE_OFF_CTYPE, struct.pack('<H', inp['ctype'] & 0xFFFF),
+         ours_ctype, struct.pack('<H', inp['ctype'] & 0xFFFF)),
+        (EXE_OFF_WALK, bytes(8), ours_walk, bytes(8)),
+        (EXE_OFF_FLAGS, struct.pack('<B', inp['flags'] & 0xFF),
+         ours_flags, struct.pack('<I', inp['flags'] & 0xFFFFFFFF)),
+        (EXE_OFF_TRAPACT, struct.pack('<H', inp['trap_act'] & 0xFFFF),
+         ours_tact, struct.pack('<H', inp['trap_act'] & 0xFFFF)),
+        (EXE_OFF_TRAPDET, struct.pack('<H', inp['trap_det'] & 0xFFFF),
+         ours_tdet, struct.pack('<H', inp['trap_det'] & 0xFFFF)),
+    )
+    own_last = (1, 0) if side == 'orig' else (0, 1)   # 0 = exe, 1 = ours
+    for which in own_last:
+        for pl in plants:
+            w(this_addr + pl[2 * which], pl[2 * which + 1])
+    # The state compare replays each side's writes onto its this_init, so the
+    # baseline must be the SAME on both sides: a canonical image (ours plants,
+    # then the exe's) rather than this side's own-last memory.  Only the
+    # overlapped bytes differ between the two, and neither body writes them
+    # on any path these sets take (the write logs are compared separately).
+    canon = bytearray(THIS_SIZE)
+    for which in (1, 0):
+        for pl in plants:
+            off, data = pl[2 * which], pl[2 * which + 1]
+            canon[off:off + len(data)] = data
+    m.this_init = bytes(canon)
 
     # oab: const CPoint& only; both pointer args differ by construction.
     m.add_stub({'name': 'oab', 'kind': 'code', 'addr': addrs['oab_' + side],

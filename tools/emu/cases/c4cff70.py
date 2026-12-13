@@ -106,6 +106,24 @@ OURS_OFF = {'pos_x': 0x8, 'pos_y': 0xC, 'rec20src': 0x5CC, 'rec22src': 0x5D0,
             'name32': 0x624, 'trap0': 0x644, 'getresref_this': 0x654,
             'walk_x': 0x660, 'walk_y': 0x664}
 
+# OURS_OFF was measured on a build where CGameAIBase::m_randValue sat at
+# 0x5DC.  #249 packed CAIObjectType and moved every CGameTrigger member from
+# the AI base upward by the same amount (0x4C), so the table is rebased on
+# the live PDB instead of re-pinned: the 0x100+ entries follow m_randValue,
+# and the asserts fail loudly if the move ever stops being uniform.
+OURS_ANCHOR = 0x5DC
+
+
+def ours_off(ctx):
+    import layout
+    from pathlib import Path
+    ao = layout.our_offsets(Path(ctx['pdb']), 'CGameTrigger')
+    delta = ao['m_randValue'][0] - OURS_ANCHOR
+    assert ao['m_pos'][0] == OURS_OFF['pos_x'], hex(ao['m_pos'][0])
+    assert ao['m_nPolygon'][0] == 0x63C + delta, hex(ao['m_nPolygon'][0])
+    assert ao['m_drawPoly'][0] == 0x680 + delta, hex(ao['m_drawPoly'][0])
+    return {k: (v + delta if v >= 0x100 else v) for k, v in OURS_OFF.items()}
+
 CASE = {
     'name': 'CGameTrigger::Marshal',
     'short': 'CGameTrigger::Marshal',
@@ -133,7 +151,7 @@ CASE = {
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
-    off = EXE_OFF if side == 'orig' else OURS_OFF
+    off = EXE_OFF if side == 'orig' else ours_off(ctx)
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x680)
     ptblk = blk_alloc(4)         # CGameTrigger** ppTrigger
