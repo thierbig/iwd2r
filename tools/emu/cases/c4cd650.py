@@ -166,12 +166,12 @@ def _geo(side, pe):
     ch = layout.our_offsets(pdb, 'CBaldurChitin')
     bm = layout.our_offsets(pdb, 'CBaldurMessage')
     assert ge['m_effectID'] == (0xC, 4)
-    assert tr['m_dwFlags'] == (0x630, 4)
-    assert tr['m_trapDetectionDifficulty'][0] == 0x668
-    assert tr['m_trapActivated'][0] == 0x66C
-    assert tr['m_trapDetected'][0] == 0x66E
-    assert tr['m_drawPoly'][0] == 0x680
-    assert tr['m_id'][0] == 0x64
+    assert tr['m_dwFlags'] == (0x5E4, 4)
+    assert tr['m_trapDetectionDifficulty'][0] == 0x61C
+    assert tr['m_trapActivated'][0] == 0x620
+    assert tr['m_trapDetected'][0] == 0x622
+    assert tr['m_drawPoly'][0] == 0x634
+    assert tr['m_id'][0] == 0x60
     assert tr['m_typeAI'][0] == 0x24
     handler = ch['m_cMessageHandler'][0]
     # no absolute pin: the handler offset moves with layout (0x49D0 ->

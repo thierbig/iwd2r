@@ -46,7 +46,7 @@ Waivers (all listing-verified against /tmp listings of both sides):
     0x4c843d/0x4c845a (machine.py takes a code-stub 'addr' verbatim, so
     the fake vtable slot can live on STUB_PAGE).  The transferred item's
     [item+0] -> a second fake vtable whose slot 0 is the deleting-dtor
-    stub (exe 0x4E78E0, ours real ??_GCItem@@QAEPAXI@Z mapped): both
+    stub (exe 0x4E78E0, ours real ??_GCItem@@UAEPAXI@Z mapped): both
     sg arms issue `push 1; call *(edx)` virtual deletes after AddMessage
     (0x4c85e6 / 0x4c8780).  Host plants are invisible to every verdict:
     run_case replays run writes onto pre-plant snapshots, so only what
@@ -135,9 +135,9 @@ CASE = {
         'itemcopy_orig': 0x4E7900,
         'itemcopy_ours': ('map', '??0CItem@@QAE@ABV0@@Z'),
         'itemdtor_orig': 0x4E8180,
-        'itemdtor_ours': ('map', '??1CItem@@QAE@XZ'),
+        'itemdtor_ours': ('map', '??1CItem@@UAE@XZ'),
         'deldtor_orig': 0x4E78E0,
-        'deldtor_ours': ('map', '??_GCItem@@QAEPAXI@Z'),
+        'deldtor_ours': ('map', '??_GCItem@@UAEPAXI@Z'),
         'flags_orig': 0x4E9BE0,
         'flags_ours': ('map', '?GetFlagsFile@CItem@@QAEIXZ'),
         'portrait_orig': 0x5AF4E0,
@@ -174,12 +174,12 @@ def _geo(side, pe):
     assert go['m_objectType'][0] == 4
     assert cc['m_pArea'][0] == 0x14
     mid = cc['m_id'][0]
-    assert mid == 0x64
+    assert mid == 0x60
     assert cs['m_id'][0] == mid
     lst = cc['m_lstItems'][0]
-    assert lst == 0x608
+    assert lst == 0x5BC
     equip = cs['m_equipment'][0]
-    assert equip == 0x41A8
+    assert equip == 0x4154
     return {'mpa': cc['m_pArea'][0], 'mid': mid, 'lst': lst, 'equip': equip,
             'mpgame': ch['m_pObjectGame'][0],
             'handler': ch['m_cMessageHandler'][0]}
