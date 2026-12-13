@@ -508,6 +508,35 @@ class Machine:
             # import (a plain 'ret 0' stub would corrupt every lookup key).
             c = stack_args[0] & 0xFF
             retval = (c - 0x20) if 0x61 <= c <= 0x7A else c
+        elif action in ('strlen', 'strchr', 'strrchr'):
+            # CRT string scans over live emulated memory (strlen(s),
+            # strchr(s, ch), strrchr(s, ch)): the compared token is the
+            # byte content at the pointer, not the returned address --
+            # each side's CRT hands back a pointer into its own buffer
+            # and _norm can never make raw pointer tokens match, so the
+            # scan must actually run over the emulated bytes (c5efb60:
+            # exe in-image CRT vs ours ucrt strchr/strrchr imports both
+            # landing on the same fetched text).
+            if action == 'strlen':
+                s = stack_args[0]
+                n = 0
+                while uc.mem_read(s + n, 1)[0]:
+                    n += 1
+                retval = n
+            else:
+                s = stack_args[0]
+                ch = stack_args[1] & 0xFF
+                retval = 0
+                i = 0
+                while True:
+                    b = uc.mem_read(s + i, 1)[0]
+                    if b == 0:
+                        break
+                    if b == ch:
+                        retval = (s + i) & 0xFFFFFFFF
+                        if action == 'strchr':
+                            break
+                    i += 1
         else:
             resp = spec.get('ret_by_ecx')
             if resp is not None:

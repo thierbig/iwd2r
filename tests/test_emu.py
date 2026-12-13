@@ -685,6 +685,49 @@ class UnicornGatedTests(unittest.TestCase):
         m._apply_stub(m.stubs[machine.STUB_PAGE + 0x10])
         self.assertEqual(m.terminated, ('Assert', ['0x00000000']))
 
+    def test_stub_live_string_scan_actions(self):
+        """'strlen' / 'strchr' / 'strrchr' run the CRT scan over the LIVE
+        emulated bytes: strlen hands back the length, strchr the FIRST
+        match pointer, strrchr the LAST match pointer, both scanners 0 on
+        no match.  A scripted ret could never serve -- the caller consumes
+        the returned pointer (index = ret - buffer), and each side's CRT
+        would return a pointer into its own buffer, so the scan must
+        actually walk the bytes (c5efb60: exe in-image CRT vs ours' ucrt
+        strchr/strrchr imports over the same fetched text).  Drives
+        _apply_stub directly, like the ret:'ecx' test."""
+        import struct
+        import machine
+        from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EAX
+        if not self.ORIG.exists():
+            self.skipTest('original exe not present')
+        m = machine.Machine('orig', machine.PeImage(self.ORIG), machine.STUB_PAGE,
+                            'cdecl', machine.BLK_LO, 0x40, [])
+        buf = machine.ESP0 - 0x200          # scratch below the entry frame
+        m.uc.mem_write(buf, b'one.two.three\0')
+        m.add_stub({'name': 'lstrlenA', 'kind': 'code', 'addr': machine.STUB_PAGE,
+                    'conv': 'stdcall', 'nargs': 1, 'pop': 4, 'action': 'strlen'})
+        m.add_stub({'name': 'strchr', 'kind': 'code',
+                    'addr': machine.STUB_PAGE + 0x10,
+                    'conv': 'cdecl', 'nargs': 2, 'pop': 0, 'action': 'strchr'})
+        m.add_stub({'name': 'strrchr', 'kind': 'code',
+                    'addr': machine.STUB_PAGE + 0x20,
+                    'conv': 'cdecl', 'nargs': 2, 'pop': 0, 'action': 'strrchr'})
+
+        def call(addr, *args):
+            esp = machine.ESP0 - 0x20
+            m.uc.mem_write(esp, struct.pack('<I', machine.RET_MAGIC))
+            for i, a in enumerate(args):
+                m.uc.mem_write(esp + 4 + 4 * i, struct.pack('<I', a))
+            m.uc.reg_write(UC_X86_REG_ESP, esp)
+            m._apply_stub(m.stubs[addr])
+            return m.uc.reg_read(UC_X86_REG_EAX)
+
+        self.assertEqual(call(machine.STUB_PAGE, buf), 13)
+        self.assertEqual(call(machine.STUB_PAGE + 0x10, buf, ord('.')), buf + 3)
+        self.assertEqual(call(machine.STUB_PAGE + 0x20, buf, ord('.')), buf + 7)
+        self.assertEqual(call(machine.STUB_PAGE + 0x10, buf, ord('z')), 0)
+        self.assertEqual(call(machine.STUB_PAGE + 0x20, buf, ord('z')), 0)
+
     def test_preseed_heap_full_size_blob_survives_next_preseed(self):
         """A preseed_heap blob with len(content) == size keeps its LAST
         content byte once the next blob is preseeded: the refcount byte
