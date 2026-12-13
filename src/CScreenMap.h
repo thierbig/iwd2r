@@ -22,6 +22,15 @@ typedef struct MAP_CHAR_POSITIONS {
     LONG id;
 } MAP_CHAR_POSITIONS;
 
+// The exe's CScreenMap is packed to 2 as well: its m_pVirtualKeys array
+// starts at +0x106 (the shared GetVirtualKeys body 0x699610 is
+// `lea eax, [ecx+0x106]; ret`) straight behind CBaldurEngine's +0x106 end,
+// and CScreenMap::GetCtrlKey (0x6405A0) reads m_bCtrlKeyDown at +0x1374
+// (`mov al, byte ptr [ecx+0x1374]`). +0x106 is 2 mod 4, so the align-4
+// CKeyInfo array only lands there inside a pack(2) region; unpacked it went
+// to +0x108 (and, with the old short CBaldurEngine, to +0x104), and the
+// later members ran off with it.
+#pragma pack(push, 2)
 class CScreenMap : public CBaldurEngine {
 public:
     CScreenMap();
@@ -96,6 +105,19 @@ public:
     /* 1374 */ BOOL m_bCtrlKeyDown;
 };
 
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CScreenMap) == 0x1378,
+    "CScreenMap must span 0x1378 on 32-bit builds (m_bCtrlKeyDown ends at +0x1378)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenMap, m_pVirtualKeys) == 0x106,
+    "m_pVirtualKeys sits at CScreenMap+0x106 in the exe (0x699610)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenMap, m_pVirtualKeysFlags) == 0x3D6,
+    "m_pVirtualKeysFlags sits at CScreenMap+0x3D6 (the array is 90 x 8)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenMap, m_lPopupStack) == 0x430,
+    "m_lPopupStack sits at CScreenMap+0x430");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenMap, m_bCtrlKeyDown) == 0x1374,
+    "m_bCtrlKeyDown sits at CScreenMap+0x1374 in the exe (0x6405a2)");
+#pragma pack(pop)
+
 class CUIControlButtonMapWorld : public CUIControlButton {
 public:
     CUIControlButtonMapWorld(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
@@ -103,6 +125,20 @@ public:
     void OnLButtonClick(CPoint pt) override;
 };
 
+// The exe's CUIControlButtonMapAreaMap is packed to 2, the same family as
+// CUIControlBase/CUIControlButton: its ctor (0x6428D0) constructs m_vmMap
+// with `lea edi, [esi+0x666]` and m_critSect with `lea ebp, [esi+0x73a]`
+// (both 2 mod 4), zeroes m_pArea with `mov dword [esi+0x71a]`, installs the
+// field_7BE list's vtable with `mov dword [esi+0x7be], 0x856598` (also 2 mod
+// 4), writes m_nCharInArea with `mov word [esi+0x7b6]`, m_nUserNoteId = 10
+// with `mov dword [esi+0x7b8], 0xa` and field_7BC with `mov byte
+// [esi+0x7bc]`. CGameAreaNotes::DeleteANote sets that byte through the
+// control (`mov byte ptr [ecx+0x7bc], 1` at 0x47BE50), and sub_642C90 reads
+// field_71E back (`mov al, byte ptr [edi+0x71e]` at 0x642C96). Unpacked, the
+// align-4 members rounded every one of those up: m_vmMap to +0x668 and
+// field_7BC to +0x7C4, the 8-byte divergence the map-control finding
+// reported.
+#pragma pack(push, 2)
 class CUIControlButtonMapAreaMap : public CUIControlButton {
 public:
     CUIControlButtonMapAreaMap(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
@@ -153,6 +189,23 @@ public:
     /* 07BE */ CList<DWORD> field_7BE;
     /* 07DA */ unsigned char field_7DA;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CUIControlButtonMapAreaMap) == 0x7DC,
+    "CUIControlButtonMapAreaMap must span 0x7DC on 32-bit builds (field_7DA ends at +0x7DB)");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonMapAreaMap, m_vmMap) == 0x666,
+    "m_vmMap sits at +0x666 in the exe (the ctor's lea at 0x642916)");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonMapAreaMap, m_pArea) == 0x71A,
+    "m_pArea sits at +0x71A in the exe (0x642a8a)");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonMapAreaMap, m_critSect) == 0x73A,
+    "m_critSect sits at +0x73A in the exe (the ctor's lea at 0x642927)");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonMapAreaMap, m_charPositions) == 0x76E,
+    "m_charPositions sits at +0x76E (the entries are 12 bytes, ending at +0x7B6)");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonMapAreaMap, m_nUserNoteId) == 0x7B8,
+    "m_nUserNoteId sits at +0x7B8 in the exe (0x642acf)");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonMapAreaMap, field_7BC) == 0x7BC,
+    "field_7BC sits at +0x7BC in the exe (0x64299e and DeleteANote's 0x47be50)");
+#pragma pack(pop)
 
 class CUIControlButtonMapError : public CUIControlButton {
 public:

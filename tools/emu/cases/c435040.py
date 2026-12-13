@@ -273,7 +273,7 @@ def build(side, inp, pe, addrs, ctx):
     # `call [edx+slot]` lands on the stub.  Slots drift (+0x2c exe vs
     # +0x24 ours) while the NAME matches for calls_eq; receiver and the
     # engine-pointer arg are the same planted addresses both sides.
-    slot = EXE_SELENG_SLOT if side == 'orig' else 0x24
+    slot = EXE_SELENG_SLOT  # #248: ours dispatches on the exe's slot now
     m.add_stub({'name': 'CActiveEngine::SelectEngine', 'kind': 'iat',
                 'addr': fake_vt + slot, 'conv': 'thiscall', 'nargs': 1,
                 'pop': 4, 'default': {'ret': 0}})

@@ -21,8 +21,10 @@ class CWarp;
 // +0x14 is the timer's own POSITION in it), +0x18 is the period and +0x1C the
 // accumulator of 10000 / CChitin::TIMER_UPDATES_PER_SECOND. In release MFC
 // CObject has three virtuals, so the class's first own virtual is at
-// vtable+0xC there; our compat CObject has one (the destructor), so it sits at
-// +0x4 here - every call is by name, so behaviour is the same.
+// vtable+0xC there; compat's CObject now carries the same three (the
+// GetRuntimeClass slot, the destructor and the empty Serialize -- see
+// compat/mfc_list.h), so Update sits at vtable+0xC on the MSVC builds too
+// (the Itanium-ABI builds add their D1/D0 destructor pair, one slot more).
 class CWarpTimer : public CObject {
 public:
     /* 0004 */ BOOL field_4; // #guess: fires every update

@@ -11,9 +11,28 @@
 struct __POSITION;
 typedef __POSITION* POSITION;
 
+class CRuntimeClass;
+class CArchive;
+
+// MFC's release CObject carries three vtable slots before any derived class's
+// first own virtual: the exe's CScreenMap vftable (0x85638C) has
+// +0x00 the GetRuntimeClass thunk (0x7FC8A4, `mov eax, 0x85F948; ret` --
+// CObject's runtime class), +0x04 the scalar deleting dtor (0x6405F0) and
+// +0x08 the empty Serialize (0x799E60, `ret 4`), and
+// CBaldurEngine::InvalidateCursorRect is the first own virtual at +0x0C.
+// The CRes table has the same shape (CRes.h: GetRuntimeClass@0, dtor@4,
+// Serialize@8, OnResourceFreed@0xC). With only the dtor here, every
+// CObject-derived vtable ran two slots early -- the compiled
+// CBaldurEngine::GetManager sat at +0xC4 where the exe calls it through
+// +0xCC (0x47BCD1, 0x47BD25). The two added slots are layout-only: nothing
+// in the tree calls GetRuntimeClass or Serialize (no IsKindOf, no CArchive),
+// and the runtime class the exe returns is CObject's own because no engine
+// class carries a DECLARE_DYNAMIC.
 class CObject {
 public:
-    virtual ~CObject() { }
+    /* 0000 */ virtual CRuntimeClass* GetRuntimeClass() const { return nullptr; }
+    /* 0004 */ virtual ~CObject() { }
+    /* 0008 */ virtual void Serialize(CArchive& ar) { (void)ar; }
 };
 
 // Derives from CObject, as in MFC, so the destructor is virtual and engine

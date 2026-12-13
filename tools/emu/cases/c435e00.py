@@ -332,7 +332,7 @@ def build(side, inp, pe, addrs, ctx):
     # Slots drift (+0x2c exe 0x435f40 vs +0x24 ours 0x689e1d) while the
     # NAME matches for calls_eq; receiver = the planted pae blob and
     # the arg = the planted world blob, the same addresses both sides.
-    slot = EXE_SELENG_SLOT if side == 'orig' else 0x24
+    slot = EXE_SELENG_SLOT  # #248: ours dispatches on the exe's slot now
     m.add_stub({'name': 'CActiveEngine::SelectEngine', 'kind': 'iat',
                 'addr': fake_vt + slot, 'conv': 'thiscall', 'nargs': 1,
                 'pop': 4, 'default': {'ret': 0}})

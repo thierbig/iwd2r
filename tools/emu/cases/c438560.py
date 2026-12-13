@@ -225,10 +225,10 @@ def build(side, inp, pe, addrs, ctx):
 #LeaveAreaLuaPanic member.Bart lane : ours' CScreenWorld layout
 #must NOT be "fixed".If these fire, a CScreenWorld relayout
 #landed-- re - derive the drift below, do not edit the class.
-        assert pend == 0x1183, 'm_bLeaveAreaLuaPanicPending (0x1c drift)'
+        assert pend == 0x1187, 'm_bLeaveAreaLuaPanicPending (0x18 drift)'
         assert _off(sw, 'm_ulLeaveAreaLuaPanicTimer') == pend + 1, 'timer'
         drift = EXE_SW_PENDING - pend      # the reconciliation constant
-        assert drift == 0x1C, 'CScreenWorld drift (Bart lane, kept)'
+        assert drift == 0x18, 'CScreenWorld drift (Bart lane, kept)'
 
 #-- image constant(exe side) : the timer addend static is 90 -- -- -- -
     if side == 'orig':
