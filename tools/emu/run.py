@@ -96,20 +96,30 @@ def import_addr(pe_u, name):
 def resolve(spec, machine, truth, publics, pe_u):
     """Case address spec (fix 2): int stays (vanilla literal / shared
     constant), str is a map name, ('map', name) / ('import', 'dll!sym')
-    resolve at run time, [spec, ...] is a multi-site hook list."""
+    resolve at run time, [spec, ...] is a multi-site hook list, and
+    ('map?', name) is the OPTIONAL map form: a header inline our compiler
+    may inline at every call site (so the linker emits no out-of-line body)
+    resolves to None instead of failing the case, and the case skips the
+    stub it would have put there.  Such a stub is a normalisation hook, so
+    its absence changes nothing the comparison measures."""
     if isinstance(spec, int):
         return spec
     if isinstance(spec, str):
         return map_addr(machine, truth, publics, spec)
     if isinstance(spec, list):
         return [resolve(s, machine, truth, publics, pe_u) for s in spec]
-    if (isinstance(spec, tuple) and len(spec) == 2
-            and spec[0] in ('map', 'import') and isinstance(spec[1], str)):
+    if isinstance(spec, tuple) and len(spec) == 2 and isinstance(spec[1], str):
+        if spec[0] == 'map?':
+            try:
+                return map_addr(machine, truth, publics, spec[1])
+            except CaseError:
+                return None
         if spec[0] == 'map':
             return map_addr(machine, truth, publics, spec[1])
-        return import_addr(pe_u, spec[1])
+        if spec[0] == 'import':
+            return import_addr(pe_u, spec[1])
     raise CaseError(f'bad address spec {spec!r}: int | str | '
-                    '("map"|"import", name) | [spec, ...]')
+                    '("map"|"map?"|"import", name) | [spec, ...]')
 
 
 _LAYOUTS = {}

@@ -413,18 +413,22 @@ class CaseContractTests(unittest.TestCase):
 
     def _valid_spec(self, spec, name, key):
         """Address-spec shape (fix 2): int (vanilla literal / shared constant)
-        | str (map name) | ('map'|'import', name) | non-empty list of specs."""
+        | str (map name) | ('map'|'map?'|'import', name) | non-empty list of
+        specs.  'map?' is the optional form for a header inline the build may
+        not emit out of line: it resolves to None and the case skips the
+        stub, so it is a legal spec wherever the case can handle None."""
         if isinstance(spec, (int, str)):
             return
         if (isinstance(spec, tuple) and len(spec) == 2
-                and spec[0] in ('map', 'import') and isinstance(spec[1], str)):
+                and spec[0] in ('map', 'map?', 'import')
+                and isinstance(spec[1], str)):
             return
         if isinstance(spec, list) and spec:
             for s in spec:
                 self._valid_spec(s, name, key)
             return
         self.fail(f"{name}: {key}: bad address spec {spec!r}: int | str | "
-                  '("map"|"import", name) | [spec, ...]')
+                  '("map"|"map?"|"import", name) | [spec, ...]')
 
     def test_case_modules(self):
         import run                                                   # tools/emu

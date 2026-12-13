@@ -106,7 +106,10 @@ CASE = {
         # ours-only: exe inlines these (empty-global init of sPlayerName,
         # flat member loads through [baldur+0x1C54]+0x375A)
         'ctordef_ours': ('map', '??0CString@@QAE@XZ'),
-        'rroa_ours': ('map', '?GetRemoteObjectArray@CInfGame@@QAEPAVCGameRemoteObjectArray@@XZ'),
+        # header inline: a build that inlines every use emits no
+        # out-of-line body, and the stub below is skipped
+        'rroa_ours': ('map?', '?GetRemoteObjectArray@CInfGame@@'
+                      'QAEPAVCGameRemoteObjectArray@@XZ'),
         # image constants: asserted live, never planted
         'hdrlen_orig': 0x85E670,
         'invalid_orig': 0x851878,
@@ -233,10 +236,11 @@ def build(side, inp, pe, addrs, ctx):
                     'default': {'ret': 0}, 'inline_ok': True})
         # ours: GetObjectGame()->GetRemoteObjectArray() per Find; exe
         # loads the array out of its own embed inline
-        m.add_stub({'name': 'CInfGame accessor rroa_ours', 'kind': 'code',
-                    'addr': addrs['rroa_ours'], 'conv': 'thiscall',
-                    'nargs': 0, 'pop': 0, 'default': {'ret': game + rmt_off},
-                    'inline_ok': True})
+        if addrs['rroa_ours'] is not None:   # None: inlined at every use
+            m.add_stub({'name': 'CInfGame accessor rroa_ours', 'kind': 'code',
+                        'addr': addrs['rroa_ours'], 'conv': 'thiscall',
+                        'nargs': 0, 'pop': 0, 'default': {'ret': game + rmt_off},
+                        'inline_ok': True})
     return m
 
 

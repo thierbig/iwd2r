@@ -176,7 +176,10 @@ CASE = {
         # flat member loads through game+0x1BB2/0x372C/0x375A/0x422C)
         'ctordef_ours': ('map', '??0CString@@QAE@XZ'),
         'operassign_ours': ('map', '??4CString@@QAEAAV0@ABV0@@Z'),
-        'rroa_ours': ('map', '?GetRemoteObjectArray@CInfGame@@QAEPAVCGameRemoteObjectArray@@XZ'),
+        # header inline: a build that inlines every use emits no
+        # out-of-line body, and the stub below is skipped
+        'rroa_ours': ('map?', '?GetRemoteObjectArray@CInfGame@@'
+                      'QAEPAVCGameRemoteObjectArray@@XZ'),
         'goa_ours': ('map', '?GetObjectArray@CInfGame@@QAEPAVCGameObjectArray@@XZ'),
         'gms_ours': ('map', '?GetMultiplayerSettings@CInfGame@@QAEPAVCMultiplayerSettings@@XZ'),
         'ggs_ours': ('map', '?GetGameSave@CInfGame@@QAEPAVCGameSave@@XZ'),
@@ -416,6 +419,8 @@ def build(side, inp, pe, addrs, ctx):
                         ('goa_ours', obj_off),
                         ('gms_ours', set_rel),
                         ('ggs_ours', mode_off - m_mode_rel)):
+            if addrs[nm] is None:
+                continue        # inlined at every use in this build
             m.add_stub({'name': 'CInfGame accessor ' + nm, 'kind': 'code',
                         'addr': addrs[nm], 'conv': 'thiscall',
                         'nargs': 0, 'pop': 0, 'default': {'ret': game + off},
