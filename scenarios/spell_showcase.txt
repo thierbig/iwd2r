@@ -68,7 +68,20 @@
 #
 # About 10,900 frames with three character generations: real input
 # (play.py --vm) plays them in real time, 30 a second, about 360 s;
-# the sandbox's slower screens need more:
+# the sandbox's slower screens need more.
+#
+# Status (2026-12-13, w3rec1): recorded on MARVIN (seed 1, injector exit
+# 0, last frame 11749) and compared on FW13CACHY with
+# tools/rig/replay.py compare against replay-runs/spell_showcase1: 76 of
+# the 81 checkpoints match, everything up to and including leg6 (frame
+# 8642). The compare then diverges at frame 8760, where the third
+# member walks 1357,982 -> 1261,943 -> 1185,861 against the original's
+# 1357,982 -> 1309,910 -> 1197,852 (both reach 1160,834 at frame 8820),
+# so from goblin_sighted on the AI rand state, the explored count and
+# the whole fight differ. A second recording (spell_showcase2) matches
+# the first on every compared field of the run, so the divergence is on
+# our side. No .expect.json is committed: this scenario is not evidence
+# until that is fixed (docs/followups.md, the rear follower's route).
 # timeout: 900
 wait 150
 checkpoint menu
