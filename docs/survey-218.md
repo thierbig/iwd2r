@@ -45,9 +45,9 @@ The four name families give the 241 rows below; the boundary section adds `0x4E7
 | family | rows | CASEABLE | REPLAY | NEEDS-STATE | SKIP |
 |---|---:|---:|---:|---:|---:|
 | `CGameEffect*` / `IcewindCGameEffect*` | 118 | 50 | 15 | 47 | 6 |
-| `CGameSprite*` | 117 | 10 | 47 | 36 | 24 |
+| `CGameSprite*` | 117 | 10 | 46 | 37 | 24 |
 | `CPersistantEffect*` | 6 | 1 | 5 | 0 | 0 |
-| **Total** | **241** | **61** | **67** | **83** | **30** |
+| **Total** | **241** | **61** | **66** | **84** | **30** |
 
 
 
@@ -82,7 +82,7 @@ sum of the fourteen batches is the 61 caseable rows.
 | scenario | existing? | rows |
 |---|---|---|
 | `first_fight` | existing (green) | 0x4A7900, 0x4AB510, 0x4AD3C0, 0x737EF0, 0x739B60, 0x7446F0, 0x740270, 0x7349A0, 0x728F80, 0x756930, 0x757540, 0x75D450, 0x7624F0 |
-| `world_entry` | existing (green) | 0x6F3B80, 0x74F830, 0x566BA0 (flip only — already replays) |
+| `world_entry` | existing (green) | 0x74F830, 0x566BA0 (flip only — already replays); **not** 0x6F3B80 (live slot reply, see the verdict table) |
 | `walk_and_talk` | existing (green) | 0x489680, 0x6FBAD0 |
 | `first_fight` (pixel rule-2 probe) | existing | 0x704D40 (reported render divergence, see findings) |
 | `action_bar` extension | existing + extension | 0x71FC00, 0x71F480, 0x746480, 0x7473E0 |
@@ -251,7 +251,7 @@ Every row's own reason and proposed scenario is in the tables below.
 | 0x588570 | CGameSprite_sub_588570 | SKIP | Decided in the WSO wave by frida `dump-588570` (b019, measured frida, side ours — the quick-button dispatch: leader `GetDeny` loop, switch 1 weapon / 2,4,6 ReadySpell / 3 ReadyItem); needs the live object array, so no case, and it is already measured. |
 | 0x5886A0 | CGameSprite_B3AUTO_005886a0 | SKIP | Decided by WSO frida `dump-5886A0` (b019, side ours — the `sub_71A0E0` button-data use under the leader's `GetDeny`); no new case needed. |
 | 0x5960E0 | CGameSprite_UpdateTempSelectedWeaponSet | NEEDS-STATE | Copies the group's first member's `m_nWeaponSet` into the button array's `m_nSelectedWeaponSet`; needs `CAIGroup::GetGroupList` and a sprite shared through the live object array, and the written button-array field is not in the replay dump, so even a scenario that reaches it (any action-bar `SetState`) cannot observe it. |
-| 0x6F3B80 | CGameSprite::sub_6F3B80 | REPLAY | Scenario `world_entry` (existing): the helper places the party sprite into AR1000 (it writes the sprite's area/position, then reads the live area's search/visibility maps, ConnectivityHeight and options), and the `world`/`world_settled` checkpoints compare `world.area` and the party x/y it computed; only the search-map internals are not separately observable. |
+| 0x6F3B80 | CGameSprite::sub_6F3B80 | NEEDS-STATE | The old-area placement helper's only caller is `CBaldurMessage::OnUpdateCharacterSlotReply` (a live multiplayer slot reply: connection established, peer player id, a fetched `MSG_SUBTYPE_PLAYERCHAR_UPDATE_REPLY`), so `world_entry` does not reach it: a probe build at `3c71396e` counted zero entries over the whole scenario (the `[uimisc]` native case logs three), while a probe on `CGameSprite::AddToArea` in the same run logged the party placement the checkpoints compare (72 calls, party id 7143533 at 2414,897). The checkpoints are not evidence for this body; needs a two-client scenario. |
 | 0x6F50A0 | CGameSprite_sub_6F50A0 | NEEDS-STATE | On the party's first hit it writes `TEAM_<n>_ENEMY` for every team bit through the game's `CVariableHash` plus one `CMessageSetVariable` per variable; the handler and the hash are live `CInfGame` members and the variables are not in the replay dump. |
 | 0x6F5330 | CGameSprite_sub_6F5330 | NEEDS-STATE | Death bookkeeping: reads the area's visible-monster count (area+0x434) and infravision byte (+0x1EE), the host flag of `cNetwork`, and writes `<script>_DEAD`, `KILL_<race>_CNT`, the death/kill variables through the game hash with a message each, plus the 32-byte trimmed `CString` script names; none of that state is constructible from a zeroed block and none is dumped. |
 | 0x6FB630 | CGameSprite::AIUpdateFly | NEEDS-STATE | Needs a live sprite's `CGameAnimation` (`GetMoveScale` virtual, slot 0x40) and a running fly action; no scenario flies a party member (only non-party creature hp/effect counts are dumped), and the Catch2 `[ai][data]` test drives ours only. |
