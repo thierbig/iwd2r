@@ -163,6 +163,15 @@ public:
     /* 1476 */ C2DArray m_tSubRace;
 };
 
+// The exe's inventory controls are packed to 2 like CUIControlButton itself:
+// CUIControlButtonInventorySlot::OnLButtonUp (0x62D890) tests field_666 at
+// +0x666 and clears it in the tail, and the case's payload reads field_66A at
+// +0x66A (PR #253's rig pin).  Declared unpacked, the class's align-4 members
+// round up behind CUIControlButton's 0x666 base to +0x668/+0x66C and every
+// sibling in this file shifts with them.  The whole control block below is
+// packed; CScreenInventory itself is a separate finding and stays as it is.
+#pragma pack(push, 2)
+
 class CUIControlButtonInventorySlot : public CUIControlButton {
 public:
     CUIControlButtonInventorySlot(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
@@ -275,7 +284,6 @@ public:
 // m_item at 0x66A.  Unpacked, CItem's align-4 members would pad m_item to
 // 0x66C.  (CItem itself stays unpacked; the pack(2) here is what places
 // m_item at 0x66A.)
-#pragma pack(push, 2)
 class CUIControlButtonInventoryHistoryIcon : public CUIControlButton {
 public:
     CUIControlButtonInventoryHistoryIcon(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
@@ -287,7 +295,6 @@ public:
     /* 0666 */ CItem* m_pItem;
     /* 066A */ CItem m_item;
 };
-#pragma pack(pop)
 
 class CUIControlButtonInventoryAbilitiesAbility : public CUIControlButton3State {
 public:
@@ -356,5 +363,32 @@ public:
     ~CUIControlButtonInventoryError() override;
     void OnLButtonClick(CPoint pt) override;
 };
+
+#pragma pack(pop)
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h: the exe's
+// offsets its own bodies prove, per the comments above and PR #253's pin.
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonInventorySlot, field_666) == 0x666,
+    "field_666 sits at CUIControlButtonInventorySlot+0x666 in the exe (0x62d890)");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonInventorySlot, field_66A) == 0x66A,
+    "field_66A sits at CUIControlButtonInventorySlot+0x66A in the exe (0x62d890)");
+static_assert(sizeof(void*) != 4 || sizeof(CUIControlButtonInventorySlot) == 0x66E,
+    "CUIControlButtonInventorySlot must span 0x66E on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonInventoryColor, m_pDecal) == 0x666,
+    "m_pDecal sits at CUIControlButtonInventoryColor+0x666");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonInventoryColor, m_pPalette) == 0x66A,
+    "m_pPalette sits at CUIControlButtonInventoryColor+0x66A");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonInventoryColorChoice, m_pDecal) == 0x666,
+    "m_pDecal sits at CUIControlButtonInventoryColorChoice+0x666");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonInventoryColorChoice, m_pPalette) == 0x66A,
+    "m_pPalette sits at CUIControlButtonInventoryColorChoice+0x66A");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonInventoryAbilitiesAbility, m_cButtonData) == 0x66E,
+    "m_cButtonData sits at CUIControlButtonInventoryAbilitiesAbility+0x66E");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlPortraitInventory, field_666) == 0x666,
+    "field_666 sits at CUIControlPortraitInventory+0x666");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonInventoryHistoryIcon, m_pItem) == 0x666,
+    "m_pItem sits at CUIControlButtonInventoryHistoryIcon+0x666 (0x633d50)");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonInventoryHistoryIcon, m_item) == 0x66A,
+    "m_item sits at CUIControlButtonInventoryHistoryIcon+0x66A (0x633d50)");
 
 #endif /* CSCREENINVENTORY_H_ */
