@@ -268,16 +268,17 @@ TEST_CASE("wizard spell slots (42) add known spells for the flagged level", "[ef
     REQUIRE(pGame->m_spells.m_nCount >= 2);
 
     // One memorised spell at level 0 with a slot (field_4 = 1), and one
-    // without any slot (field_4 = 0), which the original skips.
-    CGameSpriteGroupedSpellList* pSpells = pSprite->m_derivedStats.sub_447B00(CAIObjectType::C_BARD);
-    pSpells->Add(0, 0, 1, 1, 0);
-    pSpells->Add(1, 0, 0, 0, 0);
-    REQUIRE(pSpells->m_nHighestLevel == 1);
+    // without any slot (field_4 = 0), which the original skips. The BARD
+    // block is the body's first, so it walks the derived-stats list.
+    CGameSpriteGroupedSpellList* pDerived = pSprite->m_derivedStats.sub_447B00(CAIObjectType::C_BARD);
+    pDerived->Add(0, 0, 1, 1, 0);
+    pDerived->Add(1, 0, 0, 0, 0);
+    REQUIRE(pDerived->m_nHighestLevel == 1);
 
     // The class walks test the AI type's class mask (one bit per class id).
-    new (&pSprite->m_typeAI) CAIObjectType(0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 1 << (CAIObjectType::C_WIZARD - 1));
+    new (&pSprite->m_typeAI) CAIObjectType(0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 1 << (CAIObjectType::C_BARD - 1));
 
-    CGameSpriteSpellList* pKnown = pSprite->m_spells.m_spellsByClass[pGame->GetSpellcasterIndex(CAIObjectType::C_WIZARD)].GetSpellsAtLevel(0);
+    CGameSpriteSpellList* pKnown = pSprite->m_spells.m_spellsByClass[pGame->GetSpellcasterIndex(CAIObjectType::C_BARD)].GetSpellsAtLevel(0);
 
     // Nothing flagged: nothing is added, and the original does not set m_done.
     CHECK(Apply(pSprite, CGAMEEFFECT_SPELLMEMORIZATIONMAGE, 0, 2, 0) == FALSE);
@@ -295,6 +296,30 @@ TEST_CASE("wizard spell slots (42) add known spells for the flagged level", "[ef
 
     // The other classes of the group are gated by the same mask.
     CHECK(pSprite->m_spells.m_spellsByClass[pGame->GetSpellcasterIndex(CAIObjectType::C_SORCERER)].m_lists[0].m_List.size() == 0);
+
+    // The blocks after the first do not walk the derived list: each assigns
+    // the sprite's own grouped list for its class over it (0x4B1960's second
+    // block hands that list to 0x444D10 as the destination) before walking,
+    // so a WIZARD-only mask walks the sprite's wizard list and leaves the
+    // derived list holding a copy of it.
+    CGameSpriteGroupedSpellList* pWizardGroup = pSprite->GetSpells(CAIObjectType::C_WIZARD);
+    pWizardGroup->Add(0, 0, 1, 1, 0);
+    CGameSpriteSpellList* pWizard = pWizardGroup->GetSpellsAtLevel(0);
+    new (&pSprite->m_typeAI) CAIObjectType(0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 1 << (CAIObjectType::C_WIZARD - 1));
+
+    CHECK(Apply(pSprite, CGAMEEFFECT_SPELLMEMORIZATIONMAGE, 1, 2, 0) == FALSE);
+
+    REQUIRE(pWizard->m_List.size() == 1);
+    CHECK(pWizard->m_List[0].m_nID == 0);
+    CHECK(pWizard->m_List[0].field_4 == 3);
+    CHECK(pWizard->m_List[0].field_8 == 3);
+    CHECK(pWizard->field_10 == 3);
+
+    CHECK(pDerived->m_nHighestLevel == 1);
+    REQUIRE(pDerived->m_lists[0].m_List.size() == 1);
+    CHECK(pDerived->m_lists[0].m_List[0].m_nID == 0);
+    CHECK(pDerived->m_lists[0].m_List[0].field_4 == 1);
+    CHECK(pDerived->m_lists[0].field_10 == 1);
 }
 
 TEST_CASE("priest spell slots (62) add known spells for the flagged level", "[effects][data]")
@@ -306,11 +331,11 @@ TEST_CASE("priest spell slots (62) add known spells for the flagged level", "[ef
 
     REQUIRE(pGame->m_spells.m_nCount >= 2);
 
-    // The priest effect reads the cleric's list (the group's lowest class).
-    CGameSpriteGroupedSpellList* pSpells = pSprite->m_derivedStats.sub_447B00(CAIObjectType::C_CLERIC);
-    pSpells->Add(0, 0, 1, 1, 0);
-    pSpells->Add(1, 0, 0, 0, 0);
-    REQUIRE(pSpells->m_nHighestLevel == 1);
+    // The priest effect's first block reads the derived cleric's list.
+    CGameSpriteGroupedSpellList* pDerived = pSprite->m_derivedStats.sub_447B00(CAIObjectType::C_CLERIC);
+    pDerived->Add(0, 0, 1, 1, 0);
+    pDerived->Add(1, 0, 0, 0, 0);
+    REQUIRE(pDerived->m_nHighestLevel == 1);
 
     new (&pSprite->m_typeAI) CAIObjectType(0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 1 << (CAIObjectType::C_CLERIC - 1));
 
@@ -328,6 +353,29 @@ TEST_CASE("priest spell slots (62) add known spells for the flagged level", "[ef
     CHECK(pKnown->field_10 == 2);
 
     CHECK(pSprite->m_spells.m_spellsByClass[pGame->GetSpellcasterIndex(CAIObjectType::C_DRUID)].m_lists[0].m_List.size() == 0);
+
+    // As in the mage body, the blocks after the first assign the sprite's own
+    // grouped list for the class over the derived one before walking, so a
+    // DRUID-only mask walks the sprite's druid list and leaves the derived
+    // list holding a copy of it.
+    CGameSpriteGroupedSpellList* pDruidGroup = pSprite->GetSpells(CAIObjectType::C_DRUID);
+    pDruidGroup->Add(0, 0, 1, 1, 0);
+    CGameSpriteSpellList* pDruid = pDruidGroup->GetSpellsAtLevel(0);
+    new (&pSprite->m_typeAI) CAIObjectType(0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 1 << (CAIObjectType::C_DRUID - 1));
+
+    CHECK(Apply(pSprite, CGAMEEFFECT_SPELLMEMOIZATIONCLERIC, 1, 2, 0) == FALSE);
+
+    REQUIRE(pDruid->m_List.size() == 1);
+    CHECK(pDruid->m_List[0].m_nID == 0);
+    CHECK(pDruid->m_List[0].field_4 == 3);
+    CHECK(pDruid->m_List[0].field_8 == 3);
+    CHECK(pDruid->field_10 == 3);
+
+    CHECK(pDerived->m_nHighestLevel == 1);
+    REQUIRE(pDerived->m_lists[0].m_List.size() == 1);
+    CHECK(pDerived->m_lists[0].m_List[0].m_nID == 0);
+    CHECK(pDerived->m_lists[0].m_List[0].field_4 == 1);
+    CHECK(pDerived->m_lists[0].field_10 == 1);
 }
 
 TEST_CASE("find familiar (192) refuses non-protagonists and a second familiar", "[effects][data]")
