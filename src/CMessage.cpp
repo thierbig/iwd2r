@@ -5579,9 +5579,11 @@ BOOLEAN CBaldurMessage::WaitForSignal(BYTE signalType, BYTE signalToWaitFor)
     // at 0x4339c1 can never run. With a host byte outside 0..5 the
     // original writes its pre-mark out of bounds past the six-byte
     // marked array (0x4339e6 / 0x433a00), corrupting the caller's
-    // stack; ours keeps the indexed store in bounds instead (bytes 6..7
-    // hit our wider 8-byte local, >= 8 trips the compiler range check).
-    const BYTE nHostPlayer = static_cast<BYTE>(g_pChitin->cNetwork.m_nHostPlayer);
+    // stack. Ours reads the same byte but keeps the guard: a host byte
+    // outside 0..5 (including -1 = 0xFF) is treated as player 0, the
+    // remap the original meant to do.
+    const BYTE nHostByte = static_cast<BYTE>(g_pChitin->cNetwork.m_nHostPlayer);
+    const BYTE nHostPlayer = nHostByte < CNETWORK_MAX_PLAYERS ? nHostByte : 0;
 
     if (signalType == SIGNAL_SERVER) {
         for (INT nPlayer = 0; nPlayer < CNETWORK_MAX_PLAYERS; nPlayer++) {

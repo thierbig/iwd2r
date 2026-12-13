@@ -50,10 +50,9 @@ ours 0x6a8350..0x6a86xx):
     Kept divergence, UNDRIVEN: host byte 6..255 writes the exe's pre-mark
     out of bounds past its six-byte marked construct (0x4339e6 /
     0x433a00 -- stack corruption, UB; with byte 0xff p0 also stays
-    unmarked so the exe would poll forever) while ours keeps the store
-    in bounds (bytes 6..7 land in our 8-byte local, >= 8 trips the
-    /sdl range check) -- no EQUAL is reachable by design, so no set
-    drives it
+    unmarked so the exe would poll forever) while ours treats any host
+    byte outside 0..5 as player 0 (kept guard, no UB copied) -- no
+    EQUAL is reachable by design, so no set drives it
     (same stance as c43a210's undriven host-OOB arm).  Real hosts are
     0..5 whenever a session is open.
  3. CString temp: BOTH sides construct before the gates (exe copies
