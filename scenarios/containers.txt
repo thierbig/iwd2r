@@ -4,31 +4,38 @@
 #
 # Why a new file and not walk_and_talk: PickLock is queued by
 # CGameDoor::OnActionButton's icon-0x24 (thieving) arm, which gates the group
-# action on the selected character's Open Lock skill (the gate at
-# src/CGameDoor.cpp:1577ff). walk_and_talk's Fighter has none, so the
-# original would drop the click before PickLock ever ran and our side would
-# diverge. This file is pickpocket.txt's Rogue (Open Lock 4) with
-# walk_and_talk.txt's route and dialogs unchanged, so both rows run on the
-# same party.
+# action on the selected character's Open Lock skill. walk_and_talk's Fighter
+# has none, so the original would drop the click before PickLock ever ran and
+# our side would diverge. This file is pickpocket.txt's Moon Elf Rogue (Open
+# Lock 4, derived 7) with walk_and_talk.txt's route and dialogs unchanged, so
+# both rows run on the same party.
 #
 # What the two rows write:
-# - UseContainer: a click on a container with the plain cursor
-#   (CGameContainer::OnActionButton case 0) queues action 112 for the group
-#   plus the walk-to point; the leader walks to the barrel and
-#   CGameContainer::OpenContainer -> UseContainer's tail switches the screen
-#   to the inventory. The container_open checkpoint pins screen world ->
-#   inventory; container_closed pins the return to the world.
 # - PickLock: the Skills button (141,463) pages the action bar to the modal
-#   skills, Thieving (103,463) arms state 2 / icon 0x24; a click on locked
-#   AR1000_Door1 (m_dwFlags 0x42, lock difficulty 0) queues action 145, and
-#   CGameSprite::PickLock's Open Lock check (4 * 7 = 28 >= 0) clears bit 2.
-#   The door_picked checkpoint pins world.doors[0].locked 1 -> 0.
+#   skills, Thieving (103,463) arms state 2 / icon 0x24; the click on locked
+#   AR1000_Door1 (closed rect 958,486-1005,540, walk-to 981,583, m_dwFlags
+#   0x42, lock difficulty 0) queues action 145, and CGameSprite::PickLock's
+#   deterministic roll (4 * 7 = 28 >= 0) clears bit 2. The door_picked
+#   checkpoint pins world.doors[0].locked 1 -> 0.
+# - UseContainer: a click inside the dock's "Goblin Axe" ground pile
+#   (container 9 of AR1000's 25, a type-4 pile at 490,956, bounding square
+#   480,948-495,959) with the plain cursor queues action 112 for the group
+#   plus the walk-to point; the leader is one pixel away, UseContainer's tail
+#   stores the container in CInfGame::m_iContainer and calls
+#   CScreenWorld::ConfigureContainer, which opens the world screen's container
+#   panel. The screen stays "world", so the container_open checkpoint pins the
+#   new world.container field (-1 -> 6422626).
 #
-# Containers: AR1000 has 25, none locked and all with lock difficulty 100
-# (the doors' lock difficulty is 0), so no container reaches PickLock's
-# success arm in this area; the door does. Barrel Five (bounding rect
-# 796,1299-818,1328, walk-to points on the barrel itself) is the one nearest
-# the route's end, and a pile or a barrel takes the same case-0 path.
+# Why the pile and not a barrel: AR1000's five barrels (352..818 x
+# 1258..1347) sit in the half-built ship's pocket, which the path search does
+# not enter -- a run stops at 904,1230 on the way in and a further ground
+# click toward them is dropped -- and the row of tiles below them never
+# becomes visible. The pile is open ground on the dock the party already
+# walks.
+#
+# Every target is walked up to before it is clicked: CGameArea::
+# OnActionButtonUp drops a click on a tile the party has not explored yet,
+# and both targets lie beyond the night-time sight range from leg 5's stop.
 #
 # Coordinates for Resolution=800 as in walk_and_talk.txt. A real-input run
 # takes longer than play.py's default timeout:
