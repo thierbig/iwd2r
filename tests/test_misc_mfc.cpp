@@ -3,6 +3,7 @@
 
 #include "CBaldurEngine.h"
 #include "CRes.h"
+#include "CScreenMap.h"
 #include "compat/mfc.h"
 
 #include <ctime>
