@@ -439,6 +439,12 @@ COLORREF CVidMode::GetGlobalTintColor()
     return rgbGlobalTint;
 }
 
+// 0x799F80
+INT CVidMode::GetNumSurfaces()
+{
+    return m_nSurfaces;
+}
+
 // 0x795980
 BOOL CVidMode::ClipLine(INT& nXFrom, INT& nYFrom, INT& nXTo, INT& nYTo, const CRect& rClip)
 {

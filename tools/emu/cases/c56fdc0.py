@@ -56,7 +56,9 @@ CASE = {
                 {'orig': 0x14, 'ours': 0x18}],
     'extra': {'icewind_orig': 0x586A40,
               'icewind_ours': ('map', '??0IcewindCVisualEffect@@QAE@XZ'),
-              'base_ours': ('map', '??0CProjectileAreaExplosion@@QAE@XZ')},
+              # compiler-generated base ctor: inline at the leaf,
+              # so a build may have no out-of-line copy
+              'base_ours': ('map?', '??0CProjectileAreaExplosion@@QAE@XZ')},
     'returns': 'ptr',
 }
 
@@ -70,9 +72,11 @@ def build(side, inp, pe, addrs, ctx):
                 'kind': 'code', 'addr': addrs['icewind_' + side],
                 'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'ret': 'ecx',
                 'inline_ok': True})
-    if side == 'ours':
+    if side == 'ours' and addrs['base_ours'] is not None:
         # ours-only: the compiler-generated base default ctor writes
-        # MSVC2022 std::string internals the exe side cannot mirror.
+        # MSVC2022 std::string internals the exe side cannot mirror.  It is
+        # inlined into the leaf, so a build usually has no out-of-line copy
+        # and the spec above resolves to None (nothing to hook).
         m.add_stub({'name': 'CProjectileAreaExplosion::CProjectileAreaExplosion',
                     'kind': 'code', 'addr': addrs['base_ours'],
                     'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'ret': 'ecx',

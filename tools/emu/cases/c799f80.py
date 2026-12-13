@@ -2,11 +2,12 @@
 count of the video mode.
 
 Evidence docs/evidence/799F80.md: `mov eax,[ecx+0x9C]; ret` -- dword
-load of m_nSurfaces (/* 009C */, src/CVidMode.h:203; the header inline
-`INT GetNumSurfaces() { return m_nSurfaces; }` matches the exe body).
-Ours compiles to the same load.  field_mapped through CVidMode; each set
-seeds m_nSurfaces at that side's own offset.  Sets cover zero, a real
-double-buffered count, and all-ones.
+load of m_nSurfaces (/* 009C */, src/CVidMode.h:203).  Ours is the same
+getter, un-inlined in src/CVidMode.cpp (before that it was a header inline
+and a build with every use site inlined emitted no out-of-line body, so
+this case could not resolve its symbol).  field_mapped through CVidMode;
+each set seeds m_nSurfaces at that side's own offset.  Sets cover zero, a
+real double-buffered count, and all-ones.
 """
 
 import struct

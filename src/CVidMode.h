@@ -176,8 +176,9 @@ public:
     void SetFade(BOOL bFadeTo, COLORREF rgbFade);
 
     // NOTE: Can be seen via assertion in `CVidMosaic::Render`.
-    // 0x799F80
-    INT GetNumSurfaces() { return m_nSurfaces; }
+    // 0x799F80 (out of line: the emulator case compares the body at the
+    // map symbol, which an inline at every use site does not emit)
+    INT GetNumSurfaces();
 
     /* 0004 */ INT m_nPrintFile;
     /* 0008 */ INT m_nPointerNumber;

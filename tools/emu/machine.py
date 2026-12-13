@@ -36,6 +36,10 @@ RET_MAGIC = 0x60000000       # emu_start() until-address; never executed
 STUB_PAGE = 0x61000000       # address space for IAT-slot stub redirects
 GDT_LO = 0x62000000          # x86-32 has no FS_BASE reg; point FS at the TIB via a GDT
 ESP0 = STACK_LO + STACK_SZ - 0x1000
+# list_init scaffolding below the caller's frame (the stack lane, which the
+# verdict drops: std::list teardown shape is the implementation's, not the
+# port's -- see the action's note)
+LIST_SCRATCH = ESP0 - 0x20000
 HEAP_BUMP0 = HEAP_LO + 0x1000
 BLK_PTR = [BLK_LO]           # bump cursor for this/args/sentinel blocks
 
@@ -502,6 +506,53 @@ class Machine:
                 uc.mem_write(ptr + 4 * i, struct.pack('<I', dw & 0xFFFFFFFF))
                 self._rec_write(ptr + 4 * i, 4, dw)
             retval = spec.get('ret', 1)
+        elif action == 'list_init':
+            # A callee that returns an x86 std::list BY VALUE builds it
+            # through the hidden sret slot (the caller's buffer, stack_args
+            # [spec['slot']]).  The caller then iterates it as
+            # `_Myhead->_Next == _Myhead` for end() and deletes the nodes,
+            # so the buffer has to hold a self-referential head: a plain
+            # ret leaves it zeroed (head = NULL, the loop faults) and a
+            # planted literal can never equal the pointer the loop compares
+            # against (0x4A5C50/0x56A730/0x4C21E0 all walk the list
+            # GetSpellResrefEffects 0x586220 hands back this way).  This
+            # action builds the structure the callee would have built: a
+            # sentinel node whose _Next/_Prev point at itself plus one
+            # linked node per planted value, written as the list object's
+            # head/size dwords at the side's own offsets (the exe's VC6
+            # std::list keeps _Myhead at +4 and the count at +8, ours'
+            # MSVC2022 list _Myhead at +0 and _Mysize at +4 -- the case
+            # supplies them like any other layout literal).
+            #
+            # The scaffolding nodes sit in the stack lane (LIST_SCRATCH,
+            # far below the caller's frame), not in the block lane: the two
+            # implementations tear a list down differently -- VC6 unlinks
+            # and deletes, MSVC2022 also zeroes the sentinel's _Next -- so
+            # the node bytes themselves are stdlib shape, not port
+            # behaviour.  What the case compares is the value stream (the
+            # planted pointers, which stay real blocks) and the callee's
+            # arguments.
+            sret = stack_args[spec.get('slot', 0)]
+            vals = [v & 0xFFFFFFFF for v in spec.get('values') or ()]
+            base = self._list_scratch = getattr(self, '_list_scratch',
+                                                LIST_SCRATCH)
+            need = 12 * (len(vals) + 1)
+            self._list_scratch = base + need + 16
+            sentinel = base
+            nodes = [base + 12 * (i + 1) for i in range(len(vals))]
+            uc.mem_write(base, b'\0' * need)
+            for i, node in enumerate(nodes):
+                nxt = nodes[i + 1] if i + 1 < len(nodes) else sentinel
+                prv = nodes[i - 1] if i else sentinel
+                uc.mem_write(node, struct.pack('<III', nxt, prv, vals[i]))
+            uc.mem_write(sentinel, struct.pack('<III',
+                                               nodes[0] if nodes else sentinel,
+                                               nodes[-1] if nodes else sentinel,
+                                               0))
+            for off, val in ((spec['head_off'], sentinel),
+                             (spec['size_off'], len(nodes))):
+                uc.mem_write(sret + off, struct.pack('<I', val))
+                self._rec_write(sret + off, 4, val)
         elif action == 'toupper':
             # CRT toupper(c): ASCII lower -> upper on the low byte.  Needed
             # because ours' name-normalize loops call the real _toupper
