@@ -85,7 +85,7 @@ sum of the fourteen batches is the 61 caseable rows.
 | `world_entry` | existing (green) | 0x6F3B80, 0x74F830, 0x566BA0 (flip only — already replays) |
 | `walk_and_talk` | existing (green) | 0x489680, 0x6FBAD0 |
 | `first_fight` (pixel rule-2 probe) | existing | 0x704D40 (reported render divergence, see findings) |
-| `action_bar` extension | existing + extension | 0x71FC00, 0x71F480, 0x746480, 0x7473E0 |
+| `action_bar` extension | existing + extension | 0x71FC00, 0x71F480 (landed, #218 R4 — see the status note under this table); 0x746480, 0x7473E0 are **not** driven by it: no usable item is reachable in the prologue (their rows below, corrected 2026-12-13) |
 | `save_load` crossload | existing pending scenario | 0x70B2F0, 0x70C600 (byte-compared saves; if record/compare only is acceptable these fall to NEEDS-STATE) |
 | `spell_showcase` | existing **without** `.expect.json` — not usable as evidence until one is added | 0x733050, 0x734550, 0x728F80, 0x755A70, 0x75E330, 0x4C1C00, 0x51E8B0 |
 | `summon` (new) | new | 0x55F710, 0x55FAD0, 0x55F930, 0x55FA10, 0x560140, 0x4B9EB0 |
@@ -109,6 +109,23 @@ sum of the fourteen batches is the 61 caseable rows.
 
 An evidence flip only (no new case/scenario needed) applies to 0x48C670 (cited replay `effects-452E70`)
 and 0x566BA0 (`world_entry`).
+
+**2026-12-13 (#218 R4) status.** The `action_bar` extension landed: the bar's
+Skills button (141,463) pages it to the modal row, and the new checkpoints
+`modal_row`, `search_on`, `search_off`, `modal_row_again`, `stealth` and
+`stealth_settled` pin `world.party[0].modal` 0 -> 2 -> 0 -> 0 -> 3 -> 3: the
+search toggle is `SetModalState(2)`/`SetModalState(0)`, and the stealth click
+is `SetModalState(3)` plus `CAIACTION_HIDE` (action 18), whose `Hide()` run
+reads `GetLightLevel` and (seed 1) leaves the party hidden. **0x746480 and
+0x7473E0 are not covered by it**: the click has nothing to hold. AR1000's 25
+containers are weapons, ammunition and armour (no `quickSlotType 3` ability),
+a new character owns only `00STAF01`, and every potion in the reachable data
+is behind hostile content (AR1001's three crates stand beside three EA-255
+`10GOBH`; AR1104's `00GENIR`+`00MISC31` crate and AR1100's Floorboard are past
+the Targos gate and the dock's `10GOBAR` archers — a walk-on run of this route,
+`replay-runs/dev-w3`, lost hp 9 -> 6 at (330,450) inside AR1000) or behind
+`Dock_Goblin_Quest` (the AR1003 stores). Both rows stay read-only until a save
+that already holds a potion can start the recording.
 
 Every row's own reason and proposed scenario is in the tables below.
 
@@ -310,8 +327,8 @@ Every row's own reason and proposed scenario is in the tables below.
 | 0x742840 | CGameSprite_SpellPoint | REPLAY | Ground-target cast: the pending `scenarios/pending/chr_druid_cast.txt` already ran it on ours (checkpoints cast2_after/cast_done/fight_done, run 20261103-045832); the batch only has to record the original's expect and compare — the area target-types 4-8 arm stays a TODO (CGameArea 0x46E130). |
 | 0x7446F0 | CGameSprite::OneSwing | REPLAY | One melee frame; its idle-sequence compare and its single `rand()%6` draw run in every round of `first_fight` — the draw order is dumped as `rng_state`/`ai_rng_state`, which is what the 39/39 match pins. |
 | 0x744C00 | CGameSprite::RunAwayFrom | REPLAY | Actions 29/184 (flee): needs a live target sprite in an area and for the tail a `GetNearest` hit + swing; a new scenario must reach a morale-broken/cornered creature whose script issues 29, then action/facing/position/hp are dumped. No recorded scenario issues it. |
-| 0x746480 | CGameSprite::UseItem | REPLAY | Action 34: extend `scenarios/action_bar.txt`/`inventory.txt` to click a quick-item button holding a potion/wand; party hp, the inventory slots' `uses[]` and the action id are all dumped (the doc's Catch2 test is the same path on the engine). |
-| 0x7473E0 | CGameSprite::UseItemPoint | REPLAY | Action 97 (ground-target item use): the same quick-item click followed by a ground click; the item's effect lands in enemy effect counts/hp and the cast/action state is dumped. |
+| 0x746480 | CGameSprite::UseItem | NEEDS-STATE | Action 34 needs a quick-item click, i.e. a usable item in the slots; **no usable item is reachable in the prologue** (corrected 2026-12-13, #218 R4 — see the status note under the replay batch table): AR1000's containers hold no `quickSlotType 3` item and a new character owns only `00STAF01`; the nearest potions are behind the hostile dock patrol or the `Dock_Goblin_Quest`-gated stores. A save that already holds a potion would drive it (hp, inventory `uses[]` and the action id are dumped). |
+| 0x7473E0 | CGameSprite::UseItemPoint | NEEDS-STATE | Action 97 needs the same quick-item click followed by a ground click, so the same prologue gap applies (see 0x746480); with a save that holds a potion the item's effect lands in the enemy effect counts/hp and the action state is dumped. |
 | 0x747F80 | CGameSprite::RandomWalk | REPLAY | Actions 85/130: a new scenario must have a creature/companion whose script issues RandomWalk while the render rate and viewport gates pass; the draw pair shifts `rng_state` and the queued MoveToPoint shows as action/position. |
 | 0x748CA0 | CGameSprite::RandomWalkContinuous | REPLAY | Action 200: same driver as RandomWalk plus the armed hunt (`GetNearest` + live share) — a new scenario must put the walker within hunting range of a visible enemy; rand state + movement action/position are dumped. |
 | 0x7496E0 | CGameSprite::ProtectPoint | REPLAY | Action 27: needs a live area, an equipped weapon and a combat target; a new companion-script scenario makes the return-path MoveToPoint and the in-range Swing observable as action/facing/hp. |
