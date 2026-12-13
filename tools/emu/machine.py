@@ -337,15 +337,38 @@ class Machine:
         # still holds a pointer, then push ecx), so a BYTE parameter is
         # compared at the byte.  None (or a short list) leaves the argument
         # at full width.
+        #
+        # An optional spec['arg_cstr'] (same alignment) derefs an argument
+        # instead of normalizing the pointer: printf-family calls push a
+        # format-literal address that lives in each image's own .rdata/
+        # .data, so raw pointer tokens can never compare EQUAL across
+        # sides.  The honest comparison is the pointed-to NUL-terminated
+        # bytes -- both sides picking the same arm yields the same
+        # 'cstr:' token, one side picking the wrong arm is a real DIFF.
+        # Reads cap at 200 bytes; a slot that is not a real literal
+        # faults loudly rather than degrading to the pointer token.
         masks = spec.get('arg_masks')
-        if not masks:
+        derefs = spec.get('arg_cstr')
+        if not masks and not derefs:
             return [self._norm(a) for a in raw]
         out = []
         for i, a in enumerate(raw):
-            if i < len(masks) and masks[i] is not None:
+            if derefs and i < len(derefs) and derefs[i]:
+                out.append(self._cstr_at(a))
+                continue
+            if masks and i < len(masks) and masks[i] is not None:
                 a &= masks[i]
             out.append(self._norm(a))
         return out
+
+    def _cstr_at(self, addr):
+        data = bytearray()
+        while len(data) < 200:
+            b = bytes(self.uc.mem_read(addr + len(data), 1))
+            if b == b'\0':
+                break
+            data += b
+        return 'cstr:' + data.decode('latin-1')
 
     def _on_code(self, uc, addr, size, ud):
         self.icount += 1
