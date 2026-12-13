@@ -231,6 +231,7 @@ click 528 460
 wait 10
 origin screen
 checkpoint throw_order
+shot throw_view
 move 336 192
 wait 5
 click 336 192
