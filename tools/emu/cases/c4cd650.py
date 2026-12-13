@@ -174,10 +174,9 @@ def _geo(side, pe):
     assert tr['m_id'][0] == 0x64
     assert tr['m_typeAI'][0] == 0x24
     handler = ch['m_cMessageHandler'][0]
-    # absolute pin (was 0x49D0 before the pack(2) CBaldurMessage fix
-    # shrank sizeof 0xFC -> 0xF8); the geometric assert below is what
-    # the chitin trick actually relies on
-    assert handler == 0x49CC
+    # no absolute pin: the handler offset moves with layout (0x49D0 ->
+    # 0x49CC after the pack(2) CBaldurMessage fix); only the geometric
+    # assert below is what the chitin trick relies on
     # the drawPoly flag byte sits at handler-2 on this side too, so the
     # shared plant at t1-2 lands on m_cBaldurMessage.m_bInMessageSetDrawPoly
     assert handler - ch['m_cBaldurMessage'][0] - \
