@@ -502,6 +502,12 @@ class Machine:
                 uc.mem_write(ptr + 4 * i, struct.pack('<I', dw & 0xFFFFFFFF))
                 self._rec_write(ptr + 4 * i, 4, dw)
             retval = spec.get('ret', 1)
+        elif action == 'toupper':
+            # CRT toupper(c): ASCII lower -> upper on the low byte.  Needed
+            # because ours' name-normalize loops call the real _toupper
+            # import (a plain 'ret 0' stub would corrupt every lookup key).
+            c = stack_args[0] & 0xFF
+            retval = (c - 0x20) if 0x61 <= c <= 0x7A else c
         else:
             resp = spec.get('ret_by_ecx')
             if resp is not None:
