@@ -25,14 +25,20 @@
 #include "CGameObject.h"
 #include "CGameRemoteObjectArray.h"
 #include "CGameSprite.h"
+#include "CGameSpriteEquipment.h"
 #include "CInfGame.h"
+#include "CItem.h"
 #include "CMessage.h"
 #include "CNetwork.h"
+#include "CUtil.h"
+#include "CVariableHash.h"
+#include "FileFormat.h"
 
 #include <cstddef>
 #include <cstring>
 #include <memory>
 #include <new>
+#include <vector>
 
 extern CChitin* g_pChitin;
 
@@ -440,5 +446,109 @@ TEST_CASE("character update: HandleBlockingMessages answers a queued PLAYERCHAR/
     CheckCharacterUpdateHeader(CNetwork::STATIC_MESSAGE_BUFFER);
     CHECK(ReadPairPlayer(CNetwork::STATIC_MESSAGE_BUFFER + HEADER_LENGTH) == 3);
     CHECK(ReadPairObject(CNetwork::STATIC_MESSAGE_BUFFER + HEADER_LENGTH) == 4);
+    CHECK(DenyCount(game.Game(), nObject) == 0);
+}
+
+// CBaldurMessage::DemandCharacterSlotReply (0x42F750) answers the character
+// slot demand: with bSendCharInfo it shares the slot's sprite (GetShare's
+// SHARED/DENIED spin), marshals it into a CSavedGamePartyCreature and sizes
+// the reply m_creatureSize + 0x347 (0x42F889-0x42F89A) before the TLK
+// biography length is added on a successful Fetch (0x42F8CE). The creature
+// data location stored into the struct is 0x343, the offset the blob is
+// copied to (0x42F8B6), stored BEFORE the size grows past the struct. The
+// reply clears MINIMAL_PACKET_SIZE, so SendSpecificMessage compresses it;
+// the test uncompresses the wire the way the receiving engine does. The
+// zeroed TLK override Fetches nothing, so the biography is the bare length
+// DWORD.
+TEST_CASE("character update: DemandCharacterSlotReply sizes the creature blob and bio length", "[msg][network]")
+{
+    ChitinScope chitin;
+    GameScope game;
+    SessionScope session;
+    FakeSprite sprite;
+
+    sprite.Sprite()->m_bGlobal = TRUE;
+    const LONG nObject = PutObject(game.Game(), reinterpret_cast<CGameObject*>(sprite.Sprite()));
+
+    CBaldurMessage message;
+    CString sTo("remote");
+
+    // A closed session refuses before the buffer is touched.
+    session.Network().m_bConnectionEstablished = FALSE;
+    std::memset(CNetwork::STATIC_MESSAGE_BUFFER, POISON, STATIC_MESSAGE_SIZE);
+    CHECK(message.DemandCharacterSlotReply(sTo, 0, TRUE) == FALSE);
+    CHECK(CNetwork::STATIC_MESSAGE_BUFFER[0] == POISON);
+    session.Network().m_bConnectionEstablished = TRUE;
+
+    // An empty slot shares nothing and sends only {slot; FALSE}.
+    game.Game()->m_characters[0] = -1;
+    std::memset(CNetwork::STATIC_MESSAGE_BUFFER, POISON, STATIC_MESSAGE_SIZE);
+    CHECK(message.DemandCharacterSlotReply(sTo, 0, TRUE) == TRUE);
+    CHECK(CNetwork::STATIC_MESSAGE_BUFFER[0] == CNetwork::SPEC_MSG_FLAG_ENABLED);
+    CHECK(CNetwork::STATIC_MESSAGE_BUFFER[1] == CBaldurMessage::MSG_TYPE_PLAYERCHAR);
+    CHECK(CNetwork::STATIC_MESSAGE_BUFFER[2] == CBaldurMessage::MSG_SUBTYPE_PLAYERCHAR_DEMAND_REPLY);
+    SHORT nSlot = -1;
+    std::memcpy(&nSlot, CNetwork::STATIC_MESSAGE_BUFFER + HEADER_LENGTH, sizeof(nSlot));
+    CHECK(nSlot == 0);
+    CHECK(CNetwork::STATIC_MESSAGE_BUFFER[HEADER_LENGTH + 2] == FALSE);
+    CHECK(CNetwork::STATIC_MESSAGE_BUFFER[HEADER_LENGTH + 3] == POISON);
+    CHECK(DenyCount(game.Game(), nObject) == 0);
+
+    // The slot's sprite marshals into the reply: {slot; TRUE; struct; blob;
+    // bio length DWORD}, the struct packed 0x340 bytes, the blob at
+    // 0x343 right behind it and the total 0x347 + m_creatureSize.
+    CHECK(sizeof(CSavedGamePartyCreature) == 0x340);
+
+    // A real sprite always carries its fist, and Marshal's item count
+    // assumes one equipped entry; without a non-NULL fist slot the count
+    // underflows and the item allocation throws. The reply marshals with
+    // bAllItems=TRUE, which never dereferences the item, so a zeroed block
+    // suffices. MarshalToCharacter needs a local-variable hash too; an
+    // empty one contributes no variables. Declared after `sprite`, so both
+    // go away before the block does.
+    std::unique_ptr<unsigned char[]> fistBlock(new unsigned char[sizeof(CItem)]());
+    CVariableHash variables(4);
+    sprite.Sprite()->m_equipment.m_items[CGameSpriteEquipment::SLOT_FIST] = reinterpret_cast<CItem*>(fistBlock.get());
+    sprite.Sprite()->m_pLocalVariables = &variables;
+
+    game.Game()->m_characters[0] = OBJECT_ID;
+    std::memset(CNetwork::STATIC_MESSAGE_BUFFER, POISON, STATIC_MESSAGE_SIZE);
+    CHECK(message.DemandCharacterSlotReply(sTo, 0, TRUE) == TRUE);
+    const BYTE* buffer = CNetwork::STATIC_MESSAGE_BUFFER;
+    CHECK(buffer[0] == CNetwork::SPEC_MSG_FLAG_ENABLED);
+    CHECK(buffer[1] == CBaldurMessage::MSG_TYPE_PLAYERCHAR);
+    CHECK(buffer[2] == CBaldurMessage::MSG_SUBTYPE_PLAYERCHAR_DEMAND_REPLY);
+
+    // A reply this large (the 0x340 struct alone clears MINIMAL_PACKET_SIZE)
+    // leaves SendSpecificMessage compressed: the payload length sits at +3
+    // big-endian and the zlib stream at +7. Uncompress the wire the way the
+    // receiving engine does (0x780B60) before reading the reply.
+    const DWORD dwPayload = (buffer[3] << 24) | (buffer[4] << 16) | (buffer[5] << 8) | buffer[6];
+    CHECK(dwPayload > sizeof(CSavedGamePartyCreature));
+    std::vector<BYTE> wire(dwPayload);
+    DWORD dwWireSize = dwPayload;
+    REQUIRE(CUtil::Uncompress(wire.data(), &dwWireSize, buffer + 7, STATIC_MESSAGE_SIZE - 7) == 0);
+    REQUIRE(dwWireSize == dwPayload);
+
+    std::memcpy(&nSlot, wire.data(), sizeof(nSlot));
+    CHECK(nSlot == 0);
+    CHECK(wire[2] == TRUE);
+
+    const BYTE* pStruct = wire.data() + 3;
+    DWORD dwCreatureOffset = 0;
+    DWORD dwCreatureSize = 0;
+    std::memcpy(&dwCreatureOffset, pStruct + 4, sizeof(dwCreatureOffset));
+    std::memcpy(&dwCreatureSize, pStruct + 8, sizeof(dwCreatureSize));
+    CHECK(dwCreatureOffset == 0x343);
+    CHECK(dwCreatureSize > 0);
+
+    // The bio length sits right behind the blob and the reply ends there:
+    // the zeroed TLK override has no biography, so the DWORD is bare and
+    // the payload is exactly 0x347 + m_creatureSize (0x42F889-0x42F89A).
+    const BYTE* pBlob = pStruct + sizeof(CSavedGamePartyCreature);
+    DWORD dwBio = 0xAAAAAAAA;
+    std::memcpy(&dwBio, pBlob + dwCreatureSize, sizeof(dwBio));
+    CHECK(dwBio == 0);
+    CHECK(dwWireSize == 0x347 + dwCreatureSize);
     CHECK(DenyCount(game.Game(), nObject) == 0);
 }

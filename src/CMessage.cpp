@@ -3534,9 +3534,15 @@ BOOLEAN CBaldurMessage::DemandCharacterSlotReply(CString& sSendTo, SHORT nCharac
 
         if (rc == CGameObjectArray::SUCCESS) {
             pSprite->Marshal(partyCreature, TRUE);
-            dwSize += sizeof(CSavedGamePartyCreature);
 
+            // 0x42F889-0x42F89A: dwSize = m_creatureSize + 0x347
+            // (0x340 struct + 4 bio-length DWORD), + bio length on Fetch
+            // success (0x42F8CE). 0x42F8B6 stores dwCreatureDataLoc = 0x343
+            // BEFORE the size grows, so the creature blob lands right after
+            // the CSavedGamePartyCreature header.
+            dwSize += sizeof(CSavedGamePartyCreature);
             dwCreatureDataLoc = dwSize;
+            dwSize += partyCreature.m_creatureSize + sizeof(DWORD);
 
             if (g_pBaldurChitin->GetTlkTable().m_override.Fetch(pSprite->GetBaseStats()->m_biography, strRes)) {
                 nCustomBio = strRes.szText.GetLength();
