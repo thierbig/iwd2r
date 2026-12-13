@@ -32597,12 +32597,16 @@ SHORT CGameSprite::SetAtOffset(DWORD stat, DWORD value, BOOL modify)
         }
         return 1;
     case STAT_RESISTBLUDGEONING:
+        // NOTE: The original's derived target is the slashing short, not the
+        // crushing one: the case stores base +0x5F9 (m_resistCrushingBase) but
+        // derived +0x30 (m_nResistSlashing, 0x75FC3F `add word ptr [esi+0x30]`),
+        // the same slot as STAT_RESISTSLASHING. Replicated as written.
         if (modify == TRUE) {
             m_baseStats.m_resistCrushingBase += static_cast<signed char>(value);
-            m_derivedStats.m_nResistCrushing += static_cast<SHORT>(value);
+            m_derivedStats.m_nResistSlashing += static_cast<SHORT>(value);
         } else {
             m_baseStats.m_resistCrushingBase = static_cast<signed char>(value);
-            m_derivedStats.m_nResistCrushing = static_cast<SHORT>(value);
+            m_derivedStats.m_nResistSlashing = static_cast<SHORT>(value);
         }
         return 1;
     case STAT_RESISTPIERCING:
@@ -32642,14 +32646,15 @@ SHORT CGameSprite::SetAtOffset(DWORD stat, DWORD value, BOOL modify)
         }
         return 1;
     case STAT_MOVESILENTLY:
+        // NOTE: The original's 0x1B arm only adds with modify TRUE; its FALSE
+        // mode breaks out of the switch and stores through the post-switch tail
+        // below, which is the same pair of bytes.
         if (modify == TRUE) {
             m_baseStats.m_skills[CGAMESPRITE_SKILL_MOVE_SILENTLY] += static_cast<BYTE>(value);
             m_derivedStats.m_nSkills[CGAMESPRITE_SKILL_MOVE_SILENTLY] += static_cast<BYTE>(value);
-        } else {
-            m_baseStats.m_skills[CGAMESPRITE_SKILL_MOVE_SILENTLY] = static_cast<BYTE>(value);
-            m_derivedStats.m_nSkills[CGAMESPRITE_SKILL_MOVE_SILENTLY] = static_cast<BYTE>(value);
+            return 1;
         }
-        return 1;
+        break;
     case STAT_TRAPS:
         if (modify == TRUE) {
             m_baseStats.m_skills[CGAMESPRITE_SKILL_SEARCH] += static_cast<BYTE>(value);
@@ -33071,14 +33076,17 @@ SHORT CGameSprite::SetAtOffset(DWORD stat, DWORD value, BOOL modify)
         }
         return 1;
     case STAT_USEMAGICDEVICE:
+        // NOTE: The original's 0x5E arm has no FALSE arm: with modify FALSE it
+        // breaks out of the switch and the post-switch tail stores Move
+        // Silently's skill bytes (+0x219/+0x14D) instead of Use Magic Device's
+        // (+0x21E/+0x152). An original bug, replicated; ours wrote Use Magic
+        // Device in both modes before (the case caught it).
         if (modify == TRUE) {
             m_baseStats.m_skills[CGAMESPRITE_SKILL_USE_MAGIC_DEVICE] += static_cast<BYTE>(value);
             m_derivedStats.m_nSkills[CGAMESPRITE_SKILL_USE_MAGIC_DEVICE] += static_cast<BYTE>(value);
-        } else {
-            m_baseStats.m_skills[CGAMESPRITE_SKILL_USE_MAGIC_DEVICE] = static_cast<BYTE>(value);
-            m_derivedStats.m_nSkills[CGAMESPRITE_SKILL_USE_MAGIC_DEVICE] = static_cast<BYTE>(value);
+            return 1;
         }
-        return 1;
+        break;
     case STAT_CLASSLEVELBARBARIAN:
     case STAT_CLASSLEVELBARD:
     case STAT_CLASSLEVELCLERIC:
@@ -33107,9 +33115,21 @@ SHORT CGameSprite::SetAtOffset(DWORD stat, DWORD value, BOOL modify)
             m_derivedStats.m_bPreventAISlowDown = value;
         }
         return 1;
+    default:
+        // The original's default: a stat outside the switch writes nothing
+        // and answers 0. It must stay distinct from the two `break`s above,
+        // which reach the tail.
+        return 0;
     }
 
-    return 0;
+    // The post-switch tail: STAT_MOVESILENTLY with modify FALSE and
+    // STAT_USEMAGICDEVICE with modify FALSE break here instead of returning
+    // from their arms. Both store Move Silently's skill bytes, which is what
+    // the original does for either stat (base +0x219 = m_skills[9], derived
+    // +0x14D = m_nSkills[9]).
+    m_baseStats.m_skills[CGAMESPRITE_SKILL_MOVE_SILENTLY] = static_cast<BYTE>(value);
+    m_derivedStats.m_nSkills[CGAMESPRITE_SKILL_MOVE_SILENTLY] = static_cast<BYTE>(value);
+    return 1;
 }
 
 // 0x760C50
