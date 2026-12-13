@@ -228,13 +228,15 @@ checkpoint attacked
 origin ui
 click 528 460
 click 528 460
-wait 10
+# The auto-pause's centre scroll animates; let it settle before the click,
+# or the two engines' cameras are a frame apart when the click is read.
+wait 150
 origin screen
 checkpoint throw_order
 shot throw_view
-move 262 265
+move 420 188
 wait 5
-click 262 265
+click 420 188
 wait 10
 # Space bursts: the goblin's every hit re-pauses (Attacked), and one Space
 # does not outlast it.
