@@ -49,6 +49,11 @@ m_derivedStats is at its own offset), the GetSpellResrefEffects arguments
 (resref compared by content: both sides push their own image's "EffBBR"
 literal), every per-effect field store and AddEffect argument in the live
 arms, the teardown's deletes in call order, and the PlaySound resref.
+
+MEASURED (oracle emu, 2026-12-13, fresh x86 RelWithDebInfo link of
+3773a3dde86c): all 5 sets EQUAL -- set1/set2 plain EQUAL, set3/set4/set5
+EQUAL(state) (the two `m_sourceRes` dwords replay in a different order than
+the exe's inline stores; values, calls and the return agree).
 """
 
 import struct

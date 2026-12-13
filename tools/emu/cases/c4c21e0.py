@@ -48,6 +48,9 @@ each side's own array address), a sprite block with a synthetic vtable
 (+0x1C GetPos -> a planted CPoint, +0x78 AddEffect), and one planted
 0x190 block per effect value the list stub links in.
 
+MEASURED (oracle emu, 2026-12-13, fresh x86 RelWithDebInfo link of
+3773a3dde86c): all 5 sets EQUAL -- set1-miss and set5-index100-empty plain EQUAL,
+the rest EQUAL(state) (store order again; values and calls agree).
 """
 
 import struct

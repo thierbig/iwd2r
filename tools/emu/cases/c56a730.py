@@ -43,6 +43,10 @@ Compared surface: the share/release calls, the decode argument
 both sides hand over their own m_res bytes), every per-effect field store
 and AddEffect argument, the Fire argument list, and m_done.
 
+MEASURED (oracle emu, 2026-12-13, fresh x86 RelWithDebInfo link of
+3773a3dde86c): all 5 sets EQUAL -- set1-miss plain EQUAL, the rest EQUAL(state)
+(the per-effect field stores replay in a different order than the exe's
+inline stores; values, calls and the return agree).
 """
 
 import struct
