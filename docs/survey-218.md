@@ -389,11 +389,12 @@ One row is in the 242 by content but not by name, and three more are the maintai
   NULL test (0x75E19A) where ours null-guards first (`src/CGameSprite.cpp:31924-31931`). Neither is an
   observable gameplay difference; the row needs an oracle case (hand-built selected/melee/empty slots and
   items) rather than the emulator's stub-count comparison.
-- **0x4C08E0 `CGameEffectList::RemoveAllOfType`** — real port suspicion: the evidence and WSO delta put the
-  exe's second filter at effect runtime **+0x1C** (`m_dwFlags` in our layout; the opcode at +0xC is the
-  `m_effectID` that fixes the one-pointer shift since `CGameEffectBase` has no vtable), while
-  `src/CGameEffectList.cpp` compares `m_effectAmount`. The batch-6 case probes a node where the two fields
-  differ, which decides it and the node-dangling behaviour.
+- **0x4C08E0 `CGameEffectList::RemoveAllOfType`** — **settled, no fix owed**: the exe's second filter
+  compares effect runtime **+0x1C** (`m_dwFlags` in our layout; the opcode at +0xC is the `m_effectID` that
+  fixes the one-pointer shift since `CGameEffectBase` has no vtable) and `src/CGameEffectList.cpp` compared
+  `m_effectAmount`. The fix landed as #236 (`037d7de6`) with the batch-6 case
+  `effect_lists/remove_all_of_type` as its regression test (9 of 226 inputs disagreed before, 0 after), so
+  the node-dangling question is decided by the same case and the row needs nothing further.
 - **0x738E70 (and 0x737EF0)** — real width divergence: the exe byte-compares `ITEM_ABILITY::type`
   (`cmp BYTE PTR [ebp+0x0],2` at 0x7396B3 and 0x7393ED; 0x7388DE in Attack) where ours compares the full
   WORD (`src/CGameSprite.cpp:17547`, 0x...); a non-zero high byte changes the arm. The `ranged_fight` replay
@@ -401,14 +402,21 @@ One row is in the 242 by content but not by name, and three more are the maintai
 - **0x71C0C0** — one-sided live divergence: the original runs it in all twelve scenarios, ours never does
   because `CGameSprite::ProcessEffectList` 0x72E759-0x72FB24 is still TODO. The row becomes replay-able once
   that port lands.
-- **0x56ADC0 `DamageReduction`** — documented M3-8 deviation: the original takes the reduction from its
-  stack argument (0x56ADF8) where ours uses 0x7FFFFFFF; any case with `m_effectAmount != 0` will DIFF by
-  design, so pin the `amount == 0` ladder and flag the divergent arm for a decision.
+- **0x56ADC0 `DamageReduction`** — **decided, kept**: documented M3-8 deviation. The original takes the
+  reduction from its stack argument (0x56ADF8, the sprite pointer, an uninitialised slot nothing writes), so
+  any case with `m_effectAmount != 0` would DIFF by construction with a heap address that changes per run;
+  ours keeps the deterministic 0x7FFFFFFF, which absorbs the same damage types in full and can be measured.
+  The case covers the `amount == 0` ladder (13 inputs) and the divergent arm stays out, as recorded in
+  `docs/evidence/56ADC0.md`. Nothing further is owed.
 - **0x4B1960 / 0x4B41A0** are unported TODO overrides returning 1 — a port is a prerequisite before any
   evidence; they are marked NEEDS-STATE for that reason.
-- **0x704D40 `RenderPortrait`** — a rule-2 probe records a real render divergence: ours paints the selected
-  PC's border and the attacked goblin's ground ring green `RGB(0,250,0)` where vanilla paints white
-  (`src/CGameSprite.cpp:6127/:6137`); reported, pixels are outside checkpoint dumps.
+- **0x704D40 `RenderPortrait`** — **decided, left documented**: the rule-2 probe's divergence (ours paints
+  the picked PC's border and the attacked goblin's ground ring green `RGB(0,250,0)` where vanilla paints
+  white) is the marker's `TALKING_COLOR`, which this body already reads through `m_marker.m_rgbColor` on the
+  exe's branch (`src/CGameSprite.cpp:6129-6137`); the deciding state (`m_talkingCounter`, `m_iPicked`, the
+  marker colour) is in no checkpoint, so a patch against the listing would guess. The three fields go on the
+  state-dump widening list and the capture gets re-run; see the Disposition section in
+  `docs/evidence/704D40.md`.
 - **0x70CF90 `Unmarshal`** — behind it, `CRuleTables::sub_546B60` is still a stub leaving outputs unset, so
   a CRE with no base attack bonus gets indeterminate attack values after Unmarshal; a port prerequisite.
 - **Stale evidence**: `docs/evidence/70B2F0.md` still says our `CCreatureFileHeader` is 0x2AC with a zeroed
