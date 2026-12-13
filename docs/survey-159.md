@@ -1,6 +1,8 @@
 # Survey 159 — area twelve: the multiplayer screen and its neighbours (0x640000-0x652E50)
 
-Survey for thierbig/iwd2r#159: 134 functions / 39,902 bytes. Read-only analysis at `ca6b24c2`;
+Survey for thierbig/iwd2r#159: 134 functions / 39,902 bytes as the issue lists them, 135 rows /
+40,053 bytes in this survey once the range boundary `0x652E50` is booked (see the addendum).
+Read-only analysis at `ca6b24c2`;
 no source, evidence, MAP or recovery-status file was touched for this survey.
 
 ## Headline: the area has no unported work
@@ -9,8 +11,8 @@ no source, evidence, MAP or recovery-status file was touched for this survey.
 |---|---:|
 | **PORT** | **0** |
 | COVERED (compiler-generated, or already ported in the tree) | 20 |
-| DROP (multiplayer-only under ADR 0002, dead code, or removed lobby port) | 114 |
-| **total** | **134** |
+| DROP (multiplayer-only under ADR 0002, dead code, or removed lobby port) | 115 |
+| **total** | **135** |
 
 Two independent findings make the area collapse:
 
@@ -104,7 +106,7 @@ this checkout). Names from history were re-checked against the exe structurally.
 | 0x64F090 | 216 | `FUN_0064f090` | `CScreenMultiPlayer` helper: permission/character status | MP | DROP | lobby-only helper |
 | 0x64F170 | 136 | `FUN_0064f170` | `CScreenMultiPlayer` helper: portrait click path | MP | DROP | lobby-only helper |
 
-## Part B — rows 0x64F200-0x652E50 (78 rows): 0 PORT, 2 COVERED, 76 DROP
+## Part B — rows 0x64F200-0x652E50 (79 rows): 0 PORT, 2 COVERED, 77 DROP
 
 All 23 control classes below are **lobby-only** (`CUIControl` subclasses created exclusively by the
 GUIMP arm of `CUIControlBase::CreateControl` 0x76D370, in 0x76EB90-0x76F351; the next arm GUISP
@@ -137,7 +139,7 @@ carries the same addresses.
 | CUIControlButtonMultiPlayerModify | 0x652860 | 0x652950 | 0x652930 | |
 | CUIControlButtonMultiPlayerError | 0x652A30 | 0x652A80 | 0x652A60 | |
 | CUIControlButtonMultiPlayerViewCharacterDone | 0x652B60 | 0x652C30 | 0x652C10 | |
-| CUIControlButtonMultiPlayerSelection (3State) | 0x652DD0 | 0x652E50 (outside the range) | 0x652E30 | |
+| CUIControlButtonMultiPlayerSelection (3State) | 0x652DD0 | 0x652E50 (the boundary row, booked in the addendum) | 0x652E30 | |
 
 `CScreenMultiPlayer` methods in part B (all DROP: class deleted by ADR 0002):
 
@@ -203,15 +205,74 @@ COVERED (compiler-generated; the class is one of the two the factory kept):
    23 scalar dtors of lobby classes as **DROP, part of their class line**, and only the two whose
    classes survive as COVERED (per the "compiler-generated rows count as covered if our tree gets
    them from the compiler" rule). Booking all 25 as COVERED would make it DROP 53 / COVERED 25;
-   either is defensible.
+   either is defensible. **Decided in the addendum: DROP-with-class stays.**
 3. **Range boundary:** `CUIControlButtonMultiPlayerSelection::~CUIControlButtonMultiPlayerSelection`
    is `0x652E50`, exactly the stated range end, and it starts at the boundary and extends beyond
    it — it is not in the 134 rows. Its scalar dtor 0x652E30 is in range (DROP with the class).
-   Include 0x652E50 in area twelve, or leave it to area thirteen?
+   Include 0x652E50 in area twelve, or leave it to area thirteen? **Decided in the addendum: it is
+   area twelve's boundary row, DROP.**
 4. **Will's tree cross-check:** commit `7820ef22` is not in this checkout and no local bundle has
    it, so part-B names come from the repo's own pre-removal port verified structurally against the
    exe, not from Will. If you want a Will-tree cross-check of the 53 names, that needs a fetch of
    his commit.
+
+## Addendum (decisions, 2026-12-13)
+
+Two questions above were left for the maintainer and are answered here instead, so the ledger
+covers the range boundary and stops asking. Both are calls this lane can make from the survey's
+own evidence; either is reversible in one commit if thierbig disagrees.
+
+### (a) The scalar-dtor booking convention: DROP-with-class stays
+
+The 23 scalar deleting dtors of the dropped lobby classes stay **DROP, part of their class line**
+— not COVERED. The "compiler-generated rows count as covered" rule is about rows our tree gets for
+free *because the class exists in it*; none of these 23 classes does. They are book rows for a
+class deleted by ADR 0002, and booking them DROP keeps the class's ctor, dtor and scalar dtor on one
+line with one reason. Only `0x64F870` and `0x6506B0` are COVERED, because
+`CUIControlButtonMultiPlayerPortrait` and `CUIControlEditMultiPlayerChat` survive in
+`src/CUIControlFactory.cpp` (:5232/:5315) and the compiler emits their scalar dtors.
+
+### (b) `0x652E50` is area twelve's boundary row: DROP with its lobby class
+
+`0x652E50` is `CUIControlButtonMultiPlayerSelection::~CUIControlButtonMultiPlayerSelection`, 151
+bytes (0x652E50-0x652EE7): it begins exactly at the stated range end and runs 0x97 bytes past it, so
+the issue's list stops just short of it, and it has no evidence file (no row in this survey has one —
+this area is dispositions, not evidence). Verified structurally rather than taken from the old port's
+tag:
+
+- `functions.tsv`: address `0x652E50`, size 151; the class's ctor is `0x652DD0` (in range), which
+  installs vtable `0x8578C0` (`mov dword ptr [esi], 0x8578c0` at 0x652DEE, after the
+  `CUIControlButton3State::CUIControlButton3State` call at 0x652DE9) and stores the 3-state frames
+  at 0x652DF4-0x652E18 (+0x12E 2, +0x130 0, +0x666 3, +0x668 1, +0x66E 4).
+- `0x8578C0` slot 0 is `0x652E30`, the 30-byte MFC scalar deleting dtor (in range): it calls
+  `0x652E50` (`call 0x652e50` at 0x652E33) and then `operator_delete` (0x7FC984) when the flag is
+  set, `ret 4`. That is the callgraph's only caller of the row, and it is what makes it this
+  class's dtor.
+- the dtor body (0x652E50-0x652EE7) installs the base vtable `0x84C984` first and unwinds through
+  `CVidFont::~CVidFont` (0x792D10, +0x13E), `CVidCell::~CVidCell` (0x7AD0F0, +0x52),
+  `CString_Destruct` (0x7FCC1A, +0x4E) and the `array_destruct`/`operator_delete` pair at +0x13A —
+  the empty `~CUIControlButtonMultiPlayerSelection(){}` of the pre-removal port compiles to the
+  base's destruction sequence, which is why the body looks like the base dtor.
+- the class is the 23rd GUIMP-only control: its creation site in the pre-removal tree is the GUIMP
+  arm of `CUIControlBase::CreateControl` (`32213cd5^:src/CUIControlFactory.cpp:686`, panel 2 nID 18),
+  and the only trace of that arm in the tree is the NOTE at `src/CUIControlFactory.cpp:544-546`.
+  `32213cd5^:src/CScreenMultiPlayer.cpp:3572` carries the same `// 0x652E50` tag and an empty body.
+
+**Decision: DROP with its lobby class under ADR 0002, booked in area twelve.** The class's ctor and
+scalar dtor (0x652DD0, 0x652E30) are inside the range, so area twelve owns the class; leaving the
+one row that starts at the boundary to area thirteen would split a single class across two surveys
+for no gain. Area thirteen therefore starts after 0x652EE7: the next `functions.tsv` entry is
+`0x6530E0 CScreenOptions::CScreenOptions`. (The class's `OnLButtonClick`, tagged `0x652EF0` in the
+pre-removal port, is not a separate table entry — it is inside the same lobby unit either way.)
+
+Booked as a row so the ledger covers the boundary:
+
+| address | size | export name | real class::method | reach | disposition | reason |
+|---|---|---|---|---|---|---|
+| 0x652E50 | 151 | `FUN_00652e50` | `CUIControlButtonMultiPlayerSelection::~CUIControlButtonMultiPlayerSelection` (slot 0 of vt 0x8578C0 is the scalar dtor 0x652E30, which calls it) | MP: class deleted by ADR 0002; GUIMP arm only | DROP | lobby-only control; creation sites are all in the removed GUIMP arm, no single-player screen constructs it |
+
+With it the survey's totals are **135 rows / 40,053 bytes: 0 PORT, 20 COVERED, 115 DROP** (the
+headline table above is updated to match).
 
 One note for a possible restoration: the old port has `// TODO: Incomplete.` at `0x64E2C0`
 (`CScreenMultiPlayer::ResetViewCharacterPanel`), so a restoration there would not be drop-in.
@@ -230,6 +291,9 @@ One note for a possible restoration: the old port has `// TODO: Incomplete.` at 
   contains exactly the two shared classes the factory kept.
 - Part A: vtable pointer tables, ctor vtable stores, real-dtor to scalar-dtor call edges, the
   `InfScreenMultiPlayer.cpp` assertion string, and the tree's `src/` for the COVERED/PORT call.
+- The boundary row (addendum b): `functions.tsv` `0x652E50` 151 bytes; vtable `0x8578C0` slot 0 is
+  `0x652E30`, which calls it; the ctor `0x652DD0` installs that vtable and the 3-state frames; the
+  creation site is the pre-removal GUIMP arm (`32213cd5^:src/CUIControlFactory.cpp:686`).
 - The two initially-unidentified destructors (0x646940/0x6469A0) were resolved by searching `.text`
   for every immediate occurrence of the vptr (0x856598 appears exactly three times: the
   `CUIControlButtonMapAreaMap` ctor's `mov dword ptr [esi+0x7BE], 0x856598`, its dtor, and
