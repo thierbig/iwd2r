@@ -4722,8 +4722,8 @@ BOOLEAN CBaldurMessage::CharacterPartyOrderRequest()
     // The exe allocates all three bench arrays up front, BEFORE the host
     // gate: ids from m_characterOverflow (0x432102), then the bench result
     // arrays the walk below fills (0x43210E ids-order objects, 0x43211A
-    // players), and only then takes the host branch, which leaks them
-    // (0x432170-0x432184).
+    // players), and only then takes the host branch (0x432170-0x432184),
+    // which leaks them there; ours frees them on both early returns.
     LONG* pOverflowIds = NULL;
     LONG* pOverflowObjects = NULL;
     PLAYER_ID* pOverflowPlayers = NULL;
@@ -4736,9 +4736,18 @@ BOOLEAN CBaldurMessage::CharacterPartyOrderRequest()
         }
     }
 
+    // The exe leaks the three arrays on the two early returns below; we free
+    // them (a leak is not behaviour worth matching).
+    auto freeBench = [&]() {
+        delete[] pOverflowIds;
+        delete[] pOverflowPlayers;
+        delete[] pOverflowObjects;
+    };
+
     // The host answers a roster change with the status broadcast instead of
     // asking itself.
     if (g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
+        freeBench();
         return SendCharacterPartyOrderStatus();
     }
 
@@ -4749,6 +4758,7 @@ BOOLEAN CBaldurMessage::CharacterPartyOrderRequest()
     }
 
     if (strcmp(sHostName, "") == 0) {
+        freeBench();
         return FALSE;
     }
 
