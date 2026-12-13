@@ -111,6 +111,7 @@ static_assert(kField_create_char_memory_extra.type == ReplayType::k_i32, "");
 static_assert(kField_sprite_feats.type == ReplayType::k_u32 && kField_sprite_feats.count == 3, "");
 static_assert(kField_sprite_portrait.type == ReplayType::k_resref, "");
 static_assert(kField_visible_area.type == ReplayType::k_u8, "");
+static_assert(kField_game_container.type == ReplayType::k_i32, "");
 static_assert(kField_game_areas.type == ReplayType::k_ptr && kField_game_areas.count == 12, "");
 static_assert(kField_character_portraits.type == ReplayType::k_i32 && kField_character_portraits.count == 6, "");
 static_assert(kField_characters_count.type == ReplayType::k_i16, "");
@@ -705,7 +706,12 @@ std::string WorldJson(uint32_t chitin, uint32_t world)
         return "null";
     }
     const AreaValues values = ReadArea(chitin, pArea, partyIds, count);
-    return "{\"area\": " + area + ", \"party\": " + party + ", \"doors\": " + values.doors + ", \"dialog\": "
+    const int32_t container = ReadI32(At(game, kField_game_container), &ok);
+    if (!ok) {
+        return "null";
+    }
+    return "{\"area\": " + area + ", \"party\": " + party + ", \"doors\": " + values.doors
+        + ", \"container\": " + Number(container) + ", \"dialog\": "
         + DialogJson(world) + ", \"explored_count\": " + Number(values.explored)
         + ", \"creatures\": " + Number(values.creatures) + ", \"enemy_creatures\": " + values.enemies + "}";
 }

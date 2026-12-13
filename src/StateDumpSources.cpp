@@ -261,6 +261,7 @@ void ReadWorld(CBaldurChitin* chitin, World* out)
     }
     if (chitin->m_pEngineWorld)
         ReadDialog(chitin->m_pEngineWorld->m_internalLoadedDialog, &out->dialog);
+    out->container = game->m_iContainer;
 }
 
 // The party's purse and what a save carries of each member, the recorder's

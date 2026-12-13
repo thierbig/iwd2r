@@ -179,6 +179,7 @@ TEST_CASE("state dump JSON matches the golden dumps", "[dump]")
     world.engine.world.party.push_back(missing);
     world.engine.world.doors.push_back({ "AR1000_Door1", 0, 0 });
     world.engine.world.doors.push_back({ "Door\"2", 1, 1 });
+    world.engine.world.container = 0x40003;
     world.engine.world.exploredCount = 345;
     world.engine.world.creatures = 7;
     // The area's sprites that are not party members, the lists' order.
@@ -232,6 +233,7 @@ TEST_CASE("state dump writes the doors, the dialog, the explored tiles and the c
     s.engine.world.dialog.speaker = 3;
     s.engine.world.dialog.entry = 0;
     s.engine.world.dialog.responses = 2;
+    s.engine.world.container = 0x40003;
     s.engine.world.exploredCount = 12;
     s.engine.world.creatures = 3;
     const fs::path dir = TempDir("iwd2r-dump-");
@@ -239,6 +241,7 @@ TEST_CASE("state dump writes the doors, the dialog, the explored tiles and the c
     REQUIRE(platform::state_dump::Write(path.string().c_str(), s));
     REQUIRE(ReadFile(path).find("\"world\": {\"area\": \"AR1000\", \"party\": [], "
                                 "\"doors\": [{\"name\": \"DOOR01\", \"open\": 0, \"locked\": 1}], "
+                                "\"container\": 262147, "
                                 "\"dialog\": {\"active\": 1, \"speaker\": 3, \"entry\": 0, \"responses\": 2}, "
                                 "\"explored_count\": 12, \"creatures\": 3, \"enemy_creatures\": []},\n  \"game\": null,\n  \"slots\": null\n}\n")
         != std::string::npos);
@@ -253,6 +256,7 @@ TEST_CASE("state dump world block with no area and no party", "[dump]")
     s.engine.hasWorld = true;
     REQUIRE(platform::state_dump::ToJson(s).find(
                 "\"world\": {\"area\": \"\", \"party\": [], \"doors\": [], "
+                "\"container\": -1, "
                 "\"dialog\": {\"active\": 0, \"speaker\": -1, \"entry\": -1, \"responses\": 0}, "
                 "\"explored_count\": 0, \"creatures\": 0, \"enemy_creatures\": []},\n  \"game\": null,\n  \"slots\": null\n}\n")
         != std::string::npos);

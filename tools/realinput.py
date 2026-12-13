@@ -561,8 +561,9 @@ def load_header_fixtures(path):
 # <name>.expect.json, made from the original's replay dumps (`python3
 # tools/realinput.py expect SCENARIO DUMPS`), names what the run must have
 # reached at each checkpoint: the fields input decides (the screen, the
-# character generation choices, the area, the dialog, the doors and the
-# party: how many members it has and each one's hp and max_hp), not those
+# character generation choices, the area, the dialog, the doors, the
+# container whose panel is open and the party: how many members it has and
+# each one's hp and max_hp), not those
 # that depend on real time (frames, positions, the rand states).
 #
 # A name matches a field path up to its first '[' (world.doors covers
@@ -582,7 +583,8 @@ EXPECT_FIELDS = ('screen', 'chargen.race', 'chargen.subrace',
                  'chargen.class', 'chargen.abilities', 'chargen.portrait',
                  'world.area', 'world.dialog.active', 'world.dialog.speaker',
                  'world.dialog.entry', 'world.dialog.responses',
-                 'world.doors', 'world.party_count', 'world.party[].hp',
+                 'world.doors', 'world.container', 'world.party_count',
+                 'world.party[].hp',
                  'world.party[].max_hp', 'world.party[].morale',
                  'game.members[].xp')
 # The fields pinned on every enemy row.

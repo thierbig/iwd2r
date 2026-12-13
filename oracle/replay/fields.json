@@ -861,5 +861,10 @@
     "base": "CScreenSaveGameSlot",
     "offset": "0x0310",
     "type": "ptr"
+  },
+  "game_container": {
+    "base": "CInfGame",
+    "offset": "0x1BA2",
+    "type": "i32"
   }
 }

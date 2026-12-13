@@ -233,7 +233,7 @@
       }
     },
     "world": {
-      "description": "The world screen, null unless the screen is world: the area on view, the party (with morale), the area's doors, the world screen's dialog, the area's explored tiles and creatures, and its non-party sprites with their hit points and effect lists. A party member's values are null while its id does not resolve in the object array. With no area on view, doors and enemy_creatures are empty and explored_count and creatures are 0.",
+      "description": "The world screen, null unless the screen is world: the area on view, the party (with morale), the area's doors, the container whose panel is open, the world screen's dialog, the area's explored tiles and creatures, and its non-party sprites with their hit points and effect lists. A party member's values are null while its id does not resolve in the object array. With no area on view, doors and enemy_creatures are empty and explored_count and creatures are 0.",
       "type": [
         "object",
         "null"
@@ -242,6 +242,7 @@
         "area",
         "party",
         "doors",
+        "container",
         "dialog",
         "explored_count",
         "creatures",
@@ -382,6 +383,10 @@
               }
             }
           }
+        },
+        "container": {
+          "description": "The container whose panel the world screen is showing: CInfGame::m_iContainer, which CGameSprite::UseContainer (0x7555F0) stores from its action's container id just before CScreenWorld::ConfigureContainer opens the panel (the world screen's container pop-up, not another screen). CGameObjectArray::INVALID_INDEX, read as -1, while no container is open.",
+          "type": "integer"
         },
         "dialog": {
           "description": "The world screen's dialog, CScreenWorld::m_internalLoadedDialog (a CGameDialogSprite).",
@@ -1347,6 +1352,10 @@
     "save_slot_chapter_text": {
       "class": "CScreenSaveGameSlot",
       "member": "m_sChapter.m_pchData"
+    },
+    "game_container": {
+      "class": "CInfGame",
+      "member": "m_iContainer"
     }
   }
 }

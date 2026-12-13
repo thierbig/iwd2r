@@ -82,6 +82,11 @@ struct World {
     std::vector<PartyMember> party;
     // The area's doors in its front list's order.
     std::vector<Door> doors;
+    // The container whose panel the world screen shows, CInfGame::m_iContainer
+    // (CGameSprite::UseContainer's tail writes it, CInfGame's
+    // CGameObjectArray::INVALID_INDEX otherwise); -1 when no container is
+    // open.
+    int32_t container = -1;
     Dialog dialog;
     int64_t exploredCount = 0;
     int64_t creatures = 0;
