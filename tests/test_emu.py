@@ -685,6 +685,55 @@ class UnicornGatedTests(unittest.TestCase):
         m._apply_stub(m.stubs[machine.STUB_PAGE + 0x10])
         self.assertEqual(m.terminated, ('Assert', ['0x00000000']))
 
+    def test_stub_list_init_by_value_sentinel(self):
+        """'list_init' builds the std::list a by-value callee returns: a
+        sentinel node self-linked through its _Next/_Prev plus one linked
+        node per planted value, with the list object's head/size dwords
+        written at the side's own offsets.  The caller's end() test is
+        `head->next == head`, which a zeroed or literal head can never
+        satisfy -- 0x4A5C50/0x56A730/0x4C21E0 all walk the list 0x586220
+        returns this way.  Drives _apply_stub directly, like the
+        ret:'ecx' test."""
+        import struct
+        import machine
+        from unicorn.x86_const import UC_X86_REG_ESP
+        if not self.ORIG.exists():
+            self.skipTest('original exe not present')
+        m = machine.Machine('orig', machine.PeImage(self.ORIG), machine.STUB_PAGE,
+                            'cdecl', machine.BLK_LO, 0x40, [])
+        m.entry_esp = machine.ESP0
+        buf = machine.ESP0 - 0x100            # the caller's sret buffer
+        m.uc.mem_write(buf, b'\xee' * 0x10)
+        m.add_stub({'name': 'GetSpellResrefEffects', 'kind': 'code',
+                    'addr': machine.STUB_PAGE, 'conv': 'cdecl',
+                    'nargs': 1, 'pop': 4, 'action': 'list_init',
+                    'head_off': 4, 'size_off': 8,
+                    'values': [0xAABBCCDD, 0x11223344]})
+        m.add_stub({'name': 'GetSpellResrefEffects', 'kind': 'code',
+                    'addr': machine.STUB_PAGE + 0x10, 'conv': 'cdecl',
+                    'nargs': 1, 'pop': 4, 'action': 'list_init',
+                    'head_off': 4, 'size_off': 8})
+
+        def call(addr):
+            esp = machine.ESP0 - 0x10
+            m.uc.mem_write(esp, struct.pack('<II', machine.RET_MAGIC, buf))
+            m.uc.reg_write(UC_X86_REG_ESP, esp)
+            m._apply_stub(m.stubs[addr])
+            head, size = struct.unpack('<II', m.uc.mem_read(buf + 4, 8))
+            return head, size
+
+        sent, size = call(machine.STUB_PAGE)
+        first, last, _ = struct.unpack('<III', m.uc.mem_read(sent, 12))
+        n0 = struct.unpack('<III', m.uc.mem_read(first, 12))
+        n1 = struct.unpack('<III', m.uc.mem_read(last, 12))
+        self.assertEqual(size, 2)
+        self.assertEqual(n0, (last, sent, 0xAABBCCDD))     # sentinel <-> tail
+        self.assertEqual(n1, (sent, first, 0x11223344))
+        empty, esize = call(machine.STUB_PAGE + 0x10)
+        self.assertEqual(esize, 0)
+        self.assertEqual(struct.unpack('<II', m.uc.mem_read(empty, 8)),
+                         (empty, empty))                      # self-referential
+
     def test_stub_live_string_scan_actions(self):
         """'strlen' / 'strchr' / 'strrchr' run the CRT scan over the LIVE
         emulated bytes: strlen hands back the length, strchr the FIRST
