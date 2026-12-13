@@ -6,8 +6,8 @@
 #include "CScreenMap.h"
 #include "compat/mfc.h"
 
-#include <ctime>
 #include <cstring>
+#include <ctime>
 #include <string>
 
 namespace {
