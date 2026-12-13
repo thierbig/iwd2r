@@ -1,9 +1,15 @@
 # The action bar (CInfButtonArray) of a new party's fighter in the start
 # area: world_entry.txt's steps to the world screen, then the opening
-# dialog's replies, then the bar's buttons. It stays in scenarios/pending/
-# with world_entry.txt (not in play.py --suite or the replay compare gate)
-# until that moves to scenarios/. Coordinates for Resolution=800; the bar's
-# twelve buttons are at y 463, x 27 + 38 * n.
+# dialog's replies, then the bar's buttons. It moved up from
+# scenarios/pending/ with world_entry.txt (it is in the replay compare gate;
+# its .expect.json has its 35 checkpoints). Coordinates for Resolution=800;
+# the bar's twelve buttons are at y 463, x 27 + 38 * n.
+#
+# The last six checkpoints (#218 R4) press the modal row: the Skills button
+# pages the bar to it, the search toggle pins modal state 0 -> 2 -> 0 and
+# the stealth button runs SetModalState(3) plus CGameSprite::Hide, which
+# reads GetLightLevel and (seed 1) leaves the party hidden. See
+# docs/evidence/71FC00.md and 71F480.md.
 wait 150
 checkpoint menu
 # New Game (645,262), then Done (537,562) with New Party selected, then the
