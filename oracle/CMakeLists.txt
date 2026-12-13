@@ -108,6 +108,7 @@ constexpr uint32_t kVanillaCrtRanges[][2] = {
         cases/store_rules.cpp
         cases/store_lists.cpp
         cases/effect_lists.cpp
+        cases/effects_memorization.cpp
         $<TARGET_OBJECTS:iwd2r_engine>)
     target_include_directories(iwd2r_oracle PRIVATE "${PROJECT_SOURCE_DIR}"
         "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}/generated")

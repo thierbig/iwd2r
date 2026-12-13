@@ -44,10 +44,10 @@ The four name families give the 241 rows below; the boundary section adds `0x4E7
 
 | family | rows | CASEABLE | REPLAY | NEEDS-STATE | SKIP |
 |---|---:|---:|---:|---:|---:|
-| `CGameEffect*` / `IcewindCGameEffect*` | 118 | 50 | 15 | 47 | 6 |
+| `CGameEffect*` / `IcewindCGameEffect*` | 118 | 52 | 15 | 45 | 6 |
 | `CGameSprite*` | 117 | 10 | 47 | 36 | 24 |
 | `CPersistantEffect*` | 6 | 1 | 5 | 0 | 0 |
-| **Total** | **241** | **61** | **67** | **83** | **30** |
+| **Total** | **241** | **63** | **67** | **81** | **30** |
 
 
 
@@ -73,6 +73,7 @@ Oracle cases first (they need no scenario), then replay scenarios. One PR per ba
 | 12 | `oracle/cases/rules.cpp` (extend) | 0x722090 |
 | 13 | `oracle/cases/spell_list.cpp` (extend) | 0x71BC60 |
 | 14 | `oracle/cases/items.cpp` (extend) | 0x71D310 |
+| 15 | `oracle/cases/effects_memorization.cpp` (new) | 2: 0x4B1960, 0x4B41A0 |
 
 Batches 11-14 are the four single-row files; they exist because each row's class owns its case file. The
 sum of the fourteen batches is the 61 caseable rows.
@@ -147,13 +148,13 @@ Every row's own reason and proposed scenario is in the tables below.
 | 0x4B0200 | CGameEffectResistFire::ApplyEffect (opcode 30) | CASEABLE | Three modes on the base/derived/bonus fire resistance with 0..100 clamps; the SHORT casts this row records (temporary add, permanent percentage) are exactly the values a case pins. |
 | 0x4B0490 | CGameEffectResurrect::ApplyEffect (opcode 32) | NEEDS-STATE | Commoner-animation jump tables, dead-state and effect-416 removal, area transfer (`GetNearestOpenSquare`/`AddToArea`), `UnequipAll`/`EquipAll` and the portrait panel. |
 | 0x4B1700 | CGameEffectSparkle::ApplyEffect (opcode 41) | NEEDS-STATE | Allocates `CGameObject84D624` explosions/showers and `AddToArea`s them in the sprite's area, with the fx rect from the animation; also needs the `sub_756770` source offset that is still a TODO. |
-| 0x4B1960 | CGameEffectSpellMemorizationMage::ApplyEffect (opcode 42) | NEEDS-STATE | Ours is an unported TODO returning 1; the original walks the sprite's grouped spell lists through `CDerivedStats::sub_447B00` and indexes the game's spell table (`m_spells`, +0x4BF8) for `AddKnownSpell`. |
+| 0x4B1960 | CGameEffectSpellMemorizationMage::ApplyEffect (opcode 42) | CASEABLE | Ported; walks the BARD grouped list `CDerivedStats::sub_447B00` returns for BARD/SORCERER/WIZARD, and `AddKnownSpell`s every memorised entry the `m_dwFlags` bit selects into the sprite's grouped list via the game's `m_spells` (+0x4BF8). The fixture is #203's game-block recipe plus a hand-filled grouped list on both sides; the SORCERER/WIZARD blocks first assign the sprite's own class list over the walked list (0x444D10's destination), which the case pins. |
 | 0x4B2070 | CGameEffectStoneToFlesh::ApplyEffect (opcode 43) | NEEDS-STATE | Needs the stone-death state, a permanent Raise Dead by message when in control, portrait-icon 71 removal, `CMessageSetDialogResRef` and `CMessageVisibilityMapMove`. |
 | 0x4B2900 | CGameEffectDispelInvisible::ApplyEffect / CGameEffectVisible::ApplyEffect (opcode 47) | CASEABLE | Both bodies only clear STATE_INVISIBLE/STATE_IMPROVEDINVISIBILITY in the base and derived states and `RemoveAllOfType` the invisibility effects from both lists; with empty hand-built lists that sweep is an honest no-op and the NONDETECTION gate + `m_done` pin. |
 | 0x4B2D20 | CGameEffectBaseAttackBonus::ApplyEffect (opcode 54) | CASEABLE | Three modes with the 1..40 clamps on `m_attackBase` (signed char) and `m_nTHAC0`, no callees. |
 | 0x4B2F10 | CGameEffectSlay::ApplyEffect (opcode 55) | CASEABLE | Reads the cut-scene flag (game block), the sprite's 0x20000 base flag and the AI type, then builds a Death effect and hands it to the virtual `AddEffect`; the mode 2–8 amount matching incl. the alignment axes is all fixture-able (the stub records the effect for a field compare). |
 | 0x4B31D0 | CGameEffectAnimationChange::ApplyEffect (opcode 53) | NEEDS-STATE | After the animation-type store it rebuilds the animation, removes/adds the sprite in the area's path search on both sides, unequips/equips all, `JumpToPoint`/`SetIdleSequence` and posts `CMessageDropPath`. |
-| 0x4B41A0 | CGameEffectSpellMemoizationCleric::ApplyEffect (opcode 62) | NEEDS-STATE | Unported TODO returning 1; the original walks four class spell lists off `CDerivedStats` and calls `AddKnownSpell` with the game's spell table. |
+| 0x4B41A0 | CGameEffectSpellMemoizationCleric::ApplyEffect (opcode 62) | CASEABLE | Ported; the same shape with CLERIC/DRUID/PALADIN/RANGER off the CLERIC grouped list, and the same per-block assignment of the sprite's own class list over the walked list. Same fixture as opcode 42. |
 | 0x4B4BD0 | CGameEffectSkillUnsummon::ApplyEffect (opcode 68) | NEEDS-STATE | The `Icewind586B70` singleton's summon table (`sub_586DC0`) plus a `CMessage89` through the handler and `m_removeFromArea`; only the portrait-num check is cheap. |
 | 0x4B4D00 | CGameEffectSexChange::ApplyEffect (opcode 71) | NEEDS-STATE | After the three object-type gender swaps it rebuilds the animation, re-equips everything and sends `CMessageAnimationChange`; the swaps alone are not the body. |
 | 0x4B65B0 | CGameEffectRegeneration::OnAddSpecific (slot +0x10) | CASEABLE | World-timer read (game +0x1B78) + the sprite's base hit points + two effect fields; the mode-0 (`amount*15`) and mode-1 (`hp*amount/100`) caps and the signed `>=` compares are pure arithmetic. |
@@ -404,8 +405,10 @@ One row is in the 242 by content but not by name, and three more are the maintai
 - **0x56ADC0 `DamageReduction`** — documented M3-8 deviation: the original takes the reduction from its
   stack argument (0x56ADF8) where ours uses 0x7FFFFFFF; any case with `m_effectAmount != 0` will DIFF by
   design, so pin the `amount == 0` ladder and flag the divergent arm for a decision.
-- **0x4B1960 / 0x4B41A0** are unported TODO overrides returning 1 — a port is a prerequisite before any
-  evidence; they are marked NEEDS-STATE for that reason.
+- **0x4B1960 / 0x4B41A0** were ported but wrong: the port read the NOTE's "dead copy idiom" at face value,
+  while 0x444D10's destination is the grouped list the body walks, so the SORCERER/WIZARD (and
+  DRUID/PALADIN/RANGER) blocks assign the sprite's own class list over it before walking. The batch-15
+  case caught it (13 of 14 mage inputs failed on the read group); the port now does the assignment.
 - **0x704D40 `RenderPortrait`** — a rule-2 probe records a real render divergence: ours paints the selected
   PC's border and the attacked goblin's ground ring green `RGB(0,250,0)` where vanilla paints white
   (`src/CGameSprite.cpp:6127/:6137`); reported, pixels are outside checkpoint dumps.
