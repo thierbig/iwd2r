@@ -17,19 +17,22 @@
 # The import, the walk and the fight are chr_sorcerer_projectiles.txt's
 # (validated both engines, runs/20261106-141621 and 20261105-221004): the
 # import puts the file's level 12 into game.members[].level, the legs to the
-# goblin are first_fight's, leg 6's Enemy Sighted auto-pause stops the party,
-# Space resumes the leg-7 walk, and the goblin's script brings it to 504,882
-# where its first attack auto-pauses the game (Attacked, 0x2).
+# goblins are first_fight's, leg 6's Enemy Sighted auto-pause stops the party
+# at 610,938 (the imported sprite walks a little further than first_fight's
+# fresh one), Space resumes the leg-7 walk, and the goblins' scripts bring
+# them in, the first attack auto-pausing the game (Attacked, 0x2).
 #
-# The throw: centred on the party the view is 168,690 and the goblin sits at
-# screen 336,192 (the same geometry chr_sorcerer_projectiles records for its
-# early stop: our engine and the original both end the leg-7 walk at 568,906,
-# about 63 units east of first_fight's 519,902); clicking it is an attack
-# order, like the melee click of first_fight. CHECK in thrown: the party's
-# action is 3 (Attack) or 38 (Swing) while the goblin stands 60-70 units away,
-# and in landed: the goblin's hp drops (a dart is 1d3, roll from the same
-# seed) at that distance -- the ranged hit. The second throw follows once the
-# first round ends; the fight is left there rather than played out.
+# The throw: the game is paused at 610,938. Centre the view on the sorcerer
+# and let it settle -- the centre scroll animates, and a click read while it
+# is still moving lands at a different world point on the two engines (this
+# cost the first recordings: the click was a move there and an attack here).
+# Then click the goblin at screen 420,188, the ring under the goblin standing
+# just above the party: an attack order, like first_fight's melee click.
+# CHECK in thrown (frame 5102): world.party[0].action is 3 (Attack) with the
+# party still at 610,938, i.e. at range, the goblin 60-70 units off, and the
+# dart's use count 3 -> 1 (the missile branch consumed it). In landed (5402)
+# the dart is gone from the inventory and a goblin's hp fell 4 -> 1 (the 1d3
+# roll, same seed on both sides: the ranged hit). The fight is left there.
 #
 # Coordinates for Resolution=800, seed 1.
 #
@@ -223,8 +226,8 @@ checkpoint engaged
 shot engaged
 wait 120
 checkpoint attacked
-# Centre on the sorcerer (view 168,690; the goblin at screen 336,192) and
-# click the goblin: an attack order with the dart.
+# Centre on the sorcerer and click the goblin beside it: an attack order with
+# the dart.
 origin ui
 click 528 460
 click 528 460
