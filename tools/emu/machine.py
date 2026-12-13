@@ -559,6 +559,23 @@ class Machine:
             # import (a plain 'ret 0' stub would corrupt every lookup key).
             c = stack_args[0] & 0xFF
             retval = (c - 0x20) if 0x61 <= c <= 0x7A else c
+        elif action == 'store_this':
+            # thiscall member planter: write spec['stores'] entries
+            # (byte-offset, nbytes, value) through ECX (`this`).  For a
+            # stubbed loader whose contract is "fill the caller's object"
+            # (C2DArray::Load plants the m_nSizeX/m_nSizeY pair its
+            # caller's inline GetHeight then reads for real), the store
+            # must land in the receiver or the driven control flow dies.
+            # The receiver lives in each side's own frame, so these
+            # writes fall in the dropped 'stack' region on both sides;
+            # honesty comes from the call list and the identical control
+            # flow it drives.
+            ecx = uc.reg_read(UC_X86_REG_ECX)
+            for off, nb, val in spec.get('stores', []):
+                uc.mem_write(ecx + off,
+                             struct.pack('<I', val & 0xFFFFFFFF)[:nb])
+                self._rec_write(ecx + off, nb, val)
+            retval = spec.get('ret', 0)
         elif action in ('strlen', 'strchr', 'strrchr'):
             # CRT string scans over live emulated memory (strlen(s),
             # strchr(s, ch), strrchr(s, ch)): the compared token is the
