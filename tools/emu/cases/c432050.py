@@ -11,7 +11,7 @@ exe (listing /tmp/t97n/exe432050.asm, ret 0x4324DC):
       ids[i] = m_pData[i] ([game+0x3868])
     if [bchitin+0x1033] == 1 (hosting, inlined GetSessionHosting) ->
       call SendCharacterPartyOrderStatus 0x432610 (same this) and ret
-      its al -- the three news leak (both sides, per source)
+      its al -- the exe leaks the three news; ours frees them (leak waiver)
     host name: [g_pChitin 0x8CF6D8]+0x10E0 == -1 -> sHostName = ""
       (operator=(const char*) 0x7FCD57, literal 0x8C5CF8); else
       sHostName = m_psPlayerName[idx] (table [..+0x1088], stride 4,
@@ -296,9 +296,15 @@ def build(side, inp, pe, addrs, ctx):
     if inp['cnt']:
         new['rets'] = [b_ids, b_oids, b_rids]
     m.add_stub(new)
+    # Leak waiver: the exe leaks the three news on the host and
+    # empty-name early returns; ours frees them there (be3474fa2, no exe
+    # leaks are copied).  Only on those arms, ours' delete[]s are
+    # inline_ok so the frees do not count as a call delta.
+    early = inp['gsh'] == 1 or inp['hostplayer'] == -1
     m.add_stub({'name': 'operator delete[]', 'kind': 'code',
                 'addr': addrs['delete_' + side], 'conv': 'cdecl',
-                'nargs': 1, 'pop': 0, 'default': {'ret': 0}})
+                'nargs': 1, 'pop': 0, 'default': {'ret': 0},
+                'inline_ok': side == 'ours' and early})
     # SendSpecificMessage(&cs, flags, type, subtype, buf, size) on
     # chitin+0x952 both sides: &cs and buf are per-side addresses
     # (stack local / static buffer -> masks); flags/type/subtype/size
@@ -386,11 +392,11 @@ SETS = {
                             slots=list(SLOTS), gs=[4, 5, 0, 0, 0, 0, 0, 0],
                             spos=0),
     # empty host name: strcmp(sHostName, "") == 0 -> dtor, ret 0; the
-    # three news leak on both sides
+    # exe leaks the three news, ours frees them (leak waiver above)
     'set6-empty-name': dict(gsh=0, gso=1, hostplayer=-1, cnt=2,
                             slots=list(SLOTS), gs=[], spos=0),
     # host arm: spos precedes the name gate -- stream gcs x6 + new x3 +
-    # spos, ret 1 (news leak)
+    # spos, ret 1 (exe leaks the news; ours frees them)
     'set7-host': dict(gsh=1, gso=1, hostplayer=0, cnt=2,
                       slots=list(SLOTS), gs=[], spos=1),
     # host arm, spos returns FALSE -> ret 0
