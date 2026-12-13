@@ -51,12 +51,12 @@ exethiscall) and our build's own listing (base 0x755290, same three gates):
 
 Layout: the inherited CUIControlBase fields are identical on both sides
 (pack(push,2): m_pPanel +0x6, m_nID +0xA, m_ptOrigin +0xE, m_size +0x16),
-but OUR CUIControlButton is 2 bytes larger than the exe's, so this class's
-own flags sit at 0x668/0x66C against the exe's 0x666/0x66A -- CASE
-['field_mapped'] bridges the tail store (field_map 0x666->0x668), and every
-seed goes through ctx['off'][side].  The asserted ours-side offsets are the
-ones our here-and-now listing reads (`cmp dword [edi+0x668],0` /
-`[edi+0x66c]`); CScreenInventory::m_bMultiPlayerViewable is 0x4DC against
+and since #257 packed the inventory controls and their bases to the exe
+layout this class's own flags sit at the exe's 0x666/0x66A on both sides
+(before it, OUR CUIControlButton was 2 bytes larger and they sat at
+0x668/0x66C).  CASE['field_mapped'] stays on and every seed still goes
+through ctx['off'][side], so a future drift fails the asserts below loudly;
+CScreenInventory::m_bMultiPlayerViewable is 0x4E0 against
 the exe's 0x518 and CUIPanel::m_ptOrigin is 0x24 on both.
 
 Stub policy: every game call the body makes is stubbed under ONE name per
@@ -148,12 +148,12 @@ def build(side, inp, pe, addrs, ctx):
         # rather than let a seed miss its plant (c480480/c42fa60 pattern)
         assert off['m_pPanel'] == 6 and off['m_ptOrigin'] == 0xE
         assert off['m_size'] == 0x16
-        assert off['field_666'] == 0x668 and off['field_66A'] == 0x66C
+        assert off['field_666'] == 0x666 and off['field_66A'] == 0x66A
         a_inv = bo['m_pEngineInventory'][0]
         a_view = so['m_bMultiPlayerViewable'][0]
         a_porg = po['m_ptOrigin'][0]
         assert a_inv == EXE_INV == 0x1C68
-        assert a_view == 0x4DC and a_porg == EXE_PANEL_ORIGIN
+        assert a_view == 0x4E0 and a_porg == EXE_PANEL_ORIGIN
     else:
         a_inv = EXE_INV
         a_view = EXE_VIEWABLE
