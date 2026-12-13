@@ -87,17 +87,11 @@ EQUAL (23/23) and every divergence accounted:
     its real 0x2A/0x2C message size, so alloc cursors diverge) --
     the documented 0x2A/0x2C family, verdict stays EQUAL(state,layout)
     for state but the heap-address diff forces DIFF;
-  - OPEN FINDING msg+0x20/+0x24: the exe stores saved [esp+0x88] /
-    [esp+0x8c] = (35, 0) where ours stores ptTarget = (100, 200)
-    (both sides' GetPos stub wrote (100,200) into the blob, and both
-    field-mapped m_targetPos := (100,200)).  35 = the raw targetPos.x
-    arg; the 0 and the frame-slot chain behind [esp+0x88]/[esp+0x8c]
-    are UNTRACED (procedure_pseudo_code on the 2MB exe times out; the
-    boundary-aligned objdump slices 0x52c3a0-0x52c500 show the saves
-    at 0x52c458/0x52c45d feed msg+0x20/+0x24 at 0x52c4c8/0x52c4cd
-    verbatim).  NOT stepped around, NOT waived as understood: ours
-    keeps passing ptTarget per the port until someone resolves what
-    the exe's locals actually held.
+  - FIXED msg+0x20/+0x24: at 0x52C458 the frame is 0x78 deep, so
+    [esp+0x88]/[esp+0x8c] are Fire's 4th/5th stack args -- the caller's
+    raw targetPos -- stored to msg+0x20/+0x24 at 0x52C4DD/0x52C4E0.  Ours
+    passed ptTarget (the target object's GetPos when one exists); the port
+    now passes targetPos (src/CProjectileBAM.cpp, CMessageProjectileTrailingVFX).
   - CLOSED (was suspected): the exe's sAreaName source is
     pArea->m_resRef after all -- `lea ecx,[edi+0x1f0]` / `call
     0x78a9f0` (0x52c41e-0x52c42c) is CGameArea::m_resRef at +0x1F0

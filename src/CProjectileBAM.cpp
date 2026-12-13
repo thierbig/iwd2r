@@ -620,10 +620,14 @@ void CProjectileBAM::Fire(CGameArea* pArea, LONG source, LONG target, CPoint tar
         pArea->m_resRef.CopyToString(sAreaName);
 
         CResRef cVisualEffectRes(m_sVisualEffect);
+        // The message carries the caller's raw targetPos, not ptTarget: the
+        // exe copies Fire's own stack arguments ([esp+0x88]/[esp+0x8c] at
+        // 0x52C458, stored to msg+0x20/+0x24 at 0x52C4DD) even when a target
+        // object replaced ptTarget with its GetPos() above.
         CMessageProjectileTrailingVFX* pMessage = new CMessageProjectileTrailingVFX(cVisualEffectRes,
             sAreaName,
             ptLaunch,
-            ptTarget,
+            targetPos,
             static_cast<SHORT>(nSourceHeight),
             m_id,
             m_targetId);
