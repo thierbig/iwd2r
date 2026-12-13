@@ -232,9 +232,9 @@ wait 10
 origin screen
 checkpoint throw_order
 shot throw_view
-move 420 180
+move 262 265
 wait 5
-click 420 180
+click 262 265
 wait 10
 # Space bursts: the goblin's every hit re-pauses (Attacked), and one Space
 # does not outlast it.
