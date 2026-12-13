@@ -1,37 +1,41 @@
 {
   "at": "2026-12-13",
   "ghidra": {
-    "functions": 8902,
-    "bytes": 3785622,
+    "functions": 8903,
+    "bytes": 3785205,
     "excluded": {
       "seh_funclets": 19632,
       "thunks": 7,
       "seh_stubs": 1636,
-      "library": 1206
+      "library": 1201
     }
   },
   "recovered": {
     "functions": 7765,
-    "bytes": 3621816
+    "bytes": 3621394
   },
   "verified": {
-    "functions": 1118,
-    "bytes": 895890,
+    "functions": 1143,
+    "bytes": 922451,
     "by_kind": {
-      "oracle": 304,
-      "replay": 167,
+      "oracle": 313,
+      "replay": 172,
       "trace": 221,
-      "emu": 426
+      "emu": 437
     }
   },
   "scenarios": [
     "action_bar",
+    "bash",
     "biography",
     "chargen_replay",
+    "containers",
     "equip_shots",
     "first_fight",
     "inventory",
     "level_up",
+    "pickpocket",
+    "ranged_fight",
     "record_tour",
     "replay_click",
     "save_load_screens",
