@@ -756,6 +756,16 @@ public:
 
 // GiveItem's item for its target (vtable 0x848BE8): the target puts a copy
 // in its first empty inventory slot, else on the ground.
+// The exe's messages that end on 2-boundaries are packed to 2 like the
+// rest of the family: CMessageAddItem spans 0xFA (0x0C + the exe CItem's
+// 0xEE), CMessageContainerAddItem 0xFE (m_slotNum at +0xFA, the compress
+// flag at +0xFC -- the src annotations above are the exe's own offsets),
+// CMessageRemoveItem 0xE and CMessageSetTrigger 0x62 (0x0C + the exe
+// CAITrigger's 0x56). Unpacked, CMessage's vptr alignment (4) rounded
+// every one of them up two bytes -- ours measured 0xFC/0x100/0x10/0x68
+// against the exe's 0xFA/0xFE/0xE/0x62, which is where the 0x481EB0 and
+// 0x4CD650 emu cases' heap-tail DIFFs came from.
+#pragma pack(push, 2)
 class CMessageAddItem : public CMessage {
 public:
     CMessageAddItem(const CItem& item, LONG caller, LONG target);
@@ -769,6 +779,9 @@ public:
 
     /* 000C */ CItem m_item;
 };
+
+static_assert(sizeof(void*) != 4 || sizeof(CMessageAddItem) == 0xFA,
+    "CMessageAddItem must span 0xFA on 32-bit builds (0x0C + CItem's 0xEE)");
 
 class CMessageContainerAddItem : public CMessage {
 public:
@@ -785,6 +798,12 @@ public:
     /* 00FA */ SHORT m_slotNum;
     /* 00FC */ BOOLEAN m_bCompressContainer;
 };
+
+static_assert(sizeof(void*) != 4 || sizeof(CMessageContainerAddItem) == 0xFE,
+    "CMessageContainerAddItem must span 0xFE on 32-bit builds (m_bCompressContainer ends at +0xFD)");
+static_assert(sizeof(void*) != 4 || offsetof(CMessageContainerAddItem, m_slotNum) == 0xFA,
+    "m_slotNum sits at CMessageContainerAddItem+0xFA in the exe");
+#pragma pack(pop)
 
 class CMessageContainerItems : public CMessage {
 public:
@@ -1359,6 +1378,10 @@ public:
     /* 0018 */ BYTE m_frontList;
 };
 
+// Packed to 2 like its item siblings: 0x0C + the exe CAITrigger's 0x56 =
+// 0x62; unpacked the vptr alignment rounded it to 0x68, the 0x4CD650
+// emu case's DETECTTRAPS heap-tail DIFF.
+#pragma pack(push, 2)
 class CMessageSetTrigger : public CMessage {
 public:
     CMessageSetTrigger(const CAITrigger& trigger, LONG caller, LONG target);
@@ -1372,6 +1395,10 @@ public:
 
     /* 000C */ CAITrigger m_trigger;
 };
+
+static_assert(sizeof(void*) != 4 || sizeof(CMessageSetTrigger) == 0x62,
+    "CMessageSetTrigger must span 0x62 on 32-bit builds (0x0C + CAITrigger's 0x56)");
+#pragma pack(pop)
 
 class CMessageSpriteDeath : public CMessage {
 public:
@@ -2486,6 +2513,10 @@ public:
 };
 
 // A message removing an item from a player's inventory slot.
+// Packed to 2 like its item siblings: the SHORT ends the message at 0x0E;
+// unpacked, CMessage's vptr alignment rounded it to 0x10 (the 0x4C83F0
+// emu case measured ours 0x10 against the exe's 0xE).
+#pragma pack(push, 2)
 class CMessageRemoveItem : public CMessage {
 public:
     CMessageRemoveItem(SHORT slot, LONG caller, LONG target);
@@ -2498,5 +2529,9 @@ public:
 
     /* 000C */ SHORT m_slot;
 };
+
+static_assert(sizeof(void*) != 4 || sizeof(CMessageRemoveItem) == 0xE,
+    "CMessageRemoveItem must span 0xE on 32-bit builds (m_slot ends at +0x0E)");
+#pragma pack(pop)
 
 #endif /* CMESSAGE_H_ */
