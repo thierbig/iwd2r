@@ -3454,6 +3454,12 @@ TEST_CASE("notes: the 0x47B150 square match needs both coordinates", "[uimisc][n
         CHECK(pNote->m_note == 300);
     }
 
+    // The empty-note arm (the emu case's excluded delete path, exe
+    // 0x47b209-0x47b227): a matched note with an empty szNote is
+    // deleted and RemoveAt'd, TRUE, the count drops.
+    CHECK(notes->sub_47B150(8, 2, CString(), 0x00020000, -1) == TRUE);
+    CHECK(notes->m_areaNoteList.GetCount() == 0);
+
     POSITION pos = notes->m_areaNoteList.GetHeadPosition();
     while (pos != NULL) {
         delete notes->m_areaNoteList.GetNext(pos);
