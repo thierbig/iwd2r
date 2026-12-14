@@ -1,27 +1,36 @@
-# To be re-based on a save (2026-10-16, ui-misc round 4): this scenario
-# will start from a saved game instead of a new one, once the crossload
-# stream (p3/crossload) lands `oracle.py replay --load <save>` and the dump
-# fields for gold, experience, levels and inventory. The steps below are
-# kept as they are until then.
+# A store visit at the Salty Dog (AR1003, behind the travel region To1003
+# at 893..937,1766..1820), the nearest stores to the start: Gohar
+# Tavernkeep (10GOHAR: eight drinks, four room types, no stock) and
+# Guthewulfe Henghelm (10GUTHE: 24 weapon and armour lines, 54 buy types).
+# The steps are walk_and_talk.txt's to the end of leg 5 (the fighter Probe
+# at 1032,977 in front of the houses), then six legs south and west along
+# the search map's paths (AR1000SR.BMP) to the tavern's steps (904,1890),
+# and a click on its door. Coordinates for Resolution=800, legs after
+# centring the view on Probe (a double click on the portrait puts Probe at
+# screen 400,216).
 #
-# M5: a store visit, planned for the Salty Dog tavern (AR1003, behind the
-# travel region To1003 at 893..937,1766..1820), the nearest stores to the
-# start: Gohar Tavernkeep (store 10GOHAR) and Guthewulfe Henghelm (store
-# 10GUTHE). It is walk_and_talk.txt's steps to the end of leg 5 (the
-# fighter Probe at 1032,977 in front of the houses), then six legs south
-# and west along the search map's paths (AR1000SR.BMP) to the tavern's
-# steps (904,1890), and a click on its door. Coordinates for
-# Resolution=800, legs after centring the view on Probe (a double click on
-# the portrait puts Probe at screen 400,216).
+# The stores are not open at the start. 10GOHAR's entry 4 replies 27, 28
+# and 29 (the first-talk entry a male protagonist gets) are gated on
+# GlobalGT("Dock_Goblin_Quest", "GLOBAL", 0), and every 10GUTHE StartStore
+# reply on Global("Know_Guthe_Trade", "GLOBAL", 1) with
+# Global("Dock_Goblin_Quest", "GLOBAL", 1). Both globals can be set from
+# the cheat console instead of playing the docks' fight:
 #
-# The stores are not open at the start: every StartStore reply of 10GOHAR
-# and 10GUTHE needs Dock_Goblin_Quest > 0 (Gohar's "What do you have to
-# drink?", states 0, 4; Guthewulfe's trade, states 1-7 behind his state 0's
-# GlobalGT("Dock_Goblin_Quest")), which is set once the dock's goblins are
-# dealt with. AR1000 has no store, so there is no honest store visit at
-# the start of the game; the buy and sell steps are to be added with a
-# recording that starts after the docks' fight (a save, or the fight
-# scripted first).
+#   CTRLALTDELETE:SETGLOBAL("Dock_Goblin_Quest","GLOBAL",1)
+#   CTRLALTDELETE:SETGLOBAL("Know_Guthe_Trade","GLOBAL",1)
+#   CTRLALTDELETE:ADDGOLD(50000)
+#   CTRLALTDELETE:CREATEITEM("00POTN01",5)
+#
+# The text arguments must be quoted: ParseArgs (0x5840E0) reads an
+# unquoted token that starts with a digit as a number and silently drops
+# any other unquoted token, so an unquoted resref files no text argument
+# at all and CREATEITEM then dereferences an empty token array (the
+# grammar's own crash, in both engines). The console can type the colon and
+# the quotes only since PR #277 gave CUIControlEdit::OnKeyDown (0x4D7130)
+# the punctuation table it was missing; before that every line read
+# "CTRLALTDELETE" + the command with no colon and printed "Nice try
+# cheater!", which is what the first spike runs hit (the S4 plan's W5 runs
+# after W3 for this reason, not just for the queue's order).
 #
 # On the way the goblins by the tavern (1000_Goblin_02/03/09, archers 03
 # and 04, around 611..846,1812..1951) come into sight and the game pauses
@@ -29,25 +38,46 @@
 # on each time. At the steps they attack ("Auto-Paused: Attacked").
 #
 # State in the checkpoint dumps: the party's position and hit points on
-# the way, the area at the end (AR1003 in the original, at its entrance
-# FR1000, 397,334). The dump has no gold or inventory fields yet; a buy and
-# sell comparison needs the recorder and our state dump to write the party
-# gold and item slots.
+# the way, the area (AR1003 at its entrance FR1000, 397,334 in the
+# original), game.party_gold and game.members[].inventory, which both
+# engines write now, so a buy and a sell are comparable.
 #
-# Status (2026-10-16, ui-misc round 3, on first f428a221):
-# played on our side only (replay mode, headless, seed 1); two runs give
-# identical dumps. Our side ends the legs at 808,1146, 760,1314,
-# 536,1482, then pauses at 542,1547 (Enemy Sighted, the move under way),
-# 551,1649 after Space, 792,1818, pauses there again, 903,1889 after
-# Space. Two goblins attack at the steps (hit points 8, then 7 of 9). The
-# door click shows the travel cursor but our side does not travel
-# (CGameSprite::LeaveArea 0x74C0D0 is not ported, the vis-probe stream's
-# file).
+# Status (2026-12-14, S4 W5): not recorded. What the three routes do:
 #
-# What the original recording needs: a sandbox run of oracle.py replay
-# record (the vanilla copy, Resolution=800, seed 1); where its pauses
-# fall (a Space when the game is not paused pauses it), the fight at the
-# steps, and the arrival in AR1003.
+# 1. MOVETOAREA, the S4 plan's recommendation, aborts our engine.
+#    CScreenWorld::MoveToArea (0x690410) queues LeaveAreaLUA (110);
+#    CGameSprite::LeaveAreaLUA (0x74B340) releases the object's deny at
+#    0x74b48c, and the call the area's AI step made (CGameArea::AIUpdate,
+#    0x46E3D0: GetDeny, AIUpdate, ReleaseDeny) releases it again, so
+#    CGameObjectArray::ReleaseDeny (0x59A010, InfGame.cpp:691) asserts on a
+#    deny count of 0 and the run dies at
+#    runs/20261214-163334 (SIGABRT, CGameArea::AIUpdate+0x673). The
+#    original's LeaveAreaLUA makes the same two calls (its ReleaseDeny is
+#    at 0x74b48c and asserts at 0x59a010+0x2b3), so the cheat route is not
+#    usable on either side without a ruling on that double release.
+#
+# 2. The walk below reaches the tavern's steps (903,1889), but the goblins
+#    engage the party first and the door click at 415,141 then lands on the
+#    party's own sprite, not on AR1000_Door3/To1003: the run ends in
+#    AR1000 (runs/20261214-164109). Centring the view on the tavern through
+#    the area map and clicking the door from there walks the party to
+#    Reig's dialog (runs/20261214-170726: 2414,897 -> 1696,974) and no
+#    further, because Reig's dialog holds it.
+#
+# 3. The area map route needs EXPLOREAREA (Ctrl+E or the console command)
+#    first: the map draws only explored tiles, so an unexplored AR1000 is a
+#    black map and a click on it centres nothing. Closing the map leaves
+#    our side's world view black (the same is true of walk_and_talk's map
+#    leg; the dumps are unaffected).
+#
+# Next: answer Reig's dialog from the map-centred walk (walk_and_talk's
+# reig_dialog steps did not advance the dialog in the attempt at
+# runs/20261214-171206), then walk or map to the door with the party AI
+# off (the bar button at 353,464) so the goblins do not stop the party.
+#
+# What the original recording needs: a sandbox run of rig/replay.py record
+# (the vanilla copy, Resolution=800, seed 1), the cheat console lines
+# above, and the arrival in AR1003.
 #
 # A real-input run takes longer than play.py's default timeout:
 # timeout: 480
