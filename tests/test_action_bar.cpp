@@ -1026,9 +1026,17 @@ TEST_CASE("edit: the OEM punctuation keys", "[edit][data]")
     pEdit->m_nVisibleIndex = 0;
 
     static const SHORT oemKeys[] = {
-        VK_OEM_1, VK_OEM_PLUS, VK_OEM_COMMA, VK_OEM_MINUS,
-        VK_OEM_PERIOD, VK_OEM_2, VK_OEM_3, VK_OEM_4, VK_OEM_5,
-        VK_OEM_6, VK_OEM_7,
+        VK_OEM_1,
+        VK_OEM_PLUS,
+        VK_OEM_COMMA,
+        VK_OEM_MINUS,
+        VK_OEM_PERIOD,
+        VK_OEM_2,
+        VK_OEM_3,
+        VK_OEM_4,
+        VK_OEM_5,
+        VK_OEM_6,
+        VK_OEM_7,
     };
     pWorld->SetSystemKeyShift(FALSE);
     for (SHORT nKey : oemKeys) {
