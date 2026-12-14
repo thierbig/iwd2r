@@ -1,29 +1,41 @@
-# Options screen, its version label and the Graphics panel. Coordinates are
-# for Resolution=800 (the play.py default).
+# The options screen, its version label and the Graphics panel, with
+# checkpoints (added 2026-12-14, #219 W2), so the run compares with the
+# original. Coordinates are for Resolution=800 (the play.py default).
 wait 60
 # Start screen: menu panel on the right.
+checkpoint start_before
 shot 01_start
 # Options (645,410) on the start menu.
 click 645 410
 wait 30
 # Options screen: Graphics, Sound, Game Play, Movies, Keyboard, Return on the
-# right; the version label "v2.01 (101615)" centred below the picture.
+# right; the version label "v2.01 (101615)" centred below the picture. The
+# click is CScreenOptions::EngineActivated (0x653E20): the REALMS/STONESML
+# font preloads and UpdateMainPanel.
+checkpoint options
 shot 02_options
-# Graphics (612,81).
+# Graphics (612,81). The click is EnableMainPanel(FALSE) (0x654E30) through
+# SummonPopup.
 click 612 81
 wait 30
 # Graphics panel: Brightness, Contrast, Color Depth and blit toggles on the
 # left, help text on the right, Cancel and Done below it.
+checkpoint graphics
 shot 03_graphics
-# Cancel (548,350) closes the panel without changes.
-click 548 350
-wait 30
+# Done (671,350): OnDoneButtonClick's (0x654780) panel-6 arm, which checks the
+# graphic mode options, pops the options stack, DismissPopup -> EnableMainPanel
+# (TRUE) and saves the options.
+click 671 350
+wait 60
 # Back on the Options screen.
+checkpoint graphics_done
 shot 04_options_again
-# Return (612,350) to the start screen.
+# Return (612,350) to the start screen: OnDoneButtonClick's panel-13 arm
+# (DismissPopup, ApplyVolumeSliders, SelectEngine(connection)).
 click 612 350
 wait 30
 # Start screen again.
+checkpoint start_again
 shot 05_start_again
 # WM_CLOSE: headless, the quit confirmation takes its default (yes).
 quit

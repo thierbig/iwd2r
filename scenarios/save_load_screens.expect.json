@@ -7,6 +7,7 @@
    "game.members[0].xp": 0,
    "screen": "world",
    "world.area": "AR1000",
+   "world.container": -1,
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
    "world.dialog.responses": 0,
@@ -29,9 +30,9 @@
    "world.doors[5].locked": 0,
    "world.doors[5].name": "AR1000_Door4",
    "world.doors[5].open": 0,
-   "world.enemy_creatures[id=1048592].equiped_effects": 0,
-   "world.enemy_creatures[id=1048592].hp": 4,
-   "world.enemy_creatures[id=1048592].max_hp": 4,
+   "world.enemy_creatures[id=1048592].equiped_effects": 6,
+   "world.enemy_creatures[id=1048592].hp": 37,
+   "world.enemy_creatures[id=1048592].max_hp": 37,
    "world.enemy_creatures[id=1048592].timed_effects": 0,
    "world.enemy_creatures[id=1114129].equiped_effects": 0,
    "world.enemy_creatures[id=1114129].hp": 5,
@@ -158,16 +159,16 @@
    "world.enemy_creatures[id=786444].max_hp": 7,
    "world.enemy_creatures[id=786444].timed_effects": 0,
    "world.enemy_creatures[id=851981].equiped_effects": 0,
-   "world.enemy_creatures[id=851981].hp": 1,
-   "world.enemy_creatures[id=851981].max_hp": 1,
+   "world.enemy_creatures[id=851981].hp": 4,
+   "world.enemy_creatures[id=851981].max_hp": 4,
    "world.enemy_creatures[id=851981].timed_effects": 0,
-   "world.enemy_creatures[id=917518].equiped_effects": 4,
-   "world.enemy_creatures[id=917518].hp": 3,
-   "world.enemy_creatures[id=917518].max_hp": 6,
+   "world.enemy_creatures[id=917518].equiped_effects": 0,
+   "world.enemy_creatures[id=917518].hp": 1,
+   "world.enemy_creatures[id=917518].max_hp": 1,
    "world.enemy_creatures[id=917518].timed_effects": 0,
-   "world.enemy_creatures[id=983055].equiped_effects": 6,
-   "world.enemy_creatures[id=983055].hp": 37,
-   "world.enemy_creatures[id=983055].max_hp": 37,
+   "world.enemy_creatures[id=983055].equiped_effects": 4,
+   "world.enemy_creatures[id=983055].hp": 3,
+   "world.enemy_creatures[id=983055].max_hp": 6,
    "world.enemy_creatures[id=983055].timed_effects": 0,
    "world.party[0].hp": 9,
    "world.party[0].max_hp": 9,
@@ -182,10 +183,15 @@
    "game.members[0].xp": 0,
    "screen": "save"
   },
+  "save_scrolled": {
+   "game.members[0].xp": 0,
+   "screen": "save"
+  },
   "saved": {
    "game.members[0].xp": 0,
    "screen": "world",
    "world.area": "AR1000",
+   "world.container": -1,
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
    "world.dialog.responses": 0,
@@ -354,5 +360,5 @@
    "world.party_count": 1
   }
  },
- "source": "checkpoint dumps in runs/20261023-205307/original"
+ "source": "checkpoint dumps in runs/20261214-s6w2/save_load_screens/original"
 }

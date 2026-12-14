@@ -1,0 +1,8 @@
+{
+ "checkpoints": {
+  "start": {
+   "screen": "connection"
+  }
+ },
+ "source": "checkpoint dumps in runs/20261214-s6w2/start_screen/original"
+}

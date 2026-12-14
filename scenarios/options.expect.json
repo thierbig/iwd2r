@@ -1,0 +1,20 @@
+{
+ "checkpoints": {
+  "graphics": {
+   "screen": "options"
+  },
+  "graphics_done": {
+   "screen": "options"
+  },
+  "options": {
+   "screen": "options"
+  },
+  "start_again": {
+   "screen": "connection"
+  },
+  "start_before": {
+   "screen": "connection"
+  }
+ },
+ "source": "checkpoint dumps in runs/20261214-s6w2/options/original"
+}

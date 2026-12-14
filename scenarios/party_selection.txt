@@ -1,20 +1,48 @@
-# New Game: the Select Party screen and a premade party. Coordinates for
-# Resolution=800.
+# The Select Party screen, the premade party list and the Modify round trip,
+# with checkpoints (added 2026-12-14, #219 W2), so the run compares with the
+# original. Coordinates for Resolution=800 (the play.py default).
 wait 60
 # New Game (645,262) on the start menu.
 click 645 262
 wait 120
-# Select Party: New Party (selected) and the premade parties on the left,
-# the New Party help text on the right, Modify, Cancel and Done below.
+# Select Party: the premade party list is CScreenSinglePlayer's popup 10 over
+# the main panel, which is the Party Formation screen behind it; New Party is
+# selected and the new-party help text is on the right, with Modify, Cancel
+# and Done below.
+checkpoint party_list
 shot 01_select_party
 # Lady's Lament (124,211).
 click 124 211
 wait 30
 # Lady's Lament selected: its story and member stats on the right.
+checkpoint ladys_lament
 shot 02_ladys_lament
-# Cancel (398,562) back to the start screen.
-click 398 562
+# Modify (267,561): DismissPopup of the party list -> EnableMainPanel(TRUE)
+# (0x661CC0), revealing the Party Formation main panel with the six members.
+click 267 561
+wait 60
+# Party Formation: the party portrait, six members with portraits, Modify
+# Characters, Exit and Done, with the main panel enabled.
+checkpoint party_formation
+shot 03_party_formation
+# Exit (166,505): SummonPopup(7), the "leave the game" confirmation ->
+# EnableMainPanel(FALSE).
+click 166 505
+wait 60
+checkpoint leave_confirm
+shot 04_leave_confirm
+# The popup's Cancel (344,307): DismissPopup -> EnableMainPanel(TRUE), back on
+# the formation screen.
+click 344 307
 wait 40
+checkpoint leave_cancelled
+shot 05_leave_cancelled
+# Exit (166,505) and the popup's Exit (466,307) leave the game, back to the
+# start screen.
+click 166 505
+wait 60
+click 466 307
+wait 120
 # Start screen.
-shot 03_start
+shot 06_start
 quit

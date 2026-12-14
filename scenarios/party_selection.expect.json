@@ -1,0 +1,20 @@
+{
+ "checkpoints": {
+  "ladys_lament": {
+   "screen": "single_player"
+  },
+  "leave_cancelled": {
+   "screen": "single_player"
+  },
+  "leave_confirm": {
+   "screen": "single_player"
+  },
+  "party_formation": {
+   "screen": "single_player"
+  },
+  "party_list": {
+   "screen": "single_player"
+  }
+ },
+ "source": "checkpoint dumps in runs/20261214-s6w2/party_selection/original"
+}
