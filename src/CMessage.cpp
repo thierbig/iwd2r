@@ -26103,8 +26103,8 @@ BYTE CMessageAddSummonLink::GetMsgSubType()
 // registry link it would make only matters on a machine that does not
 // control the objects: a single player session (no service provider) or an
 // object owned by the local player takes the early release, and the sprite
-// test below it exits before Icewind586B70::sub_586D60 for anything that is
-// not a sprite. SpawnFromResRef already linked the pair inline, so on the
+// test below it exits before the registry link for anything that is not a
+// sprite. SpawnFromResRef already linked the pair inline, so on the
 // posting machine this body is the balanced GetDeny/ReleaseDeny of the two
 // ids and nothing else.
 void CMessageAddSummonLink::Run()
@@ -26173,8 +26173,7 @@ void CMessageAddSummonLink::Run()
         return;
     }
 
-    // re-lint: disable RE004 (address-derived in this tree: Icewind586B70::sub_586D60 has no recovered name)
-    Icewind586B70::Instance()->sub_586D60(static_cast<CGameSprite*>(pMaster),
+    Icewind586B70::Instance()->sub_586D60(static_cast<CGameSprite*>(pMaster), // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
         static_cast<CGameSprite*>(pSummoned));
 
     g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_summonedId,
