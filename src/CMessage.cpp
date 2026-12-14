@@ -26173,6 +26173,7 @@ void CMessageAddSummonLink::Run()
         return;
     }
 
+    // re-lint: disable RE004 (address-derived in this tree: Icewind586B70::sub_586D60 has no recovered name)
     Icewind586B70::Instance()->sub_586D60(static_cast<CGameSprite*>(pMaster),
         static_cast<CGameSprite*>(pSummoned));
 
