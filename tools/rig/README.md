@@ -37,6 +37,14 @@ The recorder's dumps land in `<out>/results/replay/`.
 scenario with the same seed and dump interval, then compares every checkpoint
 and periodic dump in `<run>/original/` with ours in `<run>/ours/`.
 
+`record --probe FIRST-LAST` turns on the state probe
+(`platform/replay_probe.h`, docs/rand-trace.md) for those frames, as
+`IWD2R_PROBE` does for `oracle.py`'s recorder: `probe.txt` lands beside the
+dumps with each frame's objects, positions, destinations and path nodes, and
+`compare` plots our side's the same way when its `IWD2R_PROBE` is set, so the
+two can be diffed. Use it when a dump field narrows a divergence to a walk
+but not to the path the sprite took.
+
 ## Scenario header directives
 
 Both halves honour the scenario header directives `oracle.py` reads (the

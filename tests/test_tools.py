@@ -28378,6 +28378,21 @@ class ReplayRigTest(unittest.TestCase):
                                r'C:\iwd2r\results\replay',
                                'IWD2R_DUMP_EVERY': '60', 'IWD2R_SEED': '7'})
 
+    def test_recorder_environment_passes_the_probe_frames(self):
+        # oracle.recorder_env forwards IWD2R_PROBE for a sandbox recording;
+        # the rig does too, so a divergence hunt can read the original's
+        # paths (platform/replay_probe.h).
+        env = rig_replay.recorder_environment(
+            r'C:\iwd2r\results\replay\scenario.txt',
+            r'C:\iwd2r\results\replay', 1, 30, '8600-8900')
+        self.assertEqual(env['IWD2R_PROBE'], '8600-8900')
+        cfg = rig_replay.driver_config(
+            r'C:\iwd2r\oracle\injector.exe',
+            r'C:\iwd2r\oracle\recorder.dll',
+            r'C:\game\iwd2.exe', r'C:\game',
+            r'C:\iwd2r\results\replay\scenario.txt', 1, 30, 120, '8600-8900')
+        self.assertEqual(cfg['env']['IWD2R_PROBE'], '8600-8900')
+
     def test_driver_config_paths_are_the_sandbox_s(self):
         cfg = rig_replay.driver_config(
             r'C:\iwd2r\oracle\injector.exe',
