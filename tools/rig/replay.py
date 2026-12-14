@@ -28,6 +28,11 @@ Three things a WSL-less rig has to do itself, and this module encodes:
   and the sandbox needs the interactive console session. The record half
   launches it through a one-shot scheduled task with an interactive logon
   token (Register-ScheduledTask -LogonType Interactive + Start-ScheduledTask).
+  The task must name the console's user: when SSH logs in as a different
+  account than the one at the console (marvin: Bort over SSH, barto at the
+  console), an Interactive task for the SSH account is accepted and never
+  runs (LastRunTime stays at the Windows epoch, no sandbox process, no
+  done.txt), so pass --user MARVIN\barto.
 - The sandbox image has no Visual C++ runtime, so injector.exe fails with
   STATUS_DLL_NOT_FOUND (0xC0000135). deploy_runtime() copies the x86 runtime
   DLLs from the host's SysWOW64 beside the build artifacts.
@@ -357,6 +362,66 @@ def restore_cheats_ini(game, prior):
         print('restored Cheats in %s' % path)
 
 
+def console_ini_block(text):
+    """The [Lua Edit] section's whole block -- its header line through the
+    newline that ends the section's last line -- or None when the ini has
+    no such section. The original preloads the console edit box with the
+    section's String0 and writes every submitted line back as the new
+    String0 at exit, so the section is cross-run state: left in the copy,
+    the next run's typed command appends to the last run's line and the
+    dispatcher's prefix check rejects the concatenation (oracle.py's
+    console_ini_block, duplicated because the record half runs on the
+    Windows host without importing oracle.py)."""
+    m = re.search(r'^\[Lua Edit\][^\r\n]*(?:\r?\n)', text, re.MULTILINE)
+    if not m:
+        return None
+    end = text.find('\n[', m.end())
+    if end < 0:
+        return text[m.start():]
+    return text[m.start():end + 1]
+
+
+def prepare_console_ini(game):
+    """Strip the copy's [Lua Edit] console history so a console scenario's
+    edit box opens empty; returns the section's prior block for
+    restore_console_ini (None when the ini had none, and nothing is
+    written)."""
+    path = ini_path(game)
+    with open(path, 'rb') as f:
+        text = f.read().decode('latin-1')
+    block = console_ini_block(text)
+    if block is None:
+        return None
+    with open(path, 'wb') as f:
+        f.write(text.replace(block, '', 1).encode('latin-1'))
+    print('stripped [Lua Edit] from %s' % path)
+    return block
+
+
+def restore_console_ini(game, prior):
+    """Put the copy's [Lua Edit] block back to prior (prepare_console_ini's
+    return) after the run: the block swaps in place where the run's own
+    write-back sits, prior None removes that write-back, and a run that
+    left no section gets the prior block appended at the end."""
+    path = ini_path(game)
+    with open(path, 'rb') as f:
+        old = f.read()
+    text = old.decode('latin-1')
+    block = console_ini_block(text)
+    if prior is None:
+        new = text.replace(block, '', 1) if block is not None else text
+    elif block is not None:
+        new = text.replace(block, prior, 1)
+    else:
+        eol = '\r\n' if '\r\n' in text else '\n'
+        new = text + ('' if not text or text.endswith(('\r\n', '\n'))
+                      else eol) + prior
+    if new.encode('latin-1') != old:
+        with open(path, 'wb') as f:
+            f.write(new.encode('latin-1'))
+        print('restored [Lua Edit] in %s' % path)
+
+
 def prepare_character_fixtures(game, fixtures):
     """Copy a scenario's character fixtures (load_header_fixtures' [(source,
     name)] list) into the copy's Characters folder for the run, so both
@@ -585,7 +650,9 @@ def run_record(args):
     prior_cheats = None
     cheats_staged = False
     prior_fixtures = []
+    prior_console = None
     try:
+        prior_console = prepare_console_ini(game)
         if cheats:
             try:
                 prior_cheats = prepare_cheats_ini(game, True)
@@ -618,6 +685,7 @@ def run_record(args):
             restore_cheats_ini(game, prior_cheats)
         if prior_fixtures:
             restore_character_fixtures(game, prior_fixtures)
+        restore_console_ini(game, prior_console)
 
     def read(name):
         path = os.path.join(results, name)
@@ -704,7 +772,9 @@ def run_compare(args):
         prior_cheats = None
         cheats_staged = False
         prior_fixtures = []
+        prior_console = None
         try:
+            prior_console = prepare_console_ini(game)
             if cheats:
                 try:
                     prior_cheats = prepare_cheats_ini(game, True)
@@ -720,6 +790,7 @@ def run_compare(args):
                 restore_cheats_ini(game, prior_cheats)
             if prior_fixtures:
                 restore_character_fixtures(game, prior_fixtures)
+            restore_console_ini(game, prior_console)
     counts = {}
     lines, failures, _ = oracle.compare_checkpoints(
         original, ours, names, screens, known, counts)

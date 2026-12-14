@@ -1000,6 +1000,71 @@ TEST_CASE("edit: the input history", "[edit][data]")
     pEdit->m_sText = "";
 }
 
+// CUIControlEdit::OnKeyDown (0x4D7130): the OEM punctuation keys (the exe's
+// 0x8ABA3C key table) map through the US-layout character tables at
+// 0x8ABA24 (unshifted: ;=,-./`[\]') and 0x8ABA30 (shifted: :+<_>?~{|}").
+// shift+VK_OEM_1 is the ':' the console's dispatcher splits its prefix on.
+TEST_CASE("edit: the OEM punctuation keys", "[edit][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    if (SelectedPartyMember() == NULL) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CUIPanel* pPanel = g_pBaldurChitin->m_pEngineWorld->GetManager()->GetPanel(6);
+    REQUIRE(pPanel != NULL);
+    CUIControlEditLua* pEdit = static_cast<CUIControlEditLua*>(pPanel->GetControl(0));
+    REQUIRE(pEdit != NULL);
+    CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
+    pEdit->m_sText = "";
+    pEdit->m_nCursorIndex = 0;
+    pEdit->m_nVisibleIndex = 0;
+
+    static const SHORT oemKeys[] = {
+        VK_OEM_1,
+        VK_OEM_PLUS,
+        VK_OEM_COMMA,
+        VK_OEM_MINUS,
+        VK_OEM_PERIOD,
+        VK_OEM_2,
+        VK_OEM_3,
+        VK_OEM_4,
+        VK_OEM_5,
+        VK_OEM_6,
+        VK_OEM_7,
+    };
+    pWorld->SetSystemKeyShift(FALSE);
+    for (SHORT nKey : oemKeys) {
+        pEdit->OnKeyDown(nKey);
+    }
+    CHECK(pEdit->m_sText == ";=,-./`[\\]'");
+
+    pEdit->m_sText = "";
+    pEdit->m_nCursorIndex = 0;
+    pWorld->SetSystemKeyShift(TRUE);
+    for (SHORT nKey : oemKeys) {
+        pEdit->OnKeyDown(nKey);
+    }
+    CHECK(pEdit->m_sText == ":+<_>?~{|}\"");
+    pWorld->SetSystemKeyShift(FALSE);
+
+    // The console's grammar: the prefix, the ':' and the command.
+    pEdit->m_sText = "CTRLALTDELETE";
+    pEdit->m_nCursorIndex = 13;
+    pWorld->SetSystemKeyShift(TRUE);
+    pEdit->OnKeyDown(VK_OEM_1);
+    pWorld->SetSystemKeyShift(FALSE);
+    CHECK(pEdit->m_sText == "CTRLALTDELETE:");
+    CHECK(pEdit->m_nCursorIndex == 14);
+    pEdit->m_sText = "";
+    pEdit->m_nCursorIndex = 0;
+}
+
 namespace {
 
 // Character generation's biography edit (panel 51, control 4), empty and
