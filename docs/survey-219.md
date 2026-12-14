@@ -127,6 +127,13 @@ rows have no scenario today (connection/DirectPlay, popup-only store rows, charg
 text, the encumbrance render, the level-up spell panel, party wipe/rest/straggler arms);
 their blockers are in the row reasons.
 
+**Landed (2026-12-14):** the six `record_tour` spellbook rows (0x668D10, 0x6692A0, 0x66A750,
+0x66BEE0, 0x66DC30, 0x66EF00) are `kind: replay` on the re-recorded capture now in
+`replay-runs/record_tour` (81 of 81 checkpoints, 254 of 254 periodic frame dumps, the four
+spellbook shots pixel-identical), and `spellbook` is enabled in `oracle/replay/screens.json`.
+0x66BB00 stays `read-only`: the capture has no popup-cancel click, so its switch is the
+cluster's one open row.
+
 ## Rows — `CScreen*` (176)
 
 ### CScreenCharacter (38)
