@@ -160,6 +160,13 @@ Linux gate box at d588b7c8 (headless `build/linux-gcc/iwd2r`, seed 1):
   `action_bar` differs from the original in 331 pixels of the hidden party's
   sprite (one step in one channel).
 
+**Landed (2026-12-14):** the six `record_tour` spellbook rows (0x668D10, 0x6692A0, 0x66A750,
+0x66BEE0, 0x66DC30, 0x66EF00) are `kind: replay` on the re-recorded capture now in
+`replay-runs/record_tour` (81 of 81 checkpoints, 254 of 254 periodic frame dumps, the four
+spellbook shots pixel-identical), and `spellbook` is enabled in `oracle/replay/screens.json`.
+0x66BB00 stays `read-only`: the capture has no popup-cancel click, so its switch is the
+cluster's one open row.
+
 ## Rows — `CScreen*` (176)
 
 ### CScreenCharacter (38)
