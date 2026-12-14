@@ -6668,9 +6668,10 @@ class OracleReplayCompareTest(unittest.TestCase):
 
     def test_screens(self):
         # Every screen the M1 and M2 scenarios pass through (Party
-        # Formation is single_player), and M4's load and save screens.
+        # Formation is single_player), M4's load and save screens, and the
+        # inventory screen scenarios/inventory.txt compares (#219 S4 W1c).
         self.assertEqual(oracle.load_screens(),
-                         ['chapter', 'connection', 'create_char',
+                         ['chapter', 'connection', 'create_char', 'inventory',
                           'single_player', 'world', 'load', 'save'])
         enum = self.schema()['properties']['screen']['enum']
         for screen in oracle.load_screens():
