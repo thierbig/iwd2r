@@ -22,14 +22,16 @@ wait 30
 # left, help text on the right, Cancel and Done below it.
 checkpoint graphics
 shot 03_graphics
-# Cancel (548,350) closes the panel without changes: DismissPopup ->
-# EnableMainPanel(TRUE), and OnDoneButtonClick's (0x654780) dismiss arm.
-click 548 350
-wait 30
+# Done (671,350): OnDoneButtonClick's (0x654780) panel-6 arm, which checks the
+# graphic mode options, pops the options stack, DismissPopup -> EnableMainPanel
+# (TRUE) and saves the options.
+click 671 350
+wait 60
 # Back on the Options screen.
 checkpoint graphics_done
 shot 04_options_again
-# Return (612,350) to the start screen.
+# Return (612,350) to the start screen: OnDoneButtonClick's panel-13 arm
+# (DismissPopup, ApplyVolumeSliders, SelectEngine(connection)).
 click 612 350
 wait 30
 # Start screen again.
