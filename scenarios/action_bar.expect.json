@@ -11,7 +11,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "abilities_done": {
    "chargen.abilities[0]": 13,
@@ -24,7 +26,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "alignment_done": {
    "chargen.abilities[0]": 9,
@@ -37,7 +41,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "appearance": {
    "chargen.abilities[0]": 9,
@@ -50,11 +56,21 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 1,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "bar": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
    "game.members[0].xp": 0,
+   "game.party_gold": 36,
    "screen": "world",
+   "slots": null,
    "world.area": "AR1000",
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
@@ -224,8 +240,16 @@
    "world.party_count": 1
   },
   "bar_done": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
    "game.members[0].xp": 0,
+   "game.party_gold": 36,
    "screen": "world",
+   "slots": null,
    "world.area": "AR1000",
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
@@ -405,7 +429,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "chaotic_good": {
    "chargen.abilities[0]": 9,
@@ -418,11 +444,21 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "chapter": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
    "game.members[0].xp": 0,
-   "screen": "chapter"
+   "game.party_gold": 36,
+   "screen": "chapter",
+   "slots": null
   },
   "chargen": {
    "chargen.abilities[0]": 9,
@@ -435,7 +471,9 @@
    "chargen.portrait": "None",
    "chargen.race": 1,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "class_done": {
    "chargen.abilities[0]": 9,
@@ -448,7 +486,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "con_up": {
    "chargen.abilities[0]": 13,
@@ -461,7 +501,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "elf": {
    "chargen.abilities[0]": 9,
@@ -474,7 +516,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "feats_done": {
    "chargen.abilities[0]": 13,
@@ -487,7 +531,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "fighter": {
    "chargen.abilities[0]": 9,
@@ -500,7 +546,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "gender_done": {
    "chargen.abilities[0]": 9,
@@ -513,7 +561,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 1,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "int_down": {
    "chargen.abilities[0]": 13,
@@ -526,7 +576,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "male": {
    "chargen.abilities[0]": 9,
@@ -539,14 +591,26 @@
    "chargen.portrait": "None",
    "chargen.race": 1,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "menu": {
-   "screen": "connection"
+   "game.party_gold": 0,
+   "screen": "connection",
+   "slots": null
   },
   "modal_row": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
    "game.members[0].xp": 0,
+   "game.party_gold": 36,
    "screen": "world",
+   "slots": null,
    "world.area": "AR1000",
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
@@ -716,8 +780,16 @@
    "world.party_count": 1
   },
   "modal_row_again": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
    "game.members[0].xp": 0,
+   "game.party_gold": 36,
    "screen": "world",
+   "slots": null,
    "world.area": "AR1000",
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
@@ -897,10 +969,14 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "party_formation": {
-   "screen": "single_player"
+   "game.party_gold": 36,
+   "screen": "single_player",
+   "slots": null
   },
   "points_prompt": {
    "chargen.abilities[0]": 13,
@@ -913,7 +989,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "race_done": {
    "chargen.abilities[0]": 9,
@@ -926,11 +1004,21 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "search_off": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
    "game.members[0].xp": 0,
+   "game.party_gold": 36,
    "screen": "world",
+   "slots": null,
    "world.area": "AR1000",
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
@@ -1100,8 +1188,16 @@
    "world.party_count": 1
   },
   "search_on": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
    "game.members[0].xp": 0,
+   "game.party_gold": 36,
    "screen": "world",
+   "slots": null,
    "world.area": "AR1000",
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
@@ -1281,11 +1377,21 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "stealth": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
    "game.members[0].xp": 0,
+   "game.party_gold": 36,
    "screen": "world",
+   "slots": null,
    "world.area": "AR1000",
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
@@ -1455,8 +1561,16 @@
    "world.party_count": 1
   },
   "stealth_settled": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
    "game.members[0].xp": 0,
+   "game.party_gold": 36,
    "screen": "world",
+   "slots": null,
    "world.area": "AR1000",
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
@@ -1636,7 +1750,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "str_up_2": {
    "chargen.abilities[0]": 12,
@@ -1649,7 +1765,9 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "str_up_3": {
    "chargen.abilities[0]": 13,
@@ -1662,11 +1780,21 @@
    "chargen.portrait": "2MELF1_L",
    "chargen.race": 2,
    "chargen.subrace": 0,
-   "screen": "create_char"
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
   },
   "world": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
    "game.members[0].xp": 0,
+   "game.party_gold": 36,
    "screen": "world",
+   "slots": null,
    "world.area": "AR1000",
    "world.dialog.active": 1,
    "world.dialog.entry": 0,
@@ -1836,8 +1964,16 @@
    "world.party_count": 1
   },
   "world_settled": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
    "game.members[0].xp": 0,
+   "game.party_gold": 36,
    "screen": "world",
+   "slots": null,
    "world.area": "AR1000",
    "world.dialog.active": 1,
    "world.dialog.entry": 0,
@@ -2007,5 +2143,5 @@
    "world.party_count": 1
   }
  },
- "source": "checkpoint dumps in /home/bartosz/replay-runs/action_bar/original"
+ "source": "checkpoint dumps in ~/replay-runs/action_bar/original"
 }
