@@ -55,12 +55,12 @@ const BYTE CMultiplayerSettings::CHARSTATUS_SIGNAL_DELETED = 12;
 CMultiplayerSettings::CMultiplayerSettings()
 {
     // NOTE: The original leaves field_B2 (the per-player level-up-screen
-    // flags sub_5186A0 counts) uninitialized: neither this constructor nor
-    // InitializeSettings writes it, and only LoadGame's sub_518690 (exe
-    // 0x5AB212) clears it. A new game that never went through LoadGame then
+    // flags 0x5186A0 counts) uninitialized: neither this constructor nor
+    // InitializeSettings writes it, and only the 0x518690 call in LoadGame
+    // (exe 0x5AB212) clears it. A new game that never went through LoadGame then
     // reads indeterminate bytes, and a non-zero one refuses every
     // LeaveAreaLua permit with the "remote player is in the level up
-    // screen" feedback. Start it cleared, as sub_518690 leaves it.
+    // screen" feedback. Start it cleared, as 0x518690 leaves it.
     memset(field_B2, 0, sizeof(field_B2));
 
     InitializeSettings();
