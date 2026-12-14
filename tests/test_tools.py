@@ -28673,6 +28673,56 @@ class ReplayRigTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 rig_replay.prepare_cheats_ini(tmp, True)
 
+    def test_console_ini_block_is_the_lua_edit_section(self):
+        self.assertEqual(
+            rig_replay.console_ini_block(
+                '[Game Options]\r\n[Lua Edit]\r\nString0=X\r\n[Pad]\r\nA=1\r\n'),
+            '[Lua Edit]\r\nString0=X\r\n')
+        self.assertEqual(rig_replay.console_ini_block(
+            '[Lua Edit]\r\nString0=X'), '[Lua Edit]\r\nString0=X')
+        self.assertIsNone(rig_replay.console_ini_block(
+            '[Game Options]\r\nCheats=0\r\n'))
+
+    def test_prepare_and_restore_console_ini_clears_the_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = os.path.join(tmp, 'game')
+            os.makedirs(game)
+            ini = os.path.join(game, 'Icewind2.ini')
+            prior = '[Lua Edit]\r\nString0=OLD\r\n'
+            with open(ini, 'wb') as f:
+                f.write(b'[Game Options]\r\nCheats=0\r\n'
+                        + prior.encode('latin-1'))
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(rig_replay.prepare_console_ini(game), prior)
+                with open(ini, 'rb') as f:
+                    self.assertEqual(f.read(),
+                                     b'[Game Options]\r\nCheats=0\r\n')
+                # The run writes its own submitted line back at exit.
+                with open(ini, 'ab') as f:
+                    f.write(b'[Lua Edit]\r\nString0=NEW\r\n')
+                rig_replay.restore_console_ini(game, prior)
+            self.assertIn('stripped [Lua Edit]', out.getvalue())
+            with open(ini, 'rb') as f:
+                self.assertEqual(f.read(),
+                                 (b'[Game Options]\r\nCheats=0\r\n'
+                                  + prior.encode('latin-1')))
+            # No prior section removes the run's write-back.
+            with open(ini, 'wb') as f:
+                f.write(b'[Game Options]\r\nCheats=0\r\n'
+                        b'[Lua Edit]\r\nString0=NEW\r\n')
+            with contextlib.redirect_stdout(io.StringIO()):
+                rig_replay.restore_console_ini(game, None)
+            with open(ini, 'rb') as f:
+                self.assertEqual(f.read(), b'[Game Options]\r\nCheats=0\r\n')
+            # A copy without the section is left byte-identical.
+            with open(ini, 'wb') as f:
+                f.write(b'[Game Options]\r\nCheats=0\r\n')
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertIsNone(rig_replay.prepare_console_ini(game))
+                rig_replay.restore_console_ini(game, None)
+            with open(ini, 'rb') as f:
+                self.assertEqual(f.read(), b'[Game Options]\r\nCheats=0\r\n')
+
 
 
 if __name__ == '__main__':

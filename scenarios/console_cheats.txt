@@ -1,13 +1,14 @@
-# Task 45's proof that the original's cheat console takes a command:
-# first_fight.txt's steps through the opening dialog (character
-# generation, Party Formation, the chapter screen, the opening dialog),
-# then the console: cheats on for this run only, CTRL+TAB opens it (the
-# binding is CTRL+TAB, not the brief's CTRL+SPACE: CScreenWorld checks
-# m_bCheatsEnabled && m_bCtrlKeyDown on VK_TAB), two commands in the
-# grammar the dispatcher 0x5838A0 actually accepts, RETURN applies each,
-# and the checkpoint dumps carry game.party_gold and the sorcerer's xp,
-# level and class levels through one level-up (a new party starts with 8
-# gold and 0 xp).
+# S4 W3's level-up run: first_fight.txt's steps through the opening
+# dialog (character generation, Party Formation, the chapter screen, the
+# opening dialog), then the cheat console. Cheats are on for this run
+# only; CTRL+TAB opens the console (the binding is CTRL+TAB, not
+# CTRL+SPACE: CScreenWorld checks m_bCheatsEnabled && m_bCtrlKeyDown on
+# VK_TAB), two commands in the grammar the dispatcher 0x5838A0 accepts,
+# RETURN applies each through CUIControlEditLua::OnEditReturn (0x77BF30),
+# and the record screen's Level Up button (CScreenCharacter::LevelUp,
+# 0x5E56F0) takes the sorcerer from level 1 to 2. The checkpoint dumps
+# carry game.party_gold, the sorcerer's xp, level and class levels, and
+# world.party's hp and max_hp (a new party starts with 8 gold and 0 xp).
 # Coordinates as in first_fight.txt (Resolution=800).
 # timeout: 300
 # cheats: 1
