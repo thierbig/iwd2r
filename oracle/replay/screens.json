@@ -2,6 +2,7 @@
   "chapter",
   "connection",
   "create_char",
+  "inventory",
   "single_player",
   "world",
   "load",

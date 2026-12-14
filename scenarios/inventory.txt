@@ -11,27 +11,24 @@
 # by a click on it and a click on the target slot.
 #
 # State in the checkpoint dumps (oracle/replay/schema.json): the screen
-# (inventory or world) and, in the world, the party's position, hit points
-# and action, the area's creatures. The dump has no inventory, gold or XP
-# fields yet, so these checkpoints compare where the item went only through
-# the screens and the shots; the comparison needs the recorder and our state
-# dump to write the party's item slots (CGameSpriteEquipment::m_items
-# resrefs and the selected weapon) and the party gold.
+# (inventory or world) and, on every screen, game.members[0].inventory, the
+# 51 equipment slots (CGameSpriteEquipment::m_items, resref/uses/flags) and
+# game.party_gold, so the checkpoints compare where each item went. `inventory`
+# is listed in oracle/replay/screens.json since 2026-12-14.
 #
-# Status (2026-10-16, ui-misc round 3, on first f428a221): played on our
-# side only (replay mode, headless, seed 1); two runs give identical dumps
-# at all 37 checkpoints. The shots show the staff unequipped, in the
+# Status (2026-12-14, #219 S4 W1c): recorded on the rig (Windows Sandbox,
+# MSVC x86 injector/recorder, seed 1, last frame 3284) and compared on the
+# Linux box with tools/rig/replay.py compare: 39 of 39 checkpoints, 109 of 109
+# periodic frame dumps, 0 failures. The popup leg after `picked_up` (the
+# right-click on the weapon slot and the Abilities button, two more
+# checkpoints) is 2026-12-14's addition; the earlier 37 checkpoints are the
+# same actions at the same frames. The shots show the staff unequipped, in the
 # second set with that set selected, back, on the ground (the weight 0 of
-# 90 lb.), and picked up into the first weapon slot again. Two fixes on
-# the way: CInfGame::GetGroundPile made no pile (fixed on first by the
-# vis-probe stream, 8fed5378), and then the new pile's marshalling failed
-# an assert when the inventory opened (CGameContainer::MarshalMessage's
-# item count, fixed here).
-#
-# What the original recording needs: a sandbox run of oracle.py replay
-# record (the vanilla copy, Resolution=800, seed 1), then a look at its
-# shots: the staff in the first ground slot after the drop, on the deck at
-# world_dropped, and back in the first weapon slot at picked_up.
+# 90 lb.), picked up into the first weapon slot again, its history popup and
+# the Abilities popup. Two fixes on the way (2026-10-16): CInfGame::GetGroundPile
+# made no pile (fixed on first by the vis-probe stream, 8fed5378), and the new
+# pile's marshalling failed an assert when the inventory opened
+# (CGameContainer::MarshalMessage's item count, fixed here).
 wait 60
 checkpoint menu
 # New Game (645,262), then Done (537,562) with New Party selected, then the
@@ -240,6 +237,23 @@ click 618 67
 wait 30
 checkpoint picked_up
 shot picked_up
+# The staff's item history: a right-click on the weapon slot raises panel 5's
+# popup (MapButtonIdToItemInfo then SummonPopup(5)), then the panel's Abilities
+# button (242,459) opens the ability panel behind it. The quarterstaff carries
+# no ability rows, so its three rows stay empty; the panels' Cancel (331,386)
+# and the history's Done (560,459) close them again.
+rclick 618 67
+wait 30
+checkpoint item_history
+shot item_history
+click 242 459
+wait 30
+checkpoint item_abilities
+shot item_abilities
+click 331 386
+wait 30
+click 560 459
+wait 30
 key ESCAPE
 wait 60
 checkpoint world_end

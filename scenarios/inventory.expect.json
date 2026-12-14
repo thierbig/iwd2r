@@ -198,6 +198,14 @@
    "game.members[0].xp": 0,
    "screen": "inventory"
   },
+  "item_abilities": {
+   "game.members[0].xp": 0,
+   "screen": "inventory"
+  },
+  "item_history": {
+   "game.members[0].xp": 0,
+   "screen": "inventory"
+  },
   "male": {
    "chargen.abilities[0]": 9,
    "chargen.abilities[1]": 9,
@@ -231,6 +239,7 @@
    "game.members[0].xp": 0,
    "screen": "world",
    "world.area": "AR1000",
+   "world.container": -1,
    "world.dialog.active": 1,
    "world.dialog.entry": 0,
    "world.dialog.responses": 3,
@@ -402,6 +411,7 @@
    "game.members[0].xp": 0,
    "screen": "world",
    "world.area": "AR1000",
+   "world.container": -1,
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
    "world.dialog.responses": 0,
@@ -666,6 +676,7 @@
    "game.members[0].xp": 0,
    "screen": "world",
    "world.area": "AR1000",
+   "world.container": -1,
    "world.dialog.active": 1,
    "world.dialog.entry": 0,
    "world.dialog.responses": 3,
@@ -837,6 +848,7 @@
    "game.members[0].xp": 0,
    "screen": "world",
    "world.area": "AR1000",
+   "world.container": -1,
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
    "world.dialog.responses": 0,
@@ -1008,6 +1020,7 @@
    "game.members[0].xp": 0,
    "screen": "world",
    "world.area": "AR1000",
+   "world.container": -1,
    "world.dialog.active": 0,
    "world.dialog.entry": -1,
    "world.dialog.responses": 0,
@@ -1179,6 +1192,7 @@
    "game.members[0].xp": 0,
    "screen": "world",
    "world.area": "AR1000",
+   "world.container": -1,
    "world.dialog.active": 1,
    "world.dialog.entry": 0,
    "world.dialog.responses": 3,
@@ -1347,5 +1361,5 @@
    "world.party_count": 1
   }
  },
- "source": "checkpoint dumps in runs/20261023-205018/original"
+ "source": "checkpoint dumps in ~/replay-runs/inventory/original"
 }
