@@ -119,17 +119,25 @@ def sandbox_ini(text):
                   r'\g<1>0', text, flags=re.MULTILINE)
 
 
-def recorder_environment(script_win, replay_dir_win, seed, dump_every):
+def recorder_environment(script_win, replay_dir_win, seed, dump_every,
+                         probe=None, rand_trace=None):
     """The recorder's environment as oracle.recorder_env builds it (sandbox
-    paths): the scenario, the dump folder, the seed and the dump interval."""
-    return {'IWD2R_SCRIPT': script_win,
-            'IWD2R_REPLAY_DIR': replay_dir_win,
-            'IWD2R_DUMP_EVERY': str(dump_every),
-            'IWD2R_SEED': str(seed)}
+    paths): the scenario, the dump folder, the seed and the dump interval,
+    the state probe's frames (platform/replay_probe.h) and the rand trace
+    (docs/rand-trace.md) when a recording asks for them."""
+    env = {'IWD2R_SCRIPT': script_win,
+           'IWD2R_REPLAY_DIR': replay_dir_win,
+           'IWD2R_DUMP_EVERY': str(dump_every),
+           'IWD2R_SEED': str(seed)}
+    if probe:
+        env['IWD2R_PROBE'] = probe
+    if rand_trace:
+        env['IWD2R_RAND_TRACE'] = rand_trace
+    return env
 
 
 def driver_config(injector_win, recorder_win, exe_win, game_win, script_win,
-                  seed, dump_every, timeout):
+                  seed, dump_every, timeout, probe=None, rand_trace=None):
     """config.json for tools/sandbox/replay-driver.ps1, the same fields
     tools/winsandbox.py's replay_driver_config writes. Every path is the
     *sandbox's*: the build is mapped read-only at BOX_ORACLE and the run
@@ -144,7 +152,8 @@ def driver_config(injector_win, recorder_win, exe_win, game_win, script_win,
         'workdir': game_win,
         'replay_dir': replay_dir,
         'results': BOX_RESULTS,
-        'env': recorder_environment(script_win, replay_dir, seed, dump_every),
+        'env': recorder_environment(script_win, replay_dir, seed, dump_every,
+                                    probe, rand_trace),
         'timeout': timeout,
         'backstop': timeout + BACKSTOP,
         'exclusions': [BOX_ORACLE, game_win, BOX_RESULTS],
@@ -619,7 +628,7 @@ def run_record(args):
         BOX_ORACLE + r'\injector.exe', BOX_ORACLE + r'\recorder.dll',
         os.path.join(game, 'iwd2.exe'), game,
         BOX_REPLAY_DIR + r'\scenario.txt', args.seed, args.dump_every,
-        args.timeout)
+        args.timeout, args.probe, args.rand_trace)
     with open(os.path.join(tools, 'config.json'), 'w') as f:
         json.dump(config, f, indent=1)
     driver = os.path.join(tree, 'tools', 'sandbox', 'replay-driver.ps1')
@@ -825,6 +834,12 @@ def main(argv=None):
                              'tools/ (removed first)')
     record.add_argument('--seed', type=int, default=1)
     record.add_argument('--dump-every', type=int, default=30)
+    record.add_argument('--probe',
+                        help='platform/replay_probe.h frames: FIRST-LAST '
+                             '(probe.txt beside the dumps)')
+    record.add_argument('--rand-trace',
+                        help='docs/rand-trace.md: 1 or 2 '
+                             '(rand.txt beside the dumps)')
     record.add_argument('--timeout', type=int, default=180)
     record.add_argument('--vanilla', default=r'C:\iwd2r-cos\oracle\game',
                         help='the verified vanilla copy to copy')

@@ -70,18 +70,28 @@
 # (play.py --vm) plays them in real time, 30 a second, about 360 s;
 # the sandbox's slower screens need more.
 #
-# Status (2026-12-13, w3rec1): recorded on MARVIN (seed 1, injector exit
-# 0, last frame 11749) and compared on FW13CACHY with
-# tools/rig/replay.py compare against replay-runs/spell_showcase1: 76 of
-# the 81 checkpoints match, everything up to and including leg6 (frame
-# 8642). The compare then diverges at frame 8760, where the third
-# member walks 1357,982 -> 1261,943 -> 1185,861 against the original's
-# 1357,982 -> 1309,910 -> 1197,852 (both reach 1160,834 at frame 8820),
-# so from goblin_sighted on the AI rand state, the explored count and
-# the whole fight differ. A second recording (spell_showcase2) matches
-# the first on every compared field of the run, so the divergence is on
-# our side. No .expect.json is committed: this scenario is not evidence
-# until that is fixed (docs/followups.md, the rear follower's route).
+# Status (2026-12-14, w6spell): the frame-8760 divergence is fixed. It was
+# ours, in the replay harness, not in the engine: the harness waited for a
+# queued path search right after each object's update, so the search's
+# snapshot of the search map was taken between two objects of the AI update
+# pass. The original's search thread is still waiting for the requester's
+# share when the rest of the pass runs, so its snapshot has every object of
+# the pass moved - and at frame 8718 the party's leader had already walked
+# off the squares her 3 by 3 non-bumpable footprint covered when the rear
+# member's search ran. With the wait moved to the pass boundary
+# (ReplayFlushSearchWaits, src/CGameArea.cpp) ours walks the original's
+# route (1357,982 -> 1309,910 -> 1197,852) and the whole run matches the
+# original on every compared field of the 391 periodic dumps and 81
+# checkpoints - positions, explored counts, hp, effect lists, inventory -
+# against `replay-runs/spell_showcase1` and a 2026-12-14 re-recording.
+#
+# Still open, and the reason no .expect.json is committed: globals.
+# ai_rng_state from frame 10320 on (48 dumps). Our object array's create
+# counter is one ahead of the original's from about frame 10289, and
+# CGameSprite::DoAIUpdate gates an AI update on the id's parity, so one
+# sprite's rand draws land on other frames. Nothing else differs; the
+# comments at the top of the walk legs and docs/followups.md carry the
+# numbers.
 # timeout: 900
 wait 150
 checkpoint menu

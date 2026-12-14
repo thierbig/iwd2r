@@ -31,6 +31,8 @@
 #include "compat/marshal_ptr.h"
 #include "platform/replay.h"
 
+#include <vector>
+
 // 0x8D212C
 INT CGameArea::dword_8D212C;
 
@@ -2064,14 +2066,24 @@ namespace {
 // iwd2r: the replay mode (platform/replay.h) makes the search thread's
 // timing deterministic. A path search an object's update queued
 // (CGameSprite::SetTarget 0x707D40, AIUpdateWalk 0x6F9040) waits for the
-// object's deny, so the search thread takes the object's share and its
-// snapshot of the search map when the update releases it; in the original
-// it is spinning on that share by then, so the snapshot comes before the
-// next object moves, and the search is done at the object's next update in
-// every recording. Here the AI thread waits after the update until the
-// search is done, so neither the snapshot nor the result depend on how the
-// threads are scheduled. What the wait rules out, and what it does not
-// cover, is in platform/replay.h.
+// object's share, and in the original the search thread is still waiting
+// for it when the update releases it: the snapshot of the search map is
+// taken after the AI update pass (every object of the pass has moved), not
+// between two objects of it. The sandbox has the AI thread occupy its
+// cores for the whole pass, so the search thread runs when the pass ends,
+// which is why every recording of a scenario sees the same snapshot
+// (spell_showcase, three recordings two days apart: the party's third
+// member's path is fixed by the party's positions at the pass boundary -
+// docs/followups.md).
+//
+// So the AI thread records the objects of the pass here and waits for
+// their searches once, at the end of CGameArea::AIUpdate
+// (ReplayFlushSearchWaits): the snapshot and the result then depend on no
+// thread's schedule. Waiting per object instead (which is what this did
+// until the spell_showcase divergence) took the snapshot between two
+// objects of the pass, and a party member walking one square apart from
+// the requester's route left the requester's path different from the
+// original's.
 //
 // The wait has a deadline of real time (platform::replay::WaitForSearch):
 // a search the search thread never takes up (its lost semaphore post, no
@@ -2079,7 +2091,18 @@ namespace {
 // search thread, or once a wait has given up (the run already fails on
 // search_wait_timeouts), one poll decides, so later objects do not wait
 // for it again.
+std::vector<LONG> g_searchWaits;
+
 void ReplayWaitForSearch(CInfGame* pGame, LONG iObject)
+{
+    if (!platform::replay::Active()) {
+        return;
+    }
+
+    g_searchWaits.push_back(iObject);
+}
+
+void ReplayWaitForSearchNow(CInfGame* pGame, LONG iObject)
 {
     if (!platform::replay::Active()) {
         return;
@@ -2121,6 +2144,22 @@ void ReplayWaitForSearch(CInfGame* pGame, LONG iObject)
         searchLock.Unlock();
         return bPending != FALSE;
     });
+}
+
+// The end of the pass (see ReplayWaitForSearch): every queued search of the
+// pass is done before the AI thread moves on, so the next frame's snapshots
+// see the same map the original's search thread did.
+void ReplayFlushSearchWaits(CInfGame* pGame)
+{
+    if (g_searchWaits.empty()) {
+        return;
+    }
+
+    std::vector<LONG> ids(g_searchWaits);
+    g_searchWaits.clear();
+    for (size_t index = 0; index < ids.size(); index++) {
+        ReplayWaitForSearchNow(pGame, ids[index]);
+    }
 }
 
 }
@@ -2552,6 +2591,10 @@ void CGameArea::AIUpdate()
                 INFINITE);
         }
     }
+
+    // iwd2r: the pass's queued searches are done here, at the pass boundary
+    // (see ReplayWaitForSearch); a no-op unless IWD2R_STATE_DUMP is set.
+    ReplayFlushSearchWaits(m_pGame);
 
     if (m_pGame->GetVisibleArea() == this) {
         if (!m_bPicked) {
