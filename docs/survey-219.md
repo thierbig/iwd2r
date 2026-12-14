@@ -127,6 +127,39 @@ rows have no scenario today (connection/DirectPlay, popup-only store rows, charg
 text, the encumbrance render, the level-up spell panel, party wipe/rest/straggler arms);
 their blockers are in the row reasons.
 
+**2026-12-14 (#219 S4 W1d) status — eight rows flipped, two held back.** The
+`record_tour`, `first_fight` and `action_bar` captures were re-measured on the
+Linux gate box at d588b7c8 (headless `build/linux-gcc/iwd2r`, seed 1):
+
+- `action_bar` — 35 of 35 checkpoints and 120 of 120 periodic frame dumps
+  match the capture's `original/`; 0x588240, 0x58A340, 0x58FF20 and 0x594720
+  flip to `kind: replay` on that plus the eight bar shots, and 0x77B530 on a
+  rule-2 crop of the twelve buttons (strip y 444..482: 0 of 17,328 pixels in
+  all nine shots, 0 per cell). The capture predates ba6e7636 (2026-12-13), so
+  `world.container` reads `<missing>` on the original's side everywhere —
+  every pre-13-December recording has that skew, and it is the only field the
+  comparison flags.
+- `first_fight` — 39 of 39 checkpoints, 190 of 190 frame dumps for 0x614EF0
+  (the Finish/accept click), which flips.
+- `record_tour` — 0x617D80 (Auto Pick) flips: the run reaches
+  `wizard_arcane_done` with the original's chargen block and agrees with all
+  40 checkpoint expectations it reaches.
+- **Held back**: 0x620560 keeps `read-only` — the grid clicks replay but the
+  cast they feed does not land on our side (expect.json 20261017 has the
+  goblin dead and xp 37 at `spell`/`fight_done`; ours and the 6 Dec build
+  have 4 hp and xp 0, and a second original of the same scenario text shows
+  the missile in flight where ours draws nothing). 0x615F50 and 0x613B20 stay
+  `read-only`: `chr_raise_druid`/`chr_druid_cast` were verified on our side
+  (runs/20261103-045832) but the original's recording was never made, so no
+  `.expect.json` exists. 0x77BF30 stays with the level-up run
+  (`scenarios/pending/console_cheats.txt`) as its sibling.
+- Two defects found while measuring, neither this batch's: `record_tour`'s
+  two-character party dies in `CInfGame::LoadArea`
+  (`pSprite->GetArea() == NULL`, InfGame.cpp:4774) at the Party Formation
+  Done, identically on the 6 Dec main build; and the `stealth` shot of
+  `action_bar` differs from the original in 331 pixels of the hidden party's
+  sprite (one step in one channel).
+
 ## Rows — `CScreen*` (176)
 
 ### CScreenCharacter (38)
@@ -337,7 +370,7 @@ their blockers are in the row reasons.
 | 0x614E00 | CScreenCreateChar::IsNameOnExportList | SKIP | Pinned by tests/test_gam.cpp `[gam]` "character export overwrites a junk PROBE.CHR and numbers past a valid one" — the _mbsicmp-vs-CompareNoCase fix (0x614E76) is what it asserts; the remaining code-page difference is documented in the evidence. |
 | 0x615F50 | CScreenCreateChar::OnDoneButtonClick | REPLAY | Verified by the full scenarios/pending/chr_druid_cast.txt run (runs/20261103-045832, frame 946 "checkpoint named", exit 0): the case-20 reload of nGameSprite at 0x616BAB fixed the deny leak that froze the Appearance render, so the scenario's completion is the comparison; expect.json still pending. |
 | 0x6175A0 | CScreenCreateChar::OnMainCancelButtonClick | REPLAY | No recorded scenario clicks chargen Cancel, but the effect lands in the dump's screen field (create_char → start after DeleteCharacter/DestroyGame); propose a new chargen_cancel scenario, and WSO case readout-6175A0 (b012, single-player-only ADR 0002) decides ours vs the fork's multiplayer branches. |
-| 0x617D80 | CScreenCreateChar_sub_617D80 | REPLAY | The Auto Pick button (control 30, "Auto Pick" string 27338) is clicked by scenarios/record_tour.txt at (398,357) on the wizard, which has recordings and record_tour.expect.json; the three assert sites, the double GetSpellcasterIndex calls and the spwi402/spec-mask filters are all verified against the exe in the evidence. |
+| 0x617D80 | CScreenCreateChar_sub_617D80 | REPLAY | Flipped to `kind: replay` 2026-12-14 (#219 S4 W1d): `scenarios/record_tour.txt`'s wizard leg clicks Auto Pick (398,357) and our engine reaches `wizard_arcane_done` (frame 2928) with the original's chargen block, agreeing with every one of the 40 checkpoint expectations that run reaches (81 declared; see the status note). The dump carries no spell list, so the picked set is not compared, and the run then dies at the two-character party load — a separate, pre-existing defect reported in the PR. |
 
 ### CScreenConnection (7)
 
@@ -424,8 +457,8 @@ their blockers are in the row reasons.
 | 0x5F9580 | CUIControlScrollbarCharacter5F9410::OnPageUp | ORACLE | Pure clamp math on engine+0x184e/0x1852 (step 0 returns, steps ≥11 become 10); the fork's dump-5F9580 drops the clamp and the early return. Extend ui_misc.cpp. |
 | 0x5F9640 | CUIControlScrollbarCharacter5F9640::OnPageDown | ORACLE | Same family; the cap is 10 not 11 with a 0 floor and the count−11 step cut — the fork's dump-5F9640 pages one line larger. ui_misc.cpp. |
 | 0x5F9720 | CUIControlScrollbarCharacter5F9720::OnScroll | ORACLE | top = position·max(count−11,0)/range clamped to [0, count−11]; the fork's count−1 scaling is an off-by-ten the case pins. ui_misc.cpp. |
-| 0x614EF0 | CUIControlButtonCharGenAccept::OnLButtonClick | REPLAY | first_fight (existing, green): the Accept click closes chargen and lands on party formation, and the evidence's own rule-2 probe already dump-adjudicated the row against the m3-end captures (MATCH 39/39 across every chargen→party_formation checkpoint; save_load, pending, is the second capture at 12/12). The ADR-0002 multiplayer else never runs offline, so the dump stands as the verdict. |
-| 0x620560 | CUIControlButtonCharGenMemorizedArcaneSpellSelection::OnLButtonClick | REPLAY | first_fight: its sorcerer's Arcane Spell Selection grid clicks (Magic Missile 465,222 / Burning Hands / Chromatic Orb / Mage Armor, checkpoints spells_chosen and spells_done) drive this button, and the chosen spells decide the Magic Missile kill that pins the goblin's hp in the dump. The evidence is comment-only — the src body (CScreenCreateChar.cpp:10151) matches the exe's walk, CheckUsableBy gate and Add/Remove point for point — so the replay closes it end to end. |
+| 0x614EF0 | CUIControlButtonCharGenAccept::OnLButtonClick | REPLAY | Flipped to `kind: replay` 2026-12-14 (#219 S4 W1d): `first_fight`'s Finish click (536,562) after `named` is GUICG panel 0 control 8, this handler; compare against the capture's original/ is 39 of 39 checkpoints and 190 of 190 frame dumps, with the wrapup's effects in the compared dumps either side of the click (party gold 0 -> 8, the member at level 1 with class_levels[9] = 1, equal ai_rng_state through fight_done). The ADR-0002 multiplayer else never runs offline. |
+| 0x620560 | CUIControlButtonCharGenMemorizedArcaneSpellSelection::OnLButtonClick | REPLAY | **Held back 2026-12-14** (still `read-only`): its four grid clicks replay (`spells_chosen` 1321, `spells_done` 1356), but the cast they feed does not reproduce on our tree — `first_fight.expect.json` (runs/20261017-174428) has the goblin dead and `game.members[0].xp` 37 at `spell`/`fight_done`, ours (and the 6 Dec main build) leave it at 4 hp and xp 0, and a second original of the same scenario text has the missile in flight where ours draws none (824 pixels, x 377..427 y 175..224). The finding is in its Note until the missile path is fixed. |
 | 0x62D4B0 | CUIControlButtonItemSlot_TimerAsynchronousUpdate | ORACLE | A dispatch over m_nID (+0x0A) whose own writes are only m_cVidCell FrameSet 0/1/2 plus the +0x50 dirty call: the pack arm (ids 0x1E-0x2D, 0x49-0x50) and the ground arm (0x44-0x48, 0x51) read nothing but pInventory+0x110 (m_pTempItem) and the mouse at +0x44C/+0x450, so a zeroed CScreenInventory with a control on a recording vtable builds the input; the personal (0x05-0x19) and weapon (0x0F-0x11, 0x65-0x6C) arms hand off to 0x62D0B0/0x62D1F0, already pinned by tests/test_screens_items.cpp 'a ring slot lights where the held ring can go'. Host: new oracle/cases/ui_inventory.cpp. |
 | 0x62D890 | CUIControlButtonInventorySlot::OnLButtonUp | REPLAY | scenarios/inventory.txt clicks 618,67 then 269,317 and back out through the second set, the ground and up again - exactly this body's BeginSwap/SwapWithSlot path - and record_tour repeats it at second_set_unequipped/first_set/dropped/picked_up, so the moved resref lands in game.members[].inventory (oracle/replay/schema.json). That field is not compared yet: tools/realinput.py EXPECT_FIELDS (line 581) must gain game.members[].inventory before the checkpoint decides. |
 | 0x62DBF0 | CUIControlButtonInventorySlot::OnRButtonClick | REPLAY | record_tour already right-clicks the staff in weapon slot 101 (rclick 618,67) and its checkpoint item_history names the popup this body raises - MapButtonIdToItemInfo 0x631130 then SummonPopup(5) 0x627700 - with shot item_history for the panel and item_use for the no-op Use. The guard that skips the ground ids 0x44-0x48/0x51 is exercised only on its passing side; a right-click on a ground slot would complete it. |
@@ -465,7 +498,7 @@ their blockers are in the row reasons.
 | 0x696930 | CUIControlScrollBarWorldContainer::CUIControlScrollBarWorldContainer | SKIP | The empty body IS the original — the compiler-emitted base call (0x4E47C0, ported) plus the vtable store — and the sibling 0x61A2E0 is the same two instructions; survey T80 §2.6 reaches the same no-fixture conclusion. Its CUIControlBase vtable is not shifted by the CObject prefix slots. |
 | 0x6A0350 | CUIControlButtonWorldMapScroll::~CUIControlButtonWorldMapScroll | SKIP | Marker correction only (the tree body at src/CScreenWorldMap.cpp:2200 was mislabelled 0x6A0310): the tree's empty destructor is the exe's 0x6A0350 body, which merely runs the members' out-of-line destructors (array_destruct, CVidFont/CVidCell::~, CString_Destruct) — the exe body trivially equals ours; the deleting half 0x6A0330 is COVERED in survey-170 part C. |
 | 0x77A800 | CUIControlButtonExpandDialogChatSmall::CUIControlButtonExpandDialogChatSmall | SKIP | Marker-correction row with no body change; the annotate.py listing pins vtable 0x85D36C and the one-line CUIControlButton(panel, controlInfo, LBUTTON, 0) delegation, which the tree at src/CUIControlFactory.cpp:4342 already matches. |
-| 0x77B530 | CUIControlButtonActionbar_Render | REPLAY | scenarios/action_bar.txt has a real recording and eight shots (bar_00 .. bar_07) of the bar this body draws, covering the grey-out copy from m_buttonArray[nID-6]+0x64C, the CSingleLock render-count dance around CInfButtonArray::sub_5957C0 (0x5957C0) and the fallback to CUIControlButton::Render, the three pieces the WSO delta drops. A rule-2 crop of the twelve buttons at y 463 decides it. |
+| 0x77B530 | CUIControlButtonActionbar_Render | REPLAY | Flipped to `kind: replay` 2026-12-14 (#219 S4 W1d): a rule-2 crop of the twelve buttons at y 463 — the strip x 8..464 by y 444..482 is 0 of 17,328 pixels different in every one of the capture's nine bar shots (`bar_00` .. `bar_07`, `stealth`), 0 in each of the twelve cells, against a strip that differs 8,113-15,254 pixels between shots (146-846 colours), so the grey-out copy, `sub_5957C0`'s frame and `sub_5950F0`'s icon are compared. |
 | 0x77BD00 | CUIControlEditLua::CUIControlEditLua | SKIP | Pinned by tests/test_action_bar.cpp `[edit]` "the input history", which drives the console edit's ten entries — the hidden-member fix (history size 10 at 0x77BD56 loading String0-9 into the base's +0x874) is exactly what a one-entry history would fail. |
 | 0x77BF30 | CUIControlEditLua::OnEditReturn | REPLAY | scenarios/pending/console_cheats.txt opens the console (CTRL+TAB) and applies two commands with RETURN, and its checkpoints carry party_gold and the sorcerer's xp/level/class levels in the dump; the handler arms' live-TLK/INI/DisplayText effects are what the listing pins until the expect.json lands. |
 | 0x77C670 | CUIControlEncumbrance::Render | NEEDS-STATE | Render output (BAM cells, NUMBER/NUMBER2/NUMBER3 digit runs) is not in the replay dump, and no recorded scenario opens a container or store — scenarios/pending/store.txt exists but its own header says it awaits the crossload save rebase, so the control never renders in a compared run. |
@@ -476,12 +509,12 @@ their blockers are in the row reasons.
 | Address | Function | Verdict | Reason |
 |---|---|---|---|
 | 0x5879E0 | CInfButtonArray::CInfButtonArray | SKIP | Pinned by tests/test_action_bar.cpp `[actionbar]` "the constructor's defaults" (m_nSelectedButton 100, the nine customizable buttons, field_16E0 -1 at 0x587AC1), and the GLM lane already measured the button constructors. |
-| 0x588240 | CInfButtonArray::GetSelectedQuickWeaponData | REPLAY | Behaviour-unchanged row (delete[] on the group list, one game read) that only runs with a selected party sprite; scenarios/action_bar.txt (recordings + action_bar.expect.json) selects the fighter and clicks the quick weapon button and its right click (line 176), driving it through UpdateButtons' quick-weapon case. |
+| 0x588240 | CInfButtonArray::GetSelectedQuickWeaponData | REPLAY | Flipped to `kind: replay` 2026-12-14 (#219 S4 W1d): `scenarios/action_bar.txt` clicks the quick weapon button (65,463) and right-clicks it, the two steps that run UpdateButtons' quick-weapon case (0x58CE79), this body's only caller; compare 35/35 checkpoints and 120/120 frame dumps, and those shots are 0 of 480,000 pixels different. |
 | 0x588FF0 | CInfButtonArray::ResetState | SKIP | Pinned by tests/test_action_bar.cpp `[actionbar]` "the state stack" (pop-and-set semantics, field_19B2 count). |
 | 0x589110 | CInfButtonArray::SetState | SKIP | Pinned by tests/test_action_bar.cpp `[actionbar]` "the state stack" and "the buttons of state 110" (states 110/108/109 with the push flag, GUIBTBUT/GUIBTACT loads, dword_8E6820 list builds). |
-| 0x58A340 | CInfButtonArray::UpdateButtons | REPLAY | The unit tests pin only subsets ("the buttons of state 110", the two test_ui_misc `[toolbar]` cases); the full twelve-button sweep across states needs the world screen's panel and a selected member, which scenarios/action_bar.txt drives (the headless action bar run already showed the bar, thieving/tracking buttons and customize menu working). |
-| 0x58FF20 | CInfButtonArray::OnLButtonPressed | REPLAY | Every state's click dispatch (list paging, formations, customize, quick buttons via sub_588570/sub_5884B0/etc.) only runs on the live world screen; scenarios/action_bar.txt clicks the bar's buttons after opening dialog, and the headless action bar run is its evidence. |
-| 0x594720 | CInfButtonArray::OnRButtonPressed | REPLAY | Right-click choice states (108 formation, 117 customize, 121 weapon, 119/102 spell class) are reached by action_bar.txt's "quick weapon button and its right click" step (line 176) on the recorded fighter party. |
+| 0x58A340 | CInfButtonArray::UpdateButtons | REPLAY | Flipped to `kind: replay` 2026-12-14 (#219 S4 W1d): every click `scenarios/action_bar.txt` makes on the bar ends in this body's twelve-button sweep, and the eight shots between the steps are pixel-identical to the capture's (0 of 480,000 each; compare 35/35 checkpoints, 120/120 frame dumps). tests/test_action_bar.cpp [actionbar] stays the hand-built comparison for the states this one-fighter party cannot reach. |
+| 0x58FF20 | CInfButtonArray::OnLButtonPressed | REPLAY | Flipped to `kind: replay` 2026-12-14 (#219 S4 W1d): every left click `scenarios/action_bar.txt` makes on the bar reaches this dispatch (button 3 twice, pick-first, quick weapon, the Skills page to the modal row, search on/off, stealth); compare 35/35 checkpoints, 120/120 frame dumps, shots pixel-identical, and the modal-row checkpoints' `world.party[0].modal` 0/2/0/3/3 agree. A cleric's spontaneous-casting arm stays blocked (0x71ABA0). |
+| 0x594720 | CInfButtonArray::OnRButtonPressed | REPLAY | Flipped to `kind: replay` 2026-12-14 (#219 S4 W1d): action_bar's right click on button 4 opens the customize menu (117), the right click on the quick weapon button opens the weapon choice (121) and ESCAPE closes it; compare 35/35 checkpoints, 120/120 frame dumps, and `bar_03_customize`/`bar_06_weapon_rclick`/`bar_07_escape` are 0 of 480,000 pixels different. Formation (108) and spell-class (119/102) arms are not reached by this one-fighter party. |
 | 0x59E980 | CInfButtonArray::~CInfButtonArray | SKIP | Pinned in-tree by tests/test_action_bar.cpp `[actionbar]` "the destructor tears the global button list down" (dword_8E6820 nulled for a two-entry list), with the T84p asm waiver covering the compiler-generated member teardown. |
 
 ## Findings and notes
