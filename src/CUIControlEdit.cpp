@@ -661,6 +661,50 @@ void CUIControlEdit::OnKeyDown(SHORT nKey)
                 AdjustVisibleIndex();
                 InvalidateRect();
             }
+        } else {
+            // The OEM punctuation keys: VK values 0xBA-0xC0 and 0xDB-0xDE
+            // (the exe's 0x8ABA3C table, NUL-terminated), each mapped to
+            // its US-layout character unshifted (0x8ABA24: ;=,-./`[\]') and
+            // shifted (0x8ABA30: :+<_>?~{|}"). The console needs ':',
+            // shift+VK_OEM_1, to separate its prefix from the command.
+            static const SHORT oemKeys[] = {
+                VK_OEM_1,
+                VK_OEM_PLUS,
+                VK_OEM_COMMA,
+                VK_OEM_MINUS,
+                VK_OEM_PERIOD,
+                VK_OEM_2,
+                VK_OEM_3,
+                VK_OEM_4,
+                VK_OEM_5,
+                VK_OEM_6,
+                VK_OEM_7,
+            };
+            static const char oemChars[] = ";=,-./`[\\]'";
+            static const char oemShiftChars[] = ":+<_>?~{|}\"";
+
+            for (int nIndex = 0; nIndex < 11; nIndex++) {
+                if (nKey != oemKeys[nIndex]) {
+                    continue;
+                }
+
+                if (m_sText.GetLength() >= m_nMaxLength) {
+                    return;
+                }
+
+                char ch = m_pPanel->m_pManager->m_pWarp->GetShiftKey()
+                    ? oemShiftChars[nIndex]
+                    : oemChars[nIndex];
+                m_sText = m_sText.Left(m_nCursorIndex)
+                    + ch
+                    + m_sText.Right(m_sText.GetLength() - m_nCursorIndex);
+
+                m_nCursorIndex++;
+
+                AdjustVisibleIndex();
+                InvalidateRect();
+                break;
+            }
         }
         break;
     }

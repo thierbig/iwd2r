@@ -767,7 +767,9 @@ def run_compare(args):
         prior_cheats = None
         cheats_staged = False
         prior_fixtures = []
+        prior_console = None
         try:
+            prior_console = prepare_console_ini(game)
             if cheats:
                 try:
                     prior_cheats = prepare_cheats_ini(game, True)
@@ -783,6 +785,7 @@ def run_compare(args):
                 restore_cheats_ini(game, prior_cheats)
             if prior_fixtures:
                 restore_character_fixtures(game, prior_fixtures)
+            restore_console_ini(game, prior_console)
     counts = {}
     lines, failures, _ = oracle.compare_checkpoints(
         original, ours, names, screens, known, counts)
