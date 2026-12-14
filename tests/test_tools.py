@@ -6668,10 +6668,12 @@ class OracleReplayCompareTest(unittest.TestCase):
 
     def test_screens(self):
         # Every screen the M1 and M2 scenarios pass through (Party
-        # Formation is single_player), and M4's load and save screens.
+        # Formation is single_player), M4's load and save screens, and the
+        # spellbook screen record_tour's (S) leg drives.
         self.assertEqual(oracle.load_screens(),
                          ['chapter', 'connection', 'create_char',
-                          'single_player', 'world', 'load', 'save'])
+                          'single_player', 'world', 'load', 'save',
+                          'spellbook'])
         enum = self.schema()['properties']['screen']['enum']
         for screen in oracle.load_screens():
             self.assertIn(screen, enum)
