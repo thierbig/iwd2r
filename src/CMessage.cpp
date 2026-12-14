@@ -351,6 +351,9 @@ const BYTE CBaldurMessage::MSG_SUBTYPE_CMESSAGE_PROJECTILE_TRAILING_VFX = 86;
 // 0x84CF2E
 const BYTE CBaldurMessage::MSG_SUBTYPE_CMESSAGE_STORE_RELEASE = 87;
 
+// 0x84CF2F
+const BYTE CBaldurMessage::MSG_SUBTYPE_CMESSAGE_88 = 88;
+
 // 0x84CF30
 const BYTE CBaldurMessage::MSG_SUBTYPE_CMESSAGE_89 = 89;
 
@@ -26075,6 +26078,110 @@ CMessageAddSummonLink::CMessageAddSummonLink(LONG summonedId, LONG caller, LONG 
 {
     m_summonedId = summonedId;
     m_masterId = masterId;
+}
+
+// 0x453510
+SHORT CMessageAddSummonLink::GetCommType()
+{
+    return BROADCAST;
+}
+
+// 0x40A0E0
+BYTE CMessageAddSummonLink::GetMsgType()
+{
+    return CBaldurMessage::MSG_TYPE_CMESSAGE;
+}
+
+// 0x4F6B50
+BYTE CMessageAddSummonLink::GetMsgSubType()
+{
+    return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_88;
+}
+
+// 0x5125A0
+// Run resolves both ids the message carries and drops the shares. The
+// registry link it would make only matters on a machine that does not
+// control the objects: a single player session (no service provider) or an
+// object owned by the local player takes the early release, and the sprite
+// test below it exits before Icewind586B70::sub_586D60 for anything that is
+// not a sprite. SpawnFromResRef already linked the pair inline, so on the
+// posting machine this body is the balanced GetDeny/ReleaseDeny of the two
+// ids and nothing else.
+void CMessageAddSummonLink::Run()
+{
+    CGameObject* pSummoned;
+    BYTE rc;
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(m_summonedId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pSummoned,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        return;
+    }
+
+    if (g_pChitin->cNetwork.GetServiceProvider() == CNetwork::SERV_PROV_NULL
+        || g_pChitin->cNetwork.m_idLocalPlayer == pSummoned->m_remotePlayerID) {
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_summonedId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+        return;
+    }
+
+    if (pSummoned->GetObjectType() != CGameObject::TYPE_SPRITE) {
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_summonedId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+        return;
+    }
+
+    CGameObject* pMaster;
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(m_masterId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pMaster,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_summonedId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+        return;
+    }
+
+    if (g_pChitin->cNetwork.GetServiceProvider() == CNetwork::SERV_PROV_NULL
+        || g_pChitin->cNetwork.m_idLocalPlayer == pMaster->m_remotePlayerID) {
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_summonedId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_masterId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+        return;
+    }
+
+    if (pMaster->GetObjectType() != CGameObject::TYPE_SPRITE) {
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_summonedId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_masterId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+        return;
+    }
+
+    Icewind586B70::Instance()->sub_586D60(static_cast<CGameSprite*>(pMaster),
+        static_cast<CGameSprite*>(pSummoned));
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_summonedId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_masterId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
 }
 
 // -----------------------------------------------------------------------------
