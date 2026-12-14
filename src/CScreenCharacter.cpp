@@ -4776,9 +4776,16 @@ BOOL CScreenCharacter::CheckSummonPopup(DWORD dwPopupId, CGameSprite* pSprite)
         }
 
         // NOTE: 5 is the constant at 0x84EA54.
-        if (pSprite->GetDerivedStats()->GetClassLevel(CAIObjectType::C_RANGER) / 5 + 1 - pSprite->GetNextHatedRacesSlot() > 0
-            && pSprite->GetNextHatedRacesSlot() < MAX_HATED_RACES) {
-            return TRUE;
+        {
+            // NOTE: Signed, as the exe's idiv/sub/jle pair is; a DWORD level
+            // here would make the subtraction unsigned and the arm TRUE for
+            // every slot past the allowed count.
+            INT nClassLevel = static_cast<INT>(
+                pSprite->GetDerivedStats()->GetClassLevel(CAIObjectType::C_RANGER));
+            if (nClassLevel / 5 + 1 - pSprite->GetNextHatedRacesSlot() > 0
+                && pSprite->GetNextHatedRacesSlot() < MAX_HATED_RACES) {
+                return TRUE;
+            }
         }
         return FALSE;
     case 54:

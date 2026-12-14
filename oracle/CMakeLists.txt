@@ -85,6 +85,7 @@ constexpr uint32_t kVanillaCrtRanges[][2] = {
         cases/wind_paladin.cpp
         cases/combat.cpp
         cases/ui_misc.cpp
+        cases/ui_character.cpp
         cases/store_spell.cpp
         cases/area_tint.cpp
         cases/area_ambient.cpp
