@@ -1,0 +1,509 @@
+# #218 R6 (and #246 A9): the party's companion orders. A two-member party
+# selects both characters and switches the group to the Follow formation,
+# then walks the prologue with the follower trailing the leader, and gives
+# the goblin fight a Guard/Protect order so that the follower protects a
+# point.
+#
+# What the recording pins:
+# - Follow (0x74A7C0): a ground click with two members selected and
+#   m_curFormation 0 goes through CAIGroup::GroupSetTarget's formation-0 arm,
+#   CAIGroup::FollowLeader: the leader gets action 88 (Leader, which queues
+#   its MoveToPoint) and the second member stops following. When the leader's
+#   path is ready, CGameSprite::WalkPath's m_followLeader arm calls
+#   CAIGroup::HandleFollowPath, which queues action 89 (Follow) with a copy
+#   of the leader's path; CGameSprite::Follow then walks the follower along
+#   it. The follow_* checkpoints pin the leader walking (action 23), the
+#   follower's action 90 (the MoveToPointNoRecticle Follow queues) and its
+#   arrival beside the leader.
+# - ProtectPoint (0x7496E0) and CAIGroup::GroupProtectPoint (0x407280,
+#   #246 A9): with the group selected, the multi-character bar's first button
+#   (Guard/Protect, button type 7, 27,463) sets CInfGame::m_nState 3, and a
+#   ground click then runs GroupProtectPoint's two-member arm: every member
+#   gets action 27 (ProtectPoint) at its own formation slot on the point. The
+#   protect_* checkpoints pin the order (both members action 27), the
+#   follower's return path to the point, and its Swing: a goblin's hit
+#   points fall while the follower's action stays 27.
+#
+# CGameSprite::ProtectObject (0x749FC0, action 87) is not in this scenario:
+# no engine path queues action 87 (the decompiled body's only caller is
+# ExecuteAction's case 87; the protect cursor and both group protect paths
+# queue action 27 instead), and no shipped script does. docs/evidence/
+# 749FC0.md records the scan and the row stays read-only.
+#
+# The character generation is bash.txt's two-fighter party (Probe and
+# ProbeTwo: two members are what makes the group the multi-character one and
+# gives the Follow/ProtectPoint orders a follower), the route west is
+# walk_and_talk.txt's (Hedron's two dialogs, Reig's), and the goblin fight is
+# first_fight.txt's (legs 6 and 7, the Enemy Sighted auto-pause, the goblin's
+# approach). Every leg after the formation switch is a group move: the
+# centring double click on the portrait leaves the leader alone, so the
+# "Multiselect All" key ("=", VK_OEM_PLUS) is pressed again before each one.
+#
+# Coordinates for Resolution=800, seed 1:
+# timeout: 900
+wait 60
+checkpoint menu
+# New Game (645,262), then Done (537,562) with New Party selected, then the
+# first slot's Create Character (530,100).
+click 645 262
+wait 90
+click 537 562
+wait 60
+click 530 100
+wait 90
+checkpoint chargen
+# Gender (400,128): Male (400,286), Next (536,562) to Appearance.
+click 400 128
+wait 30
+click 400 286
+wait 20
+checkpoint male
+click 536 562
+wait 30
+checkpoint appearance
+# Next keeps the first portrait and returns to the main menu.
+click 536 562
+wait 30
+checkpoint gender_done
+# Race (400,163): Elf (400,198), which is a Moon Elf, then Next.
+click 400 163
+wait 30
+click 400 198
+wait 20
+checkpoint elf
+click 536 562
+wait 30
+checkpoint race_done
+# Class (400,198): Fighter (400,268), then Next.
+click 400 198
+wait 30
+click 400 268
+wait 20
+checkpoint fighter
+click 536 562
+wait 30
+checkpoint class_done
+# Alignment (400,233): Chaotic Good (400,198), then Next.
+click 400 233
+wait 30
+click 400 198
+wait 20
+checkpoint chaotic_good
+click 536 562
+wait 30
+checkpoint alignment_done
+# Abilities (400,268): + at x 499 and - at x 517, rows at y 170 (STR),
+# 206 (DEX), 242 (CON), 278 (INT), 314 (WIS), 350 (CHA).
+click 400 268
+wait 30
+checkpoint abilities
+click 499 170
+wait 20
+checkpoint str_up_1
+click 499 170
+wait 20
+checkpoint str_up_2
+click 499 170
+wait 20
+checkpoint str_up_3
+click 499 242
+wait 20
+checkpoint con_up
+click 517 278
+wait 20
+checkpoint int_down
+click 517 350
+wait 20
+checkpoint cha_down
+# Next (536,562) with points left asks "You have some unallocated points
+# left. Are you sure you want to continue?"; Yes (338,331) keeps the
+# abilities and returns to the main menu, which offers Skills.
+click 536 562
+wait 30
+checkpoint points_prompt
+click 338 331
+wait 30
+checkpoint abilities_done
+# Skills (400,303): Intimidate's + (499,420) four times, then Next
+# (536,562), which goes on to Feats.
+click 400 303
+wait 30
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 536 562
+wait 30
+checkpoint skills_done
+# Feats: Blind-Fight's + (499,168) and Dash's + (499,384), then Next back
+# to the main menu.
+click 499 168
+wait 15
+click 499 384
+wait 15
+click 536 562
+wait 30
+checkpoint feats_done
+# Appearance (400,338): Next keeps the colours and goes on to Sound; Next
+# keeps the voice and returns to the main menu.
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+# Name (400,373): type Probe, Done (458,268).
+click 400 373
+wait 30
+type Probe
+wait 15
+click 458 268
+wait 30
+checkpoint named
+# Next (536,562) finishes the character and shows Party Formation.
+click 536 562
+wait 60
+checkpoint party_formation
+# --- second character: slot 2's Create Character (530,163), the same walk.
+click 530 163
+wait 90
+checkpoint chargen2
+click 400 128
+wait 30
+click 400 286
+wait 20
+click 536 562
+wait 30
+click 536 562
+wait 30
+click 400 163
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+click 400 198
+wait 30
+click 400 268
+wait 20
+click 536 562
+wait 30
+click 400 233
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+click 400 268
+wait 30
+click 499 170
+wait 20
+click 499 170
+wait 20
+click 499 170
+wait 20
+click 499 242
+wait 20
+click 517 278
+wait 20
+click 517 350
+wait 20
+click 536 562
+wait 30
+click 338 331
+wait 30
+click 400 303
+wait 30
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 536 562
+wait 30
+click 499 168
+wait 15
+click 499 384
+wait 15
+click 536 562
+wait 30
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+click 400 373
+wait 30
+type ProbeTwo
+wait 15
+click 458 268
+wait 30
+checkpoint chargen2_named
+click 536 562
+wait 60
+checkpoint two_characters
+shot two_characters
+# Done (634,507) starts the game: chapter screen, then the world.
+click 634 507
+wait 150
+checkpoint chapter
+click 514 549
+wait 150
+checkpoint world
+wait 300
+checkpoint world_settled
+# The opening dialog (Hedron, entry 0), the replies walk_and_talk.txt uses.
+checkpoint opening_dialog
+click 300 399
+wait 60
+click 340 437
+wait 60
+click 250 386
+wait 60
+click 280 437
+wait 60
+click 398 583
+wait 60
+click 250 399
+wait 120
+checkpoint opening_done
+# Centre on Probe (2414,897) and put the party into the Follow formation
+# before its first move: the double click on the portrait centres the view
+# and leaves the leader alone, the keymap's "Multiselect All" key ("=",
+# VK_OEM_PLUS) then selects character 1 and character 2 as the group, and
+# the right click on the multi-character bar's first quick formation slot
+# (141,463, button type 16) opens the formation list (state 108, FORM0 at
+# 27,463 to FORMB at 445,463); its FORM0 click assigns that slot and sets
+# m_curFormation 0 (CAIGROUP_FORMATION_FOLLOW). The prologue itself runs on
+# formation 12 (FORMATION_NONE: every group walk before this point keeps the
+# members' own places).
+origin ui
+click 528 460
+click 528 460
+wait 10
+key OEM_PLUS
+wait 30
+checkpoint select_all
+shot select_all
+rclick 141 463
+wait 30
+checkpoint formation_list
+shot formation_list
+click 27 463
+wait 30
+checkpoint follow_formation
+shot follow_formation
+# Click-to-move on the deck to 2328,905.
+origin screen
+click 314 224
+wait 90
+checkpoint moved
+# Hedron's circle (he stands at 2503,900): the party walks up and his dialog
+# opens at entry 34 with 5 responses; "Nothing today, thanks. Farewell." (5)
+# goes to entry 37, whose "Very well. Farewell." (1) ends it.
+move 497 217
+wait 5
+click 497 217
+wait 90
+checkpoint dialog
+shot dialog
+origin ui
+click 260 424
+wait 60
+click 220 399
+wait 60
+checkpoint dialog_end
+# Leg 1: centre, the pair again (the centring click left the leader alone),
+# and walk to 2104,1002 below the gangplank.
+click 528 460
+click 528 460
+wait 10
+key OEM_PLUS
+wait 10
+origin screen
+click 56 312
+wait 150
+# Leg 2: centre, the pair, and walk to 1784,960 along the dock.
+origin ui
+click 528 460
+click 528 460
+wait 10
+key OEM_PLUS
+wait 10
+origin screen
+click 80 174
+wait 150
+# Leg 3: centre, the pair, and walk towards 1528,924; Reig stops the party at
+# about 1667,949 with his dialog.
+origin ui
+click 528 460
+click 528 460
+wait 10
+key OEM_PLUS
+wait 10
+origin screen
+click 144 180
+wait 150
+checkpoint reig_dialog
+# Reig: "Calm down - what's wrong with your arm?" (2), "We've come from
+# Luskan to aid Targos" (1), Continue three times (Reig, Jon, Reig), "Your
+# arm looks in pretty bad shape" (2), "I'll go see if I can find Magdar,
+# then. Farewell." (1), "I'll be careful. Farewell." (1) ends it.
+origin ui
+click 290 386
+wait 60
+click 340 399
+wait 60
+click 398 583
+wait 60
+checkpoint jon_dialog
+click 398 583
+wait 60
+click 398 583
+wait 60
+click 340 424
+wait 60
+click 300 399
+wait 60
+click 230 386
+wait 90
+checkpoint reig_done
+# --- R6: the Follow order ------------------------------------------------
+# Leg 4, with the group in the Follow formation: centre, select the pair
+# again and click 1352,846 from the centred view. With m_curFormation 0 the
+# click takes GroupSetTarget's formation-0 arm, FollowLeader: the leader's
+# action is 88 (Leader), whose MoveToPoint walks it to the point, and the
+# second member stops following and waits. When the leader's path is ready,
+# CGameSprite::WalkPath's m_followLeader arm calls CAIGroup::
+# HandleFollowPath, which queues action 89 (Follow) with a copy of the
+# leader's path; CGameSprite::Follow then walks the follower along that path
+# (the dumps show its action 90, MoveToPointNoRecticle, and its position
+# closing on the leader's).
+origin ui
+click 528 460
+click 528 460
+wait 10
+key OEM_PLUS
+wait 10
+origin screen
+click 85 113
+wait 60
+checkpoint follow_order
+shot follow_order
+wait 90
+checkpoint follow_walking
+shot follow_walking
+wait 180
+checkpoint follow_joined
+shot follow_joined
+wait 120
+checkpoint follow_done
+shot follow_done
+# Leg 5: centre, select the pair again (the centring click left the leader
+# alone), walk to 1032,972 (the party stops at 1032,977) in front of the
+# houses.
+origin ui
+click 528 460
+click 528 460
+wait 10
+key OEM_PLUS
+wait 10
+origin screen
+click 80 342
+wait 150
+checkpoint houses
+# Leg 6: centre, the pair again, and walk west to 760,1032 on the path south
+# of the houses; the goblin comes into view and the game auto-pauses (Enemy
+# Sighted) with the party at about 745,1023.
+origin ui
+click 528 460
+click 528 460
+wait 10
+key OEM_PLUS
+wait 10
+origin screen
+click 128 269
+wait 150
+checkpoint leg6
+# Leg 7: centre, the pair again, and give the walk to the north-south path
+# the goblin stands on (505,889); Space ends the pause.
+origin ui
+click 528 460
+click 528 460
+wait 10
+key OEM_PLUS
+wait 10
+origin screen
+click 160 82
+wait 150
+checkpoint goblin_sighted
+shot goblin_sighted
+key SPACE
+wait 80
+checkpoint engaged
+shot engaged
+wait 150
+checkpoint attacked
+
+# --- R6/A9: the Guard/Protect order --------------------------------------
+# Centre (the centring click leaves the leader alone) and select the pair
+# again, so the group has both members. The game is paused (Attacked). Arm
+# Guard/Protect: the multi-character bar's first button, type 7, at 27,463,
+# sets CInfGame::m_nState 3.
+origin ui
+click 528 460
+click 528 460
+wait 150
+key OEM_PLUS
+wait 10
+checkpoint protect_view
+click 27 463
+wait 30
+checkpoint protect_armed
+shot protect_armed
+# The ground click at screen 430,190 (the clicked world point, relative to
+# the view centred on the leader) runs GroupProtectPoint with the plain
+# ground cursor: the leader gets a MoveToPoint to its formation slot at the
+# point and the follower gets action 27 (ProtectPoint) at its own, along
+# with its return path.
+origin screen
+move 430 190
+wait 5
+click 430 190
+wait 60
+checkpoint protect_order
+shot protect_order
+# Space ends the Attacked pause; the follower walks its own return path to
+# the protected point (its PROTECTPOINT arm's MOVETOPOINT, action 23 -> the
+# idle action once it arrives) and faces it.
+key SPACE
+wait 150
+checkpoint protect_move
+shot protect_move
+# The goblin reaches the group and hits the follower (party hp 9 -> 8); the
+# follower's action is still 27.
+wait 200
+checkpoint protect_swing
+shot protect_swing
+# The game runs on (no auto-pause in this window): the goblin that hit the
+# follower is next to the protected point, so the next ProtectPoint tick
+# runs its Swing arm - a damage roll lands in the goblin's hp and the
+# round's draws shift rng_state.
+wait 200
+checkpoint protect_melee
+shot protect_melee
+wait 200
+checkpoint protect_hit
+shot protect_hit
+wait 200
+checkpoint protect_after
+shot protect_after
+quit
