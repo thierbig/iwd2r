@@ -28,6 +28,11 @@ Three things a WSL-less rig has to do itself, and this module encodes:
   and the sandbox needs the interactive console session. The record half
   launches it through a one-shot scheduled task with an interactive logon
   token (Register-ScheduledTask -LogonType Interactive + Start-ScheduledTask).
+  The task must name the console's user: when SSH logs in as a different
+  account than the one at the console (marvin: Bort over SSH, barto at the
+  console), an Interactive task for the SSH account is accepted and never
+  runs (LastRunTime stays at the Windows epoch, no sandbox process, no
+  done.txt), so pass --user MARVIN\barto.
 - The sandbox image has no Visual C++ runtime, so injector.exe fails with
   STATUS_DLL_NOT_FOUND (0xC0000135). deploy_runtime() copies the x86 runtime
   DLLs from the host's SysWOW64 beside the build artifacts.
