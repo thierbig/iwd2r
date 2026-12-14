@@ -124,6 +124,7 @@ public:
     static const BYTE MSG_SUBTYPE_CMESSAGE_SET_TIME_STOP;
     static const BYTE MSG_SUBTYPE_CMESSAGE_STORE_RELEASE;
     static const BYTE MSG_SUBTYPE_CMESSAGE_51;
+    static const BYTE MSG_SUBTYPE_CMESSAGE_88;
     static const BYTE MSG_SUBTYPE_CMESSAGE_89;
     static const BYTE MSG_SUBTYPE_CMESSAGE_83;
     static const BYTE MSG_SUBTYPE_CMESSAGE_84;
@@ -1767,13 +1768,23 @@ public:
 // The link half of a summon (vtable 0x84D360, 0x14 bytes): SpawnFromResRef
 // posts it right after the spawned creature joins the area so the summon
 // registry (Icewind586B70) learns the new link. Caller, target and
-// m_summonedId carry the spawned sprite, m_masterId the summoner. In a
-// single player game only the ctor runs; the network overrides (Marshal
-// 0x512310, Unmarshal 0x5124D0, Run 0x5125A0) are omitted (single player
-// only, docs/adr/0002-single-player-only.md).
+// m_summonedId carry the spawned sprite, m_masterId the summoner. The three
+// getters are the class's own slots (+0x04 0x453510 BROADCAST, +0x08
+// 0x40A0E0 MSG_TYPE_CMESSAGE, +0x0C 0x4F6B50 subtype 88) and Run is +0x18
+// (0x5125A0): AddMessage reads the comm type on every post, so a class that
+// leaves them undeclared falls back to CMessage's asserting stubs and the
+// first summon aborts. In a single player game Run resolves the two ids and
+// drops the shares; the registry link SpawnFromResRef already made stands.
+// The marshal halves (Marshal 0x512310, Unmarshal 0x5124D0) stay omitted --
+// only the network send/receive blocks reach them (single player only,
+// docs/adr/0002-single-player-only.md).
 class CMessageAddSummonLink : public CMessage {
 public:
     CMessageAddSummonLink(LONG summonedId, LONG caller, LONG target, LONG masterId);
+    SHORT GetCommType() override;
+    BYTE GetMsgType() override;
+    BYTE GetMsgSubType() override;
+    void Run() override;
 
     /* 000C */ LONG m_summonedId;
     /* 0010 */ LONG m_masterId;

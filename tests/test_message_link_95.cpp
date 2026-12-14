@@ -490,3 +490,155 @@ TEST_CASE("message 120: Run stores the player-ready flag on the host only", "[ms
     notReady.Run();
     CHECK(pSettings->field_B2[0] == FALSE);
 }
+
+// CMessageAddSummonLink (vtable 0x84D360, subtype 88): the message
+// IcewindCGameEffectSummon::SpawnFromResRef (0x55FAD0) posts after the
+// spawned creature joins the area. Its vtable carries the three getters at
+// +0x04 0x453510 (BROADCAST), +0x08 0x40A0E0 (MSG_TYPE_CMESSAGE) and +0x0C
+// 0x4F6B50 (subtype 88, the byte at 0x84CF2F); without them AddMessage falls
+// back to CMessage's asserting GetCommType and the first summon aborts.
+TEST_CASE("msg: CMessageAddSummonLink identity and field layout (vtable 0x84D360)", "[msg]")
+{
+    static_assert(sizeof(CMessageAddSummonLink) == sizeof(CMessage) + 2 * sizeof(LONG),
+        "the only members the original adds are the summoned and master ids");
+
+    CMessageAddSummonLink message(11, 22, 33, 44);
+
+    const BYTE* base = reinterpret_cast<const BYTE*>(&message);
+    CHECK(reinterpret_cast<const BYTE*>(&message.m_summonedId) - base
+        == static_cast<std::ptrdiff_t>(sizeof(CMessage)));
+    CHECK(reinterpret_cast<const BYTE*>(&message.m_masterId) - base
+        == static_cast<std::ptrdiff_t>(sizeof(CMessage) + sizeof(LONG)));
+
+    // 0x55FAD0's inline ctor: +0x04/+0x08 are the spawned sprite's id (the
+    // caller and target), +0x0C the summoned id, +0x10 the summoner.
+    CHECK(message.m_summonedId == 11);
+    CHECK(message.m_masterId == 44);
+    CHECK(message.GetSource() == 22);
+    CHECK(message.GetTarget() == 33);
+
+    CHECK(message.GetCommType() == CMessage::BROADCAST);
+    CHECK(message.GetMsgType() == CBaldurMessage::MSG_TYPE_CMESSAGE);
+    CHECK(message.GetMsgSubType() == 88);
+    CHECK(message.GetMsgSubType() == CBaldurMessage::MSG_SUBTYPE_CMESSAGE_88);
+}
+
+// 0x5125A0: Run resolves the summoned id first, then the master id; the
+// guards exit before the registry link on a single player session or a
+// locally owned object, and every acquired deny is released.
+TEST_CASE("msg: CMessageAddSummonLink::Run guards, registry call and deny releases", "[msg]")
+{
+    ChitinScope chitin;
+    GameScope scope;
+    CInfGame* pGame = scope.Game();
+    CNetwork& network = g_pChitin->cNetwork;
+
+    const LONG summonedId = AddObject(pGame, CGameObject::TYPE_SPRITE, 2, 0x1001);
+    const LONG masterId = AddObject(pGame, CGameObject::TYPE_SPRITE, 3, 0x1002);
+
+    CGameObject* pSummoned = pGame->m_cObjectArray.m_pArray[(summonedId >> 16) & 0x7FFF].m_objectPtr;
+    CGameObject* pMaster = pGame->m_cObjectArray.m_pArray[(masterId >> 16) & 0x7FFF].m_objectPtr;
+
+    // sub_586D60 only records a pair when the summoner is a PC.
+    pMaster->m_typeAI.m_nEnemyAlly = CAIObjectType::EA_PC;
+
+    Icewind586B70* pTable = Icewind586B70::Instance();
+    REQUIRE(pTable != nullptr);
+    pTable->Clear();
+
+    network.m_nServiceProvider = CNetwork::SERV_PROV_TCP_IP;
+    network.m_idLocalPlayer = 1;
+
+    CMessageAddSummonLink message(summonedId, summonedId, summonedId, masterId);
+
+    SECTION("a success registers the pair and releases both denies")
+    {
+        message.Run();
+
+        REQUIRE(pTable->GetCount() == 1);
+        // sub_586D60 stores the second argument's id first: the summoned
+        // sprite in field_0, the summoner (whose PC test gates the pair) in
+        // field_4.
+        CHECK(pTable->mEntries[0].field_0 == summonedId);
+        CHECK(pTable->mEntries[0].field_4 == masterId);
+        CHECK(DenyCount(pGame, summonedId) == 0);
+        CHECK(DenyCount(pGame, masterId) == 0);
+    }
+
+    SECTION("a single player session takes no action but releases the summoned deny")
+    {
+        network.m_nServiceProvider = CNetwork::SERV_PROV_NULL;
+
+        message.Run();
+
+        CHECK(pTable->GetCount() == 0);
+        CHECK(DenyCount(pGame, summonedId) == 0);
+        CHECK(DenyCount(pGame, masterId) == 0);
+    }
+
+    SECTION("a locally owned summoned sprite takes no action but releases its deny")
+    {
+        network.m_idLocalPlayer = pSummoned->m_remotePlayerID;
+
+        message.Run();
+
+        CHECK(pTable->GetCount() == 0);
+        CHECK(DenyCount(pGame, summonedId) == 0);
+        CHECK(DenyCount(pGame, masterId) == 0);
+    }
+
+    SECTION("a non-sprite summoned object takes no action but releases its deny")
+    {
+        pSummoned->m_objectType = CGameObject::TYPE_DOOR;
+
+        message.Run();
+
+        CHECK(pTable->GetCount() == 0);
+        CHECK(DenyCount(pGame, summonedId) == 0);
+        CHECK(DenyCount(pGame, masterId) == 0);
+    }
+
+    SECTION("a missing master releases the summoned deny and records nothing")
+    {
+        message.m_masterId = CGameObjectArray::INVALID_INDEX;
+
+        message.Run();
+
+        CHECK(pTable->GetCount() == 0);
+        CHECK(DenyCount(pGame, summonedId) == 0);
+        CHECK(DenyCount(pGame, masterId) == 0);
+    }
+
+    SECTION("a locally owned master releases both denies")
+    {
+        network.m_idLocalPlayer = pMaster->m_remotePlayerID;
+
+        message.Run();
+
+        CHECK(pTable->GetCount() == 0);
+        CHECK(DenyCount(pGame, summonedId) == 0);
+        CHECK(DenyCount(pGame, masterId) == 0);
+    }
+
+    SECTION("a non-sprite master releases both denies")
+    {
+        pMaster->m_objectType = CGameObject::TYPE_DOOR;
+
+        message.Run();
+
+        CHECK(pTable->GetCount() == 0);
+        CHECK(DenyCount(pGame, summonedId) == 0);
+        CHECK(DenyCount(pGame, masterId) == 0);
+    }
+
+    SECTION("a missing summoned object acquires and releases no deny")
+    {
+        message.m_summonedId = CGameObjectArray::INVALID_INDEX;
+
+        message.Run();
+
+        CHECK(pTable->GetCount() == 0);
+        CHECK(DenyCount(pGame, summonedId) == 0);
+        CHECK(DenyCount(pGame, masterId) == 0);
+    }
+}
