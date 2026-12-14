@@ -8,5 +8,6 @@
   "world",
   "load",
   "save",
-  "spellbook"
+  "spellbook",
+  "options"
 ]

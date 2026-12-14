@@ -113,9 +113,9 @@ acceptable if the author prefers the unit-test route.
 | `store_container` | new | 2 | 0x679170, 0x679810 |
 | `store_identify` | new | 2 | 0x67B640, 0x6822F0 |
 | `store_temple` | new (or a temple stop added to `store`) | 1 | 0x67B8A0 |
-| `options` | existing `scenarios/options.txt` **without** `.expect.json` — not evidence until one is added | 3 | 0x653E20, 0x654780, 0x654E30 |
-| `start_screen` | existing `scenarios/start_screen.txt` **without** `.expect.json` | 2 | 0x66F510, 0x66FA90 |
-| `party_selection` | existing `scenarios/party_selection.txt` **without** `.expect.json` | 1 | 0x661CC0 |
+| `options` | existing `scenarios/options.txt`, checkpointed and recorded 2026-12-14 (#219 W2) | 3 | 0x653E20, 0x654780, 0x654E30 |
+| `start_screen` | existing `scenarios/start_screen.txt`, recorded 2026-12-14 (#219 W2) — the boot menu is the **connection** screen, so neither row flips | 2 held | 0x66F510, 0x66FA90 |
+| `party_selection` | existing `scenarios/party_selection.txt`, checkpointed and recorded 2026-12-14 (#219 W2) | 1 | 0x661CC0 |
 | `level_up` | existing (recorded) — stops at the record screen; 0x5E56F0 is measured by `console_cheats` | 1 | 0x5E6A30 |
 | `chargen` | `chr_druid_cast` (pending, recorded) + a new `chargen_cancel` | 3 | 0x613B20, 0x615F50, 0x6175A0 |
 | `world_map_travel` | new (or a `world_map` extension; today `world_map` is view-only) | 1 | 0x69ACF0 |
@@ -166,6 +166,43 @@ Linux gate box at d588b7c8 (headless `build/linux-gcc/iwd2r`, seed 1):
 spellbook shots pixel-identical), and `spellbook` is enabled in `oracle/replay/screens.json`.
 0x66BB00 stays `read-only`: the capture has no popup-cancel click, so its switch is the
 cluster's one open row.
+
+**2026-12-14 (#219 S4 W2) status — four rows flipped, two corrected and held.**
+Three scripts that existed without checkpoints (or without an `.expect.json`)
+were given one and recorded on the rig from the W2 branch (Windows Sandbox, MSVC
+x86 `injector`/`recorder`, seed 1); every capture was then compared on the
+Linux gate box against `build/linux-gcc/iwd2r` at this branch:
+
+- `options` — `scenarios/options.txt` gained five checkpoints. 5 of 5
+  checkpoints and 7 of 7 periodic dumps match (`replay-runs/s6w2/s6w2-options`,
+  injector exit 0, `frame=231`), all five shots pixel-identical, and `options`
+  is now in `oracle/replay/screens.json` so every dump field at those
+  checkpoints compares. 0x653E20, 0x654780 and 0x654E30 flip to `kind: replay`.
+  One correction: the run's Graphics step now clicks **Done** (671,350), not
+  Cancel — Cancel is `OnCancelButtonClick` (0x654960), and only Done reaches
+  `OnDoneButtonClick`'s case-6 arm.
+- `party_selection` — five checkpoints around the Modify round trip. 5 of 5
+  checkpoints and 19 of 19 dumps match, six shots pixel-identical. 0x661CC0
+  flips. Correction: the Select Party list is **popup 10 over the Party
+  Formation main panel**, so the run drives `EnableMainPanel(FALSE)` at
+  activation, `TRUE` on Modify's DismissPopup, `FALSE`/`TRUE` on the leave-game
+  confirmation and its Cancel — not a "Modify popup".
+- `start_screen` — recorded (1 of 1 checkpoint, 2 of 2 dumps, shot
+  pixel-identical) but the checkpoint reads **`screen: "connection"`**, on the
+  original's side too: the boot menu is `CScreenConnection`, not `CScreenStart`.
+  Enabling `start` would list a screen no capture on either engine reaches.
+  Four probed routes to a `CScreenStart` activation (boot Load Game cancelled
+  by ESCAPE and by its Cancel button, in-game Quit Game confirmed, the
+  party screen's leave-game Exit) all end back on `connection`, so 0x66F510 and
+  0x66FA90 stay `read-only` with that finding written into their notes.
+- `save_load_screens` — six saves instead of one, so `CScreenSave::StartSave`
+  enters the save screen at `m_nTopGameSlot = 1` and the load screen at 1 as
+  well. 6 of 6 checkpoints and 217 of 217 dumps match
+  (`replay-runs/s6w2/s6w2-save_load_screens`, injector exit 0, `frame=6524`),
+  the `slots` list identical; the four render rows' scrolled-arm note is in
+  their evidence. The only differing pixels are the save file's wall-clock
+  stamp line (x292..312, the machine clock at save time) and the world's
+  message band, as on the one-save capture.
 
 ## Rows — `CScreen*` (176)
 
@@ -337,10 +374,10 @@ cluster's one open row.
 
 | Address | Function | Verdict | Reason |
 |---|---|---|---|
-| 0x653E20 | CScreenOptions::EngineActivated | REPLAY | scenarios/options.txt (no .expect.json yet — cite as pending) enters the options screen, firing EngineActivated; shot 02_options pins the rebuilt panel and the REALMS/STONESML font preload; its TogglePauseGame gate is dead headless. |
+| 0x653E20 | CScreenOptions::EngineActivated | REPLAY (landed #219 W2) | options.txt, checkpointed and recorded 2026-12-14: the boot menu's Options click switches the engine and the `options` checkpoint reads `screen: "options"`; 5 of 5 checkpoints and 7 of 7 dumps match, `options` enabled in screens.json. `m_bFromMainMenu` is true, so the body runs the REALMS/STONESML preloads, SummonPopup(13) and the `v2.01 (101615)` version label, and all five shots are pixel-identical; its TogglePauseGame gate is dead without a session. |
 | 0x6543A0 | CScreenOptions::OnKeyDown | ORACLE | Extend tests/test_ui_misc.cpp's "keys:" case with an m_pEngineOptions section pressing an unbound key — the same regression pin journal/store/maps already have — plus a bound key reaching OnLeftPanelButtonClick. |
-| 0x654780 | CScreenOptions::OnDoneButtonClick | REPLAY | options.txt clicks the graphics panel's Cancel (548,350) and Return (612,350), driving the case 3/4/0x32 error and case 13 DismissPopup+ApplyVolumeSliders+SelectEngine arms; cite as pending (no .expect.json). |
-| 0x654E30 | CScreenOptions::EnableMainPanel | REPLAY | options.txt's Graphics click (612,81) summons the popup → EnableMainPanel(FALSE), Cancel dismisses → EnableMainPanel(TRUE); cite as pending (no .expect.json). |
+| 0x654780 | CScreenOptions::OnDoneButtonClick | REPLAY (landed #219 W2) | options.txt's Graphics **Done** (671,350) drives case 6 (CheckGraphicModeOptions, PopOptions, DismissPopup, SaveOptions) and Return (612,350) drives case 13 (DismissPopup, ApplyVolumeSliders, SelectEngine(connection), landing as `screen: "connection"`); 5 of 5 checkpoints match. Cancel is a different vtable entry (OnCancelButtonClick 0x654960), so the old row's "clicks Cancel" would not have reached this body; cases 3/4/50 and 7-12 stay undriven. |
+| 0x654E30 | CScreenOptions::EnableMainPanel | REPLAY (landed #219 W2) | EngineActivated's SummonPopup(13) on an empty stack runs EnableMainPanel(FALSE), the Graphics popup (612,81) a second FALSE, and Done/Return's DismissPopup the TRUE pair; 5 of 5 checkpoints and all five shots (pixel-identical) pin the enabled layout. |
 | 0x6551F0 | CScreenOptions::ResetErrorPanel | ORACLE | Extend tests/test_options_screen.cpp: set the popup type/strref fields (cases 3/4/5/0x32 → m_nNumErrorButtons 1/2/3) and compare button captions plus the CSound SetChannel/SetFireForget/Play flags through a recording hook. |
 | 0x655910 | CScreenOptions::LoadGame | REPLAY | save_load_screens (recorded, expect.json) drives "loads that save through Options", so the OnErrorButtonClick case 5 → DestroyGame → CScreenLoad::StartLoad handoff lands as dump screen "load"; its multiplayer ObjectControlRequest loop is dead headless per the exemption. |
 | 0x656090 | CScreenOptions::UpdateSoundPanel | ORACLE | Extend tests/test_options_screen.cpp: pure clamp/percent math mapping the volume fields at game+0x4402/0x440a/0x440e to slider thumb +0x82 — a fixture sets the fields, calls, and compares. |
@@ -416,14 +453,14 @@ cluster's one open row.
 
 | Address | Function | Verdict | Reason |
 |---|---|---|---|
-| 0x66F510 | CScreenStart::UpdateMainPanel | REPLAY | start_screen.txt (no .expect.json — cite as pending) pins the mode-0 menu captions (FetchString 0x3c35–0x3c39 into controls 0–3); the mode 1/2 arms need the Begin-Game clicks party_selection.txt makes, once its expect.json exists. |
-| 0x66FA90 | CScreenStart::EnableMainPanel | REPLAY | Every scenario's `quit` raises the start screen's quit-confirmation popup, so SummonPopup/DismissPopup → EnableMainPanel(FALSE/TRUE) run on each recorded run; start_screen.txt is the natural host once its expect.json is added. |
+| 0x66F510 | CScreenStart::UpdateMainPanel | read-only (corrected #219 W2) | **The premise was wrong**: start_screen.txt's recorded checkpoint reads `screen: "connection"` on both engines — the boot menu is CScreenConnection (GUICONN), not this engine. Four probed routes to a CScreenStart activation (boot Load Game cancelled by ESCAPE and by its Cancel button, in-game Quit Game confirmed, party_selection's leave-game Exit) all land back on connection, so its mode-0 caption writes are unmeasured; the scenario now gates the boot menu (checkpoint + pixel) as a regression pin. |
+| 0x66FA90 | CScreenStart::EnableMainPanel | read-only (corrected #219 W2) | **The premise was wrong twice**: `quit` sends WM_CLOSE and the engine's Win32 confirmation answers it without a CScreenStart popup, and the boot menu is CScreenConnection. No capture reaches this screen (same four probed routes as 0x66F510), so the SummonPopup/DismissPopup pair has no recorded host. |
 
 ### CScreenSinglePlayer (1)
 
 | Address | Function | Verdict | Reason |
 |---|---|---|---|
-| 0x661CC0 | CScreenSinglePlayer::EnableMainPanel | REPLAY | party_selection.txt (no .expect.json) drives the Select Party screen; propose adding a Modify-popup open/close step so SummonPopup/DismissPopup fire EnableMainPanel(FALSE/TRUE); the WSO null-guard delta is the comparison target. |
+| 0x661CC0 | CScreenSinglePlayer::EnableMainPanel | REPLAY (landed #219 W2) | party_selection.txt, checkpointed and recorded 2026-12-14: the Select Party list is popup 10 over the Party Formation main panel, so activation runs EnableMainPanel(FALSE), Modify's DismissPopup TRUE, the leave-game confirmation FALSE and its Cancel TRUE; 5 of 5 checkpoints and 19 of 19 dumps match, six shots pixel-identical. The WSO null-guard delta is not observable at 800x600 (no border panels), so the row rests on the calls being reached and the layout rendering identically. |
 
 ## Rows — `CUIControl*` (81)
 
@@ -487,7 +524,7 @@ cluster's one open row.
 | 0x6580B0 | CUIControlSliderOptionsSlider::OnThumbFinalChange | ORACLE | Extend tests/test_options_screen.cpp; the difficulty arm is pinned by its existing test — add the font-size arms (slider ids 3/0x16 → +0xa8/+0xa9 from thumb/max, hooking CVidFont Unload/Register and InvalidateRect). |
 | 0x658760 | CUIControlButtonOptionsSummonPopup_Construct | ORACLE | Extend tests/test_options_screen.cpp: the (panelType,id)→strref switch is an id map, and the in-process options engine runs the ctor when its panels construct, so fetched labels are directly comparable; the GLM lane measured plain button constructors, not this map. |
 | 0x6595A0 | CUIControlButtonOptionsHotArea::OnHotAreaClick | ORACLE | Pure panel-id×control-id→strref constant map over CScreenOptions::UpdateHelp 0x657360 (recorded); a zeroed panel block fixture extends ui_misc.cpp. Adding options.txt's expect.json is optional — the strref never lands in the dump anyway. |
-| 0x65E9B0 | CUIControlButtonSaveScreenShot::Render | REPLAY | Reached every frame of the save screen and at the save_as popup (the m_nCurrentGameSlot arm) in save_load_screens, and the two layout fixes on this branch (CUIControlButtonMapAreaMap packing, compat CObject vtable prefix slots) unblock its button-field reads; the slot-index fix (m_nTopGameSlot + m_nID - 1) is pixel-only and needs the scroll extension below to exercise the non-zero m_nTopGameSlot branch. |
+| 0x65E9B0 | CUIControlButtonSaveScreenShot::Render | REPLAY | Reached every frame of the save screen and at the save_as popup (the m_nCurrentGameSlot arm) in save_load_screens, and the two layout fixes on this branch (CUIControlButtonMapAreaMap packing, compat CObject vtable prefix slots) unblock its button-field reads; the slot-index fix (m_nTopGameSlot + m_nID - 1) now has its non-zero arm: six saves put the save screen at m_nTopGameSlot 1 (checkpoint save_scrolled, frame 5469, 0 failures; 06_save_scrolled's four scrolled rows differ from the original only in the wall-clock stamp line, thumbnails pixel-identical). |
 | 0x66D7E0 | CUIControlButtonSpellbookSpell::OnLButtonClick | SKIP | Pinned by tests/test_spellbook_screen.cpp: both arms are driven and asserted (known-spell click → memorize + flash; fully-memorized slot click → popup 5 with field_582==0); WSO's dump-66D7E0 decided the session-gate delta. |
 | 0x66DC30 | CUIControlButtonSpellbookSpell::Render | REPLAY | record_tour: the spellbook_memorised/spellbook_info shots pin the FX-pipeline-rendered spell icon (WSO's readout-66DC30 FX-vs-CVidCell delta is decided); the field_676 darkening poly is unreachable in practice per the Notes, so the icon path is the whole comparison. |
 | 0x66EF00 | CUIControlButtonSpellbookClassSelection::OnLButtonClick | REPLAY | record_tour: the class-tab clicks (324,31)/(432,31) drive the tab-shift switch (cases 0-3/4/5 with the class-index>=4 +4 shift), and the spellbook_tabs checkpoint plus shots pin the resulting selection and rebuilt class list. |
