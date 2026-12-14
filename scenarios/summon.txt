@@ -17,17 +17,17 @@
 # area placement, AddSummonVisualHit on the spawned sprite's timed list,
 # and PlayGroupVFX (m_dwFlags 1 -> vfx 0x120) at the end.
 #
-# Everything up to the spell is first_fight.txt's steps verbatim: character
-# generation (Probe the Chaotic Good elf sorcerer), Party Formation, the
-# chapter screen, the opening dialog, Hedron's second dialog, the walk west
-# along the dock with Reig's dialog, and the goblin fight's melee. The
-# spell is then cast while the melee's Attacked auto-pause holds the game,
-# at a point beside the party rather than at the goblin: Summon Monster I
-# is a ground-target spell.
+# Everything up to the spell is first_fight.txt's steps verbatim through
+# the opening dialog: character generation (Probe the Chaotic Good elf
+# sorcerer), Party Formation, the chapter screen, the world and Hedron's
+# first dialog. The spell is then cast on the Wicked Wench's deck, where
+# no hostile is in sight, so the summoned creature is exercised without
+# the fight's attack rolls (a fight makes the ally's target choice and its
+# to-hit/damage draws part of the comparison).
 #
 # Coordinates for Resolution=800, seed 1.
 #
-# timeout: 720
+# timeout: 420
 wait 60
 checkpoint menu
 # New Game (645,262), then Done (537,562) with New Party selected, then the
@@ -206,164 +206,20 @@ wait 60
 click 250 399
 wait 120
 checkpoint opening_done
-# Centre the view on Probe (2414,897), as walk_and_talk.txt does: the view
-# the opening cut-scene leaves depends on real time (with real input,
-# play.py --vm, it ends about 12 pixels east of a replay's), and the next
-# two clicks need it exact. Centred, Probe is at screen 400,216 (view
-# 2014,681).
+# The spell, right here on the deck: centre the view on Probe (2414,897)
+# as walk_and_talk.txt does, so the action bar and the target point are the
+# known ones (centred, Probe is at screen 400,216, view 2014,681).
 origin ui
 click 528 460
 click 528 460
 wait 10
-# Click-to-move on the deck: Probe walks to 2328,905 and stops.
-origin screen
-click 314 224
-wait 90
-checkpoint moved
-# Hedron's circle (he stands at 2503,900): the party walks up and his dialog
-# opens at entry 34 with 5 responses; "Nothing today, thanks. Farewell." (5)
-# goes to entry 37, whose "Very well. Farewell." (1) ends it.
-move 497 217
-wait 5
-click 497 217
-wait 90
-checkpoint dialog
-origin ui
-click 260 424
-wait 60
-click 220 399
-wait 60
-checkpoint dialog_end
-# Leg 1: centre on Probe (2448,906), walk to 2104,1002 below the gangplank.
-click 528 460
-click 528 460
-wait 10
-origin screen
-click 56 312
-wait 150
-# Leg 2: centre, walk to 1784,960 (the click target; the party stops at 1784,966) along the dock.
-origin ui
-click 528 460
-click 528 460
-wait 10
-origin screen
-click 80 174
-wait 150
-# Leg 3: centre, walk towards 1528,924 (the click target; Reig stops the party at about 1667,949); Reig stops the party with his dialog.
-origin ui
-click 528 460
-click 528 460
-wait 10
-origin screen
-click 144 180
-wait 150
-checkpoint reig_dialog
-# Reig: "Calm down - what's wrong with your arm?" (2), "We've come from
-# Luskan to aid Targos" (1), Continue three times (Reig, Jon, Reig, who
-# gives a short sword), "Thanks for the blade - but we could also use some
-# armor" (1, his leather jerkin), "I mean no disrespect to your fellow
-# soldier" (1, Brohn's equipment), "Very well. Do you know how these
-# goblins got into town?" (1), Continue, "What's wrong with your arm?" (1),
-# "Your arm looks in pretty bad shape" (1), "I'll go see if I can find
-# Magdar, then. Farewell." (1, below the journal note and Probe's line),
-# "I'll be careful. Farewell." (1) ends it. The second line of a response
-# that wraps is part of it.
-origin ui
-click 290 386
-wait 60
-click 340 399
-wait 60
-click 398 583
-wait 60
-click 398 583
-wait 60
-click 398 583
-wait 60
-click 340 424
-wait 60
-click 300 399
-wait 60
-click 230 386
-wait 60
-click 398 583
-wait 60
-click 250 386
-wait 60
-click 250 386
-wait 60
-click 300 450
-wait 60
-checkpoint reig_farewell
-click 230 386
-wait 90
-checkpoint reig_done
-# Leg 4: centre on Probe (1667,949), walk to 1352,846 past Reig and Jon.
-click 528 460
-click 528 460
-wait 10
-origin screen
-click 85 113
-wait 150
-# Leg 5: centre, walk to 1032,972 (the click target; the party stops at 1032,977) in front of the houses.
-origin ui
-click 528 460
-click 528 460
-wait 10
-origin screen
-click 80 342
-wait 150
-# Leg 6: centre on Probe (1032,977) and walk west to 760,1032 on the path
-# south of the houses (128,269 from the centred view).
-origin ui
-click 528 460
-click 528 460
-wait 10
-origin screen
-click 128 269
-wait 150
-checkpoint leg6
-# Leg 7: the game is paused already: the goblin came into view on leg 6
-# and the game auto-paused (Enemy Sighted: Auto Pause State 547 has 0x200,
-# and Auto Pause Center 1 centres the view on Probe), with Probe at
-# 745,1023. Centre and give the walk to the north-south path the goblin
-# stands on (160,82 from the centred view: 505,889).
-origin ui
-click 528 460
-click 528 460
-wait 10
-origin screen
-click 160 82
-wait 150
-checkpoint goblin_sighted
-shot goblin_sighted
-# Space ends the pause. Probe walks on and stops at 519,902; the goblin's
-# combat script (10GOBM0: See(NearestEnemyOf(Myself)), AttackOneRound)
-# brings it to 504,882 to fight him.
-key SPACE
-wait 80
-checkpoint engaged
-shot engaged
-# The melee: centre on Probe (the view at 119,686 puts the goblin at
-# 385,196, up and left of Probe at 400,216) and click the goblin where
-# Probe's sprite does not cover it (390,188), an attack order. The goblin's
-# first attack, hit or miss, auto-pauses the game (Attacked, 0x2).
-origin ui
-click 528 460
-click 528 460
-wait 10
-origin screen
-move 390 188
-wait 5
-click 390 188
-wait 100
-checkpoint melee
-shot melee
-# The spell, while paused: Cast Spell (the action bar's fifth button,
-# 179,463; the bar's buttons are at x 27 + 38 * n), Summon Monster I (the
-# first of the four known spells, 27,463: the spells keep the order they
-# were chosen in), then a point beside the party (412,230, about 15 world
-# units away); Space ends the pause and Probe casts.
-origin ui
+checkpoint centred
+# Cast Spell (the action bar's fifth button, 179,463), Summon Monster I
+# (the first of the four known spells, 27,463: the bar keeps the pick
+# order), then a point beside the party (412,230, about 15 world units
+# away). The deck has no hostile in sight, so the summoned ally stands
+# where it lands instead of walking into the goblins at the other end of
+# the area.
 click 179 463
 wait 20
 click 27 463
@@ -375,7 +231,6 @@ click 412 230
 wait 15
 checkpoint summon_armed
 shot summon_armed
-key SPACE
 wait 120
 checkpoint summon
 shot summon
