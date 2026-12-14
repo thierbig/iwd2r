@@ -88,7 +88,7 @@ sum of the fourteen batches is the 61 caseable rows.
 | `first_fight` (pixel rule-2 probe) | existing | 0x704D40 (reported render divergence, see findings) |
 | `action_bar` extension | existing + extension | 0x71FC00, 0x71F480 (landed, #218 R4 — see the status note under this table); 0x746480, 0x7473E0 are **not** driven by it: no usable item is reachable in the prologue (their rows below, corrected 2026-12-13) |
 | `save_load` crossload | existing pending scenario | 0x70B2F0, 0x70C600 (byte-compared saves; if record/compare only is acceptable these fall to NEEDS-STATE) |
-| `spell_showcase` | existing, recorded 2026-12-13 — **not usable as evidence yet**: our side diverges at frame 8760 (the rear follower's route; `docs/followups.md`), 76 of 81 checkpoints match | 0x733050, 0x734550, 0x728F80, 0x755A70, 0x75E330, 0x4C1C00, 0x51E8B0 |
+| `spell_showcase` | existing, recorded 2026-12-13 — **still not evidence, but for one field only**: the frame-8760 rear-follower divergence was a replay-harness bug and is fixed (2026-12-14); every compared game-state field of all 391 dumps and 81 checkpoints now matches, and only `globals.ai_rng_state` from frame 10320 on differs (our object array's create counter is one ahead, and the sprite AI-update gate is the id's parity; `docs/followups.md`) | 0x733050, 0x734550, 0x728F80, 0x755A70, 0x75E330, 0x4C1C00, 0x51E8B0 |
 | `summon` (new) | new | 0x55F710, 0x55FAD0, 0x55F930, 0x55FA10, 0x560140, 0x4B9EB0 |
 | `spell_effects` (new, save-based) | new | 0x4B6620, 0x55DEB0, 0x55F260, 0x4C0250 |
 | `cleave` (new) | new | 0x4B9AA0 |
@@ -464,14 +464,20 @@ One row is in the 242 by content but not by name, and three more are the maintai
 - **0x75F800 `SetAtOffset`** is the one row here where our tree deliberately deviates (the DEX arm calls
   `ProcessEffectList` and the whole effect-list path is TODO) — the case should treat that arm as a replay
   item, not an oracle one.
-- **`spell_showcase` was recorded on 2026-12-13 and is still not replay evidence, for a measured reason.** The
-  scenario now has an original-side recording (`replay-runs/spell_showcase1`, seed 1, last frame 11749) and a
-  repeat (`spell_showcase2`) that agrees with it on every compared field of the whole run, but our engine
-  diverges at frame 8760: the third party member's route differs between two waypoints, and the members
-  reconverge at frame 8820. 76 of the 81 checkpoints match; from `goblin_sighted` on, `ai_rng_state`,
-  `world.explored_count` and the fight outcome differ. No `.expect.json` is committed until that is fixed
-  (`docs/followups.md`, the rear follower's route), since `re_status.py` would otherwise count the scenario as
-  matched. `docs/wso/coverage.json` is stale for all
+- **`spell_showcase`'s frame-8760 divergence was ours, in the harness, and is fixed (2026-12-14).** The scenario
+  has an original-side recording (`replay-runs/spell_showcase1`, seed 1, last frame 11749) and a repeat
+  (`spell_showcase2`) that agree with it on every compared field of the whole run, plus a 2026-12-14
+  re-recording with the state probe and the rand trace (identical to both except the `world.container` field
+  the first two predate). The third party member's route differed because the replay mode waited for a queued
+  path search right after each object's update, so the search's snapshot was taken between two objects of the
+  AI update pass; the original's search thread is still waiting for the requester's share when the rest of the
+  pass runs. With the wait at the pass boundary (`ReplayFlushSearchWaits`) ours walks the original's route and
+  every compared game-state field of all 391 dumps and 81 checkpoints matches. What still differs is
+  `globals.ai_rng_state` from frame 10320 on (48 dumps): our object array's create counter is one ahead of the
+  original's from about frame 10289, and `CGameSprite::DoAIUpdate` gates an update on `(counter & m_AISpeed) ==
+  (m_AISpeed & m_id)`, so one sprite's rand draws land on other frames. No `.expect.json` is committed until
+  that counter matches, since `re_status.py` would otherwise count the scenario as matched; the six rows that
+  ride it stay `read-only` (numbers in `docs/followups.md`). `docs/wso/coverage.json` is stale for all
   twelve scenarios and only measures candidate chunks.
 - WSO "case dump-…" fixtures: `dump-4BFE20`, `dump-4C08E0`, `dump-75E150` are buildable as oracle cases;
   `dump-4BBCB0`/`dump-5601E0`/`dump-55E130` are not (engine projector + message handler, and the dump

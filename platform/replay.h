@@ -28,23 +28,30 @@
 //   - focus and activation never reach the engine (the recorder's focus
 //     guard), and message boxes take their first button unseen;
 //   - the stall count (ai_stalled_frames) is kept the same way;
-//   - a path search an object's update queues is done before the AI thread
-//     updates the next object (CGameArea::AIUpdate, ReplayWaitForSearch),
-//     so the search thread's snapshot of the search map and the frame its
-//     result is first seen do not depend on thread scheduling: the original
-//     shows that timing in every recording, and without the wait about one
-//     run of ours in five walked a different path in walk_and_talk. The
-//     wait is a deviation from the original, where the next object's update
-//     can run while the search does. In replay it rules out:
+//   - a path search an object's update queues is done at the end of the AI
+//     update pass (CGameArea::AIUpdate collects its objects,
+//     ReplayFlushSearchWaits waits for them), so the search thread's
+//     snapshot of the search map and the frame its result is first seen do
+//     not depend on thread scheduling: the original shows that timing in
+//     every recording, and without the wait about one run of ours in five
+//     walked a different path in walk_and_talk. In the original the search
+//     thread is still waiting for the requester's share when the rest of
+//     the pass runs, so it snapshots the map with every object of the pass
+//     moved - measured, not assumed: a three-member party whose rear member
+//     walks one square apart from the rower ahead of it gets its path from
+//     that later snapshot only (spell_showcase's frame 8760, three
+//     recordings, docs/followups.md). Waiting per object, between two
+//     objects of the pass, produced a different path for that member. In
+//     replay the pass-boundary wait also rules out:
 //       - FindPath cut short at minNodes because another request was queued
 //         meanwhile (CPathSearch::FindPath's two node-limit tests go past
 //         minNodes only while m_searchRequestListEmpty is set, and queueing
-//         a request clears it): the next object queues nothing until the
-//         search is done;
-//       - a share the search thread asks for coming back DENIED because the
-//         next object's update holds its deny; in the original 256 DENIED
-//         tries drop that party member (or target) from the search's goals
-//         and snapshot;
+//         a request clears it): no object queues anything until the pass's
+//         searches are done;
+//       - a share the search thread asks for coming back DENIED because an
+//         object's update holds its deny; in the original 256 DENIED tries
+//         drop that party member (or target) from the search's goals and
+//         snapshot;
 //     and it covers only the requests queued in the three per-object loops
 //     of CGameArea::AIUpdate. A request queued anywhere else (the message
 //     handler, the main thread) is not waited for. A wait that passes its
