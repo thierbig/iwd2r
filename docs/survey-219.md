@@ -106,7 +106,7 @@ acceptable if the author prefers the unit-test route.
 | `record_tour` | existing (recorded, `.expect.json`) | 14 | 0x617D80, 0x62DBF0, 0x62DDE0, 0x632C10, 0x632CE0, 0x634430, 0x636D40, 0x668D10, 0x6692A0, 0x66A750, 0x66BB00, 0x66BEE0, 0x66DC30, 0x66EF00 |
 | `inventory` | existing (green) | 16 | 0x626DD0, 0x6285B0, 0x628D20, 0x628E70, 0x62A4B0, 0x62C4E0, 0x62D890, 0x62E7D0, 0x62F360, 0x6305B0, 0x630930, 0x631790, 0x631A20, 0x633960, 0x633CA0, 0x6345A0 |
 | `action_bar` | existing (green) | 5 | 0x588240, 0x58A340, 0x58FF20, 0x594720, 0x77B530 |
-| `save_load_screens` | existing (green) | 10 | 0x63BE80, 0x63C940, 0x63D460, 0x63D720, 0x655910, 0x656FF0, 0x65BCF0, 0x65CAB0, 0x65DB30, 0x65E9B0 |
+| `save_load_screens` | existing (green) | 10 | 0x63BE80, 0x63C940, 0x63D460, 0x63D720, 0x655910, 0x656FF0, 0x65BCF0, 0x65CAB0, 0x65DB30, 0x65E9B0 — **landed 2026-12-14 (W1a)** |
 | `first_fight` | existing (green) | 2 | 0x614EF0, 0x620560 |
 | `store` | existing pending `scenarios/pending/store.txt` — needs the post-`Dock_Goblin_Quest` save | 12 | 0x6740F0, 0x678050, 0x67A070, 0x67A130, 0x67ABF0, 0x67B030, 0x67C710, 0x67DEA0, 0x681500, 0x681EE0, 0x6913C0, 0x691B50 |
 | `store_bag` | new (or a store extension) | 3 | 0x678900, 0x67A5B0, 0x685090 |
@@ -250,12 +250,12 @@ their blockers are in the row reasons.
 | 0x65B6A0 | CScreenSave::OnDoneButtonClick | SKIP | The same "Save As popup checks the name and saves under it trimmed" test pins the three fixes (TrimLeft/TrimRight 0x7FAF47/0x7FAEFB, the backslash in 0x8B2F80's FindOneOf set, m_strErrorButtonText[0]=11973 before SummonPopup(3)); the dump only sees its consequence, the saved slot carried by 0x65DB30. |
 | 0x65B920 | CScreenSave::OnCancelButtonClick | SKIP | Covered by tests/test_save_screens.cpp "the delete popup's Cancel keeps the save and its Delete removes it" ([save][data]), which exercises the panel-1 dismiss/refresh path and the panel-0 assert fix (line 1268); dismiss/refresh produce no dump fields of their own. |
 | 0x65BCF0 | CScreenSave::RefreshGameSlots | REPLAY | The dump's `slots` field is literally "as RefreshGameSlots (0x63C940, 0x65BCF0) read them"; save_load_screens' `save_screen` checkpoint pins the list including the trailing Empty slot, and the rule-2 note pins the `>= 4` max-slot rule at 0x65BF0F (the run made exactly Autosave - Prologue and 000000004-Probe Save). The two named [save][data] tests back the same loop. |
-| 0x65CAB0 | CScreenSave::DrawPortrait | REPLAY | The save screen draws portraits through it (CUIControlButtonSavePortrait::Render, 0x65EE16) and save_load_screens reaches it at the save_screen/save_as checkpoints; the portrait-3 fix (arm at 0x65ccb4 tests +0x1C0, base +0x1B8) is pixel-only, so the replay's screenshot comparison is the channel — and it needs the party-portrait extension below to actually bite on arms 3-5. |
+| 0x65CAB0 | CScreenSave::DrawPortrait | REPLAY | The save screen draws portraits through it (CUIControlButtonSavePortrait::Render, 0x65EE16) and save_load_screens reaches it at the save_screen/save_as checkpoints; the portrait-3 fix (arm at 0x65ccb4 tests +0x1C0, base +0x1B8) is pixel-only, so the replay's screenshot comparison is the channel. Flipped 2026-12-14 (W1a) on arm 0: the save folders carry PORTRT0 alone, so arms 1-5 take the NULL return and the portrait-3 fix waits for a save with a PORTRT3. |
 | 0x65CEA0 | CScreenSave::EnableMainPanel | SKIP | Same shape as 63DB40: the sole deviation is the four commented border-panel null guards, a no-op wherever the panels exist, and the GetPanel(0) assert (0x72a), SetEnabled toggles and PlayGUISound land in no dump field; WSO case dump-65CEA0 decides the guard question. |
 | 0x65CF70 | CScreenSave::SummonPopup | SKIP | Covered end-to-end by both popup tests ("the Save As popup checks the name and saves under it trimmed" and "the delete popup's Cancel keeps the save and its Delete removes it"); the popup stack (m_pPopupList at +0x44/+0x480) and panel-enabled state are in no dump field. |
 | 0x65D360 | CScreenSave::ResetSaveAsPanel | SKIP | The "Save As popup checks the name and saves under it trimmed" test pins the label fix (UpdateLabel(pPanel, 0x10000004, "%s, %s", ...) at 0x65D618..0x65D62C) and the inlined GetName; the slot fields it writes (+0x308/+0x30c) are re-read from the save file by RefreshGameSlots, which the dump carries — and the protagonist-share-under-m_iPicked quirk stays a NOTE. |
 | 0x65D970 | CScreenSave::OnErrorButtonClick | SKIP | Covered by "the delete popup's Cancel keeps the save and its Delete removes it", which pins the fixed break after the 15305 case (button 0 dismisses, deletes via CInfGame::DeleteSaveGame 0x5C0730, refreshes; button 1 dismisses); the post-delete slot list is carried by 0x65BCF0's dump fields, not this row's. |
-| 0x65DB30 | CScreenSave::SaveGame | REPLAY | Its numbering — %09d at 0x8B4820, the m_nMaxSlotNumber+1/4 rule, digit retention when followed by '-' — lands in the dump's `slots` at save_load_screens' `load_screen` (000000004-Probe Save appears right after being written), and the `saved` checkpoint pins the return to world; the two named [save][data] tests pin the same rules ours-only. |
+| 0x65DB30 | CScreenSave::SaveGame | REPLAY | Its numbering — %09d at 0x8B4820, the m_nMaxSlotNumber+1/4 rule, digit retention when followed by '-' — lands in the dump's `slots` at save_load_screens' `load_screen` and the `saved` checkpoint pins the return to world; the two named [save][data] tests pin the same rules ours-only. Flipped 2026-12-14 (W1a): the green scenario saves over the occupied autosave slot, so its own arm is digit retention (`000000000-Autosave - PrologueProbe One`), and the 4-with-no-numbered-save arm is the rule-2 probe's (000000004-Probe Save) — both arms are measured, on the two captures. |
 
 ### CScreenLoad (5)
 
@@ -306,7 +306,7 @@ their blockers are in the row reasons.
 | 0x656090 | CScreenOptions::UpdateSoundPanel | ORACLE | Extend tests/test_options_screen.cpp: pure clamp/percent math mapping the volume fields at game+0x4402/0x440a/0x440e to slider thumb +0x82 — a fixture sets the fields, calls, and compares. |
 | 0x6565B0 | CScreenOptions::UpdateGamePlayPanel | ORACLE | Extend tests/test_options_screen.cpp; its existing "difficulty slider and weather button" test pins the 0x442a→control-1 arm, extend to the 0x43f2 speed-slider and 3-state button arms. |
 | 0x656B00 | CScreenOptions::UpdateFeedbackPanel | ORACLE | Extend tests/test_options_screen.cpp: the 0x43fa/0x43fe clamps to controls 8/9 thumbs and the 0x4442 bit-mask SetSelected on controls 10/0xb are fixture-comparable settings→widget math. |
-| 0x656FF0 | CScreenOptions::OnErrorButtonClick | REPLAY | save_load_screens drives the in-game Save (case 3 → CScreenSave::StartSave) and Load (case 5 → LoadGame) arms through the options error popup; the dismiss/quit arms ride options.txt (pending expect.json). |
+| 0x656FF0 | CScreenOptions::OnErrorButtonClick | REPLAY | save_load_screens drives the in-game Load arm (Load Game 612,81 → popup state 5 → button 0 → LoadGame; the load screen follows, so the exit is a dump screen change), flipped 2026-12-14 (W1a). Correction: it does **not** drive case 3 — the in-game Save Game button (control 6) calls CScreenSave::StartSave(0) directly, so the state-3 save-and-quit store of field_50D8 is still decompile-only; the dismiss/quit arms ride options.txt (pending expect.json). |
 
 ### CScreenSpellbook (13)
 
@@ -486,6 +486,18 @@ their blockers are in the row reasons.
 
 ## Findings and notes
 
+- **The save/load cluster is flipped (2026-12-14, W1a).** All ten REPLAY rows of the
+  `save_load_screens` batch are `kind: replay` now: 0x63BE80, 0x63C940, 0x65BCF0,
+  0x65DB30 (dump-decidable, `slots` and the world dumps), 0x655910 and 0x656FF0 (the
+  Options load handoff), and 0x65CAB0, 0x63D720, 0x63D460, 0x65E9B0 (reached every
+  frame, pixel-equal on the arms both captures exercise). What the flip does **not**
+  cover, and the next recording should: the non-zero `m_nTopGameSlot` arm of the four
+  render rows and of 0x65E9B0's slot index (needs 5+ saves), the portrait arms 1-5 of
+  0x65CAB0/0x63D720 (a save folder carries `PORTRT0.BMP` alone, so no `PORTRT3` exists
+  to draw), and 0x656FF0's state-3 save-and-quit arm (the in-game Save button never
+  opens that popup). The green scenario saves over the autosave slot, so 0x65DB30's
+  new-slot numbering rests on the `m3-end-save_load-b-20261017-183641` probe; its
+  digit-retention arm is the green scenario's own.
 - **#248 is the prerequisite for the render rows.** The layout fixes (`a02e96e6`,
   `8b31a7ab`) pack `CUIControlButtonMapAreaMap` to the exe layout and restore CObject's
   three vtable prefix slots (`GetManager` at +0xCC). That unblocks 0x643CC0 (whose
