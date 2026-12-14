@@ -562,8 +562,9 @@ def load_header_fixtures(path):
 # tools/realinput.py expect SCENARIO DUMPS`), names what the run must have
 # reached at each checkpoint: the fields input decides (the screen, the
 # character generation choices, the area, the dialog, the doors, the
-# container whose panel is open and the party: how many members it has and
-# each one's hp and max_hp), not those
+# container whose panel is open and the party: how many members it has, each
+# one's hp and max_hp, and the game block's gold, levels, class levels and
+# inventory, plus the save slots), not those
 # that depend on real time (frames, positions, the rand states).
 #
 # A name matches a field path up to its first '[' (world.doors covers
@@ -586,7 +587,11 @@ EXPECT_FIELDS = ('screen', 'chargen.race', 'chargen.subrace',
                  'world.doors', 'world.container', 'world.party_count',
                  'world.party[].hp',
                  'world.party[].max_hp', 'world.party[].morale',
-                 'game.members[].xp')
+                 'game.members[].xp', 'game.party_gold', 'game.members[].gold',
+                 'game.members[].level', 'game.members[].class_levels',
+                 'game.members[].inventory[].resref',
+                 'game.members[].inventory[].uses',
+                 'game.members[].inventory[].flags', 'slots')
 # The fields pinned on every enemy row.
 ENEMY_FIELDS = ('hp', 'max_hp', 'timed_effects', 'equiped_effects')
 LIST_INDEX = re.compile(r'\[\d+\]')
