@@ -4,7 +4,9 @@
 # through Options, then loads that save through Options. Coordinates for
 # Resolution=800. Runs to the end headless since CInfGame::AddCharacterToParty
 # (0x5BD070) fills m_characters. Checkpoints (added 2026-10-23, task 5) at each
-# screen of the path, so it compares with the original.
+# screen of the path, so it compares with the original. Six saves (added
+# 2026-12-14, #219 W2) so the five-row list scrolls, the arm its render rows
+# never reached on a one-save list.
 # walk_and_talk.txt to the end of the opening dialog (its comments say
 # what each step does).
 wait 60
@@ -127,6 +129,65 @@ click 464 320
 wait 300
 checkpoint saved
 shot 03_saved
+# Five more saves into the empty slot, so the list outgrows the five visible
+# rows and CScreenSave::StartSave scrolls it (m_nTopGameSlot = slots - 5):
+# the empty slot is the last visible row (685,513) once the five rows are
+# full, and the Save As field starts empty for a slot with no file.
+click 690 568
+wait 60
+click 612 111
+wait 60
+click 685 204
+wait 60
+type Probe Two
+wait 15
+click 464 320
+wait 300
+click 690 568
+wait 60
+click 612 111
+wait 60
+click 685 307
+wait 60
+type Probe Three
+wait 15
+click 464 320
+wait 300
+click 690 568
+wait 60
+click 612 111
+wait 60
+click 685 410
+wait 60
+type Probe Four
+wait 15
+click 464 320
+wait 300
+click 690 568
+wait 60
+click 612 111
+wait 60
+click 685 513
+wait 60
+type Probe Five
+wait 15
+click 464 320
+wait 300
+# A sixth save: five saves fit the five rows, six do not, so both screens now
+# start scrolled (the save screen from slot 1, the load screen from slot 1).
+click 690 568
+wait 60
+click 612 111
+wait 60
+# The save screen pre-scrolled to slot 1: rows "Probe Two".."Empty".
+checkpoint save_scrolled
+shot 06_save_scrolled
+click 685 513
+wait 60
+type Probe Six
+wait 15
+click 464 320
+wait 300
 # Options, Load Game (612,81), the popup's Load (458,240).
 click 690 568
 wait 60
@@ -134,10 +195,10 @@ click 612 81
 wait 60
 click 458 240
 wait 90
-# The load screen: "Probe One", "Prologue, 7 hours" and the file time.
+# The load screen scrolled to slot 1: rows "Probe Two".."Probe Six".
 checkpoint load_screen
 shot 04_load
-# The slot's Load (685,101): the world again.
+# The first visible row's Load (685,101): the world again.
 click 685 101
 wait 400
 checkpoint loaded
