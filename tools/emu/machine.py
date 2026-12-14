@@ -436,6 +436,22 @@ class Machine:
             retval = dst
         elif action == 'free':
             retval = 0
+        elif action in ('interlocked_inc', 'interlocked_dec'):
+            # InterlockedIncrement/Decrement(LONG*): read-modify-write the
+            # target DWORD and hand back the NEW value.  The branchy caller
+            # (VC6 CString release path: `if (InterlockedDecrement(&nRefs)
+            # <= 0) FreeBuffer()`) reads EAX signed, so a plain ret stub
+            # corrupts COW sharing -- the share never counts and the release
+            # sees <= 0, frees a block a live CString still points into, and
+            # the LIFO pool hands that same block to the next alloc, which
+            # overwrites the live string's bytes.
+            ptr = stack_args[0]
+            val = (struct.unpack('<i', uc.mem_read(ptr, 4))[0]
+                   + (1 if action == 'interlocked_inc' else -1))
+            val &= 0xFFFFFFFF
+            uc.mem_write(ptr, struct.pack('<I', val))
+            self._rec_write(ptr, 4, val)
+            retval = val
         elif action == 'assign_ecx':
             # thiscall shared-pointer assign/copy-ctor primitive: store the
             # 4-byte word at stack_args[0] through ECX (`this`), return ECX
@@ -605,6 +621,33 @@ class Machine:
                         if action == 'strchr':
                             break
                     i += 1
+        elif action == 'strstr':
+            # CRT substring search over live emulated memory
+            # (strstr(haystack, needle)): the returned in-buffer pointer is
+            # consumed by the caller (CString::Find subtracts the base for
+            # its int index) and never compared across sides -- each side's
+            # CRT hands back a pointer into its own buffer -- so the scan
+            # must actually run over the emulated bytes, like
+            # strlen/strchr above (c4688a0: ours' CString::Find calls ucrt
+            # strstr through the IAT while the exe's MFC Find CRT runs
+            # in-image).
+            hay = stack_args[0]
+            ned = stack_args[1]
+            retval = 0
+            i = 0
+            while uc.mem_read(hay + i, 1)[0]:
+                j = 0
+                while True:
+                    nb = uc.mem_read(ned + j, 1)[0]
+                    if not nb:
+                        retval = (hay + i) & 0xFFFFFFFF
+                        break
+                    if uc.mem_read(hay + i + j, 1)[0] != nb:
+                        break
+                    j += 1
+                if retval:
+                    break
+                i += 1
         else:
             resp = spec.get('ret_by_ecx')
             if resp is not None:
