@@ -1,0 +1,131 @@
+# #218 R10 idle_walk: the two ambient-walk handlers, CGameSprite::RandomWalk
+# (0x747F80, actions 85/130) and CGameSprite::RandomWalkContinuous
+# (0x748CA0, action 200), run on imported party members whose CHR fixture
+# carries a shipped ambient movement script in its override slot.
+#
+# Two fixtures copied from the exported level-12 sorcerer RYSSC12C.CHR with
+# one change each (the same single-field fixture edit ranged_fight uses for
+# the dart):
+# - scenarios/chr/R10AIDLC.CHR, staged as 0IDLC.CHR: its embedded CRE's
+#   override script resref (m_baseStats.m_scriptOverRide) is 00ARNDWF, the
+#   shipped RandomWalkContinuous script (one response under the True()
+#   trigger: action 200 RandomWalkContinuous). The party[0] member walks the
+#   deck on its own: action 200 is the current action at idle_turn (frame
+#   2646), then its queued MoveToPoint is action 23 as it crosses the view,
+#   and 200 comes round again at idle_drift (frame 2989).
+# - scenarios/chr/R10AIDLW.CHR, staged as 0IDLW.CHR: the override script is
+#   00AMVW, the shipped ambient wander script (TimerActive(19): action 85
+#   RandomWalk, then StartRandomTimer(19, 10, 15)). The party[1] member waits
+#   out the timer (action 63) and runs RandomWalk at idle_walk (frame 2889):
+#   action 85 is the current action, with the Face/Wait/MoveToPoint it queues
+#   following. It has walked off its start by idle_drift.
+#
+# Both scripts are ordinary CHITIN resources (res type 0x3EF), so both
+# engines run the same code through the same fixture bytes.
+#
+# The import, the walk-less path to the world and the opening dialog are
+# ranged_fight.txt's steps. Coordinates for Resolution=800, seed 1.
+#
+# timeout: 600
+# fixtures: chr/R10AIDLC.CHR:0IDLC.CHR, chr/R10AIDLW.CHR:0IDLW.CHR
+
+wait 150
+checkpoint menu
+click 645 262
+wait 180
+click 537 562
+wait 150
+click 530 100
+wait 150
+checkpoint chargen
+# first import
+# Import is the second button of the bottom bar, centred (260,562); row 1 of
+# its list (391,126) is 0SORC12.CHR, and Done (536,562) imports it.
+click 260 562
+wait 30
+checkpoint import_popup
+click 391 126
+wait 20
+click 536 562
+wait 60
+checkpoint imported_chargen
+# The imported character finishes the way a fresh one does: Appearance
+# (400,338), Next to Sound, Next back, Name (400,373), Done (458,268), then
+# Finish (536,562). The import prefills the name, so no type step.
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+click 400 373
+wait 30
+click 458 268
+wait 30
+checkpoint named
+click 536 562
+wait 60
+checkpoint party_formation
+# second char
+click 530 163
+wait 150
+# Import is the second button of the bottom bar, centred (260,562); row 1 of
+# its list (391,126) is 0SORC12.CHR, and Done (536,562) imports it.
+click 260 562
+wait 30
+click 391 143
+wait 20
+click 536 562
+wait 60
+# The imported character finishes the way a fresh one does: Appearance
+# (400,338), Next to Sound, Next back, Name (400,373), Done (458,268), then
+# Finish (536,562). The import prefills the name, so no type step.
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+click 400 373
+wait 30
+click 458 268
+wait 30
+click 536 562
+wait 60
+checkpoint two_chars
+
+# Done (634,507) starts the game on the chapter screen; its Done (514,549)
+# loads the start area into the world screen.
+click 634 507
+wait 150
+checkpoint chapter
+click 514 549
+wait 150
+checkpoint world
+# The import proof: this checkpoint's game.members[].level reads 12.
+checkpoint imported
+wait 300
+checkpoint world_settled
+# The opening dialog (Hedron, entry 0), as in first_fight.
+checkpoint opening_dialog
+click 300 399
+wait 60
+click 340 437
+wait 60
+click 250 386
+wait 60
+click 280 437
+wait 60
+click 398 583
+wait 60
+click 250 399
+wait 120
+checkpoint opening_done
+wait 55
+checkpoint idle_turn
+# RandomWalk (0x747F80) on the second member: action 85 at frame 2889.
+wait 243
+checkpoint idle_walk
+wait 100
+checkpoint idle_drift
+quit
