@@ -6,7 +6,8 @@ Shape, verified instruction-by-instruction against both listings: gate on
 m_equipment.m_items[42] (exe [esi+0x4b80] / ours [esi+0x3ef8]) non-NULL ->
 return ds:0x8485CA 0xFFFE (ours ds:0xc4a2ac, dumped = fe ff) with ZERO stub
 calls; the g_pBaldurChitin 0x8CF6DC -> +0x1c54 game inline chain (ours
-0xEC715C -> +0x17EC, real accessor calls stubbed inline_ok) into
+map-resolved g_pBaldurChitin -> PDB-read CInfGame member, real accessor
+calls stubbed inline_ok) into
 CInfGame::GetCharacterPortraitNum(m_id); ax == 0xffff -> the scan, else the
 selected path: exe Demands items[m_selectedWeapon] UNCONDITIONALLY
 (0x75e19a, before any NULL test), GetAbility(m_selectedWeaponAbility),
@@ -74,8 +75,9 @@ above; see docs/evidence/75E150.md.
 """
 
 import struct
+from pathlib import Path
 
-CHITIN = {'orig': (0x8CF6DC, 0x1C54), 'ours': (0xEC715C, 0x17EC)}
+CHITIN = {'orig': (0x8CF6DC, 0x1C54)}
 
 CASE = {
     'name': 'CGameSprite::EquipRanged',
@@ -111,6 +113,7 @@ CASE = {
         'edm_orig': 0x75DFD0,
         'edm_ours': ('map', '?EquipMostDamagingMelee@CGameSprite@@QAEFXZ'),
         'gog_ours': ('map', '?GetObjectGame@CBaldurChitin@@QAEPAVCInfGame@@XZ'),
+        'gchitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
     },
     'returns': 'u16',
 }
@@ -152,8 +155,17 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(ab_melee, bytes([1, 0, 0, 0]))
 
     # chitin -> game chain (exe inlines the load, ours goes through the
-    # real accessors -- the inline_ok stub hands back the same fixture)
-    gchitin, game_off = CHITIN[side]
+    # real accessors -- the inline_ok stub hands back the same fixture).
+    # ours: g_pBaldurChitin from the build map, the CInfGame member offset
+    # from the live PDB -- both relink-sensitive, never literals.
+    if side == 'orig':
+        gchitin, game_off = CHITIN['orig']
+    else:
+        import layout
+        gchitin = addrs['gchitin_ours']
+        game_off = layout.our_offsets(
+            Path(pe.path).with_suffix('.pdb'),
+            'CBaldurChitin')['m_pObjectGame'][0]
     m.uc.mem_write(gchitin, struct.pack('<I', chitin))
     m.uc.mem_write(chitin + game_off, struct.pack('<I', game))
 
