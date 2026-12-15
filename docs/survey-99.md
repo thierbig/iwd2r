@@ -113,3 +113,18 @@ the same way); (2) rows below are worked top-down in list order; "—" marks row
 | 0x596600 | 98 | FUN_00596600 | COVERED | MSVC `std::deque<int>` internals (survey-163:653). |
 | 0x429100 | 97 | FUN_00429100 | COVERED | MFC logging ostream family on global 0xA18CE0 (cluster-unassigned-a:32). |
 | 0x4ED250 | 97 | FUN_004ed250 | COVERED | real body under a prose marker at src/CtrlAltDelete.cpp:480-490 (three AddItem potion/scroll calls); reformatting the marker recovers it (src/CtrlAltDelete.h:46 has the exact marker over a `;` decl). |
+| 0x4C4B90 | 96 | SpellStates_Set | COVERED | `std::bitset<256>::set(pos,val)` on CDerivedStats::m_spellStates (survey-163:107; src/CDerivedStats.h:507) — listing confirms `cmp edi, 0x100` bounds + shr/or/not bit ops on a 32-DWORD array; callers 0x4A55E0/0x4A5EF0/0x4A6230/0x4AF610/0x4B1430/0x4B2560 are effect region. |
+| 0x596810 | 96 | FUN_00596810 | COVERED | MSVC `std::deque<int>` internals (survey-163:653). |
+| 0x767260 | 95 | FUN_00767260 | COVERED | MFC CPlex RemoveAll, vptr 0x85C210, same shape as 0x78D7F0 (cluster-unassigned-b:34); sole caller 0x767240. |
+| 0x4EDA50 | 90 | FUN_004eda50 | COVERED | real body under a prose marker at src/CLUAConsole.cpp:24+ (~CLUAConsole with per-member dtor notes) — reformatting the marker recovers it. |
+| 0x586B70 | 90 | Icewind586B70::Icewind586B70 | COVERED | exact marker present (src/Icewind586B70.cpp:13); the body is initializer-only (`: mEntries(6) {}`) so re_status's stub rule hides it; the exe ctor's operator_new is the inlined `vector<int>(6)` allocation. |
+| 0x60BB80 | 90 | FUN_0060bb80 | COVERED | `std::vector`<16-B POD> clear — count shift, record copy, end=begin, zero +0x14/+0x18 (cluster-unassigned-b:27); callers 0x60BA30/0x620E10/0x70AE20. |
+| 0x583820 | 88 | FUN_00583820 | COVERED | MSVC STL _Tree/list/lock internals of the projectile/effect containers (survey-163:654). |
+| 0x7BB940 | 88 | FUN_007bb940 | COVERED | GLSetup thunk forwarding four args through IAT [0x8BBCDC] after GLSetupEnumDrivers/GLSetupProbeDriver (cluster-unassigned-b:56); the tree owns GLSetup natively (src/CUtil.cpp caller of 0x7C8830, row 43). |
+| 0x427AC0 | 86 | CBaldurEngine_SetPanelControlActiveAndInactiveRender | COVERED | marker misattribution: the body is ported at src/CBaldurEngine.cpp:565 EnablePortrait under a DUPLICATE `// 0x4277C0` (:563) while :448 already uses 0x4277C0 for the ctor; exe evidence matches — GetPanel 0x4D4000/GetControl 0x4D2CA0, UtilAssert "pControl != NULL" CBaldurChitin.cpp:3925 (0xf55), vtable+4/+0x60 = CUIControlBase::SetActive/:SetInactiveRender, `ret 0xc` (3 args); fix = retarget the duplicate marker to 0x427AC0. |
+| 0x44A4F0 | 86 | FUN_0044a4f0 | COVERED | _Tree node next-walker (84n:44; also survey-98:51). |
+| 0x44AE70 | 86 | FUN_0044ae70 | COVERED | _Tree _Rrotate on nil sentinel 0x8D13F4 (84n:49). |
+| 0x44B120 | 86 | FUN_0044b120 | COVERED | _Tree twin of 0x44B010 on nil sentinel 0x8D13F0 (84n:54). |
+| 0x4C5B90 | 86 | FUN_004c5b90 | COVERED | `std::set<std::string>` comparator family on CDerivedStats::m_resourceImmunities (survey-163:105; src/CDerivedStats.h:617). |
+| 0x4C5CB0 | 86 | FUN_004c5cb0 | COVERED | `std::set<std::string>` comparator family on m_resourceImmunities (survey-163:105). |
+| 0x7A6840 | 85 | FUN_007a6840 | COVERED | SEH-frame ENTRY half of the same function Ghidra splits in two — the body 0x7A6840-0x7A6960 is ported under the 0x7A6895 marker (src/CNetwork.cpp:1725 EnumSessionsCallback, evidence 7A6895.md, test-pinned append semantics); only the CString_Destruct compiler traffic of the session-name copy lives in this half. |
