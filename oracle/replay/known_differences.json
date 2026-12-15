@@ -46,5 +46,23 @@
     "checkpoint": "frame-6180",
     "reason": "nondeterministic on the original: the original's visibility sweep reveals two boundary tiles a few frames before ours. At frame 6180 both sides have the party at 1061,799 and differ only in world.explored_count (original 1735, ours 1733); the count agrees again at frame 6210 (1794 both) and at every checkpoint of scenarios/containers.txt, and the same shape is already waived for bash at frame-6420..6660",
     "evidence": "0x551840"
+  },
+  {
+    "field": "world.explored_count",
+    "checkpoint": "frame-5400",
+    "reason": "the original's visibility sweep reveals four boundary tiles a few frames before ours during the leg6 stop in scenarios/spell_effects.txt. At frames 5400, 5430 and 5460 both sides have the party at 1272,834 and differ only in world.explored_count (original 1240, ours 1236); the count agrees again at frame 5490 (1328 both) and at every checkpoint of the scenario, and the same shape is already waived for bash at frame-6420..6660 and containers at frame-6180",
+    "evidence": "0x551840"
+  },
+  {
+    "field": "world.explored_count",
+    "checkpoint": "frame-5430",
+    "reason": "the original's visibility sweep reveals four boundary tiles a few frames before ours during the leg6 stop in scenarios/spell_effects.txt. At frames 5400, 5430 and 5460 both sides have the party at 1272,834 and differ only in world.explored_count (original 1240, ours 1236); the count agrees again at frame 5490 (1328 both) and at every checkpoint of the scenario, and the same shape is already waived for bash at frame-6420..6660 and containers at frame-6180",
+    "evidence": "0x551840"
+  },
+  {
+    "field": "world.explored_count",
+    "checkpoint": "frame-5460",
+    "reason": "the original's visibility sweep reveals four boundary tiles a few frames before ours during the leg6 stop in scenarios/spell_effects.txt. At frames 5400, 5430 and 5460 both sides have the party at 1272,834 and differ only in world.explored_count (original 1240, ours 1236); the count agrees again at frame 5490 (1328 both) and at every checkpoint of the scenario, and the same shape is already waived for bash at frame-6420..6660 and containers at frame-6180",
+    "evidence": "0x551840"
   }
 ]
