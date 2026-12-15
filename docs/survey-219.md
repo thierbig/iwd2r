@@ -116,11 +116,11 @@ acceptable if the author prefers the unit-test route.
 | `options` | existing `scenarios/options.txt`, checkpointed and recorded 2026-12-14 (#219 W2) | 3 | 0x653E20, 0x654780, 0x654E30 |
 | `start_screen` | existing `scenarios/start_screen.txt`, recorded 2026-12-14 (#219 W2) — the boot menu is the **connection** screen, so neither row flips | 2 held | 0x66F510, 0x66FA90 |
 | `party_selection` | existing `scenarios/party_selection.txt`, checkpointed and recorded 2026-12-14 (#219 W2) | 1 | 0x661CC0 |
-| `level_up` | existing (recorded) — stops at the record screen; 0x5E56F0 is measured by `console_cheats` | 1 | 0x5E6A30 |
+| `level_up` | existing (recorded) — stops at the record screen; 0x5E56F0 and 0x5E6A30 are measured by `console_cheats` | 1 | 0x5E6A30 — **landed 2026-12-15 (W9)** |
 | `chargen` | `chr_druid_cast` (pending, recorded) + a new `chargen_cancel` | 3 | 0x613B20, 0x615F50, 0x6175A0 |
 | `world_map_travel` | new (or a `world_map` extension; today `world_map` is view-only) | 1 | 0x69ACF0 |
 | `container_loot` | new (green, recorded 2026-12-15) | 2 | 0x6957E0, 0x696140 — **landed 2026-12-15** |
-| `console_cheats` | promoted to `scenarios/` in S4 W3 (34 checkpoints, 125 frames, MATCH) | 2 | 0x5E56F0, 0x77BF30 |
+| `console_cheats` | promoted to `scenarios/` in S4 W3; extended in W9 with the invalid-equipment leg (41 checkpoints, 170 frames, MATCH) | 2 | 0x5E56F0, 0x77BF30 |
 
 The eighteen replay batches sum to the 82 REPLAY rows. The 22 NEEDS-STATE
 rows have no scenario today (connection/DirectPlay, popup-only store rows, chargen summary
@@ -235,8 +235,8 @@ Linux gate box against `build/linux-gcc/iwd2r` at this branch:
 | 0x5E3B80 | CScreenCharacter::OnCancelButtonClick | ORACLE | The 22 arms restore from the kept copies (m_pTempBaseStats, m_pTempDerivedStats, m_pBeforeLevelUpDerivedStats): specialization, six abilities, the spell lists and the spells/domain copies, hated races, portraits/sounds/script, 54's AI type plus BStats/CDerivedStats, skills and feats by GetFeatId; hand-built screen and panels pin them and the fork's dumped body is decided here. ui_character.cpp. |
 | 0x5E4560 | CScreenCharacter::sub_5E4560 | ORACLE | sub_5EFFD0's success and failure branches DisplayText 16801 in RGB(200,255,200) or 16802 in red on the world screen (0x692290, marker -1); a recording engine-world DisplayText pins the error branch that tests/test_ui_misc.cpp already drives ours-side. ui_character.cpp. |
 | 0x5E5330 | CScreenCharacter::OnLevelUpButtonClick | ORACLE | When CanLevelUp: CMessageStopActions, ProcessEffectList, the kept AI type/spec (field_77C and m_nSpecialization)/base stats/derived twice plus the HP CON, then SummonNextPopup(2); tests/test_character_screen.cpp pins the three kept pointers and popup 54, the fixture pins the kept contents. ui_character.cpp. |
-| 0x5E56F0 | CScreenCharacter::LevelUp | REPLAY | scenarios/console_cheats.txt (S4 W3) finishes a level-up on a level-1 sorcerer: SETCURRENTXP(2000), the record screen's Level Up button, the class and skills popups, Done. leveled pins level 1 -> 2 and class_levels[9] 1 -> 2, world_end pins xp 2000 and world.party[0].hp/max_hp 4 -> 8. The class arms (spell tables, quick lists, animation slots, druid/barbarian/paladin arms) run their no-op paths on this character. |
-| 0x5E6A30 | CScreenCharacter::CheckDropSlot | REPLAY | Swaps an unusable item into the personal inventory and, when that is full, onto the ground with CMessageContainerAddItem (game 0x5B7850/0x5B81C0/0x5B9C60 behind GetDeny); extend level_up with an equipment change and the dropped slot's resref/uses/flags land in game.members[].inventory. |
+| 0x5E56F0 | CScreenCharacter::LevelUp | REPLAY | scenarios/console_cheats.txt (S4 W3, extended W9) finishes a level-up on a level-1 sorcerer: SETCURRENTXP(2000), the record screen's Level Up button, the class and skills popups, Done. leveled pins level 1 -> 2 and class_levels[9] 1 -> 2, world_end pins xp 2000 and world.party[0].hp/max_hp 4 -> 8; W9's belt/00SWDT97 equipment makes CheckDropEquipment drop the sword via CheckDropSlot(43) into inventory[19]. The class arms (spell tables, quick lists, animation slots, druid/barbarian/paladin arms) run their no-op paths on this character. |
+| 0x5E6A30 | CScreenCharacter::CheckDropSlot | REPLAY | **Flipped to `kind: replay` 2026-12-15 (W9):** `scenarios/console_cheats.txt` equips 00SWDT97 in slot 43 at STR 16 (chargen STR 14 + the 11BELTMK belt's +2), takes the belt off (STR 14 < the sword's ITEMABIL.2DA minSTR 16) and levels up; `record` pins inventory[43] 00SWDT97 uses [2,1,0] flags 8, `leveled` pins the drop into inventory[19] and level 2, `world_end` carries it back to the world. CheckDropSlot(43)'s quick-weapon clearing and SwapItemPersonal/SwapItemPersonalInventory swap run; the inventory had free slots so the ground-pile arm is not reached. Compare 41/41 checkpoints, 170/170 frame dumps. |
 | 0x5E71A0 | CScreenCharacter::ResetErrorPanel | ORACLE | The error text goes into control 3 of popups 9/10/50 (ours used control 0, the first button) and the button texts come from m_strErrorButtonText; a hand-built panel with recorded SetText/UpdateText pins it and the fork's dump-5E71A0 cosmetic cast is decided here. ui_character.cpp. |
 | 0x5E7790 | CScreenCharacter::RefreshScripts | ORACLE | Empties the list (RemoveAll 0x7FB47C) before appending the standard scripts in ascending strcmp order and then the custom ones; a hand-built CStringList from the game (pGame->GetScripts()) plus 2DA script descriptions pins the order and the no-duplicates fix. ui_character.cpp. |
 | 0x5E7C50 | CScreenCharacter::OnScriptItemSelect | ORACLE | Sets the selection colour at GetItemBossPosition(index * 2) because each script takes two lines, then shows the 2DA description in control 4 of panel 11; an object-array GetDeny entry plus a hand-built script list pin it. ui_character.cpp. |
@@ -544,7 +544,7 @@ Linux gate box against `build/linux-gcc/iwd2r` at this branch:
 | 0x77A800 | CUIControlButtonExpandDialogChatSmall::CUIControlButtonExpandDialogChatSmall | SKIP | Marker-correction row with no body change; the annotate.py listing pins vtable 0x85D36C and the one-line CUIControlButton(panel, controlInfo, LBUTTON, 0) delegation, which the tree at src/CUIControlFactory.cpp:4342 already matches. |
 | 0x77B530 | CUIControlButtonActionbar_Render | REPLAY | Flipped to `kind: replay` 2026-12-14 (#219 S4 W1d): a rule-2 crop of the twelve buttons at y 463 — the strip x 8..464 by y 444..482 is 0 of 17,328 pixels different in every one of the capture's nine bar shots (`bar_00` .. `bar_07`, `stealth`), 0 in each of the twelve cells, against a strip that differs 8,113-15,254 pixels between shots (146-846 colours), so the grey-out copy, `sub_5957C0`'s frame and `sub_5950F0`'s icon are compared. |
 | 0x77BD00 | CUIControlEditLua::CUIControlEditLua | SKIP | Pinned by tests/test_action_bar.cpp `[edit]` "the input history", which drives the console edit's ten entries — the hidden-member fix (history size 10 at 0x77BD56 loading String0-9 into the base's +0x874) is exactly what a one-entry history would fail. |
-| 0x77BF30 | CUIControlEditLua::OnEditReturn | REPLAY | scenarios/console_cheats.txt (S4 W3) opens the console (CTRL+TAB), submits CTRLALTDELETE:SETCURRENTXP(2000) and CTRLALTDELETE:ADDGOLD(500) with RETURN, and the xp/gold checkpoints pin the dispatcher's effects; the history arm's [Lua Edit] write-back is in the run's copy, and the colon takes the whisper arm's name-lookup miss. Compare: 34 of 34 checkpoints, 125 of 125 frames, MATCH. |
+| 0x77BF30 | CUIControlEditLua::OnEditReturn | REPLAY | scenarios/console_cheats.txt (S4 W3) opens the console (CTRL+TAB), submits CTRLALTDELETE:SETCURRENTXP(2000) and CTRLALTDELETE:ADDGOLD(500) with RETURN, and the xp/gold checkpoints pin the dispatcher's effects; the history arm's [Lua Edit] write-back is in the run's copy, and the colon takes the whisper arm's name-lookup miss. Compare: 41 of 41 checkpoints, 170 of 170 frames, MATCH (W9 extension). |
 | 0x77C670 | CUIControlEncumbrance::Render | NEEDS-STATE | Render output (BAM cells, NUMBER/NUMBER2/NUMBER3 digit runs) is not in the replay dump, and no recorded scenario opens a container or store — scenarios/pending/store.txt exists but its own header says it awaits the crossload save rebase, so the control never renders in a compared run. |
 | 0x77DCC0 | CUIControlButton77DCC0::CUIControlButton77DCC0 | SKIP | Comment-only row: base-ctor delegation plus the frame-width low-byte store into field_668, already pinned by the disassembly NOTE ("the original keeps only the frame width's low byte … as ours does"); nothing the exe does that ours doesn't. |
 
@@ -685,6 +685,23 @@ Linux gate box against `build/linux-gcc/iwd2r` at this branch:
   and showed no tooltip. After the fix `dialog`, `container_open` and
   `club_taken` are pixel-identical (0/480,000 px) and `gold_taken`/
   `club_returned` differ only in 2 world px at (647,107).
+- **W9 landed (2026-12-15).** `scenarios/console_cheats.txt` was extended
+  with the invalid-equipment leg for 0x5E6A30 (`docs/evidence/5E6A30.md`):
+  chargen STR 14 (two extra + clicks, 4 points left), 00SWDT97 (type 57,
+  minSTR 16 in ITEMABIL.2DA, CREATEITEM counts 2,1,0, flags 8) and
+  11BELTMK (equipped STR +2), the belt worn to reach 16 STR, the sword
+  equipped in slot 43, then the belt taken off so STR falls to 14 and the
+  level-up drops the sword into personal slot 19 (`record`/`leveled`/
+  `world_end` dumps pin resref, uses and flags). Re-recorded on the rig
+  (seed 1, injector exit 0, frame 5129) and compared on the gate box:
+  **41 of 41 checkpoints and 170 of 170 periodic frame dumps, 0
+  failures**. 0x5E6A30 flips to `kind: replay`; 0x5E56F0 and 0x77BF30
+  keep their rows with the updated capture counts. Finding: a multiclass
+  pick cannot make a worn item unusable (the class/kit usability test
+  accepts any item one of the character's classes allows) and
+  `40LYCANT`, the only alignment-changing item, has itemFlags 0x20 and
+  cannot be removed from the pack; the strength requirement is the
+  reachable invalid state.
 - **#248 is the prerequisite for the render rows.** The layout fixes (`a02e96e6`,
   `8b31a7ab`) pack `CUIControlButtonMapAreaMap` to the exe layout and restore CObject's
   three vtable prefix slots (`GetManager` at +0xCC). That unblocks 0x643CC0 (whose

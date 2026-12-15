@@ -1356,6 +1356,21 @@ class CheckpointExpectationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'checkpoint-w.json'):
             realinput.make_expectations(self.actions, original, 'test')
 
+    def test_expected_fields_pin_inventory_item_arrays(self):
+        slot = {'resref': '00SWDT97', 'uses': [2, 1, 0], 'flags': 8}
+        dump = {'screen': 'character', 'game': {
+            'party_gold': 508, 'members': [{
+                'gold': 0, 'xp': 2000, 'level': 2,
+                'class_levels': [0] * 11, 'inventory': [None, slot]}]}}
+        fields = realinput.expected_fields(dump)
+        self.assertEqual(fields['game.members[0].inventory[1].resref'],
+                         '00SWDT97')
+        self.assertEqual(fields['game.members[0].inventory[1].uses[0]'], 2)
+        self.assertEqual(fields['game.members[0].inventory[1].uses[1]'], 1)
+        self.assertEqual(fields['game.members[0].inventory[1].uses[2]'], 0)
+        self.assertEqual(fields['game.members[0].inventory[1].flags'], 8)
+        self.assertNotIn('game.members[0].inventory[1]', fields)
+
     def test_check_finds_a_lost_click(self):
         original = os.path.join(self.tmp, 'original')
         self.dump(original, 'gender')
