@@ -128,3 +128,28 @@ the same way); (2) rows below are worked top-down in list order; "—" marks row
 | 0x4C5B90 | 86 | FUN_004c5b90 | COVERED | `std::set<std::string>` comparator family on CDerivedStats::m_resourceImmunities (survey-163:105; src/CDerivedStats.h:617). |
 | 0x4C5CB0 | 86 | FUN_004c5cb0 | COVERED | `std::set<std::string>` comparator family on m_resourceImmunities (survey-163:105). |
 | 0x7A6840 | 85 | FUN_007a6840 | COVERED | SEH-frame ENTRY half of the same function Ghidra splits in two — the body 0x7A6840-0x7A6960 is ported under the 0x7A6895 marker (src/CNetwork.cpp:1725 EnumSessionsCallback, evidence 7A6895.md, test-pinned append semantics); only the CString_Destruct compiler traffic of the session-name copy lives in this half. |
+| 0x402A50 | 84 | FUN_00402a50 | COVERED | MSVC `eh vector destructor iterator` for CString[]: `test bl,2` flag check, element count at [ptr-4], dtor callback 0x7FCC1A, element size 4, operator_delete 0x7FC984 — compiler library glue; seven callers across ported regions (0x44DC10, 0x428AD0, 0x464200, 0x4658A0, 0x540330, 0x5A69B0, 0x60BA30). |
+| 0x7A58D0 | 83 | FUN_007a58d0 | DROP | TAPI modem-enum walker — walks a double-NUL-terminated block calling ported AddModemAddressToList 0x7A4660 once per address (7A4660.md:70); zero callers in the callgraph and the whole modem transport is DirectPlay multiplayer ADR 0002 deletes. |
+| 0x7BB9A0 | 83 | FUN_007bb9a0 | COVERED | GLSetup thunk forwarding 3 args through IAT [0x8BBCE0] (cluster-unassigned-b:57); tree models GLSetup as platform-unavailable (src/CChitin3d.cpp). |
+| 0x44ADF0 | 82 | FUN_0044adf0 | COVERED | _Tree rebalance glue (84n cluster, cluster-440000-44C3FF). |
+| 0x44B0A0 | 82 | FUN_0044b0a0 | COVERED | _Tree glue (84n, cluster-440000-44C3FF). |
+| 0x4C5B30 | 82 | FUN_004c5b30 | COVERED | `std::set<std::string>` _Tree op on m_resourceImmunities (survey-163:105). |
+| 0x4C5C50 | 82 | FUN_004c5c50 | COVERED | `std::set<std::string>` _Tree op on m_resourceImmunities (survey-163:105). |
+| 0x5F9810 | 82 | FUN_005f9810 | COVERED | MSVC STL vector<16-B POD> copy/append helper, first/last cursors at this+4/+8 (cluster-unassigned-b:24); callers 0x5D63B0/0x60A5C0/0x60B610/0x6F2D80/0x70AE20. |
+| 0x44AED0 | 81 | RedBlackTree_Rotate | COVERED | red-black rotate, 84n cluster verdict (cluster-440000-44C3FF) — analyst name for the _Tree _Rotate family, no game code. |
+| 0x44B180 | 81 | FUN_0044b180 | COVERED | _Tree glue (84n, cluster-440000-44C3FF). |
+| 0x4C5BF0 | 81 | FUN_004c5bf0 | COVERED | `std::set<std::string>` _Tree op on m_resourceImmunities (survey-163:105). |
+| 0x4C5D30 | 81 | FUN_004c5d30 | COVERED | `std::set<std::string>` _Tree op on m_resourceImmunities (survey-163:105). |
+| 0x453590 | 80 | FUN_00453590 | COVERED | scalar deleting-dtor of a CMessage-family class (survey-170:128 — `0x453570†` real 0x453590, neighbours CMessageSetAreaExplored): 30-B-flag → real dtor → operator_delete pattern, compiler-generated for a class the tree ports with empty-brace dtors (src/CMessage.cpp). |
+| 0x4C5E80 | 80 | StringContainer_Compare | COVERED | `std::set<std::string>` comparator (analyst name) for m_resourceImmunities — survey-163:105 names it exactly; src spells the member natively (src/CDerivedStats.h:617). |
+| 0x7817B0 | 80 | CAlias::~CAlias | COVERED | exact marker over the empty dtor at src/CAlias.cpp:13; exe body is the implicit member teardown; sole caller 0x781790 (CAliasList). |
+| 0x4436C0 | 79 | FUN_004436c0 | COVERED | D1 deleting-dtor calling CMoveList::ClearAll 0x4E71B0 + CObList_Destruct (84n, cluster-440000-44C3FF) — implicit teardown of a message class the tree spells with empty dtors + ported ClearAll (src/CMoveList.cpp). |
+| 0x443810 | 79 | FUN_00443810 | COVERED | same flavor calling CImmunitiesEffect::ClearAll 0x4E6E80 (ported at src/CImmunities.cpp:26) + CObList_Destruct — survey-170:129 books it (`0x443860†` real 0x443810, immunities family). |
+| 0x596870 | 78 | FUN_00596870 | COVERED | MSVC `std::deque<int>` internals (survey-163:653 lists it). |
+| 0x7BB8F0 | 78 | FUN_007bb8f0 | COVERED | GLSetup vendor thunk: guards 0x906914/0x9074B0, forwards 2 args through IAT [0x8BBCD8] (cluster-unassigned-b:55). |
+| 0x448580 | 77 | FUN_00448580 | COVERED | doubly-linked node unlink loop + operator_delete — _Tree/vector erase glue, sibling of 0x448630 (survey-98:77 "frees the old entries"); 84n-adjacent container mechanics. |
+| 0x582980 | 77 | FUN_00582980 | COVERED | UnknownLock_Enter/Leave wrapper — MSVC STL `_Tree` lock internals of the projectile/effect containers (survey-163:654 lists it). |
+| 0x425B80 | 76 | FUN_00425b80 | COVERED | scalar deleting-dtor of CSound delegating to the real dtor 0x7A8E20 (ported with a real body at src/CSound.cpp:71) + CString_Destruct — the survey-170 D0/D1 pattern for a ported class. |
+| 0x4278E0 | 76 | FUN_004278e0 | COVERED | CBaldurEngine-family scalar dtor calling CUIManager::~CUIManager + CWarp::~CWarp (engine member teardown) — survey-170:130 books it (`0x4278C0†` real 0x4278E0). |
+| 0x448630 | 76 | FUN_00448630 | COVERED | frees the old spell-list entries inside the out-of-line copy-assign (survey-98:77 walks this exact call); vector deallocate glue. |
+| 0x4821C0 | 76 | CCreatureFile::~CCreatureFile | COVERED | exact marker over the empty dtor at src/CCreatureFile.cpp:8; exe body = CDimm::ReleaseResObject + CRes::CancelRequest + CResRef ops — the CResHelper<CResCRE> base-dtor template (src/CRes.h:74-81), same as 0x7B2DB0. |
