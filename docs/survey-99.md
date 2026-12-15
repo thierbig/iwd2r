@@ -153,3 +153,18 @@ the same way); (2) rows below are worked top-down in list order; "—" marks row
 | 0x4278E0 | 76 | FUN_004278e0 | COVERED | CBaldurEngine-family scalar dtor calling CUIManager::~CUIManager + CWarp::~CWarp (engine member teardown) — survey-170:130 books it (`0x4278C0†` real 0x4278E0). |
 | 0x448630 | 76 | FUN_00448630 | COVERED | frees the old spell-list entries inside the out-of-line copy-assign (survey-98:77 walks this exact call); vector deallocate glue. |
 | 0x4821C0 | 76 | CCreatureFile::~CCreatureFile | COVERED | exact marker over the empty dtor at src/CCreatureFile.cpp:8; exe body = CDimm::ReleaseResObject + CRes::CancelRequest + CResRef ops — the CResHelper<CResCRE> base-dtor template (src/CRes.h:74-81), same as 0x7B2DB0. |
+| 0x5837D0 | 76 | FUN_005837d0 | COVERED | FUN_007f9ccb + UnknownLock Enter/Leave — MSVC deque<INT> internals (survey-163:654 lists it). |
+| 0x7B5370 | 76 | C2DArray_Destruct | COVERED | three evidence-file parity waivers name it exactly: "the shared destructor body the four local CResHelper<...> destructors fold to" / "Ghidra's label for the instantiated CResHelper destructor" (429A90.md:7, 42ABA0.md:6, 42ADF0.md:6) — the src/CRes.h:74-81 template body. |
+| 0x448680 | 72 | FUN_00448680 | COVERED | copies old elements during vector grow — spell-list copy-assign helper (survey-98:77 + cluster-unassigned-b:33). |
+| 0x4537F0 | 70 | FUN_004537f0 | COVERED | 84m verdict: STR_RES / CResHelper templates, no game logic (84 batch evidence); listing shape is CSound::CSound initializer traffic. |
+| 0x452F80 | 68 | FUN_00452f80 | COVERED | inlined at the call site: src/CGameAIBase.cpp:1672 comment "0x452F80: find the entry by area name (case-insensitive)"; body = strcmp walk over the area-entry list. |
+| 0x44B1E0 | 67 | FUN_0044b1e0 | COVERED | _Tree glue (84n, cluster-440000-44C3FF). |
+| 0x44B230 | 67 | UnknownContainer4_GetPrevious | COVERED | circular-list GetPrevious, 84n cluster verdict (cluster-440000-44C3FF) — analyst name for STL container internals, no game code. |
+| 0x44B280 | 67 | FUN_0044b280 | COVERED | _Tree glue (84n, cluster-440000-44C3FF). |
+| 0x4C4B20 | 67 | FUN_004c4b20 | COVERED | `std::set<int>` m_naturalImmunities _Tree op (survey-163:106 family). |
+| 0x5CAE90 | 64 | FUN_005cae90 | COVERED | MSVC STL range-copy helper (cluster-unassigned-b:22); callers 0x5A69B0 (CInfGame) and 0x60BA30 (CScreenCreateChar) are tree-ported. |
+| 0x40F120 | 63 | FUN_0040f120 | COVERED | scalar deleting-dtor of the CAIEventType-list node — survey-170:130 books it (`0x40F100†` real 0x40F120, vtable 0x85FAA8), test-delete-flag → real dtor → operator_delete. |
+| 0x727C90 | 63 | CopySpellListEntries | COVERED | MSVC out-of-lined push_back copy loop — cluster-unassigned-b:33 rules the Ghidra name an analyst mislabel; sole call site 0x725A60 inside ported CGameSpriteSpellList::Add 0x725950 (src/CGameSpriteSpells.cpp:22). |
+| 0x4464A0 | 61 | FUN_004464a0 | COVERED | _Tree glue (84n, cluster-440000-44C3FF). |
+| 0x452BD0 | 61 | CVariable::CVariable | COVERED | exact marker over the empty ctor at src/CVariableHash.cpp:48 (also cited as a comment at src/CtrlAltDelete.cpp:260); exe body is zero-init only — the tree spells the class natively. |
+| 0x449800 | 60 | FUN_00449800 | COVERED | _Tree glue (84n, cluster-440000-44C3FF). |
