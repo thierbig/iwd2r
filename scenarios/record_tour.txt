@@ -495,8 +495,10 @@ key S
 wait 60
 checkpoint spellbook_fighter
 shot spellbook_fighter
-# The portrait (125,244) switches to Wiz's book.
-click 125 244
+# Wiz's party portrait (control 1 of the action bar at 554,4 + panel origin
+# 0,433; centre 577,459) switches to Wiz's book. The big portrait at
+# (125,244) is decorative.
+click 577 459
 wait 30
 checkpoint spellbook_wizard
 shot spellbook_wizard
@@ -519,10 +521,13 @@ checkpoint spellbook_memorised
 shot spellbook_memorised
 click 307 94
 wait 20
-# Popup 5 (the unmemorize prompt) is up: ESCAPE's popup arm
-# (CScreenSpellbook::OnKeyDown -> OnCancelButtonClick 0x66BB00 -> DismissPopup)
-# cancels it, then the click is repeated and Yes (456,257) answers it.
+# Popup 5 ("Are you sure you want to remove this spell from your memorized
+# spells?", buttons Cancel 335,257 and Remove 456,257) is up: ESCAPE's popup
+# arm (CScreenSpellbook::OnKeyDown -> OnCancelButtonClick 0x66BB00 ->
+# DismissPopup) cancels it and leaves the slot filled; the click is then
+# repeated and Remove (456,257) answers it.
 checkpoint spellbook_popup
+shot spellbook_popup
 key ESCAPE
 wait 30
 checkpoint spellbook_popup_cancelled
