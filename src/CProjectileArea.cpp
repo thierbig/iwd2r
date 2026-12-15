@@ -344,7 +344,12 @@ std::list<LONG> CProjectileArea::GetTargets()
         }
 
         if (m_targetHits[nId] % m_nHitModulus == 0) {
-            targets.push_back(nId);
+            // NOTE: The original prepends each emitted id to its temporary
+            // circular list (`CircularLinkedList_NewNode` of the old head,
+            // 0x56FFC4-0x56FFDF), so the returned std::list is the reverse
+            // of the found order. CreateSecondary hands the first id the
+            // lower object id, whose parity decides its AI-update frames.
+            targets.push_front(nId);
         }
 
         m_targetHits[nId]++;

@@ -4381,7 +4381,10 @@ std::list<LONG> CProjectileArea8507C8::GetTargets()
         }
 
         if (m_targetHits[nId] % m_nHitModulus == 0) {
-            targets.push_back(nId);
+            // NOTE: As in the base CProjectileArea::GetTargets (0x56FED0),
+            // the original prepends each emitted id, reversing the found
+            // order.
+            targets.push_front(nId);
         }
 
         m_targetHits[nId]++;

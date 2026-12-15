@@ -614,15 +614,31 @@ BOOL CAIObjectType::OfType(const CAIObjectType& type, BOOL bCheckForNonSprites, 
         return Equal(type);
     }
 
+    // NOTE: The NOT_SPRITE comparisons below (0x40B173..0x40B1C8 and
+    // 0x40B1D7..0x40B21E) ignore m_nInstance: a container overwrites it with
+    // its own id (CGameContainer ctor), and the original still treats it as
+    // NOT_SPRITE. Comparing the whole struct with Equal(NOT_SPRITE) let
+    // containers pass an ANYONE filter.
+    auto isNotSprite = [this]() {
+        return m_nEnemyAlly == NOT_SPRITE.m_nEnemyAlly
+            && m_nGeneral == NOT_SPRITE.m_nGeneral
+            && m_nRace == NOT_SPRITE.m_nRace
+            && m_nSubRace == NOT_SPRITE.m_nSubRace
+            && m_nClassMask == NOT_SPRITE.m_nClassMask
+            && m_nSpecific == NOT_SPRITE.m_nSpecific
+            && m_nAlignment == NOT_SPRITE.m_nAlignment
+            && m_nGender == NOT_SPRITE.m_nGender;
+    };
+
     // NOTE: 0x40B173 tests `type` for ANYONE and `this` for NOT_SPRITE; an
     // arm testing `this` for both can never fire.
     if (type.Equal(ANYONE)) {
-        if (Equal(NOT_SPRITE) && !bCheckForNonSprites) {
+        if (isNotSprite() && !bCheckForNonSprites) {
             return FALSE;
         }
     }
 
-    if (Equal(NOT_SPRITE) && bNoNonSprites) {
+    if (isNotSprite() && bNoNonSprites) {
         return FALSE;
     }
 
