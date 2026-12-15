@@ -220,7 +220,7 @@ void ResourceSuggestLoadCase(CaseContext& ctx)
 
         InstallOurChitin(in.network);
         std::memset(CNetwork::STATIC_MESSAGE_BUFFER, kPoison, kCompareSize);
-        alignas(CBaldurMessage) uint8_t messageStorage[sizeof(CBaldurMessage)] = { };
+        alignas(CBaldurMessage) uint8_t messageStorage[sizeof(CBaldurMessage)] = {};
         auto* message = reinterpret_cast<CBaldurMessage*>(messageStorage);
         const uint8_t oursReturned = static_cast<uint8_t>(
             message->CBaldurMessage::ResourceSuggestLoad(CString(in.resName), in.nType, in.dwFlags));
@@ -278,7 +278,7 @@ void SendMapWorldAnnounceStatusCase(CaseContext& ctx)
 
         InstallOurChitin(in.network);
         std::memset(CNetwork::STATIC_MESSAGE_BUFFER, kPoison, kCompareSize);
-        alignas(CBaldurMessage) uint8_t messageStorage[sizeof(CBaldurMessage)] = { };
+        alignas(CBaldurMessage) uint8_t messageStorage[sizeof(CBaldurMessage)] = {};
         auto* message = reinterpret_cast<CBaldurMessage*>(messageStorage);
         const uint8_t oursReturned = static_cast<uint8_t>(message->CBaldurMessage::SendMapWorldAnnounceStatus(
             static_cast<BOOLEAN>(in.bActive), static_cast<PLAYER_ID>(in.idController),
