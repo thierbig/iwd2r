@@ -201,12 +201,23 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(this + ofs[key], struct.pack(fmt, val))
     m.uc.mem_write(obj + ofs['remote'], struct.pack('<I', inp['remote']))
     m.uc.mem_write(proj + ofs['proj_ptype'], struct.pack('<H', 0x2A))
-    # fake vtables: GetObjectType at slot +4 (exe 0x5008CA/ours 0x6936F9),
-    # Fire at slot +0x6C (exe 0x500931/ours 0x69374F).  The slot targets
-    # are int3 slack inside the function's own .text -- no map symbols, so
-    # these stay listing-literal ints (the exe side is frozen anyway).
-    got = 0x500960 if side == 'orig' else 0x69380C
-    fire = 0x500964 if side == 'orig' else 0x693810
+    # fake vtables: GetObjectType at slot +4 (exe 0x5008CA/ours), Fire at
+    # slot +0x6C (exe 0x500931/ours).  The slot targets are hook addresses
+    # in the int3 padding between ours' Run body and the next map symbol
+    # (code stubs hook by address, nothing is written there) -- no map
+    # symbols of their own, so ours' is the resolved entry plus a fixed
+    # offset, asserted to still be padding at build time.  The exe side is
+    # frozen anyway.
+    if side == 'orig':
+        got, fire = 0x500960, 0x500964
+    else:
+        got = addrs['ours'] + 0x19B
+        fire = got + 4
+        slack = bytes(m.uc.mem_read(got, 5))
+        assert slack == b'\xcc' * 5, \
+            'int3 slack after CMessageFireProjectile::Run moved ' \
+            f'({slack.hex()} at {got:#x}): recompute the ' \
+            'fake-vtable slot offsets'
     m.uc.mem_write(obj, struct.pack('<I', vobj))
     m.uc.mem_write(vobj + 4, struct.pack('<I', got))
     m.uc.mem_write(proj, struct.pack('<I', vprj))
