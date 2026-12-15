@@ -77,10 +77,12 @@
 #include "CScreenCreateChar.h"
 #include "CUIControlBase.h"
 #include "CUIControlButton.h"
+#include "CUIControlFactory.h"
 #include "CUIManager.h"
 #include "CUIPanel.h"
 #include "CVidMode.h"
 #include "CWarp.h"
+#include "oracle/cases/oracle_hooks.h"
 #ifdef _MSC_VER
 #pragma warning(pop)
 #endif
@@ -89,6 +91,7 @@
 #include "oracle/runner/generators.h"
 #include "oracle/runner/registry.h"
 
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -2433,10 +2436,16 @@ void ScreenCtorCase(CaseContext& ctx)
     ctx.CountInputs(1);
 
     // The virtual-key table (91 entries: the 90-entry table and the kept
-    // one-past-the-table VK_PROCESSKEY write into the flags bytes).
-    const size_t keyBytes = 91 * 8;
-    oracle::Compare(ctx, std::string(reinterpret_cast<char*>(original + 0x300), keyBytes),
-        std::string(reinterpret_cast<char*>(ours->m_pVirtualKeys), keyBytes));
+    // one-past-the-table VK_PROCESSKEY write into the flags bytes). The
+    // exe's CKeyInfo constructor leaves the byte at +7 (padding) untouched,
+    // so only the 7 meaningful bytes of each entry are compared.
+    std::string originalKeyBytes;
+    std::string oursKeyBytes;
+    for (int i = 0; i < 91; i++) {
+        originalKeyBytes.append(reinterpret_cast<char*>(original + 0x300 + i * 8), 7);
+        oursKeyBytes.append(reinterpret_cast<char*>(ours->m_pVirtualKeys) + i * 8, 7);
+    }
+    oracle::Compare(ctx, originalKeyBytes, oursKeyBytes);
 
     // Each of the nine spell lists' cleared +0x14/+0x18 fields.
     for (int i = 0; i < 9; i++) {
@@ -2510,6 +2519,2275 @@ void ScreenCtorCase(CaseContext& ctx)
     }
 }
 
+// ---------------------------------------------------------------------------
+// Wall-attack batch: the character-screen rows whose fixture walls were
+// CVidFont/CRes Demand, the TLK table and the CSound path. The rows are called
+// on both sides with only those engine callees patched to recording stubs:
+// UpdateLabel/HighlightLabel/UpdateText (the label and text-display font
+// path), UpdateHelp/UpdatePopupPanel (the popup chains those rows feed),
+// CUIControlButton::SetEnabled (its control write), CTlkTable::Fetch (the
+// dialog table), CUIControlTextDisplay::RemoveAll/SetTopString and the
+// CUIControlButtonPlusMinus/3State base presses. The FEATS and SKILLS 2DA
+// texts are synthesized and laid into each side's CRuleTables the way the
+// feats/skills AdjustValue cases above do.
+
+volatile int g_wallProbeSink;
+std::vector<std::string> g_wallLog;
+std::vector<std::string> g_wallTokenSlots;
+void* g_wallSprite;
+void* g_wallControl;
+void* g_wallListNode;
+void* g_wallTextDisplay;
+void* g_wallScreen;
+void* g_wallManager;
+
+void WallAdd(const std::string& event)
+{
+    g_wallLog.push_back(event);
+}
+
+std::string Num(long long value)
+{
+    return std::to_string(value);
+}
+
+uint32_t WallPanelId(const void* panel)
+{
+    if (panel == nullptr) {
+        return 0xFFFFFFFFu;
+    }
+    uint32_t id = 0;
+    std::memcpy(&id, static_cast<const uint8_t*>(panel) + kPanelIdOffset, 4);
+    return id;
+}
+
+uint32_t WallControlId(const void* control)
+{
+    if (control == nullptr) {
+        return 0xFFFFFFFFu;
+    }
+    uint32_t id = 0;
+    std::memcpy(&id, static_cast<const uint8_t*>(control) + kControlIdOffset, 4);
+    return id;
+}
+
+void __fastcall WallNeutralStub(void*, void*)
+{
+}
+
+void __fastcall WallRecordSetActive(void* self, void* edx, int active)
+{
+    (void)edx;
+    WallAdd("setActive id=" + Num(WallControlId(self)) + " active=" + Num(active));
+}
+
+void __fastcall WallRecordSetEnabled(void* self, void* edx, int enabled)
+{
+    (void)edx;
+    WallAdd("setEnabled id=" + Num(WallControlId(self)) + " enabled=" + Num(enabled));
+}
+
+void __fastcall WallRecordButtonText(void* self, void* edx, const void* text)
+{
+    (void)edx;
+    const char* chars = text != nullptr ? *reinterpret_cast<const char* const*>(text) : nullptr;
+    WallAdd("setText id=" + Num(WallControlId(self)) + " text=" + (chars != nullptr ? chars : "<null>"));
+}
+
+void** WallControlVtable()
+{
+    static void* slots[0x80 / 4];
+    static bool initialized = false;
+    if (!initialized) {
+        for (void*& slot : slots) {
+            slot = reinterpret_cast<void*>(&WallNeutralStub);
+        }
+        slots[0x04 / 4] = reinterpret_cast<void*>(&WallRecordSetActive);
+        slots[0x74 / 4] = reinterpret_cast<void*>(&WallRecordButtonText);
+        initialized = true;
+    }
+    return slots;
+}
+
+void* __fastcall WallRecordGetManager(void*, void*)
+{
+    return g_wallManager;
+}
+
+int32_t __fastcall WallRecordGetSelectedCharacter(void*, void*)
+{
+    if (g_wallScreen == nullptr) {
+        return 0;
+    }
+    int32_t value = 0;
+    std::memcpy(&value, static_cast<const uint8_t*>(g_wallScreen) + kSelectedCharacterOffset, 4);
+    return value;
+}
+
+void** WallScreenVtable()
+{
+    static void* slots[0x140 / 4];
+    static bool initialized = false;
+    if (!initialized) {
+        for (void*& slot : slots) {
+            slot = reinterpret_cast<void*>(&WallNeutralStub);
+        }
+        slots[0xCC / 4] = reinterpret_cast<void*>(&WallRecordGetManager);
+        slots[0xD0 / 4] = reinterpret_cast<void*>(&WallRecordGetSelectedCharacter);
+        initialized = true;
+    }
+    return slots;
+}
+
+void WallLogLabel(void* panel, DWORD id, const char* format, va_list* args)
+{
+    char buffer[512];
+    buffer[0] = '\0';
+    if (format != nullptr) {
+        std::vsnprintf(buffer, sizeof(buffer), format, *args);
+    }
+    WallAdd("label panel=" + Num(WallPanelId(panel)) + " id=" + Num(id) + " text=" + buffer);
+}
+
+void __cdecl WallRecordUpdateLabelOurs(void* panel, DWORD id, const char* format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    WallLogLabel(panel, id, format, &args);
+    va_end(args);
+}
+
+void __cdecl WallRecordUpdateLabelOriginal(void* self, void* panel, DWORD id, const char* format, ...)
+{
+    (void)self;
+    va_list args;
+    va_start(args, format);
+    WallLogLabel(panel, id, format, &args);
+    va_end(args);
+}
+
+void WallLogHighlight(void* panel, DWORD id, int custom, uint32_t color)
+{
+    WallAdd("highlight panel=" + Num(WallPanelId(panel)) + " id=" + Num(id) + " custom=" + Num(custom)
+        + " color=" + Num(color));
+}
+
+void __cdecl WallRecordHighlightLabelOurs(void* panel, DWORD id, int custom, uint32_t color)
+{
+    WallLogHighlight(panel, id, custom, color);
+}
+
+void __fastcall WallRecordHighlightLabelOriginal(void* self, void* edx, void* panel, DWORD id, int custom,
+    uint32_t color)
+{
+    (void)self;
+    (void)edx;
+    WallLogHighlight(panel, id, custom, color);
+}
+
+void WallLogText(void* pText, const char* format, va_list* args)
+{
+    char buffer[512];
+    buffer[0] = '\0';
+    if (format != nullptr) {
+        std::vsnprintf(buffer, sizeof(buffer), format, *args);
+    }
+    WallAdd(std::string("text=") + (pText == g_wallTextDisplay ? "1" : "0") + " s=" + buffer);
+}
+
+void __cdecl WallRecordUpdateTextOurs(void* pText, const char* format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    WallLogText(pText, format, &args);
+    va_end(args);
+}
+
+void __cdecl WallRecordUpdateTextOriginal(void* self, void* pText, const char* format, ...)
+{
+    (void)self;
+    va_list args;
+    va_start(args, format);
+    WallLogText(pText, format, &args);
+    va_end(args);
+}
+
+void __cdecl WallRecordUpdateTextForceColor(void* pText, uint32_t color, const char* format, ...)
+{
+    char buffer[512];
+    buffer[0] = '\0';
+    if (format != nullptr) {
+        va_list args;
+        va_start(args, format);
+        std::vsnprintf(buffer, sizeof(buffer), format, args);
+        va_end(args);
+    }
+    WallAdd(std::string("textColor=") + (pText == g_wallTextDisplay ? "1" : "0") + " color=" + Num(color)
+        + " s=" + buffer);
+}
+
+void __fastcall WallRecordUpdateHelp(void*, void*, DWORD panelId, DWORD textId, DWORD strId)
+{
+    WallAdd("help panel=" + Num(panelId) + " text=" + Num(textId) + " str=" + Num(strId));
+}
+
+void __fastcall WallRecordUpdatePopupPanel(void*, void*, DWORD panelId, void* sprite)
+{
+    WallAdd("popup panel=" + Num(panelId) + " sprite=" + (sprite == g_wallSprite ? "1" : "0"));
+}
+
+void __fastcall WallRecordSub5F8C90(void* self, void* edx, int arg)
+{
+    (void)edx;
+    WallAdd(std::string("sub5F8C90 self=") + (self == g_wallControl ? "1" : "0") + " arg=" + Num(arg));
+}
+
+void __fastcall WallRecordSub5F91F0(void* self, void* edx, int arg)
+{
+    (void)edx;
+    WallAdd(std::string("sub5F91F0 self=") + (self == g_wallControl ? "1" : "0") + " arg=" + Num(arg));
+}
+
+void __fastcall WallRecordUpdateMainPanel(void* self, void* edx, int changed)
+{
+    (void)edx;
+    WallAdd(std::string("mainPanel self=") + (self == g_wallControl ? "1" : "0") + " changed=" + Num(changed));
+}
+
+void __fastcall WallRecordSetTopString(void* self, void* edx, void* position)
+{
+    (void)edx;
+    WallAdd(std::string("setTop self=") + (self == g_wallTextDisplay ? "1" : "0") + " head="
+        + (position == g_wallListNode ? "1" : "0") + " null=" + (position == nullptr ? "1" : "0"));
+}
+
+void __fastcall WallRecordRemoveAll(void* self, void* edx)
+{
+    (void)edx;
+    WallAdd(std::string("removeAll self=") + (self == g_wallTextDisplay ? "1" : "0"));
+}
+
+uint8_t __fastcall WallRecordTlkFetch(void*, void*, DWORD id, void*)
+{
+    WallAdd("fetch " + Num(id));
+    return 1;
+}
+
+int32_t __fastcall WallRecordBaseDown(void* self, void* edx, int32_t x, int32_t y)
+{
+    (void)edx;
+    WallAdd(std::string("baseDown self=") + (self == g_wallControl ? "1" : "0") + " x=" + Num(x)
+        + " y=" + Num(y));
+    return 1;
+}
+
+void __fastcall WallRecord3StateClick(void* self, void* edx, int32_t x, int32_t y)
+{
+    (void)edx;
+    (void)x;
+    (void)y;
+    WallAdd(std::string("click3State self=") + (self == g_wallControl ? "1" : "0"));
+}
+
+void* __fastcall WallRecordOriginalMapOperator(void*, void*, const char* key)
+{
+    void* slot = reinterpret_cast<OriginalNewFn>(kOriginalNew)(4);
+    reinterpret_cast<OriginalCStringFn>(kOriginalCString)(slot, nullptr, "");
+    g_wallTokenSlots.push_back(key != nullptr ? key : "");
+    g_wallTokenSlots.push_back(std::to_string(reinterpret_cast<uintptr_t>(slot)));
+    return slot;
+}
+
+std::string WallReadOriginalSlot(const std::vector<std::string>& slots, const char* key)
+{
+    for (size_t i = 0; i + 1 < slots.size(); i += 2) {
+        if (slots[i] == key) {
+            const uint8_t* member = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(std::stoull(slots[i + 1])));
+            const char* data = *reinterpret_cast<const char* const*>(member);
+            if (data == nullptr) {
+                return "";
+            }
+            int32_t length = 0;
+            std::memcpy(&length, data - 8, 4);
+            return length > 0 ? std::string(data, static_cast<size_t>(length)) : std::string();
+        }
+    }
+    return "<missing>";
+}
+
+std::string WallReadOurToken(CTlkTable& table, const char* key)
+{
+    CString value;
+    if (!table.m_mapTokens.Lookup(CString(key), value)) {
+        return "<missing>";
+    }
+    return std::string(static_cast<const char*>(value));
+}
+
+__declspec(noinline) void ProbeWallUpdateLabel(CUIPanel* panel, DWORD id)
+{
+    CBaldurEngine::UpdateLabel(panel, id, "%s", "x");
+    g_wallProbeSink = 1;
+}
+
+__declspec(noinline) void ProbeWallHighlightLabel(CUIPanel* panel, DWORD id, BOOL custom, COLORREF color)
+{
+    CBaldurEngine::HighlightLabel(panel, id, custom, color);
+    g_wallProbeSink = 2;
+}
+
+__declspec(noinline) void ProbeWallUpdateText(CUIControlTextDisplay* pText, const char* format)
+{
+    CBaldurEngine::UpdateText(pText, format, "x");
+    g_wallProbeSink = 3;
+}
+
+__declspec(noinline) void ProbeWallUpdateHelp(CScreenCharacter* self, DWORD panelId, DWORD textId, DWORD strId)
+{
+    self->UpdateHelp(panelId, textId, strId);
+    g_wallProbeSink = 5;
+}
+
+__declspec(noinline) void ProbeWallUpdatePopupPanel(CScreenCharacter* self, DWORD panelId, CGameSprite* sprite)
+{
+    self->UpdatePopupPanel(panelId, sprite);
+    g_wallProbeSink = 6;
+}
+
+__declspec(noinline) void ProbeWallSub5F8C90(CScreenCharacter* self, int arg)
+{
+    self->sub_5F8C90(arg);
+    g_wallProbeSink = 7;
+}
+
+__declspec(noinline) void ProbeWallSub5F91F0(CScreenCharacter* self, int arg)
+{
+    self->sub_5F91F0(arg);
+    g_wallProbeSink = 8;
+}
+
+__declspec(noinline) void ProbeWallUpdateMainPanel(CScreenCharacter* self, BOOL changed)
+{
+    self->UpdateMainPanel(changed);
+    g_wallProbeSink = 9;
+}
+
+__declspec(noinline) void ProbeWallSetEnabled(CUIControlButton* self, BOOL enabled)
+{
+    self->SetEnabled(enabled);
+    g_wallProbeSink = 10;
+}
+
+__declspec(noinline) void ProbeWallSetTopString(CUIControlTextDisplay* self, POSITION position)
+{
+    self->SetTopString(position);
+    g_wallProbeSink = 11;
+}
+
+__declspec(noinline) void ProbeWallRemoveAll(CUIControlTextDisplay* self)
+{
+    self->RemoveAll();
+    g_wallProbeSink = 12;
+}
+
+__declspec(noinline) void ProbeWallTlkFetch(CTlkTable* self, DWORD id, STR_RES* strRes)
+{
+    self->Fetch(id, *strRes);
+    g_wallProbeSink = 13;
+}
+
+__declspec(noinline) int32_t ProbeWallBaseDown(CUIControlButtonPlusMinus* self, int32_t x, int32_t y)
+{
+    const int32_t result = self->CUIControlButtonPlusMinus::OnLButtonDown(CPoint(x, y));
+    g_wallProbeSink = 15;
+    return result;
+}
+
+__declspec(noinline) void ProbeWall3StateClick(CUIControlButton3State* self, int32_t x, int32_t y)
+{
+    self->CUIControlButton3State::OnLButtonClick(CPoint(x, y));
+    g_wallProbeSink = 16;
+}
+
+uintptr_t WallOurAddress(const void* probe)
+{
+    return oracle_test::ResolveProbeCall(probe);
+}
+
+constexpr uintptr_t kOrigUpdateLabel = 0x427FE0;
+constexpr uintptr_t kOrigHighlightLabel = 0x428130;
+constexpr uintptr_t kOrigUpdateText = 0x427C20;
+constexpr uintptr_t kOrigUpdateTextForceColor = 0x427EA0;
+constexpr uintptr_t kOrigUpdateHelp = 0x5E6840;
+constexpr uintptr_t kOrigUpdatePopupPanel = 0x5E0B20;
+constexpr uintptr_t kOrigSetEnabled = 0x4D57C0;
+constexpr uintptr_t kOrigRemoveAll = 0x4E2B50;
+constexpr uintptr_t kOrigTlkFetch = 0x7941D0;
+constexpr uintptr_t kOrigSetTopString = 0x4E3CA0;
+constexpr uintptr_t kOrigMapOperator = 0x7FC1A5;
+constexpr uintptr_t kOrigBaseDown = 0x4E6520;
+constexpr uintptr_t kOrigClick3State = 0x4D5B00;
+constexpr uintptr_t kOrigSub5F8C90 = 0x5F8C90;
+constexpr uintptr_t kOrigSub5F91F0 = 0x5F91F0;
+constexpr uintptr_t kOrigUpdateMainPanel = 0x5DBDE0;
+constexpr uintptr_t kOrigResetAbilitiesPanel = 0x5D97B0;
+constexpr uintptr_t kOrigResetFeatsPanel = 0x5DA200;
+constexpr uintptr_t kOrigResetSkillsPanel = 0x5F7850;
+constexpr uintptr_t kOrigSpecializationClick = 0x5ED6F0;
+constexpr uintptr_t kOrigHatedRaceClick = 0x5EE930;
+constexpr uintptr_t kOrigFeatsHotArea = 0x5F6830;
+constexpr uintptr_t kOrigFeatsPlusMinusDown = 0x5F6EA0;
+constexpr uintptr_t kOrigSkillsHotArea = 0x5F88D0;
+constexpr uintptr_t kOrigSkillsPlusMinusDown = 0x5F84E0;
+constexpr uintptr_t kOrigClassSelectionClick = 0x5EB5E0;
+constexpr uintptr_t kOrigInfoFolderClick = 0x5F8B50;
+constexpr uintptr_t kOrigInfoHotAreaClick = 0x5F8C10;
+constexpr uintptr_t kOrigResetErrorPanel = 0x5E71A0;
+
+// FEATS and SKILLS 2DA fixtures. FEATS has 40 rows (ids 10..49, names and
+// descriptions as strref numbers); SKILLS has 40 rows (ids 0..39) and
+// SKILLCOST an 11-class x 40-skill cost grid of 0/1/2 values.
+struct WallFeatTable {
+    std::vector<std::string> cols;
+    std::vector<std::string> rows;
+    std::vector<std::string> cells;
+    std::string text;
+};
+
+struct WallSkillTables {
+    std::vector<std::string> skillCols;
+    std::vector<std::string> skillRows;
+    std::vector<std::string> skillCells;
+    std::string skillText;
+    std::vector<std::string> costCols;
+    std::vector<std::string> costRows;
+    std::vector<std::string> costCells;
+    std::string costText;
+};
+
+WallFeatTable BuildWallFeatTable()
+{
+    WallFeatTable t;
+    t.cols = { "ID", "NAME", "DESC" };
+    for (int r = 0; r < 40; r++) {
+        t.rows.push_back("F" + std::to_string(r));
+        t.cells.push_back(std::to_string(10 + r));
+        t.cells.push_back(std::to_string(1000 + r));
+        t.cells.push_back(std::to_string(2000 + r));
+    }
+    t.text = TableText(t.cols, t.rows, t.cells, "0");
+    return t;
+}
+
+WallSkillTables BuildWallSkillTables()
+{
+    WallSkillTables t;
+    t.skillCols = { "ID", "NAME", "DESC" };
+    for (int r = 0; r < 40; r++) {
+        t.skillRows.push_back("S" + std::to_string(r));
+        t.skillCells.push_back(std::to_string(r));
+        t.skillCells.push_back(std::to_string(3000 + r));
+        t.skillCells.push_back(std::to_string(4000 + r));
+    }
+    t.skillText = TableText(t.skillCols, t.skillRows, t.skillCells, "0");
+
+    for (int c = 0; c < 11; c++) {
+        t.costCols.push_back("C" + std::to_string(c));
+    }
+    for (int r = 0; r < 40; r++) {
+        t.costRows.push_back("S" + std::to_string(r));
+        for (int c = 0; c < 11; c++) {
+            t.costCells.push_back(std::to_string((r + c) % 3));
+        }
+    }
+    t.costText = TableText(t.costCols, t.costRows, t.costCells, "0");
+    return t;
+}
+
+void InstallWallFeatsOriginal(uint8_t* game, const WallFeatTable& t)
+{
+    FillOriginalC2DArray(game + kRuleFeatsOffset, t.cols, t.rows, t.cells, "0");
+}
+
+void InstallWallFeatsOurs(CInfGame* game, const WallFeatTable& t)
+{
+    new (&game->m_ruleTables.m_tFeats) C2DArray();
+    game->m_ruleTables.m_tFeats.LoadText(CString(t.text.c_str()));
+}
+
+void InstallWallSkillsOriginal(uint8_t* game, const WallSkillTables& t)
+{
+    FillOriginalC2DArray(game + 0xD0, t.skillCols, t.skillRows, t.skillCells, "0");
+    FillOriginalC2DArray(game + kRuleSkillCostsOffset, t.costCols, t.costRows, t.costCells, "0");
+}
+
+void InstallWallSkillsOurs(CInfGame* game, const WallSkillTables& t)
+{
+    new (&game->m_ruleTables.m_tSkills) C2DArray();
+    game->m_ruleTables.m_tSkills.LoadText(CString(t.skillText.c_str()));
+    new (&game->m_ruleTables.m_tSkillCosts) C2DArray();
+    game->m_ruleTables.m_tSkillCosts.LoadText(CString(t.costText.c_str()));
+}
+
+uint8_t* WallMakeControl(uint32_t id, uint8_t* panel, int active, int mouse)
+{
+    auto* control = new uint8_t[0x180]();
+    Put<uint32_t>(control, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallControlVtable())));
+    Put<uint32_t>(control + kControlIdOffset, id);
+    Put<uint32_t>(control + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+    Put<uint8_t>(control + kControlActiveOffset, active != 0 ? 1 : 0);
+    Put<uint8_t>(control + kControlMouseButtonsOffset, static_cast<uint8_t>(mouse));
+    return control;
+}
+
+uint8_t* WallMakePanel(uint32_t id, const std::vector<uint8_t*>& controls)
+{
+    uint8_t* panel = MakePanelBlock(id);
+    std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+    PutListObject(panel + 4, raw.data(), raw.size());
+    return panel;
+}
+
+void WallAttachOriginalPanels(uint8_t* screen, const std::vector<uint8_t*>& panels)
+{
+    std::vector<const uint8_t*> raw(panels.begin(), panels.end());
+    PutListObject(screen + 0x30 + kManagerPanels, raw.data(), raw.size());
+    Put<uint32_t>(screen + 0x30 + 4, 1);
+}
+
+void WallAttachOursPanels(CScreenCharacter* screen, const std::vector<uint8_t*>& panels)
+{
+    std::vector<const uint8_t*> raw(panels.begin(), panels.end());
+    PutListObject(reinterpret_cast<uint8_t*>(&screen->m_cUIManager) + kManagerPanels, raw.data(), raw.size());
+    screen->m_cUIManager.m_bInitialized = TRUE;
+}
+
+void WallSetOriginalPopup(uint8_t* screen, uint8_t* panel)
+{
+    uint8_t* node = OriginalBlock(kListNodeBlock);
+    Put<uint32_t>(node + kNodeDataOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+    Put<uint32_t>(screen + kPopupStackOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(node)));
+}
+
+void WallInitOursArray(CInfGame* game, CGameSprite* sprite, LONG id)
+{
+    InitOurObjectArray(game, sprite, id);
+    game->m_nCharacters = 1;
+    game->m_characterPortraits[0] = id;
+}
+
+void WallInitOriginalArray(uint8_t* game, uint8_t* entries, uint8_t* sprite, LONG id)
+{
+    InitOriginalObjectArray(game, entries, sprite, id);
+    Put<int16_t>(game + kNumCharactersOffset, 1);
+    Put<int32_t>(game + kCharacterPortraitsOffset, id);
+}
+
+void WallCompareLog(CaseContext& ctx, const std::vector<std::string>& original,
+    const std::vector<std::string>& ours)
+{
+    oracle::Compare(ctx, static_cast<int32_t>(original.size()), static_cast<int32_t>(ours.size()));
+    const size_t shared = original.size() < ours.size() ? original.size() : ours.size();
+    for (size_t i = 0; i < shared; i++) {
+        oracle::Compare(ctx, original[i], ours[i]);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5ED6F0 CUIControlButtonCharacterSpecializationSelection::OnLButtonClick
+
+void WallSpecializationClickCase(CaseContext& ctx)
+{
+    struct Arm {
+        BYTE nClass;
+        DWORD buttonId;
+        DWORD panelId;
+        DWORD oldSpecialization;
+    };
+    std::vector<Arm> arms;
+    for (DWORD id = 2; id <= 10; id++) {
+        arms.push_back({ CAIOBJECTTYPE_C_WIZARD, id, 6, 0 });
+        arms.push_back({ CAIOBJECTTYPE_C_CLERIC, id, 6, 0 });
+    }
+    for (DWORD id = 2; id <= 4; id++) {
+        arms.push_back({ CAIOBJECTTYPE_C_PALADIN, id, 6, 0 });
+        arms.push_back({ CAIOBJECTTYPE_C_MONK, id, 6, 0 });
+    }
+    for (DWORD old : { 0x00000000u, 0xFFFF1234u, 0x00008000u }) {
+        arms.push_back({ CAIOBJECTTYPE_C_WIZARD, 2, 6, old });
+        arms.push_back({ CAIOBJECTTYPE_C_CLERIC, 9, 6, old });
+    }
+    for (const Arm& arm : arms) {
+        ctx.SetInputs("class " + Num(arm.nClass) + ", button " + Num(arm.buttonId) + ", old spec " + Num(arm.oldSpecialization));
+        uint32_t originalSpec = 0;
+        std::vector<std::string> originalLog;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            g_wallScreen = engine.screen;
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            uint8_t* entries = OriginalBlock(0x0C);
+            WallInitOriginalArray(engine.game, entries, sprite, 1);
+            Put<uint8_t>(engine.screen + kClassOffset, arm.nClass);
+            Put<uint32_t>(engine.screen + 0x77C, arm.oldSpecialization);
+            Put<uint32_t>(engine.screen + kSpecializationOffset, 0xDEADBEEFu);
+            Put<int32_t>(engine.screen + kSelectedCharacterOffset, 0);
+            uint8_t* panel = MakePanelBlock(arm.panelId);
+            uint8_t* control = new uint8_t[0x700]();
+            Put<uint32_t>(control, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallControlVtable())));
+            Put<uint32_t>(control + kControlIdOffset, arm.buttonId);
+            Put<uint32_t>(control + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            g_wallSprite = sprite;
+            g_wallControl = control;
+            g_wallLog.clear();
+            oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+            oracle_test::EntryPatch popupPatch(kOrigUpdatePopupPanel, reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+            oracle_test::EntryPatch clickPatch(kOrigClick3State, reinterpret_cast<const void*>(&WallRecord3StateClick));
+            reinterpret_cast<void(__fastcall*)(void*, void*, int32_t, int32_t)>(kOrigSpecializationClick)(
+                control, nullptr, 0, 0);
+            std::memcpy(&originalSpec, engine.screen + kSpecializationOffset, 4);
+            originalLog = g_wallLog;
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+        g_wallScreen = our.screen;
+        auto* oursSprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        WallInitOursArray(our.Game(), oursSprite, 1);
+        our.Screen()->m_nClass = arm.nClass;
+        our.Screen()->field_77C = arm.oldSpecialization;
+        our.Screen()->m_nSpecialization = 0xDEADBEEFu;
+        our.Screen()->m_nSelectedCharacter = 0;
+        uint8_t* panel = MakePanelBlock(arm.panelId);
+        uint8_t* control = new uint8_t[0x700]();
+        Put<uint32_t>(control, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallControlVtable())));
+        Put<uint32_t>(control + kControlIdOffset, arm.buttonId);
+        Put<uint32_t>(control + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+        g_wallSprite = oursSprite;
+        g_wallControl = control;
+        g_wallLog.clear();
+        oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+            reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+        oracle_test::EntryPatch popupPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdatePopupPanel)),
+            reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+        oracle_test::EntryPatch clickPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWall3StateClick)),
+            reinterpret_cast<const void*>(&WallRecord3StateClick));
+        reinterpret_cast<CUIControlButtonCharacterSpecializationSelection*>(control)
+            ->CUIControlButtonCharacterSpecializationSelection::OnLButtonClick(CPoint(0, 0));
+        const std::vector<std::string> oursLog = g_wallLog;
+        const uint32_t oursSpec = our.Screen()->m_nSpecialization;
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, originalSpec, oursSpec);
+        WallCompareLog(ctx, originalLog, oursLog);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5EE930 CUIControlButtonCharacterHatedRaceSelection::OnLButtonClick
+
+void WallHatedRaceClickCase(CaseContext& ctx)
+{
+    const BYTE hatedRaceValues[16] = {
+        CAIOBJECTTYPE_R_OGRE,
+        CAIOBJECTTYPE_R_WYVERN,
+        CAIOBJECTTYPE_R_GIANT,
+        CAIOBJECTTYPE_R_GOBLIN,
+        CAIOBJECTTYPE_R_LIZARDMAN,
+        CAIOBJECTTYPE_R_ORC,
+        CAIOBJECTTYPE_R_SALAMANDER,
+        CAIOBJECTTYPE_R_TROLL,
+        CAIOBJECTTYPE_R_UMBERHULK,
+        CAIOBJECTTYPE_R_UNDEAD,
+        CAIOBJECTTYPE_R_YUANTI,
+        CAIOBJECTTYPE_R_HARPY,
+        CAIOBJECTTYPE_R_BUGBEAR,
+        CAIOBJECTTYPE_R_HOOK_HORROR,
+        CAIOBJECTTYPE_R_DRIDER,
+        CAIOBJECTTYPE_R_SHAPESHIFTER,
+    };
+    struct Arm {
+        int topHatedRace;
+        DWORD buttonId;
+        int hatedRaceIndex;
+        DWORD panelId;
+    };
+    const Arm arms[] = {
+        { 0, 22, 0, 16 },
+        { 0, 23, 1, 16 },
+        { 0, 25, 2, 16 },
+        { 0, 27, 3, 16 },
+        { 8, 22, 4, 16 },
+        { 8, 27, 5, 16 },
+        { 10, 22, 0, 16 },
+        { 10, 27, 1, 16 },
+    };
+    for (const Arm& arm : arms) {
+        ctx.SetInputs("top " + Num(arm.topHatedRace) + ", button " + Num(arm.buttonId) + ", index "
+            + Num(arm.hatedRaceIndex));
+        uint8_t originalFavored = 0xAA;
+        std::vector<std::string> originalLog;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            g_wallScreen = engine.screen;
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            uint8_t* entries = OriginalBlock(0x0C);
+            WallInitOriginalArray(engine.game, entries, sprite, 1);
+            Put<int32_t>(engine.screen + kSelectedCharacterOffset, 0);
+            Put<int32_t>(engine.screen + 0x7F6, arm.topHatedRace);
+            Put<int32_t>(engine.screen + 0x17A0, arm.hatedRaceIndex);
+            std::memcpy(engine.screen + 0x7E6, hatedRaceValues, sizeof(hatedRaceValues));
+            Put<uint8_t>(sprite + kSpriteBaseStats + 0x253 + arm.hatedRaceIndex, 0xAA);
+            uint8_t* panel = MakePanelBlock(arm.panelId);
+            uint8_t* control = new uint8_t[0x700]();
+            Put<uint32_t>(control, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallControlVtable())));
+            Put<uint32_t>(control + kControlIdOffset, arm.buttonId);
+            Put<uint32_t>(control + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            g_wallSprite = sprite;
+            g_wallControl = control;
+            g_wallLog.clear();
+            oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+            oracle_test::EntryPatch popupPatch(kOrigUpdatePopupPanel, reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+            reinterpret_cast<void(__fastcall*)(void*, void*, int32_t, int32_t)>(kOrigHatedRaceClick)(
+                control, nullptr, 0, 0);
+            originalFavored = sprite[kSpriteBaseStats + 0x253 + arm.hatedRaceIndex];
+            originalLog = g_wallLog;
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+        g_wallScreen = our.screen;
+        auto* oursSprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        WallInitOursArray(our.Game(), oursSprite, 1);
+        our.Screen()->m_nSelectedCharacter = 0;
+        our.Screen()->m_nTopHatedRace = arm.topHatedRace;
+        our.Screen()->m_nHatedRaceIndex = arm.hatedRaceIndex;
+        std::memcpy(our.Screen()->m_hatedRaces, hatedRaceValues, sizeof(hatedRaceValues));
+        oursSprite->m_baseStats.m_favoredEnemies[arm.hatedRaceIndex] = static_cast<BYTE>(0xAA);
+        uint8_t* panel = MakePanelBlock(arm.panelId);
+        uint8_t* control = new uint8_t[0x700]();
+        Put<uint32_t>(control, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallControlVtable())));
+        Put<uint32_t>(control + kControlIdOffset, arm.buttonId);
+        Put<uint32_t>(control + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+        g_wallSprite = oursSprite;
+        g_wallControl = control;
+        g_wallLog.clear();
+        oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+            reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+        oracle_test::EntryPatch popupPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdatePopupPanel)),
+            reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+        reinterpret_cast<CUIControlButtonCharacterHatedRaceSelection*>(control)
+            ->CUIControlButtonCharacterHatedRaceSelection::OnLButtonClick(CPoint(0, 0));
+        const std::vector<std::string> oursLog = g_wallLog;
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, static_cast<int32_t>(originalFavored),
+            static_cast<int32_t>(oursSprite->m_baseStats.m_favoredEnemies[arm.hatedRaceIndex]));
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5F8C10 CUIControlCharacterHotArea778ED0::OnHotAreaClick
+
+void WallInformationHotAreaCase(CaseContext& ctx)
+{
+    struct Arm {
+        DWORD id;
+        int folder;
+        int helpPos;
+    };
+    const DWORD ids[] = { 27, 28, 30, 37, 71, 72, 76, 81, 0, 26, 38, 70, 82 };
+    for (DWORD id : ids) {
+        for (int top : { 0, 3 }) {
+            Arm arm = { id, (id >= 27 && id <= 37) ? static_cast<int>(id - 27) : 0, top };
+            ctx.SetInputs("id " + Num(id) + ", top " + Num(top));
+            std::vector<std::string> originalLog;
+            ctx.CallOriginal([&] {
+                const OriginalEngine engine = BuildOriginalEngine();
+                uint8_t* control = new uint8_t[0x180]();
+                Put<uint32_t>(control, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallControlVtable())));
+                Put<uint32_t>(control + kControlIdOffset, arm.id);
+                Put<int32_t>(engine.screen + 0x1852, arm.helpPos);
+                Put<int32_t>(engine.screen + 0x1846, 0);
+                g_wallControl = engine.screen;
+                g_wallSprite = nullptr;
+                g_wallLog.clear();
+                oracle_test::EntryPatch sub1Patch(kOrigSub5F8C90, reinterpret_cast<const void*>(&WallRecordSub5F8C90));
+                oracle_test::EntryPatch sub2Patch(kOrigSub5F91F0, reinterpret_cast<const void*>(&WallRecordSub5F91F0));
+                oracle_test::EntryPatch popupPatch(kOrigUpdatePopupPanel, reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+                reinterpret_cast<void(__fastcall*)(void*, void*, int32_t, int32_t)>(kOrigInfoHotAreaClick)(control, nullptr, 0, 0);
+                originalLog = g_wallLog;
+            });
+
+            const OurEngine our = BuildOurEngine();
+            g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+            uint8_t* control = new uint8_t[0x180]();
+            Put<uint32_t>(control, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallControlVtable())));
+            Put<uint32_t>(control + kControlIdOffset, arm.id);
+            our.Screen()->field_1852 = arm.helpPos;
+            our.Screen()->field_1846 = 0;
+            g_wallControl = our.Screen();
+            g_wallSprite = nullptr;
+            g_wallLog.clear();
+            oracle_test::EntryPatch sub1Patch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSub5F8C90)),
+                reinterpret_cast<const void*>(&WallRecordSub5F8C90));
+            oracle_test::EntryPatch sub2Patch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSub5F91F0)),
+                reinterpret_cast<const void*>(&WallRecordSub5F91F0));
+            oracle_test::EntryPatch popupPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdatePopupPanel)),
+                reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+            reinterpret_cast<CUIControlCharacterHotArea778ED0*>(control)->CUIControlCharacterHotArea778ED0::OnHotAreaClick(
+                CPoint(0, 0));
+            const std::vector<std::string> oursLog = g_wallLog;
+            ctx.CountInputs(1);
+            WallCompareLog(ctx, originalLog, oursLog);
+            g_pBaldurChitin = nullptr;
+            g_pChitin = nullptr;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5F6830 CUIControlButtonCharacterFeatsHotArea::OnHotAreaClick
+// 0x5F88D0 CUIControlButtonCharacterSkillsHotArea::OnHotAreaClick
+// 0x5F6EA0 CUIControlButtonCharacterFeatsPlusMinus::OnLButtonDown
+// 0x5F84E0 CUIControlButtonCharacterSkillsPlusMinus::OnLButtonDown
+
+void WallFeatsHotAreaCase(CaseContext& ctx)
+{
+    const WallFeatTable feats = BuildWallFeatTable();
+    for (DWORD id = 93; id <= 101; id++) {
+        for (int topFeat : { 0, 1, 3, 7, 31 }) {
+            ctx.SetInputs("feats hot area id " + Num(id) + ", top feat " + Num(topFeat));
+            std::vector<std::string> originalLog;
+            ctx.CallOriginal([&] {
+                const OriginalEngine engine = BuildOriginalEngine();
+                InstallWallFeatsOriginal(engine.game, feats);
+                Put<int16_t>(engine.screen + kCharTopFeatOffset, static_cast<int16_t>(topFeat));
+                uint8_t* panel = MakePanelBlock(56);
+                uint8_t* control = new uint8_t[0x180]();
+                Put<uint32_t>(control + kControlIdOffset, id);
+                Put<uint32_t>(control + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+                g_wallLog.clear();
+                oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+                reinterpret_cast<void(__fastcall*)(void*, void*, int32_t, int32_t)>(kOrigFeatsHotArea)(control, nullptr, 0, 0);
+                originalLog = g_wallLog;
+            });
+
+            const OurEngine our = BuildOurEngine();
+            g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+            InstallWallFeatsOurs(our.Game(), feats);
+            our.Screen()->m_nTopFeat = static_cast<SHORT>(topFeat);
+            uint8_t* panel = MakePanelBlock(56);
+            uint8_t* control = new uint8_t[0x180]();
+            Put<uint32_t>(control + kControlIdOffset, id);
+            Put<uint32_t>(control + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            g_wallLog.clear();
+            oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+                reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+            reinterpret_cast<CUIControlButtonCharacterFeatsHotArea*>(control)
+                ->CUIControlButtonCharacterFeatsHotArea::OnHotAreaClick(CPoint(0, 0));
+            const std::vector<std::string> oursLog = g_wallLog;
+            ctx.CountInputs(1);
+            WallCompareLog(ctx, originalLog, oursLog);
+            g_pBaldurChitin = nullptr;
+            g_pChitin = nullptr;
+        }
+    }
+}
+
+void WallSkillsHotAreaCase(CaseContext& ctx)
+{
+    const WallSkillTables skills = BuildWallSkillTables();
+    for (DWORD id = 93; id <= 101; id++) {
+        for (int topSkill : { 0, 1, 3, 7, 31 }) {
+            ctx.SetInputs("skills hot area id " + Num(id) + ", top skill " + Num(topSkill));
+            std::vector<std::string> originalLog;
+            ctx.CallOriginal([&] {
+                const OriginalEngine engine = BuildOriginalEngine();
+                InstallWallSkillsOriginal(engine.game, skills);
+                Put<int16_t>(engine.screen + kCharTopSkillOffset, static_cast<int16_t>(topSkill));
+                uint8_t* panel = MakePanelBlock(55);
+                uint8_t* control = new uint8_t[0x180]();
+                Put<uint32_t>(control + kControlIdOffset, id);
+                Put<uint32_t>(control + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+                g_wallLog.clear();
+                oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+                reinterpret_cast<void(__fastcall*)(void*, void*, int32_t, int32_t)>(kOrigSkillsHotArea)(control, nullptr, 0, 0);
+                originalLog = g_wallLog;
+            });
+
+            const OurEngine our = BuildOurEngine();
+            g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+            InstallWallSkillsOurs(our.Game(), skills);
+            our.Screen()->m_nTopSkill = static_cast<SHORT>(topSkill);
+            uint8_t* panel = MakePanelBlock(55);
+            uint8_t* control = new uint8_t[0x180]();
+            Put<uint32_t>(control + kControlIdOffset, id);
+            Put<uint32_t>(control + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            g_wallLog.clear();
+            oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+                reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+            reinterpret_cast<CUIControlButtonCharacterSkillsHotArea*>(control)
+                ->CUIControlButtonCharacterSkillsHotArea::OnHotAreaClick(CPoint(0, 0));
+            const std::vector<std::string> oursLog = g_wallLog;
+            ctx.CountInputs(1);
+            WallCompareLog(ctx, originalLog, oursLog);
+            g_pBaldurChitin = nullptr;
+            g_pChitin = nullptr;
+        }
+    }
+}
+
+void WallFeatsPlusMinusDownCase(CaseContext& ctx)
+{
+    const WallFeatTable feats = BuildWallFeatTable();
+    for (DWORD id = 14; id <= 31; id++) {
+        for (int active : { 0, 1 }) {
+            for (int mouse : { 0, 1, 2, 3 }) {
+                for (int topFeat : { 0, 7, 31 }) {
+                    ctx.SetInputs("feats +/- id " + Num(id) + ", active " + Num(active) + ", mouse " + Num(mouse)
+                        + ", top " + Num(topFeat));
+                    int32_t originalResult = 0;
+                    std::vector<std::string> originalLog;
+                    ctx.CallOriginal([&] {
+                        const OriginalEngine engine = BuildOriginalEngine();
+                        InstallWallFeatsOriginal(engine.game, feats);
+                        Put<int16_t>(engine.screen + kCharTopFeatOffset, static_cast<int16_t>(topFeat));
+                        uint8_t* panel = MakePanelBlock(56);
+                        uint8_t* control = WallMakeControl(id, panel, active, mouse);
+                        g_wallControl = control;
+                        g_wallLog.clear();
+                        oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+                        oracle_test::EntryPatch basePatch(kOrigBaseDown, reinterpret_cast<const void*>(&WallRecordBaseDown));
+                        originalResult = reinterpret_cast<int32_t(__fastcall*)(void*, void*, int32_t, int32_t)>(
+                            kOrigFeatsPlusMinusDown)(control, nullptr, 0, 0);
+                        originalLog = g_wallLog;
+                    });
+
+                    const OurEngine our = BuildOurEngine();
+                    g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+                    InstallWallFeatsOurs(our.Game(), feats);
+                    our.Screen()->m_nTopFeat = static_cast<SHORT>(topFeat);
+                    uint8_t* panel = MakePanelBlock(56);
+                    uint8_t* control = WallMakeControl(id, panel, active, mouse);
+                    g_wallControl = control;
+                    g_wallLog.clear();
+                    oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+                        reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+                    oracle_test::EntryPatch basePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallBaseDown)),
+                        reinterpret_cast<const void*>(&WallRecordBaseDown));
+                    const int32_t oursResult = reinterpret_cast<CUIControlButtonCharacterFeatsPlusMinus*>(control)
+                                                   ->CUIControlButtonCharacterFeatsPlusMinus::OnLButtonDown(CPoint(0, 0))
+                        ? 1
+                        : 0;
+                    const std::vector<std::string> oursLog = g_wallLog;
+                    ctx.CountInputs(1);
+                    oracle::Compare(ctx, originalResult, oursResult);
+                    WallCompareLog(ctx, originalLog, oursLog);
+                    g_pBaldurChitin = nullptr;
+                    g_pChitin = nullptr;
+                }
+            }
+        }
+    }
+}
+
+void WallSkillsPlusMinusDownCase(CaseContext& ctx)
+{
+    const WallSkillTables skills = BuildWallSkillTables();
+    for (DWORD id = 14; id <= 31; id++) {
+        for (int active : { 0, 1 }) {
+            for (int mouse : { 0, 1, 2, 3 }) {
+                for (int topSkill : { 0, 7, 31 }) {
+                    ctx.SetInputs("skills +/- id " + Num(id) + ", active " + Num(active) + ", mouse " + Num(mouse)
+                        + ", top " + Num(topSkill));
+                    int32_t originalResult = 0;
+                    std::vector<std::string> originalLog;
+                    ctx.CallOriginal([&] {
+                        const OriginalEngine engine = BuildOriginalEngine();
+                        InstallWallSkillsOriginal(engine.game, skills);
+                        Put<int16_t>(engine.screen + kCharTopSkillOffset, static_cast<int16_t>(topSkill));
+                        uint8_t* panel = MakePanelBlock(55);
+                        uint8_t* control = WallMakeControl(id, panel, active, mouse);
+                        g_wallControl = control;
+                        g_wallLog.clear();
+                        oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+                        oracle_test::EntryPatch basePatch(kOrigBaseDown, reinterpret_cast<const void*>(&WallRecordBaseDown));
+                        originalResult = reinterpret_cast<int32_t(__fastcall*)(void*, void*, int32_t, int32_t)>(
+                            kOrigSkillsPlusMinusDown)(control, nullptr, 0, 0);
+                        originalLog = g_wallLog;
+                    });
+
+                    const OurEngine our = BuildOurEngine();
+                    g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+                    InstallWallSkillsOurs(our.Game(), skills);
+                    our.Screen()->m_nTopSkill = static_cast<SHORT>(topSkill);
+                    uint8_t* panel = MakePanelBlock(55);
+                    uint8_t* control = WallMakeControl(id, panel, active, mouse);
+                    g_wallControl = control;
+                    g_wallLog.clear();
+                    oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+                        reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+                    oracle_test::EntryPatch basePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallBaseDown)),
+                        reinterpret_cast<const void*>(&WallRecordBaseDown));
+                    const int32_t oursResult = reinterpret_cast<CUIControlButtonCharacterSkillsPlusMinus*>(control)
+                                                   ->CUIControlButtonCharacterSkillsPlusMinus::OnLButtonDown(CPoint(0, 0))
+                        ? 1
+                        : 0;
+                    const std::vector<std::string> oursLog = g_wallLog;
+                    ctx.CountInputs(1);
+                    oracle::Compare(ctx, originalResult, oursResult);
+                    WallCompareLog(ctx, originalLog, oursLog);
+                    g_pBaldurChitin = nullptr;
+                    g_pChitin = nullptr;
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5D97B0 CScreenCharacter::ResetAbilitiesPanel (a2 == 0 tail)
+
+void WallResetAbilitiesPanelCase(CaseContext& ctx)
+{
+    for (int a2 : { 0 }) {
+        ctx.SetInputs("a2 " + Num(a2));
+        std::vector<std::string> originalLog;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            uint8_t* panel = MakePanelBlock(7);
+            std::vector<uint8_t*> panels = { panel };
+            WallAttachOriginalPanels(engine.screen, panels);
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            g_wallLog.clear();
+            oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+            reinterpret_cast<void(__fastcall*)(void*, void*, void*, int32_t)>(kOrigResetAbilitiesPanel)(
+                engine.screen, nullptr, sprite, a2);
+            originalLog = g_wallLog;
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        uint8_t* panel = MakePanelBlock(7);
+        std::vector<uint8_t*> panels = { panel };
+        WallAttachOursPanels(our.Screen(), panels);
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        g_wallLog.clear();
+        oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+            reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+        our.Screen()->ResetAbilitiesPanel(sprite, a2);
+        const std::vector<std::string> oursLog = g_wallLog;
+        ctx.CountInputs(1);
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5DA200 CScreenCharacter::ResetFeatsPanel (a3 == 0 arm)
+// 0x5F7850 CScreenCharacter::ResetSkillsPanel (a3 == 0 arm)
+
+void WallResetFeatsPanelCase(CaseContext& ctx)
+{
+    const WallFeatTable feats = BuildWallFeatTable();
+    for (int extraFeats : { -2, 0, 5 }) {
+        ctx.SetInputs("a3 0, extra feats " + Num(extraFeats));
+        std::vector<std::string> originalLog;
+        std::string originalToken;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            InstallWallFeatsOriginal(engine.game, feats);
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            Put<int32_t>(engine.screen + kCharExtraFeatsOffset, extraFeats);
+            uint8_t* panel = MakePanelBlock(56);
+            std::vector<uint8_t*> controls;
+            for (DWORD id = 14; id <= 31; id++) {
+                controls.push_back(WallMakeControl(id, panel, 0, 0));
+            }
+            std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+            PutListObject(panel + 4, raw.data(), raw.size());
+            g_wallTokenSlots.clear();
+            g_wallLog.clear();
+            oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+            oracle_test::EntryPatch enablePatch(kOrigSetEnabled, reinterpret_cast<const void*>(&WallRecordSetEnabled));
+            oracle_test::EntryPatch mapPatch(kOrigMapOperator, reinterpret_cast<const void*>(&WallRecordOriginalMapOperator));
+            reinterpret_cast<void(__fastcall*)(void*, void*, void*, void*, int32_t)>(kOrigResetFeatsPanel)(
+                engine.screen, nullptr, panel, sprite, 0);
+            originalLog = g_wallLog;
+            originalToken = WallReadOriginalSlot(g_wallTokenSlots, "number");
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        new (&our.Chitin()->m_cTlkTable) CTlkTable();
+        InstallWallFeatsOurs(our.Game(), feats);
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        our.Screen()->m_nExtraFeats = extraFeats;
+        uint8_t* panel = MakePanelBlock(56);
+        std::vector<uint8_t*> controls;
+        for (DWORD id = 14; id <= 31; id++) {
+            controls.push_back(WallMakeControl(id, panel, 0, 0));
+        }
+        std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+        PutListObject(panel + 4, raw.data(), raw.size());
+        g_wallLog.clear();
+        oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+            reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+        oracle_test::EntryPatch enablePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetEnabled)),
+            reinterpret_cast<const void*>(&WallRecordSetEnabled));
+        our.Screen()->ResetFeatsPanel(reinterpret_cast<CUIPanel*>(panel), sprite, 0);
+        const std::vector<std::string> oursLog = g_wallLog;
+        const std::string oursToken = WallReadOurToken(our.Chitin()->m_cTlkTable, "number");
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, originalToken, oursToken);
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
+void WallResetSkillsPanelCase(CaseContext& ctx)
+{
+    const WallSkillTables skills = BuildWallSkillTables();
+    for (int points : { -1, 0, 3 }) {
+        for (BYTE nClass : { static_cast<BYTE>(CAIOBJECTTYPE_C_BARBARIAN), static_cast<BYTE>(CAIOBJECTTYPE_C_WIZARD) }) {
+            ctx.SetInputs("a3 0, points " + Num(points) + ", class " + Num(nClass));
+            std::vector<std::string> originalLog;
+            std::string originalToken;
+            ctx.CallOriginal([&] {
+                const OriginalEngine engine = BuildOriginalEngine();
+                InstallWallSkillsOriginal(engine.game, skills);
+                uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+                Put<uint8_t>(sprite + kSpriteDerivedStatsOffset + 0x47, 1);
+                Put<uint8_t>(sprite + kSpriteDerivedStatsOffset + 0x48, 2);
+                Put<int32_t>(engine.screen + 0x798, points);
+                Put<uint8_t>(engine.screen + 0x106, nClass);
+                uint8_t* panel = MakePanelBlock(55);
+                std::vector<uint8_t*> controls;
+                for (DWORD id = 14; id <= 31; id++) {
+                    controls.push_back(WallMakeControl(id, panel, 0, 0));
+                }
+                std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+                PutListObject(panel + 4, raw.data(), raw.size());
+                g_wallTokenSlots.clear();
+                g_wallLog.clear();
+                oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+                oracle_test::EntryPatch enablePatch(kOrigSetEnabled, reinterpret_cast<const void*>(&WallRecordSetEnabled));
+                oracle_test::EntryPatch mapPatch(kOrigMapOperator, reinterpret_cast<const void*>(&WallRecordOriginalMapOperator));
+                reinterpret_cast<void(__fastcall*)(void*, void*, void*, void*, int32_t)>(kOrigResetSkillsPanel)(
+                    engine.screen, nullptr, panel, sprite, 0);
+                originalLog = g_wallLog;
+                originalToken = WallReadOriginalSlot(g_wallTokenSlots, "number");
+            });
+
+            const OurEngine our = BuildOurEngine();
+            g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+            new (&our.Chitin()->m_cTlkTable) CTlkTable();
+            InstallWallSkillsOurs(our.Game(), skills);
+            auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+            sprite->m_derivedStats.m_nClassLevels[0] = 1;
+            sprite->m_derivedStats.m_nClassLevels[1] = 2;
+            our.Screen()->m_nExtraSkillPoints = points;
+            our.Screen()->m_nClass = nClass;
+            uint8_t* panel = MakePanelBlock(55);
+            std::vector<uint8_t*> controls;
+            for (DWORD id = 14; id <= 31; id++) {
+                controls.push_back(WallMakeControl(id, panel, 0, 0));
+            }
+            std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+            PutListObject(panel + 4, raw.data(), raw.size());
+            g_wallLog.clear();
+            oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+                reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+            oracle_test::EntryPatch enablePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetEnabled)),
+                reinterpret_cast<const void*>(&WallRecordSetEnabled));
+            our.Screen()->ResetSkillsPanel(reinterpret_cast<CUIPanel*>(panel), sprite, 0);
+            const std::vector<std::string> oursLog = g_wallLog;
+            const std::string oursToken = WallReadOurToken(our.Chitin()->m_cTlkTable, "number");
+            ctx.CountInputs(1);
+            oracle::Compare(ctx, originalToken, oursToken);
+            WallCompareLog(ctx, originalLog, oursLog);
+            g_pBaldurChitin = nullptr;
+            g_pChitin = nullptr;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5DAA40 CScreenCharacter::UpdateAbilitiesPanel
+
+void WallUpdateAbilitiesPanelCase(CaseContext& ctx)
+{
+    const BYTE patterns[][6] = {
+        { 8, 10, 11, 12, 15, 9 },
+        { 10, 11, 10, 10, 10, 11 },
+        { 12, 8, 9, 15, 11, 14 },
+    };
+    for (int variant = 0; variant < 3; variant++) {
+        for (int points : { -1, 0, 1, 4 }) {
+            ctx.SetInputs("variant " + Num(variant) + ", extra points " + Num(points));
+            const BYTE* abilities = patterns[variant];
+            std::vector<std::string> originalLog;
+            uint32_t originalBar = 0;
+            ctx.SetInputs("variant " + Num(variant) + ", extra points " + Num(points));
+            ctx.CallOriginal([&] {
+                const OriginalEngine engine = BuildOriginalEngine();
+                uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+                uint8_t* tempBase = OriginalBlock(0x300);
+                uint8_t* panel = MakePanelBlock(7);
+                std::vector<uint8_t*> controls;
+                uint8_t* scroll = WallMakeControl(28, panel, 0, 0);
+                controls.push_back(WallMakeControl(0, panel, 0, 0));
+                controls.push_back(scroll);
+                for (DWORD id = 16; id <= 27; id++) {
+                    controls.push_back(WallMakeControl(id, panel, 0, 0));
+                }
+                std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+                PutListObject(panel + 4, raw.data(), raw.size());
+                std::vector<uint8_t*> panels = { panel };
+                WallAttachOriginalPanels(engine.screen, panels);
+                WallSetOriginalPopup(engine.screen, panel);
+                Put<int32_t>(engine.screen + kCharExtraAbilityPointsOffset, points);
+                Put<uint32_t>(engine.screen + kCharTempBaseStatsOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(tempBase)));
+                static const int abilityOffsets[6] = { 0, 3, 4, 1, 2, 5 };
+                for (int i = 0; i < 6; i++) {
+                    Put<uint8_t>(sprite + kSpriteBaseStats + kCreatureAbilityBase + abilityOffsets[i], abilities[i]);
+                    Put<uint8_t>(tempBase + kCreatureAbilityBase + abilityOffsets[i],
+                        static_cast<uint8_t>(i % 2 == 0 ? abilities[i] - 1 : abilities[i]));
+                }
+                g_wallLog.clear();
+                oracle_test::EntryPatch labelPatch(kOrigUpdateLabel, reinterpret_cast<const void*>(&WallRecordUpdateLabelOriginal));
+                oracle_test::EntryPatch highlightPatch(kOrigHighlightLabel, reinterpret_cast<const void*>(&WallRecordHighlightLabelOriginal));
+                oracle_test::EntryPatch enablePatch(kOrigSetEnabled, reinterpret_cast<const void*>(&WallRecordSetEnabled));
+                reinterpret_cast<void(__fastcall*)(void*, void*, void*)>(0x5DAA40)(engine.screen, nullptr, sprite);
+                originalLog = g_wallLog;
+                originalBar = *reinterpret_cast<uint32_t*>(engine.screen + 0xFA) == static_cast<uint32_t>(reinterpret_cast<uintptr_t>(scroll))
+                    ? 1
+                    : 0;
+            });
+
+            const OurEngine our = BuildOurEngine();
+            g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+            auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+            auto* tempBase = reinterpret_cast<CCreatureFileHeader*>(new uint8_t[sizeof(CCreatureFileHeader)]());
+            uint8_t* panel = MakePanelBlock(7);
+            std::vector<uint8_t*> controls;
+            uint8_t* scroll = WallMakeControl(28, panel, 0, 0);
+            controls.push_back(WallMakeControl(0, panel, 0, 0));
+            controls.push_back(scroll);
+            for (DWORD id = 16; id <= 27; id++) {
+                controls.push_back(WallMakeControl(id, panel, 0, 0));
+            }
+            std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+            PutListObject(panel + 4, raw.data(), raw.size());
+            std::vector<uint8_t*> panels = { panel };
+            WallAttachOursPanels(our.Screen(), panels);
+            our.Screen()->m_lPopupStack.AddTail(reinterpret_cast<CUIPanel*>(panel));
+            our.Screen()->m_nExtraAbilityPoints = points;
+            our.Screen()->m_pTempBaseStats = tempBase;
+            BYTE* baseFields[6] = { &sprite->m_baseStats.m_STRBase, &sprite->m_baseStats.m_DEXBase,
+                &sprite->m_baseStats.m_CONBase, &sprite->m_baseStats.m_INTBase, &sprite->m_baseStats.m_WISBase,
+                &sprite->m_baseStats.m_CHRBase };
+            BYTE* tempFields[6] = { &tempBase->m_STRBase, &tempBase->m_DEXBase, &tempBase->m_CONBase,
+                &tempBase->m_INTBase, &tempBase->m_WISBase, &tempBase->m_CHRBase };
+            for (int i = 0; i < 6; i++) {
+                *baseFields[i] = abilities[i];
+                *tempFields[i] = static_cast<BYTE>(i % 2 == 0 ? abilities[i] - 1 : abilities[i]);
+            }
+            g_wallLog.clear();
+            oracle_test::EntryPatch labelPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateLabel)),
+                reinterpret_cast<const void*>(&WallRecordUpdateLabelOurs));
+            oracle_test::EntryPatch highlightPatch(
+                WallOurAddress(reinterpret_cast<const void*>(&ProbeWallHighlightLabel)),
+                reinterpret_cast<const void*>(&WallRecordHighlightLabelOurs));
+            oracle_test::EntryPatch enablePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetEnabled)),
+                reinterpret_cast<const void*>(&WallRecordSetEnabled));
+            our.Screen()->UpdateAbilitiesPanel(sprite);
+            const std::vector<std::string> oursLog = g_wallLog;
+            const uint32_t oursBar = reinterpret_cast<uint8_t*>(our.Screen()->m_pCurrentScrollBar) == scroll ? 1 : 0;
+            ctx.CountInputs(1);
+            oracle::Compare(ctx, originalBar, oursBar);
+            WallCompareLog(ctx, originalLog, oursLog);
+            g_pBaldurChitin = nullptr;
+            g_pChitin = nullptr;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5F8B50 CUIControlButtonCharacterInformationFolder::OnLButtonClick
+
+void WallInformationFolderClickCase(CaseContext& ctx)
+{
+    for (DWORD id : { 60u, 61u, 62u, 63u }) {
+        for (int oldFolder : { 0, 1, 2, 3 }) {
+            ctx.SetInputs("folder button " + Num(id) + ", previous folder " + Num(oldFolder));
+            std::vector<std::string> originalLog;
+            uint8_t originalFolder = 0xAA;
+            ctx.CallOriginal([&] {
+                const OriginalEngine engine = BuildOriginalEngine();
+                Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+                g_wallScreen = engine.screen;
+                g_wallManager = engine.screen + 0x30;
+                uint8_t* text = new uint8_t[0xB00]();
+                uint8_t* list = new uint8_t[0x20]();
+                uint8_t* node = new uint8_t[0x10]();
+                uint8_t* dummy = new uint8_t[0x20]();
+                Put<uint32_t>(node + 8, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(dummy)));
+                Put<uint32_t>(list + 4, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(node)));
+                Put<uint32_t>(list + 8, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(node)));
+                Put<uint32_t>(list + 0xC, 1);
+                Put<uint32_t>(text + 0x52, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(list)));
+                Put<uint32_t>(text + kControlIdOffset, 45);
+                std::vector<uint8_t*> controls = { text };
+                uint8_t* panel = WallMakePanel(2, controls);
+                uint8_t* button = WallMakeControl(id, panel, 0, 0);
+                std::vector<uint8_t*> panels = { panel };
+                WallAttachOriginalPanels(engine.screen, panels);
+                Put<uint8_t>(engine.screen + 0x1844, static_cast<uint8_t>(oldFolder));
+                g_wallControl = engine.screen;
+                g_wallTextDisplay = text;
+                g_wallListNode = node;
+                g_wallLog.clear();
+                oracle_test::EntryPatch topPatch(kOrigSetTopString, reinterpret_cast<const void*>(&WallRecordSetTopString));
+                oracle_test::EntryPatch mainPatch(kOrigUpdateMainPanel, reinterpret_cast<const void*>(&WallRecordUpdateMainPanel));
+                reinterpret_cast<void(__fastcall*)(void*, void*, int32_t, int32_t)>(kOrigInfoFolderClick)(button, nullptr, 0, 0);
+                originalLog = g_wallLog;
+                originalFolder = engine.screen[0x1844];
+            });
+
+            const OurEngine our = BuildOurEngine();
+            g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+            Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            g_wallScreen = our.screen;
+            g_wallManager = &our.Screen()->m_cUIManager;
+            uint8_t* text = new uint8_t[0xB00]();
+            uint8_t* list = new uint8_t[0x20]();
+            uint8_t* node = new uint8_t[0x10]();
+            uint8_t* dummy = new uint8_t[0x20]();
+            Put<uint32_t>(node + 8, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(dummy)));
+            Put<uint32_t>(list + 4, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(node)));
+            Put<uint32_t>(list + 8, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(node)));
+            Put<uint32_t>(list + 0xC, 1);
+            reinterpret_cast<CUIControlTextDisplay*>(text)->m_plstStrings = reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(list);
+            Put<uint32_t>(text + kControlIdOffset, 45);
+            std::vector<uint8_t*> controls = { text };
+            uint8_t* panel = WallMakePanel(2, controls);
+            uint8_t* button = WallMakeControl(id, panel, 0, 0);
+            std::vector<uint8_t*> panels = { panel };
+            WallAttachOursPanels(our.Screen(), panels);
+            our.Screen()->field_1844 = static_cast<unsigned char>(oldFolder);
+            g_wallControl = our.Screen();
+            g_wallTextDisplay = text;
+            g_wallListNode = node;
+            g_wallLog.clear();
+            oracle_test::EntryPatch topPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetTopString)),
+                reinterpret_cast<const void*>(&WallRecordSetTopString));
+            oracle_test::EntryPatch mainPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateMainPanel)),
+                reinterpret_cast<const void*>(&WallRecordUpdateMainPanel));
+            reinterpret_cast<CUIControlButtonCharacterInformationFolder*>(button)
+                ->CUIControlButtonCharacterInformationFolder::OnLButtonClick(CPoint(0, 0));
+            const std::vector<std::string> oursLog = g_wallLog;
+            ctx.CountInputs(1);
+            oracle::Compare(ctx, static_cast<int32_t>(originalFolder), static_cast<int32_t>(our.Screen()->field_1844));
+            WallCompareLog(ctx, originalLog, oursLog);
+            g_pBaldurChitin = nullptr;
+            g_pChitin = nullptr;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5E71A0 CScreenCharacter::ResetErrorPanel
+
+void WallResetErrorPanelCase(CaseContext& ctx)
+{
+    struct Arm {
+        DWORD panelId;
+        DWORD errorTextId;
+        int32_t buttonText[3];
+    };
+    const Arm arms[] = {
+        { 9, 5000, { 7001, 0, 0 } },
+        { 10, 123, { 7002, 7003, 0 } },
+        { 50, 0xFFFFFFFFu, { 7004, 7005, 7006 } },
+    };
+    for (const Arm& arm : arms) {
+        ctx.SetInputs("panel " + Num(arm.panelId) + ", error text " + Num(arm.errorTextId));
+        std::vector<std::string> originalLog;
+        int32_t originalButtons = 0;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            uint8_t* text = new uint8_t[0xB00]();
+            Put<uint32_t>(text + kControlIdOffset, 3);
+            uint8_t* button0 = WallMakeControl(0, nullptr, 0, 0);
+            uint8_t* button1 = WallMakeControl(1, nullptr, 0, 0);
+            uint8_t* button2 = WallMakeControl(2, nullptr, 0, 0);
+            std::vector<uint8_t*> controls = { text, button0, button1, button2 };
+            uint8_t* panel = WallMakePanel(arm.panelId, controls);
+            Put<uint32_t>(button0 + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            Put<uint32_t>(button1 + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            Put<uint32_t>(button2 + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            Put<uint32_t>(engine.screen + 0x7CA, arm.errorTextId);
+            for (int i = 0; i < 3; i++) {
+                Put<int32_t>(engine.screen + 0x7D2 + i * 4, arm.buttonText[i]);
+            }
+            Put<int32_t>(engine.screen + 0x7CE, 0x55);
+            g_wallTextDisplay = text;
+            g_wallLog.clear();
+            oracle_test::EntryPatch fetchPatch(kOrigTlkFetch, reinterpret_cast<const void*>(&WallRecordTlkFetch));
+            oracle_test::EntryPatch removePatch(kOrigRemoveAll, reinterpret_cast<const void*>(&WallRecordRemoveAll));
+            oracle_test::EntryPatch textPatch(kOrigUpdateText, reinterpret_cast<const void*>(&WallRecordUpdateTextOriginal));
+            reinterpret_cast<void(__fastcall*)(void*, void*, void*)>(kOrigResetErrorPanel)(engine.screen, nullptr, panel);
+            originalLog = g_wallLog;
+            std::memcpy(&originalButtons, engine.screen + 0x7CE, 4);
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        uint8_t* text = new uint8_t[0xB00]();
+        Put<uint32_t>(text + kControlIdOffset, 3);
+        uint8_t* button0 = WallMakeControl(0, nullptr, 0, 0);
+        uint8_t* button1 = WallMakeControl(1, nullptr, 0, 0);
+        uint8_t* button2 = WallMakeControl(2, nullptr, 0, 0);
+        std::vector<uint8_t*> controls = { text, button0, button1, button2 };
+        uint8_t* panel = WallMakePanel(arm.panelId, controls);
+        Put<uint32_t>(button0 + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+        Put<uint32_t>(button1 + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+        Put<uint32_t>(button2 + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+        our.Screen()->m_dwErrorTextId = arm.errorTextId;
+        for (int i = 0; i < 3; i++) {
+            our.Screen()->m_strErrorButtonText[i] = arm.buttonText[i];
+        }
+        our.Screen()->m_nNumErrorButtons = 0x55;
+        g_wallTextDisplay = text;
+        g_wallLog.clear();
+        oracle_test::EntryPatch fetchPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallTlkFetch)),
+            reinterpret_cast<const void*>(&WallRecordTlkFetch));
+        oracle_test::EntryPatch removePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallRemoveAll)),
+            reinterpret_cast<const void*>(&WallRecordRemoveAll));
+        oracle_test::EntryPatch textPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateText)),
+            reinterpret_cast<const void*>(&WallRecordUpdateTextOurs));
+        our.Screen()->ResetErrorPanel(reinterpret_cast<CUIPanel*>(panel));
+        const std::vector<std::string> oursLog = g_wallLog;
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, originalButtons, our.Screen()->m_nNumErrorButtons);
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5EB5E0 CUIControlButtonCharacterClassSelection::OnLButtonClick
+
+void __fastcall WallRecordSetAIType(void* self, void* edx, const void* typeAI, int updateLive, int updateStart)
+{
+    (void)edx;
+    const uint8_t* type = static_cast<const uint8_t*>(typeAI);
+    uint32_t race = 0;
+    uint32_t subRace = 0;
+    uint32_t nClass = 0;
+    uint32_t gender = 0;
+    uint32_t alignment = 0;
+    int32_t classMask = 0;
+    if (type != nullptr) {
+        race = type[6];
+        subRace = type[7];
+        nClass = type[8];
+        gender = type[0x14];
+        alignment = type[0x15];
+        std::memcpy(&classMask, type + 0x18, 4);
+    }
+    WallAdd(std::string("setAIType self=") + (self == g_wallSprite ? "1" : "0") + " race=" + Num(race)
+        + " sub=" + Num(subRace) + " class=" + Num(nClass) + " gender=" + Num(gender) + " align="
+        + Num(alignment) + " mask=" + Num(classMask) + " live=" + Num(updateLive) + " start="
+        + Num(updateStart));
+}
+
+void** WallSpriteVtable()
+{
+    static void* slots[0x140 / 4];
+    static bool initialized = false;
+    if (!initialized) {
+        for (void*& slot : slots) {
+            slot = reinterpret_cast<void*>(&WallNeutralStub);
+        }
+        slots[0xBC / 4] = reinterpret_cast<void*>(&WallRecordSetAIType);
+        initialized = true;
+    }
+    return slots;
+}
+
+struct WallAlignmentTables {
+    std::vector<std::string> cols;
+    std::vector<std::string> rows;
+    std::vector<std::string> cells;
+    std::string text;
+    std::vector<std::string> xpCols;
+    std::vector<std::string> xpRows;
+    std::vector<std::string> xpCells;
+    std::string xpText;
+};
+
+WallAlignmentTables BuildWallAlignmentTables()
+{
+    WallAlignmentTables t;
+    t.cols = { "L_G", "L_N", "L_E", "N_G", "N_N", "N_E", "C_G", "C_N", "C_E" };
+    t.rows = { "BARBARIAN", "BARD", "CLERIC", "DRUID", "FIGHTER", "MONK", "PALADIN", "RANGER", "ROGUE",
+        "SORCERER", "WIZARD" };
+    for (size_t r = 0; r < t.rows.size(); r++) {
+        for (size_t c = 0; c < t.cols.size(); c++) {
+            t.cells.push_back(((r + c) % 3) == 0 ? "0" : "1");
+        }
+    }
+    t.text = TableText(t.cols, t.rows, t.cells, "1");
+
+    t.xpRows = { "LEVEL" };
+    for (int c = 0; c < 40; c++) {
+        t.xpCols.push_back("L" + std::to_string(c));
+        t.xpCells.push_back(std::to_string(1000000 + c * 1000));
+    }
+    t.xpText = TableText(t.xpCols, t.xpRows, t.xpCells, "1000000");
+    return t;
+}
+
+void InstallWallAlignmentOriginal(uint8_t* game, const WallAlignmentTables& t)
+{
+    FillOriginalC2DArray(game + 0xB38, t.cols, t.rows, t.cells, "1");
+    FillOriginalC2DArray(game + 0x604, t.xpCols, t.xpRows, t.xpCells, "1000000");
+}
+
+void InstallWallAlignmentOurs(CInfGame* game, const WallAlignmentTables& t)
+{
+    new (&game->m_ruleTables.m_tAlignment) C2DArray();
+    game->m_ruleTables.m_tAlignment.LoadText(CString(t.text.c_str()));
+    new (&game->m_ruleTables.m_tExperienceLevels) C2DArray();
+    game->m_ruleTables.m_tExperienceLevels.LoadText(CString(t.xpText.c_str()));
+}
+
+void WallClassSelectionClickCase(CaseContext& ctx)
+{
+    const WallAlignmentTables tables = BuildWallAlignmentTables();
+    struct Arm {
+        DWORD buttonId;
+        BYTE race;
+        BYTE alignment;
+        bool fallen;
+    };
+    const Arm arms[] = {
+        { 2, CAIOBJECTTYPE_R_HUMAN, CAIOBJECTTYPE_LAWFUL_GOOD, false },
+        { 7, CAIOBJECTTYPE_R_ELF, CAIOBJECTTYPE_NEUTRAL, false },
+        { 8, CAIOBJECTTYPE_R_HALFLING, CAIOBJECTTYPE_CHAOTIC_GOOD, false },
+        { 12, CAIOBJECTTYPE_R_HUMAN, CAIOBJECTTYPE_NEUTRAL_EVIL, true },
+        { 6, CAIOBJECTTYPE_R_GOBLIN, CAIOBJECTTYPE_LAWFUL_NEUTRAL, false },
+    };
+    for (const Arm& arm : arms) {
+        ctx.SetInputs("class button " + Num(arm.buttonId) + ", race " + Num(arm.race) + ", alignment "
+            + Num(arm.alignment) + (arm.fallen ? ", fallen" : ""));
+        uint32_t originalClass = 0;
+        std::vector<std::string> originalLog;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            InstallWallAlignmentOriginal(engine.game, tables);
+            Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            g_wallScreen = engine.screen;
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            reinterpret_cast<void(__fastcall*)(void*, void*)>(0x443B30)(sprite + kSpriteDerivedStatsOffset, nullptr);
+            reinterpret_cast<OriginalCStringFn>(kOriginalCString)(sprite + 0x3E36, nullptr, "");
+            Put<uint8_t>(sprite + 0x3E36 + 6, arm.race);
+            Put<uint8_t>(sprite + 0x3E36 + 0x15, arm.alignment);
+            Put<uint8_t>(sprite + 0x3E36 + 0x18, 0); // class mask low byte
+            Put<uint8_t>(sprite + kSpriteDerivedStatsOffset + 0x46, 1);
+            Put<int32_t>(sprite + kSpriteDerivedStatsOffset + 0x64, 0);
+            Put<uint8_t>(sprite + kSpriteBaseStats + 0x2FB, arm.fallen ? 0x0C : 0);
+            Put<uint32_t>(sprite, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallSpriteVtable())));
+            uint8_t* entries = OriginalBlock(0x0C);
+            WallInitOriginalArray(engine.game, entries, sprite, 1);
+            Put<int32_t>(engine.screen + kSelectedCharacterOffset, 0);
+            uint8_t* tempDerived = OriginalBlock(0x800);
+            Put<int32_t>(tempDerived + 0x46, 1);
+            Put<uint32_t>(engine.screen + kTempDerivedStatsOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(tempDerived)));
+            uint8_t* manager = OriginalBlock(0x100);
+            Put<uint32_t>(manager + 0x36, static_cast<uint32_t>(0x848218u));
+            InitializeOriginalCriticalSection(manager + 0x3E);
+            uint8_t* panel = MakePanelBlock(54);
+            Put<uint32_t>(panel, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(manager)));
+            uint8_t* control = OriginalBlock(0x700);
+            Put<uint32_t>(control, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallControlVtable())));
+            Put<uint32_t>(control + kControlIdOffset, arm.buttonId);
+            Put<uint32_t>(control + kControlPanelOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            g_wallSprite = sprite;
+            g_wallControl = control;
+            g_wallLog.clear();
+            oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+            oracle_test::EntryPatch popupPatch(kOrigUpdatePopupPanel, reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+            reinterpret_cast<void(__fastcall*)(void*, void*, int32_t, int32_t)>(kOrigClassSelectionClick)(control, nullptr, 0, 0);
+            originalLog = g_wallLog;
+            originalClass = engine.screen[kClassOffset];
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        InstallWallAlignmentOurs(our.Game(), tables);
+        Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+        g_wallScreen = our.screen;
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        new (&sprite->m_derivedStats) CDerivedStats();
+        new (&sprite->m_startTypeAI) CAIObjectType();
+        sprite->m_startTypeAI.m_nRace = arm.race;
+        sprite->m_startTypeAI.m_nAlignment = arm.alignment;
+        sprite->m_startTypeAI.m_nClassMask = 0;
+        sprite->m_derivedStats.m_nLevel = 1;
+        sprite->m_derivedStats.m_nXP = 0;
+        sprite->m_baseStats.field_2FB = arm.fallen ? 0x0C : 0;
+        Put<uint32_t>(reinterpret_cast<uint8_t*>(sprite),
+            static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallSpriteVtable())));
+        WallInitOursArray(our.Game(), sprite, 1);
+        our.Screen()->m_nSelectedCharacter = 0;
+        auto* tempDerived = reinterpret_cast<CDerivedStats*>(new uint8_t[sizeof(CDerivedStats)]());
+        tempDerived->m_nLevel = 1;
+        our.Screen()->m_pTempDerivedStats = tempDerived;
+        auto* manager = reinterpret_cast<CUIManager*>(new uint8_t[sizeof(CUIManager)]());
+        new (&manager->field_36) CCriticalSection();
+        uint8_t* panel = MakePanelBlock(54);
+        reinterpret_cast<CUIPanel*>(panel)->m_pManager = manager;
+        auto* control = reinterpret_cast<CUIControlButtonCharacterClassSelection*>(
+            new uint8_t[sizeof(CUIControlButtonCharacterClassSelection)]());
+        Put<uint32_t>(reinterpret_cast<uint8_t*>(control),
+            static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallControlVtable())));
+        control->m_nID = arm.buttonId;
+        control->m_pPanel = reinterpret_cast<CUIPanel*>(panel);
+        g_wallSprite = sprite;
+        g_wallControl = control;
+        g_wallLog.clear();
+        oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+            reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+        oracle_test::EntryPatch popupPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdatePopupPanel)),
+            reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+        control->CUIControlButtonCharacterClassSelection::OnLButtonClick(CPoint(0, 0));
+        const std::vector<std::string> oursLog = g_wallLog;
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, static_cast<int32_t>(originalClass),
+            static_cast<int32_t>(our.Screen()->m_nClass));
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5F8C90 CScreenCharacter::sub_5F8C90 and 0x5F91F0 sub_5F91F0 (information
+// popup 57 refresh/help rows)
+
+struct WallHelpTable {
+    std::vector<std::string> cols;
+    std::vector<std::string> rows;
+    std::vector<std::string> cells;
+    std::string text;
+};
+
+WallHelpTable BuildWallHelpTable(int folder)
+{
+    WallHelpTable t;
+    t.cols = { "ID", "DESC" };
+    for (int r = 0; r < 24; r++) {
+        t.rows.push_back("H" + std::to_string(r));
+        t.cells.push_back(std::to_string(5000 + folder * 100 + r));
+        t.cells.push_back(std::to_string(6000 + folder * 100 + r));
+    }
+    t.text = TableText(t.cols, t.rows, t.cells, "0");
+    return t;
+}
+
+void InstallWallHelpOriginal(uint8_t* game, const WallHelpTable (&help)[4])
+{
+    FillOriginalC2DArray(game + 0x1AC8, help[0].cols, help[0].rows, help[0].cells, "0");
+    FillOriginalC2DArray(game + 0x1AEC, help[1].cols, help[1].rows, help[1].cells, "0");
+    FillOriginalC2DArray(game + 0x1B10, help[2].cols, help[2].rows, help[2].cells, "0");
+    FillOriginalC2DArray(game + 0x1B34, help[3].cols, help[3].rows, help[3].cells, "0");
+}
+
+void InstallWallHelpOurs(CInfGame* game, const WallHelpTable (&help)[4])
+{
+    new (&game->m_ruleTables.m_tHelp01) C2DArray();
+    game->m_ruleTables.m_tHelp01.LoadText(CString(help[0].text.c_str()));
+    new (&game->m_ruleTables.m_tHelp02) C2DArray();
+    game->m_ruleTables.m_tHelp02.LoadText(CString(help[1].text.c_str()));
+    new (&game->m_ruleTables.m_tHelp03) C2DArray();
+    game->m_ruleTables.m_tHelp03.LoadText(CString(help[2].text.c_str()));
+    new (&game->m_ruleTables.m_tHelp04) C2DArray();
+    game->m_ruleTables.m_tHelp04.LoadText(CString(help[3].text.c_str()));
+}
+
+void __fastcall WallRecordAdjustScrollBar(void* self, void* edx, int a1, int a2, int a3)
+{
+    (void)edx;
+    WallAdd(std::string("scroll self=") + (self == g_wallControl ? "1" : "0") + " a1=" + Num(a1) + " a2="
+        + Num(a2) + " a3=" + Num(a3));
+}
+
+__declspec(noinline) void ProbeWallAdjustScrollBar(CUIControlScrollBar* self, int a1, int a2, int a3)
+{
+    self->AdjustScrollBar(static_cast<SHORT>(a1), static_cast<SHORT>(a2), static_cast<SHORT>(a3));
+    g_wallProbeSink = 17;
+}
+
+constexpr uintptr_t kOrigAdjustScrollBar = 0x4E4C80;
+
+void WallInfoListRefreshCase(CaseContext& ctx)
+{
+    const WallFeatTable feats = BuildWallFeatTable();
+    const WallSkillTables skills = BuildWallSkillTables();
+    WallHelpTable help[4];
+    for (int i = 0; i < 4; i++) {
+        help[i] = BuildWallHelpTable(i);
+    }
+    struct Arm {
+        int folder;
+        int field1846;
+        int field1852;
+    };
+    for (int folder = 0; folder <= 5; folder++) {
+        for (int previous : { 0, 1 }) {
+            Arm arm = { folder, folder == 0 ? (previous != 0 ? 1 : 0) : (previous != 0 ? folder - 1 : folder), 0 };
+            if (previous == 0) {
+                arm.field1846 = arm.folder;
+            } else {
+                arm.field1846 = arm.folder == 0 ? 1 : 0;
+            }
+            ctx.SetInputs("folder " + Num(arm.folder) + ", previous folder " + Num(arm.field1846));
+            std::vector<std::string> originalLog;
+            int32_t originalFolder = 0;
+            int32_t originalCount = 0;
+            int32_t originalTop = 0;
+            ctx.CallOriginal([&] {
+                const OriginalEngine engine = BuildOriginalEngine();
+                InstallWallFeatsOriginal(engine.game, feats);
+                InstallWallSkillsOriginal(engine.game, skills);
+                InstallWallHelpOriginal(engine.game, help);
+                Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+                uint8_t* panel = MakePanelBlock(57);
+                uint8_t* scroll = WallMakeControl(4, panel, 0, 0);
+                std::vector<uint8_t*> controls = { scroll };
+                std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+                PutListObject(panel + 4, raw.data(), raw.size());
+                std::vector<uint8_t*> panels = { panel };
+                WallAttachOriginalPanels(engine.screen, panels);
+                Put<int32_t>(engine.screen + 0x1846, arm.field1846);
+                Put<int32_t>(engine.screen + 0x1852, arm.field1852);
+                Put<int32_t>(engine.screen + 0x184E, 0);
+                g_wallControl = scroll;
+                g_wallLog.clear();
+                oracle_test::EntryPatch labelPatch(kOrigUpdateLabel, reinterpret_cast<const void*>(&WallRecordUpdateLabelOriginal));
+                oracle_test::EntryPatch highlightPatch(kOrigHighlightLabel, reinterpret_cast<const void*>(&WallRecordHighlightLabelOriginal));
+                oracle_test::EntryPatch subPatch(kOrigSub5F91F0, reinterpret_cast<const void*>(&WallRecordSub5F91F0));
+                oracle_test::EntryPatch scrollPatch(kOrigAdjustScrollBar, reinterpret_cast<const void*>(&WallRecordAdjustScrollBar));
+                oracle_test::EntryPatch fetchPatch(kOrigTlkFetch, reinterpret_cast<const void*>(&WallRecordTlkFetch));
+                reinterpret_cast<void(__fastcall*)(void*, void*, int32_t)>(kOrigSub5F8C90)(engine.screen, nullptr, folder);
+                originalLog = g_wallLog;
+                std::memcpy(&originalFolder, engine.screen + 0x1846, 4);
+                std::memcpy(&originalCount, engine.screen + 0x184E, 4);
+                std::memcpy(&originalTop, engine.screen + 0x1852, 4);
+            });
+
+            const OurEngine our = BuildOurEngine();
+            g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+            InstallWallFeatsOurs(our.Game(), feats);
+            InstallWallSkillsOurs(our.Game(), skills);
+            InstallWallHelpOurs(our.Game(), help);
+            Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            uint8_t* panel = MakePanelBlock(57);
+            uint8_t* scroll = WallMakeControl(4, panel, 0, 0);
+            std::vector<uint8_t*> controls = { scroll };
+            uint8_t* panelPtr = WallMakePanel(57, controls);
+            (void)panel;
+            std::vector<uint8_t*> panels = { panelPtr };
+            WallAttachOursPanels(our.Screen(), panels);
+            our.Screen()->field_1846 = arm.field1846;
+            our.Screen()->field_1852 = arm.field1852;
+            our.Screen()->field_184E = 0;
+            g_wallControl = scroll;
+            g_wallLog.clear();
+            oracle_test::EntryPatch labelPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateLabel)),
+                reinterpret_cast<const void*>(&WallRecordUpdateLabelOurs));
+            oracle_test::EntryPatch highlightPatch(
+                WallOurAddress(reinterpret_cast<const void*>(&ProbeWallHighlightLabel)),
+                reinterpret_cast<const void*>(&WallRecordHighlightLabelOurs));
+            oracle_test::EntryPatch subPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSub5F91F0)),
+                reinterpret_cast<const void*>(&WallRecordSub5F91F0));
+            oracle_test::EntryPatch scrollPatch(
+                WallOurAddress(reinterpret_cast<const void*>(&ProbeWallAdjustScrollBar)),
+                reinterpret_cast<const void*>(&WallRecordAdjustScrollBar));
+            oracle_test::EntryPatch fetchPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallTlkFetch)),
+                reinterpret_cast<const void*>(&WallRecordTlkFetch));
+            our.Screen()->sub_5F8C90(folder);
+            const std::vector<std::string> oursLog = g_wallLog;
+            ctx.CountInputs(1);
+            oracle::Compare(ctx, originalFolder, our.Screen()->field_1846);
+            oracle::Compare(ctx, originalCount, our.Screen()->field_184E);
+            oracle::Compare(ctx, originalTop, our.Screen()->field_1852);
+            WallCompareLog(ctx, originalLog, oursLog);
+            g_pBaldurChitin = nullptr;
+            g_pChitin = nullptr;
+        }
+    }
+}
+
+void WallInfoHelpRefreshCase(CaseContext& ctx)
+{
+    const WallFeatTable feats = BuildWallFeatTable();
+    const WallSkillTables skills = BuildWallSkillTables();
+    WallHelpTable help[4];
+    for (int i = 0; i < 4; i++) {
+        help[i] = BuildWallHelpTable(i);
+    }
+    struct Arm {
+        int folder;
+        int helpIndex;
+        int top;
+        int count;
+    };
+    const Arm arms[] = {
+        { 0, 0, 0, 0 },
+        { 0, 5, 0, 5 },
+        { 1, 3, 4, 15 },
+        { 2, 12, 0, 11 },
+        { 2, 25, 0, 11 },
+        { 3, 7, 2, 3 },
+        { 4, 14, 0, 11 },
+        { 5, 9, 0, 8 },
+    };
+    for (const Arm& arm : arms) {
+        ctx.SetInputs("folder " + Num(arm.folder) + ", item " + Num(arm.helpIndex) + ", top " + Num(arm.top)
+            + ", count " + Num(arm.count));
+        std::vector<std::string> originalLog;
+        int32_t originalA = 0;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            InstallWallFeatsOriginal(engine.game, feats);
+            InstallWallSkillsOriginal(engine.game, skills);
+            InstallWallHelpOriginal(engine.game, help);
+            Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            uint8_t* panel = MakePanelBlock(57);
+            std::vector<uint8_t*> controls;
+            for (DWORD id = 71; id <= 81; id++) {
+                controls.push_back(WallMakeControl(id, panel, 0, 0));
+            }
+            std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+            PutListObject(panel + 4, raw.data(), raw.size());
+            std::vector<uint8_t*> panels = { panel };
+            WallAttachOriginalPanels(engine.screen, panels);
+            Put<int32_t>(engine.screen + 0x1846, arm.folder);
+            Put<int32_t>(engine.screen + 0x1852, arm.top);
+            Put<int32_t>(engine.screen + 0x184E, arm.count);
+            Put<int32_t>(engine.screen + 0x184A, 0xAA);
+            g_wallLog.clear();
+            oracle_test::EntryPatch highlightPatch(kOrigHighlightLabel, reinterpret_cast<const void*>(&WallRecordHighlightLabelOriginal));
+            oracle_test::EntryPatch enablePatch(kOrigSetEnabled, reinterpret_cast<const void*>(&WallRecordSetEnabled));
+            oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+            oracle_test::EntryPatch fetchPatch(kOrigTlkFetch, reinterpret_cast<const void*>(&WallRecordTlkFetch));
+            reinterpret_cast<void(__fastcall*)(void*, void*, int32_t)>(kOrigSub5F91F0)(engine.screen, nullptr, arm.helpIndex);
+            originalLog = g_wallLog;
+            std::memcpy(&originalA, engine.screen + 0x184A, 4);
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        InstallWallFeatsOurs(our.Game(), feats);
+        InstallWallSkillsOurs(our.Game(), skills);
+        InstallWallHelpOurs(our.Game(), help);
+        Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+        uint8_t* panel = MakePanelBlock(57);
+        std::vector<uint8_t*> controls;
+        for (DWORD id = 71; id <= 81; id++) {
+            controls.push_back(WallMakeControl(id, panel, 0, 0));
+        }
+        uint8_t* panelPtr = WallMakePanel(57, controls);
+        std::vector<uint8_t*> panels = { panelPtr };
+        WallAttachOursPanels(our.Screen(), panels);
+        our.Screen()->field_1846 = arm.folder;
+        our.Screen()->field_1852 = arm.top;
+        our.Screen()->field_184E = arm.count;
+        our.Screen()->field_184A = 0xAA;
+        g_wallLog.clear();
+        oracle_test::EntryPatch highlightPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallHighlightLabel)),
+            reinterpret_cast<const void*>(&WallRecordHighlightLabelOurs));
+        oracle_test::EntryPatch enablePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetEnabled)),
+            reinterpret_cast<const void*>(&WallRecordSetEnabled));
+        oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+            reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+        oracle_test::EntryPatch fetchPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallTlkFetch)),
+            reinterpret_cast<const void*>(&WallRecordTlkFetch));
+        our.Screen()->sub_5F91F0(arm.helpIndex);
+        const std::vector<std::string> oursLog = g_wallLog;
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, originalA, our.Screen()->field_184A);
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5E87E0 CScreenCharacter::UpdateFeatsPanel and
+// 0x5F7B00 CScreenCharacter::UpdateSkillsPanel
+
+int32_t __fastcall WallRecordProcessEffectList(void* self, void* edx)
+{
+    (void)edx;
+    WallAdd(std::string("processEffects self=") + (self == g_wallSprite ? "1" : "0"));
+    return 1;
+}
+
+void __fastcall WallRecordPanelInvalidate(void* self, void* edx, const void* rect)
+{
+    (void)edx;
+    WallAdd(std::string("invalidatePanel panel=") + Num(WallPanelId(self)) + " rect=" + (rect == nullptr ? "null" : "nonNull"));
+}
+
+__declspec(noinline) int32_t ProbeWallProcessEffectList(CGameSprite* self)
+{
+    const int32_t result = self->ProcessEffectList() ? 1 : 0;
+    g_wallProbeSink = 18;
+    return result;
+}
+
+__declspec(noinline) void ProbeWallPanelInvalidate(CUIPanel* self, const CRect* rect)
+{
+    self->InvalidateRect(rect);
+    g_wallProbeSink = 19;
+}
+
+constexpr uintptr_t kOrigProcessEffectList = 0x72DE60;
+constexpr uintptr_t kOrigPanelInvalidate = 0x4D3810;
+
+void WallUpdateFeatsPanelCase(CaseContext& ctx)
+{
+    const WallFeatTable feats = BuildWallFeatTable();
+    for (int topFeat : { 0, 7, 20 }) {
+        for (int extraFeats : { -1, 0, 2 }) {
+            ctx.SetInputs("feats panel top " + Num(topFeat) + ", extra " + Num(extraFeats));
+            std::vector<std::string> originalLog;
+            int32_t originalTop = 0;
+            ctx.CallOriginal([&] {
+                const OriginalEngine engine = BuildOriginalEngine();
+                InstallWallFeatsOriginal(engine.game, feats);
+                Put<int16_t>(engine.screen + kCharTopFeatOffset, static_cast<int16_t>(topFeat));
+                Put<int32_t>(engine.screen + kCharExtraFeatsOffset, extraFeats);
+                uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+                Put<uint32_t>(sprite + kSpriteFeats, 1u << 10);
+                uint8_t* panel = MakePanelBlock(56);
+                std::vector<uint8_t*> controls;
+                controls.push_back(WallMakeControl(0, panel, 0, 0));
+                controls.push_back(WallMakeControl(104, panel, 0, 0));
+                for (DWORD id = 14; id <= 31; id++) {
+                    controls.push_back(WallMakeControl(id, panel, 0, 0));
+                }
+                std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+                PutListObject(panel + 4, raw.data(), raw.size());
+                std::vector<uint8_t*> panels = { panel };
+                WallAttachOriginalPanels(engine.screen, panels);
+                WallSetOriginalPopup(engine.screen, panel);
+                g_wallSprite = sprite;
+                g_wallLog.clear();
+                oracle_test::EntryPatch labelPatch(kOrigUpdateLabel, reinterpret_cast<const void*>(&WallRecordUpdateLabelOriginal));
+                oracle_test::EntryPatch highlightPatch(kOrigHighlightLabel, reinterpret_cast<const void*>(&WallRecordHighlightLabelOriginal));
+                oracle_test::EntryPatch enablePatch(kOrigSetEnabled, reinterpret_cast<const void*>(&WallRecordSetEnabled));
+                oracle_test::EntryPatch scrollPatch(kOrigAdjustScrollBar, reinterpret_cast<const void*>(&WallRecordAdjustScrollBar));
+                oracle_test::EntryPatch fetchPatch(kOrigTlkFetch, reinterpret_cast<const void*>(&WallRecordTlkFetch));
+                oracle_test::EntryPatch effectPatch(kOrigProcessEffectList, reinterpret_cast<const void*>(&WallRecordProcessEffectList));
+                oracle_test::EntryPatch invalidatePatch(kOrigPanelInvalidate, reinterpret_cast<const void*>(&WallRecordPanelInvalidate));
+                reinterpret_cast<void(__fastcall*)(void*, void*, void*)>(0x5E87E0)(engine.screen, nullptr, sprite);
+                originalLog = g_wallLog;
+                int16_t top = 0;
+                std::memcpy(&top, engine.screen + kCharTopFeatOffset, 2);
+                originalTop = top;
+            });
+
+            const OurEngine our = BuildOurEngine();
+            g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+            InstallWallFeatsOurs(our.Game(), feats);
+            our.Screen()->m_nTopFeat = static_cast<SHORT>(topFeat);
+            our.Screen()->m_nExtraFeats = extraFeats;
+            auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+            sprite->m_baseStats.m_feats[10 >> 5] |= 1u << (10 & 0x1F);
+            uint8_t* panel = MakePanelBlock(56);
+            std::vector<uint8_t*> controls;
+            controls.push_back(WallMakeControl(0, panel, 0, 0));
+            controls.push_back(WallMakeControl(104, panel, 0, 0));
+            for (DWORD id = 14; id <= 31; id++) {
+                controls.push_back(WallMakeControl(id, panel, 0, 0));
+            }
+            uint8_t* panelPtr = WallMakePanel(56, controls);
+            std::vector<uint8_t*> panels = { panelPtr };
+            WallAttachOursPanels(our.Screen(), panels);
+            our.Screen()->m_lPopupStack.AddTail(reinterpret_cast<CUIPanel*>(panelPtr));
+            g_wallSprite = sprite;
+            g_wallLog.clear();
+            oracle_test::EntryPatch labelPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateLabel)),
+                reinterpret_cast<const void*>(&WallRecordUpdateLabelOurs));
+            oracle_test::EntryPatch highlightPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallHighlightLabel)),
+                reinterpret_cast<const void*>(&WallRecordHighlightLabelOurs));
+            oracle_test::EntryPatch enablePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetEnabled)),
+                reinterpret_cast<const void*>(&WallRecordSetEnabled));
+            oracle_test::EntryPatch scrollPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallAdjustScrollBar)),
+                reinterpret_cast<const void*>(&WallRecordAdjustScrollBar));
+            oracle_test::EntryPatch fetchPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallTlkFetch)),
+                reinterpret_cast<const void*>(&WallRecordTlkFetch));
+            oracle_test::EntryPatch effectPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallProcessEffectList)),
+                reinterpret_cast<const void*>(&WallRecordProcessEffectList));
+            oracle_test::EntryPatch invalidatePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallPanelInvalidate)),
+                reinterpret_cast<const void*>(&WallRecordPanelInvalidate));
+            our.Screen()->UpdateFeatsPanel(sprite);
+            const std::vector<std::string> oursLog = g_wallLog;
+            ctx.CountInputs(1);
+            oracle::Compare(ctx, originalTop, static_cast<int32_t>(our.Screen()->m_nTopFeat));
+            WallCompareLog(ctx, originalLog, oursLog);
+            g_pBaldurChitin = nullptr;
+            g_pChitin = nullptr;
+        }
+    }
+}
+
+void WallUpdateSkillsPanelCase(CaseContext& ctx)
+{
+    const WallSkillTables skills = BuildWallSkillTables();
+    for (int topSkill : { 0, 4, 7 }) {
+        for (int points : { -1, 0, 1, 3 }) {
+            for (BYTE nClass : { static_cast<BYTE>(CAIOBJECTTYPE_C_BARBARIAN), static_cast<BYTE>(CAIOBJECTTYPE_C_WIZARD) }) {
+                ctx.SetInputs("skills panel top " + Num(topSkill) + ", points " + Num(points) + ", class "
+                    + Num(nClass));
+                std::vector<std::string> originalLog;
+                int32_t originalTop = 0;
+                ctx.CallOriginal([&] {
+                    const OriginalEngine engine = BuildOriginalEngine();
+                    InstallWallSkillsOriginal(engine.game, skills);
+                    Put<int16_t>(engine.screen + kCharTopSkillOffset, static_cast<int16_t>(topSkill));
+                    Put<int32_t>(engine.screen + 0x798, points);
+                    Put<uint8_t>(engine.screen + kClassOffset, nClass);
+                    uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+                    Put<uint8_t>(sprite + kSpriteDerivedStatsOffset + 0x47, 1);
+                    Put<uint8_t>(sprite + kSpriteBaseStats + 0x210, 0);
+                    uint8_t* panel = MakePanelBlock(55);
+                    std::vector<uint8_t*> controls;
+                    controls.push_back(WallMakeControl(0, panel, 0, 0));
+                    controls.push_back(WallMakeControl(104, panel, 0, 0));
+                    for (DWORD id = 14; id <= 31; id++) {
+                        controls.push_back(WallMakeControl(id, panel, 0, 0));
+                    }
+                    std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+                    PutListObject(panel + 4, raw.data(), raw.size());
+                    std::vector<uint8_t*> panels = { panel };
+                    WallAttachOriginalPanels(engine.screen, panels);
+                    WallSetOriginalPopup(engine.screen, panel);
+                    g_wallSprite = sprite;
+                    g_wallLog.clear();
+                    oracle_test::EntryPatch labelPatch(kOrigUpdateLabel, reinterpret_cast<const void*>(&WallRecordUpdateLabelOriginal));
+                    oracle_test::EntryPatch highlightPatch(kOrigHighlightLabel, reinterpret_cast<const void*>(&WallRecordHighlightLabelOriginal));
+                    oracle_test::EntryPatch enablePatch(kOrigSetEnabled, reinterpret_cast<const void*>(&WallRecordSetEnabled));
+                    oracle_test::EntryPatch scrollPatch(kOrigAdjustScrollBar, reinterpret_cast<const void*>(&WallRecordAdjustScrollBar));
+                    oracle_test::EntryPatch fetchPatch(kOrigTlkFetch, reinterpret_cast<const void*>(&WallRecordTlkFetch));
+                    oracle_test::EntryPatch effectPatch(kOrigProcessEffectList, reinterpret_cast<const void*>(&WallRecordProcessEffectList));
+                    oracle_test::EntryPatch invalidatePatch(kOrigPanelInvalidate, reinterpret_cast<const void*>(&WallRecordPanelInvalidate));
+                    reinterpret_cast<void(__fastcall*)(void*, void*, void*)>(0x5F7B00)(engine.screen, nullptr, sprite);
+                    originalLog = g_wallLog;
+                    int16_t top = 0;
+                    std::memcpy(&top, engine.screen + kCharTopSkillOffset, 2);
+                    originalTop = top;
+                });
+
+                const OurEngine our = BuildOurEngine();
+                g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+                InstallWallSkillsOurs(our.Game(), skills);
+                our.Screen()->m_nTopSkill = static_cast<SHORT>(topSkill);
+                our.Screen()->m_nExtraSkillPoints = points;
+                our.Screen()->m_nClass = nClass;
+                auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+                sprite->m_derivedStats.m_nClassLevels[0] = 1;
+                uint8_t* panel = MakePanelBlock(55);
+                std::vector<uint8_t*> controls;
+                controls.push_back(WallMakeControl(0, panel, 0, 0));
+                controls.push_back(WallMakeControl(104, panel, 0, 0));
+                for (DWORD id = 14; id <= 31; id++) {
+                    controls.push_back(WallMakeControl(id, panel, 0, 0));
+                }
+                uint8_t* panelPtr = WallMakePanel(55, controls);
+                std::vector<uint8_t*> panels = { panelPtr };
+                WallAttachOursPanels(our.Screen(), panels);
+                our.Screen()->m_lPopupStack.AddTail(reinterpret_cast<CUIPanel*>(panelPtr));
+                g_wallSprite = sprite;
+                g_wallLog.clear();
+                oracle_test::EntryPatch labelPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateLabel)),
+                    reinterpret_cast<const void*>(&WallRecordUpdateLabelOurs));
+                oracle_test::EntryPatch highlightPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallHighlightLabel)),
+                    reinterpret_cast<const void*>(&WallRecordHighlightLabelOurs));
+                oracle_test::EntryPatch enablePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetEnabled)),
+                    reinterpret_cast<const void*>(&WallRecordSetEnabled));
+                oracle_test::EntryPatch scrollPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallAdjustScrollBar)),
+                    reinterpret_cast<const void*>(&WallRecordAdjustScrollBar));
+                oracle_test::EntryPatch fetchPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallTlkFetch)),
+                    reinterpret_cast<const void*>(&WallRecordTlkFetch));
+                oracle_test::EntryPatch effectPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallProcessEffectList)),
+                    reinterpret_cast<const void*>(&WallRecordProcessEffectList));
+                oracle_test::EntryPatch invalidatePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallPanelInvalidate)),
+                    reinterpret_cast<const void*>(&WallRecordPanelInvalidate));
+                our.Screen()->UpdateSkillsPanel(sprite);
+                const std::vector<std::string> oursLog = g_wallLog;
+                ctx.CountInputs(1);
+                oracle::Compare(ctx, originalTop, static_cast<int32_t>(our.Screen()->m_nTopSkill));
+                WallCompareLog(ctx, originalLog, oursLog);
+                g_pBaldurChitin = nullptr;
+                g_pChitin = nullptr;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x5E8B70 CScreenCharacter::UpdateClassSelectionPanel
+
+void __fastcall WallRecordSetSelected(void* self, void* edx, int selected)
+{
+    (void)edx;
+    WallAdd("setSelected id=" + Num(WallControlId(self)) + " selected=" + Num(selected));
+}
+
+__declspec(noinline) void ProbeWallSetSelected(CUIControlButton3State* self, int selected)
+{
+    self->CUIControlButton3State::SetSelected(selected);
+    g_wallProbeSink = 20;
+}
+
+constexpr uintptr_t kOrigSetSelected = 0x4D5AE0;
+
+void WallUpdateClassSelectionPanelCase(CaseContext& ctx)
+{
+    const WallAlignmentTables tables = BuildWallAlignmentTables();
+    struct Arm {
+        BYTE screenClass;
+        BYTE race;
+        BYTE alignment;
+        int spriteLevel;
+        int tempLevel;
+        bool fallen;
+        int buttonClass; // class level to place in sprite derived stats
+    };
+    const Arm arms[] = {
+        { 3, CAIOBJECTTYPE_R_HUMAN, CAIOBJECTTYPE_LAWFUL_GOOD, 2, 1, false, 3 },
+        { 3, CAIOBJECTTYPE_R_HUMAN, CAIOBJECTTYPE_LAWFUL_GOOD, 2, 3, false, 1 },
+        { 0, CAIOBJECTTYPE_R_ELF, CAIOBJECTTYPE_NEUTRAL, 1, 1, false, 6 },
+        { 7, CAIOBJECTTYPE_R_HALFLING, CAIOBJECTTYPE_CHAOTIC_GOOD, 3, 1, true, 7 },
+        { 8, CAIOBJECTTYPE_R_HUMAN, CAIOBJECTTYPE_NEUTRAL_EVIL, 2, 2, true, 8 },
+        { 11, CAIOBJECTTYPE_R_GOBLIN, CAIOBJECTTYPE_LAWFUL_NEUTRAL, 2, 1, false, 11 },
+    };
+    for (const Arm& arm : arms) {
+        ctx.SetInputs("class panel screen class " + Num(arm.screenClass) + ", race " + Num(arm.race) + ", button class "
+            + Num(arm.buttonClass) + ", temp level " + Num(arm.tempLevel));
+        std::vector<std::string> originalLog;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            InstallWallAlignmentOriginal(engine.game, tables);
+            Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            g_wallScreen = engine.screen;
+            Put<uint8_t>(engine.screen + kClassOffset, arm.screenClass);
+            Put<int32_t>(engine.screen + kSelectedCharacterOffset, 0);
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            reinterpret_cast<void(__fastcall*)(void*, void*)>(0x443B30)(sprite + kSpriteDerivedStatsOffset, nullptr);
+            Put<uint8_t>(sprite + 0x3E36 + 6, arm.race);
+            Put<uint8_t>(sprite + 0x3E36 + 8, 1);
+            Put<uint8_t>(sprite + 0x3E36 + 0x15, arm.alignment);
+            Put<uint8_t>(sprite + kSpriteDerivedStatsOffset + 0x46, static_cast<uint8_t>(arm.spriteLevel));
+            Put<uint32_t>(sprite + kSpriteDerivedStatsOffset + 0x64, 0);
+            if (arm.buttonClass >= 1 && arm.buttonClass <= 11) {
+                Put<uint8_t>(sprite + kSpriteDerivedStatsOffset + 0x47 + arm.buttonClass - 1, 1);
+            }
+            Put<uint8_t>(sprite + kSpriteBaseStats + 0x2FB, arm.fallen ? 0x0C : 0);
+            uint8_t* entries = OriginalBlock(0x0C);
+            WallInitOriginalArray(engine.game, entries, sprite, 1);
+            uint8_t* tempDerived = OriginalBlock(0x800);
+            Put<uint8_t>(tempDerived + 0x46, static_cast<uint8_t>(arm.tempLevel));
+            Put<uint32_t>(engine.screen + kTempDerivedStatsOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(tempDerived)));
+            uint8_t* panel = MakePanelBlock(54);
+            std::vector<uint8_t*> controls;
+            controls.push_back(WallMakeControl(0, panel, 0, 0));
+            controls.push_back(WallMakeControl(27, panel, 0, 0));
+            controls.push_back(WallMakeControl(14, panel, 0, 0));
+            for (DWORD id = 2; id <= 12; id++) {
+                controls.push_back(WallMakeControl(id, panel, 0, 0));
+            }
+            std::vector<const uint8_t*> raw(controls.begin(), controls.end());
+            PutListObject(panel + 4, raw.data(), raw.size());
+            std::vector<uint8_t*> panels = { panel };
+            WallAttachOriginalPanels(engine.screen, panels);
+            WallSetOriginalPopup(engine.screen, panel);
+            g_wallLog.clear();
+            oracle_test::EntryPatch labelPatch(kOrigUpdateLabel, reinterpret_cast<const void*>(&WallRecordUpdateLabelOriginal));
+            oracle_test::EntryPatch enablePatch(kOrigSetEnabled, reinterpret_cast<const void*>(&WallRecordSetEnabled));
+            oracle_test::EntryPatch selectPatch(kOrigSetSelected, reinterpret_cast<const void*>(&WallRecordSetSelected));
+            reinterpret_cast<void(__fastcall*)(void*, void*, void*)>(0x5E8B70)(engine.screen, nullptr, sprite);
+            originalLog = g_wallLog;
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        InstallWallAlignmentOurs(our.Game(), tables);
+        Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+        g_wallScreen = our.screen;
+        our.Screen()->m_nClass = arm.screenClass;
+        our.Screen()->m_nSelectedCharacter = 0;
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        new (&sprite->m_derivedStats) CDerivedStats();
+        sprite->m_startTypeAI.m_nRace = arm.race;
+        sprite->m_startTypeAI.m_nClass = 1;
+        sprite->m_startTypeAI.m_nAlignment = arm.alignment;
+        sprite->m_derivedStats.m_nLevel = static_cast<BYTE>(arm.spriteLevel);
+        sprite->m_derivedStats.m_nXP = 0;
+        if (arm.buttonClass >= 1 && arm.buttonClass <= 11) {
+            sprite->m_derivedStats.m_nClassLevels[arm.buttonClass - 1] = 1;
+        }
+        sprite->m_baseStats.field_2FB = arm.fallen ? 0x0C : 0;
+        WallInitOursArray(our.Game(), sprite, 1);
+        auto* tempDerived = reinterpret_cast<CDerivedStats*>(new uint8_t[sizeof(CDerivedStats)]());
+        tempDerived->m_nLevel = static_cast<BYTE>(arm.tempLevel);
+        our.Screen()->m_pTempDerivedStats = tempDerived;
+        uint8_t* panel = MakePanelBlock(54);
+        std::vector<uint8_t*> controls;
+        controls.push_back(WallMakeControl(0, panel, 0, 0));
+        controls.push_back(WallMakeControl(27, panel, 0, 0));
+        controls.push_back(WallMakeControl(14, panel, 0, 0));
+        for (DWORD id = 2; id <= 12; id++) {
+            controls.push_back(WallMakeControl(id, panel, 0, 0));
+        }
+        uint8_t* panelPtr = WallMakePanel(54, controls);
+        std::vector<uint8_t*> panels = { panelPtr };
+        WallAttachOursPanels(our.Screen(), panels);
+        our.Screen()->m_lPopupStack.AddTail(reinterpret_cast<CUIPanel*>(panelPtr));
+        g_wallLog.clear();
+        oracle_test::EntryPatch labelPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateLabel)),
+            reinterpret_cast<const void*>(&WallRecordUpdateLabelOurs));
+        oracle_test::EntryPatch enablePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetEnabled)),
+            reinterpret_cast<const void*>(&WallRecordSetEnabled));
+        oracle_test::EntryPatch selectPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetSelected)),
+            reinterpret_cast<const void*>(&WallRecordSetSelected));
+        our.Screen()->UpdateClassSelectionPanel(sprite);
+        const std::vector<std::string> oursLog = g_wallLog;
+        ctx.CountInputs(1);
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("ui_character/ctor", ScreenCtorCase);
@@ -2519,21 +4797,34 @@ ORACLE_CASE("ui_character/enable_main_panel", EnableMainPanelCase);
 ORACLE_CASE("ui_character/on_key_down", OnKeyDownCase);
 ORACLE_CASE("ui_character/abilities_adjust_value", AbilitiesAdjustCase);
 ORACLE_CASE("ui_character/feats_adjust_value", FeatsAdjustCase);
+ORACLE_CASE("ui_character/specialization_click", WallSpecializationClickCase);
+ORACLE_CASE("ui_character/hated_race_click", WallHatedRaceClickCase);
+ORACLE_CASE("ui_character/information_hot_area", WallInformationHotAreaCase);
+ORACLE_CASE("ui_character/feats_hot_area", WallFeatsHotAreaCase);
+ORACLE_CASE("ui_character/skills_hot_area", WallSkillsHotAreaCase);
+ORACLE_CASE("ui_character/feats_plus_minus_down", WallFeatsPlusMinusDownCase);
+ORACLE_CASE("ui_character/skills_plus_minus_down", WallSkillsPlusMinusDownCase);
+ORACLE_CASE("ui_character/reset_abilities_panel", WallResetAbilitiesPanelCase);
+ORACLE_CASE("ui_character/reset_feats_panel", WallResetFeatsPanelCase);
+ORACLE_CASE("ui_character/reset_skills_panel", WallResetSkillsPanelCase);
+ORACLE_CASE("ui_character/update_abilities_panel", WallUpdateAbilitiesPanelCase);
+ORACLE_CASE("ui_character/information_folder_click", WallInformationFolderClickCase);
+ORACLE_CASE("ui_character/reset_error_panel", WallResetErrorPanelCase);
+ORACLE_CASE("ui_character/class_selection_click", WallClassSelectionClickCase);
+ORACLE_CASE("ui_character/info_list_refresh", WallInfoListRefreshCase);
+ORACLE_CASE("ui_character/info_help_refresh", WallInfoHelpRefreshCase);
+ORACLE_CASE("ui_character/update_feats_panel", WallUpdateFeatsPanelCase);
+ORACLE_CASE("ui_character/update_skills_panel", WallUpdateSkillsPanelCase);
+ORACLE_CASE("ui_character/update_class_selection_panel", WallUpdateClassSelectionPanelCase);
 
 ORACLE_CASE_PENDING("ui_character/sub_5d8b50", nullptr,
-    "0x5D8B50 DisplayString -> ParseAndInsertStringAfter demands CVidFont resources (CRes::Demand -> CDimm) and the SRTABLE/SRLIST tables, neither in a fixture");
+    "0x5D8B50 still needs the SRTABLE/SRLIST 2DA lookup and C2DArray::Load of the race-selected subrace file (a disk/CDimm read) before its popup-57 DisplayString; W9 stubbed the font/TLK Demand path for the other rows and left this file load");
 ORACLE_CASE_PENDING("ui_character/levelup_start_abilities", nullptr,
-    "0x5D8EA0 ProcessEffectList plus GetNextLevel/GetSavingThrow/GetStartingHitPoints/sub_546B60/GetLayOnHandsAmount rule tables (absent from the runner's data) and sprite effect machinery");
-ORACLE_CASE_PENDING("ui_character/reset_abilities_panel", nullptr,
-    "0x5D97B0 ResetAbility reads ABRACERQ/ABRACEAD/ABCLASRQ (not in runner data) and the tail is UpdateHelp -> text display font Demand");
-ORACLE_CASE_PENDING("ui_character/reset_feats_panel", nullptr,
-    "0x5DA200 ProcessEffectList and UpdateHelp (TLK + text display font Demand) with the FEATS table absent from runner data");
-ORACLE_CASE_PENDING("ui_character/update_abilities_panel", nullptr,
-    "0x5DAA40 UpdateLabel/HighlightLabel -> CUIControlLabel::SetText -> CUtil::SplitString/CVidFont::GetStringLength -> pRes->Demand (CDimm)");
+    "0x5D8EA0 still needs the absent XPLEVEL/HP*/save tables through GetNextLevel/GetSavingThrow/GetStartingHitPoints/sub_546B60/GetLayOnHandsAmount plus the sprite effect machinery; W9 could stub ProcessEffectList but not the five missing rule tables");
 ORACLE_CASE_PENDING("ui_character/update_main_panel", nullptr,
-    "0x5DBDE0 dozens of CUIControlLabel writes through UpdateLabel/HighlightLabel (font Demand) and the panel's CUIControlTextDisplay");
+    "0x5DBDE0 aggregates UpdateGeneralInformation/UpdateEquipmentInformation/UpdateMiscInformation over the absent class/race/equipment tables and FetchString/DisplayString; W9 cased the label-only panel writers it calls and left this aggregator");
 ORACLE_CASE_PENDING("ui_character/update_general_information", nullptr,
-    "0x5DC9D0 every line uses CUIControlTextDisplay::DisplayString -> ParseAndInsertStringAfter demands the text display's CVidFont resource");
+    "0x5DC9D0 formats levels/classes/race/alignment/AC through GetClassStringMixed/GetRaceStringMixed/GetAlignmentStringMixed and many absent 2DA tables; W9 stubbed the label/display text path but not that rule-table corpus");
 ORACLE_CASE_PENDING("ui_character/summon_next_popup", nullptr,
     "0x5E1910 the first allowed popup (54) enters SummonPopup -> ResetPopupPanel(54) -> UpdateClassSelectionPanel labels/fonts");
 ORACLE_CASE_PENDING("ui_character/on_done_button_click", nullptr,
@@ -2544,48 +4835,16 @@ ORACLE_CASE_PENDING("ui_character/text_character_sheet", nullptr,
     "0x5E4560 non-virtual CScreenWorld::DisplayText (0x692290) cannot be intercepted on the original; m_bGameLoaded true needs the dialog text display's fonts");
 ORACLE_CASE_PENDING("ui_character/on_level_up_button_click", nullptr,
     "0x5E5330 the CanLevelUp path needs CMessageStopActions, ProcessEffectList, the kept stat copies and SummonNextPopup(2) -> popup 54 labels/fonts");
-ORACLE_CASE_PENDING("ui_character/reset_error_panel", nullptr,
-    "0x5E71A0 CTlkTable::Fetch, CSound and UpdateText -> CUIControlTextDisplay::DisplayString's font Demand on a hand-built panel");
 ORACLE_CASE_PENDING("ui_character/refresh_scripts", nullptr,
-    "0x5E7790 GetScriptDescription (TLK over the script table, absent) and DisplayString (font Demand)");
+    "0x5E7790 walks the game scripts through CInfGame::GetScripts (a WIN32_FIND_DATA folder scan) and GetScriptDescription over the absent SCRIPT_DESCRIPTION table; W9 stubbed the TLK fetch/font demand and left the file scan/table");
 ORACLE_CASE_PENDING("ui_character/on_script_item_select", nullptr,
-    "0x5E7C50 text-display list colouring and description through DisplayString (font Demand) + GetScriptDescription's TLK lookup");
-ORACLE_CASE_PENDING("ui_character/update_feats_panel", nullptr,
-    "0x5E87E0 UpdateLabel/HighlightLabel (font Demand) and the FEATS table absent from runner data");
-ORACLE_CASE_PENDING("ui_character/update_class_selection_panel", nullptr,
-    "0x5E8B70 UpdateLabel/HighlightLabel (font Demand) over class tables");
-ORACLE_CASE_PENDING("ui_character/class_selection_click", nullptr,
-    "0x5EB5E0 manager CCriticalSection lock then UpdateHelp (TLK + text display font Demand) and UpdatePopupPanel");
+    "0x5E7C50 needs the m_pScripts list built by RefreshScripts, CUIControlTextDisplay item-boss lookups and GetScriptDescription's absent SCRIPT_DESCRIPTION table; W9 stubbed DisplayString/TLK but left the script list/table");
 ORACLE_CASE_PENDING("ui_character/known_spell_click", nullptr,
-    "0x5EBFA0 Demands SPL-backed CSpell objects and reads KNOWN_SPELLS tables the runner lacks");
+    "0x5EBFA0 demands SPL-backed CSpell objects and reads KNOWN_SPELLS tables the runner lacks; W9's font/TLK stubs do not reach the spell resource or spell lists");
 ORACLE_CASE_PENDING("ui_character/character_spell_render", nullptr,
     "0x5EC420 base CUIControlButton3State::Render's CVidCell/CIcon::RenderIcon path needs DIMM-backed cells and a video surface");
-ORACLE_CASE_PENDING("ui_character/specialization_click", nullptr,
-    "0x5ED6F0 UpdateHelp (TLK + CUIControlTextDisplay font Demand) before UpdatePopupPanel");
-ORACLE_CASE_PENDING("ui_character/hated_race_click", nullptr,
-    "0x5EE930 UpdateHelp (TLK + text display font Demand) and UpdatePopupPanel(16) -> UpdateHatedRacePanel labels");
-ORACLE_CASE_PENDING("ui_character/feats_hot_area", nullptr,
-    "0x5F6830 UpdateHelp (TLK + CUIControlTextDisplay font Demand) after the FEATS lookup");
-ORACLE_CASE_PENDING("ui_character/feats_plus_minus_down", nullptr,
-    "0x5F6EA0 UpdateHelp (TLK + text display font Demand) then CUIControlButtonPlusMinus::OnLButtonDown");
 ORACLE_CASE_PENDING("ui_character/feats_circle_render", nullptr,
     "0x5F7340 DIMM CResBAH block + CVidCell::Render recording, unavailable without a live resource manager/video mode");
-ORACLE_CASE_PENDING("ui_character/reset_skills_panel", nullptr,
-    "0x5F7850 ProcessEffectList and UpdateHelp (TLK + text display font Demand) with the SKILLS tables absent");
-ORACLE_CASE_PENDING("ui_character/update_skills_panel", nullptr,
-    "0x5F7B00 UpdateLabel/HighlightLabel (font Demand) over SKILLS tables");
-ORACLE_CASE_PENDING("ui_character/skills_plus_minus_down", nullptr,
-    "0x5F84E0 UpdateHelp (TLK + text display font Demand) then CUIControlButtonPlusMinus::OnLButtonDown");
-ORACLE_CASE_PENDING("ui_character/skills_hot_area", nullptr,
-    "0x5F88D0 UpdateHelp (TLK + text display font Demand) after the SKILLS lookup");
-ORACLE_CASE_PENDING("ui_character/information_folder_click", nullptr,
-    "0x5F8B50 panel 2 text display list plus UpdateMainPanel (every label's font Demand)");
-ORACLE_CASE_PENDING("ui_character/information_hot_area", nullptr,
-    "0x5F8C10 sub_5F8C90/sub_5F91F0 UpdateLabel paths and UpdatePopupPanel(57) -> UpdateInformationPanel");
-ORACLE_CASE_PENDING("ui_character/info_list_refresh", nullptr,
-    "0x5F8C90 UpdateLabel (CVidFont::GetStringLength -> CDimm) from HELP01-04/FEATS/SKILLS tables absent from runner data");
-ORACLE_CASE_PENDING("ui_character/info_help_refresh", nullptr,
-    "0x5F91F0 text display DisplayString (font Demand) and panel 57 label/button UpdateLabel (font Demand)");
 ORACLE_CASE("ui_character/get_current_portrait", GetCurrentPortrait);
 ORACLE_CASE("ui_character/get_specialization", Specialization);
 ORACLE_CASE("ui_character/is_done_button_clickable", DoneButtonClickable);
