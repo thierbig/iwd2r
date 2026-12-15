@@ -48,8 +48,8 @@ as min/max + two `jle` exits; the exe's three IAT calls are stubbed
 inline_ok with the build() side computing exactly what the real API
 returns over the fixture both sides see (SetRect write_args, Intersect
 Rect writes the true intersection, IsRectEmpty 1 iff right<=left or
-bottom<=top).  Ours' epilogue calls __security_check_cookie 0x40c6e9
-(ours-only, inline_ok).
+bottom<=top).  Ours' epilogue calls __security_check_cookie
+(map-resolved, ours-only, inline_ok).
 
 Stub plan: every callee above compared (arg_masks [0] for the ecx
 this-pointers, which sit at different area/this offsets per side;
@@ -136,6 +136,7 @@ CASE = {
         'fxunl_ours': ('map', '?FXUnlock@CInfinity@@QAEHIPBVCRect@@ABVCPoint@@@Z'),
         'fxbft_orig': 0x5CE0A0,
         'fxbft_ours': ('map', '?FXBltFrom@CInfinity@@QAEHHAAVCRect@@HHHHI@Z'),
+        'secchk_ours': ('map', '@__security_check_cookie@4'),
     },
     'returns': 'void',
 }
@@ -282,7 +283,7 @@ def build(side, inp, pe, addrs, ctx):
                     'default': {'ret': 1 if empty else 0}})
     else:
         m.add_stub({'name': '__security_check_cookie', 'kind': 'code',
-                    'addr': 0x40C6E9, 'conv': 'cdecl', 'nargs': 0,
+                    'addr': addrs['secchk_ours'], 'conv': 'cdecl', 'nargs': 0,
                     'pop': 0, 'inline_ok': True})
     return m
 
