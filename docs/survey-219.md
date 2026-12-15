@@ -103,7 +103,7 @@ acceptable if the author prefers the unit-test route.
 
 | scenario | existing? | rows | addresses |
 |---|---|---:|---|
-| `record_tour` | existing (green, re-recorded 2026-12-15 for W4 + follow-up) | 24 | 0x617D80, 0x6285B0, 0x628D20, 0x628E70, 0x62A4B0, 0x62C4E0, 0x62DBF0, 0x62DDE0, 0x6305B0, 0x630930, 0x632C10, 0x632CE0, 0x633960, 0x633CA0, 0x634430, 0x6345A0, 0x636D40, 0x668D10, 0x6692A0, 0x66A750, 0x66BB00, 0x66BEE0, 0x66DC30, 0x66EF00 — **W4 leg landed 2026-12-15** |
+| `record_tour` | existing (green, re-recorded 2026-12-15 for W4 + follow-ups + journal Rest) | 24 | 0x617D80, 0x6285B0, 0x628D20, 0x628E70, 0x62A4B0, 0x62C4E0, 0x62DBF0, 0x62DDE0, 0x6305B0, 0x630930, 0x632C10, 0x632CE0, 0x633960, 0x633CA0, 0x634430, 0x6345A0, 0x636D40, 0x668D10, 0x6692A0, 0x66A750, 0x66BB00, 0x66BEE0, 0x66DC30, 0x66EF00 — **W4 leg landed 2026-12-15** |
 | `inventory` | existing (green) | 16 | 0x626DD0, 0x6285B0, 0x628D20, 0x628E70, 0x62A4B0, 0x62C4E0, 0x62D890, 0x62E7D0, 0x62F360, 0x6305B0, 0x630930, 0x631790, 0x631A20, 0x633960, 0x633CA0, 0x6345A0 |
 | `action_bar` | existing (green) | 5 | 0x588240, 0x58A340, 0x58FF20, 0x594720, 0x77B530 |
 | `save_load_screens` | existing (green) | 10 | 0x63BE80, 0x63C940, 0x63D460, 0x63D720, 0x655910, 0x656FF0, 0x65BCF0, 0x65CAB0, 0x65DB30, 0x65E9B0 — **landed 2026-12-14 (W1a)** |
@@ -447,7 +447,7 @@ Linux gate box against `build/linux-gcc/iwd2r` at this branch:
 | Address | Function | Verdict | Reason |
 |---|---|---|---|
 | 0x636530 | CScreenJournal::OnKeyDown | SKIP | Already pinned by tests/test_ui_misc.cpp "keys: an unbound key returns from the journal and the store and both maps", which is exactly the keymap-loop-advance regression its Notes record. |
-| 0x636D40 | CScreenJournal::EnableMainPanel | REPLAY | record_tour (recorded, expect.json) opens the journal; propose extending it to click the journal's Rest so GUIJRNL popup 7 fires EnableMainPanel(FALSE/TRUE) through SummonPopup/DismissPopup — gated on the CScreenJournal.cpp:814 control-index fix noted at record_tour.txt:463. |
+| 0x636D40 | CScreenJournal::EnableMainPanel | REPLAY | record_tour (recorded, expect.json) opens the journal; **Flipped to `kind: replay` 2026-12-15 (journal Rest):** after `journal_scrolled` the journal leg clicks Rest (718,512); the start area denies rest so OnRestButtonClick -> SummonPopup(7) -> EnableMainPanel(FALSE) disables panels 2/0/1 and raises GUIJRNL panel 7 (`journal_rest`, shot pixel-identical: "You may not rest at this time." / Done). The convention cancel miss (380,310) then the shared point (390,256) hits panel 7's OK -> OnErrorButtonClick(0) -> DismissPopup -> EnableMainPanel(TRUE) and `journal_rest_dismissed` is pixel-identical too (0/480,000 px each). The old `CScreenJournal.cpp:814` gate is gone with #273. Re-recorded compare: **116/116 checkpoints, 406/406 frame dumps, 0 failures**. |
 
 ### CScreenStart (2)
 
@@ -671,6 +671,22 @@ Linux gate box against `build/linux-gcc/iwd2r` at this branch:
   W4 popup-background difference (564-1,122 px behind the inventory
   history/identify panels) and the requester +/- frames (251-266 px)
   remain as recorded findings.
+- **record_tour journal Rest landed (2026-12-15).** `scenarios/record_tour.txt`
+  now clicks the journal's Rest (718,512) after `journal_scrolled`: in the
+  start area `OnRestButtonClick` takes the denied branch -> `SummonPopup(7)`
+  (0x636EC0) -> `EnableMainPanel(FALSE)` (0x636D40) and raises GUIJRNL panel 7
+  through `ResetErrorPanel` (0x637370, the #273 control-index fix); the popup's
+  Done OK (390,256) runs `OnErrorButtonClick(0)` (0x6379C0) -> `DismissPopup`
+  (0x637170) -> `EnableMainPanel(TRUE)`. Re-recorded on the rig (Windows
+  Sandbox, seed 1, last frame 12200, injector exit 0, 567 result files: 116
+  checkpoints, 406 periodic dumps, 42 shots) and compared: **116 of 116
+  checkpoints and 406 of 406 periodic frame dumps, 0 failures**;
+  `record_tour.expect.json` regenerated (116 checkpoints) with
+  `realinput.check_checkpoints` 0 problems on both sides. `journal`,
+  `journal_rest` and `journal_rest_dismissed` are pixel-identical to the
+  original's BMPs (0 of 480,000 px each). Rows 0x636D40 and 0x637370 flip to
+  `kind: replay` (all 24 `record_tour` rows are now replay). The W1c/W4
+  popup-background, requester +/- and record-screen findings are unchanged.
 - **container_loot landed (2026-12-15).** `scenarios/container_loot.txt`
   reuses containers.txt's chargen/route to leg 5, then walks the southern
   shore to AR1000's Sailor Club pile (container 8, the only container with

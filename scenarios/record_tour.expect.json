@@ -1877,6 +1877,44 @@
    "screen": "journal",
    "slots": null
   },
+  "journal_rest": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
+   "game.members[0].xp": 0,
+   "game.members[1].gold": 0,
+   "game.members[1].inventory[10].flags": 1,
+   "game.members[1].inventory[10].resref": "00FIST",
+   "game.members[1].inventory[43].flags": 1,
+   "game.members[1].inventory[43].resref": "00STAF01",
+   "game.members[1].level": 1,
+   "game.members[1].xp": 0,
+   "game.party_gold": 46,
+   "screen": "journal",
+   "slots": null
+  },
+  "journal_rest_dismissed": {
+   "game.members[0].gold": 0,
+   "game.members[0].inventory[10].flags": 1,
+   "game.members[0].inventory[10].resref": "00FIST",
+   "game.members[0].inventory[43].flags": 1,
+   "game.members[0].inventory[43].resref": "00STAF01",
+   "game.members[0].level": 1,
+   "game.members[0].xp": 0,
+   "game.members[1].gold": 0,
+   "game.members[1].inventory[10].flags": 1,
+   "game.members[1].inventory[10].resref": "00FIST",
+   "game.members[1].inventory[43].flags": 1,
+   "game.members[1].inventory[43].resref": "00STAF01",
+   "game.members[1].level": 1,
+   "game.members[1].xp": 0,
+   "game.party_gold": 46,
+   "screen": "journal",
+   "slots": null
+  },
   "journal_scrolled": {
    "game.members[0].gold": 0,
    "game.members[0].inventory[10].flags": 1,
@@ -4805,5 +4843,5 @@
    "slots": null
   }
  },
- "source": "checkpoint dumps in ~/replay-runs/record_tour_w8/original"
+ "source": "checkpoint dumps in ~/replay-runs/jrnl-w9/original"
 }

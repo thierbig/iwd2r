@@ -6,9 +6,8 @@
 # folder tabs, text scrollbar, portrait, Information (both its
 # scrollbars and its own Cancel), Biography, Export's
 # Cancel (its Done would write a character file), the whole Customize
-# menu and the panels behind it, and Rest; the journal's (J) chapters
-# and scrollbar -- its Rest is left out, our engine asserts on the
-# popup it would raise; the spellbook's (S) portrait switch, class tabs,
+# menu and the panels behind it, and Rest; the journal's (J) chapters,
+# scrollbar and Rest; the spellbook's (S) portrait switch, class tabs,
 # levels, a spell memorised and unmemorised again, a right-clicked
 # description, scrollbar and Rest; the inventory's (I) double-click, the
 # staff's item history with its scrollbar, Abilities, Use (a quarterstaff
@@ -31,23 +30,26 @@
 # leg's own comment block, after `picked_up`, lists the button layout the
 # created items produce. Cheats are on for this run only.
 #
-# Status (2026-12-15, #219 S4 W4 + follow-ups): re-recorded on the rig
-# (Windows Sandbox, MSVC x86 injector/recorder, seed 1, last frame 12105,
-# injector exit 0, 560 result files: 114 checkpoints, 403 periodic dumps,
-# 39 shots) and compared on the Linux box with tools/rig/replay.py compare
-# (seed 1): 114 of 114 checkpoints, 403 of 403 periodic frame dumps, 0
+# Status (2026-12-15, #219 S4 W4 + follow-ups + journal Rest): re-recorded on
+# the rig (Windows Sandbox, MSVC x86 injector/recorder, seed 1, last frame
+# 12200, injector exit 0, 567 result files: 116 checkpoints, 406 periodic
+# dumps, 42 shots) and compared on the Linux box with tools/rig/replay.py
+# compare (seed 1): 116 of 116 checkpoints, 406 of 406 periodic frame dumps, 0
 # failures. The expectation was regenerated from that capture and pins
 # game.members[].inventory[].resref/uses/flags (and the game block) at
 # every checkpoint. W4's ten rows (6285B0, 628D20, 628E70, 62A4B0, 62C4E0,
 # 6305B0, 630930, 633960, 633CA0, 6345A0) are joined by the spellbook
-# popup's ESCAPE cancel (0x66BB00) and the ground scrollbar's four
-# vtable-slot methods (632C10, 632CE0, 632DB0, 632E60): the spellbook leg
-# now selects Wiz's party portrait (577,459; the old 125,244 is the
-# decorative portrait) so popup 5 really opens, and the four scrollbodies
-# are on the exe's vtable slots, so all six spellbook shots and all four
-# ground shots are pixel-identical to the original's frames. Rows live in
-# docs/evidence: 6285B0, 628D20, 628E70, 62A4B0, 62C4E0, 6305B0, 630930,
-# 632C10, 632CE0, 633960, 633CA0, 6345A0, 66BB00.
+# popup's ESCAPE cancel (0x66BB00), the ground scrollbar's four vtable-slot
+# methods (632C10, 632CE0, 632DB0, 632E60) and the journal's denied-rest
+# popup (0x636D40 EnableMainPanel, 0x637370 ResetErrorPanel): the spellbook
+# leg now selects Wiz's party portrait (577,459; the old 125,244 is the
+# decorative portrait) so popup 5 really opens, the four scrollbodies are on
+# the exe's vtable slots, and the journal Rest click raises GUIJRNL panel 7
+# from SummonPopup and dismisses it through OnErrorButtonClick, so all six
+# spellbook shots, all four ground shots and the three journal shots are
+# pixel-identical to the original's frames. Rows live in docs/evidence:
+# 6285B0, 628D20, 628E70, 62A4B0, 62C4E0, 6305B0, 630930, 632C10, 632CE0,
+# 633960, 633CA0, 6345A0, 636D40, 637370, 66BB00.
 #
 # The sandbox waits are world_entry.txt's.
 #
@@ -488,12 +490,25 @@ checkpoint journal_chapters
 click 733 216
 wait 20
 checkpoint journal_scrolled
-# No Rest here. A denied rest summons GUIJRNL popup 7, whose only button
-# is control 0, but our engine's ResetErrorPanel asks control 1 for it
-# (CScreenJournal.cpp:814 asserts and blocks on a MessageBox); the
-# original at 0x6374ab asks the loop counter, control 0 like every other
-# screen's error panel. Until that line is fixed the click would freeze
-# the run, so the journal's Rest is left to the fix.
+# Rest (718,512) is denied in the start area: the journal's Rest button
+# raises GUIJRNL panel 7 (one button, control 0, OK at 382,264), whose
+# rect overlaps panel 50's first button (the three-button rest popup's
+# Rest). As on the other screens, click the rest popup's Cancel (380,310,
+# panel 50 button 2) first, then the shared point (390,256) that lies
+# inside both popup 7's OK and panel 50's first button; whichever popup is
+# up, both clicks leave it dismissed without resting. The error popup's OK
+# runs OnErrorButtonClick(0) -> DismissPopup -> EnableMainPanel(TRUE); the
+# Rest click itself ran SummonPopup -> EnableMainPanel(FALSE).
+click 718 512
+wait 30
+checkpoint journal_rest
+shot journal_rest
+click 380 310
+wait 20
+click 390 256
+wait 30
+checkpoint journal_rest_dismissed
+shot journal_rest_dismissed
 key ESCAPE
 wait 60
 # The spellbook (keymap S): it opens on Probe, who has no spells.
