@@ -31,6 +31,7 @@ import sweep                                                # noqa: E402
 import struct                                               # noqa: E402
 import g2                                                   # noqa: E402
 import winhome                                              # noqa: E402
+import lint_addresses                                       # noqa: E402
 
 
 HEADER = (FIX / 'emu_shapes.h').read_text()
@@ -1202,6 +1203,47 @@ class SweepTests(unittest.TestCase):
             'Traceback (most recent call last):\n  ...\nModuleNotFoundError')
         self.assertEqual(verdicts, {})
         self.assertIsNone(summary)
+
+
+class LintAddressesTests(unittest.TestCase):
+    def lint(self, src):
+        return lint_addresses.lint_source(src, 'c.py')
+
+    def test_ours_image_literal_flagged(self):
+        self.assertEqual(len(self.lint("G = 0xEC715C\n")), 1)
+
+    def test_exe_literal_and_scratch_allowed(self):
+        self.assertEqual(self.lint("A = 0x8CF6DC\nB = 0x10050000\nC = 0x1200000\n"), [])
+
+    def test_sentinel_allowed(self):
+        self.assertEqual(self.lint("X = 0xFFFFFF\n"), [])
+
+    def test_ours_key_literal_flagged(self):
+        out = self.lint("ADDRS = {'f': 0x5017E0, 'f_ours': 0x6017E0, 'g_ours': ('map', 'x')}\n")
+        self.assertEqual(len(out), 1)
+        self.assertIn("f_ours", out[0])
+
+    def test_ours_branch_literal_flagged(self):
+        src = ("def build(side):\n"
+               "    a = 0x500960 if side == 'orig' else 0x69380C\n"
+               "    if side == 'ours':\n"
+               "        b = 0x40C6E9\n"
+               "    else:\n"
+               "        b = 0x40C6E9\n"
+               "    if side != 'ours':\n"
+               "        c = 0x8474C0\n")
+        out = self.lint(src)
+        self.assertEqual([o.split(':')[1] for o in out], ['2', '4'])
+
+    def test_exemption_comment(self):
+        self.assertEqual(self.lint("G = 0xEC715C  # lint: ok not an address\n"), [])
+
+    def test_tree_cases_clean(self):
+        cases = sorted((EMU / 'cases').glob('*.py'))
+        out = []
+        for p in cases:
+            out += lint_addresses.lint_source(p.read_text(encoding='utf-8'), p.name)
+        self.assertEqual(out, [])
 
 
 class FakeUc:

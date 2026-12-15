@@ -351,6 +351,9 @@ parity_step() {
     fi
 }
 gated_step "structural parity (base $BASE)" parity_step
+# Ours-side addresses in emu cases must come from the build (map/import/PDB):
+# a literal goes stale on relink and only a clean build shows it (12-05).
+step "emu address lint" python3 -I tools/emu/lint_addresses.py
 gated_step "emu regression sweep" emu_sweep_step
 format_check() {
     local files
