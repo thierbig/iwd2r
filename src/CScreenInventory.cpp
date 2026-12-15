@@ -6742,6 +6742,8 @@ CUIControlButtonInventoryColorChoice::CUIControlButtonInventoryColorChoice(CUIPa
         // __LINE__: 9789
         UTIL_ASSERT(m_pDecal != NULL);
 
+        m_pDecal->SequenceSet(0);
+
         m_pPalette = new CVidPalette(CVidPalette::TYPE_RANGE);
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenInventory.cpp
