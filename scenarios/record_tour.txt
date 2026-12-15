@@ -31,17 +31,23 @@
 # leg's own comment block, after `picked_up`, lists the button layout the
 # created items produce. Cheats are on for this run only.
 #
-# Status (2026-12-15, #219 S4 W4): recorded on the rig (Windows Sandbox,
-# MSVC x86 injector/recorder, seed 1, last frame 12046, injector exit 0)
-# and compared on the Linux box with tools/rig/replay.py compare (seed 1):
-# 112 of 112 checkpoints, 401 of 401 periodic frame dumps, 0 failures. The
-# expectation was regenerated from that capture and now pins
+# Status (2026-12-15, #219 S4 W4 + follow-ups): re-recorded on the rig
+# (Windows Sandbox, MSVC x86 injector/recorder, seed 1, last frame 12105,
+# injector exit 0, 560 result files: 114 checkpoints, 403 periodic dumps,
+# 39 shots) and compared on the Linux box with tools/rig/replay.py compare
+# (seed 1): 114 of 114 checkpoints, 403 of 403 periodic frame dumps, 0
+# failures. The expectation was regenerated from that capture and pins
 # game.members[].inventory[].resref/uses/flags (and the game block) at
-# every checkpoint. What the W4 leg reaches is written up per row in
+# every checkpoint. W4's ten rows (6285B0, 628D20, 628E70, 62A4B0, 62C4E0,
+# 6305B0, 630930, 633960, 633CA0, 6345A0) are joined by the spellbook
+# popup's ESCAPE cancel (0x66BB00) and the ground scrollbar's four
+# vtable-slot methods (632C10, 632CE0, 632DB0, 632E60): the spellbook leg
+# now selects Wiz's party portrait (577,459; the old 125,244 is the
+# decorative portrait) so popup 5 really opens, and the four scrollbodies
+# are on the exe's vtable slots, so all six spellbook shots and all four
+# ground shots are pixel-identical to the original's frames. Rows live in
 # docs/evidence: 6285B0, 628D20, 628E70, 62A4B0, 62C4E0, 6305B0, 630930,
-# 633960, 633CA0 and 6345A0 (the ground pages 632C10/632CE0 stay
-# read-only: the scrollbar arrow input and the OnLButtonClick split point
-# diverge between the engines; see docs/evidence/632C10.md).
+# 632C10, 632CE0, 633960, 633CA0, 6345A0, 66BB00.
 #
 # The sandbox waits are world_entry.txt's.
 #
@@ -495,8 +501,10 @@ key S
 wait 60
 checkpoint spellbook_fighter
 shot spellbook_fighter
-# The portrait (125,244) switches to Wiz's book.
-click 125 244
+# Wiz's party portrait (control 1 of the action bar at 554,4 + panel origin
+# 0,433; centre 577,459) switches to Wiz's book. The big portrait at
+# (125,244) is decorative.
+click 577 459
 wait 30
 checkpoint spellbook_wizard
 shot spellbook_wizard
@@ -517,6 +525,19 @@ click 510 96
 wait 20
 checkpoint spellbook_memorised
 shot spellbook_memorised
+click 307 94
+wait 20
+# Popup 5 ("Are you sure you want to remove this spell from your memorized
+# spells?", buttons Cancel 335,257 and Remove 456,257) is up: ESCAPE's popup
+# arm (CScreenSpellbook::OnKeyDown -> OnCancelButtonClick 0x66BB00 ->
+# DismissPopup) cancels it and leaves the slot filled; the click is then
+# repeated and Remove (456,257) answers it.
+checkpoint spellbook_popup
+shot spellbook_popup
+key ESCAPE
+wait 30
+checkpoint spellbook_popup_cancelled
+shot spellbook_popup_cancelled
 click 307 94
 wait 20
 click 456 257
