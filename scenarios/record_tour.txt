@@ -20,9 +20,33 @@
 # Nothing levels, exports, writes a file or rests. Coordinates for
 # Resolution=800.
 #
+# W4 (2026-12-14) extends the inventory leg after the pick-up with the
+# actions the earlier recordings could not reach, all on the same party:
+# the cheat console's ADDSPELL/CREATEITEM items (an unidentified magic
+# axe, two helms, a five-potion stack and five gems), identify through
+# the item history's spell button, the weapon-slot ability rows, a drop
+# on the portrait and on the paper doll, the wrong-slot refusal and the
+# ESCAPE that follows it, the split requester's plus and typed amount
+# (Done, then Cancel), and a five-item ground pile paged both ways. The
+# leg's own comment block, after `picked_up`, lists the button layout the
+# created items produce. Cheats are on for this run only.
+#
+# Status (2026-12-15, #219 S4 W4): recorded on the rig (Windows Sandbox,
+# MSVC x86 injector/recorder, seed 1, last frame 12046, injector exit 0)
+# and compared on the Linux box with tools/rig/replay.py compare (seed 1):
+# 112 of 112 checkpoints, 401 of 401 periodic frame dumps, 0 failures. The
+# expectation was regenerated from that capture and now pins
+# game.members[].inventory[].resref/uses/flags (and the game block) at
+# every checkpoint. What the W4 leg reaches is written up per row in
+# docs/evidence: 6285B0, 628D20, 628E70, 62A4B0, 62C4E0, 6305B0, 630930,
+# 633960, 633CA0 and 6345A0 (the ground pages 632C10/632CE0 stay
+# read-only: the scrollbar arrow input and the OnLButtonClick split point
+# diverge between the engines; see docs/evidence/632C10.md).
+#
 # The sandbox waits are world_entry.txt's.
 #
 # timeout: 900
+# cheats: 1
 wait 150
 checkpoint menu
 # New Game (645,262), then Done (537,562) with New Party selected, then the
@@ -619,6 +643,503 @@ wait 20
 click 618 67
 wait 30
 checkpoint picked_up
+# --- W4 (2026-12-14): the inventory actions the rest of the tour misses ---
+# Close the inventory the pick-up left open, then hand the party the items
+# these arms need through the cheat console (CTRL+TAB; the binding is
+# CScreenWorld's m_bCheatsEnabled && Ctrl && VK_TAB, and the header turns
+# cheats on for this run only). The box opens empty -- the rig's recorder
+# strips the ini's [Lua Edit] String0 around the run -- and RETURN submits a
+# line but keeps it in the box and DROPS THE EDIT'S FOCUS (OnKeyDown's
+# KillCapture), so every command after the first is preceded by exactly as
+# many BACKSPACEs as the previous line's length, with the box closed and
+# reopened between commands, as console_cheats.txt does. A BACKSPACE past
+# the empty line reaches the world screen, hence the exact counts. A second
+# item of the same kind is one close/reopen plus one RETURN: reopening is
+# what focuses the edit again, and the box re-preloads the line for it.
+#
+# The arguments are QUOTED: ParseArgs (0x5840E0) reads an unquoted token by
+# its first character and atoi's a digit (so 00AX1HBA lands in the value
+# table and the handler is handed a missing CString -- it faulted the first
+# time this scenario ran). Quoting is the original's own way past that, and
+# both item and spell resrefs need it.
+#
+# CREATEITEM drops each item into the first free backpack slot, so the
+# created pack is, in button ids and slot order:
+#   30 00AX1HBA   31 00HELM01   32 00HELM01   33 00POTN20 x5
+#   34-38 00GEM01 x5
+# Every step below names the button it clicks from that layout.
+key ESCAPE
+wait 60
+checkpoint world_before_items
+key CTRL+TAB
+wait 10
+# the party's spellcasters learn Identify (SPWI110) with ten memorised
+# uses: both the identify popup's first button and IdentifyWithSpell
+# (0x62A4B0) look for a MEMORISED SPWI110 (sub_725330's CheckF8)
+type CTRLALTDELETE:ADDSPELL("SPWI110")
+key RETURN
+wait 30
+checkpoint spell
+# Close and reopen (the box keeps the line just submitted), clear it,
+# then type the next command.
+key CTRL+TAB
+wait 30
+key CTRL+TAB
+wait 30
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+wait 20
+# 00AX1HBA: an unidentified (lore 10) magic axe with THREE
+# quick-slot-1 ITM abilities -- first the identify arm's item, then the
+# ability-row item (an item with one weapon ability leaves the button
+# inactive: IsAbilitiesButtonActive needs a list of more than one).
+# 00STAF03 was tried first and refused the fighter (notUsableBy 0x7F7);
+# the axe's is 0, min STR 10, and the fighter's STR is 13
+type CTRLALTDELETE:CREATEITEM("00AX1HBA",1)
+key RETURN
+wait 30
+checkpoint axe
+# Close and reopen (the box keeps the line just submitted), clear it,
+# then type the next command.
+key CTRL+TAB
+wait 30
+key CTRL+TAB
+wait 30
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+wait 20
+# 00HELM01, created twice: one helm serves the wrong-slot arm (a ring
+# slot), the other the paper doll's type-to-slot arm
+type CTRLALTDELETE:CREATEITEM("00HELM01",1)
+key RETURN
+wait 30
+# Another of the same item: reopen to focus the box, then resubmit the
+# line it re-preloaded.
+key CTRL+TAB
+wait 30
+key CTRL+TAB
+wait 30
+key RETURN
+wait 30
+checkpoint helm
+# Close and reopen (the box keeps the line just submitted), clear it,
+# then type the next command.
+key CTRL+TAB
+wait 30
+key CTRL+TAB
+wait 30
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+wait 20
+# 00POTN20: a five-potion stack, the split requester's item
+type CTRLALTDELETE:CREATEITEM("00POTN20",5)
+key RETURN
+wait 30
+checkpoint potions
+# Close and reopen (the box keeps the line just submitted), clear it,
+# then type the next command.
+key CTRL+TAB
+wait 30
+key CTRL+TAB
+wait 30
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+wait 20
+# 00GEM01, five times: the ground pile the two ground page arms need.
+# Five items make GetNumGroundSlots 5, which the page's clamp (
+# min(top + 4, GetNumGroundSlots)) can be seen against, and the row has
+# something in it at every page position below
+type CTRLALTDELETE:CREATEITEM("00GEM01",1)
+key RETURN
+wait 30
+# Another of the same item: reopen to focus the box, then resubmit the
+# line it re-preloaded.
+key CTRL+TAB
+wait 30
+key CTRL+TAB
+wait 30
+key RETURN
+wait 30
+# Another of the same item: reopen to focus the box, then resubmit the
+# line it re-preloaded.
+key CTRL+TAB
+wait 30
+key CTRL+TAB
+wait 30
+key RETURN
+wait 30
+# Another of the same item: reopen to focus the box, then resubmit the
+# line it re-preloaded.
+key CTRL+TAB
+wait 30
+key CTRL+TAB
+wait 30
+key RETURN
+wait 30
+# Another of the same item: reopen to focus the box, then resubmit the
+# line it re-preloaded.
+key CTRL+TAB
+wait 30
+key CTRL+TAB
+wait 30
+key RETURN
+wait 30
+checkpoint gems
+# The console is still open: one CTRL+TAB closes it, and I reopens the
+# inventory with the created items in it.
+key CTRL+TAB
+wait 30
+checkpoint items_made
+key I
+wait 60
+checkpoint inventory_items
+shot inventory_items
+# Identify (0x62A4B0) through the item history: a right-click on the pack's
+# first slot (button 30, 269,317) raises panel 5, whose Abilities button
+# (242,459) is the identify request while the item is unidentified (mode 1)
+# and so summons panel 9's three buttons. Button 0 (399,295) is Identify
+# with spell: the memorised SPWI110 use is spent and the item's identified
+# bit (m_flags |= 1) is what inventory[18].flags in the dump carries.
+rclick 269 317
+wait 30
+checkpoint unidentified_history
+shot unidentified_history
+click 242 459
+wait 30
+checkpoint identify_popup
+shot identify_popup
+click 399 295
+wait 30
+checkpoint identified
+shot identified
+# Back out of the history panel (its Done, 560,459).
+click 560 459
+wait 30
+# The ability rows (0x6345A0): a weapon slot's Abilities popup is filled
+# from GetItemUsages(slot, 1, -1), and the identified axe's THREE
+# quick-slot-1 abilities make the button active. Park the quarterstaff in
+# the free pack slot 28 (button 40, 459,317) so the equip below displaces
+# nothing (a swap into an occupied slot leaves the old item in hand and
+# every later click then acts on the hand), then move the axe from the pack
+# to the first weapon slot (button 101, 618,67), right-click it, and take
+# panel 5's Abilities (242,459) to raise panel 6, whose rows are its
+# controls 1..3 at (270,84), (270,124), (270,164).
+click 618 67
+wait 20
+click 459 317
+wait 30
+click 269 317
+wait 20
+click 618 67
+wait 30
+checkpoint ability_item_equipped
+rclick 618 67
+wait 30
+click 242 459
+wait 30
+checkpoint ability_rows
+shot ability_rows
+# The second row: m_nCurrentAbility = 1, the row highlights, and this shot
+# is the after-click one inventory.txt never took.
+click 290 124
+wait 30
+checkpoint ability_selected
+shot ability_selected
+# Cancel (331,386) is panel 6's history cancel: OnCancelButtonClick's case 6
+# clears the ability list and dismisses the abilities popup; the history panel
+# behind it stays up, so close it with its Done (560,459) before the next
+# clicks (panel 5 covers the whole middle of the screen).
+click 331 386
+wait 30
+click 560 459
+wait 30
+# Onto the portrait (0x6305B0): holding the axe and clicking the party's own
+# portrait (panel 1 control 0, 528,459) is CUIControlPortraitInventory::
+# OnLButtonClick, which calls SwapWithPortrait(0, TRUE) and puts the item in
+# the first free backpack slot (18, button 30).
+click 618 67
+wait 20
+click 528 459
+wait 30
+checkpoint to_portrait
+# The wrong-slot drop: the first helm in pack slot 19 (button 31, 269,357)
+# onto a ring slot (button 22, 273,97). SwapWithSlot's use check refuses it,
+# so the item stays in hand and the panel's error label (SetErrorString)
+# carries the message. This path does NOT raise the error popup --
+# ResetErrorPanel (0x628E70) is raised by the rest refusal further down, as
+# in inventory.txt.
+click 269 357
+wait 20
+click 273 97
+wait 30
+checkpoint wrong_slot
+shot wrong_slot
+# ESCAPE with the item held (0x62C4E0): the screen's ESCAPE finds no popup,
+# so it leaves for the world screen, and CancelEngine returns the held helm
+# to the first free pack slot before the screen goes. Reopen the inventory
+# for the rest of the leg.
+key ESCAPE
+wait 60
+checkpoint escaped_held
+shot escaped_held
+key I
+wait 60
+# The paper doll (0x630930): CUIControlButtonInventoryAppearance::OnLButtonDown
+# is button 50 (339,86..465,246). SwapWithAppearance maps the helm's item
+# type 7 to slot 13, so the equip lands in inventory[6] in the dump. The
+# helm is back in slot 19 (button 31, 269,357) after the ESCAPE.
+click 269 357
+wait 20
+click 402 166
+wait 30
+checkpoint helm_worn
+shot helm_worn
+# The split requester (0x6285B0 Done, 0x633960 plus/minus, 0x633CA0 typed
+# amount): the popup is summoned by OnLButtonDblClk (0x62DA20), and its
+# guard needs an item IN HAND at the handler's entry (v4) and none after its
+# SwapWithSlot -- so the gesture is a DOUBLE CLICK on the stack itself: the
+# first press picks the whole five up, the second is the double click, whose
+# SwapWithSlot puts them back and then summons panel 4 with
+# m_nRequesterButtonId 33.
+click 307 357
+click 307 357
+wait 30
+checkpoint requester_open
+shot requester_open
+# Plus is panel 4's control 3 (484,249), minus control 4 (504,249); two plus
+# clicks take the amount from 1 to 3. The edit is control 6 (442,251 35x15):
+# clicking it focuses it, BACK clears the shown 3, and typing 3 leaves the
+# text '3' for KillFocus's atol() when the next click takes the focus.
+click 484 249
+wait 20
+click 484 249
+wait 20
+checkpoint requester_plus
+click 459 258
+wait 20
+key BACK
+wait 10
+type 3
+wait 20
+checkpoint requester_typed
+shot requester_typed
+# Done is panel 4 control 2 (462,309): SwapWithSlot(33, FALSE, 3, TRUE) takes
+# the three into the hand, so the dump reads uses[0] 5 -> 2 in slot 21. Clicking
+# slot 21 again puts them back -- SwapItemPersonalInventory's auto-stacking
+# merges a matching stack -- and the dump reads 5 again.
+click 462 309
+wait 30
+checkpoint split_amount
+shot split_amount
+click 307 357
+wait 30
+checkpoint split_rejoined
+# The requester's Cancel (0x628D20's case 4, panel 4 control 1 at 340,309):
+# double-click the five again; the handler puts them back and summons the
+# requester, and Cancel clears m_nRequesterButtonId and dismisses with the
+# stack where it was.
+click 307 357
+click 307 357
+wait 30
+checkpoint requester_again
+shot requester_again
+click 340 309
+wait 30
+checkpoint requester_cancelled
+shot requester_cancelled
+# The ground pile (0x632C10 page down, 0x632CE0 page up): drop the five gems
+# (buttons 34..38 -> slots 22..26) into the five ground slots the top page
+# shows (buttons 68..72, 590/630 x 317/357/397). GetNumGroundSlots becomes 5,
+# and UpdateScrollBar's AdjustScrollBar(top, 5 + GROUND_SLOTS, GROUND_SLOTS)
+# leaves the thumb at the top, so the trough's own click pages DOWN into the
+# clamp (max(0 - 4, 0) = 0, no move) until an arrow steps the view down.
+click 345 317
+wait 20
+click 590 317
+wait 30
+click 345 357
+wait 20
+click 590 357
+wait 30
+click 383 317
+wait 20
+click 590 397
+wait 30
+click 383 357
+wait 20
+click 630 317
+wait 30
+click 421 317
+wait 20
+click 630 357
+wait 30
+checkpoint ground_five
+shot ground_five
+# The scrollbar's up arrow (its 12x12 button at 655,302, so the CENTRE of
+# the glyph, 661,308 -- a click on the transparent part of the arrow does
+# not reach IsOverPixel and does nothing) is OnScrollUp: the view steps down
+# one row (top 0 -> 1). A second click makes top 2.
+click 661 308
+wait 30
+checkpoint ground_scrolled
+shot ground_scrolled
+click 661 308
+wait 30
+checkpoint ground_scrolled_more
+# The trough above the thumb (661,330) is OnPageUp: min(2 + 4, 5) = 5, the
+# exe's clamp to GetNumGroundSlots (a count, not the last index), so the row
+# goes empty. The down arrow (661,408) steps back to 4 and the trough below
+# the thumb (661,400) pages down: max(4 - 4, 0) = 0.
+click 661 330
+wait 30
+checkpoint ground_page_up
+shot ground_page_up
+click 661 408
+wait 30
+checkpoint ground_page_back
+click 661 400
+wait 30
+checkpoint ground_page_down
+shot ground_page_down
 # Rest, as in the record: the rest popup's cancel (399,355) first,
 # because the error popup's OK (396,302) lies inside its first button.
 click 718 512

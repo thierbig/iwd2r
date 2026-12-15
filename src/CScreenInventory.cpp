@@ -4004,7 +4004,12 @@ void CScreenInventory::UpdateRequesterPanel()
         pEdit->SetText(CString(buffer));
         pEdit->InvalidateRect();
 
-        pButton->m_resRef = cResItem;
+        // The requester's picture is a CVidCell (a BAM), so the icon slot is
+        // the one it takes: the store's requester (CScreenStore::
+        // UpdateRequesterPanel, 0x67E890) assigns the same button the item's
+        // GetItemIcon(). Taking cResItem here handed CVidCell an item resref,
+        // whose request fails and trips Render's GetRes() assert.
+        pButton->m_resRef = cResIcon;
         pButton->InvalidateRect();
     }
 }
