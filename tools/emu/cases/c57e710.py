@@ -58,9 +58,10 @@ Stub waivers (arg_masks / placement), none hiding a semantic diff:
 """
 
 import struct
+from pathlib import Path
 
 EXE_OFF = {'m_pArea': 0xEA, 'gchitin': 0x8CF6DC, 'game_in_chitin': 0x1C54}
-OURS_OFF = {'m_pArea': 0xFC, 'gchitin': 0xEC715C, 'game_in_chitin': 0x17EC}
+OURS_OFF = {'m_pArea': 0xFC}
 
 CASE = {
     'name': 'CProjectileSpellHit::Fire',
@@ -93,6 +94,7 @@ CASE = {
               'dtor_orig': 0x57E85C,
               'dtor_ours': ('map', '??_ECProjectileSpellHit@@UAEPAXI@Z'),
               'gog_ours': ('map', '?GetObjectGame@CBaldurChitin@@QAEPAVCInfGame@@XZ'),
+              'gchitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
               'goa_ours': ('map', '?GetObjectArray@CInfGame@@QAEPAVCGameObjectArray@@XZ')},
     'returns': 'void',
 }
@@ -105,7 +107,16 @@ def _base(v):
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
-    off = EXE_OFF if side == 'orig' else OURS_OFF
+    if side == 'orig':
+        off = dict(EXE_OFF)
+    else:
+        # ours: g_pBaldurChitin from the build map, the CInfGame member
+        # offset from the live PDB -- both relink-sensitive, never literals
+        import layout
+        off = dict(OURS_OFF, gchitin=addrs['gchitin_ours'],
+                   game_in_chitin=layout.our_offsets(
+                       Path(pe.path).with_suffix('.pdb'),
+                       'CBaldurChitin')['m_pObjectGame'][0])
     # identical alloc order on both sides -> identical blk addresses
     aarea = blk_alloc(4)
     asrc = blk_alloc(4)
