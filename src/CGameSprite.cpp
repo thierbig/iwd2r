@@ -25098,10 +25098,13 @@ SHORT CGameSprite::SpellPoint()
         // (0x7443A4); see Spell's note for the leak.
         m_curProjectile = CProjectile::DecodeProjectile(pAbility->missileType, this, 0);
         m_curProjectile->m_sourceRes = m_curSpell->GetResRef();
-        // NOTE: The exe stores the spell-failure flag here (0x7443DC), not
-        // the caster's spell level. The flag is provably FALSE on this path
-        // (a failed cast returned early), so the level is always zeroed.
-        m_curProjectile->m_nSpellLevel = bFailed;
+        // NOTE: 0x7443CA loads the byte at [esp+0x58], the local that
+        // 0x742AD1 filled from the action's m_specificID3 (nSpellLevel),
+        // into ebp; 0x7443DC stores it as the projectile's m_nSpellLevel.
+        // The earlier reading of this slot as the spell-failure flag was
+        // wrong: it is the caster's spell level, as in Spell (0x7424D0).
+        DWORD nLevel = static_cast<BYTE>(nSpellLevel);
+        m_curProjectile->m_nSpellLevel = nLevel;
 
         for (INT nEffect = 0; nEffect < pAbility->effectCount; nEffect++) {
             CGameEffect* pEffect = m_curSpell->GetAbilityEffect(nAbilityIndex,
@@ -25116,9 +25119,9 @@ SHORT CGameSprite::SpellPoint()
             pEffect->m_target = pt;
 
             if (pEffect->m_spellLevel != 0) {
-                // NOTE: Same failure-flag store as the projectile's spell
-                // level above (0x744442) -- the effect's level is zeroed.
-                pEffect->m_spellLevel = bFailed;
+                // NOTE: 0x744435-0x744442 stores the same spell-level byte
+                // (ebp) into the effect's m_spellLevel when it is nonzero.
+                pEffect->m_spellLevel = nLevel;
             }
 
             IcewindMisc::sub_5860F0(this, pEffect);

@@ -287,6 +287,20 @@ TEST_CASE("ai: CAIAction(actionID, specificID) (0x75AAC0) sets the id and the fi
     CHECK(action.m_string2.IsEmpty());
 }
 
+TEST_CASE("ai: OfType treats a NOT_SPRITE with a container instance as NOT_SPRITE", "[ai]")
+{
+    // CGameContainer overwrites m_typeAI.m_nInstance with its own id; the
+    // original's NOT_SPRITE checks in OfType (0x40B173..0x40B21E) skip the
+    // instance, so the container is still answered FALSE for ANYONE unless
+    // bCheckForNonSprites is set.
+    CAIObjectType containerType = CAIObjectType::NOT_SPRITE;
+    containerType.m_nInstance = 0x1234;
+    CHECK_FALSE(containerType.OfType(CAIObjectType::ANYONE, FALSE, TRUE));
+    CHECK_FALSE(containerType.OfType(CAIObjectType::ANYONE, FALSE, FALSE));
+    CHECK(containerType.OfType(CAIObjectType::ANYONE, TRUE, FALSE));
+    CHECK_FALSE(CAIObjectType::NOT_SPRITE.OfType(CAIObjectType::ANYONE, FALSE, TRUE));
+}
+
 TEST_CASE("ai: ExecuteAction answers NoAction, an unknown action and SetGlobal", "[ai][data]")
 {
     REQUIRE_ENGINE();

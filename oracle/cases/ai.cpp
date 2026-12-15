@@ -850,7 +850,8 @@ void DecodeSpellCase(CaseContext& ctx)
 //
 // The sweep pins the arms where the two bodies had diverged and the fix
 // brought them together: the early arm at 0x40B173 (type.Equal(ANYONE) with
-// this.Equal(NOT_SPRITE) and no check for non-sprites answers FALSE), the name
+// this matching NOT_SPRITE except m_nInstance and no check for non-sprites
+// answers FALSE; CGameContainer overwrites the instance with its own id), the name
 // comparisons at 0x40B461 and 0x40B559 through CompareStrings 0x7E8182
 // (lstrcmpi, case-insensitive), a request alignment outside the six partial
 // nibbles (0x40B444 answers FALSE), and the class dispatch table at 0x40B60C,
@@ -1038,6 +1039,17 @@ void OfType(CaseContext& ctx)
                     inputs.push_back(OfTypeInput { TypeFields {}, selfStatic, type, check, no });
                 }
             }
+        }
+    }
+    // NOT_SPRITE with its instance overwritten as CGameContainer does: the
+    // NOT_SPRITE comparisons at 0x40B173 and 0x40B1D7 do not read +0xA, so
+    // ANYONE still hits the early FALSE with bCheckForNonSprites 0 and the
+    // bNoNonSprites FALSE when that flag is set.
+    TypeFields containerLike = notSprite;
+    containerLike.instance = 0x1234;
+    for (int32_t check = 0; check <= 1; ++check) {
+        for (int32_t no = 0; no <= 1; ++no) {
+            add(containerLike, TypeFields {}, check, no);
         }
     }
     for (const TypeFields& type : staticTypes) {
