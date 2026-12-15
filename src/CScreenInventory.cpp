@@ -6905,7 +6905,10 @@ CUIControlScrollBarInventoryGround::~CUIControlScrollBarInventoryGround()
 }
 
 // 0x632C10
-void CUIControlScrollBarInventoryGround::OnPageDown(DWORD nLines)
+// NOTE: the exe vtable puts 0x632C10 in the OnPageUp slot (0x7c); Ghidra and
+// the WSO fork label the address OnPageDown. The body pages the view up
+// (top - step), so the slot name is the behavioural one.
+void CUIControlScrollBarInventoryGround::OnPageUp(DWORD nLines)
 {
     CScreenInventory* pInventory = g_pBaldurChitin->m_pEngineInventory;
 
@@ -6938,7 +6941,9 @@ void CUIControlScrollBarInventoryGround::OnPageDown(DWORD nLines)
 }
 
 // 0x632CE0
-void CUIControlScrollBarInventoryGround::OnPageUp(DWORD nLines)
+// NOTE: the exe vtable puts 0x632CE0 in the OnPageDown slot (0x80); Ghidra
+// and the WSO fork label it OnPageUp. Pages the view down (top + step).
+void CUIControlScrollBarInventoryGround::OnPageDown(DWORD nLines)
 {
     CScreenInventory* pInventory = g_pBaldurChitin->m_pEngineInventory;
 
@@ -6971,7 +6976,9 @@ void CUIControlScrollBarInventoryGround::OnPageUp(DWORD nLines)
 }
 
 // 0x632DB0
-void CUIControlScrollBarInventoryGround::OnScrollDown()
+// NOTE: the exe vtable puts 0x632DB0 in the OnScrollUp slot (0x70); Ghidra
+// and the WSO fork label it OnScrollDown. Decrements m_nTopGroundItem.
+void CUIControlScrollBarInventoryGround::OnScrollUp()
 {
     CScreenInventory* pInventory = g_pBaldurChitin->m_pEngineInventory;
 
@@ -7001,7 +7008,9 @@ void CUIControlScrollBarInventoryGround::OnScrollDown()
 }
 
 // 0x632E60
-void CUIControlScrollBarInventoryGround::OnScrollUp()
+// NOTE: the exe vtable puts 0x632E60 in the OnScrollDown slot (0x74); Ghidra
+// and the WSO fork label it OnScrollUp. Increments m_nTopGroundItem.
+void CUIControlScrollBarInventoryGround::OnScrollDown()
 {
     CScreenInventory* pInventory = g_pBaldurChitin->m_pEngineInventory;
 
