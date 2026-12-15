@@ -92,6 +92,7 @@ constexpr uint32_t kVanillaCrtRanges[][2] = {
         cases/messages.cpp
         cases/projectile.cpp
         cases/spell_list.cpp
+        cases/sprite_update.cpp
         cases/effects.cpp
         cases/effects_stats.cpp
         cases/effects_core.cpp
