@@ -140,7 +140,7 @@ EXE_OFF = {'m_animation': 0x192, 'm_speed': 0x70, 'm_fireSoundRef': 0x152,
            'gchitin': 0x8CF6DC, 'game_in_chitin': 0x1C54}
 OURS_OFF = {'m_animation': 0x1AC, 'm_speed': 0x70, 'm_fireSoundRef': 0x168,
             'm_callBackProjectile': 0x7C, 'field_E6': 0xFC,
-            'gchitin': 0xEC51C4, 'game_in_chitin': 0x1C54}
+            'game_in_chitin': 0x1C54}
 
 CASE = {
     'name': 'CProjectile8510A4::CProjectile8510A4',
@@ -183,6 +183,7 @@ CASE = {
               'sp_orig': 0x7AE300,
               'sp_ours': ('map', '?SetPalette@CVidCell@@QAEXABVCVidPalette@@@Z'),
               'gog_ours': ('map', '?GetObjectGame@CBaldurChitin@@QAEPAVCInfGame@@XZ'),
+              'gchitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
               'gmb_ours': ('map', '?GetMasterBitmap@CInfGame@@QAEPAVCVidBitmap@@XZ'),
               'pal_orig': 0x7BEEA0,
               'pal_ours': ('map', '??0CVidPalette@@QAE@G@Z'),
@@ -225,7 +226,8 @@ def build(side, inp, pe, addrs, ctx):
 
     # g_pBaldurChitin -> chitin -> game chain (exe inlines it, ours
     # walks it through the stubbed accessors)
-    m.uc.mem_write(off['gchitin'], struct.pack('<I', chitin))
+    gchitin = off['gchitin'] if side == 'orig' else addrs['gchitin_ours']
+    m.uc.mem_write(gchitin, struct.pack('<I', chitin))
     m.uc.mem_write(chitin + off['game_in_chitin'], struct.pack('<I', game))
 
     # the CGameObject base ctor, stubbed on both sides (CAIObjectType
