@@ -519,6 +519,16 @@ checkpoint spellbook_memorised
 shot spellbook_memorised
 click 307 94
 wait 20
+# Popup 5 (the unmemorize prompt) is up: ESCAPE's popup arm
+# (CScreenSpellbook::OnKeyDown -> OnCancelButtonClick 0x66BB00 -> DismissPopup)
+# cancels it, then the click is repeated and Yes (456,257) answers it.
+checkpoint spellbook_popup
+key ESCAPE
+wait 30
+checkpoint spellbook_popup_cancelled
+shot spellbook_popup_cancelled
+click 307 94
+wait 20
 click 456 257
 wait 30
 checkpoint spellbook_level1
