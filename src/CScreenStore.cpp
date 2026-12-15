@@ -562,7 +562,12 @@ void CScreenStore::OnKeyDown(SHORT nKeysFlags)
                             SelectEngine(g_pBaldurChitin->m_pEngineWorld);
                         }
 
-                        StopStore();
+                        // NOTE: The original stops the store through the
+                        // world (0x672086 loads m_pEngineWorld into ecx and
+                        // calls 0x691B50), whose body lifts the pause and
+                        // releases the store permission before it reaches the
+                        // store's own StopStore.
+                        g_pBaldurChitin->m_pEngineWorld->StopStore();
                     }
                 } else {
                     OnDoneButtonClick();
@@ -572,7 +577,9 @@ void CScreenStore::OnKeyDown(SHORT nKeysFlags)
                 if (GetTopPopup() == NULL) {
                     if (g_pBaldurChitin->m_pEngineWorld->m_bInControlOfStore) {
                         SelectEngine(g_pBaldurChitin->m_pEngineWorld);
-                        StopStore();
+
+                        // NOTE: As in case 13 (v13).
+                        g_pBaldurChitin->m_pEngineWorld->StopStore();
                     }
                 } else {
                     OnCancelButtonClick();
