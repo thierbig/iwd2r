@@ -230,24 +230,24 @@ def _geo(side, pe):
     sp = layout.our_offsets(pdb, 'CGameSprite')
     ig = layout.our_offsets(pdb, 'CInfGame')
     ch = layout.our_offsets(pdb, 'CBaldurChitin')
-    assert tr['m_pos'][0] == 0x8
-    assert tr['m_posVertList'][0] == 0x18
-    assert tr['m_id'][0] == 0x60
-    assert tr['m_callBackProjectile'][0] == 0x80
-    assert tr['m_effectList'][0] == 0x84
-    assert tr['m_terrainTable'][0] == 0xE8
-    assert tr['m_pArea'][0] == 0x104
-    assert tr['m_nSpellLevel'][0] == 0x1A4
-    assert tr['m_sourceRes'][0] == 0x1A8
-    assert tr['m_strikeRange'][0] == 0x2C4
-    assert tr['m_preCheckRange'][0] == 0x2C6
-    assert tr['m_childProjectileType'][0] == 0x2C8
-    assert tr['m_bPreScan'][0] == 0x2D4
-    assert tr['m_targetType'][0] == 0x2D8
-    assert tr['m_bCheckNonSprites'][0] == 0x318
+    assert tr['m_pos'][0] == 0x6
+    assert tr['m_posVertList'][0] == 0x16
+    assert tr['m_id'][0] == 0x5C
+    assert tr['m_callBackProjectile'][0] == 0x7C
+    assert tr['m_effectList'][0] == 0x80
+    assert tr['m_terrainTable'][0] == 0xE4
+    assert tr['m_pArea'][0] == 0x100
+    assert tr['m_nSpellLevel'][0] == 0x1A0
+    assert tr['m_sourceRes'][0] == 0x1A4
+    assert tr['m_strikeRange'][0] == 0x2C0
+    assert tr['m_preCheckRange'][0] == 0x2C2
+    assert tr['m_childProjectileType'][0] == 0x2C4
+    assert tr['m_bPreScan'][0] == 0x2D0
+    assert tr['m_targetType'][0] == 0x2D4
+    assert tr['m_bCheckNonSprites'][0] == 0x314
     assert ig['m_cObjectArray'][0] == 0x36F8
     assert ch['m_pObjectGame'][0] == 0x1C54
-    assert sp['m_posOld'][0] == 0x4A04
+    assert sp['m_posOld'][0] == 0x49FC
     return {'pos': tr['m_pos'][0], 'vlist': tr['m_posVertList'][0],
             'terr': tr['m_terrainTable'][0], 'area': tr['m_pArea'][0],
             'mid': tr['m_id'][0],

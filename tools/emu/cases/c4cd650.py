@@ -15,17 +15,20 @@ always NULL), and the drawPoly arm stores 0x190 (400) into m_drawPoly.
 
 Waivers (all listing-verified against /tmp/task97-nsb9f listings):
 
- 1. KNOWN-DIVERGENCE, same packing family as 1bb27f580 (and the exe side
-    of this very case): ours sizeof(CMessageSetTrigger)=0x68 vs exe 0x62
-    and ours sizeof(CAITrigger)=0x5C vs exe 0x56 (exe 2-byte struct
-    packing / CResHelper CObject base family), so the full DETECTTRAPS
-    set 'full-detected-chain' stays DIFF on the fresh SetTrigger block
-    (size tail, bump-pointer divergence for the two blocks allocated
-    after it, and write order: exe builds the message INLINE at
-    0x4cd704-0x4cd749 while ours runs its real CMessageSetTrigger ctor).
-    CMessageTriggerStatus 0x14 and CMessageSetDrawPoly 0xE match sizes
-    on both sides.  All message-free sets must be EQUAL.  A "Needs a
-    ruling" entry is filed; do not make them EQUAL by stepping around.
+ 1. The message struct sizes match the exe on this head: #246 part B
+    packed CMessageSetTrigger 0x62 and CAITrigger 0x56; CMessageTriggerStatus
+    is 0x14 and CMessageSetDrawPoly now packs to the exe's new(0xE) at
+    0x4cd914.  The full DETECTTRAPS set 'full-detected-chain' is
+    EQUAL(state,layout): final state and all recorded calls match,
+    including the sub_40CCA0 receiver at this+0x20 (CGameObject::m_typeAI
+    after the pack(2) layout).  The write-seq STILL differs on heap
+    store order only, and that is MSVC2022 codegen, not state: the exe's
+    VC6 inlined CMessage base ctor stores its vptr before the caller/
+    target LONGs (0x4cd707/0x4cd70d/0x4cd710) where ours stores the vptr
+    after them, and the exe's CMessageSetDrawPoly ctor 0x47d7b0 stores
+    one vptr where ours stores the base then derived vptr.  The verdict
+    stays EQUAL* (state and calls equal; write order is the layout lane),
+    which is what trace_source measures.
 
  2. CAITrigger ctor/copy pieces are stubbed plain BOTH sides (inline_ok):
     exe local ctor 0x420d10, exe inner ctor 0x420dc0, exe trigger
@@ -166,13 +169,13 @@ def _geo(side, pe):
     ch = layout.our_offsets(pdb, 'CBaldurChitin')
     bm = layout.our_offsets(pdb, 'CBaldurMessage')
     assert ge['m_effectID'] == (0xC, 4)
-    assert tr['m_dwFlags'] == (0x5E4, 4)
-    assert tr['m_trapDetectionDifficulty'][0] == 0x61C
-    assert tr['m_trapActivated'][0] == 0x620
-    assert tr['m_trapDetected'][0] == 0x622
-    assert tr['m_drawPoly'][0] == 0x634
-    assert tr['m_id'][0] == 0x60
-    assert tr['m_typeAI'][0] == 0x24
+    assert tr['m_dwFlags'] == (EXE_FLAGS, 4)
+    assert tr['m_trapDetectionDifficulty'][0] == EXE_DIFF
+    assert tr['m_trapActivated'][0] == EXE_ACT
+    assert tr['m_trapDetected'][0] == EXE_DET
+    assert tr['m_drawPoly'][0] == EXE_DP
+    assert tr['m_id'][0] == EXE_MID
+    assert tr['m_typeAI'][0] == EXE_MTAI
     handler = ch['m_cMessageHandler'][0]
     # no absolute pin: the handler offset moves with layout (0x49D0 ->
     # 0x49CC after the pack(2) CBaldurMessage fix); only the geometric
@@ -292,7 +295,7 @@ SETS = {
     'flag2-clear': dict(op=0x96, act=1, flags=0, det=0, diff=50),
     # full DETECTTRAPS chain: SetTrigger + TriggerStatus messages,
     # trapDetected = 1, SetDrawPoly message, drawPoly = 0x190
-    # (KNOWN-DIFF, waiver 1).
+    # (EQUAL(state,layout); waiver 1).
     'full-detected-chain': dict(op=0x96, act=1, flags=8, det=0, diff=50,
                                 dp=0, flag=0),
 }

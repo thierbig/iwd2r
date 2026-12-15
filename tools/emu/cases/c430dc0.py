@@ -255,7 +255,7 @@ def build(side, inp, pe, addrs, ctx):
         # 0x69d810 listing (and exe's) -- verify the PDB agrees
         assert hp_rel == 0x10E0 and names_rel == 0x1088 and lid_rel == 0x104C
         assert destroy_rel == 0x1B95, hex(destroy_rel)
-        assert rid_rel == 0x68 and oid_rel == 0x6C
+        assert rid_rel == 0x62 and oid_rel == 0x66
     else:
         rid_rel, oid_rel = EXE_SPRITE_RID, EXE_SPRITE_OID
         destroy_rel = EXE_DESTROY

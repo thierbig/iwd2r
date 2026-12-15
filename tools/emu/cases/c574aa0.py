@@ -181,7 +181,7 @@ def build(side, inp, pe, addrs, ctx):
         assert off['m_sourceId'] == 0x72
     else:
         # live pdb offset; field_map bridges 0x72 -> 0x7C (real drift)
-        assert off['m_sourceId'] == 0x78
+        assert off['m_sourceId'] == 0x74
     m.set_this(0, struct.pack('<I', vtbl))
     m.set_this(off['m_sourceId'], struct.pack('<I', inp['id']))
 

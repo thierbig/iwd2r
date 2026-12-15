@@ -81,7 +81,7 @@ OURS_OFF = {'game_in_chitin': 0x17EC, 'array': 0x3690}
 # per-side-offset precedent as the derived-stats level byte in c571b30.
 # m_nGeneral is +5 from the returned reference on BOTH sides (exe 0x584A40
 # mov dl,[eax+5]; ours 0x86E620 movzbl 0x5(%eax)).
-AI_RET = {'orig': 0x20, 'ours': 0x24}
+AI_RET = {'orig': 0x20, 'ours': 0x20}
 IDS = (0x11, 0x22, 0x33, 0x44, 0x55, 0x66)
 N_POBJ = 6                     # fixture sprites; targets never exceed this
 

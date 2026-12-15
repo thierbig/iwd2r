@@ -168,9 +168,9 @@ def build(side, inp, pe, addrs, ctx):
         off_cur = ai['m_curAction'][0]
         off_flag = ai['m_typeAI'][0] + 5  # dead-gate byte (exe +0x25)
         off_spec = off_cur + ca['m_specificID'][0]
-        assert off_flag == 0x29, hex(off_flag)
-        assert off_cur == 0x480, hex(off_cur)
-        assert off_spec == 0x538, hex(off_spec)
+        assert off_flag == 0x25, hex(off_flag)
+        assert off_cur == 0x476, hex(off_cur)
+        assert off_spec == 0x52C, hex(off_spec)
     else:
         # exe literals, each verified against the vanilla listing: the
         # dead-gate flag BYTE at +0x25 is compared to ds:0x847c48 (byte

@@ -150,13 +150,13 @@ def build(side, inp, pe, addrs, ctx):
         vo = layout.our_offsets(pdb, 'CVariable')
         eo = layout.our_offsets(pdb, 'CNamedCreatureVariableHashEntry')
         ho = layout.our_offsets(pdb, 'CNamedCreatureVariableHash')
-        assert oo['m_pArea'][0] == 0x14
-        assert oo['m_id'][0] == 0x60
-        assert oo['m_lstItems'][0] == 0x5BC
+        assert oo['m_pArea'][0] == 0x12
+        assert oo['m_id'][0] == 0x5C
+        assert oo['m_lstItems'][0] == 0x5B0
         assert layout.nested_offset(pdb, 'CGameContainer',
-                                    ('m_lstItems', 'm_pNodeHead')) == 0x5C0
+                                    ('m_lstItems', 'm_pNodeHead')) == 0x5B4
         assert layout.nested_offset(pdb, 'CGameContainer',
-                                    ('m_lstItems', 'm_nCount')) == 0x5C8
+                                    ('m_lstItems', 'm_nCount')) == 0x5BC
         assert io['cResRef'][0] == 12
         assert vo['m_name'][0] == 0 and vo['m_name'][1] == 32  # inline char[32]
         assert vo['m_intValue'][0] == 0x28

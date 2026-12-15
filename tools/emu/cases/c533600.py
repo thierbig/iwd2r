@@ -152,12 +152,12 @@ def _geo(side, pe):
                 'bhh': EXE_BHH, 'w2a0': EXE_W2A0, 'w2a1': EXE_W2A1}
     pdb = Path(pe.path).with_suffix('.pdb')
     tr = layout.our_offsets(pdb, 'CProjectileSprayCell')
-    assert tr['m_animation'][0] == 0x1B0
-    assert tr['m_pArea'][0] == 0x104
-    assert tr['m_posZ'][0] == 0x10
-    assert tr['m_bHasHeight'][0] == 0x184
-    assert tr['field_2A0'][0] == 0x2C0
-    assert tr['field_2A1'][0] == 0x2C1
+    assert tr['m_animation'][0] == 0x1AC
+    assert tr['m_pArea'][0] == 0x100
+    assert tr['m_posZ'][0] == 0xE
+    assert tr['m_bHasHeight'][0] == 0x180
+    assert tr['field_2A0'][0] == 0x2BC
+    assert tr['field_2A1'][0] == 0x2BD
     assert tr['field_2A0'][0] + 1 == tr['field_2A1'][0]
     return {'anim': tr['m_animation'][0], 'area': tr['m_pArea'][0],
             'posz': tr['m_posZ'][0], 'bhh': tr['m_bHasHeight'][0],

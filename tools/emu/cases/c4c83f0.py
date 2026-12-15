@@ -172,14 +172,14 @@ def _geo(side, pe):
     cs = layout.our_offsets(pdb, 'CGameSprite')
     ch = layout.our_offsets(pdb, 'CBaldurChitin')
     assert go['m_objectType'][0] == 4
-    assert cc['m_pArea'][0] == 0x14
+    assert cc['m_pArea'][0] == 0x12
     mid = cc['m_id'][0]
-    assert mid == 0x60
+    assert mid == 0x5C
     assert cs['m_id'][0] == mid
     lst = cc['m_lstItems'][0]
-    assert lst == 0x5BC
+    assert lst == 0x5B0
     equip = cs['m_equipment'][0]
-    assert equip == 0x4154
+    assert equip == 0x4148
     return {'mpa': cc['m_pArea'][0], 'mid': mid, 'lst': lst, 'equip': equip,
             'mpgame': ch['m_pObjectGame'][0],
             'handler': ch['m_cMessageHandler'][0]}

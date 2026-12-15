@@ -196,14 +196,14 @@ def _geo(side, pe):
     ch = layout.our_offsets(pdb, 'CBaldurChitin')
     bm = layout.our_offsets(pdb, 'CBaldurMessage')
     assert ge['m_effectID'] == (0xC, 4)
-    assert gc['m_lockDifficulty'] == (0x87C, 2)
-    assert gc['m_dwFlags'] == (0x880, 4)
-    assert gc['m_trapDetectionDifficulty'] == (0x884, 2)
-    assert gc['m_trapActivated'] == (0x888, 2)
-    assert gc['m_trapDetected'] == (0x88A, 2)
-    assert gc['m_drawPoly'] == (0x8C8, 2)
-    assert gc['m_id'] == (0x60, 4)
-    assert gc['m_typeAI'][0] == 0x24
+    assert gc['m_lockDifficulty'] == (0x870, 2)
+    assert gc['m_dwFlags'] == (0x874, 4)
+    assert gc['m_trapDetectionDifficulty'] == (0x878, 2)
+    assert gc['m_trapActivated'] == (0x87C, 2)
+    assert gc['m_trapDetected'] == (0x87E, 2)
+    assert gc['m_drawPoly'] == (0x8BC, 2)
+    assert gc['m_id'] == (0x5C, 4)
+    assert gc['m_typeAI'][0] == 0x20
     handler = ch['m_cMessageHandler'][0]
     # absolute pin (was 0x49D0 before the pack(2) CBaldurMessage fix
     # shrank sizeof 0xFC -> 0xF8); the geometric assert below is what

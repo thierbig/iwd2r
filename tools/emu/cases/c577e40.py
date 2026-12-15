@@ -107,8 +107,8 @@ import struct
 
 EXE_OFF = {'m_animation': 0x192, 'm_speed': 0x70, 'm_fireSoundRef': 0x152,
            'm_callBackProjectile': 0x7A, 'field_E6': 0xE6}
-OURS_OFF = {'m_animation': 0x1B0, 'm_speed': 0x76, 'm_fireSoundRef': 0x16C,
-            'm_callBackProjectile': 0x80, 'field_E6': 0x100}
+OURS_OFF = {'m_animation': 0x1AC, 'm_speed': 0x70, 'm_fireSoundRef': 0x168,
+            'm_callBackProjectile': 0x7C, 'field_E6': 0xFC}
 
 CASE = {
     'name': 'CProjectileSingleTarget::CProjectileSingleTarget',
@@ -134,15 +134,15 @@ CASE = {
     # members use the linked 712 offsets (m_animation 0x1b4) -- a mixed,
     # wrong map (CProjectileSingleTarget + CProjectile are exactly the
     # pair that forced layout._pick_full_record to take a dict).
-    'pdb_sizeof': {'CProjectileSingleTarget': 712, 'CProjectile': 436},
+    'pdb_sizeof': {'CProjectileSingleTarget': 704, 'CProjectile': 428},
     # string lane: m_sVisualEffect is a 4-byte MFC CString on BOTH sides
     # (src/CProjectile.h:76 CString = compat/mfc_string.h single m_pchData;
     # exe nil-pool ptr at +0x17E) -- the spans narrow to the
     # representation-divergent pointer store itself, so the +0x182/
     # +0x1A4 INVALID_INDEX pool stores and m_animation (+0x192 -> +0x1b4
     # via field_map) stay in the write lists and must agree.
-    'strings': [{'orig': 0x17E, 'ours': 0x19C,
-                 'orig_span': (0x17E, 0x182), 'ours_span': (0x19C, 0x1A0)}],
+    'strings': [{'orig': 0x17E, 'ours': 0x198,
+                 'orig_span': (0x17E, 0x182), 'ours_span': (0x198, 0x19C)}],
     'extra': {'base_orig': 0x4C7B30,
               'base_ours': ('map', '??0CGameObject@@QAE@XZ'),
               'pal_orig': 0x7BEEA0,

@@ -244,8 +244,8 @@ def build(side, inp, pe, addrs, ctx):
         go = layout.our_offsets(pdb, 'CGameObject')
         goff_p = go['m_remotePlayerID'][0]
         goff_o = go['m_remoteObjectID'][0]
-        assert goff_p == 0x68
-        assert goff_o == 0x6c
+        assert goff_p == 0x62
+        assert goff_o == 0x66
     if side == 'orig':
         goff_p, goff_o = 0x62, 0x66
     # SEND_GUARANTEED: real out-of-line load on BOTH sides (send arm)
