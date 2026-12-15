@@ -1,8 +1,8 @@
 ---
 address: 0x5EDAB0
 name: CUIControlButtonCharacterAbilitiesPlusMinus::OnLButtonDown
-exemption: "ability +/- button press: sets the MINIMUM/MAXIMUM tokens and the help text; UI only, checked against the asm"
-kind: read-only
+oracle_case: ui/character_abilities_button_down
+kind: oracle
 ghidra_version: 12.1.4
 ---
 
@@ -45,3 +45,20 @@ deleting destructor is not disassembled into one); the vtable 0x852734 slot
 ## Notes
 
 Fixed: our port carried the chargen button's address (0x619220, CScreenCreateChar's AbilitiesPlusMinus) as its label; the character screen's override is at 0x5EDAB0 (vtable slot 0x18). The body matched; added the default case's values (help -1, minimum and maximum 0) after the assert, which ours left uninitialized.
+
+## The case (`ui/character_abilities_button_down`)
+
+The id switch 16..27 over the six ability minimum/maximum pairs, inactive
+and active controls, every mouse-button byte 0..3, three groups of
+minimum/maximum values and three panel ids. The original's UpdateHelp
+(0x5E6840), the base CUIControlButtonPlusMinus::OnLButtonDown (0x4E6520)
+and the token-map operator[] (0x7FC1A5) are entry-patched to record their
+arguments; our UpdateHelp and base are patched at the probe-resolved
+addresses and our token map is read from the constructed CTlkTable. The
+compared tuple is the return value, both formatted MINIMUM/MAXIMUM tokens,
+the UpdateHelp (panel, text, strref) arguments and the base call's point.
+132 inputs. Not cased: the default id's UTIL_ASSERT arm (the g_pChitin
+blocker every UI tuple documents).
+
+Rig run (marvin, `windows-msvc-x86` build of this branch's tip, seed 1, 1000 iterations):
+`ui/character_abilities_button_down passed (132 inputs, 0 failures)`.
