@@ -4205,11 +4205,11 @@ TEST_CASE("visual projectiles: Cloudkill lingers 1000 updates and hits who stand
         pCloud->AIUpdate();
         updates++;
         if (Alive(id) && pCloud->m_secondaries.size() != before) {
-            // The cloud's own explosion object stands in it too, and its
-            // type (a Set of NOT_SPRITE, whose subRace byte 0xFF the copy
-            // maps to 0) still matches the cloud's default target type, so
-            // both it and the goblin are hit each trigger.
-            REQUIRE(pCloud->m_secondaries.size() == before + 2);
+            // The cloud's own explosion object stands in it too, but it is
+            // NOT_SPRITE: OfType (0x40AFE0) compares the NOT_SPRITE type
+            // bytes and ignores m_nInstance, so it is filtered out and only
+            // the goblin is hit each trigger.
+            REQUIRE(pCloud->m_secondaries.size() == before + 1);
             CHECK(pCloud->m_secondaries.back() == pGoblin->GetId());
             hits.push_back(updates);
         }
@@ -4278,10 +4278,11 @@ TEST_CASE("visual projectiles: a breath arrives on its seventh update", "[visual
     // The same update checks for targets: every sprite inside the 200
     // radius, not just the goblin it was fired at. The goblin's ground is
     // within 200 of Eldgull, a creature standing in the start area, so it
-    // is hit too, after the goblin in the list's order (sorted by y).
+    // is hit too. GetTargets (0x56FED0) prepends each found id (0x57008D),
+    // so the goblin, found first in the y-sorted list, ends up last.
     REQUIRE(pBreath->m_secondaries.size() == 2);
-    CHECK(pBreath->m_secondaries.front() == pGoblin->GetId());
-    CHECK(pBreath->m_secondaries[1] != pGoblin->GetId());
+    CHECK(pBreath->m_secondaries[1] == pGoblin->GetId());
+    CHECK(pBreath->m_secondaries.front() != pGoblin->GetId());
     CHECK(Draws(63, iwd2r_rand_state()) == 0);
 
     CHECK(UpdateUntilGone(id, 100) == 44);
