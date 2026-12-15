@@ -28587,8 +28587,8 @@ class ReplayRigTest(unittest.TestCase):
                 prior = rig_replay.prepare_auto_pause_ini(game, 547)
             with open(ini, newline='') as f:
                 text = f.read()
-            self.assertIn('[Game Options]\r\nAuto Pause State=547\r\n'
-                          'Auto Pause Center=1\r\nCheats=1\r\n'
+            self.assertIn('[Game Options]\r\nAuto Pause Center=1\r\n'
+                          'Auto Pause State=547\r\nCheats=1\r\n'
                           'Difficulty=0\r\n[Characters]\r\n', text)
             self.assertEqual(prior, {'Auto Pause State': None,
                                      'Auto Pause Center': None})
