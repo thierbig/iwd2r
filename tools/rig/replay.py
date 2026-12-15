@@ -268,6 +268,99 @@ def scenario_cheats(script):
         sys.exit('replay: %s' % e)
 
 
+def scenario_auto_pause(script):
+    """The Auto Pause State a scenario's header sets (realinput
+    .load_header_auto_pause): "# auto-pause: 547" writes [Game Options]
+    Auto Pause State=547 and Auto Pause Center=1 into the copy's
+    icewind2.ini for the run. Exits for a bad value, as scenario_cheats
+    does."""
+    realinput = load_realinput()
+    try:
+        return realinput.load_header_auto_pause(script)
+    except realinput.ScenarioError as e:
+        sys.exit('replay: %s' % e)
+
+
+def _option_key(text, key, value):
+    """icewind2.ini's text with the [Game Options] key set to value or
+    removed (None). Raises ValueError when there is no [Game Options]
+    section, rather than guessing where the key belongs."""
+    m = re.search(r'^\[Game Options\][^\r\n]*(?:\r?\n)', text,
+                  re.MULTILINE)
+    if not m:
+        raise ValueError('icewind2.ini has no [Game Options] section')
+    end = text.find('\n[', m.end())
+    body = text[m.end():end] if end >= 0 else text[m.end():]
+    tail = text[end:] if end >= 0 else ''
+    pattern = r'^%s=[^\r\n]*\r?\n?' % re.escape(key)
+    if value is None:
+        body = re.sub(pattern, '', body, flags=re.MULTILINE)
+    elif re.search(r'^%s=' % re.escape(key), body, re.MULTILINE):
+        body = re.sub(r'^(%s=)[^\r\n]*' % re.escape(key),
+                      lambda mm: mm.group(1) + value, body,
+                      flags=re.MULTILINE)
+    else:
+        eol = '\r\n' if '\r\n' in text else '\n'
+        body = '%s=%s%s%s' % (key, value, eol, body)
+    return text[:m.end()] + body + tail
+
+
+def option_ini_values(text, keys):
+    """The values of [Game Options] keys in icewind2.ini, None when absent."""
+    m = re.search(r'^\[Game Options\][^\r\n]*(?:\r?\n)', text,
+                  re.MULTILINE)
+    if not m:
+        return {key: None for key in keys}
+    end = text.find('\n[', m.end())
+    body = text[m.end():end] if end >= 0 else text[m.end():]
+    out = {}
+    for key in keys:
+        found = re.search(r'^%s=([^\r\n]*)' % re.escape(key), body,
+                          re.MULTILINE)
+        out[key] = found.group(1) if found else None
+    return out
+
+
+def prepare_auto_pause_ini(game, state):
+    """Set [Game Options] Auto Pause State=state and Auto Pause Center=1
+    for a run whose scenario's header asked for it; returns the prior values
+    {key: value or None} for restore_auto_pause_ini, or None with nothing
+    written when state is None. Raises ValueError when the ini has no
+    [Game Options] section (before writing anything)."""
+    if state is None:
+        return None
+    path = ini_path(game)
+    with open(path, 'rb') as f:
+        text = f.read().decode('latin-1')
+    keys = ('Auto Pause State', 'Auto Pause Center')
+    prior = option_ini_values(text, keys)
+    new = _option_key(text, 'Auto Pause State', str(state))
+    new = _option_key(new, 'Auto Pause Center', '1')
+    if new != text:
+        with open(path, 'wb') as f:
+            f.write(new.encode('latin-1'))
+        print('set Auto Pause State=%d, Auto Pause Center=1 in %s'
+              % (state, path))
+    return prior
+
+
+def restore_auto_pause_ini(game, prior):
+    """Put the two auto-pause keys back to prior (prepare_auto_pause_ini's
+    return): an absent key is removed."""
+    if prior is None:
+        return
+    path = ini_path(game)
+    with open(path, 'rb') as f:
+        text = f.read().decode('latin-1')
+    new = text
+    for key in ('Auto Pause State', 'Auto Pause Center'):
+        new = _option_key(new, key, prior.get(key))
+    if new != text:
+        with open(path, 'wb') as f:
+            f.write(new.encode('latin-1'))
+        print('restored Auto Pause State/Center in %s' % path)
+
+
 def ini_path(game):
     """The copy's icewind2.ini path (the case-insensitive lookup
     oracle._ini_path does), or RuntimeError when the copy has none."""
@@ -614,6 +707,7 @@ def run_record(args):
     # fails before anything is removed.
     fixtures = scenario_fixtures(script)
     cheats = scenario_cheats(script)
+    auto_pause = scenario_auto_pause(script)
     if args.deploy_runtime:
         deploy_runtime(build, args.syswow64)
     game = copy_vanilla(args.vanilla, args.game, args.install_hint)
@@ -658,6 +752,7 @@ def run_record(args):
     # maps it.
     prior_cheats = None
     cheats_staged = False
+    prior_auto_pause = None
     prior_fixtures = []
     prior_console = None
     try:
@@ -668,6 +763,11 @@ def run_record(args):
             except ValueError as e:
                 sys.exit('replay: %s: %s' % (ini_path(game), e))
             cheats_staged = True
+        if auto_pause is not None:
+            try:
+                prior_auto_pause = prepare_auto_pause_ini(game, auto_pause)
+            except ValueError as e:
+                sys.exit('replay: %s: %s' % (ini_path(game), e))
         if fixtures:
             prior_fixtures = prepare_character_fixtures(game, fixtures)
         run_command([POWERSHELL, '-NoProfile', '-ExecutionPolicy', 'Bypass',
@@ -692,6 +792,8 @@ def run_record(args):
     finally:
         if cheats_staged:
             restore_cheats_ini(game, prior_cheats)
+        if prior_auto_pause is not None:
+            restore_auto_pause_ini(game, prior_auto_pause)
         if prior_fixtures:
             restore_character_fixtures(game, prior_fixtures)
         restore_console_ini(game, prior_console)
@@ -769,6 +871,7 @@ def run_compare(args):
     # this half cannot stage is an error before it compares anything.
     fixtures = scenario_fixtures(script)
     cheats = scenario_cheats(script)
+    auto_pause = scenario_auto_pause(script)
     exe = args.exe or os.path.join(root, 'build', 'linux-gcc', 'iwd2r')
     if not os.path.isfile(exe):
         sys.exit('replay: no Linux engine at %s' % exe)
@@ -780,6 +883,7 @@ def run_compare(args):
     if not os.path.isdir(ours):
         prior_cheats = None
         cheats_staged = False
+        prior_auto_pause = None
         prior_fixtures = []
         prior_console = None
         try:
@@ -790,6 +894,11 @@ def run_compare(args):
                 except ValueError as e:
                     sys.exit('replay: %s: %s' % (ini_path(game), e))
                 cheats_staged = True
+            if auto_pause is not None:
+                try:
+                    prior_auto_pause = prepare_auto_pause_ini(game, auto_pause)
+                except ValueError as e:
+                    sys.exit('replay: %s: %s' % (ini_path(game), e))
             if fixtures:
                 prior_fixtures = prepare_character_fixtures(game, fixtures)
             oracle.run_ours(exe, game, script, actions, args.seed, timeout,
@@ -797,6 +906,8 @@ def run_compare(args):
         finally:
             if cheats_staged:
                 restore_cheats_ini(game, prior_cheats)
+            if prior_auto_pause is not None:
+                restore_auto_pause_ini(game, prior_auto_pause)
             if prior_fixtures:
                 restore_character_fixtures(game, prior_fixtures)
             restore_console_ini(game, prior_console)

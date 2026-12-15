@@ -63,6 +63,12 @@ the same way it does through `oracle.py`:
   for the run, then restores the prior value (only that key, so the run's own
   INI write-back survives). `# cheats: 0` and no line at all leave the INI as
   the run prepared it.
+- `# auto-pause: N` sets `[Game Options] Auto Pause State=N` and
+  `Auto Pause Center=1` in the copy's `icewind2.ini` for the run and restores
+  the two prior values afterwards. A scenario that clicks while Enemy Sighted
+  or Attacked pauses the game (`# auto-pause: 547` is the state
+  `first_fight` was recorded with) needs it: the stock GOG INI has no
+  auto-pause bits set.
 
 A header naming a fixture that is not a file, junk after `# cheats:`, two
 fixtures staged under one name, or a copy whose INI has no `[Game Options]`

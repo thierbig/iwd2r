@@ -626,6 +626,26 @@ class ScenarioParseTest(unittest.TestCase):
         self.assertEqual(realinput.parse_scenario('# cheats: 1\nquit\n'),
                          [{'op': 'quit', 'line': 2}])
 
+    def test_header_auto_pause(self):
+        a = realinput.header_auto_pause
+        self.assertEqual(a('# auto-pause: 547\nwait 1\n'), 547)
+        self.assertEqual(a('# About it.\n\n#  Auto-Pause:  0 \r\n'), 0)
+        self.assertIsNone(a('# About it.\nwait 1\n'))
+        # Only the header (the comment lines before the first command).
+        self.assertIsNone(a('wait 1\n# auto-pause: 547\n'))
+        for text, message in (
+                ('# auto-pause: -1\n',
+                 'line 1: auto-pause needs a non-negative integer'),
+                ('# auto-pause: 547 (seen)\n',
+                 'line 1: auto-pause needs a non-negative integer'),
+                ('# auto-pause:\n',
+                 'line 1: auto-pause needs a non-negative integer'),
+                ('# auto-pause: 1\n# auto-pause: 2\n',
+                 'line 2: duplicate auto-pause (first on line 1)')):
+            with self.assertRaises(realinput.ScenarioError, msg=text) as cm:
+                a(text)
+            self.assertEqual(str(cm.exception), message)
+
     def test_header_fixtures(self):
         f = realinput.header_fixtures
         self.assertEqual(f('wait 1\n'), [])
@@ -754,6 +774,8 @@ class ScenarioParseTest(unittest.TestCase):
             realinput.load_header_timeout(path)
             # And one that reads like "# cheats: 0|1" must be one.
             realinput.load_header_cheats(path)
+            # And one that reads like "# auto-pause: N" must be one.
+            realinput.load_header_auto_pause(path)
 
     def test_world_entry_checkpoints(self):
         actions = realinput.load_scenario(os.path.join(
@@ -28539,6 +28561,44 @@ class ReplayRigTest(unittest.TestCase):
                 f.write('wait 1\n# cheats: 1\n# fixtures: chr/A.CHR:0A.CHR\n')
             self.assertEqual(rig_replay.scenario_fixtures(script), [])
             self.assertFalse(rig_replay.scenario_cheats(script))
+
+    def test_auto_pause_header_and_ini_staging(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scenarios, script = self.scenario_tree(
+                tmp, '# auto-pause: 547\n')
+            self.assertEqual(rig_replay.scenario_auto_pause(script), 547)
+            with open(script, 'w') as f:
+                f.write('wait 1\n# auto-pause: 547\n')
+            self.assertIsNone(rig_replay.scenario_auto_pause(script))
+            with open(script, 'w') as f:
+                f.write('# auto-pause: nope\nwait 1\n')
+            with self.assertRaises(SystemExit) as cm:
+                rig_replay.scenario_auto_pause(script)
+            self.assertIn('auto-pause needs a non-negative integer',
+                          str(cm.exception))
+            game = os.path.join(tmp, 'game')
+            os.makedirs(game)
+            ini = os.path.join(game, 'icewind2.ini')
+            with open(ini, 'w', newline='') as f:
+                f.write('[Program Options]\r\nResolution=800\r\n'
+                        '[Game Options]\r\nCheats=1\r\n'
+                        'Difficulty=0\r\n[Characters]\r\n')
+            with contextlib.redirect_stdout(io.StringIO()):
+                prior = rig_replay.prepare_auto_pause_ini(game, 547)
+            with open(ini, newline='') as f:
+                text = f.read()
+            self.assertIn('[Game Options]\r\nAuto Pause State=547\r\n'
+                          'Auto Pause Center=1\r\nCheats=1\r\n'
+                          'Difficulty=0\r\n[Characters]\r\n', text)
+            self.assertEqual(prior, {'Auto Pause State': None,
+                                     'Auto Pause Center': None})
+            with contextlib.redirect_stdout(io.StringIO()):
+                rig_replay.restore_auto_pause_ini(game, prior)
+            with open(ini, newline='') as f:
+                self.assertEqual(f.read(),
+                                 '[Program Options]\r\nResolution=800\r\n'
+                                 '[Game Options]\r\nCheats=1\r\n'
+                                 'Difficulty=0\r\n[Characters]\r\n')
 
     def test_missing_fixture_exits_before_a_run(self):
         with tempfile.TemporaryDirectory() as tmp:

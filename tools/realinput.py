@@ -78,6 +78,12 @@ TIMEOUT_LINE = re.compile(r'#\s*timeout\s*:(.*)$', re.IGNORECASE)
 # The whole tail is captured, like TIMEOUT_LINE, so header_cheats refuses
 # junk ("# cheats: 1 (note)") instead of silently reading cheats off.
 CHEATS_LINE = re.compile(r'#\s*cheats\s*:(.*)$', re.IGNORECASE)
+# The header line that sets the auto-pause state for one run:
+# "# auto-pause: 547" sets Game Options/Auto Pause State=547 and
+# Auto Pause Center=1 in the game copy's icewind2.ini. A scenario that
+# clicks while Enemy Sighted or Attacked pauses the game (first_fight,
+# companion_scripts, spell_showcase) needs it; the GOG copy defaults to 0.
+AUTO_PAUSE_LINE = re.compile(r'#\s*auto-pause\s*:(.*)$', re.IGNORECASE)
 # The header line that names fixture files to copy into the run's
 # Characters folder for the run and remove after: "# fixtures:
 # chr/X.CHR:0X.CHR". An entry is a path relative to the scenarios root,
@@ -472,6 +478,44 @@ def load_header_cheats(path):
         text = f.read()
     try:
         return header_cheats(text)
+    except ScenarioError as e:
+        raise ScenarioError('%s: %s' % (path, e)) from None
+
+
+def header_auto_pause(text):
+    """The auto-pause state a scenario's header sets with a line
+    "# auto-pause: N" (a non-negative integer; the Auto Pause State bit
+    field, e.g. 547 = the Enemy Sighted/Attacked bits first_fight relies on),
+    or None when the header has no such line. Auto Pause Center is set to 1
+    beside it. Read like header_timeout: only the header's comment lines.
+    Raises ScenarioError for junk or a second such line."""
+    found = None
+    for number, raw in enumerate(text.split('\n'), 1):
+        line = raw.rstrip('\r').strip()
+        if not line:
+            continue
+        if not line.startswith('#'):
+            break
+        m = AUTO_PAUSE_LINE.match(line)
+        if not m:
+            continue
+        if found is not None:
+            raise ScenarioError('line %d: duplicate auto-pause (first on line '
+                                '%d)' % (number, found[1]))
+        value = m.group(1).strip()
+        if not value.isdigit() or int(value) > 0xFFFFFFFF:
+            raise ScenarioError('line %d: auto-pause needs a non-negative '
+                                'integer' % number)
+        found = (int(value), number)
+    return found[0] if found else None
+
+
+def load_header_auto_pause(path):
+    """header_auto_pause of the scenario file at path."""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    try:
+        return header_auto_pause(text)
     except ScenarioError as e:
         raise ScenarioError('%s: %s' % (path, e)) from None
 

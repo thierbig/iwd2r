@@ -23,6 +23,7 @@
 # them in real time, 30 a second, about 190 s, past the default 180 s of
 # replay record and compare (a replay in Windows Sandbox takes about 60 s):
 # timeout: 720
+# auto-pause: 547
 wait 60
 checkpoint menu
 # New Game (645,262), then Done (537,562) with New Party selected, then the
@@ -365,7 +366,11 @@ wait 5
 click 390 188
 wait 10
 key SPACE
-wait 150
+# The missile arrives 22 frames after Space: the goblin is dead (hp 1 -> 0),
+# and the kill's xp lands on the party (0 -> 37) by frame 5459.
+wait 30
+checkpoint projectile_arrived
+wait 120
 checkpoint spell
 shot spell
 wait 150
