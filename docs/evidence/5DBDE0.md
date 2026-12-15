@@ -387,3 +387,7 @@ void CScreenCharacter::UpdateMainPanel(int param_1)
 ## Notes
 
 Fixed: the Level Up button (37) is enabled by CanLevelUp (0x5E4E80) when the creature is not dead; ours left that call commented out, so Level Up never enabled. Added the race label (0x1000000F, GetRaceStringMixed of the start AI type, or of race 0 when the character is not viewable) and the alignment check (an assert for alignments outside the nine valid values) that the original makes; ours had neither.
+
+## Case wall (S4 W7-a2)
+
+0x5DBDE0 is not cased by a fixture yet: dozens of CUIControlLabel writes through UpdateLabel/HighlightLabel (font Demand) and the panel's CUIControlTextDisplay. It keeps `kind: read-only` in the survey.
