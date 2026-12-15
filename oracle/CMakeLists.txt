@@ -109,6 +109,7 @@ constexpr uint32_t kVanillaCrtRanges[][2] = {
         cases/item_ctors.cpp
         cases/store_rules.cpp
         cases/store_lists.cpp
+        cases/options_screen.cpp
         cases/effect_lists.cpp
         cases/effects_queued.cpp
         cases/effects_memorization.cpp
