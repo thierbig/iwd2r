@@ -1,44 +1,64 @@
 {
-  "at": "2026-12-13",
+  "at": "2026-12-15",
   "ghidra": {
-    "functions": 8903,
-    "bytes": 3785205,
+    "functions": 8902,
+    "bytes": 3785622,
     "excluded": {
       "seh_funclets": 19632,
       "thunks": 7,
       "seh_stubs": 1636,
-      "library": 1201
+      "library": 1206
     }
   },
   "recovered": {
-    "functions": 7765,
-    "bytes": 3621394
+    "functions": 7766,
+    "bytes": 3622471
   },
   "verified": {
-    "functions": 1144,
-    "bytes": 923234,
+    "functions": 1290,
+    "bytes": 1110641,
     "by_kind": {
-      "oracle": 313,
-      "replay": 172,
+      "oracle": 360,
+      "replay": 262,
       "trace": 221,
-      "emu": 438
+      "emu": 447
     }
   },
   "scenarios": [
     "action_bar",
     "bash",
     "biography",
+    "blood_rage",
+    "chargen_cancel",
     "chargen_replay",
+    "chr_druid_cast",
+    "chr_raise_druid",
+    "cleave",
+    "companion_scripts",
+    "console_cheats",
+    "container_loot",
     "containers",
+    "druid_flame_blade",
     "equip_shots",
     "first_fight",
+    "flee",
+    "idle_walk",
     "inventory",
     "level_up",
+    "mold_touch",
+    "options",
+    "party_selection",
     "pickpocket",
+    "projectile_arrival",
     "ranged_fight",
     "record_tour",
     "replay_click",
     "save_load_screens",
+    "shroud_flame",
+    "spell_effects",
+    "spell_showcase",
+    "start_screen",
+    "summon",
     "walk_and_talk",
     "world_entry",
     "world_map"
