@@ -1,0 +1,295 @@
+# #218 R10 blood_rage: CGameSprite::Berserk (0x75A4B0), action 124.
+#
+# A chargen Moon Elf sorcerer with CHA 16 (the CanCast threshold for a
+# level-4 spell) and CON 16 (7 hp), as in R9's shroud_flame. In the world,
+# CTRLALTDELETE:ADDSPELL("SORCERER",1) puts the whole 178-entry sorcerer
+# table on the caster at 1/1 castable; SPPR415 Blood Rage is entry 65
+# (level 4), on page 60 after six F12 page-downs, armed as its sixth row
+# (F7). Its opcode 3 (CGameEffectBerserk, flags 2, duration 140) sets
+# STATE_BERSERK and SPLSTATE_BERSERK_ALWAYS_ACTIVE; ProcessEffectList then
+# forces the empty-target Berserk() action (124), whose rand()%100 draw
+# picks the attack or wait arm.
+#
+# The sorcerer walks off the deck to leg 1 (1992,1002) first so no NPC or
+# enemy is in visual range: the first Berserk() call takes the wait arm
+# (action 63 Wait 6) and the forced action 124 returns.
+#
+# Coordinates for Resolution=800, seed 1.
+#
+# timeout: 900
+# cheats: 1
+wait 150
+checkpoint menu
+# New Game (645,262), then Done (537,562) with New Party selected, then the
+# first slot's Create Character (530,100).
+click 645 262
+wait 90
+click 537 562
+wait 60
+click 530 100
+wait 90
+checkpoint chargen
+# Gender (400,128): Male (400,286), Next (536,562) to Appearance.
+click 400 128
+wait 30
+click 400 286
+wait 20
+click 536 562
+wait 30
+# Next keeps the first portrait and returns to the main menu.
+click 536 562
+wait 30
+# Race (400,163): Elf (400,198), which is a Moon Elf, then Next.
+click 400 163
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+# Class (400,198): Sorcerer (400,443), then Next.
+click 400 198
+wait 30
+click 400 443
+wait 20
+click 536 562
+wait 30
+# Alignment (400,233): Chaotic Good (400,198), then Next.
+click 400 233
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+# Abilities (400,268): CHA 10 to 16 (six clicks at 499,350) and CON 8 to
+# 16 (ten clicks at 499,242; Moon Elf CON caps at 16, so the last two are
+# no-ops and 2 points stay unspent -- Yes (338,331) keeps them). CHA 16 is
+# the CanCast threshold for a level-5 spell; CON 16 gives the caster 7 hp.
+click 400 268
+wait 30
+click 499 350
+wait 15
+click 499 350
+wait 15
+click 499 350
+wait 15
+click 499 350
+wait 15
+click 499 350
+wait 15
+click 499 350
+wait 15
+checkpoint cha_up
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 536 562
+wait 30
+click 338 331
+wait 30
+checkpoint abilities_done
+# Skills (400,303): Concentration's + (499,276) four times, then Next.
+click 400 303
+wait 30
+click 499 276
+wait 15
+click 499 276
+wait 15
+click 499 276
+wait 15
+click 499 276
+wait 15
+click 536 562
+wait 30
+# Feats: Combat Casting's + (499,384), Next to the spell selection, four
+# spells, Next back to the main menu.
+click 499 384
+wait 15
+click 536 562
+wait 30
+click 465 222
+wait 15
+click 293 179
+wait 15
+click 422 179
+wait 15
+click 422 222
+wait 15
+checkpoint spells_chosen
+click 536 562
+wait 30
+# Appearance, Sound, both Next.
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+# Name (400,373): type Cade, Done (458,268).
+click 400 373
+wait 30
+type Cade
+wait 15
+click 458 268
+wait 30
+checkpoint named
+# Next (536,562) finishes the character and shows Party Formation; Done
+# (634,507) starts the game on the chapter screen; its Done (514,549)
+# loads the start area.
+click 536 562
+wait 60
+checkpoint party_formation
+click 634 507
+wait 150
+checkpoint chapter
+click 514 549
+wait 150
+checkpoint world
+wait 300
+checkpoint world_settled
+# The opening dialog (Hedron, entry 0): the same five responses as
+# first_fight, ending it.
+checkpoint opening_dialog
+click 300 399
+wait 60
+click 340 437
+wait 60
+click 250 386
+wait 60
+click 280 437
+wait 60
+click 398 583
+wait 60
+click 250 399
+wait 120
+checkpoint opening_done
+# Walk off the deck to leg 1 (below the gangplank), out of Hedron's range.
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 314 224
+wait 90
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 56 312
+wait 150
+checkpoint moved_away
+# Centre on the sorcerer at 1992,1002: centred it sits at screen 400,216.
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+checkpoint centred
+# The whole sorcerer spell table, one castable copy each.
+origin ui
+click 528 460
+click 528 460
+wait 10
+key CTRL+TAB
+wait 30
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+type CTRLALTDELETE:ADDSPELL("SORCERER",1)
+wait 20
+key RETURN
+wait 60
+checkpoint spells_added
+key CTRL+TAB
+wait 30
+checkpoint console_closed
+origin screen
+checkpoint cast_before
+# F5 opens the cast list; six F12 page-downs reach page 60 (entries
+# 60..69); F7 (row 6) arms entry 65, SPPR415.
+key F5
+wait 30
+key F1
+wait 30
+checkpoint list_open
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+checkpoint page60
+key F7
+wait 30
+checkpoint armed
+# Click the sorcerer at screen 400,216 (the self target).
+click 400 216
+wait 10
+checkpoint clicked
+wait 150
+checkpoint raged
+wait 30
+checkpoint berserk_forced
+wait 120
+checkpoint held
+quit
