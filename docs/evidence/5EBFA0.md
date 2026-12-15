@@ -228,3 +228,7 @@ void CUIControlButtonCharacter5EBC60::OnLButtonClick(void)
 ## Notes
 
 Ported (was a stub). For a non-universal wizard whose school does not match, calls CScreenCreateChar::sub_618D10 (result unused, as the original). Deselecting removes the spell from the class's known list and gives the pick back; selecting needs picks left and a usable spell, adds it with the class's maximum known count (1 for other classes). Help 30 shows the description; the popup is updated.
+
+## Case wall (S4 W7-a2)
+
+0x5EBFA0 is not cased by a fixture yet: Demands SPL-backed CSpell objects and reads KNOWN_SPELLS tables the runner lacks. It keeps `kind: read-only` in the survey.
