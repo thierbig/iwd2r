@@ -3,13 +3,18 @@
 # opening dialog), then the cheat console. Cheats are on for this run
 # only; CTRL+TAB opens the console (the binding is CTRL+TAB, not
 # CTRL+SPACE: CScreenWorld checks m_bCheatsEnabled && m_bCtrlKeyDown on
-# VK_TAB), two commands in the grammar the dispatcher 0x5838A0 accepts,
-# RETURN applies each through CUIControlEditLua::OnEditReturn (0x77BF30),
-# and the record screen's Level Up button (CScreenCharacter::LevelUp,
-# 0x5E56F0) takes the sorcerer from level 1 to 2. The checkpoint dumps
-# carry game.party_gold, the sorcerer's xp, level and class levels, and
-# world.party's hp and max_hp (a new party starts with 8 gold and 0 xp).
-# Coordinates as in first_fight.txt (Resolution=800).
+# VK_TAB), the commands are in the grammar the dispatcher 0x5838A0
+# accepts, RETURN applies each through CUIControlEditLua::OnEditReturn
+# (0x77BF30), and the record screen's Level Up button
+# (CScreenCharacter::LevelUp, 0x5E56F0) takes the sorcerer from level 1
+# to 2. The checkpoint dumps carry game.party_gold, the sorcerer's xp,
+# level, class levels and inventory, and world.party's hp and max_hp (a
+# new party starts with 8 gold and 0 xp). W9 extends the run with the
+# invalid-equipment state CheckDropSlot (0x5E6A30) needs: 00SWDT97 in
+# weapon slot 43 is equipped at STR 16 (base 14 + the 11BELTMK belt's
+# +2) and left worn but unusable when the belt comes off, so the
+# level-up drops it into personal slot 19. Coordinates as in
+# first_fight.txt (Resolution=800).
 # timeout: 300
 # cheats: 1
 wait 60
@@ -63,9 +68,10 @@ checkpoint chaotic_good
 click 536 562
 wait 30
 checkpoint alignment_done
-# Abilities (400,268): CHA 10 to 16, STR 10 to 12, CON 8 to 10; 6 points
+# Abilities (400,268): CHA 10 to 16, STR 10 to 14, CON 8 to 10; 4 points
 # stay unspent (the + and - are at 499/517, rows at y 170/206/242/278/
-# 314/350).
+# 314/350). STR 14 is the W9 change: with the belt it reaches the sword's
+# minSTR 16 and drops back below it when the belt comes off.
 click 400 268
 wait 30
 checkpoint abilities
@@ -82,6 +88,10 @@ wait 15
 click 499 350
 wait 15
 checkpoint cha_up
+click 499 170
+wait 15
+click 499 170
+wait 15
 click 499 170
 wait 15
 click 499 170
@@ -271,10 +281,146 @@ type CTRLALTDELETE:ADDGOLD(500)
 key RETURN
 wait 60
 checkpoint gold
-# One level-up through the record screen (GUIREC.CHU, Resolution=800). The
-# console is still open: one CTRL+TAB closes it, R opens the record.
+# --- The invalid-equipment state for CheckDropSlot (0x5E6A30) ---
+# A multiclass pick cannot make a worn item unusable: CDerivedStats::
+# SetClassLevel ORs the class bit and CheckItemForClassAndKitUsability
+# accepts every item one of the character's classes allows. The route
+# here is the strength requirement. The character's STR is 14 (the four
+# extra + clicks above left 4 points unspent, so the prompt stays), the
+# belt 11BELTMK adds +2 (equipped STR effects take the largest bonus,
+# not the sum) to reach the sword's minSTR 16 in ITEMABIL.2DA, and
+# 00SWDT97 (item type 57, two-handed) can then be equipped. Taking the
+# belt off drops STR to 14 < 16, so at the level-up
+# CheckIfPlayerInPortraitSlotCanUseItem refuses the sword in slot 43 and
+# CheckDropSlot swaps it into the personal inventory. CREATEITEM's counts
+# 2,1,0 give the sword uses [2,1,0]; its lore 15 leaves m_flags at 8.
 key CTRL+TAB
-wait 10
+wait 30
+key CTRL+TAB
+wait 30
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+# 00SWDT97: the requirement item. Its flags file 0x6E is two-handed
+# and it is in ITEMABIL.2DA (minSTR 16).
+type CTRLALTDELETE:CREATEITEM("00SWDT97",2,1,0)
+key RETURN
+wait 30
+checkpoint sword_created
+key CTRL+TAB
+wait 30
+key CTRL+TAB
+wait 30
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+# 11BELTMK: belt (type 3, slot 2), equipped STR +2, A=0, minSTR 0.
+type CTRLALTDELETE:CREATEITEM("11BELTMK",1)
+key RETURN
+wait 30
+checkpoint belt_created
+# Close the console and open the inventory (keymap I): the sword is slot
+# 18 (button 30, 269,317) and the belt slot 19 (button 31, 269,357).
+key CTRL+TAB
+wait 30
+key I
+wait 60
+checkpoint inventory_items
+shot inventory_items
+# Park the starting staff in the free pack slot 28 (button 40, 459,317)
+# so weapon slot 43 is free for the sword.
+click 618 67
+wait 20
+click 459 317
+wait 30
+checkpoint staff_parked
+# The belt onto the paper doll (402,166): SwapWithAppearance maps type 3
+# to the belt slot (button 21); STR becomes 16.
+click 269 357
+wait 20
+click 402 166
+wait 30
+checkpoint belt_equipped
+# The sword onto the paper doll: type 57 takes the free weapon hand
+# (button 101 = slot 43) and passes the minSTR 16 requirement.
+click 269 317
+wait 20
+click 402 166
+wait 30
+checkpoint sword_equipped
+# Take the belt off: click the belt slot (button 21, 528,40), then the now
+# free pack slot 18 (269,317); STR falls to 14 and the sword stays on.
+click 528 40
+wait 20
+click 269 317
+wait 30
+checkpoint invalid_equipped
+# Back to the world; R then opens the record.
+key ESCAPE
+wait 60
+# One level-up through the record screen (GUIREC.CHU, Resolution=800).
 key R
 wait 60
 checkpoint record

@@ -686,13 +686,25 @@ def enemy_id_fields(dump):
     return out
 
 
+def _expected_path(path):
+    """Whether a flattened dump path is one of EXPECT_FIELDS: the field
+    itself, its list items (`game.members[].inventory[].resref`), or the
+    scalar elements of a list field (`...inventory[].uses[0]` for the
+    array-valued EXPECT_FIELDS entry `...inventory[].uses`)."""
+    if path.split('[')[0] in EXPECT_FIELDS:
+        return True
+    norm = LIST_INDEX.sub('[]', path)
+    if norm in EXPECT_FIELDS:
+        return True
+    return norm.endswith('[]') and norm[:-2] in EXPECT_FIELDS
+
+
 def expected_fields(dump):
     """The EXPECT_FIELDS of a dump (a list field by its items) that it
     has, plus its id-keyed enemy pins (enemy_id_fields)."""
     out = {}
     for path, value in expect_view(dump).items():
-        if path.split('[')[0] in EXPECT_FIELDS \
-                or LIST_INDEX.sub('[]', path) in EXPECT_FIELDS:
+        if _expected_path(path):
             out[path] = value
     out.update(enemy_id_fields(dump))
     return out
