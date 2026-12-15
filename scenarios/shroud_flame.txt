@@ -1,61 +1,40 @@
-# Shroud of Flame (SPWI511, opcode 278) cast at the prologue goblin.
-#
-# STATUS (R9, 2026-12-14): the route is measured but the cast does not
-# land yet. The console command lands (178-entry list, SPWI511 at entry
-# 108, castable with CHA 16), the page-and-arm works (the `armed`
-# shot has the reticle up), and the walk stops at 488,894 -- the goblin
-# click at (390,188) is chr_sorcerer_cast's, taken from a walk that ends
-# at 519,902, so it misses the sprite here. Re-aim that click (or give
-# the party a second member to target) and the tick's first period is
-# the checkpoint sequence below. Findings: docs/evidence/4C2CB0.md.
+# #218 R9: Shroud of Flame (SPWI511, opcode 278) cast at the prologue goblin.
 #
 # The row (0x4C2CB0 CPersistantEffect84C4D4::ApplyEffect) is the spell's
-# tick, so the scenario has to get SPWI511 onto the caster and let the tick
-# run against a target both engines agree on. Two game rules shape the
-# route:
+# persistant-effect tick, so the scenario puts SPWI511 on a live goblin and
+# lets the tick land. Three game rules shape the route:
 #
-# - The imported fixtures cannot cast anything. CGameSprite::CanCast
-#   (0x714F70) is `score >= spellLevel + 11` on the caster's CHR (sorcerer,
-#   bard) or WIS (druid, cleric, paladin, ranger); RYSSC12C.CHR carries CHA
-#   10 and RYSDRD7C.CHR WIS 12, so every entry of their cast lists comes out
-#   greyed -- greyed entries are not armable at all (OnLButtonPressed's
-#   state-103 arm returns early on m_bGreyOut). A chargen sorcerer spends
-#   the points instead: this one is console_cheats' (CHA 16, the threshold
-#   for a level-5 spell).
-# - The console cannot add that single spell: ADDSPELL takes the caster
-#   class from the spell file (CtrlAltDelete_AddSpell 0x4ECC70 ->
-#   CSpell::GetCasterType, the header's itemType, 1 -> WIZARD), so
-#   ADDSPELL("SPWI511",1) lands in the wizard's list, which a sorcerer
-#   never reads. ADDSPELL("SORCERER",1) takes the class-name arm instead
-#   and hands the party the whole sorcerer spell table through
-#   CtrlAltDelete_AddSpellClass (0x4EDCA0): one memorized and one castable
-#   copy of every sorcerer spell, which also skips the Task 59c "0/1 until
-#   rest" arm that bites spells placed through the spellbook.
+# - CGameSprite::CanCast (0x714F70) is `score >= spellLevel + 11` on CHR for
+#   a sorcerer and WIS for a druid, cleric, paladin or ranger. The imported
+#   fixtures carry CHA 10 (RYSSC12C) and WIS 12 (RYSDRD7C), so their cast
+#   lists are greyed; a chargen sorcerer with CHA 16 spends the points on
+#   the level-5 threshold instead.
+# - ADDSPELL("SPWI511",1) lands in the wizard's list (the spell's caster
+#   type is 1); ADDSPELL("SORCERER",1) takes the class-name arm and hands
+#   the whole sorcerer table over at 1 memorized / 1 castable, which also
+#   skips the Task 59c "0/1 until rest" spellbook state.
+# - The 178-entry list is paged: F1/F12 are page up/down (button types 33
+#   and 34), F2..F11 the ten rows. SPWI511 is entry 108, so ten F12 presses
+#   reach page 100 and F10 arms its ninth row.
 #
-# The cast list is then 178 entries, level ascending, SPWI511 at entry 108
-# (between SPWI510 and SPWI512) and castable. Its page buttons are the
-# action bar's first and last of twelve (button types 33 and 34,
-# CInfButtonArray::UpdateButtons' list states), which the F keys press as
-# button 0 (F1, page up) and button 11 (F12, page down by ten); a page
-# shows ten entries on buttons 1-10, armed with F2..F11. Ten F12 presses
-# reach the page that starts at entry 100 and F10 arms its ninth row, entry
-# 108.
+# CHA 16 makes the spell castable; CON 16 gives the level-1 sorcerer 7 hp.
+# The target is the prologue goblin at 1000_Goblin_01's screen point (447,210)
+# after the walk's centre (party at 488,894, view 88,678). The first tick's
+# EffSoF1 is 3d6 on the goblin and its EffSoF2 area is 1d6 around it, which
+# also catches the adjacent caster: 7 hp survives the 1d6 and the caster is
+# left at 1 hp, and the scenario quits before his own Shroud tick (210 frames
+# later). The checkpoints are the armed reticle, `cast` after the cast has
+# landed and before the first tick, and `tick0`/`tick1` after the goblin has
+# died (-10 hp) and the caster is at 1 hp. `landed`/`tick4` were the draft's
+# names; the cast itself does not damage the goblin, everything from `tick0`
+# on is the tick.
 #
-# The target is the prologue goblin, clicked at first_fight's Magic Missile
-# point (390,188): a party member would be the easier target but a level-1
-# sorcerer has 4 hp and the tick's EffSoF1 is 3d6, so a self-cast kills the
-# protagonist. SPWI511's own effect list is the single opcode 278, so the
-# goblin takes no damage on the frame the spell lands: everything the
-# checkpoints show from `cast` on is the tick.
-#
-# The walk is chr_sorcerer_cast's (first_fight's legs, seed 1), and the
-# Space burst is its answer to the Goblin Archer's every hit re-pausing the
-# game (Attacked): pausing never discards a pending cast, so the burst just
-# accumulates unpaused casting time.
+# The walk is chr_sorcerer_cast's (first_fight's legs, seed 1); the Space
+# burst accumulates unpaused casting time past the goblin's Attacked
+# auto-pauses.
 #
 # timeout: 900
 # cheats: 1
-
 wait 150
 checkpoint menu
 # New Game (645,262), then Done (537,562) with New Party selected, then the
@@ -98,9 +77,10 @@ click 400 198
 wait 20
 click 536 562
 wait 30
-# Abilities (400,268): CHA 10 to 16 (six clicks at 499,350), STR 10 to 12,
-# CON 8 to 10; the points left over stay unspent and Yes (338,331) keeps
-# them. CHA 16 is the CanCast threshold for a level-5 spell.
+# Abilities (400,268): CHA 10 to 16 (six clicks at 499,350) and CON 8 to
+# 16 (ten clicks at 499,242; Moon Elf CON caps at 16, so the last two are
+# no-ops and 2 points stay unspent -- Yes (338,331) keeps them). CHA 16 is
+# the CanCast threshold for a level-5 spell; CON 16 gives the caster 7 hp.
 click 400 268
 wait 30
 click 499 350
@@ -116,9 +96,21 @@ wait 15
 click 499 350
 wait 15
 checkpoint cha_up
-click 499 170
+click 499 242
 wait 15
-click 499 170
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
 wait 15
 click 499 242
 wait 15
@@ -420,10 +412,15 @@ key F10
 wait 30
 checkpoint armed
 shot armed
-# The cast at the goblin (390,188, first_fight's Magic Missile click) and
-# the Space burst: the Goblin Archer's every hit re-pauses (Attacked), and
-# one Space does not outlast it.
-click 390 188
+# Cast at the goblin at (447,210) -- the goblin is at 536,894 with the view
+# at 88,678 after the walk. The Space burst ends unpaused: the goblin
+# re-pauses the game on each Attacked hit, and five presses carry the cast
+# through. `cast` is after the spell has landed (goblin timed_effects 1,
+# caster at 6 hp from the goblin's hit) and before the first tick; `tick0`
+# is after the first period (goblin -10 hp, caster 1 hp from the 1d6 area)
+# and `tick1` settles 60 frames later, before the caster's own Shroud tick
+# would fire 210 frames after the first.
+click 447 210
 wait 10
 key SPACE
 wait 30
@@ -434,25 +431,13 @@ wait 30
 key SPACE
 wait 30
 key SPACE
-wait 30
-key SPACE
-wait 200
-checkpoint landed
-shot landed
-# The tick: the persistant effect's period is 100 game-time units, so the
-# first ApplyEffect lands a few seconds after the cast.
-wait 100
+wait 120
+checkpoint cast
+shot cast
+wait 150
 checkpoint tick0
-wait 100
+shot tick0
+wait 60
 checkpoint tick1
-wait 100
-checkpoint tick2
-wait 100
-checkpoint tick3
-wait 200
-checkpoint tick4
-shot tick4
-wait 300
-checkpoint aftermath
-shot aftermath
+shot tick1
 quit

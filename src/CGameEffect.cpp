@@ -10740,6 +10740,11 @@ void CGameEffectDisease::sub_4B5E50(CGameSprite* pSprite)
     if (IcewindMisc::IsDead(pSprite) != TRUE
         && !pSprite->GetDerivedStats()->m_spellStates[SPLSTATE_MOLD_TOUCH]) {
         if (m_secondaryType != 0) {
+            // NOTE: The original stamps m_special before the message: the
+            // persistant effect below reads it as the start time, so an
+            // unset 0 makes the elapsed time and the damage dice go negative.
+            m_special = g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime;
+
             // NOTE: Uninline.
             DisplayStringRef(pSprite, 11501); // "Afflicted with Mold Touch"
         }
