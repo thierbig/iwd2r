@@ -168,3 +168,27 @@ the same way); (2) rows below are worked top-down in list order; "—" marks row
 | 0x4464A0 | 61 | FUN_004464a0 | COVERED | _Tree glue (84n, cluster-440000-44C3FF). |
 | 0x452BD0 | 61 | CVariable::CVariable | COVERED | exact marker over the empty ctor at src/CVariableHash.cpp:48 (also cited as a comment at src/CtrlAltDelete.cpp:260); exe body is zero-init only — the tree spells the class natively. |
 | 0x449800 | 60 | FUN_00449800 | COVERED | _Tree glue (84n, cluster-440000-44C3FF). |
+| 0x4C5AE0 | 60 | UnknownStatsStruct_Get | COVERED | survey-163:106 rules the analyst name a mislabel — `std::set<int>` lower_bound/find on m_naturalImmunities, not a stats getter; nil 0x8D13F0 (src/CDerivedStats.h). |
+| 0x449840 | 59 | FUN_00449840 | COVERED | _Tree destruct-walk vs nil 0x8D13F4 — named as the erase/destruct helper inside the 84n-classified `std::set<INT>` assignment row (survey-98:81). |
+| 0x44AA40 | 59 | FUN_0044aa40 | COVERED | callee of _Tree::erase 0x449010 in the 84n cluster table (cluster-440000-44C3FF:33) — rebalance/extract glue. |
+| 0x4C54A0 | 59 | FUN_004c54a0 | COVERED | `std::set<void*>` free twin of 0x4C5410 (survey-163:104/335, tree member CGameEffectBase::field_58, src/CGameEffect.h:2106). |
+| 0x582670 | 59 | FUN_00582670 | COVERED | already-ported projectile-family member (survey-163 "Already ported at the box" list) — src/CProjectile.cpp:5243 comment walks "each node's value through 0x582670, the node freed". |
+| 0x5836B0 | 59 | FUN_005836b0 | COVERED | _Tree/list/lock internals of the projectile/effect containers (survey-163:654). |
+| 0x448C00 | 56 | FUN_00448c00 | COVERED | vector move glue 0x448C00/0x448BD0 of the 0x24-byte CDamageReduction vector (survey-98:76/84 — named in both rows' callee chains). |
+| 0x582230 | 56 | FUN_00582230 | COVERED | already-ported projectile-family member (survey-163 already-ported list) — src/CProjectileSingleTarget.h:142 comment names "0x582230 erase" as a helper thunk. |
+| 0x582930 | 56 | FUN_00582930 | COVERED | _Tree/list/lock internals (survey-163:654). |
+| 0x5F9870 | 56 | FUN_005f9870 | COVERED | `std::vector<CDamageReduction>::clear`: stride-0x24 element-dtor walk (0x445240) + operator_delete + first/last reset — same 0x24-struct vector family as survey-98:76-84; callers 0x5D6650/0x5D8EA0 are ported CInfGame clear paths. |
+| 0x40FAD0 | 55 | CResHelper_Construct | COVERED | evidence 40FAD0.md: the common inlined CResRef construct Ghidra hoisted out — callers' locals express it as the plain C++ local (`CAreaFile areaFile;`, src/CScreenWorld.cpp call 0x693C81), "No standalone function was added". |
+| 0x712370 | 55 | CCreatureFile::CCreatureFile | COVERED | exact marker over the empty ctor at src/CCreatureFile.cpp:3 — implicit default construction only; real work lives in ported GetData 0x7123B0 (src/CCreatureFile.cpp:12). |
+| 0x44AD80 | 52 | CircularLinkedList_DeleteNode | COVERED | analyst name for STL node-free walk: listing is a prev/next unlink loop ending in operator_delete 0x7FC984 — same circular-list family as 0x587660/0x5876D0 (survey-163:655); 84n-neighborhood (b) verdict. |
+| 0x4C4BF0 | 52 | FUN_004c4bf0 | COVERED | `std::bitset<256>::test(pos)` on m_spellStates (survey-163:107, src/CDerivedStats.h). |
+| 0x45E390 | 51 | bitset | COVERED | the compiler's `std::bitset<256>::test` helper — src/CGameAIBase.cpp:8904 comment: "0x45E380/0x45E390 are the compiler's std::bitset<256>::test helpers (0x45E380 builds the {bitset, index} pair, 0x45E390 [tests it]". |
+| 0x596B10 | 51 | FUN_00596b10 | COVERED | MSVC `std::deque<INT>` internals (survey-163:653, full 16-row list). |
+| 0x596B50 | 49 | FUN_00596b50 | COVERED | MSVC `std::deque<INT>` internals (survey-163:653). |
+| 0x727C30 | 49 | FUN_00727c30 | COVERED | `std::bitset<N>` bounds-check: `cmp esi, 0x20` then throw helper invalid_bitset 0x4C5790 (survey-163:168 bitset family) — VC6 set/test validation glue. |
+| 0x583030 | 48 | FUN_00583030 | COVERED | _Tree/list/lock internals (survey-163:654); also a zero-caller vtable member of the dead static-lifetime class (survey-98:108). |
+| 0x583440 | 47 | FUN_00583440 | COVERED | zero-caller vtable member of the dead static-lifetime class (survey-98:108) + _Tree/list/lock internals (survey-163:654). |
+| 0x44ADC0 | 45 | FUN_0044adc0 | COVERED | node-field walk ([ecx+0xC] prev/next compares) — _Tree/circular-list glue, neighbor of 0x44ADF0 RedBlackTree_Rotate (84n (b)). |
+| 0x720490 | 43 | FUN_00720490 | COVERED | GetDataSize, inlined at its ported call sites: src/CScreenCreateChar.cpp:4094/4117 ("NOTE: Uninline (GetDataSize, 0x720490)", "the same code as CCreatureFile's") and src/CInfGame.cpp:1696 ("NOTE: Inlined (0x720490)"). |
+| 0x401000 | 42 | FUN_00401000 | COVERED | MSVC CRT array-iterate helper: takes (count, stride, fn ptr) and calls fn(this) per element in a dec/jne loop — the array-unwind trampoline survey-170's pattern map lists; callee of hundreds of scalar-dtor COMDATs (e.g. 0x6EF990). |
+| 0x4490E0 | 42 | FUN_004490e0 | COVERED | operator_new(0x24) node/element allocation for the CDamageReduction vector/_Tree family (survey-98:76-84: 36-byte = 0x24 nodes). |
