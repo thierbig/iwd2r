@@ -1,0 +1,610 @@
+# #218 R12: CGameDoor::AddEffect (0x486860) and CGameContainer::AddEffect
+# (0x47CBE0) via a chargen wizard casting Knock (SPWI207).
+#
+# The two rows queue an effect on a door/container. The prologue had no way to
+# land one; the cheat console's ADDSPELL plus a chargen caster supplies it:
+#
+# - Wizard chargen with INT 18/CON 16 (spell_effects.txt's recipe) and the
+#   console's CTRLALTDELETE:ADDSPELL("WIZARD",10) (CtrlAltDelete_AddSpellClass,
+#   0x4EDCA0) hand over the 178-entry wizard table at 10/10 copies. Knock
+#   (SPWI207) is entry 31 in LISTSPLL order: page 30 (three F12 page-downs),
+#   row 2 (F3). Its ability actionType is 1 (target cursor, icon 20) and its
+#   effects are op 125 KNOCK, op 139 PlaySound and op 233 VisualSpellHit, all
+#   targetType 2; Spell puts targetType 2 on the projectile, whose
+#   CProjectile::DeliverEffects posts CMessageAddEffect to the target's id.
+#   CMessageAddEffect::Run calls the virtual AddEffect on any AI-base object
+#   (TYPE_DOOR 0x21 and TYPE_CONTAINER 0x11 both carry TYPE_AIBASE 0x1), so
+#   the effect lands on CGameDoor::AddEffect / CGameContainer::AddEffect.
+#
+# - Two port fixes were needed for the cast to reach the door at all:
+#   CGameAIBase::CheckAppropriateTarget (0x45DED0) returned FALSE in the port
+#   for every non-sprite target; the original's `cmp al,[TYPE_SPRITE]` jumps
+#   to the return-TRUE block for anything that is not a sprite (0x45DEE8).
+#   CGameDoor::SetCursor (0x489330) and CGameTrigger::SetCursor (0x4CFC80)
+#   lacked the original's case 20 (the spell-target cursor): the door's
+#   switch table maps icon 20 to SetCursor(20, FALSE), the trigger's table
+#   maps it to CGameObject::SetCursor(nToolTip). Without them hovering the
+#   door or the travel region with Knock armed hit the default assert.
+#
+# - AR1000_Door1 (m_dwFlags 0x42, lock difficulty 0) is the door: Knock's
+#   CGameDoor::AddEffect arm clears bit 1 and posts CMessageDoorOpen(TRUE),
+#   so world.doors[0] flips locked 1 -> 0 and open 0 -> 1 at door_knocked.
+#   The opened door also covers AR1000's To1001 travel region; clicking it
+#   leaves to AR1001 (entry FR1000), where Magdar Shenlen's dialog must be
+#   answered through entry 13 before the warehouse can be used.
+#
+# - AR1001's Crate 3 (container 4, m_dwFlags bit 0 set, lock difficulty 0,
+#   key none) is the container: Knock's CGameContainer::AddEffect arm clears
+#   the lock bit and posts CMessageContainerStatus; a plain click then opens
+#   the panel (world.container -1 -> 9371817), which UseContainer refuses
+#   while bit 0 is set. The screen point (69,37) is inside the crate's
+#   bounding rect (204..238 x 540..579) with the view at 152,522.
+#
+# Coordinates for Resolution=800, seed 1; the chargen and walk legs are
+# spell_effects.txt's and containers.txt's recipes unchanged.
+#
+# timeout: 1200
+# cheats: 1
+wait 150
+
+# Character generation: Moon Elf wizard, INT 18 / CON 16 (CanCast thresholds
+# for the level-6 and hp headroom), specialization + auto-pick, four level-1
+# spells, name Cade; then Party Formation, chapter screen, AR1000 and the
+# opening Hedron dialog (the same recipe as scenarios/spell_effects.txt).
+checkpoint menu
+click 645 262
+wait 90
+click 537 562
+wait 60
+click 530 100
+wait 90
+checkpoint chargen
+click 400 128
+wait 30
+click 400 286
+wait 20
+click 536 562
+wait 30
+click 536 562
+wait 30
+checkpoint gender_done
+click 400 163
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+checkpoint race_done
+click 400 198
+wait 30
+click 400 479
+wait 30
+checkpoint spec_open
+click 400 164
+wait 30
+click 536 562
+wait 30
+checkpoint class_done
+click 400 233
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+checkpoint alignment_done
+click 400 268
+wait 30
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+checkpoint int_up
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 536 562
+wait 30
+click 338 331
+wait 30
+checkpoint abilities_done
+click 400 303
+wait 30
+click 499 276
+wait 15
+click 499 276
+wait 15
+click 499 276
+wait 15
+click 499 276
+wait 15
+click 499 204
+wait 15
+click 499 204
+wait 15
+click 499 204
+wait 15
+click 499 204
+wait 15
+click 499 168
+wait 15
+click 499 168
+wait 15
+click 499 168
+wait 15
+click 499 168
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 492
+wait 15
+click 499 492
+wait 15
+click 499 492
+wait 15
+click 499 492
+wait 15
+click 499 240
+wait 15
+click 499 240
+wait 15
+click 499 240
+wait 15
+click 499 240
+wait 15
+click 536 562
+wait 30
+checkpoint skills_done
+click 499 168
+wait 15
+click 499 384
+wait 15
+click 536 562
+wait 30
+checkpoint feats_done
+click 398 357
+wait 30
+checkpoint arcane_done
+click 536 562
+wait 30
+click 293 179
+wait 15
+click 336 179
+wait 15
+click 379 179
+wait 15
+click 422 179
+wait 15
+click 465 179
+wait 15
+click 508 179
+wait 15
+click 293 223
+wait 15
+click 336 223
+wait 15
+click 536 562
+wait 30
+checkpoint memorized
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+click 400 373
+wait 30
+type Cade
+wait 15
+click 458 268
+wait 30
+checkpoint named
+click 536 562
+wait 60
+checkpoint party_formation
+click 634 507
+wait 150
+checkpoint chapter
+click 514 549
+wait 150
+checkpoint world
+wait 300
+checkpoint world_settled
+checkpoint opening_dialog
+click 300 399
+wait 60
+click 340 437
+wait 60
+click 250 386
+wait 60
+click 280 437
+wait 60
+click 398 583
+wait 60
+click 250 399
+wait 120
+checkpoint opening_done
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 314 224
+wait 90
+
+# Centre the view on the wizard (2414,897); the route clicks need it exact.
+checkpoint moved
+origin screen
+move 497 217
+wait 5
+click 497 217
+wait 90
+checkpoint dialog
+origin ui
+click 260 424
+wait 60
+click 220 399
+wait 60
+checkpoint dialog_end
+click 528 460
+click 528 460
+wait 10
+origin screen
+
+# Walk the prologue dock route to in front of the houses (1032,972).
+click 56 312
+wait 150
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 80 174
+wait 150
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 144 180
+wait 150
+checkpoint reig_dialog
+origin ui
+click 290 386
+wait 60
+click 340 399
+wait 60
+click 398 583
+wait 60
+click 398 583
+wait 60
+click 398 583
+wait 60
+click 340 424
+wait 60
+click 300 399
+wait 60
+click 230 386
+wait 60
+click 398 583
+wait 60
+click 250 386
+wait 60
+click 250 386
+wait 60
+click 300 450
+wait 60
+checkpoint reig_farewell
+click 230 386
+wait 90
+checkpoint reig_done
+click 528 460
+click 528 460
+wait 10
+origin screen
+
+# Leg 4: past Reig and Jon (1352,846).
+click 85 113
+wait 150
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 80 342
+wait 150
+origin ui
+click 619 566
+wait 60
+click 245 223
+wait 30
+key ESCAPE
+wait 60
+origin screen
+click 400 216
+wait 170
+
+# Area-map legs to AR1000_Door1 (closed rect 958,486-1005,540, walk-to
+# 981,583); the map click centres the view on each leg's target, the ground
+# click at the view centre walks there (containers.txt's north1..north5 recipe).
+checkpoint north1
+origin ui
+click 619 566
+wait 60
+click 253 211
+wait 30
+key ESCAPE
+wait 60
+origin screen
+click 400 216
+wait 170
+checkpoint north2
+origin ui
+click 619 566
+wait 60
+click 260 199
+wait 30
+key ESCAPE
+wait 60
+origin screen
+click 400 216
+wait 170
+checkpoint north3
+origin ui
+click 619 566
+wait 60
+click 261 182
+wait 30
+key ESCAPE
+wait 60
+origin screen
+click 400 216
+wait 170
+checkpoint north4
+origin ui
+click 619 566
+wait 60
+click 261 165
+wait 30
+key ESCAPE
+wait 60
+origin screen
+click 400 216
+wait 170
+checkpoint north5
+origin ui
+click 619 566
+wait 60
+click 261 150
+wait 30
+key ESCAPE
+wait 60
+origin screen
+click 400 216
+wait 200
+
+# At the door (party 984,630, view 584,414): the door sits at screen
+# 374..421 x 72..126. The wizard is still the selected character.
+checkpoint at_door
+origin ui
+key CTRL+TAB
+wait 30
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+
+# Console: ADDSPELL("WIZARD",10) hands the whole 178-entry wizard table to
+# the party at 10 memorized / 10 castable copies (CtrlAltDelete_AddSpellClass).
+type CTRLALTDELETE:ADDSPELL("WIZARD",10)
+wait 20
+key RETURN
+wait 60
+checkpoint spells_added
+key CTRL+TAB
+wait 30
+checkpoint console_closed
+origin screen
+
+# F5 opens the cast list: SPWI207 Knock is entry 31 (level-2 wizard list
+# order from LISTSPLL; F1/F12 page, F2..F11 rows). Three F12 page-downs reach
+# page 30 and F3 arms entry 31 (actionType 1, the target cursor).
+key F5
+wait 30
+key F1
+wait 30
+checkpoint list_open
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+checkpoint page30
+key F3
+wait 30
+checkpoint knock_armed
+shot knock_armed
+
+# Click AR1000_Door1 at screen 405,120. CGameSprite::Spell passes the door
+# target through CheckAppropriateTarget (the original returns TRUE for every
+# non-sprite target; the port returned FALSE until this change); the knock
+# effect rides the projectile to CMessageAddEffect -> CGameDoor::AddEffect
+# (0x486860): lock difficulty 0, so it clears m_dwFlags bit 1 and posts
+# CMessageDoorOpen(TRUE). The door's locked flag goes 1 -> 0 and open 0 -> 1.
+click 405 120
+wait 10
+checkpoint targeted
+shot targeted
+wait 300
+checkpoint door_knocked
+shot door_knocked
+wait 200
+checkpoint door_settled
+shot door_settled
+origin screen
+move 400 120
+wait 5
+shot travel_hover
+click 400 120
+wait 300
+
+# The opened door overlaps the To1001 travel region (AR1000 trigger 0,
+# rect 962,490-1001,539, target AR1001 entry FR1000); a plain click on it
+# queues LeaveAreaName and walks the wizard through, loading AR1001.
+checkpoint entered1
+shot entered1
+wait 300
+checkpoint entered2
+shot entered2
+click 300 386
+wait 60
+
+# AR1001 loads with Magdar Shenlen's dialog (entry 0, two replies):
+# 1 (300,386) -> entry 1; 1 (300,411) -> entry 3; Continue (398,583) -> 4;
+# "Could the healing draughts be in one of these barrels?" (300,412) -> 5;
+# Continue -> 6; 2 (300,424) "So it's all right if we just split these
+# barrels open?" -> 10; 1 (300,386) -> 8; 1 "But the crate with the potions
+# is locked?" -> 9; 1 "Who has the key?" -> 11; 1 (300,399) -> 12;
+# 1 (300,399) -> 13; 1 "Farewell." (300,399) ends it. The party stays at
+# 552,738 with the view at 152,522.
+checkpoint dlg1
+click 300 411
+wait 60
+checkpoint dlg2
+click 398 583
+wait 60
+checkpoint dlg3
+click 300 412
+wait 60
+checkpoint dlg4
+click 398 583
+wait 60
+checkpoint dlg5
+click 300 424
+wait 60
+checkpoint dlg6
+click 300 386
+wait 60
+checkpoint dlg7
+click 300 386
+wait 60
+checkpoint dlg8
+click 300 386
+wait 60
+checkpoint dlg9
+click 300 399
+wait 60
+checkpoint dlg10
+click 300 399
+wait 60
+checkpoint dlg11
+click 300 399
+wait 60
+checkpoint dialog_closed
+shot dialog_closed
+origin screen
+
+# Cast Knock at AR1001's locked Crate 3 (container 4: lock difficulty 0,
+# m_dwFlags bit 0 set, key none; bounding rect 204..238 x 540..579, screen
+# 52..86 x 18..57 with the view at 152,522). F5 -> page 30 -> F3 arms SPWI207.
+key F5
+wait 30
+key F1
+wait 30
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F3
+wait 30
+checkpoint crate_armed
+shot crate_armed
+
+# Click the crate at screen (69,37). The projectile lands the KNOCK effect on
+# the container through CMessageAddEffect -> CGameContainer::AddEffect
+# (0x47CBE0): the lock bit clears and CMessageContainerStatus is posted.
+click 69 37
+wait 10
+wait 300
+checkpoint crate_knocked
+shot crate_knocked
+
+# Plain click opens the now-unlocked crate: UseContainer walks the wizard
+# to (264,630) and ConfigureContainer sets world.container -1 -> 9371817.
+click 69 37
+wait 300
+checkpoint container_open
+shot container_open
+wait 200
+checkpoint container_settled
+shot container_settled
+quit

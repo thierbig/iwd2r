@@ -929,6 +929,23 @@ TEST_CASE("ai: knock on a magically locked door says the spell failed", "[ai][da
     ClearMessages();
 }
 
+TEST_CASE("ai: CheckAppropriateTarget accepts a non-sprite door target for Knock", "[ai][data]")
+{
+    REQUIRE_ENGINE();
+    CGameAIBase* pCaller = AddAIObject();
+    CSpell spell(CResRef("SPWI207"));
+    REQUIRE(spell.Demand());
+
+    class DoorTarget : public CGameAIBase {
+    public:
+        BYTE GetObjectType() override { return CGameObject::TYPE_DOOR; }
+    };
+    DoorTarget door;
+
+    CHECK(pCaller->CheckAppropriateTarget(&spell, &door) == TRUE);
+    spell.Release();
+}
+
 TEST_CASE("ai: detect traps marks a trapped door detected and redraws its outline", "[ai][data]")
 {
     REQUIRE_ENGINE();

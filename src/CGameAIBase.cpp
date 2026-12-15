@@ -2963,7 +2963,7 @@ BOOL CGameAIBase::CheckAppropriateTarget(CSpell* pSpell, CGameAIBase* pTarget)
     pSpell->Demand();
     if (pTarget->GetObjectType() != TYPE_SPRITE) {
         pSpell->Release();
-        return FALSE;
+        return TRUE;
     }
 
     SPELL_ABILITY* ability = pSpell->GetAbility(0);
