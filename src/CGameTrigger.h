@@ -5,6 +5,14 @@
 #include "CResRef.h"
 #include "FileFormat.h"
 
+// The exe's CGameTrigger is packed to 2: its own tail starts at +0x598
+// (m_triggerType, straight behind the 0x598 CGameAIBase base), m_rBounding
+// at +0x59A (2 mod 4), m_dwFlags at +0x5D6 (the AddEffect gate reads
+// [esi+0x5D6]), m_trapDetectionDifficulty/Activated/Detected at
+// +0x60E/+0x612/+0x614 and m_drawPoly at +0x626 (field_628 follows on the
+// exe's 2-boundary). Unpacked here m_rBounding rounded to +0x5A8 and the
+// tail ran +0xE wide.
+#pragma pack(push, 2)
 class CGameTrigger : public CGameAIBase {
 public:
     static const LONG RANGE_TRIGGER;
@@ -54,5 +62,16 @@ public:
     /* 0630 */ CArray<CRect*> field_630;
     /* 0644 */ CAreaPoint* field_644;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || offsetof(CGameTrigger, m_triggerType) == 0x598,
+    "m_triggerType sits at CGameTrigger+0x598 on 32-bit builds (CGameAIBase ends at 0x598)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameTrigger, m_dwFlags) == 0x5D6,
+    "m_dwFlags sits at CGameTrigger+0x5D6 in the exe (the 0x4cd694 AddEffect gate)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameTrigger, m_trapDetected) == 0x614,
+    "m_trapDetected sits at CGameTrigger+0x614 in the exe (0x4cd6a3)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameTrigger, m_drawPoly) == 0x626,
+    "m_drawPoly sits at CGameTrigger+0x626 in the exe (0x4cd8fc)");
+#pragma pack(pop)
 
 #endif /* CGAMETRIGGER_H_ */

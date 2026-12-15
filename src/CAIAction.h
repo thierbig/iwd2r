@@ -12,6 +12,14 @@
 
 class CGameAIBase;
 
+// The exe's CAIAction is packed to 2 and measures 0xD6: the three
+// CAIObjectType members end at +0xB6 (2 mod 4), where m_specificID sits
+// (the exe's 0x404D00 by-value 0xD6 action), then m_specificID2/3 at
+// +0xBA/+0xBE, the two CStrings at +0xC2/+0xC6, m_dest at +0xCA and
+// m_internalFlags at +0xD2. Unpacked here the align-4 LONGs rounded
+// m_specificID to +0xB8 and the class to 0xD8, pushing every CGameAIBase
+// member after m_curAction +2 (m_curAction exe +0x476).
+#pragma pack(push, 2)
 class CAIAction {
 public:
     static const SHORT NO_ACTION;
@@ -97,5 +105,14 @@ public:
     /* 00CA */ CPoint m_dest;
     /* 00D2 */ DWORD m_internalFlags;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CAIAction) == 0xD6,
+    "CAIAction must span 0xD6 on 32-bit builds (the exe passes it by value at 0xD6)");
+static_assert(sizeof(void*) != 4 || offsetof(CAIAction, m_specificID) == 0xB6,
+    "m_specificID sits at CAIAction+0xB6 in the exe (2 mod 4)");
+static_assert(sizeof(void*) != 4 || offsetof(CAIAction, m_dest) == 0xCA,
+    "m_dest sits at CAIAction+0xCA in the exe");
+#pragma pack(pop)
 
 #endif /* CAIACTION_H_ */
