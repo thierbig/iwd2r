@@ -410,10 +410,10 @@ Linux gate box against `build/linux-gcc/iwd2r` at this branch:
 | 0x607A90 | CScreenCreateChar::EnableMainPanel | NEEDS-STATE | chargen_replay reaches the call, but the dump's chargen section carries only race/class/abilities/rolls/feats/portrait — no panel or button-enabled fields — and no UI fixture builds chargen panels (per the 0x696930 evidence), so the enable branch, the 0x8cd330 sound and the border-panel SetEnabled have nothing to compare; the null-guard deviation is identical on the vanilla panel set anyway. |
 | 0x60F430 | CScreenCreateChar::UpdateMemorizeArcaneSpellsPanel | SKIP | Comment-only row: the 'unclear' TODO became a NOTE, and CheckF8 already carries the exe's two inlined UtilAsserts (0x60F520, 0x60F54F); there is no behavioural delta to compare. |
 | 0x610DC0 | CScreenCreateChar_UpdateCharacterSummary | NEEDS-STATE | Verified line-by-line against the exe (CHR V2.2 header walk, the four __LINE__ asserts, the draw sequence), but the summary text control's content is not in the replay dump and no fixture stages a Characters folder plus TLK FetchString into a chargen panel; test_ui_misc's `[character]` text-sheet cases are the nearest fixture precedent if it is ever made caseable. |
-| 0x613B20 | CScreenCreateChar::ImportCharacter | REPLAY | scenarios/pending/chr_druid_cast.txt imports the raised druid (provider NULL, bitfield 7), the exact path whose stale m_nCurrentStep=0 fix was verified by task-52's replay compare against the original run (runs/20261103-045832, exit 0); the recording exists, the expect.json is pending. |
+| 0x613B20 | CScreenCreateChar::ImportCharacter | REPLAY | Flipped to `kind: replay` 2026-12-15 (#219 S8 chargen leftovers): `scenarios/chr_druid_cast.txt` (promoted from pending) imports the raised druid (provider NULL, bitfield 7). Recorded on marvin (Windows Sandbox, MSVC x86 injector/recorder, seed 1, injector exit 0, frame 7390) and compared on FW13Cachy: **31 of 31 checkpoints, 246 of 246 periodic frame dumps, 0 failures** (`replay-runs/chargen-druid-cast`); `imported_chargen` (771) carries the imported druid and `world`/`imported` (1321) reads level 7 / xp 21000. The fixture producer `scenarios/chr_raise_druid.txt` was recorded and compared clean too (38 of 38 checkpoints, 180 of 180 dumps). |
 | 0x614E00 | CScreenCreateChar::IsNameOnExportList | SKIP | Pinned by tests/test_gam.cpp `[gam]` "character export overwrites a junk PROBE.CHR and numbers past a valid one" — the _mbsicmp-vs-CompareNoCase fix (0x614E76) is what it asserts; the remaining code-page difference is documented in the evidence. |
-| 0x615F50 | CScreenCreateChar::OnDoneButtonClick | REPLAY | Verified by the full scenarios/pending/chr_druid_cast.txt run (runs/20261103-045832, frame 946 "checkpoint named", exit 0): the case-20 reload of nGameSprite at 0x616BAB fixed the deny leak that froze the Appearance render, so the scenario's completion is the comparison; expect.json still pending. |
-| 0x6175A0 | CScreenCreateChar::OnMainCancelButtonClick | REPLAY | No recorded scenario clicks chargen Cancel, but the effect lands in the dump's screen field (create_char → start after DeleteCharacter/DestroyGame); propose a new chargen_cancel scenario, and WSO case readout-6175A0 (b012, single-player-only ADR 0002) decides ours vs the fork's multiplayer branches. |
+| 0x615F50 | CScreenCreateChar::OnDoneButtonClick | REPLAY | Flipped to `kind: replay` 2026-12-15 (#219 S8 chargen leftovers): `scenarios/chr_druid_cast.txt` drives the case-20 reload of nGameSprite at 0x616BAB (the imported-character deny leak fixed at task 52c) through `named` (frame 946) and the full cast leg to `cast_done`; compared **31 of 31 checkpoints, 246 of 246 frame dumps, 0 failures** (`replay-runs/chargen-druid-cast`). `scenarios/chr_raise_druid.txt` also drives the other Done-button arms and compares clean (38 of 38 checkpoints, 180 of 180 dumps). The ADR-0002 multiplayer branches stay unexercised offline. |
+| 0x6175A0 | CScreenCreateChar::OnMainCancelButtonClick | REPLAY | Flipped to `kind: replay` 2026-12-15 (#219 S8 chargen leftovers): new `scenarios/chargen_cancel.txt` clicks the chargen main-menu Cancel (710,562) at step 0, engine state 3 (CancelCreateChar, StartSinglePlayer(1), SelectEngine(m_pEngineSinglePlayer)). Recorded on marvin (seed 1, frame 381) and compared **4 of 4 checkpoints, 12 of 12 frame dumps, 0 failures** (`replay-runs/chargen-cancel`): the dump screen reads `create_char` at `chargen` (316) and `single_player` at `cancelled` (381) — the survey's "→ start" guess is corrected to Party Formation. WSO's extra multiplayer branches are ADR 0002 single-player-only and never run offline. |
 | 0x617D80 | CScreenCreateChar_sub_617D80 | REPLAY | Flipped to `kind: replay` 2026-12-14 (#219 S4 W1d): `scenarios/record_tour.txt`'s wizard leg clicks Auto Pick (398,357) and our engine reaches `wizard_arcane_done` (frame 2928) with the original's chargen block, agreeing with every one of the 40 checkpoint expectations that run reaches (81 declared; see the status note). The dump carries no spell list, so the picked set is not compared, and the run then dies at the two-character party load — a separate, pre-existing defect reported in the PR. |
 
 ### CScreenConnection (7)
@@ -627,6 +627,31 @@ Linux gate box against `build/linux-gcc/iwd2r` at this branch:
   quoted string arguments (`ParseArgs` atoi's an unquoted digit-leading
   token; `ADDSPELL(\"SPWI110\")`, `CREATEITEM(\"00AX1HBA\",1)`), and an
   item with one weapon ability leaves the Abilities button inactive.
+- **W8 chargen leftovers landed (2026-12-15).** Three scripts were promoted out
+  of `scenarios/pending/` and recorded on marvin (Windows Sandbox, MSVC x86
+  injector/recorder, seed 1), then compared on FW13Cachy against this branch's
+  headless `build/linux-gcc` (at 605dafb83):
+  - `scenarios/chargen_cancel.txt` (new) — **4 of 4 checkpoints, 12 of 12 frame
+    dumps, 0 failures** (`~/replay-runs/chargen-cancel`); timing codes:
+    `menu` connection, `party_formation` single_player, `chargen` create_char,
+    `cancelled` single_player. Flips 0x6175A0 and corrects the survey's
+    `create_char → start` expectation: the engine-state-3 arm returns to Party
+    Formation (`single_player`).
+  - `scenarios/chr_druid_cast.txt` — **31 of 31 checkpoints, 246 of 246 frame
+    dumps, 0 failures** (`~/replay-runs/chargen-druid-cast`; injector exit 0,
+    last frame 7390). Flips 0x613B20 and 0x615F50; the import path reaches
+    `named`, level 7 / xp 21000, and both casts land through `cast_done`.
+    The scenario ends at `cast_done`: 150 frames of post-death aftermath
+    (the old `fight_done` tail) diverge only in `rng_state` from frame 7500
+    (original 373929026, ours 2745024), recorded in docs/followups.md.
+  - `scenarios/chr_raise_druid.txt` — **38 of 38 checkpoints, 180 of 180 frame
+    dumps, 0 failures** (`~/replay-runs/chargen-raise-druid`; injector exit 0,
+    last frame 5410). The failed Task 77 Part B AR1006 walk was removed,
+    restoring the Task 49 shape that produced `scenarios/chr/RYSDRD7C.CHR`
+    and adding the `# fixtures:` line that stages the existing fixture as the
+    export's overwrite target.
+  All three `.expect.json` files were generated from the original dumps and
+  pass `realinput.check_checkpoints` with 0 problems on both sides.
 - **#248 is the prerequisite for the render rows.** The layout fixes (`a02e96e6`,
   `8b31a7ab`) pack `CUIControlButtonMapAreaMap` to the exe layout and restore CObject's
   three vtable prefix slots (`GetManager` at +0xCC). That unblocks 0x643CC0 (whose

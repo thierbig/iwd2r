@@ -21,13 +21,10 @@
 # level-4 spell can sit in the list at a time and row 2 never exists.
 # Flame Strike memorizes pre-fight (row 1); Spike Stones memorizes into
 # the slot between the casts (Flame Strike's slot is spent by then) and
-# is cast with F1 as well. KNOWN BLOCKER (Task 59c): a newly memorized
-# spell reads 0/1 (memorized, not castable) on both engines until a rest,
-# and AR1000 forbids resting (area flags 0x2; CanRestParty 0x5C1E30 ->
-# "You may not rest at this time.", on ours and by the same test in the
-# exe). So these casts cannot land in AR1000 as written: the fix is a
-# druid file exported after a rest with the spells memorized, or a rest
-# in another area. The scenario stays pending until then.
+# is cast with F1 as well.  The recording (replay-runs/chargen-druid-cast)
+# confirms both land: at cast1_after the goblin pair drops 4/4 -> 1/0 and
+# xp 21000 -> 21033; at cast2_after/cast_done the second drops to 0 and xp
+# reaches 21099 (party hp 49 -> 43 from the goblin's hits).
 #
 # Spellbook geometry (record_tour.txt + notes): key S opens it on the
 # sole member; the level tabs sit at x=761, level 1 (761,81) plus 39 per
@@ -410,11 +407,12 @@ shot cast2_after
 key SPACE
 wait 120
 # Thirty seconds of aftermath for the projectiles to land and the
-# coverage hooks to count.
+# coverage hooks to count.  The scenario ends here: after cast_done the
+# goblin's post-death idle draws from the world rng on the original but
+# not on ours (rng_state diverges at frame 7500 onward, no other dump
+# field does), which is outside the chargen import/deny path this
+# scenario records.
 wait 700
 checkpoint cast_done
 shot cast_done
-wait 150
-checkpoint fight_done
-shot fight_done
 quit

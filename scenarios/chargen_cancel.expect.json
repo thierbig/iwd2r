@@ -1,0 +1,35 @@
+{
+ "checkpoints": {
+  "cancelled": {
+   "game.party_gold": 0,
+   "screen": "single_player",
+   "slots": null
+  },
+  "chargen": {
+   "chargen.abilities[0]": 9,
+   "chargen.abilities[1]": 9,
+   "chargen.abilities[2]": 9,
+   "chargen.abilities[3]": 9,
+   "chargen.abilities[4]": 9,
+   "chargen.abilities[5]": 9,
+   "chargen.class": 5,
+   "chargen.portrait": "None",
+   "chargen.race": 1,
+   "chargen.subrace": 0,
+   "game.party_gold": 0,
+   "screen": "create_char",
+   "slots": null
+  },
+  "menu": {
+   "game.party_gold": 0,
+   "screen": "connection",
+   "slots": null
+  },
+  "party_formation": {
+   "game.party_gold": 0,
+   "screen": "single_player",
+   "slots": null
+  }
+ },
+ "source": "checkpoint dumps in ~/replay-runs/chargen-cancel/original"
+}
