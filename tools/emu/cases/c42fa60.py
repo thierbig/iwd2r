@@ -207,10 +207,10 @@ def build(side, inp, pe, addrs, ctx):
         assert layout.our_offsets(pdb, 'CChitin')['cNetwork'][0] == 0x952
         assert layout.our_offsets(pdb, 'CBaldurChitin')['m_pObjectGame'][0] == 0x1C54
         gs = layout.our_offsets(pdb, 'CGameSprite')
-        assert gs['m_id'][0] == 0x60
-        assert gs['m_baseStats'][0] == 0x5B0
+        assert gs['m_id'][0] == 0x5C
+        assert gs['m_baseStats'][0] == 0x5A4
         assert layout.nested_offset(pdb, 'CGameSprite',
-                                    ('m_baseStats', 'm_biography')) == 0x750
+                                    ('m_baseStats', 'm_biography')) == 0x744
         bm = layout.our_offsets(pdb, 'CBaldurMessage')
         assert bm['m_bInOnObjectAdd'][0] == 0   # shares the exe's flag byte
         tbl = layout.load_pdb_types(pdb)

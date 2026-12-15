@@ -73,10 +73,12 @@ CASE = {
     'vptr_norm': True,
     # duplicate PDB records from stale TUs: first-wins picks sizeof 424
     # (pre-MFC-CList layout); the linked codegen record is 436 = 0x1B4
-    'pdb_sizeof': 436,
+    'pdb_sizeof': 428,
     # string lane: exe VC6 CString m_sVisualEffect (nil pool ptr at
     # +0x17E, neighbor dwords +0x182) vs ours compat CString at +0x1A0
-    'strings': [{'orig': 0x17E, 'ours': 0x1A0}],
+    'strings': [{'orig': 0x17E, 'ours': 0x198,
+                'orig_span': (0x17E, 0x182),
+                'ours_span': (0x198, 0x19C)}],
     'extra': {'base_orig': 0x4C7B30,
               'base_ours': ('map', '??0CGameObject@@QAE@XZ')},
     'returns': 'ptr',

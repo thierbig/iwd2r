@@ -12,6 +12,15 @@ class CVidMode;
 #define CGAMEOBJECT_LIST_BACK 1
 #define CGAMEOBJECT_LIST_FLIGHT 2
 
+// The exe's CGameObject is packed to 2 and measures 0x6E: m_pos sits at
+// +0x06 (2 mod 4), m_posZ at +0x0E, m_typeAI at +0x20 (2 mod 4, the
+// receiver of the AddEffect sprite lookup at 0x4cd7e3 `lea ecx,[esi+0x20]`)
+// and m_id at +0x5C. Unpacked here the align-4 CPoint rounded m_pos to +8
+// and the whole tail ran +4 (m_typeAI 0x24, m_id 0x60), the divergence
+// #246 B2 measured in the 0x4CD650 full-detected-chain set. Every derived
+// object that reads a CGameObject field at its exe offset lands here, so
+// the base joins the pack(2) family.
+#pragma pack(push, 2)
 class CGameObject {
 public:
     static const BYTE TYPE_NONE;
@@ -90,5 +99,14 @@ public:
     /* 006B */ unsigned char field_6B;
     /* 006C */ BYTE m_AIInhibitor;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CGameObject) == 0x6E,
+    "CGameObject must span 0x6E on 32-bit builds (CGameAIBase::m_lAttacker follows at +0x6E)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject, m_typeAI) == 0x20,
+    "m_typeAI sits at CGameObject+0x20 in the exe (the 0x4cd7e3 sprite-lookup receiver)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject, m_id) == 0x5C,
+    "m_id sits at CGameObject+0x5C in the exe (the 0x4cd704 message caller/target)");
+#pragma pack(pop)
 
 #endif /* CGAMEOBJECT_H_ */

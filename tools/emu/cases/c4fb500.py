@@ -66,8 +66,8 @@ from pathlib import Path
 # work.
 CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
 GAME_ARRAY_ORIG = 0x372C    # embedded CGameObjectArray (exe constant)
-POBJ_PLAYER = {'orig': 0x62, 'ours': 0x68}
-POBJ_OBJECT = {'orig': 0x66, 'ours': 0x6C}
+POBJ_PLAYER = {'orig': 0x62, 'ours': 0x62}
+POBJ_OBJECT = {'orig': 0x66, 'ours': 0x66}
 ITEM_CRESREF = {'orig': 0xC, 'ours': 0xC}
 ITEM_WEAR = {'orig': 0x1E, 'ours': 0x1E}
 ITEM_FLAGS = {'orig': 0x20, 'ours': 0x20}

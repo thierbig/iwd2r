@@ -254,20 +254,20 @@ def _geo(side, pe):
     go = layout.our_offsets(pdb, 'CGameObject')
     ig = layout.our_offsets(pdb, 'CInfGame')
     ch = layout.our_offsets(pdb, 'CBaldurChitin')
-    assert tr['m_pos'][0] == 0x8
-    assert tr['m_posZ'][0] == 0x10
-    assert tr['m_id'][0] == 0x60
-    assert tr['m_pArea'][0] == 0x104
-    assert tr['m_deltaX'][0] == 0xBC
-    assert tr['m_deltaY'][0] == 0xC0
-    assert tr['m_nSparkleColour'][0] == 0xB0
-    assert tr['m_bSparkle'][0] == 0x0FC
-    assert tr['m_sound'][0] == 0x108
-    assert tr['m_strikesLeft'][0] == 0x2CA
-    assert tr['m_lingerPeriod'][0] == 0x2D0
-    assert tr['m_lingerCountdown'][0] == 0x2D2
-    assert tr['m_trailColorRanges'][0] == 0x4DC
-    assert tr['m_trailTick'][0] == 0x4E3
+    assert tr['m_pos'][0] == 0x6
+    assert tr['m_posZ'][0] == 0xE
+    assert tr['m_id'][0] == 0x5C
+    assert tr['m_pArea'][0] == 0x100
+    assert tr['m_deltaX'][0] == 0xB8
+    assert tr['m_deltaY'][0] == 0xBC
+    assert tr['m_nSparkleColour'][0] == 0xAC
+    assert tr['m_bSparkle'][0] == 0xF8
+    assert tr['m_sound'][0] == 0x104
+    assert tr['m_strikesLeft'][0] == 0x2C6
+    assert tr['m_lingerPeriod'][0] == 0x2CC
+    assert tr['m_lingerCountdown'][0] == 0x2CE
+    assert tr['m_trailColorRanges'][0] == 0x4D8
+    assert tr['m_trailTick'][0] == 0x4DF
     assert ig['m_cObjectArray'][0] == 0x36F8
     assert ch['m_pObjectGame'][0] == 0x1C54
     return {'pos': tr['m_pos'][0], 'posz': tr['m_posZ'][0],

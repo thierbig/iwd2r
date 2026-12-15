@@ -52,7 +52,7 @@ CASE = {
     'ours': 'CProjectileSingleTarget::SetSequenceDirection',
     'convention': 'thiscall',
     'this_class': 'CProjectileSingleTarget',
-    'this_size': 0x2A2,
+    'this_size': 0x2C0,
     'members': ('m_animation', 'field_1D8', 'field_1DA', 'm_nDirection',
                 'field_2A0'),
     'field_mapped': True,
@@ -68,11 +68,12 @@ def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO                    # same addresses on both sides
     off = ctx['off'][side]
-    this = blk_alloc(0x2A2)
+    size = max(CASE['this_size'], ctx.get('our_end') or 0)
+    this = blk_alloc(size)
     arg = blk_alloc(4)
     cell = blk_alloc(4)                    # the 'ext' external vidcell block
     ptr = {'null': 0, 'anim': SENT['vidcell'], 'ext': cell}[inp['cell']]
-    m = Machine(side, pe, addrs[side], 'thiscall', this, 0x2A2,
+    m = Machine(side, pe, addrs[side], 'thiscall', this, size,
                 [('pVidCell', arg, 4, 'val')])
     m.set_this(off['m_animation'], struct.pack('<I', SENT['vidcell']))
     m.set_this(off['field_1D8'], struct.pack('<H', inp['count']))

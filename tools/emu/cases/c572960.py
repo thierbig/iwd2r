@@ -85,7 +85,7 @@ OURS_OFF = {'game_in_chitin': 0x17EC, 'array': 0x3690}
 # `lea 0x24(%ecx)` -- the header comment /* 0020 */ does not match ours'
 # compiled layout.  m_nGeneral is +5 from the returned reference on BOTH
 # sides (exe 0x584B50 mov dl,[eax+5]; ours 0x86DED0 movzbl 0x5(%eax)).
-AI_RET = {'orig': 0x20, 'ours': 0x24}
+AI_RET = {'orig': 0x20, 'ours': 0x20}
 IDS = (0x11, 0x22, 0x33, 0x44, 0x55, 0x66)
 N_POBJ = 6                     # fixture sprites; targets never exceed this
 

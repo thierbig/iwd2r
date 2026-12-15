@@ -21,6 +21,13 @@ class CResRef;
 class CSpell;
 class CVariable;
 
+// The exe's CGameAIBase is packed to 2 and measures 0x598: m_lAttacker
+// follows the 0x6E CGameObject base at +0x6E, the ten CAIObjectType
+// members step by 0x3C with m_lAttackStyle at +0xAA (2 mod 4), the lists
+// sit at +0x412/+0x42E/+0x44E, m_curAction at +0x476 (a 0xD6 CAIAction)
+// and the last byte at +0x596. Unpacked here the align-4 LONGs after the
+// CAIObjectType members rounded each step and CGameAIBase ran to 0x5A4.
+#pragma pack(push, 2)
 class CGameAIBase : public CGameObject {
 public:
     // The codes `ExecuteAction` and the action handlers return (0x8485C4 to
@@ -227,6 +234,15 @@ public:
     /* 0595 */ unsigned char field_595;
     /* 0596 */ unsigned char field_596;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CGameAIBase) == 0x598,
+    "CGameAIBase must span 0x598 on 32-bit builds (CGameTrigger::m_triggerType follows at +0x598)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameAIBase, m_lAttacker) == 0x6E,
+    "m_lAttacker sits at CGameAIBase+0x6E in the exe (2 mod 4)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameAIBase, m_curAction) == 0x476,
+    "m_curAction sits at CGameAIBase+0x476 in the exe");
+#pragma pack(pop)
 
 class CGameAIArea : public CGameAIBase {
 public:

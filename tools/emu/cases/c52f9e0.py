@@ -278,23 +278,23 @@ def build(side, inp, pe, addrs, ctx):
         # live pdb offsets; field_map bridges m_lingerCountdown and
         # m_strikesLeft (the stored pair, real drift); the rest is
         # read-only and planted per side below
-        assert off['m_id'] == 0x60
-        assert off['m_pos'] == 0x8
-        assert off['m_posZ'] == 0x10
-        assert off['m_animation'] == 0x1B0
-        assert off['m_speed'] == 0x76
-        assert off['m_nSparkleColour'] == 0xB0
-        assert off['m_bSparkle'] == 0x0FC
-        assert off['m_pArea'] == 0x104
-        assert off['m_targetPos'] == 0xE0
-        assert off['m_nState'] == 0x2CC
-        assert off['m_strikesLeft'] == 0x2CA
-        assert off['m_lingerPeriod'] == 0x2D0
-        assert off['m_lingerCountdown'] == 0x2D2
-        assert off['m_bExplodeCell1Active'] == 0x31C
-        assert off['m_explodeCell1'] == 0x320
-        assert off['m_bExplodeCell2Active'] == 0x3FC
-        assert off['m_explodeCell2'] == 0x400
+        assert off['m_id'] == 0x5C
+        assert off['m_pos'] == 0x6
+        assert off['m_posZ'] == 0xE
+        assert off['m_animation'] == 0x1AC
+        assert off['m_speed'] == 0x70
+        assert off['m_nSparkleColour'] == 0xAC
+        assert off['m_bSparkle'] == 0xF8
+        assert off['m_pArea'] == 0x100
+        assert off['m_targetPos'] == 0xDC
+        assert off['m_nState'] == 0x2C8
+        assert off['m_strikesLeft'] == 0x2C6
+        assert off['m_lingerPeriod'] == 0x2CC
+        assert off['m_lingerCountdown'] == 0x2CE
+        assert off['m_bExplodeCell1Active'] == 0x318
+        assert off['m_explodeCell1'] == 0x31C
+        assert off['m_bExplodeCell2Active'] == 0x3F8
+        assert off['m_explodeCell2'] == 0x3FC
 
     # chitin -> CInfGame -> array + per-side timestop dwords
     game_pad, _arrobj = g2.plant_g2(m, side, addrs, game, chitin, inp,

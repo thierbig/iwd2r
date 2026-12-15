@@ -173,10 +173,10 @@ def _geo(side, pe):
             pdb = Path(pe.path).with_suffix('.pdb')
             cc = layout.our_offsets(pdb, 'CGameContainer')
             ch = layout.our_offsets(pdb, 'CBaldurChitin')
-            assert cc['m_pArea'][0] == 0x14, hex(cc['m_pArea'][0])
-            assert cc['m_id'][0] == 0x60, hex(cc['m_id'][0])
+            assert cc['m_pArea'][0] == 0x12, hex(cc['m_pArea'][0])
+            assert cc['m_id'][0] == 0x5C, hex(cc['m_id'][0])
             lst = cc['m_lstItems'][0]      # embedded CPtrList base: vptr
-            assert lst == 0x5BC, hex(lst)  # head/tail/count at +4/+8/+0xC
+            assert lst == 0x5B0, hex(lst)  # head/tail/count at +4/+8/+0xC
             _GEO[side] = {'mpa': cc['m_pArea'][0], 'mid': cc['m_id'][0],
                           'head': lst + 4, 'tail': lst + 8,
                           'count': lst + 0xC,

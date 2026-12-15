@@ -63,7 +63,7 @@ def build(side, inp, pe, addrs, ctx):
                 [('targets', lref, 0, 'ref')])
     # m_sourceId: exe reads +0x72, ours +0x78 (#246 packing); one plant
     # per side -- the two dwords are close enough to overlap neighbours
-    src_off = 0x72 if side == 'orig' else 0x78
+    src_off = 0x72 if side == 'orig' else 0x74
     m.uc.mem_write(this + src_off, struct.pack('<I', inp['source']))
     # Fake vtable: [this+0] -> table at this+0x600; slot +0x98 -> stub
     m.set_this(0, struct.pack('<I', this + 0x600))

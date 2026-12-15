@@ -168,7 +168,7 @@ def build(side, inp, pe, addrs, ctx):
     assert ours_pgame == EXE_OFF_PGAME, hex(ours_pgame)
     assert ours_back == 0x9C0 and ours_vis == 0x868
     assert ours_width == ours_vis + 6
-    assert ours_trig == 0x5A4, hex(ours_trig)
+    assert ours_trig == 0x598, hex(ours_trig)
 
     start = blk_alloc(4)
     rng = blk_alloc(4)

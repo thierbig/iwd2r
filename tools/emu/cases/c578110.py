@@ -163,9 +163,9 @@ CASE = {
     # orig's field-mapped 0x192->0x1B4 stayed kept => phantom state diff
     # at 0x1b4/0x1b5/0x1b7, since final_state is built from the FILTERED
     # write lists).  Explicit narrow spans, c577e40/c57e030 precedent:
-    'strings': [{'orig': 0x17E, 'ours': 0x19C,
+    'strings': [{'orig': 0x17E, 'ours': 0x198,
                  'orig_span': (0x17E, 0x182),
-                 'ours_span': (0x19C, 0x1A0)}],
+                 'ours_span': (0x198, 0x19C)}],
     'extra': {
         'base_orig': 0x4C7B30,      # frozen: CGameObject::CGameObject
         'base_ours': ('map', '??0CGameObject@@QAE@XZ'),

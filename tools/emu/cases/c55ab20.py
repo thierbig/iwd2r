@@ -54,7 +54,7 @@ def build(side, inp, pe, addrs, ctx):
     owner = blk_alloc(0x80)
     # owner source id: exe +0x72, ours +0x78 after the #246 CProjectile
     # packing (the old +0x7C is m_targetId now); plant this side's only
-    own_off = 0x72 if side == 'orig' else 0x78
+    own_off = 0x72 if side == 'orig' else 0x74
     m.uc.mem_write(owner + own_off, struct.pack('<I', inp['owner_id']))
     m.set_this(4, struct.pack('<I', owner))         # m_pOwner, both sides
 

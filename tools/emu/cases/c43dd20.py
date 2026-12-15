@@ -272,7 +272,7 @@ def build(side, inp, pe, addrs, ctx):
     # one side's pair only: after the #246 packing ours' dwords at
     # 0x68/0x6C overlap the exe's 0x66 plant, so a both-sides plant
     # corrupts the earlier one (each side reads its own)
-    spr_pid, spr_oid = ((0x62, 0x66) if side == 'orig' else (0x68, 0x6C))
+    spr_pid, spr_oid = (0x62, 0x66)
     m.uc.mem_write(sprite + spr_pid, struct.pack('<I', PID))  # playerID
     m.uc.mem_write(sprite + spr_oid, struct.pack('<I', OID))  # objectID
     # the marshal source pattern (copied to buf+8 and watch-compared)

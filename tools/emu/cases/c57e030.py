@@ -138,8 +138,8 @@ import struct
 EXE_OFF = {'m_animation': 0x192, 'm_speed': 0x70, 'm_fireSoundRef': 0x152,
            'm_callBackProjectile': 0x7A, 'field_E6': 0xE6,
            'gchitin': 0x8CF6DC, 'game_in_chitin': 0x1C54}
-OURS_OFF = {'m_animation': 0x1B0, 'm_speed': 0x76, 'm_fireSoundRef': 0x16C,
-            'm_callBackProjectile': 0x80, 'field_E6': 0x100,
+OURS_OFF = {'m_animation': 0x1AC, 'm_speed': 0x70, 'm_fireSoundRef': 0x168,
+            'm_callBackProjectile': 0x7C, 'field_E6': 0xFC,
             'gchitin': 0xEC51C4, 'game_in_chitin': 0x1C54}
 
 CASE = {
@@ -156,8 +156,8 @@ CASE = {
     # linked record is 436 (ti 115769) vs stale 424 -- a single int leaves
     # one class on its stale record and flattens a mixed, wrong map (the
     # pair that forced layout._pick_full_record to take a dict).
-    'pdb_sizeof': {'CProjectile8510A4': 712, 'CProjectileBAM': 712,
-                   'CProjectile': 436},
+    'pdb_sizeof': {'CProjectile8510A4': 704, 'CProjectileBAM': 704,
+                   'CProjectile': 428},
     'members': ('m_animation', 'm_fireSoundRef', 'm_sVisualEffect',
                 'm_callBackProjectile'),
     'field_mapped': True,
@@ -170,8 +170,8 @@ CASE = {
     # region then compares honestly: the +0x182/+0x1A4 INVALID_INDEX pool
     # stores (both verified FFFFFFFF) and m_animation (+0x192 -> +0x1b4 via
     # field_map) stay in the write lists and must agree.
-    'strings': [{'orig': 0x17E, 'ours': 0x19C,
-                 'orig_span': (0x17E, 0x182), 'ours_span': (0x19C, 0x1A0)}],
+    'strings': [{'orig': 0x17E, 'ours': 0x198,
+                 'orig_span': (0x17E, 0x182), 'ours_span': (0x198, 0x19C)}],
     'extra': {'base_orig': 0x4C7B30,
               'base_ours': ('map', '??0CGameObject@@QAE@XZ'),
               'ua_orig': 0x780C00,

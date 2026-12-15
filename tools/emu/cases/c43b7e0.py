@@ -154,7 +154,7 @@ def build(side, inp, pe, addrs, ctx):
         assert cf['m_pnDeleteAreaVoters'][0] == 130
         off_state = layout.nested_offset(pdb, 'CGameSprite',
                                          ('m_baseStats', 'm_generalState'))
-        assert off_state == 0x5C8
+        assert off_state == 0x5BC
         ofs = dict(votes=cf['m_pnDeleteAreaVotes'][0],
                    voters=cf['m_pnDeleteAreaVoters'][0],
                    state=off_state)

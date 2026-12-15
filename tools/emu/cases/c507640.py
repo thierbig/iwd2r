@@ -110,8 +110,8 @@ from pathlib import Path
 # work.
 CHITIN_GAME_ORIG = 0x1C54   # -> CInfGame*
 GAME_ARRAY_ORIG = 0x372C    # embedded CGameObjectArray (exe constant)
-POBJ_PLAYER = {'orig': 0x62, 'ours': 0x68}
-POBJ_OBJECT = {'orig': 0x66, 'ours': 0x6C}
+POBJ_PLAYER = {'orig': 0x62, 'ours': 0x62}
+POBJ_OBJECT = {'orig': 0x66, 'ours': 0x66}
 # CAIObjectType intra offsets, relative to m_lAttacker (this+0xC BOTH sides
 # -- the instance pair seeds at 0xA/0xC land on both, proving la equal).
 # Derived from the this-offsets in the docstring (exe listing + PDB dump):

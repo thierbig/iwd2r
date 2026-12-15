@@ -201,17 +201,17 @@ def build(side, inp, pe, addrs, ctx):
         pdb = Path(pe.path).with_suffix('.pdb')
         cs = layout.our_offsets(pdb, 'CProjectileArea')
         range_off = cs['m_nRadius'][0]
-        assert range_off == 0x2c4
+        assert range_off == 0x2c0
         vertpos_off = cs['m_posVertList'][0]
-        assert vertpos_off == 0x18
+        assert vertpos_off == 0x16
         checkns_off = cs['m_bCheckForNonSprites'][0]
-        assert checkns_off == 0x318
+        assert checkns_off == 0x314
         area_off = cs['m_pArea'][0]     # inherited: full-class offset
-        assert area_off == 0x104
+        assert area_off == 0x100
         maphead_off = cs['m_targetHits'][0]
-        assert maphead_off == 0x4e0
+        assert maphead_off == 0x4dc
         modulus_off = cs['m_nHitModulus'][0]
-        assert modulus_off == 0x4f0
+        assert modulus_off == 0x4ec
     else:
         range_off = EXE_RANGE_OFF
         vertpos_off = EXE_VERTPOS_OFF

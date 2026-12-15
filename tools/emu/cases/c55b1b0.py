@@ -207,8 +207,9 @@ def build(side, inp, pe, addrs, ctx):
         area_off = layout.our_offsets(pdb, 'CGameObject')['m_pArea'][0]
         assert EXE_CORNER_LO <= corner_off <= EXE_CORNER_HI
         assert own_off == 4
-        # ours' m_pArea sits 2 bytes deeper than the exe's 0x12 (waiver 4)
-        area_val = 0x4000 - (area_off - EXE_OWNER_AREA)
+        # ours' m_pArea now sits at the exe's 0x12; the remaining -2
+        # reconciles ours' real GetArea + 0x40C against the exe's inline +0x40A
+        area_val = 0x4000 - 2
     else:
         corner_off = EXE_CORNER_LO   # exe reads 0x3C.., inside the span
         own_off = 4
