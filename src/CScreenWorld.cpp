@@ -6192,6 +6192,7 @@ BOOL CUIControlButtonWorldContainerSlot::Render(BOOL bForce)
 
     CItem* pItem = NULL;
     STRREF description = -1;
+    STRREF strToolTip = -1;
     WORD wCount = 0;
     BOOL bHasIcon = FALSE;
 
@@ -6209,6 +6210,10 @@ BOOL CUIControlButtonWorldContainerSlot::Render(BOOL bForce)
     {
         LONG nContainer = pGame->m_iContainer;
 
+        // "Ground Item": the default tooltip for a ground slot; an occupied
+        // slot overwrites it with the item's generic name (exe 0x69624b).
+        strToolTip = 12011;
+
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenWorld.cpp
         // __LINE__: 10673
         UTIL_ASSERT(nContainer != CGameObjectArray::INVALID_INDEX);
@@ -6222,6 +6227,9 @@ BOOL CUIControlButtonWorldContainerSlot::Render(BOOL bForce)
             cResIcon,
             cResItem,
             wCount);
+        if (cResIcon != "") {
+            strToolTip = description;
+        }
         bHasIcon = cResIcon != "";
         break;
     }
@@ -6230,6 +6238,11 @@ BOOL CUIControlButtonWorldContainerSlot::Render(BOOL bForce)
     case 12:
     case 13:
     {
+        // "Personal  Item": the default tooltip for a backpack slot; an
+        // occupied slot overwrites it with the item's generic name
+        // (exe 0x6962fa).
+        strToolTip = 12013;
+
         // 2 = personal columns per row (0x85a1fc); +8 maps button ids 10-13
         // onto backpack slots (the looter's equipment occupies slots 0-17).
         SHORT nSlot = static_cast<SHORT>(pWorld->m_nTopGroupRow * 2 + m_nID + 8);
@@ -6241,6 +6254,9 @@ BOOL CUIControlButtonWorldContainerSlot::Render(BOOL bForce)
             cResItem,
             wCount,
             TRUE);
+        if (cResIcon != "") {
+            strToolTip = description;
+        }
         bHasIcon = cResIcon != "";
         break;
     }
@@ -6334,7 +6350,7 @@ BOOL CUIControlButtonWorldContainerSlot::Render(BOOL bForce)
         }
     }
 
-    SetToolTipStrRef(description, -1, -1);
+    SetToolTipStrRef(strToolTip, -1, -1);
 
     return TRUE;
 }

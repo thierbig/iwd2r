@@ -119,7 +119,7 @@ acceptable if the author prefers the unit-test route.
 | `level_up` | existing (recorded) — stops at the record screen; 0x5E56F0 is measured by `console_cheats` | 1 | 0x5E6A30 |
 | `chargen` | `chr_druid_cast` (pending, recorded) + a new `chargen_cancel` | 3 | 0x613B20, 0x615F50, 0x6175A0 |
 | `world_map_travel` | new (or a `world_map` extension; today `world_map` is view-only) | 1 | 0x69ACF0 |
-| `container_loot` | new | 2 | 0x6957E0, 0x696140 |
+| `container_loot` | new (green, recorded 2026-12-15) | 2 | 0x6957E0, 0x696140 — **landed 2026-12-15** |
 | `console_cheats` | promoted to `scenarios/` in S4 W3 (34 checkpoints, 125 frames, MATCH) | 2 | 0x5E56F0, 0x77BF30 |
 
 The eighteen replay batches sum to the 82 REPLAY rows. The 22 NEEDS-STATE
@@ -537,8 +537,8 @@ Linux gate box against `build/linux-gcc/iwd2r` at this branch:
 | 0x6822F0 | CUIControlButtonStoreGroupItem::Render | REPLAY | Render output is observable only as capture shots: the store capture shows the group lines and store_identify the identify panel's negative-index empty lines (ids 8..13); no delta is pending and no fixture draws. |
 | 0x682D10 | CUIControlButtonStoreStoreSpell::Render | ORACLE | readout-682D10 is named for the one delta: ours applies the P4-10 bounds (RESREF zero-init, guarded SetAt('B') on an empty string) where the exe writes raw at index -1; a fixture with an empty icon resref compares the written state directly, no pixels needed. |
 | 0x685090 | CUIControlButtonStoreGroupItem::OnLButtonDoubleClick | REPLAY | The bag-open double-click that clears the selection of both lists as the original; the store_bag scenario's bag-open step is its reach; readout-685090 is a formality (ours matches the exe otherwise). |
-| 0x6957E0 | CUIControlButtonWorldContainerSlot::OnLButtonClick | REPLAY | The slot click's effect lands in the dump: ground/personal item moves write game.members[].inventory and the gold branch writes party_gold, and the MISC07 free-slot scan plus the encumbrance tail are pinned by the same run. Needs a proposed new scenario (container loot see Findings) since no recorded scenario clicks a container slot. |
-| 0x696140 | CUIControlButtonWorldContainerSlot::Render | REPLAY | Icon rendering (STORTIN2/STORTINT/STORTIN3/STORTIN4 overlays, the usability ladder and the tooltip) is pixel-only: observable through the proposed container-loot scenario's shots, as the area_map/world_map shots do for the map screens; no dump field carries it. |
+| 0x6957E0 | CUIControlButtonWorldContainerSlot::OnLButtonClick | REPLAY | The slot click's effect lands in the dump: ground/personal item moves write game.members[].inventory and the gold branch writes party_gold, and the MISC07 free-slot scan plus the encumbrance tail are pinned by the same run. **Flipped to `kind: replay` 2026-12-15:** `scenarios/container_loot.txt` opens AR1000's Sailor Club pile (container 8, 2217,1450, 00CLUB01 + MISC07), `gold_taken` clicks ground slot 1 and moves game.party_gold 20 -> 25 (the 3 + rand()%5 = 5 roll) while discarding the item, `club_taken` clicks ground slot 0 and puts 00CLUB01 into game.members[0].inventory[19], and `club_returned` clicks personal control 11 and returns it to the container (inventory[19] gone); compare 40/40 checkpoints, 277/277 frame dumps. |
+| 0x696140 | CUIControlButtonWorldContainerSlot::Render | REPLAY | Icon rendering (STORTIN2/STORTINT/STORTIN3/STORTIN4 overlays, the usability ladder and the tooltip) is pixel-only: observable through the proposed container-loot scenario's shots, as the area_map/world_map shots do for the map screens; no dump field carries it. **Flipped to `kind: replay` 2026-12-15:** the shots pin the 00CLUB01/MISC07 icons and count, the emptied slots and the generic Ground Item / Personal  Item tooltips; `dialog`, `container_open` and `club_taken` are pixel-identical (0/480,000 px), `gold_taken` and `club_returned` differ only in 2 world px at (647,107), and the recording caught and fixed the missing default-tooltip pair (exe 0x69624b/0x6962fa) in this body. |
 | 0x696930 | CUIControlScrollBarWorldContainer::CUIControlScrollBarWorldContainer | SKIP | The empty body IS the original — the compiler-emitted base call (0x4E47C0, ported) plus the vtable store — and the sibling 0x61A2E0 is the same two instructions; survey T80 §2.6 reaches the same no-fixture conclusion. Its CUIControlBase vtable is not shifted by the CObject prefix slots. |
 | 0x6A0350 | CUIControlButtonWorldMapScroll::~CUIControlButtonWorldMapScroll | SKIP | Marker correction only (the tree body at src/CScreenWorldMap.cpp:2200 was mislabelled 0x6A0310): the tree's empty destructor is the exe's 0x6A0350 body, which merely runs the members' out-of-line destructors (array_destruct, CVidFont/CVidCell::~, CString_Destruct) — the exe body trivially equals ours; the deleting half 0x6A0330 is COVERED in survey-170 part C. |
 | 0x77A800 | CUIControlButtonExpandDialogChatSmall::CUIControlButtonExpandDialogChatSmall | SKIP | Marker-correction row with no body change; the annotate.py listing pins vtable 0x85D36C and the one-line CUIControlButton(panel, controlInfo, LBUTTON, 0) delegation, which the tree at src/CUIControlFactory.cpp:4342 already matches. |
@@ -671,6 +671,20 @@ Linux gate box against `build/linux-gcc/iwd2r` at this branch:
   W4 popup-background difference (564-1,122 px behind the inventory
   history/identify panels) and the requester +/- frames (251-266 px)
   remain as recorded findings.
+- **container_loot landed (2026-12-15).** `scenarios/container_loot.txt`
+  reuses containers.txt's chargen/route to leg 5, then walks the southern
+  shore to AR1000's Sailor Club pile (container 8, the only container with
+  an item and gold); the recording on the rig (seed 1, frame 8335) compared
+  green on the gate: **40 of 40 checkpoints, 277 of 277 periodic frame dumps,
+  0 failures** (world screen enabled). Both rows flip to `kind: replay`
+  (0x6957E0 dump-decidable; 0x696140 via the shots). The recording also
+  caught a Render divergence fixed in the same PR: an empty ground/personal
+  slot's tooltip default is strref 12011 "Ground Item" / 12013 "Personal
+  Item" (exe 0x69624b/0x6962fa), overwritten by the item's description only
+  when `cResIcon != ""`; our imported body passed `description` (-1) directly
+  and showed no tooltip. After the fix `dialog`, `container_open` and
+  `club_taken` are pixel-identical (0/480,000 px) and `gold_taken`/
+  `club_returned` differ only in 2 world px at (647,107).
 - **#248 is the prerequisite for the render rows.** The layout fixes (`a02e96e6`,
   `8b31a7ab`) pack `CUIControlButtonMapAreaMap` to the exe layout and restore CObject's
   three vtable prefix slots (`GetManager` at +0xCC). That unblocks 0x643CC0 (whose
