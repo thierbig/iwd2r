@@ -1,0 +1,498 @@
+# #219 container_loot: CUIControlButtonWorldContainerSlot -- OnLButtonClick
+# (0x6957E0) and Render (0x696140).
+#
+# Route and character are scenarios/containers.txt's (R11): chargen's Moon Elf
+# Rogue, the three opening dialogs, and the walk west to 1032,977. The target
+# is AR1000's container 8 "Sailor Club" (a type-4 ground pile at 2217,1450,
+# bounding square 2208..2223 x 1440..1451): the only AR1000 container with a
+# spilled item and gold -- 00CLUB01 in ground slot 0 and MISC07 (3 +
+# rand()%5 gold) in slot 1. All 25 containers are in the ARE; this one sits
+# on the southern shore rather than the dock's Goblin Axe pile containers.txt
+# uses.
+#
+# The ground route runs: two area-map legs (the map click centres the view at
+# ((mx-138)*8, (my-72)*8), the same recipe as containers.txt's arms), then
+# screen clicks every two 16x12 search cells along the walkable corridor; the
+# area map re-centres the view whenever the next waypoint leaves the 800x433
+# viewport. The clicks only reach explored tiles, so the path walks through
+# the dock and the southern shore in small steps.
+#
+# Loot: click the opened panel's ground slot 1 (213,516) -> the MISC07 gold
+# branch rolls 3 + rand()%5 = 5 and adds it to game.party_gold (20 -> 25),
+# discarding the item; the container compresses so 00CLUB01 shifts to ground
+# slot 0 (168,516) -> it moves to personal slot 19 (slot 18 already holds the
+# starting 00SWDS01); click personal control 11 (571,516) -> 00CLUB01 goes
+# back to the container's first free ground slot. The shots pin Render's item
+# icons (00CLUB01 and the rolled gold count) before, between and after the
+# transfers.
+#
+# Coordinates for Resolution=800 as in containers.txt. A real-input run takes
+# longer than play.py's default timeout:
+# timeout: 900
+wait 60
+checkpoint menu
+# New Game (645,262), Done (537,562), slot 1 Create Character (530,100).
+click 645 262
+wait 90
+click 537 562
+wait 60
+click 530 100
+wait 90
+checkpoint chargen
+click 400 128
+wait 30
+click 400 286
+wait 20
+checkpoint male
+click 536 562
+wait 30
+checkpoint appearance
+click 536 562
+wait 30
+checkpoint gender_done
+# Race (400,163): Elf (400,198), Next.
+click 400 163
+wait 30
+click 400 198
+wait 20
+checkpoint elf
+click 536 562
+wait 30
+checkpoint race_done
+# Class (400,198): Rogue is row 9 at (400,408), Next.
+click 400 198
+wait 30
+click 400 408
+wait 30
+checkpoint rogue
+click 536 562
+wait 30
+checkpoint class_done
+# Alignment (400,233): Chaotic Good (400,198), Next.
+click 400 233
+wait 30
+click 400 198
+wait 20
+checkpoint chaotic_good
+click 536 562
+wait 30
+checkpoint alignment_done
+# Abilities (400,268): DEX four raises, CON two raises; 8 points stay
+# unspent and Yes (338,331) keeps them.
+click 400 268
+wait 30
+checkpoint abilities
+click 499 206
+wait 15
+click 499 206
+wait 15
+click 499 206
+wait 15
+click 499 206
+wait 15
+checkpoint dex_up
+click 499 242
+wait 15
+click 499 242
+wait 15
+checkpoint con_up
+click 536 562
+wait 30
+checkpoint points_prompt
+click 338 331
+wait 30
+checkpoint abilities_done
+# Skills (400,303): scroll the list two rows (down arrow 536,502) so Move
+# Silently (424), Open Lock (460) and Pick Pockets (496) show; then four
+# ranks each of Open Lock, Pick Pockets, Move Silently and Hide (316) for
+# the 16 points. Next stays disabled until every point is spent.
+click 400 303
+wait 30
+click 536 502
+wait 20
+click 536 502
+wait 20
+checkpoint skills_scrolled
+click 497 460
+wait 15
+click 497 460
+wait 15
+click 497 460
+wait 15
+click 497 460
+wait 15
+click 497 496
+wait 15
+click 497 496
+wait 15
+click 497 496
+wait 15
+click 497 496
+wait 15
+click 497 424
+wait 15
+click 497 424
+wait 15
+click 497 424
+wait 15
+click 497 424
+wait 15
+click 497 316
+wait 15
+click 497 316
+wait 15
+click 497 316
+wait 15
+click 497 316
+wait 20
+checkpoint skills_spent
+click 536 562
+wait 30
+# Feats: Ambidexterity is this class list's first row (499,168); Next.
+checkpoint feats
+click 499 168
+wait 20
+checkpoint feat_chosen
+click 536 562
+wait 30
+checkpoint feats_done
+# Appearance, Sound, both Next; Name (400,373) Probe; Done (458,268).
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+click 400 373
+wait 30
+type Probe
+wait 15
+click 458 268
+wait 30
+checkpoint named
+# Next finishes the character; Party Formation Done starts the game on the
+# chapter screen, whose Done loads AR1000.
+click 536 562
+wait 60
+checkpoint party_formation
+click 634 507
+wait 150
+checkpoint chapter
+click 514 549
+wait 150
+checkpoint world
+wait 300
+checkpoint world_settled
+# Hedron's opening dialog (entry 0), the same five replies as first_fight.
+checkpoint opening_dialog
+click 300 399
+wait 60
+click 340 437
+wait 60
+click 250 386
+wait 60
+click 280 437
+wait 60
+click 398 583
+wait 60
+click 250 399
+wait 120
+checkpoint opening_done
+# Centre the view on Probe (2414,897): the view the opening cut-scene leaves
+# depends on real time (with real input, play.py --vm, it ends about 12
+# pixels east of a replay's), and the next two clicks need it exact.
+# Centred, Probe is at screen 400,216 (view 2014,681).
+origin ui
+click 528 460
+click 528 460
+wait 10
+# Click-to-move on the deck: Probe walks to 2328,905 and stops.
+origin screen
+click 314 224
+wait 90
+checkpoint moved
+# Hedron's circle (he stands at 2503,900): the party walks up and his dialog
+# opens at entry 34 with 5 responses; "Nothing today, thanks. Farewell." (5)
+# goes to entry 37, whose "Very well. Farewell." (1) ends it.
+move 497 217
+wait 5
+click 497 217
+wait 90
+checkpoint dialog
+shot dialog
+origin ui
+click 260 424
+wait 60
+click 220 399
+wait 60
+checkpoint dialog_end
+# Leg 1: centre on Probe (2448,906), walk to 2104,1002 below the gangplank.
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 56 312
+wait 150
+# Leg 2: centre, walk to 1784,960 (the click target; the party stops at 1784,966) along the dock.
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 80 174
+wait 150
+# Leg 3: centre, walk towards 1528,924 (the click target; Reig stops the party at about 1667,949); Reig stops the party with his dialog.
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 144 180
+wait 150
+checkpoint reig_dialog
+# Reig: "Calm down - what's wrong with your arm?" (2), "We've come from
+# Luskan to aid Targos" (1), Continue three times (Reig, Jon, Reig), "Your
+# arm looks in pretty bad shape" (2), "I'll go see if I can find Magdar,
+# then. Farewell." (1), "I'll be careful. Farewell." (1) ends it.
+origin ui
+click 290 386
+wait 60
+click 340 399
+wait 60
+click 398 583
+wait 60
+# Reig's state 4 goes on to state 2 of 10JON, Jon's dialog: Jon (786444)
+# speaks it (CGameDialogSprite::Reload finds him with
+# GetNearestDialogMatch), with one response, Continue.
+checkpoint jon_dialog
+click 398 583
+wait 60
+click 398 583
+wait 60
+click 340 424
+wait 60
+click 300 399
+wait 60
+click 230 386
+wait 90
+checkpoint reig_done
+# Leg 4: centre on Probe (1667,949), walk to 1352,846 past Reig and Jon.
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 85 113
+wait 150
+# Leg 5: centre, walk to 1032,972 (the click target; the party stops at 1032,977) in front of the houses.
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 80 342
+wait 150
+origin ui
+click 619 566
+wait 60
+click 241 202
+wait 30
+key ESCAPE
+wait 60
+origin screen
+click 400 216
+wait 170
+checkpoint leg1
+origin ui
+click 619 566
+wait 60
+click 241 229
+wait 30
+key ESCAPE
+wait 60
+origin screen
+click 400 216
+wait 170
+checkpoint leg2
+click 384 226
+wait 30
+click 368 238
+wait 30
+click 352 250
+wait 30
+click 352 274
+wait 30
+click 352 298
+wait 30
+click 384 298
+wait 30
+click 400 310
+wait 30
+click 432 310
+wait 30
+click 464 310
+wait 30
+click 480 322
+wait 30
+click 512 322
+wait 30
+click 544 322
+wait 30
+click 560 334
+wait 30
+click 592 334
+wait 30
+click 624 334
+wait 30
+click 656 334
+wait 30
+click 688 334
+wait 30
+click 704 346
+wait 30
+click 736 346
+wait 30
+click 768 346
+wait 30
+click 784 358
+wait 30
+origin ui
+click 619 566
+wait 60
+click 289 247
+wait 30
+key ESCAPE
+wait 60
+origin screen
+wait 60
+click 432 214
+wait 30
+click 464 214
+wait 30
+click 480 226
+wait 30
+click 496 238
+wait 30
+click 512 250
+wait 30
+click 528 262
+wait 30
+click 544 274
+wait 30
+click 560 286
+wait 30
+click 560 310
+wait 30
+click 576 322
+wait 30
+click 592 334
+wait 30
+click 608 346
+wait 30
+click 624 358
+wait 30
+click 656 358
+wait 30
+click 688 358
+wait 30
+click 720 358
+wait 30
+click 752 358
+wait 30
+click 784 358
+wait 30
+origin ui
+click 619 566
+wait 60
+click 337 265
+wait 30
+key ESCAPE
+wait 60
+origin screen
+wait 60
+click 432 214
+wait 30
+click 464 214
+wait 30
+click 496 214
+wait 30
+click 528 214
+wait 30
+click 560 214
+wait 30
+click 592 214
+wait 30
+click 624 214
+wait 30
+click 656 214
+wait 30
+click 688 214
+wait 30
+click 720 214
+wait 30
+click 752 214
+wait 30
+click 784 214
+wait 30
+origin ui
+click 619 566
+wait 60
+click 385 265
+wait 30
+key ESCAPE
+wait 60
+origin screen
+wait 60
+click 416 202
+wait 30
+click 448 202
+wait 30
+click 480 202
+wait 30
+click 496 190
+wait 30
+click 528 190
+wait 30
+click 560 190
+wait 30
+click 576 178
+wait 30
+click 608 178
+wait 30
+click 640 178
+wait 30
+click 640 154
+wait 30
+click 640 130
+wait 30
+# Open the Sailor Club pile (AR1000 container 8): moving the mouse over a
+# point inside the pile's bounding square picks it (CGameContainer::IsOver),
+# and the click queues action 112; UseContainer walks to the pile and
+# ConfigureContainer opens panel 8. world.container -1 -> 6488163.
+move 635 116
+wait 5
+click 635 116
+wait 120
+checkpoint container_open
+shot container_open
+# Ground slot 1 (control 1, screen rect 195,498-231,534): MISC07 is the
+# gold branch; CItem's MISC07 roll is 3 + rand()%5 = 5 on seed 1, so
+# AddPartyGold(5) moves game.party_gold 20 -> 25 and the item is discarded.
+# The empty-slot resync compresses the container, so the club
+# shifts from slot 0 here to ground slot 0 (control 0) for the next click.
+click 213 516
+wait 30
+checkpoint gold_taken
+shot gold_taken
+# Ground slot 0 (control 0, rect 150,498-186,534): take the club (00CLUB01)
+# into the looter's first free backpack slot (slot 18 holds 00SWDS01, so 19).
+click 168 516
+wait 30
+checkpoint club_taken
+shot club_taken
+# Personal control 11 (rect 553,498-589,534; backpack slot 19): put the club
+# back into the container's first free ground slot (0).
+click 571 516
+wait 30
+checkpoint club_returned
+shot club_returned
+quit
