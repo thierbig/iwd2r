@@ -1,0 +1,28 @@
+# Character Generation's Cancel button, from the chargen main menu right
+# after Create Character.  Boot menu -> New Game -> New Party Done -> first
+# slot Create Character (m_nEngineState 3, m_nCurrentStep 0), then the main
+# menu's Cancel (710,562), which is CUIControlButtonCharGenCancel ->
+# CScreenCreateChar::OnMainCancelButtonClick (0x6175A0).  With current step
+# 0 the engine state 3 arm cancels the character, StartSinglePlayer(1) and
+# returns to Party Formation.  Coordinates for Resolution=800.
+# timeout: 180
+wait 60
+checkpoint menu
+# New Game (645,262), then Done (537,562) with New Party selected.
+click 645 262
+wait 90
+click 537 562
+wait 60
+checkpoint party_formation
+shot party_formation
+# First slot's Create Character (530,100).
+click 530 100
+wait 90
+checkpoint chargen
+shot chargen
+# Cancel (710,562) along the bottom of GUIREC panel 0.
+click 710 562
+wait 60
+checkpoint cancelled
+shot cancelled
+quit
