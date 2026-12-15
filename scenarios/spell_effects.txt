@@ -1,0 +1,536 @@
+# #218 R8b's two remaining effect rows via the ADDSPELL console route:
+# 0x4C0250 CGameEffectStoneSkins::ApplyEffect (opcode 218, SPWI408) and
+# 0x4B6620 CGameEffectRegeneration::ApplyEffect (opcode 98, SPWI620).
+#
+# Both spells are in the wizard table and the class-name console arm
+# ADDSPELL("WIZARD",10) (CtrlAltDelete_AddSpellClass 0x4EDCA0) hands every
+# wizard spell to the party at 10 memorized / 10 castable copies, which
+# also persists: unlike the sorcerer's per-level slot fields (field_14 /
+# field_18, clamped by CheckStatsChange when an effect is processed),
+# a wizard's GetSpellQuickButtons filters on each entry's own field_4 /
+# field_8, which CheckStatsChange leaves alone. A chargen Moon Elf wizard
+# spends the 16 ability points on INT 18 (CanCast's level-6 threshold is
+# 17) and CON 16 (7 hp); Wizard (400,479) opens the specialization popup
+# whose first row is picked at (400,164), then Auto Pick (398,357) and
+# the memorize grid fill chargen's own three level-1 picks.
+#
+# The cast list is LISTSPLL's WIZ column in level order, 178 entries
+# (SPWI110 is skipped by GetSpellQuickButtons), and is paged by F1/F12
+# with ten rows on F2..F11:
+#   - SPWI620 Regeneration is entry 136: thirteen F12 page-downs reach
+#     page 130 and F8 is the seventh row. Its actionType is 5 (no target),
+#     so F8 queues the cast immediately and one SPACE unpauses after it.
+#     Its effect list is op 98 flags 4 amount 5 duration 140
+#     (durationType 0 -> 2100 game units), op 142 portrait icon, op 233
+#     visual spell hit. The goblin's first hit takes the caster 7 -> 6 hp
+#     at regen_hurt; the first regen period heals 5 back to the 7 hp cap at
+#     healed.
+#   - SPWI408 Stoneskin is entry 86 (level 4): eight F12 page-downs reach
+#     page 80 and F8 is the seventh row. Its actionType is 1 (creature
+#     target): F8 arms the target cursor, the click at (447,210) targets
+#     the prologue goblin, and the unpause casts it. Its op 218 flags 0
+#     (mode 0, stone skin) lands as one timed effect on the goblin
+#     (world.enemy_creatures[id=1179666].timed_effects 0 -> 1 at
+#     stoneskin); the spell's ability also has the op 233 visual hit,
+#     which finishes immediately.
+#
+# The chargen, walk and console parts follow docs/evidence/4C2CB0.md and
+# 4C3280.md (#298); the wizard's walk ends at 440,882 (the sorcerer's at
+# 488,894), so the goblin stays at screen (447,210). The R8 followup said
+# the 179-entry list stopped the first probe on the imported fixture: the
+# measured walls were the imported caster's CHA 10 (CanCast grey-out), the
+# class-name arm vs the resref arm, and the sorcerer's per-level fields
+# being clamped by CheckStatsChange; the wizard table and a chargen INT 18
+# wizard clear all three. The opcode-98 item route stays closed: both
+# CGameSprite::DropItem overloads (0x754D70, 0x7618E0) and
+# CInfGame::SwapItemPersonalInventory's pick-up test (0x5BAD70) require
+# the ITM itemFlags bit 0x4, and 00TROLL1/00CIWWLF/00CWABI2 lack it, so a
+# CREATEITEM("00TROLL1") ring still cannot be dropped, picked up or
+# moved into a ring slot.
+#
+# Coordinates for Resolution=800, seed 1.
+#
+# timeout: 900
+# cheats: 1
+wait 150
+checkpoint menu
+click 645 262
+wait 90
+click 537 562
+wait 60
+click 530 100
+wait 90
+checkpoint chargen
+click 400 128
+wait 30
+click 400 286
+wait 20
+click 536 562
+wait 30
+click 536 562
+wait 30
+checkpoint gender_done
+click 400 163
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+checkpoint race_done
+click 400 198
+wait 30
+click 400 479
+wait 30
+checkpoint spec_open
+click 400 164
+wait 30
+click 536 562
+wait 30
+checkpoint class_done
+click 400 233
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+checkpoint alignment_done
+click 400 268
+wait 30
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+click 499 278
+wait 15
+checkpoint int_up
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 499 242
+wait 15
+click 536 562
+wait 30
+click 338 331
+wait 30
+checkpoint abilities_done
+click 400 303
+wait 30
+click 499 276
+wait 15
+click 499 276
+wait 15
+click 499 276
+wait 15
+click 499 276
+wait 15
+click 499 204
+wait 15
+click 499 204
+wait 15
+click 499 204
+wait 15
+click 499 204
+wait 15
+click 499 168
+wait 15
+click 499 168
+wait 15
+click 499 168
+wait 15
+click 499 168
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 492
+wait 15
+click 499 492
+wait 15
+click 499 492
+wait 15
+click 499 492
+wait 15
+click 499 240
+wait 15
+click 499 240
+wait 15
+click 499 240
+wait 15
+click 499 240
+wait 15
+click 536 562
+wait 30
+checkpoint skills_done
+click 499 168
+wait 15
+click 499 384
+wait 15
+click 536 562
+wait 30
+checkpoint feats_done
+click 398 357
+wait 30
+checkpoint arcane_done
+click 536 562
+wait 30
+click 293 179
+wait 15
+click 336 179
+wait 15
+click 379 179
+wait 15
+click 422 179
+wait 15
+click 465 179
+wait 15
+click 508 179
+wait 15
+click 293 223
+wait 15
+click 336 223
+wait 15
+click 536 562
+wait 30
+checkpoint memorized
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+click 400 373
+wait 30
+type Cade
+wait 15
+click 458 268
+wait 30
+checkpoint named
+# Next (536,562) finishes the character and shows Party Formation; Done
+# (634,507) starts the game on the chapter screen; its Done (514,549)
+# loads the start area.
+click 536 562
+wait 60
+checkpoint party_formation
+click 634 507
+wait 150
+checkpoint chapter
+click 514 549
+wait 150
+checkpoint world
+wait 300
+checkpoint world_settled
+# The opening dialog (Hedron, entry 0): the same five responses as
+# first_fight, ending it.
+checkpoint opening_dialog
+click 300 399
+wait 60
+click 340 437
+wait 60
+click 250 386
+wait 60
+click 280 437
+wait 60
+click 398 583
+wait 60
+click 250 399
+wait 120
+checkpoint opening_done
+# Centre the view on the sorcerer, as first_fight does: the legs need the
+# view exact.
+origin ui
+click 528 460
+click 528 460
+wait 10
+# Click-to-move on the deck: the sorcerer walks to 2328,905 and stops.
+origin screen
+click 314 224
+wait 90
+checkpoint moved
+# Hedron's circle: entry 34 with 5 responses; "Nothing today, thanks.
+# Farewell." (5) then "Very well. Farewell." (1) end it.
+origin screen
+move 497 217
+wait 5
+click 497 217
+wait 90
+checkpoint dialog
+origin ui
+click 260 424
+wait 60
+click 220 399
+wait 60
+checkpoint dialog_end
+# Leg 1: centre, walk to below the gangplank (2104,1002).
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 56 312
+wait 150
+# Leg 2: centre, walk along the dock (1784,960).
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 80 174
+wait 150
+# Leg 3: centre, walk west; Reig stops the party with his dialog.
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 144 180
+wait 150
+checkpoint reig_dialog
+# Reig's dialog, first_fight's responses (the solo party renders the journal
+# note line, so the farewell is (300,450)).
+origin ui
+click 290 386
+wait 60
+click 340 399
+wait 60
+click 398 583
+wait 60
+click 398 583
+wait 60
+click 398 583
+wait 60
+click 340 424
+wait 60
+click 300 399
+wait 60
+click 230 386
+wait 60
+click 398 583
+wait 60
+click 250 386
+wait 60
+click 250 386
+wait 60
+click 300 450
+wait 60
+checkpoint reig_farewell
+click 230 386
+wait 90
+checkpoint reig_done
+# Leg 4: centre, walk past Reig and Jon (1352,846).
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 85 113
+wait 150
+# Leg 5: centre, walk to in front of the houses (1032,972).
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 80 342
+wait 150
+# Leg 6: centre and walk west on the path south of the houses; the goblin
+# comes into view and the game auto-pauses (Enemy Sighted).
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 128 269
+wait 150
+checkpoint leg6
+# Leg 7: the game is paused already. Centre and walk to the path the goblin
+# stands on (505,889).
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 160 82
+wait 150
+checkpoint goblin_sighted
+# Space ends the pause: the sorcerer walks on and stops at 519,902; the
+# goblin's combat script brings it to 504,882 and its first attack
+# auto-pauses the game (Attacked, 0x2) -- seed 1, as in first_fight.
+key SPACE
+wait 80
+checkpoint engaged
+wait 120
+checkpoint attacked
+origin ui
+click 528 460
+click 528 460
+wait 10
+key CTRL+TAB
+wait 30
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+type CTRLALTDELETE:ADDSPELL("WIZARD",10)
+wait 20
+key RETURN
+wait 60
+checkpoint spells_added
+key CTRL+TAB
+wait 30
+checkpoint console_closed
+origin screen
+checkpoint cast_before
+# Regeneration first: SPWI620 is entry 136 on page 130 (entries 130..139),
+# the seventh row, armed/cast with F8. targetType 5 (no target): F8 adds the
+# SPELL action while the game is still paused.
+key F5
+wait 30
+key F1
+wait 30
+checkpoint list_open
+shot list_open
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+checkpoint page130
+key F8
+wait 30
+checkpoint regen_armed
+shot regen_armed
+# Unpause once: the cast completes, the goblin's first hit lands (7 -> 6 hp)
+# and the regen period (105 game units after the cast) has not ticked yet.
+key SPACE
+wait 300
+checkpoint regen_cast
+wait 300
+checkpoint regen_hurt
+shot regen_hurt
+# Pause, then Stoneskin from the same wizard table (still 178 entries: a
+# wizard's known entries are not clamped by CheckStatsChange). SPWI408 is
+# entry 86 (page 80, seventh row), targetType 1: arm with F8, click the
+# goblin at (447,210), then unpause to cast it.
+key SPACE
+wait 30
+checkpoint paused
+key F5
+wait 30
+key F1
+wait 30
+checkpoint list_open2
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+key F12
+wait 20
+checkpoint page80
+key F8
+wait 30
+checkpoint stoneskin_armed
+shot stoneskin_armed
+click 447 210
+wait 10
+checkpoint targeted
+key SPACE
+wait 120
+checkpoint stoneskin
+shot stoneskin
+# The regen tick lands during this wait: the caster is 7/7 again while the
+# goblin keeps its timed Stone Skin effect (timed_effects 1, hp 4).
+wait 120
+checkpoint healed
+shot healed
+quit
