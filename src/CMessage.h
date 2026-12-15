@@ -1202,6 +1202,12 @@ public:
     /* 000C */ CPoint m_face;
 };
 
+// The exe allocates CMessageSetDrawPoly at new(0xE) (0x4cd914 push 0xe):
+// the 0x0C CMessage base plus the SHORT m_time at +0x0C, ending on the
+// pack(2) family's 2-boundary. Unpacked here the align-4 vptr rounded the
+// object to 0x10, which the 0x4CD650 AddEffect case saw in the operator
+// new argument and the block-zeroing shape.
+#pragma pack(push, 2)
 class CMessageSetDrawPoly : public CMessage {
 public:
     CMessageSetDrawPoly(SHORT time, LONG caller, LONG target);
@@ -1214,6 +1220,12 @@ public:
 
     /* 000C */ SHORT m_time;
 };
+
+static_assert(sizeof(void*) != 4 || sizeof(CMessageSetDrawPoly) == 0xE,
+    "CMessageSetDrawPoly must span 0xE on 32-bit builds (the exe's new(0xE) at 0x4cd914)");
+static_assert(sizeof(void*) != 4 || offsetof(CMessageSetDrawPoly, m_time) == 0xC,
+    "m_time sits at CMessageSetDrawPoly+0x0C in the exe (the ctor's word store at 0x47d7cb)");
+#pragma pack(pop)
 
 class CMessageSetForceActionPick : public CMessage {
 public:
