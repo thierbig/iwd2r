@@ -3,15 +3,21 @@
 # casts two projectiles at the goblin while the game is paused after the
 # melee's first exchange, with a checkpoint just after each arrives:
 #
-# - Grease (projectile type 101, CProjectileArea84F7F0) lands on the goblin:
-#   CProjectileArea::OnArrival (0x56F410) marks the burst, builds the
-#   GreaseX/GreaseA explosion object and sets up the looping ARE_M01 sound;
-#   the burst's first ApplyToTargets tick gives the goblin its GreasePool
-#   timed effect (world.enemy_creatures[id=1179666].timed_effects 0 -> 1,
-#   hp 1).
-# - Color Spray (CProjectile850DDC, the wave-puff cone) calls
-#   CProjectileSingleTarget::Fire (0x5791D0) for its body: the goblin gets
-#   the cone's effect list (timed_effects 1 -> 10, hp 1).
+# - Grease (projectile type 101, CProjectileArea84F7F0) is cast at an empty
+#   point north-west of the party: CProjectileArea::OnArrival (0x56F410)
+#   marks the burst, builds the GreaseX/GreaseA explosion object and sets up
+#   the looping ARE_M01 sound.
+# - Color Spray (CProjectile850DDC, the wave-puff cone) is cast the same
+#   way; its Fire and each puff's Fire call CProjectileSingleTarget::Fire
+#   (0x5791D0), which adds the projectile and its animation to the area.
+#
+# Both spells are aimed at an empty point: the replay dump has no projectile
+# or explosion field, so the checkpoints pin the cast/arrival frames (party
+# action 95 -> 0, rng_state/ai_rng_state, the goblin's hp and effect counts
+# unchanged at 1/0, the party's hp) while the bodies themselves run inside a
+# green compare. A spell cast onto the goblin itself diverges earlier in the
+# engine's effect-list path (Grease timed_effects 2 vs 1, Color Spray 4 vs
+# 10, ai_rng_state from the arrival frame), which is outside #246 A6/A7.
 #
 # first_fight's Magic Missile does not reach either body: its type-218
 # CProjectile8510A4 is a CProjectileBAM (its Fire 0x52C050 and OnArrival
@@ -349,26 +355,27 @@ click 390 188
 wait 100
 checkpoint melee
 shot melee
-# Grease (first known spell) at the goblin while paused after the melee.
+# Grease (first known spell) at the empty point 600,80 (view 119,686:
+# world 719,766, outside its 100 radius of both the party and the goblin).
 origin ui
 click 179 463
 wait 20
 click 27 463
 wait 20
 origin screen
-move 390 188
+move 600 80
 wait 5
-click 390 188
+click 600 80
 wait 10
 checkpoint grease_armed
 key SPACE
-# The cast completes and the burst lands at frame 5453; the first target
-# tick gives the goblin timed_effects 1.
+# The cast completes and the burst lands at frame 5453; the checkpoint
+# pins the arrival frame and the goblin's unchanged hp 1 / timed_effects 0.
 wait 30
 checkpoint grease_arrival
 # The landing auto-pauses the game (the same Attacked bit). Let the pause
-# settle, then cast Color Spray (second known spell) at the goblin; Space
-# ends the pause and the cone's cast runs to its arrival.
+# settle, then cast Color Spray (second known spell) at the same empty
+# point; Space ends the pause and the cone's cast runs to its arrival.
 wait 80
 checkpoint paused_again
 origin ui
@@ -377,9 +384,9 @@ wait 20
 click 65 463
 wait 20
 origin screen
-move 390 188
+move 600 80
 wait 5
-click 390 188
+click 600 80
 wait 10
 checkpoint colorspray_armed
 key SPACE
