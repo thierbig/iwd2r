@@ -13,7 +13,7 @@ constant/≤~12-byte body), **NEEDS-FIXTURE(x)** (one missing harness capability
 **SKIP-COVERED** (named test/replay already pins it), **BART** (reads
 CInfGame/CGameSprite/CRuleTables state as its main input — Bart's Windows-oracle lane).
 
-Status: in progress (rows 1-110 of 157).
+Status: COMPLETE (all 157 rows surveyed).
 
 | address | name | verdict | closest case / missing fixture | reason |
 |---|---|---|---|---|
@@ -127,3 +127,50 @@ Status: in progress (rows 1-110 of 157).
 | 0x6c8390 | CGameAnimationTypeCharacter::EquipWeapon | SKIP-COVERED | tests/test_sprite_actions.cpp animation case | loads animation resources by name; the test pins the two-handed transition |
 | 0x6e8180 | CGameAnimationTypeMonsterIcewindNew::CGameAnimationTypeMonsterIcewindNew | SKIP-COVERED | 10GUTHE construction data test | ctor needs the resource manager + master palette; the construction test reaches it |
 | 0x6ebba0 | CGameAnimationTypeMonsterIcewindNew::EquipWeapon | SKIP-COVERED | cites row 0x6e8180 (10GUTHE test) | reached by the same construction data test |
+| 0x769bf0 | CSpawn::Read | SKIP-COVERED | the [spawn][data] test | per its exemption: covered with CMemINISection input and CAIObjectType from the engine |
+| 0x77c350 | CLUAConsole::CLUAConsole | SKIP-COVERED | 85h ctor port + tests e88196b02 | no exe function exists at 0x77C350 — the address is the first store of an inline construction inside OnEditReturn; the 85h port pinned it as a real ctor with tests |
+| 0x7828d0 | CDimm::CDSwitch | SKIP-OS | — | deliberate platform stub: the exe's insert-CD/retry loop (0x7828D0-0x7838F6) targets a platform with no CD drive — OS behaviour |
+| 0x7909c0 | CChitin::ShutDown | SKIP-COVERED | tests/test_chitin_shutdown.cpp | per its exemption: ShutDown's waits/teardown covered there |
+| 0x790fe0 | CChitin::InitApplication | SKIP-OS | — | runs at process start: Win32 instance/window-class bootstrap, not reachable from a headless fixture |
+| 0x791610 | CChitin::OnDisplayChange | SKIP-OS | — | WM_DISPLAYCHANGE: needs a real window, a display-mode change and a live sound mixer |
+| 0x796050 | CVidMode::DrawEllipse | SKIP-OS | representative for the render-dispatch-guard rows | render API dispatch guard — video stack (needstate SKIP-VIDEO) |
+| 0x797a30 | CVidMode::DrawLine | SKIP-OS | cites row 0x796050 | render API dispatch guard |
+| 0x797e70 | CVidMode::DarkenRect | SKIP-OS | cites row 0x796050 | CVidMode vtable slot 0xAC; darkens through the video stack |
+| 0x7980e0 | CVidMode::DrawRect | SKIP-OS | cites row 0x796050 | render API dispatch guard |
+| 0x798780 | CVidMode::DrawRecticle | SKIP-OS | cites row 0x796050 | render API dispatch guard |
+| 0x799540 | CVidMode::OutlinePoly | SKIP-OS | cites row 0x796050 | locks DirectDraw surface 0; DrawLine16/24/32 pixel writes |
+| 0x79a700 | CVidMode::SetPointer | SKIP-OS | cites row 0x796050 | sets the pointer cell under the pointer lock — video stack |
+| 0x79b100 | CVidInf::ActivateVideoMode | SKIP-OS | — | sets the display mode and creates the surfaces — DirectDraw bring-up |
+| 0x79b4a0 | CVidInf::CreateSurfaces | SKIP-OS | cites row 0x79b100 | creates the DirectDraw surfaces of the mode |
+| 0x79c230 | CVidInf::FullScreenFlip | SKIP-OS | cites row 0x79b100 | flips the DirectDraw primary |
+| 0x79cc90 | CVidInf::FXBltToBack | SKIP-OS | cites row 0x79b100 | blits through DirectDraw |
+| 0x79d970 | CVidInf::FXTextOut | SKIP-OS | cites row 0x796050 | render API dispatch guard |
+| 0x79de50 | CVidInf::BKRender | SKIP-OS | cites row 0x796050 | render API dispatch guard |
+| 0x79e340 | CVidInf::BKTextOut | SKIP-OS | cites row 0x796050 | render API dispatch guard |
+| 0x79e550 | CVidInf::LoadFogOWarSurfaces | SKIP-OS | cites row 0x79b100 | draws the fog-of-war BAM into DirectDraw surfaces 6 and 7 |
+| 0x79e9f0 | CVidInf::SaveScreen | SKIP-COVERED | the PrintSurfaceToBmp test | per its exemption: behaviour is the file contents, covered there |
+| 0x79f520 | CVidInf::RenderFlash | SKIP-OS | cites row 0x796050 | render API dispatch guard |
+| 0x7a2590 | CNetworkWindow::FrameSend | SKIP-MP | ADR 0002 | sliding-window frame send over the DirectPlay transport — unmeasured in every SP scenario (WSO import) |
+| 0x7a3b50 | CNetworkWindow::ReceiveCall | SKIP-MP | cites row 0x7a2590 | receive side of the same transport |
+| 0x7a3df0 | CNetworkWindow::TimeoutCall | SKIP-MP | cites row 0x7a2590 | timeout side of the same transport |
+| 0x7a3fd0 | CNetwork::CNetwork | EMU | planted-this ctor over CString/list members (c42aba0 CString fixtures + list_init; no network ctor case yet) | constructor zeroes/builds its own members + engine-global network state (G1 planted globals); DirectPlay contact happens later in InitializeConnectionToServiceProvider, not here |
+| 0x7a4440 | CNetwork::~CNetwork | NEEDS-FIXTURE(unclear: whether the null-SP teardown derefs DirectPlay/winsock handles — verify handle-free before casing) | — | chitin teardown over engine-global network state; only decompile-checked so far |
+| 0x7a4660 | CNetwork::AddModemAddressToList | SKIP-MP | ADR 0002 | modem service-provider address plumbing for the removed transport |
+| 0x7a5340 | CNetwork::EnumerateServiceProviders | SKIP-MP | ADR 0002 | DirectPlay service-provider enumeration, inert under the null-SP path |
+| 0x7a5600 | CNetwork::InitializeConnectionToServiceProvider | SKIP-MP | ADR 0002 | DirectPlay connection init, inert under the null-SP path |
+| 0x7a5a60 | CNetwork::OnCloseSession | SKIP-MP | ADR 0002 | session close on the removed transport |
+| 0x7a5d00 | CNetwork::CheckSessionStatus | SKIP-MP | ADR 0002 | DirectPlay session status poll, inert under the null-SP path |
+| 0x7a6270 | CNetwork::HostNewSession | SKIP-MP | ADR 0002 | DirectPlay session host, inert under the null-SP path |
+| 0x7a66e0 | CNetwork::SetInSessionOptions | SKIP-MP | ADR 0002 | session options on the removed transport |
+| 0x7a6960 | CNetwork::CreatePlayer | SKIP-MP | ADR 0002 | DirectPlay player creation, inert under the null-SP path |
+| 0x7a6f80 | CNetwork::EnumeratePlayers | SKIP-MP | ADR 0002 | DirectPlay player enumeration, inert under the null-SP path |
+| 0x7a77d0 | CNetwork::SlidingWindowTimeouts | SKIP-MP | cites row 0x7a2590 | sliding-window timer walk over the MP transport |
+| 0x7a7890 | CNetwork::FetchFrame | SKIP-MP | cites row 0x7a2590 | frame fetch from the MP transport |
+| 0x7a7980 | CNetwork::HandleSystemMessage | SKIP-MP | cites row 0x7a2590 | session/player system messages of the MP transport |
+| 0x7a7bf0 | CNetwork::AddMessageToWindow | SKIP-MP | cites row 0x7a2590 | network-window append fed by MP traffic |
+| 0x7a8e20 | CSound::~CSound | SKIP-OS | — | destructor needs a live CSoundMixer and a DirectSound buffer |
+| 0x7b7280 | CVidBlitter::SoftBlt | SKIP-OS | — | the software blit locks two DirectDraw surfaces and reads their descriptions |
+| 0x7b74f0 | CVidBlitter::SoftSrcKeyBlt | SKIP-OS | cites row 0x7b7280 | keyed variant of the same DirectDraw-surface blit |
+| 0x7b7da0 | GLSetupProbeDriver | SKIP-OS | — | OpenGL driver probe (video bring-up; unmeasured in SP scenarios) |
+| 0x7bd9d0 | CVidMode::RenderBlackFade3d | SKIP-OS | — | sits behind g_pChitin->cVideo.m_bIs3dAccelerated and issues a raw OpenGL 1.x command stream |
+| 0x7c8990 | CChitin::Init3d | SKIP-OS | — | 3d/GL renderer bring-up in the chitin bootstrap |
