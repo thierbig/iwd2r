@@ -415,3 +415,28 @@ the same way); (2) rows below are worked top-down in list order; "—" marks row
 | 0x40A130 | 25 | FUN_0040a130 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
 | 0x40FA50 | 25 | FUN_0040fa50 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
 | 0x40FA90 | 25 | FUN_0040fa90 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x4482F0 | 25 | FUN_004482f0 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x448310 | 25 | FUN_00448310 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x448350 | 25 | FUN_00448350 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x448370 | 25 | FUN_00448370 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x448390 | 25 | FUN_00448390 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x4483B0 | 25 | FUN_004483b0 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x4483D0 | 25 | FUN_004483d0 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x4483F0 | 25 | FUN_004483f0 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x448410 | 25 | FUN_00448410 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x44AE50 | 25 | FUN_0044ae50 | COVERED | _Tree next-node walk against nil sentinel 0x8D13F4/0x8D13F0 (84n cluster (b); survey-163:654). |
+| 0x44B100 | 25 | FUN_0044b100 | COVERED | _Tree next-node walk against nil sentinel 0x8D13F4/0x8D13F0 (84n cluster (b); survey-163:654). |
+| 0x47A5A0 | 25 | FUN_0047a5a0 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x4C5750 | 25 | FUN_004c5750 | COVERED | _Tree nil-sentinel walk 0x8D48B4 — set<void*> internals (survey-163:104, CGameEffectBase::field_58). |
+| 0x4EC370 | 25 | FUN_004ec370 | COVERED | PORTED: CtrlAltDelete_SetCurrentXP (exact 25-B range 0x4EC370-0x4EC388) at src/CtrlAltDelete.cpp:153-154; callee SetCurrentXP 0x6906F0 ported at src/CScreenWorld.cpp:3753. |
+| 0x4ECAB0 | 25 | FUN_004ecab0 | COVERED | PORTED: CtrlAltDelete_AddGold (exact 25-B range 0x4ECAB0-0x4ECAC8) at src/CtrlAltDelete.cpp:464-465; callee AddGold 0x6907E0 ported at src/CScreenWorld.cpp:3784. |
+| 0x5F97F0 | 25 | FUN_005f97f0 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x5F9A80 | 25 | FUN_005f9a80 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x727BD0 | 25 | FUN_00727bd0 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x727BF0 | 25 | FUN_00727bf0 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x727C70 | 25 | FUN_00727c70 | COVERED | 25-B CPtrList member-ctor COMDAT: vtable store + CPtrList_Construct 0x7FB239; compat CPtrList per-class instantiation, no separate body (survey-163:656). |
+| 0x44BA70 | 24 | FUN_0044ba70 | COVERED | guarded two-load compare/copy glue — 0x24-struct-copy family (84n cluster (b)). |
+| 0x4EC350 | 24 | CtrlAltDelete_EnableCheatKeys | COVERED | PORTED: CtrlAltDelete_EnableCheatKeys (exact 24-B range 0x4EC350-0x4EC367) at src/CtrlAltDelete.cpp:144-145. |
+| 0x582910 | 24 | FUN_00582910 | COVERED | NULL-guard then call 0x582930 then push 1 — std::deque<INT> guard glue (survey-163:653). |
+| 0x4486D0 | 23 | FUN_004486d0 | COVERED | 8-dword reverse fill at this+0x1C — member-array init glue (84n cluster (b)). |
+| 0x452B00 | 23 | FUN_00452b00 | COVERED | splits DWORD into two sign-extended WORDs for a struct store — struct-split glue (84n cluster (b)). |
