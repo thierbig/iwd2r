@@ -186,3 +186,33 @@ the guards/wire bytes the test is named too.
 | 0x575cf0 | FUN_00575cf0 | SKIP-COVERED | tests/test_effects_iwd.cpp | same shape as 0x575cd0; no old line |
 | 0x575dd0 | FUN_00575dd0 | SKIP-COVERED | tests/test_effects_iwd.cpp | same shape as 0x575cd0; no old line |
 | 0x575df0 | FUN_00575df0 | SKIP-COVERED | tests/test_effects_iwd.cpp | same shape as 0x575cd0; no old line |
+| 0x579b30 | CProjectile850D54::DeliverEffects | SKIP-COVERED | tests/test_projectile.cpp | projectile in a loaded area; no old line |
+| 0x579b40 | FUN_00579b40 | SKIP-COVERED | tests/test_projectile.cpp | same family as 0x579b30; no old line |
+| 0x579dc0 | FUN_00579dc0 | SKIP-COVERED | tests/test_projectile.cpp | same family as 0x579b30; no old line |
+| 0x579e50 | FUN_00579e50 | SKIP-COVERED | tests/test_projectile.cpp | same family as 0x579b30; no old line |
+| 0x57a530 | CProjectile850DDC::OnArrival | SKIP-COVERED | tests/test_projectile.cpp | same family as 0x579b30; no old line |
+| 0x57a970 | CProjectile850DDC::sub_88 | SKIP-COVERED | tests/test_projectile.cpp | same family as 0x579b30; no old line |
+| 0x57cac0 | FUN_0057cac0 (850F9C ctor) | NEEDS-FIXTURE | — | needs CVidCell + CSound fixtures; no old line |
+| 0x57e860 | CProjectileSunrayX_Construct | SKIP-COVERED | tests/test_visual_projectiles.cpp + tests/test_effects_iwd.cpp | game data + area; no old line |
+| 0x57ed30 | FUN_0057ed30 | SKIP-OS | — | sunray render (pin test_visual_projectiles); no old line |
+| 0x5820b0 | CProjectileWallOfMoonlight::OnArrival | NEEDS-FIXTURE | tests/test_wall_projectile.cpp pins parts | full oracle needs an install-built wall projectile + live CSound mixer/area (G4-RES now covers the res side, CSound remains); no old line |
+| 0x5844e0 | EncodeCommandWord | SKIP-COVERED | tests/test_cluaconsole.cpp encoder cases | pure string transform, returned bytes pinned; no old line |
+| 0x586220 | GetSpellResrefEffects | SKIP-COVERED | [spell][data] Catch2 test | needs a loaded SPL anyway; unchanged (203-emu-4: SKIP) |
+| 0x5868e0 | FUN_005868e0 (ctor) | SKIP-COVERED | tests/test_visual_projectiles.cpp Fireball | no old line |
+| 0x586d60 | Icewind586B70::sub_586D60 | SKIP-COVERED | tests/test_effects_save.cpp | needs sprites; no old line |
+| 0x586f20 | Icewind586B70::sub_586F20 | SKIP-COVERED | tests/test_effects_save.cpp | needs sprites; no old line |
+| 0x59add0 | CGameRemoteObjectArray::~CGameRemoteObjectArray | SKIP-COVERED | tests/test_message_object.cpp buckets + suite shutdown | no old line |
+| 0x59b7a0 | CGameRemoteObjectArray::UnmarshalControlChanges | SKIP-COVERED | tests/test_message_object.cpp [msg][network] | poison-byte block + ChangeControl resolution; no old line |
+| 0x5c9300 | CGameObjectArray::AnySpriteIsDiseased | SKIP-COVERED | tests/test_rest_store.cpp [rest][data] | no old line |
+| 0x5d1890 | CInfinity::SetDawn | SKIP-COVERED | tests/test_vid.cpp dawn_and_dusk | no old line |
+| 0x5d1a40 | CInfinity::SetDusk | SKIP-COVERED | tests/test_vid.cpp dawn_and_dusk | no old line |
+| 0x6a5a10 | CGameAnimationTypeAmbientStatic::CGameAnimationTypeAmbientStatic | SKIP-COVERED | tests/test_creature_render.cpp (cow) | cell pointers per facing + drawn; no old line |
+| 0x6ac310 | CGameAnimationTypeMonster::Render | SKIP-OS | — | shim-surface pixels + AR1000 world shot pin (test_creature_render); no old line |
+| 0x6b03e0 | CGameAnimationTypeMonsterOld_Render | SKIP-OS | — | shim-surface pin (test_creature_render); no old line |
+| 0x6b0a00 | CGameAnimationTypeMonsterLarge::CGameAnimationTypeMonsterLarge | SKIP-COVERED | the 12OGR construction data test | resource manager + master palette; no old line |
+| 0x6b23b0 | CGameAnimationTypeMonsterLarge16::CGameAnimationTypeMonsterLarge16 | SKIP-COVERED | tests/test_creature_render.cpp (wyvern) | no old line |
+| 0x6b5d80 | FUN_006b5d80 | SKIP-COVERED | tests/test_creature_render.cpp | files/sequence each direction picks; no old line |
+| 0x6b71f0 | CGameAnimationTypeMonsterMulti::Render | SKIP-OS | — | shim-surface pin (test_creature_render); no old line |
+| 0x6c00d0 | CGameAnimationTypeMonsterLayeredSpell::~CGameAnimationTypeMonsterLayeredSpell | SKIP-COVERED | tests/test_creature_render.cpp construct/destroy cycle | empty-body compiler dtor; no old line |
+| 0x6c3910 | CGameAnimationTypeMonsterAnkheg::Render | SKIP-OS | — | shim-surface pin (test_creature_render); no old line |
+| 0x6c5fb0 | CGameAnimationTypeCharacter::CalculateFxRect | SKIP-COVERED | tests/test_sprite_actions.cpp (stance/READY inputs) | no direct input/output pair; inputs covered; no old line |
