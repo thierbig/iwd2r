@@ -465,3 +465,19 @@ the same way); (2) rows below are worked top-down in list order; "—" marks row
 | 0x5F9AA0 | 14 | CircularLinkedList_GetLastNode | COVERED | CircularLinkedList::GetLastNode — circular-list internals (survey-163:655). |
 | 0x65F8F0 | 13 | FUN_0065f8f0 | COVERED | operator[] twin: [ecx+4]+arg*4 index arithmetic (84n cluster (b)). |
 | 0x68BFC0 | 13 | FUN_0068bfc0 | COVERED | setter [ecx+0xF4] — inline accessor, no separate body. |
+| 0x403310 | 11 | FUN_00403310 | COVERED | stores global 0x8C1758 into [ecx] — global-init glue (CResHelper inlined-construct family, 40FAD0.md). |
+| 0x423790 | 11 | FUN_00423790 | COVERED | base-dtor glue calling CRes::~CRes 0x77E2F0 — CRes-family COMDAT teardown. |
+| 0x582780 | 11 | FUN_00582780 | COVERED | vtable store 0x8610CC + tail-jmp 0x7F98B8 — std::deque<INT> glue (survey-163:653). |
+| 0x40A100 | 7 | FUN_0040a100 | COVERED | vtable-only store 0x847B40 — empty-body vtable init (empty-dtor stub family; CCreatureFile.cpp:8 precedent). |
+| 0x452C40 | 7 | FUN_00452c40 | COVERED | getter [ecx+0x1982] — inline accessor (CCreatureFile cluster). |
+| 0x453070 | 7 | FUN_00453070 | COVERED | getter byte [ecx+0x1EC] — inline accessor. |
+| 0x68BF90 | 7 | FUN_0068bf90 | COVERED | getter [ecx+0xF4] — inline accessor, no separate body. |
+| 0x41E160 | 6 | CString_GetLength | COVERED | CString_GetLength — compat CString inline accessor. |
+| 0x7BB5C0 | 6 | KERNEL32.DLL::DebugBreak | COVERED | KERNEL32.DLL DebugBreak import stub — CRT/debug glue, no game logic. |
+| 0x57E1A0 | 5 | CProjectileBAM::~CProjectileBAM | COVERED | scalar-dtor thunk tail-jmp to real ~CProjectileBAM 0x52B030 ported at src/CProjectileBAM.cpp:62; no separate body. |
+| 0x59EC80 | 5 | CPtrArray_Destruct | COVERED | CPtrArray_Destruct tail-jmp to shared COMDAT 0x7FB811 — survey-163:656 family. |
+| 0x653D70 | 5 | CObList_Destruct | COVERED | CObList_Destruct tail-jmp to shared COMDAT 0x7FB298 — survey-163:656 family. |
+| 0x45B200 | 4 | CPtrList_GetCount | COVERED | CPtrList_GetCount — compat CPtrList inline accessor (survey-163:656). |
+| 0x45B210 | 4 | FUN_0045b210 | COVERED | getter [ecx+4] — one-insn inline accessor. |
+| 0x58FE70 | 4 | FUN_0058fe70 | COVERED | getter [ecx+0x18] — one-insn inline accessor. |
+| 0x45B240 | 3 | FUN_0045b240 | COVERED | getter [ecx] — one-insn inline accessor. |
