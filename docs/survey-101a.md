@@ -13,7 +13,7 @@ constant/≤~12-byte body), **NEEDS-FIXTURE(x)** (one missing harness capability
 **SKIP-COVERED** (named test/replay already pins it), **BART** (reads
 CInfGame/CGameSprite/CRuleTables state as its main input — Bart's Windows-oracle lane).
 
-Status: in progress (rows 1-30 of 157).
+Status: in progress (rows 1-70 of 157).
 
 | address | name | verdict | closest case / missing fixture | reason |
 |---|---|---|---|---|
@@ -47,3 +47,43 @@ Status: in progress (rows 1-30 of 157).
 | 0x453840 | CGameAIBase::EvaluateStatusTrigger (Task 84k arm) | BART | cites row 10 | same; 84k GlobalBitGlobal reads the CInfGame global-variable map |
 | 0x453840 | CGameAIBase::EvaluateStatusTrigger (Task 84l arms) | BART | cites row 10 | same (84l EvaluateStatusTrigger 0x4067/0x40E6 arms) |
 | 0x453840 | CGameAIBase_EvaluateStatusTrigger | BART | cites row 10 (representative) | the function as a whole: exemption "needs the game, its areas and the party"; only the Global/GT/LT arms are test_ai-pinned, everything else reads CInfGame state |
+| 0x4641f0 | CMessageRemoveItem::GetMsgSubType | SKIP-COVERED | tests/test_sprite_actions.cpp (queued action 223) + c464170 if ever cased | one-line subtype getter; the sprite-actions test pins the message through the queue, an emu case would re-pin a constant |
+| 0x466470 | CMessageDoorOpen::GetMsgSubType | SKIP-COVERED | tests/test_ai.cpp (knock/door-open test) | same shape: subtype getter exercised via the door-open message test |
+| 0x471630 | CGameArea_Marshal | NEEDS-FIXTURE(G3: planted CGameArea with populated object/sprite/item lists) | G3 | exemption: needs a loaded area and its objects (save-game record walk, run by SaveGame in world_entry); no live-area fixture is landed yet |
+| 0x4d0980 | CGameSpy::sub_4D0980 | SKIP-MP | ADR 0002 | GameSpy master-server talk; winsock is inert and the master server is gone — unreachable in any run; tests/test_gamespy.cpp drives the fake-socket paths |
+| 0x4d0b20 | CGameSpy::sub_4D0B20 | SKIP-MP | cites row 0x4d0980 | same |
+| 0x4d0b80 | CGameSpy::sub_4D0B80 | SKIP-MP | cites row 0x4d0980 | same |
+| 0x4d0c70 | CGameSpy::sub_4D0C70 | SKIP-MP | cites row 0x4d0980 | same |
+| 0x4d0da0 | CGameSpy::sub_4D0DA0 | SKIP-MP | cites row 0x4d0980 | same |
+| 0x4d0f40 | CGameSpy::sub_4D0F40 | SKIP-MP | cites row 0x4d0980 | same |
+| 0x4d1220 | CGameSpy::sub_4D1220 | SKIP-MP | cites row 0x4d0980 | same |
+| 0x4d15d0 | CGameSpy::sub_4D15D0 | SKIP-MP | cites row 0x4d0980 | same |
+| 0x4d1ec0 | CGameSpy::sub_4D1EC0 | SKIP-MP | cites row 0x4d0980 | same |
+| 0x4d2060 | CGameSpy::sub_4D2060 | SKIP-MP | cites row 0x4d0980 | same |
+| 0x4d2210 | CGameSpy::sub_4D2210 | SKIP-MP | cites row 0x4d0980 | same |
+| 0x4ec1c0 | CtrlAltDelete_DisplayText | SKIP-OS | — | exemption: output channel is the console text UI (DisplayTextRef into the engine's display stack); nothing observable off-screen |
+| 0x4ec250 | CtrlAltDelete_MoveToArea | BART | G2+G3 composite | party area jump: reads/writes the live game, its area and the party — Bart lane |
+| 0x4ec350 | CtrlAltDelete_EnableCheatKeys | SKIP-COVERED | in-tree unit test pins the single m_bCheatKeysEnabled store (per 4EC350.md) | one-flag store, already pinned by the port's own unit test |
+| 0x4ec370 | CtrlAltDelete_SetCurrentXP | BART | cites row 0x4ec250 | writes live party XP; needs the game + party |
+| 0x4ec390 | CtrlAltDelete_CreateCreature | BART | G2+G4 (object array + CRE res) | spawn into the live area via CGameObjectArray + CRE resource — needs game state |
+| 0x4ec870 | CtrlAltDelete_CreateItem | BART | cites row 0x4ec390 | item handout into live party inventory |
+| 0x4eca80 | CtrlAltDelete_SetAreaExplored | BART | G3 | needs the loaded area's visibility map |
+| 0x4ecab0 | CtrlAltDelete_AddGold | BART | cites row 0x4ec250 | live party gold write |
+| 0x4ecad0 | CtrlAltDelete_SetGlobal | BART | G6 piece (CInfGame var map) | game+area variable set — reads CInfGame state as main input |
+| 0x4ecc70 | CtrlAltDelete_AddSpell | BART | cites row 0x4ec250 | live party + spell tables (85g port; class-add arm test-pinned 7f078b6c6) |
+| 0x4ed230 | CtrlAltDelete_AddGold500 | BART | cites row 0x4ecab0 | constant-500 wrapper over AddGold |
+| 0x4ed250 | CtrlAltDelete_AddItemPack | BART | cites row 0x4ec870 | item-pack handout, live party inventory |
+| 0x4ed2c0 | CtrlAltDelete_Hans | BART | cites row 0x4ec250 | party jump; GetWorldCoordinates 0x5CDFC0 reads the live viewport |
+| 0x4ed500 | CtrlAltDelete_AddItem | BART | cites row 0x4ec870 | helper called from AddItemPack; live party inventory |
+| 0x4ed730 | CtrlAltDelete_CheckVar | BART | cites row 0x4ecad0 | reads the game/area/local variable maps |
+| 0x4eda50 | CLUAConsole::~CLUAConsole | EMU | c4670c0 (dtor + CString release family) | member teardown over planted this: CDWordArray + CStringArray (per-element CString dtor loop 0x7FB9FF, array dtor vtable 0x85FD00 → mini-vtables) + plain CString at +0x4; stack local, no delete path |
+| 0x4edab0 | CtrlAltDelete_SetChapter | BART | cites row 0x4ec250 | chapter write + world-screen refresh on the live game |
+| 0x4edca0 | CtrlAltDelete_AddSpellClass | BART | cites row 0x4ecc70 | class-add arm is test-pinned (85g, test 7f078b6c6); resref arms need the CDimm KEY table — game state either way |
+| 0x4edf60 | CtrlAltDelete_JeffKAttacks | BART | cites row 0x4ec390 | one-liner funnel into CreateCreature; spawn needs the loaded area |
+| 0x4edf80 | CtrlAltDelete_JeffKDefends | BART | cites row 0x4ec390 | same |
+| 0x4f2ab1 | CMessageHandler::AsynchronousUpdate subtype 95 factory arm | SKIP-MP | ADR 0002 | receive-dispatcher arm; SP never receives network messages and the dispatcher is not ported; the message's construct/Unmarshal side is covered by tests/test_message_link_95.cpp |
+| 0x4f6890 | CMessage83::GetMsgSubType | SKIP-COVERED | round-trip tests pin MSG_SUBTYPE_CMESSAGE_83 | three-instruction accessor, constant already verified by the 83 round-trip + vtable audit |
+| 0x4f69a0 | CMessage84::GetMsgSubType | SKIP-COVERED | round-trip tests pin MSG_SUBTYPE_CMESSAGE_84 | cites row 0x4f6890 (same shape) |
+| 0x4f6bb0 | CMessage95::GetMsgSubType | SKIP-COVERED | tests/test_message_link_95.cpp | subtype byte verified there |
+| 0x4f6cb0 | CMessageChapterDone::GetMsgSubType | SKIP-COVERED | tests/test_message_chapter_done.cpp | covered alongside the chapter-done message's own test |
+| 0x4f6ee0 | CMessageStoreMarkup::GetMsgSubType | SKIP-COVERED | store/session round-trip tests pin subtype 108 | same accessor shape; pinned by the session/store tests |
