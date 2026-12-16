@@ -16976,7 +16976,11 @@ void CMessageSetDialogWait::MarshalMessage(BYTE** pData, DWORD* dwSize)
             INFINITE);
     } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
     if (rc != CGameObjectArray::SUCCESS) {
-        *dwSize = 0;
+        // Unlike CMessageRemoveItem::MarshalMessage (0x5040F2 reads
+        // [esp+0x10] = dwSize), this fail arm at 0x506082 reads
+        // [esp+0xc] = the pData slot and stores NULL through it; dwSize
+        // is left untouched.
+        *pData = NULL;
         return;
     }
     player = pObject->m_remotePlayerID;

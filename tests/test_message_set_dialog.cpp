@@ -256,7 +256,7 @@ TEST_CASE("msg: CMessageSetDialogWait::MarshalMessage writes the wait and its sp
     CHECK(waitRemoteObject == -1);
 }
 
-TEST_CASE("msg: CMessageSetDialogWait::MarshalMessage zeroes the size for an unknown target", "[msg][network]")
+TEST_CASE("msg: CMessageSetDialogWait::MarshalMessage nulls the packet pointer for an unknown target", "[msg][network]")
 {
     ChitinScope chitin;
     GameScope scope;
@@ -269,7 +269,10 @@ TEST_CASE("msg: CMessageSetDialogWait::MarshalMessage zeroes the size for an unk
     DWORD dwSize = 0x10;
     message.MarshalMessage(&pPacket, &dwSize);
 
-    CHECK(dwSize == 0);
+    // The exe's fail arm (0x506082) stores NULL through the pData pointer
+    // and leaves dwSize untouched.
+    CHECK(pPacket == nullptr);
+    CHECK(dwSize == 0x10);
     for (BYTE nByte : packet) {
         CHECK(nByte == 0xCD);
     }
