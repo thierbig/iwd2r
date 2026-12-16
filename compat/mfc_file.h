@@ -71,25 +71,24 @@ public:
 
     HANDLE m_hFile;
 
-private:
     enum LastOp { opNone,
         opRead,
         opWrite };
 
     mutable int m_lastOp;
     CString m_path;
-
-    // exe CFile (CFile_Construct 0x7FD58A): [0]=vtable, [4]=m_hFile -1,
-    // [8]=m_lastOp opNone, [0xC]=empty CString — a 0x10-byte class.
-    static_assert(sizeof(void*) != 4 || sizeof(CFile) == 0x10,
-        "CFile must match the exe's 0x10-byte layout");
-    static_assert(sizeof(void*) != 4 || offsetof(CFile, m_hFile) == 0x4,
-        "CFile::m_hFile must sit at the exe offset 0x4");
-    static_assert(sizeof(void*) != 4 || offsetof(CFile, m_lastOp) == 0x8,
-        "CFile::m_lastOp must sit at the exe offset 0x8");
-    static_assert(sizeof(void*) != 4 || offsetof(CFile, m_path) == 0xC,
-        "CFile::m_path must sit at the exe offset 0xC");
 };
+
+// exe CFile (CFile_Construct 0x7FD58A): [0]=vtable, [4]=m_hFile -1,
+// [8]=m_lastOp opNone, [0xC]=empty CString — a 0x10-byte class.
+static_assert(sizeof(void*) != 4 || sizeof(CFile) == 0x10,
+    "CFile must match the exe's 0x10-byte layout");
+static_assert(sizeof(void*) != 4 || offsetof(CFile, m_hFile) == 0x4,
+    "CFile::m_hFile must sit at the exe offset 0x4");
+static_assert(sizeof(void*) != 4 || offsetof(CFile, m_lastOp) == 0x8,
+    "CFile::m_lastOp must sit at the exe offset 0x8");
+static_assert(sizeof(void*) != 4 || offsetof(CFile, m_path) == 0xC,
+    "CFile::m_path must sit at the exe offset 0xC");
 
 struct CFileStatus {
     CTime m_ctime, m_mtime, m_atime;
