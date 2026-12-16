@@ -54,6 +54,8 @@ Where the recovery stands (November 16): about 1,340 game functions (roughly 280
 
 Engine sites that still truncate pointers to 32 bits on 64-bit targets are listed for project 3 in [docs/64bit-cast-sites.md](docs/64bit-cast-sites.md).
 
+The offset table in [docs/offsets](docs/offsets/README.md) gives every member of the game classes with its offset in the Win32 build, the one laid against the original exe, and in the Linux x86-64 build: 41,624 members of 1,065 classes move, because pointers grow from 4 to 8 bytes. It serves the 64-bit cleanup (engine code doing arithmetic with a Win32 offset reads the wrong field on 64-bit targets) and, later, a native IEex layer, which has to translate the Win32 offsets IWD2EE's scripts read to the Linux build. `tools/offset_table.py` regenerates it from the two builds.
+
 ## Build
 
 Requires CMake 3.28. Presets: `linux-gcc`, `linux-clang`, `macos-clang`, `windows-msvc-x64`, `windows-msvc-x86`.

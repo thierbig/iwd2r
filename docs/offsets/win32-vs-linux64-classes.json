@@ -1,0 +1,9394 @@
+{
+ "C2DArray": {
+  "linux_size": 64,
+  "members": 9,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 36
+ },
+ "CAIAction": {
+  "linux_size": 234,
+  "members": 11,
+  "moved": 9,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 214
+ },
+ "CAICondition": {
+  "linux_size": 56,
+  "members": 1,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 28
+ },
+ "CAIConditionResponse": {
+  "linux_size": 120,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 60
+ },
+ "CAIGroup": {
+  "linux_size": 64,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CAIId": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CAIIdList": {
+  "linux_size": 120,
+  "members": 8,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 64
+ },
+ "CAINonPlayerScript": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 16
+ },
+ "CAIObjectType": {
+  "linux_size": 64,
+  "members": 17,
+  "moved": 16,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 60
+ },
+ "CAIPlayerScript": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 16
+ },
+ "CAIResponse": {
+  "linux_size": 64,
+  "members": 5,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CAIResponseSet": {
+  "linux_size": 64,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 32
+ },
+ "CAIScript": {
+  "linux_size": 72,
+  "members": 3,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 40
+ },
+ "CAIScriptFile": {
+  "linux_size": 446,
+  "members": 12,
+  "moved": 9,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 238
+ },
+ "CAITrigger": {
+  "linux_size": 98,
+  "members": 8,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 86
+ },
+ "CAIUtil": {
+  "linux_size": 1,
+  "members": 0,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1
+ },
+ "CAbilityId": {
+  "linux_size": 32,
+  "members": 11,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 32
+ },
+ "CAlias": {
+  "linux_size": 80,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 40
+ },
+ "CAliasList": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CAreaFile": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 16
+ },
+ "CAreaFileCharacterEntryPoint": {
+  "linux_size": 104,
+  "members": 5,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 104
+ },
+ "CAreaFileContainer": {
+  "linux_size": 192,
+  "members": 27,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 192
+ },
+ "CAreaFileCreature": {
+  "linux_size": 272,
+  "members": 29,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 272
+ },
+ "CAreaFileDoorObject": {
+  "linux_size": 200,
+  "members": 41,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 200
+ },
+ "CAreaFileHeader": {
+  "linux_size": 92,
+  "members": 24,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 92
+ },
+ "CAreaFileOffsets": {
+  "linux_size": 200,
+  "members": 38,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 200
+ },
+ "CAreaFileRandomMonsterSpawningPoint": {
+  "linux_size": 200,
+  "members": 20,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 200
+ },
+ "CAreaFileRestEncounter": {
+  "linux_size": 228,
+  "members": 15,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 228
+ },
+ "CAreaFileSoundObject": {
+  "linux_size": 212,
+  "members": 16,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 212
+ },
+ "CAreaFileStaticObject": {
+  "linux_size": 76,
+  "members": 15,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 76
+ },
+ "CAreaFileTiledObject": {
+  "linux_size": 104,
+  "members": 8,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 104
+ },
+ "CAreaFileTriggerObject": {
+  "linux_size": 196,
+  "members": 27,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 196
+ },
+ "CAreaPoint": {
+  "linux_size": 4,
+  "members": 2,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 4
+ },
+ "CAreaSoundsAndMusic": {
+  "linux_size": 144,
+  "members": 18,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 144
+ },
+ "CAreaUserNote": {
+  "linux_size": 52,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 52
+ },
+ "CAreaVariable": {
+  "linux_size": 84,
+  "members": 7,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CBaldurChitin": {
+  "linux_size": 26192,
+  "members": 172,
+  "moved": 172,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20328
+ },
+ "CBaldurEngine": {
+  "linux_size": 366,
+  "members": 9,
+  "moved": 9,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 262
+ },
+ "CBaldurMessage": {
+  "linux_size": 300,
+  "members": 46,
+  "moved": 37,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 248
+ },
+ "CBaldurProjector": {
+  "linux_size": 2040,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1696
+ },
+ "CBlood": {
+  "linux_size": 192,
+  "members": 14,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 128
+ },
+ "CBounceEntry": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CBounceList": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CButtonData": {
+  "linux_size": 60,
+  "members": 8,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 60
+ },
+ "CCacheStatus": {
+  "linux_size": 9544,
+  "members": 28,
+  "moved": 21,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 7188
+ },
+ "CChatBuffer": {
+  "linux_size": 64,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 32
+ },
+ "CChitin": {
+  "linux_size": 9232,
+  "members": 128,
+  "moved": 128,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 7248
+ },
+ "CChitin3d": {
+  "linux_size": 1,
+  "members": 0,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1
+ },
+ "CColorEffect": {
+  "linux_size": 12,
+  "members": 4,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CColorEffects": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CColorRange": {
+  "linux_size": 2,
+  "members": 2,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2
+ },
+ "CColorRanges": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CCreatureFile": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 16
+ },
+ "CCreatureFileEquipment": {
+  "linux_size": 104,
+  "members": 15,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 104
+ },
+ "CCreatureFileHeader": {
+  "linux_size": 892,
+  "members": 137,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 12,
+  "win32_size": 892
+ },
+ "CCreatureFileItem": {
+  "linux_size": 20,
+  "members": 4,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CCreatureFileOffsets": {
+  "linux_size": 682,
+  "members": 28,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 682
+ },
+ "CCreatureFileSpell": {
+  "linux_size": 16,
+  "members": 4,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CCrypt": {
+  "linux_size": 1,
+  "members": 0,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1
+ },
+ "CDamageReduction": {
+  "linux_size": 80,
+  "members": 6,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 28
+ },
+ "CDamageReductionList": {
+  "linux_size": 24,
+  "members": 1,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 1,
+  "win32_size": 12
+ },
+ "CDeathSound": {
+  "linux_size": 24,
+  "members": 5,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CDerivedStats": {
+  "linux_size": 5416,
+  "members": 154,
+  "moved": 59,
+  "only_linux": 0,
+  "only_win32": 12,
+  "win32_size": 3356
+ },
+ "CDerivedStatsTemplate": {
+  "linux_size": 396,
+  "members": 115,
+  "moved": 20,
+  "only_linux": 0,
+  "only_win32": 12,
+  "win32_size": 392
+ },
+ "CDerivedStatsValue8": {
+  "linux_size": 8,
+  "members": 2,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CDimm": {
+  "linux_size": 988,
+  "members": 34,
+  "moved": 30,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 680
+ },
+ "CDimmKeyTable": {
+  "linux_size": 56,
+  "members": 9,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CDimmKeyTableEntry": {
+  "linux_size": 32,
+  "members": 6,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CDisplayString": {
+  "linux_size": 48,
+  "members": 9,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 32
+ },
+ "CDungeonMaster": {
+  "linux_size": 366,
+  "members": 9,
+  "moved": 9,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 262
+ },
+ "CGameAIArea": {
+  "linux_size": 1640,
+  "members": 64,
+  "moved": 64,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1432
+ },
+ "CGameAIBase": {
+  "linux_size": 1640,
+  "members": 64,
+  "moved": 64,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1432
+ },
+ "CGameAIGame": {
+  "linux_size": 1640,
+  "members": 64,
+  "moved": 64,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1432
+ },
+ "CGameAnimation": {
+  "linux_size": 24,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CGameAnimationType": {
+  "linux_size": 1552,
+  "members": 17,
+  "moved": 17,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1016
+ },
+ "CGameAnimationType84EEB8": {
+  "linux_size": 2344,
+  "members": 33,
+  "moved": 33,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1544
+ },
+ "CGameAnimationTypeAmbient": {
+  "linux_size": 2328,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1524
+ },
+ "CGameAnimationTypeAmbientStatic": {
+  "linux_size": 2312,
+  "members": 28,
+  "moved": 28,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1516
+ },
+ "CGameAnimationTypeCharacter": {
+  "linux_size": 7984,
+  "members": 76,
+  "moved": 76,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 5192
+ },
+ "CGameAnimationTypeCharacterOld": {
+  "linux_size": 20864,
+  "members": 113,
+  "moved": 113,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 13492
+ },
+ "CGameAnimationTypeEffect": {
+  "linux_size": 2304,
+  "members": 30,
+  "moved": 30,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1508
+ },
+ "CGameAnimationTypeFlying": {
+  "linux_size": 1968,
+  "members": 25,
+  "moved": 25,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1292
+ },
+ "CGameAnimationTypeMonster": {
+  "linux_size": 3376,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2212
+ },
+ "CGameAnimationTypeMonsterAnkheg": {
+  "linux_size": 5680,
+  "members": 40,
+  "moved": 40,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 3672
+ },
+ "CGameAnimationTypeMonsterIcewind": {
+  "linux_size": 11416,
+  "members": 61,
+  "moved": 61,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 7388
+ },
+ "CGameAnimationTypeMonsterIcewindNew": {
+  "linux_size": 20968,
+  "members": 97,
+  "moved": 97,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 13560
+ },
+ "CGameAnimationTypeMonsterLarge": {
+  "linux_size": 3672,
+  "members": 32,
+  "moved": 32,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2388
+ },
+ "CGameAnimationTypeMonsterLarge16": {
+  "linux_size": 3672,
+  "members": 32,
+  "moved": 32,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2388
+ },
+ "CGameAnimationTypeMonsterLayered": {
+  "linux_size": 4424,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2884
+ },
+ "CGameAnimationTypeMonsterLayeredSpell": {
+  "linux_size": 4440,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2896
+ },
+ "CGameAnimationTypeMonsterMulti": {
+  "linux_size": 3136,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2036
+ },
+ "CGameAnimationTypeMonsterOld": {
+  "linux_size": 3288,
+  "members": 34,
+  "moved": 34,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2144
+ },
+ "CGameAnimationTypeMonsterQuadrant": {
+  "linux_size": 1696,
+  "members": 36,
+  "moved": 36,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1116
+ },
+ "CGameAnimationTypeTownStatic": {
+  "linux_size": 1968,
+  "members": 25,
+  "moved": 25,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1292
+ },
+ "CGameArea": {
+  "linux_size": 3968,
+  "members": 78,
+  "moved": 74,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2860
+ },
+ "CGameAreaNotes": {
+  "linux_size": 200,
+  "members": 16,
+  "moved": 15,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 144
+ },
+ "CGameButtonList": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CGameChunk": {
+  "linux_size": 320,
+  "members": 24,
+  "moved": 24,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 260
+ },
+ "CGameContainer": {
+  "linux_size": 2896,
+  "members": 89,
+  "moved": 89,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2264
+ },
+ "CGameDialogEntry": {
+  "linux_size": 112,
+  "members": 8,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 2,
+  "win32_size": 68
+ },
+ "CGameDialogNextEntry": {
+  "linux_size": 12,
+  "members": 2,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CGameDialogReply": {
+  "linux_size": 168,
+  "members": 10,
+  "moved": 7,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 100
+ },
+ "CGameDialogSprite": {
+  "linux_size": 152,
+  "members": 17,
+  "moved": 15,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 100
+ },
+ "CGameDoor": {
+  "linux_size": 2152,
+  "members": 105,
+  "moved": 105,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1816
+ },
+ "CGameEffect": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectAC": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectAIChange": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectAddInnateAbility": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectAlignmentChange": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectAlignmentReversal": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectAnimationChange": {
+  "linux_size": 432,
+  "members": 48,
+  "moved": 48,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 400
+ },
+ "CGameEffectApplyEffect": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectApplyEffectEquipItem": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectApplyEffectEquipItemType": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectAttackNo": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectAuraCleansing": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectAwaken": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBarbarianRage": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBase": {
+  "linux_size": 264,
+  "members": 39,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 264
+ },
+ "CGameEffectBaseAttackBonus": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBerserk": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBlindness": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBlur": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBounceEffect": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBounceLevel": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBounceLevelDecrement": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBounceProjectile": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBounceSchool": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBounceSchoolDecrement": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBounceSecondaryType": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBounceSecondaryTypeDecrement": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectBounceSpell": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCHR": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCON": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCalm": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCastSpell": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCastSpellPoint": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCastingFailure": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCastingLevelBonus": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCharm": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectColorChange": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectColorGlowPulse": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectColorGlowSolid": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectColorLightSolid": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectColorTintSolid": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectConfusion": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCreateItem": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCreateWeapon": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCureBlindness": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCureDeafness": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCureDisease": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCureFeebleMindedness": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectCurePoison": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDEX": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDamage": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDamageMod": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDamageVisualEffect": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDayBlindness": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDeafness": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDeath": {
+  "linux_size": 432,
+  "members": 48,
+  "moved": 48,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 400
+ },
+ "CGameEffectDefrost": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDestroyItem": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDestroySelf": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDestroyWeapon": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDetectTraps": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDisableButton": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDisableSpellType": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDisease": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDisguise": {
+  "linux_size": 432,
+  "members": 48,
+  "moved": 48,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 400
+ },
+ "CGameEffectDispelEffects": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDispelInvisible": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDispelSanctuary": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDispelSchool": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDispelSchoolOne": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDispelSecondaryType": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDispelSecondaryTypeOne": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDisplayString": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDither": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectDurationCasting": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectEndNonDetection": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectEntangle": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectEquipWeapon": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectFamiliarBlock": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectFatigue": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectFeatCleave": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectFeebleMindedness": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectFindFamiliar": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectForceVisible": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectFreedom": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectGold": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectGreasePool": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectHaste": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectHeal": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectHeroicInspiration": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectHideInShadows": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectHitPoints": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectHitPointsOnDeath": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectHoldCreature": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectHoldCreatureSpell": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectINT": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectIdentify": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectIgnoreDialogPause": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectImmuneToWeapon": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectImmunityLevelDecrement": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectImmunitySchool": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectImmunitySchoolDecrement": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectImmunitySecondaryType": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectImmunitySpell": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectImmunityToEffect": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectImmunityToPortraitIcon": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectImmunityToProjectile": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectImmunityToSpellLevel": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectImprisonment": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectInfravision": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectInfravisionOff": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectIntoxication": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectInvisible": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectJumpToArea": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectKnock": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectLearnSpell": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectLevel": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectLevelDrain": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectLevelRestoration": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectList": {
+  "linux_size": 80,
+  "members": 10,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 44
+ },
+ "CGameEffectLore": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectLuck": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectMaze": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectMentalSpeed": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectMinHitPoints": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectMirrorImage": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectMirrorImageRun": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectMissileTHAC0Bonus": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectMoralBreak": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectMorale": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectMovementRate": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectMovementRateWithPortrait": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectName": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectNonDetection": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectNon_CumulativeAid": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectNon_CumulativeBless": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectNon_CumulativeChant": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectNon_CumulativeDrawUponHolyMight": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectNon_CumulativeLuck": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPanic": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPauseCaster": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPetrification": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPhysicalSpeed": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPlayMovie": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPlaySound": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPoison": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPolymorph": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPortrait": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPortraitIcon": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPowerWordKill": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPowerWordSleep": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPowerWordStun": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectPreventAISlowdown": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectProtectionCircle": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectProtectionFromCreature": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRandomTeleport": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRegeneration": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRemoveCurse": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRemoveHold": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRemoveInnateAbility": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRemoveIntoxication": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRemovePanic": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectReplaceItem": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectReplaceSelf": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectReputation": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResistAcid": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResistCold": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResistCrushing": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResistElectricity": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResistFire": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResistMagic": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResistMissile": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResistPiercing": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResistSlashing": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResistanceToMagic": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResistanceToPoison": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRestoreMovementRate": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRestrictEquipItem": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRestrictEquipItemType": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectResurrect": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRetreatFrom": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectRevealMagic": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSTR": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSTRExtra": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSanctuary": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSaveVsFortitude": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSaveVsRelfex": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSaveVsWill": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSecondaryCastList": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSecondaryTypeDecrement": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSeeInvisible": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSelectiveDamageBonus": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSelectiveToHitBonus": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSetAIScript": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSetDoNoJump": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSetLocalVariable": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSetSequence": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSexChange": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectShowArea": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectShowCreatures": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSilence": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSingleColorPulseAll": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSkillAlchemy": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSkillLockPicking": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSkillPickPocket": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSkillStealth": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSkillTracking": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSkillTraps": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSkillUnsummon": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSkillUseMagicDevice": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSlay": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSleep": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSlipperyMind": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSlow": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSparkle": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSpellMemoizationCleric": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectSpellMemorizationMage": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectStoneSkins": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectStoneToFlesh": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectStun": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectTeleport": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectTimeStop": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectTranslucent": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectUnstun": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectVisible": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectVisualAnimationEffect": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectVisualEffect": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectVisualSpellHit": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectVocalize": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectWIS": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectWebHold": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameEffectXP": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "CGameFile": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 16
+ },
+ "CGameJournal": {
+  "linux_size": 40,
+  "members": 1,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CGameJournalEntry": {
+  "linux_size": 16,
+  "members": 5,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CGameObject": {
+  "linux_size": 126,
+  "members": 15,
+  "moved": 15,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 110
+ },
+ "CGameObject84D624": {
+  "linux_size": 256,
+  "members": 25,
+  "moved": 25,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 208
+ },
+ "CGameObject84F0DC": {
+  "linux_size": 944,
+  "members": 39,
+  "moved": 39,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CGameObject84F14C": {
+  "linux_size": 344,
+  "members": 29,
+  "moved": 29,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 280
+ },
+ "CGameObject85BF7C": {
+  "linux_size": 320,
+  "members": 24,
+  "moved": 24,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 264
+ },
+ "CGameObject85BFE8": {
+  "linux_size": 720,
+  "members": 33,
+  "moved": 33,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 528
+ },
+ "CGameObjectArray": {
+  "linux_size": 64,
+  "members": 7,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 48
+ },
+ "CGameObjectArrayEntry": {
+  "linux_size": 16,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 12
+ },
+ "CGameOptions": {
+  "linux_size": 224,
+  "members": 56,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 224
+ },
+ "CGamePermission": {
+  "linux_size": 8,
+  "members": 1,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CGameRemoteObjectArray": {
+  "linux_size": 160,
+  "members": 10,
+  "moved": 9,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 136
+ },
+ "CGameRemoteObjectControlChange": {
+  "linux_size": 32,
+  "members": 6,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CGameRemoteObjectListEntry": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CGameSave": {
+  "linux_size": 856,
+  "members": 11,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 448
+ },
+ "CGameSound": {
+  "linux_size": 496,
+  "members": 22,
+  "moved": 22,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 444
+ },
+ "CGameSpawning": {
+  "linux_size": 364,
+  "members": 19,
+  "moved": 19,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 348
+ },
+ "CGameSprite": {
+  "linux_size": 53968,
+  "members": 370,
+  "moved": 370,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 37864
+ },
+ "CGameSpriteEquipment": {
+  "linux_size": 432,
+  "members": 5,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 216
+ },
+ "CGameSpriteGroupedSpellList": {
+  "linux_size": 368,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 220
+ },
+ "CGameSpriteLastUpdate": {
+  "linux_size": 288,
+  "members": 37,
+  "moved": 36,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 264
+ },
+ "CGameSpriteSpellList": {
+  "linux_size": 40,
+  "members": 4,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CGameSpriteSpellListEntry": {
+  "linux_size": 16,
+  "members": 4,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CGameSpriteSpells": {
+  "linux_size": 2576,
+  "members": 1,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1540
+ },
+ "CGameSpy": {
+  "linux_size": 60,
+  "members": 13,
+  "moved": 9,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 44
+ },
+ "CGameStatic": {
+  "linux_size": 544,
+  "members": 17,
+  "moved": 17,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 408
+ },
+ "CGameStatsRes": {
+  "linux_size": 24,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CGameStatsSprite": {
+  "linux_size": 232,
+  "members": 11,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 164
+ },
+ "CGameText": {
+  "linux_size": 1904,
+  "members": 22,
+  "moved": 22,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1628
+ },
+ "CGameTiledObject": {
+  "linux_size": 1736,
+  "members": 72,
+  "moved": 72,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1492
+ },
+ "CGameTimer": {
+  "linux_size": 8,
+  "members": 2,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CGameTrigger": {
+  "linux_size": 1844,
+  "members": 86,
+  "moved": 86,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1608
+ },
+ "CGroupedSpellList": {
+  "linux_size": 152,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 76
+ },
+ "CIcon": {
+  "linux_size": 1,
+  "members": 0,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1
+ },
+ "CImm": {
+  "linux_size": 352,
+  "members": 10,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 320
+ },
+ "CImmunitiesAIType": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CImmunitiesEffect": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CImmunitiesItemEquip": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CImmunitiesItemEquipList": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CImmunitiesItemTypeEquip": {
+  "linux_size": 16,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CImmunitiesItemTypeEquipList": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CImmunitiesProjectile": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CImmunitiesSpellLevel": {
+  "linux_size": 40,
+  "members": 1,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 40
+ },
+ "CImmunitiesWeapon": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CInfButtonArray": {
+  "linux_size": 9848,
+  "members": 18,
+  "moved": 17,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 6576
+ },
+ "CInfButtonSettings": {
+  "linux_size": 720,
+  "members": 13,
+  "moved": 7,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 480
+ },
+ "CInfCursor": {
+  "linux_size": 2976,
+  "members": 12,
+  "moved": 10,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2312
+ },
+ "CInfGame": {
+  "linux_size": 34408,
+  "members": 127,
+  "moved": 126,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20672
+ },
+ "CInfGameAreaLevel": {
+  "linux_size": 32,
+  "members": 4,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CInfTileSet": {
+  "linux_size": 304,
+  "members": 6,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 188
+ },
+ "CInfToolTip": {
+  "linux_size": 1912,
+  "members": 26,
+  "moved": 23,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 1624
+ },
+ "CInfinity": {
+  "linux_size": 856,
+  "members": 85,
+  "moved": 84,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 676
+ },
+ "CItem": {
+  "linux_size": 306,
+  "members": 11,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 238
+ },
+ "CKeyInfo": {
+  "linux_size": 8,
+  "members": 4,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CLUAConsole": {
+  "linux_size": 112,
+  "members": 8,
+  "moved": 7,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 64
+ },
+ "CMarker": {
+  "linux_size": 40,
+  "members": 7,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 40
+ },
+ "CMemINI": {
+  "linux_size": 72,
+  "members": 8,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 36
+ },
+ "CMemINIRes": {
+  "linux_size": 56,
+  "members": 8,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 40
+ },
+ "CMemINISection": {
+  "linux_size": 64,
+  "members": 7,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 32
+ },
+ "CMemINIValue": {
+  "linux_size": 24,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessage": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessage101": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessage103": {
+  "linux_size": 32,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CMessage107": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessage112": {
+  "linux_size": 40,
+  "members": 6,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 32
+ },
+ "CMessage120": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessage51": {
+  "linux_size": 40,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 28
+ },
+ "CMessage83": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessage84": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessage89": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessage90": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessage92": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessage95": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessage96": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessage97": {
+  "linux_size": 28,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CMessageAddAction": {
+  "linux_size": 256,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 228
+ },
+ "CMessageAddEffect": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageAddItem": {
+  "linux_size": 322,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 250
+ },
+ "CMessageAddSummonLink": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageAnimationChange": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageChangeDirection": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageChangeStat": {
+  "linux_size": 32,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CMessageChapterDone": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageClearActions": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageClearDialogActions": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageClearGroupSlot": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageClearTriggers": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageColorChange": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageColorReset": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageColorUpdate": {
+  "linux_size": 128,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 68
+ },
+ "CMessageContainerAddItem": {
+  "linux_size": 326,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 254
+ },
+ "CMessageContainerItems": {
+  "linux_size": 32,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageContainerStatus": {
+  "linux_size": 24,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageContinueDialog": {
+  "linux_size": 64,
+  "members": 12,
+  "moved": 12,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 52
+ },
+ "CMessageCutSceneModeStatus": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageDisplayText": {
+  "linux_size": 48,
+  "members": 8,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CMessageDisplayTextRef": {
+  "linux_size": 40,
+  "members": 8,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CMessageDisplayTextRefSend": {
+  "linux_size": 40,
+  "members": 8,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CMessageDoorOpen": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageDoorStatus": {
+  "linux_size": 32,
+  "members": 6,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CMessageDropPath": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageEndGame": {
+  "linux_size": 264,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 236
+ },
+ "CMessageEnterDialog": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageEnterDialogMode": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageEnterStoreMode": {
+  "linux_size": 152,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 140
+ },
+ "CMessageEscapeArea": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageExitDialogMode": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageExitStoreMode": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageFadeColor": {
+  "linux_size": 24,
+  "members": 6,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageFamiliarAdd": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageFamiliarRemoveResRef": {
+  "linux_size": 32,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CMessageFireProjectile": {
+  "linux_size": 40,
+  "members": 8,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CMessageFloatText": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageGroup": {
+  "linux_size": 40,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageHandler": {
+  "linux_size": 64,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 32
+ },
+ "CMessageInsertAction": {
+  "linux_size": 256,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 228
+ },
+ "CMessageInsertResponse": {
+  "linux_size": 96,
+  "members": 6,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 60
+ },
+ "CMessageLeaveParty": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageLoadDialog": {
+  "linux_size": 32,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageMoveGlobal": {
+  "linux_size": 32,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CMessagePartyGold": {
+  "linux_size": 24,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessagePickedDialogResponse": {
+  "linux_size": 64,
+  "members": 12,
+  "moved": 12,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 52
+ },
+ "CMessagePlaySound": {
+  "linux_size": 32,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CMessagePlaySoundRef": {
+  "linux_size": 32,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CMessageProjectileImmumityUpdate": {
+  "linux_size": 72,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 40
+ },
+ "CMessageProjectileTrailingVFX": {
+  "linux_size": 56,
+  "members": 9,
+  "moved": 9,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 44
+ },
+ "CMessageRemoveItem": {
+  "linux_size": 18,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 14
+ },
+ "CMessageRemoveReplies": {
+  "linux_size": 40,
+  "members": 6,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 28
+ },
+ "CMessageRemoveSummonLink": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageReputationChange": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSaveGame": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageScreenShake": {
+  "linux_size": 24,
+  "members": 6,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageSetAISpeed": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetActive": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetAreaExplored": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetAreaRestEncounter": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetAreaType": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetCommandPause": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetCurrentActionId": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetDialogResRef": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageSetDialogWait": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageSetDirection": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageSetDrawPoly": {
+  "linux_size": 18,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 14
+ },
+ "CMessageSetForceActionPick": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetHappiness": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetInCutScene": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetLastAttacker": {
+  "linux_size": 80,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 72
+ },
+ "CMessageSetLastObject": {
+  "linux_size": 88,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 76
+ },
+ "CMessageSetNumTimesTalkedTo": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetPath": {
+  "linux_size": 56,
+  "members": 8,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 40
+ },
+ "CMessageSetProtagonist": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetSequence": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetTimeStop": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSetTrigger": {
+  "linux_size": 114,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 98
+ },
+ "CMessageSetVariable": {
+  "linux_size": 48,
+  "members": 7,
+  "moved": 7,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 32
+ },
+ "CMessageSpawnPtActivate": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSpawnPtSpawn": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageSpellHitEffectSecondaryProjectile": {
+  "linux_size": 40,
+  "members": 8,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CMessageSpellLevelImmumityUpdate": {
+  "linux_size": 56,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 52
+ },
+ "CMessageSpriteDeath": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSpriteEquipment": {
+  "linux_size": 456,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 232
+ },
+ "CMessageSpritePetrify": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageSpriteUpdate": {
+  "linux_size": 336,
+  "members": 57,
+  "moved": 57,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 312
+ },
+ "CMessageStartCombatMusic": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageStartFollow": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageStartScroll": {
+  "linux_size": 48,
+  "members": 6,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CMessageStartTextScreen": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageStaticStart": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageStopActions": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageStopEscapeArea": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageStopFollow": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CMessageStoreAddItem": {
+  "linux_size": 48,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 40
+ },
+ "CMessageStoreDemand": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageStoreMarkup": {
+  "linux_size": 40,
+  "members": 6,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 32
+ },
+ "CMessageStoreRelease": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageStoreRemoveItem": {
+  "linux_size": 48,
+  "members": 7,
+  "moved": 7,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 40
+ },
+ "CMessageToggleInterface": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageTriggerStatus": {
+  "linux_size": 24,
+  "members": 5,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CMessageUnlock": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageUnsummon": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageUpdateReaction": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageVerbalConstant": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageVisibilityMapMove": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageVisualEffect": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CMessageWeaponImmumityUpdate": {
+  "linux_size": 72,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 40
+ },
+ "CMoveList": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CMoveListEntry": {
+  "linux_size": 26,
+  "members": 5,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 26
+ },
+ "CMultiplayerSettings": {
+  "linux_size": 216,
+  "members": 26,
+  "moved": 12,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 204
+ },
+ "CMusicPosition": {
+  "linux_size": 20,
+  "members": 4,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CNamedCreatureVariableHash": {
+  "linux_size": 24,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CNamedCreatureVariableHashEntry": {
+  "linux_size": 96,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 88
+ },
+ "CNetwork": {
+  "linux_size": 4954,
+  "members": 70,
+  "moved": 61,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 3970
+ },
+ "CNetworkWindow": {
+  "linux_size": 208,
+  "members": 25,
+  "moved": 15,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 136
+ },
+ "CObjectMarker": {
+  "linux_size": 184,
+  "members": 16,
+  "moved": 16,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 140
+ },
+ "CPARTICLE_POINT": {
+  "linux_size": 12,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CParticle": {
+  "linux_size": 52,
+  "members": 11,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 52
+ },
+ "CPathNode": {
+  "linux_size": 48,
+  "members": 8,
+  "moved": 7,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 32
+ },
+ "CPathSearch": {
+  "linux_size": 48,
+  "members": 8,
+  "moved": 7,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CPersistantEffect": {
+  "linux_size": 32,
+  "members": 6,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CPersistantEffect84C420": {
+  "linux_size": 64,
+  "members": 14,
+  "moved": 14,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 60
+ },
+ "CPersistantEffect84C484": {
+  "linux_size": 184,
+  "members": 17,
+  "moved": 17,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 116
+ },
+ "CPersistantEffect84C494": {
+  "linux_size": 64,
+  "members": 13,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 56
+ },
+ "CPersistantEffect84C4A4": {
+  "linux_size": 56,
+  "members": 12,
+  "moved": 12,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 52
+ },
+ "CPersistantEffect84C4B4": {
+  "linux_size": 176,
+  "members": 16,
+  "moved": 16,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 112
+ },
+ "CPersistantEffect84C4C4": {
+  "linux_size": 120,
+  "members": 14,
+  "moved": 14,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 100
+ },
+ "CPersistantEffect84C4D4": {
+  "linux_size": 176,
+  "members": 16,
+  "moved": 16,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 112
+ },
+ "CPersistantEffectBurningDeath": {
+  "linux_size": 32,
+  "members": 8,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 28
+ },
+ "CPersistantEffectColorEffect": {
+  "linux_size": 48,
+  "members": 18,
+  "moved": 18,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 44
+ },
+ "CPersistantEffectElectricDeath": {
+  "linux_size": 32,
+  "members": 8,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 28
+ },
+ "CPersistantEffectFireDeath": {
+  "linux_size": 32,
+  "members": 8,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 28
+ },
+ "CProgressBar": {
+  "linux_size": 108,
+  "members": 15,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 108
+ },
+ "CProjectile": {
+  "linux_size": 520,
+  "members": 55,
+  "moved": 55,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 428
+ },
+ "CProjectile84D838": {
+  "linux_size": 1160,
+  "members": 60,
+  "moved": 60,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 840
+ },
+ "CProjectile84D8B8": {
+  "linux_size": 520,
+  "members": 55,
+  "moved": 55,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 428
+ },
+ "CProjectile84DA4C": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectile84DAD4": {
+  "linux_size": 520,
+  "members": 55,
+  "moved": 55,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 428
+ },
+ "CProjectile84DE0C": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectile84DE94": {
+  "linux_size": 920,
+  "members": 76,
+  "moved": 76,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 708
+ },
+ "CProjectile84DF1C": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectile84DFA4": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectile84E030": {
+  "linux_size": 976,
+  "members": 78,
+  "moved": 78,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 740
+ },
+ "CProjectile84E0C4": {
+  "linux_size": 976,
+  "members": 78,
+  "moved": 78,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 740
+ },
+ "CProjectile84E940": {
+  "linux_size": 1176,
+  "members": 62,
+  "moved": 62,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 848
+ },
+ "CProjectile84E9C0": {
+  "linux_size": 1160,
+  "members": 60,
+  "moved": 60,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 840
+ },
+ "CProjectile850D54": {
+  "linux_size": 920,
+  "members": 74,
+  "moved": 74,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectile850DDC": {
+  "linux_size": 1088,
+  "members": 95,
+  "moved": 95,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 848
+ },
+ "CProjectile850F9C": {
+  "linux_size": 1176,
+  "members": 63,
+  "moved": 63,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 852
+ },
+ "CProjectile8510A4": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectile85112C": {
+  "linux_size": 520,
+  "members": 55,
+  "moved": 55,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 428
+ },
+ "CProjectile8511AC": {
+  "linux_size": 920,
+  "members": 74,
+  "moved": 74,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectile85133C": {
+  "linux_size": 520,
+  "members": 55,
+  "moved": 55,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 428
+ },
+ "CProjectile851554": {
+  "linux_size": 1016,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 748
+ },
+ "CProjectile8515DC": {
+  "linux_size": 928,
+  "members": 78,
+  "moved": 78,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 716
+ },
+ "CProjectileAcidBlob": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileAcidStorm": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea84F310": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea84F3AC": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea84F4E4": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea84F580": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea84F61C": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea84F6B8": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea84F754": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea84F7F0": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea84F9C4": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea84FEA4": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea84FFDC": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea850078": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea850114": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea8501B0": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea85024C": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea8502E8": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea850384": {
+  "linux_size": 2408,
+  "members": 103,
+  "moved": 103,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1704
+ },
+ "CProjectileArea8504BC": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea8505F4": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea850690": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea85072C": {
+  "linux_size": 2360,
+  "members": 102,
+  "moved": 102,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1696
+ },
+ "CProjectileArea8507C8": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea850864": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea850900": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea850A38": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileArea850C0C": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileAreaExplosion": {
+  "linux_size": 80,
+  "members": 3,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 60
+ },
+ "CProjectileAreaExplosion2": {
+  "linux_size": 88,
+  "members": 5,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 68
+ },
+ "CProjectileAreaExplosion3": {
+  "linux_size": 112,
+  "members": 12,
+  "moved": 11,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 88
+ },
+ "CProjectileAreaPoints": {
+  "linux_size": 32,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CProjectileArrow": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileAxe": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileBAM": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileBigBoulder": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileBolt": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileBoulder": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileCircleOfDeath": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileCorrosiveFog": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileDBFireball": {
+  "linux_size": 2360,
+  "members": 103,
+  "moved": 103,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1700
+ },
+ "CProjectileDagger": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileDart": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileExploding": {
+  "linux_size": 1696,
+  "members": 91,
+  "moved": 91,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1240
+ },
+ "CProjectileExplodingFlame": {
+  "linux_size": 1704,
+  "members": 93,
+  "moved": 93,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1248
+ },
+ "CProjectileExplodingWeapon": {
+  "linux_size": 1704,
+  "members": 94,
+  "moved": 94,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1252
+ },
+ "CProjectileFieryCloud": {
+  "linux_size": 2360,
+  "members": 102,
+  "moved": 102,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1696
+ },
+ "CProjectileFollowUp": {
+  "linux_size": 1024,
+  "members": 86,
+  "moved": 86,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 800
+ },
+ "CProjectileHaltUndead": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileHoldAnimal": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileHoldMonster": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileIceStorm": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileInsectPlague": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileLightningBolt": {
+  "linux_size": 1016,
+  "members": 76,
+  "moved": 76,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 752
+ },
+ "CProjectileMAGMISS": {
+  "linux_size": 1024,
+  "members": 86,
+  "moved": 86,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 800
+ },
+ "CProjectilePortalAnimFlip": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectilePowerWordKill": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileProduceFire": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileReboundingBolt": {
+  "linux_size": 1024,
+  "members": 77,
+  "moved": 77,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 756
+ },
+ "CProjectileSPBRNHND": {
+  "linux_size": 912,
+  "members": 76,
+  "moved": 76,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 708
+ },
+ "CProjectileSPFLMARR": {
+  "linux_size": 920,
+  "members": 77,
+  "moved": 77,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 712
+ },
+ "CProjectileShaft": {
+  "linux_size": 920,
+  "members": 60,
+  "moved": 60,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 696
+ },
+ "CProjectileSingleTarget": {
+  "linux_size": 920,
+  "members": 74,
+  "moved": 74,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileSkullTrap": {
+  "linux_size": 1704,
+  "members": 93,
+  "moved": 93,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1248
+ },
+ "CProjectileSlingStone": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileSnowballSwarm": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileSparkle": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileSparkleExplosion": {
+  "linux_size": 1696,
+  "members": 91,
+  "moved": 91,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1240
+ },
+ "CProjectileSpear": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileSpellHit": {
+  "linux_size": 936,
+  "members": 80,
+  "moved": 80,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 720
+ },
+ "CProjectileSprayCell": {
+  "linux_size": 912,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 704
+ },
+ "CProjectileSunray": {
+  "linux_size": 920,
+  "members": 61,
+  "moved": 61,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 700
+ },
+ "CProjectileSymbolOfDeath": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileTremor": {
+  "linux_size": 2352,
+  "members": 101,
+  "moved": 101,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1692
+ },
+ "CProjectileWallOfFire": {
+  "linux_size": 1192,
+  "members": 78,
+  "moved": 78,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 900
+ },
+ "CProjectileWallOfMoonlight": {
+  "linux_size": 1192,
+  "members": 78,
+  "moved": 78,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 900
+ },
+ "CProjectileWhirlwind": {
+  "linux_size": 1160,
+  "members": 81,
+  "moved": 81,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 868
+ },
+ "CProjectorSubtitles": {
+  "linux_size": 48,
+  "members": 6,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CProjectorSubtitlesLine": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CRainDrop": {
+  "linux_size": 52,
+  "members": 11,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 52
+ },
+ "CRainStorm": {
+  "linux_size": 72,
+  "members": 5,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 60
+ },
+ "CRes": {
+  "linux_size": 120,
+  "members": 12,
+  "moved": 12,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 80
+ },
+ "CResArea": {
+  "linux_size": 120,
+  "members": 13,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CResBinary": {
+  "linux_size": 136,
+  "members": 14,
+  "moved": 14,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 88
+ },
+ "CResBitmap": {
+  "linux_size": 160,
+  "members": 19,
+  "moved": 19,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 108
+ },
+ "CResCHR": {
+  "linux_size": 120,
+  "members": 13,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CResCRE": {
+  "linux_size": 120,
+  "members": 13,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CResCache": {
+  "linux_size": 392,
+  "members": 12,
+  "moved": 9,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 348
+ },
+ "CResCell": {
+  "linux_size": 200,
+  "members": 23,
+  "moved": 23,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 132
+ },
+ "CResCellHeader": {
+  "linux_size": 184,
+  "members": 21,
+  "moved": 21,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 124
+ },
+ "CResDLG": {
+  "linux_size": 120,
+  "members": 13,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CResEffect": {
+  "linux_size": 120,
+  "members": 13,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CResFile": {
+  "linux_size": 104,
+  "members": 11,
+  "moved": 11,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 60
+ },
+ "CResGame": {
+  "linux_size": 120,
+  "members": 13,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CResINI": {
+  "linux_size": 120,
+  "members": 13,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CResInfTile": {
+  "linux_size": 176,
+  "members": 20,
+  "moved": 20,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 116
+ },
+ "CResItem": {
+  "linux_size": 152,
+  "members": 16,
+  "moved": 16,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 96
+ },
+ "CResMosaic": {
+  "linux_size": 160,
+  "members": 17,
+  "moved": 17,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 100
+ },
+ "CResPLT": {
+  "linux_size": 128,
+  "members": 15,
+  "moved": 15,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 92
+ },
+ "CResRef": {
+  "linux_size": 8,
+  "members": 1,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CResSpell": {
+  "linux_size": 152,
+  "members": 16,
+  "moved": 16,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 96
+ },
+ "CResStore": {
+  "linux_size": 120,
+  "members": 13,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CResText": {
+  "linux_size": 136,
+  "members": 15,
+  "moved": 15,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 92
+ },
+ "CResTile": {
+  "linux_size": 152,
+  "members": 16,
+  "moved": 16,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 100
+ },
+ "CResUI": {
+  "linux_size": 152,
+  "members": 16,
+  "moved": 16,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 96
+ },
+ "CResWED": {
+  "linux_size": 176,
+  "members": 19,
+  "moved": 19,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 108
+ },
+ "CResWave": {
+  "linux_size": 152,
+  "members": 18,
+  "moved": 18,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 104
+ },
+ "CResWorldMap": {
+  "linux_size": 120,
+  "members": 13,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CRuleTables": {
+  "linux_size": 12488,
+  "members": 189,
+  "moved": 188,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 7000
+ },
+ "CSavedGameHeader": {
+  "linux_size": 172,
+  "members": 29,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 172
+ },
+ "CSavedGameJournalEntry": {
+  "linux_size": 12,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CSavedGamePartyCreature": {
+  "linux_size": 832,
+  "members": 49,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 832
+ },
+ "CScreenChapter": {
+  "linux_size": 2040,
+  "members": 30,
+  "moved": 30,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1764
+ },
+ "CScreenCharacter": {
+  "linux_size": 6800,
+  "members": 106,
+  "moved": 106,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 6076
+ },
+ "CScreenConnection": {
+  "linux_size": 4552,
+  "members": 56,
+  "moved": 56,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 4040
+ },
+ "CScreenCreateChar": {
+  "linux_size": 6360,
+  "members": 90,
+  "moved": 90,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 5684
+ },
+ "CScreenInventory": {
+  "linux_size": 5848,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 5220
+ },
+ "CScreenJournal": {
+  "linux_size": 4136,
+  "members": 27,
+  "moved": 27,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 3744
+ },
+ "CScreenKeymaps": {
+  "linux_size": 2048,
+  "members": 27,
+  "moved": 27,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1916
+ },
+ "CScreenLoad": {
+  "linux_size": 3520,
+  "members": 26,
+  "moved": 26,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 3108
+ },
+ "CScreenLoadGameSlot": {
+  "linux_size": 1176,
+  "members": 15,
+  "moved": 14,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 792
+ },
+ "CScreenMap": {
+  "linux_size": 5500,
+  "members": 25,
+  "moved": 25,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 4984
+ },
+ "CScreenMovies": {
+  "linux_size": 2216,
+  "members": 16,
+  "moved": 16,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1976
+ },
+ "CScreenOptions": {
+  "linux_size": 4152,
+  "members": 30,
+  "moved": 30,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 3736
+ },
+ "CScreenSave": {
+  "linux_size": 4176,
+  "members": 26,
+  "moved": 26,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 3764
+ },
+ "CScreenSaveGameSlot": {
+  "linux_size": 1176,
+  "members": 15,
+  "moved": 14,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 792
+ },
+ "CScreenSinglePlayer": {
+  "linux_size": 5568,
+  "members": 35,
+  "moved": 35,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 5048
+ },
+ "CScreenSpellbook": {
+  "linux_size": 6408,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 5752
+ },
+ "CScreenStart": {
+  "linux_size": 1936,
+  "members": 24,
+  "moved": 24,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1668
+ },
+ "CScreenStore": {
+  "linux_size": 6056,
+  "members": 59,
+  "moved": 59,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 5360
+ },
+ "CScreenStoreItem": {
+  "linux_size": 48,
+  "members": 10,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 44
+ },
+ "CScreenWorld": {
+  "linux_size": 5160,
+  "members": 122,
+  "moved": 122,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 4584
+ },
+ "CScreenWorldMap": {
+  "linux_size": 6640,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 5724
+ },
+ "CSearchBitmap": {
+  "linux_size": 376,
+  "members": 9,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 244
+ },
+ "CSearchRequest": {
+  "linux_size": 116,
+  "members": 26,
+  "moved": 16,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 96
+ },
+ "CSelectiveBonus": {
+  "linux_size": 68,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 64
+ },
+ "CSelectiveBonusList": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 28
+ },
+ "CSevenEyes": {
+  "linux_size": 1,
+  "members": 0,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1
+ },
+ "CSnowFlake": {
+  "linux_size": 60,
+  "members": 15,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 60
+ },
+ "CSnowStorm": {
+  "linux_size": 72,
+  "members": 4,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 56
+ },
+ "CSound": {
+  "linux_size": 128,
+  "members": 23,
+  "moved": 20,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 100
+ },
+ "CSoundChannel": {
+  "linux_size": 80,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 44
+ },
+ "CSoundMixer": {
+  "linux_size": 574,
+  "members": 42,
+  "moved": 40,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 378
+ },
+ "CSoundProperties": {
+  "linux_size": 32,
+  "members": 5,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CSpawn": {
+  "linux_size": 504,
+  "members": 56,
+  "moved": 56,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 324
+ },
+ "CSpawnFile": {
+  "linux_size": 80,
+  "members": 9,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 40
+ },
+ "CSpawnList": {
+  "linux_size": 96,
+  "members": 14,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 6,
+  "win32_size": 60
+ },
+ "CSpawnPoint": {
+  "linux_size": 24,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CSpawnPointArray": {
+  "linux_size": 40,
+  "members": 3,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 2,
+  "win32_size": 24
+ },
+ "CSpawnPointVar": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CSpawnVar": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CSpell": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 16
+ },
+ "CSpellList": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CSpellListEntry": {
+  "linux_size": 8,
+  "members": 2,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CSpellResRefList": {
+  "linux_size": 16,
+  "members": 2,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CStore": {
+  "linux_size": 352,
+  "members": 11,
+  "moved": 8,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 304
+ },
+ "CStoreFile": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 16
+ },
+ "CStoreFileDrinks": {
+  "linux_size": 20,
+  "members": 4,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CStoreFileHeader": {
+  "linux_size": 232,
+  "members": 37,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 232
+ },
+ "CStoreFileItem": {
+  "linux_size": 28,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 28
+ },
+ "CStoreFileSpell": {
+  "linux_size": 12,
+  "members": 2,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CSwitchCDStatus": {
+  "linux_size": 4888,
+  "members": 10,
+  "moved": 7,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 3864
+ },
+ "CTiledObject": {
+  "linux_size": 40,
+  "members": 6,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CTimerWorld": {
+  "linux_size": 8,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CTlkFile": {
+  "linux_size": 56,
+  "members": 5,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 36
+ },
+ "CTlkFileOverride": {
+  "linux_size": 128,
+  "members": 4,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 80
+ },
+ "CTlkFileOverrideHeader": {
+  "linux_size": 72,
+  "members": 7,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 48
+ },
+ "CTlkFileOverrideHeaderEntry": {
+  "linux_size": 28,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 28
+ },
+ "CTlkFileOverrideHeaderFileHeader": {
+  "linux_size": 20,
+  "members": 5,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CTlkFileOverrideText": {
+  "linux_size": 40,
+  "members": 5,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 24
+ },
+ "CTlkFileOverrideTextEntry": {
+  "linux_size": 524,
+  "members": 4,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 524
+ },
+ "CTlkTable": {
+  "linux_size": 408,
+  "members": 6,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 216
+ },
+ "CUIControlBase": {
+  "linux_size": 94,
+  "members": 18,
+  "moved": 18,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 82
+ },
+ "CUIControlButton": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButton3State": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButton77DCC0": {
+  "linux_size": 1906,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlButton85C2CC": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButton85C344": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButton85C3BC": {
+  "linux_size": 1904,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1640
+ },
+ "CUIControlButton85C434": {
+  "linux_size": 1904,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1640
+ },
+ "CUIControlButton85D3E4": {
+  "linux_size": 1904,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1640
+ },
+ "CUIControlButton85D45C": {
+  "linux_size": 1904,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1640
+ },
+ "CUIControlButtonAI": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonAction": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonChapterDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonChapterReplay": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGen61A130": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenAbilitiesAllocate": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenAbilitiesHotArea": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenAbilitiesPlusMinus": {
+  "linux_size": 1906,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlButtonCharGenAbilitiesRecall": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenAbilitiesReroll": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenAbilitiesStore": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenAccept": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenAlignmentSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharGenAppearanceCustom": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenAppearanceLeft": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenAppearancePortrait": {
+  "linux_size": 1910,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharGenAppearanceRight": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenBack": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenBiography": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenBiographyClear": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenBiographyRevert": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenClassSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharGenColorChoice": {
+  "linux_size": 1920,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1648
+ },
+ "CUIControlButtonCharGenFeatsCircle": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenFeatsHotArea": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenFeatsPlusMinus": {
+  "linux_size": 1906,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlButtonCharGenGenderSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharGenHairSkinAppearance": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenHairSkinColor": {
+  "linux_size": 1920,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1648
+ },
+ "CUIControlButtonCharGenHatedRaceSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharGenImport": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenKnownArcaneSpellSelection": {
+  "linux_size": 1926,
+  "members": 46,
+  "moved": 46,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1662
+ },
+ "CUIControlButtonCharGenMemorizedArcaneSpellSelection": {
+  "linux_size": 1926,
+  "members": 46,
+  "moved": 46,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1662
+ },
+ "CUIControlButtonCharGenMemorizedDivineSpellSelection": {
+  "linux_size": 1926,
+  "members": 46,
+  "moved": 46,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1662
+ },
+ "CUIControlButtonCharGenMenu": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenPopupCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenPopupDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenPortrait": {
+  "linux_size": 1910,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharGenRaceSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharGenSkillsHotArea": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenSkillsPlusMinus": {
+  "linux_size": 1906,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlButtonCharGenSoundPlay": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharGenSubRaceSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharacter5EA7D0": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacter5EA900": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacter5EAA30": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacter5EBC60": {
+  "linux_size": 1926,
+  "members": 46,
+  "moved": 46,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1662
+ },
+ "CUIControlButtonCharacterAbilitiesHotArea": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterAbilitiesPlusMinus": {
+  "linux_size": 1906,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlButtonCharacterAppearanceCustom": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterAppearanceLeft": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterAppearanceRight": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterBiographyClear": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterBiographyRevert": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterClassSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharacterCustomize": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterCustomizeMenu": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterError": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterExport": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterFeatsCircle": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterFeatsHotArea": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterFeatsPlusMinus": {
+  "linux_size": 1906,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlButtonCharacterHatedRaceSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharacterInformation": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterInformationFolder": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharacterLevelUp": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterPopupCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterPopupDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterPortrait": {
+  "linux_size": 1910,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonCharacterSkillsHotArea": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterSkillsPlusMinus": {
+  "linux_size": 1906,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlButtonCharacterSoundPlay": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonCharacterSpecializationSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonClericWizardSpecializationSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonClock": {
+  "linux_size": 2586,
+  "members": 46,
+  "moved": 46,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2082
+ },
+ "CUIControlButtonConnection604C30": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnection6052A0": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonConnection605570": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionCreateGameNewGame": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionErrorButton": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionGameMode": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionJoinGame": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionLoadGame": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionLobbyMenu": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionNewGame": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionPopupCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionPopupDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionProtocolProtocol": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonConnectionQuickLoad": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionQuitGame": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonConnectionSerialBaudRate": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonConnectionSerialPort": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonContractDialogChatMedium": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonDialog": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonExpandDialogChatSmall": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonGeneralBase": {
+  "linux_size": 1920,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1652
+ },
+ "CUIControlButtonGeneralCharacter": {
+  "linux_size": 1920,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1652
+ },
+ "CUIControlButtonGeneralInventory": {
+  "linux_size": 1920,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1652
+ },
+ "CUIControlButtonGeneralJournal": {
+  "linux_size": 1920,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1652
+ },
+ "CUIControlButtonGeneralMap": {
+  "linux_size": 1920,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1652
+ },
+ "CUIControlButtonGeneralMultiPlayer": {
+  "linux_size": 1920,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1652
+ },
+ "CUIControlButtonGeneralOptions": {
+  "linux_size": 1920,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1652
+ },
+ "CUIControlButtonGeneralOptionsFromMainMenu": {
+  "linux_size": 1920,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1652
+ },
+ "CUIControlButtonGeneralSpellbook": {
+  "linux_size": 1920,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1652
+ },
+ "CUIControlButtonGeneralWorld": {
+  "linux_size": 1920,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1652
+ },
+ "CUIControlButtonHotArea": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonInformationBiography": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonInformationDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonInventoryAbilitiesAbility": {
+  "linux_size": 1970,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1706
+ },
+ "CUIControlButtonInventoryAppearance": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonInventoryColor": {
+  "linux_size": 1918,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonInventoryColorChoice": {
+  "linux_size": 1918,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonInventoryError": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonInventoryHistoryAbilities": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonInventoryHistoryCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonInventoryHistoryDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonInventoryHistoryIcon": {
+  "linux_size": 2216,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1880
+ },
+ "CUIControlButtonInventoryHistoryImage": {
+  "linux_size": 1910,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonInventoryHistoryUse": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonInventoryRequesterCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonInventoryRequesterDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonInventoryRequesterItem": {
+  "linux_size": 1910,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonInventoryRequesterPlusMinus": {
+  "linux_size": 1906,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlButtonInventorySlot": {
+  "linux_size": 1910,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonInventoryWeaponSet": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonJournalAnnotate": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonJournalError": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonJournalScroll": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonKeymap": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonLoadCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonLoadDelete": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonLoadError": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonLoadLoad": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonLoadPortrait": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonLoadScreenShot": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonMapAreaMap": {
+  "linux_size": 2424,
+  "members": 61,
+  "moved": 61,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2012
+ },
+ "CUIControlButtonMapError": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonMapNote": {
+  "linux_size": 1924,
+  "members": 46,
+  "moved": 46,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1660
+ },
+ "CUIControlButtonMapNoteCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonMapNoteDelete": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonMapNoteDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonMapNoteFlagChoice": {
+  "linux_size": 1916,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1652
+ },
+ "CUIControlButtonMapShowNotes": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonMapWorld": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonMonkPaladinSpecializationSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonMoviesCredits": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonMoviesDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonMoviesPlay": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonMultiPlayerHotArea": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonMultiPlayerPortrait": {
+  "linux_size": 1910,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonOptionsError": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonOptionsGameCommand": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonOptionsHotArea": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonOptionsPopupCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonOptionsPopupDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonOptionsRadio": {
+  "linux_size": 1912,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1648
+ },
+ "CUIControlButtonOptionsSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonPlusMinus": {
+  "linux_size": 1906,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlButtonRest": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSaveCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSaveDelete": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSaveError": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSavePopupCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSavePopupDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSavePortrait": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSaveSave": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSaveScreenShot": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonScrollBar": {
+  "linux_size": 1920,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1648
+ },
+ "CUIControlButtonSelectAll": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerCharacter": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerError": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerLogout": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerModify": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerModifyCharacterCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerModifyCharacterCreate": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerModifyCharacterDelete": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerPartyCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerPartyDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerPartyModify": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSinglePlayerPartySelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonSinglePlayerPortrait": {
+  "linux_size": 1910,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonSinglePlayerReady": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonSinglePlayerViewCharacterDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSpellbookClassSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonSpellbookError": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSpellbookLevelSelection": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonSpellbookPopupDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonSpellbookSpell": {
+  "linux_size": 1928,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1664
+ },
+ "CUIControlButtonSpellbookSpellInfoIcon": {
+  "linux_size": 1918,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1654
+ },
+ "CUIControlButtonStart670770": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStartMenu": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreBarDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreBarPanel": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonStoreBuyDrinksDrink": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreBuySellBuy": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreBuySellSell": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreBuySpellBuy": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreCloseBag": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreError": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreGroupItem": {
+  "linux_size": 2216,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1884
+ },
+ "CUIControlButtonStoreIdentifyIdentify": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreOpenBag": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStorePopupDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreRentRoomRent": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreRentRoomRoomPicture": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonStoreRentRoomRoomSelect": {
+  "linux_size": 1910,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonStoreRequesterCancel": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreRequesterDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonStoreRequesterItem": {
+  "linux_size": 1910,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonStoreRequesterPlusMinus": {
+  "linux_size": 1906,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlButtonStoreStoreItem": {
+  "linux_size": 2216,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1884
+ },
+ "CUIControlButtonStoreStoreSpell": {
+  "linux_size": 1918,
+  "members": 45,
+  "moved": 45,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1654
+ },
+ "CUIControlButtonWorldContainerClose": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonWorldContainerIcon": {
+  "linux_size": 1910,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1646
+ },
+ "CUIControlButtonWorldContainerSlot": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonWorldDeathLoad": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonWorldDeathQuit": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonWorldMapDone": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlButtonWorldMapScroll": {
+  "linux_size": 1906,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlButtonWorldMapWorldMap": {
+  "linux_size": 1912,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1648
+ },
+ "CUIControlCharacterHotArea778ED0": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlEdit": {
+  "linux_size": 2856,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2220
+ },
+ "CUIControlEditCharGen": {
+  "linux_size": 2856,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2220
+ },
+ "CUIControlEditCharacter": {
+  "linux_size": 2856,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2220
+ },
+ "CUIControlEditConnectionWithDefault": {
+  "linux_size": 2856,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2224
+ },
+ "CUIControlEditInventoryRequesterAmount": {
+  "linux_size": 2854,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2220
+ },
+ "CUIControlEditLua": {
+  "linux_size": 2864,
+  "members": 43,
+  "moved": 43,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2228
+ },
+ "CUIControlEditMultiLine": {
+  "linux_size": 2800,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2204
+ },
+ "CUIControlEditMultiLineJournalAnnotation": {
+  "linux_size": 2800,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2204
+ },
+ "CUIControlEditMultiLineMapNote": {
+  "linux_size": 2800,
+  "members": 44,
+  "moved": 44,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2204
+ },
+ "CUIControlEditMultiLineScroller": {
+  "linux_size": 2808,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2212
+ },
+ "CUIControlEditMultiPlayerChat": {
+  "linux_size": 2856,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2220
+ },
+ "CUIControlEditSaveName": {
+  "linux_size": 2856,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2220
+ },
+ "CUIControlEditScrollBar": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlEditSinglePlayerChat": {
+  "linux_size": 2856,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2220
+ },
+ "CUIControlEditStoreRequesterAmount": {
+  "linux_size": 2856,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2220
+ },
+ "CUIControlEncumbrance": {
+  "linux_size": 3328,
+  "members": 46,
+  "moved": 46,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2936
+ },
+ "CUIControlLabel": {
+  "linux_size": 1528,
+  "members": 25,
+  "moved": 25,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1380
+ },
+ "CUIControlPortraitBase": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlPortraitGeneral": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlPortraitInventory": {
+  "linux_size": 1906,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1642
+ },
+ "CUIControlPortraitStore": {
+  "linux_size": 1902,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1638
+ },
+ "CUIControlPortraitWorld": {
+  "linux_size": 1908,
+  "members": 42,
+  "moved": 42,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1644
+ },
+ "CUIControlScrollBar": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarCharGenFeats": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarCharGenHatedRace": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarCharGenSkills": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarCharacterFeats": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarCharacterHatedRace": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarCharacterSkills": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarInventoryGround": {
+  "linux_size": 474,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarLoadGames": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarSaveGames": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarSinglePlayerParties": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarSpellbookKnownSpells": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarStoreBuyDrinksDrink": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarStoreGroup": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarStoreIdentify": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarStoreSpell": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarStoreStore": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollBarWorldContainer": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlScrollbarCharacter5F9410": {
+  "linux_size": 480,
+  "members": 31,
+  "moved": 31,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 332
+ },
+ "CUIControlSlider": {
+  "linux_size": 784,
+  "members": 35,
+  "moved": 35,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 540
+ },
+ "CUIControlSliderOptionsSlider": {
+  "linux_size": 784,
+  "members": 35,
+  "moved": 35,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 540
+ },
+ "CUIControlTextDisplay": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayChapter": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayCharGenExportCharacters": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayCharGenImportCharacters": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayCharGenPortraits": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayCharGenSoundSounds": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayCharacterExportCharacters": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayCharacterPortraits": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayCharacterScriptScripts": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayCharacterSoundSounds": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayConnection604E90": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayConnectionModems": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayConnectionTCPIPSessions": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayDialog": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayJournal": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIControlTextDisplayMovies": {
+  "linux_size": 3048,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2748
+ },
+ "CUIManager": {
+  "linux_size": 254,
+  "members": 22,
+  "moved": 18,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 202
+ },
+ "CUIPanel": {
+  "linux_size": 448,
+  "members": 18,
+  "moved": 17,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 304
+ },
+ "CUnknown1": {
+  "linux_size": 2,
+  "members": 1,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 2
+ },
+ "CUnknown2": {
+  "linux_size": 88,
+  "members": 7,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 52
+ },
+ "CUtil": {
+  "linux_size": 1,
+  "members": 0,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1
+ },
+ "CVEFEvent": {
+  "linux_size": 224,
+  "members": 7,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 224
+ },
+ "CVEFHeader": {
+  "linux_size": 36,
+  "members": 9,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CVRamPool": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CVariable": {
+  "linux_size": 84,
+  "members": 7,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CVariableHash": {
+  "linux_size": 24,
+  "members": 2,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "CVariableHashBase": {
+  "linux_size": 16,
+  "members": 1,
+  "moved": 1,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CVidBitmap": {
+  "linux_size": 288,
+  "members": 8,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 184
+ },
+ "CVidBlitter": {
+  "linux_size": 360,
+  "members": 16,
+  "moved": 10,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 256
+ },
+ "CVidCell": {
+  "linux_size": 338,
+  "members": 14,
+  "moved": 11,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 218
+ },
+ "CVidFont": {
+  "linux_size": 1408,
+  "members": 26,
+  "moved": 23,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 1280
+ },
+ "CVidFontRegistryEntry": {
+  "linux_size": 96,
+  "members": 11,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
+ "CVidImage": {
+  "linux_size": 256,
+  "members": 3,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 160
+ },
+ "CVidInf": {
+  "linux_size": 2184,
+  "members": 50,
+  "moved": 50,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1856
+ },
+ "CVidMode": {
+  "linux_size": 320,
+  "members": 41,
+  "moved": 41,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 248
+ },
+ "CVidMosaic": {
+  "linux_size": 288,
+  "members": 7,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 180
+ },
+ "CVidPalette": {
+  "linux_size": 40,
+  "members": 9,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 36
+ },
+ "CVidPoly": {
+  "linux_size": 56,
+  "members": 6,
+  "moved": 5,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 24
+ },
+ "CVidTile": {
+  "linux_size": 272,
+  "members": 5,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 168
+ },
+ "CVideo": {
+  "linux_size": 516,
+  "members": 28,
+  "moved": 22,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 360
+ },
+ "CVideo3d": {
+  "linux_size": 1,
+  "members": 0,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1
+ },
+ "CVisibilityMap": {
+  "linux_size": 128,
+  "members": 15,
+  "moved": 14,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 96
+ },
+ "CVisualEffect": {
+  "linux_size": 808,
+  "members": 39,
+  "moved": 39,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 708
+ },
+ "CVisualEffectBase": {
+  "linux_size": 448,
+  "members": 12,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 448
+ },
+ "CVisualEffectFile": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 16
+ },
+ "CVoice": {
+  "linux_size": 32,
+  "members": 4,
+  "moved": 4,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 20
+ },
+ "CWarp": {
+  "linux_size": 80,
+  "members": 3,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 40
+ },
+ "CWeaponIdentification": {
+  "linux_size": 16,
+  "members": 4,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ },
+ "CWeather": {
+  "linux_size": 464,
+  "members": 21,
+  "moved": 10,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 372
+ },
+ "CWhenStruckEntry": {
+  "linux_size": 28,
+  "members": 4,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 28
+ },
+ "CWorldMap": {
+  "linux_size": 40,
+  "members": 5,
+  "moved": 2,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 28
+ },
+ "CWorldMapArea": {
+  "linux_size": 240,
+  "members": 19,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 240
+ },
+ "CWorldMapData": {
+  "linux_size": 184,
+  "members": 14,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 184
+ },
+ "CWorldMapFile": {
+  "linux_size": 24,
+  "members": 3,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 3,
+  "win32_size": 16
+ },
+ "CWorldMapHeader": {
+  "linux_size": 8,
+  "members": 2,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "CWorldMapLinks": {
+  "linux_size": 216,
+  "members": 11,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 216
+ },
+ "Icewind586B70": {
+  "linux_size": 24,
+  "members": 1,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "IcewindCGameEffectAegis": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectAlicornLanceGlow": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectAnimalRage": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectAnimationRemove": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectApplyEffectsList": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectAreaOfEffect": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectArmorOfFaith": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectBane": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectBarkskin": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectBeholderDispelMagic": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectBeltynsBurningBlood": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectBleedingWounds": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectBlink": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectCallLightning": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectCastingGlow": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectCloakOfFear": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectColorGlowDissipate": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectDamageReduction": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectDeathWard": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectDominate": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectEnergyDrain": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectEnfeeblement": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectEntropyShield": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectExecutionersEyes": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectEyeOfFortitude": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectEyeOfMage": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectEyeOfMind": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectEyeOfSpirit": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectEyeOfStone": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectEyeOfSword": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectEyeOfVenom": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectFeatArterialStrike": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectFeatExpertise": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectFeatHamstring": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectFeatPowerAttack": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectFeatRapidShot": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectFireshield": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectFloatText": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectForceMovementRate": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectFreeAction": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectGlobeOfInvulnerability": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectHarpyWail": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectHolyPower": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectHopelessness": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectImmunityToBackstab": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectImmunityToEffectAndResource": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectImmunityToResource": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectJackalwereGaze": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectLowerResistance": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectMaceOfDisruption": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectMagicalRest": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectNausea": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectOtilukesResilientSphere": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectPersistantEffect": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectPrayer": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectProjectile": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectProtectionFromArrows": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectProtectionFromElements": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectProtectionFromEvil": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectRangerTracking": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectRecitation": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectRemoveAllOfType": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectRemoveConfusion": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectRemoveEffectOfResource": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectRemoveSevenEyes": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectRestoration": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectRighteousWrathOfFaithful": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectRodOfSmiting": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectSalamanderAura": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectSavingThrowChange": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectSetGlobal": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectSetSpellState": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectShroudOfFlame": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectSlowPoison": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectSmiteEvil": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectStaticCharge": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectStormShell": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectSummon": {
+  "linux_size": 448,
+  "members": 49,
+  "moved": 49,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 404
+ },
+ "IcewindCGameEffectSuppressHPDisplay": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectTensersTransformation": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectTortoiseShell": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectTurnUndead": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectUmberHulkGaze": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectUnconsciousness": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectVampiricTouch": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectVisualEffect": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectVisualSpellHit": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectVitriolicSphere": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCGameEffectWhenStruck": {
+  "linux_size": 432,
+  "members": 47,
+  "moved": 47,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 396
+ },
+ "IcewindCProjectileChainLightning": {
+  "linux_size": 968,
+  "members": 75,
+  "moved": 75,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 712
+ },
+ "IcewindCProjectileScorcher": {
+  "linux_size": 992,
+  "members": 83,
+  "moved": 83,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 740
+ },
+ "IcewindCProjectileTargetEntry": {
+  "linux_size": 8,
+  "members": 2,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 8
+ },
+ "IcewindCProjectileTargetMap": {
+  "linux_size": 96,
+  "members": 11,
+  "moved": 11,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 44
+ },
+ "IcewindCProjectileWallTargetMap": {
+  "linux_size": 136,
+  "members": 15,
+  "moved": 15,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 88
+ },
+ "IcewindCVisualEffect": {
+  "linux_size": 12,
+  "members": 6,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 12
+ },
+ "IcewindMisc": {
+  "linux_size": 1,
+  "members": 0,
+  "moved": 0,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 1
+ },
+ "TString": {
+  "linux_size": 24,
+  "members": 4,
+  "moved": 3,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 16
+ }
+}

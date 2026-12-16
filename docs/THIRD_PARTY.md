@@ -98,4 +98,6 @@ The structural-parity gate itself — tools/parity/run.py (the changed-functions
 | `tools/parity/struct_layout_audit.py` | `scripts/struct_layout_audit.py` (the `/* 0xNNN */` layout audit) | as above |
 | `tools/parity/parity_offsets.py` | `scripts/parity_offsets.py` (the thiscall member audit; his `scripts/sym.py`/`scripts/src_find.py` dependencies rehosted on direct capstone disassembly and marker scans) | as above |
 
+## ie-pdb2linux
 
+`third_party/ie_pdb2linux/` (`msf.py`, `tpi.py`, `model.py`) is the PDB reader of [sad0/ie-pdb2linux](https://github.com/sad0/ie-pdb2linux), vendored unchanged at `4e5c05cda5c9`. `tools/offset_table.py` uses it to read the Win32 member offsets for [docs/offsets](offsets/README.md). Copyright (c) 2026 sad0, MIT License; the full text is in `third_party/ie_pdb2linux/LICENSE`.
