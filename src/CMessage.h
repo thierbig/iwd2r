@@ -2103,6 +2103,10 @@ public:
     /* 0015 */ BYTE m_nLevel;
 };
 
+// pack(2): the exe stores m_projectileTargetId unaligned at +0xE and field_1E
+// at +0x1E (sizeof 0x24); without the pragma ours lands them at +0x10/+0x20
+// (sizeof 0x28) and field_20 moves out of the 0x24-byte object.
+#pragma pack(push, 2)
 class CMessageFireProjectile : public CMessage {
 public:
     CMessageFireProjectile(WORD projectileType, LONG projectileTargetId, const CPoint& projectileTarget, LONG height, LONG caller, LONG target, unsigned char a7);
@@ -2120,11 +2124,18 @@ public:
     /* 001E */ unsigned char field_1E;
     /* 0020 */ int field_20;
 };
+#pragma pack(pop)
+static_assert(sizeof(void*) != 4 || sizeof(CMessageFireProjectile) == 0x24,
+              "CMessageFireProjectile must match the packed exe layout");
 
 // The spell-hit projectile a sprite reports to the other players' machines
 // (vtable 0x84D4F4, subtype 115). Its ctor stores the projectile type it
 // receives plus one, so the message carries 0x1001+n for a spell-hit type n
 // and 0xD3 for the reserved 0xD2, the two forms DecodeProjectile understands.
+// pack(2), same reasoning as CMessageFireProjectile above: the exe ctor
+// (0x500960) stores targetId at +0xE, the CPoint at +0x12, height at +0x1A
+// and field_1E at +0x1E, with field_20 at +0x20 (sizeof 0x24).
+#pragma pack(push, 2)
 class CMessageSpellHitEffectSecondaryProjectile : public CMessage {
 public:
     CMessageSpellHitEffectSecondaryProjectile(WORD projectileType, LONG projectileTargetId, const CPoint& projectileTarget, LONG height, LONG caller, LONG target, unsigned char a7);
@@ -2142,6 +2153,10 @@ public:
     /* 001E */ unsigned char field_1E;
     /* 0020 */ int field_20;
 };
+#pragma pack(pop)
+static_assert(sizeof(void*) != 4 ||
+                  sizeof(CMessageSpellHitEffectSecondaryProjectile) == 0x24,
+              "CMessageSpellHitEffectSecondaryProjectile must match the packed exe layout");
 
 class CMessageStopEscapeArea : public CMessage {
 public:
