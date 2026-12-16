@@ -15120,14 +15120,19 @@ void CMessageInsertAction::MarshalMessage(BYTE** pData, DWORD* dwSize)
     *dwSize += static_cast<DWORD>(m_action.GetString2().GetLength()) + sizeof(SHORT);
     *dwSize += sizeof(CPoint);
 
-    // NOTE: The exe computes the same prefix but then adds 0x26 where the body
-    // writes 0xC + 2 + 2 + 8 (fourteen bytes less plus the two length
-    // prefixes): one 0x1A-byte object block too many (0x500FBC). Its closing
-    // UTIL_ASSERT (0x5013DE) would therefore fire for every marshalled insert
-    // action, which is only reached from the multiplayer Send branch
-    // (CMessageHandler::Send). Ours reports the count it writes, so the
-    // closing assert holds and the body matches the unmarshal's layout (and
-    // CMessageAddAction's, byte for byte); the bytes are the exe's.
+    // NOTE: The exe's dwSize walk matches ours add for add: after the same
+    // 0xA prefix and per-object (GetName length + 2 SHORT) it adds a constant
+    // 0x1A per object (nine selector bytes + class-mask DWORD + PLAYER_ID +
+    // LONG + five special-case bytes) three times, folds the third object's
+    // 0x1A together with the 0xC of three specific-id LONGs into one
+    // `add [ebx], 0x26` (0x500FBC), then adds (string length + 2) twice and
+    // 8 for m_dest. Ours reaches the same total by spelling each piece out.
+    // The closing assert holds in the exe too: it compares the running cnt
+    // against *dwSize (cmp ebp, [ebx] at 0x5013CC) and only calls UtilAssert
+    // (line 0x3350, 0x5013E2) on mismatch. An earlier note here claimed the
+    // exe over-counted by one 0x1A block and tripped the assert on every
+    // marshal -- disassembly disproves that; the bodies agree byte for byte
+    // (and with CMessageAddAction's).
     UTIL_ASSERT(*dwSize <= STATICBUFFERSIZE);
 
     DWORD cnt = 0;
