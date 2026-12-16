@@ -46,3 +46,28 @@ the guards/wire bytes the test is named too.
 | 0x436610 | CBaldurMessage::OnRestAnnounce | SKIP-MP | tests/test_network.cpp (guards) | MP-only rest announce (client-side guard shape); no old line |
 | 0x436b60 | CBaldurMessage::OnMovieAnnounce | SKIP-MP | tests/test_network.cpp (guards) | MP-only movie announce; no old line |
 | 0x436df0 | CBaldurMessage::SendReformPartyAnnounceStatus | SKIP-MP | tests/test_network.cpp wire-byte pins | MP reform-party send; unchanged (203-emu-2: SKIP) |
+| 0x436ef0 | CBaldurMessage::OnReformPartyAnnounce | SKIP-MP | tests/test_network.cpp (guards) | MP-only handler (session+host guards), CheckEnableLeftPanel on live UI; no old line |
+| 0x437050 | CBaldurMessage::OnWeatherBroadcast | SKIP-MP | tests/test_network.cpp (guards) | MP-only weather broadcast → CWeather::SetCurrentWeather; no old line |
+| 0x4371b0 | CBaldurMessage::OnTimeSynchBroadcast | SKIP-MP | tests/test_network.cpp (guards) | MP-only time synch → CTimerWorld::CheckForTriggerEventPast; no old line |
+| 0x437390 | CBaldurMessage::OnTimeChangeToServer | SKIP-MP | tests/test_network.cpp (guards) | MP-only time change → CTimerWorld::AdvanceCurrentTime; no old line |
+| 0x437d20 | CBaldurMessage::OnLeaveAreaLuaCancel | SKIP-MP | tests/test_network.cpp (guards) | exemption: "only a network client gets" the message; SP-dead per ADR 0002; no old line |
+| 0x4381c0 | CBaldurMessage::SendLeaveAreaLuaPanic | SKIP-MP | tests/test_network.cpp | first guard m_bConnectionEstablished; unchanged (203-emu-4: SKIP, dead in SP) |
+| 0x438f40 | CBaldurMessage::OnLeaveAreaNameCancel | SKIP-MP | tests/test_network.cpp (guards) | client-only LEAVEAREANAME permit reply; no old line |
+| 0x43b380 | CBaldurMessage::OnDeleteAreaResult | SKIP-MP | tests/test_sp_host.cpp (guards) | host-only DELETEAREA 114 vote; exemption cites ADR 0002 directly; no old line |
+| 0x43b4c0 | CBaldurMessage::GetDeleteAreaString | SKIP-COVERED | tests/test_sp_host.cpp [sp-host][data] | poll-string engine state; poll checks covered; no old line |
+| 0x43b780 | CBaldurMessage::CancelDeleteAreaPoll | SKIP-COVERED | tests/test_sp_host.cpp [sp-host][data] | host-pair guard + ballot reset ported; test pins it; no old line |
+| 0x43b980 | CBaldurMessage::DeleteAreaBallotResult | SKIP-COVERED | tests/test_sp_host.cpp [sp-host][data] | ballot state + GetPlayerID; test pins it; no old line |
+| 0x43c4a0 | CBaldurMessage::HandleBlockingMessages | SKIP-COVERED | tests/test_message_character_update.cpp | poll loop with a queued MG frame; unchanged (203-emu-4: SKIP) |
+| 0x43dc40 | CBaldurMessage::OnDemandCharacterUpdate | SKIP-MP | tests/test_message_character_update.cpp | live MP session + object/remote arrays; no old line |
+| 0x43de50 | CBaldurMessage::OnCharacterUpdate | SKIP-MP | tests/test_message_character_update.cpp | live session + remote mapping + GetDeny sprite; no old line |
+| 0x43e060 | CMessageDisplayText::GetMsgSubType | SKIP-COVERED | oracle case messages-43E060 | constant return (BYTE 0x84CEE7 = 16); an oracle case already compares it; unchanged (203-emu-4: SKIP) |
+| 0x43f900 | FUN_0043f900 (CBaldurProjector subtitle teardown) | SKIP-OS | — | releases through pVidMode->pSurfaces[8] (DirectDraw surface); semantics pinned by tests/test_projector.cpp; no old line |
+| 0x453490 | CMessageSaveGame::CMessageSaveGame | SKIP-COVERED | tests/test_save_screens.cpp | 3-arg store ctor; covered; no old line |
+| 0x453510 | CMessage95::GetCommType | SKIP-COVERED | tests/test_message_link_95.cpp | one-line getter pinned through CMessage95; unchanged (203-emu-4: SKIP) |
+| 0x45b290 | sub_45B290 (strcmp wrapper) | SKIP-COVERED | tests for EvaluateStatusTrigger arms 0x40B5/B6/B7 | two-line strcmp helper of covered callers; strstr/strcmp stubs exist so it would be EMU, but covered; no old line |
+| 0x45c290 | CGameAIBase::sub_45C290 | SKIP-COVERED | tests for the calling arms (SetTargetObject path) | share resolve + SetTargetObject; covered; no old line |
+| 0x45d560 | CGameAIBase::GetReaction | BART | CInfGame::GetRuleTables (+0x1C54) + GetReputation | reads CInfGame rule tables/reputation as its main input (C2DArray::GetAtLong); no old line |
+| 0x45fed0 | CGameAIBase::StartTimer | SKIP-COVERED | tests/test_ai.cpp [ai][data] | timer-list AddTail; scripts using it run under the test; no old line |
+| 0x464eb0 | CGameAIBase::GiveItemCreate | SKIP-COVERED | tests/test_combat.cpp | driven end-to-end; unchanged (203-emu-4: SKIP) |
+| 0x466750 | CGameAIBase_MultiPlayerSync | SKIP-MP | — | MP only, ACTION_DONE in single player (exemption states it); no old line |
+| 0x466910 | CGameAIBase::LeaveAreaLUAPanic | SKIP-MP | connected-branch test pins both arms | connected branch needs an established session; no old line |
