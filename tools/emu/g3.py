@@ -37,6 +37,9 @@ EXE_VERTSORT = 0x992       # m_lVertSort; MFC head pointer at +4 (0x996)
 EXE_VERTSORTB = 0x9AE      # m_lVertSortBack; head at +4 (0x9B2)
 EXE_SEARCH = 0x76C         # m_search CSearchBitmap subobject
 EXE_WH = 0x852             # search-grid width/height words (8 bytes)
+EXE_VIS_BASE = 0x860       # m_visibility CVisibilityMap subobject (0x46bad0)
+EXE_VIS_WIDTH = 0x866      # CVisibilityMap::m_nWidth (SHORT, vis+6)
+EXE_VIS_HEIGHT = 0x868     # CVisibilityMap::m_nHeight (SHORT, vis+8)
 
 # exe CPtrList / node geometry
 LIST_SZ = 0x18
@@ -67,9 +70,14 @@ def area_offsets(side, pdb=None):
                 'front': EXE_VERTSORT + 4,
                 'back': EXE_VERTSORTB + 4,
                 'search': EXE_SEARCH,
-                'wh': EXE_WH}
+                'wh': EXE_WH,
+                'vis': EXE_VIS_BASE,
+                'visw': EXE_VIS_WIDTH,
+                'vish': EXE_VIS_HEIGHT}
     import layout
     ao = layout.our_offsets(pdb, 'CGameArea')
+    vo = layout.our_offsets(pdb, 'CVisibilityMap')
+    vis = ao['m_visibility'][0]
     gsd = layout.nested_offset(pdb, 'CSearchBitmap',
                                ('m_GridSquareDimensions',))
     return {'pgame': ao['m_pGame'][0],
@@ -77,7 +85,10 @@ def area_offsets(side, pdb=None):
             'back': ao['m_lVertSortBack'][0] + 4,
             'search': ao['m_search'][0],
             'wh': ao['m_search'][0]
-                  + (gsd[0] if isinstance(gsd, tuple) else gsd)}
+                  + (gsd[0] if isinstance(gsd, tuple) else gsd),
+            'vis': vis,
+            'visw': vis + vo['m_nWidth'][0],
+            'vish': vis + vo['m_nHeight'][0]}
 
 
 def alloc_nodes(alloc):
@@ -90,10 +101,12 @@ def _chain(m, nodes, ids):
     """Write a NULL-terminated MFC node chain; returns (head, tail)."""
     n = len(ids)
     assert n <= NODE_MAX, len(ids)
+    prev = 0
     for i in range(NODE_MAX):
         nid = ids[i] if i < n else 0
         nxt = nodes[i + 1] if i + 1 < n else 0
-        m.uc.mem_write(nodes[i], struct.pack('<IIi', nxt, 0, nid))
+        m.uc.mem_write(nodes[i], struct.pack('<IIi', nxt, prev, nid))
+        prev = nodes[i]
     return (nodes[0] if n else 0, nodes[n - 1] if n else 0)
 
 
@@ -118,6 +131,8 @@ def plant_area(m, side, area, inp, offs, area_sz=AREA_SZ, game_pad=0,
 
     wr(offs['wh'], struct.pack('<ii', inp.get('width', 0),
                                inp.get('height', 0)))
+    wr(offs['visw'], struct.pack('<h', inp.get('visw', 0)))
+    wr(offs['vish'], struct.pack('<h', inp.get('vish', 0)))
     wr(offs['pgame'], struct.pack('<I', (game + game_pad) & 0xFFFFFFFF))
     for key in ('front', 'back'):
         ids = inp.get(key) or []
