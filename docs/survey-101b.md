@@ -126,3 +126,33 @@ the guards/wire bytes the test is named too.
 | 0x512c80 | CMessage95::UnmarshalMessage | SKIP-COVERED | tests/test_message_link_95.cpp | both unknown-id arms + codec round trip; no old line |
 | 0x512d50 | CMessage95::Run | SKIP-COVERED | tests/test_message_link_95.cpp | both guards, type checks, registry call, denies; no old line |
 | 0x514360 | CMessageChapterDone::UnmarshalMessage | SKIP-COVERED | tests/test_message_chapter_done.cpp | resolve/reject arms + round trip; unchanged (203-emu-4: SKIP) |
+| 0x5143d0 | CMessageChapterDone::Run | SKIP-COVERED | tests/test_message_chapter_done.cpp | alongside 0x514360; no old line |
+| 0x514f00 | CMessage120::Run | SKIP-MP | native stub-network test | host-only: body returns unless GetSessionHosting() (ADR 0002); test pins it; no old line |
+| 0x515ba0 | CMessageStoreMarkup::MarshalMessage | SKIP-COVERED | tests/test_ai.cpp [ai][data] session test | pins store resref + three markups + subtype 108; no old line |
+| 0x515c50 | CMessageStoreMarkup::UnmarshalMessage | SKIP-COVERED | tests/test_ai.cpp [ai][data] session test | inverse of 0x515BA0 on the same built message; no old line |
+| 0x518560 | CMultiplayerSettings::sub_518560 | SKIP-COVERED | unit test of 0x437950 | six-slot viewed-character byte count; unchanged (203-emu-4: SKIP) |
+| 0x51c330 | FUN_0051c330 | SKIP-COVERED | tests/test_visual_projectiles.cpp [visualprojectile] | needs object array + area; no old line |
+| 0x51c6e0 | FUN_0051c6e0 | SKIP-COVERED | tests/test_visual_projectiles.cpp [visualprojectile] | rand counts pinned; no old line |
+| 0x51cc00 | FUN_0051cc00 | SKIP-OS | — | rendering into shim surfaces (test_visual_projectiles.cpp pins it); no old line |
+| 0x51eaf0 | CProjectile_DecodeProjectile | NEEDS-FIXTURE | — | partial port, builds engine classes for every hit; needs G4-RES planted projectile BAM/palette blobs; no old line |
+| 0x52a1a0 | CProjectile::DeliverEffects | NEEDS-FIXTURE | — | needs a target sprite + message-handler queue (G2 landed, handler fixture missing); no old line |
+| 0x52b150 | FUN_0052b150 | SKIP-COVERED | tests/test_visual_projectiles.cpp [visualprojectile] | master palette bitmap; no old line |
+| 0x52b190 | FUN_0052b190 | SKIP-OS | — | rendering into shim surfaces (test pins it); no old line |
+| 0x530010 | CProjectile84DE94::Fire | SKIP-COVERED | tests/test_visual_projectiles.cpp searing light | unchanged (203-emu-2: SKIP) |
+| 0x530300 | FUN_00530300 | SKIP-COVERED | tests/test_visual_projectiles.cpp SPBOOM | unchanged (203-emu-2: SKIP) |
+| 0x530510 | FUN_00530510 | SKIP-COVERED | tests/test_visual_projectiles.cpp PlayAt | unchanged (203-emu-4: SKIP) |
+| 0x5348c0 | CProjectileShaft_Construct | SKIP-COVERED | tests/test_visual_projectiles.cpp [visualprojectile] | BAM + master palette; no old line |
+| 0x535100 | CProjectileShaft_Fire | SKIP-COVERED | tests/test_visual_projectiles.cpp Fire | unchanged (203-emu-4: SKIP) |
+| 0x535320 | FUN_00535320 | SKIP-COVERED | tests/test_visual_projectiles.cpp | DDoorH BAMs via shims; unchanged (203-emu-4: SKIP) |
+| 0x5357b0 | FUN_005357b0 | SKIP-COVERED | tests/test_visual_projectiles.cpp [visualprojectile] | DDoorH BAMs + area; no old line |
+| 0x535a40 | FUN_00535a40 | SKIP-OS | — | rendering into shim surfaces (test pins it); no old line |
+| 0x535d20 | FUN_00535d20 | SKIP-COVERED | tests/test_visual_projectiles.cpp [visualprojectile] | object array + target in area; no old line |
+| 0x535f20 | FUN_00535f20 | SKIP-COVERED | tests/test_visual_projectiles.cpp [visualprojectile] | BAM + palette bitmaps; no old line |
+| 0x536380 | FUN_00536380 | SKIP-COVERED | tests/test_visual_projectiles.cpp [visualprojectile] | object array + area; no old line |
+| 0x5363f0 | FUN_005363f0 | SKIP-OS | — | rendering into shim surfaces (test pins it); no old line |
+| 0x5366f0 | FUN_005366f0 | SKIP-COVERED | tests/test_visual_projectiles.cpp [visualprojectile] | object array + target in area; no old line |
+| 0x536f40 | CProjectile::CompressTime | NEEDS-FIXTURE | — | WSO-imported body never exercised; needs a planted projectile with animation-timing fields; no old line |
+| 0x537010 | std::set<LONG>::_Tree ctor (type-210 carrier) | TRIVIAL | clone a pure-args case | constant nil-sentinel init (G9-STL family); changed — old 203-emu-4 SKIP "STL helper", G9 landed since |
+| 0x54a510 | CSpell_DecodeEffect | SKIP-COVERED | [spell][data] Catch2 test | needs loaded SPL + sprite; no old line |
+| 0x54d5a0 | CSwitchCDStatus::Update | SKIP-COVERED | tests/test_gam.cpp [data] | resource branches driven; draw arm needs a video surface; no old line |
+| 0x5525c0 | CVisibilityMap::GetSubTileCode | SKIP-COVERED | tests/test_vid.cpp sub_tile_code | reads only the visibility map; no old line |
