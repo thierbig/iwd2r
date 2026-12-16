@@ -13,7 +13,7 @@ constant/≤~12-byte body), **NEEDS-FIXTURE(x)** (one missing harness capability
 **SKIP-COVERED** (named test/replay already pins it), **BART** (reads
 CInfGame/CGameSprite/CRuleTables state as its main input — Bart's Windows-oracle lane).
 
-Status: in progress (rows 1-70 of 157).
+Status: in progress (rows 1-110 of 157).
 
 | address | name | verdict | closest case / missing fixture | reason |
 |---|---|---|---|---|
@@ -87,3 +87,43 @@ Status: in progress (rows 1-70 of 157).
 | 0x4f6bb0 | CMessage95::GetMsgSubType | SKIP-COVERED | tests/test_message_link_95.cpp | subtype byte verified there |
 | 0x4f6cb0 | CMessageChapterDone::GetMsgSubType | SKIP-COVERED | tests/test_message_chapter_done.cpp | covered alongside the chapter-done message's own test |
 | 0x4f6ee0 | CMessageStoreMarkup::GetMsgSubType | SKIP-COVERED | store/session round-trip tests pin subtype 108 | same accessor shape; pinned by the session/store tests |
+| 0x4fcf00 | CMessageDoorOpen::MarshalMessage | EMU | c504c40 (planted-this marshal record builder) | fixed-field stores over this + out-buffer, same family/shape as the SaveGame::MarshalMessage case (no stubs needed) |
+| 0x4fd930 | CMessageContinueDialog::MarshalMessage | EMU | cites row 0x4fcf00 (c504c40) | same codec family, fixed fields |
+| 0x4fdd30 | CMessageContinueDialog::UnmarshalMessage | EMU | c511f40 (planted pData wire buffer) | parses wire fields into a fresh message — the ProjectileTrailingVFX unmarshal case's exact pattern |
+| 0x5009b0 | CMessageSpellHitEffectSecondaryProjectile::GetMsgSubType | SKIP-COVERED | tests/test_ai.cpp + tests/test_projectile.cpp (subtype 115) | per its own exemption: both tests check the returned value |
+| 0x5009c0 | CMessageSpellHitEffectSecondaryProjectile::MarshalMessage | NEEDS-FIXTURE(G2: live CGameObjectArray + remote object array) | G2 | exemption: the body needs the object array and the remote object array (id translation) — not a pure record builder |
+| 0x5017e0 | CMessageInsertResponse::MarshalMessage | EMU | cites row 0x4fcf00 (c504c40) | fixed-field record builder |
+| 0x501fe0 | CMessageInsertResponse::UnmarshalMessage | EMU | cites row 0x4fdd30 (c511f40) | planted buffer parse |
+| 0x502b40 | CMessageLoadDialog::MarshalMessage | EMU | cites row 0x4fcf00 (c504c40) | fixed fields (+CString via the landed CString fixtures) |
+| 0x502d60 | CMessageLoadDialog::UnmarshalMessage | EMU | cites row 0x4fdd30 (c511f40) | planted buffer parse |
+| 0x50d6f0 | CMessageSpriteUpdate::Run | SKIP-MP | ADR 0002 | network-sprite resync receive handler: needs a standing game + remote-player ids; the receive path is not ported and SP never receives |
+| 0x514240 | CMessageChapterDone::MarshalMessage | SKIP-COVERED | tests/test_message_chapter_done.cpp (alongside 0x514360) | per its own exemption |
+| 0x517510 | CMultiplayerSettings::CMultiplayerSettings | SKIP-COVERED | tests/test_network.cpp pins the field_B2 member-init | the ctor's one behavioral delta is test-pinned |
+| 0x51ae40 | FUN_0051ae40 | SKIP-COVERED | tests/test_visual_projectiles.cpp [visualprojectile] | rule-table + video-mode mapping already checked by the visual-projectile test |
+| 0x529660 | CProjectileBAM::SetAltPalette | NEEDS-FIXTURE(G4: planted CDimm/CRes — GetResObject + CRes::Request/CancelRequest stubs) | G4 | body drives the resource manager through g_pChitin->cDimm; the Task 98 port waived the 7 inlined SetResRef callees — an emu case needs the same res-stack stubs |
+| 0x533de0 | CProjectileFollowUp::CallBack | BART | G2+G3 composite | fires the follow-up payload at live targets in the loaded area — game state as main input |
+| 0x554b70 | CVisualEffect::AIUpdate | BART | G2+G3 composite | per-tick effect advance against live area/sprite state |
+| 0x55a610 | IcewindCProjectileTargetMap::Service | BART | cites row 0x554b70 | walks live projectiles/targets |
+| 0x56bf30 | CGameObject84F0DC_ctor | NEEDS-FIXTURE(unclear: ctor-arg shape unverified — likely stores live area/projectile pointers passed by the detonation site; verify stores-only before casing) | — | exemption reaches it only via a live detonation in a loaded area |
+| 0x5752e0 | CProjectileArea850384::AIUpdate | BART | G2+G3 composite | area-projectile tick over the live area |
+| 0x576150 | CProjectileArea8507C8::Fire | BART | cites row 0x5752e0 | fires into the live area |
+| 0x5767a0 | CProjectileArea850864::ApplyToTargets | BART | G2 composite | applies payload to live targets |
+| 0x5768c0 | CProjectileArea850900::ApplyToTargets | BART | cites row 0x5767a0 | same shape |
+| 0x576ce0 | CProjectileDBFireball::OnArrival | BART | G2+G3 composite | arrival damage application in the live area |
+| 0x57b1d0 | IcewindCProjectileScorcher::Fire | BART | cites row 0x576ce0 | rebuilds the 7-arg strike frame against live pArea/source/target (57B1D0.md byte-compare) |
+| 0x57b780 | IcewindCProjectileScorcher::Render | SKIP-OS | — | drives the video/blit stack (needstate SKIP-VIDEO deliverables) |
+| 0x57c1d0 | IcewindCProjectileScorcher::Strike | BART | G2+G3 composite | strike applies to live area/targets |
+| 0x57ff80 | CProjectileWhirlwind::Fire | BART | cites row 0x576150 | same Fire family, live area |
+| 0x5818f0 | CProjectile84DAD4::Fire | BART | G2+G4 composite | spawns five fixed 'corcat' sprites — needs the live area + CRE resources |
+| 0x5838a0 | CLUAConsole::Execute | SKIP-COVERED | tests/test_cluaconsole.cpp (empty + ENABLECHEATKEYS lines end to end; 85d tests e9ff46270) | the entry test drives the dispatcher end to end |
+| 0x583e60 | CLUAConsole::ResolveCommand | SKIP-COVERED | tests/test_cluaconsole.cpp (hit arms are pure field stores) | miss arm prints through CtrlAltDelete_DisplayText — console UI tail |
+| 0x5840e0 | CLUAConsole::ParseArgs | SKIP-COVERED | tests/test_cluaconsole.cpp string-token cases | accept paths pinned; reject arms report via DisplayText |
+| 0x5842c0 | CLUAConsole::AddTextArg | SKIP-COVERED | cites row 0x5840e0 | pure container append + counter bump, pinned via the ParseArgs cases |
+| 0x584320 | CLUAConsole::CommandNotFound | SKIP-OS | — | all arms print through CtrlAltDelete_DisplayText into a live world screen |
+| 0x584400 | CLUAConsole::GetCommandWord | EMU | c42aba0 (CString fixtures) | accessor returning the +0x4 command-word CString over planted this; the exemption's "unported Enter handler" is stale — 85h ported 0x77BF30 |
+| 0x584420 | CLUAConsole::CountArgs | SKIP-COVERED | tests/test_cluaconsole.cpp value arms | pure field arithmetic pinned; the one printing arm (7) needs the console UI |
+| 0x5847b0 | IcewindMisc::sub_5847B0 | SKIP-COVERED | tests/test_visual_projectiles.cpp (three 28-radius cases) | pure point math, test-pinned |
+| 0x6b7660 | FUN_006b7660 | SKIP-COVERED | tests/test_creature_render.cpp (the files each sequence picks) | animation-cell/BAM mapping already checked |
+| 0x6c8390 | CGameAnimationTypeCharacter::EquipWeapon | SKIP-COVERED | tests/test_sprite_actions.cpp animation case | loads animation resources by name; the test pins the two-handed transition |
+| 0x6e8180 | CGameAnimationTypeMonsterIcewindNew::CGameAnimationTypeMonsterIcewindNew | SKIP-COVERED | 10GUTHE construction data test | ctor needs the resource manager + master palette; the construction test reaches it |
+| 0x6ebba0 | CGameAnimationTypeMonsterIcewindNew::EquipWeapon | SKIP-COVERED | cites row 0x6e8180 (10GUTHE test) | reached by the same construction data test |
