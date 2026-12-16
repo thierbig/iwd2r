@@ -176,7 +176,7 @@ def build(side, inp, pe, addrs, ctx):
     # run_case builds BOTH sides under one per-set bump budget
     # (BLK_PTR is reset per set, not per side), so keep allocations
     # tight: chitin only carries the conn/host bytes (+0x1032/33);
-    # the announce byte at +0x488C (exe) / +0x48D8 (ours) lands in
+    # the announce byte at +0x488C (exe) / its PDB offset (ours) lands in
     # mapped scratch past the 0x2000 baldur block -- both sides have
     # the identical layout (waiver 5) and nothing else touches those
     # addresses.
@@ -217,7 +217,17 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(a('chitin'), struct.pack('<I', baldur))
     m.uc.mem_write(chitin + 0x1032, struct.pack('<B', inp['conn']))
     m.uc.mem_write(chitin + 0x1033, struct.pack('<B', inp['host']))
-    ann_off = 0x488C if side == 'orig' else 0x48D8
+    # ours-side offset read live from the PDB: the literal 0x48D8 went
+    # stale when CFile shrank to its exe 0x10 layout (CTlkTable embeds
+    # CFile-derived members ahead of m_cBaldurMessage).
+    if side == 'orig':
+        ann_off = 0x488C
+    else:
+        import layout
+        from pathlib import Path
+        ann_off = layout.nested_offset(
+            Path(pe.path).with_suffix('.pdb'), 'CBaldurChitin',
+            ('m_cBaldurMessage', 'm_bInOnAreaMapNoteAnnounce'))
     m.uc.mem_write(baldur + ann_off, struct.pack('<B', inp['ann']))
 
     # initialized gate this+0x4.

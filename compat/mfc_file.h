@@ -83,12 +83,17 @@ public:
 // [8]=m_lastOp opNone, [0xC]=empty CString — a 0x10-byte class.
 static_assert(sizeof(void*) != 4 || sizeof(CFile) == 0x10,
     "CFile must match the exe's 0x10-byte layout");
+// offsetof on a class with a vtable is conditionally-supported; GCC/Clang
+// reject it under this target's -Werror, so the member checks run on the
+// 32-bit MSVC build only (the one laid against the exe).
+#if defined(_MSC_VER) && defined(_M_IX86)
 static_assert(sizeof(void*) != 4 || offsetof(CFile, m_hFile) == 0x4,
     "CFile::m_hFile must sit at the exe offset 0x4");
 static_assert(sizeof(void*) != 4 || offsetof(CFile, m_lastOp) == 0x8,
     "CFile::m_lastOp must sit at the exe offset 0x8");
 static_assert(sizeof(void*) != 4 || offsetof(CFile, m_path) == 0xC,
     "CFile::m_path must sit at the exe offset 0xC");
+#endif
 
 struct CFileStatus {
     CTime m_ctime, m_mtime, m_atime;
