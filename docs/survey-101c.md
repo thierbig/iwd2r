@@ -166,3 +166,39 @@ CInfGame/CGameSprite/CRuleTables state as its main input — Bart's Windows-orac
 | 0x586f20 | Icewind586B70::sub_586F20 | EMU | cites row 0x586d60 | same shape |
 | 0x59add0 | CGameRemoteObjectArray::~CGameRemoteObjectArray | TRIVIAL | — | compiler dtor freeing the planted buckets |
 | 0x59b7a0 | CGameRemoteObjectArray::UnmarshalControlChanges | EMU | c511f40 | buffer-cursor decode on a planted packet; ChangeControl stubbed by map name |
+| 0x5c9300 | CGameObjectArray::AnySpriteIsDiseased | EMU | c405f60 | scans the landed objarray's planted sprite entries for the disease flag |
+| 0x5d1890 | CInfinity::SetDawn | TRIVIAL | — | two colour stores on planted this |
+| 0x5d1a40 | CInfinity::SetDusk | TRIVIAL | — | same shape as 0x5d1890 |
+| 0x6a5a10 | CGameAnimationTypeAmbientStatic::CGameAnimationTypeAmbientStatic | NEEDS-FIXTURE | G4-RES | ctor builds per-facing cells through the resource manager and master palette — needs planted CRes + a GetResObject stub |
+| 0x6b0a00 | CGameAnimationTypeMonsterLarge::CGameAnimationTypeMonsterLarge | NEEDS-FIXTURE | cites row 0x6a5a10 | same resource-manager ctor shape |
+| 0x6b23b0 | CGameAnimationTypeMonsterLarge16::CGameAnimationTypeMonsterLarge16 | NEEDS-FIXTURE | cites row 0x6a5a10 | same shape |
+| 0x6b5d80 | FUN_006b5d80 | NEEDS-FIXTURE | G4-RES | reads the animation's decoded BAM cells — drivable only with planted resource blobs |
+| 0x6c00d0 | CGameAnimationTypeMonsterLayeredSpell::~CGameAnimationTypeMonsterLayeredSpell | TRIVIAL | — | empty compiler dtor (the whole body) |
+| 0x6c5fb0 | CGameAnimationTypeCharacter::CalculateFxRect | EMU | planted this (c504c40) | rect math over the planted stance/frame fields; no resource or engine state |
+| 0x6c6320 | CGameAnimationTypeCharacter::ChangeDirection | EMU | planted this + stubbed cell methods | direction swap on a planted character animation; the per-cell callees stub by map name |
+| 0x6e7df0 | CGameAnimationTypeMonsterIcewind::SetSequence | EMU | planted this (c504c40) | sequence-table pick on planted animation fields |
+| 0x70f4f0 | CGameChunk_Construct | EMU | cites row 0x535d20 | G2 add (landed sentinels) + CGameObject ctor; AddToArea and the CRes Request/GetResObject callees stubbed by map name |
+| 0x70f740 | FUN_0070f740 (one-line virtual) | TRIVIAL | — | single-line forward |
+| 0x70f770 | FUN_0070f770 (member dtor) | TRIVIAL | — | compiler dtor over planted members |
+| 0x70fa90 | FUN_0070fa90 (chunk render) | SKIP-OS | — | render lane |
+| 0x70fcf0 | FUN_0070fcf0 | EMU | c405f60 | G2-only objarray walk |
+| 0x70fd50 | FUN_0070fd50 (cloud explosion) | NEEDS-FIXTURE | G3-AREA | queries a loaded area plus objarray/data |
+| 0x710000 | FUN_00710000 (member dtor) | TRIVIAL | — | compiler dtor |
+| 0x710330 | FUN_00710330 (cloud piece render) | SKIP-OS | — | render lane |
+| 0x710550 | FUN_00710550 | EMU | c405f60 | G2-only objarray walk |
+| 0x7105b0 | FUN_007105b0 (cloud explosion render prep) | NEEDS-FIXTURE | G3-AREA | area plus video-mode global; the area is the missing capability |
+| 0x711cb0 | FUN_00711cb0 (dtor) | TRIVIAL | — | compiler dtor |
+| 0x712310 | FUN_00712310 | EMU | c405f60 | G2-only objarray walk |
+| 0x75aac0 | CAIAction::CAIAction(SHORT, LONG) | TRIVIAL | — | field-init ctor on planted this |
+| 0x784a50 | CResourceManager_B3AUTO_00784a50 | SKIP-OS | — | packs/unpacks directories through the engine file system |
+| 0x789250 | CDimm::WriteResourceWithData | EMU | c504c40 (planted this + stubbed CRes::Write) | resref/format writes on a planted CDimm; the file-write tail stubs by map name |
+| 0x789a20 | CResFile::GetCachingRequirement | SKIP-OS | — | CD-cache lane: the substantive arms need a CD drive; only the guard early-returns run without one |
+| 0x789ce0 | CResFile::LoadCache | SKIP-OS | — | copies a CD-resident BIF into the cache — file-system lane, and the copy arms must never run against the install |
+| 0x78a0f0 | CResFile::GetFileName | EMU | planted KEY entries (c504c40) | path-strip loop over a planted key table + planted this; failure arm from an out-of-range entry |
+| 0x78c4f0 | CResCache::CopyFile | SKIP-OS | — | real BIF file copy into the cache |
+| 0x792d40 | CVidFont::GetStringLength | EMU | c402940 (planted blob) | glyph-advance sum over a planted font's width table |
+| 0x7ae010 | CVidCell::IsEndOfSequence | EMU | planted CVidCell (c504c40) | frame/sequence-count comparison on planted cell fields |
+| 0x7b5550 | CWarp::TimerUpdate | EMU | c4a5c50 (list_init) | pump over a planted timer list; per-entry callees stub by map name |
+| 0x7b6780 | CVidBlitter::CVidBlitter | TRIVIAL | — | field-init ctor (Soft flags, two DDSURFACEDESC blocks, row pointers) |
+| 0x7c0e40 | CVidPoly::IsPtInPoly | EMU | c57f390 | pure point-in-polygon over planted args |
+| 0x7ccb20 | CVidBitmap::BltBmp8To24 | SKIP-OS | — | pixel blit lane |
