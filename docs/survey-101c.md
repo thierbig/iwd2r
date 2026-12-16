@@ -46,3 +46,33 @@ CInfGame/CGameSprite/CRuleTables state as its main input — Bart's Windows-orac
 | 0x77c350 | CLUAConsole::CLUAConsole | NEEDS-FIXTURE(interior-address entry) | — | 77C350.md: inline construction inside 0x77BF30 (no standalone exe entry); the owner path derefs the live TLK via Fetch, so no clean entryable boundary exists today |
 | 0x7909c0 | CChitin::ShutDown | SKIP-OS | — | 7909C0.md: thread/service/engine teardown — Win32 thread and DirectDraw/DirectSound release path |
 | 0x79e9f0 | CVidInf::SaveScreen | SKIP-OS | — | writes a screenshot file through the surface/DC path — Win32 file + surface lane |
+| 0x4026b0 | CResStore::Demand | EMU | c402940 (CResBinary::Demand, NOW-LAYOUT planted-CRes) | same landed NOW-LAYOUT shape: planted CRes blob, signature check reads the blob's header bytes; c402940 proves the CRes-blob fixture pattern works today |
+| 0x402760 | CResDLG::Demand | EMU | cites row 0x4026b0 (c402940 clone) | same planted-CRes shape with the DLG offsets walked instead of the binary signature |
+| 0x409090 | CAIAction::CAIAction | TRIVIAL | — | copy ctor of three plain ids plus CStrings (409090.md: plain members + CString copies) — field-copy ctor, TRIVIAL per the run prompt's correction |
+| 0x40fa30 | CAIResponseSet::CAIResponseSet | TRIVIAL | — | ctor body = CPtrList_Construct(10) + vtable store + one zero store (40FA30.md decompile) — field-init, ≤12 bytes of logic |
+| 0x40fad0 | CResHelper_Construct | TRIVIAL | — | COMDAT: CResRef ctor + operator= from the empty string at 0x8c5cf8 + two field stores — field-init |
+| 0x433310 | CBaldurMessage::RemoveSignalsFromQueue | EMU | c4a5c50 / c4c21e0 / c56a730 (list_init fixtures) | signal-queue compaction: walk a std::list, erase entries whose sender is 0xFF — the list_init sentinel fixture is landed and exercised by those three cases |
+| 0x43b4c0 | CBaldurMessage::GetDeleteAreaString | EMU | c504c40 (planted this) | ballot/poll state lives on planted this (the SP host runs it — tests/test_sp_host.cpp drives the same path in SP); returns the poll CString pointer |
+| 0x43b780 | CBaldurMessage::CancelDeleteAreaPoll | EMU | cites row 0x43b4c0 | ballot reset = field stores on planted this |
+| 0x43b980 | CBaldurMessage::DeleteAreaBallotResult | EMU | cites row 0x43b4c0 | ballot read = field loads on planted this |
+| 0x43c4a0 | CBaldurMessage::HandleBlockingMessages | NEEDS-FIXTURE(G5-NET) | session globals + send/peek stubs | pumps queued messages against a live session object; G5-NET is spec'd (docs/survey-emu-needstate.md §2) but not landed |
+| 0x43e060 | CMessageDisplayText::GetMsgSubType | TRIVIAL | — | constant 16 loaded from 0x84CEE7 and returned; an oracle case (messages-43E060) already exists for the family shape |
+| 0x453490 | CMessageSaveGame::CMessageSaveGame | TRIVIAL | — | stores its three arguments (453490.md) — field-copy ctor per the run prompt's correction |
+| 0x453510 | CMessage95::GetCommType | TRIVIAL | — | one-line field getter (453510.md) |
+| 0x45b290 | sub_45B290 (strcmp wrapper) | EMU | c42aba0 (CString/string fixtures) | two-line strcmp wrapper over two planted buffers; trivially drivable |
+| 0x45c290 | CGameAIBase::sub_45C290 | EMU | c405f60 (G2 objarray) | resolves a share on the live object array (GetShare, landed sentinels) and hands it to SetTargetObject — stubbed by map name |
+| 0x45fed0 | CGameAIBase::StartTimer | EMU | c4a5c50 (list walk) + preseed_heap | timer-id search over a CPtrList with operator_new + AddTail on miss (45FED0 callees); planted this + list fixture + new stub covers the whole body |
+| 0x464eb0 | CGameAIBase::GiveItemCreate | EMU | c511f40 (stub-by-map orchestration) | planted chitin global (c405f60) + G2 target share, with FindKey / CMessageHandler::AddMessage / CInfGame::AddDisposableItem / PlaceItemInBlankSlot stubbed by map name — same many-stub shape as c511f40 |
+| 0x46bad0 | FUN_0046bad0 (CGameArea target search) | NEEDS-FIXTURE(G3-AREA) | live CGameArea sorted/vertical sprite lists + visibility map | 46BAD0.md: GetNearest-style walk over the area's sprite lists with CheckLOS and the terrain table — G3 is spec'd but not landed |
+| 0x475870 | CGameArea::OnActionButtonClickTravel | BART | — | needs an area and the selected party (edge search + GroupAction) — G6 composite, Bart lane per survey-101a precedent |
+| 0x47bfa0 | CGameContainer::CGameContainer | EMU | c504c40 (planted this + field copies) | area-object ctor: field init from a planted ARE container record (default rectangle/polygon set-up); blob+field-copy shape |
+| 0x480760 | CGameContainer::PlaceItemInBlankSlot | EMU | cites row 0x47bfa0 (c504c40 shape) | slot scan + insert on a planted container; the inlined CMessageContainerAddItem ctor (0x4807F0-0x480844) is field stores |
+| 0x480c00 | CGameContainer::MarshalMessage | NEEDS-FIXTURE(G3-AREA) | live CGameArea | builds the container record from an area and its items — walks the area's object lists |
+| 0x4839f0 | CGameDialogSprite::StartDialog | BART | — | needs a sprite, the DLG resource and the world screen (G4+G6 composite; music-thread priority on top) — Bart lane |
+| 0x4c80e0 | CGameObject::FloatText | NEEDS-FIXTURE(G3-AREA) | live CGameArea text/object lists | allocates CGameText into the area-on-view's lists; G2 (object array) is landed, G3 is the one missing piece |
+| 0x4ccab0 | CGameTrigger::CGameTrigger | NEEDS-FIXTURE(G3-AREA) | live CGameArea + planted ARE trigger record | registers into the area's object lists while copying ARE fields (strncpy script name etc.) |
+| 0x4cecb0 | CGameTrigger::IsOverActivate | EMU | c57f390 (pure point/geometry math) | point-in-polygon over the planted trigger's polygon set plus the activation flag — planted this + a point arg, no engine state |
+| 0x4ced10 | CGameTrigger::OnActionButton | BART | — | click gives the group its actions through the message handler — needs area + group + handler (G6 composite) |
+| 0x4d0520 | GameSpyRc4KeySchedule | EMU | c42aba0 (planted buffers) | pure crypto on planted key/data buffers (RC4 KSA); drivable now even though ADR 0002 makes the GameSpy port inert — the primitive itself needs no session |
+| 0x4d05a0 | GameSpyRc4Crypt | EMU | cites row 0x4d0520 | same planted-buffer crypto shape (PRGA swap/xor loop) |
+| 0x4d0680 | GameSpyDecode6Bits | EMU | cites row 0x4d0520 | same planted-buffer crypto shape (6-bit decode table walk) |
