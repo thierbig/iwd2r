@@ -2252,7 +2252,7 @@ public:
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
 
-    CResRef m_store;
+    /* 000C */ CResRef m_store;
     /* 0014 */ LONG m_nBuyMarkUp;
     /* 0018 */ LONG m_nSellMarkDown;
     /* 001C */ LONG m_nAdditionalMarkDown;
