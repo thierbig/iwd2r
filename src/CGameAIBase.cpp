@@ -1930,8 +1930,10 @@ SHORT CGameAIBase::ExecuteAction()
             if (pActee == NULL) {
                 returnValue = ACTION_ERROR;
             } else if (pActee->GetArea() == NULL) {
-                // NOTE: the original jumps to the ACTION_ERROR tail here
-                // without releasing the share sub_40CB20 acquired.
+                // NOTE: the original jumps to the shared release dispatch
+                // here (0x451451 `mov esi,-2; jmp 0x44e1de`), so the share
+                // sub_40CB20 acquired IS released on this path; the emu case
+                // pins that (ReleaseShare precedes the error store).
                 returnValue = ACTION_ERROR;
             } else {
                 // 0x451882: the target sprite takes the spell-hit effect at
