@@ -440,3 +440,28 @@ the same way); (2) rows below are worked top-down in list order; "—" marks row
 | 0x582910 | 24 | FUN_00582910 | COVERED | NULL-guard then call 0x582930 then push 1 — std::deque<INT> guard glue (survey-163:653). |
 | 0x4486D0 | 23 | FUN_004486d0 | COVERED | 8-dword reverse fill at this+0x1C — member-array init glue (84n cluster (b)). |
 | 0x452B00 | 23 | FUN_00452b00 | COVERED | splits DWORD into two sign-extended WORDs for a struct store — struct-split glue (84n cluster (b)). |
+| 0x4C4B70 | 22 | FUN_004c4b70 | COVERED | dword+byte two-source copy COMDAT — small accessor glue (84n cluster (b) family). |
+| 0x4ED230 | 22 | FUN_004ed230 | COVERED | PORTED: CtrlAltDelete_AddGold500 (exact 22-B range 0x4ED230-0x4ED245) at src/CtrlAltDelete.cpp:472; callee AddGold 0x6907E0 ported at src/CScreenWorld.cpp:3784. |
+| 0x4D35D0 | 21 | CPoint_Negate | COVERED | CPoint_Negate — compat/mfc_geometry.h:8 class CPoint (0x4D35F0 CRect_Construct precedent at compat/mfc_geometry.h:95-99). |
+| 0x582B50 | 20 | FUN_00582b50 | COVERED | push -1 → call 0x5836B0, ret 0x10 — std::deque<INT> resize glue (survey-163:653). |
+| 0x582B70 | 20 | FUN_00582b70 | COVERED | push -1 → call 0x5836B0, ret 0x10 — std::deque<INT> resize glue (survey-163:653). |
+| 0x45B1E0 | 19 | FUN_0045b1e0 | COVERED | CString compare/assign COMDAT (strcmp / operator= 0x7FCD57 / CompareStrings) — compat CString band (survey-163:656). |
+| 0x45B220 | 19 | FUN_0045b220 | COVERED | CString compare/assign COMDAT (strcmp / operator= 0x7FCD57 / CompareStrings) — compat CString band (survey-163:656). |
+| 0x45B250 | 19 | FUN_0045b250 | COVERED | CString compare/assign COMDAT (strcmp / operator= 0x7FCD57 / CompareStrings) — compat CString band (survey-163:656). |
+| 0x45EA80 | 19 | FUN_0045ea80 | COVERED | std::less/comparator operator() COMDAT (deref int< / byte< / int> compare); MSVC STL glue (survey-163 band). |
+| 0x45EAA0 | 19 | FUN_0045eaa0 | COVERED | std::less/comparator operator() COMDAT (deref int< / byte< / int> compare); MSVC STL glue (survey-163 band). |
+| 0x45EAC0 | 19 | FUN_0045eac0 | COVERED | std::less/comparator operator() COMDAT (deref int< / byte< / int> compare); MSVC STL glue (survey-163 band). |
+| 0x582210 | 19 | FUN_00582210 | COVERED | deque GetSize ([ecx+8]-arg)>>3 — std::deque<INT> internals (survey-163:653). |
+| 0x5F66F0 | 19 | CSpellListArray_GetSize | COVERED | CSpellListArray::GetSize ([ecx+8]-[ecx+4])>>4 — stride-divide accessor glue. |
+| 0x452C10 | 18 | zero_0x37C_byes_at_ecx | COVERED | rep stosd 0xDF dwords (0x37C bytes) zero-fill — CCreatureFile ctor inline init (CCreatureFile markers 0x452BD0/0x452C40). |
+| 0x68BFA0 | 18 | FUN_0068bfa0 | COVERED | two-dword (POINT) getter from this+0x34/0x38 to out-param — inline accessor. |
+| 0x409800 | 16 | CNode_PopNext | COVERED | CNode_PopNext — circular-list node pop (survey-163:655). |
+| 0x45E380 | 16 | Construct_bitset_Struct | COVERED | Construct_bitset_Struct — bitset<256> init (survey-163:107; twin 0x45E390 cited src/CGameAIBase.cpp:8904). |
+| 0x4C5B20 | 15 | CircularLinkedListNode_GetPreviousAndSelf | COVERED | CircularLinkedListNode::GetPreviousAndSelf — circular-list internals (survey-163:655). |
+| 0x582970 | 15 | FUN_00582970 | COVERED | deque proxy vtable store 0x8610C4 — std::deque<INT> internals (survey-163:653). |
+| 0x720480 | 15 | FUN_00720480 | COVERED | this+4 NULL-guard → tail-jmp CResCHR::Demand 0x402270 — CResHelper<CResCHR> glue (src/CRes.h:85 template). |
+| 0x722520 | 15 | FUN_00722520 | COVERED | this+4 NULL-guard → tail-jmp CResBIO::Demand 0x4029F0 — CResHelper<CResBIO> glue (src/CRes.h:85 template). |
+| 0x587650 | 14 | FUN_00587650 | COVERED | deref-compare + sete comparator COMDAT — MSVC STL glue (survey-163 band). |
+| 0x5F9AA0 | 14 | CircularLinkedList_GetLastNode | COVERED | CircularLinkedList::GetLastNode — circular-list internals (survey-163:655). |
+| 0x65F8F0 | 13 | FUN_0065f8f0 | COVERED | operator[] twin: [ecx+4]+arg*4 index arithmetic (84n cluster (b)). |
+| 0x68BFC0 | 13 | FUN_0068bfc0 | COVERED | setter [ecx+0xF4] — inline accessor, no separate body. |
