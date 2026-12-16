@@ -957,11 +957,18 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
         mask = {'u8': 0xFF, 'u16': 0xFFFF, 'u32': 0xFFFFFFFF}[returns]
         ro, ru = mo.ret & mask, mu.ret & mask
         ret_eq = ro == ru
+    elif returns == 'u64':
+        # 8-byte POD struct return (VC edx:eax, e.g. CPoint): compare the
+        # full edx:eax pair, high dword = EDX.
+        from unicorn.x86_const import UC_X86_REG_EDX
+        ro = (mo.uc.reg_read(UC_X86_REG_EDX) << 32) | mo.ret
+        ru = (mu.uc.reg_read(UC_X86_REG_EDX) << 32) | mu.ret
+        ret_eq = ro == ru
     elif returns == 'void':
         ro, ru = mo.ret, mu.ret
         ret_eq = True                              # EAX is not part of the contract
     else:
-        raise ValueError(f"run_case: returns must be 'void'|'u8'|'u16'|'u32'|'ptr', "
+        raise ValueError(f"run_case: returns must be 'void'|'u8'|'u16'|'u32'|'ptr'|'u64', "
                          f'got {returns!r}')
 
     co_f = [c for c in mo.calls if not c[3]]
@@ -1097,8 +1104,12 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
             print(f'      ours bytes: {bytes(final_state(mu, wu)[k][o] for o in offs).hex()}')
             print(f'      orig writes({k}): {[w for w in mo.writes if w[0] == k][:12]}')
             print(f'      ours writes({k}): {[w for w in mu.writes if w[0] == k][:12]}')
-    print(f'  ret: orig=0x{mo.ret:08x} ours=0x{mu.ret:08x} ({returns}'
-          f'{"" if ret_eq else ", mismatch"})')
+    if returns == 'u64':
+        print(f'  ret: orig=0x{ro:016x} ours=0x{ru:016x} ({returns}'
+              f'{"" if ret_eq else ", mismatch"})')
+    else:
+        print(f'  ret: orig=0x{mo.ret:08x} ours=0x{mu.ret:08x} ({returns}'
+              f'{"" if ret_eq else ", mismatch"})')
     if verbose:
         print('  orig calls:')
         for c in mo.calls:
