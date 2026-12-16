@@ -157,13 +157,14 @@ def build(side, inp, pe, addrs, ctx):
         mf = layout.our_offsets(pdb, 'CMessageFireProjectile')
         go = layout.our_offsets(pdb, 'CGameObject')
         pr = layout.our_offsets(pdb, 'CProjectile')
+        # pack(2) since 12-16: ours now matches the exe's 0x24-byte layout.
         assert mf['m_targetId'] == (4, 4)
         assert mf['m_projectileType'] == (12, 2)
-        assert mf['m_projectileTargetId'] == (16, 4)
-        assert mf['m_projectileTarget'] == (20, 8)
-        assert mf['m_height'] == (28, 4)
-        assert mf['field_1E'] == (32, 1)
-        assert mf['field_20'] == (36, 4)
+        assert mf['m_projectileTargetId'] == (14, 4)
+        assert mf['m_projectileTarget'] == (18, 8)
+        assert mf['m_height'] == (26, 4)
+        assert mf['field_1E'] == (30, 1)
+        assert mf['field_20'] == (32, 4)
         assert go['m_pArea'] == (18, 4)
         assert go['m_id'] == (92, 4)
         assert go['m_remotePlayerID'] == (98, 4)
@@ -205,19 +206,21 @@ def build(side, inp, pe, addrs, ctx):
     # slot +0x6C (exe 0x500931/ours).  The slot targets are hook addresses
     # in the int3 padding between ours' Run body and the next map symbol
     # (code stubs hook by address, nothing is written there) -- no map
-    # symbols of their own, so ours' is the resolved entry plus a fixed
-    # offset, asserted to still be padding at build time.  The exe side is
+    # symbols of their own, so ours' is the first 5-byte int3 run after the
+    # resolved entry, found by scan at run time.  The exe side is
     # frozen anyway.
     if side == 'orig':
         got, fire = 0x500960, 0x500964
     else:
-        got = addrs['ours'] + 0x19B
+        # first run of 5 int3 bytes after ours' entry = the padding after
+        # Run's body; found by scan so a relink or layout change cannot
+        # strand the hooks (a fixed +0x19B went stale on the 12-16 repack).
+        body = bytes(m.uc.mem_read(addrs['ours'], 0x800))
+        pad = body.find(b'\xcc' * 5)
+        assert pad > 0, \
+            'no int3 slack within 0x800 bytes of CMessageFireProjectile::Run'
+        got = addrs['ours'] + pad
         fire = got + 4
-        slack = bytes(m.uc.mem_read(got, 5))
-        assert slack == b'\xcc' * 5, \
-            'int3 slack after CMessageFireProjectile::Run moved ' \
-            f'({slack.hex()} at {got:#x}): recompute the ' \
-            'fake-vtable slot offsets'
     m.uc.mem_write(obj, struct.pack('<I', vobj))
     m.uc.mem_write(vobj + 4, struct.pack('<I', got))
     m.uc.mem_write(proj, struct.pack('<I', vprj))
