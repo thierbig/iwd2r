@@ -106,3 +106,33 @@ CInfGame/CGameSprite/CRuleTables state as its main input — Bart's Windows-orac
 | 0x512c80 | CMessage95::UnmarshalMessage | EMU | c511f40 | codec |
 | 0x512d50 | CMessage95::Run | EMU | c511f40 | two G2 object-array entries (landed sentinels) + the Icewind586B70 singleton planted/stubbed by map name; both guards and both type checks on planted this |
 | 0x514360 | CMessageChapterDone::UnmarshalMessage | EMU | c511f40 | codec |
+| 0x5143d0 | CMessageChapterDone::Run | BART | — | chapter-screen message: sets game chapter state and drives the screen path — G6 composite, Bart lane |
+| 0x515ba0 | CMessageStoreMarkup::MarshalMessage | EMU | c504c40 | codec: planted this + out-buffer ref |
+| 0x515c50 | CMessageStoreMarkup::UnmarshalMessage | EMU | c511f40 | codec, decode direction |
+| 0x518560 | CMultiplayerSettings::sub_518560 | TRIVIAL | — | constant-bounded six-slot count over field_AC (0xFF slots skipped) on planted this |
+| 0x51c330 | FUN_0051c330 (particle list dtor) | EMU | c4a5c50 (list walk) | walk-delete over the planted particle list; CParticle empty dtor / operator delete / CGameObject dtor (RemoveFromArea) stubbed by map name |
+| 0x51c6e0 | FUN_0051c6e0 (particle AIUpdate) | EMU | planted particles + stub callees | per-particle fade-colour/velocity/gravity math on planted this; AddToArea/RemoveFromArea/delete stubbed, video-mode global via G1; the test pins the draw counts so the case mirrors them |
+| 0x52b150 | FUN_0052b150 (CProjectileBAM::SetColorRange) | EMU | planted globals (G1) + stubbed CVidPalette | reads the master-bitmap colour from CInfGame+0x3672 (planted global) and calls the palette-range setter — stub by map name; no rand |
+| 0x530010 | CProjectile84DE94::Fire | EMU | cites row 0x535d20 | same Fire shape: G2 add + position/flag sets, AddToArea and sound stubbed |
+| 0x530300 | FUN_00530300 (CProjectile84DFA4 ctor) | EMU | planted globals (G1) + stubbed video methods | SPBOOM ctor: palette range 0 ← master bitmap colour 67, field clears, no rand; video callees stubbed |
+| 0x530510 | FUN_00530510 (CProjectile84DFA4::PlayAt) | EMU | c405f60 (G2 objarray) | position + area field sets, object-array add (landed sentinels), AddToArea and the inlined PlaySound stubbed by map name |
+| 0x5348c0 | CProjectileShaft_Construct | EMU | planted args + stubbed SetResRef helpers | ctor: CVidCell/CVidPalette wrap + palette range from the master-bitmap global; CResHelper SetResRef / palette methods stubbed; no decode needed at construction |
+| 0x535100 | CProjectileShaft_Fire | EMU | cites row 0x530510 | G2 add + DeliverEffects/CallBack/AddToArea stubbed; planted source/target |
+| 0x535320 | FUN_00535320 (CProjectile84E940 ctor) | EMU | planted args + stubbed SetResRef helpers | same ctor shape as 0x5348c0 (CVidCell + CVidBitmap + strings) |
+| 0x5357b0 | FUN_005357b0 (CProjectile84E940::AIUpdate) | EMU | planted this + stubbed cell/sound | the 0→5 state machine is pure logic on planted fields; IsEndOfSequence / SetCoordinates stubbed; no rand |
+| 0x535d20 | FUN_00535d20 (CProjectile84E940::Fire) | EMU | c405f60 (G2 objarray) | representative Fire row: G2 add (landed sentinels), AddToArea / GetSourcePosition / CancelRequest / sound stubbed by map name |
+| 0x535f20 | FUN_00535f20 (CProjectile84E9C0 ctor) | EMU | cites row 0x535320 | same ctor shape (adds the sound-resource setup) |
+| 0x536380 | FUN_00536380 (CProjectile84E9C0::AIUpdate) | EMU | cites row 0x5357b0 | end-of-sequence state machine, sound follows position; stubbed callees |
+| 0x5366f0 | FUN_005366f0 (CProjectile84E9C0::Fire) | EMU | cites row 0x535d20 | same Fire shape |
+| 0x54a510 | CSpell_DecodeEffect | EMU | c402940 (planted-CRes blob) + c42aba0 | CSpell::GetAbilityEffect decode walks the planted SPL blob's effect table (NOW-LAYOUT) with the sprite arg a G2 entry |
+| 0x54d5a0 | CSwitchCDStatus::Update | SKIP-OS | — | 3.2KB CD/media status machine — the CD-media lane |
+| 0x5525c0 | CVisibilityMap::GetSubTileCode | EMU | planted visibility map (c504c40 this-planting) | four-visibility bit math over the planted sub-tile map; no engine state |
+| 0x557c30 | CRainStorm::GenerateDrops | EMU | planted storm + IAT-stubbed rand | drop z/y/x rolls into the planted drops array; rand is an IAT stub we seed |
+| 0x557fc0 | CSnowStorm::AsynchronousUpdate | EMU | cites row 0x557c30 | flake melt/respawn rolls; visible-area rect via a planted global, timer/rand via IAT stubs |
+| 0x5581b0 | CSnowStorm::GenerateFlakes | EMU | cites row 0x557c30 | same planted-storm + seeded-rand shape |
+| 0x558960 | CWorldMap::SetResRef | TRIVIAL | — | resref/name field stores on planted this (the three-port-error fix body) |
+| 0x558f40 | FUN_00558f40 (CWorldMap::Marshal) | EMU | c504c40 | builds the world-map record from planted this; the CRes::Write tail is stubbed by map name |
+| 0x559b40 | FUN_00559b40 (CWorldMap::FindPath) | EMU | planted world map (c504c40) | Dijkstra over planted area/link arrays — pure graph walk, no engine state |
+| 0x55cd70 | FUN_0055cd70 (Fireball) | EMU | cites row 0x535d20 | Fireball Fire: same G2-add + stubbed AddToArea/sound shape |
+| 0x55d260 | FUN_0055d260 (IsEndOfSequence forward) | TRIVIAL | — | one-line forward: assert then the cell's IsEndOfSequence (stubbed) |
+| 0x55d2a0 | CGameAnimationTypeEffect::IsMirroring | TRIVIAL | — | three-instruction direction comparison (movzx/cmp/setg) |
