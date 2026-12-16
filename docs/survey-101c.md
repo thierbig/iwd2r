@@ -76,3 +76,33 @@ CInfGame/CGameSprite/CRuleTables state as its main input — Bart's Windows-orac
 | 0x4d0520 | GameSpyRc4KeySchedule | EMU | c42aba0 (planted buffers) | pure crypto on planted key/data buffers (RC4 KSA); drivable now even though ADR 0002 makes the GameSpy port inert — the primitive itself needs no session |
 | 0x4d05a0 | GameSpyRc4Crypt | EMU | cites row 0x4d0520 | same planted-buffer crypto shape (PRGA swap/xor loop) |
 | 0x4d0680 | GameSpyDecode6Bits | EMU | cites row 0x4d0520 | same planted-buffer crypto shape (6-bit decode table walk) |
+| 0x4d06d0 | GameSpyEncode6Bits | EMU | cites row 0x4d0520 | same planted-buffer crypto shape (6-bit encode) |
+| 0x4d0930 | CGameSpy::CGameSpy | TRIVIAL | — | ctor zeroes the ten members and deliberately leaves the sockets/address alone (4D0930.md) — field-init |
+| 0x4d0960 | CGameSpy::~CGameSpy | TRIVIAL | — | one WSACleanup behind the +0x00==1 test (IAT stub) plus two field clears |
+| 0x4d2310 | CGameSpy::sub_4D2310 | EMU | planted this + IAT stubs (add_stub kind:'iat') | closesocket ×2 + WSACleanup + the +0x00/+0x01 flag logic on a planted this; no engine state |
+| 0x4f68a0 | CMessage83::CMessage83 | TRIVIAL | cites row 0x4f6c90 (representative) | field-copy ctor family |
+| 0x4f6920 | CMessage84::CMessage84 | TRIVIAL | cites row 0x4f6c90 | field-copy ctor family |
+| 0x4f69b0 | CMessageProjectileTrailingVFX::CMessageProjectileTrailingVFX | TRIVIAL | cites row 0x4f6c90 | field-copy ctor family |
+| 0x4f6c90 | CMessageChapterDone::CMessageChapterDone | TRIVIAL | — | representative: ctor stores its arguments + vtable — field-copy ctor per the run prompt's correction |
+| 0x4f6e50 | CMessageStoreMarkup::CMessageStoreMarkup | TRIVIAL | cites row 0x4f6c90 | field-copy ctor family (class evidence 515BA0/515C50) |
+| 0x4f9150 | CMessageAddItem::Run | EMU | c511f40 (stub-by-map orchestration) | G2 deny-retry on the target, then planted-sprite inventory walk (24 slots from m_items[18]) with new CItem; Equip / CMessageSpriteEquipment / AddMessage / FeedBack / PutItemGround / UpdatePersonalItemStatus all stubbed by map name |
+| 0x4fb800 | CMessageContainerItems::UnmarshalMessage | EMU | c511f40 (TrailingVFX::Unmarshal clone) | codec: planted this + buffer ref, named field stores; same many-stub pattern if it calls CString/list helpers |
+| 0x4fe3d0 | CMessageEnterDialogMode::MarshalMessage | EMU | c504c40 (SaveGame::Marshal clone) | codec: planted this + out-buffer ref, field copies with SETS edge values |
+| 0x4fe500 | CMessageEnterDialogMode::UnmarshalMessage | EMU | c511f40 | codec, decode direction of row above |
+| 0x500960 | CMessageSpellHitEffectSecondaryProjectile::CMessageSpellHitEffectSecondaryProjectile | TRIVIAL | cites row 0x4f6c90 | field-copy ctor family |
+| 0x500bb0 | CMessageSpellHitEffectSecondaryProjectile::UnmarshalMessage | EMU | c511f40 | codec (the closest case IS this message family's unmarshal pattern) |
+| 0x500ce0 | CMessageSpellHitEffectSecondaryProjectile::Run | NEEDS-FIXTURE(G3-AREA) | live CGameArea object lists | fires the decoded projectile into the area (test stages sprite + area lists); G2 landed, G3 is the one missing piece |
+| 0x500e10 | CMessageInsertAction::MarshalMessage | EMU | c504c40 | codec |
+| 0x502570 | CMessageInsertResponse::Run | EMU | c511f40 (stub-by-map orchestration) | planted this (m_bInstantActions) + planted response; DLGINST table is a G1-planted CRuleTables global; ExecuteAction 0x44dc10 and InsertResponse stubbed by map name |
+| 0x504070 | CMessageRemoveItem::MarshalMessage | EMU | c504c40 | codec |
+| 0x504250 | CMessageRemoveItem::Run | EMU | c511f40 | G2 deny-retry + equipment walk on a planted sprite; the engine screens are touched only through the active engine's UpdatePersonalItemStatus-style vtable call, stubbed by map name |
+| 0x506000 | CMessageSetDialogWait::MarshalMessage | EMU | c504c40 | codec |
+| 0x5061d0 | CMessageSetDialogWait::UnmarshalMessage | EMU | c511f40 | codec |
+| 0x50a820 | FUN_0050a820 (variable message Run) | BART | — | main input is the CInfGame variable map and the area/sprite locals store (GLOBAL falls through to LOCALS per 50A820.md) — G6 composite, Bart lane |
+| 0x5117f0 | CMessage83::UnmarshalMessage | EMU | c511f40 | codec |
+| 0x511950 | CMessage83/84::Run | NEEDS-FIXTURE(G5-NET) | session globals + dispatch stubs | the deny/release half is G2-landed; the live message dispatch needs a session (511950.md) |
+| 0x511ba0 | CMessage84::UnmarshalMessage | EMU | cites row 0x5117f0 | same codec shape, different field set |
+| 0x512ac0 | CMessage95::MarshalMessage | EMU | c504c40 | codec |
+| 0x512c80 | CMessage95::UnmarshalMessage | EMU | c511f40 | codec |
+| 0x512d50 | CMessage95::Run | EMU | c511f40 | two G2 object-array entries (landed sentinels) + the Icewind586B70 singleton planted/stubbed by map name; both guards and both type checks on planted this |
+| 0x514360 | CMessageChapterDone::UnmarshalMessage | EMU | c511f40 | codec |
