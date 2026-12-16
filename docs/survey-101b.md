@@ -156,3 +156,33 @@ the guards/wire bytes the test is named too.
 | 0x54a510 | CSpell_DecodeEffect | SKIP-COVERED | [spell][data] Catch2 test | needs loaded SPL + sprite; no old line |
 | 0x54d5a0 | CSwitchCDStatus::Update | SKIP-COVERED | tests/test_gam.cpp [data] | resource branches driven; draw arm needs a video surface; no old line |
 | 0x5525c0 | CVisibilityMap::GetSubTileCode | SKIP-COVERED | tests/test_vid.cpp sub_tile_code | reads only the visibility map; no old line |
+| 0x557c30 | CRainStorm::GenerateDrops | SKIP-COVERED | tests/test_ui_misc.cpp rain drop | height-before-width rand pin; no old line |
+| 0x557fc0 | CSnowStorm::AsynchronousUpdate | SKIP-COVERED | tests/test_ui_misc.cpp melted flake | visible area + world timer; no old line |
+| 0x5581b0 | CSnowStorm::GenerateFlakes | SKIP-COVERED | tests/test_ui_misc.cpp snow flake | height-before-width rand pin; no old line |
+| 0x558310 | CSnowStorm::Render | SKIP-OS | — | back-buffer draw; pin tests/test_creature_render.cpp scaled snow colour; unchanged (203-emu-2: SKIP) |
+| 0x558960 | CWorldMap::SetResRef | SKIP-COVERED | tests/test_save_load.cpp [worldmap][data] | WORLDMAP read/write byte-identical; unchanged (203-emu-4: SKIP) |
+| 0x558f40 | FUN_00558f40 (world map write) | SKIP-COVERED | tests/test_save_load.cpp [worldmap][data] | CRes::Write byte-identical pin; no old line |
+| 0x559b40 | FUN_00559b40 | SKIP-COVERED | tests/test_screens_items.cpp [worldmap][data] | no old line |
+| 0x55cd70 | FUN_0055cd70 | SKIP-COVERED | tests/test_visual_projectiles.cpp Fireball | no old line |
+| 0x55d260 | FUN_0055d260 (one-line forward) | SKIP-COVERED | tests/test_visual_projectiles.cpp | no old line |
+| 0x55d2a0 | CGameAnimationTypeEffect::IsMirroring | SKIP-COVERED | tests/test_visual_projectiles.cpp | one-line comparison, run by the test; no old line |
+| 0x55d2e0 | FUN_0055d2e0 (member dtor) | SKIP-COVERED | tests/test_visual_projectiles.cpp | no old line |
+| 0x55d3a0 | FUN_0055d3a0 | SKIP-COVERED | tests/test_visual_projectiles.cpp Fireball | no old line |
+| 0x55d690 | FUN_0055d690 | SKIP-OS | — | Fireball render path (pin test_visual_projectiles); no old line |
+| 0x55d800 | FUN_0055d800 (one-line setter) | SKIP-COVERED | tests/test_visual_projectiles.cpp | no old line |
+| 0x55d810 | FUN_0055d810 | SKIP-OS | — | piece draws (pin test_visual_projectiles); no old line |
+| 0x56d730 | FUN_0056d730 | SKIP-OS | — | render function (Fireball renders pin it); no old line |
+| 0x56d9b0 | FUN_0056d9b0 | SKIP-COVERED | tests/test_visual_projectiles.cpp | object array; no old line |
+| 0x56da10 | TString::Delete | SKIP-COVERED | tests/test_tstring.cpp | range/clamp/throw/empty/detach paths pinned in-tree; no old line |
+| 0x56df00 | FUN_0056df00 | SKIP-COVERED | tests/test_visual_projectiles.cpp Fireball | area + data + object array; no old line |
+| 0x56e280 | FUN_0056e280 | SKIP-COVERED | tests/test_visual_projectiles.cpp Fireball | area + data + object array; no old line |
+| 0x56e580 | FUN_0056e580 (points dtor) | SKIP-COVERED | tests/test_visual_projectiles.cpp | last ember deletes the points; no old line |
+| 0x56ea90 | FUN_0056ea90 | SKIP-OS | — | render function (Fireball renders pin it); no old line |
+| 0x56ecf0 | FUN_0056ecf0 | SKIP-COVERED | tests/test_visual_projectiles.cpp | object array; no old line |
+| 0x5705d0 | SendScreenShakeMessage | SKIP-COVERED | tests/test_projectile.cpp | send factory builds + queues the message; exe caller 0x575C99 unported (note); no old line |
+| 0x571a60 | CProjectileCircleOfDeath::sub_571A60 | SKIP-COVERED | tests/test_visual_projectiles.cpp | draws + budget pinned; no old line |
+| 0x572080 | FUN_00572080 (two-line setter) | SKIP-COVERED | tests/test_visual_projectiles.cpp | SetTravelAnimation; unchanged (203-emu-2: SKIP) |
+| 0x575cd0 | FUN_00575cd0 | SKIP-COVERED | tests/test_effects_iwd.cpp | sprite in a loaded area; no old line |
+| 0x575cf0 | FUN_00575cf0 | SKIP-COVERED | tests/test_effects_iwd.cpp | same shape as 0x575cd0; no old line |
+| 0x575dd0 | FUN_00575dd0 | SKIP-COVERED | tests/test_effects_iwd.cpp | same shape as 0x575cd0; no old line |
+| 0x575df0 | FUN_00575df0 | SKIP-COVERED | tests/test_effects_iwd.cpp | same shape as 0x575cd0; no old line |
