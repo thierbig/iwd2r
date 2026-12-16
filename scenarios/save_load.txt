@@ -17,30 +17,11 @@
 # only slot numbers of 4 and up, SaveGame 0x65DB30 formats the next); in
 # name order the save is the load screen's second slot.
 #
-# Status (2026-10-16, crossload stream; replay compare, seed 1, sandbox):
-# every checkpoint matches through save_screen (its slots included); from
-# saved on, each differs only in globals.ai_rng_state (positions, party,
-# doors, the game block and the slots match, and on both sides the loaded
-# state is the saved one). The AI thread's rand streams part at frame 2928,
-# the second world frame after the save, where the original draws
-# ProcessEffectList's five saving-throw rolls (0x72DF5F-0x72DFB3) for
-# three creatures and ours for two. Known: the save marshals the area's
-# creatures (CGameArea::Marshal 0x471630, CGameSprite::Marshal 0x70B2F0),
-# and their local variables become effects (CVariableHash::
-# MarshalToCharacter 0x550600, AddEffect 0x733050, which sets field_562C):
-# three AddEffect calls at frame 2920 on both sides (the original's from
-# its rand trace's stack; ours on Jorun 655370, Eldgull 851981 and Screed
-# 1114129). Ours rolls Eldgull and Screed at 2928 and Jorun at 2929.
-# Hypothesis, not shown: the same three get the effects in the original,
-# and the third creature it rolls at 2928 is Jorun. Jorun's
-# AI inhibitor and speed are the same on both sides at every frame of the
-# state probe (IWD2R_PROBE=2905-2930), so the AIUpdate gate on the
-# inhibitor cannot be why. The probes do differ from frame 2905 on, in the
-# doors' and the type-17 objects' positions (obj 83 at 375,2117 in the
-# original, 359,2033 in ours), which the polygon bug the render stream is
-# fixing would explain; the saves show it too (oracle.py replay crossload's
-# save diff: AR1000's region and door vertex counts and its entrances).
-# Next: log m_id for the rolls at 0x72DF5F-0x72DFB3 on both sides.
+# Status (2026-12-16, first, replay compare, seed 1, sandbox):
+# MATCH at 12 of 12 checkpoints and 137 of 137 periodic dumps, the
+# AI thread's rand state included after the save and after the load (the
+# 2026-10-16 divergence at frame 2928 no longer occurs). Promoted out of
+# pending; the expectations are the original's checkpoints from that run.
 # saves: empty
 # timeout: 420
 wait 60

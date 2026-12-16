@@ -7233,7 +7233,7 @@ class OracleSavesTest(unittest.TestCase):
             with self.assertRaises(SystemExit, msg=bad):
                 oracle.header_saves(self.scenario(bad))
         self.assertEqual(oracle.header_saves(
-            os.path.join(ROOT, 'scenarios', 'pending', 'save_load.txt')),
+            os.path.join(ROOT, 'scenarios', 'save_load.txt')),
             'empty')
         self.assertEqual(oracle.header_saves(
             os.path.join(ROOT, 'scenarios', 'pending', 'load_game.txt')),
@@ -7523,7 +7523,7 @@ class OracleSavesTest(unittest.TestCase):
             oracle.main(['replay', 'compare', 'start_screen', '--no-build',
                          '--load', save])
             oracle.main(['replay', 'compare', os.path.join(
-                ROOT, 'scenarios', 'pending', 'save_load.txt'),
+                ROOT, 'scenarios', 'save_load.txt'),
                 '--no-build'])
             oracle.main(['replay', 'record', 'start_screen'])
         plan = {'mode': 'load', 'load': save}
@@ -7543,14 +7543,14 @@ class OracleSavesTest(unittest.TestCase):
                           if a['op'] == 'checkpoint'],
                          ['menu', 'load_screen', 'loaded', 'loaded_settled'])
         actions = realinput.load_scenario(os.path.join(
-            ROOT, 'scenarios', 'pending', 'save_load.txt'))
+            ROOT, 'scenarios', 'save_load.txt'))
         names = [a['name'] for a in actions if a['op'] == 'checkpoint']
         self.assertEqual(names[0], 'menu')
         self.assertEqual(names[-6:], ['save_screen', 'saved', 'walked_on',
                                       'load_screen', 'loaded',
                                       'loaded_settled'])
         self.assertEqual(oracle.replay_timeout(None, os.path.join(
-            ROOT, 'scenarios', 'pending', 'save_load.txt')), 420)
+            ROOT, 'scenarios', 'save_load.txt')), 420)
 
 
 savediff = load_tool('savediff')

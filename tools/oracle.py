@@ -210,7 +210,7 @@ replay.
 
 replay crossload is M4's exit check: a game saved in each engine loads in
 the other to the same state. It runs the save scenario (default
-scenarios/pending/save_load.txt) in both engines with no saves at the start
+scenarios/save_load.txt) in both engines with no saves at the start
 (save-original, save-ours; its checkpoints are compared and shown) and
 picks the save both made with the highest slot number (or --slot NAME).
 It compares the two saves as data (tools/savediff.py: the game file but
@@ -3129,8 +3129,7 @@ def compare_verdict(failures, original, ours, known_hits, counts):
 # ---------------------------------------------------------------------------
 # Cross-loading (oracle.py replay crossload)
 
-CROSSLOAD_SAVE_SCENARIO = os.path.join(ROOT, 'scenarios', 'pending',
-                                       'save_load.txt')
+CROSSLOAD_SAVE_SCENARIO = os.path.join(ROOT, 'scenarios', 'save_load.txt')
 CROSSLOAD_LOAD_SCENARIO = os.path.join(ROOT, 'scenarios', 'pending',
                                        'load_game.txt')
 # The load runs: (run folder, engine, whose save it loads). The first two
@@ -3631,7 +3630,7 @@ def main(argv=None):
                        default=CROSSLOAD_SAVE_SCENARIO,
                        help='the scenario that makes the save, run in both '
                        'engines with no saves at the start (default '
-                       'scenarios/pending/save_load.txt)')
+                       'scenarios/save_load.txt)')
     cross.add_argument('--load-scenario', default=CROSSLOAD_LOAD_SCENARIO,
                        help='the scenario that loads it from the main menu, '
                        'with a "# saves: load" header (default '
