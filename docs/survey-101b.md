@@ -71,3 +71,28 @@ the guards/wire bytes the test is named too.
 | 0x464eb0 | CGameAIBase::GiveItemCreate | SKIP-COVERED | tests/test_combat.cpp | driven end-to-end; unchanged (203-emu-4: SKIP) |
 | 0x466750 | CGameAIBase_MultiPlayerSync | SKIP-MP | — | MP only, ACTION_DONE in single player (exemption states it); no old line |
 | 0x466910 | CGameAIBase::LeaveAreaLUAPanic | SKIP-MP | connected-branch test pins both arms | connected branch needs an established session; no old line |
+| 0x46bad0 | FUN_0046bad0 (CGameArea target search) | SKIP-COVERED | tests/test_combat.cpp | needs sorted sprite list + visibility map; test pins it; unchanged (203-emu-4: SKIP) |
+| 0x475870 | CGameArea::OnActionButtonClickTravel | SKIP-COVERED | tests/test_ui_misc.cpp [uimisc][travel] | drives it; unchanged (203-emu-4: SKIP) |
+| 0x47bfa0 | CGameContainer::CGameContainer | SKIP-COVERED | tests/test_creature_render.cpp | pile search-square + AR1000 polygon pins; unchanged (203-emu-4: SKIP) |
+| 0x47f580 | CGameContainer_Render | SKIP-OS | — | USER32 rects + visibility map + blit path; shim-surface pin tests/test_creature_render.cpp; unchanged (203-emu-4: SKIP) |
+| 0x480760 | CGameContainer::PlaceItemInBlankSlot | SKIP-COVERED | tests/test_gam.cpp | compress-flag case covers slot fill + inlined CMessageContainerAddItem ctor; unchanged (203-emu-4: SKIP) |
+| 0x480c00 | CGameContainer::MarshalMessage | SKIP-COVERED | tests/test_ui_misc.cpp [uimisc][container] | container record build; unchanged (203-emu-4: SKIP) |
+| 0x481a10 | CGameContainer_FillPoly | SKIP-OS | — | CInfinity::FXBlt/FXPrep/FXLock blit path; shim-surface pin tests/test_creature_render.cpp; unchanged (203-emu-4: SKIP) |
+| 0x481c50 | CGameContainer::CountItemExcept | NEEDS-FIXTURE | — | plain item-list walk + resref compare, but callers (six 0x453840 container arms) unported; needs planted container with items; no old line |
+| 0x481d30 | CGameContainer::DropInventoryEXExclude | NEEDS-FIXTURE | — | same container-with-items family as 0x481c50; caller is ExecuteAction case-278 container branch (no capture); no old line |
+| 0x482040 | CGameContainer::SpellHitEffect | NEEDS-FIXTURE | — | same family as 0x481c50; caller is ExecuteAction case-290 container branch (no capture); no old line |
+| 0x4839f0 | CGameDialogSprite::StartDialog | SKIP-COVERED | tests/test_dialog.cpp [dialog][data] | Hedron conversation drives it; unchanged (203-emu-4: SKIP) |
+| 0x4c80e0 | CGameObject::FloatText | SKIP-COVERED | tests/test_sprite_actions.cpp | text object over speaker; unchanged (203-emu-4: SKIP) |
+| 0x4ccab0 | CGameTrigger::CGameTrigger | SKIP-COVERED | tests/test_sprite_actions.cpp | AR1000 trigger DoAIUpdate + script-name pins; unchanged (203-emu-4: SKIP) |
+| 0x4cecb0 | CGameTrigger::IsOverActivate | SKIP-COVERED | tests/test_creature_render.cpp | "creature inside a travel region sets it off"; pure PtInRect/IsPtInPoly body; no old line |
+| 0x4ced10 | CGameTrigger::OnActionButton | SKIP-COVERED | tests/test_ui_misc.cpp [uimisc][travel] | region click → group actions; unchanged (203-emu-4: SKIP) |
+| 0x4cfa60 | FUN_004cfa60 (CGameTrigger::Render) | SKIP-OS | — | OutlinePoly/PackColor render; shim-surface pin tests/test_creature_render.cpp; unchanged (203-emu-2: SKIP, covered by test_creature_render) |
+| 0x4d0520 | GameSpyRc4KeySchedule | SKIP-COVERED | tests/test_gamespy.cpp | pure key schedule, pinned through the validate answer; dead servers/ADR 0002; no old line |
+| 0x4d05a0 | GameSpyRc4Crypt | SKIP-COVERED | tests/test_gamespy.cpp | pure stream step, pinned; no old line |
+| 0x4d0680 | GameSpyDecode6Bits | SKIP-COVERED | tests/test_gamespy.cpp | pure 3→4-byte unpack, pinned; would also be a trivial EMU, but covered; no old line |
+| 0x4d06d0 | GameSpyEncode6Bits | SKIP-COVERED | tests/test_gamespy.cpp | pure digit table, pinned; no old line |
+| 0x4d0930 | CGameSpy::CGameSpy | SKIP-COVERED | tests/test_gamespy.cpp | heartbeat state it leaves; no old line |
+| 0x4d0960 | CGameSpy::~CGameSpy | SKIP-COVERED | tests/test_gamespy.cpp | WSACleanup-when-started guard checked; no old line |
+| 0x4d2310 | CGameSpy::sub_4D2310 | SKIP-COVERED | tests/test_gamespy.cpp | socket closes recorded through the fake table; no old line |
+| 0x4f5bf0 | CMessage112::CMessage112 | SKIP-MP | tests/test_message_112.cpp | only the receive dispatcher's network branch + omitted MP send branch construct it (ADR 0002); no old line |
+| 0x4f6170 | CMessage51::CMessage51 | SKIP-MP | tests/test_message_51.cpp | unreachable in SP — dispatcher network branch omitted (ADR 0002); no old line |
