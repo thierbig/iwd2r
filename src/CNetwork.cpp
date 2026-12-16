@@ -1181,8 +1181,11 @@ CNetwork::CNetwork()
     field_9D = 0;
     field_9E = 0;
     field_796 = 0;
+    field_10A[0x116 - 0x10A] = 0; // exe 0x7a4137
     InitializeCriticalSection(&field_F52);
     InitializeCriticalSection(&field_F6A);
+    *(unsigned int*)&field_0[0] = 0; // exe 0x7a415c/0x7a415e
+    *(unsigned int*)&field_0[4] = 0;
     m_nApplicationGuid = GUID_NULL;
     m_bApplicationGuidDefined = FALSE;
     field_19 = 0;
@@ -1203,6 +1206,9 @@ CNetwork::CNetwork()
     m_nTotalModemAddresses = 0;
     m_sIPAddress = "";
     m_sPhoneNumber = "";
+    *(unsigned int*)&field_10A[0x00] = 0; // exe 0x7a423c
+    *(unsigned int*)&field_10A[0x04] = 0; // exe 0x7a4236
+    *(unsigned int*)&field_10A[0x08] = 4; // exe 0x7a422c
     m_nSerialBaudRate = 57600;
     m_nSerialPort = 1;
     m_bSessionEnumerated = FALSE;
@@ -1265,6 +1271,8 @@ CNetwork::CNetwork()
     for (INT nSlot = 0; nSlot < CNETWORK_MAX_PLAYERS; nSlot++) {
         field_71A[nSlot] = FALSE;
     }
+
+    *(unsigned int*)&field_10A[0x0E] = 0; // exe 0x7a441c
 }
 
 // 0x7A4440

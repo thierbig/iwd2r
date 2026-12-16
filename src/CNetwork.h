@@ -194,7 +194,7 @@ public:
     PLAYER_ID GetHostPlayerID();
     void GetHostPlayerName(CString& sHostName);
 
-    /* 0000 */ unsigned char field_0[8]; // spans +0x000..+0x008, silent in the exe ctor 0x7a3fd0
+    /* 0000 */ unsigned char field_0[8]; // spans +0x000..+0x008; exe ctor zeroes dwords here (0x7a415c/0x7a415e)
     /* 0008 */ GUID m_nApplicationGuid;
     /* 0018 */ BOOLEAN m_bApplicationGuidDefined;
     /* 0019 */ unsigned char field_19;
@@ -217,7 +217,7 @@ public:
     /* 00FE */ CString m_sPhoneNumber;
     /* 0102 */ UINT m_nSerialPort;
     /* 0106 */ UINT m_nSerialBaudRate;
-    /* 010A */ unsigned char field_10A[0x16]; // spans +0x10a..+0x120, no known exe accesses
+    /* 010A */ unsigned char field_10A[0x16]; // spans +0x10a..+0x120; exe ctor 0x7a3fd0 writes +0x116=0 byte (0x7a4137), +0x10a=0/+0x10e=0/+0x112=4 dwords (0x7a423c/0x7a4236/0x7a422c), +0x118=0 dword (0x7a441c); +0x117/+0x11c..+0x120 untouched
     /* 0120 */ BOOLEAN m_bSessionEnumerated;
     /* 0121 */ BOOLEAN m_bSessionSelected;
     /* 0122 */ INT m_nSession;
