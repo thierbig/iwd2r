@@ -1,4 +1,5 @@
 #include "CNetwork.h"
+#include <string.h>
 
 #include "CChitin.h"
 #include "CUtil.h"
@@ -1184,8 +1185,7 @@ CNetwork::CNetwork()
     field_10A[0x116 - 0x10A] = 0; // exe 0x7a4137
     InitializeCriticalSection(&field_F52);
     InitializeCriticalSection(&field_F6A);
-    *(unsigned int*)&field_0[0] = 0; // exe 0x7a415c/0x7a415e
-    *(unsigned int*)&field_0[4] = 0;
+    memset(&field_0[0], 0, 8); // exe 0x7a415c/0x7a415e: two zero dwords
     m_nApplicationGuid = GUID_NULL;
     m_bApplicationGuidDefined = FALSE;
     field_19 = 0;
@@ -1206,9 +1206,9 @@ CNetwork::CNetwork()
     m_nTotalModemAddresses = 0;
     m_sIPAddress = "";
     m_sPhoneNumber = "";
-    *(unsigned int*)&field_10A[0x00] = 0; // exe 0x7a423c
-    *(unsigned int*)&field_10A[0x04] = 0; // exe 0x7a4236
-    *(unsigned int*)&field_10A[0x08] = 4; // exe 0x7a422c
+    memset(&field_10A[0x00], 0, 8); // exe 0x7a423c/0x7a4236: two zero dwords
+    const DWORD nField112 = 4; // exe 0x7a422c
+    memcpy(&field_10A[0x08], &nField112, sizeof(nField112));
     m_nSerialBaudRate = 57600;
     m_nSerialPort = 1;
     m_bSessionEnumerated = FALSE;
@@ -1272,7 +1272,7 @@ CNetwork::CNetwork()
         field_71A[nSlot] = FALSE;
     }
 
-    *(unsigned int*)&field_10A[0x0E] = 0; // exe 0x7a441c
+    memset(&field_10A[0x0E], 0, 4); // exe 0x7a441c: one zero dword
 }
 
 // 0x7A4440
