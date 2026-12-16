@@ -216,3 +216,34 @@ the guards/wire bytes the test is named too.
 | 0x6c00d0 | CGameAnimationTypeMonsterLayeredSpell::~CGameAnimationTypeMonsterLayeredSpell | SKIP-COVERED | tests/test_creature_render.cpp construct/destroy cycle | empty-body compiler dtor; no old line |
 | 0x6c3910 | CGameAnimationTypeMonsterAnkheg::Render | SKIP-OS | — | shim-surface pin (test_creature_render); no old line |
 | 0x6c5fb0 | CGameAnimationTypeCharacter::CalculateFxRect | SKIP-COVERED | tests/test_sprite_actions.cpp (stance/READY inputs) | no direct input/output pair; inputs covered; no old line |
+| 0x6c6320 | CGameAnimationTypeCharacter::ChangeDirection | SKIP-COVERED | tests/test_gam.cpp | needs a helmeted character sprite; pinned; no old line |
+| 0x6e7df0 | CGameAnimationTypeMonsterIcewind::SetSequence | SKIP-COVERED | tests/test_combat.cpp | loaded monster animation; checked vs disassembly; no old line |
+| 0x70f4f0 | CGameChunk_Construct | SKIP-COVERED | tests/test_visual_projectiles.cpp [visualprojectile] | area + object array; no old line |
+| 0x70f740 | FUN_0070f740 | SKIP-COVERED | tests/test_visual_projectiles.cpp | one-line virtual; same family as 0x70f4f0; no old line |
+| 0x70f770 | FUN_0070f770 | SKIP-COVERED | tests/test_visual_projectiles.cpp | members-only dtor; same family; no old line |
+| 0x70fa90 | FUN_0070fa90 | SKIP-COVERED | tests/test_visual_projectiles.cpp | chunk render; same family; no old line |
+| 0x70fcf0 | FUN_0070fcf0 | SKIP-COVERED | tests/test_visual_projectiles.cpp | object array; same family; no old line |
+| 0x70fd50 | FUN_0070fd50 | SKIP-COVERED | tests/test_visual_projectiles.cpp cloud explosion | area + data + object array; no old line |
+| 0x710000 | FUN_00710000 | SKIP-COVERED | tests/test_visual_projectiles.cpp | members-only dtor, ours empty body; unchanged (203-emu-2: SKIP covered) |
+| 0x710330 | FUN_00710330 | SKIP-COVERED | tests/test_visual_projectiles.cpp cloud piece | render; unchanged (203-emu-2: SKIP covered) |
+| 0x710550 | FUN_00710550 | SKIP-COVERED | tests/test_visual_projectiles.cpp | object array; unchanged (203-emu-2: SKIP covered) |
+| 0x7105b0 | FUN_007105b0 | SKIP-COVERED | tests/test_visual_projectiles.cpp cloud explosion | area + video mode + data + object array; no old line |
+| 0x711cb0 | FUN_00711cb0 | SKIP-COVERED | tests/test_visual_projectiles.cpp | dtor; no old line |
+| 0x7122e0 | FUN_007122e0 | TRIVIAL | — | assert-only body; clone a pure-args case; no old line |
+| 0x712310 | FUN_00712310 | SKIP-COVERED | tests/test_visual_projectiles.cpp | object array; unchanged (203-emu-2: SKIP covered) |
+| 0x75aac0 | CAIAction::CAIAction(SHORT, LONG) | SKIP-COVERED | tests/test_ai.cpp | pins every field the ctor writes; parity waiver in 75AAC0.md; no old line |
+| 0x784a50 | CResourceManager_B3AUTO_00784a50 | SKIP-COVERED | tests/test_save_load.cpp [dimm][data] | packs a temp folder, UncompressDirectory restores; no old line |
+| 0x789250 | CDimm::WriteResourceWithData | SKIP-COVERED | tests/test_save_load.cpp WMP round trip | drove the port, caught the 8-char resref bug; unchanged (203-emu-4: SKIP) |
+| 0x789a20 | CResFile::GetCachingRequirement | SKIP-COVERED | tests/test_gam.cpp (caller pins the BIFC size probe) | the two no-CD arms (refcount guard, hd0/directory-resident → 0) pinned in-tree; unchanged (203-emu-4: SKIP) |
+| 0x789ce0 | CResFile::LoadCache | SKIP-COVERED | in-tree test pins the three no-copy early returns | CD-copy arms undrivable by rule (tests must never write the install cache); unchanged (203-emu-4: SKIP) |
+| 0x78a0f0 | CResFile::GetFileName | SKIP-COVERED | in-tree test drives the real success path vs the install KEY (+ failure arm) | no capture reaches the resource-manager layer for an emu case; unchanged (203-emu-4: SKIP) |
+| 0x78c4f0 | CResCache::CopyFile | SKIP-COVERED | tests/test_gam.cpp world_entry | first area load pins the cache copy; no old line |
+| 0x7928e0 | MainAIThread | TRIVIAL | — | one-call forward to CChitin::MainAIThread; clone a pure-args case; no old line |
+| 0x792d40 | CVidFont::GetStringLength | SKIP-COVERED | the text tests | measures via the font's BAM frames; no old line |
+| 0x7a1bb0 | CVidFont::TextOutEx3d | SKIP-OS | — | 3D path not reached — Init3d is refused in iwd2r; no old line |
+| 0x7ae010 | CVidCell::IsEndOfSequence | SKIP-COVERED | unit test on a synthetic BAM | reads the cell's resource; no old line |
+| 0x7b5550 | CWarp::TimerUpdate | SKIP-COVERED | tests/test_warp.cpp pumps a synthetic list (maintainer ruling, issue #40) | nothing in iwd2.exe ever adds to CWarp::lTimers — nothing beyond the empty-list return is observable on the original; no old line |
+| 0x7b6780 | CVidBlitter::CVidBlitter | SKIP-COVERED | tests/test_ddraw.cpp [ddraw] | member init only, exercised through the software blits; no old line |
+| 0x7c0e40 | CVidPoly::IsPtInPoly | SKIP-COVERED | unit test | pure function of its arguments; no old line |
+| 0x7c20e0 | CSoundProperties::Init | SKIP-OS | QuerySupport tests checked vs disassembly at 0x7C20E0 | EAX path dead in iwd2r (GetEAXActive 0x78E6E0 returns FALSE unconditionally); property-set objects are the platform shim's; unchanged (203-emu-4: SKIP) |
+| 0x7ccb20 | CVidBitmap::BltBmp8To24 | SKIP-COVERED | unit test | reads the bitmap's colour table; no old line |
