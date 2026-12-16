@@ -711,6 +711,12 @@ class Machine:
         self.calls.append([spec['name'], self._rec_args(spec, raw), self._norm(retval),
                            spec.get('inline_ok', False)])
         uc.reg_write(UC_X86_REG_ESP, esp + 4 + spec.get('pop', 0))
+        if spec.get('keep_eax'):
+            # EAX-preserving stub (ours' /GS epilogue __security_check_
+            # cookie runs AFTER `mov eax,<ret>` and the real helper never
+            # touches EAX -- hand the caller's value straight through so
+            # the return value survives the check).
+            retval = uc.reg_read(UC_X86_REG_EAX)
         uc.reg_write(UC_X86_REG_EAX, retval & 0xFFFFFFFF)
         uc.reg_write(UC_X86_REG_EIP, retaddr)
 
