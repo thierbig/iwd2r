@@ -664,8 +664,14 @@ LONG CGameArea::GetNearest(LONG startObject, const CAIObjectType& type, SHORT ra
     SHORT nTile = static_cast<SHORT>(ptStart.y / CVisibilityMap::SQUARE_SIZEY * m_visibility.m_nWidth
         + ptStart.x / CVisibilityMap::SQUARE_SIZEX);
     if (nTile >= m_visibility.m_nWidth * m_visibility.m_nHeight) {
-        // NOTE: The original formats "Illegal position (%d,%d)" into a new
-        // buffer and frees it unused.
+        // NOTE: The original formats "Illegal position: (%d,%d)\n"
+        // (0x8A81EC) into a fresh 0x80-byte buffer it then frees unused
+        // (sub_46B160: 0x46B403 new/sprintf/delete; sub_46BAD0: 0x46BCDA)
+        // -- kept for call parity; the buffer is never read.
+        CHAR* pIllegal = static_cast<CHAR*>(::operator new(0x80));
+        sprintf(pIllegal, "Illegal position: (%d,%d)\n",
+            ptStart.x, ptStart.y);
+        ::operator delete(pIllegal);
         m_pGame->GetObjectArray()->ReleaseShare(startObject,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
@@ -866,8 +872,14 @@ LONG CGameArea::sub_46BAD0(LONG startObject, const CAIObjectType& type, SHORT ra
     SHORT nTile = static_cast<SHORT>(ptStart.y / CVisibilityMap::SQUARE_SIZEY * m_visibility.m_nWidth
         + ptStart.x / CVisibilityMap::SQUARE_SIZEX);
     if (nTile >= m_visibility.m_nWidth * m_visibility.m_nHeight) {
-        // NOTE: The original formats "Illegal position (%d,%d)" into a new
-        // buffer and frees it unused.
+        // NOTE: The original formats "Illegal position: (%d,%d)\n"
+        // (0x8A81EC) into a fresh 0x80-byte buffer it then frees unused
+        // (sub_46B160: 0x46B403 new/sprintf/delete; sub_46BAD0: 0x46BCDA)
+        // -- kept for call parity; the buffer is never read.
+        CHAR* pIllegal = static_cast<CHAR*>(::operator new(0x80));
+        sprintf(pIllegal, "Illegal position: (%d,%d)\n",
+            ptStart.x, ptStart.y);
+        ::operator delete(pIllegal);
         m_pGame->GetObjectArray()->ReleaseShare(startObject,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
