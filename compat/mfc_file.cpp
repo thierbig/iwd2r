@@ -73,7 +73,7 @@ BOOL CFile::Open(const char* path, UINT flags, void*)
     if (!file)
         return FALSE;
     m_hFile = file;
-    m_path = resolved;
+    m_path = resolved.c_str();
     m_lastOp = opNone;
     return TRUE;
 }
@@ -147,7 +147,7 @@ void CFile::SetLength(DWORD length)
         return;
     fflush(asFile(m_hFile));
     std::error_code ec;
-    fs::resize_file(fs::path(m_path), length, ec);
+    fs::resize_file(fs::path(m_path.GetString()), length, ec);
     fseek(asFile(m_hFile), 0, SEEK_CUR);
     m_lastOp = opNone;
 }
@@ -158,7 +158,7 @@ void CFile::Close()
         fclose(asFile(m_hFile));
         m_hFile = hFileNull;
     }
-    m_path.clear();
+    m_path.Empty();
     m_lastOp = opNone;
 }
 
@@ -175,22 +175,24 @@ void CFile::Flush()
 
 CString CFile::GetFilePath() const
 {
-    return CString(m_path.c_str());
+    return m_path;
 }
 
 void CFile::SetFilePath(const char* path) { m_path = path ? path : ""; }
 
 CString CFile::GetFileName() const
 {
-    const size_t slash = m_path.find_last_of("/\\");
-    return CString(slash == std::string::npos ? m_path.c_str() : m_path.c_str() + slash + 1);
+    const int slash = m_path.ReverseFind('/');
+    const int backSlash = m_path.ReverseFind('\\');
+    const int last = slash > backSlash ? slash : backSlash;
+    return last < 0 ? m_path : m_path.Mid(last + 1);
 }
 
 BOOL CFile::GetStatus(CFileStatus& status) const
 {
     if (m_hFile == hFileNull)
         return FALSE;
-    return GetStatus(m_path.c_str(), status);
+    return GetStatus(m_path.GetString(), status);
 }
 
 BOOL CFile::GetStatus(const char* path, CFileStatus& status)
