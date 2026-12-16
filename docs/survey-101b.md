@@ -96,3 +96,33 @@ the guards/wire bytes the test is named too.
 | 0x4d2310 | CGameSpy::sub_4D2310 | SKIP-COVERED | tests/test_gamespy.cpp | socket closes recorded through the fake table; no old line |
 | 0x4f5bf0 | CMessage112::CMessage112 | SKIP-MP | tests/test_message_112.cpp | only the receive dispatcher's network branch + omitted MP send branch construct it (ADR 0002); no old line |
 | 0x4f6170 | CMessage51::CMessage51 | SKIP-MP | tests/test_message_51.cpp | unreachable in SP — dispatcher network branch omitted (ADR 0002); no old line |
+| 0x4f68a0 | CMessage83::CMessage83 | SKIP-COVERED | tests/test_network.cpp (83/84 round-trip) | ctor pinned by the round-trip test; live use needs a session; no old line |
+| 0x4f6920 | CMessage84::CMessage84 | SKIP-COVERED | tests/test_network.cpp (83/84 round-trip) | same as 0x4f68a0; no old line |
+| 0x4f69b0 | CMessageProjectileTrailingVFX::CMessageProjectileTrailingVFX | SKIP-COVERED | tests/test_projectile.cpp | trivial field-copy ctor, exercised by the message test; no old line |
+| 0x4f6c90 | CMessageChapterDone::CMessageChapterDone | SKIP-COVERED | tests/test_message_chapter_done.cpp | alongside 0x514360; no old line |
+| 0x4f6e50 | CMessageStoreMarkup::CMessageStoreMarkup | SKIP-COVERED | class evidence 515BA0/515C50 | construction already ported + covered; live store announce needs a session; no old line |
+| 0x4f7110 | CMessageHandler::PostAsynchronousUpdate | SKIP-MP | — | multiplayer-hosting-only path, unreachable in SP (ADR-0002); no old line |
+| 0x4f9150 | CMessageAddItem::Run | SKIP-COVERED | tests/test_combat.cpp | needs sprite + handler, checked; no old line |
+| 0x4fb800 | CMessageContainerItems::UnmarshalMessage | SKIP-COVERED | tests/test_message_container.cpp [msg][data] | sparse-list decode + unresolved-target quirk driven; no old line |
+| 0x4fe3d0 | CMessageEnterDialogMode::MarshalMessage | SKIP-COVERED | tests/test_message_dialog_store.cpp [msg] | body driven; SP never sends it (ADR 0002); no old line |
+| 0x4fe500 | CMessageEnterDialogMode::UnmarshalMessage | SKIP-COVERED | tests/test_message_dialog_store.cpp [msg] | decode + unresolved-target quirk driven; no old line |
+| 0x500960 | CMessageSpellHitEffectSecondaryProjectile::CMessageSpellHitEffectSecondaryProjectile | SKIP-COVERED | tests/test_projectile.cpp round-trip | pins ctor type+1 store and seven wire fields; unchanged (203-emu-4: SKIP) |
+| 0x500bb0 | CMessageSpellHitEffectSecondaryProjectile::UnmarshalMessage | SKIP-COVERED | tests/test_projectile.cpp round-trip | stages a remote-array entry, Marshal→Unmarshal; no old line |
+| 0x500ce0 | CMessageSpellHitEffectSecondaryProjectile::Run | SKIP-COVERED | tests/test_projectile.cpp "Run fires its decoded projectile" | staged party sprite; no old line |
+| 0x500e10 | CMessageInsertAction::MarshalMessage | SKIP-COVERED | tests/test_message_action_codec.cpp [msg] | marshal driven; SP send branch omitted (ADR 0002); no old line |
+| 0x502570 | CMessageInsertResponse::Run | SKIP-COVERED | tests/test_dialog.cpp [dialog][data] | through the message handler; unchanged (203-emu-4: SKIP) |
+| 0x504070 | CMessageRemoveItem::MarshalMessage | SKIP-COVERED | action 223 test [ai][data] | exercised with a party member; unchanged (203-emu-4: SKIP) |
+| 0x504250 | CMessageRemoveItem::Run | SKIP-COVERED | action-223 message test (tests/test_sprite*) | needs live sprite + equipment + screens; unchanged (203-emu-4: SKIP) |
+| 0x506000 | CMessageSetDialogWait::MarshalMessage | SKIP-COVERED | tests/test_message_set_dialog.cpp [msg] | SP never sends; body driven; unchanged (203-emu-2: SKIP) |
+| 0x5061d0 | CMessageSetDialogWait::UnmarshalMessage | SKIP-COVERED | tests/test_message_set_dialog.cpp [msg] | rejection rules + round trip driven; no old line |
+| 0x50a820 | FUN_0050a820 (variable message Run) | SKIP-COVERED | SetGlobal/IncrementGlobal script tests | runs the variable message; no old line |
+| 0x50b9a0 | CMessageSpriteEquipment::UnmarshalMessage | SKIP-MP | native hand-built-record test | only caller is AsynchronousUpdate subtype-55, needs connected provider (ADR 0002); no old line |
+| 0x50bbc0 | CMessageSpriteEquipment::Run | SKIP-MP | native hand-built-record test | receive handler, connected provider only (ADR 0002); no old line |
+| 0x50c550 | CMessageSpriteUpdate::MarshalMessage | SKIP-MP | native round trips through the ported decoder | only caller is the omitted network send path (ADR 0002); no old line |
+| 0x5117f0 | CMessage83::UnmarshalMessage | SKIP-COVERED | tests/test_network.cpp round-trip | mapped + unknown pairs pinned; live session not driven; no old line |
+| 0x511950 | CMessage83/84::Run | SKIP-COVERED | tests/test_network.cpp round-trip | deny/release body exercised; live dispatch needs a session; no old line |
+| 0x511ba0 | CMessage84::UnmarshalMessage | SKIP-COVERED | tests/test_network.cpp round-trip | same as 0x5117f0; no old line |
+| 0x512ac0 | CMessage95::MarshalMessage | SKIP-COVERED | tests/test_message_link_95.cpp | both share outcomes + 16-byte wire order; no old line |
+| 0x512c80 | CMessage95::UnmarshalMessage | SKIP-COVERED | tests/test_message_link_95.cpp | both unknown-id arms + codec round trip; no old line |
+| 0x512d50 | CMessage95::Run | SKIP-COVERED | tests/test_message_link_95.cpp | both guards, type checks, registry call, denies; no old line |
+| 0x514360 | CMessageChapterDone::UnmarshalMessage | SKIP-COVERED | tests/test_message_chapter_done.cpp | resolve/reject arms + round trip; unchanged (203-emu-4: SKIP) |
