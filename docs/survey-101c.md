@@ -136,3 +136,33 @@ CInfGame/CGameSprite/CRuleTables state as its main input — Bart's Windows-orac
 | 0x55cd70 | FUN_0055cd70 (Fireball) | EMU | cites row 0x535d20 | Fireball Fire: same G2-add + stubbed AddToArea/sound shape |
 | 0x55d260 | FUN_0055d260 (IsEndOfSequence forward) | TRIVIAL | — | one-line forward: assert then the cell's IsEndOfSequence (stubbed) |
 | 0x55d2a0 | CGameAnimationTypeEffect::IsMirroring | TRIVIAL | — | three-instruction direction comparison (movzx/cmp/setg) |
+| 0x55d2e0 | FUN_0055d2e0 (member dtor) | TRIVIAL | — | compiler dtor deleting planted members only |
+| 0x55d3a0 | FUN_0055d3a0 (Fireball res setup) | EMU | cites row 0x535320 | ctor-shape: CRes Celler/BAH SetResRef helpers stubbed by map name, visual-effect/animation ctors on planted args |
+| 0x55d800 | FUN_0055d800 (one-line setter) | TRIVIAL | — | single field store |
+| 0x56d9b0 | FUN_0056d9b0 | EMU | c405f60 | G2-only: walks the landed CGameObjectArray |
+| 0x56da10 | TString::Delete | EMU | c42aba0 | pure string math (range/clamp/detach) on a planted TString; no engine state |
+| 0x56df00 | FUN_0056df00 (Fireball area step) | NEEDS-FIXTURE | G3-AREA | body queries a loaded area (its lists) plus the objarray — one harness capability short |
+| 0x56e280 | FUN_0056e280 (Fireball area step) | NEEDS-FIXTURE | cites row 0x56df00 | same area dependency |
+| 0x56e580 | FUN_0056e580 (points dtor) | TRIVIAL | — | dtor deleting the planted points buffer |
+| 0x56ecf0 | FUN_0056ecf0 | EMU | c405f60 | G2-only objarray walk |
+| 0x5705d0 | SendScreenShakeMessage | EMU | c504c40 | send factory: planted args → message ctor + queue; AddMessage stubbed by map name |
+| 0x571a60 | CProjectileCircleOfDeath::sub_571A60 | EMU | c405f60 (+ IAT rand stub) | G2 source sprite (planted entry supplies derived stats); the body's rand draws come from a seedable IAT stub |
+| 0x572080 | FUN_00572080 (two-line setter) | TRIVIAL | — | two field stores |
+| 0x575cd0 | FUN_00575cd0 | NEEDS-FIXTURE | G3-AREA | representative of the 575cd0-575df0 quartet: resolves the sprite through a loaded area's lists |
+| 0x575cf0 | FUN_00575cf0 | NEEDS-FIXTURE | cites row 0x575cd0 | same shape |
+| 0x575dd0 | FUN_00575dd0 | NEEDS-FIXTURE | cites row 0x575cd0 | same shape |
+| 0x575df0 | FUN_00575df0 | NEEDS-FIXTURE | cites row 0x575cd0 | same shape |
+| 0x579b30 | CProjectile850D54::DeliverEffects | NEEDS-FIXTURE | G3-AREA | representative of the 579b30-579e50 quartet: radius walk over a loaded area from a projectile already in it |
+| 0x579b40 | FUN_00579b40 | NEEDS-FIXTURE | cites row 0x579b30 | same shape |
+| 0x579dc0 | FUN_00579dc0 | NEEDS-FIXTURE | cites row 0x579b30 | same shape |
+| 0x579e50 | FUN_00579e50 | NEEDS-FIXTURE | cites row 0x579b30 | same shape |
+| 0x57a530 | CProjectile850DDC::OnArrival | NEEDS-FIXTURE | G3-AREA | representative with 0x57a970: arrival effects against the loaded area |
+| 0x57a970 | CProjectile850DDC::sub_88 | NEEDS-FIXTURE | cites row 0x57a530 | same shape |
+| 0x57e860 | CProjectileSunrayX_Construct | EMU | cites row 0x535320 | ctor family: planted args + stubbed CRes SetResRef helpers; no decoding at construction |
+| 0x5844e0 | CLUAConsole::EncodeCommandWord | EMU | c42aba0 | pure string transform on planted args — the encoder cases in tests/test_cluaconsole.cpp give the expected byte vectors |
+| 0x586220 | GetSpellResrefEffects | EMU | cites row 0x54a510 | planted SPL blob (NOW-LAYOUT) + G2 game object |
+| 0x5868e0 | FUN_005868e0 (Fireball ctor) | EMU | cites row 0x535320 | ctor family |
+| 0x586d60 | Icewind586B70::sub_586D60 | EMU | c405f60 | sprites resolve through the landed objarray |
+| 0x586f20 | Icewind586B70::sub_586F20 | EMU | cites row 0x586d60 | same shape |
+| 0x59add0 | CGameRemoteObjectArray::~CGameRemoteObjectArray | TRIVIAL | — | compiler dtor freeing the planted buckets |
+| 0x59b7a0 | CGameRemoteObjectArray::UnmarshalControlChanges | EMU | c511f40 | buffer-cursor decode on a planted packet; ChangeControl stubbed by map name |
