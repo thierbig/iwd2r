@@ -118,7 +118,7 @@ acceptable if the author prefers the unit-test route.
 | `party_selection` | existing `scenarios/party_selection.txt`, checkpointed and recorded 2026-12-14 (#219 W2) | 1 | 0x661CC0 |
 | `level_up` | existing (recorded) — stops at the record screen; 0x5E56F0 and 0x5E6A30 are measured by `console_cheats` | 1 | 0x5E6A30 — **landed 2026-12-15 (W9)** |
 | `chargen` | `chr_druid_cast` (pending, recorded) + a new `chargen_cancel` | 3 | 0x613B20, 0x615F50, 0x6175A0 |
-| `world_map_travel` | new (or a `world_map` extension; today `world_map` is view-only) | 1 | 0x69ACF0 |
+| `world_map_travel` | **landed 2026-12-17**: `scenarios/world_map_travel.txt` + `.expect.json` (33 checkpoints, 160 frame dumps, 0 failures; AR1200 terrain-14 travel click -> state-1 world map -> AR2000) | 2 | 0x69ACF0, 0x69D0F0 |
 | `container_loot` | new (green, recorded 2026-12-15) | 2 | 0x6957E0, 0x696140 — **landed 2026-12-15** |
 | `console_cheats` | promoted to `scenarios/` in S4 W3; extended in W9 with the invalid-equipment leg (41 checkpoints, 170 frames, MATCH) | 2 | 0x5E56F0, 0x77BF30 |
 
@@ -366,9 +366,9 @@ Linux gate box against `build/linux-gcc/iwd2r` at this branch:
 | 0x699650 | CScreenWorldMap::~CScreenWorldMap | SKIP | Pure member teardown (three CVidFont/CVidCell/CVidMosaic destructors, CObList_Destruct, DeleteCriticalSection, one guarded operator_delete); the evidence Notes record the TODO as removed because the original only runs the members' destructors — nothing to compare. |
 | 0x69A0A0 | CScreenWorldMap::OnKeyDown | SKIP | The keymap-loop index fix is pinned by the same tests/test_ui_misc.cpp "keys: an unbound key returns from the journal and the store and both maps" ([uimisc][keys][data] — "both maps" is this row and 0x640A70); the remaining arms (SetMapView on &/( , StopWorldMap on Enter/Escape) are screen state the dump does not carry. |
 | 0x69A9D0 | CScreenWorldMap::OnMapAsyncUpdate | NEEDS-STATE | world_map reaches the screen (checkpoint world_map) but its writes — the hover-area fields (this+0xFCE/0xFD2/0xFD6), the cursor mode at game+0x1BA1 and the travel-time tooltip — are absent from the dump (the world_map checkpoint carries only screen and game.members[0].xp), and no scenario moves the mouse over a world-map area to make FindAreaHit return one. |
-| 0x69ACF0 | CScreenWorldMap::OnAreaMouseClick | REPLAY | Needs the state-1 world map, which no recorded scenario reaches (world_map opens it view-only via the area map's World Map button; its travel goes through the door's LeaveAreaName, and world_map.expect.json shows one world_map screen); the rand()%101 encounter and rand()%n area draws land in rng_state and MoveToArea/StopWorldMap in world.area and the party position — a proposed world_map_travel scenario would pin them (multiplayer client request 0x4356E0 stays unported). |
+| 0x69ACF0 | CScreenWorldMap::OnAreaMouseClick | REPLAY | **landed 2026-12-17** via `scenarios/world_map_travel.txt`: the state-1 world map is reached by clicking AR1200's terrain-14 edge square (OnActionButtonClickTravel -> CGameSprite::LeaveArea), and clicking the AR2000 map rect lands the party at FRWMap (1176,2670); the marvin original and the Linux compare match all 33 checkpoints and 160 frame dumps (0 failures), pinning the rand()%101 encounter / rand()%n area draws in globals.ai_rng_state and world.area/party position (multiplayer client request 0x4356E0 stays unported). The slot-0x0104 vtable declaration landed in the same branch. |
 | 0x69CB40 | CScreenWorldMap::sub_69CB40 | ORACLE | Pure arithmetic on the packed POINT and the zoom field (g_pBaldurChitin+0x190E >> 1 & 7 with the 3-x/x-4 fold and the 0x55555556 magic): a fixture sweeping that field against packed inputs pins every branch; host oracle/cases/ui_misc.cpp (it joins the existing ui/* rect-math cases like ui/ime_composition_rect). |
-| 0x69D0F0 | CScreenWorldMap::MoveToArea | SKIP | Already pinned by tests/test_screens_items.cpp "worldmap: MoveToArea takes the party into the area and passes the travel time with its fatigue" ([worldmap][data]) and tests/test_ui_misc.cpp "travel: a host session's MoveToArea places the party in the fixed order" ([uimisc][travel][data]); the multiplayer request paths are deliberately unported (parity waiver). |
+| 0x69D0F0 | CScreenWorldMap::MoveToArea | REPLAY | **landed 2026-12-17** through `scenarios/world_map_travel.txt`: the world-map click on AR2000 runs OnAreaMouseClick -> MoveToArea(FRWMap, AR2000, edge 0), and the arrived/arrived_settled checkpoints match the marvin original (world.area AR2000, party at 1176,2670; 33 checkpoints, 160 frame dumps, 0 failures). Also pinned by tests/test_screens_items.cpp "worldmap: MoveToArea takes the party into the area and passes the travel time with its fatigue" ([worldmap][data]) and tests/test_ui_misc.cpp "travel: a host session's MoveToArea places the party in the fixed order" ([uimisc][travel][data]); the multiplayer request paths are deliberately unported (parity waiver). |
 
 ### CScreenOptions (10)
 
@@ -752,10 +752,11 @@ Linux gate box against `build/linux-gcc/iwd2r` at this branch:
   `dump-*`/`readout-*` cases that do not exist under `tools/emu/cases/` (0x6416A0 and
   0x686DE0 cite `dump-*` under `oracle/cases/`, also absent). Re-point them at real
   oracle cases or materialize them; no verdict below rests on them.
-- **0x69D0F0 / 0x69ACF0** share a pre-existing parity-waiver finding: `CScreenWorld` does
-  not declare the slot-0x0104 override whose binary target is the inherited
-  `CBaldurEngine::CheckSomething`, so a replay call lands on the base body. The class
-  owner should rule on it before the world-map replay batch.
+- **0x69D0F0 / 0x69ACF0** — resolved 2026-12-17: `CScreenWorldMap` now declares the
+  slot-0x0104 CancelEngine override (the empty ICF-folded 0x799CA0 body),
+  `tools/parity/vtable_audit.py` reports the class clean, and `scenarios/world_map_travel.txt`
+  (recorded on marvin, compared on FW13Cachy) matches 33 checkpoints and 160 frame dumps
+  with 0 failures; both evidence files are `kind: replay`.
 - **0x4E20F0 `CUIControlTextDisplay::DisplayString`** carries a real render divergence:
   the world_entry dialog-start message log sits 3 lines short (ours top 7-of-8 at 165px
   against the original 10-of-11 at 171px). Shots outside the checkpoint dumps; report

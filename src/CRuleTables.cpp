@@ -2443,9 +2443,11 @@ CList<STRREF, STRREF>* CRuleTables::GetChapterText(const CResRef& cResText, BYTE
 
     CList<STRREF, STRREF>* pTextList = new CList<STRREF, STRREF>();
 
-    if (nChapter == -1) {
-        // NOTE: Uninline.
-        nChapter = g_pBaldurChitin->GetObjectGame()->GetCurrentChapter();
+    if (nChapter == 0xFF) {
+        // NOTE: Uninline. The sentinel is the BYTE 0xff (the exe's
+        // `cmp BYTE PTR [esp+0x58], 0xff`); GetCurrentChapter's result is
+        // truncated to the BYTE parameter as the exe's `and eax, 0xff`.
+        nChapter = static_cast<BYTE>(g_pBaldurChitin->GetObjectGame()->GetCurrentChapter());
     }
 
     pTextList->AddTail(tText.GetAtLong(CPoint(0, nChapter + 1)));

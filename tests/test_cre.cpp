@@ -492,6 +492,32 @@ TEST_CASE("creatures 10GUTHE and 12OGR construct from their CRE", "[cre][data]")
     }
 }
 
+// CGameAnimationTypeMonsterIcewindNew::EquipWeapon (0x6EBBA0): 53SORN, an
+// AR5300 sorcerer with the 0xF500 animation, carries a weapon whose resref is
+// not in field_34E8. The weapon search walks its three slots and increments
+// its index; without the increment the loop never leaves slot 0 and the
+// creature construction spins forever (found loading AR5300 for
+// world_map_travel). The port's other two weapon-table walks already
+// increment.
+TEST_CASE("a 0xF000 creature with a weapon outside its animation table constructs", "[cre][data]")
+{
+    const char* env = std::getenv("IWD2_DATA");
+    if (env == nullptr || *env == '\0') {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+
+    for (const char* resRef : { "53SORN", "53DROPR" }) {
+        INFO(resRef);
+        std::vector<BYTE> bytes = LoadCre(resRef);
+        REQUIRE(bytes.size() > 900);
+        CGameSprite* pSprite = MakeSprite(bytes);
+        REQUIRE(pSprite != NULL);
+    }
+}
+
 // The constructor (0x6EF990) zeroes 0x3428-0x3DFA before Unmarshal re-equips
 // a creature's weapon set (sub_726810), which reads the quick weapons'
 // ammunition slots (field_3D3A). 10GOBAR, AR1000's goblin archer, has a

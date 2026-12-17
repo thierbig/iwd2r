@@ -3,6 +3,7 @@ address: 0x6EBBA0
 name: CGameAnimationTypeMonsterIcewindNew::EquipWeapon
 exemption: "needs a constructed 0xF000 animation and weapon BAMs; reached by the 10GUTHE construction data test"
 kind: read-only
+parity_waiver: "asm: the eight flagged callees are pre-existing weapon-cell/resource and string traffic of the EquipWeapon body (CResHelper_CResBAH/CResCell_SetResRef 0x442990/0x4428A0, CResRef::operator== 0x78ABB0, CString_Concat_With_CString_InPlace 0x7FCE63, CString_Destruct 0x7FCC1A, CString_operator_plus 0x7FA83C, strcmp 0x7E7A54, CUtil::UtilAssert 0x780C00); the only change is the restored cnt++ increment in the weapon search loop."
 ghidra_version: 12.1.4
 ---
 
@@ -876,3 +877,11 @@ LAB_006ec001:
 ## Notes
 
 Changed, against the disassembly: (1) the "SDe" and "DeE" weapon cells are `m_deVidCellWeaponBase`/`Extend` (pRes at +0x238E and +0x2468, i.e. the cells at 0x22E6 and 0x23C0), not the `sd` ones, which the port loaded twice; (2) the "SDe", "Sp", "Ca", "Tw" cells and their "E" twins are loaded with bWarningIfMissing FALSE (`CResHelper_CResCell_SetResRef(...,1,0)`); (3) after the palette loop the current weapon cell is `m_currentVidCellWeaponBase` (+0x1C0E, 0x6ED665), not the body's `m_currentVidCellBase`; (4) the mirrored sequence formula applies when MIRROR_BAM is set and the direction exceeds m_extendDirectionTest (0x6ED671-0x6ED68C), the port had the test inverted. The palette loop writes `m_weaponPalette` (ecx = esi+0x33EE at 0x6ED60B), as before.
+
+2026-12-17: the weapon search loop was missing its `cnt++` (the decompile's
+`bVar6 = bVar6 + 1` before `while (bVar6 < 3)`, 0x6ED...), so any creature
+whose equipped weapon is not `field_34E8[0]` spun forever in the loop. Found
+while probing the `world_map_travel` route: 53SORN (0xF50B animation, a
+sorcerer) hung in `new CGameSprite`. Restored the increment; the other two weapon-table
+walks (`CGameAnimationTypeMonsterLayered` and `MonsterLayeredSpell`) already
+have theirs. Pinned by the `53SORN` construction test in tests/test_cre.cpp.

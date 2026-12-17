@@ -2249,58 +2249,58 @@ void CGameArea::AIUpdate()
                     m_nScrollState = 0;
                     m_cInfinity.m_nScrollDelay = CInfinity::SCROLL_DELAY;
                 }
-            }
 
-            if (m_groupMove) {
-                if (abs(ptWorldMouse.x - m_moveDest.x) > 8
-                    || abs(ptWorldMouse.y - m_moveDest.y) > 8) {
-                    CPoint ptCursor;
-                    if (bMouseInPlayArea) {
-                        ptCursor.x = 2 * m_moveDest.x - ptWorldMouse.x;
-                        ptCursor.y = 2 * m_moveDest.y - ptWorldMouse.y;
+                if (m_groupMove) {
+                    if (abs(ptWorldMouse.x - m_moveDest.x) > 8
+                        || abs(ptWorldMouse.y - m_moveDest.y) > 8) {
+                        CPoint ptCursor;
+                        if (bMouseInPlayArea) {
+                            ptCursor.x = 2 * m_moveDest.x - ptWorldMouse.x;
+                            ptCursor.y = 2 * m_moveDest.y - ptWorldMouse.y;
+                        } else {
+                            CPoint ptScreen;
+                            ptScreen.x = min(max(m_cInfinity.rViewPort.left, m_ptMousePos.x), m_cInfinity.rViewPort.right - 1);
+                            ptScreen.y = min(max(m_cInfinity.rViewPort.top, m_ptMousePos.y), m_cInfinity.rViewPort.bottom - 1);
+
+                            CPoint ptWorld = m_cInfinity.GetWorldCoordinates(ptScreen);
+                            ptCursor.x = 2 * m_moveDest.x - ptWorld.x;
+                            ptCursor.y = 2 * m_moveDest.y - ptWorld.y;
+                        }
+
+                        m_pGame->GetGroup()->GroupDrawMove(m_moveDest,
+                            m_pGame->GetGameSave()->m_curFormation,
+                            ptCursor);
+
+                        if (m_pGame->GetState() == 0) {
+                            m_pGame->SetTempCursor(8);
+                        }
+
+                        if (m_pGame->GetState() == 3) {
+                            if (m_selectSquare.left != -1) {
+                                m_selectSquare.right += x - m_ptOldViewPos.x;
+                                m_selectSquare.bottom += y - m_ptOldViewPos.y;
+                            }
+                        }
                     } else {
-                        CPoint ptScreen;
-                        ptScreen.x = min(max(m_cInfinity.rViewPort.left, m_ptMousePos.x), m_cInfinity.rViewPort.right - 1);
-                        ptScreen.y = min(max(m_cInfinity.rViewPort.top, m_ptMousePos.y), m_cInfinity.rViewPort.bottom - 1);
-
-                        CPoint ptWorld = m_cInfinity.GetWorldCoordinates(ptScreen);
-                        ptCursor.x = 2 * m_moveDest.x - ptWorld.x;
-                        ptCursor.y = 2 * m_moveDest.y - ptWorld.y;
-                    }
-
-                    m_pGame->GetGroup()->GroupDrawMove(m_moveDest,
-                        m_pGame->GetGameSave()->m_curFormation,
-                        ptCursor);
-
-                    if (m_pGame->GetState() == 0) {
-                        m_pGame->SetTempCursor(8);
-                    }
-
-                    if (m_pGame->GetState() == 3) {
-                        if (m_selectSquare.left != -1) {
-                            m_selectSquare.right += x - m_ptOldViewPos.x;
-                            m_selectSquare.bottom += y - m_ptOldViewPos.y;
+                        m_pGame->GetGroup()->GroupCancelMove();
+                        if (m_pGame->GetState() == 0) {
+                            m_pGame->SetTempCursor(4);
                         }
                     }
                 } else {
-                    m_pGame->GetGroup()->GroupCancelMove();
-                    if (m_pGame->GetState() == 0) {
-                        m_pGame->SetTempCursor(4);
-                    }
-                }
-            } else {
-                if (m_selectSquare.left != -1) {
-                    m_selectSquare.right += x - m_ptOldViewPos.x;
-                    m_selectSquare.bottom += y - m_ptOldViewPos.y;
+                    if (m_selectSquare.left != -1) {
+                        m_selectSquare.right += x - m_ptOldViewPos.x;
+                        m_selectSquare.bottom += y - m_ptOldViewPos.y;
 
-                    if (m_pGame->GetState() == 0) {
-                        m_pGame->SetTempCursor(0);
+                        if (m_pGame->GetState() == 0) {
+                            m_pGame->SetTempCursor(0);
+                        }
                     }
                 }
+
+                m_ptOldViewPos.x = x;
+                m_ptOldViewPos.y = y;
             }
-
-            m_ptOldViewPos.x = x;
-            m_ptOldViewPos.y = y;
 
             if (m_nScrollState == 0) {
                 if (bMouseInPlayArea) {
@@ -6654,7 +6654,7 @@ void CGameArea::SortLists()
                 if (m_lVertSortBack.IsEmpty()) {
                     posVertList = m_lVertSortBack.AddTail(reinterpret_cast<int*>(pObject->GetId()));
                 } else {
-                    posVertList = m_lVertSortBack.InsertAfter(m_lVertSortBack.GetTailPosition(),
+                    posVertList = m_lVertSortBack.InsertBefore(m_lVertSortBack.GetTailPosition(),
                         reinterpret_cast<int*>(pObject->GetId()));
                 }
                 pObject->SetVertListPos(posVertList);
@@ -6690,7 +6690,7 @@ void CGameArea::SortLists()
                 if (m_lVertSortFlight.IsEmpty()) {
                     posVertList = m_lVertSortFlight.AddTail(reinterpret_cast<int*>(pObject->GetId()));
                 } else {
-                    posVertList = m_lVertSortFlight.InsertAfter(m_lVertSortFlight.GetTailPosition(),
+                    posVertList = m_lVertSortFlight.InsertBefore(m_lVertSortFlight.GetTailPosition(),
                         reinterpret_cast<int*>(pObject->GetId()));
                 }
                 pObject->SetVertListPos(posVertList);

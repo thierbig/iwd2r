@@ -52,7 +52,7 @@ CString CAIUtil::ReadTo(CString& line, CString pattern, BOOL consume)
 
     int index = line.Find(pattern);
     if (index < 0) {
-        return line;
+        return sTemp;
     }
 
     sTemp = line.Left(index);

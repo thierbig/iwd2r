@@ -26884,8 +26884,12 @@ SHORT CGameSprite::LeaveAreaLUA()
     // destination area is loaded, the area left behind is marshalled, and
     // the member is put at its own point in the new area.
     //
-    // NOTE: The client's request through CBaldurMessage 0x4373E0 is not
-    // ported (0x74B491-0x74B5E9); a single-player game never gets there.
+    // NOTE: When a connection is established and the destination area is not
+    // loaded, the session arm below runs CBaldurMessage::RequestLeaveAreaLua (the
+    // permission exchange): a single-player game is the host of a
+    // null-provider session, so its host arm performs the travel through
+    // CInfGame::LeaveAreaLUA (0x5C3B20). The client arm of 0x4373E0 is not
+    // ported (docs/adr/0002-single-player-only.md).
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
     CGameObjectArray* pObjectArray = pGame->GetObjectArray();
 
@@ -26917,13 +26921,36 @@ SHORT CGameSprite::LeaveAreaLUA()
     pObjectArray->ReleaseDeny(m_id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
 
     if (bClientLoad && bNotLoaded) {
-        // NOTE: A networked client would ask the host for the area here
-        // (CBaldurMessage 0x4373E0, the destination's name and resref; 2 or
-        // 4 -> ACTION_NORMAL, 0 -> ACTION_ERROR, 1 -> ACTION_DONE).
-        // bClientLoad requires an established connection, so single player
-        // never enters this branch; the answer is ACTION_ERROR
-        // (docs/adr/0002-single-player-only.md).
-        return ACTION_ERROR;
+        CString sParchment;
+        cAreaResRef.CopyToString(sParchment);
+        BYTE nReply = g_pBaldurChitin->GetBaldurMessage()->RequestLeaveAreaLua(
+            m_id,
+            m_curAction.m_dest.x,
+            m_curAction.m_dest.y,
+            nSpecificID,
+            sArea,
+            sParchment);
+
+        CGameObject* pObject;
+        BYTE rc;
+        do {
+            rc = pObjectArray->GetDeny(m_id,
+                CGameObjectArray::THREAD_ASYNCH,
+                &pObject,
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED);
+
+        if (nReply == 2 || nReply == 4) {
+            return ACTION_NORMAL;
+        }
+        if (nReply == 0) {
+            return ACTION_ERROR;
+        }
+        if (nReply == 1) {
+            return ACTION_DONE;
+        }
+
+        pObjectArray->ReleaseDeny(m_id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
     }
 
     if (pGame->GetArea(sArea) != NULL && bLocal) {

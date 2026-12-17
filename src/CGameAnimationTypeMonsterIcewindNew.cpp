@@ -619,6 +619,7 @@ void CGameAnimationTypeMonsterIcewindNew::EquipWeapon(const CString& resRef, BYT
 
                 break;
             }
+            cnt++;
         }
 
         if (cnt != 3) {
