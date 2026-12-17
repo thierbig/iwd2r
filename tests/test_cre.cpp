@@ -509,10 +509,13 @@ TEST_CASE("a 0xF000 creature with a weapon outside its animation table construct
     REQUIRE(StartEngine(error));
     INFO(error);
 
-    std::vector<BYTE> bytes = LoadCre("53SORN");
-    REQUIRE(bytes.size() > 900);
-    CGameSprite* pSprite = MakeSprite(bytes);
-    REQUIRE(pSprite != NULL);
+    for (const char* resRef : { "53SORN", "53DROPR" }) {
+        INFO(resRef);
+        std::vector<BYTE> bytes = LoadCre(resRef);
+        REQUIRE(bytes.size() > 900);
+        CGameSprite* pSprite = MakeSprite(bytes);
+        REQUIRE(pSprite != NULL);
+    }
 }
 
 // The constructor (0x6EF990) zeroes 0x3428-0x3DFA before Unmarshal re-equips

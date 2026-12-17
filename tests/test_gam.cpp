@@ -13,6 +13,7 @@
 #include "CMemINI.h"
 #include "CMessage.h"
 #include "CMoveList.h"
+#include "CObjectMarker.h"
 #include "CResFile.h"
 #include "CScreenCharacter.h"
 #include "CScreenCreateChar.h"
@@ -1002,6 +1003,44 @@ TEST_CASE("gam: SortLists merges a queued object into the front list once and ke
         CHECK(pObject->GetVertListPos() == here);
         pGame->GetObjectArray()->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
     }
+}
+
+// The back list inserts each queued object BEFORE the current tail
+// (CPtrList_InsertBefore 0x7FB367, called with GetTailPosition at 0x47985B;
+// 0x7FB367 links the new node before its POSITION), so the first queued
+// object ends at the tail. AR1000's first back object is its object marker:
+// after the load sort it is the last entry, not the first.
+TEST_CASE("gam: SortLists puts the first back-list object at the tail", "[gam][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    NewGameWithOneCharacter(cre, "Probe");
+    pGame->UpdateCharacterSlots();
+    pGame->SetupCharacters(FALSE);
+    CGameArea* pArea = pGame->m_pGameAreaMaster;
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    REQUIRE(!pArea->m_lVertSortBack.IsEmpty());
+    REQUIRE(pArea->m_pObjectMarker != NULL);
+    const LONG markerId = pArea->m_pObjectMarker->GetId();
+    std::vector<LONG> back;
+    POSITION pos = pArea->m_lVertSortBack.GetHeadPosition();
+    while (pos != NULL)
+        back.push_back(static_cast<LONG>(reinterpret_cast<INT_PTR>(pArea->m_lVertSortBack.GetNext(pos))));
+    REQUIRE(back.size() > 1);
+    CHECK(back.front() != markerId);
+    CHECK(back.back() == markerId);
 }
 
 // A queued object deleted before SortLists (0x4794E0) runs is dropped and

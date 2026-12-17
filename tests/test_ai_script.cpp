@@ -79,6 +79,26 @@ TEST_CASE("script response reads its weight and actions", "[script][ai]")
     CHECK(response.InListEnd(122));
 }
 
+TEST_CASE("script response without an AC line weighs 0", "[script][ai]")
+{
+    // ReadTo returns an empty string when "AC\n" is not found (0x421260),
+    // so strtol reads 0: the action-less response "100RE" (e.g. 20ORCBA1
+    // block 4) has weight 0, its response set total stays 0 and Choose
+    // draws no rand.
+    CAIResponse response;
+    response.Read(CString("100RE\n"));
+    CHECK(response.m_weight == 0);
+    CHECK(response.m_actionList.IsEmpty());
+
+    CAIResponseSet responseSet;
+    responseSet.Add(response);
+    CHECK(responseSet.m_weightTotal == 0);
+    REQUIRE(responseSet.m_responseList.GetCount() == 1);
+    CAIResponse* pChosen = responseSet.Choose();
+    REQUIRE(pChosen != NULL);
+    CHECK(pChosen->m_responseNum == 1);
+}
+
 TEST_CASE("script response set totals the weights from 0", "[script][ai]")
 {
     CAIResponseSet responseSet;

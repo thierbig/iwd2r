@@ -467,7 +467,11 @@ CGameAnimationTypeMonster::CGameAnimationTypeMonster(USHORT animationID, BYTE* c
         m_bPathSmooth = TRUE;
         m_falseColor = FALSE;
 
-        switch (animationID & 0xF) {
+        // The exe switches on the low BYTE here: cases 0x24, 0x27, 0x29,
+        // 0x2a, 0x2e, 0x2f, 0x32 and 0x38 are drow and other 0xF0NN variant
+        // animations. A nibble mask left 0x7F29 (53DROPR) unmatched and hit
+        // the default assert.
+        switch (animationID & 0xFF) {
         case 0:
             m_bSplitBams = TRUE;
             m_colorChunks = -1;
