@@ -2892,7 +2892,11 @@ void CScreenCharacter::UpdateGeneralInformation(CUIControlTextDisplay* pText, CG
             pSprite->GetEffectiveCharacterLevel());
     }
 
-    rule.GetClassStringMixed(pSprite->GetRacialFavoredClass(nSpecialization),
+    // The original evaluates the call before reading nSpecialization into the
+    // second argument; keep that order (the favoured class also resets the
+    // specialization output).
+    INT nFavoredClass = pSprite->GetRacialFavoredClass(nSpecialization);
+    rule.GetClassStringMixed(nFavoredClass,
         nSpecialization,
         pBStats->m_flags,
         sValue,
@@ -3299,6 +3303,7 @@ void CScreenCharacter::UpdateGeneralInformation(CUIControlTextDisplay* pText, CG
     }
 
     UpdateText(pText, "%s", (LPCSTR)sHitPointsPerLvl);
+    UpdateText(pText, "");
 
     if (pDStats->m_nResistAcid != 0
         || pDStats->m_nResistCold != 0
