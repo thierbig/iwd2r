@@ -7423,6 +7423,449 @@ void WallKnownSpellClickCase(CaseContext& ctx)
     }
 }
 
+// --- 0x5DBDE0 CScreenCharacter::UpdateMainPanel -----------------------------
+
+CString g_b2StringOut;
+int32_t g_wallAC;
+
+void WallLogTextForceColor(void* pText, uint32_t color, const char* format, va_list* args)
+{
+    char buffer[512];
+    buffer[0] = '\0';
+    if (format != nullptr) {
+        std::vsnprintf(buffer, sizeof(buffer), format, *args);
+    }
+    WallAdd(std::string("textColor=") + Num(WallSelfTag(pText)) + " color=" + Num(color) + " s=" + buffer);
+}
+
+void __cdecl WallRecordUpdateTextForceColorOurs(void* pText, uint32_t color, const char* format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    WallLogTextForceColor(pText, color, format, &args);
+    va_end(args);
+}
+
+void __cdecl WallRecordUpdateTextForceColorOriginal(void* self, void* pText, uint32_t color, const char* format, ...)
+{
+    (void)self;
+    va_list args;
+    va_start(args, format);
+    WallLogTextForceColor(pText, color, format, &args);
+    va_end(args);
+}
+
+__declspec(noinline) void B2ProbeUpdateTextForceColor(CUIControlTextDisplay* pText)
+{
+    CBaldurEngine::UpdateTextForceColor(pText, 0, "%s", "x");
+    g_wallProbeSink = 170;
+}
+
+void __fastcall WallRecordUpdateGeneralInfo(void* self, void* edx, void* text, void* sprite)
+{
+    (void)edx;
+    WallAdd(std::string("updateGeneral self=") + (self == g_wallScreen ? "1" : "0") + " text="
+        + Num(WallSelfTag(text)) + " sprite=" + (sprite == g_wallSprite ? "1" : "0"));
+}
+
+__declspec(noinline) void B2ProbeUpdateGeneralInfo(CScreenCharacter* self, CUIControlTextDisplay* text, CGameSprite* sprite)
+{
+    self->UpdateGeneralInformation(text, sprite);
+    g_wallProbeSink = 171;
+}
+
+void __fastcall WallRecordUpdateEquipmentInfo(void* self, void* edx, void* text, void* sprite)
+{
+    (void)edx;
+    WallAdd(std::string("updateEquipment self=") + (self == g_wallScreen ? "1" : "0") + " text="
+        + Num(WallSelfTag(text)) + " sprite=" + (sprite == g_wallSprite ? "1" : "0"));
+}
+
+__declspec(noinline) void B2ProbeUpdateEquipmentInfo(CScreenCharacter* self, CUIControlTextDisplay* text,
+    CGameSprite* sprite)
+{
+    self->UpdateEquipmentInformation(text, sprite);
+    g_wallProbeSink = 172;
+}
+
+void __fastcall WallRecordUpdateMiscInfo(void* self, void* edx, void* text, void* sprite)
+{
+    (void)edx;
+    WallAdd(std::string("updateMisc self=") + (self == g_wallScreen ? "1" : "0") + " text="
+        + Num(WallSelfTag(text)) + " sprite=" + (sprite == g_wallSprite ? "1" : "0"));
+}
+
+__declspec(noinline) void B2ProbeUpdateMiscInfo(CScreenCharacter* self, CUIControlTextDisplay* text, CGameSprite* sprite)
+{
+    self->UpdateMiscInformation(text, sprite);
+    g_wallProbeSink = 173;
+}
+
+void __fastcall WallRecordDisplaySkills(void* self, void* edx, void* text)
+{
+    (void)edx;
+    WallAdd(std::string("displaySkills self=") + (self == g_wallSprite ? "1" : "0") + " text="
+        + Num(WallSelfTag(text)));
+}
+
+__declspec(noinline) void B2ProbeDisplaySkills(CGameSprite* self, CUIControlTextDisplay* text)
+{
+    self->DisplaySkills(text);
+    g_wallProbeSink = 174;
+}
+
+void __fastcall WallRecordDisplayFeats(void* self, void* edx, void* text)
+{
+    (void)edx;
+    WallAdd(std::string("displayFeats self=") + (self == g_wallSprite ? "1" : "0") + " text="
+        + Num(WallSelfTag(text)));
+}
+
+__declspec(noinline) void B2ProbeDisplayFeats(CGameSprite* self, CUIControlTextDisplay* text)
+{
+    self->DisplayFeats(text);
+    g_wallProbeSink = 175;
+}
+
+void __fastcall WallRecordSetPortrait(void* self, void* edx, const void* res)
+{
+    (void)edx;
+    WallAdd(std::string("setPortrait self=") + (self == g_wallPortraitControl ? "1" : "0") + " res="
+        + WallRefString(res));
+}
+
+__declspec(noinline) void B2ProbeSetPortrait(CUIControlButtonCharacterPortrait* self, const CResRef& res)
+{
+    self->SetPortrait(res);
+    g_wallProbeSink = 176;
+}
+
+int32_t __fastcall WallRecordCheckViewableModifyable(void* self, void* edx)
+{
+    (void)edx;
+    WallAdd(std::string("checkViewableModifyable self=") + (self == g_wallScreen ? "1" : "0"));
+    return 0;
+}
+
+__declspec(noinline) void B2ProbeCheckViewableModifyable(CScreenCharacter* self)
+{
+    self->CheckMultiPlayerViewableModifyable();
+    g_wallProbeSink = 177;
+}
+
+int32_t __fastcall WallRecordGetAC(void* self, void* edx)
+{
+    (void)edx;
+    WallAdd(std::string("getAC self=") + (self == g_wallSprite ? "1" : "0"));
+    return g_wallAC;
+}
+
+__declspec(noinline) int32_t B2ProbeGetAC(CGameSprite* self)
+{
+    const int32_t result = self->GetAC();
+    g_wallProbeSink = 178;
+    return result;
+}
+
+void __fastcall WallRecordRaceMixedOriginal(void* self, void* edx, uint32_t raceArg, void* out, uint32_t subArg)
+{
+    (void)self;
+    (void)edx;
+    const uint32_t race = raceArg & 0xFF;
+    const uint32_t sub = subArg & 0xFF;
+    std::string text = "race" + Num(race) + ":" + Num(sub);
+    WallAdd("raceMixed race=" + Num(race) + " sub=" + Num(sub));
+    WallFillOriginalString(out, text);
+}
+
+void __fastcall WallRecordRaceMixedOurs(void* self, void* edx, uint32_t raceArg, void* out, uint32_t subArg)
+{
+    (void)self;
+    (void)edx;
+    const uint32_t race = raceArg & 0xFF;
+    const uint32_t sub = subArg & 0xFF;
+    std::string text = "race" + Num(race) + ":" + Num(sub);
+    WallAdd("raceMixed race=" + Num(race) + " sub=" + Num(sub));
+    WallFillOursString(out, text);
+}
+
+__declspec(noinline) void B2ProbeRaceMixed(CRuleTables* self, BYTE race, CString& out, BYTE sub)
+{
+    self->GetRaceStringMixed(race, out, sub);
+    g_wallProbeSink = 179;
+}
+
+void* g_wallPortraitControl;
+
+constexpr uintptr_t kOrigUpdateGeneralInfo = 0x5DC9D0;
+constexpr uintptr_t kOrigUpdateEquipmentInfo = 0x5DE2C0;
+constexpr uintptr_t kOrigUpdateMiscInfo = 0x5E0200;
+constexpr uintptr_t kOrigDisplaySkills = 0x765E40;
+constexpr uintptr_t kOrigDisplayFeats = 0x765C50;
+constexpr uintptr_t kOrigSetPortrait = 0x61D0E0;
+constexpr uintptr_t kOrigCheckViewableModifyable = 0x5E94C0;
+constexpr uintptr_t kOrigGetAC = 0x723CC0;
+constexpr uintptr_t kOrigRaceMixed = 0x544DB0;
+
+void WallUpdateMainPanelCase(CaseContext& ctx)
+{
+    struct Arm {
+        int viewable;
+        int modifyable;
+        int folder;
+        int changed;
+        int oldTop;
+        int canLevelUp;
+        int dead;
+        int polymorphed;
+        int flags800;
+        int suppressHP;
+        int ac;
+        int name;
+        BYTE race;
+        BYTE sub;
+        BYTE alignment;
+        BYTE portrait[8];
+        BYTE abilities[6];
+        BYTE bases[6];
+        int hitPoints;
+        int maxHP;
+        int str, dex, con, intel, wis, chr;
+    };
+    const Arm arms[] = {
+        { 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 12, 1111, 1, 0, 0x11, "PORTLG  ", { 12, 10, 14, 8, 16, 9 }, { 10, 10, 10, 11, 11, 10 }, 20, 25,
+            12, 10, 14, 8, 16, 9 },
+        { 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 18, 2222, 4, 2, 0x21, "ALE        ", { 9, 15, 8, 13, 10, 11 }, { 9, 15, 8, 13, 10, 11 }, 31, 31,
+            9, 15, 8, 13, 10, 11 },
+        { 1, 1, 2, 1, 0, 1, 0, 0, 1, 0, 15, 3333, 2, 1, 0x13, "MONK        ", { 14, 12, 10, 10, 11, 15 }, { 12, 12, 10, 10, 11, 15 }, 40, 40,
+            14, 12, 10, 10, 11, 15 },
+        { 1, 1, 3, 0, 2, 0, 1, 0, 0, 0, 8, 4444, 6, 0, 0x22, "GNOME       ", { 8, 9, 16, 17, 14, 12 }, { 8, 9, 16, 17, 14, 12 }, 7, 7,
+            8, 9, 16, 17, 14, 12 },
+        { 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 10, 5555, 3, 0, 0x12, { 0 }, { 10, 10, 10, 10, 10, 10 }, { 10, 10, 10, 10, 10, 10 }, 5, 5,
+            10, 10, 10, 10, 10, 10 },
+        { 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11, 6666, 5, 0, 0x31, { 0 }, { 8, 8, 16, 17, 16, 6 }, { 8, 8, 18, 17, 18, 6 }, 6, 6,
+            8, 8, 16, 17, 16, 6 },
+        { 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 13, 7777, 7, 0, 0x32, { 0 }, { 15, 15, 15, 15, 15, 15 }, { 15, 15, 15, 15, 15, 15 }, 50, 50,
+            15, 15, 15, 15, 15, 15 },
+        { 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 14, 8888, 1, 0, 0x33, { 0 }, { 16, 16, 16, 16, 16, 16 }, { 16, 16, 16, 16, 16, 16 }, 60, 60,
+            16, 16, 16, 16, 16, 16 },
+    };
+    for (const Arm& arm : arms) {
+        ctx.SetInputs(std::string("viewable ") + Num(arm.viewable) + ", modifyable " + Num(arm.modifyable) + ", folder "
+            + Num(arm.folder) + ", changed " + Num(arm.changed) + ", top " + Num(arm.oldTop) + ", canLevelUp "
+            + Num(arm.canLevelUp) + ", dead " + Num(arm.dead) + ", polymorphed " + Num(arm.polymorphed) + ", flags "
+            + Num(arm.flags800) + ", suppressHP " + Num(arm.suppressHP));
+        std::vector<std::string> originalLog;
+        int32_t originalBar = 0;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            uint8_t* derived = sprite + kSpriteDerivedStatsOffset;
+            uint8_t* base = sprite + kSpriteBaseStats;
+            Put<uint32_t>(sprite, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallFullSpriteVtable())));
+            Put<uint8_t*>(base + 0x00, nullptr);
+            Put<uint32_t>(base + 0x00, static_cast<uint32_t>(arm.name));
+            Put<uint32_t>(base + 0x08, arm.flags800 ? 0x800 : 0);
+            Put<SHORT>(base + 0x1C, static_cast<SHORT>(arm.hitPoints));
+            std::memcpy(base + 0x34, arm.portrait, 8);
+            const int abilityOffsets[6] = { 0x25E, 0x25F, 0x260, 0x261, 0x262, 0x263 };
+            const int baseAbilityOffsets[6] = { 0x25E, 0x25F, 0x260, 0x261, 0x262, 0x263 };
+            for (int i = 0; i < 6; i++) {
+                base[baseAbilityOffsets[i]] = arm.bases[i];
+            }
+            Put<uint32_t>(derived, arm.dead ? 0x800 : 0);
+            Put<SHORT>(derived + 0x04, static_cast<SHORT>(arm.maxHP));
+            Put<SHORT>(derived + 0x54, static_cast<SHORT>(arm.str));
+            Put<SHORT>(derived + 0x56, static_cast<SHORT>(arm.intel));
+            Put<SHORT>(derived + 0x58, static_cast<SHORT>(arm.wis));
+            Put<SHORT>(derived + 0x5A, static_cast<SHORT>(arm.dex));
+            Put<SHORT>(derived + 0x5C, static_cast<SHORT>(arm.con));
+            Put<SHORT>(derived + 0x5E, static_cast<SHORT>(arm.chr));
+            Put<uint8_t>(derived + 0x9A, static_cast<uint8_t>(arm.polymorphed));
+            if (arm.suppressHP) {
+                derived[0xEC + (SPLSTATE_SUPPRESS_HP_INFO / 8)] |= static_cast<uint8_t>(1 << (SPLSTATE_SUPPRESS_HP_INFO % 8));
+            }
+            uint8_t* typeAI = OriginalBlock(0x3C);
+            typeAI[6] = arm.race;
+            typeAI[7] = arm.sub;
+            typeAI[0x15] = arm.alignment;
+            g_wallTypeAI = typeAI;
+            Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            g_wallScreen = engine.screen;
+            Put<int32_t>(engine.screen + kSelectedCharacterOffset, 0);
+            Put<int32_t>(engine.screen + 0x7FA, arm.viewable);
+            Put<int32_t>(engine.screen + 0x7FE, arm.modifyable);
+            Put<uint8_t>(engine.screen + 0x1844, static_cast<uint8_t>(arm.folder));
+            uint8_t* entries = OriginalBlock(0x0C);
+            WallInitOriginalArray(engine.game, entries, sprite, 1);
+            uint8_t* text = new uint8_t[0xB00]();
+            Put<uint32_t>(text + kControlIdOffset, 45);
+            Put<uint32_t>(text + 0x52, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(new uint8_t[0x20]())));
+            reinterpret_cast<CString*>(text + 0xAB0);
+            reinterpret_cast<OriginalCStringFn>(kOriginalCString)(text + 0xAB0, nullptr, "");
+            Put<int16_t>(text + 0x5A, static_cast<int16_t>(arm.oldTop));
+            uint8_t* scroll = WallMakeControl(46, nullptr, 0, 0);
+            std::vector<uint8_t*> controls;
+            controls.push_back(WallMakeControl(46, nullptr, 0, 0));
+            controls.push_back(WallMakeControl(45, nullptr, 0, 0));
+            controls[1] = text;
+            Put<uint32_t>(text + kControlIdOffset, 45);
+            for (DWORD id : { 1u, 50u, 36u, 37u, 60u, 61u, 62u, 63u }) {
+                controls.push_back(WallMakeControl(id, nullptr, 0, 0));
+            }
+            Put<uint32_t>(controls[2] + kControlIdOffset, 1);
+            uint8_t* panel = WallMakePanel(2, controls);
+            Put<uint32_t>(text + 0x6, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            for (size_t i = 0; i < controls.size(); i++) {
+                Put<uint32_t>(controls[i] + 6, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            }
+            g_wallPortraitControl = controls[2];
+            std::vector<uint8_t*> panels = { panel };
+            WallAttachOriginalPanels(engine.screen, panels);
+            g_wallSprite = sprite;
+            g_wallTextDisplay = text;
+            g_wallAC = arm.ac;
+            g_wallCanLevelUp = arm.canLevelUp;
+            g_wallLog.clear();
+            oracle_test::EntryPatch genPatch(kOrigUpdateGeneralInfo, reinterpret_cast<const void*>(&WallRecordUpdateGeneralInfo));
+            oracle_test::EntryPatch eqPatch(kOrigUpdateEquipmentInfo, reinterpret_cast<const void*>(&WallRecordUpdateEquipmentInfo));
+            oracle_test::EntryPatch miscPatch(kOrigUpdateMiscInfo, reinterpret_cast<const void*>(&WallRecordUpdateMiscInfo));
+            oracle_test::EntryPatch skillsPatch(kOrigDisplaySkills, reinterpret_cast<const void*>(&WallRecordDisplaySkills));
+            oracle_test::EntryPatch featsPatch(kOrigDisplayFeats, reinterpret_cast<const void*>(&WallRecordDisplayFeats));
+            oracle_test::EntryPatch portraitPatch(kOrigSetPortrait, reinterpret_cast<const void*>(&WallRecordSetPortrait));
+            oracle_test::EntryPatch viewPatch(kOrigCheckViewableModifyable, reinterpret_cast<const void*>(&WallRecordCheckViewableModifyable));
+            oracle_test::EntryPatch acPatch(kOrigGetAC, reinterpret_cast<const void*>(&WallRecordGetAC));
+            oracle_test::EntryPatch racePatch(kOrigRaceMixed, reinterpret_cast<const void*>(&WallRecordRaceMixedOriginal));
+            oracle_test::EntryPatch canPatch(kOrigCanLevelUp, reinterpret_cast<const void*>(&WallRecordCanLevelUp));
+            oracle_test::EntryPatch labelPatch(kOrigUpdateLabel, reinterpret_cast<const void*>(&WallRecordUpdateLabelOriginal));
+            oracle_test::EntryPatch highlightPatch(kOrigHighlightLabel, reinterpret_cast<const void*>(&WallRecordHighlightLabelOriginal));
+            oracle_test::EntryPatch textPatch(kOrigUpdateText, reinterpret_cast<const void*>(&WallRecordUpdateTextOriginal));
+            oracle_test::EntryPatch colorPatch(kOrigUpdateTextForceColor, reinterpret_cast<const void*>(&WallRecordUpdateTextForceColorOriginal));
+            oracle_test::EntryPatch fetchPatch(kOrigFetchString, reinterpret_cast<const void*>(&WallRecordFetchStringOriginal));
+            oracle_test::EntryPatch removePatch(kOrigRemoveAll, reinterpret_cast<const void*>(&WallRecordRemoveAll));
+            oracle_test::EntryPatch topPatch(kOrigSetTopString, reinterpret_cast<const void*>(&WallRecordSetTopString));
+            oracle_test::EntryPatch enablePatch(kOrigSetEnabled, reinterpret_cast<const void*>(&WallRecordSetEnabled));
+            oracle_test::EntryPatch selectPatch(kOrigSetSelected, reinterpret_cast<const void*>(&WallRecordSetSelected));
+            reinterpret_cast<void(__fastcall*)(void*, void*, int)> (0x5DBDE0)(engine.screen, nullptr, arm.changed);
+            originalLog = g_wallLog;
+            uint8_t* bar = nullptr;
+            std::memcpy(&bar, engine.screen + 0xFA, 4);
+            originalBar = bar == controls[0] ? 1 : 0;
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        Put<uint32_t>(reinterpret_cast<uint8_t*>(sprite),
+            static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallFullSpriteVtable())));
+        sprite->m_baseStats.m_name = static_cast<DWORD>(arm.name);
+        sprite->m_baseStats.m_flags = arm.flags800 ? 0x800 : 0;
+        sprite->m_baseStats.m_hitPoints = static_cast<SHORT>(arm.hitPoints);
+        std::memcpy(sprite->m_baseStats.m_portraitLarge, arm.portrait, 8);
+        BYTE* baseAbilities[6] = { &sprite->m_baseStats.m_STRBase, &sprite->m_baseStats.m_INTBase,
+            &sprite->m_baseStats.m_WISBase, &sprite->m_baseStats.m_DEXBase, &sprite->m_baseStats.m_CONBase,
+            &sprite->m_baseStats.m_CHRBase };
+        for (int i = 0; i < 6; i++) {
+            *baseAbilities[i] = arm.bases[i];
+        }
+        sprite->m_derivedStats.m_generalState = arm.dead ? 0x800 : 0;
+        sprite->m_derivedStats.m_nMaxHitPoints = static_cast<SHORT>(arm.maxHP);
+        sprite->m_derivedStats.m_nSTR = static_cast<SHORT>(arm.str);
+        sprite->m_derivedStats.m_nINT = static_cast<SHORT>(arm.intel);
+        sprite->m_derivedStats.m_nWIS = static_cast<SHORT>(arm.wis);
+        sprite->m_derivedStats.m_nDEX = static_cast<SHORT>(arm.dex);
+        sprite->m_derivedStats.m_nCON = static_cast<SHORT>(arm.con);
+        sprite->m_derivedStats.m_nCHR = static_cast<SHORT>(arm.chr);
+        sprite->m_derivedStats.m_bPolymorphed = arm.polymorphed ? TRUE : FALSE;
+        if (arm.suppressHP) {
+            sprite->m_derivedStats.m_spellStates.set(SPLSTATE_SUPPRESS_HP_INFO);
+        }
+        auto* typeAI = new uint8_t[0x3C]();
+        typeAI[6] = arm.race;
+        typeAI[7] = arm.sub;
+        typeAI[0x15] = arm.alignment;
+        g_wallTypeAI = typeAI;
+        Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+        g_wallScreen = our.screen;
+        our.Screen()->m_nSelectedCharacter = 0;
+        our.Screen()->m_bMultiPlayerViewable = arm.viewable;
+        our.Screen()->m_bMultiPlayerModifyable = arm.modifyable;
+        our.Screen()->field_1844 = static_cast<unsigned char>(arm.folder);
+        WallInitOursArray(our.Game(), sprite, 1);
+        uint8_t* text = new uint8_t[0xB00]();
+        auto* textObj = reinterpret_cast<CUIControlTextDisplay*>(text);
+        Put<uint32_t>(text + kControlIdOffset, 45);
+        textObj->m_plstStrings = reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
+        new (&textObj->m_sNameSeparator) CString();
+        textObj->field_5A = static_cast<short>(arm.oldTop);
+        uint8_t* scroll = WallMakeControl(46, nullptr, 0, 0);
+        std::vector<uint8_t*> controls;
+        controls.push_back(scroll);
+        controls.push_back(text);
+        for (DWORD id : { 1u, 50u, 36u, 37u, 60u, 61u, 62u, 63u }) {
+            controls.push_back(WallMakeControl(id, nullptr, 0, 0));
+        }
+        uint8_t* panel = WallMakePanel(2, controls);
+        for (size_t i = 0; i < controls.size(); i++) {
+            Put<uint32_t>(controls[i] + 6, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+        }
+        g_wallPortraitControl = controls[2];
+        std::vector<uint8_t*> panels = { panel };
+        WallAttachOursPanels(our.Screen(), panels);
+        g_wallSprite = sprite;
+        g_wallTextDisplay = text;
+        g_wallAC = arm.ac;
+        g_wallCanLevelUp = arm.canLevelUp;
+        g_wallLog.clear();
+        oracle_test::EntryPatch genPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeUpdateGeneralInfo)),
+            reinterpret_cast<const void*>(&WallRecordUpdateGeneralInfo));
+        oracle_test::EntryPatch eqPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeUpdateEquipmentInfo)),
+            reinterpret_cast<const void*>(&WallRecordUpdateEquipmentInfo));
+        oracle_test::EntryPatch miscPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeUpdateMiscInfo)),
+            reinterpret_cast<const void*>(&WallRecordUpdateMiscInfo));
+        oracle_test::EntryPatch skillsPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeDisplaySkills)),
+            reinterpret_cast<const void*>(&WallRecordDisplaySkills));
+        oracle_test::EntryPatch featsPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeDisplayFeats)),
+            reinterpret_cast<const void*>(&WallRecordDisplayFeats));
+        oracle_test::EntryPatch portraitPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSetPortrait)),
+            reinterpret_cast<const void*>(&WallRecordSetPortrait));
+        oracle_test::EntryPatch viewPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeCheckViewableModifyable)),
+            reinterpret_cast<const void*>(&WallRecordCheckViewableModifyable));
+        oracle_test::EntryPatch acPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGetAC)),
+            reinterpret_cast<const void*>(&WallRecordGetAC));
+        oracle_test::EntryPatch racePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeRaceMixed)),
+            reinterpret_cast<const void*>(&WallRecordRaceMixedOurs));
+        oracle_test::EntryPatch canPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeCanLevelUp)),
+            reinterpret_cast<const void*>(&WallRecordCanLevelUp));
+        oracle_test::EntryPatch labelPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateLabel)),
+            reinterpret_cast<const void*>(&WallRecordUpdateLabelOurs));
+        oracle_test::EntryPatch highlightPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallHighlightLabel)),
+            reinterpret_cast<const void*>(&WallRecordHighlightLabelOurs));
+        oracle_test::EntryPatch textPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateText)),
+            reinterpret_cast<const void*>(&WallRecordUpdateTextOurs));
+        oracle_test::EntryPatch colorPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeUpdateTextForceColor)),
+            reinterpret_cast<const void*>(&WallRecordUpdateTextForceColorOurs));
+        oracle_test::EntryPatch fetchPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeFetchString)),
+            reinterpret_cast<const void*>(&WallRecordFetchStringOurs));
+        oracle_test::EntryPatch removePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallRemoveAll)),
+            reinterpret_cast<const void*>(&WallRecordRemoveAll));
+        oracle_test::EntryPatch topPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetTopString)),
+            reinterpret_cast<const void*>(&WallRecordSetTopString));
+        oracle_test::EntryPatch enablePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetEnabled)),
+            reinterpret_cast<const void*>(&WallRecordSetEnabled));
+        oracle_test::EntryPatch selectPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetSelected)),
+            reinterpret_cast<const void*>(&WallRecordSetSelected));
+        our.Screen()->UpdateMainPanel(arm.changed != 0 ? TRUE : FALSE);
+        const std::vector<std::string> oursLog = g_wallLog;
+        const int32_t oursBar = reinterpret_cast<uint8_t*>(our.Screen()->m_pCurrentScrollBar) == controls[0] ? 1 : 0;
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, originalBar, oursBar);
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("ui_character/ctor", ScreenCtorCase);
@@ -7461,9 +7904,8 @@ ORACLE_CASE("ui_character/refresh_scripts", WallRefreshScriptsCase);
 ORACLE_CASE("ui_character/on_script_item_select", WallOnScriptItemSelectCase);
 ORACLE_CASE("ui_character/feats_circle_render", WallFeatsCircleRenderCase);
 ORACLE_CASE("ui_character/known_spell_click", WallKnownSpellClickCase);
+ORACLE_CASE("ui_character/update_main_panel", WallUpdateMainPanelCase);
 
-ORACLE_CASE_PENDING("ui_character/update_main_panel", nullptr,
-    "0x5DBDE0 aggregates UpdateGeneralInformation/UpdateEquipmentInformation/UpdateMiscInformation over the absent class/race/equipment tables and FetchString/DisplayString; W9 cased the label-only panel writers it calls and left this aggregator");
 ORACLE_CASE_PENDING("ui_character/update_general_information", nullptr,
     "0x5DC9D0 formats levels/classes/race/alignment/AC through GetClassStringMixed/GetRaceStringMixed/GetAlignmentStringMixed and many absent 2DA tables; W9 stubbed the label/display text path but not that rule-table corpus");
 ORACLE_CASE_PENDING("ui_character/on_done_button_click", nullptr,
