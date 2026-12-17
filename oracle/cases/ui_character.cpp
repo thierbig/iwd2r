@@ -7701,10 +7701,8 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             uint8_t* text = new uint8_t[0xB00]();
             Put<uint32_t>(text + kControlIdOffset, 45);
             Put<uint32_t>(text + 0x52, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(new uint8_t[0x20]())));
-            reinterpret_cast<CString*>(text + 0xAB0);
             reinterpret_cast<OriginalCStringFn>(kOriginalCString)(text + 0xAB0, nullptr, "");
             Put<int16_t>(text + 0x5A, static_cast<int16_t>(arm.oldTop));
-            uint8_t* scroll = WallMakeControl(46, nullptr, 0, 0);
             std::vector<uint8_t*> controls;
             controls.push_back(WallMakeControl(46, nullptr, 0, 0));
             controls.push_back(WallMakeControl(45, nullptr, 0, 0));
@@ -7798,9 +7796,8 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
         textObj->m_plstStrings = reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
         new (&textObj->m_sNameSeparator) CString();
         textObj->field_5A = static_cast<short>(arm.oldTop);
-        uint8_t* scroll = WallMakeControl(46, nullptr, 0, 0);
         std::vector<uint8_t*> controls;
-        controls.push_back(scroll);
+        controls.push_back(WallMakeControl(46, nullptr, 0, 0));
         controls.push_back(text);
         for (DWORD id : { 1u, 50u, 36u, 37u, 60u, 61u, 62u, 63u }) {
             controls.push_back(WallMakeControl(id, nullptr, 0, 0));
