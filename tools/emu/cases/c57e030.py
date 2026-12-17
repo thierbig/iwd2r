@@ -150,14 +150,14 @@ CASE = {
     'convention': 'thiscall',
     'this_class': 'CProjectile8510A4',
     'this_size': 0x400,
-    # a WITH-MEMBERS derivative: the linked records are CProjectile8510A4
-    # 712 (ti 115925, BCLASS-only) and CProjectileBAM 712 (ti 115847) while
-    # the stale first-wins picks are 700/700, and the base CProjectile's
-    # linked record is 436 (ti 115769) vs stale 424 -- a single int leaves
-    # one class on its stale record and flattens a mixed, wrong map (the
-    # pair that forced layout._pick_full_record to take a dict).
-    'pdb_sizeof': {'CProjectile8510A4': 704, 'CProjectileBAM': 704,
-                   'CProjectile': 428},
+    # a WITH-MEMBERS derivative: the current (post-task-107) records are
+    # CProjectile8510A4 672 and CProjectileBAM 672 while the stale
+    # first-wins picks are 704/704, and the base CProjectile's current
+    # record is 402 vs stale 428 -- a single int leaves one class on its
+    # stale record and flattens a mixed, wrong map (the pair that forced
+    # layout._pick_full_record to take a dict).
+    'pdb_sizeof': {'CProjectile8510A4': 672, 'CProjectileBAM': 672,
+                   'CProjectile': 402},
     'members': ('m_animation', 'm_fireSoundRef', 'm_sVisualEffect',
                 'm_callBackProjectile'),
     'field_mapped': True,

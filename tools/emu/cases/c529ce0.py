@@ -102,12 +102,14 @@ CASE = {
     # that is the sizeof-0 forward ref, so the base resolves by name and
     # lands on the stale first-wins CProjectile record (424) without a
     # sizeof filter; 436 = 0x1B4 selects the linked-codegen record.
-    'pdb_sizeof': 428,
-    # string lane: exe VC6 CString m_sVisualEffect (nil pool ptr at
-    # +0x17E, neighbor dwords +0x182) vs ours compat CString at +0x1A0
-    'strings': [{'orig': 0x17E, 'ours': 0x198,
+    'pdb_sizeof': 402,
+    # string lane: exe VC6 CString m_sVisualEffect, nil-pool ptr store
+    # at +0x17E (neighbor dwords +0x182).  Since the task-107 relayout
+    # ours' m_sVisualEffect sits at the same +0x17E (live PDB record
+    # 402; our compiled ctor stores the nil CString slot there too).
+    'strings': [{'orig': 0x17E, 'ours': 0x17E,
                 'orig_span': (0x17E, 0x182),
-                'ours_span': (0x198, 0x19C)}],
+                'ours_span': (0x17E, 0x182)}],
     'extra': {'base_orig': 0x4C7B30,
               'base_ours': ('map', '??0CGameObject@@QAE@XZ')},
     'returns': 'ptr',

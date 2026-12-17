@@ -91,7 +91,8 @@ Waivers (all listing-verified under /tmp/task97-nsb9f):
     [esi+0x16]/[esi+0x12] per the 0x4C7BE0 listing; ours' real offsets
     via our_offsets(pdb, 'CGameObject'), asserted posZ+4==m_pArea==
     posVertList-4) -- a DIFFERENT member pair from the spray-cell
-    shadow m_pArea (exe 0xea / ours 0x108) that THIS function stores
+    shadow m_pArea (0xea on both sides since the task-107 relayout)
+    that THIS function stores
     and its tail re-reads.  Both guard members are seeded with the
     pArea argument value (identical, stack-region) so the if-body --
     whose CGameArea::AddObject walk is 0x4C7BE0's own evidence, not
@@ -229,11 +230,11 @@ def _geo(side, pe):
     assert tr['m_id'][0] == 0x5C
     assert tr['m_pos'][0] == 6
     assert tr['m_pos'][0] + 4 == 0xA
-    assert tr['m_pArea'][0] == 0x100
-    assert tr['m_sound'][0] == 0x104
+    assert tr['m_pArea'][0] == 0xEA
+    assert tr['m_sound'][0] == 0xEE
     assert tr['m_pArea'][0] + 4 == tr['m_sound'][0]
-    assert tr['m_fireSoundRef'][0] == 0x168
-    assert tr['m_loopFireSound'][0] == 0x170
+    assert tr['m_fireSoundRef'][0] == 0x152
+    assert tr['m_loopFireSound'][0] == 0x15A
     assert tr['m_fireSoundRef'][0] + 8 == tr['m_loopFireSound'][0]
     bl = layout.nested_offset(pdb, 'CProjectileSprayCell',
                               ('m_sound', 'bLoading'))
@@ -241,9 +242,9 @@ def _geo(side, pe):
                               ('m_sound', 'pRes'))
     cr = layout.nested_offset(pdb, 'CProjectileSprayCell',
                               ('m_sound', 'cResRef'))
-    assert bl == tr['m_sound'][0] + 4 == 0x108
-    assert pr == tr['m_sound'][0] + 8 == 0x10C
-    assert cr == tr['m_sound'][0] + 0xC == 0x110
+    assert bl == tr['m_sound'][0] + 4 == 0xF2
+    assert pr == tr['m_sound'][0] + 8 == 0xF6
+    assert cr == tr['m_sound'][0] + 0xC == 0xFA
     # BASE CGameObject guard members (ours' real offsets via the PDB;
     # querying CGameObject avoids the derived shadow m_pArea)
     tr2 = layout.our_offsets(pdb, 'CGameObject')

@@ -134,7 +134,7 @@ CASE = {
     # members use the linked 712 offsets (m_animation 0x1b4) -- a mixed,
     # wrong map (CProjectileSingleTarget + CProjectile are exactly the
     # pair that forced layout._pick_full_record to take a dict).
-    'pdb_sizeof': {'CProjectileSingleTarget': 704, 'CProjectile': 428},
+    'pdb_sizeof': {'CProjectileSingleTarget': 686, 'CProjectile': 402},
     # string lane: m_sVisualEffect is a 4-byte MFC CString on BOTH sides
     # (src/CProjectile.h:76 CString = compat/mfc_string.h single m_pchData;
     # exe nil-pool ptr at +0x17E) -- the spans narrow to the

@@ -223,12 +223,12 @@ def build(side, inp, pe, addrs, ctx):
         assert off['m_id'] == 0x5C
     else:
         # live pdb offsets (field_map bridges the real drift)
-        assert off['m_sourceId'] == 0x74
-        assert off['m_targetId'] == 0x78
-        assert off['m_pArea'] == 0x100
-        assert off['m_sound'] == 0x104
-        assert off['m_fireSoundRef'] == 0x168
-        assert off['m_loopFireSound'] == 0x170
+        assert off['m_sourceId'] == 0x72
+        assert off['m_targetId'] == 0x76
+        assert off['m_pArea'] == 0xEA
+        assert off['m_sound'] == 0xEE
+        assert off['m_fireSoundRef'] == 0x152
+        assert off['m_loopFireSound'] == 0x15A
         assert off['m_pos'] == 6
         assert off['m_id'] == 0x5C
 

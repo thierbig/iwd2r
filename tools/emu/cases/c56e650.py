@@ -40,11 +40,14 @@ Kept divergences / fixture notes (all verified against the exe listing
 - ours INCENDIARY_INTERVAL: the exe idivs memory dword [0x84F260]
   (= 100), ours inlines the literal 0x64 -- values equal in both live
   images, kept divergence.
-- Point stride: exe CPoint-array entries are 10 bytes, ours 12 (Point
-  gained alignment).  m_pPoints -> per-side ptsobj shapes (exe VC6
+- Point stride: 10 bytes on BOTH sides (exe VC6 pack(1); ours got
+  #pragma pack(2) in the task-107 CProjectileArea relayout, a18e52419,
+  so ours' Point is x@0/y@4/m_bTaken@8 sizeof 10, and the compiled
+  draw loop strides idx*10 -- live-verified).  m_pPoints -> per-side
+  ptsobj shapes (exe VC6
   {vptr, first, last}, ours {first, last}) over a shared logical
   points buffer planted at the TOP of the stack region
-  (STACK_LO+STACK_SZ-0x400), per-side stride, identical logical
+  (STACK_LO+STACK_SZ-0x400), identical stride, identical logical
   points; the taken-flag flips land in the dropped 'stack' lane, so
   the draw's correctness is pinned by m_nPoint / m_ptExact / m_pos
   values plus the rand call log.
@@ -341,7 +344,11 @@ def build(side, inp, pe, addrs, ctx):
     # stride, identical logical points; taken flips land in the dropped
     # 'stack' lane
     buf = STACK_LO + STACK_SZ - 0x400
-    stride = 10 if side == 'orig' else 12
+    stride = 10   # BOTH sides: ours' Point packed to 2 by the task-107
+                  # CProjectileArea relayout (a18e52419), so ours' compiled
+                  # draw loop strides idx*10 too (live-verified at
+                  # 0x59c063: lea edx,[esi+esi*4]; add edx,edx, taken at
+                  # entry+8, x/y at +0/+4)
     n = len(POINTS)
     for i, (x, y) in enumerate(POINTS):
         m.uc.mem_write(buf + i * stride,
