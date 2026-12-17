@@ -2410,6 +2410,9 @@ public:
     /* 0014 */ CAIAction m_action;
 };
 
+// pack(2): the exe keeps the WORD at +0xC, the DWORD unaligned at +0xE and
+// the BOOLEAN at +0x12; sizeof == 0x14 (the 0x452428 allocation).
+#pragma pack(push, 2)
 class CMessageChangeStat : public CMessage {
 public:
     CMessageChangeStat(WORD stat, DWORD value, BOOLEAN modify, LONG caller, LONG target);
@@ -2424,6 +2427,18 @@ public:
     /* 000E */ DWORD m_value;
     /* 0012 */ BOOLEAN m_modify;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+// CMessageChangeStat::CMessageChangeStat (0x453740) stores the WORD at +0xC
+// (0x453759), DWORD at +0xE (0x453767), BYTE at +0x12 (0x45376A); allocated
+// with `push 0x14` (0x452428) before the ctor call at 0x452461.
+static_assert(sizeof(void*) != 4 || offsetof(CMessageChangeStat, m_value) == 0xE,
+    "m_value sits at CMessageChangeStat+0xE in the exe (store at 0x453767)");
+static_assert(sizeof(void*) != 4 || offsetof(CMessageChangeStat, m_modify) == 0x12,
+    "m_modify sits at CMessageChangeStat+0x12 in the exe (store at 0x45376A)");
+static_assert(sizeof(void*) != 4 || sizeof(CMessageChangeStat) == 0x14,
+    "CMessageChangeStat must span 0x14 on 32-bit builds (exe `push 0x14` at 0x452428)");
+#pragma pack(pop)
 
 // The dialog messages (0x68EA00 CScreenWorld::StartDialog, 0x483F00
 // CGameDialogSprite::AsynchronousUpdate, 0x485750 CGameDialogReply::Pick).
