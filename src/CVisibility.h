@@ -6,6 +6,10 @@
 
 class CGameArea;
 
+// pack(2): the exe keeps odd offsets exact (WORDs +0xE/+0x10, BYTEs +0x1A/
+// +0x1B) and sizeof == 0x5C with no tail pad (CGameArea builds m_visibility
+// at +0x860, next member +0x8BC).
+#pragma pack(push, 2)
 class CVisibilityMap {
 public:
     static const BYTE EXPLORED_RANGE_0;
@@ -104,5 +108,37 @@ public:
     /* 0040 */ LONG m_aCharacterIds[6];
     /* 0058 */ BYTE* m_pDynamicHeight;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+// CVisibilityMap::CVisibilityMap (0x551770) stores WORDs +0xE/+0x10
+// (0x5517D7, 0x5517DD), pointers +0x12/+0x16 (0x5517D1, 0x5517D4), BYTEs
+// +0x1A/+0x1B (0x5517B9, 0x5517EC), the critical section at +0x1C
+// (lea at 0x55178B), +0x3C (0x5517CE), the id array lea [esi+0x40]
+// (0x5517C1); Init (0x5527E0) stores width*height to +0xA (0x552847).
+// CGameArea zeroes m_pDynamicHeight at +0x8B8 (0x469EA0) and builds
+// m_visibility at +0x860 (0x469C15), next member +0x8BC (0x469C25):
+// sizeof 0x5C. Our CCriticalSection is 0x20 on 32-bit builds, the same
+// size the binary uses.
+static_assert(sizeof(void*) != 4 || offsetof(CVisibilityMap, m_nMapSize) == 0xA,
+    "m_nMapSize sits at CVisibilityMap+0xA in the exe (store at 0x552847)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisibilityMap, field_E) == 0xE,
+    "field_E sits at CVisibilityMap+0xE in the exe (word store at 0x5517D7)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisibilityMap, field_12) == 0x12,
+    "field_12 sits at CVisibilityMap+0x12 in the exe (store at 0x5517D1)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisibilityMap, field_16) == 0x16,
+    "field_16 sits at CVisibilityMap+0x16 in the exe (store at 0x5517D4)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisibilityMap, field_1A) == 0x1A,
+    "field_1A sits at CVisibilityMap+0x1A in the exe (byte store at 0x5517B9)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisibilityMap, m_critSect) == 0x1C,
+    "m_critSect sits at CVisibilityMap+0x1C in the exe (lea at 0x55178B)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisibilityMap, m_pSearchMap) == 0x3C,
+    "m_pSearchMap sits at CVisibilityMap+0x3C in the exe (store at 0x5517CE)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisibilityMap, m_aCharacterIds) == 0x40,
+    "m_aCharacterIds sits at CVisibilityMap+0x40 in the exe (lea at 0x5517C1)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisibilityMap, m_pDynamicHeight) == 0x58,
+    "m_pDynamicHeight sits at CVisibilityMap+0x58 in the exe (CGameArea zeroes +0x8B8)");
+static_assert(sizeof(void*) != 4 || sizeof(CVisibilityMap) == 0x5C,
+    "CVisibilityMap must span 0x5C on 32-bit builds (CGameArea m_visibility 0x860..0x8BC)");
+#pragma pack(pop)
 
 #endif /* CVISIBILITY_H_ */
