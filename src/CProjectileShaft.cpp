@@ -221,8 +221,9 @@ void CProjectileShaft::Fire(CGameArea* pArea, LONG source, LONG target, CPoint t
             return;
         }
 
-        ptStart.x = pTarget->GetPos().x;
-        ptStart.y = pTarget->GetPos().y + 13;
+        CPoint& pos = pTarget->GetPos();
+        ptStart.x = pos.x;
+        ptStart.y = pos.y + 13;
 
         g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
             CGameObjectArray::THREAD_ASYNCH,
