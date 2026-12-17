@@ -2299,6 +2299,9 @@ public:
     /* 000C */ CImmunitiesSpellLevel m_spellLevelImmunities;
 };
 
+// pack(2): the exe keeps the BOOLEAN at +0xC and the PLAYER_ID unaligned at
+// +0xE; sizeof == 0x16 (the 0x4F3239 allocation).
+#pragma pack(push, 2)
 class CMessage103 : public CMessage {
 public:
     CMessage103(BOOLEAN a1, PLAYER_ID idPlayer, INT nPortrait, LONG caller, LONG target);
@@ -2313,6 +2316,18 @@ public:
     /* 000E */ PLAYER_ID m_idPlayer;
     /* 0012 */ INT m_nCharacterPortraitSlotNumber;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+// CMessage103::CMessage103 (0x4F6D80) stores the BOOLEAN at +0xC (0x4F6D98)
+// and the two dwords at +0xE/+0x12 (0x4F6DA5, 0x4F6DA8); the factory
+// allocates it with `push 0x16` (0x4F3239) before the ctor call at 0x4F3266.
+static_assert(sizeof(void*) != 4 || offsetof(CMessage103, m_idPlayer) == 0xE,
+    "m_idPlayer sits at CMessage103+0xE in the exe (store at 0x4F6DA5)");
+static_assert(sizeof(void*) != 4 || offsetof(CMessage103, m_nCharacterPortraitSlotNumber) == 0x12,
+    "m_nCharacterPortraitSlotNumber sits at CMessage103+0x12 in the exe (store at 0x4F6DA8)");
+static_assert(sizeof(void*) != 4 || sizeof(CMessage103) == 0x16,
+    "CMessage103 must span 0x16 on 32-bit builds (exe `push 0x16` at 0x4F3239)");
+#pragma pack(pop)
 
 class CMessage120 : public CMessage {
 public:
