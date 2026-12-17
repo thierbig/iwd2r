@@ -177,7 +177,7 @@ def _geo(side, pe):
     assert mid == 0x5C
     assert cs['m_id'][0] == mid
     lst = cc['m_lstItems'][0]
-    assert lst == 0x5B0
+    assert lst == 0x5AE  # now matches the exe offset (lea 0x47BFCA)
     equip = cs['m_equipment'][0]
     assert equip == 0x4AD8
     return {'mpa': cc['m_pArea'][0], 'mid': mid, 'lst': lst, 'equip': equip,
