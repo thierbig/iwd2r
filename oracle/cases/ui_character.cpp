@@ -2564,17 +2564,9 @@ int WallSelfTag(const void* self)
     return 0;
 }
 
-bool g_b2Debug = false;
 void WallAdd(const std::string& event)
 {
     g_wallLog.push_back(event);
-    if (g_b2Debug) {
-        FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a");
-        if (df != nullptr) {
-            fprintf(df, "%s\n", event.c_str());
-            std::fclose(df);
-        }
-    }
 }
 
 std::string Num(long long value)
@@ -7150,8 +7142,18 @@ __declspec(noinline) int32_t B2ProbeGroupedAdd(CGameSpriteGroupedSpellList* self
     return result;
 }
 
-int32_t __fastcall WallRecordGroupedRemove(void* self, void* edx, const uint32_t* id, const uint32_t* level,
-    const uint32_t* a3, const uint32_t* a4, const uint32_t* a5)
+int32_t __fastcall WallRecordGroupedRemoveOriginal(void* self, void* edx, const uint32_t* id,
+    const uint32_t* level, uint32_t a3, const uint32_t* a4, const uint32_t* a5)
+{
+    (void)edx;
+    WallAdd(std::string("spellListRemove self=") + (self == g_wallExpectedSpellList ? "1" : "0") + " id="
+        + Num(id != nullptr ? *id : 0) + " level=" + Num(level != nullptr ? *level : 0) + " uses=" + Num(a3)
+        + " a4=" + Num(a4 != nullptr ? *a4 : 0) + " a5=" + Num(a5 != nullptr ? *a5 : 0));
+    return 1;
+}
+
+int32_t __fastcall WallRecordGroupedRemoveOurs(void* self, void* edx, const uint32_t* id,
+    const uint32_t* level, const uint32_t* a3, const uint32_t* a4, const uint32_t* a5)
 {
     (void)edx;
     WallAdd(std::string("spellListRemove self=") + (self == g_wallExpectedSpellList ? "1" : "0") + " id="
@@ -7316,7 +7318,7 @@ void WallKnownSpellClickCase(CaseContext& ctx)
                 reinterpret_cast<const void*>(&WallRecordSpellcasterIndex));
             oracle_test::EntryPatch findPatch(kOrigSpellFind, reinterpret_cast<const void*>(&WallRecordSpellFind));
             oracle_test::EntryPatch addPatch(kOrigGroupedAdd, reinterpret_cast<const void*>(&WallRecordGroupedAdd));
-            oracle_test::EntryPatch removePatch(kOrigGroupedRemove, reinterpret_cast<const void*>(&WallRecordGroupedRemove));
+            oracle_test::EntryPatch removePatch(kOrigGroupedRemove, reinterpret_cast<const void*>(&WallRecordGroupedRemoveOriginal));
             oracle_test::EntryPatch selectedPatch(kOrigSetSelected, reinterpret_cast<const void*>(&WallRecordSetSelectedSpell));
             oracle_test::EntryPatch isSchoolPatch(kOrigIsSpellSchool,
                 reinterpret_cast<const void*>(&WallRecordIsSpellSchool));
@@ -7324,10 +7326,7 @@ void WallKnownSpellClickCase(CaseContext& ctx)
             oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
             oracle_test::EntryPatch popupPatch(kOrigUpdatePopupPanel,
                 reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ADDRS dimm=%x req=%x cancel=%x rel=%x d=%x sr=%x desc=%x sch=%x use=%x mx=%x idx=%x fnd=%x add=%x rem=%x sel=%x isch=%x spec=%x help=%x pop=%x\n", (unsigned)(uintptr_t)&WallRecordDimmGetResObjectSpell, (unsigned)(uintptr_t)&WallRecordResRequest, (unsigned)(uintptr_t)&WallRecordResCancel, (unsigned)(uintptr_t)&WallRecordReleaseResObject, (unsigned)(uintptr_t)&WallRecordSpellDemand, (unsigned)(uintptr_t)&WallRecordSpellRelease, (unsigned)(uintptr_t)&WallRecordSpellDescription, (unsigned)(uintptr_t)&WallRecordSpellGetSchool, (unsigned)(uintptr_t)&WallRecordSpellUsable, (unsigned)(uintptr_t)&WallRecordMaxKnownSpells, (unsigned)(uintptr_t)&WallRecordSpellcasterIndex, (unsigned)(uintptr_t)&WallRecordSpellFind, (unsigned)(uintptr_t)&WallRecordGroupedAdd, (unsigned)(uintptr_t)&WallRecordGroupedRemove, (unsigned)(uintptr_t)&WallRecordSetSelectedSpell, (unsigned)(uintptr_t)&WallRecordIsSpellSchool, (unsigned)(uintptr_t)&WallRecordSub618D10, (unsigned)(uintptr_t)&WallRecordUpdateHelp, (unsigned)(uintptr_t)&WallRecordUpdatePopupPanel); std::fclose(df); }
-            g_b2Debug = true;
             reinterpret_cast<void(__fastcall*)(void*, void*, int32_t, int32_t)>(0x5EBFA0)(control, nullptr, 0, 0);
-            g_b2Debug = false;
             originalLog = g_wallLog;
             std::memcpy(&originalSelected, control + 0x66A, 4);
             std::memcpy(&originalExtra, engine.screen + kExtraMageSpellsOffset, 4);
@@ -7399,7 +7398,7 @@ void WallKnownSpellClickCase(CaseContext& ctx)
         oracle_test::EntryPatch addPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGroupedAdd)),
             reinterpret_cast<const void*>(&WallRecordGroupedAdd));
         oracle_test::EntryPatch removePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGroupedRemove)),
-            reinterpret_cast<const void*>(&WallRecordGroupedRemove));
+            reinterpret_cast<const void*>(&WallRecordGroupedRemoveOurs));
         oracle_test::EntryPatch selectedPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetSelected)),
             reinterpret_cast<const void*>(&WallRecordSetSelectedSpell));
         oracle_test::EntryPatch isSchoolPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeIsSpellSchool)),
@@ -7410,10 +7409,8 @@ void WallKnownSpellClickCase(CaseContext& ctx)
             reinterpret_cast<const void*>(&WallRecordUpdateHelp));
         oracle_test::EntryPatch popupPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdatePopupPanel)),
             reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
-        g_b2Debug = true;
         reinterpret_cast<CUIControlButtonCharacter5EBC60*>(control)
             ->CUIControlButtonCharacter5EBC60::OnLButtonClick(CPoint(0, 0));
-        g_b2Debug = false;
         const std::vector<std::string> oursLog = g_wallLog;
         int32_t oursSelected = 0;
         std::memcpy(&oursSelected, control + 0x66A, 4);
