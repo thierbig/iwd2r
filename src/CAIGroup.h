@@ -23,6 +23,13 @@ class CAITrigger;
 class CGameSprite;
 class CSearchBitmap;
 
+// The exe compiles CAIGroup under pack(2): m_memberList immediately follows
+// the SHORT m_groupId and BOOL m_groupChanged at the 2-mod-4 offset +0x06
+// and the 0x1C list ends the class at +0x22. CInfGame::m_group sits at
+// +0x3884 (GetGroup 0x475DB0 returns &m_group) and field_38A6 follows at
+// +0x38A6. Unpacked, m_memberList rounds up to +0x08 and CAIGroup spans 0x24,
+// shifting the rest of CInfGame by 2.
+#pragma pack(push, 2)
 class CAIGroup {
 public:
     static const LONG OFFSET_MULTIPLIER;
@@ -112,5 +119,11 @@ public:
     /* 0002 */ BOOL m_groupChanged;
     /* 0006 */ CTypedPtrList<CPtrList, LONG*> m_memberList;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CAIGroup) == 0x22, "CAIGroup is 0x22 bytes in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CAIGroup, m_groupId) == 0x00, "");
+static_assert(sizeof(void*) != 4 || offsetof(CAIGroup, m_groupChanged) == 0x02, "");
+static_assert(sizeof(void*) != 4 || offsetof(CAIGroup, m_memberList) == 0x06, "");
 
 #endif /* CAIGROUP_H_ */

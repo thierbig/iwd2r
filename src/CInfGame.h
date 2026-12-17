@@ -170,6 +170,14 @@ public:
     /* 0009 */ BYTE field_9[15];
 };
 
+// The exe compiles CInfGame under pack(2): the ctor 0x59CC30 pins the
+// 2-aligned members (m_bGameLoaded at +0x1B7E after the 6-byte CTimerWorld,
+// field_1B86 at +0x1B86, m_multiplayerSettings at +0x1BB2, m_cButtonArray at
+// +0x1C78, m_cVRamPool at +0x3662, m_rgbMasterBitmap at +0x3672,
+// m_cObjectArray at +0x372C, m_cRemoteObjectArray at +0x375A, m_visibleArea
+// at +0x37E0, m_gameSave at +0x422C, m_cOptions at +0x43EA, m_saveObjectList
+// at +0x4A4A) and spans 0x50DE. Unpacked here it spans 0x50C0.
+#pragma pack(push, 2)
 class CInfGame {
 public:
     static const SHORT KILL_INNOCENT;
@@ -582,6 +590,45 @@ public:
     /* 50D8 */ BOOL field_50D8;
     /* 50DC */ unsigned char field_50DC;
 };
+#pragma pack(pop)
+
+// Layout pins (32-bit builds only): every member sits at the exe's offset
+// and the whole object spans 0x50DE. The boundary offsets below are all
+// confirmed by the CInfGame ctor 0x59CC30 or the named accessor/use.
+static_assert(sizeof(void*) != 4 || sizeof(CInfGame) == 0x50DE, "CInfGame must span 0x50de on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, field_1B58) == 0x1B58, "0x59CC5F");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_worldTime) == 0x1B78, "0x59CC84");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_bGameLoaded) == 0x1B7E, "0x4F7331");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, field_1B86) == 0x1B86, "0x59CC9C");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_multiplayerSettings) == 0x1BB2, "0x59CCC0 / GetMultiplayerSettings 0x453060");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_cButtonArray) == 0x1C78, "0x59CCD3 / GetButtonArray 0x452FD0");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_cVRamPool) == 0x3662, "0x59CCE6");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_rgbMasterBitmap) == 0x3672, "0x59CD17 / GetMasterBitmap 0x6E4E80");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_cObjectArray) == 0x372C, "0x59CD26 / GetObjectArray 0x453030");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_cRemoteObjectArray) == 0x375A, "0x59CD3B");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_visibleArea) == 0x37E0, "GetVisibleArea 0x453040");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_gameAreas) == 0x37E2, "GetVisibleArea 0x453040");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_characterPortraits) == 0x382E, "GetCharacterId 0x452FE0");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_nCharacters) == 0x3846, "GetNumCharacters 0x453020");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_group) == 0x3884, "GetGroup 0x475DB0");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_sSaveGame) == 0x4220, "0x59CE60");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_gameSave) == 0x422C, "0x59CE7D / GetGameSave 0x453050");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_cOptions) == 0x43EA, "0x59CEB6 / GetOptions 0x45B630");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_cJournal) == 0x44C8, "0x59CEE0 / GetJournal 0x439A70");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_variables) == 0x47FC, "0x59CF16 / GetVariables 0x4286A0");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_namedCreatures) == 0x4808, "0x59CF2E / GetNamedCreatures 0x40CAE0");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_disposableItemsCritSect) == 0x4A04, "0x59CFD2");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_lDisposableItems) == 0x4A24, "0x59CFFA");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_saveObjectList) == 0x4A4A, "0x59D00D");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_cTravelScreenArea) == 0x4A91, "0x59D020");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_dwLastProgressRenderTickCount) == 0x4A9A, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_nLastSaveTime) == 0x4AA2, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_nCharacterTerminationSequenceDelay) == 0x4AFC, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_nDifficultyLevel) == 0x4BD8, "0x5AA091/0x5AA7DA");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_nAIIndex) == 0x4B3C, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_nTimeStop) == 0x4B40, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, m_aServerStore) == 0x4B48, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfGame, field_50DC) == 0x50DC, "");
 
 class CGameFile : public CResHelper<CResGame, 1013> {
 public:

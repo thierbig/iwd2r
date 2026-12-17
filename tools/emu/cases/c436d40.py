@@ -173,12 +173,12 @@ def build(side, inp, pe, addrs, ctx):
         assert bc['m_pObjectGame'][0] == EXE_CH_GAME
         assert bc['m_pEngineWorld'][0] == EXE_CH_WORLD
         mode = layout.nested_offset(pdb, 'CInfGame', ('m_gameSave', 'm_mode'))
-        assert mode == 0x43BC
+        assert mode == 0x43E2
         dialog = layout.nested_offset(
             pdb, 'CInfGame', ('m_multiplayerSettings', 'm_bHostPermittedDialog'))
-        assert dialog == 0x1C5C
+        assert dialog == 0x1C58
         mps = layout.our_offsets(pdb, 'CInfGame')['m_multiplayerSettings'][0]
-        assert mps == 0x1BB4          # the masked GetPermission receiver
+        assert mps == 0x1BB2          # the masked GetPermission receiver
         paused = layout.our_offsets(pdb, 'CScreenWorld')['m_bHardPaused'][0]
         assert paused == 0x148        # exe's BYTE at 0x146 vs ours' DWORD
 

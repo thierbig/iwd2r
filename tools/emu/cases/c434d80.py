@@ -222,11 +222,11 @@ def build(side, inp, pe, addrs, ctx):
         ci = layout.our_offsets(pdb, 'CInfGame')
         mode_off = ci['m_gameSave'][0] \
             + layout.our_offsets(pdb, 'CGameSave')['m_mode'][0]
-        assert mode_off == 0x43BC                  # exe 0x43e2
+        assert mode_off == 0x43E2                  # exe 0x43e2
         dialog_off = ci['m_multiplayerSettings'][0] \
             + layout.our_offsets(
                 pdb, 'CMultiplayerSettings')['m_bHostPermittedDialog'][0]
-        assert dialog_off == 0x1C5C                # exe 0x1c58
+        assert dialog_off == 0x1C58                # exe 0x1c58
         paused_off = layout.our_offsets(pdb, 'CScreenWorld')['m_bHardPaused'][0]
         assert paused_off == 0x148                 # exe 0x146 (byte vs dword)
 

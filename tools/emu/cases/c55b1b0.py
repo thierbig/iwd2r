@@ -205,11 +205,13 @@ def build(side, inp, pe, addrs, ctx):
         corner_off = cs['m_corners'][0]
         own_off = cs['m_pOwner'][0]
         area_off = layout.our_offsets(pdb, 'CGameObject')['m_pArea'][0]
+        vis_terrain_off = layout.our_offsets(
+            pdb, 'CGameArea')['m_visibleTerrainTable'][0]
         assert EXE_CORNER_LO <= corner_off <= EXE_CORNER_HI
         assert own_off == 4
-        # ours' m_pArea now sits at the exe's 0x12; the remaining -2
-        # reconciles ours' real GetArea + 0x40C against the exe's inline +0x40A
-        area_val = 0x4000 - 2
+        # terrain arg = area_val + m_visibleTerrainTable; the exe's inline
+        # pointer is owner-area+0x40A (0x440A with area_val 0x4000).
+        area_val = 0x4000 + 0x40A - vis_terrain_off
     else:
         corner_off = EXE_CORNER_LO   # exe reads 0x3C.., inside the span
         own_off = 4

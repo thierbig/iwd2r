@@ -166,7 +166,7 @@ def build(side, inp, pe, addrs, ctx):
     tg = layout.our_offsets(pdb, 'CGameTrigger')
     ours_trig = tg['m_triggerType'][0]
     assert ours_pgame == EXE_OFF_PGAME, hex(ours_pgame)
-    assert ours_back == 0x9C0 and ours_vis == 0x868
+    assert ours_back == 0x9D0 and ours_vis == 0x878
     assert ours_width == ours_vis + 6
     assert ours_trig == 0x598, hex(ours_trig)
 
@@ -237,6 +237,9 @@ def build(side, inp, pe, addrs, ctx):
         w(head, struct.pack('<I', second))
 
     # -- window plants on `this`, then re-snapshot the compare buffers.
+    # Both sides' offset sets are planted on both sides so this_init is
+    # byte-identical; the exe back head (0x9B2) falls inside ours' unused
+    # m_lVertSort (0x9B0), which this routine does not read.
     w(this_addr + EXE_OFF_PGAME, struct.pack('<I', arr - 0x372C))
     w(this_addr + ours_pgame, struct.pack('<I', arr - 0x372C))
     w(this_addr + EXE_OFF_BACK, struct.pack('<I', head))

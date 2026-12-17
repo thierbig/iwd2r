@@ -211,7 +211,7 @@ def build(side, inp, pe, addrs, ctx):
         assert bc['m_pEngineConnection'][0] == EXE_CH_CONN - 4, \
             'engineconnection (ADR-0002 -4 shift)'
         mps = layout.our_offsets(pdb, 'CInfGame')['m_multiplayerSettings'][0]
-        assert mps == 0x1BB4, 'm_multiplayerSettings (masked SetArb rcvr)'
+        assert mps == 0x1BB2, 'm_multiplayerSettings (masked SetArb rcvr)'
         mps_ret = game + mps          # GetMultiplayerSettings stub ret
 
     # plants

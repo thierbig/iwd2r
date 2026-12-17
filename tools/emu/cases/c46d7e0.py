@@ -234,18 +234,30 @@ def build(side, inp, pe, addrs, ctx):
     back1 = node(0) if n2 >= 1 else 0
 
     # this-window plants: m_pGame (exe computes arr_addr - 0x372c;
-    # ours' GetObjectArray stub just returns arr_addr) and the MFC
-    # list heads (exe offsets AND ours' live member bases + 4).
+    # ours' GetObjectArray stub just returns arr_addr) and the MFC list
+    # heads.  The exe's back head (0x9B2) overlaps ours' front head
+    # (0x9B4) after the pack(2) fix, so plant the other side's offsets
+    # first and this side's own last, then snapshot a canonical image for
+    # the state compare (neither body writes these bytes on these sets).
     w = m.uc.mem_write
-    w(this_addr + EXE_OFF_PGAME, struct.pack('<I', arr - 0x372C))
-    w(this_addr + ours_pgame, struct.pack('<I', arr - 0x372C))
-    w(this_addr + EXE_OFF_FRONT, struct.pack('<I', front1))
-    w(this_addr + ours_front, struct.pack('<I', front1))
-    w(this_addr + EXE_OFF_BACK, struct.pack('<I', back1))
-    w(this_addr + ours_back, struct.pack('<I', back1))
-    # Symmetric re-snapshot: Machine._build snaps the compare buffers
-    # at construction, so both sides re-snapshot AFTER planting.
-    m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
+    plants = (
+        (EXE_OFF_PGAME, struct.pack('<I', arr - 0x372C),
+         ours_pgame, struct.pack('<I', arr - 0x372C)),
+        (EXE_OFF_FRONT, struct.pack('<I', front1),
+         ours_front, struct.pack('<I', front1)),
+        (EXE_OFF_BACK, struct.pack('<I', back1),
+         ours_back, struct.pack('<I', back1)),
+    )
+    own_last = (1, 0) if side == 'orig' else (0, 1)
+    for which in own_last:
+        for pl in plants:
+            w(this_addr + pl[2 * which], pl[2 * which + 1])
+    canon = bytearray(m.this_size)
+    for which in (1, 0):
+        for pl in plants:
+            off, data = pl[2 * which], pl[2 * which + 1]
+            canon[off:off + len(data)] = data
+    m.this_init = bytes(canon)
 
     # GetShare (0x599a50): SUCCESS == 0 -> hit writes the sprite
     # through the OUT pointer (stack arg slot 2); miss ret 2, and

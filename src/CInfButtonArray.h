@@ -29,6 +29,14 @@ public:
     /* 01DC */ BOOL m_bGreyOut;
 };
 
+// The exe compiles CInfButtonArray under pack(2): CInfButtonSettings is
+// 0x1E0 (array ends at +0x1680), the undeclared 0x30-byte block runs to
+// m_buttonTypes at +0x16B0 (written at 0x5895E8), instance 0x1986 is the
+// original's 0x2C std::deque<INT> (0x587A4D allocates its node; CGameArea
+// reads its count at +0x19B2), and the tail BYTE at +0x19E8 ends the class at
+// +0x19EA. Unpacked here it spans 0x19B0 with the fields from +0x1948
+// rounded to 4.
+#pragma pack(push, 2)
 class CInfButtonArray {
 public:
     static const BYTE STATE_NONE;
@@ -77,6 +85,7 @@ public:
     void sub_5960E0();
 
     /* 0000 */ CInfButtonSettings m_buttonArray[12];
+    /* 1680 */ unsigned char field_1680[0x30]; // spans +0x1680..+0x16B0, no known exe accesses
     /* 16B0 */ INT m_buttonTypes[12];
     /* 16E0 */ int field_16E0;
     /* 16E4 */ int field_16E4;
@@ -91,6 +100,7 @@ public:
     // CGameArea reads its size at 0x19B2 as `field_19B2`, kept equal to
     // `m_stateStack.GetCount()`.
     /* 1986 */ CList<INT, INT> m_stateStack;
+    /* 19A2 */ unsigned char field_19A2[0x10]; // remainder of the original's 0x2C deque footprint (0x1986..0x19B2); CList is 0x1C
     /* 19B2 */ int field_19B2;
     /* 19B6 */ INT m_customizableButtonTypes[9];
     /* 19DA */ BYTE m_nCurrentSelectedSpellClass;
@@ -98,5 +108,15 @@ public:
     /* 19E0 */ CResRef field_19E0; // the feat ability whose list is shown
     /* 19E8 */ BYTE m_nSelectedWeaponSet;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CInfButtonArray) == 0x19EA, "CInfButtonArray is 0x19EA bytes in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CInfButtonArray, m_buttonTypes) == 0x16B0, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfButtonArray, field_16E8) == 0x16E8, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfButtonArray, field_1976) == 0x1976, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfButtonArray, m_stateStack) == 0x1986, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfButtonArray, field_19B2) == 0x19B2, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfButtonArray, field_19DC) == 0x19DC, "");
+static_assert(sizeof(void*) != 4 || offsetof(CInfButtonArray, m_nSelectedWeaponSet) == 0x19E8, "");
 
 #endif /* CINFBUTTONARRAY_H_ */

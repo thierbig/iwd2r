@@ -177,10 +177,10 @@ def build(side, inp, pe, addrs, ctx):
         assert net['m_bIsHost'][0] == 0x6E1
         oinf_rel = layout.our_offsets(pdb, 'CInfGame')['m_cOptions'][0]
         opts_rel = layout.our_offsets(pdb, 'CGameOptions')['m_bWeatherEnabled'][0]
-        assert oinf_rel == 0x43c4, hex(oinf_rel)
+        assert oinf_rel == 0x43ea, hex(oinf_rel)
         assert opts_rel == 0x80, hex(opts_rel)
         ainfd = layout.our_offsets(pdb, 'CGameArea')['m_cInfinity'][0]
-        assert ainfd == 0x4d0, hex(ainfd)
+        assert ainfd == 0x4d8, hex(ainfd)
         wu = layout.our_offsets(pdb, 'CWeather')
         assert wu['m_snowStorm'][0] == 0x24
         assert wu['m_rainStorm'][0] == 0x5c
@@ -210,9 +210,9 @@ def build(side, inp, pe, addrs, ctx):
     # options flag: exe pgame+0x446a; ours m_cOptions(0x43c4) + m_bWeatherEnabled(0x80)
     flag = 0x446a if side == 'orig' else (oinf_rel + opts_rel)
     m.uc.mem_write(pgame + flag, struct.pack('<I', inp['wxenabled']))
-    # rain level: exe pinf(parea+0x4cc)+0x48; ours pinf(parea+0x4d0)+0x48
-    rain = 0x514 if side == 'orig' else (0x4d0 + 0x48)
-    m.uc.mem_write(parea + rain, struct.pack('<H', inp['rain']))
+    # lightning probability: CGameArea::m_header.m_lightningProbability is
+    # at pArea+0x48 on both sides (pinf+0x48 was the old mistaken plant).
+    m.uc.mem_write(parea + 0x48, struct.pack('<H', inp['rain']))
     # duration statics (waiver 6): runtime-initialized, zero in both raw
     # images - plant the exe initializer values on both sides
     for name, val in (('trans', 150), ('durmin', 5400),

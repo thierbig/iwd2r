@@ -156,8 +156,8 @@ def _geo(side, pe):
     assert tr['m_pArea'][0] == 0x100
     assert tr['m_posZ'][0] == 0xE
     assert tr['m_bHasHeight'][0] == 0x180
-    assert tr['field_2A0'][0] == 0x2BC
-    assert tr['field_2A1'][0] == 0x2BD
+    assert tr['field_2A0'][0] == 0x2BE
+    assert tr['field_2A1'][0] == 0x2BF
     assert tr['field_2A0'][0] + 1 == tr['field_2A1'][0]
     return {'anim': tr['m_animation'][0], 'area': tr['m_pArea'][0],
             'posz': tr['m_posZ'][0], 'bhh': tr['m_bHasHeight'][0],
