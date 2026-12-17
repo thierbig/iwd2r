@@ -1192,7 +1192,7 @@ TEST_CASE("effects-iwd: gaze, wail and projectile effects fire their projectiles
         CProjectileArea* pWail = AddedOne<CProjectileArea>(pArea);
         REQUIRE(pWail != nullptr);
         CHECK(pWail->m_nRadius == 300);
-        CHECK(pWail->m_explosion1.m_sound == "EFF_P111");
+        CHECK(std::string(pWail->m_explosion1.m_sound.c_str()) == "EFF_P111");
         std::vector<CGameEffect*> carried = Carried(pWail);
         CHECK(!carried.empty());
         for (CGameEffect* pCarried : carried) {

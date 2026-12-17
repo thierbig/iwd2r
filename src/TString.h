@@ -3,6 +3,7 @@
 
 #include "mfc.h"
 
+#include <climits>
 #include <cstring>
 #include <stdexcept>
 

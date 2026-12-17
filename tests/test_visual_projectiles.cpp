@@ -1422,11 +1422,11 @@ TEST_CASE("visual projectiles: Fireball flies, bursts in a ring of flames and le
     CHECK(pFireball->field_1DE == TRUE);
     CHECK(pFireball->m_nDuration == 45);
     CHECK(pFireball->m_fireSoundRef == "TRA_06");
-    CHECK(pFireball->m_explosion1.m_animation == "FirebaX");
-    CHECK(pFireball->m_explosion1.m_sound == "RNG_M03");
-    CHECK(pFireball->m_explosion2.m_animation == "FirebaR");
+    CHECK(std::string(pFireball->m_explosion1.m_animation.c_str()) == "FirebaX");
+    CHECK(std::string(pFireball->m_explosion1.m_sound.c_str()) == "RNG_M03");
+    CHECK(std::string(pFireball->m_explosion2.m_animation.c_str()) == "FirebaR");
     CHECK(pFireball->m_explosion2.field_2E == 20);
-    CHECK(pFireball->m_explosion3.m_animation == "FirebaA");
+    CHECK(std::string(pFireball->m_explosion3.m_animation.c_str()) == "FirebaA");
     CHECK(pFireball->m_explosion3.field_34 == TRUE);
 
     CPoint target;
@@ -1898,12 +1898,12 @@ TEST_CASE("visual projectiles: the area spells decode to their area projectiles"
         REQUIRE(pArea != nullptr);
         CHECK(pArea->m_projectileType == spec.nType - 1);
         CHECK(pArea->m_nRadius == spec.nRadius);
-        CHECK(pArea->m_explosion1.m_animation == spec.x);
-        CHECK(pArea->m_explosion1.m_sound == spec.xSound);
-        CHECK(pArea->m_explosion2.m_animation == spec.r);
+        CHECK(std::string(pArea->m_explosion1.m_animation.c_str()) == spec.x);
+        CHECK(std::string(pArea->m_explosion1.m_sound.c_str()) == spec.xSound);
+        CHECK(std::string(pArea->m_explosion2.m_animation.c_str()) == spec.r);
         CHECK(pArea->m_explosion2.field_2E == spec.nMaxFlames);
-        CHECK(pArea->m_explosion3.m_animation == spec.a);
-        CHECK(pArea->m_explosion3.m_sound == spec.aSound);
+        CHECK(std::string(pArea->m_explosion3.m_animation.c_str()) == spec.a);
+        CHECK(std::string(pArea->m_explosion3.m_sound.c_str()) == spec.aSound);
         CHECK(pArea->m_explosion3.field_34 == spec.bWander);
         CHECK(pArea->m_explosion3.field_35 == spec.bRandom);
         CHECK(pArea->m_explosion3.field_36 == spec.bOnce);
@@ -1949,7 +1949,7 @@ TEST_CASE("visual projectiles: the area spells decode to their area projectiles"
     REQUIRE(pPortal != nullptr);
     CHECK(pPortal->m_projectileType == 293);
     CHECK(pPortal->m_nRadius == 0x7D0);
-    CHECK(pPortal->m_explosion1.m_sound == "PRTL_OP");
+    CHECK(std::string(pPortal->m_explosion1.m_sound.c_str()) == "PRTL_OP");
     CHECK(pPortal->m_targetType.m_nEnemyAlly == CAIObjectType::NOT_SPRITE.m_nEnemyAlly);
     delete pProjectile;
     pProjectile = CProjectile::DecodeProjectile(297, world.pCharacter, 0);
@@ -1957,7 +1957,7 @@ TEST_CASE("visual projectiles: the area spells decode to their area projectiles"
     REQUIRE(pPortal != nullptr);
     CHECK(pPortal->m_projectileType == 296);
     CHECK(pPortal->m_nRadius == 0x7D0);
-    CHECK(pPortal->m_explosion1.m_sound == "PRTL_CL");
+    CHECK(std::string(pPortal->m_explosion1.m_sound.c_str()) == "PRTL_CL");
     CHECK(pPortal->m_targetType.m_nEnemyAlly == CAIObjectType::NOT_SPRITE.m_nEnemyAlly);
     delete pProjectile;
 }
@@ -2961,8 +2961,8 @@ TEST_CASE("the plain area effects decode straight to their ctors", "[visualproje
         CProjectileArea* pArea = dynamic_cast<CProjectileArea*>(pProjectile);
         REQUIRE(pArea != nullptr);
         CHECK(pArea->m_projectileType == spec.nType - 1);
-        CHECK(pArea->m_explosion1.m_animation == spec.sAnimation);
-        CHECK(pArea->m_explosion1.m_sound == spec.sSound);
+        CHECK(std::string(pArea->m_explosion1.m_animation.c_str()) == spec.sAnimation);
+        CHECK(std::string(pArea->m_explosion1.m_sound.c_str()) == spec.sSound);
         CHECK(pArea->m_nRadius == spec.nRadius);
         CHECK(pArea->field_1D8 == spec.nField1D8);
         if (spec.nType == 217) {
@@ -2972,7 +2972,7 @@ TEST_CASE("the plain area effects decode straight to their ctors", "[visualproje
             CHECK(pArea->field_1DE == TRUE);
             CHECK(pArea->m_animation->GetResRef() == CResRef("SSSwarT"));
             CHECK(pArea->m_fireSoundRef == CResRef("TRA_18"));
-            CHECK(pArea->m_explosion2.m_animation == "SSSwarR");
+            CHECK(std::string(pArea->m_explosion2.m_animation.c_str()) == "SSSwarR");
             CHECK(pArea->m_explosion2.field_2C == TRUE);
             CHECK(pArea->m_explosion2.field_2E == 26);
             CHECK(pArea->m_nTriggerInterval == 10000);
@@ -3033,10 +3033,10 @@ TEST_CASE("the plain area effects decode straight to their ctors", "[visualproje
             CHECK(pBead->field_1DE == TRUE);
             CHECK(pBead->m_animation->GetResRef() == CResRef("FirebaT"));
             CHECK(pBead->m_fireSoundRef == CResRef("TRA_06"));
-            CHECK(pBead->m_explosion2.m_animation == "FirebaR");
+            CHECK(std::string(pBead->m_explosion2.m_animation.c_str()) == "FirebaR");
             CHECK(pBead->m_explosion2.field_2C == TRUE);
             CHECK(pBead->m_explosion2.field_2E == 20);
-            CHECK(pBead->m_explosion3.m_animation == "FirebaA");
+            CHECK(std::string(pBead->m_explosion3.m_animation.c_str()) == "FirebaA");
             CHECK(pBead->m_explosion3.field_34 == TRUE);
             CHECK(pBead->m_explosion3.field_35 == TRUE);
             CHECK(pBead->m_explosion3.field_36 == TRUE);
@@ -4190,9 +4190,9 @@ TEST_CASE("visual projectiles: Cloudkill lingers 1000 updates and hits who stand
     CHECK(pExplosion->GetPos() == pGoblin->GetPos());
     CHECK(pExplosion->m_nDuration == 1000);
     CHECK(pExplosion->m_animation.GetResRef() == CResRef("CloudKX"));
-    CHECK(pExplosion->m_explosion2.m_animation == "CloudKR");
+    CHECK(std::string(pExplosion->m_explosion2.m_animation.c_str()) == "CloudKR");
     CHECK(pExplosion->m_explosion2.field_2E == 13);
-    CHECK(pExplosion->m_explosion3.m_animation == "CloudKA");
+    CHECK(std::string(pExplosion->m_explosion3.m_animation.c_str()) == "CloudKA");
     CHECK(pExplosion->m_explosion3.m_pPoints == pCloud->m_explosion3.m_pPoints);
     CHECK(pExplosion->m_nWallMode == CGameObject84F0DC::WALL_STOP);
     pArea->SortLists();
@@ -4273,7 +4273,7 @@ TEST_CASE("visual projectiles: a breath arrives on its seventh update", "[visual
     }
     REQUIRE(pExplosion != nullptr);
     CHECK(pExplosion->m_animation.GetResRef() == CResRef("DBreatH"));
-    CHECK(pExplosion->m_explosion3.m_animation == "DBreatA");
+    CHECK(std::string(pExplosion->m_explosion3.m_animation.c_str()) == "DBreatA");
     CHECK(pExplosion->m_explosion3.field_36 == TRUE);
     // The same update checks for targets: every sprite inside the 200
     // radius, not just the goblin it was fired at. The goblin's ground is
