@@ -5171,7 +5171,6 @@ int32_t g_wallBaseRenderResult;
 int32_t __fastcall WallRecord3StateRender(void* self, void* edx, int bForce)
 {
     (void)edx;
-    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "hook 3state self=%x force=%d\n", (unsigned)(uintptr_t)self, bForce); std::fclose(df); }
     WallAdd(std::string("baseRender self=") + (self == g_wallControl ? "1" : "0") + " force=" + Num(bForce));
     return g_wallBaseRenderResult;
 }
@@ -5181,12 +5180,11 @@ __declspec(noinline) int32_t B2Probe3StateRender(CUIControlButton3State* self, B
     return self->CUIControlButton3State::Render(bForce) ? 1 : 0;
 }
 
-void __cdecl WallRecordRenderIcon(int a1, const void* pos, const void* size, const void* rect,
+void WallLogRenderIcon(int a1, const void* pos, const void* size, const void* rect,
     const void* resref, int doubleSize, uint32_t flags, int count, int forceCount, int secondCount,
     int forceSecond, uint32_t tint)
 {
     (void)a1;
-    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "hook icon pos=%x size=%x rect=%x res=%x\n", (unsigned)(uintptr_t)pos, (unsigned)(uintptr_t)size, (unsigned)(uintptr_t)rect, (unsigned)(uintptr_t)resref); std::fclose(df); }
     const int32_t* p = static_cast<const int32_t*>(pos);
     const int32_t* z = static_cast<const int32_t*>(size);
     const int32_t* r = static_cast<const int32_t*>(rect);
@@ -5204,6 +5202,22 @@ void __cdecl WallRecordRenderIcon(int a1, const void* pos, const void* size, con
         + Num(r != nullptr ? r[3] : 0) + " res=" + res + " dbl=" + Num(doubleSize) + " flags=" + Num(flags)
         + " count=" + Num(count) + " fc=" + Num(forceCount) + " c2=" + Num(secondCount) + " fs="
         + Num(forceSecond) + " tint=" + Num(tint));
+}
+
+void __stdcall WallRecordRenderIconOriginal(int a1, const void* pos, const void* size, const void* rect,
+    const void* resref, int doubleSize, uint32_t flags, int count, int forceCount, int secondCount,
+    int forceSecond, uint32_t tint)
+{
+    WallLogRenderIcon(a1, pos, size, rect, resref, doubleSize, flags, count, forceCount, secondCount,
+        forceSecond, tint);
+}
+
+void __cdecl WallRecordRenderIconOurs(int a1, const void* pos, const void* size, const void* rect,
+    const void* resref, int doubleSize, uint32_t flags, int count, int forceCount, int secondCount,
+    int forceSecond, uint32_t tint)
+{
+    WallLogRenderIcon(a1, pos, size, rect, resref, doubleSize, flags, count, forceCount, secondCount,
+        forceSecond, tint);
 }
 
 __declspec(noinline) void B2ProbeRenderIcon()
@@ -5287,12 +5301,10 @@ void WallCharacterSpellRenderCase(CaseContext& ctx)
             g_wallBaseRenderResult = arm.baseResult;
             g_wallLog.clear();
             oracle_test::EntryPatch basePatch(kOrig3StateRender, reinterpret_cast<const void*>(&WallRecord3StateRender));
-            oracle_test::EntryPatch iconPatch(kOrigRenderIcon, reinterpret_cast<const void*>(&WallRecordRenderIcon));
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render orig before\n"); std::fclose(df); }
+            oracle_test::EntryPatch iconPatch(kOrigRenderIcon, reinterpret_cast<const void*>(&WallRecordRenderIconOriginal));
             originalResult = reinterpret_cast<int32_t(__fastcall*)(void*, void*, int)>(0x5EC420)(control, nullptr, arm.force)
                 ? 1
                 : 0;
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render orig after\n"); std::fclose(df); }
             originalLog = g_wallLog;
         });
 
@@ -5327,13 +5339,11 @@ void WallCharacterSpellRenderCase(CaseContext& ctx)
         g_wallBaseRenderResult = arm.baseResult;
         g_wallLog.clear();
         oracle_test::EntryPatch basePatch(WallOurAddress(reinterpret_cast<const void*>(&B2Probe3StateRender)), reinterpret_cast<const void*>(&WallRecord3StateRender));
-        oracle_test::EntryPatch iconPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeRenderIcon)), reinterpret_cast<const void*>(&WallRecordRenderIcon));
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render ours before\n"); std::fclose(df); }
+        oracle_test::EntryPatch iconPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeRenderIcon)), reinterpret_cast<const void*>(&WallRecordRenderIconOurs));
         const int32_t oursResult = reinterpret_cast<CUIControlButtonCharacter5EBC60*>(control)
                                        ->CUIControlButtonCharacter5EBC60::Render(arm.force)
             ? 1
             : 0;
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render ours after\n"); std::fclose(df); }
         const std::vector<std::string> oursLog = g_wallLog;
         ctx.CountInputs(1);
         oracle::Compare(ctx, originalResult, oursResult);
