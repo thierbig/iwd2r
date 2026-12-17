@@ -35,6 +35,10 @@ First run (2026-12-16): of 177 classes both sides define, 31 have members at dif
 
 Every row is a candidate, not a verdict: fix a layout only after an exe access (a constructor store, a marshal read) confirms the offset, and pin it with a `static_assert(offsetof(...))` on 32-bit builds. Size-only differences within 4-byte tail rounding are filtered out, since `pack(1)` sizes are not rounded the way the exe's allocations are.
 
+Adjudicated rows:
+
+- `CGameDialogSprite` size (IEexHelper 0x5E, ours 0x62): not drift. The exe's dialog sprite spans 0x62: `CScreenWorld::CScreenWorld` puts `m_internalLoadedDialog` at `+0xEB0` (`0x685678`) and the next member `field_F12` at `+0xF12` (`0x68F6AF` stores its CPoint), while the sprite ctor clears `field_56` at `+0x56` (`0x6856BE`). IEexHelper's struct is 4 bytes shy (its tail ends at 0x5E, omitting the final `m_nMusicThreadPriority` at `+0x5E..+0x62`). Pinned with 32-bit `offsetof` asserts in `src/CGameDialog.h`.
+
 ```
 python3 -I tools/ieex_layout_check.py <IEexHelper checkout> [docs/offsets]
 ```
