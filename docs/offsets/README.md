@@ -35,6 +35,11 @@ First run (2026-12-16): of 177 classes both sides define, 31 have members at dif
 
 Every row is a candidate, not a verdict: fix a layout only after an exe access (a constructor store, a marshal read) confirms the offset, and pin it with a `static_assert(offsetof(...))` on 32-bit builds. Size-only differences within 4-byte tail rounding are filtered out, since `pack(1)` sizes are not rounded the way the exe's allocations are.
 
+Adjudicated rows:
+
+- `CGameAnimation` size (IEexHelper 0x8, exe 0x0A): IEexHelper is 2 bytes shy. The exe's `CGameAnimation` is vptr at +0, `m_animation` at +4, `m_nSequence` at +8 = 0x0A bytes: `CScreenInventory::CScreenInventory` 0x623ECD stores the vtable at `+0x106` (key array at `+0x120`, 0x623EE9), `CScreenCreateChar::CScreenCreateChar` 0x605DD3 stores it at `+0x196` (`m_pVirtualKeys` at `+0x1A0`, 0x605DEA), and `CGameChunk`'s ctor puts it at `+0x7E` with `m_bMoving` at `+0x88` (evidence 70F4F0). Pinned in `src/CGameAnimation.h`.
+- `CScreenCreateChar::m_animation` (IEexHelper 0x19A, exe 0x196): the exe ctor 0x605DD3 stores the CGameAnimation vtable at `0x196(%esi)` (`movl $0x84F1B8,0x196(%esi)`), so the member starts at +0x196 and the key array at +0x1A0; IEexHelper's layout puts it four bytes later. Pinned in `src/CScreenCreateChar.h`.
+
 ```
 python3 -I tools/ieex_layout_check.py <IEexHelper checkout> [docs/offsets]
 ```
