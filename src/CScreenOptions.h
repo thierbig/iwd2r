@@ -1,6 +1,8 @@
 #ifndef CSCREENOPTIONS_H_
 #define CSCREENOPTIONS_H_
 
+#include <cstddef>
+
 #include "CBaldurEngine.h"
 
 #include "CKeyInfo.h"
@@ -14,6 +16,13 @@
 
 class CGameOptions;
 
+// The exe lays CScreenOptions out packed to 2: its ctor (0x6530E0) puts the
+// 90-entry CKeyInfo array at +0x106, m_lPopupStack at +0x434, m_lOptionsStack
+// at +0x468, the fonts at +0x490/+0x990 and stores m_dwErrorTextId/+m_dwErrorState/
+// m_nNumErrorButtons at +0x450/+0x454/+0x458 and m_bSpriteMirror at +0x484;
+// sizeof 0xE94.  Unpacked, MSVC pads the BOOLs after the key arrays and lands
+// m_lPopupStack at +0x438 and the class at 0xE98.
+#pragma pack(push, 2)
 class CScreenOptions : public CBaldurEngine {
 public:
     CScreenOptions();
@@ -91,6 +100,20 @@ public:
     /* 0E91 */ BOOLEAN m_bStaticAnimations;
     /* 0E92 */ BOOLEAN m_bFromMainMenu;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CScreenOptions) == 0xE94,
+    "CScreenOptions must span 0xE94 on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenOptions, m_pVirtualKeys) == 0x106,
+    "CScreenOptions::m_pVirtualKeys sits at +0x106 in the exe (0x653109)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenOptions, m_lPopupStack) == 0x434,
+    "CScreenOptions::m_lPopupStack sits at +0x434 in the exe (0x653137)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenOptions, m_lOptionsStack) == 0x468,
+    "CScreenOptions::m_lOptionsStack sits at +0x468 in the exe (0x653142)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenOptions, m_preLoadFontRealms) == 0x490,
+    "CScreenOptions::m_preLoadFontRealms sits at +0x490 in the exe (0x65315C)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenOptions, m_bFromMainMenu) == 0xE92,
+    "CScreenOptions::m_bFromMainMenu sits at +0xE92 in the exe");
 
 class CUIControlButtonOptionsSelection : public CUIControlButton3State {
 public:

@@ -1,6 +1,8 @@
 #ifndef CSCREENINVENTORY_H_
 #define CSCREENINVENTORY_H_
 
+#include <cstddef>
+
 #include "C2DArray.h"
 #include "CBaldurEngine.h"
 #include "CButtonData.h"
@@ -23,6 +25,13 @@
 class CGameButtonList;
 class CGameSprite;
 
+// The exe lays CScreenInventory out packed to 2: its ctor (0x623EA0) puts the
+// CGameAnimation vtable at +0x106 (m_animation +0x10A, m_nSequence +0x10E),
+// the first CKeyInfo at +0x120, constructs m_lPopupStack at +0x490, the
+// CButtonData at +0x4B0 (CResRefs at +0x4B0/+0x4BC/+0x4D0) and the three
+// C2DArrays at +0x142E/+0x1452/+0x1476; sizeof 0x149A.  Unpacked, the
+// align-4 members pad to +0x108/+0x114 and the class lands at 0x1464.
+#pragma pack(push, 2)
 class CScreenInventory : public CBaldurEngine {
 public:
     static const DWORD SLOT_ID[];
@@ -140,6 +149,7 @@ public:
     /* 048C */ DWORD m_nRequesterButtonId;
     /* 0490 */ CTypedPtrList<CPtrList, CUIPanel*> m_lPopupStack;
     /* 04AC */ int m_nCurrentAbility;
+    /* 04B0 */ CButtonData field_4B0;
     /* 04EC */ CGameButtonList* m_pAbilities;
     /* 04F0 */ INT m_nErrorState;
     /* 04F4 */ STRREF m_strErrorText;
@@ -162,14 +172,34 @@ public:
     /* 1452 */ C2DArray m_tSkinColor;
     /* 1476 */ C2DArray m_tSubRace;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CScreenInventory) == 0x149A,
+    "CScreenInventory must span 0x149A on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenInventory, m_animation) == 0x106,
+    "CScreenInventory::m_animation sits at +0x106 in the exe (0x623ECD)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenInventory, m_pTempItem) == 0x110,
+    "CScreenInventory::m_pTempItem sits at +0x110 in the exe (0x623ECD+0x0A)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenInventory, m_pVirtualKeys) == 0x120,
+    "CScreenInventory::m_pVirtualKeys sits at +0x120 in the exe (0x623EE9)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenInventory, m_lPopupStack) == 0x490,
+    "CScreenInventory::m_lPopupStack sits at +0x490 in the exe (0x623F06)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenInventory, field_4B0) == 0x4B0,
+    "CScreenInventory::field_4B0 (CButtonData) sits at +0x4B0 in the exe (0x623F11)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenInventory, m_pAbilities) == 0x4EC,
+    "CScreenInventory::m_pAbilities sits at +0x4EC in the exe (0x624CBA)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenInventory, m_nUseButtonMode) == 0x50C,
+    "CScreenInventory::m_nUseButtonMode sits at +0x50C in the exe (0x629525)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenInventory, m_tSubRace) == 0x1476,
+    "CScreenInventory::m_tSubRace sits at +0x1476 in the exe (0x624083)");
 
 // The exe's inventory controls are packed to 2 like CUIControlButton itself:
 // CUIControlButtonInventorySlot::OnLButtonUp (0x62D890) tests field_666 at
 // +0x666 and clears it in the tail, and the case's payload reads field_66A at
 // +0x66A (PR #253's rig pin).  Declared unpacked, the class's align-4 members
 // round up behind CUIControlButton's 0x666 base to +0x668/+0x66C and every
-// sibling in this file shifts with them.  The whole control block below is
-// packed; CScreenInventory itself is a separate finding and stays as it is.
+// sibling in this file shifts with them.  CScreenInventory itself is packed
+// above as part of the same #246 layout fix.
 #pragma pack(push, 2)
 
 class CUIControlButtonInventorySlot : public CUIControlButton {

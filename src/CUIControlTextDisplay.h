@@ -1,6 +1,8 @@
 #ifndef CUICONTROLTEXTDISPLAY_H_
 #define CUICONTROLTEXTDISPLAY_H_
 
+#include <cstddef>
+
 #include "CUIControlBase.h"
 #include "CVidFont.h"
 
@@ -25,6 +27,13 @@ public:
     SHORT m_nLine;
 };
 
+// The exe lays CUIControlTextDisplay out packed to 2 behind the packed
+// CUIControlBase (sizeof 0x52): its ctor (0x4E1A90) stores m_plstStrings at
+// +0x52, m_posTopString at +0x56, m_nRenderCount at +0x5E, constructs m_textFont
+// at +0x60 and m_labelFont at +0x560, stores m_nScrollBarID at +0xA6E, puts
+// CCriticalSection at +0xA8E and m_sNameSeparator at +0xAB0; sizeof 0xAB8.
+// Unpacked, MSVC 4-aligns m_plstStrings to +0x54 and grows the class to 0xABC.
+#pragma pack(push, 2)
 class CUIControlTextDisplay : public CUIControlBase {
 public:
     static const CString NAME_SEPARATOR;
@@ -82,7 +91,7 @@ public:
     /* 0A66 */ unsigned char field_A66;
     /* 0A67 */ unsigned char field_A67;
     /* 0A68 */ short field_A68;
-    /* 0A6C */ short field_A6A;
+    /* 0A6A */ short field_A6A;
     /* 0A6C */ short field_A6C;
     /* 0A6E */ DWORD m_nScrollBarID;
     /* 0A72 */ COLORREF m_rgbLabelColor;
@@ -100,5 +109,17 @@ public:
     /* 0AB6 */ BOOLEAN field_AB6;
     /* 0AB7 */ unsigned char field_AB7;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CUIControlTextDisplay) == 0xAB8,
+    "CUIControlTextDisplay must span 0xAB8 on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlTextDisplay, m_plstStrings) == 0x52,
+    "CUIControlTextDisplay::m_plstStrings sits at +0x52 in the exe (0x4E1BBD)");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlTextDisplay, m_posTopString) == 0x56,
+    "CUIControlTextDisplay::m_posTopString sits at +0x56 in the exe (0x4E1B3F)");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlTextDisplay, m_textFont) == 0x60,
+    "CUIControlTextDisplay::m_textFont sits at +0x60 in the exe (0x4E1AC5)");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlTextDisplay, m_sNameSeparator) == 0xAB0,
+    "CUIControlTextDisplay::m_sNameSeparator sits at +0xAB0 in the exe (0x4E1B0A)");
 
 #endif /* CUICONTROLTEXTDISPLAY_H_ */

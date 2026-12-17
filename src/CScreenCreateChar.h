@@ -1,6 +1,8 @@
 #ifndef CSCREENCREATECHAR_H_
 #define CSCREENCREATECHAR_H_
 
+#include <cstddef>
+
 #include "C2DArray.h"
 #include "CBaldurEngine.h"
 #include "CGameAnimation.h"
@@ -26,6 +28,14 @@ class CDerivedStats;
 class CGameSprite;
 class CVidCell;
 
+// The exe lays CScreenCreateChar out packed to 2: its ctor (0x605C40) puts the
+// four C2DArrays at +0x106/+0x12A/+0x14E/+0x172 (CResRefs at +0x10E/+0x132/
+// +0x156/+0x17A), the CGameAnimation vtable (0x84F1B8) at +0x196 with
+// m_animation +0x19A and m_nSequence +0x19E, the key array at +0x1A0, the
+// popup stack at +0x536 and the fonts at +0x59E/+0xA9E/+0xF9E; sizeof 0x162C.
+// (IEexHelper's 0x19A for m_animation is its own drift: the exe ctor's vptr
+// store 0x605DD3 `movl $0x84F1B8,0x196(%esi)` is the member's start.)
+#pragma pack(push, 2)
 class CScreenCreateChar : public CBaldurEngine {
 public:
     static const char* MALE_PORTRAITS[];
@@ -190,6 +200,7 @@ public:
     /* 04EE */ INT m_nExtraSpells;
     /* 04F2 */ INT m_nExtraSkillPoints;
     /* 04F6 */ int field_4F6;
+    /* 04FA */ int field_4FA = 0;
     /* 04FE */ int field_4FE;
     /* 0502 */ int field_502;
     /* 0506 */ int field_506;
@@ -253,6 +264,26 @@ public:
     /* 1624 */ CUIControlScrollBar* field_1624;
     /* 1628 */ int field_1628;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CScreenCreateChar) == 0x162C,
+    "CScreenCreateChar must span 0x162C on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCreateChar, field_106) == 0x106,
+    "CScreenCreateChar::field_106 sits at +0x106 in the exe (0x605C67)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCreateChar, m_animation) == 0x196,
+    "CScreenCreateChar::m_animation sits at +0x196 in the exe (0x605DD3)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCreateChar, m_pVirtualKeys) == 0x1A0,
+    "CScreenCreateChar::m_pVirtualKeys sits at +0x1A0 in the exe (0x605DEA)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCreateChar, field_4FA) == 0x4FA,
+    "CScreenCreateChar::field_4FA sits at +0x4FA in the exe (0x605E8A)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCreateChar, m_lPopupStack) == 0x536,
+    "CScreenCreateChar::m_lPopupStack sits at +0x536 in the exe (0x605E19)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCreateChar, m_preLoadFontRealms) == 0x59E,
+    "CScreenCreateChar::m_preLoadFontRealms sits at +0x59E in the exe (0x605E24)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCreateChar, m_nErrorState) == 0x149E,
+    "CScreenCreateChar::m_nErrorState sits at +0x149E in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCreateChar, field_1628) == 0x1628,
+    "CScreenCreateChar::field_1628 sits at +0x1628 in the exe");
 
 class CUIControlButtonCharGenMenu : public CUIControlButton {
 public:

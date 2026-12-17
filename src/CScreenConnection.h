@@ -1,6 +1,8 @@
 #ifndef CSCREENCONNECTION_H_
 #define CSCREENCONNECTION_H_
 
+#include <cstddef>
+
 #include "CBaldurEngine.h"
 #include "CKeyInfo.h"
 #include "CUIControlButton.h"
@@ -15,6 +17,15 @@
 
 class CUIPanel;
 
+// The exe lays CScreenConnection out packed to 2: its ctor (0x5F9BB0) puts
+// field_106 at +0x106, the 91-entry CKeyInfo array at +0x10A, m_lPopupStack at
+// +0x44A, the fonts at +0x4C0/+0x9C0 and CVidCell m_vcTorch at +0xEC0; the
+// body stores m_bEliminateInitialize at +0x497, field_496 at +0x496,
+// m_bAllowInput at +0x4B2, m_bIsNight at +0xF9A and field_FB0 at +0xFB0;
+// sizeof 0xFBC.  Unpacked, the BOOLs pad after the key arrays and m_lPopupStack
+// lands at +0x44C.  The 0x490..0x4B6 and tail declarations follow the exe's
+// memory order (the comment block's offsets, not the old source order).
+#pragma pack(push, 2)
 class CScreenConnection : public CBaldurEngine {
 public:
     static const BYTE DEFAULT_SESSION_NAME;
@@ -141,9 +152,8 @@ public:
     /* 048A */ DWORD m_dwLastSessionRefresh;
     /* 048E */ INT m_nEnumServiceProvidersCountDown;
     /* 0492 */ BOOL m_bStartedCountDown;
-    /* 0497 */ BOOLEAN m_bEliminateInitialize;
-    /* 04B2 */ BOOL m_bAllowInput;
     /* 0496 */ unsigned char field_496;
+    /* 0497 */ BOOLEAN m_bEliminateInitialize;
     /* 0498 */ BOOLEAN m_bEMSwapped;
     /* 0499 */ BOOLEAN m_bEMValue;
     /* 049A */ BOOLEAN m_bEMWaiting;
@@ -154,6 +164,7 @@ public:
     /* 04A2 */ STRREF m_strErrorText;
     /* 04A6 */ INT m_nNumErrorButtons;
     /* 04AA */ STRREF m_strErrorButtonText[CSCREENCONNECTION_ERROR_BUTTONS];
+    /* 04B2 */ BOOL m_bAllowInput;
     /* 04B6 */ BOOLEAN m_bEnumeratingAsynchronous;
     /* 04B7 */ BOOLEAN m_bJoinWaiting;
     /* 04B8 */ BOOLEAN m_bJoinComplete;
@@ -162,17 +173,41 @@ public:
     /* 04BE */ BOOLEAN m_bJoinReturnValue;
     /* 04C0 */ CVidFont m_preLoadFontRealms;
     /* 09C0 */ CVidFont m_preLoadFontStnSml;
+    /* 0EC0 */ CVidCell m_vcTorch;
     /* 0F9A */ BOOL m_bIsNight;
     /* 0F9E */ BOOL m_bPlayEndCredits;
     /* 0FA2 */ BOOL m_bExitProgram;
     /* 0FA6 */ unsigned char field_FA6;
     /* 0FA8 */ int field_FA8;
     /* 0FAC */ int field_FAC;
+    /* 0FB0 */ int field_FB0;
     /* 0FB4 */ int field_FB4;
     /* 0FB8 */ int field_FB8;
-    /* 0EC0 */ CVidCell m_vcTorch;
-    /* 0FB0 */ int field_FB0;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CScreenConnection) == 0xFBC,
+    "CScreenConnection must span 0xFBC on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenConnection, m_pVirtualKeys) == 0x10A,
+    "CScreenConnection::m_pVirtualKeys sits at +0x10A in the exe (0x5F9BD9)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenConnection, m_lPopupStack) == 0x44A,
+    "CScreenConnection::m_lPopupStack sits at +0x44A in the exe (0x5F9C07)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenConnection, field_496) == 0x496,
+    "CScreenConnection::field_496 sits at +0x496 in the exe (0x5FA814)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenConnection, m_bEliminateInitialize) == 0x497,
+    "CScreenConnection::m_bEliminateInitialize sits at +0x497 in the exe (0x5FA81A)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenConnection, m_bAllowInput) == 0x4B2,
+    "CScreenConnection::m_bAllowInput sits at +0x4B2 in the exe (0x5F9C6C)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenConnection, m_bEnumeratingAsynchronous) == 0x4B6,
+    "CScreenConnection::m_bEnumeratingAsynchronous sits at +0x4B6 in the exe (0x5FA854)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenConnection, m_vcTorch) == 0xEC0,
+    "CScreenConnection::m_vcTorch sits at +0xEC0 in the exe (0x5F9C32)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenConnection, m_bIsNight) == 0xF9A,
+    "CScreenConnection::m_bIsNight sits at +0xF9A in the exe (0x5F9C91)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenConnection, field_FB0) == 0xFB0,
+    "CScreenConnection::field_FB0 sits at +0xFB0 in the exe (0x5F9C72)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenConnection, field_FB8) == 0xFB8,
+    "CScreenConnection::field_FB8 sits at +0xFB8 in the exe");
 
 class CUIControlButtonConnectionGameMode : public CUIControlButton {
 public:
