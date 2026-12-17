@@ -35,6 +35,10 @@ First run (2026-12-16): of 177 classes both sides define, 31 have members at dif
 
 Every row is a candidate, not a verdict: fix a layout only after an exe access (a constructor store, a marshal read) confirms the offset, and pin it with a `static_assert(offsetof(...))` on 32-bit builds. Size-only differences within 4-byte tail rounding are filtered out, since `pack(1)` sizes are not rounded the way the exe's allocations are.
 
+Adjudicated rows:
+
+- `CGameEffect` / `CGameEffectDamage` / `CGameEffectTimeStop` `m_secondaryType` (IEexHelper 0x4C, ours 0xCC): not drift. The exe reads and writes the field at object `+0xCC` (`0x48C310` ctor stores `in_ECX[0x33] = 1`, `0x4A3030` clears it, `0x4AED1A` and `0x4B5EA2` read `[this+0xCC]`), which is our compiled offset; IEexHelper's `CGameEffectBase` is itself 0xCC bytes and its `CGameEffect` embeds the effect-file block differently, leaving its `m_secondaryType` member at `0x4C` (0x80 shy). Pinned with 32-bit `offsetof` asserts in `src/CGameEffect.h`.
+
 ```
 python3 -I tools/ieex_layout_check.py <IEexHelper checkout> [docs/offsets]
 ```
