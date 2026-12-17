@@ -111,6 +111,10 @@ public:
     TileDefinition* m_pTileDefs;
 };
 
+// pack(2): the exe keeps odd offsets exact past the critical section
+// (WORD +0x18C, CPoint +0x18E, COLORREFs +0x1A6..) and sizeof == 0x2A0 with
+// no tail pad (CGameArea builds m_cInfinity at +0x4CC, next member +0x76C).
+#pragma pack(push, 2)
 class CInfinity {
 public:
     static const DWORD FXPREP_COPYFROMBACK;
@@ -299,5 +303,39 @@ public:
     /* 0290 */ CPoint m_screenShakeDelta;
     /* 0298 */ CPoint m_screenShakeDecrease;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+// CInfinity::CInfinity (0x5CC360) stores the critical section at +0x16C
+// (lea at 0x5CC38F), WORD +0x18C (0x5CC5AA), CPoint +0x18E/+0x192 (0x5CC59B,
+// 0x5CC5B1), DWORD +0x196 (0x5CC492), BYTEs +0x19A/+0x19B (0x5CC5B7,
+// 0x5CC46B), BOOLs +0x19C/+0x1A0 (0x5CC4F9, 0x5CC4FF), BYTE +0x1A4
+// (0x5CC541), COLORREFs +0x1A6..+0x1BA (0x5CC565 et al), +0x1BE (0x5CC5BD),
+// +0x1C2 (0x5CC5C7), CVidBitmap lea [esi+0x1C6] (0x5CC3B1), +0x280..+0x29C
+// (0x5CC6BB..0x5CC6ED). CGameArea's ctor builds it at +0x4CC (0x469BF5) and
+// the next member at +0x76C (0x469C05): sizeof 0x2A0. Our CCriticalSection
+// is 0x20 on 32-bit builds, the same size the binary uses.
+static_assert(sizeof(void*) != 4 || offsetof(CInfinity, m_currentPosCritSect) == 0x16C,
+    "m_currentPosCritSect sits at CInfinity+0x16C in the exe (lea at 0x5CC38F)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfinity, m_autoScrollSpeed) == 0x18C,
+    "m_autoScrollSpeed sits at CInfinity+0x18C in the exe (word store at 0x5CC5AA)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfinity, m_ptScrollDest) == 0x18E,
+    "m_ptScrollDest sits at CInfinity+0x18E in the exe (store at 0x5CC59B)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfinity, field_196) == 0x196,
+    "field_196 sits at CInfinity+0x196 in the exe (store at 0x5CC492)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfinity, m_bStartLightning) == 0x19C,
+    "m_bStartLightning sits at CInfinity+0x19C in the exe (store at 0x5CC4F9)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfinity, m_rgbRainColor) == 0x1A6,
+    "m_rgbRainColor sits at CInfinity+0x1A6 in the exe (store at 0x5CC565)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfinity, m_pArea) == 0x1C2,
+    "m_pArea sits at CInfinity+0x1C2 in the exe (store at 0x5CC5C7)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfinity, m_vbMessageScreen) == 0x1C6,
+    "m_vbMessageScreen sits at CInfinity+0x1C6 in the exe (lea at 0x5CC3B1)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfinity, m_strMessageText) == 0x280,
+    "m_strMessageText sits at CInfinity+0x280 in the exe (stores at 0x5CC6BB..)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfinity, m_screenShakeDecrease) == 0x298,
+    "m_screenShakeDecrease sits at CInfinity+0x298 in the exe (stores at 0x5CC6ED)");
+static_assert(sizeof(void*) != 4 || sizeof(CInfinity) == 0x2A0,
+    "CInfinity must span 0x2A0 on 32-bit builds (CGameArea m_cInfinity 0x4CC..0x76C)");
+#pragma pack(pop)
 
 #endif /* CINFINITY_H_ */
