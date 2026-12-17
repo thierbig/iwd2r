@@ -280,6 +280,13 @@ public:
     // Twice the caster's Spell Penetration feat (CSpell 0x54A510); CheckSave
     // (0x4A42F0) reads it with the caster level.
     /* 00C4 */ DWORD m_spellPenetrationBonus;
+    // m_secondaryType sits at object +0xCC in the exe (base +0xC8 behind
+    // CGameEffect's vfptr): the ctor 0x48C310 stores 1 at [this+0xCC]
+    // (in_ECX[0x33]), ResolveEffect 0x4A3030 clears [this+0xCC], and
+    // 0x4AED1A / 0x4B5EA2 read [this+0xCC]. IEexHelper's
+    // CGameEffect::m_secondaryType 0x4C is an effect-file block embedding
+    // difference, not drift: its own CGameEffectBase is 0xCC bytes (0x80
+    // past 0x4C) and its CGameEffect splits that block differently.
     /* 00C8 */ DWORD m_secondaryType;
     /* 00CC */ DWORD m_pad[15];
 };
@@ -2165,5 +2172,17 @@ public:
 
     /* 0068 */ int field_68;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h. The
+// CGameEffect vfptr sits at +0x00, so the CGameEffectBase members are +4 in
+// the object (CGameEffectBase itself has no vtable).
+static_assert(sizeof(void*) != 4 || offsetof(CGameEffectBase, m_secondaryType) == 0xC8,
+    "m_secondaryType sits at CGameEffectBase+0xC8 in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CGameEffect, m_secondaryType) == 0xCC,
+    "m_secondaryType sits at CGameEffect+0xCC in the exe (0x48C310 ctor store, 0x4AED1A read)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameEffectDamage, m_secondaryType) == 0xCC,
+    "CGameEffectDamage adds no members; m_secondaryType stays at +0xCC");
+static_assert(sizeof(void*) != 4 || offsetof(CGameEffectTimeStop, m_secondaryType) == 0xCC,
+    "CGameEffectTimeStop adds no members; m_secondaryType stays at +0xCC");
 
 #endif /* CGAMEEFFECT_H_ */
