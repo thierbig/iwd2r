@@ -7651,6 +7651,7 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             16, 16, 16, 16, 16, 16 },
     };
     for (const Arm& arm : arms) {
+        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "mp loop folder=%d\n", arm.folder); std::fclose(df); }
         ctx.SetInputs(std::string("viewable ") + Num(arm.viewable) + ", modifyable " + Num(arm.modifyable) + ", folder "
             + Num(arm.folder) + ", changed " + Num(arm.changed) + ", top " + Num(arm.oldTop) + ", canLevelUp "
             + Num(arm.canLevelUp) + ", dead " + Num(arm.dead) + ", polymorphed " + Num(arm.polymorphed) + ", flags "
@@ -7658,6 +7659,7 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
         std::vector<std::string> originalLog;
         int32_t originalBar = 0;
         ctx.CallOriginal([&] {
+            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "mp fixture start\n"); std::fclose(df); }
             const OriginalEngine engine = BuildOriginalEngine();
             uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
             uint8_t* derived = sprite + kSpriteDerivedStatsOffset;
