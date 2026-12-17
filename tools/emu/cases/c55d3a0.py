@@ -59,11 +59,20 @@
 #                     operator= (0x4dec40) -- its memmove fired through the
 #                     stubbed IAT slot (one-sided, inline_ok).
 #   set random-zero:  calls 8/8; string lane b'MAINEFFECT'; gns stub ret 0 ->
-#                     sequence 0 without rand, both sides.
-#   set random-rand:  calls 8/8 (base, 2x CVidCell ctor, IcewindCVisualEffect,
-#                     GetNumberSequences, rand, SequenceSet, FrameSet both
-#                     sides); writes orig=121 ours=83 with write-seq order
-#                     noise, final state equal through field_map.
+#                     sequence 0 without rand, both sides (SequenceSet
+#                     skipped at sequence 0).
+#   set random-rand:  calls 9/9 (base, 2x CVidCell ctor, IcewindCVisualEffect,
+#                     CVidPalette, GetNumberSequences ret 5, rand ret 17,
+#                     SequenceSet(17%5=2), FrameSet both sides); writes
+#                     orig=122 ours=84 with write-seq order noise, final
+#                     state equal through field_map.  NOTE: the first run
+#                     pinned gns/rand rets at the stub's top level, which
+#                     machine.py's plain action ignores (it reads
+#                     default['ret']) -- that run's random-rand was
+#                     behaviorally identical to random-zero (8/8 calls,
+#                     121/83 writes).  The pins now live in
+#                     default={'ret': ...} and this set genuinely drives
+#                     nseq=5, rnd=17.
 
 import struct
 
@@ -177,10 +186,16 @@ def build(side, inp, pe, addrs, ctx):
              addr=addrs['palette_' + side], conv='thiscall', nargs=1, pop=4, ret='ecx'),
         dict(name='IcewindCVisualEffect::IcewindCVisualEffect', kind='code',
              addr=addrs['icewind_' + side], conv='thiscall', nargs=0, pop=0, ret='ecx'),
+        # plain stubs read their return through spec['default']['ret']
+        # (machine.py's stub chain overwrites the top-level 'ret' with
+        # default.get('ret', 0) for the plain action -- the original
+        # top-level pins here were inert, both sides got 0)
         dict(name='CVidCell::GetNumberSequences', kind='code',
-             addr=addrs['nseq_' + side], conv='thiscall', nargs=1, pop=4, ret=inp['nseq']),
+             addr=addrs['nseq_' + side], conv='thiscall', nargs=1, pop=4,
+             default={'ret': inp['nseq']}),
         dict(name='rand', kind='code',
-             addr=addrs['rand_' + side], conv='cdecl', nargs=0, pop=0, ret=inp['rnd']),
+             addr=addrs['rand_' + side], conv='cdecl', nargs=0, pop=0,
+             default={'ret': inp['rnd']}),
         dict(name='CVidCell::SequenceSet', kind='code',
              addr=addrs['seqset_' + side], conv='thiscall', nargs=1, pop=4, ret=0),
         dict(name='CVidCell::FrameSet', kind='code',
