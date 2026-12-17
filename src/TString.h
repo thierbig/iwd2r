@@ -59,6 +59,10 @@ public:
 
     TString& AssignString(const TString& source, UINT start, UINT count); // 0x45E870
 
+    // basic_string::empty / c_str, inlined by the exe at every use site.
+    BOOLEAN empty() const { return m_nLen == 0; }
+    const char* c_str() const { return m_pData != NULL ? m_pData : m_buf; }
+
     // The native basic_string::erase: throws std::out_of_range past the end.
     TString& Delete(UINT nPos, UINT nCount); // 0x56DA10
 

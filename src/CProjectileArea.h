@@ -3,19 +3,29 @@
 
 #include "CAIObjectType.h"
 #include "CProjectileSingleTarget.h"
+#include "TString.h"
 
 #include <list>
 #include <map>
 #include <set>
-#include <string>
 #include <vector>
 
-// An animation and a sound the explosion object of an area projectile plays
-// (built at 0x56FDC0 and 0x56FE30 for the second and third).
+// An animation and a sound the explosion object of an area projectile plays.
+// The string members are TString (16 bytes), not std::string: the flat build
+// sites 0x56FDC0/0x56FE30 write two {byte @0, dword @4/8/0xc} objects and the
+// IcewindCVisualEffect at 0x20, and the dtor 0x56F1F0 runs TString::Tidy
+// (0x448D50) over the m_sound copies at +0x4F2/+0x51E/+0x550.
+// The whole projectile-area family is packed to 2: Explosion2 keeps BYTE
+// field_2C at 0x2C with LONG field_2E right behind it (no 4-byte gap —
+// `mov dword ptr [esi+0x2e], 0x7fffffff` at 0x56FE19), and Explosion3 runs
+// to sizeof 0x46 — both impossible unpacked. (std:: headers above are
+// outside the push; on x86 the std:: members here are all dword/pointer-
+// sized, so pack(2) leaves them unchanged, cf. CDerivedStats.h.)
+#pragma pack(push, 2)
 class CProjectileAreaExplosion {
 public:
-    /* 0000 */ std::string m_animation;
-    /* 0010 */ std::string m_sound;
+    /* 0000 */ TString m_animation;
+    /* 0010 */ TString m_sound;
     /* 0020 */ IcewindCVisualEffect m_visualEffect;
 };
 
@@ -97,6 +107,9 @@ public:
     void SetTravelAnimation(CResRef resRef);
 
     /* 02AE */ WORD m_nRadius;
+    // Two unnamed bytes: m_nSecondaryType sits at exe 0x2B2, and under
+    // pack(2) natural padding cannot produce that gap — declare it.
+    /* 02B0 */ BYTE field_2B0[2];
     /* 02B2 */ WORD m_nSecondaryType;
     /* 02B4 */ WORD field_2B4;
     /* 02B6 */ BOOL m_bExploded;
@@ -113,6 +126,13 @@ public:
     /* 03E6 */ CVidCell m_animation2;
     /* 04C0 */ LONG m_nDuration;
     /* 04C4 */ std::map<LONG, LONG> m_targetHits;
+    // The exe container at 0x4C4 occupies 0x10 (m_nTriggerInterval follows
+    // at 0x4D4): the dtor 0x56F1F0 walks it with CircularLinkedList_GetLastNode
+    // (0x5F9AA0) over a node array at +4 that it then operator-deletes, and
+    // zeroes +0xC (0x56F33B-0x56F35D) — a node list, not a std::map. Ours is
+    // a placeholder (std::map<LONG,LONG>, 8 bytes on x86 MSVC); pad the
+    // stride until a real container port replaces it.
+    /* 04CC */ BYTE field_4CC[8];
     /* 04D4 */ LONG m_nTriggerInterval;
     /* 04D8 */ LONG m_nTriggerCountdown;
     /* 04DC */ LONG m_nHitModulus;
@@ -123,6 +143,11 @@ public:
     /* 0586 */ CSound m_explosionSound;
     /* 05EA */ CSound m_loopingSound;
     /* 064E */ std::set<LONG> m_excludedTargets;
+    // VC6's std::set<LONG> occupies 0x10 here (the exe struct runs to 0x65E
+    // with the leaves' first member right behind it — IEexHelper shows
+    // 0x64E..0x65D as unnamed padding); ours (MSVC STL x86) is 8 bytes, so
+    // pad the tail to keep the derived classes' offsets at 0x65E.
+    /* 0656 */ BYTE field_656[8];
 };
 
 // Acid Storm (vtable 0x84F274): the AStormX burst (no sound of its own),
@@ -538,5 +563,18 @@ public:
     /* 065E */ BYTE m_bBlasted;
     /* 0660 */ LONG m_scanTimer;
 };
+
+/* exe: m_palette @0x19A comes with the base; CProjectileArea's own members
+ * run 0x2AE.. — m_excludedTargets @0x64E, and the leaves carry members right
+ * behind it (m_bBlasted @0x65E, m_scanTimer @0x660; IEex sizeof 0x65E). */
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileAreaExplosion2, field_2E) == 0x2E, "CProjectileAreaExplosion2::field_2E @0x2E (0x56FE19 stores 0x7fffffff at [esi+0x2e])");
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileAreaExplosion, m_sound) == 0x10, "CProjectileAreaExplosion::m_sound @0x10 (TString stride 0x10: dtor 0x56F1F0 Tidies m_sound at +0x4F2/+0x51E/+0x550)");
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileArea, m_nSecondaryType) == 0x2B2, "CProjectileArea::m_nSecondaryType @0x2B2 (field_2B0[2] gap)");
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileArea, m_explosion1) == 0x4E2, "CProjectileArea::m_explosion1 @0x4E2 (dtor Tidies its m_sound at 0x4F2)");
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileArea, m_excludedTargets) == 0x64E, "CProjectileArea::m_excludedTargets @0x64E (dtor 0x56F1F0 lea ecx,[esi+0x64e] at 0x56F217)");
+static_assert(sizeof(void*) != 4 || sizeof(CProjectileArea) == 0x65E, "sizeof(CProjectileArea) == 0x65E (leaves start at 0x65E)");
+static_assert(sizeof(void*) != 4 || sizeof(CProjectileArea) == 0x65E, "sizeof(CProjectileArea) == 0x65E (leaves start at 0x65E)");
+
+#pragma pack(pop)
 
 #endif /* CPROJECTILEAREA_H_ */
