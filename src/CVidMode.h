@@ -36,6 +36,10 @@ typedef struct {
     SHORT yGap;
 } CVIDMODE_RECTICLE_DESCRIPTION;
 
+// The exe packs CVidMode: m_disposableTexturesCritSect sits at the odd
+// offset 0x4A (m_bFadeTo 0x48, m_nFade 0x49), and 0x799DBB stores
+// rgbGlobalTint at [esi+0xA4].
+#pragma pack(push, 2)
 class CVidMode {
 public:
     static const CString SCREEN_SHOT_DIR_NAME;
@@ -215,6 +219,7 @@ public:
     /* 00C2 */ DWORD field_C2;
     /* 00C6 */ DWORD field_C6;
     /* 00CA */ DWORD field_CA;
+    /* 00CE */ DWORD field_CE; // exe gap: field_D2 documented at 0xD2; tail 0xB8-0xE8 never touched by any of the 28 vtable 0x85DE58 methods
     /* 00D2 */ short field_D2;
     /* 00D4 */ BOOL m_bPointerEnabled;
     /* 00D8 */ BOOL m_bPointerInside;
@@ -222,5 +227,13 @@ public:
     /* 00E0 */ int field_E0;
     /* 00E4 */ CRect m_rPointerStorage;
 };
+
+static_assert(sizeof(void*) != 4 || offsetof(CVidMode, m_disposableTexturesCritSect) == 0x4A,
+              "CVidMode must match the packed exe layout (m_disposableTexturesCritSect at odd +0x4A) on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CVidMode, rgbGlobalTint) == 0xA4,
+              "CVidMode must match the packed exe layout (0x799DBB stores rgbGlobalTint at +0xA4) on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CVidMode, m_rPointerStorage) == 0xE4,
+              "CVidMode must match the packed exe layout (field_D2 documented at 0xD2; m_rPointerStorage 0xE4) on 32-bit builds");
+#pragma pack(pop)
 
 #endif /* CVIDMODE_H_ */
