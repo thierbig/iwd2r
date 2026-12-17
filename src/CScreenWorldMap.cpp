@@ -231,6 +231,14 @@ CScreenWorldMap::~CScreenWorldMap()
     // not freed here.
 }
 
+// 0x799CA0
+void CScreenWorldMap::CancelEngine()
+{
+    // The vtable slot 0x104 override points at 0x799CA0, the ICF-folded empty
+    // body shared with CBaldurEngine::CheckEnableLeftPanel and the other empty
+    // virtuals; the base CBaldurEngine::CancelEngine is the empty 0x78E730.
+}
+
 // 0x699760
 void CScreenWorldMap::EngineActivated()
 {
