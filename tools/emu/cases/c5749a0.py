@@ -38,17 +38,17 @@ Shape (exe 0x5749A0-0x574A68, /tmp/task97-nsb10c/a78.txt):
         never on non-SUCCESS; flags CLEAN on both sides (exe xor, ours
         movzx) -> no mask.
 
-LAYOUT DRIFT (real finding, reconciled by field_map -- NOT waived):
-the exe reads m_sourceId at [this+0x72]; ours reads it at [this+0x7C]
-(src/CProjectile.h's /* 0072 */ comment is stale against the compiled
-MSVC layout, drift +0x0A before m_sourceId; m_nRadius 0x2AE -> 0x2C8
-drifts the same way).  CASE['field_mapped'] bridges the planted member
-(layout.field_map joins the header's exe comments with the pdb; exe_only/
-ours_only both empty), exactly like c4029f0.  ours' pObject->GetArea()
-reads the area pointer at [pObject+0x14] where the exe inlines
-[pObject+0x12] (0x574af0) -- but 0x5749A0 never reads the area, so both
-blobs carry the pointer at BOTH offsets here (850114's case needs the
-dual plant).
+LAYOUT DRIFT (resolved by the task-107 CProjectile fix, NOT waived):
+the exe reads m_sourceId at [this+0x72]; ours' live PDB now says 0x72
+too -- the pre-fix ours +0x0A drift (0x7C, m_nRadius 0x2AE -> 0x2C8
+alongside) was the IEexHelper-derived drift task-107 corrected.
+CASE['field_mapped'] stays on and field_map is now IDENTITY
+(exe_only/ours_only both empty), exactly like c4029f0.  ours'
+pObject->GetArea() reads the area pointer via the outlined accessor;
+since the task-107 CGameObject fix it indexes [pObject+0x12] like the
+exe inlines (0x574af0) -- 0x5749A0 never reads the area, so the dual
+plant at both offsets is kept only as belt-and-braces (850114's case
+needs it).
 
 ours (src/CProjectileArea.cpp 850078::ApplyToTargets): same shape;
 GetShare/ReleaseShare/StartSpriteEffect/FeedBack/CreateSecondary
@@ -66,8 +66,8 @@ planted per-side INSIDE the same 'targets' arg block (pre-run plants
 never enter the compare; only runtime writes do, and none touch the
 list) with arg0 = the same block address on both sides.
 
-this is allocated 0x90 (exe reads up to +0x72, ours to +0x7C; both
-READ-ONLY).  Returns 'void'.
+this is allocated 0x90 (exe reads up to +0x72, ours likewise since
+the task-107 fix; both READ-ONLY).  Returns 'void'.
 
 SETS cover:
   list         non-empty list: CreateSecondary(front) ONLY -- no
@@ -178,8 +178,8 @@ def build(side, inp, pe, addrs, ctx):
         # frozen listing offset (a78.txt 0x5749dd / 0x574a47)
         assert off['m_sourceId'] == 0x72
     else:
-        # live pdb offset; field_map bridges 0x72 -> 0x7C (real drift)
-        assert off['m_sourceId'] == 0x74
+        # live pdb offset; exe-aligned since the task-107 CProjectile fix
+        assert off['m_sourceId'] == 0x72
     m.set_this(0, struct.pack('<I', vtbl))
     m.set_this(off['m_sourceId'], struct.pack('<I', inp['id']))
 

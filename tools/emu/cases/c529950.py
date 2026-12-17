@@ -122,11 +122,12 @@ def build(side, inp, pe, addrs, ctx):
         assert off['m_callBackProjectile'] == 0x7A
         assert off['m_pArea'] == 0xEA
     else:
-        # live pdb offsets; field_map bridges all four (real drift)
-        assert off['m_sourceId'] == 0x74
-        assert off['m_targetId'] == 0x78
-        assert off['m_callBackProjectile'] == 0x7C
-        assert off['m_pArea'] == 0x100
+        # live pdb offsets; exe-aligned since the task-107 CProjectile
+        # fix (field_map identity)
+        assert off['m_sourceId'] == 0x72
+        assert off['m_targetId'] == 0x76
+        assert off['m_callBackProjectile'] == 0x7A
+        assert off['m_pArea'] == 0xEA
 
     # fake vtable: slot 0 deleting dtor, slot +0x70 OnArrival, rest a
     # loud sentinel.  ours' anchors are its real mapped callees.

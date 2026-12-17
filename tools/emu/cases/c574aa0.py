@@ -44,13 +44,14 @@ Shape (exe 0x574AA0-0x574B7C, /tmp/task97-nsb10c/a78.txt; ours 0x6D8420,
         FeedBack, and straight from the list-empty/non-sprite skips);
         flags CLEAN both sides (exe xor, ours movzx).
 
-LAYOUT DRIFT (real finding, reconciled by field_map -- NOT waived):
-exe reads m_sourceId at [this+0x72], ours at [this+0x7C] (m_nRadius
-0x2AE -> 0x2C8, same +0x0A drift; see c5749a0).  CASE['field_mapped']
-bridges it (exe_only/ours_only empty).  The pObject area-pointer offset
-(+0x12 exe inline vs +0x14 ours accessor) is a FETCHED-object drift, not
-this's -- the two overlapping dwords disagree on bytes 14/15, so the
-pointer is planted per side (pre-run plants never compare).
+LAYOUT DRIFT (resolved by the task-107 CProjectile fix, NOT waived):
+exe reads m_sourceId at [this+0x72], ours' live PDB now says 0x72 too
+(the pre-fix +0x0A drift is gone; see c5749a0).  CASE['field_mapped']
+stays on, field_map identity (exe_only/ours_only empty).  The pObject
+area-pointer offset is no longer a drift either -- ours' accessor
+indexes +0x12 like the exe inline since the task-107 CGameObject fix
+-- the per-side plant is kept as belt-and-braces (pre-run plants never
+compare).
 
 Seams: g2.plant_g2 dual-plants chitin -> game -> array (tstop/tcast 0);
 the per-side std::list plants live inside the same 'targets' arg block
@@ -180,8 +181,8 @@ def build(side, inp, pe, addrs, ctx):
         # frozen listing offset (a78.txt 0x574abf / 0x574b59)
         assert off['m_sourceId'] == 0x72
     else:
-        # live pdb offset; field_map bridges 0x72 -> 0x7C (real drift)
-        assert off['m_sourceId'] == 0x74
+        # live pdb offset; exe-aligned since the task-107 CProjectile fix
+        assert off['m_sourceId'] == 0x72
     m.set_this(0, struct.pack('<I', vtbl))
     m.set_this(off['m_sourceId'], struct.pack('<I', inp['id']))
 

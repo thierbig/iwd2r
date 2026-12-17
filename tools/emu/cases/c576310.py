@@ -6,7 +6,9 @@ exe 0x576310 / ours ?GetTargets@CProjectileArea8507C8@@UAE?AV?$list@HV?$allocato
 CProjectileArea::GetTargets 0x56FED0, which hops through the virtual
 map member): GetAllInRange 0x46CD20 + GetAllInRangeBack 0x46D590 with
 lineOfSight = 0, then a per-found-id pass over the projectile's own
-hit map ([this+0x4c4] exe / [this+0x4e8] ours): forget-map walk
+hit map ([this+0x4c4] exe; ours exe-aligned at 0x4c4 since the
+task-107 CProjectileArea fix -- exe reads the CMapPtrToPtr head at
+member+4, ours the std::map head at member+0): forget-map walk
 (skipped on the self-linked plant), per id a CMapPtrToPtr lookup +
 operator[] modulus gate (id % m_nHitModulus == 0 emits), emitting one
 list node per hit into the returned std::list<int>.
@@ -37,9 +39,10 @@ Waivers:
     increment pass stores 1; ours reads the just-inserted map node's
     +0x14 count field (0 -> emit) -- same gate shape, different
     container reps.
-5.  Ours' poison guards are fixture-neutralized: [this+0x4ec] (the
-    map's size field behind m_targetHits, checked != 0xaaaaaaa) is
-    zero via the zeroed this blob, and the iterator-debugging sret
+5.  Ours' poison guards are fixture-neutralized: the _Mysize field
+    behind m_targetHits (checked != 0xaaaaaaa -- ours-compiled
+    displacement, not pinned here) is zero via the zeroed this blob,
+    and the iterator-debugging sret
     guard `cmp dword [sret+4], 0x15555555 -> int3` is neutralized by
     planting [sret+4] = 0 (ours then uses that slot as _Mysize and
     increments it per emitted id).
@@ -59,9 +62,9 @@ Waivers:
 8.  Exe SEH (fs:[0] push/pop) and ours' /GS cookie + SEH are TIB/
     stack traffic, exempt from the compare.
 
-Fixture note: ours-side offsets (m_nRadius 0x2c8, m_posVertList
-0x18, m_bCheckForNonSprites 0x320, m_pArea 0x108, m_targetHits
-0x4e8, m_nHitModulus 0x4f8) are read live from the PDB via layout
+Fixture note: ours-side offsets (m_nRadius 0x2ae, m_posVertList
+0x16, m_bCheckForNonSprites 0x300, m_pArea 0xea, m_targetHits
+0x4c4, m_nHitModulus 0x4dc) are read live from the PDB via layout
 and asserted against the listing-confirmed values; the exe-side
 literals (0x2ae word range, 0x16 vertpos, 0xea area, 0x300
 checkNS, 0x4c8 map head, 0x4dc modulus) are frozen from the exe
@@ -197,17 +200,17 @@ def build(side, inp, pe, addrs, ctx):
         pdb = Path(pe.path).with_suffix('.pdb')
         cs = layout.our_offsets(pdb, 'CProjectileArea8507C8')
         range_off = cs['m_nRadius'][0]
-        assert range_off == 0x2c0
+        assert range_off == 0x2ae
         vertpos_off = cs['m_posVertList'][0]
         assert vertpos_off == 0x16
         checkns_off = cs['m_bCheckForNonSprites'][0]
-        assert checkns_off == 0x314
+        assert checkns_off == 0x300
         area_off = cs['m_pArea'][0]     # inherited: full-class offset
-        assert area_off == 0x100
+        assert area_off == 0xea
         maphead_off = cs['m_targetHits'][0]
-        assert maphead_off == 0x4dc
+        assert maphead_off == 0x4c4    # exe head-read 0x4c8 = member+4
         modulus_off = cs['m_nHitModulus'][0]
-        assert modulus_off == 0x4ec
+        assert modulus_off == 0x4dc    # exe-equal since the task-107 fix
     else:
         range_off = EXE_RANGE_OFF
         vertpos_off = EXE_VERTPOS_OFF
