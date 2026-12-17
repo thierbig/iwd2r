@@ -179,7 +179,7 @@ def _geo(side, pe):
     lst = cc['m_lstItems'][0]
     assert lst == 0x5B0
     equip = cs['m_equipment'][0]
-    assert equip == 0x4148
+    assert equip == 0x45D4   # #246 packed spell lists (was 0x4148)
     return {'mpa': cc['m_pArea'][0], 'mid': mid, 'lst': lst, 'equip': equip,
             'mpgame': ch['m_pObjectGame'][0],
             'handler': ch['m_cMessageHandler'][0]}

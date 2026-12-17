@@ -10,7 +10,8 @@ exethiscall) and our build's own listing (base 0x755290, same three gates):
      ds:0x8CF6DC; mov esi,[eax+0x1C68]`, ours the same field at 0x1C68);
      NULL -> CUtil::UtilAssert(0x19B9, ...) -- never driven (the assert is
      noreturn and both sides seed a live inventory).
-  2. !pInventory->m_bMultiPlayerViewable (exe [esi+0x518], ours 0x4DC, the
+  2. !pInventory->m_bMultiPlayerViewable (exe [esi+0x518], ours 0x518 after
+     #246's CScreenInventory pack; the
      CScreenInventory drift) -> return with ZERO calls and ZERO writes.
   3. field_666 == 0 -> straight to the base handler with the RAW point
      (exe 0x62d9fb; no field clear -- nothing was dragging).
@@ -56,8 +57,8 @@ layout this class's own flags sit at the exe's 0x666/0x66A on both sides
 (before it, OUR CUIControlButton was 2 bytes larger and they sat at
 0x668/0x66C).  CASE['field_mapped'] stays on and every seed still goes
 through ctx['off'][side], so a future drift fails the asserts below loudly;
-CScreenInventory::m_bMultiPlayerViewable is 0x4E0 against
-the exe's 0x518 and CUIPanel::m_ptOrigin is 0x24 on both.
+CScreenInventory::m_bMultiPlayerViewable is now 0x518 on both sides
+(#246's pack moved it off 0x4E0) and CUIPanel::m_ptOrigin is 0x24 on both.
 
 Stub policy: every game call the body makes is stubbed under ONE name per
 callee (thiscall; pops taken from the exe's own `ret n` tails: base /
@@ -129,7 +130,7 @@ def build(side, inp, pe, addrs, ctx):
     off = ctx['off'][side]
     this = blk_alloc(CASE['this_size'])
     panel = blk_alloc(0x40)                 # CUIPanel: m_ptOrigin at +0x24
-    inv = blk_alloc(0x500)                  # CScreenInventory (exe 0x518)
+    inv = blk_alloc(0x520)                  # CScreenInventory (m_bMultiPlayerViewable 0x518)
     chitin = blk_alloc(0x2000)              # CBaldurChitin (exe 0x1C68)
     px = blk_alloc(4)
     py = blk_alloc(4)
@@ -153,7 +154,7 @@ def build(side, inp, pe, addrs, ctx):
         a_view = so['m_bMultiPlayerViewable'][0]
         a_porg = po['m_ptOrigin'][0]
         assert a_inv == EXE_INV == 0x1C68
-        assert a_view == 0x4E0 and a_porg == EXE_PANEL_ORIGIN
+        assert a_view == EXE_VIEWABLE and a_porg == EXE_PANEL_ORIGIN
     else:
         a_inv = EXE_INV
         a_view = EXE_VIEWABLE
