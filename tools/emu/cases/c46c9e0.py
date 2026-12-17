@@ -31,8 +31,10 @@ Deltas the fixture carries:
     0x780c00 and continues; ours jumps to 0x52d1cf, outside the
     disassembled range).  Every set passes a non-NULL terrain.
  4. Back-list-only walk: exe head at CGameArea+0x9B2 (member 0x9AE +
-    4), ours m_lVertSortBack at 0x9BC, MFC head = member base + 4 =
-    0x9C0 (both live via layout.our_offsets + drift-asserts).  Nodes
+    4), ours m_lVertSortBack at 0x9C0 (exe + 0x12 uniform; the
+    CInfinity/CVisibilityMap packs shrank the embeds but CGameArea was
+    never packed), MFC head = member base + 4 =
+    0x9C4 (both live via layout.our_offsets + drift-asserts).  Nodes
     are {next, 0, id} dwords; the id rides at +8 on both sides (exe
     0x46cbe4 `mov ebp,[eax+8]`, ours 0x52d0b1).
  5. GetVertListType != LIST_FRONT exits WITHOUT ReleaseShare#1 on both
@@ -63,7 +65,7 @@ Deltas the fixture carries:
     directly).  Both produce nFound in every arm -- 'returns' is u32,
     so -1 compares as 0xFFFFFFFF on both sides.
  9. Masks/exemptions: itv/ite `this` is the visibility sub-object --
-    exe area+0x860, ours area+0x868 (m_visibility 0x868 via layout) --
+    exe area+0x860, ours area+0x870 (m_visibility 0x870 via layout) --
     BLK-relative pointers DIFF per side -> arg_masks[0] = 0 on both.
     GetCharacterPortraitNum's `this` IS comparable (raw m_pGame =
     arr-0x372C, same heap value both sides).  ta bytes are read with
@@ -166,7 +168,9 @@ def build(side, inp, pe, addrs, ctx):
     tg = layout.our_offsets(pdb, 'CGameTrigger')
     ours_trig = tg['m_triggerType'][0]
     assert ours_pgame == EXE_OFF_PGAME, hex(ours_pgame)
-    assert ours_back == 0x9D0 and ours_vis == 0x878
+    # ours' tail drift: exe m_lVertSortBack 0x9AE / m_visibility 0x860,
+    # ours +0x12 uniform (CGameArea never packed; embeds shrank)
+    assert ours_back == 0x9C4 and ours_vis == 0x870
     assert ours_width == ours_vis + 6
     assert ours_trig == 0x598, hex(ours_trig)
 
