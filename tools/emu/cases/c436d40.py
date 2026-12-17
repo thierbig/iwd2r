@@ -62,7 +62,7 @@ DUAL-PLANTED at each side's own offsets (exe 0x43e2 / ours 0x43bc
 nested m_gameSave.m_mode; exe 0x1c58 / ours 0x1c5c nested
 m_multiplayerSettings.m_bHostPermittedDialog; ours' offsets from
 layout.nested_offset, never literal).  World blob 0x200: m_bHardPaused
--- exe plants a BYTE at 0x146, ours a DWORD at 0x144 (its compiled
+-- exe plants a BYTE at 0x146, ours a DWORD at 0x146 (its compiled
 load is a dword test); per-side plants, no overlap on one run.
 
 No CList node-pool traffic (no CString, no list ops on either side) --
@@ -148,7 +148,7 @@ def build(side, inp, pe, addrs, ctx):
     this = blk_alloc(CASE['this_size'])
     chitin = blk_alloc(0x2000)   # spans 0x1032/0x1033, 0x1c54, 0x1c88
     game = blk_alloc(0x5000)     # spans the mode dword 0x43e2 / 0x43bc
-    world = blk_alloc(0x200)     # spans m_bHardPaused 0x146 / 0x144
+    world = blk_alloc(0x200)     # spans m_bHardPaused 0x146 (byte / dword)
     b_nmsg = blk_alloc(4)
     b_pdata = blk_alloc(4)       # never dereferenced by either side
     b_dws = blk_alloc(4)
@@ -180,7 +180,7 @@ def build(side, inp, pe, addrs, ctx):
         mps = layout.our_offsets(pdb, 'CInfGame')['m_multiplayerSettings'][0]
         assert mps == 0x1BB4          # the masked GetPermission receiver
         paused = layout.our_offsets(pdb, 'CScreenWorld')['m_bHardPaused'][0]
-        assert paused == 0x148        # exe's BYTE at 0x146 vs ours' DWORD
+        assert paused == 0x146        # exe's BYTE at 0x146 vs ours' DWORD
 
     # plants
     m.uc.mem_write(addrs['chitin_' + side], pack('<I', chitin))

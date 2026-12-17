@@ -16,20 +16,12 @@ constructs
     != 0 and[chitin] + 0x1033 != 0; SetLeaveAreaLuaPanicData 0x4384b0 pops 0x14 --
 (x, y, dir, &CString, &CString), identical ABI to ours.
 
-KEPT DIVERGENCE (Bart lane, CScreenWorld -- never relayout ours): the
-exe's pending/timer members sit at world+0x119f/+0x11a0 while ours'
-m_bLeaveAreaLuaPanicPending/m_ulLeaveAreaLuaPanicTimer sit at
-world+0x1183/+0x1184 -- a uniform 0x1c shift shared by every
-LeaveAreaLuaPanic member (exe 0x11a4 vs ours 0x1188 for the location
-point; see the pinned offsets below).  The two world writes here are
-THE observable of this row and machine.py compares heap writes by
-absolute address, so the case plants OURS' m_pEngineWorld pointer
-0x1c HIGHER than the exe's (drift computed LIVE from the PDB, never a
-literal).  Both sides' writes then land at the same absolute
-addresses and compare by value (1, m_worldTime+90); the csdw receiver
-arg is masked for the same per-side pointer difference (c437fd0's
-Find receiver mask precedent for the CInfGame embed drift).  Live
-asserts pin ours' offsets so any CScreenWorld relayout surfaces HERE.
+Layout: after the #246 CScreenWorld pack(2) fix, ours' pending/timer
+members sit at the exe's world+0x119f/+0x11a0 (drift computed LIVE from
+the PDB and asserted 0).  The two world writes are THE observable of
+this row; machine.py compares heap writes by absolute address, so the
+drift reconciliation is kept (now zero) and the stub returns world+drift.
+Live asserts pin ours' offsets so any CScreenWorld relayout surfaces HERE.
 
 Stub plan -- identical stub NAME per side so the recorded call streams
 compare:
@@ -220,15 +212,12 @@ def build(side, inp, pe, addrs, ctx):
         assert _off(ig, 'm_worldTime') == EXE_IG_TIME, 'm_worldTime'
         sw = layout.our_offsets(pdb, 'CScreenWorld')
         pend = _off(sw, 'm_bLeaveAreaLuaPanicPending')
-#KEPT DIVERGENCE pin(see docstring) : ours' pending/timer sit
-# 0x1c below the exe's 0x119f/0x11a0 -- uniform across every
-#LeaveAreaLuaPanic member.Bart lane : ours' CScreenWorld layout
-#must NOT be "fixed".If these fire, a CScreenWorld relayout
-#landed-- re - derive the drift below, do not edit the class.
-        assert pend == 0x1187, 'm_bLeaveAreaLuaPanicPending (0x18 drift)'
+#layout pin(see docstring): ours' pending/timer now sit at the exe's
+#0x119f/0x11a0; the live drift reconciliation below stays (now 0).
+        assert pend == 0x119F, 'm_bLeaveAreaLuaPanicPending (exe offset)'
         assert _off(sw, 'm_ulLeaveAreaLuaPanicTimer') == pend + 1, 'timer'
-        drift = EXE_SW_PENDING - pend      # the reconciliation constant
-        assert drift == 0x18, 'CScreenWorld drift (Bart lane, kept)'
+        drift = EXE_SW_PENDING - pend      # now 0: layouts match
+        assert drift == 0, 'CScreenWorld leave-area-lua-panic offsets match the exe'
 
 #-- image constant(exe side) : the timer addend static is 90 -- -- -- -
     if side == 'orig':
@@ -242,10 +231,8 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(chitin + EXE_NET_OPEN, struct.pack('<B', inp['open']))
     m.uc.mem_write(chitin + EXE_NET_HOST, struct.pack('<B', inp['host']))
     m.uc.mem_write(baldur + EXE_CH_GAME, struct.pack('<I', game))
-#KEPT DIVERGENCE reconciliation : ours' member offsets sit 0x1c
-#LOWER, so ours' world pointer is planted `drift` HIGHER and its
-#+ 0x1183 / + 0x1184 writes land on the exe's +0x119f/+0x11a0
-#addresses and compare by value(see docstring).
+#drift reconciliation: ours' world pointer is planted `drift` higher so
+#its writes land on the exe's addresses and compare by value (see docstring).
     m.uc.mem_write(baldur + EXE_CH_WORLD,
                    struct.pack('<I', world + drift))
     m.uc.mem_write(game + EXE_IG_TIME, struct.pack('<I', inp['gtime']))
@@ -266,8 +253,8 @@ def build(side, inp, pe, addrs, ctx):
         d.update(kw)
         m.add_stub(d)
 
-#trivial getters, invisible both sides; rets = the per - side world
-#pointer(exe world, ours world + drift)-- see KEPT DIVERGENCE above
+#trivial getters, invisible both sides; rets = the per-side world
+#pointer (exe world, ours world + drift)
     stub('CBaldurChitin::GetScreenWorld', a('gsw'), 'thiscall', 0, 0,
          default={'ret': world + drift}, inline_ok=True)
     if side == 'ours':

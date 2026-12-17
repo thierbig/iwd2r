@@ -76,10 +76,10 @@ Waivers (exe vs ours, all compared through state/args unless noted):
     GetInfinity/GetBaldurMessage/GetObjectGame/Marshal) run unstubbed -
     all pure (lea/mov/cmp-or bodies verified); real calls are never
     recorded into calls_eq.
-15. field_mapped: CWeather drift exe 0x1a/0x1e/0x22/0x58/0x159 (stale
-    src/CWeather.h comments) vs ours' compiled 0x1c/0x20/0x24/0x5c/0x161
-    bridged by field_map; both sides' extents live-asserted. Storm
-    members get no writes (nested passthrough harmless).
+15. field_mapped: after the #246 CWeather pack(2) fix, ours' compiled
+    offsets match the exe's 0x1a/0x1e/0x22/0x58/0x159 (field_map is now
+    identity); both sides' extents live-asserted. Storm members get no
+    writes (nested passthrough harmless).
 16. Plants/seeds (chitin gate bytes, [gbc+0x1c54], options flags, area
     rain level, this seeds weather0/lightning) happen after Machine
     construction - runtime-visible only, not in the state baseline;
@@ -182,11 +182,11 @@ def build(side, inp, pe, addrs, ctx):
         ainfd = layout.our_offsets(pdb, 'CGameArea')['m_cInfinity'][0]
         assert ainfd == 0x4d0, hex(ainfd)
         wu = layout.our_offsets(pdb, 'CWeather')
-        assert wu['m_snowStorm'][0] == 0x24
-        assert wu['m_rainStorm'][0] == 0x5c
-        assert wu['m_rgbCurrentOverCastColor'][0] == 0x1c
-        assert wu['m_nDurationCounter'][0] == 0x20
-        assert wu['m_bUpgrading'][0] == 0x161
+        assert wu['m_snowStorm'][0] == 0x22
+        assert wu['m_rainStorm'][0] == 0x58
+        assert wu['m_rgbCurrentOverCastColor'][0] == 0x1a
+        assert wu['m_nDurationCounter'][0] == 0x1e
+        assert wu['m_bUpgrading'][0] == 0x159
 
     m = Machine(side, pe, addrs[side], CASE['convention'], this, size, [
         ('pArea', parea, 0x520, 'ref'),
