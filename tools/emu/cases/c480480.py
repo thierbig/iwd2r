@@ -152,11 +152,13 @@ def build(side, inp, pe, addrs, ctx):
         ho = layout.our_offsets(pdb, 'CNamedCreatureVariableHash')
         assert oo['m_pArea'][0] == 0x12
         assert oo['m_id'][0] == 0x5C
-        assert oo['m_lstItems'][0] == 0x5B0
+        # CGameContainer packed to the exe layout: m_lstItems is now at the
+        # exe offset 0x5AE (head/tail/count at +4/+8/+0xC)
+        assert oo['m_lstItems'][0] == 0x5AE
         assert layout.nested_offset(pdb, 'CGameContainer',
-                                    ('m_lstItems', 'm_pNodeHead')) == 0x5B4
+                                    ('m_lstItems', 'm_pNodeHead')) == 0x5B2
         assert layout.nested_offset(pdb, 'CGameContainer',
-                                    ('m_lstItems', 'm_nCount')) == 0x5BC
+                                    ('m_lstItems', 'm_nCount')) == 0x5BA
         assert io['cResRef'][0] == 12
         assert vo['m_name'][0] == 0 and vo['m_name'][1] == 32  # inline char[32]
         assert vo['m_intValue'][0] == 0x28
