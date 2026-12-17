@@ -6564,6 +6564,8 @@ void WallOnScriptItemSelectCase(CaseContext& ctx)
             uint8_t* descText = new uint8_t[0xB00]();
             Put<uint32_t>(text + kControlIdOffset, 2);
             Put<uint32_t>(descText + kControlIdOffset, 4);
+            Put<uint32_t>(text + 0x52, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(OriginalBlock(0x20))));
+            Put<uint32_t>(descText + 0x52, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(OriginalBlock(0x20))));
             Put<uint32_t>(text + 0xA7A, 0x112233);
             Put<uint32_t>(descText + 0xA7A, 0x445566);
             std::vector<uint8_t*> controls = { text, descText };
@@ -6587,9 +6589,7 @@ void WallOnScriptItemSelectCase(CaseContext& ctx)
                 reinterpret_cast<const void*>(&WallRecordSetTopString));
             oracle_test::EntryPatch popupPatch(kOrigUpdatePopupPanel,
                 reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "item orig before %d\n", arm.newItem); std::fclose(df); }
             reinterpret_cast<void(__fastcall*)(void*, void*, int32_t)>(0x5E7C50)(engine.screen, nullptr, arm.newItem);
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "item orig after %d\n", arm.newItem); std::fclose(df); }
             originalLog = g_wallLog;
             std::memcpy(&originalIndex, engine.screen + kScriptIndexOffset, 4);
         });
@@ -6612,6 +6612,10 @@ void WallOnScriptItemSelectCase(CaseContext& ctx)
         uint8_t* descText = new uint8_t[0xB00]();
         Put<uint32_t>(text + kControlIdOffset, 2);
         Put<uint32_t>(descText + kControlIdOffset, 4);
+        reinterpret_cast<CUIControlTextDisplay*>(text)->m_plstStrings =
+            reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
+        reinterpret_cast<CUIControlTextDisplay*>(descText)->m_plstStrings =
+            reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
         Put<uint32_t>(text + 0xA7A, 0x112233);
         Put<uint32_t>(descText + 0xA7A, 0x445566);
         std::vector<uint8_t*> controls = { text, descText };
@@ -6636,9 +6640,7 @@ void WallOnScriptItemSelectCase(CaseContext& ctx)
             reinterpret_cast<const void*>(&WallRecordSetTopString));
         oracle_test::EntryPatch popupPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdatePopupPanel)),
             reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "item ours before %d\n", arm.newItem); std::fclose(df); }
         our.Screen()->OnScriptItemSelect(arm.newItem);
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "item ours after %d\n", arm.newItem); std::fclose(df); }
         const std::vector<std::string> oursLog = g_wallLog;
         ctx.CountInputs(1);
         oracle::Compare(ctx, originalIndex, our.Screen()->m_nScriptIndex);
