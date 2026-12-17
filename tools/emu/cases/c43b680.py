@@ -20,7 +20,9 @@ bDelete == 1 -> CScreenWorld::DeleteArea 0x693c60 on
 `pArea->field_AE6 = 1`; dtor 0x7fcc1a; return TRUE.
 
 The known layout drift is exercised head-on: exe CGameArea marker byte
-at +0xAE6, ours at +0xAF4 (+0xE).  field_map is NOT usable here
+at +0xAE6, ours at +0xAF8 (+0x12 uniform after the CInfinity/
+CVisibilityMap packs shrank the embeds; CGameArea itself was never
+packed).  field_map is NOT usable here
 (layout.field_map('CGameArea') is empty), so the area blob is placed
 per side so the write lands on a watched image address: exe's blob is
 its real CGameContainer::STATICBUFFER at 0x8D8FE4 (0x4000, writable;
@@ -144,9 +146,10 @@ def build(side, inp, pe, addrs, ctx):
         bc = layout.our_offsets(pdb, 'CBaldurChitin')
         assert bc['m_pObjectGame'][0] == EXE_CH_GAME
         assert bc['m_pEngineWorld'][0] == EXE_CH_WORLD
-        # the known +0xE CGameArea drift, read live (exe 0xAE6, ours 0xAF4)
+        # ours' CGameArea tail drift, read live: exe 0xAE6, ours 0xAF8
+        # (+0x12 uniform; CGameArea never packed, per-side planting absorbs it)
         area_field = layout.our_offsets(pdb, 'CGameArea')['field_AE6'][0]
-        assert area_field == 0xB04
+        assert area_field == 0xAF8, hex(area_field)
 
     # area blob: exe = its real STATICBUFFER; ours = STATICBUFFER symbol
     # minus ours' live marker offset, so the write lands ON the symbol
