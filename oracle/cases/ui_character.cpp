@@ -4934,6 +4934,7 @@ uint32_t g_wallAllowPopup;
 int32_t __fastcall WallRecordCheckSummonPopup(void* self, void* edx, uint32_t id, void* sprite)
 {
     (void)edx;
+    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "hook check id=%u self=%x\n", id, (unsigned)(uintptr_t)self); std::fclose(df); }
     WallAdd(std::string("check self=") + (self == g_wallScreen ? "1" : "0") + " popup=" + Num(id) + " sprite="
         + (sprite == g_wallSprite ? "1" : "0"));
     return id == g_wallAllowPopup ? 1 : 0;
@@ -4959,6 +4960,7 @@ __declspec(noinline) void B2ProbeSummonPopup(CScreenCharacter* self, DWORD id, C
 void __fastcall WallRecordLevelUp(void* self, void* edx, void* sprite)
 {
     (void)edx;
+    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "hook levelup\n"); std::fclose(df); }
     WallAdd(std::string("levelUp self=") + (self == g_wallScreen ? "1" : "0") + " sprite="
         + (sprite == g_wallSprite ? "1" : "0"));
 }
