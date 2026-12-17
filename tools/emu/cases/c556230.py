@@ -177,10 +177,10 @@ def build(side, inp, pe, addrs, ctx):
         assert net['m_bIsHost'][0] == 0x6E1
         oinf_rel = layout.our_offsets(pdb, 'CInfGame')['m_cOptions'][0]
         opts_rel = layout.our_offsets(pdb, 'CGameOptions')['m_bWeatherEnabled'][0]
-        assert oinf_rel == 0x43c4, hex(oinf_rel)
+        assert oinf_rel == 0x43c8, hex(oinf_rel)
         assert opts_rel == 0x80, hex(opts_rel)
         ainfd = layout.our_offsets(pdb, 'CGameArea')['m_cInfinity'][0]
-        assert ainfd == 0x4d0, hex(ainfd)
+        assert ainfd == 0x4d8, hex(ainfd)
         wu = layout.our_offsets(pdb, 'CWeather')
         assert wu['m_snowStorm'][0] == 0x22
         assert wu['m_rainStorm'][0] == 0x58

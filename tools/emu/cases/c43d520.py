@@ -100,7 +100,7 @@ def build(side, inp, pe, addrs, ctx):
     host_off = 0x78e
     pid_off = 0x74e
     store_off = 0x44ac
-    pgame_shift = 0x24
+    pgame_shift = 0x20
     if side == 'ours':
         pdb = Path(pe.path).with_suffix('.pdb')
         assert layout.our_offsets(pdb, 'CChitin')['cNetwork'][0] == 0x952
@@ -111,7 +111,7 @@ def build(side, inp, pe, addrs, ctx):
         assert pid_off == 0x74e, hex(pid_off)
         assert net['m_pbPlayerVisible'][0] == 0x766
         oinf_rel = layout.our_offsets(pdb, 'CInfGame')['m_cOptions'][0]
-        assert oinf_rel == 0x43c4, hex(oinf_rel)
+        assert oinf_rel == 0x43c8, hex(oinf_rel)
         nm_rel = layout.our_offsets(pdb, 'CGameOptions')['m_nNightmareMode'][0]
         assert nm_rel == 0xc4, hex(nm_rel)
         store_off = oinf_rel + nm_rel

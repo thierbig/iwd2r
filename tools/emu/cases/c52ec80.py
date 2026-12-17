@@ -268,7 +268,7 @@ def _geo(side, pe):
     assert tr['m_lingerCountdown'][0] == 0x2CE
     assert tr['m_trailColorRanges'][0] == 0x4D8
     assert tr['m_trailTick'][0] == 0x4DF
-    assert ig['m_cObjectArray'][0] == 0x36F8
+    assert ig['m_cObjectArray'][0] == 0x36FC
     assert ch['m_pObjectGame'][0] == 0x1C54
     return {'pos': tr['m_pos'][0], 'posz': tr['m_posZ'][0],
             'speed': tr['m_speed'][0], 'tid': tr['m_targetId'][0],

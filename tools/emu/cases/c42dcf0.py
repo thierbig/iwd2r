@@ -85,7 +85,7 @@ EXE_ARR_REL = 0x372C          # CInfGame -> CGameObjectArray (both sides)
 
 # divergence family (exe vs ours, from the two disassemblies)
 EXE_CHARR = 0x3816            # CInfGame::m_characters
-OURS_CHARR = 0x37E8
+OURS_CHARR = 0x37EC
 EXE_SPR_PID = 0x62            # CGameSprite::m_remotePlayerID
 OURS_SPR_PID = 0x62
 # sprite flag stores: exe +0x7292/+0x562C, ours +0x69A4/+0x4D2C (unwatched)

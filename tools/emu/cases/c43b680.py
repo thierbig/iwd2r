@@ -146,7 +146,7 @@ def build(side, inp, pe, addrs, ctx):
         assert bc['m_pEngineWorld'][0] == EXE_CH_WORLD
         # the known +0xE CGameArea drift, read live (exe 0xAE6, ours 0xAF4)
         area_field = layout.our_offsets(pdb, 'CGameArea')['field_AE6'][0]
-        assert area_field == 0xAF4
+        assert area_field == 0xB04
 
     # area blob: exe = its real STATICBUFFER; ours = STATICBUFFER symbol
     # minus ours' live marker offset, so the write lands ON the symbol

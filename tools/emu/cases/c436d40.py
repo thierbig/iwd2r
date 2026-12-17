@@ -173,7 +173,7 @@ def build(side, inp, pe, addrs, ctx):
         assert bc['m_pObjectGame'][0] == EXE_CH_GAME
         assert bc['m_pEngineWorld'][0] == EXE_CH_WORLD
         mode = layout.nested_offset(pdb, 'CInfGame', ('m_gameSave', 'm_mode'))
-        assert mode == 0x43BC
+        assert mode == 0x43C0
         dialog = layout.nested_offset(
             pdb, 'CInfGame', ('m_multiplayerSettings', 'm_bHostPermittedDialog'))
         assert dialog == 0x1C5C

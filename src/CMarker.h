@@ -3,11 +3,17 @@
 
 #include "mfc.h"
 
+#include <cstddef>
+
 #include "CVidMode.h"
 
 class CGameSprite;
 class CInfinity;
 
+// The exe lays CMarker out packed to 2: m_rgbColor at +6 (not +8) and the
+// m_recticleDesc at +0xA, ending 0x24 bytes (CGameSprite m_marker +0x5648,
+// m_destMarker +0x566C).
+#pragma pack(push, 2)
 class CMarker {
 public:
     static const BYTE RECTICLE;
@@ -40,5 +46,15 @@ public:
     /* 000A */ CVIDMODE_RECTICLE_DESCRIPTION m_recticleDesc;
     /* 0022 */ BOOLEAN m_bTalking;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CMarker) == 0x24,
+    "exe CMarker is 0x24 bytes");
+static_assert(sizeof(void*) != 4 || offsetof(CMarker, m_rgbColor) == 0x6,
+    "exe CMarker+0x6 is m_rgbColor");
+static_assert(sizeof(void*) != 4 || offsetof(CMarker, m_recticleDesc) == 0xA,
+    "exe CMarker+0xA is m_recticleDesc");
+static_assert(sizeof(void*) != 4 || offsetof(CMarker, m_bTalking) == 0x22,
+    "exe CMarker+0x22 is m_bTalking");
 
 #endif /* CMARKER_H_ */

@@ -153,7 +153,7 @@ def _equip(side, pe):
             import layout
             pdb = Path(pe.path).with_suffix('.pdb')
             eq = layout.our_offsets(pdb, 'CGameSprite')['m_equipment'][0]
-            assert eq == 0x45D4, hex(eq)   # #246 packed spell lists (was 0x4148)
+            assert eq == 0x4AD8, hex(eq)   # GetEquipment lea, 0x5C4AE0
             _EQUIP[side] = eq
     return _EQUIP[side]
 

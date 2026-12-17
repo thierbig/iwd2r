@@ -217,7 +217,7 @@ def build(side, inp, pe, addrs, ctx):
         import layout
         pdb = Path(pe.path).with_suffix('.pdb')
         ouf = layout.our_offsets(pdb, 'CInfGame')['field_4BD4'][0]
-        assert ouf == 0x4BB4
+        assert ouf == 0x4BB8
         assert layout.our_offsets(pdb, 'CBaldurChitin')[
             'm_pObjectGame'][0] == EXE_CH_GAME
         shift = EXE_FIELD4BD4 - ouf

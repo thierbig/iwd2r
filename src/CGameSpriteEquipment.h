@@ -3,6 +3,8 @@
 
 #include "mfc.h"
 
+#include <cstddef>
+
 #include "FileFormat.h"
 
 class CGameSprite;
@@ -40,7 +42,15 @@ public:
     /* 00CC */ BYTE m_selectedWeapon;
     /* 00CE */ WORD m_selectedWeaponAbility;
     /* 00D0 */ CGameSprite* m_pSprite;
-    /* 0128 */ CItem* field_128;
 };
+
+// Win32 layout pins: the exe ctor 0x7123F0 zeroes [0x00..0xD4], no member
+// after m_pSprite; CGameSprite::m_pDialogData starts at +0x4BAC (0x4AD8 +
+// 0xD4). The CItem* read at 0x71CD4F (sprite+0x4B00) is m_items[SLOT_FIST]
+// (equipment+0x28), not an extra field.
+static_assert(sizeof(void*) != 4 || sizeof(CGameSpriteEquipment) == 0xD4,
+    "exe CGameSpriteEquipment is 0xD4 bytes");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSpriteEquipment, m_pSprite) == 0xD0,
+    "exe CGameSpriteEquipment+0xD0 is m_pSprite");
 
 #endif /* CGAMESPRITEEQUIPMENT_H_ */

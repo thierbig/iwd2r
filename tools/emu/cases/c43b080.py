@@ -161,7 +161,7 @@ def build(side, inp, pe, addrs, ctx):
         # (exe 0xAE6, ours 0xAF4)
         ga = layout.our_offsets(pdb, 'CGameArea')
         area_field = ga['field_AE6'][0]
-        assert area_field == 0xAF4
+        assert area_field == 0xB04
         nchars = ga['m_nCharacters'][0]     # ours 493 == exe 0x1ED
         master = layout.our_offsets(
             pdb, 'CInfGame')['m_pGameAreaMaster'][0]   # ours 0x37C8
