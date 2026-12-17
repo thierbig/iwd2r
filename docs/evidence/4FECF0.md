@@ -1,8 +1,8 @@
 ---
 address: 0x4FECF0
 name: CMessageEnterStoreMode::MarshalMessage
-exemption: "the message is broadcast so other machines enter the same store screen; single player never sends it (the dispatcher arm is omitted, docs/adr/0002-single-player-only.md), and the body is driven by tests/test_message_dialog_store.cpp [msg]."
-kind: read-only
+kind: trace
+trace_source: emu c4fecf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:f68c9647a4b1e77e2d1500291e6db9a60f7c9f6a43104e2b73519f161de4e208 at:48e004f4e792 sets=6 equal=6
 parity_waiver: "asm 2026-11-24 w121-msg2: CAIObjectType::CAIObjectType 0x45B320 is the local temp CAIObjectType the exe builds before Set (the port declares it with the same default ctor, no call token); CString_Destruct/CString_GetBuffer 0x7FCC1A/0x7FCFFE are the CString temporaries from GetName and CopyToString; CUtil::UtilAssert 0x780C00 is the UTIL_ASSERT macro. Every named game call (GetShare, ReleaseShare, CAIObjectType::Set, GetName) is present."
 ghidra_version: 12.1.4
 ---
@@ -263,3 +263,14 @@ void FUN_004fecf0(int *param_1,uint *param_2)
 store resref, every CAIObjectType field, instance pair and special-case
 bytes), the not-zeroed failure arm, the round trip and the rejected
 unresolved instance pair.
+
+## Emulation
+
+- `success`: EQUAL(state,layout)
+- `retry-shared`: EQUAL(state,layout)
+- `target-fail`: EQUAL(state,layout)
+- `instance-fallback`: EQUAL(state,layout)
+- `lengths-edge`: EQUAL(state,layout)
+- `all-zero`: EQUAL(state,layout)
+
+Case module: tools/emu/cases/c4fecf0.py
