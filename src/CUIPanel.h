@@ -9,6 +9,10 @@
 class CUIControlBase;
 class CUIManager;
 
+// The exe packs CUIPanel: CVidMosaic m_mosBackground sits at the odd offset
+// 0x3E (m_nRenderCount at 0xF2 = 0x3E + sizeof(CVidMosaic) 0xB4), and
+// 0x4D2871 stores m_bNeedAsyncUpdate at [esi+0x108].
+#pragma pack(push, 2)
 class CUIPanel {
 public:
     CUIPanel(CUIManager* manager, UI_PANELHEADER* panelInfo);
@@ -52,5 +56,13 @@ public:
     /* 0116 */ CRect m_rImeSuggestionsFrame;
     /* 0126 */ CVidFont* m_pImeSuggestionsFont;
 };
+
+static_assert(sizeof(void*) != 4 || offsetof(CUIPanel, m_mosBackground) == 0x3E,
+              "CUIPanel must match the packed exe layout (m_mosBackground at +0x3E) on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CUIPanel, m_bNeedAsyncUpdate) == 0x108,
+              "CUIPanel must match the packed exe layout (0x4D2871 stores m_bNeedAsyncUpdate at +0x108) on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CUIPanel, m_pImeSuggestionsFont) == 0x126,
+              "CUIPanel must match the packed exe layout on 32-bit builds");
+#pragma pack(pop)
 
 #endif /* CUIPANEL_H_ */
