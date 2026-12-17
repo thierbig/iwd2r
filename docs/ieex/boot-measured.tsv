@@ -1,0 +1,356 @@
+kind	key	count	bytes	inventory_kind	subsystem	lane	exe_function	exe_name	ported	seam	site	detail
+native-missing	IEex_Helper_RegisterKeysScreenHardcodedMapDefaults	1									IEex_Gui_State.lua:4165	stub: returns nothing
+native-missing	IEex_Helper_RegisterKeysScreenCustomBindings	1									IEex_Gui_State.lua:4166	stub: returns nothing
+ini-write	Alias | HD0: | ~/.local/share/iwd2r/game/ | ~/.local/share/iwd2r/game/icewind2.ini	1									IEex_Gui_State.lua:76	WritePrivateProfileStringA (not performed)
+ini-write	Alias | CD1: | ~/.local/share/iwd2r/game/Data\ | ~/.local/share/iwd2r/game/icewind2.ini	1									IEex_Gui_State.lua:76	WritePrivateProfileStringA (not performed)
+ini-write	Alias | CD2: | ~/.local/share/iwd2r/game/CD2\ | ~/.local/share/iwd2r/game/icewind2.ini	1									IEex_Gui_State.lua:76	WritePrivateProfileStringA (not performed)
+call-unbound	0x786DF0	270									IEex_Resource_State.lua:139	3 args, ecx 0x10041542
+read-unmapped	0x10042000	4									IEex_IWD2_State.lua:1615	
+read-unmapped	0x4000	32									IEex_Core_State.lua:556	
+read-unmapped	0x0	32									IEex_Common_State.lua:44	
+global-unbound	0x8BA31C	6									IEex_Common_State.lua:44	read of an exe .data global with no binding; image bytes returned
+global-unbound	0x8BA320	2									IEex_Common_State.lua:44	read of an exe .data global with no binding; image bytes returned
+write-unmapped	0x10045000	32									IEex_Common_State.lua:61	
+patch	0x40F7BD	1	5	patch	CAIScript		0x40F160	CAIScript::Read	yes	behaviour change in our source		5 bytes
+patch	0x4210E0	1	5	patch	CAIUtil		0x4210E0	CAIUtil::RemoveAllWS	yes	behaviour change in our source		5 bytes
+patch	0x421BA9	1	5	table			0x4218F0	WinMain	no	table entry (constructor/vtable address)		5 bytes
+patch	0x421E40	1	7	hook	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	yes	callback point		7 bytes
+patch	0x422092	1	8	hook	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	yes	callback point		8 bytes
+patch	0x42212A	1	6	hook	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	yes	callback point		6 bytes
+patch	0x42216E	1	5	hook	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	yes	callback point		5 bytes
+patch	0x42228C	1	7	patch	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	yes	behaviour change in our source		7 bytes
+patch	0x422848	1	6	hook	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	yes	callback point		6 bytes
+patch	0x4229D5	1	7	hook	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	yes	callback point		7 bytes
+patch	0x4242B0	1	5	patch	CBaldurChitin		0x4242B0	CBaldurChitin::MainAIThread	yes	behaviour change in our source		5 bytes
+patch	0x429981	1	10	hook	CBaldurMessage		0x4297C0	CBaldurMessage::DemandResourceFromServer	yes	callback point		10 bytes
+patch	0x42DA8C	1	6	hook	CBaldurMessage		0x42D860	CBaldurMessage::UpdateDemandCharacters	yes	callback point		6 bytes
+patch	0x42DBDD	1	6	hook	CBaldurMessage		0x42D860	CBaldurMessage::UpdateDemandCharacters	yes	callback point		6 bytes
+patch	0x42F2CA	1	10	hook	CBaldurMessage		0x42F100	CBaldurMessage::DemandCharacterSlot	yes	callback point		10 bytes
+patch	0x4318A8	1	6	hook			0x431560	FUN_00431560	no	callback point		6 bytes
+patch	0x433B73	1	10	hook	CBaldurMessage		0x433950	CBaldurMessage::WaitForSignal	yes	callback point		10 bytes
+patch	0x43D6B9	1	6	hook	CBaldurMessage		0x43D590	CBaldurMessage::DemandSettingsNightmareMode	yes	callback point		6 bytes
+patch	0x43DB8E	1	6	hook			0x43D8D0	FUN_0043d8d0	no	callback point		6 bytes
+patch	0x4408A6	1	5	patch	CCacheStatus		0x4406B0	CCacheStatus::Update	yes	behaviour change in our source		5 bytes
+patch	0x4408C2	1	5	hook	CCacheStatus		0x4406B0	CCacheStatus::Update	yes	callback point		5 bytes
+patch	0x4413AC	1	5	patch	CCacheStatus		0x4406B0	CCacheStatus::Update	yes	behaviour change in our source		5 bytes
+patch	0x44208D	1	6	hook	CCacheStatus		0x4406B0	CCacheStatus::Update	yes	callback point		6 bytes
+patch	0x44229E	1	5	hook	CCacheStatus		0x4406B0	CCacheStatus::Update	yes	callback point		5 bytes
+patch	0x4422AF	1	6	hook	CCacheStatus		0x4406B0	CCacheStatus::Update	yes	callback point		6 bytes
+patch	0x4427FF	1	6	hook	CCacheStatus		0x4406B0	CCacheStatus::Update	yes	callback point		6 bytes
+patch	0x443B30	1	7	hook	CDerivedStats	bart	0x443B30	CDerivedStats::CDerivedStats	yes	callback point		7 bytes
+patch	0x4440F0	1	6	hook	CDerivedStats	bart	0x4440F0	CDerivedStats::Reload	yes	callback point		6 bytes
+patch	0x444C31	1	7	hook	CDerivedStats	bart	0x4440F0	CDerivedStats::Reload	yes	callback point		7 bytes
+patch	0x445330	1	6	hook	CDerivedStats	bart	0x445330	CDerivedStats::operator=	yes	callback point		6 bytes
+patch	0x44DC87	1	5	hook	CGameAIBase		0x44DC10	CGameAIBase::ExecuteAction	yes	callback point		5 bytes
+patch	0x453933	1	6	hook	CGameAIBase		0x453840	CGameAIBase::EvaluateStatusTrigger	yes	callback point		6 bytes
+patch	0x45F39A	1	5	hook	CGameAIBase		0x45F2A0	CGameAIBase::MoveView	yes	callback point		5 bytes
+patch	0x45F46B	1	6	hook	CGameAIBase		0x45F2A0	CGameAIBase::MoveView	yes	callback point		6 bytes
+patch	0x45F6F8	1	6	patch	CGameAIBase		0x45F6D0	CGameAIBase::MoveCursor	yes	behaviour change in our source		6 bytes
+patch	0x45FE00	1	14	patch	CAIScript		0x45FE00	CAIScript::CAIScript	yes	behaviour change in our source		14 bytes
+patch	0x46E45F	1	79	hook	CGameArea		0x46E3D0	CGameArea::AIUpdate	yes	callback point		79 bytes
+patch	0x46E72A	1	5	hook	CGameArea		0x46E3D0	CGameArea::AIUpdate	yes	callback point		5 bytes
+patch	0x46F3CE	1	12	patch	CGameArea		0x46E3D0	CGameArea::AIUpdate	yes	behaviour change in our source		12 bytes
+patch	0x474ED1	1	6	hook	CGameArea		0x474E10	CGameArea::ProgressBarCallback	yes	callback point		6 bytes
+patch	0x474EF0	1	6	patch	CGameArea		0x474E10	CGameArea::ProgressBarCallback	yes	behaviour change in our source		6 bytes
+patch	0x475465	1	5	hook	CGameArea		0x475440	CGameArea::OnActionButtonDown	yes	callback point		5 bytes
+patch	0x4765DC	1	5	hook	CGameArea		0x4765C0	CGameArea::OnActionButtonDblClk	yes	callback point		5 bytes
+patch	0x47742B	1	5	hook	CGameArea		0x476970	CGameArea::OnMouseMove	yes	callback point		5 bytes
+patch	0x4777EF	1	6	patch	CGameArea		0x477740	CGameArea::Render	yes	behaviour change in our source		6 bytes
+patch	0x477824	1	6	patch	CGameArea		0x477740	CGameArea::Render	yes	behaviour change in our source		6 bytes
+patch	0x47784B	1	6	patch	CGameArea		0x477740	CGameArea::Render	yes	behaviour change in our source		6 bytes
+patch	0x477B61	1	5	hook	CGameArea		0x477740	CGameArea::Render	yes	callback point		5 bytes
+patch	0x47F954	1	5	hook	CGameContainer		0x47F580	CGameContainer::Render	yes	callback point		5 bytes
+patch	0x47FA0D	1	5	hook	CGameContainer		0x47F580	CGameContainer::Render	yes	callback point		5 bytes
+patch	0x47FB41	1	6	hook	CGameContainer		0x47F580	CGameContainer::Render	yes	callback point		6 bytes
+patch	0x47FB76	1	5	hook	CGameContainer		0x47F580	CGameContainer::Render	yes	callback point		5 bytes
+patch	0x47FC2A	1	6	hook	CGameContainer		0x47F580	CGameContainer::Render	yes	callback point		6 bytes
+patch	0x47FD1C	1	6	hook	CGameContainer		0x47F580	CGameContainer::Render	yes	callback point		6 bytes
+patch	0x47FD52	1	5	hook	CGameContainer		0x47F580	CGameContainer::Render	yes	callback point		5 bytes
+patch	0x4830B5	1	4	table	CGameDialogSprite		0x482A40	CGameDialogSprite::Unmarshal	yes	table entry (constructor/vtable address)		4 bytes
+patch	0x4832E8	1	4	table	CGameDialogSprite		0x482A40	CGameDialogSprite::Unmarshal	yes	table entry (constructor/vtable address)		4 bytes
+patch	0x48358F	1	4	table	CGameDialogSprite		0x482A40	CGameDialogSprite::Unmarshal	yes	table entry (constructor/vtable address)		4 bytes
+patch	0x484B94	1	5	hook	CGameDialogEntry		0x484900	CGameDialogEntry::Handle	yes	callback point		5 bytes
+patch	0x484BE1	1	1	patch	CGameDialogEntry		0x484900	CGameDialogEntry::Handle	yes	behaviour change in our source		1 bytes
+patch	0x48C882	1	4	patch	CGameEffect	bart	0x48C800	CGameEffect::DecodeEffect	yes	behaviour change in our source		4 bytes
+patch	0x4A30A9	1	8	hook	CGameEffect	bart	0x4A3030	CGameEffect::ResolveEffect	yes	callback point		8 bytes
+patch	0x4B524C	1	7	patch	CGameEffectDamageMod	bart	0x4B5220	CGameEffectDamageMod::ApplyEffect	yes	behaviour change in our source		7 bytes
+patch	0x4C0870	1	5	table	CGameEffectList	bart	0x4C0830	CGameEffectList::sub_4C0830	yes	table entry (constructor/vtable address)		5 bytes
+patch	0x4D27F4	1	4	patch	CUIPanel		0x4D2750	CUIPanel::CUIPanel	yes	behaviour change in our source		4 bytes
+patch	0x4D27FA	1	4	patch	CUIPanel		0x4D2750	CUIPanel::CUIPanel	yes	behaviour change in our source		4 bytes
+patch	0x4D2822	1	4	patch	CUIPanel		0x4D2750	CUIPanel::CUIPanel	yes	behaviour change in our source		4 bytes
+patch	0x4D2828	1	4	patch	CUIPanel		0x4D2750	CUIPanel::CUIPanel	yes	behaviour change in our source		4 bytes
+patch	0x4D3435	1	5	hook	CUIPanel		0x4D3100	CUIPanel::Render	yes	callback point		5 bytes
+patch	0x4D3D55	1	5	hook	CUIManager		0x4D3B80	CUIManager::fInit	yes	callback point		5 bytes
+patch	0x4D4060	1	7	hook	CUIManager		0x4D4060	CUIManager::ClearTooltip	yes	callback point		7 bytes
+patch	0x4D40A8	1	7	hook	CUIManager		0x4D4060	CUIManager::ClearTooltip	yes	callback point		7 bytes
+patch	0x4E8F04	1	5	table	CItem	bart	0x4E8DF0	CItem::Unequip	yes	table entry (constructor/vtable address)		5 bytes
+patch	0x4FFF1F	1	9	hook	CMessageFadeColor		0x4FFEB0	CMessageFadeColor::Run	yes	callback point		9 bytes
+patch	0x4FFF7D	1	11	hook	CMessageFadeColor		0x4FFEB0	CMessageFadeColor::Run	yes	callback point		11 bytes
+patch	0x51E8B0	1	5	hook	CPersistantEffectListRegenerated	bart	0x51E8B0	CPersistantEffectListRegenerated_AIUpdate	yes	callback point		5 bytes
+patch	0x51E926	1	7	hook	CPersistantEffectListRegenerated	bart	0x51E8B0	CPersistantEffectListRegenerated_AIUpdate	yes	callback point		7 bytes
+patch	0x51EAA5	1	4	table	CProjectile		0x51EA90	CProjectile::AddEffect	yes	table entry (constructor/vtable address)		4 bytes
+patch	0x51EAE1	1	4	table	CProjectile		0x51EAB0	CProjectile_AddEffect2	yes	table entry (constructor/vtable address)		4 bytes
+patch	0x51EAF0	1	7	hook	CProjectile		0x51EAF0	CProjectile::DecodeProjectile	yes	callback point		7 bytes
+patch	0x528E5E	1	7	hook	CProjectile		0x51EAF0	CProjectile::DecodeProjectile	yes	callback point		7 bytes
+patch	0x52D746	1	4	table	CProjectileBAM		0x52D430	FUN_0052d430	yes	table entry (constructor/vtable address)		4 bytes
+patch	0x530087	1	4	table	CProjectile		0x530010	FUN_00530010	yes	table entry (constructor/vtable address)		4 bytes
+patch	0x530EEF	1	4	table	CProjectile84E030		0x530C90	CProjectile84E030::Fire	yes	table entry (constructor/vtable address)		4 bytes
+patch	0x530F99	1	4	table	CProjectile84E030		0x530C90	CProjectile84E030::Fire	yes	table entry (constructor/vtable address)		4 bytes
+patch	0x533F9F	1	4	table					?	table entry (constructor/vtable address)		4 bytes
+patch	0x544DFA	1	5	hook	CRuleTables	bart	0x544DB0	CRuleTables::GetRaceStringMixed	yes	callback point		5 bytes
+patch	0x547A09	1	8	hook	CSearchBitmap		0x547A00	CSearchBitmap::GetLOSCost	yes	callback point		8 bytes
+patch	0x54AA40	1	5	helper	CSpell		0x54AA40	CSpell::UsableBySprite	yes	native binding used by IEexHelper		5 bytes
+patch	0x54C2A5	1	3	patch	CStore	bart	0x54C230	CStore::RemoveItemFromStore	yes	behaviour change in our source		3 bytes
+patch	0x54FD8F	1	6	patch	CVariableHash		0x54FC30	CVariableHash::AddKey	yes	behaviour change in our source		6 bytes
+patch	0x551FF0	1	5	helper	CVisibilityMap		0x551FF0	Blt_TexSurfaces_6_7_FogOfWar_ToSurface	yes	native binding used by IEexHelper		5 bytes
+patch	0x55F787	1	5	hook	CGameEffect	bart	0x55F710	CGameEffect_opcode_411_2	yes	callback point		5 bytes
+patch	0x55FE99	1	5	hook	CGameEffect	bart	0x55FAD0	CGameEffect_SummonCreature	yes	callback point		5 bytes
+patch	0x56ECD3	1	6	table	CGameObject84F14C		0x56EA90	CGameObject84F14C::Render	yes	table entry (constructor/vtable address)		6 bytes
+patch	0x581026	1	4	table					?	table entry (constructor/vtable address)		4 bytes
+patch	0x58398E	1	5	table	CLUAConsole		0x5838A0	CLUAConsole_Input	yes	table entry (constructor/vtable address)		5 bytes
+patch	0x583996	1	5	patch	CLUAConsole		0x5838A0	CLUAConsole_Input	yes	behaviour change in our source		5 bytes
+patch	0x589110	1	5	hook	CInfButtonArray	bart	0x589110	CInfButtonArray::SetState	yes	callback point		5 bytes
+patch	0x5915F4	1	20	hook	CInfButtonArray	bart	0x58FF20	CInfButtonArray::OnLButtonPressed	yes	callback point		20 bytes
+patch	0x5947DA	1	6	hook	CInfButtonArray	bart	0x594720	CInfButtonArray::OnRButtonPressed	yes	callback point		6 bytes
+patch	0x594831	1	5	hook	CInfButtonArray	bart	0x594720	CInfButtonArray::OnRButtonPressed	yes	callback point		5 bytes
+patch	0x597740	1	7	patch	CInfCursor		0x597740	CInfCursor::SetToolTip	yes	behaviour change in our source		7 bytes
+patch	0x59A0F0	1	6	hook	CGameObjectArray		0x59A0F0	CGameObjectArray::Add	yes	callback point		6 bytes
+patch	0x59A4FE	1	10	hook	CGameObjectArray		0x59A0F0	CGameObjectArray::Add	yes	callback point		10 bytes
+patch	0x59A530	1	6	hook	CGameObjectArray		0x59A530	CGameObjectArray::Delete	yes	callback point		6 bytes
+patch	0x59A9D0	1	7	hook	CGameObjectArray		0x59A9D0	CGameObjectArray::Clean	yes	callback point		7 bytes
+patch	0x59CC58	1	5	table	CInfGame	bart	0x59CC30	CInfGame::CInfGame	yes	table entry (constructor/vtable address)		5 bytes
+patch	0x59FA95	1	6	patch	CInfGame	bart	0x59FA00	CInfGame::sub_59FA00	yes	behaviour change in our source		6 bytes
+patch	0x59FB0C	1	6	patch	CInfGame	bart	0x59FA00	CInfGame::sub_59FA00	yes	behaviour change in our source		6 bytes
+patch	0x59FB3C	1	6	patch	CInfGame	bart	0x59FA00	CInfGame::sub_59FA00	yes	behaviour change in our source		6 bytes
+patch	0x5A00A5	1	6	hook	CInfGame	bart	0x59FB50	CInfGame::DestroyGame	yes	callback point		6 bytes
+patch	0x5A25BE	1	16	hook	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	yes	callback point		16 bytes
+patch	0x5A287A	1	12	patch	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	yes	behaviour change in our source		12 bytes
+patch	0x5A288F	1	10	hook	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	yes	callback point		10 bytes
+patch	0x5A30AE	1	6	patch	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	yes	behaviour change in our source		6 bytes
+patch	0x5A30FA	1	10	hook	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	yes	callback point		10 bytes
+patch	0x5A3155	1	10	hook	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	yes	callback point		10 bytes
+patch	0x5A832E	1	16	hook	CInfGame	bart	0x5A7E40	CInfGame::Unmarshal	yes	callback point		16 bytes
+patch	0x5A89BA	1	16	hook	CInfGame	bart	0x5A7E40	CInfGame::Unmarshal	yes	callback point		16 bytes
+patch	0x5A9213	1	16	hook	CInfGame	bart	0x5A7E40	CInfGame::Unmarshal	yes	callback point		16 bytes
+patch	0x5A9741	1	6	hook	CInfGame	bart	0x5A9680	CInfGame::ProgressBarCallback	yes	callback point		6 bytes
+patch	0x5A9761	1	6	patch	CInfGame	bart	0x5A9680	CInfGame::ProgressBarCallback	yes	behaviour change in our source		6 bytes
+patch	0x5A98F0	1	7	patch	CInfGame	bart	0x5A98F0	CInfGame::InitHotkeyMap	yes	behaviour change in our source		7 bytes
+patch	0x5A9B00	1	5	patch	CInfGame	bart	0x5A9B00	CInfGame::UpdateKeybindMapping	yes	behaviour change in our source		5 bytes
+patch	0x5AB2A8	1	16	hook	CInfGame	bart	0x5AB190	CInfGame::LoadGame	yes	callback point		16 bytes
+patch	0x5AB89F	1	6	patch	CInfGame	bart	0x5AB190	CInfGame::LoadGame	yes	behaviour change in our source		6 bytes
+patch	0x5AB955	1	6	hook	CInfGame	bart	0x5AB190	CInfGame::LoadGame	yes	callback point		6 bytes
+patch	0x5AC001	1	6	hook	CInfGame	bart	0x5ABA20	CInfGame::NewGame	yes	callback point		6 bytes
+patch	0x5ACDCC	1	6	hook	CInfGame	bart	0x5AC430	CInfGame::SaveGame	yes	callback point		6 bytes
+patch	0x5ACF7E	1	10	hook	CInfGame	bart	0x5AC430	CInfGame::SaveGame	yes	callback point		10 bytes
+patch	0x5ADBAE	1	2	patch	CInfGame	bart	0x5ADAE0	CInfGame::SelectToolbar	yes	behaviour change in our source		2 bytes
+patch	0x5B8334	1	6	hook	CInfGame	bart	0x5B81C0	CInfGame::SwapItemPersonal	yes	callback point		6 bytes
+patch	0x5B9D20	1	7	hook	CInfGame	bart	0x5B9D20	CInfGame::CheckIfSpriteCanUseItem	yes	callback point		7 bytes
+patch	0x5BEC07	1	8	patch	CInfGame	bart	0x5BE900	CInfGame::SynchronousUpdate	yes	behaviour change in our source		8 bytes
+patch	0x5C3EF6	1	10	hook	CInfGame	bart	0x5C3B20	FUN_005c3b20	yes	callback point		10 bytes
+patch	0x5C3F56	1	6	hook	CInfGame	bart	0x5C3B20	FUN_005c3b20	yes	callback point		6 bytes
+patch	0x5C45ED	1	6	hook	CInfGame	bart	0x5C3B20	FUN_005c3b20	yes	callback point		6 bytes
+patch	0x5C487B	1	10	hook	CInfGame	bart	0x5C3B20	FUN_005c3b20	yes	callback point		10 bytes
+patch	0x5C49B8	1	6	hook	CInfGame	bart	0x5C3B20	FUN_005c3b20	yes	callback point		6 bytes
+patch	0x5C4A14	1	6	hook	CInfGame	bart	0x5C3B20	FUN_005c3b20	yes	callback point		6 bytes
+patch	0x5C4F21	1	10	hook	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	yes	callback point		10 bytes
+patch	0x5C4F8E	1	6	hook	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	yes	callback point		6 bytes
+patch	0x5C5EE7	1	10	hook	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	yes	callback point		10 bytes
+patch	0x5C6839	1	10	hook	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	yes	callback point		10 bytes
+patch	0x5C6AFF	1	10	hook	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	yes	callback point		10 bytes
+patch	0x5C6C81	1	10	hook	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	yes	callback point		10 bytes
+patch	0x5C6CE1	1	10	hook	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	yes	callback point		10 bytes
+patch	0x5CB040	1	9	patch	CInfTileSet		0x5CAF50	CInfTileSet::~CInfTileSet	yes	behaviour change in our source		9 bytes
+patch	0x5CDFCE	1	5	hook	CInfinity		0x5CDFC0	CInfinity::GetWorldCoordinates	yes	callback point		5 bytes
+patch	0x5CF0CD	1	5	hook	CInfinity		0x5CEFD0	CInfinity::Render	yes	callback point		5 bytes
+patch	0x5CF0D7	1	5	hook	CInfinity		0x5CEFD0	CInfinity::Render	yes	callback point		5 bytes
+patch	0x5D129E	1	14	hook	CInfinity		0x5D11F0	CInfinity::SetViewPosition	yes	callback point		14 bytes
+patch	0x5D6650	1	7	hook	CDerivedStats	bart	0x5D6650	CDerivedStats::~CDerivedStats	stub	callback point		7 bytes
+patch	0x5DC792	1	5	hook	CScreenCharacter	bart	0x5DBDE0	CScreenCharacter::UpdateMainPanel	yes	callback point		5 bytes
+patch	0x5E2154	1	1	data-write	CScreenCharacter	bart	0x5E1F50	CScreenCharacter::IsDoneButtonClickable	yes	global binding (exe global -> our global)		1 bytes
+patch	0x5E676C	1	5	table	CScreenCharacter	bart	0x5E56F0	CScreenCharacter::LevelUp	yes	table entry (constructor/vtable address)		5 bytes
+patch	0x5E8CE1	1	6	patch	CScreenCharacter	bart	0x5E8B70	CScreenCharacter::UpdateClassSelectionPanel	yes	behaviour change in our source		6 bytes
+patch	0x5FB533	1	15	hook	CScreenConnection	bart	0x5FB3E0	CScreenConnection::TimerAsynchronousUpdate	yes	callback point		15 bytes
+patch	0x5FE3E1	1	10	hook	CScreenConnection	bart	0x5FDB20	CScreenConnection::OnDoneButtonClick	yes	callback point		10 bytes
+patch	0x5FE551	1	10	hook	CScreenConnection	bart	0x5FDB20	CScreenConnection::OnDoneButtonClick	yes	callback point		10 bytes
+patch	0x5FE5C1	1	10	hook	CScreenConnection	bart	0x5FDB20	CScreenConnection::OnDoneButtonClick	yes	callback point		10 bytes
+patch	0x60199C	1	10	hook	CScreenConnection	bart	0x6018E0	CScreenConnection::AutoStartConnect	yes	callback point		10 bytes
+patch	0x601BC1	1	6	hook	CScreenConnection	bart	0x601AE0	CScreenConnection::AutoStartDirectPlayLobby	yes	callback point		6 bytes
+patch	0x6029F7	1	7	patch	CUIControlButtonConnectionQuitGame	bart	0x602960	CUIControlButtonConnectionQuitGame::OnLButtonClick	yes	behaviour change in our source		7 bytes
+patch	0x61DE34	1	1	patch	CUIControlButtonCharGenHairSkinAppearance	bart	0x61DAC0	CUIControlButtonCharGenHairSkinAppearance::Render	yes	behaviour change in our source		1 bytes
+patch	0x61DF8F	1	6	table	CUIControlButtonCharGenHairSkinAppearance	bart	0x61DAC0	CUIControlButtonCharGenHairSkinAppearance::Render	yes	table entry (constructor/vtable address)		6 bytes
+patch	0x62E560	1	6	hook	CUIControlButtonInventorySlot	bart	0x62DDE0	CUIControlButtonInventorySlot::Render	yes	callback point		6 bytes
+patch	0x62ED48	1	6	table	CUIControlButtonInventoryAppearance	bart	0x62E7D0	CUIControlButtonInventoryAppearance::Render	yes	table entry (constructor/vtable address)		6 bytes
+patch	0x62EFA1	1	6	hook	CScreenInventory	bart	0x62EEA0	CScreenInventory::UpdateAppearance	yes	callback point		6 bytes
+patch	0x639160	1	7	patch	CScreenKeymaps	bart	0x639160	CScreenKeys::OnKeyDownProcess	yes	behaviour change in our source		7 bytes
+patch	0x639790	1	5	patch	CScreenKeymaps	bart	0x639790	CScreenKeymaps::OnLButtonDown	yes	behaviour change in our source		5 bytes
+patch	0x639A50	1	7	patch	CScreenKeymaps	bart	0x639A50	CScreenKeys::UpdateMainPanel	yes	behaviour change in our source		7 bytes
+patch	0x639DC0	1	5	patch	CScreenKeymaps	bart	0x639DC0	CScreenKeymaps::StartKeymaps	yes	behaviour change in our source		5 bytes
+patch	0x63A480	1	7	patch	CScreenKeymaps	bart	0x63A480	CScreenKeys::OnPanel1ButtonClick	yes	behaviour change in our source		7 bytes
+patch	0x63A660	1	10	patch	CScreenKeymaps	bart	0x63A660	CScreenKeys::UpdateLabelPalettes	yes	behaviour change in our source		10 bytes
+patch	0x63A7A0	1	5	patch	CScreenKeymaps	bart	0x63A7A0	CScreenKeys::UpdateHoverPalettes	yes	behaviour change in our source		5 bytes
+patch	0x63A910	1	7	patch	CScreenKeymaps	bart	0x63A910	CScreenKeys::SetStagedKeybind	yes	behaviour change in our source		7 bytes
+patch	0x63AA60	1	6	patch	CScreenKeymaps	bart	0x63AA60	CScreenKeys::SetSelectedDisplayIndex	yes	behaviour change in our source		6 bytes
+patch	0x63ACA0	1	6	patch	CUIControlButtonKeymap	bart	0x63ACA0	CUIControlButtonKeymap::OnLButtonClick	yes	behaviour change in our source		6 bytes
+patch	0x649BAF	1	6	hook	CScreenMultiPlayer	bart	0x649990	CScreenMultiPlayer_00649990	no	callback point		6 bytes
+patch	0x649CAF	1	10	hook	CScreenMultiPlayer	bart	0x649990	CScreenMultiPlayer_00649990	no	callback point		10 bytes
+patch	0x64C96C	1	10	hook	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	no	callback point		10 bytes
+patch	0x64C9D6	1	6	hook	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	no	callback point		6 bytes
+patch	0x64CA30	1	10	hook	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	no	callback point		10 bytes
+patch	0x64CC62	1	10	hook	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	no	callback point		10 bytes
+patch	0x64D116	1	10	hook	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	no	callback point		10 bytes
+patch	0x64D255	1	6	hook	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	no	callback point		6 bytes
+patch	0x64D431	1	10	hook	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	no	callback point		10 bytes
+patch	0x651BF3	1	10	hook	CScreenMultiPlayer	bart	0x651950	FUN_00651950	no	callback point		10 bytes
+patch	0x6520C6	1	10	hook	CScreenMultiPlayer	bart	0x651E30	FUN_00651e30	no	callback point		10 bytes
+patch	0x654446	1	5	hook	CScreenOptions	bart	0x6543A0	CScreenOptions::OnKeyDown	yes	callback point		5 bytes
+patch	0x6554FB	1	5	patch	CScreenOptions	bart	0x655440	CScreenOptions::UpdatePopupPanel	yes	behaviour change in our source		5 bytes
+patch	0x6558E2	1	8	hook	CScreenOptions	bart	0x6556C0	CScreenOptions::CheckGraphicModeOptions	yes	callback point		8 bytes
+patch	0x6558FD	1	6	hook	CScreenOptions	bart	0x6556C0	CScreenOptions::CheckGraphicModeOptions	yes	callback point		6 bytes
+patch	0x655E95	1	5	hook	CScreenOptions	bart	0x655B80	CScreenOptions::UpdateGraphicsPanel	yes	callback point		5 bytes
+patch	0x660E93	1	6	hook	CScreenSinglePlayer	bart	0x660D00	CScreenSinglePlayer::TimerAsynchronousUpdate	yes	callback point		6 bytes
+patch	0x660F94	1	6	hook	CScreenSinglePlayer	bart	0x660D00	CScreenSinglePlayer::TimerAsynchronousUpdate	yes	callback point		6 bytes
+patch	0x662D3F	1	10	hook	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	yes	callback point		10 bytes
+patch	0x662DA9	1	6	hook	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	yes	callback point		6 bytes
+patch	0x662E03	1	10	hook	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	yes	callback point		10 bytes
+patch	0x66303B	1	10	hook	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	yes	callback point		10 bytes
+patch	0x66325B	1	10	hook	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	yes	callback point		10 bytes
+patch	0x663399	1	6	hook	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	yes	callback point		6 bytes
+patch	0x6634EB	1	10	hook	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	yes	callback point		10 bytes
+patch	0x666793	1	10	hook	CUIControlButtonSinglePlayerModifyCharacterCreate	bart	0x6664F0	CUIControlButtonSinglePlayerModifyCharacterCreate::OnLButtonClick	yes	callback point		10 bytes
+patch	0x666C76	1	10	hook	CUIControlButtonSinglePlayerModifyCharacterDelete	bart	0x6669E0	CUIControlButtonSinglePlayerModifyCharacterDelete::OnLButtonClick	yes	callback point		10 bytes
+patch	0x66A59C	1	6	hook	CScreenSpellbook	bart	0x66A580	CScreenSpellbook::TimerSynchronousUpdate	yes	callback point		6 bytes
+patch	0x66A6F5	1	5	hook	CScreenSpellbook	bart	0x66A580	CScreenSpellbook::TimerSynchronousUpdate	yes	callback point		5 bytes
+patch	0x66B480	1	5	table	CScreenSpellbook	bart	0x66B3C0	CScreenSpellbook::SummonPopup	yes	table entry (constructor/vtable address)		5 bytes
+patch	0x66B71E	1	5	table	CScreenSpellbook	bart	0x66B6F0	CScreenSpellbook::DismissPopup	yes	table entry (constructor/vtable address)		5 bytes
+patch	0x67E7E2	1	1	patch	CScreenStore	bart	0x67E560	CScreenStore::CheckSpellUsable	yes	behaviour change in our source		1 bytes
+patch	0x681C3B	1	5	hook	CUIControlButtonStoreStoreItem	bart	0x6817A0	CUIControlButtonStoreStoreItem::Render	yes	callback point		5 bytes
+patch	0x68278B	1	5	hook	CUIControlButtonStoreGroupItem	bart	0x6822F0	CUIControlButtonStoreGroupItem::Render	yes	callback point		5 bytes
+patch	0x686EAC	1	6	hook	CScreenWorld	bart	0x686DE0	CScreenWorld::EngineGameInit	yes	callback point		6 bytes
+patch	0x6873D5	1	1	patch	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	yes	behaviour change in our source		1 bytes
+patch	0x687434	1	5	hook	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	yes	callback point		5 bytes
+patch	0x68746A	1	6	patch	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	yes	behaviour change in our source		6 bytes
+patch	0x687606	1	2	patch	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	yes	behaviour change in our source		2 bytes
+patch	0x687829	1	7	hook	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	yes	callback point		7 bytes
+patch	0x68785E	1	6	hook	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	yes	callback point		6 bytes
+patch	0x687AFB	1	1	patch	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	yes	behaviour change in our source		1 bytes
+patch	0x68BC16	1	1	patch	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	yes	behaviour change in our source		1 bytes
+patch	0x68C389	1	6	hook	CScreenWorld	bart	0x68C340	CScreenWorld::StartScroll	yes	callback point		6 bytes
+patch	0x68C3D0	1	7	hook	CScreenWorld	bart	0x68C3D0	CScreenWorld::AsynchronousUpdate	yes	callback point		7 bytes
+patch	0x68D328	1	6	hook	CScreenWorld	bart	0x68C3D0	CScreenWorld::AsynchronousUpdate	yes	callback point		6 bytes
+patch	0x68DE21	1	6	hook	CScreenWorld	bart	0x68C3D0	CScreenWorld::AsynchronousUpdate	yes	callback point		6 bytes
+patch	0x68DECB	1	5	hook	CScreenWorld	bart	0x68DEC0	CScreenWorld::TimerSynchronousUpdate	yes	callback point		5 bytes
+patch	0x68DF87	1	5	patch	CScreenWorld	bart	0x68DEC0	CScreenWorld::TimerSynchronousUpdate	yes	behaviour change in our source		5 bytes
+patch	0x68DF9F	1	5	hook	CScreenWorld	bart	0x68DEC0	CScreenWorld::TimerSynchronousUpdate	yes	callback point		5 bytes
+patch	0x68DFB6	1	5	hook	CScreenWorld	bart	0x68DEC0	CScreenWorld::TimerSynchronousUpdate	yes	callback point		5 bytes
+patch	0x69126A	1	5	hook	CScreenWorld	bart	0x691140	CScreenWorld::StartCommand	yes	callback point		5 bytes
+patch	0x6913AF	1	10	hook	CScreenWorld	bart	0x6912A0	CScreenWorld::StopCommand	yes	callback point		10 bytes
+patch	0x69589C	1	6	hook	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	yes	callback point		6 bytes
+patch	0x6958C7	1	6	hook	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	yes	callback point		6 bytes
+patch	0x6959A3	1	8	hook	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	yes	callback point		8 bytes
+patch	0x695C8E	1	5	hook	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	yes	callback point		5 bytes
+patch	0x696080	1	5	hook	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	yes	callback point		5 bytes
+patch	0x69608D	1	5	hook	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	yes	callback point		5 bytes
+patch	0x6960EE	1	5	hook	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	yes	callback point		5 bytes
+patch	0x696107	1	7	hook	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	yes	callback point		7 bytes
+patch	0x696208	1	6	hook	CUIControlButtonWorldContainerSlot	bart	0x696140	CUIControlButtonWorldContainerSlot::Render	yes	callback point		6 bytes
+patch	0x69623F	1	6	hook	CUIControlButtonWorldContainerSlot	bart	0x696140	CUIControlButtonWorldContainerSlot::Render	yes	callback point		6 bytes
+patch	0x69627D	1	8	hook	CUIControlButtonWorldContainerSlot	bart	0x696140	CUIControlButtonWorldContainerSlot::Render	yes	callback point		8 bytes
+patch	0x696623	1	5	hook	CUIControlButtonWorldContainerSlot	bart	0x696140	CUIControlButtonWorldContainerSlot::Render	yes	callback point		5 bytes
+patch	0x6968E0	1	2	patch	CUIControlButtonDialog	bart	0x696890	CUIControlButtonDialog::OnLButtonClick	yes	behaviour change in our source		2 bytes
+patch	0x69D38F	1	10	hook	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	yes	callback point		10 bytes
+patch	0x69D3ED	1	6	hook	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	yes	callback point		6 bytes
+patch	0x69EA1F	1	10	hook	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	yes	callback point		10 bytes
+patch	0x69F3B0	1	10	hook	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	yes	callback point		10 bytes
+patch	0x69F675	1	10	hook	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	yes	callback point		10 bytes
+patch	0x69F80C	1	6	hook	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	yes	callback point		6 bytes
+patch	0x69F863	1	10	hook	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	yes	callback point		10 bytes
+patch	0x6F242F	1	9	hook	CGameSprite	bart	0x6EF990	CGameSprite::CGameSprite	yes	callback point		9 bytes
+patch	0x6F2458	1	5	patch	CGameSprite	bart	0x6EF990	CGameSprite::CGameSprite	yes	behaviour change in our source		5 bytes
+patch	0x6F2464	1	5	patch	CGameSprite	bart	0x6EF990	CGameSprite::CGameSprite	yes	behaviour change in our source		5 bytes
+patch	0x6F2967	1	13	hook	CGameSprite	bart	0x6EF990	CGameSprite::CGameSprite	yes	callback point		13 bytes
+patch	0x7040AA	1	6	table	CGameSprite	bart	0x703700	CGameSprite::Render	yes	table entry (constructor/vtable address)		6 bytes
+patch	0x704235	1	6	table	CGameSprite	bart	0x703700	CGameSprite::Render	yes	table entry (constructor/vtable address)		6 bytes
+patch	0x709AA7	1	3	patch	CGameSprite	bart	0x7093E0	CGameSprite::RenderSpriteEffect	yes	behaviour change in our source		3 bytes
+patch	0x70C8E6	1	5	hook	CGameSprite	bart	0x70C600	CGameSprite::Unmarshal	yes	callback point		5 bytes
+patch	0x70F4D9	1	6	table	CGameSprite	bart	0x70F2A0	CGameSprite::RenderMirrorImage	yes	table entry (constructor/vtable address)		6 bytes
+patch	0x70FCDB	1	6	table	CGameChunk		0x70FA90	CGameChunk::Render	yes	table entry (constructor/vtable address)		6 bytes
+patch	0x710539	1	6	table	CGameObject85BF7C		0x710330	CGameObject85BF7C::Render	yes	table entry (constructor/vtable address)		6 bytes
+patch	0x7167BB	1	1	patch	CGameSprite	bart	0x716770	CGameSprite::sub_716770	yes	behaviour change in our source		1 bytes
+patch	0x7167D9	1	1	patch	CGameSprite	bart	0x716770	CGameSprite::sub_716770	yes	behaviour change in our source		1 bytes
+patch	0x716841	1	29	hook	CGameSprite	bart	0x716770	CGameSprite::sub_716770	yes	callback point		29 bytes
+patch	0x71DB62	1	5	hook	CGameSprite	bart	0x71DAB0	CGameSprite::SetScript	yes	callback point		5 bytes
+patch	0x71DBB3	1	5	hook	CGameSprite	bart	0x71DAB0	CGameSprite::SetScript	yes	callback point		5 bytes
+patch	0x71E4D2	1	5	table	CGameSprite	bart	0x71E240	CGameSprite::sub_71E240	yes	table entry (constructor/vtable address)		5 bytes
+patch	0x724610	1	5	hook	CGameSprite	bart	0x724610	CGameSprite::ResetQuickSlots	yes	callback point		5 bytes
+patch	0x724637	1	5	hook	CGameSprite	bart	0x724610	CGameSprite::ResetQuickSlots	yes	callback point		5 bytes
+patch	0x724686	1	5	hook	CGameSprite	bart	0x724610	CGameSprite::ResetQuickSlots	yes	callback point		5 bytes
+patch	0x72958F	1	5	hook	CGameSprite	bart	0x728F80	CGameSprite::ExecuteAction	yes	callback point		5 bytes
+patch	0x7295F7	1	5	hook	CGameSprite	bart	0x728F80	CGameSprite::ExecuteAction	yes	callback point		5 bytes
+patch	0x72DAC7	1	5	hook	CGameSprite	bart	0x72B9A0	CGameSprite::ProcessAI	yes	callback point		5 bytes
+patch	0x72DF5A	1	5	hook	CGameSprite	bart	0x72DE60	CGameSprite::ProcessEffectList	yes	callback point		5 bytes
+patch	0x72E1F9	1	5	hook	CGameSprite	bart	0x72DE60	CGameSprite::ProcessEffectList	yes	callback point		5 bytes
+patch	0x72E754	1	5	hook	CGameSprite	bart	0x72DE60	CGameSprite::ProcessEffectList	yes	callback point		5 bytes
+patch	0x733137	1	5	hook	CGameSprite	bart	0x733050	CGameSprite::AddEffect	yes	callback point		5 bytes
+patch	0x733179	1	5	hook	CGameSprite	bart	0x733050	CGameSprite::AddEffect	yes	callback point		5 bytes
+patch	0x733FE0	1	5	hook	CGameSprite	bart	0x7338E0	CGameSprite::SetCurrAction	yes	callback point		5 bytes
+patch	0x734704	1	5	hook	CGameSprite	bart	0x734550	CGameSprite::HandleEffects	yes	callback point		5 bytes
+patch	0x73EA38	1	7	hook	CGameSprite	bart	0x73D560	CGameSprite::Damage	yes	callback point		7 bytes
+patch	0x74BF61	1	10	hook	CGameSprite	bart	0x74B340	CGameSprite_LeaveAreaLUA	yes	callback point		10 bytes
+patch	0x74F4AF	1	10	hook	CGameSprite	bart	0x74CDB0	CGameSprite::LeaveAreaName	yes	callback point		10 bytes
+patch	0x757E5F	1	1	patch	CGameSprite	bart	0x757B40	CGameSprite_Hide	yes	behaviour change in our source		1 bytes
+patch	0x7645A9	1	5	hook	CGameSprite	bart	0x764590	CGameSprite::GetRacialFavoredClass	yes	callback point		5 bytes
+patch	0x76D41B	1	5	hook	CUIControlBase	bart	0x76D370	CUIControlBase::CreateControl	yes	callback point		5 bytes
+patch	0x77BCC8	1	2	patch	CUIControlTextDisplayDialog	bart	0x77BC80	CUIControlTextDisplayDialog::OnItemSelected	yes	behaviour change in our source		2 bytes
+patch	0x780C4E	1	6	hook	CUtil		0x780C00	CUtil::UtilAssert	yes	callback point		6 bytes
+patch	0x7830E8	1	10	hook	CDimm		0x7828D0	CDimm::CDSwitch	yes	callback point		10 bytes
+patch	0x78C95B	1	10	hook			0x78C90B	FUN_0078c90b	no	callback point		10 bytes
+patch	0x78D960	1	6	hook	CChitin		0x78D960	WndProc	yes	callback point		6 bytes
+patch	0x78F112	1	5	hook	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	yes	callback point		5 bytes
+patch	0x78F2B3	1	6	patch	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	yes	behaviour change in our source		6 bytes
+patch	0x78F43F	1	1	patch	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	yes	behaviour change in our source		1 bytes
+patch	0x78F538	1	8	hook	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	yes	callback point		8 bytes
+patch	0x78F55F	1	8	hook	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	yes	callback point		8 bytes
+patch	0x78F587	1	8	hook	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	yes	callback point		8 bytes
+patch	0x78F620	1	5	hook	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	yes	callback point		5 bytes
+patch	0x78F7E5	1	5	hook	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	yes	callback point		5 bytes
+patch	0x78F9B7	1	5	hook	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	yes	callback point		5 bytes
+patch	0x78FBC3	1	6	hook	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	yes	callback point		6 bytes
+patch	0x78FC63	1	6	hook	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	yes	callback point		6 bytes
+patch	0x7901FE	1	5	hook	CChitin		0x790080	CChitin::InitInstance	yes	callback point		5 bytes
+patch	0x790585	1	5	hook	CChitin		0x790570	CChitin::Resume	yes	callback point		5 bytes
+patch	0x790591	1	5	hook	CChitin		0x790570	CChitin::Resume	yes	callback point		5 bytes
+patch	0x79059B	1	8	hook	CChitin		0x790570	CChitin::Resume	yes	callback point		8 bytes
+patch	0x7905D5	1	5	hook	CChitin		0x790570	CChitin::Resume	yes	callback point		5 bytes
+patch	0x7908EF	1	5	hook	CChitin		0x790860	CChitin::SelectEngine	yes	callback point		5 bytes
+patch	0x7908FB	1	5	hook	CChitin		0x790860	CChitin::SelectEngine	yes	callback point		5 bytes
+patch	0x790905	1	6	hook	CChitin		0x790860	CChitin::SelectEngine	yes	callback point		6 bytes
+patch	0x79093C	1	5	hook	CChitin		0x790860	CChitin::SelectEngine	yes	callback point		5 bytes
+patch	0x790A9A	1	4	data-write	CChitin		0x7909C0	CChitin::ShutDown	yes	global binding (exe global -> our global)		4 bytes
+patch	0x790AB1	1	4	data-write	CChitin		0x7909C0	CChitin::ShutDown	yes	global binding (exe global -> our global)		4 bytes
+patch	0x790AF4	1	6	patch	CChitin		0x7909C0	CChitin::ShutDown	yes	behaviour change in our source		6 bytes
+patch	0x790DC4	1	8	hook	CChitin		0x790B70	CChitin::SynchronousUpdate	yes	callback point		8 bytes
+patch	0x791291	1	6	hook	CChitin		0x791150	CChitin::InitGraphics	yes	callback point		6 bytes
+patch	0x7912F0	1	6	hook	CChitin		0x7912F0	CChitin::OnAltEnter	yes	callback point		6 bytes
+patch	0x7926B0	1	5	patch	CChitin		0x7926B0	CChitin::WinMain	yes	behaviour change in our source		5 bytes
+patch	0x7927F2	1	7	hook	CChitin		0x7926B0	CChitin::WinMain	yes	callback point		7 bytes
+patch	0x7928E0	1	6	hook	CChitin		0x7928E0	StartThread6	yes	callback point		6 bytes
+patch	0x7952FB	1	5	hook	CVideo		0x7952C0	CVideo::Initialize	yes	callback point		5 bytes
+patch	0x79B3DF	1	5	hook	CVidInf		0x79B100	CVidInf::ActivateVideoMode	yes	callback point		5 bytes
+patch	0x79F6A0	1	7	patch	CVidInf		0x79F6A0	CVidInf::RenderPointer	yes	behaviour change in our source		7 bytes
+patch	0x79F80F	1	6	hook	CVidInf		0x79F6A0	CVidInf::RenderPointer	yes	callback point		6 bytes
+patch	0x79F819	1	6	patch	CVidInf		0x79F6A0	CVidInf::RenderPointer	yes	behaviour change in our source		6 bytes
+patch	0x79FA44	1	12	hook	CVidInf		0x79F950	CVidInf::RenderPointer	yes	callback point		12 bytes
+patch	0x7A8E20	1	7	helper	CSound		0x7A8E20	CSoundImp::Destruct	yes	native binding used by IEexHelper		7 bytes
+patch	0x7AAD80	1	6	hook	CSoundMixer		0x7AAD80	CSoundMixer::CSoundMixer	yes	callback point		6 bytes
+patch	0x7AAE62	1	6	hook	CSoundMixer		0x7AAD80	CSoundMixer::CSoundMixer	yes	callback point		6 bytes
+patch	0x7AEAD0	1	5	hook	CVidCell		0x7AEAD0	CVidCell::RenderIcon	yes	callback point		5 bytes
+patch	0x7E7B99	1	5	patch			0x7E7B99	_sscanf	library	behaviour change in our source		5 bytes
+patch	0x7F0C76	1	5	hook			0x7F0C70	FUN_007f0c70	library	callback point		5 bytes
+patch	0x84C50F	1	1	data-write	CGameObject				global	global binding (exe global -> our global)		1 bytes
+patch	0x855AC8	1	4	data-write					global	global binding (exe global -> our global)		4 bytes
+patch	0x85A3E4	1	4	data-write					global	global binding (exe global -> our global)		4 bytes
+patch	0x85A45C	1	4	data-write					global	global binding (exe global -> our global)		4 bytes
+patch	0x85C518	1	4	data-write					global	global binding (exe global -> our global)		4 bytes
+patch	0x85C770	1	4	data-write					global	global binding (exe global -> our global)		4 bytes
+patch	0x85CDF0	1	4	data-write					global	global binding (exe global -> our global)		4 bytes
+patch	0x85D798	1	4	data-write					global	global binding (exe global -> our global)		4 bytes
