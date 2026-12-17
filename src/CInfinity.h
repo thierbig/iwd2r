@@ -36,6 +36,9 @@ typedef struct {
     TILE_CODE tileCode;
 } TEXTURE;
 
+// pack(2) in the exe: the tile ends with the byte m_nVRamFlags at +0x70
+// and is allocated at 0x72 bytes (0x5CBA90).
+#pragma pack(push, 2)
 class CResInfTile : public CResTile {
 public:
     CResInfTile(BOOLEAN a1, BOOLEAN a2);
@@ -46,6 +49,17 @@ public:
     /* 006C */ CResTile* m_pDualTileRes;
     /* 0070 */ unsigned char m_nVRamFlags;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CResInfTile, m_nVRamTile) == 0x64,
+    "the ctor stores -1 in m_nVRamTile at +0x64 (0x5CBCC4)");
+static_assert(sizeof(void*) != 4 || offsetof(CResInfTile, m_renderCode) == 0x68,
+    "the ctor stores m_renderCode at +0x68 (0x5CBCDC)");
+static_assert(sizeof(void*) != 4 || offsetof(CResInfTile, m_nVRamFlags) == 0x70,
+    "the ctor sets the flag bits at +0x70 (0x5CBCCB)");
+static_assert(sizeof(void*) != 4 || sizeof(CResInfTile) == 0x72,
+    "CInfTileSet allocates each tile at 0x72 bytes (0x5CBA90, 0x5CBBE7)");
+#pragma pack(pop)
 
 class CInfTileSet {
 public:
