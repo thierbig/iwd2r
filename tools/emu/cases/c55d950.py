@@ -174,7 +174,7 @@ def _s(**kw):
 SETS = {
     'A-no-render': _s(render=0),
     'B-clearfill': _s(),
-    'C-copyfromback-shadow': _s(shadow=1, f0=1, tint=0xAABBCC),
+    'C-copyfromback-shadow': _s(shadow=1, f0=1, tint=0x10203),
     'D-mirror-flags': _s(f1=1),
     'E-translucent': _s(f3=1, transval=77, tint=0x010203),
     'F-fxlock-fail': _s(fxlock=0),
