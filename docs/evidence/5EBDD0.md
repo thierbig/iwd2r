@@ -2,7 +2,7 @@
 address: 0x5EBDD0
 name: FUN_005ebdd0
 kind: trace
-trace_source: emu c5ebdd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:532530c19210e0c10ce3ee8a11815e10dba1984fc195583b9c87f5cac26f498d at:b76a5a81e748 sets=4 equal=4
+trace_source: emu c5ebdd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:99984526bc6ac97884fecb3eea80eb10096e1dfc1ab0b1ca3b0a49b071d8145b at:f705774251a3 sets=4 equal=4
 ghidra_version: 12.1.4
 ---
 
@@ -125,3 +125,4 @@ disagreed with WSO at ee42010d790692f2aec12de8154f9d88b56efc8b: rename-only; cas
 - `spell-to-other-missing`: EQUAL(state)
 
 Case module: tools/emu/cases/c5ebdd0.py
+
