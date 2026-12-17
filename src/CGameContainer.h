@@ -10,6 +10,9 @@
 
 class CItem;
 
+// pack(2): the exe keeps odd offsets exact (m_nPileVidCell at +0x862, the
+// container's own SCRIPTNAME at +0x86C) and sizeof == 0x8EE with no tail pad.
+#pragma pack(push, 2)
 class CGameContainer : public CGameAIBase {
 public:
     static const CResRef RESREF_AR6051;
@@ -63,8 +66,10 @@ public:
     /* 05CA */ WORD m_containerType;
     /* 05CC */ CPoint m_ptWalkToUse;
     /* 05D4 */ CVidCell m_pileVidCell[3];
+    /* 0862 */ BYTE m_nPileVidCell;
     /* 0863 */ BOOLEAN m_bDeleteMe;
     /* 0864 */ RESREF m_scriptRes;
+    /* 086C */ SCRIPTNAME m_scriptName;
     /* 088C */ WORD m_lockDifficulty;
     /* 088E */ DWORD m_dwFlags;
     /* 0892 */ WORD m_trapDetectionDifficulty;
@@ -72,15 +77,37 @@ public:
     /* 0896 */ WORD m_trapActivated;
     /* 0898 */ WORD m_trapDetected;
     /* 089A */ CPoint m_posTrapOrigin;
-    /* 0862 */ BYTE m_nPileVidCell;
     /* 08A2 */ WORD m_triggerRange;
     /* 08A4 */ SCRIPTNAME m_ownedBy;
     /* 08C4 */ CResRef m_keyType;
     /* 08CC */ DWORD m_breakDifficulty;
-    /* 08EA */ CAreaPoint* field_8EA;
     /* 08D0 */ SHORT m_drawPoly;
     /* 08D2 */ int field_8D2;
     /* 08D6 */ CArray<CRect*> field_8D6;
+    /* 08EA */ CAreaPoint* field_8EA;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+// The exe stores the container's own script name at +0x86C, not CGameAIBase's
+// +0x554 copy: the ARE-file ctor strncpy's into [esi+0x86C] at 0x47C21C and the
+// rect ctor rep-stosd zeroes it at 0x47CA0B; both Marshal paths read it back
+// ([ebx+0x86C] at 0x480B3D, [ebp+0x86C] at 0x480EAC). sizeof is 0x8EE
+// (`push 0x8ee` at the 0x43017C operator-new site); m_nPileVidCell byte at
+// +0x862 sits against m_lockDifficulty's +0x88C (paired store at 0x47C9B0).
+static_assert(sizeof(void*) != 4 || sizeof(CGameContainer) == 0x8EE,
+    "CGameContainer must span 0x8EE on 32-bit builds (exe `push 0x8ee` at 0x43017C)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, m_lstItems) == 0x5AE,
+    "m_lstItems sits at CGameContainer+0x5AE in the exe (lea at 0x47BFCA)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, m_ptWalkToUse) == 0x5CC,
+    "m_ptWalkToUse sits at CGameContainer+0x5CC in the exe (lea at 0x47C5B0)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, m_nPileVidCell) == 0x862,
+    "m_nPileVidCell sits at CGameContainer+0x862 in the exe (byte store at 0x47C9B0)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, m_scriptName) == 0x86C,
+    "m_scriptName sits at CGameContainer+0x86C in the exe (strncpy at 0x47C21C)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, m_lockDifficulty) == 0x88C,
+    "m_lockDifficulty sits at CGameContainer+0x88C in the exe (word store at 0x47C9B0)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, field_8EA) == 0x8EA,
+    "field_8EA sits at CGameContainer+0x8EA in the exe (store at 0x47C7A7)");
+#pragma pack(pop)
 
 #endif /* CGAMECONTAINER_H_ */
