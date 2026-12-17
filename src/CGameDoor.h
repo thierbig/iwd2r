@@ -7,6 +7,9 @@
 #include "CTiledObject.h"
 #include "FileFormat.h"
 
+// The exe packs CGameDoor: 0x4860BF stores m_pClosedPolygon at [esi+0x5CE] —
+// odd, immediately after m_nOpenPolygon at 0x5CC.
+#pragma pack(push, 2)
 class CGameDoor : public CGameAIBase {
 public:
     static const LONG RANGE_DOOR;
@@ -79,5 +82,11 @@ public:
     /* 0706 */ CAreaPoint* field_706;
     /* 070A */ int m_nAICounter;
 };
+
+static_assert(sizeof(void*) != 4 || offsetof(CGameDoor, m_pClosedPolygon) == 0x5CE,
+              "CGameDoor must match the packed exe layout (0x4860BF stores m_pClosedPolygon at +0x5CE) on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CGameDoor, m_nAICounter) == 0x70A,
+              "CGameDoor must match the packed exe layout on 32-bit builds");
+#pragma pack(pop)
 
 #endif /* CGAMEDOOR_H_ */
