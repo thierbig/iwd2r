@@ -308,6 +308,12 @@ typedef struct {
 class CInfinity;
 class CVidMode;
 
+// The exe packs CGameAnimationType: its sizeof is the odd value 0x3FE
+// (CGameAnimationTypeCharacter's ctor chain places m_resRefPaperDoll, the
+// first derived member, at 0x3FE — see the 0x6C57E0 store of
+// m_currentVidCell at [esi+0x414] with 5 CVidBitmap m_combatRounds at 0x42),
+// so the class must be 2-aligned at its own definition.
+#pragma pack(push, 2)
 class CGameAnimationType {
 public:
     static const CString ROUND_BASE;
@@ -394,5 +400,15 @@ public:
     /* 03FB */ unsigned char field_3FB;
     /* 03FC */ unsigned char field_3FC;
 };
+
+static_assert(sizeof(void*) != 4 || offsetof(CGameAnimationType, m_pSndDeath) == 0x1E,
+              "CGameAnimationType must match the packed exe layout (m_pSndDeath at odd +0x1E) on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CGameAnimationType, m_combatRounds) == 0x42,
+              "CGameAnimationType must match the packed exe layout (m_combatRounds at +0x42) on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CGameAnimationType, field_3FC) == 0x3FC,
+              "CGameAnimationType must match the packed exe layout on 32-bit builds");
+static_assert(sizeof(void*) != 4 || sizeof(CGameAnimationType) == 0x3FE,
+              "sizeof(CGameAnimationType) must be 0x3FE so the first CGameAnimationTypeCharacter member lands at 0x3FE on 32-bit builds");
+#pragma pack(pop)
 
 #endif /* CGAMEANIMATIONTYPE_H_ */
