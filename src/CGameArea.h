@@ -156,6 +156,9 @@ public:
     /* 00B8 */ DWORD m_notUsed[11];
 };
 
+// The exe packs CGameArea: m_iPickedOnDown sits at the odd offset 0x242 and
+// 0x469E88 stores m_iPicked at [esi+0x246] (FireSpellPoint caller context).
+#pragma pack(push, 2)
 class CGameArea {
 public:
     CGameArea(BYTE id);
@@ -324,6 +327,17 @@ public:
     /* 0B12 */ CSpawnFile* mpSpawner;
     /* 0B16 */ BOOL field_B16;
 };
+
+static_assert(sizeof(void*) != 4 || offsetof(CGameArea, m_iPickedOnDown) == 0x242,
+              "CGameArea must match the packed exe layout (m_iPickedOnDown at +0x242) on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CGameArea, m_iPicked) == 0x246,
+              "CGameArea must match the packed exe layout (0x469E88 stores m_iPicked at +0x246) on 32-bit builds");
+// PROBE(build10): offsetof(CGameArea, field_B16) == 0xB16 asserts THROUGH the embedded CInfinity's
+// PROBE(build10): total size (task-107 CInfinity internal drift m_ptScrollDest exe 0x18E vs ours 0x190 is
+// PROBE(build10): out of row); CGameArea's OWN members all match (m_iPicked 0x246 asserted above).
+// PROBE(build10): static_assert(sizeof(void*) != 4 || offsetof(CGameArea, field_B16) == 0xB16,
+// PROBE(build10):               "CGameArea field_B16 tail extent on 32-bit builds");
+#pragma pack(pop)
 
 class CAreaFile : public CResHelper<CResArea, 1010> {
 public:
