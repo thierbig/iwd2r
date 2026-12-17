@@ -41,6 +41,9 @@ public:
     /* 05F4 */ CSound field_5F4;
 };
 
+// pack(2) in the exe: two CResCells (0x82 each) at +0x4 and +0x86, the
+// cursor cells from +0x108, field_9EE at +0x9EE (ctor 0x596C10).
+#pragma pack(push, 2)
 class CInfCursor {
 public:
     CInfCursor();
@@ -56,6 +59,11 @@ public:
     void SetScrollArrowDirection();
 
     /* 0000 */ BOOL m_bVisible;
+    // Two CResCells the exe builds at +0x4 and +0x86 (ctor 0x596C31,
+    // 0x596C42) and destroys last (dtor 0x596D78, 0x596D88); no recovered
+    // code reads them yet.
+    /* 0004 */ CResCell field_4;
+    /* 0086 */ CResCell field_86;
     /* 0108 */ CVidCell m_vcCursors;
     /* 01E2 */ CVidCell m_vcArrow;
     /* 02BC */ CVidCell m_vcCustom;
@@ -68,5 +76,26 @@ public:
     /* 0A02 */ CUIControlBase* field_A02;
     /* 0A06 */ BOOLEAN bAnimatingCustom;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CInfCursor, field_4) == 0x4,
+    "the ctor builds a CResCell at +0x4 (0x596C2A)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfCursor, field_86) == 0x86,
+    "the ctor builds a CResCell at +0x86 (0x596C38)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfCursor, m_vcCursors) == 0x108,
+    "the ctor builds m_vcCursors at +0x108 (0x596C47)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfCursor, m_vcToolTip) == 0x396,
+    "the ctor builds m_vcToolTip at +0x396 (0x596C77)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfCursor, field_9EE) == 0x9EE,
+    "the ctor clears field_9EE at +0x9EE (0x596C93)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfCursor, m_nCurrentCursor) == 0x9F6,
+    "the ctor stores -1 in m_nCurrentCursor at +0x9F6 (0x596CB1)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfCursor, field_A02) == 0xA02,
+    "the ctor clears field_A02 at +0xA02 (0x596C99)");
+static_assert(sizeof(void*) != 4 || offsetof(CInfCursor, bAnimatingCustom) == 0xA06,
+    "the ctor clears bAnimatingCustom at +0xA06 (0x596CAB)");
+static_assert(sizeof(void*) != 4 || sizeof(CInfCursor) == 0xA08,
+    "CBaldurChitin allocates the cursor at 0xA08 bytes (0x4238F4)");
+#pragma pack(pop)
 
 #endif /* CINFCURSOR_H_ */
