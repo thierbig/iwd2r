@@ -1673,9 +1673,10 @@ LONG CInfGame::ImportCharacter(const CString& sFileName, INT nIndex)
     CResHelper<CResCHR, 1018> cCharacterFile;
     BOOLEAN bTemporaryKey = FALSE;
     // NOTE: The original allocates resources of type 1022 as a class of its
-    // own (vtable 0x8480C8, `Demand` 0x4029F0: the raw data, "parsed" when
-    // present); `CBaldurChitin::AllocResObject` does not have it yet, so the
-    // data is read through `CRes::Demand`.
+    // own, CResBIO (vtable 0x8480C8, ctor inlined in AllocResObject case
+    // 1022, `Demand` 0x4029F0); this call site keeps reading the data
+    // through the plain `CRes` base, so `CResBIO::Demand`'s parsed latch is
+    // not exercised here.
     CResHelper<CRes, 1022> cBiographyFile;
     STR_RES strRes;
 

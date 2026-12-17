@@ -1,5 +1,13 @@
 #include "CResBIO.h"
 
+// The exe inlines this ctor into CBaldurChitin::AllocResObject case 1022
+// (arm at 0x423637): operator new(0x54) -> CRes::CRes 0x77E250 -> vtable
+// 0x8480C8 -> [this+0x50] = FALSE.  No address of its own.
+CResBIO::CResBIO()
+{
+    m_bParsed = FALSE;
+}
+
 // 0x4029F0
 // The parsed-once latch: the first demand that comes back with data marks
 // the resource parsed, and further demands return the buffer while more

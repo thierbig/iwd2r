@@ -7,6 +7,7 @@
 #include "CInfGame.h"
 #include "CInfinity.h"
 #include "CResArea.h"
+#include "CResBIO.h"
 #include "CResBinary.h"
 #include "CResCHR.h"
 #include "CResCRE.h"
@@ -849,6 +850,8 @@ CRes* CBaldurChitin::AllocResObject(int nType)
         return new CResText();
     case 1018:
         return new CResCHR();
+    case 1022:
+        return new CResBIO();
     case 2050:
         return new CResINI();
     default:
