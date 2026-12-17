@@ -25,13 +25,20 @@ class CGameEffect;
 class CGameSprite;
 class CSearchRequest;
 
+// The exe lays out every message at pack(2): besides the classes pinned
+// below, the allocations ahead of the message ctors give tail sizes that
+// only pack(2) reproduces (CMessageAnimationChange 0xE at 0x4EF81C,
+// CMessageDoorStatus 0x16 at 0x486C04, CMessageDisplayTextRefSend 0x22 at
+// 0x489733, CMessageSpriteEquipment 0xE2 at 0x4B866A, CMessageEndGame 0xEA
+// at 0x4F39B9). The whole header is wrapped; the per-class regions below
+// predate that and are kept with their evidence.
+#pragma pack(push, 2)
+
 // The exe compiles CBaldurMessage at pack(2): every member offset from
 // 0x82 up is even but not 4-aligned (voters 0x82, field_9A 0x9A,
 // m_pRemovedPlayerID 0xBA, m_nDialogReplyUpdates 0xD6, strings 0xE6/0xEA)
 // and sizeof == 0xF8 (last BOOLEAN at 0xF6 rounds to the pack bound).
-// Natural alignment drifts the whole tail +2.  Wrap
-// ONLY this class -- the other classes in this header match the exe at
-// default packing.
+// Natural alignment drifts the whole tail +2.
 #pragma pack(push, 2)
 class CBaldurMessage {
 public:
@@ -2713,5 +2720,7 @@ public:
 static_assert(sizeof(void*) != 4 || sizeof(CMessageRemoveItem) == 0xE,
     "CMessageRemoveItem must span 0xE on 32-bit builds (m_slot ends at +0x0E)");
 #pragma pack(pop)
+
+#pragma pack(pop) // whole header
 
 #endif /* CMESSAGE_H_ */
