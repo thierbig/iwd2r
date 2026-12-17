@@ -421,11 +421,17 @@ class CProjectileSPBRNHND : public CProjectileBAM {
 public:
     CProjectileSPBRNHND();
 
+    /* 000C */ void AIUpdate() override; // 0x533A50
+
     /* 02A0 */ WORD m_animationLifetime;
 };
 
 // One cell of a spray area projectile (vtable 0x84E724): registers itself
-// in the area's object list at the front, then plays its fire sound.
+// in the area's object list at the front, then plays its fire sound. Its
+// WORD lifetime at +0x2A0 lives in the base's field_2A0/field_2A1 pair
+// (SpawnSprayCells copies it that way); AIUpdate (0x533A50, folded with
+// CProjectileSPBRNHND's) decrements it and tears the cell down when it
+// expires.
 // NOTE: The exe vtable's slot 0x88 is AddVisualToArea (0x533AE0), overriding
 // the slot CProjectileBAM fills with 0x529AB0; the vtable continues past it
 // (0x8C -> 0x533DF0, 0x90 -> 0x45B680, 0x94 -> 0x4C7BE0, 0x98 -> 0x534140)
@@ -437,6 +443,7 @@ public:
     // spawner 0x533600 and the unexported 0x532F00-0x5335FF chunk), so it has
     // no address of its own.
     CProjectileSprayCell(CResRef resRef);
+    /* 000C */ void AIUpdate() override; // 0x533A50
     /* 0088 */ virtual void AddVisualToArea(CGameArea* pArea, const CPoint& point, LONG height);
     // 0x533600: spawns a row of cells outward from `pt`, then recurses for the
     // remaining `nCount` steps. The only exe caller (0x5331DE) is in the

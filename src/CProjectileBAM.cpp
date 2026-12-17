@@ -1520,6 +1520,34 @@ CProjectileSPBRNHND::CProjectileSPBRNHND()
     field_178 = 50;
 }
 
+// 0x533A50 -- the exe folds this AIUpdate with CProjectileSprayCell's into
+// one body (vtable slots 0x84E6A8 and 0x84E730 both hold the address); ours
+// keeps both definitions. The WORD lifetime at +0x2A0 is decremented BEFORE
+// the FrameAdvance; the `jg` that skips the teardown is SIGNED, so a wrapped
+// lifetime still reaches the removal.
+void CProjectileSPBRNHND::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    m_animationLifetime = static_cast<WORD>(m_animationLifetime - 1);
+    m_animation->FrameAdvance();
+
+    if (static_cast<SHORT>(m_animationLifetime) > 0) {
+        return;
+    }
+
+    RemoveFromArea();
+
+    BYTE rc = pGame->GetObjectArray()->Delete(m_id, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE);
+    if (rc == CGameObjectArray::SUCCESS) {
+        delete this;
+    }
+}
+
 // The eight 16-entry SHORT tables at 0x84D6B8 (0x20 bytes each; sine/cosine
 // style values scaled by 1000). Only the spray spawner (0x533600) and its
 // unexported caller (0x53320C) read them.
@@ -1589,6 +1617,37 @@ void CProjectileSprayCell::SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT
         if (!bSecondRow) {
             SpawnSprayCells(pt2, nCount - 1, nDirection, FALSE);
         }
+    }
+}
+
+// 0x533A50 -- the exe folds this AIUpdate with CProjectileSPBRNHND's into
+// one body; ours keeps both definitions. The cell's lifetime lives in the
+// base's field_2A0/field_2A1 byte pair (SpawnSprayCells copies it that way),
+// so the exe's `dec word [this+0x2A0]` is spelled as a composed 16-bit
+// decrement; the lifetime test is SIGNED.
+void CProjectileSprayCell::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    WORD wLifetime = static_cast<WORD>((static_cast<WORD>(field_2A1) << 8) | field_2A0);
+    wLifetime = static_cast<WORD>(wLifetime - 1);
+    field_2A0 = static_cast<BYTE>(wLifetime);
+    field_2A1 = static_cast<BYTE>(wLifetime >> 8);
+    m_animation->FrameAdvance();
+
+    if (static_cast<SHORT>(wLifetime) > 0) {
+        return;
+    }
+
+    RemoveFromArea();
+
+    BYTE rc = pGame->GetObjectArray()->Delete(m_id, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE);
+    if (rc == CGameObjectArray::SUCCESS) {
+        delete this;
     }
 }
 
