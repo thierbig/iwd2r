@@ -5171,6 +5171,7 @@ int32_t g_wallBaseRenderResult;
 int32_t __fastcall WallRecord3StateRender(void* self, void* edx, int bForce)
 {
     (void)edx;
+    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "hook 3state self=%x force=%d\n", (unsigned)(uintptr_t)self, bForce); std::fclose(df); }
     WallAdd(std::string("baseRender self=") + (self == g_wallControl ? "1" : "0") + " force=" + Num(bForce));
     return g_wallBaseRenderResult;
 }
@@ -5185,6 +5186,7 @@ void __cdecl WallRecordRenderIcon(int a1, const void* pos, const void* size, con
     int forceSecond, uint32_t tint)
 {
     (void)a1;
+    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "hook icon pos=%x size=%x rect=%x res=%x\n", (unsigned)(uintptr_t)pos, (unsigned)(uintptr_t)size, (unsigned)(uintptr_t)rect, (unsigned)(uintptr_t)resref); std::fclose(df); }
     const int32_t* p = static_cast<const int32_t*>(pos);
     const int32_t* z = static_cast<const int32_t*>(size);
     const int32_t* r = static_cast<const int32_t*>(rect);
