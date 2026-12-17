@@ -30548,6 +30548,21 @@ SHORT CMessageProjectileTrailingVFX::GetCommType()
     return BROADCAST_OTHERS;
 }
 
+// NOTE: The original's GetMsgType slot holds 0x40A0E0, the one shared body
+// every plain CMessage subclass folds into there (CMessageAddAction carries
+// the address marker).
+BYTE CMessageProjectileTrailingVFX::GetMsgType()
+{
+    return CBaldurMessage::MSG_TYPE_CMESSAGE;
+}
+
+// 0x4F6A70
+BYTE CMessageProjectileTrailingVFX::GetMsgSubType()
+{
+    // NOTE: The BYTE at 0x84CF2D (86).
+    return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_PROJECTILE_TRAILING_VFX;
+}
+
 // 0x799CA0
 void CMessageProjectileTrailingVFX::Run()
 {

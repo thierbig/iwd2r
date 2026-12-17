@@ -2619,6 +2619,8 @@ public:
         LONG caller, LONG target);
 
     SHORT GetCommType() override; // returns BROADCAST_OTHERS (3)
+    BYTE GetMsgType() override;
+    BYTE GetMsgSubType() override;
     void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override; // 0x799CA0, the exe's empty body
