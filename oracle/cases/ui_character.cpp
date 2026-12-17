@@ -4897,6 +4897,7 @@ void __cdecl WallRecordUpdateTextNoTrimOriginal(void* self, void* pText, const c
 __declspec(noinline) void B2ProbeUpdateTextNoTrim(CUIControlTextDisplay* pText)
 {
     CBaldurEngine::UpdateTextNoTrim(pText, "%s", "x");
+    g_wallProbeSink = 108;
 }
 
 void* __fastcall WallRecordGetAIType(void*, void*)
@@ -4942,7 +4943,9 @@ int32_t __fastcall WallRecordCheckSummonPopup(void* self, void* edx, uint32_t id
 
 __declspec(noinline) int32_t B2ProbeCheckSummonPopup(CScreenCharacter* self, DWORD id, CGameSprite* sprite)
 {
-    return self->CheckSummonPopup(id, sprite) ? 1 : 0;
+    const int32_t result = self->CheckSummonPopup(id, sprite) ? 1 : 0;
+    g_wallProbeSink = 101;
+    return result;
 }
 
 void __fastcall WallRecordSummonPopup(void* self, void* edx, uint32_t id, void* sprite, int a3)
@@ -4955,6 +4958,7 @@ void __fastcall WallRecordSummonPopup(void* self, void* edx, uint32_t id, void* 
 __declspec(noinline) void B2ProbeSummonPopup(CScreenCharacter* self, DWORD id, CGameSprite* sprite, int a3)
 {
     self->SummonPopup(id, sprite, a3);
+    g_wallProbeSink = 102;
 }
 
 void __fastcall WallRecordLevelUp(void* self, void* edx, void* sprite)
@@ -4968,6 +4972,7 @@ void __fastcall WallRecordLevelUp(void* self, void* edx, void* sprite)
 __declspec(noinline) void B2ProbeLevelUp(CScreenCharacter* self, CGameSprite* sprite)
 {
     self->LevelUp(sprite);
+    g_wallProbeSink = 103;
 }
 
 void __fastcall WallRecordDismissPopupOriginal(void* self, void* edx, void* sprite)
@@ -4992,6 +4997,7 @@ void __fastcall WallRecordDismissPopupOurs(void* self, void* edx, void* sprite)
 __declspec(noinline) void B2ProbeDismissPopup(CScreenCharacter* self, CGameSprite* sprite)
 {
     self->DismissPopup(sprite);
+    g_wallProbeSink = 104;
 }
 
 constexpr uintptr_t kOrigCheckSummonPopup = 0x5E0FD0;
@@ -5090,7 +5096,9 @@ void* __fastcall WallRecordSub5EFFD0Ours(void* self, void* edx, void* sret, uint
 
 __declspec(noinline) CString B2ProbeSub5EFFD0(CScreenCharacter* self, BYTE* success)
 {
-    return self->sub_5EFFD0(*success);
+    const CString result = self->sub_5EFFD0(*success);
+    g_wallProbeSink = 105;
+    return result;
 }
 
 uintptr_t __fastcall WallRecordWorldDisplayText(void* self, void* edx, const void* name, const void* text,
@@ -5106,7 +5114,9 @@ uintptr_t __fastcall WallRecordWorldDisplayText(void* self, void* edx, const voi
 __declspec(noinline) POSITION B2ProbeWorldDisplayText(CScreenWorld* self, const CString& name, const CString& text,
     COLORREF nameColor, COLORREF textColor, LONG marker, BOOLEAN moveToTop)
 {
-    return self->DisplayText(name, text, nameColor, textColor, marker, moveToTop);
+    const POSITION result = self->DisplayText(name, text, nameColor, textColor, marker, moveToTop);
+    g_wallProbeSink = 106;
+    return result;
 }
 
 constexpr uintptr_t kOrigSub5EFFD0 = 0x5EFFD0;
@@ -5171,7 +5181,6 @@ int32_t g_wallBaseRenderResult;
 int32_t __fastcall WallRecord3StateRender(void* self, void* edx, int bForce)
 {
     (void)edx;
-    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "hook 3state self=%x force=%d\n", (unsigned)(uintptr_t)self, bForce); std::fclose(df); }
     WallAdd(std::string("baseRender self=") + (self == g_wallControl ? "1" : "0") + " force=" + Num(bForce));
     return g_wallBaseRenderResult;
 }
@@ -5217,16 +5226,15 @@ void __cdecl WallRecordRenderIconOurs(int a1, const void* pos, const void* size,
     const void* resref, int doubleSize, uint32_t flags, int count, int forceCount, int secondCount,
     int forceSecond, uint32_t tint)
 {
-    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ours icon entry\n"); std::fclose(df); }
     WallLogRenderIcon(a1, pos, size, rect, resref, doubleSize, flags, count, forceCount, secondCount,
         forceSecond, tint);
-    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ours icon exit\n"); std::fclose(df); }
 }
 
 __declspec(noinline) void B2ProbeRenderIcon()
 {
     CIcon::RenderIcon(0, CPoint(1, 2), CSize(3, 4), CRect(0, 0, 5, 5), CResRef("X"), FALSE, 0, 0, FALSE, 0,
         FALSE, 0);
+    g_wallProbeSink = 107;
 }
 
 constexpr uintptr_t kOrig3StateRender = 0x4D5B20;
@@ -5305,11 +5313,9 @@ void WallCharacterSpellRenderCase(CaseContext& ctx)
             g_wallLog.clear();
             oracle_test::EntryPatch basePatch(kOrig3StateRender, reinterpret_cast<const void*>(&WallRecord3StateRender));
             oracle_test::EntryPatch iconPatch(kOrigRenderIcon, reinterpret_cast<const void*>(&WallRecordRenderIconOriginal));
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render orig before\n"); std::fclose(df); }
             originalResult = reinterpret_cast<int32_t(__fastcall*)(void*, void*, int)>(0x5EC420)(control, nullptr, arm.force)
                 ? 1
                 : 0;
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render orig after\n"); std::fclose(df); }
             originalLog = g_wallLog;
         });
 
@@ -5345,12 +5351,10 @@ void WallCharacterSpellRenderCase(CaseContext& ctx)
         g_wallLog.clear();
         oracle_test::EntryPatch basePatch(WallOurAddress(reinterpret_cast<const void*>(&B2Probe3StateRender)), reinterpret_cast<const void*>(&WallRecord3StateRender));
         oracle_test::EntryPatch iconPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeRenderIcon)), reinterpret_cast<const void*>(&WallRecordRenderIconOurs));
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render ours before\n"); std::fclose(df); }
         const int32_t oursResult = reinterpret_cast<CUIControlButtonCharacter5EBC60*>(control)
                                        ->CUIControlButtonCharacter5EBC60::Render(arm.force)
             ? 1
             : 0;
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render ours after\n"); std::fclose(df); }
         const std::vector<std::string> oursLog = g_wallLog;
         ctx.CountInputs(1);
         oracle::Compare(ctx, originalResult, oursResult);
