@@ -45,6 +45,7 @@ struct TypeDesc {
     const TypeDesc* elem; // Array element; Pointer: the pointee if scalar
     std::uint32_t count; // Array extent
     bool pointee_char; // Pointer: to char (a C string: extent strlen + 1)
+    bool is_bool; // Scalar: bool (writes store 0 or 1 only)
 };
 
 // sizeof(T), or 0 for void and incomplete types.
@@ -63,7 +64,7 @@ const TypeDesc* type_desc()
     using U = std::remove_cv_t<T>;
     if constexpr (std::is_array_v<U>) {
         static const TypeDesc d { Kind::Array, false, sizeof(U), nullptr,
-            type_desc<std::remove_extent_t<U>>(), static_cast<std::uint32_t>(std::extent_v<U>), false };
+            type_desc<std::remove_extent_t<U>>(), static_cast<std::uint32_t>(std::extent_v<U>), false, false };
         return &d;
     } else if constexpr (std::is_pointer_v<U>) {
         using P = std::remove_cv_t<std::remove_pointer_t<U>>;
@@ -71,20 +72,21 @@ const TypeDesc* type_desc()
         if constexpr (std::is_arithmetic_v<P> || std::is_enum_v<P>)
             elem = type_desc<P>();
         static const TypeDesc d { Kind::Pointer, false, sizeof(U), &TypeKey<P>::id, elem, 0,
-            std::is_same_v<P, char> };
+            std::is_same_v<P, char>, false };
         return &d;
     } else if constexpr (std::is_class_v<U> || std::is_union_v<U>) {
-        static const TypeDesc d { Kind::Class, false, sizeof(U), &TypeKey<U>::id, nullptr, 0, false };
+        static const TypeDesc d { Kind::Class, false, sizeof(U), &TypeKey<U>::id, nullptr, 0, false, false };
         return &d;
     } else if constexpr (std::is_enum_v<U>) {
         static const TypeDesc d { Kind::Scalar, std::is_signed_v<std::underlying_type_t<U>>, sizeof(U),
-            nullptr, nullptr, 0, false };
+            nullptr, nullptr, 0, false, false };
         return &d;
     } else if constexpr (std::is_arithmetic_v<U>) {
-        static const TypeDesc d { Kind::Scalar, std::is_signed_v<U>, sizeof(U), nullptr, nullptr, 0, false };
+        static const TypeDesc d { Kind::Scalar, std::is_signed_v<U>, sizeof(U), nullptr, nullptr, 0, false,
+            std::is_same_v<U, bool> };
         return &d;
     } else {
-        static const TypeDesc d { Kind::Opaque, false, sizeof(U), nullptr, nullptr, 0, false };
+        static const TypeDesc d { Kind::Opaque, false, sizeof(U), nullptr, nullptr, 0, false, false };
         return &d;
     }
 }

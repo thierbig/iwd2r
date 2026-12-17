@@ -1,0 +1,137 @@
+// IEex prototype (IWD2R_IEEX): a Lua host for IWD2EE's IEex scripts.
+//
+// On vanilla, IEex.dll starts LuaJIT inside iwd2.exe and the Lua builds the
+// rest of its native layer itself: it assembles x86 into code pages
+// (IEex_ReadDword, IEex_Call...), exposes those to Lua, and patches the exe
+// at fixed addresses so engine code calls back into Lua. None of that code
+// can run here. This host keeps the Lua unchanged and gives it:
+//
+//   - the natives IEex.dll registers (IEex_Init, IEex_WriteByte,
+//     IEex_ExposeToLua, IEex_Call, IEex_AddressList, print) and the ones
+//     the Lua assembles, bound by name when IEex_ExposeToLua asks for them;
+//   - IEexHelper's Lua functions (the bridge store, timing, paths), the
+//     DLL procs IEex_DllCall reaches through LoadLibraryA/GetProcAddress,
+//     and the exe's import slots the Lua calls through;
+//   - a 32-bit address space (vas.h) in which the assembler's output and
+//     every exe patch land as data, and live engine objects appear at their
+//     exe offsets;
+//   - a structured log of every gap it hits (log.h), so one run measures
+//     what a port needs.
+//
+// The hooks the patches stand for become explicit call points in our
+// source later; this host records where they are.
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "ieex/log.h"
+#include "ieex/vas.h"
+
+struct lua_State;
+
+namespace iwd2r::ieex {
+
+struct Options {
+    // The folder holding IWD2EE's ieex_override files (M__IEex.lua ...);
+    // the Lua's dofile("override/X.lua") resolves there, case-insensitively.
+    std::string override_dir;
+    // The game folder IEex_Helper_GetGameDirectory reports (trailing '/').
+    std::string game_dir;
+    // Optional: the original iwd2.exe, read (never run) so IEex's checks of
+    // the code it patches see the real bytes.
+    std::string exe_path;
+    // Keep going past a Lua error: every dofile and every IEex_Hook* /
+    // IEex_WriteAssembly call runs protected, the error is logged, and the
+    // boot carries on with the next one.
+    bool keep_going = true;
+    // Echo the Lua's print() output to stdout.
+    bool echo = false;
+};
+
+class Runtime {
+public:
+    using Args = std::vector<std::uint32_t>; // C parameter order
+    using CallFn = std::function<std::uint32_t(Runtime&, const Args&, std::uint32_t ecx)>;
+
+    explicit Runtime(const Options& o);
+    ~Runtime();
+    Runtime(const Runtime&) = delete;
+    Runtime& operator=(const Runtime&) = delete;
+
+    lua_State* lua() const { return L_; }
+    Vas& vas() { return vas_; }
+    Log& log() { return log_; }
+    const Options& options() const { return opt_; }
+
+    // dofile with the override-folder resolution; false (and a logged
+    // lua-error) when the chunk fails and keep_going swallowed it.
+    bool run_file(lua_State* L, const std::string& name);
+    // Runs a Lua string protected.
+    bool run_string(lua_State* L, const std::string& code, const std::string& chunkname);
+    // The vanilla boot: M__IEex.lua as IEex.dll runs it. Returns whether
+    // the Lua reached "IEex startup completed successfully!".
+    bool boot();
+    // Binds every native (IEex.dll's, the assembled ones, IEexHelper's) in
+    // the sync state at once, the state the boot reaches after
+    // IEex_Common_Patch / IEex_Helper_Patch: for tests that drive the API
+    // without IWD2EE's Lua.
+    void expose_all();
+    // The async (game-thread) state, the way IEex's two thread hooks make
+    // it: IEex_Extern_CreateAsyncState() in the sync state (exe 0x7901FE),
+    // then IEex_Async.lua and IEex_Extern_SetupAsyncState(shared memory) in
+    // a second state (exe 0x7928E0). True when the async Lua released the
+    // sync thread (its last step).
+    bool start_async();
+    // Folds the exe-write journal into one `patch` entry per contiguous run
+    // of written bytes (call after the boot).
+    void finish();
+
+    // An engine function the Lua may IEex_Call by exe address.
+    void bind_call(Addr exe_address, const std::string& name, CallFn fn);
+    // A named native label (IEex_AddressList / IEex_Helper_ExportFunctions)
+    // and what calling it does; returns its address.
+    Addr native_label(const std::string& name, CallFn fn = nullptr);
+    std::string label_name(Addr a) const;
+
+    // The Lua location for a log entry: the innermost Lua frame, preferring
+    // a *_Patch.lua frame when `patch` (hooks are written from deep inside
+    // IEex_Common_State's helpers).
+    std::string site(bool patch = false) const;
+
+    std::uint32_t call(Addr a, const Args& args, std::uint32_t ecx);
+
+    lua_State* state_for(Addr handle) const;
+    void set_current(lua_State* L) { cur_ = L; }
+
+private:
+    lua_State* new_state();
+    void install_natives();
+    void install_helper_natives(lua_State* L);
+    void install_dll_procs();
+    std::string resolve(const std::string& name) const;
+
+    Options opt_;
+    Log log_;
+    Vas vas_;
+    lua_State* L_ = nullptr; // the sync state
+    lua_State* cur_ = nullptr; // the state whose native is running
+    std::vector<lua_State*> owned_;
+    std::map<Addr, lua_State*> states_; // _g_lua / IEex_AsyncState handles
+    std::map<Addr, std::pair<std::string, CallFn>> calls_; // exe functions
+    std::map<Addr, std::pair<std::string, CallFn>> labels_; // native labels
+    std::map<std::string, Addr> label_by_name_;
+    Addr label_region_ = 0;
+    std::uint32_t label_next_ = 0;
+    std::map<std::string, CallFn> dll_procs_; // "kernel32!virtualalloc"
+    std::map<Addr, std::string> modules_; // fake HMODULE -> dll name
+    std::map<std::string, Addr> helper_addresses_;
+    bool completed_ = false;
+    friend struct RuntimeAccess;
+};
+
+} // namespace iwd2r::ieex

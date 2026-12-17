@@ -115,3 +115,10 @@ endif()
 iwd2r_strict_warnings(iwd2r)
 add_subdirectory(oracle)
 add_subdirectory(tests)
+
+# The IEex (IWD2EE script extender) feasibility prototype: a Lua host and
+# its tests, built only on request. docs/ieex/inventory.md.
+option(IWD2R_IEEX "Build the IEex prototype (ieex/, third_party/lua-5.2.4)" OFF)
+if(IWD2R_IEEX)
+    add_subdirectory(ieex)
+endif()

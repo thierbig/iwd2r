@@ -1,0 +1,86 @@
+#include "ieex/log.h"
+
+#include <algorithm>
+#include <cstdio>
+
+namespace iwd2r::ieex {
+
+bool Log::note(const std::string& kind, const std::string& key, const std::string& detail,
+    const std::string& site)
+{
+    auto [it, fresh] = map_.try_emplace({ kind, key });
+    LogEntry& e = it->second;
+    if (fresh) {
+        e.kind = kind;
+        e.key = key;
+        e.detail = detail;
+        e.site = site;
+        e.order = next_++;
+    }
+    ++e.count;
+    return fresh;
+}
+
+std::vector<const LogEntry*> Log::entries() const
+{
+    std::vector<const LogEntry*> out;
+    out.reserve(map_.size());
+    for (const auto& kv : map_)
+        out.push_back(&kv.second);
+    std::sort(out.begin(), out.end(), [](const LogEntry* a, const LogEntry* b) { return a->order < b->order; });
+    return out;
+}
+
+std::uint64_t Log::count(const std::string& kind) const
+{
+    std::uint64_t n = 0;
+    for (const auto& kv : map_)
+        if (kv.first.first == kind)
+            ++n;
+    return n;
+}
+
+std::string json_escape(const std::string& s)
+{
+    std::string o;
+    o.reserve(s.size() + 2);
+    for (unsigned char c : s) {
+        switch (c) {
+        case '"':
+            o += "\\\"";
+            break;
+        case '\\':
+            o += "\\\\";
+            break;
+        case '\n':
+            o += "\\n";
+            break;
+        case '\r':
+            o += "\\r";
+            break;
+        case '\t':
+            o += "\\t";
+            break;
+        default:
+            if (c < 0x20) {
+                char buf[8];
+                std::snprintf(buf, sizeof buf, "\\u%04x", c);
+                o += buf;
+            } else {
+                o += static_cast<char>(c);
+            }
+        }
+    }
+    return o;
+}
+
+void Log::write_jsonl(std::ostream& out) const
+{
+    for (const LogEntry* e : entries()) {
+        out << "{\"kind\":\"" << json_escape(e->kind) << "\",\"key\":\"" << json_escape(e->key)
+            << "\",\"count\":" << e->count << ",\"order\":" << e->order << ",\"site\":\""
+            << json_escape(e->site) << "\",\"detail\":\"" << json_escape(e->detail) << "\"}\n";
+    }
+}
+
+} // namespace iwd2r::ieex
