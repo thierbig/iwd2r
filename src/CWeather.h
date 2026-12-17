@@ -38,6 +38,12 @@ public:
     LONG m_nLastDriftVelocity;
 };
 
+// CWeather and its two storm members are packed to 2 in the exe, like
+// CScreenWorld itself: CWeather spans 0x168 (m_weather sits at
+// CScreenWorld+0xF46 and m_scrollLockId follows at +0x10AE). Unpacked here
+// the align-4 ULONG/CRect fields rounded the storm members wide and
+// CWeather measured 0x174.
+#pragma pack(push, 2)
 class CRainStorm {
 public:
     static const BYTE DENSITY_LIGHT_STORM;
@@ -138,5 +144,16 @@ public:
     /* 0162 */ ULONG m_nRainVolumeLevel;
     /* 0166 */ BOOLEAN m_bReInitialize;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CWeather) == 0x168,
+    "CWeather must span 0x168 on 32-bit builds (CScreenWorld::m_scrollLockId follows at +0x10AE)");
+static_assert(sizeof(void*) != 4 || offsetof(CWeather, m_snowStorm) == 0x22,
+    "m_snowStorm sits at CWeather+0x22 in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CWeather, m_sndRain) == 0x90,
+    "m_sndRain sits at CWeather+0x90 in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CWeather, m_bWindOn) == 0x158,
+    "m_bWindOn sits at CWeather+0x158 in the exe");
+#pragma pack(pop)
 
 #endif /* CWEATHER_H_ */
