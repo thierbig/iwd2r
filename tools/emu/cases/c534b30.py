@@ -88,9 +88,13 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CSound::~CSound', 'kind': 'code',
                 'addr': addrs['dtor_snd_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'arg_masks': [0]})
+    # inline_ok: the post-task-107 build inlines the base ??1CProjectile
+    # (with the member list dtor inlined too) into the compiled subclass
+    # dtor, so this stub event is one-sided (exe out-of-line inside the
+    # base) -- the real teardown stores stay compared via the write log.
     m.add_stub({'name': 'CObList::~CObList', 'kind': 'code',
                 'addr': addrs['dtor_lst_' + side], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'arg_masks': [0]})
+                'nargs': 0, 'pop': 0, 'arg_masks': [0], 'inline_ok': True})
     m.add_stub({'name': 'CGameObject::RemoveFromArea', 'kind': 'code',
                 'addr': addrs['rmv_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0})

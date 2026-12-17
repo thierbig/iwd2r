@@ -71,17 +71,21 @@ prev (the exe's RemoveAll touches nothing; ours' walk follows next
 only).
 
 Verdict shape: every write on both sides is a zero value (exe: five
-header zeros at this+0x82/86/8A/8E/92; ours: three at 0x8C/90/94) and
-every untouched cell is zero-initialized, so the final states agree
-byte-wise WITHOUT field_map despite the +0xA member drift (exe
-m_effectList 0x7E, ours 0x88; the exe freelist/blocks offsets have no
-ours counterpart and stay zero on both sides) -- the write sequences
-differ (5 vs 3 zero stores, plus the one-sided watched RemoveAll), so
-the verdict is EQUAL(state), with the compared calls proving the
-aligned walk + member teardown.  vptr_norm (each side stores its own
-CProjectile then CGameObject vtable at +0).  Ours offsets come from
-ctx['off'] at run time (exe m_effectList 0x7E per the src comment, so
-head 0x82 as the evidence reads).  Three sets: empty list (no walk, no
+header zeros at this+0x82/86/8A/8E/92; ours: three at 0x82/86/8A from
+its inlined RemoveAll) and every untouched cell is zero-initialized,
+so the final states agree byte-wise WITHOUT field_map -- since the
+task-107 CProjectile pack(2) fix ours' m_effectList is 0x7E too (the
+old +0xA drift is gone); the exe freelist/blocks zeros at 0x8E/0x92
+have no ours counterpart and stay zero on both sides, while ours'
+inlined member dtor stores its member vtables at 0x7E (norm_vptr
+zeroes those image-range values).  The write sequences differ (5 vs 3
+zero stores, plus the one-sided watched RemoveAll and the now-inlined
+one-sided member dtor), so the verdict is EQUAL(state), with the
+compared calls proving the aligned walk + member teardown.  vptr_norm
+(each side stores its own CProjectile then CGameObject vtable at +0).
+Ours offsets come from ctx['off'] at run time (exe m_effectList 0x7E
+per the src comment, so head 0x82 as the evidence reads).  Three sets:
+empty list (no walk, no
 deletes), one effect (one slot-0 delete), two nodes with a null data
 tail (order proven and the data==0 skip arm exercised).  Complete
 dtor: no flags arg, returns 'void'.
@@ -160,9 +164,14 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CSound::~CSound', 'kind': 'code',
                 'addr': addrs['snd_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'arg_masks': [0]})
+    # inline_ok: the post-task-107 build inlines this member dtor into the
+    # compiled ??1CProjectile (vptr + RemoveAll stores land in the compared
+    # write log, norm_vptr zeroes the member-vtable values), so the stub
+    # event is one-sided (exe out-of-line) -- c44bd40 inline-divergence
+    # mirror, same treatment as the RemoveAll watch below.
     m.add_stub({'name': 'CGameEffectList::~CGameEffectList', 'kind': 'code',
                 'addr': addrs['fxlist_' + side], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'arg_masks': [0]})
+                'nargs': 0, 'pop': 0, 'arg_masks': [0], 'inline_ok': True})
     m.add_stub({'name': 'CGameObject::RemoveFromArea', 'kind': 'code',
                 'addr': addrs['rfa_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0})

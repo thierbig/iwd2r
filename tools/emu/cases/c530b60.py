@@ -63,6 +63,7 @@ effects-list field nulls at +0x8C/+0x90/+0x94 (three zero stores) minus
 the zapped-vtable accounting; state equal on every compared cell.
 """
 import struct
+from pathlib import Path
 
 CASE = {
     'name': 'CProjectile84E030::~CProjectile84E030',
@@ -100,14 +101,22 @@ def build(side, inp, pe, addrs, ctx):
     shadow = blk_alloc(0x40)
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
                 [('anim', anim, 0x40, 'val'), ('shadow', shadow, 0x40, 'val')])
-    # m_animation: exe this+0x192 / ours this+0x1b4; m_shadow: 0x196 / 0x1b8
-    # (ours +0xC post-MFC-CList; both verified in the linked dtors).
+    # m_animation / m_shadow: exe this+0x192/0x196 (frozen listing
+    # literals); ours resolves LIVE from the build PDB -- the pinned
+    # literals 0x1ac/0x1b0 drifted with the task-107 projectile-family
+    # relayout, so the dtor's NULL guards fired on the wrong members and
+    # the anim/shadow delete arms went dark on ours (c52b030 pattern).
+    if side == 'orig':
+        anim_off, shadow_off = 0x192, 0x196
+    else:
+        import layout
+        bam = layout.our_offsets(Path(pe.path).with_suffix('.pdb'),
+                                 CASE['this_class'])
+        anim_off, shadow_off = bam['m_animation'][0], bam['m_shadow'][0]
     if inp['anim']:
-        off = 0x192 if side == 'orig' else 0x1ac
-        m.set_this(off, struct.pack('<I', anim if not inp['swap'] else shadow))
+        m.set_this(anim_off, struct.pack('<I', anim if not inp['swap'] else shadow))
     if inp['shadow']:
-        off = 0x196 if side == 'orig' else 0x1b0
-        m.set_this(off, struct.pack('<I', shadow if not inp['swap'] else anim))
+        m.set_this(shadow_off, struct.pack('<I', shadow if not inp['swap'] else anim))
 
     m.add_stub({'name': 'CVidCell::~CVidCell', 'kind': 'code',
                 'addr': addrs['dtor_vid_' + side], 'conv': 'thiscall',
@@ -127,14 +136,21 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CSound::~CSound', 'kind': 'code',
                 'addr': addrs['dtor_snd_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'arg_masks': [0]})
+    # inline_ok: the post-task-107 build inlines the base ??1CProjectile
+    # (with the member list dtor inlined too) into the compiled subclass
+    # dtor, so this stub event is one-sided (exe out-of-line inside the
+    # base) -- the real teardown stores stay compared via the write log.
     m.add_stub({'name': 'CObList::~CObList', 'kind': 'code',
                 'addr': addrs['dtor_lst_orig' if side == 'orig'
                                else 'dtor_lst_ours'], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'arg_masks': [0]})
+                'nargs': 0, 'pop': 0, 'arg_masks': [0], 'inline_ok': True})
     if side == 'ours':
+        # inline_ok: ours-only template CList<void*> member dtor stub -- the
+        # compiled ??1CProjectile84E030 inlines it (post-task-107 build), so
+        # the event is one-sided; its stores stay compared via the write log.
         m.add_stub({'name': 'CObList::~CObList', 'kind': 'code',
                     'addr': addrs['dtor_plst_ours'], 'conv': 'thiscall',
-                    'nargs': 0, 'pop': 0, 'arg_masks': [0]})
+                    'nargs': 0, 'pop': 0, 'arg_masks': [0], 'inline_ok': True})
     m.add_stub({'name': 'CGameObject::RemoveFromArea', 'kind': 'code',
                 'addr': addrs['rmv_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0})

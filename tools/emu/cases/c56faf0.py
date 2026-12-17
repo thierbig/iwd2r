@@ -34,15 +34,16 @@ Kept divergences / fixture notes (all verified against the exe listing
 - AddToArea's &m_pos arg masked (exe this+0x6 vs ours this+0x8);
   pArea and the fresh receiver are identical blk addresses (unmasked);
   posZ and listType raw (listType 0 from the live .data above).
-- The looping-sound gate: the exe tests CString::m_nLen as a bare
-  4-byte compare (`cmp %ebx,0x558(%esi)` at 0x56fd5b, ebx = 0; m_pData
-  at +0x554 is never read), ours tests std::string::empty() on
-  m_explosion3.m_sound = `_Mysize == 0` inlined (`cmpl $0x0,
-  gate+0x10(%ebx)`).  So the exe plants ONE dword (m_nLen) at the
-  listing literal 0x558; ours plants the real 3-dword std::string
-  shape from nested_offset('CProjectileArea', ('m_explosion3',
-  'm_sound')): +0x00 SSO buffer marker 0x2A2A2A2A, +0x10 _Mysize (4
-  when non-empty), +0x14 _Myres 15.  PORT SLIP fixed here: the pre-fix
+- The looping-sound gate: BOTH sides test TString::m_nLen as a bare
+  4-byte compare -- exe `cmp %ebx,0x558(%esi)` at 0x56fd5b (ebx = 0;
+  m_pData at +0x554 is never read), ours `cmp dword [ebx+0x558],0` in
+  the live AIUpdate.  m_explosion3.m_sound is a 16-byte TString since
+  the task-107 relayout (src/CProjectileArea.h static_asserts; m_nLen
+  at +8), not the pre-task-107 std::string the case used to plant a
+  3-dword SSO shape for -- each side now plants ONE dword (m_nLen) at
+  its own LIVE m_explosion3.m_sound.m_nLen, resolved via
+  nested_offset('CProjectileArea', ('m_explosion3', 'm_sound',
+  'm_nLen')).  PORT SLIP fixed here: the pre-fix
   port gated on m_explosion2.m_sound -- the exe reads m_explosion3
   (0x56fd5b -> [esi+0x558]; OnArrival's 0x56f6d7 block, +0x554, same
   member) -- src/CProjectileArea.cpp fixed and pinned by unit tests in
@@ -300,12 +301,17 @@ def build(side, inp, pe, addrs, ctx):
         # (0x56fd5b); m_pData at +0x554 is never read by this path
         m.set_this(gate, pack('<I', inp['cstring']))
     else:
-        # ours std::string: empty() is an inlined _Mysize == 0 test at
-        # gate+0x10; plant the real 3-dword shape (SSO buffer marker,
-        # size 4, capacity 15) so a deref of the buffer stays mapped too
-        m.set_this(gate, pack('<I', 0x2A2A2A2A if inp['cstring'] else 0))
-        m.set_this(gate + 0x10, pack('<I', 4 if inp['cstring'] else 0))
-        m.set_this(gate + 0x14, pack('<I', 15))
+        # ours TString (task-107 relayout; static_asserts in
+        # src/CProjectileArea.h): empty() is m_nLen == 0 inlined, same
+        # shape as the exe -- the gate is the bare dword at gate+8.
+        # Resolved LIVE one member deeper than the old std::string
+        # plant (whose _Mysize-at-+0x10 shape no longer exists);
+        # m_pData at +4 is never read by this path, both sides.
+        gate_len = layout.nested_offset(pdb, 'CProjectileArea',
+                                        ('m_explosion3', 'm_sound',
+                                         'm_nLen'))
+        assert gate_len == gate + 8
+        m.set_this(gate_len, pack('<I', inp['cstring']))
 
     # shared fake vtable: [this] / [scratch] / [fresh] / embedded
     # anim1 / anim2 all point at it; slots per side (exe page stubs,
