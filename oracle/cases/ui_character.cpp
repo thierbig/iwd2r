@@ -5171,6 +5171,7 @@ int32_t g_wallBaseRenderResult;
 int32_t __fastcall WallRecord3StateRender(void* self, void* edx, int bForce)
 {
     (void)edx;
+    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "hook 3state self=%x force=%d\n", (unsigned)(uintptr_t)self, bForce); std::fclose(df); }
     WallAdd(std::string("baseRender self=") + (self == g_wallControl ? "1" : "0") + " force=" + Num(bForce));
     return g_wallBaseRenderResult;
 }
