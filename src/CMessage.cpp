@@ -12351,6 +12351,7 @@ void CMessageColorReset::Run()
 
 // -----------------------------------------------------------------------------
 
+// 0x4F5130
 // NOTE: Inlined in CGameSprite::GiveItem (0x757680-0x7576DF): the item's
 // resource, its three use counts, its wear and its flags.
 CMessageAddItem::CMessageAddItem(const CItem& item, LONG caller, LONG target)

@@ -2667,7 +2667,7 @@ public:
     // before _Myhead (list base 0x000C, _Myhead 0x0010, _Mysize 0x0014,
     // sizeof 0x18); ours' MSVC2022 list has no such slot, so the exe
     // padding is pinned as an explicit byte field to keep _Myhead/_Mysize
-    // on the exe's offsets (the ctor 0x4F5130 byte-writes it).
+    // on the exe's offsets (the ctor 0x5152C0 byte-writes it).
     /* 000C */ BYTE m_anAllocator[4];
     /* 0010 */ std::list<CMessage*> m_messages;
 };
