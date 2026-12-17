@@ -20,19 +20,12 @@ Vanilla body: 0x4600F0 (caller CGameAIBase::ExecuteAction 0x44DC10 at
 (src/CGameAIBase.h:102), m_specificID at CAIAction+0xB6
 (src/CAIAction.h:92); takes no stack args.
 
-MEASURED (NEEDS-STATE): every set is DIFF in this tree and the DIFF is
-a pre-existing compiled-layout divergence, not this port.  The exe
-packs CAIObjectType at 2 (60 bytes: m_nInstance +0xA, m_nClassMask
-+0x18); ours compiles it at pack(8) (64 bytes: +0xC/+0x1C), so every
-CAIAction member after m_actionID sits +0xE in our build and
-CGameAIBase::m_curAction is 0x49C vs the exe's 0x476 -- the exe
-decrements [this+0x52C], ours [this+0x560].  run_case's field_map is
-member-base granular and cannot reconcile a shift inside one member,
-so EQUAL is unreachable until the CAIObjectType packing is fixed
-(CAIObjectType.h is another worker's lane per the brief).  The port
-itself is proven semantically equal by an address-shimmed probe (each
-side seeded at its own true dec target): u16 return and dec'd value
-identical on 7/7 sets, including the most-negative wrap.
+MEASURED (trace): on origin/main 873eccabc, after #310 packed
+CGameObject / CAIAction / CGameAIBase, m_specificID sits at +0xB6 and
+m_curAction at +0x476, both matching the exe: 7/7 EQUAL(layout),
+including the most-negative wrap.  (Before #310 both landings were
+still DIFF on the unpacked CAIAction/CGameAIBase offsets +0xB8/+0x480:
+the exe decremented [this+0x52C], ours [this+0x538].)
 """
 
 import struct
