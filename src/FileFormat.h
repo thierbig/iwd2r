@@ -62,7 +62,7 @@ public:
     /* 006C */ DWORD m_gameTime;
     /* 0070 */ DWORD m_storedLocationsOffsetPocketPlane;
     /* 0074 */ DWORD m_storedLocationsCountPocketPlane;
-    /* 0098 */ unsigned char field_78[52];
+    /* 0078 */ unsigned char field_78[52];
 };
 
 class CSavedGameJournalEntry {
