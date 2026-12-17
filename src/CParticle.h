@@ -9,6 +9,9 @@ struct CPARTICLE_POINT {
     LONG z;
 };
 
+// pack(2) in the exe: the ctor 0x7C3540 stores m_rgbColor at +6, m_pos at
+// +0x12 and m_nGravity at +0x2A; operator new 0x2E (0x519848).
+#pragma pack(push, 2)
 class CParticle {
 public:
     static const USHORT CONNECT;
@@ -47,5 +50,24 @@ public:
     CPARTICLE_POINT m_vel;
     LONG m_nGravity;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CParticle, m_rgbColor) == 0x6,
+    "the ctor stores m_rgbColor at +6 (0x7C3575)");
+static_assert(sizeof(void*) != 4 || offsetof(CParticle, m_wType) == 0xA,
+    "the ctor stores m_wType at +0xA (0x7C3594)");
+static_assert(sizeof(void*) != 4 || offsetof(CParticle, m_nLifeSpan) == 0xC,
+    "the ctor stores LIFESPAN_INFINITE at +0xC (0x7C3598)");
+static_assert(sizeof(void*) != 4 || offsetof(CParticle, m_bTag) == 0x10,
+    "the ctor clears m_bTag at +0x10 (0x7C358A)");
+static_assert(sizeof(void*) != 4 || offsetof(CParticle, m_pos) == 0x12,
+    "the ctor stores m_pos at +0x12..+0x1A (0x7C354A)");
+static_assert(sizeof(void*) != 4 || offsetof(CParticle, m_vel) == 0x1E,
+    "the ctor stores m_vel at +0x1E..+0x26 (0x7C355F)");
+static_assert(sizeof(void*) != 4 || offsetof(CParticle, m_nGravity) == 0x2A,
+    "the ctor stores m_nGravity at +0x2A (0x7C3591)");
+static_assert(sizeof(void*) != 4 || sizeof(CParticle) == 0x2E,
+    "operator new(0x2E) before the CParticle copy ctor (0x519848, 0x51A3CD)");
+#pragma pack(pop)
 
 #endif /* CPARTICLE_H_ */
