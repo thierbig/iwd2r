@@ -7316,7 +7316,9 @@ void WallKnownSpellClickCase(CaseContext& ctx)
             oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
             oracle_test::EntryPatch popupPatch(kOrigUpdatePopupPanel,
                 reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ks orig before\n"); std::fclose(df); }
             reinterpret_cast<void(__fastcall*)(void*, void*, int32_t, int32_t)>(0x5EBFA0)(control, nullptr, 0, 0);
+            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ks orig after\n"); std::fclose(df); }
             originalLog = g_wallLog;
             std::memcpy(&originalSelected, control + 0x66A, 4);
             std::memcpy(&originalExtra, engine.screen + kExtraMageSpellsOffset, 4);
@@ -7399,8 +7401,10 @@ void WallKnownSpellClickCase(CaseContext& ctx)
             reinterpret_cast<const void*>(&WallRecordUpdateHelp));
         oracle_test::EntryPatch popupPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdatePopupPanel)),
             reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ks ours before\n"); std::fclose(df); }
         reinterpret_cast<CUIControlButtonCharacter5EBC60*>(control)
             ->CUIControlButtonCharacter5EBC60::OnLButtonClick(CPoint(0, 0));
+        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ks ours after\n"); std::fclose(df); }
         const std::vector<std::string> oursLog = g_wallLog;
         int32_t oursSelected = 0;
         std::memcpy(&oursSelected, control + 0x66A, 4);
