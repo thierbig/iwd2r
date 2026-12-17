@@ -1089,6 +1089,8 @@ public:
 // CGameAIBase::PlaySound for the other players: the sound, the channel and
 // the position. Its original C++ name is unrecovered, so the tree names it
 // by subtype like CMessage95/CMessage120.
+// pack(2) in the exe: the ctor 0x4F5BF0 stores m_x at +0x16 (0x4F5C55).
+#pragma pack(push, 2)
 class CMessage112 : public CMessage {
 public:
     CMessage112(CResRef cResSound, LONG x, LONG y, LONG caller, LONG target);
@@ -1104,6 +1106,15 @@ public:
     /* 0016 */ LONG m_x;
     /* 001A */ LONG m_y;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CMessage112, m_x) == 0x16,
+    "the ctor stores m_x at +0x16 (0x4F5C55)");
+static_assert(sizeof(void*) != 4 || offsetof(CMessage112, m_y) == 0x1A,
+    "the ctor stores m_y at +0x1A (0x4F5C5C)");
+static_assert(sizeof(void*) != 4 || sizeof(CMessage112) == 0x1E,
+    "operator new(0x1E) before the CMessage112 ctor call (0x4F0E01)");
+#pragma pack(pop)
 
 // "When struck by spell X of level Y at Z" -- broadcast forced to the other
 // players by the on-hit spell installer. Its original C++ name is
