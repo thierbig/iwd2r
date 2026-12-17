@@ -7585,21 +7585,39 @@ def area_bytes(entrances=7, vertices=386, region_vertices=4,
 
 
 def gam_bytes(names=(b'FEMALE_BARBARIAN_1\0f\0oracle\\game',),
-              npcs=(b'NPC\0garbage',), before=b''):
+              npcs=(b'NPC\0garbage',), before=b'', creatures=()):
     """A GAM V2.2 game file with party and other-creature entries (0x340
     bytes, from 0xB4) whose field_25E (+0x25E, 32 bytes) hold names, with
-    whatever follows their NUL."""
+    whatever follows their NUL. creatures fills the party entries'
+    m_creatureOffset/m_creatureSize with the appended CRE blocks."""
     data = bytearray(b'GAMEV2.2' + bytes(0xAC) + before)
     tables = []
-    for entries in (names, npcs):
+    entries_at = []
+    for table_index, entries in enumerate((names, npcs)):
         tables.append((len(data), len(entries)))
-        for name in entries:
+        for index, name in enumerate(entries):
             entry = bytearray(0x340)
             entry[0x25E:0x25E + len(name[:32])] = name[:32]
+            entries_at.append((table_index, index, len(data)))
             data += entry
+    for table_index, index, entry_offset in entries_at:
+        if table_index == 0 and index < len(creatures) and \
+                creatures[index] is not None:
+            block = creatures[index]
+            struct.pack_into('<II', data, entry_offset + 4, len(data),
+                             len(block))
+            data += block
     struct.pack_into('<II', data, 0x20, *tables[0])
     struct.pack_into('<II', data, 0x30, *tables[1])
     return bytes(data)
+
+
+def cre_bytes(size=0x62E):
+    """A minimal CRE V2.2 block: the signature, the 0x37C header and the
+    0x2AA offsets block, zeroed."""
+    data = bytearray(size)
+    data[0:8] = b'CRE V2.2'
+    return data
 
 
 class SaveDiffTest(unittest.TestCase):
@@ -7631,8 +7649,58 @@ class SaveDiffTest(unittest.TestCase):
         self.assertEqual(different, 0)
         self.assertEqual(lines, [
             '  ICEWIND2.GAM: same (41 unset bytes masked)',
+            '  ICEWIND2.GAM CRE/sprite records:',
+            '    the same: 2 sprite record(s), 0 CRE V2.2 block(s)',
             '  ICEWIND2.SAV:AR1000.ARE: same (9 unset bytes masked)',
             '  WORLDMAP.WMP: same'])
+
+    def test_the_cre_sprite_records_compare_on_their_own(self):
+        cre = cre_bytes()
+        gam = gam_bytes(creatures=(cre,))
+        a = self.save('a', gam=gam)
+        b = self.save('b', gam=gam,
+                      area=area_bytes(entrances=0, vertices=225))
+        lines, different = savediff.compare_saves(a, b)
+        self.assertEqual(different, 1)
+        self.assertIn('  ICEWIND2.GAM: same (41 unset bytes masked)', lines)
+        self.assertIn('  ICEWIND2.GAM CRE/sprite records:', lines)
+        self.assertIn('    the same: 2 sprite record(s), 1 CRE V2.2 '
+                      'block(s)', lines)
+        lines, different = savediff.compare_saves(a, b, scope='cre')
+        self.assertEqual(different, 0)
+        self.assertEqual(lines, [
+            '  ICEWIND2.GAM CRE/sprite records:',
+            '    the same: 2 sprite record(s), 1 CRE V2.2 block(s)'])
+        with contextlib.redirect_stdout(io.StringIO()) as text:
+            self.assertEqual(savediff.main(['--scope', 'cre', a, b]), 0)
+        self.assertIn('savediff: CRE/sprite records hold the same data',
+                      text.getvalue())
+
+    def test_the_cre_sprite_record_diffs_name_their_fields(self):
+        cre_a = cre_bytes()
+        cre_b = bytearray(cre_a)
+        struct.pack_into('<B', cre_b, 8 + 0x1DE, 1)  # m_featCleave
+        struct.pack_into('<I', cre_b, 8 + 0x268, 7)  # m_specialization
+        a = self.save('a', gam=gam_bytes(creatures=(cre_a,)))
+        b = self.save('b', gam=gam_bytes(creatures=(cre_b,)))
+        lines, different = savediff.compare_saves(a, b, scope='cre')
+        self.assertEqual(different, 1)
+        self.assertIn('    party[0] - CRE V2.2: DIFFERENT (1582 and 1582 '
+                      'bytes)', lines)
+        self.assertIn('      header.m_featCleave (+0x01E6): 00 / 01', lines)
+        self.assertIn('      header.m_specialization (+0x0270): '
+                      '00 / 07', lines)
+        # A sprite record field (m_posX at +0x20 of the entry at 0xB4).
+        gam_b = bytearray(gam_bytes(creatures=(cre_bytes(),)))
+        struct.pack_into('<H', gam_b, 0xB4 + 0x20, 1234)
+        c = self.save('c', gam=gam_b)
+        lines, different = savediff.compare_saves(a, c, scope='cre')
+        self.assertEqual(different, 1)
+        self.assertIn('    party[0] - sprite record: DIFFERENT', lines)
+        self.assertIn('      m_posX (+0x0020): 0 / 1234', lines)
+        with contextlib.redirect_stdout(io.StringIO()) as text:
+            self.assertEqual(savediff.main(['--scope', 'cre', a, b]), 1)
+        self.assertIn('savediff: CRE/sprite records differ', text.getvalue())
 
     def test_the_original_s_unset_bytes_are_masked(self):
         # Two of the original's saves of one game hold different stack
@@ -7695,8 +7763,9 @@ class SaveDiffTest(unittest.TestCase):
         os.remove(os.path.join(b, 'WORLDMAP.WMP'))
         lines, different = savediff.compare_saves(a, b)
         self.assertEqual(different, 2)
-        self.assertTrue(lines[1].startswith('  ICEWIND2.SAV: unreadable'))
-        self.assertEqual(lines[2], '  WORLDMAP.WMP: MISSING in %s' % b)
+        self.assertTrue(any(line.startswith('  ICEWIND2.SAV: unreadable')
+                            for line in lines), lines)
+        self.assertIn('  WORLDMAP.WMP: MISSING in %s' % b, lines)
         with contextlib.redirect_stdout(io.StringIO()) as text:
             self.assertEqual(savediff.main([a, b]), 1)
             self.assertEqual(savediff.main([a, a]), 0)
