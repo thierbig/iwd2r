@@ -272,6 +272,20 @@ class Machine:
             uc.emu_start(self.entry, RET_MAGIC, count=2_000_000)
         except UcError as e:
             self.error = f'{e} at eip=0x{uc.reg_read(UC_X86_REG_EIP):08x} (icount={self.icount})'
+            if __import__('os').environ.get('EMU_DEBUG_CALLS'):
+                import struct as _s
+                esp = uc.reg_read(UC_X86_REG_ESP)
+                ib = self.pe.image_base
+                try:
+                    stack = uc.mem_read(esp, 0x400)
+                    out = []
+                    for i in range(0, 0x400, 4):
+                        v = _s.unpack_from('<I', stack, i)[0]
+                        if ib <= v < ib + self.pe.span:
+                            out.append(f'esp+{i:#x}:{v:#x}')
+                    print(f'  [stack rets@fault] {" ".join(out[:16])}')
+                except UcError:
+                    pass
             return
         if self.terminated:            # stopped at a noreturn callee (fix 3)
             return
@@ -949,6 +963,8 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     for m, tag in ((mo, 'orig'), (mu, 'ours')):
         if m.error:
             print(f'  {tag}: ERROR {m.error} writes={len(m.writes)} calls={len(m.calls)}')
+            if __import__('os').environ.get('EMU_DEBUG_CALLS'):
+                print(f'  {tag} calls: {m.calls}')
             return 'ERROR'
 
     if mo.terminated or mu.terminated:
