@@ -99,6 +99,9 @@ protected:
     /* 0014 */ int mDefaultFacing;
 };
 
+// pack(2) in the exe: the ctor 0x769460 clears mpOverrideScript at +0x9A,
+// after the BYTE run that ends at +0x98 (0x769604); operator new 0x142.
+#pragma pack(push, 2)
 class CSpawn {
 public:
     static const CString SpecVarKey;
@@ -228,6 +231,29 @@ public:
     /* 0140 */ BOOLEAN field_140;
     /* 0141 */ BOOLEAN field_141;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CSpawn, mpOverrideScript) == 0x9A,
+    "the ctor clears mpOverrideScript at +0x9A (0x769604)");
+static_assert(sizeof(void*) != 4 || offsetof(CSpawn, mpTeamScript) == 0xA2,
+    "the ctor clears mpTeamScript at +0xA2 (0x7695E0)");
+static_assert(sizeof(void*) != 4 || offsetof(CSpawn, mDialogFiles) == 0xB6,
+    "the ctor constructs mDialogFiles at +0xB6 (0x7694B0)");
+static_assert(sizeof(void*) != 4 || offsetof(CSpawn, mDeathGoodModifier) == 0xCA,
+    "the ctor clears mDeathGoodModifier at +0xCA (0x76954F)");
+static_assert(sizeof(void*) != 4 || offsetof(CSpawn, mSpawnPointArray) == 0xDE,
+    "the ctor constructs mSpawnPointArray at +0xDE (0x7694C0)");
+static_assert(sizeof(void*) != 4 || offsetof(CSpawn, mSpelectedPoint) == 0xF6,
+    "the ctor stores mSpelectedPoint's vtable at +0xF6 (0x769500)");
+static_assert(sizeof(void*) != 4 || offsetof(CSpawn, pPointIndexScope) == 0x10A,
+    "the ctor clears pPointIndexScope at +0x10A (0x7695DA)");
+static_assert(sizeof(void*) != 4 || offsetof(CSpawn, mSequentialStartValue) == 0x12A,
+    "the ctor clears mSequentialStartValue at +0x12A (0x76961C)");
+static_assert(sizeof(void*) != 4 || offsetof(CSpawn, field_13E) == 0x13E,
+    "the ctor clears the four BOOLEANs at +0x13E..+0x141 (0x76957E..0x769590)");
+static_assert(sizeof(void*) != 4 || sizeof(CSpawn) == 0x142,
+    "operator new(0x142) before the CSpawn ctor call (0x768AC9)");
+#pragma pack(pop)
 
 class CSpawnList : public CTypedPtrList<CPtrList, CSpawn*> {
 public:
