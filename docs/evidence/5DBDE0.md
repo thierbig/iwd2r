@@ -1,8 +1,9 @@
 ---
 address: 0x5DBDE0
 name: CScreenCharacter::UpdateMainPanel
+oracle_case: ui_character/update_main_panel
 exemption: "main panel update; covered by tests/test_character_screen.cpp (the main panel enables Level Up with the experience for it)"
-kind: read-only
+kind: oracle
 ghidra_version: 12.1.4
 ---
 
@@ -388,6 +389,6 @@ void CScreenCharacter::UpdateMainPanel(int param_1)
 
 Fixed: the Level Up button (37) is enabled by CanLevelUp (0x5E4E80) when the creature is not dead; ours left that call commented out, so Level Up never enabled. Added the race label (0x1000000F, GetRaceStringMixed of the start AI type, or of race 0 when the character is not viewable) and the alignment check (an assert for alignments outside the nine valid values) that the original makes; ours had neither.
 
-## Case wall (S4 W9 wall attack)
+## Oracle case (S4 W13A wall attack)
 
-W9 cased the label-only writers and popup rows it calls; this aggregator still runs UpdateGeneralInformation/UpdateEquipmentInformation/UpdateMiscInformation over the absent class/race/equipment tables, FetchString and the text-display DisplayString. It keeps `kind: read-only` in the survey.
+`ui_character/update_main_panel` (8 inputs, 0 failures; rig run marvin `windows-msvc-x86` RelWithDebInfo build, seed 1, 100 iterations, `C:\iwd2r-cos\runs\wall2-final\ui_character.json`). Patches UpdateGeneralInformation/UpdateEquipmentInformation/UpdateMiscInformation, DisplaySkills/DisplayFeats, SetPortrait, CanLevelUp, GetAC, CheckMultiPlayerViewableModifyable and GetRaceStringMixed to recorders, and reuses the label/highlight/UpdateText/ForceColor/FetchString/SetEnabled/SetSelected/RemoveAll/SetTopString recorders; sweeps viewable/modifyable, folders 0..3, changed/top-string, dead/polymorphed/flags, suppression and AC arms, comparing the full call log and the selected scrollbar.

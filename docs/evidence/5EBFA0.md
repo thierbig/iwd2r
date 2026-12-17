@@ -1,8 +1,9 @@
 ---
 address: 0x5EBFA0
 name: CUIControlButtonCharacter5EBC60::OnLButtonClick
+oracle_case: ui_character/known_spell_click
 exemption: "known-spell button click in the level-up; UI state on a sprite"
-kind: read-only
+kind: oracle
 ghidra_version: 12.1.4
 ---
 
@@ -229,6 +230,6 @@ void CUIControlButtonCharacter5EBC60::OnLButtonClick(void)
 
 Ported (was a stub). For a non-universal wizard whose school does not match, calls CScreenCreateChar::sub_618D10 (result unused, as the original). Deselecting removes the spell from the class's known list and gives the pick back; selecting needs picks left and a usable spell, adds it with the class's maximum known count (1 for other classes). Help 30 shows the description; the popup is updated.
 
-## Case wall (S4 W9 wall attack)
+## Oracle case (S4 W13A wall attack)
 
-W9's font/TLK stubs do not reach this row: it demands SPL-backed CSpell objects and reads the KNOWN_SPELLS tables the runner lacks. It keeps `kind: read-only` in the survey.
+`ui_character/known_spell_click` (12 inputs, 0 failures; rig run marvin `windows-msvc-x86` RelWithDebInfo build, seed 1, 100 iterations, `C:\iwd2r-cos\runs\wall2-final\ui_character.json`). Returns a fake CResSpell from CDimm::GetResObject and patches CRes::Request/CancelRequest, CDimm::ReleaseResObject, CSpell::Demand/Release/GetDescription/GetSchool/CheckUsableBy, GetMaxKnownSpells, GetSpellcasterIndex, CSpellResRefList::Find, CGameSpriteGroupedSpellList::Add/Remove, SetSelected, IsSpellSchool, CScreenCreateChar::sub_618D10, UpdateHelp and UpdatePopupPanel to recorders; sweeps selected/deselected, extra spells, null resource, wizard/bard/sorcerer/cleric, spell levels, specialization/school/usable outcomes and compares m_bSelected, m_nExtraMageSpells and the full call log including the grouped-list pointer identity. The Find-miss assert arm is not driven.
