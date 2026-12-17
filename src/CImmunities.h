@@ -33,6 +33,9 @@ public:
     /* 0000 */ BOOL m_levels[10];
 };
 
+// pack(2) in the exe: OfType 0x4E70A0 reads m_itemFlags at +2 and
+// m_itemFlagMask at +6, and (Un)Marshal size records at 0xE.
+#pragma pack(push, 2)
 class CWeaponIdentification {
 public:
     CWeaponIdentification();
@@ -44,6 +47,15 @@ public:
     /* 0006 */ DWORD m_itemFlagMask;
     /* 000A */ DWORD m_attributes;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CWeaponIdentification, m_itemFlags) == 0x2,
+    "OfType reads m_itemFlags at +2 (0x4E70B9)");
+static_assert(sizeof(void*) != 4 || offsetof(CWeaponIdentification, m_itemFlagMask) == 0x6,
+    "OfType tests m_itemFlagMask at +6 (0x4E70C4)");
+static_assert(sizeof(void*) != 4 || sizeof(CWeaponIdentification) == 0xE,
+    "Unmarshal asserts nSize % sizeof(CWeaponIdentification) == 0 against 0xE (0x4E72AC)");
+#pragma pack(pop)
 
 class CImmunitiesWeapon : public CTypedPtrList<CPtrList, CWeaponIdentification*> {
 public:
