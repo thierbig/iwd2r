@@ -7647,11 +7647,10 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             8, 8, 16, 17, 16, 6 },
         { 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 13, 7777, 7, 0, 0x32, "PORTRAIT", { 15, 15, 15, 15, 15, 15 }, { 15, 15, 15, 15, 15, 15 }, 50, 50,
             15, 15, 15, 15, 15, 15 },
-        { 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 14, 8888, 1, 0, 0x33, { 0 }, { 16, 16, 16, 16, 16, 16 }, { 16, 16, 16, 16, 16, 16 }, 60, 60,
+        { 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 14, 8888, 1, 0, 0x33, "PORTRAIT", { 16, 16, 16, 16, 16, 16 }, { 16, 16, 16, 16, 16, 16 }, 60, 60,
             16, 16, 16, 16, 16, 16 },
     };
     for (const Arm& arm : arms) {
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "mp loop folder=%d\n", arm.folder); std::fclose(df); }
         ctx.SetInputs(std::string("viewable ") + Num(arm.viewable) + ", modifyable " + Num(arm.modifyable) + ", folder "
             + Num(arm.folder) + ", changed " + Num(arm.changed) + ", top " + Num(arm.oldTop) + ", canLevelUp "
             + Num(arm.canLevelUp) + ", dead " + Num(arm.dead) + ", polymorphed " + Num(arm.polymorphed) + ", flags "
@@ -7659,7 +7658,6 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
         std::vector<std::string> originalLog;
         int32_t originalBar = 0;
         ctx.CallOriginal([&] {
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "mp fixture start\n"); std::fclose(df); }
             const OriginalEngine engine = BuildOriginalEngine();
             uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
             uint8_t* derived = sprite + kSpriteDerivedStatsOffset;
@@ -7687,7 +7685,6 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             if (arm.suppressHP) {
                 derived[0xEC + (SPLSTATE_SUPPRESS_HP_INFO / 8)] |= static_cast<uint8_t>(1 << (SPLSTATE_SUPPRESS_HP_INFO % 8));
             }
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "A\n"); std::fclose(df); }
             uint8_t* typeAI = OriginalBlock(0x3C);
             typeAI[6] = arm.race;
             typeAI[7] = arm.sub;
@@ -7701,7 +7698,6 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             Put<uint8_t>(engine.screen + 0x1844, static_cast<uint8_t>(arm.folder));
             uint8_t* entries = OriginalBlock(0x0C);
             WallInitOriginalArray(engine.game, entries, sprite, 1);
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "B\n"); std::fclose(df); }
             uint8_t* text = new uint8_t[0xB00]();
             Put<uint32_t>(text + kControlIdOffset, 45);
             Put<uint32_t>(text + 0x52, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(new uint8_t[0x20]())));
@@ -7721,7 +7717,6 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             for (size_t i = 0; i < controls.size(); i++) {
                 Put<uint32_t>(controls[i] + 6, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
             }
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "C\n"); std::fclose(df); }
             g_wallPortraitControl = controls[2];
             std::vector<uint8_t*> panels = { panel };
             WallAttachOriginalPanels(engine.screen, panels);
@@ -7730,7 +7725,6 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             g_wallAC = arm.ac;
             g_wallCanLevelUp = arm.canLevelUp;
             g_wallLog.clear();
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "D\n"); std::fclose(df); }
             oracle_test::EntryPatch genPatch(kOrigUpdateGeneralInfo, reinterpret_cast<const void*>(&WallRecordUpdateGeneralInfo));
             oracle_test::EntryPatch eqPatch(kOrigUpdateEquipmentInfo, reinterpret_cast<const void*>(&WallRecordUpdateEquipmentInfo));
             oracle_test::EntryPatch miscPatch(kOrigUpdateMiscInfo, reinterpret_cast<const void*>(&WallRecordUpdateMiscInfo));
@@ -7750,9 +7744,7 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             oracle_test::EntryPatch topPatch(kOrigSetTopString, reinterpret_cast<const void*>(&WallRecordSetTopString));
             oracle_test::EntryPatch enablePatch(kOrigSetEnabled, reinterpret_cast<const void*>(&WallRecordSetEnabled));
             oracle_test::EntryPatch selectPatch(kOrigSetSelected, reinterpret_cast<const void*>(&WallRecordSetSelected));
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "mp orig before %d\n", arm.suppressHP); std::fclose(df); }
             reinterpret_cast<void(__fastcall*)(void*, void*, int)> (0x5DBDE0)(engine.screen, nullptr, arm.changed);
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "mp orig after\n"); std::fclose(df); }
             originalLog = g_wallLog;
             uint8_t* bar = nullptr;
             std::memcpy(&bar, engine.screen + 0xFA, 4);
@@ -7860,9 +7852,7 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             reinterpret_cast<const void*>(&WallRecordSetEnabled));
         oracle_test::EntryPatch selectPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetSelected)),
             reinterpret_cast<const void*>(&WallRecordSetSelected));
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "mp ours before\n"); std::fclose(df); }
         our.Screen()->UpdateMainPanel(arm.changed != 0 ? TRUE : FALSE);
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "mp ours after\n"); std::fclose(df); }
         const std::vector<std::string> oursLog = g_wallLog;
         const int32_t oursBar = reinterpret_cast<uint8_t*>(our.Screen()->m_pCurrentScrollBar) == controls[0] ? 1 : 0;
         ctx.CountInputs(1);
