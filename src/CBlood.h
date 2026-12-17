@@ -9,6 +9,9 @@ class CGameArea;
 class CParticle;
 class CVidMode;
 
+// pack(2) in the exe: the ctor 0x5195B0 stores m_aColors at +0x52
+// (0x519630) and m_nDirection at +0x6E (0x519621); operator new 0x7A.
+#pragma pack(push, 2)
 class CBlood {
 public:
     static const BYTE NUM_COLORS;
@@ -59,5 +62,20 @@ public:
     /* 0074 */ LONG m_nCharHeight;
     /* 0078 */ BOOLEAN m_bLeavePool;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CBlood, m_aColors) == 0x52,
+    "the ctor stores the three colors at +0x52/+0x56/+0x5A (0x519630..0x51963E)");
+static_assert(sizeof(void*) != 4 || offsetof(CBlood, m_rBounding) == 0x5E,
+    "CalcBoundingRect takes &m_rBounding as this+0x5E (0x519CA7)");
+static_assert(sizeof(void*) != 4 || offsetof(CBlood, m_nDirection) == 0x6E,
+    "the ctor stores m_nDirection at +0x6E (0x519621)");
+static_assert(sizeof(void*) != 4 || offsetof(CBlood, m_nCharHeight) == 0x74,
+    "the ctor stores m_nCharHeight at +0x74 (0x51961E)");
+static_assert(sizeof(void*) != 4 || offsetof(CBlood, m_bLeavePool) == 0x78,
+    "the ctor stores m_bLeavePool at +0x78 (0x51965C)");
+static_assert(sizeof(void*) != 4 || sizeof(CBlood) == 0x7A,
+    "operator new(0x7A) before the CBlood ctor call (0x6F3ABA)");
+#pragma pack(pop)
 
 #endif /* CBLOOD_H_ */
