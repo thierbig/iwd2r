@@ -4826,6 +4826,19 @@ std::string WallReadCString(const void* cstr)
     return std::string(chars);
 }
 
+std::string WallRefString(const void* ref)
+{
+    if (ref == nullptr) {
+        return "<null>";
+    }
+    const uint8_t* bytes = static_cast<const uint8_t*>(ref);
+    std::string text;
+    for (int i = 0; i < 8 && bytes[i] != 0; i++) {
+        text.push_back(static_cast<char>(bytes[i]));
+    }
+    return text;
+}
+
 void* __cdecl WallRecordFetchStringOriginal(void* sret, uint32_t id)
 {
     std::string text = "S" + std::to_string(id);
@@ -5369,6 +5382,517 @@ void WallCharacterSpellRenderCase(CaseContext& ctx)
     }
 }
 
+// --- 0x5D8EA0 CScreenCharacter::LevelUpStartAbilities -----------------------
+
+CString g_b2SaveName("FORTITUDE");
+
+void __fastcall WallRecordGetNextLevel(void* self, void* edx, uint32_t classArg, void* dstats, void* sprite)
+{
+    (void)self;
+    (void)edx;
+    uint8_t* d = static_cast<uint8_t*>(dstats);
+    const uint8_t nClass = static_cast<uint8_t>(classArg & 0xFF);
+    d[0x46] = static_cast<uint8_t>(d[0x46] + 1);
+    if (nClass >= 1 && nClass <= 11) {
+        d[0x47 + nClass - 1] = static_cast<uint8_t>(d[0x47 + nClass - 1] + 1);
+    }
+    WallAdd(std::string("getNextLevel class=") + Num(nClass) + " level=" + Num(d[0x46]) + " sprite="
+        + (sprite == g_wallSprite ? "1" : "0"));
+}
+
+__declspec(noinline) void B2ProbeGetNextLevel(CRuleTables* self, BYTE nClass, CDerivedStats& DStats, CGameSprite* sprite)
+{
+    self->GetNextLevel(nClass, DStats, sprite);
+    g_wallProbeSink = 110;
+}
+
+int32_t __fastcall WallRecordGetSavingThrow(void* self, void* edx, const void* typeAI, void* dstats,
+    uint32_t abilityArg, const void* saveName)
+{
+    (void)self;
+    (void)edx;
+    const uint8_t* t = static_cast<const uint8_t*>(typeAI);
+    const uint8_t* d = static_cast<const uint8_t*>(dstats);
+    std::string name = WallReadCString(saveName);
+    int type = 0;
+    if (!name.empty()) {
+        char c = name[0];
+        type = (c == 'F' || c == 'f') ? 0 : ((c == 'R' || c == 'r') ? 1 : 2);
+    }
+    const uint32_t ability = abilityArg & 0xFF;
+    const uint32_t level = d[0x46];
+    WallAdd("save type=" + Num(type) + " ability=" + Num(ability) + " level=" + Num(level) + " race="
+        + Num(t[6]) + " sub=" + Num(t[7]) + " class=" + Num(t[8]) + " gender=" + Num(t[0x14]) + " align="
+        + Num(t[0x15]));
+    return static_cast<int32_t>(type * 10 + ability + level);
+}
+
+__declspec(noinline) int32_t B2ProbeGetSavingThrow(CRuleTables* self, const CAIObjectType& typeAI,
+    CDerivedStats& DStats, BYTE nCON, const CString& sSavingThrow)
+{
+    const int32_t result = self->GetSavingThrow(typeAI, DStats, nCON, sSavingThrow);
+    g_wallProbeSink = 111;
+    return result;
+}
+
+int32_t __fastcall WallRecordGetStartingHitPoints(void* self, void* edx, const void* typeAI, void* oldDStats,
+    void* newDStats, uint32_t conArg)
+{
+    (void)self;
+    (void)edx;
+    const uint8_t* t = static_cast<const uint8_t*>(typeAI);
+    const uint8_t* oldD = static_cast<const uint8_t*>(oldDStats);
+    const uint8_t* newD = static_cast<const uint8_t*>(newDStats);
+    const uint32_t con = conArg & 0xFF;
+    WallAdd("hitPoints race=" + Num(t[6]) + " sub=" + Num(t[7]) + " oldLevel=" + Num(oldD[0x46]) + " newLevel="
+        + Num(newD[0x46]) + " con=" + Num(con));
+    return static_cast<int32_t>(5 + (con & 0x0F) + newD[0x46]);
+}
+
+__declspec(noinline) int32_t B2ProbeGetStartingHitPoints(CRuleTables* self, const CAIObjectType& typeAI,
+    CDerivedStats& oldDStats, CDerivedStats& newDStats, BYTE nCON)
+{
+    const int32_t result = self->GetStartingHitPoints(typeAI, oldDStats, newDStats, nCON);
+    g_wallProbeSink = 112;
+    return result;
+}
+
+void __fastcall WallRecordSub546B60(void* self, void* edx, void* sprite, int* a2, int* a3, int* a4, int a5)
+{
+    (void)self;
+    (void)edx;
+    WallAdd(std::string("attack sprite=") + (sprite == g_wallSprite ? "1" : "0") + " main=" + Num(a5));
+    if (a2 != nullptr) {
+        *a2 = 13;
+    }
+    if (a3 != nullptr) {
+        *a3 = 3;
+    }
+    if (a4 != nullptr) {
+        *a4 = 4;
+    }
+}
+
+__declspec(noinline) void B2ProbeSub546B60(CRuleTables* self, CGameSprite* sprite, int& a2, int& a3, int& a4, BOOL a5)
+{
+    self->sub_546B60(sprite, a2, a3, a4, a5);
+    g_wallProbeSink = 113;
+}
+
+int32_t __fastcall WallRecordGetLayOnHands(void* self, void* edx, const void* typeAI, void* dstats)
+{
+    (void)self;
+    (void)edx;
+    const uint8_t* t = static_cast<const uint8_t*>(typeAI);
+    const uint8_t* d = static_cast<const uint8_t*>(dstats);
+    WallAdd("layOnHands race=" + Num(t[6]) + " sub=" + Num(t[7]) + " level=" + Num(d[0x46]));
+    return static_cast<int32_t>(9 + d[0x46]);
+}
+
+__declspec(noinline) int32_t B2ProbeGetLayOnHands(CRuleTables* self, const CAIObjectType& typeAI, CDerivedStats& DStats)
+{
+    const int32_t result = self->GetLayOnHandsAmount(typeAI, DStats);
+    g_wallProbeSink = 114;
+    return result;
+}
+
+constexpr uintptr_t kOrigGetNextLevel = 0x5437E0;
+constexpr uintptr_t kOrigGetSavingThrow = 0x5429B0;
+constexpr uintptr_t kOrigGetStartingHitPoints = 0x542FA0;
+constexpr uintptr_t kOrigSub546B60 = 0x546B60;
+constexpr uintptr_t kOrigGetLayOnHands = 0x544930;
+
+void WallLevelUpStartAbilitiesCase(CaseContext& ctx)
+{
+    struct Arm {
+        BYTE nClass;
+        int level;
+        int oldAbilities[6];
+        int newAbilities[6];
+        int hitPoints;
+        int maxHitPointsBase;
+        BYTE saves[3];
+        BYTE attackBase;
+        int maxHP;
+    };
+    const Arm arms[] = {
+        { 5, 3, { 10, 11, 12, 13, 14, 15 }, { 14, 9, 16, 10, 10, 8 }, 20, 20, { 2, 3, 4 }, 1, 20 },
+        { 11, 2, { 8, 8, 8, 8, 8, 8 }, { 18, 6, 10, 6, 17, 6 }, 12, 12, { 5, 1, 0 }, 0, 12 },
+        { 2, 5, { 12, 12, 12, 12, 12, 12 }, { 12, 12, 12, 12, 12, 12 }, 30, 30, { 1, 1, 1 }, 3, 30 },
+        { 8, 4, { 15, 13, 11, 9, 7, 5 }, { 5, 7, 9, 11, 13, 15 }, 9, 14, { 7, 6, 5 }, 4, 14 },
+        { 1, 6, { 3, 16, 18, 2, 17, 14 }, { 16, 3, 2, 18, 14, 17 }, 25, 26, { 0, 9, 8 }, 2, 26 },
+        { 9, 1, { 10, 10, 10, 10, 10, 10 }, { 11, 9, 13, 10, 12, 10 }, 4, 4, { 0, 0, 0 }, 0, 4 },
+    };
+    for (const Arm& arm : arms) {
+        ctx.SetInputs("class " + Num(arm.nClass) + ", level " + Num(arm.level) + ", HP " + Num(arm.hitPoints)
+            + ", CON old/new " + Num(arm.oldAbilities[2]) + "/" + Num(arm.newAbilities[2]));
+        std::vector<std::string> originalLog;
+        struct Result {
+            BYTE saves[3];
+            BYTE attackBase;
+            BYTE characterLevel;
+            BYTE classLevels[11];
+            BYTE skills[64];
+            BYTE featValues[64];
+            BYTE featFlags[24];
+            BYTE copyFlags[24];
+            BYTE copyValues[64];
+            BYTE copySkills[64];
+            SHORT maxHitPointsBase;
+            SHORT hitPoints;
+            SHORT derivedMaxHP;
+            SHORT layOnHands;
+            BYTE derivedLevel;
+            BYTE derivedClassLevels[11];
+            int field86A;
+            BYTE f7282, f7283, f7284;
+            int f728E;
+            int f562C;
+            int hpConOld;
+        };
+        Result original = {};
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            uint8_t* base = sprite + kSpriteBaseStats;
+            uint8_t* derived = sprite + kSpriteDerivedStatsOffset;
+            uint8_t* tempBase = OriginalBlock(0x37C);
+            reinterpret_cast<void(__fastcall*)(void*, void*)>(0x443B30)(derived, nullptr);
+            const int abilityOffsets[6] = { 0x25E, 0x25F, 0x260, 0x261, 0x262, 0x263 };
+            for (int i = 0; i < 6; i++) {
+                base[abilityOffsets[i]] = static_cast<uint8_t>(arm.newAbilities[i]);
+                tempBase[abilityOffsets[i]] = static_cast<uint8_t>(arm.oldAbilities[i]);
+            }
+            Put<uint8_t>(base + 0x48, arm.attackBase);
+            Put<uint8_t>(base + 0x4A, arm.saves[0]);
+            Put<uint8_t>(base + 0x4B, arm.saves[1]);
+            Put<uint8_t>(base + 0x4C, arm.saves[2]);
+            Put<SHORT>(base + 0x1C, static_cast<SHORT>(arm.hitPoints));
+            Put<SHORT>(base + 0x1E, static_cast<SHORT>(arm.maxHitPointsBase));
+            Put<uint8_t>(base + 0x82, static_cast<uint8_t>(arm.level - 1));
+            Put<uint8_t>(base + 0x83 + arm.nClass - 1, static_cast<uint8_t>(arm.level - 1));
+            for (int i = 0; i < 64; i++) {
+                Put<uint8_t>(base + 0x210 + i, static_cast<uint8_t>(i * 3 + 1));
+                Put<uint8_t>(base + 0x1D0 + i, static_cast<uint8_t>(i * 5 + 2));
+            }
+            for (int i = 0; i < 24; i++) {
+                Put<uint8_t>(base + 0x1B8 + i, static_cast<uint8_t>(i + 7));
+            }
+            Put<uint8_t>(derived + 0x46, static_cast<uint8_t>(arm.level - 1));
+            Put<uint8_t>(derived + 0x47 + arm.nClass - 1, static_cast<uint8_t>(arm.level - 1));
+            Put<SHORT>(derived + 0x4, static_cast<SHORT>(arm.maxHP));
+            Put<SHORT>(derived + 0x94, 0);
+            Put<uint8_t>(sprite + 0x3E36 + 6, 2);
+            Put<uint8_t>(sprite + 0x3E36 + 7, 1);
+            Put<uint8_t>(sprite + 0x3E36 + 8, 3);
+            Put<uint8_t>(sprite + 0x3E36 + 0x14, 2);
+            Put<uint8_t>(sprite + 0x3E36 + 0x15, 0x13);
+            Put<uint8_t>(sprite + 0x3E36 + 0x18, 0x44);
+            Put<uint8_t>(sprite + 0x7282, 0x11);
+            Put<uint8_t>(sprite + 0x7283, 0x22);
+            Put<uint8_t>(sprite + 0x7284, 0x33);
+            Put<int32_t>(sprite + 0x728E, 0x44);
+            Put<int32_t>(sprite + 0x562C, 0);
+            Put<int32_t>(sprite + 0x7234, 77);
+            Put<uint8_t>(engine.screen + kClassOffset, arm.nClass);
+            Put<uint8_t>(engine.screen + 0x12C + 6, 1);
+            Put<uint8_t>(engine.screen + 0x12C + 7, 0);
+            Put<uint8_t>(engine.screen + 0x12C + 8, 5);
+            Put<uint8_t>(engine.screen + 0x12C + 0x14, 1);
+            Put<uint8_t>(engine.screen + 0x12C + 0x15, 0x11);
+            Put<uint32_t>(engine.screen + kCharTempBaseStatsOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(tempBase)));
+            Put<uint8_t>(engine.screen + 0x86A, 0);
+            g_wallSprite = sprite;
+            g_wallLog.clear();
+            oracle_test::EntryPatch nextPatch(kOrigGetNextLevel, reinterpret_cast<const void*>(&WallRecordGetNextLevel));
+            oracle_test::EntryPatch savePatch(kOrigGetSavingThrow, reinterpret_cast<const void*>(&WallRecordGetSavingThrow));
+            oracle_test::EntryPatch hpPatch(kOrigGetStartingHitPoints, reinterpret_cast<const void*>(&WallRecordGetStartingHitPoints));
+            oracle_test::EntryPatch attackPatch(kOrigSub546B60, reinterpret_cast<const void*>(&WallRecordSub546B60));
+            oracle_test::EntryPatch layPatch(kOrigGetLayOnHands, reinterpret_cast<const void*>(&WallRecordGetLayOnHands));
+            oracle_test::EntryPatch effectPatch(kOrigProcessEffectList, reinterpret_cast<const void*>(&WallRecordProcessEffectList));
+            reinterpret_cast<void(__fastcall*)(void*, void*, void*)>(0x5D8EA0)(engine.screen, nullptr, sprite);
+            originalLog = g_wallLog;
+            std::memcpy(original.saves, base + 0x4A, 3);
+            original.attackBase = base[0x48];
+            original.characterLevel = base[0x82];
+            std::memcpy(original.classLevels, base + 0x83, 11);
+            std::memcpy(original.skills, base + 0x210, 64);
+            std::memcpy(original.featValues, base + 0x1D0, 64);
+            std::memcpy(original.featFlags, base + 0x1B8, 24);
+            std::memcpy(original.copyFlags, engine.screen + 0x17A8, 24);
+            std::memcpy(original.copyValues, engine.screen + 0x17C0, 64);
+            std::memcpy(original.copySkills, engine.screen + 0x1800, 64);
+            std::memcpy(&original.maxHitPointsBase, base + 0x1E, 2);
+            std::memcpy(&original.hitPoints, base + 0x1C, 2);
+            std::memcpy(&original.derivedMaxHP, derived + 0x4, 2);
+            std::memcpy(&original.layOnHands, derived + 0x94, 2);
+            original.derivedLevel = derived[0x46];
+            std::memcpy(original.derivedClassLevels, derived + 0x47, 11);
+            std::memcpy(&original.field86A, engine.screen + 0x86A, 4);
+            original.f7282 = sprite[0x7282];
+            original.f7283 = sprite[0x7283];
+            original.f7284 = sprite[0x7284];
+            std::memcpy(&original.f728E, sprite + 0x728E, 4);
+            std::memcpy(&original.f562C, sprite + 0x562C, 4);
+            std::memcpy(&original.hpConOld, sprite + 0x7234, 4);
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        auto* tempBase = reinterpret_cast<CCreatureFileHeader*>(new uint8_t[sizeof(CCreatureFileHeader)]());
+        new (&sprite->m_derivedStats) CDerivedStats();
+        BYTE* baseAbilities[6] = { &sprite->m_baseStats.m_STRBase, &sprite->m_baseStats.m_INTBase,
+            &sprite->m_baseStats.m_WISBase, &sprite->m_baseStats.m_DEXBase, &sprite->m_baseStats.m_CONBase,
+            &sprite->m_baseStats.m_CHRBase };
+        BYTE* tempAbilities[6] = { &tempBase->m_STRBase, &tempBase->m_INTBase, &tempBase->m_WISBase,
+            &tempBase->m_DEXBase, &tempBase->m_CONBase, &tempBase->m_CHRBase };
+        for (int i = 0; i < 6; i++) {
+            *baseAbilities[i] = static_cast<BYTE>(arm.newAbilities[i]);
+            *tempAbilities[i] = static_cast<BYTE>(arm.oldAbilities[i]);
+        }
+        sprite->m_baseStats.m_attackBase = arm.attackBase;
+        sprite->m_baseStats.m_saveVSFortitudeBase = arm.saves[0];
+        sprite->m_baseStats.m_saveVSReflexBase = arm.saves[1];
+        sprite->m_baseStats.m_saveVSWillBase = arm.saves[2];
+        sprite->m_baseStats.m_hitPoints = static_cast<SHORT>(arm.hitPoints);
+        sprite->m_baseStats.m_maxHitPointsBase = static_cast<WORD>(arm.maxHitPointsBase);
+        sprite->m_baseStats.m_characterLevel = static_cast<BYTE>(arm.level - 1);
+        sprite->m_baseStats.m_classLevels[arm.nClass - 1] = static_cast<BYTE>(arm.level - 1);
+        for (int i = 0; i < 64; i++) {
+            sprite->m_baseStats.m_skills[i] = static_cast<BYTE>(i * 3 + 1);
+            (&sprite->m_baseStats.m_featBow)[i] = static_cast<BYTE>(i * 5 + 2);
+        }
+        for (int i = 0; i < 24; i++) {
+            reinterpret_cast<BYTE*>(sprite->m_baseStats.m_feats)[i] = static_cast<BYTE>(i + 7);
+        }
+        sprite->m_derivedStats.m_nLevel = static_cast<BYTE>(arm.level - 1);
+        sprite->m_derivedStats.m_nClassLevels[arm.nClass - 1] = static_cast<BYTE>(arm.level - 1);
+        sprite->m_derivedStats.m_nMaxHitPoints = static_cast<SHORT>(arm.maxHP);
+        sprite->m_derivedStats.m_nLayOnHandsAmount = 0;
+        sprite->m_startTypeAI.m_nRace = 2;
+        sprite->m_startTypeAI.m_nSubRace = 1;
+        sprite->m_startTypeAI.m_nClass = 3;
+        sprite->m_startTypeAI.m_nGender = 2;
+        sprite->m_startTypeAI.m_nAlignment = 0x13;
+        sprite->m_startTypeAI.m_nClassMask = 0x44;
+        sprite->field_7282 = 0x11;
+        sprite->field_7283 = 0x22;
+        sprite->field_7284 = 0x33;
+        sprite->field_728E = 0x44;
+        sprite->field_562C = 0;
+        sprite->m_nHPCONBonusTotalOld = 77;
+        our.Screen()->m_nClass = arm.nClass;
+        our.Screen()->m_typeAI.m_nRace = 1;
+        our.Screen()->m_typeAI.m_nSubRace = 0;
+        our.Screen()->m_typeAI.m_nClass = 5;
+        our.Screen()->m_typeAI.m_nGender = 1;
+        our.Screen()->m_typeAI.m_nAlignment = 0x11;
+        our.Screen()->m_pTempBaseStats = tempBase;
+        our.Screen()->field_86A = 0;
+        g_wallSprite = sprite;
+        g_wallLog.clear();
+        oracle_test::EntryPatch nextPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGetNextLevel)),
+            reinterpret_cast<const void*>(&WallRecordGetNextLevel));
+        oracle_test::EntryPatch savePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGetSavingThrow)),
+            reinterpret_cast<const void*>(&WallRecordGetSavingThrow));
+        oracle_test::EntryPatch hpPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGetStartingHitPoints)),
+            reinterpret_cast<const void*>(&WallRecordGetStartingHitPoints));
+        oracle_test::EntryPatch attackPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSub546B60)),
+            reinterpret_cast<const void*>(&WallRecordSub546B60));
+        oracle_test::EntryPatch layPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGetLayOnHands)),
+            reinterpret_cast<const void*>(&WallRecordGetLayOnHands));
+        oracle_test::EntryPatch effectPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallProcessEffectList)),
+            reinterpret_cast<const void*>(&WallRecordProcessEffectList));
+        our.Screen()->LevelUpStartAbilities(sprite);
+        const std::vector<std::string> oursLog = g_wallLog;
+        ctx.CountInputs(1);
+        for (int i = 0; i < 3; i++) {
+            const BYTE oursSave = i == 0 ? sprite->m_baseStats.m_saveVSFortitudeBase
+                : (i == 1 ? sprite->m_baseStats.m_saveVSReflexBase : sprite->m_baseStats.m_saveVSWillBase);
+            oracle::Compare(ctx, static_cast<int32_t>(original.saves[i]), static_cast<int32_t>(oursSave));
+        }
+        oracle::Compare(ctx, static_cast<int32_t>(original.attackBase), static_cast<int32_t>(sprite->m_baseStats.m_attackBase));
+        oracle::Compare(ctx, static_cast<int32_t>(original.characterLevel),
+            static_cast<int32_t>(sprite->m_baseStats.m_characterLevel));
+        oracle::Compare(ctx, std::string(reinterpret_cast<char*>(original.classLevels), 11),
+            std::string(reinterpret_cast<char*>(sprite->m_baseStats.m_classLevels), 11));
+        oracle::Compare(ctx, std::string(reinterpret_cast<char*>(original.skills), 64),
+            std::string(reinterpret_cast<char*>(sprite->m_baseStats.m_skills), 64));
+        oracle::Compare(ctx, std::string(reinterpret_cast<char*>(original.featValues), 64),
+            std::string(reinterpret_cast<char*>(&sprite->m_baseStats.m_featBow), 64));
+        oracle::Compare(ctx, std::string(reinterpret_cast<char*>(original.featFlags), 24),
+            std::string(reinterpret_cast<char*>(sprite->m_baseStats.m_feats), 24));
+        oracle::Compare(ctx, std::string(reinterpret_cast<char*>(original.copyFlags), 24),
+            std::string(reinterpret_cast<char*>(our.Screen()->m_levelUpFeatFlags), 24));
+        oracle::Compare(ctx, std::string(reinterpret_cast<char*>(original.copyValues), 64),
+            std::string(reinterpret_cast<char*>(our.Screen()->m_levelUpFeatValues), 64));
+        oracle::Compare(ctx, std::string(reinterpret_cast<char*>(original.copySkills), 64),
+            std::string(reinterpret_cast<char*>(our.Screen()->m_levelUpSkills), 64));
+        oracle::Compare(ctx, static_cast<int32_t>(original.maxHitPointsBase),
+            static_cast<int32_t>(sprite->m_baseStats.m_maxHitPointsBase));
+        oracle::Compare(ctx, static_cast<int32_t>(original.hitPoints), static_cast<int32_t>(sprite->m_baseStats.m_hitPoints));
+        oracle::Compare(ctx, static_cast<int32_t>(original.derivedMaxHP),
+            static_cast<int32_t>(sprite->m_derivedStats.m_nMaxHitPoints));
+        oracle::Compare(ctx, static_cast<int32_t>(original.layOnHands),
+            static_cast<int32_t>(sprite->m_derivedStats.m_nLayOnHandsAmount));
+        oracle::Compare(ctx, static_cast<int32_t>(original.derivedLevel),
+            static_cast<int32_t>(sprite->m_derivedStats.m_nLevel));
+        oracle::Compare(ctx, std::string(reinterpret_cast<char*>(original.derivedClassLevels), 11),
+            std::string(reinterpret_cast<char*>(sprite->m_derivedStats.m_nClassLevels), 11));
+        oracle::Compare(ctx, original.field86A, our.Screen()->field_86A);
+        oracle::Compare(ctx, static_cast<int32_t>(original.f7282), static_cast<int32_t>(sprite->field_7282));
+        oracle::Compare(ctx, static_cast<int32_t>(original.f7283), static_cast<int32_t>(sprite->field_7283));
+        oracle::Compare(ctx, static_cast<int32_t>(original.f7284), static_cast<int32_t>(sprite->field_7284));
+        oracle::Compare(ctx, original.f728E, sprite->field_728E);
+        oracle::Compare(ctx, original.f562C, sprite->field_562C);
+        oracle::Compare(ctx, original.hpConOld, static_cast<int32_t>(sprite->m_nHPCONBonusTotalOld));
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
+// --- 0x5D8B50 CScreenCharacter::sub_5D8B50 ---------------------------------
+
+std::vector<std::string> g_b2SubCols = { "ID" };
+std::vector<std::string> g_b2SubRows = { "R0", "R1", "R2", "R3", "R4", "R5" };
+std::vector<std::string> g_b2SubCells = { "5", "6", "7", "8", "9", "99" };
+const std::string g_b2SubDef = "4";
+
+std::vector<std::string> WallSrTableCols() { return { "SRFILE" }; }
+std::vector<std::string> WallSrTableRows()
+{
+    return { "HUMAN", "ELF", "HALF_ELF", "DWARF", "HALFLING", "GNOME", "HALF_ORC" };
+}
+std::vector<std::string> WallSrTableCells()
+{
+    return { "SRHUMAN", "SRELF", "SRHALF", "SRDWARF", "SRHALF2", "SRGNOME", "SRORC" };
+}
+
+std::vector<std::string> WallSrListCols() { return { "C0", "C1", "C2", "C3" }; }
+std::vector<std::string> WallSrListRows()
+{
+    std::vector<std::string> rows;
+    for (int i = 0; i < 16; i++) {
+        rows.push_back("L" + std::to_string(i));
+    }
+    return rows;
+}
+std::vector<std::string> WallSrListCells()
+{
+    std::vector<std::string> cells;
+    for (int i = 0; i < 16; i++) {
+        cells.push_back("0");
+        cells.push_back("0");
+        cells.push_back("0");
+        cells.push_back(std::to_string(6000 + i * 10));
+    }
+    return cells;
+}
+
+void __fastcall WallRecordC2DArrayLoadOriginal(void* self, void* edx, const void* resref)
+{
+    (void)edx;
+    std::string ref = WallRefString(resref);
+    WallAdd("load ref=" + ref);
+    FillOriginalC2DArray(static_cast<uint8_t*>(self), g_b2SubCols, g_b2SubRows, g_b2SubCells, g_b2SubDef);
+}
+
+void __fastcall WallRecordC2DArrayLoadOurs(void* self, void* edx, const void* resref)
+{
+    (void)edx;
+    std::string ref = WallRefString(resref);
+    WallAdd("load ref=" + ref);
+    std::string text = TableText(g_b2SubCols, g_b2SubRows, g_b2SubCells, g_b2SubDef);
+    reinterpret_cast<C2DArray*>(self)->LoadText(CString(text.c_str()));
+}
+
+__declspec(noinline) void B2ProbeC2DArrayLoad(C2DArray* self, const CResRef& ref)
+{
+    self->Load(ref);
+    g_wallProbeSink = 115;
+}
+
+constexpr uintptr_t kOrigC2DArrayLoad = 0x402B70;
+
+void WallSub5D8B50Case(CaseContext& ctx)
+{
+    struct Arm {
+        BYTE race;
+        BYTE subrace;
+    };
+    std::vector<Arm> arms;
+    for (BYTE sub = 0; sub <= 6; sub++) {
+        arms.push_back({ CAIOBJECTTYPE_R_HUMAN, sub });
+    }
+    for (BYTE race : { static_cast<BYTE>(CAIOBJECTTYPE_R_ELF), static_cast<BYTE>(CAIOBJECTTYPE_R_DWARF),
+             static_cast<BYTE>(CAIOBJECTTYPE_R_HALFLING), static_cast<BYTE>(CAIOBJECTTYPE_R_GNOME),
+             static_cast<BYTE>(CAIOBJECTTYPE_R_HALF_ORC) }) {
+        arms.push_back({ race, 0 });
+    }
+    for (const Arm& arm : arms) {
+        ctx.SetInputs("race " + Num(arm.race) + ", subrace " + Num(arm.subrace));
+        std::vector<std::string> originalLog;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            FillOriginalC2DArray(engine.game + 0x1348, WallSrTableCols(), WallSrTableRows(), WallSrTableCells(), "");
+            FillOriginalC2DArray(engine.game + 0x136C, WallSrListCols(), WallSrListRows(), WallSrListCells(), "7777");
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            Put<uint8_t>(sprite + 0x3E36 + 6, arm.race);
+            Put<uint8_t>(sprite + 0x3E36 + 7, arm.subrace);
+            uint8_t* text = new uint8_t[0xB00]();
+            Put<uint32_t>(text + kControlIdOffset, 0);
+            std::vector<uint8_t*> controls = { text };
+            uint8_t* panel = WallMakePanel(53, controls);
+            std::vector<uint8_t*> panels = { panel };
+            WallAttachOriginalPanels(engine.screen, panels);
+            g_wallTextDisplay = text;
+            g_wallLog.clear();
+            oracle_test::EntryPatch loadPatch(kOrigC2DArrayLoad, reinterpret_cast<const void*>(&WallRecordC2DArrayLoadOriginal));
+            oracle_test::EntryPatch fetchPatch(kOrigFetchString, reinterpret_cast<const void*>(&WallRecordFetchStringOriginal));
+            oracle_test::EntryPatch removePatch(kOrigRemoveAll, reinterpret_cast<const void*>(&WallRecordRemoveAll));
+            oracle_test::EntryPatch displayPatch(kOrigDisplayString, reinterpret_cast<const void*>(&WallRecordDisplayString));
+            reinterpret_cast<void(__fastcall*)(void*, void*, void*)>(0x5D8B50)(engine.screen, nullptr, sprite);
+            originalLog = g_wallLog;
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        new (&our.Game()->m_ruleTables.m_tSrTable) C2DArray();
+        our.Game()->m_ruleTables.m_tSrTable.LoadText(
+            CString(TableText(WallSrTableCols(), WallSrTableRows(), WallSrTableCells(), "").c_str()));
+        new (&our.Game()->m_ruleTables.m_tSrList) C2DArray();
+        our.Game()->m_ruleTables.m_tSrList.LoadText(
+            CString(TableText(WallSrListCols(), WallSrListRows(), WallSrListCells(), "7777").c_str()));
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        sprite->m_startTypeAI.m_nRace = arm.race;
+        sprite->m_startTypeAI.m_nSubRace = arm.subrace;
+        uint8_t* text = new uint8_t[0xB00]();
+        Put<uint32_t>(text + kControlIdOffset, 0);
+        std::vector<uint8_t*> controls = { text };
+        uint8_t* panel = WallMakePanel(53, controls);
+        std::vector<uint8_t*> panels = { panel };
+        WallAttachOursPanels(our.Screen(), panels);
+        g_wallTextDisplay = text;
+        g_wallLog.clear();
+        oracle_test::EntryPatch loadPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeC2DArrayLoad)),
+            reinterpret_cast<const void*>(&WallRecordC2DArrayLoadOurs));
+        oracle_test::EntryPatch fetchPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeFetchString)),
+            reinterpret_cast<const void*>(&WallRecordFetchStringOurs));
+        oracle_test::EntryPatch removePatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallRemoveAll)),
+            reinterpret_cast<const void*>(&WallRecordRemoveAll));
+        oracle_test::EntryPatch displayPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeDisplayString)),
+            reinterpret_cast<const void*>(&WallRecordDisplayString));
+        our.Screen()->sub_5D8B50(sprite);
+        const std::vector<std::string> oursLog = g_wallLog;
+        ctx.CountInputs(1);
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("ui_character/ctor", ScreenCtorCase);
@@ -5400,11 +5924,9 @@ ORACLE_CASE("ui_character/update_class_selection_panel", WallUpdateClassSelectio
 ORACLE_CASE("ui_character/summon_next_popup", WallSummonNextPopupCase);
 ORACLE_CASE("ui_character/text_character_sheet", WallTextCharacterSheetCase);
 ORACLE_CASE("ui_character/character_spell_render", WallCharacterSpellRenderCase);
+ORACLE_CASE("ui_character/sub_5d8b50", WallSub5D8B50Case);
+ORACLE_CASE("ui_character/levelup_start_abilities", WallLevelUpStartAbilitiesCase);
 
-ORACLE_CASE_PENDING("ui_character/sub_5d8b50", nullptr,
-    "0x5D8B50 still needs the SRTABLE/SRLIST 2DA lookup and C2DArray::Load of the race-selected subrace file (a disk/CDimm read) before its popup-57 DisplayString; W9 stubbed the font/TLK Demand path for the other rows and left this file load");
-ORACLE_CASE_PENDING("ui_character/levelup_start_abilities", nullptr,
-    "0x5D8EA0 still needs the absent XPLEVEL/HP*/save tables through GetNextLevel/GetSavingThrow/GetStartingHitPoints/sub_546B60/GetLayOnHandsAmount plus the sprite effect machinery; W9 could stub ProcessEffectList but not the five missing rule tables");
 ORACLE_CASE_PENDING("ui_character/update_main_panel", nullptr,
     "0x5DBDE0 aggregates UpdateGeneralInformation/UpdateEquipmentInformation/UpdateMiscInformation over the absent class/race/equipment tables and FetchString/DisplayString; W9 cased the label-only panel writers it calls and left this aggregator");
 ORACLE_CASE_PENDING("ui_character/update_general_information", nullptr,
