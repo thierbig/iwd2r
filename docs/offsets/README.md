@@ -26,3 +26,15 @@ uv run --with pyelftools python3 -I tools/offset_table.py \
 ```
 
 Win32 offsets are the ones MSVC stored in the PDB, read with the MSF/TPI reader from [sad0/ie-pdb2linux](https://github.com/sad0/ie-pdb2linux) (MIT, vendored in `third_party/ie_pdb2linux`). Linux offsets come from the binary's DWARF. The upstream tool also models Linux layouts from a PDB alone; that model assumes both targets compile the same source, which `compat/` does not, so this table reads the real Linux binary instead.
+
+## Cross-check against IEexHelper
+
+[`ieexhelper-vs-ours.tsv`](ieexhelper-vs-ours.tsv) compares our Win32 layouts with `engine_structs.h` from IEexHelper (Bubb13, RedChimera/IEexHelper @ `9842a98b5d3f`, used with the author's permission). That header describes 536 engine structs with `#pragma pack(1)` and explicit `_0xNNNN` padding, so its member offsets are the original exe's, worked out independently of this project. clang computes its layouts for `i386-pc-windows-msvc`; the tool then compares them member by member with the PDB offsets above.
+
+First run (2026-12-16): of 177 classes both sides define, 31 have members at different offsets, 275 members in all. [`ieexhelper-vs-ours-first.tsv`](ieexhelper-vs-ours-first.tsv) lists the first divergent member of each class, with the offset our own header comment gives. In 25 of the 31 that comment agrees with IEexHelper: the author read the right offset off the exe, but the compiled struct drifts (a missing pack, a field one size too big, padding the exe does not have). Spot-checked against the exe: the `CGameArea` constructor stores `m_iPicked` at `+0x246` (0x469E88), where IEexHelper and our comment put it; our build puts it at `+0x248`.
+
+Every row is a candidate, not a verdict: fix a layout only after an exe access (a constructor store, a marshal read) confirms the offset, and pin it with a `static_assert(offsetof(...))` on 32-bit builds. Size-only differences within 4-byte tail rounding are filtered out, since `pack(1)` sizes are not rounded the way the exe's allocations are.
+
+```
+python3 -I tools/ieex_layout_check.py <IEexHelper checkout> [docs/offsets]
+```

@@ -1,0 +1,32 @@
+class	first_divergent_member	ieexhelper_win32	ours_win32	our_header_comment	header
+CVisibilityMap	m_nMapSize	0xa	0xc	0xa	CVisibility.h
+CGameEffect	m_secondaryType	0x4c	0xcc		CGameEffect.h
+CGameEffectDamage	CGameEffect::m_secondaryType	0x4c	0xcc		CGameEffect.h
+CGameEffectTimeStop	CGameEffect::m_secondaryType	0x4c	0xcc		CGameEffect.h
+CUIControlTextDisplay	m_plstStrings	0x52	0x54	0x52	CUIControlTextDisplay.h
+CProjectile	m_effectList	0x7e	0x80	0x7e	CProjectile.h
+CVidMode	rgbGlobalTint	0xa4	0xa8	0xa4	CVidMode.h
+CGameStatic	m_vidCell	0xba	0xbc	0xbc	CGameStatic.h
+CSearchBitmap	m_pDynamicCost	0xba	0xb8	0xba	CSearchBitmap.h
+CUIPanel	m_bNeedAsyncUpdate	0x108	0x10c	0x108	CUIPanel.h
+CScreenInventory	m_pTempItem	0x110	0x114	0x110	CScreenInventory.h
+CScreenWorld	m_playerShutdown	0x12a	0x12c	0x12a	CScreenWorld.h
+CInfinity	m_ptScrollDest	0x18e	0x190	0x18e	CInfinity.h
+CProjectileArea	CProjectileSingleTarget::m_palette	0x19a	0x1b4	0x19a	CProjectileSingleTarget.h
+CProjectileSingleTarget	m_palette	0x19a	0x1b4	0x19a	CProjectileSingleTarget.h
+CProjectileSpellHit	CProjectileSingleTarget::m_palette	0x19a	0x1b4	0x19a	CProjectileSingleTarget.h
+CScreenCreateChar	m_animation	0x19a	0x198	0x196	CScreenCreateChar.h
+CGameArea	m_iPicked	0x246	0x248	0x246	CGameArea.h
+CProjectileShaft	m_palette	0x26c	0x288	0x26c	CProjectileShaft.h
+CGameAnimationTypeCharacter	m_currentVidCell	0x414	0x410	0x414	CGameAnimationTypeCharacter.h
+CScreenOptions	m_lPopupStack	0x434	0x438	0x434	CScreenOptions.h
+CScreenStore	m_lGroupItems	0x448	0x44c	0x448	CScreenStore.h
+CScreenConnection	m_lPopupStack	0x44a	0x44c	0x44a	CScreenConnection.h
+CCacheStatus	m_vidFont	0x458	0x454	0x458	CCacheStatus.h
+CDerivedStats	m_cRegeneratedPersistantEffectList	0x554	0x53c	0x554	CDerivedStats.h
+CGameContainer	m_lstItems	0x5ae	0x5b0	0x5ae	CGameContainer.h
+CGameDoor	m_pClosedPolygon	0x5ce	0x5d0	0x5ce	CGameDoor.h
+CScreenCharacter	m_lPopupStack	0x62a	0x5a0	0x62a	CScreenCharacter.h
+CGameSprite	m_tempStats	0x1778	0x163c	0x1778	CGameSprite.h
+CInfGame	m_bGameLoaded	0x1b7e	0x1b80	0x1b7e	CInfGame.h
+CBaldurChitin	m_pEngineStart	0x1c58	0x1c84	0x1c84	CBaldurChitin.h
