@@ -70,7 +70,7 @@ void CGameText::SetText(const CPoint& pt, BYTE nDuration, BYTE nBeginFade, const
         // __LINE__: 222
         UTIL_ASSERT(m_szLine != NULL);
 
-        m_nLines = CUtil::SplitString(&m_textFont,
+        m_nLines = static_cast<BYTE>(CUtil::SplitString(&m_textFont,
             sMutableText,
             static_cast<WORD>(size.cx - 2 * PADDING.cx),
             m_nMaxLines,
@@ -78,7 +78,7 @@ void CGameText::SetText(const CPoint& pt, BYTE nDuration, BYTE nBeginFade, const
             FALSE,
             TRUE,
             TRUE,
-            -1);
+            -1));
 
         m_textFont.GetRes()->Release();
     }
