@@ -64,7 +64,9 @@
 #pragma warning(disable : 4121 4201)
 #endif
 #include "C2DArray.h"
+#include "CAIScript.h"
 #include "CBaldurChitin.h"
+#include "CMessage.h"
 #include "CDimm.h"
 #include "CIcon.h"
 #include "CMultiplayerSettings.h"
@@ -8729,6 +8731,1251 @@ void WallUpdateGeneralInformationCase(CaseContext& ctx)
     }
 }
 
+// --- 0x5E2210 OnDoneButtonClick and 0x5E3B80 OnCancelButtonClick ------------
+
+int32_t g_wallSummonPreviousResult;
+int32_t g_wallIsDoneResult;
+int32_t g_wallUnexportable;
+int32_t g_wallExtraFeats;
+int32_t g_wallExtraSkillPoints;
+int32_t g_wallCharSlot = 2;
+int32_t g_wallFixedPortrait = 3;
+std::string g_wallEditText;
+CResRef g_b2ResRef("X");
+
+int32_t __fastcall WallRecordSummonPrevious(void* self, void* edx, uint32_t id, void* sprite)
+{
+    (void)edx;
+    WallAdd(std::string("summonPrev self=") + (self == g_wallScreen ? "1" : "0") + " popup=" + Num(id)
+        + " sprite=" + (sprite == g_wallSprite ? "1" : "0"));
+    return g_wallSummonPreviousResult;
+}
+
+__declspec(noinline) int32_t B2ProbeSummonPrevious(CScreenCharacter* self, DWORD id, CGameSprite* sprite)
+{
+    const int32_t result = self->SummonPreviousPopup(id, sprite) ? 1 : 0;
+    g_wallProbeSink = 200;
+    return result;
+}
+
+void __fastcall WallRecordLevelUpStart(void* self, void* edx, void* sprite)
+{
+    (void)self;
+    (void)edx;
+    WallAdd(std::string("levelUpStart sprite=") + (sprite == g_wallSprite ? "1" : "0"));
+}
+
+__declspec(noinline) void B2ProbeLevelUpStart(CScreenCharacter* self, CGameSprite* sprite)
+{
+    self->LevelUpStartAbilities(sprite);
+    g_wallProbeSink = 201;
+}
+
+int32_t __fastcall WallRecordIsDone(void* self, void* edx, void* sprite)
+{
+    (void)self;
+    (void)edx;
+    WallAdd(std::string("isDoneClickable sprite=") + (sprite == g_wallSprite ? "1" : "0"));
+    return g_wallIsDoneResult;
+}
+
+__declspec(noinline) int32_t B2ProbeIsDone(CScreenCharacter* self, CGameSprite* sprite)
+{
+    const int32_t result = self->IsDoneButtonClickable(sprite) ? 1 : 0;
+    g_wallProbeSink = 202;
+    return result;
+}
+
+void __fastcall WallRecordOnErrorClick(void* self, void* edx, int button)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("onErrorButton " + Num(button));
+}
+
+__declspec(noinline) void B2ProbeOnErrorClick(CScreenCharacter* self, INT button)
+{
+    self->OnErrorButtonClick(button);
+    g_wallProbeSink = 203;
+}
+
+void __fastcall WallRecordScriptRead(void* self, void* edx, uint32_t lo, uint32_t hi, int playerScript)
+{
+    (void)self;
+    (void)edx;
+    uint8_t bytes[8];
+    std::memcpy(bytes, &lo, 4);
+    std::memcpy(bytes + 4, &hi, 4);
+    std::string res;
+    for (int i = 0; i < 8 && bytes[i] != 0; i++) {
+        res.push_back(static_cast<char>(bytes[i]));
+    }
+    WallAdd("scriptRead res=" + res + " player=" + Num(playerScript));
+}
+
+__declspec(noinline) void B2ProbeScriptRead(CAIScript* self, CResRef ref, BOOL playerScript)
+{
+    self->Read(ref, playerScript);
+    g_wallProbeSink = 204;
+}
+
+int32_t __fastcall WallRecordHaveUnexportable(void* self, void* edx)
+{
+    (void)edx;
+    WallAdd(std::string("haveUnexportable self=") + (self == g_wallSprite ? "1" : "0"));
+    return g_wallUnexportable;
+}
+
+__declspec(noinline) int32_t B2ProbeHaveUnexportable(CGameSprite* self)
+{
+    const int32_t result = self->HaveUnexportableItems() ? 1 : 0;
+    g_wallProbeSink = 205;
+    return result;
+}
+
+int32_t __fastcall WallRecordExtraFeats(void* self, void* edx, int classArg)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("extraFeats class=" + Num(classArg & 0xFF));
+    return g_wallExtraFeats;
+}
+
+__declspec(noinline) int32_t B2ProbeExtraFeats(CGameSprite* self, BYTE nClass)
+{
+    const int32_t result = self->GetExtraFeats(nClass);
+    g_wallProbeSink = 206;
+    return result;
+}
+
+int32_t __fastcall WallRecordExtraSkillPoints(void* self, void* edx, int classArg)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("extraSkillPoints class=" + Num(classArg & 0xFF));
+    return g_wallExtraSkillPoints;
+}
+
+__declspec(noinline) int32_t B2ProbeExtraSkillPoints(CGameSprite* self, BYTE nClass)
+{
+    const int32_t result = self->GetExtraSkillPoints(nClass);
+    g_wallProbeSink = 207;
+    return result;
+}
+
+void __fastcall WallRecordBroadcastSlot(void* self, void* edx, int all, int slot, int progress)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("broadcastSlot all=" + Num(all) + " slot=" + Num(slot) + " progress=" + Num(progress));
+}
+
+__declspec(noinline) void B2ProbeBroadcastSlot(CBaldurMessage* self, BOOLEAN all, INT slot, BOOLEAN progress)
+{
+    self->BroadcastUpdateCharacterSlot(all, slot, progress);
+    g_wallProbeSink = 208;
+}
+
+int32_t __fastcall WallRecordCharacterSlotFromId(void* self, void* edx, int32_t id)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("slotFromId id=" + Num(id));
+    return g_wallCharSlot;
+}
+
+__declspec(noinline) int32_t B2ProbeCharacterSlotFromId(CInfGame* self, LONG id)
+{
+    const int32_t result = self->GetCharacterSlotFromId(id);
+    g_wallProbeSink = 209;
+    return result;
+}
+
+int32_t __fastcall WallRecordFixedPortrait(void* self, void* edx, int32_t id)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("fixedPortrait id=" + Num(id));
+    return g_wallFixedPortrait;
+}
+
+__declspec(noinline) int32_t B2ProbeFixedPortrait(CInfGame* self, LONG id)
+{
+    const int32_t result = self->GetFixedOrderCharacterPortraitNum(id);
+    g_wallProbeSink = 210;
+    return result;
+}
+
+void __fastcall WallRecordSetSkillValue(void* self, void* edx, int skill, int value)
+{
+    (void)edx;
+    WallAdd(std::string("setSkillValue self=") + (self == g_wallSprite ? "1" : "0") + " skill=" + Num(skill)
+        + " value=" + Num(value));
+}
+
+__declspec(noinline) void B2ProbeSetSkillValue(CGameSprite* self, UINT skill, INT value)
+{
+    self->SetSkillValue(skill, value);
+    g_wallProbeSink = 211;
+}
+
+void __fastcall WallRecordSetFeatValue(void* self, void* edx, int feat, int value)
+{
+    (void)edx;
+    WallAdd(std::string("setFeatValue self=") + (self == g_wallSprite ? "1" : "0") + " feat=" + Num(feat)
+        + " value=" + Num(value));
+}
+
+__declspec(noinline) void B2ProbeSetFeatValue(CGameSprite* self, UINT feat, INT value)
+{
+    self->SetFeatValue(feat, value);
+    g_wallProbeSink = 212;
+}
+
+uint32_t __fastcall WallRecordGetFeatId(void* self, void* edx, uint32_t index)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("getFeatId index=" + Num(index));
+    return index * 2 + 1;
+}
+
+__declspec(noinline) uint32_t B2ProbeGetFeatId(CRuleTables* self, DWORD index)
+{
+    const uint32_t result = self->GetFeatId(index);
+    g_wallProbeSink = 213;
+    return result;
+}
+
+void __fastcall WallRecordManagerInvalidate(void* self, void* edx, const void* rect)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("managerInvalidate rect=" + std::string(rect == nullptr ? "null" : "nonNull"));
+}
+
+__declspec(noinline) void B2ProbeManagerInvalidate(CUIManager* self, const CRect* rect)
+{
+    self->InvalidateRect(rect);
+    g_wallProbeSink = 214;
+}
+
+void* __fastcall B2OursGetText(void*, void*, void* sret)
+{
+    new (sret) CString(g_wallEditText.c_str());
+    return sret;
+}
+
+void* __fastcall B2OriginalGetText(void*, void*, void* sret)
+{
+    reinterpret_cast<OriginalCStringFn>(kOriginalCString)(sret, nullptr, g_wallEditText.c_str());
+    return sret;
+}
+
+constexpr uintptr_t kOrigSummonPrevious = 0x5E1B20;
+constexpr uintptr_t kOrigLevelUpStart = 0x5D8EA0;
+constexpr uintptr_t kOrigIsDone = 0x5E1F50;
+constexpr uintptr_t kOrigOnErrorClick = 0x5E7FF0;
+constexpr uintptr_t kOrigScriptRead = 0x40F160;
+constexpr uintptr_t kOrigHaveUnexportable = 0x723350;
+constexpr uintptr_t kOrigExtraFeats = 0x763CB0;
+constexpr uintptr_t kOrigExtraSkillPoints = 0x763DA0;
+constexpr uintptr_t kOrigBroadcastSlot = 0x42DCF0;
+constexpr uintptr_t kOrigCharacterSlotFromId = 0x5BD690;
+constexpr uintptr_t kOrigFixedPortrait = 0x5AF510;
+constexpr uintptr_t kOrigSetSkillValue = 0x764270;
+constexpr uintptr_t kOrigSetFeatValue = 0x762890;
+constexpr uintptr_t kOrigGetFeatId = 0x545B70;
+constexpr uintptr_t kOrigManagerInvalidate = 0x4D45E0;
+
+struct DoneArm {
+    DWORD popup = 4;
+    int isDone = 1;
+    const char* editText = "";
+    int unexportable = 0;
+    DWORD allowPopup = 0;
+    BYTE nClass = 5;
+    DWORD baseSpec = 0x400;
+    DWORD screen77C = 0x101;
+    DWORD screenSpec = 0x202;
+    BYTE spriteLevel = 5;
+    BYTE tempLevel = 3;
+    BYTE baseSkillPoints = 7;
+    int extraFeats = 2;
+    int extraSkills = 3;
+    int scriptIndex = 1;
+    int portraitSmallIndex = 0;
+    int portraitLargeIndex = 2;
+    const char* scriptRes = "MYSCRIPT";
+};
+
+void WallOnDoneButtonClickCase(CaseContext& ctx)
+{
+    std::vector<DoneArm> arms;
+    for (DWORD id : { 9u, 10u, 50u }) {
+        DoneArm a;
+        a.popup = id;
+        arms.push_back(a);
+    }
+    {
+        DoneArm a;
+        a.popup = 4;
+        a.isDone = 0;
+        arms.push_back(a);
+    }
+    for (DWORD id : { 4u, 53u, 12u, 57u, 18u, 52u }) {
+        DoneArm a;
+        a.popup = id;
+        arms.push_back(a);
+    }
+    {
+        DoneArm a;
+        a.popup = 6;
+        arms.push_back(a);
+    }
+    {
+        DoneArm a;
+        a.popup = 7;
+        a.nClass = 5;
+        a.spriteLevel = 6;
+        a.tempLevel = 3;
+        a.baseSkillPoints = 7;
+        a.extraFeats = 2;
+        a.extraSkills = 3;
+        arms.push_back(a);
+    }
+    for (int allow : { 0, 8 }) {
+        DoneArm a;
+        a.popup = 8;
+        a.allowPopup = static_cast<DWORD>(allow);
+        arms.push_back(a);
+    }
+    for (int allow : { 0, 16 }) {
+        DoneArm a;
+        a.popup = 16;
+        a.allowPopup = static_cast<DWORD>(allow);
+        arms.push_back(a);
+    }
+    {
+        DoneArm a;
+        a.popup = 11;
+        a.scriptIndex = 1;
+        arms.push_back(a);
+    }
+    {
+        DoneArm a;
+        a.popup = 13;
+        a.editText = "TAKEN";
+        arms.push_back(a);
+    }
+    {
+        DoneArm a;
+        a.popup = 13;
+        a.editText = " a/b:c ";
+        arms.push_back(a);
+    }
+    {
+        DoneArm a;
+        a.popup = 13;
+        a.editText = "NEWNAME";
+        a.unexportable = 1;
+        arms.push_back(a);
+    }
+    {
+        DoneArm a;
+        a.popup = 17;
+        a.scriptRes = "MYSCRIPT";
+        arms.push_back(a);
+    }
+    {
+        DoneArm a;
+        a.popup = 19;
+        a.portraitSmallIndex = 0;
+        a.portraitLargeIndex = 2;
+        arms.push_back(a);
+    }
+    {
+        DoneArm a;
+        a.popup = 54;
+        a.nClass = 5;
+        a.spriteLevel = 5;
+        a.tempLevel = 4;
+        a.baseSkillPoints = 4;
+        a.extraFeats = 1;
+        a.extraSkills = 2;
+        arms.push_back(a);
+    }
+    const BYTE classes[] = { CAIOBJECTTYPE_C_BARD, CAIOBJECTTYPE_C_SORCERER, CAIOBJECTTYPE_C_BARBARIAN,
+        CAIOBJECTTYPE_C_CLERIC, CAIOBJECTTYPE_C_DRUID, CAIOBJECTTYPE_C_FIGHTER, CAIOBJECTTYPE_C_MONK,
+        CAIOBJECTTYPE_C_PALADIN, CAIOBJECTTYPE_C_RANGER, CAIOBJECTTYPE_C_ROGUE, CAIOBJECTTYPE_C_WIZARD };
+    for (DWORD popup : { 55u, 56u }) {
+        for (BYTE nClass : classes) {
+            DoneArm a;
+            a.popup = popup;
+            a.nClass = nClass;
+            arms.push_back(a);
+        }
+    }
+
+    for (const DoneArm& arm : arms) {
+        ctx.SetInputs("popup " + Num(arm.popup) + ", class " + Num(arm.nClass) + ", done " + Num(arm.isDone)
+            + (arm.popup == 13 ? std::string(", edit \"") + arm.editText + "\"" : ""));
+        std::vector<std::string> originalLog;
+        struct Snapshot {
+            BYTE baseSpec[8];
+            DWORD screen77C = 0;
+            DWORD screenSpec = 0;
+            int32_t levelUpFeats = 0;
+            int32_t levelUpSkillPoints = 0;
+            int32_t field1840 = 0;
+            int32_t errorState = 0;
+            DWORD errorText = 0;
+            int32_t errorButtons[2] = {};
+            std::string errorName;
+            BYTE tempSmall[8] = {};
+            BYTE tempLarge[8] = {};
+            BYTE baseSmall[8] = {};
+            BYTE baseLarge[8] = {};
+            BYTE secondarySounds[8] = {};
+            BYTE soundSetName[32] = {};
+            bool scriptsNull = false;
+            bool portraitsNull = false;
+            int32_t spriteLevel = 0;
+            BYTE spriteClassLevel = 0;
+            BYTE spellLevel = 0;
+            int32_t aiRace = 0;
+            int32_t aiMask = 0;
+            int32_t baseSpecWord = 0;
+        };
+        Snapshot original;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            InitVtables();
+            g_oursVtable[27] = reinterpret_cast<void*>(&B2OursGetText);
+            g_originalVtable[27] = reinterpret_cast<void*>(&B2OriginalGetText);
+            g_wallEditText = arm.editText;
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            Put<uint32_t>(sprite, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallFullSpriteVtable())));
+            Put<int32_t>(sprite + 0x5C, 42);
+            uint8_t* base = sprite + kSpriteBaseStats;
+            for (int i = 0; i < 0x37C; i++) {
+                base[i] = static_cast<uint8_t>((i * 5 + 1) & 0xFF);
+            }
+            Put<uint32_t>(base + 0x08, 0x800);
+            Put<uint32_t>(base + 0x268, arm.baseSpec);
+            Put<uint8_t>(base + 0x2FF, arm.baseSkillPoints);
+            Put<uint8_t>(sprite + 0x3E36 + 6, 3);
+            Put<uint8_t>(sprite + 0x3E36 + 7, 4);
+            Put<uint8_t>(sprite + 0x3E36 + 8, arm.nClass);
+            Put<uint8_t>(sprite + 0x3E36 + 0x14, 1);
+            Put<uint8_t>(sprite + 0x3E36 + 0x15, 0x11);
+            Put<int32_t>(sprite + 0x3E36 + 0x18, 0);
+            uint8_t* derived = sprite + kSpriteDerivedStatsOffset;
+            reinterpret_cast<void(__fastcall*)(void*, void*)>(0x443B30)(derived, nullptr);
+            Put<uint8_t>(derived + 0x46, arm.spriteLevel);
+            Put<uint8_t>(derived + 0x47 + (arm.nClass >= 1 && arm.nClass <= 11 ? arm.nClass - 1 : 0), 2);
+            Put<uint16_t>(derived + 4, 40);
+            Put<uint32_t>(derived + 0, 0);
+            Put<uint64_t>(sprite + 0x7252, 0);
+            std::memset(sprite + 0x725A, 0, 32);
+            uint8_t* tempDerived = OriginalBlock(0xE58);
+            reinterpret_cast<void(__fastcall*)(void*, void*)>(0x443B30)(tempDerived, nullptr);
+            Put<uint8_t>(tempDerived + 0x46, arm.tempLevel);
+            Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            g_wallScreen = engine.screen;
+            Put<uint32_t>(engine.screen + 0x66, 0x848218u);
+            InitializeOriginalCriticalSection(engine.screen + 0x6E);
+            Put<int32_t>(engine.screen + kSelectedCharacterOffset, 0);
+            Put<uint8_t>(engine.screen + kClassOffset, arm.nClass);
+            Put<uint32_t>(engine.screen + 0x77C, arm.screen77C);
+            Put<uint32_t>(engine.screen + 0x846, arm.screenSpec);
+            Put<int32_t>(engine.screen + kScriptIndexOffset, arm.scriptIndex);
+            Put<int32_t>(engine.screen + 0x806, arm.portraitLargeIndex);
+            Put<int32_t>(engine.screen + 0x80A, arm.portraitSmallIndex);
+            Put<int32_t>(engine.screen + 0x812, 0);
+            Put<uint32_t>(engine.screen + 0x85E, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(tempDerived)));
+            Put<int32_t>(engine.screen + 0x866, 0x1234);
+            reinterpret_cast<OriginalCStringFn>(kOriginalCString)(engine.screen + 0x176E, nullptr, "");
+            reinterpret_cast<OriginalCStringFn>(kOriginalCString)(engine.screen + 0x856, nullptr, "SOUNDSET ");
+            reinterpret_cast<OriginalCStringFn>(kOriginalCString)(engine.screen + 0x832, nullptr, arm.scriptRes);
+            std::memcpy(engine.screen + 0x81B, "SMALL001", 8);
+            std::memcpy(engine.screen + 0x823, "LARGE001", 8);
+            std::memset(engine.screen + 0x836, 0, 8);
+            std::memset(engine.screen + 0x83E, 0, 8);
+            std::memcpy(engine.screen + 0x84E, "SNDSET01", 8);
+            uint8_t* entries = OriginalBlock(0x0C);
+            WallInitOriginalArray(engine.game, entries, sprite, 42);
+            uint8_t* panel = nullptr;
+            if (arm.popup == 13) {
+                uint8_t* edit = OriginalBlock(0x80);
+                *reinterpret_cast<void***>(edit) = g_originalVtable;
+                Put<uint32_t>(edit + kControlIdOffset, 6);
+                std::vector<uint8_t*> controls = { edit };
+                panel = WallMakePanel(13, controls);
+            } else {
+                panel = MakePanelBlock(arm.popup);
+            }
+            WallSetOriginalPopup(engine.screen, panel);
+            if (arm.popup == 11) {
+                Put<uint32_t>(engine.screen + 0x7BE,
+                    static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallMakeOriginalStringList({ "STD_A", "STD_B" }))));
+            }
+            if (arm.popup == 13) {
+                Put<uint32_t>(engine.screen + 0x7E2,
+                    static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallMakeOriginalStringList({ "TAKEN", "a_b_c" }))));
+            }
+            if (arm.popup == 19) {
+                Put<uint32_t>(engine.screen + 0x80E,
+                    static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallMakeOriginalStringList({ "SMALL001", "SMALL002", "LARGE001" }))));
+            }
+            g_wallSprite = sprite;
+            g_wallScreenTypeAI = engine.screen + 0x12C;
+            g_wallIsDoneResult = arm.isDone;
+            g_wallAllowPopup = arm.allowPopup;
+            g_wallUnexportable = arm.unexportable;
+            g_wallExtraFeats = arm.extraFeats;
+            g_wallExtraSkillPoints = arm.extraSkills;
+            g_wallCharSlot = 2;
+            g_wallLog.clear();
+            oracle_test::EntryPatch isDonePatch(kOrigIsDone, reinterpret_cast<const void*>(&WallRecordIsDone));
+            oracle_test::EntryPatch dismissPatch(kOrigDismissPopup, reinterpret_cast<const void*>(&WallRecordDismissPopupOriginal));
+            oracle_test::EntryPatch checkPatch(kOrigCheckSummonPopup, reinterpret_cast<const void*>(&WallRecordCheckSummonPopup));
+            oracle_test::EntryPatch summonPatch(kOrigSummonPopup, reinterpret_cast<const void*>(&WallRecordSummonPopup));
+            oracle_test::EntryPatch nextPatch(kOrigSummonNext, reinterpret_cast<const void*>(&WallRecordSummonNext));
+            oracle_test::EntryPatch scriptReadPatch(kOrigScriptRead, reinterpret_cast<const void*>(&WallRecordScriptRead));
+            oracle_test::EntryPatch unexportablePatch(kOrigHaveUnexportable, reinterpret_cast<const void*>(&WallRecordHaveUnexportable));
+            oracle_test::EntryPatch extraFeatsPatch(kOrigExtraFeats, reinterpret_cast<const void*>(&WallRecordExtraFeats));
+            oracle_test::EntryPatch extraSkillsPatch(kOrigExtraSkillPoints, reinterpret_cast<const void*>(&WallRecordExtraSkillPoints));
+            oracle_test::EntryPatch broadcastPatch(kOrigBroadcastSlot, reinterpret_cast<const void*>(&WallRecordBroadcastSlot));
+            oracle_test::EntryPatch slotPatch(kOrigCharacterSlotFromId, reinterpret_cast<const void*>(&WallRecordCharacterSlotFromId));
+            oracle_test::EntryPatch levelStartPatch(kOrigLevelUpStart, reinterpret_cast<const void*>(&WallRecordLevelUpStart));
+            oracle_test::EntryPatch aiPatch(kOrigAITypeSet, reinterpret_cast<const void*>(&WallRecordAITypeSet));
+            oracle_test::EntryPatch errorPatch(kOrigOnErrorClick, reinterpret_cast<const void*>(&WallRecordOnErrorClick));
+            oracle_test::EntryPatch invalidatePatch(kOrigManagerInvalidate, reinterpret_cast<const void*>(&WallRecordManagerInvalidate));
+            reinterpret_cast<void(__fastcall*)(void*, void*)>(0x5E2210)(engine.screen, nullptr);
+            originalLog = g_wallLog;
+            std::memcpy(original.baseSpec, base + 0x268, 4);
+            std::memcpy(&original.screen77C, engine.screen + 0x77C, 4);
+            std::memcpy(&original.screenSpec, engine.screen + 0x846, 4);
+            std::memcpy(&original.levelUpFeats, engine.screen + 0x64C, 4);
+            std::memcpy(&original.levelUpSkillPoints, engine.screen + 0x2BC, 4);
+            std::memcpy(&original.field1840, engine.screen + 0x1840, 4);
+            std::memcpy(&original.errorState, engine.screen + 0x7C6, 4);
+            std::memcpy(&original.errorText, engine.screen + 0x7CA, 4);
+            std::memcpy(original.errorButtons, engine.screen + 0x7D2, 8);
+            original.errorName = WallReadCString(engine.screen + 0x176E);
+            std::memcpy(original.tempSmall, engine.screen + 0x836, 8);
+            std::memcpy(original.tempLarge, engine.screen + 0x83E, 8);
+            std::memcpy(original.baseSmall, base + 0x2C, 8);
+            std::memcpy(original.baseLarge, base + 0x34, 8);
+            std::memcpy(original.secondarySounds, sprite + 0x7252, 8);
+            std::memcpy(original.soundSetName, sprite + 0x725A, 32);
+            uint8_t* scriptsPtr = nullptr;
+            uint8_t* portraitsPtr = nullptr;
+            std::memcpy(&scriptsPtr, engine.screen + 0x7BE, 4);
+            std::memcpy(&portraitsPtr, engine.screen + 0x80E, 4);
+            original.scriptsNull = scriptsPtr == nullptr;
+            original.portraitsNull = portraitsPtr == nullptr;
+            original.spriteLevel = derived[0x46];
+            original.spriteClassLevel = derived[0x47 + (arm.nClass >= 1 && arm.nClass <= 11 ? arm.nClass - 1 : 0)];
+            original.spellLevel = engine.screen[kSpellLevelOffset];
+            original.aiRace = engine.screen[0x12C + 6];
+            std::memcpy(&original.aiMask, engine.screen + 0x12C + 0x18, 4);
+            std::memcpy(&original.baseSpecWord, base + 0x268, 4);
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        InitVtables();
+        g_oursVtable[27] = reinterpret_cast<void*>(&B2OursGetText);
+        g_originalVtable[27] = reinterpret_cast<void*>(&B2OriginalGetText);
+        g_wallEditText = arm.editText;
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        Put<uint32_t>(reinterpret_cast<uint8_t*>(sprite),
+            static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallFullSpriteVtable())));
+        sprite->m_id = 42;
+        uint8_t* base = reinterpret_cast<uint8_t*>(&sprite->m_baseStats);
+        for (int i = 0; i < 0x37C; i++) {
+            base[i] = static_cast<uint8_t>((i * 5 + 1) & 0xFF);
+        }
+        sprite->m_baseStats.m_flags = 0x800;
+        sprite->m_baseStats.m_specialization = arm.baseSpec;
+        sprite->m_baseStats.field_2FF = arm.baseSkillPoints;
+        sprite->m_startTypeAI.m_nRace = 3;
+        sprite->m_startTypeAI.m_nSubRace = 4;
+        sprite->m_startTypeAI.m_nClass = arm.nClass;
+        sprite->m_startTypeAI.m_nGender = 1;
+        sprite->m_startTypeAI.m_nAlignment = 0x11;
+        sprite->m_startTypeAI.m_nClassMask = 0;
+        new (&sprite->m_derivedStats) CDerivedStats();
+        sprite->m_derivedStats.m_nLevel = arm.spriteLevel;
+        if (arm.nClass >= 1 && arm.nClass <= 11) {
+            sprite->m_derivedStats.m_nClassLevels[arm.nClass - 1] = 2;
+        }
+        sprite->m_derivedStats.m_nMaxHitPoints = 40;
+        sprite->m_derivedStats.m_generalState = 0;
+        std::memset(&sprite->m_secondarySounds, 0, 8);
+        std::memset(sprite->field_725A, 0, 32);
+        auto* tempDerived = reinterpret_cast<CDerivedStats*>(new uint8_t[sizeof(CDerivedStats)]());
+        new (tempDerived) CDerivedStats();
+        tempDerived->m_nLevel = arm.tempLevel;
+        Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+        g_wallScreen = our.screen;
+        new (&our.Screen()->m_cUIManager.field_36) CCriticalSection();
+        our.Screen()->m_nSelectedCharacter = 0;
+        our.Screen()->m_nClass = arm.nClass;
+        our.Screen()->field_77C = arm.screen77C;
+        our.Screen()->m_nSpecialization = arm.screenSpec;
+        our.Screen()->m_nScriptIndex = arm.scriptIndex;
+        our.Screen()->m_nPortraitLargeIndex = arm.portraitLargeIndex;
+        our.Screen()->m_nPortraitSmallIndex = arm.portraitSmallIndex;
+        our.Screen()->m_nCustomSoundSetIndex = 0;
+        our.Screen()->m_pTempDerivedStats = tempDerived;
+        our.Screen()->field_866 = 0x1234;
+        new (&our.Screen()->field_176E) CString();
+        new (&our.Screen()->field_856) CString("SOUNDSET ");
+        new (&our.Screen()->field_832) CString(arm.scriptRes);
+        std::memcpy(&our.Screen()->m_cResPortraitSmall, "SMALL001", 8);
+        std::memcpy(&our.Screen()->m_cResPortraitLarge, "LARGE001", 8);
+        std::memset(&our.Screen()->m_cResPortraitSmallTemp, 0, 8);
+        std::memset(&our.Screen()->m_cResPortraitLargeTemp, 0, 8);
+        std::memcpy(&our.Screen()->m_cResSoundSet, "SNDSET01", 8);
+        WallInitOursArray(our.Game(), sprite, 42);
+        uint8_t* panel = nullptr;
+        if (arm.popup == 13) {
+            uint8_t* edit = new uint8_t[0x80]();
+            *reinterpret_cast<void***>(edit) = g_oursVtable;
+            Put<uint32_t>(edit + kControlIdOffset, 6);
+            std::vector<uint8_t*> controls = { edit };
+            panel = WallMakePanel(13, controls);
+        } else {
+            panel = MakePanelBlock(arm.popup);
+        }
+        our.Screen()->m_lPopupStack.AddTail(reinterpret_cast<CUIPanel*>(panel));
+        if (arm.popup == 11) {
+            auto* list = new CStringList();
+            list->AddTail("STD_A");
+            list->AddTail("STD_B");
+            our.Screen()->m_pScripts = list;
+        }
+        if (arm.popup == 13) {
+            auto* list = new CStringList();
+            list->AddTail("TAKEN");
+            list->AddTail("a_b_c");
+            our.Screen()->m_pCharacters = list;
+        }
+        if (arm.popup == 19) {
+            auto* list = new CStringList();
+            list->AddTail("SMALL001");
+            list->AddTail("SMALL002");
+            list->AddTail("LARGE001");
+            our.Screen()->m_pPortraits = list;
+        }
+        g_wallSprite = sprite;
+        g_wallScreenTypeAI = &our.Screen()->m_typeAI;
+        g_wallIsDoneResult = arm.isDone;
+        g_wallAllowPopup = arm.allowPopup;
+        g_wallUnexportable = arm.unexportable;
+        g_wallExtraFeats = arm.extraFeats;
+        g_wallExtraSkillPoints = arm.extraSkills;
+        g_wallCharSlot = 2;
+        g_wallLog.clear();
+        oracle_test::EntryPatch isDonePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeIsDone)),
+            reinterpret_cast<const void*>(&WallRecordIsDone));
+        oracle_test::EntryPatch dismissPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeDismissPopup)),
+            reinterpret_cast<const void*>(&WallRecordDismissPopupOurs));
+        oracle_test::EntryPatch checkPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeCheckSummonPopup)),
+            reinterpret_cast<const void*>(&WallRecordCheckSummonPopup));
+        oracle_test::EntryPatch summonPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSummonPopup)),
+            reinterpret_cast<const void*>(&WallRecordSummonPopup));
+        oracle_test::EntryPatch nextPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSummonNext)),
+            reinterpret_cast<const void*>(&WallRecordSummonNext));
+        oracle_test::EntryPatch scriptReadPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeScriptRead)),
+            reinterpret_cast<const void*>(&WallRecordScriptRead));
+        oracle_test::EntryPatch unexportablePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeHaveUnexportable)),
+            reinterpret_cast<const void*>(&WallRecordHaveUnexportable));
+        oracle_test::EntryPatch extraFeatsPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeExtraFeats)),
+            reinterpret_cast<const void*>(&WallRecordExtraFeats));
+        oracle_test::EntryPatch extraSkillsPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeExtraSkillPoints)),
+            reinterpret_cast<const void*>(&WallRecordExtraSkillPoints));
+        oracle_test::EntryPatch broadcastPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeBroadcastSlot)),
+            reinterpret_cast<const void*>(&WallRecordBroadcastSlot));
+        oracle_test::EntryPatch slotPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeCharacterSlotFromId)),
+            reinterpret_cast<const void*>(&WallRecordCharacterSlotFromId));
+        oracle_test::EntryPatch levelStartPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeLevelUpStart)),
+            reinterpret_cast<const void*>(&WallRecordLevelUpStart));
+        oracle_test::EntryPatch aiPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeAITypeSet)),
+            reinterpret_cast<const void*>(&WallRecordAITypeSet));
+        oracle_test::EntryPatch errorPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeOnErrorClick)),
+            reinterpret_cast<const void*>(&WallRecordOnErrorClick));
+        oracle_test::EntryPatch invalidatePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeManagerInvalidate)),
+            reinterpret_cast<const void*>(&WallRecordManagerInvalidate));
+        our.Screen()->OnDoneButtonClick();
+        const std::vector<std::string> oursLog = g_wallLog;
+        Snapshot ours;
+        std::memcpy(ours.baseSpec, base + 0x268, 4);
+        ours.screen77C = our.Screen()->field_77C;
+        ours.screenSpec = our.Screen()->m_nSpecialization;
+        ours.levelUpFeats = our.Screen()->m_nLevelUpFeats;
+        ours.levelUpSkillPoints = our.Screen()->m_nLevelUpSkillPoints;
+        ours.field1840 = our.Screen()->field_1840;
+        ours.errorState = our.Screen()->m_nErrorState;
+        ours.errorText = our.Screen()->m_dwErrorTextId;
+        std::memcpy(ours.errorButtons, our.Screen()->m_strErrorButtonText, 8);
+        ours.errorName = std::string(static_cast<const char*>(our.Screen()->field_176E));
+        std::memcpy(ours.tempSmall, &our.Screen()->m_cResPortraitSmallTemp, 8);
+        std::memcpy(ours.tempLarge, &our.Screen()->m_cResPortraitLargeTemp, 8);
+        std::memcpy(ours.baseSmall, base + 0x2C, 8);
+        std::memcpy(ours.baseLarge, base + 0x34, 8);
+        std::memcpy(ours.secondarySounds, &sprite->m_secondarySounds, 8);
+        std::memcpy(ours.soundSetName, sprite->field_725A, 32);
+        ours.scriptsNull = our.Screen()->m_pScripts == nullptr;
+        ours.portraitsNull = our.Screen()->m_pPortraits == nullptr;
+        ours.spriteLevel = sprite->m_derivedStats.m_nLevel;
+        ours.spriteClassLevel = (arm.nClass >= 1 && arm.nClass <= 11)
+            ? sprite->m_derivedStats.m_nClassLevels[arm.nClass - 1]
+            : 0;
+        ours.spellLevel = our.Screen()->m_nSpellLevel;
+        ours.aiRace = our.Screen()->m_typeAI.m_nRace;
+        ours.aiMask = our.Screen()->m_typeAI.m_nClassMask;
+        std::memcpy(&ours.baseSpecWord, base + 0x268, 4);
+        ctx.CountInputs(1);
+        for (int i = 0; i < 8; i++) {
+            oracle::Compare(ctx, static_cast<int32_t>(original.baseSpec[i]), static_cast<int32_t>(ours.baseSpec[i]));
+        }
+        oracle::Compare(ctx, original.screen77C, ours.screen77C);
+        oracle::Compare(ctx, original.screenSpec, ours.screenSpec);
+        oracle::Compare(ctx, original.levelUpFeats, ours.levelUpFeats);
+        oracle::Compare(ctx, original.levelUpSkillPoints, ours.levelUpSkillPoints);
+        oracle::Compare(ctx, original.field1840, ours.field1840);
+        oracle::Compare(ctx, original.errorState, ours.errorState);
+        oracle::Compare(ctx, original.errorText, ours.errorText);
+        oracle::Compare(ctx, original.errorButtons[0], ours.errorButtons[0]);
+        oracle::Compare(ctx, original.errorButtons[1], ours.errorButtons[1]);
+        oracle::Compare(ctx, original.errorName, ours.errorName);
+        for (int i = 0; i < 8; i++) {
+            oracle::Compare(ctx, static_cast<int32_t>(original.tempSmall[i]), static_cast<int32_t>(ours.tempSmall[i]));
+            oracle::Compare(ctx, static_cast<int32_t>(original.tempLarge[i]), static_cast<int32_t>(ours.tempLarge[i]));
+            oracle::Compare(ctx, static_cast<int32_t>(original.baseSmall[i]), static_cast<int32_t>(ours.baseSmall[i]));
+            oracle::Compare(ctx, static_cast<int32_t>(original.baseLarge[i]), static_cast<int32_t>(ours.baseLarge[i]));
+            oracle::Compare(ctx, static_cast<int32_t>(original.secondarySounds[i]),
+                static_cast<int32_t>(ours.secondarySounds[i]));
+        }
+        for (int i = 0; i < 32; i++) {
+            oracle::Compare(ctx, static_cast<int32_t>(original.soundSetName[i]),
+                static_cast<int32_t>(ours.soundSetName[i]));
+        }
+        oracle::Compare(ctx, original.scriptsNull, ours.scriptsNull);
+        oracle::Compare(ctx, original.portraitsNull, ours.portraitsNull);
+        oracle::Compare(ctx, static_cast<int32_t>(original.spriteLevel), static_cast<int32_t>(ours.spriteLevel));
+        oracle::Compare(ctx, static_cast<int32_t>(original.spriteClassLevel), static_cast<int32_t>(ours.spriteClassLevel));
+        oracle::Compare(ctx, static_cast<int32_t>(original.spellLevel), static_cast<int32_t>(ours.spellLevel));
+        oracle::Compare(ctx, original.aiRace, ours.aiRace);
+        oracle::Compare(ctx, original.aiMask, ours.aiMask);
+        oracle::Compare(ctx, original.baseSpecWord, ours.baseSpecWord);
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
+void WallOnCancelButtonClickCase(CaseContext& ctx)
+{
+    struct CancelArm {
+        DWORD popup;
+        BYTE nClass = 5;
+        BYTE baseSkillPoints = 0;
+        BYTE abilities[6] = { 10, 11, 12, 13, 14, 15 };
+        int tempAbilities[6] = { 16, 17, 18, 19, 20, 21 };
+        BYTE tempFavored[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+        int deadState = 0;
+        int beforeClassLevel = 2;
+        int extraFeats = 23;
+        int extraSkills = 29;
+        BYTE storedSkills[16] = {};
+        int32_t storedFeats[75] = {};
+    };
+    std::vector<CancelArm> arms;
+    for (DWORD id : { 4u, 9u, 10u, 12u, 50u, 51u, 52u, 53u, 57u, 11u, 13u, 19u, 20u }) {
+        CancelArm a;
+        a.popup = id;
+        arms.push_back(a);
+    }
+    {
+        CancelArm a;
+        a.popup = 6;
+        arms.push_back(a);
+    }
+    {
+        CancelArm a;
+        a.popup = 7;
+        arms.push_back(a);
+    }
+    {
+        CancelArm a;
+        a.popup = 16;
+        arms.push_back(a);
+    }
+    {
+        CancelArm a;
+        a.popup = 17;
+        arms.push_back(a);
+    }
+    {
+        CancelArm a;
+        a.popup = 18;
+        arms.push_back(a);
+    }
+    {
+        CancelArm a;
+        a.popup = 54;
+        a.nClass = 5;
+        a.deadState = 0x800;
+    arms.push_back(a);
+    }
+    const BYTE classes[] = { CAIOBJECTTYPE_C_BARD, CAIOBJECTTYPE_C_SORCERER, CAIOBJECTTYPE_C_BARBARIAN,
+        CAIOBJECTTYPE_C_CLERIC, CAIOBJECTTYPE_C_DRUID, CAIOBJECTTYPE_C_FIGHTER, CAIOBJECTTYPE_C_MONK,
+        CAIOBJECTTYPE_C_PALADIN, CAIOBJECTTYPE_C_RANGER, CAIOBJECTTYPE_C_ROGUE, CAIOBJECTTYPE_C_WIZARD };
+    for (DWORD popup : { 55u, 56u }) {
+        for (BYTE nClass : classes) {
+            CancelArm a;
+            a.popup = popup;
+            a.nClass = nClass;
+            arms.push_back(a);
+        }
+    }
+    for (CancelArm& a : arms) {
+        for (int i = 0; i < 16; i++) {
+            a.storedSkills[i] = static_cast<BYTE>(i + 3);
+        }
+        for (int i = 0; i < 75; i++) {
+            a.storedFeats[i] = i * 2 + 7;
+        }
+    }
+    for (const CancelArm& arm : arms) {
+        ctx.SetInputs("popup " + Num(arm.popup) + ", class " + Num(arm.nClass));
+        std::vector<std::string> originalLog;
+        struct Snapshot {
+            BYTE baseSpec[8] = {};
+            DWORD screenSpec = 0;
+            BYTE baseAbilities[6] = {};
+            BYTE baseFavored[8] = {};
+            BYTE tempSmall[8] = {};
+            BYTE tempLarge[8] = {};
+            BYTE baseSmall[8] = {};
+            BYTE baseLarge[8] = {};
+            BYTE secondarySounds[8] = {};
+            BYTE soundSetName[32] = {};
+            bool scriptsNull = false;
+            bool charactersNull = false;
+            bool portraitsNull = false;
+            bool soundsNull = false;
+            bool tempBaseNull = true;
+            bool tempDerivedNull = true;
+            bool beforeDerivedNull = true;
+            int32_t field866 = 0;
+            int32_t topSkill = 0;
+            BYTE derivedLevel = 0;
+            BYTE derivedGeneralState = 0;
+            BYTE baseGeneralState = 0;
+            int32_t derivedLayOnHands = 0;
+            int32_t derivedClassLevel = 0;
+            int32_t storedSkillOk = 0;
+            int32_t storedFeatOk = 0;
+            int32_t hpOld = 0;
+            int32_t spellLevel = 0;
+        };
+        Snapshot original;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            InitVtables();
+            g_oursVtable[27] = reinterpret_cast<void*>(&B2OursGetText);
+            g_originalVtable[27] = reinterpret_cast<void*>(&B2OriginalGetText);
+            g_wallEditText = "";
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            Put<uint32_t>(sprite, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallFullSpriteVtable())));
+            Put<int32_t>(sprite + 0x5C, 42);
+            uint8_t* base = sprite + kSpriteBaseStats;
+            for (int i = 0; i < 0x37C; i++) {
+                base[i] = static_cast<uint8_t>((i * 3 + 9) & 0xFF);
+            }
+            Put<uint32_t>(base + 0x08, 0x800);
+            Put<uint32_t>(base + 0x268, 0x700);
+            for (int i = 0; i < 6; i++) {
+                base[0x25E + i] = arm.abilities[i];
+            }
+            Put<uint8_t>(sprite + 0x3E36 + 6, 3);
+            Put<uint8_t>(sprite + 0x3E36 + 7, 4);
+            Put<uint8_t>(sprite + 0x3E36 + 8, arm.nClass);
+            Put<uint8_t>(sprite + 0x3E36 + 0x14, 1);
+            Put<uint8_t>(sprite + 0x3E36 + 0x15, 0x11);
+            Put<int32_t>(sprite + 0x3E36 + 0x18, 0);
+            uint8_t* derived = sprite + kSpriteDerivedStatsOffset;
+            reinterpret_cast<void(__fastcall*)(void*, void*)>(0x443B30)(derived, nullptr);
+            Put<uint8_t>(derived + 0x46, 5);
+            Put<uint8_t>(derived + 0x47 + (arm.nClass >= 1 && arm.nClass <= 11 ? arm.nClass - 1 : 0), 2);
+            Put<uint16_t>(derived + 4, 50);
+            Put<uint32_t>(derived + 0, arm.deadState);
+            Put<SHORT>(derived + 0x94, 7);
+            Put<int32_t>(sprite + 0x7234, 0x555);
+            Put<uint64_t>(sprite + 0x7252, 0);
+            std::memset(sprite + 0x725A, 0, 32);
+            uint8_t* tempBase = OriginalBlock(0x37C);
+            for (int i = 0; i < 0x37C; i++) {
+                tempBase[i] = static_cast<uint8_t>((i * 7 + 2) & 0xFF);
+            }
+            for (int i = 0; i < 6; i++) {
+                tempBase[0x25E + i] = static_cast<uint8_t>(arm.tempAbilities[i]);
+            }
+            std::memcpy(tempBase + 0x253, arm.tempFavored, 8);
+            Put<uint32_t>(tempBase + 0x268, 0x333);
+            uint8_t* tempDerived = OriginalBlock(0xE58);
+            reinterpret_cast<void(__fastcall*)(void*, void*)>(0x443B30)(tempDerived, nullptr);
+            Put<uint8_t>(tempDerived + 0x46, 4);
+            Put<uint8_t>(tempDerived + 0x47 + (arm.nClass >= 1 && arm.nClass <= 11 ? arm.nClass - 1 : 0), 2);
+            Put<uint32_t>(tempDerived + 0, arm.deadState);
+            Put<int32_t>(tempDerived + 0x64, 7777);
+            uint8_t* beforeDerived = OriginalBlock(0xE58);
+            reinterpret_cast<void(__fastcall*)(void*, void*)>(0x443B30)(beforeDerived, nullptr);
+            Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            g_wallScreen = engine.screen;
+            Put<uint32_t>(engine.screen + 0x66, 0x848218u);
+            InitializeOriginalCriticalSection(engine.screen + 0x6E);
+            Put<int32_t>(engine.screen + kSelectedCharacterOffset, 0);
+            Put<uint8_t>(engine.screen + kClassOffset, arm.nClass);
+            Put<uint32_t>(engine.screen + 0x77C, 0x321);
+            Put<uint32_t>(engine.screen + 0x846, 0xBEEF);
+            Put<uint32_t>(engine.screen + 0x85A, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(tempBase)));
+            Put<uint32_t>(engine.screen + 0x85E, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(tempDerived)));
+            Put<uint32_t>(engine.screen + 0x862, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(beforeDerived)));
+            Put<int32_t>(engine.screen + 0x866, 0x4321);
+            Put<uint8_t>(engine.screen + 0x1776, 3);
+            Put<uint8_t>(engine.screen + 0x12C + 6, 9);
+            for (int i = 0; i < 16; i++) {
+                Put<int32_t>(engine.screen + 0x2C0 + i * 4, static_cast<int32_t>(arm.storedSkills[i]));
+            }
+            for (int i = 0; i < 75; i++) {
+                Put<int32_t>(engine.screen + 0x650 + i * 4, arm.storedFeats[i]);
+            }
+            reinterpret_cast<OriginalCStringFn>(kOriginalCString)(engine.screen + 0x856, nullptr, "SOUNDSET ");
+            reinterpret_cast<OriginalCStringFn>(kOriginalCString)(engine.screen + 0x832, nullptr, "MYSCRIPT");
+            std::memcpy(engine.screen + 0x81B, "SMALL001", 8);
+            std::memcpy(engine.screen + 0x823, "LARGE001", 8);
+            std::memset(engine.screen + 0x836, 0, 8);
+            std::memset(engine.screen + 0x83E, 0, 8);
+            std::memcpy(engine.screen + 0x84E, "SNDSET01", 8);
+            uint8_t* entries = OriginalBlock(0x0C);
+            WallInitOriginalArray(engine.game, entries, sprite, 42);
+            uint8_t* panel = MakePanelBlock(arm.popup);
+            WallSetOriginalPopup(engine.screen, panel);
+            if (arm.popup == 11) {
+                Put<uint32_t>(engine.screen + 0x7BE,
+                    static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallMakeOriginalStringList({ "STD_A" }))));
+            }
+            if (arm.popup == 13) {
+                Put<uint32_t>(engine.screen + 0x7E2,
+                    static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallMakeOriginalStringList({ "X" }))));
+            }
+            if (arm.popup == 19) {
+                Put<uint32_t>(engine.screen + 0x80E,
+                    static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallMakeOriginalStringList({ "P1" }))));
+            }
+            if (arm.popup == 20) {
+                Put<uint32_t>(engine.screen + 0x84A,
+                    static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallMakeOriginalStringList({ "S1" }))));
+            }
+            g_wallSprite = sprite;
+            g_wallScreenTypeAI = engine.screen + 0x12C;
+            g_wallSummonPreviousResult = 1;
+            g_wallExtraFeats = arm.extraFeats;
+            g_wallExtraSkillPoints = arm.extraSkills;
+            g_wallLog.clear();
+            oracle_test::EntryPatch dismissPatch(kOrigDismissPopup, reinterpret_cast<const void*>(&WallRecordDismissPopupOriginal));
+            oracle_test::EntryPatch prevPatch(kOrigSummonPrevious, reinterpret_cast<const void*>(&WallRecordSummonPrevious));
+            oracle_test::EntryPatch effectPatch(kOrigProcessEffectList, reinterpret_cast<const void*>(&WallRecordProcessEffectList));
+            oracle_test::EntryPatch scriptReadPatch(kOrigScriptRead, reinterpret_cast<const void*>(&WallRecordScriptRead));
+            oracle_test::EntryPatch skillPatch(kOrigSetSkillValue, reinterpret_cast<const void*>(&WallRecordSetSkillValue));
+            oracle_test::EntryPatch featPatch(kOrigSetFeatValue, reinterpret_cast<const void*>(&WallRecordSetFeatValue));
+            oracle_test::EntryPatch featIdPatch(kOrigGetFeatId, reinterpret_cast<const void*>(&WallRecordGetFeatId));
+            oracle_test::EntryPatch aiPatch(kOrigAITypeSet, reinterpret_cast<const void*>(&WallRecordAITypeSet));
+            oracle_test::EntryPatch invalidatePatch(kOrigManagerInvalidate, reinterpret_cast<const void*>(&WallRecordManagerInvalidate));
+            reinterpret_cast<int32_t(__fastcall*)(void*, void*)>(0x5E3B80)(engine.screen, nullptr);
+            originalLog = g_wallLog;
+            std::memcpy(original.baseSpec, base + 0x268, 4);
+            std::memcpy(&original.screenSpec, engine.screen + 0x846, 4);
+            for (int i = 0; i < 6; i++) {
+                original.baseAbilities[i] = base[0x25E + i];
+            }
+            std::memcpy(original.baseFavored, base + 0x253, 8);
+            std::memcpy(original.tempSmall, engine.screen + 0x836, 8);
+            std::memcpy(original.tempLarge, engine.screen + 0x83E, 8);
+            std::memcpy(original.baseSmall, base + 0x2C, 8);
+            std::memcpy(original.baseLarge, base + 0x34, 8);
+            std::memcpy(original.secondarySounds, sprite + 0x7252, 8);
+            std::memcpy(original.soundSetName, sprite + 0x725A, 32);
+            uint8_t* scriptsPtr = nullptr;
+            uint8_t* charsPtr = nullptr;
+            uint8_t* portraitsPtr = nullptr;
+            uint8_t* soundsPtr = nullptr;
+            std::memcpy(&scriptsPtr, engine.screen + 0x7BE, 4);
+            std::memcpy(&charsPtr, engine.screen + 0x7E2, 4);
+            std::memcpy(&portraitsPtr, engine.screen + 0x80E, 4);
+            std::memcpy(&soundsPtr, engine.screen + 0x84A, 4);
+            original.scriptsNull = scriptsPtr == nullptr;
+            original.charactersNull = charsPtr == nullptr;
+            original.portraitsNull = portraitsPtr == nullptr;
+            original.soundsNull = soundsPtr == nullptr;
+            uint32_t tempBasePtr = 0, tempDerivedPtr = 0, beforePtr = 0;
+            std::memcpy(&tempBasePtr, engine.screen + 0x85A, 4);
+            std::memcpy(&tempDerivedPtr, engine.screen + 0x85E, 4);
+            std::memcpy(&beforePtr, engine.screen + 0x862, 4);
+            original.tempBaseNull = tempBasePtr == 0;
+            original.tempDerivedNull = tempDerivedPtr == 0;
+            original.beforeDerivedNull = beforePtr == 0;
+            std::memcpy(&original.field866, engine.screen + 0x866, 4);
+            int16_t topSkill = 0;
+            std::memcpy(&topSkill, engine.screen + 0x2BA, 2);
+            original.topSkill = topSkill;
+            original.derivedLevel = derived[0x46];
+            original.derivedGeneralState = derived[0];
+            original.baseGeneralState = base[0x18];
+            int16_t lay = 0;
+            std::memcpy(&lay, derived + 0x94, 2);
+            original.derivedLayOnHands = lay;
+            original.derivedClassLevel = derived[0x47 + (arm.nClass >= 1 && arm.nClass <= 11 ? arm.nClass - 1 : 0)];
+            int32_t okSkill = 1;
+            for (int i = 0; i < 16; i++) {
+                if (base[0x210 + i] != arm.storedSkills[i]) {
+                    okSkill = 0;
+                }
+            }
+            original.storedSkillOk = okSkill;
+            original.spellLevel = engine.screen[kSpellLevelOffset];
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        InitVtables();
+        g_oursVtable[27] = reinterpret_cast<void*>(&B2OursGetText);
+        g_originalVtable[27] = reinterpret_cast<void*>(&B2OriginalGetText);
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        Put<uint32_t>(reinterpret_cast<uint8_t*>(sprite),
+            static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallFullSpriteVtable())));
+        sprite->m_id = 42;
+        uint8_t* base = reinterpret_cast<uint8_t*>(&sprite->m_baseStats);
+        for (int i = 0; i < 0x37C; i++) {
+            base[i] = static_cast<uint8_t>((i * 3 + 9) & 0xFF);
+        }
+        sprite->m_baseStats.m_flags = 0x800;
+        sprite->m_baseStats.m_specialization = 0x700;
+        BYTE* baseAbilityFields[6] = { &sprite->m_baseStats.m_STRBase, &sprite->m_baseStats.m_INTBase,
+            &sprite->m_baseStats.m_WISBase, &sprite->m_baseStats.m_DEXBase, &sprite->m_baseStats.m_CONBase,
+            &sprite->m_baseStats.m_CHRBase };
+        for (int i = 0; i < 6; i++) {
+            *baseAbilityFields[i] = arm.abilities[i];
+        }
+        sprite->m_startTypeAI.m_nRace = 3;
+        sprite->m_startTypeAI.m_nSubRace = 4;
+        sprite->m_startTypeAI.m_nClass = arm.nClass;
+        sprite->m_startTypeAI.m_nGender = 1;
+        sprite->m_startTypeAI.m_nAlignment = 0x11;
+        sprite->m_startTypeAI.m_nClassMask = 0;
+        new (&sprite->m_derivedStats) CDerivedStats();
+        sprite->m_derivedStats.m_nLevel = 5;
+        if (arm.nClass >= 1 && arm.nClass <= 11) {
+            sprite->m_derivedStats.m_nClassLevels[arm.nClass - 1] = 2;
+        }
+        sprite->m_derivedStats.m_nMaxHitPoints = 50;
+        sprite->m_derivedStats.m_generalState = arm.deadState;
+        sprite->m_derivedStats.m_nLayOnHandsAmount = 7;
+        sprite->m_nHPCONBonusTotalOld = 0x555;
+        std::memset(&sprite->m_secondarySounds, 0, 8);
+        std::memset(sprite->field_725A, 0, 32);
+        auto* tempBase = new CCreatureFileHeader();
+        uint8_t* tempBaseBytes = reinterpret_cast<uint8_t*>(tempBase);
+        for (int i = 0; i < 0x37C; i++) {
+            tempBaseBytes[i] = static_cast<uint8_t>((i * 7 + 2) & 0xFF);
+        }
+        BYTE* tempAbilityFields[6] = { &tempBase->m_STRBase, &tempBase->m_INTBase, &tempBase->m_WISBase,
+            &tempBase->m_DEXBase, &tempBase->m_CONBase, &tempBase->m_CHRBase };
+        for (int i = 0; i < 6; i++) {
+            *tempAbilityFields[i] = static_cast<BYTE>(arm.tempAbilities[i]);
+        }
+        std::memcpy(tempBase->m_favoredEnemies, arm.tempFavored, 8);
+        tempBase->m_specialization = 0x333;
+        auto* tempDerived = new CDerivedStats();
+        tempDerived->m_nLevel = 4;
+        if (arm.nClass >= 1 && arm.nClass <= 11) {
+            tempDerived->m_nClassLevels[arm.nClass - 1] = 2;
+        }
+        tempDerived->m_generalState = arm.deadState;
+        tempDerived->m_nXP = 7777;
+        auto* beforeDerived = new CDerivedStats();
+        Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+        g_wallScreen = our.screen;
+        new (&our.Screen()->m_cUIManager.field_36) CCriticalSection();
+        our.Screen()->m_nSelectedCharacter = 0;
+        our.Screen()->m_nClass = arm.nClass;
+        our.Screen()->field_77C = 0x321;
+        our.Screen()->m_nSpecialization = 0xBEEF;
+        our.Screen()->m_pTempBaseStats = tempBase;
+        our.Screen()->m_pTempDerivedStats = tempDerived;
+        our.Screen()->m_pBeforeLevelUpDerivedStats = beforeDerived;
+        our.Screen()->field_866 = 0x4321;
+        our.Screen()->m_nSpellLevel = 3;
+        our.Screen()->m_typeAI.m_nRace = 9;
+        for (int i = 0; i < 16; i++) {
+            our.Screen()->m_storedSkills[i] = arm.storedSkills[i];
+        }
+        for (int i = 0; i < 75; i++) {
+            our.Screen()->m_storedFeats[i] = arm.storedFeats[i];
+        }
+        new (&our.Screen()->field_856) CString("SOUNDSET ");
+        new (&our.Screen()->field_832) CString("MYSCRIPT");
+        std::memcpy(&our.Screen()->m_cResPortraitSmall, "SMALL001", 8);
+        std::memcpy(&our.Screen()->m_cResPortraitLarge, "LARGE001", 8);
+        std::memset(&our.Screen()->m_cResPortraitSmallTemp, 0, 8);
+        std::memset(&our.Screen()->m_cResPortraitLargeTemp, 0, 8);
+        std::memcpy(&our.Screen()->m_cResSoundSet, "SNDSET01", 8);
+        WallInitOursArray(our.Game(), sprite, 42);
+        uint8_t* panel = MakePanelBlock(arm.popup);
+        our.Screen()->m_lPopupStack.AddTail(reinterpret_cast<CUIPanel*>(panel));
+        if (arm.popup == 11) {
+            auto* list = new CStringList();
+            list->AddTail("STD_A");
+            our.Screen()->m_pScripts = list;
+        }
+        if (arm.popup == 13) {
+            auto* list = new CStringList();
+            list->AddTail("X");
+            our.Screen()->m_pCharacters = list;
+        }
+        if (arm.popup == 19) {
+            auto* list = new CStringList();
+            list->AddTail("P1");
+            our.Screen()->m_pPortraits = list;
+        }
+        if (arm.popup == 20) {
+            auto* list = new CStringList();
+            list->AddTail("S1");
+            our.Screen()->m_pSounds = list;
+        }
+        g_wallSprite = sprite;
+        g_wallScreenTypeAI = &our.Screen()->m_typeAI;
+        g_wallSummonPreviousResult = 1;
+        g_wallExtraFeats = arm.extraFeats;
+        g_wallExtraSkillPoints = arm.extraSkills;
+        g_wallLog.clear();
+        oracle_test::EntryPatch dismissPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeDismissPopup)),
+            reinterpret_cast<const void*>(&WallRecordDismissPopupOurs));
+        oracle_test::EntryPatch prevPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSummonPrevious)),
+            reinterpret_cast<const void*>(&WallRecordSummonPrevious));
+        oracle_test::EntryPatch effectPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallProcessEffectList)),
+            reinterpret_cast<const void*>(&WallRecordProcessEffectList));
+        oracle_test::EntryPatch scriptReadPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeScriptRead)),
+            reinterpret_cast<const void*>(&WallRecordScriptRead));
+        oracle_test::EntryPatch skillPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSetSkillValue)),
+            reinterpret_cast<const void*>(&WallRecordSetSkillValue));
+        oracle_test::EntryPatch featPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSetFeatValue)),
+            reinterpret_cast<const void*>(&WallRecordSetFeatValue));
+        oracle_test::EntryPatch featIdPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGetFeatId)),
+            reinterpret_cast<const void*>(&WallRecordGetFeatId));
+        oracle_test::EntryPatch aiPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeAITypeSet)),
+            reinterpret_cast<const void*>(&WallRecordAITypeSet));
+        oracle_test::EntryPatch invalidatePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeManagerInvalidate)),
+            reinterpret_cast<const void*>(&WallRecordManagerInvalidate));
+        our.Screen()->OnCancelButtonClick();
+        const std::vector<std::string> oursLog = g_wallLog;
+        Snapshot ours;
+        std::memcpy(ours.baseSpec, base + 0x268, 4);
+        ours.screenSpec = our.Screen()->m_nSpecialization;
+        for (int i = 0; i < 6; i++) {
+            ours.baseAbilities[i] = base[0x25E + i];
+        }
+        std::memcpy(ours.baseFavored, base + 0x253, 8);
+        std::memcpy(ours.tempSmall, &our.Screen()->m_cResPortraitSmallTemp, 8);
+        std::memcpy(ours.tempLarge, &our.Screen()->m_cResPortraitLargeTemp, 8);
+        std::memcpy(ours.baseSmall, base + 0x2C, 8);
+        std::memcpy(ours.baseLarge, base + 0x34, 8);
+        std::memcpy(ours.secondarySounds, &sprite->m_secondarySounds, 8);
+        std::memcpy(ours.soundSetName, sprite->field_725A, 32);
+        ours.scriptsNull = our.Screen()->m_pScripts == nullptr;
+        ours.charactersNull = our.Screen()->m_pCharacters == nullptr;
+        ours.portraitsNull = our.Screen()->m_pPortraits == nullptr;
+        ours.soundsNull = our.Screen()->m_pSounds == nullptr;
+        ours.tempBaseNull = our.Screen()->m_pTempBaseStats == nullptr;
+        ours.tempDerivedNull = our.Screen()->m_pTempDerivedStats == nullptr;
+        ours.beforeDerivedNull = our.Screen()->m_pBeforeLevelUpDerivedStats == nullptr;
+        ours.field866 = our.Screen()->field_866;
+        ours.topSkill = our.Screen()->m_nTopSkill;
+        ours.derivedLevel = sprite->m_derivedStats.m_nLevel;
+        ours.derivedGeneralState = static_cast<BYTE>(sprite->m_derivedStats.m_generalState);
+        ours.baseGeneralState = base[0x18];
+        ours.derivedLayOnHands = sprite->m_derivedStats.m_nLayOnHandsAmount;
+        ours.derivedClassLevel = (arm.nClass >= 1 && arm.nClass <= 11)
+            ? sprite->m_derivedStats.m_nClassLevels[arm.nClass - 1]
+            : 0;
+        int32_t okSkill = 1;
+        for (int i = 0; i < 16; i++) {
+            if (base[0x210 + i] != arm.storedSkills[i]) {
+                okSkill = 0;
+            }
+        }
+        ours.storedSkillOk = okSkill;
+        ours.spellLevel = our.Screen()->m_nSpellLevel;
+        ctx.CountInputs(1);
+        for (int i = 0; i < 8; i++) {
+            oracle::Compare(ctx, static_cast<int32_t>(original.baseSpec[i]), static_cast<int32_t>(ours.baseSpec[i]));
+        }
+        oracle::Compare(ctx, original.screenSpec, ours.screenSpec);
+        for (int i = 0; i < 6; i++) {
+            oracle::Compare(ctx, static_cast<int32_t>(original.baseAbilities[i]),
+                static_cast<int32_t>(ours.baseAbilities[i]));
+        }
+        for (int i = 0; i < 8; i++) {
+            oracle::Compare(ctx, static_cast<int32_t>(original.baseFavored[i]),
+                static_cast<int32_t>(ours.baseFavored[i]));
+        }
+        oracle::Compare(ctx, original.charactersNull, ours.charactersNull);
+        oracle::Compare(ctx, original.soundsNull, ours.soundsNull);
+        oracle::Compare(ctx, original.scriptsNull, ours.scriptsNull);
+        oracle::Compare(ctx, original.portraitsNull, ours.portraitsNull);
+        oracle::Compare(ctx, original.tempBaseNull, ours.tempBaseNull);
+        oracle::Compare(ctx, original.tempDerivedNull, ours.tempDerivedNull);
+        oracle::Compare(ctx, original.beforeDerivedNull, ours.beforeDerivedNull);
+        oracle::Compare(ctx, original.field866, ours.field866);
+        oracle::Compare(ctx, original.topSkill, ours.topSkill);
+        oracle::Compare(ctx, static_cast<int32_t>(original.derivedLevel), static_cast<int32_t>(ours.derivedLevel));
+        oracle::Compare(ctx, static_cast<int32_t>(original.derivedGeneralState),
+            static_cast<int32_t>(ours.derivedGeneralState));
+        oracle::Compare(ctx, static_cast<int32_t>(original.baseGeneralState),
+            static_cast<int32_t>(ours.baseGeneralState));
+        oracle::Compare(ctx, original.derivedLayOnHands, ours.derivedLayOnHands);
+        oracle::Compare(ctx, original.derivedClassLevel, ours.derivedClassLevel);
+        oracle::Compare(ctx, original.storedSkillOk, ours.storedSkillOk);
+        oracle::Compare(ctx, original.spellLevel, ours.spellLevel);
+        for (int i = 0; i < 8; i++) {
+            oracle::Compare(ctx, static_cast<int32_t>(original.tempSmall[i]),
+                static_cast<int32_t>(ours.tempSmall[i]));
+            oracle::Compare(ctx, static_cast<int32_t>(original.tempLarge[i]),
+                static_cast<int32_t>(ours.tempLarge[i]));
+            oracle::Compare(ctx, static_cast<int32_t>(original.baseSmall[i]),
+                static_cast<int32_t>(ours.baseSmall[i]));
+            oracle::Compare(ctx, static_cast<int32_t>(original.baseLarge[i]),
+                static_cast<int32_t>(ours.baseLarge[i]));
+            oracle::Compare(ctx, static_cast<int32_t>(original.secondarySounds[i]),
+                static_cast<int32_t>(ours.secondarySounds[i]));
+        }
+        for (int i = 0; i < 32; i++) {
+            oracle::Compare(ctx, static_cast<int32_t>(original.soundSetName[i]),
+                static_cast<int32_t>(ours.soundSetName[i]));
+        }
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("ui_character/ctor", ScreenCtorCase);
@@ -8769,11 +10016,9 @@ ORACLE_CASE("ui_character/feats_circle_render", WallFeatsCircleRenderCase);
 ORACLE_CASE("ui_character/known_spell_click", WallKnownSpellClickCase);
 ORACLE_CASE("ui_character/update_main_panel", WallUpdateMainPanelCase);
 ORACLE_CASE("ui_character/update_general_information", WallUpdateGeneralInformationCase);
+ORACLE_CASE("ui_character/on_done_button_click", WallOnDoneButtonClickCase);
+ORACLE_CASE("ui_character/on_cancel_button_click", WallOnCancelButtonClickCase);
 
-ORACLE_CASE_PENDING("ui_character/on_done_button_click", nullptr,
-    "0x5E2210 the 19 arms enter DismissPopup/SummonPopup/SummonNextPopup/LevelUp/CAIScript::Read and the export find-file path, reaching label/text-display/DIMM or file state");
-ORACLE_CASE_PENDING("ui_character/on_cancel_button_click", nullptr,
-    "0x5E3B80 the 22 arms call DismissPopup/SummonPreviousPopup over panels/labels and CAIScript lists");
 ORACLE_CASE("ui_character/get_current_portrait", GetCurrentPortrait);
 ORACLE_CASE("ui_character/get_specialization", Specialization);
 ORACLE_CASE("ui_character/is_done_button_clickable", DoneButtonClickable);
