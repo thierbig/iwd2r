@@ -182,11 +182,11 @@ def build(side, inp, pe, addrs, ctx):
         ainfd = layout.our_offsets(pdb, 'CGameArea')['m_cInfinity'][0]
         assert ainfd == 0x4d8, hex(ainfd)
         wu = layout.our_offsets(pdb, 'CWeather')
-        assert wu['m_snowStorm'][0] == 0x24
-        assert wu['m_rainStorm'][0] == 0x5c
-        assert wu['m_rgbCurrentOverCastColor'][0] == 0x1c
-        assert wu['m_nDurationCounter'][0] == 0x20
-        assert wu['m_bUpgrading'][0] == 0x161
+        assert wu['m_snowStorm'][0] == 0x22
+        assert wu['m_rainStorm'][0] == 0x58
+        assert wu['m_rgbCurrentOverCastColor'][0] == 0x1a
+        assert wu['m_nDurationCounter'][0] == 0x1e
+        assert wu['m_bUpgrading'][0] == 0x159
 
     m = Machine(side, pe, addrs[side], CASE['convention'], this, size, [
         ('pArea', parea, 0x520, 'ref'),

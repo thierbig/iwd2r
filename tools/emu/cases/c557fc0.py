@@ -117,7 +117,7 @@ def build(side, inp, pe, addrs, ctx):
         import layout
         pdb = Path(pe.path).with_suffix('.pdb')
         rect = layout.our_offsets(pdb, 'CSnowStorm')['m_rOldWorldViewPort'][0]
-        assert rect == 8, hex(rect)
+        assert rect == EXE_RECT, hex(rect)   # #322 packed CWeather: ours = exe
         # ours' inlined chain is three calls; stub each to the shared blob
         m.add_stub({'name': 'CBaldurChitin::GetObjectGame', 'kind': 'code',
                     'addr': addrs['gog_ours'], 'conv': 'thiscall',

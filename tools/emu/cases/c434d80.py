@@ -228,7 +228,7 @@ def build(side, inp, pe, addrs, ctx):
                 pdb, 'CMultiplayerSettings')['m_bHostPermittedDialog'][0]
         assert dialog_off == 0x1C58                # exe 0x1c58
         paused_off = layout.our_offsets(pdb, 'CScreenWorld')['m_bHardPaused'][0]
-        assert paused_off == 0x148                 # exe 0x146 (byte vs dword)
+        assert paused_off == 0x146                 # exe 0x146 (#322 pack(2))
 
     # plants
     m.uc.mem_write(addrs['chitin_' + side], pack('<I', bc))
