@@ -1,0 +1,832 @@
+address	kind	all_kinds	sites	boot	subsystem	lane	exe_function	exe_name	offset_in_fn	ours_marker	ported	seam	where
+0x401000	table	table:2	2	yes			0x401000	FUN_00401000	+0x0		no	table entry (constructor/vtable address)	IEex_Common_State.lua:2570 IEex_Common_State.lua:2585
+0x401190	helper	helper:1	1	yes	CResWED		0x401190	CResWED::GetLayerHeader	+0x0	src/CResWED.cpp:65	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:77
+0x4011C0	helper	helper:1	1	yes	CResWED		0x4011C0	CResWED::GetTileData	+0x0	src/CResWED.cpp:77	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:79
+0x4012E0	helper	helper:1	1	yes	CResWED		0x4012E0	CResWED::GetLayerTileListOffset	+0x0	src/CResWED.cpp:137	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:78
+0x401400	table	table:1	1	yes	CResUI		0x401400	CResUI::Demand	+0x0	src/CResUI.cpp:17	yes	table entry (constructor/vtable address)	IEex_Resource_State.lua:130
+0x401460	call	call:1	1	yes	CResUI		0x401460	CResUI::GetPanel	+0x0	src/CResUI.cpp:39	yes	native binding (exe address -> our function)	IEex_Dev_State.lua:129
+0x4014A0	call	call:1	1	yes	CResUI		0x4014A0	CResUI::GetPanelNo	+0x0	src/CResUI.cpp:53	yes	native binding (exe address -> our function)	IEex_Dev_State.lua:123
+0x4014C0	call	call:1	1	yes	CResUI		0x4014C0	CResUI::GetControl	+0x0	src/CResUI.cpp:63	yes	native binding (exe address -> our function)	IEex_Dev_State.lua:143
+0x401520	call	call:1	1	yes	CResUI		0x401520	CResUI::GetControlNo	+0x0	src/CResUI.cpp:82	yes	native binding (exe address -> our function)	IEex_Dev_State.lua:137
+0x4015B0	call	call:2,table:1	3	yes	CResItem		0x4015B0	CResItem::Demand	+0x0	src/CResItem.cpp:19	yes	native binding (exe address -> our function)	IEex_Resource_State.lua:131 IEex_Resource_State.lua:154 IEex_Resource_State.lua:183
+0x401BA0	call	call:1	1	yes	CResSpell		0x401BA0	CResSpell::Release	+0x0	src/CResSpell.cpp:93	yes	native binding (exe address -> our function)	IEex_Resource_State.lua:222
+0x402B70	call	call:1	1	yes	C2DArray		0x402B70	C2DArray::Load	+0x0	src/C2DArray.cpp:65	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:1815
+0x40F160	helper	helper:1	1	yes	CAIScript		0x40F160	CAIScript::Read	+0x0	src/CAIScript.cpp:126	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:9
+0x40F7BD	patch	patch:1	1	yes	CAIScript		0x40F160	CAIScript::Read	+0x65D	src/CAIScript.cpp:126	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:57
+0x40F960	helper	helper:1	1	yes	CAIConditionResponse		0x40F960	CAIConditionResponse::Construct	+0x0	src/CAIConditionResponse.cpp:10	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:7
+0x40F9E0	helper	helper:1	1	yes	CAIConditionResponse		0x40F9E0	CAIConditionResponse::Destruct	+0x0	src/CAIConditionResponse.cpp:17	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:8
+0x40FDC0	table	table:1	1	yes	CAIScriptFile		0x40FDC0	CAIScriptFile::CAIScriptFile	+0x0	src/CAIScriptFile.cpp:57	yes	table entry (constructor/vtable address)	IEex_IWD2_Common_State.lua:39
+0x40FEB0	table	table:1	1	yes	CAIScriptFile		0x40FEB0	CAIScriptFile::~CAIScriptFile	+0x0	src/CAIScriptFile.cpp:69	yes	table entry (constructor/vtable address)	IEex_IWD2_Common_State.lua:41
+0x410120	call	call:1	1	yes	CAIScriptFile		0x410120	CAIScriptFile::ParseResponseString	+0x0	src/CAIScriptFile.cpp:113	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:1511
+0x41E160	helper	helper:1	1	yes	CString		0x41E160	CString::GetLength	+0x0		no	native binding used by IEexHelper	IEex_Helper_Addresses.lua:108
+0x4210E0	patch	patch:1	1	yes	CAIUtil		0x4210E0	CAIUtil::RemoveAllWS	+0x0	src/CAIUtil.cpp:3	yes	behaviour change in our source	IEex_Action_Patch.lua:139
+0x421BA9	table	table:1	1	yes			0x4218F0	WinMain	+0x2B9		no	table entry (constructor/vtable address)	IEex_Core_Patch.lua:435
+0x421E40	hook	hook:1	1	yes	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	+0x0	src/CBaldurChitin.cpp:154	yes	callback point	IEex_Core_Patch.lua:394
+0x422092	hook	hook:1	1	yes	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	+0x252	src/CBaldurChitin.cpp:154	yes	callback point	IEex_Render_Patch.lua:108
+0x42212A	hook	hook:1	1	yes	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	+0x2EA	src/CBaldurChitin.cpp:154	yes	callback point	IEex_Gui_Patch.lua:844
+0x42216E	hook	hook:1	1	yes	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	+0x32E	src/CBaldurChitin.cpp:154	yes	callback point	IEex_Gui_Patch.lua:869
+0x422198	asm-target	asm-target:2	2	yes	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	+0x358	src/CBaldurChitin.cpp:154	yes	inside hook code (callee of generated asm)	IEex_Gui_Patch.lua:871 IEex_Gui_Patch.lua:873
+0x42228C	patch	patch:1	1	yes	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	+0x44C	src/CBaldurChitin.cpp:154	yes	behaviour change in our source	IEex_Gui_Patch.lua:878
+0x4224CC	asm-target	asm-target:1	1	yes	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	+0x68C	src/CBaldurChitin.cpp:154	yes	inside hook code (callee of generated asm)	IEex_Gui_Patch.lua:874
+0x422848	hook	hook:1	1	yes	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	+0xA08	src/CBaldurChitin.cpp:154	yes	callback point	IEex_Gui_Patch.lua:881
+0x4229D5	hook	hook:1	1	yes	CBaldurChitin		0x421E40	CBaldurChitin::CBaldurChitin	+0xB95	src/CBaldurChitin.cpp:154	yes	callback point	IEex_Gui_Patch.lua:889
+0x423210	call	call:1	1	yes	CBaldurChitin		0x423210	CBaldurChitin::AllocResObject	+0x0	src/CBaldurChitin.cpp:816	yes	native binding (exe address -> our function)	IEex_Resource_State.lua:312
+0x423800	asm-target	asm-target:1	1	yes	CBaldurChitin		0x423800	CBaldurChitin::Init	+0x0	src/CBaldurChitin.cpp:873	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:438
+0x4242B0	patch	patch:1	1	yes	CBaldurChitin		0x4242B0	CBaldurChitin::MainAIThread	+0x0	src/CBaldurChitin.cpp:1049	yes	behaviour change in our source	IEex_UncapFPS_Patch.lua:24
+0x427B60	helper	call:1,helper:1	2	yes	CBaldurEngine		0x427B60	CBaldurEngine::FetchDialogString	+0x0	src/CBaldurEngine.cpp:589	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:10 IEex_IWD2_State.lua:52
+0x427C20	call	call:1	1	yes	CBaldurEngine		0x427C20	CBaldurEngine::UpdateText	+0x0	src/CBaldurEngine.cpp:599	yes	native binding (exe address -> our function)	IEex_IWD2_Common_State.lua:235
+0x429981	hook	hook:1	1	yes	CBaldurMessage		0x4297C0	CBaldurMessage::DemandResourceFromServer	+0x1C1	src/CMessage.cpp:863	yes	callback point	IEex_UncapFPS_Patch.lua:38
+0x42D790	helper	helper:1	1	yes	CSingleLock		0x42D790	CSingleLock::Destruct	+0x0		no	native binding used by IEexHelper	IEex_Helper_Addresses.lua:91
+0x42DA8C	hook	hook:1	1	yes	CBaldurMessage		0x42D860	CBaldurMessage::UpdateDemandCharacters	+0x22C	src/CMessage.cpp:2582	yes	callback point	IEex_UncapFPS_Patch.lua:39
+0x42DBDD	hook	hook:1	1	yes	CBaldurMessage		0x42D860	CBaldurMessage::UpdateDemandCharacters	+0x37D	src/CMessage.cpp:2582	yes	callback point	IEex_UncapFPS_Patch.lua:40
+0x42F2CA	hook	hook:1	1	yes	CBaldurMessage		0x42F100	CBaldurMessage::DemandCharacterSlot	+0x1CA	src/CMessage.cpp:3330	yes	callback point	IEex_UncapFPS_Patch.lua:41
+0x4318A8	hook	hook:1	1	yes			0x431560	FUN_00431560	+0x348		no	callback point	IEex_UncapFPS_Patch.lua:42
+0x433B73	hook	hook:1	1	yes	CBaldurMessage		0x433950	CBaldurMessage::WaitForSignal	+0x223	src/CMessage.cpp:5569	yes	callback point	IEex_UncapFPS_Patch.lua:43
+0x43D6B9	hook	hook:1	1	yes	CBaldurMessage		0x43D590	CBaldurMessage::DemandSettingsNightmareMode	+0x129	src/CMessage.cpp:10052	yes	callback point	IEex_UncapFPS_Patch.lua:44
+0x43DB8E	hook	hook:1	1	yes			0x43D8D0	FUN_0043d8d0	+0x2BE		no	callback point	IEex_UncapFPS_Patch.lua:45
+0x4408A6	patch	patch:1	1	yes	CCacheStatus		0x4406B0	CCacheStatus::Update	+0x1F6	src/CCacheStatus.cpp:226	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:33
+0x4408C2	hook	hook:1	1	yes	CCacheStatus		0x4406B0	CCacheStatus::Update	+0x212	src/CCacheStatus.cpp:226	yes	callback point	IEex_Gui_Patch.lua:929
+0x4413AC	patch	patch:1	1	yes	CCacheStatus		0x4406B0	CCacheStatus::Update	+0xCFC	src/CCacheStatus.cpp:226	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:34
+0x44208D	hook	hook:1	1	yes	CCacheStatus		0x4406B0	CCacheStatus::Update	+0x19DD	src/CCacheStatus.cpp:226	yes	callback point	IEex_Gui_Patch.lua:934
+0x44229E	hook	hook:1	1	yes	CCacheStatus		0x4406B0	CCacheStatus::Update	+0x1BEE	src/CCacheStatus.cpp:226	yes	callback point	IEex_Core_Patch.lua:968
+0x4422AF	hook	hook:1	1	yes	CCacheStatus		0x4406B0	CCacheStatus::Update	+0x1BFF	src/CCacheStatus.cpp:226	yes	callback point	IEex_Gui_Patch.lua:939
+0x4427FF	hook	hook:1	1	yes	CCacheStatus		0x4406B0	CCacheStatus::Update	+0x214F	src/CCacheStatus.cpp:226	yes	callback point	IEex_Gui_Patch.lua:944
+0x443B30	hook	hook:1	1	yes	CDerivedStats	bart	0x443B30	CDerivedStats::CDerivedStats	+0x0	src/CDerivedStats.cpp:16	yes	callback point	IEex_Creature_Patch.lua:298
+0x4440F0	hook	hook:1	1	yes	CDerivedStats	bart	0x4440F0	CDerivedStats::Reload	+0x0	src/CDerivedStats.cpp:81	yes	callback point	IEex_Creature_Patch.lua:317
+0x444C31	hook	hook:1	1	yes	CDerivedStats	bart	0x4440F0	CDerivedStats::Reload	+0xB41	src/CDerivedStats.cpp:81	yes	callback point	IEex_Creature_Patch.lua:282
+0x444C49	asm-target	asm-target:1	1	yes	CDerivedStats	bart	0x4440F0	CDerivedStats::Reload	+0xB59	src/CDerivedStats.cpp:81	yes	inside hook code (callee of generated asm)	IEex_Creature_Patch.lua:284
+0x445330	hook	hook:1	1	yes	CDerivedStats	bart	0x445330	CDerivedStats::operator=	+0x0	src/CDerivedStats.cpp:483	yes	callback point	IEex_Creature_Patch.lua:338
+0x446DD0	call	call:1	1	yes	CDerivedStats	bart	0x446DD0	CDerivedStats::GetAtOffset	+0x0	src/CDerivedStats.cpp:1015	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:846
+0x447AD0	asm-target	asm-target:1	1	yes	CDerivedStats	bart	0x447AD0	CDerivedStats::GetBestClass	+0x0	src/CDerivedStats.cpp:1483	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:486
+0x44DC87	hook	hook:1	1	yes	CGameAIBase		0x44DC10	CGameAIBase::ExecuteAction	+0x77	src/CGameAIBase.cpp:331	yes	callback point	IEex_Action_Patch.lua:91
+0x4526F7	asm-target	asm-target:1	1	yes	CGameAIBase		0x44DC10	CGameAIBase::ExecuteAction	+0x4AE7	src/CGameAIBase.cpp:331	yes	inside hook code (callee of generated asm)	IEex_Action_Patch.lua:97
+0x452BD0	call	call:1	1	yes	CVariable		0x452BD0	CVariable::CVariable	+0x0	src/CVariableHash.cpp:48	stub	native binding (exe address -> our function)	IEex_IWD2_State.lua:1446
+0x4531A0	call	call:1	1	yes	CGameSprite	bart	0x4531A0	CGameSprite::GetDerivedStats	+0x0	src/CGameSprite.cpp:35888	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:944
+0x453933	hook	hook:1	1	yes	CGameAIBase		0x453840	CGameAIBase::EvaluateStatusTrigger	+0xF3	src/CGameAIBase.cpp:7080	yes	callback point	IEex_Trigger_Patch.lua:41
+0x45AD4C	asm-target	asm-target:1	1	yes	CGameAIBase		0x453840	CGameAIBase::EvaluateStatusTrigger	+0x750C	src/CGameAIBase.cpp:7080	yes	inside hook code (callee of generated asm)	IEex_Trigger_Patch.lua:49
+0x45B690	asm-target	asm-target:1	1	yes	CGameAnimation		0x45B690	CGameAnimation::GetAnimationId	+0x0	src/CGameAnimation.cpp:91	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:475
+0x45B730	asm-target	asm-target:1	1	yes	CGameSprite	bart	0x45B730	CGameSprite::GetAnimation	+0x0	src/CGameSprite.cpp:36086	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:473
+0x45E380	call	call:1	1	yes			0x45E380	Construct_bitset_Struct	+0x0		no	native binding (exe address -> our function)	IEex_IWD2_State.lua:945
+0x45E390	call	call:1	1	yes			0x45E390	bitset	+0x0		no	native binding (exe address -> our function)	IEex_IWD2_State.lua:946
+0x45F39A	hook	hook:1	1	yes	CGameAIBase		0x45F2A0	CGameAIBase::MoveView	+0xFA	src/CGameAIBase.cpp:3070	yes	callback point	IEex_Key_Patch.lua:310
+0x45F45F	asm-target	asm-target:1	1	yes	CGameAIBase		0x45F2A0	CGameAIBase::MoveView	+0x1BF	src/CGameAIBase.cpp:3070	yes	inside hook code (callee of generated asm)	IEex_Key_Patch.lua:316
+0x45F46B	hook	hook:1	1	yes	CGameAIBase		0x45F2A0	CGameAIBase::MoveView	+0x1CB	src/CGameAIBase.cpp:3070	yes	callback point	IEex_Key_Patch.lua:314
+0x45F6F8	patch	patch:1	1	yes	CGameAIBase		0x45F6D0	CGameAIBase::MoveCursor	+0x28	src/CGameAIBase.cpp:3182	yes	behaviour change in our source	IEex_Key_Patch.lua:371
+0x45FE00	patch	patch:1	1	yes	CAIScript		0x45FE00	CAIScript::CAIScript	+0x0	src/CAIScript.cpp:41	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:16
+0x46A2E0	helper	helper:1	1	yes	CGameArea		0x46A2E0	CGameArea::NoteThreadManipulatingLists	+0x0	src/CGameArea.cpp:160	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:15
+0x46A820	call	call:1	1	yes	CGameArea		0x46A820	CGameArea::CheckLOS	+0x0	src/CGameArea.cpp:333	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:601
+0x46E45F	hook	hook:1	1	yes	CGameArea		0x46E3D0	CGameArea::AIUpdate	+0x8F	src/CGameArea.cpp:2179	yes	callback point	IEex_Gui_Patch.lua:630
+0x46E72A	hook	hook:1	1	yes	CGameArea		0x46E3D0	CGameArea::AIUpdate	+0x35A	src/CGameArea.cpp:2179	yes	callback point	IEex_Key_Patch.lua:247
+0x46F3CE	patch	patch:1	1	yes	CGameArea		0x46E3D0	CGameArea::AIUpdate	+0xFFE	src/CGameArea.cpp:2179	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:60
+0x474ED1	hook	hook:1	1	yes	CGameArea		0x474E10	CGameArea::ProgressBarCallback	+0xC1	src/CGameArea.cpp:5037	yes	callback point	IEex_UncapFPS_Patch.lua:46
+0x474EF0	patch	patch:1	1	yes	CGameArea		0x474E10	CGameArea::ProgressBarCallback	+0xE0	src/CGameArea.cpp:5037	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:63
+0x475465	hook	hook:1	1	yes	CGameArea		0x475440	CGameArea::OnActionButtonDown	+0x25	src/CGameArea.cpp:5207	yes	callback point	IEex_Gui_Patch.lua:709
+0x4765DC	hook	hook:1	1	yes	CGameArea		0x4765C0	CGameArea::OnActionButtonDblClk	+0x1C	src/CGameArea.cpp:5593	yes	callback point	IEex_Gui_Patch.lua:683
+0x47742B	hook	hook:1	1	yes	CGameArea		0x476970	CGameArea::OnMouseMove	+0xABB	src/CGameArea.cpp:5675	yes	callback point	IEex_Key_Patch.lua:231
+0x477740	helper	helper:1	1	yes	CGameArea		0x477740	CGameArea::Render	+0x0	src/CGameArea.cpp:6015	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:16
+0x4777EF	patch	patch:1	1	yes	CGameArea		0x477740	CGameArea::Render	+0xAF	src/CGameArea.cpp:6015	yes	behaviour change in our source	IEex_UncapFPS_Patch.lua:169
+0x477824	patch	patch:1	1	yes	CGameArea		0x477740	CGameArea::Render	+0xE4	src/CGameArea.cpp:6015	yes	behaviour change in our source	IEex_UncapFPS_Patch.lua:172
+0x47784B	patch	patch:1	1	yes	CGameArea		0x477740	CGameArea::Render	+0x10B	src/CGameArea.cpp:6015	yes	behaviour change in our source	IEex_UncapFPS_Patch.lua:173
+0x477B61	hook	hook:1	1	yes	CGameArea		0x477740	CGameArea::Render	+0x421	src/CGameArea.cpp:6015	yes	callback point	IEex_Render_Patch.lua:49
+0x47F954	hook	hook:1	1	yes	CGameContainer		0x47F580	CGameContainer::Render	+0x3D4	src/CGameContainer.cpp:743	yes	callback point	IEex_Gui_Patch.lua:468
+0x47FA0D	hook	hook:1	1	yes	CGameContainer		0x47F580	CGameContainer::Render	+0x48D	src/CGameContainer.cpp:743	yes	callback point	IEex_Render_Patch.lua:78
+0x47FB41	hook	hook:1	1	yes	CGameContainer		0x47F580	CGameContainer::Render	+0x5C1	src/CGameContainer.cpp:743	yes	callback point	IEex_Render_Patch.lua:304
+0x47FB76	hook	hook:1	1	yes	CGameContainer		0x47F580	CGameContainer::Render	+0x5F6	src/CGameContainer.cpp:743	yes	callback point	IEex_Render_Patch.lua:305
+0x47FC2A	hook	hook:1	1	yes	CGameContainer		0x47F580	CGameContainer::Render	+0x6AA	src/CGameContainer.cpp:743	yes	callback point	IEex_Render_Patch.lua:307
+0x47FD1C	hook	hook:1	1	yes	CGameContainer		0x47F580	CGameContainer::Render	+0x79C	src/CGameContainer.cpp:743	yes	callback point	IEex_Render_Patch.lua:309
+0x47FD52	hook	hook:1	1	yes	CGameContainer		0x47F580	CGameContainer::Render	+0x7D2	src/CGameContainer.cpp:743	yes	callback point	IEex_Render_Patch.lua:310
+0x4830B4	table	table:1	1	yes	CGameDialogSprite		0x482A40	CGameDialogSprite::Unmarshal	+0x674	src/CGameDialog.cpp:141	yes	table entry (constructor/vtable address)	IEex_Action_Patch.lua:117
+0x4832E7	table	table:1	1	yes	CGameDialogSprite		0x482A40	CGameDialogSprite::Unmarshal	+0x8A7	src/CGameDialog.cpp:141	yes	table entry (constructor/vtable address)	IEex_Action_Patch.lua:117
+0x48358E	table	table:1	1	yes	CGameDialogSprite		0x482A40	CGameDialogSprite::Unmarshal	+0xB4E	src/CGameDialog.cpp:141	yes	table entry (constructor/vtable address)	IEex_Action_Patch.lua:117
+0x484B94	hook	hook:1	1	yes	CGameDialogEntry		0x484900	CGameDialogEntry::Handle	+0x294	src/CGameDialog.cpp:914	yes	callback point	IEex_Gui_Patch.lua:1008
+0x484BA2	data-write	data-write:1	1	yes	CGameDialogEntry		0x484900	CGameDialogEntry::Handle	+0x2A2	src/CGameDialog.cpp:914	yes	global binding (exe global -> our global)	IEex_Gui_State.lua:1490
+0x484BE1	patch	patch:1	1	yes	CGameDialogEntry		0x484900	CGameDialogEntry::Handle	+0x2E1	src/CGameDialog.cpp:914	yes	behaviour change in our source	IEex_Gui_Patch.lua:1025
+0x48C310	asm-target	asm-target:2	2	yes	CGameEffect	bart	0x48C310	CGameEffect::CGameEffect	+0x0	src/CGameEffect.cpp:1108	yes	inside hook code (callee of generated asm)	IEex_Common_State.lua:2236 IEex_Common_State.lua:2301
+0x48C670	asm-target	asm-target:1	1	yes	CGameEffect	bart	0x48C670	CGameEffect::CopyFromBase	+0x0	src/CGameEffect.cpp:2246	yes	inside hook code (callee of generated asm)	IEex_Common_State.lua:2320
+0x48C800	call	call:1	1	yes	CGameEffect	bart	0x48C800	CGameEffect::DecodeEffect	+0x0	src/CGameEffect.cpp:260	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:508
+0x48C882	patch	patch:1	1	yes	CGameEffect	bart	0x48C800	CGameEffect::DecodeEffect	+0x82	src/CGameEffect.cpp:260	yes	behaviour change in our source	IEex_Opcode_Patch.lua:570
+0x492C44	asm-target	asm-target:1	1	yes	CGameEffect	bart	0x48C800	CGameEffect::DecodeEffect	+0x6444	src/CGameEffect.cpp:260	yes	inside hook code (callee of generated asm)	IEex_Opcode_Patch.lua:567
+0x492C9B	asm-target	asm-target:2	2	yes	CGameEffect	bart	0x48C800	CGameEffect::DecodeEffect	+0x649B	src/CGameEffect.cpp:260	yes	inside hook code (callee of generated asm)	IEex_Common_State.lua:2223 IEex_Common_State.lua:2239
+0x499BE0	table	table:1	1	yes	CGameEffect	bart	0x499BE0	CGameEffect_`scalar_deleting_destructor'	+0x0		no	table entry (constructor/vtable address)	IEex_Common_State.lua:2344
+0x49F000	table	table:2	2	yes	IcewindCGameEffects	bart	0x49EF60	IcewindCGameEffectRemoveConfusion::Copy	+0xA0	src/IcewindCGameEffects.cpp:2072	yes	table entry (constructor/vtable address)	IEex_Common_State.lua:2570 IEex_Common_State.lua:2585
+0x4A3030	table	table:1	1	yes	CGameEffect	bart	0x4A3030	CGameEffect::ResolveEffect	+0x0	src/CGameEffect.cpp:1180	yes	table entry (constructor/vtable address)	IEex_Common_State.lua:2347
+0x4A30A9	hook	hook:1	1	yes	CGameEffect	bart	0x4A3030	CGameEffect::ResolveEffect	+0x79	src/CGameEffect.cpp:1180	yes	callback point	IEex_Opcode_Patch.lua:89
+0x4A42F0	table	table:1	1	yes	CGameEffect	bart	0x4A42F0	CGameEffect::CheckSave	+0x0	src/CGameEffect.cpp:1874	yes	table entry (constructor/vtable address)	IEex_Common_State.lua:2350
+0x4A4B00	asm-target	asm-target:1	1	yes	CGameEffect	bart	0x4A4B00	CGameEffect::GetItemEffect	+0x0	src/CGameEffect.cpp:1305	yes	inside hook code (callee of generated asm)	IEex_Common_State.lua:2280
+0x4A4BB0	table	table:1	1	yes	CGameEffect	bart	0x4A4BB0	CGameEffect::DisplayString	+0x0	src/CGameEffect.cpp:1344	yes	table entry (constructor/vtable address)	IEex_Common_State.lua:2352
+0x4A51D0	table	table:1	1	yes	CGameEffect	bart	0x4A51D0	CGameEffect::OnRemove	+0x0	src/CGameEffect.cpp:1367	yes	table entry (constructor/vtable address)	IEex_Common_State.lua:2353
+0x4B524C	patch	patch:1	1	yes	CGameEffectDamageMod	bart	0x4B5220	CGameEffectDamageMod::ApplyEffect	+0x2C	src/CGameEffect.cpp:10276	yes	behaviour change in our source	IEex_Opcode_Patch.lua:74
+0x4B5277	asm-target	asm-target:1	1	yes	CGameEffectDamageMod	bart	0x4B5220	CGameEffectDamageMod::ApplyEffect	+0x57	src/CGameEffect.cpp:10276	yes	inside hook code (callee of generated asm)	IEex_Opcode_Patch.lua:74
+0x4C0830	asm-target	asm-target:1	1	yes	CGameEffectList	bart	0x4C0830	CGameEffectList::sub_4C0830	+0x0	src/CGameEffectList.cpp:33	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:600
+0x4C0870	table	table:1	1	yes	CGameEffectList	bart	0x4C0830	CGameEffectList::sub_4C0830	+0x40	src/CGameEffectList.cpp:33	yes	table entry (constructor/vtable address)	IEex_Core_Patch.lua:606
+0x4CA530	call	call:1	1	yes	CGameStatic		0x4CA530	CGameStatic::CGameStatic	+0x0	src/CGameStatic.cpp:8	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:1589
+0x4D25B0	helper	helper:1	1	yes	CUIControlBase	bart	0x4D25B0	CUIControlBase::TimerAsynchronousUpdate	+0x0	src/CUIControlBase.cpp:122	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:116
+0x4D2750	call	call:2	2	yes	CUIPanel		0x4D2750	CUIPanel::CUIPanel	+0x0	src/CUIPanel.cpp:13	yes	native binding (exe address -> our function)	IEex_Dev_State.lua:133 IEex_Gui_State.lua:2065
+0x4D27F4	patch	patch:1	1	yes	CUIPanel		0x4D2750	CUIPanel::CUIPanel	+0xA4	src/CUIPanel.cpp:13	yes	behaviour change in our source	IEex_Gui_Patch.lua:1069
+0x4D27FA	patch	patch:1	1	yes	CUIPanel		0x4D2750	CUIPanel::CUIPanel	+0xAA	src/CUIPanel.cpp:13	yes	behaviour change in our source	IEex_Gui_Patch.lua:1070
+0x4D2822	patch	patch:1	1	yes	CUIPanel		0x4D2750	CUIPanel::CUIPanel	+0xD2	src/CUIPanel.cpp:13	yes	behaviour change in our source	IEex_Gui_Patch.lua:1067
+0x4D2828	patch	patch:1	1	yes	CUIPanel		0x4D2750	CUIPanel::CUIPanel	+0xD8	src/CUIPanel.cpp:13	yes	behaviour change in our source	IEex_Gui_Patch.lua:1068
+0x4D29D0	call	call:1	1	yes	CUIPanel		0x4D29D0	CUIPanel::SetEnabled	+0x0	src/CUIPanel.cpp:69	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:275
+0x4D2AE0	call	call:1	1	yes	CUIPanel		0x4D2AE0	CUIPanel::AddControl	+0x0	src/CUIPanel.cpp:103	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:1887
+0x4D2CA0	helper	helper:1	1	yes	CUIPanel		0x4D2CA0	CUIPanel::GetControl	+0x0	src/CUIPanel.cpp:175	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:124
+0x4D3435	hook	hook:1	1	yes	CUIPanel		0x4D3100	CUIPanel::Render	+0x335	src/CUIPanel.cpp:313	yes	callback point	IEex_Gui_Patch.lua:960
+0x4D3810	call	call:2	2	yes	CUIPanel		0x4D3810	CUIPanel::InvalidateRect	+0x0	src/CUIPanel.cpp:468	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:251 IEex_Gui_State.lua:260
+0x4D394D	hook	hook:1	1	yes	CUIPanel		0x4D3810	CUIPanel::InvalidateRect	+0x13D	src/CUIPanel.cpp:468	yes	callback point	IEex_Debug_Patch.lua:96
+0x4D3980	call	call:1	1	yes	CUIPanel		0x4D3980	CUIPanel::SetActive	+0x0	src/CUIPanel.cpp:502	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:265
+0x4D39B0	call	call:1	1	yes	CUIManager		0x4D39B0	CUIManager::CUIManager	+0x0	src/CUIManager.cpp:24	yes	native binding (exe address -> our function)	IEex_Dev_State.lua:72
+0x4D3D55	hook	hook:1	1	yes	CUIManager		0x4D3B80	CUIManager::fInit	+0x1D5	src/CUIManager.cpp:53	yes	callback point	IEex_Gui_Patch.lua:56
+0x4D4000	call	call:1,helper:1	2	yes	CUIManager		0x4D4000	CUIManager::GetPanel	+0x0	src/CUIManager.cpp:193	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:165 IEex_Helper_Addresses.lua:120
+0x4D4060	hook	hook:1	1	yes	CUIManager		0x4D4060	CUIManager::ClearTooltip	+0x0	src/CUIManager.cpp:222	yes	callback point	IEex_Gui_Patch.lua:1114
+0x4D40A8	hook	hook:1	1	yes	CUIManager		0x4D4060	CUIManager::ClearTooltip	+0x48	src/CUIManager.cpp:222	yes	callback point	IEex_Gui_Patch.lua:1141
+0x4D41D0	helper	helper:1	1	yes	CUIManager		0x4D41D0	CUIManager::OnLButtonDown	+0x0	src/CUIManager.cpp:276	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:123
+0x4D4510	helper	helper:1	1	yes	CUIManager		0x4D4510	CUIManager::OnKeyDown	+0x0	src/CUIManager.cpp:396	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:122
+0x4D4540	asm-target	asm-target:1	1	yes	CUIManager		0x4D4540	CUIManager::Render	+0x0	src/CUIManager.cpp:409	yes	inside hook code (callee of generated asm)	IEex_Gui_Patch.lua:623
+0x4D45E0	call	call:1,helper:1	2	yes	CUIManager		0x4D45E0	CUIManager::InvalidateRect	+0x0	src/CUIManager.cpp:430	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:172 IEex_Helper_Addresses.lua:121
+0x4D46D0	helper	helper:1	1	yes	CUIManager		0x4D46D0	CUIManager::ForceToolTip	+0x0	src/CUIManager.cpp:456	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:119
+0x4D47D0	asm-target	asm-target:1	1	yes	CUIControlButton	bart	0x4D47D0	CUIControlButton::CUIControlButton	+0x0	src/CUIControlButton.cpp:29	yes	inside hook code (callee of generated asm)	IEex_Gui_State.lua:1770
+0x4D4C20	asm-target	asm-target:5	5	yes	CUIControlButton	bart	0x4D4C20	CUIControlButton::NeedRender	+0x0	src/CUIControlButton.cpp:107	yes	inside hook code (callee of generated asm)	IEex_Gui_Patch.lua:1037 IEex_Gui_Patch.lua:1041 IEex_Gui_Patch.lua:1045 IEex_Gui_Patch.lua:1048
+0x4D4D70	table	table:5	5	yes	CUIControlButton	bart	0x4D4D70	CUIControlButton::OnLButtonDown	+0x0	src/CUIControlButton.cpp:150	yes	table entry (constructor/vtable address)	IEex_Gui_Patch.lua:549 IEex_Gui_Patch.lua:561 IEex_Gui_State.lua:2787 IEex_Gui_State.lua:2811
+0x4D5070	call	call:1	1	yes	CUIControlButton	bart	0x4D5070	CUIControlButton::Render	+0x0	src/CUIControlButton.cpp:259	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:2160
+0x4D56A0	hook	hook:1	1	yes	CUIControlButton	bart	0x4D56A0	CUIControlButton::InvalidateRect	+0x0	src/CUIControlButton.cpp:387	yes	callback point	IEex_Debug_Patch.lua:117
+0x4D5730	hook	hook:1	1	yes	CUIControlButton	bart	0x4D5730	CUIControlButton::func_54	+0x0	src/CUIControlButton.cpp:400	yes	callback point	IEex_Debug_Patch.lua:130
+0x4D58A0	call	call:1	1	yes	CUIControlButton	bart	0x4D58A0	CUIControlButton::SetText	+0x0	src/CUIControlButton.cpp:455	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:433
+0x4E1A90	asm-target	asm-target:1	1	yes	CUIControlTextDisplay	bart	0x4E1A90	CUIControlTextDisplay::CUIControlTextDisplay	+0x0	src/CUIControlTextDisplay.cpp:13	yes	inside hook code (callee of generated asm)	IEex_Gui_State.lua:1809
+0x4E2B50	call	call:1	1	yes	CUIControlTextDisplay	bart	0x4E2B50	CUIControlTextDisplay::RemoveAll	+0x0	src/CUIControlTextDisplay.cpp:526	yes	native binding (exe address -> our function)	IEex_IWD2_Common_State.lua:233
+0x4E4000	asm-target	asm-target:1	1	yes	CUIControlLabel	bart	0x4E4000	CUIControlLabel::CUIControlLabel	+0x0	src/CUIControlLabel.cpp:12	yes	inside hook code (callee of generated asm)	IEex_Gui_State.lua:1789
+0x4E46F0	call	call:1,helper:1	2	yes	CUIControlLabel	bart	0x4E46F0	CUIControlLabel::SetText	+0x0	src/CUIControlLabel.cpp:171	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:469 IEex_Helper_Addresses.lua:118
+0x4E4780	helper	helper:1	1	yes	CUIControlLabel	bart	0x4E4780	CUIControlLabel::SetPalette	+0x0	src/CUIControlLabel.cpp:199	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:117
+0x4E47C0	asm-target	asm-target:1	1	yes	CUIControlScrollBar	bart	0x4E47C0	CUIControlScrollBar::CUIControlScrollBar	+0x0	src/CUIControlScrollBar.cpp:11	yes	inside hook code (callee of generated asm)	IEex_Gui_State.lua:1828
+0x4E7E90	helper	call:1,helper:1	2	yes	CItem	bart	0x4E7E90	CItem::ConstructFull	+0x0	src/CItem.cpp:135	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:38 IEex_Resource_State.lua:166
+0x4E8180	helper	call:1,helper:1	2	yes	CItem	bart	0x4E8180	CItem::Destruct	+0x0	src/CItem.cpp:187	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:41 IEex_Resource_State.lua:189
+0x4E82B0	helper	call:1,helper:1	2	yes	CItem	bart	0x4E82B0	CItem::Demand	+0x0	src/CItem.cpp:215	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:40 IEex_Resource_State.lua:213
+0x4E82F0	helper	call:1,helper:1	2	yes	CItem	bart	0x4E82F0	CItem::DecrementDemands	+0x0	src/CItem.cpp:231	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:39 IEex_Resource_State.lua:218
+0x4E8F04	table	table:1	1	yes	CItem	bart	0x4E8DF0	CItem::Unequip	+0x114	src/CItem.cpp:521	yes	table entry (constructor/vtable address)	IEex_Core_Patch.lua:597
+0x4E9610	helper	call:1,helper:1	2	yes	CItem	bart	0x4E9610	CItem::GetAbilityNum	+0x0	src/CItem.cpp:753	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:42 IEex_Resource_State.lua:200
+0x4E97E0	helper	call:1,helper:1	2	yes	CItem	bart	0x4E97E0	CItem::GetItemType	+0x0	src/CItem.cpp:822	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:43 IEex_Opcode_State.lua:34
+0x4E9EB0	helper	helper:1	1	yes	CItem	bart	0x4E9EB0	CItem::GetMaxStackable	+0x0	src/CItem.cpp:1093	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:44
+0x4EC1C0	call	call:1	1	yes	CtrlAltDelete		0x4EC1C0	FUN_004ec1c0	+0x0	src/CtrlAltDelete.h:13	stub	native binding (exe address -> our function)	IEex_IWD2_State.lua:1726
+0x4EC390	call	call:1	1	yes	CtrlAltDelete		0x4EC390	CtrlAltDelete_CreateCreature	+0x0	src/CtrlAltDelete.cpp:53	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:1563
+0x4F0000	table	table:1	1	yes	CMessageHandler		0x4EE020	CMessageHandler::AsynchronousUpdate	+0x1FE0	src/CMessage.cpp:10419	yes	table entry (constructor/vtable address)	IEex_Opcode_State.lua:1088
+0x4FFF1F	hook	hook:1	1	yes	CMessageFadeColor		0x4FFEB0	CMessageFadeColor::Run	+0x6F	src/CMessage.cpp:23425	yes	callback point	IEex_UncapFPS_Patch.lua:204
+0x4FFF33	asm-target	asm-target:1	1	yes	CMessageFadeColor		0x4FFEB0	CMessageFadeColor::Run	+0x83	src/CMessage.cpp:23425	yes	inside hook code (callee of generated asm)	IEex_UncapFPS_Patch.lua:223
+0x4FFF7D	hook	hook:1	1	yes	CMessageFadeColor		0x4FFEB0	CMessageFadeColor::Run	+0xCD	src/CMessage.cpp:23425	yes	callback point	IEex_UncapFPS_Patch.lua:47
+0x4FFF83	hook	hook:1	1	yes	CMessageFadeColor		0x4FFEB0	CMessageFadeColor::Run	+0xD3	src/CMessage.cpp:23425	yes	callback point	IEex_UncapFPS_Patch.lua:216
+0x4FFF88	asm-target	asm-target:1	1	yes	CMessageFadeColor		0x4FFEB0	CMessageFadeColor::Run	+0xD8	src/CMessage.cpp:23425	yes	inside hook code (callee of generated asm)	IEex_UncapFPS_Patch.lua:236
+0x51E8B0	hook	hook:1	1	yes	CPersistantEffectListRegenerated	bart	0x51E8B0	CPersistantEffectListRegenerated_AIUpdate	+0x0	src/CGameSprite.cpp:18664	yes	callback point	IEex_Opcode_Patch.lua:44
+0x51E926	hook	hook:1	1	yes	CPersistantEffectListRegenerated	bart	0x51E8B0	CPersistantEffectListRegenerated_AIUpdate	+0x76	src/CGameSprite.cpp:18664	yes	callback point	IEex_Opcode_Patch.lua:54
+0x51EAA4	table	table:1	1	yes	CProjectile		0x51EA90	CProjectile::AddEffect	+0x14	src/CProjectile.cpp:96	yes	table entry (constructor/vtable address)	IEex_Projectile_Patch.lua:145
+0x51EAE0	table	table:1	1	yes	CProjectile		0x51EAB0	CProjectile_AddEffect2	+0x30	src/CProjectile.cpp:103	yes	table entry (constructor/vtable address)	IEex_Projectile_Patch.lua:146
+0x51EAF0	hook	hook:1	1	yes	CProjectile		0x51EAF0	CProjectile::DecodeProjectile	+0x0	src/CProjectile.cpp:117	yes	callback point	IEex_Projectile_Patch.lua:6
+0x528E5E	hook	hook:1	1	yes	CProjectile		0x51EAF0	CProjectile::DecodeProjectile	+0xA36E	src/CProjectile.cpp:117	yes	callback point	IEex_Projectile_Patch.lua:40
+0x52D745	table	table:1	1	yes	CProjectileBAM		0x52D430	FUN_0052d430	+0x315	src/CProjectileBAM.cpp:792	yes	table entry (constructor/vtable address)	IEex_Projectile_Patch.lua:147
+0x530086	table	table:1	1	yes	CProjectile		0x530010	FUN_00530010	+0x76	src/CProjectile.cpp:3559	yes	table entry (constructor/vtable address)	IEex_Projectile_Patch.lua:148
+0x530EEE	table	table:1	1	yes	CProjectile84E030		0x530C90	CProjectile84E030::Fire	+0x25E	src/CProjectileBAM.cpp:1339	yes	table entry (constructor/vtable address)	IEex_Projectile_Patch.lua:149
+0x530F98	table	table:1	1	yes	CProjectile84E030		0x530C90	CProjectile84E030::Fire	+0x308	src/CProjectileBAM.cpp:1339	yes	table entry (constructor/vtable address)	IEex_Projectile_Patch.lua:150
+0x533F9E	table	table:1	1	yes							?	table entry (constructor/vtable address)	IEex_Projectile_Patch.lua:151
+0x53CB60	asm-target	asm-target:1	1	yes	CRuleTables	bart	0x53CB60	CRuleTables::CRuleTables	+0x0	src/CRuleTables.cpp:1204	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:408
+0x543895	data-write	data-write:1	1	no	CRuleTables	bart	0x5437E0	CRuleTables::GetNextLevel	+0xB5	src/CRuleTables.cpp:2335	yes	global binding (exe global -> our global)	EX_XPCAP.lua:6
+0x54389B	data-write	data-write:1	1	no	CRuleTables	bart	0x5437E0	CRuleTables::GetNextLevel	+0xBB	src/CRuleTables.cpp:2335	yes	global binding (exe global -> our global)	EX_XPCAP.lua:7
+0x544C71	data-write	data-write:1	1	no	CRuleTables	bart	0x544C70	CRuleTables::GetXPCap	+0x1	src/CRuleTables.cpp:2940	yes	global binding (exe global -> our global)	EX_XPCAP.lua:9
+0x544DFA	hook	hook:1	1	yes	CRuleTables	bart	0x544DB0	CRuleTables::GetRaceStringMixed	+0x4A	src/CRuleTables.cpp:2978	yes	callback point	IEex_Core_Patch.lua:748
+0x545009	asm-target	asm-target:1	1	yes	CRuleTables	bart	0x544DB0	CRuleTables::GetRaceStringMixed	+0x259	src/CRuleTables.cpp:2978	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:803
+0x5456C0	helper	helper:1	1	yes	CRuleTables	bart	0x5456C0	CInfGame::GetIntModMaxAllowedSpellLevel	+0x0	src/CRuleTables.cpp:3279	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:25
+0x547A09	hook	hook:1	1	yes	CSearchBitmap		0x547A00	CSearchBitmap::GetLOSCost	+0x9	src/CSearchBitmap.cpp:96	yes	callback point	IEex_Projectile_Patch.lua:162
+0x547A26	asm-target	asm-target:2	2	yes	CSearchBitmap		0x547A00	CSearchBitmap::GetLOSCost	+0x26	src/CSearchBitmap.cpp:96	yes	inside hook code (callee of generated asm)	IEex_Projectile_Patch.lua:164 IEex_Projectile_Patch.lua:166
+0x54A380	helper	helper:1	1	yes	CSpell		0x54A380	CSpell::Demand	+0x0	src/CSpell.cpp:23	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:99
+0x54A3C0	helper	helper:1	1	yes	CSpell		0x54A3C0	CSpell::DecrementDemands	+0x0	src/CSpell.cpp:37	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:98
+0x54AA40	helper	helper:1,table:1	2	yes	CSpell		0x54AA40	CSpell::UsableBySprite	+0x0	src/CSpell.cpp:342	yes	native binding used by IEexHelper	IEex_Core_Patch.lua:632 IEex_Helper_Addresses.lua:100
+0x54C2A5	patch	patch:1	1	yes	CStore	bart	0x54C230	CStore::RemoveItemFromStore	+0x75	src/CStore.cpp:514	yes	behaviour change in our source	IEex_MiscFixes_Patch.lua:12
+0x54FD8F	patch	patch:1	1	yes	CVariableHash		0x54FC30	CVariableHash::AddKey	+0x15F	src/CVariableHash.cpp:136	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:30
+0x551FF0	helper	helper:1,hook:1	2	yes	CVisibilityMap		0x551FF0	Blt_TexSurfaces_6_7_FogOfWar_ToSurface	+0x0	src/CVisibility.cpp:386	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:5 IEex_Render_Patch.lua:42
+0x5526E0	helper	helper:1	1	yes	CVisibilityMap		0x5526E0	CVisibilityMap::GetFoWTileCode	+0x0	src/CVisibility.cpp:598	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:165
+0x55F787	hook	hook:1	1	yes	CGameEffect	bart	0x55F710	CGameEffect_opcode_411_2	+0x77	src/IcewindCGameEffects.cpp:912	yes	callback point	IEex_Opcode_Patch.lua:406
+0x55FE99	hook	hook:1	1	yes	CGameEffect	bart	0x55FAD0	CGameEffect_SummonCreature	+0x3C9	src/IcewindCGameEffects.cpp:1040	yes	callback point	IEex_Opcode_Patch.lua:475
+0x56ECD3	table	table:1	1	yes	CGameObject84F14C		0x56EA90	CGameObject84F14C::Render	+0x243	src/CGameObject84F14C.cpp:262	yes	table entry (constructor/vtable address)	IEex_Render_Patch.lua:73
+0x581025	table	table:1	1	yes							?	table entry (constructor/vtable address)	IEex_Projectile_Patch.lua:152
+0x58398E	table	table:1	1	yes	CLUAConsole		0x5838A0	CLUAConsole_Input	+0xEE	src/CLUAConsole.cpp:390	yes	table entry (constructor/vtable address)	IEex_Core_Patch.lua:497
+0x583996	patch	patch:1	1	yes	CLUAConsole		0x5838A0	CLUAConsole_Input	+0xF6	src/CLUAConsole.cpp:390	yes	behaviour change in our source	IEex_Core_Patch.lua:521
+0x584EB0	call	call:1	1	yes	IcewindMisc		0x584EB0	IcewindMisc::IsEvil	+0x0	src/IcewindMisc.cpp:333	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:4227
+0x585FD0	helper	helper:1	1	yes	CSpell		0x585FD0	CSpell::ConstructFromResRef	+0x0	src/CSpell.cpp:17	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:97
+0x586220	asm-target	asm-target:1	1	yes	IcewindMisc		0x586220	IcewindMisc::GetSpellResrefEffects	+0x0	src/IcewindMisc.cpp:1028	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:34
+0x589110	hook	call:1,hook:1	2	yes	CInfButtonArray	bart	0x589110	CInfButtonArray::SetState	+0x0	src/CInfButtonArray.cpp:692	yes	callback point	IEex_Gui_Patch.lua:774 IEex_IWD2_State.lua:1389
+0x5915F4	hook	hook:1	1	yes	CInfButtonArray	bart	0x58FF20	CInfButtonArray::OnLButtonPressed	+0x16D4	src/CInfButtonArray.cpp:2986	yes	callback point	IEex_Gui_Patch.lua:1268
+0x59162B	asm-target	asm-target:2	2	yes	CInfButtonArray	bart	0x58FF20	CInfButtonArray::OnLButtonPressed	+0x170B	src/CInfButtonArray.cpp:2986	yes	inside hook code (callee of generated asm)	IEex_Gui_Patch.lua:1271 IEex_Gui_Patch.lua:1293
+0x594120	asm-target	asm-target:1	1	yes	CGameSprite	bart	0x594120	CGameSprite::sub_594120	+0x0	src/CGameSprite.cpp:35969	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:846
+0x5947DA	hook	hook:1	1	yes	CInfButtonArray	bart	0x594720	CInfButtonArray::OnRButtonPressed	+0xBA	src/CInfButtonArray.cpp:4394	yes	callback point	IEex_Gui_Patch.lua:796
+0x594831	hook	hook:1	1	yes	CInfButtonArray	bart	0x594720	CInfButtonArray::OnRButtonPressed	+0x111	src/CInfButtonArray.cpp:4394	yes	callback point	IEex_Creature_Patch.lua:204
+0x597740	patch	patch:1	1	yes	CInfCursor		0x597740	CInfCursor::SetToolTip	+0x0	src/CInfCursor.cpp:256	yes	behaviour change in our source	IEex_Gui_Patch.lua:1247
+0x598D30	helper	helper:1	1	yes	CInfToolTip		0x598D30	CInfToolTip::FormatTooltipPrefix	+0x0	src/CInfCursor.cpp:768	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:37
+0x599A50	helper	call:1,helper:1	2	yes	CGameObjectArray		0x599A50	CGameObjectArray::GetShare	+0x0	src/CGameObjectArray.cpp:97	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:17 IEex_IWD2_State.lua:2120
+0x599C70	asm-target	asm-target:1	1	yes	CGameObjectArray		0x599C70	CGameObjectArray::GetDeny	+0x0	src/CGameObjectArray.cpp:159	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:838
+0x599E70	helper	call:1,helper:1	2	yes	CGameObjectArray		0x599E70	CGameObjectArray::UndoShare	+0x0	src/CGameObjectArray.cpp:212	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:18 IEex_IWD2_State.lua:2129
+0x59A010	asm-target	asm-target:1	1	yes	CGameObjectArray		0x59A010	CGameObjectArray::ReleaseDeny	+0x0	src/CGameObjectArray.cpp:256	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:857
+0x59A0F0	hook	hook:1	1	yes	CGameObjectArray		0x59A0F0	CGameObjectArray::Add	+0x0	src/CGameObjectArray.cpp:286	yes	callback point	IEex_Creature_Patch.lua:14
+0x59A4FE	hook	hook:1	1	yes	CGameObjectArray		0x59A0F0	CGameObjectArray::Add	+0x40E	src/CGameObjectArray.cpp:286	yes	callback point	IEex_Creature_Patch.lua:19
+0x59A530	hook	hook:1	1	yes	CGameObjectArray		0x59A530	CGameObjectArray::Delete	+0x0	src/CGameObjectArray.cpp:421	yes	callback point	IEex_Creature_Patch.lua:57
+0x59A9D0	hook	hook:1	1	yes	CGameObjectArray		0x59A9D0	CGameObjectArray::Clean	+0x0	src/CGameObjectArray.cpp:565	yes	callback point	IEex_Creature_Patch.lua:92
+0x59CC58	table	table:1	1	yes	CInfGame	bart	0x59CC30	CInfGame::CInfGame	+0x28	src/CInfGame.cpp:727	yes	table entry (constructor/vtable address)	IEex_Core_Patch.lua:405
+0x59FA95	patch	patch:1	1	yes	CInfGame	bart	0x59FA00	CInfGame::sub_59FA00	+0x95	src/CInfGame.cpp:1136	yes	behaviour change in our source	IEex_UncapFPS_Patch.lua:192
+0x59FB0C	patch	patch:1	1	yes	CInfGame	bart	0x59FA00	CInfGame::sub_59FA00	+0x10C	src/CInfGame.cpp:1136	yes	behaviour change in our source	IEex_UncapFPS_Patch.lua:193
+0x59FB3C	patch	patch:1	1	yes	CInfGame	bart	0x59FA00	CInfGame::sub_59FA00	+0x13C	src/CInfGame.cpp:1136	yes	behaviour change in our source	IEex_UncapFPS_Patch.lua:191
+0x5A00A5	hook	hook:1	1	yes	CInfGame	bart	0x59FB50	CInfGame::DestroyGame	+0x555	src/CInfGame.cpp:1184	yes	callback point	IEex_UncapFPS_Patch.lua:48
+0x5A25BE	hook	hook:1	1	yes	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	+0xEE	src/CInfGame.cpp:3410	yes	callback point	IEex_UncapFPS_Patch.lua:49
+0x5A25C8	patch	patch:1	1	yes	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	+0xF8	src/CInfGame.cpp:3410	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:42
+0x5A287A	patch	patch:1	1	yes	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	+0x3AA	src/CInfGame.cpp:3410	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:43
+0x5A288F	hook	hook:1	1	yes	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	+0x3BF	src/CInfGame.cpp:3410	yes	callback point	IEex_UncapFPS_Patch.lua:50
+0x5A30AE	patch	patch:1	1	yes	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	+0xBDE	src/CInfGame.cpp:3410	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:44
+0x5A30FA	hook	hook:1	1	yes	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	+0xC2A	src/CInfGame.cpp:3410	yes	callback point	IEex_UncapFPS_Patch.lua:51
+0x5A3155	hook	hook:1	1	yes	CInfGame	bart	0x5A24D0	CInfGame::LoadArea	+0xC85	src/CInfGame.cpp:3410	yes	callback point	IEex_UncapFPS_Patch.lua:52
+0x5A832E	hook	hook:1	1	yes	CInfGame	bart	0x5A7E40	CInfGame::Unmarshal	+0x4EE	src/CInfGame.cpp:2671	yes	callback point	IEex_UncapFPS_Patch.lua:53
+0x5A8338	patch	patch:1	1	yes	CInfGame	bart	0x5A7E40	CInfGame::Unmarshal	+0x4F8	src/CInfGame.cpp:2671	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:25
+0x5A89BA	hook	hook:1	1	yes	CInfGame	bart	0x5A7E40	CInfGame::Unmarshal	+0xB7A	src/CInfGame.cpp:2671	yes	callback point	IEex_UncapFPS_Patch.lua:54
+0x5A89C4	patch	patch:1	1	yes	CInfGame	bart	0x5A7E40	CInfGame::Unmarshal	+0xB84	src/CInfGame.cpp:2671	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:26
+0x5A9213	hook	hook:1	1	yes	CInfGame	bart	0x5A7E40	CInfGame::Unmarshal	+0x13D3	src/CInfGame.cpp:2671	yes	callback point	IEex_UncapFPS_Patch.lua:55
+0x5A921D	patch	patch:1	1	yes	CInfGame	bart	0x5A7E40	CInfGame::Unmarshal	+0x13DD	src/CInfGame.cpp:2671	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:27
+0x5A9741	hook	hook:1	1	yes	CInfGame	bart	0x5A9680	CInfGame::ProgressBarCallback	+0xC1	src/CInfGame.cpp:3851	yes	callback point	IEex_UncapFPS_Patch.lua:56
+0x5A9761	patch	patch:1	1	yes	CInfGame	bart	0x5A9680	CInfGame::ProgressBarCallback	+0xE1	src/CInfGame.cpp:3851	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:51
+0x5A9780	helper	helper:1	1	yes	CInfGame	bart	0x5A9780	CInfGame::VirtualKeyToAscii	+0x0	src/CInfGame.cpp:3886	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:30
+0x5A97D0	helper	helper:1	1	yes	CInfGame	bart	0x5A97D0	CInfGame::AsciiToVirtualKey	+0x0	src/CInfGame.cpp:3906	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:23
+0x5A9830	helper	helper:1	1	yes	CInfGame	bart	0x5A9830	CInfGame::GetDefaultKeybindVirtualKey	+0x0	src/CInfGame.cpp:3930	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:24
+0x5A98F0	patch	helper:1,patch:1	2	yes	CInfGame	bart	0x5A98F0	CInfGame::InitHotkeyMap	+0x0	src/CInfGame.cpp:3945	yes	behaviour change in our source	IEex_Gui_Patch.lua:1248 IEex_Helper_Addresses.lua:27
+0x5A9A30	helper	helper:1	1	yes	CInfGame	bart	0x5A9A30	CInfGame::ProcessHotkeyINIValue	+0x0	src/CInfGame.cpp:3989	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:28
+0x5A9B00	patch	helper:1,patch:1	2	yes	CInfGame	bart	0x5A9B00	CInfGame::UpdateKeybindMapping	+0x0	src/CInfGame.cpp:4016	yes	behaviour change in our source	IEex_Gui_Patch.lua:1249 IEex_Helper_Addresses.lua:29
+0x5AB190	table	table:1	1	yes	CInfGame	bart	0x5AB190	CInfGame::LoadGame	+0x0	src/CInfGame.cpp:4617	yes	table entry (constructor/vtable address)	IEex_Debug_Patch.lua:41
+0x5AB2A8	hook	hook:1	1	yes	CInfGame	bart	0x5AB190	CInfGame::LoadGame	+0x118	src/CInfGame.cpp:4617	yes	callback point	IEex_UncapFPS_Patch.lua:57
+0x5AB2B2	patch	patch:1	1	yes	CInfGame	bart	0x5AB190	CInfGame::LoadGame	+0x122	src/CInfGame.cpp:4617	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:47
+0x5AB89F	patch	patch:1	1	yes	CInfGame	bart	0x5AB190	CInfGame::LoadGame	+0x70F	src/CInfGame.cpp:4617	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:48
+0x5AB955	hook	hook:1	1	yes	CInfGame	bart	0x5AB190	CInfGame::LoadGame	+0x7C5	src/CInfGame.cpp:4617	yes	callback point	IEex_UncapFPS_Patch.lua:58
+0x5AC001	hook	hook:1	1	yes	CInfGame	bart	0x5ABA20	CInfGame::NewGame	+0x5E1	src/CInfGame.cpp:4803	yes	callback point	IEex_UncapFPS_Patch.lua:59
+0x5AC430	call	call:1	1	yes	CInfGame	bart	0x5AC430	CInfGame::SaveGame	+0x0	src/CInfGame.cpp:1880	yes	native binding (exe address -> our function)	IEex_Core_State.lua:139
+0x5ACDCC	hook	hook:1	1	yes	CInfGame	bart	0x5AC430	CInfGame::SaveGame	+0x99C	src/CInfGame.cpp:1880	yes	callback point	IEex_UncapFPS_Patch.lua:60
+0x5ACF7E	hook	hook:1	1	yes	CInfGame	bart	0x5AC430	CInfGame::SaveGame	+0xB4E	src/CInfGame.cpp:1880	yes	callback point	IEex_UncapFPS_Patch.lua:61
+0x5ADAE0	call	call:1	1	yes	CInfGame	bart	0x5ADAE0	CInfGame::SelectToolbar	+0x0	src/CInfGame.cpp:5207	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:1400
+0x5ADBAE	patch	patch:1	1	yes	CInfGame	bart	0x5ADAE0	CInfGame::SelectToolbar	+0xCE	src/CInfGame.cpp:5207	yes	behaviour change in our source	IEex_Creature_Patch.lua:191
+0x5B75C0	call	call:1	1	yes	CInfGame	bart	0x5B75C0	CInfGame::GetGroundPile	+0x0	src/CInfGame.cpp:6562	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:579
+0x5B8334	hook	hook:1	1	yes	CInfGame	bart	0x5B81C0	CInfGame::SwapItemPersonal	+0x174	src/CInfGame.cpp:14344	yes	callback point	IEex_Creature_Patch.lua:438
+0x5B9AD7	asm-target	asm-target:1	1	yes	CInfGame	bart	0x5B81C0	CInfGame::SwapItemPersonal	+0x1917	src/CInfGame.cpp:14344	yes	inside hook code (callee of generated asm)	IEex_Creature_Patch.lua:463
+0x5B9D20	hook	call:1,hook:1	2	yes	CInfGame	bart	0x5B9D20	CInfGame::CheckIfSpriteCanUseItem	+0x0	src/CInfGame.cpp:15210	yes	callback point	IEex_Creature_Patch.lua:412 IEex_IWD2_State.lua:582
+0x5BEC07	patch	patch:1	1	yes	CInfGame	bart	0x5BE900	CInfGame::SynchronousUpdate	+0x307	src/CInfGame.cpp:7125	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:66
+0x5C0BB0	call	call:1	1	yes	CInfGame	bart	0x5C0BB0	CInfGame_AddPartyXP	+0x0	src/CInfGame.cpp:8962	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:1713
+0x5C1160	call	call:2	2	yes	CInfGame	bart	0x5C1160	CInfGame::RestParty	+0x0	src/CInfGame.cpp:9339	yes	native binding (exe address -> our function)	IEex_Debug_State.lua:121 IEex_Debug_State.lua:132
+0x5C3EF6	hook	hook:1	1	yes	CInfGame	bart	0x5C3B20	FUN_005c3b20	+0x3D6	src/CInfGame.cpp:10060	yes	callback point	IEex_UncapFPS_Patch.lua:62
+0x5C3F56	hook	hook:1	1	yes	CInfGame	bart	0x5C3B20	FUN_005c3b20	+0x436	src/CInfGame.cpp:10060	yes	callback point	IEex_UncapFPS_Patch.lua:63
+0x5C45ED	hook	hook:1	1	yes	CInfGame	bart	0x5C3B20	FUN_005c3b20	+0xACD	src/CInfGame.cpp:10060	yes	callback point	IEex_UncapFPS_Patch.lua:64
+0x5C487B	hook	hook:1	1	yes	CInfGame	bart	0x5C3B20	FUN_005c3b20	+0xD5B	src/CInfGame.cpp:10060	yes	callback point	IEex_UncapFPS_Patch.lua:65
+0x5C49B8	hook	hook:1	1	yes	CInfGame	bart	0x5C3B20	FUN_005c3b20	+0xE98	src/CInfGame.cpp:10060	yes	callback point	IEex_UncapFPS_Patch.lua:66
+0x5C4A14	hook	hook:1	1	yes	CInfGame	bart	0x5C3B20	FUN_005c3b20	+0xEF4	src/CInfGame.cpp:10060	yes	callback point	IEex_UncapFPS_Patch.lua:67
+0x5C4F21	hook	hook:1	1	yes	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	+0x451	src/CInfGame.cpp:10452	yes	callback point	IEex_UncapFPS_Patch.lua:68
+0x5C4F8E	hook	hook:1	1	yes	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	+0x4BE	src/CInfGame.cpp:10452	yes	callback point	IEex_UncapFPS_Patch.lua:69
+0x5C5EE7	hook	hook:1	1	yes	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	+0x1417	src/CInfGame.cpp:10452	yes	callback point	IEex_UncapFPS_Patch.lua:70
+0x5C6839	hook	hook:1	1	yes	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	+0x1D69	src/CInfGame.cpp:10452	yes	callback point	IEex_UncapFPS_Patch.lua:71
+0x5C6AFF	hook	hook:1	1	yes	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	+0x202F	src/CInfGame.cpp:10452	yes	callback point	IEex_UncapFPS_Patch.lua:72
+0x5C6C81	hook	hook:1	1	yes	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	+0x21B1	src/CInfGame.cpp:10452	yes	callback point	IEex_UncapFPS_Patch.lua:73
+0x5C6CE1	hook	hook:1	1	yes	CInfGame	bart	0x5C4AD0	CInfGame::sub_5C4AD0	+0x2211	src/CInfGame.cpp:10452	yes	callback point	IEex_UncapFPS_Patch.lua:74
+0x5CA160	helper	helper:1	1	yes	CSpellResRefList		0x5CA160	CResRefArray::FindResRef	+0x0	src/CInfGame.cpp:12452	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:72
+0x5CAC30	helper	helper:1	1	yes	CInfGame	bart	0x5CAC30	CInfGame::GetSpellLevelMinusOneForClassAndKit	+0x0	src/CInfGame.cpp:12034	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:26
+0x5CB040	patch	patch:1	1	yes	CInfTileSet		0x5CAF50	CInfTileSet::~CInfTileSet	+0xF0	src/CInfinity.cpp:169	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:54
+0x5CB260	helper	helper:1	1	yes	CInfTileSet		0x5CB260	CInfTileSet::ReadyTexture	+0x0	src/CInfinity.cpp:258	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:35
+0x5CB780	helper	helper:1	1	yes	CInfTileSet		0x5CB780	CInfTileSet::RenderTexture	+0x0	src/CInfinity.cpp:436	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:36
+0x5CDFCE	hook	hook:1	1	yes	CInfinity		0x5CDFC0	CInfinity::GetWorldCoordinates	+0xE	src/CInfinity.cpp:1749	yes	callback point	IEex_Gui_Patch.lua:657
+0x5CF0CD	hook	hook:1	1	yes	CInfinity		0x5CEFD0	CInfinity::Render	+0xFD	src/CInfinity.cpp:2300	yes	callback point	IEex_Key_Patch.lua:295
+0x5CF0D7	hook	hook:1	1	yes	CInfinity		0x5CEFD0	CInfinity::Render	+0x107	src/CInfinity.cpp:2300	yes	callback point	IEex_UncapFPS_Patch.lua:176
+0x5D11F0	call	call:2,helper:1	3	yes	CInfinity		0x5D11F0	CInfinity::SetViewPosition	+0x0	src/CInfinity.cpp:3334	yes	native binding (exe address -> our function)	IEex_Helper_Addresses.lua:34 IEex_Key_State.lua:324 IEex_Key_State.lua:339
+0x5D129E	hook	hook:1	1	yes	CInfinity		0x5D11F0	CInfinity::SetViewPosition	+0xAE	src/CInfinity.cpp:3334	yes	callback point	IEex_Key_Patch.lua:217
+0x5D12C0	asm-target	asm-target:1	1	yes	CInfinity		0x5D11F0	CInfinity::SetViewPosition	+0xD0	src/CInfinity.cpp:3334	yes	inside hook code (callee of generated asm)	IEex_Key_Patch.lua:228
+0x5D1380	helper	call:1,helper:1	2	yes	CInfinity		0x5D1380	CInfinity::Scroll	+0x0	src/CInfinity.cpp:3391	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:33 IEex_Key_State.lua:1875
+0x5D1C30	helper	helper:1	1	yes	CInfinity		0x5D1C30	CInfinity::AdjustViewPosition	+0x0	src/CInfinity.cpp:3630	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:31
+0x5D2530	helper	helper:1	1	yes	CInfinity		0x5D2530	CInfinity::RenderMessageScreen	+0x0	src/CInfinity.cpp:3866	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:32
+0x5D6650	hook	hook:1	1	yes	CDerivedStats	bart	0x5D6650	CDerivedStats::~CDerivedStats	+0x0	src/CDerivedStats.cpp:76	stub	callback point	IEex_Creature_Patch.lua:359
+0x5DA2DE	patch	patch:1	1	yes	CScreenCharacter	bart	0x5DA200	CScreenCharacter::ResetFeatsPanel	+0xDE	src/CScreenCharacter.cpp:1632	yes	behaviour change in our source	IEex_Core_State.lua:813
+0x5DBC09	patch	patch:1	1	yes	CScreenCharacter	bart	0x5DBB20	CScreenCharacter::EnableMainPanel	+0xE9	src/CScreenCharacter.cpp:2426	yes	behaviour change in our source	IEex_Gui_State.lua:1536
+0x5DC792	hook	hook:1	1	yes	CScreenCharacter	bart	0x5DBDE0	CScreenCharacter::UpdateMainPanel	+0x9B2	src/CScreenCharacter.cpp:2537	yes	callback point	IEex_Gui_Patch.lua:529
+0x5DCD4A	data-write	data-write:1	1	no	CScreenCharacter	bart	0x5DC9D0	CScreenCharacter::UpdateGeneralInformation	+0x37A	src/CScreenCharacter.cpp:2836	yes	global binding (exe global -> our global)	EX_XPCAP.lua:8
+0x5E0B20	call	call:1	1	yes	CScreenCharacter	bart	0x5E0B20	CScreenCharacter::UpdatePopupPanel	+0x0	src/CScreenCharacter.cpp:4491	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:1638
+0x5E1251	data-write	data-write:1	1	yes	CScreenCharacter	bart	0x5E0FD0	CScreenCharacter::CheckSummonPopup	+0x281	src/CScreenCharacter.cpp:4677	yes	global binding (exe global -> our global)	IEex_Core_State.lua:1030
+0x5E2154	data-write	data-write:1	1	yes	CScreenCharacter	bart	0x5E1F50	CScreenCharacter::IsDoneButtonClickable	+0x204	src/CScreenCharacter.cpp:5072	yes	global binding (exe global -> our global)	EX_SKLPT.LUA:10
+0x5E2155	data-write	data-write:1	1	yes	CScreenCharacter	bart	0x5E1F50	CScreenCharacter::IsDoneButtonClickable	+0x205	src/CScreenCharacter.cpp:5072	yes	global binding (exe global -> our global)	EX_SKLPT.LUA:8
+0x5E4311	patch	patch:1	1	yes	CScreenCharacter	bart	0x5E3B80	CScreenCharacter::OnCancelButtonClick	+0x791	src/CScreenCharacter.cpp:5589	yes	behaviour change in our source	IEex_Core_State.lua:801
+0x5E676C	table	table:1	1	yes	CScreenCharacter	bart	0x5E56F0	CScreenCharacter::LevelUp	+0x107C	src/CScreenCharacter.cpp:6244	yes	table entry (constructor/vtable address)	IEex_Core_Patch.lua:467
+0x5E67F5	asm-target	asm-target:2	2	yes	CScreenCharacter	bart	0x5E56F0	CScreenCharacter::LevelUp	+0x1105	src/CScreenCharacter.cpp:6244	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:481 IEex_Core_Patch.lua:484
+0x5E8AD7	patch	patch:1	1	yes	CScreenCharacter	bart	0x5E87E0	CScreenCharacter::UpdateFeatsPanel	+0x2F7	src/CScreenCharacter.cpp:7544	yes	behaviour change in our source	IEex_Core_State.lua:819
+0x5E8CE1	patch	patch:1	1	yes	CScreenCharacter	bart	0x5E8B70	CScreenCharacter::UpdateClassSelectionPanel	+0x171	src/CScreenCharacter.cpp:7633	yes	behaviour change in our source	IEex_Core_Patch.lua:814
+0x5E8D11	asm-target	asm-target:1	1	yes	CScreenCharacter	bart	0x5E8B70	CScreenCharacter::UpdateClassSelectionPanel	+0x1A1	src/CScreenCharacter.cpp:7633	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:814
+0x5F7156	patch	patch:1	1	yes	CUIControlButtonCharacterFeatsPlusMinus	bart	0x5F6FD0	CUIControlButtonCharacterFeatsPlusMinus::AdjustValue	+0x186	src/CScreenCharacter.cpp:12138	yes	behaviour change in our source	IEex_Core_State.lua:825
+0x5F89D5	patch	patch:1	1	yes	CScreenCharacter	bart	0x5F89B0	CScreenCharacter::sub_5F89B0	+0x25	src/CScreenCharacter.cpp:8473	yes	behaviour change in our source	IEex_Core_State.lua:807
+0x5FB533	hook	hook:1	1	yes	CScreenConnection	bart	0x5FB3E0	CScreenConnection::TimerAsynchronousUpdate	+0x153	src/CScreenConnection.cpp:596	yes	callback point	IEex_UncapFPS_Patch.lua:75
+0x5FB53D	hook	hook:1	1	yes	CScreenConnection	bart	0x5FB3E0	CScreenConnection::TimerAsynchronousUpdate	+0x15D	src/CScreenConnection.cpp:596	yes	callback point	IEex_Key_Patch.lua:343
+0x5FE3E1	hook	hook:1	1	yes	CScreenConnection	bart	0x5FDB20	CScreenConnection::OnDoneButtonClick	+0x8C1	src/CScreenConnection.cpp:1586	yes	callback point	IEex_UncapFPS_Patch.lua:76
+0x5FE551	hook	hook:1	1	yes	CScreenConnection	bart	0x5FDB20	CScreenConnection::OnDoneButtonClick	+0xA31	src/CScreenConnection.cpp:1586	yes	callback point	IEex_UncapFPS_Patch.lua:77
+0x5FE5C1	hook	hook:1	1	yes	CScreenConnection	bart	0x5FDB20	CScreenConnection::OnDoneButtonClick	+0xAA1	src/CScreenConnection.cpp:1586	yes	callback point	IEex_UncapFPS_Patch.lua:78
+0x5FEDE9	patch	patch:1	1	yes	CScreenConnection	bart	0x5FED80	CScreenConnection::EnableMainPanel	+0x69	src/CScreenConnection.cpp:2132	yes	behaviour change in our source	IEex_Gui_State.lua:1537
+0x60199C	hook	hook:1	1	yes	CScreenConnection	bart	0x6018E0	CScreenConnection::AutoStartConnect	+0xBC	src/CScreenConnection.cpp:3634	yes	callback point	IEex_UncapFPS_Patch.lua:79
+0x601BC1	hook	hook:1	1	yes	CScreenConnection	bart	0x601AE0	CScreenConnection::AutoStartDirectPlayLobby	+0xE1	src/CScreenConnection.cpp:3687	yes	callback point	IEex_UncapFPS_Patch.lua:80
+0x6029F7	patch	patch:1	1	yes	CUIControlButtonConnectionQuitGame	bart	0x602960	CUIControlButtonConnectionQuitGame::OnLButtonClick	+0x97	src/CScreenConnection.cpp:4024	yes	behaviour change in our source	IEex_UncapFPS_Patch.lua:245
+0x607B57	patch	patch:1	1	yes	CScreenCreateChar	bart	0x607A90	CScreenCreateChar::EnableMainPanel	+0xC7	src/CScreenCreateChar.cpp:753	yes	behaviour change in our source	IEex_Gui_State.lua:1538
+0x60CD6C	patch	patch:1	1	yes	CScreenCreateChar	bart	0x60CA10	CScreenCreateChar::ResetFeatsPanel	+0x35C	src/CScreenCreateChar.cpp:2348	yes	behaviour change in our source	IEex_Core_State.lua:776
+0x60CEB0	call	call:1	1	yes	CScreenCreateChar	bart	0x60CEB0	CScreenCreateChar::UpdatePopupPanel	+0x0	src/CScreenCreateChar.cpp:2466	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:1653
+0x60E689	patch	patch:1	1	yes	CScreenCreateChar	bart	0x60E3E0	CScreenCreateChar::UpdateFeatsPanel	+0x2A9	src/CScreenCreateChar.cpp:2933	yes	behaviour change in our source	IEex_Core_State.lua:782
+0x6103A0	call	call:1	1	yes	CScreenCreateChar	bart	0x6103A0	CScreenCreateChar::UpdateHelp	+0x0	src/CScreenCreateChar.cpp:3658	yes	native binding (exe address -> our function)	IEex_IWD2_Common_State.lua:240
+0x61DE34	patch	patch:1	1	yes	CUIControlButtonCharGenHairSkinAppearance	bart	0x61DAC0	CUIControlButtonCharGenHairSkinAppearance::Render	+0x374	src/CScreenCreateChar.cpp:9105	yes	behaviour change in our source	IEex_Gui_Patch.lua:1233
+0x61DF8F	table	table:1	1	yes	CUIControlButtonCharGenHairSkinAppearance	bart	0x61DAC0	CUIControlButtonCharGenHairSkinAppearance::Render	+0x4CF	src/CScreenCreateChar.cpp:9105	yes	table entry (constructor/vtable address)	IEex_Render_Patch.lua:73
+0x623447	patch	patch:1	1	yes	CUIControlButtonCharGenFeatsPlusMinus	bart	0x6232A0	CUIControlButtonCharGenFeatsPlusMinus::AdjustValue	+0x1A7	src/CScreenCreateChar.cpp:11253	yes	behaviour change in our source	IEex_Core_State.lua:788
+0x626D59	patch	patch:1	1	yes	CScreenInventory	bart	0x626C70	CScreenInventory::EnableMainPanel	+0xE9	src/CScreenInventory.cpp:1094	yes	behaviour change in our source	IEex_Gui_State.lua:1539
+0x62E560	hook	hook:1	1	yes	CUIControlButtonInventorySlot	bart	0x62DDE0	CUIControlButtonInventorySlot::Render	+0x780	src/CScreenInventory.cpp:6062	yes	callback point	IEex_Gui_Patch.lua:1164
+0x62ED48	table	table:1	1	yes	CUIControlButtonInventoryAppearance	bart	0x62E7D0	CUIControlButtonInventoryAppearance::Render	+0x578	src/CScreenInventory.cpp:6408	yes	table entry (constructor/vtable address)	IEex_Render_Patch.lua:73
+0x62EFA1	hook	hook:1	1	yes	CScreenInventory	bart	0x62EEA0	CScreenInventory::UpdateAppearance	+0x101	src/CScreenInventory.cpp:4676	yes	callback point	IEex_Core_Patch.lua:985
+0x639160	patch	helper:1,patch:1	2	yes	CScreenKeymaps	bart	0x639160	CScreenKeys::OnKeyDownProcess	+0x0	src/CScreenKeymaps.cpp:475	yes	behaviour change in our source	IEex_Gui_Patch.lua:1251 IEex_Helper_Addresses.lua:82
+0x639790	patch	patch:1	1	yes	CScreenKeymaps	bart	0x639790	CScreenKeymaps::OnLButtonDown	+0x0	src/CScreenKeymaps.cpp:624	yes	behaviour change in our source	IEex_Gui_Patch.lua:1252
+0x639A50	patch	helper:1,patch:1	2	yes	CScreenKeymaps	bart	0x639A50	CScreenKeys::UpdateMainPanel	+0x0	src/CScreenKeymaps.cpp:701	yes	behaviour change in our source	IEex_Gui_Patch.lua:1258 IEex_Helper_Addresses.lua:89
+0x639DC0	patch	patch:1	1	yes	CScreenKeymaps	bart	0x639DC0	CScreenKeymaps::StartKeymaps	+0x0	src/CScreenKeymaps.cpp:752	yes	behaviour change in our source	IEex_Gui_Patch.lua:1250
+0x639E70	helper	helper:1	1	yes	CScreenKeymaps	bart	0x639E70	CScreenKeys::DismissPanel1	+0x0	src/CScreenKeymaps.cpp:766	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:80
+0x639F40	helper	helper:1	1	yes	CScreenKeymaps	bart	0x639F40	CScreenKeys::SummonPopup	+0x0	src/CScreenKeymaps.cpp:872	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:86
+0x63A100	helper	helper:1	1	yes	CScreenKeymaps	bart	0x63A100	CScreenKeys::DismissPopup	+0x0	src/CScreenKeymaps.cpp:913	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:81
+0x63A480	patch	helper:1,patch:1	2	yes	CScreenKeymaps	bart	0x63A480	CScreenKeys::OnPanel1ButtonClick	+0x0	src/CScreenKeymaps.cpp:1064	yes	behaviour change in our source	IEex_Gui_Patch.lua:1253 IEex_Helper_Addresses.lua:83
+0x63A660	patch	helper:1,patch:1	2	yes	CScreenKeymaps	bart	0x63A660	CScreenKeys::UpdateLabelPalettes	+0x0	src/CScreenKeymaps.cpp:1133	yes	behaviour change in our source	IEex_Gui_Patch.lua:1257 IEex_Helper_Addresses.lua:88
+0x63A7A0	patch	helper:1,patch:1	2	yes	CScreenKeymaps	bart	0x63A7A0	CScreenKeys::UpdateHoverPalettes	+0x0	src/CScreenKeymaps.cpp:1168	yes	behaviour change in our source	IEex_Gui_Patch.lua:1256 IEex_Helper_Addresses.lua:87
+0x63A910	patch	helper:1,patch:1	2	yes	CScreenKeymaps	bart	0x63A910	CScreenKeys::SetStagedKeybind	+0x0	src/CScreenKeymaps.cpp:1207	yes	behaviour change in our source	IEex_Gui_Patch.lua:1255 IEex_Helper_Addresses.lua:85
+0x63AA60	patch	helper:1,patch:1	2	yes	CScreenKeymaps	bart	0x63AA60	CScreenKeys::SetSelectedDisplayIndex	+0x0	src/CScreenKeymaps.cpp:1229	yes	behaviour change in our source	IEex_Gui_Patch.lua:1254 IEex_Helper_Addresses.lua:84
+0x63ACA0	patch	patch:1	1	yes	CUIControlButtonKeymap	bart	0x63ACA0	CUIControlButtonKeymap::OnLButtonClick	+0x0	src/CScreenKeymaps.cpp:1260	yes	behaviour change in our source	IEex_Gui_Patch.lua:1259
+0x63DBA9	patch	patch:1	1	yes	CScreenLoad	bart	0x63DB40	CScreenLoad::EnableMainPanel	+0x69	src/CScreenLoad.cpp:1097	yes	behaviour change in our source	IEex_Gui_State.lua:1540
+0x641789	patch	patch:1	1	yes	CScreenMap	bart	0x6416A0	CScreenMap::EnableMainPanel	+0xE9	src/CScreenMap.cpp:703	yes	behaviour change in our source	IEex_Gui_State.lua:1541
+0x649BAF	hook	hook:1	1	yes	CScreenMultiPlayer	bart	0x649990	CScreenMultiPlayer_00649990	+0x21F		no	callback point	IEex_UncapFPS_Patch.lua:81
+0x649CAF	hook	hook:1	1	yes	CScreenMultiPlayer	bart	0x649990	CScreenMultiPlayer_00649990	+0x31F		no	callback point	IEex_UncapFPS_Patch.lua:82
+0x64C96C	hook	hook:1	1	yes	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	+0x36C		no	callback point	IEex_UncapFPS_Patch.lua:83
+0x64C9D6	hook	hook:1	1	yes	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	+0x3D6		no	callback point	IEex_UncapFPS_Patch.lua:84
+0x64CA30	hook	hook:1	1	yes	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	+0x430		no	callback point	IEex_UncapFPS_Patch.lua:85
+0x64CC62	hook	hook:1	1	yes	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	+0x662		no	callback point	IEex_UncapFPS_Patch.lua:86
+0x64D116	hook	hook:1	1	yes	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	+0xB16		no	callback point	IEex_UncapFPS_Patch.lua:87
+0x64D255	hook	hook:1	1	yes	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	+0xC55		no	callback point	IEex_UncapFPS_Patch.lua:88
+0x64D431	hook	hook:1	1	yes	CScreenMultiPlayer	bart	0x64C600	CScreenMultiPlayer_OnMainDoneButtonClick	+0xE31		no	callback point	IEex_UncapFPS_Patch.lua:89
+0x651BF3	hook	hook:1	1	yes	CScreenMultiPlayer	bart	0x651950	FUN_00651950	+0x2A3		no	callback point	IEex_UncapFPS_Patch.lua:90
+0x6520C6	hook	hook:1	1	yes	CScreenMultiPlayer	bart	0x651E30	FUN_00651e30	+0x296		no	callback point	IEex_UncapFPS_Patch.lua:91
+0x654446	hook	hook:1	1	yes	CScreenOptions	bart	0x6543A0	CScreenOptions::OnKeyDown	+0xA6	src/CScreenOptions.cpp:360	yes	callback point	IEex_Gui_Patch.lua:577
+0x654F19	patch	patch:1	1	yes	CScreenOptions	bart	0x654E30	CScreenOptions::EnableMainPanel	+0xE9	src/CScreenOptions.cpp:686	yes	behaviour change in our source	IEex_Gui_State.lua:1542
+0x6554FB	patch	patch:1	1	yes	CScreenOptions	bart	0x655440	CScreenOptions::UpdatePopupPanel	+0xBB	src/CScreenOptions.cpp:880	yes	behaviour change in our source	IEex_Gui_Patch.lua:601
+0x6558E2	hook	hook:1	1	yes	CScreenOptions	bart	0x6556C0	CScreenOptions::CheckGraphicModeOptions	+0x222	src/CScreenOptions.cpp:958	yes	callback point	IEex_Render_Patch.lua:190
+0x6558FD	hook	hook:1	1	yes	CScreenOptions	bart	0x6556C0	CScreenOptions::CheckGraphicModeOptions	+0x23D	src/CScreenOptions.cpp:958	yes	callback point	IEex_Render_Patch.lua:240
+0x655E95	hook	hook:1	1	yes	CScreenOptions	bart	0x655B80	CScreenOptions::UpdateGraphicsPanel	+0x315	src/CScreenOptions.cpp:1084	yes	callback point	IEex_Render_Patch.lua:168
+0x65CF09	patch	patch:1	1	yes	CScreenSave	bart	0x65CEA0	CScreenSave::EnableMainPanel	+0x69	src/CScreenSave.cpp:1214	yes	behaviour change in our source	IEex_Gui_State.lua:1543
+0x660E93	hook	hook:1	1	yes	CScreenSinglePlayer	bart	0x660D00	CScreenSinglePlayer::TimerAsynchronousUpdate	+0x193	src/CScreenSinglePlayer.cpp:425	yes	callback point	IEex_UncapFPS_Patch.lua:92
+0x660F94	hook	hook:1	1	yes	CScreenSinglePlayer	bart	0x660D00	CScreenSinglePlayer::TimerAsynchronousUpdate	+0x294	src/CScreenSinglePlayer.cpp:425	yes	callback point	IEex_UncapFPS_Patch.lua:93
+0x661D29	patch	patch:1	1	yes	CScreenSinglePlayer	bart	0x661CC0	CScreenSinglePlayer::EnableMainPanel	+0x69	src/CScreenSinglePlayer.cpp:963	yes	behaviour change in our source	IEex_Gui_State.lua:1544
+0x662D3F	hook	hook:1	1	yes	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	+0x35F	src/CScreenSinglePlayer.cpp:1340	yes	callback point	IEex_UncapFPS_Patch.lua:94
+0x662DA9	hook	hook:1	1	yes	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	+0x3C9	src/CScreenSinglePlayer.cpp:1340	yes	callback point	IEex_UncapFPS_Patch.lua:95
+0x662E03	hook	hook:1	1	yes	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	+0x423	src/CScreenSinglePlayer.cpp:1340	yes	callback point	IEex_UncapFPS_Patch.lua:96
+0x66303B	hook	hook:1	1	yes	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	+0x65B	src/CScreenSinglePlayer.cpp:1340	yes	callback point	IEex_UncapFPS_Patch.lua:97
+0x66325B	hook	hook:1	1	yes	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	+0x87B	src/CScreenSinglePlayer.cpp:1340	yes	callback point	IEex_UncapFPS_Patch.lua:98
+0x663399	hook	hook:1	1	yes	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	+0x9B9	src/CScreenSinglePlayer.cpp:1340	yes	callback point	IEex_UncapFPS_Patch.lua:99
+0x6634EB	hook	hook:1	1	yes	CScreenSinglePlayer	bart	0x6629E0	CScreenSinglePlayer::OnMainDoneButtonClick	+0xB0B	src/CScreenSinglePlayer.cpp:1340	yes	callback point	IEex_UncapFPS_Patch.lua:100
+0x666793	hook	hook:1	1	yes	CUIControlButtonSinglePlayerModifyCharacterCreate	bart	0x6664F0	CUIControlButtonSinglePlayerModifyCharacterCreate::OnLButtonClick	+0x2A3	src/CScreenSinglePlayer.cpp:2679	yes	callback point	IEex_UncapFPS_Patch.lua:101
+0x666C76	hook	hook:1	1	yes	CUIControlButtonSinglePlayerModifyCharacterDelete	bart	0x6669E0	CUIControlButtonSinglePlayerModifyCharacterDelete::OnLButtonClick	+0x296	src/CScreenSinglePlayer.cpp:2788	yes	callback point	IEex_UncapFPS_Patch.lua:102
+0x66A59C	hook	hook:1	1	yes	CScreenSpellbook	bart	0x66A580	CScreenSpellbook::TimerSynchronousUpdate	+0x1C	src/CScreenSpellbook.cpp:860	yes	callback point	IEex_Gui_Patch.lua:989
+0x66A6F5	hook	hook:1	1	yes	CScreenSpellbook	bart	0x66A580	CScreenSpellbook::TimerSynchronousUpdate	+0x175	src/CScreenSpellbook.cpp:860	yes	callback point	IEex_Gui_Patch.lua:996
+0x66A854	patch	patch:1	1	yes	CScreenSpellbook	bart	0x66A750	CScreenSpellbook::EnableMainPanel	+0x104	src/CScreenSpellbook.cpp:895	yes	behaviour change in our source	IEex_Gui_State.lua:1545
+0x66B480	table	table:1	1	yes	CScreenSpellbook	bart	0x66B3C0	CScreenSpellbook::SummonPopup	+0xC0	src/CScreenSpellbook.cpp:1276	yes	table entry (constructor/vtable address)	IEex_Gui_Patch.lua:975
+0x66B71E	table	table:1	1	yes	CScreenSpellbook	bart	0x66B6F0	CScreenSpellbook::DismissPopup	+0x2E	src/CScreenSpellbook.cpp:1317	yes	table entry (constructor/vtable address)	IEex_Gui_Patch.lua:975
+0x66D760	table	table:1	1	yes	CUIControlButtonSpellbookSpell	bart	0x66D760	CUIControlButtonSpellbookSpell::OnLButtonDown	+0x0	src/CScreenSpellbook.cpp:2176	yes	table entry (constructor/vtable address)	IEex_Gui_Patch.lua:521
+0x66E3A0	table	table:1	1	yes	CUIControlButtonSpellbookSpellInfoIcon	bart	0x66E3A0	CUIControlButtonSpellbookSpellInfoIcon::CUIControlButtonSpellbookSpellInfoIcon	+0x0	src/CScreenSpellbook.cpp:2530	yes	table entry (constructor/vtable address)	IEex_Gui_State.lua:1698
+0x66E500	call	call:1	1	yes	CUIControlButtonSpellbookSpellInfoIcon	bart	0x66E500	CUIControlButtonSpellbookSpellInfoIcon::SetSpell	+0x0	src/CScreenSpellbook.cpp:2543	yes	native binding (exe address -> our function)	IEex_Gui_State.lua:485
+0x672EED	patch	patch:1	1	yes	CScreenStore	bart	0x672E20	CScreenStore::EnableMainPanel	+0xCD	src/CScreenStore.cpp:950	yes	behaviour change in our source	IEex_Gui_State.lua:1546
+0x67E7E2	patch	patch:1	1	yes	CScreenStore	bart	0x67E560	CScreenStore::CheckSpellUsable	+0x282	src/CScreenStore.cpp:5490	yes	behaviour change in our source	IEex_Gui_Patch.lua:1223
+0x681C3B	hook	hook:1	1	yes	CUIControlButtonStoreStoreItem	bart	0x6817A0	CUIControlButtonStoreStoreItem::Render	+0x49B	src/CScreenStore.cpp:7327	yes	callback point	IEex_Gui_Patch.lua:1175
+0x68278B	hook	hook:1	1	yes	CUIControlButtonStoreGroupItem	bart	0x6822F0	CUIControlButtonStoreGroupItem::Render	+0x49B	src/CScreenStore.cpp:7637	yes	callback point	IEex_Gui_Patch.lua:1187
+0x686EAC	hook	hook:1	1	yes	CScreenWorld	bart	0x686DE0	CScreenWorld::EngineGameInit	+0xCC	src/CScreenWorld.cpp:496	yes	callback point	IEex_Core_Patch.lua:957
+0x6873D5	patch	patch:1	1	yes	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	+0x105	src/CScreenWorld.cpp:609	yes	behaviour change in our source	IEex_Gui_Patch.lua:953
+0x687434	hook	hook:1	1	yes	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	+0x164	src/CScreenWorld.cpp:609	yes	callback point	IEex_Gui_Patch.lua:567
+0x68746A	patch	patch:1	1	yes	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	+0x19A	src/CScreenWorld.cpp:609	yes	behaviour change in our source	IEex_Gui_Patch.lua:556
+0x687606	patch	patch:1	1	yes	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	+0x336	src/CScreenWorld.cpp:609	yes	behaviour change in our source	IEex_Gui_Patch.lua:555
+0x687829	hook	hook:1	1	yes	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	+0x559	src/CScreenWorld.cpp:609	yes	callback point	IEex_Key_Patch.lua:379
+0x68785E	hook	hook:1	1	yes	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	+0x58E	src/CScreenWorld.cpp:609	yes	callback point	IEex_Gui_Patch.lua:818
+0x687AFB	patch	patch:1	1	yes	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	+0x82B	src/CScreenWorld.cpp:609	yes	behaviour change in our source	IEex_Gui_Patch.lua:951
+0x689504	asm-target	asm-target:2	2	yes	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	+0x2234	src/CScreenWorld.cpp:609	yes	inside hook code (callee of generated asm)	IEex_Gui_Patch.lua:834 IEex_Key_Patch.lua:397
+0x68BC16	patch	patch:1	1	yes	CScreenWorld	bart	0x6872D0	CScreenWorld::OnKeyDown	+0x4946	src/CScreenWorld.cpp:609	yes	behaviour change in our source	IEex_Gui_Patch.lua:952
+0x68C389	hook	hook:1	1	yes	CScreenWorld	bart	0x68C340	CScreenWorld::StartScroll	+0x49	src/CScreenWorld.cpp:2240	yes	callback point	IEex_Key_Patch.lua:280
+0x68C3D0	hook	hook:1	1	yes	CScreenWorld	bart	0x68C3D0	CScreenWorld::AsynchronousUpdate	+0x0	src/CScreenWorld.cpp:2251	yes	callback point	IEex_Gui_Patch.lua:411
+0x68CAAD	hook	hook:1	1	yes	CScreenWorld	bart	0x68C3D0	CScreenWorld::AsynchronousUpdate	+0x6DD	src/CScreenWorld.cpp:2251	yes	callback point	IEex_Debug_Patch.lua:49
+0x68D328	hook	hook:1	1	yes	CScreenWorld	bart	0x68C3D0	CScreenWorld::AsynchronousUpdate	+0xF58	src/CScreenWorld.cpp:2251	yes	callback point	IEex_Key_Patch.lua:267
+0x68DE21	hook	hook:1	1	yes	CScreenWorld	bart	0x68C3D0	CScreenWorld::AsynchronousUpdate	+0x1A51	src/CScreenWorld.cpp:2251	yes	callback point	IEex_UncapFPS_Patch.lua:103
+0x68DECB	hook	hook:1	1	yes	CScreenWorld	bart	0x68DEC0	CScreenWorld::TimerSynchronousUpdate	+0xB	src/CScreenWorld.cpp:2915	yes	callback point	IEex_Gui_Patch.lua:746
+0x68DF04	asm-target	asm-target:2	2	yes	CScreenWorld	bart	0x68DEC0	CScreenWorld::TimerSynchronousUpdate	+0x44	src/CScreenWorld.cpp:2915	yes	inside hook code (callee of generated asm)	IEex_Gui_Patch.lua:749 IEex_Gui_Patch.lua:764
+0x68DF87	patch	patch:1	1	yes	CScreenWorld	bart	0x68DEC0	CScreenWorld::TimerSynchronousUpdate	+0xC7	src/CScreenWorld.cpp:2915	yes	behaviour change in our source	IEex_Gui_Patch.lua:608
+0x68DF9F	hook	hook:1	1	yes	CScreenWorld	bart	0x68DEC0	CScreenWorld::TimerSynchronousUpdate	+0xDF	src/CScreenWorld.cpp:2915	yes	callback point	IEex_Gui_Patch.lua:610
+0x68DFB6	hook	hook:1	1	yes	CScreenWorld	bart	0x68DEC0	CScreenWorld::TimerSynchronousUpdate	+0xF6	src/CScreenWorld.cpp:2915	yes	callback point	IEex_Gui_Patch.lua:621
+0x6902D4	hook	hook:1	1	yes	CScreenWorld	bart	0x68F9D0	CScreenWorld::EndDialog	+0x904	src/CScreenWorld.cpp:3500	yes	callback point	IEex_Gui_State.lua:1491
+0x69126A	hook	hook:1	1	yes	CScreenWorld	bart	0x691140	CScreenWorld::StartCommand	+0x12A	src/CScreenWorld.cpp:4040	yes	callback point	IEex_Gui_Patch.lua:905
+0x6913AF	hook	hook:1	1	yes	CScreenWorld	bart	0x6912A0	CScreenWorld::StopCommand	+0x10F	src/CScreenWorld.cpp:4063	yes	callback point	IEex_Gui_Patch.lua:913
+0x6956F0	table	table:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x6956F0	CUIControlButtonWorldContainerSlot::CUIControlButtonWorldContainerSlot	+0x0	src/CScreenWorld.cpp:5936	yes	table entry (constructor/vtable address)	IEex_Gui_State.lua:1697
+0x69589C	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	+0xBC	src/CScreenWorld.cpp:5947	yes	callback point	IEex_Gui_Patch.lua:244
+0x6958C7	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	+0xE7	src/CScreenWorld.cpp:5947	yes	callback point	IEex_Gui_Patch.lua:260
+0x6959A3	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	+0x1C3	src/CScreenWorld.cpp:5947	yes	callback point	IEex_Gui_Patch.lua:278
+0x695C8E	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	+0x4AE	src/CScreenWorld.cpp:5947	yes	callback point	IEex_Gui_Patch.lua:128
+0x696080	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	+0x8A0	src/CScreenWorld.cpp:5947	yes	callback point	IEex_Gui_Patch.lua:142
+0x69608D	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	+0x8AD	src/CScreenWorld.cpp:5947	yes	callback point	IEex_Gui_Patch.lua:158
+0x6960EE	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	+0x90E	src/CScreenWorld.cpp:5947	yes	callback point	IEex_Gui_Patch.lua:174
+0x696107	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x6957E0	CUIControlButtonWorldContainerSlot::OnLButtonClick	+0x927	src/CScreenWorld.cpp:5947	yes	callback point	IEex_Gui_Patch.lua:374
+0x696208	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x696140	CUIControlButtonWorldContainerSlot::Render	+0xC8	src/CScreenWorld.cpp:6161	yes	callback point	IEex_Gui_Patch.lua:309
+0x69623F	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x696140	CUIControlButtonWorldContainerSlot::Render	+0xFF	src/CScreenWorld.cpp:6161	yes	callback point	IEex_Gui_Patch.lua:325
+0x69627D	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x696140	CUIControlButtonWorldContainerSlot::Render	+0x13D	src/CScreenWorld.cpp:6161	yes	callback point	IEex_Gui_Patch.lua:343
+0x696623	hook	hook:1	1	yes	CUIControlButtonWorldContainerSlot	bart	0x696140	CUIControlButtonWorldContainerSlot::Render	+0x4E3	src/CScreenWorld.cpp:6161	yes	callback point	IEex_Gui_Patch.lua:1199
+0x6968E0	patch	patch:1	1	yes	CUIControlButtonDialog	bart	0x696890	CUIControlButtonDialog::OnLButtonClick	+0x50	src/CScreenWorld.cpp:6371	yes	behaviour change in our source	IEex_Gui_Patch.lua:557
+0x69D38F	hook	hook:1	1	yes	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	+0x29F	src/CScreenWorldMap.cpp:1282	yes	callback point	IEex_UncapFPS_Patch.lua:104
+0x69D3ED	hook	hook:1	1	yes	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	+0x2FD	src/CScreenWorldMap.cpp:1282	yes	callback point	IEex_UncapFPS_Patch.lua:105
+0x69EA1F	hook	hook:1	1	yes	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	+0x192F	src/CScreenWorldMap.cpp:1282	yes	callback point	IEex_UncapFPS_Patch.lua:106
+0x69F3B0	hook	hook:1	1	yes	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	+0x22C0	src/CScreenWorldMap.cpp:1282	yes	callback point	IEex_UncapFPS_Patch.lua:107
+0x69F675	hook	hook:1	1	yes	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	+0x2585	src/CScreenWorldMap.cpp:1282	yes	callback point	IEex_UncapFPS_Patch.lua:108
+0x69F80C	hook	hook:1	1	yes	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	+0x271C	src/CScreenWorldMap.cpp:1282	yes	callback point	IEex_UncapFPS_Patch.lua:109
+0x69F863	hook	hook:1	1	yes	CScreenWorldMap	bart	0x69D0F0	CScreenWorldMap::MoveToArea	+0x2773	src/CScreenWorldMap.cpp:1282	yes	callback point	IEex_UncapFPS_Patch.lua:110
+0x6F242F	hook	hook:1	1	yes	CGameSprite	bart	0x6EF990	CGameSprite::CGameSprite	+0x2A9F	src/CGameSprite.cpp:701	yes	callback point	IEex_LoadTimes_Patch.lua:37
+0x6F2458	patch	patch:1	1	yes	CGameSprite	bart	0x6EF990	CGameSprite::CGameSprite	+0x2AC8	src/CGameSprite.cpp:701	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:38
+0x6F2464	patch	patch:1	1	yes	CGameSprite	bart	0x6EF990	CGameSprite::CGameSprite	+0x2AD4	src/CGameSprite.cpp:701	yes	behaviour change in our source	IEex_LoadTimes_Patch.lua:39
+0x6F2967	hook	hook:1	1	yes	CGameSprite	bart	0x6EF990	CGameSprite::CGameSprite	+0x2FD7	src/CGameSprite.cpp:701	yes	callback point	IEex_Creature_Patch.lua:194
+0x6F296D	hook	hook:1	1	yes	CGameSprite	bart	0x6EF990	CGameSprite::CGameSprite	+0x2FDD	src/CGameSprite.cpp:701	yes	callback point	IEex_Creature_Patch.lua:378
+0x7040AA	table	table:1	1	yes	CGameSprite	bart	0x703700	CGameSprite::Render	+0x9AA	src/CGameSprite.cpp:5378	yes	table entry (constructor/vtable address)	IEex_Render_Patch.lua:73
+0x704235	table	table:1	1	yes	CGameSprite	bart	0x703700	CGameSprite::Render	+0xB35	src/CGameSprite.cpp:5378	yes	table entry (constructor/vtable address)	IEex_Render_Patch.lua:73
+0x7071F0	helper	helper:1	1	yes	CGameSprite	bart	0x7071F0	CGameSprite::GetIdleSequence	+0x0	src/CGameSprite.cpp:6862	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:20
+0x709AA7	patch	patch:1	1	yes	CGameSprite	bart	0x7093E0	CGameSprite::RenderSpriteEffect	+0x6C7	src/CGameSprite.cpp:7592	yes	behaviour change in our source	IEex_Render_Patch.lua:95
+0x70C8E6	hook	hook:1	1	yes	CGameSprite	bart	0x70C600	CGameSprite::Unmarshal	+0x2E6	src/CGameSprite.cpp:8827	yes	callback point	IEex_Creature_Patch.lua:269
+0x70C970	asm-target	asm-target:1	1	yes	CGameSprite	bart	0x70C600	CGameSprite::Unmarshal	+0x370	src/CGameSprite.cpp:8827	yes	inside hook code (callee of generated asm)	IEex_Creature_Patch.lua:272
+0x70F4D9	table	table:1	1	yes	CGameSprite	bart	0x70F2A0	CGameSprite::RenderMirrorImage	+0x239	src/CGameSprite.cpp:9690	yes	table entry (constructor/vtable address)	IEex_Render_Patch.lua:73
+0x70FCDB	table	table:1	1	yes	CGameChunk		0x70FA90	CGameChunk::Render	+0x24B	src/CGameChunk.cpp:144	yes	table entry (constructor/vtable address)	IEex_Render_Patch.lua:73
+0x710539	table	table:1	1	yes	CGameObject85BF7C		0x710330	CGameObject85BF7C::Render	+0x209	src/CGameChunk.cpp:355	yes	table entry (constructor/vtable address)	IEex_Render_Patch.lua:73
+0x7167BB	patch	patch:1	1	yes	CGameSprite	bart	0x716770	CGameSprite::sub_716770	+0x4B	src/CGameSprite.cpp:38057	yes	behaviour change in our source	IEex_Gui_Patch.lua:1298
+0x7167D9	patch	patch:1	1	yes	CGameSprite	bart	0x716770	CGameSprite::sub_716770	+0x69	src/CGameSprite.cpp:38057	yes	behaviour change in our source	IEex_Gui_Patch.lua:1299
+0x716841	hook	hook:1	1	yes	CGameSprite	bart	0x716770	CGameSprite::sub_716770	+0xD1	src/CGameSprite.cpp:38057	yes	callback point	IEex_Gui_Patch.lua:1301
+0x718650	helper	helper:1	1	yes	CGameSprite	bart	0x718650	CGameSprite::GetLauncher	+0x0	src/CGameSprite.cpp:10294	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:21
+0x71DB62	hook	hook:1	1	yes	CGameSprite	bart	0x71DAB0	CGameSprite::SetScript	+0xB2	src/CGameSprite.cpp:12230	yes	callback point	IEex_Core_Patch.lua:703
+0x71DBB3	hook	hook:1	1	yes	CGameSprite	bart	0x71DAB0	CGameSprite::SetScript	+0x103	src/CGameSprite.cpp:12230	yes	callback point	IEex_Core_Patch.lua:719
+0x71DCCC	asm-target	asm-target:2	2	yes	CGameSprite	bart	0x71DAB0	CGameSprite::SetScript	+0x21C	src/CGameSprite.cpp:12230	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:714 IEex_Core_Patch.lua:732
+0x71E4D2	table	table:1	1	yes	CGameSprite	bart	0x71E240	CGameSprite::sub_71E240	+0x292	src/CGameSprite.cpp:14025	yes	table entry (constructor/vtable address)	IEex_Core_Patch.lua:533
+0x71F760	call	call:2	2	yes	CGameSprite	bart	0x71F760	CGameSprite::GetName	+0x0	src/CGameSprite.cpp:14426	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:615 IEex_IWD2_State.lua:622
+0x724610	hook	asm-target:2,hook:1	3	yes	CGameSprite	bart	0x724610	CGameSprite::ResetQuickSlots	+0x0	src/CGameSprite.cpp:36415	yes	callback point	IEex_Core_Patch.lua:851 IEex_Creature_Patch.lua:228 IEex_Creature_Patch.lua:271
+0x724637	hook	hook:1	1	yes	CGameSprite	bart	0x724610	CGameSprite::ResetQuickSlots	+0x27	src/CGameSprite.cpp:36415	yes	callback point	IEex_Creature_Patch.lua:251
+0x72463C	asm-target	asm-target:2	2	yes	CGameSprite	bart	0x724610	CGameSprite::ResetQuickSlots	+0x2C	src/CGameSprite.cpp:36415	yes	inside hook code (callee of generated asm)	IEex_Creature_Patch.lua:253 IEex_Creature_Patch.lua:256
+0x72467D	asm-target	asm-target:1	1	yes	CGameSprite	bart	0x724610	CGameSprite::ResetQuickSlots	+0x6D	src/CGameSprite.cpp:36415	yes	inside hook code (callee of generated asm)	IEex_Creature_Patch.lua:257
+0x724686	hook	hook:1	1	yes	CGameSprite	bart	0x724610	CGameSprite::ResetQuickSlots	+0x76	src/CGameSprite.cpp:36415	yes	callback point	IEex_Creature_Patch.lua:261
+0x725330	helper	helper:1	1	yes	CGameSprite	bart	0x725330	CGameSprite::HaveSpell	+0x0	src/CGameSprite.cpp:36774	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:22
+0x725950	call	call:1	1	yes	CGameSpriteSpellList	bart	0x725950	CGameSpriteSpellList::Add	+0x0	src/CGameSpriteSpells.cpp:22	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:266
+0x725E70	helper	helper:1	1	yes	CGameSpriteSpellList	bart	0x725E70	CSpellListArray::FindID	+0x0	src/CGameSpriteSpells.cpp:206	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:101
+0x726800	call	call:1	1	yes	CGameSprite	bart	0x726800	CGameSprite::sub_726800	+0x0	src/CGameSprite.cpp:37056	yes	native binding (exe address -> our function)	IEex_Opcode_State.lua:25
+0x72958F	hook	hook:1	1	yes	CGameSprite	bart	0x728F80	CGameSprite::ExecuteAction	+0x60F	src/CGameSprite.cpp:14900	yes	callback point	IEex_Core_Patch.lua:823
+0x7295F7	hook	hook:1	1	yes	CGameSprite	bart	0x728F80	CGameSprite::ExecuteAction	+0x677	src/CGameSprite.cpp:14900	yes	callback point	IEex_Core_Patch.lua:871
+0x72DAC7	hook	hook:1	1	yes	CGameSprite	bart	0x72B9A0	CGameSprite::ProcessAI	+0x2127	src/CGameSprite.cpp:16200	yes	callback point	IEex_Creature_Patch.lua:160
+0x72DE60	call	asm-target:1,call:2	3	yes	CGameSprite	bart	0x72DE60	CGameSprite::ProcessEffectList	+0x0	src/CGameSprite.cpp:17084	yes	native binding (exe address -> our function)	IEex_Creature_State.lua:37 IEex_Creature_State.lua:49 IEex_Opcode_Patch.lua:67
+0x72DF5A	hook	hook:1	1	yes	CGameSprite	bart	0x72DE60	CGameSprite::ProcessEffectList	+0xFA	src/CGameSprite.cpp:17084	yes	callback point	IEex_Creature_Patch.lua:397
+0x72DFC3	asm-target	asm-target:1	1	yes	CGameSprite	bart	0x72DE60	CGameSprite::ProcessEffectList	+0x163	src/CGameSprite.cpp:17084	yes	inside hook code (callee of generated asm)	IEex_Creature_Patch.lua:405
+0x72E1F9	hook	hook:1	1	yes	CGameSprite	bart	0x72DE60	CGameSprite::ProcessEffectList	+0x399	src/CGameSprite.cpp:17084	yes	callback point	IEex_Creature_Patch.lua:153
+0x72E754	hook	hook:1	1	yes	CGameSprite	bart	0x72DE60	CGameSprite::ProcessEffectList	+0x8F4	src/CGameSprite.cpp:17084	yes	callback point	IEex_Creature_Patch.lua:175
+0x733137	hook	hook:1	1	yes	CGameSprite	bart	0x733050	CGameSprite::AddEffect	+0xE7	src/CGameSprite.cpp:18604	yes	callback point	IEex_Opcode_Patch.lua:329
+0x733179	hook	hook:1	1	yes	CGameSprite	bart	0x733050	CGameSprite::AddEffect	+0x129	src/CGameSprite.cpp:18604	yes	callback point	IEex_Creature_Patch.lua:154
+0x733FE0	hook	hook:1	1	yes	CGameSprite	bart	0x7338E0	CGameSprite::SetCurrAction	+0x700	src/CGameSprite.cpp:18921	yes	callback point	IEex_Action_Patch.lua:6
+0x734704	hook	hook:1	1	yes	CGameSprite	bart	0x734550	CGameSprite::HandleEffects	+0x1B4	src/CGameSprite.cpp:19298	yes	callback point	IEex_Gui_Patch.lua:1083
+0x73EA38	hook	hook:1	1	yes	CGameSprite	bart	0x73D560	CGameSprite::Damage	+0x14D8	src/CGameSprite.cpp:22789	yes	callback point	IEex_Opcode_Patch.lua:18
+0x745950	call	call:1	1	yes	CGameSprite	bart	0x745950	CGameSprite::JumpToPoint	+0x0	src/CGameSprite.cpp:25403	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:21200
+0x74BF61	hook	hook:1	1	yes	CGameSprite	bart	0x74B340	CGameSprite_LeaveAreaLUA	+0xC21	src/CGameSprite.cpp:26878	yes	callback point	IEex_UncapFPS_Patch.lua:111
+0x74F4AF	hook	hook:1	1	yes	CGameSprite	bart	0x74CDB0	CGameSprite::LeaveAreaName	+0x26FF	src/CGameSprite.cpp:27204	yes	callback point	IEex_UncapFPS_Patch.lua:112
+0x757E5F	patch	patch:1	1	yes	CGameSprite	bart	0x757B40	CGameSprite_Hide	+0x31F	src/CGameSprite.cpp:30411	yes	behaviour change in our source	IEex_Creature_Patch.lua:292
+0x762890	hook	hook:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x0	src/CGameSprite.cpp:34106	yes	callback point	IEex_Core_State.lua:833
+0x762897	data-write	data-write:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x7	src/CGameSprite.cpp:34106	yes	global binding (exe global -> our global)	IEex_Core_State.lua:831
+0x762923	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x93	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:853
+0x76294D	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0xBD	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:853
+0x762977	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0xE7	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:853
+0x7629A1	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x111	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:853
+0x7629CB	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x13B	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:853
+0x7629F5	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x165	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:853
+0x762A1F	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x18F	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:853
+0x762A49	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x1B9	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:853
+0x762A73	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x1E3	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:854
+0x762A9D	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x20D	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:854
+0x762AC7	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x237	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:854
+0x762AF1	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x261	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:854
+0x762B1B	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x28B	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:854
+0x762B45	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x2B5	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:854
+0x762B6F	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x2DF	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:854
+0x762B99	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x309	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:854
+0x762BC3	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x333	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:854
+0x762BED	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x35D	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:854
+0x762C17	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x387	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:855
+0x762C41	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x3B1	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:855
+0x762C6B	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x3DB	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:855
+0x762C95	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x405	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:855
+0x762CBF	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x42F	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:855
+0x762CE9	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x459	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:855
+0x762D13	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x483	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:855
+0x762D3D	table	table:1	1	yes	CGameSprite	bart	0x762890	CGameSprite::SetFeatValue	+0x4AD	src/CGameSprite.cpp:34106	yes	table entry (constructor/vtable address)	IEex_Core_State.lua:855
+0x762E20	hook	hook:1	1	yes	CGameSprite	bart	0x762E20	CGameSprite::GetFeatValue	+0x0	src/CGameSprite.cpp:34305	yes	callback point	IEex_Core_State.lua:872
+0x762E26	data-write	data-write:1	1	yes	CGameSprite	bart	0x762E20	CGameSprite::GetFeatValue	+0x6	src/CGameSprite.cpp:34305	yes	global binding (exe global -> our global)	IEex_Core_State.lua:870
+0x7630A0	hook	hook:1	1	yes	CGameSprite	bart	0x7630A0	CGameSprite::GetMaxFeatValue	+0x0	src/CGameSprite.cpp:34373	yes	callback point	IEex_Core_State.lua:903
+0x7630A5	data-write	data-write:1	1	yes	CGameSprite	bart	0x7630A0	CGameSprite::GetMaxFeatValue	+0x5	src/CGameSprite.cpp:34373	yes	global binding (exe global -> our global)	IEex_Core_State.lua:900
+0x763150	call	asm-target:1,call:1	2	yes	CGameSprite	bart	0x763150	CGameSprite::sub_763150	+0x0	src/CGameSprite.cpp:34438	yes	native binding (exe address -> our function)	IEex_Core_Patch.lua:581 IEex_Core_State.lua:222
+0x763156	data-write	data-write:1	1	yes	CGameSprite	bart	0x763150	CGameSprite::sub_763150	+0x6	src/CGameSprite.cpp:34438	yes	global binding (exe global -> our global)	IEex_Core_State.lua:1024
+0x763200	hook	hook:1	1	yes	CGameSprite	bart	0x763200	CGameSprite::sub_763200	+0x0	src/CGameSprite.cpp:34466	yes	callback point	IEex_Core_State.lua:932
+0x763206	data-write	data-write:1	1	yes	CGameSprite	bart	0x763200	CGameSprite::sub_763200	+0x6	src/CGameSprite.cpp:34466	yes	global binding (exe global -> our global)	IEex_Core_State.lua:930
+0x763A40	hook	hook:1	1	yes	CGameSprite	bart	0x763A40	CGameSprite::sub_763A40	+0x0	src/CGameSprite.cpp:34721	yes	callback point	IEex_Core_State.lua:964
+0x763A46	data-write	data-write:1	1	yes	CGameSprite	bart	0x763A40	CGameSprite::sub_763A40	+0x6	src/CGameSprite.cpp:34721	yes	global binding (exe global -> our global)	IEex_Core_State.lua:961
+0x763E9D	data-write	data-write:1	1	yes	CGameSprite	bart	0x763E40	CGameSprite::sub_763E40	+0x5D	src/CGameSprite.cpp:34895	yes	global binding (exe global -> our global)	IEex_Core_State.lua:1039
+0x76429A	data-write	data-write:1	1	yes	CGameSprite	bart	0x764270	CGameSprite::SetSkillValue	+0x2A	src/CGameSprite.cpp:35052	yes	global binding (exe global -> our global)	IEex_Core_State.lua:1040
+0x7642D6	data-write	data-write:1	1	yes	CGameSprite	bart	0x7642D0	CGameSprite::GetSkillValue	+0x6	src/CGameSprite.cpp:35066	yes	global binding (exe global -> our global)	IEex_Core_State.lua:1041
+0x764313	data-write	data-write:1	1	yes	CGameSprite	bart	0x764310	CGameSprite::GetSkillCost	+0x3	src/CGameSprite.cpp:35076	yes	global binding (exe global -> our global)	IEex_Core_State.lua:1042
+0x7644C6	data-write	data-write:1	1	yes	CGameSprite	bart	0x764310	CGameSprite::GetSkillCost	+0x1B6	src/CGameSprite.cpp:35076	yes	global binding (exe global -> our global)	IEex_Core_State.lua:1043
+0x764531	data-write	data-write:1	1	no	CGameSprite	bart	0x764520	CGameSprite_GetLevelSumWithRaceAdjustment	+0x11	src/CGameSprite.cpp:35280	yes	global binding (exe global -> our global)	EX_LVADJ.LUA:7
+0x7645A9	hook	hook:1	1	yes	CGameSprite	bart	0x764590	CGameSprite::GetRacialFavoredClass	+0x19	src/CGameSprite.cpp:35320	yes	callback point	IEex_Core_Patch.lua:883
+0x7645AF	data-write	data-write:1	1	no	CGameSprite	bart	0x764590	CGameSprite::GetRacialFavoredClass	+0x1F	src/CGameSprite.cpp:35320	yes	global binding (exe global -> our global)	EX_FAVCL.LUA:7
+0x7645B3	data-write	data-write:1	1	no	CGameSprite	bart	0x764590	CGameSprite::GetRacialFavoredClass	+0x23	src/CGameSprite.cpp:35320	yes	global binding (exe global -> our global)	EX_FAVCL.LUA:8
+0x7646B7	asm-target	asm-target:1	1	yes	CGameSprite	bart	0x764590	CGameSprite::GetRacialFavoredClass	+0x127	src/CGameSprite.cpp:35320	yes	inside hook code (callee of generated asm)	IEex_Core_Patch.lua:949
+0x765CE8	data-write	data-write:1	1	yes	CGameSprite	bart	0x765C50	CGameSprite::DisplayFeats	+0x98	src/CGameSprite.cpp:35673	yes	global binding (exe global -> our global)	IEex_Core_State.lua:993
+0x765D24	hook	hook:1	1	yes	CGameSprite	bart	0x765C50	CGameSprite::DisplayFeats	+0xD4	src/CGameSprite.cpp:35673	yes	callback point	IEex_Core_State.lua:996
+0x765D3B	asm-target	asm-target:1	1	yes	CGameSprite	bart	0x765C50	CGameSprite::DisplayFeats	+0xEB	src/CGameSprite.cpp:35673	yes	inside hook code (callee of generated asm)	IEex_Core_State.lua:1016
+0x765D7E	asm-target	asm-target:1	1	yes	CGameSprite	bart	0x765C50	CGameSprite::DisplayFeats	+0x12E	src/CGameSprite.cpp:35673	yes	inside hook code (callee of generated asm)	IEex_Core_State.lua:1015
+0x765DC8	data-write	data-write:1	1	yes	CGameSprite	bart	0x765C50	CGameSprite::DisplayFeats	+0x178	src/CGameSprite.cpp:35673	yes	global binding (exe global -> our global)	IEex_Core_State.lua:994
+0x76D370	call	call:1	1	yes	CUIControlBase	bart	0x76D370	CUIControlBase::CreateControl	+0x0	src/CUIControlFactory.cpp:35	yes	native binding (exe address -> our function)	IEex_Dev_State.lua:149
+0x76D41B	hook	hook:1	1	yes	CUIControlBase	bart	0x76D370	CUIControlBase::CreateControl	+0xAB	src/CUIControlFactory.cpp:35	yes	callback point	IEex_Gui_Patch.lua:18
+0x76E93F	asm-target	asm-target:1	1	yes	CUIControlBase	bart	0x76D370	CUIControlBase::CreateControl	+0x15CF	src/CUIControlFactory.cpp:35	yes	inside hook code (callee of generated asm)	IEex_Gui_Patch.lua:41
+0x77BCC8	patch	patch:1	1	yes	CUIControlTextDisplayDialog	bart	0x77BC80	CUIControlTextDisplayDialog::OnItemSelected	+0x48	src/CUIControlFactory.cpp:4425	yes	behaviour change in our source	IEex_Gui_Patch.lua:558
+0x77E250	asm-target	asm-target:1	1	yes	CRes		0x77E250	CRes::CRes	+0x0	src/CRes.cpp:7	yes	inside hook code (callee of generated asm)	IEex_Resource_State.lua:328
+0x77E370	helper	call:1,helper:1	2	yes	CRes		0x77E370	CRes::DecrementRequests	+0x0	src/CRes.cpp:56	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:57 IEex_Resource_State.lua:105
+0x77E390	table	table:1	1	yes	CRes		0x77E390	CRes::Demand	+0x0	src/CRes.cpp:62	yes	table entry (constructor/vtable address)	IEex_Resource_State.lua:146
+0x77E5F0	call	call:1	1	yes	CRes		0x77E5F0	CRes::Release	+0x0	src/CRes.cpp:161	yes	native binding (exe address -> our function)	IEex_Resource_State.lua:103
+0x77E610	call	call:1	1	yes	CRes		0x77E610	CRes::Request	+0x0	src/CRes.cpp:167	yes	native binding (exe address -> our function)	IEex_Resource_State.lua:144
+0x77F5C0	helper	helper:1	1	yes	CResCell		0x77F5C0	CResBAM::IsFrameCompressed	+0x0	src/CResCell.cpp:74	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:60
+0x77F5F0	helper	helper:1	1	yes	CResCell		0x77F5F0	CResBAM::GetFrameData	+0x0	src/CResCell.cpp:88	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:59
+0x77F820	helper	helper:1	1	yes	CResCell		0x77F820	CResBAM::DecrementDemands	+0x0	src/CResCell.cpp:185	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:58
+0x780770	helper	helper:1	1	yes	CResTile		0x780770	CResTile::GetTileData	+0x0	src/CResTile.cpp:31	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:76
+0x780780	helper	helper:1	1	yes	CResTile		0x780780	CResTile::GetDimension	+0x0	src/CResTile.cpp:41	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:75
+0x780790	helper	helper:1	1	yes	CResTile		0x780790	CResTile::Demand	+0x0	src/CResTile.cpp:47	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:74
+0x7807D0	helper	helper:1	1	yes	CResTile		0x7807D0	CResTile::DecrementDemands	+0x0	src/CResTile.cpp:62	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:73
+0x780B60	helper	helper:1	1	yes	CUtil		0x780B60	CUtil::Uncompress	+0x0	src/CUtil.cpp:27	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:125
+0x780C00	patch	helper:1,patch:2	3	yes	CUtil		0x780C00	AssertionFailed	+0x0	src/CUtil.cpp:42	yes	behaviour change in our source	IEex_Dev_State.lua:65 IEex_Dev_State.lua:174 IEex_Helper_Addresses.lua:3
+0x780C4E	hook	hook:1	1	yes	CUtil		0x780C00	CUtil::UtilAssert	+0x4E	src/CUtil.cpp:42	yes	callback point	IEex_Core_Patch.lua:277
+0x780CB0	helper	helper:1	1	yes	CUtil		0x780CB0	GetDeviceBitdepth	+0x0	src/CUtil.cpp:83	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:180
+0x7830E8	hook	hook:1	1	yes	CDimm		0x7828D0	CDimm::CDSwitch	+0x818	src/CDimm.cpp:313	yes	callback point	IEex_UncapFPS_Patch.lua:113
+0x786DF0	helper	call:1,helper:1	2	yes	CDimm		0x786DF0	CResourceManager::GetResObject	+0x0	src/CDimm.cpp:1628	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:64 IEex_Resource_State.lua:139
+0x786F30	helper	helper:1	1	yes	CDimm		0x786F30	CResourceManager::GetLooseResourceFileSize	+0x0	src/CDimm.cpp:1681	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:63
+0x787180	helper	helper:1	1	yes	CDimm		0x787180	CResourceManager::FillLooseResourceViewBase	+0x0	src/CDimm.cpp:1717	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:62
+0x787CE0	helper	call:1,helper:1	2	yes	CDimm		0x787CE0	CResourceManager::DumpRes	+0x0	src/CDimm.cpp:2077	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:61 IEex_Resource_State.lua:107
+0x78A280	helper	helper:1	1	yes	CResFile		0x78A280	CResourceManagerBIFEntry::GetFileSize	+0x0	src/CResFile.cpp:291	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:66
+0x78A7E0	helper	helper:1	1	yes	CResFile		0x78A7E0	CResourceManagerBIFEntry::FillViewBase	+0x0	src/CResFile.cpp:479	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:65
+0x78A960	helper	helper:1	1	yes	CResRef		0x78A960	CResRef::Construct1	+0x0	src/CResRef.cpp:3	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:69
+0x78A9F0	helper	helper:1	1	yes	CResRef		0x78A9F0	CResRef::CopyToString	+0x0	src/CResRef.cpp:38	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:70
+0x78AA30	call	call:1	1	yes	CResRef		0x78AA30	CResRef::GetResRefStr	+0x0	src/CResRef.cpp:53	yes	native binding (exe address -> our function)	IEex_IWD2_State.lua:1561
+0x78AC30	helper	helper:1	1	yes	CResRef		0x78AC30	CResRef::operator_equ	+0x0	src/CResRef.cpp:149	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:71
+0x78AEF0	helper	helper:1	1	yes	CDimmKeyTable		0x78AEF0	CResourceManagerUnknown5::AddEntryIntoHashtable	+0x0	src/CDimmKeyTable.cpp:9	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:67
+0x78B410	helper	helper:1	1	yes	CDimmKeyTable		0x78B410	CResourceManagerUnknown5::GetHashEntry	+0x0	src/CDimmKeyTable.cpp:202	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:68
+0x78C95B	hook	hook:1	1	yes			0x78C90B	FUN_0078c90b	+0x50		no	callback point	IEex_UncapFPS_Patch.lua:114
+0x78D960	hook	hook:1	1	yes	CChitin		0x78D960	WndProc	+0x0	src/CChitin.cpp:58	yes	callback point	IEex_Key_Patch.lua:207
+0x78E6E0	table	table:1	1	yes	CBaldurEngine		0x78E6E0	CBaldurEngine::StopMusic	+0x0	src/CBaldurEngine.cpp:918	yes	table entry (constructor/vtable address)	IEex_Common_State.lua:2351
+0x78EE0F	patch	patch:2	2	yes	CChitin		0x78EC90	CChitin::AllocResObject	+0x17F	src/CChitin.cpp:1398	yes	behaviour change in our source	IEex_Resource_State.lua:305 IEex_Resource_State.lua:328
+0x78F0E0	table	table:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0x0	src/CChitin.cpp:1556	yes	table entry (constructor/vtable address)	IEex_Debug_Patch.lua:36
+0x78F112	hook	hook:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0x32	src/CChitin.cpp:1556	yes	callback point	IEex_Key_Patch.lua:159
+0x78F2B3	patch	patch:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0x1D3	src/CChitin.cpp:1556	yes	behaviour change in our source	IEex_Key_Patch.lua:372
+0x78F43F	patch	patch:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0x35F	src/CChitin.cpp:1556	yes	behaviour change in our source	IEex_Key_Patch.lua:201
+0x78F538	hook	hook:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0x458	src/CChitin.cpp:1556	yes	callback point	IEex_Key_Patch.lua:346
+0x78F55F	hook	hook:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0x47F	src/CChitin.cpp:1556	yes	callback point	IEex_Key_Patch.lua:347
+0x78F587	hook	hook:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0x4A7	src/CChitin.cpp:1556	yes	callback point	IEex_Key_Patch.lua:348
+0x78F620	hook	hook:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0x540	src/CChitin.cpp:1556	yes	callback point	IEex_Key_Patch.lua:349
+0x78F7E5	hook	hook:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0x705	src/CChitin.cpp:1556	yes	callback point	IEex_Key_Patch.lua:350
+0x78F9B7	hook	hook:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0x8D7	src/CChitin.cpp:1556	yes	callback point	IEex_Key_Patch.lua:351
+0x78FBC3	hook	hook:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0xAE3	src/CChitin.cpp:1556	yes	callback point	IEex_Key_Patch.lua:352
+0x78FC63	hook	hook:1	1	yes	CChitin		0x78F0E0	CChitin::AsynchronousUpdate	+0xB83	src/CChitin.cpp:1556	yes	callback point	IEex_Key_Patch.lua:175
+0x790080	helper	helper:1	1	yes	CChitin		0x790080	CChitin::SetupThreads	+0x0	src/CChitin.cpp:419	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:12
+0x7901FE	hook	hook:1	1	yes	CChitin		0x790080	CChitin::InitInstance	+0x17E	src/CChitin.cpp:419	yes	callback point	IEex_Core_Patch.lua:134
+0x790585	hook	hook:1	1	yes	CChitin		0x790570	CChitin::Resume	+0x15	src/CChitin.cpp:1916	yes	callback point	IEex_Key_Patch.lua:355
+0x790591	hook	hook:1	1	yes	CChitin		0x790570	CChitin::Resume	+0x21	src/CChitin.cpp:1916	yes	callback point	IEex_Key_Patch.lua:356
+0x79059B	hook	hook:1	1	yes	CChitin		0x790570	CChitin::Resume	+0x2B	src/CChitin.cpp:1916	yes	callback point	IEex_Key_Patch.lua:357
+0x7905D5	hook	hook:1	1	yes	CChitin		0x790570	CChitin::Resume	+0x65	src/CChitin.cpp:1916	yes	callback point	IEex_Key_Patch.lua:358
+0x7908EF	hook	hook:1	1	yes	CChitin		0x790860	CChitin::SelectEngine	+0x8F	src/CChitin.cpp:1017	yes	callback point	IEex_Key_Patch.lua:361
+0x7908FB	hook	hook:1	1	yes	CChitin		0x790860	CChitin::SelectEngine	+0x9B	src/CChitin.cpp:1017	yes	callback point	IEex_Key_Patch.lua:362
+0x790905	hook	hook:1	1	yes	CChitin		0x790860	CChitin::SelectEngine	+0xA5	src/CChitin.cpp:1017	yes	callback point	IEex_Key_Patch.lua:363
+0x79093C	hook	hook:1	1	yes	CChitin		0x790860	CChitin::SelectEngine	+0xDC	src/CChitin.cpp:1017	yes	callback point	IEex_Key_Patch.lua:364
+0x790A9A	data-write	data-write:1	1	yes	CChitin		0x7909C0	CChitin::ShutDown	+0xDA	src/CChitin.cpp:2288	yes	global binding (exe global -> our global)	IEex_Core_Patch.lua:312
+0x790AB1	data-write	data-write:1	1	yes	CChitin		0x7909C0	CChitin::ShutDown	+0xF1	src/CChitin.cpp:2288	yes	global binding (exe global -> our global)	IEex_Core_Patch.lua:313
+0x790AF4	patch	patch:1	1	yes	CChitin		0x7909C0	CChitin::ShutDown	+0x134	src/CChitin.cpp:2288	yes	behaviour change in our source	IEex_Core_Patch.lua:327
+0x790B70	table	table:1	1	yes	CChitin		0x790B70	CChitin::SynchronousUpdate	+0x0	src/CChitin.cpp:2357	yes	table entry (constructor/vtable address)	IEex_Debug_Patch.lua:37
+0x790DC4	hook	hook:1	1	yes	CChitin		0x790B70	CChitin::SynchronousUpdate	+0x254	src/CChitin.cpp:2357	yes	callback point	IEex_Gui_Patch.lua:922
+0x790DC6	hook	hook:1	1	yes	CChitin		0x790B70	CChitin::SynchronousUpdate	+0x256	src/CChitin.cpp:2357	yes	callback point	IEex_Debug_Patch.lua:65
+0x791291	hook	hook:1	1	yes	CChitin		0x791150	CChitin::InitGraphics	+0x141	src/CChitin.cpp:1163	yes	callback point	IEex_Key_Patch.lua:333
+0x7912F0	hook	hook:1	1	yes	CChitin		0x7912F0	CChitin::OnAltEnter	+0x0	src/CChitin.cpp:1240	yes	callback point	IEex_Render_Patch.lua:142
+0x7917F0	helper	helper:1	1	yes	CChitin		0x7917F0	CChitin::ParseCommandLine	+0x0	src/CChitin.cpp:566	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:11
+0x7926B0	patch	patch:1	1	yes	CChitin		0x7926B0	CChitin::WinMain	+0x0	src/CChitin.cpp:761	yes	behaviour change in our source	IEex_UncapFPS_Patch.lua:23
+0x7927F2	hook	hook:1	1	yes	CChitin		0x7926B0	CChitin::WinMain	+0x142	src/CChitin.cpp:761	yes	callback point	IEex_Core_Patch.lua:254
+0x7928A0	helper	helper:1	1	yes	CChitin		0x7928A0	StartThread4	+0x0	src/CChitin.cpp:2469	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:212
+0x7928C0	helper	helper:1	1	yes	CChitin		0x7928C0	StartThread3	+0x0	src/CChitin.cpp:2475	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:211
+0x7928E0	hook	helper:1,hook:1	2	yes	CChitin		0x7928E0	StartThread6	+0x0	src/CChitin.cpp:2484	yes	callback point	IEex_Core_Patch.lua:171 IEex_Helper_Addresses.lua:214
+0x792900	helper	helper:1	1	yes	CChitin		0x792900	StartThread5	+0x0	src/CChitin.cpp:2520	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:213
+0x792920	helper	helper:1	1	yes	CChitin		0x792920	fptc	+0x0	src/CChitin.cpp:2526	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:171
+0x7941D0	helper	helper:1	1	yes	CTlkTable		0x7941D0	CTlkTable::Fetch	+0x0	src/CTlkTable.cpp:92	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:115
+0x7950A0	helper	helper:1	1	yes	CVideo		0x7950A0	CVideo::Destruct	+0x0	src/CVideo.cpp:96	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:147
+0x7950F0	helper	helper:1	1	yes	CVideo		0x7950F0	CVideo::CheckDoubleSizeDataAllocation	+0x0	src/CVideo.cpp:124	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:146
+0x795230	helper	helper:1	1	yes	CVideo		0x795230	CVideo::ReleaseDDraw	+0x0	src/CVideo.cpp:166	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:148
+0x7952FB	hook	hook:1	1	yes	CVideo		0x7952C0	CVideo::Initialize	+0x3B	src/CVideo.cpp:197	yes	callback point	IEex_Render_Patch.lua:11
+0x799E20	table	table:1	1	yes	CChitin		0x799E20	CChitin::Is3DSound	+0x0	src/CChitin.cpp:2221	yes	table entry (constructor/vtable address)	IEex_Common_State.lua:2346
+0x799E60	table	table:2	2	yes	CBaldurEngine		0x799E60	CBaldurEngine::OnPortraitLDblClick	+0x0	src/CBaldurEngine.cpp:878	yes	table entry (constructor/vtable address)	IEex_Common_State.lua:2348 IEex_Common_State.lua:2349
+0x799F40	helper	helper:1	1	yes	CVidMode		0x799F40	CVidMode::CheckBltResult	+0x0	src/CVidMode.cpp:420	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:152
+0x799FA0	helper	helper:1	1	yes	CVidMode		0x799FA0	CVidMode::LockTexSurface	+0x0	src/CVidMode.cpp:2125	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:153
+0x79A820	helper	helper:1	1	yes	CVidMode		0x79A820	CVidMode::UnlockTexSurface	+0x0	src/CVidMode.cpp:2323	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:154
+0x79B34B	asm-target	asm-target:1	1	yes	CVidInf		0x79B100	CVidInf::ActivateVideoMode	+0x24B	src/CVidInf.cpp:63	yes	inside hook code (callee of generated asm)	IEex_Gui_Patch.lua:865
+0x79B3DF	hook	hook:1	1	yes	CVidInf		0x79B100	CVidInf::ActivateVideoMode	+0x2DF	src/CVidInf.cpp:63	yes	callback point	IEex_Gui_Patch.lua:852
+0x79F6A0	patch	patch:1	1	yes	CVidInf		0x79F6A0	CVidInf::RenderPointer	+0x0	src/CVidInf.cpp:2161	yes	behaviour change in our source	IEex_Gui_Patch.lua:899
+0x79F80F	hook	hook:1	1	yes	CVidInf		0x79F6A0	CVidInf::RenderPointer	+0x16F	src/CVidInf.cpp:2161	yes	callback point	IEex_UncapFPS_Patch.lua:141
+0x79F819	patch	patch:1	1	yes	CVidInf		0x79F6A0	CVidInf::RenderPointer	+0x179	src/CVidInf.cpp:2161	yes	behaviour change in our source	IEex_UncapFPS_Patch.lua:160
+0x79FA44	hook	hook:1	1	yes	CVidInf		0x79F950	CVidInf::RenderPointer	+0xF4	src/CVidInf.cpp:2267	yes	callback point	IEex_UncapFPS_Patch.lua:122
+0x7A8BB0	helper	helper:1	1	yes	CSound		0x7A8BB0	CSoundImp::Construct	+0x0	src/CSound.cpp:13	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:94
+0x7A8E20	helper	helper:1,hook:1	2	yes	CSound		0x7A8E20	CSoundImp::Destruct	+0x0	src/CSound.cpp:71	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:95 IEex_Sound_Patch.lua:11
+0x7AAD80	hook	hook:1	1	yes	CSoundMixer		0x7AAD80	CSoundMixer::CSoundMixer	+0x0	src/CSoundMixer.cpp:19	yes	callback point	IEex_Sound_Patch.lua:24
+0x7AAE62	hook	hook:1	1	yes	CSoundMixer		0x7AAD80	CSoundMixer::CSoundMixer	+0xE2	src/CSoundMixer.cpp:19	yes	callback point	IEex_Sound_Patch.lua:34
+0x7AB1E0	helper	helper:1	1	yes	CSoundMixer		0x7AB1E0	CSoundMixer::CleanUp	+0x0	src/CSoundMixer.cpp:129	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:96
+0x7ACD50	helper	helper:1	1	yes	CVidImage		0x7ACD50	CVidTile::SetRGBAddColor	+0x0	src/CVidImage.cpp:113	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:163
+0x7ACD60	helper	helper:1	1	yes	CAIObjectType	bart	0x7ACD60	CVidTile::SetRGBTintColor	+0x0	src/CAIObjectType.cpp:1972	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:164
+0x7ACE50	helper	helper:1	1	yes	CVidCell		0x7ACE50	CVidCell::ConstructFromResRef	+0x0	src/CVidCell.cpp:32	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:135
+0x7AD0F0	helper	helper:1	1	yes	CVidCell		0x7AD0F0	CVidCell::Destruct	+0x0	src/CVidCell.cpp:46	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:136
+0x7AD800	helper	helper:1	1	yes	CVidCell		0x7AD800	CVidCell::GetCurrentFrameSize	+0x0	src/CVidCell.cpp:260	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:138
+0x7ADAE0	helper	helper:1	1	yes	CVidCell		0x7ADAE0	CVidCell::GetSequenceLength	+0x0	src/CVidCell.cpp:338	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:140
+0x7ADF40	helper	helper:1	1	yes	CVidCell		0x7ADF40	CVidCell::GetNumberSequences	+0x0	src/CVidCell.cpp:452	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:139
+0x7ADFF0	helper	helper:1	1	yes	CVidCell		0x7ADFF0	CVidCell::FrameSet	+0x0	src/CVidCell.cpp:479	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:137
+0x7AE290	helper	helper:1	1	yes	CVidCell		0x7AE290	CVidCell::SequenceSet	+0x0	src/CVidCell.cpp:558	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:145
+0x7AEAD0	hook	helper:1,hook:1	2	yes	CVidCell		0x7AEAD0	CVidCell::RenderIcon	+0x0	src/CVidCell.cpp:861	yes	callback point	IEex_Gui_Patch.lua:1209 IEex_Helper_Addresses.lua:142
+0x7AF1C0	helper	helper:1	1	yes	CVidCell		0x7AF1C0	CVidCell::Blt16Palette	+0x0	src/CVidCell.cpp:1108	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:126
+0x7AF8A0	helper	helper:1	1	yes	CVidCell		0x7AF8A0	CVidCell::Blt16PaletteShadow	+0x0	src/CVidCell.cpp:1463	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:127
+0x7AFED0	helper	helper:1	1	yes	CVidCell		0x7AFED0	CVidCell::Blt16PaletteTransient	+0x0	src/CVidCell.cpp:1719	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:128
+0x7B0490	helper	helper:1	1	yes	CVidCell		0x7B0490	CVidCell::RenderToFXSurface	+0x0	src/CVidCell.cpp:1881	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:144
+0x7B06E0	helper	helper:1	1	yes	CVidCell		0x7B06E0	CVidCell::PostRenderIcon	+0x0	src/CVidCell.cpp:1955	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:141
+0x7B0B20	helper	helper:1	1	yes	CVidMosaic		0x7B0B20	CVidMosaic::Destruct	+0x0	src/CVidMosaic.cpp:15	stub	native binding used by IEexHelper	IEex_Helper_Addresses.lua:155
+0x7B0C80	helper	helper:1	1	yes	CVidMosaic		0x7B0C80	CVidMosaic::Render	+0x0	src/CVidMosaic.cpp:42	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:156
+0x7B1770	helper	helper:1	1	yes	CVidTile		0x7B1770	CVidTile::SetRes	+0x0	src/CVidImage.cpp:342	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:162
+0x7B1780	helper	helper:1	1	yes	CVidTile		0x7B1780	CVidTile::ReadyTexture	+0x0	src/CVidImage.cpp:348	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:160
+0x7B1B30	helper	helper:1	1	yes	CVidTile		0x7B1B30	CVidTile::ReadyTextureWithStencil	+0x0	src/CVidImage.cpp:490	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:161
+0x7B6840	helper	helper:1	1	yes	CVidBlitter		0x7B6840	CVideoUnknownSub::Blt	+0x0	src/CVidBlitter.cpp:121	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:149
+0x7B68B0	helper	helper:1	1	yes	CVidBlitter		0x7B68B0	CVideoUnknownSub::BltFast	+0x0	src/CVidBlitter.cpp:139	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:150
+0x7BF150	helper	helper:1	1	yes	CVidPalette		0x7BF150	CVidPalette::Realize	+0x0	src/CVidPalette.cpp:660	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:157
+0x7BF390	helper	helper:1	1	yes	CVidPalette		0x7BF390	CVidPalette::SetPalette	+0x0	src/CVidPalette.cpp:695	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:158
+0x7C13A0	helper	helper:1	1	yes	CVidPoly		0x7C13A0	CVidPoly::FillPoly	+0x0	src/CVidPoly.cpp:425	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:159
+0x7C4A90	helper	helper:1	1	yes	CVidCell		0x7C4A90	CVidCell::RenderIcon3d	+0x0	src/CVidCell.cpp:4094	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:143
+0x7CE830	helper	helper:1	1	yes	CVidTile		0x7CE830	BltPalletedDataToRawSurface	+0x0	src/CVidImage.cpp:1294	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:6
+0x7CECD0	helper	helper:1	1	yes	CVidCell		0x7CECD0	CVidCell::Blt24Palette	+0x0	src/CVidCell.cpp:2142	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:129
+0x7CF3F0	helper	helper:1	1	yes	CVidCell		0x7CF3F0	CVidCell::Blt24PaletteShadow	+0x0	src/CVidCell.cpp:2489	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:130
+0x7CF8D0	helper	helper:1	1	yes	CVidCell		0x7CF8D0	CVidCell::Blt24PaletteTransient	+0x0	src/CVidCell.cpp:2766	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:131
+0x7CFBC0	helper	helper:1	1	yes	CVidCell		0x7CFBC0	CVidCell::Blt32Palette	+0x0	src/CVidCell.cpp:2889	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:132
+0x7D0470	helper	helper:1	1	yes	CVidCell		0x7D0470	CVidCell::Blt32PaletteShadow	+0x0	src/CVidCell.cpp:3286	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:133
+0x7D0950	helper	helper:1	1	yes	CVidCell		0x7D0950	CVidCell::Blt32PaletteTransient	+0x0	src/CVidCell.cpp:3571	yes	native binding used by IEexHelper	IEex_Helper_Addresses.lua:134
+0x7E6CBB	helper	helper:1	1	yes	CSingleLock		0x7E6CBB	CSingleLock::Construct	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:90
+0x7E6CE2	helper	helper:1	1	yes	CSingleLock		0x7E6CE2	CSingleLock::Lock	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:92
+0x7E6CF7	helper	helper:1	1	yes	CSingleLock		0x7E6CF7	CSingleLock::Unlock	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:93
+0x7E7598	asm-target	asm-target:1	1	yes			0x7E7598	___CxxFrameHandler	+0x0		library	inside hook code (callee of generated asm)	IEex_Common_State.lua:2266
+0x7E7B99	patch	patch:1	1	yes			0x7E7B99	_sscanf	+0x0		library	behaviour change in our source	IEex_LoadTimes_Patch.lua:11
+0x7E8160	helper	helper:1	1	yes			0x7E8160	rand	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:205
+0x7E9429	helper	asm-target:1,helper:1	2	yes			0x7E9429	CreateThreadWrapper	+0x0		library	native binding used by IEexHelper	IEex_Core_Patch.lua:154 IEex_Helper_Addresses.lua:56
+0x7F0C76	hook	hook:1	1	yes			0x7F0C70	FUN_007f0c70	+0x6		library	callback point	IEex_Core_Patch.lua:341
+0x7FA827	helper	helper:1	1	yes	CString		0x7FA827	CString::SetFromChar	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:112
+0x7FAB62	helper	helper:1	1	yes	CString		0x7FAB62	CString::IndexOf	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:109
+0x7FAEE8	helper	helper:1	1	yes	CString		0x7FAEE8	CString::Format	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:106
+0x7FB239	helper	helper:1	1	yes	CPtrList		0x7FB239	CPtrList::Construct	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:51
+0x7FB278	helper	helper:1	1	yes	CObList		0x7FB278	CObList::RemoveAll	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:47
+0x7FB343	call	call:4	4	yes	CPtrList		0x7FB343	CPtrList_RemoveTail	+0x0		library	native binding (exe address -> our function)	IEex_Gui_State.lua:2302 IEex_Gui_State.lua:2315 IEex_Gui_State.lua:2406 IEex_Gui_State.lua:3796
+0x7FB3E3	helper	asm-target:1,helper:1	2	yes	CPtrList		0x7FB3E3	CPtrList::RemoveAt	+0x0		library	native binding used by IEexHelper	IEex_Core_Patch.lua:609 IEex_Helper_Addresses.lua:53
+0x7FB41A	helper	helper:1	1	yes	CPtrList		0x7FB41A	CPtrList::Find	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:52
+0x7FBE4E	call	asm-target:2,call:5,helper:1	8	yes	CPtrList		0x7FBE4E	CPtrList::AddTail	+0x0		library	native binding (exe address -> our function)	IEex_Dev_State.lua:198 IEex_Gui_State.lua:2066 IEex_Gui_State.lua:2269 IEex_Helper_Addresses.lua:50
+0x7FC1A5	helper	call:1,helper:1	2	yes	CMapStringToString		0x7FC1A5	CMapStringToString::IndexChars	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:46 IEex_IWD2_State.lua:1793
+0x7FC95B	helper	asm-target:2,helper:1,label:1	4	yes			0x7FC95B	operator_new	+0x0		library	native binding used by IEexHelper	IEex_Common_State.lua:2217 IEex_Common_State.lua:2283 IEex_Helper_Addresses.lua:196 IEex_IWD2_Patch.lua:36
+0x7FC984	helper	asm-target:4,helper:1,label:1	6	yes			0x7FC984	operator_delete	+0x0		library	native binding used by IEexHelper	IEex_Common_State.lua:2250 IEex_Common_State.lua:2309 IEex_Core_Patch.lua:71 IEex_Core_Patch.lua:79
+0x7FC98F	helper	helper:1	1	yes	CString		0x7FC98F	CString::ConstructFromCString	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:104
+0x7FCC1A	call	call:2,helper:1,table:1	4	yes	CString		0x7FCC1A	CString::Destruct	+0x0		library	native binding (exe address -> our function)	IEex_Action_State.lua:272 IEex_Helper_Addresses.lua:105 IEex_IWD2_Common_State.lua:49 IEex_IWD2_State.lua:55
+0x7FCC88	call	call:2,helper:1,table:1	4	yes	CString		0x7FCC88	CString::ConstructFromChars	+0x0		library	native binding (exe address -> our function)	IEex_Action_State.lua:268 IEex_Helper_Addresses.lua:103 IEex_IWD2_Common_State.lua:47 IEex_IWD2_State.lua:1723
+0x7FCD07	helper	helper:1	1	yes	CString		0x7FCD07	CString::SetFromCString	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:114
+0x7FCD57	call	call:2,helper:1	3	yes	CString		0x7FCD57	CString::SetFromChars	+0x0		library	native binding (exe address -> our function)	IEex_Helper_Addresses.lua:113 IEex_IWD2_State.lua:106 IEex_IWD2_State.lua:1796
+0x7FCFFE	helper	helper:1	1	yes	CString		0x7FCFFE	CString::GetBuffer	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:107
+0x7FD04D	helper	helper:1	1	yes	CString		0x7FD04D	CString::ReleaseBuffer	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:111
+0x7FD7B9	helper	helper:1	1	yes	CFile		0x7FD7B9	CFile::Read	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:13
+0x7FD83E	helper	helper:1	1	yes	CFile		0x7FD83E	CFile::Seek	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:14
+0x7FE59B	helper	helper:1	1	yes	CWnd		0x7FE59B	CWnd::Detach	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:166
+0x800000	table	table:43	43	yes			0x7FFFC3	FUN_007fffc3	+0x3D		library	table entry (constructor/vtable address)	IEex_IWD2_State.lua:1283 IEex_IWD2_State.lua:3281 IEex_IWD2_State.lua:3282 IEex_IWD2_State.lua:3283
+0x800599	helper	helper:1	1	yes	CString		0x800599	CString::LoadStringA	+0x0		library	native binding used by IEexHelper	IEex_Helper_Addresses.lua:110
+0x808080	table	table:1	1	yes			0x80807E	Unwind@0080807e	+0x2		library	table entry (constructor/vtable address)	IEex_Render_State.lua:94
+0x820000	table	table:1	1	yes			0x81FFF8	SEH_572470	+0x8		library	table entry (constructor/vtable address)	IEex_IWD2_State.lua:28233
+0x82001E	table	table:1	1	yes			0x82001B	Unwind@0082001b	+0x3		library	table entry (constructor/vtable address)	IEex_IWD2_State.lua:18237
+0x847000	data	data:2	2	yes							global	data table / vtable / global	IEex_Common_State.lua:2594 IEex_Common_State.lua:2603
+0x847024	helper	helper:1	1	yes							global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:167
+0x8470F4	helper	helper:1	1	yes				DuplicateHandle			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:169
+0x8470F8	helper	helper:1	1	yes				GetCurrentProcess			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:177
+0x847100	helper	helper:1	1	yes				ResumeThread			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:208
+0x847104	helper	helper:1	1	yes				CreateEventA			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:55
+0x8471E4	helper	helper:1	1	yes				HeapFree			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:186
+0x8471E8	helper	helper:1	1	yes				HeapAlloc			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:185
+0x847284	helper	helper:1	1	yes				GetLastError			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:181
+0x847288	helper	asm-imm:2,helper:1	3	yes				GetCurrentThreadId			global	native binding used by IEexHelper	IEex_Common_Patch.lua:503 IEex_Common_Patch.lua:514 IEex_Helper_Addresses.lua:179
+0x8472C8	helper	helper:1	1	yes				LeaveCriticalSection			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:189
+0x8472CC	helper	helper:1	1	yes				EnterCriticalSection			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:170
+0x8472F4	helper	helper:1	1	yes				GetCurrentThread			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:178
+0x8472FC	helper	helper:1	1	yes				ResetEvent			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:207
+0x847300	helper	helper:1	1	yes				GetTickCount			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:184
+0x847304	helper	helper:1	1	yes				SuspendThread			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:215
+0x847308	data-read	data-read:1	1	yes							global	global binding (exe global -> our global)	IEex_Gui_State.lua:76
+0x84730C	data-read	data-read:1	1	yes							global	global binding (exe global -> our global)	IEex_Gui_State.lua:40
+0x847310	helper	data-read:1,helper:1	2	yes				GetPrivateProfileIntA			global	native binding used by IEexHelper	IEex_Gui_State.lua:20 IEex_Helper_Addresses.lua:183
+0x84731C	helper	helper:1	1	yes				WaitForSingleObject			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:221
+0x847320	helper	helper:1	1	yes				CloseHandle			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:45
+0x84733C	helper	helper:1	1	yes				SleepEx			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:210
+0x847434	helper	helper:1	1	yes				PeekMessageA			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:203
+0x847438	helper	helper:1	1	yes				GetMessageA			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:182
+0x84743C	helper	helper:1	1	yes				TranslateMessage			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:220
+0x847440	helper	helper:1	1	yes				DispatchMessageA			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:168
+0x847464	helper	helper:1	1	yes				RegisterWindowMessageA			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:206
+0x84746C	helper	helper:1	1	yes				SystemParametersInfoA			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:216
+0x847470	asm-imm	asm-imm:3	3	yes							global	immediate in hook code (opcode number, address push)	IEex_Key_Patch.lua:123 IEex_UncapFPS_Patch.lua:132 IEex_UncapFPS_Patch.lua:151
+0x847478	asm-imm	asm-imm:1	1	yes							global	immediate in hook code (opcode number, address push)	IEex_Key_Patch.lua:70
+0x8474D0	helper	helper:1	1	yes				IntersectRect			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:187
+0x8474D4	asm-imm	asm-imm:1	1	yes							global	immediate in hook code (opcode number, address push)	IEex_Core_Patch.lua:107
+0x8474E8	helper	asm-imm:1,helper:1	2	yes				MessageBoxA			global	native binding used by IEexHelper	IEex_Core_Patch.lua:328 IEex_Helper_Addresses.lua:191
+0x8474EC	data-read	data-read:1	1	yes							global	global binding (exe global -> our global)	IEex_Action_State.lua:238
+0x847528	helper	helper:1	1	yes				timeSetEvent			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:219
+0x84752C	helper	helper:1	1	yes				timeBeginPeriod			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:217
+0x847530	helper	helper:1	1	yes				timeGetDevCaps			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:218
+0x847594	helper	helper:1	1	yes				CoInitialize			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:48
+0x847598	helper	helper:1	1	yes				CoUninitialize			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:49
+0x8475B0	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:232
+0x8475D4	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:233
+0x8475F8	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:234
+0x84761C	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:235
+0x847640	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:236
+0x847664	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:237
+0x847688	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:238
+0x8476AC	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:239
+0x8476D0	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:240
+0x8476F4	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:241
+0x847718	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:242
+0x84773C	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:243
+0x847760	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:244
+0x847D8C	helper	helper:1	1	yes	CPtrList			CPtrList_CAIConditionResponse::VFTable			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:54
+0x8480C8	data	data:1	1	yes	CInfGame	bart				src/CInfGame.cpp:1676	global	data table / vtable / global	IEex_Resource_State.lua:245
+0x848270	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:24
+0x84C50F	data-write	data-write:1	1	yes	CGameObject					src/CGameObject.cpp:63	global	global binding (exe global -> our global)	IEex_Render_Patch.lua:272
+0x84C984	data	data:1	1	yes							global	data table / vtable / global	IEex_Gui_State.lua:1755
+0x84CC5C	data	data:1	1	yes							global	data table / vtable / global	IEex_Gui_State.lua:1798
+0x84CCD4	data	data:1	1	yes							global	data table / vtable / global	IEex_Gui_State.lua:1779
+0x84CDB4	data	data:1	1	yes							global	data table / vtable / global	IEex_Gui_State.lua:1818
+0x84EA66	data-write	data-write:1	1	yes							global	global binding (exe global -> our global)	IEex_Core_State.lua:1036
+0x851750	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:20
+0x8519C4	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:5
+0x851CB8	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:6
+0x852EBC	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:7
+0x853B58	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:8
+0x85513C	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:9
+0x855AC8	data-write	data-write:1	1	yes							global	global binding (exe global -> our global)	IEex_Gui_Patch.lua:1058
+0x855B64	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:10
+0x855D70	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:11
+0x855F08	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:12
+0x85638C	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:13
+0x856968	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:14
+0x856C68	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:15
+0x857938	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:16
+0x857DA8	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:17
+0x858390	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:18
+0x858CB0	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:19
+0x859124	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:25
+0x859374	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:21
+0x85A250	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:22
+0x85A3E4	data-write	data-write:1	1	yes							global	global binding (exe global -> our global)	IEex_Gui_Patch.lua:521
+0x85A45C	data-write	data-write:1	1	yes							global	global binding (exe global -> our global)	IEex_Gui_Patch.lua:561
+0x85A768	data	data:1	1	yes							global	data table / vtable / global	IEex_Dev_State.lua:23
+0x85BBD0	helper	helper:1	1	yes	CGameSprite	bart		CGameSprite::DEFAULT_ATTACK		src/CGameSprite.cpp:177	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:19
+0x85C518	data-write	data-write:1	1	yes							global	global binding (exe global -> our global)	IEex_Gui_Patch.lua:549
+0x85C770	data-write	data-write:1	1	yes							global	global binding (exe global -> our global)	IEex_Gui_Patch.lua:1059
+0x85CDF0	data-write	data-write:1	1	yes							global	global binding (exe global -> our global)	IEex_Gui_Patch.lua:1238
+0x85D798	data-write	data-write:1	1	yes							global	global binding (exe global -> our global)	IEex_Gui_Patch.lua:439
+0x85DA70	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:246
+0x85DA94	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:247
+0x85DAB8	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:248
+0x85DADC	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:249
+0x85DB00	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:250
+0x85DB24	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:251
+0x85DB48	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:252
+0x85DB6C	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:253
+0x85DB90	data	data:1	1	yes							global	data table / vtable / global	IEex_Resource_State.lua:254
+0x880000	data	data:2	2	yes							global	data table / vtable / global	IEex_IWD2_State.lua:3486 IEex_IWD2_State.lua:3688
+0x8A6A68	data	data:1	1	yes							global	data table / vtable / global	IEex_IWD2_Common_State.lua:235
+0x8AB948	helper	helper:1	1	yes	CUIManager			nInvalidatedRenderCount		src/CUIManager.cpp:12	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:192
+0x8AFC50	helper	helper:1	1	yes	CInfGame	bart		OPTIONS_KEYBIND_INI_NAMES		src/CInfGame.cpp:129	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:200
+0x8AFD24	helper	helper:1	1	yes	CInfGame	bart		OPTIONS_KEYBIND_ASCII_DEFAULTS		src/CInfGame.cpp:186	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:198
+0x8B3FE0	helper	helper:1	1	yes	CScreenKeymaps	bart		OPTIONS_KEYBIND_DISPLAY_TO_MAP_INDEX		src/CScreenKeymaps.cpp:12	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:199
+0x8B40D0	helper	helper:1	1	yes	CScreenKeymaps	bart		OPTIONS_KEYBIND_NAME_STRREFS		src/CScreenKeymaps.cpp:78	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:201
+0x8B4F84	helper	helper:1	1	yes	CInfGame	bart		OPTIONS_KEYBIND_SPELL_RESREFS		src/CInfGame.cpp:243	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:202
+0x8B9E48	helper	helper:1	1	yes	CChitin			Maximum_Frame_Rate		src/CChitin.cpp:29	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:190
+0x8BA31C	helper	asm-imm:1,data-read:1,data-write:1,helper:1	4	yes	CVideo			g_resolution_x		src/CVideo.cpp:18	global	native binding used by IEexHelper	IEex_Core_Patch.lua:972 IEex_Gui_State.lua:54 IEex_Gui_State.lua:1478 IEex_Helper_Addresses.lua:175
+0x8BA31E	helper	asm-imm:1,data-read:1,data-write:1,helper:1	4	yes	CVideo			g_resolution_y		src/CVideo.cpp:21	global	native binding used by IEexHelper	IEex_Core_Patch.lua:974 IEex_Gui_State.lua:54 IEex_Gui_State.lua:1479 IEex_Helper_Addresses.lua:176
+0x8BA320	helper	helper:1	1	yes	CVidMode			nNeededVRamSurfaces		src/CVidMode.cpp:321	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:193
+0x8BAC8C	helper	helper:1	1	yes	CVidCell			OPTION_TRANSLUCENT_SHADOWS		src/CVidCell.cpp:16	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:197
+0x8C1758	helper	data-read:1,helper:1	2	yes	CString			CString::afxPchNil			global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:102 IEex_IWD2_State.lua:1809
+0x8CF6D8	helper	data-read:1,helper:1	2	yes	CChitin			g_pChitin		src/CChitin.cpp:508	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:173 IEex_Resource_State.lua:77
+0x8CF6DC	helper	asm-imm:4,data-read:22,helper:1	27	yes	CInfGame	bart		g_pBaldurChitin		src/CInfGame.h:119	global	native binding used by IEexHelper	IEex_Core_Patch.lua:834 IEex_Core_Patch.lua:958 IEex_Creature_Patch.lua:399 IEex_Gui_Patch.lua:1035
+0x8CF6E0	helper	helper:1	1	yes	CBaldurChitin			LastAsyncUpdateStartTick		src/CBaldurChitin.cpp:1055	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:188
+0x8CF6E4	helper	helper:1	1	yes	CBaldurChitin			AsyncTimeDelta		src/CBaldurChitin.cpp:1058	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:4
+0x8E6820	data-read	data-read:1	1	yes	CInfButtonArray	bart				src/CInfButtonArray.cpp:24	global	global binding (exe global -> our global)	IEex_IWD2_State.lua:1385
+0x8E7548	data	data:1	1	yes	CInfinity					src/CInfinity.cpp:125	global	data table / vtable / global	IEex_Gui_State.lua:1509
+0x8E7958	data	data:1	1	yes	CInfinity					src/CInfinity.cpp:128	global	data table / vtable / global	IEex_Gui_State.lua:1511
+0x8E7988	data	data:1	1	yes	CInfinity					src/CInfinity.cpp:131	global	data table / vtable / global	IEex_Gui_State.lua:1512
+0x8E79B8	data	data:1	1	yes	CInfinity					src/CInfinity.cpp:137	global	data table / vtable / global	IEex_Gui_State.lua:1510
+0x8E79D4	data-write	data-write:1	1	yes	ScreenLayout					src/ScreenLayout.h:63	global	global binding (exe global -> our global)	IEex_Gui_State.lua:1513
+0x8E79EC	data-write	data-write:1	1	yes	ScreenLayout					src/ScreenLayout.h:64	global	global binding (exe global -> our global)	IEex_Gui_State.lua:1514
+0x8E79F8	data	data:1	1	yes	CInfinity					src/CInfinity.cpp:146	global	data table / vtable / global	IEex_Gui_State.lua:1515
+0x8F3338	data	data:1	1	yes	CScreenCharacter	bart				src/CScreenCharacter.cpp:54	global	data table / vtable / global	IEex_Core_State.lua:138
+0x8FB944	helper	helper:1	1	yes	CChitin			ProductName		src/CChitin.cpp:44	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:204
+0x8FB948	helper	helper:1	1	yes	CChitin			OLD_SPI_GETSCREENSAVEACTIVE		src/CChitin.cpp:48	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:194
+0x8FB94C	helper	helper:1	1	yes	CChitin			RETVAL_SPI_GETSCREENSAVEACTIVE		src/CChitin.cpp:52	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:209
+0x9060EC	helper	helper:1	1	yes	CSound			g_pSoundMixer		src/CSound.cpp:9	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:174
+0x9064F8	helper	helper:1	1	yes	CVidImage			CVidImage::rgbTempPal		src/CVidCell.cpp:2752	global	native binding used by IEexHelper	IEex_Helper_Addresses.lua:151
