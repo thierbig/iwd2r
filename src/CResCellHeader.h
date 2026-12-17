@@ -6,6 +6,9 @@
 #include "CRes.h"
 #include "ChDataTypes.h"
 
+// pack(2) in the exe: the frame entry at +0x6A follows the WORD
+// m_nFrameListSize (GetFrame 0x77FE03); operator new 0x7A.
+#pragma pack(push, 2)
 class CResCellHeader : public CRes {
 public:
     CResCellHeader();
@@ -26,5 +29,16 @@ public:
     /* 006A */ FRAMEENTRY m_doubleSizeFrameEntry; // #guess
     /* 0076 */ BOOL m_bParsing;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CResCellHeader, m_nFrameListSize) == 0x68,
+    "the ctor clears m_nFrameListSize at +0x68 (0x77FCA2)");
+static_assert(sizeof(void*) != 4 || offsetof(CResCellHeader, m_doubleSizeFrameEntry) == 0x6A,
+    "GetFrame copies into and doubles the frame entry at +0x6A (0x77FE03, 0x77FE2B)");
+static_assert(sizeof(void*) != 4 || offsetof(CResCellHeader, m_bParsing) == 0x76,
+    "the ctor clears m_bParsing at +0x76 (0x77FCA6)");
+static_assert(sizeof(void*) != 4 || sizeof(CResCellHeader) == 0x7A,
+    "operator new(0x7A) before the CResCellHeader ctor call (0x78EE25)");
+#pragma pack(pop)
 
 #endif /* CRESCELLHEADER_H_ */
