@@ -6650,6 +6650,282 @@ void WallOnScriptItemSelectCase(CaseContext& ctx)
     }
 }
 
+// --- 0x5F7340 CUIControlButtonCharacterFeatsCircle::Render -----------------
+
+int32_t g_wallFeatValue;
+int32_t g_wallFeatMax;
+int32_t g_wallCanSelectFeat;
+
+uintptr_t __fastcall WallRecordDimmGetResObject(void* self, void* edx, const void* ref, uint32_t type, int warn)
+{
+    (void)self;
+    (void)edx;
+    (void)warn;
+    WallAdd("getResObject ref=" + WallRefString(ref) + " type=" + Num(type));
+    return 0;
+}
+
+__declspec(noinline) CRes* B2ProbeDimmGetResObject(CDimm* self, const CResRef& ref, USHORT type, BOOL warn)
+{
+    CRes* result = self->GetResObject(ref, type, warn);
+    g_wallProbeSink = 140;
+    return result;
+}
+
+int32_t __fastcall WallRecordCellFrameSet(void* self, void* edx, int frame)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("frameSet frame=" + Num(frame));
+    return 1;
+}
+
+__declspec(noinline) int32_t B2ProbeCellFrameSet(CVidCell* self, SHORT frame)
+{
+    const int32_t result = self->FrameSet(frame) ? 1 : 0;
+    g_wallProbeSink = 141;
+    return result;
+}
+
+int32_t __fastcall WallRecordCellRender(void* self, void* edx, int surface, int x, int y, const void* rect,
+    void* poly, int nPolys, uint32_t flags, int trans)
+{
+    (void)self;
+    (void)edx;
+    (void)poly;
+    const int32_t* r = static_cast<const int32_t*>(rect);
+    WallAdd("cellRender surface=" + Num(surface) + " x=" + Num(x) + " y=" + Num(y) + " rect="
+        + Num(r != nullptr ? r[0] : 0) + "," + Num(r != nullptr ? r[1] : 0) + ","
+        + Num(r != nullptr ? r[2] : 0) + "," + Num(r != nullptr ? r[3] : 0) + " nPolys=" + Num(nPolys)
+        + " flags=" + Num(flags) + " trans=" + Num(trans));
+    return 1;
+}
+
+__declspec(noinline) int32_t B2ProbeCellRender(CVidCell* self, int x, int y, const CRect& clip)
+{
+    const int32_t result = self->CVidCell::Render(0, x, y, clip, nullptr, 0, 0, -1) ? 1 : 0;
+    g_wallProbeSink = 142;
+    return result;
+}
+
+int32_t __fastcall WallRecordGetFeatValue(void* self, void* edx, uint32_t feat)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("featValue feat=" + Num(feat));
+    return g_wallFeatValue;
+}
+
+__declspec(noinline) int32_t B2ProbeGetFeatValue(CGameSprite* self, UINT feat)
+{
+    const int32_t result = self->GetFeatValue(feat);
+    g_wallProbeSink = 143;
+    return result;
+}
+
+int32_t __fastcall WallRecordGetMaxFeatValue(void* self, void* edx, uint32_t feat)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("maxFeatValue feat=" + Num(feat));
+    return g_wallFeatMax;
+}
+
+__declspec(noinline) int32_t B2ProbeGetMaxFeatValue(CGameSprite* self, UINT feat)
+{
+    const int32_t result = self->GetMaxFeatValue(feat);
+    g_wallProbeSink = 144;
+    return result;
+}
+
+int32_t __fastcall WallRecordSub763A40(void* self, void* edx, uint32_t feat, int a2)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("canSelectFeat feat=" + Num(feat) + " a2=" + Num(a2));
+    return g_wallCanSelectFeat;
+}
+
+__declspec(noinline) int32_t B2ProbeSub763A40(CGameSprite* self, UINT feat, INT a2)
+{
+    const int32_t result = self->sub_763A40(feat, a2) ? 1 : 0;
+    g_wallProbeSink = 145;
+    return result;
+}
+
+constexpr uintptr_t kOrigDimmGetResObject = 0x786DF0;
+constexpr uintptr_t kOrigCellFrameSet = 0x7ADFF0;
+constexpr uintptr_t kOrigCellRender = 0x7AEAD0;
+constexpr uintptr_t kOrigGetFeatValue = 0x762E20;
+constexpr uintptr_t kOrigGetMaxFeatValue = 0x7630A0;
+constexpr uintptr_t kOrigSub763A40 = 0x763A40;
+
+void WallFeatsCircleRenderCase(CaseContext& ctx)
+{
+    const WallFeatTable feats = BuildWallFeatTable();
+    struct Arm {
+        DWORD id;
+        int topFeat;
+        int active;
+        int inactive;
+        int renderCount;
+        int force;
+        int value;
+        int maxValue;
+        int canSelect;
+        int originX;
+        int originY;
+        int panelX;
+        int panelY;
+        int dirtyLeft;
+        int dirtyTop;
+    };
+    const Arm arms[] = {
+        { 36, 0, 0, 0, 1, 1, 1, 5, 0, 10, 20, 100, 200, 5, 6 },
+        { 36, 7, 0, 1, 1, 1, 1, 5, 0, 10, 20, 100, 200, 5, 6 },
+        { 36, 7, 1, 0, 0, 0, 1, 5, 0, 10, 20, 100, 200, 5, 6 },
+        { 36, 7, 1, 0, 0, 1, 1, 5, 0, 10, 20, 100, 200, 5, 6 },
+        { 40, 7, 1, 0, 1, 1, 1, 5, 0, 10, 20, 100, 200, 5, 6 },
+        { 45, 31, 1, 0, 1, 1, 4, 5, 0, 10, 20, 100, 200, 5, 6 },
+        { 46, 0, 1, 0, 1, 1, 5, 5, 0, 10, 20, 100, 200, 5, 6 },
+        { 51, 0, 1, 0, 1, 1, 0, 5, 0, 10, 20, 100, 200, 5, 6 },
+        { 56, 0, 1, 0, 1, 1, 0, 5, 1, 10, 20, 100, 200, 5, 6 },
+        { 61, 0, 1, 0, 1, 1, 1, 4, 0, 10, 20, 100, 200, 5, 6 },
+        { 66, 0, 1, 0, 1, 1, 1, 5, 0, 10, 20, 100, 200, 5, 6 },
+        { 71, 0, 1, 0, 1, 1, 0, 0, 0, 10, 20, 100, 200, 5, 6 },
+        { 76, 0, 1, 0, 1, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0 },
+        { 80, 0, 1, 0, 1, 1, 1, 5, 0, 30, 40, 0, 0, 10, 20 },
+        { 36, 39, 1, 0, 1, 1, 1, 5, 0, 10, 20, 100, 200, 5, 6 },
+    };
+    for (const Arm& arm : arms) {
+        ctx.SetInputs("id " + Num(arm.id) + ", top " + Num(arm.topFeat) + ", active " + Num(arm.active)
+            + ", inactive " + Num(arm.inactive) + ", renderCount " + Num(arm.renderCount) + ", force "
+            + Num(arm.force) + ", value " + Num(arm.value) + ", max " + Num(arm.maxValue) + ", canSelect "
+            + Num(arm.canSelect));
+        int32_t originalResult = 0;
+        std::vector<std::string> originalLog;
+        int32_t originalRenderCount = 0;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            InstallWallFeatsOriginal(engine.game, feats);
+            g_pChitin = nullptr;
+            uint8_t* manager = OriginalBlock(0x200);
+            Put<uint32_t>(manager + 0x56, 0x848218u);
+            InitializeOriginalCriticalSection(manager + 0x5E);
+            Put<int32_t>(manager + 0xAA, 0);
+            uint8_t* panel = MakePanelBlock(1);
+            Put<uint32_t>(panel, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(manager)));
+            Put<int32_t>(panel + 0x24, arm.panelX);
+            Put<int32_t>(panel + 0x28, arm.panelY);
+            uint8_t* control = OriginalBlock(0x700);
+            Put<uint32_t>(control + 6, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            Put<uint32_t>(control + kControlIdOffset, arm.id);
+            Put<int32_t>(control + 0xE, arm.originX);
+            Put<int32_t>(control + 0x12, arm.originY);
+            Put<int32_t>(control + 0x16, 30);
+            Put<int32_t>(control + 0x1A, 40);
+            Put<uint8_t>(control + 0x1E, static_cast<uint8_t>(arm.active));
+            Put<int32_t>(control + 0x22, arm.dirtyLeft);
+            Put<int32_t>(control + 0x26, arm.dirtyTop);
+            Put<int32_t>(control + 0x2A, 200);
+            Put<int32_t>(control + 0x2E, 200);
+            Put<int32_t>(control + 0x32, arm.inactive);
+            Put<int16_t>(control + 0x132, static_cast<int16_t>(arm.renderCount));
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            Put<int32_t>(engine.screen + 0x1840, 5);
+            Put<int16_t>(engine.screen + kCharTopFeatOffset, static_cast<int16_t>(arm.topFeat));
+            Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            g_wallScreen = engine.screen;
+            Put<uint32_t>(engine.chitin + kEngineCharacterOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(engine.screen)));
+            uint8_t* entries = OriginalBlock(0x0C);
+            WallInitOriginalArray(engine.game, entries, sprite, 5);
+            Put<uint32_t>(engine.chitin + kObjectGameOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(engine.game)));
+            Put<uint32_t>(engine.chitin + kEngineCharacterOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(engine.screen)));
+            // The engine character pointer is in chitin, not the game.
+            Put<uint32_t>(engine.chitin + kEngineCharacterOffset, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(engine.screen)));
+            g_wallControl = control;
+            g_wallSprite = sprite;
+            g_wallFeatValue = arm.value;
+            g_wallFeatMax = arm.maxValue;
+            g_wallCanSelectFeat = arm.canSelect;
+            g_wallLog.clear();
+            oracle_test::EntryPatch dimmPatch(kOrigDimmGetResObject, reinterpret_cast<const void*>(&WallRecordDimmGetResObject));
+            oracle_test::EntryPatch framePatch(kOrigCellFrameSet, reinterpret_cast<const void*>(&WallRecordCellFrameSet));
+            oracle_test::EntryPatch renderPatch(kOrigCellRender, reinterpret_cast<const void*>(&WallRecordCellRender));
+            oracle_test::EntryPatch valuePatch(kOrigGetFeatValue, reinterpret_cast<const void*>(&WallRecordGetFeatValue));
+            oracle_test::EntryPatch maxPatch(kOrigGetMaxFeatValue, reinterpret_cast<const void*>(&WallRecordGetMaxFeatValue));
+            oracle_test::EntryPatch canPatch(kOrigSub763A40, reinterpret_cast<const void*>(&WallRecordSub763A40));
+            originalResult = reinterpret_cast<int32_t(__fastcall*)(void*, void*, int)>(0x5F7340)(control, nullptr, arm.force)
+                ? 1
+                : 0;
+            originalLog = g_wallLog;
+            std::memcpy(&originalRenderCount, control + 0x132, 2);
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        InstallWallFeatsOurs(our.Game(), feats);
+        uint8_t* manager = new uint8_t[0x200]();
+        new (&reinterpret_cast<CUIManager*>(manager)->field_56) CCriticalSection();
+        Put<int32_t>(manager + 0xAA, 0);
+        uint8_t* panel = MakePanelBlock(1);
+        Put<uint32_t>(panel, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(manager)));
+        Put<int32_t>(panel + 0x24, arm.panelX);
+        Put<int32_t>(panel + 0x28, arm.panelY);
+        uint8_t* control = new uint8_t[0x700]();
+        Put<uint32_t>(control + 6, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+        Put<uint32_t>(control + kControlIdOffset, arm.id);
+        Put<int32_t>(control + 0xE, arm.originX);
+        Put<int32_t>(control + 0x12, arm.originY);
+        Put<int32_t>(control + 0x16, 30);
+        Put<int32_t>(control + 0x1A, 40);
+        Put<uint8_t>(control + 0x1E, static_cast<uint8_t>(arm.active));
+        Put<int32_t>(control + 0x22, arm.dirtyLeft);
+        Put<int32_t>(control + 0x26, arm.dirtyTop);
+        Put<int32_t>(control + 0x2A, 200);
+        Put<int32_t>(control + 0x2E, 200);
+        Put<int32_t>(control + 0x32, arm.inactive);
+        Put<int16_t>(control + 0x132, static_cast<int16_t>(arm.renderCount));
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        our.Screen()->field_1840 = 5;
+        our.Screen()->m_nTopFeat = static_cast<SHORT>(arm.topFeat);
+        Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+        g_wallScreen = our.screen;
+        WallInitOursArray(our.Game(), sprite, 5);
+        g_wallControl = control;
+        g_wallSprite = sprite;
+        g_wallFeatValue = arm.value;
+        g_wallFeatMax = arm.maxValue;
+        g_wallCanSelectFeat = arm.canSelect;
+        g_wallLog.clear();
+        oracle_test::EntryPatch dimmPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeDimmGetResObject)),
+            reinterpret_cast<const void*>(&WallRecordDimmGetResObject));
+        oracle_test::EntryPatch framePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeCellFrameSet)),
+            reinterpret_cast<const void*>(&WallRecordCellFrameSet));
+        oracle_test::EntryPatch renderPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeCellRender)),
+            reinterpret_cast<const void*>(&WallRecordCellRender));
+        oracle_test::EntryPatch valuePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGetFeatValue)),
+            reinterpret_cast<const void*>(&WallRecordGetFeatValue));
+        oracle_test::EntryPatch maxPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGetMaxFeatValue)),
+            reinterpret_cast<const void*>(&WallRecordGetMaxFeatValue));
+        oracle_test::EntryPatch canPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSub763A40)),
+            reinterpret_cast<const void*>(&WallRecordSub763A40));
+        const int32_t oursResult = reinterpret_cast<CUIControlButtonCharacterFeatsCircle*>(control)
+                                       ->CUIControlButtonCharacterFeatsCircle::Render(arm.force)
+            ? 1
+            : 0;
+        const std::vector<std::string> oursLog = g_wallLog;
+        int16_t oursRenderCount = 0;
+        std::memcpy(&oursRenderCount, control + 0x132, 2);
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, originalResult, oursResult);
+        oracle::Compare(ctx, originalRenderCount, static_cast<int32_t>(oursRenderCount));
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("ui_character/ctor", ScreenCtorCase);
@@ -6686,6 +6962,7 @@ ORACLE_CASE("ui_character/levelup_start_abilities", WallLevelUpStartAbilitiesCas
 ORACLE_CASE("ui_character/on_level_up_button_click", WallOnLevelUpButtonClickCase);
 ORACLE_CASE("ui_character/refresh_scripts", WallRefreshScriptsCase);
 ORACLE_CASE("ui_character/on_script_item_select", WallOnScriptItemSelectCase);
+ORACLE_CASE("ui_character/feats_circle_render", WallFeatsCircleRenderCase);
 
 ORACLE_CASE_PENDING("ui_character/update_main_panel", nullptr,
     "0x5DBDE0 aggregates UpdateGeneralInformation/UpdateEquipmentInformation/UpdateMiscInformation over the absent class/race/equipment tables and FetchString/DisplayString; W9 cased the label-only panel writers it calls and left this aggregator");
@@ -6697,8 +6974,6 @@ ORACLE_CASE_PENDING("ui_character/on_cancel_button_click", nullptr,
     "0x5E3B80 the 22 arms call DismissPopup/SummonPreviousPopup over panels/labels and CAIScript lists");
 ORACLE_CASE_PENDING("ui_character/known_spell_click", nullptr,
     "0x5EBFA0 demands SPL-backed CSpell objects and reads KNOWN_SPELLS tables the runner lacks; W9's font/TLK stubs do not reach the spell resource or spell lists");
-ORACLE_CASE_PENDING("ui_character/feats_circle_render", nullptr,
-    "0x5F7340 DIMM CResBAH block + CVidCell::Render recording, unavailable without a live resource manager/video mode");
 ORACLE_CASE("ui_character/get_current_portrait", GetCurrentPortrait);
 ORACLE_CASE("ui_character/get_specialization", Specialization);
 ORACLE_CASE("ui_character/is_done_button_clickable", DoneButtonClickable);
