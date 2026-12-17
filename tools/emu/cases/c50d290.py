@@ -17,8 +17,8 @@
     0x2     m_ptPosition dd, dd                   (this +0x22, +0x26)
     0x200   m_nFacing    WORD                    (this +0x2A)
     0x4     m_dwState    DWORD                   (this +0x2C)
-    0x8000  m_spellStates 32 bytes as one blob  (this +0x30, rep movsd x8;
-            ours: 256 bitset-proxy RMW dwords converging to the same bytes)
+    0x8000  m_spellStates 32 bytes as one blob  (this +0x30; exe rep movsd
+            x8 @0x50d415, ours the same eight dword stores)
     0x10000 m_baseSkills 0x40                    (this +0x86)
             m_skills     0x40                    (this +0xC6)
             field_106    BYTE                    (this +0x106)
@@ -40,22 +40,23 @@
     return TRUE;                                       (mov eax,1; NO dwSize
                                                         check anywhere)
 
-exe spellStates is ONE 32-byte blob at +0x30..+0x4F (rep movsd @0x50d415),
-but the exe comment table also carries field_38..field_4E at +0x38..+0x4E
--- stale PDB records (the port already treats them as ours-only storage at
-ours 0x058..0x06F; the exe decode touches nothing there as shorts).  The
-byte-granular field_map resolves the overlap in the shorts' favour, which
-would misroute the blob's dword writes at +0x38..+0x4C into ours
-field_38..field_4E.  build() forces the bitset view for exe 0x30..0x4F ->
-+8 so the blob routes into ours spellStates; no other exe write starts in
-that span, so nothing else changes.
+exe spellStates is ONE 32-byte blob at +0x30..+0x4F (rep movsd x8
+@0x50d415).  The exe comment table also carries field_38..field_4E at
++0x38..+0x4E -- stale PDB records; the exe decode touches nothing there as
+shorts.  Before the Deoroot repack ours mirrored that stale layout
+(spellStates at 0x38, field_38..field_4E gone), so build() forced a +8 map
+for the blob; since the repack ours' PDB equals the exe layout (spellStates
+at 0x30, size 0x20), the byte-granular field_map is identity in the span
+and the override is gone -- the blob routes naturally, dword for dword.
 
 The CString family is stubbed; the ctor's source-pointer arg is masked to
 zero on BOTH sides -- the exe passes its stack scratch ('STACK*') and ours
 passes the wire cursor ('arg:pData'), pure compiler traffic with identical
-bytes (the len arg pins the wire cursor).  The bitset groups pin the wire
-layout through the merged state, and ours' extra memcpy calls (skills /
-portrait / path copies; vanilla inlines movs loops) are traffic-only.
+bytes (the len arg pins the wire cursor).  The blob groups pin the wire
+layout through the merged state, and ours' extra memcpy calls (portrait /
+path copies; vanilla inlines movs loops) are traffic-only -- the spell
+states and skills copies are explicit dword loops in ours since the write
+granularity is compared.
 
 Returns 'u32' -- `virtual BOOL UnmarshalMessage(BYTE*, DWORD)`
 (src/CMessage.h): FALSE only on the Find miss.
@@ -185,13 +186,6 @@ def build(side, inp, pe, addrs, ctx):
     else:
         chitin_game, game_rarray = CHITIN_GAME_ORIG, GAME_RARRAY_ORIG
     BLK_PTR[0] = BLK_LO
-    # exe spellStates is one 32-byte blob at +0x30..+0x4F (rep movsd x8
-    # @0x50d415); the stale-PDB field_38..field_4E comment aliases (ours-only
-    # storage at ours 0x058..0x06F) would steal the byte map for exe
-    # 0x38..0x4F and misroute the blob's dword writes.  Force the bitset
-    # view -- the only exe writes starting in that span are the blob's.
-    for o in range(0x30, 0x50):
-        ctx['field_map'][o] = o + 8
     mask = inp['mask'] & 0xFFFFFFFF
     payload = _wire(mask, inp)
     wire_len = 0xF + len(payload)          # no dwSize check; set it honestly

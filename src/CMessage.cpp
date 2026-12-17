@@ -20716,19 +20716,33 @@ BOOL CMessageSpriteUpdate::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     }
 
     if ((field_108 & 0x8000) != 0) {
-        // The exe block-copies the 32-byte set (lea edi,[ebp+0x30]; rep movsd
-        // at 0x50D40D/0x50D415). std::bitset<256> is four little-endian
-        // 64-bit words on both MSVC and libstdc++, so the bytes land on the
-        // same bits.
+        // The exe block-copies the 32-byte set as eight DWORDs (lea
+        // edi,[ebp+0x30]; mov ecx,8; rep movsd at 0x50D40D-0x50D417).
+        // std::bitset<256> is four little-endian 64-bit words on both MSVC
+        // and libstdc++, so the bytes land on the same bits; the explicit
+        // DWORD loop keeps the exe's 4-byte write granularity where a
+        // constant-size memcpy inlines to 8-byte movq stores.
         static_assert(sizeof(m_spellStates) == 0x20, "256-bit set is 32 bytes");
-        memcpy(&m_spellStates, pData + cnt, 0x20);
+        for (DWORD i = 0; i < 8; ++i) {
+            *reinterpret_cast<DWORD*>(reinterpret_cast<BYTE*>(&m_spellStates) + i * sizeof(DWORD)) =
+                *reinterpret_cast<const DWORD*>(pData + cnt + i * sizeof(DWORD));
+        }
         cnt += 0x20;
     }
 
     if ((field_108 & 0x10000) != 0) {
-        memcpy(m_baseSkills, pData + cnt, sizeof(m_baseSkills));
+        // The exe copies each 0x40-byte skill block as sixteen DWORDs (rep
+        // movsd x16 at 0x50D43F/0x50D44F); explicit DWORD loop for the same
+        // write-granularity reason as the spell-state set above.
+        for (DWORD i = 0; i < 16; ++i) {
+            *reinterpret_cast<DWORD*>(reinterpret_cast<BYTE*>(m_baseSkills) + i * sizeof(DWORD)) =
+                *reinterpret_cast<const DWORD*>(pData + cnt + i * sizeof(DWORD));
+        }
         cnt += sizeof(m_baseSkills);
-        memcpy(m_skills, pData + cnt, sizeof(m_skills));
+        for (DWORD i = 0; i < 16; ++i) {
+            *reinterpret_cast<DWORD*>(reinterpret_cast<BYTE*>(m_skills) + i * sizeof(DWORD)) =
+                *reinterpret_cast<const DWORD*>(pData + cnt + i * sizeof(DWORD));
+        }
         cnt += sizeof(m_skills);
         field_106 = *reinterpret_cast<BYTE*>(pData + cnt);
         cnt += sizeof(BYTE);
