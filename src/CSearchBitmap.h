@@ -7,6 +7,9 @@
 
 class CGameArea;
 
+// The exe packs CSearchBitmap: ctor 0x54795E stores m_pDynamicCost at
+// [esi+0xBA] — odd, immediately after the 0xBA-byte CVidBitmap m_resSearch.
+#pragma pack(push, 2)
 class CSearchBitmap {
 public:
     static const BYTE COST_BASE_MELEE;
@@ -52,6 +55,12 @@ public:
     /* 00F2 */ BYTE m_sourceSide;
     /* 00F3 */ BYTE m_snapshotPersonalSpace;
 };
+
+static_assert(sizeof(void*) != 4 || offsetof(CSearchBitmap, m_pDynamicCost) == 0xBA,
+              "CSearchBitmap must match the packed exe layout (ctor 0x54795E stores m_pDynamicCost at +0xBA) on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CSearchBitmap, m_snapshotPersonalSpace) == 0xF3,
+              "CSearchBitmap must match the packed exe layout on 32-bit builds");
+#pragma pack(pop)
 
 /* The exe packs CSearchRequest to two bytes (ctor 0x548FD0 writes the DWORD
  * m_collisionSearch at +0x02, m_removeSelf at +0x0A and m_searchBitmap at
