@@ -8453,6 +8453,19 @@ void WallUpdateGeneralInformationCase(CaseContext& ctx)
             typeAI[0x18] = static_cast<uint8_t>(arm.classMask & 0xFF);
             typeAI[0x19] = static_cast<uint8_t>((arm.classMask >> 8) & 0xFF);
             g_wallTypeAI = typeAI;
+            {
+                const std::vector<std::string> cols = { "C0", "C1", "C2", "C3" };
+                std::vector<std::string> rows;
+                std::vector<std::string> cells;
+                for (int r = 0; r < 30; r++) {
+                    rows.push_back(std::to_string(r + 1));
+                    cells.push_back("0");
+                    cells.push_back("0");
+                    cells.push_back("0");
+                    cells.push_back(std::to_string(10 + r * 5));
+                }
+                FillOriginalC2DArray(engine.game + 0x700, cols, rows, cells, "0");
+            }
             Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
             g_wallScreen = engine.screen;
             uint8_t* spriteEntries = OriginalBlock(0x0C);
@@ -8575,6 +8588,20 @@ void WallUpdateGeneralInformationCase(CaseContext& ctx)
         typeAI[0x18] = static_cast<uint8_t>(arm.classMask & 0xFF);
         typeAI[0x19] = static_cast<uint8_t>((arm.classMask >> 8) & 0xFF);
         g_wallTypeAI = typeAI;
+        {
+            const std::vector<std::string> cols = { "C0", "C1", "C2", "C3" };
+            std::vector<std::string> rows;
+            std::vector<std::string> cells;
+            for (int r = 0; r < 30; r++) {
+                rows.push_back(std::to_string(r + 1));
+                cells.push_back("0");
+                cells.push_back("0");
+                cells.push_back("0");
+                cells.push_back(std::to_string(10 + r * 5));
+            }
+            new (&our.Game()->m_ruleTables.m_tStrengthMod) C2DArray();
+            our.Game()->m_ruleTables.m_tStrengthMod.LoadText(CString(TableText(cols, rows, cells, "0").c_str()));
+        }
         Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
         g_wallScreen = our.screen;
         uint8_t* text = new uint8_t[0xB00]();
