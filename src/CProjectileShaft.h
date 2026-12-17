@@ -11,6 +11,9 @@
 // effects when fired. The Visual Spell Hit effect's flame strike (mode
 // 0x23) and holy smite (0x24), and the spell hits Call Lightning, Flame
 // Strike and Sunscorch of DecodeSpellHitProjectile.
+// Packed to 2 like the base (exe keeps m_palette at 0x26C right after the
+// 0xDA-byte CVidCell — no 4-byte align gap before it).
+#pragma pack(push, 2)
 class CProjectileShaft : public CProjectile {
 public:
     CProjectileShaft(const CString& sAnimation, const CString& sSound, BYTE nColor, BOOL bTransparent, BOOL bRandomFrame, WORD nDuration);
@@ -25,5 +28,12 @@ public:
     /* 0294 */ BOOL m_bRandomFrame;
     /* 0298 */ WORD m_nDuration;
 };
+
+/* exe: m_palette @0x26C (CResRef/CString stores at 0x26C in the ctor;
+ * IEexHelper's 0x26C agrees with our header comment). */
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileShaft, m_palette) == 0x26C, "CProjectileShaft::m_palette @0x26C");
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileShaft, m_nDuration) == 0x298, "CProjectileShaft::m_nDuration @0x298 (last member)");
+
+#pragma pack(pop)
 
 #endif /* CPROJECTILESHAFT_H_ */
