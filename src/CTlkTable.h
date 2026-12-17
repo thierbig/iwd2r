@@ -38,6 +38,10 @@ public:
     /* 0012 */ TLK_FILE_HEADER m_header; // #guess
 };
 
+// pack(2) in the exe: m_override starts at +0x5A, two bytes after the byte
+// field_58 (CTlkTable ctor 0x793E15, 0x793E57). The MFC maps before them have
+// compat sizes here, so only the relative step is pinned.
+#pragma pack(push, 2)
 class CTlkTable {
 public:
     static const DWORD dword_85DD64;
@@ -59,8 +63,14 @@ public:
     CMapStringToString m_mapTokens;
     CCriticalSection field_38;
     unsigned char field_58;
+    // At +0x5A in the exe, right after the byte field_58 (CTlkTable ctor
+    // 0x793E15). The exe's byte at +0xA4 is m_override.m_text.m_bOpen
+    // (0x793E4D), not a member of its own.
     CTlkFileOverride m_override;
-    unsigned char field_A4;
 };
+
+static_assert(sizeof(void*) != 4 || offsetof(CTlkTable, m_override) == offsetof(CTlkTable, field_58) + 2,
+    "the exe builds m_override at +0x5A, two bytes after field_58 at +0x58 (0x793E15, 0x793E57)");
+#pragma pack(pop)
 
 #endif /* CTLKTABLE_H_ */

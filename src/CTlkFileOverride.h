@@ -15,6 +15,12 @@ public:
     DWORD m_nNextOffset;
 };
 
+// pack(2) in the exe for the text file, the header file and the override:
+// the header's m_ppEntries sits at +0x12 right after the BOOLEAN m_bOpen
+// (CTlkFileOverrideHeader ctor 0x7B5CFA), and the text file follows the
+// 0x2E-byte header at +0x36 (CTlkTable ctor 0x793E34).
+#pragma pack(push, 2)
+
 class CTlkFileOverrideText : public CFile {
 public:
     CTlkFileOverrideText();
@@ -85,5 +91,25 @@ public:
     /* 0008 */ CTlkFileOverrideHeader m_header;
     /* 0036 */ CTlkFileOverrideText m_text;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CTlkFileOverrideText, m_bOpen) == 0x14,
+    "CTlkTable's ctor clears the text file's m_bOpen at +0x14 (0x793E4D)");
+static_assert(sizeof(void*) != 4 || offsetof(CTlkFileOverrideHeader, m_ppEntries) == 0x12,
+    "the header ctor stores m_ppEntries at +0x12 (0x7B5CFA)");
+static_assert(sizeof(void*) != 4 || offsetof(CTlkFileOverrideHeader, m_nEntryCount) == 0x16,
+    "the header ctor stores m_nEntryCount=0x3C at +0x16 (0x7B5CEB)");
+static_assert(sizeof(void*) != 4 || offsetof(CTlkFileOverrideHeader, m_header) == 0x1A,
+    "the header ctor clears the 0x14-byte file header at +0x1A (0x7B5CC2)");
+static_assert(sizeof(void*) != 4 || sizeof(CTlkFileOverrideHeader) == 0x2E,
+    "the text file follows the header (at +0x8) at +0x36 (0x793E34)");
+static_assert(sizeof(void*) != 4 || offsetof(CTlkFileOverride, m_header) == 0x8,
+    "CTlkTable's ctor builds the header at override+0x8 (0x793E27)");
+static_assert(sizeof(void*) != 4 || offsetof(CTlkFileOverride, m_text) == 0x36,
+    "CTlkTable's ctor builds the text file at override+0x36 (0x793E34); Open uses it there (0x7B5AA3)");
+static_assert(sizeof(void*) != 4 || sizeof(CTlkFileOverride) == 0x4C,
+    "the override ends with the text file's m_bOpen at +0x4A (0x7B5AB5), padded to 0x4C");
+
+#pragma pack(pop)
 
 #endif /* CTLKFILEOVERRIDE_H_ */

@@ -30,7 +30,6 @@ CTlkFile::CTlkFile()
 // 0x793DB0
 CTlkTable::CTlkTable()
 {
-    field_A4 = 0;
     field_58 = byte_8FB954;
 }
 
