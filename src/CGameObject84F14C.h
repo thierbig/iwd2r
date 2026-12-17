@@ -18,6 +18,9 @@ class CVidMode;
 // with none, to the end of its sequence. A piece of the third description
 // may wander from point to point of the explosion's burned points, or burn
 // as an incendiary cloud. CGameObject84F0DC makes them.
+// pack(2) in the exe: the ctor 0x56DF00 clears m_nTicks at +0x10E, after
+// two BOOLEANs at +0x10C/+0x10D (0x56DF73); operator new 0x112.
+#pragma pack(push, 2)
 class CGameObject84F14C : public CGameObject {
 public:
     CGameObject84F14C(const CProjectileAreaExplosion2& explosion, CGameArea* pArea, const CPoint& ptExact, LONG posZ, const CPoint& velocity, WORD nLife, BYTE nFade, BYTE nWallMode);
@@ -42,5 +45,18 @@ public:
     /* 010D */ BOOLEAN m_bIncendiary;
     /* 010E */ LONG m_nTicks;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84F14C, m_animation) == 0x7E,
+    "the ctor stores the CGameAnimation vtable at +0x7E (0x56DF2D)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84F14C, m_sound) == 0xA0,
+    "the ctor constructs m_sound at +0xA0 (0x56DF41)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84F14C, m_pPoints) == 0x104,
+    "the ctor clears m_pPoints at +0x104 (0x56DF5B)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84F14C, m_nTicks) == 0x10E,
+    "the ctor clears m_nTicks at +0x10E (0x56DF73)");
+static_assert(sizeof(void*) != 4 || sizeof(CGameObject84F14C) == 0x112,
+    "operator new(0x112) before both ctor calls (0x56D4C0, 0x56D5BC)");
+#pragma pack(pop)
 
 #endif /* CGAMEOBJECT84F14C_H_ */
