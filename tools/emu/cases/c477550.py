@@ -111,7 +111,7 @@ EXE_ADDTAIL = 0x7FBE4E                   # real MFC CPtrList::AddTail entry
 OURS_LISTS = ('m_lVertSortAdd', 'm_lVertSortBackAdd',
               'm_lVertSortFlightAdd', 'm_lVertSortRemove',
               'm_lVertSortBackRemove', 'm_lVertSortFlightRemove')
-OURS_BASES_EXPECTED = (0x9F4, 0xA10, 0xA2C, 0xA48, 0xA64, 0xA80)
+OURS_BASES_EXPECTED = (0xA04, 0xA20, 0xA3C, 0xA58, 0xA74, 0xA90)
 
 CHITIN = None    # fixed chitin address, set from BLK_LO in build
 WORLD = None     # fixed fake engine-world address

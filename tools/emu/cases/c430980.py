@@ -239,8 +239,8 @@ def build(side, inp, pe, addrs, ctx):
         assert layout.our_offsets(pdb, 'CBaldurChitin')[
             'm_pObjectGame'][0] == 0x1c54
         gi = layout.our_offsets(pdb, 'CInfGame')
-        assert gi['m_cObjectArray'][0] == 0x36f8
-        assert gi['m_cRemoteObjectArray'][0] == 0x3728
+        assert gi['m_cObjectArray'][0] == 0x36fc
+        assert gi['m_cRemoteObjectArray'][0] == 0x372c
         go = layout.our_offsets(pdb, 'CGameObject')
         goff_p = go['m_remotePlayerID'][0]
         goff_o = go['m_remoteObjectID'][0]

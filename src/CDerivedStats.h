@@ -571,6 +571,15 @@ public:
     LONG Apply(LONG nDamage, LONG nEnchantment, DWORD nDamageType);
 };
 
+// The exe's regenerated-persistent-effect list at CDerivedStats +0x554 is a
+// CTypedPtrList plus a DWORD counter at +0x1C: the constructor zeroes it
+// (0x443E8F) and 0x51E8B0 increments it after each pass (0x51E923; the
+// derived stats' +0x570). Nothing else reads it.
+class CRegeneratedPersistantEffectList : public CTypedPtrList<CPtrList, CPersistantEffect*> {
+public:
+    /* 001C */ DWORD field_1C = 0;
+};
+
 class CDerivedStats : public CDerivedStatsTemplate {
 public:
     CDerivedStats();
@@ -627,11 +636,27 @@ public:
     /* 0454 */ CImmunitiesItemTypeEquipList m_cImmunitiesItemTypeUse;
     // The resources the sprite is immune to (ImmunityToResource, 0x564200).
     /* 0470 */ std::set<std::string> m_resourceImmunities;
+#if defined(_MSC_VER) && defined(_M_IX86)
+    // The exe's VC6 std::set is 0x10 bytes (allocator byte plus the tree
+    // header); the host MSVC x86 STL std::set is 8. Pad to the exe size.
+    /* 0478 */ BYTE m_pad_478[8];
+#endif
     /* 0480 */ std::set<int> m_naturalImmunities;
+#if defined(_MSC_VER) && defined(_M_IX86)
+    /* 0488 */ BYTE m_pad_488[8];
+#endif
     // VC6 std::list: allocator byte at +0x490, _Head at +0x494, _Size at
-    // +0x498.
+    // +0x498 (12 bytes; the host MSVC x86 std::list is 8).
     /* 0490 */ std::list<CWhenStruckEntry> m_whenStruckList;
+#if defined(_MSC_VER) && defined(_M_IX86)
+    /* 0498 */ BYTE m_pad_498[4];
+#endif
     /* 049C */ CDamageReductionList m_damageReductions;
+#if defined(_MSC_VER) && defined(_M_IX86)
+    // VC6 std::vector carries the allocator byte at +0 and is 0x10 bytes;
+    // the host MSVC x86 std::vector is 0xC.
+    /* 04A8 */ BYTE m_pad_4A8[4];
+#endif
     // Lists of owned 8-byte values; the copy allocates a fresh value per
     // node. The first pair holds CResRefs (0x4E7680), the other four hold
     // the opaque CDerivedStatsValue8 (0x4E7720).
@@ -641,7 +666,7 @@ public:
     /* 0500 */ CTypedPtrList<CPtrList, CDerivedStatsValue8*> field_500;
     /* 051C */ CTypedPtrList<CPtrList, CDerivedStatsValue8*> field_51C;
     /* 0538 */ CTypedPtrList<CPtrList, CDerivedStatsValue8*> field_538;
-    /* 0554 */ CTypedPtrList<CPtrList, CPersistantEffect*> m_cRegeneratedPersistantEffectList;
+    /* 0554 */ CRegeneratedPersistantEffectList m_cRegeneratedPersistantEffectList;
     /* 0574 */ CColorRanges m_appliedColorRanges;
     /* 0590 */ CColorEffects m_appliedColorEffects;
     /* 05AC */ CGameSpriteSpells m_spells;
@@ -672,5 +697,27 @@ static_assert(offsetof(CDerivedStatsSpellLevelExeOffsets, m_cImmunitiesSpellLeve
     "exe +0x1DC is CImmunitiesSpellLevel");
 static_assert(0x1DC + sizeof(CImmunitiesSpellLevel) == 0x204,
     "exe +0x204 is CImmunitiesWeapon (the block is exactly 0x28 bytes)");
+
+// Win32 pins: the constructor (0x443B30) constructs the four STL members at
+// +0x470..+0x4AC, the regenerated list at +0x554 (0x20 bytes: ctor 0x443E8F
+// zeroes +0x1C), the colour ranges/effects at +0x574/+0x590, the spell lists
+// at +0x5AC/+0xCAC, and m_disabledButtons/m_disabledSpellTypes at
+// +0xDAC/+0xE4C; total 0xE58.
+static_assert(sizeof(void*) != 4 || sizeof(CRegeneratedPersistantEffectList) == 0x20,
+    "CRegeneratedPersistantEffectList is 0x20 bytes in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_cRegeneratedPersistantEffectList) == 0x554,
+    "exe CDerivedStats+0x554 is m_cRegeneratedPersistantEffectList");
+static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_appliedColorRanges) == 0x574,
+    "exe CDerivedStats+0x574 is m_appliedColorRanges");
+static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_spells) == 0x5AC,
+    "exe CDerivedStats+0x5AC is m_spells");
+static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_domainSpells) == 0xCAC,
+    "exe CDerivedStats+0xCAC is m_domainSpells");
+static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_disabledButtons) == 0xDAC,
+    "exe CDerivedStats+0xDAC is m_disabledButtons");
+static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_disabledSpellTypes) == 0xE4C,
+    "exe CDerivedStats+0xE4C is m_disabledSpellTypes");
+static_assert(sizeof(void*) != 4 || sizeof(CDerivedStats) == 0xE58,
+    "exe CDerivedStats is 0xE58 bytes");
 
 #endif /* CDERIVEDSTATS_H_ */

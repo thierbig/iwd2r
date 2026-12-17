@@ -1,6 +1,7 @@
 #ifndef CGAMESPRITESPELLS_H_
 #define CGAMESPRITESPELLS_H_
 
+#include <cstddef>
 #include <vector>
 
 #include "FileFormat.h"
@@ -38,6 +39,11 @@ public:
     void Clear();
 
     /* 0000 */ std::vector<CGameSpriteSpellListEntry> m_List;
+#if defined(_MSC_VER) && defined(_M_IX86)
+    // The exe's VC6 std::vector is 0x10 bytes (allocator byte at +0 plus the
+    // three pointers); the host MSVC x86 std::vector is 0xC.
+    /* 000C */ unsigned char m_pad_List[4];
+#endif
     /* 0010 */ unsigned int field_10;
     /* 0014 */ unsigned int field_14;
     /* 0018 */ unsigned int field_18;
@@ -61,7 +67,7 @@ public:
     void Clear();
 
     /* 0000 */ CGameSpriteSpellList m_lists[CSPELLLIST_MAX_LEVELS];
-    /* 0048 */ UINT m_nHighestLevel;
+    /* 00FC */ UINT m_nHighestLevel;
 };
 
 class CGameSpriteSpells {
@@ -71,5 +77,19 @@ public:
 
     /* 0000 */ CGameSpriteGroupedSpellList m_spellsByClass[CSPELLLIST_NUM_CLASSES];
 };
+
+// Win32 layout pins: the exe's CGameSpriteSpellList is 0x1C bytes (vector
+// 0x10 + three UINT), grouped list 9*0x1C+4 = 0x100, spells 7*0x100 = 0x700
+// (sprite offsets 0x4284 -> 0x4984 -> 0x4A84 -> 0x4AA0 -> 0x4ABC).
+static_assert(sizeof(void*) != 4 || sizeof(CGameSpriteSpellList) == 0x1C,
+    "exe CGameSpriteSpellList is 0x1C bytes");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSpriteSpellList, field_10) == 0x10,
+    "exe CGameSpriteSpellList+0x10 is field_10");
+static_assert(sizeof(void*) != 4 || sizeof(CGameSpriteGroupedSpellList) == 0x100,
+    "exe CGameSpriteGroupedSpellList is 0x100 bytes");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSpriteGroupedSpellList, m_nHighestLevel) == 0xFC,
+    "exe CGameSpriteGroupedSpellList+0xFC is m_nHighestLevel");
+static_assert(sizeof(void*) != 4 || sizeof(CGameSpriteSpells) == 0x700,
+    "exe CGameSpriteSpells is 0x700 bytes");
 
 #endif /* CGAMESPRITESPELLS_H_ */

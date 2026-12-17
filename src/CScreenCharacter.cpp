@@ -1328,19 +1328,19 @@ void CScreenCharacter::LevelUpStartAbilities(CGameSprite* pSprite)
     BStats.m_saveVSWillBase += static_cast<BYTE>(max(nNewWill - nOldWill, 0));
 
     // NOTE: The original keeps the class levels of the last hit point roll in
-    // 11 bytes at 0x7282 and rolls again only when the new class levels differ
-    // from them. It stores the base (pre-level-up) levels there, which the new
-    // levels never equal, so every level-up rolls. Our CGameSprite.h declares
-    // only the first three bytes (field_7282..field_7284, owned by another
-    // stream): we roll every time, as the original does in practice, and keep
-    // the declared bytes and the roll up to date.
+    // 11 bytes at 0x7282 (field_7282[11] now that the layout drift is fixed)
+    // and rolls again only when the new class levels differ from them. It
+    // stores the base (pre-level-up) levels there, which the new levels never
+    // equal, so every level-up rolls. This stream still writes the first three
+    // bytes only: we roll every time, as the original does in practice, and
+    // keep those bytes and the roll up to date.
     INT nHitPoints = ruleTables.GetStartingHitPoints(pSprite->m_startTypeAI,
         oldDStats,
         DStats,
         BStats.m_CONBase);
-    pSprite->field_7282 = BStats.m_classLevels[0];
-    pSprite->field_7283 = BStats.m_classLevels[1];
-    pSprite->field_7284 = BStats.m_classLevels[2];
+    pSprite->field_7282[0] = BStats.m_classLevels[0];
+    pSprite->field_7282[1] = BStats.m_classLevels[1];
+    pSprite->field_7282[2] = BStats.m_classLevels[2];
     pSprite->field_728E = nHitPoints;
 
     field_86A = pSprite->field_728E;

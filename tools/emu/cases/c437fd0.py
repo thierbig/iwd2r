@@ -99,7 +99,7 @@ GUARD_OPEN = 0x1032      # + CNetwork::m_bConnectionEstablished
 GUARD_HOST = 0x1033      # + CNetwork::m_bIsHost
 GAME_PTR = 0x1C54        # CBaldurChitin::m_pGame (exe DEREF)
 ROA_REL = 0x375A         # CInfGame::m_cRemoteObjectArray (exe)
-ROA_REL_OURS = 0x3728    # ours (PDB) -- Bart-lane drift, see Masks; pinned
+ROA_REL_OURS = 0x372C    # ours (PDB) -- Bart-lane drift, see Masks; pinned
 
 CASE = {
     'name': 'CBaldurMessage::OnLeaveAreaLuaAnnounce',

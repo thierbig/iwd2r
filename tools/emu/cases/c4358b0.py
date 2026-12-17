@@ -310,7 +310,7 @@ def build(side, inp, pe, addrs, ctx):
             pdb, 'CInfGame', ('m_gameSave', 'm_cResCurrentWorldArea'))
         link_off = layout.nested_offset(
             pdb, 'CInfGame', ('m_gameSave', 'm_nCurrentWorldLink'))
-        assert resref_off == 0x4204 and link_off == resref_off + 8
+        assert resref_off == 0x4208 and link_off == resref_off + 8
         worldmap_off = bc['m_pEngineWorldMap'][0]
         drift = EXE_GAME_RESREF - resref_off        # 0x28 struct drift
 

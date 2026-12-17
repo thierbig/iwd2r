@@ -913,7 +913,7 @@ constexpr size_t kItemResRefOffset = 0x0C;
 constexpr size_t kEquipmentItemsOffset = 0x4AD8;
 constexpr size_t kSelectedWeaponOffset = 0x4BA4;
 constexpr size_t kSelectedWeaponAbilityOffset = 0x4BA6;
-constexpr size_t kEquipmentField128Offset = 0x4B00;
+constexpr size_t kEquipmentSlot10Offset = 0x4B00;
 constexpr size_t kWeaponSetOffset = 0x4C68;
 constexpr size_t kBaseFeatsOffset = 0x75C;
 constexpr size_t kDamageBonusRightOffset = 0xA00;
@@ -1248,8 +1248,8 @@ void ApplyOffhandSprite(uint8_t* original, CGameSprite* ours, const OffhandInput
     ours->m_nWeaponSet = in.weaponSet;
     original[kWeaponSetOffset] = in.weaponSet;
     if (in.field128IsWeapon) {
-        ours->m_equipment.field_128 = ourWeapon;
-        PutAt<uint32_t>(original + kEquipmentField128Offset, Address(originalWeapon));
+        ours->m_equipment.m_items[CGameSpriteEquipment::SLOT_FIST] = ourWeapon;
+        PutAt<uint32_t>(original + kEquipmentSlot10Offset, Address(originalWeapon));
     }
 
     ours->m_derivedStats.m_DamageBonusRight = in.damageRight;
@@ -1303,8 +1303,9 @@ std::string Show(const OffhandResults& results)
 // add of a stats recompute: the selected weapon, the off-hand slot by BYTE
 // arithmetic (2 * (weapon set + 22)), the slot-42 and item-type 47/53/49/41
 // off-hand exclusions (the raw re-read behind them decides Discipline even
-// when the excluded item is dropped), the two sub_71CEA0 calls, the
-// m_equipment.field_128 unchanged cache and the dead fighting-style arms. The
+// when the excluded item is dropped), the two sub_71CEA0 calls, the pointer
+// compare against m_items[SLOT_FIST] (sprite+0x4B00) and the dead
+// fighting-style arms. The
 // weapon and off-hand items are the fixture's CItem pairs (always a weapon in
 // the selected slot, so SelectWeaponAbility's fist fallback never runs); the
 // wspec cells are the low rows, so this case does not reach the atol overflow

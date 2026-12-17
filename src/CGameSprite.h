@@ -20,6 +20,7 @@
 #include "FileFormat.h"
 
 #include <bitset>
+#include <cstddef>
 
 // 0x4E7000: the weighted checksum the unported ProcessEffectList tail
 // (0x72E759-0x72FB24) takes over nine DWORDs before deciding to queue the
@@ -190,7 +191,9 @@ typedef struct {
 // comparisons against 0x7432..0x752A, Initialize's clear stores at the same
 // offsets, and ~CGameSprite's frees of +0x7432/+0x746E fix every one of them.
 // Offsets are the original's absolute sprite offsets; this class's own C++
-// layout differs (64-bit pointers, std::bitset storage).
+// layout differs (64-bit pointers, std::bitset storage). Like the exe, the
+// record is packed to 2 (m_dwState at +0x1E, sizeof 0xFC).
+#pragma pack(push, 2)
 class CGameSpriteLastUpdate {
 public:
     // Initialize runs the original's clear sweep over this record on the area
@@ -238,9 +241,15 @@ public:
     /* 74A0 */ BYTE m_nFadeSpeed = 0;
     /* 74A2 */ std::bitset<32> m_visualEffects;
     /* 74A6 */ BYTE m_nTranslucent = 0;
+    // One unreferenced byte between m_nTranslucent and m_baseSkills in the
+    // exe record (0x74A7; no instruction touches it).
+    /* 74A7 */ BYTE field_74A7 = 0;
     /* 74A8 */ BYTE m_baseSkills[64] = {};
     /* 74E8 */ BYTE m_skills[64] = {};
     /* 7528 */ BYTE field_106 = 0;
+    // One unreferenced byte before m_bFullUpdateRequired (0x7529; the exe
+    // ctor/Initialize touch only 0x752A as a dword).
+    /* 7529 */ BYTE field_7529 = 0;
     /* 752A */ BOOL m_bFullUpdateRequired = FALSE;
 };
 
@@ -917,6 +926,10 @@ public:
     /* 3D39 */ BYTE m_nLastSpellbookSpellLevel;
     /* 3D3A */ unsigned char field_3D3A[8];
     /* 3D42 */ BYTE m_nLastSong;
+    // The exe has 0xB7 bytes here before m_liveTypeAI; no instruction in the
+    // exe references any offset in 0x3D43..0x3DF9 (ctor/dtor do not touch it
+    // either). Reserved until the member(s) are identified.
+    /* 3D43 */ unsigned char field_3D43[183];
     /* 3DFA */ CAIObjectType m_liveTypeAI;
     /* 3E36 */ CAIObjectType m_startTypeAI;
     /* 3E72 */ WORD m_type;
@@ -925,6 +938,13 @@ public:
     /* 3E7A */ WORD m_followRange;
     /* 3E7C */ CPoint m_posStart;
     /* 3E84 */ DWORD m_timeOfDayVisible;
+    // Between m_timeOfDayVisible and m_spells the exe ctor (0x6EFAE6-
+    // 0x6EFBAD) constructs and the dtor (0x6F3417-0x6F34E5) destroys six
+    // arrays of 0x1C-byte CTypedPtrList-shaped objects: 7, 9, 1 elements
+    // (0x3E88..0x4064), 0x44 bytes at 0x4064..0x40A8, then 7, 9, 1 elements
+    // (0x40A8..0x4284). No other instruction in the exe touches the region,
+    // so it is reserved here until the member types are identified.
+    /* 3E88 */ unsigned char field_3E88[1020];
     /* 4284 */ CGameSpriteSpells m_spells;
     /* 4984 */ CGameSpriteGroupedSpellList m_domainSpells;
     /* 4A84 */ CGameSpriteSpellList m_innateSpells;
@@ -952,6 +972,11 @@ public:
     /* 4F90 */ CSound m_sndSpriteEffect;
     /* 4FF4 */ int m_nNumberOfTimesTalkedTo;
     /* 4FF8 */ BOOL m_bSeenPartyBefore;
+    // CResRef constructed at 0x4FFC (ctor 0x6EFD6F) and written from the
+    // team script's resref in UnmarshalScripts/LoadAreaInformation/SetScript
+    // (0x70E907, 0x70F143, 0x71DBA4); the debug dump at 0x6FDE1A prints it
+    // as the team script slot. No ported body reads it yet.
+    /* 4FFC */ CResRef field_4FFC;
     /* 5004 */ LONG m_nNumberOfTimesInteractedWith[24];
     /* 5064 */ SHORT m_nHappiness;
     /* 5066 */ CAIObjectType m_interactingWith;
@@ -1092,9 +1117,9 @@ public:
     /* 5694 */ CPoint m_targetPoint;
     /* 569C */ short m_targetAreaSize;
     /* 569E */ BYTE m_nTempSelectedWeapon;
+    /* 569F */ BYTE m_nTempSelectedWeaponAbility;
     /* 56A0 */ CButtonData m_currentUseButton;
     /* 56DC */ CResRef m_dialog;
-    /* 56DF */ BYTE m_nTempSelectedWeaponAbility;
     /* 56E4 */ CResRef field_56E4;
     /* 56EC */ BOOLEAN m_sequenceTest;
     /* 56EE */ STR_RES m_speech[64];
@@ -1148,9 +1173,10 @@ public:
     /* 725A */ unsigned char field_725A[32];
     /* 727A */ LONG m_nStealthGreyOut;
     /* 727E */ int field_727E;
-    /* 7282 */ unsigned char field_7282;
-    /* 7283 */ unsigned char field_7283;
-    /* 7284 */ unsigned char field_7284;
+    // 11 bytes (0x7282..0x728C) cache the class levels of the last hit-point
+    // roll; the exe touches them across 0x7282..0x728C (0x5D8EA0 notes), and
+    // the next field is the int at 0x728E.
+    /* 7282 */ unsigned char field_7282[11];
     /* 728E */ int field_728E;
     /* 7292 */ BOOL m_bForceVisualEffects;
     /* 7296 */ SHORT m_currentActionId;
@@ -1197,7 +1223,7 @@ public:
     /* 752E */ BOOL m_bSendSpriteUpdate;
     /* 7532 */ int field_7532;
     /* 7536 */ int field_7536;
-    /* 753A */ int field_753A;
+    /* 753A */ BYTE field_753A;
     /* 753C */ int field_753C;
     /* 7540 */ int field_7540;
     /* 7544 */ int field_7544;
@@ -1209,5 +1235,63 @@ public:
     /* 9D14 */ unsigned char field_9D14;
     /* 9D15 */ unsigned char field_9D15;
 };
+#pragma pack(pop)
+
+// Win32 layout pins against the exe (IEexHelper engine_structs.h and the
+// constructor 0x6EF990/Unmarshal accesses).
+static_assert(sizeof(void*) != 4 || sizeof(CGameSpriteLastUpdate) == 0xFC,
+    "exe CGameSpriteLastUpdate record is 0xFC bytes");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_derivedStats) == 0x920,
+    "exe CGameSprite+0x920 is m_derivedStats");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_tempStats) == 0x1778,
+    "exe CGameSprite+0x1778 is m_tempStats");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_bonusStats) == 0x25D0,
+    "exe CGameSprite+0x25D0 is m_bonusStats");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, field_3428) == 0x3428,
+    "exe CGameSprite+0x3428 is field_3428");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_liveTypeAI) == 0x3DFA,
+    "exe CGameSprite+0x3DFA is m_liveTypeAI");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_expirationTime) == 0x3E74,
+    "exe CGameSprite+0x3E74 is m_expirationTime");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_spells) == 0x4284,
+    "exe CGameSprite+0x4284 is m_spells");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_domainSpells) == 0x4984,
+    "exe CGameSprite+0x4984 is m_domainSpells");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_innateSpells) == 0x4A84,
+    "exe CGameSprite+0x4A84 is m_innateSpells");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_equipment) == 0x4AD8,
+    "exe CGameSprite+0x4AD8 is m_equipment");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_pDialogData) == 0x4BAC,
+    "exe CGameSprite+0x4BAC is m_pDialogData");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_cGameStats) == 0x4BB6,
+    "exe CGameSprite+0x4BB6 is m_cGameStats");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_currentArea) == 0x4C4A,
+    "exe CGameSprite+0x4C4A is m_currentArea");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_sndReady) == 0x4E00,
+    "exe CGameSprite+0x4E00 is m_sndReady");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_nNumberOfTimesInteractedWith) == 0x5004,
+    "exe CGameSprite+0x5004 is m_nNumberOfTimesInteractedWith");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_marker) == 0x5648,
+    "exe CGameSprite+0x5648 is m_marker");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_dialog) == 0x56DC,
+    "exe CGameSprite+0x56DC is m_dialog");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_speech) == 0x56EE,
+    "exe CGameSprite+0x56EE is m_speech");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_talkingCounter) == 0x712A,
+    "exe CGameSprite+0x712A is m_talkingCounter");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_portraitIconVidCell) == 0x714C,
+    "exe CGameSprite+0x714C is m_portraitIconVidCell");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_pLocalVariables) == 0x72B2,
+    "exe CGameSprite+0x72B2 is m_pLocalVariables");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_cLastSpriteUpdate) == 0x7432,
+    "exe CGameSprite+0x7432 is m_cLastSpriteUpdate");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, field_7548) == 0x7548,
+    "exe CGameSprite+0x7548 is field_7548");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, field_9088) == 0x9088,
+    "exe CGameSprite+0x9088 is field_9088");
+static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, field_9D15) == 0x9D15,
+    "exe CGameSprite+0x9D15 is field_9D15");
+static_assert(sizeof(void*) != 4 || sizeof(CGameSprite) == 0x9D16,
+    "exe CGameSprite is 0x9D16 bytes");
 
 #endif /* CGAMESPRITE_H_ */

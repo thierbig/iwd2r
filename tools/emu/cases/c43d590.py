@@ -247,8 +247,8 @@ def build(side, inp, pe, addrs, ctx):
             == STALE_REL, 'm_bDisplayStale == 0x193a'
         bc = layout.our_offsets(pdb, 'CBaldurChitin')
         assert bc['m_pObjectGame'][0] == CHITIN_GAME, 'm_pObjectGame == 0x1c54'
-        assert layout.our_offsets(pdb, 'CInfGame')['m_cOptions'][0] == 0x43C4, \
-            'KEPT DIVERGENCE: ours m_cOptions == 0x43c4 (exe 0x43ea)'
+        assert layout.our_offsets(pdb, 'CInfGame')['m_cOptions'][0] == 0x43C8, \
+            'KEPT DIVERGENCE: ours m_cOptions == 0x43c8 (exe 0x43ea)'
         assert layout.our_offsets(pdb, 'CGameOptions')['m_nNightmareMode'][0] \
             == 0xC4, 'KEPT DIVERGENCE: ours m_nNightmareMode == 0xc4 (exe 0xc2)'
 

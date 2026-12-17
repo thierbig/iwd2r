@@ -1111,9 +1111,9 @@ CGameSprite::CGameSprite(BYTE* pCreature, LONG creatureSize, int a3, WORD type, 
             m_derivedStats.m_generalState |= STATE_DEAD;
         }
 
-        field_7282 = -1;
-        field_7283 = -1;
-        field_7284 = -1;
+        field_7282[0] = -1;
+        field_7282[1] = -1;
+        field_7282[2] = -1;
         field_728E = -1;
         m_bPlayedEncumberedStopped = 0;
         m_bPlayedEncumberedSlowed = 0;
@@ -11901,7 +11901,7 @@ void CGameSprite::sub_71CC90() // re-lint: disable RE004 (address-named in this 
     }
     sub_71CEA0(pWeapon, 0);
     sub_71CEA0(pOffhand, 1);
-    BOOL bUnchanged = (pWeapon == m_equipment.field_128);
+    BOOL bUnchanged = (pWeapon == m_equipment.m_items[CGameSpriteEquipment::SLOT_FIST]);
     // The exe default-constructs a nil CString local here (0x71CD5C) that is
     // never read and destructs as a no-op (0x71CE88); the port omits it.
     pWeapon->Demand();

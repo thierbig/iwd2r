@@ -153,7 +153,7 @@ def build(side, inp, pe, addrs, ctx):
         a_view = so['m_bMultiPlayerViewable'][0]
         a_porg = po['m_ptOrigin'][0]
         assert a_inv == EXE_INV == 0x1C68
-        assert a_view == 0x4E0 and a_porg == EXE_PANEL_ORIGIN
+        assert a_view == 0x4DC and a_porg == EXE_PANEL_ORIGIN
     else:
         a_inv = EXE_INV
         a_view = EXE_VIEWABLE
