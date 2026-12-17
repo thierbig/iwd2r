@@ -3303,7 +3303,6 @@ void CScreenCharacter::UpdateGeneralInformation(CUIControlTextDisplay* pText, CG
     }
 
     UpdateText(pText, "%s", (LPCSTR)sHitPointsPerLvl);
-    UpdateText(pText, "");
 
     if (pDStats->m_nResistAcid != 0
         || pDStats->m_nResistCold != 0
@@ -3315,6 +3314,7 @@ void CScreenCharacter::UpdateGeneralInformation(CUIControlTextDisplay* pText, CG
         || pDStats->m_nResistPiercing != 0
         || pDStats->m_nResistSlashing != 0
         || pDStats->m_nMagicDamageResistance != 0) {
+        UpdateText(pText, "");
         UpdateTextForceColor(pText,
             RGB(200, 200, 0),
             "%s",
