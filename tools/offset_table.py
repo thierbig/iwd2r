@@ -53,7 +53,9 @@ with open(pdb_path, 'rb') as f:
 model = Model(TypeStream(msf.stream(2)))
 win_udt = {}
 for u in model.udts:
-    if u.name in game and not u.incomplete and u.name not in win_udt:
+    # An incremental link keeps every record a type ever had; the stale ones
+    # have the lower type indices (tools/emu/layout.py), so the last wins.
+    if u.name in game and not u.incomplete:
         win_udt[u.name] = u
 
 

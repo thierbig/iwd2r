@@ -7,7 +7,7 @@ Every member of the game classes (the classes and structs `src/*.h` defines), wi
 | [win32-vs-linux64.tsv](win32-vs-linux64.tsv) | One row per member whose offset differs: class, member (inherited members are prefixed with their base, `CGameObject::m_pArea`), Win32 offset, Linux64 offset, delta |
 | [win32-vs-linux64-classes.json](win32-vs-linux64-classes.json) | Per class: the two sizes, the member count, how many members move, and members present on one side only |
 
-Snapshot of 2026-12-16 (`first` b3e842d2d): 1,174 classes compared, 84 with the same layout on both targets, 41,624 members that move in 1,065 classes. Pointers grow from 4 to 8 bytes, so everything after one shifts; `CGameSprite` is 0x93E8 bytes on Win32 and 0xD2D0 on Linux. 47 classes have members on the Win32 side only: 218 fields of MFC base classes (`CPtrList`/`CObList` nodes and the like) that `compat/` replaces with its own.
+Snapshot of 2026-12-17 (`first` 4c46abdf7): 1,175 classes compared, 84 with the same layout on both targets, 41,636 members that move in 1,066 classes. Pointers grow from 4 to 8 bytes, so everything after one shifts; `CGameSprite` is 0x9D16 bytes on Win32 and 0xD6BA on Linux. 49 classes have members on one side only, mostly fields of MFC base classes (`CPtrList`/`CObList` nodes and the like) that `compat/` replaces with its own.
 
 ## What it serves
 
@@ -29,9 +29,16 @@ Win32 offsets are the ones MSVC stored in the PDB, read with the MSF/TPI reader 
 
 ## Cross-check against IEexHelper
 
-[`ieexhelper-vs-ours.tsv`](ieexhelper-vs-ours.tsv) compares our Win32 layouts with `engine_structs.h` from IEexHelper (Bubb13, RedChimera/IEexHelper @ `9842a98b5d3f`, used with the author's permission). That header describes 536 engine structs with `#pragma pack(1)` and explicit `_0xNNNN` padding, so its member offsets are the original exe's, worked out independently of this project. clang computes its layouts for `i386-pc-windows-msvc`; the tool then compares them member by member with the PDB offsets above.
+The tool compares our Win32 layouts with `engine_structs.h` from IEexHelper (Bubb13, RedChimera/IEexHelper @ `9842a98b5d3f`, used with the author's permission). That header describes 536 engine structs with `#pragma pack(1)` and explicit `_0xNNNN` padding, so its member offsets are the original exe's, worked out independently of this project. clang computes its layouts for `i386-pc-windows-msvc`; our side is read straight from the Win32 PDB (every member, with its size), not from the table above, which only lists members that move between targets.
+
+Structs are paired by name, then through the tool's `ALIASES` table where the two sides spell them differently (`CPtrList_CGameEffect` is our `CTypedPtrList<CPtrList,CGameEffect *>`, `CResBAM` our `CResCell`, `CResourceManager` our `CDimm`, ...); each alias was found by containment (both parents hold the struct at the same offset) and is cited in the table. The comparison then runs two ways:
+
+- **by name**: members whose names match, as the first run did. [`ieexhelper-vs-ours.tsv`](ieexhelper-vs-ours.tsv) lists every OFFSET and SIZE disagreement, [`ieexhelper-vs-ours-first.tsv`](ieexhelper-vs-ours-first.tsv) the first divergent member per class with our header comment's offset.
+- **by boundary**, names aside: both sides are flattened to their leaf members (bases and nested structs expanded, arrays and `std::` containers kept whole), and every member START on one side must be a start on the other too, or fall where the other side says nothing (IEexHelper's `_0x`/`paddingN` filler). A start strictly inside the other side's scalar (`SPAN`, `RSPAN`) or in our alignment padding (`GAP`) is a drift candidate. Typing differences are not: a start at an array element boundary, inside a union or `std::` container, or a nested struct exactly as wide as the other side's scalar (an `RGBQUAD` against a `DWORD`). [`ieexhelper-boundaries.tsv`](ieexhelper-boundaries.tsv) lists every candidate with both members, their spans, and our header comment for the member (the third witness); [`ieexhelper-pairs.tsv`](ieexhelper-pairs.tsv) lists every IEexHelper struct with its pair or the reason it has none, the members compared and matched, and its first candidate.
 
 First run (2026-12-16): of 177 classes both sides define, 31 have members at different offsets, 275 members in all. [`ieexhelper-vs-ours-first.tsv`](ieexhelper-vs-ours-first.tsv) lists the first divergent member of each class, with the offset our own header comment gives. In 25 of the 31 that comment agrees with IEexHelper: the author read the right offset off the exe, but the compiled struct drifts (a missing pack, a field one size too big, padding the exe does not have). Spot-checked against the exe: the `CGameArea` constructor stores `m_iPicked` at `+0x246` (0x469E88), where IEexHelper and our comment put it; our build puts it at `+0x248`.
+
+Second run (2026-12-17, `first` 4c46abdf7, boundary method): 306 of the 412 IEexHelper structs paired (216 by name, 90 through `ALIASES`), 106 left unpaired with the reason in `ieexhelper-pairs.tsv` (vtable structs, IEexHelper helper templates, VC6 STL and MFC internals that `compat/` replaces, derived UI/effect/projectile classes whose pairing needs the vtable their constructor stores). By name 1,728 members matched (the PDB read adds the members the Linux table omits), 145 at different offsets in 29 classes. By boundary 12,976 IEexHelper member starts compared, 12,278 matched, 1,369 candidates in 43 classes.
 
 Every row is a candidate, not a verdict: fix a layout only after an exe access (a constructor store, a marshal read) confirms the offset, and pin it with a `static_assert(offsetof(...))` on 32-bit builds. Size-only differences within 4-byte tail rounding are filtered out, since `pack(1)` sizes are not rounded the way the exe's allocations are.
 
@@ -43,5 +50,6 @@ Adjudicated rows:
 - `CScreenCreateChar::m_animation` (IEexHelper 0x19A, exe 0x196): the exe ctor 0x605DD3 stores the CGameAnimation vtable at `0x196(%esi)` (`movl $0x84F1B8,0x196(%esi)`), so the member starts at +0x196 and the key array at +0x1A0; IEexHelper's layout puts it four bytes later. Pinned in `src/CScreenCreateChar.h`.
 
 ```
-python3 -I tools/ieex_layout_check.py <IEexHelper checkout> [docs/offsets]
+python3 -I tools/ieex_layout_check.py <IEexHelper checkout> \
+    /mnt/c/Users/<you>/iwd2r-build/build/windows-msvc-x86/RelWithDebInfo/iwd2r.pdb [docs/offsets]
 ```

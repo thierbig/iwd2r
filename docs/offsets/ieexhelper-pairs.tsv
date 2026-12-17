@@ -1,0 +1,413 @@
+ieexhelper	ours	pairing	unpaired_reason	ieexhelper_size	ours_size	ieexhelper_members_compared	starts_matched	candidates	first_candidate
+Array		none	template, not laid out by clang			0	0	0	
+BAHFileFormatHeader	bamHeader_st	alias		0x18	0x18	7	7	0	
+BifKeyThing		none	no counterpart found	0xc		0	0	0	
+Bitset		none	no counterpart found	0x8		0	0	0	
+C2DArray	C2DArray	exact		0x24	0x24	9	9	0	
+C2DArrayFindResult		none	no counterpart found	0x8		0	0	0	
+C2DArray_UnknownLockStruct		none	no counterpart found	0x8		0	0	0	
+CAIAction	CAIAction	exact		0xd6	0xd6	84	84	0	
+CAICondition	CAICondition	exact		0x1c	0x1c	7	7	0	
+CAIConditionResponse	CAIConditionResponse	exact		0x3c	0x3c	15	15	0	
+CAIGroup	CAIGroup	exact		0x22	0x22	9	9	0	
+CAIIdList	CAIIdList	exact		0x40	0x40	8	8	0	
+CAIObjectType	CAIObjectType	exact		0x3c	0x3c	25	25	0	
+CAIObjectTypeUnknownSub		none	no counterpart found	0x10		0	0	0	
+CAIResponse	CAIResponse	exact		0x24	0x24	11	11	0	
+CAIResponseSet	CAIResponseSet	exact		0x20	0x20	8	8	0	
+CAIScript	CAIScript	exact		0x28	0x28	8	8	0	
+CAIScriptFile	CAIScriptFile	exact		0xee	0xee	36	36	0	
+CAITrigger	CAITrigger	exact		0x56	0x56	32	32	0	
+CAbilityData	CButtonData	alias		0x3c	0x3c	6	6	0	
+CAbilityDataUnknownSubstruct		none	no counterpart found	0x20		0	0	0	
+CAbilityId	CAbilityId	exact		0x20	0x20	12	11	1	SPAN 0xf
+CAreaPoint	CAreaPoint	exact		0x4	0x4	2	2	0	
+CAskForDisk		none	no counterpart found	0xf18		0	0	0	
+CBaldurChitin	CBaldurChitin	exact		0x4f40	0x4f68	728	616	218	RSPAN 0x960
+CBaldurChitin_VFTable		none	vtable layout, not a data struct	0xa0		0	0	0	
+CBaldurEngine	CBaldurEngine	exact		0x106	0x106	54	54	0	
+CBaldurEngineUnknown		none	no counterpart found	0x680		0	0	0	
+CBaldurEngine_VFTable		none	vtable layout, not a data struct	0x11c		0	0	0	
+CBaldurMessage	CBaldurMessage	exact		0xf7	0xf8	17	17	0	
+CBaldurProjector	CBaldurProjector	exact		0x6a2	0x6a0	54	54	0	
+CBlood	CBlood	exact		0x7a	0x80	21	20	1	SPAN 0x6e
+CButtonArray	CInfButtonArray	alias		0x19e9	0x19ea	11	11	0	
+CButtonData	CButtonData	exact		0x3c	0x3c	19	18	1	SPAN 0x29
+CCacheStatus	CCacheStatus	exact		0x1c1e	0x1c14	63	57	11	RSPAN 0x472
+CChitin	CChitin	exact		0x1c4b	0x1c50	357	354	7	RSPAN 0x960
+CChitin_VFTable		none	vtable layout, not a data struct	0x114		0	0	0	
+CCreatureFileHeader	CCreatureFileHeader	exact		0x37c	0x37c	101	99	4	RSPAN 0x22
+CCreatureFileItem	CCreatureFileItem	exact		0x14	0x14	4	4	0	
+CDWordArray	CDWordArray	exact		0x14	0x14	5	5	0	
+CDerivedStats	CDerivedStats	exact		0xe58	0xe58	141	141	0	
+CDerivedStatsVisualEffectBitfields		none	no counterpart found	0x4		0	0	0	
+CDisplayString	CDisplayString	exact		0x20	0x20	9	9	0	
+CFile	CFile	exact		0x10	0x10	4	4	0	
+CFixedAlloc		none	MFC internals; compat/ replaces CMapStringToString with std::unordered_map	0x28		0	0	0	
+CGameAIArea	CGameAIArea	exact		0x598	0x598	536	536	0	
+CGameAIBase	CGameAIBase	exact		0x598	0x598	536	536	0	
+CGameAIGame	CGameAIGame	exact		0x598	0x598	536	536	0	
+CGameAnimation	CGameAnimation	exact		0x8	0xa	2	2	0	
+CGameAnimationType	CGameAnimationType	exact		0x3fd	0x400	3	2	1	SPAN 0x3e4
+CGameAnimationTypeCharacter	CGameAnimationTypeCharacter	exact		0x144e	0x1450	46	40	23	SPAN 0x3e4
+CGameAnimationType_VFTable		none	vtable layout, not a data struct	0xd4		0	0	0	
+CGameAnimation_VFTable		none	vtable layout, not a data struct	0x4		0	0	0	
+CGameArea	CGameArea	exact		0xb1a	0xb3c	242	121	240	SPAN 0x246
+CGameArea_vftable		none	vtable layout, not a data struct	0x4		0	0	0	
+CGameContainer	CGameContainer	exact		0x8ee	0x8d8	557	548	16	GAP 0x5ae
+CGameDialogEntry	CGameDialogEntry	exact		0x41	0x44	17	17	0	
+CGameDialogIdentifier		none	no counterpart found	0xc		0	0	0	
+CGameDialogReply	CGameDialogReply	exact		0x62	0x64	25	25	0	
+CGameDialogSprite	CGameDialogSprite	exact		0x5e	0x62	22	22	0	
+CGameDoor	CGameDoor	exact		0x70a	0x718	595	580	33	GAP 0x5ce
+CGameEffect	CGameEffect	exact		0x190	0x18c	69	69	0	
+CGameEffectBase	CGameEffectBase	exact		0xcc	0x108	40	40	0	
+CGameEffectDamage	CGameEffectDamage	exact		0x190	0x18c	69	69	0	
+CGameEffectList	CGameEffectList	exact		0x2c	0x2c	11	11	0	
+CGameEffectTimeStop	CGameEffectTimeStop	exact		0x190	0x18c	69	69	0	
+CGameEffect_VFTable		none	vtable layout, not a data struct	0x28		0	0	0	
+CGameObject	CGameObject	exact		0x6e	0x6e	38	38	0	
+CGameObjectArray	CGameObjectArray	exact		0x2e	0x2e	5	5	0	
+CGameObjectArrayEntry	CGameObjectArrayEntry	exact		0xc	0xc	4	4	0	
+CGameSave	CGameSave	exact		0x4	0x1be	1	1	0	
+CGameSound	CGameSound	exact		0x1b8	0x1bc	38	38	0	
+CGameSpawning	CGameSpawning	exact		0x158	0x15c	38	38	0	
+CGameSprite	CGameSprite	exact		0x9d16	0x9d16	1496	1494	4	RSPAN 0x5c6
+CGameSpriteEquipment	CGameSpriteEquipment	exact		0xd4	0xd4	6	6	0	
+CGameSprite_VFTable		none	vtable layout, not a data struct	0xc0		0	0	0	
+CGameStatic	CGameStatic	exact		0x194	0x198	87	61	52	GAP 0x6e
+CGameTiledObject	CGameTiledObject	exact		0x5e8	0x5d4	38	38	0	
+CGameTrigger	CGameTrigger	exact		0x648	0x648	41	41	0	
+CIcon	CIcon	exact		0x1	0x1	0	0	0	
+CInfButtonSettings	CInfButtonSettings	exact		0x1e0	0x1e0	1	1	0	
+CInfCursor	CInfCursor	exact		0xa07	0x908	242	156	185	RSPAN 0x22
+CInfGame	CInfGame	exact		0x50de	0x50de	344	344	0	
+CInfTileSet	CInfTileSet	exact		0xbc	0xbc	27	27	0	
+CInfToolTip	CInfToolTip	exact		0x658	0x658	108	108	0	
+CInfinity	CInfinity	exact		0x2a0	0x2a8	67	55	22	GAP 0x18e
+CInventoryScreen		none	template, not laid out by clang			0	0	0	
+CItem	CItem	exact		0xee	0xee	11	11	0	
+CMapStringToString	CMapStringToString	exact		0x1c	0x30	7	7	0	
+CMapStringToString_CAssoc		none	MFC internals; compat/ replaces CMapStringToString with std::unordered_map	0x10		0	0	0	
+CMemINI	CMemINI	exact		0x24	0x24	9	9	0	
+CMemINISection	CMemINISection	exact		0x20	0x20	8	8	0	
+CMemINIValue	CMemINIValue	exact		0xc	0xc	2	2	0	
+CMessage	CMessage	exact		0xc	0xc	3	3	0	
+CMessageAddAction	CMessageAddAction	exact		0xe2	0xe4	87	87	0	
+CMessageAddEffect	CMessageAddEffect	exact		0x10	0x10	4	4	0	
+CMessageClearActions	CMessageClearActions	exact		0xc	0xc	3	3	0	
+CMessageContainerAddItem	CMessageContainerAddItem	exact		0xfe	0xfe	3	3	0	
+CMessageDisplayText	CMessageDisplayText	exact		0x22	0x24	9	9	0	
+CMessageDisplayTextRef	CMessageDisplayTextRef	exact		0x22	0x24	9	9	0	
+CMessageEnterDialog	CMessageEnterDialog	exact		0x12	0x14	5	5	0	
+CMessageEnterDialogMode	CMessageEnterDialogMode	exact		0x10	0x10	4	4	0	
+CMessageFadeColor	CMessageFadeColor	exact		0x10	0x10	7	7	0	
+CMessageFireProjectile	CMessageFireProjectile	exact		0x64	0x24	7	7	0	
+CMessageGroup	CMessageGroup	exact		0x18	0x14	4	4	0	
+CMessageHandler	CMessageHandler	exact		0x1d	0x20	7	7	0	
+CMessageInsertAction	CMessageInsertAction	exact		0xe2	0xe4	87	87	0	
+CMessageInsertResponse	CMessageInsertResponse	exact		0x3c	0x3c	17	17	0	
+CMessageLoadDialog	CMessageLoadDialog	exact		0x14	0x14	5	5	0	
+CMessagePartyGold	CMessagePartyGold	exact		0x12	0x14	6	6	0	
+CMessagePickedDialogResponse	CMessagePickedDialogResponse	exact		0x32	0x34	13	13	0	
+CMessageRemoveReplies	CMessageRemoveReplies	exact		0x1c	0x1c	7	7	0	
+CMessageSetCommandPause	CMessageSetCommandPause	exact		0xe	0x10	4	4	0	
+CMessageSetTrigger	CMessageSetTrigger	exact		0x62	0x62	35	35	0	
+CMessageSetTriggerObject		none	no counterpart found	0x4a		0	0	0	
+CMessageSetVisualRange		none	no counterpart found	0x10		0	0	0	
+CMessageSpellHitEffectSecondaryProjectile	CMessageSpellHitEffectSecondaryProjectile	exact		0x24	0x24	9	9	0	
+CMessageSpriteEquipment	CMessageSpriteEquipment	exact		0xe2	0xe4	10	10	0	
+CMessageSpriteUpdate	CMessageSpriteUpdate	exact		0x10c	0x138	5	3	4	GAP 0x22
+CMessageStartScroll	CMessageStartScroll	exact		0x22	0x24	9	9	0	
+CMessageStoreAddItem	CMessageStoreAddItem	exact		0x28	0x28	8	8	0	
+CMessageStoreRemoveItem	CMessageStoreRemoveItem	exact		0x28	0x28	8	8	0	
+CNetwork	CNetwork	exact		0xf82	0xf82	38	38	1	RSPAN 0xe
+CNetworkUnknownStruct		none	no counterpart found	0x10		0	0	0	
+CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CNode_CAIAction	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CNode_CAIObjectType	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CNode_CMessage	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CNode_CSoundImp	CList<CObject *,CObject *>::CNode	alias		0xc	0xc	3	3	0	
+CObArray_CSoundChannel	CObArray	alias		0x14	0x14	5	5	0	
+CObList	CObList	exact		0x1c	0x1c	7	7	0	
+CObject	CObject	exact		0x4	0x4	1	1	0	
+CPersistantEffect	CPersistantEffect	exact		0x18	0x18	7	7	0	
+CPersistantEffectBurningDeath	CPersistantEffectBurningDeath	exact		0x1a	0x1c	7	7	0	
+CPersistantEffectColorGlowDissipate		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x28		0	0	0	
+CPersistantEffectDamage		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x29		0	0	0	
+CPersistantEffectElectrifiedDeath		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x1a		0	0	0	
+CPersistantEffectList	CTypedPtrList<CPtrList,CPersistantEffect *>	alias		0x1c	0x1c	7	7	0	
+CPersistantEffectListRegenerated	CRegeneratedPersistantEffectList	alias		0x20	0x20	8	8	0	
+CPersistantEffectMoldTouch		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x6c		0	0	0	
+CPersistantEffectOncePerRoundIgnoreTarget		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x68		0	0	0	
+CPersistantEffectPersistantList		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x54		0	0	0	
+CPersistantEffectPoison		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x3c		0	0	0	
+CPersistantEffectRegeneration		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x38		0	0	0	
+CPersistantEffectShroudOfFlame		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x68		0	0	0	
+CPersistantEffectUnknown	CPersistantEffect	alias		0x1a	0x18	7	7	0	
+CPlex		none	MFC internals; compat/ replaces CMapStringToString with std::unordered_map	0x8		0	0	0	
+CPoint	CPoint	exact		0x8	0x8	2	2	0	
+CProgressBar	CProgressBar	exact		0x6b	0x6c	15	12	6	GAP 0x23
+CProjectile	CProjectile	exact		0x192	0x1ac	55	40	27	GAP 0x72
+CProjectile359DelayedBlastFireball		none	derived projectile class (GLM lane); pairing needs the ctor vtable	0x664		0	0	0	
+CProjectile376TurnUndead		none	derived projectile class (GLM lane); pairing needs the ctor vtable	0x65e		0	0	0	
+CProjectileArea	CProjectileArea	exact		0x65e	0x69c	192	126	129	GAP 0x72
+CProjectileArea_VFTable		none	vtable layout, not a data struct	0x98		0	0	0	
+CProjectileBAM	CProjectileBAM	exact		0x2a0	0x2c0	8	5	6	SPAN 0x76
+CProjectileRenderAttributes		none	derived projectile class (GLM lane); pairing needs the ctor vtable	0xc		0	0	0	
+CProjectileShaft	CProjectileShaft	exact		0x29a	0x2b8	98	58	77	GAP 0x72
+CProjectileSingleTarget	CProjectileSingleTarget	exact		0x2ae	0x2c0	84	58	47	GAP 0x72
+CProjectileSpellHit	CProjectileSpellHit	exact		0x2ba	0x2d0	88	61	48	GAP 0x72
+CProjectileSunrayX		none	derived projectile class (GLM lane); pairing needs the ctor vtable	0x29e		0	0	0	
+CProjectileWailOfTheBanshee		none	derived projectile class (GLM lane); pairing needs the ctor vtable	0x65e		0	0	0	
+CProjectile_CGameObject	CGameObject	alias		0x6e	0x6e	38	38	0	
+CProjectile_VFTable		none	vtable layout, not a data struct	0x7c		0	0	0	
+CPtrArray	CPtrArray	exact		0x14	0x14	5	5	0	
+CPtrArray_CGameDialogEntry	CTypedPtrArray<CPtrArray,CGameDialogEntry *>	alias		0x14	0x14	5	5	0	
+CPtrArray_CGameDialogReply	CTypedPtrArray<CPtrArray,CGameDialogReply *>	alias		0x14	0x14	5	5	0	
+CPtrArray_Unknown		none	no counterpart found	0x14		0	0	0	
+CPtrList	CPtrList	exact		0x1c	0x1c	7	7	0	
+CPtrList_BifKeyThing	CTypedPtrList<CPtrList,CResCache::Entry *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_BifKeyThing_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CAIAction	CTypedPtrList<CPtrList,CAIAction *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CAIConditionResponse	CTypedPtrList<CPtrList,CAIConditionResponse *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CAIConditionResponse_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CAIObjectType	CImmunitiesAIType	alias		0x1c	0x1c	7	7	0	
+CPtrList_CAITrigger	CTypedPtrList<CPtrList,CAITrigger *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CAITrigger_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CBaldurEngine	CObList	alias		0x1c	0x1c	7	7	0	
+CPtrList_CBaldurEngine_CNode	CList<CObject *,CObject *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CBlood	CTypedPtrList<CPtrList,CBlood *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CBlood_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CButtonData	CTypedPtrList<CPtrList,CButtonData *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CButtonData_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CDisplayString	CTypedPtrList<CPtrList,CDisplayString *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CDisplayString_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CGameEffect	CTypedPtrList<CPtrList,CGameEffect *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CGameEffect_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CGameSprite		none	no counterpart found	0x1c		0	0	0	
+CPtrList_CGameSprite_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CMemINIValue	CTypedPtrList<CPtrList,CMemINIValue *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CMemINIValue_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CMessage	CTypedPtrList<CPtrList,CMessage *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CPersistantEffect	CTypedPtrList<CPtrList,CPersistantEffect *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CPersistantEffect_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CRes	CObList	alias		0x1c	0x1c	7	7	0	
+CPtrList_CRes_CNode	CList<CObject *,CObject *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CScreenStoreItem	CTypedPtrList<CPtrList,CScreenStoreItem *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CScreenStoreItem_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CSoundImp	CObList	alias		0x1c	0x1c	7	7	0	
+CPtrList_CSpawn	CTypedPtrList<CPtrList,CSpawn *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CSpawnList	CTypedPtrList<CPtrList,void *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CSpawnList_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CSpawn_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CStoreFileItem	CTypedPtrList<CPtrList,CStoreFileItem *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CStoreFileItem_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CUIControlBase	CTypedPtrList<CPtrList,CUIControlBase *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CUIControlBase_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CUIPanel	CTypedPtrList<CPtrList,CUIPanel *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_CUIPanel_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_CVoice	CObList	alias		0x1c	0x1c	7	7	0	
+CPtrList_CVoice_CNode	CList<CObject *,CObject *>::CNode	alias		0xc	0xc	3	3	0	
+CPtrList_Int	CTypedPtrList<CPtrList,int *>	alias		0x1c	0x1c	7	7	0	
+CPtrList_Int_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
+CRect	CRect	exact		0x10	0x10	4	4	0	
+CRes	CRes	exact		0x50	0x50	20	20	0	
+CResBAH	CResCellHeader	alias		0x7a	0x7c	33	31	4	GAP 0x6a
+CResBAM	CResCell	alias		0x82	0x84	35	31	8	GAP 0x6a
+CResBinary	CResBinary	exact		0x58	0x58	20	20	0	
+CResBitmap	CResBitmap	exact		0x6c	0x6c	23	23	0	
+CResCHR	CResCHR	exact		0x54	0x54	20	20	0	
+CResCRE	CResCRE	exact		0x54	0x54	21	21	0	
+CResCache	CResCache	exact		0x15c	0x15c	22	22	0	
+CResHelper		none	no counterpart found	0x10		0	0	0	
+CResHelper_CResBAH	CResHelper<CResCellHeader,1100>	alias		0x10	0x10	3	3	0	
+CResHelper_CResBAM	CResHelper<CResCell,1000>	alias		0x10	0x10	3	3	0	
+CResHelper_CResBitmap	CResHelper<CResBitmap,1>	alias		0x10	0x10	3	3	0	
+CResHelper_CResCRE	CResHelper<CResCRE,1009>	alias		0x10	0x10	3	3	0	
+CResHelper_CResItem	CResHelper<CResItem,1005>	alias		0x10	0x10	3	3	0	
+CResHelper_CResMosaic	CResHelper<CResMosaic,1004>	alias		0x10	0x10	3	3	0	
+CResHelper_CResSpell	CResHelper<CResSpell,1006>	alias		0x10	0x10	3	3	0	
+CResHelper_CResWave	CResHelper<CResWave,4>	alias		0x10	0x10	3	3	0	
+CResInfTile	CResInfTile	exact		0x72	0x74	31	31	0	
+CResItem	CResItem	exact		0x60	0x60	24	24	0	
+CResMosaic	CResMosaic	exact		0x64	0x64	25	25	0	
+CResRefArray	CSpellResRefList	alias		0x8	0x8	2	2	0	
+CResSpell	CResSpell	exact		0x64	0x60	23	23	0	
+CResText	CResText	exact		0x5c	0x5c	23	23	0	
+CResTile	CResTile	exact		0x72	0x64	24	24	0	
+CResTileSet		none	no counterpart found	0x64		0	0	0	
+CResUI	CResUI	exact		0x60	0x60	20	20	0	
+CResWED	CResWED	exact		0x6c	0x6c	26	26	0	
+CResWave	CResWave	exact		0x68	0x68	26	26	0	
+CRes_UnknownSubstruct2	CCriticalSection	alias		0x8	0x20	2	2	0	
+CResourceManager	CDimm	alias		0x2a7	0x2a8	102	102	0	
+CResourceManagerBIFEntry	CResFile	alias		0x3a	0x3c	15	15	0	
+CResourceManagerUnknown5	CDimmKeyTable	alias		0x1c	0x24	7	7	0	
+CResourceManagerUnknown5HashEntry	CDimmKeyTableEntry	alias		0x18	0x18	6	6	0	
+CRuleTables		none	template, not laid out by clang			0	0	0	
+CScreenChapter	CScreenChapter	exact		0x6e0	0x6e4	54	54	0	
+CScreenCharacter	CScreenCharacter	exact		0x1856	0x1856	74	74	0	
+CScreenConnection	CScreenConnection	exact		0xfbc	0xfbc	210	210	0	
+CScreenCreateChar	CScreenCreateChar	exact		0x162c	0x162c	268	268	0	
+CScreenInventory	CScreenInventory	exact		0x149a	0x149a	68	68	0	
+CScreenJournal	CScreenJournal	exact		0xea2	0xea0	54	54	0	
+CScreenKeys		none	no counterpart found	0x778		0	0	0	
+CScreenLoad	CScreenLoad	exact		0xc22	0xc24	54	54	0	
+CScreenMap	CScreenMap	exact		0x1376	0x1378	54	54	0	
+CScreenMovies	CScreenMovies	exact		0x7b2	0x7b8	54	54	0	
+CScreenMultiPlayer		none	no counterpart found	0x1392		0	0	0	
+CScreenOptions	CScreenOptions	exact		0xe94	0xe94	64	64	0	
+CScreenSave	CScreenSave	exact		0xeae	0xeb4	54	54	0	
+CScreenSelectParty		none	no counterpart found	0x13a2		0	0	0	
+CScreenSpell	CScreenSpellbook	alias		0x1674	0x1678	119	94	45	SPAN 0x3e6
+CScreenStart	CScreenStart	exact		0x106	0x684	54	54	0	
+CScreenStore	CScreenStore	exact		0x14ea	0x14ea	88	88	0	
+CScreenStoreItem	CScreenStoreItem	exact		0x2c	0x2c	10	10	0	
+CScreenWorld	CScreenWorld	exact		0x1206	0x1206	127	127	0	
+CScreenWorldMap	CScreenWorldMap	exact		0x1a58	0x165c	54	54	0	
+CSearchBitmap	CSearchBitmap	exact		0xf2	0xf8	30	27	7	GAP 0xba
+CSingleLock	CSingleLock	exact		0xc	0x8	2	2	0	
+CSize	CSize	exact		0x8	0x8	2	2	0	
+CSoundChannel	CSoundChannel	exact		0x2c	0x2c	11	11	0	
+CSoundImp	CSound	alias		0x64	0x64	21	21	0	
+CSoundMixer	CSoundMixer	exact		0x17a	0x17a	38	38	0	
+CSpawn	CSpawn	exact		0x142	0x144	1	1	0	
+CSpawnFile	CSpawnFile	exact		0x28	0x28	10	10	0	
+CSpawnList	CSpawnList	exact		0x3c	0x3c	15	15	0	
+CSpawnVar	CSpawnVar	exact		0x8	0x8	2	2	0	
+CSpell	CSpell	exact		0x14	0x10	3	3	0	
+CSpellListArray	CGameSpriteSpellList	alias		0x1c	0x1c	7	7	0	
+CSpellListArray_Entry		none	VC6 STL node; ours uses the modern std:: container	0x10		0	0	0	
+CSpellListCasterType	CGameSpriteGroupedSpellList	alias		0x100	0x100	2	2	0	
+CStore	CStore	exact		0x130	0x130	12	12	0	
+CStoreFileHeader	CStoreFileHeader	exact		0xe8	0xe8	2	2	0	
+CStoreFileItem	CStoreFileItem	exact		0x1c	0x1c	6	6	0	
+CString	CString	exact		0x4	0x4	1	1	0	
+CStringArray	CStringArray	exact		0x14	0x14	5	5	0	
+CStringData	CStringData	exact		0xc	0xc	3	3	0	
+CSummonLimitStruct		none	no counterpart found	0x10		0	0	0	
+CSummonLimitStruct2		none	no counterpart found	0xa		0	0	0	
+CSyncObject	CSyncObject	exact		0x8	0x4	1	1	0	
+CTiledObject	CTiledObject	exact		0x18	0x18	6	6	0	
+CTimerWorld	CTimerWorld	exact		0x6	0x6	3	3	0	
+CTlkTable	CTlkTable	exact		0xa5	0xd8	18	17	1	SPAN 0x2c
+CUIControlBase	CUIControlBase	exact		0x52	0x52	24	24	0	
+CUIControlBase_VFTable		none	vtable layout, not a data struct	0x78		0	0	0	
+CUIControlButton	CUIControlButton	exact		0x666	0x666	125	125	0	
+CUIControlButtonChargenAnimationPreview		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x666		0	0	0	
+CUIControlButtonDisableable		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x66a		0	0	0	
+CUIControlButtonFeatListPlusMinus		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x66a		0	0	0	
+CUIControlButtonInventoryPortrait		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x66a		0	0	0	
+CUIControlButtonInventorySlot	CUIControlButtonInventorySlot	exact		0x66e	0x66e	127	127	0	
+CUIControlButtonItemSlot		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x66e		0	0	0	
+CUIControlButtonKeys		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x666		0	0	0	
+CUIControlButtonMageSpellInfoIcon		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x676		0	0	0	
+CUIControlButtonMainMenuQuit		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x666		0	0	0	
+CUIControlButtonPortrait		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x66a		0	0	0	
+CUIControlButtonPortraitHealthBar		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x66a		0	0	0	
+CUIControlButtonSpellScreen		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x67e		0	0	0	
+CUIControlButtonSpellScreenSpellIcon		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x67e		0	0	0	
+CUIControlButtonSpellScreenSpellInfoDone		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x666		0	0	0	
+CUIControlButtonStoreItem		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x75c		0	0	0	
+CUIControlButtonStorePartyItem		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x75c		0	0	0	
+CUIControlButtonUnknownBase		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x66e		0	0	0	
+CUIControlButtonWorldContainerSlot	CUIControlButtonWorldContainerSlot	exact		0x666	0x666	125	125	0	
+CUIControlButtonWorldScreenGlobe		none	derived class in Bart's lane; pairing it needs the vtable the ctor stores	0x822		0	0	0	
+CUIControlEdit	CUIControlEdit	exact		0x892	0x8ac	24	24	0	
+CUIControlEncumbrance	CUIControlEncumbrance	exact		0xb76	0xb78	163	159	8	GAP 0xb66
+CUIControlLabel	CUIControlLabel	exact		0x560	0x564	77	43	59	RSPAN 0x5a
+CUIControlScrollBar	CUIControlScrollBar	exact		0x14a	0x14c	58	58	0	
+CUIControlSlider	CUIControlSlider	exact		0x216	0x21c	26	25	1	SPAN 0x1f2
+CUIControlTextDisplay	CUIControlTextDisplay	exact		0xab8	0xab8	143	143	0	
+CUIManager	CUIManager	exact		0xca	0xca	39	39	0	
+CUIPanel	CUIPanel	exact		0x12a	0x130	51	27	48	GAP 0x3e
+CUnknownOptionsThing	CVidFont	alias		0x4f8	0x500	0	0	0	
+CUtil		none	template, not laid out by clang			0	0	0	
+CVIDIMG_PALETTEAFFECT	CVIDIMG_PALETTEAFFECT	exact		0x78	0x78	10	10	0	
+CVIDPALETTE_COLOR	CVIDPALETTE_COLOR	exact		0xc	0xc	3	3	0	
+CVIDPOLY_VERTEX	CVIDPOLY_VERTEX	exact		0x4	0x4	2	2	0	
+CVRamPool	CVRamPool	exact		0xc	0xc	3	3	0	
+CVariable	CVariable	exact		0x54	0x54	7	7	0	
+CVariableHash	CVariableHash	exact		0xc	0xc	3	3	0	
+CVidBitmap	CVidBitmap	exact		0xba	0xba	26	26	0	
+CVidCell	CVidCell	exact		0xda	0xda	34	34	0	
+CVidCell_VFTable		none	vtable layout, not a data struct	0x1c		0	0	0	
+CVidFont	CVidFont	exact		0x500	0x500	52	52	0	
+CVidImage	CVidImage	exact		0xa0	0xa0	20	20	0	
+CVidMode	CVidMode	exact		0x73e	0xf8	23	20	4	SPAN 0x8a
+CVidMode_VFTable		none	vtable layout, not a data struct	0x130		0	0	0	
+CVidMosaic	CVidMosaic	exact		0xb4	0xb4	24	24	0	
+CVidPalette	CVidPalette	exact		0x24	0x24	9	9	0	
+CVidPoly	CVidPoly	exact		0x18	0x18	6	6	0	
+CVidTile	CVidTile	exact		0xa8	0xa8	22	22	0	
+CVideo	CVideo	exact		0x168	0x168	32	32	0	
+CVideoUnknownSub	CVidBlitter	alias		0x100	0x100	11	11	0	
+CVisibilityMap	CVisibilityMap	exact		0x58	0x60	11	7	7	GAP 0xa
+CVoice	CVoice	exact		0x14	0x14	5	5	0	
+CWarp	CWarp	exact		0x28	0x28	10	10	0	
+CWeaponIdentification	CWeaponIdentification	exact		0xe	0x10	4	1	6	GAP 0x2
+CWnd	CWnd	exact		0x20	0x3c	2	2	0	
+CharString		none	IEexHelper helper template/type	0x4		0	0	0	
+CircularLinkedList	std::list<CMessage *,std::allocator<CMessage *> >	alias		0xc	0x8	1	1	0	
+CircularLinkedListNode		none	VC6 STL node; ours uses the modern std:: container	0xc		0	0	0	
+ConstCharString		none	IEexHelper helper template/type	0x4		0	0	0	
+EngineVal		none	template, not laid out by clang			0	0	0	
+Item_Header_st	Item_Header_st	exact		0x64	0x72	32	32	0	
+Item_ability_st	Item_ability_st	exact		0x38	0x38	25	25	0	
+Item_effect_st	Item_effect_st	exact		0x30	0x30	15	15	0	
+KeyFileResFileName_st	KeyFileResFileName_st	exact		0xc	0xc	4	4	0	
+KeyMapEntry		none	no counterpart found	0x8		0	0	0	
+KeyPair		none	no counterpart found	0xc		0	0	0	
+ObjectSelectorModePoint		none	no counterpart found	0x10		0	0	0	
+Pointer		none	template, not laid out by clang			0	0	0	
+Primitive		none	template, not laid out by clang			0	0	0	
+RedBlackNode		none	VC6 STL node; ours uses the modern std:: container	0x14		0	0	0	
+RedBlackTree	CDamageReductionList	alias		0x24	0xc	4	4	0	
+RedBlackTree_Sub1		none	VC6 STL node; ours uses the modern std:: container	0x1c		0	0	0	
+ResFixedHeader_st		none	no counterpart found	0x14		0	0	0	
+STR_RES	STR_RES	exact		0x68	0x68	22	22	0	
+SpellStates		none	no counterpart found	0x20		0	0	0	
+SpriteEffectArrayEntry		none	no counterpart found	0x2		0	0	0	
+StringContainer		none	IEexHelper helper template/type	0x10		0	0	0	
+TILE_CODE	TILE_CODE	exact		0x4	0x4	4	4	0	
+TLKThing		none	no counterpart found	0x64		0	0	0	
+ThreadWrapperParameter		none	no counterpart found	0x74		0	0	0	
+TimeData		none	no counterpart found	0x16		0	0	0	
+UI_Control_Button_st	UI_Control_Button_st	exact		0x20	0x20	17	17	0	
+UI_Control_Label_st	UI_Control_Label_st	exact		0x24	0x24	18	17	1	SPAN 0x2
+UI_Control_ScrollBar_st	UI_Control_ScrollBar_st	exact		0x28	0x28	15	15	0	
+UI_Control_TextArea_st		none	no counterpart found	0x2e		0	0	0	
+UI_Control_st	UI_Control_st	exact		0xe	0xe	7	6	1	SPAN 0xd
+UI_PanelHeader_st	UI_PanelHeader_st	exact		0x1c	0x1c	10	10	0	
+UnknownConnectionStruct	GUID	alias		0x10	0x10	4	4	1	RSPAN 0x6
+UnknownContainer4		none	VC6 STL node; ours uses the modern std:: container	0x20		0	0	0	
+UnknownContainerDerived		none	no counterpart found	0x10		0	0	0	
+UnknownContainerRetVal		none	VC6 STL node; ours uses the modern std:: container	0x5		0	0	0	
+UnknownHelper		none	no counterpart found	0x10		0	0	0	
+UnknownMessage		none	no counterpart found	0xc		0	0	0	
+UnknownSpellStructEntry		none	no counterpart found	0x8		0	0	0	
+UnknownSpellStructLevel		none	no counterpart found	0x8		0	0	0	
+UnknownSpellStructLocal1		none	no counterpart found	0x8		0	0	0	
+UnknownSpellStructLocal2		none	no counterpart found	0x10		0	0	0	
+UnknownSpellStructSub		none	no counterpart found	0x1c		0	0	0	
+UnknownSpellStructType	CGroupedSpellList	alias		0x4c	0x4c	2	2	0	
+UnknownStatsStruct		none	no counterpart found	0x10		0	0	0	
+UnmappedUserType		none	template, not laid out by clang			0	0	0	
+VoidPointer		none	IEexHelper helper template/type	0x4		0	0	0	
+WAV_Header	WAVEFORMATEX	alias		0x12	0x12	7	7	0	
+WED_LayerHeader_st	WED_LayerHeader_st	exact		0x18	0x18	7	7	0	
+WED_PolyList_st	WED_PolyList_st	exact		0x12	0x12	8	8	0	
+WED_PolyPoint_st	WED_PolyPoint_st	exact		0x4	0x4	2	2	0	
+WED_ScreenSectionList	WED_ScreenSectionList	exact		0x4	0x4	2	2	0	
+WED_TileData_st	WED_TileData_st	exact		0xa	0xa	6	6	0	
+WED_TiledObject_st	WED_TiledObject_st	exact		0x1a	0x1a	8	8	0	
+WED_WedHeader_st	WED_WedHeader_st	exact		0x2c	0x2c	13	13	0	
+_EdgeDescription	CVidPolyEdge	alias		0x24	0x24	9	9	0	
+bifFileEntry_st	biffVarTableEntry_st	alias		0x10	0x10	5	4	1	SPAN 0xe
+bifHeader_st	biffHeader_st	alias		0x14	0x14	5	5	0	
+bifTilesetEntry_st	biffFixedTableEntry_st	alias		0x14	0x14	6	5	1	SPAN 0x12
+frameTableEntry_st	frameTableEntry_st	exact		0xc	0xc	5	5	0	
+mosHeader_st	mosHeader_st	exact		0x18	0x18	8	8	2	RSPAN 0x12
+sequenceTableEntry_st	sequenceTableEntry_st	exact		0x4	0x4	2	2	0	
+st_tiledef	TileDefinition	alias		0x10	0xc	3	3	0	
