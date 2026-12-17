@@ -37,7 +37,7 @@ Field-offset drift, all NAME-verified against ours' source and pinned
 live from the PDB (exe offsets are listing literals): exe
 [game]+0x43e2 m_mode / ours +0x43bc (m_gameSave.m_mode); exe
 [game]+0x1c58 m_bHostPermittedDialog / ours +0x1c5c; exe
-[world]+0x146 BYTE m_bHardPaused / ours +0x146 DWORD; exe
+[world]+0x146 BYTE m_bHardPaused / ours +0x144 DWORD; exe
 [baldur]+0x1ca0 m_pEngineChapter / ours +0x1c9c; m_pObjectGame 0x1c54
 and m_pEngineWorld 0x1c88 are the SAME offset both sides.  Each
 drifted field is dual-planted at its own side's offset with the same
@@ -187,7 +187,7 @@ def build(side, inp, pe, addrs, ctx):
     bc = blk_alloc(0x2000)   # chitin AND baldur: 0x1032/0x1033, 0x1c54,
                              # 0x1c88, 0x1c9c/0x1ca0 (c435040 pattern)
     game = blk_alloc(0x4400)     # m_mode at 0x43bc/0x43e2, dialog 0x1c5c/0x1c58
-    world = blk_alloc(0x200)     # m_bHardPaused at 0x146 (byte / dword)
+    world = blk_alloc(0x200)     # m_bHardPaused at 0x144/0x146
     engine = blk_alloc(0x100)    # m_pEngineChapter target, StartChapter recv
     payload = blk_alloc(0x20)    # pData: hdr[0..2], chapter[3], len[4], res[5:]
     b_nmsg = blk_alloc(4)
@@ -222,13 +222,13 @@ def build(side, inp, pe, addrs, ctx):
         ci = layout.our_offsets(pdb, 'CInfGame')
         mode_off = ci['m_gameSave'][0] \
             + layout.our_offsets(pdb, 'CGameSave')['m_mode'][0]
-        assert mode_off == 0x43C0                  # exe 0x43e2
+        assert mode_off == 0x43E2                  # exe 0x43e2
         dialog_off = ci['m_multiplayerSettings'][0] \
             + layout.our_offsets(
                 pdb, 'CMultiplayerSettings')['m_bHostPermittedDialog'][0]
-        assert dialog_off == 0x1C5C                # exe 0x1c58
+        assert dialog_off == 0x1C58                # exe 0x1c58
         paused_off = layout.our_offsets(pdb, 'CScreenWorld')['m_bHardPaused'][0]
-        assert paused_off == 0x146                 # exe 0x146 (byte vs dword)
+        assert paused_off == 0x148                 # exe 0x146 (byte vs dword)
 
     # plants
     m.uc.mem_write(addrs['chitin_' + side], pack('<I', bc))
@@ -247,7 +247,7 @@ def build(side, inp, pe, addrs, ctx):
     # elsewhere so a wrong-offset read reads 0 and the mode sets DIFF
     m.uc.mem_write(game + mode_off, pack('<I', inp['mode']))
     m.uc.mem_write(game + dialog_off, bytes([inp['dialog']]))
-    # hard-paused: exe byte / ours dword, both at world+0x146
+    # hard-paused: exe byte at world+0x146 / ours dword at world+0x144
     m.uc.mem_write(world + paused_off, pack('<I', inp['paused']))
     # payload: header bytes distinct from the chapter byte so a wrong
     # offset (reading pData[0]) DIFFs the recorded downstream chapter arg

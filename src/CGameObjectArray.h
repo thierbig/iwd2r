@@ -21,6 +21,12 @@ public:
     };
 };
 
+// The exe compiles CGameObjectArray under pack(2): the final SHORT
+// m_deletedListHead at +0x2C ends the class at +0x2E; unpacked the tail
+// rounds to 0x30. CInfGame::m_cObjectArray sits at +0x372C (CInfGame ctor
+// 0x59CD26 constructs it there, GetObjectArray 0x453030 returns
+// ecx+0x372C) and m_cRemoteObjectArray follows at +0x375A.
+#pragma pack(push, 2)
 class CGameObjectArray {
 public:
     static const BYTE SUCCESS;
@@ -58,5 +64,11 @@ public:
     /* 002A */ SHORT m_nNextObjectId;
     /* 002C */ SHORT m_deletedListHead;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CGameObjectArray) == 0x2E, "CGameObjectArray is 0x2E bytes in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObjectArray, m_cs) == 0x00, "");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObjectArray, m_pArray) == 0x20, "");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObjectArray, m_deletedListHead) == 0x2C, "");
 
 #endif /* CGAMEOBJECTARRAY_H_ */

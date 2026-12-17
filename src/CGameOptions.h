@@ -6,6 +6,13 @@
 // Seen in `CUIControlSliderOptionsSlider::OnThumbFinalChange` assertion.
 #define CGAMEOPTIONS_GUIFEEDBACK_HIGHEST 5
 
+// The exe compiles CGameOptions under pack(2): the BYTE at +0xC0 is followed
+// by m_nNightmareMode at the 2-mod-4 offset +0xC2 (0x43D7A7 stores
+// pGame+0x44AC = CInfGame::m_cOptions +0x43EA + 0xC2), and the final int
+// m_nHitPointBarSequence at +0xDA ends the class at +0xDE (CInfGame::
+// m_cJournal follows at +0x44C8 = 0x43EA + 0xDE). Unpacked the tail is 0xE0
+// and every field from +0xC2 drifts +2.
+#pragma pack(push, 2)
 class CGameOptions {
 public:
     CGameOptions();
@@ -67,5 +74,11 @@ public:
     /* 00D6 */ int m_nOldPortraitHealth;
     /* 00DA */ int m_nHitPointBarSequence;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CGameOptions) == 0xDE, "CGameOptions is 0xDE bytes in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CGameOptions, m_nTilesPrecachePercent) == 0xC0, "");
+static_assert(sizeof(void*) != 4 || offsetof(CGameOptions, m_nNightmareMode) == 0xC2, "");
+static_assert(sizeof(void*) != 4 || offsetof(CGameOptions, m_nHitPointBarSequence) == 0xDA, "");
 
 #endif /* CGAMEOPTIONS_H_ */

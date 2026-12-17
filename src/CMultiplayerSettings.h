@@ -6,6 +6,11 @@
 #include "CGamePermission.h"
 #include "CNetwork.h"
 
+// The exe compiles CMultiplayerSettings under pack(2): CPoint m_ptAreaStart
+// sits at the 2-mod-4 offset +0x92, the CString at +0x9A, and the tail LONG
+// ends at +0xC6 (CInfGame ctor 0x59CCC0 constructs it at +0x1BB2 and
+// m_cButtonArray follows at +0x1C78). Unpacked the tail rounds to 0xCC.
+#pragma pack(push, 2)
 class CMultiplayerSettings {
 public:
     static const BYTE MAX_PLAYERS;
@@ -89,5 +94,12 @@ public:
     /* 00BE */ LONG m_nDifficultyMultiplier;
     /* 00C2 */ LONG m_nMPDifficultyMultiplier;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CMultiplayerSettings) == 0xC6, "CMultiplayerSettings is 0xC6 bytes in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CMultiplayerSettings, m_ptAreaStart) == 0x92, "");
+static_assert(sizeof(void*) != 4 || offsetof(CMultiplayerSettings, m_sAreaName) == 0x9A, "");
+static_assert(sizeof(void*) != 4 || offsetof(CMultiplayerSettings, m_nDifficultyLevel) == 0xBA, "");
+static_assert(sizeof(void*) != 4 || offsetof(CMultiplayerSettings, m_nMPDifficultyMultiplier) == 0xC2, "");
 
 #endif /* CMULTIPLAYERSETTINGS_H_ */

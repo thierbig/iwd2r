@@ -237,6 +237,9 @@ def build(side, inp, pe, addrs, ctx):
         w(head, struct.pack('<I', second))
 
     # -- window plants on `this`, then re-snapshot the compare buffers.
+    # Both sides' offset sets are planted on both sides so this_init is
+    # byte-identical; the exe back head (0x9B2) falls inside ours' unused
+    # m_lVertSort (0x9B0), which this routine does not read.
     w(this_addr + EXE_OFF_PGAME, struct.pack('<I', arr - 0x372C))
     w(this_addr + ours_pgame, struct.pack('<I', arr - 0x372C))
     w(this_addr + EXE_OFF_BACK, struct.pack('<I', head))

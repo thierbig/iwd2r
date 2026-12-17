@@ -32,6 +32,11 @@ public:
     /* 000C */ CGameRemoteObjectListEntry* pNext;
 };
 
+// The exe compiles CGameRemoteObjectArray under pack(2): the CCriticalSection
+// at +0x66 spans 0x20 bytes and ends the class at +0x86; unpacked the tail
+// rounds to 0x88. CInfGame::m_cRemoteObjectArray sits at +0x375A (CInfGame
+// ctor 0x59CD3B constructs it there) and m_visibleArea follows at +0x37E0.
+#pragma pack(push, 2)
 class CGameRemoteObjectArray {
 public:
     CGameRemoteObjectArray(SHORT nArraySize = 100);
@@ -61,5 +66,10 @@ public:
     /* 005A */ SHORT m_pnControlsAreaChangedFirstObject[MAX_AREAS_CHANGED];
     /* 0066 */ CCriticalSection m_critSect;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CGameRemoteObjectArray) == 0x86, "CGameRemoteObjectArray is 0x86 bytes in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CGameRemoteObjectArray, m_psControlsAreaChangedName) == 0x12, "");
+static_assert(sizeof(void*) != 4 || offsetof(CGameRemoteObjectArray, m_critSect) == 0x66, "");
 
 #endif /* CGAMEREMOTEOBJECTARRAY_H_ */

@@ -5,6 +5,12 @@
 
 #include "BalDataTypes.h"
 
+// The exe compiles CTimerWorld under pack(2): the 4+1+1 tail spans 6 bytes,
+// which is what puts CInfGame::m_bGameLoaded at +0x1B7E (CInfGame ctor
+// 0x59CC84 constructs m_worldTime at +0x1B78; the dword read at 0x4F7331 is
+// +0x1B7E; m_bInLoadGame follows at +0x1B82). Unpacked, the tail rounds to 8
+// and shifts the rest of CInfGame by 2.
+#pragma pack(push, 2)
 class CTimerWorld {
 public:
     static const CString TOKEN_MINUTE;
@@ -66,5 +72,11 @@ public:
     /* 0004 */ BOOLEAN m_active;
     /* 0005 */ BYTE m_nLastPercentage;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CTimerWorld) == 0x06, "CTimerWorld is 6 bytes in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CTimerWorld, m_gameTime) == 0x00, "");
+static_assert(sizeof(void*) != 4 || offsetof(CTimerWorld, m_active) == 0x04, "");
+static_assert(sizeof(void*) != 4 || offsetof(CTimerWorld, m_nLastPercentage) == 0x05, "");
 
 #endif /* CTIMERWORLD_H_ */

@@ -161,7 +161,7 @@ NAMETAB_REL = 0x1088     # + CNetwork::m_psPlayerName
 STALE_REL = 0x193A       # CChitin::m_bDisplayStale
 HBM_REL = 0x4888         # CBaldurChitin embedded CBaldurMessage (exe recv)
 CHITIN_GAME = 0x1C54     # CBaldurChitin::m_pObjectGame (both sides)
-EXE_OPT_FIND = 0x43E8    # exe folded opts (0x43EA) minus ours' +2 member
+EXE_OPT_FIND = 0x43EA    # CInfGame::m_cOptions, now the same on both sides
 STORE_REL = 0x44AC       # exe absolute game+0x44AC = 0x43EA + 0xC2
 
 CASE = {
@@ -247,10 +247,10 @@ def build(side, inp, pe, addrs, ctx):
             == STALE_REL, 'm_bDisplayStale == 0x193a'
         bc = layout.our_offsets(pdb, 'CBaldurChitin')
         assert bc['m_pObjectGame'][0] == CHITIN_GAME, 'm_pObjectGame == 0x1c54'
-        assert layout.our_offsets(pdb, 'CInfGame')['m_cOptions'][0] == 0x43C8, \
-            'KEPT DIVERGENCE: ours m_cOptions == 0x43c8 (exe 0x43ea)'
+        assert layout.our_offsets(pdb, 'CInfGame')['m_cOptions'][0] == 0x43EA, \
+            'ours m_cOptions == 0x43ea (exe 0x43ea)'
         assert layout.our_offsets(pdb, 'CGameOptions')['m_nNightmareMode'][0] \
-            == 0xC4, 'KEPT DIVERGENCE: ours m_nNightmareMode == 0xc4 (exe 0xc2)'
+            == 0xC2, 'ours m_nNightmareMode == 0xc2 (exe 0xc2)'
 
     BLK_PTR[0] = BLK_LO
     size = max(CASE['this_size'], ctx.get('our_end') or 0)

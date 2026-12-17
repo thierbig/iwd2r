@@ -245,9 +245,9 @@ def _geo(side, pe):
     assert tr['m_bPreScan'][0] == 0x2D0
     assert tr['m_targetType'][0] == 0x2D4
     assert tr['m_bCheckNonSprites'][0] == 0x314
-    assert ig['m_cObjectArray'][0] == 0x36FC
+    assert ig['m_cObjectArray'][0] == 0x372C
     assert ch['m_pObjectGame'][0] == 0x1C54
-    assert sp['m_posOld'][0] == 0x5362
+    assert sp['m_posOld'][0] == 0x49FC
     return {'pos': tr['m_pos'][0], 'vlist': tr['m_posVertList'][0],
             'terr': tr['m_terrainTable'][0], 'area': tr['m_pArea'][0],
             'mid': tr['m_id'][0],

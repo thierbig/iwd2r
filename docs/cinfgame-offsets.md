@@ -148,3 +148,32 @@ What *is* worth carrying forward:
 - The 32-bit probe (two commands above) reproduces the whole table on either host, so any future
   claim about this object's offsets can be checked in a minute instead of re-derived from the
   comments.
+
+## Fixed (2026-12-17, #246 layout B)
+
+`CInfGame` and every embedded class that contributed size or padding drift now carry
+`#pragma pack(push, 2)` and 32-bit `static_assert` pins:
+
+- `CInfGame` — size `0x50DE`; the ctor 0x59CC30 and the accessors pin every boundary
+  (`m_bGameLoaded +0x1B7E`, `m_cButtonArray +0x1C78`, `m_rgbMasterBitmap +0x3672`,
+  `m_cObjectArray +0x372C`, `m_gameSave +0x422C`, `m_cOptions +0x43EA`, `m_saveObjectList +0x4A4A`).
+- `CTimerWorld` `0x06`, `CMultiplayerSettings` `0xC6` (CPoint at `+0x92`), `CAIGroup` `0x22`
+  (`m_memberList +0x06`), `CGameObjectArray` `0x2E`, `CGameRemoteObjectArray` `0x86`,
+  `CGameSave` `0x1BE`, `CGameOptions` `0xDE` (`m_nNightmareMode +0xC2`), and `CVidBitmap` `0xBA`.
+- `CInfButtonArray` `0x19EA`: the 0x30-byte block at `+0x1680..+0x16B0` (m_buttonTypes at
+  `+0x16B0`, written at 0x5895E8), plus 0x10 bytes after our 0x1C-byte `CList` so the original
+  0x2C deque footprint still ends at `field_19B2` (`+0x19B2`).
+- `CVidBitmap`: the exe has a `CString` at `+0xB2` between `m_nBitCount` (`+0xB0`) and
+  `m_bDoubleSize` (`+0xB6`): ctor 0x7B2A40 stores the empty CString pointer from 0x8C1758 at
+  `+0xB2` and dtor 0x7B2DB0 destroys it. The field is declared as `field_B2`; no other exe access
+  reads it.
+
+`tools/ieex_layout_check.py`'s TSV is generated from an external IEexHelper checkout that was not
+available for regeneration here. After this fix the 30 rows for `CInfGame` whose IEexHelper
+offset matches the exe are cleared. Two TSV rows are IEexHelper discrepancies, not layout drift:
+`m_gameSave` (TSV 0x43E2) is at `+0x422C` in the exe (GetGameSave 0x453050 returns `ecx+0x422C`;
+ctor 0x59CE7D constructs it there and 0x59CEB6 starts `m_cOptions` at `+0x43EA`), and
+`m_nDifficultyLevel` (TSV 0x4456) is at `+0x4BD8` in the exe (SaveOptions 0x5AA7DA reads
+`+0x4BD8`; `+0x4456` is `m_cOptions + 0x43EA + 0x6C`, the option copy). The TSV regenerated
+against IEexHelper will keep those two rows until the IEexHelper definition/parser mismatch is
+settled.

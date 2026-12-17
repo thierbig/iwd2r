@@ -76,10 +76,10 @@ Waivers (exe vs ours, all compared through state/args unless noted):
     GetInfinity/GetBaldurMessage/GetObjectGame/Marshal) run unstubbed -
     all pure (lea/mov/cmp-or bodies verified); real calls are never
     recorded into calls_eq.
-15. field_mapped: after the #246 CWeather pack(2) fix, ours' compiled
-    offsets match the exe's 0x1a/0x1e/0x22/0x58/0x159 (field_map is now
-    identity); both sides' extents live-asserted. Storm members get no
-    writes (nested passthrough harmless).
+15. field_mapped: CWeather drift exe 0x1a/0x1e/0x22/0x58/0x159 (stale
+    src/CWeather.h comments) vs ours' compiled 0x1c/0x20/0x24/0x5c/0x161
+    bridged by field_map; both sides' extents live-asserted. Storm
+    members get no writes (nested passthrough harmless).
 16. Plants/seeds (chitin gate bytes, [gbc+0x1c54], options flags, area
     rain level, this seeds weather0/lightning) happen after Machine
     construction - runtime-visible only, not in the state baseline;
@@ -177,16 +177,16 @@ def build(side, inp, pe, addrs, ctx):
         assert net['m_bIsHost'][0] == 0x6E1
         oinf_rel = layout.our_offsets(pdb, 'CInfGame')['m_cOptions'][0]
         opts_rel = layout.our_offsets(pdb, 'CGameOptions')['m_bWeatherEnabled'][0]
-        assert oinf_rel == 0x43c8, hex(oinf_rel)
+        assert oinf_rel == 0x43ea, hex(oinf_rel)
         assert opts_rel == 0x80, hex(opts_rel)
         ainfd = layout.our_offsets(pdb, 'CGameArea')['m_cInfinity'][0]
         assert ainfd == 0x4d8, hex(ainfd)
         wu = layout.our_offsets(pdb, 'CWeather')
-        assert wu['m_snowStorm'][0] == 0x22
-        assert wu['m_rainStorm'][0] == 0x58
-        assert wu['m_rgbCurrentOverCastColor'][0] == 0x1a
-        assert wu['m_nDurationCounter'][0] == 0x1e
-        assert wu['m_bUpgrading'][0] == 0x159
+        assert wu['m_snowStorm'][0] == 0x24
+        assert wu['m_rainStorm'][0] == 0x5c
+        assert wu['m_rgbCurrentOverCastColor'][0] == 0x1c
+        assert wu['m_nDurationCounter'][0] == 0x20
+        assert wu['m_bUpgrading'][0] == 0x161
 
     m = Machine(side, pe, addrs[side], CASE['convention'], this, size, [
         ('pArea', parea, 0x520, 'ref'),
@@ -210,9 +210,9 @@ def build(side, inp, pe, addrs, ctx):
     # options flag: exe pgame+0x446a; ours m_cOptions(0x43c4) + m_bWeatherEnabled(0x80)
     flag = 0x446a if side == 'orig' else (oinf_rel + opts_rel)
     m.uc.mem_write(pgame + flag, struct.pack('<I', inp['wxenabled']))
-    # rain level: exe pinf(parea+0x4cc)+0x48; ours pinf(parea+0x4d0)+0x48
-    rain = 0x514 if side == 'orig' else (0x4d0 + 0x48)
-    m.uc.mem_write(parea + rain, struct.pack('<H', inp['rain']))
+    # lightning probability: CGameArea::m_header.m_lightningProbability is
+    # at pArea+0x48 on both sides (pinf+0x48 was the old mistaken plant).
+    m.uc.mem_write(parea + 0x48, struct.pack('<H', inp['rain']))
     # duration statics (waiver 6): runtime-initialized, zero in both raw
     # images - plant the exe initializer values on both sides
     for name, val in (('trans', 150), ('durmin', 5400),
