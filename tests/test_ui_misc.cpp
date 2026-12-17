@@ -2727,6 +2727,81 @@ TEST_CASE("travel: LeaveAreaLUA takes the member to the named area at its own po
     g_pChitin->cSoundMixer.CleanUp();
 }
 
+// LeaveAreaLUA (0x74B340) in a single-player game, a host session: with an
+// established connection and an unloaded destination the session arm calls
+// CBaldurMessage::RequestLeaveAreaLua (0x4373E0); its host arm refuses while
+// the world screen is paused (4 -> ACTION_NORMAL, nothing loaded), answers 0
+// for a save/load mode (ACTION_ERROR), and otherwise performs the host
+// travel through CInfGame::LeaveAreaLUA (0x5C3B20) and answers 1
+// (ACTION_DONE), loading the area at the action's destination point.
+TEST_CASE("travel: LeaveAreaLUA travels through the host permission exchange", "[uimisc][travel][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    CGameSprite* pSprite = PartyMember();
+    if (pSprite == NULL) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    HostSession session;
+    REQUIRE(session.Open());
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
+    CGameArea* pArea = pSprite->GetArea();
+    REQUIRE(pArea != NULL);
+    const CPoint ptStart = pSprite->GetPos();
+    SelectAlone(pSprite);
+    g_pChitin->cSoundMixer.Initialize(&g_pChitin->cWnd, 16, g_pChitin->GetNumberSoundChannels());
+    CWarp* pEngine = g_pChitin->pActiveEngine;
+    CGameArea* pHouse = pGame->GetArea(CString("AR1005"));
+    REQUIRE(pHouse == NULL);
+
+    CAIAction leave(CAIAction::LEAVEAREALUA, CString("AR1005"), CPoint(165, 224), 8);
+    leave.m_specificID2 = 0;
+    leave.m_string2 = "AR1005";
+
+    const BOOL bPaused = pWorld->m_bPaused;
+    pWorld->m_bPaused = TRUE;
+    CHECK(RunTravelAction(pSprite, leave) == CGameAIBase::ACTION_NORMAL);
+    pWorld->m_bPaused = bPaused;
+    CHECK(pGame->GetArea(CString("AR1005")) == NULL);
+    CHECK(pSprite->GetArea() == pArea);
+
+    const DWORD nSavedMode = pGame->GetGameSave()->m_mode;
+    pGame->GetGameSave()->m_mode = 0x182;
+    CHECK(RunTravelAction(pSprite, leave) == CGameAIBase::ACTION_ERROR);
+    pGame->GetGameSave()->m_mode = nSavedMode;
+    CHECK(pGame->GetArea(CString("AR1005")) == NULL);
+    CHECK(pSprite->GetArea() == pArea);
+
+    CHECK(RunTravelAction(pSprite, leave) == CGameAIBase::ACTION_DONE);
+    g_pBaldurChitin->GetMessageHandler()->AsynchronousUpdate();
+
+    pHouse = pGame->GetArea(CString("AR1005"));
+    REQUIRE(pHouse != NULL);
+    CHECK(pSprite->GetArea() == pHouse);
+    const CPoint pos = pSprite->GetPos();
+    INFO("pos " << pos.x << "," << pos.y);
+    CHECK(std::abs(pos.x - 165) <= 6 * CPathSearch::GRID_SQUARE_SIZEX);
+    CHECK(std::abs(pos.y - 224) <= 6 * CPathSearch::GRID_SQUARE_SIZEY);
+    CHECK(pArea->field_436 == 1);
+    CHECK(pGame->m_cTravelScreenArea == CResRef("AR1005"));
+
+    pSprite->RemoveFromArea();
+    pSprite->m_pos = ptStart;
+    pSprite->AddToArea(pArea, ptStart, 0, CGameObject::LIST_FRONT);
+    pGame->UnselectAll();
+    pGame->SelectCharacter(pSprite->GetId(), FALSE);
+    CHECK(pGame->GetVisibleArea() == pArea);
+    g_pChitin->pActiveEngine = pEngine;
+    g_pChitin->cSoundMixer.CleanUp();
+}
+
 // LeaveAreaName (0x74CDB0) on a party required region (To1100, flag 0x4) in
 // a single-player game, a host session: CBaldurMessage 0x438710 answers 0
 // while the game is paused (an error, nothing loaded), else the host makes

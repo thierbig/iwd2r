@@ -7306,6 +7306,54 @@ BOOLEAN CBaldurMessage::OnTimeChangeToServer(INT nMsgFrom, BYTE* pData, DWORD dw
     return TRUE;
 }
 
+// 0x4373E0
+// The leave-area-LUA permission exchange the action 110 handler calls when a
+// connection is established and the destination area is not loaded. A
+// single-player game is the host of an open null-provider session, so the
+// host arm is the live one: paused answers 4, a save-load mode or a
+// permitted dialog 0, an already loaded area 3, otherwise the host travel
+// (CInfGame::LeaveAreaLUA 0x5C3B20) runs and answers 1.
+BYTE CBaldurMessage::RequestLeaveAreaLua(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirection, CString sAreaName, CString sParchment)
+{
+    if (!g_pChitin->cNetwork.m_bConnectionEstablished) {
+        m_bLeaveAreaLuaRequestPending = FALSE;
+        return 0;
+    }
+
+    if (g_pChitin->cNetwork.m_bIsHost == TRUE) {
+        if (g_pBaldurChitin->m_pEngineWorld->m_bPaused == TRUE) {
+            m_bLeaveAreaLuaRequestPending = FALSE;
+            return 4;
+        }
+
+        CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+
+        if (pGame->GetGameSave()->m_mode == 0x182
+            || pGame->GetGameSave()->m_mode == 0x502
+            || pGame->GetMultiplayerSettings()->m_bHostPermittedDialog == TRUE) {
+            m_bLeaveAreaLuaRequestPending = FALSE;
+            return 0;
+        }
+
+        if (pGame->GetArea(sAreaName) != NULL) {
+            return 3;
+        }
+
+        pGame->LeaveAreaLUA(nCharacterId, nX, nY, nDirection, sAreaName, sParchment);
+        m_bLeaveAreaLuaRequestPending = FALSE;
+        return 1;
+    }
+
+    // NOTE: A client (0x437551-0x437936) sends the host its permit request
+    // (MSG_TYPE_LEAVEAREALUA, MSG_SUBTYPE_LEAVEAREALUA_PERMIT_REQUEST, with
+    // the character and point, the direction and both length-prefixed
+    // strings), marks it pending and answers 2 until the reply arrives. Not
+    // ported: iwd2r has no client (docs/adr/0002-single-player-only.md); it
+    // answers 0.
+    m_bLeaveAreaLuaRequestPending = FALSE;
+    return 0;
+}
+
 // 0x437950
 BOOLEAN CBaldurMessage::OnLeaveAreaLuaRequestToServer(INT nMsgFrom, BYTE* pByteMessage, DWORD dwSize)
 {
