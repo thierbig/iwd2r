@@ -5216,8 +5216,10 @@ void __cdecl WallRecordRenderIconOurs(int a1, const void* pos, const void* size,
     const void* resref, int doubleSize, uint32_t flags, int count, int forceCount, int secondCount,
     int forceSecond, uint32_t tint)
 {
+    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ours icon entry\n"); std::fclose(df); }
     WallLogRenderIcon(a1, pos, size, rect, resref, doubleSize, flags, count, forceCount, secondCount,
         forceSecond, tint);
+    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ours icon exit\n"); std::fclose(df); }
 }
 
 __declspec(noinline) void B2ProbeRenderIcon()
