@@ -20716,9 +20716,12 @@ BOOL CMessageSpriteUpdate::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     }
 
     if ((field_108 & 0x8000) != 0) {
-        for (INT nBit = 0; nBit < 256; nBit++) {
-            m_spellStates[nBit] = ((pData[cnt + nBit / 8] >> (nBit % 8)) & 1) != 0;
-        }
+        // The exe block-copies the 32-byte set (lea edi,[ebp+0x30]; rep movsd
+        // at 0x50D40D/0x50D415). std::bitset<256> is four little-endian
+        // 64-bit words on both MSVC and libstdc++, so the bytes land on the
+        // same bits.
+        static_assert(sizeof(m_spellStates) == 0x20, "256-bit set is 32 bytes");
+        memcpy(&m_spellStates, pData + cnt, 0x20);
         cnt += 0x20;
     }
 
@@ -20742,10 +20745,8 @@ BOOL CMessageSpriteUpdate::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     }
 
     if ((field_108 & 0x2000) != 0) {
-        DWORD dwVisualEffects = *reinterpret_cast<DWORD*>(pData + cnt);
-        for (INT nBit = 0; nBit < 32; nBit++) {
-            m_visualEffects[nBit] = ((dwVisualEffects >> nBit) & 1) != 0;
-        }
+        // One dword store in the exe (mov [ebp+0x50],edx at 0x50D490).
+        m_visualEffects = std::bitset<32>(*reinterpret_cast<DWORD*>(pData + cnt));
         cnt += sizeof(DWORD);
     }
 
