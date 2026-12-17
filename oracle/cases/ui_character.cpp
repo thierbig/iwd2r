@@ -6616,8 +6616,8 @@ void WallOnScriptItemSelectCase(CaseContext& ctx)
             reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
         reinterpret_cast<CUIControlTextDisplay*>(descText)->m_plstStrings =
             reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
-        Put<uint32_t>(text + 0xA7A, 0x112233);
-        Put<uint32_t>(descText + 0xA7A, 0x445566);
+        reinterpret_cast<CUIControlTextDisplay*>(text)->m_rgbTextColor = 0x112233;
+        reinterpret_cast<CUIControlTextDisplay*>(descText)->m_rgbTextColor = 0x445566;
         std::vector<uint8_t*> controls = { text, descText };
         uint8_t* panel = WallMakePanel(11, controls);
         std::vector<uint8_t*> panels = { panel };
