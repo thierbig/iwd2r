@@ -538,7 +538,7 @@ void CScreenWorld::EngineGameInit()
     field_10C0 = "";
     field_10C4 = 0;
     field_10C8 = 0;
-    field_10D8 = CGameObjectArray::INVALID_INDEX;
+    field_10D0 = CGameObjectArray::INVALID_INDEX;
     m_deltaTime = 0;
     m_nChatMessageCount = 0;
     m_movie = "";

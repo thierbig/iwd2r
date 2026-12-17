@@ -39,6 +39,13 @@ public:
     /* 0028 */ DWORD m_nStoreCount;
 };
 
+// The exe's CScreenStore is packed to 2, like its CBaldurEngine base: the
+// first virtual key sits at +0x106 (base size, 2 mod 4; ctor 0x670A0D lears
+// [esi+0x106] and loops 91 times at stride 8), the flags at +0x3DE
+// (0x671800), m_lGroupItems at +0x448 (0x670A2A) and the object spans
+// 0x14EA. Unpacked here the align-4 fields rounded every offset +2/+4
+// (m_lGroupItems at +0x44C).
+#pragma pack(push, 2)
 class CScreenStore : public CBaldurEngine {
 public:
     static const CString TOKEN_HP;
@@ -212,7 +219,7 @@ public:
     INT GetNumErrorButtons() { return m_nNumErrorButtons; }
 
     /* 0106 */ CKeyInfo m_pVirtualKeys[CSCREENSTORE_VIRTUAL_KEYS];
-    /* 039E */ BYTE m_pVirtualKeysFlags[CSCREENSTORE_VIRTUAL_KEYS];
+    /* 03DE */ BYTE m_pVirtualKeysFlags[CSCREENSTORE_VIRTUAL_KEYS];
     /* 0439 */ BOOLEAN m_bCtrlKeyDown;
     /* 043A */ BOOLEAN m_bShiftKeyDown;
     /* 043C */ BOOL m_bCapsLockKeyOn;
@@ -262,6 +269,29 @@ public:
     /* 14E2 */ int field_14E2;
     /* 14E6 */ int field_14E6;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CScreenStore) == 0x14EA,
+    "CScreenStore must span 0x14EA on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStore, m_pVirtualKeys) == 0x106,
+    "m_pVirtualKeys sits at CScreenStore+0x106 in the exe (ctor 0x670A0D)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStore, m_pVirtualKeysFlags) == 0x3DE,
+    "m_pVirtualKeysFlags sits at CScreenStore+0x3DE in the exe (0x671800)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStore, m_lGroupItems) == 0x448,
+    "m_lGroupItems sits at CScreenStore+0x448 in the exe (ctor 0x670A2A)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStore, m_lStoreItems) == 0x468,
+    "m_lStoreItems sits at CScreenStore+0x468 in the exe (ctor 0x670A37)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStore, m_lSpellItems) == 0x488,
+    "m_lSpellItems sits at CScreenStore+0x488 in the exe (ctor 0x670A49)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStore, m_lIdentifyItems) == 0x4A8,
+    "m_lIdentifyItems sits at CScreenStore+0x4A8 in the exe (ctor 0x670A5B)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStore, m_pStore) == 0x4E8,
+    "m_pStore sits at CScreenStore+0x4E8 in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStore, m_pBag) == 0x4EC,
+    "m_pBag sits at CScreenStore+0x4EC in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStore, field_14E6) == 0x14E6,
+    "field_14E6 sits at CScreenStore+0x14E6 in the exe (ctor 0x670B5A)");
+#pragma pack(pop)
 
 class CUIControlButtonStoreBarDone : public CUIControlButton {
 public:

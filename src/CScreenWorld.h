@@ -19,6 +19,13 @@ class CDeathSound;
 class CGameSprite;
 class CUIControlTextDisplay;
 
+// The exe's CScreenWorld is packed to 2, like its CBaldurEngine base: the
+// first member sits at +0x106 (base size, 2 mod 4), field_11E at +0x11E,
+// m_weather at +0xF46 and the object spans 0x1206. Unpacked here the align-4
+// fields rounded past the 2-aligned offsets (m_playerShutdown at +0x12C
+// against the exe's +0x12A; 0x68574D stores field_11E at [esi+0x11E],
+// 0x686388 stores m_playerShutdown at [esi+0x12A]).
+#pragma pack(push, 2)
 class CScreenWorld : public CBaldurEngine {
 public:
     static const LONG BORED_TIME;
@@ -155,7 +162,7 @@ public:
     /* 014E */ int field_14E;
     /* 0152 */ BOOL m_bPausedBeforePickParty;
     /* 0156 */ int m_bCheatKeysEnabled;
-    /* 015A */ int field_15A;
+    /* 015A */ short field_15A;
     /* 015C */ unsigned char field_15C;
     /* 015D */ unsigned char field_15D;
     /* 015E */ short field_15E;
@@ -176,6 +183,7 @@ public:
     /* 0F32 */ BOOL m_bForceViewSize;
     /* 0F36 */ BYTE m_waitingOnResize;
     /* 0F37 */ unsigned char field_F37;
+    /* 0F38 */ CString field_F38;
     /* 0F3C */ INT m_nTopContainerRow;
     /* 0F40 */ INT m_nTopGroupRow;
     /* 0F44 */ unsigned char field_F44;
@@ -193,7 +201,6 @@ public:
     /* 10D4 */ BOOLEAN m_bSetNightOnActivate;
     /* 10D5 */ BOOLEAN m_bSetDayOnActivate;
     /* 10D6 */ BOOL m_ambianceForce;
-    /* 10D8 */ int field_10D8;
     /* 10DA */ DWORD m_deltaTime;
     /* 10DE */ INT m_nChatMessageCount;
     /* 10E2 */ CResRef m_movie;
@@ -208,7 +215,9 @@ public:
     /* 1104 */ STRREF m_autoPauseName;
     /* 1108 */ int field_1108;
     /* 110C */ int field_110C;
+    /* 1110 */ unsigned char field_1110[40]; // spans +0x1110..+0x1138, no known exe accesses
     /* 1138 */ INT m_nPickPartyNumCharacters;
+    /* 113C */ unsigned char field_113C[16]; // spans +0x113C..+0x114C, no known exe accesses
     /* 114C */ int field_114C;
     /* 1150 */ unsigned char field_1150;
     /* 1151 */ BOOLEAN m_bEndMajorEventListenToJoin;
@@ -245,6 +254,7 @@ public:
     /* 11CA */ BYTE m_nAutoHideInterface;
     /* 11CC */ INT m_nAutoUnhideInterface;
     /* 11D0 */ CRect field_11D0;
+    /* 11E0 */ unsigned char field_11E0[12]; // spans +0x11E0..+0x11EC, no known exe accesses
     /* 11EC */ int field_11EC;
     /* 11F0 */ int field_11F0;
     /* 11F4 */ int field_11F4;
@@ -253,6 +263,47 @@ public:
     /* 1200 */ LONG m_nBlackOutCountDown;
     /* 1204 */ unsigned char field_1204;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CScreenWorld) == 0x1206,
+    "CScreenWorld must span 0x1206 on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_playerShutdown) == 0x12A,
+    "m_playerShutdown sits at CScreenWorld+0x12A in the exe (0x686388)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_bMenuKeyDown) == 0x132,
+    "m_bMenuKeyDown sits at CScreenWorld+0x132 in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_bHardPaused) == 0x146,
+    "m_bHardPaused sits at CScreenWorld+0x146 in the exe (0x685753)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_bPausedBeforePickParty) == 0x152,
+    "m_bPausedBeforePickParty sits at CScreenWorld+0x152 in the exe (0x68575F)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_internalLoadedDialog) == 0xEB0,
+    "m_internalLoadedDialog sits at CScreenWorld+0xEB0 in the exe (0x685678)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_nTopContainerRow) == 0xF3C,
+    "m_nTopContainerRow sits at CScreenWorld+0xF3C in the exe (0x68578B)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_bSetNightOnActivate) == 0x10D4,
+    "m_bSetNightOnActivate sits at CScreenWorld+0x10D4 in the exe (0x6864B2)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_deltaTime) == 0x10DA,
+    "m_deltaTime sits at CScreenWorld+0x10DA in the exe (0x68646B)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_movie) == 0x10E2,
+    "m_movie sits at CScreenWorld+0x10E2 in the exe (0x68570A)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_bInControlOfDialog) == 0x10EA,
+    "m_bInControlOfDialog sits at CScreenWorld+0x10EA in the exe (0x6857A3)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_bGameOverPanel) == 0x10EC,
+    "m_bGameOverPanel sits at CScreenWorld+0x10EC in the exe (0x686488)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_bEndMajorEventListenToJoin) == 0x1151,
+    "m_bEndMajorEventListenToJoin sits at CScreenWorld+0x1151 in the exe (0x6864BE)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_bEndMajorEventPauseStatus) == 0x1152,
+    "m_bEndMajorEventPauseStatus sits at CScreenWorld+0x1152 in the exe (0x6864C4)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_bRestPending) == 0x1170,
+    "m_bRestPending sits at CScreenWorld+0x1170 in the exe (0x6864E0)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_nPartySizeCheckStartDelay) == 0x1198,
+    "m_nPartySizeCheckStartDelay sits at CScreenWorld+0x1198 in the exe (0x68651D)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_bPlayEndCredits) == 0x119C,
+    "m_bPlayEndCredits sits at CScreenWorld+0x119C in the exe (0x68652F)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_bPendingReformParty) == 0x119E,
+    "m_bPendingReformParty sits at CScreenWorld+0x119E in the exe (0x686504)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorld, m_nAutoHideInterface) == 0x11CA,
+    "m_nAutoHideInterface sits at CScreenWorld+0x11CA in the exe (0x686559)");
+#pragma pack(pop)
 
 class CUIControlButtonWorldContainerSlot : public CUIControlButton {
 public:

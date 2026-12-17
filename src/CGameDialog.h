@@ -48,6 +48,12 @@ typedef struct {
     /* 0004 */ DWORD m_length;
 } CGameDialogFileScript;
 
+// The exe's CGameDialogSprite is packed to 2: field_56 sits at +0x56 (2 mod
+// 4; CScreenWorld ctor 0x6856BE clears that CString), m_bMusicThreadPriorityChanged
+// at +0x5A and m_nMusicThreadPriority at +0x5E, so the sprite spans 0x62
+// (CScreenWorld::m_internalLoadedDialog at +0xEB0, field_F12 at +0xF12).
+// Unpacked here the tail rounded to 0x64.
+#pragma pack(push, 2)
 class CGameDialogSprite {
 public:
     CGameDialogSprite();
@@ -81,6 +87,15 @@ public:
     /* 005A */ BOOL m_bMusicThreadPriorityChanged;
     /* 005E */ int m_nMusicThreadPriority;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+static_assert(sizeof(void*) != 4 || sizeof(CGameDialogSprite) == 0x62,
+    "CGameDialogSprite must span 0x62 on 32-bit builds (CScreenWorld::field_F12 follows at +0xF12)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameDialogSprite, field_56) == 0x56,
+    "field_56 sits at CGameDialogSprite+0x56 in the exe (0x6856BE)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameDialogSprite, m_nMusicThreadPriority) == 0x5E,
+    "m_nMusicThreadPriority sits at CGameDialogSprite+0x5E in the exe");
+#pragma pack(pop)
 
 class CGameDialogEntry : public CTypedPtrArray<CPtrArray, CGameDialogReply*> {
 public:

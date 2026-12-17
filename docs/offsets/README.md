@@ -38,6 +38,7 @@ Every row is a candidate, not a verdict: fix a layout only after an exe access (
 Adjudicated rows:
 
 - `CGameEffect` / `CGameEffectDamage` / `CGameEffectTimeStop` `m_secondaryType` (IEexHelper 0x4C, ours 0xCC): not drift. The exe reads and writes the field at object `+0xCC` (`0x48C310` ctor stores `in_ECX[0x33] = 1`, `0x4A3030` clears it, `0x4AED1A` and `0x4B5EA2` read `[this+0xCC]`), which is our compiled offset; IEexHelper's `CGameEffectBase` is itself 0xCC bytes and its `CGameEffect` embeds the effect-file block differently, leaving its `m_secondaryType` member at `0x4C` (0x80 shy). Pinned with 32-bit `offsetof` asserts in `src/CGameEffect.h`.
+- `CGameDialogSprite` size (IEexHelper 0x5E, ours 0x62): not drift. The exe's dialog sprite spans 0x62: `CScreenWorld::CScreenWorld` puts `m_internalLoadedDialog` at `+0xEB0` (`0x685678`) and the next member `field_F12` at `+0xF12` (`0x68F6AF` stores its CPoint), while the sprite ctor clears `field_56` at `+0x56` (`0x6856BE`). IEexHelper's struct is 4 bytes shy (its tail ends at 0x5E, omitting the final `m_nMusicThreadPriority` at `+0x5E..+0x62`). Pinned with 32-bit `offsetof` asserts in `src/CGameDialog.h`.
 
 ```
 python3 -I tools/ieex_layout_check.py <IEexHelper checkout> [docs/offsets]

@@ -61,12 +61,12 @@ runtime-initialized, the exe by static init 0x555370/0x555390, ours by
 - VOLUME_LIGHT/MEDIUM/HEAVY = 20/50/100 (src/CWeather.h constants): seeded
   ours-side only -- the exe folds them as immediates; ours reads its globals.
 
-Layout: exe members end 0x168 (m_nWindVolumeLevel DWORD 0x15E,
-m_nRainVolumeLevel 0x162, m_bReInitialize 0x166); ours m_sndWind 0xFC /
-m_bWindOn 0x160 / tail ends 0x174 -- every member write lands at a drifted
-offset, so the verdicts are EQUAL(layout); the calls, arguments and branch
-decisions compare in full.  All seeds come from ctx['off'][side] (exe frozen
-header comments, ours live PDB) plus the chain offsets read at run time --
+Layout: after the #246 CWeather pack(2) fix, both sides' members end at
+0x168 (m_sndWind 0xF4, m_bWindOn 0x158, m_nWindVolumeLevel DWORD 0x15E,
+m_nRainVolumeLevel 0x162, m_bReInitialize 0x166), so writes land at the
+same offsets; the calls, arguments and branch decisions still compare in
+full.  All seeds come from ctx['off'][side] (exe frozen header comments,
+ours live PDB) plus the chain offsets read at run time --
 exe listing literals (0x1C54 game ptr at 0x556ac8, 0x37E0/0x37E2 visible
 index + gameAreas at 0x556ad0/d6, areaType 0x40 at 0x556add), ours via
 layout.our_offsets / nested_offset.
@@ -96,7 +96,7 @@ CASE = {
     'ours': 'CWeather::SetWind',
     'convention': 'thiscall',
     'this_class': 'CWeather',
-    'this_size': 0x174,     # exe members end 0x168; ours tail ends 0x174
+    'this_size': 0x168,     # both sides' members end at 0x167, aligned 0x168
     'members': ('m_sndWind', 'm_bWindOn'),
     'field_mapped': True,
     'extra': {
