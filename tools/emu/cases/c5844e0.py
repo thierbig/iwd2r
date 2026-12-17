@@ -60,7 +60,7 @@ CASE = {
     'convention': 'cdecl',
     'this_class': None,
     'this_size': 0,
-    'members': [],
+    'members': (),
     'field_mapped': False,
     'returns': 'u32',
     'extra': {

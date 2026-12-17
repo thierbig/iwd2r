@@ -48,7 +48,6 @@ fixture tricks:
 import struct
 from pathlib import Path
 
-from machine import HEAP_LO, TIB_LO
 
 NODE_PAGE = 0x30000000      # CList node: pNext, pPrev, data
 ITEM_PAGE = 0x31000000      # CItem: resref at exe +0xC / ours probed
@@ -57,7 +56,6 @@ ITEM_PAGE = 0x31000000      # CItem: resref at exe +0xC / ours probed
 # standard heap write-seq / final-state lane at the same address -- no
 # image watch needed (ours-side watch addresses must be symbolic, and a
 # fixture page has no symbol).
-ENTRY = HEAP_LO + 0x2000    # CVariable at +0, m_intValue +0x28, pNext +0x54
 AREA_PAGE = 0x33000000      # CGameArea: m_namedCreatures (exe +0xADA / ours probed)
 BUCKETS_PAGE = 0x34000000   # 512 hash-bucket dwords
 SB_PAGE = 0x35000000        # HC_SLOT_NAME: CString header at +0xF4, text at +0x100
@@ -113,7 +111,9 @@ CASE = {
 }
 
 def build(side, inp, pe, addrs, ctx):
-    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    from machine import BLK_LO, BLK_PTR, HEAP_LO, Machine, TIB_LO, blk_alloc
+    # CVariable at +0, m_intValue +0x28, pNext +0x54
+    ENTRY = HEAP_LO + 0x2000
     BLK_PTR[0] = BLK_LO
     pack = struct.pack
     # every extra key is consumed by exactly one side (fk/ak/rk -> exe stubs,

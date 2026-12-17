@@ -30,7 +30,6 @@ dispatch proceeds).
 import struct
 from pathlib import Path
 
-from machine import BLK_LO, BLK_PTR, STUB_PAGE, Machine, blk_alloc
 
 THIS_ALLOC = 0x400  # exe live end 0x346
 
@@ -65,6 +64,7 @@ CASE = {
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, STUB_PAGE, blk_alloc
     BLK_PTR[0] = BLK_LO
     import layout
     pdb = Path(pe.path).with_suffix('.pdb')

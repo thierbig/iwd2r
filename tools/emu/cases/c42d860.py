@@ -120,7 +120,6 @@ INVALID id.  Returns void on both sides.
 
 import struct
 from pathlib import Path
-from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
 
 CASE = {
     'name': 'CBaldurMessage::UpdateDemandCharacters',

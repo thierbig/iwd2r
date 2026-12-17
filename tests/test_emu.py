@@ -452,7 +452,12 @@ class CaseContractTests(unittest.TestCase):
                           f"{name}: CASE['returns'] must declare the EAX contract")
             self.assertIn(mod.CASE['convention'], ('thiscall', 'cdecl'))
             self.assertIsInstance(mod.CASE['this_size'], int)
-            self.assertGreater(mod.CASE['this_size'], 0)
+            if mod.CASE['convention'] == 'thiscall':
+                self.assertGreater(mod.CASE['this_size'], 0)
+            else:
+                # cdecl free-function cases pass no this at all (this_addr 0):
+                # this_size 0 is the honest shape (c428ad0, c4ec350, c5844e0).
+                self.assertGreaterEqual(mod.CASE['this_size'], 0)
             self.assertIsInstance(mod.CASE['members'], tuple)
             self.assertTrue(all(isinstance(m, str) for m in mod.CASE['members']))
             for key, spec in mod.CASE['extra'].items():

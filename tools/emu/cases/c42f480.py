@@ -114,7 +114,6 @@ both sides (exe EAX garbage vs ours TRUE -- see above).
 
 import struct
 from pathlib import Path
-from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
 
 CASE = {
     'name': 'CBaldurMessage::BroadcastDemandCharacterSlotReply',
