@@ -56,6 +56,14 @@ public:
     /* 004C */ RESID m_nID;
 };
 
+// The exe compiles CResHelper instantiations at pack(2): in CVidBitmap the
+// helper subobject sits at [0xA0,0xB0) (pRes/cResRef handled by ctor 0x7B2AD0
+// and dtor 0x7B2DB0) and the following member starts at the unaligned 0xB0.
+// Its members (0x0/0x4/0x8, size 0x10) are naturally aligned already, so
+// pack(2) moves nothing; it only drops the template's alignment from 4 to 2
+// so CVidBitmap rounds to the exe sizeof 0xBA instead of 0xBC. CRes itself
+// is untouched.
+#pragma pack(push, 2)
 template <class T, int nType>
 class CResHelper {
 public:
@@ -144,5 +152,6 @@ public:
         }
     }
 };
+#pragma pack(pop)
 
 #endif /* CRES_H_ */

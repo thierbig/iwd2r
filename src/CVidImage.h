@@ -11,6 +11,12 @@
 
 class CResTile;
 
+// The exe compiles the CVidImage family at pack(2): CVidBitmap's ctor stores
+// a DWORD at the unaligned offset 0xB2 (0x7B2A9C in ctor 0x7B2A40). All
+// member offsets (0x0/0x4/0x28, size 0xA0) are naturally aligned already, so
+// pack(2) moves nothing here; it only drops the class alignment from 4 to 2
+// so derived CVidBitmap rounds to the exe sizeof 0xBA instead of 0xBC.
+#pragma pack(push, 2)
 class CVidImage {
 public:
     static DWORD rgbTempPal[256];
@@ -36,6 +42,7 @@ public:
     /* 0004 */ CVidPalette m_cPalette;
     /* 0028 */ CVIDIMG_PALETTEAFFECT m_paletteAffects;
 };
+#pragma pack(pop)
 
 class CVidTile : public CVidImage {
 public:
