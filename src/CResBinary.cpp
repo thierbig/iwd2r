@@ -31,3 +31,15 @@ void* CResBinary::Demand()
 
     return pData;
 }
+
+// 0x402980
+int CResBinary::Release()
+{
+    int result = CRes::Release();
+
+    if (GetDemands() <= 0) {
+        field_54 = 0;
+    }
+
+    return result;
+}
