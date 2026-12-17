@@ -2175,7 +2175,7 @@ void CScreenCharacter::UpdateInformationPanel()
     UTIL_ASSERT(pPanel != NULL);
 
     UpdateLabel(pPanel, 0x10000004, "%s", (LPCSTR)FetchString(17088));
-    UpdateLabel(pPanel, 0x10000005, "%s", (LPCSTR)FetchString(24766));
+    UpdateLabel(pPanel, 0x10000005, "%s", (LPCSTR)FetchString(23998));
     UpdateLabel(pPanel, 0x10000006, "%s", (LPCSTR)FetchString(36361));
     UpdateLabel(pPanel, 0x10000007, "%s", (LPCSTR)FetchString(41403));
     UpdateLabel(pPanel, 0x10000008, "%s", (LPCSTR)FetchString(41393));
