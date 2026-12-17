@@ -7863,6 +7863,827 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
     }
 }
 
+// --- 0x5DC9D0 CScreenCharacter::UpdateGeneralInformation --------------------
+
+void __fastcall WallRecordUpdateSavingThrows(void* self, void* edx, void* text, void* dstats)
+{
+    (void)edx;
+    const uint8_t* d = static_cast<const uint8_t*>(dstats);
+    WallAdd(std::string("savingThrows self=") + (self == g_wallScreen ? "1" : "0") + " text="
+        + Num(WallSelfTag(text)) + " level=" + Num(d != nullptr ? d[0x46] : 0));
+}
+
+__declspec(noinline) void B2ProbeUpdateSavingThrows(CScreenCharacter* self, CUIControlTextDisplay* text,
+    CDerivedStats& dstats)
+{
+    self->UpdateSavingThrows(text, dstats);
+    g_wallProbeSink = 180;
+}
+
+void __fastcall WallRecordClassMixedOriginal(void* self, void* edx, uint32_t classArg, uint32_t spec, uint32_t flags,
+    void* out, int a5)
+{
+    (void)self;
+    (void)edx;
+    const uint32_t cls = classArg & 0xFF;
+    std::string text = "class" + Num(cls) + ":" + Num(spec) + ":" + Num(flags);
+    WallAdd("classMixed class=" + Num(cls) + " spec=" + Num(spec) + " flags=" + Num(flags) + " a5=" + Num(a5));
+    WallFillOriginalString(out, text);
+}
+
+void __fastcall WallRecordClassMixedOurs(void* self, void* edx, uint32_t classArg, uint32_t spec, uint32_t flags,
+    void* out, int a5)
+{
+    (void)self;
+    (void)edx;
+    const uint32_t cls = classArg & 0xFF;
+    std::string text = "class" + Num(cls) + ":" + Num(spec) + ":" + Num(flags);
+    WallAdd("classMixed class=" + Num(cls) + " spec=" + Num(spec) + " flags=" + Num(flags) + " a5=" + Num(a5));
+    WallFillOursString(out, text);
+}
+
+__declspec(noinline) void B2ProbeClassMixed(CRuleTables* self, BYTE cls, DWORD spec, DWORD flags, CString& out, int a5)
+{
+    self->GetClassStringMixed(cls, spec, flags, out, a5);
+    g_wallProbeSink = 181;
+}
+
+void __fastcall WallRecordAlignmentMixedOriginal(void* self, void* edx, uint32_t alignArg, void* out)
+{
+    (void)self;
+    (void)edx;
+    const uint32_t align = alignArg & 0xFF;
+    WallAdd("alignmentMixed align=" + Num(align));
+    WallFillOriginalString(out, "align" + Num(align));
+}
+
+void __fastcall WallRecordAlignmentMixedOurs(void* self, void* edx, uint32_t alignArg, void* out)
+{
+    (void)self;
+    (void)edx;
+    const uint32_t align = alignArg & 0xFF;
+    WallAdd("alignmentMixed align=" + Num(align));
+    WallFillOursString(out, "align" + Num(align));
+}
+
+__declspec(noinline) void B2ProbeAlignmentMixed(CRuleTables* self, BYTE align, CString& out)
+{
+    self->GetAlignmentStringMixed(align, out);
+    g_wallProbeSink = 182;
+}
+
+void __fastcall WallRecordStateDescOriginal(void* self, void* edx, int state, void* out)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("stateDesc state=" + Num(state));
+    WallFillOriginalString(out, "state" + Num(state));
+}
+
+void __fastcall WallRecordStateDescOurs(void* self, void* edx, int state, void* out)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("stateDesc state=" + Num(state));
+    WallFillOursString(out, "state" + Num(state));
+}
+
+__declspec(noinline) void B2ProbeStateDesc(CRuleTables* self, INT state, CString& out)
+{
+    self->GetCharacterStateDescription(state, out);
+    g_wallProbeSink = 183;
+}
+
+uint32_t __fastcall WallRecordNextLevelXP(void* self, void* edx, uint32_t levelArg)
+{
+    (void)self;
+    (void)edx;
+    const uint32_t level = levelArg & 0xFF;
+    WallAdd("nextLevelXP level=" + Num(level));
+    return 100000 + level;
+}
+
+__declspec(noinline) uint32_t B2ProbeNextLevelXP(CRuleTables* self, BYTE level)
+{
+    const uint32_t result = self->GetNextLevelXP(level);
+    g_wallProbeSink = 184;
+    return result;
+}
+
+int32_t g_wallEncMod;
+
+int32_t __fastcall WallRecordEncumbrance(void* self, void* edx, void* sprite)
+{
+    (void)self;
+    (void)edx;
+    WallAdd(std::string("encumbrance sprite=") + (sprite == g_wallSprite ? "1" : "0"));
+    return g_wallEncMod;
+}
+
+__declspec(noinline) int32_t B2ProbeEncumbrance(CRuleTables* self, CGameSprite* sprite)
+{
+    const int32_t result = self->GetEncumbranceMod(sprite);
+    g_wallProbeSink = 185;
+    return result;
+}
+
+int32_t g_wallHatedBonus;
+
+int32_t __fastcall WallRecordHatedRaceBonus(void* self, void* edx, const uint8_t* race, const void* bstats)
+{
+    (void)self;
+    (void)edx;
+    (void)bstats;
+    const int32_t value = race != nullptr ? *race : 0;
+    WallAdd("hatedRaceBonus race=" + Num(value));
+    return g_wallHatedBonus;
+}
+
+__declspec(noinline) int32_t B2ProbeHatedRaceBonus(CRuleTables* self, BYTE& race, const CCreatureFileHeader& bstats)
+{
+    const int32_t result = self->GetHatedRaceBonus(race, bstats);
+    g_wallProbeSink = 186;
+    return result;
+}
+
+int32_t g_wallWholeness;
+int32_t g_wallLathander;
+
+int32_t __fastcall WallRecordWholeness(void* self, void* edx, const void* typeAI, void* dstats)
+{
+    (void)self;
+    (void)edx;
+    const uint8_t* t = static_cast<const uint8_t*>(typeAI);
+    const uint8_t* d = static_cast<const uint8_t*>(dstats);
+    WallAdd("wholeness classMask=" + Num(t != nullptr ? t[0x18] : 0) + " level="
+        + Num(d != nullptr ? d[0x46] : 0));
+    return g_wallWholeness;
+}
+
+__declspec(noinline) int32_t B2ProbeWholeness(CRuleTables* self, const CAIObjectType& typeAI, CDerivedStats& DStats)
+{
+    const int32_t result = self->GetWholenessOfBodyAmount(typeAI, DStats);
+    g_wallProbeSink = 187;
+    return result;
+}
+
+int32_t __fastcall WallRecordLathander(void* self, void* edx, const void* typeAI, void* dstats)
+{
+    (void)self;
+    (void)edx;
+    const uint8_t* t = static_cast<const uint8_t*>(typeAI);
+    const uint8_t* d = static_cast<const uint8_t*>(dstats);
+    WallAdd("lathander classMask=" + Num(t != nullptr ? t[0x18] : 0) + " level="
+        + Num(d != nullptr ? d[0x46] : 0));
+    return g_wallLathander;
+}
+
+__declspec(noinline) int32_t B2ProbeLathander(CRuleTables* self, const CAIObjectType& typeAI, CDerivedStats& DStats)
+{
+    const int32_t result = self->GetLathanderRenewalAmount(typeAI, DStats);
+    g_wallProbeSink = 188;
+    return result;
+}
+
+uint32_t __fastcall WallRecordSpellcasterClass(void* self, void* edx, const uint32_t* index)
+{
+    (void)self;
+    (void)edx;
+    const uint32_t i = index != nullptr ? *index : 0;
+    static const uint32_t classes[7] = { CAIOBJECTTYPE_C_BARD, CAIOBJECTTYPE_C_CLERIC,
+        CAIOBJECTTYPE_C_DRUID, CAIOBJECTTYPE_C_PALADIN, CAIOBJECTTYPE_C_RANGER,
+        CAIOBJECTTYPE_C_SORCERER, CAIOBJECTTYPE_C_WIZARD };
+    const uint32_t cls = i < 7 ? classes[i] : CAIOBJECTTYPE_C_WIZARD;
+    WallAdd("spellcasterClass index=" + Num(i) + " class=" + Num(cls));
+    return cls;
+}
+
+__declspec(noinline) uint32_t B2ProbeSpellcasterClass(CInfGame* self, const UINT& index)
+{
+    const uint32_t result = self->GetSpellcasterClass(index);
+    g_wallProbeSink = 189;
+    return result;
+}
+
+uint32_t g_wallSpecialization;
+uint32_t g_wallClassMask;
+BYTE g_wallClassLevels[12];
+uint32_t g_wallECL;
+uint32_t g_wallFavoredClass;
+uint32_t g_wallFavoredSpec;
+int32_t g_wallMcPenalty;
+uint32_t g_wallMonkBonus;
+uint8_t g_wallFeatActive[512];
+int32_t g_wallFeatRanks[512];
+
+uint32_t __fastcall WallRecordGetSpecialization(void* self, void* edx)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("specialization " + Num(g_wallSpecialization));
+    return g_wallSpecialization;
+}
+
+__declspec(noinline) uint32_t B2ProbeGetSpecialization(CGameSprite* self)
+{
+    const uint32_t result = self->GetSpecialization();
+    g_wallProbeSink = 190;
+    return result;
+}
+
+int32_t __fastcall WallRecordHasClassMask(void* self, void* edx, uint32_t mask)
+{
+    (void)self;
+    (void)edx;
+    const bool result = (mask & g_wallClassMask) != 0;
+    WallAdd("hasClassMask mask=" + Num(mask) + " result=" + (result ? "1" : "0"));
+    return result ? 1 : 0;
+}
+
+__declspec(noinline) int32_t B2ProbeHasClassMask(CGameSprite* self, DWORD mask)
+{
+    const int32_t result = self->HasClassMask(mask) ? 1 : 0;
+    g_wallProbeSink = 191;
+    return result;
+}
+
+int32_t __fastcall WallRecordHasClassLevel(void* self, void* edx, int clsArg)
+{
+    (void)self;
+    (void)edx;
+    const int cls = clsArg & 0xFF;
+    const bool result = cls >= 1 && cls <= 11 && g_wallClassLevels[cls - 1] != 0;
+    WallAdd("hasClassLevel class=" + Num(cls) + " result=" + (result ? "1" : "0"));
+    return result ? 1 : 0;
+}
+
+__declspec(noinline) int32_t B2ProbeHasClassLevel(CGameSprite* self, INT cls)
+{
+    const int32_t result = self->HasClassLevel(cls) ? 1 : 0;
+    g_wallProbeSink = 192;
+    return result;
+}
+
+int32_t __fastcall WallRecordGetClassLevel(void* self, void* edx, int clsArg)
+{
+    (void)self;
+    (void)edx;
+    const int cls = clsArg & 0xFF;
+    const int32_t result = (cls >= 1 && cls <= 11) ? g_wallClassLevels[cls - 1] : 0;
+    WallAdd("getClassLevel class=" + Num(cls) + " result=" + Num(result));
+    return result;
+}
+
+__declspec(noinline) int32_t B2ProbeGetClassLevel(CGameSprite* self, INT cls)
+{
+    const int32_t result = self->GetClassLevel(cls);
+    g_wallProbeSink = 193;
+    return result;
+}
+
+int32_t __fastcall WallRecordEffectiveLevel(void* self, void* edx)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("effectiveLevel " + Num(g_wallECL));
+    return static_cast<int32_t>(g_wallECL);
+}
+
+__declspec(noinline) int32_t B2ProbeEffectiveLevel(CGameSprite* self)
+{
+    const int32_t result = self->GetEffectiveCharacterLevel();
+    g_wallProbeSink = 194;
+    return result;
+}
+
+int32_t __fastcall WallRecordRacialFavoredClass(void* self, void* edx, uint32_t* specOut)
+{
+    (void)self;
+    (void)edx;
+    if (specOut != nullptr) {
+        *specOut = g_wallFavoredSpec;
+    }
+    WallAdd("racialFavoredClass " + Num(g_wallFavoredClass) + " spec=" + Num(g_wallFavoredSpec));
+    return static_cast<int32_t>(g_wallFavoredClass);
+}
+
+__declspec(noinline) int32_t B2ProbeRacialFavoredClass(CGameSprite* self, DWORD& spec)
+{
+    const int32_t result = self->GetRacialFavoredClass(spec);
+    g_wallProbeSink = 195;
+    return result;
+}
+
+int32_t __fastcall WallRecordMulticlassPenalty(void* self, void* edx)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("multiclassPenalty " + Num(g_wallMcPenalty));
+    return g_wallMcPenalty;
+}
+
+__declspec(noinline) int32_t B2ProbeMulticlassPenalty(CGameSprite* self)
+{
+    const int32_t result = self->GetMulticlassingPenalty();
+    g_wallProbeSink = 196;
+    return result;
+}
+
+int32_t __fastcall WallRecordFeatActive(void* self, void* edx, uint32_t feat)
+{
+    (void)self;
+    (void)edx;
+    const bool result = feat < 512 && g_wallFeatActive[feat] != 0;
+    WallAdd("featActive feat=" + Num(feat) + " result=" + (result ? "1" : "0"));
+    return result ? 1 : 0;
+}
+
+__declspec(noinline) int32_t B2ProbeFeatActive(CGameSprite* self, UINT feat)
+{
+    const int32_t result = self->sub_763150(feat) ? 1 : 0;
+    g_wallProbeSink = 197;
+    return result;
+}
+
+int32_t __fastcall WallRecordFeatRanks(void* self, void* edx, uint32_t feat)
+{
+    (void)self;
+    (void)edx;
+    const int32_t result = feat < 512 ? g_wallFeatRanks[feat] : 0;
+    WallAdd("featRanks feat=" + Num(feat) + " result=" + Num(result));
+    return result;
+}
+
+__declspec(noinline) int32_t B2ProbeFeatRanks(CGameSprite* self, UINT feat)
+{
+    const int32_t result = self->sub_726270(feat);
+    g_wallProbeSink = 198;
+    return result;
+}
+
+int32_t __fastcall WallRecordMonkBonus(void* self, void* edx)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("monkBonus " + Num(g_wallMonkBonus));
+    return static_cast<int32_t>(g_wallMonkBonus);
+}
+
+__declspec(noinline) int32_t B2ProbeMonkBonus(CGameSprite* self)
+{
+    const int32_t result = self->sub_723F60();
+    g_wallProbeSink = 199;
+    return result;
+}
+
+constexpr uintptr_t kOrigUpdateSavingThrows = 0x5D79B0;
+constexpr uintptr_t kOrigClassMixed = 0x544120;
+constexpr uintptr_t kOrigAlignmentMixed = 0x545490;
+constexpr uintptr_t kOrigStateDesc = 0x5446B0;
+constexpr uintptr_t kOrigNextLevelXP = 0x5438D0;
+constexpr uintptr_t kOrigEncumbrance = 0x546AA0;
+constexpr uintptr_t kOrigHatedRaceBonus = 0x546860;
+constexpr uintptr_t kOrigWholeness = 0x5449F0;
+constexpr uintptr_t kOrigLathander = 0x544A20;
+constexpr uintptr_t kOrigSpellcasterClass = 0x5CA730;
+constexpr uintptr_t kOrigGetSpecialization = 0x728570;
+constexpr uintptr_t kOrigHasClassMask = 0x762740;
+constexpr uintptr_t kOrigHasClassLevel = 0x762830;
+constexpr uintptr_t kOrigGetClassLevel = 0x762760;
+constexpr uintptr_t kOrigEffectiveLevel = 0x764520;
+constexpr uintptr_t kOrigRacialFavoredClass = 0x764590;
+constexpr uintptr_t kOrigMulticlassPenalty = 0x7646E0;
+constexpr uintptr_t kOrigFeatActive = 0x763150;
+constexpr uintptr_t kOrigFeatRanks = 0x726270;
+constexpr uintptr_t kOrigMonkBonus = 0x723F60;
+
+void WallUpdateGeneralInformationCase(CaseContext& ctx)
+{
+    struct Arm {
+        int level;
+        BYTE classLevels[11];
+        DWORD classMask;
+        DWORD generalState;
+        int xp;
+        int ecl;
+        BYTE race, sub, gender, alignment;
+        int turnUndead;
+        int layOnHands;
+        int mcPenalty;
+        uint32_t favoredClass;
+        uint32_t favoredSpec;
+        uint32_t specialization;
+        int wholeness;
+        int lathander;
+        int encMod;
+        int hatedBonus;
+        int maxReturn;
+        int maxBonus;
+        const char* activeFeats;
+        int featRanks[512];
+        int resistFire, resistCold, resistElectricity, resistAcid, resistMagic, resistMissile, resistPoison;
+        int resistCrushing, resistPiercing, resistSlashing, magicDamage;
+        BYTE favoredEnemies[16];
+    };
+    Arm arms[4] = {};
+    // Arm 0: minimal fighter.
+    arms[0].level = 1;
+    arms[0].classLevels[4] = 1;
+    arms[0].classMask = 0x10;
+    arms[0].generalState = 0;
+    arms[0].xp = 1234;
+    arms[0].ecl = 1;
+    arms[0].race = 1;
+    arms[0].sub = 0;
+    arms[0].gender = 1;
+    arms[0].alignment = 0x11;
+    arms[0].favoredClass = CAIOBJECTTYPE_C_FIGHTER;
+    arms[0].favoredSpec = 0;
+    arms[0].specialization = 0;
+    arms[0].encMod = 100;
+    arms[0].maxReturn = 0;
+    arms[0].maxBonus = 0;
+    arms[0].activeFeats = "";
+    arms[0].favoredEnemies[0] = CAIOBJECTTYPE_R_NO_RACE;
+    // Arm 1: rich multiclass, dead, all branch stubs on.
+    arms[1].level = 18;
+    arms[1].classLevels[8] = 2;
+    arms[1].classLevels[5] = 8;
+    arms[1].classLevels[6] = 2;
+    arms[1].classLevels[7] = 2;
+    arms[1].classLevels[2] = 2;
+    arms[1].classLevels[10] = 2;
+    arms[1].classMask = 0x00000796;
+    arms[1].generalState = 0x800;
+    arms[1].xp = 99999;
+    arms[1].ecl = 21;
+    arms[1].race = 3;
+    arms[1].sub = 1;
+    arms[1].gender = 2;
+    arms[1].alignment = 0x22;
+    arms[1].turnUndead = 5;
+    arms[1].layOnHands = 12;
+    arms[1].mcPenalty = 20;
+    arms[1].favoredClass = CAIOBJECTTYPE_C_WIZARD;
+    arms[1].favoredSpec = 0x100;
+    arms[1].specialization = 0x200;
+    arms[1].wholeness = 16;
+    arms[1].lathander = 4;
+    arms[1].encMod = 75;
+    arms[1].hatedBonus = 3;
+    arms[1].maxReturn = 9;
+    arms[1].maxBonus = 1;
+    arms[1].activeFeats = "expertise";
+    arms[1].featRanks[CGAMESPRITE_FEAT_EXPERTISE] = 2;
+    arms[1].resistFire = 5;
+    arms[1].resistCold = 6;
+    arms[1].resistElectricity = 7;
+    arms[1].resistAcid = 8;
+    arms[1].resistMagic = 9;
+    arms[1].resistMissile = 10;
+    arms[1].resistPoison = 11;
+    arms[1].resistCrushing = 12;
+    arms[1].resistPiercing = 13;
+    arms[1].resistSlashing = 14;
+    arms[1].magicDamage = 15;
+    const BYTE favored1[16] = { CAIOBJECTTYPE_R_OGRE, CAIOBJECTTYPE_R_GOBLIN, CAIOBJECTTYPE_R_UNDEAD, 0xFE, 0xFF };
+    std::memcpy(arms[1].favoredEnemies, favored1, 16);
+    // Arm 2: active feats and bard/sorcerer bonus spells.
+    arms[2].level = 5;
+    arms[2].classLevels[1] = 3;
+    arms[2].classLevels[9] = 2;
+    arms[2].classMask = CLASSMASK_BARD | CLASSMASK_SORCERER;
+    arms[2].generalState = 0;
+    arms[2].xp = 5000;
+    arms[2].ecl = 5;
+    arms[2].race = 2;
+    arms[2].sub = 1;
+    arms[2].gender = 1;
+    arms[2].alignment = 0x12;
+    arms[2].favoredClass = CAIOBJECTTYPE_C_BARD;
+    arms[2].favoredSpec = 0;
+    arms[2].specialization = 0;
+    arms[2].encMod = 90;
+    arms[2].hatedBonus = 1;
+    arms[2].maxReturn = 2;
+    arms[2].maxBonus = 2;
+    arms[2].activeFeats = "all";
+    for (int feat : { CGAMESPRITE_FEAT_ARTERIAL_STRIKE, CGAMESPRITE_FEAT_EXPERTISE, CGAMESPRITE_FEAT_HAMSTRING,
+             CGAMESPRITE_FEAT_POWER_ATTACK, CGAMESPRITE_FEAT_RAPID_SHOT }) {
+        arms[2].featRanks[feat] = 1;
+    }
+    arms[2].favoredEnemies[0] = CAIOBJECTTYPE_R_NO_RACE;
+    // Arm 3: level 30 Godhood, three classes with no features.
+    arms[3].level = 30;
+    arms[3].classLevels[0] = 10;
+    arms[3].classLevels[4] = 10;
+    arms[3].classLevels[10] = 10;
+    arms[3].classMask = 0;
+    arms[3].generalState = 0;
+    arms[3].xp = 0;
+    arms[3].ecl = 30;
+    arms[3].race = 6;
+    arms[3].sub = 1;
+    arms[3].gender = 1;
+    arms[3].alignment = 0x21;
+    arms[3].favoredClass = CAIOBJECTTYPE_C_FIGHTER;
+    arms[3].favoredSpec = 0;
+    arms[3].specialization = 0;
+    arms[3].encMod = 100;
+    arms[3].maxReturn = 0;
+    arms[3].maxBonus = 0;
+    arms[3].activeFeats = "";
+    arms[3].favoredEnemies[0] = CAIOBJECTTYPE_R_NO_RACE;
+
+    for (const Arm& arm : arms) {
+        ctx.SetInputs("level " + Num(arm.level) + ", mask " + Num(arm.classMask) + ", state " + Num(arm.generalState)
+            + ", xp " + Num(arm.xp) + ", ecl " + Num(arm.ecl) + ", feats " + arm.activeFeats);
+        std::vector<std::string> originalLog;
+        std::vector<std::string> originalTokens;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            Put<uint32_t>(sprite, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallFullSpriteVtable())));
+            uint8_t* derived = sprite + kSpriteDerivedStatsOffset;
+            uint8_t* base = sprite + kSpriteBaseStats;
+            Put<uint32_t>(derived + 0x00, arm.generalState);
+            Put<SHORT>(derived + 0x04, 40);
+            Put<uint8_t>(derived + 0x46, static_cast<uint8_t>(arm.level));
+            for (int i = 0; i < 11; i++) {
+                Put<uint8_t>(derived + 0x47 + i, arm.classLevels[i]);
+            }
+            Put<SHORT>(derived + 0x54, 12);
+            Put<SHORT>(derived + 0x56, 13);
+            Put<SHORT>(derived + 0x58, 14);
+            Put<SHORT>(derived + 0x5A, 15);
+            Put<SHORT>(derived + 0x5C, 16);
+            Put<SHORT>(derived + 0x5E, 17);
+            Put<int32_t>(derived + 0x64, arm.xp);
+            Put<SHORT>(derived + 0x90, static_cast<SHORT>(arm.turnUndead));
+            Put<SHORT>(derived + 0x94, static_cast<SHORT>(arm.layOnHands));
+            Put<uint32_t>(derived + 0xA2, arm.specialization);
+            Put<uint32_t>(derived + 0x00, arm.generalState);
+            Put<SHORT>(derived + 0x22, static_cast<SHORT>(arm.resistFire));
+            Put<SHORT>(derived + 0x24, static_cast<SHORT>(arm.resistCold));
+            Put<SHORT>(derived + 0x26, static_cast<SHORT>(arm.resistElectricity));
+            Put<SHORT>(derived + 0x28, static_cast<SHORT>(arm.resistAcid));
+            Put<SHORT>(derived + 0x2A, static_cast<SHORT>(arm.resistMagic));
+            Put<SHORT>(derived + 0x30, static_cast<SHORT>(arm.resistSlashing));
+            Put<SHORT>(derived + 0x32, static_cast<SHORT>(arm.resistCrushing));
+            Put<SHORT>(derived + 0x34, static_cast<SHORT>(arm.resistPiercing));
+            Put<SHORT>(derived + 0x36, static_cast<SHORT>(arm.resistMissile));
+            Put<SHORT>(derived + 0xB8, static_cast<SHORT>(arm.magicDamage));
+            Put<SHORT>(derived + 0xBA, static_cast<SHORT>(arm.resistPoison));
+            for (int feat = 0; feat < 512; feat++) {
+                if (arm.featRanks[feat] != 0) {
+                    derived[0xEC + (feat / 8)] |= static_cast<uint8_t>(1 << (feat % 8));
+                }
+            }
+            Put<uint32_t>(base + 0x08, arm.specialization != 0 ? 0x12 : 0);
+            for (int i = 0; i < 16; i++) {
+                base[0x253 + i] = arm.favoredEnemies[i];
+            }
+            Put<uint32_t>(base + 0x268, arm.specialization);
+            uint8_t* typeAI = OriginalBlock(0x3C);
+            typeAI[6] = arm.race;
+            typeAI[7] = arm.sub;
+            typeAI[8] = 5;
+            typeAI[0x14] = arm.gender;
+            typeAI[0x15] = arm.alignment;
+            typeAI[0x18] = static_cast<uint8_t>(arm.classMask & 0xFF);
+            typeAI[0x19] = static_cast<uint8_t>((arm.classMask >> 8) & 0xFF);
+            g_wallTypeAI = typeAI;
+            Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            g_wallScreen = engine.screen;
+            uint8_t* spriteEntries = OriginalBlock(0x0C);
+            (void)spriteEntries;
+            WallInitOriginalArray(engine.game, spriteEntries, sprite, 1);
+            uint8_t* text = new uint8_t[0xB00]();
+            Put<uint32_t>(text + kControlIdOffset, 3);
+            g_wallTextDisplay = text;
+            g_wallSprite = sprite;
+            g_wallSpecialization = arm.specialization;
+            g_wallClassMask = arm.classMask;
+            std::memcpy(g_wallClassLevels, arm.classLevels, 11);
+            g_wallECL = arm.ecl;
+            g_wallFavoredClass = arm.favoredClass;
+            g_wallFavoredSpec = arm.favoredSpec;
+            g_wallMcPenalty = arm.mcPenalty;
+            g_wallMonkBonus = 3;
+            std::memset(g_wallFeatActive, 0, sizeof(g_wallFeatActive));
+            if (std::strcmp(arm.activeFeats, "all") == 0) {
+                for (int feat : { CGAMESPRITE_FEAT_ARTERIAL_STRIKE, CGAMESPRITE_FEAT_EXPERTISE,
+                         CGAMESPRITE_FEAT_HAMSTRING, CGAMESPRITE_FEAT_POWER_ATTACK, CGAMESPRITE_FEAT_RAPID_SHOT }) {
+                    g_wallFeatActive[feat] = 1;
+                }
+            } else if (std::strcmp(arm.activeFeats, "expertise") == 0) {
+                g_wallFeatActive[CGAMESPRITE_FEAT_EXPERTISE] = 1;
+                g_wallFeatActive[CGAMESPRITE_FEAT_POWER_ATTACK] = 1;
+            }
+            std::memcpy(g_wallFeatRanks, arm.featRanks, sizeof(g_wallFeatRanks));
+            g_wallEncMod = arm.encMod;
+            g_wallHatedBonus = arm.hatedBonus;
+            g_wallWholeness = arm.wholeness;
+            g_wallLathander = arm.lathander;
+            g_wallMaxKnownReturn = arm.maxReturn;
+            g_wallMaxKnownBonus = arm.maxBonus;
+            g_wallTokenSlots.clear();
+            g_wallLog.clear();
+            oracle_test::EntryPatch savingPatch(kOrigUpdateSavingThrows, reinterpret_cast<const void*>(&WallRecordUpdateSavingThrows));
+            oracle_test::EntryPatch classPatch(kOrigClassMixed, reinterpret_cast<const void*>(&WallRecordClassMixedOriginal));
+            oracle_test::EntryPatch racePatch(kOrigRaceMixed, reinterpret_cast<const void*>(&WallRecordRaceMixedOriginal));
+            oracle_test::EntryPatch alignPatch(kOrigAlignmentMixed, reinterpret_cast<const void*>(&WallRecordAlignmentMixedOriginal));
+            oracle_test::EntryPatch statePatch(kOrigStateDesc, reinterpret_cast<const void*>(&WallRecordStateDescOriginal));
+            oracle_test::EntryPatch nextPatch(kOrigNextLevelXP, reinterpret_cast<const void*>(&WallRecordNextLevelXP));
+            oracle_test::EntryPatch encPatch(kOrigEncumbrance, reinterpret_cast<const void*>(&WallRecordEncumbrance));
+            oracle_test::EntryPatch hatedPatch(kOrigHatedRaceBonus, reinterpret_cast<const void*>(&WallRecordHatedRaceBonus));
+            oracle_test::EntryPatch wholePatch(kOrigWholeness, reinterpret_cast<const void*>(&WallRecordWholeness));
+            oracle_test::EntryPatch lathPatch(kOrigLathander, reinterpret_cast<const void*>(&WallRecordLathander));
+            oracle_test::EntryPatch castPatch(kOrigSpellcasterClass, reinterpret_cast<const void*>(&WallRecordSpellcasterClass));
+            oracle_test::EntryPatch specPatch(kOrigGetSpecialization, reinterpret_cast<const void*>(&WallRecordGetSpecialization));
+            oracle_test::EntryPatch maskPatch(kOrigHasClassMask, reinterpret_cast<const void*>(&WallRecordHasClassMask));
+            oracle_test::EntryPatch levelPatch(kOrigHasClassLevel, reinterpret_cast<const void*>(&WallRecordHasClassLevel));
+            oracle_test::EntryPatch getLevelPatch(kOrigGetClassLevel, reinterpret_cast<const void*>(&WallRecordGetClassLevel));
+            oracle_test::EntryPatch eclPatch(kOrigEffectiveLevel, reinterpret_cast<const void*>(&WallRecordEffectiveLevel));
+            oracle_test::EntryPatch favoredPatch(kOrigRacialFavoredClass, reinterpret_cast<const void*>(&WallRecordRacialFavoredClass));
+            oracle_test::EntryPatch mcPatch(kOrigMulticlassPenalty, reinterpret_cast<const void*>(&WallRecordMulticlassPenalty));
+            oracle_test::EntryPatch activePatch(kOrigFeatActive, reinterpret_cast<const void*>(&WallRecordFeatActive));
+            oracle_test::EntryPatch ranksPatch(kOrigFeatRanks, reinterpret_cast<const void*>(&WallRecordFeatRanks));
+            oracle_test::EntryPatch monkPatch(kOrigMonkBonus, reinterpret_cast<const void*>(&WallRecordMonkBonus));
+            oracle_test::EntryPatch maxPatch(kOrigMaxKnownSpells, reinterpret_cast<const void*>(&WallRecordMaxKnownSpells));
+            oracle_test::EntryPatch labelPatch(kOrigUpdateLabel, reinterpret_cast<const void*>(&WallRecordUpdateLabelOriginal));
+            oracle_test::EntryPatch textPatch(kOrigUpdateText, reinterpret_cast<const void*>(&WallRecordUpdateTextOriginal));
+            oracle_test::EntryPatch noTrimPatch(kOrigUpdateTextNoTrim, reinterpret_cast<const void*>(&WallRecordUpdateTextNoTrimOriginal));
+            oracle_test::EntryPatch colorPatch(kOrigUpdateTextForceColor, reinterpret_cast<const void*>(&WallRecordUpdateTextForceColorOriginal));
+            oracle_test::EntryPatch fetchPatch(kOrigFetchString, reinterpret_cast<const void*>(&WallRecordFetchStringOriginal));
+            oracle_test::EntryPatch displayPatch(kOrigDisplayString, reinterpret_cast<const void*>(&WallRecordDisplayString));
+            oracle_test::EntryPatch mapPatch(kOrigMapOperator, reinterpret_cast<const void*>(&WallRecordOriginalMapOperator));
+            reinterpret_cast<void(__fastcall*)(void*, void*, void*, void*)>(0x5DC9D0)(engine.screen, nullptr, text, sprite);
+            originalLog = g_wallLog;
+            for (size_t i = 0; i + 1 < g_wallTokenSlots.size(); i += 2) {
+                originalTokens.push_back(g_wallTokenSlots[i] + "=" + WallReadOriginalSlot(g_wallTokenSlots, g_wallTokenSlots[i].c_str()));
+            }
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        new (&our.Chitin()->m_cTlkTable) CTlkTable();
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        Put<uint32_t>(reinterpret_cast<uint8_t*>(sprite),
+            static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallFullSpriteVtable())));
+        sprite->m_derivedStats.m_generalState = arm.generalState;
+        sprite->m_derivedStats.m_nMaxHitPoints = 40;
+        sprite->m_derivedStats.m_nLevel = static_cast<BYTE>(arm.level);
+        for (int i = 0; i < 11; i++) {
+            sprite->m_derivedStats.m_nClassLevels[i] = arm.classLevels[i];
+        }
+        sprite->m_derivedStats.m_nSTR = 12;
+        sprite->m_derivedStats.m_nINT = 13;
+        sprite->m_derivedStats.m_nWIS = 14;
+        sprite->m_derivedStats.m_nDEX = 15;
+        sprite->m_derivedStats.m_nCON = 16;
+        sprite->m_derivedStats.m_nCHR = 17;
+        sprite->m_derivedStats.m_nXP = static_cast<DWORD>(arm.xp);
+        sprite->m_derivedStats.m_nTurnUndeadLevel = static_cast<SHORT>(arm.turnUndead);
+        sprite->m_derivedStats.m_nLayOnHandsAmount = static_cast<SHORT>(arm.layOnHands);
+        sprite->m_derivedStats.m_nSpecialization = arm.specialization;
+        sprite->m_derivedStats.m_nResistFire = static_cast<SHORT>(arm.resistFire);
+        sprite->m_derivedStats.m_nResistCold = static_cast<SHORT>(arm.resistCold);
+        sprite->m_derivedStats.m_nResistElectricity = static_cast<SHORT>(arm.resistElectricity);
+        sprite->m_derivedStats.m_nResistAcid = static_cast<SHORT>(arm.resistAcid);
+        sprite->m_derivedStats.m_nResistMagic = static_cast<SHORT>(arm.resistMagic);
+        sprite->m_derivedStats.m_nResistSlashing = static_cast<SHORT>(arm.resistSlashing);
+        sprite->m_derivedStats.m_nResistCrushing = static_cast<SHORT>(arm.resistCrushing);
+        sprite->m_derivedStats.m_nResistPiercing = static_cast<SHORT>(arm.resistPiercing);
+        sprite->m_derivedStats.m_nResistMissile = static_cast<SHORT>(arm.resistMissile);
+        sprite->m_derivedStats.m_nMagicDamageResistance = static_cast<SHORT>(arm.magicDamage);
+        sprite->m_derivedStats.m_nResistPoison = static_cast<SHORT>(arm.resistPoison);
+        for (int feat = 0; feat < 512; feat++) {
+            if (arm.featRanks[feat] != 0) {
+                sprite->m_derivedStats.m_spellStates.set(feat);
+            }
+        }
+        sprite->m_baseStats.m_flags = arm.specialization != 0 ? 0x12 : 0;
+        std::memcpy(sprite->m_baseStats.m_favoredEnemies, arm.favoredEnemies, 16);
+        sprite->m_baseStats.m_specialization = arm.specialization;
+        auto* typeAI = new uint8_t[0x3C]();
+        typeAI[6] = arm.race;
+        typeAI[7] = arm.sub;
+        typeAI[8] = 5;
+        typeAI[0x14] = arm.gender;
+        typeAI[0x15] = arm.alignment;
+        typeAI[0x18] = static_cast<uint8_t>(arm.classMask & 0xFF);
+        typeAI[0x19] = static_cast<uint8_t>((arm.classMask >> 8) & 0xFF);
+        g_wallTypeAI = typeAI;
+        Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+        g_wallScreen = our.screen;
+        uint8_t* text = new uint8_t[0xB00]();
+        Put<uint32_t>(text + kControlIdOffset, 3);
+        g_wallTextDisplay = text;
+        g_wallSprite = sprite;
+        g_wallSpecialization = arm.specialization;
+        g_wallClassMask = arm.classMask;
+        std::memcpy(g_wallClassLevels, arm.classLevels, 11);
+        g_wallECL = arm.ecl;
+        g_wallFavoredClass = arm.favoredClass;
+        g_wallFavoredSpec = arm.favoredSpec;
+        g_wallMcPenalty = arm.mcPenalty;
+        g_wallMonkBonus = 3;
+        std::memset(g_wallFeatActive, 0, sizeof(g_wallFeatActive));
+        if (std::strcmp(arm.activeFeats, "all") == 0) {
+            for (int feat : { CGAMESPRITE_FEAT_ARTERIAL_STRIKE, CGAMESPRITE_FEAT_EXPERTISE,
+                     CGAMESPRITE_FEAT_HAMSTRING, CGAMESPRITE_FEAT_POWER_ATTACK, CGAMESPRITE_FEAT_RAPID_SHOT }) {
+                g_wallFeatActive[feat] = 1;
+            }
+        } else if (std::strcmp(arm.activeFeats, "expertise") == 0) {
+            g_wallFeatActive[CGAMESPRITE_FEAT_EXPERTISE] = 1;
+            g_wallFeatActive[CGAMESPRITE_FEAT_POWER_ATTACK] = 1;
+        }
+        std::memcpy(g_wallFeatRanks, arm.featRanks, sizeof(g_wallFeatRanks));
+        g_wallEncMod = arm.encMod;
+        g_wallHatedBonus = arm.hatedBonus;
+        g_wallWholeness = arm.wholeness;
+        g_wallLathander = arm.lathander;
+        g_wallMaxKnownReturn = arm.maxReturn;
+        g_wallMaxKnownBonus = arm.maxBonus;
+        g_wallLog.clear();
+        oracle_test::EntryPatch savingPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeUpdateSavingThrows)),
+            reinterpret_cast<const void*>(&WallRecordUpdateSavingThrows));
+        oracle_test::EntryPatch classPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeClassMixed)),
+            reinterpret_cast<const void*>(&WallRecordClassMixedOurs));
+        oracle_test::EntryPatch racePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeRaceMixed)),
+            reinterpret_cast<const void*>(&WallRecordRaceMixedOurs));
+        oracle_test::EntryPatch alignPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeAlignmentMixed)),
+            reinterpret_cast<const void*>(&WallRecordAlignmentMixedOurs));
+        oracle_test::EntryPatch statePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeStateDesc)),
+            reinterpret_cast<const void*>(&WallRecordStateDescOurs));
+        oracle_test::EntryPatch nextPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeNextLevelXP)),
+            reinterpret_cast<const void*>(&WallRecordNextLevelXP));
+        oracle_test::EntryPatch encPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeEncumbrance)),
+            reinterpret_cast<const void*>(&WallRecordEncumbrance));
+        oracle_test::EntryPatch hatedPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeHatedRaceBonus)),
+            reinterpret_cast<const void*>(&WallRecordHatedRaceBonus));
+        oracle_test::EntryPatch wholePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeWholeness)),
+            reinterpret_cast<const void*>(&WallRecordWholeness));
+        oracle_test::EntryPatch lathPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeLathander)),
+            reinterpret_cast<const void*>(&WallRecordLathander));
+        oracle_test::EntryPatch castPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSpellcasterClass)),
+            reinterpret_cast<const void*>(&WallRecordSpellcasterClass));
+        oracle_test::EntryPatch specPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGetSpecialization)),
+            reinterpret_cast<const void*>(&WallRecordGetSpecialization));
+        oracle_test::EntryPatch maskPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeHasClassMask)),
+            reinterpret_cast<const void*>(&WallRecordHasClassMask));
+        oracle_test::EntryPatch levelPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeHasClassLevel)),
+            reinterpret_cast<const void*>(&WallRecordHasClassLevel));
+        oracle_test::EntryPatch getLevelPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGetClassLevel)),
+            reinterpret_cast<const void*>(&WallRecordGetClassLevel));
+        oracle_test::EntryPatch eclPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeEffectiveLevel)),
+            reinterpret_cast<const void*>(&WallRecordEffectiveLevel));
+        oracle_test::EntryPatch favoredPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeRacialFavoredClass)),
+            reinterpret_cast<const void*>(&WallRecordRacialFavoredClass));
+        oracle_test::EntryPatch mcPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeMulticlassPenalty)),
+            reinterpret_cast<const void*>(&WallRecordMulticlassPenalty));
+        oracle_test::EntryPatch activePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeFeatActive)),
+            reinterpret_cast<const void*>(&WallRecordFeatActive));
+        oracle_test::EntryPatch ranksPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeFeatRanks)),
+            reinterpret_cast<const void*>(&WallRecordFeatRanks));
+        oracle_test::EntryPatch monkPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeMonkBonus)),
+            reinterpret_cast<const void*>(&WallRecordMonkBonus));
+        oracle_test::EntryPatch maxPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeMaxKnownSpells)),
+            reinterpret_cast<const void*>(&WallRecordMaxKnownSpells));
+        oracle_test::EntryPatch labelPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateLabel)),
+            reinterpret_cast<const void*>(&WallRecordUpdateLabelOurs));
+        oracle_test::EntryPatch textPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateText)),
+            reinterpret_cast<const void*>(&WallRecordUpdateTextOurs));
+        oracle_test::EntryPatch noTrimPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeUpdateTextNoTrim)),
+            reinterpret_cast<const void*>(&WallRecordUpdateTextNoTrimOurs));
+        oracle_test::EntryPatch colorPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeUpdateTextForceColor)),
+            reinterpret_cast<const void*>(&WallRecordUpdateTextForceColorOurs));
+        oracle_test::EntryPatch fetchPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeFetchString)),
+            reinterpret_cast<const void*>(&WallRecordFetchStringOurs));
+        oracle_test::EntryPatch displayPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeDisplayString)),
+            reinterpret_cast<const void*>(&WallRecordDisplayString));
+        our.Screen()->UpdateGeneralInformation(reinterpret_cast<CUIControlTextDisplay*>(text), sprite);
+        const std::vector<std::string> oursLog = g_wallLog;
+        std::vector<std::string> oursTokens;
+        for (POSITION pos = our.Chitin()->m_cTlkTable.m_mapTokens.GetStartPosition(); pos != NULL;) {
+            CString key;
+            CString value;
+            our.Chitin()->m_cTlkTable.m_mapTokens.GetNextAssoc(pos, key, value);
+            oursTokens.push_back(std::string(static_cast<const char*>(key)) + "=" + static_cast<const char*>(value));
+        }
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, static_cast<int32_t>(originalTokens.size()), static_cast<int32_t>(oursTokens.size()));
+        const size_t common = originalTokens.size() < oursTokens.size() ? originalTokens.size() : oursTokens.size();
+        for (size_t i = 0; i < common; i++) {
+            oracle::Compare(ctx, originalTokens[i], oursTokens[i]);
+        }
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("ui_character/ctor", ScreenCtorCase);
@@ -7902,9 +8723,8 @@ ORACLE_CASE("ui_character/on_script_item_select", WallOnScriptItemSelectCase);
 ORACLE_CASE("ui_character/feats_circle_render", WallFeatsCircleRenderCase);
 ORACLE_CASE("ui_character/known_spell_click", WallKnownSpellClickCase);
 ORACLE_CASE("ui_character/update_main_panel", WallUpdateMainPanelCase);
+ORACLE_CASE("ui_character/update_general_information", WallUpdateGeneralInformationCase);
 
-ORACLE_CASE_PENDING("ui_character/update_general_information", nullptr,
-    "0x5DC9D0 formats levels/classes/race/alignment/AC through GetClassStringMixed/GetRaceStringMixed/GetAlignmentStringMixed and many absent 2DA tables; W9 stubbed the label/display text path but not that rule-table corpus");
 ORACLE_CASE_PENDING("ui_character/on_done_button_click", nullptr,
     "0x5E2210 the 19 arms enter DismissPopup/SummonPopup/SummonNextPopup/LevelUp/CAIScript::Read and the export find-file path, reaching label/text-display/DIMM or file state");
 ORACLE_CASE_PENDING("ui_character/on_cancel_button_click", nullptr,
