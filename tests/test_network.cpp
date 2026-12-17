@@ -1664,7 +1664,7 @@ TEST_CASE("msg: CMessageSetVariable::UnmarshalMessage reads the name before the 
     cnt += sizeof(dwFlags);
     REQUIRE(cnt == sizeof(packet));
 
-    CMessageSetVariable message(CString(""), CString(""), 0, 0, 0);
+    CMessageSetVariable message(CString(""), CString(""), 0, 0, 0, 0, 0);
     CHECK(message.UnmarshalMessage(packet, sizeof(packet)) == TRUE);
     CHECK(message.m_targetId == CGameObjectArray::INVALID_INDEX);
     CHECK(message.m_sName == "KAPUT");
