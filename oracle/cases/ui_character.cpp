@@ -4934,7 +4934,7 @@ uint32_t g_wallAllowPopup;
 int32_t __fastcall WallRecordCheckSummonPopup(void* self, void* edx, uint32_t id, void* sprite)
 {
     (void)edx;
-    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "hook check id=%u self=%x\n", id, (unsigned)(uintptr_t)self); std::fclose(df); }
+
     WallAdd(std::string("check self=") + (self == g_wallScreen ? "1" : "0") + " popup=" + Num(id) + " sprite="
         + (sprite == g_wallSprite ? "1" : "0"));
     return id == g_wallAllowPopup ? 1 : 0;
@@ -4960,7 +4960,7 @@ __declspec(noinline) void B2ProbeSummonPopup(CScreenCharacter* self, DWORD id, C
 void __fastcall WallRecordLevelUp(void* self, void* edx, void* sprite)
 {
     (void)edx;
-    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "hook levelup\n"); std::fclose(df); }
+
     WallAdd(std::string("levelUp self=") + (self == g_wallScreen ? "1" : "0") + " sprite="
         + (sprite == g_wallSprite ? "1" : "0"));
 }
@@ -5009,7 +5009,6 @@ void WallSummonNextPopupCase(CaseContext& ctx)
                     continue;
                 }
                 ctx.SetInputs("start " + Num(start) + ", allow " + Num(allowed) + ", stack " + Num(stack));
-                { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "start %u allow %u stack %d\n", start, allowed, stack); std::fclose(df); }
                 int32_t originalResult = 0;
                 std::vector<std::string> originalLog;
                 ctx.CallOriginal([&] {
@@ -5037,8 +5036,8 @@ void WallSummonNextPopupCase(CaseContext& ctx)
                     originalLog = g_wallLog;
                 });
 
-                { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "orig done\n"); std::fclose(df); }
                 const OurEngine our = BuildOurEngine();
+                g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
                 auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
                 if (stack != 0) {
                     auto* panel = reinterpret_cast<CUIPanel*>(new uint8_t[sizeof(CUIPanel)]());
@@ -5053,9 +5052,7 @@ void WallSummonNextPopupCase(CaseContext& ctx)
                 oracle_test::EntryPatch summonPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSummonPopup)), reinterpret_cast<const void*>(&WallRecordSummonPopup));
                 oracle_test::EntryPatch levelPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeLevelUp)), reinterpret_cast<const void*>(&WallRecordLevelUp));
                 oracle_test::EntryPatch dismissPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeDismissPopup)), reinterpret_cast<const void*>(&WallRecordDismissPopupOurs));
-                { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ours before chk=%x sum=%x lvl=%x dis=%x\n", (unsigned)WallOurAddress(reinterpret_cast<const void*>(&B2ProbeCheckSummonPopup)), (unsigned)WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSummonPopup)), (unsigned)WallOurAddress(reinterpret_cast<const void*>(&B2ProbeLevelUp)), (unsigned)WallOurAddress(reinterpret_cast<const void*>(&B2ProbeDismissPopup))); std::fclose(df); }
                 const int32_t oursResult = our.Screen()->SummonNextPopup(start, sprite) ? 1 : 0;
-                { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ours done\n"); std::fclose(df); }
                 const std::vector<std::string> oursLog = g_wallLog;
                 ctx.CountInputs(1);
                 oracle::Compare(ctx, originalResult, oursResult);
