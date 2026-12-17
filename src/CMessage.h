@@ -1322,6 +1322,9 @@ public:
     /* 000C */ LONG m_nNumTimesTalkedTo;
 };
 
+// pack(2): the exe keeps the pointer unaligned at +0xE, m_currPath at +0x12
+// and m_position at +0x1C; sizeof == 0x24 (AIUpdateWalk's `push 0x24`).
+#pragma pack(push, 2)
 class CMessageSetPath : public CMessage {
 public:
     CMessageSetPath(LONG position, LONG* pPath, SHORT nPath, SHORT currPath, CPoint currDest, LONG caller, LONG target);
@@ -1339,6 +1342,26 @@ public:
     /* 001C */ LONG m_position;
     /* 0020 */ CString m_sAreaString;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+// CMessageSetPath::CMessageSetPath (0x507F70) stores WORD +0xC (0x5080F6),
+// pointer +0xE (0x5080D8), WORD +0x12 (0x5080C4), CPoint +0x14/+0x18
+// (0x50809A, 0x50809F), LONG +0x1C (0x5080B3), CString lea [ebp+0x20]
+// (0x507FAF); CGameSprite::AIUpdateWalk allocates it with `push 0x24`
+// (0x6F9267).
+static_assert(sizeof(void*) != 4 || offsetof(CMessageSetPath, m_pPath) == 0xE,
+    "m_pPath sits at CMessageSetPath+0xE in the exe (store at 0x5080D8)");
+static_assert(sizeof(void*) != 4 || offsetof(CMessageSetPath, m_currPath) == 0x12,
+    "m_currPath sits at CMessageSetPath+0x12 in the exe (store at 0x5080C4)");
+static_assert(sizeof(void*) != 4 || offsetof(CMessageSetPath, m_currDest) == 0x14,
+    "m_currDest sits at CMessageSetPath+0x14 in the exe (store at 0x50809A)");
+static_assert(sizeof(void*) != 4 || offsetof(CMessageSetPath, m_position) == 0x1C,
+    "m_position sits at CMessageSetPath+0x1C in the exe (store at 0x5080B3)");
+static_assert(sizeof(void*) != 4 || offsetof(CMessageSetPath, m_sAreaString) == 0x20,
+    "m_sAreaString sits at CMessageSetPath+0x20 in the exe (lea at 0x507FAF)");
+static_assert(sizeof(void*) != 4 || sizeof(CMessageSetPath) == 0x24,
+    "CMessageSetPath must span 0x24 on 32-bit builds (exe `push 0x24` at 0x6F9267)");
+#pragma pack(pop)
 
 class CMessageSetSequence : public CMessage {
 public:
