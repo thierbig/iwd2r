@@ -27,15 +27,17 @@ vote-flag slot still holds the pushed-this value in its upper bytes;
 ours' codegen movzx's).  dtor 0x7fcc1a; return TRUE.
 
 Layout drift, all read live (never literal on our side): the marker
-byte is exe 0xAE6 / ours 0xAF4 (+0xE) -- anchored like c43b680, exe's
+byte is exe 0xAE6 / ours 0xAF8 (+0x12; the CGameArea embeds shrank in
+the CInfinity/CVisibilityMap packs, moving ours' tail closer but CGameArea
+itself was never packed) -- anchored like c43b680, exe's
 area blob is its real CGameContainer::STATICBUFFER at 0x8D8FE4 and
 ours' blob is ?STATICBUFFER@CGameContainer@@2PAEA (0xECDC08) minus
 ours' live field_AE6, so ours' drifted clear lands exactly ON the named
 symbol, which the image watch compares byte-vs-byte.  m_nCharacters
 happens to sit at the same offset both sides (ours' PDB says 493 ==
-0x1ED; still planted per side).  m_pGameAreaMaster DRIFTS (exe 0x3812,
-ours 0x37C8 from the live PDB read) -- planted at both offsets in the
-game blob (c46e130 dual-plant precedent).  The marker byte is planted 1
+0x1ED; still planted per side).  m_pGameAreaMaster now matches the exe
+(0x3812 both sides after the CInfGame-adjacent packs; still read live
+and planted at that offset in the game blob).  The marker byte is planted 1
 so the yes-vote clear to 0 is observable on the watch (no-vote sets
 leave it 1 on both sides).  CString construct/copy/dtor are inline_ok
 stubs both sides (c430dc0 waiver-7 precedent); vote-yes ceilings at
@@ -134,7 +136,7 @@ def build(side, inp, pe, addrs, ctx):
     # deterministic blobs, identical addresses both sides
     this = blk_alloc(CASE['this_size'])
     chitin = blk_alloc(0x2000)   # spans 0x1032/0x1033, game 0x1C54
-    game = blk_alloc(0x4000)     # spans the master pointer 0x3812 / 0x37C8
+    game = blk_alloc(0x4000)     # spans the master pointer 0x3812 both sides
     msg = blk_alloc(MSG_BYTES)
     b_nmsg = blk_alloc(4)
     b_dws = blk_alloc(4)
@@ -157,14 +159,17 @@ def build(side, inp, pe, addrs, ctx):
         assert net_rel + net['m_bIsHost'][0] == EXE_NET_HOST
         bc = layout.our_offsets(pdb, 'CBaldurChitin')
         assert bc['m_pObjectGame'][0] == EXE_CH_GAME
-        # the known +0xE CGameArea drift on the marker byte, read live
-        # (exe 0xAE6, ours 0xAF4)
+        # ours' CGameArea tail drift, read live: exe 0xAE6, ours 0xAF8
+        # (+0x12 uniform after the CInfinity/CVisibilityMap packs shrank
+        # the embeds; CGameArea itself was never packed, so per-side
+        # planting absorbs it)
         ga = layout.our_offsets(pdb, 'CGameArea')
         area_field = ga['field_AE6'][0]
-        assert area_field == 0xB04
+        assert area_field == 0xAF8, hex(area_field)
         nchars = ga['m_nCharacters'][0]     # ours 493 == exe 0x1ED
         master = layout.our_offsets(
-            pdb, 'CInfGame')['m_pGameAreaMaster'][0]   # ours 0x37C8
+            pdb, 'CInfGame')['m_pGameAreaMaster'][0]
+        assert master == EXE_MASTER, hex(master)  # now matches the exe
 
     # area blob: exe = its real STATICBUFFER; ours = STATICBUFFER symbol
     # minus ours' live marker offset, so the clear lands ON the symbol
