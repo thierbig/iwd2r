@@ -88,6 +88,9 @@ public:
 
 // Recovered prefix and the animation tail through m_newDirection; loading,
 // rendering and sound have not been recovered yet.
+// pack(2) in the exe: the CVEFVidCellBase follows the 0x6E-byte CGameObject
+// at +0x6E (m_offsetFlags at +0x96, 0x551490); m_cVidCell at +0x252.
+#pragma pack(push, 2)
 class CVEFVidCell : public CGameObject, public CVEFVidCellBase {
 public:
     static const SHORT OFFSET_FROMX_X[16];
@@ -108,6 +111,20 @@ public:
     /* 0x033C */ LONG m_newDirection;
 };
 
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CVEFVidCell, m_cVidCell) == 0x252,
+    "FrameAdvance reads m_cVidCell at +0x252 (0x55143A); the CVEFVidCellBase sits at +0x6E (m_animationSpeed +0x9A, 0x5513F8)");
+static_assert(sizeof(void*) != 4 || offsetof(CVEFVidCell, m_cShadowVidCell) == 0x256,
+    "FrameAdvance reads m_cShadowVidCell at +0x256 (0x55145F)");
+static_assert(sizeof(void*) != 4 || offsetof(CVEFVidCell, m_done) == 0x338,
+    "FrameAdvance sets m_done at +0x338 (0x55144B)");
+static_assert(sizeof(void*) != 4 || offsetof(CVEFVidCell, m_newDirection) == 0x33C,
+    "CalculatePos reads m_newDirection at +0x33C (0x5514A7)");
+#pragma pack(pop)
+
+// pack(2) in the exe: the ctor 0x554870 builds the CVisualEffectBase at +0x6E
+// right after CGameObject (0x55488D); operator new 0x2C2.
+#pragma pack(push, 2)
 class CVisualEffect : public CGameObject, public CVisualEffectBase {
 public:
     static const LONG MAX_FRAME_RATE;
@@ -134,6 +151,25 @@ public:
     /* 0x02AA */ CPoint m_posDelta;
     /* 0x02B2 */ BYTE m_terrainTable[16];
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CVisualEffect, m_activeAnimations) == 0x22E,
+    "the ctor builds m_activeAnimations at +0x22E, after the base at +0x6E (0x55488D, 0x5548A2)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisualEffect, m_timedEvents) == 0x24A,
+    "the ctor builds m_timedEvents at +0x24A (0x5548BD)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisualEffect, m_triggeredEvents) == 0x266,
+    "the ctor builds m_triggeredEvents at +0x266 (0x5548D7)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisualEffect, m_ptTargetPos) == 0x282,
+    "the ctor stores m_ptTargetPos at +0x282 (0x5548F5)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisualEffect, m_nTargetId) == 0x28A,
+    "the ctor stores m_nTargetId at +0x28A (0x55490C)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisualEffect, m_nExistanceCounter) == 0x29E,
+    "the ctor clears m_nExistanceCounter at +0x29E (0x554944)");
+static_assert(sizeof(void*) != 4 || offsetof(CVisualEffect, m_terrainTable) == 0x2B2,
+    "the ctor fills m_terrainTable at +0x2B2 (0x55496E)");
+static_assert(sizeof(void*) != 4 || sizeof(CVisualEffect) == 0x2C2,
+    "operator new(0x2C2) before the CVisualEffect ctor call (0x554646)");
+#pragma pack(pop)
 
 class CVisualEffectFile : public CResHelper<CResBinary, 1020> {
 public:
