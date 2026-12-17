@@ -5181,7 +5181,6 @@ int32_t g_wallBaseRenderResult;
 int32_t __fastcall WallRecord3StateRender(void* self, void* edx, int bForce)
 {
     (void)edx;
-    { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "hook 3state self=%x force=%d\n", (unsigned)(uintptr_t)self, bForce); std::fclose(df); }
     WallAdd(std::string("baseRender self=") + (self == g_wallControl ? "1" : "0") + " force=" + Num(bForce));
     return g_wallBaseRenderResult;
 }
@@ -5231,9 +5230,14 @@ void __cdecl WallRecordRenderIconOurs(int a1, const void* pos, const void* size,
         forceSecond, tint);
 }
 
+CPoint g_b2ProbePos(1, 2);
+CSize g_b2ProbeSize(3, 4);
+CRect g_b2ProbeRect(0, 0, 5, 5);
+CResRef g_b2ProbeResRef("X");
+
 __declspec(noinline) void B2ProbeRenderIcon()
 {
-    CIcon::RenderIcon(0, CPoint(1, 2), CSize(3, 4), CRect(0, 0, 5, 5), CResRef("X"), FALSE, 0, 0, FALSE, 0,
+    CIcon::RenderIcon(0, g_b2ProbePos, g_b2ProbeSize, g_b2ProbeRect, g_b2ProbeResRef, FALSE, 0, 0, FALSE, 0,
         FALSE, 0);
     g_wallProbeSink = 107;
 }
@@ -5352,7 +5356,6 @@ void WallCharacterSpellRenderCase(CaseContext& ctx)
         g_wallLog.clear();
         oracle_test::EntryPatch basePatch(WallOurAddress(reinterpret_cast<const void*>(&B2Probe3StateRender)), reinterpret_cast<const void*>(&WallRecord3StateRender));
         oracle_test::EntryPatch iconPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeRenderIcon)), reinterpret_cast<const void*>(&WallRecordRenderIconOurs));
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render ours before base=%x icon=%x\n", (unsigned)WallOurAddress(reinterpret_cast<const void*>(&B2Probe3StateRender)), (unsigned)WallOurAddress(reinterpret_cast<const void*>(&B2ProbeRenderIcon))); std::fclose(df); }
         const int32_t oursResult = reinterpret_cast<CUIControlButtonCharacter5EBC60*>(control)
                                        ->CUIControlButtonCharacter5EBC60::Render(arm.force)
             ? 1
