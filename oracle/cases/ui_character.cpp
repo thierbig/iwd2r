@@ -5007,6 +5007,7 @@ void WallSummonNextPopupCase(CaseContext& ctx)
                     continue;
                 }
                 ctx.SetInputs("start " + Num(start) + ", allow " + Num(allowed) + ", stack " + Num(stack));
+                { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "start %u allow %u stack %d\n", start, allowed, stack); std::fclose(df); }
                 int32_t originalResult = 0;
                 std::vector<std::string> originalLog;
                 ctx.CallOriginal([&] {
@@ -5034,6 +5035,7 @@ void WallSummonNextPopupCase(CaseContext& ctx)
                     originalLog = g_wallLog;
                 });
 
+                { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "orig done\n"); std::fclose(df); }
                 const OurEngine our = BuildOurEngine();
                 auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
                 if (stack != 0) {
@@ -5049,7 +5051,9 @@ void WallSummonNextPopupCase(CaseContext& ctx)
                 oracle_test::EntryPatch summonPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSummonPopup)), reinterpret_cast<const void*>(&WallRecordSummonPopup));
                 oracle_test::EntryPatch levelPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeLevelUp)), reinterpret_cast<const void*>(&WallRecordLevelUp));
                 oracle_test::EntryPatch dismissPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeDismissPopup)), reinterpret_cast<const void*>(&WallRecordDismissPopupOurs));
+                { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ours before\n"); std::fclose(df); }
                 const int32_t oursResult = our.Screen()->SummonNextPopup(start, sprite) ? 1 : 0;
+                { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ours done\n"); std::fclose(df); }
                 const std::vector<std::string> oursLog = g_wallLog;
                 ctx.CountInputs(1);
                 oracle::Compare(ctx, originalResult, oursResult);
