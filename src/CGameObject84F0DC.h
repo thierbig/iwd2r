@@ -21,6 +21,9 @@ class CVidMode;
 // The particles move in 1/1024 of a pixel, their y scaled by 4/3, in four
 // quarters mirrored from two arcs of the circle's octants
 // (CVidMode::GetEllipseArcPixelList).
+// pack(2) in the exe: the ctor 0x56BF30 builds m_animation at +0x8A
+// (0x56BF57); 8 untouched bytes at +0x82 precede it.
+#pragma pack(push, 2)
 class CGameObject84F0DC : public CGameObject {
 public:
     static const BYTE WALL_BOUNCE;
@@ -49,6 +52,9 @@ public:
     /* 006E */ BYTE m_terrainTable[16];
     /* 007E */ WORD field_7E;
     /* 0080 */ WORD field_80;
+    // Nothing in the exe touches +0x82..+0x89 (the ctor 0x56BF30 builds
+    // m_animation at +0x8A, 0x56BF57).
+    /* 0082 */ BYTE field_82[8];
     /* 008A */ CVidCell m_animation;
     /* 0164 */ CVidPalette m_palette;
     /* 0188 */ WORD m_nDuration;
@@ -71,5 +77,22 @@ public:
     /* 029C */ LONG m_nLingerCooldown;
     /* 02A0 */ BOOLEAN m_bAnimation;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84F0DC, field_7E) == 0x7E,
+    "the ctor clears field_7E at +0x7E (0x56C627)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84F0DC, m_animation) == 0x8A,
+    "the ctor builds m_animation at +0x8A (0x56BF57)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84F0DC, m_palette) == 0x164,
+    "the ctor builds m_palette at +0x164 (0x56BF72)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84F0DC, m_nDuration) == 0x188,
+    "the ctor stores m_nDuration at +0x188 (0x56C005)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84F0DC, m_sound) == 0x1A8,
+    "the ctor builds m_sound at +0x1A8 (0x56BF83)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84F0DC, field_20C) == 0x20C,
+    "the ctor builds the CString at +0x20C (0x56BF99)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84F0DC, m_explosion2) == 0x210,
+    "the ctor copies the second explosion description to +0x210 (0x56BF9F)");
+#pragma pack(pop)
 
 #endif /* CGAMEOBJECT84F0DC_H_ */
