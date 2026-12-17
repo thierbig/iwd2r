@@ -7,6 +7,11 @@
 #include "CVidFont.h"
 #include "CVidMosaic.h"
 
+// The exe packs CCacheStatus: its sizeof is the odd value 0x1C1E —
+// CBaldurChitin's exe layout places m_cCachingStatus at 0x1D52 and
+// m_cSwitchingCDStatus at 0x3970, exactly one CCacheStatus apart with no
+// padding — so the class must be 2-aligned at its own definition.
+#pragma pack(push, 2)
 class CCacheStatus {
 public:
     static int PARCHMENT_TEXT_START_X;
@@ -63,6 +68,7 @@ public:
     void InvalidateScreen();
     void Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytesCopied, INT nTotalBytes, BOOLEAN bTravel, LONG nParchmentCaption, BOOLEAN bWaiting, LONG nWaitingReason, BOOLEAN bDisplayMinibars, BOOLEAN bTimeoutCounter, DWORD nSecondsToTimeout);
 
+    /* 0000 */ DWORD field_0; // unmapped: the exe ctor 0x4400D0 never stores through [esi] and InvalidateScreen 0x4406A0 writes m_nScreensDrawn at [ecx+4], so the first four bytes are an untouched gap
     /* 0004 */ INT m_nScreensDrawn;
     /* 0008 */ BOOL m_bDemandedResources;
     /* 000C */ BOOL m_bTravelScreen;
@@ -89,8 +95,17 @@ public:
     /* 1A86 */ CVidMosaic m_mosMinibarForeground;
     /* 1B3A */ CVidMosaic m_mosMinibarForegroundCap;
     /* 1BEE */ CCriticalSection m_critSect;
+    /* 1C0E */ BYTE field_1C0E[8]; // exe: never accessed (no [reg+0x3960/0x3964] hits; 0x1D52+off via CBaldurChitin)
     /* 1C16 */ BOOL m_bActivateEngine;
     /* 1C1A */ BOOL m_bWaiting;
 };
+
+static_assert(sizeof(void*) != 4 || offsetof(CCacheStatus, m_nScreensDrawn) == 4,
+              "CCacheStatus must match the exe layout (InvalidateScreen 0x4406A0 writes m_nScreensDrawn at [ecx+4]) on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CCacheStatus, m_vidFont) == 0x458,
+              "CCacheStatus must match the packed exe layout (0x44012A lea ecx,[esi+0x458] for m_vidFont) on 32-bit builds");
+static_assert(sizeof(void*) != 4 || sizeof(CCacheStatus) == 0x1C1E,
+              "sizeof(CCacheStatus) must be 0x1C1E (CBaldurChitin exe stride 0x421E78 lea ecx,[esi+0x1D52] / 0x421E88 lea eax,[esi+0x3970]; setter 0x422C30 mov [ecx+0x3968],eax = m_bActivateEngine 0x1D52+0x1C16; ctor 0x440869/0x440878 r/w [esi+0x1C1A] = m_bWaiting) on 32-bit builds");
+#pragma pack(pop)
 
 #endif /* CCACHESTATUS_H_ */
