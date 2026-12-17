@@ -6926,6 +6926,493 @@ void WallFeatsCircleRenderCase(CaseContext& ctx)
     }
 }
 
+// --- 0x5EBFA0 CUIControlButtonCharacter5EBC60::OnLButtonClick ---------------
+
+int32_t g_wallDimmNull;
+void* g_wallFakeResBlock;
+void* g_wallCreateChar;
+void* g_wallExpectedSpellList;
+int32_t g_wallSpellUsable;
+int32_t g_wallIsSpellSchool;
+int32_t g_wallSpellSchool;
+int32_t g_wallSpellDesc;
+int32_t g_wallMaxKnownReturn;
+int32_t g_wallMaxKnownBonus;
+uint32_t g_wallSpellId;
+
+uintptr_t __fastcall WallRecordDimmGetResObjectSpell(void* self, void* edx, const void* ref, uint32_t type, int warn)
+{
+    (void)self;
+    (void)edx;
+    (void)warn;
+    WallAdd("getResObject ref=" + WallRefString(ref) + " type=" + Num(type));
+    return g_wallDimmNull ? 0 : reinterpret_cast<uintptr_t>(g_wallFakeResBlock);
+}
+
+int32_t __fastcall WallRecordResRequest(void* self, void* edx)
+{
+    (void)edx;
+    WallAdd(std::string("resRequest self=") + (self == g_wallFakeResBlock ? "1" : "0"));
+    return 1;
+}
+
+__declspec(noinline) int32_t B2ProbeResRequest(CRes* self)
+{
+    const int32_t result = self->Request();
+    g_wallProbeSink = 150;
+    return result;
+}
+
+int32_t __fastcall WallRecordResCancel(void* self, void* edx)
+{
+    (void)edx;
+    WallAdd(std::string("resCancel self=") + (self == g_wallFakeResBlock ? "1" : "0"));
+    return 1;
+}
+
+__declspec(noinline) int32_t B2ProbeResCancel(CRes* self)
+{
+    const int32_t result = self->CancelRequest();
+    g_wallProbeSink = 151;
+    return result;
+}
+
+void __fastcall WallRecordReleaseResObject(void* self, void* edx, void* res)
+{
+    (void)self;
+    (void)edx;
+    WallAdd(std::string("releaseResObject res=") + (res == g_wallFakeResBlock ? "1" : "0"));
+}
+
+__declspec(noinline) void B2ProbeReleaseResObject(CDimm* self, CRes* res)
+{
+    self->ReleaseResObject(res);
+    g_wallProbeSink = 152;
+}
+
+int32_t __fastcall WallRecordSpellDemand(void* self, void* edx)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("spellDemand");
+    return 1;
+}
+
+__declspec(noinline) int32_t B2ProbeSpellDemand(CSpell* self)
+{
+    const int32_t result = self->Demand() ? 1 : 0;
+    g_wallProbeSink = 153;
+    return result;
+}
+
+int32_t __fastcall WallRecordSpellRelease(void* self, void* edx)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("spellRelease");
+    return 1;
+}
+
+__declspec(noinline) int32_t B2ProbeSpellRelease(CSpell* self)
+{
+    const int32_t result = self->Release() ? 1 : 0;
+    g_wallProbeSink = 154;
+    return result;
+}
+
+int32_t __fastcall WallRecordSpellDescription(void* self, void* edx)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("spellDescription " + Num(g_wallSpellDesc));
+    return g_wallSpellDesc;
+}
+
+__declspec(noinline) int32_t B2ProbeSpellDescription(CSpell* self)
+{
+    const int32_t result = self->GetDescription();
+    g_wallProbeSink = 155;
+    return result;
+}
+
+int32_t __fastcall WallRecordSpellGetSchool(void* self, void* edx)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("spellSchool " + Num(g_wallSpellSchool));
+    return g_wallSpellSchool;
+}
+
+__declspec(noinline) int32_t B2ProbeSpellGetSchool(CSpell* self)
+{
+    const int32_t result = self->GetSchool();
+    g_wallProbeSink = 156;
+    return result;
+}
+
+int32_t __fastcall WallRecordSpellUsable(void* self, void* edx, void* sprite)
+{
+    (void)self;
+    (void)edx;
+    WallAdd(std::string("spellUsable sprite=") + (sprite == g_wallSprite ? "1" : "0"));
+    return g_wallSpellUsable;
+}
+
+__declspec(noinline) int32_t B2ProbeSpellUsable(CSpell* self, CGameSprite* sprite)
+{
+    const int32_t result = self->CheckUsableBy(sprite) ? 1 : 0;
+    g_wallProbeSink = 157;
+    return result;
+}
+
+int32_t __fastcall WallRecordMaxKnownSpells(void* self, void* edx, const uint8_t* nClass, const void* typeAI,
+    void* dstats, uint32_t spec, uint32_t level, int32_t* bonus)
+{
+    (void)self;
+    (void)edx;
+    const uint8_t* t = static_cast<const uint8_t*>(typeAI);
+    const uint8_t* d = static_cast<const uint8_t*>(dstats);
+    const uint32_t cls = nClass != nullptr ? *nClass : 0;
+    WallAdd("maxKnown class=" + Num(cls) + " race=" + Num(t != nullptr ? t[6] : 0) + " gender="
+        + Num(t != nullptr ? t[0x14] : 0) + " level=" + Num(d != nullptr ? d[0x46] : 0) + " spec=" + Num(spec)
+        + " spellLevel=" + Num(level));
+    if (bonus != nullptr) {
+        *bonus = g_wallMaxKnownBonus;
+    }
+    return g_wallMaxKnownReturn;
+}
+
+__declspec(noinline) int32_t B2ProbeMaxKnownSpells(CRuleTables* self, const BYTE& nClass, const CAIObjectType& typeAI,
+    CDerivedStats& DStats, DWORD spec, UINT level, INT& bonus)
+{
+    const int32_t result = self->GetMaxKnownSpells(nClass, typeAI, DStats, spec, level, bonus);
+    g_wallProbeSink = 158;
+    return result;
+}
+
+uint32_t __fastcall WallRecordSpellcasterIndex(void* self, void* edx, const uint8_t* nClass)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("spellcasterIndex class=" + Num(nClass != nullptr ? *nClass : 0));
+    return 0;
+}
+
+__declspec(noinline) uint32_t B2ProbeSpellcasterIndex(CInfGame* self, const BYTE& nClass)
+{
+    const uint32_t result = self->GetSpellcasterIndex(nClass);
+    g_wallProbeSink = 159;
+    return result;
+}
+
+int32_t __fastcall WallRecordSpellFind(void* self, void* edx, const void* ref, uint32_t* id)
+{
+    (void)self;
+    (void)edx;
+    WallAdd("spellFind ref=" + WallRefString(ref));
+    if (id != nullptr) {
+        *id = g_wallSpellId;
+    }
+    return 1;
+}
+
+__declspec(noinline) int32_t B2ProbeSpellFind(CSpellResRefList* self, const CResRef& ref, UINT& id)
+{
+    const bool result = self->Find(ref, id);
+    g_wallProbeSink = 160;
+    return result ? 1 : 0;
+}
+
+int32_t __fastcall WallRecordGroupedAdd(void* self, void* edx, const uint32_t* id, const uint32_t* level,
+    const uint32_t* a3, const uint32_t* a4, const uint32_t* a5)
+{
+    (void)edx;
+    WallAdd(std::string("spellListAdd self=") + (self == g_wallExpectedSpellList ? "1" : "0") + " id="
+        + Num(id != nullptr ? *id : 0) + " level=" + Num(level != nullptr ? *level : 0) + " uses="
+        + Num(a3 != nullptr ? *a3 : 0) + " a4=" + Num(a4 != nullptr ? *a4 : 0) + " a5="
+        + Num(a5 != nullptr ? *a5 : 0));
+    return 1;
+}
+
+__declspec(noinline) int32_t B2ProbeGroupedAdd(CGameSpriteGroupedSpellList* self, const UINT& id, const UINT& level,
+    const unsigned int& a3, const unsigned int& a4, const unsigned int& a5)
+{
+    const int32_t result = self->Add(id, level, a3, a4, a5) ? 1 : 0;
+    g_wallProbeSink = 161;
+    return result;
+}
+
+int32_t __fastcall WallRecordGroupedRemove(void* self, void* edx, const uint32_t* id, const uint32_t* level,
+    const uint32_t* a3, const uint32_t* a4, const uint32_t* a5)
+{
+    (void)edx;
+    WallAdd(std::string("spellListRemove self=") + (self == g_wallExpectedSpellList ? "1" : "0") + " id="
+        + Num(id != nullptr ? *id : 0) + " level=" + Num(level != nullptr ? *level : 0) + " uses="
+        + Num(a3 != nullptr ? *a3 : 0) + " a4=" + Num(a4 != nullptr ? *a4 : 0) + " a5="
+        + Num(a5 != nullptr ? *a5 : 0));
+    return 1;
+}
+
+__declspec(noinline) int32_t B2ProbeGroupedRemove(CGameSpriteGroupedSpellList* self, const UINT& id,
+    const UINT& level, const unsigned int& a3, const unsigned int& a4, const unsigned int& a5)
+{
+    const int32_t result = self->Remove(id, level, a3, a4, a5) ? 1 : 0;
+    g_wallProbeSink = 162;
+    return result;
+}
+
+void __fastcall WallRecordSetSelectedSpell(void* self, void* edx, int selected)
+{
+    (void)edx;
+    WallAdd("setSelected id=" + Num(WallControlId(self)) + " selected=" + Num(selected));
+    Put<int32_t>(static_cast<uint8_t*>(self) + 0x66A, selected);
+}
+
+int32_t __fastcall WallRecordIsSpellSchool(void* self, void* edx, int school)
+{
+    (void)edx;
+    WallAdd(std::string("isSpellSchool self=") + (self == g_wallSprite ? "1" : "0") + " school=" + Num(school));
+    return g_wallIsSpellSchool;
+}
+
+__declspec(noinline) int32_t B2ProbeIsSpellSchool(CGameSprite* self, BYTE school)
+{
+    const int32_t result = self->IsSpellSchool(school) ? 1 : 0;
+    g_wallProbeSink = 163;
+    return result;
+}
+
+void __fastcall WallRecordSub618D10(void* self, void* edx, int level, void* sprite)
+{
+    (void)edx;
+    WallAdd(std::string("specialistSpell self=") + (self == g_wallCreateChar ? "1" : "0") + " level=" + Num(level)
+        + " sprite=" + (sprite == g_wallSprite ? "1" : "0"));
+}
+
+__declspec(noinline) int32_t B2ProbeSub618D10(CScreenCreateChar* self, BYTE level, CGameSprite* sprite)
+{
+    const int32_t result = self->sub_618D10(level, sprite) ? 1 : 0;
+    g_wallProbeSink = 164;
+    return result;
+}
+
+constexpr uintptr_t kOrigResRequest = 0x77E610;
+constexpr uintptr_t kOrigResCancel = 0x77E370;
+constexpr uintptr_t kOrigReleaseResObject = 0x787CE0;
+constexpr uintptr_t kOrigSpellDemand = 0x54A380;
+constexpr uintptr_t kOrigSpellRelease = 0x54A3C0;
+constexpr uintptr_t kOrigSpellDescription = 0x54AD30;
+constexpr uintptr_t kOrigSpellSchool = 0x54B000;
+constexpr uintptr_t kOrigSpellUsable = 0x54AA40;
+constexpr uintptr_t kOrigMaxKnownSpells = 0x5431E0;
+constexpr uintptr_t kOrigSpellcasterIndex = 0x5CA5D0;
+constexpr uintptr_t kOrigSpellFind = 0x5CA160;
+constexpr uintptr_t kOrigGroupedAdd = 0x725F20;
+constexpr uintptr_t kOrigGroupedRemove = 0x725F90;
+constexpr uintptr_t kOrigIsSpellSchool = 0x703170;
+constexpr uintptr_t kOrigSub618D10 = 0x618D10;
+
+void WallKnownSpellClickCase(CaseContext& ctx)
+{
+    struct Arm {
+        int selected;
+        int extra;
+        int resNull;
+        BYTE nClass;
+        BYTE spellLevel;
+        DWORD specialization;
+        int spellUsable;
+        int isSpellSchool;
+        int spellSchool;
+        int maxReturn;
+        int maxBonus;
+        uint32_t spellId;
+        const char* resref;
+    };
+    const Arm arms[] = {
+        { 1, 2, 0, CAIOBJECTTYPE_C_WIZARD, 1, 0x4000, 1, 0, 3, 10, 0, 42, "SPWI101" },
+        { 0, 1, 0, CAIOBJECTTYPE_C_WIZARD, 1, 0x4000, 1, 0, 3, 2, 1, 42, "SPWI101" },
+        { 0, 1, 0, CAIOBJECTTYPE_C_WIZARD, 1, 0, 0, 0, 3, 2, 1, 42, "SPWI101" },
+        { 0, 0, 0, CAIOBJECTTYPE_C_WIZARD, 2, 0x4000, 1, 0, 3, 2, 1, 42, "SPWI202" },
+        { 0, 1, 1, CAIOBJECTTYPE_C_WIZARD, 1, 0x4000, 1, 0, 3, 2, 1, 42, "SPWI101" },
+        { 0, 2, 0, CAIOBJECTTYPE_C_BARD, 2, 0, 1, 0, 3, 3, 2, 7, "SPWI202" },
+        { 0, 2, 0, CAIOBJECTTYPE_C_SORCERER, 3, 0, 1, 1, 4, 4, 1, 8, "SPWI303" },
+        { 0, 2, 0, CAIOBJECTTYPE_C_WIZARD, 4, 0, 1, 0, 5, 5, 0, 9, "SPWI404" },
+        { 1, 0, 0, CAIOBJECTTYPE_C_BARD, 1, 0, 1, 0, 3, 3, 2, 11, "SPWI101" },
+        { 0, 1, 0, CAIOBJECTTYPE_C_BARD, 1, 0, 1, 1, 2, 1, 1, 12, "SPWI101" },
+        { 0, 2, 0, CAIOBJECTTYPE_C_CLERIC, 1, 0, 1, 0, 6, 2, 1, 13, "SPPR101" },
+        { 1, 0, 0, CAIOBJECTTYPE_C_WIZARD, 1, 0x4000, 0, 0, 3, 2, 1, 42, "SPWI101" },
+    };
+    for (const Arm& arm : arms) {
+        ctx.SetInputs(std::string("clicked ") + Num(arm.selected) + ", extra " + Num(arm.extra) + ", resNull "
+            + Num(arm.resNull) + ", class " + Num(arm.nClass) + ", spellLevel " + Num(arm.spellLevel)
+            + ", spec " + Num(arm.specialization) + ", usable " + Num(arm.spellUsable) + ", isSchool "
+            + Num(arm.isSpellSchool));
+        std::vector<std::string> originalLog;
+        int32_t originalSelected = 0;
+        int32_t originalExtra = 0;
+        ctx.CallOriginal([&] {
+            const OriginalEngine engine = BuildOriginalEngine();
+            uint8_t* createChar = OriginalBlock(0x100);
+            Put<uint32_t>(engine.chitin + 0x1C64, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(createChar)));
+            uint8_t* sprite = OriginalBlock(kOriginalSpriteSize);
+            uint8_t* entries = OriginalBlock(0x0C);
+            WallInitOriginalArray(engine.game, entries, sprite, 1);
+            Put<uint32_t>(sprite + kSpriteBaseStats + 0x268, arm.specialization);
+            Put<uint8_t>(sprite + 0x3E36 + 6, 1);
+            Put<uint8_t>(sprite + 0x3E36 + 0x14, 1);
+            Put<uint8_t>(sprite + kSpriteDerivedStatsOffset + 0x46, 5);
+            Put<uint32_t>(engine.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+            g_wallScreen = engine.screen;
+            Put<int32_t>(engine.screen + kSelectedCharacterOffset, 0);
+            Put<int32_t>(engine.screen + kExtraMageSpellsOffset, arm.extra);
+            Put<uint8_t>(engine.screen + kClassOffset, arm.nClass);
+            Put<uint8_t>(engine.screen + kSpellLevelOffset, arm.spellLevel);
+            uint8_t* panel = MakePanelBlock(30);
+            uint8_t* control = OriginalBlock(0x700);
+            Put<uint32_t>(control + 6, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+            Put<uint32_t>(control + kControlIdOffset, 7);
+            Put<int32_t>(control + 0x66A, arm.selected);
+            std::memset(control + 0x66E, 0, 8);
+            std::memset(control + 0x676, 0, 8);
+            std::memcpy(control + 0x676, arm.resref, std::strlen(arm.resref));
+            uint8_t* fakeRes = OriginalBlock(0x100);
+            g_wallFakeResBlock = fakeRes;
+            g_wallDimmNull = arm.resNull;
+            g_wallExpectedSpellList = sprite + 0x4284;
+            g_wallSprite = sprite;
+            g_wallCreateChar = createChar;
+            g_wallSpellUsable = arm.spellUsable;
+            g_wallIsSpellSchool = arm.isSpellSchool;
+            g_wallSpellSchool = arm.spellSchool;
+            g_wallSpellDesc = 7001;
+            g_wallMaxKnownReturn = arm.maxReturn;
+            g_wallMaxKnownBonus = arm.maxBonus;
+            g_wallSpellId = arm.spellId;
+            g_wallControl = control;
+            g_wallLog.clear();
+            oracle_test::EntryPatch dimmPatch(kOrigDimmGetResObject,
+                reinterpret_cast<const void*>(&WallRecordDimmGetResObjectSpell));
+            oracle_test::EntryPatch reqPatch(kOrigResRequest, reinterpret_cast<const void*>(&WallRecordResRequest));
+            oracle_test::EntryPatch cancelPatch(kOrigResCancel, reinterpret_cast<const void*>(&WallRecordResCancel));
+            oracle_test::EntryPatch releasePatch(kOrigReleaseResObject,
+                reinterpret_cast<const void*>(&WallRecordReleaseResObject));
+            oracle_test::EntryPatch demandPatch(kOrigSpellDemand, reinterpret_cast<const void*>(&WallRecordSpellDemand));
+            oracle_test::EntryPatch spellRelPatch(kOrigSpellRelease, reinterpret_cast<const void*>(&WallRecordSpellRelease));
+            oracle_test::EntryPatch descPatch(kOrigSpellDescription,
+                reinterpret_cast<const void*>(&WallRecordSpellDescription));
+            oracle_test::EntryPatch schoolPatch(kOrigSpellSchool, reinterpret_cast<const void*>(&WallRecordSpellGetSchool));
+            oracle_test::EntryPatch usablePatch(kOrigSpellUsable, reinterpret_cast<const void*>(&WallRecordSpellUsable));
+            oracle_test::EntryPatch maxPatch(kOrigMaxKnownSpells, reinterpret_cast<const void*>(&WallRecordMaxKnownSpells));
+            oracle_test::EntryPatch indexPatch(kOrigSpellcasterIndex,
+                reinterpret_cast<const void*>(&WallRecordSpellcasterIndex));
+            oracle_test::EntryPatch findPatch(kOrigSpellFind, reinterpret_cast<const void*>(&WallRecordSpellFind));
+            oracle_test::EntryPatch addPatch(kOrigGroupedAdd, reinterpret_cast<const void*>(&WallRecordGroupedAdd));
+            oracle_test::EntryPatch removePatch(kOrigGroupedRemove, reinterpret_cast<const void*>(&WallRecordGroupedRemove));
+            oracle_test::EntryPatch selectedPatch(kOrigSetSelected, reinterpret_cast<const void*>(&WallRecordSetSelectedSpell));
+            oracle_test::EntryPatch isSchoolPatch(kOrigIsSpellSchool,
+                reinterpret_cast<const void*>(&WallRecordIsSpellSchool));
+            oracle_test::EntryPatch specialistPatch(kOrigSub618D10, reinterpret_cast<const void*>(&WallRecordSub618D10));
+            oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+            oracle_test::EntryPatch popupPatch(kOrigUpdatePopupPanel,
+                reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+            reinterpret_cast<void(__fastcall*)(void*, void*, int32_t, int32_t)>(0x5EBFA0)(control, nullptr, 0, 0);
+            originalLog = g_wallLog;
+            std::memcpy(&originalSelected, control + 0x66A, 4);
+            std::memcpy(&originalExtra, engine.screen + kExtraMageSpellsOffset, 4);
+        });
+
+        const OurEngine our = BuildOurEngine();
+        g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
+        auto* createChar = new uint8_t[0x100]();
+        our.Chitin()->m_pEngineCreateChar = reinterpret_cast<CScreenCreateChar*>(createChar);
+        auto* sprite = reinterpret_cast<CGameSprite*>(new uint8_t[sizeof(CGameSprite)]());
+        WallInitOursArray(our.Game(), sprite, 1);
+        sprite->m_baseStats.m_specialization = arm.specialization;
+        sprite->m_startTypeAI.m_nRace = 1;
+        sprite->m_startTypeAI.m_nGender = 1;
+        sprite->m_derivedStats.m_nLevel = 5;
+        Put<uint32_t>(our.screen, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(WallScreenVtable())));
+        g_wallScreen = our.screen;
+        our.Screen()->m_nSelectedCharacter = 0;
+        our.Screen()->m_nExtraMageSpells = arm.extra;
+        our.Screen()->m_nClass = arm.nClass;
+        our.Screen()->m_nSpellLevel = arm.spellLevel;
+        uint8_t* panel = MakePanelBlock(30);
+        uint8_t* control = new uint8_t[0x700]();
+        Put<uint32_t>(control + 6, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
+        Put<uint32_t>(control + kControlIdOffset, 7);
+        Put<int32_t>(control + 0x66A, arm.selected);
+        std::memset(control + 0x66E, 0, 8);
+        std::memset(control + 0x676, 0, 8);
+        std::memcpy(control + 0x676, arm.resref, std::strlen(arm.resref));
+        uint8_t* fakeRes = new uint8_t[0x100]();
+        g_wallFakeResBlock = fakeRes;
+        g_wallDimmNull = arm.resNull;
+        g_wallExpectedSpellList = &sprite->m_spells.m_spellsByClass[0];
+        g_wallSprite = sprite;
+        g_wallCreateChar = createChar;
+        g_wallSpellUsable = arm.spellUsable;
+        g_wallIsSpellSchool = arm.isSpellSchool;
+        g_wallSpellSchool = arm.spellSchool;
+        g_wallSpellDesc = 7001;
+        g_wallMaxKnownReturn = arm.maxReturn;
+        g_wallMaxKnownBonus = arm.maxBonus;
+        g_wallSpellId = arm.spellId;
+        g_wallControl = control;
+        g_wallLog.clear();
+        oracle_test::EntryPatch dimmPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeDimmGetResObject)),
+            reinterpret_cast<const void*>(&WallRecordDimmGetResObjectSpell));
+        oracle_test::EntryPatch reqPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeResRequest)),
+            reinterpret_cast<const void*>(&WallRecordResRequest));
+        oracle_test::EntryPatch cancelPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeResCancel)),
+            reinterpret_cast<const void*>(&WallRecordResCancel));
+        oracle_test::EntryPatch releasePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeReleaseResObject)),
+            reinterpret_cast<const void*>(&WallRecordReleaseResObject));
+        oracle_test::EntryPatch demandPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSpellDemand)),
+            reinterpret_cast<const void*>(&WallRecordSpellDemand));
+        oracle_test::EntryPatch spellRelPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSpellRelease)),
+            reinterpret_cast<const void*>(&WallRecordSpellRelease));
+        oracle_test::EntryPatch descPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSpellDescription)),
+            reinterpret_cast<const void*>(&WallRecordSpellDescription));
+        oracle_test::EntryPatch schoolPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSpellGetSchool)),
+            reinterpret_cast<const void*>(&WallRecordSpellGetSchool));
+        oracle_test::EntryPatch usablePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSpellUsable)),
+            reinterpret_cast<const void*>(&WallRecordSpellUsable));
+        oracle_test::EntryPatch maxPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeMaxKnownSpells)),
+            reinterpret_cast<const void*>(&WallRecordMaxKnownSpells));
+        oracle_test::EntryPatch indexPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSpellcasterIndex)),
+            reinterpret_cast<const void*>(&WallRecordSpellcasterIndex));
+        oracle_test::EntryPatch findPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSpellFind)),
+            reinterpret_cast<const void*>(&WallRecordSpellFind));
+        oracle_test::EntryPatch addPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGroupedAdd)),
+            reinterpret_cast<const void*>(&WallRecordGroupedAdd));
+        oracle_test::EntryPatch removePatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeGroupedRemove)),
+            reinterpret_cast<const void*>(&WallRecordGroupedRemove));
+        oracle_test::EntryPatch selectedPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallSetSelected)),
+            reinterpret_cast<const void*>(&WallRecordSetSelectedSpell));
+        oracle_test::EntryPatch isSchoolPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeIsSpellSchool)),
+            reinterpret_cast<const void*>(&WallRecordIsSpellSchool));
+        oracle_test::EntryPatch specialistPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeSub618D10)),
+            reinterpret_cast<const void*>(&WallRecordSub618D10));
+        oracle_test::EntryPatch helpPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdateHelp)),
+            reinterpret_cast<const void*>(&WallRecordUpdateHelp));
+        oracle_test::EntryPatch popupPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdatePopupPanel)),
+            reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
+        reinterpret_cast<CUIControlButtonCharacter5EBC60*>(control)
+            ->CUIControlButtonCharacter5EBC60::OnLButtonClick(CPoint(0, 0));
+        const std::vector<std::string> oursLog = g_wallLog;
+        int32_t oursSelected = 0;
+        std::memcpy(&oursSelected, control + 0x66A, 4);
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, originalSelected, oursSelected);
+        oracle::Compare(ctx, originalExtra, our.Screen()->m_nExtraMageSpells);
+        WallCompareLog(ctx, originalLog, oursLog);
+        g_pBaldurChitin = nullptr;
+        g_pChitin = nullptr;
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("ui_character/ctor", ScreenCtorCase);
@@ -6963,6 +7450,7 @@ ORACLE_CASE("ui_character/on_level_up_button_click", WallOnLevelUpButtonClickCas
 ORACLE_CASE("ui_character/refresh_scripts", WallRefreshScriptsCase);
 ORACLE_CASE("ui_character/on_script_item_select", WallOnScriptItemSelectCase);
 ORACLE_CASE("ui_character/feats_circle_render", WallFeatsCircleRenderCase);
+ORACLE_CASE("ui_character/known_spell_click", WallKnownSpellClickCase);
 
 ORACLE_CASE_PENDING("ui_character/update_main_panel", nullptr,
     "0x5DBDE0 aggregates UpdateGeneralInformation/UpdateEquipmentInformation/UpdateMiscInformation over the absent class/race/equipment tables and FetchString/DisplayString; W9 cased the label-only panel writers it calls and left this aggregator");
@@ -6972,8 +7460,6 @@ ORACLE_CASE_PENDING("ui_character/on_done_button_click", nullptr,
     "0x5E2210 the 19 arms enter DismissPopup/SummonPopup/SummonNextPopup/LevelUp/CAIScript::Read and the export find-file path, reaching label/text-display/DIMM or file state");
 ORACLE_CASE_PENDING("ui_character/on_cancel_button_click", nullptr,
     "0x5E3B80 the 22 arms call DismissPopup/SummonPreviousPopup over panels/labels and CAIScript lists");
-ORACLE_CASE_PENDING("ui_character/known_spell_click", nullptr,
-    "0x5EBFA0 demands SPL-backed CSpell objects and reads KNOWN_SPELLS tables the runner lacks; W9's font/TLK stubs do not reach the spell resource or spell lists");
 ORACLE_CASE("ui_character/get_current_portrait", GetCurrentPortrait);
 ORACLE_CASE("ui_character/get_specialization", Specialization);
 ORACLE_CASE("ui_character/is_done_button_clickable", DoneButtonClickable);
