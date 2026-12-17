@@ -1,8 +1,8 @@
 ---
 address: 0x5EBDD0
 name: FUN_005ebdd0
-exemption: "sets a known-spell button's spell and icon; UI only"
-kind: read-only
+kind: trace
+trace_source: emu c5ebdd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:99984526bc6ac97884fecb3eea80eb10096e1dfc1ab0b1ca3b0a49b071d8145b at:f705774251a3 sets=4 equal=4
 ghidra_version: 12.1.4
 ---
 
@@ -116,3 +116,13 @@ Ported (was missing). When the spell changes: icon cleared; for a spell, the ico
 ## WSO delta
 
 disagreed with WSO at ee42010d790692f2aec12de8154f9d88b56efc8b: rename-only; case triage-rename decides
+
+## Emulation
+
+- `same-resref-noop`: EQUAL
+- `empty-to-spell-missing`: EQUAL(state)
+- `spell-to-empty`: EQUAL(state)
+- `spell-to-other-missing`: EQUAL(state)
+
+Case module: tools/emu/cases/c5ebdd0.py
+
