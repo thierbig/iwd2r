@@ -2663,7 +2663,13 @@ public:
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
 
-    /* 000C */ std::list<CMessage*> m_messages;
+    // The exe's VC6 std::list carries a 4-byte empty-base allocator slot
+    // before _Myhead (list base 0x000C, _Myhead 0x0010, _Mysize 0x0014,
+    // sizeof 0x18); ours' MSVC2022 list has no such slot, so the exe
+    // padding is pinned as an explicit byte field to keep _Myhead/_Mysize
+    // on the exe's offsets (the ctor 0x4F5130 byte-writes it).
+    /* 000C */ BYTE m_anAllocator[4];
+    /* 0010 */ std::list<CMessage*> m_messages;
 };
 
 // A message removing an item from a player's inventory slot.
