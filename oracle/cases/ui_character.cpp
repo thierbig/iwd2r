@@ -2564,9 +2564,17 @@ int WallSelfTag(const void* self)
     return 0;
 }
 
+bool g_b2Debug = false;
 void WallAdd(const std::string& event)
 {
     g_wallLog.push_back(event);
+    if (g_b2Debug) {
+        FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a");
+        if (df != nullptr) {
+            fprintf(df, "%s\n", event.c_str());
+            std::fclose(df);
+        }
+    }
 }
 
 std::string Num(long long value)
@@ -7316,9 +7324,9 @@ void WallKnownSpellClickCase(CaseContext& ctx)
             oracle_test::EntryPatch helpPatch(kOrigUpdateHelp, reinterpret_cast<const void*>(&WallRecordUpdateHelp));
             oracle_test::EntryPatch popupPatch(kOrigUpdatePopupPanel,
                 reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ks orig before\n"); std::fclose(df); }
+            g_b2Debug = true;
             reinterpret_cast<void(__fastcall*)(void*, void*, int32_t, int32_t)>(0x5EBFA0)(control, nullptr, 0, 0);
-            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ks orig after\n"); std::fclose(df); }
+            g_b2Debug = false;
             originalLog = g_wallLog;
             std::memcpy(&originalSelected, control + 0x66A, 4);
             std::memcpy(&originalExtra, engine.screen + kExtraMageSpellsOffset, 4);
@@ -7401,10 +7409,10 @@ void WallKnownSpellClickCase(CaseContext& ctx)
             reinterpret_cast<const void*>(&WallRecordUpdateHelp));
         oracle_test::EntryPatch popupPatch(WallOurAddress(reinterpret_cast<const void*>(&ProbeWallUpdatePopupPanel)),
             reinterpret_cast<const void*>(&WallRecordUpdatePopupPanel));
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ks ours before\n"); std::fclose(df); }
+        g_b2Debug = true;
         reinterpret_cast<CUIControlButtonCharacter5EBC60*>(control)
             ->CUIControlButtonCharacter5EBC60::OnLButtonClick(CPoint(0, 0));
-        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "ks ours after\n"); std::fclose(df); }
+        g_b2Debug = false;
         const std::vector<std::string> oursLog = g_wallLog;
         int32_t oursSelected = 0;
         std::memcpy(&oursSelected, control + 0x66A, 4);
