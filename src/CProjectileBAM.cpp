@@ -1588,7 +1588,6 @@ void CProjectileSprayCell::SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT
     pCell->field_1D4 = 0;
     pCell->field_1D8 = 0x10;
     pCell->field_2A0 = field_2A0;
-    pCell->field_2A1 = field_2A1;
     pCell->m_nDirection = nDirection;
     pCell->SetSequenceDirection(NULL);
     pCell->m_animation->SetPalette(m_palette);
@@ -1603,7 +1602,6 @@ void CProjectileSprayCell::SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT
         pCell->field_1D4 = 0;
         pCell->field_1D8 = 0x10;
         pCell->field_2A0 = field_2A0;
-        pCell->field_2A1 = field_2A1;
         pCell->m_nDirection = nDirection;
         pCell->SetSequenceDirection(NULL);
         pCell->m_animation->SetPalette(m_palette);

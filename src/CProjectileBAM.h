@@ -10,6 +10,12 @@
 // The animated projectile that flies to its target (vtable 0x84D9C4).
 // CProjectileSingleTarget (0x578110) is a copy of it with an
 // IcewindCVisualEffect.
+// Packed to 2 like the base (exe ctor 0x52AD60 keeps field_1D2 at 0x1D2 with
+// the 0x1CA/0x1CE DWORDs before it). sizeof is 0x2A0: the exe newses
+// BAM-derived classes with no members of their own at push 0x2A0
+// (CProjectileBolt, ctor 0x531360, call site 0x51F08A) and the base ctor's
+// last store is the WORD at +0x29E.
+#pragma pack(push, 2)
 class CProjectileBAM : public CProjectile {
 public:
     CProjectileBAM(CResRef resRef);
@@ -55,8 +61,8 @@ public:
     /* 029C */ BYTE field_29C;
     /* 029D */ BOOLEAN m_bLimitedLifetime;
     /* 029E */ SHORT m_nLifetime;
-    /* 02A0 */ BYTE field_2A0;
-    /* 02A1 */ BYTE field_2A1;
+    // +0x2A0 belongs to the subclasses (exe news sizeof 0x2A0 at 0x51F08A;
+    // ctor 0x52AD60 stores only up to the WORD at +0x29E).
 };
 
 // The single travelling spell missile (vtable 0x84DB54, between
@@ -96,9 +102,7 @@ public:
     BOOL AreaEffect(BOOLEAN bForce);
     /* 0088 */ virtual void Explode();
 
-    // Native exe offsets; ours lay out after sizeof(CProjectileBAM) = 0x2A2
-    // under the reduced packing — the same drift as CProjectile84E030's
-    // WORD m_nCount at +0x2A0, which spans the base's field_2A0/field_2A1.
+    // Native exe offsets (the base ends at 0x2A0 — see the class comment).
     /* 02A0 */ SHORT m_strikeRange;
     /* 02A2 */ SHORT m_preCheckRange;
     /* 02A4 */ SHORT m_childProjectileType;
@@ -274,10 +278,7 @@ public:
 // every slot but Fire.
 class CProjectile84DE94 : public CProjectileBAM {
 public:
-    // Native exe offset; ours lays out after sizeof(CProjectileBAM) = 0x2A2
-    // under the reduced packing — the same drift as CProjectileExploding's
-    // tail and CProjectile84E030's WORD m_nCount, whose DWORD-at-0x2A0 also
-    // spans the base's field_2A0/field_2A1.
+    // Native exe offset (the base ends at 0x2A0 — see the class comment).
     /* 02A0 */ LONG m_nBounces;
     // 0x52FE90 (plain ret — no stack args; the cell is hardcoded in the
     // ctor body rather than passed by the decoder)
@@ -445,6 +446,10 @@ public:
     CProjectileSprayCell(CResRef resRef);
     /* 000C */ void AIUpdate() override; // 0x533A50
     /* 0088 */ virtual void AddVisualToArea(CGameArea* pArea, const CPoint& point, LONG height);
+    // The exe newses the cell at push 0x2A2 (0x533704) and copies this WORD
+    // from the parent cell after the base ctor (0x53374B: `mov word ptr
+    // [esi+0x2A0],bp` from `bp,[edi+0x2A0]` at 0x53373B).
+    /* 02A0 */ WORD field_2A0;
     // 0x533600: spawns a row of cells outward from `pt`, then recurses for the
     // remaining `nCount` steps. The only exe caller (0x5331DE) is in the
     // unexported chunk 0x532F00-0x5335FF; named for what it spawns.
@@ -492,5 +497,19 @@ class CProjectile8510A4 : public CProjectileBAM {
 public:
     CProjectile8510A4(WORD nPaletteType);
 };
+
+/* exe: ctor 0x52AD60 — field_1BE/field_1C2 zeroed, field_1D8 = 0 (see the
+ * P4-10 NOTE); the last store is the WORD at +0x29E and the exe newses
+ * memberless BAM-derived classes at 0x2A0 (push at call site 0x51F08A).
+ * CProjectileSprayCell is 0x2A2 — SpawnSprayCells news it at push 0x2A2
+ * (0x533704) and copies its derived WORD at +0x2A0 (0x53374B). */
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileBAM, field_1CA) == 0x1CA, "CProjectileBAM::field_1CA @0x1CA");
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileBAM, field_1D2) == 0x1D2, "CProjectileBAM::field_1D2 @0x1D2");
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileBAM, m_nLifetime) == 0x29E, "CProjectileBAM::m_nLifetime @0x29E");
+static_assert(sizeof(void*) != 4 || sizeof(CProjectileBAM) == 0x2A0, "sizeof(CProjectileBAM) == 0x2A0");
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileSprayCell, field_2A0) == 0x2A0, "CProjectileSprayCell::field_2A0 @0x2A0");
+static_assert(sizeof(void*) != 4 || sizeof(CProjectileSprayCell) == 0x2A2, "sizeof(CProjectileSprayCell) == 0x2A2");
+
+#pragma pack(pop)
 
 #endif /* CPROJECTILEBAM_H_ */
