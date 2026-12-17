@@ -5355,7 +5355,7 @@ void WallCharacterSpellRenderCase(CaseContext& ctx)
         g_wallBaseRenderResult = arm.baseResult;
         g_wallLog.clear();
         oracle_test::EntryPatch basePatch(WallOurAddress(reinterpret_cast<const void*>(&B2Probe3StateRender)), reinterpret_cast<const void*>(&WallRecord3StateRender));
-        oracle_test::EntryPatch iconPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeRenderIcon)), reinterpret_cast<const void*>(&WallRecordRenderIconOurs));
+        oracle_test::EntryPatch iconPatch(reinterpret_cast<uintptr_t>(&CIcon::RenderIcon), reinterpret_cast<const void*>(&WallRecordRenderIconOurs));
         const int32_t oursResult = reinterpret_cast<CUIControlButtonCharacter5EBC60*>(control)
                                        ->CUIControlButtonCharacter5EBC60::Render(arm.force)
             ? 1
