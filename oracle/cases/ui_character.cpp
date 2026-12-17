@@ -5286,9 +5286,11 @@ void WallCharacterSpellRenderCase(CaseContext& ctx)
             g_wallLog.clear();
             oracle_test::EntryPatch basePatch(kOrig3StateRender, reinterpret_cast<const void*>(&WallRecord3StateRender));
             oracle_test::EntryPatch iconPatch(kOrigRenderIcon, reinterpret_cast<const void*>(&WallRecordRenderIcon));
+            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render orig before\n"); std::fclose(df); }
             originalResult = reinterpret_cast<int32_t(__fastcall*)(void*, void*, int)>(0x5EC420)(control, nullptr, arm.force)
                 ? 1
                 : 0;
+            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render orig after\n"); std::fclose(df); }
             originalLog = g_wallLog;
         });
 
@@ -5324,10 +5326,12 @@ void WallCharacterSpellRenderCase(CaseContext& ctx)
         g_wallLog.clear();
         oracle_test::EntryPatch basePatch(WallOurAddress(reinterpret_cast<const void*>(&B2Probe3StateRender)), reinterpret_cast<const void*>(&WallRecord3StateRender));
         oracle_test::EntryPatch iconPatch(WallOurAddress(reinterpret_cast<const void*>(&B2ProbeRenderIcon)), reinterpret_cast<const void*>(&WallRecordRenderIcon));
+        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render ours before\n"); std::fclose(df); }
         const int32_t oursResult = reinterpret_cast<CUIControlButtonCharacter5EBC60*>(control)
                                        ->CUIControlButtonCharacter5EBC60::Render(arm.force)
             ? 1
             : 0;
+        { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "render ours after\n"); std::fclose(df); }
         const std::vector<std::string> oursLog = g_wallLog;
         ctx.CountInputs(1);
         oracle::Compare(ctx, originalResult, oursResult);
