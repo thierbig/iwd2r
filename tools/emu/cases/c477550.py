@@ -22,14 +22,18 @@ sides; ours re-dumped post-fix from the bbc3dc030 build):
    hit/miss, with the walks iterating a planted non-matching node.
    With AddTail stubbed both sides (waiver 6) the included sets write
    nothing, so the verdicts are plain EQUAL and no field_map is used.
-2. CGameArea layout drift, uniform -0xE: ours' six m_lVertSort* lists
-   sit at ours = exe + 0xE (exe Add-list head cells 0x9EA/0xA06/0xA22
-   vs ours 0x9F8/0xA14/0xA30; exe Find list bases 0xA3A/0xA56/0xA72 vs
-   ours 0xA48/0xA64/0xA80; same 0x1C stride and {pNext,pPrev,data}
-   node layout both sides).  Each side plants and reads at its own
-   offsets (ours PDB-read with asserts, exe listing literals), and
-   because the included sets write nothing the drift never surfaces in
-   the state compare.
+2. CGameArea layout drift, uniform +0x12: ours' six m_lVertSort* list
+   members sit at ours = exe + 0x12 (exe members 0x9E6/0xA02/0xA1E for
+   the Add lists and 0xA3A/0xA56/0xA72 for the Remove lists, head cells
+   at member+4 = 0x9EA/0xA06/0xA22/0xA3E/0xA5A/0xA76, vs ours members
+   0x9F8/0xA14/0xA30/0xA4C/0xA68/0xA84; same 0x1C stride and
+   {pNext,pPrev,data} node layout both sides).  The drift narrowed from
+   the pre-pack +0x1E: the CInfinity/CVisibilityMap packs shrank the
+   CGameArea embeds, moving ours' tail closer, but CGameArea itself was
+   never packed, so ours stays +0x12.  Each side plants and reads at
+   its own offsets (ours PDB-read with asserts, exe listing literals),
+   and because the included sets write nothing the drift never surfaces
+   in the state compare.
 3. Session gate: the exe inlines the byte [chitin+0x1032] (listing
    0x4775A0-ish `mov al,[edx+0x1032]`); ours reads the same fact
    through out-of-line CNetwork::GetSessionOpen (cNetwork at
@@ -89,8 +93,8 @@ sides; ours re-dumped post-fix from the bbc3dc030 build):
    with a NOTE in the switch and a unit test.  Sets closed-dup-miss-
    flight / closed-dup-hit-flight and their open-session twins pin the
    inverted arms through the recorded AddTail presence.
-8. this_size 0xB00 spans the exe FlightRemove tail (0xA72+0x1C=0xA92)
-   and ours (0xA80+0x1C=0xA9C); the extra CList tail bytes are never
+8. this_size 0xB00 spans the exe FlightRemove tail (0xA72+0x1C=0xA8E)
+   and ours (0xA84+0x1C=0xAA0); the extra CList tail bytes are never
    touched in the included sets.  ours' assert arms (0x533299 /
    0x5332AF -> int3 0x5332C5, noreturn) vs the exe's returning assert
    (0x780C00, then jmp to the leave tail) make the default-listType
@@ -111,7 +115,7 @@ EXE_ADDTAIL = 0x7FBE4E                   # real MFC CPtrList::AddTail entry
 OURS_LISTS = ('m_lVertSortAdd', 'm_lVertSortBackAdd',
               'm_lVertSortFlightAdd', 'm_lVertSortRemove',
               'm_lVertSortBackRemove', 'm_lVertSortFlightRemove')
-OURS_BASES_EXPECTED = (0xA04, 0xA20, 0xA3C, 0xA58, 0xA74, 0xA90)
+OURS_BASES_EXPECTED = (0x9F8, 0xA14, 0xA30, 0xA4C, 0xA68, 0xA84)
 
 CHITIN = None    # fixed chitin address, set from BLK_LO in build
 WORLD = None     # fixed fake engine-world address
