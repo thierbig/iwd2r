@@ -1414,6 +1414,8 @@ public:
 // on every machine (vtable 0x84882C, 0x1E bytes). Its comm type is
 // BROADCAST_FORCED, so the local player runs it too. On the wire the name
 // comes before the scope (MarshalMessage 0x50A4D0, UnmarshalMessage 0x50A6C0).
+// pack(2) in the exe: Run 0x50A820 reads m_dwFlags at +0x1A (0x50A89A).
+#pragma pack(push, 2)
 class CMessageSetVariable : public CMessage {
 public:
     // 0x45B890, out-of-line at its two exe callers 0x4F1A55/0x4F1B38
@@ -1436,6 +1438,15 @@ public:
     /* 0018 */ BOOLEAN m_bIncrement;
     /* 001A */ DWORD m_dwFlags;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CMessageSetVariable, m_bIncrement) == 0x18,
+    "the inlined ctor clears m_bIncrement at +0x18 (0x44DE28); Run tests it there (0x50A9C3)");
+static_assert(sizeof(void*) != 4 || offsetof(CMessageSetVariable, m_dwFlags) == 0x1A,
+    "the inlined ctor stores m_dwFlags at +0x1A (0x44DE2C); Run reads it there (0x50A89A)");
+static_assert(sizeof(void*) != 4 || sizeof(CMessageSetVariable) == 0x1E,
+    "operator new(0x1E) before the inlined CMessageSetVariable ctor (0x44DDCA)");
+#pragma pack(pop)
 
 // The subtype-51 message (vtable 0x84D2B8): a move order for the target
 // sprite, either to a point (m_ptTarget) or as a search request
