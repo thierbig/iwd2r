@@ -1,13 +1,20 @@
 #ifndef CPROJECTILE_H_
 #define CPROJECTILE_H_
 
-#include "CGameEffectList.h"
 #include "CGameObject.h"
 #include "CSound.h"
+#include "mfc.h"
 
 class CGameAIBase;
 class CGameArea;
+class CGameEffect;
 class CGameSprite;
+
+/* The VC6 original compiles the projectile family packed to 2 (ctor 0x529490
+ * news sizeof(CProjectile) == 0x192 and constructs the effect list at 0x7E as
+ * a plain CPtrList). Keep std:: templates OUTSIDE this push (ODR safety, see
+ * CMessage.h). */
+#pragma pack(push, 2)
 
 class CProjectile : public CGameObject {
 public:
@@ -42,7 +49,7 @@ public:
     /* 0072 */ LONG m_sourceId;
     /* 0076 */ LONG m_targetId;
     /* 007A */ LONG m_callBackProjectile;
-    /* 007E */ CGameEffectList m_effectList;
+    /* 007E */ CTypedPtrList<CPtrList, CGameEffect*> m_effectList;
     /* 009A */ WORD m_nSparkleColour;
     /* 009C */ LONG m_posExactX;
     /* 00A0 */ LONG m_posExactY;
@@ -139,5 +146,14 @@ public:
     // of this projectile's effects before it launches.
     /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override;
 };
+
+/* exe: ctor 0x529490 — `lea edi,[esi+0x7E]` then `push 0xA;
+ * mov ecx,edi; call 0x7FB239 CPtrList_Construct`; the area decoders news
+ * exactly sizeof(CProjectile) == 0x192. */
+static_assert(sizeof(void*) != 4 || offsetof(CProjectile, m_effectList) == 0x7E, "CProjectile::m_effectList @0x7E (exe 0x529490 ctor)");
+static_assert(sizeof(void*) != 4 || offsetof(CProjectile, m_sourceRes) == 0x18A, "CProjectile::m_sourceRes @0x18A (last member)");
+static_assert(sizeof(void*) != 4 || sizeof(CProjectile) == 0x192, "sizeof(CProjectile) == 0x192 (exe ctor 0x529490 news 0x192)");
+
+#pragma pack(pop)
 
 #endif /* CPROJECTILE_H_ */
