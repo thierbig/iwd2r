@@ -9122,7 +9122,7 @@ void WallOnDoneButtonClickCase(CaseContext& ctx)
             + (arm.popup == 13 ? std::string(", edit \"") + arm.editText + "\"" : ""));
         std::vector<std::string> originalLog;
         struct Snapshot {
-            BYTE baseSpec[8];
+            BYTE baseSpec[8] = {};
             DWORD screen77C = 0;
             DWORD screenSpec = 0;
             int32_t levelUpFeats = 0;
