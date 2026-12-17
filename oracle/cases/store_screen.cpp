@@ -2,7 +2,11 @@
 // Get*Item copies (0x676610 GetGroupItem, 0x676D80 GetStoreItem, 0x6774A0
 // GetSpellItem, 0x677980 GetIdentifyItem), the three list builders (0x676780
 // UpdateGroupItems, 0x677610 UpdateSpellItems, 0x677AF0 UpdateIdentifyItems),
-// EnableMainPanel (0x672E20) and OnKeyDown (0x671FC0) — #219 survey batch 4.
+// EnableMainPanel (0x672E20) and OnKeyDown (0x671FC0) — #219 survey batch 4 —
+// plus the wall-attack batch's two render rows (0x6817A0 StoreStoreItem::Render
+// and 0x682D10 StoreStoreSpell::Render), which patch the base render, the
+// icon/CVidCell path, the store-item/share/usable callees and the spell
+// resource/icon path to recording stubs on both sides.
 //
 // This file includes engine headers and so must not include <windows.h>: it
 // reaches the original only through CallOriginal and fixed addresses.
@@ -58,9 +62,11 @@
 #pragma warning(disable : 4121 4201)
 #endif
 #include "CBaldurChitin.h"
+#include "CDimm.h"
 #include "CDimmKeyTable.h"
 #include "CGameObjectArray.h"
 #include "CGameSprite.h"
+#include "CIcon.h"
 #include "CInfGame.h"
 #include "CItem.h"
 #include "CResItem.h"
@@ -68,17 +74,22 @@
 #include "CScreenStore.h"
 #include "CScreenWorld.h"
 #include "CSound.h"
+#include "CSpell.h"
 #include "CStore.h"
 #include "CTimerWorld.h"
 #include "CUIControlBase.h"
+#include "CUIControlButton3State.h"
 #include "CUIManager.h"
 #include "CUIPanel.h"
+#include "CVidCell.h"
 #ifdef _MSC_VER
 #pragma warning(pop)
 #endif
+#include "oracle/cases/oracle_hooks.h"
 #include "oracle/runner/compare.h"
 #include "oracle/runner/registry.h"
 
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -406,6 +417,8 @@ struct ItemSpec {
     uint32_t itemFlags = 0;
     uint16_t use[3] = { 1, 0, 0 };
     uint16_t wear = 0;
+    std::string itemIcon;
+    std::string groundIcon;
 };
 
 struct LineSpec {
@@ -445,6 +458,8 @@ std::vector<uint8_t> ItmImage(const ItemSpec& spec)
     Write32(at, kItmAbilityOffset, static_cast<uint32_t>(kAbilityBase));
     Write16(at, kItmAbilityCount, 0);
     Write32(at, kItmEffectsOffset, 0);
+    WriteName(at + 0x3A, spec.itemIcon);
+    WriteName(at + 0x44, spec.groundIcon);
     return bytes;
 }
 
@@ -1840,6 +1855,1096 @@ void OnKeyDownCase(CaseContext& ctx)
     }
 }
 
+// ---------------------------------------------------------------------------
+// Wall-attack batch: the two store render rows (0x6817A0 StoreStoreItem::Render
+// and 0x682D10 StoreStoreSpell::Render). The render/video callees (the base
+// 3-state render, CIcon::RenderIcon, CVidCell, the store item lookup and the
+// share/usable pair, and the spell resource/icon path) are patched to
+// recording stubs on both sides; the return value and the recorded call
+// sequence are compared.
+
+volatile int g_rndProbeSink;
+std::vector<std::string> g_rndLog;
+void* g_rndScreen = nullptr;
+void* g_rndGame = nullptr;
+void* g_rndObjectArray = nullptr;
+void* g_rndSprite = nullptr;
+void* g_rndItem = nullptr;
+void* g_rndStore = nullptr;
+void* g_rndControl = nullptr;
+int32_t g_rndBaseResult = 1;
+uint32_t g_rndStoreCount = 0;
+int32_t g_rndUsable = 1;
+int32_t g_rndSelectedChar = 0;
+int32_t g_rndShareMode = 0;
+int32_t g_rndShareCalls = 0;
+uint8_t g_rndIconBytes[8] = {};
+// The original's empty-icon arm calls CString_SetAt(-1, 'B') (a raw write
+// before the empty buffer, P4-10 bounded in ours). The recorder keeps that
+// out-of-range case out of the compared log; the raw call was measured
+// during the wall attack and is recorded in the evidence notes.
+bool g_rndLogSetAtOob = false;
+std::vector<std::pair<void*, std::string>> g_rndCells;
+
+constexpr uintptr_t kRndOrigBaseRender = 0x4D5B20;
+constexpr uintptr_t kRndOrigRenderIcon = 0x4E66E0;
+constexpr uintptr_t kRndOrigVidCellCtor = 0x7ACE50;
+constexpr uintptr_t kRndOrigVidCellDtor = 0x7AD0F0;
+constexpr uintptr_t kRndOrigVidCellRender = 0x7AEAD0;
+constexpr uintptr_t kRndOrigGetStoreItem = 0x676D80;
+constexpr uintptr_t kRndOrigGetShare = 0x599A50;
+constexpr uintptr_t kRndOrigReleaseShare = 0x599E70;
+constexpr uintptr_t kRndOrigCheckItemUsable = 0x5BA080;
+constexpr uintptr_t kRndOrigSpellSetResRef = 0x4699F0;
+constexpr uintptr_t kRndOrigSpellDemand = 0x54A380;
+constexpr uintptr_t kRndOrigSpellRelease = 0x54A3C0;
+constexpr uintptr_t kRndOrigSpellGetIcon = 0x54A430;
+constexpr uintptr_t kRndOrigSetAt = 0x7FD114;
+constexpr size_t kRndControlOrigin = 0xE;
+constexpr size_t kRndControlSize = 0x16;
+constexpr size_t kRndControlDirty = 0x22;
+constexpr size_t kRndControlRenderCount = 0x132;
+constexpr size_t kRndControlPressed = 0x134;
+constexpr size_t kRndControlPressed63E = 0x63E;
+constexpr size_t kRndControlPressed642 = 0x642;
+constexpr size_t kRndControlEnabled = 0x646;
+constexpr size_t kRndControlValid = 0x650;
+constexpr size_t kRndControlItem = 0x66E;
+constexpr size_t kRndPanelOrigin = 0x24;
+constexpr size_t kRndManagerDoubleSize = 0xAA;
+constexpr size_t kRndGameCharacters = 0x3846;
+constexpr size_t kRndGamePortraits = 0x382E;
+
+std::string RndNum(long long value) { return std::to_string(value); }
+void RndAdd(const std::string& text) { g_rndLog.push_back(text); }
+
+std::string RndRefName(const void* ref)
+{
+    if (ref == nullptr) {
+        return "<null>";
+    }
+    return Name8(static_cast<const uint8_t*>(ref));
+}
+
+void RndCompareLog(CaseContext& ctx, const std::vector<std::string>& original, const std::vector<std::string>& ours)
+{
+    oracle::Compare(ctx, static_cast<int32_t>(original.size()), static_cast<int32_t>(ours.size()));
+    const size_t count = original.size() < ours.size() ? original.size() : ours.size();
+    for (size_t i = 0; i < count; i++) {
+        oracle::Compare(ctx, original[i], ours[i]);
+    }
+}
+
+void RndSetCell(void* self, const std::string& name)
+{
+    for (auto& entry : g_rndCells) {
+        if (entry.first == self) {
+            entry.second = name;
+            return;
+        }
+    }
+    g_rndCells.push_back({ self, name });
+}
+
+std::string RndCellName(const void* self)
+{
+    for (const auto& entry : g_rndCells) {
+        if (entry.first == self) {
+            return entry.second;
+        }
+    }
+    return "<none>";
+}
+
+void* __fastcall RndNoopStub(void*, void*) { return nullptr; }
+
+uintptr_t __fastcall RndSelectedCharStub(void*, void*) { return static_cast<uintptr_t>(g_rndSelectedChar); }
+
+void** RndScreenVtable()
+{
+    static void* slots[128];
+    static bool initialized = false;
+    if (!initialized) {
+        for (void*& slot : slots) {
+            slot = reinterpret_cast<void*>(&RndNoopStub);
+        }
+        slots[0xD0 / 4] = reinterpret_cast<void*>(&RndSelectedCharStub);
+        initialized = true;
+    }
+    return slots;
+}
+
+int32_t __fastcall RndRecordBaseRender(void* self, void* edx, int32_t force)
+{
+    (void)edx;
+    RndAdd(std::string("baseRender self=") + (self == g_rndControl ? "1" : "0") + " force=" + RndNum(force));
+    return g_rndBaseResult;
+}
+
+void RndLogRenderIcon(int a1, const CPoint& pos, const CSize& size, const CRect& clip, const CResRef& res,
+    BOOL doubleSize, DWORD flags, WORD count, BOOL forceCount, WORD secondCount, BOOL forceSecond,
+    COLORREF tint)
+{
+    char line[320];
+    std::snprintf(line, sizeof(line),
+        "icon a1=%d pos=%d,%d size=%d,%d clip=%d,%d,%d,%d res=%s double=%d flags=%u count=%u force=%d second=%u force2=%d tint=%u",
+        a1, pos.x, pos.y, size.cx, size.cy, clip.left, clip.top, clip.right, clip.bottom,
+        Name8(reinterpret_cast<const uint8_t*>(&res)).c_str(), static_cast<int>(doubleSize),
+        static_cast<unsigned>(flags), static_cast<unsigned>(count), static_cast<int>(forceCount),
+        static_cast<unsigned>(secondCount), static_cast<int>(forceSecond), static_cast<unsigned>(tint));
+    RndAdd(line);
+}
+
+void __cdecl RndRecordRenderIcon(int a1, const CPoint& pos, const CSize& size, const CRect& clip, const CResRef& res,
+    BOOL doubleSize, DWORD flags, WORD count, BOOL forceCount, WORD secondCount, BOOL forceSecond,
+    COLORREF tint)
+{
+    RndLogRenderIcon(a1, pos, size, clip, res, doubleSize, flags, count, forceCount, secondCount, forceSecond, tint);
+}
+
+// The original's CIcon::RenderIcon is a callee-clean member (ret 0x30) with a
+// hidden this in ECX; the port declares it static cdecl. Each side gets the
+// matching stub.
+void __fastcall RndRecordRenderIconOriginal(void* self, void* edx, int a1, const CPoint& pos, const CSize& size,
+    const CRect& clip, const CResRef& res, BOOL doubleSize, DWORD flags, WORD count, BOOL forceCount,
+    WORD secondCount, BOOL forceSecond, COLORREF tint)
+{
+    (void)self;
+    (void)edx;
+    RndLogRenderIcon(a1, pos, size, clip, res, doubleSize, flags, count, forceCount, secondCount, forceSecond, tint);
+}
+
+void RndLogCellCtor(void* self, uint32_t res0, uint32_t res1, uint32_t doubleSize)
+{
+    uint8_t bytes[8];
+    std::memcpy(bytes, &res0, 4);
+    std::memcpy(bytes + 4, &res1, 4);
+    const std::string name = Name8(bytes);
+    RndSetCell(self, name);
+    RndAdd("cellCtor res=" + name + " double=" + RndNum(doubleSize));
+}
+
+void* __fastcall RndRecordVidCellCtorOriginal(void* self, void* edx, uint32_t res0, uint32_t res1,
+    uint32_t doubleSize)
+{
+    (void)edx;
+    RndLogCellCtor(self, res0, res1, doubleSize);
+    return self;
+}
+
+void* __fastcall RndRecordVidCellCtorOurs(void* self, void* edx, uint32_t res0, uint32_t res1, uint32_t doubleSize)
+{
+    (void)edx;
+    RndLogCellCtor(self, res0, res1, doubleSize);
+    // Our destructor call in Render is direct and real: leave a zeroed
+    // object so its base destructors see NULL palette pointers and pRes.
+    std::memset(self, 0, sizeof(CVidCell));
+    return self;
+}
+
+void __fastcall RndRecordVidCellDtorOriginal(void* self, void* edx)
+{
+    (void)self;
+    (void)edx;
+}
+
+int32_t __fastcall RndRecordVidCellRender(void* self, void* edx, int32_t surface, int32_t x, int32_t y,
+    const void* clip, void* clipPoly, int32_t nPolys, uint32_t flags, int32_t trans)
+{
+    (void)edx;
+    const uint8_t* rect = static_cast<const uint8_t*>(clip);
+    int32_t left = 0, top = 0, right = 0, bottom = 0;
+    if (rect != nullptr) {
+        std::memcpy(&left, rect, 4);
+        std::memcpy(&top, rect + 4, 4);
+        std::memcpy(&right, rect + 8, 4);
+        std::memcpy(&bottom, rect + 12, 4);
+    }
+    char line[320];
+    std::snprintf(line, sizeof(line),
+        "cellRender self=%s surface=%d x=%d y=%d clip=%d,%d,%d,%d poly=%s n=%d flags=%u trans=%d",
+        RndCellName(self).c_str(), surface, x, y, left, top, right, bottom,
+        clipPoly == nullptr ? "null" : "set", nPolys, static_cast<unsigned>(flags), trans);
+    RndAdd(line);
+    return 1;
+}
+
+void __fastcall RndRecordGetStoreItem(void* self, void* edx, int32_t index, void* out)
+{
+    (void)edx;
+    RndAdd(std::string("getStoreItem self=") + (self == g_rndStore ? "1" : "0") + " index=" + RndNum(index)
+        + " count=" + RndNum(g_rndStoreCount));
+    if (out != nullptr) {
+        std::memset(out, 0, 0x2C);
+        Write32(static_cast<uint8_t*>(out), 0x20, g_rndStoreCount);
+    }
+}
+
+uint8_t __fastcall RndRecordGetShare(void* self, void* edx, int32_t index, uint32_t thread, void** ptr,
+    uint32_t timeout)
+{
+    (void)edx;
+    g_rndShareCalls++;
+    uint8_t rc = CGameObjectArray::SUCCESS;
+    if (g_rndShareMode == 1) {
+        rc = CGameObjectArray::DELETED;
+    } else if (g_rndShareMode == 2 && g_rndShareCalls == 1) {
+        rc = CGameObjectArray::SHARED;
+    }
+    if (rc == CGameObjectArray::SUCCESS && ptr != nullptr) {
+        *ptr = g_rndSprite;
+    }
+    RndAdd(std::string("getShare self=") + (self == g_rndObjectArray ? "1" : "0") + " index=" + RndNum(index)
+        + " thread=" + RndNum(thread & 0xFFu) + " timeout=" + RndNum(timeout) + " rc=" + RndNum(rc));
+    return rc;
+}
+
+uint8_t __fastcall RndRecordReleaseShare(void* self, void* edx, int32_t index, uint32_t thread, uint32_t timeout)
+{
+    (void)edx;
+    RndAdd(std::string("releaseShare self=") + (self == g_rndObjectArray ? "1" : "0") + " index=" + RndNum(index)
+        + " thread=" + RndNum(thread & 0xFFu) + " timeout=" + RndNum(timeout));
+    return CGameObjectArray::SUCCESS;
+}
+
+int32_t __fastcall RndRecordCheckItemUsable(void* self, void* edx, void* sprite, void* item)
+{
+    (void)edx;
+    RndAdd(std::string("checkUsable self=") + (self == g_rndGame ? "1" : "0") + " sprite="
+        + (sprite == g_rndSprite ? "1" : "0") + " item=" + (item == g_rndItem ? "1" : "0") + " -> "
+        + RndNum(g_rndUsable));
+    return g_rndUsable;
+}
+
+void __fastcall RndRecordSpellSetResRefOriginal(void* self, void* edx, const void* ref, int32_t setAuto,
+    int32_t warn)
+{
+    (void)self;
+    (void)edx;
+    RndAdd("spellSetResRef name=" + RndRefName(ref) + " auto=" + RndNum(setAuto) + " warn=" + RndNum(warn));
+}
+
+void* __fastcall RndRecordGetResObjectOurs(void* self, void* edx, const void* ref, uint32_t type, uint32_t warn)
+{
+    (void)self;
+    (void)edx;
+    RndAdd("spellSetResRef name=" + RndRefName(ref) + " auto=1 warn=" + RndNum(warn));
+    (void)type;
+    return nullptr;
+}
+
+int32_t __fastcall RndRecordSpellDemand(void* self, void* edx)
+{
+    (void)self;
+    (void)edx;
+    RndAdd("spellDemand");
+    return 1;
+}
+
+int32_t __fastcall RndRecordSpellRelease(void* self, void* edx)
+{
+    (void)self;
+    (void)edx;
+    RndAdd("spellRelease");
+    return 1;
+}
+
+int32_t __fastcall RndRecordSpellGetIcon(void* self, void* edx, uint8_t* icon)
+{
+    (void)self;
+    (void)edx;
+    if (icon != nullptr) {
+        std::memcpy(icon, g_rndIconBytes, 8);
+    }
+    RndAdd("spellGetIcon icon=" + Name8(g_rndIconBytes));
+    return 0;
+}
+
+void __fastcall RndRecordSetAtOriginal(void* self, void* edx, int32_t index, char ch)
+{
+    (void)edx;
+    const uint8_t* cString = static_cast<const uint8_t*>(self);
+    char* data = nullptr;
+    std::memcpy(&data, cString, 4);
+    int32_t length = 0;
+    if (data != nullptr) {
+        std::memcpy(&length, data - 8, 4);
+    }
+    if (index < 0 || index >= length) {
+        if (g_rndLogSetAtOob) {
+            RndAdd("spellSetAt outOfRange index=" + RndNum(index) + " ch=" + RndNum(static_cast<int>(ch))
+                + " length=" + RndNum(length));
+        }
+        return;
+    }
+    data[index] = ch;
+}
+
+// Probes: addresses of our port's functions.
+__declspec(noinline) int32_t RndProbeBaseRender(CUIControlButton3State* self, int32_t force)
+{
+    const int32_t result = self->CUIControlButton3State::Render(force != 0);
+    g_rndProbeSink = 1;
+    return result;
+}
+
+__declspec(noinline) void RndProbeRenderIcon(int a1, const CPoint& pos, const CSize& size, const CRect& clip,
+    const CResRef& res, BOOL doubleSize, DWORD flags, WORD count, BOOL forceCount, WORD secondCount,
+    BOOL forceSecond, COLORREF tint)
+{
+    CIcon::RenderIcon(a1, pos, size, clip, res, doubleSize, flags, count, forceCount, secondCount, forceSecond,
+        tint);
+    g_rndProbeSink = 2;
+}
+
+__declspec(noinline) void* RndProbeVidCellCtor(void* storage, CResRef resRef, BOOL doubleSize)
+{
+    void* result = new (storage) CVidCell(resRef, doubleSize);
+    g_rndProbeSink = 3;
+    return result;
+}
+
+__declspec(noinline) int32_t RndProbeVidCellRender(CVidCell* self, int32_t x, int32_t y, const CRect& clip)
+{
+    const int32_t result = self->CVidCell::Render(0, x, y, clip, nullptr, 0, 2, 0xC0);
+    g_rndProbeSink = 4;
+    return result;
+}
+
+__declspec(noinline) void RndProbeGetStoreItem(CScreenStore* self, int32_t index, CScreenStoreItem* out)
+{
+    self->GetStoreItem(index, *out);
+    g_rndProbeSink = 5;
+}
+
+__declspec(noinline) uint8_t RndProbeGetShare(CGameObjectArray* self, LONG index, BYTE thread, CGameObject** ptr,
+    DWORD timeout)
+{
+    const uint8_t result = self->GetShare(index, thread, ptr, timeout);
+    g_rndProbeSink = 6;
+    return result;
+}
+
+__declspec(noinline) uint8_t RndProbeReleaseShare(CGameObjectArray* self, LONG index, BYTE thread, DWORD timeout)
+{
+    const uint8_t result = self->ReleaseShare(index, thread, timeout);
+    g_rndProbeSink = 7;
+    return result;
+}
+
+__declspec(noinline) int32_t RndProbeCheckItemUsable(CInfGame* self, CGameSprite* sprite, CItem* item)
+{
+    const int32_t result = self->CheckItemUsable(sprite, item);
+    g_rndProbeSink = 8;
+    return result;
+}
+
+__declspec(noinline) int32_t RndProbeSpellDemand(CSpell* self)
+{
+    const int32_t result = self->Demand();
+    g_rndProbeSink = 9;
+    return result;
+}
+
+__declspec(noinline) int32_t RndProbeSpellRelease(CSpell* self)
+{
+    const int32_t result = self->Release();
+    g_rndProbeSink = 10;
+    return result;
+}
+
+__declspec(noinline) int32_t RndProbeSpellGetIcon(CSpell* self, BYTE* icon)
+{
+    const int32_t result = self->GetIcon(icon);
+    g_rndProbeSink = 11;
+    return result;
+}
+
+__declspec(noinline) CRes* RndProbeDimmGetResObject(CDimm* self, const CResRef& ref, USHORT type, BOOL warn)
+{
+    CRes* result = self->GetResObject(ref, type, warn);
+    g_rndProbeSink = 12;
+    return result;
+}
+
+uintptr_t RndOurAddress(const void* probe) { return oracle_test::ResolveProbeCall(probe); }
+
+struct RenderPlan {
+    bool active = true;
+    bool inactiveRender = false;
+    bool force = false;
+    int32_t baseResult = 1;
+    uint16_t renderCount = 1;
+    bool pressed = false;
+    int32_t pressDx = 0;
+    int32_t pressDy = 0;
+    bool enabled = true;
+    bool valid = true;
+    bool doubleSize = false;
+    int32_t panelOriginX = 100;
+    int32_t panelOriginY = 50;
+    int32_t controlOriginX = 10;
+    int32_t controlOriginY = 20;
+    int32_t controlWidth = 64;
+    int32_t controlHeight = 48;
+    int32_t dirtyLeft = 90;
+    int32_t dirtyTop = 40;
+    int32_t dirtyRight = 200;
+    int32_t dirtyBottom = 150;
+    int32_t controlId = 7;
+    int32_t topStoreItem = 3;
+    bool emptyResRef = false;
+    std::string itemName = "RNDITEM1";
+    std::string itemIcon = "RNDICON1";
+    uint16_t maxStackable = 1;
+    uint16_t useCount = 1;
+    uint16_t itemType = 0;
+    uint32_t itemFlags = 0x1;
+    uint32_t storeCount = 0;
+    int32_t selectedChar = 0;
+    uint16_t characters = 1;
+    int32_t portrait0 = 1;
+    int32_t shareMode = 0;
+    int32_t usable = 1;
+};
+
+struct RenderState {
+    int32_t result = 0;
+    std::vector<std::string> log;
+};
+
+void RndFillControlOriginal(uint8_t* control, uint8_t* panel, const RenderPlan& plan)
+{
+    std::memset(control, 0, 0x800);
+    Write32(control, kControlPanel, Address(panel));
+    Write32(control, kControlId, static_cast<uint32_t>(plan.controlId));
+    Write32(control, kRndControlOrigin, static_cast<uint32_t>(plan.controlOriginX));
+    Write32(control, kRndControlOrigin + 4, static_cast<uint32_t>(plan.controlOriginY));
+    Write32(control, kRndControlSize, static_cast<uint32_t>(plan.controlWidth));
+    Write32(control, kRndControlSize + 4, static_cast<uint32_t>(plan.controlHeight));
+    control[0x1E] = static_cast<uint8_t>(plan.active ? 1 : 0);
+    Write32(control, kControlInactiveRender, plan.inactiveRender ? 1u : 0u);
+    Write32(control, kRndControlDirty, static_cast<uint32_t>(plan.dirtyLeft));
+    Write32(control, kRndControlDirty + 4, static_cast<uint32_t>(plan.dirtyTop));
+    Write32(control, kRndControlDirty + 8, static_cast<uint32_t>(plan.dirtyRight));
+    Write32(control, kRndControlDirty + 12, static_cast<uint32_t>(plan.dirtyBottom));
+    Write16(control, kRndControlRenderCount, plan.renderCount);
+    Write32(control, kRndControlPressed, plan.pressed ? 1u : 0u);
+    Write32(control, kRndControlPressed63E, static_cast<uint32_t>(plan.pressDx));
+    Write32(control, kRndControlPressed642, static_cast<uint32_t>(plan.pressDy));
+    Write32(control, kRndControlEnabled, plan.enabled ? 1u : 0u);
+    Write32(control, kRndControlValid, plan.valid ? 1u : 0u);
+}
+
+void RndFillControlOurs(uint8_t* control, CUIPanel* panel, const RenderPlan& plan)
+{
+    auto* base = reinterpret_cast<CUIControlButtonStoreStoreItem*>(control);
+    base->m_pPanel = panel;
+    base->m_nID = static_cast<DWORD>(plan.controlId);
+    base->m_ptOrigin = CPoint(plan.controlOriginX, plan.controlOriginY);
+    base->m_size = CSize(plan.controlWidth, plan.controlHeight);
+    base->m_bActive = plan.active ? TRUE : FALSE;
+    base->m_bInactiveRender = plan.inactiveRender ? TRUE : FALSE;
+    base->m_rDirty = CRect(plan.dirtyLeft, plan.dirtyTop, plan.dirtyRight, plan.dirtyBottom);
+    base->m_nRenderCount = static_cast<SHORT>(plan.renderCount);
+    base->m_bPressed = plan.pressed ? TRUE : FALSE;
+    base->field_63E = plan.pressDx;
+    base->field_642 = plan.pressDy;
+    base->m_bEnabled = plan.enabled ? TRUE : FALSE;
+    base->m_bValid = plan.valid ? TRUE : FALSE;
+}
+
+void RndFillSpellControlOriginal(uint8_t* control, uint8_t* panel, const RenderPlan& plan, const std::string& resRef)
+{
+    RndFillControlOriginal(control, panel, plan);
+    WriteName(control + kRndControlItem, resRef);
+}
+
+void RndFillSpellControlOurs(uint8_t* control, CUIPanel* panel, const RenderPlan& plan, const std::string& resRef)
+{
+    auto* base = reinterpret_cast<CUIControlButtonStoreStoreSpell*>(control);
+    RndFillControlOurs(control, panel, plan);
+    base->m_resRef = CResRef(resRef.c_str());
+}
+
+void RndSetSpellItemIcon(const std::string& icon)
+{
+    std::memset(g_rndIconBytes, 0, 8);
+    std::memcpy(g_rndIconBytes, icon.data(), icon.size() < 8 ? icon.size() : 8);
+}
+
+RenderState RndRunItemOriginal(CaseContext& ctx, const RenderPlan& plan, const WorldSpec& spec)
+{
+    RenderState state;
+    ctx.CallOriginal([&] {
+        OriginalWorld world = BuildOriginalWorld(spec);
+        *reinterpret_cast<void***>(world.screen) = RndScreenVtable();
+        Write32(world.chitin, kOriginalChitinStore, Address(world.screen));
+        Write16(world.game, kRndGameCharacters, plan.characters);
+        Write32(world.game, kRndGamePortraits, static_cast<uint32_t>(plan.portrait0));
+        uint8_t* manager = OriginalBlock(0x100);
+        Write32(manager, kRndManagerDoubleSize, plan.doubleSize ? 1u : 0u);
+        uint8_t* panel = OriginalBlock(0x200);
+        Write32(panel, kPanelManager, Address(manager));
+        Write32(panel, kPanelId, 2);
+        Write32(panel, kRndPanelOrigin, static_cast<uint32_t>(plan.panelOriginX));
+        Write32(panel, kRndPanelOrigin + 4, static_cast<uint32_t>(plan.panelOriginY));
+        uint8_t* control = OriginalBlock(0x800);
+        RndFillControlOriginal(control, panel, plan);
+        if (!plan.emptyResRef) {
+            ItemSpec item;
+            item.name = plan.itemName;
+            item.maxStackable = plan.maxStackable;
+            item.use[0] = plan.useCount;
+            item.itemType = plan.itemType;
+            item.itemFlags = plan.itemFlags;
+            item.itemIcon = plan.itemIcon;
+            item.flags = plan.itemFlags;
+            uint8_t* res = nullptr;
+            if (!world.items.empty()) {
+                res = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(Read32(world.items[0], kItemPRes)));
+            }
+            FillOriginalItem(control + kRndControlItem, item, res);
+        }
+        g_rndScreen = world.screen;
+        g_rndGame = world.game;
+        g_rndObjectArray = world.game + kOriginalGameArray;
+        g_rndSprite = world.sprite;
+        g_rndItem = control + kRndControlItem;
+        g_rndStore = world.screen;
+        g_rndControl = control;
+        g_rndBaseResult = plan.baseResult;
+        g_rndStoreCount = plan.storeCount;
+        g_rndUsable = plan.usable;
+        g_rndSelectedChar = plan.selectedChar;
+        g_rndShareMode = plan.shareMode;
+        g_rndShareCalls = 0;
+        g_rndCells.clear();
+        g_rndLog.clear();
+        {
+            oracle_test::EntryPatch basePatch(kRndOrigBaseRender,
+                reinterpret_cast<const void*>(&RndRecordBaseRender));
+            oracle_test::EntryPatch iconPatch(kRndOrigRenderIcon,
+                reinterpret_cast<const void*>(&RndRecordRenderIconOriginal));
+            oracle_test::EntryPatch cellCtorPatch(kRndOrigVidCellCtor,
+                reinterpret_cast<const void*>(&RndRecordVidCellCtorOriginal));
+            oracle_test::EntryPatch cellDtorPatch(kRndOrigVidCellDtor,
+                reinterpret_cast<const void*>(&RndRecordVidCellDtorOriginal));
+            oracle_test::EntryPatch cellRenderPatch(kRndOrigVidCellRender,
+                reinterpret_cast<const void*>(&RndRecordVidCellRender));
+            oracle_test::EntryPatch storeItemPatch(kRndOrigGetStoreItem,
+                reinterpret_cast<const void*>(&RndRecordGetStoreItem));
+            oracle_test::EntryPatch sharePatch(kRndOrigGetShare,
+                reinterpret_cast<const void*>(&RndRecordGetShare));
+            oracle_test::EntryPatch releasePatch(kRndOrigReleaseShare,
+                reinterpret_cast<const void*>(&RndRecordReleaseShare));
+            oracle_test::EntryPatch usablePatch(kRndOrigCheckItemUsable,
+                reinterpret_cast<const void*>(&RndRecordCheckItemUsable));
+            state.result = reinterpret_cast<int32_t(__fastcall*)(void*, void*, int32_t)>(0x6817A0)(
+                control, nullptr, plan.force ? 1 : 0);
+        }
+        state.log = g_rndLog;
+    });
+    return state;
+}
+
+RenderState RndRunItemOurs(const RenderPlan& plan, const WorldSpec& spec)
+{
+    RenderState state;
+    GlobalRestore restore;
+    OursWorld world = BuildOurWorld(spec);
+    *reinterpret_cast<void***>(world.screen) = RndScreenVtable();
+    world.chitin->m_pEngineStore = world.screen;
+    world.game->m_nCharacters = static_cast<SHORT>(plan.characters);
+    world.game->m_characterPortraits[0] = plan.portrait0;
+    auto* manager = reinterpret_cast<CUIManager*>(new uint8_t[sizeof(CUIManager)]());
+    manager->m_bDoubleSize = plan.doubleSize ? TRUE : FALSE;
+    auto* panel = reinterpret_cast<CUIPanel*>(new uint8_t[sizeof(CUIPanel)]());
+    panel->m_pManager = manager;
+    panel->m_nID = 2;
+    panel->m_ptOrigin = CPoint(plan.panelOriginX, plan.panelOriginY);
+    auto* control = new uint8_t[0x800]();
+    RndFillControlOurs(control, panel, plan);
+    auto* base = reinterpret_cast<CUIControlButtonStoreStoreItem*>(control);
+    if (!plan.emptyResRef) {
+        new (&base->m_item) CItem();
+        CItem* source = world.items.empty() ? nullptr : world.items[0];
+        if (source != nullptr) {
+            base->m_item.pRes = source->pRes;
+            base->m_item.cResRef = source->cResRef;
+            base->m_item.m_nAbilities = source->m_nAbilities;
+            base->m_item.m_useCount1 = source->m_useCount1;
+            base->m_item.m_useCount2 = source->m_useCount2;
+            base->m_item.m_useCount3 = source->m_useCount3;
+            base->m_item.m_wear = source->m_wear;
+            base->m_item.m_flags = source->m_flags;
+        }
+    }
+    g_rndScreen = world.screen;
+    g_rndGame = world.game;
+    g_rndObjectArray = world.game->GetObjectArray();
+    g_rndSprite = world.sprite;
+    g_rndItem = &base->m_item;
+    g_rndStore = world.screen;
+    g_rndControl = control;
+    g_rndBaseResult = plan.baseResult;
+    g_rndStoreCount = plan.storeCount;
+    g_rndUsable = plan.usable;
+    g_rndSelectedChar = plan.selectedChar;
+    g_rndShareMode = plan.shareMode;
+    g_rndShareCalls = 0;
+    g_rndCells.clear();
+    g_rndLog.clear();
+    {
+        oracle_test::EntryPatch basePatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeBaseRender)),
+            reinterpret_cast<const void*>(&RndRecordBaseRender));
+        oracle_test::EntryPatch iconPatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeRenderIcon)),
+            reinterpret_cast<const void*>(&RndRecordRenderIcon));
+        oracle_test::EntryPatch cellCtorPatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeVidCellCtor)),
+            reinterpret_cast<const void*>(&RndRecordVidCellCtorOurs));
+        oracle_test::EntryPatch cellRenderPatch(
+            RndOurAddress(reinterpret_cast<const void*>(&RndProbeVidCellRender)),
+            reinterpret_cast<const void*>(&RndRecordVidCellRender));
+        oracle_test::EntryPatch storeItemPatch(
+            RndOurAddress(reinterpret_cast<const void*>(&RndProbeGetStoreItem)),
+            reinterpret_cast<const void*>(&RndRecordGetStoreItem));
+        oracle_test::EntryPatch sharePatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeGetShare)),
+            reinterpret_cast<const void*>(&RndRecordGetShare));
+        oracle_test::EntryPatch releasePatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeReleaseShare)),
+            reinterpret_cast<const void*>(&RndRecordReleaseShare));
+        oracle_test::EntryPatch usablePatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeCheckItemUsable)),
+            reinterpret_cast<const void*>(&RndRecordCheckItemUsable));
+        state.result = reinterpret_cast<CUIControlButtonStoreStoreItem*>(control)
+                           ->CUIControlButtonStoreStoreItem::Render(plan.force ? TRUE : FALSE);
+    }
+    state.log = g_rndLog;
+    return state;
+}
+
+void StoreItemRenderCase(CaseContext& ctx)
+{
+    std::vector<RenderPlan> plans;
+    RenderPlan base;
+    plans.push_back(base);
+    {
+        RenderPlan p = base;
+        p.active = false;
+        p.inactiveRender = false;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.active = false;
+        p.inactiveRender = true;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.renderCount = 0;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.renderCount = 0;
+        p.force = true;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.baseResult = 0;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.emptyResRef = true;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.itemFlags = 0;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.itemFlags = 0;
+        p.pressed = true;
+        p.pressDx = -5;
+        p.pressDy = 7;
+        p.doubleSize = true;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.itemFlags = 0xC0;
+        p.valid = false;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.valid = false;
+        p.pressed = true;
+        p.pressDx = 3;
+        p.pressDy = -4;
+        p.doubleSize = true;
+        p.enabled = false;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.valid = true;
+        p.selectedChar = 0;
+        p.characters = 0;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.valid = true;
+        p.selectedChar = 0;
+        p.characters = 1;
+        p.portrait0 = 7;
+        p.shareMode = 1;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.valid = true;
+        p.characters = 1;
+        p.portrait0 = 7;
+        p.shareMode = 2;
+        plans.push_back(p);
+    }
+    for (int32_t usable : { 0, 1, 2 }) {
+        RenderPlan p = base;
+        p.valid = true;
+        p.characters = 1;
+        p.portrait0 = 7;
+        p.shareMode = 0;
+        p.usable = usable;
+        plans.push_back(p);
+    }
+    for (uint32_t flags : { 0x1u, 0x8u, 0x9u, 0xFFFFFFFFu }) {
+        RenderPlan p = base;
+        p.itemFlags = flags;
+        p.valid = true;
+        p.characters = 1;
+        p.portrait0 = 7;
+        p.shareMode = 0;
+        p.usable = 0;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.maxStackable = 5;
+        p.useCount = 3;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.maxStackable = 5;
+        p.useCount = 0;
+        p.storeCount = 5;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.storeCount = 1;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.storeCount = 2;
+        p.topStoreItem = -4;
+        p.controlId = 13;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.itemIcon = "";
+        p.controlId = 4;
+        p.topStoreItem = 9;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.panelOriginX = -20;
+        p.panelOriginY = -10;
+        p.controlOriginX = 15;
+        p.controlOriginY = 25;
+        p.controlWidth = 32;
+        p.controlHeight = 32;
+        p.dirtyLeft = 0;
+        p.dirtyTop = 0;
+        p.dirtyRight = 16;
+        p.dirtyBottom = 16;
+        plans.push_back(p);
+    }
+    {
+        RenderPlan p = base;
+        p.panelOriginX = 0;
+        p.panelOriginY = 0;
+        p.dirtyLeft = 200;
+        p.dirtyTop = 200;
+        p.dirtyRight = 300;
+        p.dirtyBottom = 300;
+        plans.push_back(p);
+    }
+
+    for (size_t index = 0; index < plans.size(); index++) {
+        const RenderPlan& plan = plans[index];
+        char label[160];
+        std::snprintf(label, sizeof(label), "plan %u active %d inactive %d force %d base %d count %u flags %u valid %d usable %d share %d",
+            static_cast<unsigned>(index), plan.active ? 1 : 0, plan.inactiveRender ? 1 : 0, plan.force ? 1 : 0,
+            plan.baseResult, static_cast<unsigned>(plan.renderCount), static_cast<unsigned>(plan.itemFlags),
+            plan.valid ? 1 : 0, plan.usable, plan.shareMode);
+        ctx.SetInputs(label);
+        WorldSpec spec;
+        if (!plan.emptyResRef) {
+            ItemSpec item;
+            item.name = plan.itemName;
+            item.maxStackable = plan.maxStackable;
+            item.use[0] = plan.useCount;
+            item.itemType = plan.itemType;
+            item.itemFlags = plan.itemFlags;
+            item.itemIcon = plan.itemIcon;
+            item.flags = plan.itemFlags;
+            spec.pack.push_back(item);
+            PlanResources(spec);
+        }
+        spec.characters = static_cast<int16_t>(plan.characters);
+        spec.characterId = plan.portrait0;
+        RenderState original = RndRunItemOriginal(ctx, plan, spec);
+        RenderState ours = RndRunItemOurs(plan, spec);
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, original.result, ours.result);
+        RndCompareLog(ctx, original.log, ours.log);
+    }
+}
+
+RenderState RndRunSpellOriginal(CaseContext& ctx, const RenderPlan& plan, const std::string& resRef,
+    const std::string& icon)
+{
+    RenderState state;
+    ctx.CallOriginal([&] {
+        WorldSpec spec;
+        OriginalWorld world = BuildOriginalWorld(spec);
+        *reinterpret_cast<void***>(world.screen) = RndScreenVtable();
+        Write32(world.chitin, kOriginalChitinStore, Address(world.screen));
+        uint8_t* manager = OriginalBlock(0x100);
+        Write32(manager, kRndManagerDoubleSize, plan.doubleSize ? 1u : 0u);
+        uint8_t* panel = OriginalBlock(0x200);
+        Write32(panel, kPanelManager, Address(manager));
+        Write32(panel, kPanelId, 2);
+        Write32(panel, kRndPanelOrigin, static_cast<uint32_t>(plan.panelOriginX));
+        Write32(panel, kRndPanelOrigin + 4, static_cast<uint32_t>(plan.panelOriginY));
+        uint8_t* control = OriginalBlock(0x800);
+        RndFillSpellControlOriginal(control, panel, plan, resRef);
+        RndSetSpellItemIcon(icon);
+        g_rndScreen = world.screen;
+        g_rndGame = world.game;
+        g_rndObjectArray = world.game + kOriginalGameArray;
+        g_rndSprite = world.sprite;
+        g_rndItem = control + kRndControlItem;
+        g_rndStore = world.screen;
+        g_rndControl = control;
+        g_rndBaseResult = plan.baseResult;
+        g_rndStoreCount = plan.storeCount;
+        g_rndUsable = plan.usable;
+        g_rndSelectedChar = plan.selectedChar;
+        g_rndShareMode = plan.shareMode;
+        g_rndShareCalls = 0;
+        g_rndCells.clear();
+        g_rndLog.clear();
+        {
+            oracle_test::EntryPatch basePatch(kRndOrigBaseRender,
+                reinterpret_cast<const void*>(&RndRecordBaseRender));
+            oracle_test::EntryPatch iconPatch(kRndOrigRenderIcon,
+                reinterpret_cast<const void*>(&RndRecordRenderIconOriginal));
+            oracle_test::EntryPatch cellCtorPatch(kRndOrigVidCellCtor,
+                reinterpret_cast<const void*>(&RndRecordVidCellCtorOriginal));
+            oracle_test::EntryPatch cellDtorPatch(kRndOrigVidCellDtor,
+                reinterpret_cast<const void*>(&RndRecordVidCellDtorOriginal));
+            oracle_test::EntryPatch cellRenderPatch(kRndOrigVidCellRender,
+                reinterpret_cast<const void*>(&RndRecordVidCellRender));
+            oracle_test::EntryPatch setResPatch(kRndOrigSpellSetResRef,
+                reinterpret_cast<const void*>(&RndRecordSpellSetResRefOriginal));
+            oracle_test::EntryPatch demandPatch(kRndOrigSpellDemand,
+                reinterpret_cast<const void*>(&RndRecordSpellDemand));
+            oracle_test::EntryPatch releasePatch(kRndOrigSpellRelease,
+                reinterpret_cast<const void*>(&RndRecordSpellRelease));
+            oracle_test::EntryPatch getIconPatch(kRndOrigSpellGetIcon,
+                reinterpret_cast<const void*>(&RndRecordSpellGetIcon));
+            oracle_test::EntryPatch setAtPatch(kRndOrigSetAt,
+                reinterpret_cast<const void*>(&RndRecordSetAtOriginal));
+            state.result = reinterpret_cast<int32_t(__fastcall*)(void*, void*, int32_t)>(0x682D10)(
+                control, nullptr, plan.force ? 1 : 0);
+        }
+        state.log = g_rndLog;
+    });
+    return state;
+}
+
+RenderState RndRunSpellOurs(const RenderPlan& plan, const std::string& resRef, const std::string& icon)
+{
+    RenderState state;
+    GlobalRestore restore;
+    WorldSpec spec;
+    OursWorld world = BuildOurWorld(spec);
+    *reinterpret_cast<void***>(world.screen) = RndScreenVtable();
+    world.chitin->m_pEngineStore = world.screen;
+    auto* manager = reinterpret_cast<CUIManager*>(new uint8_t[sizeof(CUIManager)]());
+    manager->m_bDoubleSize = plan.doubleSize ? TRUE : FALSE;
+    auto* panel = reinterpret_cast<CUIPanel*>(new uint8_t[sizeof(CUIPanel)]());
+    panel->m_pManager = manager;
+    panel->m_nID = 2;
+    panel->m_ptOrigin = CPoint(plan.panelOriginX, plan.panelOriginY);
+    auto* control = new uint8_t[0x800]();
+    RndFillSpellControlOurs(control, panel, plan, resRef);
+    RndSetSpellItemIcon(icon);
+    g_rndScreen = world.screen;
+    g_rndGame = world.game;
+    g_rndObjectArray = world.game->GetObjectArray();
+    g_rndSprite = world.sprite;
+    g_rndItem = control + kRndControlItem;
+    g_rndStore = world.screen;
+    g_rndControl = control;
+    g_rndBaseResult = plan.baseResult;
+    g_rndStoreCount = plan.storeCount;
+    g_rndUsable = plan.usable;
+    g_rndSelectedChar = plan.selectedChar;
+    g_rndShareMode = plan.shareMode;
+    g_rndShareCalls = 0;
+    g_rndCells.clear();
+    g_rndLog.clear();
+    {
+        oracle_test::EntryPatch basePatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeBaseRender)),
+            reinterpret_cast<const void*>(&RndRecordBaseRender));
+        oracle_test::EntryPatch iconPatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeRenderIcon)),
+            reinterpret_cast<const void*>(&RndRecordRenderIcon));
+        oracle_test::EntryPatch cellCtorPatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeVidCellCtor)),
+            reinterpret_cast<const void*>(&RndRecordVidCellCtorOurs));
+        oracle_test::EntryPatch cellRenderPatch(
+            RndOurAddress(reinterpret_cast<const void*>(&RndProbeVidCellRender)),
+            reinterpret_cast<const void*>(&RndRecordVidCellRender));
+        oracle_test::EntryPatch dimmPatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeDimmGetResObject)),
+            reinterpret_cast<const void*>(&RndRecordGetResObjectOurs));
+        oracle_test::EntryPatch demandPatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeSpellDemand)),
+            reinterpret_cast<const void*>(&RndRecordSpellDemand));
+        oracle_test::EntryPatch releasePatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeSpellRelease)),
+            reinterpret_cast<const void*>(&RndRecordSpellRelease));
+        oracle_test::EntryPatch getIconPatch(RndOurAddress(reinterpret_cast<const void*>(&RndProbeSpellGetIcon)),
+            reinterpret_cast<const void*>(&RndRecordSpellGetIcon));
+        state.result = reinterpret_cast<CUIControlButtonStoreStoreSpell*>(control)
+                           ->CUIControlButtonStoreStoreSpell::Render(plan.force ? TRUE : FALSE);
+    }
+    state.log = g_rndLog;
+    return state;
+}
+
+void StoreSpellRenderCase(CaseContext& ctx)
+{
+    struct SpellArm {
+        const char* label;
+        RenderPlan plan;
+        std::string resRef;
+        std::string icon;
+    };
+    std::vector<SpellArm> arms;
+    {
+        SpellArm arm = { "normal", RenderPlan(), "SPWI101", "SPWI001" };
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "empty resref", RenderPlan(), "", "SPWI001" };
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "exact 8 icon", RenderPlan(), "SPWI101", "SPWI1234" };
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "single char icon", RenderPlan(), "SPWI101", "X" };
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "empty icon", RenderPlan(), "SPWI101", "" };
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "inactive", RenderPlan(), "SPWI101", "SPWI001" };
+        arm.plan.active = false;
+        arm.plan.inactiveRender = false;
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "inactive render", RenderPlan(), "SPWI101", "SPWI001" };
+        arm.plan.active = false;
+        arm.plan.inactiveRender = true;
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "render count zero", RenderPlan(), "SPWI101", "SPWI001" };
+        arm.plan.renderCount = 0;
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "render count zero forced", RenderPlan(), "SPWI101", "SPWI001" };
+        arm.plan.renderCount = 0;
+        arm.plan.force = true;
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "base render false", RenderPlan(), "SPWI101", "SPWI001" };
+        arm.plan.baseResult = 0;
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "not valid", RenderPlan(), "SPWI101", "SPWI001" };
+        arm.plan.valid = false;
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "not valid disabled pressed", RenderPlan(), "SPWI101", "SPWI001" };
+        arm.plan.valid = false;
+        arm.plan.enabled = false;
+        arm.plan.pressed = true;
+        arm.plan.pressDx = -3;
+        arm.plan.pressDy = 9;
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "pressed double size", RenderPlan(), "SPWI101", "SPWI001" };
+        arm.plan.pressed = true;
+        arm.plan.pressDx = 6;
+        arm.plan.pressDy = -2;
+        arm.plan.doubleSize = true;
+        arms.push_back(arm);
+    }
+    {
+        SpellArm arm = { "clipped", RenderPlan(), "SPWI101", "SPWI001" };
+        arm.plan.panelOriginX = -10;
+        arm.plan.panelOriginY = -5;
+        arm.plan.controlOriginX = 12;
+        arm.plan.controlOriginY = 14;
+        arm.plan.dirtyLeft = 0;
+        arm.plan.dirtyTop = 0;
+        arm.plan.dirtyRight = 20;
+        arm.plan.dirtyBottom = 20;
+        arms.push_back(arm);
+    }
+    for (size_t index = 0; index < arms.size(); index++) {
+        const SpellArm& arm = arms[index];
+        char label[160];
+        std::snprintf(label, sizeof(label), "spell %u %s res=%s icon=%s", static_cast<unsigned>(index), arm.label,
+            arm.resRef.c_str(), arm.icon.c_str());
+        ctx.SetInputs(label);
+        RenderState original = RndRunSpellOriginal(ctx, arm.plan, arm.resRef, arm.icon);
+        RenderState ours = RndRunSpellOurs(arm.plan, arm.resRef, arm.icon);
+        ctx.CountInputs(1);
+        oracle::Compare(ctx, original.result, ours.result);
+        RndCompareLog(ctx, original.log, ours.log);
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("store/get_items", GetItemsCase);
@@ -1848,3 +2953,5 @@ ORACLE_CASE("store/update_identify_items", UpdateIdentifyItemsCase);
 ORACLE_CASE("store/update_spell_items", UpdateSpellItemsCase);
 ORACLE_CASE("store/enable_main_panel", EnableMainPanelCase);
 ORACLE_CASE("store/on_key_down", OnKeyDownCase);
+ORACLE_CASE("store/store_item_render", StoreItemRenderCase);
+ORACLE_CASE("store/store_spell_render", StoreSpellRenderCase);
