@@ -30059,6 +30059,21 @@ void CMessagePickedDialogResponse::Run()
 // -----------------------------------------------------------------------------
 
 // 0x50A4D0
+// 0x45B890.  The exe writes m_sScope (0xC) then m_sName (0x10) via the
+// CString copy ctor 0x7FCD07 and finally the four scalars; a0 is the NAME,
+// a1 the SCOPE.  Only 0x4F1A55/0x4F1B38 call it out-of-line; every other
+// exe site inlines this body.
+CMessageSetVariable::CMessageSetVariable(const CString& sName, const CString& sScope,
+    LONG nValue, BYTE bIncrement, LONG caller, LONG target, DWORD dwFlags)
+    : CMessage(caller, target)
+{
+    m_sScope = sScope;
+    m_sName = sName;
+    m_nValue = nValue;
+    m_bIncrement = bIncrement;
+    m_dwFlags = dwFlags;
+}
+
 void CMessageSetVariable::MarshalMessage(BYTE** pData, DWORD* dwSize)
 {
     UTIL_ASSERT(pData != NULL && dwSize != NULL);

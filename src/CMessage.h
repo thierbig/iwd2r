@@ -1405,15 +1405,11 @@ public:
 // comes before the scope (MarshalMessage 0x50A4D0, UnmarshalMessage 0x50A6C0).
 class CMessageSetVariable : public CMessage {
 public:
-    CMessageSetVariable(const CString& sScope, const CString& sName, LONG nValue, LONG caller, LONG target)
-        : CMessage(caller, target)
-    {
-        m_sScope = sScope;
-        m_sName = sName;
-        m_nValue = nValue;
-        m_bIncrement = FALSE;
-        m_dwFlags = 0;
-    }
+    // 0x45B890, out-of-line at its two exe callers 0x4F1A55/0x4F1B38
+    // (inlined everywhere else).  Name first, scope second; the exe sites
+    // pass bIncrement = FALSE.
+    CMessageSetVariable(const CString& sName, const CString& sScope, LONG nValue,
+        BYTE bIncrement, LONG caller, LONG target, DWORD dwFlags);
 
     SHORT GetCommType() override { return BROADCAST_FORCED; }
     BYTE GetMsgType() override { return CBaldurMessage::MSG_TYPE_CMESSAGE; }

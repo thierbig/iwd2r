@@ -5168,14 +5168,15 @@ void CGameEffectDeath::OnAddSpecific(CGameSprite* pSprite)
 
     CMessageSetVariable* pSetVariable;
     if (g_pBaldurChitin->GetObjectGame()->GetVariables()->FindKey(sName) != NULL) {
-        pSetVariable = new CMessageSetVariable(CString("GLOBAL"), sName, 1, pSprite->GetId(), pSprite->GetId());
-        pSetVariable->m_bIncrement = TRUE;
+        pSetVariable = new CMessageSetVariable(sName, CString("GLOBAL"), 1, TRUE,
+            pSprite->GetId(), pSprite->GetId(), 0);
     } else {
         cVariable.SetName(sName);
         cVariable.m_intValue = 1;
         g_pBaldurChitin->GetObjectGame()->m_variables.AddKey(cVariable);
 
-        pSetVariable = new CMessageSetVariable(CString("GLOBAL"), sName, 1, pSprite->GetId(), pSprite->GetId());
+        pSetVariable = new CMessageSetVariable(sName, CString("GLOBAL"), 1, FALSE,
+            pSprite->GetId(), pSprite->GetId(), 0);
     }
     g_pBaldurChitin->GetMessageHandler()->AddMessage(pSetVariable, FALSE);
 

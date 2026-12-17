@@ -1783,11 +1783,12 @@ void CGameSprite::sub_6F50A0()
                 // NOTE: The scope is the area object read as a string: its
                 // first member, the area's name (m_header.m_areaName), as
                 // in the original.
-                CMessage* message = new CMessageSetVariable(CString(reinterpret_cast<const char*>(m_pArea)),
-                    sName,
+                CMessage* message = new CMessageSetVariable(sName,
+                    CString(reinterpret_cast<const char*>(m_pArea)),
                     1,
+                    FALSE,
                     m_id,
-                    m_id);
+                    m_id, 0);
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
             }
         }
@@ -38356,7 +38357,7 @@ void CGameSprite::sub_6F5330()
             nValue = var.m_intValue;
         }
 
-        CMessage* message = new CMessageSetVariable(sScope, sName, nValue, m_id, m_id);
+        CMessage* message = new CMessageSetVariable(sName, sScope, nValue, FALSE, m_id, m_id, 0);
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     };
 

@@ -3250,11 +3250,12 @@ BOOL IcewindCGameEffectSetGlobal::ApplyEffect(CGameSprite* pSprite)
         g_pBaldurChitin->GetObjectGame()->m_variables.AddKey(var);
     }
 
-    CMessage* message = new CMessageSetVariable(CString("GLOBAL"),
-        sName,
+    CMessage* message = new CMessageSetVariable(sName,
+        CString("GLOBAL"),
         m_effectAmount,
+        FALSE,
         pSprite->GetId(),
-        pSprite->GetId());
+        pSprite->GetId(), 0);
     g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
 
     m_done = TRUE;

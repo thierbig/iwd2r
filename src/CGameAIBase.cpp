@@ -1750,9 +1750,8 @@ SHORT CGameAIBase::ExecuteAction()
                 && pTarget->m_pArea->GetNamedCreatures()->RemoveKey(sOldName, TRUE, pTarget->GetId()) == TRUE) {
                 CString sAreaRes;
                 pTarget->m_pArea->m_resRef.CopyToString(sAreaRes);
-                pSetVariable = new CMessageSetVariable(sAreaRes, sOldName,
-                    pTarget->GetId(), pTarget->GetId(), pTarget->GetId());
-                pSetVariable->m_dwFlags = 2;
+                pSetVariable = new CMessageSetVariable(sOldName, sAreaRes,
+                    pTarget->GetId(), FALSE, pTarget->GetId(), pTarget->GetId(), 2);
 
                 CVariable varNewName;
                 varNewName.SetName(sNewName);
@@ -1762,9 +1761,8 @@ SHORT CGameAIBase::ExecuteAction()
 
             if (g_pBaldurChitin->GetObjectGame()->GetNamedCreatures()->RemoveKey(sOldName, TRUE, pTarget->GetId()) == TRUE) {
                 if (pSetVariable == NULL) {
-                    pSetVariable = new CMessageSetVariable("GLOBAL", sOldName,
-                        pTarget->GetId(), pTarget->GetId(), pTarget->GetId());
-                    pSetVariable->m_dwFlags = 4;
+                    pSetVariable = new CMessageSetVariable(sOldName, "GLOBAL",
+                        pTarget->GetId(), FALSE, pTarget->GetId(), pTarget->GetId(), 4);
                 } else {
                     // 0x44DFA8: the game removal joins the area message.
                     pSetVariable->m_dwFlags |= 4;
@@ -6293,7 +6291,7 @@ SHORT CGameAIBase::SetGlobal()
             g_pBaldurChitin->GetObjectGame()->m_variables.AddKey(var);
         }
 
-        message = new CMessageSetVariable(sScope, sName, nValue, m_id, m_id);
+        message = new CMessageSetVariable(sName, sScope, nValue, FALSE, m_id, m_id, 0);
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     } else if (strcmp(sScope, "LOCALS") == 0) {
         if (GetObjectType() == CGameObject::TYPE_SPRITE) {
@@ -6308,7 +6306,7 @@ SHORT CGameAIBase::SetGlobal()
                 pSprite->GetLocalVariables()->AddKey(var);
             }
 
-            message = new CMessageSetVariable(sScope, sLocalName, nValue, m_id, m_id);
+            message = new CMessageSetVariable(sLocalName, sScope, nValue, FALSE, m_id, m_id, 0);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
     } else {
@@ -6329,7 +6327,7 @@ SHORT CGameAIBase::SetGlobal()
                 pArea->m_variables.AddKey(var);
             }
 
-            message = new CMessageSetVariable(sScope, sName, nValue, m_id, m_id);
+            message = new CMessageSetVariable(sName, sScope, nValue, FALSE, m_id, m_id, 0);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
     }
@@ -6350,13 +6348,13 @@ SHORT CGameAIBase::IncrementGlobal()
         CVariable* pVariable = g_pBaldurChitin->GetObjectGame()->GetVariables()->FindKey(sName);
         if (pVariable != NULL) {
             pVariable->m_intValue += m_curAction.m_specificID;
-            message = new CMessageSetVariable(sScope, sName, pVariable->m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sName, sScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
         } else {
             CVariable var;
             var.SetName(sName);
             var.m_intValue += m_curAction.m_specificID;
             g_pBaldurChitin->GetObjectGame()->m_variables.AddKey(var);
-            message = new CMessageSetVariable(sScope, sName, var.m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sName, sScope, var.m_intValue, FALSE, m_id, m_id, 0);
         }
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     } else if (strcmp(sScope, "LOCALS") == 0) {
@@ -6374,7 +6372,7 @@ SHORT CGameAIBase::IncrementGlobal()
                 pVariable->m_intValue += m_curAction.m_specificID;
             }
 
-            message = new CMessageSetVariable(sScope, sLocalName, pVariable->m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sLocalName, sScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
     } else {
@@ -6392,10 +6390,10 @@ SHORT CGameAIBase::IncrementGlobal()
                 var.SetName(sName);
                 var.m_intValue = m_curAction.m_specificID;
                 pArea->m_variables.AddKey(var);
-                message = new CMessageSetVariable(sScope, sName, var.m_intValue, m_id, m_id);
+                message = new CMessageSetVariable(sName, sScope, var.m_intValue, FALSE, m_id, m_id, 0);
             } else {
                 pVariable->m_intValue += m_curAction.m_specificID;
-                message = new CMessageSetVariable(sScope, sName, pVariable->m_intValue, m_id, m_id);
+                message = new CMessageSetVariable(sName, sScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
             }
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
@@ -6452,7 +6450,7 @@ SHORT CGameAIBase::BitGlobal()
                 return ACTION_ERROR;
             }
 
-            message = new CMessageSetVariable(sScope, sName, pVariable->m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sName, sScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
         } else {
             // The original news the variable here and leaks it on the
             // invalid-op path; a stack variable outlives the AddKey copy
@@ -6464,7 +6462,7 @@ SHORT CGameAIBase::BitGlobal()
             }
             g_pBaldurChitin->GetObjectGame()->m_variables.AddKey(var);
 
-            message = new CMessageSetVariable(sScope, sName, var.m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sName, sScope, var.m_intValue, FALSE, m_id, m_id, 0);
         }
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     } else if (strcmp(sScope, "LOCALS") == 0) {
@@ -6489,7 +6487,7 @@ SHORT CGameAIBase::BitGlobal()
                 pVariable = &var;
             }
 
-            message = new CMessageSetVariable(sScope, sLocalName, pVariable->m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sLocalName, sScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
     } else {
@@ -6520,7 +6518,7 @@ SHORT CGameAIBase::BitGlobal()
                 pVariable = &var;
             }
 
-            message = new CMessageSetVariable(sScope, sName, pVariable->m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sName, sScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
         // An unknown area name ends the action silently.
@@ -6591,7 +6589,7 @@ SHORT CGameAIBase::GlobalBitGlobal()
                 return ACTION_ERROR;
             }
 
-            message = new CMessageSetVariable(sDestScope, sDestName, pVariable->m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sDestName, sDestScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
         } else {
             // The original news the variable here and leaks it; a stack
             // variable outlives the AddKey copy the same way.
@@ -6602,7 +6600,7 @@ SHORT CGameAIBase::GlobalBitGlobal()
             }
             g_pBaldurChitin->GetObjectGame()->m_variables.AddKey(var);
 
-            message = new CMessageSetVariable(sDestScope, sDestName, var.m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sDestName, sDestScope, var.m_intValue, FALSE, m_id, m_id, 0);
         }
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     } else if (strcmp(sDestScope, "LOCALS") == 0) {
@@ -6624,7 +6622,7 @@ SHORT CGameAIBase::GlobalBitGlobal()
                 pVariable = &var;
             }
 
-            message = new CMessageSetVariable(sDestScope, sLocalName, pVariable->m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sLocalName, sDestScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
     } else {
@@ -6655,7 +6653,7 @@ SHORT CGameAIBase::GlobalBitGlobal()
                 pVariable = &var;
             }
 
-            message = new CMessageSetVariable(sDestScope, sDestName, pVariable->m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sDestName, sDestScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
     }
@@ -6695,7 +6693,7 @@ SHORT CGameAIBase::SetGlobalTimer()
             var.m_intValue = g_pBaldurChitin->GetObjectGame()->m_worldTime.m_gameTime
                 + nTime * CTimerWorld::TIMESCALE_MSEC_PER_SEC;
             g_pBaldurChitin->GetObjectGame()->m_variables.AddKey(var);
-            message = new CMessageSetVariable(sScope, sName, var.m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sName, sScope, var.m_intValue, FALSE, m_id, m_id, 0);
         } else {
             if (m_curAction.m_actionID == 308) {
                 // SetGlobalTimerOnce: a running timer is kept.
@@ -6704,7 +6702,7 @@ SHORT CGameAIBase::SetGlobalTimer()
 
             pVariable->m_intValue = g_pBaldurChitin->GetObjectGame()->m_worldTime.m_gameTime
                 + nTime * CTimerWorld::TIMESCALE_MSEC_PER_SEC;
-            message = new CMessageSetVariable(sScope, sName, pVariable->m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sName, sScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
         }
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     } else if (strcmp(sScope, "LOCALS") == 0) {
@@ -6726,7 +6724,7 @@ SHORT CGameAIBase::SetGlobalTimer()
 
             // NOTE: SetGlobalTimerOnce on a running LOCALS timer still sends
             // the message, as the original does.
-            message = new CMessageSetVariable(sScope, sLocalName, pVariable->m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sLocalName, sScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
     } else {
@@ -6749,14 +6747,14 @@ SHORT CGameAIBase::SetGlobalTimer()
 
             pVariable->m_intValue = g_pBaldurChitin->GetObjectGame()->m_worldTime.m_gameTime
                 + nTime * CTimerWorld::TIMESCALE_MSEC_PER_SEC;
-            message = new CMessageSetVariable(sScope, sName, pVariable->m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sName, sScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
         } else {
             CVariable var;
             var.SetName(sName);
             var.m_intValue = g_pBaldurChitin->GetObjectGame()->m_worldTime.m_gameTime
                 + nTime * CTimerWorld::TIMESCALE_MSEC_PER_SEC;
             pArea->m_variables.AddKey(var);
-            message = new CMessageSetVariable(sScope, sName, var.m_intValue, m_id, m_id);
+            message = new CMessageSetVariable(sName, sScope, var.m_intValue, FALSE, m_id, m_id, 0);
         }
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     }
@@ -7215,7 +7213,7 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
         // setter's id (the original's 7-argument constructor hardcodes
         // bIncrement FALSE and dwFlags 0, as the in-tree one does).
         g_pBaldurChitin->GetMessageHandler()->AddMessage(
-            new CMessageSetVariable(sScope, sName, triggerCopy.GetSpecifics(), m_id, m_id),
+            new CMessageSetVariable(sName, sScope, triggerCopy.GetSpecifics(), FALSE, m_id, m_id, 0),
             FALSE);
         break;
     case 0x4034:
