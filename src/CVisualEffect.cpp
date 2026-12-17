@@ -205,6 +205,12 @@ CVisualEffect::~CVisualEffect()
     }
 }
 
+// 0x554B60
+void CVisualEffect::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
+{
+    // Empty body in the exe (ret 0xC).
+}
+
 // 0x554B70
 void CVisualEffect::AIUpdate()
 {

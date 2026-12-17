@@ -114,6 +114,7 @@ public:
 
     CVisualEffect(); // 0x554870
     ~CVisualEffect() override; // 0x5549D0
+    /* 004C */ void Render(CGameArea* pArea, CVidMode* pVidMode, int a3) override; // 0x554B60
     void AIUpdate() override; // 0x554B70
     void SetAllDelete(); // 0x555200
     void Move(const CPoint& targetPos); // 0x554F00
