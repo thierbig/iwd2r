@@ -7687,6 +7687,7 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             if (arm.suppressHP) {
                 derived[0xEC + (SPLSTATE_SUPPRESS_HP_INFO / 8)] |= static_cast<uint8_t>(1 << (SPLSTATE_SUPPRESS_HP_INFO % 8));
             }
+            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "A\n"); std::fclose(df); }
             uint8_t* typeAI = OriginalBlock(0x3C);
             typeAI[6] = arm.race;
             typeAI[7] = arm.sub;
@@ -7700,6 +7701,7 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             Put<uint8_t>(engine.screen + 0x1844, static_cast<uint8_t>(arm.folder));
             uint8_t* entries = OriginalBlock(0x0C);
             WallInitOriginalArray(engine.game, entries, sprite, 1);
+            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "B\n"); std::fclose(df); }
             uint8_t* text = new uint8_t[0xB00]();
             Put<uint32_t>(text + kControlIdOffset, 45);
             Put<uint32_t>(text + 0x52, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(new uint8_t[0x20]())));
@@ -7719,6 +7721,7 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             for (size_t i = 0; i < controls.size(); i++) {
                 Put<uint32_t>(controls[i] + 6, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(panel)));
             }
+            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "C\n"); std::fclose(df); }
             g_wallPortraitControl = controls[2];
             std::vector<uint8_t*> panels = { panel };
             WallAttachOriginalPanels(engine.screen, panels);
@@ -7727,6 +7730,7 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             g_wallAC = arm.ac;
             g_wallCanLevelUp = arm.canLevelUp;
             g_wallLog.clear();
+            { FILE* df = std::fopen("C:\\iwd2r-cos\\runs\\wall2-debug.log", "a"); fprintf(df, "D\n"); std::fclose(df); }
             oracle_test::EntryPatch genPatch(kOrigUpdateGeneralInfo, reinterpret_cast<const void*>(&WallRecordUpdateGeneralInfo));
             oracle_test::EntryPatch eqPatch(kOrigUpdateEquipmentInfo, reinterpret_cast<const void*>(&WallRecordUpdateEquipmentInfo));
             oracle_test::EntryPatch miscPatch(kOrigUpdateMiscInfo, reinterpret_cast<const void*>(&WallRecordUpdateMiscInfo));
