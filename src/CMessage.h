@@ -807,6 +807,9 @@ static_assert(sizeof(void*) != 4 || offsetof(CMessageContainerAddItem, m_slotNum
     "m_slotNum sits at CMessageContainerAddItem+0xFA in the exe");
 #pragma pack(pop)
 
+// pack(2): the exe keeps the count a WORD at +0xC and the array pointer
+// unaligned at +0xE; sizeof == 0x12 (CompressContainer's `push 0x12`).
+#pragma pack(push, 2)
 class CMessageContainerItems : public CMessage {
 public:
     CMessageContainerItems(CGameContainer* pContainer, LONG caller, LONG target);
@@ -821,6 +824,16 @@ public:
     /* 000C */ SHORT m_nItems;
     /* 000E */ CItem** m_pItems;
 };
+
+// Layout pins (32-bit builds only), the same pattern as CChitin.h.
+// CMessageContainerItems::CMessageContainerItems (0x4FB3C0) stores the count
+// to WORD +0xC (0x4FB40A) and the new'd array pointer to +0xE (0x4FB425);
+// CGameContainer::CompressContainer allocates it with `push 0x12` (0x480250).
+static_assert(sizeof(void*) != 4 || offsetof(CMessageContainerItems, m_pItems) == 0xE,
+    "m_pItems sits at CMessageContainerItems+0xE in the exe (store at 0x4FB425)");
+static_assert(sizeof(void*) != 4 || sizeof(CMessageContainerItems) == 0x12,
+    "CMessageContainerItems must span 0x12 on 32-bit builds (exe `push 0x12` at 0x480250)");
+#pragma pack(pop)
 
 class CMessageContainerStatus : public CMessage {
 public:
