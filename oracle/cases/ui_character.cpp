@@ -4925,6 +4925,19 @@ void __fastcall WallRecordSetScript(void* self, void* edx, int level, void* scri
         + " script=" + (script != nullptr ? "1" : "0"));
 }
 
+void __fastcall WallRecordClearActions(void* self, void* edx, int flag)
+{
+    (void)edx;
+    WallAdd(std::string("clearActions self=") + (self == g_wallSprite ? "1" : "0") + " flag=" + Num(flag));
+}
+
+void __fastcall WallRecordSetCurrAction(void* self, void* edx, const void* action)
+{
+    (void)edx;
+    WallAdd(std::string("setCurrAction self=") + (self == g_wallSprite ? "1" : "0") + " action="
+        + (action != nullptr ? "1" : "0"));
+}
+
 void** WallFullSpriteVtable()
 {
     static void* slots[0x180 / 4];
@@ -4934,6 +4947,8 @@ void** WallFullSpriteVtable()
             slot = reinterpret_cast<void*>(&WallNeutralStub);
         }
         slots[0x10 / 4] = reinterpret_cast<void*>(&WallRecordGetAIType);
+        slots[0x6C / 4] = reinterpret_cast<void*>(&WallRecordClearActions);
+        slots[0x90 / 4] = reinterpret_cast<void*>(&WallRecordSetCurrAction);
         slots[0x94 / 4] = reinterpret_cast<void*>(&WallRecordSetScript);
         slots[0xBC / 4] = reinterpret_cast<void*>(&WallRecordSetAIType);
         initialized = true;
