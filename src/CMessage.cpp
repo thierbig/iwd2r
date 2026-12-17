@@ -30284,6 +30284,119 @@ void CMessageGroup::Run()
     }
 }
 
+// 0x5154E0
+void CMessageGroup::MarshalMessage(BYTE** pData, DWORD* dwSize)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 30862
+    UTIL_ASSERT(pData != NULL && dwSize != NULL);
+
+    CGameObject* pObject;
+
+    BYTE rc;
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        *dwSize = 0;
+        return;
+    }
+
+    PLAYER_ID remotePlayerID = pObject->m_remotePlayerID;
+    LONG remoteObjectID = pObject->m_remoteObjectID;
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    // Marshalled size of one sub-message (a CMessageAddEffect).
+    const DWORD SUBMESSAGE_SIZE = 0x59;
+
+    *dwSize = sizeof(PLAYER_ID) + sizeof(LONG) + sizeof(BYTE) + sizeof(DWORD)
+        + static_cast<DWORD>(m_messages.size()) * SUBMESSAGE_SIZE;
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 30941
+    UTIL_ASSERT(*dwSize <= STATICBUFFERSIZE);
+
+    DWORD cnt = 0;
+
+    memcpy(*pData + cnt, &remotePlayerID, sizeof(remotePlayerID));
+    cnt += sizeof(remotePlayerID);
+
+    memcpy(*pData + cnt, &remoteObjectID, sizeof(remoteObjectID));
+    cnt += sizeof(remoteObjectID);
+
+    BYTE nCount = static_cast<BYTE>(m_messages.size());
+    memcpy(*pData + cnt, &nCount, sizeof(nCount));
+    cnt += sizeof(nCount);
+
+    memcpy(*pData + cnt, &SUBMESSAGE_SIZE, sizeof(SUBMESSAGE_SIZE));
+    cnt += sizeof(SUBMESSAGE_SIZE);
+
+    BYTE* pSubData = *pData + cnt;
+    for (std::list<CMessage*>::iterator it = m_messages.begin(); it != m_messages.end(); ++it) {
+        DWORD subSize = 0;
+        (*it)->MarshalMessage(&pSubData, &subSize);
+        pSubData += subSize;
+        cnt += subSize;
+    }
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 30985
+    UTIL_ASSERT(cnt == *dwSize);
+}
+
+// Inverse of MarshalMessage: resolve the local target id, then rebuild one
+// CMessageAddEffect per serialised entry.  Each entry's bytes are copied into a
+// scratch buffer past the spec-message header that the sub-message's own
+// UnmarshalMessage skips.
+// 0x515670
+BOOL CMessageGroup::UnmarshalMessage(BYTE* pData, DWORD dwSize)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 31015
+    UTIL_ASSERT(pData != NULL);
+
+    DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
+
+    PLAYER_ID remotePlayerID;
+    LONG remoteObjectID, localObjectID;
+    memcpy(&remotePlayerID, pData + cnt, sizeof(remotePlayerID));
+    memcpy(&remoteObjectID, pData + cnt + sizeof(PLAYER_ID), sizeof(remoteObjectID));
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID,
+            remoteObjectID, localObjectID)
+        != TRUE) {
+        return FALSE;
+    }
+    m_targetId = localObjectID;
+
+    BYTE nCount;
+    DWORD subSize;
+    memcpy(&nCount, pData + cnt + sizeof(PLAYER_ID) + sizeof(LONG), sizeof(nCount));
+    memcpy(&subSize, pData + cnt + sizeof(PLAYER_ID) + sizeof(LONG) + sizeof(BYTE),
+        sizeof(subSize));
+    DWORD dataOffset = cnt + sizeof(PLAYER_ID) + sizeof(LONG) + sizeof(BYTE) + sizeof(DWORD);
+
+    BYTE* pSubBuf = new BYTE[CNetwork::SPEC_MSG_HEADER_LENGTH + subSize];
+
+    for (BYTE i = 0; i < nCount; i++) {
+        memcpy(pSubBuf + CNetwork::SPEC_MSG_HEADER_LENGTH, pData + dataOffset, subSize);
+        dataOffset += subSize;
+
+        CMessageAddEffect* pSub = new CMessageAddEffect(NULL, 0, 0);
+        pSub->UnmarshalMessage(pSubBuf, CNetwork::SPEC_MSG_HEADER_LENGTH + subSize);
+
+        m_messages.push_back(pSub);
+    }
+
+    delete[] pSubBuf;
+    return TRUE;
+}
+
 // NOTE: Inlined in CGameEffectDeath::ApplyEffect (0x4AB510) and the skill
 // unsummon (0x4B4BD0): the vtable 0x84C3A8 and the three ids.
 CMessage89::CMessage89(LONG spriteId, LONG caller, LONG target)
