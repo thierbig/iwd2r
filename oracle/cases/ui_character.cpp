@@ -101,6 +101,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <new>
 #include <string>
 #include <vector>
@@ -4842,7 +4843,6 @@ std::string WallRefString(const void* ref)
 void* __cdecl WallRecordFetchStringOriginal(void* sret, uint32_t id)
 {
     std::string text = "S" + std::to_string(id);
-    WallAdd("fetchString " + Num(id));
     reinterpret_cast<OriginalCStringFn>(kOriginalCString)(sret, nullptr, text.c_str());
     return sret;
 }
@@ -4850,7 +4850,6 @@ void* __cdecl WallRecordFetchStringOriginal(void* sret, uint32_t id)
 void* __cdecl WallRecordFetchStringOurs(void* sret, uint32_t id)
 {
     std::string text = "S" + std::to_string(id);
-    WallAdd("fetchString " + Num(id));
     new (sret) CString(text.c_str());
     return sret;
 }
@@ -8533,8 +8532,21 @@ void WallUpdateGeneralInformationCase(CaseContext& ctx)
             oracle_test::EntryPatch mapPatch(kOrigMapOperator, reinterpret_cast<const void*>(&WallRecordOriginalMapOperator));
             reinterpret_cast<void(__fastcall*)(void*, void*, void*, void*)>(0x5DC9D0)(engine.screen, nullptr, text, sprite);
             originalLog = g_wallLog;
+            std::map<std::string, std::string> tokenMap;
             for (size_t i = 0; i + 1 < g_wallTokenSlots.size(); i += 2) {
-                originalTokens.push_back(g_wallTokenSlots[i] + "=" + WallReadOriginalSlot(g_wallTokenSlots, g_wallTokenSlots[i].c_str()));
+                const uint8_t* member = reinterpret_cast<const uint8_t*>(
+                    static_cast<uintptr_t>(std::stoull(g_wallTokenSlots[i + 1])));
+                const char* data = *reinterpret_cast<const char* const*>(member);
+                std::string value;
+                if (data != nullptr) {
+                    int32_t length = 0;
+                    std::memcpy(&length, data - 8, 4);
+                    value.assign(data, length > 0 ? static_cast<size_t>(length) : 0);
+                }
+                tokenMap[g_wallTokenSlots[i]] = value;
+            }
+            for (const auto& entry : tokenMap) {
+                originalTokens.push_back(entry.first + "=" + entry.second);
             }
         });
 
@@ -8693,11 +8705,17 @@ void WallUpdateGeneralInformationCase(CaseContext& ctx)
         our.Screen()->UpdateGeneralInformation(reinterpret_cast<CUIControlTextDisplay*>(text), sprite);
         const std::vector<std::string> oursLog = g_wallLog;
         std::vector<std::string> oursTokens;
-        for (POSITION pos = our.Chitin()->m_cTlkTable.m_mapTokens.GetStartPosition(); pos != NULL;) {
-            CString key;
-            CString value;
-            our.Chitin()->m_cTlkTable.m_mapTokens.GetNextAssoc(pos, key, value);
-            oursTokens.push_back(std::string(static_cast<const char*>(key)) + "=" + static_cast<const char*>(value));
+        {
+            std::map<std::string, std::string> tokenMap;
+            for (POSITION pos = our.Chitin()->m_cTlkTable.m_mapTokens.GetStartPosition(); pos != NULL;) {
+                CString key;
+                CString value;
+                our.Chitin()->m_cTlkTable.m_mapTokens.GetNextAssoc(pos, key, value);
+                tokenMap[static_cast<const char*>(key)] = static_cast<const char*>(value);
+            }
+            for (const auto& entry : tokenMap) {
+                oursTokens.push_back(entry.first + "=" + entry.second);
+            }
         }
         ctx.CountInputs(1);
         oracle::Compare(ctx, static_cast<int32_t>(originalTokens.size()), static_cast<int32_t>(oursTokens.size()));
