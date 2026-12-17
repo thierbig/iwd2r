@@ -149,6 +149,16 @@ BOOL CGameAnimation::IsInvulnerable()
 }
 
 // NOTE: Inlined.
+BOOL CGameAnimation::IsMirroring()
+{
+    // __FILE__: .\Include\ObjAnimation.h
+    // __LINE__: 2101
+    UTIL_ASSERT(m_animation != NULL);
+
+    return m_animation->IsMirroring();
+}
+
+// NOTE: Inlined.
 void CGameAnimation::SetAnimationType(USHORT animationID, BYTE* colorRangeValues, WORD facing)
 {
     if (m_animation != NULL) {
