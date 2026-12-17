@@ -52,8 +52,9 @@ CASE = {
     'field_mapped': True,
     'vptr_norm': True,
     # string lane: the two inherited default-constructed members, exe
-    # TString m_pData -> our std::string (m_animation exe +0x0 / ours
-    # +0x0, m_sound exe +0x10 / ours +0x18)
+    # TString m_pData -> our TString (a18e52419 swapped ours to
+    # TString -- ours_shape marks it; ours offsets resolve LIVE in
+    # build())
     'strings': [{'orig': 0x4, 'ours': 0x0},
                 {'orig': 0x14, 'ours': 0x18}],
     'extra': {'icewind_orig': 0x586A40,
@@ -65,11 +66,26 @@ CASE = {
 }
 
 
+_EXE_STRING_PATHS = {0x4: ('m_animation',), 0x14: ('m_sound',)}
+
+
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(CASE['this_size'])
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'], [])
+    if side == 'ours':
+        # ours' members are TStrings now (a18e52419): resolve the member
+        # offsets LIVE from the build PDB and name the m_pData slot
+        # (base+4), exactly like the exe entries
+        from pathlib import Path
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        for entry in CASE['strings']:
+            entry['ours'] = layout.nested_offset(
+                pdb, 'CProjectileAreaExplosion',
+                _EXE_STRING_PATHS[entry['orig']]) + 4
+            entry['ours_shape'] = 'tstring'
     m.add_stub({'name': 'IcewindCVisualEffect::IcewindCVisualEffect',
                 'kind': 'code', 'addr': addrs['icewind_' + side],
                 'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'ret': 'ecx',

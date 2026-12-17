@@ -796,6 +796,15 @@ def state_diff(sa, sb):
 # and the default reaches would swallow our real neighbours (m_animation)
 # while the exe's stay kept — an asymmetric drop the code did not make.
 # Defaults keep the canonical reaches for every existing case.
+#
+# 'ours_shape': 'tstring' opts the OURS side of an entry into the TString
+# reader and the 16-byte object reach: our engine strings are TStrings now
+# (src/TString.h, CProjectileAreaExplosion since a18e52419) — same 16-byte
+# shape as the exe, and the entry names the m_pData slot (member base+4)
+# exactly like the exe entries, so the reach is (entry−4, entry+12) on both
+# sides.  The default stays the 24-byte std::string for cases whose ours
+# members are still std::string (entry = object base there, reach
+# [entry, entry+24)).
 TSTRING_HDR = 1              # refcount byte ahead of a TString's chars
 STRING_MAX = 4096            # bound of the NUL scan
 
@@ -984,7 +993,9 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     str_all, str_bad, str_lanes = [], [], {'orig': ([], []), 'ours': ([], [])}
     for s in strings or ():
         co_s, bo = _read_tstring(mo, s['orig'])
-        cu_s, bu = _read_std_string(mu, s['ours'])
+        u_ts = s.get('ours_shape') == 'tstring'
+        cu_s, bu = (_read_tstring(mu, s['ours']) if u_ts
+                    else _read_std_string(mu, s['ours']))
         line = (f"string {s['orig']:#x}/{s['ours']:#x}: orig={brief(co_s)} "
                 f"ours={brief(cu_s)}")
         str_all.append(line)
@@ -997,8 +1008,14 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
         # touched is a DIFF, whatever the content says.
         no_s = sum(1 for r, o, z, _v in mo.writes
                    if r == 'this' and o < s['orig'] + 12 and s['orig'] - 4 < o + z)
+        # the reach is base-relative on both sides: an entry names the
+        # m_pData slot (base+4) on the exe side, and a 'tstring' ours entry
+        # names it too, so both reaches are (base, base+16) — 24-byte
+        # std::string entries name the object base and reach [base, base+24)
+        u_lo_s, u_hi_s = (s['ours'] - 4, s['ours'] + 12) if u_ts else \
+                         (s['ours'], s['ours'] + 24)
         nu_s = sum(1 for r, o, z, _v in mu.writes
-                   if r == 'this' and o < s['ours'] + 24 and s['ours'] < o + z)
+                   if r == 'this' and o < u_hi_s and u_lo_s < o + z)
         if (no_s == 0) != (nu_s == 0):
             str_bad.append(f"string {s['orig']:#x}/{s['ours']:#x}: stores into the object "
                            f'orig={no_s} ours={nu_s}')
@@ -1008,7 +1025,7 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
             if bo:
                 str_lanes['orig'][1].append(bo)
         if cu_s is not None:
-            u_lo, u_hi = s.get('ours_span') or (s['ours'], s['ours'] + 24)      # 24-byte std::string
+            u_lo, u_hi = s.get('ours_span') or (u_lo_s, u_hi_s)
             str_lanes['ours'][0].append((u_lo, u_hi))
             if bu:
                 str_lanes['ours'][1].append(bu)

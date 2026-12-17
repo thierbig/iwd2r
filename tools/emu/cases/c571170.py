@@ -33,7 +33,7 @@ MEASURED (oracle emu, 2026-12-03): EQUAL(state,layout), both sides complete
 (calls 1/1 -- the base ctor's 0x100 argument agrees; return: both eax = this;
 writes orig=183 ours=105 kept 13/12, icount 460/373). The three assigned
 members go through the string lane (CASE['strings'], exe m_pData -> our
-std::string): "AStormX", "AStormA", "ARE_M04" read back identical from both
+TString): "AStormX", "AStormA", "ARE_M04" read back identical from both
 sides.  What is left agrees in final state: the vtable store (exe dword
 0x84F274, vptr_norm), m_nRadius exe WORD +0x2AE / ours WORD +0x2BC via
 field_map, the interval/countdown/modulus/duration DWORDs (+0x4D4 / +0x4D8 /
@@ -60,7 +60,7 @@ CASE = {
     'field_mapped': True,
     'vptr_norm': True,
     # string lane: the assigned members, exe TString m_pData -> our
-    # std::string ("AStormX" m_explosion1.m_animation, "AStormA"
+    # TString ours_shape 'tstring' ("AStormX" m_explosion1.m_animation, "AStormA"
     # m_explosion3.m_animation, "ARE_M04" m_explosion3.m_sound)
     'strings': [{'orig': 0x4E6, 'ours': 0x4F4},
                 {'orig': 0x544, 'ours': 0x574},
@@ -68,8 +68,8 @@ CASE = {
     'extra': {'base_orig': 0x56EDD0,
               'base_ours': ('map', '??0CProjectileArea@@QAE@G@Z'),
               'new_orig': 0x7FC95B, 'delete_orig': 0x7FC984,
-              'newscalar_ours': ('map', '??2@YAPAXI@Z'),
-              'deletescalar_ours': ('map', '??3@YAXPAX@Z'),
+              'newvector_ours': ('map', '??_U@YAPAXI@Z'),
+              'delvector_ours': ('map', '??_V@YAXPAX@Z'),
               'memcpy_ours': ('import', 'memcpy')},
     'returns': 'ptr',
 }
@@ -77,7 +77,7 @@ CASE = {
 
 # exe m_pData literal -> the member it names (src/CProjectileArea.h:
 # m_explosion1 /* 04E2 */, m_explosion2 /* 050E */, m_explosion3 /* 0540 */;
-# VC6 TString m_pData at +4).  Ours' std::string offsets resolve LIVE in
+# VC6 TString m_pData at +4).  Ours' TString offsets resolve LIVE in
 # build() (layout.nested_offset) -- the landing literals 0x4F4/0x50C/0x530/
 # 0x574/0x58C drifted with the layout move (c509730 rot pattern).
 _EXE_STRING_PATHS = {
@@ -104,7 +104,9 @@ def build(side, inp, pe, addrs, ctx):
         pdb = Path(pe.path).with_suffix('.pdb')
         for entry in CASE['strings']:
             entry['ours'] = layout.nested_offset(
-                pdb, CASE['this_class'], _EXE_STRING_PATHS[entry['orig']])
+                pdb, CASE['this_class'],
+                _EXE_STRING_PATHS[entry['orig']]) + 4  # entry names m_pData
+            entry['ours_shape'] = 'tstring'
     m.add_stub({'name': 'CProjectileArea::CProjectileArea', 'kind': 'code',
                 'addr': addrs['base_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'ret': 'ecx'})
@@ -119,13 +121,13 @@ def build(side, inp, pe, addrs, ctx):
                     'nargs': 1, 'pop': 0, 'action': 'free',
                     'inline_ok': True})
     else:
-        # ours' std::string grows through scalar operator new -> malloc
-        m.add_stub({'name': 'operator new', 'kind': 'code',
-                    'addr': addrs['newscalar_ours'], 'conv': 'cdecl',
+        # ours' TString grows through vector operator new -> malloc
+        m.add_stub({'name': 'operator new[]', 'kind': 'code',
+                    'addr': addrs['newvector_ours'], 'conv': 'cdecl',
                     'nargs': 1, 'pop': 0, 'action': 'bump_new',
                     'inline_ok': True})
-        m.add_stub({'name': 'operator delete', 'kind': 'code',
-                    'addr': addrs['deletescalar_ours'], 'conv': 'cdecl',
+        m.add_stub({'name': 'operator delete[]', 'kind': 'code',
+                    'addr': addrs['delvector_ours'], 'conv': 'cdecl',
                     'nargs': 1, 'pop': 0, 'action': 'free',
                     'inline_ok': True})
         # operator= copies through the VCRUNTIME140 _memcpy IAT slot
