@@ -16,6 +16,10 @@
 // The animated projectile that flies to one target (vtable 0x850CAC). It has
 // the members of CProjectileBAM (0x52AD60) and an IcewindCVisualEffect; the
 // spell hit and area projectiles derive from it.
+// Packed to 2 like the base (exe ctor 0x577E40 stores WORDs at 0x1D2/0x1D8
+// and DWORDs at 0x1C6/0x1D4 with no 4-byte align gaps: 0x577ff1
+// `mov word ptr [esi+0x1D2],bx`, 0x578045 `mov dword ptr [esi+0x1D4],ebx`).
+#pragma pack(push, 2)
 class CProjectileSingleTarget : public CProjectile {
 public:
     CProjectileSingleTarget();
@@ -36,8 +40,10 @@ public:
     /* 01BE */ BOOL field_1BE;
     /* 01C2 */ BOOL field_1C2;
     /* 01C6 */ DWORD field_1C6;
-    /* 01D4 */ DWORD field_1D4;
+    /* 01CA */ DWORD field_1CA;
+    /* 01CE */ DWORD field_1CE;
     /* 01D2 */ WORD field_1D2;
+    /* 01D4 */ DWORD field_1D4;
     // NOTE: 0x577E40 zeroes +0x1BE, +0x1D2, +0x1D8 and +0x1DC; 0x578110
     // leaves them to the subclasses, and at least ten set +0x1D8 (16 at
     // 0x57AFF0, 0x57C60C, 0x57D42D, 0x57F56F and 0x580321, 1 at 0x57F6C4).
@@ -55,6 +61,14 @@ public:
     /* 02A1 */ BYTE field_2A1;
     /* 02A2 */ IcewindCVisualEffect m_visualEffect;
 };
+
+/* exe: ctor 0x577E40 — word store 0x577ff1 [esi+0x1D2], dword store 0x578045
+ * [esi+0x1D4]; 0x1CA..0x1D1 are never initialized but exist (the class runs
+ * to sizeof 0x2A2 with m_visualEffect @0x2A2, cf. CProjectileBAM 0x2A2). */
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileSingleTarget, field_1D2) == 0x1D2, "CProjectileSingleTarget::field_1D2 @0x1D2 (exe 0x577ff1)");
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileSingleTarget, m_nDirection) == 0x1DC, "CProjectileSingleTarget::m_nDirection @0x1DC");
+static_assert(sizeof(void*) != 4 || offsetof(CProjectileSingleTarget, m_visualEffect) == 0x2A2, "CProjectileSingleTarget::m_visualEffect @0x2A2 (first divergent vs CProjectileBAM)");
+static_assert(sizeof(void*) != 4 || sizeof(CProjectileSingleTarget) == 0x2A2 + sizeof(IcewindCVisualEffect), "sizeof(CProjectileSingleTarget) runs m_visualEffect from 0x2A2");
 
 // One puff of the cone's waves (vtable 0x850D54): a CProjectileSingleTarget
 // that flies to a point; only its destructor and DeliverEffects slots differ,
@@ -483,5 +497,7 @@ public:
     // fire sound over a dead "" store, empty arrival sound.
     CProjectile8511AC(const char* szResRef);
 };
+
+#pragma pack(pop)
 
 #endif /* CPROJECTILESINGLETARGET_H_ */
