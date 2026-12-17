@@ -16206,7 +16206,7 @@ SHORT CMessage117::GetCommType()
 // 0x40A0E0
 BYTE CMessage117::GetMsgType()
 {
-    return CMessage::MSG_TYPE_CMESSAGE;
+    return CBaldurMessage::MSG_TYPE_CMESSAGE;
 }
 
 // 0x4F6FA0
