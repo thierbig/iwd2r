@@ -66,28 +66,28 @@
 #include "C2DArray.h"
 #include "CAIScript.h"
 #include "CBaldurChitin.h"
-#include "CMessage.h"
-#include "CDimm.h"
-#include "CIcon.h"
-#include "CMultiplayerSettings.h"
-#include "CSpell.h"
-#include "CScreenWorld.h"
-#include "CVidCell.h"
 #include "CChitin.h"
 #include "CDerivedStats.h"
+#include "CDimm.h"
 #include "CGameObject.h"
 #include "CGameObjectArray.h"
 #include "CGamePermission.h"
 #include "CGameSprite.h"
+#include "CIcon.h"
 #include "CInfGame.h"
+#include "CMessage.h"
+#include "CMultiplayerSettings.h"
 #include "CRuleTables.h"
 #include "CScreenCharacter.h"
 #include "CScreenCreateChar.h"
+#include "CScreenWorld.h"
+#include "CSpell.h"
 #include "CUIControlBase.h"
 #include "CUIControlButton.h"
 #include "CUIControlFactory.h"
 #include "CUIManager.h"
 #include "CUIPanel.h"
+#include "CVidCell.h"
 #include "CVidMode.h"
 #include "CWarp.h"
 #include "oracle/cases/oracle_hooks.h"
@@ -5725,7 +5725,7 @@ void WallLevelUpStartAbilitiesCase(CaseContext& ctx)
         ctx.CountInputs(1);
         for (int i = 0; i < 3; i++) {
             const BYTE oursSave = i == 0 ? sprite->m_baseStats.m_saveVSFortitudeBase
-                : (i == 1 ? sprite->m_baseStats.m_saveVSReflexBase : sprite->m_baseStats.m_saveVSWillBase);
+                                         : (i == 1 ? sprite->m_baseStats.m_saveVSReflexBase : sprite->m_baseStats.m_saveVSWillBase);
             oracle::Compare(ctx, static_cast<int32_t>(original.saves[i]), static_cast<int32_t>(oursSave));
         }
         oracle::Compare(ctx, static_cast<int32_t>(original.attackBase), static_cast<int32_t>(sprite->m_baseStats.m_attackBase));
@@ -6152,7 +6152,8 @@ void WallOnLevelUpButtonClickCase(CaseContext& ctx)
             original.pointersSet = tempBase != 0 && tempDerived != 0 && beforeDerived != 0;
             if (original.pointersSet) {
                 original.tempBaseEqual = std::memcmp(reinterpret_cast<const void*>(static_cast<uintptr_t>(tempBase)),
-                                          base, 0x37C) == 0;
+                                             base, 0x37C)
+                    == 0;
                 const uint8_t* td = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(tempDerived));
                 const uint8_t* bd = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(beforeDerived));
                 original.tempDerivedEqual = std::memcmp(td, derived, 0x2A) == 0;
@@ -6492,8 +6493,7 @@ void WallRefreshScriptsCase(CaseContext& ctx)
         g_pChitin = reinterpret_cast<CChitin*>(our.Chitin());
         uint8_t* text = new uint8_t[0xB00]();
         Put<uint32_t>(text + kControlIdOffset, 2);
-        reinterpret_cast<CUIControlTextDisplay*>(text)->m_plstStrings =
-            reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
+        reinterpret_cast<CUIControlTextDisplay*>(text)->m_plstStrings = reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
         std::vector<uint8_t*> controls = { text };
         uint8_t* panel = WallMakePanel(11, controls);
         std::vector<uint8_t*> panels = { panel };
@@ -6613,10 +6613,8 @@ void WallOnScriptItemSelectCase(CaseContext& ctx)
         uint8_t* descText = new uint8_t[0xB00]();
         Put<uint32_t>(text + kControlIdOffset, 2);
         Put<uint32_t>(descText + kControlIdOffset, 4);
-        reinterpret_cast<CUIControlTextDisplay*>(text)->m_plstStrings =
-            reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
-        reinterpret_cast<CUIControlTextDisplay*>(descText)->m_plstStrings =
-            reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
+        reinterpret_cast<CUIControlTextDisplay*>(text)->m_plstStrings = reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
+        reinterpret_cast<CUIControlTextDisplay*>(descText)->m_plstStrings = reinterpret_cast<CTypedPtrList<CPtrList, CDisplayString*>*>(new uint8_t[0x20]());
         reinterpret_cast<CUIControlTextDisplay*>(text)->m_rgbTextColor = 0x112233;
         reinterpret_cast<CUIControlTextDisplay*>(descText)->m_rgbTextColor = 0x445566;
         std::vector<uint8_t*> controls = { text, descText };
@@ -7597,7 +7595,6 @@ __declspec(noinline) void B2ProbeRaceMixed(CRuleTables* self, BYTE race, CString
     g_wallProbeSink = 179;
 }
 
-
 constexpr uintptr_t kOrigUpdateGeneralInfo = 0x5DC9D0;
 constexpr uintptr_t kOrigUpdateEquipmentInfo = 0x5DE2C0;
 constexpr uintptr_t kOrigUpdateMiscInfo = 0x5E0200;
@@ -7745,7 +7742,7 @@ void WallUpdateMainPanelCase(CaseContext& ctx)
             oracle_test::EntryPatch topPatch(kOrigSetTopString, reinterpret_cast<const void*>(&WallRecordSetTopString));
             oracle_test::EntryPatch enablePatch(kOrigSetEnabled, reinterpret_cast<const void*>(&WallRecordSetEnabled));
             oracle_test::EntryPatch selectPatch(kOrigSetSelected, reinterpret_cast<const void*>(&WallRecordSetSelected));
-            reinterpret_cast<void(__fastcall*)(void*, void*, int)> (0x5DBDE0)(engine.screen, nullptr, arm.changed);
+            reinterpret_cast<void(__fastcall*)(void*, void*, int)>(0x5DBDE0)(engine.screen, nullptr, arm.changed);
             originalLog = g_wallLog;
             uint8_t* bar = nullptr;
             std::memcpy(&bar, engine.screen + 0xFA, 4);
@@ -9531,7 +9528,7 @@ void WallOnCancelButtonClickCase(CaseContext& ctx)
         a.popup = 54;
         a.nClass = 5;
         a.deadState = 0x800;
-    arms.push_back(a);
+        arms.push_back(a);
     }
     const BYTE classes[] = { CAIOBJECTTYPE_C_BARD, CAIOBJECTTYPE_C_SORCERER, CAIOBJECTTYPE_C_BARBARIAN,
         CAIOBJECTTYPE_C_CLERIC, CAIOBJECTTYPE_C_DRUID, CAIOBJECTTYPE_C_FIGHTER, CAIOBJECTTYPE_C_MONK,
