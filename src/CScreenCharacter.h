@@ -1,6 +1,9 @@
 #ifndef CSCREENCHARACTER_H_
 #define CSCREENCHARACTER_H_
 
+#include <cstddef>
+
+#include "C2DArray.h"
 #include "CAIObjectType.h"
 #include "CBaldurEngine.h"
 #include "CGameSpriteSpells.h"
@@ -24,6 +27,14 @@ class CGameSprite;
 class CItem;
 class CUIPanel;
 
+// The exe lays CScreenCharacter out packed to 2 with three C2DArray members
+// between m_nClass and m_bShiftKeyDown that the header used to leave as
+// comment offsets only: its ctor (0x5D5220) constructs C2DArrays at +0x108,
+// +0x168 and +0x18C (CResRefs at +0x110/+0x170/+0x194), CAIObjectType m_typeAI
+// at +0x12C (0x40AE80), m_bShiftKeyDown at +0x1B0, m_spells at +0x1BA
+// (0x443320 builds its 9-by-0x1C lists), the key array at +0x300, m_lPopupStack
+// at +0x62A, and the fonts at +0x86E/+0xD6E/+0x126E; sizeof 0x1856.
+#pragma pack(push, 2)
 class CScreenCharacter : public CBaldurEngine {
 public:
     static const CString TOKEN_SPELLLEVEL;
@@ -175,7 +186,10 @@ public:
     int GetNumErrorButtons() { return m_nNumErrorButtons; }
 
     /* 0106 */ BYTE m_nClass;
+    /* 0108 */ C2DArray field_108;
     /* 012C */ CAIObjectType m_typeAI;
+    /* 0168 */ C2DArray field_168;
+    /* 018C */ C2DArray field_18C;
     /* 01B0 */ BOOL m_bShiftKeyDown;
     /* 01B4 */ BOOL m_bCapsLockKeyOn;
     /* 01B8 */ BOOLEAN field_1B8;
@@ -192,6 +206,9 @@ public:
     /* 0650 */ INT m_storedFeats[75];
     /* 077C */ DWORD field_77C;
     /* 0780 */ int field_780;
+    // Unmodeled 0x14-byte gap: the exe ctor zeroes +0x780 and next touches
+    // +0x798, and no CScreenCharacter method reads +0x784..+0x797.
+    /* 0784 */ DWORD field_784[5];
     /* 0798 */ INT m_nExtraSkillPoints;
     /* 079C */ int field_79C;
     /* 07A0 */ int field_7A0;
@@ -223,6 +240,9 @@ public:
     /* 081A */ unsigned char field_81A;
     /* 081B */ CResRef m_cResPortraitSmall;
     /* 0823 */ CResRef m_cResPortraitLarge;
+    // Unmodeled 7-byte gap before field_832: the exe ctor stores field_832's
+    // empty CString at +0x832 (0x5D53F3) and no method reads +0x82B..+0x831.
+    /* 082B */ BYTE field_82B[7];
     /* 0832 */ CString field_832;
     /* 0836 */ CResRef m_cResPortraitSmallTemp;
     /* 083E */ CResRef m_cResPortraitLargeTemp;
@@ -275,6 +295,50 @@ public:
     /* 184E */ int field_184E;
     /* 1852 */ int field_1852;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CScreenCharacter) == 0x1856,
+    "CScreenCharacter must span 0x1856 on 32-bit builds");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_nClass) == 0x106,
+    "CScreenCharacter::m_nClass sits at +0x106 in the exe (0x5D5515)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, field_108) == 0x108,
+    "CScreenCharacter::field_108 (C2DArray) sits at +0x108 in the exe (0x5D5247)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_typeAI) == 0x12C,
+    "CScreenCharacter::m_typeAI sits at +0x12C in the exe (0x5D52AF)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, field_168) == 0x168,
+    "CScreenCharacter::field_168 (C2DArray) sits at +0x168 in the exe (0x5D52BF)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, field_18C) == 0x18C,
+    "CScreenCharacter::field_18C (C2DArray) sits at +0x18C in the exe (0x5D5319)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_bShiftKeyDown) == 0x1B0,
+    "CScreenCharacter::m_bShiftKeyDown sits at +0x1B0 in the exe (0x5D546D)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_spells) == 0x1BA,
+    "CScreenCharacter::m_spells sits at +0x1BA in the exe (0x5D5382)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_nTopSkill) == 0x2BA,
+    "CScreenCharacter::m_nTopSkill sits at +0x2BA in the exe (0x5F7904)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_pVirtualKeys) == 0x300,
+    "CScreenCharacter::m_pVirtualKeys sits at +0x300 in the exe (0x5D5399)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_lPopupStack) == 0x62A,
+    "CScreenCharacter::m_lPopupStack sits at +0x62A in the exe (0x5D53C8)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, field_784) == 0x784,
+    "CScreenCharacter::field_784 sits at +0x784 in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_nExtraSkillPoints) == 0x798,
+    "CScreenCharacter::m_nExtraSkillPoints sits at +0x798 in the exe (0x5D547F)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_nExtraMageSpells) == 0x7B6,
+    "CScreenCharacter::m_nExtraMageSpells sits at +0x7B6 in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, field_82B) == 0x82B,
+    "CScreenCharacter::field_82B sits at +0x82B in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, field_832) == 0x832,
+    "CScreenCharacter::field_832 sits at +0x832 in the exe (0x5D53F3)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_pTempBaseStats) == 0x85A,
+    "CScreenCharacter::m_pTempBaseStats sits at +0x85A in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_pTempDerivedStats) == 0x85E,
+    "CScreenCharacter::m_pTempDerivedStats sits at +0x85E in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_pBeforeLevelUpDerivedStats) == 0x862,
+    "CScreenCharacter::m_pBeforeLevelUpDerivedStats sits at +0x862 in the exe");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_preLoadFontRealms) == 0x86E,
+    "CScreenCharacter::m_preLoadFontRealms sits at +0x86E in the exe (0x5D542B)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, field_1852) == 0x1852,
+    "CScreenCharacter::field_1852 sits at +0x1852 in the exe");
 
 class CUIControlButtonCharacterSpecializationSelection : public CUIControlButton3State {
 public:

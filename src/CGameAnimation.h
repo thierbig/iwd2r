@@ -3,10 +3,17 @@
 
 #include "mfc.h"
 
+#include <cstddef>
+
 class CGameAnimationType;
 class CInfinity;
 class CVidMode;
 
+// The exe lays CGameAnimation out packed to 2: vptr +0, m_animation +4,
+// m_nSequence +8, sizeof 0xA (the 2-byte tail is not rounded to 4; it sits
+// between m_timeOfDayVisible-4 and the pointer m_pSpriteEffectArray at +0xF6
+// in CGameSprite).
+#pragma pack(push, 2)
 class CGameAnimation {
 public:
     CGameAnimation();
@@ -59,5 +66,13 @@ public:
     /* 0004 */ CGameAnimationType* m_animation;
     /* 0008 */ SHORT m_nSequence;
 };
+#pragma pack(pop)
+
+static_assert(sizeof(void*) != 4 || sizeof(CGameAnimation) == 0xA,
+    "exe CGameAnimation is 0xA bytes");
+static_assert(sizeof(void*) != 4 || offsetof(CGameAnimation, m_animation) == 0x4,
+    "exe CGameAnimation+0x4 is m_animation");
+static_assert(sizeof(void*) != 4 || offsetof(CGameAnimation, m_nSequence) == 0x8,
+    "exe CGameAnimation+0x8 is m_nSequence");
 
 #endif /* CGAMEANIMATION_H_ */
