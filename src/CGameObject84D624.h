@@ -15,6 +15,9 @@ class CVidMode;
 // names of TYPE_EXPLOSION (the header's assert "m_wType & TYPE_EXPLOSION")
 // and m_particleList (the assert "!m_particleList.IsEmpty()") are the
 // original's; the others are ours.
+// pack(2) in the exe: the ctor 0x51AE40 stores m_pVidMode at +0x6E, right
+// after the 0x6E-byte CGameObject (0x51AEBD); operator new 0xCA.
+#pragma pack(push, 2)
 class CGameObject84D624 : public CGameObject {
 public:
     static const WORD COLORTYPE_ICE;
@@ -54,5 +57,26 @@ public:
     /* 00BE */ CPoint m_ptSource;
     /* 00C6 */ LONG m_nGravity;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84D624, m_pVidMode) == 0x6E,
+    "the ctor stores m_pVidMode at +0x6E (0x51AEBD)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84D624, m_particleList) == 0x72,
+    "the ctor constructs m_particleList at +0x72 (0x51AE66)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84D624, m_rgbColors) == 0x8E,
+    "the ctor stores the first colour at +0x8E (0x51AF5E)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84D624, m_rBounding) == 0xA6,
+    "the ctor empties m_rBounding at +0xA6 (0x51AEC2)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84D624, m_wType) == 0xB6,
+    "the ctor stores m_wType at +0xB6 (0x51AEE6)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84D624, m_nPuff) == 0xB8,
+    "the ctor clears m_nPuff at +0xB8 (0x51AE86)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84D624, m_nPuffs) == 0xBC,
+    "the ctor stores m_nPuffs at +0xBC (0x51AEED)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameObject84D624, m_nGravity) == 0xC6,
+    "the ctor stores m_nGravity at +0xC6 (0x51AEF4)");
+static_assert(sizeof(void*) != 4 || sizeof(CGameObject84D624) == 0xCA,
+    "operator new(0xCA) before the ctor call (0x4AC805)");
+#pragma pack(pop)
 
 #endif /* CGAMEOBJECT84D624_H_ */
