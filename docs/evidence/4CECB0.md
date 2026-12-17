@@ -1,8 +1,8 @@
 ---
 address: 0x4CECB0
 name: CGameTrigger::IsOverActivate
-exemption: "needs an area with its triggers; pinned by tests/test_creature_render.cpp "trigger: a creature inside a travel region sets it off""
-kind: read-only
+kind: trace
+trace_source: emu c4cecb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:1735fbaa037a77da9879413a27f244c9a799abdebb5d82f256c4c39a856e7934 at:ee2496b95848 sets=9 equal=9
 ghidra_version: 12.1.4
 ---
 
@@ -54,3 +54,17 @@ sprite's position, never set off a trap or a travel region.
 The replays of walk_and_talk and world_entry (seed 1) still match the
 original's recorded dumps at every checkpoint: 35 and 27. The party does
 not enter a region in either.
+
+## Emulation
+
+- `basic`: EQUAL(layout)
+- `rect-out`: EQUAL(layout)
+- `rect-edge`: EQUAL(layout)
+- `rect-corner`: EQUAL(layout)
+- `neg-out`: EQUAL(layout)
+- `poly-in`: EQUAL(layout)
+- `poly-out`: EQUAL(layout)
+- `poly-count`: EQUAL(layout)
+- `trunc`: EQUAL(layout)
+
+Case module: tools/emu/cases/c4cecb0.py
