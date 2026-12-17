@@ -435,6 +435,9 @@ const BYTE CBaldurMessage::MSG_SUBTYPE_CMESSAGE_SPELL_HIT_EFFECT_SECONDARY_PROJE
 // 0x84CF4B
 const BYTE CBaldurMessage::MSG_SUBTYPE_CMESSAGE_CHANGE_STAT = 116;
 
+// 0x84CF4C
+const BYTE CBaldurMessage::MSG_SUBTYPE_CMESSAGE_117 = 117;
+
 // 0x84CF4F
 const BYTE CBaldurMessage::MSG_SUBTYPE_CMESSAGE_120 = 120;
 
@@ -16182,6 +16185,116 @@ void CMessage112::Run()
             reinterpret_cast<DWORD_PTR>(g_pBaldurChitin->GetObjectGame()->GetVisibleArea()));
         cSound.Play(FALSE);
     }
+}
+
+// 0x4F6EF0
+CMessage117::CMessage117(const CResRef& sourceRes, const CResRef& spellRes, DWORD level, const CPoint& targetPoint, LONG caller, LONG target)
+    : CMessage(caller, target)
+{
+    m_sourceRes = sourceRes;
+    m_spellRes = spellRes;
+    m_level = level;
+    m_target = targetPoint;
+}
+
+// 0x4536E0
+SHORT CMessage117::GetCommType()
+{
+    return CMessage::BROADCAST_FORCED_OTHERS;
+}
+
+// 0x40A0E0
+BYTE CMessage117::GetMsgType()
+{
+    return CMessage::MSG_TYPE_CMESSAGE;
+}
+
+// 0x4F6FA0
+BYTE CMessage117::GetMsgSubType()
+{
+    return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_117;
+}
+
+// 0x516910
+void CMessage117::MarshalMessage(BYTE** pData, DWORD* dwSize)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 32161
+    UTIL_ASSERT(pData != NULL && dwSize != NULL);
+    CGameObject* object;
+    BYTE rc;
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &object,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+    if (rc != CGameObjectArray::SUCCESS) {
+        *dwSize = 0;
+        return;
+    }
+    PLAYER_ID player = object->m_remotePlayerID;
+    LONG remote = object->m_remoteObjectID;
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+    *dwSize = 36;
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 32184
+    UTIL_ASSERT(*dwSize <= STATICBUFFERSIZE);
+    DWORD cnt = 0;
+    memcpy(*pData + cnt, &player, sizeof(player));
+    cnt += sizeof(player);
+    memcpy(*pData + cnt, &remote, sizeof(remote));
+    cnt += sizeof(remote);
+    memcpy(*pData + cnt, m_sourceRes.GetResRef(), RESREF_SIZE);
+    cnt += RESREF_SIZE;
+    memcpy(*pData + cnt, m_spellRes.GetResRef(), RESREF_SIZE);
+    cnt += RESREF_SIZE;
+    memcpy(*pData + cnt, &m_level, sizeof(m_level));
+    cnt += sizeof(m_level);
+    memcpy(*pData + cnt, &m_target.x, sizeof(m_target.x));
+    cnt += sizeof(m_target.x);
+    memcpy(*pData + cnt, &m_target.y, sizeof(m_target.y));
+    cnt += sizeof(m_target.y);
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 32203
+    UTIL_ASSERT(cnt == *dwSize);
+}
+
+// 0x516A80
+BOOL CMessage117::UnmarshalMessage(BYTE* pData, DWORD dwSize)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 32229
+    UTIL_ASSERT(pData != NULL);
+    DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
+    PLAYER_ID player;
+    LONG remote, local;
+    memcpy(&player, pData + cnt, sizeof(player));
+    cnt += sizeof(player);
+    memcpy(&remote, pData + cnt, sizeof(remote));
+    cnt += sizeof(remote);
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(player,
+            remote, local)
+        != TRUE) {
+        return FALSE;
+    }
+    m_targetId = local;
+    m_sourceRes = pData + cnt;
+    cnt += RESREF_SIZE;
+    m_spellRes = pData + cnt;
+    cnt += RESREF_SIZE;
+    memcpy(&m_level, pData + cnt, sizeof(m_level));
+    cnt += sizeof(m_level);
+    memcpy(&m_target.x, pData + cnt, sizeof(m_target.x));
+    cnt += sizeof(m_target.x);
+    memcpy(&m_target.y, pData + cnt, sizeof(m_target.y));
+    cnt += sizeof(m_target.y);
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 32260
+    UTIL_ASSERT(cnt == dwSize);
+    return TRUE;
 }
 
 // 0x4F5CA0

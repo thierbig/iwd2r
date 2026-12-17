@@ -153,6 +153,7 @@ public:
     static const BYTE MSG_SUBTYPE_CMESSAGE_SAVE_GAME;
     static const BYTE MSG_SUBTYPE_CMESSAGE_SET_AREA_EXPLORED;
     static const BYTE MSG_SUBTYPE_CMESSAGE_CHANGE_STAT;
+    static const BYTE MSG_SUBTYPE_CMESSAGE_117;
     static const BYTE MSG_SUBTYPE_CMESSAGE_120;
     static const BYTE MSG_SUBTYPE_CMESSAGE_PROJECTILE_TRAILING_VFX;
     static const BYTE MSG_SUBTYPE_CMESSAGE_END_GAME;
@@ -1102,6 +1103,28 @@ public:
     /* 0014 */ BYTE m_nChannel;
     /* 0016 */ LONG m_x;
     /* 001A */ LONG m_y;
+};
+
+// "When struck by spell X of level Y at Z" -- broadcast forced to the other
+// players by the on-hit spell installer. Its original C++ name is
+// unrecovered, so the tree names it by subtype like CMessage95/CMessage112.
+// The exe Run (0x516B70) walks the deny-shared target sprite and appends a
+// COnHitSpell to CDerivedStats::m_onHitSpells; that state lives in
+// CGameSprite/CDerivedStats, so Run stays unported with the rest of that
+// lane (base CMessage::Run's assert fires if one is ever Run here).
+class CMessage117 : public CMessage {
+public:
+    CMessage117(const CResRef& sourceRes, const CResRef& spellRes, DWORD level, const CPoint& targetPoint, LONG caller, LONG target);
+    SHORT GetCommType() override;
+    BYTE GetMsgType() override;
+    BYTE GetMsgSubType() override;
+    void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
+    BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
+
+    /* 000C */ CResRef m_sourceRes;
+    /* 0014 */ CResRef m_spellRes;
+    /* 001C */ DWORD m_level;
+    /* 0020 */ CPoint m_target;
 };
 
 class CMessageRemoveReplies : public CMessage {
@@ -2636,6 +2659,8 @@ public:
     SHORT GetCommType() override;
     BYTE GetMsgType() override;
     BYTE GetMsgSubType() override;
+    void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
+    BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
 
     /* 000C */ std::list<CMessage*> m_messages;
