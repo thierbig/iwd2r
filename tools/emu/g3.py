@@ -98,25 +98,28 @@ def alloc_nodes(alloc):
 
 
 def _chain(m, nodes, ids):
-    """Write a NULL-terminated MFC node chain; returns (head, tail)."""
+    """Write a NULL-terminated MFC node chain of EXACTLY len(ids) nodes;
+    returns (head, tail).  Unused pool nodes are left as planted
+    (plant_freelist owns their links)."""
     n = len(ids)
     assert n <= NODE_MAX, len(ids)
     prev = 0
-    for i in range(NODE_MAX):
-        nid = ids[i] if i < n else 0
+    for i in range(n):
         nxt = nodes[i + 1] if i + 1 < n else 0
-        m.uc.mem_write(nodes[i], struct.pack('<IIi', nxt, prev, nid))
+        m.uc.mem_write(nodes[i], struct.pack('<IIi', nxt, prev, ids[i]))
         prev = nodes[i]
     return (nodes[0] if n else 0, nodes[n - 1] if n else 0)
 
 
-def plant_area(m, side, area, inp, offs, area_sz=AREA_SZ, game_pad=0,
-               nodes=None):
+def plant_area(m, side, area, inp, offs, area_sz=AREA_SZ, game=0,
+               game_pad=0, nodes=None):
     """Fill an allocated CGameArea blob on `side`.
 
     offs      area_offsets(side, pdb) -- per-side member offsets
     inp       front/back: walk-node id lists (default []); width/height:
               search-grid dims (default 0/0)
+    game      the CGameArea owner's blob address, planted into m_pGame
+              (exe stores it verbatim; see game_pad)
     game_pad  g2.plant_g2's fold: exe m_pGame = game, ours = game + pad,
               so ours' real array/grid reads land on the exe's absolute
               addresses (orig side gets pad 0 from plant_g2 itself)
