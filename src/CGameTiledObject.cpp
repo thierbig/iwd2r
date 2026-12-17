@@ -27,7 +27,7 @@ CGameTiledObject::CGameTiledObject(CGameArea* pArea, CAreaFileTiledObject* pTile
     m_objectType = TYPE_TILED_OBJECT;
     m_resID = pTiledObject->m_tileID;
     m_dwFlags = pTiledObject->m_dwFlags;
-    strncpy(reinterpret_cast<char*>(m_scriptRes), pTiledObject->m_scriptName, 32);
+    strncpy(m_scriptRes, pTiledObject->m_scriptName, SCRIPTNAME_SIZE);
 
     POSITION pos = pArea->m_lTiledObjects.AddTail(&m_tiledObject);
     WORD wInitialState = (m_dwFlags & 0x1) != 0
@@ -131,7 +131,9 @@ CGameTiledObject::CGameTiledObject(CGameArea* pArea, CAreaFileTiledObject* pTile
         AddToArea(pArea, CPoint(0, 0), 0, LIST_FRONT);
 
         CVariable name;
-        name.SetName(CString(m_scriptRes));
+        // The exe builds the name with CString(m_scriptName); a full 32-byte
+        // name has no terminator, so bound the read to the field.
+        name.SetName(CString(m_scriptRes, static_cast<int>(strnlen(m_scriptRes, SCRIPTNAME_SIZE))));
         name.m_intValue = m_id;
         pArea->GetNamedCreatures()->AddKey(name);
     } else {
