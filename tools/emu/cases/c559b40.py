@@ -101,6 +101,12 @@ CASE = {
         'ua_ours': ('map', '?UtilAssert@CUtil@@SAXHPBD00@Z'),
         'opnew_ours': ('map', '??2@YAPAXI@Z'),
         'opdel_ours': ('map', '??3@YAXPAXI@Z'),
+        # Post-CArray-compat rebuild, FindPath's temp-list teardown also
+        # reaches the plain scalar delete ??3@YAXPAX@Z(void*) (no size
+        # tag).  Left unstubbed it runs the real CRT free() on a fixture
+        # block and dies in __security_check_cookie; same modeling as the
+        # size-tagged sibling above.
+        'opdel2_ours': ('map', '??3@YAXPAX@Z'),
         # ours' CDWordArray::SetSize grow path fills through the CRT
         # memset IMPORT (unique in this build: vcruntime140.dll); the raw
         # image's IAT slot holds stale bytes.  Resolved to the slot VA at
@@ -293,6 +299,10 @@ def build(side, inp, pe, addrs, ctx):
         # ours ??3@YAXPAXI@Z(void*, size_t) is cdecl, caller cleans.
         m.add_stub({'name': 'opdel', 'addr': addrs['opdel_ours'],
                     'conv': 'cdecl', 'nargs': 2, 'pop': 0, 'inline_ok': True})
+        # Plain sibling ??3@YAXPAX@Z(void*), cdecl, caller cleans; ours
+        # only (the exe deletes through its own stubbed sites).
+        m.add_stub({'name': 'opdel2', 'addr': addrs['opdel2_ours'],
+                    'conv': 'cdecl', 'nargs': 1, 'pop': 0, 'inline_ok': True})
         # ours' SetSize fills through the imported memset (cdecl, caller
         # cleans; the raw image's IAT slot holds stale bytes and dispatches
         # into an unrelated EH funclet).  Redirect the slot to a 'fill'
