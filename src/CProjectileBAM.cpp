@@ -1549,8 +1549,9 @@ void CProjectileSPBRNHND::AIUpdate()
 }
 
 // The eight 16-entry SHORT tables at 0x84D6B8 (0x20 bytes each; sine/cosine
-// style values scaled by 1000). Only the spray spawner (0x533600) and its
-// unexported caller (0x53320C) read them.
+// style values scaled by 1000). Only the spray spawner (0x533600, in
+// CProjectileSPBRNHND::SpawnSprayCells) and its caller — Fire 0x532F00's
+// polygon arms (first read at 0x53320C) — read them.
 static const SHORT s_sprayDirections[8][16] = {
     { -1000, -924, -707, -383, 0, 383, 707, 924, 1000, 924, 707, 383, 0, -383, -707, -924 },
     { 0, -383, -707, -924, -1000, -924, -707, -383, 0, 383, 707, 924, 1000, 924, 707, 383 },
@@ -1568,18 +1569,27 @@ CProjectileSprayCell::CProjectileSprayCell(CResRef resRef)
 {
 }
 
-// 0x533600
-void CProjectileSprayCell::SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT nDirection, BOOL bSecondRow)
+// 0x533600 -- CProjectileSPBRNHND::SpawnSprayCells. The exe caller
+// (0x5331DE, Fire 0x532F00's spawn line) passes the SPBRNHND projectile as
+// `this`, so the spawner is a CProjectileSPBRNHND member even though it
+// only constructs CProjectileSprayCell cells; the exe news those as 0x2A2
+// bytes (sizeof(CProjectileSprayCell): the 0x2A0 BAM base plus the WORD
+// lifetime; 0x533711 and 0x5337E8 call the BAM ctor 0x52AD60 directly) and
+// stamps the lifetime WORD from [this+0x2A0] after construction
+// (0x53373B/0x53374B, 0x533806/0x533861). The exe divides the projections
+// by 1000 with the 0x10624DD3 magic constant (signed division truncated
+// toward zero: `imul` by the magic, `sar edx, 6`, then add the sign bit —
+// 0x533648-0x533659 and its three siblings at 0x533682/0x5336BF/0x5336EC),
+// then sign-extends the low WORD of the quotient; the arithmetic below
+// keeps both properties.
+void CProjectileSPBRNHND::SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT nDirection, BOOL bSecondRow)
 {
-    // The exe divides by 100 with the 0x10624DD3 magic constant (signed
-    // division, truncated toward zero), then sign-extends the low WORD of the
-    // quotient; the arithmetic below keeps both properties.
     CPoint pt1;
-    pt1.x = pt.x + static_cast<SHORT>((32 * s_sprayDirections[1][nDirection] + 14 * s_sprayDirections[0][nDirection]) / 100);
-    pt1.y = pt.y + static_cast<SHORT>((32 * s_sprayDirections[3][nDirection] + 14 * s_sprayDirections[2][nDirection]) / 100);
+    pt1.x = pt.x + static_cast<SHORT>((32 * s_sprayDirections[1][nDirection] + 14 * s_sprayDirections[0][nDirection]) / 1000);
+    pt1.y = pt.y + static_cast<SHORT>((32 * s_sprayDirections[3][nDirection] + 14 * s_sprayDirections[2][nDirection]) / 1000);
     CPoint pt2;
-    pt2.x = pt.x + static_cast<SHORT>((32 * s_sprayDirections[5][nDirection] + 14 * s_sprayDirections[4][nDirection]) / 100);
-    pt2.y = pt.y + static_cast<SHORT>((32 * s_sprayDirections[7][nDirection] + 14 * s_sprayDirections[6][nDirection]) / 100);
+    pt2.x = pt.x + static_cast<SHORT>((32 * s_sprayDirections[5][nDirection] + 14 * s_sprayDirections[4][nDirection]) / 1000);
+    pt2.y = pt.y + static_cast<SHORT>((32 * s_sprayDirections[7][nDirection] + 14 * s_sprayDirections[6][nDirection]) / 1000);
 
     CProjectileSprayCell* pCell = new CProjectileSprayCell(m_animation->cResRef);
     pCell->field_1BE = 0;
@@ -1587,7 +1597,7 @@ void CProjectileSprayCell::SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT
     pCell->field_1C6 = 0;
     pCell->field_1D4 = 0;
     pCell->field_1D8 = 0x10;
-    pCell->field_2A0 = field_2A0;
+    pCell->field_2A0 = m_animationLifetime;
     pCell->m_nDirection = nDirection;
     pCell->SetSequenceDirection(NULL);
     pCell->m_animation->SetPalette(m_palette);
@@ -1601,7 +1611,7 @@ void CProjectileSprayCell::SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT
         pCell->field_1C6 = 0;
         pCell->field_1D4 = 0;
         pCell->field_1D8 = 0x10;
-        pCell->field_2A0 = field_2A0;
+        pCell->field_2A0 = m_animationLifetime;
         pCell->m_nDirection = nDirection;
         pCell->SetSequenceDirection(NULL);
         pCell->m_animation->SetPalette(m_palette);
@@ -1620,9 +1630,9 @@ void CProjectileSprayCell::SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT
 
 // 0x533A50 -- the exe folds this AIUpdate with CProjectileSPBRNHND's into
 // one body; ours keeps both definitions. The cell's lifetime is the WORD
-// field_2A0 (SpawnSprayCells copies it from the parent cell), decremented
-// in place like the exe's `dec word [this+0x2A0]`; the lifetime test is
-// SIGNED.
+// field_2A0 (CProjectileSPBRNHND::SpawnSprayCells stamps it from the
+// spawner's m_animationLifetime), decremented in place like the exe's
+// `dec word [this+0x2A0]`; the lifetime test is SIGNED.
 void CProjectileSprayCell::AIUpdate()
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();

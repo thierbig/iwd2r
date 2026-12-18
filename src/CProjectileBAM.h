@@ -81,15 +81,15 @@ public:
 // The exploding-projectile intermediate (vtable 0x84DBDC): the delayed-burst
 // carrier. The ctor arms a child projectile (type 78) with an anyone filter
 // and a 0x100 strike and pre-check range, and readies two CVidCell explosion
-// slots. The still-parked virtuals are Render 0x52CF80, AIUpdate 0x52DD60,
-// Fire 0x52D9F0 and OnArrival 0x52D7F0 (docs/wso/import-parked/); its
-// AreaEffect scan is ported below. WillScarlettOhara models the class as
+// slots. The four flight virtuals — Render 0x52CF80, AIUpdate 0x52DD60,
+// Fire 0x52D9F0 and OnArrival 0x52D7F0, un-parked from
+// docs/wso/import-parked/ — and the AreaEffect scan are ported below.
+// WillScarlettOhara models the class as
 // CProjectileExploding < CProjectileTravelling < CProjectileBAM; the exe ctor
 // 0x52CCE0 bases directly on CProjectileBAM (0x52AD60 — the resref by
 // value, ret 0x8), which is the anchor used here. Slot 0x0088 Explode is the
 // exe's COMDAT-folded empty body (0x78E730), declared here so the ported
-// AreaEffect can call it; the undeclared parked virtuals above stay inherited
-// from the base classes.
+// AreaEffect can call it.
 class CProjectileExploding : public CProjectileBAM {
 public:
     // 0x52CCE0 (the resref is passed by value in the exe — ret 0x8)
@@ -101,6 +101,14 @@ public:
     // AIBase target and returns whether the pre-scan found anything.
     BOOL AreaEffect(BOOLEAN bForce);
     /* 0088 */ virtual void Explode();
+
+    // The four flight virtuals, ported from the exe listings after being
+    // un-parked from docs/wso/import-parked/.
+    /* 000C */ void AIUpdate() override;
+    /* 004C */ void Render(CGameArea* pArea, CVidMode* pVidMode, int a3) override;
+    /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target,
+        CPoint targetPos, LONG nHeight, SHORT nType) override;
+    /* 0070 */ void OnArrival() override;
 
     // Native exe offsets (the base ends at 0x2A0 — see the class comment).
     /* 02A0 */ SHORT m_strikeRange;
@@ -127,8 +135,8 @@ public:
 // NOTE: The exe's vtable for this class overrides Fire too (slot 0x6C
 // -> 0x52D9F0, shared with the exploding-projectile intermediate — the
 // direct base here, whose ctor 0x52CCE0 this class's ctor 0x5297B0
-// calls). That Fire override is not part of batch i058, so ours inherits
-// CProjectileBAM::Fire.
+// calls). That Fire override is now ported on CProjectileExploding, so
+// ours inherits it from there.
 class CProjectileSparkleExplosion : public CProjectileExploding {
 public:
     // 0x5297B0. The exe ctor forwards the resref to the exploding
@@ -417,20 +425,27 @@ public:
 // master bitmap, the field_E6 brightest bit set, and a WORD lifetime of
 // 55 at +0x2A0. The BAM ctor leaves +0x2A0 to the subclasses (it only
 // writes +0x29D/+0x29E there), so — like CProjectile84E030's m_nCount —
-// the derived class names the bytes.
+// the derived class names the bytes. Its Fire (0x532F00) fans
+// CProjectileSprayCell cells outward via SpawnSprayCells (0x533600).
 class CProjectileSPBRNHND : public CProjectileBAM {
 public:
     CProjectileSPBRNHND();
 
     /* 000C */ void AIUpdate() override; // 0x533A50
+    // 0x533600: spawns a row of cells outward from `pt`, then recurses for
+    // the remaining `nCount` steps; each cell inherits this projectile's
+    // WORD lifetime (the exe copies [this+0x2A0] as a word). The only exe
+    // caller is Fire's spawn line 0x5331DE; named for what it spawns.
+    void SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT nDirection, BOOL bSecondRow);
 
     /* 02A0 */ WORD m_animationLifetime;
 };
 
 // One cell of a spray area projectile (vtable 0x84E724): registers itself
 // in the area's object list at the front, then plays its fire sound. Its
-// WORD lifetime at +0x2A0 (field_2A0; the exe news the cell at 0x2A2)
-// copied from the parent cell by SpawnSprayCells; AIUpdate (0x533A50, folded with
+// WORD lifetime at +0x2A0 (field_2A0; the exe news the cell at 0x2A2) is
+// stamped by CProjectileSPBRNHND::SpawnSprayCells (0x533600) from the
+// spawner's m_animationLifetime; AIUpdate (0x533A50, folded with
 // CProjectileSPBRNHND's) decrements it and tears the cell down when it
 // expires.
 // NOTE: The exe vtable 0x84E724 has 35 slots, 0x00-0x88 (ending at
@@ -442,20 +457,18 @@ public:
 // not further spray-cell slots.
 class CProjectileSprayCell : public CProjectileBAM {
 public:
-    // NOTE: The exe inlines this ctor into both of its call sites (the spray
-    // spawner 0x533600 and the unexported 0x532F00-0x5335FF chunk), so it has
-    // no address of its own.
+    // NOTE: The exe has no ctor of its own for this class — both of its
+    // constructions (the two `new CProjectileSprayCell` sites in the spray
+    // spawner 0x533600, 0x533711 and 0x5337E8) push sizeof 0x2A2 and call
+    // the CProjectileBAM ctor 0x52AD60 directly, so ours exists only to
+    // name the class.
     CProjectileSprayCell(CResRef resRef);
     /* 000C */ void AIUpdate() override; // 0x533A50
     /* 0088 */ virtual void AddVisualToArea(CGameArea* pArea, const CPoint& point, LONG height);
     // The exe newses the cell at push 0x2A2 (0x533704) and copies this WORD
-    // from the parent cell after the base ctor (0x53374B: `mov word ptr
+    // from the SPBRNHND spawner after the base ctor (0x53374B: `mov word ptr
     // [esi+0x2A0],bp` from `bp,[edi+0x2A0]` at 0x53373B).
     /* 02A0 */ WORD field_2A0;
-    // 0x533600: spawns a row of cells outward from `pt`, then recurses for the
-    // remaining `nCount` steps. The only exe caller (0x5331DE) is in the
-    // unexported chunk 0x532F00-0x5335FF; named for what it spawns.
-    void SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT nDirection, BOOL bSecondRow);
 };
 
 // The projectile that fires child projectiles of type m_childType + 1 on an
