@@ -10,7 +10,7 @@ the body:
   g_pBaldurChitin[0x8cf6dc] -> +m_pObjectGame (0x1c54) game;  exit when
   game.m_nTimeStop (0x4b40) != 0 AND m_nTimeStopCaster (0x4b44) !=
   this.m_id (0x5c).  Then `dec word [this+0x2a0]` (the cell lifetime,
-  WORD at the base's field_2A0/field_2A1 byte pair -- SpawnSprayCells
+  WORD field_2A0 (one WORD since task 107) -- SpawnSprayCells
   0x533600 copies it that way), m_animation->FrameAdvance() (m_animation
   at 0x192 is an object POINTER: mov ecx,[esi+0x192] / mov edx,[ecx] /
   call [edx] slot 0), and the SIGNED test: `jg` after
@@ -43,9 +43,8 @@ Waivers (all listing-verified under /tmp/t106c):
     are STACK-region values (writes dropped from the kept-write set).
 
  2. Member-offset divergence (kept class-size packing family): the exe
-    decs the WORD at this+0x2a0; ours composes the base's field_2A0 /
-    field_2A1 bytes at the PDB-read offsets (per-side plants; asserted
-    adjacent), the whole body otherwise re-derives game/ts/caster/anim/
+    decs the WORD at this+0x2a0; ours decrements its WORD field_2A0
+    (PDB-read, asserted at the exe offset), the whole body otherwise re-derives game/ts/caster/anim/
     mid per side.  this grows via ctx['our_end'] (size = max(0x2a2,
     our_end)); reconciled by field_mapped=True.  ours keeps the two
     duplicated AIUpdate definitions where the exe folded one COMDAT --
@@ -94,7 +93,7 @@ MID_V = 1                       # m_id; time-stop caster owner value
 # exe literals (CProjectileSprayCell / shared game chain)
 EXE_MID = 0x5C                  # CGameObject::m_id
 EXE_ANIM = 0x192                # CProjectileBAM::m_animation
-EXE_LIFE = 0x2A0                # base field_2A0/field_2A1 WORD lifetime
+EXE_LIFE = 0x2A0                # field_2A0 WORD lifetime
 EXE_TS = 0x4B40                 # CInfGame::m_nTimeStop
 EXE_CASTER = 0x4B44             # CInfGame::m_nTimeStopCaster
 EXE_ARR = 0x372C                # CInfGame::m_cObjectArray
@@ -147,11 +146,12 @@ def _geo(side, pe):
     assert tr['m_id'][0] == EXE_MID
     # m_animation DIVERGES (ours 0x1ac vs exe 0x192 -- the BAM trail
     # members shifted the base); planted live per side, never asserted
-    assert tr['field_2A1'][0] == tr['field_2A0'][0] + 1
+    # one WORD lifetime on both sides since task 107 (ours field_2A0)
+    assert tr['field_2A0'] == (EXE_LIFE, 2)
     assert ig['m_cObjectArray'][0] == EXE_ARR
     assert ch['m_pObjectGame'][0] == EXE_POG
     return {'mid': tr['m_id'][0], 'anim': tr['m_animation'][0],
-            'a0': tr['field_2A0'][0], 'a1': tr['field_2A1'][0],
+            'a0': tr['field_2A0'][0], 'a1': tr['field_2A0'][0] + 1,
             'ts': ig['m_nTimeStop'][0],
             'caster': ig['m_nTimeStopCaster'][0],
             'arr': ig['m_cObjectArray'][0], 'pog': ch['m_pObjectGame'][0]}
@@ -166,8 +166,7 @@ def build(side, inp, pe, addrs, ctx):
     geo = _geo(side, pe)
 
     # this-object state (waiver 1: real vptr; waiver 2: per-side
-    # lifetime storage -- exe one WORD, ours the field_2A0/field_2A1
-    # byte pair)
+    # lifetime storage -- one WORD on both sides, planted bytewise)
     m.uc.mem_write(this, struct.pack('<I', addrs['vptr_' + side]))
     m.uc.mem_write(this + geo['anim'], struct.pack('<I', VT_ANIM))
     m.uc.mem_write(this + geo['mid'], struct.pack('<I', MID_V))
