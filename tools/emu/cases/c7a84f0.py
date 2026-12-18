@@ -78,10 +78,11 @@ CASE = {
     'extra': {
         'comp': EXE_COMPRESS,
         'comp_ours': ('map', '?Compress@CUtil@@SAHPAEPAIPBEIH@Z'),
+        'memcpyiat_ours': ('import', 'memcpy'),
     },
     'image': [{'name': 'static_message_buffer',
                'orig': 0x8FB9D4,
-               'ours': ('sym', 'STATIC_MESSAGE_BUFFER'),
+               'ours': ('map', '?STATIC_MESSAGE_BUFFER@CNetwork@@2PAEA'),
                'size': 0x10}],
     'returns': 'u8',
 }
@@ -118,11 +119,23 @@ def build(side, inp, pe, addrs, ctx):
     m.set_arg('nDataSize', 0, struct.pack('<I', inp['size']))
 
     # RECORDED both sides, name-only: zlib transform abstracted, gate + order
-    # + buffer bytes fully live (see docstring).
+    # + buffer bytes fully live (see docstring).  arg0 (dst) masked to zero:
+    # each side compresses into its own image's buffer VA, which _norm can
+    # never match -- the bytes themselves still compare via the image lane.
     m.add_stub({'name': 'CUtil_Compress', 'kind': 'code',
                 'addr': addrs['comp'] if side == 'orig' else addrs['comp_ours'],
                 'conv': 'cdecl', 'nargs': 5, 'pop': 0,
+                'arg_masks': [0, None, None, None, None],
                 'default': {'ret': 0}})
+    if side == 'ours':
+        # exe inlines the payload copy (rep movsb, recorded by the write
+        # hook); ours calls CRT memcpy through the import thunk
+        # `call 0xbc5225 -> jmp [IAT]` -- without this stub the jump lands
+        # in unresolved-import bytes and the run dies reading 0x8d033a.
+        m.add_stub({'name': 'memcpy', 'kind': 'iat',
+                    'addr': addrs['memcpyiat_ours'], 'conv': 'cdecl',
+                    'nargs': 3, 'pop': 0, 'action': 'copy',
+                    'inline_ok': True})
     return m
 
 
