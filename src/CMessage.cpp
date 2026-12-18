@@ -26604,6 +26604,23 @@ CMessage97::CMessage97(LONG caller, LONG target, INT nScript, const CResRef& res
 {
 }
 
+// NOTE: The original folds this body into 0x4088A0 (identical-code folding:
+// every GetCommType returning BROADCAST_OTHERS is one function there), whose
+// address marker stays on the copies the tree already labels. The class
+// vtable 0x84D398 holds it at +0x04.
+SHORT CMessage97::GetCommType()
+{
+    return BROADCAST_OTHERS;
+}
+
+// NOTE: The original's GetMsgType slot (vtable 0x84D398+0x08) holds 0x40A0E0,
+// the one shared body every plain CMessage subclass folds into there
+// (CMessageAddAction carries the address marker).
+BYTE CMessage97::GetMsgType()
+{
+    return CBaldurMessage::MSG_TYPE_CMESSAGE;
+}
+
 // 0x513F00
 void CMessage97::MarshalMessage(BYTE** pData, DWORD* dwSize)
 {
