@@ -10,8 +10,8 @@ sMutableData from sData, TrimLeft + TrimRight, gate on the length at
 operator=(remainder <- mid) + ~Mid, and if the LEFT piece is non-empty
 (gate reads the LeftTemp object's len at [ptr-8] on BOTH sides: exe 0x7688e6
 reads [E+8], ours 0x7db781 reads [ebp+8]) append it and ++count (exe via the
-stubbed CArray::Add helper 0x7fbb6a, ours via an INLINE placement copy-ctor +
-`addl $0x4,0x8(%esi)` push_back) : ~Left; loop gate on the NEW remainder's
+out-of-line CStringArray::SetAtGrow 0x7fbb6a, ours via the same out-of-line
+helper in compat/mfc_array.cpp, both stubbed) : ~Left; loop gate on the NEW remainder's
 len.  pos < 0 -> tail arm: append the remainder, ++count, Empty() (exe
 0x7fcba5 / ours ILT 0x4200bd -> 0x8fe1d0); after Empty the remainder len is
 0 so the loop gate exits.  Exit: ~sMutableData, return count in EAX (exe
@@ -33,13 +33,17 @@ stubbed on BOTH sides with the same name):
   bodies reduce to that store (exe body 0x7fc98f COW-shared arm literally
   `mov [esi],eax`; ours AssignCopy) and the loop gates read the len dword
   the store delivers, so the splitter's CONTROL FLOW runs for real on
-  both sides.  The ctor stub is inline_ok: ours runs it 1 + n placement
-  times (its Add is inlined), the exe runs it once (its Add is the
-  stubbed helper) -- the append COUNT is measured by the u32 return, not
-  by the (excluded) ctor call count.
-- exe CArray::Add 0x7fbb6a: inline_ok no-op (VC6 keeps the append inside
-  the helper; ours keeps it inline) -- excluded from the comparison for
-  the same reason, same direction.
+  both sides.  Both sides run the copy ctor exactly once (the entry
+  copy): the per-item slot copies live inside SetAtGrow on both sides,
+  so the ctor call is compared, not inline_ok.
+- CStringArray::SetAtGrow(nIndex, const CString&) (exe 0x7fbb6a = MFC
+  array_s.cpp, SetSize 0x7fba21 + operator= 0x7fcd07 on the slot; ours
+  compat/mfc_array.cpp, the same out-of-line shape since the CArray
+  layout fix): compared no-op stub on both sides.  Its args are compared
+  (Sections, nIndex = Sections.m_nSize read from the frame, the piece) --
+  m_nSize stays 0 under the no-op, so every append records index 0 on
+  both sides; the append count is the SetAtGrow call count plus the u32
+  return.
 - Empty: NEW machine.py action `clear_len` -- write 0 at [ECX]-8.  The
   real bodies are NOT runnable here: the exe path hits the COW release
   0x7fcb51 / operator=(LPCTSTR) machinery, ours' compat Release()
@@ -73,14 +77,14 @@ S0+0x100 = 0x100f7f0 sat inside that hole.  Fix: the CStringData blobs
 are bump-allocated in the BLK region (blk_alloc(0x80) each -- low BLK,
 verified cold for debug writes and executed reads), and only the
 Sections CArray frame sits on the STACK, at S0 = 0x100FE7F0 (top-of-
-stack zone, cold-OK; capacity 32 avoids ours' grow path 0x7db7b3 ->
-0x40b212).  Stack writes are dropped from the write sequence (machine.py
-keep), so ours' inline push_back write stays out of the compare; the
+stack zone, cold-OK; m_nSize 0, m_nMaxSize 32 -- a valid MFC frame,
+read only for SetAtGrow's nIndex arg).  Stack writes are dropped from the write sequence (machine.py
+keep); neither side writes the frame (SetAtGrow is stubbed); the
 clear_len write at [blob-8] is the one KEPT write and is identical on
 both sides (blob allocation is deterministic and side-independent).
-The recorded side is the call list + return: e.g. "A,B" -> [TrimLeft,
-TrimRight, FindOneOf, Left, Mid, operator=, ~Mid, ~Left, FindOneOf,
-Empty, ~CString] with EAX=2, identical on both sides.
+The recorded side is the call list + return: e.g. "A,B" -> [ctor,
+TrimLeft, TrimRight, FindOneOf, Left, Mid, operator=, ~Mid, SetAtGrow,
+~Left, FindOneOf, SetAtGrow, Empty, ~CString] with EAX=2, identical on both sides.
 """
 
 import struct
@@ -118,7 +122,8 @@ CASE = {
         'left_ours': ('map', '?Left@CString@@QBE?AV1@H@Z'),
         'mid_orig': 0x7FA93D,
         'mid_ours': ('map', '?Mid@CString@@QBE?AV1@H@Z'),
-        'add_orig': 0x7FBB6A,
+        'sag_orig': 0x7FBB6A,
+        'sag_ours': ('map', '?SetAtGrow@CStringArray@@QAEXHABVCString@@@Z'),
         'empty_orig': 0x7FCBA5,
         'empty_ours': ('map', '?Empty@CString@@QAEXXZ'),
     },
@@ -183,11 +188,11 @@ def build(side, inp, pe, addrs, ctx):
     leftptrs = [blob(l) for l, _ in splits]
     midptrs = [blob(r) for _, r in splits]
 
-    # CStringArray frame (STACK at S0, so ours' append writes are dropped
-    # by keep): both sides are the exe's MFC CArray<CString> shape since
-    # the CArray compat fix (compat/mfc_array.h) -- +0 vptr-ish, +4
-    # m_pData, +8 m_nSize (COUNT), +0xC m_nMaxSize.  m_nSize 0 < m_nMaxSize
-    # 32 keeps ours' inline Add on the in-range append arm (no grow).
+    # CStringArray frame (STACK at S0): both sides are the exe's MFC
+    # CArray<CString> shape since the CArray compat fix
+    # (compat/mfc_array.h) -- +0 vptr-ish, +4 m_pData, +8 m_nSize (COUNT),
+    # +0xC m_nMaxSize.  Both sides read m_nSize for SetAtGrow's nIndex and
+    # leave the frame to the stubbed helper.
     elem = S0 + 0x10
     m.uc.mem_write(S0, struct.pack('<IIII', 0, elem, 0, 32))
     m.uc.mem_write(sdata_cell, struct.pack('<I', sdblob))
@@ -196,10 +201,7 @@ def build(side, inp, pe, addrs, ctx):
     # ---- stubs (same name + shape both sides, per-side addresses) ----
     m.add_stub({'name': 'CString::CString(copy)', 'kind': 'code',
                 'addr': addrs['ctor_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'action': 'assign_ecx',
-                # ours' entry ctor AND per-item placement ctors share the
-                # one body; the exe's Add hides its own copies (docstring)
-                'inline_ok': True})
+                'nargs': 1, 'pop': 4, 'action': 'assign_ecx'})
     m.add_stub({'name': 'CString::operator=', 'kind': 'code',
                 'addr': addrs['assign_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'action': 'assign_ecx'})
@@ -230,13 +232,15 @@ def build(side, inp, pe, addrs, ctx):
                 **({'rets': [MTEMP[side]] * len(splits),
                     'rets_writes': [[(0, [p])] for p in midptrs]}
                    if splits else {})})
-    if side == 'orig':
-        # exe-only: the append helper (ours inlines it); excluded from the
-        # call comparison like the ctor -- count is measured via the return
-        m.add_stub({'name': 'CArray<CString>::Add', 'kind': 'code',
-                    'addr': addrs['add_orig'], 'conv': 'thiscall',
-                    'nargs': 2, 'pop': 8, 'default': {'ret': 0},
-                    'inline_ok': True})
+    # Both sides call the real out-of-line CStringArray::SetAtGrow(nIndex,
+    # const CString&) (exe 0x7fbb6a; ours compat/mfc_array.cpp, the same
+    # MFC array_s.cpp shape) with nIndex = Sections.m_nSize: a compared
+    # no-op stub on both sides (the frame's m_nSize therefore stays 0, so
+    # every append records index 0 on both sides -- the append COUNT is
+    # the call count plus the u32 return).
+    m.add_stub({'name': 'CStringArray::SetAtGrow', 'kind': 'code',
+                'addr': addrs['sag_' + side], 'conv': 'thiscall',
+                'nargs': 2, 'pop': 8, 'default': {'ret': 0}})
     m.add_stub({'name': 'CString::Empty', 'kind': 'code',
                 'addr': addrs['empty_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'action': 'clear_len'})
@@ -247,7 +251,7 @@ SETS = {
     # empty input: entry gate (len 0) -> no FindOneOf, no tail, count 0
     'empty': dict(s=''),
     # single token: FindOneOf -1 on the first iteration -> tail arm only
-    # (Add + Empty + count 1)
+    # (SetAtGrow + Empty + count 1)
     'single-tail': dict(s='A'),
     # one comma split: left "A" appended + tail "B" -> count 2
     'comma': dict(s='A,B'),
@@ -255,7 +259,7 @@ SETS = {
     'dot': dict(s='A.B'),
     # two splits, one comma one dot -> count 3, finds [1, 1, -1]
     'comma-dot': dict(s='A,B.C'),
-    # empty middle piece: Left(0) skipped by the Add gate (len 0) -> count 2
+    # empty middle piece: Left(0) skipped by the append gate (len 0) -> count 2
     'empty-middle': dict(s='A,,B'),
     # leading separator: pos 0 split with empty left skipped + tail -> count 1
     'leading-sep': dict(s=',AB'),
