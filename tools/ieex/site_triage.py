@@ -64,9 +64,9 @@ N, NN, F = 'NEEDED', 'NOT-NEEDED', 'IWD2R-FEATURE'
 # native features, never.
 RULES = [
     # -- the optional rules modules (install-dependent, see IEex_INI.lua) --
-    ('EX_FAVCL.LUA', 1, 99, N, 'P4', 'no', 'rules option "no favored class" (off by default; the file is MindChild\'s and not imported): an iwd2r switch'),
-    ('EX_LVADJ.LUA', 1, 99, N, 'P4', 'no', 'rules option "no level adjustment" (enabled by the no_ecl components; MindChild\'s file, not imported): an iwd2r switch'),
-    ('EX_SKLPT.LUA', 1, 99, N, 'P4', 'no', 'rules option: skill points saved for the next level (enabled by default in IEex_INI.lua; MindChild\'s file, not imported)'),
+    ('EX_FAVCL.LUA', 1, 99, N, 'P4', 'no', 'rules option "no favored class" (off by default): an iwd2r switch'),
+    ('EX_LVADJ.LUA', 1, 99, N, 'P4', 'no', 'rules option "no level adjustment" (enabled by the no_ecl components): an iwd2r switch'),
+    ('EX_SKLPT.LUA', 1, 99, N, 'P4', 'no', 'rules option: skill points saved for the next level (enabled by default in IEex_INI.lua)'),
     ('EX_XPCAP.lua', 1, 99, N, 'P4', 'no', 'rules option: level and XP cap (xp_cap_40/50 components): constants in CRuleTables and the character screen'),
     # -- actions and triggers --
     ('IEex_Action_Patch.lua', 1, 999, N, 'P4', 'yes', 'script actions: IEex_Lua (326) and the action definitions; string parameters keep their whitespace and closing parens'),

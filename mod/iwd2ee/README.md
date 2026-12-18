@@ -22,18 +22,17 @@ The screenshot is kept by the maintainer. The grant, the ownership confirmations
 
 ## What is here and what is not
 
-43 of the 47 Lua files in `ieex_override/` at that commit, 2,234,385 bytes:
+46 of the 47 Lua files in `ieex_override/` at that commit, 2,235,469 bytes:
 
 - the IEex core (`IEex_Common_*`, `IEex_Mac.lua`, `IEex_Core_*`, `IEex_Bridge.lua`, `IEex_Async.lua`, `M__IEex.lua`, ...);
 - the IWD2EE state and patch files (`IEex_IWD2_*`, `IEex_Creature_*`, `IEex_Opcode_*`, `IEex_Projectile_*`, `IEex_Action_*`, `IEex_Gui_*`, `IEex_Key_*`, ...);
 - the three files the WeiDU installer rewrites per install (`IEex_INI.lua`, `IEex_WEIDU.LUA`, `IEex_TRA.LUA`), as shipped, before any installer edits;
-- `EX_XPCAP.lua`, the optional level-cap module.
+- the optional rules modules the installer enables per component: `EX_XPCAP.lua` (level and XP cap), `EX_FAVCL.LUA` (no favoured class), `EX_LVADJ.LUA` (no level adjustment), `EX_SKLPT.LUA` (skill points saved for the next level). The last three begin `--Taken from "Custom DLL Fixes & Changes v1.5.0 by MindChild"`; that line is kept as it is. Ownership of that material was confirmed by Bubb for the team on 2026-12-18, so the grant covers them.
 
 Left out on purpose:
 
 | File | Why |
 |---|---|
-| `EX_FAVCL.LUA`, `EX_LVADJ.LUA`, `EX_SKLPT.LUA` | Each begins `--Taken from "Custom DLL Fixes & Changes v1.5.0 by MindChild"`: MindChild is not among IWD2EE's credited authors, so the team's grant may not reach the byte patches in them. Left out until that is settled. They are also raw code pokes that a source port has to re-express anyway (`docs/ieex/site-triage.tsv` lists their addresses) |
 | `IEex_Trace.lua` | A 3.17 MB generated debug tracer (11,262 hooks), loaded only from `IEex_Debug_Patch.lua:33`. Not part of what the game runs |
 
 Nothing else of IWD2EE is copied: no binaries (`IEex.dll`, `IEexHelper*.dll`, `lua51.dll`, the loader), no game resources (the `.2DA`, `.BAM`, `.MOS`, `.BCS` files beside the Lua in `ieex_override/`, or anything else in the repository), no WeiDU scripts, no translations or art. The grant covers the team's art, translations and WeiDU work (ownership of the 1 Pixel Productions art, the translations and the WeiDU functions confirmed by Bubb for the team, 2026-12-17); they are outside this first step. Altered vanilla game files are never redistributed: the player's own copy supplies them.
@@ -50,10 +49,6 @@ The git history agrees: every one of these files was committed by Bubb13 or Olvy
 | Author | Files with lines by them | Notable |
 |---|---|---|
 | Bubb13 | 40 | all 17 `*_Patch.lua`, `IEex_Mac.lua`, `IEex_Common_*`, `IEex_Core_State.lua` (996 of 1,050 lines), `IEex_Gui_State.lua` (4,290 of 5,751), `IEex_UncapFPS*`, `IEex_Bridge.lua`, `IEex_Async.lua` |
-| OlvynChuru | 18 | `IEex_IWD2_State.lua` (33,915 of 34,911 lines), `IEex_Opcode_State.lua`, `IEex_Projectile_State.lua`, `IEex_Creature_State.lua`, `IEex_Key_State.lua` (1,544 of 2,192), `IEex_WEIDU.LUA`, `IEex_TRA.LUA`, `IEex_INI.lua`, `EX_XPCAP.lua` |
+| OlvynChuru | 21 | `IEex_IWD2_State.lua` (33,915 of 34,911 lines), `IEex_Opcode_State.lua`, `IEex_Projectile_State.lua`, `IEex_Creature_State.lua`, `IEex_Key_State.lua` (1,544 of 2,192), `IEex_WEIDU.LUA`, `IEex_TRA.LUA`, `IEex_INI.lua`, the four `EX_*` modules |
 
 The IWD2EE project as a whole, as its readme credits it: Chris Dix (@semiticgoddess) started the project and did the first half of its components and most of the writing; OlvynChuru the second half of the components, the new items, spells and feats, and the encounter and AI changes; Bubb the base functions, new opcodes and quality-of-life features; mrfearless the IEex loader. `IEex_Common_Patch.lua:37` thanks mrfearless for the loader's address list, which the Lua reads (`IEex_AddressList`); no loader code is in these files.
-
-## Open points
-
-- `EX_XPCAP.lua` (11 lines, OlvynChuru) has no attribution line. Its three siblings say they come from MindChild's fixes; this one patches the level and XP caps the same way. Kept here as the team's file; if it turns out to be MindChild's too, remove it like the others.
