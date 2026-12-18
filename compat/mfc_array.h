@@ -1,4 +1,20 @@
-// MFC CArray, CPtrArray, CDWordArray, CObArray, CStringArray and CTypedPtrArray over std::vector.
+// MFC CArray, CPtrArray, CDWordArray, CObArray, CStringArray and CTypedPtrArray.
+//
+// Memory layout matches the exe's MFC CArray exactly: {vptr, m_pData,
+// m_nSize, m_nMaxSize, m_nGrowBy} = 0x14 bytes (CObArray ctor 0x7fbef7 vptr
+// 0x860554, CDWordArray ctor 0x7fbbff vptr 0x85fd1c; CSM ctor anchors
+// m_aChannels +0x54 -> +0x68 and m_aMusicSlots +0x100 -> +0x114). The
+// CGameTrigger ctor 0x4CCAB0 stores its field_630 CArray<CRect*> members
+// inline at +0x630..+0x643 and reads m_nSize/m_nMaxSize back as ints.
+//
+// Storage is a raw ::operator new block of exactly count*sizeof(TYPE) bytes
+// (the exe CArray<CRect*> buffer allocation at 0x4cccda is element-count
+// sized; VC6 array-new cookie overhead is avoided deliberately). Slots are
+// constructed and destructed the way MFC's ConstructElements/
+// DestructElements do, so growth semantics follow MFC arrcore.cpp: the first
+// allocation is exact (m_nMaxSize = m_nSize = nNewSize), later growth uses
+// the size/8 clamp 4..1024 heuristic unless SetSize was given an explicit
+// growBy.
 #pragma once
 
 #include "compat/mfc_list.h"
@@ -7,7 +23,7 @@
 
 #include <cassert>
 #include <cstddef>
-#include <vector>
+#include <new>
 
 // Derives from CObject, as in MFC, so the destructor is virtual and engine
 // arrays may declare theirs override.
@@ -16,73 +32,134 @@ class CArray : public CObject {
 public:
     CArray()
     {
-        static_assert(sizeof(void*) != 4 || kLayoutPad == 4,
-            "32-bit std::vector must be 0xc bytes to match the exe MFC CArray");
+        static_assert(sizeof(void*) != 4 || sizeof(CArray) == 0x14,
+            "32-bit CArray must match the exe MFC layout "
+            "{vptr, m_pData, m_nSize, m_nMaxSize, m_nGrowBy}");
     }
+    ~CArray() { RemoveAll(); }
 
-    int GetSize() const { return static_cast<int>(m_data.size()); }
-    int GetCount() const { return GetSize(); }
-    int GetUpperBound() const { return GetSize() - 1; }
+    int GetSize() const { return m_nSize; }
+    int GetCount() const { return m_nSize; }
+    int GetUpperBound() const { return m_nSize - 1; }
 
     void SetSize(int newSize, int growBy = -1)
     {
         assert(newSize >= 0);
-        if (growBy > 0 && static_cast<size_t>(newSize) > m_data.capacity())
-            m_data.reserve(static_cast<size_t>(newSize) + static_cast<size_t>(growBy));
-        m_data.resize(static_cast<size_t>(newSize));
+        if (growBy >= 0)
+            m_nGrowBy = growBy;
+        if (newSize == 0) {
+            RemoveAll();
+            return;
+        }
+        if (m_pData == nullptr) {
+            // MFC: first allocation is exact, no growth heuristic.
+            m_pData = AllocN(newSize);
+            m_nSize = m_nMaxSize = newSize;
+            return;
+        }
+        if (newSize <= m_nMaxSize) {
+            if (newSize > m_nSize)
+                ConstructN(m_pData, m_nSize, newSize - m_nSize);
+            else if (newSize < m_nSize)
+                DestroyN(m_pData, newSize, m_nSize - newSize);
+            m_nSize = newSize;
+            return;
+        }
+        int grow = m_nGrowBy;
+        if (grow <= 0) {
+            grow = m_nSize / 8;
+            grow = grow < 4 ? 4 : (grow > 1024 ? 1024 : grow);
+        }
+        int newMax = newSize < m_nMaxSize + grow ? m_nMaxSize + grow : newSize;
+        Relocate(newMax);
+        ConstructN(m_pData, m_nSize, newSize - m_nSize);
+        m_nSize = newSize;
     }
-    void FreeExtra() { m_data.shrink_to_fit(); }
-    void RemoveAll() { m_data.clear(); }
+    void FreeExtra()
+    {
+        if (m_nSize == m_nMaxSize)
+            return;
+        if (m_nSize == 0) {
+            RemoveAll();
+            return;
+        }
+        Relocate(m_nSize);
+    }
+    void RemoveAll()
+    {
+        if (m_pData != nullptr) {
+            DestroyN(m_pData, 0, m_nSize);
+            ::operator delete(m_pData);
+            m_pData = nullptr;
+        }
+        m_nSize = m_nMaxSize = 0;
+    }
 
     TYPE GetAt(int index) const
     {
-        assert(index >= 0 && index < GetSize());
-        return m_data[static_cast<size_t>(index)];
+        assert(index >= 0 && index < m_nSize);
+        return m_pData[index];
     }
     void SetAt(int index, ARG_TYPE value)
     {
-        assert(index >= 0 && index < GetSize());
-        m_data[static_cast<size_t>(index)] = value;
+        assert(index >= 0 && index < m_nSize);
+        m_pData[index] = value;
     }
     TYPE& ElementAt(int index)
     {
-        assert(index >= 0 && index < GetSize());
-        return m_data[static_cast<size_t>(index)];
+        assert(index >= 0 && index < m_nSize);
+        return m_pData[index];
     }
     const TYPE& ElementAt(int index) const
     {
-        assert(index >= 0 && index < GetSize());
-        return m_data[static_cast<size_t>(index)];
+        assert(index >= 0 && index < m_nSize);
+        return m_pData[index];
     }
 
-    TYPE* GetData() { return m_data.empty() ? nullptr : m_data.data(); }
-    const TYPE* GetData() const { return m_data.empty() ? nullptr : m_data.data(); }
+    TYPE* GetData() { return m_pData; }
+    const TYPE* GetData() const { return m_pData; }
 
     void SetAtGrow(int index, ARG_TYPE value)
     {
         assert(index >= 0);
-        if (index >= GetSize())
-            m_data.resize(static_cast<size_t>(index) + 1);
-        m_data[static_cast<size_t>(index)] = value;
+        if (index >= m_nSize)
+            SetSize(index + 1, -1);
+        m_pData[index] = value;
     }
     int Add(ARG_TYPE value)
     {
-        int index = GetSize();
-        m_data.push_back(value);
+        int index = m_nSize;
+        SetAtGrow(index, value);
         return index;
     }
     int Append(const CArray& src)
     {
-        int index = GetSize();
-        // Copy first so that appending an array to itself is safe.
-        std::vector<TYPE> copy(src.m_data);
-        m_data.insert(m_data.end(), copy.begin(), copy.end());
+        int index = m_nSize;
+        if (this == &src) {
+            // Copy the source range first so that appending an array to
+            // itself is safe across the reallocation.
+            TYPE* copy = AllocN(src.m_nSize);
+            for (int i = 0; i < src.m_nSize; ++i)
+                copy[i] = src.m_pData[i];
+            SetSize(index + src.m_nSize, -1);
+            for (int i = 0; i < src.m_nSize; ++i)
+                m_pData[index + i] = copy[i];
+            DestroyN(copy, 0, src.m_nSize);
+            ::operator delete(copy);
+        } else {
+            SetSize(index + src.m_nSize, -1);
+            for (int i = 0; i < src.m_nSize; ++i)
+                m_pData[index + i] = src.m_pData[i];
+        }
         return index;
     }
     void Copy(const CArray& src)
     {
-        if (this != &src)
-            m_data = src.m_data;
+        if (this == &src)
+            return;
+        SetSize(src.m_nSize, -1);
+        for (int i = 0; i < src.m_nSize; ++i)
+            m_pData[i] = src.m_pData[i];
     }
 
     TYPE& operator[](int index) { return ElementAt(index); }
@@ -91,26 +168,63 @@ public:
     void InsertAt(int index, ARG_TYPE value, int count = 1)
     {
         assert(index >= 0 && count > 0);
-        if (index >= GetSize())
-            m_data.resize(static_cast<size_t>(index));
-        TYPE copy = value;
-        m_data.insert(m_data.begin() + index, static_cast<size_t>(count), copy);
+        if (index >= m_nSize) {
+            // MFC release semantics: grow so that index is valid, leaving
+            // the gap default-constructed.
+            SetSize(index + count, -1);
+        } else {
+            SetSize(m_nSize + count, -1);
+            for (int i = m_nSize - 1; i >= index + count; --i)
+                m_pData[i] = m_pData[i - count];
+        }
+        for (int i = 0; i < count; ++i)
+            m_pData[index + i] = value;
     }
     void RemoveAt(int index, int count = 1)
     {
-        assert(index >= 0 && count >= 0 && index + count <= GetSize());
-        m_data.erase(m_data.begin() + index, m_data.begin() + index + count);
+        assert(index >= 0 && count >= 0 && index + count <= m_nSize);
+        for (int i = index; i < m_nSize - count; ++i)
+            m_pData[i] = m_pData[i + count];
+        DestroyN(m_pData, m_nSize - count, count);
+        m_nSize -= count;
     }
 
 protected:
-    std::vector<TYPE> m_data;
-    // Exe MFC CArray is vptr + m_pData/m_nSize/m_nMaxSize/m_nGrowBy = 0x14
-    // bytes (CObArray ctor 0x7fbef7 vptr 0x860554, CDWordArray ctor 0x7fbbff
-    // vptr 0x85fd1c; CSM ctor anchors m_aChannels +0x54 -> +0x68 and
-    // m_aMusicSlots +0x100 -> +0x114). Pad to the same size on 32-bit builds.
-    static constexpr int kVecBody = static_cast<int>(sizeof(std::vector<TYPE>));
-    static constexpr int kLayoutPad = 0x10 - kVecBody;
-    unsigned char m_layoutPad[kLayoutPad > 0 ? kLayoutPad : 1];
+    TYPE* m_pData = nullptr;
+    int m_nSize = 0;
+    int m_nMaxSize = 0;
+    int m_nGrowBy = 0;
+
+    // Raw block of count default-constructed slots.
+    static TYPE* AllocN(int count)
+    {
+        TYPE* p = static_cast<TYPE*>(::operator new(
+            sizeof(TYPE) * static_cast<size_t>(count)));
+        ConstructN(p, 0, count);
+        return p;
+    }
+    static void ConstructN(TYPE* p, int first, int count)
+    {
+        for (int i = 0; i < count; ++i)
+            new (static_cast<void*>(p + first + i)) TYPE();
+    }
+    static void DestroyN(TYPE* p, int first, int count)
+    {
+        for (int i = 0; i < count; ++i)
+            p[first + i].~TYPE();
+    }
+    // Frees the current block, moving the live range into a new one of
+    // exactly newMax slots (arrcore.cpp's realloc path).
+    void Relocate(int newMax)
+    {
+        TYPE* pNew = AllocN(newMax);
+        for (int i = 0; i < m_nSize; ++i)
+            pNew[i] = m_pData[i];
+        DestroyN(m_pData, 0, m_nSize);
+        ::operator delete(m_pData);
+        m_pData = pNew;
+        m_nMaxSize = newMax;
+    }
 };
 
 class CPtrArray : public CArray<void*, void*> { };
