@@ -89,11 +89,11 @@ WORKTREE_ARG=""
 # Whether a changed path MAY skip the engine steps: an allow-list, so anything
 # unknown (a root-level file, a new directory, CMakeUserPresets.json) runs the
 # full gate. tools/ is allowed except what the gate or the C++ tests read:
-# the gate itself (gates.sh, parity/), tools/dataview_rules.json (the C++
+# the gate itself (gates.sh, i686_compile.sh, parity/), tools/dataview_rules.json (the C++
 # tests), tools/check_evidence.py and tools/oracle.py.
 may_skip() {
     case "$1" in
-        tools/gates.sh|tools/parity/*|tools/dataview_rules.json|tools/check_evidence.py|tools/oracle.py) return 1 ;;
+        tools/gates.sh|tools/i686_compile.sh|tools/parity/*|tools/dataview_rules.json|tools/check_evidence.py|tools/oracle.py) return 1 ;;
         docs/*|.superpowers/*|.github/*|tools/*) return 0 ;;
         README.md|LICENSE.md|tests/test_tools.py) return 0 ;;
     esac
@@ -306,6 +306,9 @@ linux_preset() {
 }
 gated_step "linux-gcc build and tests" linux_preset linux-gcc
 [ "$CLANG" = 1 ] && gated_step "linux-clang build and tests" linux_preset linux-clang
+# 32-bit Linux, compile only (tools/i686_compile.sh): the 32-bit layout pins
+# under GCC -m32 and libstdc++. Skips, passing, without a 32-bit toolchain.
+gated_step "linux-gcc-i686 compile" bash tools/i686_compile.sh
 step "tool tests" python3 -I tests/test_tools.py
 step "subsystem map" python3 -I tools/gen_map.py --check
 step "recovery status" python3 -I tools/re_status.py --check

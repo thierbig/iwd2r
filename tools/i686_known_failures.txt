@@ -1,0 +1,70 @@
+# Known 32-bit layout-pin failures under GCC -m32 (tools/i686_compile.sh,
+# judged by tools/i686_pins.py): `<header>\t<the pin line, whitespace
+# collapsed>`. Every entry is in Bart's lane (CDerivedStats, CGameSprite*,
+# CScreen*): his to fix, not this list's owner's. Two causes, both in
+# CDerivedStats.h / CGameSpriteSpells.h:
+#  (a) the exe-size pads behind the vector/set/list members are guarded
+#      `defined(_MSC_VER) && defined(_M_IX86)` (CDerivedStats.h x4,
+#      CGameSpriteSpells.h x1), so GCC i686 drops them; spelled
+#      `defined(_M_IX86) || defined(__i386__)` they apply.
+#  (b) CDerivedStats' std::set/std::list members are libstdc++-sized (set 24
+#      bytes, list 12, against MSVC's 8 the pads assume); ExeSet/ExeList
+#      (compat/exe_container.h) are 8 on every 32-bit build.
+# CScreenCharacter and CGameSpriteSpells fail from (a) alone; CDerivedStats
+# and CGameSprite (which embeds CDerivedStats) need (a) and (b). With both
+# applied all 634 pins hold. Delete an entry when its pin holds.
+# src/CDerivedStats.h: (a)+(b)
+src/CDerivedStats.h	static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_cRegeneratedPersistantEffectList) == 0x554,
+src/CDerivedStats.h	static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_appliedColorRanges) == 0x574,
+src/CDerivedStats.h	static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_spells) == 0x5AC,
+src/CDerivedStats.h	static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_domainSpells) == 0xCAC,
+src/CDerivedStats.h	static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_disabledButtons) == 0xDAC,
+src/CDerivedStats.h	static_assert(sizeof(void*) != 4 || offsetof(CDerivedStats, m_disabledSpellTypes) == 0xE4C,
+src/CDerivedStats.h	static_assert(sizeof(void*) != 4 || sizeof(CDerivedStats) == 0xE58,
+# src/CGameSprite.h: (a)+(b) via CDerivedStats
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_tempStats) == 0x1778,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_bonusStats) == 0x25D0,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, field_3428) == 0x3428,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_liveTypeAI) == 0x3DFA,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_expirationTime) == 0x3E74,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_spells) == 0x4284,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_domainSpells) == 0x4984,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_innateSpells) == 0x4A84,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_equipment) == 0x4AD8,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_pDialogData) == 0x4BAC,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_cGameStats) == 0x4BB6,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_currentArea) == 0x4C4A,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_sndReady) == 0x4E00,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_nNumberOfTimesInteractedWith) == 0x5004,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_marker) == 0x5648,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_dialog) == 0x56DC,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_speech) == 0x56EE,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_talkingCounter) == 0x712A,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_portraitIconVidCell) == 0x714C,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_pLocalVariables) == 0x72B2,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, m_cLastSpriteUpdate) == 0x7432,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, field_7548) == 0x7548,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, field_9088) == 0x9088,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSprite, field_9D15) == 0x9D15,
+src/CGameSprite.h	static_assert(sizeof(void*) != 4 || sizeof(CGameSprite) == 0x9D16,
+# src/CGameSpriteSpells.h: (a)
+src/CGameSpriteSpells.h	static_assert(sizeof(void*) != 4 || sizeof(CGameSpriteSpellList) == 0x1C,
+src/CGameSpriteSpells.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSpriteSpellList, field_10) == 0x10,
+src/CGameSpriteSpells.h	static_assert(sizeof(void*) != 4 || sizeof(CGameSpriteGroupedSpellList) == 0x100,
+src/CGameSpriteSpells.h	static_assert(sizeof(void*) != 4 || offsetof(CGameSpriteGroupedSpellList, m_nHighestLevel) == 0xFC,
+src/CGameSpriteSpells.h	static_assert(sizeof(void*) != 4 || sizeof(CGameSpriteSpells) == 0x700,
+# src/CScreenCharacter.h: (a)
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || sizeof(CScreenCharacter) == 0x1856,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_nTopSkill) == 0x2BA,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_pVirtualKeys) == 0x300,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_lPopupStack) == 0x62A,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, field_784) == 0x784,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_nExtraSkillPoints) == 0x798,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_nExtraMageSpells) == 0x7B6,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, field_82B) == 0x82B,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, field_832) == 0x832,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_pTempBaseStats) == 0x85A,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_pTempDerivedStats) == 0x85E,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_pBeforeLevelUpDerivedStats) == 0x862,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, m_preLoadFontRealms) == 0x86E,
+src/CScreenCharacter.h	static_assert(sizeof(void*) != 4 || offsetof(CScreenCharacter, field_1852) == 0x1852,

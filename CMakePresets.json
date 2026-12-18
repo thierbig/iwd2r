@@ -32,6 +32,20 @@
       }
     },
     {
+      "name": "linux-gcc-i686",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/linux-gcc-i686.cmake",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
+    },
+    {
       "name": "macos-clang",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
@@ -93,6 +107,20 @@
         "lhs": "${hostSystemName}",
         "rhs": "Linux"
       }
+    },
+    {
+      "name": "linux-gcc-i686",
+      "configurePreset": "linux-gcc-i686",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "targets": [
+        "iwd2r_engine",
+        "iwd2r_compat",
+        "iwd2r_platform"
+      ]
     },
     {
       "name": "macos-clang",
