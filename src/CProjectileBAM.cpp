@@ -1628,6 +1628,165 @@ void CProjectileSPBRNHND::SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT 
     }
 }
 
+// 0x532F00 -- clamps the launch point ten feet toward the target on each
+// axis, enters the area, walks the spray grid out with SpawnSprayCells,
+// then builds the three-corner polygon from the direction table scaled by
+// the target distance and queues the caster's effect list on every
+// creature inside it.
+void CProjectileSPBRNHND::Fire(CGameArea* pArea, LONG source, LONG target,
+    CPoint targetPos, LONG nHeight, SHORT nType)
+{
+    CGameObject* pObject;
+    BYTE rc;
+
+    (void)nType;
+
+    m_targetId = target;
+    m_sourceId = source;
+    m_pArea = pArea;
+
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_sourceId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        return;
+    }
+
+    CPoint pt;
+    GetSourcePosition(m_sourceId, pt, TRUE);
+
+    // 0x532F94-0x532FDD: step the launch point up to ten feet toward the
+    // target on each axis; the clamped point is what enters the area and
+    // what every later computation reads — the unclamped position is dead
+    // after this.
+    LONG nDelta = targetPos.x - pt.x;
+    if (nDelta < -10) {
+        pt.x -= 10;
+    } else if (nDelta > 10) {
+        pt.x += 10;
+    }
+    nDelta = targetPos.y - pt.y;
+    if (nDelta < -10) {
+        pt.y -= 10;
+    } else if (nDelta > 10) {
+        pt.y += 10;
+    }
+
+    rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Add(&m_id, this, INFINITE);
+    if (rc != CGameObjectArray::SUCCESS) {
+        // 0x533003-0x533035: the exe reads m_sourceId out while `this` is
+        // still alive, deletes, and then releases the share — this arm
+        // releases where the base's fail arm does not.
+        LONG nSavedSourceId = m_sourceId;
+        delete this;
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nSavedSourceId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+        return;
+    }
+
+    CGameObject::AddToArea(pArea, pt, nHeight, CGameObject::LIST_FRONT);
+    // NOTE: Inlined PlaySound.
+    PlaySound(m_fireSoundRef, m_loopFireSound, FALSE);
+
+    m_pos = pt;
+    m_targetPos = targetPos;
+    m_posExactX = pt.x << CParticle::RESOLUTION_INC;
+    m_posExactY = ((pt.y << CParticle::RESOLUTION_INC) * 4) / 3;
+
+    // 0x533147-0x533176: aim through the static two-point GetDirection with
+    // both points' y rescaled by *4/3 (the exe's signed /3).
+    CPoint scaledStart(m_pos.x, (m_pos.y * 4) / 3);
+    CPoint scaledTarget(targetPos.x, (targetPos.y * 4) / 3);
+    m_nDirection = CGameSprite::GetDirection(scaledStart, scaledTarget);
+
+    // 0x533178-0x5331BE: the spray runs the straight-line distance to the
+    // target point; CUtil_Hypotenuse's result goes straight through __ftol,
+    // which truncates — no +0.5 rounding here (unlike the base's arrival
+    // check). The count travels as a 16-bit value from here on (the exe's
+    // movsx sites read its low word).
+    LONG nDeltaX = m_pos.x - m_targetPos.x;
+    LONG nDeltaY = m_pos.y - m_targetPos.y;
+    SHORT nCount = static_cast<SHORT>(static_cast<LONG>(sqrt(static_cast<double>(
+        nDeltaX * nDeltaX + nDeltaY * nDeltaY))) / 32);
+
+    SpawnSprayCells(m_pos, nCount, m_nDirection, FALSE);
+
+    // 0x533200-0x5333AC: all three corners start at m_pos; corner 1 steps
+    // one spread out, corner 2 doubles it. Each corner adds an A-term (the
+    // 14/32 direction-table pair) and a B-term (the field_174/field_178
+    // spreads), each scaled by the cell count and divided by 1000
+    // independently — the exe runs eight 0x10624DD3 signed divisions
+    // (0x533237/0x533276/0x5332AA/0x5332DC/0x533317/0x533354/0x53338D/
+    // 0x5333A4) and accumulates origin + A + B with plain adds, all eight
+    // terms computed unconditionally.
+    CPoint polygon[3] = { m_pos, m_pos, m_pos };
+    polygon[1].x += (32 * s_sprayDirections[1][m_nDirection] + 14 * s_sprayDirections[0][m_nDirection]) * nCount / 1000;
+    polygon[1].x += (field_174 * s_sprayDirections[0][m_nDirection] + field_178 * s_sprayDirections[1][m_nDirection]) * nCount / 1000;
+    polygon[1].y += (32 * s_sprayDirections[3][m_nDirection] + 14 * s_sprayDirections[2][m_nDirection]) * nCount / 1000;
+    polygon[1].y += (field_174 * s_sprayDirections[2][m_nDirection] + field_178 * s_sprayDirections[3][m_nDirection]) * nCount / 1000;
+    polygon[2].x += (32 * s_sprayDirections[5][m_nDirection] + 14 * s_sprayDirections[4][m_nDirection]) * nCount / 1000;
+    polygon[2].x += ((field_174 + field_178) * s_sprayDirections[4][m_nDirection]) * nCount / 1000;
+    polygon[2].y += (32 * s_sprayDirections[7][m_nDirection] + 14 * s_sprayDirections[6][m_nDirection]) * nCount / 1000;
+    polygon[2].y += ((field_174 + field_178) * s_sprayDirections[6][m_nDirection]) * nCount / 1000;
+
+    CRect bounds(polygon[0], polygon[0]);
+    bounds.left = min(bounds.left, min(polygon[1].x, polygon[2].x));
+    bounds.top = min(bounds.top, min(polygon[1].y, polygon[2].y));
+    bounds.right = max(bounds.right, max(polygon[1].x, polygon[2].x));
+    bounds.bottom = max(bounds.bottom, max(polygon[1].y, polygon[2].y));
+
+    CTypedPtrList<CPtrList, LONG*> targets;
+    m_pArea->GetAllInPoly(bounds, polygon, 3, CAIObjectType::ANYONE,
+        m_pArea->m_visibleTerrainTable, targets, TRUE);
+
+    POSITION position = targets.GetHeadPosition();
+    while (position != NULL) {
+        LONG targetId = static_cast<LONG>(reinterpret_cast<INT_PTR>(targets.GetNext(position)));
+
+        // 0x5334E1: a failed share skips BOTH the body and its release —
+        // the exe jumps straight to the next node.
+        CGameObject* pVictim;
+        if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pVictim,
+            INFINITE) != CGameObjectArray::SUCCESS) {
+            continue;
+        }
+
+        if ((pVictim->GetObjectType() & CGameObject::TYPE_AIBASE) == 0) {
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(targetId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+            continue;
+        }
+
+        // 0x533524: the exe checks the list head and skips straight to the
+        // release when the caster has no effects queued.
+        if (m_effectList.GetHeadPosition() != NULL) {
+            POSITION effectPosition = m_effectList.GetHeadPosition();
+            while (effectPosition != NULL) {
+                CGameEffect* pEffect = m_effectList.GetNext(effectPosition);
+                CMessage* pMessage = new CMessageAddEffect(pEffect->Copy(), m_sourceId, targetId);
+                g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
+            }
+        }
+
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+    }
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_sourceId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+    DeliverEffects();
+}
+
 // 0x533A50 -- the exe folds this AIUpdate with CProjectileSPBRNHND's into
 // one body; ours keeps both definitions. The cell's lifetime is the WORD
 // field_2A0 (CProjectileSPBRNHND::SpawnSprayCells stamps it from the

@@ -438,6 +438,14 @@ public:
     // caller is Fire's spawn line 0x5331DE; named for what it spawns.
     void SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT nDirection, BOOL bSecondRow);
 
+    // 0x532F00: clamps the launch point ten feet toward the target on each
+    // axis, then builds the three-corner spray polygon out of the direction
+    // table (s_sprayDirections) scaled by the target distance, and hands
+    // every creature inside it to GetAllInPoly with the caster's effect
+    // list queued on each.
+    /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target,
+        CPoint targetPos, LONG nHeight, SHORT nType) override; // 0x532F00
+
     /* 02A0 */ WORD m_animationLifetime;
 };
 
