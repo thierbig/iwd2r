@@ -11,17 +11,17 @@
     }
   },
   "recovered": {
-    "functions": 7778,
-    "bytes": 3625205
+    "functions": 7783,
+    "bytes": 3628002
   },
   "verified": {
-    "functions": 1504,
-    "bytes": 1323691,
+    "functions": 1559,
+    "bytes": 1405510,
     "by_kind": {
       "oracle": 416,
-      "replay": 278,
+      "replay": 303,
       "trace": 221,
-      "emu": 589
+      "emu": 619
     }
   },
   "scenarios": [
@@ -60,6 +60,8 @@
     "spell_effects",
     "spell_showcase",
     "start_screen",
+    "store",
+    "store_tail",
     "summon",
     "walk_and_talk",
     "world_entry",
