@@ -3981,7 +3981,16 @@ CPoint CInfinity::GetScreenCoordinates(const CPoint& ptWorld)
     ptScreen.x = ptWorld.x - nNewX + rViewPort.left;
     ptScreen.y = ptWorld.y - nNewY + rViewPort.top;
 
-    if (!rViewPort.PtInRect(ptScreen)) {
+    // 0x5CEF63/65 cmp eax,rViewPort.left + jl, 0x5CEF67/6A cmp
+    // eax,rViewPort.right + jg, 0x5CEF6C/6E cmp ecx,top + jl,
+    // 0x5CEF70/73 cmp ecx,bottom + jg: the compiler's inline copy of
+    // this function inside PostRender 0x5CEDE0 rejects only
+    // STRICTLY-outside points, so right/bottom are INCLUSIVE.  user32
+    // PtInRect is right/bottom-exclusive and drops the (right, bottom)
+    // seam points the exe renders.  Miss still reports (-1,-1)
+    // (0x5CEF75/78 cmp eax,-1 + je consumes it at the PostRender gate).
+    if (ptScreen.x < rViewPort.left || ptScreen.x > rViewPort.right ||
+        ptScreen.y < rViewPort.top || ptScreen.y > rViewPort.bottom) {
         ptScreen.x = -1;
         ptScreen.y = -1;
     }
