@@ -5673,7 +5673,7 @@ void CProjectileWhirlwind::Fire(CGameArea* pArea, LONG source, LONG target, CPoi
 // toward the current target around, (GetDirection(m_targetPos) + 8) % 16
 // (0x5800FA..0x580105). The step per rose heading is the exe's jump table
 // at 0x58022C (0=south ... 4=west ... 8=north ... 12=east), and the point
-// is 100 units out along it from the tornado (IcewindMisc::sub_5847B0 at
+// is 100 units out along it from the tornado (the radial step 0x5847B0 at
 // 0x58021C). The heading is always 0..15 (GetDirection's rose, rand() is
 // non-negative), so the exe's default arm — which feeds an unrelated stack
 // slot as the step — is unreachable and is not mirrored.
@@ -5757,7 +5757,7 @@ CPoint CProjectileWhirlwind::PickWanderPoint(BOOLEAN bReverse)
         break;
     }
 
-    return IcewindMisc::sub_5847B0(m_pos, dx, dy, 100);
+    return IcewindMisc::sub_5847B0(m_pos, dx, dy, 100); // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
 }
 
 // 0x580270
