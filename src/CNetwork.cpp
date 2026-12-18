@@ -1877,7 +1877,8 @@ BOOLEAN CNetwork::AddPlayerToList(PLAYER_ID dpID, const CString& sPlayerName, BO
 // 0x7A6D10
 BOOLEAN CNetwork::KickPlayer(PLAYER_ID dpID, BOOLEAN bAIResponsible)
 {
-    BOOLEAN v1;
+    // exe clears the flag before loop1 (0x7a6d31 xor bl,bl)
+    BOOLEAN v1 = FALSE;
     BOOLEAN v2;
     CString sKickedPlayerName;
     INT nPlayer;
