@@ -23,6 +23,7 @@
 
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <new>
 
 // Derives from CObject, as in MFC, so the destructor is virtual and engine
@@ -37,6 +38,12 @@ public:
             "{vptr, m_pData, m_nSize, m_nMaxSize, m_nGrowBy}");
     }
     ~CArray() { RemoveAll(); }
+
+    // MFC's CObject makes its copy constructor and assignment private, so
+    // an MFC CArray is never copied; ours owns a raw block, and a shallow
+    // copy would free it twice.
+    CArray(const CArray&) = delete;
+    CArray& operator=(const CArray&) = delete;
 
     int GetSize() const { return m_nSize; }
     int GetCount() const { return m_nSize; }
@@ -123,8 +130,18 @@ public:
     void SetAtGrow(int index, ARG_TYPE value)
     {
         assert(index >= 0);
-        if (index >= m_nSize)
+        if (index >= m_nSize) {
+            if (index >= m_nMaxSize && InStorage(&value)) {
+                // value is one of our own slots and SetSize is about to
+                // free the block it lives in: keep a copy across the move
+                // (MFC reads the freed slot here; ours must not).
+                TYPE keep(value);
+                SetSize(index + 1, -1);
+                m_pData[index] = keep;
+                return;
+            }
             SetSize(index + 1, -1);
+        }
         m_pData[index] = value;
     }
     int Add(ARG_TYPE value)
@@ -135,21 +152,26 @@ public:
     }
     int Append(const CArray& src)
     {
-        int index = m_nSize;
+        // Captured before SetSize: when src is *this, SetSize changes
+        // src.m_nSize too.
+        const int index = m_nSize;
+        const int count = src.m_nSize;
+        if (count == 0)
+            return index;
         if (this == &src) {
             // Copy the source range first so that appending an array to
             // itself is safe across the reallocation.
-            TYPE* copy = AllocN(src.m_nSize);
-            for (int i = 0; i < src.m_nSize; ++i)
-                new (static_cast<void*>(copy + i)) TYPE(src.m_pData[i]);
-            SetSize(index + src.m_nSize, -1);
-            for (int i = 0; i < src.m_nSize; ++i)
+            TYPE* copy = AllocN(count);
+            for (int i = 0; i < count; ++i)
+                new (static_cast<void*>(copy + i)) TYPE(m_pData[i]);
+            SetSize(index + count, -1);
+            for (int i = 0; i < count; ++i)
                 m_pData[index + i] = copy[i];
-            DestroyN(copy, 0, src.m_nSize);
+            DestroyN(copy, 0, count);
             ::operator delete(copy);
         } else {
-            SetSize(index + src.m_nSize, -1);
-            for (int i = 0; i < src.m_nSize; ++i)
+            SetSize(index + count, -1);
+            for (int i = 0; i < count; ++i)
                 m_pData[index + i] = src.m_pData[i];
         }
         return index;
@@ -169,17 +191,14 @@ public:
     void InsertAt(int index, ARG_TYPE value, int count = 1)
     {
         assert(index >= 0 && count > 0);
-        if (index >= m_nSize) {
-            // MFC release semantics: grow so that index is valid, leaving
-            // the gap default-constructed.
-            SetSize(index + count, -1);
-        } else {
-            SetSize(m_nSize + count, -1);
-            for (int i = m_nSize - 1; i >= index + count; --i)
-                m_pData[i] = m_pData[i - count];
+        if (InStorage(&value)) {
+            // value is one of our own slots: the shift below (and any
+            // reallocation) would change or free it before it is stored.
+            TYPE keep(value);
+            InsertValue(index, keep, count);
+            return;
         }
-        for (int i = 0; i < count; ++i)
-            m_pData[index + i] = value;
+        InsertValue(index, value, count);
     }
     void RemoveAt(int index, int count = 1)
     {
@@ -195,6 +214,32 @@ protected:
     int m_nSize = 0;
     int m_nMaxSize = 0;
     int m_nGrowBy = 0;
+
+    // True when p points into the current block (a slot of this array).
+    bool InStorage(const void* p) const
+    {
+        if (m_pData == nullptr)
+            return false;
+        const std::uintptr_t a = reinterpret_cast<std::uintptr_t>(p);
+        const std::uintptr_t lo = reinterpret_cast<std::uintptr_t>(m_pData);
+        const std::uintptr_t hi = reinterpret_cast<std::uintptr_t>(m_pData + m_nMaxSize);
+        return a >= lo && a < hi;
+    }
+    template <class V>
+    void InsertValue(int index, const V& value, int count)
+    {
+        if (index >= m_nSize) {
+            // MFC release semantics: grow so that index is valid, leaving
+            // the gap default-constructed.
+            SetSize(index + count, -1);
+        } else {
+            SetSize(m_nSize + count, -1);
+            for (int i = m_nSize - 1; i >= index + count; --i)
+                m_pData[i] = m_pData[i - count];
+        }
+        for (int i = 0; i < count; ++i)
+            m_pData[index + i] = value;
+    }
 
     // Raw, unconstructed block of count slots. Only [0, m_nSize) of
     // m_pData is ever constructed: the spare capacity up to m_nMaxSize

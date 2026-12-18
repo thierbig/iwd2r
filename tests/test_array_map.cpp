@@ -288,3 +288,201 @@ TEST_CASE("cstringarray adds and indexes strings", "[array]")
     a.RemoveAll();
     CHECK(a.GetSize() == 0);
 }
+
+namespace {
+
+// Element that counts its constructions and destructions, and checks that
+// every slot it is destroyed in or assigned to was constructed.
+struct Counted {
+    static int constructs;
+    static int destructs;
+    static constexpr unsigned kAlive = 0xA11CEu;
+    unsigned magic;
+    int value;
+
+    Counted()
+        : magic(kAlive)
+        , value(0)
+    {
+        ++constructs;
+    }
+    Counted(int v)
+        : magic(kAlive)
+        , value(v)
+    {
+        ++constructs;
+    }
+    Counted(const Counted& o)
+        : magic(kAlive)
+        , value(o.value)
+    {
+        REQUIRE(o.magic == kAlive);
+        ++constructs;
+    }
+    Counted& operator=(const Counted& o)
+    {
+        REQUIRE(magic == kAlive);
+        REQUIRE(o.magic == kAlive);
+        value = o.value;
+        return *this;
+    }
+    ~Counted()
+    {
+        REQUIRE(magic == kAlive);
+        magic = 0;
+        ++destructs;
+    }
+};
+int Counted::constructs = 0;
+int Counted::destructs = 0;
+
+int Live() { return Counted::constructs - Counted::destructs; }
+
+// Exposes the MFC members for the grow-sequence checks.
+template <class T, class A = const T&>
+struct Probe : CArray<T, A> {
+    int MaxSize() const { return this->m_nMaxSize; }
+    int GrowBy() const { return this->m_nGrowBy; }
+};
+
+}
+
+TEST_CASE("array element lifetime: each live slot built and ended once", "[array]")
+{
+    Counted::constructs = Counted::destructs = 0;
+    {
+        Probe<Counted> a;
+        for (int i = 0; i < 50; ++i) {
+            a.Add(Counted(i));
+            REQUIRE(Live() == a.GetSize());
+        }
+        a.SetSize(10);
+        REQUIRE(Live() == 10);
+        a.SetSize(40);
+        REQUIRE(Live() == 40);
+        REQUIRE(a[9].value == 9);
+        REQUIRE(a[39].value == 0);
+        a.InsertAt(3, Counted(-1), 5);
+        REQUIRE(Live() == 45);
+        REQUIRE(a[2].value == 2);
+        REQUIRE(a[7].value == -1);
+        REQUIRE(a[8].value == 3);
+        a.InsertAt(60, Counted(7));
+        REQUIRE(Live() == 61);
+        REQUIRE(a[60].value == 7);
+        a.RemoveAt(0, 8);
+        REQUIRE(Live() == 53);
+        REQUIRE(a[0].value == 3);
+        a.SetAtGrow(70, Counted(70));
+        REQUIRE(Live() == 71);
+        a.FreeExtra();
+        REQUIRE(a.MaxSize() == 71);
+        REQUIRE(Live() == 71);
+
+        // Self-referencing arguments across a reallocation / shift.
+        a.FreeExtra();
+        a.Add(a[0]);
+        REQUIRE(a[71].value == 3);
+        a.InsertAt(0, a[1]);
+        REQUIRE(a[0].value == 4);
+        REQUIRE(a[1].value == 3);
+        a.FreeExtra();
+        a.SetAtGrow(a.GetSize(), a[0]);
+        REQUIRE(a[a.GetUpperBound()].value == 4);
+        REQUIRE(Live() == a.GetSize());
+
+        const int n = a.GetSize();
+        a.Append(a);
+        REQUIRE(a.GetSize() == 2 * n);
+        REQUIRE(a[n].value == a[0].value);
+        REQUIRE(a[2 * n - 1].value == a[n - 1].value);
+        REQUIRE(Live() == 2 * n);
+
+        Probe<Counted> b;
+        b.Add(Counted(1));
+        b.Copy(a);
+        REQUIRE(Live() == 4 * n);
+        b.Copy(b);
+        b.Append(b);
+        REQUIRE(Live() == 6 * n);
+        b.SetSize(0);
+        REQUIRE(Live() == 2 * n);
+        b.FreeExtra();
+        b.Add(Counted(5));
+        b.RemoveAt(0);
+        b.FreeExtra();
+        REQUIRE(b.MaxSize() == 0);
+        REQUIRE(b.GetData() == nullptr);
+        a.RemoveAll();
+        REQUIRE(Live() == 0);
+        a.Add(Counted(1));
+    }
+    REQUIRE(Live() == 0);
+    REQUIRE(Counted::constructs > 0);
+}
+
+TEST_CASE("array CStringArray lifetime under grow and shift", "[array]")
+{
+    CStringArray a;
+    for (int i = 0; i < 20; ++i)
+        a.Add(CString("s"));
+    a.InsertAt(0, a[5], 3);
+    a.Add(a[0]);
+    a.RemoveAt(1, 10);
+    a.Append(a);
+    a.FreeExtra();
+    a.SetSize(3);
+    CHECK(a.GetSize() == 3);
+    CHECK(a[0] == "s");
+    a.RemoveAll();
+}
+
+TEST_CASE("array grow sequence matches MFC arrcore SetSize", "[array]")
+{
+    // First allocation exact; then grow = clamp(m_nSize / 8, 4, 1024) when
+    // m_nGrowBy == 0, newMax = max(newSize, m_nMaxSize + grow)
+    // (exe CArray<CRect>::SetSize 0x6a0af3 exact first block, 0x6a0b43..
+    // 0x6a0b78 heuristic).
+    Probe<int, int> a;
+    const int expected[] = { 1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 46, 51,
+        57, 64, 72, 81 };
+    std::size_t next = 0;
+    int last = 0;
+    for (int i = 0; i < 81; ++i) {
+        a.Add(i);
+        if (a.MaxSize() != last) {
+            REQUIRE(next < sizeof(expected) / sizeof(expected[0]));
+            CHECK(a.MaxSize() == expected[next]);
+            ++next;
+            last = a.MaxSize();
+        }
+    }
+    CHECK(next == sizeof(expected) / sizeof(expected[0]));
+
+    // Growth past the granularity takes newSize ("no slush").
+    a.SetSize(500);
+    CHECK(a.MaxSize() == 500);
+    // Heuristic caps at 1024.
+    a.SetSize(9000);
+    a.SetSize(9001);
+    CHECK(a.MaxSize() == 9000 + 1024);
+    // Shrinking keeps the block; FreeExtra trims it.
+    a.SetSize(3);
+    CHECK(a.MaxSize() == 10024);
+    a.FreeExtra();
+    CHECK(a.MaxSize() == 3);
+
+    // Explicit growBy overrides the heuristic; -1 keeps it.
+    Probe<int, int> b;
+    b.SetSize(3, 10);
+    CHECK(b.MaxSize() == 3);
+    CHECK(b.GrowBy() == 10);
+    b.SetSize(4);
+    CHECK(b.MaxSize() == 13);
+    b.SetSize(14, -1);
+    CHECK(b.MaxSize() == 23);
+    CHECK(b.GrowBy() == 10);
+    b.SetSize(0);
+    CHECK(b.MaxSize() == 0);
+    CHECK(b.GetData() == nullptr);
+}
