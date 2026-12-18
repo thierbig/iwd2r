@@ -1,16 +1,14 @@
 kind	class	ours_class	member	ieexhelper_win32	ours_win32	delta
-SIZE	CBaldurChitin	CBaldurChitin		0x4f40	0x4f68	+40
+SIZE	CBaldurChitin	CBaldurChitin		0x4f40	0x4f5c	+28
 OFFSET	CBaldurChitin	CBaldurChitin	m_pEngineStart	0x1c58	0x1c84	+44
 OFFSET	CBaldurChitin	CBaldurChitin	m_pEngineConnection	0x1c98	0x1c94	-4
 OFFSET	CBaldurChitin	CBaldurChitin	m_pEngineWorldMap	0x1c9c	0x1c98	-4
 OFFSET	CBaldurChitin	CBaldurChitin	m_pEngineChapter	0x1ca0	0x1c9c	-4
 OFFSET	CBaldurChitin	CBaldurChitin	m_pEngineMovies	0x1ca4	0x1ca0	-4
 OFFSET	CBaldurChitin	CBaldurChitin	m_cTlkTable	0x1cac	0x1ca8	-4
-OFFSET	CBaldurChitin	CBaldurChitin	m_cCachingStatus	0x1d52	0x1d80	+46
-OFFSET	CBaldurChitin	CBaldurChitin	m_cBaldurMessage	0x4888	0x48ac	+36
-OFFSET	CBaldurChitin	CBaldurChitin	m_cMessageHandler	0x4980	0x49a4	+36
-SIZE	CBaldurProjector	CBaldurProjector		0x6a2	0x6a0	-2
-SIZE	CBlood	CBlood		0x7a	0x80	+6
+OFFSET	CBaldurChitin	CBaldurChitin	m_cCachingStatus	0x1d52	0x1d78	+38
+OFFSET	CBaldurChitin	CBaldurChitin	m_cBaldurMessage	0x4888	0x48a4	+28
+OFFSET	CBaldurChitin	CBaldurChitin	m_cMessageHandler	0x4980	0x499c	+28
 SIZE	CCacheStatus	CCacheStatus		0x1c1e	0x1c14	-10
 OFFSET	CCacheStatus	CCacheStatus	m_nScreensDrawn	0x4	0x0	-4
 OFFSET	CCacheStatus	CCacheStatus	m_bDemandedResources	0x8	0x4	-4
@@ -35,7 +33,7 @@ OFFSET	CGameAnimationTypeCharacter	CGameAnimationTypeCharacter	m_renderHelmet	0x
 OFFSET	CGameAnimationTypeCharacter	CGameAnimationTypeCharacter	m_weaponCode	0x143c	0x1440	+4
 OFFSET	CGameAnimationTypeCharacter	CGameAnimationTypeCharacter	m_extendDirectionTest	0x143d	0x1441	+4
 OFFSET	CGameAnimationTypeCharacter	CGameAnimationTypeCharacter	m_bCanLieDown	0x1440	0x1444	+4
-SIZE	CGameArea	CGameArea		0xb1a	0xb3c	+34
+SIZE	CGameArea	CGameArea		0xb1a	0xb30	+22
 OFFSET	CGameArea	CGameArea	m_iPicked	0x246	0x248	+2
 OFFSET	CGameArea	CGameArea	m_iPickedTarget	0x24a	0x24c	+2
 OFFSET	CGameArea	CGameArea	m_bPicked	0x24e	0x250	+2
@@ -49,21 +47,21 @@ OFFSET	CGameArea	CGameArea	m_visibleTerrainTable	0x40a	0x414	+10
 OFFSET	CGameArea	CGameArea	m_nAIIndex	0x41a	0x424	+10
 OFFSET	CGameArea	CGameArea	m_nVisibleMonster	0x434	0x43e	+10
 OFFSET	CGameArea	CGameArea	m_cInfinity	0x4cc	0x4d8	+12
-OFFSET	CGameArea	CGameArea	m_search	0x76c	0x780	+20
-OFFSET	CGameArea	CGameArea	m_visibility	0x860	0x878	+24
-OFFSET	CGameArea	CGameArea	m_lVertSort	0x992	0x9b0	+30
-OFFSET	CGameArea	CGameArea	m_lVertSortBack	0x9ae	0x9cc	+30
-OFFSET	CGameArea	CGameArea	m_lVertSortFlight	0x9ca	0x9e8	+30
-OFFSET	CGameArea	CGameArea	m_lVertSortAdd	0x9e6	0xa04	+30
-OFFSET	CGameArea	CGameArea	m_lVertSortBackAdd	0xa02	0xa20	+30
-OFFSET	CGameArea	CGameArea	m_lVertSortFlightAdd	0xa1e	0xa3c	+30
-OFFSET	CGameArea	CGameArea	m_lVertSortBackRemove	0xa56	0xa74	+30
-OFFSET	CGameArea	CGameArea	m_lVertSortFlightRemove	0xa72	0xa90	+30
-OFFSET	CGameArea	CGameArea	m_lTiledObjects	0xa8e	0xaac	+30
-OFFSET	CGameArea	CGameArea	m_variables	0xace	0xaec	+30
-OFFSET	CGameArea	CGameArea	m_namedCreatures	0xada	0xaf8	+30
-OFFSET	CGameArea	CGameArea	m_nCurrentSong	0xae8	0xb06	+30
-OFFSET	CGameArea	CGameArea	INIFile	0xaee	0xb0c	+30
+OFFSET	CGameArea	CGameArea	m_search	0x76c	0x778	+12
+OFFSET	CGameArea	CGameArea	m_visibility	0x860	0x870	+16
+OFFSET	CGameArea	CGameArea	m_lVertSort	0x992	0x9a4	+18
+OFFSET	CGameArea	CGameArea	m_lVertSortBack	0x9ae	0x9c0	+18
+OFFSET	CGameArea	CGameArea	m_lVertSortFlight	0x9ca	0x9dc	+18
+OFFSET	CGameArea	CGameArea	m_lVertSortAdd	0x9e6	0x9f8	+18
+OFFSET	CGameArea	CGameArea	m_lVertSortBackAdd	0xa02	0xa14	+18
+OFFSET	CGameArea	CGameArea	m_lVertSortFlightAdd	0xa1e	0xa30	+18
+OFFSET	CGameArea	CGameArea	m_lVertSortBackRemove	0xa56	0xa68	+18
+OFFSET	CGameArea	CGameArea	m_lVertSortFlightRemove	0xa72	0xa84	+18
+OFFSET	CGameArea	CGameArea	m_lTiledObjects	0xa8e	0xaa0	+18
+OFFSET	CGameArea	CGameArea	m_variables	0xace	0xae0	+18
+OFFSET	CGameArea	CGameArea	m_namedCreatures	0xada	0xaec	+18
+OFFSET	CGameArea	CGameArea	m_nCurrentSong	0xae8	0xafa	+18
+OFFSET	CGameArea	CGameArea	INIFile	0xaee	0xb00	+18
 SIZE	CGameContainer	CGameContainer		0x8ee	0x8d8	-22
 OFFSET	CGameContainer	CGameContainer	m_lstItems	0x5ae	0x5b0	+2
 OFFSET	CGameContainer	CGameContainer	m_containerType	0x5ca	0x5cc	+2
@@ -112,31 +110,13 @@ OFFSET	CGameEffectDamage	CGameEffectDamage	CGameEffect::m_secondaryType	0x4c	0xc
 SIZE	CGameEffectTimeStop	CGameEffectTimeStop		0x190	0x18c	-4
 OFFSET	CGameEffectTimeStop	CGameEffectTimeStop	CGameEffect::m_secondaryType	0x4c	0xcc	+128
 SIZE	CGameSave	CGameSave		0x4	0x1be	+442
-SIZE	CGameSound	CGameSound		0x1b8	0x1bc	+4
-SIZE	CGameSpawning	CGameSpawning		0x158	0x15c	+4
 SIZE	CGameStatic	CGameStatic		0x194	0x198	+4
 OFFSET	CGameStatic	CGameStatic	m_vidCell	0xba	0xbc	+2
-SIZE	CGameTiledObject	CGameTiledObject		0x5e8	0x5d4	-20
-SIZE	CInfCursor	CInfCursor		0xa07	0x908	-255
 OFFSET	CInfGame	CInfGame	m_gameSave	0x43e2	0x422c	-438
 OFFSET	CInfGame	CInfGame	m_nDifficultyLevel	0x4456	0x4bd8	+1922
-SIZE	CInfinity	CInfinity		0x2a0	0x2a8	+8
-OFFSET	CInfinity	CInfinity	m_ptScrollDest	0x18e	0x190	+2
-OFFSET	CInfinity	CInfinity	m_nScrollDelay	0x19a	0x19c	+2
-OFFSET	CInfinity	CInfinity	m_bMovieBroadcast	0x19b	0x19d	+2
-OFFSET	CInfinity	CInfinity	m_rgbGlobalLighting	0x1b2	0x1b8	+6
-OFFSET	CInfinity	CInfinity	m_rgbTimeOfDayGlobalLighting	0x1b6	0x1bc	+6
-OFFSET	CInfinity	CInfinity	m_rgbTimeOfDayRainColor	0x1ba	0x1c0	+6
-OFFSET	CInfinity	CInfinity	m_updateListenPosition	0x1be	0x1c4	+6
-OFFSET	CInfinity	CInfinity	m_pArea	0x1c2	0x1c8	+6
-OFFSET	CInfinity	CInfinity	m_bRenderMessage	0x284	0x28c	+8
-OFFSET	CInfinity	CInfinity	m_bScreenShake	0x28c	0x294	+8
-OFFSET	CInfinity	CInfinity	m_screenShakeDelta	0x290	0x298	+8
-OFFSET	CInfinity	CInfinity	m_screenShakeDecrease	0x298	0x2a0	+8
 SIZE	CMapStringToString	CMapStringToString		0x1c	0x30	+20
 SIZE	CMessageFireProjectile	CMessageFireProjectile		0x64	0x24	-64
 SIZE	CMessageGroup	CMessageGroup		0x18	0x14	-4
-SIZE	CMessageSpriteUpdate	CMessageSpriteUpdate		0x10c	0x138	+44
 SIZE	CPersistantEffectUnknown	CPersistantEffect		0x1a	0x18	-2
 OFFSET	CProgressBar	CProgressBar	m_nRemoteActionProgress	0x23	0x24	+1
 OFFSET	CProgressBar	CProgressBar	m_nRemoteActionTarget	0x3b	0x3c	+1
@@ -155,9 +135,6 @@ OFFSET	CProjectileSingleTarget	CProjectileSingleTarget	m_nDirection	0x1dc	0x1ee	
 SIZE	CProjectileSpellHit	CProjectileSpellHit		0x2ba	0x2d0	+22
 OFFSET	CProjectileSpellHit	CProjectileSpellHit	CProjectileSingleTarget::m_palette	0x19a	0x1b4	+26
 OFFSET	CProjectileSpellHit	CProjectileSpellHit	CProjectileSingleTarget::m_nDirection	0x1dc	0x1ee	+18
-OFFSET	CResBAH	CResCellHeader	m_bParsing	0x76	0x78	+2
-OFFSET	CResBAM	CResCell	m_pPalette	0x6a	0x6c	+2
-OFFSET	CResBAM	CResCell	m_bParsing	0x7a	0x7c	+2
 SIZE	CResSpell	CResSpell		0x64	0x60	-4
 SIZE	CResTile	CResTile		0x72	0x64	-14
 SIZE	CRes_UnknownSubstruct2	CCriticalSection		0x8	0x20	+24
@@ -178,7 +155,7 @@ OFFSET	CSearchBitmap	CSearchBitmap	m_pArea	0xee	0xf0	+2
 SIZE	CSingleLock	CSingleLock		0xc	0x8	-4
 SIZE	CSpell	CSpell		0x14	0x10	-4
 SIZE	CSyncObject	CSyncObject		0x8	0x4	-4
-SIZE	CTlkTable	CTlkTable		0xa5	0xd8	+51
+SIZE	CTlkTable	CTlkTable		0xa5	0xce	+41
 SIZE	CUIControlEdit	CUIControlEdit		0x892	0x8ac	+26
 SIZE	CUIControlLabel	CUIControlLabel		0x560	0x564	+4
 SIZE	CUIControlSlider	CUIControlSlider		0x216	0x21c	+6
@@ -192,12 +169,7 @@ SIZE	CVidMode	CVidMode		0x73e	0xf8	-1606
 OFFSET	CVidMode	CVidMode	rgbGlobalTint	0xa4	0xa8	+4
 OFFSET	CVidMode	CVidMode	m_nBrightnessCorrection	0xa8	0xac	+4
 OFFSET	CVidMode	CVidMode	m_nGammaCorrection	0xa9	0xad	+4
-SIZE	CVisibilityMap	CVisibilityMap		0x58	0x60	+8
-OFFSET	CVisibilityMap	CVisibilityMap	m_nMapSize	0xa	0xc	+2
-OFFSET	CVisibilityMap	CVisibilityMap	m_aCharacterIds	0x40	0x44	+4
-OFFSET	CWeaponIdentification	CWeaponIdentification	m_itemFlags	0x2	0x4	+2
-OFFSET	CWeaponIdentification	CWeaponIdentification	m_itemFlagMask	0x6	0x8	+2
-OFFSET	CWeaponIdentification	CWeaponIdentification	m_attributes	0xa	0xc	+2
+SIZE	CVisibilityMap	CVisibilityMap		0x58	0x5c	+4
 SIZE	CWnd	CWnd		0x20	0x3c	+28
 SIZE	CircularLinkedList	std::list<CMessage *,std::allocator<CMessage *> >		0xc	0x8	-4
 SIZE	Item_Header_st	Item_Header_st		0x64	0x72	+14

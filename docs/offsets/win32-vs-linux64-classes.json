@@ -288,12 +288,12 @@
   "win32_size": 84
  },
  "CBaldurChitin": {
-  "linux_size": 26192,
+  "linux_size": 26168,
   "members": 172,
   "moved": 172,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 20328
+  "win32_size": 20316
  },
  "CBaldurEngine": {
   "linux_size": 366,
@@ -312,20 +312,20 @@
   "win32_size": 248
  },
  "CBaldurProjector": {
-  "linux_size": 2040,
-  "members": 41,
-  "moved": 41,
+  "linux_size": 2026,
+  "members": 43,
+  "moved": 43,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 1696
+  "win32_size": 1698
  },
  "CBlood": {
-  "linux_size": 192,
+  "linux_size": 182,
   "members": 14,
   "moved": 13,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 128
+  "win32_size": 122
  },
  "CBounceEntry": {
   "linux_size": 24,
@@ -384,12 +384,12 @@
   "win32_size": 1
  },
  "CColorEffect": {
-  "linux_size": 12,
+  "linux_size": 8,
   "members": 4,
   "moved": 0,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 12
+  "win32_size": 8
  },
  "CColorEffects": {
   "linux_size": 56,
@@ -488,12 +488,12 @@
   "win32_size": 12
  },
  "CDeathSound": {
-  "linux_size": 24,
+  "linux_size": 22,
   "members": 5,
   "moved": 0,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 20
+  "win32_size": 18
  },
  "CDerivedStats": {
   "linux_size": 5416,
@@ -752,12 +752,12 @@
   "win32_size": 1300
  },
  "CGameArea": {
-  "linux_size": 4000,
+  "linux_size": 3984,
   "members": 78,
   "moved": 74,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 2876
+  "win32_size": 2864
  },
  "CGameAreaNotes": {
   "linux_size": 200,
@@ -2720,28 +2720,28 @@
   "win32_size": 110
  },
  "CGameObject84D624": {
-  "linux_size": 256,
+  "linux_size": 250,
   "members": 25,
   "moved": 25,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 208
+  "win32_size": 202
  },
  "CGameObject84F0DC": {
-  "linux_size": 944,
-  "members": 39,
-  "moved": 39,
+  "linux_size": 938,
+  "members": 40,
+  "moved": 40,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 704
+  "win32_size": 710
  },
  "CGameObject84F14C": {
-  "linux_size": 336,
+  "linux_size": 330,
   "members": 29,
   "moved": 29,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 276
+  "win32_size": 274
  },
  "CGameObject85BF7C": {
   "linux_size": 312,
@@ -2824,20 +2824,20 @@
   "win32_size": 446
  },
  "CGameSound": {
-  "linux_size": 496,
+  "linux_size": 484,
   "members": 22,
   "moved": 22,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 444
+  "win32_size": 440
  },
  "CGameSpawning": {
-  "linux_size": 364,
+  "linux_size": 360,
   "members": 19,
   "moved": 19,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 348
+  "win32_size": 344
  },
  "CGameSprite": {
   "linux_size": 54970,
@@ -2928,20 +2928,20 @@
   "win32_size": 148
  },
  "CGameText": {
-  "linux_size": 1904,
+  "linux_size": 1892,
   "members": 22,
   "moved": 22,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 1628
+  "win32_size": 1624
  },
  "CGameTiledObject": {
-  "linux_size": 1736,
+  "linux_size": 1744,
   "members": 72,
   "moved": 72,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 1492
+  "win32_size": 1512
  },
  "CGameTimer": {
   "linux_size": 8,
@@ -3072,12 +3072,12 @@
   "win32_size": 480
  },
  "CInfCursor": {
-  "linux_size": 2976,
-  "members": 12,
-  "moved": 10,
+  "linux_size": 3340,
+  "members": 14,
+  "moved": 12,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 2312
+  "win32_size": 2568
  },
  "CInfGame": {
   "linux_size": 34366,
@@ -3112,12 +3112,12 @@
   "win32_size": 1624
  },
  "CInfinity": {
-  "linux_size": 864,
+  "linux_size": 852,
   "members": 85,
   "moved": 84,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 680
+  "win32_size": 672
  },
  "CItem": {
   "linux_size": 306,
@@ -3192,52 +3192,52 @@
   "win32_size": 12
  },
  "CMessage101": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 4,
   "moved": 4,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessage103": {
-  "linux_size": 32,
+  "linux_size": 26,
   "members": 5,
   "moved": 5,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 24
+  "win32_size": 22
  },
  "CMessage107": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessage112": {
-  "linux_size": 40,
+  "linux_size": 34,
   "members": 6,
   "moved": 6,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 32
+  "win32_size": 30
  },
  "CMessage120": {
-  "linux_size": 24,
+  "linux_size": 22,
   "members": 4,
   "moved": 4,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 20
+  "win32_size": 18
  },
  "CMessage51": {
-  "linux_size": 40,
+  "linux_size": 34,
   "members": 5,
   "moved": 5,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 28
+  "win32_size": 26
  },
  "CMessage83": {
   "linux_size": 24,
@@ -3256,7 +3256,7 @@
   "win32_size": 20
  },
  "CMessage89": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3264,7 +3264,7 @@
   "win32_size": 16
  },
  "CMessage90": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3272,7 +3272,7 @@
   "win32_size": 16
  },
  "CMessage92": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3288,7 +3288,7 @@
   "win32_size": 20
  },
  "CMessage96": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3304,12 +3304,12 @@
   "win32_size": 24
  },
  "CMessageAddAction": {
-  "linux_size": 256,
+  "linux_size": 250,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 228
+  "win32_size": 226
  },
  "CMessageAddEffect": {
   "linux_size": 24,
@@ -3336,28 +3336,28 @@
   "win32_size": 20
  },
  "CMessageAnimationChange": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageChangeDirection": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageChangeStat": {
-  "linux_size": 32,
+  "linux_size": 24,
   "members": 5,
   "moved": 5,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 24
+  "win32_size": 20
  },
  "CMessageChapterDone": {
   "linux_size": 16,
@@ -3384,12 +3384,12 @@
   "win32_size": 12
  },
  "CMessageClearGroupSlot": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageClearTriggers": {
   "linux_size": 16,
@@ -3432,12 +3432,12 @@
   "win32_size": 254
  },
  "CMessageContainerItems": {
-  "linux_size": 32,
+  "linux_size": 26,
   "members": 4,
   "moved": 4,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 20
+  "win32_size": 18
  },
  "CMessageContainerStatus": {
   "linux_size": 24,
@@ -3448,60 +3448,60 @@
   "win32_size": 20
  },
  "CMessageContinueDialog": {
-  "linux_size": 64,
+  "linux_size": 62,
   "members": 12,
   "moved": 12,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 52
+  "win32_size": 50
  },
  "CMessageCutSceneModeStatus": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageDisplayText": {
-  "linux_size": 48,
+  "linux_size": 46,
   "members": 8,
   "moved": 8,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 36
+  "win32_size": 34
  },
  "CMessageDisplayTextRef": {
-  "linux_size": 40,
+  "linux_size": 38,
   "members": 8,
   "moved": 8,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 36
+  "win32_size": 34
  },
  "CMessageDisplayTextRefSend": {
-  "linux_size": 40,
+  "linux_size": 38,
   "members": 8,
   "moved": 8,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 36
+  "win32_size": 34
  },
  "CMessageDoorOpen": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageDoorStatus": {
-  "linux_size": 32,
+  "linux_size": 26,
   "members": 6,
   "moved": 6,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 24
+  "win32_size": 22
  },
  "CMessageDropPath": {
   "linux_size": 16,
@@ -3512,23 +3512,23 @@
   "win32_size": 12
  },
  "CMessageEndGame": {
-  "linux_size": 264,
+  "linux_size": 258,
   "members": 5,
   "moved": 5,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 236
+  "win32_size": 234
  },
  "CMessageEnterDialog": {
-  "linux_size": 24,
+  "linux_size": 22,
   "members": 4,
   "moved": 4,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 20
+  "win32_size": 18
  },
  "CMessageEnterDialogMode": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3552,12 +3552,12 @@
   "win32_size": 12
  },
  "CMessageExitDialogMode": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageExitStoreMode": {
   "linux_size": 16,
@@ -3568,7 +3568,7 @@
   "win32_size": 12
  },
  "CMessageFadeColor": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 6,
   "moved": 6,
   "only_linux": 0,
@@ -3576,20 +3576,20 @@
   "win32_size": 16
  },
  "CMessageFamiliarAdd": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageFamiliarRemoveResRef": {
-  "linux_size": 32,
+  "linux_size": 26,
   "members": 5,
   "moved": 5,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 24
+  "win32_size": 22
  },
  "CMessageFireProjectile": {
   "linux_size": 40,
@@ -3600,12 +3600,12 @@
   "win32_size": 36
  },
  "CMessageFloatText": {
-  "linux_size": 24,
+  "linux_size": 22,
   "members": 4,
   "moved": 4,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 20
+  "win32_size": 18
  },
  "CMessageGroup": {
   "linux_size": 40,
@@ -3616,23 +3616,23 @@
   "win32_size": 20
  },
  "CMessageHandler": {
-  "linux_size": 64,
+  "linux_size": 58,
   "members": 2,
   "moved": 1,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 32
+  "win32_size": 30
  },
  "CMessageInsertAction": {
-  "linux_size": 256,
+  "linux_size": 250,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 228
+  "win32_size": 226
  },
  "CMessageInsertResponse": {
-  "linux_size": 96,
+  "linux_size": 92,
   "members": 6,
   "moved": 6,
   "only_linux": 0,
@@ -3648,7 +3648,7 @@
   "win32_size": 12
  },
  "CMessageLoadDialog": {
-  "linux_size": 32,
+  "linux_size": 28,
   "members": 4,
   "moved": 4,
   "only_linux": 0,
@@ -3664,36 +3664,36 @@
   "win32_size": 24
  },
  "CMessagePartyGold": {
-  "linux_size": 24,
+  "linux_size": 22,
   "members": 5,
   "moved": 5,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 20
+  "win32_size": 18
  },
  "CMessagePickedDialogResponse": {
-  "linux_size": 64,
+  "linux_size": 62,
   "members": 12,
   "moved": 12,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 52
+  "win32_size": 50
  },
  "CMessagePlaySound": {
-  "linux_size": 32,
+  "linux_size": 26,
   "members": 5,
   "moved": 5,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 24
+  "win32_size": 22
  },
  "CMessagePlaySoundRef": {
-  "linux_size": 32,
+  "linux_size": 26,
   "members": 5,
   "moved": 5,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 24
+  "win32_size": 22
  },
  "CMessageProjectileImmumityUpdate": {
   "linux_size": 72,
@@ -3704,12 +3704,12 @@
   "win32_size": 40
  },
  "CMessageProjectileTrailingVFX": {
-  "linux_size": 56,
+  "linux_size": 50,
   "members": 9,
   "moved": 9,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 44
+  "win32_size": 42
  },
  "CMessageRemoveItem": {
   "linux_size": 18,
@@ -3720,7 +3720,7 @@
   "win32_size": 14
  },
  "CMessageRemoveReplies": {
-  "linux_size": 40,
+  "linux_size": 36,
   "members": 6,
   "moved": 6,
   "only_linux": 0,
@@ -3728,7 +3728,7 @@
   "win32_size": 28
  },
  "CMessageRemoveSummonLink": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3736,15 +3736,15 @@
   "win32_size": 16
  },
  "CMessageReputationChange": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageSaveGame": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3752,23 +3752,23 @@
   "win32_size": 16
  },
  "CMessageScreenShake": {
-  "linux_size": 24,
+  "linux_size": 22,
   "members": 6,
   "moved": 6,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 20
+  "win32_size": 18
  },
  "CMessageSetAISpeed": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageSetActive": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3776,15 +3776,15 @@
   "win32_size": 16
  },
  "CMessageSetAreaExplored": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageSetAreaRestEncounter": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 4,
   "moved": 4,
   "only_linux": 0,
@@ -3792,28 +3792,28 @@
   "win32_size": 16
  },
  "CMessageSetAreaType": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageSetCommandPause": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageSetCurrentActionId": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageSetDialogResRef": {
   "linux_size": 24,
@@ -3848,23 +3848,23 @@
   "win32_size": 14
  },
  "CMessageSetForceActionPick": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageSetHappiness": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageSetInCutScene": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3880,15 +3880,15 @@
   "win32_size": 72
  },
  "CMessageSetLastObject": {
-  "linux_size": 88,
+  "linux_size": 82,
   "members": 4,
   "moved": 4,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 76
+  "win32_size": 74
  },
  "CMessageSetNumTimesTalkedTo": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3896,15 +3896,15 @@
   "win32_size": 16
  },
  "CMessageSetPath": {
-  "linux_size": 56,
+  "linux_size": 48,
   "members": 8,
   "moved": 8,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 40
+  "win32_size": 36
  },
  "CMessageSetProtagonist": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3912,15 +3912,15 @@
   "win32_size": 16
  },
  "CMessageSetSequence": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageSetTimeStop": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3936,20 +3936,20 @@
   "win32_size": 98
  },
  "CMessageSetVariable": {
-  "linux_size": 48,
+  "linux_size": 42,
   "members": 7,
   "moved": 7,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 32
+  "win32_size": 30
  },
  "CMessageSpawnPtActivate": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageSpawnPtSpawn": {
   "linux_size": 24,
@@ -3976,7 +3976,7 @@
   "win32_size": 52
  },
  "CMessageSpriteDeath": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -3984,31 +3984,31 @@
   "win32_size": 16
  },
  "CMessageSpriteEquipment": {
-  "linux_size": 448,
+  "linux_size": 442,
   "members": 4,
   "moved": 4,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 228
+  "win32_size": 226
  },
  "CMessageSpritePetrify": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageSpriteUpdate": {
-  "linux_size": 336,
-  "members": 57,
-  "moved": 57,
+  "linux_size": 288,
+  "members": 45,
+  "moved": 45,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 312
+  "win32_size": 268
  },
  "CMessageStartCombatMusic": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -4024,12 +4024,12 @@
   "win32_size": 12
  },
  "CMessageStartScroll": {
-  "linux_size": 48,
+  "linux_size": 42,
   "members": 6,
   "moved": 6,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 36
+  "win32_size": 34
  },
  "CMessageStartTextScreen": {
   "linux_size": 24,
@@ -4040,12 +4040,12 @@
   "win32_size": 20
  },
  "CMessageStaticStart": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageStopActions": {
   "linux_size": 16,
@@ -4072,7 +4072,7 @@
   "win32_size": 12
  },
  "CMessageStoreAddItem": {
-  "linux_size": 48,
+  "linux_size": 44,
   "members": 4,
   "moved": 4,
   "only_linux": 0,
@@ -4088,7 +4088,7 @@
   "win32_size": 20
  },
  "CMessageStoreMarkup": {
-  "linux_size": 40,
+  "linux_size": 36,
   "members": 6,
   "moved": 6,
   "only_linux": 0,
@@ -4104,7 +4104,7 @@
   "win32_size": 20
  },
  "CMessageStoreRemoveItem": {
-  "linux_size": 48,
+  "linux_size": 44,
   "members": 7,
   "moved": 7,
   "only_linux": 0,
@@ -4112,12 +4112,12 @@
   "win32_size": 40
  },
  "CMessageToggleInterface": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageTriggerStatus": {
   "linux_size": 24,
@@ -4128,7 +4128,7 @@
   "win32_size": 20
  },
  "CMessageUnlock": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -4136,7 +4136,7 @@
   "win32_size": 16
  },
  "CMessageUnsummon": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -4144,7 +4144,7 @@
   "win32_size": 16
  },
  "CMessageUpdateReaction": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -4152,7 +4152,7 @@
   "win32_size": 16
  },
  "CMessageVerbalConstant": {
-  "linux_size": 24,
+  "linux_size": 20,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
@@ -4160,20 +4160,20 @@
   "win32_size": 16
  },
  "CMessageVisibilityMapMove": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 3,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageVisualEffect": {
-  "linux_size": 24,
+  "linux_size": 18,
   "members": 4,
   "moved": 4,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CMessageWeaponImmumityUpdate": {
   "linux_size": 72,
@@ -4248,12 +4248,12 @@
   "win32_size": 136
  },
  "CObjectMarker": {
-  "linux_size": 184,
+  "linux_size": 182,
   "members": 16,
   "moved": 16,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 140
+  "win32_size": 138
  },
  "CPARTICLE_POINT": {
   "linux_size": 12,
@@ -4264,12 +4264,12 @@
   "win32_size": 12
  },
  "CParticle": {
-  "linux_size": 52,
+  "linux_size": 46,
   "members": 11,
   "moved": 0,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 52
+  "win32_size": 46
  },
  "CPathNode": {
   "linux_size": 48,
@@ -5208,12 +5208,12 @@
   "win32_size": 8
  },
  "CRainDrop": {
-  "linux_size": 52,
+  "linux_size": 46,
   "members": 11,
-  "moved": 0,
+  "moved": 8,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 52
+  "win32_size": 46
  },
  "CRainStorm": {
   "linux_size": 68,
@@ -5288,20 +5288,20 @@
   "win32_size": 348
  },
  "CResCell": {
-  "linux_size": 200,
+  "linux_size": 190,
   "members": 23,
   "moved": 23,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 132
+  "win32_size": 130
  },
  "CResCellHeader": {
-  "linux_size": 184,
+  "linux_size": 178,
   "members": 21,
   "moved": 21,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 124
+  "win32_size": 122
  },
  "CResDLG": {
   "linux_size": 120,
@@ -5344,12 +5344,12 @@
   "win32_size": 84
  },
  "CResInfTile": {
-  "linux_size": 176,
+  "linux_size": 166,
   "members": 20,
   "moved": 20,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 116
+  "win32_size": 114
  },
  "CResItem": {
   "linux_size": 152,
@@ -5688,12 +5688,12 @@
   "win32_size": 1
  },
  "CSnowFlake": {
-  "linux_size": 60,
+  "linux_size": 56,
   "members": 15,
-  "moved": 0,
+  "moved": 8,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 60
+  "win32_size": 56
  },
  "CSnowStorm": {
   "linux_size": 66,
@@ -5736,12 +5736,12 @@
   "win32_size": 20
  },
  "CSpawn": {
-  "linux_size": 504,
+  "linux_size": 478,
   "members": 56,
   "moved": 56,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 324
+  "win32_size": 322
  },
  "CSpawnFile": {
   "linux_size": 80,
@@ -5904,20 +5904,20 @@
   "win32_size": 36
  },
  "CTlkFileOverride": {
-  "linux_size": 128,
+  "linux_size": 120,
   "members": 4,
   "moved": 3,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 80
+  "win32_size": 76
  },
  "CTlkFileOverrideHeader": {
-  "linux_size": 72,
+  "linux_size": 66,
   "members": 7,
   "moved": 4,
   "only_linux": 0,
   "only_win32": 3,
-  "win32_size": 48
+  "win32_size": 46
  },
  "CTlkFileOverrideHeaderEntry": {
   "linux_size": 28,
@@ -5936,12 +5936,12 @@
   "win32_size": 20
  },
  "CTlkFileOverrideText": {
-  "linux_size": 40,
+  "linux_size": 38,
   "members": 5,
   "moved": 2,
   "only_linux": 0,
   "only_win32": 3,
-  "win32_size": 24
+  "win32_size": 22
  },
  "CTlkFileOverrideTextEntry": {
   "linux_size": 524,
@@ -5952,12 +5952,12 @@
   "win32_size": 524
  },
  "CTlkTable": {
-  "linux_size": 408,
-  "members": 6,
-  "moved": 5,
+  "linux_size": 386,
+  "members": 5,
+  "moved": 4,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 216
+  "win32_size": 206
  },
  "CUIControlBase": {
   "linux_size": 94,
@@ -8496,20 +8496,20 @@
   "win32_size": 1
  },
  "CVisibilityMap": {
-  "linux_size": 128,
+  "linux_size": 120,
   "members": 15,
   "moved": 14,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 96
+  "win32_size": 92
  },
  "CVisualEffect": {
-  "linux_size": 808,
+  "linux_size": 806,
   "members": 39,
   "moved": 39,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 708
+  "win32_size": 706
  },
  "CVisualEffectBase": {
   "linux_size": 448,
@@ -8544,12 +8544,12 @@
   "win32_size": 40
  },
  "CWeaponIdentification": {
-  "linux_size": 16,
+  "linux_size": 14,
   "members": 4,
   "moved": 0,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 16
+  "win32_size": 14
  },
  "CWeather": {
   "linux_size": 440,

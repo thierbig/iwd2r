@@ -23,14 +23,14 @@ CAbilityDataUnknownSubstruct		none	no counterpart found	0x20		0	0	0
 CAbilityId	CAbilityId	exact		0x20	0x20	12	11	1	SPAN 0xf
 CAreaPoint	CAreaPoint	exact		0x4	0x4	2	2	0	
 CAskForDisk		none	no counterpart found	0xf18		0	0	0	
-CBaldurChitin	CBaldurChitin	exact		0x4f40	0x4f68	728	616	218	RSPAN 0x960
+CBaldurChitin	CBaldurChitin	exact		0x4f40	0x4f5c	728	611	216	RSPAN 0x960
 CBaldurChitin_VFTable		none	vtable layout, not a data struct	0xa0		0	0	0	
 CBaldurEngine	CBaldurEngine	exact		0x106	0x106	54	54	0	
 CBaldurEngineUnknown		none	no counterpart found	0x680		0	0	0	
 CBaldurEngine_VFTable		none	vtable layout, not a data struct	0x11c		0	0	0	
 CBaldurMessage	CBaldurMessage	exact		0xf7	0xf8	17	17	0	
-CBaldurProjector	CBaldurProjector	exact		0x6a2	0x6a0	54	54	0	
-CBlood	CBlood	exact		0x7a	0x80	21	20	1	SPAN 0x6e
+CBaldurProjector	CBaldurProjector	exact		0x6a2	0x6a2	54	54	0	
+CBlood	CBlood	exact		0x7a	0x7a	21	21	0	
 CButtonArray	CInfButtonArray	alias		0x19e9	0x19ea	11	11	0	
 CButtonData	CButtonData	exact		0x3c	0x3c	19	18	1	SPAN 0x29
 CCacheStatus	CCacheStatus	exact		0x1c1e	0x1c14	63	57	11	RSPAN 0x472
@@ -52,7 +52,7 @@ CGameAnimationType	CGameAnimationType	exact		0x3fd	0x400	3	2	1	SPAN 0x3e4
 CGameAnimationTypeCharacter	CGameAnimationTypeCharacter	exact		0x144e	0x1450	46	40	23	SPAN 0x3e4
 CGameAnimationType_VFTable		none	vtable layout, not a data struct	0xd4		0	0	0	
 CGameAnimation_VFTable		none	vtable layout, not a data struct	0x4		0	0	0	
-CGameArea	CGameArea	exact		0xb1a	0xb3c	242	121	240	SPAN 0x246
+CGameArea	CGameArea	exact		0xb1a	0xb30	242	132	222	SPAN 0x246
 CGameArea_vftable		none	vtable layout, not a data struct	0x4		0	0	0	
 CGameContainer	CGameContainer	exact		0x8ee	0x8d8	557	548	16	GAP 0x5ae
 CGameDialogEntry	CGameDialogEntry	exact		0x41	0x44	17	17	0	
@@ -70,21 +70,21 @@ CGameObject	CGameObject	exact		0x6e	0x6e	38	38	0
 CGameObjectArray	CGameObjectArray	exact		0x2e	0x2e	5	5	0	
 CGameObjectArrayEntry	CGameObjectArrayEntry	exact		0xc	0xc	4	4	0	
 CGameSave	CGameSave	exact		0x4	0x1be	1	1	0	
-CGameSound	CGameSound	exact		0x1b8	0x1bc	38	38	0	
-CGameSpawning	CGameSpawning	exact		0x158	0x15c	38	38	0	
+CGameSound	CGameSound	exact		0x1b8	0x1b8	38	38	0	
+CGameSpawning	CGameSpawning	exact		0x158	0x158	38	38	0	
 CGameSprite	CGameSprite	exact		0x9d16	0x9d16	1496	1494	4	RSPAN 0x5c6
 CGameSpriteEquipment	CGameSpriteEquipment	exact		0xd4	0xd4	6	6	0	
 CGameSprite_VFTable		none	vtable layout, not a data struct	0xc0		0	0	0	
 CGameStatic	CGameStatic	exact		0x194	0x198	87	61	52	GAP 0x6e
-CGameTiledObject	CGameTiledObject	exact		0x5e8	0x5d4	38	38	0	
+CGameTiledObject	CGameTiledObject	exact		0x5e8	0x5e8	38	38	0	
 CGameTrigger	CGameTrigger	exact		0x648	0x648	41	41	0	
 CIcon	CIcon	exact		0x1	0x1	0	0	0	
 CInfButtonSettings	CInfButtonSettings	exact		0x1e0	0x1e0	1	1	0	
-CInfCursor	CInfCursor	exact		0xa07	0x908	242	156	185	RSPAN 0x22
+CInfCursor	CInfCursor	exact		0xa07	0xa08	284	284	0	
 CInfGame	CInfGame	exact		0x50de	0x50de	344	344	0	
 CInfTileSet	CInfTileSet	exact		0xbc	0xbc	27	27	0	
 CInfToolTip	CInfToolTip	exact		0x658	0x658	108	108	0	
-CInfinity	CInfinity	exact		0x2a0	0x2a8	67	55	22	GAP 0x18e
+CInfinity	CInfinity	exact		0x2a0	0x2a0	67	67	0	
 CInventoryScreen		none	template, not laid out by clang			0	0	0	
 CItem	CItem	exact		0xee	0xee	11	11	0	
 CMapStringToString	CMapStringToString	exact		0x1c	0x30	7	7	0	
@@ -93,32 +93,32 @@ CMemINI	CMemINI	exact		0x24	0x24	9	9	0
 CMemINISection	CMemINISection	exact		0x20	0x20	8	8	0	
 CMemINIValue	CMemINIValue	exact		0xc	0xc	2	2	0	
 CMessage	CMessage	exact		0xc	0xc	3	3	0	
-CMessageAddAction	CMessageAddAction	exact		0xe2	0xe4	87	87	0	
+CMessageAddAction	CMessageAddAction	exact		0xe2	0xe2	87	87	0	
 CMessageAddEffect	CMessageAddEffect	exact		0x10	0x10	4	4	0	
 CMessageClearActions	CMessageClearActions	exact		0xc	0xc	3	3	0	
 CMessageContainerAddItem	CMessageContainerAddItem	exact		0xfe	0xfe	3	3	0	
-CMessageDisplayText	CMessageDisplayText	exact		0x22	0x24	9	9	0	
-CMessageDisplayTextRef	CMessageDisplayTextRef	exact		0x22	0x24	9	9	0	
-CMessageEnterDialog	CMessageEnterDialog	exact		0x12	0x14	5	5	0	
+CMessageDisplayText	CMessageDisplayText	exact		0x22	0x22	9	9	0	
+CMessageDisplayTextRef	CMessageDisplayTextRef	exact		0x22	0x22	9	9	0	
+CMessageEnterDialog	CMessageEnterDialog	exact		0x12	0x12	5	5	0	
 CMessageEnterDialogMode	CMessageEnterDialogMode	exact		0x10	0x10	4	4	0	
 CMessageFadeColor	CMessageFadeColor	exact		0x10	0x10	7	7	0	
 CMessageFireProjectile	CMessageFireProjectile	exact		0x64	0x24	7	7	0	
 CMessageGroup	CMessageGroup	exact		0x18	0x14	4	4	0	
-CMessageHandler	CMessageHandler	exact		0x1d	0x20	7	7	0	
-CMessageInsertAction	CMessageInsertAction	exact		0xe2	0xe4	87	87	0	
+CMessageHandler	CMessageHandler	exact		0x1d	0x1e	7	7	0	
+CMessageInsertAction	CMessageInsertAction	exact		0xe2	0xe2	87	87	0	
 CMessageInsertResponse	CMessageInsertResponse	exact		0x3c	0x3c	17	17	0	
 CMessageLoadDialog	CMessageLoadDialog	exact		0x14	0x14	5	5	0	
-CMessagePartyGold	CMessagePartyGold	exact		0x12	0x14	6	6	0	
-CMessagePickedDialogResponse	CMessagePickedDialogResponse	exact		0x32	0x34	13	13	0	
+CMessagePartyGold	CMessagePartyGold	exact		0x12	0x12	6	6	0	
+CMessagePickedDialogResponse	CMessagePickedDialogResponse	exact		0x32	0x32	13	13	0	
 CMessageRemoveReplies	CMessageRemoveReplies	exact		0x1c	0x1c	7	7	0	
-CMessageSetCommandPause	CMessageSetCommandPause	exact		0xe	0x10	4	4	0	
+CMessageSetCommandPause	CMessageSetCommandPause	exact		0xe	0xe	4	4	0	
 CMessageSetTrigger	CMessageSetTrigger	exact		0x62	0x62	35	35	0	
 CMessageSetTriggerObject		none	no counterpart found	0x4a		0	0	0	
 CMessageSetVisualRange		none	no counterpart found	0x10		0	0	0	
 CMessageSpellHitEffectSecondaryProjectile	CMessageSpellHitEffectSecondaryProjectile	exact		0x24	0x24	9	9	0	
-CMessageSpriteEquipment	CMessageSpriteEquipment	exact		0xe2	0xe4	10	10	0	
-CMessageSpriteUpdate	CMessageSpriteUpdate	exact		0x10c	0x138	5	3	4	GAP 0x22
-CMessageStartScroll	CMessageStartScroll	exact		0x22	0x24	9	9	0	
+CMessageSpriteEquipment	CMessageSpriteEquipment	exact		0xe2	0xe2	10	10	0	
+CMessageSpriteUpdate	CMessageSpriteUpdate	exact		0x10c	0x10c	5	5	0	
+CMessageStartScroll	CMessageStartScroll	exact		0x22	0x22	9	9	0	
 CMessageStoreAddItem	CMessageStoreAddItem	exact		0x28	0x28	8	8	0	
 CMessageStoreRemoveItem	CMessageStoreRemoveItem	exact		0x28	0x28	8	8	0	
 CNetwork	CNetwork	exact		0xf82	0xf82	38	38	1	RSPAN 0xe
@@ -213,8 +213,8 @@ CPtrList_Int	CTypedPtrList<CPtrList,int *>	alias		0x1c	0x1c	7	7	0
 CPtrList_Int_CNode	CList<void *,void *>::CNode	alias		0xc	0xc	3	3	0	
 CRect	CRect	exact		0x10	0x10	4	4	0	
 CRes	CRes	exact		0x50	0x50	20	20	0	
-CResBAH	CResCellHeader	alias		0x7a	0x7c	33	31	4	GAP 0x6a
-CResBAM	CResCell	alias		0x82	0x84	35	31	8	GAP 0x6a
+CResBAH	CResCellHeader	alias		0x7a	0x7a	33	33	0	
+CResBAM	CResCell	alias		0x82	0x82	35	35	0	
 CResBinary	CResBinary	exact		0x58	0x58	20	20	0	
 CResBitmap	CResBitmap	exact		0x6c	0x6c	23	23	0	
 CResCHR	CResCHR	exact		0x54	0x54	20	20	0	
@@ -229,7 +229,7 @@ CResHelper_CResItem	CResHelper<CResItem,1005>	alias		0x10	0x10	3	3	0
 CResHelper_CResMosaic	CResHelper<CResMosaic,1004>	alias		0x10	0x10	3	3	0	
 CResHelper_CResSpell	CResHelper<CResSpell,1006>	alias		0x10	0x10	3	3	0	
 CResHelper_CResWave	CResHelper<CResWave,4>	alias		0x10	0x10	3	3	0	
-CResInfTile	CResInfTile	exact		0x72	0x74	31	31	0	
+CResInfTile	CResInfTile	exact		0x72	0x72	31	31	0	
 CResItem	CResItem	exact		0x60	0x60	24	24	0	
 CResMosaic	CResMosaic	exact		0x64	0x64	25	25	0	
 CResRefArray	CSpellResRefList	alias		0x8	0x8	2	2	0	
@@ -272,7 +272,7 @@ CSize	CSize	exact		0x8	0x8	2	2	0
 CSoundChannel	CSoundChannel	exact		0x2c	0x2c	11	11	0	
 CSoundImp	CSound	alias		0x64	0x64	21	21	0	
 CSoundMixer	CSoundMixer	exact		0x17a	0x17a	38	38	0	
-CSpawn	CSpawn	exact		0x142	0x144	1	1	0	
+CSpawn	CSpawn	exact		0x142	0x142	1	1	0	
 CSpawnFile	CSpawnFile	exact		0x28	0x28	10	10	0	
 CSpawnList	CSpawnList	exact		0x3c	0x3c	15	15	0	
 CSpawnVar	CSpawnVar	exact		0x8	0x8	2	2	0	
@@ -291,7 +291,7 @@ CSummonLimitStruct2		none	no counterpart found	0xa		0	0	0
 CSyncObject	CSyncObject	exact		0x8	0x4	1	1	0	
 CTiledObject	CTiledObject	exact		0x18	0x18	6	6	0	
 CTimerWorld	CTimerWorld	exact		0x6	0x6	3	3	0	
-CTlkTable	CTlkTable	exact		0xa5	0xd8	18	17	1	SPAN 0x2c
+CTlkTable	CTlkTable	exact		0xa5	0xce	18	14	7	SPAN 0x2c
 CUIControlBase	CUIControlBase	exact		0x52	0x52	24	24	0	
 CUIControlBase_VFTable		none	vtable layout, not a data struct	0x78		0	0	0	
 CUIControlButton	CUIControlButton	exact		0x666	0x666	125	125	0	
@@ -343,10 +343,10 @@ CVidPoly	CVidPoly	exact		0x18	0x18	6	6	0
 CVidTile	CVidTile	exact		0xa8	0xa8	22	22	0	
 CVideo	CVideo	exact		0x168	0x168	32	32	0	
 CVideoUnknownSub	CVidBlitter	alias		0x100	0x100	11	11	0	
-CVisibilityMap	CVisibilityMap	exact		0x58	0x60	11	7	7	GAP 0xa
+CVisibilityMap	CVisibilityMap	exact		0x58	0x5c	11	11	0	
 CVoice	CVoice	exact		0x14	0x14	5	5	0	
 CWarp	CWarp	exact		0x28	0x28	10	10	0	
-CWeaponIdentification	CWeaponIdentification	exact		0xe	0x10	4	1	6	GAP 0x2
+CWeaponIdentification	CWeaponIdentification	exact		0xe	0xe	4	4	0	
 CWnd	CWnd	exact		0x20	0x3c	2	2	0	
 CharString		none	IEexHelper helper template/type	0x4		0	0	0	
 CircularLinkedList	std::list<CMessage *,std::allocator<CMessage *> >	alias		0xc	0x8	1	1	0	

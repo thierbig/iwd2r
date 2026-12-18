@@ -1,21 +1,16 @@
 class	first_divergent_member	ieexhelper_win32	ours_win32	our_header_comment	header
-CWeaponIdentification	m_itemFlags	0x2	0x4	0x2	CImmunities.h
 CCacheStatus	m_nScreensDrawn	0x4	0x0	0x4	CCacheStatus.h
-CVisibilityMap	m_nMapSize	0xa	0xc	0xa	CVisibility.h
 st_tiledef	pTileSet	0xc	0x8		
 CProgressBar	m_nRemoteActionProgress	0x23	0x24	0x24	CProgressBar.h
 CGameEffectBase	m_secondaryType	0x48	0xc8	0xc8	CGameEffect.h
 CGameEffect	m_secondaryType	0x4c	0xcc		CGameEffect.h
 CGameEffectDamage	CGameEffect::m_secondaryType	0x4c	0xcc		CGameEffect.h
 CGameEffectTimeStop	CGameEffect::m_secondaryType	0x4c	0xcc		CGameEffect.h
-CResBAM	m_pPalette	0x6a	0x6c	0x6a	CResCell.h
-CResBAH	m_bParsing	0x76	0x78	0x76	CResCellHeader.h
 CProjectile	m_effectList	0x7e	0x80	0x7e	CProjectile.h
 CVidMode	rgbGlobalTint	0xa4	0xa8	0xa4	CVidMode.h
 CGameStatic	m_vidCell	0xba	0xbc	0xbc	CGameStatic.h
 CSearchBitmap	m_pDynamicCost	0xba	0xbc	0xba	CSearchBitmap.h
 CUIPanel	m_bNeedAsyncUpdate	0x108	0x10c	0x108	CUIPanel.h
-CInfinity	m_ptScrollDest	0x18e	0x190	0x18e	CInfinity.h
 CProjectileArea	CProjectileSingleTarget::m_palette	0x19a	0x1b4	0x19a	CProjectileSingleTarget.h
 CProjectileSingleTarget	m_palette	0x19a	0x1b4	0x19a	CProjectileSingleTarget.h
 CProjectileSpellHit	CProjectileSingleTarget::m_palette	0x19a	0x1b4	0x19a	CProjectileSingleTarget.h
