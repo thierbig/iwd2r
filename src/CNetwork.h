@@ -295,6 +295,43 @@ public:
 };
 #pragma pack(pop)
 
+// Layout pins (32-bit builds only), the same pattern as CChitin.h (which pins
+// sizeof(CNetwork) == 0xF82: CChitin builds it at +0x952, 0x78E3F0, and the
+// next member at +0x18D4, 0x78E403). CNetwork::CNetwork (0x7A3FD0) stores
+// DWORD +0xA2 (0x7A41F5), the DWORD at +0x118 inside field_10A (0x7A441C),
+// BYTE +0x120 (0x7A4242), DWORD +0x122 (0x7A42A9), builds the CStrings at
+// +0x67C/+0x682 (0x7A42E0, 0x7A42F9) and +0x6FE (0x7A430F), stores
+// +0x6E2 = 6 (0x7A4340) and +0x6FA (0x7A435C), builds the window array
+// `lea eax,[esi+0x79a]` (0x7A4102), the system window `lea ecx,[esi+0xaca]`
+// (0x7A4115), takes the CRC table at `lea edx,[esi+0xb52]` (0x7A43DC) and
+// initializes the raw critical sections at +0xF52/+0xF6A (0x7A412B, 0x7A414F).
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, m_nModemAddress) == 0xA2,
+    "m_nModemAddress sits at CNetwork+0xA2 in the exe (store at 0x7A41F5)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, m_bSessionEnumerated) == 0x120,
+    "m_bSessionEnumerated sits at CNetwork+0x120 in the exe (byte store at 0x7A4242)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, m_nSession) == 0x122,
+    "m_nSession sits at CNetwork+0x122 in the exe (store at 0x7A42A9)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, m_sSessionNameToMake) == 0x67C,
+    "m_sSessionNameToMake sits at CNetwork+0x67C in the exe (lea at 0x7A42E0)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, m_sSessionPassword) == 0x682,
+    "m_sSessionPassword sits at CNetwork+0x682 in the exe (lea at 0x7A42F9)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, m_nMaxPlayers) == 0x6E2,
+    "m_nMaxPlayers sits at CNetwork+0x6E2 in the exe (store of 6 at 0x7A4340)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, m_idLocalPlayer) == 0x6FA,
+    "m_idLocalPlayer sits at CNetwork+0x6FA in the exe (store at 0x7A435C)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, m_sLocalPlayerName) == 0x6FE,
+    "m_sLocalPlayerName sits at CNetwork+0x6FE in the exe (lea at 0x7A430F)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, m_pSlidingWindow) == 0x79A,
+    "m_pSlidingWindow sits at CNetwork+0x79A in the exe (lea at 0x7A4102)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, m_SystemWindow) == 0xACA,
+    "m_SystemWindow sits at CNetwork+0xACA in the exe (lea at 0x7A4115)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, m_dwCRC32) == 0xB52,
+    "m_dwCRC32 sits at CNetwork+0xB52 in the exe (lea at 0x7A43DC)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, field_F52) == 0xF52,
+    "the queue critical section sits at CNetwork+0xF52 in the exe (lea at 0x7A412B)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetwork, field_F6A) == 0xF6A,
+    "the second critical section sits at CNetwork+0xF6A in the exe (lea at 0x7A414F)");
+
 // The prefix of DirectPlay's DPSESSIONDESC2A that the session-enumeration
 // callback reads (the tree carries no DirectPlay headers): dwFlags at +4,
 // the instance GUID at +8, the ANSI session name pointer at +0x30.
