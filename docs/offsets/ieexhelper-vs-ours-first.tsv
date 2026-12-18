@@ -19,7 +19,6 @@ CGameArea	m_iPicked	0x246	0x248	0x246	CGameArea.h
 CProjectileShaft	m_palette	0x26c	0x288	0x26c	CProjectileShaft.h
 CGameAnimationTypeCharacter	m_currentVidCell	0x414	0x418	0x414	CGameAnimationTypeCharacter.h
 CScreenSpell	m_lPopupStack	0x542	0x548	0x542	CScreenSpellbook.h
-CGameContainer	m_lstItems	0x5ae	0x5b0	0x5ae	CGameContainer.h
 CGameDoor	m_pClosedPolygon	0x5ce	0x5d0	0x5ce	CGameDoor.h
 CBaldurChitin	m_pEngineStart	0x1c58	0x1c84	0x1c84	CBaldurChitin.h
 CInfGame	m_gameSave	0x43e2	0x422c	0x422c	CInfGame.h

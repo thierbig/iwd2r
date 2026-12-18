@@ -62,16 +62,6 @@ OFFSET	CGameArea	CGameArea	m_variables	0xace	0xae0	+18
 OFFSET	CGameArea	CGameArea	m_namedCreatures	0xada	0xaec	+18
 OFFSET	CGameArea	CGameArea	m_nCurrentSong	0xae8	0xafa	+18
 OFFSET	CGameArea	CGameArea	INIFile	0xaee	0xb00	+18
-SIZE	CGameContainer	CGameContainer		0x8ee	0x8d8	-22
-OFFSET	CGameContainer	CGameContainer	m_lstItems	0x5ae	0x5b0	+2
-OFFSET	CGameContainer	CGameContainer	m_containerType	0x5ca	0x5cc	+2
-OFFSET	CGameContainer	CGameContainer	m_bDeleteMe	0x863	0x866	+3
-OFFSET	CGameContainer	CGameContainer	m_dwFlags	0x88e	0x874	-26
-OFFSET	CGameContainer	CGameContainer	m_trapDetectionDifficulty	0x892	0x878	-26
-OFFSET	CGameContainer	CGameContainer	m_trapRemovalDifficulty	0x894	0x87a	-26
-OFFSET	CGameContainer	CGameContainer	m_trapActivated	0x896	0x87c	-26
-OFFSET	CGameContainer	CGameContainer	m_trapDetected	0x898	0x87e	-26
-OFFSET	CGameContainer	CGameContainer	m_drawPoly	0x8d0	0x8bc	-20
 SIZE	CGameDialogSprite	CGameDialogSprite		0x5e	0x62	+4
 SIZE	CGameDoor	CGameDoor		0x70a	0x718	+14
 OFFSET	CGameDoor	CGameDoor	m_pClosedPolygon	0x5ce	0x5d0	+2
@@ -116,7 +106,6 @@ OFFSET	CInfGame	CInfGame	m_gameSave	0x43e2	0x422c	-438
 OFFSET	CInfGame	CInfGame	m_nDifficultyLevel	0x4456	0x4bd8	+1922
 SIZE	CMapStringToString	CMapStringToString		0x1c	0x30	+20
 SIZE	CMessageFireProjectile	CMessageFireProjectile		0x64	0x24	-64
-SIZE	CMessageGroup	CMessageGroup		0x18	0x14	-4
 SIZE	CPersistantEffectUnknown	CPersistantEffect		0x1a	0x18	-2
 OFFSET	CProgressBar	CProgressBar	m_nRemoteActionProgress	0x23	0x24	+1
 OFFSET	CProgressBar	CProgressBar	m_nRemoteActionTarget	0x3b	0x3c	+1

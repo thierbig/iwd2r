@@ -54,7 +54,7 @@ CGameAnimationType_VFTable		none	vtable layout, not a data struct	0xd4		0	0	0
 CGameAnimation_VFTable		none	vtable layout, not a data struct	0x4		0	0	0	
 CGameArea	CGameArea	exact		0xb1a	0xb30	242	132	222	SPAN 0x246
 CGameArea_vftable		none	vtable layout, not a data struct	0x4		0	0	0	
-CGameContainer	CGameContainer	exact		0x8ee	0x8d8	557	548	16	GAP 0x5ae
+CGameContainer	CGameContainer	exact		0x8ee	0x8ee	557	557	0	
 CGameDialogEntry	CGameDialogEntry	exact		0x41	0x44	17	17	0	
 CGameDialogIdentifier		none	no counterpart found	0xc		0	0	0	
 CGameDialogReply	CGameDialogReply	exact		0x62	0x64	25	25	0	
@@ -103,7 +103,7 @@ CMessageEnterDialog	CMessageEnterDialog	exact		0x12	0x12	5	5	0
 CMessageEnterDialogMode	CMessageEnterDialogMode	exact		0x10	0x10	4	4	0	
 CMessageFadeColor	CMessageFadeColor	exact		0x10	0x10	7	7	0	
 CMessageFireProjectile	CMessageFireProjectile	exact		0x64	0x24	7	7	0	
-CMessageGroup	CMessageGroup	exact		0x18	0x14	4	4	0	
+CMessageGroup	CMessageGroup	exact		0x18	0x18	5	5	0	
 CMessageHandler	CMessageHandler	exact		0x1d	0x1e	7	7	0	
 CMessageInsertAction	CMessageInsertAction	exact		0xe2	0xe2	87	87	0	
 CMessageInsertResponse	CMessageInsertResponse	exact		0x3c	0x3c	17	17	0	

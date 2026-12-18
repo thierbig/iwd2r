@@ -784,12 +784,12 @@
   "win32_size": 256
  },
  "CGameContainer": {
-  "linux_size": 2896,
-  "members": 89,
-  "moved": 89,
+  "linux_size": 2910,
+  "members": 90,
+  "moved": 90,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 2264
+  "win32_size": 2286
  },
  "CGameDialogEntry": {
   "linux_size": 112,
@@ -3223,6 +3223,14 @@
   "only_win32": 0,
   "win32_size": 30
  },
+ "CMessage117": {
+  "linux_size": 44,
+  "members": 6,
+  "moved": 6,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 40
+ },
  "CMessage120": {
   "linux_size": 22,
   "members": 4,
@@ -3608,12 +3616,12 @@
   "win32_size": 18
  },
  "CMessageGroup": {
-  "linux_size": 40,
-  "members": 3,
-  "moved": 3,
+  "linux_size": 44,
+  "members": 4,
+  "moved": 4,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 20
+  "win32_size": 24
  },
  "CMessageHandler": {
   "linux_size": 58,
@@ -5247,6 +5255,14 @@
   "only_win32": 0,
   "win32_size": 84
  },
+ "CResBIO": {
+  "linux_size": 120,
+  "members": 13,
+  "moved": 13,
+  "only_linux": 0,
+  "only_win32": 0,
+  "win32_size": 84
+ },
  "CResBinary": {
   "linux_size": 136,
   "members": 14,
@@ -5688,12 +5704,12 @@
   "win32_size": 1
  },
  "CSnowFlake": {
-  "linux_size": 56,
+  "linux_size": 54,
   "members": 15,
   "moved": 8,
   "only_linux": 0,
   "only_win32": 0,
-  "win32_size": 56
+  "win32_size": 54
  },
  "CSnowStorm": {
   "linux_size": 66,
