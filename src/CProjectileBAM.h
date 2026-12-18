@@ -433,11 +433,13 @@ public:
 // copied from the parent cell by SpawnSprayCells; AIUpdate (0x533A50, folded with
 // CProjectileSPBRNHND's) decrements it and tears the cell down when it
 // expires.
-// NOTE: The exe vtable's slot 0x88 is AddVisualToArea (0x533AE0), overriding
-// the slot CProjectileBAM fills with 0x529AB0; the vtable continues past it
-// (0x8C -> 0x533DF0, 0x90 -> 0x45B680, 0x94 -> 0x4C7BE0, 0x98 -> 0x534140)
-// and those virtuals are not part of batch i058, so ours declares none of
-// them.
+// NOTE: The exe vtable 0x84E724 has 35 slots, 0x00-0x88 (ending at
+// 0x84E7AC): CProjectileBAM's 34 (its vtable 0x84D9C4 ends at 0x84DA48;
+// 0x84DA4C is CProjectileACOWG1's, which is where 0x529AB0 comes from) plus
+// a new slot 0x88, AddVisualToArea (0x533AE0). The dwords after it
+// (0x84E7B0 -> 0x533DF0, 0x45B680, 0x4C7BE0, 0x534140, ...) are
+// CProjectileFollowUp's vtable 0x84E7B0 (stored by its ctor at 0x533D10),
+// not further spray-cell slots.
 class CProjectileSprayCell : public CProjectileBAM {
 public:
     // NOTE: The exe inlines this ctor into both of its call sites (the spray
