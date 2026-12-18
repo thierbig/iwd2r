@@ -50,7 +50,7 @@ The boot reaches 43 of IWD2EE's 47 Lua files, 59,858 of 82,411 lines. `IEex_Trac
 
 Everything IEex reads or writes goes through `IEex_ReadDword` (returns a signed 32-bit value; `IEex_ReadByte/Word` are Lua masks over it) and `IEex_WriteByte` (`IEex_WriteDword` is four of them). Strings go through `IEex_Read/WriteString/LString`. So the whole memory interface is two primitives on 32-bit addresses.
 
-The Lua dialect is LuaJIT 2.0's Lua 5.1: `bit.*` with signed 32-bit results, `\z` in strings, `unpack`, `loadstring`, `math.pow`, `xpcall` with arguments; no `ffi`, no `jit`, no `goto`. One quirk matters: `tonumber("0x76", 16)` is 118 in LuaJIT (strtoul) and `nil` in PUC Lua, and IEex's assembler depends on it.
+The Lua dialect is LuaJIT 2.0's Lua 5.1: `bit.*` with signed 32-bit results, `\z` in strings, `unpack`, `loadstring`, `math.pow`, `xpcall` with arguments; no `ffi`, no `jit`, no `goto`. One quirk matters: `tonumber("0x76", 16)` is 118 in LuaJIT (strtoul) and `nil` in PUC Lua, and IEex's assembler depends on it. The runtime is therefore LuaJIT 2.1 itself: its `math.random` repeats 2.0.5's sequence for the same seed (IWD2EE seeds it with `os.time()`), pinned for three seeds by `ieex/test_ieex.cpp`; that holds on FMA targets (arm64) only because LuaJIT is built with `-ffp-contract=off`.
 
 ## 3. Exe addresses
 
@@ -125,10 +125,12 @@ The real disagreements are 2-byte alignment drifts that the exe settles in IEexH
 
 ## 6. The prototype
 
-`ieex/` (built with `-DIWD2R_IWD2EE=ON`) is a Lua 5.2.4 host (LUA_COMPAT_ALL plus a LuaJIT-semantics `bit` and `tonumber`) that implements IEex.dll's six functions, the assembled natives, IEexHelper's Lua API (bridges reimplemented) and the loader labels, over a virtual 32-bit address space:
+`ieex/` (built with `-DIWD2R_IWD2EE=ON`) is a LuaJIT 2.1 host (`third_party/luajit`, the Lua 5.1 C API, LuaJIT's own `bit`; `tonumber(s, base)` is wrapped to keep a 32-bit `strtoul`, as on Win32) that implements IEex.dll's six functions, the assembled natives, IEexHelper's Lua API (bridges reimplemented) and the loader labels, over a virtual 32-bit address space:
 
 - The original exe's image (read as data with `--exe`) at 0x400000. Writes to it are journaled as patches, never applied: they are the hook list.
 - `IEex_Malloc` blocks, code pages and label slots at 0x10000000 and up.
 - Views of live engine objects. A view address plus an exe offset is translated, byte by byte, to the member at that exe offset in this build: tables generated from the Win32 PDB (279 classes, 6,303 members at `first` 75f1a5c96) give the exe offset, `offsetof`/`decltype` give the host offset and type. Pointer members read as view addresses of their pointee and take view addresses on write; scalars are sign/zero-extended when sizes differ (`long`); heap arrays need an extent rule (`CDimmKeyTable::m_pEntries` counted by `m_nEntries`); a pointer to an unknown type is an empty view that reads zero. No host byte is read that the types do not prove is there.
 
 `iwd2r_ieex_boot` runs IWD2EE's boot through both states with no game: the sync boot completes (`IEex startup completed successfully!`, 343 exe-image write runs, all of them in the inventory), the async state initializes and indexes the real CHITIN.KEY through a live `CDimm` (`ieex/engine_seam.cpp`), even with `--strict`. Where it stops is the next layer: `CDimm::GetResObject` (0x786DF0, 270 calls: resources need the real resource manager), `CBaldurChitin::m_pObjectGame` (no `CInfGame`), the screens and two engine statics (`CVidMode` 0x8BA31C/0x8BA320).
+
+The runtime is LuaJIT 2.1 (owner's decision, 2026-12-18), as P2 plans; the prototype first ran on Lua 5.2.4 with a `bit` and `tonumber` of LuaJIT's semantics, both now gone except the 32-bit `tonumber(s, base)` wrapper. The swap changed no result: the same `--strict` boot regenerates [boot-measured.tsv](boot-measured.tsv) byte for byte.

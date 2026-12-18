@@ -147,13 +147,13 @@ Ownership of the "Custom DLL Fixes & Changes v1.5.0 by MindChild" material, whic
 
 ## IEex prototype (IWD2R_IWD2EE, off by default)
 
-The IEex feasibility prototype (`ieex/`, [docs/ieex/inventory.md](ieex/inventory.md)) embeds Lua to run IWD2EE's IEex scripts. It is built only with `-DIWD2R_IWD2EE=ON` (the `linux-gcc-iwd2ee` preset), together with the vendored Lua below; a default build compiles neither, and the game never links it.
+The IEex feasibility prototype (`ieex/`, [docs/ieex/inventory.md](ieex/inventory.md)) embeds LuaJIT to run IWD2EE's IEex scripts. It is built only with `-DIWD2R_IWD2EE=ON` (the `linux-gcc-iwd2ee` preset), together with the vendored LuaJIT below; a default build compiles neither, and the game never links it.
 
 | Our files | From | Licence |
 |---|---|---|
-| `third_party/lua-5.2.4/src/*` | Lua 5.2.4, [lua.org](https://www.lua.org/ftp/lua-5.2.4.tar.gz) (SHA-256 b9e2e4aad6789b3b63a056d442f7b39f0ecfca3ae0f1fc0ae4e9614401b69f4b), unmodified; `lua.c`, `luac.c` and the Makefile left out, `CMakeLists.txt` and `.clang-format` ours | MIT, `third_party/lua-5.2.4/LICENSE`; Copyright (C) 1994-2015 Lua.org, PUC-Rio |
+| `third_party/luajit/` (`src/`, `dynasm/`, `COPYRIGHT`, `README`, `.relver`) | LuaJIT 2.1 by Mike Pall, [LuaJIT/LuaJIT](https://github.com/LuaJIT/LuaJIT.git) branch `v2.1`, commit `b82d612fe6d4d9901e63cb9fb9d7ddd201b03180` (2026-11-28; reports itself as LuaJIT 2.1.1795877850), exported with `git archive`, unmodified; `doc/`, `etc/`, the top-level Makefile and the console build scripts (`src/*build.bat` other than `msvcbuild.bat`) left out, `CMakeLists.txt` and `.clang-format` ours | MIT, `third_party/luajit/COPYRIGHT`; Copyright (C) 2005-2026 Mike Pall. The same file carries the notices of the Lua 5.1/5.2 code it includes (Copyright (C) 1994-2012 Lua.org, PUC-Rio, MIT) and of the bundled dlmalloc (public domain) |
 | `ieex/bridge.cpp` | A reimplementation of the bridge semantics (`IEex_Helper_*Bridge*`) of Bubb13's IEexHelper, [RedChimera/IEexHelper](https://github.com/RedChimera/IEexHelper); no code copied, the behaviour and the Lua-facing names follow it. `ieex/runtime.cpp` lists IEexHelper's exported function names. | Reuse granted by the author (Bubb13), with credit |
 
-`ieex/bitlib.cpp` implements LuaJIT's `bit` module on Lua 5.2 from LuaJIT's documentation (bitop.luajit.org); no LuaJIT code is in this repository.
+LuaJIT is used rather than PUC Lua because IWD2EE ships LuaJIT 2.0.5 (`lua51.dll`): its scripts are Lua 5.1 with LuaJIT's `bit` library, and LuaJIT 2.1's `math.random` gives 2.0.5's sequence for the same seed (`ieex/test_ieex.cpp` pins three seeds). `third_party/luajit/CMakeLists.txt` builds it with LuaJIT's own Makefile and `-ffp-contract=off`, which keeps that true on FMA targets such as arm64.
 
 The prototype reads IWD2EE's IEex Lua at run time from a folder the user names (`iwd2r_ieex_boot --override`, `IWD2R_IWD2EE_OVERRIDE` for the test).
