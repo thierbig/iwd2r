@@ -30275,7 +30275,11 @@ void CMessageSetVariable::Run()
 CMessageGroup::CMessageGroup(const std::list<CMessage*>& messages, LONG caller, LONG target)
     : CMessage(caller, target)
 {
-    m_messages = messages;
+    // The exe's VC6 std::list copies its (empty) allocator byte from the
+    // caller argument: mov dl,[esp+0x28] at 0x5152F4, mov [esi+0xC],dl at
+    // 0x515303.
+    m_anAllocator[0] = static_cast<BYTE>(caller);
+    m_messages = messages; // inlined std::list operator= (self-guard 0x51531C)
 }
 
 // 0x515430

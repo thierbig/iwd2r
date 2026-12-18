@@ -7,8 +7,8 @@
     this+0x14 (the list's second dword):
         sentinel = new(12); sentinel->_Next = _Prev = sentinel
         this->head = sentinel; this->size = 0
-    (vanilla stores field_C = (BYTE)caller BEFORE the alloc; ours after --
-     compiler traffic, both land the same byte in field_C)
+    (vanilla stores m_anAllocator[0] = (BYTE)caller BEFORE the alloc; ours after --
+     compiler traffic, both land the same byte in m_anAllocator[0])
     then operator= semantics, hand-inlined (no operator= call on either side):
         self-assign guard: if (&src == this->head) return this
         loop A: while dst nodes remain, overwrite each value with src's
@@ -40,7 +40,7 @@ lockstep; 'bump_new' records synthetic zero dword writes per node and
 new/delete are the module-level ??2/??3 COMDATs (vanilla 0x7FC95B/0x7FC984);
 ours reaches them through ILT thunks, which land on the same hooked address.
 
-Verdict: write ORDER differs in four places (field_C position, ours' extra
+Verdict: write ORDER differs in four places (m_anAllocator[0] position, ours' extra
 this+0x10/0x14 zero-init before the sentinel, final-vptr position, loop-C
 copy/link interleaving) -- all compiler traffic, so the case sets
 'field_mapped': True (order-insensitive EQUAL(state,layout)) and
@@ -58,7 +58,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': 'CMessageGroup',
     'this_size': 0x18,
-    'members': ('m_targetId', 'm_sourceId', 'field_C', 'm_messages'),
+    'members': ('m_targetId', 'm_sourceId', 'm_anAllocator', 'm_messages'),
     'field_mapped': True,
     'vptr_norm': True,
     'extra': {
@@ -118,7 +118,7 @@ def build(side, inp, pe, addrs, ctx):
 SETS = {
     # empty source: dst sentinel alloc only, loops A/B/C all fall through
     'set1-empty': dict(caller=0x11223344, target=0x55667788, values=[]),
-    # one node: (BYTE)caller truncation lands 0x44 in field_C on both sides
+    # one node: (BYTE)caller truncation lands 0x44 in m_anAllocator[0] on both sides
     'set2-one': dict(caller=0x11223344, target=-1, values=[0x11111111]),
     # two nodes, sign extremes in caller/target
     'set3-two': dict(caller=-0x40000000, target=0x3FFFFFFF,
