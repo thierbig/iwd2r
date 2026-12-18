@@ -85,6 +85,7 @@
 #include "CResCHR.h"
 #include "CResCRE.h"
 #include "CResCache.h"
+#include "CResCell.h"
 #include "CResItem.h"
 #include "CResMosaic.h"
 #include "CResRef.h"
@@ -157,3 +158,4 @@
 #include "CWorldMap.h"
 #include "FileFormat.h"
 #include "IcewindCVisualEffect.h"
+#include "TString.h"
