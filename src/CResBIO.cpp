@@ -8,6 +8,14 @@ CResBIO::CResBIO()
     m_bParsed = FALSE;
 }
 
+// 0x423790
+// Re-points the vtable at 0x8480C8 (0x423790) and tail-jumps into
+// CRes::~CRes 0x77E2F0 (0x423796): nothing of its own to tear down. The
+// scalar deleting thunk 0x423770 (vtable 0x8480C8 slot 1) wraps it.
+CResBIO::~CResBIO()
+{
+}
+
 // 0x4029F0
 // The parsed-once latch: the first demand that comes back with data marks
 // the resource parsed, and further demands return the buffer while more
