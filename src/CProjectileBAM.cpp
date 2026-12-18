@@ -933,6 +933,361 @@ void CProjectileExploding::Explode()
 {
 }
 
+// 0x52CF80
+void CProjectileExploding::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
+{
+    CProjectileBAM::Render(pArea, pVidMode, a3);
+
+    if (m_nState == 0 || m_bExplodeCell1Active == 0) {
+        return;
+    }
+
+    CRect rBounds(0, 0, 0, 0);
+    COLORREF rgbTint = RGB(CVidPalette::NO_TINT, CVidPalette::NO_TINT, CVidPalette::NO_TINT);
+
+    DWORD dwFlags = GetField_E6();
+
+    // NOTE: The tile index is PointToTile inlined; the exe's 16-bit imul
+    // truncates the row*width product, which the casts reproduce.
+    SHORT nTile = static_cast<SHORT>(static_cast<SHORT>(m_pos.y / CVisibilityMap::SQUARE_SIZEY)
+        * m_pArea->m_visibility.m_nWidth
+        + m_pos.x / CVisibilityMap::SQUARE_SIZEX);
+    if (!m_pArea->m_visibility.IsTileVisible(nTile)) {
+        return;
+    }
+
+    CPoint ptGrid(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX, m_pos.y / CPathSearch::GRID_SQUARE_SIZEY);
+    if (m_pArea->m_search.GetMobileCost(ptGrid, m_terrainTable, 3, TRUE) == CPathSearch::COST_IMPASSABLE) {
+        return;
+    }
+
+    if (field_1C6) {
+        dwFlags |= 0x200;
+    }
+
+    if (field_1BE) {
+        dwFlags |= 0x10000;
+    }
+
+    if (m_bExplodeCell2Active) {
+        dwFlags |= 0x4;
+    }
+
+    CInfinity* pInfinity = &(m_pArea->m_cInfinity);
+
+    CRect rView;
+    rView.left = pInfinity->nCurrentX;
+    rView.top = pInfinity->nCurrentY;
+    rView.right = pInfinity->rViewPort.right - pInfinity->rViewPort.left + rView.left;
+    rView.bottom = pInfinity->rViewPort.bottom - pInfinity->rViewPort.top + rView.top;
+
+    CRect rFx;
+    CPoint ptReference;
+    CalculateFxRect(rFx, ptReference, NULL);
+
+    CPoint ptPos;
+    LONG nHeight;
+    ptPos.x = m_pos.x;
+    if ((!field_1C6 || g_pChitin->cVideo.m_bIs3dAccelerated) && m_bExplodeCell2Active == 0) {
+        ptPos.y = m_pos.y - m_posZ;
+        nHeight = 0;
+    } else {
+        ptPos.y = m_pos.y;
+        nHeight = m_posZ;
+    }
+
+    if (field_1C2) {
+        ptPos.y += m_pArea->GetHeightOffset(m_pos, m_listType);
+    }
+
+    // Mirrored left to right past north, upside down between west and
+    // east.
+    if (field_1DA > CGameSprite::DIR_N) {
+        rBounds.left = ptReference.x - rFx.right + ptPos.x + rFx.left;
+    } else {
+        rBounds.left = ptPos.x - ptReference.x;
+    }
+
+    if (field_1DA > CGameSprite::DIR_W && field_1DA < CGameSprite::DIR_E) {
+        // NOTE: The W..E arm repeats the exploding z-condition above
+        // instead of the base's !field_1C6 && !field_1D4.
+        if ((!field_1C6 || g_pChitin->cVideo.m_bIs3dAccelerated) && m_bExplodeCell2Active == 0) {
+            rBounds.top = rFx.top - rFx.bottom + ptReference.y + ptPos.y;
+        } else {
+            ptReference.y = rFx.bottom - rFx.top - ptReference.y;
+            rBounds.top = ptPos.y - m_posZ - ptReference.y;
+        }
+        nHeight = -nHeight;
+    } else {
+        rBounds.top = ptPos.y - ptReference.y;
+    }
+
+    rBounds.right = rFx.right - rFx.left + rBounds.left;
+    rBounds.bottom = rFx.bottom - rFx.top + rBounds.top;
+
+    if (!rView.IntersectRect(rBounds, rView)) {
+        return;
+    }
+
+    if (field_1BE || field_1C6) {
+        rgbTint = m_pArea->GetTintColor(ptPos, m_listType);
+    }
+
+    if (field_1DA > CGameSprite::DIR_N) {
+        dwFlags |= CInfinity::MIRROR_FX;
+    }
+
+    if (field_1DA > CGameSprite::DIR_W && field_1DA < CGameSprite::DIR_E) {
+        dwFlags |= CInfinity::MIRROR_FX_UPDOWN;
+    }
+
+    // NOTE: COPYFROMBACK is folded into the preparation flags only; the
+    // lock/render/unlock/blit calls keep the plain render flags.
+    pInfinity->FXPrep(rFx, CInfinity::FXPREP_COPYFROMBACK | dwFlags, a3, ptPos, ptReference);
+    if (!pInfinity->FXLock(rFx, dwFlags)) {
+        return;
+    }
+
+    if (field_1BE) {
+        m_explodeCell1.SetTintColor(rgbTint);
+    }
+
+    if (m_bExplodeCell2Active) {
+        pInfinity->FXRender(&m_explodeCell2, ptReference.x, ptReference.y, dwFlags, 0);
+    }
+
+    pInfinity->FXRender(&m_explodeCell1, ptReference.x, ptReference.y - nHeight, dwFlags, 128);
+
+    pInfinity->FXRenderClippingPolys(ptPos.x, ptPos.y, 0, ptReference, rBounds, FALSE, dwFlags);
+    pInfinity->FXUnlock(dwFlags, NULL, CPoint(0, 0));
+    pInfinity->FXBltFrom(a3, rFx, ptPos.x, ptPos.y, ptReference.x, ptReference.y, dwFlags);
+}
+
+// 0x52D7F0
+void CProjectileExploding::OnArrival()
+{
+    CProjectile* pProjectile;
+    BYTE rc;
+
+    if (m_callBackProjectile != CGameObjectArray::INVALID_INDEX) {
+        do {
+            rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(m_callBackProjectile,
+                CGameObjectArray::THREAD_ASYNCH,
+                reinterpret_cast<CGameObject**>(&pProjectile),
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+        if (rc != CGameObjectArray::SUCCESS) {
+            return;
+        }
+
+        pProjectile->CallBack();
+
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_callBackProjectile,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+    }
+
+    m_nState = 1;
+    field_1DE = FALSE;
+
+    // NOTE: Inlined PlaySound.
+    PlaySound(m_arrivalSoundRef, m_loopArrivalSound, TRUE);
+}
+
+// 0x52D9F0
+void CProjectileExploding::Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType)
+{
+    CGameObject* pObject;
+    BYTE rc;
+    LONG nDeltaX;
+    LONG nDeltaY;
+
+    (void)nHeight;
+    (void)nType;
+
+    m_targetId = target;
+    m_sourceId = source;
+    m_pArea = pArea;
+
+    // 0x52DA35-0x52DA5E: unlike the base's Fire, the source share spins on
+    // SHARED and DENIED before giving up.
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_sourceId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        return;
+    }
+
+    CPoint pt;
+    GetSourcePosition(m_sourceId, pt, TRUE);
+
+    rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Add(&m_id, this, INFINITE);
+    if (rc != CGameObjectArray::SUCCESS) {
+        // 0x52DA9E-0x52DACA: the original deletes itself first and reads
+        // m_sourceId back off the freed object for the release; the
+        // save-first spelling reads the same field before the delete.
+        LONG nSavedSourceId = m_sourceId;
+        delete this;
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nSavedSourceId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+        return;
+    }
+
+    // NOTE: Inlined DetermineHeight (0x52DAE3-0x52DB47).
+    LONG nLaunchZ = DetermineHeight(static_cast<CGameSprite*>(pObject));
+
+    CGameObject::AddToArea(pArea, pt, nLaunchZ, CGameObject::LIST_FRONT);
+
+    // NOTE: Inlined PlaySound.
+    PlaySound(m_fireSoundRef, m_loopFireSound, FALSE);
+
+    m_pos = pt;
+    m_targetPos = targetPos;
+    m_posExactX = pt.x << CParticle::RESOLUTION_INC;
+    m_posExactY = ((pt.y << CParticle::RESOLUTION_INC) * 4) / 3;
+
+    nDeltaX = m_targetPos.x - m_pos.x;
+    nDeltaY = (m_targetPos.y * 4) / 3 - (m_pos.y * 4) / 3;
+
+    // 0x52DBA0-0x52DBE2: the straight-line distance; CUtil_Hypotenuse's
+    // result takes the +0.5 before __ftol truncates (the rounding the
+    // spray's own Fire omits).
+    LONG nDist = static_cast<LONG>(sqrt(static_cast<double>(nDeltaX * nDeltaX + nDeltaY * nDeltaY)) + 0.5);
+    if (nDist == 0) {
+        OnArrival();
+    } else {
+        m_deltaX = (nDeltaX << CParticle::RESOLUTION_INC) * m_speed / nDist;
+        m_deltaY = (nDeltaY << CParticle::RESOLUTION_INC) * m_speed / nDist;
+
+        // 0x52DD23-0x52DD4D: aim through the static two-point GetDirection
+        // with both points' y rescaled by *4/3 (the exe's signed /3).
+        CPoint scaledStart(m_pos.x, (m_pos.y * 4) / 3);
+        CPoint scaledTarget(m_targetPos.x, (m_targetPos.y * 4) / 3);
+        m_nDirection = CGameSprite::GetDirection(scaledStart, scaledTarget);
+    }
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_sourceId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+}
+
+// 0x52DD60
+void CProjectileExploding::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+
+    // NOTE: As in CProjectileSingleTarget::AIUpdate (the same code), the
+    // time stop caster is compared with the projectile's own id.
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    if (m_nState == 0) {
+        m_animation->FrameAdvance();
+
+        LONG nDistance = (m_targetPos.y - m_pos.y) * (m_targetPos.y - m_pos.y) * 16 / 9
+            + (m_targetPos.x - m_pos.x) * (m_targetPos.x - m_pos.x);
+        LONG nStep = m_speed + 1;
+        if (nDistance <= nStep * nStep) {
+            OnArrival();
+            return;
+        }
+
+        UpdateBasedOnTargetPoint(m_targetPos.x, m_targetPos.y);
+
+        if (m_bSparkle) {
+            // A puff of sparkles at the projectile.
+            CGameObject84D624* pSparkle = new CGameObject84D624(m_nSparkleColour,
+                CGameObject84D624::TYPE_SPARKLE,
+                CGameObject84D624::EXPLOSION_PUFFS);
+            pSparkle->AddToArea(m_pArea, m_pos, m_posZ, CGameObject::LIST_FRONT);
+        }
+
+        m_sound.SetCoordinates(m_pos.x, m_pos.y, m_posZ);
+        return;
+    }
+
+    if (m_bExplodeCell1Active) {
+        m_explodeCell1.FrameAdvance();
+    }
+
+    if (m_bExplodeCell2Active) {
+        m_explodeCell2.FrameAdvance();
+    }
+
+    if (m_lingerCountdown != 0) {
+        m_lingerCountdown--;
+        return;
+    }
+
+    m_lingerCountdown = m_lingerPeriod;
+
+    if (AreaEffect(FALSE)) {
+        m_strikesLeft--;
+    }
+
+    if (m_strikesLeft < 1) {
+        RemoveFromArea();
+        BYTE rc = pGame->GetObjectArray()->Delete(m_id, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE);
+        if (rc == CGameObjectArray::SUCCESS) {
+            delete this;
+        }
+        return;
+    }
+
+    if (m_bBurstPending == 0) {
+        return;
+    }
+
+    BYTE colorRangeValues[7];
+    switch (m_burstType) {
+    case 0:
+        memset(colorRangeValues, 0x43, sizeof(colorRangeValues));
+        m_bBurstPending = 0;
+        break;
+    case 1:
+        memset(colorRangeValues, 0x35, sizeof(colorRangeValues));
+        m_bBurstPending = 0;
+        break;
+    case 2:
+        memset(colorRangeValues, 0x31, sizeof(colorRangeValues));
+        m_bBurstPending = 0;
+        break;
+    case 3:
+        memset(colorRangeValues, 0x47, sizeof(colorRangeValues));
+        m_bBurstPending = 0;
+        break;
+    case 4:
+        memset(colorRangeValues, 0x42, sizeof(colorRangeValues));
+        m_bBurstPending = 0;
+        break;
+    case 5:
+        memset(colorRangeValues, 0x41, sizeof(colorRangeValues));
+        m_bBurstPending = 0;
+        break;
+    case 0xFF:
+        m_bBurstPending = 0;
+        return;
+    default:
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\CProjectile.cpp
+        // __LINE__: 5675
+        UTIL_ASSERT(FALSE);
+        break;
+    }
+
+    // The wall mode is the global at 0x85bd6d, which the fork names
+    // CGameTemporal::COLLISION_DESTROY; ours has no such constant.
+    new CGameObject85BFE8(m_burstType, colorRangeValues, m_pArea, m_pos,
+        m_strikeRange, static_cast<BYTE>(m_speed), 1,
+        static_cast<USHORT>(m_lingerPeriod * m_strikesLeft));
+}
+
 // 0x52E160
 void CProjectileSparkleExplosion::Explode()
 {
