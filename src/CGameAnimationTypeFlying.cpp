@@ -496,3 +496,9 @@ BOOL CGameAnimationTypeFlying::GetPathSmooth()
 {
     return TRUE;
 }
+
+// 0x6A3C60
+BOOLEAN CGameAnimationTypeFlying::CanLieDown()
+{
+    return FALSE;
+}
