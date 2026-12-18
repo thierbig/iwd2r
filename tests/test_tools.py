@@ -2170,6 +2170,36 @@ class CheckEvidenceTest(unittest.TestCase):
         self.assertNotIn(0x401010, old)
         self.assertEqual(old[0x401020], new[0x401020])
 
+    def test_iwd2ee_block_does_not_touch_the_function(self):
+        # Code inside #ifdef IWD2R_IWD2EE is compiled only with the CMake
+        # option (docs/iwd2ee.md); the default build's function is the base's.
+        self.write('src/a.cpp', TWO_FUNCTIONS.replace(
+            '    return x;\n',
+            '#ifdef IWD2R_IWD2EE\n    if (x == 500)\n        return 0;\n#endif\n'
+            '    return x;\n'))
+        self.commit()
+        r = self.check()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertNotIn('0x401000', r.stdout)
+
+    def test_iwd2ee_block_with_else_or_other_change_still_touches(self):
+        for body in ('#ifdef IWD2R_IWD2EE\n    x = 0;\n#else\n    x = 1;\n#endif\n'
+                     '    return x;\n',
+                     '#ifdef IWD2R_IWD2EE\n    x = 0;\n#endif\n    return x * 2;\n',
+                     '#ifdef IWD2R_OTHER\n    x = 0;\n#endif\n    return x;\n'):
+            self.write('src/a.cpp', TWO_FUNCTIONS.replace('    return x;\n', body))
+            self.commit()
+            r = self.check()
+            self.assertEqual(r.returncode, 1, body + r.stdout)
+            self.assertIn('0x401000', r.stdout)
+
+    def test_without_iwd2ee(self):
+        ce = check_evidence
+        self.assertEqual(ce.without_iwd2ee('a\n#ifdef IWD2R_IWD2EE\nb\n#endif\nc'), 'a\nc\n')
+        self.assertEqual(ce.without_iwd2ee('a\n  # ifdef IWD2R_IWD2EE\nb\n  #endif // x\n'), 'a\n')
+        nested = 'a\n#ifdef IWD2R_IWD2EE\n#ifdef Y\nb\n#endif\n#endif\n'
+        self.assertEqual(ce.without_iwd2ee(nested), nested)
+
     def test_body_change_with_exemption_passes(self):
         self.write('src/a.cpp', TWO_FUNCTIONS.replace('return x;',
                                                       'return x * 2;'))
