@@ -3,6 +3,8 @@
 
 #include "mfc.h"
 
+#include "compat/exe_pmf.h"
+
 #include "platform/ddraw_shim.h"
 
 // The exe compiles this class under pack(2) (its ctor 0x7b6780 stores dwords
@@ -11,7 +13,10 @@
 #pragma pack(push, 2)
 class CVidBlitter {
 public:
-    typedef HRESULT (CVidBlitter::*BltFunc)(IDirectDrawSurface*, LPRECT, IDirectDrawSurface*, LPRECT, DWORD, LPDDBLTFX);
+    // One dword per slot as in the exe (compat/exe_pmf.h): the ctor 0x7B6780
+    // stores the DxBlt/DxBltFast code addresses with 4-byte movs at
+    // +0xE8..+0xFC.
+    typedef ExePmf<HRESULT (CVidBlitter::*)(IDirectDrawSurface*, LPRECT, IDirectDrawSurface*, LPRECT, DWORD, LPDDBLTFX)>::type BltFunc;
 
     CVidBlitter();
     HRESULT DxBlt(IDirectDrawSurface* lpDDSurface, LPRECT lpDestRect, IDirectDrawSurface* lpDDSrcSurface, LPRECT lpSrcRect, DWORD dwFlags, LPDDBLTFX lpDDBltFx);
