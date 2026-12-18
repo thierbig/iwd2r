@@ -821,3 +821,9 @@ SHORT CGameAnimationTypeMonsterLarge16::SetSequence(SHORT nSequence)
 
     return nSequence;
 }
+
+// 0x49FC40
+BOOL CGameAnimationTypeMonsterLarge16::GetPathSmooth()
+{
+    return TRUE;
+}
