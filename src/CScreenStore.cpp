@@ -835,84 +835,81 @@ void CScreenStore::TimerAsynchronousUpdate()
         if (pCustomer != NULL
             && (pCustomer->GetBaseStats()->m_generalState & STATE_DEAD) == 0
             && (pCustomer->GetDerivedStats()->m_generalState & STATE_DEAD) == 0) {
+            // A client whose customer is another player's leaves the store;
+            // the single-player null provider falls through with the customer
+            // to the common tail below (0x672a9f jumps to 0x672b29).
             if (!pCustomer->InControl()) {
                 SelectEngine(g_pBaldurChitin->GetScreenWorld());
                 g_pBaldurChitin->GetScreenWorld()->StopStore();
                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pCustomer->GetId(),
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
+                return;
             }
         } else {
             SelectEngine(g_pBaldurChitin->GetScreenWorld());
             g_pBaldurChitin->GetScreenWorld()->StopStore();
             if (pCustomer != NULL) {
                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pCustomer->GetId(),
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+            }
+            return;
+        }
+    }
+
+    // The common tail (0x672b29): both branches above continue here.
+    if (pCustomer != NULL) {
+        if (m_pStore->GetType() == 4) {
+            if (pCustomer->FindItemPersonal(m_pStore->m_resRef.GetResRefStr(), 0, FALSE) == -1) {
+                SelectEngine(g_pBaldurChitin->GetScreenWorld());
+                g_pBaldurChitin->GetScreenWorld()->StopStore();
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pCustomer->GetId(),
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+                return;
+            }
+        }
+
+        if (m_pBag != NULL) {
+            if (pCustomer->FindItemPersonal(m_pBag->m_resRef.GetResRefStr(), 0, FALSE) == -1) {
+                SelectEngine(g_pBaldurChitin->GetScreenWorld());
+                g_pBaldurChitin->GetScreenWorld()->StopStore();
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pCustomer->GetId(),
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+                return;
+            }
+        }
+
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pCustomer->GetId(),
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+
+        CGameSprite* pProprietor = static_cast<CGameSprite*>(m_cAIProprietor.sub_40CB20(NULL, CGameObject::TYPE_SPRITE, FALSE));
+        if (pProprietor != NULL
+            && pProprietor->GetAIType().GetEnemyAlly() != CAIObjectType::EA_ENEMY
+            && (pProprietor->GetBaseStats()->m_generalState & STATE_DEAD) == 0
+            && (pProprietor->GetDerivedStats()->m_generalState & STATE_DEAD) == 0) {
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pProprietor->GetId(),
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+            g_pBaldurChitin->GetScreenWorld()->AsynchronousUpdate(FALSE);
+            UpdateCursorShape(0);
+            m_cUIManager.TimerAsynchronousUpdate();
+            g_pBaldurChitin->GetObjectCursor()->CursorUpdate(pVidMode);
+        } else {
+            SelectEngine(g_pBaldurChitin->GetScreenWorld());
+            g_pBaldurChitin->GetScreenWorld()->StopStore();
+            if (pProprietor != NULL) {
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pProprietor->GetId(),
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
             }
         }
     } else {
-        if (pCustomer != NULL) {
-            if (m_pStore->GetType() == 4) {
-                if (pCustomer->FindItemPersonal(m_pStore->m_resRef.GetResRefStr(), 0, FALSE) == -1) {
-                    SelectEngine(g_pBaldurChitin->GetScreenWorld());
-                    g_pBaldurChitin->GetScreenWorld()->StopStore();
-                    if (pCustomer != NULL) {
-                        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pCustomer->GetId(),
-                            CGameObjectArray::THREAD_ASYNCH,
-                            INFINITE);
-                    }
-                    return;
-                }
-            }
-
-            if (m_pBag != NULL) {
-                if (pCustomer->FindItemPersonal(m_pBag->m_resRef.GetResRefStr(), 0, FALSE) == -1) {
-                    SelectEngine(g_pBaldurChitin->GetScreenWorld());
-                    g_pBaldurChitin->GetScreenWorld()->StopStore();
-                    if (pCustomer != NULL) {
-                        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pCustomer->GetId(),
-                            CGameObjectArray::THREAD_ASYNCH,
-                            INFINITE);
-                    }
-                    return;
-                }
-            }
-
-            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pCustomer->GetId(),
-                CGameObjectArray::THREAD_ASYNCH,
-                INFINITE);
-
-            CGameSprite* pProprietor = static_cast<CGameSprite*>(m_cAIProprietor.sub_40CB20(NULL, CGameObject::TYPE_SPRITE, FALSE));
-            if (pProprietor != NULL
-                && pProprietor->GetAIType().GetEnemyAlly() != CAIObjectType::EA_ENEMY
-                && (pProprietor->GetBaseStats()->m_generalState & STATE_DEAD) == 0
-                && (pProprietor->GetDerivedStats()->m_generalState & STATE_DEAD) == 0) {
-                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pCustomer->GetId(),
-                    CGameObjectArray::THREAD_ASYNCH,
-                    INFINITE);
-                g_pBaldurChitin->GetScreenWorld()->AsynchronousUpdate(FALSE);
-                UpdateCursorShape(0);
-                m_cUIManager.TimerAsynchronousUpdate();
-                g_pBaldurChitin->GetObjectCursor()->CursorUpdate(pVidMode);
-            } else {
-                SelectEngine(g_pBaldurChitin->GetScreenWorld());
-                g_pBaldurChitin->GetScreenWorld()->StopStore();
-                if (pCustomer != NULL) {
-                    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pCustomer->GetId(),
-                        CGameObjectArray::THREAD_ASYNCH,
-                        INFINITE);
-                }
-            }
-        } else {
-            SelectEngine(g_pBaldurChitin->GetScreenWorld());
-            g_pBaldurChitin->GetScreenWorld()->StopStore();
-            if (pCustomer != NULL) {
-                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pCustomer->GetId(),
-                    CGameObjectArray::THREAD_ASYNCH,
-                    INFINITE);
-            }
-        }
+        SelectEngine(g_pBaldurChitin->GetScreenWorld());
+        g_pBaldurChitin->GetScreenWorld()->StopStore();
     }
 }
 
@@ -5231,6 +5228,18 @@ void CScreenStore::StartStore(const CAIObjectType& proprietor, const CAIObjectTy
             m_adwButtonPanelId[buttonIndex++] = 4;
         }
         break;
+    case 2:
+        // Inn: the rooms panel, then buy/sell if the inn trades and the
+        // drinks panel if it serves (0x67d4d9: 7, 2 when flags & 0x3,
+        // 8 when flags & 0x40).
+        m_adwButtonPanelId[buttonIndex++] = 7;
+        if ((m_pStore->m_header.m_nStoreFlags & 0x3) != 0) {
+            m_adwButtonPanelId[buttonIndex++] = 2;
+        }
+        if ((m_pStore->m_header.m_nStoreFlags & 0x40) != 0) {
+            m_adwButtonPanelId[buttonIndex++] = 8;
+        }
+        break;
     case 3:
         m_adwButtonPanelId[buttonIndex++] = 5;
         if ((m_pStore->m_header.m_nStoreFlags & 0x3) != 0) {
@@ -5620,7 +5629,11 @@ BOOL CScreenStore::IsCharacterInRange(SHORT nPortraitNum)
     // __LINE__: 8488
     UTIL_ASSERT(pGame != NULL);
 
-    nSprite = pGame->GetCharacterId(m_cAIProprietor.GetInstance());
+    // The proprietor is an area sprite, not a party portrait: the original
+    // shares its instance id directly (0x67db94 loads this+0x50e) and only
+    // the portrait argument goes through the m_characterPortraits lookup
+    // (inlined GetCharacterId, 0x67dc03).
+    nSprite = m_cAIProprietor.GetInstance();
 
     do {
         rc = pGame->GetObjectArray()->GetShare(nSprite,
@@ -5938,8 +5951,10 @@ void CScreenStore::FocusChatEditBox()
 // 0x67E420
 void CScreenStore::GetChatEditBoxStatus(CString& sChatText, BOOL& bInputCapture)
 {
-    if (m_pButtonBar->m_nID == 3) {
-        CUIControlEdit* pEdit = static_cast<CUIControlEdit*>(m_pMainPanel->GetControl(8));
+    // The chat edit lives on the multiplayer button bar (panel 15) only;
+    // the single-player bar (panel 3) has none (0x67e43f compares 0xf).
+    if (m_pButtonBar->m_nID == 15) {
+        CUIControlEdit* pEdit = static_cast<CUIControlEdit*>(m_pButtonBar->GetControl(8));
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenStore.cpp
         // __LINE__: 9095
@@ -5957,7 +5972,7 @@ void CScreenStore::GetChatEditBoxStatus(CString& sChatText, BOOL& bInputCapture)
 void CScreenStore::SetChatEditBoxStatus(const CString& sChatText, BOOL bInputCapture)
 {
     if (m_pButtonBar->m_nID == 15) {
-        CUIControlEdit* pEdit = static_cast<CUIControlEdit*>(m_pMainPanel->GetControl(8));
+        CUIControlEdit* pEdit = static_cast<CUIControlEdit*>(m_pButtonBar->GetControl(8));
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenStore.cpp
         // __LINE__: 9133

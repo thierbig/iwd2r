@@ -26919,6 +26919,14 @@ SHORT CGameSprite::LeaveAreaLUA()
     BOOL bLocal = g_pChitin->cNetwork.m_nServiceProvider == CNetwork::SERV_PROV_NULL
         || g_pChitin->cNetwork.m_idLocalPlayer == m_remotePlayerID;
 
+    // 0x74B48C: the opening release (the same call sits in the exe at
+    // 0x74B48C). This is the original's double-release defect on the
+    // console MOVETOAREA path: CGameArea::AIUpdate holds a deny across
+    // ExecuteAction -> LeaveAreaLUA and releases it again when the action
+    // returns; in the early-return arms that do not take a deny back here
+    // (ACTION_ERROR / ACTION_DONE before the GetDeny loop) the AI update's
+    // ReleaseDeny asserts on a deny count of 0 (CGameObjectArray.cpp:279,
+    // exe 0x59A010+0x2B3). Kept as in the exe; not a port bug.
     pObjectArray->ReleaseDeny(m_id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
 
     if (bClientLoad && bNotLoaded) {

@@ -1,0 +1,161 @@
+# #219 store tail stops from the same docks save: the open bag at the
+# Salty Dog's weapon shop (the bag-open double-click, buy into the open bag
+# and sell from it), then the temple's healing spells and identify panel
+# at Ragni Bellows in AR1103. Resolution=800, cheats on for the MOVETOAREA
+# jumps. Run with "# saves: load" and
+# --load "scenarios/saves/000000004-Docks Save"; see scenarios/store.txt for
+# the fixture and the main visit.
+#
+# 1. The bag at Guthewulfe (AR1003): double-click the first bag in the Probe
+#    column (group row 3, icon 419,221 -> requester bag panel, 0x685090).
+#    The bag is 00HBGA01 (Bag of Holding, 70 accepted item types). Select
+#    the Throwing Axe (store row 5, 153,312), Buy (721,203) runs BuyBagItems
+#    (0x678900) into the open bag; select the bag's row 1 (419,131), Sell
+#    (721,232) runs sub_67A5B0 back to the shop. Close Bag (721,262) shuts
+#    the bag; Done (721,396) returns to the world.
+# 2. Ragni Bellows (AR1103, 11RAGNIB, store type 3 temple): the first talk
+#    (entry 0 reply 1, then two Continues into entry 7) offers "I seek
+#    healing." (reply 1), opening the Healing panel (5): select Cure Light
+#    Wounds (153,131) and Buy (721,135) for 10 GP (OnBuySpellButtonClick,
+#    0x67B8A0). The left button bar's third button (64,286) switches to the
+#    identify panel (4): select the potion row (153,131), Identify
+#    (721,135) for 100 GP (OnIdentifyItemButtonClick, 0x67B640). Done
+#    returns to the world.
+# timeout: 480
+# cheats: 1
+# saves: load
+wait 60
+checkpoint menu
+click 645 295
+wait 60
+checkpoint load_screen
+click 685 102
+wait 400
+checkpoint loaded
+# Console jump to the Salty Dog (AR1003).
+key CTRL+TAB
+wait 10
+type CTRLALTDELETE:MOVETOAREA("AR1003")
+key RETURN
+wait 250
+key CTRL+TAB
+wait 30
+checkpoint in_salty_dog
+# Guthewulfe: entry 0 reply 1, entry 1 reply 1 to the store.
+click 531 338
+wait 200
+click 200 398
+wait 120
+click 200 398
+wait 150
+checkpoint guthe_store
+# Double-click the first bag in the Probe column (group row 3).
+click 419 221
+click 419 221
+wait 90
+checkpoint bag_open
+shot bag_open
+# Buy a Throwing Axe (store row 5) into the open bag, then sell it back.
+click 153 312
+wait 40
+checkpoint bag_sel_line
+click 721 203
+wait 140
+checkpoint bag_bought
+shot bag_bought
+click 419 131
+wait 40
+checkpoint bag_sel_item
+click 721 232
+wait 140
+checkpoint bag_sold
+shot bag_sold
+click 721 262
+wait 60
+checkpoint bag_closed
+click 721 396
+wait 90
+checkpoint world_after_shop
+# Console jump to Ragni Bellows (AR1103).
+key CTRL+TAB
+wait 10
+key CTRL+TAB
+wait 30
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+key BACK
+type CTRLALTDELETE:MOVETOAREA("AR1103")
+key RETURN
+wait 250
+key CTRL+TAB
+wait 30
+checkpoint in_1103
+# Ragni Bellows (599,232): entry 0 reply 1, two Continues, reply 1.
+click 599 232
+wait 150
+checkpoint ragnib_dialog
+click 220 396
+wait 120
+click 400 584
+wait 90
+click 400 584
+wait 120
+checkpoint ragnib_menu
+click 180 397
+wait 150
+checkpoint temple_store
+shot temple_store
+# Cure Light Wounds (row 1) and Buy.
+click 153 131
+wait 40
+click 721 135
+wait 150
+checkpoint temple_bought
+shot temple_bought
+# Identify panel via the left bar's third button.
+click 64 286
+wait 120
+checkpoint identify_panel
+shot identify_panel
+click 153 131
+wait 40
+click 721 135
+wait 150
+checkpoint identified
+shot identified
+click 721 396
+wait 90
+checkpoint world_end
+shot world_end
+quit

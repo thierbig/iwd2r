@@ -6708,12 +6708,14 @@ class OracleReplayCompareTest(unittest.TestCase):
         # Formation is single_player), M4's load and save screens, the
         # inventory screen scenarios/inventory.txt compares (#219 S4 W1c),
         # the spellbook screen record_tour's (S) leg drives, the level-up
-        # run's character record (scenarios/console_cheats), and the options
-        # screen the W2 options run enters.
+        # run's character record (scenarios/console_cheats), the options
+        # screen the W2 options run enters, and the store screen the #219
+        # store scenarios visit (scenarios/store.txt, store_tail.txt).
         self.assertEqual(oracle.load_screens(),
                          ['chapter', 'character', 'connection',
                           'create_char', 'inventory', 'single_player',
-                          'world', 'load', 'save', 'spellbook', 'options'])
+                          'world', 'load', 'save', 'spellbook', 'options',
+                          'store'])
         enum = self.schema()['properties']['screen']['enum']
         for screen in oracle.load_screens():
             self.assertIn(screen, enum)
@@ -28758,6 +28760,81 @@ class ReplayRigTest(unittest.TestCase):
                 rig_replay.restore_character_fixtures(bare, prior)
             self.assertFalse(os.path.exists(
                 os.path.join(bare, 'Characters', '0A.CHR')))
+
+    def test_saves_header_and_staging(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save = os.path.join(tmp, '000000004-Docks Save')
+            os.makedirs(save)
+            with open(os.path.join(save, 'ICEWIND2.GAM'), 'wb') as f:
+                f.write(b'GAMEV2.2 the fixture')
+            scenarios, script = self.scenario_tree(tmp, '# saves: load\n')
+            self.assertEqual(rig_replay.scenario_saves(script), 'load')
+            self.assertEqual(rig_replay.save_plan(script, save),
+                             {'mode': 'load', 'load': save})
+            # "# saves: load" without --load, and --load of a non-save,
+            # exit before a run.
+            with self.assertRaises(SystemExit) as cm:
+                rig_replay.save_plan(script, None)
+            self.assertIn('give one with --load', str(cm.exception))
+            with self.assertRaises(SystemExit) as cm:
+                rig_replay.save_plan(script, tmp)
+            self.assertIn('not a save folder', str(cm.exception))
+            with open(script, 'w') as f:
+                f.write('wait 1\n# saves: load\n')
+            self.assertIsNone(rig_replay.scenario_saves(script))
+            self.assertEqual(rig_replay.save_plan(script, None),
+                             {'mode': 'empty', 'load': None})
+            with open(script, 'w') as f:
+                f.write('# saves: load\n# saves: empty\nwait 1\n')
+            with self.assertRaises(SystemExit) as cm:
+                rig_replay.scenario_saves(script)
+            self.assertIn('second "# saves:" line', str(cm.exception))
+            # Stage around a recording: the copy's own saves move aside, the
+            # --load save becomes the first slot, a save the run makes is
+            # harvested into out/saves and the copy's own entries come back.
+            game = os.path.join(tmp, 'game')
+            mpsave = os.path.join(game, 'mpsave')
+            os.makedirs(os.path.join(mpsave, '000000009-Vanilla Save'))
+            with open(os.path.join(mpsave, '000000009-Vanilla Save',
+                                   'ICEWIND2.GAM'), 'wb') as f:
+                f.write(b'GAMEV2.2 vanilla')
+            os.makedirs(os.path.join(mpsave, 'default'))
+            out = os.path.join(tmp, 'out')
+            os.makedirs(out)
+            with open(script, 'w') as f:
+                f.write('# saves: load\nwait 1\n')
+            plan = rig_replay.save_plan(script, save)
+            with contextlib.redirect_stdout(io.StringIO()):
+                state = rig_replay.prepare_saves(game, out, plan)
+            self.assertEqual(rig_replay.mpsave_entries(mpsave), [
+                '000000004-Docks Save'])
+            self.assertTrue(os.path.isdir(os.path.join(mpsave, 'default')))
+            self.assertEqual(rig_replay.mpsave_entries(
+                os.path.join(tmp, 'mpsave-aside')),
+                ['000000009-Vanilla Save'])
+            # The run makes a save; the loaded copy is unchanged.
+            made = os.path.join(mpsave, '000000005-Run Save')
+            os.makedirs(made)
+            with open(os.path.join(made, 'ICEWIND2.GAM'), 'wb') as f:
+                f.write(b'GAMEV2.2 made')
+            with contextlib.redirect_stdout(io.StringIO()):
+                harvested = rig_replay.restore_saves(state)
+            self.assertEqual(harvested, ['000000005-Run Save'])
+            self.assertEqual(rig_replay.mpsave_entries(mpsave),
+                             ['000000009-Vanilla Save'])
+            self.assertTrue(os.path.isfile(os.path.join(
+                out, 'saves', '000000005-Run Save', 'ICEWIND2.GAM')))
+            # A run that wrote over the loaded save has that copy harvested.
+            with contextlib.redirect_stdout(io.StringIO()):
+                state = rig_replay.prepare_saves(game, out, plan)
+            with open(os.path.join(mpsave, '000000004-Docks Save',
+                                   'ICEWIND2.GAM'), 'wb') as f:
+                f.write(b'GAMEV2.2 overwritten')
+            with contextlib.redirect_stdout(io.StringIO()):
+                harvested = rig_replay.restore_saves(state)
+            self.assertEqual(harvested, ['000000004-Docks Save'])
+            self.assertTrue(os.path.isfile(os.path.join(
+                out, 'saves', '000000004-Docks Save', 'ICEWIND2.GAM')))
 
     def test_cheats_ini(self):
         text = ('[Program Options]\r\nResolution=800\r\n'
