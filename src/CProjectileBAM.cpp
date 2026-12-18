@@ -1853,6 +1853,68 @@ CProjectileDagger::CProjectileDagger()
     field_182 = CGameObjectArray::INVALID_INDEX;
 }
 
+// 0x5329A0
+void CProjectileSPFLMARR::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    CString sEmpty;
+
+    // The exe (0x5329F8-0x532A0E) stores the incremented tick and spawns the
+    // trail iff it became 1; the spawn path then resets it to 0 before the
+    // first allocation (0x532A1B).
+    if (++m_trailTick == 1) {
+        m_trailTick = 0;
+
+        // Three trail chunks, thrown behind the missile with the same
+        // rand() offsets as the original (chunk 1,2,3).
+        for (int nChunk = 0; nChunk < 3; nChunk++) {
+            // The exe's VC6 compiles `new CGameObject85BF7C(...)` as
+            // operator new (0x532A22/0x532AF4/0x532B9F), a NULL check
+            // that skips the whole chunk body on failure, THEN the two
+            // rand draws and the ctor call (0x532AE3/0x532B90/0x532C5E).
+            // clang evaluates ctor arguments before allocating, which
+            // would draw the rands before the new and even on failure --
+            // observable, so the exe's order is spelled out.
+            CGameObject85BF7C* pTrail =
+                static_cast<CGameObject85BF7C*>(
+                    ::operator new(sizeof(CGameObject85BF7C)));
+            if (pTrail != NULL) {
+                LONG nRandX = rand();
+                LONG nRandY = rand();
+
+                LONG nDivisor = nChunk == 0 ? (m_deltaX << 2) / 3
+                               : nChunk == 1 ? m_deltaX
+                                             : (m_deltaX << 1) / 3;
+                LONG nDivisorY = nChunk == 0 ? (m_deltaY << 2) / 3
+                                : nChunk == 1 ? m_deltaY
+                                              : (m_deltaY << 1) / 3;
+
+                LONG nX = (m_pos.x - 2 + nRandY % 5) * 0x400 - nDivisor;
+                LONG nY = (m_pos.y - 2 + nRandX % 5) * 0x400 - nDivisorY;
+
+                ::new (static_cast<void*>(pTrail))
+                    CGameObject85BF7C(0x301,
+                        m_trailColorRanges,
+                        sEmpty,
+                        m_pArea,
+                        CPoint(nX, nY),
+                        -m_posZ,
+                        CPoint(0, 0),
+                        0,
+                        0,
+                        1);
+            }
+        }
+    }
+
+    CProjectileBAM::AIUpdate();
+}
+
 // 0x532CA0
 CProjectileSPBRNHND::CProjectileSPBRNHND()
     : CProjectileBAM(CResRef("SPBRNHND"))

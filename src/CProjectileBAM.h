@@ -411,10 +411,12 @@ public:
 // stamped 'A') and the trail tick at +0x2A7 — the BAM ctor leaves +0x2A0 to
 // the subclasses (it only writes +0x29D/+0x29E there), so — like
 // CProjectileSPBRNHND's m_animationLifetime — the derived class names the
-// bytes. Its AIUpdate (0x5329A0, parked from i052) animates the trail.
+// bytes. Its AIUpdate (0x5329A0) throws the three trail chunks.
 class CProjectileSPFLMARR : public CProjectileBAM {
 public:
     CProjectileSPFLMARR();
+
+    /* 000C */ void AIUpdate() override; // 0x5329A0
 
     /* 02A0 */ BYTE m_trailColorRanges[7];
     /* 02A7 */ BYTE m_trailTick;
