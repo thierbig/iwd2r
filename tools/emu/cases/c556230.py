@@ -17,13 +17,14 @@ Waivers (exe vs ours, all compared through state/args unless noted):
    GetObjectGame (0x48d750 mov eax,[ecx+0x1c54]; ret, verified) - the
    same chitin slot feeds both, one plant.
 4. Options gate: exe tests DWORD [pgame+0x446a] (0x556281); ours
-   GetOptions (lea eax,[ecx+0x43c4]) + m_bWeatherEnabled (+0x80) ->
-   pgame+0x43c4+0x80, both live-asserted from ours' PDB. Per-side flag
-   offsets, same planted value.
+   GetOptions + m_bWeatherEnabled, rel live-asserted from ours' PDB
+   (m_cOptions 0x43ea + m_bWeatherEnabled 0x80 = 0x446a, matching the
+   exe total). Same flag offset both sides, same planted value.
 5. Area seam: exe pinf = pArea+0x4cc inline (0x5562ae add ebp,0x4cc);
-   ours via real GetInfinity (lea eax,[ecx+0x4d0]); m_cInfinity rel
-   live-asserted (exe 0x4cc stale header vs ours 0x4d0). Rain level at
-   pinf+0x48 planted per side (parea+0x514 / +0x518), same value.
+   ours via real GetInfinity -> &m_cInfinity, live-asserted: post-task-107
+   the ours embed sits at the same exe offset 0x4cc (old ours drift
+   0x4d0/0x4d8 is gone). Rain level planted at pArea+0x48 on both sides
+   (m_header.m_lightningProbability; pinf+0x48 was the old mistaken plant).
 6. Duration statics are RUNTIME-INITIALIZED and ZERO in both raw images
    (emu never runs dynamic initializers; r3 watches showed 0000==0000 and
    the exe's idiv MAX-MIN hit #DE at 0x556324/0x55644b). Planted per side
@@ -180,7 +181,9 @@ def build(side, inp, pe, addrs, ctx):
         assert oinf_rel == 0x43ea, hex(oinf_rel)
         assert opts_rel == 0x80, hex(opts_rel)
         ainfd = layout.our_offsets(pdb, 'CGameArea')['m_cInfinity'][0]
-        assert ainfd == 0x4d8, hex(ainfd)
+        # post-task-107 header: ours' m_cInfinity embed sits at the exe
+        # offset 0x4cc (0x5562ae add ebp,0x4cc) - drift gone
+        assert ainfd == 0x4CC, hex(ainfd)
         wu = layout.our_offsets(pdb, 'CWeather')
         assert wu['m_snowStorm'][0] == 0x22
         assert wu['m_rainStorm'][0] == 0x58
@@ -207,7 +210,7 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(chitin + 0x1033, struct.pack('<B', inp['hosting']))
     # CInfGame pointer: exe derefs [gbc+0x1c54] inline; ours via real GetObjectGame
     m.uc.mem_write(chitin + 0x1c54, struct.pack('<I', pgame))
-    # options flag: exe pgame+0x446a; ours m_cOptions(0x43c4) + m_bWeatherEnabled(0x80)
+    # options flag: exe pgame+0x446a; ours m_cOptions(0x43ea) + m_bWeatherEnabled(0x80) = same total
     flag = 0x446a if side == 'orig' else (oinf_rel + opts_rel)
     m.uc.mem_write(pgame + flag, struct.pack('<I', inp['wxenabled']))
     # lightning probability: CGameArea::m_header.m_lightningProbability is

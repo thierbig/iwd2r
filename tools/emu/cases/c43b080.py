@@ -26,13 +26,13 @@ bVote masked 0xFF (machine.py _rec_args' documented case: the exe's
 vote-flag slot still holds the pushed-this value in its upper bytes;
 ours' codegen movzx's).  dtor 0x7fcc1a; return TRUE.
 
-Layout drift, all read live (never literal on our side): the marker
-byte is exe 0xAE6 / ours 0xAF8 (+0x12; the CGameArea embeds shrank in
-the CInfinity/CVisibilityMap packs, moving ours' tail closer but CGameArea
-itself was never packed) -- anchored like c43b680, exe's
+Layout offset, read live (never literal on our side): the marker byte
+sits at exe 0xAE6, and ours sits at the same 0xAE6 post-task-107 (the
+old +0x12 ours-vs-exe drift is gone; live-asserted in build) --
+anchored like c43b680, exe's
 area blob is its real CGameContainer::STATICBUFFER at 0x8D8FE4 and
 ours' blob is ?STATICBUFFER@CGameContainer@@2PAEA (0xECDC08) minus
-ours' live field_AE6, so ours' drifted clear lands exactly ON the named
+ours' live field_AE6, so ours' clear lands exactly ON the named
 symbol, which the image watch compares byte-vs-byte.  m_nCharacters
 happens to sit at the same offset both sides (ours' PDB says 493 ==
 0x1ED; still planted per side).  m_pGameAreaMaster now matches the exe
@@ -109,7 +109,7 @@ CASE = {
         'ctd_ours': ('map', '??1CString@@QAE@XZ'),
         # the area blob anchor: exe's real STATICBUFFER (its clear lands
         # at +0xAE6 inside it); ours' STATICBUFFER minus ours' live
-        # field_AE6 so the drifted clear lands ON the symbol
+        # field_AE6 so the clear lands ON the symbol
         'abuf_orig': EXE_STATIC_BUF,
         'abuf_ours': ('map', '?STATICBUFFER@CGameContainer@@2PAEA'),
     },
@@ -159,14 +159,13 @@ def build(side, inp, pe, addrs, ctx):
         assert net_rel + net['m_bIsHost'][0] == EXE_NET_HOST
         bc = layout.our_offsets(pdb, 'CBaldurChitin')
         assert bc['m_pObjectGame'][0] == EXE_CH_GAME
-        # ours' CGameArea tail drift, read live: exe 0xAE6, ours 0xAF8
-        # (+0x12 uniform after the CInfinity/CVisibilityMap packs shrank
-        # the embeds; CGameArea itself was never packed, so per-side
-        # planting absorbs it)
+        # ours' CGameArea marker, read live: post-task-107 it sits AT the
+        # exe offset 0xAE6 (0x43b12e mov byte [eax+0xae6],bl) - the old
+        # +0x12 tail drift is gone, both sides plant the same offset now
         ga = layout.our_offsets(pdb, 'CGameArea')
         area_field = ga['field_AE6'][0]
-        assert area_field == 0xAF8, hex(area_field)
-        nchars = ga['m_nCharacters'][0]     # ours 493 == exe 0x1ED
+        assert area_field == 0xAE6, hex(area_field)
+        nchars = ga['m_nCharacters'][0]     # ours 0x1ED == exe 0x1ED
         master = layout.our_offsets(
             pdb, 'CInfGame')['m_pGameAreaMaster'][0]
         assert master == EXE_MASTER, hex(master)  # now matches the exe

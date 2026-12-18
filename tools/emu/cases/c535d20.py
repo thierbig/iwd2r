@@ -24,12 +24,13 @@ Shape (exe 0x535D20, thiscall, ret 0x1C):
     (mov %eax,0xf6(%esi) / movl $0x1,0xf2(%esi), exe CSound at
     CProjectile+0xEE) - plus the sound tail (SetLoopingFlag / SetChannel /
     Play), while ours issues one CProjectile::PlaySoundA call. All sound
-    calls are inline_ok on both sides. The two sides lay CSound out 0x16
-    apart (exe CSound 0xEE..0x152, ours 0x104..0x168, both 100 bytes ending
-    at m_fireSoundRef - the drift field_map folds when 'field_mapped'
-    normalizes exe-side this-region writes into ours' space for the
-    compare), so plants use each side's own layout (CS_EXE / CS_OURS) and
-    ours' PlaySoundA stub carries store_this entries at OURS offsets
+    calls are inline_ok on both sides. Both sides lay CSound out at
+    CProjectile+0xEE post-task-107 (exe CSound 0xEE..0x152, ours the same
+    0xEE..0x152, both 100 bytes ending at m_fireSoundRef - the old +0x16
+    drift that field_map folded when 'field_mapped' normalized exe-side
+    this-region writes into ours' space for the compare is gone), so
+    plants and stub stores use the one shared CS layout and ours'
+    PlaySoundA stub carries store_this entries at the same offsets
     mirroring the exe's native stores (bLoading/pRes/cResRef at
     CSound+4/+8/+0xC). The exe's cResRef copies go through stubbed
     operator= calls (unrecorded), ours' happen inside the stubbed
@@ -89,9 +90,9 @@ CASE = {
 }
 
 # exe-side member offsets (CProjectile base, from header comments); ours-side
-# members are read live from the build PDB. CSound sits at CProjectile+0x104
-# on BOTH sides (ours PDB m_sound=0x104; exe empirics in the docstring) -
-# pinned by assert on the ours side.
+# members are read live from the build PDB. CSound sits at CProjectile+0xEE
+# on BOTH sides post-task-107 (ours PDB m_sound=0xEE == the exe empirics in
+# the docstring) - pinned by assert on the ours side.
 EXE_OFF = {
     'm_id': 0x5C,
     'm_sourceId': 0x72,
@@ -101,13 +102,11 @@ EXE_OFF = {
     'm_loopFireSound': 0x15A,
 }
 # CSound's CResHelper<CResWave,4> internals: exe CSound at CProjectile+0xEE
-# (native stores mov %eax,0xf6(%esi) / movl $0x1,0xf2(%esi)), ours' at +0x104
-# (PDB m_sound=260) - both 100 bytes, drift +0x16, which field_map folds when
-# 'field_mapped' normalizes exe-side this-region writes into ours' space.
-# Plants and stub stores use each side's TRUE offsets; the compare meets in
-# ours' space.
-CS_EXE = {'bload': 0xF2, 'pres': 0xF6, 'cref': 0xFA}
-CS_OURS = {'bload': 0x108, 'pres': 0x10C, 'cref': 0x110}
+# (native stores mov %eax,0xf6(%esi) / movl $0x1,0xf2(%esi)); ours sits at
+# the same 0xEE post-task-107 (the old +0x16 drift field_map folded when
+# 'field_mapped' normalized exe-side writes is gone), so plants and stub
+# stores share one layout on both sides and the compare meets in place.
+CS = {'bload': 0xF2, 'pres': 0xF6, 'cref': 0xFA}
 THIS_ALLOC = 0x380
 
 G_PCHITIN = 0x8CF6D8      # exe global: CChitin* -> +0x542 cDimm
@@ -149,7 +148,7 @@ def build(side, inp, pe, addrs, ctx):
 
         off = {name: moff('CProjectile84E940', name) for name in EXE_OFF}
         # CSound must line up or the mirrored sound stores point nowhere
-        assert layout.our_offsets(pdb, 'CProjectile')['m_sound'][0] == 0x104
+        assert layout.our_offsets(pdb, 'CProjectile')['m_sound'][0] == 0xEE
         game_in_chitin = layout.our_offsets(pdb, 'CBaldurChitin')['m_pObjectGame'][0]
         array_off = layout.our_offsets(pdb, 'CInfGame')['m_cObjectArray'][0]
         game_pad = 0x372C - array_off
@@ -176,8 +175,9 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(this + off['m_fireSoundRef'], inp['fsnd'])
     m.uc.mem_write(this + off['m_loopFireSound'], bytes([inp['loop']]))
     # CSound's cached-res state (the old res the selection may release),
-    # planted at each side's own layout (exe CSound 0xEE, ours 0x104)
-    cs = CS_EXE if side == 'orig' else CS_OURS
+    # planted at the shared layout (exe CSound 0xEE, ours the same
+    # post-task-107)
+    cs = CS
     m.uc.mem_write(this + cs['bload'], struct.pack('<I', inp['old_bload']))
     m.uc.mem_write(this + cs['pres'], struct.pack('<I', inp['old_pres']))
     m.uc.mem_write(this + cs['cref'], inp['old_ref'])
@@ -218,9 +218,9 @@ def build(side, inp, pe, addrs, ctx):
     # mirrors the exe's native bLoading/pRes selection stores.
     stores = []
     if inp['sel'] == 'hit':
-        stores = [(CS_OURS['pres'], 4, inp['grow']), (CS_OURS['bload'], 4, 1)]
+        stores = [(CS['pres'], 4, inp['grow']), (CS['bload'], 4, 1)]
     elif inp['sel'] == 'miss':
-        stores = [(CS_OURS['pres'], 4, 0)]
+        stores = [(CS['pres'], 4, 0)]
     m.add_stub({'name': 'CProjectile::PlaySoundA', 'kind': 'code',
                 'addr': addrs['ps_ours'], 'conv': 'thiscall',
                 'nargs': 3, 'pop': 12, 'inline_ok': True,

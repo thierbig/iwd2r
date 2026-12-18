@@ -19,16 +19,15 @@ bDelete == 1 -> CScreenWorld::DeleteArea 0x693c60 on
 -- per-side blob address); else the undelete marker byte
 `pArea->field_AE6 = 1`; dtor 0x7fcc1a; return TRUE.
 
-The known layout drift is exercised head-on: exe CGameArea marker byte
-at +0xAE6, ours at +0xAF8 (+0x12 uniform after the CInfinity/
-CVisibilityMap packs shrank the embeds; CGameArea itself was never
-packed).  field_map is NOT usable here
+The layout offset is exercised head-on: exe CGameArea marker byte
+at +0xAE6, ours at the same +0xAE6 post-task-107 (the old +0x12 ours
+drift is gone; live-asserted in build).  field_map is NOT usable here
 (layout.field_map('CGameArea') is empty), so the area blob is placed
 per side so the write lands on a watched image address: exe's blob is
 its real CGameContainer::STATICBUFFER at 0x8D8FE4 (0x4000, writable;
 watch 'orig' = 0x8D8FE4+0xAE6 as a plain vanilla VA) and ours' blob is
 ?STATICBUFFER@CGameContainer@@2PAEA (0xECDC08, ours .data) minus OURS'
-live field_AE6 offset read from the build PDB, so ours' drifted write
+live field_AE6 offset read from the build PDB, so ours' write
 lands exactly ON the named symbol, which the image watch reads via
 ('map', name) -- real byte-vs-byte comparison (c430dc0 waiver-1
 standard).  Per-side image write addresses keep the write-seq entries
@@ -107,7 +106,7 @@ W = dict(session=1, host=0, hit=1, bdel=0)
 SETS = {
     'delete-hit': dict(W, bdel=1),     # bDelete == 1 -> CScreenWorld path
     'undelete-hit': dict(W, bdel=0),   # marker byte write (EQUAL(state) +
-                                       # image watch: the drifted offset)
+                                       # image watch: the live offset)
     'area-miss': dict(W, hit=0),       # GetArea -> NULL, skip, still TRUE
     'session-closed': dict(W, session=0),   # first guard -> FALSE
     'is-host': dict(W, host=1),             # second guard -> FALSE
@@ -146,10 +145,11 @@ def build(side, inp, pe, addrs, ctx):
         bc = layout.our_offsets(pdb, 'CBaldurChitin')
         assert bc['m_pObjectGame'][0] == EXE_CH_GAME
         assert bc['m_pEngineWorld'][0] == EXE_CH_WORLD
-        # ours' CGameArea tail drift, read live: exe 0xAE6, ours 0xAF8
-        # (+0x12 uniform; CGameArea never packed, per-side planting absorbs it)
+        # ours' CGameArea marker, read live: post-task-107 it sits AT the
+        # exe offset 0xAE6 (0x43b731 movb $1,0xae6(%eax)) - the old +0x12 tail
+        # drift is gone, both sides plant the same offset now
         area_field = layout.our_offsets(pdb, 'CGameArea')['field_AE6'][0]
-        assert area_field == 0xAF8, hex(area_field)
+        assert area_field == 0xAE6, hex(area_field)
 
     # area blob: exe = its real STATICBUFFER; ours = STATICBUFFER symbol
     # minus ours' live marker offset, so the write lands ON the symbol

@@ -65,8 +65,9 @@ Deltas the fixture carries:
     directly).  Both produce nFound in every arm -- 'returns' is u32,
     so -1 compares as 0xFFFFFFFF on both sides.
  9. Masks/exemptions: itv/ite `this` is the visibility sub-object --
-    exe area+0x860, ours area+0x870 (m_visibility 0x870 via layout) --
-    BLK-relative pointers DIFF per side -> arg_masks[0] = 0 on both.
+    area+0x860 on BOTH sides (post-task-107 ours' m_visibility sits at
+    the exe offset; live-asserted via layout) -- BLK-relative pointers
+    DIFF per side -> arg_masks[0] = 0 on both.
     GetCharacterPortraitNum's `this` IS comparable (raw m_pGame =
     arr-0x372C, same heap value both sides).  ta bytes are read with
     clean zero-extension on both sides yet masked 0xFF.  gs/rs OUT
@@ -168,9 +169,9 @@ def build(side, inp, pe, addrs, ctx):
     tg = layout.our_offsets(pdb, 'CGameTrigger')
     ours_trig = tg['m_triggerType'][0]
     assert ours_pgame == EXE_OFF_PGAME, hex(ours_pgame)
-    # ours' tail drift: exe m_lVertSortBack 0x9AE / m_visibility 0x860,
-    # ours +0x12 uniform (CGameArea never packed; embeds shrank)
-    assert ours_back == 0x9C4 and ours_vis == 0x870
+    # post-task-107 ours' embeds sit AT the exe offsets (m_lVertSortBack
+    # 0x9AE / m_visibility 0x860) - the old +0x12 tail drift is gone
+    assert ours_back == EXE_OFF_BACK and ours_vis == 0x860
     assert ours_width == ours_vis + 6
     assert ours_trig == 0x598, hex(ours_trig)
 

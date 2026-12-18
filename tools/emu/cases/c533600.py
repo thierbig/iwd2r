@@ -5,11 +5,12 @@ is the spray-projectile recursion: it computes the four spread offsets
 from the 8x32-byte direction table (dir*2 selects the row, offsets
 signed-divided by 100 -- exe imul 0x10624dd3/sar 6, ours imul
 0x51eb851f/sar 5, identical quotients over the byte-identical tables),
-operator-news a CProjectileSprayCell (0x2a2 exe / 0x2c8 ours), ctors it
+operator-news a CProjectileSprayCell (0x2a2 both sides post-task-107),
+ctors it
 from (m_animation->field_ac, m_animation->field_b0), clears the cell
 fields, plants the exe vptr 0x84e724 (exe only -- ours' cell keeps the
 pool zero and dispatches through a mapped page 0, waiver 4), copies
-this->field_2A0/2A1 (exe word [this+0x2a0]; ours bytes +0x2c4/+0x2c5)
+this->field_2A0/2A1 (word [this+0x2a0] both sides post-task-107)
 and nDir into the cell, SetSequenceDirection(cell, 0), SetPalette(cell,
 &this->m_palette), AddVisualToArea(cell, m_pArea, &pt1, m_posZ), then
 -- only when bSecondRow == 0 -- repeats the whole block for &pt2.  The
@@ -32,10 +33,11 @@ Waivers (all listing-verified under /tmp/task97-nsb9f):
 
  1. Stack-pool technique: operator new returns fixed STACK-region
     cells (0x10001000 + 0x300*k, scripted 'rets', unicorn zero-fills
-    the pool), so the exe/ours member-offset divergence inside the
-    cell (vptr plant, field_2A0 word vs bytes, direction word +0x1dc
-    vs +0x200, m_bHasHeight +0x16a vs +0x188) is invisible by
-    construction -- cell writes land in the dropped stack region and
+    the pool), so the (former, pre-task-107) exe/ours member-offset
+    divergence inside the cell (vptr plant, field_2A0 word vs bytes,
+    direction word +0x1dc vs +0x200, m_bHasHeight +0x16a vs +0x188)
+    stayed invisible by construction -- cell writes land in the dropped
+    stack region and
     every cell pointer normalizes to the generic 'STACK*'.  The
     per-set this-object state is planted per side at the per-side
     offsets, reconciled by field_mapped=True (class field map,
@@ -47,15 +49,15 @@ Waivers (all listing-verified under /tmp/task97-nsb9f):
     0xc625e0, 256 bytes equal) plus the call streams.
 
  2. SetPalette's palette argument is masked to 0: it is the
-    this-relative &this->m_palette (exe +0x19a, ours +0x1bc,
-    PDB-asserted).  The SetPalette RECEIVER is the cell's own
+    this-relative &this->m_palette (+0x19a on BOTH sides post-task-107,
+    ours live-read).  The SetPalette RECEIVER is the cell's own
     m_animation dword read (= 0 on both sides, zeroed pool) and stays
     unmasked; likewise SetSequenceDirection's cell receiver and its
     literal-0 argument are unmasked.
 
- 3. Operator-new size masked 0xFFFFFF00: exe 0x2a2 vs ours 0x2c8 --
-    the kept class-size packing family (CItem 0xEE / CAITrigger 0x56
-    / CMessageSetTrigger 0x62 relations); both fold to 0x200.  Layouts
+ 3. Operator-new size masked 0xFFFFFF00: both sides 0x2a2 post-task-107
+    (the kept class-size packing family, CItem 0xEE / CAITrigger 0x56
+    / CMessageSetTrigger 0x62 relations); folds to 0x200.  Layouts
     are NOT changed.
 
  4. Ours-only page-0 fake vtable: the exe plants vptr 0x84e724 into
@@ -98,7 +100,7 @@ import layout
 STACK_LO = 0x10000000           # machine.STACK_LO
 
 CELL0 = STACK_LO + 0x1000       # operator-new pool base ('STACK*' fold)
-CELL_STRIDE = 0x300             # >= max(0x2a2, 0x2c8), no cell overlap
+CELL_STRIDE = 0x300             # >= the 0x2a2 cell extent, no cell overlap
 POOL_N = 16                     # covers the max R(4,0)=14 cells
 
 # exe literals (CProjectileSprayCell / CProjectileBAM)
@@ -117,7 +119,7 @@ CASE = {
                     'ABVCPoint@@FFH@Z'),
     'convention': 'thiscall',
     'this_class': 'CProjectileSprayCell',
-    'this_size': 0x2A2,         # exe extent 0x2a2; ours grows via ctx
+    'this_size': 0x2A2,         # exe extent 0x2a2 (ours matches post-task-107)
     'members': (),
     'field_mapped': True,
     'vptr_norm': False,
@@ -152,16 +154,19 @@ def _geo(side, pe):
                 'bhh': EXE_BHH, 'w2a0': EXE_W2A0, 'w2a1': EXE_W2A1}
     pdb = Path(pe.path).with_suffix('.pdb')
     tr = layout.our_offsets(pdb, 'CProjectileSprayCell')
-    assert tr['m_animation'][0] == 0x1AC
-    assert tr['m_pArea'][0] == 0x100
-    assert tr['m_posZ'][0] == 0xE
-    assert tr['m_bHasHeight'][0] == 0x180
-    assert tr['field_2A0'][0] == 0x2BE
-    assert tr['field_2A1'][0] == 0x2BF
-    assert tr['field_2A0'][0] + 1 == tr['field_2A1'][0]
+    # post-task-107 ours' CProjectileSprayCell sits AT the exe offsets
+    # (anim/area/bhh/field_2A0 all exe now); the old +0x1C drift is gone.
+    # field_2A1 no longer has its own PDB symbol (field_2A0 is one 2-byte
+    # field) - it stays the second byte at field_2A0+1 == EXE_W2A1
+    assert tr['m_animation'][0] == EXE_ANIM
+    assert tr['m_pArea'][0] == EXE_AREA
+    assert tr['m_posZ'][0] == EXE_POSZ
+    assert tr['m_bHasHeight'][0] == EXE_BHH
+    assert tr['field_2A0'][0] == EXE_W2A0
+    assert tr['field_2A0'][0] + 1 == EXE_W2A1
     return {'anim': tr['m_animation'][0], 'area': tr['m_pArea'][0],
             'posz': tr['m_posZ'][0], 'bhh': tr['m_bHasHeight'][0],
-            'w2a0': tr['field_2A0'][0], 'w2a1': tr['field_2A1'][0]}
+            'w2a0': tr['field_2A0'][0], 'w2a1': tr['field_2A0'][0] + 1}
 
 
 def build(side, inp, pe, addrs, ctx):

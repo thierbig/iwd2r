@@ -53,13 +53,13 @@ Waivers (all listing-verified under /tmp/task97-nsb9f):
     -> recorded as 'STACK*' -- the trail arithmetic itself was
     verified by listing comparison: divisors 4*delta/3, delta, 2*delta/
     3 (exe <<2/imul 0x55555556, raw, lea+imul; ours identical ternaries
-    over m_deltaX/m_deltaY 0xa4/0xa8 vs 0xc0/0xc4), x = (pos.x +
+    over m_deltaX/m_deltaY, both sides 0xa4/0xa8 post-task-107), x = (pos.x +
     SECOND-rand % 5 - 2) << 10 - div, y with the FIRST rand (exe
     0x52ee44..0x52f01d / ours 0x6d92b0..0x6d936c); target contents
     never reach the record on either side.
 
- 3. Object-array alignment: exe reaches the CGameObjectArray at
-    game+0x372c, ours at game+m_cObjectArray (0x36f8, PDB-asserted);
+ 3. Object-array alignment: both sides reach the CGameObjectArray at
+    game+0x372c (exe literal; ours m_cObjectArray live-asserted);
     the array object sits at BLK_LO+0x8000 ('sent:anim'), game =
     A_obj - arr and chitin = game - m_pObjectGame (0x1c54,
     PDB-asserted) PER SIDE with the per-side global planted (exe
@@ -254,22 +254,26 @@ def _geo(side, pe):
     go = layout.our_offsets(pdb, 'CGameObject')
     ig = layout.our_offsets(pdb, 'CInfGame')
     ch = layout.our_offsets(pdb, 'CBaldurChitin')
-    assert tr['m_pos'][0] == 0x6
-    assert tr['m_posZ'][0] == 0xE
-    assert tr['m_id'][0] == 0x5C
-    assert tr['m_pArea'][0] == 0x100
-    assert tr['m_deltaX'][0] == 0xB8
-    assert tr['m_deltaY'][0] == 0xBC
-    assert tr['m_nSparkleColour'][0] == 0xAC
-    assert tr['m_bSparkle'][0] == 0xF8
-    assert tr['m_sound'][0] == 0x104
-    assert tr['m_strikesLeft'][0] == 0x2C6
-    assert tr['m_lingerPeriod'][0] == 0x2CC
-    assert tr['m_lingerCountdown'][0] == 0x2CE
-    assert tr['m_trailColorRanges'][0] == 0x4D8
-    assert tr['m_trailTick'][0] == 0x4DF
-    assert ig['m_cObjectArray'][0] == 0x372C
-    assert ch['m_pObjectGame'][0] == 0x1C54
+    # post-task-107 ours' CProjectileExplodingFlame sits AT the exe
+    # offsets - the old ours-vs-exe drift (pArea/deltas/sparkle/sound/
+    # strikes/linger/trail) is gone, so the live reads assert against
+    # the exe listing literals
+    assert tr['m_pos'][0] == EXE_POS
+    assert tr['m_posZ'][0] == EXE_POSZ
+    assert tr['m_id'][0] == EXE_MID
+    assert tr['m_pArea'][0] == EXE_AREA
+    assert tr['m_deltaX'][0] == EXE_DX
+    assert tr['m_deltaY'][0] == EXE_DY
+    assert tr['m_nSparkleColour'][0] == EXE_COL
+    assert tr['m_bSparkle'][0] == EXE_SPARK
+    assert tr['m_sound'][0] == EXE_SND
+    assert tr['m_strikesLeft'][0] == EXE_STRIKES
+    assert tr['m_lingerPeriod'][0] == EXE_LPER
+    assert tr['m_lingerCountdown'][0] == EXE_LCNT
+    assert tr['m_trailColorRanges'][0] == EXE_RANGES
+    assert tr['m_trailTick'][0] == EXE_TICK
+    assert ig['m_cObjectArray'][0] == EXE_ARR
+    assert ch['m_pObjectGame'][0] == EXE_POG
     return {'pos': tr['m_pos'][0], 'posz': tr['m_posZ'][0],
             'speed': tr['m_speed'][0], 'tid': tr['m_targetId'][0],
             'tpos': tr['m_targetPos'][0], 'state': tr['m_nState'][0],

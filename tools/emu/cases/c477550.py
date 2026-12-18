@@ -115,7 +115,10 @@ EXE_ADDTAIL = 0x7FBE4E                   # real MFC CPtrList::AddTail entry
 OURS_LISTS = ('m_lVertSortAdd', 'm_lVertSortBackAdd',
               'm_lVertSortFlightAdd', 'm_lVertSortRemove',
               'm_lVertSortBackRemove', 'm_lVertSortFlightRemove')
-OURS_BASES_EXPECTED = (0x9F8, 0xA14, 0xA30, 0xA4C, 0xA68, 0xA84)
+# post-task-107: ours' vert-sort lists sit AT the exe offsets - adds
+# base+4 = EXE_ADD_HEADS (0x9EA/0xA06/0xA22), removes base = EXE_RM_BASES
+# (rms used as base+4).  The old ours +0x12 tail drift is gone.
+OURS_BASES_EXPECTED = (0x9E6, 0xA02, 0xA1E, 0xA3A, 0xA56, 0xA72)
 
 CHITIN = None    # fixed chitin address, set from BLK_LO in build
 WORLD = None     # fixed fake engine-world address

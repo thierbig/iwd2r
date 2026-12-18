@@ -1,11 +1,12 @@
 """emu case 0x52D430 CProjectileExploding::AreaEffect (ours 0x6d9e90).
 
 AreaEffect(unsigned char arg) is the exploding-projectile splash
-resolver.  Gate m_bPreScan (exe +0x2b0 / ours +0x2d8): zero -> ret = 1,
-flag = 1, straight to the round-2 block; non-zero -> round 1
+resolver.  Gate m_bPreScan (exe +0x2b0; ours also +0x2b0 post-task-107,
+live-asserted): zero -> ret = 1, flag = 1, straight to the round-2
+block; non-zero -> round 1
  GetAllInRange + GetAllInRangeBack at the INNER range (m_preCheckRange
-0x2a2/0x2ca), count test (zero -> ret 0 exit past the tail), then
-RemoveAll and round 2 at the OUTER range (m_strikeRange 0x2a0/0x2c8).
+0x2a2 both sides), count test (zero -> ret 0 exit past the tail), then
+RemoveAll and round 2 at the OUTER range (m_strikeRange 0x2a0 both sides).
 Round 2's count -> ret; head test: zero -> tail (flag -> one virtual
 0x88 call), non-zero -> the walk: per node GetShare(id) against the
 game's object array (SUCCESS static gate), a mask virtual (slot 1)
@@ -51,13 +52,13 @@ Waivers (all listing-verified under /tmp/task97-nsb9f):
 
  4. Member-address arguments (GI/Back &center/&type/&terrain and the
     CResRef copy src) are masked 0xFFFF0000: `this` is allocated first
-    at BLK_LO, so member addresses fold to 'this' on both sides and
-    the exe/ours member-offset divergence (center +6/+8, type
-    +0x2b4/+0x2dc, terrain +0xd0/+0xec, sourceRes +0x18a/+0x1ac) never
-    reaches the record.
+    at BLK_LO, so member addresses fold to 'this' on both sides; the
+    old exe/ours member-offset divergence is gone post-task-107 (both
+    sides sit at the exe offsets: center +6, type +0x2b4, terrain
+    +0xd0, sourceRes +0x18a, live-asserted from ours' PDB).
 
- 5. Object-array alignment: exe reaches the CGameObjectArray at
-    game+0x372c, ours at game+m_cObjectArray (0x36f8, PDB-asserted).
+ 5. Object-array alignment: both sides reach the CGameObjectArray at
+    game+0x372c (exe literal; ours m_cObjectArray live-asserted).
     The shared array object is placed at BLK_LO+0x8000 ('sent:anim');
     game = A_obj - arr-offset and chitin = game - m_pObjectGame
     (0x1c54, PDB-asserted) PER SIDE, and the per-side chitin global
@@ -230,24 +231,27 @@ def _geo(side, pe):
     sp = layout.our_offsets(pdb, 'CGameSprite')
     ig = layout.our_offsets(pdb, 'CInfGame')
     ch = layout.our_offsets(pdb, 'CBaldurChitin')
-    assert tr['m_pos'][0] == 0x6
-    assert tr['m_posVertList'][0] == 0x16
-    assert tr['m_id'][0] == 0x5C
-    assert tr['m_callBackProjectile'][0] == 0x7C
-    assert tr['m_effectList'][0] == 0x80
-    assert tr['m_terrainTable'][0] == 0xE4
-    assert tr['m_pArea'][0] == 0x100
-    assert tr['m_nSpellLevel'][0] == 0x1A0
-    assert tr['m_sourceRes'][0] == 0x1A4
-    assert tr['m_strikeRange'][0] == 0x2C0
-    assert tr['m_preCheckRange'][0] == 0x2C2
-    assert tr['m_childProjectileType'][0] == 0x2C4
-    assert tr['m_bPreScan'][0] == 0x2D0
-    assert tr['m_targetType'][0] == 0x2D4
-    assert tr['m_bCheckNonSprites'][0] == 0x314
-    assert ig['m_cObjectArray'][0] == 0x372C
-    assert ch['m_pObjectGame'][0] == 0x1C54
-    assert sp['m_posOld'][0] == 0x5362
+    # post-task-107 ours' CProjectileExploding sits AT the exe offsets -
+    # the old ours-vs-exe drift (center/type/terrain/sourceRes/...) is
+    # gone, so the live reads assert against the exe listing literals
+    assert tr['m_pos'][0] == EXE_POS
+    assert tr['m_posVertList'][0] == EXE_VLIST
+    assert tr['m_id'][0] == EXE_MID
+    assert tr['m_callBackProjectile'][0] == EXE_REL
+    assert tr['m_effectList'][0] == EXE_HEAD - 4
+    assert tr['m_terrainTable'][0] == EXE_TERR
+    assert tr['m_pArea'][0] == EXE_AREA
+    assert tr['m_nSpellLevel'][0] == EXE_LVL
+    assert tr['m_sourceRes'][0] == EXE_SRC
+    assert tr['m_strikeRange'][0] == EXE_RO
+    assert tr['m_preCheckRange'][0] == EXE_RI
+    assert tr['m_childProjectileType'][0] == EXE_CNT
+    assert tr['m_bPreScan'][0] == EXE_PRE
+    assert tr['m_targetType'][0] == EXE_TYPE
+    assert tr['m_bCheckNonSprites'][0] == EXE_NS
+    assert ig['m_cObjectArray'][0] == EXE_ARR
+    assert ch['m_pObjectGame'][0] == EXE_POG
+    assert sp['m_posOld'][0] == EXE_CACHE
     return {'pos': tr['m_pos'][0], 'vlist': tr['m_posVertList'][0],
             'terr': tr['m_terrainTable'][0], 'area': tr['m_pArea'][0],
             'mid': tr['m_id'][0],
