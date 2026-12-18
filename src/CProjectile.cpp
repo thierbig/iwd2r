@@ -5024,6 +5024,87 @@ IcewindCProjectileChainLightning::IcewindCProjectileChainLightning(const std::se
     field_1C2 = FALSE;
 }
 
+// 0x57C7B0
+// Records the struck target, then chains: the nearest object to it
+// (GetNearest's nNearest steps 0..20 until it names one this chain has not
+// struck yet) gets a fresh carrier with the struck set and copies of this
+// carrier's effects, fired from the struck target's point. The first hop
+// halves the damage dice; a damage effect whose caster level no longer
+// exceeds the number of struck targets ends the chain. Either way the base
+// delivery runs last.
+void IcewindCProjectileChainLightning::DeliverEffects()
+{
+    m_struckTargets.insert(m_targetId);
+
+    CGameObjectArray* pObjectArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+    CGameObject* pObject;
+    if (pObjectArray->GetShare(m_targetId, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE)
+        == CGameObjectArray::SUCCESS) {
+        CGameArea* pArea = pObject->m_pArea;
+        UTIL_ASSERT(pArea != NULL);
+        pObjectArray->ReleaseShare(m_targetId, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+
+        BYTE nNearest = 0;
+        LONG nTarget = 0;
+        for (;;) {
+            LONG nPrevious = nTarget;
+            CAIObjectType type(CAIObjectType::ANYONE);
+            nTarget = pArea->GetNearest(m_targetId,
+                type,
+                0x7FFF,
+                m_pArea->m_visibleTerrainTable,
+                TRUE,
+                TRUE,
+                TRUE,
+                nNearest,
+                FALSE);
+            if (nTarget == nPrevious || nTarget == CGameObjectArray::INVALID_INDEX || nNearest > 20) {
+                CProjectile::DeliverEffects();
+                return;
+            }
+            nNearest++;
+            if (m_struckTargets.find(nTarget) == m_struckTargets.end()) {
+                break;
+            }
+        }
+
+        IcewindCProjectileChainLightning* pChild = new IcewindCProjectileChainLightning(m_struckTargets);
+
+        CGameObject* pNext;
+        if (pObjectArray->GetShare(nTarget, CGameObjectArray::THREAD_ASYNCH, &pNext, INFINITE)
+            == CGameObjectArray::SUCCESS) {
+            CPoint pt = pNext->GetPos();
+            LONG nId = pNext->m_id;
+            pObjectArray->ReleaseShare(nTarget, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+
+            POSITION pos = m_effectList.GetHeadPosition();
+            while (pos != NULL) {
+                CGameEffect* pEffect = m_effectList.GetNext(pos)->Copy();
+                if (pEffect->m_effectID == CGAMEEFFECT_DAMAGE) {
+                    if (m_struckTargets.size() == 1) {
+                        pEffect->m_numDice >>= 1;
+                    }
+                    if (m_struckTargets.size() >= static_cast<BYTE>(pEffect->m_casterLevel)) {
+                        // NOTE: The original (0x57CA63 to 0x57C9E2) deletes
+                        // the carrier but leaks this copy.
+                        delete pEffect;
+                        delete pChild;
+                        CProjectile::DeliverEffects();
+                        return;
+                    }
+                }
+                pChild->AddEffect(pEffect);
+            }
+
+            pChild->Fire(m_pArea, m_id, nId, pt, m_posZ, 0);
+        } else {
+            delete pChild;
+        }
+    }
+
+    CProjectile::DeliverEffects();
+}
+
 // 0x57D390
 // The rebounding bolt: the older, wall-rebounding LightnT carrier. The
 // base binds the cell, the strike tracker's ctor 0x55ACC0 runs as the

@@ -193,9 +193,8 @@ public:
     // (0x5250B0) news 0x2BE bytes — the native class size — and hands the
     // ctor a set freshly built on its stack.
     explicit IcewindCProjectileChainLightning(const std::set<LONG>& struckTargets);
-    // Slot 0x0078 is not declared: DeliverEffects (0x57C7B0) is parked
-    // (docs/wso/import-parked/57C7B0.json), so the class inherits the base
-    // virtual for that slot.
+    // 0x57C7B0. Chains to the nearest target not yet struck.
+    /* 0078 */ void DeliverEffects() override;
     // The ids this carrier has already struck (exe std::set internals: _Myhead
     // 0x2B2, _Multi 0x2B6, _Mysize 0x2BA, NIL sentinel 0x8D48B4, refcount
     // 0x8D48B0; native size 0x2BE). It is the last member, so the VC6-vs-ours
