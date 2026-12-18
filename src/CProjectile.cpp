@@ -4816,6 +4816,129 @@ void IcewindCProjectileScorcher::Fire(CGameArea* pArea, LONG source, LONG target
     DeliverEffects();
 }
 
+// 0x57B210
+// One tick of the wave: count the tick, end the wave (removed, deleted)
+// once its life span runs out, track the target point and height, turn
+// the caster toward it, re-anchor at the caster's launch point, forget the
+// struck ids every m_clearPeriod ticks and strike every m_strikePeriod
+// ticks, then re-aim the segments from the caster to the target.
+void IcewindCProjectileScorcher::AIUpdate()
+{
+    m_tickCount++;
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    if (m_lifeSpan == 0) {
+        RemoveFromArea();
+        if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Delete(m_id,
+                CGameObjectArray::THREAD_ASYNCH,
+                NULL,
+                INFINITE)
+            == CGameObjectArray::SUCCESS) {
+            delete this;
+        }
+        return;
+    }
+
+    m_lifeSpan--;
+    m_animation->FrameAdvance();
+
+    if (m_targetId != CGameObjectArray::INVALID_INDEX) {
+        CGameObject* pTarget;
+        BYTE rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pTarget,
+            INFINITE);
+        if (rc != CGameObjectArray::SUCCESS) {
+            RemoveSelf();
+            return;
+        }
+
+        if (m_pArea != pTarget->m_pArea) {
+            LONG nTargetId = m_targetId;
+            RemoveSelf();
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nTargetId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+            return;
+        }
+
+        m_targetPos = pTarget->GetPos();
+        m_deltaZ = pTarget->m_posZ - m_posZ;
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+    } else {
+        m_deltaZ = 0;
+    }
+
+    CGameObject* pSource;
+    BYTE rc;
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(m_sourceId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pSource,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        return;
+    }
+
+    if (pSource->GetObjectType() == CGameObject::TYPE_SPRITE) {
+        CGameSprite* pSprite = static_cast<CGameSprite*>(pSource);
+        m_nDirection = pSprite->GetDirection(m_targetPos);
+        pSprite->SetDirection(m_nDirection);
+    } else {
+        m_nDirection = GetDirection(m_targetPos);
+    }
+    SetSequenceDirection(NULL);
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_sourceId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    GetSourcePosition(m_sourceId, m_pos, TRUE);
+
+    if (m_tickCount % m_clearPeriod == 1) {
+        m_struckTargets.clear();
+    }
+
+    if (m_tickCount % m_strikePeriod == 1) {
+        if (m_struckTargets.find(m_strikeTarget) == m_struckTargets.end()) {
+            Strike(m_strikeTarget, TRUE);
+            m_struckTargets.insert(m_strikeTarget);
+        }
+        GatherTargets();
+    }
+
+    m_posExactX = m_pos.x << CGameSprite::EXACT_SCALE;
+    m_posExactY = ((m_pos.y << CGameSprite::EXACT_SCALE) << 2) / 3;
+
+    LONG dx = m_targetPos.x - m_pos.x;
+    LONG dy = (m_targetPos.y << 2) / 3 - (m_pos.y << 2) / 3;
+    LONG nDistance = static_cast<LONG>(sqrt(static_cast<double>(dx * dx + dy * dy)) + 0.5);
+    // NOTE: The original divides by m_speed (0x57B724) and by the BYTE
+    // segment count (0x57B73F, 0x57B752) unchecked; a zero speed or a
+    // count that wraps to 0 would fault there. Ours ends the wave on a
+    // zero speed and leaves the step untouched on a zero count.
+    if (nDistance == 0 || m_speed == 0) {
+        m_lifeSpan = 0;
+        m_nSegments = 0;
+    } else {
+        m_nSegments = static_cast<BYTE>((m_speed + nDistance - 1) / m_speed);
+        if (m_nSegments != 0) {
+            m_deltaX = (dx << CGameSprite::EXACT_SCALE) / m_nSegments;
+            m_deltaY = (dy << CGameSprite::EXACT_SCALE) / m_nSegments;
+        }
+    }
+
+    m_sound.SetCoordinates(m_pos.x, m_pos.y, m_posZ);
+}
+
 // 0x57B780
 void IcewindCProjectileScorcher::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurface)
 {
