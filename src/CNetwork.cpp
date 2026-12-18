@@ -1920,7 +1920,9 @@ BOOLEAN CNetwork::KickPlayer(PLAYER_ID dpID, BOOLEAN bAIResponsible)
 
     if (v2 == TRUE) {
         CString sText;
-        sText.Format(" %s: %s", (LPCSTR)sKickedPlayerName, (LPCSTR)m_sDroppedGame);
+        // exe reads m_sLeftGame.m_pchData (0x7a6ddb mov ecx,[esi+0x6f4];
+        // m_sLeftGame sits at this+0x6F4), not m_sDroppedGame
+        sText.Format(" %s: %s", (LPCSTR)sKickedPlayerName, (LPCSTR)m_sLeftGame);
         sText.SetAt(0, sText.GetLength() - 1);
 
         BYTE* pData = CreateCopyMessage((LPCSTR)sText,
