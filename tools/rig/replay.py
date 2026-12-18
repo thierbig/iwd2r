@@ -281,6 +281,191 @@ def scenario_auto_pause(script):
         sys.exit('replay: %s' % e)
 
 
+SAVE_SIGNATURE = b'GAMEV2.2'
+SAVES_LINE = re.compile(r'^#\s*saves:\s*(.*?)\s*$', re.IGNORECASE)
+SAVES_MODES = ('empty', 'load')
+MPSAVE = 'mpsave'
+MPSAVE_OWN = 'default'
+
+
+def scenario_saves(script):
+    """A scenario's "# saves: MODE" header (oracle.header_saves): "empty"
+    starts with no saves, "load" starts with only the --load save (which the
+    run must be given). The header is the comment and blank lines before
+    the first command. Exits for a bad or repeated line, as oracle.py does."""
+    with open(script, encoding='utf-8') as f:
+        text = f.read()
+    found = None
+    for number, raw in enumerate(text.split('\n'), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        if not line.startswith('#'):
+            break
+        m = SAVES_LINE.match(line)
+        if not m:
+            continue
+        if found is not None:
+            sys.exit('replay: %s: line %d: a second "# saves:" line'
+                     % (script, number))
+        if m.group(1).lower() not in SAVES_MODES:
+            sys.exit('replay: %s: line %d: "# saves:" takes %s, not %r'
+                     % (script, number, ' or '.join(SAVES_MODES),
+                        m.group(1)))
+        found = m.group(1).lower()
+    return found
+
+
+def entry_named(folder, name):
+    """folder's entry named name in any case (the game's file system is
+    Windows'), or folder/name when there is none."""
+    try:
+        for entry in os.listdir(folder):
+            if entry.lower() == name.lower():
+                return os.path.join(folder, entry)
+    except OSError:
+        pass
+    return os.path.join(folder, name)
+
+
+def is_save(folder):
+    """True when folder is a save the game lists (SAVE_SIGNATURE)."""
+    try:
+        with open(entry_named(folder, 'ICEWIND2.GAM'), 'rb') as f:
+            return f.read(len(SAVE_SIGNATURE)) == SAVE_SIGNATURE
+    except OSError:
+        return False
+
+
+def save_plan(script, load):
+    """A run's save plan as oracle.save_plan builds it: {'mode': 'load',
+    'load': the save folder} with --load, else {'mode': 'empty', 'load':
+    None}. A "# saves: load" scenario needs --load; --load needs a save
+    folder (an ICEWIND2.GAM starting with GAMEV2.2) not named default."""
+    mode = scenario_saves(script)
+    if load is None:
+        if mode == 'load':
+            sys.exit('replay: %s starts from a save ("# saves: load"); '
+                     'give one with --load' % script)
+        return {'mode': 'empty', 'load': None}
+    load = os.path.abspath(load)
+    if not is_save(load):
+        sys.exit('replay: --load %s is not a save folder (no ICEWIND2.GAM '
+                 'starting with %s)' % (load, SAVE_SIGNATURE.decode()))
+    if os.path.basename(load).lower() == MPSAVE_OWN:
+        sys.exit('replay: --load %s: the game keeps its own folder of that '
+                 'name; copy the save under another name' % load)
+    return {'mode': 'load', 'load': load}
+
+
+def mpsave_entries(mpsave):
+    """mpsave's entries but the game's own folder, in name order."""
+    try:
+        names = os.listdir(mpsave)
+    except OSError:
+        return []
+    return sorted(n for n in names if n.lower() != MPSAVE_OWN)
+
+
+def remove_entry(path):
+    if os.path.isdir(path) and not os.path.islink(path):
+        shutil.rmtree(path)
+    else:
+        os.remove(path)
+
+
+def same_tree(a, b):
+    """True when folders a and b hold the same files with the same bytes."""
+    def files(root):
+        out = {}
+        for folder, _, names in os.walk(root):
+            for name in names:
+                path = os.path.join(folder, name)
+                out[os.path.relpath(path, root)] = path
+        return out
+    fa, fb = files(a), files(b)
+    if set(fa) != set(fb):
+        return False
+    for rel, path in fa.items():
+        with open(path, 'rb') as x, open(fb[rel], 'rb') as y:
+            if x.read() != y.read():
+                return False
+    return True
+
+
+def harvest(path, dest):
+    """Moves the entry at path to dest (copied, then deleted)."""
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    if os.path.isdir(path) and not os.path.islink(path):
+        shutil.copytree(path, dest)
+    else:
+        shutil.copyfile(path, dest)
+    remove_entry(path)
+
+
+def prepare_saves(game, out, plan):
+    """Stage a save plan on the copy for one recording, as oracle.py's
+    prepared_saves does: mpsave's own entries other than default move aside
+    (game/mpsave-aside is outside the sandbox's game folder; see oracle's
+    save section), the --load save is copied in under its own name so it is
+    the load screen's first slot. Returns the state restore_saves wants."""
+    mpsave = entry_named(game, MPSAVE)
+    os.makedirs(mpsave, exist_ok=True)
+    aside = os.path.join(os.path.dirname(os.path.abspath(game)),
+                         'mpsave-aside')
+    # A recording that died before restore_saves put its entries back: put
+    # them back before taking this run's out.
+    if os.path.isdir(aside):
+        for name in mpsave_entries(aside):
+            target = os.path.join(mpsave, name)
+            if os.path.lexists(target):
+                remove_entry(target)
+            os.rename(os.path.join(aside, name), target)
+        shutil.rmtree(aside)
+    taken = mpsave_entries(mpsave)
+    os.makedirs(aside, exist_ok=True)
+    for name in taken:
+        os.rename(os.path.join(mpsave, name), os.path.join(aside, name))
+    slot = None
+    if plan['load']:
+        slot = os.path.basename(plan['load'].rstrip('/\\'))
+        shutil.copytree(plan['load'], os.path.join(mpsave, slot))
+        print('staged save %s as %s' % (plan['load'],
+                                        os.path.join(mpsave, slot)))
+    return {'plan': plan, 'mpsave': mpsave, 'aside': aside, 'slot': slot,
+            'out': out}
+
+
+def restore_saves(state):
+    """Undo prepare_saves after the sandbox is gone: the loaded copy is
+    removed when the run did not write over it (same_tree), every other
+    entry the run made moves into out/saves/<name> (harvest), and the
+    copy's own saves move back from aside."""
+    plan = state['plan']
+    mpsave = state['mpsave']
+    aside = state['aside']
+    out = state['out']
+    slot = state['slot']
+    made = []
+    for name in mpsave_entries(mpsave):
+        path = os.path.join(mpsave, name)
+        loaded_copy = name == slot and plan['load'] and same_tree(
+            path, plan['load'])
+        if loaded_copy:
+            remove_entry(path)
+        else:
+            harvest(path, os.path.join(out, 'saves', name))
+            made.append(name)
+    if os.path.isdir(aside):
+        for name in mpsave_entries(aside):
+            os.rename(os.path.join(aside, name), os.path.join(mpsave, name))
+        shutil.rmtree(aside)
+    if made:
+        print('saves: the run made %s (in %s)'
+              % (', '.join(made), os.path.join(out, 'saves')))
+    return made
+
+
 def _option_key(text, key, value):
     """icewind2.ini's text with the [Game Options] key set to value or
     removed (None). Raises ValueError when there is no [Game Options]
@@ -708,6 +893,7 @@ def run_record(args):
     fixtures = scenario_fixtures(script)
     cheats = scenario_cheats(script)
     auto_pause = scenario_auto_pause(script)
+    saves = save_plan(script, args.load)
     if args.deploy_runtime:
         deploy_runtime(build, args.syswow64)
     game = copy_vanilla(args.vanilla, args.game, args.install_hint)
@@ -755,7 +941,9 @@ def run_record(args):
     prior_auto_pause = None
     prior_fixtures = []
     prior_console = None
+    save_state = None
     try:
+        save_state = prepare_saves(game, out, saves)
         prior_console = prepare_console_ini(game)
         if cheats:
             try:
@@ -797,6 +985,8 @@ def run_record(args):
         if prior_fixtures:
             restore_character_fixtures(game, prior_fixtures)
         restore_console_ini(game, prior_console)
+        if save_state is not None:
+            restore_saves(save_state)
 
     def read(name):
         path = os.path.join(results, name)
@@ -872,6 +1062,7 @@ def run_compare(args):
     fixtures = scenario_fixtures(script)
     cheats = scenario_cheats(script)
     auto_pause = scenario_auto_pause(script)
+    saves = save_plan(script, args.load)
     exe = args.exe or os.path.join(root, 'build', 'linux-gcc', 'iwd2r')
     if not os.path.isfile(exe):
         sys.exit('replay: no Linux engine at %s' % exe)
@@ -902,7 +1093,8 @@ def run_compare(args):
             if fixtures:
                 prior_fixtures = prepare_character_fixtures(game, fixtures)
             oracle.run_ours(exe, game, script, actions, args.seed, timeout,
-                            oracle.REPLAY_DUMP_EVERY, run_dir, 'ours')
+                            oracle.REPLAY_DUMP_EVERY, run_dir, 'ours',
+                            saves=saves)
         finally:
             if cheats_staged:
                 restore_cheats_ini(game, prior_cheats)
@@ -952,6 +1144,9 @@ def main(argv=None):
                         help='docs/rand-trace.md: 1 or 2 '
                              '(rand.txt beside the dumps)')
     record.add_argument('--timeout', type=int, default=180)
+    record.add_argument('--load', metavar='SAVE',
+                        help='a save folder copied into mpsave before the run '
+                             '(required by "# saves: load")')
     record.add_argument('--vanilla', default=r'C:\iwd2r-cos\oracle\game',
                         help='the verified vanilla copy to copy')
     record.add_argument('--game', default=r'C:\iwd2r-cos\replay\game',
@@ -988,6 +1183,8 @@ def main(argv=None):
     compare.add_argument('--exe', help='our engine (default: '
                          'build/linux-gcc/iwd2r)')
     compare.add_argument('--seed', type=int, default=1)
+    compare.add_argument('--load', metavar='SAVE',
+                        help='a save folder for a "# saves: load" scenario')
     compare.add_argument('--timeout', type=int, default=None,
                          help='seconds (default: the scenario header)')
     compare.set_defaults(func=run_compare)

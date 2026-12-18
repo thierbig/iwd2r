@@ -622,6 +622,47 @@ TEST_CASE("store: buying takes the gold and puts the item in a free slot", "[sto
     pStore->DeleteStore();
 }
 
+TEST_CASE("store: an inn opens the rooms panel, the party is in range and the requester item owns control 0", "[store][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<CGameSprite*> party = NewGameWithParty(2);
+    if (party.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CScreenStore* pStore = g_pBaldurChitin->m_pEngineStore;
+    // 11CAHLHY is a type-2 inn: StartStore must take the rooms arm (panel 7)
+    // instead of asserting; this used to hit the default arm.
+    pStore->StartStore(party[1]->GetAIType(), party[0]->GetAIType(), CResRef("11CAHLHY"));
+    REQUIRE(pStore->m_pStore != NULL);
+    CHECK(pStore->m_pStore->GetType() == 2);
+    CHECK(pStore->GetDefaultMainPanel() == 7);
+    // IsCharacterInRange shares the proprietor's own object id, not a party
+    // portrait lookup; party[1] is a separate creature in the same area.
+    CHECK(pStore->IsCharacterInRange(0) == TRUE);
+    // Single-player store screen has no chat edit: the status call is empty
+    // and must not assert on the single-player button bar (panel 3).
+    CString sChatText;
+    BOOL bInputCapture = TRUE;
+    pStore->GetChatEditBoxStatus(sChatText, bInputCapture);
+    CHECK(sChatText == "");
+    CHECK(bInputCapture == FALSE);
+    // Panel 20 control 0 is CUIControlButtonStoreRequesterItem, not another
+    // button: the factory's id-0 arm used to fall through to the Cancel button
+    // and the requester's m_resRef write corrupted the button.
+    CUIPanel* pRequester = pStore->m_cUIManager.GetPanel(20);
+    REQUIRE(pRequester != NULL);
+    CUIControlBase* pItemButton = pRequester->GetControl(0);
+    REQUIRE(pItemButton != NULL);
+    CHECK(dynamic_cast<CUIControlButtonStoreRequesterItem*>(pItemButton) != NULL);
+    pStore->DeleteStore();
+}
+
 namespace {
 
 // The inventory screen's panels, loaded as a new game's engines load them.

@@ -9,5 +9,6 @@
   "load",
   "save",
   "spellbook",
-  "options"
+  "options",
+  "store"
 ]

@@ -168,6 +168,7 @@ The guards in `src/render/api.h` leave these for the renderer that first draws t
 
 ## Resting, stores and import (from project 3, milestone 4, rest-store)
 
+- **Known exe defect at 0x74B48C (`CGameSprite::LeaveAreaLUA` opening `ReleaseDeny`, double release on `MOVETOAREA`).** `CGameArea::AIUpdate` holds a deny across `ExecuteAction` -> `LeaveAreaLUA`, and `LeaveAreaLUA` releases it at 0x74B48C; when the action returns to the AI update, `ReleaseDeny` runs again and can assert on a deny count of 0 (`CGameObjectArray.cpp:279`, exe `0x59A010+0x2B3`). This is the original's behaviour, kept (ruling on #219: don't change `LeaveAreaLUA`/`AIUpdate`; record the defect and keep the abort). The store scenarios start from a docks save instead of using the console route; the comment at `src/CGameSprite.cpp` records the address.
 - Rest encounters: `CGameArea::CheckRestEncounter` (0x46FEA0) is not ported; `RestPartyPrivate` has a TODO where the original calls it, so a rest is never interrupted and draws none of the encounter's `rand()` calls.
 - The Rest action handler `CGameSprite` 0x7500F0 (spell memorization refresh after a rest) is not ported.
 - `CanRestParty`'s last check, `CGameObjectArray` 0x5C9300 (no resting while any sprite has spell state 46 or 47), is a TODO that always passes.

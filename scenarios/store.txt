@@ -1,0 +1,197 @@
+# #219 store: the main store visit from the docks save (ruling (c): the
+# store scenarios start from a save; the console MOVETOAREA cheat route is
+# not the entry). Resolution=800, cheats on for the MOVETOAREA between the
+# two interiors.
+#
+# The fixture: scenarios/saves/000000004-Docks Save/ is the save folder
+# scenarios/pending/store_fixture.txt makes ("Docks Save": Probe the level-1
+# fighter in The Weeping Widow, AR1104, with Dock_Goblin_Quest and
+# Know_Guthe_Trade set, 50000 gold, five 00POTN01 potions, a spare 00STAF02
+# quarterstaff for the sell step and two 00HBGA01/00HBGA02 bags for the bag
+# and container stops). Run with "# saves: load" and
+# --load "scenarios/saves/000000004-Docks Save" (oracle.py replay compare
+# and rig/replay.py compare both take it); see scenarios/saves/README.md.
+#
+# The visit, in order:
+# 1. The Weeping Widow in the docks (AR1104, 11CAHLHY Cahl-Hyred, store type
+#    2 = inn): Cahl-Hyred's first talk (entry 4) asks for a room; the story
+#    branch ends at "Very well. Let me see what rooms you have available."
+#    (entry 10 reply 3) which starts the store on the rooms panel (7). Rent
+#    the Peasant room (3 GP; popup 11's Rest button -> OnErrorButtonClick
+#    case 0 -> RestParty): party gold 50033 and the world screen.
+# 2. AR1000 between the docks and the Salty Dog is held by the goblin pack,
+#    so the console jumps to the Salty Dog (AR1003): the Salty Dog is a
+#    type-1 tavern (10GOHAR) and its store exposes only the drinks panel
+#    (no rooms), so the rest is at the Weeping Widow above. At Gohar:
+#    "It was nothing... look, what do you have to drink around here?"
+#    (entry 10 reply 2) opens the drinks panel (Gohar's Galloping Grog, row
+#    1 at 270,126, 2 GP); Done returns to the world.
+# 3. Guthewulfe Henghelm (10GUTHE, store type 0): entry 0 reply 1 ("Actually,
+#    I had some questions..."), entry 1 reply 1 ("What goods do you have to
+#    trade?") opens Buy and Sell. Sell the spare quarterstaff (group row 2,
+#    419,176 -> Sell 721,232), buy Arrows (store row 1, 153,131 -> Buy
+#    721,203), scroll the store list down once (365,366), double-click the
+#    Sling row (153,357 twice -> requester popup 20), plus (482,211) and
+#    Done (451,252) take the amount to 2, then Buy (721,203) buys both.
+# 4. The container stop: I opens the inventory; right-click the first
+#    00HBGA01 bag (307,317) and Use (401,459) opens its type-4 bag store:
+#    "To Container" (721,232) moves the Potion stack into the bag (sell case
+#    sub_67ABF0) and "To Backpack" (721,203) brings it back (container buy
+#    679170). Done returns to the inventory and ESCAPE to the world.
+#
+# The tail stops (bag open at the shop, identify, temple) are in
+# scenarios/store_tail.txt from the same save. The store screens carry
+# checkpoints and shots (the group lines' render, 0x6822F0, is shot-decided).
+# timeout: 420
+# cheats: 1
+# saves: load
+wait 60
+checkpoint menu
+# Load Game (645,295) on the main menu, the first slot's Load (685,102).
+click 645 295
+wait 60
+checkpoint load_screen
+click 685 102
+wait 400
+checkpoint loaded
+# Centre the view on Probe (the portrait double-click at UI 528,460 puts
+# Probe at screen 400,216) before clicking Cahl-Hyred: his body (633,253),
+# then his feet (633,280) to open entry 4, whose three responses include
+# "Just a traveler in need of a place to rest."
+origin ui
+click 528 460
+click 528 460
+wait 10
+origin screen
+click 633 253
+wait 150
+click 633 280
+wait 120
+checkpoint cahl_dialog
+click 200 403
+wait 120
+# Entry 7's one reply (the barred room), Continue, then entry 10's
+# "Very well. Let me see what rooms you have available."
+click 200 385
+wait 120
+click 200 385
+wait 120
+click 400 584
+wait 120
+checkpoint cahl_story
+click 200 438
+wait 150
+checkpoint rooms
+shot rooms
+# Rent (721,135) asks "Are you sure you wish to rest?" (popup 11); its Rest
+# button (451,260) runs RestParty and returns to the world.
+click 721 135
+wait 90
+checkpoint rent_confirm
+click 451 260
+wait 250
+checkpoint rested
+shot rested
+# Console jump to the Salty Dog (AR1003); the command is typed in the fresh
+# console box (probe.py's prepare_console_ini strips the ini history).
+key CTRL+TAB
+wait 10
+type CTRLALTDELETE:MOVETOAREA("AR1003")
+key RETURN
+wait 250
+key CTRL+TAB
+wait 30
+checkpoint in_salty_dog
+shot salty_dog
+# Gohar: click him (356,170), reply 2 opens the drinks panel at row 1.
+click 356 170
+wait 150
+checkpoint gohar_dialog
+click 180 414
+wait 150
+checkpoint drinks_store
+shot drinks_store
+click 270 122
+wait 90
+checkpoint drunk
+shot drunk
+click 721 396
+wait 90
+checkpoint world_after_gohar
+# Guthewulfe (531,338): entry 0 reply 1, entry 1 reply 1 to the store.
+click 531 338
+wait 200
+checkpoint guthe_dialog
+click 200 398
+wait 120
+click 200 398
+wait 150
+checkpoint guthe_store
+shot guthe_store
+# Sell the spare quarterstaff (group row 2), then buy Arrows (store row 1).
+click 419 176
+wait 30
+click 721 232
+wait 90
+checkpoint staff_sold
+click 153 131
+wait 30
+click 721 203
+wait 90
+checkpoint line_bought
+shot line_bought
+# Scroll the store list down once; double-click Sling (row 6 after the buy,
+# count 2): the requester popup 20. Plus, Done, then Buy takes two.
+click 365 366
+wait 30
+checkpoint scrolled
+click 153 357
+click 153 357
+wait 30
+checkpoint qty_popup
+shot qty_popup
+click 482 211
+wait 20
+click 451 252
+wait 120
+checkpoint qty_chosen
+click 721 203
+wait 120
+checkpoint qty_bought
+shot qty_bought
+click 721 396
+wait 90
+checkpoint world_after_guthe
+# The container stop: I opens the inventory, right-click the first bag slot
+# (307,317) and Use (401,459) opens its type-4 store; To Container moves the
+# potion stack into the bag, To Backpack brings it back; Done returns to the
+# inventory and ESCAPE to the world.
+key I
+wait 60
+checkpoint inventory_open
+rclick 307 317
+wait 30
+click 401 459
+wait 150
+checkpoint container_store
+shot container_store
+click 419 131
+wait 40
+click 721 232
+wait 140
+checkpoint container_in
+shot container_in
+click 153 131
+wait 40
+click 721 203
+wait 140
+checkpoint container_out
+shot container_out
+click 721 396
+wait 90
+checkpoint inventory_after_container
+key ESCAPE
+wait 60
+checkpoint world_end
+shot world_end
+quit
