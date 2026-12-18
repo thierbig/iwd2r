@@ -502,3 +502,9 @@ BOOLEAN CGameAnimationTypeFlying::CanLieDown()
 {
     return FALSE;
 }
+
+// 0x6A3C60
+BOOLEAN CGameAnimationTypeFlying::DetectedByInfravision()
+{
+    return FALSE;
+}
