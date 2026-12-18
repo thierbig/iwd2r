@@ -5067,6 +5067,92 @@ CProjectileReboundingBolt::~CProjectileReboundingBolt()
 {
 }
 
+// 0x57D700
+// The rebounding bolt's launch. Unlike the base Fire, the bolt flies from
+// `source` but is OWNED by `target`: m_sourceId takes the third argument
+// and the target is INVALID_INDEX (0x57D71A/0x57D71D). The launch point is
+// the source's (GetSourcePosition 0x52A640 under a share, 0x57D749..
+// 0x57D788); once registered (Add 0x59A0F0 — a failed add deletes this,
+// 0x57D7B2..0x57D7C0) the owner's position is read under a second share as
+// the fallback origin, its y on the 4/3 isometric scale (0x57D7F1..
+// 0x57D84D). The bolt enters the area at the launch point (AddToArea
+// 0x4C7BE0), plays its fire sound (0x52A4E0), seeds the exact position
+// (0x57D8B7/0x57D8CA) and its heading toward targetPos (0x57D8D8), then
+// steps along launch -> targetPos at m_speed, or along owner -> targetPos
+// when the launch point already sits on the target (0x57D94F); with no
+// distance either way the flight's duration is zeroed (0x57D99F).
+void CProjectileReboundingBolt::Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType)
+{
+    CGameObject* pObject;
+    CPoint ptLaunch;
+    CPoint ptOwner;
+
+    (void)nType;
+
+    m_sourceId = target;
+    m_targetId = CGameObjectArray::INVALID_INDEX;
+    m_pArea = pArea;
+
+    if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(source,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE)
+        != CGameObjectArray::SUCCESS) {
+        return;
+    }
+
+    GetSourcePosition(source, ptLaunch, TRUE);
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(source,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Add(&m_id, this, INFINITE) != CGameObjectArray::SUCCESS) {
+        delete this;
+        return;
+    }
+
+    if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_sourceId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE)
+        != CGameObjectArray::SUCCESS) {
+        return;
+    }
+
+    ptOwner = pObject->GetPos();
+    ptOwner.y = (ptOwner.y * 4) / 3;
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_sourceId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    field_17C = 1;
+    CGameObject::AddToArea(pArea, ptLaunch, nHeight, CGameObject::LIST_FRONT);
+    PlaySound(m_fireSoundRef, m_loopFireSound, FALSE);
+
+    m_posExactX = ptLaunch.x << CParticle::RESOLUTION_INC;
+    m_posExactY = ((ptLaunch.y << CParticle::RESOLUTION_INC) * 4) / 3;
+    m_nDirection = GetDirection(targetPos);
+
+    LONG nTargetY = (targetPos.y * 4) / 3;
+    LONG dx = targetPos.x - m_pos.x;
+    LONG dy = nTargetY - (m_pos.y * 4) / 3;
+    LONG nDistance = static_cast<LONG>(sqrt(static_cast<double>(dx * dx + dy * dy)) + 0.5);
+    if (nDistance == 0) {
+        dx = targetPos.x - ptOwner.x;
+        dy = nTargetY - ptOwner.y;
+        nDistance = static_cast<LONG>(sqrt(static_cast<double>(dx * dx + dy * dy)) + 0.5);
+        if (nDistance == 0) {
+            m_nDuration = 0;
+            return;
+        }
+    }
+
+    m_deltaX = (dx << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+    m_deltaY = (dy << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+}
+
 // 0x57E1B0
 // Type 261's leaf: the exe body is six instructions — the base ctor call
 // 0x530790 and the vtable stamp 0x85112C, nothing else. The class adds no

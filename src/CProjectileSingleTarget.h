@@ -229,9 +229,12 @@ public:
     // +0x2B6 (its _Myhead read at +0x2C2 opens the body), then the base.
     // Empty braces spell it.
     /* 0000 */ ~CProjectileReboundingBolt() override;
-    // Fire 0x57D700 and AIUpdate 0x57D9F0 stay parked
-    // (docs/wso/import-parked/57D700.json, 57D9F0.json): undeclared, the
-    // class inherits the base virtuals for those slots — a
+    // 0x57D700. Flies from `source` but is owned by `target` (m_sourceId);
+    // steps along launch -> targetPos (or owner -> targetPos when the
+    // launch point sits on the target) at m_speed.
+    /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override;
+    // AIUpdate 0x57D9F0 stays parked (docs/wso/import-parked/57D9F0.json):
+    // undeclared, the class inherits the base virtual for that slot — a
     // declared-but-undefined virtual would become the key function and
     // leave the vtable unemitted.
     // The flight's duration in ticks (the ctor stamps 60).
