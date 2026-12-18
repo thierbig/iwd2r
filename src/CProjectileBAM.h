@@ -459,12 +459,11 @@ public:
 // The projectile that fires child projectiles of type m_childType + 1 on an
 // interval until m_remainingShots runs out (vtable 0x84E7B0): Melf's Magic
 // Missile and its kin are built on it.
-// NOTE: The exe vtable overrides Fire (slot 0x6C -> 0x533F40) and AIUpdate
-// (slot 0x0C -> 0x534140); neither is part of batch i058, so ours inherits
-// CProjectileBAM's.
 class CProjectileFollowUp : public CProjectileBAM {
 public:
     CProjectileFollowUp(USHORT childType, CResRef resRef, SHORT remaining, SHORT interval, BOOL keepSource, CAIObjectType type);
+    /* 000C */ void AIUpdate() override; // 0x534140
+    /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override; // 0x533F40
     // 0x533DE0: the slot 0x7C callback AIUpdate waits on — it sets m_ready.
     /* 007C */ void CallBack() override;
 

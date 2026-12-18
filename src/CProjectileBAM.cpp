@@ -1687,6 +1687,180 @@ CProjectileFollowUp::CProjectileFollowUp(USHORT childType, CResRef resRef, SHORT
     field_182 = CGameObjectArray::INVALID_INDEX;
 }
 
+// 0x533F40
+void CProjectileFollowUp::Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType)
+{
+    m_sourceId = source;
+    m_targetId = target;
+    m_targetPos = targetPos;
+    m_nDirection = 0;
+
+    // The queued child carries copies of this projectile's effects, each
+    // stamped with the child's type in its slot number (0x533F7C-0x533FA5).
+    POSITION pos = m_effectList.GetHeadPosition();
+    while (pos != NULL) {
+        CGameEffect* pCopy = m_effectList.GetNext(pos)->Copy();
+        pCopy->m_slotNum = m_nextProjectile->m_projectileType;
+        m_nextProjectile->m_effectList.AddTail(pCopy);
+    }
+
+    if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Add(&m_id, this, INFINITE) != CGameObjectArray::SUCCESS) {
+        delete this;
+        return;
+    }
+
+    CGameObject::AddToArea(pArea, m_targetPos, nHeight, CGameObject::LIST_FRONT);
+
+    // NOTE: The original inlines PlaySound (0x534000-0x534080) before it
+    // stores m_pArea, so the sound's channel area is the previous one.
+    PlaySound(m_fireSoundRef, m_loopFireSound, FALSE);
+
+    m_pArea = pArea;
+    m_nextProjectile->m_callBackProjectile = m_id;
+    m_launchHeight = nHeight;
+    m_ready = FALSE;
+    m_nextProjectile->Fire(pArea, source, target, targetPos, nHeight, nType);
+
+    m_nextProjectile = CProjectile::DecodeProjectile(static_cast<WORD>(m_childType + 1), NULL, 0);
+    m_nextProjectile->m_nSpellLevel = m_nSpellLevel;
+    m_nextProjectile->m_sourceRes = m_sourceRes;
+    m_remainingShots--;
+    m_delay = m_interval;
+}
+
+// 0x534140
+void CProjectileFollowUp::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameObjectArray* pObjects = pGame->GetObjectArray();
+    CGameObject* pObject;
+    BYTE rc;
+
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    // Waits for the child in flight to call back (CallBack 0x533DE0).
+    if (!m_ready) {
+        return;
+    }
+
+    // The original compares both counters signed (0x534182, 0x534195).
+    if (static_cast<SHORT>(m_delay) > 0) {
+        m_delay--;
+        return;
+    }
+
+    if (static_cast<SHORT>(m_remainingShots) > 0) {
+        m_nextProjectile->m_callBackProjectile = m_id;
+
+        do {
+            rc = pObjects->GetShare(m_targetId, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE);
+        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+        if (rc != CGameObjectArray::SUCCESS) {
+            RemoveSelf();
+            return;
+        }
+
+        if (m_pArea != pObject->m_pArea) {
+            LONG nOldTarget = m_targetId;
+            RemoveSelf();
+            pObjects->ReleaseShare(nOldTarget, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+            return;
+        }
+
+        SHORT nRange = static_cast<SHORT>(m_pArea->m_visibility.field_E << 5);
+        LONG nNext;
+        if (pObject->GetVertListType() == CGameObject::LIST_FRONT) {
+            nNext = m_pArea->GetNearest(m_targetId,
+                m_targetType,
+                nRange,
+                CGameObject::DEFAULT_VISIBLE_TERRAIN_TABLE,
+                m_checkLOS,
+                TRUE,
+                FALSE,
+                0,
+                FALSE);
+        } else {
+            const CPoint& pt = pObject->GetPos();
+            nNext = m_pArea->sub_46DAE0(pt.x,
+                pt.y,
+                m_targetType,
+                nRange,
+                CGameObject::DEFAULT_VISIBLE_TERRAIN_TABLE,
+                m_checkLOS,
+                TRUE,
+                FALSE,
+                FALSE);
+        }
+
+        pObjects->ReleaseShare(m_targetId, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+
+        if (nNext != CGameObjectArray::INVALID_INDEX) {
+            if (!m_keepSource) {
+                m_sourceId = m_targetId;
+            }
+            m_targetId = nNext;
+
+            do {
+                rc = pObjects->GetShare(m_targetId, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE);
+            } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+            if (rc != CGameObjectArray::SUCCESS) {
+                return;
+            }
+
+            m_targetPos = pObject->GetPos();
+
+            pObjects->ReleaseShare(m_targetId, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+
+            POSITION pos = m_effectList.GetHeadPosition();
+            while (pos != NULL) {
+                CGameEffect* pCopy = m_effectList.GetNext(pos)->Copy();
+                pCopy->m_slotNum = m_nextProjectile->m_projectileType;
+                m_nextProjectile->m_effectList.AddTail(pCopy);
+            }
+
+            m_ready = FALSE;
+            m_nextProjectile->Fire(m_pArea,
+                m_sourceId,
+                m_targetId,
+                m_targetPos,
+                m_launchHeight,
+                static_cast<SHORT>(m_launchKind));
+
+            m_nextProjectile = CProjectile::DecodeProjectile(static_cast<WORD>(m_childType + 1), NULL, 0);
+            m_nextProjectile->m_nSpellLevel = m_nSpellLevel;
+            m_nextProjectile->m_sourceRes = m_sourceRes;
+            m_remainingShots--;
+            m_delay = m_interval;
+            return;
+        }
+    }
+
+    // Out of shots or targets: call the parent back, then tear down.
+    if (m_callBackProjectile != CGameObjectArray::INVALID_INDEX) {
+        do {
+            rc = pObjects->GetDeny(m_callBackProjectile, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE);
+        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+        if (rc != CGameObjectArray::SUCCESS) {
+            return;
+        }
+
+        static_cast<CProjectile*>(pObject)->CallBack();
+
+        pObjects->ReleaseDeny(m_callBackProjectile, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+    }
+
+    RemoveFromArea();
+
+    if (pObjects->Delete(m_id, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE) == CGameObjectArray::SUCCESS) {
+        delete this;
+    }
+}
+
 // -----------------------------------------------------------------------------
 
 // 0x57E030
