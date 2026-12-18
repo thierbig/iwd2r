@@ -6469,6 +6469,14 @@ void CGameArea::SetTimeOfDay(ULONG nTimeOfDay, BOOLEAN bPlayDayNightMovie)
     m_sndAmbientDay.SetVolume(m_sndAmbientDayVolume * m_sndAmbientVolume / 100);
     m_sndAmbientNight.SetVolume(m_sndAmbientNightVolume * m_sndAmbientVolume / 100);
 
+    // 0x479191: test byte ptr [esi+0x624], 0x40 -- extended-night areas
+    // (m_cInfinity.m_areaType bit 0x40) are forced to the night state
+    // regardless of time of day (0x47919c calls SetNight, 0x4781b0).
+    if ((m_cInfinity.m_areaType & 0x40) != 0) {
+        SetNight();
+        return;
+    }
+
     if (CTimerWorld::IsDay(nTimeOfDay)) {
         SetDay();
     } else if (CTimerWorld::IsDusk(nTimeOfDay)) {
