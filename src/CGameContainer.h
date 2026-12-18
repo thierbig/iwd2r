@@ -106,6 +106,12 @@ static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, m_scriptName) == 0x
     "m_scriptName sits at CGameContainer+0x86C in the exe (strncpy at 0x47C21C)");
 static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, m_lockDifficulty) == 0x88C,
     "m_lockDifficulty sits at CGameContainer+0x88C in the exe (word store at 0x47C9B0)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, m_triggerRange) == 0x8A2,
+    "m_triggerRange sits at CGameContainer+0x8A2 in the exe (word stores at 0x47C2E1, 0x47C9E5)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, m_drawPoly) == 0x8D0,
+    "m_drawPoly sits at CGameContainer+0x8D0 in the exe (word stores at 0x47C31E, 0x47CA2E)");
+static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, field_8D6) == 0x8D6,
+    "field_8D6 sits at CGameContainer+0x8D6 in the exe (lea at 0x47C020, 0x47C783, 0x47C906)");
 static_assert(sizeof(void*) != 4 || offsetof(CGameContainer, field_8EA) == 0x8EA,
     "field_8EA sits at CGameContainer+0x8EA in the exe (store at 0x47C7A7)");
 #pragma pack(pop)
