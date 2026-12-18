@@ -4,15 +4,23 @@
 # shared CGameAnimationType tail of the CProjectileAreaExplosion2/3 family
 # from an explosion descriptor (anim resref, visual-effect bytes, death-sound
 # resref, random-sequence flag) plus a WORD direction.  Ours is
-# CGameAnimationType84EEB8::CGameAnimationType84EEB8 at 0x4de660.
+# CGameAnimationType84EEB8::CGameAnimationType84EEB8 (bound live from the
+# build map by symbol; body at 0x4de910 in the task-103g build).
 #
-# Layout divergence handled by a +6 this-shift: ours' m_g1VidCell lives at
-# this+0x400, the exe's at this+0x406, so ours' fixture `this` is allocated
-# six bytes after the shared blobs -- every sub-object absolute address
-# coincides (CVidCell#2 +0x4E0, CVidPalette +0x5BA, IcewindCVisualEffect
-# +0x5EA, m_sAnimation +0x5F6), which makes all member-call `this` arguments
-# and the self-pointer store m_currentVidCell = &m_g1VidCell byte-equal;
-# field_map handles the offset pairs.
+# Layout divergence handled by a LIVE-computed this-shift: offsets are read
+# per side from ctx['off'] (exe from the src headers, ours from the build
+# PDB -- nothing pinned); the tracked members must differ by ONE uniform
+# shift (asserted) or the fixture would misalign silently.  ours' fixture
+# `this` is then placed `shift` bytes off the shared blobs so every
+# sub-object absolute address coincides (CVidCell#2 +0x4E0, CVidPalette
+# +0x5BA, IcewindCVisualEffect +0x5EA, m_sAnimation +0x5F6), which makes
+# all member-call `this` arguments and the self-pointer store
+# m_currentVidCell = &m_g1VidCell byte-equal; field_map handles the offset
+# pairs.  Task 107 packed the base class; ours' DERIVED class still
+# compiles at default alignment, so the shift is currently -2 (ours = exe
+# +2, first derived member rounds 0x3FE to 0x400); when a later branch
+# packs the derived header the shift degenerates to 0 by itself.  See
+# task-103g-report.
 #
 # vptr_norm keeps the literal image-span stores out of the compare: the
 # vtable (0x84EEB8 vs ours'), m_pSndDeath (0x8c5cf8 vs ours'), and the
@@ -33,30 +41,49 @@
 # lands on state 0 == ours' untouched 0 (sequence-only, tolerated by the
 # EQUAL(state,layout) verdict).
 #
-# String lane: the exe's TString m_sAnimation (m_pData at this+0x5FA; grown
-# natively by 0x44bc20/0x44bc00 with only operator new[] 0x7FC95B stubbed
-# bump_new, then filled by an inline rep movsd) vs ours' std::string at
-# this+0x5F0 (native operator= thunk, SSO for these short names).
+# String lane: the exe's TString m_sAnimation (m_pData at this+0x5FA, the
+# member at +0x5F6 + 4 for VC6's allocator-before-_Ptr; grown natively by
+# 0x44bc20/0x44bc00 with only operator new[] 0x7FC95B stubbed bump_new,
+# then filled by an inline rep movsd) vs ours' std::string at its member
+# start (live from ctx['off']; the SSO buffer sits at member+0; native
+# operator= thunk, SSO for these short names).
 # Representation writes are dropped by the lane's default spans; only the
 # resref content is compared.
 #
+# Descriptor plant: BOTH sides get the same bytes at the same offsets now.
+# Ours' rebuilt ctor reads the exe-layout TString in CProjectileAreaExplosion2
+# (char* at +4, length at +8 -- VC6 packs the allocator before _Ptr), the
+# 12-byte IcewindCVisualEffect at +0x20, and the random-sequence byte at
+# +0x2C.  After the task-107 rebase ours' PDB layout re-coincided with the
+# exe's, so the old ours-side 24-byte-std::string plants (SSO at +0, length
+# at +0x10) fed ours' ctor a bogus 'EFFE' char* -- UC_ERR_READ_UNMAPPED at
+# 0x4def03, the task-103g landing-gate failure.  build() reads ours'
+# descriptor offsets live from the PDB and asserts the coincidence, so a
+# future struct move fails LOUDLY there instead of in the emulator.
+#
 # Bound imports: ours' non-grease arm ends in the real std::string operator=
-# (0x4dec40), whose SSO path calls memmove/memcpy through the IAT -- the
+# (ILT 0x4138f9 -> 0x4deef0), whose SSO path calls memmove/memcpy through the
+# IAT -- the
 # shipped iwd2r.exe has bound imports (stale build-machine VAs in the on-disk
 # slots), so both slots are stubbed kind='iat' (machine.py rewrites the slot
 # to the hook) with action='copy', the exact memmove ABI; inline_ok because
 # the exe side copies inline (rep movsd).
 #
-# MEASURED (first run, 4/4 EQUAL(state,layout)): grease-a calls 5/5, string
-# b''==b'' -- the EMPTY-anim fallback takes the exe's GreaseA arm (CResRef
-# (char const*) on the 0x8aeb38 literal, inlined SetResRef#1/#2) and ours'
-# ONE SetResRef, and completes with NO SequenceSet/FrameSet (gns never
-# fires); non-random calls 7/7 (rbyte=0 -> no gns/rand), b'MAINEFFECT' both
-# sides, ours' memmove one-sided through the stubbed IAT slot; random-zero
-# 8/8 (gns ret 0 -> sequence 0 without rand); random-rand calls 8/8 (base,
-# 2x CVidCell ctor, IcewindCVisualEffect, GetNumberSequences, rand,
-# SequenceSet, FrameSet both sides), writes orig=121 ours=83 with write-seq
-# order noise, final state equal through field_map.
+# MEASURED (task-103g re-land, descriptor plants re-coincided, 4/4
+# EQUAL(state,layout)): grease-a calls 5/5, writes 56/54 (kept 21/17),
+# string b''==b'' -- the EMPTY-anim fallback takes the exe's GreaseA arm
+# (CResRef (char const*) on the 0x8aeb38 literal, inlined SetResRef#1/#2)
+# and ours' ONE SetResRef, and completes with NO SequenceSet/FrameSet (gns
+# never fires); non-random calls 7/7, writes 119/81 (kept 22/18)
+# (rbyte=0 -> no gns/rand), b'MAINEFFECT' both sides, ours' memmove
+# one-sided through the stubbed IAT slot; random-zero calls 8/8, writes
+# 121/84 (gns ret 0 -> sequence 0 without rand); random-rand calls 9/9,
+# writes 122/85 (base, 2x CVidCell ctor, IcewindCVisualEffect,
+# GetNumberSequences ret 5, rand ret 17, SequenceSet(17%5=2), FrameSet both
+# sides).  The first landing run's random-rand showed 8/8 because the gns/
+# rand ret pins sat at the stub top level where machine.py's plain action
+# ignores them; they now live in default={'ret': ...} and the set genuinely
+# drives nseq=5, rnd=17.
 
 import struct
 
@@ -71,7 +98,10 @@ CASE = {
     'members': ('m_currentBamSequence', 'm_currentBamDirection', 'm_bRender'),
     'field_mapped': True,
     'vptr_norm': True,
-    'strings': [{'orig': 0x5FA, 'ours': 0x5F0}],  # ours patched live in build()
+    # exe TString m_pData at member 0x5F6 + 4 (VC6 allocator before _Ptr);
+    # ours' std::string offset re-pinned live in build() every run (the
+    # seed must be an int to pass run_case's strings validation)
+    'strings': [{'orig': 0x5FA, 'ours': 0x5F8}],
     'extra': {
         'base_orig': 0x6a15f0, 'base_ours': ('map', '??0CGameAnimationType@@QAE@XZ'),
         'vidcell_orig': 0x7acd70, 'vidcell_ours': ('map', '??0CVidCell@@QAE@XZ'),
@@ -96,7 +126,8 @@ CASE = {
         'new_orig': 0x7FC95B, 'delete_orig': 0x7FC984,
         'newscalar_ours': ('map', '??2@YAPAXI@Z'),
         'deletescalar_ours': ('map', '??3@YAXPAX@Z'),
-        # ours' std::string operator= (0x4dec40) calls memmove/memcpy through
+        # ours' std::string operator= (0x4deef0, via ILT 0x4138f9) calls
+        # memmove/memcpy through
         # the IAT; the shipped image has bound imports, so stub the SLOTS.
         'memmove_ours': ('import', 'vcruntime140.dll!memmove'),
         'memcpy_ours': ('import', 'vcruntime140.dll!memcpy'),
@@ -106,59 +137,68 @@ CASE = {
 
 _EXE_VE = b'\x11\x11\x11\x11\x22\x22\x22\x22\x33\x33\x33\x33'
 
-_LIVE_OFFSETS = (
-    ('m_currentVidCell', 0x3F8), ('m_currentVidCellShadow', 0x3FC),
-    ('m_g1VidCell', 0x400), ('m_g1VidCellShadow', 0x4DA),
-    ('m_palette', 0x5B4), ('field_5DE', 0x5D8), ('m_bRender', 0x5DA),
-    ('m_bRandomSequence', 0x5E1), ('m_bPlayOnce', 0x5E2),
-    ('m_visualEffect', 0x5E4), ('m_extendDirectionTest', 0x5E0),
-    ('m_currentBamSequence', 0x5DC), ('m_currentBamDirection', 0x5DE),
-    ('m_sAnimation', 0x5F0),
+_TRACKED = (
+    'm_currentVidCell', 'm_currentVidCellShadow', 'm_g1VidCell',
+    'm_g1VidCellShadow', 'm_palette', 'field_5DE', 'm_bRender',
+    'm_bRandomSequence', 'm_bPlayOnce', 'm_visualEffect',
+    'm_extendDirectionTest', 'm_currentBamSequence', 'm_currentBamDirection',
+    'm_sAnimation',
 )
 
 
 def build(side, inp, pe, addrs, ctx):
-    from pathlib import Path
-
-    import layout
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
 
-    if side == 'ours':
-        pdb = Path(pe.path).with_suffix('.pdb')
-        offs = layout.our_offsets(pdb, CASE['this_class'])
-        for member, want in _LIVE_OFFSETS:
-            got = offs.get(member, (-1, 0))[0]   # our_offsets -> {name: (off, size)}
-            assert got == want, (member, hex(got), hex(want))
-        for entry in CASE['strings']:
-            entry['ours'] = layout.nested_offset(pdb, CASE['this_class'], ('m_sAnimation',))
+    # per-side live offsets; the tracked set must differ by ONE uniform
+    # shift or the this-shift below would misalign silently.
+    off_o, off_u = ctx['off']['orig'], ctx['off']['ours']
+    shift = off_o['m_currentVidCell'] - off_u['m_currentVidCell']
+    for name in _TRACKED:
+        if name in off_o:    # exe_offsets_dir skips std::string members
+            d = off_o[name] - off_u[name]
+            assert d == shift, (name, hex(off_o[name]), hex(off_u[name]),
+                                f'drift {d:+#x} != {shift:+#x}')
+    for entry in CASE['strings']:
+        entry['ours'] = off_u['m_sAnimation']
 
     BLK_PTR[0] = BLK_LO
     exp = blk_alloc(0x120)
     ndir = blk_alloc(4)
-    if side == 'ours':
-        # +6 this-shift by hand: blk_alloc 16-aligns, so a 6-byte dummy alloc
-        # would land at +0x10.  ours' this = align16(cursor) + 6, cursor
-        # resumes past it (m_g1VidCell 0x400 vs 0x406).
-        this = ((BLK_PTR[0] + 0xF) & ~0xF) + 6
-        BLK_PTR[0] = this + CASE['this_size']
+    # ours' object is `drift` bytes LONGER than the exe's (the same uniform
+    # +2 at the tail), so size ours' block from the live PDB end
+    # (ctx['our_end'], the c509730 pattern) or the object's top falls
+    # outside the mapped region (UC_ERR_READ_UNMAPPED in ours' epilogue,
+    # first seen at 0x4def03 in the std::string operator= tail).
+    size = (max(CASE['this_size'], ctx.get('our_end') or 0)
+            if side == 'ours' else CASE['this_size'])
+    if side == 'ours' and shift:
+        # this-shift by hand: ours' this = align16(cursor) + shift, cursor
+        # resumes past it.  ours absolute[this+m] = this_ours + off_u[m]
+        # = base + shift + off_u[m] = base + off_o[m] -- every sub-object
+        # address coincides with the exe's.  blk_alloc 16-aligns, so a raw
+        # `shift`-byte dummy alloc would not do (lands at +0x10).
+        this = ((BLK_PTR[0] + 0xF) & ~0xF) + shift
+        BLK_PTR[0] = this + size
     else:
-        this = blk_alloc(CASE['this_size'])
-    m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
+        this = blk_alloc(size)
+    m = Machine(side, pe, addrs[side], 'thiscall', this, size,
                 [('explosion', exp, 0x120, 'ref'), ('nDir', ndir, 4, 'val')])
 
     anim = inp['anim']
-    if side == 'orig':
-        m.set_arg('explosion', 4, struct.pack('<I', exp + 0x40))
-        m.set_arg('explosion', 8, struct.pack('<I', len(anim)))
-        m.set_arg('explosion', 0x40, anim + b'\0')
-        m.set_arg('explosion', 0x20, _EXE_VE)
-        m.set_arg('explosion', 0x2C, bytes([inp['rbyte']]))
-    else:
-        m.set_arg('explosion', 0, anim.ljust(16, b'\0'))
-        m.set_arg('explosion', 0x10, struct.pack('<I', len(anim)))
-        m.set_arg('explosion', 0x14, struct.pack('<I', 0xF))
-        m.set_arg('explosion', 0x30, _EXE_VE)
-        m.set_arg('explosion', 0x3C, bytes([inp['rbyte']]))
+    if side == 'ours':
+        # descriptor tripwire (see docstring): ours' layout must still
+        # coincide with the exe's m_animation@0 / m_visualEffect@0x20 /
+        # field_2C@0x2C before we plant the exe-layout descriptor
+        import layout
+        d = layout.our_offsets(ctx['pdb'], 'CProjectileAreaExplosion2')
+        assert (d['m_animation'][0], d['m_visualEffect'][0],
+                d['field_2C'][0]) == (0, 0x20, 0x2C), \
+            {k: (hex(o), s) for k, (o, s) in d.items()}
+    m.set_arg('explosion', 4, struct.pack('<I', exp + 0x40))
+    m.set_arg('explosion', 8, struct.pack('<I', len(anim)))
+    m.set_arg('explosion', 0x40, anim + b'\0')
+    m.set_arg('explosion', 0x20, _EXE_VE)
+    m.set_arg('explosion', 0x2C, bytes([inp['rbyte']]))
     m.set_arg('nDir', 0, struct.pack('<I', inp['ndir']))
 
     watched = [
@@ -170,10 +210,15 @@ def build(side, inp, pe, addrs, ctx):
              addr=addrs['palette_' + side], conv='thiscall', nargs=1, pop=4, ret='ecx'),
         dict(name='IcewindCVisualEffect::IcewindCVisualEffect', kind='code',
              addr=addrs['icewind_' + side], conv='thiscall', nargs=0, pop=0, ret='ecx'),
+        # plain stubs read their return through spec['default']['ret']
+        # (machine.py's stub chain overwrites the top-level 'ret' with
+        # default.get('ret', 0) for the plain action)
         dict(name='CVidCell::GetNumberSequences', kind='code',
-             addr=addrs['nseq_' + side], conv='thiscall', nargs=1, pop=4, ret=inp['nseq']),
+             addr=addrs['nseq_' + side], conv='thiscall', nargs=1, pop=4,
+             default={'ret': inp['nseq']}),
         dict(name='rand', kind='code',
-             addr=addrs['rand_' + side], conv='cdecl', nargs=0, pop=0, ret=inp['rnd']),
+             addr=addrs['rand_' + side], conv='cdecl', nargs=0, pop=0,
+             default={'ret': inp['rnd']}),
         dict(name='CVidCell::SequenceSet', kind='code',
              addr=addrs['seqset_' + side], conv='thiscall', nargs=1, pop=4, ret=0),
         dict(name='CVidCell::FrameSet', kind='code',
