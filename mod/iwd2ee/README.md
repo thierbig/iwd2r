@@ -18,7 +18,7 @@ IWD2EE carries no licence file. On 2026-12-17 Bubb (Bubb13), speaking for the wh
 
 > I hereby give you the right to use all files and assets from our iwd2ee project and its subprojects
 
-The screenshot is kept by the maintainer. The grant and what it does not cover are recorded in `docs/THIRD_PARTY.md`.
+The screenshot is kept by the maintainer. The grant, the ownership confirmations and the one exclusion (altered vanilla game files) are recorded in `docs/THIRD_PARTY.md`.
 
 ## What is here and what is not
 
@@ -33,10 +33,10 @@ Left out on purpose:
 
 | File | Why |
 |---|---|
-| `EX_FAVCL.LUA`, `EX_LVADJ.LUA`, `EX_SKLPT.LUA` | Each begins `--Taken from "Custom DLL Fixes & Changes v1.5.0 by MindChild"`: the exe byte patches in them are a third party's work, which the IWD2EE team's grant cannot pass on. They are also raw code pokes that a source port has to re-express anyway (`docs/ieex/site-triage.tsv` lists their addresses) |
+| `EX_FAVCL.LUA`, `EX_LVADJ.LUA`, `EX_SKLPT.LUA` | Each begins `--Taken from "Custom DLL Fixes & Changes v1.5.0 by MindChild"`: MindChild is not among IWD2EE's credited authors, so the team's grant may not reach the byte patches in them. Left out until that is settled. They are also raw code pokes that a source port has to re-express anyway (`docs/ieex/site-triage.tsv` lists their addresses) |
 | `IEex_Trace.lua` | A 3.17 MB generated debug tracer (11,262 hooks), loaded only from `IEex_Debug_Patch.lua:33`. Not part of what the game runs |
 
-Nothing else of IWD2EE is copied: no binaries (`IEex.dll`, `IEexHelper*.dll`, `lua51.dll`, the loader), no game resources (the `.2DA`, `.BAM`, `.MOS`, `.BCS` files beside the Lua in `ieex_override/`, or anything else in the repository), no WeiDU scripts, no translations or art.
+Nothing else of IWD2EE is copied: no binaries (`IEex.dll`, `IEexHelper*.dll`, `lua51.dll`, the loader), no game resources (the `.2DA`, `.BAM`, `.MOS`, `.BCS` files beside the Lua in `ieex_override/`, or anything else in the repository), no WeiDU scripts, no translations or art. The grant covers the team's art, translations and WeiDU work (ownership of the 1 Pixel Productions art, the translations and the WeiDU functions confirmed by Bubb for the team, 2026-12-17); they are outside this first step. Altered vanilla game files are never redistributed: the player's own copy supplies them.
 
 ## Credits
 

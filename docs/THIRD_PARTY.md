@@ -116,15 +116,10 @@ Bubb (GitHub Bubb13), speaking for the whole IWD2EE project, to the iwd2r mainta
 | IEexHelper: nothing copied yet. Its struct layouts (`IEexHelper/engine_structs.h`) are read by `tools/ieex_layout_check.py` and cited in `docs/offsets/` | [RedChimera/IEexHelper](https://github.com/RedChimera/IEexHelper) at `9842a98b5d3f8580bddb1e6b2714cd37e35ea2e6`, by Bubb | An IWD2EE subproject, covered by the same grant. Credit Bubb13 in the file and the commit that brings any of it in |
 | IEexLoader: nothing copied | [Bubb13/IEexLoader](https://github.com/Bubb13/IEexLoader) at `82b391c3eccfdbb783ab88a4ae194b8e4d896961`, the IWD2 loader | An IEex subproject, covered by the same grant as far as the work is Bubb's; iwd2r does not inject, so it needs none of it |
 
-**Not covered by the grant**, and never copied into iwd2r: material inside IWD2EE that its readme credits to people outside the team, and altered copies of the game's own files.
+**Ownership confirmed.** The 1 Pixel Productions art and animations, the translations, and the WeiDU functions by kjeron and CamDawg: ownership confirmed by Bubb for the team, 2026-12-17, so the grant covers them. None of them is in iwd2r yet; the import so far is Lua only.
 
-- The animations from 1 Pixel Productions (used by IWD2EE with Erephine's permission).
-- The portraits (Vrek Vileclaw's by Igor Levchenko, and the AI-generated NPC portraits made by community members), the new main menu and chapter screens by Andrii Shafetov, and the quickloot panel image by @Vertis.
-- The Italian, Russian, French and Portuguese translations.
-- The WeiDU functions written by kjeron and the WeiDU files revised by CamDawg.
-- The IEex loader's original authorship by mrfearless (only Bubb's part of the loader falls under his grant).
-- The readme's HTML template and stylesheet by @Argent77.
-- Three Lua modules marked `--Taken from "Custom DLL Fixes & Changes v1.5.0 by MindChild"` (`EX_FAVCL.LUA`, `EX_LVADJ.LUA`, `EX_SKLPT.LUA`).
-- Every IWD2EE resource file (ITM, SPL, BCS, BAM, 2DA, CRE, ...) that carries the name of one of the game's own resources: these are altered game files. Any IWD2EE content iwd2r uses comes from the player's own install, or is produced on the player's machine from the team's edits.
+**Not covered, never redistributed:** altered vanilla game files, that is every IWD2EE resource (ITM, SPL, BCS, BAM, 2DA, CRE, ...) that carries the original game's data under one of the game's own resource names. The player's own copy of the game supplies them; any IWD2EE change to them is applied on the player's machine.
+
+**Left out by iwd2r's own choice.** Three Lua modules say they are `--Taken from "Custom DLL Fixes & Changes v1.5.0 by MindChild"` (`EX_FAVCL.LUA`, `EX_LVADJ.LUA`, `EX_SKLPT.LUA`). MindChild is not among IWD2EE's credited authors, so those three files are not imported until that is settled (`mod/iwd2ee/README.md`).
 
 **Credits.** IWD2EE's readme credits the project as follows. Chris Dix (@semiticgoddess) started the IWD2EE project, brought the team together, did the first half of its components and most of the writing, including NPC dialogue. @OlvynChuru created the second half of the components, all the new items and almost all the new spells and feats, the encounter and AI changes, and the Lua functions that are called by the new opcodes. @Bubb created most of the base functions and the new opcodes, and quality-of-life features including quickloot, faster loading times and built-in widescreen. @mrfearless created the IEex loader. @kjeron created WeiDU functions used by the installer; @CamDawg revised WeiDU files to run faster; @mleduque fixed an installer command for Linux. The readme also thanks the over 300 playtesters. `mod/iwd2ee/README.md` gives the Lua's authors file by file.
