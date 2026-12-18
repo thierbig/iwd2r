@@ -1200,9 +1200,19 @@ void CInfinity::CacheTiles()
 
         ULONG nTime = g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime;
         ULONG nDelta = (CTimerWorld::TIME_DAY - CTimerWorld::TIME_DAWN) / 2;
-        if (nTime >= nDelta + CTimerWorld::TIME_DAWN
-            && nTime < nDelta + CTimerWorld::TIME_DUSK
-            && (m_areaType & 0x40) != 0) {
+        // exe 0x5ccd81/0x5ccd83: nTime is reduced mod TIMESCALE_MSEC_PER_DAY
+        // (xor edx,edx / div dword [TIMESCALE]) before the window compares;
+        // 0x5ccd8c adds nDelta to TIME_DAWN, 0x5ccd8e/0x5ccd99 bound
+        // [DAWN+nDelta, DUSK+nDelta): inside it the exe unconditionally sets
+        // flag 1 (0x5ccdab, bypassing the area-type test); outside it flag 2
+        // only when m_areaType & 0x40 (0x5ccd9d test), else flag 1
+        // (0x5ccda7).  Dual tiles are picked when (dwFlags & 6) != 0, so the
+        // flags' polarity decides dual-vs-primary.
+        ULONG nTod = nTime % CTimerWorld::TIMESCALE_MSEC_PER_DAY;
+        if (nTod >= nDelta + CTimerWorld::TIME_DAWN
+            && nTod < nDelta + CTimerWorld::TIME_DUSK) {
+            dwFlags |= 0x1;
+        } else if ((m_areaType & 0x40) != 0) {
             dwFlags |= 0x2;
         } else {
             dwFlags |= 0x1;
