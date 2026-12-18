@@ -3878,6 +3878,10 @@ void CInfinity::SetMessageScreen(CResRef resRef, DWORD strText, DWORD nDuration)
 {
     m_vbMessageScreen.SetResRef(resRef, TRUE, TRUE);
     m_vbMessageScreen.m_bDoubleSize = g_pBaldurChitin->field_4A2C;
+    // 0x5d24c7 mov ecx,[esi+0x26a]; 0x5d24cf je; 0x5d24d1 call 0x77e610
+    // (CRes::Request) sits at the block JOIN, past the resref guard — it
+    // re-requests the final pRes on every arm, including the guard-skip.
+    m_vbMessageScreen.Request();
 
     field_286++;
     m_strMessageText = strText;
