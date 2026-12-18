@@ -54,6 +54,7 @@ public:
         if (m_pData == nullptr) {
             // MFC: first allocation is exact, no growth heuristic.
             m_pData = AllocN(newSize);
+            ConstructN(m_pData, 0, newSize);
             m_nSize = m_nMaxSize = newSize;
             return;
         }
@@ -140,7 +141,7 @@ public:
             // itself is safe across the reallocation.
             TYPE* copy = AllocN(src.m_nSize);
             for (int i = 0; i < src.m_nSize; ++i)
-                copy[i] = src.m_pData[i];
+                new (static_cast<void*>(copy + i)) TYPE(src.m_pData[i]);
             SetSize(index + src.m_nSize, -1);
             for (int i = 0; i < src.m_nSize; ++i)
                 m_pData[index + i] = copy[i];
@@ -195,13 +196,14 @@ protected:
     int m_nMaxSize = 0;
     int m_nGrowBy = 0;
 
-    // Raw block of count default-constructed slots.
+    // Raw, unconstructed block of count slots. Only [0, m_nSize) of
+    // m_pData is ever constructed: the spare capacity up to m_nMaxSize
+    // stays raw (as in MFC), so SetSize constructs a slot exactly once
+    // when it becomes live and DestroyN ends it when it leaves.
     static TYPE* AllocN(int count)
     {
-        TYPE* p = static_cast<TYPE*>(::operator new(
+        return static_cast<TYPE*>(::operator new(
             sizeof(TYPE) * static_cast<size_t>(count)));
-        ConstructN(p, 0, count);
-        return p;
     }
     static void ConstructN(TYPE* p, int first, int count)
     {
@@ -219,7 +221,7 @@ protected:
     {
         TYPE* pNew = AllocN(newMax);
         for (int i = 0; i < m_nSize; ++i)
-            pNew[i] = m_pData[i];
+            new (static_cast<void*>(pNew + i)) TYPE(m_pData[i]);
         DestroyN(m_pData, 0, m_nSize);
         ::operator delete(m_pData);
         m_pData = pNew;
