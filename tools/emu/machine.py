@@ -485,6 +485,45 @@ class Machine:
             uc.mem_write(ecx, struct.pack('<I', val))
             self._rec_write(ecx, 4, val)
             retval = ecx
+        elif action == 'copy_ecx':
+            # thiscall operator=(const T&) primitive for 8-byte-by-value
+            # PODs (CResRef): copy spec['n'] (default 8) bytes from
+            # stack_args[0] through ECX (`this`), return ECX (*this).
+            # Mirror of 'copy' with the destination in ECX; the real
+            # bodies both sides reduce to the inline 2x dword rep movs.
+            n = spec.get('n', 8)
+            ecx = uc.reg_read(UC_X86_REG_ECX)
+            if n:
+                data = bytes(uc.mem_read(stack_args[0], n))
+                uc.mem_write(ecx, data)
+                self._rec_write_bytes(ecx, data)
+            retval = ecx
+        elif action == 'copy_ecx2':
+            # exe CResRef entry-move helper 0x78AC30 (AddMusicPosition
+            # shift/insert callee): thiscall with TWO stack args and
+            # `ret 8` -- stack_args[1] is the 8-byte source, ECX the
+            # primary destination, and stack_args[0] a SECOND
+            # destination (the caller's dead stack scratch, written
+            # but never read): mov eax,[esp+8] / mov edx,[eax] / mov
+            # [ecx],edx / mov eax,[eax+4] / mov [ecx+4],eax / mov
+            # eax,[esp+4] / mov [eax],edx / mov ecx,[ecx+4] / mov
+            # [eax+4],ecx / ret 8.  Ours' operator= (??4CResRef at
+            # 0x6ef1d0) has the SAME two-stack-arg ret-8 dual-write ABI --
+            # ECX=dst1, [ebp+8]=dst2 (its caller's dead temp), [ebp+0xc]=
+            # src -- so one stub spec serves both sides; inline_ok=True
+            # drops the call records out of calls_eq and the write lane
+            # carries the comparison (dst2 lands in the stack region,
+            # dropped by keep()).
+            src, dst2 = stack_args[1], stack_args[0]
+            ecx = uc.reg_read(UC_X86_REG_ECX)
+            if src:
+                data = bytes(uc.mem_read(src, 8))
+                uc.mem_write(ecx, data)
+                self._rec_write_bytes(ecx, data)
+                if dst2:
+                    uc.mem_write(dst2, data)
+                    self._rec_write_bytes(dst2, data)
+            retval = ecx
         elif action == 'clear_len':
             # thiscall CString::Empty-shaped primitive: the observable
             # contract is "nDataLength becomes 0" -- both implementations
