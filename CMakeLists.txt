@@ -15,6 +15,15 @@ else()
     add_compile_options(/MP)
 endif()
 
+# IWD2EE support (docs/iwd2ee.md), a compile-time patch: OFF by default, and
+# a default build compiles none of its code. ON defines IWD2R_IWD2EE for every
+# target, so the engine, the tests and the oracle runner see the same
+# declarations.
+option(IWD2R_IWD2EE "Build the optional IWD2EE support (vanilla when OFF)" OFF)
+if(IWD2R_IWD2EE)
+    add_compile_definitions(IWD2R_IWD2EE)
+endif()
+
 function(iwd2r_strict_warnings target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /WX)
