@@ -5655,6 +5655,7 @@ void CGameArea::OnFormationButtonUp(const CPoint& pt)
     if (gameState == 0) {
         if (abs(m_moveDest.x - worldMousePoint.x) <= 8
             && abs(m_moveDest.y - worldMousePoint.y) <= 8
+            && worldMousePoint.x != -1
             && m_iPicked != CGameObjectArray::INVALID_INDEX) {
             CGameObject* pObject;
 
