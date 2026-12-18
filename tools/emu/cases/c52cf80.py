@@ -145,7 +145,7 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 3, 'pop': 8, 'ret': 0x30})
     m.add_stub({'name': 'CGameArea::GetTintColor', 'kind': 'code',
                 'addr': addrs['gtc_' + side], 'conv': 'thiscall',
-                'nargs': 3, 'pop': 8, 'ret': 0x00C08040})
+                'nargs': 3, 'pop': 8, 'ret': 0x00C08040})  # lint: ok color value, not an address
     m.add_stub({'name': 'CInfinity::FXPrep', 'kind': 'code',
                 'addr': addrs['fxprep_' + side], 'conv': 'thiscall',
                 'nargs': 6, 'pop': 20,
