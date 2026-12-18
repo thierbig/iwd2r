@@ -429,8 +429,8 @@ public:
 
 // One cell of a spray area projectile (vtable 0x84E724): registers itself
 // in the area's object list at the front, then plays its fire sound. Its
-// WORD lifetime at +0x2A0 lives in the base's field_2A0/field_2A1 pair
-// (SpawnSprayCells copies it that way); AIUpdate (0x533A50, folded with
+// WORD lifetime at +0x2A0 (field_2A0; the exe news the cell at 0x2A2)
+// copied from the parent cell by SpawnSprayCells; AIUpdate (0x533A50, folded with
 // CProjectileSPBRNHND's) decrements it and tears the cell down when it
 // expires.
 // NOTE: The exe vtable's slot 0x88 is AddVisualToArea (0x533AE0), overriding

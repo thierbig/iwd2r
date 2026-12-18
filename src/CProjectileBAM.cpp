@@ -1619,10 +1619,10 @@ void CProjectileSprayCell::SpawnSprayCells(const CPoint& pt, SHORT nCount, SHORT
 }
 
 // 0x533A50 -- the exe folds this AIUpdate with CProjectileSPBRNHND's into
-// one body; ours keeps both definitions. The cell's lifetime lives in the
-// base's field_2A0/field_2A1 byte pair (SpawnSprayCells copies it that way),
-// so the exe's `dec word [this+0x2A0]` is spelled as a composed 16-bit
-// decrement; the lifetime test is SIGNED.
+// one body; ours keeps both definitions. The cell's lifetime is the WORD
+// field_2A0 (SpawnSprayCells copies it from the parent cell), decremented
+// in place like the exe's `dec word [this+0x2A0]`; the lifetime test is
+// SIGNED.
 void CProjectileSprayCell::AIUpdate()
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
@@ -1631,10 +1631,9 @@ void CProjectileSprayCell::AIUpdate()
         return;
     }
 
-    WORD wLifetime = static_cast<WORD>((static_cast<WORD>(field_2A1) << 8) | field_2A0);
-    wLifetime = static_cast<WORD>(wLifetime - 1);
-    field_2A0 = static_cast<BYTE>(wLifetime);
-    field_2A1 = static_cast<BYTE>(wLifetime >> 8);
+    // dec word ptr [esi+0x2A0] (0x533A79); cmp word ptr [esi+0x2A0],0 (0x533A84).
+    field_2A0 = static_cast<WORD>(field_2A0 - 1);
+    WORD wLifetime = field_2A0;
     m_animation->FrameAdvance();
 
     if (static_cast<SHORT>(wLifetime) > 0) {
