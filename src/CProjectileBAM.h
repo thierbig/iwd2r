@@ -95,6 +95,11 @@ public:
     // 0x52CCE0 (the resref is passed by value in the exe — ret 0x8)
     CProjectileExploding(CResRef resRef);
 
+    // vtable slot 0x00 of 0x84DBDC: the scalar deleting half 0x52CE10 —
+    // calls the real dtor 0x52CE30, then operator-deletes when the flags
+    // bit 0 is set.
+    /* 0000 */ ~CProjectileExploding() override;
+
     // 0x52D430: the burst scan the family's AIUpdates share. It fills a
     // target list from the area twice (pre-check range when m_bPreScan is
     // set, then strike range), fires the child projectile at each surviving

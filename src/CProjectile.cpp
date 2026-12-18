@@ -3361,6 +3361,21 @@ CProjectileExploding::CProjectileExploding(CResRef resRef)
     m_burstType = 0xFF;
 }
 
+// 0x52CE30
+CProjectileExploding::~CProjectileExploding()
+{
+    // The listing teardown is entirely compiler-generated destruction,
+    // so the body stays empty: the exe destroys 0x3D8 m_explodeCell2,
+    // 0x2FA m_explodeCell1 and 0x2B4 m_targetType (member dtors in
+    // reverse declaration order — ours does the same through the member
+    // types), then the inlined base chain runs (vtable stamps 0x84D9C4 =
+    // CProjectileBAM, 0x84D7B8 = CProjectile, 0x8486B0 = CGameObject —
+    // including the heap m_animation/m_shadow deletes), which ours gets
+    // from the ~CProjectileBAM chain. The scalar deleting half,
+    // 0x52CE10, calls this and then operator-deletes when the flags bit
+    // 0 is set.
+}
+
 // 0x52E230
 CProjectileExplodingWeapon::CProjectileExplodingWeapon()
     : CProjectileExploding(CResRef("SPFIREBL"))
