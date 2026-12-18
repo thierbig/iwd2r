@@ -922,19 +922,26 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
     TSTRING_HDR)."""
     for s in strings or ():
         keys = set(s)
+        # 'ours_shape' is a per-entry option (see TSTRING_HDR note above):
+        # build() patches it in live for PDB-resolved ours offsets, and a
+        # multi-set case re-validates on every set, so it must be accepted
+        # here, not just consumed after build (single-set cases never hit
+        # this because the patch lands after the first validation).
+        shape_ok = s.get('ours_shape') in (None, 'tstring')
         spans_ok = all(
             isinstance(s.get(k), tuple) and len(s.get(k)) == 2
             and all(isinstance(x, int) for x in s.get(k))
             for k in ('orig_span', 'ours_span') if k in keys)
         if (not isinstance(s, dict)
-                or not keys <= {'orig', 'ours', 'orig_span', 'ours_span'}
+                or not keys <= {'orig', 'ours', 'orig_span', 'ours_span', 'ours_shape'}
                 or not {'orig', 'ours'} <= keys
                 or not all(isinstance(s[k], int) for k in ('orig', 'ours'))
+                or not shape_ok
                 or not spans_ok):
             raise ValueError("run_case: strings entries must be {'orig': int, 'ours': int} "
                              'optionally with (lo, hi) this-offset spans '
                              "(this-offsets of the TString m_pData pointer and of the "
-                             f'std::string), got {s!r}')
+                             f"std::string) and ours_shape='tstring', got {s!r}")
     print(f'--- {name} ---')
     mo, mu = build('orig', inp, pe_o), build('ours', inp, pe_u)
     mo.start()
