@@ -76,7 +76,7 @@ EXE_DEMAND = 0x77F4E0
 EXE_GETFRAME = 0x77F520
 
 # ours: PDB-read in build() and asserted against these exe literals.
-OURS_CACHE_EXPECTED = 0x80  # +2 drift, waiver 1
+OURS_CACHE_EXPECTED = EXE_CACHE_OFF  # drift gone with CResCell pack(2)
 
 HDR_SEQS = {0: 9, 1: 3}   # cacheHeader flag -> nSequences byte (hdrA/hdrB)
 SEQ_NFRAMES = (2, 5, 0, 7, 0xFFFF, 1)  # sequences[i].nFrames, signed WORDs

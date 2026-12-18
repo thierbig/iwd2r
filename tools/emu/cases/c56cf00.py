@@ -15,8 +15,8 @@ CGameObject vtable stamp, RemoveFromArea (0x4C7F60), final CString_Destruct
 Ours (src/CGameObject84F0DC.cpp:198) deletes the three arrays with
 delete[] (??_V@YAXPAX@Z) and lets the compiler emit the member dtors:
 std::string _Tidy_deallocate x4 (0x40a353 -> 0x449E40), CString dtor on
-field_20C (+0x204), CSound (+0x1A0), CVidPalette (+0x15C), CVidCell
-(+0x82), then tails into CGameObject::~CGameObject (real, which calls
+field_20C (+0x20C), CSound (+0x1A8), CVidPalette (+0x164), CVidCell
+(+0x8A), then tails into CGameObject::~CGameObject (real, which calls
 RemoveFromArea + CAIObjectType dtor -> CString dtor). Stubs: operator
 delete / delete[] compared for the three buffer frees (same fixture
 pointers); CString/CSound/CVidPalette/CVidCell dtors compared with
@@ -42,10 +42,12 @@ CASE = {
     'field_mapped': True,
     'vptr_norm': True,
     'strings': [
-        {'orig': 0x214, 'ours': 0x208},
-        {'orig': 0x224, 'ours': 0x220},
-        {'orig': 0x246, 'ours': 0x24C},
-        {'orig': 0x256, 'ours': 0x264},
+        # ours: re-pinned from the PDB after the CGameObject84F0DC pack(2)
+        # fix (m_explosion2 +0x210, m_explosion3 +0x254)
+        {'orig': 0x214, 'ours': 0x210},
+        {'orig': 0x224, 'ours': 0x228},
+        {'orig': 0x246, 'ours': 0x254},
+        {'orig': 0x256, 'ours': 0x26C},
     ],
     'extra': {
         'del_orig': 0x7FC984,
