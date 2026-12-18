@@ -5485,6 +5485,170 @@ CProjectileWhirlwind::~CProjectileWhirlwind()
 {
 }
 
+// 0x57F8D0
+// The tornado's tick. Frozen by Time Stop unless this is the caster's own
+// object (0x57F8E3..0x57F8F9). A finishing tornado waits for its
+// aftermath sound, then is removed (0x57F8FF..0x57F967). The wander leg
+// counts down; a spent leg picks the next wander point (0x57F971..
+// 0x57F9A8). An expired lifetime or a strike tracker that spent its cap
+// (+0x2EA) turns the tornado into its aftermath: AFT_P23 fire-and-forget
+// on channel 15 at the tornado, the finishing flag set and the visual
+// cleared (0x57FE50..0x57FF64). Otherwise it steps; off the area it is
+// removed (0x57FA31..0x57FA57). Standing on an impassable search-map cell
+// (LOS cost FF or table index 8, probed every tick, 0x57FA96..0x57FAAD) it
+// rebounds along the dominant axis — X-major (0x57FAD7) probes backing off
+// x alone, reflecting x when that clears and y when not (then x as well
+// when the cost alone is still impassable, 0x57FBEF); Y-major (0x57FC27)
+// mirrors it, its re-probe honouring index 8 too (0x57FD02..0x57FD0F) —
+// then re-aims three steps ahead and rolls a new leg (0x57FD4C..
+// 0x57FDB4). Every live tick services the strike tracker (vtable slot 0 of
+// +0x2BA, 0x57FDC6), moves the projectile sound (0x57FDDA), picks a new
+// wander point within 32 x 24 of the current one (0x57FDDF..0x57FE3B) and
+// runs the base tick (0x578AB0).
+void CProjectileWhirlwind::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    if (m_bFinishing == TRUE) {
+        if (m_loopSound.IsSoundPlaying()) {
+            return;
+        }
+
+        RemoveAndDelete();
+        return;
+    }
+
+    if (m_nLegBudget <= 0) {
+        m_targetPos = PickWanderPoint(FALSE);
+        m_nLegBudget = rand() % 50 + 50;
+    } else {
+        m_nLegBudget--;
+    }
+
+    if (m_nLifetime <= 0 || m_targetMap.m_bDone == TRUE) {
+        m_loopSound.SetResRef(CResRef("AFT_P23"), TRUE, TRUE);
+        m_loopSound.SetFireForget(TRUE);
+        m_loopSound.SetChannel(15, reinterpret_cast<DWORD_PTR>(m_pArea));
+        m_loopSound.Play(m_pos.x, m_pos.y, 0, FALSE);
+        m_bFinishing = TRUE;
+        field_1DE = FALSE;
+        return;
+    }
+
+    m_nLifetime--;
+
+    m_posExactX += m_deltaX;
+    m_posExactY += m_deltaY;
+    m_pos.x = m_posExactX >> CParticle::RESOLUTION_INC;
+    m_pos.y = ((m_posExactY * 3) / 4) >> CParticle::RESOLUTION_INC;
+
+    if (m_pos.x < 0
+        || m_pos.y < 0
+        || m_pos.x >= m_pArea->m_cInfinity.nAreaX
+        || m_pos.y >= m_pArea->m_cInfinity.nAreaY) {
+        RemoveAndDelete();
+        return;
+    }
+
+    SHORT nTableIndex;
+    CPoint ptGrid(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX, m_pos.y / CPathSearch::GRID_SQUARE_SIZEY);
+    if (m_pArea->m_search.GetLOSCost(ptGrid, m_terrainTable, nTableIndex, FALSE) == CPathSearch::COST_IMPASSABLE
+        || nTableIndex == 8) {
+        LONG nAbsDeltaX = m_deltaX >= 0 ? m_deltaX : -m_deltaX;
+        LONG nAbsDeltaY = m_deltaY >= 0 ? m_deltaY : -m_deltaY;
+        if (nAbsDeltaX >= nAbsDeltaY) {
+            // Would backing off x alone clear the cell?
+            CPoint ptProbe(((m_posExactX - 2 * m_deltaX) >> CParticle::RESOLUTION_INC) / CPathSearch::GRID_SQUARE_SIZEX,
+                m_pos.y / CPathSearch::GRID_SQUARE_SIZEY);
+            if (m_pArea->m_search.GetLOSCost(ptProbe, m_terrainTable, nTableIndex, FALSE) != CPathSearch::COST_IMPASSABLE
+                && nTableIndex != 8) {
+                ReverseX();
+            } else {
+                ReverseY();
+
+                // NOTE: Only the cost is re-probed here (0x57FBEF), unlike
+                // the Y-major re-probe.
+                ptProbe.x = m_pos.x / CPathSearch::GRID_SQUARE_SIZEX;
+                ptProbe.y = m_pos.y / CPathSearch::GRID_SQUARE_SIZEY;
+                if (m_pArea->m_search.GetLOSCost(ptProbe, m_terrainTable, nTableIndex, FALSE) == CPathSearch::COST_IMPASSABLE) {
+                    ReverseX();
+                }
+            }
+        } else {
+            // Would backing off y alone clear the cell?
+            CPoint ptProbe(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX,
+                ((((m_posExactY - 2 * m_deltaY) * 3) / 4) >> CParticle::RESOLUTION_INC) / CPathSearch::GRID_SQUARE_SIZEY);
+            if (m_pArea->m_search.GetLOSCost(ptProbe, m_terrainTable, nTableIndex, FALSE) != CPathSearch::COST_IMPASSABLE
+                && nTableIndex != 8) {
+                ReverseY();
+            } else {
+                ReverseX();
+
+                ptProbe.x = m_pos.x / CPathSearch::GRID_SQUARE_SIZEX;
+                ptProbe.y = m_pos.y / CPathSearch::GRID_SQUARE_SIZEY;
+                if (m_pArea->m_search.GetLOSCost(ptProbe, m_terrainTable, nTableIndex, FALSE) == CPathSearch::COST_IMPASSABLE
+                    || nTableIndex == 8) {
+                    ReverseY();
+                }
+            }
+        }
+
+        CPoint ptNext((m_posExactX + 3 * m_deltaX) >> CParticle::RESOLUTION_INC,
+            (((m_posExactY + 3 * m_deltaY) * 3) / 4) >> CParticle::RESOLUTION_INC);
+        m_nDirection = GetDirection(ptNext);
+        m_targetPos = ptNext;
+        m_nLegBudget = rand() % 50 + 50;
+    }
+
+    m_targetMap.Service();
+    m_sound.SetCoordinates(m_pos.x, m_pos.y, m_posZ);
+
+    if (m_targetPos.x < m_pos.x + 32
+        && m_targetPos.x > m_pos.x - 32
+        && m_targetPos.y < m_pos.y + 24
+        && m_targetPos.y > m_pos.y - 24) {
+        m_targetPos = PickWanderPoint(FALSE);
+        m_nLegBudget = rand() % 50 + 50;
+    }
+
+    CProjectileSingleTarget::AIUpdate();
+}
+
+// Inlined into AIUpdate 0x57F8D0 (0x57FB39, 0x57FBF5, 0x57FC94): back off
+// one step along x and reflect the x step.
+void CProjectileWhirlwind::ReverseX()
+{
+    m_posExactX -= 2 * m_deltaX;
+    m_deltaX = -m_deltaX;
+    m_pos.x = m_posExactX >> CParticle::RESOLUTION_INC;
+}
+
+// Inlined into AIUpdate 0x57F8D0 (0x57FB6B, 0x57FD11): back off one step
+// along y and reflect the y step.
+void CProjectileWhirlwind::ReverseY()
+{
+    m_posExactY -= 2 * m_deltaY;
+    m_deltaY = -m_deltaY;
+    m_pos.y = ((m_posExactY * 3) / 4) >> CParticle::RESOLUTION_INC;
+}
+
+// Inlined into AIUpdate 0x57F8D0 (0x57F921): leave the area, and free this
+// once the object array lets go of it.
+void CProjectileWhirlwind::RemoveAndDelete()
+{
+    RemoveFromArea();
+    if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Delete(m_id,
+            CGameObjectArray::THREAD_ASYNCH,
+            NULL,
+            INFINITE)
+        == CGameObjectArray::SUCCESS) {
+        delete this;
+    }
+}
+
 // 0x57FF80
 // The tornado's own launch: it starts the ARE_P23 loop (fire-and-forget on
 // channel 15 of the area, at the tornado's position) and goes through the

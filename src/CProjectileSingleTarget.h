@@ -303,14 +303,10 @@ public:
 // CProjectileSingleTarget::Fire (0x5791D0), which is the anchor used here
 // (the same substitution as the classes above). The ctor 0x57F640 landed
 // in task 81g (it wires the IcewindCProjectileTargetMap strike tracker at
-// +0x2BA). Still parked: AIUpdate 0x57F8D0
-// (docs/wso/import-parked/57F8D0.json). PickWanderPoint 0x5800E0 is ported
-// from the exe's own jump table at 0x58022C (the fork's table is mirrored:
-// its case n is the exe's index (12-n) mod 16), and OnArrival 0x580270 with
-// it. The dtor 0x57F760 landed in batch i069; the parked slot stays
-// undeclared — a declared-but-undefined virtual would become the key
-// function and leave the vtable unemitted — so the class inherits the base
-// virtual for it.
+// +0x2BA). PickWanderPoint 0x5800E0 is ported from the exe's own jump
+// table at 0x58022C (the fork's table is mirrored: its case n is the exe's
+// index (12-n) mod 16), with OnArrival 0x580270 and AIUpdate 0x57F8D0. The
+// dtor 0x57F760 landed in batch i069.
 class CProjectileWhirlwind : public CProjectileSingleTarget {
 public:
     // 0x57F640. Binds the WhirlwX tornado through the base, constructs the
@@ -334,6 +330,9 @@ public:
     // launches through the base Fire with INVALID_INDEX for the target —
     // the tornado never homes.
     /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override;
+    // 0x57F8D0. The tornado's tick: the aftermath wait, the wander leg,
+    // the lifetime, the step with its wall rebound, the strike tracker.
+    /* 000C */ void AIUpdate() override;
     // 0x580270. A wander leg arrived: the next wander point becomes the
     // target and the next leg gets a 50..99-tick budget.
     /* 0070 */ void OnArrival() override;
@@ -344,6 +343,13 @@ public:
     // back away from the current target.
     CPoint PickWanderPoint(BOOLEAN bReverse);
 
+private:
+    // Pieces of AIUpdate the exe inlines (no addresses of their own).
+    void ReverseX();
+    void ReverseY();
+    void RemoveAndDelete();
+
+public:
     // The strike tracker the ctor arms (the same embed as the bolt's at
     // +0x2B6: owner +0x2BE, service period +0x2D2, strike interval +0x2DA,
     // max total +0x2E2, skip-source +0x2EB, range +0x2EC, decoder
