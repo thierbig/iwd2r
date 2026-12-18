@@ -1,0 +1,141 @@
+// IWD2EE's opcodes 500 (InvokeLua), 501 (ModifyData) and 502
+// (ScreenEffects): inert effects that a save's effect list carries through a
+// load and a save unchanged (CGameEffect.h). Built only with the CMake option
+// IWD2R_IWD2EE (tests/CMakeLists.txt); tools/iwd2ee_saves.py does the same
+// with real IWD2EE saves.
+#define NOMINMAX
+#include <catch2/catch_test_macros.hpp>
+
+#include "CGameEffect.h"
+#include "CGameEffectList.h"
+#include "engine_world.h"
+
+#include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
+
+#ifndef IWD2R_IWD2EE
+#error "test_iwd2ee_effects.cpp is built only with IWD2R_IWD2EE"
+#endif
+
+using engine_world::DataDir;
+using engine_world::FinishedCharacter;
+using engine_world::FramePump;
+using engine_world::NewGameInStartArea;
+using engine_world::StartEngine;
+
+namespace {
+
+// CGameEffect::CopyFromBase 0x48C670 copies a saved record up to and
+// including m_secondaryType; the rest (m_pad) is the constructor's zeros.
+constexpr size_t kKept = offsetof(CGameEffectBase, m_secondaryType) + sizeof(DWORD);
+
+void StartOrSkip()
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    INFO(error);
+    REQUIRE(StartEngine(error));
+}
+
+// A saved effect record (the effect file V2 block, as Unmarshal reads it) of
+// opcode `id`: every numeric byte a distinct value, the resrefs IWD2EE
+// names in upper case (CResRef keeps them as written), a script name.
+std::vector<BYTE> Record(DWORD id, BYTE seed)
+{
+    std::vector<BYTE> bytes(sizeof(CGameEffectBase), 0);
+    for (size_t i = 0; i < kKept; i++) {
+        bytes[i] = static_cast<BYTE>(seed + i * 7 + 1);
+    }
+    auto put = [&bytes](size_t at, const char* text, size_t size) {
+        std::memset(&bytes[at], 0, size);
+        std::memcpy(&bytes[at], text, std::strlen(text));
+    };
+    put(offsetof(CGameEffectBase, m_version), "IEEXTEST", 8);
+    put(offsetof(CGameEffectBase, m_res), "MECOPYEQ", 8);
+    put(offsetof(CGameEffectBase, m_res2), "EXDAMAGE", 8);
+    put(offsetof(CGameEffectBase, m_res3), "MEPOLYBL", 8);
+    put(offsetof(CGameEffectBase, m_sourceRes), "USEXPR05", 8);
+    put(offsetof(CGameEffectBase, m_scriptName), "IEEX_TEST", sizeof(SCRIPTNAME));
+    std::memcpy(&bytes[offsetof(CGameEffectBase, m_effectID)], &id, sizeof(id));
+    return bytes;
+}
+
+} // namespace
+
+TEST_CASE("IWD2EE opcodes 500-502 decode to inert effects that save back unchanged", "[effects][data][iwd2ee]")
+{
+    StartOrSkip();
+
+    const DWORD ids[] = { IWD2EE_CGAMEEFFECT_INVOKELUA, IWD2EE_CGAMEEFFECT_MODIFYDATA, IWD2EE_CGAMEEFFECT_SCREENEFFECTS };
+    std::vector<std::vector<BYTE>> saved;
+    std::vector<BYTE> data;
+    for (int k = 0; k < 3; k++) {
+        saved.push_back(Record(ids[k], static_cast<BYTE>(0x10 * (k + 1))));
+        data.insert(data.end(), saved.back().begin(), saved.back().end());
+    }
+
+    CGameEffectList list;
+    list.Unmarshal(data.data(), static_cast<ULONG>(data.size()), NULL, 1);
+    REQUIRE(list.GetCount() == 3);
+
+    POSITION pos = list.GetHeadPosition();
+    CGameEffect* first = list.GetNext(pos);
+    CGameEffect* second = list.GetNext(pos);
+    CGameEffect* third = list.GetNext(pos);
+    CHECK(dynamic_cast<CGameEffectInvokeLua*>(first) != nullptr);
+    CHECK(dynamic_cast<CGameEffectModifyData*>(second) != nullptr);
+    CHECK(dynamic_cast<CGameEffectScreenEffects*>(third) != nullptr);
+
+    BYTE* out = NULL;
+    const ULONG size = list.Marshal(&out, 1, FALSE);
+    REQUIRE(size == saved.size() * sizeof(CGameEffectBase));
+    for (size_t k = 0; k < saved.size(); k++) {
+        INFO("record " << k);
+        const BYTE* want = saved[k].data();
+        const BYTE* got = out + k * sizeof(CGameEffectBase);
+        CHECK(std::memcmp(want, got, kKept) == 0);
+    }
+    delete[] reinterpret_cast<CGameEffectBase*>(out);
+
+    // Copy (as the engine copies an effect it applies or moves between lists)
+    // keeps the record and the class.
+    std::unique_ptr<CGameEffect> copy(first->Copy());
+    CHECK(dynamic_cast<CGameEffectInvokeLua*>(copy.get()) != nullptr);
+    CHECK(std::memcmp(static_cast<const void*>(static_cast<CGameEffectBase*>(copy.get())), saved[0].data(), kKept) == 0);
+    std::unique_ptr<CGameEffect> copy2(second->Copy());
+    CHECK(dynamic_cast<CGameEffectModifyData*>(copy2.get()) != nullptr);
+    std::unique_ptr<CGameEffect> copy3(third->Copy());
+    CHECK(dynamic_cast<CGameEffectScreenEffects*>(copy3.get()) != nullptr);
+}
+
+TEST_CASE("IWD2EE opcodes 500-502 do nothing when applied", "[effects][data][iwd2ee]")
+{
+    StartOrSkip();
+    static FramePump pump;
+    std::vector<BYTE> bytes = FinishedCharacter();
+    if (bytes.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    static CGameSprite* pSprite = NewGameInStartArea(bytes);
+    REQUIRE(pSprite != NULL);
+
+    const WORD ids[] = { IWD2EE_CGAMEEFFECT_INVOKELUA, IWD2EE_CGAMEEFFECT_MODIFYDATA, IWD2EE_CGAMEEFFECT_SCREENEFFECTS };
+    for (WORD id : ids) {
+        INFO("opcode " << id);
+        ITEM_EFFECT effect;
+        std::memset(&effect, 0, sizeof(effect));
+        effect.effectID = id;
+        effect.durationType = 1;
+        effect.probabilityUpper = 100;
+        std::memcpy(effect.res, "MECOPYEQ", 8);
+        std::unique_ptr<CGameEffect> pEffect(CGameEffect::DecodeEffect(&effect, CPoint(-1, -1), -1, CPoint(-1, -1)));
+        REQUIRE(pEffect != nullptr);
+        CHECK(pEffect->m_effectID == id);
+        CHECK(pEffect->ApplyEffect(pSprite) == TRUE);
+        CHECK_FALSE(pEffect->m_done);
+    }
+}
