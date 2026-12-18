@@ -2989,10 +2989,16 @@ BOOL CGameAIBase::PartyHasItem(const CResRef& resRef)
         LONG nCharacterId = pGame->GetCharacterId(nPortrait);
 
         CGameSprite* pSprite;
-        BYTE rc = pGame->GetObjectArray()->GetShare(nCharacterId,
-            CGameObjectArray::THREAD_ASYNCH,
-            reinterpret_cast<CGameObject**>(&pSprite),
-            INFINITE);
+        // exe 0x45DFF4/0x45DFFA/0x45E004: retry the share while the slot is
+        // SHARED (4) or DENIED (5); anything but SUCCESS (0) leaves the walk
+        BYTE rc;
+        do {
+            rc = pGame->GetObjectArray()->GetShare(nCharacterId,
+                CGameObjectArray::THREAD_ASYNCH,
+                reinterpret_cast<CGameObject**>(&pSprite),
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED
+                 || rc == CGameObjectArray::DENIED);
         if (rc != CGameObjectArray::SUCCESS) {
             break;
         }
