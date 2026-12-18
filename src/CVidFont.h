@@ -44,7 +44,7 @@ public:
     void RealizePalette(COLORREF rgbForegroundColor, COLORREF rgbBackgroundColor);
     BOOL TextOut(const CString& sString, int x, int y, const CRect& rClip, INT nSurface);
     BOOL TextOut(const CString& sString, WORD* pSurface, LONG lPitch, int x, int y, const CRect& rClip, DWORD dwFlags, BOOL bDemanded);
-    BOOL TextOutEx(INT nSurface, const CString& sString, int x, int y, const CRect& rClip, DWORD dwFlags, BOOL bDemanded);
+    BOOL TextOutEx(INT nSurface, const CString& sString, int x, int y, CRect rClip, DWORD dwFlags, BOOL bDemanded);
     BOOL Load(BOOL bDemanded);
     int RegisterFont();
     int CheckIfLoaded(BOOL bDemanded);

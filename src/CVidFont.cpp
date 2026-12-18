@@ -445,7 +445,7 @@ BOOL CVidFont::TextOut(const CString& sString, WORD* pSurface, LONG lPitch, int 
 }
 
 // 0x793A70
-BOOL CVidFont::TextOutEx(INT nSurface, const CString& sString, int x, int y, const CRect& rClip, DWORD dwFlags, BOOL bDemanded)
+BOOL CVidFont::TextOutEx(INT nSurface, const CString& sString, int x, int y, CRect rClip, DWORD dwFlags, BOOL bDemanded)
 {
     HDC hDC;
     HRESULT hr;
