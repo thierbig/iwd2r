@@ -8,6 +8,7 @@
 #include "CVidPalette.h"
 #include "IcewindCProjectileTargetMap.h"
 #include "IcewindCVisualEffect.h"
+#include "compat/exe_container.h"
 
 #include <set>
 #include <string>
@@ -162,7 +163,7 @@ public:
 
     // The ids this wave has already struck (exe std::set internals: _Myhead
     // 0x2BA, _Multi 0x2BE, NIL sentinel 0x8E28C8).
-    /* 02B6 */ std::set<DWORD> m_struckTargets;
+    /* 02B6 */ ExeSet<DWORD> m_struckTargets;
 
     /* 02C6 */ LONG m_tickCount;
     /* 02CA */ LONG m_strikePeriod;
@@ -192,7 +193,7 @@ public:
     // 0x2B2, _Multi 0x2B6, _Mysize 0x2BA, NIL sentinel 0x8D48B4, refcount
     // 0x8D48B0; native size 0x2BE). It is the last member, so the VC6-vs-ours
     // std::set size drift stays inside sizeof.
-    /* 02AE */ std::set<LONG> m_struckTargets;
+    /* 02AE */ ExeSet<LONG> m_struckTargets;
 };
 
 // The rebounding bolt (vtable 0x85101C, sizeof 0x2EC): the older,

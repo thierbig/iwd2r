@@ -5,6 +5,7 @@
 #include <map>
 
 #include "mfc.h"
+#include "compat/exe_container.h"
 
 #include "CGameObject.h"
 
@@ -36,7 +37,7 @@ private:
 
 public:
     /* 0004 */ CGameObject* m_pOwner;
-    /* 0008 */ std::map<LONG, IcewindCProjectileTargetEntry> m_targets;
+    /* 0008 */ ExeMap<LONG, IcewindCProjectileTargetEntry> m_targets;
     /* 0018 */ LONG m_servicePeriod;
     /* 001C */ LONG m_serviceCountdown;
     /* 0020 */ LONG m_strikeInterval;

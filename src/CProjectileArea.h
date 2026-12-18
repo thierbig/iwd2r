@@ -4,6 +4,7 @@
 #include "CAIObjectType.h"
 #include "CProjectileSingleTarget.h"
 #include "TString.h"
+#include "compat/exe_container.h"
 
 #include <list>
 #include <map>
@@ -125,13 +126,14 @@ public:
     /* 03E2 */ BOOL m_bAnimation2;
     /* 03E6 */ CVidCell m_animation2;
     /* 04C0 */ LONG m_nDuration;
-    /* 04C4 */ std::map<LONG, LONG> m_targetHits;
+    /* 04C4 */ ExeMap<LONG, LONG> m_targetHits;
     // The exe container at 0x4C4 occupies 0x10 (m_nTriggerInterval follows
     // at 0x4D4): the dtor 0x56F1F0 walks it with CircularLinkedList_GetLastNode
     // (0x5F9AA0) over a node array at +4 that it then operator-deletes, and
     // zeroes +0xC (0x56F33B-0x56F35D) — a node list, not a std::map. Ours is
-    // a placeholder (std::map<LONG,LONG>, 8 bytes on x86 MSVC); pad the
-    // stride until a real container port replaces it.
+    // a placeholder (ExeMap<LONG,LONG>: std::map, 8 bytes on every 32-bit
+    // build, compat/exe_container.h); pad the stride until a real container
+    // port replaces it.
     /* 04CC */ BYTE field_4CC[8];
     /* 04D4 */ LONG m_nTriggerInterval;
     /* 04D8 */ LONG m_nTriggerCountdown;
@@ -142,10 +144,11 @@ public:
     /* 0540 */ CProjectileAreaExplosion3 m_explosion3;
     /* 0586 */ CSound m_explosionSound;
     /* 05EA */ CSound m_loopingSound;
-    /* 064E */ std::set<LONG> m_excludedTargets;
+    /* 064E */ ExeSet<LONG> m_excludedTargets;
     // VC6's std::set<LONG> occupies 0x10 here (the exe struct runs to 0x65E
     // with the leaves' first member right behind it — IEexHelper shows
-    // 0x64E..0x65D as unnamed padding); ours (MSVC STL x86) is 8 bytes, so
+    // 0x64E..0x65D as unnamed padding); ours (ExeSet: MSVC STL x86, or the
+    // 8-byte box on GCC/Clang i686) is 8 bytes, so
     // pad the tail to keep the derived classes' offsets at 0x65E.
     /* 0656 */ BYTE field_656[8];
 };
@@ -392,7 +395,7 @@ public:
     CProjectileArea850384();
     /* 000C */ void AIUpdate() override;
 
-    /* 065E */ std::set<LONG> m_struckTargets;
+    /* 065E */ ExeSet<LONG> m_struckTargets;
     /* 066E */ LONG m_nTicks;
 };
 

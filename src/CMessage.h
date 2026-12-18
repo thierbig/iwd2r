@@ -2,6 +2,7 @@
 #define CMESSAGE_H_
 
 #include "mfc.h"
+#include "compat/exe_container.h"
 
 #include <bitset>
 #include <list>
@@ -2697,7 +2698,7 @@ public:
     // padding is pinned as an explicit byte field to keep _Myhead/_Mysize
     // on the exe's offsets (the ctor 0x5152C0 byte-writes it).
     /* 000C */ BYTE m_anAllocator[4];
-    /* 0010 */ std::list<CMessage*> m_messages;
+    /* 0010 */ ExeList<CMessage*> m_messages;
 };
 
 // A message removing an item from a player's inventory slot.
