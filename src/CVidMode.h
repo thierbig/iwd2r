@@ -160,8 +160,8 @@ public:
     /* 00EC */ virtual void PrintScreen();
     /* 00F0 */ virtual void RenderFlash(UINT nSurface, COLORREF rgbColor, unsigned char a4, const CRect& rClip);
     /* 00F4 */ virtual BOOL RenderPoly(UINT nSurface, CRect& a3, POINT* apt, int cpt, COLORREF rgbColor);
-    /* 00F8 */ virtual BOOL RenderPointer(UINT nSurface);
     /* 00FC */ virtual BOOL RenderPointer();
+    /* 00F8 */ virtual BOOL RenderPointer(UINT nSurface);
     /* 0100 */ virtual void RestoreSurfaces();
     /* 0104 */ virtual BOOL SetPointer(CVidCell* pVidCell, CResRef cResRef, BOOLEAN bAnimating, INT nPointerNumber);
     /* 0108 */ virtual BOOL SetPointer(CVidCell* pVidCell, BOOLEAN bAnimating, INT nPointerNumber);
