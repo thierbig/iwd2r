@@ -1584,9 +1584,13 @@ BOOL CInfinity::DetachVRamRect()
                 if ((pTileData->bFlags & 0x1) == 0) {
                     WORD* pTileList = pResWED->GetTileList(0);
                     if (pTileList != NULL) {
+                        // exe 0x5CDAE3 reads nSecondary as a signed short
+                        // (cmp ax,0xffff skips -1) and 0x5CDAE9 sign-extends
+                        // it for the call (movsx ecx,ax); WORD != -1 would
+                        // promote 0xffff to 65535 and never match.
                         if ((CTiledObject::STATE_SECONDARY_TILE & pTileData->wFlags) != 0
-                            && pTileData->nSecondary != -1) {
-                            pTileSets[0]->DetachFromVRam(pTileData->nSecondary);
+                            && (short)pTileData->nSecondary != -1) {
+                            pTileSets[0]->DetachFromVRam((short)pTileData->nSecondary);
                         } else {
                             for (WORD index = 0; index < pTileData->nNumTiles; index++) {
                                 pTileSets[0]->DetachFromVRam(pTileList[index + pTileData->nStartingTile]);
