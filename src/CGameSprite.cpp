@@ -37030,8 +37030,17 @@ void CGameSprite::sub_726570()
     CGameEffect* pEffect;
     CMessageAddEffect* pMessage;
 
+    // ClearItemEffect does not initialise res; the original's stack image is
+    // zero there, and the port must not write stack garbage into a save.
+    memset(&effect, 0, sizeof(effect));
+
+    // NOTE: Each arm sets the recreated mode effect's durationType to 1 (the
+    // word at 0x8491aa, e.g. 0x726594/0x7265a3), the same value the action
+    // bar's feat toggle gives it; without it the effect expires on the next
+    // effect pass and a load and re-save drops it.
     if (field_4C54[1] > 0) {
         CGameEffect::ClearItemEffect(&effect, ICEWIND_CGAMEEFFECT_FEATPOWERATTACK);
+        effect.durationType = 1;
         pEffect = CGameEffect::DecodeEffect(&effect, m_pos, m_id, CPoint(-1, -1));
         pMessage = new CMessageAddEffect(pEffect, m_id, m_id);
         g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
@@ -37039,6 +37048,7 @@ void CGameSprite::sub_726570()
 
     if (field_4C54[0] > 0) {
         CGameEffect::ClearItemEffect(&effect, ICEWIND_CGAMEEFFECT_FEATEXPERTISE);
+        effect.durationType = 1;
         pEffect = CGameEffect::DecodeEffect(&effect, m_pos, m_id, CPoint(-1, -1));
         pMessage = new CMessageAddEffect(pEffect, m_id, m_id);
         g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
@@ -37046,6 +37056,7 @@ void CGameSprite::sub_726570()
 
     if (field_4C54[2] > 0) {
         CGameEffect::ClearItemEffect(&effect, ICEWIND_CGAMEEFFECT_FEATARTERIALSTRIKE);
+        effect.durationType = 1;
         pEffect = CGameEffect::DecodeEffect(&effect, m_pos, m_id, CPoint(-1, -1));
         pMessage = new CMessageAddEffect(pEffect, m_id, m_id);
         g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
@@ -37053,6 +37064,7 @@ void CGameSprite::sub_726570()
 
     if (field_4C54[3] > 0) {
         CGameEffect::ClearItemEffect(&effect, ICEWIND_CGAMEEFFECT_FEATHAMSTRING);
+        effect.durationType = 1;
         pEffect = CGameEffect::DecodeEffect(&effect, m_pos, m_id, CPoint(-1, -1));
         pMessage = new CMessageAddEffect(pEffect, m_id, m_id);
         g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
@@ -37060,6 +37072,7 @@ void CGameSprite::sub_726570()
 
     if (field_4C54[4] > 0) {
         CGameEffect::ClearItemEffect(&effect, ICEWIND_CGAMEEFFECT_FEATRAPIDSHOT);
+        effect.durationType = 1;
         pEffect = CGameEffect::DecodeEffect(&effect, m_pos, m_id, CPoint(-1, -1));
         pMessage = new CMessageAddEffect(pEffect, m_id, m_id);
         g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);

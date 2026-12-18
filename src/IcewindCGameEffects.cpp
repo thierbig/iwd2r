@@ -6088,7 +6088,7 @@ IcewindCGameEffectFeatRapidShot::IcewindCGameEffectFeatRapidShot(ITEM_EFFECT* ef
 CGameEffect* IcewindCGameEffectFeatRapidShot::Copy()
 {
     ITEM_EFFECT* effect = GetItemEffect();
-    CGameEffectStoneSkins* copy = new CGameEffectStoneSkins(effect, m_source, m_sourceID, m_target);
+    IcewindCGameEffectFeatRapidShot* copy = new IcewindCGameEffectFeatRapidShot(effect, m_source, m_sourceID, m_target);
     delete effect;
     copy->CopyFromBase(this);
     return copy;
