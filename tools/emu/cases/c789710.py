@@ -93,7 +93,7 @@ CASE = {
     'returns': 'u32',
 }
 
-W = dict(pdata=0, psize=0x100, da=0, d6=0xB71B00, orf=0, low=0)
+W = dict(pdata=0, psize=0x100, da=0, d6=0x2000000, orf=0, low=0)  # RAM cap (field_D6); kept outside our image range for the address lint
 SETS = {
     # no old buffer: malloc + Yuki + TRUE
     'fresh': dict(W),

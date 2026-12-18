@@ -2116,7 +2116,7 @@ BOOL CDimm::RemoveFromDirectoryList(const CString& sDirName, BOOL bRescan)
     }
 
     if (pos == NULL) {
-        return NULL;
+        return FALSE;
     }
 
     m_lDirectories.RemoveAt(pos);
@@ -2130,7 +2130,7 @@ BOOL CDimm::RemoveFromDirectoryList(const CString& sDirName, BOOL bRescan)
     }
 
     // exe 0x787F00 mov eax, 1: TRUE once a directory was found and removed;
-    // the miss exit (0x787DC7 xor eax,eax) is the only FALSE return.
+    // the miss exit (0x787DE7 xor eax,eax) is the only FALSE return.
     return TRUE;
 }
 
