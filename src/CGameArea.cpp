@@ -2750,7 +2750,11 @@ void CGameArea::CompressTime(DWORD deltaTime)
                 CGameObjectArray::THREAD_ASYNCH,
                 &pObject,
                 INFINITE);
-        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+        // NOTE: Uninline. Exe retries SHARED only (0x46f792/0x46f798 flight
+        // and 0x46f827/0x46f82d sort, cmp al,[0x851870] je; DENIED falls
+        // through the SUCCESS cmp 0x46f79a/0x46f82f to the advance jne
+        // 0x46f7a0). Same shape in m_lVertSort and m_lVertSortBack.
+        } while (rc == CGameObjectArray::SHARED);
 
         if (rc == CGameObjectArray::SUCCESS) {
             // NOTE: Uninline.
@@ -2773,7 +2777,11 @@ void CGameArea::CompressTime(DWORD deltaTime)
                 CGameObjectArray::THREAD_ASYNCH,
                 &pObject,
                 INFINITE);
-        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+        // NOTE: Uninline. Exe retries SHARED only (0x46f792/0x46f798 flight
+        // and 0x46f827/0x46f82d sort, cmp al,[0x851870] je; DENIED falls
+        // through the SUCCESS cmp 0x46f79a/0x46f82f to the advance jne
+        // 0x46f7a0). Same shape in m_lVertSort and m_lVertSortBack.
+        } while (rc == CGameObjectArray::SHARED);
 
         if (rc == CGameObjectArray::SUCCESS) {
             // NOTE: Uninline.
@@ -2796,7 +2804,11 @@ void CGameArea::CompressTime(DWORD deltaTime)
                 CGameObjectArray::THREAD_ASYNCH,
                 &pObject,
                 INFINITE);
-        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+        // NOTE: Uninline. Exe retries SHARED only (0x46f792/0x46f798 flight
+        // and 0x46f827/0x46f82d sort, cmp al,[0x851870] je; DENIED falls
+        // through the SUCCESS cmp 0x46f79a/0x46f82f to the advance jne
+        // 0x46f7a0). Same shape in m_lVertSort and m_lVertSortBack.
+        } while (rc == CGameObjectArray::SHARED);
 
         if (rc == CGameObjectArray::SUCCESS) {
             // NOTE: Uninline.
