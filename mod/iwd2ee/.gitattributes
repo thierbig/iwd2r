@@ -1,0 +1,3 @@
+# Keep the imported Lua byte-identical to MANIFEST.tsv: no line-ending conversion.
+*.lua -text
+*.LUA -text
