@@ -109,7 +109,7 @@ CASE = {
 
 # rDest/tileCode have no zero bytes so arg reads see exactly the
 # planted bytes before the block's zero filler
-RDEST = (0x01010101, 0x02020202, 0x03030303, 0x04040404)
+RDEST = (0x01010101, 0x02020202, 0x03030303, 0x04040404)  # lint: ok fill pattern bytes, not an address
 TILECODE = b'ABCD'
 
 

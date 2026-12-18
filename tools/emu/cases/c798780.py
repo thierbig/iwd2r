@@ -119,7 +119,7 @@ SETS = {
         'isect': 1, 'lock': 1, 'eq': 1, 'd3d': 5, 'draw4': 1,
         'x': 100, 'y': 50, 'xa': 20, 'ya': 15, 'px': 3, 'py': 2,
         'rclip': (10, 12, 90, 70),
-        'color': 0x00F0AA44,
+        'color': 0x00F0AA44,  # lint: ok GDI COLORREF draw color
     },
     # happy path: clip ok, lock ok, REAL EqualRect TRUE -> pTemp NULL
     't2-eq-true': {

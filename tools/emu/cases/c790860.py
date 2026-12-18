@@ -66,7 +66,7 @@ EXE_MOUR_OFF = 0x08
 EXE_DBLTIME_OFF = 0x3C
 EXE_HWND_OFF = 0x94           # cWnd.m_hWnd (cWnd at 0x78 + 0x1C)
 EXE_FS_OFF = 0xE1             # m_bFullscreen byte
-HWND = 0xAB1234               # seeded m_hWnd pin
+HWND = 0xAB1234               # seeded m_hWnd pin # lint: ok fixture handle value, not an address
 DBLTIME = 0x2A                # seeded m_mouseDblClickTime pin
 
 CASE = {

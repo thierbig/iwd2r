@@ -81,7 +81,7 @@ SETS = {
     't1-3d': {
         'is3d': 1, 'nsurf': 1, 'idx': 0, 'slot0': 1,
         'clip': 1, 'lock': 1, 'disp': 7, 'd3d': 5,
-        'x1': 10, 'y1': 20, 'x2': 300, 'y2': 200, 'color': 0x00F0AA44,
+        'x1': 10, 'y1': 20, 'x2': 300, 'y2': 200, 'color': 0x00F0AA44,  # lint: ok GDI COLORREF draw color
     },
     # 2d happy path: clip ok, lock ok, dispatcher rc 7 passthrough,
     # unlock tail fires on the planted surface
@@ -112,7 +112,7 @@ SETS = {
     't6-slot-null': {
         'is3d': 0, 'nsurf': 2, 'idx': 0, 'slot0': 0,
         'clip': 1, 'lock': 1, 'disp': 3, 'd3d': 5,
-        'x1': 7, 'y1': 8, 'x2': 9, 'y2': 10, 'color': 0x00AABBCC,
+        'x1': 7, 'y1': 8, 'x2': 9, 'y2': 10, 'color': 0x00AABBCC,  # lint: ok GDI COLORREF draw color
     },
 }
 
