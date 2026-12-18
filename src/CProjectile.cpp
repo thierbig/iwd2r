@@ -5359,6 +5359,16 @@ CPoint CProjectileWhirlwind::PickWanderPoint(BOOLEAN bReverse)
     return IcewindMisc::sub_5847B0(m_pos, dx, dy, 100);
 }
 
+// 0x580270
+// A wander leg arrived: the picked point becomes the target (+0xC8/+0xCC,
+// 0x580284/0x58028D) and the next leg's budget is rand() % 50 + 50
+// (0x580293..0x5802A2).
+void CProjectileWhirlwind::OnArrival()
+{
+    m_targetPos = PickWanderPoint(FALSE);
+    m_nLegBudget = rand() % 50 + 50;
+}
+
 // 0x5802B0
 // The Wall of Moonlight's ctor: the WoMoonX wall goes through the base
 // (the char* argument folds through a CResRef temp), then the wall tracker
