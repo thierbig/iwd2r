@@ -8,11 +8,14 @@ class CWnd {
 public:
     CWnd()
         : m_hWnd(NULL)
+        , field_038(NULL)
     {
     }
-    // The exe CWnd is polymorphic (ctor 0x7fe17f stores vptr 0x860138 at
-    // [esi]; deleting dtor 0x7fe1a1) and spans 0x3c bytes: vptr, m_hWnd at
-    // +4, unknown +8..+0x1b, zeroed +0x1c..+0x3b (memset in the ctor).
+    // The exe CWnd is polymorphic (ctor 0x7fe17f stores the vptr; deleting
+    // dtor 0x7fe1a1) and spans 0x3c bytes.  Layout from the exe listings:
+    // CCmdTarget base +4..+0x1b, m_hWnd at +0x1c (the ctor zero-fills 0x20
+    // bytes from +0x1c through +0x3b, 0x7fe187-0x7fe195), and field_038 at
+    // +0x38, which Detach clears on every path (0x7fe5c0).
     virtual ~CWnd() { }
 
     BOOL Attach(HWND hWnd)
@@ -20,10 +23,17 @@ public:
         m_hWnd = hWnd;
         return hWnd != NULL ? TRUE : FALSE;
     }
+    // exe 0x7fe59b: old = m_hWnd; if (old != NULL) { <afxMapHWND lookup +
+    // RemoveHandle>; m_hWnd = NULL; } field_038 = NULL; return old
+    // (0x7fe59f read, 0x7fe5a4 null gate, 0x7fe5bc conditional clear,
+    // 0x7fe5c0 unconditional field_038 clear).
     HWND Detach()
     {
         HWND old = m_hWnd;
-        m_hWnd = NULL;
+        if (old != NULL) {
+            m_hWnd = NULL;
+        }
+        field_038 = NULL;
         return old;
     }
     // MFC tolerates a null this here; the engine never calls this through a
@@ -56,6 +66,8 @@ public:
         rect->bottom = corners[1].y;
     }
 
-    HWND m_hWnd;
-    unsigned char field_008[0x34] = {};
+    /* 0004 */ unsigned char field_004[0x18] = {}; // CCmdTarget base tail
+    /* 001c */ HWND m_hWnd;
+    /* 0020 */ unsigned char field_020[0x18] = {};
+    /* 0038 */ HWND field_038;
 };

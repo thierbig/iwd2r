@@ -787,8 +787,10 @@ int CChitin::WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
     HANDLE hCopy;
     HANDLE hCurrentThread = GetCurrentThread();
     HANDLE hCurrentProcess = GetCurrentProcess();
-    DuplicateHandle(hCurrentProcess, hCurrentThread, hCurrentProcess, &hCopy, 0, FALSE, DUPLICATE_SAME_ACCESS);
-    field_B4 = hCopy;
+    // the exe stores DuplicateHandle's BOOL RETURN in field_B4
+    // (0x7927d0 call, 0x7927dc mov [esi+0xb4],eax); the out param hCopy is
+    // never consumed.  ours read the out param back instead (0x4a18c5).
+    field_B4 = (HANDLE)(SIZE_T)DuplicateHandle(hCurrentProcess, hCurrentThread, hCurrentProcess, &hCopy, 0, FALSE, DUPLICATE_SAME_ACCESS);
 
     InitInstance();
 
