@@ -137,6 +137,18 @@ UncapFPS idea), viewport-relative sound (its Sound patch), supersampled fonts fo
 text renderer, marker and selection-circle styles, faster load times by caching decoded
 resources. None of these changes the simulation.
 
+### The project's own HD pack
+
+Besides packs from the community, the project makes one HD pack itself: upscaled UI,
+portraits, tiles and creature animations, produced with AI upscalers and checked by hand.
+Because it is derived from the game's art, it lives in its own repository with its own
+releases, never in this one: iwd2r stays code only, and a dispute over the art can never
+touch the engine. The pack's readme says it is a fan work, needs the player's own copy of
+the game and is not for sale. The install wizard offers it as an optional download, like
+IWD2EE. Producing it needs palette-aware handling of BAM files (frames, shadows, colour-key
+transparency) on top of the upscaler, so the pipeline is a tool of its own in the pack's
+repository.
+
 ### Phase 7: HD movies, made on the player's machine
 
 The game's movies are vanilla game files, so an HD version of them is derived from data that
@@ -169,7 +181,7 @@ even then without recognisable game characters or art.
 
 - No 3D, no new game systems, no changes to the rules. Those are project 5 (native IEex
   layer and Lua API) and the later options project, after this one.
-- No bundled assets: packs are the player's, like WeiDU mods are.
+- No bundled assets in this repository: packs are separate downloads, like WeiDU mods are, including the project's own HD pack, which has its own repository.
 - No remade or bundled game movies: HD movies are produced on the player's machine from their own files (phase 7).
 - No raw Vulkan, D3D12 or Metal code; SDL3 GPU is the only graphics API we program.
 - No OpenGL, and no reconstruction of IWD2EE's unfinished OpenGL renderer; its notes are read
