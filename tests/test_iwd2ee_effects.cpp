@@ -108,8 +108,10 @@ TEST_CASE("IWD2EE opcodes 500-502 decode to inert effects that save back unchang
     CHECK(std::memcmp(static_cast<const void*>(static_cast<CGameEffectBase*>(copy.get())), saved[0].data(), kKept) == 0);
     std::unique_ptr<CGameEffect> copy2(second->Copy());
     CHECK(dynamic_cast<CGameEffectModifyData*>(copy2.get()) != nullptr);
+    CHECK(std::memcmp(static_cast<const void*>(static_cast<CGameEffectBase*>(copy2.get())), saved[1].data(), kKept) == 0);
     std::unique_ptr<CGameEffect> copy3(third->Copy());
     CHECK(dynamic_cast<CGameEffectScreenEffects*>(copy3.get()) != nullptr);
+    CHECK(std::memcmp(static_cast<const void*>(static_cast<CGameEffectBase*>(copy3.get())), saved[2].data(), kKept) == 0);
 }
 
 TEST_CASE("IWD2EE opcodes 500-502 do nothing when applied", "[effects][data][iwd2ee]")
