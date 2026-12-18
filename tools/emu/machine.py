@@ -662,6 +662,29 @@ class Machine:
                 if retval:
                     break
                 i += 1
+        elif action == 'strcmp':
+            # CRT strcmp over live emulated memory (strcmp(a, b)): the
+            # caller branches on the sign/zero of the result, so the
+            # compare must actually run over the emulated bytes -- a
+            # scripted constant would silently force every string
+            # relation to "equal". Returns the canonical -1/0/1 of the
+            # first differing unsigned byte pair, like
+            # strlen/strstr above (c79d970: exe in-image CRT strcmp vs
+            # ours' CStringCompare -> std::strcmp both comparing the
+            # live font-name bytes).
+            a = stack_args[0]
+            b = stack_args[1]
+            i = 0
+            while True:
+                ca = uc.mem_read(a + i, 1)[0]
+                cb = uc.mem_read(b + i, 1)[0]
+                if ca != cb:
+                    retval = 0xFFFFFFFF if ca < cb else 1
+                    break
+                if ca == 0:
+                    retval = 0
+                    break
+                i += 1
         else:
             resp = spec.get('ret_by_ecx')
             if resp is not None:
