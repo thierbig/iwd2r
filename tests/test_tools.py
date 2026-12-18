@@ -159,6 +159,7 @@ driver = load_tool('driver')
 coverage = load_tool('coverage')
 shaders = load_tool('shaders')
 rig_replay = load_tool('rig/replay')
+iwd2ee_saves = load_tool('iwd2ee_saves')
 
 
 def load_ghidra_tool(name):
@@ -28994,6 +28995,59 @@ class ReplayRigTest(unittest.TestCase):
             with open(ini, 'rb') as f:
                 self.assertEqual(f.read(), b'[Game Options]\r\nCheats=0\r\n')
 
+
+
+class Iwd2eeSavesCompareTest(unittest.TestCase):
+    """tools/iwd2ee_saves.py compare_effects: the IWD2EE-record check."""
+
+    @staticmethod
+    def record(opcode, timing=1):
+        """An effect record (CGameEffectBase size) of opcode with the
+        timing at +0x1C (1 = permanent, never expires)."""
+        rec = bytearray(0x108)
+        struct.pack_into('<I', rec, 8, opcode)
+        struct.pack_into('<I', rec, 0x1C, timing)
+        return bytes(rec)
+
+    def compare(self, orig, resave):
+        """compare_effects on two saves given as {label: [records]}."""
+        saves = {'orig': orig, 'resave': resave}
+        with mock.patch.object(iwd2ee_saves, 'creatures',
+                               side_effect=lambda folder: saves[folder]), \
+                mock.patch.object(iwd2ee_saves, 'effects_of',
+                                  side_effect=lambda cre: list(cre)):
+            return iwd2ee_saves.compare_effects('orig', 'resave')
+
+    def test_missing_creature_with_an_iwd2ee_record_fails(self):
+        # Review of #334: one original creature carrying a non-expiring
+        # opcode-500 record, an empty re-save.
+        summary, lines = self.compare(
+            {'GAM party[0] Hero': [self.record(500)]}, {})
+        self.assertFalse(summary['iwd2ee_equal'])
+        self.assertEqual(summary['differences']['other'], 1)
+        self.assertIn('IWD2EE', lines[0])
+
+    def test_missing_creature_with_501_or_502_fails(self):
+        for op in (501, 502):
+            summary, _ = self.compare(
+                {'AR1000.ARE Goblin': [self.record(12), self.record(op)]}, {})
+            self.assertFalse(summary['iwd2ee_equal'], op)
+
+    def test_missing_creature_without_iwd2ee_records_is_other(self):
+        summary, lines = self.compare(
+            {'AR1000.ARE Goblin': [self.record(12)],
+             'GAM party[0] Hero': [self.record(500)]},
+            {'GAM party[0] Hero': [self.record(500)]})
+        self.assertTrue(summary['iwd2ee_equal'])
+        self.assertEqual(summary['differences']['other'], 1)
+        self.assertEqual(lines, ['AR1000.ARE Goblin: [other] missing in '
+                                 'the re-save'])
+
+    def test_new_creature_is_other(self):
+        summary, _ = self.compare(
+            {}, {'AR1000.ARE Goblin': [self.record(500)]})
+        self.assertTrue(summary['iwd2ee_equal'])
+        self.assertEqual(summary['differences']['other'], 1)
 
 
 if __name__ == '__main__':

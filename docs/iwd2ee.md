@@ -28,7 +28,7 @@ Every field of an effect record that the engine keeps for any effect comes back 
 
 ## Testing with real IWD2EE saves
 
-`tools/iwd2ee_saves.py` loads every save of an IWD2EE install in the ON build, headless, saves it again and compares the effect lists; its docstring explains the run and the table. It never writes the install: each save runs on a private data view under `~/.cache/iwd2r-iwd2ee-scratch`.
+`tools/iwd2ee_saves.py` loads every save of an IWD2EE install in the ON build, headless, saves it again and compares the effect lists; its docstring explains the run and the table. A save passes the IWD2EE-record check only when every original 500/501/502 record comes back unchanged (or expired); an original creature that carries one and is missing from the re-save fails it. It never writes the install: each save runs on a private data view under `~/.cache/iwd2r-iwd2ee-scratch`.
 
 ```
 python3 -I tools/iwd2ee_saves.py --game /path/to/an/IWD2EE/install

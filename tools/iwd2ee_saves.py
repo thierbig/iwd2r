@@ -49,7 +49,8 @@ that iwd2r does not redo with the rules not active), expired (an
 absolute-duration effect whose time ran out while the game ran), added
 (applied while the game ran), other. The IWD2EE opcodes' records
 (500/501/502) pass when every one of the original's comes back unchanged
-and in order, unless it expired. Each run's effects.txt lists the
+and in order, unless it expired; an original creature that carries one
+and is missing from the re-save fails. Each run's effects.txt lists the
 differences; savediff.txt holds tools/savediff.py --scope cre.
 
 The table: save, loads (world screen reached), effects (the original's
@@ -291,7 +292,9 @@ def compare_effects(orig, resave):
     compared as multisets and what differs is classified (classify). The
     IWD2EE opcodes' records pass (iwd2ee_equal) when every one of the
     original's is in the re-save unchanged, in the same order, except one
-    that expired; one only in the re-save was added while the game ran."""
+    that expired; one only in the re-save was added while the game ran. An
+    original creature missing from the re-save fails the check when it
+    carries any IWD2EE record."""
     a, b = creatures(orig), creatures(resave)
     lines = []
     total = ieex = tails = 0
@@ -311,9 +314,18 @@ def compare_effects(orig, resave):
             if any(rec[EFFECT_KEPT:]):
                 tails += 1
     for label in sorted(set(a) | set(b)):
+        if label not in b and any(is_ieex(r) for r in effects_of(a[label])):
+            # An original creature carrying IWD2EE records that the re-save
+            # lost: its records did not come back, so they cannot pass.
+            ieex_equal = False
+            lines.append('%s: [IWD2EE other] missing in the re-save, with '
+                         'its IWD2EE records' % label)
+            counts['other'] += 1
+            continue
         if label not in b or label not in a:
-            # A creature that left or joined the area while the game ran;
-            # its records are not compared.
+            # A creature without IWD2EE records that left the area, or one
+            # that joined it, while the game ran; its records are not
+            # compared.
             lines.append('%s: [other] %s' % (label, 'missing in the re-save'
                                              if label not in b else
                                              'new in the re-save'))
