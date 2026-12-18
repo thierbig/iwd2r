@@ -291,16 +291,13 @@ public:
 // (the same substitution as the classes above). The ctor 0x57F640 landed
 // in task 81g (it wires the IcewindCProjectileTargetMap strike tracker at
 // +0x2BA). Still parked: AIUpdate
-// 0x57F8D0 (docs/wso/import-parked/57F8D0.json), PickWanderPoint 0x5800E0
-// (docs/wso/import-parked/5800E0.json — the fork's 16-entry step table is
-// mirrored against the exe's jump table at 0x58022C: the fork's case n is
-// the exe's index (12-n) mod 16, while the rose that indexes it —
-// CGameSprite::GetDirection, 0=south/4=west/8=north/12=east — matches the
-// exe's order) and OnArrival 0x580270 (docs/wso/import-parked/580270.json —
-// its only callee is that parked pick). The dtor 0x57F760 landed in batch
-// i069; the parked slots stay undeclared — a declared-but-undefined virtual
-// would become the key function and leave the vtable unemitted — so the
-// class inherits the base virtuals for them.
+// 0x57F8D0 (docs/wso/import-parked/57F8D0.json). PickWanderPoint 0x5800E0
+// is ported from the exe's own jump table at 0x58022C (the fork's table is
+// mirrored: its case n is the exe's index (12-n) mod 16); OnArrival
+// 0x580270 (its only caller) follows. The dtor 0x57F760 landed in batch i069; the parked slot
+// stays undeclared — a declared-but-undefined virtual would become the key
+// function and leave the vtable unemitted — so the class inherits the base
+// virtual for it.
 class CProjectileWhirlwind : public CProjectileSingleTarget {
 public:
     // 0x57F640. Binds the WhirlwX tornado through the base, constructs the
@@ -324,6 +321,11 @@ public:
     // launches through the base Fire with INVALID_INDEX for the target —
     // the tornado never homes.
     /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override;
+    // 0x5800E0. The next wander point, 100 units from the tornado along
+    // one of the 16 rose headings: the seeded roll (srand(seed), the fresh
+    // rand() stored back as the next seed) or, with bReverse, the heading
+    // back away from the current target.
+    CPoint PickWanderPoint(BOOLEAN bReverse);
 
     // The strike tracker the ctor arms (the same embed as the bolt's at
     // +0x2B6: owner +0x2BE, service period +0x2D2, strike interval +0x2DA,

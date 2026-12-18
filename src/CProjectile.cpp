@@ -5264,6 +5264,101 @@ void CProjectileWhirlwind::Fire(CGameArea* pArea, LONG source, LONG target, CPoi
     CProjectileSingleTarget::Fire(pArea, source, CGameObjectArray::INVALID_INDEX, targetPos, nHeight, nType);
 }
 
+// 0x5800E0
+// The next wander point. The seeded roll reseeds the CRT generator from
+// m_wanderSeed and stores the fresh rand() back (0x58010E..0x580122), so
+// every pick advances one deterministic chain on all machines; bReverse ==
+// TRUE (0x5800E0 compares the byte against 1) instead turns the heading
+// toward the current target around, (GetDirection(m_targetPos) + 8) % 16
+// (0x5800FA..0x580105). The step per rose heading is the exe's jump table
+// at 0x58022C (0=south ... 4=west ... 8=north ... 12=east), and the point
+// is 100 units out along it from the tornado (IcewindMisc::sub_5847B0 at
+// 0x58021C). The heading is always 0..15 (GetDirection's rose, rand() is
+// non-negative), so the exe's default arm — which feeds an unrelated stack
+// slot as the step — is unreachable and is not mirrored.
+CPoint CProjectileWhirlwind::PickWanderPoint(BOOLEAN bReverse)
+{
+    int nDirection;
+    if (bReverse == TRUE) {
+        nDirection = (GetDirection(m_targetPos) + 8) % 16;
+    } else {
+        srand(m_wanderSeed);
+        m_wanderSeed = rand();
+        nDirection = m_wanderSeed % 16;
+    }
+
+    int dx = 0;
+    int dy = 0;
+    switch (nDirection) {
+    case 0:
+        dx = 0;
+        dy = 27;
+        break;
+    case 1:
+        dx = -10;
+        dy = 18;
+        break;
+    case 2:
+        dx = -19;
+        dy = 14;
+        break;
+    case 3:
+        dx = -25;
+        dy = 8;
+        break;
+    case 4:
+        dx = -20;
+        dy = 0;
+        break;
+    case 5:
+        dx = -25;
+        dy = -8;
+        break;
+    case 6:
+        dx = -19;
+        dy = -14;
+        break;
+    case 7:
+        dx = -10;
+        dy = -18;
+        break;
+    case 8:
+        dx = 0;
+        dy = -27;
+        break;
+    case 9:
+        dx = 10;
+        dy = -18;
+        break;
+    case 10:
+        dx = 19;
+        dy = -14;
+        break;
+    case 11:
+        dx = 25;
+        dy = -8;
+        break;
+    case 12:
+        dx = 20;
+        dy = 0;
+        break;
+    case 13:
+        dx = 25;
+        dy = 8;
+        break;
+    case 14:
+        dx = 19;
+        dy = 14;
+        break;
+    case 15:
+        dx = 10;
+        dy = 18;
+        break;
+    }
+
+    return IcewindMisc::sub_5847B0(m_pos, dx, dy, 100);
+}
+
 // 0x5802B0
 // The Wall of Moonlight's ctor: the WoMoonX wall goes through the base
 // (the char* argument folds through a CResRef temp), then the wall tracker
