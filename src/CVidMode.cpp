@@ -1293,6 +1293,13 @@ BOOL CVidMode::DrawLine(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, const DDSURF
 {
     switch (g_pChitin->cVideo.m_nBpp) {
     case 16:
+        // 0x797cab mov eax, [esp+0x2c] loads the full COLORREF dword;
+        // 0x797ce2 shr al, cl / 0x797cec movzx ax, al: the 16-bit-dest
+        // movzx form leaves eax[31:16] -- the COLORREF's blue byte --
+        // intact; 0x797cf0 shl eax, cl folds it into the red term and
+        // 0x797cf6 or edi, eax packs the full 32-bit value.  The garbage
+        // upper bits are real on the stack arg; the callee narrows its
+        // pixel stores back to 16 bits (0x797D30 (undefined2)param_8).
         return DrawLine16(nXFrom,
             nYFrom,
             nXTo,
@@ -1300,7 +1307,9 @@ BOOL CVidMode::DrawLine(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, const DDSURF
             reinterpret_cast<WORD*>(ddsd.lpSurface),
             ddsd.lPitch >> 1,
             rSurface,
-            ((GetRValue(rgbColor) >> field_C2) << m_dwRBitShift) | ((GetGValue(rgbColor) >> field_C6) << m_dwGBitShift) | ((GetBValue(rgbColor) >> field_CA) << m_dwBBitShift),
+            (UINT)((((UINT)GetBValue(rgbColor) << 16 | (GetRValue(rgbColor) >> field_C2)) << m_dwRBitShift)
+                | ((GetGValue(rgbColor) >> field_C6) << m_dwGBitShift)
+                | ((GetBValue(rgbColor) >> field_CA) << m_dwBBitShift)),
             bClipped);
     case 24:
         return DrawLine24(nXFrom,
@@ -1328,7 +1337,7 @@ BOOL CVidMode::DrawLine(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, const DDSURF
 }
 
 // 0x797D30
-BOOL CVidMode::DrawLine16(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, WORD* pSurface, LONG lPitch, const CRect& rSurface, WORD color, BOOLEAN bClipped)
+BOOL CVidMode::DrawLine16(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, WORD* pSurface, LONG lPitch, const CRect& rSurface, unsigned int color, BOOLEAN bClipped)
 {
     INT nDeltaX;
     INT nDeltaY;
