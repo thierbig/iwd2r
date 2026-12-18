@@ -5528,6 +5528,87 @@ CProjectileLightningBolt::CProjectileLightningBolt(const char* szResRef)
     m_targetMap.m_servicePeriod = 2;
 }
 
+// 0x5808A0
+// The rake's flight tick. Frozen by Time Stop unless this is the caster's
+// own shot (game +0x4B40/+0x4B44, 0x5808B2..0x5808C6). A strike tracker
+// that spent its cap (+0x2E2, 0x5808CC) removes the bolt; so does leaving
+// the area (0x58099F..0x5809BF) or entering a new search-map cell whose LOS
+// cost is impassable (GetLOSCost 0x547A00 at 0x580A18 — only the cost, the
+// table index is not consulted). Removal is RemoveFromArea (vtable +0x48),
+// then Delete 0x59A530 and `delete this` on success. Otherwise the tracker
+// is serviced (vtable slot 0 of +0x2B2, 0x580A82), the loop sound follows
+// the bolt (0x580A96), and within 32 x 24 of the target point the bolt
+// arrives (vtable +0x70); farther out the base tick runs (0x578AB0).
+void CProjectileLightningBolt::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    if (m_targetMap.m_bDone == TRUE) {
+        RemoveFromArea();
+        if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Delete(m_id,
+                CGameObjectArray::THREAD_ASYNCH,
+                NULL,
+                INFINITE)
+            == CGameObjectArray::SUCCESS) {
+            delete this;
+        }
+        return;
+    }
+
+    CPoint ptOldGrid(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX, m_pos.y / CPathSearch::GRID_SQUARE_SIZEY);
+
+    m_posExactX += m_deltaX;
+    m_posExactY += m_deltaY;
+    m_pos.x = m_posExactX >> CParticle::RESOLUTION_INC;
+    m_pos.y = ((m_posExactY * 3) / 4) >> CParticle::RESOLUTION_INC;
+
+    if (m_pos.x < 0
+        || m_pos.y < 0
+        || m_pos.x >= m_pArea->m_cInfinity.nAreaX
+        || m_pos.y >= m_pArea->m_cInfinity.nAreaY) {
+        RemoveFromArea();
+        if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Delete(m_id,
+                CGameObjectArray::THREAD_ASYNCH,
+                NULL,
+                INFINITE)
+            == CGameObjectArray::SUCCESS) {
+            delete this;
+        }
+        return;
+    }
+
+    CPoint ptGrid(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX, m_pos.y / CPathSearch::GRID_SQUARE_SIZEY);
+    if (ptGrid.x != ptOldGrid.x || ptGrid.y != ptOldGrid.y) {
+        SHORT nTableIndex;
+        if (m_pArea->m_search.GetLOSCost(ptGrid, m_terrainTable, nTableIndex, FALSE) == CPathSearch::COST_IMPASSABLE) {
+            RemoveFromArea();
+            if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Delete(m_id,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    NULL,
+                    INFINITE)
+                == CGameObjectArray::SUCCESS) {
+                delete this;
+            }
+            return;
+        }
+    }
+
+    m_targetMap.Service();
+    m_sound.SetCoordinates(m_pos.x, m_pos.y, m_posZ);
+
+    if (m_targetPos.x < m_pos.x + 32
+        && m_targetPos.x > m_pos.x - 32
+        && m_targetPos.y < m_pos.y + 24
+        && m_targetPos.y > m_pos.y - 24) {
+        OnArrival();
+    } else {
+        CProjectileSingleTarget::AIUpdate();
+    }
+}
+
 // 0x580B30
 // Place the bolt's end m_beamRange from the CASTER along the caster->target
 // heading (exe 0x580BA7 passes the shared object's GetPos point as

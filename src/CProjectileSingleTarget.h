@@ -268,13 +268,15 @@ public:
     // m_beamRange from the caster along the caster->target heading, then
     // launches through the base Fire.
     /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override;
+    // 0x5808A0. The rake's flight tick: removed once the strike tracker
+    // spent its cap, off the area or on an impassable cell; otherwise the
+    // tracker is serviced and the bolt arrives within 32 x 24 of its end
+    // point, else the base tick runs.
+    /* 000C */ void AIUpdate() override;
     // The dtor body 0x580770 stays parked (docs/wso/import-parked/580770.json
     // — it only destroys the strike tracker, which the implicit dtor does
-    // here), as does slot 0x000C (AIUpdate 0x5808A0,
-    // docs/wso/import-parked/5808A0.json — the strike tracker it walks is
-    // that same map), so the class inherits the base virtual for that slot;
-    // a declared-but-undefined dtor would become the key function and leave
-    // the vtable unemitted, breaking the link.
+    // here); a declared-but-undefined dtor would become the key function
+    // and leave the vtable unemitted, breaking the link.
     // Distance the shot is pushed past the picked target: the radius handed
     // to IcewindMisc::sub_5847B0 in Fire (a DWORD read at +0x2AE in the exe).
     /* 02AE */ LONG m_beamRange;
