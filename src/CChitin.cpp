@@ -1192,7 +1192,11 @@ BOOL CChitin::InitGraphics()
 
             SetProcessAffinityMaskFunc* pfnSetProcessAffinityMask = reinterpret_cast<SetProcessAffinityMaskFunc*>(GetProcAddress(hKernel32, "SetProcessAffinityMask"));
             if (pfnSetProcessAffinityMask != NULL) {
-                HANDLE hProcess = OpenProcess(PROCESS_ALL_ACCESS, FALSE, GetCurrentProcessId());
+                // exe 0x79124a pushes 0x1F0FFF -- the old-SDK
+                // PROCESS_ALL_ACCESS value; modern SDK headers widen the
+                // macro to 0x1FFFFF, so pin the literal to keep the access
+                // mask identical to the exe.
+                HANDLE hProcess = OpenProcess(0x1F0FFF, FALSE, GetCurrentProcessId());
                 pfnSetProcessAffinityMask(hProcess, 1);
                 CloseHandle(hProcess);
             }
