@@ -8,6 +8,7 @@
 #include "CGameContainer.h"
 #include "CGameDoor.h"
 #include "CGameEffect.h"
+#include "CGameObject84D624.h"
 #include "CGameSprite.h"
 #include "CGameTrigger.h"
 #include "CInfGame.h"
@@ -5151,6 +5152,156 @@ void CProjectileReboundingBolt::Fire(CGameArea* pArea, LONG source, LONG target,
 
     m_deltaX = (dx << CParticle::RESOLUTION_INC) * m_speed / nDistance;
     m_deltaY = (dy << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+}
+
+// 0x57D9F0
+// The rebounding bolt's flight tick. Frozen by Time Stop unless this is the
+// caster's own shot (0x57DA18..0x57DA2C). A spent duration removes the
+// bolt (0x57DA32); otherwise it counts down, the animation advances
+// (0x57DAA8) and the bolt steps. Off the area it is removed (0x57DB26..
+// 0x57DB4C). On entering a new search-map cell that is impassable (LOS
+// cost FF or table index 8, 0x57DBA7..0x57DBBA) it uses up one bounce —
+// the last one removes it (0x57DBC0..0x57DBD3) — and rebounds: along the
+// dominant axis it first tries backing off that axis alone (X-major
+// 0x57DC56, Y-major 0x57DDAE), and reflects the other one when that probe
+// is blocked too, re-probing after (the X-major re-probe honours index 8,
+// the Y-major one only the cost, 0x57DE8A). The bolt then re-aims one step
+// ahead (0x57DECD..0x57DF1A). Any cell change trails a sparkle puff when
+// the sparkle flag is set (0x57DF20..0x57DF91). Every live tick services
+// the strike tracker (vtable slot 0 of +0x2B6, 0x57DFA0) and moves the
+// loop sound (0x57DFB4). Removal is RemoveFromArea (vtable +0x48), then
+// Delete 0x59A530 and `delete this` on success.
+void CProjectileReboundingBolt::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    if (m_nDuration == 0) {
+        RemoveAndDelete();
+        return;
+    }
+
+    m_nDuration--;
+    m_animation->FrameAdvance();
+
+    CPoint ptOldGrid(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX, m_pos.y / CPathSearch::GRID_SQUARE_SIZEY);
+
+    m_posExactX += m_deltaX;
+    m_posExactY += m_deltaY;
+    m_pos.x = m_posExactX >> CParticle::RESOLUTION_INC;
+    m_pos.y = ((m_posExactY * 3) / 4) >> CParticle::RESOLUTION_INC;
+
+    if (m_pos.x < 0
+        || m_pos.y < 0
+        || m_pos.x >= m_pArea->m_cInfinity.nAreaX
+        || m_pos.y >= m_pArea->m_cInfinity.nAreaY) {
+        RemoveAndDelete();
+        return;
+    }
+
+    CPoint ptGrid(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX, m_pos.y / CPathSearch::GRID_SQUARE_SIZEY);
+    if (ptGrid.x != ptOldGrid.x || ptGrid.y != ptOldGrid.y) {
+        SHORT nTableIndex;
+        if (m_pArea->m_search.GetLOSCost(ptGrid, m_terrainTable, nTableIndex, FALSE) == CPathSearch::COST_IMPASSABLE
+            || nTableIndex == 8) {
+            if (m_nBounces > 0) {
+                m_nBounces--;
+                if (m_nBounces <= 0) {
+                    RemoveAndDelete();
+                    return;
+                }
+            }
+
+            LONG nAbsDeltaX = m_deltaX >= 0 ? m_deltaX : -m_deltaX;
+            LONG nAbsDeltaY = m_deltaY >= 0 ? m_deltaY : -m_deltaY;
+            if (nAbsDeltaX >= nAbsDeltaY) {
+                // Would backing off x alone clear the cell?
+                CPoint ptProbe(((m_posExactX - 2 * m_deltaX) >> CParticle::RESOLUTION_INC) / CPathSearch::GRID_SQUARE_SIZEX,
+                    m_pos.y / CPathSearch::GRID_SQUARE_SIZEY);
+                if (m_pArea->m_search.GetLOSCost(ptProbe, m_terrainTable, nTableIndex, FALSE) != CPathSearch::COST_IMPASSABLE
+                    && nTableIndex != 8) {
+                    ReverseX();
+                } else {
+                    ReverseY();
+
+                    ptProbe.x = m_pos.x / CPathSearch::GRID_SQUARE_SIZEX;
+                    ptProbe.y = m_pos.y / CPathSearch::GRID_SQUARE_SIZEY;
+                    if (m_pArea->m_search.GetLOSCost(ptProbe, m_terrainTable, nTableIndex, FALSE) == CPathSearch::COST_IMPASSABLE
+                        || nTableIndex == 8) {
+                        ReverseX();
+                    }
+                }
+            } else {
+                // Would backing off y alone clear the cell?
+                CPoint ptProbe(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX,
+                    ((((m_posExactY - 2 * m_deltaY) * 3) / 4) >> CParticle::RESOLUTION_INC) / CPathSearch::GRID_SQUARE_SIZEY);
+                if (m_pArea->m_search.GetLOSCost(ptProbe, m_terrainTable, nTableIndex, FALSE) != CPathSearch::COST_IMPASSABLE
+                    && nTableIndex != 8) {
+                    ReverseY();
+                } else {
+                    ReverseX();
+
+                    // NOTE: Only the cost is re-probed here (0x57DE8A),
+                    // unlike the X-major re-probe.
+                    ptProbe.x = m_pos.x / CPathSearch::GRID_SQUARE_SIZEX;
+                    ptProbe.y = m_pos.y / CPathSearch::GRID_SQUARE_SIZEY;
+                    if (m_pArea->m_search.GetLOSCost(ptProbe, m_terrainTable, nTableIndex, FALSE) == CPathSearch::COST_IMPASSABLE) {
+                        ReverseY();
+                    }
+                }
+            }
+
+            CPoint ptNext((m_posExactX + m_deltaX) >> CParticle::RESOLUTION_INC,
+                (((m_posExactY + m_deltaY) * 3) / 4) >> CParticle::RESOLUTION_INC);
+            m_nDirection = GetDirection(ptNext);
+            m_targetPos = ptNext;
+        }
+
+        if (m_bSparkle) {
+            // A puff of sparkles trailing the bolt.
+            CGameObject84D624* pSparkle = new CGameObject84D624(m_nSparkleColour,
+                CGameObject84D624::TYPE_SPARKLE,
+                CGameObject84D624::EXPLOSION_PUFFS);
+            pSparkle->AddToArea(m_pArea, m_pos, m_posZ, CGameObject::LIST_FRONT);
+        }
+    }
+
+    m_targetMap.Service();
+    m_sound.SetCoordinates(m_pos.x, m_pos.y, m_posZ);
+}
+
+// Inlined into AIUpdate 0x57D9F0 (0x57DCB8, 0x57DD7C, 0x57DE1C): back off
+// one step along x and reflect the x step.
+void CProjectileReboundingBolt::ReverseX()
+{
+    m_posExactX -= 2 * m_deltaX;
+    m_deltaX = -m_deltaX;
+    m_pos.x = m_posExactX >> CParticle::RESOLUTION_INC;
+}
+
+// Inlined into AIUpdate 0x57D9F0 (0x57DCEA, 0x57DE92): back off one step
+// along y and reflect the y step.
+void CProjectileReboundingBolt::ReverseY()
+{
+    m_posExactY -= 2 * m_deltaY;
+    m_deltaY = -m_deltaY;
+    m_pos.y = ((m_posExactY * 3) / 4) >> CParticle::RESOLUTION_INC;
+}
+
+// Inlined into AIUpdate 0x57D9F0 (0x57DA3C, 0x57DBD5, 0x57DFCC): leave the
+// area, and free this once the object array lets go of it.
+void CProjectileReboundingBolt::RemoveAndDelete()
+{
+    RemoveFromArea();
+    if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Delete(m_id,
+            CGameObjectArray::THREAD_ASYNCH,
+            NULL,
+            INFINITE)
+        == CGameObjectArray::SUCCESS) {
+        delete this;
+    }
 }
 
 // 0x57E1B0

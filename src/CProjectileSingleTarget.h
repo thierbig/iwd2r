@@ -233,10 +233,18 @@ public:
     // steps along launch -> targetPos (or owner -> targetPos when the
     // launch point sits on the target) at m_speed.
     /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override;
-    // AIUpdate 0x57D9F0 stays parked (docs/wso/import-parked/57D9F0.json):
-    // undeclared, the class inherits the base virtual for that slot — a
-    // declared-but-undefined virtual would become the key function and
-    // leave the vtable unemitted.
+    // 0x57D9F0. The flight tick: counts the duration down, steps, and on
+    // an impassable cell spends a bounce and rebounds off the wall; the
+    // strike tracker is serviced every live tick.
+    /* 000C */ void AIUpdate() override;
+
+private:
+    // Pieces of AIUpdate the exe inlines (no addresses of their own).
+    void ReverseX();
+    void ReverseY();
+    void RemoveAndDelete();
+
+public:
     // The flight's duration in ticks (the ctor stamps 60).
     /* 02AE */ LONG m_nDuration;
     // Walls left: the ctor starts it unbounced (-1); the type-207 decode
