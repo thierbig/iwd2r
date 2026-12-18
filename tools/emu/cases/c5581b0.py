@@ -26,8 +26,8 @@ loop `call 0x40cc89` -> real body 0x84b800 (map ??0CSnowFlake@@QAE@XZ) x250;
 same rand shape via ?iwd2r_rand@@YAHXZ (z%0x64 word-extended, y-rem
 word-truncated before the sum -- bounded by the 4*Height/3 divisor, all
 ret lists stay <= 32767 per the rand() contract), RESOLUTION_INC byte at
-ds:0xc5ea04 (native 10), stores y@+0x1C/x@+0x18/z@+0x20, stride 0x3c
-(cmp 0x3a98).
+ds:0xc5ea04 (native 10), stores y@+0x16/x@+0x12/z@+0x1A, stride 0x36
+(cmp 0x34bc) since CParticle/CSnowFlake are pack(2) like the exe.
 
 Structural reconciliation (all levers verified in machine.py/run.py):
 - exe new[] stub returns this+0x3FC, ours returns this+0x400: exe's cookie
@@ -40,7 +40,8 @@ Structural reconciliation (all levers verified in machine.py/run.py):
   null set where exe's real cookie write is skipped too.
 - this_size 0x3ea0 (0x400 + 250*60 + slack) puts the array inside the
   'this' region, so build() extends ctx['field_map'] per flake:
-  exe 0x400+54i+{0x12,0x16,0x1a} -> ours 0x400+60i+{0x18,0x1c,0x20}.
+  exe 0x400+54i+{0x12,0x16,0x1a} -> ours at its PDB-read offsets
+  (now the same: stride 0x36, x at +0x12).
   Unwritten padding stays this_init zero on both sides (only recorded
   writes replay into final_state).
 - ctor stubs on both sides (no writes, this-masked, const ret 0) make the
@@ -56,8 +57,7 @@ FLAKES = 250
 ARR = 0x400        # exe new[] ret = this+0x3FC (cookie at this+0x3FC);
                    # element base = this+0x400 on BOTH sides
 FLK_EXE = 54       # VC6 CSnowFlake stride
-FLK_OURS = 60      # our CSnowFlake stride
-THIS_SIZE = 0x3EA0  # ARR + 250*60 + slack
+THIS_SIZE = 0x3EA0  # ARR + 250*60 + slack (kept from the 60-byte era)
 
 RANDS = {seed: [((i + 1) * 7919 + seed * 13) % 32768 for i in range(750)]
          for seed in (1, 3, 4)}
@@ -142,9 +142,19 @@ def build(side, inp, pe, addrs, ctx):
                     'default': {'ret': 0}, 'rets': RANDS[inp['seed']]})
     if ctx['field_map'] is not None:
         fm = ctx['field_map']
+        # ours CSnowFlake layout, PDB-read and asserted against the exe's
+        # (x/y/z at +0x12/+0x16/+0x1A, stride 0x36): since CParticle and
+        # CSnowFlake are pack(2) like the exe, the map is the identity.
+        from pathlib import Path
+        import layout
+        sf = layout.our_offsets(Path(ctx['pdb']), 'CSnowFlake')
+        pos = sf['m_pos'][0]
+        stride = sf['m_nLastDriftVelocity'][0] + sf['m_nLastDriftVelocity'][1]
+        assert pos == 0x12, hex(pos)
+        assert stride == FLK_EXE, stride
         for i in range(FLAKES):
             for d in (0x12, 0x16, 0x1A):
-                fm[ARR + FLK_EXE * i + d] = ARR + FLK_OURS * i + d + 6
+                fm[ARR + FLK_EXE * i + d] = ARR + stride * i + d - 0x12 + pos
         # collision audit: the folded map must stay injective (two exe
         # writes remapped onto one ours offset would silently mask a real
         # difference), exe sources must not overlap (each dword fully
@@ -156,6 +166,6 @@ def build(side, inp, pe, addrs, ctx):
         assert lo >= 0
         tgt_lo = min(fm[ARR + FLK_EXE * i + d]
                      for i in (0,) for d in (0x12, 0x16, 0x1A))
-        assert tgt_lo >= ARR + 0x18, f'ours target {tgt_lo:#x} hits member band'
-        assert max(vals) < ARR + FLK_OURS * FLAKES
+        assert tgt_lo >= ARR + 0x12, f'ours target {tgt_lo:#x} hits member band'
+        assert max(vals) < ARR + stride * FLAKES
     return m

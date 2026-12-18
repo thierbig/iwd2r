@@ -21,6 +21,9 @@ public:
     BYTE AsynchronousUpdate(const CRect& rOldViewPort, const CRect& rNewViewPort);
 };
 
+// pack(2) in the exe, like its CParticle base: the ctor 0x558530 stores
+// m_nLastDriftVelocity at +0x32 (0x55854A); the flake array steps 0x36.
+#pragma pack(push, 2)
 class CSnowFlake : public CParticle {
 public:
     static const COLORREF SNOWFLAKE_BASE_COLOR;
@@ -37,6 +40,17 @@ public:
     USHORT m_nMeltTime;
     LONG m_nLastDriftVelocity;
 };
+
+// Layout pins (32-bit builds only).
+static_assert(sizeof(void*) != 4 || offsetof(CSnowFlake, m_nDriftWidth) == 0x2E,
+    "the ctor stores m_nDriftWidth at +0x2E (0x55858A)");
+static_assert(sizeof(void*) != 4 || offsetof(CSnowFlake, m_nMeltTime) == 0x30,
+    "the ctor stores 0x1E in m_nMeltTime at +0x30 (0x558580)");
+static_assert(sizeof(void*) != 4 || offsetof(CSnowFlake, m_nLastDriftVelocity) == 0x32,
+    "the ctor stores m_nLastDriftVelocity at +0x32 (0x55854A)");
+static_assert(sizeof(void*) != 4 || sizeof(CSnowFlake) == 0x36,
+    "GenerateFlakes 0x5581B0 steps 0x36 per flake over 250 flakes (cmp 0x34BC)");
+#pragma pack(pop)
 
 // CWeather and its two storm members are packed to 2 in the exe, like
 // CScreenWorld itself: CWeather spans 0x168 (m_weather sits at
