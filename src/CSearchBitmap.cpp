@@ -120,6 +120,9 @@ BYTE CSearchBitmap::GetLOSCost(const CPoint& point, const BYTE* terrainTable, SH
             cost = terrainTable[nTableIndex];
             break;
         case 0x1:
+        case 0x81:
+            // The exe tests 0x80 exactly (0x547A76 cmp cl,0x80), then bit 0
+            // alone (0x547A99 test al,1), so 0x81 is blocked too.
             nTableIndex = 8;
             cost = terrainTable[nTableIndex];
             break;
