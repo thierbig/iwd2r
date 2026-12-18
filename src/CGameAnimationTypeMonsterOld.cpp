@@ -435,15 +435,9 @@ BOOL CGameAnimationTypeMonsterOld::NewSupport(USHORT animationID)
         }
         break;
     case 0x200:
-        switch (animationID & 0xF) {
-        case 0:
-        case 1:
-            return FALSE;
-        default:
-            return TRUE;
-        }
-        break;
-    case 0x300:
+        // Exe jump table 0x6AF5A0: nibbles 0-3 all go to the FALSE exit
+        // 0x6AF522. Group 0x300 has no case in the exe (0x6AF4D9 jne
+        // 0x6AF597), so it returns TRUE.
         switch (animationID & 0xF) {
         case 0:
         case 1:
@@ -512,12 +506,14 @@ BOOL CGameAnimationTypeMonsterOld::NewSupport(USHORT animationID)
         }
         break;
     case 0xB00:
+        // Exe 0x6AF54A cmp eax,5 / jump table 0x6AF5B0: nibbles 0-5.
         switch (animationID & 0xF) {
         case 0:
         case 1:
         case 2:
         case 3:
         case 4:
+        case 5:
             return FALSE;
         default:
             return TRUE;
