@@ -6,9 +6,11 @@ iwd2r (Icewind Dale 2 Resurrected) is a source recovery of the Icewind Dale II e
 
 | Code recovered | Functions recovered | Verified against the original | Scenarios matched |
 |---|---|---|---|
-| **95.8%** of the code bytes | **87.4%** (7,778 of 8,903) | **16.9%** (1,504 functions) | 40 |
+| **95.8%** of the code bytes | **87.4%** (7,783 of 8,903) | **17.5%** (1,559 functions) | 42 |
 
 As of 2026-12-18. What each number counts is under [Recovery status](#recovery-status). "Verified" means a case ran the original's code against ours; the other recovered functions rest on a reading of the disassembly so far.
+
+> **Looking for contributors: the community HD pack.** An HD art pack for iwd2r (upscaled UI, portraits, area tiles and creature animations) has just started as a separate project, [iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack). It is a fan work, kept out of this repository, and it needs help: people with AI upscaling experience, Infinity Engine BAM and palette know-how, or an eye for pixel art. See its README.
 
 **Want to help?** Work is handed out as areas of the engine, each a GitHub issue listing functions by address; you send pull requests that carry their own proof against the original. One outside contributor, [bartschneider](https://github.com/bartschneider), has landed more than 300 that way. A reading of a single function, an oracle or emulator case for a function no scenario reaches, and a new game scenario are the easiest places to start: see [docs/contributing.md](docs/contributing.md), or open an issue to ask for an area.
 
