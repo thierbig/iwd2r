@@ -529,6 +529,40 @@ class Machine:
             uc.mem_write(ptr - 8, struct.pack('<i', old + len(data)))
             self._rec_write(ptr - 8, 4, old + len(data))
             retval = 0
+        elif action == 'init_cstr':
+            # thiscall CString default-ctor-shaped primitive: store a fixed
+            # fixture buffer pointer (spec['val']) through ECX (`this`) as
+            # the object's m_pchData and return 0.  The real bodies are not
+            # runnable here: the exe inlines its ctor (0x7a6d33/0x7a6dd2 in
+            # KickPlayer load the image's empty-string static 0x8c1758 -- an
+            # own-image VA the other side can never hold) and ours points at
+            # the compat Empty() singleton, which would COW-copy on first
+            # write.  Pointing the object at one case-planted buffer makes
+            # the caller's inline GetLength/SetAt ([m_pchData-8] header
+            # reads) run for real on identical bytes.  The store lands in
+            # the object's own stack slot, so like the inline ctor's store
+            # it drops from the write sequence; the calls lane carries it.
+            ecx = uc.reg_read(UC_X86_REG_ECX)
+            val = spec.get('val', 0) & 0xFFFFFFFF
+            uc.mem_write(ecx, struct.pack('<I', val))
+            self._rec_write(ecx, 4, val)
+            retval = spec.get('ret', 0)
+        elif action == 'setat_char':
+            # thiscall CString::SetAt(i, ch) primitive: store stack_args[1]'s
+            # low byte at m_pchData[stack_args[0]] and return 0.  Only one
+            # side ever carries it (in KickPlayer the exe calls SetAt
+            # 0x7fd114 while ours inlines the header's m_pchData[i] = ch, so
+            # the exe stub is marked inline_ok); 'at' pins the case-planted
+            # buffer because the exe object's own m_pchData is its image
+            # static 0x8c1758.
+            pch = spec.get('at')
+            if pch is None:
+                pch = struct.unpack('<I', uc.mem_read(uc.reg_read(UC_X86_REG_ECX), 4))[0]
+            idx = stack_args[0] & 0xFFFFFFFF
+            ch = stack_args[1] & 0xFF
+            uc.mem_write(pch + idx, bytes([ch]))
+            self._rec_write(pch + idx, 1, ch)
+            retval = spec.get('ret', 0)
         elif action == 'write_args':
             # e.g. SetRect(lprc, lprc+1..): store args[1:] as dwords through args[0]
             ptr = stack_args[0]
