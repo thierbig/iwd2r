@@ -129,17 +129,12 @@ def build(side, inp, pe, addrs, ctx):
     rl = list(inp['rects'])
     cnt = len(rl)
     f = off['field_6F2']
-    if side == 'orig':
-        # VC6 CArray<CRect*>: vptr, m_pData @+4, m_nSize @+8, m_nMaxSize @+0xc
-        m.set_this(f + 4, p('<I', rects))
-        m.set_this(f + 8, p('<I', cnt))
-        m.set_this(f + 0xC, p('<I', cnt))
-    else:
-        # ours CArray wraps std::vector: vptr, begin @+4, end @+8, cap @+0xc
-        end = rects + 4 * cnt
-        m.set_this(f + 4, p('<I', rects))
-        m.set_this(f + 8, p('<I', end))
-        m.set_this(f + 0xC, p('<I', end))
+    # Both sides share the exe's MFC CArray<CRect*> shape now that ours'
+    # CArray was laid out to match (compat/mfc_array.h): {vptr, m_pData @+4,
+    # m_nSize @+8, m_nMaxSize @+0xc, m_nGrowBy}. m_nSize is a COUNT on both.
+    m.set_this(f + 4, p('<I', rects))
+    m.set_this(f + 8, p('<I', cnt))
+    m.set_this(f + 0xC, p('<I', cnt))
     # the rect-pointer array is fixture memory behind field_6F2, NOT a
     # call argument -- write it directly (set_arg only knows arg blocks)
     for i in range(cnt):
