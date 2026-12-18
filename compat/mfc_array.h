@@ -280,7 +280,22 @@ class CDWordArray : public CArray<DWORD, DWORD> { };
 
 class CObArray : public CArray<CObject*, CObject*> { };
 
-class CStringArray : public CArray<CString, const CString&> { };
+class CStringArray : public CArray<CString, const CString&> {
+public:
+    // Out of line (mfc_array.cpp): the vanilla binary calls MFC's real
+    // CStringArray::SetAtGrow (exe 0x7FBB6A: SetSize(nIndex + 1, -1) via
+    // 0x7FBA21 when nIndex >= m_nSize, then CString::operator= 0x7FCD07
+    // on the slot) instead of inlining the grow/assign into every caller;
+    // Add is afxcoll.inl's inline SetAtGrow(m_nSize, newElement).
+    // Declaring these hides the base's inline forms.
+    void SetAtGrow(int index, const CString& value);
+    int Add(const CString& value)
+    {
+        int index = m_nSize;
+        SetAtGrow(index, value);
+        return index;
+    }
+};
 
 template <class BASE_CLASS, class TYPE>
 class CTypedPtrArray : public BASE_CLASS {
