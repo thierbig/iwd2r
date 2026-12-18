@@ -462,7 +462,12 @@ public:
 class CProjectileFollowUp : public CProjectileBAM {
 public:
     CProjectileFollowUp(USHORT childType, CResRef resRef, SHORT remaining, SHORT interval, BOOL keepSource, CAIObjectType type);
+    /* 0000 */ ~CProjectileFollowUp() override; // 0x533E10 (deleting 0x533DF0)
     /* 000C */ void AIUpdate() override; // 0x534140
+    // Slot 0x4C of vtable 0x84E7B0 (0x84E7FC) is CGameObject::Render
+    // 0x78E750, a bare `ret 0xC`: the carrier itself draws nothing, unlike
+    // the CProjectileBAM::Render (0x52B190) it would otherwise inherit.
+    /* 004C */ void Render(CGameArea* pArea, CVidMode* pVidMode, int a3) override;
     /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override; // 0x533F40
     // 0x533DE0: the slot 0x7C callback AIUpdate waits on — it sets m_ready.
     /* 007C */ void CallBack() override;

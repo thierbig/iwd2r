@@ -1687,6 +1687,20 @@ CProjectileFollowUp::CProjectileFollowUp(USHORT childType, CResRef resRef, SHORT
     field_182 = CGameObjectArray::INVALID_INDEX;
 }
 
+// 0x533E10
+CProjectileFollowUp::~CProjectileFollowUp()
+{
+    // The exe body is the implicit one: ~CAIObjectType on m_targetType
+    // (CString dtor 0x7FCC1A on this+0x2B2, 0x533E3C), then the inlined
+    // ~CProjectileBAM from its vtable stamp 0x84D9C4 (0x533E41) onwards.
+}
+
+// 0x78E750 (vtable 0x84E7B0 slot 0x4C)
+void CProjectileFollowUp::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
+{
+    CGameObject::Render(pArea, pVidMode, a3);
+}
+
 // 0x533F40
 void CProjectileFollowUp::Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType)
 {
