@@ -1,8 +1,8 @@
 ---
 address: 0x4CCAB0
 name: CGameTrigger::CGameTrigger
-exemption: "needs an area, the object array and the ARE data; covered by tests/test_sprite_actions.cpp (trigger: DoAIUpdate ..., every AR1000 trigger's m_scriptRes is its override script's name); the polygon set-up is pinned by tests/test_creature_render.cpp 'area objects: AR1000's polygons keep the original's points'"
-kind: read-only
+kind: trace
+trace_source: emu c4ccab0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:98636f875dabdf7c9d9bccd0f656399e5c57e81c31efa284c8fcbb468457b169 at:2b76229d9b79 sets=8 equal=8
 ghidra_version: 12.1.4
 ---
 
@@ -293,3 +293,16 @@ between stores to other distinct fields, so both orders are the same program.
 On every point where the two bodies differ in behavior they do not: the
 bounding rect, the cursor 30-to-42 swap, the pick points and the assert are
 character-for-character equal, and both match the decompile. ours stands.
+
+## Emulation
+
+- `add-append`: EQUAL(state)
+- `add-reuse`: EQUAL(state)
+- `add-grow`: EQUAL(state)
+- `dedup`: EQUAL(state)
+- `cursor-magic`: EQUAL(state)
+- `back-list`: EQUAL(state)
+- `back-list-2`: EQUAL(state)
+- `flags-200`: EQUAL(state)
+
+Case module: tools/emu/cases/c4ccab0.py
