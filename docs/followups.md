@@ -193,7 +193,7 @@ The guards in `src/render/api.h` leave these for the renderer that first draws t
 
 ## Scalable text (after `Text Renderer=scalable`)
 
-The crisp-text requirement is met by `Program Options/Text Renderer=scalable` (spec docs/superpowers/specs/2026-10-14-iwd2r-scalable-text-design.md, README's display section). What it leaves:
+The crisp-text requirement is met by `Program Options/Text Renderer=scalable` (spec docs/superpowers/specs/2026-10-14-iwd2r-scalable-text-design.md, docs/running.md, "Screen, presenter and text settings"). What it leaves:
 
 - **Tooltips keep the bitmap font.** `CInfToolTip::RenderText` draws through `CVidInf::FXTextOut` into the FX surface, which `FXBltToBack` composites onto the back buffer at a place the call does not carry. The capture declines it (stderr says so once). Capturing it needs the FX begin-group and end-group calls (the FX groups item under the render API) or a notification at `FXBltToBack` with the FX rectangle and its destination, with evidence; the tags would then be written into the FX surface (only where the pixel is not the colour key) and the glyphs moved by the blit's offset.
 - **Proportional fit.** Each TrueType glyph is centred in its bitmap cell (narrowed when wider), so spacing follows the bitmap font's advances: words look more widely spaced than the face's own metrics. A later option could fit each run's glyphs proportionally inside the same total width.

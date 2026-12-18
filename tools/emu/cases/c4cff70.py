@@ -72,7 +72,7 @@ pointer-vs-handle difference, which must surface).
 KNOWN DIFF (sets 05/06/07, deliberate): exe stores the raw points heap
 pointer DWORD at rec+0x2C (store 0x4d0082); ours stores an
 iwd2r::MarshalPtr handle (store 0x61b375).  This is a sanctioned
-representation difference -- README.md:424, ruling M1-6: a 64-bit build
+representation difference -- docs/deviations.md, ruling M1-6: a 64-bit build
 stores a handle in file-pointer fields because the original overwrites
 those fields on load, so the saved bytes mean nothing either way.  Not
 fixable on our side without reverting the ruling; per the brief these
