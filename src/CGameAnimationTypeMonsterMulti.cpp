@@ -1144,6 +1144,12 @@ void CGameAnimationTypeMonsterMulti::GetAnimationResRef(CString& resRef, BYTE ra
     }
 }
 
+// 0x49FC40
+BOOL CGameAnimationTypeMonsterMulti::GetPathSmooth()
+{
+    return TRUE;
+}
+
 // 0x6C2D70
 BOOLEAN CGameAnimationTypeMonsterMulti::GetCurrentSequenceAndFrame(SHORT& nSequence, SHORT& nFrame)
 {

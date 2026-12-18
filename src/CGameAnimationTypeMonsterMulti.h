@@ -15,6 +15,7 @@ public:
     /* 0024 */ void GetAnimationResRef(CString& resRef, BYTE range) override;
     /* 0068 */ char* GetSndReady() override;
     /* 006C */ char* GetSndWalk(SHORT tableIndex) override;
+    /* 0058 */ BOOL GetPathSmooth() override;
     /* 0074 */ BOOL IsFalseColor() override;
     /* 007C */ BOOL IsMirroring() override;
     /* 0080 */ BOOL IsBeginningOfSequence() override;
