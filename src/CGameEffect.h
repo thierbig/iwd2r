@@ -237,6 +237,15 @@ class CGameSprite;
 #define CGAMEEFFECT_TIMESTOP 231
 #define CGAMEEFFECT_MAGICAL_REST 292
 
+#ifdef IWD2R_IWD2EE
+// IWD2EE's own opcodes (mod/iwd2ee/ieex_override/IEex_Opcode_Patch.lua, which hooks
+// DecodeEffect's default case at 0x48C882 for 0x1F4..0x1F6). Built only with
+// the IWD2R_IWD2EE CMake option; the original exe has no such effects.
+#define IWD2EE_CGAMEEFFECT_INVOKELUA 500
+#define IWD2EE_CGAMEEFFECT_MODIFYDATA 501
+#define IWD2EE_CGAMEEFFECT_SCREENEFFECTS 502
+#endif
+
 class CGameEffectBase {
 public:
     CGameEffectBase();
@@ -1999,6 +2008,45 @@ public:
     CGameEffect* Copy() override;
     BOOL ApplyEffect(CGameSprite* pSprite) override;
 };
+
+#ifdef IWD2R_IWD2EE
+// IWD2EE's opcodes 500 (InvokeLua), 501 (ModifyData) and 502
+// (ScreenEffects), inert: IEex runs Lua for them, which iwd2r does not have
+// yet, so ApplyEffect does nothing and returns TRUE, as IEex's own
+// ApplyEffect does with IEex_Debug_DisableOpcodes set. They are built as
+// IEex builds them (the CGameEffect ctor 0x48C310, Copy = GetItemEffect +
+// ctor + CopyFromBase 0x48C670, IEex_WriteOpcode in IEex_Common_State.lua),
+// so a save's effect record comes back from Marshal 0x4C0A30 as it went into
+// Unmarshal 0x4C0E00. IWD2EE-only: no exe counterpart, compiled only with
+// IWD2R_IWD2EE.
+class CGameEffectIWD2EEInert : public CGameEffect {
+public:
+    CGameEffectIWD2EEInert(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
+    BOOL ApplyEffect(CGameSprite* pSprite) override;
+
+    // Prints "IWD2EE content detected, rules not active" the first time
+    // an IWD2EE opcode is decoded in this run.
+    static void NoteDetected();
+};
+
+class CGameEffectInvokeLua : public CGameEffectIWD2EEInert {
+public:
+    CGameEffectInvokeLua(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
+    CGameEffect* Copy() override;
+};
+
+class CGameEffectModifyData : public CGameEffectIWD2EEInert {
+public:
+    CGameEffectModifyData(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
+    CGameEffect* Copy() override;
+};
+
+class CGameEffectScreenEffects : public CGameEffectIWD2EEInert {
+public:
+    CGameEffectScreenEffects(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
+    CGameEffect* Copy() override;
+};
+#endif
 
 class CGameEffectDisguise : public CGameEffect {
 public:

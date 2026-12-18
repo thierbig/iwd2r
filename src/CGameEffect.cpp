@@ -1082,6 +1082,18 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         return new IcewindCGameEffectFeatHamstring(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_FEATRAPIDSHOT:
         return new IcewindCGameEffectFeatRapidShot(effect, source, sourceID, target);
+#ifdef IWD2R_IWD2EE
+    // IWD2EE's opcodes, where IEex hooks the default case (0x48C882).
+    case IWD2EE_CGAMEEFFECT_INVOKELUA:
+        CGameEffectIWD2EEInert::NoteDetected();
+        return new CGameEffectInvokeLua(effect, source, sourceID, target);
+    case IWD2EE_CGAMEEFFECT_MODIFYDATA:
+        CGameEffectIWD2EEInert::NoteDetected();
+        return new CGameEffectModifyData(effect, source, sourceID, target);
+    case IWD2EE_CGAMEEFFECT_SCREENEFFECTS:
+        CGameEffectIWD2EEInert::NoteDetected();
+        return new CGameEffectScreenEffects(effect, source, sourceID, target);
+#endif
     }
 
     CString sError;
@@ -19253,3 +19265,69 @@ CPersistantEffect* CPersistantEffect84C484::Copy()
 {
     return new CPersistantEffect84C484(*this);
 }
+
+#ifdef IWD2R_IWD2EE
+// IWD2EE-only (CGameEffect.h): no exe counterpart.
+
+CGameEffectIWD2EEInert::CGameEffectIWD2EEInert(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
+    : CGameEffect(effect, source, sourceID, target, FALSE)
+{
+}
+
+BOOL CGameEffectIWD2EEInert::ApplyEffect(CGameSprite* pSprite)
+{
+    (void)pSprite;
+    return TRUE;
+}
+
+void CGameEffectIWD2EEInert::NoteDetected()
+{
+    static bool noted = false;
+    if (!noted) {
+        noted = true;
+        fprintf(stderr, "iwd2r: IWD2EE content detected, rules not active\n");
+    }
+}
+
+CGameEffectInvokeLua::CGameEffectInvokeLua(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
+    : CGameEffectIWD2EEInert(effect, source, sourceID, target)
+{
+}
+
+CGameEffect* CGameEffectInvokeLua::Copy()
+{
+    ITEM_EFFECT* effect = GetItemEffect();
+    CGameEffectInvokeLua* copy = new CGameEffectInvokeLua(effect, m_source, m_sourceID, m_target);
+    delete effect;
+    copy->CopyFromBase(this);
+    return copy;
+}
+
+CGameEffectModifyData::CGameEffectModifyData(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
+    : CGameEffectIWD2EEInert(effect, source, sourceID, target)
+{
+}
+
+CGameEffect* CGameEffectModifyData::Copy()
+{
+    ITEM_EFFECT* effect = GetItemEffect();
+    CGameEffectModifyData* copy = new CGameEffectModifyData(effect, m_source, m_sourceID, m_target);
+    delete effect;
+    copy->CopyFromBase(this);
+    return copy;
+}
+
+CGameEffectScreenEffects::CGameEffectScreenEffects(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
+    : CGameEffectIWD2EEInert(effect, source, sourceID, target)
+{
+}
+
+CGameEffect* CGameEffectScreenEffects::Copy()
+{
+    ITEM_EFFECT* effect = GetItemEffect();
+    CGameEffectScreenEffects* copy = new CGameEffectScreenEffects(effect, m_source, m_sourceID, m_target);
+    delete effect;
+    copy->CopyFromBase(this);
+    return copy;
+}
+#endif
