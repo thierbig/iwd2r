@@ -1879,7 +1879,11 @@ BOOLEAN CNetwork::KickPlayer(PLAYER_ID dpID, BOOLEAN bAIResponsible)
 {
     // exe clears the flag before loop1 (0x7a6d31 xor bl,bl)
     BOOLEAN v1 = FALSE;
-    BOOLEAN v2;
+    // exe zeroes v2 before returning when RemovePlayerFromList fails
+    // (0x7a6d7f jne 0x7a6dbe) and when the slot search exhausts
+    // (0x7a6dbe xor bl,bl -- the exe keeps v1/v2 in the single bl
+    // register, so the not-found paths fall through with bl already 0)
+    BOOLEAN v2 = FALSE;
     CString sKickedPlayerName;
     INT nPlayer;
 
