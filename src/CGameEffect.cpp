@@ -19274,6 +19274,9 @@ CGameEffectIWD2EEInert::CGameEffectIWD2EEInert(ITEM_EFFECT* effect, const CPoint
 {
 }
 
+// IEex's ApplyEffect for 500 and 502 (IEex_Opcode_Patch.lua:106-162 and
+// 274-322): `mov eax, 1` on both the IEex_Debug_DisableOpcodes path and the
+// normal one.
 BOOL CGameEffectIWD2EEInert::ApplyEffect(CGameSprite* pSprite)
 {
     (void)pSprite;
@@ -19315,6 +19318,14 @@ CGameEffect* CGameEffectModifyData::Copy()
     delete effect;
     copy->CopyFromBase(this);
     return copy;
+}
+
+// IEex leaves ModifyData's ApplyEffect at the exe's 0x799E20
+// (`xor eax, eax; ret 4`; IEex_Common_State.lua:2346), see CGameEffect.h.
+BOOL CGameEffectModifyData::ApplyEffect(CGameSprite* pSprite)
+{
+    (void)pSprite;
+    return FALSE;
 }
 
 CGameEffectScreenEffects::CGameEffectScreenEffects(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)

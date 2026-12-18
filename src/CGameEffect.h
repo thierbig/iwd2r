@@ -2012,8 +2012,10 @@ public:
 #ifdef IWD2R_IWD2EE
 // IWD2EE's opcodes 500 (InvokeLua), 501 (ModifyData) and 502
 // (ScreenEffects), inert: IEex runs Lua for them, which iwd2r does not have
-// yet, so ApplyEffect does nothing and returns TRUE, as IEex's own
-// ApplyEffect does with IEex_Debug_DisableOpcodes set. They are built as
+// yet, so ApplyEffect does nothing and returns what IEex's ApplyEffect
+// returns: TRUE for 500 and 502 (both paths end in `mov eax, 1`, also with
+// IEex_Debug_DisableOpcodes set), FALSE for 501, which IEex gives no
+// ApplyEffect of its own (CGameEffectModifyData). They are built as
 // IEex builds them (the CGameEffect ctor 0x48C310, Copy = GetItemEffect +
 // ctor + CopyFromBase 0x48C670, IEex_WriteOpcode in IEex_Common_State.lua),
 // so a save's effect record comes back from Marshal 0x4C0A30 as it went into
@@ -2035,10 +2037,17 @@ public:
     CGameEffect* Copy() override;
 };
 
+// IEex_Opcode_Patch.lua:170-266 (IWD2EE 60de546) gives ModifyData only
+// OnAddSpecific and OnRemove, so IEex_WriteOpcode's writeOrDefault
+// (IEex_Common_State.lua:2346) leaves vtable slot +0x8 (ApplyEffect) at the
+// exe's 0x799E20 (`xor eax, eax; ret 4`): ApplyEffect returns FALSE, with or
+// without IEex_Debug_DisableOpcodes, and CGameEffectList::HandleList 0x4C0FA0
+// resolves no later effect of the list in that pass.
 class CGameEffectModifyData : public CGameEffectIWD2EEInert {
 public:
     CGameEffectModifyData(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
+    BOOL ApplyEffect(CGameSprite* pSprite) override;
 };
 
 class CGameEffectScreenEffects : public CGameEffectIWD2EEInert {

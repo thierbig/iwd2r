@@ -123,8 +123,18 @@ TEST_CASE("IWD2EE opcodes 500-502 do nothing when applied", "[effects][data][iwd
     static CGameSprite* pSprite = NewGameInStartArea(bytes);
     REQUIRE(pSprite != NULL);
 
-    const WORD ids[] = { IWD2EE_CGAMEEFFECT_INVOKELUA, IWD2EE_CGAMEEFFECT_MODIFYDATA, IWD2EE_CGAMEEFFECT_SCREENEFFECTS };
-    for (WORD id : ids) {
+    // What IEex's ApplyEffect returns (CGameEffect.h): TRUE for 500 and 502,
+    // FALSE for 501 (the exe's 0x799E20, `xor eax, eax`).
+    const struct {
+        WORD id;
+        BOOL applied;
+    } cases[] = {
+        { IWD2EE_CGAMEEFFECT_INVOKELUA, TRUE },
+        { IWD2EE_CGAMEEFFECT_MODIFYDATA, FALSE },
+        { IWD2EE_CGAMEEFFECT_SCREENEFFECTS, TRUE },
+    };
+    for (const auto& c : cases) {
+        const WORD id = c.id;
         INFO("opcode " << id);
         ITEM_EFFECT effect;
         std::memset(&effect, 0, sizeof(effect));
@@ -135,7 +145,7 @@ TEST_CASE("IWD2EE opcodes 500-502 do nothing when applied", "[effects][data][iwd
         std::unique_ptr<CGameEffect> pEffect(CGameEffect::DecodeEffect(&effect, CPoint(-1, -1), -1, CPoint(-1, -1)));
         REQUIRE(pEffect != nullptr);
         CHECK(pEffect->m_effectID == id);
-        CHECK(pEffect->ApplyEffect(pSprite) == TRUE);
+        CHECK(pEffect->ApplyEffect(pSprite) == c.applied);
         CHECK_FALSE(pEffect->m_done);
     }
 }
