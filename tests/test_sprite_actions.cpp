@@ -2870,6 +2870,41 @@ TEST_CASE("sprite: StartSpriteEffect allocates its arrays without asserting", "[
     CHECK(pCharacter->m_pSpriteEffectArrayPosition != NULL);
 }
 
+TEST_CASE("sprite: the FIRE_SHIELD vfx cells start on sequence 1", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    pGame->NewGame(FALSE, FALSE);
+    CGameSprite* pSprite = new CGameSprite(cre.data(),
+        static_cast<LONG>(cre.size()),
+        0,
+        0,
+        static_cast<DWORD>(-1),
+        0,
+        0,
+        INT_MAX,
+        CPoint(-1, -1),
+        0);
+
+    // 0x6EF990 calls CVidCell::SequenceSet(1) at 0x6F14FC / 0x6F15BC right
+    // after the SetResRef of IWD_VFX_28 / IWD_VFX_29; the other field_7548
+    // cells keep the CVidCell ctor's sequence 0.
+    CHECK(pSprite->field_7548[IWD_VFX_28].m_nCurrentSequence == 1);
+    CHECK(pSprite->field_7548[IWD_VFX_29].m_nCurrentSequence == 1);
+    CHECK(pSprite->field_7548[IWD_VFX_FIRE_SHIELD_BLUE].m_nCurrentSequence == 0);
+    CHECK(pSprite->field_7548[IWD_VFX_DEATH_ARMOR].m_nCurrentSequence == 0);
+}
+
 TEST_CASE("animation: a two-handed weapon takes the two-handed stance and READY group", "[ai][data]")
 {
     if (DataDir() == nullptr) {
