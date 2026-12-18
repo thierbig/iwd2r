@@ -64,6 +64,27 @@ Imported-From: WillScarlettOhara/iwd2-re@<40-char sha> (MIT per author, 2026-10-
 
 The additions are MIT, under the standard MIT text quoted at the top of this file. Nothing from the fork's IWD2EE branch — game-data overrides, compiled binaries — is vendored; the renderer artifacts are fetched by pinned hash outside the repository (docs/wso/README.md).
 
+## Recovered engine code and layout fixes from the Deoroot fork
+
+[Deoroot/iwd2-re](https://github.com/Deoroot/iwd2-re) is a fork of the same base. Its work is read through a read-only remote and taken only after the exe confirms the body or the layout ([contributing.md](contributing.md)). Each import commit carries the trailer:
+
+```
+Imported-From: Deoroot/iwd2-re@<40-char sha>
+```
+
+What came in:
+
+- **Recovered functions (2026-12-17).** 53 commits bring projectile `Fire`/`AIUpdate`/`OnArrival` bodies, `CResBIO`, `CVisualEffect::Render`, `CResBinary::Release`, animation and door ports, `CMessage` ctors and marshal paths, and folded accessors. Each one has an emu case or an evidence page.
+- **Layout fixes.** These come from Deoroot's 2026-11-22 commits. Eight commits (2026-12-17) bring pack(2) and the sizeof pins for CVisibilityMap, CInfinity, CMessageSpriteUpdate (its phantom `field_38..4E` are dropped), CMessageSetPath, CMessageContainerItems, CMessageChangeStat and CMessage103, plus the container name at +0x86C. CNetwork and CNetworkWindow were already pack(2) here (2026-12-04, our own exe check). Three more commits (2026-12-18) import the per-member static_asserts we lacked, for CNetworkWindow, CNetwork and CGameContainer. Our PDB offsets equal Deoroot's for every member they pin, so there are no layout disagreements.
+
+`git log --grep='Imported-From: Deoroot/iwd2-re@'` lists 64 commits: 61 before 2026-12-18 and the 3 assert imports. They cite 20 distinct Deoroot commits (18 before 2026-12-18).
+
+Permission: Deoroot approved the import on [thierbig/iwd2r#315](https://github.com/thierbig/iwd2r/issues/315) (comment 7841150113, 2026-12-18): "Yes, please import the layout fixes with the Imported-From trailer."
+
+| Our files | Ported from | Copyright |
+|---|---|---|
+| Functions and layout pins carrying the `Imported-From: Deoroot/iwd2-re@` trailer | [Deoroot/iwd2-re](https://github.com/Deoroot/iwd2-re) | Copyright the fork's author (Deoroot). The fork is under the base's Sustainable Use License 1.0. Its `LICENSE.md` is byte-identical to the base repository's, and this repository is under the same license. |
+
 ## Differential Frida tracing
 
 The differential-tracing toolchain (docs/frida-tracing.md) is adopted from the same fork, at commit e8dd16a750966af53f24daaf49dcb4fb13594c13, under the same MIT grant.
