@@ -144,7 +144,7 @@ A function counts as done only when it compiles, matches the original, and has a
 - **Differential emulation.** One function of the original and of our x86 build run in the Unicorn CPU emulator from the same inputs; every memory write, outgoing call and return value is compared. It runs on Linux in seconds.
 - **Structural parity.** Every changed function is checked against the binary: its callees, the strings it uses, its vtable slots, the class layout and member offsets.
 
-Today: 2,309 evidence files, 639 emulator cases, 40 scenarios matched at every checkpoint, 1,342 engine tests and 1,393 tool tests.
+Today: 2,311 evidence files, 641 emulator cases, 40 scenarios matched at every checkpoint, 1,342 engine tests and 1,393 tool tests.
 
 The gate, `tools/gates.sh --base first`, builds both Linux presets and runs their tests, checks evidence and structural parity for every changed function, and re-runs every emulator-backed evidence row; every integration runs it. GitHub Actions is disabled for now. Each tool, with its commands, is described in [docs/verification.md](docs/verification.md); the design is in [the harness spec](docs/superpowers/specs/2026-10-12-iwd2r-verification-harness-design.md) and [ADR 0003](docs/adr/0003-oracle-runtime.md).
 
