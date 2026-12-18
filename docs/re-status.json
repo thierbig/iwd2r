@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-15",
+  "at": "2026-12-18",
   "ghidra": {
     "functions": 8903,
     "bytes": 3785205,
@@ -11,17 +11,17 @@
     }
   },
   "recovered": {
-    "functions": 7766,
-    "bytes": 3622049
+    "functions": 7778,
+    "bytes": 3625205
   },
   "verified": {
-    "functions": 1316,
-    "bytes": 1134545,
+    "functions": 1504,
+    "bytes": 1323691,
     "by_kind": {
-      "oracle": 379,
-      "replay": 268,
+      "oracle": 416,
+      "replay": 278,
       "trace": 221,
-      "emu": 448
+      "emu": 589
     }
   },
   "scenarios": [
@@ -54,6 +54,7 @@
     "ranged_fight",
     "record_tour",
     "replay_click",
+    "save_load",
     "save_load_screens",
     "shroud_flame",
     "spell_effects",
@@ -62,6 +63,7 @@
     "summon",
     "walk_and_talk",
     "world_entry",
-    "world_map"
+    "world_map",
+    "world_map_travel"
   ]
 }
