@@ -5097,7 +5097,7 @@ void CGameArea::SetListenPosition()
     }
 
     cnt = 0;
-    range = m_cInfinity.rViewPort.Width() / CVisibilityMap::SQUARE_SIZEX;
+    range = m_cInfinity.rViewPort.Height() / CVisibilityMap::SQUARE_SIZEY;
     ptCheck.x = m_cInfinity.nNewX + m_cInfinity.rViewPort.Width() / 2;
     ptCheck.y = m_cInfinity.nNewY + CVisibilityMap::SQUARE_SIZEY / 2;
     while (cnt < range) {
@@ -5108,6 +5108,9 @@ void CGameArea::SetListenPosition()
         ptCheck.y += CVisibilityMap::SQUARE_SIZEY;
         cnt++;
     }
+
+    // exe 0x4750bb: both scans miss -> still reports (-1, -1, 0)
+    g_pBaldurChitin->cSoundMixer.SetListenPosition(-1, -1, 0);
 }
 
 // 0x4750E0
