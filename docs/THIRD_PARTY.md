@@ -137,7 +137,7 @@ Bubb (GitHub Bubb13), speaking for the whole IWD2EE project, to the iwd2r mainta
 | IEexHelper: nothing copied yet. Its struct layouts (`IEexHelper/engine_structs.h`) are read by `tools/ieex_layout_check.py` and cited in `docs/offsets/` | [RedChimera/IEexHelper](https://github.com/RedChimera/IEexHelper) at `9842a98b5d3f8580bddb1e6b2714cd37e35ea2e6`, by Bubb | An IWD2EE subproject, covered by the same grant. Credit Bubb13 in the file and the commit that brings any of it in |
 | IEexLoader: nothing copied | [Bubb13/IEexLoader](https://github.com/Bubb13/IEexLoader) at `82b391c3eccfdbb783ab88a4ae194b8e4d896961`, the IWD2 loader | An IEex subproject, covered by the same grant as far as the work is Bubb's; iwd2r does not inject, so it needs none of it |
 
-**Ownership confirmed.** The 1 Pixel Productions art and animations, the translations, and the WeiDU functions by kjeron and CamDawg: ownership confirmed by Bubb for the team, 2026-12-17, so the grant covers them. None of them is in iwd2r yet; the import so far is Lua only.
+**Ownership confirmed.** The 1 Pixel Productions art and animations, the translations, and the WeiDU functions by kjeron and CamDawg: ownership confirmed by Bubb for the team, 2026-12-17, so the grant covers them. The portrait and menu art are the team's as well and fall under the same grant to use everything (confirmed to the owner, 2026-12-18). None of them is in iwd2r yet; the import so far is Lua only.
 
 **Not covered, never redistributed:** altered vanilla game files, that is every IWD2EE resource (ITM, SPL, BCS, BAM, 2DA, CRE, ...) that carries the original game's data under one of the game's own resource names. The player's own copy of the game supplies them; any IWD2EE change to them is applied on the player's machine.
 
