@@ -1770,3 +1770,12 @@ void CGameDoor::OnActionButton(const CPoint& pt)
 
     delete pGroupList;
 }
+
+// 0x47D7F0
+BOOLEAN CGameDoor::DoAIUpdate(BOOLEAN active, LONG counter)
+{
+    // Folded with CGameContainer::DoAIUpdate at 0x47D7F0: the exe body reads
+    // m_AISpeed at CGameObject+0x6A and m_id at +0x5C, which CGameDoor
+    // inherits unchanged.
+    return active && (counter & m_AISpeed) == (m_AISpeed & m_id);
+}
