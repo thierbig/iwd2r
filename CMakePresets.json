@@ -17,6 +17,14 @@
       }
     },
     {
+      "name": "linux-gcc-iwd2ee",
+      "inherits": "linux-gcc",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "IWD2R_IWD2EE": "ON"
+      }
+    },
+    {
       "name": "linux-clang",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
@@ -86,6 +94,15 @@
       }
     },
     {
+      "name": "linux-gcc-iwd2ee",
+      "configurePreset": "linux-gcc-iwd2ee",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
       "name": "linux-clang",
       "configurePreset": "linux-clang",
       "condition": {
@@ -128,6 +145,18 @@
     {
       "name": "linux-gcc",
       "configurePreset": "linux-gcc",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-gcc-iwd2ee",
+      "configurePreset": "linux-gcc-iwd2ee",
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",
