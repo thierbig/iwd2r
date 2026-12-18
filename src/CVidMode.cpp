@@ -1772,6 +1772,12 @@ BOOL CVidMode::DrawThickLine(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, const D
 {
     switch (g_pChitin->cVideo.m_nBpp) {
     case 16:
+        // 0x799236 shr al, cl / 0x799240 movzx ax, al: the 16-bit-dest
+        // movzx form leaves eax[31:16] -- the COLORREF's blue byte --
+        // intact; 0x799244 shl eax, cl folds it into the red term and
+        // 0x79924a or edi, eax packs the full 32-bit value.  The garbage
+        // upper bits are real on the stack arg; the callee narrows its
+        // pixel stores back to 16 bits.
         return DrawThickLine16(nXFrom,
             nYFrom,
             nXTo,
@@ -1780,7 +1786,9 @@ BOOL CVidMode::DrawThickLine(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, const D
             ddsd.lPitch >> 1,
             rSurface,
             a8,
-            ((GetRValue(rgbColor) >> field_C2) << m_dwRBitShift) | ((GetGValue(rgbColor) >> field_C6) << m_dwGBitShift) | ((GetBValue(rgbColor) >> field_CA) << m_dwBBitShift),
+            (UINT)((((UINT)GetBValue(rgbColor) << 16 | (GetRValue(rgbColor) >> field_C2)) << m_dwRBitShift)
+                | ((GetGValue(rgbColor) >> field_C6) << m_dwGBitShift)
+                | ((GetBValue(rgbColor) >> field_CA) << m_dwBBitShift)),
             bClipped);
     case 24:
         return DrawThickLine24(nXFrom,
@@ -1810,8 +1818,10 @@ BOOL CVidMode::DrawThickLine(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, const D
 }
 
 // 0x799280
-BOOL CVidMode::DrawThickLine16(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, WORD* pSurface, LONG lPitch, CRect& rSurface, int a8, WORD color, BOOLEAN bClipped)
+BOOL CVidMode::DrawThickLine16(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, WORD* pSurface, LONG lPitch, CRect& rSurface, int a8, UINT color, BOOLEAN bClipped)
 {
+    // color arrives with the dispatcher's garbage upper bits (exe 0x799240);
+    // stores through WORD* below narrow it back, like the exe callee.
     // As DrawThickLine32 (0x7CBE70) on 16-bit pixels; half the thickness
     // is taken as a short (movsx at the start).
     return ThickLine(nXFrom, nYFrom, nXTo, nYTo, pSurface, lPitch, rSurface, a8,
