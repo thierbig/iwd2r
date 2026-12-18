@@ -49,6 +49,21 @@ swapchain and the shader loading, and its other backends (D3D12, Metal) become a
 adding their shader blobs. We write shaders once in GLSL, compile them with
 `glslangValidator` and commit the SPIR-V. No raw Vulkan code lives in this repository.
 
+## Visual target: Pillars of Eternity II
+
+The bar is Pillars of Eternity II: Deadfire's look, not a sharper copy of the original. An upscale alone gives what the existing HD mods for other Infinity Engine games give; Deadfire's look comes from the layers on top of sharp art:
+
+| Layer | In Deadfire | How iwd2r gets it | Where it lives |
+|---|---|---|---|
+| Sharp art | high-resolution painted scenes | AI upscaling of the original art | the HD pack |
+| Depth and normal maps | scenes built from 3D, so light knows the shapes | AI depth and normal estimation on the upscaled art, touched up by hand | the HD pack |
+| Dynamic lighting and shadows | torches, spells and time of day light the scene | GPU shaders over those maps, with light sources from spells, items and the time of day | the engine (phase 5) |
+| Living scenery | water, foliage, fog and weather in motion | shaders and animated overlays | the engine and the pack |
+| Effects | particles, glow, distortion | GPU particles and post effects | the engine |
+| Characters | 3D models lit live | 2D sprites with normal maps, so the same lights reach them | the pack and the engine |
+
+Characters stay 2D: true 3D models would mean remodelling every creature by hand, a different project. The target is Deadfire's lighting and atmosphere on upscaled 2D art. That is why the pack produces depth and normal maps alongside the larger pixels, and why phase 5 is the heart of this plan rather than an extra. Every layer stays a switch, and vanilla stays the default.
+
 ## 3. The phases, in order
 
 Each phase is its own spec and plan under `docs/superpowers/` when its turn comes, runs on
