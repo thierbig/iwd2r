@@ -1,4 +1,4 @@
-# The IEex feasibility prototype (IWD2R_IEEX, default OFF): a Lua host for
+# The IEex feasibility prototype (IWD2R_IWD2EE, default OFF): a Lua host for
 # IWD2EE's IEex scripts. See docs/ieex/inventory.md.
 add_subdirectory("${PROJECT_SOURCE_DIR}/third_party/lua-5.2.4" "${CMAKE_BINARY_DIR}/third_party/lua-5.2.4")
 

@@ -1,4 +1,4 @@
-# Lua 5.2.4 (MIT, see LICENSE) for the IWD2R_IEEX prototype only: the
+# Lua 5.2.4 (MIT, see LICENSE) for the IEex prototype (IWD2R_IWD2EE) only: the
 # default build never adds this directory. LUA_COMPAT_ALL keeps the Lua 5.1
 # names IEex's LuaJIT-era scripts call (unpack, loadstring, math.pow); 5.2
 # also reads the LuaJIT string escapes they use (\z, \x).

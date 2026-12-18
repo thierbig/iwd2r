@@ -1,4 +1,4 @@
-// IEex prototype (IWD2R_IEEX): a Lua host for IWD2EE's IEex scripts.
+// IEex prototype (IWD2R_IWD2EE): a Lua host for IWD2EE's IEex scripts.
 //
 // On vanilla, IEex.dll starts LuaJIT inside iwd2.exe and the Lua builds the
 // rest of its native layer itself: it assembles x86 into code pages

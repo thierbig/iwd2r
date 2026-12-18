@@ -1,4 +1,4 @@
-// IEex prototype (IWD2R_IEEX): IEexHelper's "bridge" store.
+// IEex prototype (IWD2R_IWD2EE): IEexHelper's "bridge" store.
 //
 // IEex runs two Lua states (the sync state on the main thread, the async
 // state on the game thread) that share data only through named bridges:

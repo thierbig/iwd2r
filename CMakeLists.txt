@@ -116,9 +116,9 @@ iwd2r_strict_warnings(iwd2r)
 add_subdirectory(oracle)
 add_subdirectory(tests)
 
-# The IEex (IWD2EE script extender) feasibility prototype: a Lua host and
-# its tests, built only on request. docs/ieex/inventory.md.
-option(IWD2R_IEEX "Build the IEex prototype (ieex/, third_party/lua-5.2.4)" OFF)
-if(IWD2R_IEEX)
+# The IEex (IWD2EE script extender) prototype, part of the IWD2EE support
+# (the IWD2R_IWD2EE option above): a Lua host and its tests, with the
+# vendored Lua. A default build adds neither directory. docs/ieex/inventory.md.
+if(IWD2R_IWD2EE)
     add_subdirectory(ieex)
 endif()

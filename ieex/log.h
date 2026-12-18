@@ -1,4 +1,4 @@
-// IEex prototype (IWD2R_IEEX): the structured failure list.
+// IEex prototype (IWD2R_IWD2EE): the structured failure list.
 //
 // Every gap the Lua runs into is one entry, keyed by kind and subject and
 // counted, with the Lua location of its first occurrence, so a boot run

@@ -145,13 +145,15 @@ Ownership of the "Custom DLL Fixes & Changes v1.5.0 by MindChild" material, whic
 
 **Credits.** IWD2EE's readme credits the project as follows. Chris Dix (@semiticgoddess) started the IWD2EE project, brought the team together, did the first half of its components and most of the writing, including NPC dialogue. @OlvynChuru created the second half of the components, all the new items and almost all the new spells and feats, the encounter and AI changes, and the Lua functions that are called by the new opcodes. @Bubb created most of the base functions and the new opcodes, and quality-of-life features including quickloot, faster loading times and built-in widescreen. @mrfearless created the IEex loader. @kjeron created WeiDU functions used by the installer; @CamDawg revised WeiDU files to run faster; @mleduque fixed an installer command for Linux. The readme also thanks the over 300 playtesters. `mod/iwd2ee/README.md` gives the Lua's authors file by file.
 
-## IEex prototype (IWD2R_IEEX, off by default)
+## IEex prototype (IWD2R_IWD2EE, off by default)
 
-The IEex feasibility prototype (`ieex/`, [docs/ieex/inventory.md](ieex/inventory.md)) embeds Lua to run IWD2EE's IEex scripts. It is built only with `-DIWD2R_IEEX=ON`; the game never links it.
+The IEex feasibility prototype (`ieex/`, [docs/ieex/inventory.md](ieex/inventory.md)) embeds Lua to run IWD2EE's IEex scripts. It is built only with `-DIWD2R_IWD2EE=ON` (the `linux-gcc-iwd2ee` preset), together with the vendored Lua below; a default build compiles neither, and the game never links it.
 
 | Our files | From | Licence |
 |---|---|---|
 | `third_party/lua-5.2.4/src/*` | Lua 5.2.4, [lua.org](https://www.lua.org/ftp/lua-5.2.4.tar.gz) (SHA-256 b9e2e4aad6789b3b63a056d442f7b39f0ecfca3ae0f1fc0ae4e9614401b69f4b), unmodified; `lua.c`, `luac.c` and the Makefile left out, `CMakeLists.txt` and `.clang-format` ours | MIT, `third_party/lua-5.2.4/LICENSE`; Copyright (C) 1994-2015 Lua.org, PUC-Rio |
 | `ieex/bridge.cpp` | A reimplementation of the bridge semantics (`IEex_Helper_*Bridge*`) of Bubb13's IEexHelper, [RedChimera/IEexHelper](https://github.com/RedChimera/IEexHelper); no code copied, the behaviour and the Lua-facing names follow it. `ieex/runtime.cpp` lists IEexHelper's exported function names. | Reuse granted by the author (Bubb13), with credit |
 
-IWD2EE itself (RedChimera's mod, whose Lua the prototype loads) has no licence: nothing of it is in this repository. The prototype reads it at run time from a folder the user names (`iwd2r_ieex_boot --override`, `IWD2R_IEEX_IWD2EE` for the test).
+`ieex/bitlib.cpp` implements LuaJIT's `bit` module on Lua 5.2 from LuaJIT's documentation (bitop.luajit.org); no LuaJIT code is in this repository.
+
+The prototype reads IWD2EE's IEex Lua at run time from a folder the user names (`iwd2r_ieex_boot --override`, `IWD2R_IWD2EE_OVERRIDE` for the test).

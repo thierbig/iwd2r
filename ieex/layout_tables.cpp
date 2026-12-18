@@ -1,4 +1,4 @@
-// IEex prototype (IWD2R_IEEX): the generated layout tables, expanded with
+// IEex prototype (IWD2R_IWD2EE): the generated layout tables, expanded with
 // this build's offsetof/sizeof/decltype (see layout.h).
 #include "ieex/layout.h"
 

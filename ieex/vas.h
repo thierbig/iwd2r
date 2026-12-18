@@ -1,4 +1,4 @@
-// IEex prototype (IWD2R_IEEX): the 32-bit address space the Lua sees.
+// IEex prototype (IWD2R_IWD2EE): the 32-bit address space the Lua sees.
 //
 // IEex's Lua holds every engine pointer as a 32-bit number and does
 // arithmetic on it (`share + 0x4AD8`, `effect - 0x4`). Here those numbers

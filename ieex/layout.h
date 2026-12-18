@@ -1,4 +1,4 @@
-// IEex prototype (IWD2R_IEEX): the offset translation tables.
+// IEex prototype (IWD2R_IWD2EE): the offset translation tables.
 //
 // IEex's Lua addresses engine objects as `object + exe offset`. A class's
 // table lists every member with its offset in the original exe's layout

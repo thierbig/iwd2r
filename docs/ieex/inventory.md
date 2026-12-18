@@ -1,6 +1,6 @@
 # IEex on iwd2r: inventory
 
-What IWD2EE's script extender (IEex) needs from the engine, measured from IWD2EE's Lua and from a run of that Lua against the prototype host in `ieex/` (CMake option `IWD2R_IEEX`, off by default). IWD2EE has no licence: nothing of it is in this repository. The tools below read a local copy (`~/.local/share/iwd2r/refs/IWD2EE`) and write only counts, names and addresses.
+What IWD2EE's script extender (IEex) needs from the engine, measured from IWD2EE's Lua and from a run of that Lua against the prototype host in `ieex/` (built with the IWD2EE support, CMake option `IWD2R_IWD2EE`, off by default). The IWD2EE Lua itself is in `mod/iwd2ee/` under the team's grant (docs/THIRD_PARTY.md). The tools below read a local copy (`~/.local/share/iwd2r/refs/IWD2EE`) and write only counts, names and addresses.
 
 | File | Contents | Made by |
 |---|---|---|
@@ -125,7 +125,7 @@ The real disagreements are 2-byte alignment drifts that the exe settles in IEexH
 
 ## 6. The prototype
 
-`ieex/` (built with `-DIWD2R_IEEX=ON`) is a Lua 5.2.4 host (LUA_COMPAT_ALL plus a LuaJIT-semantics `bit` and `tonumber`) that implements IEex.dll's six functions, the assembled natives, IEexHelper's Lua API (bridges reimplemented) and the loader labels, over a virtual 32-bit address space:
+`ieex/` (built with `-DIWD2R_IWD2EE=ON`) is a Lua 5.2.4 host (LUA_COMPAT_ALL plus a LuaJIT-semantics `bit` and `tonumber`) that implements IEex.dll's six functions, the assembled natives, IEexHelper's Lua API (bridges reimplemented) and the loader labels, over a virtual 32-bit address space:
 
 - The original exe's image (read as data with `--exe`) at 0x400000. Writes to it are journaled as patches, never applied: they are the hook list.
 - `IEex_Malloc` blocks, code pages and label slots at 0x10000000 and up.

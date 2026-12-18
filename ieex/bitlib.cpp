@@ -1,4 +1,4 @@
-// IEex prototype (IWD2R_IEEX): LuaJIT's `bit` module on Lua 5.2.
+// IEex prototype (IWD2R_IWD2EE): LuaJIT's `bit` module on Lua 5.2.
 //
 // IEex was written for LuaJIT 2.0, whose bit operations take any number,
 // reduce it modulo 2^32 and return a SIGNED 32-bit result (bit.band(-1, -1)

@@ -1,4 +1,4 @@
-// IEex prototype (IWD2R_IEEX): live engine objects for the Lua to read.
+// IEex prototype (IWD2R_IWD2EE): live engine objects for the Lua to read.
 //
 // No CBaldurChitin is made (that is the whole game). What IEex's boot reads
 // first is the resource manager, `[g_pChitin] + 0x542` (CChitin::cDimm,

@@ -1,4 +1,4 @@
-// Tests for the IEex prototype host (IWD2R_IEEX): the Lua dialect, the
+// Tests for the IEex prototype host (IWD2R_IWD2EE): the Lua dialect, the
 // bridges, the exe-image journal, and the translation of exe offsets onto
 // live objects of this build.
 #include <catch2/catch_test_macros.hpp>
@@ -226,16 +226,16 @@ TEST_CASE("32-bit: exe offsets equal host offsets")
 }
 
 // The whole IWD2EE boot, when the IWD2EE folder is present (it is never
-// part of iwd2r): IWD2R_IEEX_IWD2EE, else the usual reference checkout.
+// part of iwd2r): IWD2R_IWD2EE_OVERRIDE, else the usual reference checkout.
 TEST_CASE("IWD2EE's IEex boot completes")
 {
     std::string dir;
-    if (const char* e = std::getenv("IWD2R_IEEX_IWD2EE"))
+    if (const char* e = std::getenv("IWD2R_IWD2EE_OVERRIDE"))
         dir = e;
     else if (const char* h = std::getenv("HOME"))
         dir = std::string(h) + "/.local/share/iwd2r/refs/IWD2EE/iwd2ee/ieex_override";
     if (dir.empty() || !std::filesystem::is_regular_file(dir + "/M__IEex.lua"))
-        SKIP("no IWD2EE ieex_override folder (set IWD2R_IEEX_IWD2EE)");
+        SKIP("no IWD2EE ieex_override folder (set IWD2R_IWD2EE_OVERRIDE)");
     Options o;
     o.override_dir = dir;
     o.game_dir = std::filesystem::temp_directory_path().string() + "/";

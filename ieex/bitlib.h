@@ -1,4 +1,4 @@
-// IEex prototype (IWD2R_IEEX): LuaJIT's `bit` module (see bitlib.cpp).
+// IEex prototype (IWD2R_IWD2EE): LuaJIT's `bit` module (see bitlib.cpp).
 #pragma once
 
 struct lua_State;
