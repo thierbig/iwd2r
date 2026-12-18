@@ -183,12 +183,13 @@ def build(side, inp, pe, addrs, ctx):
     leftptrs = [blob(l) for l, _ in splits]
     midptrs = [blob(r) for _, r in splits]
 
-    # CArray frame (STACK at S0, so ours' push_back write is dropped by
-    # keep): +0 vptr-ish, +4 data ptr, +8 _Mylast/m_nSize,
-    # +0xC _Myend/m_nMaxSize (identical layout both sides); capacity 32
-    # keeps ours' inline push_back off its grow path (0x7db7b3 -> 0x40b212)
+    # CStringArray frame (STACK at S0, so ours' append writes are dropped
+    # by keep): both sides are the exe's MFC CArray<CString> shape since
+    # the CArray compat fix (compat/mfc_array.h) -- +0 vptr-ish, +4
+    # m_pData, +8 m_nSize (COUNT), +0xC m_nMaxSize.  m_nSize 0 < m_nMaxSize
+    # 32 keeps ours' inline Add on the in-range append arm (no grow).
     elem = S0 + 0x10
-    m.uc.mem_write(S0, struct.pack('<IIII', 0, elem, elem, elem + 4 * 32))
+    m.uc.mem_write(S0, struct.pack('<IIII', 0, elem, 0, 32))
     m.uc.mem_write(sdata_cell, struct.pack('<I', sdblob))
     m.uc.mem_write(sec_cell, struct.pack('<I', S0))
 
