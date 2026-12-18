@@ -5637,8 +5637,11 @@ void CGameArea::OnFormationButtonDown(const CPoint& pt)
                     m_pGame->GetGroup()->GroupDrawMove(m_moveDest,
                         m_pGame->GetGameSave()->m_curFormation,
                         CPoint(-1, -1));
-                    m_groupMove = TRUE;
                 }
+                // exe 0x476781 jne 0x4767AD: cursor != 4 skips GroupDrawMove
+                // but still falls into the shared m_groupMove=1 store at
+                // 0x4767AE (only count == 0 exits at 0x4767D4 without it).
+                m_groupMove = TRUE;
             }
         } else {
             m_moveDest.x = -9;
