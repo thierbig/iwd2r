@@ -3345,7 +3345,9 @@ BOOL CInfinity::SetViewPosition(INT x, INT y, BOOLEAN bSetExactScale)
     if (x > nAreaX - rViewPort.Width()) {
         x = nAreaX - rViewPort.Width();
         if (x < 0) {
-            x /= 2;
+            // exe 0x5D1264: sar ecx,1 -- arithmetic shift (floor), not
+            // truncating division; odd negative bounds round down.
+            x >>= 1;
         }
         m_ptCurrentPosExact.x = 10000 * x;
     }
