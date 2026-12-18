@@ -17,6 +17,7 @@
 #include <new>
 #include <system_error>
 #include <thread>
+#include <unordered_set>
 
 namespace {
 
@@ -51,10 +52,8 @@ struct HandleObject {
         Mutex,
         File } kind;
 
-    explicit HandleObject(Kind k)
-        : kind(k)
-    {
-    }
+    explicit HandleObject(Kind k);
+    ~HandleObject();
 
     // Thread
     std::shared_ptr<ThreadState> threadState;
@@ -86,6 +85,51 @@ struct HandleObject {
 };
 
 HandleObject* toObject(HANDLE handle) { return static_cast<HandleObject*>(handle); }
+
+// iwd2r: shim handles are raw HandleObject* values, so a caller-stored value
+// that is not a shim handle (real Windows pseudo-handle, a BOOL stored into a
+// HANDLE field by exe-faithful code, garbage) must be rejected, not cast and
+// dereferenced. Real CloseHandle validates the process handle table and just
+// reports FALSE with ERROR_INVALID_HANDLE — it never dereferences an unknown
+// value. CChitin::~CChitin does exactly this in the exe: 0x78E9DD
+// mov eax,[esi+0xB4] / 0x78E9E3 test / 0x78E9E8 call CloseHandle(IAT
+// 0x847320) — and on Linux field_B4 holds DuplicateHandle's BOOL return
+// (stored exe-faithfully at 0x7927DC mov [esi+0xB4],eax), so CloseHandle(1)
+// must return FALSE, not crash. The registry lives in the ctor/dtor so every
+// creation site (_beginthread, DuplicateHandle, CreateEvent/Semaphore/Mutex,
+// file open) and every delete path (CloseHandle, _beginthread failure, the
+// deferred waiter-delete) stays covered.
+namespace {
+struct HandleRegistry {
+    std::mutex lock;
+    std::unordered_set<HandleObject*> live;
+};
+
+HandleRegistry& Registry()
+{
+    static HandleRegistry registry;
+    return registry;
+}
+}
+
+HandleObject::HandleObject(Kind k)
+    : kind(k)
+{
+    std::lock_guard<std::mutex> guard(Registry().lock);
+    Registry().live.insert(this);
+}
+
+HandleObject::~HandleObject()
+{
+    std::lock_guard<std::mutex> guard(Registry().lock);
+    Registry().live.erase(this);
+}
+
+bool isLiveHandle(HANDLE handle)
+{
+    std::lock_guard<std::mutex> guard(Registry().lock);
+    return Registry().live.count(static_cast<HandleObject*>(handle)) != 0;
+}
 
 template <typename Pred>
 bool waitFor(std::unique_lock<std::mutex>& guard, std::condition_variable& cv, DWORD ms, Pred pred)
@@ -238,6 +282,12 @@ BOOL CloseHandle(HANDLE handle)
         return FALSE;
     if (handle == kCurrentThread)
         return TRUE;
+    if (!isLiveHandle(handle)) {
+        // Real CloseHandle reports unknown handles; it never dereferences one.
+        // See the HandleRegistry note above for the field_B4 case.
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
     HandleObject* object = toObject(handle);
     if (object->kind == HandleObject::Kind::Thread) {
         std::lock_guard<std::mutex> join(object->joinLock);
