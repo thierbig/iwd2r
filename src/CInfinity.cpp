@@ -588,7 +588,10 @@ BOOL CInfTileSet::SetResID(RESID nNewID, CResRef cResRef, RESID nNewDualID, CRes
 // NOTE: Inlined.
 BOOLEAN CInfTileSet::GetTileRenderCode(INT nTile, TILE_CODE& tileCode)
 {
-    if (nTile < 0 || nTile > m_nTiles) {
+    // exe rejects nTile == m_nTiles: strict upper bound, inlined copy
+    // sites 0x5CB52E/0x5CB534 (Render: `cmp 0xb8(%esi),%edi` /
+    // `jge` fail tail) and 0x5D29E5 (Render3d)
+    if (nTile < 0 || nTile >= m_nTiles) {
         return FALSE;
     }
 
