@@ -1047,6 +1047,10 @@ TEST_CASE("visual projectiles: a lightning bolt ends its beam m_beamRange from t
     CHECK(pBolt->m_targetPos == CPoint(caster.x + 25, caster.y));
     ClearMessages();
 
+    // The bolt's own tick (0x5808A0) services its strike tracker, whose
+    // gather walks the area's vertical list from the bolt's node: sort the
+    // added bolt in first, as the game loop does before the AI pass.
+    pArea->SortLists();
     CHECK(UpdateUntilGone(id, 400) > 0);
     pArea->SortLists();
 }
@@ -4770,8 +4774,10 @@ TEST_CASE("visual projectiles: the searing light launches a rebounding bolt with
         CProjectileReboundingBolt* pChild = AddedOne<CProjectileReboundingBolt>(pArea);
         REQUIRE(pChild != NULL);
         CHECK(pChild->GetId() != CGameObjectArray::INVALID_INDEX);
+        // The child's own Fire (0x57D700) takes the owner from its third
+        // argument and launches untargeted (+0x76 = INVALID_INDEX, 0x57D71D).
         CHECK(pChild->m_sourceId == pSprite->GetId());
-        CHECK(pChild->m_targetId == pSprite->GetId());
+        CHECK(pChild->m_targetId == CGameObjectArray::INVALID_INDEX);
         CHECK(pChild->m_targetId != pGoblin->GetId());
         CHECK(pChild->m_pArea == pArea);
 
