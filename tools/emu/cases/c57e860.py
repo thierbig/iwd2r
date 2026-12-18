@@ -15,22 +15,32 @@
 # sound-ref assignment (exe 0x78acc0 / ours CResRef::operator= 0x6ed5c0 --
 # inline_ok both sides), and the bTransparent/bRandomFrame/nDuration stores.
 #
-# PALETTE-ANCHORED this-shift, placed by hand: ours' m_animation lives at
-# this+0x1ac, the exe's at this+0x192 (drift 0x1a), but ours' m_palette is at
-# this+0x288 vs exe +0x26C (drift 0x1c) -- the two bands drift DIFFERENTLY
-# (ours' CVidPalette sits 2 bytes further from m_animation than the exe's),
-# so no single shift aligns everything.  Anchor m_palette: this block is
-# allocated with 0x20 headroom (same blk_alloc sequence both sides lands at
-# the same base), the exe's `this` = base+0x20, ours' = base+4, so every
-# m_palette address coincides byte-equal (palette ctor this, SetRange this,
-# SetPalette stack arg); the m_animation-band calls (CVidCell ctor, FrameSet,
-# CVidCell::SetPalette -- whose this is the m_animation-band CVidCell,
-# exe's inline SetResRef leaves) run inline_ok on BOTH sides and are excluded
-# from the compared set -- the compared set is the semantic one (base ctor,
-# CVidPalette ctor, SetRange).  field_mapped bridges the write
-# offsets (0x192->0x1ac, 0x26c->0x288, 0x290->0x2ac, 0x294->0x2b0,
-# 0x298w->0x2b4w, 0x29a->0x2b8) and the exe's inline base-member zero runs
-# meet ours' zeroed-on-alloc block (both final states zero).
+# OFFSETS RE-COINCIDED (task-103g re-land): Task 107 packed ours'
+# CProjectile/CGameAnimationType bases, and ours' rebuilt CProjectileSunray
+# now compiles at the exe offsets for every compared member -- m_animation
+# 0x192, m_palette 0x26C, m_bTransparent 0x290, m_bRandomFrame 0x294,
+# m_nDuration 0x298w (asserted live against the build PDB in build(); a
+# future struct move trips there instead of silently re-bridging -- verified
+# against ours' real ctor code too: lea ecx,[edi+0x192] before every
+# CVidCell ctor call, lea ecx,[edi+0x26c] for the palette).  Both sides
+# therefore get the SAME this: base+0x20 (the identical blk_alloc sequence
+# lands both sides at the same base), so every this-derived address --
+# palette ctor this, SetRange this, the animation-band stubs' this --
+# coincides byte-equal.  Remaining drift: m_nState only, exe 0x29a (packed
+# tight after the WORD m_nDuration) vs ours 0x29c (dword-aligned);
+# field_map bridges it live (0x29a..0x29d -> 0x29c..0x29f).  Per the run
+# rule the struct is NOT touched here (other branches own it).  The
+# compared set stays the semantic one (base ctor, CVidPalette ctor,
+# SetRange); the animation-band calls (CVidCell ctor, FrameSet,
+# CVidCell::SetPalette) stay inline_ok on both sides -- under same-this
+# their this args now coincide, but their lanes carry VC6 temp churn
+# (CResRef stack temps) with no comparison value; inline_ok excludes them
+# without masking anything.  field_map is live (run.py derives it per
+# run): its only non-identity entries are the m_nState bridge above plus
+# an inert [0x196,0x1ba) nested-CVidCell join band (layout.py's recursive
+# ours-side flatten places the CVidCell internals +4 from where ours' real
+# code and PDB put them -- no compared write lands in that band, all band
+# activity is stubbed, so the misjoin is dead weight, not a bridge).
 #
 # vptr_norm: the exe stores a transient CProjectile vptr (0x84d7b8) at entry
 # and the final 0x8512bc mid-body; ours stores only its final vtable
@@ -44,8 +54,10 @@
 # CGameObjectArray::INVALID_INDEX == -1 per src/CGameObjectArray.cpp:43).
 # Stubbing both base ctors therefore deleted ours' writes and left a
 # fixture-shaped state DIFF.  Fix: ours' real CProjectile::CProjectile runs
-# unstubbed and unwatched so the -1 init is real code on both sides, and
-# field_map aligns it (exe 0x7a -> ours 0x7c, exe 0x182 -> ours 0x19c).
+# unstubbed and unwatched so the -1 init is real code on both sides; the
+# CProjectile band re-coincided in the Task 107 rebase, so the -1 stores
+# now sit at the same offsets on both sides (exe 0x7a / 0x182, identity --
+# no field_map entry involved).
 # Its BODY keeps executing (member stores + the two -1s); every LEAF it
 # calls is stubbed ours-side inline_ok, because in the emulator real leaf
 # code wanders into CRT/unwind regions and dies (observed: run died at
@@ -57,11 +69,16 @@
 # default ctor x3, CResRef::operator=(char const*) x2 (m_fireSoundRef=""
 # / m_arrivalSoundRef=""), CResRef(char const*) ctor, CString() (compat
 # mfc_string, reaches the allocator), __security_check_cookie.  Suppress-
-# ing the leaf WRITES too (each stub writes nothing) keeps the compared
-# state symmetric: the exe's base is stubbed the same way, so neither
-# side models base-subobject init beyond the body's own stores.  The exe
-# keeps its base stub, demoted to inline_ok so the compared call set
-# stays symmetric (palette ctor [+ SetRange/SetPalette]).
+# ing the leaf WRITES too (each stub writes nothing) kept the compared
+# state symmetric PRE-107, when ours still built every subobject through
+# out-of-line leaves.  Post-107 ours' compiler inlines the m_effectList
+# band (CPtrList zero band + nBlockSize 10 at +0x82..+0x96) directly into
+# ours' ctor, so one exe-side stub MUST now model its callee's real
+# writes: the m_effectList ctor stub (exe 0x5371a0, action=store_this)
+# plants the CPtrList ctor 0x7fb239's zero band + block size -- every
+# other suppressed leaf writes zeros over alloc-zeroed memory and stays
+# invisible.  The exe keeps its base stub, demoted to inline_ok so the
+# compared call set stays symmetric (palette ctor [+ SetRange/SetPalette]).
 #
 # asm waiver (inline_ok), per the c55d3a0 precedent: the exe's VC6 body
 # inlines CString/CResRef temp churn (0x78a970 CResRef(CString&) for the
@@ -69,7 +86,9 @@
 # 0x78ad40 empty-global assigns, the 0x4428a0/0x442990 SetResRef leaf pair on
 # m_animation+0xa4/+0xb4, the conditional 0x78abb0 operator= on
 # m_animation+0xbc, the 0x78acc0 sound assign, plus base-band member ctors
-# 0x5371a0/0x7a8bb0 that ours performs inside its stubbed base ctor).  Ours
+# 0x5371a0/0x7a8bb0 that ours performs inlined inside its own ctor
+# post-107 -- 0x5371a0 additionally plants its real CPtrList writes, see
+# BASE-CTOR ASYMMETRY).  Ours
 # makes its own temp calls (0x6ed4d0 CResRef(CString&), 0x6ed5c0
 # CResRef::operator=(CString) for the sound ref, GetObjectGame /
 # GetMasterBitmap, __security_check_cookie).  All stubbed inline_ok on their
@@ -86,10 +105,10 @@ CASE = {
     'ours': '??0CProjectileSunray@@QAE@ABVCString@@0EHHG@Z',
     'convention': 'thiscall',
     'this_class': 'CProjectileSunray',
-    # sized for OURS' tail: the live layout puts m_nState at +0x2b8 (dword
-    # ends +0x2bc); the machine's this-span is [this, this+this_size), so
+    # sized for OURS' tail: the live layout puts m_nState at +0x29c (dword
+    # ends +0x2a0); the machine's this-span is [this, this+this_size), so
     # 0x2c0 is the smallest power-friendly cover (the exe's own tail ends
-    # at +0x29c, well inside).
+    # at +0x29e, well inside).
     'this_size': 0x2C0,
     'members': ('m_animation', 'm_palette', 'm_bTransparent',
                 'm_bRandomFrame', 'm_nDuration', 'm_nState'),
@@ -140,10 +159,13 @@ _CHAIN_P = 0x00802000   # [0x8cf6dc] (g_pBaldurChitin) preseed
 _CHAIN_G = 0x00804000   # [P+0x1c54] (GetObjectGame result) preseed
 _BITMAP_V = _CHAIN_G + 0x3672
 
+# Post-Task-107 live layout (build PDB, cross-checked against ours' real
+# ctor code): everything coincides with the exe except m_nState (+2),
+# which field_map bridges -- do NOT "fix" the struct for that +2.
 _LIVE_OFFSETS = (
-    ('m_animation', 0x1AC), ('m_palette', 0x288),
-    ('m_bTransparent', 0x2AC), ('m_bRandomFrame', 0x2B0),
-    ('m_nDuration', 0x2B4), ('m_nState', 0x2B8),
+    ('m_animation', 0x192), ('m_palette', 0x26C),
+    ('m_bTransparent', 0x290), ('m_bRandomFrame', 0x294),
+    ('m_nDuration', 0x298), ('m_nState', 0x29C),
 )
 
 
@@ -164,10 +186,10 @@ def build(side, inp, pe, addrs, ctx):
     s_anim = blk_alloc(0x40)
     s_snd = blk_alloc(0x40)
     t0 = blk_alloc(CASE['this_size'] + 0x20)
-    # palette-anchored shift (see header): same base both sides, exe's
-    # this at +0x20 so ours (+4) sits at exe_this - 0x1c and m_palette
-    # addresses coincide byte-equal.
-    this = t0 + (0x20 if side == 'orig' else 0x20 - 0x1C)
+    # same this both sides (offsets re-coincided post-107 -- see header):
+    # the identical blk_alloc sequence lands both sides at the same base,
+    # exe's ctor takes base+0x20, ours does too.
+    this = t0 + 0x20
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
                 [('sAnim', s_anim, 0x40, 'ref'), ('sSnd', s_snd, 0x40, 'ref'),
                  ('nColor', blk_alloc(4), 4, 'val'),
@@ -189,7 +211,8 @@ def build(side, inp, pe, addrs, ctx):
     watched = [
         dict(name='CVidPalette::CVidPalette', kind='code',
              addr=addrs['palette_' + side], conv='thiscall', nargs=1, pop=4, ret='ecx'),
-        # animation-band pair: inline_ok on BOTH sides (this-shift note)
+        # animation-band pair: inline_ok on BOTH sides (header note --
+        # VC6 temp churn in their lanes; this args now coincide anyway)
         dict(name='CVidCell::CVidCell', kind='code',
              addr=addrs['vidcell_' + side], conv='thiscall', nargs=0, pop=0,
              ret='ecx', inline_ok=True),
@@ -220,22 +243,41 @@ def build(side, inp, pe, addrs, ctx):
             dict(name='CVidPalette::SetRange', kind='code',
                  addr=addrs['setrange_' + side], conv='thiscall', nargs=3, pop=12,
                  arg_masks=(None, 0xFF, 0xFF, None), ret=0),
-            # inline_ok: its recorded this is the m_animation-band CVidCell,
-            # which cannot coincide under the palette-anchored shift (drift
-            # 0x1a vs 0x1c -- see header); the call-arg lane has no
-            # field-map, so an animation-band this would force a DIFF on
-            # both sides' identical semantics.  Same exclusion rationale as
-            # vidcell/frameset above; the m_palette identity it links stays
-            # compared via the palette ctor and SetRange lanes.
+            # inline_ok: its recorded this is the m_animation-band CVidCell.
+            # Under same-this that address now coincides byte-equal (the
+            # old palette-anchored-shift exclusion is void), but the call
+            # stays inline_ok: its lane adds only the temp churn the
+            # vidcell/frameset pair already excludes, and the m_palette
+            # identity it links is compared via the palette ctor and
+            # SetRange lanes.  See header.
             dict(name='CVidCell::SetPalette', kind='code',
                  addr=addrs['setpalette_' + side], conv='thiscall', nargs=1, pop=4,
                  ret=0, inline_ok=True),
         ]
     if side == 'orig':
         watched += [
-            dict(name='CProjectileSound-ish base subobject ctor', kind='code',
-                 addr=addrs['basesub1_orig'], conv='thiscall', nargs=1, pop=4,
-                 inline_ok=True),
+            dict(name='m_effectList ctor (CTypedPtrList/CPtrList band)',
+                 kind='code', addr=addrs['basesub1_orig'], conv='thiscall',
+                 nargs=1, pop=4, inline_ok=True, ret='ecx',
+                 # The real callee (exe 0x5371a0) re-pushes its nBlockSize
+                 # arg and calls the MFC CPtrList ctor 0x7fb239, whose
+                 # body is [this+4/+8/+0xc/+0x10/+0x14]=0,
+                 # [this+0x18]=nBlockSize, [this]=CPtrList vptr 0x85f9a0;
+                 # the callee then stores its own transient vptr 0x84ea40
+                 # and the call site (0x57e899) overwrites [this] with
+                 # 0x848544.  The vptr stores drop out under vptr_norm,
+                 # but the zero band + block size are real FINAL state:
+                 # post-Task-107 ours' compiler inlines the identical
+                 # stores into its CProjectile ctor (0x6b9710:
+                 # [ebx+0x82..0x92]=0, [ebx+0x96]=0xa -- ours' CPtrList
+                 # vftable 0xc4dcac), so this stub must plant them too or
+                 # the state compare diffs at this+0x96 (orig 00 vs ours
+                 # 0a, observed post-rebase).  store_this writes through
+                 # ECX (== this+0x7e here), so the offsets are CPtrList-
+                 # relative.
+                 action='store_this',
+                 stores=[(0x04, 4, 0), (0x08, 4, 0), (0x0C, 4, 0),
+                         (0x10, 4, 0), (0x14, 4, 0), (0x18, 4, 0xA)]),
             dict(name='base subobject ctor #2', kind='code',
                  addr=addrs['basesub2_orig'], conv='thiscall', nargs=0, pop=0,
                  inline_ok=True),
