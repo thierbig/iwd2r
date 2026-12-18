@@ -2440,7 +2440,7 @@ CInfGame* CBaldurChitin::GetObjectGame()
 void CBaldurChitin::AddMusicPosition(CResRef cResRef, INT nSong)
 {
     if (m_pMusicPositions != NULL
-        && cResRef != ""
+        && cResRef != "XXXXXXXX" // 0x4286c5 push 0x8a6e70 ("XXXXXXXX") -> 0x4286ce call 0x78abb0 CResRef::operator==(const char*), 0x4286d5 jne exit
         && nSong > 0
         && g_pBaldurChitin->cSoundMixer.GetSongPlaying() == nSong) {
         INT nSection = g_pBaldurChitin->cSoundMixer.GetSectionPlaying();
