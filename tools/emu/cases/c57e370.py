@@ -25,8 +25,10 @@ SequenceSet are stubbed both sides (member this masked for the drifted
 m_visualEffect offset, the BOOL/sequence args compare); CResRef
 operator= runs real on both sides and writes the same 8-byte resrefs.
 m_sVisualEffect's 4-byte MFC CString pointer store carries each image's
-own empty singleton, so the string lane names its narrow span.
-field_mapped through CProjectileSingleTarget/CProjectile at the +C drift.
+own empty singleton, so the string lane names its narrow span -- at the
+same offset on both sides post-task-107 (0x17E, ours_span narrowed the
+same way; guarded live against the build PDB in build()).
+field_mapped through CProjectileSingleTarget/CProjectile.
 """
 
 import struct
@@ -45,8 +47,8 @@ CASE = {
                 'm_visualEffect', 'm_sVisualEffect'),
     'field_mapped': True,
     'vptr_norm': True,
-    'strings': [{'orig': 0x17E, 'ours': 0x198,
-                 'orig_span': (0x17E, 0x182), 'ours_span': (0x198, 0x19C)}],
+    'strings': [{'orig': 0x17E, 'ours': 0x17E,
+                 'orig_span': (0x17E, 0x182), 'ours_span': (0x17E, 0x182)}],
     'extra': {
         'base_orig': 0x578110,
         'base_ours': ('map', '??0CProjectileSingleTarget@@QAE@VCResRef@@@Z'),
@@ -83,6 +85,13 @@ def build(side, inp, pe, addrs, ctx):
     m.set_arg('szResRef', 0, struct.pack('<Iiii', srdata, 1, len(s), len(s))
               + bytes(s) + b'\0')
     off = ctx['off'][side]
+    if side == 'ours':
+        from pathlib import Path as _P
+        import layout
+        # post-task-107 ours == exe: the MFC CString member sits at 0x17E
+        # on both sides (the lane's narrow span names exactly that dword)
+        assert layout.our_offsets(_P(pe.path).with_suffix('.pdb'),
+                                  CASE['this_class'])['m_sVisualEffect'][0] == 0x17E
     m.set_this(off['m_animation'], struct.pack('<I', vidcell))
     m.set_this(off['m_speed'], struct.pack('<H', inp.get('speed', 0x2A)))
     m.set_this(off['m_fireSoundRef'], struct.pack('<8B', *([0xEE] * 8)))

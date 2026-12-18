@@ -21,9 +21,10 @@ chains (exe operator new[]/delete[] 0x7FC95B/0x7FC984; ours scalar
 ??2/??3 + memcpy IAT) inline_ok with bump_new/free/copy; sub_586A90 and
 CResRef/StringContainer_Set run REAL on both sides (the observable
 stores). field_map through CProjectileArea; vptr_norm. The four assigned
-std::string members use the string lane with live PDB offsets
-(layout.nested_offset): "FirebaX" m_explosion1.m_animation (+0x4E6),
-"RNG_M03" m_explosion1.m_sound (+0x4F6), "FirebaR"
+explosion TStrings use the string lane with live PDB offsets
+(layout.nested_offset + 4 -- the entry names the TString m_pData slot,
+ours_shape 'tstring' since a18e52419): "FirebaX" m_explosion1.m_animation
+(+0x4E6), "RNG_M03" m_explosion1.m_sound (+0x4F6), "FirebaR"
 m_explosion2.m_animation (+0x512), "FirebaA" m_explosion3.m_animation
 (+0x544). returns 'ptr'.
 """
@@ -74,8 +75,11 @@ def build(side, inp, pe, addrs, ctx):
         import layout
         pdb = Path(pe.path).with_suffix('.pdb')
         for entry in CASE['strings']:
+            # the member IS a 16-byte TString now (a18e52419); the entry
+            # names the m_pData slot = member base + 4, like the exe
             entry['ours'] = layout.nested_offset(
-                pdb, CASE['this_class'], _EXE_STRING_PATHS[entry['orig']])
+                pdb, CASE['this_class'], _EXE_STRING_PATHS[entry['orig']]) + 4
+            entry['ours_shape'] = 'tstring'
     m.add_stub({'name': 'CProjectileArea::CProjectileArea', 'kind': 'code',
                 'addr': addrs['base_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'ret': 'ecx'})

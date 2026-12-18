@@ -15,18 +15,22 @@ m_targetType's CAIObjectType name (+0x2BE); base
 CProjectileSingleTarget::~CProjectileSingleTarget (0x5783E0).
 
 Ours (src/CProjectile.cpp:3781, empty braces) lets the compiler emit the
-member destruction at the live offsets (set 0x694, CSounds 0x630/0x5CC,
-six std::string _Tidy_deallocate calls, map 0x4DC inline tree teardown,
-CVidCells 0x3FC/0x31C, CAIObjectType dtor, base dtor). Empty set/map
+member destruction at the live offsets -- post-task-107 ours'
+CProjectileArea is laid out exactly like the exe (set 0x64E, CSounds
+0x5EA/0x586, six TString releases 0x550/0x540/0x51E/0x50E/0x4F2/0x4E2,
+map 0x4C4 inline tree teardown, CVidCells 0x3E6/0x308, CAIObjectType
+name 0x2BE, base dtor). Empty set/map
 sentinels are planted at each side's own tree head so the real teardown
 walks skip and free the sentinel; allocator frees are inline_ok. Exe
 set teardown and map erase helpers are inline_ok no-ops (the exe map
 delete/refcount path runs its real image-global dec with 0x8E3E34
 pre-planted 2 so the delete is skipped). Member-dtor stubs compare with
-arg_masks [0] (drifted subobject offsets); the base dtor stub compares
-the this pointer. The six std::string members use the string lane
-(orig TString m_pData 0x544/0x554/0x512/0x522/0x4E6/0x4F6 -> live
-std::string offsets). vptr_norm; field_mapped through CProjectileArea.
+arg_masks [0]; the base dtor stub compares
+the this pointer. The six explosion TStrings use the string lane with
+each side's m_pData offsets -- EQUAL on both sides post-task-107
+(0x544/0x554/0x512/0x522/0x4E6/0x4F6; ours_shape 'tstring' since
+a18e52419, guarded live against the build PDB in build()).
+vptr_norm; field_mapped through CProjectileArea.
 returns 'void'.
 """
 
@@ -45,12 +49,14 @@ CASE = {
     'field_mapped': True,
     'vptr_norm': True,
     'strings': [
-        {'orig': 0x544, 'ours': 0x574},
-        {'orig': 0x554, 'ours': 0x58C},
-        {'orig': 0x512, 'ours': 0x530},
-        {'orig': 0x522, 'ours': 0x548},
-        {'orig': 0x4E6, 'ours': 0x4F4},
-        {'orig': 0x4F6, 'ours': 0x50C},
+        # ours == exe post-task-107: every entry names the TString m_pData
+        # slot at the same this-offset on both sides (guard in build())
+        {'orig': 0x544, 'ours': 0x544, 'ours_shape': 'tstring'},
+        {'orig': 0x554, 'ours': 0x554, 'ours_shape': 'tstring'},
+        {'orig': 0x512, 'ours': 0x512, 'ours_shape': 'tstring'},
+        {'orig': 0x522, 'ours': 0x522, 'ours_shape': 'tstring'},
+        {'orig': 0x4E6, 'ours': 0x4E6, 'ours_shape': 'tstring'},
+        {'orig': 0x4F6, 'ours': 0x4F6, 'ours_shape': 'tstring'},
     ],
     'extra': {
         'set_orig': 0x5370C0,
@@ -81,6 +87,9 @@ def build(side, inp, pe, addrs, ctx):
     this = blk_alloc(size)
     m = Machine(side, pe, addrs[side], 'thiscall', this, size, [])
     off = ctx['off'][side]
+    if side == 'ours':
+        from pathlib import Path as _P
+        _guard(_P(pe.path).with_suffix('.pdb'))
     # empty-tree sentinel nodes (MSVC: _Left/_Parent/_Right self, isnil
     # byte +0xD = 1; VC6: same self-linked sentinel at the member head)
     if side == 'ours':
@@ -150,3 +159,22 @@ def build(side, inp, pe, addrs, ctx):
 SETS = {
     'set1-empty-members': dict(),
 }
+
+# exe m_pData offsets -> the (member, submember) path, for the live guard
+_EXE_STRING_PATHS = {
+    0x544: ('m_explosion3', 'm_animation'),
+    0x554: ('m_explosion3', 'm_sound'),
+    0x512: ('m_explosion2', 'm_animation'),
+    0x522: ('m_explosion2', 'm_sound'),
+    0x4E6: ('m_explosion1', 'm_animation'),
+    0x4F6: ('m_explosion1', 'm_sound'),
+}
+
+
+def _guard(pdb):
+    import layout
+    for entry in CASE['strings']:
+        base = layout.nested_offset(pdb, CASE['this_class'],
+                                    _EXE_STRING_PATHS[entry['orig']])
+        # the entry names m_pData = member base + 4, on BOTH sides now
+        assert base + 4 == entry['orig'] == entry['ours'], (entry, base)
