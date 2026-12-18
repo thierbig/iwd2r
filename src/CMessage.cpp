@@ -26637,6 +26637,12 @@ BYTE CMessage97::GetMsgType()
     return CBaldurMessage::MSG_TYPE_CMESSAGE;
 }
 
+// 0x4F6C80
+BYTE CMessage97::GetMsgSubType()
+{
+    return 97;
+}
+
 // 0x513F00
 void CMessage97::MarshalMessage(BYTE** pData, DWORD* dwSize)
 {
@@ -27984,6 +27990,12 @@ SHORT CMessageSpellLevelImmumityUpdate::GetCommType()
 BYTE CMessageSpellLevelImmumityUpdate::GetMsgType()
 {
     return CBaldurMessage::MSG_TYPE_CMESSAGE;
+}
+
+// 0x516D40
+BYTE CMessageSpellLevelImmumityUpdate::GetMsgSubType()
+{
+    return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_SPELL_LEVEL_IMMUNITIES_UPDATE;
 }
 
 // 0x516D50

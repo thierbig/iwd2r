@@ -2028,9 +2028,7 @@ public:
     CMessage97(LONG caller, LONG target, INT nScript, const CResRef& resScript);
     SHORT GetCommType() override;
     BYTE GetMsgType() override;
-    // GetMsgSubType (0x4F6C80) stays undeclared here: 0x4F6C80 is parked
-    // (docs/wso/import-parked/4F6C80.json), and the slot falls back to the
-    // defined base CMessage::GetMsgSubType (src/CMessage.cpp:7602).
+    BYTE GetMsgSubType() override;
     void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
@@ -2402,6 +2400,10 @@ public:
     ~CMessageSpellLevelImmumityUpdate() override;
     SHORT GetCommType() override;
     BYTE GetMsgType() override;
+    // The original's slot holds 0x516D40, one body shared (/OPT:ICF) with
+    // CMessageProjectileImmumityUpdate::GetMsgSubType: both return the
+    // spell-level immunities subtype (the byte at 0x84CF3F).
+    BYTE GetMsgSubType() override;
     void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
