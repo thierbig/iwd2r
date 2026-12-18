@@ -13,7 +13,8 @@ starts AND ends '"') -> AddTextArg(Mid(1, len-2)), digit arm
 return. Exe call stream (disasm): FO -> Left -> opass -> dtor -> Right
 -> opass -> dtor -> TR -> TL -> GetLength(0x41E160) -> Mid(0x7FA960,
 two-arg) -> AddTextArg -> isdigit(0x7E93D9) -> atoi(0x7E7B8E) ->
-SetAtGrow(0x7FB967) -> CNF.
+CDWordArray::SetAtGrow(0x7FB967; ours' out-of-line compat/mfc_array.cpp
+since the CArray layout fix, so the call compares) -> CNF.
 
 Fixture: the exe's CString helpers traverse VC6 MBCS CRT machinery
 (TrimRight -> _mbsrchr; isdigit -> _pctype) whose startup tables are
@@ -37,11 +38,11 @@ exe performs through the real helpers, so counting them shifts the
 positional stream.
 
 Observables that still compare natively: field_0/field_8 kept writes
-(ours' inlined SetAtGrow increments field_8 via incl 0x8(%edi) at
-0x668f2b, the exe via its own incl at 0x584274; ours' array data is
-redirected into LIST_SCRATCH and the exe's SetAtGrow is a no-op stub,
-so neither side writes array data into a compared region), the input
-blob window (reads only), and the recorded helper streams.
+(field_8++ after each SetAtGrow, exe incl at 0x584274), the whole 0x40
+this-window including field_10's MFC {m_pData, m_nSize, m_nMaxSize}
+(SetAtGrow is a compared no-op stub on both sides, so neither side
+writes array data), the input blob window (reads only), and the recorded
+helper streams.
 """
 
 import struct
@@ -70,13 +71,9 @@ CASE = {
         'cnf_orig': 0x584320, 'cnf_ours': ('map', '?CommandNotFound@CLUAConsole@@QAEXXZ'),
         'ata_orig': 0x5842C0, 'ata_ours': ('map', '?AddTextArg@CLUAConsole@@QAEXVCString@@@Z'),
         'sag_orig': 0x7FB967,
-        'rez_ours': ('map',
-                     '??$_Resize@U_Value_init_tag@std@@@?$vector@IV?$allocator@I@std@@'
-                     '@std@@AAEXIABU_Value_init_tag@1@@Z'),
+        'sag_ours': ('map', '?SetAtGrow@CDWordArray@@QAEXHI@Z'),
         'isdigit_orig': 0x7E93D9, 'isdigit_ours': ('import', 'isdigit'),
         'atoi_orig': 0x7E7B8E, 'atoi_ours': ('import', 'atoi'),
-        'malloc_ours': ('import', 'malloc'),
-        'memcpy_ours': ('import', 'memcpy'),
     },
 }
 
@@ -157,13 +154,11 @@ def build(side, inp, pe, addrs, ctx):
     leftp = [blk_alloc(25 + len(d)) for _, d in sim['lefts']]
     rightp = [blk_alloc(25 + len(d)) for d in sim['rights']]
     midp = [blk_alloc(25 + len(d)) for d in sim['mids']]
-    # Array data lives IN the dropped stack lane (LIST_SCRATCH is the lane
-    # anchor, machine.py) -- blk_alloc would hand out a BLK-lane block whose
-    # writes are compared.  Both sides' data pointer sits at this+0x14:
-    # ours' CDWordArray is vptr@0 + vector(begin@+4/end@+8/cap@+C), the
-    # exe's VC6 CArray keeps m_pData at +4 too; the exe's SetAtGrow is a
-    # no-op stub and ours' GetSize reads end-begin=0, so the parsed values
-    # land at scratch[0..] on ours alone -- a dropped region.
+    # field_10 = CDWordArray, the exe's MFC shape on both sides since the
+    # CArray compat fix: vptr @+0x10, m_pData @+0x14, m_nSize @+0x18,
+    # m_nMaxSize @+0x1C.  Both sides call the out-of-line SetAtGrow as a
+    # no-op stub, so nothing is stored; m_pData points at the dropped
+    # LIST_SCRATCH lane anchor (machine.py) regardless.
     scratch = LIST_SCRATCH
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x40,
                 # Slot width is the 4-byte param slot itself (c583e60
@@ -185,9 +180,8 @@ def build(side, inp, pe, addrs, ctx):
         plant(p, d)
     for d, p in zip(sim['mids'], midp):
         plant(p, d)
-    # Ours' CDWordArray: data/end/used-end all point at dropped LIST_SCRATCH.
-    m.uc.mem_write(this + 0x14, struct.pack('<III', scratch, scratch,
-                                            scratch + 0x40))
+    # m_pData = scratch, m_nSize 0, m_nMaxSize 16 (identical both sides).
+    m.uc.mem_write(this + 0x14, struct.pack('<III', scratch, 0, 16))
 
     # --- CString mechanism stubs (both sides, same names) ---
     m.add_stub({'name': 'opass', 'kind': 'code', 'addr': addrs['opass_' + side],
@@ -254,19 +248,14 @@ def build(side, inp, pe, addrs, ctx):
                 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
                 'rets': list(sim['atois']) or [0]})
 
-    # One-sided inline_ok no-ops (ignored by the stream compare).
-    if side == 'orig':
-        m.add_stub({'name': 'sag', 'kind': 'code', 'addr': addrs['sag_orig'],
-                    'conv': 'thiscall', 'nargs': 2, 'pop': 8,
-                    'inline_ok': True, 'default': {'ret': 0}})
-    else:
-        m.add_stub({'name': 'rez', 'kind': 'code', 'addr': addrs['rez_ours'],
-                    'conv': 'thiscall', 'nargs': 2, 'pop': 8,
-                    'inline_ok': True, 'default': {'ret': 0}})
-        m.add_stub({'name': 'malloc', 'kind': 'iat', 'addr': addrs['malloc_ours'],
-                    'conv': 'cdecl', 'action': 'bump_new', 'inline_ok': True})
-        m.add_stub({'name': 'memcpy', 'kind': 'iat', 'addr': addrs['memcpy_ours'],
-                    'conv': 'cdecl', 'action': 'copy', 'inline_ok': True})
+    # CDWordArray::SetAtGrow(nIndex, DWORD): out of line on both sides
+    # (exe 0x7FB967 = MFC array_d.cpp, called at 0x58426f with nIndex =
+    # [field_10+8] = m_nSize and the atoi result; ours compat/
+    # mfc_array.cpp).  Compared no-op stub: name, position, nIndex (stays
+    # 0 under the no-op) and the parsed value all compare.
+    m.add_stub({'name': 'sag', 'kind': 'code', 'addr': addrs['sag_' + side],
+                'conv': 'thiscall', 'nargs': 2, 'pop': 8,
+                'default': {'ret': 0}})
     return m
 
 # Notes from when this case was parked:

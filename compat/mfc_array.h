@@ -276,7 +276,20 @@ protected:
 
 class CPtrArray : public CArray<void*, void*> { };
 
-class CDWordArray : public CArray<DWORD, DWORD> { };
+class CDWordArray : public CArray<DWORD, DWORD> {
+public:
+    // Out of line (mfc_array.cpp), as MFC's array_d.cpp keeps it: the exe
+    // calls CDWordArray::SetAtGrow at 0x7FB967 (SetSize(nIndex + 1, -1)
+    // via 0x7FBC5F when nIndex >= m_nSize, then m_pData[nIndex] = value);
+    // Add is the inline SetAtGrow(m_nSize, value).
+    void SetAtGrow(int index, DWORD value);
+    int Add(DWORD value)
+    {
+        int index = m_nSize;
+        SetAtGrow(index, value);
+        return index;
+    }
+};
 
 class CObArray : public CArray<CObject*, CObject*> { };
 
