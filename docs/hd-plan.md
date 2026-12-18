@@ -137,6 +137,22 @@ UncapFPS idea), viewport-relative sound (its Sound patch), supersampled fonts fo
 text renderer, marker and selection-circle styles, faster load times by caching decoded
 resources. None of these changes the simulation.
 
+### Phase 7: HD movies, made on the player's machine
+
+The game's movies are vanilla game files, so an HD version of them is derived from data that
+is not ours to distribute. They are therefore never remade by us and never shipped. Instead
+the install wizard offers an optional step that runs a local AI video upscaler on the
+player's own movie files and writes the result where the engine looks for them; the
+original files stay untouched and the option can be undone. It needs the engine to play a
+higher-resolution or modern-format movie (its playback path is checked first) and a
+local upscaler with a licence that permits running it from the wizard.
+
+Generative video services (Seedance and the like) are not used for the original movies:
+they invent footage rather than sharpen it, a cinematic becomes many short clips that drift
+from shot to shot, and they run in the cloud on the user's own account. They are kept for
+material we own outright, such as a wizard or menu background or a project trailer, and
+even then without recognisable game characters or art.
+
 ## 4. How each phase is verified
 
 - **Parity when off.** With every HD switch at its default, the presented frame is compared
@@ -154,6 +170,7 @@ resources. None of these changes the simulation.
 - No 3D, no new game systems, no changes to the rules. Those are project 5 (native IEex
   layer and Lua API) and the later options project, after this one.
 - No bundled assets: packs are the player's, like WeiDU mods are.
+- No remade or bundled game movies: HD movies are produced on the player's machine from their own files (phase 7).
 - No raw Vulkan, D3D12 or Metal code; SDL3 GPU is the only graphics API we program.
 - No OpenGL, and no reconstruction of IWD2EE's unfinished OpenGL renderer; its notes are read
   for ideas and credited where an idea is taken.
