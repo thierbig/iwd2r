@@ -125,7 +125,7 @@ The structural-parity gate itself — tools/parity/run.py (the changed-functions
 
 ## IWD2EE and IEex
 
-iwd2r is adding support for [Icewind Dale II: Enhanced Edition](https://github.com/RedChimera/IWD2EE) (IWD2EE) and its script extender, IEex. Neither repository carries a licence file. Their use in iwd2r rests on a grant: on 2026-12-17 Bubb (GitHub Bubb13), speaking for the whole IWD2EE project, gave iwd2r the right to use all files and assets of the IWD2EE project and its subprojects, IEexHelper included. The maintainer keeps the record of it.
+iwd2r is adding support for [Icewind Dale II: Enhanced Edition](https://github.com/RedChimera/IWD2EE) (IWD2EE) and its script extender, IEex. Neither repository carries a licence file. Their use in iwd2r rests on a grant: on 2026-12-17 Bubb (GitHub Bubb13), speaking for the whole IWD2EE project, gave iwd2r the right to use all files and assets of the IWD2EE project and its subprojects, IEexHelper included, on the condition that iwd2r sends its users to IWD2EE's own page ([RedChimera/IWD2EE](https://github.com/RedChimera/IWD2EE)) to download IWD2EE. iwd2r does not distribute IWD2EE itself; players install it from there. The maintainer keeps the record of the grant.
 
 | Our files | From | Rights |
 |---|---|---|
