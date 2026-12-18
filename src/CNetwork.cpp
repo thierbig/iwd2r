@@ -492,7 +492,7 @@ void CNetworkWindow::ShutDown()
             DWORD dwRemainingSize = dwDataSize;
             while (1) {
                 DWORD dwChunkSize = (pData[dwOffset + CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0] << 8)
-                    + pData[CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0 + 1]
+                    + pData[dwOffset + CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0 + 1]
                     + CNetwork::dword_85E68C;
                 if (dwChunkSize > dwRemainingSize) {
                     break;
