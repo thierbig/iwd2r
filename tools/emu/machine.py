@@ -609,6 +609,25 @@ class Machine:
                 uc.mem_write(ptr + 4 * i, struct.pack('<I', dw & 0xFFFFFFFF))
                 self._rec_write(ptr + 4 * i, 4, dw)
             retval = spec.get('ret', 1)
+        elif action == 'store_arg':
+            # A FetchString-shaped callee that fills the caller's buffer
+            # through a STACK-ARG pointer (c4269c0: exe thiscall
+            # FetchString(strref, CString& out) -> out at k=1, strref at
+            # sref=0; ours' static CString FetchString(unsigned) returns
+            # through the hidden sret slot -> sret at k=0, strref at
+            # sref=1).  The stored value comes from spec['vals'] keyed by
+            # the strref arg (numerically identical on both sides:
+            # 0x50ea/0x50eb/0x50ec = 20714/20715/20716), falling back to
+            # spec['val'].  The retval is the pointer itself: ours' caller
+            # re-pushes EAX as the operator= source, so the sret pointer
+            # must survive in EAX.
+            ptr = stack_args[spec.get('k', 0)] & 0xFFFFFFFF
+            key = stack_args[spec.get('sref', 1)] & 0xFFFFFFFF
+            val = spec.get('vals', {}).get(key,
+                                           spec.get('val', 0)) & 0xFFFFFFFF
+            uc.mem_write(ptr, struct.pack('<I', val))
+            self._rec_write(ptr, 4, val)
+            retval = ptr
         elif action == 'list_init':
             # A callee that returns an x86 std::list BY VALUE builds it
             # through the hidden sret slot (the caller's buffer, stack_args
