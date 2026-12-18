@@ -42,12 +42,14 @@ CASE = {
     'field_mapped': True,
     'vptr_norm': True,
     'strings': [
-        # ours: re-pinned from the PDB after the CGameObject84F0DC pack(2)
-        # fix (m_explosion2 +0x210, m_explosion3 +0x254)
+        # ours: std::string member offsets read from the PDB with
+        # layout.nested_offset after the layout pass + task 107 (2026-12-18):
+        # every pair is now exe m_pData = ours member + 4 (TString's m_pData
+        # sits at +4), i.e. the explosion members match the exe layout.
         {'orig': 0x214, 'ours': 0x210},
-        {'orig': 0x224, 'ours': 0x228},
-        {'orig': 0x246, 'ours': 0x254},
-        {'orig': 0x256, 'ours': 0x26C},
+        {'orig': 0x224, 'ours': 0x220},
+        {'orig': 0x246, 'ours': 0x242},
+        {'orig': 0x256, 'ours': 0x252},
     ],
     'extra': {
         'del_orig': 0x7FC984,
