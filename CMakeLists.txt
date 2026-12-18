@@ -118,7 +118,7 @@ add_subdirectory(tests)
 
 # The IEex (IWD2EE script extender) prototype, part of the IWD2EE support
 # (the IWD2R_IWD2EE option above): a Lua host and its tests, with the
-# vendored Lua. A default build adds neither directory. docs/ieex/inventory.md.
+# vendored LuaJIT 2.1. A default build adds neither directory. docs/ieex/inventory.md.
 if(IWD2R_IWD2EE)
     add_subdirectory(ieex)
 endif()

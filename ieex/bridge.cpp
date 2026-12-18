@@ -6,7 +6,7 @@
 #include <string>
 #include <unordered_map>
 
-#include "lua.hpp"
+#include "ieex/lua_api.h"
 
 namespace iwd2r::ieex {
 
@@ -60,7 +60,7 @@ namespace {
 
     void fill_data(lua_State* L, Data* d, int t)
     {
-        t = lua_absindex(L, t);
+        t = abs_index(L, t);
         d->ints.clear();
         d->strings.clear();
         lua_pushnil(L);
@@ -96,7 +96,7 @@ namespace {
 
     void read_recursive(lua_State* L, const Data* d, int t)
     {
-        t = lua_absindex(L, t);
+        t = abs_index(L, t);
         auto put = [&](const Container& c) {
             if (c.type == LUA_TTABLE) {
                 lua_newtable(L);

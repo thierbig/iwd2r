@@ -1,9 +1,8 @@
-# The IEex feasibility prototype (IWD2R_IWD2EE, default OFF): a Lua host for
-# IWD2EE's IEex scripts. See docs/ieex/inventory.md.
-add_subdirectory("${PROJECT_SOURCE_DIR}/third_party/lua-5.2.4" "${CMAKE_BINARY_DIR}/third_party/lua-5.2.4")
+# The IEex feasibility prototype (IWD2R_IWD2EE, default OFF): a LuaJIT 2.1
+# host for IWD2EE's IEex scripts. See docs/ieex/inventory.md.
+add_subdirectory("${PROJECT_SOURCE_DIR}/third_party/luajit" "${CMAKE_BINARY_DIR}/third_party/luajit")
 
 add_library(iwd2r_ieex STATIC
-    bitlib.cpp
     bridge.cpp
     layout_tables.cpp
     log.cpp
@@ -12,7 +11,7 @@ add_library(iwd2r_ieex STATIC
 target_include_directories(iwd2r_ieex PUBLIC "${PROJECT_SOURCE_DIR}")
 # layout_tables.cpp includes the engine headers it measures.
 target_include_directories(iwd2r_ieex PRIVATE "${PROJECT_SOURCE_DIR}/src" "${PROJECT_SOURCE_DIR}/compat")
-target_link_libraries(iwd2r_ieex PUBLIC iwd2r_lua PRIVATE iwd2r_compat iwd2r_platform)
+target_link_libraries(iwd2r_ieex PUBLIC iwd2r_luajit PRIVATE iwd2r_compat iwd2r_platform)
 iwd2r_strict_warnings(iwd2r_ieex)
 # The engine headers are not held to the strict warning level (as for the tests).
 set_source_files_properties(layout_tables.cpp PROPERTIES COMPILE_OPTIONS
@@ -22,7 +21,7 @@ set_source_files_properties(layout_tables.cpp PROPERTIES COMPILE_OPTIONS
 add_library(iwd2r_ieex_engine OBJECT engine_seam.cpp)
 target_include_directories(iwd2r_ieex_engine PRIVATE "${PROJECT_SOURCE_DIR}")
 target_include_directories(iwd2r_ieex_engine SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/src" "${PROJECT_SOURCE_DIR}/compat")
-target_link_libraries(iwd2r_ieex_engine PRIVATE iwd2r_lua iwd2r_platform)
+target_link_libraries(iwd2r_ieex_engine PRIVATE iwd2r_luajit iwd2r_platform)
 iwd2r_strict_warnings(iwd2r_ieex_engine)
 
 add_executable(iwd2r_ieex_boot boot_main.cpp $<TARGET_OBJECTS:iwd2r_ieex_engine> $<TARGET_OBJECTS:iwd2r_engine>)

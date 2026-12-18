@@ -10,9 +10,8 @@
 #include <fstream>
 #include <thread>
 
-#include "ieex/bitlib.h"
 #include "ieex/bridge.h"
-#include "lua.hpp"
+#include "ieex/lua_api.h"
 
 namespace iwd2r::ieex {
 
@@ -380,7 +379,7 @@ namespace {
         const Addr a = to_u32(L, 1);
         Runtime::Args args;
         if (lua_istable(L, 2)) {
-            const int n = static_cast<int>(lua_rawlen(L, 2));
+            const int n = static_cast<int>(lua_objlen(L, 2));
             // pushed in table order: the last entry is the first parameter
             for (int i = n; i >= 1; --i) {
                 lua_rawgeti(L, 2, i);
@@ -476,14 +475,15 @@ namespace {
 
     int l_expose(lua_State* L);
 
-    // tonumber(s, base) the Lua 5.1 / LuaJIT 2.0 way: strtoul, so base 16
-    // accepts a "0x" prefix (IEex's assembler parses "[eax+0x76]" with
-    // tonumber(section, 16); Lua 5.2's own digit loop returns nil for it).
-    // Results wrap at 32 bits like strtoul on the 32-bit exe's CRT.
+    // tonumber(s, base) the way IWD2EE's LuaJIT 2.0.5 on Win32 does it:
+    // strtoul, so base 16 accepts a "0x" prefix (IEex's assembler parses
+    // "[eax+0x76]" with tonumber(section, 16)), and a 32-bit unsigned long,
+    // so overflow clamps at 0xFFFFFFFF. LuaJIT 2.1's own tonumber also calls
+    // strtoul, but unsigned long is 64 bits on LP64 hosts, hence this wrapper.
     int l_tonumber(lua_State* L)
     {
         if (lua_isnoneornil(L, 2)) {
-            // no base: Lua 5.2's own tonumber (upvalue) agrees with LuaJIT
+            // no base: LuaJIT's own tonumber (upvalue)
             luaL_checkany(L, 1);
             lua_pushvalue(L, lua_upvalueindex(1));
             lua_pushvalue(L, 1);
@@ -660,7 +660,7 @@ namespace {
     }
     void deep_copy(lua_State* L, int src)
     {
-        src = lua_absindex(L, src);
+        src = abs_index(L, src);
         lua_newtable(L);
         lua_pushnil(L);
         while (lua_next(L, src)) {
@@ -1049,7 +1049,6 @@ lua_State* Runtime::new_state()
     luaL_openlibs(L);
     lua_pushlightuserdata(L, this);
     lua_setfield(L, LUA_REGISTRYINDEX, kRegistryKey);
-    open_luajit_bit(L);
     for (const Native& n : kNatives) {
         // Only what IEex.dll registers before any Lua runs; the rest arrive
         // through IEex_ExposeToLua like on vanilla.
