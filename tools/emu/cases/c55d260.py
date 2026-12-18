@@ -2,13 +2,16 @@
 
 One-line forward (survey-101c row 0x55d260): UTIL_ASSERT(m_currentVidCell
 != NULL) then `mov ecx,[this+0x3FE]; push 0; call CVidCell::IsEndOfSequence`.
-Ours is the same forward at its own -6 offset (m_currentVidCell 0x3F8,
-asserted live from the PDB).  The cell pointer is planted at the offset
-pair (field_map normalizes the plant); CVidCell::IsEndOfSequence is
-stubbed on BOTH sides by address/map name (`?IsEndOfSequence@CVidCell@@
-QAEHE@Z`), its ret pinned per set -- so the compared behavior is the
-forward itself: assert-no-call, this reload, one BOOLEAN arg pushed,
-tail return of the stub's ret.
+Ours is the same forward at its own offset.  The cell pointer is planted
+at each side's LIVE offset (ctx['off']: exe from the src headers, ours
+from the build PDB -- nothing pinned; field_map normalizes the plant).
+Task 107 packed the base class; ours' derived class still compiles at
+default alignment, a uniform +2 (ours m_currentVidCell 0x400 vs exe
+0x3FE, see task-103g-report), so the plant stays per-side.
+CVidCell::IsEndOfSequence is stubbed on BOTH sides by address/map name
+(`?IsEndOfSequence@CVidCell@@QAEHE@Z`), its ret pinned per set -- so
+the compared behavior is the forward itself: assert-no-call, this
+reload, one BOOLEAN arg pushed, tail return of the stub's ret.
 """
 
 import struct
@@ -32,18 +35,10 @@ CASE = {
 
 
 def build(side, inp, pe, addrs, ctx):
-    from pathlib import Path
-
-    import layout
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
 
-    if side == 'ours':
-        pdb = Path(pe.path).with_suffix('.pdb')
-        offs = layout.our_offsets(pdb, CASE['this_class'])
-        cell_off = offs['m_currentVidCell'][0]
-        assert cell_off == 0x3F8, hex(cell_off)
-    else:
-        cell_off = 0x3FE
+    # per-side live offset (run.py fills ctx['off']; nothing pinned)
+    cell_off = ctx['off'][side]['m_currentVidCell']
     BLK_PTR[0] = BLK_LO
     cell = blk_alloc(0x10)
     this = blk_alloc(CASE['this_size'])
