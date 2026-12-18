@@ -876,6 +876,8 @@ public:
     CMessageContinueDialog(LONG entryIndex, LONG marker, COLORREF nameColor,
         const CString& name, LONG sourceSpriteId, const CString& nextDialog, LONG talkerIndex,
         LONG characterIndex, LONG nextEntryIndex, BYTE flag, LONG id);
+    SHORT GetCommType() override;
+    BYTE GetMsgType() override;
 
     void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;

@@ -14091,6 +14091,22 @@ CMessageContinueDialog::CMessageContinueDialog(LONG entryIndex, LONG marker, COL
 {
 }
 
+// NOTE: The original's GetCommType slot (vtable 0x84905C+0x04) holds
+// 0x40A0D0, the SEND body the dialog-following messages fold into there
+// (CMessageAddAction carries the address marker).
+SHORT CMessageContinueDialog::GetCommType()
+{
+    return SEND;
+}
+
+// NOTE: The original's GetMsgType slot (vtable 0x84905C+0x08) holds 0x40A0E0,
+// the one shared body every plain CMessage subclass folds into there
+// (CMessageAddAction carries the address marker).
+BYTE CMessageContinueDialog::GetMsgType()
+{
+    return CBaldurMessage::MSG_TYPE_CMESSAGE;
+}
+
 // 0x4FD930
 void CMessageContinueDialog::MarshalMessage(BYTE** pData, DWORD* dwSize)
 {
