@@ -100,16 +100,17 @@ BYTE CSearchBitmap::GetLOSCost(const CPoint& point, const BYTE* terrainTable, SH
 
     LONG nIndex = point.x + m_GridSquareDimensions.cx * point.y;
     // The exe tests only the upper bound, signed (0x547A22 cmp / 0x547A24
-    // jl), so a point with x or y = -1 (some projectiles pass one) indexes
-    // before m_pDynamicCost. Like IWD2EE's IEex fix (IEex_Projectile_Patch.lua
-    // hooks 0x547A09: x < 0 or y < 0 jumps to 0x547A26), a negative
-    // coordinate takes the exe's out-of-range arm: nTableIndex = 8,
-    // cost = terrainTable[8] (0x547A30-0x547A35). That is also exactly what
-    // the exe returns for an in-range cell that is blocked (dynamic cost
-    // & 0x81 == 0x01, 0x547A99-0x547AA7), so an off-map point reads as
-    // impassable and stops LOS. Every non-negative point keeps the exe
-    // result unchanged.
-    if (point.x >= 0 && point.y >= 0 && nIndex < m_GridSquareDimensions.cx * m_GridSquareDimensions.cy) {
+    // jl), so a NEGATIVE index (e.g. a projectile at y = -1) reads before
+    // m_pDynamicCost. Ours sends a negative index to the exe's own
+    // out-of-range arm instead: nTableIndex = 8, cost = terrainTable[8]
+    // (0x547A30-0x547A35), which is also what the exe returns for an
+    // in-range blocked cell (0x547A99-0x547AA7), so the point reads as
+    // impassable. Every index the exe keeps inside the buffer (including
+    // x < 0 with y > 0, which lands on the previous row) gives the exe
+    // result unchanged. IWD2EE's IEex fix is stricter (any x < 0 or y < 0,
+    // IEex_Projectile_Patch.lua hook at 0x547A09); that belongs to the
+    // IWD2EE build, not vanilla.
+    if (nIndex >= 0 && nIndex < m_GridSquareDimensions.cx * m_GridSquareDimensions.cy) {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CSearchBitmap.cpp
         // __LINE__: 225
         UTIL_ASSERT(terrainTable != NULL);
