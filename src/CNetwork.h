@@ -79,6 +79,34 @@ public:
 };
 #pragma pack(pop)
 
+// Layout pins (32-bit builds only), the same pattern as CChitin.h (which pins
+// sizeof(CNetworkWindow) == 0x88, the `push 0x88` element size CNetwork's
+// ctor hands the vector ctor at 0x7A410A). CNetworkWindow::CNetworkWindow
+// (0x7A1E50) zeroes WORD +0xC (0x7A1EB8), builds the two lists at +0x2E and
+// +0x4A (0x7A1E71, 0x7A1E81), and zeroes BYTE +0x66 (0x7A1EBC), DWORD +0x68
+// (0x7A1EBF), DWORD +0x72 (0x7A1ECC) and DWORD +0x84 (0x7A1EE1);
+// Initialize (0x7A2770) clears the first entry's dwSize/pData at +0x1A/+0x16
+// (0x7A27F0, 0x7A27F3) and the second's dwSize at +0x2A (0x7A27F6), so the
+// 0x10-byte entries (pData at +8, dwSize at +0xC) start at +0xE and +0x1E.
+static_assert(sizeof(void*) != 4 || offsetof(CNetworkWindow, m_nOldestFrame) == 0xC,
+    "m_nOldestFrame sits at CNetworkWindow+0xC in the exe (word store at 0x7A1EB8)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetworkWindow, m_pOutgoingBuffers) == 0xE,
+    "m_pOutgoingBuffers sits at CNetworkWindow+0xE in the exe (entry pData/dwSize +0x16/+0x1A at 0x7A27F3/0x7A27F0)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetworkWindow, m_pIncomingBuffers) == 0x1E,
+    "m_pIncomingBuffers sits at CNetworkWindow+0x1E in the exe (entry dwSize +0x2A at 0x7A27F6)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetworkWindow, m_lQueueIncomingMessages) == 0x2E,
+    "m_lQueueIncomingMessages sits at CNetworkWindow+0x2E in the exe (lea at 0x7A1E71)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetworkWindow, m_lQueueOutgoingMessages) == 0x4A,
+    "m_lQueueOutgoingMessages sits at CNetworkWindow+0x4A in the exe (lea at 0x7A1E81)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetworkWindow, m_pbTimeOutSet) == 0x66,
+    "m_pbTimeOutSet sits at CNetworkWindow+0x66 in the exe (byte store at 0x7A1EBC)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetworkWindow, m_pnTimeOut) == 0x68,
+    "m_pnTimeOut sits at CNetworkWindow+0x68 in the exe (store at 0x7A1EBF)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetworkWindow, m_nPacketTimeout) == 0x72,
+    "m_nPacketTimeout sits at CNetworkWindow+0x72 in the exe (store at 0x7A1ECC)");
+static_assert(sizeof(void*) != 4 || offsetof(CNetworkWindow, m_nNoMessageTimeout) == 0x84,
+    "m_nNoMessageTimeout sits at CNetworkWindow+0x84 in the exe (store at 0x7A1EE1)");
+
 #pragma pack(push, 2)
 class CNetwork {
 public:
