@@ -2400,6 +2400,7 @@ public:
     CMessageSpellLevelImmumityUpdate(CGameSprite* pSprite, LONG caller, LONG target);
     ~CMessageSpellLevelImmumityUpdate() override;
     SHORT GetCommType() override;
+    BYTE GetMsgType() override;
     void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;

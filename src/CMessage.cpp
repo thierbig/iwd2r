@@ -27978,6 +27978,14 @@ SHORT CMessageSpellLevelImmumityUpdate::GetCommType()
     return BROADCAST_OTHERS;
 }
 
+// NOTE: The original's GetMsgType slot (vtable 0x84D580+0x08) holds 0x40A0E0,
+// the one shared body every plain CMessage subclass folds into there
+// (CMessageAddAction carries the address marker).
+BYTE CMessageSpellLevelImmumityUpdate::GetMsgType()
+{
+    return CBaldurMessage::MSG_TYPE_CMESSAGE;
+}
+
 // 0x516D50
 void CMessageSpellLevelImmumityUpdate::MarshalMessage(BYTE** pData, DWORD* dwSize)
 {
