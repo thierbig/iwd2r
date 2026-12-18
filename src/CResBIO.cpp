@@ -31,3 +31,16 @@ void* CResBIO::Demand()
     }
     return m_bParsed ? pData : NULL;
 }
+
+// 0x4022B0
+// One body with CResCHR::Release (COMDAT-folded in the exe): release
+// through CRes::Release 0x77E5F0, then drop the parsed latch (+0x50) once
+// no demand is left (GetDemands 0x77E550, `jg` keeps it).
+int CResBIO::Release()
+{
+    int rc = CRes::Release();
+    if (GetDemands() <= 0) {
+        m_bParsed = FALSE;
+    }
+    return rc;
+}

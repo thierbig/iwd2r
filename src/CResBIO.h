@@ -4,14 +4,14 @@
 #include "CRes.h"
 
 // BIO (character biography) resource. Offset comments give the exe's binary
-// layout and are informational only. Release (0x4022B0) is COMDAT-folded
-// with CResCHR::Release in the exe.
+// layout and are informational only.
 class CResBIO : public CRes {
 public:
     CResBIO(); // inlined in CBaldurChitin::AllocResObject case 1022
     ~CResBIO() override; // 0x423790
 
     void* Demand(); // 0x4029F0
+    int Release(); // 0x4022B0, COMDAT-folded with CResCHR::Release
 
     /* 0050 */ BOOL m_bParsed;
 };
