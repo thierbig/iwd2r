@@ -108,7 +108,7 @@ iwd2r is adding support for [Icewind Dale II: Enhanced Edition](https://github.c
 
 > I hereby give you the right to use all files and assets from our iwd2ee project and its subprojects
 
-Bubb (GitHub Bubb13), speaking for the whole IWD2EE project, to the iwd2r maintainer on Discord, 2026-12-17. The screenshot is kept by the maintainer, with an earlier message of the same day in which Bubb gave the maintainer access to the IEexHelper repository.
+Bubb (GitHub Bubb13), speaking for the whole IWD2EE project, to the iwd2r maintainer on Discord, 2026-12-17. The screenshot is kept by the maintainer, with an earlier message in which Bubb gave the maintainer access to the IEexHelper repository.
 
 | Our files | From | Rights |
 |---|---|---|
