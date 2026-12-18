@@ -58,9 +58,11 @@ hostplayer; hostplayer >= 0 also plants table entry
 assign_ecx copy sources the same blk address on both sides and ours'
 inline strcmp sees a non-empty name ("" arm: operator=(const char*)
 stores the per-side empty literal, exe's stubbed strcmp returns 0).
-m_characterOverflow is side-asymmetric as in c432610 (exe m_nSize =
-cnt vs ours _Mylast pointer, since ours' count read is
-(_Mylast-_Myfirst)>>2).  spr carries union plants at the exe 0x62/0x66
+m_characterOverflow plants the exe's MFC CArray shape on BOTH sides now
+that ours' CArray was laid out to match (compat/mfc_array.h): m_pData =
+idsblk, m_nSize = cnt (a COUNT on both sides; the case's old ours-side
+_Mylast end-pointer plant predates that layout fix).  spr carries union
+plants at the exe 0x62/0x66
 AND ours' live rid/oid offsets with the same values (c431140 rule).
 desired[]/ppObj are per-side stack locals -> invisible; the roster
 pairs reach the compare only through the STATICBUFFER image bytes
@@ -213,12 +215,11 @@ def build(side, inp, pe, addrs, ctx):
         game_ptr = game + (EXE_ARR - off_arr)
         assert game_ptr - game + bo + 0x10 <= 0x4000, \
             'ours m_characterOverflow plants fall outside the game blk'
-        # ours CArray = vptr + std::vector (compat/mfc_array.h): _Myfirst
-        # at vector+0, _Mylast at vector+4 (a POINTER -- ours' count read
-        # is (_Mylast-_Myfirst)>>2, so the count plant below is a pointer,
-        # not the exe's m_nSize)
+        # ours CArray is the exe's MFC shape since the CArray compat fix
+        # (compat/mfc_array.h): {vptr, m_pData @+4, m_nSize @+8, ...} --
+        # m_nSize is a COUNT on both sides
         ids_data, ids_cnt = game_ptr + bo + 4, game_ptr + bo + 8
-        ids_cnt_val = idsblk + 4 * inp['cnt']
+        ids_cnt_val = inp['cnt']
 
     # both chitin globals -> the same chitin blk (exe gates/name arm read
     # bchitin/gchitin; ours' session accessors read g_pChitin, its name
@@ -236,8 +237,8 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(chitin + off_names + 4 * inp['hostplayer'],
                        struct.pack('<I', chitin + NAME_BLK))
         m.uc.mem_write(chitin + NAME_BLK, b'PHOST\x00')
-    # m_characterOverflow: m_pData/_Myfirst + m_nSize/_Mylast (side-
-    # asymmetric: exe count = cnt, ours _Mylast = end pointer)
+    # m_characterOverflow: m_pData + m_nSize in the exe's MFC shape on
+    # both sides (m_nSize = cnt, a count, on both)
     m.uc.mem_write(ids_data, struct.pack('<I', idsblk))
     m.uc.mem_write(ids_cnt, struct.pack('<I', ids_cnt_val))
     for i, v in enumerate(IDS_VALUES):
