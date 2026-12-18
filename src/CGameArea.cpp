@@ -6927,6 +6927,15 @@ void CGameArea::PlaySong(SHORT slot, DWORD flags)
         }
     }
 
+    // exe 0x479eb1 cmp word ptr [esi+0xae8], 3 / 0x479ebb mov dword ptr
+    // [esp+0x1c], 2: a current song of 3, read BEFORE the 0x479ec7 store
+    // below, turns the caller's flags argument into 2 for everything
+    // downstream (the restart check and the generic StartSong both see
+    // the overwritten local).
+    if (m_nCurrentSong == 3) {
+        flags = 2;
+    }
+
     m_nCurrentSong = slot;
 
     if (slot == 3) {
@@ -6935,6 +6944,13 @@ void CGameArea::PlaySong(SHORT slot, DWORD flags)
 
     if (g_pBaldurChitin->GetObjectGame()->GetVisibleArea() == this) {
         INT nSong = GetSong(slot);
+        // exe 0x479f08 mov bl, al / 0x479f10 movsx ebp, bl: the exe
+        // carries the song on as a sign-extended BYTE -- the 0x479f13
+        // mixer compare, the 0x479f92/0x479fa8 StartSong pushes and the
+        // 0x479f51 cmp bl,0xff restart check all use ebp/bl, so a 0xFF
+        // song byte means -1 downstream, not GetSong's raw INT 255.
+        nSong = static_cast<INT>(static_cast<signed char>(
+            static_cast<BYTE>(nSong)));
         if (nSong != g_pChitin->cSoundMixer.m_nCurrentSong) {
             INT nSection;
             INT nPosition;
