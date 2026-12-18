@@ -14,11 +14,7 @@ It is data. Nothing here is compiled, and the CMake build does not read it.
 
 ## Permission
 
-IWD2EE carries no licence file. On 2026-12-17 Bubb (Bubb13), speaking for the whole IWD2EE project, wrote to the iwd2r maintainer on Discord:
-
-> I hereby give you the right to use all files and assets from our iwd2ee project and its subprojects
-
-The screenshot is kept by the maintainer. The grant, the ownership confirmations and the one exclusion (altered vanilla game files) are recorded in `docs/THIRD_PARTY.md`.
+IWD2EE carries no licence file. On 2026-12-17 Bubb (Bubb13), speaking for the whole IWD2EE project, gave iwd2r the right to use all files and assets of the IWD2EE project and its subprojects. The grant, the ownership confirmations and the one exclusion (altered vanilla game files) are recorded in `docs/THIRD_PARTY.md`.
 
 ## What is here and what is not
 
