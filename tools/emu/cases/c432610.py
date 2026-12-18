@@ -40,11 +40,12 @@ bytes; offsets asserted == the exe literals).  [chitin+0x1C54] = game
 on the exe's game+0x372C, so ours' game POINTER carries
 pad = 0x372C - live m_cObjectArray offset -- gs/rs receivers then compare
 in full while gcs' receiver (pGame itself) is masked [0] (c431140 rule).
-m_characterOverflow: exe CArray m_pData/m_nSize at game+0x3868/0x386C vs
-ours std::vector _Myfirst/_Mylast at game_ptr+bo+4/+8 (compat/mfc_array.h:
-vptr + vector) -- union-planted, same idsblk values; the count slot is
-side-asymmetric (exe m_nSize = cnt, ours _Mylast POINTER = idsblk+4*cnt,
-since ours' count read is (_Mylast-_Myfirst)>>2, ours2.txt 0x69b3a6).
+m_characterOverflow plants the exe's MFC CArray shape on BOTH sides now
+that ours' CArray was laid out to match (compat/mfc_array.h): exe
+m_pData/m_nSize at game+0x3868/0x386C, ours m_pData/m_nSize at
+game_ptr+bo+4/+8 -- union-planted, same idsblk values, m_nSize = cnt (a
+COUNT on both sides; the case's old ours-side _Mylast end-pointer plant
+predates that layout fix).
 spr: exe +0x62/+0x66
 vs ours live m_remotePlayerID/m_remoteObjectID (union plants; plain member
 reads, no vtable needed).  desired[]/ppObj are per-side stack locals ->
@@ -192,12 +193,11 @@ def build(side, inp, pe, addrs, ctx):
         game_ptr = game + (EXE_ARR - off_arr)
         assert game_ptr - game + bo + 0x10 <= 0x4000, \
             'ours m_characterOverflow plants fall outside the game blk'
-        # ours CArray = vptr + std::vector (compat/mfc_array.h):
-        # _Myfirst at vector+0, _Mylast at vector+4 (a POINTER -- ours'
-        # count read is (_Mylast-_Myfirst)>>2, ours2.txt 0x69b3a6, so the
-        # count plant below is a pointer, not the exe's m_nSize)
+        # ours CArray is the exe's MFC shape since the CArray compat fix
+        # (compat/mfc_array.h): {vptr, m_pData @+4, m_nSize @+8, ...} --
+        # m_nSize is a COUNT on both sides
         ids_data, ids_cnt = game_ptr + bo + 4, game_ptr + bo + 8
-        ids_cnt_val = idsblk + 4 * inp['cnt']
+        ids_cnt_val = inp['cnt']
 
     # both chitin globals -> the same chitin blk (exe gates/ssm read
     # bchitin/gchitin; ours read g_pChitin for both -- same planted bytes)
@@ -206,8 +206,8 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(chitin + off_conn, struct.pack('<B', inp['gso']))
     m.uc.mem_write(chitin + off_host, struct.pack('<B', inp['gsh']))
     m.uc.mem_write(chitin + off_game, struct.pack('<I', game_ptr))
-    # m_characterOverflow: m_pData/_Myfirst + m_nSize/_Mylast (side-
-    # asymmetric: exe count = cnt, ours _Mylast = end pointer)
+    # m_characterOverflow: m_pData + m_nSize in the exe's MFC shape on
+    # both sides (m_nSize = cnt, a count, on both)
     m.uc.mem_write(ids_data, struct.pack('<I', idsblk))
     m.uc.mem_write(ids_cnt, struct.pack('<I', ids_cnt_val))
     for i, v in enumerate(IDS_VALUES):
