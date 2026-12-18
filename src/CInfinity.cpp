@@ -718,9 +718,18 @@ BOOL CInfTileSet::ReadyTexture(INT nTextureId, INT nTile, INT nStencilTile, cons
     }
 
     if (nStencilTile != -1) {
-        bResult = m_cVidTile.ReadyTexture(nTextureId, m_pResTiles[nStencilTile], dwFlags, dwAlpha);
+        // Both tail calls pass the transformed dwTextureFlags, not the
+        // caller's dwFlags: the alpha/flag select is 0x5D2BA5-0x5D2BBB
+        // (ebx = TRANSLUCENT && nStencilTile == -1 ? 2 : 0, else 0;
+        // ebp = WATER_ALPHA or 255), and every tail pushes ebx as the
+        // dwFlags arg of CVidTile::ReadyTexture -- 0x5D2BE5-0x5D2BFC
+        // and 0x5D2C8D-0x5D2CD2 (4-arg 0x7C61D0, with the stencil
+        // CResTile*), 0x5D2C42-0x5D2CE7 (2-arg 0x7C5F60).  Passing the
+        // raw dwFlags would leave the CVidTile TRANSLUCENT bit set on
+        // stencil blits the exe renders opaque.
+        bResult = m_cVidTile.ReadyTexture(nTextureId, m_pResTiles[nStencilTile], dwTextureFlags, dwAlpha);
     } else {
-        bResult = m_cVidTile.ReadyTexture(nTextureId, dwFlags, dwAlpha);
+        bResult = m_cVidTile.ReadyTexture(nTextureId, dwTextureFlags, dwAlpha);
     }
 
     return bResult;
