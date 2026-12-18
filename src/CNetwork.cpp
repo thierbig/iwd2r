@@ -2609,7 +2609,7 @@ BOOLEAN CNetwork::SendSpecificMessage(const CString& sPlayerName, DWORD dwFlags,
     BYTE* pMessage = STATIC_MESSAGE_BUFFER;
     BYTE* pMessageDynamicBuffer = NULL;
     DWORD dwSize = nDataSize + SPEC_MSG_HEADER_LENGTH;
-    if ((dwFlags & SEND_RAW) == 0 && nDataSize >= MINIMAL_PACKET_SIZE) {
+    if ((dwFlags & SEND_RAW) == 0 && dwSize >= MINIMAL_PACKET_SIZE) {
         dwSize += 16;
         if (dwSize > STATIC_MESSAGE_SIZE) {
             pMessageDynamicBuffer = new BYTE[dwSize];
