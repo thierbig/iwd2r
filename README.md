@@ -141,7 +141,7 @@ Scale Filter=sharp
 Text Renderer=scalable
 ```
 
-The game then runs at your screen's native size. `auto` picks how far the interface is enlarged (1x at 1080p, 2x at 1440p, 3x at 4K) while the game world keeps more of its detail, and the text is drawn with TrueType fonts at full resolution instead of enlarged bitmaps. The GPU presenter needs Vulkan; without it the game falls back to the classic presenter by itself. The defaults are the original's own look: 800x600 and bitmap fonts.
+The game then runs at your screen's native size. `auto` picks how far the interface is enlarged (1x at 1080p, 2x at 1440p, 3x at 4K) while the game world is drawn at 1x, so you see more of each area at once (set `World Scale` to the same number as `Scale` for a closer view), and the text is drawn with TrueType fonts at full resolution instead of enlarged bitmaps. The GPU presenter needs Vulkan; without it the game falls back to the classic presenter by itself. The defaults are the original's own look: 800x600 and bitmap fonts.
 
 Screen size and scaling are keys of `icewind2.ini`'s `[Program Options]`: `Resolution` (a width, or `desktop`), `Height`, `Scale`, `World Scale`, `Presenter` (`classic` or `gpu`), `Scale Filter`, `Text Renderer` (`classic` bitmap fonts or `scalable` TrueType). Ctrl+Shift+R switches the presenter and Ctrl+Shift+T the text renderer while the game runs.
 
