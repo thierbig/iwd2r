@@ -80,18 +80,31 @@ INT CSpell::GetAbilityCount()
 BOOL CSpell::GetIcon(BYTE* resRef)
 {
     // NOTE: Probably inlined `Demand` and `Release`.
-    if (GetResRef() != "") {
-        if (pRes != NULL) {
-            pRes->Demand();
-            if (pRes != NULL) {
-                CResRef iconResRef(pRes->m_pHeader->itemIcon);
-                iconResRef.GetResRef(resRef);
-                pRes->Release();
-            }
-        }
+    if (GetResRef() == "") {
+        // exe 0x54A447: the empty-resref arm is `xor eax, eax`.
+        return FALSE;
     }
 
-    return FALSE;
+    if (pRes == NULL) {
+        // exe 0x54A455 `je 0x54A490`: the pRes==NULL arm jumps straight to
+        // the shared epilogue `mov eax, 1` -- it returns TRUE.
+        return TRUE;
+    }
+
+    pRes->Demand();
+
+    if (pRes == NULL) {
+        // exe 0x54A463: the post-Demand arm falls through with EAX still
+        // holding pRes == NULL, i.e. FALSE.
+        return FALSE;
+    }
+
+    CResRef iconResRef(pRes->m_pHeader->itemIcon);
+    iconResRef.GetResRef(resRef);
+    pRes->Release();
+
+    // exe 0x54A490: `mov eax, 1`.
+    return TRUE;
 }
 
 // 0x54A4A0
