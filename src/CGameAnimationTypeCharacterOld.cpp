@@ -1753,8 +1753,11 @@ char* CGameAnimationTypeCharacterOld::GetSndArmor()
         cnt = 8;
         break;
     default:
+        // Exe 0x6DD64B/0x6DD653 returns &DAT_008c5cf8 (the empty-string
+        // static), not NULL. The 9-byte szTemp above leaks on this path in
+        // the original too.
         // FIXME: Leaking `szTemp`.
-        return NULL;
+        return "";
     }
 
     ch = rand() % cnt + '1';
