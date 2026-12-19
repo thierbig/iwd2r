@@ -614,6 +614,43 @@ class Machine:
             uc.mem_write(ptr + off, bytes([val]))
             self._rec_write(ptr + off, 1, val)
             retval = 0
+        elif action == 'remove_at':
+            # thiscall CPtrList::RemoveAt(POSITION) primitive: unlink the
+            # node at stack_args[0] from the list in ECX and drop the
+            # count -- MFC's CList::RemoveAt body (exe 0x7FB3E3: head/tail
+            # member fixups + neighbour cross-links + m_nCount--) exactly
+            # as ours inlines it inline (e.g. CGameJournal::DeleteEntry
+            # 0x593B..: same four stores + operator delete + dec), so both
+            # sides must perform identical recorded stores for the state
+            # lanes to compare when the exe calls the real helper while
+            # ours has no call at all (the free of the node itself stays
+            # unrecorded on both sides -- ours' operator delete is a
+            # separate inline_ok stub, the exe's runs inside this stub).
+            # Node layout: pNext +0, pPrev +4, data +8; list object:
+            # m_pNodeHead +4, m_pNodeTail +8, m_nCount +0xC.
+            lst = uc.reg_read(UC_X86_REG_ECX)
+            node = stack_args[0]
+            head = struct.unpack('<I', uc.mem_read(lst + 4, 4))[0]
+            tail = struct.unpack('<I', uc.mem_read(lst + 8, 4))[0]
+            nxt = struct.unpack('<I', uc.mem_read(node, 4))[0]
+            prv = struct.unpack('<I', uc.mem_read(node + 4, 4))[0]
+            if head == node:
+                uc.mem_write(lst + 4, struct.pack('<I', nxt))
+                self._rec_write(lst + 4, 4, nxt)
+            else:
+                uc.mem_write(prv, struct.pack('<I', nxt))
+                self._rec_write(prv, 4, nxt)
+            if tail == node:
+                uc.mem_write(lst + 8, struct.pack('<I', prv))
+                self._rec_write(lst + 8, 4, prv)
+            else:
+                uc.mem_write(nxt + 4, struct.pack('<I', prv))
+                self._rec_write(nxt + 4, 4, prv)
+            cnt = (struct.unpack('<i', uc.mem_read(lst + 0xC, 4))[0] - 1) \
+                & 0xFFFFFFFF
+            uc.mem_write(lst + 0xC, struct.pack('<i', cnt))
+            self._rec_write(lst + 0xC, 4, cnt)
+            retval = 0
         elif action == 'write_args':
             # e.g. SetRect(lprc, lprc+1..): store args[1:] as dwords through args[0]
             ptr = stack_args[0]
