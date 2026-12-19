@@ -9,7 +9,13 @@ class CUtil {
 public:
     static int Compress(BYTE* pDest, DWORD* nDestSize, const BYTE* pSrc, DWORD nSrcSize, int nLevel);
     static int Uncompress(BYTE* dest, DWORD* destLen, const BYTE* source, DWORD sourceLen);
-    __declspec(noreturn) static void UtilAssert(int nLineNumber, const char* szFileName, const char* pExp, const char* pText);
+    // Not __declspec(noreturn): the exe's callers carry fallthrough code
+    // after the call (0x79C704 call 0x780C00; 0x79C708 add esp,0x10;
+    // 0x79C70C mov eax,[esi+0x118] / pop esi / ret) and VC6 could not even
+    // mark a function noreturn.  With noreturn MSVC elides the
+    // continuation at every fired-assert site and the emu differential
+    // dead-ends where the exe returns to the caller.
+    static void UtilAssert(int nLineNumber, const char* szFileName, const char* pExp, const char* pText);
     static LONG UtilRandInt(LONG nRange, LONG nWeight);
     static int GetCurrentBitsPerPixels();
     static BYTE SplitString(CVidFont* pTextFont, const CString& sSource, WORD nLineLength, BYTE nMaxStrings, CString* pStringsOut, BOOL bDivideWords, BOOL bDemanded, BOOL bCheckRemainderForNewLine, WORD nSuggestedSplitLength);
