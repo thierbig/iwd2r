@@ -60,7 +60,7 @@ BOOLEAN CGameStatic::CompressTime(DWORD deltaTime)
 // 0x4CA840
 BOOLEAN CGameStatic::DoAIUpdate(BOOLEAN active, LONG counter)
 {
-    if (active && (counter & m_AISpeed) == (m_AISpeed & m_id)) {
+    if (active && (counter & m_AISpeed) == (m_AISpeed & m_id) && (m_header.m_dwFlags & 0x1) != 0) {
         return ((m_header.m_timeOfDayVisible >> g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->GetCurrentHour()) & 0x1) != 0;
     } else {
         return FALSE;
