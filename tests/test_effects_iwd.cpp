@@ -43,6 +43,8 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <type_traits>
+#include <typeinfo>
 #include <vector>
 
 // The ApplyEffect of the Icewind effect classes (IcewindCGameEffects.cpp)
@@ -440,6 +442,141 @@ TEST_CASE("effects-iwd: the summon class overrides all four exe slots and keeps 
     REQUIRE(MsvcSlot(VtableSlot(&IcewindCGameEffectSummon::ResolveSourceSprite)) == 0x28);
     REQUIRE(MsvcSlot(VtableSlot(&IcewindCGameEffectSummon::SpawnFromResRef)) == 0x2C);
 #endif
+}
+
+// 0x4A2D50 IcewindCGameEffectFeatRapidShot::Copy: the exe allocates and
+// constructs the class whose vtable it writes (0x84C308, the feat family at
+// 0x84C268..0x84C308) and then CopyFromBase; it is not a Stone Skins
+// (vtable 0x84B2F0, 0x49CB80). A type-and-record compare catches a wrong
+// allocation even though CopyFromBase would still copy the base fields.
+TEST_CASE("effects-iwd: the feat-mode effects copy to their own class and keep the record", "[effects][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    (void)pSprite;
+    auto checkCopy = [](WORD effectID, auto* typedPointer) {
+        using T = std::remove_pointer_t<decltype(typedPointer)>;
+        ITEM_EFFECT item;
+        memset(&item, 0, sizeof(item));
+        CGameEffect::ClearItemEffect(&item, effectID);
+        item.targetType = 1;
+        item.spellLevel = 2;
+        item.effectAmount = 3;
+        item.dwFlags = 0x11223344;
+        item.durationType = 1;
+        item.duration = 0;
+        item.probabilityUpper = 77;
+        item.probabilityLower = 5;
+        memcpy(item.res, "SPWI001", sizeof(item.res));
+        item.numDice = 2;
+        item.diceSize = 6;
+        item.savingThrow = 0x1;
+        item.saveMod = -2;
+        item.special = 9;
+
+        std::unique_ptr<CGameEffect> original(CGameEffect::DecodeEffect(&item, CPoint(123, 456), 789, CPoint(321, 654)));
+        REQUIRE(original != nullptr);
+        REQUIRE(dynamic_cast<T*>(original.get()) != nullptr);
+        original->m_school = 4;
+        original->field_48 = 5;
+        original->m_minLevel = 1;
+        original->m_maxLevel = 9;
+        original->m_flags = 0x2;
+        original->m_effectAmount2 = 11;
+        original->m_effectAmount3 = 12;
+        original->m_effectAmount4 = 13;
+        original->m_effectAmount5 = 14;
+        original->m_res2 = CResRef("SPWI002");
+        original->m_res3 = CResRef("SPWI003");
+        original->m_sourceType = 3;
+        original->m_sourceRes = CResRef("SPPR001");
+        original->m_sourceFlags = 7;
+        original->m_projectileType = 8;
+        original->m_slotNum = 2;
+        original->m_casterLevel = 10;
+        original->m_spellPenetrationBonus = 4;
+        original->m_secondaryType = 0;
+
+        std::unique_ptr<CGameEffect> copy(original->Copy());
+        REQUIRE(copy != nullptr);
+        CGameEffect* pCopy = copy.get();
+        CHECK(typeid(*pCopy) == typeid(T));
+        CHECK(dynamic_cast<CGameEffectStoneSkins*>(pCopy) == nullptr);
+        const CGameEffectBase& expected = *original;
+        const CGameEffectBase& actual = *copy;
+        CHECK(std::memcmp(&expected, &actual, sizeof(CGameEffectBase)) == 0);
+        CHECK(copy->m_sourceID == original->m_sourceID);
+    };
+
+    checkCopy(ICEWIND_CGAMEEFFECT_FEATPOWERATTACK, static_cast<IcewindCGameEffectFeatPowerAttack*>(nullptr));
+    checkCopy(ICEWIND_CGAMEEFFECT_FEATEXPERTISE, static_cast<IcewindCGameEffectFeatExpertise*>(nullptr));
+    checkCopy(ICEWIND_CGAMEEFFECT_FEATARTERIALSTRIKE, static_cast<IcewindCGameEffectFeatArterialStrike*>(nullptr));
+    checkCopy(ICEWIND_CGAMEEFFECT_FEATHAMSTRING, static_cast<IcewindCGameEffectFeatHamstring*>(nullptr));
+    checkCopy(ICEWIND_CGAMEEFFECT_FEATRAPIDSHOT, static_cast<IcewindCGameEffectFeatRapidShot*>(nullptr));
+}
+
+// 0x726570 CGameSprite::sub_726570: each positive feat rank queues a fresh
+// effect with durationType 1 (the exe stores the word at 0x8491aa, e.g.
+// 0x7265a3), the same value the action bar's toggle gives it. With
+// durationType 0 the effect expires on the next effect pass, so a load and
+// re-save lost it; the re-save after a load must keep the mode on.
+TEST_CASE("effects-iwd: sub_726570 re-queues feat-mode effects with durationType 1", "[effects][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    ClearMessages();
+    int savedRanks[5];
+    for (int i = 0; i < 5; i++) {
+        savedRanks[i] = pSprite->field_4C54[i];
+        pSprite->field_4C54[i] = 1;
+    }
+
+    pSprite->sub_726570();
+
+    const WORD expectedIds[] = {
+        ICEWIND_CGAMEEFFECT_FEATPOWERATTACK,
+        ICEWIND_CGAMEEFFECT_FEATEXPERTISE,
+        ICEWIND_CGAMEEFFECT_FEATARTERIALSTRIKE,
+        ICEWIND_CGAMEEFFECT_FEATHAMSTRING,
+        ICEWIND_CGAMEEFFECT_FEATRAPIDSHOT,
+    };
+    std::vector<CMessageAddEffect*> queued;
+    CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
+    POSITION pos = handler.m_messageList.GetHeadPosition();
+    while (pos != NULL) {
+        if (CMessageAddEffect* pAdd = dynamic_cast<CMessageAddEffect*>(handler.m_messageList.GetNext(pos))) {
+            queued.push_back(pAdd);
+        }
+    }
+    REQUIRE(queued.size() == 5);
+    for (size_t i = 0; i < queued.size(); i++) {
+        INFO("effect " << i);
+        REQUIRE(queued[i]->m_effect != nullptr);
+        CHECK(queued[i]->m_effect->m_effectID == expectedIds[i]);
+        CHECK(queued[i]->m_effect->m_durationType == 1);
+        CHECK(queued[i]->m_effect->m_secondaryType == 1);
+        CHECK(queued[i]->m_effect->CheckExpiration() == FALSE);
+        switch (i) {
+        case 0:
+            CHECK(dynamic_cast<IcewindCGameEffectFeatPowerAttack*>(queued[i]->m_effect) != nullptr);
+            break;
+        case 1:
+            CHECK(dynamic_cast<IcewindCGameEffectFeatExpertise*>(queued[i]->m_effect) != nullptr);
+            break;
+        case 2:
+            CHECK(dynamic_cast<IcewindCGameEffectFeatArterialStrike*>(queued[i]->m_effect) != nullptr);
+            break;
+        case 3:
+            CHECK(dynamic_cast<IcewindCGameEffectFeatHamstring*>(queued[i]->m_effect) != nullptr);
+            break;
+        case 4:
+            CHECK(dynamic_cast<IcewindCGameEffectFeatRapidShot*>(queued[i]->m_effect) != nullptr);
+            break;
+        }
+    }
+
+    for (int i = 0; i < 5; i++) {
+        pSprite->field_4C54[i] = savedRanks[i];
+    }
+    ClearMessages();
 }
 
 // The slot-7 UsesDice and slot-2 ApplyEffect overrides on a real decode: the
