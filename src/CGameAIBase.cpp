@@ -3143,8 +3143,12 @@ SHORT CGameAIBase::MoveViewPoint()
     CPoint dest(m_curAction.m_dest);
 
     CRect viewPort(GetArea()->GetInfinity()->rViewPort);
-    dest.x -= viewPort.Width() / 2;
-    dest.y -= viewPort.Height() / 2;
+    // exe halves with a bare arithmetic shift (0x45f604 sub edx,eax;
+    // 0x45f60c sar edx,1 for Width, 0x45f60a sub eax,ecx; 0x45f60e
+    // sar eax,1 for Height -- no cdq round-toward-zero correction,
+    // i.e. a source >> 1, not / 2; floor for negative extents).
+    dest.x -= viewPort.Width() >> 1;
+    dest.y -= viewPort.Height() >> 1;
 
     if (dest.x < 0) {
         dest.x = 0;
@@ -3177,8 +3181,12 @@ SHORT CGameAIBase::MoveViewObject(CGameObject* target)
     CPoint dest(target->GetPos());
 
     CRect viewPort(target->GetArea()->GetInfinity()->rViewPort);
-    dest.x -= viewPort.Width() / 2;
-    dest.y -= viewPort.Height() / 2;
+    // exe halves with a bare arithmetic shift (0x45f6a4 sub eax,ecx;
+    // 0x45f6aa sar eax,1 for Width, 0x45f6ae sub ecx; 0x45f6b8
+    // sar ecx,1 for Height -- no cdq round-toward-zero correction,
+    // i.e. a source >> 1, not / 2; floor for negative extents).
+    dest.x -= viewPort.Width() >> 1;
+    dest.y -= viewPort.Height() >> 1;
 
     SHORT speed = static_cast<SHORT>(m_curAction.m_specificID);
 
