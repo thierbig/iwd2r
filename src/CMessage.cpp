@@ -9877,7 +9877,7 @@ BOOLEAN CBaldurMessage::GetGameSpyQueryRules(CString& sResponse)
     sImportXP.Format("%d", (nImportingBitField & CMultiplayerSettings::IMPORT_EXPERIENCE) != 0);
     sImportItems.Format("%d", (nImportingBitField & CMultiplayerSettings::IMPORT_ITEMS) != 0);
 
-    for (BYTE nPermission = 0; nPermission < CGamePermission::TOTAL_PERMISSIONS; nPermission) {
+    for (BYTE nPermission = 0; nPermission < CGamePermission::TOTAL_PERMISSIONS; ++nPermission) {
         BOOLEAN bPermission = g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->GetPermission(-1, nPermission);
         switch (nPermission) {
         case 0:
