@@ -740,6 +740,27 @@ class Machine:
             uc.mem_write(ptr, data)
             self._rec_write_bytes(ptr, data)
             retval = spec.get('ret', ptr)
+        elif action == 'read_buf':
+            # A Read(buf, count) callee that deposits scripted file content:
+            # each call pops the next bytes blob off spec['script'] and
+            # writes it through stack_args[spec.get('k', 0)], truncated /
+            # zero-padded to the caller's count arg (spec['cnt'], default
+            # stack_args[1]).  No stock action can fill a Read buffer with
+            # multi-byte content, and without it any chain that re-reads
+            # what an earlier read wrote is undriveable (c7b6500
+            # CFile::Read fills m_nNextFreeOffset and the 0x20C entry
+            # struct the splice loop walks).  Both sides run the same
+            # script in call order, so the deposits land identically; a
+            # call-sequence divergence desyncs the queues and shows up as
+            # a DIFF instead of hiding one.
+            ptr = stack_args[spec.get('k', 0)] & 0xFFFFFFFF
+            n = stack_args[spec.get('cnt', 1)] & 0xFFFFFFFF
+            script = spec.get('script')
+            blob = script.pop(0) if script else b''
+            data = blob[:n].ljust(n, b'\0')
+            uc.mem_write(ptr, data)
+            self._rec_write_bytes(ptr, data)
+            retval = spec.get('ret', 1)
         elif action == 'list_init':
             # A callee that returns an x86 std::list BY VALUE builds it
             # through the hidden sret slot (the caller's buffer, stack_args
