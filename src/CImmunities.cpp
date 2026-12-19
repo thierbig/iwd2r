@@ -504,15 +504,17 @@ ULONG CImmunitiesProjectile::Marshal(BYTE** ptrPtr)
 
     LONG length = sizeof(DWORD) * GetCount();
     if (length > 0) {
-        // NOTE: Original code is slightly different.
         BYTE* ptr = new BYTE[length];
         int offset = 0;
 
         POSITION pos = GetHeadPosition();
         while (pos != NULL) {
-            DWORD* pId = GetNext(pos);
-
-            *reinterpret_cast<DWORD*>(ptr + offset) = *pId;
+            // The list stores DWORD values, not pointers (see Unmarshal; the
+            // operator= copy uses the same idiom). The exe copies the node
+            // payload straight into the output buffer with no dereference
+            // (0x4E6DCB..0x4E6DD2: node->data -> out).
+            *reinterpret_cast<DWORD*>(ptr + offset) =
+                static_cast<DWORD>(reinterpret_cast<INT_PTR>(GetNext(pos)));
             offset += sizeof(DWORD);
         }
 
@@ -538,6 +540,12 @@ void CImmunitiesProjectile::Unmarshal(BYTE* data, ULONG nSize)
         *pId = *reinterpret_cast<DWORD*>(data + offset);
         offset += sizeof(DWORD);
 
-        AddTail(pId);
+        // The exe allocates this 4-byte block, writes the value into it and
+        // then drops it (call 0x7FC95B at 0x4E6E27, write at 0x4E6E36 -- the
+        // block leaks by design) and stores the VALUE itself in the list
+        // (push %ecx at 0x4E6E38; AddTail 0x7FBE4E/0x7FB2C1 puts its arg
+        // into node->data). Keep the alloc+write stream and the leak; store
+        // the value, the payload is never dereferenced.
+        AddTail(reinterpret_cast<DWORD*>(*pId));
     }
 }
