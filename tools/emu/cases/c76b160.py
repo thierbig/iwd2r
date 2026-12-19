@@ -42,6 +42,10 @@ CASE = {
         'ssp_orig': 0x76ADB0,
         'ssp_ours': ('map', '?SelectSpawnPoint@CSpawn@@QAEHPAVCGameArea@@ABVCRect@@H@Z'),
         'mset_ours': ('import', 'memset'),
+        # ours' CVariable ctor / CString copies run through the ucrt
+        # strncpy import (921959fdf); the exe's run its in-image
+        # _strncpy.  Fixture sources are NUL-padded, so 'copy' is exact.
+        'sncpy_ours': ('import', 'strncpy'),
     },
     'returns': 'u32',
 }
@@ -130,6 +134,11 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'memset', 'kind': 'iat', 'addr': addrs['mset_ours'],
                     'conv': 'cdecl', 'nargs': 3, 'pop': 0,
                     'arg_masks': [None, None, None], 'action': 'fill',
+                    'inline_ok': True})
+        m.add_stub({'name': 'strncpy', 'kind': 'iat',
+                    'addr': addrs['sncpy_ours'],
+                    'conv': 'cdecl', 'nargs': 3, 'pop': 0,
+                    'arg_masks': [None, None, None], 'action': 'copy',
                     'inline_ok': True})
         m.add_stub({'name': 'CGameArea::GetInfinity', 'kind': 'code',
                     'addr': addrs['ginf_ours'], 'conv': 'thiscall',
