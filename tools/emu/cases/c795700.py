@@ -118,6 +118,7 @@ def build(side, inp, pe, addrs, ctx):
         o = {
             'bpp': layout.nested_offset(pdb, 'CVideo', ('m_nBpp',)),
             'nextbpp': layout.nested_offset(pdb, 'CVideo', ('m_nNextBpp',)),
+            'vid3d': layout.nested_offset(pdb, 'CVideo', ('m_bIs3dAccelerated',)),
             'pvm': layout.nested_offset(pdb, 'CVideo', ('m_pCurrentVidMode',)),
             'fs': layout.nested_offset(pdb, 'CChitin', ('m_bFullscreen',)),
             'reinit': layout.nested_offset(pdb, 'CChitin', ('m_bReInitializing',)),
@@ -139,6 +140,7 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(gch + 0x91C, pack('<I', inp['vid3d']))
     else:
         m.uc.mem_write(this + o['vid3d'], pack('<I', inp['vid3d']))
+    m.uc.mem_write(a('gchitin'), pack('<I', gch))  # g_pChitin -> block
     m.uc.mem_write(gch, pack('<I', cvt))  # chitin vfptr
     # vtable slots must point AT the stub trampolines (a code hook fires only
     # where execution actually lands)
