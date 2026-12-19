@@ -218,7 +218,7 @@ _SETS_BASE = {
     'x1': 30, 'y1': 30, 'x2': 60, 'y2': 60,
     'rl': 10, 'rt': 10, 'rr': 100, 'rb': 100,
     'a8': 2,                # v1 = 1 -> clip (11,11)-(99,99)
-    'rgb': 0x00FF8040,
+    'rgb': 0x11223344,      # not an address literal in either image
     'nsurface': 0,
     'nsurf': 1,             # m_nSurfaces
     's0': 1,                # pSurfaces[0] non-NULL
