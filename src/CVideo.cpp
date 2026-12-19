@@ -386,24 +386,46 @@ BOOL CVideo::SetNextBpp(USHORT nNewBpp)
     if (nNewBpp != m_nBpp) {
         switch (nNewBpp) {
         case 16:
+            // exe 0x795885: mov al,[edi+4] / 0x79588A: jne 0x795875 (store)
+            // unsupported bpp: exe falls into 0x79588C, UtilAssert at
+            // 0x79589D (__LINE__ 700), then 0x7958A5: mov al,2 -> return 2
             if (m_bSupports16bpp) {
                 m_nNextBpp = nNewBpp;
+            } else {
+                // __FILE__: C:\Projects\Icewind2\src\chitin\ChVideo.cpp
+                // __LINE__: 700
+                UTIL_ASSERT(FALSE);
+                return 2;
             }
             return TRUE;
         case 24:
+            // exe 0x795880: mov al,[edi+5], same unsupported-bpp tail
             if (m_bSupports24bpp) {
                 m_nNextBpp = nNewBpp;
+            } else {
+                // __FILE__: C:\Projects\Icewind2\src\chitin\ChVideo.cpp
+                // __LINE__: 700
+                UTIL_ASSERT(FALSE);
+                return 2;
             }
             return TRUE;
         case 32:
+            // exe 0x79586E: mov al,[edi+6] / 0x795873: je 0x79588C
             if (m_bSupports32bpp) {
                 m_nNextBpp = nNewBpp;
+            } else {
+                // __FILE__: C:\Projects\Icewind2\src\chitin\ChVideo.cpp
+                // __LINE__: 700
+                UTIL_ASSERT(FALSE);
+                return 2;
             }
             return TRUE;
         default:
             // __FILE__: C:\Projects\Icewind2\src\chitin\ChVideo.cpp
             // __LINE__: 700
             UTIL_ASSERT(FALSE);
+            // exe 0x7958A5: mov al,2
+            return 2;
         }
     }
 
