@@ -255,7 +255,9 @@ BYTE CGameAnimationType::GetMoveScaleDefault()
 // 0x55D100
 NECK_POINTS CGameAnimationType::GetNeckOffsets(SHORT nDirection)
 {
-    return m_neckOffsets[nDirection / 2];
+    // Exe 0x55D105: sar $1 (arithmetic shift, floor division for negative
+    // values) -- NOT C++ signed /2 truncation.  -1 indexes entry -1.
+    return m_neckOffsets[nDirection >> 1];
 }
 
 // 0x4699E0
