@@ -361,6 +361,15 @@ STRREF CSpell::GetGenericName() const
     STRREF nGenericName = 0;
 
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54AD26: the pRes==NULL arm is `mov esi, [esp+4];
+            // mov eax, esi` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nGenericName` that shares that
+            // slot).  Reproduce the deterministic equivalent.
+            return static_cast<STRREF>(reinterpret_cast<INT_PTR>(this));
+        }
+
         if (pRes != NULL) {
             pRes->Demand();
             if (pRes != NULL) {
@@ -370,6 +379,8 @@ STRREF CSpell::GetGenericName() const
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\CSpell.cpp
                 // __LINE__: 755
                 UTIL_ASSERT(FALSE);
+                // exe 0x54AD10: this arm returns `or eax, 0xffffffff` (-1).
+                nGenericName = -1;
             }
         }
     }
