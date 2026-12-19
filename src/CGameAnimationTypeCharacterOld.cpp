@@ -269,7 +269,10 @@ CGameAnimationTypeCharacterOld::~CGameAnimationTypeCharacterOld()
 // 0x6D44E0
 BOOL CGameAnimationTypeCharacterOld::NewSupport(USHORT animationID)
 {
-    switch (animationID) {
+    // Exe 0x6D44E4 and ecx,0xFFFF; 0x6D44EC and eax,0xF00 then cmp 0x200:
+    // bits 8-11 pick the group and the factory passes the full 0x5xxx/0x6xxx
+    // animation id, so the high nibble must not reach the switch.
+    switch (animationID & 0xF00) {
     case 0x000:
         switch (animationID & 0xF) {
         case 0:
