@@ -596,6 +596,96 @@ TEST_CASE("gam: SaveGame's game file loads back and saves again byte for byte", 
     CHECK(LoadedAreas(pGame) == 1);
 }
 
+// #218 follow-up (PR #334's save where quick-weapon slot 2 went 10 -> -1
+// across load and re-save). Marshal 0x70B2F0 writes m_quickWeapons[2]'s
+// item/ability number to CSavedGamePartyCreature +0x8C/+0x9C. On load the
+// tail of CGameSprite::Unmarshal 0x70C600 calls sub_726810, which calls
+// sub_726F20: each quick-weapon slot is rebuilt from its equipped weapon
+// slot. Slot 2 is weapon set 1's main hand (equipment slot 45); when that is
+// empty, sub_726F20 stores the default CButtonData (itemNum -1, abilityNum
+// -1) and field_3D3A 0. The original exe does the same: a Windows Sandbox
+// recording on marvin (run qw16-fist-resave, 2026-12-18) loading a Docks
+// Save copy patched to slot 2 item 10 (fist), ability 0, field_2A7[2] 0 and
+// re-saving wrote -1 for slot 2 too. Not a guard in InitQuickItemData
+// 0x714DB0 (00FIST has one type-1 ability and the check passes in both)
+// and not a divergence to fix; pin the original's load/re-save result.
+TEST_CASE("gam: a quick-weapon slot 2 rebuilt from an empty weapon set loads and re-saves as -1", "[gam][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameSprite* pSprite = NewGameWithOneCharacter(cre, "Probe");
+    pGame->UpdateCharacterSlots();
+    pGame->SetupCharacters(FALSE);
+    REQUIRE(pGame->m_pGameAreaMaster != NULL);
+    for (int n = 0; n < CINFGAME_MAX_AREAS; n++) {
+        if (pGame->m_gameAreas[n] != NULL)
+            pGame->m_gameAreas[n]->SortLists();
+    }
+
+    // The save's quick-weapon slot 2 points at equipment slot 10 (the fist,
+    // 00FIST) with ability 0, while weapon set 1's main hand (slot 45) is
+    // empty, as in the original save that showed the change. Empty slot 45
+    // whatever the stock pregenerated character carried there.
+    REQUIRE(pSprite->m_equipment.m_items[10] != NULL);
+    if (pSprite->m_equipment.m_items[45] != NULL) {
+        if (pSprite->m_equipment.m_selectedWeapon == 45) {
+            pSprite->m_equipment.m_selectedWeapon = CGameSpriteEquipment::SLOT_FIST;
+            pSprite->m_equipment.m_selectedWeaponAbility = 0;
+        }
+        delete pSprite->m_equipment.m_items[45];
+        pSprite->m_equipment.m_items[45] = NULL;
+    }
+    REQUIRE(pSprite->m_equipment.m_items[45] == NULL);
+    pSprite->m_quickWeapons[2].m_abilityId.m_itemNum = 10;
+    pSprite->m_quickWeapons[2].m_abilityId.m_abilityNum = 0;
+    pSprite->m_quickWeapons[2].m_abilityId.m_itemType = 2;
+    pSprite->field_3D3A[2] = 0;
+
+    REQUIRE(pGame->SaveGame(FALSE, FALSE, FALSE));
+    const std::string first = SavedGame();
+    CheckGameFile(first);
+    REQUIRE(first.size() >= 0xB4 + 0x340);
+    CHECK(static_cast<SHORT>(Le16(first, 0xB4 + 0x8C + 2 * 2)) == 10);
+    CHECK(static_cast<SHORT>(Le16(first, 0xB4 + 0x9C + 2 * 2)) == 0);
+    CHECK(static_cast<BYTE>(first[0xB4 + 0x2A7 + 2]) == 0);
+
+    pGame->DestroyGame(FALSE, FALSE);
+    pGame->LoadGame(FALSE, FALSE);
+    REQUIRE(pGame->m_pGameAreaMaster != NULL);
+    REQUIRE(pGame->m_nCharacters == 1);
+
+    LONG id = pGame->GetCharacterId(0);
+    CGameObject* pObject = NULL;
+    REQUIRE(pGame->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS);
+    CGameSprite* pLoaded = static_cast<CGameSprite*>(pObject);
+    CHECK(pLoaded->m_equipment.m_items[10] != NULL);
+    CHECK(pLoaded->m_equipment.m_items[45] == NULL);
+    CHECK(pLoaded->m_quickWeapons[2].m_abilityId.m_itemNum == -1);
+    CHECK(pLoaded->m_quickWeapons[2].m_abilityId.m_abilityNum == -1);
+    CHECK(pLoaded->m_quickWeapons[2].m_abilityId.m_itemType == -1);
+    CHECK(pLoaded->field_3D3A[2] == 0);
+    pGame->GetObjectArray()->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+
+    // Marshal 0x70B2F0 writes the rebuilt defaults to the re-save.
+    REQUIRE(pGame->SaveGame(FALSE, FALSE, FALSE));
+    const std::string second = SavedGame();
+    CheckGameFile(second);
+    CHECK(static_cast<SHORT>(Le16(second, 0xB4 + 0x8C + 2 * 2)) == -1);
+    CHECK(static_cast<SHORT>(Le16(second, 0xB4 + 0x9C + 2 * 2)) == -1);
+    CHECK(static_cast<BYTE>(second[0xB4 + 0x2A7 + 2]) == 0);
+}
+
 // LoadArea asks CachingRequirements (0x5A04B0) for the area's caching budget
 // before it loads. The engine is single player here (no connection), so the
 // walk never enters the area-linkage table: it resolves the area's WED resref
