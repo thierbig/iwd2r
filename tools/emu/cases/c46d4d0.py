@@ -55,7 +55,6 @@ Conventions:
 
 import struct
 from pathlib import Path
-from unicorn import UcError
 
 # exe-side seams, frozen listing literals (tmp/t122/46D4D0-asm.txt)
 EXE_LIST_HEAD = 0x996    # CGameArea m_lVertSort
@@ -100,6 +99,7 @@ CASE = {
 
 
 def build(side, inp, pe, addrs, ctx):
+    from unicorn import UcError   # lazy: module must import without emu-venv
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     pack = struct.pack

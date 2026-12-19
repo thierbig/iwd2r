@@ -32,8 +32,6 @@ from pathlib import Path
 
 import struct
 
-from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
-
 CASE = {
     'name': 'CSpawnPointArray::~CSpawnPointArray',
     'short': 'SpawnPointArrayDtor',
@@ -65,6 +63,8 @@ OURS_OFF = ('m_pData', 'm_nSize')
 
 
 def build(side, inp, pe, addrs, ctx):
+    # lazy: module must import without the emulation venv (test contract)
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     from layout import our_offsets
 
     BLK_PTR[0] = BLK_LO
