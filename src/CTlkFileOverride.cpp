@@ -386,7 +386,9 @@ void CTlkFileOverrideHeader::Marshal()
     int writtenBytes = 0;
 
     for (int index = 0; index < m_nEntryCount; index++) {
-        if (m_ppEntries[index] != NULL) {
+        // 0x7B61D9-0x7B61DF: tombstoned entries (dwFlags bit 0x8000) are
+        // skipped, exactly like NULL slots -- written entries stay packed.
+        if (m_ppEntries[index] != NULL && (m_ppEntries[index]->dwFlags & 0x8000) == 0) {
             Seek(sizeof(CTlkFileOverrideHeaderEntry) * writtenEntries + sizeof(CTlkFileOverrideHeaderFileHeader), SeekPosition::begin);
             Write(m_ppEntries[index], sizeof(CTlkFileOverrideHeaderEntry));
             writtenEntries++;
