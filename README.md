@@ -119,6 +119,8 @@ Without game data the tests that need it are skipped; set `IWD2_DATA` to run the
 
 ## Run
 
+The game folder must be an unmodded install (patch 2.01). A folder with IWD2EE or other WeiDU mods installed stops with an assertion on the mods' new effects (for example `Unknown effect id: 500`) until IWD2EE support lands; keep a separate clean copy to play iwd2r with.
+
 Point the engine at your game folder with `IWD2_DATA` (Linux and macOS, then Windows Command Prompt, then PowerShell):
 
 ```
