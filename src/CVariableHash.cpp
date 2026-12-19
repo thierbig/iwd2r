@@ -641,7 +641,13 @@ BOOL CNamedCreatureVariableHash::RemoveKey(CString sVarName, BOOL a2, LONG nValu
 {
     CString sTemp;
 
+    // 0x551209-0x55120C: cmp edi,0x20 / jge 0x551238 exits the WHOLE loop
+    // to the empty-check; edi counts appends only (inc 0x55122F), so
+    // spaces never reset it -- cap at 32 APPENDED chars, not input length.
     for (int index = 0; index < sVarName.GetLength(); index++) {
+        if (sTemp.GetLength() >= 32) {
+            break;
+        }
         if (sVarName[index] != ' ') {
             sTemp += static_cast<char>(toupper(sVarName[index]));
         }
@@ -653,7 +659,14 @@ BOOL CNamedCreatureVariableHash::RemoveKey(CString sVarName, BOOL a2, LONG nValu
         CNamedCreatureVariableHashEntry* pEntry = m_hashEntries[hash];
         CNamedCreatureVariableHashEntry* pPrev = pEntry;
         while (pEntry != NULL) {
-            if (pEntry->m_variable.GetName() == sTemp
+            // 0x551296: exe CompareStrings 0x7E8182, case-insensitive (its
+            // fast path 0x7EF450-0x7EF496 folds A-Z on both operands);
+            // sTemp is arg0 (0x551291/0x551295), the entry name arg1.
+            if (_stricmp(sTemp, pEntry->m_variable.GetName()) == 0
+                // 0x5512A2-0x5512B2: on a name hit the exe checks a2; when
+                // a2==0 the match stands WITHOUT reading m_intValue, else
+                // cmp ebp,[esi+0x28] gates it (ebp = nValue loaded once at
+                // 0x55127E).
                 && (!a2 || pEntry->m_variable.m_intValue == nValue)) {
                 if (pPrev == pEntry) {
                     delete pEntry;
