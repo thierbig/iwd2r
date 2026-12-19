@@ -918,6 +918,13 @@ void CVRamPool::InvalidateAll()
 // NOTE: Inlined.
 int CVRamPool::AssociateTile(CInfTileSet* pTileSet, int nTile)
 {
+    // The exe's inlined loop (0x5CB0FD-0x5CB144, inside 0x5CB090
+    // CInfTileSet::AttachToVRam) has NO break: every free slot gets the
+    // {nTile 0x5CB110, pTileSet 0x5CB116, nRefCount=1 0x5CB11D} stores
+    // and the found index is re-recorded per match (eax=edi 0x5CB137,
+    // tile->m_nVRamTile=edi 0x5CB139), so the LAST free slot wins.
+    int nFound = -1;
+
     if (pTileSet != NULL) {
         for (int index = 0; index < m_nVTiles; index++) {
             if (m_pTileDefs[index].nTile == -1) {
@@ -925,12 +932,12 @@ int CVRamPool::AssociateTile(CInfTileSet* pTileSet, int nTile)
                 m_pTileDefs[index].pTileSet = pTileSet;
                 m_pTileDefs[index].nRefCount = 1;
                 pTileSet->m_pResTiles[nTile]->m_nVRamTile = index;
-                return index;
+                nFound = index;
             }
         }
     }
 
-    return -1;
+    return nFound;
 }
 
 // NOTE: Inlined.
@@ -4028,8 +4035,7 @@ CPoint CInfinity::GetScreenCoordinates(const CPoint& ptWorld)
     // PtInRect is right/bottom-exclusive and drops the (right, bottom)
     // seam points the exe renders.  Miss still reports (-1,-1)
     // (0x5CEF75/78 cmp eax,-1 + je consumes it at the PostRender gate).
-    if (ptScreen.x < rViewPort.left || ptScreen.x > rViewPort.right ||
-        ptScreen.y < rViewPort.top || ptScreen.y > rViewPort.bottom) {
+    if (ptScreen.x < rViewPort.left || ptScreen.x > rViewPort.right || ptScreen.y < rViewPort.top || ptScreen.y > rViewPort.bottom) {
         ptScreen.x = -1;
         ptScreen.y = -1;
     }
