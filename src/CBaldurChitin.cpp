@@ -2369,10 +2369,13 @@ void CBaldurChitin::GetGameSpyCode(CString& sGameSpyCode)
     sGameSpyCode = "";
 
     for (int k = 0; k < 6; k++) {
-        sGameSpyCode += static_cast<char>(CBaldurChitin::BALDUR_GAMESPY_CODE1[k]
-            ^ CBaldurChitin::BALDUR_GAMESPY_CODE2[k]
-            ^ CBaldurChitin::BALDUR_GAMESPY_CODE3[k]
-            ^ CBaldurChitin::BALDUR_GAMESPY_CODE4[k]);
+        // exe 0x42698a..0x4269ab: xor CODE4/CODE3, and CODE2, xor CODE1 --
+        // the AND is the third fold step (0x4269a2 and cl,[esi+eax]), so the
+        // source tree is ((C4^C3)&C2)^C1, not an all-XOR chain
+        sGameSpyCode += static_cast<char>((CBaldurChitin::BALDUR_GAMESPY_CODE4[k]
+                                              ^ CBaldurChitin::BALDUR_GAMESPY_CODE3[k])
+                & CBaldurChitin::BALDUR_GAMESPY_CODE2[k]
+            ^ CBaldurChitin::BALDUR_GAMESPY_CODE1[k]);
     }
 }
 
