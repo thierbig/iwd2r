@@ -458,6 +458,7 @@ char* CGameAnimationTypeMonsterMulti::GetSndReady()
     UTIL_ASSERT(szTemp != NULL);
 
     strcpy(szTemp, "WAL_77");
+    szTemp[7] = '\0';
 
     szTemp[6] = rand() % 2 + 'a';
     if (szTemp[6] == 'b') {

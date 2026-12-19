@@ -1531,7 +1531,7 @@ char* CGameAnimationTypeMonsterIcewind::GetSndWalk(SHORT tableIndex)
         // __LINE__: 26114
         UTIL_ASSERT(szTemp != NULL);
 
-        strcpy(szTemp, "DRAGON12");
+        memcpy(szTemp, "DRAGON12", 8);
         return szTemp;
     }
 
@@ -1542,6 +1542,7 @@ char* CGameAnimationTypeMonsterIcewind::GetSndWalk(SHORT tableIndex)
     case 0xE030:
     case 0xE040:
     case 0xE050:
+    case 0xE240:
     case 0xE250:
     case 0xE260:
     case 0xE280:
