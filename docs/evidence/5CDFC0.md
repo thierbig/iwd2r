@@ -3,6 +3,7 @@ address: 0x5CDFC0
 name: CInfinity::GetWorldCoordinates
 oracle_case: tools/emu/cases/c5cdfc0.py
 kind: trace
+trace_source: emu c5cdfc0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:e61ed3339731c5a80c647ae2495d071f0fa808b12726dd198b0c231e6cae5b10 at:07258f2121301b8330d1b45b0f6c9db7bad93939 sets=5 equal=5
 ghidra_version: 12.1.4
 ---
 
@@ -93,3 +94,4 @@ rViewPort/nNewX/nNewY reads all match; no stubs (Callees: none).
 - `E-out`: EQUAL(state)
 
 Case module: tools/emu/cases/c5cdfc0.py
+
