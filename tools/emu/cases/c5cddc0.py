@@ -88,7 +88,7 @@ SETS = {
     # frame-local junk (s6 originally failed there: the all-0xFF rect
     # has no interior NUL, so the token crossed into stack bytes that
     # differ per frame layout -- fixture artifact, not a code diff).
-    's6-offscreen': dict(square=(-5000, -4000, -4800, 0x00F0C455)),
+    's6-offscreen': dict(square=(-5000, -4000, -4800, 0x00F0C455)),  # lint: ok rect bottom value (interior NUL byte), not an address
     # chain unplanted: fade AND bri each walk to NULL (exe reloads the
     # chain twice, ours calls GetCurrentVideoMode twice) -> both call
     # the transforms with this=0; virtual tail still fires

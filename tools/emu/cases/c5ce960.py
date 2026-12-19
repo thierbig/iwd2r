@@ -68,11 +68,11 @@ SETS = {
     's1-mixed': dict(light=0x070605, over=0x201040, tod=0x705030),
     # overcast lower on every channel, 0x80+ bytes (unsigned byte mins),
     # zero lightning -> passthrough
-    's2-over-lower': dict(light=0, over=0x904020, tod=0xFF80C0),
+    's2-over-lower': dict(light=0, over=0x904020, tod=0xFF80C0),  # lint: ok RGB color value, not an address
     # every channel clamps at 0xFF after the lightning sum
-    's3-clamp-all': dict(light=0x302010, over=0xF0E0D0, tod=0),
+    's3-clamp-all': dict(light=0x302010, over=0xF0E0D0, tod=0),  # lint: ok RGB color value, not an address
     # exactly one channel (blue) clamps, the others pass
-    's4-clamp-one': dict(light=0x200201, over=0xF02010, tod=0),
+    's4-clamp-one': dict(light=0x200201, over=0xF02010, tod=0),  # lint: ok RGB color value, not an address
     # all three members zero -> 0 through the fade
     's5-zeros': dict(light=0, over=0, tod=0),
     # white + white lightning -> saturated white

@@ -31,8 +31,9 @@ from pathlib import Path
 EXE_AREA_TYPE = 0x158      # CInfinity m_areaType (WORD; exe reads low byte)
 EXE_MOVB = 0x19B           # CInfinity m_bMovieBroadcast
 
-# exe tail constants (listing 0x5D186F/0x5D1879)
-EXE_NIGHT_GLOBAL = 0xC86464
+# exe tail constants (listing 0x5D186F/0x5D1879): immediates the tail
+# stores into members, not addresses
+EXE_NIGHT_GLOBAL = 0xC86464  # lint: ok exe tail immediate (mov [ecx+0x1B6], 0xC86464 @0x5D186F), not an address
 EXE_NIGHT_RAIN = 0x5A4646
 
 
@@ -88,8 +89,8 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(this + daylight_off, bytes([inp.get('daylight', 0x55)]))
     m.uc.mem_write(this + render_off, bytes([inp.get('render', 0xF7)]))
     m.uc.mem_write(this + request_off, bytes([inp.get('request', 0xEB)]))
-    m.uc.mem_write(this + global_off, pack('<I', inp.get('global', 0xAAAAAA)))
-    m.uc.mem_write(this + rain_off, pack('<I', inp.get('rain', 0xBBBBBB)))
+    m.uc.mem_write(this + global_off, pack('<I', inp.get('global', 0xAAAAAA)))  # lint: ok sentinel fill value, not an address
+    m.uc.mem_write(this + rain_off, pack('<I', inp.get('rain', 0xBBBBBB)))  # lint: ok sentinel fill value, not an address
 
     return m
 
