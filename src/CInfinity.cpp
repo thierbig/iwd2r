@@ -918,13 +918,19 @@ void CVRamPool::InvalidateAll()
 // NOTE: Inlined.
 int CVRamPool::AssociateTile(CInfTileSet* pTileSet, int nTile)
 {
-    // The exe's inlined loop (0x5CB0FD-0x5CB144, inside 0x5CB090
-    // CInfTileSet::AttachToVRam) has NO break: every free slot gets the
-    // {nTile 0x5CB110, pTileSet 0x5CB116, nRefCount=1 0x5CB11D} stores
-    // and the found index is re-recorded per match (eax=edi 0x5CB137,
-    // tile->m_nVRamTile=edi 0x5CB139), so the LAST free slot wins.
-    int nFound = -1;
-
+    // The exe's inlined loop (inside 0x5CB090 CInfTileSet::AttachToVRam)
+    // marks the FIRST free slot and stops: a found flag in the reused arg
+    // home is tested at the loop top (0x5CB0FD mov ebp,[esp+0x18] /
+    // 0x5CB101 test ebp,ebp / 0x5CB103 jne 0x5CB146) and set inside the
+    // mark block (0x5CB12F mov dword ptr [esp+0x18], 1), so after the
+    // first {nTile 0x5CB110, pTileSet 0x5CB116, nRefCount=1 0x5CB11D,
+    // eax=edi 0x5CB137, tile->m_nVRamTile=edi 0x5CB139} store group the
+    // next loop-top test exits. Ghidra's decompile shows the same shape
+    // (bVar3 = true; if (bVar3) break;). An earlier reading here claimed
+    // the loop had no break and let every free slot win; that stray-marked
+    // slots DetachFromVRam never empties (it only clears the tracked
+    // slot), so teardown crashed on their stale pTileSet pointers after
+    // DestroyGame freed the areas (test 574 SIGSEGV in ClearAll).
     if (pTileSet != NULL) {
         for (int index = 0; index < m_nVTiles; index++) {
             if (m_pTileDefs[index].nTile == -1) {
@@ -932,12 +938,12 @@ int CVRamPool::AssociateTile(CInfTileSet* pTileSet, int nTile)
                 m_pTileDefs[index].pTileSet = pTileSet;
                 m_pTileDefs[index].nRefCount = 1;
                 pTileSet->m_pResTiles[nTile]->m_nVRamTile = index;
-                nFound = index;
+                return index;
             }
         }
     }
 
-    return nFound;
+    return -1;
 }
 
 // NOTE: Inlined.
