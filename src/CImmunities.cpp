@@ -142,12 +142,16 @@ CWeaponIdentification::CWeaponIdentification(const CWeaponIdentification& other)
 // 0x4E70A0
 BOOL CWeaponIdentification::OfType(const CWeaponIdentification& other) const
 {
+    // Each arm (0x4E70BF-0x4E7103) fails when the flags DIFFER on the bit and
+    // other's mask marks it: `test dl, 2 / je` keeps eax when the xor bit is
+    // clear, then `test [esi+6], 2 / je` keeps it when the mask bit is clear.
+    // The mask says which bits must AGREE, not which may differ.
     return (other.m_itemType == m_itemType || other.m_itemType == 0)
-        && (((other.m_itemFlags ^ m_itemFlags) & 0x2) != 0 || (other.m_itemFlagMask & 0x2) == 0)
-        && (((other.m_itemFlags ^ m_itemFlags) & 0x10) != 0 || (other.m_itemFlagMask & 0x10) == 0)
-        && (((other.m_itemFlags ^ m_itemFlags) & 0x40) != 0 || (other.m_itemFlagMask & 0x40) == 0)
-        && (((other.m_itemFlags ^ m_itemFlags) & 0x100) != 0 || (other.m_itemFlagMask & 0x100) == 0)
-        && (((other.m_itemFlags ^ m_itemFlags) & 0x200) != 0 || (other.m_itemFlagMask & 0x200) == 0)
+        && (((other.m_itemFlags ^ m_itemFlags) & 0x2) == 0 || (other.m_itemFlagMask & 0x2) == 0)
+        && (((other.m_itemFlags ^ m_itemFlags) & 0x10) == 0 || (other.m_itemFlagMask & 0x10) == 0)
+        && (((other.m_itemFlags ^ m_itemFlags) & 0x40) == 0 || (other.m_itemFlagMask & 0x40) == 0)
+        && (((other.m_itemFlags ^ m_itemFlags) & 0x100) == 0 || (other.m_itemFlagMask & 0x100) == 0)
+        && (((other.m_itemFlags ^ m_itemFlags) & 0x200) == 0 || (other.m_itemFlagMask & 0x200) == 0)
         && (other.m_attributes >= m_attributes);
 }
 
