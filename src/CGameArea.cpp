@@ -6830,36 +6830,41 @@ void CGameArea::SortLists()
 // 0x479CC0
 BOOL CGameArea::SetSong(SHORT slot, BYTE song)
 {
+    // exe 0x479cd5 movsx eax, byte ptr [esp+8]: the song byte is carried
+    // SIGNED into the ten dword stores (0x479cda-0x479d6a mov dword ptr
+    // [ecx+0x5c+4*k], eax), so a 0x80..0xFF byte lands as a negative
+    // dword.  Ours' BYTE param zero-extends.
+    INT nSong = static_cast<INT>(static_cast<signed char>(song));
     switch (slot) {
     case 0:
-        m_headerSound.m_dayMusic = song;
+        m_headerSound.m_dayMusic = nSong;
         return TRUE;
     case 1:
-        m_headerSound.m_nightMusic = song;
+        m_headerSound.m_nightMusic = nSong;
         return TRUE;
     case 2:
-        m_headerSound.m_battleWinningMusic = song;
+        m_headerSound.m_battleWinningMusic = nSong;
         return TRUE;
     case 3:
-        m_headerSound.m_battleStandOffMusic = song;
+        m_headerSound.m_battleStandOffMusic = nSong;
         return TRUE;
     case 4:
-        m_headerSound.m_battleLosingMusic = song;
+        m_headerSound.m_battleLosingMusic = nSong;
         return TRUE;
     case 5:
-        m_headerSound.m_alt1Music0 = song;
+        m_headerSound.m_alt1Music0 = nSong;
         return TRUE;
     case 6:
-        m_headerSound.m_alt1Music1 = song;
+        m_headerSound.m_alt1Music1 = nSong;
         return TRUE;
     case 7:
-        m_headerSound.m_alt1Music2 = song;
+        m_headerSound.m_alt1Music2 = nSong;
         return TRUE;
     case 8:
-        m_headerSound.m_alt1Music3 = song;
+        m_headerSound.m_alt1Music3 = nSong;
         return TRUE;
     case 9:
-        m_headerSound.m_alt1Music4 = song;
+        m_headerSound.m_alt1Music4 = nSong;
         return TRUE;
     default:
         return FALSE;
