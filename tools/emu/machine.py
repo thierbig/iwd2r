@@ -562,8 +562,18 @@ class Machine:
             # real bodies are not runnable here (exe 0x7FCFAA GetBuffer/COW
             # machinery, ours compat CString realloc + free of the
             # bump-allocated blob header).  Recorded per byte so final state
-            # stays exact.
-            ptr = struct.unpack('<I', uc.mem_read(uc.reg_read(UC_X86_REG_ECX), 4))[0]
+            # stays exact.  spec['at'] pins the target buffer explicitly --
+            # needed when the exe object's own m_pchData is an image static
+            # the other side can never hold (exe CVariableHash::FindKey
+            # 0x54FECA-FED0's inline default ctor stores image static
+            # 0x8c1758 straight into its strip buffer, so += must land on a
+            # case-owned blob instead; same rationale as setat_char's
+            # KickPlayer pin below).
+            ptr = spec.get('at')
+            if ptr is None:
+                ptr = struct.unpack('<I',
+                                    uc.mem_read(uc.reg_read(UC_X86_REG_ECX),
+                                                4))[0]
             if action == 'append_char':
                 data = bytes([stack_args[0] & 0xFF])
             else:
