@@ -439,6 +439,18 @@ class Machine:
                 uc.mem_write(dst, data)
                 self._rec_write_bytes(dst, data)
             retval = dst
+        elif action == 'copy_n':
+            # Fixed-size copy for a 2-arg ABI where the length is a
+            # property of the callee, not a stack arg (c4765c0:
+            # user32!CopyRect(dst, src) always moves 16 bytes -- the exe
+            # pushes no length for the 'copy' action's third arg to read).
+            dst, src = stack_args[0], stack_args[1]
+            n = spec.get('n', 0)
+            if n:
+                data = bytes(uc.mem_read(src, n))
+                uc.mem_write(dst, data)
+                self._rec_write_bytes(dst, data)
+            retval = dst
         elif action == 'fill':
             # memset(dst, val, n): write n copies of val's low byte at dst,
             # recording the synthetic bytes (mirror of 'copy' for the
@@ -678,6 +690,19 @@ class Machine:
             uc.mem_write(ptr, struct.pack('<I', val))
             self._rec_write(ptr, 4, val)
             retval = ptr
+        elif action == 'store_point':
+            # A CPoint-returning callee whose two callers take the value
+            # differently (c4765c0 exe: GetWorldCoordinates returns
+            # &local and the caller reads [eax]; ours' MSVC2022 build
+            # reads its own hidden-sret buffer).  Write the spec'd (x, y)
+            # pair through stack_args[k] -- each side's own buffer -- and
+            # hand back spec['ret'] if given (the exe reads [eax]), else
+            # the pointer.
+            ptr = stack_args[spec.get('k', 0)] & 0xFFFFFFFF
+            data = struct.pack('<ii', spec.get('x', 0), spec.get('y', 0))
+            uc.mem_write(ptr, data)
+            self._rec_write_bytes(ptr, data)
+            retval = spec.get('ret', ptr)
         elif action == 'list_init':
             # A callee that returns an x86 std::list BY VALUE builds it
             # through the hidden sret slot (the caller's buffer, stack_args
