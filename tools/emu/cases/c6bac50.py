@@ -1,0 +1,42 @@
+"""0x6bac50 CGameAnimationTypeMonsterQuadrant::GetPathSmooth(this) -- field getter.
+
+Evidence docs/evidence/6BAC50.md: exe `movl 0x45c(%ecx), %eax; ret` (7 B).  Loads BOOL m_pathSmooth at exe +0x45C (member, not the base constant TRUE).
+Ours (src/CGameAnimationType*.cpp, `// 0x6bac50`) returns the same
+member: DWORD m_pathSmooth at the live per-side offset (ctx['off']: exe from
+the header's /* XXXX */ comment, ours from the build PDB -- nothing
+pinned).  The sets vary the member to pin the load and its exact value.
+returns 'u32' pins the full 32-bit EAX load; no writes and no calls.
+"""
+
+import struct
+
+CASE = {
+    'name': 'CGameAnimationTypeMonsterQuadrant::GetPathSmooth',
+    'short': 'CGameAnimationTypeMonsterQuadrant::GetPathSmooth',
+    'exe': 0x6bac50,
+    'ours': ('map', '?GetPathSmooth@CGameAnimationTypeMonsterQuadrant@@UAEHXZ'),
+    'convention': 'thiscall',
+    'this_class': 'CGameAnimationTypeMonsterQuadrant',
+    'this_size': 0x480,
+    'members': ('m_pathSmooth',),
+    'field_mapped': True,
+    'extra': {},
+    'returns': 'u32',
+}
+
+
+def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    off = ctx['off'][side]
+    BLK_PTR[0] = BLK_LO
+    this = blk_alloc(CASE['this_size'])
+    m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'], [])
+    m.set_this(off['m_pathSmooth'], struct.pack('<I', inp['v']))
+    return m
+
+
+SETS = {
+    'zero': dict(v=0),
+    'one': dict(v=1),
+    'val-10000': dict(v=65536),
+}
