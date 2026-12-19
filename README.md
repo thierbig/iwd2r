@@ -127,7 +127,23 @@ set IWD2_DATA=C:\Games\Icewind Dale II
 $env:IWD2_DATA = "C:\Games\Icewind Dale II"
 ```
 
-A link named `IWD2` next to the executable or at the repository root works too. Screen size and scaling are keys of `icewind2.ini`'s `[Program Options]`: `Resolution` (a width, or `desktop`), `Height`, `Scale`, `World Scale`, `Presenter` (`classic` or `gpu`), `Scale Filter`, `Text Renderer` (`classic` bitmap fonts or `scalable` TrueType). Ctrl+Shift+R switches the presenter and Ctrl+Shift+T the text renderer while the game runs.
+A link named `IWD2` next to the executable or at the repository root works too.
+
+**Recommended settings.** For a picture that fits any screen, with sharp text, put these keys in the `[Program Options]` section of `icewind2.ini` in your game folder:
+
+```ini
+Full Screen=1
+Resolution=desktop
+Scale=auto
+World Scale=auto
+Presenter=gpu
+Scale Filter=sharp
+Text Renderer=scalable
+```
+
+The game then runs at your screen's native size. `auto` picks how far the interface is enlarged (1x at 1080p, 2x at 1440p, 3x at 4K) while the game world keeps more of its detail, and the text is drawn with TrueType fonts at full resolution instead of enlarged bitmaps. The GPU presenter needs Vulkan; without it the game falls back to the classic presenter by itself. The defaults are the original's own look: 800x600 and bitmap fonts.
+
+Screen size and scaling are keys of `icewind2.ini`'s `[Program Options]`: `Resolution` (a width, or `desktop`), `Height`, `Scale`, `World Scale`, `Presenter` (`classic` or `gpu`), `Scale Filter`, `Text Renderer` (`classic` bitmap fonts or `scalable` TrueType). Ctrl+Shift+R switches the presenter and Ctrl+Shift+T the text renderer while the game runs.
 
 For development, `tools/play.py` builds, runs and cleans up after itself: it backs up and restores every INI, writes a run folder with the log and screenshots, and can drive the game from a script.
 
