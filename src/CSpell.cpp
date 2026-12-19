@@ -540,6 +540,14 @@ CGameEffect* CSpell::GetCastingEffect(int nEffect) const
         if (pRes != NULL) {
             pRes->Demand();
 
+            if (pRes == NULL) {
+                // __FILE__: C:\Projects\Icewind2\src\Baldur\CSpell.cpp
+                // __LINE__: 890
+                UTIL_ASSERT(FALSE);
+                // exe 0x54AE4E: this arm returns NULL (`xor eax, eax`).
+                return NULL;
+            }
+
             if (nEffect < pRes->GetCastingEffectNo()) {
                 CPoint source(-1, -1);
                 CPoint target(-1, -1);
