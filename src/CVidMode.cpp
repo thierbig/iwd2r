@@ -581,7 +581,7 @@ void CVidMode::DisplayFrameRate(UINT nSurface)
 DWORD CVidMode::ConvertToSurfaceRGB(COLORREF rgb)
 {
     if (g_pChitin->cVideo.m_nBpp == 16) {
-        return ((GetRValue(rgb) >> field_C2) << m_dwRBitShift) | ((GetGValue(rgb) >> field_C6) << m_dwGBitShift) | ((GetBValue(rgb) >> field_CA) << m_dwBBitShift);
+        return ((((GetRValue(rgb) >> field_C2) << m_dwRBitShift) & 0xFFFF) | ((GetGValue(rgb) >> field_C6) << m_dwGBitShift) | ((GetBValue(rgb) >> field_CA) << m_dwBBitShift));
     } else {
         return (GetRValue(rgb) << m_dwRBitShift) | (GetGValue(rgb) << m_dwGBitShift) | (GetBValue(rgb) << m_dwBBitShift);
     }
