@@ -81,7 +81,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x880,     # covers m_visibility 0x860 + m_nWidth 0x866
-    'members': [],
+    'members': (),
     'field_mapped': False,
     'extra': {
         'gwc_orig': 0x5CDFC0,

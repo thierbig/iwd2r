@@ -40,7 +40,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x700,   # covers pSurfaces 0xA0 .. m_nVRamSurfaces 0x67C
-    'members': [],
+    'members': (),
     'field_mapped': False,
     'extra': {
         'gpchitin_orig': 0x8CF6D8,

@@ -79,8 +79,6 @@ STATES2 resref, FX ok / FX fail, int extremes.
 from pathlib import Path
 from struct import pack
 
-from machine import BLK_LO, BLK_PTR, STUB_PAGE, Machine, blk_alloc
-
 CASE = {
     'name': 'CVidInf::FXTextOut',
     'short': 'c79d970',
@@ -178,6 +176,8 @@ def _s(**kw):
 
 
 def build(side, inp, pe, addrs, ctx):
+    # lazy import: the contract test loads case modules without unicorn
+    from machine import BLK_LO, BLK_PTR, STUB_PAGE, Machine, blk_alloc
     p = pack
     BLK_PTR[0] = BLK_LO
     off = _build_offsets(side, pe)

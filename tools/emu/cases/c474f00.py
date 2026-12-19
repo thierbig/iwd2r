@@ -38,7 +38,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': None,  # field_map: none; per-side offsets via _OFFS below
     'this_size': 0xA00,  # covers m_visibility 0x860..0x8BC + 0x5C
-    'members': [],
+    'members': (),
     'field_mapped': False,
     'extra': {
         'gchitin_orig': 0x8CF6DC,

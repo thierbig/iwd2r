@@ -53,7 +53,7 @@ CASE = {
     'this_class': None,
     'this_size': 0x1000,    # covers exe reads through this+0x988; only
                             # documented offsets are written
-    'members': [],
+    'members': (),
     'field_mapped': False,
     'extra': {
         'gpbc_orig': 0x8CF6DC,

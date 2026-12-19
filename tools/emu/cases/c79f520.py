@@ -66,7 +66,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x100,    # covers pSurfaces 0xA0 + shift dwords ..0xCA+4
-    'members': [],
+    'members': (),
     'field_mapped': False,
     'extra': {
         'rf3d_orig': 0x7BD5A0,

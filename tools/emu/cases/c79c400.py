@@ -68,7 +68,7 @@ CASE = {
     'this_class': None,
     'this_size': 0x100,    # covers m_pPointerVidCell 0x8A, pSurfaces 0xA0,
                            # m_rPointerStorage 0xE4..0xF4
-    'members': [],
+    'members': (),
     'field_mapped': False,
     'extra': {
         'w3d_orig': 0x7BE4E0,

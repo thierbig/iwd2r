@@ -43,7 +43,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': None,
     'this_size': 0xA00,  # covers m_pGame 0x234 and the sort lists 0x992..0x9E6
-    'members': [],
+    'members': (),
     'field_mapped': False,
     'extra': {
         'gchitin_orig': 0x8CF6D8,

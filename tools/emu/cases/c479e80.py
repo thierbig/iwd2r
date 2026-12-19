@@ -94,7 +94,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': None,
     'this_size': 0xB00,     # covers m_nBattleSongCounter 0xAEA+4
-    'members': [],
+    'members': (),
     'field_mapped': False,
     'extra': {
         'song_orig': 0x479DB0,

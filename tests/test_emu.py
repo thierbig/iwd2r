@@ -475,10 +475,11 @@ class CaseContractTests(unittest.TestCase):
                 self.assertIsInstance(s, dict, where)
                 # The runner's contract (machine.py run_case validation):
                 # {'orig', 'ours'} required, optional (lo, hi)
-                # 'orig_span'/'ours_span' this-offset spans.
+                # 'orig_span'/'ours_span' this-offset spans, and the
+                # per-entry 'ours_shape' option (machine.py TSTRING_HDR).
                 self.assertTrue({'orig', 'ours'} <= set(s)
                                 and set(s) <= {'orig', 'ours', 'orig_span',
-                                               'ours_span'},
+                                               'ours_span', 'ours_shape'},
                                 f'{where}: keys')
                 for k in ('orig', 'ours'):
                     self.assertIsInstance(s[k], int, f'{where}[{k!r}]: this-offset')

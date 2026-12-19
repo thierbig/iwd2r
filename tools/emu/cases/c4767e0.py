@@ -58,7 +58,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x520,     # covers m_cInfinity 0x4CC+4
-    'members': [],
+    'members': (),
     'field_mapped': False,
     'extra': {
         'gwc_orig': 0x5CDFC0,
