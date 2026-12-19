@@ -451,15 +451,21 @@ void CTlkFileOverride::AddUserEntry(DWORD strId, STR_RES& strRes)
 
         CTlkFileOverrideHeaderEntry* pKey = new CTlkFileOverrideHeaderEntry;
         pKey->strId = strId;
-        pKey->dwFlags = 0;
 
+        // The original accumulates the flags in a register and stores
+        // pKey->dwFlags once (0x7B58D0: xor ebx,ebx ... mov [esi+4],ebx at
+        // 0x7B59A3, before the GetResRef copy at 0x7B59AC) instead of writing
+        // the member per branch.
+        DWORD dwFlags = 0;
         if (strRes.szText != "") {
-            pKey->dwFlags |= ENTRY_HAVE_TEXT;
+            dwFlags |= ENTRY_HAVE_TEXT;
         }
 
         if (strRes.cSound.GetResRef() != "") {
-            pKey->dwFlags |= ENTRY_HAVE_SOUND;
+            dwFlags |= ENTRY_HAVE_SOUND;
         }
+
+        pKey->dwFlags = dwFlags;
 
         strRes.cSound.GetResRef().GetResRef(pKey->sndResRef);
 
