@@ -3425,7 +3425,7 @@ int CGameArea::GetHeightOffset(const CPoint& pt, BYTE listType)
             nOffset = -7;
         }
 
-        if (nOffset == CGameObject::LIST_FRONT) {
+        if (listType == CGameObject::LIST_FRONT) {
             int index = (m_search.m_GridSquareDimensions.cx * (pt.y / 12) + pt.x / 16) / 2;
             if ((m_visibility.m_pDynamicHeight[index] & 0xF0) != 0) {
                 nOffset -= 7;
