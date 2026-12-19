@@ -2089,7 +2089,10 @@ COLORREF CInfinity::GetGlobalLighting()
 }
 
 // 0x5CEA70
-void CInfinity::GetPointsOctant0(POINT* pPoints, int nStartX, int nStartY, int nDx, int nDy, int nXDirection)
+// The exe returns the final point index in eax (load at 0x5CEB7C before
+// `ret 0x18`); the only caller 0x5CDED0 overwrites eax at 0x5CDF5D, so the
+// value is dead there — the signature is still `int`.
+INT CInfinity::GetPointsOctant0(POINT* pPoints, int nStartX, int nStartY, int nDx, int nDy, int nXDirection)
 {
     int v1 = 2 * nDy;
     int v2 = 2 * nDy - 2 * nDx;
@@ -2143,10 +2146,14 @@ void CInfinity::GetPointsOctant0(POINT* pPoints, int nStartX, int nStartY, int n
 
     pPoints[nIndex].x = nStartX;
     pPoints[nIndex].y = nStartY;
+
+    return nIndex;
 }
 
 // 0x5CEB90
-void CInfinity::GetPointsOctant1(POINT* pPoints, int nStartX, int nStartY, int nDx, int nDy, int nXDirection)
+// Same contract as GetPointsOctant0: the exe returns the point index in eax
+// (load at 0x5CEC96).
+INT CInfinity::GetPointsOctant1(POINT* pPoints, int nStartX, int nStartY, int nDx, int nDy, int nXDirection)
 {
     int v1 = 2 * nDx;
     int v2 = 2 * nDx - 2 * nDy;
@@ -2200,6 +2207,8 @@ void CInfinity::GetPointsOctant1(POINT* pPoints, int nStartX, int nStartY, int n
 
     pPoints[nIndex].x = nStartX;
     pPoints[nIndex].y = nStartY;
+
+    return nIndex;
 }
 
 // 0x5CECB0
