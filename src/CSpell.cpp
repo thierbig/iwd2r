@@ -559,9 +559,18 @@ CGameEffect* CSpell::GetCastingEffect(int nEffect) const
 // 0x54AEC0
 SHORT CSpell::GetCastingEffectNo() const
 {
-    SHORT nCastingEffects;
+    SHORT nCastingEffects = 0;
 
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54AF25: the pRes==NULL arm is `mov edi, [esp+8];
+            // mov ax, di` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nCastingEffects` that shares
+            // that slot).  Reproduce the deterministic equivalent.
+            return static_cast<SHORT>(static_cast<INT>(reinterpret_cast<INT_PTR>(this)));
+        }
+
         if (pRes != NULL) {
             pRes->Demand();
             if (pRes != NULL) {
@@ -571,6 +580,8 @@ SHORT CSpell::GetCastingEffectNo() const
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\CSpell.cpp
                 // __LINE__: 940
                 UTIL_ASSERT(FALSE);
+                // exe 0x54AF09: this arm returns `xor ax, ax` (0).
+                nCastingEffects = 0;
             }
         }
     }
