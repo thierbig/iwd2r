@@ -100,16 +100,16 @@ HandleObject* toObject(HANDLE handle) { return static_cast<HandleObject*>(handle
 // file open) and every delete path (CloseHandle, _beginthread failure, the
 // deferred waiter-delete) stays covered.
 namespace {
-struct HandleRegistry {
-    std::mutex lock;
-    std::unordered_set<HandleObject*> live;
-};
+    struct HandleRegistry {
+        std::mutex lock;
+        std::unordered_set<HandleObject*> live;
+    };
 
-HandleRegistry& Registry()
-{
-    static HandleRegistry registry;
-    return registry;
-}
+    HandleRegistry& Registry()
+    {
+        static HandleRegistry registry;
+        return registry;
+    }
 }
 
 HandleObject::HandleObject(Kind k)
