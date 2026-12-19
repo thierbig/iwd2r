@@ -210,6 +210,7 @@ class Machine:
         self.stubs = {}                                    # hook addr -> spec
         self.watch = {}                                    # addr -> spec
         self._retseq = {}                                  # hook addr -> next 'rets' index
+        self._flagseq = {}                        # (hook addr, flip idx) -> call count
         self.icount = 0
         self.terminated = None        # noreturn stub: (name, [args]) at stop (fix 3)
         uc.hook_add(UC_HOOK_CODE, self._on_code)
@@ -885,6 +886,26 @@ class Machine:
                         uc.mem_write(ptr + 4 * j,
                                      struct.pack('<I', val & 0xFFFFFFFF)[:nb])
                         self._rec_write(ptr + 4 * j, nb, val)
+
+        # spec['flips'] = [{'nth': N, 'addr': A, 'val': V}, ...]: side-effect
+        # planter for driver loops.  On the call whose 1-based index reaches
+        # nth (never before it), write V (default 1) as a BYTE at absolute
+        # A and record it through _rec_write so the flip lands in the
+        # compared write stream at its blk-relative lane on both sides.
+        # Needed when a state byte the body only READS (an exit flag, a
+        # session-open byte) must transition mid-run -- e.g. a stubbed
+        # SleepEx flipping the caller's m_bExitMessageThread: nothing
+        # inside a MessageThreadMain-shaped body ever writes it, so
+        # without a planted transition every such loop is undrivable.
+        for fi, flip in enumerate(spec.get('flips', ())):
+            key = (spec['hook_addr'], fi)
+            n = self._flagseq.get(key, 0) + 1
+            self._flagseq[key] = n
+            if n >= flip.get('nth', 1):
+                fv = flip.get('val', 1)
+                fa = flip['addr']
+                uc.mem_write(fa, struct.pack('<B', fv & 0xFF))
+                self._rec_write(fa, 1, fv)
 
         self.calls.append([spec['name'], self._rec_args(spec, raw), self._norm(retval),
                            spec.get('inline_ok', False)])
