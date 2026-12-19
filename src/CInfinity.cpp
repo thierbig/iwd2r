@@ -1784,12 +1784,19 @@ CPoint CInfinity::GetWorldCoordinates(const CPoint& ptScreen)
 {
     CPoint ptWorld;
 
-    if (rViewPort.PtInRect(ptScreen)) {
-        ptWorld.x = ptScreen.x + nNewX - rViewPort.left;
-        ptWorld.y = ptScreen.y + nNewY - rViewPort.top;
-    } else {
+    // 0x5CDFCC/CE cmp x,rViewPort.left + jl, 0x5CDFD0/D3 cmp
+    // x,rViewPort.right + jg, 0x5CDFDD cmp y,rViewPort.top + jl,
+    // 0x5CDFDF/E2 cmp y,rViewPort.bottom + jg: the body rejects only
+    // STRICTLY-outside points, so right/bottom are INCLUSIVE.  user32
+    // PtInRect is right/bottom-exclusive and drops the (right, bottom)
+    // seam points the exe maps.  Miss still reports (-1,-1)
+    // (0x5CE006/09 or ecx,edx,-1).
+    if (ptScreen.x < rViewPort.left || ptScreen.x > rViewPort.right || ptScreen.y < rViewPort.top || ptScreen.y > rViewPort.bottom) {
         ptWorld.x = -1;
         ptWorld.y = -1;
+    } else {
+        ptWorld.x = ptScreen.x + nNewX - rViewPort.left;
+        ptWorld.y = ptScreen.y + nNewY - rViewPort.top;
     }
 
     return ptWorld;
