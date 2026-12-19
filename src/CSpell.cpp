@@ -350,9 +350,15 @@ DWORD CSpell::GetNotUsableBy() const
                 UTIL_ASSERT(FALSE);
             }
         }
+
+        return nNotUsableBy;
     }
 
-    return nNotUsableBy;
+    // exe 0x54A9F3 jne 0x54AA35: the empty-resref arm joins the pRes==NULL
+    // arm at 0x54AA35 (`mov esi, [esp+4]; mov eax, esi`) -- it reads the
+    // `push ecx` local slot the body never stores, i.e. the caller's entry
+    // ECX == `this`.  Reproduce the deterministic equivalent.
+    return static_cast<DWORD>(reinterpret_cast<INT_PTR>(this));
 }
 
 // 0x54ACD0
