@@ -606,6 +606,11 @@ CVariable* CNamedCreatureVariableHash::FindKey(CString sVarName, LONG nValue)
     CString sTemp;
 
     for (int index = 0; index < sVarName.GetLength(); index++) {
+        // 0x5510D1-D4: the exe stops scanning once 32 chars are appended
+        // (the counter counts appends only, so spaces do not reset it).
+        if (sTemp.GetLength() >= 32) {
+            break;
+        }
         if (sVarName[index] != ' ') {
             sTemp += static_cast<char>(toupper(sVarName[index]));
         }
@@ -616,7 +621,11 @@ CVariable* CNamedCreatureVariableHash::FindKey(CString sVarName, LONG nValue)
 
         CNamedCreatureVariableHashEntry* pEntry = m_hashEntries[hash];
         while (pEntry != NULL) {
-            if (pEntry->m_variable.GetName() == sTemp
+            // 0x551150: exe CompareStrings 0x7E8182, case-insensitive (its
+            // fast path 0x7EF450-0x7EF496 folds A-Z on both operands);
+            // sTemp is arg0 (0x55114B/0x551150), the entry name arg1.
+            if (_stricmp(sTemp, pEntry->m_variable.GetName()) == 0
+                // 0x55116D: m_intValue checked only after the name hit.
                 && pEntry->m_variable.m_intValue == nValue) {
                 return &(pEntry->m_variable);
             }
