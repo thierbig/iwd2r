@@ -209,17 +209,15 @@ def build(side, inp, pe, addrs, ctx):
 
     # virtual callees through the synthetic vtable: call magic is
     # written into the planted slot by add_stub ('iat' kind).
-    # RenderPointer() is slot +0xFC in the EXE (call *0xfc(%eax)
-    # 0x5cb4ff) but +0xF8 in OURS' compiled CVidMode vtable (call
-    # [edx+0xf8], ours build 0x65F838; the CVidMode.h /* 00FC */
-    # comment is the exe's index) -- the SetColorKey
-    # same-function-different-slot precedent (c5cb780: exe +0x74 vs
-    # ours +0x20).  GetFXSurfacePtr is +0xC8 on BOTH (exe 0x5cb5cb
+    # RenderPointer() is slot +0xFC on BOTH (exe call *0xfc(%eax) at
+    # 0x5cb4ff; ours since 276b1ecd2 declares the 0-arg overload first so
+    # MSVC's reverse overload order lands it at +0xFC like the exe).
+    # GetFXSurfacePtr is +0xC8 on BOTH (exe 0x5cb5cb
     # `call *0xc8(%edx)`, ours build 0x65F911 `call [eax+0xc8]`).
     # GetFXSurfacePtr returns the psurfv block so the else arm's
     # pSurface token differs from the pool arm's dstsurf.
     m.add_stub({'name': 'RenderPointer',
-                'addr': vt + (0xFC if side == 'orig' else 0xF8),
+                'addr': vt + 0xFC,
                 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
                 'kind': 'iat', 'default': {'ret': 0}})
     m.add_stub({'name': 'CVidMode::GetFXSurfacePtr', 'addr': vt + 0xC8,
