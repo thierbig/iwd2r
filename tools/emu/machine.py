@@ -148,10 +148,18 @@ class Machine:
     that is pushed by value).  Every x86 argument push here is 4 bytes.
     """
 
-    def __init__(self, side, pe, entry, conv, this_addr, this_size, arg_blocks):
+    def __init__(self, side, pe, entry, conv, this_addr, this_size, arg_blocks,
+                 sents=None):
         self.side, self.pe, self.entry, self.conv = side, pe, entry, conv
         self.this_addr, self.this_size = this_addr, this_size
         self.arg_blocks = arg_blocks
+        # per-machine normalization sentinels ({key: addr}): own-image data
+        # addresses a side pushes by value (e.g. CVidPalette::Realize's
+        # rgbTempPal -- exe literal 0x9064F8 vs ours' map-resolved static).
+        # Checked in _norm before every region test; module SENT cannot
+        # hold one key for both lanes because both machines exist (and
+        # normalize) before either starts.
+        self.sents = dict(sents or {})
         self.writes = []                      # (region, offset, size, value)
         self.calls = []                       # [name, [norm args], ret, inline_ok]
         self.ret = None
@@ -328,6 +336,12 @@ class Machine:
         self._rec_write(addr, size, value)
 
     def _norm(self, v):
+        # per-machine sentinels first: exact matches on addresses that live
+        # in each side's OWN image (.data), so no region check can claim
+        # them -- see Machine.__init__'s sents comment.
+        for k, s in self.sents.items():
+            if v == s:
+                return 'sent:' + k
         if STACK_LO <= v < STACK_LO + STACK_SZ:
             return 'STACK*'
         if HEAP_LO <= v < HEAP_LO + HEAP_SZ:
