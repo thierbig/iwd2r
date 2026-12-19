@@ -9784,7 +9784,7 @@ BOOLEAN CBaldurMessage::GetGameSpyQueryInfo(CString& sResponse)
     sMaxCharacters.Format("%d", CMultiplayerSettings::MAX_CHARACTERS);
 
     INT nNumPlayers = 0;
-    for (INT nPlayer = 0; nPlayer < CMultiplayerSettings::MAX_PLAYERS; nPlayer) {
+    for (INT nPlayer = 0; nPlayer < CMultiplayerSettings::MAX_PLAYERS; ++nPlayer) {
         if (g_pChitin->cNetwork.GetPlayerID(nPlayer) != 0) {
             nNumPlayers++;
         }
