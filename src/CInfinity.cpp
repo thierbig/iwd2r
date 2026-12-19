@@ -3358,8 +3358,8 @@ void CInfinity::SetScreenShake(BOOL bScreenShake, WORD duration, const CPoint& s
 {
     EnterCriticalSection(&(m_pArea->field_1FC));
     m_bScreenShake = bScreenShake;
-    m_screenShakeDelta.x = screenShakeDelta.x * CGameSprite::EXACT_SCALE;
-    m_screenShakeDelta.y = screenShakeDelta.y * CGameSprite::EXACT_SCALE;
+    m_screenShakeDelta.x = screenShakeDelta.x * (1 << CGameSprite::EXACT_SCALE);
+    m_screenShakeDelta.y = screenShakeDelta.y * (1 << CGameSprite::EXACT_SCALE);
     if (screenShakeDelta.x != 0) {
         m_screenShakeDecrease.x = abs(m_screenShakeDelta.x) / duration;
     } else {
