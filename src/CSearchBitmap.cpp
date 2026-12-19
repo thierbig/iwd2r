@@ -754,11 +754,11 @@ CSearchRequest::CSearchRequest()
     m_targetIds = NULL;
     m_nTargetPoints = 0;
     m_targetPoints = NULL;
-    m_minNodes = g_pBaldurChitin->GetObjectGame()->GetFrameRate() < 10
+    m_minNodes = g_pBaldurChitin->GetObjectGame()->GetFrameRate() < 9
         ? MINNODES * (g_pBaldurChitin->GetObjectGame()->GetFrameRate() + 1) / 10
         : MINNODES;
     m_maxNodes = MAXNODES;
-    m_minNodesBack = g_pBaldurChitin->GetObjectGame()->GetFrameRate() < 10
+    m_minNodesBack = g_pBaldurChitin->GetObjectGame()->GetFrameRate() < 9
         ? MINNODESBACK * (g_pBaldurChitin->GetObjectGame()->GetFrameRate() + 1) / 10
         : MINNODESBACK;
     m_maxNodesBack = MAXNODESBACK;
