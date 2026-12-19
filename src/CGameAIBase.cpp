@@ -3045,7 +3045,8 @@ void CGameAIBase::ApplyEffectToParty(CGameEffect* pEffect)
                     pGame->GetObjectArray()->ReleaseShare(nCharacterId,
                         CGameObjectArray::THREAD_ASYNCH,
                         INFINITE);
-                    message = new CMessageAddEffect(pEffect, m_id, nCharacterId);
+                    CGameEffect* pCopy = pEffect->Copy();
+                    message = new CMessageAddEffect(pCopy, m_id, nCharacterId);
                     g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
                 } else {
                     pGame->GetObjectArray()->ReleaseShare(nCharacterId,
@@ -3054,7 +3055,8 @@ void CGameAIBase::ApplyEffectToParty(CGameEffect* pEffect)
                 }
             }
         } else {
-            message = new CMessageAddEffect(pEffect, m_id, nCharacterId);
+            CGameEffect* pCopy = pEffect->Copy();
+            message = new CMessageAddEffect(pCopy, m_id, nCharacterId);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
     }
