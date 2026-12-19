@@ -94,9 +94,11 @@ def build(side, inp, pe, addrs, ctx):
     # 0x476+0xB6 = 0x52c (0x466133 mov edx,dword).
     m.set_this(off['m_curAction'] + geo['spec'],
                struct.pack('<I', inp['specificId']))
+    # thiscall void(): this in ecx only, nothing pushed, callee pops
+    # nothing (c45f980 GetArea/GetInfinity precedent).
     m.add_stub({'name': 'CGameTiledObject::ToggleState', 'kind': 'code',
                 'addr': addrs['tgl_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'action': 'plain', 'ret': 0})
+                'nargs': 0, 'pop': 0, 'action': 'plain', 'ret': 0})
     return m
 
 
