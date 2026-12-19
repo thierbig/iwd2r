@@ -17,12 +17,21 @@ both sides, stores compared through the write lane).  Shape:
             pTileSet==NULL arm (0x5CB0E9/0x5CB0EF) is dead through
             this call path (this was derefed at entry); pool count
             [pool+0] <= 0 -> 0x5CB147.  Free-slot loop 0x5CB0FD-
-            0x5CB144 has NO BREAK: slot.nTile==-1 -> stores
-            {slot.nTile=nTile 0x5CB110, slot.pTileSet=this
-            0x5CB116, slot.nRefCount=1 0x5CB11D}, eax=i 0x5CB137,
-            tile->m_nVRamTile=i 0x5CB139 -- re-executed per match,
-            so the LAST free slot wins (ours returned the FIRST;
-            fixed to run to completion, exe 0x5CB110-0x5CB139).
+            0x5CB144 breaks on a found flag: the loop top tests it
+            (0x5CB0FD mov ebp,[esp+0x18] / 0x5CB101 test ebp,ebp /
+            0x5CB103 jne 0x5CB146) and the mark block sets it
+            (0x5CB12F mov dword ptr [esp+0x18],1), so the FIRST
+            free slot takes the stores {slot.nTile=nTile 0x5CB110,
+            slot.pTileSet=this 0x5CB116, slot.nRefCount=1
+            0x5CB11D, eax=i 0x5CB137, tile->m_nVRamTile=i
+            0x5CB139} and the next loop-top test exits (Ghidra:
+            bVar3 = true; if (bVar3) break;).  0ac5cbf42 misread
+            this as run-to-completion ("last free slot wins") and
+            made ours mark every free slot; those stray slots are
+            ones DetachFromVRam never empties, so teardown crashed
+            on stale pTileSet pointers (test 574 SIGSEGV in
+            ClearAll) -- reverted 07258f212 (not UB either way,
+            pure control flow).
   tail:     0x5CB147 reload tile, `and byte [tile+0x70], 0xFD`
             (0x5CB150, m_nVRamFlags bit 1 cleared -- BOTH exits of
             the free arm); eax==-1 (no free slot) -> 0x5CB179 return
@@ -158,11 +167,13 @@ SETS = {
     # one free slot (index 5) among 8 -> returns 5, tile vram 5,
     # def[5]={0,1,this}, flags bit 1 cleared
     'F-single-free': dict(ntiles=1, arg=0, vram=-1, free=[5]),
-    # THE FINDING: three free slots (1,3,6) -> the loop marks ALL of
-    # them {0,1,this} and the LAST free slot wins (return 6, tile
-    # vram 6); ours pre-fix returned 1 and marked only def[1]
-    'G-multi-free-last-wins': dict(ntiles=1, arg=0, vram=-1,
-                                   free=[1, 3, 6]),
+    # THE FINDING: three free slots (1,3,6) -> the found-flag break
+    # (0x5CB103 loop-top test / 0x5CB12F flag set) stops the loop after
+    # the FIRST: only def[1] gets {0,1,this} and tile vram becomes 1.
+    # A no-break body marks all three and leaves tile vram 6 -- the
+    # 0ac5cbf42 regression this set pins (emu kept writes 5 vs 13)
+    'G-multi-free-first-wins': dict(ntiles=1, arg=0, vram=-1,
+                                    free=[1, 3, 6]),
     # no free slot -> tile vram stays -1, no def stores, flags still
     # cleared, return 0 (pre-zeroed return slot, 0x5CB179)
     'H-no-free': dict(ntiles=1, arg=0, vram=-1, free=[]),
