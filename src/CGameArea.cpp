@@ -6017,8 +6017,8 @@ void CGameArea::OnLightningStrike()
                 CGameObjectArray::THREAD_ASYNCH,
                 &pObject,
                 INFINITE);
-        // 0x477502: retry only while SHARED (no DENIED arm -- exe GetDeny
-        // 0x599C70 never returns DENIED)
+            // 0x477502: retry only while SHARED (no DENIED arm -- exe GetDeny
+            // 0x599C70 never returns DENIED)
         } while (rc == CGameObjectArray::SHARED);
 
         if (rc == CGameObjectArray::SUCCESS) {
