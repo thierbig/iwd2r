@@ -969,7 +969,7 @@ BOOL CVidBitmap::BltBmp8To32(DWORD* pSurface, LONG lPitch, BYTE* pData, const CS
             *pSurface++ = rgbTempPal[*pData++];
         }
 
-        pSurface += -bmpSize.cx - lPitch / 4;
+        pSurface = (DWORD*)((BYTE*)pSurface - (lPitch + bmpSize.cx * 4));
         pData += nDataJump;
     }
 
