@@ -506,6 +506,15 @@ SHORT CSpell::GetCasterType() const
     SHORT nCasterType = 0;
 
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54ADE8: the pRes==NULL arm is `mov esi, [esp+4];
+            // mov ax, si` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nCasterType` that shares that
+            // slot).  Reproduce the deterministic equivalent.
+            return static_cast<SHORT>(static_cast<INT>(reinterpret_cast<INT_PTR>(this)));
+        }
+
         if (pRes != NULL) {
             pRes->Demand();
             if (pRes != NULL) {
