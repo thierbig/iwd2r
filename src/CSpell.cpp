@@ -389,9 +389,15 @@ STRREF CSpell::GetGenericName() const
                 nGenericName = -1;
             }
         }
+
+        return nGenericName;
     }
 
-    return nGenericName;
+    // exe 0x54ACE3 jne 0x54AD26: the empty-resref arm joins the pRes==NULL
+    // arm at 0x54AD26 (`mov esi, [esp+4]; mov eax, esi`) -- it reads the
+    // `push ecx` local slot the body never stores, i.e. the caller's entry
+    // ECX == `this`.  Reproduce the deterministic equivalent.
+    return static_cast<STRREF>(reinterpret_cast<INT_PTR>(this));
 }
 
 // 0x54AA40
