@@ -823,6 +823,10 @@ BOOL CVidInf::GetFXSurface(INT& nSurface, DWORD dwFlags)
         return FALSE;
     }
 
+    // the exe stores the -1 default here, before the mirror test (0x79C614),
+    // so TRUE paths write [-1, n] rather than [n]
+    nSurface = -1;
+
     if (g_pChitin->m_bUseMirrorFX) {
         if (pSurfaces[CVIDINF_SURFACE_3] != NULL) {
             if ((dwFlags & 0x30) != 0) {
@@ -837,7 +841,6 @@ BOOL CVidInf::GetFXSurface(INT& nSurface, DWORD dwFlags)
         return TRUE;
     }
 
-    nSurface = -1;
     return FALSE;
 }
 
