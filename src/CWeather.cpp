@@ -42,6 +42,8 @@ const CResRef CWeather::SOUND_RAIN("Amb_E11");
 
 // 0x5553B0
 CWeather::CWeather()
+    : m_sndRain(CResRef(""), 0, 0, 1, 0x7FFFFFFF, FALSE)
+    , m_sndWind(CResRef(""), 0, 0, 1, 0x7FFFFFFF, FALSE)
 {
     m_bUpgrading = FALSE;
     m_bOverCast = FALSE;
@@ -118,9 +120,12 @@ void CWeather::CheckWeather()
                 if ((pArea->m_header.m_areaType & 0x4) != 0) {
                     m_nLastTimeChecked = nCurrentTime;
                     if (nCurrentTime % CTimerWorld::TIMESCALE_MSEC_PER_HOUR == 0) {
-                        if (pArea->m_header.m_rainProbability != 0 && rand() % 100 < pArea->m_header.m_rainProbability) {
+                        // NOTE: Signed compares in the exe (movswl of the WORD).
+                        if (static_cast<SHORT>(pArea->m_header.m_rainProbability) != 0
+                            && rand() % 100 < static_cast<SHORT>(pArea->m_header.m_rainProbability)) {
                             SetCurrentWeather(pArea, nCurrentTime, 1);
-                        } else if (pArea->m_header.m_snowProbability != 0 && rand() % 100 < pArea->m_header.m_snowProbability) {
+                        } else if (static_cast<SHORT>(pArea->m_header.m_snowProbability) != 0
+                            && rand() % 100 < static_cast<SHORT>(pArea->m_header.m_snowProbability)) {
                             SetCurrentWeather(pArea, nCurrentTime, 2);
                         }
                     }
@@ -265,9 +270,10 @@ void CWeather::CompressTime()
                 } else {
                     m_nWeatherDuration = WEATHER_DURATION_MIN + rand() % (WEATHER_DURATION_MAX - WEATHER_DURATION_MIN);
                 }
-                m_nWeatherEndTime = nCurrentTime + m_nWeatherDuration + 3 * WEATHER_TRANSITION_TIME;
+                m_nWeatherStageEndTime = nCurrentTime + m_nWeatherDuration;
+                m_nWeatherEndTime = m_nWeatherStageEndTime + 3 * WEATHER_TRANSITION_TIME;
                 m_rgbCurrentOverCastColor = OVERCAST_COLOR;
-                nDensity = CRainStorm::DENSITY_HEAVY_STORM / WEATHER_TRANSITION_TIME;
+                nDensity = CRainStorm::DENSITY_HEAVY_STORM;
                 break;
             }
 
@@ -371,7 +377,8 @@ void CWeather::ResetWeather(CGameArea* pArea)
                         } else {
                             m_nWeatherDuration = WEATHER_DURATION_MIN + rand() % (WEATHER_DURATION_MAX - WEATHER_DURATION_MIN);
                         }
-                        m_nWeatherEndTime = nCurrentTime + m_nWeatherDuration + 3 * WEATHER_TRANSITION_TIME;
+                        m_nWeatherStageEndTime = nCurrentTime + m_nWeatherDuration;
+                        m_nWeatherEndTime = m_nWeatherStageEndTime + 3 * WEATHER_TRANSITION_TIME;
                         m_rgbCurrentOverCastColor = OVERCAST_COLOR;
                         nDensity = CRainStorm::DENSITY_HEAVY_STORM;
                         break;
@@ -568,7 +575,7 @@ void CWeather::SetRainSound(SHORT nRainLevel, ULONG nLevelPercentage)
                 break;
             }
         }
-    } else {
+    } else if (m_sndRain.IsSoundPlaying()) {
         m_sndRain.Stop();
         m_sndRain.SetResRef(CResRef(""), TRUE, TRUE);
     }
@@ -716,6 +723,7 @@ void CWeather::UpdateRain()
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
     CGameArea* pArea = pGame->m_pGameAreaMaster;
     ULONG nCurrentTime = pGame->GetWorldTimer()->m_gameTime;
+    WORD wLightning = 0;
 
     if (pArea != NULL
         && nCurrentTime > m_nLastTimeChecked) {
@@ -733,6 +741,7 @@ void CWeather::UpdateRain()
                     SetWind(m_nCurrentWeather != 1 ? 16 : 0, m_nDurationCounter, TRUE);
                     m_nDurationCounter += nCurrentTime - m_nLastTimeChecked;
                 } else {
+                    wLightning = m_nLightningFreq;
                     m_nWeatherLevel = 4;
                     m_rgbCurrentOverCastColor = OVERCAST_COLOR;
                     m_nWeatherStageEndTime = nCurrentTime + WEATHER_TRANSITION_TIME;
@@ -767,6 +776,7 @@ void CWeather::UpdateRain()
                 return;
             } else {
                 if (m_bUpgrading) {
+                    wLightning = m_nLightningFreq;
                     m_nWeatherLevel = 8;
                 } else {
                     m_nWeatherLevel = 0;
@@ -802,6 +812,7 @@ void CWeather::UpdateRain()
                     m_nWeatherStageEndTime = nCurrentTime + WEATHER_TRANSITION_TIME;
                 }
 
+                wLightning = m_nLightningFreq;
                 m_nDurationCounter = 0;
             }
             break;
@@ -820,6 +831,7 @@ void CWeather::UpdateRain()
             } else {
                 m_nWeatherStageEndTime = nCurrentTime + WEATHER_TRANSITION_TIME;
                 m_nDurationCounter = 0;
+                wLightning = m_nLightningFreq;
                 m_nWeatherLevel = 8;
                 m_bUpgrading = FALSE;
                 m_rainStorm.m_nCurrentDensity = CRainStorm::DENSITY_MEDIUM_STORM;
@@ -831,7 +843,7 @@ void CWeather::UpdateRain()
             pArea->GetInfinity()->SetCurrentWeather(m_rgbCurrentOverCastColor,
                 m_nCurrentWeather,
                 m_nWeatherLevel,
-                m_nLightningFreq);
+                wLightning);
         }
 
         m_nLastTimeChecked = nCurrentTime;
@@ -844,6 +856,7 @@ void CWeather::UpdateSnow()
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
     CGameArea* pArea = pGame->m_pGameAreaMaster;
     ULONG nCurrentTime = pGame->GetWorldTimer()->m_gameTime;
+    WORD wLightning = 0;
 
     if (pArea != NULL
         && nCurrentTime > m_nLastTimeChecked) {
@@ -860,6 +873,7 @@ void CWeather::UpdateSnow()
                         255 - GetBValue(RGB_OVERCAST_INCREMENT) * m_nDurationCounter / WEATHER_TRANSITION_TIME);
                     m_nDurationCounter += nCurrentTime - m_nLastTimeChecked;
                 } else {
+                    wLightning = m_nLightningFreq;
                     m_nWeatherLevel = 4;
                     m_rgbCurrentOverCastColor = OVERCAST_COLOR;
                     m_nWeatherStageEndTime = nCurrentTime + WEATHER_TRANSITION_TIME;
@@ -889,6 +903,7 @@ void CWeather::UpdateSnow()
                 return;
             } else {
                 if (m_bUpgrading) {
+                    wLightning = m_nLightningFreq;
                     m_nWeatherLevel = 8;
                 } else {
                     m_nWeatherLevel = 0;
@@ -919,6 +934,7 @@ void CWeather::UpdateSnow()
                     m_nWeatherStageEndTime = nCurrentTime + WEATHER_TRANSITION_TIME;
                 }
 
+                wLightning = m_nLightningFreq;
                 m_nDurationCounter = 0;
             }
             break;
@@ -939,6 +955,7 @@ void CWeather::UpdateSnow()
             } else {
                 m_nWeatherStageEndTime = nCurrentTime + WEATHER_TRANSITION_TIME;
                 m_nDurationCounter = 0;
+                wLightning = m_nLightningFreq;
                 m_nWeatherLevel = 8;
                 m_bUpgrading = FALSE;
                 m_snowStorm.m_nCurrentDensity = CSnowStorm::DENSITY_MEDIUM_STORM;
@@ -950,7 +967,7 @@ void CWeather::UpdateSnow()
             pArea->GetInfinity()->SetCurrentWeather(m_rgbCurrentOverCastColor,
                 m_nCurrentWeather,
                 m_nWeatherLevel,
-                m_nLightningFreq);
+                wLightning);
         }
 
         m_nLastTimeChecked = nCurrentTime;
