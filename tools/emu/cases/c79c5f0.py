@@ -21,15 +21,17 @@ Differential checks for the FX-surface index getter (thiscall,
 
 ours (src/CVidInf.cpp GetFXSurface) was FIXED to match (commit
 dd370dfa2): the exe stores the -1 default before the mirror test, so
-ours now does too -- s6 (both surf2/surf3 NULL) is the probe that the
-store survived MSVC scheduling: pre-fix ours wrote nothing to
-nSurface on that path (the caller's sentinel 0x77777777 survived),
-the exe writes -1.  Write-sequence order ([-1, n]) is compared
-directly; the nSurface cell travels as a 'ref' arg seeded with the
-sentinel so every store is observable.
+ours now does too -- s6/s7 (FALSE tails after the early store) are the
+probes that the store survived MSVC scheduling: pre-fix ours wrote
+nothing to nSurface on those paths (the caller's sentinel 0x77777777
+survived), the exe writes -1.  Write-sequence order ([-1, n]) is
+compared directly; the nSurface cell travels as a 'ref' arg seeded
+with the sentinel so every store is observable.
 
-7 sets: the 3d early-out ([0], FALSE), nomirror surf2 ([-1,2]),
-mirror x {0x30, 0} flags with surf3 present ([-1,3] / [-1,2]), mirror
+9 sets: the 3d early-out ([0], FALSE), nomirror surf2 ([-1,2]), mirror
+x {0x30, 0x10, 0, 0x100} flags with surf3 present ([-1,3] / [-1,3] /
+[-1,2] / [-1,2] -- 0x10 is the other in-mask bit, 0x100 proves only
+the LOW byte's bits 4-5 matter to `test byte [esp+0xc],0x30`), mirror
 + 0x30 with surf3 NULL (falls to [-1,2]), nomirror with surf2 NULL
 ([-1], FALSE), and mirror + 0x30 with both NULL ([-1], FALSE -- hits
 the shared FALSE tail after the early store).
@@ -69,10 +71,12 @@ SETS = {
     's1_d3d_zero':            dict(d3d=1),
     's2_nomirror_s2':         dict(mirror=0),
     's3_mirror_flags30_s3':   dict(mirror=1, flags=0x30),
-    's4_mirror_flags0_s3':    dict(mirror=1, flags=0),
+    's4_mirror_flags0_s2':    dict(mirror=1, flags=0),
     's5_mirror_flags30_nos3': dict(mirror=1, flags=0x30, s3=0),
     's6_nomirror_nos2':       dict(mirror=0, s2=0),
     's7_mirror_nosurf':       dict(mirror=1, flags=0x30, s3=0, s2=0),
+    's8_mirror_flags10_s3':   dict(mirror=1, flags=0x10),
+    's9_mirror_flags100_s2':  dict(mirror=1, flags=0x100),
 }
 
 
@@ -127,8 +131,11 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(chitin + o['d3d'], pack('<I', inp.get('d3d', 0)))
     m.uc.mem_write(chitin + o['mirror'], pack('<I', inp.get('mirror', 0)))
     m.uc.mem_write(vm + o['psurfaces'], pack('<I', psurf))
-    m.uc.mem_write(psurf, pack('<4I', inp.get('s2', FAKE2), 0,
-                               inp.get('s3', FAKE3), 0))
+    # The exe reads pSurfaces[3] at [edx+0xc] (0x79c629) and
+    # pSurfaces[2] at [edx+8]; slots [0]/[4] stay zero.
+    m.uc.mem_write(psurf, pack('<4I', 0, 0,
+                               inp.get('s2', FAKE2),
+                               inp.get('s3', FAKE3)))
     m.uc.mem_write(nscell, pack('<I', NS_SENTINEL))
     m.uc.mem_write(flagscell, pack('<I', inp.get('flags', 0)))
     return m

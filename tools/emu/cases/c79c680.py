@@ -19,9 +19,12 @@ planted fake pointer VALUES (0x51510002 / 0x51510003) -- the getter
 loads and returns them, never dereferences, so no surface objects are
 needed; distinctive sentinels make a swapped [2]/[3] index visible.
 
-7 sets: the 3d early-out, nomirror -> surf2, mirror x {0x30, 0x20, 0}
-flags with surf3 present (surf3 / surf3 / surf2), mirror + flags 0x30
-with surf3 NULL (falls to surf2), and nomirror with surf2 NULL (NULL).
+9 sets: the 3d early-out, nomirror -> surf2, mirror x {0x30, 0x20,
+0x10, 0, 0x100} flags with surf3 present (surf3 / surf3 / surf3 /
+surf2 / surf2 -- 0x10 is the other in-mask bit, 0x100 proves only the
+LOW byte's bits 4-5 matter to `test byte [esp+4],0x30`), mirror +
+flags 0x30 with surf3 NULL (falls to surf2), and nomirror with surf2
+NULL (NULL).
 """
 
 import struct
@@ -57,10 +60,12 @@ SETS = {
     's1_d3d_null':            dict(d3d=1),
     's2_nomirror_s2':         dict(mirror=0),
     's3_mirror_flags30_s3':   dict(mirror=1, flags=0x30),
-    's4_mirror_flags0_s3':    dict(mirror=1, flags=0),
+    's4_mirror_flags0_s2':    dict(mirror=1, flags=0),
     's5_mirror_flags20_s3':   dict(mirror=1, flags=0x20),
     's6_mirror_flags30_nos3': dict(mirror=1, flags=0x30, s3=0),
     's7_nomirror_nos2':       dict(mirror=0, s2=0),
+    's8_mirror_flags10_s3':   dict(mirror=1, flags=0x10),
+    's9_mirror_flags100_s2':  dict(mirror=1, flags=0x100),
 }
 
 
@@ -112,7 +117,10 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(chitin + o['d3d'], pack('<I', inp.get('d3d', 0)))
     m.uc.mem_write(chitin + o['mirror'], pack('<I', inp.get('mirror', 0)))
     m.uc.mem_write(vm + o['psurfaces'], pack('<I', psurf))
-    m.uc.mem_write(psurf, pack('<4I', inp.get('s2', FAKE2), 0,
-                               inp.get('s3', FAKE3), 0))
+    # The exe reads pSurfaces[2] at [edx+8] and pSurfaces[3] at [edx+0xc]
+    # (0x79c6a4 / 0x79c6b2); slots [0]/[4] stay zero.
+    m.uc.mem_write(psurf, pack('<4I', 0, 0,
+                               inp.get('s2', FAKE2),
+                               inp.get('s3', FAKE3)))
     m.uc.mem_write(flagscell, pack('<I', inp.get('flags', 0)))
     return m
