@@ -981,12 +981,14 @@ void IcewindMisc::sub_5860F0(CGameSprite* pSprite, CGameEffect* pEffect)
     if (pEffect->m_effectID == CGAMEEFFECT_DAMAGE) {
         int nDamageMod;
 
-        switch (pEffect->m_dwFlags) {
+        // exe masks m_dwFlags to its high word before the switch
+        // (0x586102 shr eax,0x10 / 0x586105 shl eax,0x10); the low 16 bits
+        // do not select the arm.
+        switch (pEffect->m_dwFlags & 0xFFFF0000u) {
         case 0x0:
         case 0x4000000:
         case 0x8000000:
             nDamageMod = pSprite->GetDerivedStats()->m_nDamageModCrushing;
-            break;
             break;
         case 0x10000:
             nDamageMod = pSprite->GetDerivedStats()->m_nDamageModAcid;
@@ -1020,7 +1022,12 @@ void IcewindMisc::sub_5860F0(CGameSprite* pSprite, CGameEffect* pEffect)
         }
 
         if (nDamageMod != 0) {
-            pEffect->m_effectAmount += nDamageMod * (pEffect->m_effectAmount + pEffect->m_numDice * pEffect->m_diceSize / 2) / 100;
+            // exe divides the product signed: imul ecx,eax then magic
+            // 0x51EB851F / sar edx,5 / shr eax,0x1F fixup (0x5861FF-0x586211).
+            // m_numDice * m_diceSize is unsigned in ours, so cast the product
+            // back to int or a negative stat mod wraps instead of subtracting.
+            pEffect->m_effectAmount +=
+                (int)(nDamageMod * (pEffect->m_effectAmount + pEffect->m_numDice * pEffect->m_diceSize / 2)) / 100;
         }
     }
 }
