@@ -602,6 +602,18 @@ class Machine:
             uc.mem_write(pch + idx, bytes([ch]))
             self._rec_write(pch + idx, 1, ch)
             retval = spec.get('ret', 0)
+        elif action == 'set_at':
+            # thiscall CString::SetAt(i, ch) primitive: write stack_args[1]'s
+            # low byte at [this]+stack_args[0] -- both implementations reduce
+            # to that one byte store (exe 0x7FD114 `mov [eax+ecx], dl`, ours
+            # inlines `mov byte [esi+ecx], 0`).  Recorded per byte so the
+            # final state carries the truncation.
+            ptr = struct.unpack('<I', uc.mem_read(uc.reg_read(UC_X86_REG_ECX), 4))[0]
+            off = stack_args[0]
+            val = stack_args[1] & 0xFF
+            uc.mem_write(ptr + off, bytes([val]))
+            self._rec_write(ptr + off, 1, val)
+            retval = 0
         elif action == 'write_args':
             # e.g. SetRect(lprc, lprc+1..): store args[1:] as dwords through args[0]
             ptr = stack_args[0]
