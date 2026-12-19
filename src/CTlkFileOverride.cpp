@@ -173,6 +173,12 @@ void CTlkFileOverrideText::GetString(DWORD nOffset, CString& sString)
         memcpy(buffer, entry.m_text, 512);
 
         sTemp += buffer;
+
+        // 0x7B6711: a self-referencing chain (m_nNextOffset == the offset just
+        // read) stops after one append instead of looping forever
+        if (nPrevOffset == nOffset) {
+            break;
+        }
     }
 
     sTemp.TrimRight();
