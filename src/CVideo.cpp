@@ -354,7 +354,12 @@ void CVideo::ChangeBppValue()
 
             m_pCurrentVidMode = pVidMode;
 
-            if (Initialize(g_pChitin->GetWnd()->GetSafeHwnd(), g_pChitin->m_bFullscreen)) {
+            // exe 0x7957C6: test eax,eax / 0x7957C9: je -- GetWnd() may
+            // return NULL and the hwnd read at [eax+0x1C] (GetSafeHwnd
+            // inlined) is skipped, passing hwnd NULL to Initialize
+            CWnd* pWnd = g_pChitin->GetWnd();
+            HWND hwnd = (pWnd != NULL) ? pWnd->GetSafeHwnd() : NULL;
+            if (Initialize(hwnd, g_pChitin->m_bFullscreen)) {
                 g_pChitin->Resume();
                 g_pChitin->field_F8 = 0;
 
