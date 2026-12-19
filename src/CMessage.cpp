@@ -20925,11 +20925,12 @@ void CMessageSpriteUpdate::Run()
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
-    // A full update from another player's machine is applied directly;
-    // otherwise it is only applied while a cutscene runs on the host
-    // (De Morgan form of the exe's provider / local-player check).
+    // A full update of the local player's own sprite is applied directly;
+    // anything from another machine is only applied while a cutscene runs
+    // on the host (exe 0x50D78E..0x50D79C: sete on the id compare, so id
+    // EQUAL skips the gate, id different enters it).
     if (g_pChitin->cNetwork.m_nServiceProvider == 0
-        || g_pChitin->cNetwork.m_idLocalPlayer == pSprite->m_remotePlayerID) {
+        || g_pChitin->cNetwork.m_idLocalPlayer != pSprite->m_remotePlayerID) {
         if (pGame->GetGameSave()->m_cutScene != 1 || g_pChitin->cNetwork.m_bIsHost != 0) {
             finish();
             return;
