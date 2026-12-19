@@ -9,7 +9,12 @@ class CUtil {
 public:
     static int Compress(BYTE* pDest, DWORD* nDestSize, const BYTE* pSrc, DWORD nSrcSize, int nLevel);
     static int Uncompress(BYTE* dest, DWORD* destLen, const BYTE* source, DWORD sourceLen);
-    __declspec(noreturn) static void UtilAssert(int nLineNumber, const char* szFileName, const char* pExp, const char* pText);
+    // NOT __declspec(noreturn), even though the body ends in abort() (the
+    // exe's tail-jumps to the CRT abort pattern at 0x7E9BB9): the exe's
+    // callers were compiled without knowing that and keep their
+    // continuation (0x5CE0EB FXBltFrom falls through to its FXBltToBack
+    // tail), while the attribute made MSVC emit int3 after every call.
+    static void UtilAssert(int nLineNumber, const char* szFileName, const char* pExp, const char* pText);
     static LONG UtilRandInt(LONG nRange, LONG nWeight);
     static int GetCurrentBitsPerPixels();
     static BYTE SplitString(CVidFont* pTextFont, const CString& sSource, WORD nLineLength, BYTE nMaxStrings, CString* pStringsOut, BOOL bDivideWords, BOOL bDemanded, BOOL bCheckRemainderForNewLine, WORD nSuggestedSplitLength);
