@@ -55,12 +55,19 @@ INT CSpell::GetAbilityCount()
 
     // NOTE: Probably inlined `Demand` and `Release`.
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54A425: the pRes==NULL arm is `mov esi, [esp+4];
+            // mov eax, esi` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nAbilityCount` that shares that
+            // slot).  Reproduce the deterministic equivalent.
+            return static_cast<INT>(reinterpret_cast<INT_PTR>(this));
+        }
+
+        pRes->Demand();
         if (pRes != NULL) {
-            pRes->Demand();
-            if (pRes != NULL) {
-                nAbilityCount = pRes->m_pHeader->abilityCount;
-                pRes->Release();
-            }
+            nAbilityCount = pRes->m_pHeader->abilityCount;
+            pRes->Release();
         }
     }
 
