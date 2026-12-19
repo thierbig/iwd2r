@@ -119,7 +119,7 @@ CASE = {
     },
 }
 
-W = dict(mid=0xBEEF00, pid=0x1234, count=1, gate=1, sp=0,
+W = dict(mid=0xBEEF000, pid=0x1234, count=1, gate=1, sp=0,
          idl=0x5150, rid=0x5150, share=[0])
 SETS = {
     # count 0 -> loop body never runs, zero stub calls

@@ -105,7 +105,7 @@ CASE = {
     },
 }
 
-W = dict(mid=0xBEEF00, open=0, host=0, rd=0, deny=[0])
+W = dict(mid=0xBEEF000, open=0, host=0, rd=0, deny=[0])
 SETS = {
     # MP joiner: session open, not hosting -> tail -1, ZERO stub calls
     'mp-joiner': dict(W, open=1, host=0),

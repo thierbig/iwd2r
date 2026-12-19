@@ -187,7 +187,7 @@ def build(side, inp, pe, addrs, ctx):
     # of line -- ours-only inline_ok stub
     if side == 'ours':
         stub('CRes::GetID', a('gid'), 'thiscall', 0, 0,
-             arg_masks=[None], default={'ret': inp.get('id', 0x00A00000)},
+             arg_masks=[None], default={'ret': inp.get('id', 0x00A00000)},  # lint: ok (resource id, >>20 selects the rfa entry, not an address)
              inline_ok=True)
 
     if side == 'orig':

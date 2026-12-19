@@ -97,7 +97,7 @@ CASE = {
     },
 }
 
-W = dict(doorid=0x1234, mid=0xBEEF00, flags=0x80)
+W = dict(doorid=0x1234, mid=0xBEEF000, flags=0x80)
 SETS = {
     # NULL target -> ACTION_ERROR before any GetDeny call
     'null': dict(W, doorid=0, null=True),
