@@ -434,6 +434,7 @@ BOOLEAN IcewindMisc::sud_585070(CGameSprite* pSprite)
     case ANIM_DJINNI:
     case ANIM_DJINNI_LEGS:
     case ANIM_RAVER:
+    case ANIM_ABISHAI_WHITE:
     case ANIM_ANIMATED_PLATE:
     case ANIM_ANIMATED_PLATE_2:
     case ANIM_ANIMATED_PLATE_3:
