@@ -569,6 +569,19 @@ class Machine:
             # 0x8c1758 straight into its strip buffer, so += must land on a
             # case-owned blob instead; same rationale as setat_char's
             # KickPlayer pin below).
+            # spec['repoint'] stores the fixture buffer pointer through ECX
+            # (the object's own stack slot, dropped from the write sequence
+            # like the inline ctor's store) BEFORE the target-buffer read:
+            # a strip loop's caller keeps appending through the object
+            # (exe 0x550F70 0x550fe0's empty-check derefs [sTemp], ours
+            # compares the same way), so the object's m_pchData must end up
+            # on the case-owned blob for the later compares to read the
+            # stripped bytes -- 'at' alone would leave it on the per-side
+            # empty-string static and every walk compare would see "".
+            rep = spec.get('repoint')
+            if rep is not None:
+                uc.mem_write(uc.reg_read(UC_X86_REG_ECX),
+                             struct.pack('<I', rep))
             ptr = spec.get('at')
             if ptr is None:
                 ptr = struct.unpack('<I',
@@ -855,6 +868,30 @@ class Machine:
             while True:
                 ca = uc.mem_read(a + i, 1)[0]
                 cb = uc.mem_read(b + i, 1)[0]
+                if ca != cb:
+                    retval = 0xFFFFFFFF if ca < cb else 1
+                    break
+                if ca == 0:
+                    retval = 0
+                    break
+                i += 1
+        elif action == 'stricmp':
+            # Case-insensitive compare over live emulated memory: same
+            # canonical -1/0/1 retvals as strcmp, but each byte folds A-Z
+            # to lowercase before the compare, mirroring the exe's
+            # CompareStrings fast path 0x7EF450-0x7EF496 (sub 0x20 on
+            # 'A'..'Z' of BOTH operands; ours calls the same fold through
+            # its stricmp import).
+            a = stack_args[0]
+            b = stack_args[1]
+            i = 0
+            while True:
+                ca = uc.mem_read(a + i, 1)[0]
+                cb = uc.mem_read(b + i, 1)[0]
+                if 0x41 <= ca <= 0x5A:
+                    ca += 0x20
+                if 0x41 <= cb <= 0x5A:
+                    cb += 0x20
                 if ca != cb:
                     retval = 0xFFFFFFFF if ca < cb else 1
                     break
