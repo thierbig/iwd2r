@@ -330,6 +330,15 @@ DWORD CSpell::GetNotUsableBy() const
     DWORD nNotUsableBy = 0;
 
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54AA35: the pRes==NULL arm is `mov esi, [esp+4];
+            // mov eax, esi` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nNotUsableBy` that shares that
+            // slot).  Reproduce the deterministic equivalent.
+            return static_cast<DWORD>(reinterpret_cast<INT_PTR>(this));
+        }
+
         if (pRes != NULL) {
             pRes->Demand();
             if (pRes != NULL) {
