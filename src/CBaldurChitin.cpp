@@ -1907,6 +1907,14 @@ void CBaldurChitin::SaveBitsPerPixel(USHORT nBpp)
             "32",
             GetIniFileName());
         break;
+    default:
+        // Exe default arm falls into the 16 write (0x425698 jmp 0x4256ec):
+        // ANY bpp other than 24/32 persists "16" (0x4256e4 shared tail).
+        WritePrivateProfileStringA(PROGRAM_OPTIONS_SECTION_KEY,
+            BITS_PER_PIXEL_KEY,
+            "16",
+            GetIniFileName());
+        break;
     }
 }
 
