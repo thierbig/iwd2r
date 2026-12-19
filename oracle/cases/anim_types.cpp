@@ -54,8 +54,8 @@ constexpr uintptr_t kGetSequenceAndFrame = 0x6C2D70;
 
 // CGameAnimationTypeCharacterOld::GetSndArmor (0x6DD5B0): __thiscall, no
 // arguments, char* in eax — a new'd "A_Lthr<n>"-style name for armor codes
-// '2'/'3'/'4', "" for '1', and "" for any other code in the original (NULL
-// in ours).
+// '2'/'3'/'4', "" for '1', and "" for any other code (the empty-string
+// static &DAT_008c5cf8).
 using SndArmorFn = const char*(__fastcall*)(const void* self, void* edx);
 constexpr uintptr_t kGetSndArmor = 0x6DD5B0;
 
