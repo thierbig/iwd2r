@@ -24,6 +24,8 @@ CASE = {
     'field_mapped': False,
     'returns': 'void',
     'extra': {
+        'clear_orig': 0x6EDA20,
+        'clear_ours': ('map', '?ClearColorEffects@CGameAnimationTypeMonsterIcewindNew@@UAEXE@Z'),
         'clearall_orig': 0x6EE070,
         'clearall_ours': ('map', '?ClearColorEffectsAll@CGameAnimationTypeMonsterIcewindNew@@UAEXXZ'),
         'seteff_orig': 0x6EE0D0,
