@@ -189,8 +189,13 @@ void Icewind586B70::sub_586FC0(CGameSprite* sprite)
         // clears, not a re-read of the cleared field_2E9.
         const int slot = sprite->GetBaseStats()->field_2E9;
         const bool flag = sprite->GetBaseStats()->field_2F7 != 0;
-        mEntries[slot - 1].field_0 = sprite->GetId();
-        mEntries[slot - 1].field_8 = flag;
+        // exe 0x586FFE-0x587015 indexes [slot*10-10] with no upper bound;
+        // field_2E9 is a creature byte (1..255), so bound it here rather
+        // than copy the exe's out-of-bounds write.
+        if (slot <= static_cast<int>(mEntries.size())) {
+            mEntries[slot - 1].field_0 = sprite->GetId();
+            mEntries[slot - 1].field_8 = flag;
+        }
         sprite->GetBaseStats()->field_2E9 = 0;
         sprite->GetBaseStats()->field_2F7 = 0;
 
