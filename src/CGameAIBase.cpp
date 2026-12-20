@@ -4709,12 +4709,21 @@ SHORT CGameAIBase::SetMusic()
 // 0x466910
 SHORT CGameAIBase::LeaveAreaLUAPanic()
 {
+    // The exe builds caller-owned temporaries for both getter results before
+    // the gate (GetString1 0x466947 first, GetString2 0x466961), copies them
+    // into the argument slots, and destructs the temporaries itself at the
+    // shared tail (0x4669cb temp2, 0x4669dc temp1, both arms). Named locals
+    // give ours the same shape and pin the argument evaluation order, which
+    // C++ leaves unspecified.
+    CString sAreaName = m_curAction.GetString1();
+    CString sParchment = m_curAction.GetString2();
+
     if (g_pChitin->cNetwork.m_bConnectionEstablished == TRUE) {
         // NOTE: Uninline.
         g_pBaldurChitin->GetBaldurMessage()->SendLeaveAreaLuaPanic(m_curAction.m_dest,
             static_cast<SHORT>(m_curAction.m_specificID),
-            m_curAction.GetString1(),
-            m_curAction.GetString2());
+            sAreaName,
+            sParchment);
     }
 
     return ACTION_DONE;
