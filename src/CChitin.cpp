@@ -1121,7 +1121,11 @@ int CChitin::TranslateType(const CString& sRes)
     if (sRes.CompareNoCase("PLT") == 0)
         return 6;
 
-    return 0xFFFF;
+    // miss path: exe 0x790FD0 neg eax / 0x790FD2 sbb eax,eax (compare!=0
+    // sets CF via neg -> sbb yields -1) / 0x790FD5 and al,0xfa ->
+    // 0xFFFFFFFA / 0x790FD7 add eax,6 wraps to 0 (the same tail yields 6
+    // on the PLT hit, where neg clears CF and sbb yields 0)
+    return 0;
 }
 
 // 0x790FE0
