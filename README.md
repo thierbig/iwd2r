@@ -22,7 +22,7 @@ The game is not finished yet: a new party gets into the world, walks, talks, fig
 
 > **Looking for contributors: the community HD pack.** An HD art pack for iwd2r (upscaled UI, portraits, area tiles and creature animations) has just started as a separate project, [iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack). It is a fan work, kept out of this repository, and it needs help: people with AI upscaling experience, Infinity Engine BAM and palette know-how, or an eye for pixel art. See its README.
 
-**Want to help?** Work is handed out as areas of the engine, each a GitHub issue listing functions by address; you send pull requests that carry their own proof against the original. One outside contributor, [bartschneider](https://github.com/bartschneider), has landed more than 300 that way. A reading of a single function, an oracle or emulator case for a function no scenario reaches, and a new game scenario are the easiest places to start: see [docs/contributing.md](docs/contributing.md), or open an issue to ask for an area.
+**Want to help?** Work is handed out as areas of the engine, each a GitHub issue listing functions by address; you send pull requests that carry their own proof against the original. One outside contributor, [bartschneider](https://github.com/bartschneider), has landed more than 300 that way. A reading of a single function, an oracle or emulator case for a function no scenario reaches, and a new game scenario are the easiest places to start: see [docs/contributing.md](docs/contributing.md). **[docs/TODO.md](docs/TODO.md) lists everything that is left, for people and coding agents alike: pick an item and claim it.**
 
 ## Playing
 
