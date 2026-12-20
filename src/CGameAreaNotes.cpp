@@ -509,15 +509,23 @@ CAreaUserNote* CGameAreaNotes::GetNoteAt(const CPoint& pt)
         return NULL;
     }
 
+    // The exe keeps eax = the current node's value across the advance
+    // (0x47BB6D mov eax,ecx / 0x47BB6F mov eax,[eax+8] before the
+    // 0x47BB75 next-node load), so when the walk runs off the tail with
+    // no match it exits at 0x47BB69 (ecx==0) and 0x47BB7D test eax,eax /
+    // 0x47BB7F jne returns the LAST examined note; the 0x47BB81 xor
+    // null is only reachable for a node whose value pointer is NULL.
+    // A miss therefore yields the last note in m_areaNoteList.
     POSITION pos = m_areaNoteList.GetHeadPosition();
+    CAreaUserNote* pNote = NULL;
     while (pos != NULL) {
-        CAreaUserNote* pNote = m_areaNoteList.GetNext(pos);
+        pNote = m_areaNoteList.GetNext(pos);
         if (pNote->m_id == id) {
             return pNote;
         }
     }
 
-    return NULL;
+    return pNote;
 }
 
 // 0x47BB90
