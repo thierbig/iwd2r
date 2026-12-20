@@ -1841,25 +1841,6 @@ void CAIGroup::ClearActions()
             CMessageStopActions* pMessage = new CMessageStopActions(memberId,
                 memberId,
                 pSprite);
-
-            // exe 0x4087e8 (test esi,esi) / 0x4087f6 (je 0x40883b): the
-            // sprite-reset block only runs for non-NULL pSprite; AddMessage
-            // at 0x40883b happens either way.
-            if (pSprite != NULL) {
-                pSprite->DropPath(); // exe 0x4087f8-0x4087fa (second call; first at 0x4087bd)
-                pSprite->DropSearchRequest(); // exe 0x4087ff (0x6ff320)
-                // exe 0x408806-0x40880c (mov edx,[esi]; call [edx+0x6c], arg
-                // FALSE): slot 0x6C is the CGameAIBase::ClearActions(BOOL)
-                // virtual (CGameAIBase.h) — CGameSprite does not override it.
-                pSprite->ClearActions(FALSE);
-                // exe 0x40880f-0x408818: call [eax+0x90] with &NULL_ACTION
-                // (0x8c6118) — CGameSprite::SetCurrAction slot 0x90.
-                pSprite->SetCurrAction(CAIAction::NULL_ACTION);
-                pSprite->SetIdleSequence(); // exe 0x40881e-0x408820 (0x707170)
-                // exe 0x408825-0x408831: [esi+0x5694]/[esi+0x5698] = -1/-1.
-                pSprite->m_targetPoint = CPoint(-1, -1);
-            }
-
             g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
 
             g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(memberId,
