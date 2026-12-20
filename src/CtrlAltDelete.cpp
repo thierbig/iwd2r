@@ -628,8 +628,19 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
     // ecx; call 0x7E7A54; add esp,8) -- no CString("GLOBAL") temp.  The
     // temp form adds a ctor/dtor call pair the original never makes.
     if (strcmp(sScope, "GLOBAL") == 0) {
-        CVariableHash* pVariables = g_pBaldurChitin->GetObjectGame()->GetVariables();
-        CVariable* pVariable = pVariables->FindKey(sName);
+        CVariable* pVariable;
+        {
+            // The original builds the FindKey argument temp before the
+            // lookup chain (copy ctor 0x4ED79C, then GetObjectGame
+            // 0x4ED7A7 / GetVariables 0x4ED7AE, vcall 0x4ED7B7) and
+            // destroys the temp right after the vcall; a two-statement
+            // pVariables/pVariable form makes MSVC evaluate the chain
+            // first.  The inner scope reproduces that order and temp
+            // lifetime.
+            CString sKey(sName);
+            CVariableHash* pVariables = g_pBaldurChitin->GetObjectGame()->GetVariables();
+            pVariable = pVariables->FindKey(sKey);
+        }
 
         if (pVariable != NULL) {
             CString sValue;
@@ -651,7 +662,15 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
             CtrlAltDelete_DisplayText(sText);
         }
     } else {
-        CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetArea(sScope);
+        CGameArea* pArea;
+        {
+            // Same argument-temp-first order as the GLOBAL arm: the copy
+            // ctor for the by-value GetArea argument @0x4ED886 runs before
+            // GetObjectGame, and the temp dies right after GetArea
+            // @0x4ED898.
+            CString sAreaKey(sScope);
+            pArea = g_pBaldurChitin->GetObjectGame()->GetArea(sAreaKey);
+        }
 
         if (pArea == NULL) {
             // Missing area: the original jumps straight to the print tail.
@@ -659,8 +678,14 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
             return;
         }
 
-        CVariableHash* pVariables = pArea->GetVariables();
-        CVariable* pVariable = pVariables->FindKey(sName);
+        CVariable* pVariable;
+        {
+            // arg-temp-first FindKey, as in the GLOBAL arm (copy ctor
+            // before GetVariables/vcall @0x4ED8B0-0x4ED8C3).
+            CString sKey(sName);
+            CVariableHash* pVariables = pArea->GetVariables();
+            pVariable = pVariables->FindKey(sKey);
+        }
 
         if (pVariable != NULL) {
             CString sValue;
