@@ -196,9 +196,12 @@ BOOL CResBitmap::GetPixelColor(int x, int y, RGBQUAD& color, BOOL bDoubleSize)
         color = pColorTable[GetPixelValue(x, y, bDoubleSize)];
         return TRUE;
     case 24:
+        // 0x77f007-11: sar x,1 / sar y,1 -- a double-size bitmap is stored
+        // at half resolution, so screen coordinates halve into it (same
+        // transform as GetPixelValue 0x77f0cd-cf).
         if (bDoubleSize) {
-            x *= 2;
-            y *= 2;
+            x >>= 1;
+            y >>= 1;
         }
 
         // __FILE__: C:\Projects\Icewind2\src\chitin\ChDataTypes.cpp
@@ -206,6 +209,8 @@ BOOL CResBitmap::GetPixelColor(int x, int y, RGBQUAD& color, BOOL bDoubleSize)
         UTIL_ASSERT(!(x >= pBitmapInfoHeader->biWidth || x < 0 || y > pBitmapInfoHeader->biHeight || y < 0));
 
         color = *reinterpret_cast<RGBQUAD*>(pBitmapData + 3 * x + 4 * nXWords * (pBitmapInfoHeader->biHeight - y - 1));
+
+        return TRUE; // 0x77f06c-73: the 24bpp arm returns TRUE too
     }
 
     return FALSE;
@@ -214,9 +219,11 @@ BOOL CResBitmap::GetPixelColor(int x, int y, RGBQUAD& color, BOOL bDoubleSize)
 // 0x77F0B0
 BYTE CResBitmap::GetPixelValue(int x, int y, BOOL bDoubleSize)
 {
+    // 0x77f0c5-cf: sar x,1 / sar y,1 -- screen coordinates halve into the
+    // half-res double-size bitmap (arithmetic shift, floor for negatives).
     if (bDoubleSize && pBitmapInfoHeader->biBitCount != 4) {
-        x *= 2;
-        y *= 2;
+        x >>= 1;
+        y >>= 1;
     }
 
     if (x >= 0 && x < pBitmapInfoHeader->biWidth
