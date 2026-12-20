@@ -3006,6 +3006,26 @@ SHORT CProjectile::GetDirection(CPoint target)
     return CGameSprite::GetDirection(ptStart, ptTarget);
 }
 
+// The assert here must CONTINUE, not trap: the exe's cdecl UtilAssert call
+// site cleans up and falls through into the despawn chain (0x536F6C call;
+// 0x536F71 add esp,0x10; join 0x536F74, which doubles as the timescale-gate
+// ja target).  CUtil::UtilAssert is __declspec(noreturn) in CUtil.h -- the
+// right contract for its terminal call sites, 26 of which live in
+// CGameEffect.cpp where a non-noreturn decl turns the dead return path into
+// error C4716 -- and a direct call under that decl makes MSVC end this
+// assert arm with int3 (ours 0x6BEB50, seen as UC_ERR_EXCEPTION in the
+// 0x536F40 case).  noreturn is not part of the function type, so this one
+// TU routes the call through a volatile function pointer: the forced load
+// keeps the call indirect, and an indirect call through a plain pointer
+// keeps its continuation.
+static void CompressTimeAssertContinue(int nLineNumber, const char* szFileName,
+                                       const char* pExp, const char* pText)
+{
+    void (*volatile pfn)(int, const char*, const char*, const char*) =
+        &CUtil::UtilAssert;
+    pfn(nLineNumber, szFileName, pExp, pText);
+}
+
 // CompressTime (vtable slot 0x2C): the game is fast-forwarding time past
 // this projectile and nothing here survives a skip, so it removes itself
 // from the object array and deletes itself. It first asserts the skip is
@@ -3015,10 +3035,19 @@ SHORT CProjectile::GetDirection(CPoint target)
 // 0x536F40
 BOOLEAN CProjectile::CompressTime(DWORD deltaTime)
 {
-    UTIL_ASSERT(deltaTime > CTimerWorld::TIMESCALE_MSEC_PER_SEC * CTimerWorld::TIMESCALE_SEC_PER_MIN);
+    if (!(deltaTime > CTimerWorld::TIMESCALE_MSEC_PER_SEC * CTimerWorld::TIMESCALE_SEC_PER_MIN)) {
+        CompressTimeAssertContinue(__LINE__, __FILE__,
+                                   "deltaTime > CTimerWorld::TIMESCALE_MSEC_PER_SEC * CTimerWorld::TIMESCALE_SEC_PER_MIN",
+                                   NULL);
+    }
 
+    // the thread byte is widened before the accessor chain: the exe
+    // zero-extends it (xor ecx,ecx; mov cl,[0x851873] at 0x536F83) so the
+    // pushed dword is exactly 0, while a bare BYTE static read lets MSVC
+    // reuse the live ecx (the game pointer) and push garbage upper bits
+    DWORD nThreadType = CGameObjectArray::THREAD_ASYNCH;
     BYTE rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Delete(m_id,
-        CGameObjectArray::THREAD_ASYNCH,
+        static_cast<BYTE>(nThreadType),
         NULL,
         INFINITE);
     if (rc == CGameObjectArray::SUCCESS) {
