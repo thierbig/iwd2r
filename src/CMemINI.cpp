@@ -260,14 +260,14 @@ CString CMemINIRes::GetLine()
 
     CString str(reinterpret_cast<char*>(mpData + start), end - start);
 
-    while (end < mDataLength) {
-        if (mpData[end] != '\r' && mpData[end] != '\n') {
-            break;
-        }
-        end++;
-    }
-
     if (end < mDataLength) {
+        while (end < mDataLength) {
+            if (mpData[end] != '\r' && mpData[end] != '\n') {
+                break;
+            }
+            end++;
+        }
+
         if (end >= mDataLength) {
             mEOF = TRUE;
         }
