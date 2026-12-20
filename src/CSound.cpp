@@ -225,7 +225,7 @@ BOOL CSound::Create3DBuffer(LPWAVEFORMATEX waveFormat, float mix)
                 DS3D_IMMEDIATE);
             soundBuffer3D->Release();
         } else {
-            hr = pSoundBuffer->SetVolume(30 * ((nChannelVolume * m_nVolume / 100) / 100 - 100));
+            hr = pSoundBuffer->SetVolume(30 * (m_nRangeVolume * (nChannelVolume * m_nVolume / 100) / 100 - 100));
             m_b3DPositioning = FALSE;
         }
     } else {

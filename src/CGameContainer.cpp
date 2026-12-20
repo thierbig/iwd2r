@@ -962,9 +962,9 @@ void CGameContainer::SetCursor(LONG nToolTip)
     switch (pGame->GetState()) {
     case 0:
         if (pGame->GetGroup()->GetCount() == 0) {
-            g_pBaldurChitin->GetObjectCursor()->SetCursor(2, FALSE);
-        } else {
             g_pBaldurChitin->GetObjectCursor()->SetCursor(0, FALSE);
+        } else {
+            g_pBaldurChitin->GetObjectCursor()->SetCursor(2, FALSE);
         }
         break;
     case 1:
@@ -1001,6 +1001,8 @@ void CGameContainer::SetCursor(LONG nToolTip)
 
                     nNewCursor = 26;
                 }
+
+                g_pBaldurChitin->GetObjectCursor()->SetCursor(nNewCursor, FALSE);
 
                 SHORT nPortrait = g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter();
 
