@@ -632,6 +632,13 @@ void CGameAnimationTypeMonsterMulti::GetCastingOffset(CPoint& ptOffset)
         // __LINE__: 10749
         UTIL_ASSERT(FALSE);
     }
+
+    // Exe 0x6B6574: mirror the x offset whenever the original direction is
+    // past the extend-direction test (including the unwritten group
+    // 0x000/0x100 arms).
+    if (m_currentBamDirection > m_extendDirectionTest) {
+        ptOffset.x = -ptOffset.x;
+    }
 }
 
 // 0x6B65C0
