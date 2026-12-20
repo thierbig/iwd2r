@@ -109,6 +109,12 @@ per asset. Text already has its scalable path.
   resource name and scale; nothing bundled with the engine), per-asset fallback, and a
   layout that uses the extra pixels rather than blowing the 1× panel up.
 - Verification: with no pack installed, the frame equals phase 2's at every scale.
+- Full-screen backgrounds (decided 2026-12-20, starting with the chapter screens
+  `IWD2TXT0`-`IWD2TXT6`, wide art offered to the pack by smeagolheart): without a pack the
+  800×600 screen stays centred with the stone border tiled over the margins, as today. With
+  a pack that provides a wide version, it is drawn across the whole screen behind the panel,
+  whose text and buttons stay where they are; on other aspect ratios the image is scaled to
+  cover the screen and its edges cropped, so only the pack's extensions are ever trimmed.
 - Switch: `UI Scale=1|2|auto` (exists), `HD Packs=on|off`.
 - Not in scope: new UI layouts (a Pillars-style HUD is an idea from IWD2EE's notes for a
   later option, not part of HD UI).
@@ -164,15 +170,17 @@ IWD2EE. Producing it needs palette-aware handling of BAM files (frames, shadows,
 transparency) on top of the upscaler, so the pipeline is a tool of its own in the pack's
 repository.
 
-### Phase 7: HD movies, made on the player's machine
+### Phase 7: HD movies, in the HD pack
 
-The game's movies are vanilla game files, so an HD version of them is derived from data that
-is not ours to distribute. They are therefore never remade by us and never shipped. Instead
-the install wizard offers an optional step that runs a local AI video upscaler on the
-player's own movie files and writes the result where the engine looks for them; the
-original files stay untouched and the option can be undone. It needs the engine to play a
-higher-resolution or modern-format movie (its playback path is checked first) and a
-local upscaler with a licence that permits running it from the wizard.
+HD movies ship in the community HD pack ([iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack)),
+alongside its upscaled art, and on the same terms: a fan work kept out of this repository and
+installed separately, never part of iwd2r itself. The pack's pipeline upscales the original
+movies with a local restoration model (SeedVR or a successor, the same family it uses for
+art) and reviews them like any other pack resource; the results are too large for git, so
+they are published as pack release downloads. The engine side needs the movie player to
+accept a higher-resolution or modern-format file in place of the original (its playback path
+is checked first); when the pack's movie is present the engine plays it, otherwise the
+original, and the player's own files are never modified.
 
 Generative video services (Seedance and the like) are not used for the original movies:
 they invent footage rather than sharpen it, a cinematic becomes many short clips that drift
@@ -197,7 +205,7 @@ even then without recognisable game characters or art.
 - No 3D, no new game systems, no changes to the rules. Those are project 5 (native IEex
   layer and Lua API) and the later options project, after this one.
 - No bundled assets in this repository: packs are separate downloads, like WeiDU mods are, including the project's own HD pack, which has its own repository.
-- No remade or bundled game movies: HD movies are produced on the player's machine from their own files (phase 7).
+- No game movies in this repository: HD movies are part of the HD pack, a separate download (phase 7).
 - No raw Vulkan, D3D12 or Metal code; SDL3 GPU is the only graphics API we program.
 - No OpenGL, and no reconstruction of IWD2EE's unfinished OpenGL renderer; its notes are read
   for ideas and credited where an idea is taken.
