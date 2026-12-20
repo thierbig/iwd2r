@@ -154,6 +154,10 @@ CMemINISection* CMemINI::GetSection(const CString& sectionName)
         CMemINISection* section = reinterpret_cast<CMemINISection*>(GetNext(pos));
         if (section != NULL) {
             if (section->GetSectionName().CompareNoCase(sectionName) == 0) {
+                // exe 0x6a0e7c mov [this+0x20], edi -- GetSection caches
+                // the hit for GetFast; the same store is inlined in
+                // GetFast at 0x6a0f23 (mov [ebx+0x20], esi).
+                mpLastSection = section;
                 return section;
             }
         }
