@@ -15,8 +15,11 @@ stubbed name-matched (exe 1-arg 0x7FC984, ours sized ??3@YAXPAXI@Z)
 so freed pointers compare through deterministic blk allocation.
 
 Offsets: exe side pinned from the disassembly above; ours side
-resolves &CVidImage::m_paletteAffects live from the build PDB
-(layout.nested_offset) plus the CVIDIMG_PALETTEAFFECT strides
+resolves &CVidCell::m_paletteAffects live from the build PDB
+(layout.our_offsets, the CVidCell class -- ours' CVidImage is a
+DIFFERENT class whose m_paletteAffects sits at +40 and seeding from
+it leaves ours' real slots at +44 all null, an invisible-to-
+EQUAL(state) vacuous run) plus the CVIDIMG_PALETTEAFFECT strides
 (src/CVidPalette.h) -- the same strides the exe image carries
 (0x38-0x2C == 0x0C etc.).
 
@@ -62,7 +65,7 @@ def _off(side, pe):
         return dict(EXE_OFF)
     import layout
     pdb = Path(pe.path).with_suffix('.pdb')
-    pa = layout.nested_offset(pdb, 'CVidImage', ('m_paletteAffects',))
+    pa = layout.our_offsets(pdb, 'CVidCell')['m_paletteAffects'][0]
     return {k: pa + v for k, v in TYP.items()}
 
 
