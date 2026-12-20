@@ -618,6 +618,45 @@ class Machine:
             uc.mem_write(ptr - 8, struct.pack('<i', old + len(data)))
             self._rec_write(ptr - 8, 4, old + len(data))
             retval = 0
+        elif action == 'concat_obj':
+            # free CString operator+(const CString&, const CString&) with the
+            # VC6-style hidden sret as the FIRST stack arg: stack_args[0] =
+            # &result cell, [1] = &lhs cell, [2] = &rhs cell; every cell holds
+            # an m_pchData pointer (the same ptr-cell convention the += and
+            # assign_ecx stubs use).  Appends the rhs text into the lhs blob
+            # (in place: every blob is a case-owned fixture, nRefs -1 locked,
+            # spare nAllocLength, so neither implementation would allocate;
+            # the real bodies are not runnable here) and stores the lhs
+            # pointer through the sret cell; EAX = the sret cell, which the
+            # caller re-pushes as operator='s arg (exe 0x7813b8, ours
+            # 0x8152c6 -- both push EAX, neither re-reads the slot).  An
+            # EMPTY rhs writes nothing -- the real ConcatInPlace early-outs
+            # on nSrcLen == 0, and iteration 0's rhs is the exe's image
+            # afxEmptyString vs ours' fixture blob, so the empty path must
+            # not touch any comparable byte.  Serves c781330's two helper
+            # shapes with one recorded contract (3 x STACK* args, per-byte
+            # buffer writes): exe CString_Concat 0x7FCDFD (sret-stdcall,
+            # callee ret 0xC -> spec pop 0xC) and ours
+            # ??H@YA?AVCString@@ABV0@0@Z (cdecl, caller `add esp,0xc`
+            # 0x8152c3 -> spec pop 0).
+            dptr = struct.unpack('<I', uc.mem_read(stack_args[1], 4))[0]
+            sptr = struct.unpack('<I', uc.mem_read(stack_args[2], 4))[0]
+            data = b''
+            while True:
+                b = uc.mem_read(sptr + len(data), 1)[0]
+                if b == 0:
+                    break
+                data += bytes([b])
+            if data:
+                old = struct.unpack('<i', uc.mem_read(dptr - 8, 4))[0]
+                uc.mem_write(dptr + old, data + b'\0')
+                for i, b in enumerate(data + b'\0'):
+                    self._rec_write(dptr + old + i, 1, b)
+                uc.mem_write(dptr - 8, struct.pack('<i', old + len(data)))
+                self._rec_write(dptr - 8, 4, old + len(data))
+            uc.mem_write(stack_args[0], struct.pack('<I', dptr))
+            self._rec_write(stack_args[0], 4, dptr)  # stack cell -> dropped
+            retval = stack_args[0]
         elif action == 'init_cstr':
             # thiscall CString default-ctor-shaped primitive: store a fixed
             # fixture buffer pointer (spec['val']) through ECX (`this`) as
