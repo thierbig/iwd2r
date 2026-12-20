@@ -114,15 +114,20 @@ def build(side, inp, pe, addrs, ctx):
     flist = blk_alloc(12)    # 6 x WORD frame indices
     frames = blk_alloc(24)   # 2 x frameTableEntry_st (12 B)
 
-    # scalar stack args as 'val' cells (nSequence, nFrame, bDoubleSize)
+    # scalar stack args as 'val' cells (nSequence, nFrame, bDoubleSize);
+    # seeded post-construction with set_arg -- Machine.start() pushes the
+    # cell values, so a cell left zeroed would push 0 for every set
     cells = []
-    for nm, v in (('nseq', inp['nseq']), ('nfrm', inp['nfrm']),
-                  ('dbl', inp['dbl'])):
+    for nm in ('nseq', 'nfrm', 'dbl'):
         a = blk_alloc(4)
         cells.append((nm, a, 4, 'val'))
 
     m = Machine(side, pe, addrs[side], 'thiscall', vm, CASE['this_size'],
                 cells)
+
+    m.set_arg('nseq', 0, pack('<I', inp['nseq']))
+    m.set_arg('nfrm', 0, pack('<I', inp['nfrm']))
+    m.set_arg('dbl', 0, pack('<I', inp['dbl']))
 
     m.uc.mem_write(seqs + 0, pack('<HH', 7, inp['start0']))
     m.uc.mem_write(seqs + 4, pack('<HH', 9, inp['start1']))
