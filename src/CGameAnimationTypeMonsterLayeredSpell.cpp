@@ -459,9 +459,6 @@ void CGameAnimationTypeMonsterLayeredSpell::ClearColorEffects(BYTE colorRange)
     switch (colorRange & 0xF0) {
     case 0x00:
         if (m_falseColor) {
-            m_g1VidCellBase.SetTintColor(RGB(CVidPalette::NO_TINT, CVidPalette::NO_TINT, CVidPalette::NO_TINT));
-            m_g2VidCellBase.SetTintColor(RGB(CVidPalette::NO_TINT, CVidPalette::NO_TINT, CVidPalette::NO_TINT));
-
             m_g1VidCellBase.DeleteRangeAffects(colorRange & 0xF);
             m_g2VidCellBase.DeleteRangeAffects(colorRange & 0xF);
 
