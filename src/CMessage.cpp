@@ -11168,7 +11168,7 @@ void CMessageAnimationChange::Run()
         if (pSprite->GetObjectType() == CGameObject::TYPE_SPRITE) {
             pSprite->UnequipAll(TRUE);
             if (pSprite->GetArea() != NULL) {
-                if (pSprite->GetVertListType() != CGameObject::LIST_FLIGHT) {
+                if (pSprite->m_animation.GetListType() != CGameObject::LIST_FLIGHT) {
                     pSprite->GetArea()->m_search.RemoveObject(CPoint(pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX,
                                                                   pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY),
                         pSprite->GetAIType().m_nEnemyAlly,
@@ -11177,11 +11177,20 @@ void CMessageAnimationChange::Run()
                         pSprite->field_7430);
                 }
             }
-            pSprite->GetAnimation()->SetAnimationType(m_animationId,
+            // The sprite's animation type object is replaced wholesale: the
+            // old one is deleted and the factory's fresh allocation is kept
+            // (exe 0x4F9729 je guard, 0x4F972D/0x4F972F push 1 + vtable slot 0
+            // deleting dtor, 0x4F9734 call SetAnimationType 0x6A1800,
+            // 0x4F9739 mov [esi],eax store through &m_animation).
+            if (pSprite->m_animation.m_animation != NULL) {
+                delete pSprite->m_animation.m_animation;
+            }
+            pSprite->m_animation.m_animation = CGameAnimationType::SetAnimationType(
+                m_animationId,
                 pSprite->GetBaseStats()->m_colors,
                 pSprite->GetDirection());
             if (pSprite->GetArea() != NULL) {
-                if (pSprite->GetVertListType() != CGameObject::LIST_FLIGHT) {
+                if (pSprite->m_animation.GetListType() != CGameObject::LIST_FLIGHT) {
                     pSprite->GetArea()->m_search.AddObject(CPoint(pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX,
                                                                pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY),
                         pSprite->GetAIType().m_nEnemyAlly,
