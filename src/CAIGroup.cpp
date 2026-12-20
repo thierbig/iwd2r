@@ -1818,6 +1818,13 @@ void CAIGroup::ClearActions()
     while (pos != NULL) {
         LONG memberId = static_cast<LONG>(reinterpret_cast<INT_PTR>(m_memberList.GetNext(pos)));
 
+        // exe 0x408757 (cmp edi,[0x851878]; the cell holds the
+        // INVALID_INDEX constant) / 0x40875f (je 0x408879): members
+        // holding INVALID_INDEX skip the deny handshake entirely.
+        if (memberId == CGameObjectArray::INVALID_INDEX) {
+            continue;
+        }
+
         CGameSprite* pSprite;
 
         BYTE rc;
