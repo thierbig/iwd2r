@@ -15,9 +15,11 @@ int CUtil::Compress(BYTE* pDest, DWORD* nDestSize, const BYTE* pSrc, DWORD nSrcS
     CSingleLock compressionLock(&ZLIB_CRITICAL_SECTION, FALSE);
     compressionLock.Lock(INFINITE);
 
-    uLongf nDestLen = *nDestSize;
-    int err = compress2(pDest, &nDestLen, pSrc, nSrcSize, nLevel);
-    *nDestSize = static_cast<DWORD>(nDestLen);
+    // The exe passes nDestSize straight through to the zlib worker
+    // (arg re-push dance 0x780b0c-24, call FUN_7c8830 0x780b25): zlib
+    // reads and writes *nDestSize itself; no local copy.
+    int err = compress2(pDest, reinterpret_cast<uLongf*>(nDestSize),
+                        pSrc, nSrcSize, nLevel);
 
     compressionLock.Unlock();
 
@@ -30,9 +32,17 @@ int CUtil::Uncompress(BYTE* dest, DWORD* destLen, const BYTE* source, DWORD sour
     CSingleLock decompressionLock(&ZLIB_CRITICAL_SECTION, FALSE);
     decompressionLock.Lock(INFINITE);
 
-    uLongf nDestLen = *destLen;
-    int err = uncompress(dest, &nDestLen, source, sourceLen);
-    *destLen = static_cast<DWORD>(nDestLen);
+    // The exe retries a failed call up to three times with the same
+    // arguments, the lock held throughout (attempt counter edi inc'd
+    // after the call 0x780bba, `test esi,esi; je` success exit 0x780bbb-d,
+    // `cmp edi,3; jb` back to the arg re-reads 0x780bbf-c2).
+    int err;
+    int attempts = 0;
+    do {
+        err = uncompress(dest, reinterpret_cast<uLongf*>(destLen),
+                         source, sourceLen);
+        ++attempts;
+    } while (err != 0 && attempts < 3);
 
     decompressionLock.Unlock();
 
