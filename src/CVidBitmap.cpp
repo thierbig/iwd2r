@@ -1010,7 +1010,10 @@ BOOL CVidBitmap::BltBmp24To32(DWORD* pSurface, LONG lPitch, BYTE* pData, const C
                 pData += 3;
             }
 
-            pSurface += -bmpSize.cx - lPitch / 4;
+            // 0x7CD6E8 computes the row stride with `sar eax, 2` (floor division)
+            // and the tail 0x7CD7D1-0x7CD7DB steps back by that many dwords, so
+            // a negative pitch must floor, not truncate toward zero.
+            pSurface += -bmpSize.cx - (lPitch >> 2);
             pData += nDataJump;
         }
     } else {
@@ -1020,7 +1023,10 @@ BOOL CVidBitmap::BltBmp24To32(DWORD* pSurface, LONG lPitch, BYTE* pData, const C
                 pData += 3;
             }
 
-            pSurface += -bmpSize.cx - lPitch / 4;
+            // 0x7CD7FE folds the row stride in bytes (`lea ecx, [eax + ecx * 4]`,
+            // i.e. lPitch + cx * 4) and the tail 0x7CD849 subtracts that BYTE
+            // count, so the pointer rewind is unaligned-safe byte math.
+            pSurface = (DWORD*)((BYTE*)pSurface - (lPitch + bmpSize.cx * 4));
             pData += nDataJump;
         }
     }
