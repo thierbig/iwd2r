@@ -267,11 +267,15 @@ CString CMemINIRes::GetLine()
         end++;
     }
 
-    if (end >= mDataLength) {
+    if (end < mDataLength) {
+        if (end >= mDataLength) {
+            mEOF = TRUE;
+        }
+
+        mFilePosition = end;
+    } else {
         mEOF = TRUE;
     }
-
-    mFilePosition = end;
 
     return str;
 }
