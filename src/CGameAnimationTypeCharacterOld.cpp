@@ -453,7 +453,7 @@ void CGameAnimationTypeCharacterOld::CalculateFxRect(CRect& rFx, CPoint& ptRefer
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
     // __LINE__: 21467
-    UTIL_ASSERT(m_currentVidCell != NULL && m_currentVidCellBase != NULL);
+    UTIL_ASSERT(m_currentVidCell != NULL);
 
     CPoint charCenter;
     m_currentVidCell->GetCurrentCenterPoint(charCenter, FALSE);
@@ -504,8 +504,7 @@ void CGameAnimationTypeCharacterOld::CalculateFxRect(CRect& rFx, CPoint& ptRefer
     }
 
     if (m_renderHelmet) {
-        if (m_currentVidCellHelmet != NULL
-            && m_currentVidCellHelmet->GetResRef().IsValid()) {
+        if (m_currentVidCellHelmet != NULL) {
             CPoint helmetCenter;
             m_currentVidCellHelmet->GetCurrentCenterPoint(helmetCenter, FALSE);
 
