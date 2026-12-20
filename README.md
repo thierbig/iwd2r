@@ -208,6 +208,8 @@ What a player can notice; the full list, with the developer-facing ones, is in [
 - Resolutions beyond the original four, `Resolution=desktop` and the `Height` and `Scale` keys are an extension in the style of IWD2EE.
 - Two copies can run against the same install, where the original refused to start a second.
 - On Windows a console window appears alongside the game window for now.
+- Where the original has a memory bug (a read or write past the end of an array, a missing NULL check, a leak, a double free), iwd2r keeps the safe behaviour instead of copying it. In normal play this is invisible; where the original would crash or corrupt memory, iwd2r does not. Each case is recorded in that function's evidence file as a `parity_waiver`.
+- Optional and off by default: the GPU presenter with its scaling filters, TrueType text, wider UI and world scales, and mouse-wheel camera zoom once it lands. With the defaults iwd2r draws exactly like the original.
 
 ## Credits
 
