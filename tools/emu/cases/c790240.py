@@ -120,11 +120,11 @@ def build(side, inp, pe, addrs, ctx):
 
 SETS = {
     # 3d arm: Initialize3d(hWnd, mode 3, 0), channels 2
-    'sv-3d': dict(hwnd=0x00A51234, sel=1, e1=3, chan=2),
+    'sv-3d': dict(hwnd=0x00A51234, sel=1, e1=3, chan=2),  # lint: ok (opaque hWnd value, never dereferenced)
     # 2d arm: Initialize(hWnd, mode 0), channels 1
-    'sv-2d': dict(hwnd=0x00A51234, sel=0, e1=0, chan=1),
+    'sv-2d': dict(hwnd=0x00A51234, sel=0, e1=0, chan=1),  # lint: ok (opaque hWnd value, never dereferenced)
     # ctor returns NULL: join skipped, flag NOT set, returns 0
-    'sv-null': dict(hwnd=0x00A51234, sel=1, e1=3, chan=2, null_obj=True),
+    'sv-null': dict(hwnd=0x00A51234, sel=1, e1=3, chan=2, null_obj=True),  # lint: ok (opaque hWnd value, never dereferenced)
     # zero channels from the virtual (exe body xor al,al): flag still set
-    'sv-nochan': dict(hwnd=0x00A51234, sel=0, e1=2, chan=0),
+    'sv-nochan': dict(hwnd=0x00A51234, sel=0, e1=2, chan=0),  # lint: ok (opaque hWnd value, never dereferenced)
 }
