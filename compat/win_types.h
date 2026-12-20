@@ -156,6 +156,7 @@ struct WIN32_FIND_DATAA {
     DWORD dwFileAttributes;
     FILETIME ftCreationTime, ftLastAccessTime, ftLastWriteTime;
     DWORD nFileSizeHigh, nFileSizeLow;
+    DWORD dwReserved0, dwReserved1;
     char cFileName[MAX_PATH];
     char cAlternateFileName[14];
 };
