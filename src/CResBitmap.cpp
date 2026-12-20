@@ -173,7 +173,10 @@ void CResBitmap::GetImageDimensions(CSize& size, BOOL bDoubleSize)
         size.cx = pBitmapInfoHeader->biWidth;
         size.cy = pBitmapInfoHeader->biHeight;
 
-        if (bDoubleSize) {
+        // NOTE: 0x77ef94-9c skips the doubling for 4bpp bitmaps -- they are
+        // stored at full resolution, like the halving guards in
+        // GetPixelValue (0x77f0b7-be) and GetPixelColor.
+        if (bDoubleSize && pBitmapInfoHeader->biBitCount != 4) {
             size.cx *= 2;
             size.cy *= 2;
         }
