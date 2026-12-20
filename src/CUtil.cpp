@@ -20,10 +20,16 @@ int CUtil::Compress(BYTE* pDest, DWORD* nDestSize, const BYTE* pSrc, DWORD nSrcS
     // reads and writes *nDestSize itself; no local copy.
     // The exe hands its DWORD* straight to zlib (uLongf is 4 bytes on
     // Win32); on LP64 uLongf is 8 bytes, so marshal through a temporary
-    // instead of writing past the caller's DWORD.
-    uLongf nDestLen = *nDestSize;
-    int err = compress2(pDest, &nDestLen, pSrc, nSrcSize, nLevel);
-    *nDestSize = static_cast<DWORD>(nDestLen);
+    // instead of writing past the caller's DWORD; where uLongf is 4 bytes
+    // (Win32, Win64) the pointer goes straight through, as in the exe.
+    int err;
+    if constexpr (sizeof(uLongf) == sizeof(DWORD)) {
+        err = compress2(pDest, reinterpret_cast<uLongf*>(nDestSize), pSrc, nSrcSize, nLevel);
+    } else {
+        uLongf nDestLen = *nDestSize;
+        err = compress2(pDest, &nDestLen, pSrc, nSrcSize, nLevel);
+        *nDestSize = static_cast<DWORD>(nDestLen);
+    }
 
     compressionLock.Unlock();
 
@@ -45,9 +51,13 @@ int CUtil::Uncompress(BYTE* dest, DWORD* destLen, const BYTE* source, DWORD sour
     do {
         // Same LP64 marshalling as Compress; write back each attempt so a
         // retry sees what zlib left in *destLen, as the exe's does.
-        uLongf nDestLen = *destLen;
-        err = uncompress(dest, &nDestLen, source, sourceLen);
-        *destLen = static_cast<DWORD>(nDestLen);
+        if constexpr (sizeof(uLongf) == sizeof(DWORD)) {
+            err = uncompress(dest, reinterpret_cast<uLongf*>(destLen), source, sourceLen);
+        } else {
+            uLongf nDestLen = *destLen;
+            err = uncompress(dest, &nDestLen, source, sourceLen);
+            *destLen = static_cast<DWORD>(nDestLen);
+        }
         ++attempts;
     } while (err != 0 && attempts < 3);
 
