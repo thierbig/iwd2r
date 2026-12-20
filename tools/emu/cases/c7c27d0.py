@@ -150,33 +150,39 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['igc_orig'] if side == 'orig'
                 else addrs['igc_ours'],
                 'conv': 'cdecl', 'nargs': 1, 'pop': igc_pop,
-                'arg_masks': [None], 'ret': inp['himc']})
+                # plain top-level 'ret' is DEAD on action-less stubs
+                # (machine.py falls into spec.get('default', {})) -- the
+                # first draft returned 0 and null-contexted every set
+                'arg_masks': [None], 'default': {'ret': inp['himc']}})
     m.add_stub({'name': 'ImmGetCompositionStringA', 'kind': 'code',
                 'addr': addrs['igcs_orig'] if side == 'orig'
                 else addrs['igcs_ours'],
                 'conv': 'cdecl', 'nargs': 4, 'pop': igcs_pop,
-                'arg_masks': [None, 0, None, 0],
+                # NO arg_masks: the GCS constant (row-4 finding 1) and the
+                # fill dwBufLen compare FULL-WIDTH -- masks would silently
+                # hide exactly the differences this case pins
                 'rets': list(inp['rets']),
                 'rets_writes': list(inp['rets_writes'])})
     m.add_stub({'name': 'ImmReleaseContext', 'kind': 'code',
                 'addr': addrs['irc_orig'] if side == 'orig'
                 else addrs['irc_ours'],
                 'conv': 'cdecl', 'nargs': 2, 'pop': irc_pop,
-                'arg_masks': [None, None], 'ret': 1})
+                'arg_masks': [None, None], 'default': {'ret': 1}})
 
     # CCriticalSection Lock/Unlock: inline_ok both sides (exe vcalls
     # +0xC/+0x14, ours +4/+8); ret 1 so m_bAcquired drives the unlock.
     m.add_stub({'name': 'CCriticalSection::Lock', 'kind': 'code',
                 'addr': LOCK_S, 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
-                'arg_masks': [0, 0], 'ret': 1, 'inline_ok': True})
+                'arg_masks': [0, 0], 'default': {'ret': 1},
+                'inline_ok': True})
     m.add_stub({'name': 'CCriticalSection::Unlock', 'kind': 'code',
                 'addr': UNLOCK_S, 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
-                'ret': 0, 'inline_ok': True})
+                'default': {'ret': 0}, 'inline_ok': True})
 
     # The compared engine callback (fires only in a3 sets).
     m.add_stub({'name': 'CActiveEngine::OnKeyDown', 'kind': 'code',
                 'addr': ONKEY_S, 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
-                'arg_masks': [0, 0], 'ret': 1})
+                'arg_masks': [0, 0], 'default': {'ret': 1}})
 
     # CString ops.  assign + ours' ctor inline_ok (stream seam); += and
     # dtor are 1:1 COMPARED calls whose writes carry the copy.
@@ -209,8 +215,10 @@ def build(side, inp, pe, addrs, ctx):
     return m
 
 
-_PAYLOAD_ABC = [(0x434241, 3)]                    # "ABC"
-_PAYLOAD_RESULT = [(0x55534552, 4), (0x544C, 2)]  # "RESULT"
+# rets_writes items are (slot, [(value, nbytes), ...]) pairs -- slot 2 =
+# lpBuffer.  0x434241/3B = "ABC"; 0x55534552/4B + 0x544C/2B = "RESULT".
+_PAYLOAD_ABC = [(2, [(0x434241, 3)])]
+_PAYLOAD_RESULT = [(2, [(0x55534552, 4), (0x544C, 2)])]
 
 SETS = {
     # full path: probe1 3 "ABC" -> field_130; a3 -> probe2 6 "RESULT",
