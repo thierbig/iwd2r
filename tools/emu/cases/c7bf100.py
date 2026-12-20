@@ -65,7 +65,7 @@ SETS = {
     'shadow-flag': dict(flags=0x00800000,
                         entry0=0x0000FF00, entry1=0x00000000, palseed=0x2C),
     # both bits: 0x400000 check takes priority -> 1
-    'both-flags': dict(flags=0x00C00000,
+    'both-flags': dict(flags=0x00C00000,  # lint: ok (flag value, not an address)
                        entry0=0x0000FF00, entry1=0x00000000, palseed=0x63),
     # default arm, entry 1 == SHADOW_RGBQUAD (0) -> 2
     'shadow-match': dict(flags=0,

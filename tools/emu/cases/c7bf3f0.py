@@ -74,7 +74,7 @@ SETS = {
     # last entry
     'entry-255': dict(entry=255, color=0x00000000, palseed=0x7E),
     # mid-range entry inside the sub-range band
-    'entry-88': dict(entry=88, color=0x00FF8040, palseed=0xA5),
+    'entry-88': dict(entry=88, color=0x00FF8040, palseed=0xA5),  # lint: ok (COLORREF value)
     # COLORREF with a nonzero high byte: stores must ignore it and the
     # returned old dword must keep its seeded reserved byte
     'color-reserved-byte': dict(entry=7, color=0xFF102030, palseed=0x63),
