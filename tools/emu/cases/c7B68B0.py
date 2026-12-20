@@ -109,7 +109,8 @@ def build(side, inp, pe, addrs, ctx):
     return m
 
 
-_BASE = dict(x=0x01010101, y=0x23232323, trans=1,
+_BASE = dict(x=0x01010101,  # lint: ok dwX coordinate value, not an address
+             y=0x23232323, trans=1,
              rect=(0x11111111, 0x33333333, 0x22222222, 0x45444444))
 
 SETS = {k: dict(_BASE, **v) for k, v in {

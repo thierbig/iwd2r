@@ -154,9 +154,9 @@ def build(side, inp, pe, addrs, ctx):
 
 
 SETS = {
-    'set1-ok-engine':    dict(engine=1, fs=1, hwnd=0x00ABCD00, vidmode=0x11110000, init_ret=1),
-    'set2-no-engine':    dict(engine=0, fs=1, hwnd=0x00ABCD00, vidmode=0x11110000, init_ret=1),
-    'set3-init-fail':    dict(engine=1, fs=0, hwnd=0x00ABCD01, vidmode=0x22220000, init_ret=0),
+    'set1-ok-engine':    dict(engine=1, fs=1, hwnd=0x00ABCD00, vidmode=0x11110000, init_ret=1),  # lint: ok HWND sentinel value, not an address
+    'set2-no-engine':    dict(engine=0, fs=1, hwnd=0x00ABCD00, vidmode=0x11110000, init_ret=1),  # lint: ok HWND sentinel value, not an address
+    'set3-init-fail':    dict(engine=1, fs=0, hwnd=0x00ABCD01, vidmode=0x22220000, init_ret=0),  # lint: ok HWND sentinel value, not an address
     'set4-hwnd-null':    dict(engine=1, fs=0, hwnd=0x00000000, vidmode=0x11110000, init_ret=1),
-    'set5-fs0-vidmode':  dict(engine=1, fs=0, hwnd=0x00ABCD02, vidmode=0x33330000, init_ret=1),
+    'set5-fs0-vidmode':  dict(engine=1, fs=0, hwnd=0x00ABCD02, vidmode=0x33330000, init_ret=1),  # lint: ok HWND sentinel value, not an address
 }
