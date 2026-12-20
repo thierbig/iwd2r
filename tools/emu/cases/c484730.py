@@ -103,37 +103,45 @@ CASE = {
 
 SETS = {
     # no replies at all: pure early-out walk.
-    'empty': dict(replies=[], marker=0, rgb=0x00C0C0C0),
+    'empty': dict(replies=[], marker=0,
+                  rgb=0x00C0C0C0),  # lint: ok (COLORREF value)
     # hit with removeIfPicked 0 and a live position: RemoveText AND the
     # full display arm (Fetch strref == this reply's text).
     'marker_live': dict(replies=[dict(flags=0, text=0x1000, pos=0x111,
                                       rip=0)],
-                        marker=0, rgb=0x00FF0000),
+                        marker=0,
+                        rgb=0x00FF0000),  # lint: ok (COLORREF value)
     # hit with removeIfPicked 1: RemoveText fires, display arm skipped.
     'marker_rip': dict(replies=[dict(flags=0, text=0x1000, pos=0x111,
                                      rip=1)],
-                       marker=0, rgb=0x00C0C0C0),
+                       marker=0,
+                       rgb=0x00C0C0C0),  # lint: ok (COLORREF value)
     # marker reply exists but displayPosition NULL: walked, not removed.
     'marker_nopos': dict(replies=[dict(flags=0, text=0x1000, pos=0,
                                        rip=0)],
-                         marker=0, rgb=0x00C0C0C0),
+                         marker=0,
+                         rgb=0x00C0C0C0),  # lint: ok (COLORREF value)
     # marker reply has flags 0x20: skipped by the first guard.
     'marker_flags': dict(replies=[dict(flags=0x20, text=0x1000, pos=0x111,
                                        rip=0)],
-                         marker=0, rgb=0x00C0C0C0),
+                         marker=0,
+                         rgb=0x00C0C0C0),  # lint: ok (COLORREF value)
     # marker -1 / == count: never matches -> no display arm.
     'marker_neg': dict(replies=[dict(flags=0, text=0x1000, pos=0x111,
                                      rip=0)],
-                       marker=-1, rgb=0x00C0C0C0),
+                       marker=-1,
+                       rgb=0x00C0C0C0),  # lint: ok (COLORREF value)
     'marker_oob': dict(replies=[dict(flags=0, text=0x1000, pos=0x111,
                                      rip=0)],
-                       marker=1, rgb=0x00C0C0C0),
+                       marker=1,
+                       rgb=0x00C0C0C0),  # lint: ok (COLORREF value)
     # two replies, marker 1: RemoveText x2, display shows reply 1's text.
     'two_marker1': dict(replies=[dict(flags=0, text=0x1000, pos=0x111,
                                       rip=0),
                                  dict(flags=0, text=0x2000, pos=0x222,
                                       rip=0)],
-                        marker=1, rgb=0x00C0C0C0),
+                        marker=1,
+                        rgb=0x00C0C0C0),  # lint: ok (COLORREF value)
 }
 
 
