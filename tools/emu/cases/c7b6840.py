@@ -47,8 +47,6 @@ compared, so a swapped/dropped/duplicated argument is a real DIFF.
 import struct
 from pathlib import Path
 
-from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
-
 CASE = {
     'name': 'CVidBlitter::Blt',
     'short': 'blitter-blt',
@@ -73,6 +71,9 @@ CASE = {
 
 
 def build(side, inp, pe, addrs, ctx):
+    # unicorn only loads in the emu venv -- import inside build (case contract)
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+
     a = lambda n: addrs[n if side == 'orig' else n + '_ours']
     if side == 'ours':
         from layout import our_offsets
