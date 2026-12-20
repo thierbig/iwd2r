@@ -90,8 +90,11 @@ scale between the original 1× and about 0.5× (zoomed out) or 2× (zoomed in), 
 its own scale, and scrolling becomes sub-pixel. The simulation is untouched: pathing, fog
 reveal, picking and triggers still happen in world coordinates at the original resolution.
 
-- Deliverable: mouse-wheel zoom with sane limits, a zoom-to-cursor option, scrolling that
-  does not snap to 1× pixels, and picking that stays exact at every zoom.
+- Required: camera zoom on the mouse wheel. Over the game world the wheel zooms in and out
+  (zoom-to-cursor, so the point under the pointer stays put), within `Zoom Min`/`Zoom Max`;
+  over a UI panel or list the wheel keeps doing what it does in the original.
+- Deliverable: the wheel zoom above, scrolling that does not snap to 1× pixels, and picking
+  that stays exact at every zoom.
 - Verification: at zoom 1 the frame equals phase 1's; at other zooms the picked object for
   a click equals what the engine picks at 1× for the same world point (a replay with
   `IWD2R_SHOT_PRESENTED` shots plus the state dump).
