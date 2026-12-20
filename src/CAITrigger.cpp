@@ -90,13 +90,26 @@ void CAITrigger::Read(const CString& sData)
 
     CString v1 = CAIUtil::ReadTo(sMutableData, CString("OB\n"), FALSE);
 
+    // exe fmt literal is "%d %ld %ld %ld %ld " (0x420EA0); on Win32 %ld is
+    // 4 bytes. Our LONG is int32_t, so %ld would write 8 bytes on LP64, and
+    // %d into the SHORT m_triggerID writes 4: scan through ints instead.
+    int nTriggerID = 0;
+    int nSpecificID = 0;
+    int nFlags = 0;
+    int nSpecific2 = 0;
+    int nSpecific3 = 0;
     sscanf(v1,
-        "%d %ld %ld %ld %ld ",
-        &m_triggerID,
-        &m_specificID,
-        &m_flags,
-        &m_specific2,
-        &m_specific3);
+        "%d %d %d %d %d ",
+        &nTriggerID,
+        &nSpecificID,
+        &nFlags,
+        &nSpecific2,
+        &nSpecific3);
+    m_triggerID = static_cast<SHORT>(nTriggerID);
+    m_specificID = nSpecificID;
+    m_flags = nFlags;
+    m_specific2 = nSpecific2;
+    m_specific3 = nSpecific3;
 
     m_string1 = CAIUtil::ReadBetween(sMutableData, CString('"'));
     m_string2 = CAIUtil::ReadBetween(sMutableData, CString('"'));
