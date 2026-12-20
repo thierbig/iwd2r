@@ -94,7 +94,9 @@ CPathSearch::CPathSearch(CPathNode** pListGrid)
     m_pListGrid = pListGrid;
     m_pathBegin = NULL;
     m_nPathNodes = 0;
-    m_pathCurrent = 0;
+    // NOTE: starts at -1 (exe ctor 0x51D653: `movw $0xffff,0x16(%edi)`); 0
+    // would alias an unused node index.
+    m_pathCurrent = -1;
     m_pathSmooth = TRUE;
 }
 
