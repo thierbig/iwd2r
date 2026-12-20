@@ -21,6 +21,7 @@ public:
     {
     }
     void Shot(const std::string& name, int line) override { events_.Shot(name, line); }
+    void Spawn(const std::string& resRef, int line) override { events_.Spawn(resRef, line); }
     void Quit(int line) override { events_.Quit(line); }
     void Checkpoint(const std::string& name, int line) override { events_.Checkpoint(name, line); }
 

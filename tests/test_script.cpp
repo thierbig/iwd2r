@@ -179,6 +179,10 @@ namespace {
 struct RecordingEffects : platform::script::Effects {
     std::vector<std::string> calls;
     void Shot(const std::string& name, int line) override { calls.push_back("shot " + name + " " + std::to_string(line)); }
+    void Spawn(const std::string& resRef, int line) override
+    {
+        calls.push_back("spawn " + resRef + " " + std::to_string(line));
+    }
     void Quit(int line) override { calls.push_back("quit " + std::to_string(line)); }
     void Checkpoint(const std::string& name, int line) override
     {
@@ -201,6 +205,33 @@ TEST_CASE("script player calls its driver's effects", "[script]")
     CHECK(effects.calls == std::vector<std::string> { "checkpoint a 1", "shot b 3", "checkpoint c 4", "quit 5" });
     CHECK_FALSE(player.Running());
     CHECK(player.Line() == 0);
+}
+
+TEST_CASE("script spawn names a creature resref and takes no frame", "[script]")
+{
+    const std::vector<Command> c = ParseOk("spawn 53ZEPH\nwait 1\n");
+    REQUIRE(c.size() == 2);
+    CHECK(c[0].verb == Verb::Spawn);
+    CHECK(c[0].text == "53ZEPH");
+    CHECK(c[0].line == 1);
+    CHECK(ParseOk("spawn 60GUARDI\n")[0].text == "60GUARDI");
+    CHECK(ParseOk("spawn a_123456\n")[0].text == "a_123456");
+    CHECK(ParseError("spawn\n") == "line 1: spawn needs one resref");
+    CHECK(ParseError("spawn a b\n") == "line 1: spawn needs one resref");
+    CHECK(ParseError("spawn 123456789\n") == "line 1: spawn resref must be 1-8 letters, digits or _");
+    CHECK(ParseError("spawn a-b\n") == "line 1: spawn resref must be 1-8 letters, digits or _");
+    CHECK(ParseError("spawn a/b\n") == "line 1: spawn resref must be 1-8 letters, digits or _");
+
+    // Instant, like shot: the player's effects get it in order and the wait
+    // after it starts at once.
+    platform::script::Player player;
+    RecordingEffects effects;
+    player.Start(ParseOk("spawn 53ZEPH\nwait 1\n"), 800, 600);
+    CHECK_FALSE(player.Advance(effects)); // spawn, then wait 1 starts
+    CHECK(effects.calls == std::vector<std::string> { "spawn 53ZEPH 1" });
+    CHECK(player.Line() == 2);
+    CHECK(player.Advance(effects));
+    CHECK(effects.calls == std::vector<std::string> { "spawn 53ZEPH 1" });
 }
 
 TEST_CASE("script origin selects UI or screen coordinates", "[script]")
