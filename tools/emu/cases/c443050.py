@@ -112,7 +112,7 @@ SETS = {
     # count 0: jle arm, no allocation, ppData stays NULL, return 0.
     'empty': {'recs': ()},
     # one record.
-    'one': {'recs': ((2, 0, 0x00FF8000, 30),)},
+    'one': {'recs': ((2, 0, 0x00FF8000, 30),)},  # lint: ok (tint color value)
     # three records: all-zero fields, 0xFF extremes, tint straddling
     # the exe's two dword copies (bytes 2-5).
     'three': {'recs': ((0, 0, 0, 0), (0xFF, 0xFF, 0xFFFFFFFF, 0xFF),
@@ -120,7 +120,9 @@ SETS = {
     # five records: tint values from the c4430a0 Unmarshal sets
     # (round-trip shape), including in-image-range values the
     # vptr_norm zap pass would corrupt.
-    'five': {'recs': ((2, 0x10, 0x00C0C0C0, 5), (0x3F, 0xC0, 0x00FF0000, 10),
-                      (0, 0xFF, 0x00FF8000, 15), (0xFF, 0, 0x007FFFFF, 20),
+    'five': {'recs': ((2, 0x10, 0x00C0C0C0, 5),  # lint: ok (tint color value)
+                      (0x3F, 0xC0, 0x00FF0000, 10),  # lint: ok (tint color value)
+                      (0, 0xFF, 0x00FF8000, 15),  # lint: ok (tint color value)
+                      (0xFF, 0, 0x007FFFFF, 20),
                       (0x7F, 0x81, 0xFFFFFFFF, 25))},
 }
