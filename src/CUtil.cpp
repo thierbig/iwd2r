@@ -212,6 +212,14 @@ BYTE CUtil::SplitString(CVidFont* pTextFont, const CString& sSource, WORD nLineL
 // 0x781100
 int CUtil::Find(const CString& sString, char ch, int start)
 {
+    // Exe 0x78110B-0x781120: with the DBCS flag set, IsDBCSLeadByte(ch)
+    // short-circuits the whole search to -1 before the loop -- a
+    // lead-byte search char never matches (the gate is on ch, not on
+    // the string bytes).
+    if (g_pChitin->field_1A0 && IsDBCSLeadByte(ch)) {
+        return -1;
+    }
+
     int nIndex = start;
     while (nIndex < sString.GetLength()) {
         if (g_pChitin->field_1A0 && IsDBCSLeadByte(sString[nIndex])) {
