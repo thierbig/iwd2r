@@ -95,15 +95,22 @@ void CBaldurProjector::sub_43E300(HBINK bnk)
 
         m_pfnBinkDoFrame(bnk);
 
-        do {
-            if (pSurface->Lock(NULL, &surfaceDesc, DDLOCK_WAIT, NULL) == DDERR_SURFACELOST) {
-                if (pSurface->Restore() == DD_OK) {
-                    continue;
-                } else {
-                    break;
-                }
+        // 0x43E5A3: a lost back surface is restored and re-locked in a loop
+        // (0x43E5C3 re-Lock, 0x43E5CB je 0x43E5AA) until the lock stops
+        // returning DDERR_SURFACELOST; a failed restore (0x43E5B1 test eax,
+        // 0x43E5B3 jne 0x43E61A) skips the composite straight to the
+        // NextFrame gate below.
+        HRESULT hr = pSurface->Lock(NULL, &surfaceDesc, DDLOCK_WAIT, NULL);
+
+        while (hr == DDERR_SURFACELOST) {
+            if (pSurface->Restore() != DD_OK) {
+                break;
             }
 
+            hr = pSurface->Lock(NULL, &surfaceDesc, DDLOCK_WAIT, NULL);
+        }
+
+        if (hr != DDERR_SURFACELOST) {
             m_pfnBinkCopyToBuffer(bnk,
                 surfaceDesc.lpSurface,
                 surfaceDesc.lPitch,
@@ -115,7 +122,7 @@ void CBaldurProjector::sub_43E300(HBINK bnk)
             pSurface->Unlock(surfaceDesc.lpSurface);
 
             g_pChitin->pActiveEngine->pVidMode->Flip(FALSE);
-        } while (0);
+        }
 
         if (bnk->frame_num != bnk->frames) {
             m_pfnBinkNextFrame(bnk);
