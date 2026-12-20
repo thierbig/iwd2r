@@ -91,7 +91,7 @@ void CAITrigger::Read(const CString& sData)
     CString v1 = CAIUtil::ReadTo(sMutableData, CString("OB\n"), FALSE);
 
     sscanf(v1,
-        "%d %d %d %d %d ",
+        "%d %ld %ld %ld %ld ",
         &m_triggerID,
         &m_specificID,
         &m_flags,
