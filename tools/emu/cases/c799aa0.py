@@ -40,6 +40,7 @@ CASE = {
     'this_size': 0x400,    # +0x40 pixel window; ~rx2 bytes max written
     'members': (),
     'field_mapped': False,
+    'extra': {},
     'returns': 'u32',
     'vptr_norm': True,     # normalizes [this+0]; the window starts +0x40
 }

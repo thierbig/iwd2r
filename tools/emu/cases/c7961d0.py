@@ -84,14 +84,18 @@ def build(side, inp, pe, addrs, ctx):
     pt = blk_alloc(8)
     ax = blk_alloc(8)
     ddsd = blk_alloc(0x6C)
-    rclip = 0 if inp['rclip_null'] else blk_alloc(0x10)
+    rclip = blk_alloc(0x10)
+    zeroc = blk_alloc(4)
     color = blk_alloc(4)
 
+    # NULL pointer arg must be a 'val' cell holding 0: a 'ref' cell is
+    # seeded by the Machine (nbytes at the cell), so cell 0 faults.
     m = Machine(side, pe, addrs[side], 'thiscall', vm, size,
                 [('pt', pt, 8, 'ref'),
                  ('axis', ax, 8, 'ref'),
                  ('ddsd', ddsd, 0x6C, 'ref'),
-                 ('rClip', rclip, 0x10, 'ref'),
+                 ('rClip', zeroc, 4, 'val') if inp['rclip_null']
+                 else ('rClip', rclip, 0x10, 'ref'),
                  ('color', color, 4, 'val')])
 
     # fake vtable at this+0 (over the normalized vptr): one stub per
