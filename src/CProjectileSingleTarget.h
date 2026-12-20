@@ -103,7 +103,15 @@ public:
     /* 02DA */ LONG m_nHalfWidth;
     /* 02DE */ std::string m_sPuff;
     /* 02EE */ LONG field_2EE;
-    /* 02F2 */ std::vector<CPoint> m_puffPoints;
+    // The exe has one more 4-byte field at 0x2F2 here (between field_2EE and
+    // the vector); ours does not declare a member for it, so exe 0x2F2-0x2F5
+    // stays exe-only in the field map.  exe evidence for the vector base
+    // 0x2F6: Fire pushes the puff points via the insert helper with
+    // ecx = this+0x2F2 and container fields at +4/+8/+C (0x57A4BB/0x57A4E9
+    // -> 0x57AB70), and sub_88's puff loop walks [this+0x2F6] against
+    // [this+0x2FA] (0x57A99A/0x57A9A0).  m_nPuffSpacing stays at 0x302
+    // (idivl 0x302(%esi) at 0x579FA9).
+    /* 02F6 */ std::vector<CPoint> m_puffPoints;
     /* 0302 */ LONG m_nPuffSpacing;
     /* 0306 */ LONG m_nPuffSpeed;
     /* 030A */ LONG m_nPuffSpeedRandom;
