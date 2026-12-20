@@ -302,6 +302,13 @@ void CUtil::MakeReverse(CString& sString)
 // 0x7815D0
 BOOL CUtil::IsDBCSTrailByte(const CString& sString, int end)
 {
+    // Exe 0x7815E2-0x7815EC: end past the string length returns FALSE
+    // before the loop -- no IsDBCSLeadByte call, no out-of-bounds
+    // char reads.
+    if (end >= sString.GetLength()) {
+        return FALSE;
+    }
+
     // NOTE: Looks odd.
     int v1 = -2;
 
