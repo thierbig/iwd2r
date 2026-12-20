@@ -1331,6 +1331,7 @@ SHORT CGameAnimationTypeMonsterIcewindNew::SetSequence(SHORT nSequence)
             m_currentVidCellWeaponBase = &m_deVidCellWeaponBase;
             m_currentVidCellWeaponExtend = &m_deVidCellWeaponExtend;
         }
+        break;
     case 6:
         if (m_currentBamSequence != 0
             || m_currentVidCellBase != &m_sdVidCellBase) {
@@ -1451,8 +1452,8 @@ SHORT CGameAnimationTypeMonsterIcewindNew::SetSequence(SHORT nSequence)
         }
         break;
     case 17:
-        m_currentVidCellBase = &m_a1VidCellBase;
-        m_currentVidCellExtend = &m_a1VidCellExtend;
+        m_currentVidCellBase = &m_slVidCellBase;
+        m_currentVidCellExtend = &m_slVidCellExtend;
         m_currentBamSequence = 0;
         if (m_currentVidCellWeapon != NULL) {
             m_currentVidCellWeaponBase = &m_slVidCellWeaponBase;

@@ -834,7 +834,7 @@ SHORT CGameAnimationTypeAmbient::SetSequence(SHORT nSequence)
     case 10:
         m_currentVidCellBase = &m_g1VidCellBase;
         m_currentVidCellExtend = &m_g1VidCellExtend;
-        m_currentBamSequence = 10;
+        m_currentBamSequence = 0;
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
