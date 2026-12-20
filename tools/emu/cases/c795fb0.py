@@ -31,7 +31,7 @@ CASE = {
     'name': 'CVidMode::ApplyFadeAmount(COLORREF)',
     'short': 'c795fb0',
     'exe': 0x795FB0,
-    'ours': '?ApplyFadeAmount@CVidMode@@QAEKK@Z',
+    'ours': '?ApplyFadeAmount@CVidMode@@QAEII@Z',  # COLORREF mangles as 'I'
     'convention': 'thiscall',
     'this_class': 'CVidMode',
     'this_size': 0x100,
