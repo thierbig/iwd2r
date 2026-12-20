@@ -7130,7 +7130,7 @@ BOOLEAN CBaldurMessage::OnReformPartyAnnounce(INT nMsgFrom, BYTE* pData, DWORD d
     }
 
     pWorld->m_bPausedBeforePickParty = pWorld->m_bPaused;
-    pWorld->TimerSynchronousUpdate();
+    pWorld->CheckEnableLeftPanel();
 
     return TRUE;
 }
