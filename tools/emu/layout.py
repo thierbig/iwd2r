@@ -65,7 +65,7 @@ FieldMap = namedtuple('FieldMap', 'map exe_only ours_only')
 
 # ------------------------------------------------------------ header parsing
 
-_CLASS_RE = re.compile(r'^\s*(?:class|struct)\s+([A-Za-z_]\w*)\s*'
+_CLASS_RE = re.compile(r'^\s*(?:typedef\s+)?(?:class|struct)\s+([A-Za-z_]\w*)\s*'
                        r'(?::\s*([^{;]+))?\s*\{', re.MULTILINE)
 _MEMBER_RE = re.compile(r'/\*\s*(?:0[xX])?([0-9A-Fa-f]{3,8})\s*\*/\s*([^;{}]+);')
 # `Type  name`, `Type  name[N]`, `Type  name = init`, `Type* name`
