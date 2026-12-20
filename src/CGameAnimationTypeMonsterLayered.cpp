@@ -528,6 +528,7 @@ void CGameAnimationTypeMonsterLayered::ClearColorEffectsAll()
 
     for (BYTE colorRange = 0; colorRange < CVidPalette::NUM_RANGES; colorRange++) {
         ClearColorEffects(colorRange);
+        ClearColorEffects(colorRange | 0x10);
     }
 }
 

@@ -744,6 +744,38 @@ void CGameAnimationTypeMonsterLayeredSpell::SetColorEffectAll(BYTE effectType, C
             }
         }
     }
+
+    if (m_currentVidCellWeapon != NULL) {
+        if (m_falseColor) {
+            for (BYTE colorRange = 0; colorRange < CVidPalette::NUM_RANGES; colorRange++) {
+                SetColorEffect(effectType, colorRange | 0x10, tintColor, periodLength);
+            }
+        } else {
+            if (effectType != 0) {
+                m_g1VidCellWeaponBase.AddResPaletteAffect(effectType, tintColor, periodLength);
+                m_g2VidCellWeaponBase.AddResPaletteAffect(effectType, tintColor, periodLength);
+
+                m_g1VidCellWeaponBase.SuppressTint(0);
+                m_g2VidCellWeaponBase.SuppressTint(0);
+
+                if (!MIRROR_BAM) {
+                    m_g1VidCellWeaponExtend.AddResPaletteAffect(effectType, tintColor, periodLength);
+                    m_g2VidCellWeaponExtend.AddResPaletteAffect(effectType, tintColor, periodLength);
+
+                    m_g1VidCellWeaponExtend.SuppressTint(0);
+                    m_g2VidCellWeaponExtend.SuppressTint(0);
+                }
+            } else {
+                m_g1VidCellWeaponBase.SetTintColor(tintColor);
+                m_g2VidCellWeaponBase.SetTintColor(tintColor);
+
+                if (!MIRROR_BAM) {
+                    m_g1VidCellWeaponExtend.SetTintColor(tintColor);
+                    m_g2VidCellWeaponExtend.SetTintColor(tintColor);
+                }
+            }
+        }
+    }
 }
 
 // 0x6C17E0
