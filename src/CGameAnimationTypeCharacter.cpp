@@ -282,6 +282,7 @@ CGameAnimationTypeCharacter::CGameAnimationTypeCharacter(USHORT animationID, BYT
                 m_heightCodeHelmet = "WQN";
                 m_heightCode = m_heightCodeHelmet;
             }
+            break;
         default:
             // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
             // __LINE__: 18029
@@ -440,6 +441,7 @@ CGameAnimationTypeCharacter::CGameAnimationTypeCharacter(USHORT animationID, BYT
             m_colorBlood = 34;
             m_bDetectedByInfravision = FALSE;
             m_nSndFreq = 5;
+            break;
         default:
             // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
             // __LINE__: 18218

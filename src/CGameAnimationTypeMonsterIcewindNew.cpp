@@ -10,6 +10,7 @@ CGameAnimationTypeMonsterIcewindNew::CGameAnimationTypeMonsterIcewindNew(USHORT 
     : m_charPalette(CVidPalette::TYPE_RANGE)
     , m_weaponPalette(CVidPalette::TYPE_RANGE)
 {
+    m_animationID = animationID;
     field_34E6 = 0;
     m_renderWeapons = TRUE;
     field_34E2 = 0;

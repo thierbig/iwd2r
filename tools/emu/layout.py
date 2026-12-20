@@ -38,7 +38,7 @@ CACHE_VERSION = 3
 
 # VC6/Win32 scalar and MFC types appearing as data members in src/*.h.
 HEADER_BUILTIN = {
-    'void': 0, 'char': 1, 'signed char': 1, 'unsigned char': 1, 'BYTE': 1,
+    'void': 0, 'char': 1, 'signed char': 1, 'unsigned char': 1, 'BYTE': 1, 'CHAR': 1,
     'BOOLEAN': 1, 'bool': 1, 'short': 2, 'SHORT': 2, 'unsigned short': 2,
     'USHORT': 2, 'WORD': 2, 'wchar_t': 2, 'int': 4, 'signed int': 4,
     'unsigned int': 4, 'UINT': 4, 'unsigned': 4, 'long': 4, 'LONG': 4,

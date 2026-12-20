@@ -711,7 +711,7 @@ void CGameAnimationTypeCharacterOld::ChangeDirection(SHORT nDirection)
     }
 
     m_currentVidCellShadow->SequenceSet(8 * m_currentBamSequence + m_currentBamDirection / 2);
-    m_currentVidCell->FrameSet(nFrame);
+    m_currentVidCellShadow->FrameSet(nFrame);
 
     if (m_currentVidCellWeapon != NULL) {
         if (!MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
