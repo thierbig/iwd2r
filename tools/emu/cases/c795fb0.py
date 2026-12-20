@@ -104,7 +104,7 @@ SETS = {k: dict(_BASE, **v) for k, v in {
     # base: 100*128/20=640->0x80, 200*128/20=1280->0x00, 42*128/20=268->0x0C.
     'fade-base':        dict(),
     # zero fade: all three channels 0.
-    'fade-zero':        dict(fade=0, rgb=0x00FEDCBA),
+    'fade-zero':        dict(fade=0, rgb=0x00FEDCBA),  # lint: ok RGB
     # 3D passthrough: the FULL dword (top byte included) returns untouched.
     'is3d-passthrough': dict(is3d=1, rgb=0xAB123456),
     # top byte dropped, per-channel byte extraction (0x56/0x34/0x12 with
