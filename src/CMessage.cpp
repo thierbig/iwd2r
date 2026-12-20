@@ -10362,6 +10362,10 @@ SHORT CMessage::GetCommType()
     // __FILE__: .\Include\CMessage.h
     // __LINE__: 965
     UTIL_ASSERT(FALSE);
+    // The exe keeps the assert-fallback sentinel after the UtilAssert call
+    // (0x405156 mov ax, word ptr [0x848212], data 0xFFFF) for the callers
+    // that read the return when the assert path is stubbed out.
+    return static_cast<SHORT>(-1);
 }
 
 // 0x405160
@@ -10370,6 +10374,8 @@ BYTE CMessage::GetMsgType()
     // __FILE__: .\Include\CMessage.h
     // __LINE__: 966
     UTIL_ASSERT(FALSE);
+    // exe 0x405176 mov al, byte ptr [0x848214], data 0xFF.
+    return static_cast<BYTE>(-1);
 }
 
 // 0x405180
@@ -10378,6 +10384,8 @@ BYTE CMessage::GetMsgSubType()
     // __FILE__: .\Include\CMessage.h
     // __LINE__: 967
     UTIL_ASSERT(FALSE);
+    // exe 0x405196 mov al, byte ptr [0x848214], data 0xFF.
+    return static_cast<BYTE>(-1);
 }
 
 // 0x4051A0
