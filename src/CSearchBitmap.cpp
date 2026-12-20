@@ -89,6 +89,7 @@ CSearchBitmap::~CSearchBitmap()
 {
     if (m_pDynamicCost != NULL) {
         delete m_pDynamicCost;
+        m_pDynamicCost = NULL;
     }
 }
 
