@@ -854,13 +854,19 @@ void CInfToolTip::StoreBackground(INT nFrom, INT nTo, INT x, INT y, const CRect&
 
     field_5E0 = field_5DE;
 
+    // Both exe overloads halve BOTH frame widths once and reuse the sum:
+    // 5-arg: sar ecx,1 0x59943C / sar edx,1 0x59943E / add edx,ecx
+    // 0x599442 -> middle term sub ecx,edx 0x599459, right term add eax,edx
+    // 0x5994BC.  7-arg twin: sar 0x5991ab/0x5991ad, add ecx,edx 0x5991af,
+    // middle term 0x5991da+0x5991e0.
     rStorage.left = max(min(max(x - field_5DE / 2 - size1.cx / 2, rClip.left),
-                            rClip.right - field_5DE - size1.cx - size2.cx / 2),
+                            rClip.right - field_5DE - size1.cx / 2
+                                - size2.cx / 2),
         rClip.left);
     rStorage.top = max(min(max(y - m_pFrame->nCenterY, rClip.top),
                            rClip.bottom - m_pFrame->nHeight),
         rClip.top);
-    rStorage.right = rStorage.left + size1.cx + size2.cx / 2 + field_5E0;
+    rStorage.right = rStorage.left + size1.cx / 2 + size2.cx / 2 + field_5E0;
     rStorage.bottom = rStorage.top + m_pFrame->nHeight;
 
     if (rStorage.left < rClip.left) {
@@ -925,13 +931,19 @@ void CInfToolTip::StoreBackground(INT x, INT y, const CRect& rClip, CRect& rStor
 
     field_5E0 = field_5DE;
 
+    // Both exe overloads halve BOTH frame widths once and reuse the sum:
+    // 5-arg: sar ecx,1 0x59943C / sar edx,1 0x59943E / add edx,ecx
+    // 0x599442 -> middle term sub ecx,edx 0x599459, right term add eax,edx
+    // 0x5994BC.  7-arg twin: sar 0x5991ab/0x5991ad, add ecx,edx 0x5991af,
+    // middle term 0x5991da+0x5991e0.
     rStorage.left = max(min(max(x - field_5DE / 2 - size1.cx / 2, rClip.left),
-                            rClip.right - field_5DE - size1.cx - size2.cx / 2),
+                            rClip.right - field_5DE - size1.cx / 2
+                                - size2.cx / 2),
         rClip.left);
     rStorage.top = max(min(max(y - m_pFrame->nCenterY, rClip.top),
                            rClip.bottom - m_pFrame->nHeight),
         rClip.top);
-    rStorage.right = rStorage.left + size1.cx + size2.cx / 2 + field_5E0;
+    rStorage.right = rStorage.left + size1.cx / 2 + size2.cx / 2 + field_5E0;
     rStorage.bottom = rStorage.top + m_pFrame->nHeight;
 
     if (rStorage.left < rClip.left) {
