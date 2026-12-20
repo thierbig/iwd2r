@@ -754,11 +754,13 @@ BOOL CSoundMixer::SetMusicSongs(INT nNumSongs, CHAR** ppSongFiles)
 // 0x7AC480
 void CSoundMixer::SetMusicVolume(int nNewVolume)
 {
-    Lock();
+    if (m_bMusicInitialized) {
+        Lock();
 
-    musicSetVolume(VOLUME_MAX * nNewVolume / 100);
+        musicSetVolume(VOLUME_MAX * nNewVolume / 100);
 
-    Unlock();
+        Unlock();
+    }
 }
 
 // 0x7AC4F0
@@ -810,7 +812,7 @@ void CSoundMixer::StartSong(INT nSong, INT nSection, INT nPosition, DWORD dwFlag
                             musicFade(-1, nSection, nPosition, dwFlags & 0xFFFF);
                         } else {
                             // NOTE: Uninline.
-                            StopMusic(TRUE);
+                            StopMusic(FALSE);
                         }
                         break;
                     }
@@ -828,6 +830,7 @@ void CSoundMixer::StartSong(INT nSong, INT nSection, INT nPosition, DWORD dwFlag
                         break;
                     case 2:
                         musicSetSong(nSong, nSection, nPosition);
+                        bFadeIn = FALSE;
                         break;
                     case 3:
                         musicFade(nSong, nSection, nPosition, 1500);
