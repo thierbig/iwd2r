@@ -101,6 +101,7 @@ def build(side, inp, pe, addrs, ctx):
                 [('bExclusiveMode', cell, 4, 'val')])
 
     dd2val = dd2 if inp['dd2'] else 0
+    m.uc.mem_write(cell, pack('<I', inp['b']))   # 'val' arg: start() reads it
     m.uc.mem_write(this + o_excl, pack('<B', inp['excl']))
     m.uc.mem_write(this + o_fs, pack('<B', inp['fs']))
     m.uc.mem_write(this + o_dd2, pack('<I', dd2val))
