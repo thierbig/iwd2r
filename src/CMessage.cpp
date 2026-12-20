@@ -9543,7 +9543,10 @@ BOOLEAN CBaldurMessage::OnVersionServer(INT nMsgFrom, BYTE* pByteMessage, DWORD 
         CString sServerFrameRate;
 
         m_bVersionControlShutdown = TRUE;
-        m_nVersionControlShutdownReason = 2;
+        // The exe writes reason 3 here (0x43C1D7, `mov byte [esi+0xEE], 3`), distinct
+        // from the expansion arm's 2 (0x43C11F) -- the shutdown screens map 3 to
+        // strref 1614 (frame rate mismatch).
+        m_nVersionControlShutdownReason = 3;
 
         sServerFrameRate.Format("%d", nServerFrameRate);
         sClientFrameRate.Format("%d", CChitin::TIMER_UPDATES_PER_SECOND);
