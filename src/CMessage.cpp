@@ -8986,9 +8986,11 @@ BOOLEAN CBaldurMessage::OnDeleteAreaResult(INT nMsgFrom, BYTE* pByteMessage, DWO
 {
     (void)dwSize;
 
-    // The vote arrives at the host, which is running the poll.
+    // The vote arrives at the host, which is running the poll. The exe tests
+    // the host flag for zero (0x43b3b5 test al,al / 0x43b3b7 je 0x43b49e:
+    // bail iff m_bIsHost == 0, any nonzero value proceeds), not for ==1.
     if (!g_pChitin->cNetwork.m_bConnectionEstablished
-        || g_pChitin->cNetwork.m_bIsHost != TRUE) {
+        || g_pChitin->cNetwork.m_bIsHost == 0) {
         return FALSE;
     }
 
