@@ -207,19 +207,19 @@ SETS = {
                          hkl=0x04110411, desc=[(0, 1)]),
     # Japanese, NATIVE|KATAKANA -> katakana literal straight into sret,
     # no ImmReleaseContext (leak on both sides).
-    'jp-katakana': dict(himc=0xBEEF00, lang=0x0411, fdw=3, sent=1,
+    'jp-katakana': dict(himc=0xBEEF00, lang=0x0411, fdw=3, sent=1,  # lint: ok fake HIMC handle value, not an address
                         hkl=0x04110411, desc=[(0, 1)]),
     # Japanese, NATIVE only -> hiragana literal.
-    'jp-hiragana': dict(himc=0xBEEF00, lang=0x0411, fdw=1, sent=1,
+    'jp-hiragana': dict(himc=0xBEEF00, lang=0x0411, fdw=1, sent=1,  # lint: ok fake HIMC handle value, not an address
                         hkl=0x04110411, desc=[(0, 1)]),
     # Chinese, non-empty keyboard description -> that description, and the
     # ONLY ImmReleaseContext.
-    'zh-desc': dict(himc=0xBEEF00, lang=0x0804, fdw=3, sent=1,
+    'zh-desc': dict(himc=0xBEEF00, lang=0x0804, fdw=3, sent=1,  # lint: ok fake HIMC handle value, not an address
                     hkl=0x08040804, desc=[(0x44434241, 4), (0, 1)]),
     # Chinese, empty description -> "En" fallback.
-    'zh-empty': dict(himc=0xBEEF00, lang=0x0804, fdw=3, sent=1,
+    'zh-empty': dict(himc=0xBEEF00, lang=0x0804, fdw=3, sent=1,  # lint: ok fake HIMC handle value, not an address
                      hkl=0x08040804, desc=[(0, 1)]),
     # Any other default UI language: "" into sret, no IGCS/GKL/IGD/IRC.
-    'unknown-lang': dict(himc=0xBEEF00, lang=0x0409, fdw=3, sent=1,
+    'unknown-lang': dict(himc=0xBEEF00, lang=0x0409, fdw=3, sent=1,  # lint: ok fake HIMC handle value, not an address
                          hkl=0x04090409, desc=[(0, 1)]),
 }
