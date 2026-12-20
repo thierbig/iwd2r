@@ -105,7 +105,7 @@ void CImm::sub_7C27D0(HWND hWnd, BOOL a3)
             // __LINE__: 176
             UTIL_ASSERT(lpResultStr != NULL);
 
-            ImmGetCompositionStringA(hImc, GCS_COMPSTR, lpResultStr, nResultStrLength);
+            ImmGetCompositionStringA(hImc, GCS_RESULTSTR, lpResultStr, nResultStrLength);
             lpResultStr[nResultStrLength] = '\0';
 
             field_130 = lpResultStr;
@@ -134,6 +134,8 @@ void CImm::sub_7C27D0(HWND hWnd, BOOL a3)
                     g_pChitin->pActiveEngine->OnKeyDown(1);
                 }
             }
+        } else {
+            field_130 = "";
         }
 
         ImmReleaseContext(hWnd, hImc);
