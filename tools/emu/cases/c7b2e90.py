@@ -71,8 +71,8 @@ CASE = {
     'members': (),
     'field_mapped': False,
     'extra': {
-        'demand_orig': 0x77EC60,        # frozen: CRes::Demand
-        'demand_ours': ('map', '?Demand@CRes@@QAEPAXXZ'),
+        'demand_orig': 0x77EC60,        # frozen: CResBitmap::Demand
+        'demand_ours': ('map', '?Demand@CResBitmap@@QAEPAXXZ'),
         'gbd_orig': 0x77ECA0,           # frozen: CResBitmap::GetBitDepth
         'gbd_ours': ('map', '?GetBitDepth@CResBitmap@@QAEHXZ'),
         'rel_orig': 0x77F190,           # frozen: CRes::Release
@@ -113,7 +113,7 @@ def build(side, inp, pe, addrs, ctx):
         d.update(kw)
         m.add_stub(d)
 
-    stub('CRes::Demand', addrs['demand_' + side], 'thiscall', 0, 0,
+    stub('CResBitmap::Demand', addrs['demand_' + side], 'thiscall', 0, 0,
          default={'ret': fakeres})
     stub('CResBitmap::GetBitDepth', addrs['gbd_' + side], 'thiscall', 0, 0,
          default={'ret': 0x34})
