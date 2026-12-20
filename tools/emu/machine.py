@@ -17,6 +17,7 @@ tools/emu/cases/, and tools/oracle.py's `emu` subcommand drives this module
 through the emulation venv's interpreter ($IWD2R_HOME/emu-venv).
 """
 
+import os
 import struct
 
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UcError
@@ -162,6 +163,14 @@ class Machine:
         self.sents = dict(sents or {})
         self.writes = []                      # (region, offset, size, value)
         self.calls = []                       # [name, [norm args], ret, inline_ok]
+        # last-executed PCs ring buffer, only when EMU_DEBUG_TRACE is set
+        # (a Unicorn code hook on every instruction is far too slow to pay
+        # for outside an error hunt); printed by run_case's ERROR path.
+        # EMU_DEBUG_TRACE=/path dumps the FULL history to that file instead
+        # (unwinding a derailment needs more than the 64-PC ring).
+        val = os.environ.get('EMU_DEBUG_TRACE')
+        self._trace = [] if val else None
+        self._trace_file = val if (val and '/' in val) else None
         self.ret = None
         self.error = None
         self.bump = HEAP_BUMP0
@@ -405,6 +414,10 @@ class Machine:
 
     def _on_code(self, uc, addr, size, ud):
         self.icount += 1
+        if self._trace is not None:
+            self._trace.append(addr)
+            if len(self._trace) > 64:
+                del self._trace[:32]
         if addr == RET_MAGIC:
             uc.emu_stop()
             return
@@ -1296,6 +1309,15 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
             print(f'  {tag}: ERROR {m.error} writes={len(m.writes)} calls={len(m.calls)}')
             if __import__('os').environ.get('EMU_DEBUG_CALLS'):
                 print(f'  {tag} calls: {m.calls}')
+            if m._trace:
+                if m._trace_file:
+                    with open(m._trace_file, 'w') as fh:
+                        fh.write(' '.join(hex(p) for p in m._trace) + '\n')
+                    print(f'  {tag} PCs -> {m._trace_file} '
+                          f'({len(m._trace)} entries)')
+                else:
+                    print(f'  {tag} last PCs: '
+                          + ' '.join(hex(p) for p in m._trace))
             return 'ERROR'
 
     if mo.terminated or mu.terminated:
