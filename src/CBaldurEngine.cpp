@@ -560,7 +560,7 @@ void CBaldurEngine::UpdateCursorShape(BYTE nCursor)
     g_pBaldurChitin->GetObjectCursor()->SetCursor(pGame->m_tempCursor == 4 ? nCursor : pGame->m_tempCursor, FALSE);
 }
 
-// 0x4277C0
+// 0x427AC0
 void CBaldurEngine::EnablePortrait(DWORD dwPanelId, DWORD dwControlId, BOOL bEnable)
 {
     CUIPanel* pPanel = m_cUIManager.GetPanel(dwPanelId);
@@ -605,6 +605,10 @@ void CBaldurEngine::UpdateText(CUIControlTextDisplay* pText, const char* format,
     // FIXME: Unused.
     STR_RES strRes;
 
+    // The exe constructs and destroys an unused CSound local here
+    // (ctor 0x7A8BB0 at 0x427C4F, dtor 0x7A8E20 at 0x427D2B).
+    CSound cSound;
+
     va_list args;
     va_start(args, format);
 
@@ -633,6 +637,10 @@ void CBaldurEngine::UpdateTextNoTrim(CUIControlTextDisplay* pText, const char* f
 
     // FIXME: Unused.
     STR_RES strRes;
+
+    // The exe constructs and destroys an unused CSound local here
+    // (ctor 0x7A8BB0 at 0x427D87, dtor 0x7A8E20 at 0x427E6B).
+    CSound cSound;
 
     va_list args;
     va_start(args, format);
@@ -663,6 +671,10 @@ void CBaldurEngine::UpdateTextForceColor(CUIControlTextDisplay* pText, COLORREF 
     // FIXME: Unused.
     STR_RES strRes;
 
+    // The exe constructs and destroys an unused CSound local here
+    // (ctor 0x7A8BB0 at 0x427ECF, dtor 0x7A8E20 at 0x427FAC).
+    CSound cSound;
+
     va_list args;
     va_start(args, format);
 
@@ -691,6 +703,10 @@ void CBaldurEngine::UpdateLabel(CUIPanel* pPanel, DWORD nID, const char* format,
 
     // FIXME: Unused.
     STR_RES strRes;
+
+    // The exe constructs and destroys an unused CSound local here
+    // (ctor 0x7A8BB0 at 0x428024, dtor 0x7A8E20 at 0x4280E2).
+    CSound cSound;
 
     va_list args;
     va_start(args, format);
