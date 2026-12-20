@@ -645,12 +645,19 @@ CProjectorSubtitles::CProjectorSubtitles(CProjectorSubtitlesLine* pLines, int nW
     rcRect.right = surfaceDesc.dwWidth;
     rcRect.bottom = surfaceDesc.dwHeight;
 
+    // Capped off the exe's branch shape (byte-verified): when m_nBpp != 0x10
+    // the exe jumps straight to the VIDEOMEMORY caps (iwd2.exe 0x43F7BE
+    // "jne 0x43F7E8" landing on the 0x4040 store), so the soft-blitter flags
+    // only matter in 16-bit modes - SYSTEMMEMORY (0x840) is chosen at
+    // 0x43F7DE iff m_nBpp == 0x10 and any soft flag is set.  Non-16-bit
+    // software modes therefore still ask for VIDEOMEMORY and rely on the
+    // CreateSurface retry below to fall back to SYSTEMMEMORY.
     surfaceDesc.ddsCaps.dwCaps = (g_pChitin->cVideo.m_nBpp == 0x10
-                                     && !g_pChitin->cVideo.cVidBlitter.m_bSoftSrcKeyBlt
-                                     && !g_pChitin->cVideo.cVidBlitter.m_bSoftSrcKeyBltFast
-                                     && !g_pChitin->cVideo.cVidBlitter.m_bSoftMirrorBlt)
-        ? (DDSCAPS_OFFSCREENPLAIN | DDSCAPS_VIDEOMEMORY)
-        : (DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY);
+                                     && (g_pChitin->cVideo.cVidBlitter.m_bSoftSrcKeyBlt
+                                         || g_pChitin->cVideo.cVidBlitter.m_bSoftSrcKeyBltFast
+                                         || g_pChitin->cVideo.cVidBlitter.m_bSoftMirrorBlt))
+        ? (DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY)
+        : (DDSCAPS_OFFSCREENPLAIN | DDSCAPS_VIDEOMEMORY);
 
     if (g_pChitin->cVideo.m_pDirectDraw2->CreateSurface(&surfaceDesc, &pVidMode->pSurfaces[8], NULL) != DD_OK) {
         // The retry only rewrites dwCaps; the rest of the descriptor (including
