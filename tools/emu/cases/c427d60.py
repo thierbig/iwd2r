@@ -216,7 +216,7 @@ def build(side, inp, pe, addrs, ctx):
     return m
 
 
-W = dict(label=0x00FFFFFF, text=0x00C0C0C0)
+W = dict(label=0x00FFFFFF, text=0x00C0C0C0)  # lint: ok RGB color values, not addresses
 
 SETS = {
     # both colors flow from the object through the compared arg lanes

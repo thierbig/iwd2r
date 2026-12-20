@@ -149,7 +149,7 @@ def build(side, inp, pe, addrs, ctx):
     # the object's colors, seeded at each side's own member offset --
     # identical values so the compared color lanes flow on both sides
     label_color = 0x00FFFFFF
-    text_color = 0x00C0C0C0
+    text_color = 0x00C0C0C0  # lint: ok RGB color value, not an address
     w(ptext_obj + label_rel, p('<I', label_color))
     w(ptext_obj + text_rel, p('<I', text_color))
 
@@ -221,7 +221,7 @@ def build(side, inp, pe, addrs, ctx):
     return m
 
 
-W = dict(rgb=0x00FF8000)
+W = dict(rgb=0x00FF8000)  # lint: ok RGB color value, not an address
 
 SETS = {
     # pText real, forced color flows through the arg lane into arg4

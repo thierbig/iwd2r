@@ -97,8 +97,8 @@ def build(side, inp, pe, addrs, ctx):
 
 
 SETS = {
-    'ok': dict(bcc=1, rgb=0x00ff0000),
+    'ok': dict(bcc=1, rgb=0x00ff0000),  # lint: ok RGB color value, not an address
     'white': dict(bcc=0, rgb=0x12345678),
-    'panel-null': dict(bcc=1, rgb=0x00ff0000, panel_null=True),
-    'label-null': dict(bcc=1, rgb=0x00ff0000, label_null=True),
+    'panel-null': dict(bcc=1, rgb=0x00ff0000, panel_null=True),  # lint: ok RGB color value, not an address
+    'label-null': dict(bcc=1, rgb=0x00ff0000, label_null=True),  # lint: ok RGB color value, not an address
 }
