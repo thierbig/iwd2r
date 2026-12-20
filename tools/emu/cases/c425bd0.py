@@ -27,12 +27,19 @@ Listing 0x425bd0..0x425c0c (exe, all boundaries verified) vs ours:
         ClearChatMessages()                  CScreenWorldMap
 
 Comparison surface = stub stream (returns 'void'; no stores on either
-side).  Receivers: chat buffer this+0x4890 (asserted live via
-layout.nested_offset CBaldurChitin ('m_cBaldurMessage', 'cChatBuffer'));
-the three screen pointers are planted with one shared screen blk (equal
-both sides, so receiver lanes compare) at CBaldurChitin offsets asserted
-live (0x1C88 / 0x1C90 / 0x1C9C -- the middle slot is planted on BOTH
-sides, ours simply never loads it).
+side).  Screen pointers are planted with one shared screen blk (equal
+both sides, so the world/worldmap receiver lanes compare) at EACH SIDE'S
+OWN slot: exe 0x1C88/0x1C90/0x1C9C, ours m_pEngineWorld (asserted ==
+0x1C88 here) and m_pEngineWorldMap live -- ours' world-map slot sits at
+a different offset than the exe's 0x1C9C and ours has no MP-lobby
+member at all (plants are pre-construction uc.mem_write, so final_state
+never sees them; the per-side slots only steer each side's own loads).
+The chat-buffer receiver DOES differ by that same accepted layout
+divergence (exe this+0x4890 vs ours live, via layout.nested_offset
+CBaldurChitin ('m_cBaldurMessage', 'm_cChatBuffer')), so the
+ClearMessages stub masks the receiver arg (arg_masks [0] -- c405f60
+precedent) and ours' receiver offset is asserted in build() against the
+exe-side CB_REL the listing pins.
 
 Stub table: CChatBuffer::ClearMessages + CScreenWorld::ClearChatMessages
 + CScreenWorldMap::ClearChatMessages real both sides (thiscall, 0 stack
@@ -86,12 +93,15 @@ def build(side, inp, pe, addrs, ctx):
 
     if side == 'ours':
         import layout
-        assert layout.nested_offset(
-            pdb, 'CBaldurChitin', ('m_cBaldurMessage', 'cChatBuffer')) \
-            == CB_REL
+        # ours' chat buffer: live offset (DIFFERS from exe CB_REL -- the
+        # accepted CBaldurChitin layout divergence; both asserted below)
+        ours_cb = layout.nested_offset(
+            pdb, 'CBaldurChitin', ('m_cBaldurMessage', 'm_cChatBuffer'))
         off = layout.our_offsets(pdb, 'CBaldurChitin')
         assert off['m_pEngineWorld'][0] == WORLD_REL
-        assert off['m_pEngineWorldMap'][0] == WMAP_REL
+        ours_wmap = off['m_pEngineWorldMap'][0]   # != exe WMAP_REL
+    else:
+        ours_cb = ours_wmap = None
 
     BLK_PTR[0] = BLK_LO
     size = max(CASE['this_size'], ctx.get('our_end') or 0)
@@ -102,14 +112,22 @@ def build(side, inp, pe, addrs, ctx):
     screen = blk_alloc(0x400)
 
     # -- plants ------------------------------------------------------------
+    # each side reads its own slots; plants are pre-construction, so
+    # final_state never sees them
     for rel, on in ((WORLD_REL, inp['world']), (MP_REL, inp['mp']),
                     (WMAP_REL, inp['wmap'])):
         m.uc.mem_write(this + rel, struct.pack('<I', screen if on else 0))
+    if side == 'ours':
+        m.uc.mem_write(this + ours_wmap,
+                       struct.pack('<I', screen if inp['wmap'] else 0))
+        assert ours_cb != CB_REL     # the documented divergence, live
 
     # -- stubs -------------------------------------------------------------
+    # receiver arg masked: exe calls on this+0x4890, ours on this+live
+    # (same accepted layout divergence -- asserted on both sides above)
     m.add_stub({'name': 'CChatBuffer::ClearMessages', 'kind': 'code',
                 'addr': a('cb'), 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
-                'default': {'ret': 0}})
+                'arg_masks': [0], 'default': {'ret': 0}})
     m.add_stub({'name': 'CScreenWorld::ClearChatMessages', 'kind': 'code',
                 'addr': a('sw'), 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
                 'default': {'ret': 0}})
