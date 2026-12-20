@@ -194,7 +194,12 @@ void CImm::HandleCandidateList(HWND hWnd, LPARAM lParam)
                     // __LINE__: 306
                     UTIL_ASSERT(lpStr != NULL);
 
-                    ImmGetCandidateListA(hImc, index, (LPCANDIDATELIST)lpStr, lParam);
+                    // 0x7C2A80: the exe reloads the PROBED length for the
+                    // fill dwBufLen (stored `mov [esp+0x30], eax` 0x7c2b1b,
+                    // reloaded `mov eax,[esp+0x30]` 0x7c2b4c, pushed
+                    // 0x7c2b50) -- lParam is only the bit mask.
+                    ImmGetCandidateListA(hImc, index, (LPCANDIDATELIST)lpStr,
+                                         nLength);
                     m_sCandidateList = ParseCandidateList((LPCANDIDATELIST)lpStr);
 
                     delete lpStr;
