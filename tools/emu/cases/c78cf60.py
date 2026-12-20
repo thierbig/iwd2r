@@ -117,7 +117,7 @@ SETS = {
     'ok-neg': dict(ok=1, sec=1, byt=8, fre=128, tot=1,
                    avail=50000000, exa=0),
     'fail-ex-ok': dict(ok=0, avail=50000000, exa=1,
-                       low=12345678, high=0),
+                       low=12345678, high=0),  # lint: ok low-cache-size value, not an address
     'fail-ex-clamp': dict(ok=0, avail=50000000, exa=1,
                           low=0xFFFFFFFF, high=0),
     'fail-nogpa': dict(ok=0, avail=50000000, exa=0, gpa=0),
