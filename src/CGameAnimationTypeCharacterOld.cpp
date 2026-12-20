@@ -1594,16 +1594,10 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
                 *g_pBaldurChitin->GetObjectGame()->GetMasterBitmap());
         }
 
-        for (BYTE colorRange = 0; colorRange < 7; colorRange++) {
-            m_shieldPalette.SetRange(colorRange,
-                colorRangeValues[colorRange],
-                *g_pBaldurChitin->GetObjectGame()->GetMasterBitmap());
-        }
-
         if (!MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
-            m_currentVidCellShield = m_currentVidCellShieldExtend;
+            m_currentVidCellWeapon = m_currentVidCellWeaponExtend;
         } else {
-            m_currentVidCellShield = m_currentVidCellShieldBase;
+            m_currentVidCellWeapon = m_currentVidCellWeaponBase;
         }
 
         SHORT nSequence;
@@ -1619,11 +1613,7 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
             nSequence = 8 * m_currentBamSequence + m_currentBamDirection / 2;
         }
 
-        if (m_currentBamDirection > m_extendDirectionTest) {
-            m_currentVidCellWeapon->SequenceSet(9 * m_currentBamSequence - m_currentBamDirection + 16);
-        } else {
-            m_currentVidCellWeapon->SequenceSet(9 * m_currentBamSequence + m_currentBamDirection);
-        }
+        m_currentVidCellWeapon->SequenceSet(nSequence);
         m_currentVidCellWeapon->FrameSet(m_currentVidCell->GetCurrentFrameId());
     } else {
         m_g1VidCellWeaponBase.CancelRequest();
