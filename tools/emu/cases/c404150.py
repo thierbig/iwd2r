@@ -30,10 +30,15 @@ Fixture: this 0x1C CAICondition with m_pHead at this+4 = node chain, N
 triggers 0x56 (id word +0, m_specificID dword +2) chained through N nodes
 {pNext, pPrev, data}; the triggerList& and caller args are pure pass-through
 to the TriggerHolds stub (allocated but never dereferenced).  The
-TriggerHolds stub's return is driven per set via the top-level spec['ret']
-(machine.py _apply_stub reads spec.get('ret', 0), NOT default['ret'] --
-c403f10's stub helper set only default, harmless there because every
-stubbed call's value was consumed symmetrically).
+TriggerHolds stub's return is driven per set via the stub's
+'default': {'ret': inp['thr']} -- machine.py _apply_stub's action chain
+has no 'plain' branch, so an action-less spec falls through to the final
+else, which OVERWRITES the retval with default['ret']; a top-level
+spec['ret'] is DEAD on an action-less stub (an earlier draft of this
+case used top-level 'ret': the stub silently returned 0 in every set,
+the sets still compared EQUAL symmetrically, and the TRUE or-fold path
+went undriven -- caught on a post-task re-read of _apply_stub;
+c403f10's stub helper sets 'default', which is the live source).
 
 Sets drive: plain = one non-OR node, THR 1 -> TRUE with counter<=0 continue;
 earlyfalse = one non-OR node, THR 0 -> bFound==0 && counter<=0 early FALSE;
@@ -102,7 +107,7 @@ def build(side, inp, pe, addrs, ctx):
 
     m.add_stub({'name': 'CAICondition::TriggerHolds', 'kind': 'code',
                 'addr': addrs['thr_' + side], 'conv': 'thiscall', 'nargs': 3,
-                'pop': 0xC, 'ret': inp['thr']})
+                'pop': 0xC, 'default': {'ret': inp['thr']}})
     return m
 
 
