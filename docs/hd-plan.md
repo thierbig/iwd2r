@@ -138,6 +138,30 @@ asset.
   size and hit box equal the 1× ones.
 - Switch: `HD Packs=on|off` (shared with phase 3).
 
+#### Sprites: the weak point, piloted first
+
+Creature sprites are the part most likely to fall short of the visual target. Deadfire's
+characters are 3D models; ours stay the original 2D animations, which are small,
+palette-indexed frames, far smaller than the area tiles. Upscaling them asks the model to
+invent most of the detail, and the risks are known:
+
+- Frame-to-frame shimmer: upscaling or estimating normals per frame makes detail and
+  lighting flicker through a walk cycle. Animations are processed as sequences (a video
+  restoration mode such as SeedVR's), and normal maps are made per animation, not per frame.
+- Colour ranges: armour and clothing are recoloured through palettes at run time, so HD
+  sprites stay palette-indexed; an RGB upscale would break the colour ranges.
+- Zoom: zooming in magnifies sprites more than scenery, so phase 2's `Zoom Max` is set from
+  the pilot's results, not chosen up front.
+- Lighting: sprites may get a simpler model than the scenery (ambient plus a rim light, and
+  soft contact shadows instead of the original blobs) if full normal-mapped lighting on
+  them looks unstable.
+
+Before the pack's full sprite pass, a pilot upscales one or two creatures (a walk and an
+attack cycle in all directions), shows them lit in a real area at every zoom level next to
+upscaled tiles, and is judged under the pack's fidelity policy. Its result decides the
+sprite target: matched to the scenery, or a deliberately lower detail level that holds up.
+The pilot is tracked in the HD pack repository.
+
 ### Phase 5: lighting and time of day
 
 The original tints the scene by time of day through its light maps and the global tint
