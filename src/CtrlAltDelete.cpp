@@ -623,7 +623,11 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
     sScope.MakeUpper();
     sName.MakeUpper();
 
-    if (sScope == CString("GLOBAL")) {
+    // The original compares with a bare CRT strcmp (0x4ED771-0x4ED78B:
+    // mov ecx,[esp+0x34] = sScope.m_pchData; push 0x8A7FBC "GLOBAL"; push
+    // ecx; call 0x7E7A54; add esp,8) -- no CString("GLOBAL") temp.  The
+    // temp form adds a ctor/dtor call pair the original never makes.
+    if (strcmp(sScope, "GLOBAL") == 0) {
         CVariableHash* pVariables = g_pBaldurChitin->GetObjectGame()->GetVariables();
         CVariable* pVariable = pVariables->FindKey(sName);
 
@@ -637,7 +641,12 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
             sText += sValue;
             CtrlAltDelete_DisplayText(sText);
         } else {
-            CString sText = "No variable called GLOBAL::";
+            // 0x4ED84E-0x4ED878 builds the miss text as ctor(0x8ABDC8 "No
+            // variable called ") + +=(0x8ABDE0 "GLOBAL::", LPCTSTR) +
+            // +=(sName, const CString&) -- the prefix and scope literal are
+            // two separate calls, not one combined ctor literal.
+            CString sText = "No variable called ";
+            sText += "GLOBAL::";
             sText += sName;
             CtrlAltDelete_DisplayText(sText);
         }
