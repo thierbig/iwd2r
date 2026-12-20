@@ -852,7 +852,7 @@ CGameDialogEntry::~CGameDialogEntry()
 void CGameDialogEntry::RemoveReplies(LONG lMarker, COLORREF rgbNameColor, const CString& sName)
 {
     STR_RES strRes;
-    BOOLEAN bRemoveIfPicked = FALSE;
+    BOOLEAN bRemoveIfPicked = TRUE; // exe mov bl,1 @0x484777
     STRREF strReplyText;
 
     for (INT nIndex = 0; nIndex < GetCount(); nIndex++) {
