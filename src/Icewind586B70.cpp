@@ -184,8 +184,13 @@ void Icewind586B70::Remove(CGameSprite* sprite)
 void Icewind586B70::sub_586FC0(CGameSprite* sprite)
 {
     if (sprite->GetBaseStats()->field_2E9) {
-        mEntries[sprite->GetBaseStats()->field_2E9].field_0 = sprite->GetId();
-        mEntries[sprite->GetBaseStats()->field_2E9].field_8 = sprite->GetBaseStats()->field_2F7 != 0;
+        // exe 0x587003/0x587015: the entry walk uses slot-1, and the 0x5870b8
+        // `test bl,bl` gate consumes the flag SAVED before the 0x587019/0x587020
+        // clears, not a re-read of the cleared field_2E9.
+        const int slot = sprite->GetBaseStats()->field_2E9;
+        const bool flag = sprite->GetBaseStats()->field_2F7 != 0;
+        mEntries[slot - 1].field_0 = sprite->GetId();
+        mEntries[slot - 1].field_8 = flag;
         sprite->GetBaseStats()->field_2E9 = 0;
         sprite->GetBaseStats()->field_2F7 = 0;
 
@@ -195,8 +200,10 @@ void Icewind586B70::sub_586FC0(CGameSprite* sprite)
 
         g_pBaldurChitin->GetObjectGame()->AddCharacterToAllies(sprite->GetId());
 
-        if (!mEntries[sprite->GetBaseStats()->field_2E9].field_8) {
-            startTypeAI.SetEnemyAlly(CAIObjectType::EA_ALL);
+        if (!flag) {
+            // exe 0x5870bc loads [0x847C37] = EA_ALLY here, same as the
+            // typeAI/live arms at 0x5870d6/0x5870f9 -- not EA_ALL.
+            startTypeAI.SetEnemyAlly(CAIObjectType::EA_ALLY);
             sprite->m_startTypeAI.Set(startTypeAI);
         }
 
