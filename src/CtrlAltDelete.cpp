@@ -628,19 +628,14 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
     // ecx; call 0x7E7A54; add esp,8) -- no CString("GLOBAL") temp.  The
     // temp form adds a ctor/dtor call pair the original never makes.
     if (strcmp(sScope, "GLOBAL") == 0) {
-        CVariable* pVariable;
-        {
-            // The original builds the FindKey argument temp before the
-            // lookup chain (copy ctor 0x4ED79C, then GetObjectGame
-            // 0x4ED7A7 / GetVariables 0x4ED7AE, vcall 0x4ED7B7) and
-            // destroys the temp right after the vcall; a two-statement
-            // pVariables/pVariable form makes MSVC evaluate the chain
-            // first.  The inner scope reproduces that order and temp
-            // lifetime.
-            CString sKey(sName);
-            CVariableHash* pVariables = g_pBaldurChitin->GetObjectGame()->GetVariables();
-            pVariable = pVariables->FindKey(sKey);
-        }
+        // The original copy-constructs the FindKey argument temp first
+        // (0x4ED79C), then evaluates the chain (GetObjectGame 0x4ED7A7 /
+        // GetVariables 0x4ED7AE, vcall 0x4ED7B7); the temp is the by-value
+        // parameter and dies inside FindKey.  A prvalue argument keeps that
+        // single-construction shape; a named local would add a second copy
+        // plus a caller-side destructor call the original does not make.
+        CVariable* pVariable =
+            g_pBaldurChitin->GetObjectGame()->GetVariables()->FindKey(CString(sName));
 
         if (pVariable != NULL) {
             CString sValue;
@@ -662,15 +657,12 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
             CtrlAltDelete_DisplayText(sText);
         }
     } else {
-        CGameArea* pArea;
-        {
-            // Same argument-temp-first order as the GLOBAL arm: the copy
-            // ctor for the by-value GetArea argument @0x4ED886 runs before
-            // GetObjectGame, and the temp dies right after GetArea
-            // @0x4ED898.
-            CString sAreaKey(sScope);
-            pArea = g_pBaldurChitin->GetObjectGame()->GetArea(sAreaKey);
-        }
+        // Argument-temp-first, as in the GLOBAL arm: the copy ctor for the
+        // by-value GetArea argument @0x4ED886 runs before GetObjectGame
+        // @0x4ED891, and the temp is the by-value parameter (its address is
+        // pushed at 0x4ED885) dying inside GetArea @0x4ED898.
+        CGameArea* pArea =
+            g_pBaldurChitin->GetObjectGame()->GetArea(CString(sScope));
 
         if (pArea == NULL) {
             // Missing area: the original jumps straight to the print tail.
@@ -678,14 +670,11 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
             return;
         }
 
-        CVariable* pVariable;
-        {
-            // arg-temp-first FindKey, as in the GLOBAL arm (copy ctor
-            // before GetVariables/vcall @0x4ED8B0-0x4ED8C3).
-            CString sKey(sName);
-            CVariableHash* pVariables = pArea->GetVariables();
-            pVariable = pVariables->FindKey(sKey);
-        }
+        // arg-temp-first FindKey, as in the GLOBAL arm (copy ctor before
+        // GetVariables/vcall @0x4ED8B0-0x4ED8C3); prvalue argument for the
+        // single-construction shape.
+        CVariable* pVariable =
+            pArea->GetVariables()->FindKey(CString(sName));
 
         if (pVariable != NULL) {
             CString sValue;
