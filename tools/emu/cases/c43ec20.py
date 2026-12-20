@@ -1,37 +1,44 @@
 """0x43EC20 CBaldurProjector::EngineActivated -- differential case.
 
-exe body (probe /tmp/t154/proj-probe4.txt, 0x43ECE0..0x43EECE):
-  pause guard (byte_8FB950 + 3 cNetwork reads) -> CScreenWorld::TogglePauseGame(0,1,0)
-  pre-close arm: m_hBink -> BinkClose, m_hBink = NULL
+exe body (probes /tmp/t154/ea-prologue.txt + ea-chain.txt, 0x43EC20..0x43EEC4):
+  m_hBinkDLL gate (this+0x696): NULL -> SelectEngine(pLastEngine) + ret
+  EnterCriticalSection(g_pChitin+0x3AC)  [IAT 0x8472CC]
+  byte_8FB950 guard: net triple check -> TogglePauseGame(0,1,0) on
+    m_pEngineWorld; pre-close arm m_hBink -> BinkClose, m_hBink = NULL
   overlay reset: pProjectorSubtitles->field_4/field_C = 0, m_sText = ""
-  3d-accelerated early exit: vt+0x2C SelectEngine(pLastEngine) + LeaveCS(g+0x3AC)
+  3d-accelerated early exit: vt+0x2C SelectEngine(pLastEngine) + LeaveCS
   StartSong(-1, 5) on the CBaldurChitin-embedded cSoundMixer (exe +0x3C8)
-  Bink open chain: SetSoundSystem(ods, [pSoundMixer+4]), BinkOpen(name, 0x4000);
-    fail -> BinkGetError + SelectEngine + LeaveCS + ret;
-    ok -> SetSoundOnOff(hb,1), SetVolume(hb,0,32767*vol/100),
+  Bink open chain (all callee-cleaning __stdcall, ours' typedefs too):
+    SetSoundSystem(ods, [pSoundMixer+4]) pop8, BinkOpen(name, 0x4000) pop8;
+    fail -> BinkGetError pop0 + SelectEngine + LeaveCS + ret;
+    ok -> SetSoundOnOff(hb,1) pop8, SetVolume(hb,0,32767*vol/100) pop12,
     GetThreadPriority(GetCurrentThread()), SetThreadPriority(cur,15);
     optional subtitles: operator_new(0x24) + LoadLines(resref,&color,width)
+    (cdecl, caller cleans 16 -- exe chains the leftover width dword into the
+    ctor call: add esp,0xc leaves it at [esp+8], push eax stacks lines at
+    [esp+4] -> ctor sees (lines, width), ret 8, matching ours' 2-arg ctor)
     + CProjectorSubtitles ctor + pProjectorSubtitles store + m_rgbColor
-  tail: CDimm::Suspend, this->pVidMode->m_bPointerEnabled = FALSE,
-    field_65A = 4, EraseScreen(0,0) via g_pChitin->pActiveEngine->pVidMode
-    vt+0xB4, LeaveCriticalSection(g+0x3AC)
+  tail: CDimm::Suspend, pVidMode->m_bPointerEnabled = FALSE (0-write over a
+    zeroed block, offset-agnostic), field_65A = 4 (static_assert-pinned),
+    EraseScreen(0,0) via g_pChitin->pActiveEngine->pVidMode vt+0xB4, LeaveCS
 
-Ours-side layout is never pinned: cells ours reads through its own offsets
-(cVideo::m_bIs3dAccelerated, cNetwork getters, m_cOptions members, the
+The 0x696 gate is planted nonzero in every set but 'dll-null': without it
+both sides collapse to the trivial early arm (the original hollow pass).
+Per-side image statics (g_pChitin, g_pBaldurChitin, byte_8FB950, pDimm,
+pSoundMixer, pProjectorSubtitles) are planted via a() at exe addresses and
+layout/map-resolved ours addresses -- no ours-side literals; the subtitles
+set stores psub per side, so that set lands EQUAL(state).
+
+Ours-side composed cells (cVideo/cNetwork members, m_cOptions, the
 cSoundMixer receiver, m_pObjectGame/m_pEngineWorld/field_4A28/pVidMode) are
-planted via layout.nested_offset/our_offsets from the build PDB; dispatch
-slot contents are planted at the exe-confirmed indices (vt+0x2C, vt+0xB4) so
-any ours slot drift fails loudly on the dispatch itself.  this-blk fields
-are planted at the exe offsets ours' header static_asserts pin.
-
-Bink fn-pointer fields are planted per side at stub hook addresses (exe:
-the nop pad 0x43EEC5..0x43EECD right after EngineActivated's ret at
-0x43EEC4, plus never-called real fns 0x799E60/0x78E6E0; ours: never-called
-map symbols), so the indirect calls reach the paired stubs on both sides.
-m_pfnBinkOpenDirectSound (0x67E) is passed as data only -> equal constant.
-The pProjectorSubtitles store (exe 0x8CFF30) is a runtime image-static
-write -> the open-ok/subtitles/pre-close sets land EQUAL(state); the other
-sets never store the static and stay plain EQUAL.
+resolved through layout.nested_offset/our_offsets from the build PDB; the
+this-blk fields are planted at the exe offsets ours' header static_asserts
+pin (m_hBink 0x64A, resref 0x652, field_65A 0x65A, m_hBinkDLL 0x696,
+m_nPrevThreadPriority 0x69E).  Bink fn-pointer fields are planted per side
+at stub hook addresses (exe: the nop pad 0x43EEC5..0x43EECD right after
+EngineActivated's ret at 0x43EEC4, plus never-called real fns 0x799E60/
+0x78E6E0; ours: never-called map symbols).  m_pfnBinkOpenDirectSound (0x67E)
+is passed as data only -> equal constant.
 """
 from pathlib import Path
 from struct import pack
@@ -50,8 +57,13 @@ CASE = {
     'vptr_norm': True,
     'image': [],
     'extra': {
+        'ecs': 0x8472CC,
+        'ecs_ours': ('map', '?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
         'lcs': 0x8472C8,
         'lcs_ours': ('map', '?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+        'gch': 0x8CF6D8, 'gch_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
+        'gbc': 0x8CF6DC,
+        'gbc_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
         'gct': 0x8472F4, 'gct_ours': ('map', '?GetCurrentThread@@YAPAXXZ'),
         'gtp': 0x8472B4, 'gtp_ours': ('map', '?GetThreadPriority@@YAHPAX@Z'),
         'stp': 0x8472F8, 'stp_ours': ('map', '?SetThreadPriority@@YAHPAXH@Z'),
@@ -86,6 +98,16 @@ CASE = {
         'psub': 0x8CFF30,
         'psub_ours': ('map', '?pProjectorSubtitles@CBaldurProjector@@'
                              '2PAVCProjectorSubtitles@@A'),
+        # exe inlines the three net-guard queries as direct cell reads
+        # ([gch+0x1032]/+0x1033/+0x96E); ours keeps the CNetwork calls, so
+        # the stubs below are ours-side only, inline-ok.  The orig values
+        # are dead bytes in the nop pad past EngineActivated's ret at
+        # 0x43EEC4 (never executed, distinct hook addresses).
+        'gso': 0x43EEC6, 'gso_ours': ('map', '?GetSessionOpen@CNetwork@@QAEEXZ'),
+        'gsh': 0x43EEC8,
+        'gsh_ours': ('map', '?GetSessionHosting@CNetwork@@QAEEXZ'),
+        'gsp': 0x43EECA,
+        'gsp_ours': ('map', '?GetServiceProvider@CNetwork@@QAEHXZ'),
     },
 }
 
@@ -96,11 +118,13 @@ FADE, P_ODS = 0x65A, 0x67E                     # field_65A / OpenDirectSound
 P_BOPEN, P_BCLOSE, P_BSS = 0x65E, 0x672, 0x682
 P_BSON, P_BWAIT, P_BGERR, P_BVOL = 0x686, 0x68A, 0x68E, 0x692
 PRIO_CHG, PRIO_PREV = 0x69A, 0x69E
+P_DLL = 0x696                                  # m_hBinkDLL gate (pinned)
 G_CS, G_PAE = 0x3AC, 0x3C4                     # CChitin pins (static_assert)
 G_3D, G_PROV, G_OPEN, G_HOST = 0x91C, 0x96E, 0x1032, 0x1033  # exe flats
 B_PG, B_EW, B_A428, B_MIX = 0x1C54, 0x1C88, 0x4A28, 0x3C8    # exe flats
 G_VOL, G_SUB = 0x4412, 0x447A                  # m_cOptions+m_nVolumeMovie/+0x90
 DS = 0x430000                                  # DirectSound ptr constant
+HDLL = 0x220100                                # fake module handle
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -170,6 +194,7 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(vt2 + 0xB4, pack('<I', a('erase')))
     m.uc.mem_write(this + H_BINK,
                    pack('<I', hbin if inp['hbink'] else 0))
+    m.uc.mem_write(this + P_DLL, pack('<I', HDLL if inp['dll'] else 0))
     m.uc.mem_write(this + P_NAME, pack('<I', name))
     m.uc.mem_write(name, b'movie\0\0\0')
     m.uc.mem_write(this + RESREF, pack('<II', 0x49564F4D, 0x45))
@@ -195,24 +220,30 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(hbin + 0, pack('<I', 640))   # BinkOpen width
     m.uc.mem_write(pmix + 4, pack('<I', DS))
     m.uc.mem_write(dimm, pack('<I', 1))         # CDimm::field_E6 nonzero
+    # per-side image statics (exe .data address vs ours' map-resolved one)
+    m.uc.mem_write(a('gch'), pack('<I', g))
+    m.uc.mem_write(a('gbc'), pack('<I', b))
     if side == 'orig':
         m.uc.mem_write(0x906900, pack('<I', dimm))   # CWarp::pDimm
         m.uc.mem_write(0x9068FC, pack('<I', pmix))   # CWarp::pSoundMixer
         m.uc.mem_write(0x8FB950, pack('<B', inp['net']))
     else:
-        m.uc.mem_write(addrs['pdim'], pack('<I', dimm))
-        m.uc.mem_write(addrs['pmixg'], pack('<I', pmix))
-        m.uc.mem_write(addrs['byte'], pack('<B', inp['net']))
+        m.uc.mem_write(a('pdim'), pack('<I', dimm))
+        m.uc.mem_write(a('pmixg'), pack('<I', pmix))
+        m.uc.mem_write(a('byte'), pack('<B', inp['net']))
     if inp['stat']:
-        if side == 'orig':
-            m.uc.mem_write(0x8CFF30, pack('<I', sub))
-        else:
-            m.uc.mem_write(addrs['psub'], pack('<I', sub))
+        m.uc.mem_write(a('psub'), pack('<I', sub))
 
     # -- stubs -------------------------------------------------------------
+    # kernel32: exe hooks the IAT cell (stdcall, callee cleans); ours has no
+    # IAT -- the import resolves to our own cdecl wrapper (caller cleans).
     kern = (lambda spec: dict(spec,
                               kind='iat' if side == 'orig' else 'code',
                               conv='stdcall' if side == 'orig' else 'cdecl'))
+    m.add_stub(kern({'name': 'kernel32!EnterCriticalSection',
+                     'addr': a('ecs'), 'nargs': 1,
+                     'pop': 4 if side == 'orig' else 0,
+                     'arg_masks': [None], 'default': {'ret': 0}}))
     m.add_stub(kern({'name': 'kernel32!LeaveCriticalSection',
                      'addr': a('lcs'), 'nargs': 1,
                      'pop': 4 if side == 'orig' else 0,
@@ -228,6 +259,25 @@ def build(side, inp, pe, addrs, ctx):
                      'addr': a('stp'), 'nargs': 2,
                      'pop': 8 if side == 'orig' else 0,
                      'arg_masks': [None, None], 'default': {'ret': 1}}))
+    # Bink entry points are __stdcall on BOTH sides (exe call sites carry no
+    # caller cleanup; ours' typedefs in src/CBaldurProjector.h are __stdcall)
+    # exe inlines the three net-guard queries as direct static-cell reads
+    # ([gch+0x1032]/[gch+0x1033]/[gch+0x96E], exe disasm 0x43EC5x-0x43ED0x);
+    # ours keeps the CNetwork method calls (ILT 0x40eeb7/0x418b51/0x41d566),
+    # so these stubs are ours-side only and inline-ok (no exe call record).
+    if side == 'ours':
+        m.add_stub({'name': 'CNetwork::GetSessionOpen', 'kind': 'code',
+                    'addr': a('gso'), 'conv': 'thiscall', 'nargs': 0,
+                    'pop': 0, 'inline_ok': True,
+                    'default': {'ret': inp['net']}})
+        m.add_stub({'name': 'CNetwork::GetSessionHosting', 'kind': 'code',
+                    'addr': a('gsh'), 'conv': 'thiscall', 'nargs': 0,
+                    'pop': 0, 'inline_ok': True,
+                    'default': {'ret': inp['net']}})
+        m.add_stub({'name': 'CNetwork::GetServiceProvider', 'kind': 'code',
+                    'addr': a('gsp'), 'conv': 'thiscall', 'nargs': 0,
+                    'pop': 0, 'inline_ok': True,
+                    'default': {'ret': prov}})
     m.add_stub({'name': 'CSoundMixer::StartSong', 'kind': 'code',
                 'addr': a('ss'), 'conv': 'thiscall', 'nargs': 2, 'pop': 8,
                 'arg_masks': [None, None, None], 'default': {'ret': 0}})
@@ -247,24 +297,24 @@ def build(side, inp, pe, addrs, ctx):
                 'pop': 8, 'arg_masks': [None, None, None],
                 'default': {'ret': 0}})
     m.add_stub({'name': 'BinkSetSoundSystem (this+0x682)', 'kind': 'code',
-                'addr': a('bss'), 'conv': 'cdecl', 'nargs': 2, 'pop': 0,
+                'addr': a('bss'), 'conv': 'stdcall', 'nargs': 2, 'pop': 8,
                 'arg_masks': [None, None], 'default': {'ret': 0}})
     m.add_stub({'name': 'BinkOpen (this+0x65E)', 'kind': 'code',
-                'addr': a('bopen'), 'conv': 'cdecl', 'nargs': 2, 'pop': 0,
+                'addr': a('bopen'), 'conv': 'stdcall', 'nargs': 2, 'pop': 8,
                 'arg_masks': [None, None],
                 'rets': [hbin] if inp['open'] else [0],
                 'default': {'ret': 0}})
     m.add_stub({'name': 'BinkGetError (this+0x68E)', 'kind': 'code',
-                'addr': a('bgerr'), 'conv': 'cdecl', 'nargs': 0, 'pop': 0,
+                'addr': a('bgerr'), 'conv': 'stdcall', 'nargs': 0, 'pop': 0,
                 'default': {'ret': 0}})
     m.add_stub({'name': 'BinkSetSoundOnOff (this+0x686)', 'kind': 'code',
-                'addr': a('bson'), 'conv': 'cdecl', 'nargs': 2, 'pop': 0,
+                'addr': a('bson'), 'conv': 'stdcall', 'nargs': 2, 'pop': 8,
                 'arg_masks': [None, None], 'default': {'ret': 0}})
     m.add_stub({'name': 'BinkSetVolume (this+0x692)', 'kind': 'code',
-                'addr': a('bvol'), 'conv': 'cdecl', 'nargs': 2, 'pop': 0,
-                'arg_masks': [None, None], 'default': {'ret': 0}})
+                'addr': a('bvol'), 'conv': 'stdcall', 'nargs': 3, 'pop': 12,
+                'arg_masks': [None, None, None], 'default': {'ret': 0}})
     m.add_stub({'name': 'BinkClose (this+0x672)', 'kind': 'code',
-                'addr': a('bclose'), 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
+                'addr': a('bclose'), 'conv': 'stdcall', 'nargs': 1, 'pop': 4,
                 'arg_masks': [None], 'default': {'ret': 0}})
     m.add_stub({'name': 'operator new', 'kind': 'code',
                 'addr': a('opnew'), 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
@@ -273,24 +323,28 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': a('ll'), 'conv': 'cdecl', 'nargs': 4, 'pop': 0,
                 'arg_masks': [None, None, 0, None],
                 'default': {'ret': lines}})
+    # 'ret': 'ecx' is resolved only as a TOP-LEVEL stub key (machine.py
+    # reads spec['ret'] directly); inside 'default' it would flow verbatim
+    # into _norm() and crash the run.
     m.add_stub({'name': 'CProjectorSubtitles::ctor', 'kind': 'code',
                 'addr': a('ctor'), 'conv': 'thiscall', 'nargs': 2,
                 'pop': 8, 'arg_masks': [None, None, None],
-                'default': {'ret': 'ecx'}})
+                'ret': 'ecx'})
     m.add_stub({'name': 'CString::operator=(LPCSTR)', 'kind': 'code',
                 'addr': a('eqs'), 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
                 'arg_masks': [None, None], 'arg_cstr': [False, True],
-                'default': {'ret': 'ecx'}})
+                'ret': 'ecx'})
     return m
 
 
-W = {'net': 0, 'is3d': 0, 'hbink': 0, 'sub': 0, 'stat': 0, 'a428': 0,
-     'open': 1, 'vol': 100}
+W = {'dll': 1, 'net': 0, 'is3d': 0, 'hbink': 0, 'sub': 0, 'stat': 0,
+     'a428': 0, 'open': 1, 'vol': 100}
 SETS = {
     'open-ok': dict(W),
+    'dll-null': dict(W, dll=0),
     'open-fail': dict(W, open=0),
     'subtitles': dict(W, sub=1, a428=1),
     '3d-exit': dict(W, is3d=1, stat=1),
-    'net-pause': dict(W, net=1, is3d=1),
+    'net-pause': dict(W, net=1, is3d=1, hbink=1),
     'pre-close': dict(W, hbink=1),
 }
