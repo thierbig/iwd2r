@@ -86,7 +86,7 @@ CASE = {
         'ts_orig': 0x84C507,
         'ts_ours': ('map', '?TYPE_SPRITE@CGameObject@@2EB'),
     },
-    'strings': {},
+    'strings': [],
     'field_mapped': False,
     'returns': 'void',
     'sets': ['full-path', 'deny-miss', 'deny-retry', 'deny-denied',
