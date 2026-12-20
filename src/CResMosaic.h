@@ -20,10 +20,10 @@ public:
     BOOL Parse(void* pData);
 
     /* 0050 */ MOSAICHEADER* m_pHeader;
-    RGBQUAD* m_pPalettes;
-    BYTE* m_pTileData;
-    DWORD* m_pOffsets;
-    BOOL m_bParsed;
+    /* 0054 */ RGBQUAD* m_pPalettes;
+    /* 0058 */ BYTE* m_pTileData;
+    /* 005C */ DWORD* m_pOffsets;
+    /* 0060 */ BOOL m_bParsed;
 };
 
 #endif /* CRESMOSAIC_H_ */
