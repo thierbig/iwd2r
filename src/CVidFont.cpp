@@ -111,7 +111,7 @@ LONG CVidFont::GetStringLengthEx(INT nSurface, const CString& sString, BOOLEAN b
     }
 
     if (!m_bFontSet) {
-        SetTextFontEx(nSurface, hDC);
+        SetTextFontEx(nSurface, &hDC);
     }
 
     SIZE size;
@@ -217,7 +217,7 @@ void CVidFont::SetResRef(const CResRef& cNewResRef, BOOL bDoubleSize, BOOL bSetA
 }
 
 // 0x793390
-BOOL CVidFont::SetTextFontEx(INT nSurface, HDC hDC)
+BOOL CVidFont::SetTextFontEx(INT nSurface, HDC* phDC)
 {
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChVidFont.cpp
     // __LINE__: 489
@@ -264,7 +264,14 @@ BOOL CVidFont::SetTextFontEx(INT nSurface, HDC hDC)
 
     HRESULT hr;
 
-    if (hDC == NULL) {
+    // 0x79347c: the caller passes a pointer to the DC it wants to draw on;
+    // a NULL pointer means the font acquires (and releases) its own DC from
+    // pSurfaces[nSurface]. *phDC is read-only here (exe never stores through
+    // it), and the acquired path is keyed on the pointer, not on *phDC.
+    HDC hDC;
+    if (phDC != NULL) {
+        hDC = *phDC;
+    } else {
         pSurface = pVidMode->pSurfaces[nSurface];
 
         do {
