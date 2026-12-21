@@ -108,6 +108,18 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lPara
         SetCursor(LoadCursorA(NULL, IDC_ARROW));
         return 0;
     case WM_PAINT:
+        // NOTE: Parity 0x78DBD9..0x78DC05: the original pumps the update
+        // region before answering -- GetUpdateRect(hWnd, NULL, FALSE)
+        // (0x78DBDF, IAT 0x847484) and, only when it reports a non-empty
+        // region, BeginPaint/EndPaint on a stack PAINTSTRUCT (0x78DBEA..
+        // 0x78DBFC, IAT 0x847488/0x84748C); either way it returns 1
+        // (0x78DC05), including the empty-region case.
+        if (GetUpdateRect(hWnd, NULL, FALSE)) {
+            PAINTSTRUCT ps;
+            BeginPaint(hWnd, &ps);
+            EndPaint(hWnd, &ps);
+        }
+
         return 1;
     case WM_CLOSE:
         if (g_pChitin->cDimm.m_bCDSwitchActivated && !g_pChitin->cDimm.field_296) {
