@@ -753,7 +753,7 @@ void CGameAnimationTypeCharacter::CalculateFxRect(CRect& rFx, CPoint& ptReferenc
 // 0x6C62C0
 void CGameAnimationTypeCharacter::CalculateGCBoundsRect(CRect& rGCBounds, const CPoint& pos, const CPoint& ptReference, LONG posZ, LONG nWidth, LONG nHeight)
 {
-    if (MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
+    if (m_currentBamDirection > m_extendDirectionTest) {
         rGCBounds.left = ptReference.x + pos.x - nWidth;
     } else {
         rGCBounds.left = pos.x - ptReference.x;
