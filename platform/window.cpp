@@ -466,6 +466,9 @@ bool InitScreen(int width, int height, int scale, int uiScale)
     UiRegions().uiScale = uiScale >= 1 ? uiScale : platform::present::WindowScale();
     RefreshRegions();
     SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
+    // A borderless fullscreen window stays put when another window takes
+    // focus (alt-tab); see CloseWindow.
+    SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
     if (!VideoUp() && !SDL_Init(SDL_INIT_VIDEO))
         return false;
     RefreshDesktopSize();
@@ -571,6 +574,9 @@ HWND CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD style,
     // SDL would otherwise add SDL_EVENT_QUIT to the last window's close
     // request, and the engine would see two WM_CLOSE (two confirmations).
     SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
+    // A borderless fullscreen window stays put when another window takes
+    // focus (alt-tab); see CloseWindow.
+    SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
     if (!VideoUp() && !SDL_Init(SDL_INIT_VIDEO))
         return NULL;
 
@@ -1115,8 +1121,17 @@ int MessageBoxA(HWND hWnd, LPCSTR text, LPCSTR caption, UINT type)
 
 BOOL CloseWindow(HWND hWnd)
 {
-    if (!Rec(hWnd))
+    WindowRecord* rec = Rec(hWnd);
+    if (!rec)
         return FALSE;
+    // iwd2r deviation: the engine's only caller is CChitin::OnAltTab, which
+    // minimizes a fullscreen window when it loses focus, as the exclusive
+    // display mode of 2002 required. Our fullscreen is a borderless window
+    // over the desktop: minimizing it on alt-tab only makes it vanish and
+    // fight for focus on the way back. Leave it in place (the engine still
+    // pauses on WM_ACTIVATEAPP); a windowed game still minimizes.
+    if (rec->window && (SDL_GetWindowFlags(rec->window) & SDL_WINDOW_FULLSCREEN))
+        return TRUE;
     ShowWindow(hWnd, SW_MINIMIZE);
     return TRUE;
 }
