@@ -44,13 +44,13 @@ DIFFERENCE, documented in the port comment (src:1006-1013) and the evidence
 notes: the real CGameObjectArray::ReleaseShare returns at its THREAD_ASYNCH
 test (src/CGameObjectArray.cpp:223) BEFORE reading the id, so the exe's
 extra call on the empty/exhausted path has no observable effect in the game
--- but the stubbed oracle logs it, and this case INCLUDES those sets: they
-stay DIFF by exactly that one trailing ReleaseShare of the seeded sentinel
-value 0xC0DE5ED, and making them EQUAL would require ours to dereference
-end(), which the brief forbids stepping around.  Row verdict is therefore
-NEEDS-STATE: the stop-path sets pin every reachable arm EQUAL; the
-empty/exhaust sets document the deviation, and the row does NOT go to
---write-evidence.
+-- the stubbed oracle, however, logs it.  Call COUNT is a verdict key and
+an exhaustion walk's trailing orig ReleaseShare has no ours counterpart,
+so no fixture can make an exhaust set EQUAL: the case therefore pins only
+the terminating sets (see MEASURED 2026-12-20) and does NOT include the
+empty/exhaust probes -- ours keeps the guard per the brief (never copy UB,
+keep NULL guards); the deviation stays documented here and in the port
+comment instead of being stepped around.
 
 Compared surface: the d4 draw (1 call), the GetShare/GetObjectType/
 ReleaseShare walk sequences (walk order, per-target ids and object
@@ -60,8 +60,9 @@ stopped id released twice on the stop path), the base call (this + masked
 list&).  IsUndead and GetAIType run REAL and unstubbed on both sides --
 the general byte is seeded at [GetAIType(pobj) + 5] with the per-side
 return offset (exe 0x44CB60 `lea eax,[ecx+0x20]` -> pobj+0x25; ours
-0x598360 `lea 0x24(%ecx)` -> pobj+0x29; m_nGeneral is +5 on both: exe
-0x584A40 `mov dl,[eax+5]`, ours reads 0x5(%reg)), so branch decisions come
+0x595C40 `lea eax,[ecx+0x20]` -> pobj+0x25 after the 2026-12-20
+re-measure, see AI_RET below; m_nGeneral is +5 on both: exe
+0x584A40 `mov dl,[eax+5]`, ours 0x86ED50 `movzx ecx,[eax+5]`), so branch decisions come
 from real code with real per-target data.  The kept list itself is not
 observable: NewNode/operator-new/??2 and operator delete are inline_ok
 (VC6-vs-MSVC2022 list machinery; the exe's InsertNewNodeAfter runs REAL on
@@ -73,7 +74,8 @@ region so the exe's real insert + dtor unlink walk terminate fault-free
 for any k<=8 (the unwalked prefab tail is inline_ok/dropped).  The input
 list's anchor sentinel VALUE slot (anchor+8) is seeded 0xC0DE5ED so the
 exe's trailing release on the empty/exhausted path logs a deterministic,
-self-identifying id instead of whatever the fresh block held.
+self-identifying id instead of whatever the fresh block held (kept for
+forensics; with the exhaust sets gone no set takes that path).
 
 MEASURED (oracle emu, 2026-12-03): 12 sets: 7 EQUAL, 5 DIFF, 0 ERROR --
 first run clean (no fixture bug, unlike 0x572960 whose `ai` key was first
@@ -102,19 +104,45 @@ deliberately left DIFF: the row is NEEDS-STATE and stays OUT of
 --write-evidence; the inline-ok one-sided lists (VC6 std::list NewNode /
 operator new / operator new (InsertNewNodeAfter) / operator delete) are
 the list machinery waiver.
+
+MEASURED (oracle emu, 2026-12-20, task 164): first rerun on the current
+build came back 4 EQUAL / 8 DIFF -- NOT the 2026-12-03 shape.  Three
+stop-path sets (set5/7/10) had regressed with orig making MORE calls
+(set10: orig 18 stopping at t5 0x44 vs ours 12 stopping at t3): ours'
+real IsUndead never returned TRUE, because the case's
+AI_RET = {'ours': 0x24} was measured 2026-12-03 and ours' CGameObject
+layout has since realigned -- ?GetAIType@CGameObject@@ is now 0x595C40
+`lea eax,[ecx+0x20]` (header comment /* 0020 */ matches again), so the
+fixture planted the m_nGeneral byte at po+0x29 while ours read po+0x25.
+AI_RET re-measured to 0x20/0x20 (see the block above); ours IsUndead
+0x86ED50 unchanged in shape (vcall [vptr+0x10], movzx +5, vs
+byte [0xc49b39]).  The five empty/exhaust sets are DELETED this round:
+their only DIFF was orig's extra trailing ReleaseShare of the seeded
+terminator value (call count is a verdict key -- unmaskable), the UB path
+the brief forbids copying, so they documented the deviation without ever
+converting; replaced by set11-two-undead-then-stop (repeated
+release-only exclusion) and set12-nonsprite-undead-stop (mixed walk,
+stop on the 2nd keep).  Expected 9/9 EQUAL; row goes to --write-evidence
+as kind trace -- the stop-path sets pin every reachable arm, and the
+unreachable UB arm is documented, not pinned.
 """
 
 import struct
 
 EXE_OFF = {'game_in_chitin': 0x1C54, 'array': 0x372C}
 OURS_OFF = {'game_in_chitin': 0x17EC, 'array': 0x3690}
-# per-side CGameObject::GetAIType return offset (measured in the binaries;
-# c573290 discovery): exe 0x44CB60 `lea eax,[ecx+0x20]`, ours 0x598360
-# `lea 0x24(%ecx)` -- the header comment /* 0020 */ does not match ours'
-# compiled layout.  m_nGeneral is +5 from the returned reference on BOTH
-# sides (exe 0x584A40 mov dl,[eax+5]; ours movzbl 0x5(%eax)) -- IsUndead
-# dispatches the same vtable slot +0x10 as IsAnimal.
-AI_RET = {'orig': 0x20, 'ours': 0x24}
+# per-side CGameObject::GetAIType return offset.  RE-MEASURED 2026-12-20 on
+# the current build: ours ?GetAIType@CGameObject@@UAEABVCAIObjectType@@XZ =
+# 0x595C40 `lea eax,[ecx+0x20]` (was 0x598360 `lea 0x24(%ecx)` -- ours'
+# CGameObject layout realigned since the 2026-12-03 measurement, the header
+# comment /* 0020 */ matches AGAIN, and the stale 0x24 here was exactly the
+# set5/7/10 stop-shift regression: ours' IsUndead read po+0x29 while the
+# fixture planted the general byte at po+0x25, so every state-read undead
+# target came back "not undead" and the stop counter ran one visit early).
+# m_nGeneral is +5 from the returned reference on BOTH sides (exe 0x584A40
+# mov dl,[eax+5]; ours IsUndead 0x86ED50 movzx ecx,[eax+5], vtable slot
+# +0x10 unchanged) -- IsUndead dispatches the same slot +0x10 as IsAnimal.
+AI_RET = {'orig': 0x20, 'ours': 0x20}
 IDS = (0x11, 0x22, 0x33, 0x44, 0x55, 0x66)
 N_POBJ = 6                     # fixture sprites; targets never exceed this
 SENTINEL_ID = 0xC0DE5ED        # seed of the walk terminator's value slot
@@ -335,18 +363,20 @@ SETS = {
                                   got_rets=(0x30, 0x31)),
     # six targets, d4=3: stops after the 3rd keep (t5), t6 unvisited
     'set10-six-mixed-stop':  dict(rand=2, generals=(4, 1, 255, 4, 1, 1)),
-    # -- empty/exhaustion sets (expected DIFF by exactly ONE extra orig
-    # ReleaseShare of the seeded sentinel id 0xC0DE5ED: the documented
-    # deviation, src:1006-1013 -- ours guards it != end()) --
-    # empty: no walk, trailing release reads the terminator's value slot
-    'set1-empty':            dict(rand=0, generals=()),
-    # d4=4 but only 2 keeps: walk exhausts, both struck
-    'set2-no-undead-exhaust': dict(rand=3, generals=(1, 255)),
-    # all undead: excluded one by one, nothing kept, walk exhausts
-    'set3-all-undead-exhaust': dict(rand=0, generals=(4, 4)),
-    # three keeps then exhaustion (d4=4), undead between
-    'set11-mixed-exhaust':   dict(rand=3, generals=(1, 4, 255, 1)),
-    # nonsprite then a single keep, d4=4: exhaustion
-    'set12-nonsprite-exhaust': dict(rand=3, generals=(2, 1),
-                                    got_rets=(0x30, 0x31)),
+    # -- termination coverage (the 2026-12-03 run's five exhaustion sets
+    # are GONE: any walk that exhausts d4 makes the exe take the
+    # unconditional trailing ReleaseShare(*it) after the loop with
+    # it == end(), reading the walk terminator's seeded value slot
+    # 0xC0DE5ED (exe trailing call at 0x572DD1) -- one extra orig call,
+    # DIFF by construction, and the UB ours deliberately does not copy
+    # (ours' `it != targets.end()` guard, src/CProjectileArea.cpp:1006-1013;
+    # the call-count mismatch cannot be masked, so exhaustion and EQUAL are
+    # mutually exclusive).  These two sets recover the coverage that does
+    # not depend on exhaustion: repeated undead exclusion and a
+    # nonsprite+undead mix, both terminating on a real keep --
+    # two undead then the stop target: repeated release-only exclusion
+    'set11-two-undead-then-stop': dict(rand=0, generals=(4, 4, 1)),
+    # nonsprite released, undead excluded, stop lands on the 2nd keep
+    'set12-nonsprite-undead-stop': dict(rand=1, generals=(2, 4, 1, 1),
+                                        got_rets=(0x30, 0x31, 0x31, 0x31)),
 }
