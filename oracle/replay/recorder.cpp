@@ -77,6 +77,7 @@
 #include "replay_fields.h"
 #include "vanilla_config.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdarg>
 #include <cstdint>
@@ -1252,6 +1253,65 @@ public:
         } else {
             Log("line %d: shot %s: %s", line, name.c_str(), why.c_str());
         }
+    }
+
+    // The scenario's `spawn RESREF`: the original's cheat-console creature
+    // spawn, CtrlAltDelete_CreateCreature 0x4EC390, at the square nearest the
+    // viewport centre, then the new sprite is shown with CGameSprite::
+    // sub_75F3D0 0x75F3D0 (0), clearing the CRE's start-hidden byte
+    // field_294, as tests/test_creature_render.cpp does for 12WOLF and
+    // 60GUARDI. CreateCreature takes a CString by value (the 4-byte object
+    // at [esp+4], popped by its ret 4), built by the CString(LPCSTR) ctor
+    // 0x7FCC88; the callee destroys the copy, so the local is not destroyed
+    // again. __fastcall pointers with an unused edx argument, as the oracle
+    // cases call thiscall functions.
+    void Spawn(const std::string& resRef, int line) override
+    {
+        constexpr uintptr_t kVanillaCStringCtor = 0x7FCC88;
+        constexpr uintptr_t kVanillaCreateCreature = 0x4EC390;
+        constexpr uintptr_t kVanillaShowCreature = 0x75F3D0;
+        using CStringCtorFn = void*(__fastcall*)(void* self, void* edx, const char* text);
+        using CreateCreatureFn = void(__fastcall*)(void* self, void* edx, uint32_t cstr);
+        using ShowCreatureFn = int16_t(__fastcall*)(void* self, void* edx, int hide);
+
+        const auto objectPointers = [&]() {
+            std::vector<uint32_t> pointers;
+            bool ok = true;
+            const uint32_t chitin = ReadU32(kField_baldur_chitin.address, &ok);
+            const uint32_t game = ok ? ReadU32(At(chitin, kField_object_game), &ok) : 0;
+            const uint32_t array = ok ? ReadU32(At(game, kField_objects_array), &ok) : 0;
+            const int16_t maxIndex = ok ? ReadI16(At(game, kField_objects_max_index), &ok) : -1;
+            for (int16_t index = 0; ok && array != 0 && index <= maxIndex; ++index) {
+                const uint32_t entry = array + static_cast<uint32_t>(index) * kField_object_entry_size.offset;
+                bool entryOk = true;
+                if (ReadI16(At(entry, kField_object_entry_id), &entryOk) == -1 || !entryOk) {
+                    continue;
+                }
+                const uint32_t object = ReadU32(At(entry, kField_object_entry_ptr), &entryOk);
+                if (entryOk && object != 0) {
+                    pointers.push_back(object);
+                }
+            }
+            return pointers;
+        };
+
+        const std::vector<uint32_t> before = objectPointers();
+        uint32_t cstr = 0;
+        reinterpret_cast<CStringCtorFn>(kVanillaCStringCtor)(&cstr, nullptr, resRef.c_str());
+        reinterpret_cast<CreateCreatureFn>(kVanillaCreateCreature)(nullptr, nullptr, cstr);
+        const std::vector<uint32_t> after = objectPointers();
+        uint32_t spawned = 0;
+        for (uint32_t object : after) {
+            if (std::find(before.begin(), before.end(), object) == before.end()) {
+                spawned = object;
+                break;
+            }
+        }
+        if (spawned != 0) {
+            reinterpret_cast<ShowCreatureFn>(kVanillaShowCreature)(reinterpret_cast<void*>(static_cast<uintptr_t>(spawned)),
+                nullptr, 0);
+        }
+        Log("line %d: spawn %s (sprite 0x%08X)", line, resRef.c_str(), spawned);
     }
 
     void Quit(int line) override

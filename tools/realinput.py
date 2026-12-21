@@ -300,7 +300,8 @@ def parse_scenario(text):
     'line'), accepting exactly what platform::script::Parse accepts.
 
     Actions: wait {frames}, move/click/rclick {x, y, ui}, key {key}, type
-    {text}, shot {name}, checkpoint {name}, quit, origin {ui}. A checkpoint
+    {text}, shot {name}, spawn {resref} (replay-only), checkpoint {name},
+    quit, origin {ui}. A checkpoint
     is where the replay recorder (oracle/replay) dumps state; the drivers
     here ask the engine for a state dump there. ui is True when X Y are in
     the
@@ -374,6 +375,12 @@ def parse_scenario(text):
             if any(c in args[0] for c in '/\\:'):
                 fail('shot name must not contain a path')
             actions.append({'op': 'shot', 'name': args[0], 'line': number})
+        elif v == 'SPAWN':
+            if len(args) != 1:
+                fail('spawn needs one resref')
+            if not re.fullmatch(r'[A-Za-z0-9_]{1,8}', args[0]):
+                fail('spawn resref must be 1-8 letters, digits or _')
+            actions.append({'op': 'spawn', 'resref': args[0], 'line': number})
         elif v == 'CHECKPOINT':
             if len(args) != 1:
                 fail('checkpoint needs one name')
@@ -825,6 +832,8 @@ def describe(action):
         return 'type %s' % action['text']
     if op == 'shot':
         return 'shot %s' % action['name']
+    if op == 'spawn':
+        return 'spawn %s' % action['resref']
     if op == 'checkpoint':
         return 'checkpoint %s' % action['name']
     if op == 'origin':
@@ -1442,6 +1451,8 @@ class XDriver:
         elif op == 'shot':
             self.screen_shot(action['name'])
             self.engine_shot(action['name'])
+        elif op == 'spawn':
+            raise DriverError('line %d: spawn is replay-only' % action['line'])
         elif op == 'checkpoint':
             self.state_dump(action['name'])
         elif op == 'quit':

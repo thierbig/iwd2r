@@ -20,6 +20,7 @@ enum class Verb { Wait,
     Key,
     Type,
     Shot,
+    Spawn,
     Quit,
     Origin,
     Checkpoint };
@@ -31,7 +32,7 @@ struct Command {
     int y = 0;
     int vk = 0; // key
     std::vector<int> mods; // key: the CTRL/SHIFT/ALT held around the press, written order
-    std::string text; // type, shot, checkpoint
+    std::string text; // type, shot, spawn, checkpoint
     bool ui = true; // move, click, rclick: X Y in UI coordinates; origin: the mode set
 };
 
@@ -59,6 +60,7 @@ class Effects {
 public:
     virtual ~Effects() = default;
     virtual void Shot(const std::string& name, int line) = 0;
+    virtual void Spawn(const std::string& resRef, int line) = 0;
     virtual void Quit(int line) = 0;
     virtual void Checkpoint(const std::string& name, int line) = 0;
 };
@@ -91,6 +93,7 @@ private:
         Press,
         Release,
         Shot,
+        Spawn,
         Quit,
         Checkpoint };
 
