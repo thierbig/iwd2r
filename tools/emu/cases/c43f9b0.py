@@ -113,7 +113,7 @@ CASE = {
         'gchb': 0x8CF6DC,
         'gchb_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
     },
-    'strings': {},
+    'strings': [],
 }
 
 # fits: width 320 > ret 48 -> single TextOut(&m_sText, x=(320-48)/2, 16,
