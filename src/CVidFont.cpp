@@ -229,7 +229,9 @@ BOOL CVidFont::SetTextFontEx(INT nSurface, HDC* phDC)
         GetFrameSize(0, 0, size, FALSE);
         nHeight = size.cy;
     } else {
-        nHeight = -1;
+        // 0x7933e4: movsx esi, ax -- the exe uses field_4E6 itself here,
+        // not a -1 placeholder
+        nHeight = field_4E6;
     }
 
     nHeight = -nHeight;
@@ -239,7 +241,11 @@ BOOL CVidFont::SetTextFontEx(INT nSurface, HDC* phDC)
         m_hFont = NULL;
     }
 
+    // 0x793416-0x793433: the exe pushes all 14 CreateFontA args -- including
+    // nOrientation = 0 -- so nWeight lands in the weight slot (0x190 =
+    // FW_NORMAL) and the pitch/family flags are one merged arg.
     m_hFont = CreateFontA(nHeight,
+        0,
         0,
         0,
         FW_NORMAL,
@@ -250,8 +256,7 @@ BOOL CVidFont::SetTextFontEx(INT nSurface, HDC* phDC)
         OUT_DEFAULT_PRECIS,
         CLIP_DEFAULT_PRECIS,
         DEFAULT_QUALITY,
-        DEFAULT_PITCH,
-        FF_DONTCARE,
+        DEFAULT_PITCH | FF_DONTCARE,
         g_pChitin->GetFontName());
     m_bFontSet = TRUE;
 
