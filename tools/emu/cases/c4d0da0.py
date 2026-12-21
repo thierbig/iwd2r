@@ -31,7 +31,10 @@ ILink thunk) is the compared control-flow driver: arg0 differs in shape
 the ret drives the -1 branch on both sides.  operator new (exe 0x7FC95B
 cdecl pop 0; ours ??_U@YAPAXI@Z array-new map symbol -- new BYTE[]) is
 compared with raw size arg (both derive len from the scan) and per-set
-rets; the copy after new[] is inlined rep movs on both sides.
+rets; the copy after new[] is inlined rep movs in the exe and a call to the
+imported memcpy in ours, so ours stubs _memcpy with the 'copy' action.
+(Unstubbed, the call jumped through the unresolved IAT slot into whatever
+bytes that build had there: EQUAL or ERROR by luck of the link.)
 
 Sets: notfound (Find -> -1 -> FALSE, no new), empty (needle at offset 11,
 value region empty -> TRUE, no new), newfail (new -> NULL -> FALSE,
@@ -60,6 +63,7 @@ CASE = {
         'addabv_ours': ('map', '??YCString@@QAEAAV0@ABV0@@Z'),
         'addpbd_ours': ('map', '??YCString@@QAEAAV0@PBD@Z'),
         'dtor_ours': ('map', '??1CString@@QAE@XZ'),
+        'memcpy_ours': ('map', '_memcpy'),
         # exe VC6 CString helpers + CRT operator new (pefile-confirmed)
         'find_orig': 0x7FAB62,
         'new_orig': 0x7FC95B,
@@ -155,6 +159,10 @@ def build(side, inp, pe, addrs, ctx):
                     'addr': addrs['dtor_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'inline_ok': True,
                     'default': {'ret': 0}})
+        m.add_stub({'name': 'memcpy', 'kind': 'code',
+                    'addr': addrs['memcpy_ours'], 'conv': 'cdecl',
+                    'nargs': 3, 'pop': 0, 'action': 'copy',
+                    'inline_ok': True})
     else:
         m.add_stub({'name': 'gs_NeedleHelper', 'kind': 'code',
                     'addr': addrs['needlehelper_orig'], 'conv': 'stdcall',
