@@ -115,6 +115,8 @@ _CASE = {
     'ours': ('map', '?CtrlAltDelete_CheckVar@@YAXVCString@@0@Z'),
     'convention': 'cdecl',
     'this_class': None,   # free function, no this
+    'this_size': 0,       # cdecl: no this is pushed (c428ad0 shape)
+    'members': (), 'field_mapped': False,  # free function, no members
     'returns': 'void',
     'extra': {
         # exe listing literals / ours via the build map
