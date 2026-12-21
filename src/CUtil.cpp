@@ -78,12 +78,15 @@ void CUtil::UtilAssert(int nLineNumber, const char* szFileName, const char* pExp
         fileName = slash;
     }
     fileName = fileName != NULL ? fileName + 1 : szFileName;
-    if (pText == NULL) {
-        pText = "no msg.";
-    }
+    // NOTE: Parity 0x780C62: the original passes the RAW pText to ShutDown
+    // (mov ebx,[esp+0x424] 0x780C15; push ebx 0x780C62) -- the "no msg."
+    // substitution feeds sprintf only (mov eax,ebx / mov eax,"no msg."
+    // 0x780C24..0x780C28; push eax 0x780C3B).  Substitute into a local and
+    // keep the caller's pointer, possibly NULL, for ShutDown.
+    const char* pMsgText = pText != NULL ? pText : "no msg.";
 
     char buffer[1024];
-    sprintf(buffer, "ASSERTION FAILED!\nFile: %s\nLine: %d\n\nExp: %s\n\nMsg: %s\nRun Debugger?", fileName, nLineNumber, pExp, pText);
+    sprintf(buffer, "ASSERTION FAILED!\nFile: %s\nLine: %d\n\nExp: %s\n\nMsg: %s\nRun Debugger?", fileName, nLineNumber, pExp, pMsgText);
 
     g_pChitin->SuspendThreads();
     g_pChitin->ShutDown(nLineNumber, fileName, pText);
