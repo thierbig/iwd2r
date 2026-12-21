@@ -74,7 +74,7 @@ CASE = {
         'onf_ours': ('map', '?OnFrame@replay@platform@@YAXXZ'),
         'onfe_ours': ('map', '?OnFrameEnd@replay@platform@@YAXXZ'),
     },
-    'strings': {},
+    'strings': [],
 }
 
 # exe facts (Ghidra decode in docs/evidence/425FB0.md of the jmp target
