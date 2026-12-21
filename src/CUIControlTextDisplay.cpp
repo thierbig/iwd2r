@@ -756,10 +756,10 @@ BOOL CUIControlTextDisplay::Render(BOOL bForce)
 
     // 0x4E32B5..0x4E32BB: the exe locks field_A8E here (push -1; the
     // CSingleLock built at 0x4E3236; call CSingleLock::Lock) and holds it
-    // for the whole walk of m_plstStrings. The port had dropped it, so the
-    // render thread walked the list while the AI thread's DisplayString
-    // inserted/trimmed lines under the same lock, and a stale POSITION
-    // crashed (CDisplayString* 0x3 at the GetBossPos read).
+    // for the whole walk of m_plstStrings. RemoveAll (0x4E2B50) and
+    // RemoveString (0x4E2C60) take the same lock to delete lines. The port
+    // had dropped this call, so a line could be deleted under the walk
+    // (crash: CDisplayString* 0x3 at the GetBossPos read).
     renderLock.Lock(INFINITE);
 
     m_textFont.pRes->Demand();
