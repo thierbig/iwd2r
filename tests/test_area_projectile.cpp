@@ -294,14 +294,16 @@ TEST_CASE("area tick (0x56FAF0): the looping gate reads the third explosion's so
     proj.m_nDuration = 10;
     proj.m_explosion2.m_sound = "BBB00002";
     proj.m_explosion3.m_sound = "CCC00003";
-    // OnArrival's channel state without the mixer machinery (SetChannel
-    // needs an initialized mixer): the area id must match the mixer's
-    // active area or Play returns before storing the coordinates, and a
-    // negative mixer listener x takes Play's early range-volume arm
-    // (src/CSound.cpp:709) so the pan/range division never runs on the
+    // OnArrival's channel state without the mixer machinery: Play(x,y,z)
+    // proceeds only when m_bMixerInitialized is set (the exe guard at
+    // 0x7A9DBC returns FALSE on a zeroed mixer), so set it, match the area
+    // id with the mixer's active area, and give the mixer a negative
+    // listener x so Play takes its early range-volume arm
+    // (src/CSound.cpp:709) and the pan/range division never runs on the
     // zeroed mixer's m_nPanRange.
     proj.m_loopingSound.m_nArea = reinterpret_cast<DWORD_PTR>(proj.m_pArea);
     CSoundMixer* pMixer = static_cast<CSoundMixer*>(CSound::m_pSoundMixer);
+    pMixer->m_bMixerInitialized = TRUE;
     pMixer->m_nActiveArea = reinterpret_cast<DWORD_PTR>(proj.m_pArea);
     pMixer->m_nXCoordinate = -1;
     proj.m_loopingSound.m_nXCoordinate = -77;

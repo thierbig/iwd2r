@@ -123,7 +123,7 @@ BOOL CSound::SetFireForget(BOOL bNewFireForget)
 
     m_bFireForget = bNewFireForget;
 
-    return FALSE;
+    return TRUE;
 }
 
 // 0x7A9020
@@ -279,6 +279,10 @@ BOOL CSound::ExclusivePlay(BOOL bReplay)
         return FALSE;
     }
 
+    if (m_pSoundMixer->m_pDirectSound == NULL) {
+        return FALSE;
+    }
+
     if (GetRes()->GetResRef() == CResRef("BLANK")) {
         return FALSE;
     }
@@ -304,7 +308,7 @@ BOOL CSound::ExclusivePlay(BOOL bReplay)
 
         if (bFound) {
             // NOTE: Uninline.
-            if (IsSoundPlaying() && bReplay) {
+            if (IsSoundPlaying() && !bReplay) {
                 return TRUE;
             }
 
@@ -425,18 +429,24 @@ DWORD CSound::GetPlayTime()
     // FIXME: This value is uninitialized in the original code.
     DWORD playTime = 0;
 
-    if (Request()) {
-        LPWAVEFORMATEX waveFormat = pRes->GetWaveFormatPtr();
-        if (waveFormat != NULL) {
-            DWORD size = pRes->GetWaveSize();
-            if (size >= 4294967) {
-                playTime = 1000 * (size / waveFormat->nAvgBytesPerSec);
-            } else {
-                playTime = 1000 * size / waveFormat->nAvgBytesPerSec;
-            }
-        }
-        Release();
+    if (pRes == NULL) {
+        return 0;
     }
+
+    if (pRes->Demand() == NULL) {
+        return 0;
+    }
+
+    LPWAVEFORMATEX waveFormat = pRes->GetWaveFormatPtr();
+    if (waveFormat != NULL) {
+        DWORD size = pRes->GetWaveSize();
+        if (size >= 4294967) {
+            playTime = 1000 * (size / waveFormat->nAvgBytesPerSec);
+        } else {
+            playTime = 1000 * size / waveFormat->nAvgBytesPerSec;
+        }
+    }
+    pRes->Release();
 
     return playTime;
 }
@@ -507,20 +517,22 @@ BOOL CSound::ResetVolume()
 
     int dx = m_nXCoordinate - m_pSoundMixer->m_nXCoordinate;
     int dy = m_nYCoordinate - m_pSoundMixer->m_nYCoordinate;
-    int distance = dx * dx + dy + dy;
-    if (distance < m_nRange * m_nRange) {
-        int v1 = 10000 * distance / (m_nRange * m_nRange);
+    int distance = dx * dx + dy * dy;
+    int rangeSquared = m_nRange * m_nRange;
+    if (distance < rangeSquared) {
+        long long v1 = static_cast<long long>(distance) * 10000 / rangeSquared;
         if (v1 > 10000) {
             m_nRangeVolume = 0;
         } else {
-            m_nRangeVolume = 100 * (CSoundMixer::m_tSqrtTable[10000] - CSoundMixer::m_tSqrtTable[v1]) / CSoundMixer::m_tSqrtTable[10000];
+            m_nRangeVolume = 100 * (CSoundMixer::m_tSqrtTable[10000] - CSoundMixer::m_tSqrtTable[static_cast<int>(v1)]) / CSoundMixer::m_tSqrtTable[10000];
         }
 
         m_nPan = 100 * dx / m_pSoundMixer->m_nPanRange;
 
         IDirectSoundBuffer_SetPan(pSoundBuffer, 50 * m_nPan);
 
-        HRESULT hr = IDirectSoundBuffer_SetVolume(pSoundBuffer, 30 * (nChannelVolume * m_nVolume / 100 - 100));
+        HRESULT hr = IDirectSoundBuffer_SetVolume(pSoundBuffer,
+            30 * (m_nRangeVolume * (nChannelVolume * m_nVolume / 100) / 100 - 100));
         if (hr != DS_OK) {
             return FALSE;
         }
@@ -587,6 +599,8 @@ BOOL CSound::Play(BOOL bReplay)
         return FALSE;
     }
 
+    m_bPositionedSound = FALSE;
+
     m_pSoundMixer->Lock();
 
     if (m_nLooping != 0) {
@@ -631,7 +645,7 @@ BOOL CSound::Play(BOOL bReplay)
         while (pos != NULL) {
             CVoice* pVoice = static_cast<CVoice*>(m_pSoundMixer->m_lVoices.GetNext(pos));
             if (pVoice != NULL) {
-                if (!pVoice->GetLooping()) {
+                if (pVoice->GetChannel() == m_nChannel) {
                     if (pVoice->IsSoundPlaying()) {
                         bPlaying = TRUE;
                         break;
@@ -674,7 +688,7 @@ BOOL CSound::Play(BOOL bReplay)
 // 0x7A9DB0
 BOOL CSound::Play(int nNewXCoordinate, int nNewYCoordinate, int nNewZCoordinate, BOOL bReplay)
 {
-    if (m_pSoundMixer->m_bMixerInitialized) {
+    if (!m_pSoundMixer->m_bMixerInitialized) {
         return FALSE;
     }
 
@@ -685,6 +699,7 @@ BOOL CSound::Play(int nNewXCoordinate, int nNewYCoordinate, int nNewZCoordinate,
     m_nXCoordinate = nNewXCoordinate;
     m_nYCoordinate = nNewYCoordinate;
     m_nZCoordinate = nNewZCoordinate;
+    m_bPositionedSound = TRUE;
 
     if (m_nLooping != 0) {
         m_pSoundMixer->Lock();
@@ -768,7 +783,7 @@ BOOL CSound::Play(int nNewXCoordinate, int nNewYCoordinate, int nNewZCoordinate,
         while (pos != NULL) {
             CVoice* pVoice = static_cast<CVoice*>(m_pSoundMixer->m_lVoices.GetNext(pos));
             if (pVoice != NULL) {
-                if (!pVoice->GetLooping()) {
+                if (pVoice->GetChannel() == m_nChannel) {
                     if (pVoice->IsSoundPlaying()) {
                         bPlaying = TRUE;
                         break;
@@ -832,7 +847,7 @@ BOOL CSound::SetChannel(int nNewChannel, DWORD_PTR nArea)
     }
 
     m_nChannel = nNewChannel;
-    m_nPriority = 25 * (g_pChitin->GetNumberSoundChannels() - m_nChannel - 1);
+    m_nPriority = 100 * (g_pChitin->GetNumberSoundChannels() - m_nChannel - 1);
 
     return TRUE;
 }
@@ -911,11 +926,11 @@ BOOL CSound::SetVolume(int nNewVolume)
     if (pSoundBuffer != NULL) {
         if (m_nVolume != 0 && nChannelVolume != 0) {
             if (m_bPositionedSound) {
-                if (FAILED(pSoundBuffer->SetVolume(30 * (m_nRangeVolume * (nChannelVolume * m_nVolume / 100) / 100 - 100)))) {
+                if (pSoundBuffer->SetVolume(30 * (m_nRangeVolume * (nChannelVolume * m_nVolume / 100) / 100 - 100)) != DS_OK) {
                     return FALSE;
                 }
             } else {
-                if (FAILED(pSoundBuffer->SetVolume(30 * (nChannelVolume * m_nVolume / 100 - 100)))) {
+                if (pSoundBuffer->SetVolume(30 * (nChannelVolume * m_nVolume / 100 - 100)) != DS_OK) {
                     return FALSE;
                 }
             }
