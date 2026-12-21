@@ -231,33 +231,33 @@ SETS = {
     # bitmap path: pRes non-NULL -> RenderDirect(0,left,top,&rv,0,0), no
     # Blt at all, Render(TRUE), return 2.
     'a-bitmap': dict(pres=1, nsurface=0, gns=2, nsurf=2, surf0=1,
-                     dblsize=1, abc=0x00AA0011, rgb=0x00BB0022,
+                     dblsize=1, abc=0x003A0011, rgb=0x003B0022,
                      bltrets=[0, 0],
                      rleft=10, rtop=20, rright=300, rbottom=200,
                      strref=0x12345),
     # fill happy path: 1 Blt + 1 CheckResults after ABC->CTSRGB, return 2.
     'b-fill': dict(pres=0, nsurface=1, gns=2, nsurf=2, surf0=1,
-                   dblsize=0, abc=0x00AA0022, rgb=0x00BB0044,
+                   dblsize=0, abc=0x003A0022, rgb=0x003B0044,
                    bltrets=[0, 0],
                    rleft=3, rtop=4, rright=305, rbottom=201,
                    strref=0x23456),
     # retry path: Blt rets WASSTILLDRAWING,0,0 -> 3 Blt + 2 CheckResults
     # (the stub ret flip driving control flow), return 2.
     'c-retry': dict(pres=0, nsurface=1, gns=2, nsurf=2, surf0=1,
-                    dblsize=1, abc=0x00AA0033, rgb=0x00BB0066,
+                    dblsize=1, abc=0x003A0033, rgb=0x003B0066,
                     bltrets=[WASSTILLDRAWING, 0, 0],
                     rleft=7, rtop=8, rright=310, rbottom=205,
                     strref=0x34567),
     # error arm A: nSurface >= GetNumSurfaces -> return 0, no Blt; label
     # still renders and all dtors run.
     'd-bad-idx': dict(pres=0, nsurface=5, gns=2, nsurf=2, surf0=1,
-                      dblsize=0, abc=0x00AA0044, rgb=0x00BB0088,
+                      dblsize=0, abc=0x003A0044, rgb=0x003B0088,
                       bltrets=[0, 0],
                       rleft=1, rtop=2, rright=303, rbottom=202,
                       strref=0x45678),
     # error arm B: inside range but pSurfaces[n] NULL -> return 0.
     'e-null-surf': dict(pres=0, nsurface=0, gns=2, nsurf=2, surf0=0,
-                        dblsize=1, abc=0x00AA0055, rgb=0x00BB00AA,
+                        dblsize=1, abc=0x003A0055, rgb=0x003B00AA,
                         bltrets=[0, 0],
                         rleft=5, rtop=6, rright=308, rbottom=204,
                         strref=0x56789),
