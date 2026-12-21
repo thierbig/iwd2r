@@ -1,8 +1,8 @@
 ---
 address: 0x7ACCB0
 name: CVidImage::BuildBlendTable
-exemption: "no oracle case: the callers that reach it standalone (the 24/32-bpp tile blitters FUN_007CE3D0 and FUN_007CE930 under 0x7B1F70) are not ported and no capture reaches them; the table contents are deterministic and pinned in-tree by tests/test_vid.cpp vid_image_blend_table against the formula (m * (64 - 2i) + k * 2i) >> 6."
-kind: read-only
+kind: trace
+trace_source: emu c7accb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:e7bfd6fd4792bfea4bfe041f8d3f96ea281d2c7c572ed24cc665bffa09cce8e6 at:1fff7b50de1c sets=2 equal=2
 parity_waiver: "asm 2026-11-14 T84r: operator_new 0x7FC95B is the blend-table allocation, spelled as new[] in the port; no game call is waived."
 ghidra_version: 12.1.4
 ---
@@ -40,3 +40,10 @@ tests/test_vid.cpp [vid] vid_image_blend_table drives the helper
 directly (returns TRUE, entry (0,0,0) is 0, entry (63,63,31) is 63,
 restoring the previous table pointer afterwards) and then covers the
 constructor path with the existing entry-formula checks.
+
+## Emulation
+
+- `alloc-ok`: EQUAL(state)
+- `alloc-fail`: EQUAL(state)
+
+Case module: tools/emu/cases/c7accb0.py
