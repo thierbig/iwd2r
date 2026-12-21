@@ -20,10 +20,13 @@
 #define DDERR_GENERIC ((HRESULT)0x80004005)
 #define DDERR_SURFACEBUSY ((HRESULT)0x887601AE)
 #define DDERR_SURFACELOST ((HRESULT)0x887601C2)
-// 0x887601C2: the original's retry loops compare this exact value (Lock
-// retry 0x7B6B43 in CVidBlitter 0x7B6B20, 0x7B70F2 in 0x7B7070); 0x8876021C
-// is a distinct code the switches pass through raw.
-#define DDERR_WASSTILLDRAWING ((HRESULT)0x887601C2)
+// The original's Lock retry loops compare 0x887601C2 -- the DDERR_SURFACELOST
+// value (0x7B6B43 in CVidBlitter 0x7B6B20, 0x7B70F1 in 0x7B7070) -- not
+// WASSTILLDRAWING. Both 0x887601C2 and 0x8876021C appear as distinct raw
+// pass-through cases in the failure switches (0x7B7161 / 0x7B716C) and
+// RestoreBackground compares both (0x7AE1E2 / 0x7AE1EA), so the two must
+// stay distinct.
+#define DDERR_WASSTILLDRAWING ((HRESULT)0x8876021C)
 #define DDERR_HWNDSUBCLASSED ((HRESULT)0x88760244)
 #define DDERR_EXCLUSIVEMODEALREADYSET ((HRESULT)0x88760245)
 #define DDERR_HWNDALREADYSET ((HRESULT)0x88760246)

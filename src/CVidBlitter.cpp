@@ -160,7 +160,9 @@ HRESULT CVidBlitter::BltFast(IDirectDrawSurface* lpDDSurface, DWORD dwX, DWORD d
 // own DDSURFACEDESC blocks (+0x06 for the destination, +0x72 for the source)
 // take the locks, and their lpSurface (dest +0x2A, src +0x96) is copied into
 // m_pDestSurface (+0xE2) and m_pSrcSurface (+0xDE). A surface that is still
-// drawing restores the surfaces and retries. Both lock failures are mapped
+// drawing restores the surfaces and retries (the exe's Lock-retry compare is
+// the DDERR_SURFACELOST value, 0x887601C2: 0x7B6B43 and 0x7B70F1). Both lock
+// failures are mapped
 // through the same switch (0x7B6B7E-0x7B6BCF and 0x7B6C3D-0x7B6C8E).
 //
 // 0x7B6B20
@@ -172,9 +174,10 @@ static HRESULT MapLockFailure(HRESULT hr)
         return (HRESULT)0x88760037;
     case DDERR_INVALIDPARAMS:
     case DDERR_INVALIDOBJECT:
+    case DDERR_SURFACELOST:
     case DDERR_WASSTILLDRAWING:
-    case (HRESULT)0x8876021C:
-        // 0x7B6CAD / 0x7B6C8E
+        // 0x7B6CAD / 0x7B6C8E; the lost/still-drawing pair is 0x7B7161 /
+        // 0x7B716C in 0x7B7070's switch
         return hr;
     default:
         // 0x7B6BA8 / 0x7B6C5F
@@ -191,7 +194,7 @@ int CVidBlitter::SoftLockSurfaces(IDirectDrawSurface* lpDDSurface, LPRECT lpDest
             m_destDesc.dwSize = sizeof(DDSURFACEDESC);
             hr = lpDDSurface->Lock(lpDestRect, &m_destDesc, DDLOCK_WAIT | DDLOCK_WRITEONLY, NULL);
 
-            if (hr != DDERR_WASSTILLDRAWING) {
+            if (hr != DDERR_SURFACELOST) {
                 break;
             }
 
@@ -210,7 +213,7 @@ int CVidBlitter::SoftLockSurfaces(IDirectDrawSurface* lpDDSurface, LPRECT lpDest
             m_srcDesc.dwSize = sizeof(DDSURFACEDESC);
             hr = lpDDSrcSurface->Lock(lpSrcRect, &m_srcDesc, DDLOCK_WAIT | DDLOCK_READONLY, NULL);
 
-            if (hr != DDERR_WASSTILLDRAWING) {
+            if (hr != DDERR_SURFACELOST) {
                 break;
             }
 
@@ -323,7 +326,7 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
             m_destDesc.dwSize = sizeof(DDSURFACEDESC);
             hr = lpDDSurface->Lock(&rDest, &m_destDesc, DDLOCK_WAIT | DDLOCK_WRITEONLY, NULL);
 
-            if (hr != DDERR_WASSTILLDRAWING) {
+            if (hr != DDERR_SURFACELOST) {
                 break;
             }
 
