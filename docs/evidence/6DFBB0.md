@@ -3,6 +3,7 @@ address: 0x6DFBB0
 name: CGameAnimationTypeCharacterOld::SetSequence
 kind: trace
 trace_source: emu c6dfbb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:e1afa6b7b00020c7f459d4518ef36c7b3d6ac56a3075cb75339c45ad1afd2ca1 at:505de67ec240 sets=61 equal=61
+parity_waiver: "asm 2026-12-21 pr364-parity: the two flagged callees are spellings, not missing game calls: _rand (0x7E8160) is the CRT rand import the port spells rand() at src/CGameAnimationTypeCharacterOld.cpp:2834 and :2863 (precedent 5CEA70.md); CUtil::UtilAssert (0x780C00) is the UTIL_ASSERT macro at src/CGameAnimationTypeCharacterOld.cpp:2850, :2879 and :2960 (src/CUtil.h:29, the 0x471630/5AF160 macro family; the :2960 assertion expression is also the exe string 0x8B6DDC the strings column lists). Every named game callee is matched; emu c6dfbb0 is 61/61 EQUAL."
 ghidra_version: 12.1.4
 ---
 
