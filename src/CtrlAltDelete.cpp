@@ -609,15 +609,23 @@ void CtrlAltDelete_AddItem(CString sItem, WORD wUseCount1, WORD wUseCount2, WORD
 // "GLOBAL" (strcmp 0x7E7A54 against 0x8A7FBC) takes the game's hash
 // (CInfGame::GetVariables 0x4286A0); any other scope names an area
 // (CInfGame::GetArea 0x5B7510, by-value CString). Either hash:
-// FindKey(sName) (virtual slot 4). A hit prints "<scope>::<name> = <value>"
-// through CtrlAltDelete_DisplayText, the value Format-ed ("%d", 0x7FAEE8)
-// from m_intValue (+0x28); the GLOBAL branch spells the scope prefix as
-// the literal "GLOBAL::" (0x8ABDE0) while the area branch uses the area's
-// own resref (m_resRef +0x1F0, GetResRefStr 0x78AA30). A miss prints "No
-// variable called GLOBAL::<name>" (the literal prefix again) resp. "No
-// variable called <scope>::<name>"; an unknown area prints "Need to be in
-// area specified when checking local!" (0x8ABD90) — unlike SetGlobal's
-// silent no-op.
+// FindKey(sName) (virtual slot 4). One CString sText is default-inited
+// inline before the dispatch (no call); EVERY arm assigns it — literals
+// through operator=(LPCTSTR) 0x7FCD57, the area hit's resref prefix
+// through operator=(const CString&) 0x7FCD07 — and falls into ONE shared
+// print tail at 0x4ED9CB: the tail copy-constructs the by-value
+// DisplayText argument from sText (0x7FC98F), calls
+// CtrlAltDelete_DisplayText (0x4EC1C0), then destroys sText and the two
+// by-value parameters (`ret 8`). sValue lives inside its hit block so
+// its ~CString fires before the print; the value is Format-ed ("%d",
+// 0x7FAEE8) from m_intValue (+0x28). A hit prints
+// "<scope>::<name> = <value>": the GLOBAL branch assigns the literal
+// "GLOBAL::" (0x8ABDE0) while the area branch assigns the area's own
+// resref (m_resRef +0x1F0, GetResRefStr 0x78AA30). A miss assigns "No
+// variable called " and appends the scope prefix resp. resref "::" and
+// the name; an unknown area assigns "Need to be in area specified when
+// checking local!" (0x8ABD90) and falls into the same tail — unlike
+// SetGlobal's silent no-op.
 void CtrlAltDelete_CheckVar(CString sName, CString sScope)
 {
     sScope.MakeUpper();
@@ -627,6 +635,14 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
     // mov ecx,[esp+0x34] = sScope.m_pchData; push 0x8A7FBC "GLOBAL"; push
     // ecx; call 0x7E7A54; add esp,8) -- no CString("GLOBAL") temp.  The
     // temp form adds a ctor/dtor call pair the original never makes.
+    // One shared CString receives every arm's text: the original
+    // default-inits it inline before the dispatch and every arm assigns
+    // it, because the print tail at 0x4ED9CB copy-constructs the by-value
+    // DisplayText argument from it and destroys it last.  Arm-local
+    // CStrings would add ctor+dtor call pairs (and per-arm DisplayText
+    // call sites) the original never makes.
+    CString sText;
+
     if (strcmp(sScope, "GLOBAL") == 0) {
         // The original copy-constructs the FindKey argument temp first
         // (0x4ED79C), then evaluates the chain (GetObjectGame 0x4ED7A7 /
@@ -638,23 +654,23 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
             g_pBaldurChitin->GetObjectGame()->GetVariables()->FindKey(CString(sName));
 
         if (pVariable != NULL) {
+            // sValue is block-scoped: its ~CString fires at the block end,
+            // BEFORE the shared print tail's DisplayText call.
             CString sValue;
             sValue.Format("%d", pVariable->m_intValue);
 
-            CString sText = "GLOBAL::";
-            sText += pVariable->GetName();
-            sText += " = ";
+            sText = "GLOBAL::";             // op=(LPCTSTR 0x8ABDE0) @0x4ED7F2
+            sText += pVariable->GetName();  // +=(const CString&), temp dies
+            sText += " = ";                 // +=(LPCTSTR 0x8ABDDC)
             sText += sValue;
-            CtrlAltDelete_DisplayText(sText);
         } else {
-            // 0x4ED84E-0x4ED878 builds the miss text as ctor(0x8ABDC8 "No
-            // variable called ") + +=(0x8ABDE0 "GLOBAL::", LPCTSTR) +
+            // 0x4ED84E-0x4ED878 assigns the miss text: operator=(LPCTSTR
+            // 0x8ABDC8 "No variable called ") + +=(0x8ABDE0 "GLOBAL::") +
             // +=(sName, const CString&) -- the prefix and scope literal are
-            // two separate calls, not one combined ctor literal.
-            CString sText = "No variable called ";
+            // two separate calls, not one combined literal.
+            sText = "No variable called ";
             sText += "GLOBAL::";
             sText += sName;
-            CtrlAltDelete_DisplayText(sText);
         }
     } else {
         // Argument-temp-first, as in the GLOBAL arm: the copy ctor for the
@@ -665,35 +681,44 @@ void CtrlAltDelete_CheckVar(CString sName, CString sScope)
             g_pBaldurChitin->GetObjectGame()->GetArea(CString(sScope));
 
         if (pArea == NULL) {
-            // Missing area: the original jumps straight to the print tail.
-            CtrlAltDelete_DisplayText("Need to be in area specified when checking local!");
-            return;
-        }
-
-        // arg-temp-first FindKey, as in the GLOBAL arm (copy ctor before
-        // GetVariables/vcall @0x4ED8B0-0x4ED8C3); prvalue argument for the
-        // single-construction shape.
-        CVariable* pVariable =
-            pArea->GetVariables()->FindKey(CString(sName));
-
-        if (pVariable != NULL) {
-            CString sValue;
-            sValue.Format("%d", pVariable->m_intValue);
-
-            CString sText = pArea->m_resRef.GetResRefStr();
-            sText += "::";
-            sText += pVariable->GetName();
-            sText += " = ";
-            sText += sValue;
-            CtrlAltDelete_DisplayText(sText);
+            // Missing area: the original assigns the message (push
+            // 0x8ABD90; call operator=(LPCTSTR) @0x4ED9C1) and falls
+            // straight into the shared print tail -- no early return.
+            sText = "Need to be in area specified when checking local!";
         } else {
-            CString sText = "No variable called ";
-            sText += sScope;
-            sText += "::";
-            sText += sName;
-            CtrlAltDelete_DisplayText(sText);
+            // arg-temp-first FindKey, as in the GLOBAL arm (copy ctor before
+            // GetVariables/vcall @0x4ED8B0-0x4ED8C3); prvalue argument for the
+            // single-construction shape.
+            CVariable* pVariable =
+                pArea->GetVariables()->FindKey(CString(sName));
+
+            if (pVariable != NULL) {
+                CString sValue;
+                sValue.Format("%d", pVariable->m_intValue);
+
+                // 0x4ED8F5-0x4ED981: operator=(const CString&) 0x7FCD07
+                // from the GetResRefStr temp (@0x4ED90F, temp destroyed at
+                // the statement end), then "::", the name, " = ", the value.
+                sText = pArea->m_resRef.GetResRefStr();
+                sText += "::";
+                sText += pVariable->GetName();
+                sText += " = ";
+                sText += sValue;
+            } else {
+                // 0x4ED983-0x4ED9BB, same assign shape as the GLOBAL miss.
+                sText = "No variable called ";
+                sText += sScope;
+                sText += "::";
+                sText += sName;
+            }
         }
     }
+
+    // Shared print tail 0x4ED9CB-0x4EDA0B: copy-construct the by-value
+    // DisplayText argument from sText (0x7FC98F), call 0x4EC1C0, destroy
+    // sText / sName / sScope, `ret 8`.  Single call site: every arm falls
+    // through to here.
+    CtrlAltDelete_DisplayText(sText);
 }
 
 // 0x4EDAB0
