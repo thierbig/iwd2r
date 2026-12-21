@@ -1122,7 +1122,7 @@ SHORT CGameAnimationTypeMonsterLayeredSpell::SetSequence(SHORT nSequence)
             m_currentVidCellWeaponExtend = &m_g2VidCellWeaponExtend;
         }
 
-        if (rand() % 2 == 0) {
+        if (m_bDualAttack && rand() % 2 == 0) {
             m_currentBamSequence = 2;
         } else {
             m_currentBamSequence = 0;

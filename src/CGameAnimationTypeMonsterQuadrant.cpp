@@ -972,7 +972,7 @@ SHORT CGameAnimationTypeMonsterQuadrant::SetSequence(SHORT nSequence)
         if (m_bCaster) {
             m_currentBamSequence = 0;
         } else {
-            m_currentBamDirection = 2;
+            m_currentBamSequence = 2;
         }
 
         nSequence = 0;

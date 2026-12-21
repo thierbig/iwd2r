@@ -783,7 +783,7 @@ SHORT CGameAnimationTypeMonsterLarge16::SetSequence(SHORT nSequence)
     case 11:
         m_currentVidCellBase = &m_g3VidCellBase;
         m_currentVidCellExtend = &m_g3VidCellExtend;
-        m_currentBamSequence = 1;
+        m_currentBamSequence = 0;
         nSequence = 0;
         break;
     case 12:

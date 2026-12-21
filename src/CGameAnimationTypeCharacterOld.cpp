@@ -2791,6 +2791,10 @@ void CGameAnimationTypeCharacterOld::Render(CInfinity* pInfinity, CVidMode* pVid
 SHORT CGameAnimationTypeCharacterOld::SetSequence(SHORT nSequence)
 {
     BOOL bRandomFrame = FALSE;
+    // The exe preloads the ChangeDirection argument as
+    // (BYTE)m_currentBamDirection & 0xFE for every arm except case 10, which
+    // spills the raw low word (0x6DFBBA-0x6DFBE1 vs 0x6E02B5).
+    BOOL bRawDirection = nSequence == 10;
 
     m_renderWeapons = TRUE;
     m_renderHelmet = TRUE;
@@ -2918,10 +2922,6 @@ SHORT CGameAnimationTypeCharacterOld::SetSequence(SHORT nSequence)
         if (m_currentVidCellWeapon != NULL) {
             m_currentVidCellWeaponBase = &m_g1VidCellWeaponBase;
             m_currentVidCellWeaponExtend = &m_g1VidCellWeaponExtend;
-        }
-        if (m_currentVidCellShield != NULL) {
-            m_currentVidCellShieldBase = &m_g1VidCellShieldBase;
-            m_currentVidCellShieldExtend = &m_g1VidCellShieldExtend;
         }
         if (m_currentVidCellHelmet != NULL) {
             m_currentVidCellHelmetBase = &m_g1VidCellHelmetBase;
@@ -3052,7 +3052,8 @@ SHORT CGameAnimationTypeCharacterOld::SetSequence(SHORT nSequence)
         UTIL_ASSERT(FALSE);
     }
 
-    ChangeDirection(m_currentBamDirection);
+    ChangeDirection(bRawDirection ? m_currentBamDirection
+                                  : static_cast<SHORT>(static_cast<BYTE>(m_currentBamDirection) & 0xFE));
 
     SHORT nFrame = 0;
     if (bRandomFrame) {
@@ -3067,6 +3068,9 @@ SHORT CGameAnimationTypeCharacterOld::SetSequence(SHORT nSequence)
     if (m_renderWeapons) {
         if (m_currentVidCellWeapon != NULL && m_currentVidCellWeapon->GetResRef().IsValid()) {
             m_currentVidCellWeapon->FrameSet(nFrame);
+        }
+        if (m_currentVidCellShield != NULL) {
+            m_currentVidCellShield->FrameSet(nFrame);
         }
     }
 
