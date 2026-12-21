@@ -107,11 +107,13 @@ BOOL CVidInf::ActivateVideoMode(CVidMode* pPrevVidMode, HWND hWnd, BOOLEAN bFull
 
         SetWindowedMode(hWnd);
     } else {
-        // NOTE: The original takes the saved depth here (CChitin vtable
-        // 0xB4, GetSavedBitsPerPixel; 0x79B1C8). iwd2r's presenter offers
-        // 32 bpp only, so ours takes the desktop's, which is 32: a saved 16
-        // or 24 would fail the support test below and quit.
-        int nBpp = CUtil::GetCurrentBitsPerPixels();
+        // The original takes the saved depth here (CChitin vtable 0xB4,
+        // GetSavedBitsPerPixel; call at 0x79B1C8, tested 16/24/32 at
+        // 0x79B1DF-0x79B1EE). A saved 16 or 24 then fails the support test
+        // below (the shim lists 32-bit modes only) and quits via
+        // WM_DESTROY at 0x79B34B-0x79B389, exactly as the original does on
+        // a matching mode list.
+        int nBpp = g_pChitin->GetSavedBitsPerPixel();
         switch (nBpp) {
         case 16:
         case 24:
