@@ -160,12 +160,28 @@ HRESULT CVidBlitter::BltFast(IDirectDrawSurface* lpDDSurface, DWORD dwX, DWORD d
 // own DDSURFACEDESC blocks (+0x06 for the destination, +0x72 for the source)
 // take the locks, and their lpSurface (dest +0x2A, src +0x96) is copied into
 // m_pDestSurface (+0xE2) and m_pSrcSurface (+0xDE). A surface that is still
-// drawing restores the surfaces and retries. The HRESULTs are mapped to the
-// codes the original answers (0x7B6B20): E_OUTOFMEMORY and the invalid-
-// parameter family become DDERR_OUTOFMEMORY / DDERR_INVALIDPARAMS, anything
-// else DDERR_GENERIC.
+// drawing restores the surfaces and retries. Both lock failures are mapped
+// through the same switch (0x7B6B7E-0x7B6BCF and 0x7B6C3D-0x7B6C8E).
 //
 // 0x7B6B20
+static HRESULT MapLockFailure(HRESULT hr)
+{
+    switch (hr) {
+    case DDERR_OUTOFMEMORY:
+        // 0x7B6C6A
+        return (HRESULT)0x88760037;
+    case DDERR_INVALIDPARAMS:
+    case DDERR_INVALIDOBJECT:
+    case DDERR_WASSTILLDRAWING:
+    case (HRESULT)0x8876021C:
+        // 0x7B6CAD / 0x7B6C8E
+        return hr;
+    default:
+        // 0x7B6BA8 / 0x7B6C5F
+        return DDERR_GENERIC;
+    }
+}
+
 int CVidBlitter::SoftLockSurfaces(IDirectDrawSurface* lpDDSurface, LPRECT lpDestRect, IDirectDrawSurface* lpDDSrcSurface, LPRECT lpSrcRect)
 {
     HRESULT hr;
@@ -173,7 +189,7 @@ int CVidBlitter::SoftLockSurfaces(IDirectDrawSurface* lpDDSurface, LPRECT lpDest
     do {
         while (true) {
             m_destDesc.dwSize = sizeof(DDSURFACEDESC);
-            hr = lpDDSurface->Lock(lpDestRect, &m_destDesc, DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH, NULL);
+            hr = lpDDSurface->Lock(lpDestRect, &m_destDesc, DDLOCK_WAIT | DDLOCK_WRITEONLY, NULL);
 
             if (hr != DDERR_WASSTILLDRAWING) {
                 break;
@@ -186,13 +202,13 @@ int CVidBlitter::SoftLockSurfaces(IDirectDrawSurface* lpDDSurface, LPRECT lpDest
     } while (hr == DDERR_SURFACEBUSY);
 
     if (hr != DD_OK) {
-        return hr;
+        return MapLockFailure(hr);
     }
 
     do {
         while (true) {
             m_srcDesc.dwSize = sizeof(DDSURFACEDESC);
-            hr = lpDDSrcSurface->Lock(lpSrcRect, &m_srcDesc, DDSD_CAPS | DDSD_LPSURFACE, NULL);
+            hr = lpDDSrcSurface->Lock(lpSrcRect, &m_srcDesc, DDLOCK_WAIT | DDLOCK_READONLY, NULL);
 
             if (hr != DDERR_WASSTILLDRAWING) {
                 break;
@@ -205,17 +221,7 @@ int CVidBlitter::SoftLockSurfaces(IDirectDrawSurface* lpDDSurface, LPRECT lpDest
     if (hr != DD_OK) {
         lpDDSurface->Unlock(m_destDesc.lpSurface);
 
-        // NOTE: The original's mapping (0x7B6B20); the engine only ever
-        // reports the first failure it meets.
-        switch (hr) {
-        case DDERR_OUTOFMEMORY:
-            return DDERR_OUTOFMEMORY;
-        case DDERR_INVALIDPARAMS:
-        case DDERR_INVALIDOBJECT:
-            return DDERR_INVALIDPARAMS;
-        default:
-            return DDERR_GENERIC;
-        }
+        return MapLockFailure(hr);
     }
 
     m_pDestSurface = m_destDesc.lpSurface;
