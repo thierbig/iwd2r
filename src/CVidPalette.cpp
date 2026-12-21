@@ -1345,8 +1345,14 @@ void CVidPalette::QuickRealizeResource(DWORD* pDestPalette, INT nBpp)
     DWORD dwBBitShift = pVidMode->m_dwBBitShift;
 
     if (bIs16) {
+        // exe 0x7BF150 quick path 16bpp loop: each term is built in a 16-bit
+        // register (shl ax/bx/dx 0x7BF2F8-0x7BF304) so it truncates to 16
+        // bits before the OR (0x7BF307/0x7BF30A), and the result is stored
+        // as a WORD into the low half of each dword slot (mov word ptr
+        // [edi], ax 0x7BF30D, lea edi,[edi+4] 0x7BF310).
+        WORD* pDest = (WORD*)pDestPalette;
         for (int index = 0; index < m_nEntries; index++) {
-            pDestPalette[index] = ((m_pPalette[index].rgbRed >> v1) << dwRBitShift) | ((m_pPalette[index].rgbGreen >> v2) << dwGBitShift) | ((m_pPalette[index].rgbBlue >> v3) << dwBBitShift);
+            pDest[index * 2] = (WORD)((WORD)((m_pPalette[index].rgbRed >> v1) << dwRBitShift) | (WORD)((m_pPalette[index].rgbGreen >> v2) << dwGBitShift) | (WORD)((m_pPalette[index].rgbBlue >> v3) << dwBBitShift));
         }
     } else {
         for (int index = 0; index < m_nEntries; index++) {
