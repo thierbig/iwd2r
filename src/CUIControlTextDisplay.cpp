@@ -762,6 +762,12 @@ BOOL CUIControlTextDisplay::Render(BOOL bForce)
     // (crash: CDisplayString* 0x3 at the GetBossPos read).
     renderLock.Lock(INFINITE);
 
+    // iwd2r: the exe tests m_posTopString only before it locks, so a removal
+    // in between can leave the list empty here and GetAt(NULL) below faults.
+    if (m_posTopString == NULL) {
+        return FALSE;
+    }
+
     m_textFont.pRes->Demand();
     m_labelFont.pRes->Demand();
 
