@@ -7,7 +7,7 @@ Everything iwd2r does differently from `iwd2.exe` v2.01 on purpose. The [README]
 - Movies are skipped: Bink is not loaded, and a later project may decode them with FFmpeg.
 - IME text composition is inert.
 - GDI (TrueType) text is inert.
-- Fullscreen presents as a borderless window scaled to the desktop with aspect preserved. Windowed, the window's client area is the game's whole screen, so it is game-sized rather than a desktop-sized popup. On alt-tab a fullscreen window stays in place instead of minimizing (platform `CloseWindow`, the engine's only caller being `CChitin::OnAltTab`, does not minimize a fullscreen window; SDL's minimize-on-focus-loss is off); the engine still pauses as the original does.
+- Fullscreen presents as a borderless window scaled to the desktop with aspect preserved. Windowed, the window's client area is the game's whole screen, so it is game-sized rather than a desktop-sized popup. The window is not created always-on-top (the engine's WS_EX_TOPMOST is ignored), and on alt-tab a fullscreen window stays in place instead of minimizing (platform `CloseWindow`, the engine's only caller being `CChitin::OnAltTab`, does not minimize a fullscreen window; SDL's minimize-on-focus-loss is off); the engine still pauses as the original does.
 - The single-instance check is removed: two copies can run against the same install, where the original refused to start a second.
 - On Windows the executable is a console program for now, so a console window appears alongside the game window.
 - The version resource is built in: the game name, version (`2, 0, 1, 0`, shown as v2.01 in the options screen) and build number come from strings compiled into iwd2r rather than from an `.exe` resource, and PrivateBuild names the iwd2r version and commit.

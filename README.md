@@ -203,7 +203,7 @@ What a player can notice; the full list, with the developer-facing ones, is in [
 - Multiplayer is removed permanently ([ADR 0002](docs/adr/0002-single-player-only.md)): the engine runs the original's single-player path, and the start screen is the original's connection screen without its multiplayer entry.
 - Movies are skipped.
 - The OpenGL 3D video mode, IME text composition and GDI (TrueType) text are inert.
-- Fullscreen is a borderless window scaled to the desktop with the aspect preserved. Alt-tab leaves it in place (the game pauses) instead of minimizing it as the original's exclusive fullscreen did.
+- Fullscreen is a borderless window scaled to the desktop with the aspect preserved. Alt-tab works as in any borderless game: the window is not kept always-on-top and stays in place (the game pauses) instead of minimizing as the original's exclusive fullscreen did.
 - Positioned 3D sounds play centred, without distance attenuation.
 - Resolutions beyond the original four, `Resolution=desktop` and the `Height` and `Scale` keys are an extension in the style of IWD2EE.
 - Two copies can run against the same install, where the original refused to start a second.
