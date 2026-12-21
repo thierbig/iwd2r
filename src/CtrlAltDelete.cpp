@@ -535,7 +535,14 @@ void CtrlAltDelete_AddItem(CString sItem, WORD wUseCount1, WORD wUseCount2, WORD
     CResRef cResRef(sItem);
 
     if (g_pBaldurChitin->cDimm.m_cKeyTable.FindKey(cResRef, 1005, TRUE) == NULL) {
-        CtrlAltDelete_DisplayText("Error File " + sItem + " does not exist\n");
+        // 0x4ED500 inlines the 0x4EC1C0 helper's body here instead of
+        // calling it (0x4ed5a4 builds the empty-string name temp from
+        // 0x8C5CF8 and 0x4ed5cc calls CScreenWorld::DisplayText 0x692460
+        // directly) -- unlike 0x4EC870/0x4EC250, which go through the
+        // wrapper. lMarker is the [0x84C960] global (initialized -1) and
+        // the flag is ebp = 0 (0x4ed52c), same as the helper passes.
+        g_pBaldurChitin->GetScreenWorld()->DisplayText(CString(""),
+            "Error File " + sItem + " does not exist\n", -1, FALSE);
         return;
     }
 
