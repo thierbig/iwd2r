@@ -21,11 +21,11 @@ Listing 0x424ff0..0x425035 (exe, all boundaries verified) vs ours
 
 ours' source matches the shape 1:1 -- no src change.  field_4A34 is
 the CVidFont embed: exe receiver = this+0x4A34 (0x42500c add esi,0x4a34)
-but ours' live offset is 0x4A58 -- the same pre-existing +0x24
+but ours' live offset is 0x4A5C -- the same pre-existing +0x28
 CBaldurChitin drift documented over m_cBaldurMessage (exe 0x4888 vs
 ours 0x48AC, 4257B0.md/425C10.md); the three CVidFont receiver lanes
 are MASKED over it (row-10 rule) and build() asserts ours' live
-offset == exe literal + 0x24 so the drift stays pinned, not silent.
+offset == exe literal + 0x28 so the drift stays pinned, not silent.
 All four callees are annotated in ours' src with these exe addresses
 (CResRef.cpp:15, CVidFont.cpp:206/182/556).
 
@@ -44,7 +44,7 @@ stubbed REAL both sides (exe code addresses / ours map symbols):
   there.  The stub's 4-byte store lands in the temp's stack slot --
   dropped by keep() like every other stack write.
 * CVidFont::SetResRef -- receiver lane MASKED (exe this+0x4a34 vs
-  ours this+0x4a58, the documented +0x24 CBaldurChitin drift, see
+  ours this+0x4a5c, the documented +0x28 CBaldurChitin drift, see
   above), resref lane 'STACK*', the two BOOL lanes live (0, 1).
 * CVidFont::SetColor -- receiver masked over the same drift,
   (0xffffff, 0, 0) live.
@@ -94,9 +94,9 @@ def build(side, inp, pe, addrs, ctx):
         import layout
         off = layout.our_offsets(pdb, 'CBaldurChitin')
         # exe embed at +0x4A34 (0x42500c add esi,0x4a34; CBaldurChitin.h:202
-        # pin); ours sits +0x24 higher (0x4A58) -- the pre-existing CBaldurChitin
+        # pin); ours sits +0x28 higher (0x4A5C) -- the pre-existing CBaldurChitin
         # layout drift documented over m_cBaldurMessage (4257B0.md:62-65).
-        assert off['field_4A34'][0] == 0x4A34 + 0x24
+        assert off['field_4A34'][0] == 0x4A34 + 0x28
 
     BLK_PTR[0] = BLK_LO
     size = max(CASE['this_size'], ctx.get('our_end') or 0)

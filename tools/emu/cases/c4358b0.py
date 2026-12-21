@@ -297,8 +297,8 @@ def build(side, inp, pe, addrs, ctx):
         import layout
         pdb = Path(pe.path).with_suffix('.pdb')
         bc = layout.our_offsets(pdb, 'CBaldurChitin')
-        assert bc['m_pEngineWorldMap'][0] == 0x1C98    # exe 0x1c9c, drift -4
-        assert bc['m_cTlkTable'][0] == 0x1CA8          # exe 0x1cac, masked
+        assert bc['m_pEngineWorldMap'][0] == 0x1C9C    # = exe (field_1C90 filler, f010d1752)
+        assert bc['m_cTlkTable'][0] == 0x1CAC          # = exe
         assert bc['m_pEngineWorld'][0] == EXE_CH_WORLD
         assert bc['m_pObjectGame'][0] == EXE_CH_GAME
         cc = layout.our_offsets(pdb, 'CChitin')
