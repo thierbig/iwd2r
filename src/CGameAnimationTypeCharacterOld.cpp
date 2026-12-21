@@ -711,7 +711,7 @@ void CGameAnimationTypeCharacterOld::ChangeDirection(SHORT nDirection)
     }
 
     m_currentVidCellShadow->SequenceSet(8 * m_currentBamSequence + m_currentBamDirection / 2);
-    m_currentVidCell->FrameSet(nFrame);
+    m_currentVidCellShadow->FrameSet(nFrame);
 
     if (m_currentVidCellWeapon != NULL) {
         if (!MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
@@ -721,9 +721,9 @@ void CGameAnimationTypeCharacterOld::ChangeDirection(SHORT nDirection)
         }
 
         if (MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
-            if ((m_currentVidCellWeaponBase == &m_g1VidCellBase
+            if ((m_currentVidCellBase == &m_g1VidCellBase
                     && m_currentBamSequence == 0)
-                || m_currentVidCellWeaponBase == &m_w2VidCellBase) {
+                || m_currentVidCellBase == &m_w2VidCellBase) {
                 nSequence = 8 * m_currentBamSequence + ((16 - m_currentBamDirection) % 16) / 2;
             } else {
                 nSequence = 8 * m_currentBamSequence + ((17 - m_currentBamDirection) % 16) / 2;
@@ -744,9 +744,9 @@ void CGameAnimationTypeCharacterOld::ChangeDirection(SHORT nDirection)
         }
 
         if (MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
-            if ((m_currentVidCellShieldBase == &m_g1VidCellBase
+            if ((m_currentVidCellBase == &m_g1VidCellBase
                     && m_currentBamSequence == 0)
-                || m_currentVidCellShieldBase == &m_w2VidCellBase) {
+                || m_currentVidCellBase == &m_w2VidCellBase) {
                 nSequence = 8 * m_currentBamSequence + ((16 - m_currentBamDirection) % 16) / 2;
             } else {
                 nSequence = 8 * m_currentBamSequence + ((17 - m_currentBamDirection) % 16) / 2;
@@ -767,9 +767,9 @@ void CGameAnimationTypeCharacterOld::ChangeDirection(SHORT nDirection)
         }
 
         if (MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
-            if ((m_currentVidCellHelmetBase == &m_g1VidCellBase
+            if ((m_currentVidCellBase == &m_g1VidCellBase
                     && m_currentBamSequence == 0)
-                || m_currentVidCellHelmetBase == &m_w2VidCellBase) {
+                || m_currentVidCellBase == &m_w2VidCellBase) {
                 nSequence = 8 * m_currentBamSequence + ((16 - m_currentBamDirection) % 16) / 2;
             } else {
                 nSequence = 8 * m_currentBamSequence + ((17 - m_currentBamDirection) % 16) / 2;
