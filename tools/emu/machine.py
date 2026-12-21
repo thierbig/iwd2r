@@ -773,6 +773,25 @@ class Machine:
                 uc.mem_write(ptr + 4 * i, struct.pack('<I', dw & 0xFFFFFFFF))
                 self._rec_write(ptr + 4 * i, 4, dw)
             retval = spec.get('ret', 1)
+        elif action == 'intersect':
+            # user32::IntersectRect(dest, src1, src2): dest = intersection
+            # of the two caller rects (max of lefts/tops, min of
+            # rights/bottoms), EAX = nonzero iff the result is non-empty.
+            # Needed when a body gates per-glyph rects through GDI rect
+            # calls the other side inlines (c793820 CVidFont::TextOut
+            # 0x7939b1), so the dest fields must be recomputed per call
+            # from the caller's own stack rects -- static rets_writes
+            # cannot track the per-glyph coordinates.
+            def _rc(i, j):
+                return struct.unpack('<i', uc.mem_read(stack_args[i] + 4 * j, 4))[0]
+            l = max(_rc(1, 0), _rc(2, 0))
+            t = max(_rc(1, 1), _rc(2, 1))
+            r = min(_rc(1, 2), _rc(2, 2))
+            b = min(_rc(1, 3), _rc(2, 3))
+            data = struct.pack('<4i', l, t, r, b)
+            uc.mem_write(stack_args[0], data)
+            self._rec_write_bytes(stack_args[0], data)
+            retval = spec.get('ret', int(l < r and t < b))
         elif action == 'store_arg':
             # A FetchString-shaped callee that fills the caller's buffer
             # through a STACK-ARG pointer (c4269c0: exe thiscall
