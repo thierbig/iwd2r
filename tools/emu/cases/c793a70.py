@@ -50,9 +50,12 @@ absorbed per-side (behavior parity, not semantic):
   falls back to CVidFont::GetBaseLineHeight 0x7add80 (4-arg C-ABI);
   ours folds all of it into SHORT GetBaseLineHeight(BOOLEAN) 0x82a900
   called directly 0x416a81 -> 0x82a900.  Stubbed to the same SHORT 12
-  on both sides; the gate0 set drives the exe through its fallback
-  while ours always takes the method (call lists differ per set --
-  that is the recorded flip).
+  on both sides; all three baseline seam stubs are inline_ok (the
+  exe's gate + optional fallback and ours' single folded method never
+  align as call tuples -- one-sided on both sides, absorbed).  The
+  gate0 set drives the exe through its fallback while ours always
+  takes the method (raw call lists differ per set -- that is the
+  recorded flip, visible under --verbose).
 - GDI seams: exe IAT imports (stdcall), ours iwd2r_platform wrappers
   (cdecl -- caller cleans).
 
@@ -80,8 +83,10 @@ Fixture:
 - [vm] vptr = vtvm block + stub at vtvm+0x100 -- CheckResults'
   SURFACELOST vcall target, same slot both sides.
 - GDI: SelectObject (ret 0x12340002 = the restore arg), SetBkMode,
-  SetTextColor, ExtTextOutA -- exe IAT stdcall with inline_ok, ours
-  map wrappers cdecl.  ExtTextOutA &rClip is a per-side stack cell
+  SetTextColor, ExtTextOutA -- exe IAT stdcall, ours map wrappers
+  cdecl; COMPARED on both sides (same name/args; the compared
+  SelectObject ret is the restore arg, SetTextColor carries the FG
+  literal).  ExtTextOutA &rClip is a per-side stack cell
   (exe copies the by-value CRect, ours passes &args) -> mask index 4.
 - Baseline seams per side (see above); ours bDemanded is a BOOLEAN
   param with dead high word -> mask 0xFF; exe 0x7add80 &local is a
@@ -288,10 +293,11 @@ def build(side, inp, pe, addrs, ctx):
 
     # UtilAssert (assert guard is dead in every set: [chit+0x91C] = 0
     # and pRes is planted nonzero; registered so a fixture bug surfaces
-    # as a call trace, not a crash)
+    # as a call trace, not a crash).  NOT inline_ok on either side: a
+    # firing assert is a fixture bug and must show up as a DIFF.
     if side == 'orig':
         stub('CUtil::UtilAssert', a('utilassert'), 'cdecl', 4, 0,
-             kind='iat', inline_ok=True, default={'ret': 0})
+             kind='iat', default={'ret': 0})
     else:
         stub('CUtil::UtilAssert', a('utilassert'), 'cdecl', 4, 0,
              default={'ret': 0})
@@ -332,23 +338,26 @@ def build(side, inp, pe, addrs, ctx):
          kind='iat', default={'ret': 0})
 
     # GDI seams: exe IAT imports (stdcall), ours iwd2r_platform wrappers
-    # (cdecl -- caller cleans).  SelectObject returns the handle that the
-    # restore call pushes back (recorded EQUAL both sides)
+    # (cdecl -- caller cleans).  COMPARED on both sides (same name, same
+    # args; not inline_ok): SelectObject returns the handle that the
+    # restore call pushes back (recorded EQUAL both sides), and the
+    # SetTextColor arg carries the FG literal.  Only &rClip is a per-side
+    # pointer (exe stack copy vs ours arg area) -> mask index 4.
     so_args = [None, None]
     if side == 'orig':
         stub('SelectObject', a('selectobj'), 'stdcall', 2, 8,
-             kind='iat', inline_ok=True, arg_masks=so_args,
+             kind='iat', arg_masks=so_args,
              default={'ret': 0x12340002})
         stub('SetBkMode', a('setbkmode'), 'stdcall', 2, 8,
-             kind='iat', inline_ok=True, arg_masks=[None, None],
+             kind='iat', arg_masks=[None, None],
              default={'ret': 1})
         stub('SetTextColor', a('settextcolor'), 'stdcall', 2, 8,
-             kind='iat', inline_ok=True, arg_masks=[None, None],
+             kind='iat', arg_masks=[None, None],
              default={'ret': 0})
         # &rClip: exe passes its stack copy of the by-value CRect, ours
         # passes the arg area -> per-side pointer, mask index 4
         stub('ExtTextOutA', a('exttextouta'), 'stdcall', 8, 32,
-             kind='iat', inline_ok=True,
+             kind='iat',
              arg_masks=[None, None, None, None, 0, None, None, None],
              default={'ret': 1})
     else:
@@ -363,23 +372,27 @@ def build(side, inp, pe, addrs, ctx):
              default={'ret': 1})
 
     if side == 'orig':
-        # Baseline gate (real on ours? no -- exe-only seam): cdecl
-        # (`add esp,8` 0x793c9c), args ([chit+0x2E8] = 0, 0x8C5CF8);
-        # rets scripted per set -- gate0 flips it to 0
+        # Baseline gate (exe-only seam): cdecl (`add esp,8` 0x793c9c),
+        # args ([chit+0x2E8] = 0, 0x8C5CF8); rets scripted per set --
+        # gate0 flips it to 0.  inline_ok: the exe's gate(+fallback)
+        # and ours' folded method never align as call tuples, so the
+        # whole baseline lane is absorbed (the flip is recorded in the
+        # raw call lists under --verbose, not in the verdict).
         stub('CVidFont::BaseLineGate', a('gate'), 'cdecl', 2, 0,
-             rets=inp['gate'], default={'ret': 1})
+             rets=inp['gate'], default={'ret': 1}, inline_ok=True)
         # exe fallback GetBaseLineHeight 0x7add80 (only reached in
         # gate0): pushes bDemanded, &local, 0, 0 -> stack args
         # (0, 0, &local, bDemanded); write SHORT 12 through &local
-        # (per-side stack cell -> mask index 2)
+        # (per-side stack cell -> mask index 2); inline_ok as above
         stub('CVidFont::GetBaseLineHeight', a('blh'), 'stdcall', 4, 16,
-             arg_masks=[None, None, 0, None],
+             arg_masks=[None, None, 0, None], inline_ok=True,
              default={'ret': 12, 'writes': [[2, [(12, 4), (12, 2)]]]})
     else:
         # ours folds gate + field into SHORT GetBaseLineHeight(BOOLEAN)
         # (direct call 0x416a81 -> 0x82a900); BOOLEAN param = dead high
-        # word -> mask 0xFF; same scripted baseline 12
+        # word -> mask 0xFF; same scripted baseline 12; inline_ok as
+        # above (baseline lane absorbed)
         stub('CVidFont::GetBaseLineHeight', a('blh'), 'thiscall', 1, 4,
-             arg_masks=[None, 0xFF], default={'ret': 12})
+             arg_masks=[None, 0xFF], default={'ret': 12}, inline_ok=True)
 
     return m
