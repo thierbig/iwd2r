@@ -343,13 +343,12 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
     m_pDestSurface = m_destDesc.lpSurface;
 
     if (nHeight > 0) {
-        BYTE* pRow = static_cast<BYTE*>(m_pDestSurface);
         LONG lPitch = m_destDesc.lPitch;
         WORD nColor = static_cast<WORD>(lpDDBltFx->dwFillColor);
         DWORD nColor2 = static_cast<DWORD>(nColor) << 16 | nColor;
 
         for (LONG y = 0; y < nHeight; y++) {
-            DWORD* pPixels = reinterpret_cast<DWORD*>(pRow);
+            DWORD* pPixels = reinterpret_cast<DWORD*>(m_pDestSurface);
 
             for (DWORD x = 0; x < nWidth / 2; x++) {
                 pPixels[x] = nColor2;
@@ -359,7 +358,7 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
                 reinterpret_cast<WORD*>(pPixels)[nWidth - 1] = nColor;
             }
 
-            pRow += lPitch;
+            m_pDestSurface = static_cast<BYTE*>(m_pDestSurface) + lPitch;
         }
     }
 
