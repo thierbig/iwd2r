@@ -286,10 +286,15 @@ void CVidBlitter::SoftKeyRow(BYTE* pDest, const BYTE* pSrc, DWORD nBytes, WORD n
 }
 
 // The DDBLT_COLORFILL form: the destination rect filled with the DDBLTFX's
-// 16-bit fill colour, two pixels a dword (0x7B7070). With no destination rect
-// the original reads the surface's own size with GetSurfaceDesc, which our
-// shim does not have; Lock(NULL) returns the whole surface instead, the same
-// rectangle.
+// 16-bit fill colour, two pixels a dword (0x7B7070).
+//
+// Deliberate divergence in the NULL-rect path, not copied: the original
+// builds (0, 0, dwHeight, dwWidth) -- transposed, 0x7b7088-0x7b70ba via
+// GetSurfaceDesc + SetRect -- and then fills dwWidth columns x dwHeight
+// rows through it, running past the surface end whenever width > height.
+// Ours locks the whole surface (Lock(NULL)) and fills the true w x h. The
+// non-NULL path matches the original: CopyRect into a local (0x7b70bc)
+// and Lock(&rDest) with DDLOCK_WAIT|DDLOCK_WRITEONLY (0x21, 0x7b70de).
 //
 // 0x7B7070
 HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDestRect, LPDDBLTFX lpDDBltFx)
@@ -316,7 +321,7 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
     do {
         while (true) {
             m_destDesc.dwSize = sizeof(DDSURFACEDESC);
-            hr = lpDDSurface->Lock(lpDestRect, &m_destDesc, DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH, NULL);
+            hr = lpDDSurface->Lock(&rDest, &m_destDesc, DDLOCK_WAIT | DDLOCK_WRITEONLY, NULL);
 
             if (hr != DDERR_WASSTILLDRAWING) {
                 break;
@@ -327,7 +332,7 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
     } while (hr == DDERR_SURFACEBUSY);
 
     if (hr != DD_OK) {
-        return hr;
+        return MapLockFailure(hr);
     }
 
     if (lpDestRect == NULL) {
@@ -341,12 +346,17 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
         BYTE* pRow = static_cast<BYTE*>(m_pDestSurface);
         LONG lPitch = m_destDesc.lPitch;
         WORD nColor = static_cast<WORD>(lpDDBltFx->dwFillColor);
+        DWORD nColor2 = static_cast<DWORD>(nColor) << 16 | nColor;
 
         for (LONG y = 0; y < nHeight; y++) {
-            WORD* pPixels = reinterpret_cast<WORD*>(pRow);
+            DWORD* pPixels = reinterpret_cast<DWORD*>(pRow);
 
-            for (DWORD x = 0; x < nWidth; x++) {
-                pPixels[x] = nColor;
+            for (DWORD x = 0; x < nWidth / 2; x++) {
+                pPixels[x] = nColor2;
+            }
+
+            if (nWidth & 1) {
+                reinterpret_cast<WORD*>(pPixels)[nWidth - 1] = nColor;
             }
 
             pRow += lPitch;
@@ -355,17 +365,15 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
 
     hr = lpDDSurface->Unlock(m_destDesc.lpSurface);
 
-    switch (hr) {
-    case DD_OK:
+    if (hr == DD_OK) {
         return DD_OK;
-    case DDERR_OUTOFMEMORY:
-        return DDERR_OUTOFMEMORY;
-    case DDERR_INVALIDPARAMS:
-    case DDERR_INVALIDOBJECT:
-        return DDERR_INVALIDPARAMS;
-    default:
-        return DDERR_GENERIC;
     }
+
+    if (hr == DDERR_SURFACEBUSY) {
+        return hr;
+    }
+
+    return MapLockFailure(hr);
 }
 
 // The plain software blit of a 16-bit surface: the destination rect from the
