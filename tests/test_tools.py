@@ -1070,6 +1070,165 @@ class XvfbDisplayTest(unittest.TestCase):
         self.assertEqual(realinput.abstract_x_sockets(path), {91, 100})
         self.assertEqual(realinput.abstract_x_sockets(path + '-missing'), set())
 
+    # -- start_xvfb: one display per run, across processes -------------------
+
+    # A stand-in X server: it claims display :N the way Xvfb does (the lock
+    # file, created exclusively, then the socket), or gives up when another
+    # server holds the number -- and, like Xvfb, not at once.
+    FAKE_XVFB = """#!/bin/sh
+n=${1#:}
+if ( set -C; : > "$FAKE_X_DIR/.X$n-lock" ) 2>/dev/null; then
+    : > "$FAKE_X_DIR/.X11-unix/X$n"
+    exec sleep 600
+fi
+sleep 5
+exit 1
+"""
+
+    # One run: start_xvfb against the fake server and its folder, printing
+    # the display it got. With a peer named, its pick waits until the peer
+    # has picked too: the two runs "started at the same moment".
+    STARTER = """
+import importlib.util, os, sys, time
+root, d, me, peer, lock = sys.argv[1:6]
+spec = importlib.util.spec_from_file_location(
+    'realinput', os.path.join(root, 'tools', 'realinput.py'))
+realinput = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(realinput)
+x11 = os.path.join(d, '.X11-unix')
+pick = realinput.pick_display
+
+
+def pick_here(taken=()):
+    n = pick(x11_dir=x11, lock_dir=d, taken=taken, abstract=set())
+    open(os.path.join(d, me + '.picked'), 'w').close()
+    end = time.time() + 60
+    while (peer and time.time() < end
+           and not os.path.exists(os.path.join(d, peer + '.picked'))):
+        time.sleep(0.01)
+    return n
+
+
+realinput.pick_display = pick_here
+realinput.x_display_ready = lambda display: os.path.exists(
+    os.path.join(x11, 'X' + display[1:]))
+open(os.path.join(d, me + '.ready'), 'w').close()
+while not os.path.exists(os.path.join(d, 'go')):
+    time.sleep(0.01)
+with open(os.devnull, 'w') as log:
+    n, proc = realinput.start_xvfb(800, 600, set(), log, lock_path=lock)
+print(n, flush=True)
+realinput.kill_group(proc)
+"""
+
+    def start_pair(self, shared_lock):
+        """Two processes call start_xvfb at once against the fake server;
+        returns the display number each got. Without a shared lock each
+        process locks a file of its own, which is what the thread lock
+        start_xvfb used to take amounted to across processes."""
+        d = tempfile.mkdtemp(dir=self._tmp.name)
+        os.makedirs(os.path.join(d, '.X11-unix'))
+        os.makedirs(os.path.join(d, 'bin'))
+        fake = os.path.join(d, 'bin', 'Xvfb')
+        with open(fake, 'w') as f:
+            f.write(self.FAKE_XVFB)
+        os.chmod(fake, 0o755)
+        starter = os.path.join(d, 'starter.py')
+        with open(starter, 'w') as f:
+            f.write(self.STARTER)
+        env = dict(os.environ, FAKE_X_DIR=d,
+                   PATH=os.path.join(d, 'bin') + os.pathsep
+                   + os.environ.get('PATH', ''))
+        procs = []
+
+        def reap():
+            for p in procs:
+                if p.poll() is None:
+                    p.kill()
+                p.communicate()
+        self.addCleanup(reap)
+        for me, peer in (('a', 'b'), ('b', 'a')):
+            lock = os.path.join(d, 'display.lock' if shared_lock
+                                else me + '.lock')
+            procs.append(subprocess.Popen(
+                [sys.executable, '-I', starter, ROOT, d, me,
+                 '' if shared_lock else peer, lock], env=env,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
+        deadline = time.time() + 60
+        while not all(os.path.exists(os.path.join(d, me + '.ready'))
+                      for me in 'ab'):
+            for p in procs:
+                if p.poll() is not None:
+                    self.fail('a starter exited early: %s'
+                              % p.communicate()[1])
+            self.assertLess(time.time(), deadline, 'the starters never came up')
+            time.sleep(0.01)
+        open(os.path.join(d, 'go'), 'w').close()
+        got = []
+        for p in procs:
+            out, err = p.communicate(timeout=120)
+            self.assertEqual(p.returncode, 0, err)
+            got.append(int(out))
+        return got
+
+    def test_start_xvfb_gives_two_processes_two_displays(self):
+        # The race the lock is for: with no lock in common both runs pick
+        # :90 before either server has claimed it, the losing server is
+        # still giving up when the display answers, and both runs get :90.
+        self.assertEqual(self.start_pair(shared_lock=False), [90, 90])
+        # Under the shared lock the second run picks only once the first
+        # server holds :90, and takes the next number.
+        self.assertEqual(sorted(self.start_pair(shared_lock=True)), [90, 91])
+
+    def test_start_xvfb_locks_the_user_local_home_by_default(self):
+        home = os.path.join(self._tmp.name, 'home')
+        with mock.patch.dict(os.environ, {'IWD2R_HOME': home}):
+            self.assertEqual(realinput.display_lock_path(),
+                             os.path.join(home, 'xvfb-display.lock'))
+        # An empty IWD2R_HOME counts as unset, as in tools/oracle.py.
+        with mock.patch.dict(os.environ, {'IWD2R_HOME': ''}):
+            self.assertEqual(
+                realinput.display_lock_path(),
+                os.path.expanduser('~/.local/share/iwd2r/xvfb-display.lock'))
+
+        class Server:
+            def poll(self):
+                return None
+        started = []
+
+        def popen(cmd, **kw):
+            # The lock is held while the server starts: nobody else gets it.
+            fd = os.open(os.path.join(home, 'xvfb-display.lock'), os.O_RDWR)
+            try:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(fd)
+            started.append(cmd)
+            return Server()
+
+        real_pick = realinput.pick_display
+
+        def pick_here(taken=()):
+            return real_pick(x11_dir=self.x11, lock_dir=self.locks,
+                             abstract=set(), taken=taken)
+
+        with mock.patch.dict(os.environ, {'IWD2R_HOME': home}), \
+                mock.patch.object(realinput.subprocess, 'Popen', popen), \
+                mock.patch.object(realinput, 'pick_display', pick_here), \
+                mock.patch.object(realinput, 'x_display_ready',
+                                  lambda display: True):
+            taken = set()
+            n, proc = realinput.start_xvfb(800, 600, taken, None)
+        self.assertEqual((n, taken), (90, {90}))
+        self.assertIsInstance(proc, Server)
+        self.assertEqual(started, [['Xvfb', ':90', '-screen', '0',
+                                    '800x600x24', '-nolisten', 'tcp']])
+        # Released once the display answered.
+        fd = os.open(os.path.join(home, 'xvfb-display.lock'), os.O_RDWR)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
     def test_screen_and_cpu(self):
         self.assertEqual(realinput.job_cpu(0, {3, 1}), 1)
         self.assertEqual(realinput.job_cpu(3, {3, 1}), 3)

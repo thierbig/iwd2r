@@ -29,13 +29,13 @@ import shutil
 import signal
 import subprocess
 import sys
-import threading
 import time
 
 # The sibling modules (python3 -I does not put the script's folder on the
 # path).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dataview  # noqa: E402
+import filelock  # noqa: E402
 
 # The engine updates (and the in-engine script advances) 30 times a second;
 # `wait N` is N of those frames.
@@ -1024,28 +1024,45 @@ def kill_group(proc, grace=3.0):
         proc.wait()
 
 
-_display_lock = threading.Lock()
+def display_lock_path():
+    """The lock start_xvfb picks and starts under: one file per user, in the
+    user-local home ($IWD2R_HOME, else ~/.local/share/iwd2r, as
+    tools/oracle.py reads it), so every worktree's runs share it. Display
+    numbers belong to the machine, not to a checkout."""
+    home = os.environ.get('IWD2R_HOME') or os.path.expanduser(
+        '~/.local/share/iwd2r')
+    return os.path.join(home, 'xvfb-display.lock')
 
 
-def start_xvfb(width, height, taken, log_file):
+def start_xvfb(width, height, taken, log_file, lock_path=None):
     """Starts Xvfb on a free display; returns (number, process). taken is a
     set of numbers this process already uses (updated; shared by parallel
-    runs)."""
+    runs).
+
+    The number is picked and the server started under one lock
+    (tools/filelock.py on lock_path, display_lock_path() by default), held
+    until the display answers. Two runs started at the same moment, in one
+    process or from different worktrees, would otherwise pick the same free
+    number: the second Xvfb exits, but not before x_display_ready has seen
+    the first one's server, and both games would run on one display. Under
+    the lock the second run picks only once the first server's socket and
+    lock file exist, so pick_display passes over its number."""
     for _ in range(5):
-        with _display_lock:
+        with filelock.hold(lock_path or display_lock_path(), 'xvfb display'):
             n = pick_display(taken=taken)
             taken.add(n)
-        proc = subprocess.Popen(
-            ['Xvfb', ':%d' % n, '-screen', '0', '%dx%dx24' % (width, height),
-             '-nolisten', 'tcp'],
-            stdout=log_file, stderr=subprocess.STDOUT, start_new_session=True)
-        deadline = time.time() + 10
-        while time.time() < deadline:
-            if proc.poll() is not None:
-                break
-            if x_display_ready(':%d' % n):
-                return n, proc
-            time.sleep(0.1)
+            proc = subprocess.Popen(
+                ['Xvfb', ':%d' % n, '-screen', '0',
+                 '%dx%dx24' % (width, height), '-nolisten', 'tcp'],
+                stdout=log_file, stderr=subprocess.STDOUT,
+                start_new_session=True)
+            deadline = time.time() + 10
+            while time.time() < deadline:
+                if proc.poll() is not None:
+                    break
+                if x_display_ready(':%d' % n):
+                    return n, proc
+                time.sleep(0.1)
         kill_group(proc)
     raise RuntimeError('Xvfb did not start')
 
