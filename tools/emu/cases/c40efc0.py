@@ -129,5 +129,5 @@ SETS = {
     'clean': dict(B),
     # post-pop Plex state: recycling fields live, chain empty -- both
     # teardowns must leave them untouched
-    'popslate': dict(B, nf=0x00F00000, pb=0x00F01000, bs=10),
+    'popslate': dict(B, nf=0x00F00000, pb=0x00F01000, bs=10),  # lint: ok (opaque plex pointer values, never dereferenced)
 }
