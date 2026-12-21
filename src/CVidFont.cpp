@@ -344,7 +344,7 @@ BOOL CVidFont::TextOut(const CString& sString, int x, int y, const CRect& rClip,
     if (auto* b = render::Active(); b && b->Clipped(rClip).DrawText(*this, sString, { x, y }, 0)) return TRUE;
     int length = sString.GetLength();
     for (int index = 0; index < length; index++) {
-        SequenceSet(sString.GetAt(index) - 1);
+        SequenceSet(static_cast<BYTE>(sString.GetAt(index)) - 1);
 
         char ch = sString.GetAt(index);
         SHORT nSequence = ch < 0 ? ch + 256 : ch;
@@ -413,7 +413,7 @@ BOOL CVidFont::TextOut(const CString& sString, WORD* pSurface, LONG lPitch, int 
 
     int length = sString.GetLength();
     for (int index = 0; index < length; index++) {
-        SequenceSet(sString.GetAt(index) - 1);
+        SequenceSet(static_cast<BYTE>(sString.GetAt(index)) - 1);
 
         char ch = sString.GetAt(index);
         SHORT nSequence = ch < 0 ? ch + 256 : ch;
