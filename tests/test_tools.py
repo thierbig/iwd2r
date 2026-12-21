@@ -11570,6 +11570,39 @@ class WaveTest(unittest.TestCase):
         self.assertIn('already closed', out)
         self.assertEqual(self.first_sha(), branch_sha)
 
+
+    def test_wave_close_runs_its_gate_as_a_landing(self):
+        # close lands the batch on first, so its gate goes before the other
+        # waiting gates (tools/gates.sh, landing priority). The mark travels
+        # in the environment, not as a flag: a batch worktree cut before
+        # gates.sh knew --landing would refuse the flag.
+        from unittest import mock
+        self.init_repo()
+        self.write_evidence()
+        self.commit_worktree()
+        self.verdicts()
+        real = subprocess.run
+        seen = []
+
+        def run(cmd, **kw):
+            if cmd[0] == 'bash':
+                seen.append((cmd, kw))
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout='gates: all passed\n', stderr='')
+            return real(cmd, **kw)
+
+        with mock.patch.object(self.wave.subprocess, 'run', run), \
+                mock.patch.dict(os.environ, {'IWD2R_KEPT_VAR': 'kept'}):
+            rc, out = self.wave.close_batch(self.state, self.root, 'b001')
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(seen), 1)
+        cmd, kw = seen[0]
+        self.assertNotIn('--landing', cmd)
+        self.assertEqual(kw['env']['IWD2R_GATE_LANDING'], '1')
+        # The rest of the environment reaches the gate unchanged.
+        self.assertEqual(kw['env']['IWD2R_KEPT_VAR'], 'kept')
+        self.assertEqual(kw['env'].get('PATH'), os.environ.get('PATH'))
+
     def test_wave_close_gate_false_skips_the_gate(self):
         self.init_repo()
         self.write_evidence()
@@ -26582,12 +26615,14 @@ class ClaimsTest(unittest.TestCase):
     # -- the pre-push preflight switches -------------------------------------
 
     def gate_env(self, **extra):
-        """os.environ with the gate's preflight env defaults cleared and
-        `extra` layered on top, so a test never inherits the host's."""
+        """os.environ with the gate's env defaults (the preflight switches
+        and the landing mark) cleared and `extra` layered on top, so a test
+        never inherits the host's."""
         env = {k: v for k, v in os.environ.items()
                if k not in ('IWD2R_GATE_WORKTREE',
                             'IWD2R_GATE_REQUIRE_GAME_DATA',
-                            'IWD2R_GATE_REQUIRE_COMPLETE_PARITY')}
+                            'IWD2R_GATE_REQUIRE_COMPLETE_PARITY',
+                            'IWD2R_GATE_LANDING')}
         env.update(extra)
         return env
 
@@ -26705,6 +26740,185 @@ class ClaimsTest(unittest.TestCase):
                 if time.time() >= end:
                     raise
                 time.sleep(0.05)
+
+    # -- landing priority ---------------------------------------------------
+
+    def start_gate(self, gates, *args, **env):
+        """A gate in the background, stderr piped, killed at cleanup if it is
+        still there."""
+        p = subprocess.Popen(['bash', gates, *args], stderr=subprocess.PIPE,
+                             text=True, env=self.gate_env(**env))
+
+        def reap():
+            if p.poll() is None:
+                p.kill()
+            p.communicate()
+        self.addCleanup(reap)
+        return p
+
+    def test_gate_landing_goes_before_waiting_gates(self):
+        if not shutil.which('flock'):
+            self.skipTest(NO_FLOCK)
+        root = self.lock_repo()
+        gates = os.path.join(root, 'tools', 'gates.sh')
+        lock = os.path.join(root, '.gates.lock')
+        fd = self.hold_lock(root)
+        try:
+            # Two gates queue first, the landing gate after them.
+            waiting = [self.start_gate(gates, '--dry-lock', '0')
+                       for _ in range(2)]
+            for w in waiting:
+                self.assertIn('waiting for the gate lock', w.stderr.readline())
+            landing = self.start_gate(gates, '--landing', '--dry-lock', '2')
+            self.assertIn('waiting for the gate lock',
+                          landing.stderr.readline())
+        finally:
+            os.close(fd)  # releases the flock
+        # Whichever waiter flock serves first, the landing gate is the next
+        # to hold the lock, and the two that queued before it still wait.
+        deadline = time.time() + 30
+        while True:
+            with open(lock) as f:
+                held = f.readline()
+            if 'pid %d ' % landing.pid in held:
+                break
+            self.assertLess(time.time(), deadline, held)
+            time.sleep(0.02)
+        self.assertIn('held by landing gate, pid', held)
+        for w in waiting:
+            self.assertIsNone(w.poll())
+        _, err = landing.communicate(timeout=30)
+        self.assertEqual(landing.returncode, 0, err)
+        for w in waiting:
+            _, err = w.communicate(timeout=30)
+            self.assertEqual(w.returncode, 0, err)
+        # The env default marks a landing gate like the flag.
+        r = subprocess.run(['bash', gates, '--dry-lock', '0'],
+                           capture_output=True, text=True, timeout=30,
+                           env=self.gate_env(IWD2R_GATE_LANDING='1'))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(lock) as f:
+            self.assertIn('held by landing gate, pid', f.readline())
+        # And a gate without either is not one.
+        r = subprocess.run(['bash', gates, '--dry-lock', '0'],
+                           capture_output=True, text=True, timeout=30,
+                           env=self.gate_env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(lock) as f:
+            self.assertRegex(f.readline(), r'^held by pid \d+ ')
+
+    def test_gate_landing_mark_stays_out_of_the_steps(self):
+        # The steps run gates of their own (these tests, for one): a landing
+        # gate's mark must not make each of those a landing gate too.
+        root = self.lock_repo()
+        gates = os.path.join(root, 'tools', 'gates.sh')
+        with open(gates) as f:
+            text = f.read()
+        # The fixture's first step is replaced by one that prints the mark.
+        old = '    step "fixture one" true\n'
+        self.assertIn(old, text)
+        with open(gates, 'w') as f:
+            f.write(text.replace(
+                old, '    step "fixture one" sh -c '
+                     '\'echo "mark=[${IWD2R_GATE_LANDING-unset}]"\'\n'))
+        for args, env in ((['--landing'], {}),
+                          ([], {'IWD2R_GATE_LANDING': '1'})):
+            r = subprocess.run(['bash', gates, '--summary-fixture', *args],
+                               capture_output=True, text=True, timeout=60,
+                               env=self.gate_env(**env))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('mark=[unset]', r.stdout)
+
+    def test_gate_stands_behind_a_waiting_landing(self):
+        if not shutil.which('flock'):
+            self.skipTest(NO_FLOCK)
+        root = self.lock_repo()
+        gates = os.path.join(root, 'tools', 'gates.sh')
+        fd = self.hold_lock(root)
+        try:
+            landing = self.start_gate(gates, '--landing', '--dry-lock', '0')
+            self.assertIn('waiting for the gate lock',
+                          landing.stderr.readline())
+            # --no-wait fails fast, exit 3, naming the landing gate.
+            a = subprocess.run(['bash', gates, '--no-wait', '--dry-lock', '0'],
+                               capture_output=True, text=True, timeout=30,
+                               env=self.gate_env())
+            self.assertEqual(a.returncode, 3, a.stderr)
+            self.assertIn('a landing gate is waiting', a.stderr)
+            # Without it the gate waits behind the landing gate and says so.
+            b = self.start_gate(gates, '--dry-lock', '0')
+            self.assertIn('waiting behind a landing gate', b.stderr.readline())
+            self.assertIsNone(b.poll())
+            self.assertIsNone(landing.poll())
+        finally:
+            os.close(fd)
+        _, err = landing.communicate(timeout=30)
+        self.assertEqual(landing.returncode, 0, err)
+        _, err = b.communicate(timeout=30)
+        self.assertEqual(b.returncode, 0, err)
+
+    def test_gate_landing_announcement_dies_with_the_gate(self):
+        if not shutil.which('flock'):
+            self.skipTest(NO_FLOCK)
+        root = self.lock_repo()
+        gates = os.path.join(root, 'tools', 'gates.sh')
+        fd = self.hold_lock(root)
+        self.addCleanup(os.close, fd)
+        landing = subprocess.Popen(['bash', gates, '--landing', '--dry-lock',
+                                    '0'], stderr=subprocess.PIPE, text=True,
+                                   start_new_session=True)
+
+        def kill_group():
+            try:
+                os.killpg(landing.pid, signal.SIGKILL)
+            except ProcessLookupError:   # nothing left in the group
+                pass
+            landing.communicate()
+        self.addCleanup(kill_group)
+        self.assertIn('waiting for the gate lock', landing.stderr.readline())
+        # While it waits it is announced: the landing file is locked.
+        queue = os.open(os.path.join(root, '.gates.landing.lock'), os.O_RDWR)
+        self.addCleanup(os.close, queue)
+        with self.assertRaises(BlockingIOError):
+            fcntl.flock(queue, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+        def waiting_flock():
+            """The pid of the gate's child flock (it prints the waiting
+            line just before starting it), or None."""
+            for entry in os.listdir('/proc'):
+                if not entry.isdigit():
+                    continue
+                try:
+                    with open('/proc/%s/stat' % entry) as f:
+                        stat = f.read()
+                except OSError:      # gone since the listing
+                    continue
+                name = stat[stat.index('(') + 1:stat.rindex(')')]
+                parent = int(stat[stat.rindex(')') + 2:].split()[1])
+                if name == 'flock' and parent == landing.pid:
+                    return int(entry)
+            return None
+        end = time.time() + 30
+        orphan = waiting_flock()
+        while orphan is None:
+            self.assertLess(time.time(), end, 'the gate never waited')
+            time.sleep(0.02)
+            orphan = waiting_flock()
+        os.kill(landing.pid, signal.SIGKILL)
+        landing.wait(timeout=30)
+        # Its orphaned flock still waits for the gate lock (this test holds
+        # it), and must not keep the dead gate announced: every other gate
+        # would stand behind it for as long as the lock is held.
+        end = time.time() + 5
+        while True:
+            try:
+                fcntl.flock(queue, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() >= end:
+                    raise
+                time.sleep(0.05)
+        os.kill(orphan, 0)   # still there: the lock was free beside it
 
     def test_queues_keep_files_disjoint(self):
         # A file in an assigned wave1 batch is skipped by the import

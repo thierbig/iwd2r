@@ -45,7 +45,6 @@ The engine side follows [hd-plan.md](hd-plan.md) and its "vanilla first" rule: n
 
 - **T14. Install wizard.** One setup flow: vanilla or IWD2EE (downloaded from its own page), the HD pack as an optional download, then a prebuilt iwd2r. Nothing is built or upscaled on the player's machine beyond what the installers themselves do.
 - **T15. Player builds.** Prebuilt downloads for Linux, Windows and macOS, so nobody has to compile to play.
-- **T16. Gate fairness.** Every run of `tools/gates.sh` takes one shared lock, and the lock does not serve waiters in order, so landings can wait hours behind long worker runs. A landing-priority mechanism in `tools/gates.sh` would fix it.
 
 ## Compatibility and robustness
 
