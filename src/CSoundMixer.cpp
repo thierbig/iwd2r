@@ -433,7 +433,7 @@ void CSoundMixer::SetChannelVolume(int nChannelNumber, int nNewVolume)
         POSITION pos = m_lVoices.GetHeadPosition();
         while (pos != NULL) {
             CVoice* pVoice = static_cast<CVoice*>(m_lVoices.GetNext(pos));
-            if (pVoice->GetChannel() == nChannelNumber) {
+            if (pVoice != NULL && pVoice->GetChannel() == nChannelNumber) {
                 pVoice->ResetVolume();
             }
         }
@@ -580,11 +580,16 @@ BOOL CSoundMixer::UpdateSoundList(INT nPriority)
         POSITION pos = voicePos;
         CVoice* pVoice = static_cast<CVoice*>(m_lVoices.GetNext(voicePos));
         if (pVoice->IsSoundPlaying()) {
-            if (m_nActiveArea && 0
-                && pVoice->m_pSound && NULL
-                && pVoice->m_pSound->m_nArea && 0
-                && pVoice->m_pSound->m_nArea && m_nActiveArea
-                && m_nActiveArea && -1) {
+            if (m_nActiveArea == 0
+                || pVoice->m_pSound == NULL
+                || pVoice->m_pSound->m_nArea == 0
+                || pVoice->m_pSound->m_nArea == m_nActiveArea
+                || m_nActiveArea == static_cast<DWORD_PTR>(-1)) {
+                if (pVoice->GetPriority() < nPriority) {
+                    nPriority = pVoice->GetPriority();
+                    v1 = pVoice;
+                }
+            } else {
                 if (pVoice->m_pSound->m_nLooping != 0) {
                     m_lWaiting.AddHead(pVoice->m_pSound);
                 }
@@ -592,11 +597,6 @@ BOOL CSoundMixer::UpdateSoundList(INT nPriority)
                 if (m_lVoices.Find(pVoice) != NULL) {
                     m_lVoices.RemoveAt(pos);
                     delete pVoice;
-                }
-            } else {
-                if (pVoice->GetPriority() < nPriority) {
-                    nPriority = pVoice->GetPriority();
-                    v1 = pVoice;
                 }
             }
         } else {
