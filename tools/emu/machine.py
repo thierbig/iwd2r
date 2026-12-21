@@ -577,11 +577,14 @@ class Machine:
             uc.mem_write(ptr - 8, struct.pack('<i', 0))
             self._rec_write(ptr - 8, 4, 0)
             retval = 0
-        elif action in ('append_char', 'append_str'):
+        elif action in ('append_char', 'append_str', 'append_ref'):
             # thiscall CString += primitive: append stack_args[0]'s low byte
-            # (char overload) or the NUL-terminated bytes read at
-            # stack_args[0] (LPCTSTR overload) at the object's buffer and
-            # grow nDataLength at [ptr-8] -- loop gates and the inline
+            # (char overload), the NUL-terminated bytes read at
+            # stack_args[0] (LPCTSTR overload), or -- append_ref, the const
+            # CString& overload (case 0x4ED730 CtrlAltDelete_CheckVar) --
+            # the bytes at the m_pchData the source object holds (the arg is
+            # the object's address, one deref deeper).  Grows nDataLength at
+            # [ptr-8] -- loop gates and the inline
             # GetAt-style last-char checks read both for real.  In-place is
             # the honest COW shortcut: every blob these stubs touch is a
             # case-owned fixture with nRefs -1 (locked -> no copy) and spare
@@ -618,6 +621,8 @@ class Machine:
                 data = bytes([stack_args[0] & 0xFF])
             else:
                 src = stack_args[0] & 0xFFFFFFFF
+                if action == 'append_ref':
+                    src = struct.unpack('<I', uc.mem_read(src, 4))[0]
                 data = b''
                 while True:
                     b = uc.mem_read(src + len(data), 1)[0]
