@@ -690,6 +690,14 @@ class Machine:
             # it drops from the write sequence; the calls lane carries it.
             ecx = uc.reg_read(UC_X86_REG_ECX)
             val = spec.get('val', 0) & 0xFFFFFFFF
+            if 'cstr_vals' in spec:
+                # Keyed by the LPCTSTR literal's CONTENT: one caller can
+                # build two different strings through the same ctor call
+                # target (sub_4D1220 pushes "\validate\" then "\final\"),
+                # and the literal pointers are image-private per side.
+                raw = bytes(uc.mem_read(stack_args[0] & 0xFFFFFFFF, 16))
+                val = spec['cstr_vals'].get(raw.split(b'\0')[0],
+                                            val) & 0xFFFFFFFF
             uc.mem_write(ecx, struct.pack('<I', val))
             self._rec_write(ecx, 4, val)
             retval = spec.get('ret', 0)
@@ -1016,6 +1024,16 @@ class Machine:
         # thiscall stub that is the caller's `this`, i.e. "ctor returns this".
         if spec.get('ret') == 'ecx':
             retval = uc.reg_read(UC_X86_REG_ECX)
+        # spec['ret'] == 'ecx_deref': hand back the dword at [ECX] -- for a
+        # CString helper called through a stack temp whose data pointer the
+        # ctor stub planted ('init_cstr'), that is the temp's buffer.  One
+        # caller building two strings through the same helper (sub_4D1220:
+        # GetBuffer on "\validate\" then "\final\") needs a different
+        # buffer per call site, and a scripted 'rets' sequence cannot
+        # follow the branch that jumps straight to the second site.
+        if spec.get('ret') == 'ecx_deref':
+            retval = struct.unpack(
+                '<I', uc.mem_read(uc.reg_read(UC_X86_REG_ECX), 4))[0]
         # spec['ret'] == 'arg0': hand back the first STACK argument -- the
         # VC6 sret slot of a by-value struct return (CAIObjectType::GetName's
         # CString result).  The caller derefs EAX immediately after the call
