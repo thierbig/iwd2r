@@ -181,6 +181,10 @@ CASE = {
         # clone '?SystemParametersInfo@@YAHIIPAXI@Z' (0x4a14a0) that other
         # CChitin functions use; hook the wrapper the call actually reaches.
         'sysparam_ours': ('map', '?SystemParametersInfoA@@YAHIIPAXI@Z'),
+        # ours-only freeze-watchdog hooks (platform/hang_watch.h): Beat on
+        # every loop pass, Stop after the loop. No exe counterpart.
+        'hwbeat_ours': ('map', '?Beat@hang_watch@platform@@YAXXZ'),
+        'hwstop_ours': ('map', '?Stop@hang_watch@platform@@YAXXZ'),
     },
     'returns': 'u32',            # msg.wParam (materialized by GetMessageA)
 }
@@ -391,4 +395,15 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['sysparam_' + side], 'conv': 'cdecl',
                 'nargs': 4, 'pop': 16 if side == 'orig' else 0,
                 'default': {'ret': 1}})
+    if side == 'ours':
+        # ours-only watchdog hooks: inline_ok no-ops (c425fb0 replay-hook
+        # precedent) -- a heartbeat store and a disarm, no game state.
+        m.add_stub({'name': 'platform::hang_watch::Beat', 'kind': 'code',
+                    'addr': addrs['hwbeat_ours'], 'conv': 'cdecl',
+                    'nargs': 0, 'pop': 0, 'inline_ok': True,
+                    'default': {'ret': 0}})
+        m.add_stub({'name': 'platform::hang_watch::Stop', 'kind': 'code',
+                    'addr': addrs['hwstop_ours'], 'conv': 'cdecl',
+                    'nargs': 0, 'pop': 0, 'inline_ok': True,
+                    'default': {'ret': 0}})
     return m
