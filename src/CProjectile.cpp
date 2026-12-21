@@ -4563,13 +4563,17 @@ void CProjectileArea850864::ApplyToTargets(std::list<LONG>& targets)
         // share this iteration never took, while the just-taken one is
         // never released; only the non-sprite path (no advance) releases
         // the right id. At the end position the original still calls
-        // UndoShare with the head node's value slot — ours skips the
-        // call there, no real id to release. Kept faithfully.
-        if (it != targets.end()) {
-            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(*it,
-                CGameObjectArray::THREAD_ASYNCH,
-                INFINITE);
-        }
+        // ReleaseShare with the head node's value slot (0x576831 reads
+        // [esi+8] with esi == head, the call at 0x57684c runs before the
+        // end test at 0x576851/54). The head node's value slot is never
+        // written by anyone, so that call releases whatever the
+        // allocator left in it; ReleaseShare on a garbage id fails its
+        // object lookup and does nothing. Match it call for call — the
+        // guarded port skipped the final release and diverged (emu case
+        // c5767a0 caught it).
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(*it,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
     }
 
     // The original's empty-list entry jumps straight here (0x57685a): the
