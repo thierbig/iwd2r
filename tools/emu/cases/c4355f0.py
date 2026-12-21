@@ -146,8 +146,8 @@ def build(side, inp, pe, addrs, ctx):
         # (c438560/c42cda0 precedent).  Each side's m_pEngineWorldMap is
         # planted at its own compiled offset below, so both sides read the
         # same world object; only the offset literal differs.
-        assert off_wm == EXE_WM - 4, \
-            f'ours m_pEngineWorldMap != exe-4 (ADR-0002 shift): {off_wm:#x}'
+        assert off_wm == EXE_WM, \
+            f'ours m_pEngineWorldMap != exe (field_1C90 filler, f010d1752): {off_wm:#x}'
         assert off_ew == EXE_EW, f'ours m_pEngineWorld drifted: {off_ew:#x}'
 
     # both chitin globals -> the same chitin blk (exe reads the gates and
