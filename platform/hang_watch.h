@@ -1,0 +1,32 @@
+#pragma once
+
+namespace platform::hang_watch {
+
+// The freeze watchdog. Start (process entry, after crash::Install) runs a
+// thread that watches Beat, which CChitin::WinMain's message loop calls on
+// every pass. When the loop has not come round for IWD2R_HANG_SECONDS (default
+// 10; 0 turns the watchdog off) it writes hang-<n>.txt into IWD2R_SHOT_DIR (or
+// the working directory) and says so on stderr:
+//   Linux:   every thread's backtrace, in the .txt;
+//   Windows: a minidump of the whole process beside it, hang-<n>.dmp.
+// The game keeps running: a stall that ends re-arms the watchdog, and it
+// reports at most kMaxReports stalls per process. Stop (after the loop ends)
+// disarms it, so shutdown is never reported.
+//
+// The message loop (not the frame) is the heartbeat: frames stop while the
+// window is inactive, the loop does not, and a loop that stops is what
+// Windows reports as "Not Responding".
+void Start();
+void Beat();
+void Stop();
+
+inline constexpr int kMaxReports = 3;
+
+// The threshold an IWD2R_HANG_SECONDS value gives: 10 for null, empty or
+// anything but a whole number from 0 to 3600; 0 means off.
+unsigned ParseSeconds(const char* value);
+
+// IWD2R_HANG_TEST=1: Beat sleeps once for twice the threshold, on the first
+// pass two seconds after the first, so the tests can see a report.
+
+}

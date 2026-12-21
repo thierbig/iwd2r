@@ -4,6 +4,7 @@
 
 #include "data_view.h"
 #include "platform/crash.h"
+#include "platform/hang_watch.h"
 #include "platform/win32_api.h"
 
 #include <chrono>
@@ -99,5 +100,65 @@ TEST_CASE("crash handler reports signal and backtrace", "[crash][data]")
     if (!prefixed) {
         CHECK(text.find("probe-gpu crash") == std::string::npos);
     }
+}
+#endif
+
+TEST_CASE("hang watchdog threshold comes from IWD2R_HANG_SECONDS", "[crash][hang]")
+{
+    using platform::hang_watch::ParseSeconds;
+    CHECK(ParseSeconds(nullptr) == 10);
+    CHECK(ParseSeconds("") == 10);
+    CHECK(ParseSeconds("0") == 0);
+    CHECK(ParseSeconds("3") == 3);
+    CHECK(ParseSeconds("3600") == 3600);
+    CHECK(ParseSeconds("3601") == 10);
+    CHECK(ParseSeconds("-1") == 10);
+    CHECK(ParseSeconds("5s") == 10);
+}
+
+#ifndef _WIN32
+TEST_CASE("hang watchdog writes every thread's backtrace and the game goes on", "[crash][hang][data]")
+{
+    const char* env = std::getenv("IWD2_DATA");
+    if (env == nullptr || *env == '\0') {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    const std::string data = env;
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("iwd2r-hang-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(dir);
+    const std::string out = (dir / "log.txt").string();
+    int raw = 0;
+    {
+        DataView view(data);
+        // IWD2R_HANG_TEST: the message loop sleeps 2 s (twice the threshold)
+        // once, two seconds in; IWD2R_SMOKE_FRAMES ends the run afterwards.
+        const std::string full = "SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy IWD2R_AUDIO=null IWD2R_HANG_TEST=1 IWD2R_HANG_SECONDS=1 IWD2R_SMOKE_FRAMES=300 "
+                                 "IWD2R_SHOT_DIR=\""
+            + dir.string() + "\" IWD2_DATA=\"" + view.Path() + "\" timeout 120 \"" IWD2R_EXE "\" > \"" + out + "\" 2>&1";
+        raw = std::system(full.c_str());
+    }
+    auto slurp = [](const std::filesystem::path& p) {
+        std::ifstream in(p);
+        std::stringstream ss;
+        ss << in.rdbuf();
+        return ss.str();
+    };
+    const std::string log = slurp(out);
+    const std::string report = slurp(dir / "hang-1.txt");
+    const bool second = std::filesystem::exists(dir / "hang-2.txt");
+    std::filesystem::remove_all(dir);
+    INFO("log:\n"
+        << log << "\nreport:\n"
+        << report);
+    CHECK(WIFEXITED(raw));
+    CHECK(WEXITSTATUS(raw) == 0);
+    CHECK(log.find("hang: no message loop pass for") != std::string::npos);
+    CHECK(report.find("hang 1: the message loop has not come round for") != std::string::npos);
+    CHECK(report.find("\nthread ") != std::string::npos);
+    // The stuck main thread's stack shows where it sleeps.
+    CHECK(report.find("Beat") != std::string::npos);
+    CHECK(report.find("end of report") != std::string::npos);
+    // One stall, one report.
+    CHECK_FALSE(second);
 }
 #endif

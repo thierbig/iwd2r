@@ -14,6 +14,7 @@
 #include "CVidFont.h"
 #include "CWarp.h"
 #include "msvc_atol.h"
+#include "platform/hang_watch.h"
 #include "platform/test_knobs.h"
 
 #include <atomic>
@@ -796,7 +797,10 @@ int CChitin::WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 
     MSG msg;
     while (1) {
+        // iwd2r: the freeze watchdog's heartbeat (platform/hang_watch.h).
+        platform::hang_watch::Beat();
         while (!PeekMessageA(&msg, NULL, 0, 0, 0)) {
+            platform::hang_watch::Beat();
             if (field_1932 == 0) {
                 if (m_bDisplayStale == TRUE) {
                     m_bDisplayStale = FALSE;
@@ -817,6 +821,9 @@ int CChitin::WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }
+
+    // iwd2r: shutdown is not a freeze.
+    platform::hang_watch::Stop();
 
     CoUninitialize();
 
