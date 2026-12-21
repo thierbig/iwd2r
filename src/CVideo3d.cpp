@@ -2057,7 +2057,15 @@ void CVidMode::RenderBlackFade3d()
 {
     if (g_pChitin->cVideo.Is3dAccelerated()) {
         COLORREF rgbColor = g_pChitin->GetCurrentVideoMode()->ApplyBrightnessContrast(RGB(0, 0, 0));
-        GLfloat alpha = 1.0f - static_cast<GLfloat>(g_pChitin->GetCurrentVideoMode()->m_nFade) / static_cast<GLfloat>(CVidMode::NUM_FADE_FRAMES);
+        // exe 0x7BD9D0 rounds the casts to float32 (fstp dword [esp+0xc]
+        // 0x7BDA35, [esp+8] 0x7BDA3D) but keeps the division and the
+        // 1.0f subtraction in x87 extended precision (fdiv 0x7BDA45,
+        // fsubr [0x84EBC8] 0x7BDA49, final fstp 0x7BDA4F). Modern SSE2
+        // codegen rounds every op to float32 and drifts up to 3 ulps
+        // (fade=19: exe 0x3D4CCCCD vs float32 chain 0x3D4CCCD0), so the
+        // div/sub run in double here, which reproduces the exe bits for
+        // every fade value.
+        GLfloat alpha = static_cast<GLfloat>(1.0 - static_cast<double>(g_pChitin->GetCurrentVideoMode()->m_nFade) / static_cast<double>(CVidMode::NUM_FADE_FRAMES));
 
         CVideo3d::glDisable(GL_TEXTURE_2D);
         g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
