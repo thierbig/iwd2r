@@ -3057,7 +3057,7 @@ BOOL CVidCell::Blt8To32(DWORD* pSurface, LONG lPitch, const CPoint& pt, const CR
                     if (nColor == nTransparentColor) {
                         *pDest &= 0xFFFFFF;
                     } else {
-                        *pDest = (*pDest & 0xFFFFFF) | (((*pDest >> 24) * nColor) << 16) & 0xFF000000;
+                        *pDest = (*pDest & 0xFFFFFF) | ((((*pDest >> 24) * nColor) << 16) & 0xFF000000);
                     }
                     pDest++;
                     nSrc++;
@@ -3232,7 +3232,7 @@ BOOL CVidCell::Blt8To32(DWORD* pSurface, LONG lPitch, const CPoint& pt, const CR
                             }
                         } else {
                             if (nRemaining <= nDrawEnd && nDrawStart < nRemaining) {
-                                *pDest = (*pDest & 0xFFFFFF) | (((*pDest >> 24) * nColor) << 16) & 0xFF000000;
+                                *pDest = (*pDest & 0xFFFFFF) | ((((*pDest >> 24) * nColor) << 16) & 0xFF000000);
                             }
                             pDest++;
                             pos++;

@@ -146,7 +146,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
                     pVidMode->DrawLine16((nXPrev - m_vel.x) >> RESOLUTION_INC,
                         (((nYPrev - m_vel.y) * 3 >> 2) - nZPrev + nZPrevVel) >> RESOLUTION_INC,
                         nXPrev >> RESOLUTION_INC,
-                        ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC,
+                        (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC,
                         reinterpret_cast<WORD*>(pSurface),
                         lPitch >> 1,
                         rDrawClip,
@@ -166,7 +166,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
                     pVidMode->DrawLine24((nXPrev - m_vel.x) >> RESOLUTION_INC,
                         (((nYPrev - m_vel.y) * 3 >> 2) - nZPrev + nZPrevVel) >> RESOLUTION_INC,
                         nXPrev >> RESOLUTION_INC,
-                        ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC,
+                        (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC,
                         reinterpret_cast<BYTE*>(pSurface),
                         lPitch,
                         rDrawClip,
@@ -185,7 +185,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
                 pVidMode->DrawLine32((nXPrev - m_vel.x) >> RESOLUTION_INC,
                     (((nYPrev - m_vel.y) * 3 >> 2) - nZPrev + nZPrevVel) >> RESOLUTION_INC,
                     nXPrev >> RESOLUTION_INC,
-                    ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC,
+                    (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC,
                     reinterpret_cast<DWORD*>(pSurface),
                     lPitch / 4,
                     rDrawClip,
@@ -199,7 +199,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
         switch (nBpp) {
         case 16:
             while (nLoops > 0) {
-                CPoint pt(nXPrev >> RESOLUTION_INC, ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC);
+                CPoint pt(nXPrev >> RESOLUTION_INC, (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC);
                 if (rClipRect.PtInRect(pt)) {
                     reinterpret_cast<WORD*>(pSurface)[(pt.y - rClipRect.top) * (lPitch >> 1) - rClipRect.left + pt.x]
                         = static_cast<WORD>(color);
@@ -213,7 +213,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
             break;
         case 24:
             while (nLoops > 0) {
-                CPoint pt(nXPrev >> RESOLUTION_INC, ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC);
+                CPoint pt(nXPrev >> RESOLUTION_INC, (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC);
                 if (rClipRect.PtInRect(pt)) {
                     BYTE* pPixel = reinterpret_cast<BYTE*>(pSurface)
                         + (pt.x - rClipRect.left) * 3 + (pt.y - rClipRect.top) * lPitch;
@@ -251,7 +251,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
                 RenderBlob16(reinterpret_cast<WORD*>(pSurface),
                     lPitch >> 1,
                     nXPrev >> RESOLUTION_INC,
-                    ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC,
+                    (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC,
                     rClipRect,
                     nBlobSize,
                     color);
@@ -267,7 +267,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
                 RenderBlob24(reinterpret_cast<BYTE*>(pSurface),
                     lPitch,
                     nXPrev >> RESOLUTION_INC,
-                    ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC,
+                    (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC,
                     rClipRect,
                     nBlobSize,
                     color);

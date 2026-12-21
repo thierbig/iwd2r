@@ -1044,7 +1044,7 @@ LONG CScreenInventory::FetchGroundPile(SHORT nPortraitId, BOOL bEvenIfDead)
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
 
-    if (pArea == NULL || !bEvenIfDead && nHP <= 0) {
+    if (pArea == NULL || (!bEvenIfDead && nHP <= 0)) {
         return CGameObjectArray::INVALID_INDEX;
     }
 
