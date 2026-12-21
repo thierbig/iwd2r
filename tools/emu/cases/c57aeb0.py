@@ -17,17 +17,25 @@ m_sVisualEffect = "" (CString operator= 0x7FCD57); field_182=-1;
 m_nSegments=0; m_lifeSpan=110; m_bHasHeight=TRUE; then field_1C2=1.
 
 Ours (src/CProjectile.cpp:4781) is the same source body; the set member
-is the MSVC std::set (8 bytes at live +0x2CC versus the exe VC6 16-byte
-set at +0x2B6). Constructor call traffic is paired: base ctor stub both
-sides (the by-value CResRef dwords compare), InitializeOffsets compared
-call stub, FrameSet/GetFrameSize/SetTint? (GetFrameSize writes the CSize
-fixture: 0x600/cy set per set), CString operator= stubbed assign to the
-member pointer (narrow string-lane span; per-image empty literal) with an
-orig-only lstrlenA IAT stub, and the exe-only / ours-only std::set
-allocator+locks stubbed inline_ok. The inlined per-side set
-representation stores are the function's own writes: expected residue is
-the VC6-vs-MSVC std::set default-construct shape (c57C510 precedent);
-measured diff is recorded in docs/evidence/57AEB0.md if not EQUAL.
+is the MSVC 8-byte std::set, now AT the exe offset (+0x2B6 both, PDB
+live) but with the VC6 head wiring left: exe _Head sits at set+4 and the
+default ctor points it at the shared sentinel globals (one image store
+0x4E28C8 <- node), ours _Myhead at set+0 points at the stubbed node.
+Constructor call traffic is paired: base ctor stub both sides (the
+by-value CResRef dwords compare), InitializeOffsets compared call stub,
+FrameSet/GetFrameSize/SetTint? (GetFrameSize writes the CSize fixture:
+0x600/cy set per set), CString operator= stubbed assign to the member
+pointer (string-lane span; per-image empty literal; ours offset patched
+LIVE from the build PDB, c52ca10 precedent) with an orig-only lstrlenA
+IAT stub, and the exe-only / ours-only std::set allocator+locks stubbed
+inline_ok.
+MEASURED (oracle emu, 2026-12-20): all 3 sets DIFF on exactly that
+residue and nothing else -- write-seq [5] orig-only ('image', 0x4E28C8,
+4, node) plus the set-internal bytes (exe 000000300312 vs ours
+300312000000 at this+0x2B6..0x2BD); ret and every other lane EQUAL.
+The VC6-vs-MSVC std::set default-construct shape is not reconcilable
+without stepping around it (c57C510 precedent) -> evidence stays
+kind: read-only with the set-construction exemption.
 """
 
 import struct
@@ -85,6 +93,18 @@ def build(side, inp, pe, addrs, ctx):
     off = ctx['off'][side]
     def O(n):
         return off[n]
+    if side == 'ours':
+        # string-lane ours offset resolves LIVE from the build PDB;
+        # machine.py validates the lane ints before build() and consumes it
+        # after both builds, so patching CASE here is seen by the
+        # comparison (c52ca10/c5319a0 precedent)
+        from pathlib import Path
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        sve = (layout.our_offsets(pdb, CASE['this_class'])
+               ['m_sVisualEffect'][0])
+        CASE['strings'][0]['ours'] = sve
+        CASE['strings'][0]['ours_span'] = (sve, sve + 4)
     m.set_this(O('m_animation'), p('<I', vidcell))
     m.set_this(O('m_speed'), p('<H', inp.get('speed0', 0x2A)))
     m.set_this(O('m_fireSoundRef'), p('<8B', *([0xEE] * 8)))
