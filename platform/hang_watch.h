@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdio>
+
 namespace platform::hang_watch {
 
 // The freeze watchdog. Start (process entry, after crash::Install) runs a
@@ -19,6 +21,13 @@ namespace platform::hang_watch {
 void Start();
 void Beat();
 void Stop();
+
+// The engine's part of a report: called on the watchdog's thread, after the
+// header, to describe state the stacks alone do not show (which objects are
+// locked, by whom). It runs while the stuck thread is still stuck, so it must
+// only read, never lock. nullptr (the default) writes nothing.
+using ReportHook = void (*)(std::FILE* out);
+void SetReportHook(ReportHook hook);
 
 inline constexpr int kMaxReports = 3;
 

@@ -51,6 +51,16 @@ namespace {
         return g_dir + "hang-" + std::to_string(n) + ext;
     }
 
+    std::atomic<ReportHook> g_hook { nullptr };
+
+    void RunHook(std::FILE* f)
+    {
+        if (const ReportHook hook = g_hook.load()) {
+            hook(f);
+            std::fflush(f);
+        }
+    }
+
     void Header(std::FILE* f, int n, long long stalledMs)
     {
         const std::time_t t = std::time(nullptr);
@@ -89,6 +99,7 @@ namespace {
         if (f != nullptr) {
             Header(f, n, stalledMs);
             std::fprintf(f, "%s\n", result.c_str());
+            RunHook(f);
             std::fclose(f);
         }
         std::fprintf(stderr, "hang: no message loop pass for %lld ms; report %s (%s)\n", stalledMs, txt.c_str(), result.c_str());
@@ -153,6 +164,7 @@ namespace {
             return;
         }
         Header(f, n, stalledMs);
+        RunHook(f);
         std::fprintf(f, "backtraces, one thread at a time (the watchdog's own thread left out):\n");
         std::fflush(f);
         const int fd = ::fileno(f);
@@ -221,6 +233,11 @@ unsigned ParseSeconds(const char* value)
     if (*end != '\0' || v < 0 || v > 3600)
         return 10;
     return static_cast<unsigned>(v);
+}
+
+void SetReportHook(ReportHook hook)
+{
+    g_hook.store(hook);
 }
 
 void Start()

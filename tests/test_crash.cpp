@@ -158,6 +158,8 @@ TEST_CASE("hang watchdog writes every thread's backtrace and the game goes on", 
     // The stuck main thread's stack shows where it sleeps.
     CHECK(report.find("Beat") != std::string::npos);
     CHECK(report.find("end of report") != std::string::npos);
+    // The engine's hook (src/HangReport.cpp) adds the locked-object section.
+    CHECK(report.find("objects") != std::string::npos);
     // One stall, one report.
     CHECK_FALSE(second);
 }
