@@ -408,7 +408,7 @@ emu_sweep_step() {
         return 0
     fi
     python3 -I tools/oracle.py emu 0x405E00 --build >/dev/null || return 1
-    python3 -I tools/emu/sweep.py
+    python3 -I tools/emu/sweep.py --jobs "${IWD2R_SWEEP_JOBS:-8}"
 }
 parity_step() {
     local exe
