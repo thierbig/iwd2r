@@ -193,7 +193,7 @@ def build(side, inp, pe, addrs, ctx):
         slots = [0xDEAD1100 + i for i in range(24)]
     else:
         # slot0 busy -> scan skips it and must stop at slot1 (store site)
-        slots = [0xDEAD11] + [0] * 23
+        slots = [0xC0FFEE] + [0] * 23
     m.uc.mem_write(sprite + equip,
                    struct.pack('<24I', *slots))
 
