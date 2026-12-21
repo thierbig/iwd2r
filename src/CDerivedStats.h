@@ -6,6 +6,7 @@
 #include "CGameSpriteSpells.h"
 #include "CImmunities.h"
 #include "FileFormat.h"
+#include "compat/exe_container.h"
 
 #include <bitset>
 #include <cstddef>
@@ -555,7 +556,7 @@ public:
 
     /* 0000 */ LONG m_nAmount;
     /* 0004 */ LONG m_nEnchantment;
-    /* 0008 */ std::set<INT> m_damageTypes;
+    /* 0008 */ ExeSet<INT> m_damageTypes;
     // The absorb pool (opcode 218 points it at its m_effectAmount2), or NULL.
     /* 0018 */ LONG* m_pPool;
     /* 001C */ CGameSprite* m_sourceCreaturePtr;
@@ -635,24 +636,24 @@ public:
     /* 0438 */ CImmunitiesItemEquipList m_cImmunitiesItemUse;
     /* 0454 */ CImmunitiesItemTypeEquipList m_cImmunitiesItemTypeUse;
     // The resources the sprite is immune to (ImmunityToResource, 0x564200).
-    /* 0470 */ std::set<std::string> m_resourceImmunities;
-#if defined(_MSC_VER) && defined(_M_IX86)
+    /* 0470 */ ExeSet<std::string> m_resourceImmunities;
+#if defined(_M_IX86) || defined(__i386__)
     // The exe's VC6 std::set is 0x10 bytes (allocator byte plus the tree
     // header); the host MSVC x86 STL std::set is 8. Pad to the exe size.
     /* 0478 */ BYTE m_pad_478[8];
 #endif
-    /* 0480 */ std::set<int> m_naturalImmunities;
-#if defined(_MSC_VER) && defined(_M_IX86)
+    /* 0480 */ ExeSet<int> m_naturalImmunities;
+#if defined(_M_IX86) || defined(__i386__)
     /* 0488 */ BYTE m_pad_488[8];
 #endif
     // VC6 std::list: allocator byte at +0x490, _Head at +0x494, _Size at
     // +0x498 (12 bytes; the host MSVC x86 std::list is 8).
-    /* 0490 */ std::list<CWhenStruckEntry> m_whenStruckList;
-#if defined(_MSC_VER) && defined(_M_IX86)
+    /* 0490 */ ExeList<CWhenStruckEntry> m_whenStruckList;
+#if defined(_M_IX86) || defined(__i386__)
     /* 0498 */ BYTE m_pad_498[4];
 #endif
     /* 049C */ CDamageReductionList m_damageReductions;
-#if defined(_MSC_VER) && defined(_M_IX86)
+#if defined(_M_IX86) || defined(__i386__)
     // VC6 std::vector carries the allocator byte at +0 and is 0x10 bytes;
     // the host MSVC x86 std::vector is 0xC.
     /* 04A8 */ BYTE m_pad_4A8[4];

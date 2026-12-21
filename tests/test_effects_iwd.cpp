@@ -976,7 +976,7 @@ TEST_CASE("effects-iwd: fire shield (406) red and blue set their states", "[effe
     CHECK(pEffect->ApplyEffect(pSprite) == TRUE);
 
     // Each of the three adds a when-struck entry (stats-spell fix round 1).
-    std::list<CWhenStruckEntry>& list = pStats->m_whenStruckList;
+    auto& list = pStats->m_whenStruckList;
     list.clear();
     pEffect = Decode(pSprite, ICEWIND_CGAMEEFFECT_FIRESHIELD, 0, 0);
     pEffect->m_res = "SPWI403";

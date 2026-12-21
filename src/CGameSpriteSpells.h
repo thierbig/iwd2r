@@ -39,7 +39,7 @@ public:
     void Clear();
 
     /* 0000 */ std::vector<CGameSpriteSpellListEntry> m_List;
-#if defined(_MSC_VER) && defined(_M_IX86)
+#if defined(_M_IX86) || defined(__i386__)
     // The exe's VC6 std::vector is 0x10 bytes (allocator byte at +0 plus the
     // three pointers); the host MSVC x86 std::vector is 0xC.
     /* 000C */ unsigned char m_pad_List[4];
