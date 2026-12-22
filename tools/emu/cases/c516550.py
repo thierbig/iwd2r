@@ -23,6 +23,8 @@ noreturn, so an assert-firing set has no compiled continuation on the
 ours side and can not be compared (task-184 precedent -- the
 nonzero-incoming would-abort path is pinned by the parity asm column
 instead).  Exe `ret 8` -- callee pops both stack args.
+
+MEASURED (build f3f5acec2 -- the += fix, 2026-12-22): 2/2 EQUAL.
 """
 import struct
 
