@@ -10541,6 +10541,7 @@ BOOL CMessageHandler::ImportantMessage(BYTE* pData, DWORD dwSize)
     if (pData[CNetwork::SPEC_MSG_FLAG] == CNetwork::SPEC_MSG_FLAG_ENABLED
         && pData[CNetwork::SPEC_MSG_TYPE] == 67) {
         switch (pData[CNetwork::SPEC_MSG_SUBTYPE]) {
+        case 0: // exe 0x4F73F0: test al,al at 0x4F741A / je accept at 0x4F741C
         case 1:
         case 5:
         case 8:
