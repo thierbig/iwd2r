@@ -1267,7 +1267,13 @@ void CVidPalette::RealizeResource(DWORD* pDestPalette, INT nBpp, DWORD dwFlags, 
     }
 
     for (INT nIndex = nReservedEntries; nIndex < 256; nIndex++) {
-        RGBQUAD rgb = m_pPalette[nIndex];
+        // DEVIATION: the exe reads 256 entries whatever the table holds. The
+        // SHWATER1 to SHWATER7 bitmaps have 217, and the read ran past the
+        // resource; no pixel uses the missing ones.
+        RGBQUAD rgb = {};
+        if (nIndex < m_nEntries) {
+            rgb = m_pPalette[nIndex];
+        }
 
         // Grey: all three channels (0x7C0B80); ours kept the blue.
         if ((dwFlags & 0x80000) != 0) {
