@@ -7786,7 +7786,10 @@ BOOL CInfGame::RemoveCharacterFromParty(LONG id, BOOL& overflow)
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
 
-    for (cnt = 0; cnt < m_nCharacters - 1; cnt++) {
+    // The portraits after the leaver move up one place (0x5BD3E2-0x5BD462).
+    for (cnt = nPortrait; cnt < m_nCharacters - 1; cnt++) {
+        m_characterPortraits[cnt] = m_characterPortraits[cnt + 1];
+
         do {
             rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(m_characterPortraits[cnt],
                 CGameObjectArray::THREAD_ASYNCH,

@@ -5254,6 +5254,9 @@ void CScreenWorld::DeleteArea(CGameArea* pArea)
                 // The next visible area is the area of the first party
                 // member found; the original releases that member's share
                 // twice (0x694098 and 0x6940BB).
+                // DEVIATION: The area being deleted is never picked. The
+                // original can pick it (a dead member still lies there, or
+                // it is the last loaded slot) and then shows an empty slot.
                 BOOL bMoved = FALSE;
                 for (SHORT nCharacter = 0; nCharacter < 6 && bMoved == FALSE; nCharacter++) {
                     LONG nCharacterId = pGame->GetFixedOrderCharacterId(nCharacter);
@@ -5271,7 +5274,7 @@ void CScreenWorld::DeleteArea(CGameArea* pArea)
                     } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
                     if (rc == CGameObjectArray::SUCCESS) {
-                        if (pObject->m_pArea != NULL) {
+                        if (pObject->m_pArea != NULL && pObject->m_pArea != pArea) {
                             pGame->m_visibleArea = pObject->m_pArea->m_id;
                             pGame->GetObjectArray()->ReleaseShare(nCharacterId,
                                 CGameObjectArray::THREAD_ASYNCH,
@@ -5291,14 +5294,14 @@ void CScreenWorld::DeleteArea(CGameArea* pArea)
                 if (bMoved == FALSE) {
                     // No party member's area: the first loaded slot.
                     for (BYTE nArea = 0; nArea < CINFGAME_MAX_AREAS; nArea++) {
-                        if (pGame->m_gameAreas[nArea] != NULL) {
+                        if (pGame->m_gameAreas[nArea] != NULL && nArea != nSlot) {
                             pGame->m_visibleArea = nArea;
                         }
                     }
                 }
             } else {
                 for (BYTE nArea = 0; nArea < CINFGAME_MAX_AREAS; nArea++) {
-                    if (pGame->m_gameAreas[nArea] != NULL) {
+                    if (pGame->m_gameAreas[nArea] != NULL && nArea != nSlot) {
                         pGame->m_visibleArea = nArea;
                     }
                 }

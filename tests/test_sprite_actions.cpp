@@ -5162,6 +5162,60 @@ TEST_CASE("sprite: JoinParty overflows a full party without moving the gold", "[
     CHECK(pJoiner->m_movementScript != NULL);
 }
 
+TEST_CASE("game: the portraits after a leaving party member move up", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> bytes = FinishedCharacter();
+    if (bytes.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pFirst = NewGameInStartArea(bytes);
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    LONG ids[4] = { pFirst->GetId() };
+    for (INT n = 1; n < 4; n++) {
+        CGameSprite* pMember = new CGameSprite(bytes.data(),
+            static_cast<LONG>(bytes.size()),
+            0,
+            0,
+            static_cast<DWORD>(-1),
+            0,
+            0,
+            INT_MAX,
+            CPoint(-1, -1),
+            0);
+        pMember->m_pArea = pFirst->m_pArea;
+        ids[n] = pMember->GetId();
+        REQUIRE(pGame->AddCharacterToParty(ids[n], -1) == TRUE);
+    }
+    REQUIRE(pGame->m_nCharacters == 4);
+
+    // From the middle.
+    BOOL bOverflow = TRUE;
+    REQUIRE(pGame->RemoveCharacterFromParty(ids[1], bOverflow) == TRUE);
+    CHECK(bOverflow == FALSE);
+    CHECK(pGame->m_nCharacters == 3);
+    CHECK(pGame->GetCharacterPortraitNum(ids[1]) == -1);
+    CHECK(pGame->m_characterPortraits[0] == ids[0]);
+    CHECK(pGame->m_characterPortraits[1] == ids[2]);
+    CHECK(pGame->m_characterPortraits[2] == ids[3]);
+    CHECK(pGame->m_characterPortraits[3] == -1);
+
+    // The leader.
+    REQUIRE(pGame->RemoveCharacterFromParty(ids[0], bOverflow) == TRUE);
+    CHECK(pGame->m_nCharacters == 2);
+    CHECK(pGame->m_characterPortraits[0] == ids[2]);
+    CHECK(pGame->m_characterPortraits[1] == ids[3]);
+    CHECK(pGame->m_characterPortraits[2] == -1);
+
+    ClearMessages();
+}
+
 TEST_CASE("game: ApplyPartyRoster replaces a party slot and resets the newcomer", "[ai][data]")
 {
     if (DataDir() == nullptr) {

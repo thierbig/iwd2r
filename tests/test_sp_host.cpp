@@ -418,6 +418,55 @@ TEST_CASE("sp-host: the delete-area poll starts on one rand and deletes the empt
     ClearPartySlot(pSprite);
 }
 
+TEST_CASE("sp-host: deleting the area on screen shows another loaded area", "[sp-host][data]")
+{
+    if (engine_world::DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(engine_world::StartEngine(error));
+    INFO(error);
+    engine_world::FramePump pump;
+    std::vector<BYTE> bytes = engine_world::FinishedCharacter();
+    if (bytes.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    // CGameArea::OnActivation sets the channel volumes, so the mixer needs
+    // its channels.
+    g_pChitin->cSoundMixer.m_nMaxChannels = -1;
+    g_pChitin->cSoundMixer.InitializeChannels(g_pBaldurChitin->GetNumberSoundChannels());
+
+    HostSession session;
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
+
+    CGameSprite* pSprite = NewGameInStartAreaHost(bytes);
+    REQUIRE(pSprite != NULL);
+    CGameArea* pFirst = pSprite->GetArea();
+    REQUIRE(pFirst != NULL);
+
+    // The area on screen is deleted while the first party member still lies
+    // in it, as after a split party lost everyone there; then with no party
+    // member in any area, where the pick goes by slot.
+    for (BOOL bMember : { TRUE, FALSE }) {
+        INFO("member in the area " << bMember);
+        CGameArea* pSecond = pGame->LoadArea(CString("AR1001"), 255, FALSE, FALSE);
+        REQUIRE(pSecond != NULL);
+        pSecond->m_nCharacters = 0;
+        pGame->m_visibleArea = pSecond->m_id;
+        pSprite->m_pArea = bMember ? pSecond : NULL;
+        pWorld->DeleteArea(pSecond);
+        pSprite->m_pArea = pFirst;
+
+        CHECK(pGame->GetArea(CString("AR1001")) == NULL);
+        CHECK(pGame->GetVisibleArea() == pFirst);
+    }
+
+    ClearPartySlot(pSprite);
+}
+
 TEST_CASE("sp-host: the poll guards and the ballot run on the host", "[sp-host][data]")
 {
     if (engine_world::DataDir() == nullptr) {
