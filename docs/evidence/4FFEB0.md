@@ -1,8 +1,8 @@
 ---
 address: 0x4FFEB0
 name: CMessageFadeColor::Run
-exemption: "unmeasured: no emu case or reading yet; awaits its emu case (CMessage verification issues)"
-kind: read-only
+kind: trace
+trace_source: emu c4ffeb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:44f05993e143e6c2535e1d33bd927e706116327e6942aa52b032d45532a9e8f2 at:b1cc092a844b sets=4 equal=4
 ghidra_version: 12.1.4
 ---
 
@@ -82,3 +82,12 @@ LAB_004fff63:
 ## Notes
 
 verification area: see the CMessage verification issues
+
+## Emulation
+
+- `fade-out`: EQUAL(state)
+- `fade-in`: EQUAL(state)
+- `edge10`: EQUAL(state)
+- `noloop`: EQUAL(state)
+
+Case module: tools/emu/cases/c4ffeb0.py
