@@ -74,7 +74,7 @@ CASE = {
         'gchitin_orig': EXE_G_CHITIN,
         'gchitin_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
         'blt8to32_orig': EXE_BLT8TO32,
-        'blt8to32_ours': ('map', '?Blt8To32@CVidCell@@QAEHPAIHIH@Z'),
+        'blt8to32_ours': ('map', '?Blt8To32@CVidCell@@QAEHPAIHIHABUSurfaceRange@1@@Z'),
         'release_orig': EXE_RELEASE,
         'release_ours': ('map', '?Release@CResCell@@QAEHXZ'),
         'assert_orig': EXE_ASSERT,
@@ -164,8 +164,9 @@ def build(side, inp, pe, addrs, ctx):
 
     # Blt8To32(pDest + arith, nWidth, dwFlags, 0xff): the computed-dest
     # lane is the proof the centre-offset arithmetic matches
+    # (ours pops a fifth argument, the surface's bounds)
     stub('CVidCell::Blt8To32', addrs['blt8to32_' + side], 'thiscall',
-         4, 16, default={'ret': inp['blt_ret']})
+         4, 16 if side == 'orig' else 20, default={'ret': inp['blt_ret']})
     # CResCell::Release() -- the call lane proves the resource released
     stub('CResCell::Release', addrs['release_' + side], 'thiscall',
          0, 0, default={'ret': 1})

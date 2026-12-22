@@ -788,7 +788,8 @@ BOOL CVidCell::Render(WORD* pSurface, LONG lPitch, INT nRefPointX, INT nRefPoint
                         + lPitch / 4 * (nRefPointY - m_pFrame->nCenterY)
                         + (nRefPointX - m_pFrame->nCenterX),
                     lPitch,
-                    dwFlags);
+                    dwFlags,
+                    SurfaceExtent(pSurface, lPitch));
                 break;
             default:
                 bSuccess = FALSE;
@@ -815,7 +816,8 @@ BOOL CVidCell::Render(WORD* pSurface, LONG lPitch, INT nRefPointX, INT nRefPoint
                         + lPitch / 4 * (nRefPointY - m_pFrame->nCenterY)
                         + (nRefPointX - m_pFrame->nCenterX),
                     lPitch,
-                    dwFlags);
+                    dwFlags,
+                    SurfaceExtent(pSurface, lPitch));
                 break;
             default:
                 bSuccess = FALSE;
@@ -843,7 +845,8 @@ BOOL CVidCell::Render(WORD* pSurface, LONG lPitch, INT nRefPointX, INT nRefPoint
                         + (nRefPointX - m_pFrame->nCenterX),
                     lPitch,
                     dwFlags,
-                    255);
+                    255,
+                    SurfaceExtent(pSurface, lPitch));
                 break;
             default:
                 bSuccess = FALSE;
@@ -925,7 +928,8 @@ BOOL CVidCell::Render(INT nSurface, int x, int y, const CRect& rClip, CVidPoly* 
             case 32:
                 bSuccess = Blt8To32ClearShadow(reinterpret_cast<DWORD*>(ddsd.lpSurface),
                     ddsd.lPitch,
-                    dwFlags);
+                    dwFlags,
+                    SurfaceExtent(ddsd));
                 break;
             default:
                 bSuccess = FALSE;
@@ -998,7 +1002,8 @@ BOOL CVidCell::Render(INT nSurface, int x, int y, const CRect& rClip, CVidPoly* 
             bSuccess = Blt8To32(reinterpret_cast<DWORD*>(ddsd.lpSurface),
                 ddsd.lPitch,
                 dwFlags,
-                255);
+                255,
+                SurfaceExtent(ddsd));
             break;
         default:
             bSuccess = FALSE;
@@ -2886,8 +2891,66 @@ BOOL CVidCell::sub_7CF8D0(BYTE* pSurface, LONG lPitch, DWORD dwFlags, INT nTrans
     return TRUE;
 }
 
+namespace {
+
+// The bytes from the first row's start to the last row's end of a block of
+// nHeight rows of nWidth pixels, lPitch bytes apart, ordered.
+CVidCell::SurfaceRange RangeOf(const void* pFirstPixel, LONG lPitch, int nWidth, int nHeight)
+{
+    if (pFirstPixel == NULL || nWidth <= 0 || nHeight <= 0) {
+        return CVidCell::SurfaceRange { NULL, NULL };
+    }
+
+    const BYTE* pFirst = static_cast<const BYTE*>(pFirstPixel);
+    const BYTE* pLastRow = pFirst + static_cast<ptrdiff_t>(lPitch) * (nHeight - 1);
+    return pFirst <= pLastRow ? CVidCell::SurfaceRange { pFirst, pLastRow + nWidth * 4 }
+                              : CVidCell::SurfaceRange { pLastRow, pFirst + nWidth * 4 };
+}
+
+// When range is unknown (null), the frame's footprint at pFrame.
+CVidCell::SurfaceRange Bounded(const CVidCell::SurfaceRange& range, const DWORD* pFrame, LONG lPitch, int nWidth, int nHeight)
+{
+    if (range.pBegin != NULL) {
+        return range;
+    }
+
+    return RangeOf(pFrame, lPitch, nWidth, nHeight);
+}
+
+bool Writable(const CVidCell::SurfaceRange& range, const DWORD* pPixel)
+{
+    const BYTE* p = reinterpret_cast<const BYTE*>(pPixel);
+    return reinterpret_cast<uintptr_t>(p) >= reinterpret_cast<uintptr_t>(range.pBegin)
+        && reinterpret_cast<uintptr_t>(p) + 4 <= reinterpret_cast<uintptr_t>(range.pEnd);
+}
+
+}
+
+// The locked back or FX surface that CVidInf::BKRender and FXRender pass
+// to CVidCell::Render(pSurface, ...): the current video mode's locked
+// description when pSurface is its start, otherwise unknown.
+CVidCell::SurfaceRange CVidCell::SurfaceExtent(const void* pSurface, LONG lPitch)
+{
+    CVidInf* pVidInf = static_cast<CVidInf*>(g_pChitin->GetCurrentVideoMode());
+    if (pVidInf != NULL
+        && pVidInf->m_SurfaceDesc.lpSurface == pSurface
+        && pVidInf->m_SurfaceDesc.lPitch == lPitch) {
+        return RangeOf(pSurface,
+            lPitch,
+            static_cast<int>(pVidInf->m_SurfaceDesc.dwWidth),
+            static_cast<int>(pVidInf->m_SurfaceDesc.dwHeight));
+    }
+
+    return SurfaceRange { NULL, NULL };
+}
+
+CVidCell::SurfaceRange CVidCell::SurfaceExtent(const DDSURFACEDESC& ddsd)
+{
+    return RangeOf(ddsd.lpSurface, ddsd.lPitch, static_cast<int>(ddsd.dwWidth), static_cast<int>(ddsd.dwHeight));
+}
+
 // 0x7CFBC0
-BOOL CVidCell::Blt8To32(DWORD* pSurface, LONG lPitch, DWORD dwFlags, INT nTransVal)
+BOOL CVidCell::Blt8To32(DWORD* pSurface, LONG lPitch, DWORD dwFlags, INT nTransVal, const SurfaceRange& range)
 {
     int nWidth = m_pFrame->nWidth;
     int nHeight = m_pFrame->nHeight;
@@ -2919,6 +2982,11 @@ BOOL CVidCell::Blt8To32(DWORD* pSurface, LONG lPitch, DWORD dwFlags, INT nTransV
         ? pRes->m_pBamHeaderCopy
         : pRes->m_pBamHeader;
     BYTE nTransparentColor = pBamHeader->nTransparentColor;
+
+    // DEVIATION: the exe writes every pixel. The pixels outside the surface are
+    // skipped: a character's shadow one row above the locked rectangle was
+    // written in front of the surface's memory.
+    SurfaceRange rWritable = Bounded(range, pSurface, lPitch, nWidth, nHeight);
 
     // NOTE: Original code is slightly different, but does the same thing.
     if (pRes->GetCompressed(m_pFrame, m_bDoubleSize)) {
@@ -2953,7 +3021,10 @@ BOOL CVidCell::Blt8To32(DWORD* pSurface, LONG lPitch, DWORD dwFlags, INT nTransV
                 } else {
                     pos++;
 
-                    *pSurface++ = CVidImage::rgbTempPal[nColor];
+                    if (Writable(rWritable, pSurface)) {
+                        *pSurface = CVidImage::rgbTempPal[nColor];
+                    }
+                    pSurface++;
                     nRemainingWidth--;
                 }
             }
@@ -2963,7 +3034,7 @@ BOOL CVidCell::Blt8To32(DWORD* pSurface, LONG lPitch, DWORD dwFlags, INT nTransV
         for (int y = 0; y < nHeight; y++) {
             for (int x = 0; x < nWidth; x++) {
                 BYTE nColor = *pFrameData;
-                if (nColor != nTransparentColor) {
+                if (nColor != nTransparentColor && Writable(rWritable, pSurface)) {
                     *pSurface = CVidImage::rgbTempPal[nColor];
                 }
                 pFrameData++;
@@ -3284,7 +3355,7 @@ BOOL CVidCell::Blt8To32(DWORD* pSurface, LONG lPitch, const CPoint& pt, const CR
 }
 
 // 0x7D0470
-BOOL CVidCell::Blt8To32ClearShadow(DWORD* pSurface, LONG lPitch, DWORD dwFlags)
+BOOL CVidCell::Blt8To32ClearShadow(DWORD* pSurface, LONG lPitch, DWORD dwFlags, const SurfaceRange& range)
 {
     int nWidth = m_pFrame->nWidth;
     int nHeight = m_pFrame->nHeight;
@@ -3308,6 +3379,11 @@ BOOL CVidCell::Blt8To32ClearShadow(DWORD* pSurface, LONG lPitch, DWORD dwFlags)
     if (nWidth == 0 || nHeight == 0) {
         return FALSE;
     }
+
+    // DEVIATION: the exe writes every pixel. The pixels outside the surface are
+    // skipped: a character's shadow one row above the locked rectangle was
+    // written in front of the surface's memory.
+    SurfaceRange rWritable = Bounded(range, pSurface, lPitch, nWidth, nHeight);
 
     // NOTE: Original code is slightly different, but does the same thing.
     if (pRes->GetCompressed(m_pFrame, m_bDoubleSize)) {
@@ -3343,12 +3419,18 @@ BOOL CVidCell::Blt8To32ClearShadow(DWORD* pSurface, LONG lPitch, DWORD dwFlags)
                     } else if (nColor == 1) {
                         pos++;
 
-                        *pSurface++ = (*pSurface / 2) & 0x7F7F7F;
+                        if (Writable(rWritable, pSurface)) {
+                            *pSurface = (*pSurface / 2) & 0x7F7F7F;
+                        }
+                        pSurface++;
                         nRemainingWidth--;
                     } else {
                         pos++;
 
-                        *pSurface++ = CVidImage::rgbTempPal[nColor];
+                        if (Writable(rWritable, pSurface)) {
+                            *pSurface = CVidImage::rgbTempPal[nColor];
+                        }
+                        pSurface++;
                         nRemainingWidth--;
                     }
                 }
@@ -3386,7 +3468,10 @@ BOOL CVidCell::Blt8To32ClearShadow(DWORD* pSurface, LONG lPitch, DWORD dwFlags)
                     } else {
                         pos++;
 
-                        *pSurface++ = CVidImage::rgbTempPal[nColor];
+                        if (Writable(rWritable, pSurface)) {
+                            *pSurface = CVidImage::rgbTempPal[nColor];
+                        }
+                        pSurface++;
                         nRemainingWidth--;
                     }
                 }
@@ -3397,7 +3482,7 @@ BOOL CVidCell::Blt8To32ClearShadow(DWORD* pSurface, LONG lPitch, DWORD dwFlags)
         for (int y = 0; y < nHeight; y++) {
             for (int x = 0; x < nWidth; x++) {
                 BYTE nColor = *pFrameData;
-                if (nColor != nTransparentColor) {
+                if (nColor != nTransparentColor && Writable(rWritable, pSurface)) {
                     if (m_bShadowOn && nColor == 1) {
                         *pSurface = (*pSurface / 2) & 0x7F7F7F;
                     } else {
@@ -3415,7 +3500,7 @@ BOOL CVidCell::Blt8To32ClearShadow(DWORD* pSurface, LONG lPitch, DWORD dwFlags)
 }
 
 // 0x7D0730
-BOOL CVidCell::Blt8To32Brightest(DWORD* pSurface, LONG lPitch, DWORD dwFlags)
+BOOL CVidCell::Blt8To32Brightest(DWORD* pSurface, LONG lPitch, DWORD dwFlags, const SurfaceRange& range)
 {
     int nWidth = m_pFrame->nWidth;
     int nHeight = m_pFrame->nHeight;
@@ -3440,6 +3525,11 @@ BOOL CVidCell::Blt8To32Brightest(DWORD* pSurface, LONG lPitch, DWORD dwFlags)
         ? pRes->m_pBamHeaderCopy
         : pRes->m_pBamHeader;
     BYTE nTransparentColor = pBamHeader->nTransparentColor;
+
+    // DEVIATION: the exe writes every pixel. The pixels outside the surface are
+    // skipped: a character's shadow one row above the locked rectangle was
+    // written in front of the surface's memory.
+    SurfaceRange rWritable = Bounded(range, pSurface, lPitch, nWidth, nHeight);
 
     // The original is hand-written assembly (0x7D0837 to 0x7D093A): each
     // channel byte takes the larger of the surface's and the palette's, and
@@ -3477,7 +3567,7 @@ BOOL CVidCell::Blt8To32Brightest(DWORD* pSurface, LONG lPitch, DWORD dwFlags)
                     pos++;
 
                     // NOTE: Not present in uncompressed data branch.
-                    if ((CVidImage::rgbTempPal[nColor] & 0xF0F0F0) != 0) {
+                    if ((CVidImage::rgbTempPal[nColor] & 0xF0F0F0) != 0 && Writable(rWritable, pSurface)) {
                         *pSurface = (*pSurface & 0xFF000000)
                             | RGB(max(GetRValue(*pSurface), GetRValue(CVidImage::rgbTempPal[nColor])),
                                 max(GetGValue(*pSurface), GetGValue(CVidImage::rgbTempPal[nColor])),
@@ -3494,7 +3584,7 @@ BOOL CVidCell::Blt8To32Brightest(DWORD* pSurface, LONG lPitch, DWORD dwFlags)
         for (int y = 0; y < nHeight; y++) {
             for (int x = 0; x < nWidth; x++) {
                 BYTE nColor = *pFrameData;
-                if (nColor != nTransparentColor) {
+                if (nColor != nTransparentColor && Writable(rWritable, pSurface)) {
                     *pSurface = (*pSurface & 0xFF000000)
                         | RGB(max(GetRValue(*pSurface), GetRValue(CVidImage::rgbTempPal[nColor])),
                             max(GetGValue(*pSurface), GetGValue(CVidImage::rgbTempPal[nColor])),
@@ -3508,64 +3598,6 @@ BOOL CVidCell::Blt8To32Brightest(DWORD* pSurface, LONG lPitch, DWORD dwFlags)
     }
 
     return TRUE;
-}
-
-namespace {
-
-// The bytes from the first row's start to the last row's end of a block of
-// nHeight rows of nWidth pixels, lPitch bytes apart, ordered.
-CVidCell::SurfaceRange RangeOf(const void* pFirstPixel, LONG lPitch, int nWidth, int nHeight)
-{
-    if (pFirstPixel == NULL || nWidth <= 0 || nHeight <= 0) {
-        return CVidCell::SurfaceRange { NULL, NULL };
-    }
-
-    const BYTE* pFirst = static_cast<const BYTE*>(pFirstPixel);
-    const BYTE* pLastRow = pFirst + static_cast<ptrdiff_t>(lPitch) * (nHeight - 1);
-    return pFirst <= pLastRow ? CVidCell::SurfaceRange { pFirst, pLastRow + nWidth * 4 }
-                              : CVidCell::SurfaceRange { pLastRow, pFirst + nWidth * 4 };
-}
-
-// When range is unknown (null), the frame's footprint at pFrame.
-CVidCell::SurfaceRange Bounded(const CVidCell::SurfaceRange& range, const DWORD* pFrame, LONG lPitch, int nWidth, int nHeight)
-{
-    if (range.pBegin != NULL) {
-        return range;
-    }
-
-    return RangeOf(pFrame, lPitch, nWidth, nHeight);
-}
-
-bool Writable(const CVidCell::SurfaceRange& range, const DWORD* pPixel)
-{
-    const BYTE* p = reinterpret_cast<const BYTE*>(pPixel);
-    return reinterpret_cast<uintptr_t>(p) >= reinterpret_cast<uintptr_t>(range.pBegin)
-        && reinterpret_cast<uintptr_t>(p) + 4 <= reinterpret_cast<uintptr_t>(range.pEnd);
-}
-
-}
-
-// The locked back or FX surface that CVidInf::BKRender and FXRender pass
-// to CVidCell::Render(pSurface, ...): the current video mode's locked
-// description when pSurface is its start, otherwise unknown.
-CVidCell::SurfaceRange CVidCell::SurfaceExtent(const void* pSurface, LONG lPitch)
-{
-    CVidInf* pVidInf = static_cast<CVidInf*>(g_pChitin->GetCurrentVideoMode());
-    if (pVidInf != NULL
-        && pVidInf->m_SurfaceDesc.lpSurface == pSurface
-        && pVidInf->m_SurfaceDesc.lPitch == lPitch) {
-        return RangeOf(pSurface,
-            lPitch,
-            static_cast<int>(pVidInf->m_SurfaceDesc.dwWidth),
-            static_cast<int>(pVidInf->m_SurfaceDesc.dwHeight));
-    }
-
-    return SurfaceRange { NULL, NULL };
-}
-
-CVidCell::SurfaceRange CVidCell::SurfaceExtent(const DDSURFACEDESC& ddsd)
-{
-    return RangeOf(ddsd.lpSurface, ddsd.lPitch, static_cast<int>(ddsd.dwWidth), static_cast<int>(ddsd.dwHeight));
 }
 
 // 0x7D0950

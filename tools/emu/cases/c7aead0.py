@@ -120,7 +120,7 @@ CASE = {
         'bltfromfx_ours': ('map', '?BltFromFX@CVidCell@@QAEHPAVIDirect'
                                   'DrawSurface@@HHABVCRect@@I@Z'),
         'blt8to32_orig': EXE_BLT8TO32,
-        'blt8to32_ours': ('map', '?Blt8To32@CVidCell@@QAEHPAIHIH@Z'),
+        'blt8to32_ours': ('map', '?Blt8To32@CVidCell@@QAEHPAIHIHABUSurfaceRange@1@@Z'),
         'release_orig': EXE_RELEASE,
         'release_ours': ('map', '?Release@CResCell@@QAEHXZ'),
         'assert_orig': EXE_ASSERT,
@@ -309,8 +309,9 @@ def build(side, inp, pe, addrs, ctx):
          arg_masks=[None, 0, None, None, None, 0], default={'ret': 0})
     # (lpSurface, lPitch, dwFlags, 255): args fully compared -- the
     # dest/pitch lanes prove the lock-fill and centre arithmetic
+    # (ours pops a fifth argument, the surface's bounds)
     stub('CVidCell::Blt8To32', addrs['blt8to32_' + side], 'thiscall',
-         4, 16, default={'ret': inp['blt_ret']})
+         4, 16 if side == 'orig' else 20, default={'ret': inp['blt_ret']})
     # (pSurfaces[nSurface], left, top, rClip, dwFlags): fully compared,
     # this lane is the left/top arithmetic proof
     stub('CVidCell::BltFromFX', addrs['bltfromfx_' + side], 'thiscall',

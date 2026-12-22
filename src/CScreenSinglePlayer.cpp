@@ -404,13 +404,21 @@ void CScreenSinglePlayer::OnKeyDown(SHORT nKeysFlags)
                     if (GetTopPopup() != NULL) {
                         OnCancelButtonClick();
                     } else {
-                        if (field_45C != 1 && field_45C != 2) {
+                        // 1 is the party screen of a new game: there is no
+                        // world to go back to yet, and nothing happens
+                        // (0x660C2D).
+                        switch (field_45C) {
+                        case 1:
+                            break;
+                        case 2:
+                            SelectEngine(g_pBaldurChitin->m_pEngineWorld);
+                            break;
+                        default:
                             // __FILE__: C:\Projects\Icewind2\src\Baldur\infscreensingleplayer.cpp
                             // __LINE__: 2626
                             UTIL_ASSERT(FALSE);
+                            break;
                         }
-
-                        SelectEngine(g_pBaldurChitin->m_pEngineWorld);
                     }
                     break;
                 case VK_SNAPSHOT:

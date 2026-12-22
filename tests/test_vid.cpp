@@ -414,6 +414,87 @@ TEST_CASE("cell_blend_raw_frames_stay_in_the_surface", "[vid]")
     ::operator delete(static_cast<void*>(engine));
 }
 
+// A frame that starts one row above the surface and one that ends below it:
+// the plain (0x7CFBC0), clear-shadow (0x7D0470) and brightest (0x7D0730)
+// blits draw the rows inside and leave the pixels around the surface alone,
+// for raw and for compressed frames.
+TEST_CASE("cell_blits_stay_in_the_surface", "[vid]")
+{
+    ChitinScope scope;
+    CWarp* engine = reinterpret_cast<CWarp*>(::operator new(sizeof(CWarp)));
+    std::memset(static_cast<void*>(engine), 0, sizeof(CWarp));
+    auto mode = std::make_unique<CVidInf>();
+    mode->m_dwRBitShift = 16;
+    mode->m_dwGBitShift = 8;
+    mode->m_dwBBitShift = 0;
+    engine->pVidMode = mode.get();
+    g_pChitin->pActiveEngine = engine;
+
+    // A 4x4 frame without transparent pixels: colour 1 (the shadow) in its
+    // first column, 9 (white) in the others. Compressed, it is the same bytes.
+    std::vector<BYTE> bam(0x40, 0);
+    bam[0xB] = 255;
+    for (int i = 0; i < 16; ++i) {
+        bam[0x20 + i] = i % 4 == 0 ? 1 : 9;
+    }
+    std::vector<RGBQUAD> palette(256);
+    palette[9] = RGBQUAD { 255, 255, 255, 0 };
+    FRAMEENTRY frame = {};
+    frame.nWidth = 4;
+    frame.nHeight = 4;
+
+    auto* resStorage = static_cast<unsigned char*>(::operator new(sizeof(CResCell)));
+    std::memset(resStorage, 0, sizeof(CResCell));
+    auto* res = reinterpret_cast<CResCell*>(resStorage);
+    res->m_bParsed = TRUE;
+    res->m_pBamHeader = reinterpret_cast<BAMHEADER*>(bam.data());
+    res->m_pPalette = palette.data();
+    auto* cellStorage = static_cast<unsigned char*>(::operator new(sizeof(CVidCell)));
+    std::memset(cellStorage, 0, sizeof(CVidCell));
+    auto* cell = reinterpret_cast<CVidCell*>(cellStorage);
+    static_cast<CResHelper<CResCell, 1000>*>(cell)->pRes = res;
+    cell->m_pFrame = &frame;
+
+    constexpr DWORD kKeep = 0x00101010;
+    for (int variant = 0; variant < 24; ++variant) {
+        const int blit = variant % 3;
+        const bool compressed = (variant / 3) % 2 != 0;
+        const bool above = (variant / 6) % 2 != 0;
+        INFO("blit " << blit << ", compressed " << compressed << ", above " << above << ", variant " << variant);
+        frame.nOffset = compressed ? 0x20 : 0x20 | 0x80000000;
+        cell->m_bShadowOn = variant / 12 != 0;
+
+        // An 8x8 surface between two rows of guard pixels.
+        std::vector<DWORD> pixels(8 * 12, kKeep);
+        DWORD* surface = pixels.data() + 2 * 8;
+        const BYTE* begin = reinterpret_cast<const BYTE*>(surface);
+        const CVidCell::SurfaceRange range = { begin, begin + 8 * 8 * 4 };
+        DWORD* at = surface + (above ? -1 : 6) * 8 + 2;
+        if (blit == 0) {
+            CHECK(cell->Blt8To32(at, 8 * 4, 0, 255, range));
+        } else if (blit == 1) {
+            CHECK(cell->Blt8To32ClearShadow(at, 8 * 4, 0, range));
+        } else {
+            CHECK(cell->Blt8To32Brightest(at, 8 * 4, 0, range));
+        }
+
+        for (int i = 0; i < 2 * 8; ++i) {
+            REQUIRE(pixels[i] == kKeep);
+            REQUIRE(pixels[10 * 8 + i] == kKeep);
+        }
+        const int first = above ? 0 : 6;
+        const int last = above ? 2 : 7;
+        for (int y = first; y <= last; ++y) {
+            CHECK((surface[y * 8 + 3] & 0xFFFFFF) == 0xFFFFFF);
+        }
+    }
+
+    g_pChitin->pActiveEngine = nullptr;
+    ::operator delete(cellStorage);
+    ::operator delete(resStorage);
+    ::operator delete(static_cast<void*>(engine));
+}
+
 // The same through CVidCell::SurfaceExtent: the current CVidInf's locked
 // description (an 8x10 rectangle at (3, 2) of a 16-pixel-pitch surface of
 // 12 rows, as BKLock locks the viewport) gives the bytes from its first

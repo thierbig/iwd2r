@@ -3,6 +3,7 @@ address: 0x7AEAD0
 name: CVidCell::Render
 kind: trace
 trace_source: emu c7aead0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:38979b746de02e74c35054778c0aabe4c0a4238f7229e9d746dd75056bf8157f at:02855b5b84d7 sets=6 equal=6
+parity_waiver: "asm 2026-12-22 driver: CUtil::UtilAssert (0x780C00) is UTIL_ASSERT; GetNumSurfaces (0x7AEB4F) is called in that assert condition, inside the macro"
 ghidra_version: 12.1.4
 ---
 

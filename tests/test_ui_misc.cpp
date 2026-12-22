@@ -32,6 +32,7 @@
 #include "CScreenInventory.h"
 #include "CScreenJournal.h"
 #include "CScreenMap.h"
+#include "CScreenSinglePlayer.h"
 #include "CScreenStore.h"
 #include "CScreenWorld.h"
 #include "CScreenWorldMap.h"
@@ -4696,4 +4697,28 @@ TEST_CASE("sprite: the old-area placement helper restores area, search and visib
     pSprite->m_activeImprisonment = bOldActiveImprisonment;
     pSprite->m_derivedStats.m_generalState = dwOldState;
     pSprite->m_cLastSpriteUpdate.m_bFullUpdateRequired = bOldFullUpdate;
+}
+
+// CScreenSinglePlayer::OnKeyDown (0x660B90): on the party screen of a new game
+// (field_45C 1) Escape does nothing (0x660C2D); there is no world yet.
+TEST_CASE("party screen: Escape stays on a new game's party screen", "[ui][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+
+    CScreenSinglePlayer* pScreen = g_pBaldurChitin->m_pEngineSinglePlayer;
+    CWarp* pSaved = g_pBaldurChitin->pActiveEngine;
+    g_pBaldurChitin->pActiveEngine = pScreen;
+    pScreen->field_45C = 1;
+    pScreen->m_pVirtualKeysFlags[0] = VK_ESCAPE;
+
+    pScreen->OnKeyDown(1);
+
+    CHECK(g_pBaldurChitin->pActiveEngine == pScreen);
+    pScreen->field_45C = 0;
+    g_pBaldurChitin->pActiveEngine = pSaved;
 }

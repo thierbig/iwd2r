@@ -72,16 +72,16 @@ public:
     BOOL sub_7CF650(BYTE* pSurface, LONG lPitch, DWORD dwFlags);
     BOOL sub_7CF8D0(BYTE* pSurface, LONG lPitch, DWORD dwFlags, INT nTransVal);
 
-    BOOL Blt8To32(DWORD* pSurface, LONG lPitch, DWORD dwFlags, INT nTransVal);
-    BOOL Blt8To32(DWORD* pSurface, LONG lPitch, const CPoint& pt, const CRect& rClip, DWORD dwFlags, const CPoint& ptSource, INT nTransVal);
-    BOOL Blt8To32ClearShadow(DWORD* pSurface, LONG lPitch, DWORD dwFlags);
-    BOOL Blt8To32Brightest(DWORD* pSurface, LONG lPitch, DWORD dwFlags);
     // The bytes a draw may touch: the locked surface, or (both null) the
-    // frame's own footprint. Ours only; see sub_7D0950 and sub_7D1190.
+    // frame's own footprint. Ours only; see Blt8To32, sub_7D0950 and sub_7D1190.
     struct SurfaceRange {
         const BYTE* pBegin;
         const BYTE* pEnd;
     };
+    BOOL Blt8To32(DWORD* pSurface, LONG lPitch, DWORD dwFlags, INT nTransVal, const SurfaceRange& range = { NULL, NULL });
+    BOOL Blt8To32(DWORD* pSurface, LONG lPitch, const CPoint& pt, const CRect& rClip, DWORD dwFlags, const CPoint& ptSource, INT nTransVal);
+    BOOL Blt8To32ClearShadow(DWORD* pSurface, LONG lPitch, DWORD dwFlags, const SurfaceRange& range);
+    BOOL Blt8To32Brightest(DWORD* pSurface, LONG lPitch, DWORD dwFlags, const SurfaceRange& range);
     static SurfaceRange SurfaceExtent(const void* pSurface, LONG lPitch);
     static SurfaceRange SurfaceExtent(const DDSURFACEDESC& ddsd);
 
