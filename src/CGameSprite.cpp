@@ -1799,6 +1799,37 @@ void CGameSprite::sub_6F50A0()
     }
 }
 
+// Makes a screen that shows the sprite nId show the protagonist.
+//
+// DEVIATION: the exe calls OnPortraitLClick (0x6F5FF0, 0x751CD0) with the
+// sprite still denied. That waits for the screen's render lock, and the main
+// thread may hold the lock while it waits for a share of the same sprite to
+// draw it: the game stops for good. The deny is dropped for the call and taken
+// back, as LeaveAreaLUA (0x74B340) does around the area load.
+static void ShowProtagonistOnScreen(CBaldurEngine* pEngine, LONG nId)
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameObjectArray* pObjectArray = pGame->GetObjectArray();
+
+    BOOL bDenied = pObjectArray->m_pArray[(nId >> 16) & 0x7FFF].m_denyCounts[CGameObjectArray::THREAD_ASYNCH] > 0;
+    if (bDenied) {
+        pObjectArray->ReleaseDeny(nId, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+    }
+
+    pEngine->OnPortraitLClick(pGame->GetCharacterPortraitNum(pGame->GetProtagonist()));
+
+    if (bDenied) {
+        CGameObject* pObject;
+        BYTE rc;
+        do {
+            rc = pObjectArray->GetDeny(nId,
+                CGameObjectArray::THREAD_ASYNCH,
+                &pObject,
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+    }
+}
+
 // 0x6F5FF0
 void CGameSprite::AIUpdate()
 {
@@ -2613,7 +2644,7 @@ void CGameSprite::AIUpdate()
                                     pGame->SelectToolbar();
                                     if (g_pBaldurChitin->GetActiveEngine() != g_pBaldurChitin->GetScreenWorld()
                                         && g_pBaldurChitin->GetActiveEngine()->GetSelectedCharacter() == pGame->GetCharacterPortraitNum(m_id)) {
-                                        g_pBaldurChitin->GetActiveEngine()->OnPortraitLClick(pGame->GetCharacterPortraitNum(pGame->GetProtagonist()));
+                                        ShowProtagonistOnScreen(g_pBaldurChitin->GetActiveEngine(), m_id);
                                     }
                                 }
                             }
@@ -26668,7 +26699,7 @@ SHORT CGameSprite::LeaveParty()
 
     CBaldurEngine* pEngine = static_cast<CBaldurEngine*>(pActiveEngine);
     if (pEngine->GetSelectedCharacter() == pGame->GetCharacterPortraitNum(m_id)) {
-        pEngine->OnPortraitLClick(pGame->GetCharacterPortraitNum(pGame->GetProtagonist()));
+        ShowProtagonistOnScreen(pEngine, m_id);
     }
 
     return ACTION_DONE;

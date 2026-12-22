@@ -5615,6 +5615,77 @@ TEST_CASE("sprite: LeaveParty updates the active screen's selected portrait", "[
     CHECK(pGame->GetCharacterPortraitNum(pLeaver->GetId()) == -1);
 }
 
+namespace {
+
+// Records how often the watched object is denied when the screen is told to
+// show another portrait.
+class DenyProbeScreen : public CBaldurEngine {
+public:
+    void OnPortraitLClick(DWORD nPortrait) override
+    {
+        m_nPortrait = nPortrait;
+        m_nDenies = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->m_pArray[(m_nWatched >> 16) & 0x7FFF].m_denyCounts[CGameObjectArray::THREAD_ASYNCH];
+    }
+
+    LONG m_nWatched = -1;
+    int m_nDenies = -1;
+    DWORD m_nPortrait = static_cast<DWORD>(-1);
+};
+
+} // namespace
+
+// The screen's render lock may be held by the main thread while it waits for a
+// share of this sprite, so the sprite is not denied during the call.
+TEST_CASE("sprite: LeaveParty lets go of the member while the screen changes portrait", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+
+    std::vector<std::vector<BYTE>> candidates = FinishedCharacters();
+    if (candidates.size() < 2) {
+        SKIP("[iwd2r-skip] fewer than two CHR V2.2 files");
+    }
+
+    CGameSprite* pCharacter = NewGameInStartArea(candidates[0]);
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameSprite* pLeaver = new CGameSprite(candidates[1].data(),
+        static_cast<LONG>(candidates[1].size()),
+        0,
+        0,
+        static_cast<DWORD>(-1),
+        0,
+        0,
+        INT_MAX,
+        CPoint(-1, -1),
+        0);
+    pLeaver->m_pArea = pCharacter->m_pArea;
+    const LONG nLeaverId = pLeaver->GetId();
+    REQUIRE(pGame->AddCharacterToParty(nLeaverId, -1) == TRUE);
+
+    DenyProbeScreen screen;
+    screen.m_nWatched = nLeaverId;
+    CWarp* pEngine = g_pBaldurChitin->pActiveEngine;
+    g_pBaldurChitin->pActiveEngine = &screen;
+    // No selection: it equals the portrait number of the member once it has
+    // left (-1), which is when the screen is switched.
+    screen.SetSelectedCharacter(-1);
+
+    CGameObject* pObject;
+    REQUIRE(pGame->GetObjectArray()->GetDeny(nLeaverId, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS);
+    CHECK(pLeaver->LeaveParty() == CGameAIBase::ACTION_DONE);
+    g_pBaldurChitin->pActiveEngine = pEngine;
+
+    CHECK(screen.m_nPortrait == static_cast<DWORD>(pGame->GetCharacterPortraitNum(pGame->GetProtagonist())));
+    CHECK(screen.m_nDenies == 0);
+    // Held again afterwards: the caller releases it.
+    CHECK(pGame->GetObjectArray()->ReleaseDeny(nLeaverId, CGameObjectArray::THREAD_ASYNCH, INFINITE) == CGameObjectArray::SUCCESS);
+}
+
 TEST_CASE("sprite: LeaveParty leaves the world screen's selected portrait alone", "[ai][data]")
 {
     if (DataDir() == nullptr) {
