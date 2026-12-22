@@ -12987,8 +12987,12 @@ void CMessageContainerItems::Run()
 CMessageColorUpdate::CMessageColorUpdate(CGameSprite* pSprite, LONG caller, LONG target)
     : CMessage(caller, target)
 {
-    m_appliedColorRanges = pSprite->GetDerivedStats()->m_appliedColorRanges;
-    m_appliedColorEffects = pSprite->GetDerivedStats()->m_appliedColorEffects;
+    // 0x4FA9C5/0x4FA9C9/0x4FA9D6: exe loads pSprite and tests it
+    // before either copy; NULL skips both operator= calls.
+    if (pSprite != NULL) {
+        m_appliedColorRanges = pSprite->GetDerivedStats()->m_appliedColorRanges;
+        m_appliedColorEffects = pSprite->GetDerivedStats()->m_appliedColorEffects;
+    }
 }
 
 // 0x4F69B0
