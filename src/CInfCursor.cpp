@@ -619,9 +619,23 @@ BOOL CInfToolTip::Render(INT nSurface, int x, int y, const CRect& rClip, CVidPol
     return TRUE;
 }
 
+// DEVIATION: the exe has no lock around the tooltip's text. The AI thread sets
+// it (CGameSprite::SetCharacterToolTip) while the main thread draws it, and
+// assigning a CString frees the old characters. A new text is built apart and
+// moved in, and the drawing works on a copy; nothing else is locked meanwhile.
+static CCriticalSection s_toolTipTextLock;
+
 // 0x598770
 void CInfToolTip::RenderText(CVidInf* pVidInf, INT x, int a4, const CRect& rFXClip, DWORD dwFlags, SHORT nMaxWidth)
 {
+    // The text is copied once: the AI thread replaces it while this runs.
+    CString lines[2];
+    {
+        CSingleLock lock(&s_toolTipTextLock, TRUE);
+        lines[0] = field_5EC[0];
+        lines[1] = field_5EC[1];
+    }
+
     int index;
     CString sLine;
     LONG nWidth = rFXClip.Width();
@@ -631,18 +645,18 @@ void CInfToolTip::RenderText(CVidInf* pVidInf, INT x, int a4, const CRect& rFXCl
     }
 
     for (index = 0; index < 2; index++) {
-        if (field_5EC[index] == "") {
+        if (lines[index] == "") {
             break;
         }
     }
 
     INT y = m_font.GetBaseLineHeight(TRUE) + (rFXClip.Height() - index * m_font.GetFontHeight(TRUE)) / 2;
     for (index = 0; index < 2; index++) {
-        if (field_5EC[index] == "") {
+        if (lines[index] == "") {
             break;
         }
 
-        sLine = field_5EC[index];
+        sLine = lines[index];
 
         // FIXME: Calls `GetStringLength` two times.
         pVidInf->FXTextOut(&m_font,
@@ -665,12 +679,9 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
     STR_RES strRes;
     BYTE nLine;
     BYTE nLines;
+    CString lines[2];
 
     field_5E6 = 0;
-
-    for (int index = 0; index < 2; index++) {
-        field_5EC[index] = "";
-    }
 
     CSize size1;
     GetFrameSize(1, field_5DA, size1, TRUE);
@@ -684,13 +695,13 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
 
     if (sExtra != "") {
         if (textRef != -1 && g_pBaldurChitin->GetTlkTable().Fetch(textRef, strRes)) {
-            field_5EC[0] = strRes.szText;
-            CUtil::TrimRight(field_5EC[0]);
+            lines[0] = strRes.szText;
+            CUtil::TrimRight(lines[0]);
             nLines = CUtil::SplitString(&m_font,
                 sExtra,
                 nMaxWidth - 8,
                 1,
-                &(field_5EC[1]),
+                &(lines[1]),
                 FALSE,
                 TRUE,
                 TRUE,
@@ -698,13 +709,13 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
         } else {
             int pos = CUtil::Find(sExtra, '\n', 0);
             if (pos != -1) {
-                field_5EC[0] = sExtra.Left(pos);
-                CUtil::TrimRight(field_5EC[0]);
+                lines[0] = sExtra.Left(pos);
+                CUtil::TrimRight(lines[0]);
                 nLines = CUtil::SplitString(&m_font,
                     sExtra.Mid(pos + 1),
                     nMaxWidth - 8,
                     1,
-                    &(field_5EC[1]),
+                    &(lines[1]),
                     FALSE,
                     TRUE,
                     TRUE,
@@ -714,7 +725,7 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
                     sExtra.Mid(pos + 1),
                     nMaxWidth - 8,
                     2,
-                    field_5EC,
+                    lines,
                     FALSE,
                     TRUE,
                     TRUE,
@@ -723,9 +734,9 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
         }
 
         if (nLines > 0) {
-            CUtil::TrimRight(field_5EC[nLines - 1]);
+            CUtil::TrimRight(lines[nLines - 1]);
             for (nLine = 0; nLine < nLines; nLine++) {
-                LONG nLineWidth = m_font.GetStringLength(field_5EC[nLine], TRUE);
+                LONG nLineWidth = m_font.GetStringLength(lines[nLine], TRUE);
                 if (nLineWidth > field_5E6) {
                     field_5E6 = static_cast<SHORT>(nLineWidth);
                 }
@@ -741,15 +752,15 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
                 strRes.szText,
                 nMaxWidth - 8,
                 2,
-                field_5EC,
+                lines,
                 FALSE,
                 TRUE,
                 TRUE,
                 -1);
             if (nLines > 0) {
-                CUtil::TrimRight(field_5EC[nLines - 1]);
+                CUtil::TrimRight(lines[nLines - 1]);
                 for (nLine = 0; nLine < nLines; nLine++) {
-                    LONG nLineWidth = m_font.GetStringLength(field_5EC[nLine], TRUE);
+                    LONG nLineWidth = m_font.GetStringLength(lines[nLine], TRUE);
                     if (nLineWidth > field_5E6) {
                         field_5E6 = static_cast<SHORT>(nLineWidth);
                     }
@@ -763,6 +774,10 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
             m_font.GetRes()->Release();
         }
     }
+
+    CSingleLock lock(&s_toolTipTextLock, TRUE);
+    field_5EC[0] = lines[0];
+    field_5EC[1] = lines[1];
 }
 
 // 0x598D30
@@ -770,13 +785,10 @@ void CInfToolTip::SetTextRef(CString sExtra, const STRREF& textRef1, const STRRE
 {
     STR_RES strRes1;
     STR_RES strRes2;
+    CString lines[2];
 
     if (textRef1 != -1) {
         field_5E6 = 0;
-
-        for (int index = 0; index < 2; index++) {
-            field_5EC[index] = "";
-        }
 
         CSize size1;
         GetFrameSize(1, field_5DA, size1, TRUE);
@@ -807,21 +819,25 @@ void CInfToolTip::SetTextRef(CString sExtra, const STRREF& textRef1, const STRRE
                 strRes1.szText,
                 nMaxWidth - 8,
                 2,
-                field_5EC,
+                lines,
                 FALSE,
                 TRUE,
                 TRUE,
                 -1);
             if (nLines > 0) {
-                CUtil::TrimRight(field_5EC[nLines - 1]);
+                CUtil::TrimRight(lines[nLines - 1]);
                 for (BYTE nLine = 0; nLine < nLines; nLine++) {
-                    field_5E6 = max(static_cast<SHORT>(m_font.GetStringLength(field_5EC[nLine], TRUE)), field_5E6);
+                    field_5E6 = max(static_cast<SHORT>(m_font.GetStringLength(lines[nLine], TRUE)), field_5E6);
                 }
             }
 
             m_font.GetRes()->Release();
             field_5E6 = min(field_5E6 + 8, nMaxWidth);
         }
+
+        CSingleLock lock(&s_toolTipTextLock, TRUE);
+        field_5EC[0] = lines[0];
+        field_5EC[1] = lines[1];
     }
 }
 
