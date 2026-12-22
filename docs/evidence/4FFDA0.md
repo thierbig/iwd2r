@@ -1,8 +1,8 @@
 ---
 address: 0x4FFDA0
 name: CMessageFadeColor::MarshalMessage
-exemption: "unmeasured: no emu case or reading yet; awaits its emu case (CMessage verification issues)"
-kind: read-only
+kind: trace
+trace_source: emu c4ffda0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:92d9a2ffd81424f102ee3a6345497e708a8c2a289a436fa3dd410d41bb6ffd43 at:1b36678bbc17 sets=2 equal=2
 ghidra_version: 12.1.4
 ---
 
@@ -48,3 +48,10 @@ void CMessageFadeColor::MarshalMessage(int *param_1,int *param_2)
 ## Notes
 
 verification area: see the CMessage verification issues
+
+## Emulation
+
+- `ok`: EQUAL
+- `ok-2`: EQUAL
+
+Case module: tools/emu/cases/c4ffda0.py
