@@ -25428,7 +25428,11 @@ void CMessageFamiliarRemoveResRef::Run()
 CMessageFireProjectile::CMessageFireProjectile(WORD projectileType, LONG projectileTargetId, const CPoint& projectileTarget, LONG height, LONG caller, LONG target, unsigned char a7)
     : CMessage(caller, target)
 {
-    m_projectileType = projectileType;
+    // Matches the exe: the stored word is projectileType + 1 (inc ecx
+    // at 0x500481, word store at 0x500489; callers push the raw type,
+    // e.g. 0x1015 at 0x586E4D, and the SpellHitEffectSecondaryProjectile
+    // ctor 0x500960 has the same inc).
+    m_projectileType = projectileType + 1;
     m_projectileTargetId = projectileTargetId;
     m_projectileTarget = projectileTarget;
     m_height = height;
