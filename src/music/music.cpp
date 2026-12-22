@@ -686,7 +686,10 @@ int musicSetPath(const char* path, const char* extension)
     strcpy(defaultMusicPath, path);
 
     size_t end = strlen(defaultMusicPath) - 1;
-    if (defaultMusicPath[end] != '//' && defaultMusicPath[end] != '/') {
+    // exe 0x7d5cca-0x7d5cce: cmp al,0x5c (backslash) then cmp al,0x2f
+    // (slash). Ours had a multichar '//' constant here, which never
+    // compares equal to a single char, so the backslash test never fired.
+    if (defaultMusicPath[end] != '\\' && defaultMusicPath[end] != '/') {
         strcpy(&(defaultMusicPath[end + 1]), "/");
     }
 
