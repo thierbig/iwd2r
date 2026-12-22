@@ -712,7 +712,9 @@ int forceSong(int song, int section, int position)
 
     nextSong = song;
     nextPosition = -1;
-    nextSection = 1;
+    // exe 0x7d5e6a-0x7d5e73: or ecx,0xffffffff covers BOTH nextPosition and
+    // nextSection — the queued section is "none", not section 1.
+    nextSection = -1;
 
     fadeSong = -3;
 
