@@ -1525,7 +1525,9 @@ char* CGameAnimationTypeMonsterIcewind::GetSndWalk(SHORT tableIndex)
     char* szTemp;
 
     if (m_animationID == ANIM_DRAGON_WHITE) {
-        szTemp = new char[8];
+        // DEVIATION: the exe allocates 8 bytes and copies the 8 letters without
+        // a terminator; strcpy below writes the ninth.
+        szTemp = new char[9];
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
         // __LINE__: 26114
@@ -1542,6 +1544,7 @@ char* CGameAnimationTypeMonsterIcewind::GetSndWalk(SHORT tableIndex)
     case 0xE030:
     case 0xE040:
     case 0xE050:
+    case 0xE240:
     case 0xE250:
     case 0xE260:
     case 0xE280:
