@@ -28963,7 +28963,10 @@ void CMessageSetAreaExplored::MarshalMessage(BYTE** pData, DWORD* dwSize)
     // __LINE__: 31807
     UTIL_ASSERT(pData != NULL && dwSize != NULL);
 
-    *dwSize = sizeof(BOOLEAN);
+    // 0x516420 increments *dwSize (the trailing assert literal at
+    // 0x516470 compares 1 against incoming + 1): this Marshal APPENDS
+    // one byte, it does not overwrite the caller's running count.
+    *dwSize += sizeof(BOOLEAN);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 31812
