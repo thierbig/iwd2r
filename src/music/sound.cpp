@@ -1226,7 +1226,8 @@ int soundPlaying(Sound* sound)
         return 0;
     }
 
-    return (sound->statusFlags & SOUND_STATUS_IS_PLAYING) != 0;
+    // 0x7d326f-0x7d3275: the exe returns the raw masked bits, not a 0/1 bool.
+    return sound->statusFlags & SOUND_STATUS_IS_PLAYING;
 }
 
 // 0x7D3290
