@@ -546,8 +546,15 @@ LONG CGameArea::GetGroundPile(const CPoint& ptPos)
         if (rc == CGameObjectArray::SUCCESS) {
             if (pObject->GetObjectType() == CGameObject::TYPE_CONTAINER
                 && static_cast<CGameContainer*>(pObject)->m_containerType == 4) {
-                if (ptGridPos.x == pObject->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX
-                    && ptGridPos.y == pObject->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY) {
+                // 0x46AFD5-0x46B00E: the exe calls GetPos() twice
+                // unconditionally (0x46AFD7, 0x46AFEF) and compares both
+                // grid cells afterwards -- both loop bodies, not folded
+                // into the && as short-circuit operands.
+                int nPileGridX = pObject->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX;
+                int nPileGridY = pObject->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY;
+
+                if (ptGridPos.x == nPileGridX
+                    && ptGridPos.y == nPileGridY) {
                     iGroundPile = iObject;
 
                     m_pGame->GetObjectArray()->ReleaseShare(iObject,
@@ -577,8 +584,13 @@ LONG CGameArea::GetGroundPile(const CPoint& ptPos)
             if (rc == CGameObjectArray::SUCCESS) {
                 if (pObject->GetObjectType() == CGameObject::TYPE_CONTAINER
                     && static_cast<CGameContainer*>(pObject)->m_containerType == 4) {
-                    if (ptGridPos.x == pObject->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX
-                        && ptGridPos.y == pObject->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY) {
+                    // 0x46B0C2-0x46B0E5: same unconditional GetPos() pair
+                    // in the second loop (0x46B0C4, 0x46B0DC).
+                    int nPileGridX = pObject->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX;
+                    int nPileGridY = pObject->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY;
+
+                    if (ptGridPos.x == nPileGridX
+                        && ptGridPos.y == nPileGridY) {
                         iGroundPile = iObject;
 
                         m_pGame->GetObjectArray()->ReleaseShare(iObject,
