@@ -663,7 +663,9 @@ int soundPlayFromPosition(Sound* sound, int pos)
         pos = 0;
     }
 
-    if ((sound->statusFlags & SOUND_STATUS_DONE) == 0 || pos >= 0) {
+    // 0x7d23c4-0x7d23dc: rewind when DONE is set, or when a position was
+    // requested (pos is clamped to 0 above, so this always rewinds).
+    if ((sound->statusFlags & SOUND_STATUS_DONE) != 0 || pos >= 0) {
         soundRewind(sound);
 
         if (pos >= 0) {
