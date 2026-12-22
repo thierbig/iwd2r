@@ -33,15 +33,13 @@ pPrevVidMode / hWnd / bFullscreen, ret 0xC).  exe shape (0x79b100-0x79b415):
     @0x79b404; eax = 1, ret 0xC @0x79b415.
 
 ours (src/CVidInf.cpp:63, marker // 0x79B100): same statements in the
-same order.  THE FIX this row lands: ours read the WINDOWED depth
-source (CUtil::GetCurrentBitsPerPixels) in the FULLSCREEN branch too
-(a NOTE marked it as a deliberate divergence); the exe reads the saved
-depth through CChitin::GetSavedBitsPerPixel (vtable 0xb4, call
-0x79b1c8).  Fixed to the exe's call -- with the shim's 32-only mode
-list the support-test fallback then behaves exactly like the exe's on
-real hardware (a saved 16/24 fails the test and quits through
-WM_DESTROY).  After the fix the branches differ only in the depth
-SOURCE stub itself.
+same order, with one deliberate deviation (the NOTE in the source): in
+full screen the exe reads the saved depth (CChitin vtable 0xb4, call
+0x79b1c8) and ours the desktop's (CUtil::GetCurrentBitsPerPixels),
+because iwd2r's mode list is 32-bit only and a player's saved 16 or 24
+would quit the game at launch. In the full-screen sets both getters are
+fed the same depth and kept out of the compared calls, so every arm
+after the choice is still compared.
 
 Stub plan:
   * malloc / free -- COMPARED, action bump_new / free, exe 'code' on
@@ -307,7 +305,8 @@ def build(side, inp, pe, addrs, ctx):
          'nargs': 1, 'pop': 0, 'action': 'free', 'ret': 0},
         {'name': 'CUtil::GetCurrentBitsPerPixels',
          'kind': 'code', 'addr': addrs['cbpp_' + side], 'conv': 'cdecl',
-         'nargs': 0, 'pop': 0, 'rets': [inp['cbpp']]},
+         'nargs': 0, 'pop': 0, 'inline_ok': bool(inp['fs']),
+         'rets': [inp['saved'] if inp['fs'] else inp['cbpp']]},
         # cdecl: exe caller-cleans (add esp,4 @0x79b3dc) -> pop 0.
         {'name': 'CVidMode::SetWindowedMode', 'kind': 'code',
          'addr': addrs['swm_' + side], 'conv': 'cdecl',
@@ -394,7 +393,7 @@ def build(side, inp, pe, addrs, ctx):
         {'name': 'CChitin::GetSavedBitsPerPixel (vtable 0xb4)',
          'kind': 'func', 'addr': STUB_PAGE + _HK_GSBP,
          'conv': 'thiscall', 'nargs': 0, 'pop': 0,
-         'rets': [inp['saved']]},
+         'inline_ok': bool(inp['fs']), 'rets': [inp['saved']]},
         {'name': 'TRIPWIRE (unseeded vtable slot)', 'kind': 'func',
          'addr': TRIPWIRE, 'conv': 'cdecl', 'nargs': 0,
          'pop': 0, 'default': {'ret': 0}},
