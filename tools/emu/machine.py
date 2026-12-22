@@ -770,6 +770,85 @@ class Machine:
             uc.mem_write(lst + 0xC, struct.pack('<i', cnt))
             self._rec_write(lst + 0xC, 4, cnt)
             retval = 0
+        elif action == 'addtail':
+            # thiscall CPtrList::AddTail(void*) primitive (c409400
+            # CAIGroup::FollowLeader): carve a 12-byte node via the bump
+            # pool, link it at the tail, store the payload, bump the count,
+            # return the node as the POSITION.  Exe thunk 0x7FBE4E and ours
+            # out-of-line CPtrList::AddTail both reduce to these recorded
+            # stores; node cells are bump-pool cells (tracked) while the
+            # head/tail/count fixups land in the caller's stack local
+            # (region-excluded), so the same action on both sides compares.
+            lst = uc.reg_read(UC_X86_REG_ECX)
+            data = stack_args[0]
+            head = struct.unpack('<I', uc.mem_read(lst + 4, 4))[0]
+            tail = struct.unpack('<I', uc.mem_read(lst + 8, 4))[0]
+            cnt = struct.unpack('<I', uc.mem_read(lst + 0xC, 4))[0]
+            node = self._bump(12)
+            uc.mem_write(node, struct.pack('<I', 0))
+            self._rec_write(node, 4, 0)
+            uc.mem_write(node + 4, struct.pack('<I', tail))
+            self._rec_write(node + 4, 4, tail)
+            uc.mem_write(node + 8, struct.pack('<I', data))
+            self._rec_write(node + 8, 4, data)
+            if tail:
+                uc.mem_write(tail, struct.pack('<I', node))
+                self._rec_write(tail, 4, node)
+            else:
+                uc.mem_write(lst + 4, struct.pack('<I', node))
+                self._rec_write(lst + 4, 4, node)
+            uc.mem_write(lst + 8, struct.pack('<I', node))
+            self._rec_write(lst + 8, 4, node)
+            uc.mem_write(lst + 0xC, struct.pack('<I', (cnt + 1) & 0xFFFFFFFF))
+            self._rec_write(lst + 0xC, 4, (cnt + 1) & 0xFFFFFFFF)
+            retval = node
+        elif action in ('removehead', 'removetail'):
+            # thiscall CPtrList::RemoveHead/RemoveTail primitives (c409400):
+            # pop the head (or tail) node and return its payload.  The exe
+            # calls the MFC import thunks (unmapped DLL), ours inlines the
+            # compat template (head/tail/count fixups in the stack local +
+            # operator delete on the node), so the stub writes nothing but
+            # the caller's stack cells and the returned payload -- the
+            # payload feeds the AddAction/InsertAction vtable stub arg, which
+            # is the compared spine of the row.
+            lst = uc.reg_read(UC_X86_REG_ECX)
+            if action == 'removehead':
+                old = struct.unpack('<I', uc.mem_read(lst + 4, 4))[0]
+            else:
+                old = struct.unpack('<I', uc.mem_read(lst + 8, 4))[0]
+            if not old:
+                raise ValueError('removehead/removetail on empty list')
+            val = struct.unpack('<I', uc.mem_read(old + 8, 4))[0]
+            nxt = struct.unpack('<I', uc.mem_read(old, 4))[0]
+            prv = struct.unpack('<I', uc.mem_read(old + 4, 4))[0]
+            cnt = struct.unpack('<I', uc.mem_read(lst + 0xC, 4))[0]
+            if action == 'removehead':
+                uc.mem_write(lst + 4, struct.pack('<I', nxt))
+                if nxt:
+                    uc.mem_write(nxt + 4, struct.pack('<I', 0))
+                    self._rec_write(nxt + 4, 4, 0)
+            else:
+                uc.mem_write(lst + 8, struct.pack('<I', prv))
+                if prv:
+                    uc.mem_write(prv, struct.pack('<I', 0))
+                    self._rec_write(prv, 4, 0)
+            if nxt if action == 'removehead' else prv:
+                pass
+            else:
+                uc.mem_write(lst + 8, struct.pack('<I', 0))
+            uc.mem_write(lst + 0xC, struct.pack('<I', (cnt - 1) & 0xFFFFFFFF))
+            retval = val
+        elif action == 'removeall':
+            # thiscall CList::RemoveAll primitive (c409400): ours inlines
+            # the compat walk (delete via the dropped inline_ok stub, no
+            # node-cell stores), so the stub performs only the final three
+            # stack-local stores -- head/tail null, count zero.  The exe's
+            # list destructor thunk reduces to the same RemoveAll.
+            lst = uc.reg_read(UC_X86_REG_ECX)
+            uc.mem_write(lst + 4, struct.pack('<I', 0))
+            uc.mem_write(lst + 8, struct.pack('<I', 0))
+            uc.mem_write(lst + 0xC, struct.pack('<I', 0))
+            retval = 0
         elif action == 'write_args':
             # e.g. SetRect(lprc, lprc+1..): store args[1:] as dwords through args[0]
             ptr = stack_args[0]
