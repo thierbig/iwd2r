@@ -568,6 +568,15 @@ int preloadBuffers(Sound* sound)
             musicGetSecondSectionSize(),
             0);
         sound->field_6C = musicGetSecondSectionSize();
+    } else {
+        // 0x7d2080-0x7d2094: with no second section the exe keeps the running
+        // offset current for the next refill: past the bytes just read if the
+        // section did not change, back to 0 if it did.
+        if (section == musicGetSection()) {
+            sound->field_6C += bytesRead;
+        } else {
+            sound->field_6C = 0;
+        }
     }
 
     int rc = soundSetData(sound, data, size);
@@ -606,6 +615,10 @@ int soundRewind(Sound* sound)
 
     HRESULT hr;
     if ((sound->type & SOUND_TYPE_STREAMING) != 0) {
+        // 0x7d22cc-0x7d22d2: the exe rewinds the file itself before refilling
+        // the streaming buffers; without this the refill reads from wherever
+        // playback had progressed to.
+        sound->io.seek(sound->io.fd, 0, SEEK_SET);
         sound->soundFlags &= ~(SOUND_FLAG_0x200 | SOUND_FLAG_0x80);
         sound->field_74 = 0;
         sound->lastPosition = 0;
