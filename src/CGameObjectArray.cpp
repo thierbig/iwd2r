@@ -276,7 +276,15 @@ BYTE CGameObjectArray::ReleaseShare(LONG index, BYTE threadNum, DWORD dwTimeOut)
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 566
-    UTIL_ASSERT(m_pArray[arrayIndex].m_shareCounts[threadNum] > 0);
+    //
+    // The exe's UtilAssert call site at 0x599FA3 also CONTINUES past the
+    // assert (0x599FAB-0x599FB8 decrement, unlock, SUCCESS), so this arm
+    // goes through the same volatile-ptr helper; a direct UTIL_ASSERT
+    // would let MSVC elide the whole decrement tail.
+    if (!(m_pArray[arrayIndex].m_shareCounts[threadNum] > 0)) {
+        ReleaseShareAssertContinue(__LINE__, __FILE__,
+            "m_pArray[arrayIndex].m_shareCounts[threadNum] > 0", NULL);
+    }
 
     m_pArray[arrayIndex].m_shareCounts[threadNum]--;
 
