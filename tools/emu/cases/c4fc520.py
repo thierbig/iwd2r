@@ -150,7 +150,8 @@ SETS = {
                       hit=False, retry=()),
     # DENIED once then SUCCESS (loop back to GetShare)
     'set3-retry-denied': dict(targetId=-2, name=0x7FFFFFFF, text=-0x80000000,
-                              nameColor=0xFF000000, textColor=0x00FF0000,
+                              nameColor=0xFF000000,
+                              textColor=0x00FF0000,  # lint: ok RGB color value, not an address
                               marker=0x7FFFFFFF, moveToTop=1,
                               playerId=0x7FFFFFFF, objectId=-0x80000000,
                               hit=True, retry=(5, 0)),
