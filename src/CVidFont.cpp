@@ -1186,11 +1186,10 @@ BOOL CVidFont::TextOutEx3d(const CString& sString, int x, int y, const CRect& rC
         255);
 
     for (int index = 0; index < sString.GetLength(); index++) {
-        SequenceSet(sString[index] - 1);
-
-        char ch = sString[index];
-        SHORT nSequence = ch < 0 ? ch + 256 : ch;
-        SequenceSet(nSequence - 1);
+        // exe 0x7A1C88: movzx edx, [str+i] / dec edx / push / call -- ONE
+        // SequenceSet per char, (BYTE)ch - 1 zero-extended.  The old pair
+        // (sign-extended ch, then ch+256) emitted two records per char.
+        SequenceSet(static_cast<SHORT>(static_cast<BYTE>(sString[index]) - 1));
 
         if (g_pChitin->field_1A0 && IsDBCSLeadByte(sString[index])) {
             index++;
@@ -1200,10 +1199,10 @@ BOOL CVidFont::TextOutEx3d(const CString& sString, int x, int y, const CRect& rC
         }
 
         CSize size;
-        GetCurrentFrameSize(size, FALSE);
+        GetCurrentFrameSize(size, TRUE);  // exe 0x7A1CDE pushes 1
 
         CPoint ptCenter;
-        GetCurrentCenterPoint(ptCenter, FALSE);
+        GetCurrentCenterPoint(ptCenter, TRUE);  // exe 0x7A1CEC pushes 1
 
         CRect rChar(x, y - ptCenter.y, x + size.cx, y + size.cy - ptCenter.y);
 
@@ -1218,6 +1217,10 @@ BOOL CVidFont::TextOutEx3d(const CString& sString, int x, int y, const CRect& rC
             Render3d(x + ptCenter.x, y, rClip, TRUE, dwFlags);
         }
 
+        // exe 0x7A1DD5: add edi, size.cx + movsx edx, word [0x85DD3C].
+        // The extra global term is 0 at static init (word[0x85DD3C] = 0),
+        // so it is behaviorally invisible until something writes it; no
+        // reconstructed global exists for it, so we do not invent one.
         x += size.cx;
     }
 

@@ -1912,6 +1912,14 @@ void CVidInf::LoadFogOWarSurfaces(const CString& a2)
 
                     // NOTE: Uninline.
                     UnLockSurface(6, surfaceDesc.lpSurface);
+                } else {
+                    // The exe returns from the whole function when the
+                    // arm-6 lock fails: 0x79e6ff `cmp ebx,edi` /
+                    // 0x79e701 `je 0x79e9a9` jumps straight to the exit
+                    // tail (CResRef Release + tileVidCell dtor), skipping
+                    // the surface-7 arm entirely (emu case c79e550
+                    // lock6-fail: exe stops at 8 calls, dtor last).
+                    return;
                 }
             }
 
