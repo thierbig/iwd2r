@@ -28846,9 +28846,10 @@ void CMessage107::MarshalMessage(BYTE** pData, DWORD* dwSize)
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
 
+        // 0x515950 stores *dwSize = 9 (assert literal at 0x515A46): the
+        // wire is two dwords + one byte, not the CMessage120 13-byte sum.
         *dwSize = sizeof(PLAYER_ID)
             + sizeof(LONG)
-            + sizeof(PLAYER_ID)
             + sizeof(unsigned char);
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
