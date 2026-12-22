@@ -6306,9 +6306,12 @@ void CGameSprite::RenderPortrait(const CPoint& cpRenderPosition, const CSize& sz
     }
 
     CPoint ptIcon(r3.left, r3.bottom);
-    POSITION pos = m_portraitIcons.GetHeadPosition();
+    // DEVIATION: drawn from a copy, see CPortraitIconList.
+    CTypedPtrList<CPtrList, int*> portraitIcons;
+    m_portraitIcons.CopyTo(portraitIcons);
+    POSITION pos = portraitIcons.GetHeadPosition();
     while (pos != NULL) {
-        SHORT nIcon = static_cast<SHORT>(static_cast<INT>(reinterpret_cast<INT_PTR>(m_portraitIcons.GetNext(pos))));
+        SHORT nIcon = static_cast<SHORT>(static_cast<INT>(reinterpret_cast<INT_PTR>(portraitIcons.GetNext(pos))));
         if (nIcon < m_portraitIconVidCell.GetNumberSequences(FALSE)) {
             m_portraitIconVidCell.SequenceSet(nIcon + 65);
             m_portraitIconVidCell.FrameSet(0);
@@ -35934,6 +35937,40 @@ CGameEffectList* CGameSprite::GetTimedEffectList()
 void CGameSprite::SetStealthGreyOut(LONG greyOut)
 {
     m_nStealthGreyOut = greyOut;
+}
+
+// One lock for every sprite's icon list; nothing else is locked while it is held.
+static CCriticalSection s_portraitIconsLock;
+
+// NOTE: Not in the original, see the class.
+POSITION CPortraitIconList::AddTail(int* pIcon)
+{
+    CSingleLock lock(&s_portraitIconsLock, TRUE);
+    return CTypedPtrList<CPtrList, int*>::AddTail(pIcon);
+}
+
+// NOTE: Not in the original, see the class.
+void CPortraitIconList::RemoveAt(POSITION position)
+{
+    CSingleLock lock(&s_portraitIconsLock, TRUE);
+    CTypedPtrList<CPtrList, int*>::RemoveAt(position);
+}
+
+// NOTE: Not in the original, see the class.
+void CPortraitIconList::RemoveAll()
+{
+    CSingleLock lock(&s_portraitIconsLock, TRUE);
+    CTypedPtrList<CPtrList, int*>::RemoveAll();
+}
+
+// NOTE: Not in the original, see the class.
+void CPortraitIconList::CopyTo(CTypedPtrList<CPtrList, int*>& lCopy) const
+{
+    CSingleLock lock(&s_portraitIconsLock, TRUE);
+    POSITION pos = GetHeadPosition();
+    while (pos != NULL) {
+        lCopy.AddTail(GetNext(pos));
+    }
 }
 
 // 0x4AEF20
