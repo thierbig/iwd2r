@@ -17410,7 +17410,9 @@ BOOL CMessageSetDirection::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 {
     // __FILE__: C17408Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 16631
-    UTIL_ASSERT(pData != NULL);
+    UTIL_ASSERT(pData != NULL &&
+                dwSize == CNetwork::SPEC_MSG_HEADER_LENGTH +
+                              sizeof(PLAYER_ID) + 3 * sizeof(LONG));
 
     DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
 
