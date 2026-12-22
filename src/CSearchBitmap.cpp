@@ -448,6 +448,10 @@ SHORT CSearchBitmap::GetStructureHeight(SHORT nTableIndex)
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CSearchBitmap.cpp
         // __LINE__: 717
         UTIL_ASSERT(FALSE);
+        // 0x5482B0: after the assert call (0x5482d6) the exe does `mov ax,si`
+        // (0x5482de) with esi=0 from `xor esi,esi` (0x5482b6) -- this path
+        // returns 0.
+        return 0;
     }
 }
 
