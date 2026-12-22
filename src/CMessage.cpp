@@ -27063,8 +27063,9 @@ void CMessageSetProtagonist::Run()
     CGameObject* pObject;
 
     BYTE rc;
+    // exe 0x513c29/0x513c9b: the deny pair, not the share pair
     do {
-        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(m_targetId,
             CGameObjectArray::THREAD_ASYNCH,
             reinterpret_cast<CGameObject**>(&pObject),
             INFINITE);
@@ -27075,7 +27076,7 @@ void CMessageSetProtagonist::Run()
             g_pBaldurChitin->GetObjectGame()->SetProtagonist(m_nId);
         }
 
-        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_targetId,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
     }
