@@ -101,6 +101,11 @@ BYTE CGameObjectArray::GetShare(LONG index, BYTE threadNum, CGameObject** ptr, D
     // __LINE__: 225
     UTIL_ASSERT(ptr != NULL && threadNum < CGAMEOBJECTARRAYENTRY_MAXTHREADS);
 
+    // exe 0x599A9F: unconditional `mov dword ptr [edi], 0` before every
+    // branch -- the out-ptr is NULLed on all failure paths, not just
+    // assigned on success.
+    *ptr = NULL;
+
     if (index == -1) {
         return BAD_INDEX;
     }
@@ -162,6 +167,10 @@ BYTE CGameObjectArray::GetDeny(LONG index, BYTE threadNum, CGameObject** ptr, DW
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 398
     UTIL_ASSERT(threadNum == THREAD_ASYNCH);
+
+    // exe 0x599CDC: unconditional `mov dword ptr [esi], 0` before every
+    // branch, same out-ptr NULLing as GetShare (0x599A9F).
+    *ptr = NULL;
 
     if (index == -1) {
         return BAD_INDEX;
