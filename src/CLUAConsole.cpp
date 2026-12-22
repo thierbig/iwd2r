@@ -254,9 +254,9 @@ void CLUAConsole::AddTextArg(CString sArg)
 //
 // NOTE: the split is FindOneOf (any ',' or ')'), so each token is consumed
 // with its delimiter: "5,6)" files 5 then 6 and ends on the empty remainder.
-// A miss leaves sArgs whole, so a numeric token after the closing paren with
-// no further delimiter ("5)7") re-appends forever — the exe's behavior; the
-// pre-scan only guarantees a ')' somewhere past the first character.
+// In the exe a miss leaves sArgs whole, so a numeric token after the closing
+// paren with no further delimiter ("5)7") re-appends forever; ours files it
+// once. The pre-scan only guarantees a ')' somewhere past the first character.
 // 0x5840E0
 void CLUAConsole::ParseArgs(CString sArgs)
 {
@@ -285,6 +285,10 @@ void CLUAConsole::ParseArgs(CString sArgs)
         if (n >= 0) {
             sToken = sToken.Left(n);
             sArgs = sArgs.Right(sArgs.GetLength() - n - 1);
+        } else {
+            // DEVIATION: the exe leaves the last token in place and files a
+            // number there again and again: the game stops ("5)7").
+            sArgs.Empty();
         }
         sToken.TrimRight();
         sArgs.TrimLeft();
