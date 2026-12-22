@@ -7489,3 +7489,44 @@ TEST_CASE("sprite: AIUpdate reads the area count before RemoveFromArea clears th
     pCharacter->m_nSequence = nOldSequence;
     pCharacter->m_nTwitches = nOldTwitches;
 }
+
+// 0x71B3B0: the tooltip name goes to the quick item's own button. It used to
+// be stored under the inventory slot number, which is a bard song button.
+TEST_CASE("sprite: a quick item's tooltip name goes to its own button", "[sprite][quickitem]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+
+    CItem* pOldItem = pCharacter->m_equipment.m_items[15];
+    CItem* pPotion = new CItem(CResRef("00POTN01"), 1, 0, 0, 0, 0);
+    pCharacter->m_equipment.m_items[15] = pPotion;
+    const STRREF strName = pPotion->GetGenericName();
+    REQUIRE(strName != 0);
+
+    pCharacter->m_quickItems[1].m_abilityId.m_itemNum = 15;
+    pCharacter->m_quickItems[1].m_name = 1;
+    for (int nSong = 0; nSong < 9; nSong++) {
+        pCharacter->m_quickSongs[nSong].m_name = 2;
+    }
+
+    pCharacter->CheckToolTipItem(1);
+
+    CHECK(pCharacter->m_quickItems[1].m_name == strName);
+    CHECK(static_cast<STRREF>(pCharacter->m_quickItems[1].m_abilityId.field_10) == strName);
+    for (int nSong = 0; nSong < 9; nSong++) {
+        CHECK(pCharacter->m_quickSongs[nSong].m_name == 2);
+    }
+
+    pCharacter->m_equipment.m_items[15] = pOldItem;
+    delete pPotion;
+}

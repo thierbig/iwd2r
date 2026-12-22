@@ -11362,8 +11362,8 @@ void CGameSprite::CheckToolTipItem(BYTE buttonNum)
         CItem* pItem = m_equipment.m_items[nItemNum];
         if (pItem != NULL) {
             // FIXME: Calls `GetGenericName` twice.
-            m_quickItems[nItemNum].m_name = pItem->GetGenericName();
-            m_quickItems[nItemNum].m_abilityId.field_10 = pItem->GetGenericName();
+            m_quickItems[buttonNum].m_name = pItem->GetGenericName();
+            m_quickItems[buttonNum].m_abilityId.field_10 = pItem->GetGenericName();
         }
     }
 }
