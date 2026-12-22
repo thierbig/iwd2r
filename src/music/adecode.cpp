@@ -1211,7 +1211,7 @@ AudioDecoder* Create_AudioDecoder(AudioDecoderReadFunc* reader, void* data, int*
     }
 
     requireBits(ad, 8);
-    v20 = ad->bits.data;
+    v20 = ad->bits.data & 0xFF;
     dropBits(ad, 8);
 
     if (v20 != 1) {
