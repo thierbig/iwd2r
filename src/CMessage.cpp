@@ -24835,11 +24835,14 @@ BOOL CMessageStaticStart::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     cnt += sizeof(LONG);
 
     LONG localObjectID;
-    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
-        m_targetId = localObjectID;
-    } else {
-        m_targetId = CGameObjectArray::INVALID_INDEX;
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
+        // exe: cmp eax,1 / jne -> xor eax,eax / ret 8 at 0x50F779-0x50F79D:
+        // no m_targetId store and no m_bStart read on this path, and the
+        // call returns FALSE (not INVALID_INDEX).
+        return FALSE;
     }
+
+    m_targetId = localObjectID;
 
     m_bStart = *reinterpret_cast<BOOLEAN*>(pData + cnt);
     cnt += sizeof(BOOLEAN);
