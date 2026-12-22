@@ -28743,7 +28743,9 @@ void CMessageToggleInterface::MarshalMessage(BYTE** pData, DWORD* dwSize)
     // __LINE__: 31130
     UTIL_ASSERT(pData != NULL && dwSize != NULL);
 
-    *dwSize = sizeof(BOOLEAN);
+    // 0x515810 increments the incoming count (uVar1 = *param_2;
+    // *param_2 = uVar1 + 1), it does not overwrite it.
+    *dwSize += sizeof(BOOLEAN);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 31135
