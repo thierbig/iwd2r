@@ -2198,7 +2198,7 @@ BYTE* CNetwork::FetchFrame(PLAYER_ID& dpIDFrom, DWORD& dwSize)
     LeaveCriticalSection(&(g_pChitin->cNetwork.field_F6A));
 
     dwSize = 0;
-    delete pData;
+    delete[] pData;
 
     return NULL;
 }
