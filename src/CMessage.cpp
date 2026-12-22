@@ -18918,15 +18918,19 @@ BOOL CMessageSetSequence::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     LONG remoteObjectID = *reinterpret_cast<LONG*>(pData + cnt);
     cnt += sizeof(LONG);
 
+    // 0x508800: the exe stores m_sequence from the wire BEFORE the Find
+    // lookup (byte store into this+0xC at 0x50883c precedes the Find call
+    // at 0x508858), so a failed lookup still leaves the sequence byte on
+    // the message. Match that order; cnt still reaches 12 for the assert.
+    m_sequence = *reinterpret_cast<BYTE*>(pData + cnt);
+    cnt += sizeof(BYTE);
+
     LONG localObjectID;
     if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
         return FALSE;
     }
 
     m_targetId = localObjectID;
-
-    m_sequence = *reinterpret_cast<BYTE*>(pData + cnt);
-    cnt += sizeof(BYTE);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 19600
