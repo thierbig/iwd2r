@@ -425,6 +425,51 @@ TEST_CASE("creature render: MonsterLayeredSpell's destructor tears the whole ani
     delete pAnimation;
 }
 
+// The ids whose switch arms the port had wrong: 0xEA20 (00SCRD, which
+// SPPR704 summons) stopped on an assert, 0xEFD0 had no arm, 0xEFC0 and 0xEFF0
+// had a neighbour's size, and MonsterLayeredSpell compared the whole id, so
+// the 0x2300 death knights had nothing set.
+TEST_CASE("creature render: animation ids pick the exe's pictures and sizes", "[render][animids][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+
+    static const struct {
+        USHORT id;
+        const char* resRef;
+        int moveScale;
+        int right;
+        int bottom;
+        int personalSpace;
+    } expected[] = {
+        { 0xEA20, "MCRD", 7, 24, 18, 3 },
+        { 0xEFC0, "MGEN", 7, 36, 24, 3 },
+        { 0xEFD0, "MGEN", 7, 48, 36, 5 },
+        { 0xEFF0, "MGEN", 7, 64, 48, 7 },
+        { 0x2300, "MDKN", 7, 24, 18, 5 },
+    };
+
+    for (const auto& e : expected) {
+        INFO("animation id " << e.id);
+        BYTE colors[16] = {};
+        std::unique_ptr<CGameAnimationType> pAnimation(CGameAnimationType::SetAnimationType(e.id, colors, 0));
+        REQUIRE(pAnimation != nullptr);
+        CString resRef;
+        if (auto* pIcewind = dynamic_cast<CGameAnimationTypeMonsterIcewind*>(pAnimation.get())) {
+            resRef = pIcewind->m_resRef;
+        } else if (auto* pLayered = dynamic_cast<CGameAnimationTypeMonsterLayeredSpell*>(pAnimation.get())) {
+            resRef = pLayered->m_resRef;
+        }
+        CHECK(std::string(static_cast<LPCSTR>(resRef)) == e.resRef);
+        CHECK(static_cast<int>(pAnimation->m_moveScale) == e.moveScale);
+        CHECK(pAnimation->m_rEllipse.right == e.right);
+        CHECK(pAnimation->m_rEllipse.bottom == e.bottom);
+        CHECK(static_cast<int>(pAnimation->m_personalSpace) == e.personalSpace);
+    }
+}
+
 // The white wyvern (0x1001, MWYV in four quadrant BAMs, 50WYRWH and six
 // other CRE files): CGameAnimationTypeMonsterQuadrant::Render (0x6BC5F0)
 // draws each quadrant from its own cell, m_currentVidCell + quad * 0xDA

@@ -400,7 +400,7 @@ void CGameAnimationTypeAmbient::GetAnimationResRef(CString& resRef, BYTE range)
 // 0x6A7C90
 char* CGameAnimationTypeAmbient::GetSndWalk(SHORT tableIndex)
 {
-    switch (m_animationID) {
+    switch (m_animationID & 0xF00) {
     case 0x400:
     case 0x600:
     case 0x700:

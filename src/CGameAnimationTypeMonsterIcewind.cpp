@@ -252,7 +252,7 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
             m_rEllipse.right = 24;
             m_rEllipse.bottom = 18;
             m_resRef = "MFE2";
-            m_colorBlood = 48;
+            m_colorBlood = 47;
             m_colorChunks = -1;
             m_personalSpace = 3;
             m_pSndDeath = "FAL_03B";
@@ -547,6 +547,7 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
             break;
         case 0x60:
             m_resRef = "MYET";
+            m_colorChunks = -1;
             m_nSndFreq = 8;
             m_pSndDeath = "FAL_03B";
             break;
@@ -617,6 +618,7 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
         case 0xE0:
             m_resRef = "MSCR";
             m_nSndFreq = 9;
+            m_colorChunks = -1;
             m_rEllipse.left = -24;
             m_rEllipse.top = -18;
             m_rEllipse.right = 24;
@@ -787,7 +789,7 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
         break;
     case 0xA00:
         switch (animationID & 0xF0) {
-        case 0x10:
+        case 0x20:
             m_moveScale = 7;
             m_moveScaleCurrent = 7;
             m_resRef = "MCRD";
@@ -876,6 +878,8 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
             m_pSndDeath = "FAL_03B";
             break;
         case 0x50:
+            m_pSndDeath = "FAL_03B";
+
             switch (animationID & 0xF) {
             case 0x1:
                 m_moveScale = 5;
@@ -1095,15 +1099,17 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
         switch (animationID & 0xF0) {
         case 0x00:
             m_resRef = "MCOR";
+            m_nSndFreq = 8;
             break;
         case 0x10:
             m_resRef = "MGLA";
+            m_nSndFreq = 8;
             break;
         case 0x20:
             m_resRef = "MLEM";
+            m_nSndFreq = 8;
             break;
         }
-        m_nSndFreq = 8;
         break;
     case 0xE00:
         m_rEllipse.left = -24;
@@ -1197,6 +1203,16 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
             break;
         case 0xC0:
             m_resRef = "MGEN";
+            m_rEllipse.left = -36;
+            m_rEllipse.top = -24;
+            m_rEllipse.right = 36;
+            m_rEllipse.bottom = 24;
+            m_colorChunks = 0;
+            m_colorBlood = -1;
+            m_personalSpace = 3;
+            break;
+        case 0xD0:
+            m_resRef = "MGEN";
             m_rEllipse.left = -48;
             m_rEllipse.top = -36;
             m_rEllipse.right = 48;
@@ -1217,10 +1233,10 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
             break;
         case 0xF0:
             m_resRef = "MGEN";
-            m_rEllipse.left = -48;
-            m_rEllipse.top = -36;
-            m_rEllipse.right = 48;
-            m_rEllipse.bottom = 36;
+            m_rEllipse.left = -64;
+            m_rEllipse.top = -48;
+            m_rEllipse.right = 64;
+            m_rEllipse.bottom = 48;
             m_colorChunks = 0;
             m_colorBlood = -1;
             m_personalSpace = 7;

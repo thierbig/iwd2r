@@ -20,7 +20,7 @@ CGameAnimationTypeMonsterLayeredSpell::CGameAnimationTypeMonsterLayeredSpell(USH
     m_nSndFreq = -1;
     SetNeckOffsets(0, 10, -10, 10, -10, 0, -10, -10, 0, -10, 10, -10, 10, 0, 10, 10);
 
-    switch (animationID) {
+    switch (animationID & 0xF00) {
     case 0x000:
         m_moveScale = 6;
         m_moveScaleCurrent = 6;
