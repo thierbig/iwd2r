@@ -1884,8 +1884,11 @@ void CAIGroup::GroupSetTarget(LONG iObject)
             // they are constructed just for the call which leads to pretty
             // ugly invocation.
             CAIAction leaderAction(CAIAction::ATTACK, target, 0, 0, 0);
+            // 0x4088C0 pushes 0 (FALSE) for `override` at this call site
+            // (decompile ppiStack_5b4 = 0 before the ATTACK GroupAction;
+            // the GROUPATTACK and single-arm sites pass TRUE).
             GroupAction(CAIAction(CAIAction::ATTACK, target, 0, 0, 0),
-                TRUE,
+                FALSE,
                 &leaderAction);
 
             g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(iObject,
