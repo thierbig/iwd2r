@@ -110,7 +110,7 @@ void CImm::sub_7C27D0(HWND hWnd, BOOL a3)
 
             field_130 = lpResultStr;
 
-            delete lpResultStr;
+            delete[] lpResultStr;
 
             if (a3) {
                 LONG nResultClsLength = ImmGetCompositionStringA(hImc, GCS_RESULTCLAUSE, NULL, 0);
@@ -126,7 +126,7 @@ void CImm::sub_7C27D0(HWND hWnd, BOOL a3)
 
                     field_130 += CString(lpResultCls);
 
-                    delete lpResultCls;
+                    delete[] lpResultCls;
 
                     field_134 = "";
                     m_sCandidateList = "";
