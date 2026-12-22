@@ -88,6 +88,7 @@ typedef long(SoundFileSizeFunc)(int fd);
 
 typedef void SoundCallback(void* userData, int a2);
 typedef void SoundDeleteCallback(void* userData);
+typedef void(SoundTimerRunner)(void (*fn)());
 
 typedef struct tag_stream {
     SoundOpenDataFunc* open;
@@ -156,6 +157,7 @@ void fadeSounds();
 int soundFadeContinue(Sound* sound, int t, int end);
 int soundFadePause(Sound* sound, int t, int end);
 void soundUpdate();
+void soundSetTimerRunner(SoundTimerRunner* runner);
 int soundSetFileIO(Sound* sound, SoundOpenDataFunc* open, SoundCloseDataFunc* close, SoundReadDataFunc* read, SoundWriteDataFunc* write, SoundSeekDataFunc* seek, SoundTellDataFunc* tell, SoundFileSizeFunc* filesize);
 int soundGetDirectSoundBufferPosition(Sound* sound);
 int soundSetPosition(Sound* sound, int pos);

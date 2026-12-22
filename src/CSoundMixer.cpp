@@ -12,6 +12,7 @@
 
 static void MusicDebug(char* string);
 static int MusicCompressQuery(char* name);
+static void RunMusicTimer(void (*fn)());
 
 // 0x9039D8
 BYTE CSoundMixer::m_tSqrtTable[10001];
@@ -284,6 +285,7 @@ void CSoundMixer::Initialize(CWnd* pWnd, int nNewMaxVoices, int nNewMaxChannels)
     }
 
     if (soundInit(m_hWnd, m_pDirectSound, 16, 0x2000, 22050) == SOUND_NO_ERROR) {
+        soundSetTimerRunner(RunMusicTimer);
         if (musicInit(MusicCompressQuery) == 0) {
             musicSetDebugFunc(MusicDebug);
             m_bMusicInitialized = TRUE;
@@ -1027,6 +1029,21 @@ void CSoundMixer::RemoveFromLoopingList(CSound* pSound)
 // 0x7ACA40
 static void MusicDebug(char* string)
 {
+}
+
+// Runs a music fade tick under the lock every other music call holds, or skips
+// it when that lock is busy. The condition is CSoundMixer::Lock's own.
+static void RunMusicTimer(void (*fn)())
+{
+    if (g_pChitin == NULL || g_pChitin->m_bExitMusicThread == TRUE) {
+        fn();
+        return;
+    }
+
+    if (TryEnterCriticalSection(&(g_pChitin->field_394))) {
+        fn();
+        LeaveCriticalSection(&(g_pChitin->field_394));
+    }
 }
 
 // 0x7ACA50

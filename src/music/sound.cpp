@@ -48,6 +48,9 @@ static int addSoundData(Sound* sound, unsigned char* data, int size);
 // 0x8BDE30
 static UINT fadeEventHandle = -1;
 
+// Runs a fade tick under the game's own music lock; see doTimerEvent.
+static SoundTimerRunner* timerRunner = NULL;
+
 // 08BDE38
 static SoundMallocFunc* mallocPtr = defaultMalloc;
 
@@ -782,7 +785,7 @@ int soundDelete(Sound* sound)
 
     sound->deleted = 1;
 
-    if (sound->io.fd == -1) {
+    if (sound->io.fd != -1) {
         sound->io.close(sound->io.fd);
         sound->io.fd = -1;
     }
@@ -1450,6 +1453,8 @@ void soundRemoveFadingSound(Sound* sound)
                 removeFadeSound(fadeSound);
                 break;
             }
+
+            fadeSound = fadeSound->next;
         }
     }
 }
@@ -1605,8 +1610,26 @@ void CALLBACK doTimerEvent(UINT uTimerID, UINT uMsg, DWORD_PTR dwUser, DWORD_PTR
 
     if (dwUser != 0) {
         fn = (void (*)())dwUser;
-        fn();
+
+        // DEVIATION: the exe runs the fade with no lock, so it could delete
+        // the song while the music thread's soundUpdate read it. A tick that
+        // finds either lock busy is skipped and the next one, 40 ms later,
+        // carries on; it must not wait, because soundClose joins this timer
+        // while it holds soundCritSect.
+        if (TryEnterCriticalSection(&soundCritSect)) {
+            if (timerRunner != NULL) {
+                timerRunner(fn);
+            } else {
+                fn();
+            }
+            LeaveCriticalSection(&soundCritSect);
+        }
     }
+}
+
+void soundSetTimerRunner(SoundTimerRunner* runner)
+{
+    timerRunner = runner;
 }
 
 // 0x7D41F0

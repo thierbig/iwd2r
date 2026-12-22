@@ -11,6 +11,9 @@
 // unchecked check-then-fclose pair in CFile::Close frees the same FILE twice.
 // One lock for the file lifecycle keeps the port safe on the platforms where
 // that interleaving actually happens.
+//
+// The entry functions take it too: Open frees and rebuilds the entry table, and
+// the other thread's Fetch could be walking it (alt-tab on the start screen).
 static CCriticalSection s_tlkFileLock;
 
 // 0x85DD72
@@ -414,6 +417,9 @@ void CTlkFileOverrideHeader::Marshal()
 // 0x7B5690
 BOOLEAN CTlkFileOverride::Fetch(DWORD strId, STR_RES& strRes)
 {
+    CSingleLock lock(&s_tlkFileLock, FALSE);
+    lock.Lock(INFINITE);
+
     if (!m_header.m_bOpen || !m_text.m_bOpen) {
         return FALSE;
     }
@@ -443,6 +449,9 @@ BOOLEAN CTlkFileOverride::Fetch(DWORD strId, STR_RES& strRes)
 // 0x7B58D0
 void CTlkFileOverride::AddUserEntry(DWORD strId, STR_RES& strRes)
 {
+    CSingleLock lock(&s_tlkFileLock, FALSE);
+    lock.Lock(INFINITE);
+
     if (m_header.m_bOpen && m_text.m_bOpen) {
         if (m_header.FindKey(strId) != NULL) {
             // NOTE: Uninline.
@@ -483,6 +492,9 @@ void CTlkFileOverride::AddUserEntry(DWORD strId, STR_RES& strRes)
 // 0x7B5A00
 void CTlkFileOverride::Remove(DWORD strId)
 {
+    CSingleLock lock(&s_tlkFileLock, FALSE);
+    lock.Lock(INFINITE);
+
     if (m_header.m_bOpen && m_text.m_bOpen) {
         CTlkFileOverrideHeaderEntry* pExistingKey = m_header.FindKey(strId);
         if (pExistingKey != NULL) {
@@ -514,6 +526,9 @@ void CTlkFileOverride::Open(const CString& sHeaderFileName, const CString& sText
 // 0x7B5B00
 void CTlkFileOverride::Save()
 {
+    CSingleLock lock(&s_tlkFileLock, FALSE);
+    lock.Lock(INFINITE);
+
     if (m_header.m_bOpen) {
         m_header.Marshal();
     }
@@ -522,6 +537,9 @@ void CTlkFileOverride::Save()
 // 0x7B5B10
 DWORD CTlkFileOverride::Add(const CString& sText)
 {
+    CSingleLock lock(&s_tlkFileLock, FALSE);
+    lock.Lock(INFINITE);
+
     DWORD strId = 2999999;
     do {
         strId++;

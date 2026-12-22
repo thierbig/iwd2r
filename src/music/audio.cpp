@@ -327,7 +327,12 @@ size_t audioRead(int fd, void* buf, size_t size)
     if ((audioStream->flags & AUDIO_STREAM_COMPRESSED) == 0) {
         bytesRead = audioReadPtr(buf, 1, size, audioStream->file);
     } else {
-        bytesRead = AudioDecoder_Read(audio->decoder, buf, size);
+        if (audioStream->decoder == NULL) {
+            LeaveCriticalSection(&soundCritSect);
+            return 0;
+        }
+
+        bytesRead = AudioDecoder_Read(audioStream->decoder, buf, size);
         if (audioStream->preReadPos != audioStream->preReadSize) {
             size_t bytesToCopy = audioStream->preReadSize - audioStream->preReadPos;
             if (bytesToCopy > size) {
