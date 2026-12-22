@@ -1750,12 +1750,16 @@ int soundGetVolume(Sound* sound)
     int v2;
     int diff;
 
-    if (!deviceInit) {
+    // The exe (inline site 0x7d403d inside internalSoundFade) guards on
+    // driverInit (0xa0e194), not deviceInit, and additionally bails with
+    // 0x16 on sound->deleted (0xa8) before touching the buffer
+    // (0x7d4061/0x7d406c) -- same order: init, buffer, deleted.
+    if (!driverInit) {
         soundErrorno = SOUND_NOT_INITIALIZED;
         return soundErrorno;
     }
 
-    if (sound == NULL || sound->soundBuffer == NULL) {
+    if (sound == NULL || sound->soundBuffer == NULL || sound->deleted != 0) {
         soundErrorno = SOUND_NO_SOUND;
         return soundErrorno;
     }
