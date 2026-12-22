@@ -125,11 +125,14 @@ BOOL CUIControlLabel::Render(BOOL bForce)
 
     SHORT nFontHeight = m_cVidFont.GetFontHeight(TRUE);
 
+    // NOTE: A copy; see CUITextLines.
+    CUITextLines cText(m_pText, m_nTextLines);
+
     if ((m_nTextFlags & 0x20) == 0) {
         if ((m_nTextFlags & 0x80) != 0) {
-            pt.y += m_size.cy - nFontHeight * m_nTextLines;
+            pt.y += m_size.cy - nFontHeight * cText.GetCount();
         } else {
-            pt.y += m_size.cy / 2 - nFontHeight * m_nTextLines / 2;
+            pt.y += m_size.cy / 2 - nFontHeight * cText.GetCount() / 2;
         }
     }
 
@@ -142,17 +145,17 @@ BOOL CUIControlLabel::Render(BOOL bForce)
         x = pt.x;
     }
 
-    for (SHORT nLine = 0; nLine < m_nTextLines; nLine++) {
+    for (SHORT nLine = 0; nLine < cText.GetCount(); nLine++) {
         if ((m_nTextFlags & 0x10) != 0) {
             // FIXME: Calculating string length twice.
-            x = pt.x + max(m_size.cx - m_cVidFont.GetStringLength(m_pText[nLine], TRUE), 0);
+            x = pt.x + max(m_size.cx - m_cVidFont.GetStringLength(cText[nLine], TRUE), 0);
         } else if ((m_nTextFlags & 0x4) != 0) {
             // FIXME: Calculating string length twice.
-            x = pt.x + max(m_size.cx / 2 - m_cVidFont.GetStringLength(m_pText[nLine], TRUE) / 2, 0);
+            x = pt.x + max(m_size.cx / 2 - m_cVidFont.GetStringLength(cText[nLine], TRUE) / 2, 0);
         }
 
         pVidInf->BKTextOut(&m_cVidFont,
-            m_pText[nLine],
+            cText[nLine],
             x,
             pt.y + nBaseLineHeight,
             rClip,
@@ -171,29 +174,9 @@ BOOL CUIControlLabel::Render(BOOL bForce)
 // 0x4E46F0
 void CUIControlLabel::SetText(const CString& sString)
 {
-    if ((m_nTextFlags & 0x100) != 0) {
-        m_nTextLines = CUtil::SplitString(&m_cVidFont,
-            sString,
-            m_size.cx,
-            m_nMaxLines,
-            m_pText,
-            FALSE,
-            FALSE,
-            TRUE,
-            -1);
-        InvalidateRect();
-    } else {
-        m_nTextLines = CUtil::SplitString(&m_cVidFont,
-            sString,
-            m_size.cx,
-            1,
-            m_pText,
-            FALSE,
-            FALSE,
-            TRUE,
-            -1);
-        InvalidateRect();
-    }
+    BYTE nMaxLines = (m_nTextFlags & 0x100) != 0 ? m_nMaxLines : 1;
+    CUITextLines::Split(&m_cVidFont, sString, m_size.cx, nMaxLines, m_pText, m_nTextLines);
+    InvalidateRect();
 }
 
 // 0x4E4780
