@@ -284,6 +284,11 @@ BOOLEAN CNetworkWindow::CheckIncomingQueue()
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChNetwork.cpp
     // __LINE__: 541
     UTIL_ASSERT_MSG(FALSE, (LPCSTR)v5);
+
+    // 0x7A2100: the exe's assert path (line 0x21d) joins the shared exit at
+    // 0x7a2354, whose `xor al,al` (0x7a235b) is the BOOLEAN return -- the
+    // misorder report path returns FALSE.
+    return FALSE;
 }
 
 // 0x7A2370
