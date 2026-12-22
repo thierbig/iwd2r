@@ -24790,17 +24790,20 @@ void CMessageStaticStart::MarshalMessage(BYTE** pData, DWORD* dwSize)
             INFINITE);
     } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
-    if (rc == CGameObjectArray::SUCCESS) {
-        remotePlayerID = pObject->m_remotePlayerID;
-        remoteObjectID = pObject->m_remoteObjectID;
-
-        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
-            CGameObjectArray::THREAD_ASYNCH,
-            INFINITE);
-    } else {
-        remotePlayerID = 0;
-        remoteObjectID = CGameObjectArray::INVALID_INDEX;
+    // exe 0x50F68D-0x50F69E: rc != SUCCESS -> *dwSize = 0 and return
+    // (no ReleaseShare, no wire writes; same shape as SpawnPtSpawn/
+    // StartFollow/StartScroll MarshalMessage)
+    if (rc != CGameObjectArray::SUCCESS) {
+        *dwSize = 0;
+        return;
     }
+
+    remotePlayerID = pObject->m_remotePlayerID;
+    remoteObjectID = pObject->m_remoteObjectID;
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
 
     *dwSize = sizeof(PLAYER_ID)
         + sizeof(LONG)
