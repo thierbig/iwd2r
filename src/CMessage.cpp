@@ -22308,9 +22308,8 @@ BOOL CMessageUnlock::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     m_dwFlags = *reinterpret_cast<DWORD*>(pData + cnt);
     cnt += sizeof(DWORD);
 
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
-    // __LINE__: 22651
-    UTIL_ASSERT(cnt == dwSize);
+    // NOTE: The exe (0x5109C4 hit path, 0x5109CD miss path) never re-reads
+    // dwSize after the pData guard at 0x51096D -- no trailing size assert.
 
     return TRUE;
 }
