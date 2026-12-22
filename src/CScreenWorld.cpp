@@ -4672,7 +4672,7 @@ void CScreenWorld::StartDeath()
     }
 
     UpdateLabel(pPanel,
-        -1,
+        0xFFFFFFF,
         "%s",
         (LPCSTR)FetchString(strRef));
 

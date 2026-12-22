@@ -490,6 +490,9 @@ bool SpawnCreature(const std::string& resRef, std::string& why)
         const CGameObjectArrayEntry& entry = objects.m_pArray[i];
         if (entry.m_objectId == -1 || entry.m_objectPtr == nullptr)
             continue;
+        // The AI thread may have added other objects (floating text) meanwhile.
+        if (entry.m_objectPtr->GetObjectType() != CGameObject::TYPE_SPRITE)
+            continue;
         if (std::find(before.begin(), before.end(), entry.m_objectPtr) == before.end()) {
             pSpawned = static_cast<CGameSprite*>(entry.m_objectPtr);
             break;

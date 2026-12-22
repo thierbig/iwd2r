@@ -1,0 +1,77 @@
+# The whole party dies: the imported level-12 sorcerer of ranged_fight.txt
+# alone against six hostile giant spiders (40SPIFRH) placed beside the party by the spawn verb.
+# The last death opens the death popup (CScreenWorld::StartDeath 0x692A50,
+# panel 17), whose text label is control 0xFFFFFFF; asking for control -1
+# aborted the game here. The popup's Load button (483,568) then opens the
+# load screen. Run it with --set "Game Options/Auto Pause State=0": the
+# default auto-pauses stop the fight.
+# timeout: 600
+# fixtures: chr/RYSSC12D.CHR:0SORC12.CHR
+wait 150
+click 645 262
+wait 180
+click 537 562
+wait 150
+click 530 100
+wait 150
+click 260 562
+wait 30
+click 391 126
+wait 20
+click 536 562
+wait 60
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+click 400 373
+wait 30
+click 458 268
+wait 30
+click 536 562
+wait 60
+click 634 507
+wait 150
+click 514 549
+wait 150
+wait 300
+click 300 399
+wait 60
+click 340 437
+wait 60
+click 250 386
+wait 60
+click 280 437
+wait 60
+click 398 583
+wait 60
+click 250 399
+wait 120
+origin ui
+click 528 460
+click 528 460
+wait 10
+spawn 40SPIFRH
+wait 10
+spawn 40SPIFRH
+wait 10
+spawn 40SPIFRH
+wait 10
+spawn 40SPIFRH
+wait 10
+spawn 40SPIFRH
+wait 10
+spawn 40SPIFRH
+wait 10
+wait 600
+checkpoint death
+shot death
+wait 300
+shot death_later
+origin ui
+click 483 568
+wait 200
+shot after_button
+quit
