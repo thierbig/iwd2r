@@ -5597,9 +5597,18 @@ void CInfGame::WorldEngineActivated(CVidMode* pVidMode)
 {
     m_nState = 0;
     m_cButtonArray.m_nSelectedButton = 100;
+
+    // DEVIATION: the exe swaps the pool with no lock. CGameArea::Render holds
+    // the visible area's field_1FC for the whole frame and walks the pool, so
+    // when the AI thread re-activates the world screen (a cutscene's end) the
+    // main thread could read the freed tile table.
+    CGameArea* pArea = m_gameAreas[m_visibleArea];
+    EnterCriticalSection(&(pArea->field_1FC));
     m_cVRamPool.DetachSurfaces();
     m_cVRamPool.AttachSurfaces(pVidMode);
-    m_gameAreas[m_visibleArea]->OnActivation();
+    LeaveCriticalSection(&(pArea->field_1FC));
+
+    pArea->OnActivation();
     m_cButtonArray.ResetState();
 }
 

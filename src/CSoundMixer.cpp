@@ -956,7 +956,16 @@ BOOL CSoundMixer::sub_7ACA10()
 // 0x7ACA20
 int CSoundMixer::GetSongPlaying()
 {
-    return musicGetSongPlaying();
+    // DEVIATION: the exe asks with no lock, unlike GetSectionPlaying and
+    // GetMusicPosition. The AI thread calls this when a screen activates, and
+    // a song change on another thread frees the section list being walked.
+    Lock();
+
+    int song = musicGetSongPlaying();
+
+    Unlock();
+
+    return song;
 }
 
 // 0x7ACA30
