@@ -2341,7 +2341,7 @@ public:
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
 
-    CResRef m_store;
+    /* 000C */ CResRef m_store;
 };
 
 // NOTE: The name is inferred - the original symbol is unknown;
