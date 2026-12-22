@@ -249,6 +249,13 @@ BYTE CGameObjectArray::ReleaseShare(LONG index, BYTE threadNum, DWORD dwTimeOut)
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
         // __LINE__: 559
         UTIL_ASSERT(FALSE);
+
+        // exe 0x599F68-0x599F84: after the failed assert the original
+        // unlocks and returns DELETED instead of falling through to the
+        // shareCounts decrement (which returned SUCCESS for a slot this
+        // thread never shared).
+        lock.Unlock();
+        return DELETED;
     }
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
