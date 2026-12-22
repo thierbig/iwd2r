@@ -65,7 +65,7 @@ void CImm::sub_7C2680(HWND hWnd, LPARAM lParam)
 
             field_134 = lpCompStr;
 
-            delete lpCompStr;
+            delete[] lpCompStr;
 
             if ((lParam & GCS_COMPATTR) != 0) {
                 LONG nCompStrAttrLength = ImmGetCompositionStringA(hImc, GCS_COMPATTR, NULL, 0);
@@ -79,7 +79,7 @@ void CImm::sub_7C2680(HWND hWnd, LPARAM lParam)
                     ImmGetCompositionStringA(hImc, GCS_COMPATTR, lpCompStrAttr, nCompStrAttrLength);
                     lpCompStrAttr[nCompStrAttrLength] = '\0';
 
-                    delete lpCompStrAttr;
+                    delete[] lpCompStrAttr;
                 }
             }
         }
