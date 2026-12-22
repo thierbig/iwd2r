@@ -14066,6 +14066,8 @@ BOOL CMessageDoorStatus::UnmarshalMessage(BYTE* pData, DWORD dwSize)
         return FALSE;
     }
 
+    m_targetId = localObjectID;
+
     m_bOpen = *reinterpret_cast<BOOLEAN*>(pData + cnt);
     cnt += sizeof(BOOLEAN);
 
