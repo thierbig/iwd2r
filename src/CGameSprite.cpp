@@ -9727,9 +9727,17 @@ void CGameSprite::RenderMirrorImage(INT placement, CRect& rFX, CRect& rGCBounds,
     SHORT searchSquareCode;
     CPoint pos;
 
+    const INT nMaxX = m_pArea->GetInfinity()->nAreaX - 1;
+    const INT nMaxY = m_pArea->GetInfinity()->nAreaY - 1;
+
     pos.x = m_pos.x + mirrorImagePlacementX[placement];
-    pos.y = m_pos.y += mirrorImagePlacementY[placement];
-    pos.y += m_pArea->GetHeightOffset(pos, m_listType);
+    pos.y = m_pos.y + mirrorImagePlacementY[placement];
+
+    // DEVIATION: 0x70F2D9 asks for the height at the image's own position,
+    // which is off the map when the creature stands within 25 pixels of an
+    // edge: GetHeightOffset then reads outside the dynamic height map. The
+    // lookup is held to the map; the position itself is not changed.
+    pos.y += m_pArea->GetHeightOffset(CPoint(min(max(pos.x, 0), nMaxX), min(max(pos.y, 0), nMaxY)), m_listType);
 
     m_animation.CalculateGCBoundsRect(rGCBounds,
         pos,
@@ -9739,16 +9747,20 @@ void CGameSprite::RenderMirrorImage(INT placement, CRect& rFX, CRect& rGCBounds,
         rFX.Height());
 
     if (!IsRectEmpty(rViewRect & rGCBounds)) {
-        mirrorPos.x = max(pos.x, m_pArea->GetInfinity()->nAreaX - 1) / CPathSearch::GRID_SQUARE_SIZEX;
-        mirrorPos.y = max(pos.y, m_pArea->GetInfinity()->nAreaY - 1) / CPathSearch::GRID_SQUARE_SIZEY;
-        if ((pSearch->GetLOSCost(mirrorPos, m_terrainTable, searchSquareCode, FALSE) != CPathSearch::COST_IMPASSABLE
+        // 0x70F362..0x70F3A1: held to the map, then as a search square for the
+        // line of sight and as a pixel position for the visibility tile.
+        mirrorPos.x = min(max(pos.x, 0), nMaxX);
+        mirrorPos.y = min(max(pos.y, 0), nMaxY);
+        mirrorSquare.x = mirrorPos.x / CPathSearch::GRID_SQUARE_SIZEX;
+        mirrorSquare.y = mirrorPos.y / CPathSearch::GRID_SQUARE_SIZEY;
+        if ((pSearch->GetLOSCost(mirrorSquare, m_terrainTable, searchSquareCode, FALSE) != CPathSearch::COST_IMPASSABLE
                 || searchSquareCode == 14)
             && pVisibility->IsTileExplored(pVisibility->PointToTile(mirrorPos))) {
             m_animation.Render(m_pArea->GetInfinity(),
                 pVidMode,
                 nSurface,
                 rFX,
-                mirrorPos,
+                pos,
                 ptReference,
                 dwRenderFlags | 0x2,
                 rgbTint,
