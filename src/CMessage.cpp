@@ -12102,8 +12102,13 @@ void CMessageClearTriggers::Run()
 CMessageColorChange::CMessageColorChange(BYTE* colors, LONG caller, LONG target)
     : CMessage(caller, target)
 {
-    for (int index = 0; index < 7; index++) {
-        m_colors[index] = colors[index];
+    // Vanilla skips the copy for a NULL colors pointer (`test esi,esi`
+    // 0x4F530F, `je` 0x4F531D); found by emu case c4f5300 set2 (ours
+    // faulted on the unmapped read).
+    if (colors != NULL) {
+        for (int index = 0; index < 7; index++) {
+            m_colors[index] = colors[index];
+        }
     }
 }
 
