@@ -202,7 +202,7 @@ void CImm::HandleCandidateList(HWND hWnd, LPARAM lParam)
                                          nLength);
                     m_sCandidateList = ParseCandidateList((LPCANDIDATELIST)lpStr);
 
-                    delete lpStr;
+                    delete[] lpStr;
 
                     m_dwState |= 0x2;
                 }
