@@ -112,6 +112,12 @@ void CImmunitiesSpellLevel::ClearAll()
 // 0x4E7030
 CImmunitiesSpellLevel& CImmunitiesSpellLevel::operator=(const CImmunitiesSpellLevel& other)
 {
+    // exe 0x4E7033-0x4E7036: `cmp eax, esi / je` skips the 10-dword copy
+    // when this == &other.
+    if (this == &other) {
+        return *this;
+    }
+
     for (int index = 0; index < 10; index++) {
         m_levels[index] = other.m_levels[index];
     }
