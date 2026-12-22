@@ -14625,9 +14625,9 @@ BOOL CMessageDropPath::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 9733
-    UTIL_ASSERT(pData != NULL);
-
     DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
+    DWORD dwTargetSize = cnt + sizeof(PLAYER_ID) + sizeof(LONG);
+    UTIL_ASSERT(pData != NULL && dwSize == dwTargetSize);
 
     PLAYER_ID remotePlayerID = *reinterpret_cast<PLAYER_ID*>(pData + cnt);
     cnt += sizeof(PLAYER_ID);
