@@ -27138,7 +27138,7 @@ void CMessageStartCombatMusic::MarshalMessage(BYTE** pData, DWORD* dwSize)
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
 
-        *dwSize = sizeof(PLAYER_ID) + sizeof(LONG);
+        *dwSize = sizeof(PLAYER_ID) + sizeof(LONG) + sizeof(int);
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
         // __LINE__: 29641
