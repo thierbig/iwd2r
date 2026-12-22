@@ -331,6 +331,10 @@ class Machine:
 
     def _rec_write(self, addr, size, value):
         region, off = self._region(addr)
+        if region == 'heap':
+            hm = getattr(self, 'heap_map', None)
+            if hm is not None:
+                off = hm(off) if callable(hm) else hm.get(off, off)
         self.writes.append((region, off, size, value & ((1 << (size * 8)) - 1)))
 
     def _rec_write_bytes(self, addr, data):

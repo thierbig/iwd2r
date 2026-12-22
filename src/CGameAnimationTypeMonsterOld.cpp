@@ -11,6 +11,7 @@ CGameAnimationTypeMonsterOld::CGameAnimationTypeMonsterOld(USHORT animationID, B
     : m_charPalette(CVidPalette::TYPE_RANGE)
 {
     m_animationID = animationID;
+    m_falseColor = TRUE;
     field_7A6 = FALSE;
     m_translucent = FALSE;
     m_bDetectedByInfravision = TRUE;
