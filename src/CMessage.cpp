@@ -11916,7 +11916,7 @@ BYTE CMessageClearGroupSlot::GetMsgType()
 // 0x4F52C0
 BYTE CMessageClearGroupSlot::GetMsgSubType()
 {
-    return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_CLEAR_DIALOG_ACTIONS;
+    return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_CLEAR_GROUP_SLOT;
 }
 
 // 0x4F9FD0
