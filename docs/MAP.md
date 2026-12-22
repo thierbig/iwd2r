@@ -1,8 +1,8 @@
 # Subsystem map
 
-Generated from commit `ed34bcada` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
+Generated from commit `d8e907cdc` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
 
-Totals: 577 files, 428536 lines, 0 `TODO: Incomplete`, 12158 address comments.
+Totals: 577 files, 428568 lines, 0 `TODO: Incomplete`, 12158 address comments.
 
 | Family | Files | Lines | `TODO: Incomplete` | Address comments | Platform headers included |
 |---|---:|---:|---:|---:|---|
@@ -10,12 +10,12 @@ Totals: 577 files, 428536 lines, 0 `TODO: Incomplete`, 12158 address comments.
 | Game | 113 | 143955 | 0 | 3212 | replay.h |
 | Screens | 36 | 80704 | 0 | 2090 | — |
 | UI | 28 | 14168 | 0 | 528 | — |
-| Video | 34 | 32947 | 0 | 1224 | ddraw_shim.h, gl_compat.h |
+| Video | 34 | 32963 | 0 | 1224 | ddraw_shim.h, gl_compat.h |
 | Resources | 65 | 11349 | 0 | 357 | dsound_shim.h |
 | Sound | 20 | 8061 | 0 | 286 | dsound_shim.h, win32_api.h |
 | Messaging | 10 | 39396 | 0 | 1531 | — |
 | Engine core | 10 | 8032 | 0 | 438 | data_dir.h, ddraw_shim.h, fs.h, hang_watch.h, present.h, replay.h, test_knobs.h, text_layer.h, window.h |
-| Other | 123 | 59720 | 0 | 2055 | compose.h, hang_watch.h, replay.h, script.h, state_dump.h, text_fonts.h, text_layer.h, window.h |
+| Other | 123 | 59736 | 0 | 2055 | compose.h, hang_watch.h, replay.h, script.h, state_dump.h, text_fonts.h, text_layer.h, window.h |
 | compat | 37 | 4556 | 0 | 8 | win32_api.h |
 | platform | 79 | 15802 | 0 | 4 | affinity.h, clock.h, compose.h, crash.h, data_dir.h, ddraw_shim.h, dsound_shim.h, fs.h, gl_compat.h, gpu_probe.h, handles.h, hang_watch.h, imm_stub.h, input_settings.h, png.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, win32_api.h, window.h |
-| **Total** | 577 | 428536 | 0 | 12158 | |
+| **Total** | 577 | 428568 | 0 | 12158 | |
