@@ -214,7 +214,16 @@ int defaultCompressionFunc(char* fname)
 // 0x7D9870
 int audioOpen(char* fname, int mode)
 {
-    int compression = queryCompressedFunc(fname) != 0 ? 2 : 0;
+    // 0x7d9880-0x7d989f: the exe copies fname to a local buffer and passes
+    // the COPY to queryCompressedFunc (0x7d98a6) and audioOpenPtr (0x7d9913)
+    // -- the query may rewrite the extension in place. The exe uses a fixed
+    // 0x110-byte stack frame with no length check; we heap-allocate instead.
+    char* fnameCopy = strdup(fname);
+    if (fnameCopy == NULL) {
+        return -1;
+    }
+
+    int compression = queryCompressedFunc(fnameCopy) != 0 ? 2 : 0;
 
     char modeStr[4] = { 0 };
     char* pm = modeStr;
@@ -234,8 +243,9 @@ int audioOpen(char* fname, int mode)
         *pm++ = 'b';
     }
 
-    FILE* stream = audioOpenPtr(fname, modeStr);
+    FILE* stream = audioOpenPtr(fnameCopy, modeStr);
     if (stream == NULL) {
+        free(fnameCopy);
         return -1;
     }
 
@@ -286,6 +296,7 @@ int audioOpen(char* fname, int mode)
 
     audioStream->currentPos = 0;
 
+    free(fnameCopy);
     return index + 1;
 }
 
