@@ -24701,11 +24701,13 @@ BOOL CMessageSpawnPtSpawn::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     cnt += sizeof(LONG);
 
     LONG localObjectID;
-    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
-        m_targetId = localObjectID;
-    } else {
-        m_targetId = CGameObjectArray::INVALID_INDEX;
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
+        // Vanilla bails on a Find miss without storing anything (0x50B0ED
+        // cmp eax,1, 0x50B0F0 jne 0x50B117, xor eax,eax at 0x50B119): no
+        // INVALID_INDEX fallback, points untouched, return FALSE.
+        return FALSE;
     }
+    m_targetId = localObjectID;
 
     m_ptFacingTowards.x = *reinterpret_cast<LONG*>(pData + cnt);
     cnt += sizeof(LONG);
