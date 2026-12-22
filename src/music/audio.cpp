@@ -339,7 +339,7 @@ size_t audioRead(int fd, void* buf, size_t size)
                 bytesToCopy = size;
             }
 
-            memcpy(buf, audioStream->preReadBuf, bytesToCopy);
+            memcpy(buf, audioStream->preReadBuf + audioStream->preReadPos, bytesToCopy);
             audioStream->preReadPos += bytesToCopy;
         }
     }
