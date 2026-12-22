@@ -1733,7 +1733,7 @@ BOOL CVidMode::DrawRecticle3d(const CVIDMODE_RECTICLE_DESCRIPTION& recticleDesc,
         rLineClip,
         rgbColor);
 
-    delete pPixelList;
+    delete[] pPixelList;
 
     return TRUE;
 }
