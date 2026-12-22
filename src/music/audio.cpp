@@ -290,6 +290,9 @@ int audioOpen(char* fname, int mode)
             &(audioStream->channels),
             &(audioStream->sampleRate),
             &(audioStream->filesize));
+        // 0x7d9af5-0x7d9afb: the exe doubles the decoder-reported filesize
+        // after Create_AudioDecoder (audioSeek 0x7d9f5a does the same).
+        audioStream->filesize *= 2;
     } else {
         audioStream->filesize = fileLength(audioStream->file);
     }
