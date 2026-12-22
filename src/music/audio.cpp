@@ -161,7 +161,9 @@ int audio_fseek(FILE* stream, long offset, int origin)
     int rc = fseek(stream, offset, origin);
     dword_A16428 = 0;
     dword_A16424 = 0;
-    dword_A1642C &= ~0x1;
+    // 0x7d9772-0x7d977c: the exe derives the EOF flag from the fseek result
+    // (setne on rc) rather than clearing it unconditionally.
+    dword_A1642C = (dword_A1642C & ~0x1) | (rc != 0 ? 0x1 : 0);
     return rc;
 }
 
