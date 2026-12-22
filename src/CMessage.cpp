@@ -24387,7 +24387,15 @@ void CMessageMoveGlobal::MarshalMessage(BYTE** pData, DWORD* dwSize)
         *reinterpret_cast<BYTE*>(*pData + cnt) = nAreaLength;
         cnt += sizeof(BYTE);
 
-        memcpy(*pData + cnt, m_sArea, nAreaLength);
+        // The retail exe copies the CString OBJECT bytes, not the buffer
+        // chars: 0x508E70/0x508E73 take nAreaLength from the m_pchData
+        // header, but 0x508E7A lea esi,[ecx+0xC] feeds the rep movsd/movsb
+        // at 0x508ED7/0x508EE2, so the wire carries &m_sArea's 4 pointer
+        // bytes plus m_ptStart bytes for len > 4 (original source likely
+        // had &m_sArea).  Matched for wire parity; area names are RESREFs
+        // (<= 8 chars, 0xC + len <= 0x18) so the read stays inside *this,
+        // exactly as in the exe.
+        memcpy(*pData + cnt, &m_sArea, nAreaLength);
         cnt += nAreaLength;
 
         *reinterpret_cast<LONG*>(*pData + cnt) = m_ptStart.x;
