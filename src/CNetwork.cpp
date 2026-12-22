@@ -2720,7 +2720,7 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
                 UTIL_ASSERT_MSG(FALSE, (LPCSTR)sError);
             }
 
-            delete pUncompressedData;
+            delete[] pUncompressedData;
 
             dwUncompressedSize = 2 * ((pData[SPEC_MSG_HEADER_LENGTH] << 24) + (pData[SPEC_MSG_HEADER_LENGTH + 1] << 16) + (pData[SPEC_MSG_HEADER_LENGTH + 2] << 8) + pData[SPEC_MSG_HEADER_LENGTH + 3]);
 
@@ -2785,7 +2785,7 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
                 UTIL_ASSERT_MSG(FALSE, (LPCSTR)sError);
             }
 
-            delete pUncompressedData;
+            delete[] pUncompressedData;
 
             dwUncompressedSize = 2 * ((pData[0] << 24) + (pData[1] << 16) + (pData[2] << 8) + pData[3]);
 
