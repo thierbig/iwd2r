@@ -771,7 +771,9 @@ int musicGetSongPlaying()
 int musicGetPosition()
 {
     if (songSound == NULL) {
-        return -1;
+        // exe 0x7d6177 jumps to 0x7d6195 (xor eax,eax) when songSound is NULL,
+        // unlike the sibling getters 0x7D6110/0x7D6140 which return -1.
+        return 0;
     }
 
     int pos = soundGetDirectSoundBufferPosition(songSound);
