@@ -1243,7 +1243,8 @@ int soundPaused(Sound* sound)
         return 0;
     }
 
-    return (sound->statusFlags & SOUND_STATUS_IS_PAUSED) != 0;
+    // 0x7d32bf-0x7d32c5: the exe returns the raw masked bits, not a 0/1 bool.
+    return sound->statusFlags & SOUND_STATUS_IS_PAUSED;
 }
 
 // 0x7D32E0
