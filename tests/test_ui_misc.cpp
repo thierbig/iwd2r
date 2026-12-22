@@ -2655,11 +2655,11 @@ TEST_CASE("travel: LeaveAreaName on the region takes the member to the entry poi
 }
 
 // LeaveAreaLUA (0x74B340): the action's first string names the area to load
-// and the member is put at its own point there (in search squares, the
-// nearest open square), in the new area and selected; the area left behind
+// and the member is put at the action's destination there (the nearest open
+// square), in the new area and selected; the area left behind
 // is marshalled and the action is done. The second string is the resref the
 // travel screen is picked for: when it is set the image is 5, else random.
-TEST_CASE("travel: LeaveAreaLUA takes the member to the named area at its own point", "[uimisc][travel][data]")
+TEST_CASE("travel: LeaveAreaLUA puts the member at the action's destination", "[uimisc][travel][data]")
 {
     if (DataDir() == nullptr) {
         SKIP("[iwd2r-skip] IWD2_DATA unset");
@@ -2680,14 +2680,14 @@ TEST_CASE("travel: LeaveAreaLUA takes the member to the named area at its own po
     REQUIRE(pArea != NULL);
     const CPoint ptStart = pSprite->GetPos();
     SelectAlone(pSprite);
-    // The house's entrance point (FR1000, 165,224): the member keeps its
-    // own point in the new area.
+    // The house's entrance point (FR1000, 165,224), far from where the
+    // member stands in AR1000.
     const CPoint ptDest(165, 224);
-    PutAt(pSprite, ptDest);
+    REQUIRE(std::abs(ptStart.x - ptDest.x) > 8 * CPathSearch::GRID_SQUARE_SIZEX);
     g_pChitin->cSoundMixer.Initialize(&g_pChitin->cWnd, 16, g_pChitin->GetNumberSoundChannels());
     CWarp* pEngine = g_pChitin->pActiveEngine;
 
-    CAIAction leave(CAIAction::LEAVEAREALUA, CString("AR1005"), CPoint(0, 0), 0);
+    CAIAction leave(CAIAction::LEAVEAREALUA, CString("AR1005"), ptDest, 0);
     leave.m_specificID2 = 0;
     leave.m_string2 = "AR1005";
     CHECK(RunTravelAction(pSprite, leave) == CGameAIBase::ACTION_DONE);
@@ -2706,11 +2706,13 @@ TEST_CASE("travel: LeaveAreaLUA takes the member to the named area at its own po
     CHECK(pGame->m_cTravelScreenArea == CResRef("AR1005"));
 
     // Back without the resref: the travel screen is picked randomly.
-    CAIAction back(CAIAction::LEAVEAREALUA, CString("AR1000"), CPoint(0, 0), 0);
+    CAIAction back(CAIAction::LEAVEAREALUA, CString("AR1000"), ptStart, 0);
     back.m_specificID2 = 0;
     CHECK(RunTravelAction(pSprite, back) == CGameAIBase::ACTION_DONE);
     g_pBaldurChitin->GetMessageHandler()->AsynchronousUpdate();
     CHECK(pSprite->GetArea() == pArea);
+    CHECK(std::abs(pSprite->GetPos().x - ptStart.x) <= 4 * CPathSearch::GRID_SQUARE_SIZEX);
+    CHECK(std::abs(pSprite->GetPos().y - ptStart.y) <= 4 * CPathSearch::GRID_SQUARE_SIZEY);
     // Without the second string the resref is left alone (only the image
     // number is picked, and LoadArea rolls that again).
     CHECK(pGame->m_cTravelScreenArea == CResRef("AR1005"));

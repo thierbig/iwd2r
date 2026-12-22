@@ -26902,7 +26902,7 @@ SHORT CGameSprite::LeaveAreaLUA()
     // LeaveAreaLUA, 110, which CScreenWorld::MoveToArea gives the group and
     // CScreenWorld::LeaveAreaLuaPanic gives a character left behind): the
     // destination area is loaded, the area left behind is marshalled, and
-    // the member is put at its own point in the new area.
+    // the member is put at the action's destination in the new area.
     //
     // NOTE: When a connection is established and the destination area is not
     // loaded, the session arm below runs CBaldurMessage::RequestLeaveAreaLua (the
@@ -26912,6 +26912,9 @@ SHORT CGameSprite::LeaveAreaLUA()
     // ported (docs/adr/0002-single-player-only.md).
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
     CGameObjectArray* pObjectArray = pGame->GetObjectArray();
+
+    // 0x74B35D: the destination is copied first, in pixels.
+    CPoint ptEntry = m_curAction.m_dest;
 
     // The name in the first string, and the resref the travel screen is
     // chosen for in the second (0x74B37F-0x74B3B2).
@@ -27065,10 +27068,9 @@ SHORT CGameSprite::LeaveAreaLUA()
         return ACTION_ERROR;
     }
 
-    // 0x74B9B4: the member goes at its own point (in search squares).
+    // 0x74B9B4: the destination in search squares.
     m_clearAIOnRemoveFromArea = FALSE;
 
-    CPoint ptEntry = m_pos;
     ptEntry.x /= CPathSearch::GRID_SQUARE_SIZEX;
     ptEntry.y /= CPathSearch::GRID_SQUARE_SIZEY;
 
