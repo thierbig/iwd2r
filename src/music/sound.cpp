@@ -1252,7 +1252,10 @@ int soundVolumeHMItoDirectSound(int volume)
 {
     double normalizedVolume;
 
-    if (volume > VOLUME_MAX) {
+    // 0x7d32ef-0x7d32f4: the exe's clamp compare is unsigned (jbe), so a
+    // negative volume clamps to VOLUME_MAX and converts as 0 instead of
+    // running log2 on a negative argument.
+    if ((unsigned int)volume > (unsigned int)VOLUME_MAX) {
         volume = VOLUME_MAX;
     }
 
