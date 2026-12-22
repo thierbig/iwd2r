@@ -4682,11 +4682,20 @@ void CScreenInventory::UpdateAppearance()
     // NOTE: Uninline.
     LONG nCharacterId = pGame->GetCharacterId(nPortrait);
 
+    // DEVIATION: the exe takes a share, which does nothing on this thread. The
+    // sprite wears the inventory's animation below, and the world could still be
+    // drawing it: the draw demanded one picture and released another, which left
+    // a use count too low and crashed a later draw. The deny waits for the draw.
+    // The lock comes first, as in TimerAsynchronousUpdate: the slots'
+    // Render waits for the sprite while it holds the lock.
+    CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+    renderLock.Lock(INFINITE);
+
     CGameSprite* pSprite;
 
     BYTE rc;
     do {
-        rc = pGame->GetObjectArray()->GetShare(nCharacterId,
+        rc = pGame->GetObjectArray()->GetDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             reinterpret_cast<CGameObject**>(&pSprite),
             INFINITE);
@@ -4694,9 +4703,6 @@ void CScreenInventory::UpdateAppearance()
 
     if (rc == CGameObjectArray::SUCCESS) {
         if ((pSprite->m_derivedStats.m_generalState & STATE_DEAD) == 0) {
-            CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
-            renderLock.Lock(INFINITE);
-
             // NOTE: Uninline.
             m_animation.SetAnimationType(pSprite->GetBaseStats()->m_animationType,
                 pSprite->GetBaseStats()->m_colors,
@@ -4722,14 +4728,14 @@ void CScreenInventory::UpdateAppearance()
 
             // NOTE: Uninline.
             m_animation.SetSequence(pSprite->GetIdleSequence());
-
-            renderLock.Unlock();
         }
 
-        pGame->GetObjectArray()->ReleaseShare(nCharacterId,
+        pGame->GetObjectArray()->ReleaseDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
     }
+
+    renderLock.Unlock();
 }
 
 // 0x62F100
@@ -4741,11 +4747,15 @@ void CScreenInventory::BeginSwap()
     // NOTE: Uninline.
     LONG nCharacterId = pGame->GetCharacterId(nPortrait);
 
+    // DEVIATION: a share in the exe; see UpdateAppearance.
+    CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+    renderLock.Lock(INFINITE);
+
     CGameSprite* pSprite;
 
     BYTE rc;
     do {
-        rc = pGame->GetObjectArray()->GetShare(nCharacterId,
+        rc = pGame->GetObjectArray()->GetDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             reinterpret_cast<CGameObject**>(&pSprite),
             INFINITE);
@@ -4753,21 +4763,18 @@ void CScreenInventory::BeginSwap()
 
     if (rc == CGameObjectArray::SUCCESS) {
         if ((pSprite->m_derivedStats.m_generalState & STATE_DEAD) == 0) {
-            CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
-            renderLock.Lock(INFINITE);
-
             CGameAnimationType* animation = pSprite->m_animation.m_animation;
             pSprite->m_animation.m_animation = m_animation.m_animation;
             pSprite->UnequipAll(TRUE);
             pSprite->m_animation.m_animation = animation;
-
-            renderLock.Unlock();
         }
 
-        pGame->GetObjectArray()->ReleaseShare(nCharacterId,
+        pGame->GetObjectArray()->ReleaseDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
     }
+
+    renderLock.Unlock();
 }
 
 // 0x62F230
@@ -4779,11 +4786,15 @@ void CScreenInventory::EndSwap()
     // NOTE: Uninline.
     LONG nCharacterId = pGame->GetCharacterId(nPortrait);
 
+    // DEVIATION: a share in the exe; see UpdateAppearance.
+    CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+    renderLock.Lock(INFINITE);
+
     CGameSprite* pSprite;
 
     BYTE rc;
     do {
-        rc = pGame->GetObjectArray()->GetShare(nCharacterId,
+        rc = pGame->GetObjectArray()->GetDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             reinterpret_cast<CGameObject**>(&pSprite),
             INFINITE);
@@ -4791,21 +4802,18 @@ void CScreenInventory::EndSwap()
 
     if (rc == CGameObjectArray::SUCCESS) {
         if ((pSprite->m_derivedStats.m_generalState & STATE_DEAD) == 0) {
-            CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
-            renderLock.Lock(INFINITE);
-
             CGameAnimationType* animation = pSprite->m_animation.m_animation;
             pSprite->m_animation.m_animation = m_animation.m_animation;
             pSprite->EquipAll(TRUE);
             pSprite->m_animation.m_animation = animation;
-
-            renderLock.Unlock();
         }
 
-        pGame->GetObjectArray()->ReleaseShare(nCharacterId,
+        pGame->GetObjectArray()->ReleaseDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
     }
+
+    renderLock.Unlock();
 }
 
 // 0x62F360
