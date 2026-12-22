@@ -1572,7 +1572,7 @@ BOOL CVidMode::DrawEllipse3d(const CPoint& ptCenter, const CSize& axis, const CR
         &rClip,
         rgbColor);
 
-    delete pPixelList;
+    delete[] pPixelList;
 
     return TRUE;
 }
