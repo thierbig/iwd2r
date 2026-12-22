@@ -16742,7 +16742,7 @@ void CMessageScreenShake::Run()
 {
     if (g_pBaldurChitin->GetObjectGame()->GetOptions()->m_bAllScreenShake) {
         if (m_bOverride
-            || g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->m_bScreenShake) {
+            || !g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->m_bScreenShake) {
             g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->SetScreenShake(TRUE,
                 m_duration,
                 CPoint(m_magnitudeX, m_magnitudeY));
