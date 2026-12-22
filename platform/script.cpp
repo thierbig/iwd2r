@@ -118,6 +118,9 @@ bool WriteStateDump(const std::string& name, std::string& path, std::string& why
 
 Spawner g_spawner = nullptr;
 
+// The mutex of the player's Runtime, below.
+std::mutex& PlayerMutex();
+
 class EngineEffects : public platform::script::Effects {
 public:
     void Shot(const std::string& name, int line) override
@@ -134,7 +137,13 @@ public:
     {
         const Spawner spawner = g_spawner;
         std::string why;
-        if (spawner == nullptr || !spawner(resRef, why))
+        // Advance holds the player's mutex. The spawner waits for the AI thread,
+        // which takes that mutex to read the cursor, so let go of it meanwhile.
+        // Only this thread advances the player.
+        PlayerMutex().unlock();
+        const bool spawned = spawner != nullptr && spawner(resRef, why);
+        PlayerMutex().lock();
+        if (!spawned)
             Fail("line " + std::to_string(line) + ": spawn " + resRef + ": " + (why.empty() ? "no spawner" : why));
         std::printf("script: line %d: spawn %s\n", line, resRef.c_str());
         std::fflush(stdout);
@@ -165,6 +174,11 @@ Runtime& R()
 {
     static Runtime runtime;
     return runtime;
+}
+
+std::mutex& PlayerMutex()
+{
+    return R().mutex;
 }
 
 }
