@@ -896,26 +896,34 @@ char* getSectionName(char* song, char* section)
     // 0xA0E2F0
     static char buf[256];
 
-    if (section != NULL) {
-        if (strnicmp(section, "SPC", 3) == 0) {
-            sprintf(buf,
-                "%s%s.%s",
-                defaultMusicPath,
-                section,
-                defaultMusicExtension);
-        } else if (strnicmp(section, "MX0000A", 7) == 0) {
-            sprintf(buf,
-                "%sMX0000/MX0000A.ACM",
-                defaultMusicPath);
-        } else {
-            sprintf(buf,
-                "%s%s/%s%s.%s",
-                defaultMusicPath,
-                song,
-                song,
-                section,
-                defaultMusicExtension);
-        }
+    if (section == NULL) {
+        // Every exe inline checks the section pointer before touching buf
+        // (forceSong 0x7d5ec9 -> 0x7d5f57; musicSoundRead 0x7d52db ->
+        // 0x7d536b and 0x7d56c5 -> 0x7d5755) and lets the NULL flow into
+        // openSectionFile(NULL) -> musicDebug + 0. Returning the stale buf
+        // here would instead reopen whatever path a previous call left in
+        // it.
+        return NULL;
+    }
+
+    if (strnicmp(section, "SPC", 3) == 0) {
+        sprintf(buf,
+            "%s%s.%s",
+            defaultMusicPath,
+            section,
+            defaultMusicExtension);
+    } else if (strnicmp(section, "MX0000A", 7) == 0) {
+        sprintf(buf,
+            "%sMX0000/MX0000A.ACM",
+            defaultMusicPath);
+    } else {
+        sprintf(buf,
+            "%s%s/%s%s.%s",
+            defaultMusicPath,
+            song,
+            song,
+            section,
+            defaultMusicExtension);
     }
 
     return buf;
