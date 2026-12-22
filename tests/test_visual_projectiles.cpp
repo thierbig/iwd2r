@@ -832,7 +832,7 @@ TEST_CASE("visual projectiles: a spell's Visual Spell Hit plays on a goblin and 
             REQUIRE(handler.m_messageList.GetCount() == 2);
             CMessageFireProjectile* message = dynamic_cast<CMessageFireProjectile*>(handler.m_messageList.GetHead());
             REQUIRE(message != nullptr);
-            CHECK(message->m_projectileType == types[n]);
+            CHECK(message->m_projectileType == types[n] + 1);
             CHECK(message->m_projectileTargetId == pGoblin->GetId());
             CHECK(message->GetSource() == pGoblin->GetId());
             CHECK(dynamic_cast<CMessageGroup*>(handler.m_messageList.GetTail()) != nullptr);

@@ -1262,7 +1262,7 @@ TEST_CASE("projectile: CMessageFireProjectile replicates the whirlwind's wander 
     net.m_nServiceProvider = 1;
     net.m_idLocalPlayer = 0x7F00;
 
-    CMessageFireProjectile* pMessage = new CMessageFireProjectile(305,
+    CMessageFireProjectile* pMessage = new CMessageFireProjectile(304,
         pSprite->GetId(),
         pSprite->GetPos(),
         0,

@@ -6628,8 +6628,8 @@ TEST_CASE("sprite: UseItem handles potions and wands through action 34", "[ai][d
     CHECK(Queued<CMessageAddEffect>().size() == 5);
     std::vector<CMessageFireProjectile*> potionFire = Queued<CMessageFireProjectile>();
     REQUIRE(potionFire.size() == 1);
-    // DecodeProjectile converts ITM missile id 1 to its internal type 0.
-    CHECK(potionFire[0]->m_projectileType == 0);
+    // The message carries the ITM missile id, which the receiver decodes again.
+    CHECK(potionFire[0]->m_projectileType == 1);
     CHECK(potionFire[0]->m_projectileTargetId == pCharacter->GetId());
     CHECK(potionFire[0]->m_projectileTarget == pCharacter->GetPos());
     // No UMD roll and no whirlwind seed: this use path draws no random number.
@@ -6721,8 +6721,7 @@ TEST_CASE("sprite: UseItem handles potions and wands through action 34", "[ai][d
     CHECK(Queued<CMessageAddEffect>().empty());
     std::vector<CMessageFireProjectile*> wandFire = Queued<CMessageFireProjectile>();
     REQUIRE(wandFire.size() == 1);
-    // ITM missile id 68 similarly becomes internal projectile type 67.
-    CHECK(wandFire[0]->m_projectileType == 67);
+    CHECK(wandFire[0]->m_projectileType == 68);
     CHECK(wandFire[0]->m_projectileTargetId == pCharacter->GetId());
     CHECK(wandFire[0]->m_projectileTarget == pCharacter->GetPos());
     CHECK(Queued<CMessageSetDirection>().size() == 1);
@@ -6777,7 +6776,7 @@ TEST_CASE("sprite: UseItem handles potions and wands through action 34", "[ai][d
     CHECK(Queued<CMessageAddEffect>().size() == 5);
     std::vector<CMessageFireProjectile*> doorFire = Queued<CMessageFireProjectile>();
     REQUIRE(doorFire.size() == 1);
-    CHECK(doorFire[0]->m_projectileType == 0);
+    CHECK(doorFire[0]->m_projectileType == 1);
     CHECK(doorFire[0]->m_projectileTargetId == pDoor->GetId());
     CHECK(doorFire[0]->m_projectileTarget == pDoor->GetPos());
     CHECK(Queued<CMessageSetDirection>().size() == 1);

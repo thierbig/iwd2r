@@ -2284,7 +2284,7 @@ TEST_CASE("Death and Skill Unsummon unsummon through the summon limit table (0x5
         REQUIRE(pFire != nullptr);
         REQUIRE(p89 != nullptr);
         REQUIRE(p96 != nullptr);
-        CHECK(pFire->m_projectileType == 0x1015);
+        CHECK(pFire->m_projectileType == 0x1016);
         CHECK(pFire->m_projectileTargetId == pGoblin->GetId());
         CHECK(pFire->GetTarget() == pGoblin->GetId());
         CHECK(p89->m_spriteId == pGoblin->GetId());
@@ -2324,7 +2324,7 @@ TEST_CASE("Death and Skill Unsummon unsummon through the summon limit table (0x5
         CMessage89* p89 = dynamic_cast<CMessage89*>(messages.back());
         REQUIRE(pFire != nullptr);
         REQUIRE(p89 != nullptr);
-        CHECK(pFire->m_projectileType == 0x1015);
+        CHECK(pFire->m_projectileType == 0x1016);
         CHECK(pFire->m_projectileTargetId == pGoblin->GetId());
         CHECK(p89->m_spriteId == pGoblin->GetId());
         ClearMessages();

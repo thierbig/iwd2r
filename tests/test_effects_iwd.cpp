@@ -673,7 +673,7 @@ TEST_CASE("effects-iwd: visual spell hit (233) queues a CMessageFireProjectile a
     REQUIRE(!handler.m_messageList.IsEmpty());
     CMessageFireProjectile* message = dynamic_cast<CMessageFireProjectile*>(handler.m_messageList.GetHead());
     REQUIRE(message != nullptr);
-    CHECK(message->m_projectileType == 0x1004);
+    CHECK(message->m_projectileType == 0x1005);
     CHECK(message->m_projectileTargetId == pSprite->GetId());
     CHECK(message->m_projectileTarget == pSprite->GetPos());
     CHECK(message->m_height == 0);
@@ -1594,7 +1594,7 @@ TEST_CASE("effects-iwd: casting glow (235) queues its message and fires the scho
         REQUIRE(!messages.IsEmpty());
         CMessageFireProjectile* message = dynamic_cast<CMessageFireProjectile*>(messages.GetHead());
         REQUIRE(message != nullptr);
-        CHECK(message->m_projectileType == types[school]);
+        CHECK(message->m_projectileType == types[school] + 1);
         CHECK(message->m_projectileTargetId == pSprite->GetId());
         CHECK(message->GetSource() == pSprite->GetId());
         CHECK(message->GetTarget() == pSprite->GetId());

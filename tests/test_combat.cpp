@@ -1941,7 +1941,8 @@ TEST_CASE("combat: Spell draws the concentration and spellcraft rolls and then t
     CHECK(Draws(before, iwd2r_rand_state()) == 2);
     const std::vector<CMessageFireProjectile*> fire = Queued<CMessageFireProjectile>();
     REQUIRE(fire.size() == 1);
-    CHECK(fire[0]->m_projectileType == 304);
+    // The message carries the decoder's type, one above the projectile's.
+    CHECK(fire[0]->m_projectileType == 305);
     CHECK(fire[0]->field_20 == values[1] % 1000000);
     ClearMessages();
 }
