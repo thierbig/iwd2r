@@ -29232,7 +29232,7 @@ BOOL CMessageChangeStat::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 32099
-    UTIL_ASSERT(pData != NULL);
+    UTIL_ASSERT(cnt == dwSize);
 
     return TRUE;
 }
