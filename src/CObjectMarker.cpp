@@ -4,6 +4,11 @@
 #include "CGameSprite.h"
 #include "CInfGame.h"
 
+// NOTE: Not in the original, which walks the list on the main thread while a
+// creature that dies on the main AI thread takes itself off it. Held only
+// around the list itself, never while anything else is locked.
+static CCriticalSection s_objectIdsLock;
+
 // 0x766620
 CObjectMarker::CObjectMarker()
 {
@@ -56,9 +61,13 @@ void CObjectMarker::RemoveFromArea()
 // 0x7667D0
 void CObjectMarker::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 {
-    POSITION pos = m_lstObjectIds.GetHeadPosition();
+    // DEVIATION: The original walks m_lstObjectIds itself; see s_objectIdsLock.
+    CList<LONG> lstObjectIds;
+    CopyObjectIds(lstObjectIds);
+
+    POSITION pos = lstObjectIds.GetHeadPosition();
     while (pos != NULL) {
-        LONG nSpriteId = m_lstObjectIds.GetNext(pos);
+        LONG nSpriteId = lstObjectIds.GetNext(pos);
 
         CGameSprite* pSprite;
 
@@ -89,14 +98,26 @@ void CObjectMarker::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 // NOTE: Inlined.
 void CObjectMarker::AddObject(LONG id)
 {
+    CSingleLock lock(&s_objectIdsLock, TRUE);
     m_lstObjectIds.AddTail(id);
 }
 
 // NOTE: Inlined.
 void CObjectMarker::RemoveObject(LONG id)
 {
+    CSingleLock lock(&s_objectIdsLock, TRUE);
     POSITION pos = m_lstObjectIds.Find(id);
     if (pos != NULL) {
         m_lstObjectIds.RemoveAt(pos);
+    }
+}
+
+// NOTE: Not in the original; see s_objectIdsLock.
+void CObjectMarker::CopyObjectIds(CList<LONG>& lstCopy)
+{
+    CSingleLock lock(&s_objectIdsLock, TRUE);
+    POSITION pos = m_lstObjectIds.GetHeadPosition();
+    while (pos != NULL) {
+        lstCopy.AddTail(m_lstObjectIds.GetNext(pos));
     }
 }

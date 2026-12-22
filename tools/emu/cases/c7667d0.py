@@ -70,6 +70,12 @@ Waivers, all listing-verified (exe 0x7667D0.. dump / ours-6b1180.txt):
     the id load (0x6b1194) vs the exe's node-advance re-entry
     (0x7667e7).
 
+7.  Ours walks a copy of the list (the AI thread changes the member while
+    the main thread draws). CObjectMarker::CopyObjectIds, ours only, is
+    stubbed: it puts the fixture's node chain into the caller's local
+    CList (head at +4), so the walk itself still runs for real; its destructor's operator
+    delete is stubbed too.
+
 Undriven: nothing reachable is left out -- the empty-list bail, the
 SHARED/DENIED retry loop, the not-SUCCESS node skip, every one of the
 five gate-false arms (including negative m_canBeSeen), the area
@@ -112,6 +118,8 @@ CASE = {
         'rs_ours': ('map', '?ReleaseShare@CGameObjectArray@@QAEEHEI@Z'),
         'rmo_orig': 0x704770,
         'rmo_ours': ('map', '?RenderMarkers@CGameSprite@@QAEXPAVCVidMode@@H@Z'),
+        'copy_ours': ('map', '?CopyObjectIds@CObjectMarker@@QAEXAAV?$CList@HABH@@@Z'),
+        'del_ours': ('map', '??3@YAXPAXI@Z'),
         'chitinb_orig': 0x8CF6DC,
         'chitinb_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
         'suc_orig': 0x85186C,
@@ -173,6 +181,22 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(spr + EXE_SPRITE_CBS, pack('<H', inp['cbs'] & 0xFFFF))
     m.uc.mem_write(spr + EXE_SPRITE_AREA,
                    pack('<I', area if inp['area_ok'] else vid))
+
+    # ours only: the copied list is the fixture's chain (waiver 7)
+    if side == 'ours':
+        m.add_stub({'name': 'CObjectMarker::CopyObjectIds', 'kind': 'code',
+                    'addr': addrs['copy_ours'], 'conv': 'thiscall',
+                    'nargs': 1, 'pop': 4, 'inline_ok': True,
+                    'arg_masks': [None, 0],
+                    # the vptr slot (the destructor sets it itself), head
+                    'default': {'writes': [(0, [0, nodes[0] if count else 0])],
+                                'ret': 0}})
+
+        # the copy's destructor frees its nodes
+        m.add_stub({'name': 'operator delete', 'kind': 'code',
+                    'addr': addrs['del_ours'], 'conv': 'cdecl',
+                    'nargs': 1, 'pop': 0, 'inline_ok': True,
+                    'default': {'ret': 0}})
 
     # status byte constants the retry loops reload every pass
     for nm, val in (('suc', 0), ('shr', 4), ('den', 5), ('ta', 0),

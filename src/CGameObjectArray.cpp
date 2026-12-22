@@ -264,6 +264,13 @@ BYTE CGameObjectArray::ReleaseDeny(LONG index, BYTE threadNum, DWORD dwTimeOut)
         return BAD_INDEX;
     }
 
+    // DEVIATION: The original takes no lock here, so an Add on another thread
+    // can move the array or reuse the slot in the middle of this.
+    CSingleLock lock(&m_cs, FALSE);
+    if (!lock.Lock(dwTimeOut)) {
+        return TIMEOUT;
+    }
+
     SHORT arrayIndex = (index >> 16) & 0x7FFF;
 
     if (m_nMaxArrayIndex < arrayIndex || (index & 0x8000) != 0 || m_nNextObjectId <= static_cast<SHORT>(index)) {
@@ -338,6 +345,14 @@ BYTE CGameObjectArray::Add(LONG* index, CGameObject* ptr, DWORD dwTimeOut)
     }
 
     *index = m_nNextObjectId | (arrayIndex << 16);
+
+    // DEVIATION: The original keeps the counts of the slot's last object. One
+    // that deletes itself in its AI update still has its deny then, and when
+    // another thread takes the slot before the AI update releases it,
+    // ReleaseDeny finds a different id and leaves the count: the new object
+    // stays denied for good and the drawing waits for it forever.
+    memset(m_pArray[arrayIndex].m_shareCounts, 0, sizeof(m_pArray[arrayIndex].m_shareCounts));
+    memset(m_pArray[arrayIndex].m_denyCounts, 0, sizeof(m_pArray[arrayIndex].m_denyCounts));
 
     m_pArray[arrayIndex].m_objectId = m_nNextObjectId++;
     m_pArray[arrayIndex].m_objectPtr = ptr;
