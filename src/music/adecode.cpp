@@ -851,6 +851,22 @@ static void untransform_subband0(unsigned char* prv, unsigned char* buf, int ste
     if (count == 2) {
         int i = step;
         while (i != 0) {
+            int* b0 = (int*)buf;
+            int* b1 = (int*)buf + step;
+
+            int v1 = *b0;
+            int v2 = *b1;
+            int lo = *(short*)prv;
+            int hi = *(short*)(prv + 2);
+
+            *b0 = lo + 2 * hi + v1;
+            *b1 = 2 * v1 - hi - v2;
+
+            *(short*)prv = v1 & 0xFFFF;
+            *(short*)(prv + 2) = v2 & 0xFFFF;
+
+            prv += 4;
+            buf += 4;
             i--;
         }
     } else if (count == 4) {
