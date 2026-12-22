@@ -29759,8 +29759,12 @@ consumeCharge:
 
     // Both operands are always evaluated: CheckIfUsedUp still runs (and can
     // consume the item and emit Unusable) when usageFlags is not 1.
-    BOOL removeAbility = (pAbility->usageFlags == 1) & CheckIfUsedUp(field_559E, field_55A0);
-    if (pAbility->maxUsageCount > 0) {
+    // DEVIATION: the exe reads maxUsageCount after CheckIfUsedUp, which can
+    // delete the item and free the ability with it; ours reads both before.
+    BOOL removeAbility = pAbility->usageFlags == 1;
+    WORD maxUsageCount = pAbility->maxUsageCount;
+    removeAbility &= CheckIfUsedUp(field_559E, field_55A0);
+    if (maxUsageCount > 0) {
         CAbilityId buttonAbility;
         buttonAbility.m_itemType = 2;
         buttonAbility.m_itemNum = field_559E;
@@ -30050,8 +30054,12 @@ consumeCharge:
     // CheckIfUsedUp side effects (the Unusable trigger) always run: the
     // binary has no branch around the call, so both sides of the & are
     // always evaluated.
-    BOOL removeAbility = (ability->usageFlags == 1) & CheckIfUsedUp(field_559E, field_55A0);
-    if (ability->maxUsageCount > 0) {
+    // DEVIATION: the exe reads maxUsageCount after CheckIfUsedUp, which can
+    // delete the item and free the ability with it; ours reads both before.
+    BOOL removeAbility = ability->usageFlags == 1;
+    WORD maxUsageCount = ability->maxUsageCount;
+    removeAbility &= CheckIfUsedUp(field_559E, field_55A0);
+    if (maxUsageCount > 0) {
         CAbilityId buttonAbility;
         buttonAbility.m_itemType = 2;
         buttonAbility.m_itemNum = field_559E;
