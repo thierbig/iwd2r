@@ -16032,10 +16032,13 @@ BOOL CMessagePlaySoundRef::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     m_cResSound = CString(reinterpret_cast<char*>(pData + cnt), stringLen);
     cnt += stringLen;
 
-    m_nChannel = *reinterpret_cast<BYTE*>(pData + cnt) == TRUE;
+    // exe 0x503804-0x503808 / 0x50380B-0x503817 store the wire bytes RAW
+    // (`mov al,[ebx+ebp]` -> `mov byte ptr [esi+0x14],al`; same for +0x15) --
+    // no `== TRUE` fold (emu c5036e0 set2/set3/set5: 0x51/0x55 etc. kept verbatim).
+    m_nChannel = *reinterpret_cast<BYTE*>(pData + cnt);
     cnt += sizeof(BYTE);
 
-    m_bPositioned = *reinterpret_cast<BOOLEAN*>(pData + cnt) == TRUE;
+    m_bPositioned = *reinterpret_cast<BOOLEAN*>(pData + cnt);
     cnt += sizeof(BOOLEAN);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
