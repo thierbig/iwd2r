@@ -28,6 +28,7 @@ static long musicSoundTell(int fd);
 static long musicSoundFilesize(int fd);
 
 static int internalMusicPlay(int song, int section, int position);
+static int forceSong(int song, int section, int position);
 static int setupNewSong();
 static char* getSectionName(char* song, char* section);
 static int openSectionFile(char* fileName);
@@ -577,6 +578,10 @@ void musicFade(int song, int section, int position, int fadeTime)
         fadeSection = section;
         fadePosition = position;
         soundFadePause(songSound, fadeTime, 0);
+    } else {
+        // exe 0x7d5898-0x7d58af: with no song sound loaded, musicFade falls
+        // back to forceSong(song, section, position) instead of doing nothing.
+        forceSong(song, section, position);
     }
 }
 
