@@ -870,6 +870,17 @@ int setupNewSong()
         return 5;
     }
 
+    // exe forceSong's second inline (0x7d5ffc-0x7d6014) frees the previous
+    // song sound once the guards pass, before allocating the replacement,
+    // and clears dword_A0E1D0 with it. Only live through forceSong's
+    // songSound != NULL switch path: musicSetSong/musicStop only reach this
+    // with songSound == NULL and their inlines have no such block.
+    if (songSound != NULL) {
+        soundDelete(songSound);
+        songSound = NULL;
+        dword_A0E1D0 = 0;
+    }
+
     songSound = soundAllocate(SOUND_TYPE_STREAMING | SOUND_TYPE_FIRE_AND_FORGET | SOUND_TYPE_0x20, SOUND_16BIT | SOUND_CTRL_VOLUME);
     if (songSound == NULL) {
         return 5;
