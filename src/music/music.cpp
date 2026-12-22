@@ -459,7 +459,9 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
     }
 
     if (currentSectionFile == 0) {
-        if (jumpList[currentSong].list == NULL) {
+        // DEVIATION: with no current song (-1, set when a song sound is
+        // deleted or done) the exe reads the entry before the list.
+        if (currentSong < 0 || jumpList[currentSong].list == NULL) {
             return 0;
         }
 
@@ -486,7 +488,8 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
     audioCloseFile(currentSectionFile);
     currentSectionFile = 0;
 
-    if (jumpList[currentSong].list == NULL) {
+    // DEVIATION: as above, no current song.
+    if (currentSong < 0 || jumpList[currentSong].list == NULL) {
         return bytesRead;
     }
 
