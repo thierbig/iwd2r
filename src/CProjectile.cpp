@@ -4151,6 +4151,10 @@ void CProjectileArea850384::AIUpdate()
         return;
     }
 
+    // DEVIATION: The original reads m_sourceId again after RemoveSelf, which
+    // has deleted this projectile by then.
+    const LONG nSourceId = m_sourceId;
+
     if (++m_nTicks % 100 == 1) {
         CTypedPtrList<CPtrList, LONG*> inRange(10);
 
@@ -4171,7 +4175,7 @@ void CProjectileArea850384::AIUpdate()
             // through to IsDead (0x5753B1).
             if (IcewindMisc::IsDead(pSprite) == TRUE) {
                 RemoveSelf();
-                pGame->GetObjectArray()->ReleaseShare(m_sourceId,
+                pGame->GetObjectArray()->ReleaseShare(nSourceId,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
                 return;
@@ -4210,7 +4214,7 @@ void CProjectileArea850384::AIUpdate()
                 if (rc != CGameObjectArray::SUCCESS) {
                     // NOTE: One failed share drops the whole round
                     // (0x57562B) — release the source and bail, not skip.
-                    pGame->GetObjectArray()->ReleaseShare(m_sourceId,
+                    pGame->GetObjectArray()->ReleaseShare(nSourceId,
                         CGameObjectArray::THREAD_ASYNCH,
                         INFINITE);
                     return;
@@ -4232,7 +4236,7 @@ void CProjectileArea850384::AIUpdate()
                 }
             }
 
-            pGame->GetObjectArray()->ReleaseShare(m_sourceId,
+            pGame->GetObjectArray()->ReleaseShare(nSourceId,
                 CGameObjectArray::THREAD_ASYNCH,
                 INFINITE);
         }
@@ -4253,7 +4257,7 @@ void CProjectileArea850384::AIUpdate()
         RemoveSelf();
     }
 
-    pGame->GetObjectArray()->ReleaseShare(m_sourceId,
+    pGame->GetObjectArray()->ReleaseShare(nSourceId,
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
 }
