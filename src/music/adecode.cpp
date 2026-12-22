@@ -983,7 +983,7 @@ static void untransform_subband(unsigned char* prv, unsigned char* buf, int step
         int v10;
         int v11;
         while (step--) {
-            v7 = *(unsigned int*)(v26 + 4);
+            v7 = v26[1];
             v8 = *(unsigned int*)v25;
             *(unsigned int*)v25 = *(unsigned int*)v26 + 2 * v7 + v8;
 
@@ -992,7 +992,7 @@ static void untransform_subband(unsigned char* prv, unsigned char* buf, int step
 
             v10 = *(unsigned int*)v6;
             v5 += 4;
-            *v6 += 2 * v9 + v8;
+            *(unsigned int*)v6 += 2 * v9 + v8;
 
             v11 = *(unsigned int*)(v5 - 4);
             v6 += 4;
@@ -1001,7 +1001,7 @@ static void untransform_subband(unsigned char* prv, unsigned char* buf, int step
             v4 += 4;
 
             *(unsigned int*)v26 = v10;
-            *(unsigned int*)(v26 + 4) = v11;
+            v26[1] = v11;
 
             v26 += 2;
             v25 += 1;
