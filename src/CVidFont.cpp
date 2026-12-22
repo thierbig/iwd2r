@@ -823,7 +823,7 @@ INT CVidFont::LoadToTexture(BOOL bDemanded)
             if (!SequenceSet(nSequence)) {
                 m_bDoubleSize = bOldDoubleSize;
                 byte_8FB974[nIndex] = FALSE;
-                delete pData;
+                delete[] pData;
                 delete node->m_aGlyphWidths;
                 node->m_aGlyphWidths = NULL;
                 delete node->m_aGlyphCoords;
@@ -873,7 +873,7 @@ INT CVidFont::LoadToTexture(BOOL bDemanded)
         CreateTexture(pData, node->m_aTextureIds[nTextureIndex], node->m_texSize);
     }
 
-    delete pData;
+    delete[] pData;
 
     if (!bDemanded) {
         pRes->Release();
