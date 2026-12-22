@@ -25122,13 +25122,17 @@ BOOL CMessageStoreRemoveItem::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     m_itemId = pData + cnt;
     cnt += RESREF_SIZE;
 
-    field_1C = *reinterpret_cast<int*>(pData + cnt);
+    // exe reads one zero-extended byte per field, not a dword: xor ecx,ecx /
+    // mov cl,[esi+ebx] / mov [edi+1Ch],ecx at 0x5103C7/0x5103C9/0x5103D3, and the
+    // same shape for field_20 (0x5103CF/0x5103D6/0x5103D9) and field_24
+    // (0x5103D1/0x5103DC/0x5103E0). cnt still advances 4 per field.
+    field_1C = *reinterpret_cast<BYTE*>(pData + cnt);
     cnt += sizeof(int);
 
-    field_20 = *reinterpret_cast<int*>(pData + cnt);
+    field_20 = *reinterpret_cast<BYTE*>(pData + cnt);
     cnt += sizeof(int);
 
-    field_24 = *reinterpret_cast<int*>(pData + cnt);
+    field_24 = *reinterpret_cast<BYTE*>(pData + cnt);
     cnt += sizeof(int);
 
     // NOTE: Missing trailing guard.
