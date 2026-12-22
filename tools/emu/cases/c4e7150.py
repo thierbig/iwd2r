@@ -18,10 +18,15 @@ shape is [opnew, AddTail] on both sides.
 operator new is stubbed with action bump_new on both sides (identical
 allocation sequence -> same arena addresses); arg_masks [None] compares
 the SIZE argument -- exe 0xE vs ours sizeof(CWeaponIdentification) = 14
-(static_asserted, src/CImmunities.h:54).  The exe's inline field-copy
-stores and ours' ctor writes land in the bump_new block, which the
-write-compare filter excludes -- so the compared state is the untouched
-this lane plus the read-only source list.
+(static_asserted, src/CImmunities.h:54).  ours' ctor stub uses action
+'copy_ecx' with n 12: it blob-copies the source record's 12 field bytes
+into the fresh bump block (the same values the exe's inline 3-dword +
+word copy stores) and RETURNS the receiver, so the new-object pointer
+flows on as in the exe -- AddTail's arg_masks [None] compares the real
+arena address on both sides.  The copy-store record granularity differs
+(exe: 3 dwords + 1 word; stub: one 12-byte blob), so the expected
+verdict is EQUAL(state): the write sequences differ but the replayed
+bump-block bytes are identical.
 """
 
 import struct
@@ -55,7 +60,9 @@ def build(side, inp, pe, addrs, ctx):
     a = lambda n: addrs[n if side == 'orig' else n + '_ours']
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x10)
-    m = Machine(side, pe, addrs[side], 'thiscall', this, 0x10, [])
+    other = blk_alloc(0x10)
+    m = Machine(side, pe, addrs[side], 'thiscall', this, 0x10,
+                [('other', other, 0x10, 'ref')])
 
     chain = [blk_alloc(0xC) for _ in inp['vals']]
     recs = [blk_alloc(REC) for _ in inp['vals']]
@@ -65,8 +72,8 @@ def build(side, inp, pe, addrs, ctx):
         nxt = chain[i + 1] if i + 1 < len(chain) else 0
         prv = chain[i - 1] if i else 0
         m.uc.mem_write(node, struct.pack('<III', nxt, prv, recs[i]))
-    m.uc.mem_write(this, struct.pack('<IIII', 0, chain[0] if chain else 0,
-                                     chain[-1] if chain else 0, len(chain)))
+    m.uc.mem_write(other, struct.pack('<IIII', 0, chain[0] if chain else 0,
+                                      chain[-1] if chain else 0, len(chain)))
 
     m.add_stub({'name': 'operator new', 'kind': 'code', 'addr': a('opn'),
                 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
@@ -74,7 +81,7 @@ def build(side, inp, pe, addrs, ctx):
     if side == 'ours':
         m.add_stub({'name': 'CWeaponIdentification::ctor-copy', 'kind': 'code',
                     'addr': addrs['cctor_ours'], 'conv': 'thiscall',
-                    'nargs': 1, 'pop': 4, 'default': {'ret': 0},
+                    'nargs': 1, 'pop': 4, 'action': 'copy_ecx', 'n': 12,
                     'inline_ok': True})
     m.add_stub({'name': 'CPtrList::AddTail', 'kind': 'code',
                 'addr': a('atl'), 'conv': 'thiscall', 'nargs': 1,
