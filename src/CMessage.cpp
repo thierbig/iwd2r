@@ -24559,7 +24559,10 @@ BOOL CMessageSpawnPtActivate::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 21564
-    UTIL_ASSERT(pData != NULL);
+    // exe 0x50AE27-0x50AE39 asserts pData != NULL AND dwSize == 0xC
+    // (SPEC header 3 + 9 payload bytes) in one leading guard.
+    UTIL_ASSERT(pData != NULL && dwSize == CNetwork::SPEC_MSG_HEADER_LENGTH
+        + sizeof(PLAYER_ID) + sizeof(LONG) + sizeof(BOOLEAN));
 
     DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
 
@@ -24570,13 +24573,16 @@ BOOL CMessageSpawnPtActivate::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     cnt += sizeof(LONG);
 
     LONG localObjectID;
-    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
-        m_targetId = localObjectID;
-    } else {
-        m_targetId = CGameObjectArray::INVALID_INDEX;
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
+        // exe 0x50AE8A cmp eax,1 / jne 0x50AEAE: the miss arm is
+        // xor eax,eax; ret 8 -- NO member writes, FALSE return.  Ours
+        // used to store INVALID_INDEX into m_targetId and still write
+        // m_bActivate while returning TRUE.
+        return FALSE;
     }
 
-    m_bActivate = *reinterpret_cast<BOOLEAN*>(pData + cnt);
+    m_targetId = localObjectID;                         // exe 0x50AE9A
+    m_bActivate = *reinterpret_cast<BOOLEAN*>(pData + cnt);  // 0x50AEA2
     cnt += sizeof(BOOLEAN);
 
     // NOTE: Missing trailing guard.
