@@ -16709,16 +16709,22 @@ BOOL CMessageScreenShake::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 
     DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
 
-    m_duration = *reinterpret_cast<WORD*>(*pData + cnt);
+    // 0x5050C0: all four reads are plain pData-relative
+    // (mov cx, word ptr [eax + edi] at 0x5050E9 with edi = pData;
+    // stores at 0x5050F0 / 0x5050F8 / 0x5050FF / 0x50510D).  The
+    // rebuild previously deref'd pData first (*pData + cnt), reading
+    // a WORD at address (first payload byte + 3) -- a wild near-null
+    // read on any screen-shake message.
+    m_duration = *reinterpret_cast<WORD*>(pData + cnt);
     cnt += sizeof(WORD);
 
-    m_magnitudeX = *reinterpret_cast<CHAR*>(*pData + cnt);
+    m_magnitudeX = *reinterpret_cast<CHAR*>(pData + cnt);
     cnt += sizeof(CHAR);
 
-    m_magnitudeY = *reinterpret_cast<CHAR*>(*pData + cnt);
+    m_magnitudeY = *reinterpret_cast<CHAR*>(pData + cnt);
     cnt += sizeof(CHAR);
 
-    m_bOverride = *reinterpret_cast<BOOLEAN*>(*pData + cnt);
+    m_bOverride = *reinterpret_cast<BOOLEAN*>(pData + cnt);
     cnt += sizeof(BOOLEAN);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
