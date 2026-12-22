@@ -51,7 +51,9 @@ def build(side, inp, pe, addrs, ctx):
     a = lambda n: addrs[n if side == 'orig' else n + '_ours']
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x10)
-    m = Machine(side, pe, addrs[side], 'thiscall', this, 0x10, [])
+    other = blk_alloc(0x10)
+    m = Machine(side, pe, addrs[side], 'thiscall', this, 0x10,
+                [('other', other, 0x10, 'ref')])
 
     # all-slots fake vtable: one stub page address in every slot
     vtbl = blk_alloc(0x100)
@@ -65,8 +67,8 @@ def build(side, inp, pe, addrs, ctx):
         nxt = chain[i + 1] if i + 1 < len(chain) else 0
         prv = chain[i - 1] if i else 0
         m.uc.mem_write(node, struct.pack('<III', nxt, prv, recs[i]))
-    m.uc.mem_write(this, struct.pack('<IIII', 0, chain[0] if chain else 0,
-                                     chain[-1] if chain else 0, len(chain)))
+    m.uc.mem_write(other, struct.pack('<IIII', 0, chain[0] if chain else 0,
+                                      chain[-1] if chain else 0, len(chain)))
 
     m.add_stub({'name': 'CGameEffect::Copy', 'kind': 'code',
                 'addr': STUB_PAGE + VT_COPY, 'conv': 'thiscall',
