@@ -66,6 +66,10 @@ CPoint IcewindMisc::sub_584610(INT nDirection)
         // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindMisc.cpp
         // __LINE__: 57
         UTIL_ASSERT(FALSE);
+        // 0x584610: after the assert call (0x584752) the exe loads the sret
+        // pointer ([esp+0x14], 0x584757) and zeroes both DWORDs through it
+        // (0x58475e/0x584764) -- this path returns CPoint(0, 0).
+        return CPoint(0, 0);
     }
 }
 
