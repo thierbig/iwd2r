@@ -6984,9 +6984,10 @@ void CGameArea::PlaySong(SHORT slot, DWORD flags)
             }
 
             if (g_pBaldurChitin->cNetwork.GetSessionHosting() == TRUE) {
-                CMessageStartCombatMusic* pStartCombatMusic = new CMessageStartCombatMusic(slot,
-                    m_nAIIndex,
-                    m_nAIIndex);
+                CMessageStartCombatMusic* pStartCombatMusic =
+                    new CMessageStartCombatMusic(m_nAIIndex,
+                        m_nAIIndex,
+                        slot);
 
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(pStartCombatMusic, FALSE);
             }
