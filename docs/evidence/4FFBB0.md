@@ -1,8 +1,8 @@
 ---
 address: 0x4FFBB0
 name: CMessageExitStoreMode::MarshalMessage
-exemption: "unmeasured: no emu case or reading yet; awaits its emu case (CMessage verification issues)"
-kind: read-only
+kind: trace
+trace_source: emu c4ffbb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:c9f9479487ad19b7b808492725e4f47a2b45913013927163d2915a6e388e6ade at:3768bab25889 sets=5 equal=5
 ghidra_version: 12.1.4
 ---
 
@@ -69,3 +69,13 @@ void CMessageExitStoreMode::MarshalMessage(int *param_1,int *param_2)
 ## Notes
 
 verification area: see the CMessage verification issues
+
+## Emulation
+
+- `plain`: EQUAL(layout)
+- `values-extreme`: EQUAL(layout)
+- `share-miss`: EQUAL(layout)
+- `share-retry`: EQUAL(layout)
+- `share-denied`: EQUAL(layout)
+
+Case module: tools/emu/cases/c4ffbb0.py
