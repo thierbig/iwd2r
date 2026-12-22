@@ -496,7 +496,9 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
         currentSong = nextSong;
         v1 = 1;
     } else if (nextSong == numSongs || jumpList[currentSong].list[currentSection * numSongs + nextSong] == -1) {
-        if (jumpList[currentSong].tag[currentSection][0] != '\0') {
+        // exe 0x7d549a/0x7d54a5: an entry with no tag pointer takes the
+        // plain list path (0x7d5677) instead of dereferencing it.
+        if (jumpList[currentSong].tag != NULL && jumpList[currentSong].tag[currentSection][0] != '\0') {
             char* fileName = getSectionName(jumpList[currentSong].name, jumpList[currentSong].tag[currentSection]);
             if (stricmp(jumpList[currentSong].tag[currentSection], "none") == 0) {
                 currentSong = nextSong;
