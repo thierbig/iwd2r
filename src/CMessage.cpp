@@ -24006,7 +24006,11 @@ void CMessage90::Run()
 
     if (rc == CGameObjectArray::SUCCESS) {
         if (pObject->GetObjectType() == CGameObject::TYPE_SPRITE) {
-            static_cast<CGameSprite*>(pObject)->sub_75F3D0(field_C);
+            // Only the low byte of field_C reaches sub_75F3D0 (exe
+            // 0x513486 xor ecx,ecx / 0x513488 mov cl,[esi+0xC] before the
+            // 0x513490 call 0x75F3D0 -- the callee reads the param as a
+            // byte, 0x75F3EF mov al,[esp+0x20]).
+            static_cast<CGameSprite*>(pObject)->sub_75F3D0(field_C & 0xFF);
         }
 
         g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_targetId,
