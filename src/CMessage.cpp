@@ -16606,12 +16606,16 @@ BOOL CMessageReputationChange::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     LONG remoteObjectID = *reinterpret_cast<LONG*>(pData + cnt);
     cnt += sizeof(LONG);
 
+    // 0x504B60: Find failure skips ONLY the m_targetId store
+    // (jne 0x504BC4); m_deltaRep is written unconditionally
+    // (mov word ptr [ebx+0xc], cx at 0x504BD3) and the function
+    // returns TRUE unconditionally (mov eax, 1 / ret 8 at 0x504BF3 --
+    // there is no FALSE path).  Run() never reads m_targetId, so the
+    // rep change applies even when the sender sprite is gone.
     LONG localObjectID;
-    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
-        return FALSE;
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
+        m_targetId = localObjectID;
     }
-
-    m_targetId = localObjectID;
 
     m_deltaRep = *reinterpret_cast<SHORT*>(pData + cnt);
     cnt += sizeof(SHORT);
