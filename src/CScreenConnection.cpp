@@ -2165,6 +2165,12 @@ void CScreenConnection::EnableMainPanel(BOOL bEnable)
 // 0x5FEE50
 void CScreenConnection::UpdateMainPanel()
 {
+    // DEVIATION: the exe takes no lock. The main thread gets here from
+    // EngineActivated when the window comes to the front, while the AI thread
+    // is in TimerAsynchronousUpdate, and both rewrite the same button text.
+    CSingleLock lock(&(m_cUIManager.field_36), FALSE);
+    lock.Lock(INFINITE);
+
     CUIPanel* pPanel = m_cUIManager.GetPanel(0);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenConnection.cpp
