@@ -1239,6 +1239,13 @@ void SearchThreadMain(void* userInfo)
             } else {
                 delete searchRequest;
             }
+
+            // DEVIATION: The original goes on to the next request without the
+            // lock when the last one failed (0x54A0C1, 0x54A128, 0x54A13A),
+            // while the AI thread may be adding to the same lists.
+            if (!searchLock.IsLocked()) {
+                searchLock.Lock(INFINITE);
+            }
         }
 
         ReleaseSemaphore(g_pBaldurChitin->GetObjectGame()->m_hSearchThread, 1, NULL);
