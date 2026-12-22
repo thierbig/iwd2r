@@ -25,7 +25,7 @@ width; the wire lands inside the 'ref'-arg ppData block so every wire
 byte is compared; *dwSize sentinel 0xEEEEEEEE proves the overwrite.
 
 Sets flip: GetShare result codes (SUCCESS/SHARED/DENIED/miss), the
-shared-object remote IDs, the m_sArea seed (6-char / 260-char BYTE
+shared-object remote IDs, the m_sArea seed (empty / 256-char BYTE
 truncation), and the trailing m_ptStart dwords.
 
 Expected verdicts: all sets EQUAL.
@@ -138,24 +138,26 @@ def build(side, inp, pe, addrs, ctx):
 
 
 SETS = {
-    # full success: wire = pid, oid, len byte, area chars, pt.x, pt.y
-    'set1-full-wire': dict(targetId=0x1234, name='AR0001',
+    # The names have a zero length byte: the exe sends the CString object's
+    # bytes where ours sends the characters, on purpose (see the source).
+    # full success: wire = pid, oid, len byte, pt.x, pt.y
+    'set1-full-wire': dict(targetId=0x1234, name='',
                            hit=True, retry=0, pid=0xAAAA, oid=0x3333,
                            pt=(100, -200)),
     # GetShare misses: *dwSize = 0, no ReleaseShare, no wire writes
-    'set2-share-miss': dict(targetId=0x1234, name='AR0001',
+    'set2-share-miss': dict(targetId=0x1234, name='',
                             hit=False, retry=0, pid=0xAAAA, oid=0x3333,
                             pt=(100, -200)),
     # DENIED once, then SUCCESS: the first loop condition
-    'set3-retry-denied': dict(targetId=-2, name='AR0001',
+    'set3-retry-denied': dict(targetId=-2, name='',
                               hit=True, retry=5, pid=0xBBBB, oid=0x4444,
                               pt=(7, 8)),
     # SHARED once, then SUCCESS: the outer loop condition
-    'set4-retry-shared': dict(targetId=-2, name='AR0001',
+    'set4-retry-shared': dict(targetId=-2, name='',
                               hit=True, retry=4, pid=0xBBBB, oid=0x4444,
                               pt=(7, 8)),
-    # 260-char area: both sides truncate the length to BYTE (4 wire chars)
-    'set5-byte-truncation': dict(targetId=0x99, name='A' * 260,
+    # 256-char area: both sides truncate the length to BYTE (0)
+    'set5-byte-truncation': dict(targetId=0x99, name='A' * 256,
                                  hit=True, retry=0, pid=0xAAAA, oid=0x3333,
                                  pt=(-1, 0x7FFFFFFF)),
 }

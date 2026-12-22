@@ -18918,10 +18918,7 @@ BOOL CMessageSetSequence::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     LONG remoteObjectID = *reinterpret_cast<LONG*>(pData + cnt);
     cnt += sizeof(LONG);
 
-    // 0x508800: the exe stores m_sequence from the wire BEFORE the Find
-    // lookup (byte store into this+0xC at 0x50883c precedes the Find call
-    // at 0x508858), so a failed lookup still leaves the sequence byte on
-    // the message. Match that order; cnt still reaches 12 for the assert.
+    // NOTE: Stored before the lookup, as the original (0x50883C).
     m_sequence = *reinterpret_cast<BYTE*>(pData + cnt);
     cnt += sizeof(BYTE);
 
@@ -24387,15 +24384,11 @@ void CMessageMoveGlobal::MarshalMessage(BYTE** pData, DWORD* dwSize)
         *reinterpret_cast<BYTE*>(*pData + cnt) = nAreaLength;
         cnt += sizeof(BYTE);
 
-        // The retail exe copies the CString OBJECT bytes, not the buffer
-        // chars: 0x508E70/0x508E73 take nAreaLength from the m_pchData
-        // header, but 0x508E7A lea esi,[ecx+0xC] feeds the rep movsd/movsb
-        // at 0x508ED7/0x508EE2, so the wire carries &m_sArea's 4 pointer
-        // bytes plus m_ptStart bytes for len > 4 (original source likely
-        // had &m_sArea).  Matched for wire parity; area names are RESREFs
-        // (<= 8 chars, 0xC + len <= 0x18) so the read stays inside *this,
-        // exactly as in the exe.
-        memcpy(*pData + cnt, &m_sArea, nAreaLength);
+        // DEVIATION: The original copies nAreaLength bytes from the CString
+        // object itself (`lea esi, [ebx+0xC]` at 0x508E7A), so it sends the
+        // name's address and part of m_ptStart. Ours sends the name, which
+        // is what UnmarshalMessage reads.
+        memcpy(*pData + cnt, m_sArea, nAreaLength);
         cnt += nAreaLength;
 
         *reinterpret_cast<LONG*>(*pData + cnt) = m_ptStart.x;
@@ -24559,8 +24552,6 @@ BOOL CMessageSpawnPtActivate::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 21564
-    // exe 0x50AE27-0x50AE39 asserts pData != NULL AND dwSize == 0xC
-    // (SPEC header 3 + 9 payload bytes) in one leading guard.
     UTIL_ASSERT(pData != NULL && dwSize == CNetwork::SPEC_MSG_HEADER_LENGTH
         + sizeof(PLAYER_ID) + sizeof(LONG) + sizeof(BOOLEAN));
 
@@ -24574,15 +24565,11 @@ BOOL CMessageSpawnPtActivate::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 
     LONG localObjectID;
     if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
-        // exe 0x50AE8A cmp eax,1 / jne 0x50AEAE: the miss arm is
-        // xor eax,eax; ret 8 -- NO member writes, FALSE return.  Ours
-        // used to store INVALID_INDEX into m_targetId and still write
-        // m_bActivate while returning TRUE.
         return FALSE;
     }
 
-    m_targetId = localObjectID;                         // exe 0x50AE9A
-    m_bActivate = *reinterpret_cast<BOOLEAN*>(pData + cnt);  // 0x50AEA2
+    m_targetId = localObjectID;
+    m_bActivate = *reinterpret_cast<BOOLEAN*>(pData + cnt);
     cnt += sizeof(BOOLEAN);
 
     // NOTE: Missing trailing guard.

@@ -141,7 +141,7 @@ def build(side, inp, pe, addrs, ctx):
     # InControl inline inputs: the exe reads these; ours' InControl is
     # stubbed to ret the same decision the seeds force on the exe side.
     mode = {'a': 0, 'b': 1, 'off': 1}[inp['icmode']]
-    icid = SPRITE_TOKEN if inp['icmode'] == 'b' else 0xDEADBE
+    icid = SPRITE_TOKEN if inp['icmode'] == 'b' else 0xDEAD
     m.uc.mem_write(icbase + EXE_IC_MODE, struct.pack('<I', mode))
     m.uc.mem_write(icbase + EXE_IC_ID, struct.pack('<I', icid))
     m.uc.mem_write(sprite + EXE_SPRITE_ICMP, struct.pack('<I', SPRITE_TOKEN))
