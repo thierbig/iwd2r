@@ -154,6 +154,10 @@ void deleteSound(void* userData, int action)
         if (fadeSong >= 0) {
             // NOTE: Uninline.
             musicForceSection(fadeSong, fadeSection, fadePosition);
+            // exe 0x7d4440-0x7d4452 restores the music volume after the
+            // forced song, same as the 0x4000 fast path; the & 0xffff there
+            // is dead because musicSetVolume stores a 16-bit value.
+            soundVolume(songSound, currentMusicVolume);
         } else if (nextSong >= 0 && nextSection >= 0 && nextPosition >= 0) {
             // NOTE: Uninline.
             musicForceSection(nextSong, nextSection, nextPosition);
