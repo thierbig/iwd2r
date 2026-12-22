@@ -26896,7 +26896,10 @@ void CMessageChapterDone::Run()
 // -----------------------------------------------------------------------------
 
 // 0x4F6C10
-CMessageSetProtagonist::CMessageSetProtagonist(LONG nId, LONG caller, LONG target)
+// exe 0x4F6C10: first declared arg -> m_sourceId (+8, store at 0x4F6C1A),
+// second -> m_targetId (+4, 0x4F6C21), third -> m_nId (+0xC, 0x4F6C2A);
+// the parameter order below is the exe's, not (nId, caller, target).
+CMessageSetProtagonist::CMessageSetProtagonist(LONG caller, LONG target, LONG nId)
     : CMessage(caller, target)
 {
     m_nId = nId;
@@ -27031,7 +27034,10 @@ void CMessageSetProtagonist::Run()
 // -----------------------------------------------------------------------------
 
 // 0x4F6C30
-CMessageStartCombatMusic::CMessageStartCombatMusic(int slot, LONG caller, LONG target)
+// exe 0x4F6C30: same store map as CMessageSetProtagonist (caller -> +8 at
+// 0x4F6C3A, target -> +4 at 0x4F6C41, slot -> +0xC at 0x4F6C4A), so the
+// declared order is (caller, target, slot).
+CMessageStartCombatMusic::CMessageStartCombatMusic(LONG caller, LONG target, int slot)
     : CMessage(caller, target)
 {
     m_slot = slot;

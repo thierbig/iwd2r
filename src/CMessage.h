@@ -2305,7 +2305,8 @@ public:
 
 class CMessageSetProtagonist : public CMessage {
 public:
-    CMessageSetProtagonist(LONG nId, LONG caller, LONG target);
+    // exe arg order (see the ctor in CMessage.cpp): caller, target, nId
+    CMessageSetProtagonist(LONG caller, LONG target, LONG nId);
     SHORT GetCommType() override;
     BYTE GetMsgType() override;
     BYTE GetMsgSubType() override;
@@ -2318,7 +2319,8 @@ public:
 
 class CMessageStartCombatMusic : public CMessage {
 public:
-    CMessageStartCombatMusic(int slot, LONG caller, LONG target);
+    // exe arg order (see the ctor in CMessage.cpp): caller, target, slot
+    CMessageStartCombatMusic(LONG caller, LONG target, int slot);
     SHORT GetCommType() override;
     BYTE GetMsgType() override;
     BYTE GetMsgSubType() override;
