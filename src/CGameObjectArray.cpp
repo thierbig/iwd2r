@@ -42,6 +42,22 @@ const BYTE CGameObjectArray::THREAD_SEARCH = 2;
 // 0x851878
 const LONG CGameObjectArray::INVALID_INDEX = -1;
 
+// The ReleaseShare id-mismatch assert must CONTINUE, not trap: the exe's
+// cdecl UtilAssert call site cleans up and falls through into the
+// unlock-and-return-DELETED fallback (0x599F60 call; 0x599F68-0x599F84
+// Unlock, state = -1, dtor Unlock, mov al,2).  CUtil::UtilAssert is
+// __declspec(noreturn) in CUtil.h and a direct call under that decl makes
+// MSVC drop this continuation entirely (seen as UC_ERR_EXCEPTION in the
+// 0x599E70 case), so this TU routes that one call site through a volatile
+// function pointer (CProjectile.cpp CompressTimeAssertContinue
+// precedent).
+static void ReleaseShareAssertContinue(int nLineNumber, const char* szFileName,
+    const char* pExp, const char* pText)
+{
+    void (*volatile pfn)(int, const char*, const char*, const char*) = &CUtil::UtilAssert;
+    pfn(nLineNumber, szFileName, pExp, pText);
+}
+
 // 0x59A510
 CGameObjectArrayEntry::CGameObjectArrayEntry()
 {
@@ -248,7 +264,7 @@ BYTE CGameObjectArray::ReleaseShare(LONG index, BYTE threadNum, DWORD dwTimeOut)
     if (m_pArray[arrayIndex].m_objectId != -1 && m_pArray[arrayIndex].m_objectId != static_cast<SHORT>(index)) {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
         // __LINE__: 559
-        UTIL_ASSERT(FALSE);
+        ReleaseShareAssertContinue(__LINE__, __FILE__, "FALSE", NULL);
 
         // exe 0x599F68-0x599F84: after the failed assert the original
         // unlocks and returns DELETED instead of falling through to the
