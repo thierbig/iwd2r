@@ -46,6 +46,15 @@ CDimm::CDimm()
 CDimm::~CDimm()
 {
     m_lDirectories.RemoveAll();
+
+    // DEVIATION: the exe frees the key table's m_pResFileNameEntries
+    // (0x7820D4) and then runs ~CResCache, which clears a flag in that freed
+    // table for every cached file. Emptying the cache first avoids the
+    // use-after-free; the flags die with the table either way.
+    if (!cResCache.m_lEntries.IsEmpty()) {
+        cResCache.RemoveAllEntries();
+    }
+
     // The free of m_cKeyTable.m_pResFileNameEntries (+0x250) belongs to
     // ~CDimmKeyTable and is emitted at the member-dtor slot: after
     // m_lDirectories, before cResCache.

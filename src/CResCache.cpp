@@ -31,9 +31,16 @@ CResCache::CResCache()
     InitializeCriticalSection(&m_criticalSection);
 }
 
-// #binary-identical
 // 0x78C020
 CResCache::~CResCache()
+{
+    RemoveAllEntries();
+    DeleteCriticalSection(&m_criticalSection);
+}
+
+// iwd2r: the body of ~CResCache, so that ~CDimm can run it while the key
+// table still exists.
+void CResCache::RemoveAllEntries()
 {
     EnterCriticalSection(&m_criticalSection);
 
@@ -59,7 +66,6 @@ CResCache::~CResCache()
     m_nAvailableCacheSize = m_nCacheSize;
 
     LeaveCriticalSection(&m_criticalSection);
-    DeleteCriticalSection(&m_criticalSection);
 }
 
 // 0x78C130
