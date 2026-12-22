@@ -28,6 +28,12 @@ CResCell::~CResCell()
 void* CResCell::Demand()
 {
     void* pData = CRes::Demand();
+
+    // DEVIATION: the exe parses and clears without a lock. The other thread's
+    // Release could clear the pointers between our parse and our use of them.
+    CSingleLock lock(&field_20, FALSE);
+    lock.Lock(INFINITE);
+
     if (!m_bParsed || GetDemands() <= 1) {
         Parse(pData);
 
@@ -186,6 +192,11 @@ BYTE* CResCell::GetFrameData(FRAMEENTRY* pFrame, BOOL bDoubleSize)
 int CResCell::Release()
 {
     int rc = CRes::Release();
+
+    // DEVIATION: see Demand. A Demand that comes in after this test parses again.
+    CSingleLock lock(&field_20, FALSE);
+    lock.Lock(INFINITE);
+
     if (GetDemands() <= 0) {
         m_bParsed = FALSE;
         m_pBamHeader = NULL;

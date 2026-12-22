@@ -1,5 +1,6 @@
 #include "CDimm.h"
 
+#include "AtomicAdd.h"
 #include "CChitin.h"
 #include "CRes.h"
 #include "CResFile.h"
@@ -484,7 +485,9 @@ void* CDimm::Demand(CRes* pRes)
 // 0x783E00
 void* CDimm::InternalDemand(CRes* pRes)
 {
-    pRes->field_40++;
+    // DEVIATION: a plain inc in the exe. Both threads demand and release the
+    // same resource, and a lost count frees data still in use.
+    AtomicAdd(pRes->field_40, 1);
     field_8++;
     field_4 = 1;
 
@@ -2027,7 +2030,8 @@ BOOL CDimm::ReduceServicedList()
 // 0x787BA0
 int CDimm::Release(CRes* pRes)
 {
-    pRes->field_40 -= 1;
+    // DEVIATION: a plain dec in the exe; see InternalDemand.
+    AtomicAdd(pRes->field_40, -1);
 
     if (pRes->field_40 == 0) {
         field_29C -= pRes->nSize;

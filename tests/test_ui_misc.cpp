@@ -3586,6 +3586,8 @@ TEST_CASE("ime: the composition window's rect follows the font, the mosaic and t
     res->field_18 = 0;
     res->field_44 = 1;
     res->m_nID = 0xFF000000;
+    // Demand and Release take the resource's lock.
+    new (&res->field_20) CCriticalSection();
 
     auto* mosaicStorage = new unsigned char[sizeof(CVidMosaic)]();
     auto* mosaic = reinterpret_cast<CVidMosaic*>(mosaicStorage);

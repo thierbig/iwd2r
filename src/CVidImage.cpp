@@ -1,5 +1,6 @@
 #include "CVidImage.h"
 
+#include "AtomicAdd.h"
 #include "CChitin.h"
 #include "CResTile.h"
 #include "CUtil.h"
@@ -8,22 +9,6 @@
 #include "render/api.h"
 
 #include <cstdint>
-
-#ifdef _MSC_VER
-#include <intrin.h>
-#endif
-
-// DEVIATION: the exe counts the images with a plain inc and dec. Both threads
-// make and destroy images, and a lost count could free the blend table while
-// images still use it. Returns the count after the change.
-static INT AddBlendTableRefs(INT& nRefs, INT nDelta)
-{
-#ifdef _MSC_VER
-    return _InterlockedExchangeAdd(reinterpret_cast<volatile long*>(&nRefs), nDelta) + nDelta;
-#else
-    return __atomic_add_fetch(&nRefs, nDelta, __ATOMIC_SEQ_CST);
-#endif
-}
 
 // 0x85E838
 const INT CVidTile::BYTES_PER_TEXEL = 4;
@@ -102,7 +87,10 @@ CVidImage::CVidImage()
     m_paletteAffects.suppressTints = 0;
 
     // The first image builds the blend table.
-    if (AddBlendTableRefs(m_nBlendTableRefs, 1) == 1) {
+    // DEVIATION: the exe counts the images with a plain inc and dec. Both
+    // threads make and destroy images, and a lost count could free the blend
+    // table while images still use it.
+    if (AtomicAdd(m_nBlendTableRefs, 1) == 1) {
         BuildBlendTable();
     }
 }
@@ -111,7 +99,7 @@ CVidImage::CVidImage()
 CVidImage::~CVidImage()
 {
     // The last image frees the blend table.
-    if (AddBlendTableRefs(m_nBlendTableRefs, -1) == 0 && m_pBlendTable != NULL) {
+    if (AtomicAdd(m_nBlendTableRefs, -1) == 0 && m_pBlendTable != NULL) {
         delete[] m_pBlendTable;
         m_pBlendTable = NULL;
     }

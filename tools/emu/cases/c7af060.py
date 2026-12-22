@@ -64,7 +64,7 @@ CASE = {
         'blit32_orig': 0x7CFDF0,
         'blit32_ours': ('map', '?Blt8To32@CVidCell@@QAEHPAIHABVCPoint@@ABVCRect@@I1H@Z'),
         'release_orig': 0x77F820,
-        'release_ours': ('map', '?Release@CRes@@QAEHXZ'),
+        'release_ours': ('map', '?Release@CResCell@@QAEHXZ'),
         'assert_orig': 0x780C00,
         'assert_ours': ('map', '?UtilAssert@CUtil@@SAXHPBD00@Z'),
     },
