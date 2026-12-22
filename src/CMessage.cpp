@@ -12366,14 +12366,10 @@ void CMessageColorReset::Run()
                 pSprite->GetAnimation()->SetColorRange(index, colors[index]);
             }
 
-            // The exe loop runs eight slots, not seven (0x4FA8F8
-            // `cmp esi,8` / 0x4FA8FB `jl`); slot 7 reads the byte after
-            // m_colors[7] (0x4FA8B8 `[esi+eax+0x5C8]` with esi=7 ->
-            // header+0x2B), which is m_effectVersion in
-            // CCreatureFileHeader.  NOTE: Uninline.
-            pSprite->GetAnimation()->SetColorRange(7,
-                pSprite->GetBaseStats()->m_effectVersion);
-
+            // DEVIATION: the exe runs an eighth slot (0x4FA8F8 `cmp esi,8`) with
+            // the byte after m_colors. CVidPalette::SetRange would store it
+            // past the end of m_rangeColors[7]; the palette entries it fills
+            // are recomputed afterwards.
             // NOTE: Uninline.
             pSprite->GetAnimation()->ClearColorEffectsAll();
         }
