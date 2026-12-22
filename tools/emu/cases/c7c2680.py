@@ -56,7 +56,8 @@ Fixture seams (structural, not behavioural):
     'rets_writes' plants payloads at stack_args[2] (lpBuffer) on the
     fill calls only (probes pass NULL).
   - operator new/delete: bump_new / inline_ok delete (exe cdecl
-    0x7fc95b + 0x7fc984, ours ??2@YAPAXI@Z + sized ??3@YAXPAXI@Z).
+    0x7fc95b + 0x7fc984, ours ??2@YAPAXI@Z + ??_V@YAXPAX@Z: delete[] of
+    the CHAR arrays lowers to unsized array delete in our build).
   - CImm::m_cCriticalSection offset: ours read from the PDB and
     asserted against the exe's 0x108.
 """
@@ -89,7 +90,7 @@ CASE = {
         'nw_orig': 0x7FC95B,    # operator new
         'nw_ours': ('map', '??2@YAPAXI@Z'),
         'del_orig': 0x7FC984,   # operator delete
-        'del_ours': ('map', '??3@YAXPAXI@Z'),   # sized
+        'del_ours': ('map', '??_V@YAXPAX@Z'),   # unsized (array delete)
     },
 }
 
