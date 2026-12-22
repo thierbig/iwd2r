@@ -48,6 +48,7 @@ CASE = {
     'field_mapped': False,
     'returns': 'u32',
     'extra': {
+        'lock_ours': ('map', '?s_tlkFileLock@@3VCCriticalSection@@A'),
         'rs': 0x7B6500,   # CTlkFileOverrideText::RemoveString
         'rs_ours': ('map', '?RemoveString@CTlkFileOverrideText@@QAEXI@Z'),
         'as': 0x7B62A0,   # CTlkFileOverrideText::AddString
@@ -65,6 +66,11 @@ CASE = {
 }
 
 COUNT = 60
+
+
+LOCKVT = 0x61000200  # fake CCriticalSection vtable (ours, planted)
+LOCKL = 0x61000210   # ... slot 1 = Lock
+LOCKU = 0x61000220   # ... slot 2 = Unlock
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -132,6 +138,19 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(blob, struct.pack('<iii', 1, len(txt), 16) +
                    txt.encode() + b'\0')
     m.uc.mem_write(txtcell, struct.pack('<I', blob))
+    if side == 'ours':
+        # ours-only: the entry functions hold s_tlkFileLock (deviation,
+        # docs/evidence/7B5690.md). The emu runs no static ctors, so plant
+        # a fake vtable over the static and stub its virtuals, as c7b5a50
+        # does.
+        for slot, addr, nargs in (('Lock', LOCKL, 1), ('Unlock', LOCKU, 0)):
+            m.add_stub({'name': 'CCriticalSection::' + slot, 'kind': 'code',
+                        'addr': addr, 'conv': 'thiscall', 'nargs': nargs,
+                        'pop': 4 * nargs, 'arg_masks': [0] * (nargs + 1),
+                        'ret': 1, 'inline_ok': True})
+        m.uc.mem_write(addrs['lock_ours'], struct.pack('<I', LOCKVT))
+        for off, tgt in ((0x4, LOCKL), (0x8, LOCKU)):
+            m.uc.mem_write(LOCKVT + off, struct.pack('<I', tgt))
     return m
 
 
