@@ -323,7 +323,14 @@ BYTE CGameObjectArray::ReleaseDeny(LONG index, BYTE threadNum, DWORD dwTimeOut)
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 691
-    UTIL_ASSERT(m_pArray[arrayIndex].m_denyCounts[threadNum] > 0);
+    if (!(m_pArray[arrayIndex].m_denyCounts[threadNum] > 0)) {
+        // The original's UtilAssert returns and execution falls through
+        // into the decrement below (0x59A0C4 call; 0x59A0CC-0x59A0DC
+        // byte dec, 0 wraps to 0xFF), so keep that tail reachable --
+        // same trampoline as ReleaseShare (see CUtil.h).
+        ReleaseShareAssertContinue(__LINE__, __FILE__,
+            "m_pArray[arrayIndex].m_denyCounts[threadNum] > 0", NULL);
+    }
 
     m_pArray[arrayIndex].m_denyCounts[threadNum]--;
 
