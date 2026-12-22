@@ -730,7 +730,9 @@ int forceSong(int song, int section, int position)
     currentSectionFile = openSectionFile(fileName);
 
     if (currentSectionFile == NULL) {
-        return 0;
+        // exe 0x7d5f8d-0x7d5f96: open failure (or NULL section name,
+        // 0x7d5ec9 -> 0x7d5f57) jumps to 0x7d60cb and returns 5, not 0.
+        return 5;
     }
 
     currentSongName = jumpList[currentSong].name;
