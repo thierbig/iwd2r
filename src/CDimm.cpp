@@ -2967,15 +2967,18 @@ BOOL CDimm::WriteResourceWithData(const CString& sDirName, CRes* pRes, LPVOID lp
     return TRUE;
 }
 
+// NOTE: Not in the original.
+static BOOL IsDirectory(const CString& sPath)
+{
+    DWORD dwAttributes = GetFileAttributesA(sPath);
+    return dwAttributes != INVALID_FILE_ATTRIBUTES && (dwAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
 // 0x789480
 BOOL CDimm::WriteSetUp(const CString& sFileName, CString& sResolvedFileName)
 {
     CString sResolvedFileNameTemp;
     CString sDirName;
-    CString sTemp;
-
-    char path[MAX_PATH];
-    _getcwd(path, MAX_PATH);
 
     if (!g_pChitin->lAliases.ResolveFileName(sFileName, sResolvedFileNameTemp)) {
         sResolvedFileNameTemp = sFileName;
@@ -2990,30 +2993,23 @@ BOOL CDimm::WriteSetUp(const CString& sFileName, CString& sResolvedFileName)
 
     sDirName = sResolvedFileNameTemp.Left(nSlash);
 
-    if (_chdir(sDirName) != 0) {
-        for (INT nPos = 2; nPos < sDirName.GetLength(); nPos++) {
-            if (sDirName[nPos - 1] == '\\'
-                && sDirName[nPos - 2] != '\\'
-                && sDirName[nPos] != '\\') {
-                sTemp = sDirName[nPos - 1];
-
-                if (_chdir(sTemp) != 0) {
-                    if (_mkdir(sTemp) != 0) {
-                        _chdir(path);
-                        return FALSE;
-                    }
-                }
+    // DEVIATION: The original tests and creates the directory by changing the
+    // process's current directory and back (0x789480). A quick save writes
+    // its files on two threads, and a relative path either one opened in
+    // between went to the wrong place: "Save game failed". Ours never
+    // changes it, and a directory the other thread has just created counts.
+    if (!IsDirectory(sDirName)) {
+        for (INT nPos = 1; nPos < sDirName.GetLength(); nPos++) {
+            if (sDirName[nPos] == '\\' && !IsDirectory(sDirName.Left(nPos))) {
+                CreateDirectoryA(sDirName.Left(nPos), NULL);
             }
         }
 
-        // Last path component (without trailing slash).
-        if (_mkdir(sDirName) != 0) {
-            _chdir(path);
+        CreateDirectoryA(sDirName, NULL);
+        if (!IsDirectory(sDirName)) {
             return FALSE;
         }
     }
-
-    _chdir(path);
 
     sResolvedFileName = sResolvedFileNameTemp;
     return TRUE;

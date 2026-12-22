@@ -400,6 +400,71 @@ TEST_CASE("save screen: the slots list each save with its name and time and chap
 // number, keeps an overwritten save's number when it has one, and frees the
 // slots as it leaves (StopSave). The load screen then lists the saves
 // without an empty slot and loads one.
+// A quick save writes its files on two threads: SaveGame on the AI thread,
+// the screenshot and portraits (CInfGame::SynchronousUpdate) on the window's.
+// Relative paths resolve from the current directory, so setting up a write
+// must not change it, not even for a moment.
+TEST_CASE("save: two threads that set up writes leave each other's paths alone", "[save][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    ClearSaves();
+
+    CDimm& dimm = g_pChitin->cDimm;
+    CString sExpected;
+    REQUIRE(g_pChitin->lAliases.ResolveFileName(CString(".\\temp\\"), sExpected) == TRUE);
+    const fs::path cwd = fs::current_path();
+
+    // Both threads also create the same new directory, as the first save of a
+    // name does.
+    constexpr int rounds = 300;
+    std::atomic<int> round { -1 };
+    std::atomic<int> failed { 0 };
+    const auto setUp = [&](int n) {
+        CString sFile;
+        CString sResolved;
+        sFile.Format(".\\mpsave\\Race%d\\foo.bar", n);
+        if (!dimm.WriteSetUp(sFile, sResolved)) {
+            failed++;
+        }
+    };
+    std::thread other([&] {
+        for (int n = 0; n < rounds; n++) {
+            while (round.load() < n) {
+            }
+            for (int i = 0; i < 10; i++) {
+                setUp(n);
+            }
+        }
+    });
+    int moved = 0;
+    for (int n = 0; n < rounds; n++) {
+        round = n;
+        for (int i = 0; i < 10; i++) {
+            CString sResolved;
+            g_pChitin->lAliases.ResolveFileName(CString(".\\temp\\"), sResolved);
+            if (sResolved != sExpected) {
+                moved++;
+            }
+            setUp(n);
+        }
+    }
+    other.join();
+
+    CHECK(moved == 0);
+    CHECK(failed.load() == 0);
+    CHECK(fs::current_path() == cwd);
+    fs::current_path(cwd);
+    for (int n = 0; n < rounds; n++) {
+        fs::remove_all(Child(SaveRoot(), "Race" + std::to_string(n)));
+    }
+    ClearSaves();
+}
+
 TEST_CASE("save screen: saving a new slot and overwriting one and the load screen loads it", "[save][load][data]")
 {
     if (DataDir() == nullptr) {
