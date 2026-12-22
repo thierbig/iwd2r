@@ -538,9 +538,13 @@ void CUIControlTextDisplay::RemoveAll()
     }
     m_plstStrings->RemoveAll();
 
+    // DEVIATION: the exe clears m_posTopString after the unlock (0x4E2BDB,
+    // 0x4E2BEC). Render waits on this lock on the main thread, and would then
+    // start from a line that was just deleted.
+    m_posTopString = NULL;
+
     lock.Unlock();
 
-    m_posTopString = NULL;
     field_5A = 0;
     field_5C = 0;
     m_posHighlightedItem = NULL;
