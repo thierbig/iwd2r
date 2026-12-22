@@ -29054,7 +29054,10 @@ void CMessageEndGame::MarshalMessage(BYTE** pData, DWORD* dwSize)
     // __LINE__: 31915
     UTIL_ASSERT(pData != NULL && dwSize != NULL);
 
-    *dwSize = sizeof(int) + sizeof(int);
+    // 0x516550 increments *dwSize (uVar1 = *param_2; *param_2 = uVar1 + 8;
+    // the trailing cmp compares 8 against incoming + 8): this Marshal
+    // APPENDS 8 bytes, it does not overwrite the caller's running count.
+    *dwSize += sizeof(int) + sizeof(int);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 31921
