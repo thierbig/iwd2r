@@ -390,6 +390,11 @@ int audioSeek(int fd, long offset, int origin)
     case SEEK_END:
         pos = offset + audioStream->filesize;
         break;
+    default:
+        // 0x7d9d1b-0x7d9d3f: the exe falls through with the raw fd as the
+        // target position when the origin is not SEEK_SET/CUR/END.
+        pos = fd;
+        break;
     }
 
     int rc;
