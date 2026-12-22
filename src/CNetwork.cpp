@@ -516,7 +516,7 @@ void CNetworkWindow::ShutDown()
                     pEntry->dwSize = dwChunkSize;
                     m_lQueueIncomingMessages.AddTail(pEntry);
                 } else {
-                    delete pChunkData;
+                    delete[] pChunkData;
                 }
 
                 dwOffset += dwChunkSize;
