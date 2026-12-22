@@ -25376,6 +25376,7 @@ void CMessageFamiliarRemoveResRef::MarshalMessage(BYTE** pData, DWORD* dwSize)
     DWORD cnt = 0;
 
     memcpy(*pData + cnt, m_resRef.GetResRef(), RESREF_SIZE);
+    cnt += RESREF_SIZE;
 
     *reinterpret_cast<BYTE*>(*pData + cnt) = m_nAlignment;
     cnt += sizeof(BYTE);
