@@ -247,7 +247,7 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
     }
 
     if (!output.Open(sDstFileName, CFile::OpenFlags::modeWrite | CFile::OpenFlags::modeCreate | CFile::OpenFlags::typeBinary, NULL)) {
-        delete pBuffer;
+        delete[] pBuffer;
         input.Close();
         return FALSE;
     }
