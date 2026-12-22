@@ -742,8 +742,16 @@ void soundMgrDelete(Sound* sound)
     soundRemoveFadingSound(sound);
 
     if (sound->soundBuffer != NULL) {
-        // NOTE: Uninline.
-        soundStop(sound);
+        // 0x7d3e1e-0x7d3e52: the exe re-checks driverInit (0x15) and deleted
+        // (0x16) before stopping, and with the sound not playing it skips the
+        // stop without touching soundErrorno (the NOT_PLAYING write at
+        // 0x7d3e56 is unreachable). soundStop would clobber the global with
+        // SOUND_NOT_PLAYING there, so only call it while playing - its own
+        // driverInit/deleted checks still match the exe's 0x15/0x16 writes.
+        if ((sound->statusFlags & SOUND_STATUS_IS_PLAYING) != 0) {
+            // NOTE: Uninline.
+            soundStop(sound);
+        }
 
         if (sound->callback != NULL) {
             sound->callback(sound->callbackUserData, 1);
