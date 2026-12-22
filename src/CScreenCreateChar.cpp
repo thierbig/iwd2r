@@ -738,6 +738,11 @@ void CScreenCreateChar::TimerAsynchronousUpdate()
 // 0x607A40
 void CScreenCreateChar::TimerSynchronousUpdate()
 {
+    // DEVIATION: the exe looks at the popup stack with no lock, while a button
+    // on the AI thread may be closing the last popup (under this lock).
+    CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+    renderLock.Lock(INFINITE);
+
     CUIPanel* pPanel = GetTopPopup();
     if (pPanel != NULL) {
         if (pPanel->m_nID == 13) {
@@ -745,6 +750,8 @@ void CScreenCreateChar::TimerSynchronousUpdate()
             pControl->InvalidateRect();
         }
     }
+
+    renderLock.Unlock();
 
     m_cUIManager.Render();
     pVidMode->Flip(TRUE);

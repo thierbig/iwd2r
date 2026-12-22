@@ -841,6 +841,11 @@ void CScreenConnection::TimerSynchronousUpdate()
     RenderTorch();
 
     if (m_bIsNight) {
+        // DEVIATION: the exe looks at the popup stack with no lock, while the
+        // AI thread may be closing the last popup (under this lock).
+        CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+        renderLock.Lock(INFINITE);
+
         if (GetTopPopup() == NULL) {
             SHORT nCurrentFrame = m_vcTorch.m_nCurrentFrame;
             SHORT nCurrentSequence = m_vcTorch.m_nCurrentSequence;
