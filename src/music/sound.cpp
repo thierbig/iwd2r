@@ -1625,6 +1625,9 @@ int internalSoundFade(Sound* sound, int millis, int end, int pause)
 
     fadeEventHandle = timeSetEvent(40, 10, doTimerEvent, reinterpret_cast<DWORD_PTR>(fadeSounds), 1);
     if (fadeEventHandle == 0) {
+        // exe 0x7d41b4 restores -1 before failing, so the next fade re-arms
+        // the timer instead of early-returning on the dead 0 handle.
+        fadeEventHandle = -1;
         soundErrorno = SOUND_UNKNOWN_ERROR;
         return soundErrorno;
     }
