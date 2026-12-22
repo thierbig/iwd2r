@@ -673,7 +673,17 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                     || nDialogPanel == static_cast<LONG>(GetPanel_21_0())
                     || nDialogPanel == static_cast<LONG>(GetPanel_19_0()))) {
                 CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
-                CGameDialogEntry* pEntry = pWorld->m_internalLoadedDialog.m_dialogEntries[pWorld->m_internalLoadedDialog.m_currentEntryIndex];
+                const CGameDialogSprite& dialog = pWorld->m_internalLoadedDialog;
+
+                // DEVIATION: the exe reads the entry without a check (0x6875A1).
+                // m_bInControlOfDialog stays set after a conversation, so with
+                // the input off (the party died, a cut scene) a number still
+                // gets here, and the last dialog loaded may have no entries.
+                CGameDialogEntry* pEntry = NULL;
+                if (dialog.m_currentEntryIndex < static_cast<DWORD>(dialog.m_dialogEntries.GetSize())) {
+                    pEntry = dialog.m_dialogEntries[dialog.m_currentEntryIndex];
+                }
+                SHORT nReplies = pEntry != NULL ? static_cast<SHORT>(pEntry->GetSize()) : 0;
 
                 SHORT nNumber;
                 if (nKey >= '1' && nKey <= '9') {
@@ -682,7 +692,7 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                     nNumber = nKey - '`';
                 }
 
-                for (SHORT nReply = 0; nReply < pEntry->GetSize(); nReply++) {
+                for (SHORT nReply = 0; nReply < nReplies; nReply++) {
                     if (pEntry->GetAt(nReply)->m_displayListId == nNumber) {
                         if (GetTickCount() > field_11BA + 600) {
                             g_pBaldurChitin->m_pEngineWorld->m_internalLoadedDialog.m_responseMarker = nReply;
