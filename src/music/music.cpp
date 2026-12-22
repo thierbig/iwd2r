@@ -522,6 +522,11 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
             currentSection = jumpList[currentSong].list[currentSection * numSongs + currentSong];
         }
     } else {
+        // exe 0x7d548e jne 0x7d56a0, then 0x7d56a2/0x7d56ae: the list byte
+        // is the queued jump target — apply it together with the song
+        // change. Ours kept the old section, so the current section
+        // repeated instead of jumping.
+        currentSection = jumpList[currentSong].list[currentSection * numSongs + nextSong];
         currentSong = nextSong;
     }
 
