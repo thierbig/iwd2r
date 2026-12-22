@@ -400,7 +400,9 @@ Sound* soundAllocate(int type, int soundFlags)
 
     sound->bufferDesc.dwFlags = DSBCAPS_GETCURRENTPOSITION2;
 
-    if ((soundFlags & SOUND_CTRL_VOLUME) != 0) {
+    // 0x7d1d11: the CTRLVOLUME cap follows the type (any bit set), not the
+    // volume control flag; SOUND_CTRL_VOLUME was only forced into soundFlags.
+    if (type != 0) {
         sound->bufferDesc.dwFlags |= DSBCAPS_CTRLVOLUME;
     }
 
