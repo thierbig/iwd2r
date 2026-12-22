@@ -12959,7 +12959,10 @@ void CMessageContainerItems::Run()
 
     if (rc == CGameObjectArray::SUCCESS) {
         SHORT maxcnt = max(m_nItems, pContainer->m_lstItems.GetCount());
-        for (SHORT cnt = 0; cnt < m_nItems; cnt++) {
+        // The original loops to maxcnt (exe guard `cmp si,[esp+0x14]` /
+        // jl at 0x4FBB0F): container slots [m_nItems, maxcnt) are
+        // cleared and their old items disposed too.
+        for (SHORT cnt = 0; cnt < maxcnt; cnt++) {
             CItem* oldItem = pContainer->GetItem(cnt);
             if (cnt < m_nItems) {
                 pContainer->SetItem(cnt, m_pItems[cnt]);
@@ -12967,7 +12970,11 @@ void CMessageContainerItems::Run()
                 pContainer->SetItem(cnt, NULL);
             }
 
-            if (oldItem != NULL && oldItem != m_pItems[cnt]) {
+            // The original compares against m_pItems[cnt] even for
+            // cnt >= m_nItems, past the array allocation (exe cmp at
+            // 0x4FBAF6); compare against NULL there instead.
+            CItem* curItem = (cnt < m_nItems) ? m_pItems[cnt] : NULL;
+            if (oldItem != NULL && oldItem != curItem) {
                 g_pBaldurChitin->GetObjectGame()->AddDisposableItem(oldItem);
             }
         }
