@@ -387,7 +387,14 @@ BOOL CDimmKeyTable::RescanEverything()
 
     keyFile.Seek(keyFileHeader.nOffsetToKeyTable, CFile::SeekPosition::begin);
 
-    for (DWORD index = 0; index < keyFileHeader.nKeys; index++) {
+    // DEVIATION-FREE EXE QUIRK: the exe loops the header's nOffsetToFileTable
+    // field here, not nKeys (exe 0x78BA3C `mov eax,[esp+0x4c]` = header+0x10;
+    // 0x78BA42 `cmp eax,ebx` / 0x78BA44 `jbe` exit; loop tail rereads the same
+    // cell at 0x78BA84). A real CHITIN.KEY has nKeys=25819 (+0xC) vs
+    // nOffsetToFileTable=24 (+0x10), so the exe rescans only the first
+    // nOffsetToFileTable key entries. Reproduce the field choice; do not
+    // "correct" it to nKeys.
+    for (DWORD index = 0; index < keyFileHeader.nOffsetToFileTable; index++) {
         KEYFILE_KEYENTRY keyEntry;
         keyFile.Read(&keyEntry, sizeof(keyEntry));
         AddKey(CResRef(keyEntry.resRef), keyEntry.nType, keyEntry.nID);
