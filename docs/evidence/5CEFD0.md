@@ -4,6 +4,7 @@ name: CInfinity::Render
 exemption: "renders tiles through the video mode and the area's tilesets; checked against the decompilation"
 kind: read-only
 ghidra_version: 12.1.4
+parity_waiver: "asm 2026-12-23 claude: the change adds the day branch of the WED switch and a signed compare and removes no call; the flagged callees (CString_Construct_FromRepeatedChar, CString_Destruct, CString_Left, CString_operator_equ, CUtil::UtilAssert, _rand, strcmp) were flagged before it and are CRT, CString, list, lock and destructor helpers the port spells inline or through its own classes"
 ---
 
 # 0x5CEFD0 CInfinity::Render
