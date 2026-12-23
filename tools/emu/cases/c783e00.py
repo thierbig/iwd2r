@@ -94,18 +94,16 @@ SETS = {
     'psr': dict(flags=0x10, ce=True),
     # PSR arm with 0x04 set: the 2FC dance RUNS (0x10 -> 0x40)
     'psr-dance': dict(flags=0x14, ce=True),
-    # THE polarity set: flags 4-only, !=CE -> exe early arm (no CS,
-    # no field_8--; ours pre-fix fell into CS314 + quick arm)
-    'early': dict(flags=0x4),
-    # early arm with 0x20 set: dance body skipped, tail only
-    'early-0x60': dict(flags=0x24),
+    # The exe's early arm (0x783EF9-0x783F34: flags 4 only, != CE, no lock)
+    # has no set: ours sends a loaded resource through the locked steps, a
+    # DEVIATION (src/CDimm.cpp).
     # 0x10 polarity set: flags 4|0x10, !=CE -> exe PSR arm without
     # the PSR call (ours pre-fix took a bare |=0x20 early return)
     'busy0x10': dict(flags=0x14),
     # RESID index >= m_nResFiles: resfile block skipped entirely
     'no-resfile': dict(resid=0x00300000),
     # field_40 = 2: tail skips the field_29C += nSize
-    'counted': dict(flags=0x4, cnt=2),
+    'counted': dict(cnt=2),
 }
 
 

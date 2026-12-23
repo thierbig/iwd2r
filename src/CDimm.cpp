@@ -512,24 +512,11 @@ void* CDimm::InternalDemand(CRes* pRes)
         LeaveCriticalSection(&(g_pChitin->field_35C));
     }
 
-    if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) != 0
-        && pRes != field_CE
-        && (pRes->dwFlags & CRes::Flags::RES_FLAG_0x10) == 0) {
-        if (pRes != NULL) {
-            if ((pRes->dwFlags & (CRes::Flags::RES_FLAG_0x20 | CRes::Flags::RES_FLAG_0x40)) == 0) {
-                pRes->dwFlags |= CRes::Flags::RES_FLAG_0x20;
-                pRes->OnResourceServiced();
-                pRes->dwFlags &= ~CRes::Flags::RES_FLAG_0x20;
-                pRes->dwFlags |= CRes::Flags::RES_FLAG_0x40;
-            }
-        }
-
-        if (pRes->field_40 == 1) {
-            field_29C += pRes->nSize;
-        }
-
-        return pRes->m_pData;
-    }
+    // DEVIATION: the exe first answers for a resource that is already loaded
+    // here (0x783EF9-0x783F34), before it takes the lock. The other thread
+    // frees unused data while it holds that lock, so it could free this
+    // resource between our test and our use of it. Ours leaves the loaded
+    // resource to the same steps below, under the lock.
 
     EnterCriticalSection(&(g_pChitin->field_314));
 

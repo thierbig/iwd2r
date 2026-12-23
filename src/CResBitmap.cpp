@@ -278,6 +278,11 @@ int CResBitmap::Release()
 void CResBitmap::DecrementDemands()
 {
     g_pChitin->cDimm.Release(this);
+
+    // DEVIATION: see Demand and Release; the exe takes no lock here either.
+    CSingleLock lock(&field_20, FALSE);
+    lock.Lock(INFINITE);
+
     if (GetDemands() <= 0) {
         bParsed = FALSE;
         pBitmapFileHeader = NULL;
