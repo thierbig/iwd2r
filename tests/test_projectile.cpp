@@ -833,6 +833,34 @@ TEST_CASE("projectile: the cone's Fire lays out its corners and puff points", "[
     ClearMessages();
 }
 
+// Fired at the source's own position the cone has no direction: every point is
+// 0 times infinity, and __ftol (0x7E812C, a 64-bit fistp whose low half is
+// returned) makes 0 of a NaN.
+TEST_CASE("projectile: a cone fired at its own feet sends its puffs to the map's corner", "[projectile][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    ClearMessages();
+    CGameArea* pArea = pSprite->GetArea();
+    pArea->SortLists();
+
+    CPoint ptSource;
+    CProjectile::GetSourcePosition(pSprite->GetId(), ptSource, TRUE);
+
+    CProjectile850DDC* pCone = new CProjectile850DDC("", "SPMAGMIS");
+    pCone->Fire(pArea, pSprite->GetId(), CGameObjectArray::INVALID_INDEX, ptSource, 7, 3);
+    CHECK(pCone->m_ptEnd == CPoint(0, 0));
+    for (const CPoint& corner : pCone->m_corners) {
+        CHECK(corner == CPoint(0, 0));
+    }
+    REQUIRE(pCone->m_puffPoints.size() == 11);
+    for (const CPoint& pt : pCone->m_puffPoints) {
+        CHECK(pt == CPoint(0, 0));
+    }
+
+    pCone->RemoveSelf();
+    ClearMessages();
+}
+
 TEST_CASE("projectile: the cone gives copies of its effects to what is inside it", "[projectile][data]")
 {
     PROBE_OR_SKIP(pSprite);

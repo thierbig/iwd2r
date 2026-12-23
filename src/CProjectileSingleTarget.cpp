@@ -829,14 +829,14 @@ void CProjectileSingleTarget::UpdateBasedOnTargetPoint(LONG x, LONG y)
 
 // -----------------------------------------------------------------------------
 
-// x87 __ftol (0x7E812C): truncation toward zero, and the integer indefinite
-// 0x80000000 for a NaN or a value out of range (as CAIGroup.cpp's).
+// x87 __ftol (0x7E812C): truncates to 64 bits (fistp qword) and returns the low
+// 32, so a NaN or a value out of range gives 0 (as CAIGroup.cpp's).
 static LONG Ftol(double value)
 {
-    if (!(value > -2147483649.0 && value < 2147483648.0)) {
-        return static_cast<LONG>(0x80000000u);
+    if (!(value >= -9223372036854775808.0 && value < 9223372036854775808.0)) {
+        return 0;
     }
-    return static_cast<LONG>(value);
+    return static_cast<LONG>(static_cast<LONGLONG>(value));
 }
 
 // NOTE: Inlined in 0x57A970: CProjectileSingleTarget's constructor
