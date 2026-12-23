@@ -1,4 +1,5 @@
-"""Shared parts of the CAIScriptFile parser cases (0x415080, 0x41D3C0).
+"""AI objects by content, and the shared parts of the CAIScriptFile parser cases
+(0x415080, 0x41D3C0).
 
 The parsers run on lib_model's strings, so their own string helpers
 (ReadToChar, ReadAfterChar, GetParameter, GetConstFile, ParsePoint) run for
@@ -32,9 +33,11 @@ EXTRA = {
 }
 
 
-class Script:
-    def __init__(self, lib, pe, addrs):
-        self.lib, self.m, self.side, self.addrs = lib, lib.m, lib.side, addrs
+class Objects:
+    """Plants and reads CAIObjectType and CAIAction objects."""
+
+    def __init__(self, lib, pe):
+        self.lib, self.m, self.side = lib, lib.m, lib.side
         self.off = {}
         if self.side == 'ours':
             import layout
@@ -43,24 +46,9 @@ class Script:
             for cls in ('CAIObjectType', 'CAIAction'):
                 self.off.update({(cls, n): o for n, (o, _s)
                                  in layout.our_offsets(pdb, cls).items()})
-        self.stub('ParseInt', 'parseint', 2, self.parse_int)
-        self.stub('ParseError', 'parseerror', 1, self.parse_error)
-
-    def stub(self, name, key, nargs, action):
-        self.m.add_stub({'name': name, 'kind': 'code', 'addr': self.addrs[f'{key}_{self.side}'],
-                         'conv': 'thiscall', 'nargs': nargs, 'pop': 4 * nargs, 'action': action})
 
     def at(self, cls, name, exe_off):
         return self.off.get((cls, name), exe_off)
-
-    # CStrings passed by value: the argument slot is the object, so it holds
-    # the character pointer.
-    def parse_int(self, m, a):
-        text, ids = self.lib.chars(a[1]), self.lib.chars(a[2])
-        return zlib.crc32(text + b'|' + ids), [text, ids]
-
-    def parse_error(self, m, a):
-        return 0, [self.lib.chars(a[1])]
 
     def put_object(self, addr, text):
         """An object whose every field follows from `text`, a rectangle."""
@@ -97,3 +85,26 @@ class Script:
         for n, o in ACTION_OBJECTS:
             out.append([n] + self.object(addr + self.at('CAIAction', n, o)))
         return out
+
+
+class Script(Objects):
+    """Objects, plus the parser helpers that need game data."""
+
+    def __init__(self, lib, pe, addrs):
+        super().__init__(lib, pe)
+        self.addrs = addrs
+        self.stub('ParseInt', 'parseint', 2, self.parse_int)
+        self.stub('ParseError', 'parseerror', 1, self.parse_error)
+
+    def stub(self, name, key, nargs, action):
+        self.m.add_stub({'name': name, 'kind': 'code', 'addr': self.addrs[f'{key}_{self.side}'],
+                         'conv': 'thiscall', 'nargs': nargs, 'pop': 4 * nargs, 'action': action})
+
+    # CStrings passed by value: the argument slot is the object, so it holds
+    # the character pointer.
+    def parse_int(self, m, a):
+        text, ids = self.lib.chars(a[1]), self.lib.chars(a[2])
+        return zlib.crc32(text + b'|' + ids), [text, ids]
+
+    def parse_error(self, m, a):
+        return 0, [self.lib.chars(a[1])]

@@ -27,6 +27,7 @@ import struct
 import zlib
 
 ARENA_LO, ARENA_SZ = 0x13000000, 0x00100000
+BIG_LO, BIG_SZ = 0x14000000, 0x00200000
 FRAME_BLOCKS = 0x10000000 + 0x1000          # bottom of machine.py's stack
 
 # exe vtable of CFile (stored by its constructor 0x7FD58A)
@@ -237,6 +238,8 @@ class Lib:
         self.blocks = {}                     # operator new block -> serial (or a case's name)
         self.quiet = set()                   # blocks whose delete is not recorded
         m.uc.mem_map(ARENA_LO, ARENA_SZ)
+        m.uc.mem_map(BIG_LO, BIG_SZ)
+        self.big_top = BIG_LO
         self.top = ARENA_LO + 0x10
         self.empty = self.new_chars(b'')
         for name, (_group, orig, ours) in HELPERS.items():
@@ -250,6 +253,13 @@ class Lib:
                         'action': getattr(self, name.replace('#', '_'))})
 
     # -- strings -------------------------------------------------------------
+    def big_block(self, size):
+        """A zeroed block for an engine object too large for blk_alloc (the
+        game, the main object); writes there are not part of the final state."""
+        addr, self.big_top = self.big_top, self.big_top + ((size + 15) & ~15)
+        assert self.big_top <= BIG_LO + BIG_SZ, 'big blocks exhausted'
+        return addr
+
     def frame_block(self, size):
         """A zeroed block below the frame, where writes are not compared: for
         a result that a case decodes itself (Machine.at_end)."""
