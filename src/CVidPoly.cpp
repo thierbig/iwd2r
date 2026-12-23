@@ -580,9 +580,12 @@ BOOL CVidPoly::FillConvexPoly3d(const CRect& rClip, DWORD dwColor, DWORD dwFlags
         return FALSE;
     }
 
+    // 0x7C162C-0x7C1698: the four channels are staged byte0..byte3 and
+    // each fild/fdiv 255.0 lands in its own stdcall slot in order, so
+    // the call is glColor4f(r, g, b, a) over the COLORREF channels.
     CVideo3d::glColor4f(static_cast<float>(GetRValue(dwColor)) / 255.0f,
-        static_cast<float>(GetRValue(dwColor)) / 255.0f,
-        static_cast<float>(GetRValue(dwColor)) / 255.0f,
+        static_cast<float>(GetGValue(dwColor)) / 255.0f,
+        static_cast<float>(GetBValue(dwColor)) / 255.0f,
         static_cast<float>(dwColor >> 24) / 255.0f);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
