@@ -1172,6 +1172,35 @@ TEST_CASE("ai: the sprite's dispatcher runs its own actions and leaves the rest 
     ClearMessages();
 }
 
+TEST_CASE("ai: Dialogue with the whole party dead fails the action", "[ai][data]")
+{
+    // The original asserts and shuts down here (0x7293AB); a creature's script
+    // can reach it while the "party has been killed" box is up.
+    REQUIRE_ENGINE();
+    ClearMessages();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameSprite* pSprite = MakeSprite();
+    CGameSprite* pDead = MakeSprite();
+    pDead->GetBaseStats()->m_generalState |= STATE_DEAD;
+
+    SHORT nCharacters = pGame->m_nCharacters;
+    LONG nCharacter = pGame->m_characters[0];
+    LONG nPortrait = pGame->m_characterPortraits[0];
+    pGame->m_nCharacters = 1;
+    pGame->m_characters[0] = pDead->GetId();
+    pGame->m_characterPortraits[0] = pDead->GetId();
+
+    CAIAction action;
+    action.m_actionID = CAIAction::DIALOGUE;
+    pSprite->SetCurrAction(action);
+    CHECK(pSprite->ExecuteAction() == CGameAIBase::ACTION_ERROR);
+
+    pGame->m_nCharacters = nCharacters;
+    pGame->m_characters[0] = nCharacter;
+    pGame->m_characterPortraits[0] = nPortrait;
+    ClearMessages();
+}
+
 TEST_CASE("ai: ExecuteAction changes allegiance and general, ChangeClass changes nothing", "[ai][data]")
 {
     REQUIRE_ENGINE();

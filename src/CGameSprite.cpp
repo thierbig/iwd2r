@@ -15068,15 +15068,18 @@ SHORT CGameSprite::ExecuteAction()
                     }
 
                     // NOTE: The original does not release a dead party
-                    // member it shared (0x729363); kept.
+                    // member it shared (0x72932C); kept, THREAD_ASYNCH
+                    // shares are not counted (0x599AAB).
                     nIndex++;
                 } while (nIndex < pGame->GetNumCharacters());
             }
 
             if (nIndex == pGame->GetNumCharacters()) {
-                // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
-                // __LINE__: 1066
-                UTIL_ASSERT(FALSE);
+                // NOTE: The original asserts here (0x7293AB, ObjCreature.cpp
+                // line 1066), which ends the game: a creature that starts a
+                // dialogue while the "party has been killed" box is up. Ours
+                // only fails the action, with the value the original sets
+                // after the assert (0x7293B0).
                 returnValue = ACTION_ERROR;
             }
         }
