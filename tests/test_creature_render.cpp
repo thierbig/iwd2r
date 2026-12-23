@@ -1596,3 +1596,50 @@ TEST_CASE("creature render: a creature is drawn at its height offset", "[render]
     CHECK(atOffset * 20 > n0 * 17);
     CHECK(atOffset > withoutOffset);
 }
+
+// Dawn over AR1000 (CInfinity::Render 0x5CEFD0): the first render after the
+// night puts the day's WED back, the current one's name without the night
+// suffix. The game has no WED with that suffix, so it is the same one, and
+// the picture is the one of the day before.
+TEST_CASE("creature render: the area's tiles come back at dawn", "[render][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CGameArea* pArea = world.pArea;
+    CInfinity* pInfinity = pArea->GetInfinity();
+    REQUIRE((pInfinity->m_areaType & 0x2) != 0);
+
+    AreaScope scope(pArea);
+    REQUIRE(scope.Ok());
+    scope.CentreOn(world.pCharacter->GetPos());
+
+    pInfinity->SetDay();
+    scope.RenderArea(pArea);
+    const std::vector<DWORD> before = scope.RenderArea(pArea);
+    CResWED* pResWED = pInfinity->pResWED;
+    CInfTileSet* pTileSet = pInfinity->pTileSets[0];
+
+    pInfinity->SetNight();
+    scope.RenderArea(pArea);
+    CHECK(pInfinity->pResWED == pResWED);
+    CHECK(pInfinity->pTileSets[0] == pTileSet);
+
+    pInfinity->SetDay();
+    scope.RenderArea(pArea);
+    CHECK(pInfinity->pResWED == pResWED);
+    CHECK(pArea->m_pResWED == pResWED);
+    CHECK(pInfinity->bWEDDemanded);
+    CHECK(pInfinity->m_oldRenderDayNightCode == 1);
+    const std::vector<DWORD> after = scope.RenderArea(pArea);
+    const CRect rScreen(0, 0, scope.Screen().Width(), scope.Screen().Height());
+    const Difference difference = Compare(before, after, scope.Screen(), rScreen);
+    INFO("changed " << difference.changed << " of " << before.size());
+    CHECK(difference.changed * 50 < static_cast<int>(before.size()));
+}

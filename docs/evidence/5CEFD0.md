@@ -522,3 +522,33 @@ LAB_005cfa67:
 ## Notes
 
 vis-probe round 9 (from render round 5): the tile code passed to CInfinityTileSet::Render (a TILE_CODE, 4 bytes) is one stack slot for the whole tile pass. GetTileCode (0x5526E0) writes NE only when the tile is not in the last column and SW/SE only when it is not in the last row, so those corners keep the previous tile's values. The port declared it inside the loop without an initialiser (a fresh, indeterminate value per tile, visible with odd map heights on the last row). Now declared once before the loops; ours starts at 0 where the original's slot holds whatever its stack held before the first tile.
+
+## Dawn, and a door tile without a secondary one (2026-12-23)
+
+```
+0x5cf225  mov al,[esp+0x14] ; cmp al,[esi+0x15b] ; je 0x5cf428   ; code unchanged
+0x5cf235  test al,2 ; je 0x5cf27c
+0x5cf23e  the night: GetResRef() + "N" (0x8e7a0c), GetResObject(ref, 0x3e9, 1)
+0x5cf27c  the day: GetResRef().CopyToString (0x78a9f0), the last letter as a
+          string compared with "N"; when equal the name without it (Left,
+          0x7faa72); then GetResObject(ref, 0x3e9, 1)
+0x5cf35b  test edi,edi ; je 0x5cf413 ; FreeWED, ReleaseResObject, AttachWED ...
+```
+
+Ours had an empty branch for the day, so the new WED was an uninitialised
+pointer. GCC left whatever the caller had in the register: on the first frame
+after the night in an area with day and night (AR1000 is one) the game used it
+as a CResWED and crashed. tests/test_creature_render.cpp "the area's tiles come
+back at dawn" crashed on the old code (SIGSEGV, RelWithDebInfo, GCC 13) and
+passes now.
+
+```
+0x5cf985  mov ax,[ebx+4] ; cmp ax,0xffff ; je 0x5cf994 ; movsx eax,ax
+```
+
+nSecondary is signed and -1 is "none". Ours had a WORD, for which `!= -1`
+always holds, so a door in its second state drew tile 65535, which is nothing: a
+black square. 17 door cells of the game's WEDs have none, among them DOOR1 of
+AR2001 and AR3001 and GATE2 of AR1200. The field is a SHORT now; the same
+compare is at 0x5CCF7C, 0x5CD15B, 0x5CDAE3, 0x5D0830, 0x5D0A5E, 0x5D0B4E and
+0x5D0DFF.

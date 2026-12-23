@@ -2422,6 +2422,14 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
             wedResRef += NIGHT_RESREF_SUFFIX;
             pNewResWED = static_cast<CResWED*>(g_pChitin->cDimm.GetResObject(wedResRef, 1001, TRUE));
         } else {
+            // The day WED is the current one without the night suffix, or the
+            // same one again (0x5CF27C).
+            CString sResRef;
+            pResWED->GetResRef().CopyToString(sResRef);
+            if (CString(sResRef[sResRef.GetLength() - 1]) == NIGHT_RESREF_SUFFIX) {
+                sResRef = sResRef.Left(sResRef.GetLength() - 1);
+            }
+            pNewResWED = static_cast<CResWED*>(g_pChitin->cDimm.GetResObject(CResRef(sResRef), 1001, TRUE));
         }
 
         if (pNewResWED != NULL) {
