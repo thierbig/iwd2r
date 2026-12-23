@@ -21,6 +21,8 @@
 #include "CGameDoor.h"
 #include "CGameObjectArray.h"
 #include "CGameTrigger.h"
+#include "CResWED.h"
+#include "CTiledObject.h"
 #include "CVidInf.h"
 #include "CVidPoly.h"
 #include "CWeather.h"
@@ -1642,4 +1644,44 @@ TEST_CASE("creature render: the area's tiles come back at dawn", "[render][data]
     const Difference difference = Compare(before, after, scope.Screen(), rScreen);
     INFO("changed " << difference.changed << " of " << before.size());
     CHECK(difference.changed * 50 < static_cast<int>(before.size()));
+}
+
+// A door tile without a secondary tile (0xFFFF in the WED: DOOR1 of AR2001
+// and AR3001, GATE2 of AR1200 and more) keeps its own picture when the door
+// changes state (cmp ax,0xffff 0x5CF989); ours took tile 65535 and drew
+// nothing.
+TEST_CASE("creature render: a door tile without a secondary one keeps its picture", "[render][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CGameArea* pArea = world.pArea;
+    CInfinity* pInfinity = pArea->GetInfinity();
+
+    AreaScope scope(pArea);
+    REQUIRE(scope.Ok());
+    scope.CentreOn(world.pCharacter->GetPos());
+    scope.RenderArea(pArea);
+    const std::vector<DWORD> before = scope.RenderArea(pArea);
+
+    const int x = (pInfinity->nCurrentX + scope.Screen().Width() / 4) / 64;
+    const int y = (pInfinity->nCurrentY + scope.Screen().Height() / 4) / 64;
+    WED_TILEDATA* pTileData = pInfinity->pResWED->GetTileData(0, static_cast<WORD>(x), static_cast<WORD>(y));
+    REQUIRE(pTileData != NULL);
+    const WED_TILEDATA old = *pTileData;
+    pTileData->nSecondary = static_cast<SHORT>(0xFFFF);
+    pTileData->wFlags |= CTiledObject::STATE_SECONDARY_TILE;
+    const std::vector<DWORD> after = scope.RenderArea(pArea);
+    *pTileData = old;
+
+    const CRect rTile = scope.ToScreen(CRect(64 * x, 64 * y, 64 * x + 64, 64 * y + 64));
+    const Difference difference = Compare(before, after, scope.Screen(), rTile);
+    INFO("changed " << difference.changed);
+    CHECK(difference.changed < 200);
 }
