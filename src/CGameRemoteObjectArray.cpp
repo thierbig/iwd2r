@@ -789,7 +789,12 @@ BOOL CGameRemoteObjectArray::ChangeControlOnLoadGame()
 // NOTE: Inlined.
 void CGameRemoteObjectArray::Clean()
 {
-    for (SHORT nIndex = 0; nIndex < m_nArraySize; nIndex++) {
+    // The original walks buckets HIGH to LOW: it starts at m_nArraySize-1 and
+    // steps down (0x59ADF2 dec ax / 0x59AE3C dec in the destructor's inlined
+    // copy at 0x59ADD0; 0x59AAD2 / 0x59AB1F sub ebp,4 / 0x59AB22 dec in the
+    // copy inlined into CGameObjectArray::Clean 0x59A9D0), freeing each
+    // bucket's chain head-first before clearing the head.
+    for (SHORT nIndex = m_nArraySize - 1; nIndex >= 0; nIndex--) {
         CGameRemoteObjectListEntry* node = m_pArray[nIndex];
         while (node != NULL) {
             CGameRemoteObjectListEntry* next = node->pNext;
