@@ -3118,7 +3118,11 @@ SHORT CGameAIBase::MoveView(CPoint dest, int speed)
             field_594 = TRUE;
         }
 
-        if (x != dest.x && y != dest.y) {
+        // 0x45F451 cmp ebx,ebp / 0x45F453 jne 0x45F46B and 0x45F459 cmp
+        // [esp+0x20],ecx / 0x45F45D jne 0x45F46B: either coordinate not yet
+        // at its destination returns ACTION_NORMAL while field_594 stays
+        // set; only BOTH arrived fall through to 0x45F45F (field_594 = 0).
+        if (x != dest.x || y != dest.y) {
             return ACTION_NORMAL;
         }
 
