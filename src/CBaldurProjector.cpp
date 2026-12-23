@@ -26,8 +26,12 @@ void CBaldurProjector::sub_43E300(HBINK bnk)
 
     int nType = m_pfnBinkDDSurfaceType(pSurface);
 
-    int nDestX = (CVideo::SCREENWIDTH - bnk->width) / 2;
-    int nDestY = (CVideo::SCREENHEIGHT - bnk->height) / 2;
+    // Signed, rounding down (0x43E371 sub / 0x43E373 sar): a movie larger than
+    // the screen gives a negative corner and is not drawn. The BINK sizes are
+    // unsigned, so without the casts the corner would be a huge positive one.
+    int nWidth = static_cast<int>(bnk->width);
+    int nDestX = (CVideo::SCREENWIDTH - nWidth) >> 1;
+    int nDestY = (CVideo::SCREENHEIGHT - static_cast<int>(bnk->height)) >> 1;
 
     if (nDestX >= 0 && nDestY >= 0) {
         // 0x43E3AB: the subtitle band sits four font heights above the
@@ -36,7 +40,7 @@ void CBaldurProjector::sub_43E300(HBINK bnk)
         // 0x43E3B5: in widescreen mode (field_4A28) the movie is drawn at
         // twice its native width - the subtitle band follows the widened
         // movie, not the native-width CopyToBuffer position below.
-        int nDestXWide = (CVideo::SCREENWIDTH - bnk->width * ((g_pBaldurChitin->field_4A28 != 0) ? 2 : 1)) / 2;
+        int nDestXWide = (CVideo::SCREENWIDTH - nWidth * ((g_pBaldurChitin->field_4A28 != 0) ? 2 : 1)) / 2;
 
         if (field_65A > 0) {
             field_65A--;
