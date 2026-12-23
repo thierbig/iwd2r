@@ -3551,9 +3551,10 @@ TEST_CASE("notes: the 0x47B150 square match needs both coordinates", "[uimisc][n
 // synthetic MOS resource, the height three lines of the edit's font plus the
 // padding either side clamped to the mosaic's height, and the placement
 // against the panel and the edit. The mosaic's GetSize Demands and Releases
-// its resource, so the synthetic CResMosaic is flagged loaded (0x4|0x10) and
-// carries a high m_nID: CDimm hands back m_pData without touching a file
-// (InternalDemand's shortcut), on a zeroed chitin or the engine's alike.
+// its resource, so the synthetic CResMosaic is flagged loaded and serviced
+// (0x4|0x40; it has no vtable for OnResourceServiced) and carries a high m_nID:
+// CDimm hands back m_pData without touching a file, on a zeroed chitin (with
+// the two locks InternalDemand takes) or the engine's alike.
 TEST_CASE("ime: the composition window's rect follows the font, the mosaic and the panel", "[uimisc][ime]")
 {
     CChitin* pSaved = g_pChitin;
@@ -3561,6 +3562,8 @@ TEST_CASE("ime: the composition window's rect follows the font, the mosaic and t
     if (g_pChitin == NULL) {
         chitinStorage.reset(new unsigned char[sizeof(CChitin)]());
         g_pChitin = reinterpret_cast<CChitin*>(chitinStorage.get());
+        InitializeCriticalSection(&g_pChitin->field_314);
+        InitializeCriticalSection(&g_pChitin->field_2FC);
     }
     struct Restore {
         CChitin* pChitin;
@@ -3581,7 +3584,7 @@ TEST_CASE("ime: the composition window's rect follows the font, the mosaic and t
 
     auto* resStorage = new unsigned char[sizeof(CResMosaic)]();
     auto* res = reinterpret_cast<CResMosaic*>(resStorage);
-    res->dwFlags = CRes::RES_FLAG_0x04 | CRes::RES_FLAG_0x10;
+    res->dwFlags = CRes::RES_FLAG_0x04 | CRes::RES_FLAG_0x40;
     res->m_pData = mos.data();
     res->nSize = static_cast<DWORD>(mos.size());
     res->field_18 = 0;
