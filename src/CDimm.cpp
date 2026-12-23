@@ -514,10 +514,13 @@ void* CDimm::InternalDemand(CRes* pRes)
 
     if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) != 0
         && pRes != field_CE
-        && (pRes->dwFlags & CRes::Flags::RES_FLAG_0x10) != 0) {
+        && (pRes->dwFlags & CRes::Flags::RES_FLAG_0x10) == 0) {
         if (pRes != NULL) {
             if ((pRes->dwFlags & (CRes::Flags::RES_FLAG_0x20 | CRes::Flags::RES_FLAG_0x40)) == 0) {
                 pRes->dwFlags |= CRes::Flags::RES_FLAG_0x20;
+                pRes->OnResourceServiced();
+                pRes->dwFlags &= ~CRes::Flags::RES_FLAG_0x20;
+                pRes->dwFlags |= CRes::Flags::RES_FLAG_0x40;
             }
         }
 
@@ -568,7 +571,7 @@ void* CDimm::InternalDemand(CRes* pRes)
             if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) != 0
                 && (pRes->dwFlags & (CRes::Flags::RES_FLAG_0x20 | CRes::Flags::RES_FLAG_0x40)) == 0) {
                 pRes->dwFlags |= CRes::Flags::RES_FLAG_0x20;
-                pRes->OnResourceFreed();
+                pRes->OnResourceServiced();
                 pRes->dwFlags &= ~CRes::Flags::RES_FLAG_0x20;
                 pRes->dwFlags |= CRes::Flags::RES_FLAG_0x40;
             }
