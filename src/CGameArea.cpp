@@ -2927,6 +2927,13 @@ void CGameArea::DebugDump(const CString& message, BOOLEAN bEchoToScreen)
         POSITION pos = m_entryPoints.GetHeadPosition();
         while (pos != NULL) {
             CAreaFileCharacterEntryPoint* pEntryPoint = m_entryPoints.GetNext(pos);
+            if (pEntryPoint == NULL) {
+                // exe 0x46FD98 cmp eax,ebx / 0x46FD9C je 0x46FDFA: an
+                // entry whose list-node data pointer is NULL is skipped
+                // (the cursor already advanced at 0x46FD9A) instead of
+                // echoed.
+                continue;
+            }
             sTemp.Format("    Entry Point: x=%d, y=%d, Scriptname=%.*s",
                 pEntryPoint->m_startX,
                 pEntryPoint->m_startY,
