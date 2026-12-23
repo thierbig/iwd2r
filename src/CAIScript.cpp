@@ -145,6 +145,10 @@ void CAIScript::Read(CResRef cNewResRef, BOOL playerScript)
 
     CString sText;
 
+    // DEVIATION: the exe requests the resource a second time when it fetches
+    // it from the helper (0x40F33C, 0x40F47D, 0x40F637) but cancels only one
+    // request, so every script read stays requested and is never freed. Ours
+    // requests it once.
     if (playerScript) {
         // NOTE: Lots of inlined stuff from this point.
         CAIPlayerScript cPScript;
