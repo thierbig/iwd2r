@@ -2077,7 +2077,10 @@ void CGameSprite::AIUpdate()
 
                 if (InControl() && !m_timedEffectList.IsTypeOnList(ICEWIND_CGAMEEFFECT_DAYBLINDNESS)) {
                     ITEM_EFFECT effect;
+                    memset(effect.res, 0, sizeof(effect.res));
                     CGameEffect::ClearItemEffect(&effect, ICEWIND_CGAMEEFFECT_DAYBLINDNESS);
+                    // NOTE: The duration type is the WORD constant at 0x8491AA (1).
+                    effect.durationType = 1;
 
                     CGameEffect* pEffect = CGameEffect::DecodeEffect(&effect,
                         GetPos(),
@@ -2724,7 +2727,10 @@ void CGameSprite::AIUpdate()
                         if (InControl()
                             && (m_baseStats.m_generalState & STATE_NONDETECTION) == 0) {
                             ITEM_EFFECT effect;
+                            memset(effect.res, 0, sizeof(effect.res));
                             CGameEffect::ClearItemEffect(&effect, CGAMEEFFECT_NONDETECTION);
+                            // NOTE: The duration type is the WORD constant at 0x8491AA (1).
+                            effect.durationType = 1;
 
                             CGameEffect* pEffect = CGameEffect::DecodeEffect(&effect,
                                 GetPos(),

@@ -7505,6 +7505,67 @@ TEST_CASE("sprite: AIUpdate merges the global tint into the area tint for infrav
     ClearMessages();
 }
 
+// The original gives both effects duration type 1 (the WORD at 0x8491AA, read
+// at 0x6F6985 and 0x6F8DA5): with 0 the next effect pass drops them again.
+TEST_CASE("sprite: the daylight penalty and a deep gnome's nondetection stay on", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    ClearMessages();
+
+    // AR1000 is outdoors with day and night; noon.
+    REQUIRE((pArea->GetHeader()->m_areaType & 0x43) == 0x3);
+    pGame->GetWorldTimer()->m_gameTime = 12 * CTimerWorld::TIMESCALE_MSEC_PER_HOUR;
+
+    const auto tick = [&](BYTE nRace, BYTE nSubRace) {
+        // The update puts the character's own race back, so change that.
+        for (CAIObjectType* pType : { &pCharacter->m_typeAI, &pCharacter->m_startTypeAI, &pCharacter->m_liveTypeAI }) {
+            pType->m_nRace = nRace;
+            pType->m_nSubRace = nSubRace;
+        }
+        pCharacter->GetBaseStats()->m_subrace = nSubRace;
+        for (int i = 0; i < 6; i++) {
+            pGame->GetWorldTimer()->m_gameTime++;
+            g_pChitin->nAUCounter++;
+            pCharacter->AIUpdate();
+            g_pBaldurChitin->GetMessageHandler()->AsynchronousUpdate();
+        }
+    };
+
+    tick(CAIOBJECTTYPE_R_ELF, CAIOBJECTTYPE_SUBRACE_ELF_DROW);
+    CHECK(pCharacter->GetTimedEffectList()->IsTypeOnList(ICEWIND_CGAMEEFFECT_DAYBLINDNESS) == TRUE);
+
+    // Midnight takes it off.
+    pGame->GetWorldTimer()->m_gameTime = 24 * CTimerWorld::TIMESCALE_MSEC_PER_HOUR;
+    tick(CAIOBJECTTYPE_R_ELF, CAIOBJECTTYPE_SUBRACE_ELF_DROW);
+    CHECK(pCharacter->GetTimedEffectList()->IsTypeOnList(ICEWIND_CGAMEEFFECT_DAYBLINDNESS) == FALSE);
+
+    // With type 1 nondetection (0x4B4C60's permanent arm) goes to the base
+    // state, not only the derived one.
+    pCharacter->GetBaseStats()->m_generalState &= ~STATE_NONDETECTION;
+    // This part runs only while the world does.
+    const BOOLEAN bOldTimer = pGame->GetWorldTimer()->m_active;
+    pGame->GetWorldTimer()->m_active = TRUE;
+    tick(CAIOBJECTTYPE_R_GNOME, CAIOBJECTTYPE_SUBRACE_GNOME_DEEP);
+    CHECK((pCharacter->GetBaseStats()->m_generalState & STATE_NONDETECTION) != 0);
+    pGame->GetWorldTimer()->m_active = bOldTimer;
+    ClearMessages();
+}
+
 TEST_CASE("sprite: turn undead with nothing in range draws the affected count and does nothing", "[ai][data]")
 {
     if (DataDir() == nullptr) {
