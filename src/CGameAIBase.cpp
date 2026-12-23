@@ -4506,18 +4506,26 @@ SHORT CGameAIBase::DisplayString(CGameAIBase* sprite)
     strRes.szText.TrimLeft();
 
     if (sprite->m_typeAI.GetEnemyAlly() == CAIObjectType::EA_PC) {
-        if (strRes.cSound.m_nLooping == 0) {
-            strRes.cSound.SetFireForget(TRUE);
-        }
+        // exe 0x46571a-0x465720: gate the whole sound block on the TLK
+        // entry's wave resource (pRes == NULL skips SetFireForget,
+        // SetChannel and Play, but still falls into the szText compare);
+        // the else arm (0x4657b4) has no such gate.
+        if (strRes.cSound.pRes != NULL) {
+            if (strRes.cSound.m_nLooping == 0) {
+                strRes.cSound.SetFireForget(TRUE);
+            }
 
-        if (sprite->GetObjectType() == TYPE_SPRITE) {
-            strRes.cSound.SetChannel(static_cast<CGameSprite*>(sprite)->GetChannel(),
-                reinterpret_cast<DWORD_PTR>(m_pArea));
-        } else {
-            strRes.cSound.SetChannel(14, reinterpret_cast<DWORD_PTR>(m_pArea));
-        }
+            if (sprite->GetObjectType() == TYPE_SPRITE) {
+                strRes.cSound.SetChannel(static_cast<CGameSprite*>(sprite)->GetChannel(),
+                    reinterpret_cast<DWORD_PTR>(m_pArea));
+            } else {
+                strRes.cSound.SetChannel(14, reinterpret_cast<DWORD_PTR>(m_pArea));
+            }
 
-        strRes.cSound.Play(m_pos.x, m_pos.y, 0, FALSE);
+            // exe 0x465762: 1-arg Play(0); the else arm (0x4657f4) keeps
+            // the 4-arg positional Play below.
+            strRes.cSound.Play(FALSE);
+        }
 
         if (strRes.szText != "") {
             g_pBaldurChitin->GetBaldurMessage()->DisplayTextRef(name,
