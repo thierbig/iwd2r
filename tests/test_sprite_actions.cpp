@@ -2526,6 +2526,44 @@ TEST_CASE("sprite: a weapon set change takes off the old set and selects the new
     ClearMessages();
 }
 
+// 0x70782F: when no swing is rolled the sprite takes its idle sequence. The
+// default attack, used when the wielded slot is empty, has no swing chances.
+TEST_CASE("sprite: an attack sequence without a weapon in the wielded slot ends idle", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    REQUIRE(pCharacter->GetArea() != NULL);
+
+    CGameSpriteEquipment& equipment = pCharacter->m_equipment;
+    const BYTE nSlot = 46;
+    CItem* pOld = equipment.m_items[nSlot];
+    equipment.m_items[nSlot] = NULL;
+    equipment.m_selectedWeapon = nSlot;
+    equipment.m_selectedWeaponAbility = 0;
+
+    pCharacter->SetSequence(CGameSprite::SEQ_ATTACK);
+    CHECK(pCharacter->m_nSequence == pCharacter->GetIdleSequence());
+    CHECK(equipment.m_selectedWeapon == CGameSpriteEquipment::SLOT_FIST);
+
+    // With the fist wielded a swing is always rolled; a character's
+    // animation answers SEQ_ATTACK for each of the three.
+    pCharacter->SetSequence(CGameSprite::SEQ_ATTACK);
+    CHECK(pCharacter->m_nSequence == CGameSprite::SEQ_ATTACK);
+
+    equipment.m_items[nSlot] = pOld;
+    ClearMessages();
+}
+
 TEST_CASE("game: ClearCharacterSlot leaves an area count of 0xFF alone", "[ai][data]")
 {
     if (DataDir() == nullptr) {

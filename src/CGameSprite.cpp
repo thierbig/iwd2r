@@ -6993,6 +6993,7 @@ void CGameSprite::SetSequence(SHORT nSequence)
     SHORT nDirection = m_nDirection & 0xFE;
     CItem* curWeapon;
     const ITEM_ABILITY* curAttack;
+    int index = 0;
 
     switch (nSequence) {
     case SEQ_ATTACK:
@@ -7012,7 +7013,7 @@ void CGameSprite::SetSequence(SHORT nSequence)
         if (curAttack->type != 2) {
             LONG totalProb = 0;
             LONG prob = rand() % 100 + 1;
-            for (int index = 0; index < 6 && prob > totalProb; index++) {
+            for (; index < 6 && prob > totalProb; index++) {
                 totalProb += curAttack->attackProbability[index];
                 if (prob <= totalProb) {
                     switch (index) {
@@ -7041,7 +7042,9 @@ void CGameSprite::SetSequence(SHORT nSequence)
             curWeapon->Release();
         }
 
-        if (nSequence == SEQ_HEAD_TURN) {
+        // No swing was rolled (0x70782F): the default attack, used without a
+        // weapon, has no swing chances, and no animation takes SEQ_ATTACK.
+        if (index == 6) {
             // NOTE: Uninline.
             nSequence = GetIdleSequence();
         }
