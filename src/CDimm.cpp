@@ -2403,9 +2403,9 @@ void CDimm::ServiceRequest(CRes* pRes, DWORD nBytesToRead)
 
         if (field_274 != NULL) {
             RESID nResID = pRes->GetID();
-            if ((nResID >> 20) >= m_nResFiles
-                && ((nResID & 0xFFF00000) < 0xFC000000
-                    || (pRes->dwFlags & (CRes::Flags::RES_FLAG_0x04 | CRes::Flags::RES_FLAG_0x10)) != 0)) {
+            if (((nResID >> 20) >= m_nResFiles
+                    && (nResID & 0xFFF00000) < 0xFC000000)
+                || (pRes->dwFlags & (CRes::Flags::RES_FLAG_0x04 | CRes::Flags::RES_FLAG_0x10)) != 0) {
                 pRes->dwFlags &= ~CRes::Flags::RES_FLAG_0x10;
                 field_274 = NULL;
             } else {
@@ -2504,7 +2504,7 @@ void CDimm::ServiceRequest(CRes* pRes, DWORD nBytesToRead)
             if (field_274 != NULL) {
                 if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) != 0) {
                     if (pRes->m_pData != NULL) {
-                        if (pRes->m_pCurrentList == &m_lRequestedLow
+                        if (pRes->m_pCurrentList == &m_lRequestedHigh
                             || pRes->m_pCurrentList == &m_lRequestedMedium
                             || pRes->m_pCurrentList == &m_lRequestedLow) {
                             if (pRes->m_pCurrentListPos != NULL && pRes->m_pCurrentList != NULL) {
@@ -2637,7 +2637,7 @@ void CDimm::ServiceRequest(CRes* pRes)
             if (field_270 != NULL) {
                 if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) != 0) {
                     if (pRes->m_pData != NULL) {
-                        if (pRes->m_pCurrentList == &m_lRequestedLow
+                        if (pRes->m_pCurrentList == &m_lRequestedHigh
                             || pRes->m_pCurrentList == &m_lRequestedMedium
                             || pRes->m_pCurrentList == &m_lRequestedLow) {
                             if (pRes->m_pCurrentListPos != NULL && pRes->m_pCurrentList != NULL) {
