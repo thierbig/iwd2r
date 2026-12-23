@@ -427,3 +427,66 @@ TEST_CASE("character screen: the main panel enables Level Up with the experience
     pCharacter->UpdateMainPanel(TRUE);
     CHECK_FALSE(pLevelUp->m_bEnabled);
 }
+
+// The minus button of the feats popup's tenth row (control 33): the exe's
+// jump table (0x623524) sends it to the same case as the other minus buttons.
+TEST_CASE("character generation: every feat row's plus and minus buttons work", "[character][chargen][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    NewGameWithOneCharacter(cre, "Probe");
+    CGameSprite* pSprite = PartySprite();
+    REQUIRE(pSprite != NULL);
+
+    CScreenCreateChar* pCreateChar = g_pBaldurChitin->m_pEngineCreateChar;
+    const INT nOldSprite = pCreateChar->m_nGameSprite;
+    pCreateChar->m_nGameSprite = pSprite->GetId();
+    pCreateChar->SummonPopup(55, pSprite);
+    REQUIRE(pCreateChar->GetTopPopup() != NULL);
+    REQUIRE(pCreateChar->GetTopPopup()->m_nID == 55);
+
+    const CRuleTables& ruleTables = g_pBaldurChitin->GetObjectGame()->GetRuleTables();
+    int nRows = 0;
+    for (INT nRow = 0; nRow < 10; nRow++) {
+        // Scroll to where this row shows a feat the character can take.
+        SHORT nTop;
+        for (nTop = 0; nTop + nRow < CGAMESPRITE_FEAT_NUMFEATS; nTop++) {
+            if (pSprite->sub_763A40(ruleTables.GetFeatId(nTop + nRow), 1))
+                break;
+        }
+        if (nTop + nRow >= CGAMESPRITE_FEAT_NUMFEATS)
+            continue;
+        CAPTURE(nRow, nTop);
+        const DWORD nFeat = ruleTables.GetFeatId(nTop + nRow);
+        CUIPanel* pPanel = pCreateChar->GetTopPopup();
+        auto* pPlus = static_cast<CUIControlButtonPlusMinus*>(pPanel->GetControl(14 + 2 * nRow));
+        auto* pMinus = static_cast<CUIControlButtonPlusMinus*>(pPanel->GetControl(15 + 2 * nRow));
+        REQUIRE(pPlus != NULL);
+        REQUIRE(pMinus != NULL);
+
+        pCreateChar->m_nTopFeat = nTop;
+        pCreateChar->m_nExtraFeats = 1;
+        pCreateChar->m_storedFeats[nFeat] = pSprite->GetFeatValue(nFeat);
+        const INT nBefore = pSprite->GetFeatValue(nFeat);
+        pPlus->AdjustValue();
+        CHECK(pSprite->GetFeatValue(nFeat) == nBefore + 1);
+        CHECK(pCreateChar->m_nExtraFeats == 0);
+        pMinus->AdjustValue();
+        CHECK(pSprite->GetFeatValue(nFeat) == nBefore);
+        CHECK(pCreateChar->m_nExtraFeats == 1);
+        nRows++;
+    }
+    CHECK(nRows == 10);
+
+    pCreateChar->DismissPopup(pSprite);
+    pCreateChar->m_nGameSprite = nOldSprite;
+}
