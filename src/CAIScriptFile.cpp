@@ -2494,7 +2494,15 @@ SHORT CAIScriptFile::DecodeActionType(CString IDLine, LONG& paramCount)
                 return 14;
             }
         }
-    } else if (paramType == CString('S')) {
+    } else {
+        // 0x41f612 je 0x41f8ca: when the second top-level 'I' compare
+        // fails, the exe assigns paramType = 'S' (op=(TCHAR) 0x7fa827 at
+        // 0x41f8ca-0x41f8d8, no compare) and enters the S-body
+        // unconditionally -- there is no 'S' check at this level, so a
+        // GetParameterType token outside {P,O,A,I,S} must fall through
+        // here (ours' GetParameterType returns ReadToChar(param, ':') and
+        // can produce any colon-free prefix).
+        paramType = 'S';
         param = GetParameter(2, IDLine);
         if (param == "") {
             paramCount = 1;
