@@ -762,7 +762,9 @@ int CPathSearch::FindPath(POINT* startPoint, POINT* goalPoints, int nGoalPoints,
                                     m_pListGrid[childPosition] = childNode;
                                 }
                                 childNode->m_costStart = newCostStart;
-                                childNode->m_costTotal = newCostStart + EstimateCost(childPosition, goalPositions, nGoalPoints);
+                                // NOTE: With no goal on the map the estimate is 0x7FFFFFFD
+                                // and the sum wraps (0x51E6D9).
+                                childNode->m_costTotal = static_cast<LONG>(static_cast<DWORD>(newCostStart) + EstimateCost(childPosition, goalPositions, nGoalPoints));
                                 childNode->m_pathNodePrev = bestIncomplete;
                                 if (!childNode->m_fIsOpen) {
                                     InsertOpenList(childNode);
@@ -774,7 +776,8 @@ int CPathSearch::FindPath(POINT* startPoint, POINT* goalPoints, int nGoalPoints,
             }
         }
 
-        if (currentNode->m_costTotal - currentNode->m_costStart > bestIncomplete->m_costTotal - bestIncomplete->m_costStart) {
+        if (static_cast<LONG>(static_cast<DWORD>(currentNode->m_costTotal) - currentNode->m_costStart)
+            > static_cast<LONG>(static_cast<DWORD>(bestIncomplete->m_costTotal) - bestIncomplete->m_costStart)) {
             currentNode = bestIncomplete;
         }
 

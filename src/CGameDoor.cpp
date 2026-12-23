@@ -1224,9 +1224,10 @@ static STRREF ToggleDoorLockedText(CGameDoor* pDoor)
 // listener's distance.
 static BYTE ToggleDoorSoundPriority(const CPoint& ptListener, const CPoint& pos)
 {
-    LONG dx = ptListener.x - pos.x;
-    LONG dy = ptListener.y - pos.y;
-    LONG nPriority = 99 - ((dy * dy / 144 + dx * dx / 256) * 99) / 6400;
+    // The squares wrap at 32 bits (0x48A13A, 0x48A140): a door far off the map.
+    DWORD dx = ptListener.x - pos.x;
+    DWORD dy = ptListener.y - pos.y;
+    LONG nPriority = 99 - static_cast<LONG>((static_cast<LONG>(dy * dy) / 144 + static_cast<LONG>(dx * dx) / 256) * 99u) / 6400;
     if (nPriority < 0) {
         nPriority = 0;
     }

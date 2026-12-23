@@ -105,8 +105,9 @@ CVariable& CVariable::operator=(const CVariable& other)
 int CVariableHashBase::Hash(CString sName)
 {
     int length = sName.GetLength();
-    int v1 = 0;
-    int v3 = 1;
+    // The sum and the product wrap at 32 bits (0x54FB14, 0x54FB19).
+    DWORD v1 = 0;
+    DWORD v3 = 1;
 
     // Each character's low bits (& 0x2F) times its prime (0x54FB07).
     for (int index = 0; index < length && index < 32; index++) {

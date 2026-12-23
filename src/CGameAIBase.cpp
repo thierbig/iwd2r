@@ -3509,7 +3509,8 @@ SHORT CGameAIBase::SendTrigger(CGameAIBase* sprite)
 SHORT CGameAIBase::Wait()
 {
     if (m_actionCount == 0) {
-        m_curAction.m_specificID *= 15;
+        // Wraps at 32 bits (0x4600C0).
+        m_curAction.m_specificID = static_cast<LONG>(static_cast<DWORD>(m_curAction.m_specificID) * 15);
     }
 
     m_curAction.m_specificID--;

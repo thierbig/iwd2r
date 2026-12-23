@@ -736,7 +736,9 @@ LONG CGameArea::GetNearest(LONG startObject, const CAIObjectType& type, SHORT ra
         }
 
         INT xTarget = pTarget->GetPos().x;
-        LONG dy = (yStart - 4 * pTarget->GetPos().y / 3) * (yStart - 4 * pTarget->GetPos().y / 3);
+        // The squares wrap at 32 bits, as the exe's: an object far off the map.
+        DWORD nYDiff = yStart - 4 * pTarget->GetPos().y / 3;
+        LONG dy = static_cast<LONG>(nYDiff * nYDiff);
         if (dy >= nBest) {
             return FALSE;
         }
@@ -767,7 +769,8 @@ LONG CGameArea::GetNearest(LONG startObject, const CAIObjectType& type, SHORT ra
             return TRUE;
         }
 
-        LONG nDistance = (xStart - xTarget) * (xStart - xTarget) + dy;
+        DWORD nXDiff = xStart - xTarget;
+        LONG nDistance = static_cast<LONG>(nXDiff * nXDiff + dy);
         if (nNearest == 0) {
             if (nDistance < nBest) {
                 nBest = nDistance;
@@ -949,7 +952,9 @@ LONG CGameArea::sub_46BAD0(LONG startObject, const CAIObjectType& type, SHORT ra
         }
 
         INT xTarget = pTarget->GetPos().x;
-        LONG dy = (yStart - 4 * pTarget->GetPos().y / 3) * (yStart - 4 * pTarget->GetPos().y / 3);
+        // The squares wrap at 32 bits, as the exe's: an object far off the map.
+        DWORD nYDiff = yStart - 4 * pTarget->GetPos().y / 3;
+        LONG dy = static_cast<LONG>(nYDiff * nYDiff);
         if (dy >= nDistances[nNearest]) {
             return FALSE;
         }
@@ -979,7 +984,8 @@ LONG CGameArea::sub_46BAD0(LONG startObject, const CAIObjectType& type, SHORT ra
             return TRUE;
         }
 
-        LONG nDistance = (xStart - xTarget) * (xStart - xTarget) + dy;
+        DWORD nXDiff = xStart - xTarget;
+        LONG nDistance = static_cast<LONG>(nXDiff * nXDiff + dy);
         for (SHORT nIndex = 0; nIndex < nCount; nIndex++) {
             if (nDistance < nDistances[nIndex]) {
                 memmove(&nDistances[nIndex + 1], &nDistances[nIndex], (nNearest - nIndex) * sizeof(LONG));
@@ -1339,12 +1345,15 @@ void CGameArea::GetAllInRange(POSITION posVertList, const CPoint& center, const 
         }
 
         const CPoint& ptObject = pObject->GetPos();
-        LONG dy = (pt.y - 4 * ptObject.y / 3) * (pt.y - 4 * ptObject.y / 3);
+        // The squares wrap at 32 bits, as the exe's: an object far off the map.
+        DWORD nYDiff = pt.y - 4 * ptObject.y / 3;
+        LONG dy = static_cast<LONG>(nYDiff * nYDiff);
         if (dy >= range * range + 1) {
             return FALSE;
         }
 
-        if ((pt.x - ptObject.x) * (pt.x - ptObject.x) + dy < range * range + 1
+        DWORD nXDiff = pt.x - ptObject.x;
+        if (static_cast<LONG>(nXDiff * nXDiff + dy) < range * range + 1
             && pObject->GetAIType().OfType(type, checkForNonSprites, !checkForNonSprites)
             && (!lineOfSight
                 || CheckLOS(center, pObject->GetPos(), terrainTable, FALSE))
