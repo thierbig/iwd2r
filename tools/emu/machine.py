@@ -694,6 +694,24 @@ class Machine:
             # it drops from the write sequence; the calls lane carries it.
             ecx = uc.reg_read(UC_X86_REG_ECX)
             val = spec.get('val', 0) & 0xFFFFFFFF
+            via = spec.get('via')
+            if via == 'stack0':
+                # UDT-return getters (CString::Left/Right, GetString1): VC6
+                # hands the hidden sret slot in as the first stack arg while
+                # ECX is the source `this`.  Store through the sret slot and
+                # hand the slot back as the by-value result.
+                tgt = stack_args[0]
+                retval = tgt
+            elif via == 'ecx_deref_arg0':
+                # operator=(const CString&)/copy-ctor shape: *this := the
+                # source object's buffer pointer (share without refcount
+                # traffic); ECX is `this`, stack_args[0] the source ref.
+                val = struct.unpack('<I', uc.mem_read(stack_args[0], 4))[0]
+                tgt = ecx
+                retval = ecx
+            else:
+                tgt = ecx
+                retval = spec.get('ret', 0)
             if 'cstr_vals' in spec:
                 # Keyed by the LPCTSTR literal's CONTENT: one caller can
                 # build two different strings through the same ctor call
@@ -702,9 +720,8 @@ class Machine:
                 raw = bytes(uc.mem_read(stack_args[0] & 0xFFFFFFFF, 16))
                 val = spec['cstr_vals'].get(raw.split(b'\0')[0],
                                             val) & 0xFFFFFFFF
-            uc.mem_write(ecx, struct.pack('<I', val))
-            self._rec_write(ecx, 4, val)
-            retval = spec.get('ret', 0)
+            uc.mem_write(tgt, struct.pack('<I', val))
+            self._rec_write(tgt, 4, val)
         elif action == 'setat_char':
             # thiscall CString::SetAt(i, ch) primitive: store stack_args[1]'s
             # low byte at m_pchData[stack_args[0]] and return 0.  Only one
