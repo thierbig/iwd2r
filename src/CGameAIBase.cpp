@@ -2885,10 +2885,11 @@ void CGameAIBase::ApplyTriggers()
 
             switch (pTrigger->m_triggerID) {
             case CAITRIGGER_ATTACKEDBY:
+                m_lAttackStyle = pTrigger->m_specificID;
                 AutoPause(2);
                 if (!m_lAttacker.Equal(pTrigger->GetCause())
-                    && (g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(m_id) != -1
-                        || g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(pTrigger->GetCause().GetInstance()) != -1)) {
+                    && (g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(m_id) == -1
+                        || g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(pTrigger->GetCause().GetInstance()) == -1)) {
                     m_lAttacker.Set(pTrigger->GetCause());
                     message = new CMessageSetLastObject(pTrigger->GetCause(),
                         CAITRIGGER_ATTACKEDBY,
