@@ -5548,7 +5548,7 @@ void CGameArea::OnActionButtonClickGround(const CPoint& pt)
 
         if (m_search.GetLOSCost(CPoint(pt.x / CPathSearch::GRID_SQUARE_SIZEX, pt.y / CPathSearch::GRID_SQUARE_SIZEY), m_terrainTable, nTableIndex, FALSE) != CPathSearch::COST_IMPASSABLE) {
             BYTE nIconIndex = pGame->GetIconIndex();
-            if (nIconIndex != 20 && nIconIndex != -1) {
+            if (nIconIndex != 20 && nIconIndex != 255) {
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameArea.cpp
                 // __LINE__: 6200
                 UTIL_ASSERT(FALSE);
