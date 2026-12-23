@@ -926,8 +926,8 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
     do {
         if ((findFileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != FILE_ATTRIBUTE_DIRECTORY) {
             sFileName = findFileData.cFileName;
-            if (sFileName != sSaveFileName
-                && sFileName != sMainSaveFileName
+            if (sFileName.CompareNoCase(sSaveFileName) != 0
+                && sFileName.CompareNoCase(sMainSaveFileName) != 0
                 && strnicmp(findFileData.cFileName, "ICEWIND2.GAM", 10) != 0
                 && strnicmp(sFileName.Right(3), "BMP", 3) != 0
                 && strnicmp(findFileData.cFileName, "WORLDMAP.WMP", 12) != 0
