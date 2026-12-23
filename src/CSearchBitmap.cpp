@@ -478,7 +478,11 @@ void CSearchBitmap::Uninit()
         delete m_pDynamicCost;
         m_pDynamicCost = NULL;
     }
-    m_resSearch.GetRes()->Release();
+    // The exe calls CResBitmap::DecrementDemands (0x5484B6 -> 0x77F190)
+    // on the CResHelper::pRes at CVidBitmap+0xA4, not CResBitmap::Release;
+    // Release is ours' lock-taking variant and would take the CSingleLock
+    // the exe never takes here.
+    m_resSearch.GetRes()->DecrementDemands();
 }
 
 // 0x5484C0
