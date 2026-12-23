@@ -614,6 +614,42 @@ class UnicornGatedTests(unittest.TestCase):
             rets.append(m.calls[-1][2])
         self.assertEqual(rets, ['0x00000007', '0x00000008', '0x00000000'])
 
+    def test_stub_python_action_and_file_model(self):
+        """A stub whose action is a Python function (lib_model.py): it does
+        the work, records by content, or not at all when it returns None."""
+        import struct
+        import lib_model
+        import machine
+        from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_ESP
+        if not self.ORIG.exists():
+            self.skipTest('original exe not present')
+        m = machine.Machine('orig', machine.PeImage(self.ORIG), machine.STUB_PAGE,
+                            'cdecl', machine.BLK_LO, 0x40, [])
+        lib = lib_model.Lib(m, 'orig', {f'{k}_orig': lib_model.extra('cstring', 'cfile')[f'{k}_orig']
+                                        for k in ('s_append_lit', 'f_open', 'f_read')},
+                            files={'T\\a.are': b'hello'})
+        m.entry_esp = machine.ESP0
+        cell, obj, buf = (lib.frame_block(16) for _ in range(3))
+
+        def call(name, ecx, *args):
+            esp = machine.ESP0 - 0x40
+            m.uc.mem_write(esp, struct.pack(f'<{len(args) + 1}I', machine.RET_MAGIC, *args))
+            m.uc.reg_write(UC_X86_REG_ESP, esp)
+            m.uc.reg_write(UC_X86_REG_ECX, ecx)
+            m._apply_stub(m.stubs[lib_model.HELPERS[name][1][0]])
+            self.assertEqual(m.uc.reg_read(UC_X86_REG_ESP), esp + 4 + 4 * len(args))
+            return m.uc.reg_read(UC_X86_REG_EAX)
+
+        lib.put(cell, b'T\\')
+        call('s_append_lit', cell, lib.new_chars(b'A.ARE'))
+        self.assertEqual(lib.get(cell), b'T\\A.ARE')
+        self.assertTrue(m.calls[-1][3])                       # no effect: not compared
+        self.assertEqual(call('f_open', obj, lib.u32(cell), 0x8000, 0), 1)
+        self.assertEqual(m.calls[-1], ['f_open', [b'T\\A.ARE', '0x8000'], None, False])
+        self.assertEqual(call('f_read', obj, buf, 8), 5)
+        self.assertEqual(bytes(m.uc.mem_read(buf, 5)), b'hello')
+        self.assertEqual(call('f_open', obj, lib.new_chars(b'T\\b.are'), 0, 0), 0)
+
     def test_stub_sized_writes(self):
         """'writes' / 'rets_writes' items may be (value, nbytes) for a
         sub-dword store: only the low nbytes land in memory and the
