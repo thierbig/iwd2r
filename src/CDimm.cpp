@@ -1316,7 +1316,7 @@ int CDimm::FindDirectoryInDirectoryList(const CString& sDirName)
 }
 
 // 0x786180
-BOOL CDimm::FindFileInDirectoryList(const CString& sDirName, CString& sFileName)
+BOOL CDimm::FindFileInDirectoryList(const CString& sFileName, CString& sDirName)
 {
     CFileFind fileFind;
     CString v1;
@@ -1324,8 +1324,8 @@ BOOL CDimm::FindFileInDirectoryList(const CString& sDirName, CString& sFileName)
     POSITION pos = m_lDirectories.GetHeadPosition();
     while (pos != NULL) {
         v1 = m_lDirectories.GetAt(pos);
-        if (fileFind.FindFile(sDirName + v1)) {
-            sFileName = v1;
+        if (fileFind.FindFile(v1 + sFileName)) {
+            sDirName = v1;
             return TRUE;
         }
 
