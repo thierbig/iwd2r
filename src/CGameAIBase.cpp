@@ -88,7 +88,8 @@ CGameAIBase::CGameAIBase()
     m_lSeen.Set(CAIObjectType::NOONE);
     m_lTalkedTo.Set(CAIObjectType::NOONE);
     m_lHeard.Set(CAIObjectType::NOONE);
-    field_306.Set(CAIObjectType::NOONE);
+    // field_306 gets its ctor but NOT a Set(NOONE) call in the exe
+    // (ctor block 0x44c633/0x44c641; Set block 0x44c7d2..0x44c8a5 skips 0x306)
     field_342.Set(CAIObjectType::NOONE);
     field_37E.Set(CAIObjectType::NOONE);
     field_3BA.Set(CAIObjectType::NOONE);
@@ -125,7 +126,7 @@ CGameAIBase::CGameAIBase()
     field_594 = 0;
     field_595 = 1;
     field_596 = 0;
-    m_randValue = rand() & 0x7FFF;
+    m_randValue = rand() % 32767; // exe 0x44ca94 cdq / 0x44ca9a mov ecx,0x7fff / 0x44ca9f idiv ecx
 }
 
 // 0x44D160
