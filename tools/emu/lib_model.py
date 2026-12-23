@@ -55,6 +55,7 @@ HELPERS = {
     's_append_ch': ('cstring', (0x7FCFD1, T, 1), ('??YCString@@QAEAAV0@D@Z', T, 1)),
     's_trimright': ('cstring', (0x7FAEFB, T, 0), ('?TrimRight@CString@@QAEXXZ', T, 0)),
     's_trimleft': ('cstring', (0x7FAF47, T, 0), ('?TrimLeft@CString@@QAEXXZ', T, 0)),
+    's_makeupper': ('cstring', (0x7FD0F0, T, 0), ('?MakeUpper@CString@@QAEXXZ', T, 0)),
     's_left': ('cstring', (0x7FAA72, T, 2), ('?Left@CString@@QBE?AV1@H@Z', T, 2)),
     's_right': ('cstring', (0x7FA9F6, T, 2), ('?Right@CString@@QBE?AV1@H@Z', T, 2)),
     's_find_ch': ('cstring', (0x7FD095, T, 1), ('?Find@CString@@QBEHD@Z', T, 1)),
@@ -74,6 +75,7 @@ HELPERS = {
     'c_strncmp': ('crt', (0x7E9A30, C, 3), (('import', 'strncmp'), C, 3)),
     'c_strtol': ('crt_num', (0x7E7BCD, C, 3), (('import', 'strtol'), C, 3)),
     'c_sscanf': ('crt_num', (0x7E7B99, C, 8), (('map', '_sscanf'), C, 8)),
+    'c_strncpy': ('crt_str', (0x7E83A0, C, 3), (('import', 'strncpy'), C, 3)),
     # --- block moves: inlined by the exe, runtime imports in ours ---
     'c_memset': ('mem_ours', None, (('import', 'memset'), C, 3)),
     'c_memcpy': ('mem_ours', None, (('import', 'memcpy'), C, 3)),
@@ -357,6 +359,10 @@ class Lib:
         self.put(a[0], self.get(a[0]).lstrip(b' \t\n\v\f\r'))
         return 0, None
 
+    def s_makeupper(self, m, a):
+        self.put(a[0], self.get(a[0]).upper())
+        return 0, None
+
     def s_left(self, m, a):
         self.put(a[1], self.get(a[0])[:max(_signed(a[2]), 0)])
         return a[1], None
@@ -433,7 +439,10 @@ class Lib:
         return self._cmp(self.chars(a[0]).lower(), self.chars(a[1]).lower()), None
 
     def _upto(self, ptr, n):
-        return bytes(self.m.uc.mem_read(ptr, n)).split(b'\0')[0]
+        out = bytearray()
+        while len(out) < n and (b := self.m.uc.mem_read(ptr + len(out), 1)[0]):
+            out.append(b)
+        return bytes(out)
 
     def c_strncmp(self, m, a):
         return self._cmp(self._upto(a[0], a[2]), self._upto(a[1], a[2])), None
@@ -469,6 +478,9 @@ class Lib:
         if self.m._region(dst)[0] not in ('stack', 'other'):
             self.m._rec_write_bytes(dst, data)
         return dst, None
+
+    def c_strncpy(self, m, a):
+        return self._copy_in(a[0], self._upto(a[1], a[2]).ljust(a[2], b'\0'))
 
     def c_memset(self, m, a):
         return self._copy_in(a[0], bytes([a[1] & 0xFF]) * a[2])
