@@ -340,7 +340,7 @@ void CDimmKeyTable::RescanDirectoryNumberAndName(int nDirNumber, const CString& 
                 if (nType != 0) {
                     char temp[RESREF_SIZE] = { 0 };
                     memcpy(temp, findFileData.cFileName, min(pos, RESREF_SIZE));
-                    AddKey(CResRef(temp), nType, (~nDirNumber) << 20);
+                    AddKey(CResRef(temp), nType, static_cast<DWORD>(~nDirNumber) << 20);
                 }
             }
         } while (FindNextFileA(hFindFile, &findFileData));

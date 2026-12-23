@@ -130,7 +130,7 @@ BOOL CDimm::AddTemporaryKey(const CString& sDirName, CResRef cResRef, USHORT nTy
 
     // DEVIATION: see AddToDirectoryList; no lock in the exe.
     EnterCriticalSection(&(g_pChitin->field_314));
-    m_cKeyTable.AddKey(cResRef, nType, ~dirValue << 20);
+    m_cKeyTable.AddKey(cResRef, nType, static_cast<DWORD>(~dirValue) << 20);
     LeaveCriticalSection(&(g_pChitin->field_314));
 
     m_bTemporaryKeyAdd = TRUE;
@@ -2973,7 +2973,7 @@ BOOL CDimm::WriteResourceWithData(const CString& sDirName, CRes* pRes, LPVOID lp
         }
     }
 
-    RESID nID = (pRes->GetID() & 0xFFFFF) | (~FindDirectoryInDirectoryList(sDirName) << 20);
+    RESID nID = (pRes->GetID() & 0xFFFFF) | (static_cast<DWORD>(~FindDirectoryInDirectoryList(sDirName)) << 20);
     CResRef cResRef = pRes->GetResRef();
     USHORT nType = pRes->GetType();
 

@@ -717,9 +717,9 @@ void CProjectileBAM::UpdateBasedOnTargetPoint(LONG x, LONG y)
         m_deltaX = 1;
         m_deltaY = 1;
     } else {
-        m_deltaX = (dx << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+        m_deltaX = dx * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
         m_targetPos.x = x;
-        m_deltaY = (dy << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+        m_deltaY = dy * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
         m_targetPos.y = y;
         m_deltaX += m_driftX;
         m_deltaY += m_driftY;
@@ -1162,8 +1162,8 @@ void CProjectileExploding::Fire(CGameArea* pArea, LONG source, LONG target, CPoi
     if (nDist == 0) {
         OnArrival();
     } else {
-        m_deltaX = (nDeltaX << CParticle::RESOLUTION_INC) * m_speed / nDist;
-        m_deltaY = (nDeltaY << CParticle::RESOLUTION_INC) * m_speed / nDist;
+        m_deltaX = nDeltaX * (1 << CParticle::RESOLUTION_INC) * m_speed / nDist;
+        m_deltaY = nDeltaY * (1 << CParticle::RESOLUTION_INC) * m_speed / nDist;
 
         // 0x52DD23-0x52DD4D: aim through the static two-point GetDirection
         // with both points' y rescaled by *4/3 (the exe's signed /3).
@@ -1361,12 +1361,12 @@ void CProjectileExplodingWeapon::AIUpdate()
                     LONG nRandX = rand();
                     LONG nRandY = rand();
 
-                    LONG nDivisor = nChunk == 0 ? (m_deltaX << 2) / 3
+                    LONG nDivisor = nChunk == 0 ? m_deltaX * 4 / 3
                                    : nChunk == 1 ? m_deltaX
-                                                 : (m_deltaX << 1) / 3;
-                    LONG nDivisorY = nChunk == 0 ? (m_deltaY << 2) / 3
+                                                 : m_deltaX * 2 / 3;
+                    LONG nDivisorY = nChunk == 0 ? m_deltaY * 4 / 3
                                     : nChunk == 1 ? m_deltaY
-                                                  : (m_deltaY << 1) / 3;
+                                                  : m_deltaY * 2 / 3;
 
                     LONG nX = (m_pos.x - 2 + nRandY % 5) * 0x400 - nDivisor;
                     LONG nY = (m_pos.y - 2 + nRandX % 5) * 0x400 - nDivisorY;
@@ -1500,12 +1500,12 @@ void CProjectileExplodingFlame::AIUpdate()
                         LONG nRandX = rand();
                         LONG nRandY = rand();
 
-                        LONG nDivisor = nChunk == 0 ? (m_deltaX << 2) / 3
+                        LONG nDivisor = nChunk == 0 ? m_deltaX * 4 / 3
                                        : nChunk == 1 ? m_deltaX
-                                                     : (m_deltaX << 1) / 3;
-                        LONG nDivisorY = nChunk == 0 ? (m_deltaY << 2) / 3
+                                                     : m_deltaX * 2 / 3;
+                        LONG nDivisorY = nChunk == 0 ? m_deltaY * 4 / 3
                                         : nChunk == 1 ? m_deltaY
-                                                      : (m_deltaY << 1) / 3;
+                                                      : m_deltaY * 2 / 3;
 
                         LONG nX = (m_pos.x - 2 + nRandY % 5) * 0x400 - nDivisor;
                         LONG nY = (m_pos.y - 2 + nRandX % 5) * 0x400 - nDivisorY;
@@ -1746,8 +1746,8 @@ void CProjectile84E030::Fire(CGameArea* pArea, LONG source, LONG target, CPoint 
         vx = 1;
         vy = 1;
     } else {
-        vx = (dx << CParticle::RESOLUTION_INC) * m_speed / nDistance;
-        vy = (dy << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+        vx = dx * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+        vy = dy * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
     }
 
     LONG nVelocity = static_cast<LONG>(sqrt(static_cast<double>(vy * vy + vx * vx)));
@@ -1887,12 +1887,12 @@ void CProjectileSPFLMARR::AIUpdate()
                 LONG nRandX = rand();
                 LONG nRandY = rand();
 
-                LONG nDivisor = nChunk == 0 ? (m_deltaX << 2) / 3
+                LONG nDivisor = nChunk == 0 ? m_deltaX * 4 / 3
                                : nChunk == 1 ? m_deltaX
-                                             : (m_deltaX << 1) / 3;
-                LONG nDivisorY = nChunk == 0 ? (m_deltaY << 2) / 3
+                                             : m_deltaX * 2 / 3;
+                LONG nDivisorY = nChunk == 0 ? m_deltaY * 4 / 3
                                 : nChunk == 1 ? m_deltaY
-                                              : (m_deltaY << 1) / 3;
+                                              : m_deltaY * 2 / 3;
 
                 LONG nX = (m_pos.x - 2 + nRandY % 5) * 0x400 - nDivisor;
                 LONG nY = (m_pos.y - 2 + nRandX % 5) * 0x400 - nDivisorY;

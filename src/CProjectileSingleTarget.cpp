@@ -755,9 +755,9 @@ void CProjectileSingleTarget::UpdateBasedOnTargetPoint(LONG x, LONG y)
         m_deltaX = 1;
         m_deltaY = 1;
     } else {
-        m_deltaX = (dx << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+        m_deltaX = dx * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
         m_targetPos.x = x;
-        m_deltaY = (dy << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+        m_deltaY = dy * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
         m_targetPos.y = y;
         m_deltaX += m_driftX;
         m_deltaY += m_driftY;

@@ -388,9 +388,9 @@ BOOL CGameArea::CheckLOS(const CPoint& start, const CPoint& goal, const BYTE* te
         } else {
             deltaExact.x = -(1 << CGameSprite::EXACT_SCALE);
         }
-        deltaExact.y = ((goalSearch.y - startSearch.y) << CGameSprite::EXACT_SCALE) / abs(goalSearch.x - startSearch.x);
+        deltaExact.y = ((goalSearch.y - startSearch.y) * (1 << CGameSprite::EXACT_SCALE)) / abs(goalSearch.x - startSearch.x);
     } else {
-        deltaExact.x = ((goalSearch.x - startSearch.x) << CGameSprite::EXACT_SCALE) / abs(goalSearch.y - startSearch.y);
+        deltaExact.x = ((goalSearch.x - startSearch.x) * (1 << CGameSprite::EXACT_SCALE)) / abs(goalSearch.y - startSearch.y);
         if (goalSearch.y > startSearch.y) {
             deltaExact.y = 1 << CGameSprite::EXACT_SCALE;
         } else {
@@ -483,9 +483,9 @@ BOOL CGameArea::CheckWalkable(const CPoint& start, const CPoint& goal, const BYT
         } else {
             deltaExact.x = -(1 << CGameSprite::EXACT_SCALE);
         }
-        deltaExact.y = ((goalSearch.y - startSearch.y) << CGameSprite::EXACT_SCALE) / abs(goalSearch.x - startSearch.x);
+        deltaExact.y = ((goalSearch.y - startSearch.y) * (1 << CGameSprite::EXACT_SCALE)) / abs(goalSearch.x - startSearch.x);
     } else {
-        deltaExact.x = ((goalSearch.x - startSearch.x) << CGameSprite::EXACT_SCALE) / abs(goalSearch.y - startSearch.y);
+        deltaExact.x = ((goalSearch.x - startSearch.x) * (1 << CGameSprite::EXACT_SCALE)) / abs(goalSearch.y - startSearch.y);
         if (goalSearch.y > startSearch.y) {
             deltaExact.y = 1 << CGameSprite::EXACT_SCALE;
         } else {

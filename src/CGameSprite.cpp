@@ -17574,14 +17574,14 @@ BOOL CGameSprite::ProcessEffectList()
                             nScale = 1;
                         }
 
-                        m_posDelta.x = (dx << EXACT_SCALE) / nScale;
-                        m_posDelta.y = (((dy * 4) / 3) << EXACT_SCALE) / nScale;
+                        m_posDelta.x = dx * (1 << EXACT_SCALE) / nScale;
+                        m_posDelta.y = ((dy * 4) / 3) * (1 << EXACT_SCALE) / nScale;
                     } else {
                         // Slow movement: scale the unit displacement by the
                         // move scale, then spread it over the remaining
                         // distance.
-                        m_posDelta.x = ((dx << EXACT_SCALE) * GetAnimation()->GetMoveScale()) / nScale;
-                        m_posDelta.y = ((((dy * 4) / 3) << EXACT_SCALE) * GetAnimation()->GetMoveScale()) / nScale;
+                        m_posDelta.x = (dx * (1 << EXACT_SCALE) * GetAnimation()->GetMoveScale()) / nScale;
+                        m_posDelta.y = (((dy * 4) / 3) * (1 << EXACT_SCALE) * GetAnimation()->GetMoveScale()) / nScale;
                     }
                 }
 

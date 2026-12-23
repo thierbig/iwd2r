@@ -4979,8 +4979,8 @@ void IcewindCProjectileScorcher::AIUpdate()
     } else {
         m_nSegments = static_cast<BYTE>((m_speed + nDistance - 1) / m_speed);
         if (m_nSegments != 0) {
-            m_deltaX = (dx << CGameSprite::EXACT_SCALE) / m_nSegments;
-            m_deltaY = (dy << CGameSprite::EXACT_SCALE) / m_nSegments;
+            m_deltaX = dx * (1 << CGameSprite::EXACT_SCALE) / m_nSegments;
+            m_deltaY = dy * (1 << CGameSprite::EXACT_SCALE) / m_nSegments;
         }
     }
 
@@ -5402,8 +5402,8 @@ void CProjectileReboundingBolt::Fire(CGameArea* pArea, LONG source, LONG target,
         }
     }
 
-    m_deltaX = (dx << CParticle::RESOLUTION_INC) * m_speed / nDistance;
-    m_deltaY = (dy << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+    m_deltaX = dx * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+    m_deltaY = dy * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
 }
 
 // 0x57D9F0
