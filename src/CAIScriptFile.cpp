@@ -260,17 +260,17 @@ SHORT CAIScriptFile::ParseTrigger(CString sData)
     triggerType = DecodeTriggerType(triggerIdLine, paramCount);
     if (paramCount != -1) {
         LONG commaCount = 0;
-        for (int index = 0; index < triggerIdLine.GetLength(); index++) {
-            if (triggerIdLine[index] == ',') {
+        for (int index = 0; index < sData.GetLength(); index++) {
+            if (sData[index] == ',') {
                 commaCount++;
             }
         }
 
         if ((commaCount > paramCount - 1 && paramCount > 0)
             || (paramCount == 0 && commaCount != 0)) {
-            ParseError(CString("Warning: Too many parameters:" + triggerIdLine));
+            ParseError(CString("Warning: Too many parameters:") + sData);
         } else if (commaCount < paramCount - 1 && paramCount > 0) {
-            ParseError(CString("Warning: Too few parameters:" + triggerIdLine));
+            ParseError(CString("Warning: Too few parameters:") + sData);
         }
     }
 
@@ -594,7 +594,7 @@ SHORT CAIScriptFile::ParseTrigger(CString sData)
         }
 
         constFile = GetConstFile(GetParameter(4, triggerIdLine));
-        specifics2 = ParseInt(element, constFile);
+        specifics3 = ParseInt(element, constFile);
         break;
     case 30:
         element = ReadToChar(restOfLine, ',');
@@ -623,6 +623,8 @@ SHORT CAIScriptFile::ParseTrigger(CString sData)
         if (element.IsEmpty()) {
             ParseError(CString("Must specify third string"));
         }
+
+        restOfLine = ReadAfterChar(restOfLine, ',');
 
         name = element.Right(element.GetLength() - 1);
         name = ReadToChar(name, '"');
