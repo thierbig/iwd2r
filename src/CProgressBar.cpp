@@ -62,7 +62,15 @@ void CProgressBar::AddActionTarget(LONG nUnits)
 
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChDimm.cpp
     // __LINE__: 10395
-    UTIL_ASSERT(m_nActionTarget > 0);
+    // DEVIATION: the exe asserts here that the target is above zero. Loading
+    // a game takes 3000000 units off for each party member who is in no area
+    // (0x70CC68), and the scaling above has shrunk the target by then, so with
+    // several of them it can go below zero and the save does not load. Ours
+    // keeps the old target instead: only the loading bar shows it.
+    if (static_cast<LONG>(m_nActionTarget) <= 0) {
+        m_nActionTarget = oldActionTarget;
+        m_nActionProgress = min(oldActionProgress, oldActionTarget);
+    }
 }
 
 // 0x78BC90

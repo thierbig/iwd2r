@@ -48,3 +48,24 @@ TEST_CASE("progress: AddActionTarget survives progress just below the target", "
     CHECK(bar.m_nActionTarget == 200);
     CHECK(bar.m_nActionProgress == 100);
 }
+
+// Loading a game takes 3000000 units off the target for each party member who
+// is in no area. A save with five of them reached these numbers every time and
+// stopped on the same assert; the bar now keeps its old target.
+TEST_CASE("progress: AddActionTarget never leaves the target at or below zero", "[progress]")
+{
+    CProgressBar bar;
+    bar.Initialize();
+
+    bar.m_nActionTarget = 1948563;
+    bar.m_nActionProgress = 1948563;
+    bar.AddActionTarget(-3000000);
+    CHECK(bar.m_nActionTarget == 1948563);
+    CHECK(bar.m_nActionProgress == 1948563);
+
+    // Progress past the target is brought back to it.
+    bar.m_nActionProgress = 1974390;
+    bar.AddActionTarget(-3000000);
+    CHECK(bar.m_nActionTarget == 1948563);
+    CHECK(bar.m_nActionProgress == 1948563);
+}

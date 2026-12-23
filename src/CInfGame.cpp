@@ -2771,7 +2771,7 @@ void CInfGame::Unmarshal(BYTE* pGame, LONG nGame, BOOLEAN bProgressBarInPlace)
         }
 
         if (nCreatures > 0) {
-            dwProgressPerCreature = 4374000 / nCreatures;
+            dwProgressPerCreature = 4375000 / nCreatures;
             dwProgressFinal = 156250;
         } else {
             dwProgressPerCreature = 0;
