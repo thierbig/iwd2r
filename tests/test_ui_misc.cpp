@@ -3658,6 +3658,60 @@ TEST_CASE("ime: the composition window's rect follows the font, the mosaic and t
     CHECK(rect(CPoint(0, 0), CSize(200, 50), CPoint(0, 0), CSize(60, 10), 2) == CRect(20, 10, 60, 18));
 }
 
+// CDimm::GetResObject (0x786DF0) and ReleaseResObject (0x787CE0): the drawing
+// and the AI thread get and release the same picture. Without the lock one
+// thread's last release deletes the object the other was just given.
+TEST_CASE("dimm: two threads get and release the same resource", "[uimisc][dimm]")
+{
+    class BareChitin : public CChitin {
+    public:
+        void MessageThreadMain(void*) override { }
+        void RSThreadMain(void*) override { }
+        void MainAIThread(void*) override { }
+        void MusicThreadMain(void*) override { }
+    };
+
+    struct Restore {
+        CChitin* pChitin = g_pChitin;
+        ~Restore() { g_pChitin = pChitin; }
+    } restore;
+    auto chitin = std::make_unique<BareChitin>();
+    g_pChitin = chitin.get();
+    // No music thread: the mixer's destructor takes no lock.
+    chitin->m_bExitMusicThread = TRUE;
+
+    CDimmKeyTable& table = chitin->cDimm.m_cKeyTable;
+    REQUIRE(table.BuildNewTable(8) == TRUE);
+    table.m_pEntries = table.m_pNewEntries;
+    table.m_nEntries = table.m_nNewEntries;
+    table.m_pNewEntries = NULL;
+    const CResRef resRef("FORM1");
+    REQUIRE(table.AddKey(resRef, 1, 0xFF000000) == TRUE);
+    CDimmKeyTableEntry* pEntry = table.FindKey(resRef, 1, FALSE);
+    REQUIRE(pEntry != NULL);
+
+    std::atomic<int> nWrong { 0 };
+    const auto use = [&] {
+        for (int n = 0; n < 100000; n++) {
+            CRes* pRes = g_pChitin->cDimm.GetResObject(resRef, 1, FALSE);
+            if (pRes == NULL || pRes->GetID() != 0xFF000000) {
+                nWrong++;
+            }
+            g_pChitin->cDimm.ReleaseResObject(pRes);
+        }
+    };
+    std::thread other(use);
+    use();
+    other.join();
+
+    CHECK(nWrong == 0);
+    CHECK(pEntry->field_10 == 0);
+    CHECK(pEntry->pRes == NULL);
+
+    table.m_bInitialized = FALSE;
+    table.DestroyTable(&(chitin->cDimm));
+}
+
 // CUtil::SplitString (0x780CF0): the line loop's Double Byte Character
 // Support. With g_pChitin->field_1A0 on, a lead byte takes its trail byte with
 // it (the pair is measured as one unit, and the trail byte is never tested for

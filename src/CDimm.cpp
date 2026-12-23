@@ -93,7 +93,11 @@ BOOL CDimm::AddToDirectoryList(const CString& sDirName, BOOL bRescan)
                 // is called on global obtained via `CChitin`, while subsequent
                 // call to `RescanDirectoryNumberAndName` is called on `this`.
                 if (g_pChitin->cDimm.GetElementInDirectoryList(index, v3) == TRUE) {
+                    // DEVIATION: the exe rescans without the lock here;
+                    // the drawing may be looking a key up, see GetResObject.
+                    EnterCriticalSection(&(g_pChitin->field_314));
                     m_cKeyTable.RescanDirectoryNumberAndName(index, v3);
+                    LeaveCriticalSection(&(g_pChitin->field_314));
                 }
             }
         }
@@ -124,7 +128,10 @@ BOOL CDimm::AddTemporaryKey(const CString& sDirName, CResRef cResRef, USHORT nTy
     // __LINE__: 249
     UTIL_ASSERT(dirValue != DIMM_NOT_IN_DIRECTORY_LIST);
 
+    // DEVIATION: see AddToDirectoryList; no lock in the exe.
+    EnterCriticalSection(&(g_pChitin->field_314));
     m_cKeyTable.AddKey(cResRef, nType, ~dirValue << 20);
+    LeaveCriticalSection(&(g_pChitin->field_314));
 
     m_bTemporaryKeyAdd = TRUE;
 
@@ -138,6 +145,9 @@ BOOL CDimm::RemoveTemporaryKey(const CString& sDirName, CResRef cResRef, USHORT 
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChDimm.cpp
     // __LINE__: 285
     UTIL_ASSERT(m_bTemporaryKeyAdd == TRUE);
+
+    // DEVIATION: see AddToDirectoryList; no lock in the exe.
+    EnterCriticalSection(&(g_pChitin->field_314));
 
     CDimmKeyTableEntry* pKey = m_cKeyTable.FindKey(cResRef, nType, 1);
 
@@ -153,6 +163,9 @@ BOOL CDimm::RemoveTemporaryKey(const CString& sDirName, CResRef cResRef, USHORT 
     pKey->field_10 = 0;
     pKey->nResType = -1;
     pKey->bUpdated = 0;
+
+    LeaveCriticalSection(&(g_pChitin->field_314));
+
     if (m_bTemporaryDirAdd == TRUE) {
         m_bTemporaryDirAdd = FALSE;
         RemoveFromDirectoryList(sDirName, 0);
@@ -1635,36 +1648,50 @@ INT CDimm::GetResNumber(RESID nResID, CResRef resRef, USHORT nResType)
 // 0x786DF0
 CRes* CDimm::GetResObject(const CResRef& cResRef, USHORT nResType, BOOL bWarningIfMissing)
 {
+    // DEVIATION: the exe takes no lock here nor in ReleaseResObject. Both
+    // threads get and release the same resource: one thread's last release
+    // deleted it while the other had just been given it. This is the lock
+    // the key table is rescanned under.
+    EnterCriticalSection(&(g_pChitin->field_314));
+
     CDimmKeyTableEntry* pKey = m_cKeyTable.FindKey(cResRef, nResType, bWarningIfMissing);
     if (pKey == NULL) {
+        LeaveCriticalSection(&(g_pChitin->field_314));
         return NULL;
     }
 
-    if (pKey->pRes != NULL) {
+    CRes* pRes = pKey->pRes;
+    if (pRes != NULL) {
         pKey->field_10++;
-        return pKey->pRes;
+        LeaveCriticalSection(&(g_pChitin->field_314));
+        return pRes;
     }
 
-    pKey->pRes = g_pChitin->AllocResObject(nResType);
-    if (pKey->pRes == NULL) {
+    pRes = g_pChitin->AllocResObject(nResType);
+    pKey->pRes = pRes;
+    if (pRes == NULL) {
+        LeaveCriticalSection(&(g_pChitin->field_314));
         return NULL;
     }
 
-    pKey->pRes->SetID(pKey->nID);
-    pKey->pRes->m_pDimmKeyTableEntry = pKey;
+    pRes->SetID(pKey->nID);
+    pRes->m_pDimmKeyTableEntry = pKey;
     pKey->field_10++;
-    return pKey->pRes;
+    LeaveCriticalSection(&(g_pChitin->field_314));
+    return pRes;
 }
 
 // 0x786E50
 RESID CDimm::GetResID(CResRef cResRef, USHORT nResType)
 {
+    // DEVIATION: see GetResObject; no lock in the exe. A rescan gives the
+    // entry another id for a moment.
+    EnterCriticalSection(&(g_pChitin->field_314));
     CDimmKeyTableEntry* pKey = m_cKeyTable.FindKey(cResRef, nResType, TRUE);
-    if (pKey != NULL) {
-        return pKey->nID;
-    }
+    RESID nID = pKey != NULL ? pKey->nID : -1;
+    LeaveCriticalSection(&(g_pChitin->field_314));
 
-    return -1;
+    return nID;
 }
 
 // #guess
@@ -2086,6 +2113,9 @@ int CDimm::Release(CRes* pRes)
 void CDimm::ReleaseResObject(CRes* pRes)
 {
     if (pRes != NULL) {
+        // DEVIATION: see GetResObject.
+        EnterCriticalSection(&(g_pChitin->field_314));
+
         CDimmKeyTableEntry* pKey = pRes->m_pDimmKeyTableEntry;
         if (pKey != NULL) {
             pKey->field_10 -= 1;
@@ -2100,6 +2130,8 @@ void CDimm::ReleaseResObject(CRes* pRes)
                 pKey->pRes = NULL;
             }
         }
+
+        LeaveCriticalSection(&(g_pChitin->field_314));
     }
 }
 
@@ -2127,15 +2159,19 @@ BOOL CDimm::RemoveFromDirectoryList(const CString& sDirName, BOOL bRescan)
         return FALSE;
     }
 
+    // DEVIATION: the exe takes the lock for the rescan only. Another thread
+    // that loads a file of these directories walks the list under the lock.
+    EnterCriticalSection(&(g_pChitin->field_314));
+
     m_lDirectories.RemoveAt(pos);
 
     if (m_cKeyTable.m_bInitialized) {
         if (bRescan) {
-            EnterCriticalSection(&(g_pChitin->field_314));
             m_cKeyTable.RescanEverything();
-            LeaveCriticalSection(&(g_pChitin->field_314));
         }
     }
+
+    LeaveCriticalSection(&(g_pChitin->field_314));
 
     // exe 0x787F00 mov eax, 1: TRUE once a directory was found and removed;
     // the miss exit (0x787DE7 xor eax,eax) is the only FALSE return.

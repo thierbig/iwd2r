@@ -4839,7 +4839,10 @@ void CInfGame::NewGame(BOOLEAN bProgressBarRequired, BOOLEAN bProgressBarInPlace
     g_pBaldurChitin->GetTlkTable().m_override.CloseFiles();
 
     if (g_pChitin->cDimm.DirectoryRemoveFiles(CString(".\\mpsave\\default\\"))) {
+        // DEVIATION: the exe rescans without the lock here, unlike SaveGame.
+        EnterCriticalSection(&(g_pChitin->field_314));
         g_pChitin->cDimm.m_cKeyTable.RescanEverything();
+        LeaveCriticalSection(&(g_pChitin->field_314));
     }
 
     InitGame(FALSE, FALSE);

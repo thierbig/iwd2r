@@ -61,6 +61,8 @@ CASE = {
     'returns': 'u32',
     'image': [],
     'extra': {
+        'entcs_ours': ('map', '?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+        'levcs_ours': ('map', '?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
         'fk': 0x78B410,
         'fk_ours': ('map',
                     '?FindKey@CDimmKeyTable@@QAEPAUCDimmKeyTableEntry@@'
@@ -105,5 +107,13 @@ def build(side, inp, pe, addrs, ctx):
         'pop': 0xC,
         'rets': [entry if inp['hit'] else 0],
     })
+    # DEVIATION: ours takes the key table's lock. Ours only, so the calls are
+    # stubbed but not compared.
+    if side == 'ours':
+        for name, key in (('EnterCriticalSection', 'entcs'),
+                          ('LeaveCriticalSection', 'levcs')):
+            m.add_stub({'name': name, 'kind': 'code', 'addr': addrs[key + '_ours'],
+                        'conv': 'cdecl', 'nargs': 1, 'pop': 0,
+                        'default': {'ret': 0}, 'inline_ok': True})
 
     return m

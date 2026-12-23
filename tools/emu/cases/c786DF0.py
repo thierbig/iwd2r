@@ -63,6 +63,8 @@ EXE = {
 }
 
 OURS = {
+    'entcs': ('map', '?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+    'levcs': ('map', '?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
     'fk': ('map', '?FindKey@CDimmKeyTable@@QAEPAUCDimmKeyTableEntry@@ABVCResRef@@HH@Z'),
     'alloc': ('map', '?AllocResObject@CBaldurChitin@@UAEPAVCRes@@H@Z'),
     'sid': ('map', '?SetID@CRes@@QAEXI@Z'),
@@ -173,6 +175,14 @@ def build(side, inp, pe, addrs, ctx):
                     'addr': a['sec'], 'conv': 'cdecl', 'nargs': 0,
                     'pop': 0, 'default': {'ret': 0}, 'keep_eax': True,
                     **hide})
+    # DEVIATION: ours takes the key table's lock. Ours only, so the calls are
+    # stubbed but not compared.
+    if side == 'ours':
+        for name, key in (('EnterCriticalSection', 'entcs'),
+                          ('LeaveCriticalSection', 'levcs')):
+            m.add_stub({'name': name, 'kind': 'code', 'addr': a[key],
+                        'conv': 'cdecl', 'nargs': 1, 'pop': 0,
+                        'default': {'ret': 0}, 'inline_ok': True})
 
     return m
 
