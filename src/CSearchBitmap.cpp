@@ -176,7 +176,11 @@ BYTE CSearchBitmap::GetCost(const CPoint& point, const BYTE* terrainTable, BYTE 
         return totalCost;
     }
 
-    int radius = (personalSpace - 2) / 2;
+    // Floor division: the exe computes ((personalSpace & 0xff) - 2) with
+    // `sub eax,2` (0x547C1B) then `sar eax,1` (0x547C1E).  A truncating
+    // `/ 2` would give radius 0 at personalSpace == 1 and sweep the
+    // origin cell where the exe skips the scan entirely.
+    int radius = (personalSpace - 2) >> 1;
     int minX = max(point.x - radius, 0);
     int maxX = min(point.x + radius, m_GridSquareDimensions.cx);
     int minY = max(point.y - radius, 0);
