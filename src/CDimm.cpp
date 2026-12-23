@@ -2553,9 +2553,9 @@ void CDimm::ServiceRequest(CRes* pRes)
         }
 
         RESID nResID = pRes->GetID();
-        if ((nResID >> 20) >= m_nResFiles
-            && ((nResID & 0xFFF00000) < 0xFC000000
-                || (pRes->dwFlags & (CRes::Flags::RES_FLAG_0x04 | CRes::Flags::RES_FLAG_0x10)) != 0)) {
+        if (((nResID >> 20) >= m_nResFiles
+                && (nResID & 0xFFF00000) < 0xFC000000)
+            || (pRes->dwFlags & (CRes::Flags::RES_FLAG_0x04 | CRes::Flags::RES_FLAG_0x10)) != 0) {
             if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x10) != 0) {
                 // __FILE__: C:\Projects\Icewind2\src\chitin\ChDimm.cpp
                 // __LINE__: 6079
@@ -2628,6 +2628,7 @@ void CDimm::ServiceRequest(CRes* pRes)
             }
         }
         LeaveCriticalSection(&(g_pChitin->field_32C));
+        field_270 = NULL;
     } else {
         if (pRes->m_pCurrentList == &m_lRequestedHigh
             || pRes->m_pCurrentList == &m_lRequestedMedium
