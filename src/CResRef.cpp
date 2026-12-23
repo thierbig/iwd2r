@@ -226,6 +226,11 @@ CResRef CResRef::operator+=(const CString& sName)
     sResRef += sName;
     sResRef.MakeUpper();
 
+    // exe zero-fills both m_resRef dwords BEFORE the length check
+    // (stores at 0x78ae3b/0x78ae3d), so a short result leaves a zero
+    // tail instead of the stale bytes the append started from.
+    memset(m_resRef, 0, RESREF_SIZE);
+
     if (sResRef.GetLength() > 0) {
         memcpy(m_resRef, sResRef.GetBuffer(RESREF_SIZE), min(sResRef.GetLength(), RESREF_SIZE));
     }
