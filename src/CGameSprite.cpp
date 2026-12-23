@@ -35601,7 +35601,10 @@ BOOL CGameSprite::CheckSpellUseful(CGameSprite* pTarget, INT nSpellId, DWORD fla
     BYTE level = spell.GetLevel();
     SHORT casterType = spell.GetCasterType();
     if (((spell.GetItemFlags() & 0x2000) != 0 && (m_pArea->m_header.m_areaType & 1) == 0)
-        || m_derivedStats.m_disabledSpellTypes[casterType] == TRUE
+        // DEVIATION: the exe reads past the three entries for an innate (4)
+        // or a song (5), into the hit points of the stats behind them (0x764B8B).
+        // Those types are never disabled here.
+        || (casterType >= 0 && casterType < 3 && m_derivedStats.m_disabledSpellTypes[casterType] == TRUE)
         || (casterType == 1 && m_derivedStats.m_nSpellFailureArcane >= 100)
         || (casterType == 2 && m_derivedStats.m_nSpellFailureDivine >= 100)) {
         spell.Release();
