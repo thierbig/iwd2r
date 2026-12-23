@@ -127,7 +127,7 @@ def action_blob(i):
         struct.pack_into('<I', b, o + 0x28, 0x77 + k)            # m_nRadius
     struct.pack_into('<I', b, 0xB6, 0xA10001 + i)  # m_specificID
     struct.pack_into('<I', b, 0xBA, 0xA20002 + i)
-    struct.pack_into('<I', b, 0xBE, 0xA30003 + i)
+    struct.pack_into('<I', b, 0xBE, 0xA30003 + i)  # lint: ok (fixture scalar)
     struct.pack_into('<I', b, 0xC2, 0x20000040 + i)  # CString obj
     struct.pack_into('<I', b, 0xC6, 0x20000050 + i)
     struct.pack_into('<i', b, 0xCA, 100 + i)       # m_dest.x
