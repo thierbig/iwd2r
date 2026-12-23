@@ -22,10 +22,12 @@ Use:
     lib = lib_model.Lib(m, side, addrs, files={'T\\\\a': b'..'})
 """
 import ctypes
+import re
 import struct
 import zlib
 
 ARENA_LO, ARENA_SZ = 0x13000000, 0x00100000
+FRAME_BLOCKS = 0x10000000 + 0x1000          # bottom of machine.py's stack
 
 # exe vtable of CFile (stored by its constructor 0x7FD58A)
 EXE_CFILE_VTBL = 0x85FADC
@@ -47,10 +49,16 @@ HELPERS = {
     's_append': ('cstring', None, ('??YCString@@QAEAAV0@ABV0@@Z', T, 1)),
     's_plus': ('cstring', (0x7FCDFD, S, 3), ('??H@YA?AVCString@@ABV0@0@Z', C, 3)),
     's_plus_lit': ('cstring', (0x7FCE63, S, 3), ('??H@YA?AVCString@@ABV0@PBD@Z', C, 3)),
+    's_plus_ch': ('cstring', (0x7FA83C, S, 3), ('??H@YA?AVCString@@ABV0@D@Z', C, 3)),
+    's_lit_plus': ('cstring', (0x7FCED7, S, 3), ('??H@YA?AVCString@@PBDABV0@@Z', C, 3)),
+    's_append_ch': ('cstring', (0x7FCFD1, T, 1), ('??YCString@@QAEAAV0@D@Z', T, 1)),
+    's_trimright': ('cstring', (0x7FAEFB, T, 0), ('?TrimRight@CString@@QAEXXZ', T, 0)),
+    's_trimleft': ('cstring', (0x7FAF47, T, 0), ('?TrimLeft@CString@@QAEXXZ', T, 0)),
     's_left': ('cstring', (0x7FAA72, T, 2), ('?Left@CString@@QBE?AV1@H@Z', T, 2)),
     's_right': ('cstring', (0x7FA9F6, T, 2), ('?Right@CString@@QBE?AV1@H@Z', T, 2)),
     's_find_ch': ('cstring', (0x7FD095, T, 1), ('?Find@CString@@QBEHD@Z', T, 1)),
     's_rfind': ('cstring', (0x7FAB40, T, 1), ('?ReverseFind@CString@@QBEHD@Z', T, 1)),
+    's_spanexcluding': ('cstring', (0x7FAB15, T, 2), ('?SpanExcluding@CString@@QBE?AV1@PBD@Z', T, 2)),
     's_getbuffer': ('cstring', (0x7FCFFE, T, 1), ('?GetBuffer@CString@@QAEPADH@Z', T, 1)),
     's_releasebuffer': ('cstring', (0x7FD04D, T, 1), ('?ReleaseBuffer@CString@@QAEXH@Z', T, 1)),
     's_setat': ('cstring', (0x7FD114, T, 2), None),
@@ -62,6 +70,8 @@ HELPERS = {
     'c_stricmp': ('crt', (0x7E8182, C, 2), None),
     'c_strnicmp': ('crt', (0x7EA8C0, C, 3), (('import', '_strnicmp'), C, 3)),
     'c_strncmp': ('crt', (0x7E9A30, C, 3), (('import', 'strncmp'), C, 3)),
+    'c_strtol': ('crt_num', (0x7E7BCD, C, 3), (('import', 'strtol'), C, 3)),
+    'c_sscanf': ('crt_num', (0x7E7B99, C, 8), (('map', '_sscanf'), C, 8)),
     # --- block moves: inlined by the exe, runtime imports in ours ---
     'c_memset': ('mem_ours', None, (('import', 'memset'), C, 3)),
     'c_memcpy': ('mem_ours', None, (('import', 'memcpy'), C, 3)),
@@ -238,6 +248,14 @@ class Lib:
                         'action': getattr(self, name.replace('#', '_'))})
 
     # -- strings -------------------------------------------------------------
+    def frame_block(self, size):
+        """A zeroed block below the frame, where writes are not compared: for
+        a result that a case decodes itself (Machine.at_end)."""
+        self.frame_top = getattr(self, 'frame_top', FRAME_BLOCKS)
+        addr, self.frame_top = self.frame_top, self.frame_top + ((size + 15) & ~15)
+        self.m.uc.mem_write(addr, b'\0' * size)
+        return addr
+
     def new_chars(self, text, alloc=None):
         """A character buffer with its header; returns the character pointer."""
         alloc = max(alloc or 0, len(text))
@@ -307,6 +325,26 @@ class Lib:
         self.put(a[0], self.get(a[1]) + self.chars(a[2]))
         return a[0], None
 
+    def s_plus_ch(self, m, a):
+        self.put(a[0], self.get(a[1]) + bytes([a[2] & 0xFF]))
+        return a[0], None
+
+    def s_lit_plus(self, m, a):
+        self.put(a[0], self.chars(a[1]) + self.get(a[2]))
+        return a[0], None
+
+    def s_append_ch(self, m, a):
+        self.put(a[0], self.get(a[0]) + bytes([a[1] & 0xFF]))
+        return a[0], None
+
+    def s_trimright(self, m, a):
+        self.put(a[0], self.get(a[0]).rstrip(b' \t\n\v\f\r'))
+        return 0, None
+
+    def s_trimleft(self, m, a):
+        self.put(a[0], self.get(a[0]).lstrip(b' \t\n\v\f\r'))
+        return 0, None
+
     def s_left(self, m, a):
         self.put(a[1], self.get(a[0])[:max(_signed(a[2]), 0)])
         return a[1], None
@@ -314,6 +352,12 @@ class Lib:
     def s_right(self, m, a):
         text, n = self.get(a[0]), max(_signed(a[2]), 0)
         self.put(a[1], text[max(len(text) - n, 0):])
+        return a[1], None
+
+    def s_spanexcluding(self, m, a):
+        text, stop = self.get(a[0]), self.chars(a[2])
+        n = next((i for i, c in enumerate(text) if c in stop), len(text))
+        self.put(a[1], text[:n])
         return a[1], None
 
     def s_find_ch(self, m, a):
@@ -381,6 +425,29 @@ class Lib:
 
     def c_strnicmp(self, m, a):
         return self._cmp(self._upto(a[0], a[2]).lower(), self._upto(a[1], a[2]).lower()), None
+
+    def c_strtol(self, m, a):
+        """Base 10, no end pointer; clamps like both runtimes."""
+        assert not a[1] and a[2] == 10, 'lib_model: strtol'
+        num = re.match(rb'[ \t-\r]*([+-]?\d+)', self.chars(a[0]))
+        return min(max(int(num[1]) if num else 0, -1 << 31), (1 << 31) - 1), None
+
+    def c_sscanf(self, m, a):
+        """%d and literal characters only."""
+        text, fmt, out = self.chars(a[0]), self.chars(a[1]), a[2:]
+        pos = count = i = 0
+        while i < len(fmt):
+            if fmt[i:i + 2] == b'%d':
+                num = re.compile(rb'[ \t-\r]*([+-]?\d+)').match(text, pos)
+                if not num:
+                    return (count or (-1 if not text[pos:].strip() else 0)), None
+                m.uc.mem_write(out[count], struct.pack('<I', int(num[1]) & 0xFFFFFFFF))
+                count, pos, i = count + 1, num.end(), i + 2
+            else:
+                if text[pos:pos + 1] != fmt[i:i + 1]:
+                    return count or (-1 if pos >= len(text) else 0), None
+                pos, i = pos + 1, i + 1
+        return count, None
 
     def _copy_in(self, dst, data):
         self.m.uc.mem_write(dst, data)

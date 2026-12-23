@@ -171,6 +171,10 @@ class Machine:
         val = os.environ.get('EMU_DEBUG_TRACE')
         self._trace = [] if val else None
         self._trace_file = val if (val and '/' in val) else None
+        # Callables run after a normal return; each gives [name, decoded] for
+        # the end of the compared call stream.  For a result whose bytes hold
+        # pointers (an object with a CString in it), compared by content.
+        self.at_end = []
         self.ret = None
         self.error = None
         self.bump = HEAP_BUMP0
@@ -311,6 +315,8 @@ class Machine:
             self.error = f'instruction budget exhausted (icount={self.icount})'
             return
         self.ret = uc.reg_read(UC_X86_REG_EAX)
+        for decode in self.at_end:
+            self.calls.append([*decode(), None, False])
 
     # -- hooks ---------------------------------------------------------------
     def _region(self, addr):
