@@ -106,7 +106,10 @@ WED_TILEDATA* CResWED::GetTileData(UINT nLayer, int nTile)
 WED_TILEDOBJECT* CResWED::GetTiledObject(USHORT nTile)
 {
     if (m_bParsed) {
-        if (nTile < m_pHeader->nTiledObjects) {
+        // 0x401286: cmp eax, edx / 0x401288: ja -- only nTile > nTiledObjects
+        // rejects, so nTile == nTiledObjects returns the one-past-the-end
+        // object pointer like the exe.
+        if (nTile <= m_pHeader->nTiledObjects) {
             return reinterpret_cast<WED_TILEDOBJECT*>(reinterpret_cast<unsigned char*>(m_pHeader) + m_pHeader->nOffsetToTiledObjects + sizeof(WED_TILEDOBJECT) * nTile);
         }
     }
