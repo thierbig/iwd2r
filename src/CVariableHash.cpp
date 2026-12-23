@@ -130,7 +130,7 @@ CVariableHash::CVariableHash(LONG nSize)
 // 0x54FC10
 CVariableHash::~CVariableHash()
 {
-    delete m_hashEntries;
+    delete[] m_hashEntries;
 }
 
 // 0x54FC30
@@ -382,7 +382,7 @@ void CVariableHash::Resize(LONG nSize)
         }
     }
 
-    delete oldHashEntries;
+    delete[] oldHashEntries;
 }
 
 // 0x550270
@@ -448,7 +448,7 @@ CNamedCreatureVariableHash::~CNamedCreatureVariableHash()
     // NOTE: Uninline.
     ClearAll();
 
-    delete m_hashEntries;
+    delete[] m_hashEntries;
     m_hashEntries = NULL;
 }
 
@@ -513,7 +513,7 @@ void CNamedCreatureVariableHash::Resize(LONG nSize)
         }
     }
 
-    delete oldHashEntries;
+    delete[] oldHashEntries;
 }
 
 // 0x550D10

@@ -57,7 +57,8 @@ CASE = {
               'opdel_orig': 0x7FC984,        # operator delete(void*)
               'lock_ours': ('map', '?Lock@CCriticalSection@@UAEHI@Z'),
               'unlock_ours': ('map', '?Unlock@CCriticalSection@@UAEHXZ'),
-              'opdel_ours': ['??3@YAXPAXI@Z']},
+              'opdel_ours': ['??_V@YAXPAX@Z'],
+              'sdel_ours': ['??3@YAXPAXI@Z']},
     'returns': 'void',
 }
 
@@ -98,6 +99,12 @@ def build(side, inp, pe, addrs, ctx):
                 else addrs['opdel_ours'][0],
                 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
                 'action': 'free', 'arg_masks': [0]})
+    if side == 'ours':
+        # the header copy is one struct, a scalar delete
+        m.add_stub({'name': 'operator delete', 'kind': 'code',
+                    'addr': addrs['sdel_ours'][0],
+                    'conv': 'cdecl', 'nargs': 1, 'pop': 0,
+                    'action': 'free', 'arg_masks': [0]})
     # CSingleLock::Lock -- rets [1] both sides (c77ff50: a scriptless
     # stub records ret 0 and the calls differ cosmetically).
     m.add_stub({'name': 'CSingleLock::Lock', 'kind': 'code',

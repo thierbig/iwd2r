@@ -2824,7 +2824,7 @@ void CInfGame::Unmarshal(BYTE* pGame, LONG nGame, BOOLEAN bProgressBarInPlace)
                             dwSize))
                     != NULL) {
                     pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                    delete pData;
+                    delete[] pData;
                 }
 
                 g_pChitin->m_bDisplayStale = TRUE;
@@ -2972,7 +2972,7 @@ void CInfGame::Unmarshal(BYTE* pGame, LONG nGame, BOOLEAN bProgressBarInPlace)
                             dwSize))
                     != NULL) {
                     pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                    delete pData;
+                    delete[] pData;
                 }
 
                 g_pChitin->m_bDisplayStale = TRUE;
@@ -5117,7 +5117,7 @@ void CInfGame::UnselectAll()
         }
     }
 
-    delete pGroup;
+    delete[] pGroup;
 }
 
 // 0x5AD8A0
@@ -10002,7 +10002,7 @@ static void PartyTransitionMoveSprite(CGameSprite* pSprite,
             pOldArea->field_436 = 1;
             pOldArea->field_438 = pGame->m_worldTime.m_gameTime;
 
-            delete pData;
+            delete[] pData;
 
             bMarshalled = TRUE;
         }
@@ -10178,7 +10178,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
                 dwSize);
             if (pData != NULL) {
                 pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                delete pData;
+                delete[] pData;
                 nDemands++;
             }
 
@@ -10271,7 +10271,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
                 pOldArea->field_436 = 1;
                 pOldArea->field_438 = pGame->m_worldTime.m_gameTime;
 
-                delete pData;
+                delete[] pData;
             }
         }
 
@@ -10391,7 +10391,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
                         dwSize);
                     if (pData != NULL) {
                         pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                     }
                 } while (pData != NULL);
 
@@ -10402,7 +10402,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
                         dwSize);
                     if (pData != NULL) {
                         pMessage->OnProgressBarStatus(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                     }
                 } while (pData != NULL);
 
@@ -10429,7 +10429,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
                         dwSize);
                     if (pData != NULL) {
                         pMessage->OnProgressBarStatus(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                     }
                 } while (pData != NULL);
 
@@ -10606,7 +10606,7 @@ void CInfGame::sub_5C4AD0(LONG nCharacterId, LONG nTriggerId, CString sAreaName)
                 dwSize);
             if (pData != NULL) {
                 pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                delete pData;
+                delete[] pData;
                 nDemands++;
             }
 
@@ -12424,7 +12424,7 @@ CSpellResRefList::CSpellResRefList()
 CSpellResRefList::~CSpellResRefList()
 {
     if (m_pList != NULL) {
-        delete m_pList;
+        delete[] m_pList;
     }
     m_nCount = 0;
 }
@@ -12448,7 +12448,7 @@ void CSpellResRefList::Load(const C2DArray& Table, const INT& nResRefColumn)
     UTIL_ASSERT(nResRefColumn < Table.GetWidth());
 
     if (m_pList != NULL) {
-        delete m_pList;
+        delete[] m_pList;
         m_nCount = 0;
     }
 
@@ -12524,7 +12524,7 @@ CSpellList::CSpellList()
 CSpellList::~CSpellList()
 {
     if (m_pList != NULL) {
-        delete m_pList;
+        delete[] m_pList;
     }
     m_nCount = 0;
 }

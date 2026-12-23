@@ -1182,7 +1182,7 @@ static void MoveSpriteToArea(CGameArea* pArea,
             pOldArea->field_436 = 1;
             pOldArea->field_438 = pGame->m_worldTime.m_gameTime;
 
-            delete pData;
+            delete[] pData;
 
             bMarshalled = TRUE;
         }
@@ -1468,7 +1468,7 @@ void CScreenWorldMap::MoveToArea(CString sEntryPoint, const CResRef& cResArea, D
 
                 pGame->SelectToolbar();
                 g_pChitin->SetProgressBar(FALSE, 0, 0, 0, FALSE, 0, FALSE, 0, FALSE, FALSE, 255);
-                delete pOffsets;
+                delete[] pOffsets;
                 pGame->GetObjectArray()->ReleaseDeny(field_FF6,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
@@ -1513,7 +1513,7 @@ void CScreenWorldMap::MoveToArea(CString sEntryPoint, const CResRef& cResArea, D
 
                 pGame->SelectToolbar();
                 g_pChitin->SetProgressBar(FALSE, 0, 0, 0, FALSE, 0, FALSE, 0, FALSE, FALSE, 255);
-                delete pOffsets;
+                delete[] pOffsets;
                 pGame->GetObjectArray()->ReleaseDeny(field_FF6,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
@@ -1543,7 +1543,7 @@ void CScreenWorldMap::MoveToArea(CString sEntryPoint, const CResRef& cResArea, D
                 INFINITE);
         }
 
-        delete pOffsets;
+        delete[] pOffsets;
 
         pGame->SelectToolbar();
 

@@ -225,17 +225,17 @@ void CResCell::ResRefChange()
         UTIL_ASSERT(!m_bParsing);
 
         if (m_pFrames != NULL) {
-            delete m_pFrames;
+            delete[] m_pFrames;
             m_pFrames = NULL;
         }
 
         if (m_pSequences != NULL) {
-            delete m_pSequences;
+            delete[] m_pSequences;
             m_pSequences = NULL;
         }
 
         if (m_pFrameList != NULL) {
-            delete m_pFrameList;
+            delete[] m_pFrameList;
             m_pFrameList = NULL;
         }
 
@@ -295,7 +295,7 @@ BOOL CResCell::Parse(void* pData)
                 break;
             }
 
-            delete m_pFrames;
+            delete[] m_pFrames;
         }
 
         m_pFrames = new FRAMEENTRY[pBamHeader->nFrames];
@@ -315,7 +315,7 @@ BOOL CResCell::Parse(void* pData)
                 break;
             }
 
-            delete m_pSequences;
+            delete[] m_pSequences;
         }
 
         m_pSequences = new SEQUENCEENTRY[pBamHeader->nSequences];
@@ -340,7 +340,7 @@ BOOL CResCell::Parse(void* pData)
                 break;
             }
 
-            delete m_pFrameList;
+            delete[] m_pFrameList;
         }
 
         m_pFrameList = new WORD[nFrameListSize];

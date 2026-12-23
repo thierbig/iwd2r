@@ -82,7 +82,7 @@ OURS = {
     'scmp': ('map', '?CStringCompare@@YAHPBD0@Z'),
     'strncpy': ('import', 'strncpy'),
     'op_new': ('map', '??_U@YAPAXI@Z'),        # operator new[] (pop 0)
-    'op_del': ('map', '??3@YAXPAXI@Z'),        # sized scalar delete (pop 0)
+    'op_del': ('map', '??_V@YAXPAX@Z'),        # sized scalar delete (pop 0)
     'addkey': ('map', '?AddKey@CVariableHash@@UAEHAAVCVariable@@@Z'),
     'vtbl': ('map', '??_7CVariableHash@@6B@'),
 }

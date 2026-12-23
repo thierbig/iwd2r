@@ -29,29 +29,29 @@ void CWorldMap::ClearData()
     if (m_ppAreas != NULL) {
         for (DWORD nIndex = 0; nIndex < m_cHeader.m_nMapCount; nIndex++) {
             if (m_ppAreas != NULL) {
-                delete m_ppAreas[nIndex];
+                delete[] m_ppAreas[nIndex];
                 m_ppAreas[nIndex] = NULL;
             }
         }
 
-        delete m_ppAreas;
+        delete[] m_ppAreas;
         m_ppAreas = NULL;
     }
 
     if (m_ppLinks != NULL) {
         for (DWORD nIndex = 0; nIndex < m_cHeader.m_nMapCount; nIndex++) {
             if (m_ppLinks != NULL) {
-                delete m_ppLinks[nIndex];
+                delete[] m_ppLinks[nIndex];
                 m_ppLinks[nIndex] = NULL;
             }
         }
 
-        delete m_ppLinks;
+        delete[] m_ppLinks;
         m_ppLinks = NULL;
     }
 
     if (m_pData != NULL) {
-        delete m_pData;
+        delete[] m_pData;
         m_pData = NULL;
     }
 

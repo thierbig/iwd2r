@@ -48,6 +48,7 @@ EXE = {
 
 OURS = {
     'op_del': ('map', '??3@YAXPAXI@Z'),        # sized scalar delete (pop 0)
+    'op_dela': ('map', '??_V@YAXPAX@Z'),       # the table's delete[]
     'secchk': ('map', '@__security_check_cookie@4'),
 }
 
@@ -128,6 +129,8 @@ def build(side, inp, pe, addrs, ctx):
     stub('operator delete', 'op_del', 'cdecl',
          1 if side == 'orig' else 2, 0, action='free', inline_ok=True)
     if side == 'ours':
+        stub('operator delete', 'op_dela', 'cdecl', 1, 0, action='free',
+             inline_ok=True)
         stub('@__security_check_cookie@4', 'secchk', 'cdecl', 0, 0,
              default={'ret': 0}, inline_ok=True)
     return m

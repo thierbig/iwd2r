@@ -231,12 +231,12 @@ BOOL CResFile::CloseFile()
         }
 
         if (m_pVarEntries != NULL) {
-            delete m_pVarEntries;
+            delete[] m_pVarEntries;
             m_pVarEntries = NULL;
         }
 
         if (m_pFixedEntries != NULL) {
-            delete m_pFixedEntries;
+            delete[] m_pFixedEntries;
             m_pFixedEntries = NULL;
         }
 
@@ -429,7 +429,7 @@ BOOL CResFile::OpenFile()
             m_cFile.Close();
             delete m_pHeader;
             m_pHeader = NULL;
-            delete m_pVarEntries;
+            delete[] m_pVarEntries;
             m_pVarEntries = NULL;
             return FALSE;
         }
@@ -443,7 +443,7 @@ BOOL CResFile::OpenFile()
             m_pHeader = NULL;
 
             if (m_pVarEntries != NULL) {
-                delete m_pVarEntries;
+                delete[] m_pVarEntries;
                 m_pVarEntries = NULL;
             }
 
@@ -456,11 +456,11 @@ BOOL CResFile::OpenFile()
             m_pHeader = NULL;
 
             if (m_pVarEntries != NULL) {
-                delete m_pVarEntries;
+                delete[] m_pVarEntries;
                 m_pVarEntries = NULL;
             }
 
-            delete m_pFixedEntries;
+            delete[] m_pFixedEntries;
             m_pFixedEntries = NULL;
 
             return FALSE;

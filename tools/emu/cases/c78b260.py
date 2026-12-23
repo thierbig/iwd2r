@@ -57,7 +57,7 @@ CASE = {
         'nw': 0x7E9772,                 # exe _malloc (BuildNewTable alloc)
         'nw_ours': ('map', '??_U@YAPAXI@Z'),
         'free': 0x7E9689,               # exe _free (old table)
-        'free_ours': ('map', '??3@YAXPAXI@Z'),
+        'free_ours': ('map', '??_V@YAXPAX@Z'),
     },
     'returns': 'u32',
 }

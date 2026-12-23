@@ -35,7 +35,7 @@ CAIIdList::~CAIIdList()
     m_idList.RemoveAll();
 
     if (m_faster) {
-        delete m_pIdArray;
+        delete[] m_pIdArray;
     }
 }
 

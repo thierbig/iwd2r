@@ -552,7 +552,7 @@ CVidPalette::~CVidPalette()
 {
     if (m_nType == TYPE_RANGE) {
         if (m_bPaletteOwner) {
-            delete m_pPalette;
+            delete[] m_pPalette;
         }
     }
 }
@@ -584,7 +584,7 @@ void CVidPalette::SetType(USHORT nType)
     case TYPE_RANGE:
         m_nEntries = 256;
         if (m_pPalette != NULL) {
-            delete m_pPalette;
+            delete[] m_pPalette;
         }
 
         m_pPalette = new RGBQUAD[m_nEntries];

@@ -37,7 +37,8 @@ CASE = {
     'field_mapped': False,
     'extra': {
         'del': 0x7FC984,
-        'del_ours': ('map', '??3@YAXPAXI@Z'),
+        'del_ours': ('map', '??_V@YAXPAX@Z'),
+        'sdel_ours': ('map', '??3@YAXPAXI@Z'),
         'dtorbmp_orig': 0x7B2DB0,
         'dtorbmp_ours': ('map', '??1CVidBitmap@@QAE@XZ'),
         'dtorcs': 0x7E6C89,          # exe ~CSyncObject, orig-side only
@@ -83,8 +84,14 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'operator delete', 'kind': 'code', 'addr':
                 addrs['del' if side == 'orig' else 'del_ours'],
                 'conv': 'cdecl',
-                'nargs': 1 if side == 'orig' else 2, 'pop': 0,
+                'nargs': 1, 'pop': 0,
                 'action': 'free', 'inline_ok': True})
+    if side == 'ours':
+        # the lock's own block, a scalar delete
+        m.add_stub({'name': 'operator delete', 'kind': 'code',
+                    'addr': addrs['sdel_ours'], 'conv': 'cdecl',
+                    'nargs': 2, 'pop': 0, 'action': 'free',
+                    'inline_ok': True})
 
     # paired compared: exe calls the base dtor (0x5479E0), ours tail-jmps
     # it through ILT 0x41D58E -- same single event either way.

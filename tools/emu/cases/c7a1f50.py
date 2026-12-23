@@ -94,7 +94,7 @@ CASE = {
         'nw_orig': 0x7FC95B,
         'nw1_ours': ('map', '??_U@YAPAXI@Z'),
         'nw2_ours': ('map', '??2@YAPAXI@Z'),
-        'dl_orig': 0x7FC984, 'dl_ours': ('map', '??3@YAXPAXI@Z'),
+        'dl_orig': 0x7FC984, 'dl_ours': ('map', '??_V@YAXPAX@Z'),
         'ua_orig': 0x780C00,
         'ua_ours': ('map', '?UtilAssert@CUtil@@SAXHPBD00@Z'),
         'atl_orig': 0x7FBE4E,

@@ -127,7 +127,7 @@ void CDimmKeyTable::DestroyTable(CDimm* dimm)
             }
         }
 
-        delete m_pEntries;
+        delete[] m_pEntries;
         m_pEntries = NULL;
         m_nEntries = 0;
     }
@@ -189,7 +189,7 @@ BOOL CDimmKeyTable::ExtendTable()
         }
     }
 
-    delete m_pEntries;
+    delete[] m_pEntries;
 
     m_pEntries = m_pNewEntries;
     m_nEntries = m_nNewEntries;

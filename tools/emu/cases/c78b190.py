@@ -53,7 +53,7 @@ CASE = {
         'dump': 0x785C10,
         'dump_ours': ('map', '?Dump@CDimm@@QAEHPAVCRes@@HH@Z'),
         'free': 0x7E9689,
-        'free_ours': ('map', '??3@YAXPAXI@Z'),
+        'free_ours': ('map', '??_V@YAXPAX@Z'),
     },
     'returns': 'void',
 }

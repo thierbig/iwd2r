@@ -62,7 +62,7 @@ static inline BYTE* CreateBuffer(DWORD len)
 static inline void DestroyBuffer(BYTE* pBuffer)
 {
     if (pBuffer != STATICBUFFER) {
-        delete pBuffer;
+        delete[] pBuffer;
     }
 }
 
@@ -934,7 +934,7 @@ BOOLEAN CBaldurMessage::DemandResourceFromServer(const CString& sResName, UINT n
             MSG_SUBTYPE_RESOURCE_DEMAND_REPLY,
             dwSize);
         sub_42A3F0(pByteMessage, dwSize, bSaveToTemp);
-        delete pByteMessage;
+        delete[] pByteMessage;
     }
 
     return TRUE;
@@ -1335,7 +1335,7 @@ BOOL CBaldurMessage::SendFullSettingsToClients(const CString& sPlayerName)
             dwSize);
     }
 
-    delete pMessage;
+    delete[] pMessage;
 
     return TRUE;
 }
@@ -2966,7 +2966,7 @@ BOOLEAN CBaldurMessage::sub_42E1B0(CString& sSendTo, SHORT nCharacterSlot, BOOLE
     if (bSendCharInfo == TRUE) {
         memcpy(pMessage + cnt, pStats, nStats);
         cnt += nStats;
-        delete pStats;
+        delete[] pStats;
 
         *reinterpret_cast<WORD*>(pMessage + cnt) = nAnimationId;
         cnt += sizeof(WORD);
@@ -2993,7 +2993,7 @@ BOOLEAN CBaldurMessage::sub_42E1B0(CString& sSendTo, SHORT nCharacterSlot, BOOLE
         }
         cnt += partyCreature.m_creatureSize;
 
-        delete pCreature;
+        delete[] pCreature;
 
         *reinterpret_cast<DWORD*>(pMessage + cnt) = nCustomBio;
         cnt += sizeof(DWORD);
@@ -3390,7 +3390,7 @@ BOOLEAN CBaldurMessage::DemandCharacterSlot(SHORT nCharacterSlot, BOOLEAN bDeman
             CBaldurMessage::MSG_SUBTYPE_PLAYERCHAR_DEMAND_REPLY,
             dwSize);
         OnDemandCharacterSlotReply(nPlayerSlot, pMessage, dwSize);
-        delete pMessage;
+        delete[] pMessage;
     }
 
     return TRUE;
@@ -3594,7 +3594,7 @@ BOOLEAN CBaldurMessage::DemandCharacterSlotReply(CString& sSendTo, SHORT nCharac
         }
         cnt += partyCreature.m_creatureSize;
 
-        delete pCreature;
+        delete[] pCreature;
 
         *reinterpret_cast<DWORD*>(pMessage + cnt) = nCustomBio;
         cnt += sizeof(DWORD);
@@ -4144,7 +4144,7 @@ BOOL CBaldurMessage::ObjectControl()
         pData,
         dwSize);
 
-    delete pData;
+    delete[] pData;
 
     // NOTE: The original's only epilogue zeroes EAX, so it answers FALSE even
     // after the broadcast (the callers ignore the value).
@@ -5495,7 +5495,7 @@ BOOLEAN CBaldurMessage::NonBlockingWaitForSignal(BYTE signalType, BYTE signalToW
             m_pnSignalType[m_nSignalQueueEnd] = nType;
             m_pnSignalData[m_nSignalQueueEnd] = nData;
             m_nSignalQueueEnd = (m_nSignalQueueEnd + 1) % m_nSignalQueueSize;
-            delete pData;
+            delete[] pData;
         }
     }
 
@@ -5650,7 +5650,7 @@ BOOLEAN CBaldurMessage::WaitForSignal(BYTE signalType, BYTE signalToWaitFor)
                 m_pnSignalData[m_nSignalQueueEnd] = pMessage[CNetwork::SPEC_MSG_HEADER_LENGTH + sizeof(BYTE)];
                 m_nSignalQueueEnd = (m_nSignalQueueEnd + 1) % m_nSignalQueueSize;
 
-                delete pMessage;
+                delete[] pMessage;
             } else {
                 g_pChitin->m_bDisplayStale = TRUE;
                 SleepEx(60, FALSE);
@@ -5870,7 +5870,7 @@ BOOLEAN CBaldurMessage::SendDialogRequestToServer(BOOLEAN bTestPermission)
 
     m_bDialogReplyReturned = FALSE;
 
-    delete pData;
+    delete[] pData;
 
     m_bDialogRequestPending = FALSE;
     return bValue;
@@ -9616,7 +9616,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnResourceDemanded(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_MPSETTINGS,
@@ -9625,7 +9625,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnSettingsFullDemanded(nMsgFrom);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_PLAYERCHAR,
@@ -9634,7 +9634,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnUpdateDemandCharacterSlot(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_PLAYERCHAR,
@@ -9643,7 +9643,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnDemandCharacterSlot(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_SWAPITEM,
@@ -9652,7 +9652,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnSwapItemRequest(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_DIALOG,
@@ -9661,7 +9661,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnDialogRequestToServer(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_LEAVEAREALUA,
@@ -9670,7 +9670,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnLeaveAreaLuaRequestToServer(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_LEAVEAREANAME,
@@ -9679,7 +9679,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnLeaveAreaNameRequestToServer(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_MPSETTINGS,
@@ -9688,7 +9688,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnDemandSettingsNightmareMode(nMsgFrom);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_PLAYERCHAR,
@@ -9697,7 +9697,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnDemandCharacterUpdate(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     m_bInHandleBlockingMessages = FALSE;
@@ -10113,7 +10113,7 @@ BOOLEAN CBaldurMessage::DemandSettingsNightmareMode(BOOLEAN wait)
         g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nNightmareMode = pMessage[CNetwork::SPEC_MSG_HEADER_LENGTH];
     }
 
-    delete pMessage;
+    delete[] pMessage;
 
     return TRUE;
 }
@@ -12778,7 +12778,7 @@ CMessageContainerItems::~CMessageContainerItems()
     }
 
     if (m_pItems != NULL) {
-        delete m_pItems;
+        delete[] m_pItems;
     }
 }
 
@@ -13099,11 +13099,11 @@ void CMessageColorUpdate::MarshalMessage(BYTE** pData, DWORD* dwSize)
         cnt += effectSize;
 
         if (ranges != NULL) {
-            delete ranges;
+            delete[] ranges;
         }
 
         if (effects != NULL) {
-            delete effects;
+            delete[] effects;
         }
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
@@ -18703,7 +18703,7 @@ CMessageSetPath::CMessageSetPath(LONG position, LONG* pPath, SHORT nPath, SHORT 
 CMessageSetPath::~CMessageSetPath()
 {
     if (m_pPath != NULL) {
-        delete m_pPath;
+        delete[] m_pPath;
     }
 }
 
@@ -20279,11 +20279,11 @@ CMessageSpriteUpdate::CMessageSpriteUpdate(CGameSprite* pSprite, LONG caller, LO
 CMessageSpriteUpdate::~CMessageSpriteUpdate()
 {
     if (m_pPath != NULL) {
-        delete m_pPath;
+        delete[] m_pPath;
     }
 
     if (field_76 != NULL) {
-        delete field_76;
+        delete[] static_cast<LONG*>(field_76);
     }
 }
 
@@ -27980,7 +27980,7 @@ void CMessageWeaponImmumityUpdate::MarshalMessage(BYTE** pData, DWORD* dwSize)
         cnt += immunitySize;
 
         if (immunities != NULL) {
-            delete immunities;
+            delete[] immunities;
         }
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
@@ -30955,7 +30955,7 @@ void CMessageProjectileImmumityUpdate::MarshalMessage(BYTE** pData, DWORD* dwSiz
         cnt += immunitySize;
 
         if (immunities != NULL) {
-            delete immunities;
+            delete[] immunities;
         }
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp

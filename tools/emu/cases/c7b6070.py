@@ -55,6 +55,7 @@ CASE = {
         'nw_ours': ('map', '??2@YAPAXI@Z'),
         'dl_orig': 0x7FC984,
         'dl_ours': ('map', '??3@YAXPAXI@Z'),
+        'dla_ours': ('map', '??_V@YAXPAX@Z'),
     },
 }
 
@@ -78,6 +79,11 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'operator delete', 'kind': 'code',
                 'addr': addrs['dl_' + side], 'conv': 'cdecl',
                 'nargs': 1, 'pop': 0, 'action': 'free'})
+    if side == 'ours':
+        # the grown table itself goes through delete[]
+        m.add_stub({'name': 'operator delete', 'kind': 'code',
+                    'addr': addrs['dla_ours'], 'conv': 'cdecl',
+                    'nargs': 1, 'pop': 0, 'action': 'free'})
     m.uc.mem_write(this + 0x12, _s.pack('<I', arr))
     m.uc.mem_write(this + 0x16, _s.pack('<I', COUNT))
     m.uc.mem_write(entry, _s.pack('<II', inp['sid'], inp['flg']))

@@ -47,7 +47,7 @@ CASE = {
         'nw': 0x7FC95B,                       # exe operator_new
         'nw_ours': ('map', '??2@YAPAXI@Z'),
         'dl': 0x7FC984,                       # exe operator_delete (unsized)
-        'dl_ours': ('map', '??3@YAXPAXI@Z'),  # ours sized operator delete
+        'dl_ours': ('map', '??_V@YAXPAX@Z'),  # ours sized operator delete
         'gt': 0x799E50,                       # exe CVidMode::GetTransparentColor
         'gt_ours': ('map', '?GetTransparentColor@CVidMode@@UAEIXZ'),
         'chitin_orig': 0x8CF6D8,

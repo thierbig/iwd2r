@@ -269,11 +269,11 @@ CGameContainer::~CGameContainer()
     m_lstItems.RemoveAll();
 
     if (m_pPolygon != NULL) {
-        delete m_pPolygon;
+        delete[] m_pPolygon;
     }
 
     if (field_8EA != NULL) {
-        delete field_8EA;
+        delete[] field_8EA;
         field_8EA = NULL;
     }
 
@@ -1457,11 +1457,11 @@ void CGameContainer::MarshalMessage(BYTE** pData, DWORD* dwSize)
     UTIL_ASSERT(cnt == *dwSize);
 
     if (m_nPolygon > 0) {
-        delete pPoints;
+        delete[] pPoints;
     }
 
     if (pItems != NULL) {
-        delete pItems;
+        delete[] pItems;
     }
 }
 

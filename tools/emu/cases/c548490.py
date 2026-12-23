@@ -59,7 +59,7 @@ CASE = {
     'returns': 'void',
     'extra': {
         'opdel_orig': 0x7FC984,                   # exe operator delete
-        'opdel_ours': ('map', '??3@YAXPAXI@Z'),   # sized operator delete
+        'opdel_ours': ('map', '??_V@YAXPAX@Z'),   # sized operator delete
         'dd_orig': 0x77F190,                      # CResBitmap::DecrementDemands
         'dd_ours': ('map', '?DecrementDemands@CResBitmap@@QAEXXZ'),
     },

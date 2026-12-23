@@ -93,7 +93,7 @@ CASE = {
               'marshal_ours': ('map',
                                '?Marshal@CImmunitiesWeapon@@QAEIPAPAE@Z'),
               'del_orig': 0x7FC984,
-              'del_ours': ('map', '??3@YAXPAXI@Z'),
+              'del_ours': ('map', '??_V@YAXPAX@Z'),
               'mcpyiat_ours': ('import', 'memcpy'),
               'assert_orig': 0x780C00,
               'assert_ours': ('map', '?UtilAssert@CUtil@@SAXHPBD00@Z'),

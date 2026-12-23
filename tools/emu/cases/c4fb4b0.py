@@ -57,7 +57,7 @@ CASE = {
     'vptr_norm': True,
     'extra': {
         'del_orig': 0x7fc984,
-        'del_ours': ('map', '??3@YAXPAXI@Z'),
+        'del_ours': ('map', '??_V@YAXPAX@Z'),
     },
     'returns': 'void',
 }

@@ -533,7 +533,7 @@ void CScreenSinglePlayer::TimerAsynchronousUpdate()
                                 pMessage,
                                 dwSize);
 
-                            delete pMessage;
+                            delete[] pMessage;
 
                             bFinished = TRUE;
                             bFinishedCharacter = TRUE;
@@ -1447,7 +1447,7 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                         dwSize);
                     if (pData != NULL) {
                         pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                         v2++;
                     }
 
@@ -1529,7 +1529,7 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                         }
 
                         pMessage->OnProgressBarStatus(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                     }
 
                     pData = pMessage->PollSpecificMessageType(CBaldurMessage::MSG_TYPE_RESOURCE,
@@ -1538,7 +1538,7 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                         dwSize);
                     if (pData != NULL) {
                         pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                     }
 
                     g_pChitin->m_bDisplayStale = TRUE;
@@ -1613,7 +1613,7 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                             }
 
                             pMessage->OnProgressBarStatus(nMsgFrom, pData, dwSize);
-                            delete pData;
+                            delete[] pData;
                         }
 
                         g_pChitin->m_bDisplayStale = TRUE;
@@ -1638,7 +1638,7 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                     }
 
                     pMessage->OnProgressBarStatus(nMsgFrom, pData, dwSize);
-                    delete pData;
+                    delete[] pData;
                 }
 
                 g_pChitin->m_bDisplayStale = TRUE;
@@ -2749,7 +2749,7 @@ void CUIControlButtonSinglePlayerModifyCharacterCreate::OnLButtonClick(CPoint pt
                     CBaldurMessage::MSG_SUBTYPE_MPSETTINGS_FULLSET,
                     dwSize);
                 g_pBaldurChitin->GetBaldurMessage()->OnSettingsFullSet(nHostPlayer, pData, dwSize);
-                delete pData;
+                delete[] pData;
             }
 
             if (g_pChitin->cNetwork.GetSessionOpen() != TRUE) {
@@ -2855,7 +2855,7 @@ void CUIControlButtonSinglePlayerModifyCharacterDelete::OnLButtonClick(CPoint pt
                     CBaldurMessage::MSG_SUBTYPE_MPSETTINGS_FULLSET,
                     dwSize);
                 g_pBaldurChitin->GetBaldurMessage()->OnSettingsFullSet(nHostPlayer, pData, dwSize);
-                delete pData;
+                delete[] pData;
             }
 
             if (g_pChitin->cNetwork.GetSessionOpen() != TRUE) {

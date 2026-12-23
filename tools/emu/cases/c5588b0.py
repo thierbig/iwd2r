@@ -63,7 +63,7 @@ CASE = {
     'returns': 'void',
     'extra': {
         'opdel': EXE_OPDEL,
-        'opdel_ours': ('map', '??3@YAXPAXI@Z'),
+        'opdel_ours': ('map', '??_V@YAXPAX@Z'),
         'opdel2_ours': ('map', '??3@YAXPAX@Z'),
     },
 }

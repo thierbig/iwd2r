@@ -3394,7 +3394,7 @@ void CGameArea::ClearMarshal()
     }
 
     if (m_visibility.m_pDynamicHeight != NULL) {
-        delete m_visibility.m_pDynamicHeight;
+        delete[] m_visibility.m_pDynamicHeight;
         m_visibility.m_pDynamicHeight = NULL;
     }
 
@@ -6848,7 +6848,7 @@ void CGameArea::SortLists()
     LeaveCriticalSection(&(g_pBaldurChitin->m_pEngineWorld->field_106));
 
     if (pObjects != NULL) {
-        delete pObjects;
+        delete[] pObjects;
     }
 }
 

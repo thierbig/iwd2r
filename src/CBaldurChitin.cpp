@@ -809,7 +809,7 @@ CBaldurChitin::~CBaldurChitin()
     }
 
     if (m_pMusicPositions != NULL) {
-        delete m_pMusicPositions;
+        delete[] m_pMusicPositions;
         m_pMusicPositions = NULL;
     }
 }
@@ -2280,7 +2280,7 @@ void CBaldurChitin::OnMixerInitialize()
 
     // NOTE: Original code is slightly different.
     for (INT nSong = 0; nSong < 100; nSong++) {
-        delete SONGS[nSong];
+        delete[] SONGS[nSong];
     }
 }
 

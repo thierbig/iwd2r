@@ -628,7 +628,7 @@ void CDimm::DestroyKeyTable()
             m_ppResFiles[k] = NULL;
         }
 
-        delete m_ppResFiles;
+        free(m_ppResFiles);
         m_ppResFiles = NULL;
         m_nResFiles = 0;
     }
@@ -980,11 +980,11 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
 
             if (nDestSize > nMaxDestSize) {
                 if (pDest != NULL) {
-                    delete pDest;
+                    delete[] pDest;
                 }
 
                 if (pSrc != NULL) {
-                    delete pSrc;
+                    delete[] pSrc;
                 }
 
                 nMaxDestSize = max(nDestSize, 65535);
@@ -1023,7 +1023,7 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
                 }
 
                 if (pDest != NULL) {
-                    delete pDest;
+                    delete[] pDest;
                 }
 
                 nMaxDestSize *= 2;
@@ -1050,7 +1050,7 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
                 }
 
                 if (pSrc != NULL) {
-                    delete pSrc;
+                    delete[] pSrc;
                 }
 
                 pSrc = new BYTE[max(nMaxDestSize, nSrcSize)];
@@ -1072,11 +1072,11 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
     }
 
     if (pDest != NULL) {
-        delete pDest;
+        delete[] pDest;
     }
 
     if (pSrc != NULL) {
-        delete pSrc;
+        delete[] pSrc;
     }
 
     input.Close();

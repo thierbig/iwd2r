@@ -61,7 +61,7 @@ CASE = {
         'cst_orig': 0x7FCC1A,
         'cst_ours': ('map', '??1CString@@QAE@XZ'),
         'del_orig': 0x7FC984,
-        'del_ours': ('map', '??3@YAXPAXI@Z'),
+        'del_ours': ('map', '??_V@YAXPAX@Z'),
         'rm_orig': 0x7FB278,
         'vp_orig': 0x7FB298,
         'cr_orig': 0x77E370,

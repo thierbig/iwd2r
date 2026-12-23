@@ -104,14 +104,14 @@ CPathSearch::CPathSearch(CPathNode** pListGrid)
 CPathSearch::~CPathSearch()
 {
     if (m_pathBegin != NULL) {
-        delete m_pathBegin;
+        delete[] m_pathBegin;
         m_pathBegin = NULL;
         m_nPathNodes = 0;
         m_pathCurrent = -1;
     }
 
     if (--m_nInstances == 0) {
-        delete m_nodeList;
+        delete[] m_nodeList;
         m_nodeList = NULL;
     }
 }
@@ -523,7 +523,7 @@ SHORT CPathSearch::BuildPathList(CPathNode* startNode, CSearchBitmap* pSearchBit
         if (m_pathSmooth) {
             pathSmooth = new LONG[m_nPathNodes - 1];
             if (pathSmooth == NULL) {
-                delete m_pathBegin;
+                delete[] m_pathBegin;
                 m_pathBegin = NULL;
                 m_nPathNodes = 0;
                 return -1;
@@ -575,7 +575,7 @@ SHORT CPathSearch::BuildPathList(CPathNode* startNode, CSearchBitmap* pSearchBit
             pivotPoints[1] = pivotPoints[2];
             pivotPoints[2] = 0;
             SmoothPath(pivotPoints, pathSmooth, tempCost, pSearchBitmap, bBump);
-            delete pathSmooth;
+            delete[] pathSmooth;
         }
     } else {
         m_pathBegin[0] = startNode->m_gridPosition;
@@ -671,7 +671,7 @@ int CPathSearch::FindPath(POINT* startPoint, POINT* goalPoints, int nGoalPoints,
     }
 
     if (m_pathBegin != NULL) {
-        delete m_pathBegin;
+        delete[] m_pathBegin;
         m_pathBegin = NULL;
         m_nPathNodes = 0;
         m_pathCurrent = -1;
@@ -679,7 +679,7 @@ int CPathSearch::FindPath(POINT* startPoint, POINT* goalPoints, int nGoalPoints,
 
     if (m_nodeList == NULL || maxNodeLimit > m_nNodeList) {
         if (m_nodeList != NULL) {
-            delete m_nodeList;
+            delete[] m_nodeList;
             m_nodeList = NULL;
         }
 

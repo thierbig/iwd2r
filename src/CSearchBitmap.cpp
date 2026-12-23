@@ -88,7 +88,7 @@ CSearchBitmap::CSearchBitmap()
 CSearchBitmap::~CSearchBitmap()
 {
     if (m_pDynamicCost != NULL) {
-        delete m_pDynamicCost;
+        delete[] m_pDynamicCost;
         m_pDynamicCost = NULL;
     }
 }
@@ -475,7 +475,7 @@ void CSearchBitmap::Init(CGameArea* pArea, CString szResRef)
 void CSearchBitmap::Uninit()
 {
     if (m_pDynamicCost != NULL) {
-        delete m_pDynamicCost;
+        delete[] m_pDynamicCost;
         m_pDynamicCost = NULL;
     }
     m_resSearch.GetRes()->DecrementDemands();
@@ -832,19 +832,19 @@ CSearchRequest::CSearchRequest(const CSearchRequest& other)
 CSearchRequest::~CSearchRequest()
 {
     if (m_partyIds != NULL) {
-        delete m_partyIds;
+        delete[] m_partyIds;
     }
 
     if (m_targetIds != NULL) {
-        delete m_targetIds;
+        delete[] m_targetIds;
     }
 
     if (m_targetPoints != NULL) {
-        delete m_targetPoints;
+        delete[] m_targetPoints;
     }
 
     if (m_pPath != NULL) {
-        delete m_pPath;
+        delete[] m_pPath;
     }
 }
 

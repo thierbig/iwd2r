@@ -155,11 +155,11 @@ CGameTrigger::CGameTrigger(CGameArea* pArea, CAreaFileTriggerObject* pTriggerObj
 CGameTrigger::~CGameTrigger()
 {
     if (m_pPolygon != NULL) {
-        delete m_pPolygon;
+        delete[] m_pPolygon;
     }
 
     if (field_644 != NULL) {
-        delete field_644;
+        delete[] field_644;
         field_644 = NULL;
     }
 

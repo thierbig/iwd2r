@@ -85,7 +85,7 @@ CASE = {
         'nw': 0x7FC95B,
         'nw_ours': ('map', '??_U@YAPAXI@Z'),
         'dl': 0x7FC984,
-        'dl_ours': ('map', '??3@YAXPAXI@Z'),
+        'dl_ours': ('map', '??_V@YAXPAX@Z'),
         'cs': 0x40B6E0,
         'cs_ours': ('map', '?Set@CAIObjectType@@QAEXABV1@@Z'),
         'gp': 0x8CF6D8,

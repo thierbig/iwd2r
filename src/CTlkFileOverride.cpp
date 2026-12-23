@@ -217,7 +217,7 @@ CTlkFileOverrideHeader::~CTlkFileOverrideHeader()
             }
         }
 
-        delete m_ppEntries;
+        delete[] m_ppEntries;
         m_ppEntries = NULL;
     }
 }
@@ -256,7 +256,7 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
                 }
             }
 
-            delete m_ppEntries;
+            delete[] m_ppEntries;
             m_ppEntries = NULL;
         }
 
@@ -295,7 +295,7 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
                 }
             }
 
-            delete m_ppEntries;
+            delete[] m_ppEntries;
             m_ppEntries = NULL;
         }
 
@@ -345,7 +345,7 @@ BOOL CTlkFileOverrideHeader::AddKey(CTlkFileOverrideHeaderEntry* pKey)
 
     ppNewKeys[m_nEntryCount] = pKey;
 
-    delete m_ppEntries;
+    delete[] m_ppEntries;
     m_ppEntries = ppNewKeys;
 
     // FIXME: Returns `FALSE` which is correct for this bugged implementation

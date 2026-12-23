@@ -28,7 +28,7 @@ CASE = {
     'field_mapped': False,
     'extra': {
         'opdel_orig': 0x7FC984,
-        'opdel_ours': ('map', '??3@YAXPAXI@Z'),
+        'opdel_ours': ('map', '??_V@YAXPAX@Z'),
     },
     'returns': 'void',
 }

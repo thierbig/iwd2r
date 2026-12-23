@@ -25,9 +25,9 @@ CGameAreaNotes::~CGameAreaNotes()
 {
     if (m_areaNoteGrid != NULL) {
         for (INT x = 0; x < m_ptCellSize.x; x++) {
-            delete m_areaNoteGrid[x];
+            delete[] m_areaNoteGrid[x];
         }
-        delete m_areaNoteGrid;
+        delete[] m_areaNoteGrid;
     }
 
     if (m_pControlInfo != NULL) {

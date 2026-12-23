@@ -1303,7 +1303,7 @@ void CGameSprite::sub_6F3B80(CGameArea* pNewArea, CPoint pos, LONG posZ, BYTE li
             char* pSndReady = m_animation.GetSndReady();
             if (*pSndReady != '\0') {
                 m_sndReady.SetResRef(CResRef(pSndReady), TRUE, TRUE);
-                delete pSndReady;
+                delete[] pSndReady;
                 m_sndReady.SetLoopingFlag(1);
                 m_sndReady.Play(m_pos.x, m_pos.y, m_posZ, FALSE);
             }
@@ -1405,7 +1405,7 @@ void CGameSprite::AddToArea(CGameArea* pNewArea, const CPoint& pos, LONG posZ, B
             char* pSndReady = m_animation.GetSndReady();
             if (*pSndReady != '\0') {
                 m_sndReady.SetResRef(CResRef(pSndReady), TRUE, TRUE);
-                delete pSndReady;
+                delete[] pSndReady;
                 m_sndReady.SetLoopingFlag(1);
                 m_sndReady.Play(m_pos.x, m_pos.y, m_posZ, FALSE);
             }
@@ -1530,7 +1530,7 @@ void CGameSprite::RemoveReplacementFromArea()
         ClearStoredPaths();
 
         if (m_pPath != NULL) {
-            delete m_pPath;
+            delete[] m_pPath;
             m_pPath = NULL;
         }
 
@@ -1661,7 +1661,7 @@ void CGameSprite::RemoveFromArea()
         ClearStoredPaths();
 
         if (m_pPath != NULL) {
-            delete m_pPath;
+            delete[] m_pPath;
             m_pPath = NULL;
         }
 
@@ -1937,7 +1937,7 @@ void CGameSprite::AIUpdate()
                 && m_canBeSeen <= 0) {
                 m_active = FALSE;
                 if (m_pPath != NULL) {
-                    delete m_pPath;
+                    delete[] m_pPath;
                     m_pPath = NULL;
                 }
 
@@ -2850,8 +2850,8 @@ CGameSprite::~CGameSprite()
     m_curProjectile = NULL;
 
     if (m_pSpriteEffectArray != NULL) {
-        delete m_pSpriteEffectArray;
-        delete m_pSpriteEffectArrayPosition;
+        delete[] m_pSpriteEffectArray;
+        delete[] m_pSpriteEffectArrayPosition;
     }
 
     if (m_curSpell != NULL) {
@@ -2999,7 +2999,7 @@ BOOLEAN CGameSprite::CompressTime(DWORD deltaTime)
         }
         ClearAI(TRUE);
         if (m_pPath != NULL) {
-            delete m_pPath;
+            delete[] m_pPath;
             m_pPath = NULL;
         }
         DropSearchRequest();
@@ -3347,7 +3347,7 @@ void CGameSprite::AIUpdateWalk()
                         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
                     }
 
-                    delete pPath;
+                    delete[] pPath;
                     return;
                 }
             } else {
@@ -3375,7 +3375,7 @@ void CGameSprite::AIUpdateWalk()
                 m_followLeaderNext = CGameObjectArray::INVALID_INDEX;
             }
 
-            delete pPath;
+            delete[] pPath;
         }
 
         pathLock.Unlock();
@@ -3390,7 +3390,7 @@ void CGameSprite::AIUpdateWalk()
     if ((m_posDest.x / 8 == (m_pos.x + 4) / 8 && m_posDest.y / 6 == (m_pos.y + 3) / 6)
         || (m_pos.y - m_posDest.y) * (m_pos.y - m_posDest.y) + (m_pos.x - m_posDest.x) * (m_pos.x - m_posDest.x) >= (m_posOld.y - m_posDest.y) * (m_posOld.y - m_posDest.y) + (m_posOld.x - m_posDest.x) * (m_posOld.x - m_posDest.x)) {
         if (m_currPath == m_nPath) {
-            delete m_pPath;
+            delete[] m_pPath;
             m_pPath = NULL;
 
             // NOTE: Uninline.
@@ -3534,7 +3534,7 @@ void CGameSprite::AIUpdateWalk()
                         }
                     } else {
                         if (m_currentSearchRequest->m_pPath != NULL) {
-                            delete m_currentSearchRequest->m_pPath;
+                            delete[] m_currentSearchRequest->m_pPath;
                             m_currentSearchRequest->m_pPath = NULL;
                         }
                         SetTarget(m_currentSearchRequest, TRUE, CSearchRequest::LIST_FRONT);
@@ -3570,7 +3570,7 @@ void CGameSprite::AIUpdateWalk()
                 m_sndWalk[m_currSndWalk].SetResRef(CResRef(pSndWalk), TRUE, TRUE);
 
                 if (*pSndWalk != '\0') {
-                    delete pSndWalk;
+                    delete[] pSndWalk;
                 }
             }
 
@@ -4097,7 +4097,7 @@ void CGameSprite::ChangeDirection()
         if (sndArmor[0] != '\0') {
             // NOTE: Uninline.
             m_sndArmor[m_currSndArmor].SetResRef(CResRef(sndArmor), TRUE, TRUE);
-            delete sndArmor;
+            delete[] sndArmor;
 
             CPoint ear;
             LONG earZ;
@@ -4176,7 +4176,7 @@ void CGameSprite::CheckIfVisible()
 void CGameSprite::DropPath()
 {
     if (m_pPath != NULL) {
-        delete m_pPath;
+        delete[] m_pPath;
         m_pPath = NULL;
     }
 }
@@ -6948,7 +6948,7 @@ void CGameSprite::SetSequence(SHORT nSequence)
         if (sndArmor[0] != '\0') {
             // NOTE: Uninline.
             m_sndArmor[m_currSndArmor].SetResRef(CResRef(sndArmor), TRUE, TRUE);
-            delete sndArmor;
+            delete[] sndArmor;
 
             CPoint ear;
             LONG earZ;
@@ -6980,7 +6980,7 @@ void CGameSprite::SetSequence(SHORT nSequence)
                 // NOTE: Uninline.
                 m_sndReady.SetResRef(CResRef(sndReady), TRUE, TRUE);
 
-                delete sndReady;
+                delete[] sndReady;
 
                 m_sndReady.SetLoopingFlag(1);
                 m_sndReady.Play(m_pos.x, m_pos.y, m_posZ, FALSE);
@@ -7081,7 +7081,7 @@ void CGameSprite::SetTarget(const CPoint& target, BOOL collisionPath)
 {
     m_pathSearchInvalidDest = FALSE;
     if (m_pPath != NULL) {
-        delete m_pPath;
+        delete[] m_pPath;
         m_pPath = NULL;
     }
 
@@ -7145,7 +7145,7 @@ void CGameSprite::SetTarget(CSearchRequest* pSearchRequest, BOOL collisionPath, 
 
     if (frontList == CSearchRequest::LIST_FRONT) {
         if (m_pPath != NULL) {
-            delete m_pPath;
+            delete[] m_pPath;
             m_pPath = NULL;
         }
     }
@@ -7186,7 +7186,7 @@ void CGameSprite::SetTargetFly(BYTE circleType, BYTE facing, LONG radius)
 {
     m_pathSearchInvalidDest = FALSE;
     if (m_pPath != NULL) {
-        delete m_pPath;
+        delete[] m_pPath;
         m_pPath = NULL;
     }
 
@@ -7242,9 +7242,9 @@ void CGameSprite::StartSpriteEffect(BYTE spriteEffect, BYTE intensityLevel, BYTE
 {
     m_spriteEffectDuration = 0;
     if (m_pSpriteEffectArray != NULL) {
-        delete m_pSpriteEffectArray;
+        delete[] m_pSpriteEffectArray;
         m_pSpriteEffectArray = NULL;
-        delete m_pSpriteEffectArrayPosition;
+        delete[] m_pSpriteEffectArrayPosition;
         m_pSpriteEffectArrayPosition = NULL;
     }
 
@@ -7398,7 +7398,7 @@ void CGameSprite::StartSpriteEffect(BYTE spriteEffect, BYTE intensityLevel, BYTE
             // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
             // __LINE__: 10338
             UTIL_ASSERT(FALSE);
-            delete m_pSpriteEffectArray;
+            delete[] m_pSpriteEffectArray;
             m_pSpriteEffectArray = NULL;
             return;
         }
@@ -8122,9 +8122,9 @@ void CGameSprite::UpdateSpriteEffect()
         m_spriteEffectDuration--;
     } else {
         if (m_pSpriteEffectArray != NULL) {
-            delete m_pSpriteEffectArray;
+            delete[] m_pSpriteEffectArray;
             m_pSpriteEffectArray = NULL;
-            delete m_pSpriteEffectArrayPosition;
+            delete[] m_pSpriteEffectArrayPosition;
             m_pSpriteEffectArrayPosition = NULL;
         }
     }
@@ -12366,7 +12366,7 @@ void CGameSprite::InitializeWalkingSound()
     if (pSndWalk != NULL) {
         m_sndWalk[m_currSndWalk].SetResRef(CResRef(pSndWalk), TRUE, TRUE);
         if (pSndWalk[0] != '\0') {
-            delete pSndWalk;
+            delete[] pSndWalk;
         }
     } else {
         m_sndWalk[m_currSndWalk].SetResRef(CResRef(""), TRUE, TRUE);
@@ -25609,7 +25609,7 @@ SHORT CGameSprite::JumpToPoint(CPoint dest, BOOL spriteUpdate)
             char* pSndReady = m_animation.GetSndReady();
             if (*pSndReady != '\0') {
                 m_sndReady.SetResRef(CResRef(pSndReady), TRUE, TRUE);
-                delete pSndReady;
+                delete[] pSndReady;
                 m_sndReady.SetLoopingFlag(1);
                 m_sndReady.Play(m_pos.x, m_pos.y, m_posZ, FALSE);
             }
@@ -26831,7 +26831,7 @@ static void LeaveAreaNameMoveSprite(CGameSprite* pLeader,
             pOldArea->field_436 = 1;
             pOldArea->field_438 = pGame->m_worldTime.m_gameTime;
 
-            delete pData;
+            delete[] pData;
 
             bMarshalled = TRUE;
         }
@@ -27180,7 +27180,7 @@ SHORT CGameSprite::LeaveAreaLUA()
             pOldArea->field_436 = 1;
             pOldArea->field_438 = pGame->m_worldTime.m_gameTime;
 
-            delete pData;
+            delete[] pData;
 
             bMarshalled = TRUE;
         }
@@ -31299,7 +31299,7 @@ SHORT CGameSprite::UseDoor()
         }
     }
 
-    delete pGroupList;
+    delete[] pGroupList;
 
     return ACTION_DONE;
 }

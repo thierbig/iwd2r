@@ -29,9 +29,8 @@ dtor stub (one name both sides) keeps the per-entry free inside the
 stubbed callee, matching both bodies.
 
 The array free: exe calls CRT free 0x7E9689 (same helper its CreateKeyTable
-malloc-failure path uses) while ours says `delete m_ppResFiles` ->
-??3@YAXPAX@Z; both release the pointer, the case stubs both under one
-name and does not model the allocator further.
+malloc-failure path uses) and so does ours (imported); the case stubs both
+under one name and does not model the allocator further.
 
 Stubbed, forming the compared stream: CDimmKeyTable::DestroyTable on both
 sides (void; watched this = this+0x24c and the CDimm* arg), the CResFile
@@ -69,7 +68,7 @@ EXE = {
 OURS = {
     'dest': ('map', '?DestroyTable@CDimmKeyTable@@QAEXPAVCDimm@@@Z'),
     'dt': ('map', '??_ECResFile@@UAEPAXI@Z'),
-    'del': ('map', '??3@YAXPAX@Z'),
+    'del': ('import', 'free'),      # the CRT's, as the exe
     'vt': ('map', '??_7CResFile@@6B@'),
     'sec': ('map', '@__security_check_cookie@4'),
 }
@@ -148,9 +147,10 @@ def build(side, inp, pe, addrs, ctx):
     # CResFile scalar deleting dtor via each side's REAL planted vtable
     # (exe slot1 0x7898d0 / ours' ??_E thunk chain): flag 1, void.
     stub('CResFile::~CResFile', 'dt', 1, 4)
-    # The array free (exe CRT free 0x7e9689 / ours scalar ??3): one name
+    # The array free (the CRT's free on both sides, imported in ours): one name
     # both sides, the allocator itself is not modeled.
-    spec = {'name': 'operator_delete', 'kind': 'code', 'addr': a['del'],
+    spec = {'name': 'operator_delete',
+            'kind': 'code' if side == 'orig' else 'iat', 'addr': a['del'],
             'conv': 'cdecl', 'nargs': 1, 'pop': 0}
     m.add_stub(spec)
 

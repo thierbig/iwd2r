@@ -3788,7 +3788,7 @@ void CScreenWorld::SetCurrentXP(DWORD dwCurrentXP)
         }
     }
 
-    delete pSpriteList;
+    delete[] pSpriteList;
 }
 
 // 0x6907E0
@@ -5226,7 +5226,7 @@ void CScreenWorld::DeleteArea(CGameArea* pArea)
         if (pAreaData != NULL) {
             areaFile.SetResRef(pArea->m_resRef, TRUE, TRUE);
             areaFile.GetRes()->Write(pGame->m_sTempDir, pAreaData, nAreaData);
-            delete pAreaData;
+            delete[] pAreaData;
         }
     }
 

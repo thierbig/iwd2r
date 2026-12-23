@@ -92,7 +92,7 @@ CASE = {
               'ctd_orig': 0x7FCC1A,
               'ctd_ours': ('map', '??1CString@@QAE@XZ'),
               'del_orig': 0x7FC984,
-              'del_ours': ('map', '??3@YAXPAXI@Z'),
+              'del_ours': ('map', '??_V@YAXPAX@Z'),
               'getgame_ours': ('map',
                                '?GetObjectGame@CBaldurChitin@@QAEPAVCInfGame@@XZ')},
     'returns': 'u32',   # BOOL: the exe's single epilogue answers 0 always

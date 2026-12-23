@@ -64,6 +64,7 @@ CASE = {
         'csdtor_orig': 0x7E6C89,       # CCriticalSection subobject dtor
         'sdel_orig': 0x7FC984,         # 1-arg array delete
         'sdel_ours': ('map', '??3@YAXPAXI@Z'),  # 2-arg sized delete (0x404B92)
+        'adel_ours': ('map', '??_V@YAXPAX@Z'),  # m_pArray's delete[]
     },
     'returns': 'void',
 }
@@ -120,8 +121,12 @@ def build(side, inp, pe, addrs, ctx):
                     'nargs': 1, 'pop': 0, 'action': 'free',
                     'inline_ok': True, 'default': {}})
     else:
-        # both ours-side deletes (m_pArray with size 0xC, the 0x30-byte
-        # compat impl via NULL) go through ??3@YAXPAXI@Z
+        # m_pArray goes through delete[], the 0x30-byte compat impl
+        # through the sized scalar delete
+        m.add_stub({'name': 'operator delete[]', 'kind': 'code',
+                    'addr': addrs['adel_ours'], 'conv': 'cdecl',
+                    'nargs': 1, 'pop': 0, 'action': 'free',
+                    'inline_ok': True, 'default': {}})
         m.add_stub({'name': 'sized delete', 'kind': 'code',
                     'addr': addrs['sdel_ours'], 'conv': 'cdecl',
                     'nargs': 2, 'pop': 0, 'action': 'free',

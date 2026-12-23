@@ -34,7 +34,7 @@ CASE = {
     'this_size': 0x60,
     'members': ('m_partyIds', 'm_targetIds', 'm_targetPoints', 'm_pPath'),
     'field_mapped': False,
-    'extra': {'del': 0x7FC984, 'del_ours': ('map', '??3@YAXPAXI@Z')},
+    'extra': {'del': 0x7FC984, 'del_ours': ('map', '??_V@YAXPAX@Z')},
     'returns': 'void',
 }
 

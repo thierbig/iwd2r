@@ -203,7 +203,7 @@ void CNetworkWindow::AddToIncomingQueue(PLAYER_ID idFrom, PLAYER_ID idTo, BYTE* 
             dwRemainingSize -= dwChunkSize;
 
             if (dwRemainingSize == 0) {
-                delete pData;
+                delete[] pData;
                 return;
             }
         }
@@ -424,7 +424,7 @@ void CNetworkWindow::FrameSend(BYTE nFrameKind, WORD nFrameNumber)
             m_pnTimeOut[0] = 0;
         }
     } else {
-        delete pData;
+        delete[] pData;
     }
 
     m_bAckTimerSet = FALSE;
@@ -531,7 +531,7 @@ void CNetworkWindow::ShutDown()
                     break;
                 }
             }
-            delete m_pOutgoingBuffers[0].pData;
+            delete[] m_pOutgoingBuffers[0].pData;
         } else {
             BYTE* pNewData = NULL;
             DWORD dwNewDataSize;
@@ -542,7 +542,7 @@ void CNetworkWindow::ShutDown()
                 pNewData = pData + CNetwork::dword_85E68C;
                 dwNewDataSize = dwDataSize - CNetwork::dword_85E68C;
             } else {
-                delete m_pOutgoingBuffers[0].pData;
+                delete[] m_pOutgoingBuffers[0].pData;
                 m_pOutgoingBuffers[0].pData = NULL;
             }
 
@@ -555,7 +555,7 @@ void CNetworkWindow::ShutDown()
                     newNode->dwSize = dwDataSize;
                     m_lQueueOutgoingMessages.AddTail(newNode);
                 } else {
-                    delete m_pOutgoingBuffers[0].pData;
+                    delete[] m_pOutgoingBuffers[0].pData;
                 }
             }
         }
@@ -591,7 +591,7 @@ void CNetworkWindow::ShutDown()
                 m_lQueueOutgoingMessages.AddTail(newNode);
             }
         } else {
-            delete node->pData;
+            delete[] node->pData;
             node->pData = NULL;
         }
 
@@ -637,13 +637,13 @@ void CNetworkWindow::RemoveFromAllQueues()
     CNETWORKWINDOW_QUEUEENTRY* node;
 
     if (m_pOutgoingBuffers[0].pData != NULL) {
-        delete m_pOutgoingBuffers[0].pData;
+        delete[] m_pOutgoingBuffers[0].pData;
         m_pOutgoingBuffers[0].pData = NULL;
         m_pOutgoingBuffers[0].dwSize = 0;
     }
 
     if (m_pIncomingBuffers[0].pData != NULL) {
-        delete m_pIncomingBuffers[0].pData;
+        delete[] m_pIncomingBuffers[0].pData;
         m_pIncomingBuffers[0].pData = NULL;
         m_pIncomingBuffers[0].dwSize = 0;
     }
@@ -692,7 +692,7 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueue(PLAYER_ID& idDPFrom, PLAYER_ID& id
             memcpy(pData, node->pData + CNetwork::dword_85E694, dwDataSize);
 
             node = m_lQueueIncomingMessages.RemoveHead();
-            delete node->pData;
+            delete[] node->pData;
             delete node;
         }
 
@@ -786,7 +786,7 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueue(PLAYER_ID& idDPFrom, PLAYER_ID& id
                         node->dwSize - dwHeaderLength);
                     dwOffset += node->dwSize - dwHeaderLength;
 
-                    delete node->pData;
+                    delete[] node->pData;
                     delete node;
 
                     remaining--;
@@ -870,7 +870,7 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nS
                     memcpy(pMessage, pData + CNetwork::dword_85E694, dwDataSize);
 
                     m_lQueueIncomingMessages.RemoveAt(pos);
-                    delete node->pData;
+                    delete[] node->pData;
                     delete node;
                 }
 
@@ -972,7 +972,7 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nS
                             dwOffset += node->dwSize - dwHeaderLength;
 
                             m_lQueueIncomingMessages.RemoveAt(posToRemove);
-                            delete node->pData;
+                            delete[] node->pData;
                             delete node;
 
                             remaining--;
@@ -1095,7 +1095,7 @@ void CNetworkWindow::ReceiveCall(BYTE* pData, DWORD dwSize)
             m_pnTimeOut[0] = 0;
 
             if (m_pOutgoingBuffers[0].pData != NULL) {
-                delete m_pOutgoingBuffers[0].pData;
+                delete[] m_pOutgoingBuffers[0].pData;
                 m_pOutgoingBuffers[0].pData = NULL;
             }
 
@@ -1112,7 +1112,7 @@ void CNetworkWindow::ReceiveCall(BYTE* pData, DWORD dwSize)
     SetPlayerTimeout();
 
     if (!v2) {
-        delete pData;
+        delete[] pData;
     }
 }
 
@@ -2438,7 +2438,7 @@ BYTE* CNetwork::FetchMessage(INT& nMsgFrom, INT& nMsgTo, DWORD& dwSize)
         }
 
         pUncompressedData = UncompressMessage(pData, dwSize);
-        delete pData;
+        delete[] pData;
         return pUncompressedData;
     }
 
@@ -2459,7 +2459,7 @@ BYTE* CNetwork::FetchMessage(INT& nMsgFrom, INT& nMsgTo, DWORD& dwSize)
             }
 
             pUncompressedData = UncompressMessage(pData, dwSize);
-            delete pData;
+            delete[] pData;
             return pUncompressedData;
         }
     }
@@ -2499,7 +2499,7 @@ BYTE* CNetwork::FetchSpecificMessage(const CString& sPlayerName, BYTE nSpecMsgTy
     }
 
     BYTE* pUncompressedData = UncompressMessage(pData, dwDataSize);
-    delete pData;
+    delete[] pData;
     return pUncompressedData;
 }
 
@@ -2685,7 +2685,7 @@ BOOLEAN CNetwork::SendSpecificMessage(const CString& sPlayerName, DWORD dwFlags,
     }
 
     if (pMessageDynamicBuffer != NULL) {
-        delete pMessageDynamicBuffer;
+        delete[] pMessageDynamicBuffer;
     }
 
     return bSuccess;

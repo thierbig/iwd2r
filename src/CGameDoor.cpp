@@ -292,23 +292,23 @@ CGameDoor::CGameDoor(CGameArea* pArea, CAreaFileDoorObject* pDoorObject, CAreaPo
 CGameDoor::~CGameDoor()
 {
     if (m_pOpenPolygon != NULL) {
-        delete m_pOpenPolygon;
+        delete[] m_pOpenPolygon;
     }
 
     if (m_pClosedPolygon != NULL) {
-        delete m_pClosedPolygon;
+        delete[] m_pClosedPolygon;
     }
 
     if (m_pOpenSearch != NULL) {
-        delete m_pOpenSearch;
+        delete[] m_pOpenSearch;
     }
 
     if (m_pClosedSearch != NULL) {
-        delete m_pClosedSearch;
+        delete[] m_pClosedSearch;
     }
 
     if (field_6EE != NULL) {
-        delete field_6EE;
+        delete[] field_6EE;
         field_6EE = NULL;
     }
 
@@ -322,7 +322,7 @@ CGameDoor::~CGameDoor()
     field_6DA.SetSize(0);
 
     if (field_706 != NULL) {
-        delete field_706;
+        delete[] field_706;
         field_706 = NULL;
     }
 
@@ -1768,7 +1768,7 @@ void CGameDoor::OnActionButton(const CPoint& pt)
         pGroup->GroupAction(moveToPoint, FALSE, NULL);
     }
 
-    delete pGroupList;
+    delete[] pGroupList;
 }
 
 // 0x47D7F0

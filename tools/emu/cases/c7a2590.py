@@ -95,7 +95,7 @@ CASE = {
         'lcs_orig': 0x8472C8,
         'lcs_ours': ('map', '?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
         'nw_orig': 0x7FC95B, 'nw_ours': ('map', '??_U@YAPAXI@Z'),
-        'dl_orig': 0x7FC984, 'dl_ours': ('map', '??3@YAXPAXI@Z'),
+        'dl_orig': 0x7FC984, 'dl_ours': ('map', '??_V@YAXPAX@Z'),
         'ua_orig': 0x780C00, 'ua_ours': ('map', '?UtilAssert@CUtil@@SAXHPBD00@Z'),
         'gch_orig': 0x8CF6D8, 'gch_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
     },

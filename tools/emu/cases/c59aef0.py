@@ -130,7 +130,7 @@ CASE = {
         'snew_ours': ('map', '??2@YAPAXI@Z'),
         'anew_ours': ('map', '??_U@YAPAXI@Z'),
         'sdel_orig': 0x7FC984,
-        'sdel_ours': ('map', '??3@YAXPAXI@Z'),
+        'sdel_ours': ('map', '??_V@YAXPAX@Z'),
         'ua_orig': 0x780C00,
         'ua_ours': ('map', '?UtilAssert@CUtil@@SAXHPBD00@Z'),
         'ic_orig': 0x84C507,

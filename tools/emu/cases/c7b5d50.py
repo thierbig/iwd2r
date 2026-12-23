@@ -51,6 +51,7 @@ CASE = {
     'extra': {
         'dl_orig': 0x7FC984,
         'dl_ours': ('map', '??3@YAXPAXI@Z'),
+        'dla_ours': ('map', '??_V@YAXPAX@Z'),
         'bdt_orig': 0x7FD5DF,
         'bdt_ours': ('map', '??1CFile@@UAE@XZ'),
     },
@@ -65,6 +66,11 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'operator delete', 'kind': 'code',
                 'addr': addrs['dl_' + side], 'conv': 'cdecl',
                 'nargs': 1, 'pop': 0, 'action': 'free'})
+    if side == 'ours':
+        # the table itself goes through delete[]
+        m.add_stub({'name': 'operator delete', 'kind': 'code',
+                    'addr': addrs['dla_ours'], 'conv': 'cdecl',
+                    'nargs': 1, 'pop': 0, 'action': 'free'})
     m.add_stub({'name': 'CFile::~CFile', 'kind': 'code',
                 'addr': addrs['bdt_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'default': {'ret': 0}})

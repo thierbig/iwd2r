@@ -685,12 +685,12 @@ void CVidFont::Unload()
                         }
 
                         if (node->m_aGlyphWidths != NULL) {
-                            delete node->m_aGlyphWidths;
+                            delete[] node->m_aGlyphWidths;
                             node->m_aGlyphWidths = NULL;
                         }
 
                         if (node->m_aGlyphCoords != NULL) {
-                            delete node->m_aGlyphCoords;
+                            delete[] node->m_aGlyphCoords;
                             node->m_aGlyphCoords = NULL;
                         }
                     }
@@ -730,12 +730,12 @@ void CVidFont::UnloadAllFonts()
                 }
 
                 if (node->m_aGlyphWidths != NULL) {
-                    delete node->m_aGlyphWidths;
+                    delete[] node->m_aGlyphWidths;
                     node->m_aGlyphWidths = NULL;
                 }
 
                 if (node->m_aGlyphCoords != NULL) {
-                    delete node->m_aGlyphCoords;
+                    delete[] node->m_aGlyphCoords;
                     node->m_aGlyphCoords = NULL;
                 }
             }
@@ -831,9 +831,9 @@ INT CVidFont::LoadToTexture(BOOL bDemanded)
                 m_bDoubleSize = bOldDoubleSize;
                 byte_8FB974[nIndex] = FALSE;
                 delete[] pData;
-                delete node->m_aGlyphWidths;
+                delete[] node->m_aGlyphWidths;
                 node->m_aGlyphWidths = NULL;
-                delete node->m_aGlyphCoords;
+                delete[] node->m_aGlyphCoords;
                 node->m_aGlyphCoords = NULL;
 
                 if (!bDemanded) {

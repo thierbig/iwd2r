@@ -105,7 +105,7 @@ CGameObjectArray::~CGameObjectArray()
     }
 
     if (m_pArray != NULL) {
-        delete m_pArray;
+        delete[] m_pArray;
         m_pArray = NULL;
     }
 }
@@ -375,7 +375,7 @@ BYTE CGameObjectArray::Add(LONG* index, CGameObject* ptr, DWORD dwTimeOut)
                 memcpy(&(pNewArray[n]), &(m_pArray[n]), sizeof(CGameObjectArrayEntry));
             }
 
-            delete m_pArray;
+            delete[] m_pArray;
 
             m_nArraySize += m_nArrayGrowSize;
             m_pArray = pNewArray;

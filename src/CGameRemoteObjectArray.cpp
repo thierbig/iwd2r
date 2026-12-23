@@ -65,7 +65,7 @@ CGameRemoteObjectArray::~CGameRemoteObjectArray()
     Clean();
 
     if (m_pArray != NULL) {
-        delete m_pArray;
+        delete[] m_pArray;
         m_pArray = NULL;
     }
 }
@@ -92,7 +92,7 @@ BOOL CGameRemoteObjectArray::Add(PLAYER_ID remotePlayerID, LONG remoteObjectID, 
             memset(&(pNewArray[m_nArraySize]), 0, sizeof(CGameRemoteObjectListEntry*) * (nNewArraySize - m_nArraySize));
         }
 
-        delete m_pArray;
+        delete[] m_pArray;
         m_pArray = pNewArray;
         m_nArraySize = nNewArraySize;
     }
