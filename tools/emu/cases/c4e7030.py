@@ -41,7 +41,7 @@ def build(side, inp, pe, addrs, ctx):
                 [('other', arg, 40, 'ref')])
     if not inp.get('self'):
         m.uc.mem_write(arg, struct.pack('<10i',
-                                        *[inp['v'] + i * 0x1010101
+                                        *[inp['v'] + i * 0x10101
                                           for i in range(10)]))
     # poison this so every copied dword is proven by the state compare
     m.uc.mem_write(this, b'\xcc' * 40)
