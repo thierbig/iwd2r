@@ -1189,6 +1189,11 @@ void SearchThreadMain(void* userInfo)
                                         pArea->m_bInPathSearch = FALSE;
                                     }
                                 } else {
+                                    // DEVIATION: the exe clears the flag after it
+                                    // has taken and left the lock. DestroyGame
+                                    // holds that lock while it waits for the flag,
+                                    // so the two would wait for each other forever.
+                                    pArea->m_bInPathSearch = FALSE;
                                     searchLock.Lock(INFINITE);
 
                                     if (searchRequest->m_serviceState != CSearchRequest::STATE_STALE) {
@@ -1198,7 +1203,6 @@ void SearchThreadMain(void* userInfo)
                                     }
 
                                     searchLock.Unlock();
-                                    pArea->m_bInPathSearch = FALSE;
                                 }
                             } else {
                                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(searchRequest->m_sourceId,

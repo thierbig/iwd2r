@@ -636,6 +636,16 @@ void CGameObjectArray::Clean()
     }
 
     while (m_nMaxArrayIndex >= 0) {
+        // DEVIATION: the exe deletes the object even while the path search
+        // still reads it, or the search map of its area. The search lets go
+        // of it soon, without needing anything the caller holds.
+        if (m_pArray[m_nMaxArrayIndex].m_shareCounts[THREAD_SEARCH] != 0) {
+            lock.Unlock();
+            SleepEx(1, FALSE);
+            lock.Lock(INFINITE);
+            continue;
+        }
+
         if (m_pArray[m_nMaxArrayIndex].m_objectId != -1) {
             if (m_pArray[m_nMaxArrayIndex].m_objectPtr != NULL) {
                 delete m_pArray[m_nMaxArrayIndex].m_objectPtr;
