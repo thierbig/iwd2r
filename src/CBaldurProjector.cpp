@@ -33,10 +33,11 @@ void CBaldurProjector::sub_43E300(HBINK bnk)
     int nDestX = (CVideo::SCREENWIDTH - nWidth) >> 1;
     int nDestY = (CVideo::SCREENHEIGHT - static_cast<int>(bnk->height)) >> 1;
 
+    // 0x43E3AB: the subtitle band sits four font heights above the bottom of
+    // the screen.
+    int nBandY = CVideo::SCREENHEIGHT - field_14A.GetFontHeight(1) * 4;
+
     if (nDestX >= 0 && nDestY >= 0) {
-        // 0x43E3AB: the subtitle band sits four font heights above the
-        // bottom of the screen.
-        int nBandY = CVideo::SCREENHEIGHT - field_14A.GetFontHeight(1) * 4;
         // 0x43E3B5: in widescreen mode (field_4A28) the movie is drawn at
         // twice its native width - the subtitle band follows the widened
         // movie, not the native-width CopyToBuffer position below.
