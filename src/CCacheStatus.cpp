@@ -900,6 +900,16 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                     clipRect.bottom = y + nScreenHeight;
 
                     if (pVidInf->BKLock(clipRect)) {
+                        // DEVIATION: what is drawn below is placed from the
+                        // locked area's corner, and the original clips it to
+                        // that area's place on the screen. The two differ on
+                        // screens larger than 800x600, and at 1920x1080 only
+                        // the end of each line of the hint was left.
+                        clipRect.left = 0;
+                        clipRect.top = 0;
+                        clipRect.right = nScreenWidth;
+                        clipRect.bottom = nScreenHeight;
+
                         if (bWaiting == TRUE) {
                             CString sTemp;
 
