@@ -1498,7 +1498,7 @@ void CVidPalette::RealizeResource3d(DWORD* pDestPalette, DWORD dwFlags, CVIDIMG_
         }
     }
 
-    for (INT nIndex = nReservedEntries; nIndex < 256; nIndex++) {
+    for (INT nIndex = nReservedEntries; nIndex < m_nEntries; nIndex++) {
         RGBQUAD rgb = m_pPalette[nIndex];
 
         if (bTint) {
