@@ -1484,8 +1484,9 @@ BOOL CDimm::GetResFileName(UINT nIndex, CString& sResFileName, WORD& nDrive, BOO
         }
 
         if (nDriveCandidate != 0) {
-            if (!g_pChitin->lAliases.ResolveFileName(sDrive + "\\" + sFileName, sResolvedFileName)) {
-                sResolvedFileName = sFileName;
+            CString sTemp = sDrive + "\\" + sFileName;
+            if (!g_pChitin->lAliases.ResolveFileName(sTemp, sResolvedFileName)) {
+                sResolvedFileName = sTemp;
             }
 
             if (fileFind.FindFile(sResolvedFileName)) {
@@ -1530,6 +1531,10 @@ BOOL CDimm::GetResFileName(UINT nIndex, CString& sResFileName, WORD& nDrive, BOO
             case 16:
                 sDrive = "cd3:";
                 break;
+            default:
+                // __FILE__: C:\Projects\Icewind2\src\chitin\ChDimm.cpp
+                // __LINE__: 3478
+                UTIL_ASSERT(FALSE);
             }
         }
     }
