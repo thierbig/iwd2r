@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-20",
+  "at": "2026-12-23",
   "ghidra": {
     "functions": 8903,
     "bytes": 3785205,
@@ -15,13 +15,13 @@
     "bytes": 3627657
   },
   "verified": {
-    "functions": 1995,
-    "bytes": 1489342,
+    "functions": 3106,
+    "bytes": 1972612,
     "by_kind": {
-      "oracle": 449,
-      "replay": 311,
+      "oracle": 508,
+      "replay": 314,
       "trace": 220,
-      "emu": 1015
+      "emu": 2064
     }
   },
   "scenarios": [
@@ -38,6 +38,7 @@
     "console_cheats",
     "container_loot",
     "containers",
+    "creature_render",
     "door_effect",
     "druid_flame_blade",
     "equip_shots",

@@ -9,13 +9,13 @@ The open work on iwd2r as a list anyone can pick from, people and coding agents 
 - bartschneider: `CGameSprite*`, `CGameEffect*`, `IcewindCGameEffect*`, `CPersistantEffect*`, `CScreen*`, `CUIControl*`, `CInfButtonArray*`/`CButtonArray_*`, `CRuleTables`, `CDerivedStats`, `CInfGame`, `CAIObjectType`, `CItem`, `CStore`, `CTimerWorld`, the multiplayer screen (0x640000-0x652E50), the animation types ([#337](https://github.com/thierbig/iwd2r/issues/337)) and world objects and sound ([#338](https://github.com/thierbig/iwd2r/issues/338)).
 - The maintainer's automated lane is working through the rest; check the latest landings on `main` before picking a class.
 
-Status as of 2026-12-20: 87.4% of functions recovered, 22.4% verified against the original ([Recovery status](../README.md#recovery-status)).
+Status as of 2026-12-23: 87.4% of functions recovered, 34.9% verified against the original ([Recovery status](../README.md#recovery-status)).
 
 ## Engine: verification (project 3, the bulk of the work)
 
-- **T1. Upgrade readings to running cases.** 5,790 recovered functions rest on a reading of the disassembly only (`kind: read-only` in `docs/evidence/`). Pick a class outside the reserved lanes, write an emulator or oracle case per function, flip the evidence, and fix what the case shows. List them with `grep -l "^kind: read-only" docs/evidence/*.md`. About 1 function in 8 turns out wrong, so this is where most bugs are found.
+- **T1. Upgrade readings to running cases.** 4,679 recovered functions rest on a reading of the disassembly only (`kind: read-only` in `docs/evidence/`). Pick a class outside the reserved lanes, write an emulator or oracle case per function, flip the evidence, and fix what the case shows. List them with `grep -l "^kind: read-only" docs/evidence/*.md`. About 1 function in 8 turns out wrong, so this is where most bugs are found.
 - **T2. Message layer.** Four areas, [#340](https://github.com/thierbig/iwd2r/issues/340)-[#343](https://github.com/thierbig/iwd2r/issues/343) (getters and constructors, the two codec halves, the Run bodies). They were offered to Deoroot, who declined; they are open. Comment on the issue to take a part.
-- **T3. New scenarios.** 42 recorded scenarios replay identically today, all early-game. Record new ones in the original and replay them in ours: later chapters, more spells and creatures, dialogs with branches, traps, resting, chapter transitions. See [verification.md](verification.md).
+- **T3. New scenarios.** 43 recorded scenarios replay identically today, all early-game. Record new ones in the original and replay them in ours: later chapters, more spells and creatures, dialogs with branches, traps, resting, chapter transitions. See [verification.md](verification.md).
 
 ## Engine: recovery and bugs
 
