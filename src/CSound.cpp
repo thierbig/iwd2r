@@ -517,11 +517,15 @@ BOOL CSound::ResetVolume()
 
     int dx = m_nXCoordinate - m_pSoundMixer->m_nXCoordinate;
     int dy = m_nYCoordinate - m_pSoundMixer->m_nYCoordinate;
-    int distance = dx * dx + dy * dy;
+    // NOTE: The squares wrap at 32 bits (0x7AA1FC on).
+    int distance = static_cast<int>(static_cast<DWORD>(dx) * dx + static_cast<DWORD>(dy) * dy);
     int rangeSquared = m_nRange * m_nRange;
     if (distance < rangeSquared) {
         long long v1 = static_cast<long long>(distance) * 10000 / rangeSquared;
-        if (v1 > 10000) {
+        // DEVIATION: the exe checks the upper end only (0x7AA24D). For a
+        // source far off the map the squares wrap below 0 and it reads far
+        // in front of the table.
+        if (v1 < 0 || v1 > 10000) {
             m_nRangeVolume = 0;
         } else {
             m_nRangeVolume = 100 * (CSoundMixer::m_tSqrtTable[10000] - CSoundMixer::m_tSqrtTable[static_cast<int>(v1)]) / CSoundMixer::m_tSqrtTable[10000];
@@ -747,13 +751,14 @@ BOOL CSound::Play(int nNewXCoordinate, int nNewYCoordinate, int nNewZCoordinate,
 
     int dx = m_nXCoordinate - m_pSoundMixer->m_nXCoordinate;
     int dy = m_nYCoordinate - m_pSoundMixer->m_nYCoordinate;
-    int distance = dx * dx + dy * dy;
+    // The squares and the scaled difference wrap at 32 bits (0x7A9ED7 on).
+    int distance = static_cast<int>(static_cast<DWORD>(dx) * dx + static_cast<DWORD>(dy) * dy);
     if (distance >= m_nRange * m_nRange) {
         m_nRangeVolume = 0;
         return TRUE;
     }
 
-    m_nRangeVolume = 100 * (m_nRange * m_nRange - distance) / (m_nRange * m_nRange);
+    m_nRangeVolume = static_cast<int>(100 * (static_cast<DWORD>(m_nRange * m_nRange) - distance)) / (m_nRange * m_nRange);
     m_nPan = 100 * dx / m_pSoundMixer->m_nPanRange;
 
     if (pSoundBuffer != NULL) {
