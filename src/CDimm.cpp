@@ -974,7 +974,7 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
                     delete pSrc;
                 }
 
-                nMaxDestSize = max(nDestSize, 65536);
+                nMaxDestSize = max(nDestSize, 65535);
 
                 pDest = new BYTE[nMaxDestSize];
                 if (pDest == NULL) {
