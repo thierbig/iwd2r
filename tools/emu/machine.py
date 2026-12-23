@@ -722,6 +722,28 @@ class Machine:
                                             val) & 0xFFFFFFFF
             uc.mem_write(tgt, struct.pack('<I', val))
             self._rec_write(tgt, 4, val)
+        elif action == 'cstr_char':
+            # CString(TCHAR, int)-ctor / operator=(TCHAR)-shaped primitive:
+            # reset a case-planted scratch buffer to [at]=ch, [at+1]=0 and
+            # nDataLength [at-8]=1, store the buffer pointer through ECX
+            # (this->m_pchData) and return this.  Both shapes reduce to the
+            # same recorded stream, so one stub serves the exe's
+            # FromRepeatedChar 0x7fa7c1 / op=(TCHAR) 0x7fa827 pair and ours'
+            # ??0CString@@QAE@DH@Z / ??4CString@@QAEAAV0@D@Z pair; only the
+            # planted buffer writes compare (object cells are per-side
+            # stack temps, dropped), so the byte stream is identical no
+            # matter which construction each side used.
+            ch = stack_args[0] & 0xFF
+            at = spec.get('at')
+            uc.mem_write(at, bytes([ch, 0]))
+            self._rec_write(at, 1, ch)
+            self._rec_write(at + 1, 1, 0)
+            uc.mem_write(at - 8, struct.pack('<i', 1))
+            self._rec_write(at - 8, 4, 1)
+            ecx = uc.reg_read(UC_X86_REG_ECX)
+            uc.mem_write(ecx, struct.pack('<I', at))
+            self._rec_write(ecx, 4, at)
+            retval = ecx
         elif action == 'setat_char':
             # thiscall CString::SetAt(i, ch) primitive: store stack_args[1]'s
             # low byte at m_pchData[stack_args[0]] and return 0.  Only one
