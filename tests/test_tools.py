@@ -5417,6 +5417,50 @@ class GenFieldsTest(unittest.TestCase):
         self.assertEqual(fields['item_resref'], {
             'base': 'CItem', 'offset': '0x000C', 'type': 'resref'})
 
+    def test_several_declarators_on_a_line_are_an_error(self):
+        # One offset comment places only the first declarator: reading
+        # "int m_a, m_b;" gave m_b m_a's offset and dropped m_a, and
+        # "CX *m_p, *m_q;" gave m_q m_p's offset as a pointer.
+        with open(os.path.join(self.src, 'CPair.h'), 'w') as f:
+            f.write("""class CPairs {
+public:
+    /* 0000 */ int m_a, m_b;
+};
+class CPointers {
+public:
+    /* 0000 */ CX *m_p, *m_q;
+};
+class CFromPairs : public CPairs {
+public:
+    /* 0008 */ int m_c;
+};
+class CSingle {
+public:
+    /* 0000 */ CTypedPtrList<CPtrList, CPair<int, CX*>*> m_list;
+    /* 001C */ DWORD m_grid[2][3]; // a comment, with a comma
+    /* 0034 */ void (*m_pfn)(int, int);
+    /* 0038 */ BYTE m_last;
+};
+""")
+        headers = gen_fields.Headers(self.src)
+        for name, line, decl in (('CPairs', 3, 'int m_a, m_b'),
+                                 ('CPointers', 7, 'CX *m_p, *m_q'),
+                                 ('CFromPairs', 3, 'int m_a, m_b')):
+            with self.assertRaises(gen_fields.FieldError, msg=name) as cm:
+                headers.members(name)
+            self.assertIn('CPair.h:%d: %s declares several members'
+                          % (line, decl), str(cm.exception))
+        with self.assertRaises(gen_fields.FieldError) as cm:
+            gen_fields.generate({'x-fields': {
+                'b': {'class': 'CPairs', 'member': 'm_b'}}}, headers, {})
+        self.assertIn('field b: ', str(cm.exception))
+        # Commas inside template arguments, array bounds, a parameter list
+        # or a trailing comment are not declarators.
+        members = headers.members('CSingle')
+        self.assertEqual(sorted(members), ['m_grid', 'm_last', 'm_list'])
+        self.assertEqual(members['m_grid'].count, 6)
+        self.assertEqual(members['m_last'].offset, 0x38)
+
     def test_global_and_sizeof(self):
         out = self.generate({
             'thing': {'global': 'g_pThing', 'type': 'ptr'},
