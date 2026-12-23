@@ -6415,7 +6415,8 @@ void CGameArea::SetDawn(BYTE nIntensity, BOOLEAN bPlayDayNightMovie)
 // 0x478AC0
 void CGameArea::SetDusk(BYTE nIntensity, BOOLEAN bPlayDayNightMovie)
 {
-    m_sndAmbientDayVolume = static_cast<WORD>(nIntensity * m_headerSound.m_dayAmbientVolume / 256);
+    // 0x478ACE zero-extends only the low word of m_dayAmbientVolume (xor eax,eax; mov ax,[esi+0x94]).
+    m_sndAmbientDayVolume = static_cast<WORD>(nIntensity * (m_headerSound.m_dayAmbientVolume & 0xFFFF) / 256);
     if (m_sndAmbientDay.IsSoundPlaying()) {
         m_sndAmbientDay.SetVolume(m_sndAmbientVolume * m_sndAmbientDayVolume / 100);
     } else {
@@ -6437,7 +6438,10 @@ void CGameArea::SetDusk(BYTE nIntensity, BOOLEAN bPlayDayNightMovie)
         }
     }
 
-    m_sndAmbientNightVolume = static_cast<WORD>(nIntensity * m_headerSound.m_nightAmbientVolume / 256);
+    // 0x478DB8-0x478DCC: night volume is subtractive -- (WORD)nightVol - (WORD)((n * nightVol) >> 8),
+    // so the night ambient fades IN as the dusk intensity drops toward 0.
+    m_sndAmbientNightVolume = static_cast<WORD>(static_cast<WORD>(m_headerSound.m_nightAmbientVolume)
+        - static_cast<WORD>((nIntensity * m_headerSound.m_nightAmbientVolume) >> 8));
     if (m_sndAmbientNight.IsSoundPlaying()) {
         m_sndAmbientNight.SetVolume(m_sndAmbientVolume * m_sndAmbientNightVolume / 100);
     } else {
