@@ -57,6 +57,7 @@ HELPERS = {
     's_left': ('cstring', (0x7FAA72, T, 2), ('?Left@CString@@QBE?AV1@H@Z', T, 2)),
     's_right': ('cstring', (0x7FA9F6, T, 2), ('?Right@CString@@QBE?AV1@H@Z', T, 2)),
     's_find_ch': ('cstring', (0x7FD095, T, 1), ('?Find@CString@@QBEHD@Z', T, 1)),
+    's_find': ('cstring', (0x7FAB62, T, 1), ('?Find@CString@@QBEHPBD@Z', T, 1)),
     's_rfind': ('cstring', (0x7FAB40, T, 1), ('?ReverseFind@CString@@QBEHD@Z', T, 1)),
     's_spanexcluding': ('cstring', (0x7FAB15, T, 2), ('?SpanExcluding@CString@@QBE?AV1@PBD@Z', T, 2)),
     's_getbuffer': ('cstring', (0x7FCFFE, T, 1), ('?GetBuffer@CString@@QAEPADH@Z', T, 1)),
@@ -233,7 +234,8 @@ class Lib:
         self.unc = list(uncompress)
         self.open_files = {}                 # CFile object address -> [path, pos, pre-open]
         self.finds = {}                      # find handle -> remaining entries
-        self.blocks = {}                     # operator new block -> serial
+        self.blocks = {}                     # operator new block -> serial (or a case's name)
+        self.quiet = set()                   # blocks whose delete is not recorded
         m.uc.mem_map(ARENA_LO, ARENA_SZ)
         self.top = ARENA_LO + 0x10
         self.empty = self.new_chars(b'')
@@ -362,6 +364,9 @@ class Lib:
 
     def s_find_ch(self, m, a):
         return self.get(a[0]).find(bytes([a[1] & 0xFF])), None
+
+    def s_find(self, m, a):
+        return self.get(a[0]).find(self.chars(a[1])), None
 
     def s_rfind(self, m, a):
         return self.get(a[0]).rfind(bytes([a[1] & 0xFF])), None
@@ -608,7 +613,7 @@ class Lib:
         return ptr, [a[0]]
 
     def m_delete(self, m, a):
-        return 0, [self.blocks.get(a[0], hex(a[0]))]
+        return 0, None if a[0] in self.quiet else [self.blocks.get(a[0], hex(a[0]))]
 
     # -- engine --------------------------------------------------------------
     def e_uncompress(self, m, a):
