@@ -66,8 +66,9 @@ SETS = {
     'gto-mid': dict(S(), tile=3),
     # origin: hdr + 0x1000
     'gto-origin': dict(S(), tile=0),
-    # last valid index: tile == nTiledObjects passes (ja, not jae)
-    'gto-last': dict(S(), tile=8),
+    # last valid index.  tile == nTiledObjects has no set: the exe returns
+    # the entry past the end, ours NULL (a DEVIATION, src/CResWED.cpp)
+    'gto-last': dict(S(), tile=7),
     # unparsed: NULL before any deref
     'gto-unparsed': dict(S(), parsed=0, tile=0),
     # tile == nTiledObjects+1 -> NULL
