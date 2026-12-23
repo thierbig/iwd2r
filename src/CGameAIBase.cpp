@@ -2927,6 +2927,7 @@ void CGameAIBase::ApplyTriggers()
                 break;
             case CAITRIGGER_HITBY:
                 m_lAttackStyle = pTrigger->m_specificID;
+                AutoPause(4);
                 if (!m_lHitter.Equal(pTrigger->GetCause())) {
                     m_lHitter.Set(pTrigger->GetCause());
                     message = new CMessageSetLastObject(pTrigger->GetCause(),
