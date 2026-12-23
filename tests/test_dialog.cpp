@@ -593,4 +593,23 @@ TEST_CASE("dialog: the script parser reads a trigger's object and number and an 
     CHECK(pAction->m_actionID == 238);
     CHECK(pAction->m_string1 == "Level_1_Easy");
     CHECK(pAction->m_specificID == 2578);
+
+    // A name, an area and two numbers (ACTION.IDS 307, dialogue 41RMRHZ):
+    // the numbers are the third and fourth parameter.
+    scriptFile.ParseResponseString(CString("SetGlobalTimerRandom(\"CommandTimer\",\"LOCALS\",1,30)\n"));
+    INFO(static_cast<const char*>(scriptFile.m_errors));
+    REQUIRE(scriptFile.m_curResponse->m_actionList.GetCount() == 1);
+    pAction = scriptFile.m_curResponse->m_actionList.GetHead();
+    CHECK(pAction->m_actionID == 307);
+    CHECK(pAction->m_string1 == "LOCALS:CommandTimer");
+    CHECK(pAction->m_specificID == 1);
+    CHECK(pAction->m_specificID2 == 30);
+
+    // Two numbers (61 StartTimer).
+    scriptFile.ParseResponseString(CString("StartTimer(3,60)\n"));
+    REQUIRE(scriptFile.m_curResponse->m_actionList.GetCount() == 1);
+    pAction = scriptFile.m_curResponse->m_actionList.GetHead();
+    CHECK(pAction->m_actionID == 61);
+    CHECK(pAction->m_specificID == 3);
+    CHECK(pAction->m_specificID2 == 60);
 }
