@@ -607,7 +607,16 @@ BOOL CResCache::RefreshStatus(const CString& sDirName)
     LeaveCriticalSection(&m_criticalSection);
 
     for (unsigned int k = 0; k < g_pChitin->cDimm.m_nResFiles; k++) {
-        if (!g_pChitin->cDimm.m_cKeyTable.m_bInitialized && k >= g_pChitin->cDimm.m_cKeyTable.m_nResFiles) {
+        // exe 0x78D2B5-0x78D2BD: mov ecx,[chitin+0x78E]; test ecx,ecx;
+        // je 0x78D1C0 -- the !initialized check returns FALSE on its own.
+        if (!g_pChitin->cDimm.m_cKeyTable.m_bInitialized) {
+            return FALSE;
+        }
+        // exe 0x78D2C3-0x78D2C9: cmp ebp,[chitin+0x796]; jae 0x78D1C0 --
+        // the range check returns FALSE on its own (the previous single
+        // && condition only failed when BOTH held and then still walked
+        // the entries array when the table was uninitialized).
+        if (k >= g_pChitin->cDimm.m_cKeyTable.m_nResFiles) {
             return FALSE;
         }
 
