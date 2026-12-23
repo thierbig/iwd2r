@@ -278,7 +278,7 @@ void CGameObject::OnActionButton(const CPoint& pt)
                         pGame->GetGameSave()->m_curFormation,
                         cursor);
 
-                    pGroup->GroupSetTarget(pt,
+                    pGroup->GroupSetTarget(m_pArea->m_moveDest,
                         bShift,
                         pGame->GetGameSave()->m_curFormation,
                         cursor);
