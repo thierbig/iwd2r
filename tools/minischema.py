@@ -4,10 +4,13 @@ validate(instance, schema) returns a list of error strings, each naming the
 JSON path ("$.chargen.abilities[2]"); an empty list means valid. It supports
 the subset oracle/replay/schema.json uses: type (one name or a list),
 enum, const, required, properties, additionalProperties (a boolean or a
-schema), items (one schema for every element), minItems, maxItems,
-minimum, maximum, minLength and maxLength. Annotations ($schema, title,
-description, and x-* keys) are ignored; any other keyword is an error, so a
-schema never relies on a check that is silently skipped.
+schema), prefixItems (one schema per position), items (one schema for every
+element after prefixItems', all of them without it), minItems, maxItems,
+minimum, maximum, minLength and maxLength, with draft 2020-12's meaning (the
+replay schema's $schema). Annotations ($schema, title, description, and x-*
+keys) are ignored; any other keyword is an error, and so is items given as a
+list (the tuple form before draft 2020-12, prefixItems there), so a schema
+never relies on a check that is silently skipped.
 
 Standard library only.
 """
@@ -15,8 +18,8 @@ Standard library only.
 ANNOTATIONS = {'$schema', '$id', '$comment', 'title', 'description',
                'default', 'examples'}
 KEYWORDS = {'type', 'enum', 'const', 'required', 'properties',
-            'additionalProperties', 'items', 'minItems', 'maxItems',
-            'minimum', 'maximum', 'minLength', 'maxLength'}
+            'additionalProperties', 'prefixItems', 'items', 'minItems',
+            'maxItems', 'minimum', 'maximum', 'minLength', 'maxLength'}
 
 
 def _is_type(value, name):
@@ -49,6 +52,9 @@ def validate(instance, schema, path='$'):
     if unknown:
         return ['%s: unsupported schema keywords %s' % (path,
                                                         ', '.join(unknown))]
+    if isinstance(schema.get('items'), list):
+        return ['%s: items must be one schema, not a list (draft 2020-12: '
+                'use prefixItems for one schema per position)' % path]
     if 'type' in schema:
         types = schema['type'] if isinstance(schema['type'], list) \
             else [schema['type']]
@@ -83,10 +89,13 @@ def validate(instance, schema, path='$'):
         if 'maxItems' in schema and len(instance) > schema['maxItems']:
             errors.append('%s: %d items, more than %d'
                           % (path, len(instance), schema['maxItems']))
-        if 'items' in schema:
-            for i, item in enumerate(instance):
-                errors += validate(item, schema['items'],
-                                   '%s[%d]' % (path, i))
+        prefix = schema.get('prefixItems', [])
+        for i, item in enumerate(instance):
+            where = '%s[%d]' % (path, i)
+            if i < len(prefix):
+                errors += validate(item, prefix[i], where)
+            elif 'items' in schema:
+                errors += validate(item, schema['items'], where)
     if isinstance(instance, dict):
         for name in schema.get('required', []):
             if name not in instance:

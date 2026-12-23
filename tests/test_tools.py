@@ -5577,6 +5577,48 @@ class MiniSchemaTest(unittest.TestCase):
                                                  'multipleOf': 2}),
                          ['$: unsupported schema keywords multipleOf'])
 
+    def test_prefix_items(self):
+        # Draft 2020-12's per-position form: prefixItems validates the
+        # first elements one schema each, and items every element after.
+        schema = {'type': 'array',
+                  'prefixItems': [{'type': 'integer'}, {'type': 'string'}],
+                  'items': {'type': 'boolean'}}
+        self.assertEqual(minischema.validate([1, 'a', True, False], schema),
+                         [])
+        self.assertEqual(minischema.validate([1], schema), [])
+        self.assertEqual(minischema.validate([], schema), [])
+        self.assertEqual(minischema.validate(['a', 1, 2], schema), [
+            "$[0]: 'a' is not of type integer",
+            '$[1]: 1 is not of type string',
+            '$[2]: 2 is not of type boolean'])
+        # Without items, elements past the prefix are free; items False
+        # forbids them.
+        del schema['items']
+        self.assertEqual(minischema.validate([1, 'a', None], schema), [])
+        schema['items'] = False
+        self.assertEqual(minischema.validate([1, 'a', None], schema),
+                         ['$[2]: not allowed'])
+        # Only arrays are checked, as with items.
+        del schema['type']
+        self.assertEqual(minischema.validate('x', schema), [])
+
+    def test_array_form_items_is_an_error(self):
+        # Draft 2020-12 has no array form of items (it was the tuple form
+        # before prefixItems): it is reported, never skipped or crashed on,
+        # whatever the instance.
+        schema = {'type': 'array',
+                  'items': [{'type': 'integer'}, {'type': 'string'}]}
+        want = ['$: items must be one schema, not a list '
+                '(draft 2020-12: use prefixItems for one schema per position)']
+        self.assertEqual(minischema.validate([1, 'a'], schema), want)
+        self.assertEqual(minischema.validate('not a list', {'items': []}),
+                         want)
+        nested = {'type': 'object',
+                  'properties': {'pair': {'items': [{'type': 'integer'}]}}}
+        self.assertEqual(minischema.validate({'pair': [1]}, nested), [
+            '$.pair: items must be one schema, not a list '
+            '(draft 2020-12: use prefixItems for one schema per position)'])
+
     def test_replay_schema(self):
         with open(os.path.join(ROOT, 'oracle', 'replay', 'schema.json')) as f:
             schema = json.load(f)
