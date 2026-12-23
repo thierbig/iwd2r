@@ -456,6 +456,21 @@ class Machine:
             uc.emu_stop()
             return
 
+        if callable(action):
+            # A stub written in Python: action(machine, raw) -> (ret, rec).
+            # `raw` is the undecoded argument list (`this` first for a
+            # thiscall).  rec is what the compared call stream records --
+            # normally the arguments decoded to their content, because
+            # string and file helpers take pointers that never agree across
+            # the images -- or None for a helper with no effect of its own
+            # (tools/emu/lib_model.py).
+            retval, rec = action(self, raw)
+            self.calls.append([spec['name'], self._rec_args(spec, raw) if rec is None else rec,
+                               None, rec is None])
+            uc.reg_write(UC_X86_REG_ESP, esp + 4 + spec.get('pop', 0))
+            uc.reg_write(UC_X86_REG_EAX, retval & 0xFFFFFFFF)
+            uc.reg_write(UC_X86_REG_EIP, retaddr)
+            return
         if action == 'bump_new':
             size = stack_args[0]
             ptr = self._bump(size)
