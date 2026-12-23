@@ -187,7 +187,9 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
                 m_rEllipse.right = 24;
                 m_rEllipse.bottom = 18;
             } else {
-                m_resRef += "AEFW"[((animationID >> 4) & 0xF) - 1];
+                // NOTE: The original indexes the string with the nibble itself
+                // (0x6E0AF2-0x6E0AFA), so 0x10 is E, 0x20 F and 0x30 W.
+                m_resRef += "AEFW"[(animationID >> 4) & 0xF];
                 m_rEllipse.left = -36;
                 m_rEllipse.top = -24;
                 m_rEllipse.right = 36;

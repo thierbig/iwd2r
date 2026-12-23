@@ -428,7 +428,8 @@ TEST_CASE("creature render: MonsterLayeredSpell's destructor tears the whole ani
 // The ids whose switch arms the port had wrong: 0xEA20 (00SCRD, which
 // SPPR704 summons) stopped on an assert, 0xEFD0 had no arm, 0xEFC0 and 0xEFF0
 // had a neighbour's size, and MonsterLayeredSpell compared the whole id, so
-// the 0x2300 death knights had nothing set.
+// the 0x2300 death knights had nothing set. The elementals 0xE210-0xE230 were
+// one letter off: earth had no pictures, fire showed earth's, water fire's.
 TEST_CASE("creature render: animation ids pick the exe's pictures and sizes", "[render][animids][data]")
 {
     std::string why;
@@ -444,6 +445,9 @@ TEST_CASE("creature render: animation ids pick the exe's pictures and sizes", "[
         int bottom;
         int personalSpace;
     } expected[] = {
+        { 0xE210, "MELE", 7, 36, 24, 3 },
+        { 0xE220, "MELF", 7, 36, 24, 3 },
+        { 0xE230, "MELW", 7, 36, 24, 3 },
         { 0xEA20, "MCRD", 7, 24, 18, 3 },
         { 0xEFC0, "MGEN", 7, 36, 24, 3 },
         { 0xEFD0, "MGEN", 7, 48, 36, 5 },
