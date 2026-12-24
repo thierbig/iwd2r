@@ -240,11 +240,13 @@ BOOL CGameJournal::InsertEntryAfter(CString szText, DWORD nIndex, INT nChapter, 
         m_aChapters[nChapter]->AddTail(pEntry);
     }
 
+    // exe 0x4C68A6-0x4C68BE: session-closed OR hosting (ours repeated
+    // GetSessionOpen(), making the clause always true).
     if ((g_pBaldurChitin->GetObjectGame()->GetCharactersControlled() & nCharacter) != 0
-        && (!g_pChitin->cNetwork.GetSessionOpen() || g_pChitin->cNetwork.GetSessionOpen())) {
+        && (!g_pChitin->cNetwork.GetSessionOpen() || g_pChitin->cNetwork.GetSessionHosting())) {
         g_pBaldurChitin->GetObjectGame()->FeedBack(CInfGame::FEEDBACK_JOURNAL_UPDATE,
             0,
-            FALSE);
+            TRUE);   // exe 0x4C68D4 pushes 1 for the BYTE arg
     }
 
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE
