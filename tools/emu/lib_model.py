@@ -111,6 +111,8 @@ HELPERS = {
     # --- memory ---
     'm_new': ('mem', (0x7FC95B, C, 1), ('??_U@YAPAXI@Z', C, 1)),
     'm_delete': ('mem', (0x7FC984, C, 1), ('??3@YAXPAXI@Z', C, 1)),
+    # The exe has one operator delete; ours frees arrays with delete[].
+    'm_delete#ours': ('mem', None, ('??_V@YAXPAX@Z', C, 1)),
     # --- engine helpers around files ---
     'e_uncompress': ('uncompress', (0x780B60, C, 4),
                      ('?Uncompress@CUtil@@SAHPAEPAIPBEI@Z', C, 4)),
@@ -636,6 +638,8 @@ class Lib:
 
     def m_delete(self, m, a):
         return 0, None if a[0] in self.quiet else [self.blocks.get(a[0], hex(a[0]))]
+
+    m_delete_ours = m_delete
 
     # -- engine --------------------------------------------------------------
     def e_uncompress(self, m, a):
