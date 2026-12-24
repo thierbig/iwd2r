@@ -197,12 +197,14 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(lockvt2 + 0x08, pack('<I', STUB_PAGE + VT_UNLOCK))
     # entry slot 0 (free by default: id 0xFFFF, ptr NULL); nonzero share/deny
     # bytes so the per-slot zeroing writes are visible in final_state
-    m.uc.mem_write(arr + 0, pack('<6B', 0xAA, 0xBB, 0xCC, 0x11, 0x22, 0x33))
+    # DEVIATION: the search thread's share (byte 2) is 0, because ours waits
+    # while it is held and the exe does not
+    m.uc.mem_write(arr + 0, pack('<6B', 0xAA, 0xBB, 0, 0x11, 0x22, 0x33))
     m.uc.mem_write(arr + 6, pack('<h', inp['oid0']))
     m.uc.mem_write(arr + 8, pack('<I', obj if inp['old0'] else 0))
     # entry slot 1 (live by default)
     m.uc.mem_write(arr + 12 + 0,
-                   pack('<6B', 0x55, 0x66, 0x77, 0x44, 0x55, 0x66))
+                   pack('<6B', 0x55, 0x66, 0, 0x44, 0x55, 0x66))
     m.uc.mem_write(arr + 12 + 6, pack('<h', inp['oid']))
     m.uc.mem_write(arr + 12 + 8, pack('<I', obj if inp['old'] else 0))
     # fake CGameObject: Release at vtable slot 0 (identical slots both sides)
