@@ -863,6 +863,11 @@ void CScreenSpellbook::TimerSynchronousUpdate()
     g_pBaldurChitin->GetObjectGame()->SynchronousUpdate();
     m_cUIManager.Render();
 
+    // DEVIATION: the exe walks the popup stack with no lock (0x66A5A0), while
+    // a click on the AI thread takes a popup off it.
+    CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+    renderLock.Lock(INFINITE);
+
     for (INT nIndex = 0; nIndex < m_lPopupStack.GetCount(); nIndex++) {
         POSITION pos = m_lPopupStack.FindIndex(nIndex);
         if (pos != NULL) {
@@ -887,6 +892,8 @@ void CScreenSpellbook::TimerSynchronousUpdate()
             }
         }
     }
+
+    renderLock.Unlock();
 
     pVidMode->Flip(TRUE);
     UpdateFlash();
