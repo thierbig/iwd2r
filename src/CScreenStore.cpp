@@ -916,9 +916,17 @@ void CScreenStore::TimerAsynchronousUpdate()
 // 0x672D50
 void CScreenStore::TimerSynchronousUpdate()
 {
+    g_pBaldurChitin->GetObjectGame()->SynchronousUpdate();
+
+    // DEVIATION: the exe enters m_critSect first (0x672D5A) and Render then
+    // takes the manager's lock. A click on one of the store's tabs takes them
+    // the other way round (0x67ED50, 0x673A00), so the two threads could wait
+    // for each other forever. The manager's lock also keeps the popup stack
+    // still: a click removes a popup from it while this walks it.
+    CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+    renderLock.Lock(INFINITE);
     EnterCriticalSection(&m_critSect);
 
-    g_pBaldurChitin->GetObjectGame()->SynchronousUpdate();
     m_cUIManager.Render();
 
     for (INT nIndex = 0; nIndex < m_lPopupStack.GetCount(); nIndex++) {
@@ -940,6 +948,7 @@ void CScreenStore::TimerSynchronousUpdate()
     }
 
     LeaveCriticalSection(&m_critSect);
+    renderLock.Unlock();
 
     pVidMode->Flip(TRUE);
 }
