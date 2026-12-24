@@ -649,7 +649,13 @@ void CGameJournal::sub_4C7600(FILE* stream, const CString& sString)
 void CGameJournal::SaveAll()
 {
     for (INT iChapter = 0; iChapter < NUM_CHAPTERS; iChapter++) {
-        Save(iChapter);
+        // exe 0x4C7719-0x4C7721 loads m_aChapters[iChapter]->m_pNodeHead,
+        // tests it, and skips the Save call for empty chapters; the exe
+        // dereferences the slot unconditionally, ours keeps a NULL guard.
+        if (m_aChapters[iChapter] != NULL
+                && m_aChapters[iChapter]->GetHeadPosition() != NULL) {
+            Save(iChapter);
+        }
     }
 }
 
