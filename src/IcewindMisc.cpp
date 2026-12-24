@@ -927,7 +927,13 @@ CGameEffect* IcewindMisc::CreateEffectColorGlowDissipate(BYTE a1, BYTE a2, BYTE 
 INT IcewindMisc::GetSneakAttackRolls(CGameSprite* pSprite)
 {
     if ((pSprite->GetAIType().m_nClassMask & CLASSMASK_ROGUE) != 0) {
-        return (pSprite->GetDerivedStats()->GetClassLevel(CAIOBJECTTYPE_C_ROGUE) - 1) / 2 + 1;
+        // exe 0x585d71-0x585d77 divides SIGNED (dec; cdq; sub eax,edx;
+        // sar; inc): level 0 -> (-1)/2+1 == 1.  GetClassLevel returns
+        // DWORD, so the subtraction must happen in signed INT or the
+        // divide goes unsigned (0u-1)/2 == 0x7FFFFFFF (level 0 would
+        // return INT_MIN).
+        const INT nLevel = pSprite->GetDerivedStats()->GetClassLevel(CAIOBJECTTYPE_C_ROGUE);
+        return (nLevel - 1) / 2 + 1;
     } else {
         return 0;
     }
