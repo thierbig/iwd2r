@@ -3179,30 +3179,34 @@ void CInfinity::RequestTile(int x, int y, unsigned char a3, int priority)
                             }
                         }
                     }
-                } else {
-                    for (WORD index = 0; index < pTileData->nNumTiles; index++) {
-                        int nTile = pTileList[index + pTileData->nStartingTile];
-                        if (nTile < pTileSets[0]->m_nTiles) {
-                            CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
-                            if (pRes != NULL) {
-                                if ((a3 & 1) != 0) {
-                                    pRes->SetPriority(priority);
-                                    pRes->Request();
-                                }
+                }
+            } else {
+                // NOTE (0x5D0B44/0x5D0B52): the loop runs when the
+                // secondary branch is NOT taken; an out-of-bounds
+                // nSecondary falls through to the bFlags & 0x1E region
+                // below without looping (0x5D0B5F/0x5D0B67/0x5D0B74).
+                for (WORD index = 0; index < pTileData->nNumTiles; index++) {
+                    int nTile = pTileList[index + pTileData->nStartingTile];
+                    if (nTile < pTileSets[0]->m_nTiles) {
+                        CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                        if (pRes != NULL) {
+                            if ((a3 & 1) != 0) {
+                                pRes->SetPriority(priority);
+                                pRes->Request();
+                            }
 
-                                if ((a3 & 0x2) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->SetPriority(priority);
-                                        pRes->m_pDualTileRes->Request();
-                                    }
+                            if ((a3 & 0x2) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->SetPriority(priority);
+                                    pRes->m_pDualTileRes->Request();
                                 }
+                            }
 
-                                // FIXME: Will never be true.
-                                if ((a3 & 0x4) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->SetPriority(priority);
-                                        pRes->m_pDualTileRes->Request();
-                                    }
+                            // FIXME: Will never be true.
+                            if ((a3 & 0x4) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->SetPriority(priority);
+                                    pRes->m_pDualTileRes->Request();
                                 }
                             }
                         }
@@ -3241,8 +3245,10 @@ void CInfinity::RequestTile(int x, int y, unsigned char a3, int priority)
                         if (pTileList != NULL) {
                             for (WORD index = 0; index < pTileData->nNumTiles; index++) {
                                 int nTile = pTileList[index + pTileData->nStartingTile];
-                                if (nTile < pTileSets[0]->m_nTiles) {
-                                    CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                                // 0x5d0d3f/0x5D0D46/0x5D0D4E: the layer walk
+                                // bounds-checks and indexes TILE SET nLayer.
+                                if (nTile < pTileSets[nLayer]->m_nTiles) {
+                                    CResInfTile* pRes = pTileSets[nLayer]->m_pResTiles[nTile];
                                     if (pRes != NULL) {
                                         if ((v1 & 1) != 0) {
                                             pRes->SetPriority(priority);
@@ -3271,30 +3277,33 @@ void CInfinity::RequestTile(int x, int y, unsigned char a3, int priority)
                 }
             }
         }
-    }
 
-    if (pTileData->nSecondary != -1) {
-        if (pResWED->GetTileList(0) != NULL) {
-            if (pTileData->nSecondary >= 0 && pTileData->nSecondary < pTileSets[0]->m_nTiles) {
-                CResInfTile* pRes = pTileSets[0]->m_pResTiles[pTileData->nSecondary];
-                if (pRes != NULL) {
-                    if ((a3 & 1) != 0) {
-                        pRes->SetPriority(priority);
-                        pRes->Request();
-                    }
-
-                    if ((a3 & 0x2) != 0) {
-                        if (pRes->m_pDualTileRes != NULL) {
-                            pRes->m_pDualTileRes->SetPriority(priority);
-                            pRes->m_pDualTileRes->Request();
+        // 0x5D0CC8/0x5D0CDB -> 0x5d0dfb, and 0x5D0BDD skips it entirely
+        // when (bFlags & 0x1E) == 0: this final secondary re-drive lives
+        // inside the bFlags & 0x1E block, after the layer walk.
+        if (pTileData->nSecondary != -1) {
+            if (pResWED->GetTileList(0) != NULL) {
+                if (pTileData->nSecondary >= 0 && pTileData->nSecondary < pTileSets[0]->m_nTiles) {
+                    CResInfTile* pRes = pTileSets[0]->m_pResTiles[pTileData->nSecondary];
+                    if (pRes != NULL) {
+                        if ((a3 & 1) != 0) {
+                            pRes->SetPriority(priority);
+                            pRes->Request();
                         }
-                    }
 
-                    // FIXME: Will never be true.
-                    if ((a3 & 0x4) != 0) {
-                        if (pRes->m_pDualTileRes != NULL) {
-                            pRes->m_pDualTileRes->SetPriority(priority);
-                            pRes->m_pDualTileRes->Request();
+                        if ((a3 & 0x2) != 0) {
+                            if (pRes->m_pDualTileRes != NULL) {
+                                pRes->m_pDualTileRes->SetPriority(priority);
+                                pRes->m_pDualTileRes->Request();
+                            }
+                        }
+
+                        // FIXME: Will never be true.
+                        if ((a3 & 0x4) != 0) {
+                            if (pRes->m_pDualTileRes != NULL) {
+                                pRes->m_pDualTileRes->SetPriority(priority);
+                                pRes->m_pDualTileRes->Request();
+                            }
                         }
                     }
                 }
