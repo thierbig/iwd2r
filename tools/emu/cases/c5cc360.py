@@ -275,6 +275,6 @@ def build(side, inp, pe, addrs, ctx):
         # store 0x1234567 and the replay lane stays out of the compare.
         m.add_stub({'name': 'platform::GetTickCount', 'kind': 'code',
                     'addr': addrs['gtt_ours'], 'conv': 'cdecl',
-                    'nargs': 0, 'pop': 0, 'default': {'ret': 0x1234567},
+                    'nargs': 0, 'pop': 0, 'default': {'ret': 0x1234567},  # lint: ok fixed tick value, not an address
                     'inline_ok': True})
     return m
