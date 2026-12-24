@@ -4040,9 +4040,11 @@ void CVidCell::RenderTexture(INT x, INT y, const CRect& rFxRect, CSize dataPitch
             b = static_cast<BYTE>(min((nLight * b) / 8, 255));
         }
 
-        CVideo3d::glColor4f(static_cast<float>(r) / 255.0f,
-            static_cast<float>(g) / 255.0f,
-            static_cast<float>(b) / 255.0f,
+        // exe normalizes by 256.0f, not 255.0f: 0x7C4751/0x7C476A/0x7C477D
+        // `fdiv dword ptr [0x85EB80]`, .rdata 0x85EB80 == 0x43800000 (256.0f)
+        CVideo3d::glColor4f(static_cast<float>(r) / 256.0f,
+            static_cast<float>(g) / 256.0f,
+            static_cast<float>(b) / 256.0f,
             1.0f);
     }
 
