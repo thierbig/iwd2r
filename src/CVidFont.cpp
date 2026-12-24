@@ -814,6 +814,13 @@ INT CVidFont::LoadToTexture(BOOL bDemanded)
 
     INT nSequence = 0;
     for (INT nTextureIndex = 0; nTextureIndex < 8; nTextureIndex++) {
+        // 0x7a0ce8: the loop head re-checks the glyph cursor and exits to the
+        // cleanup path once the previous row consumed the last sequence (the
+        // backedge never resets it), so rows after exhaustion write neither
+        // the texture id nor run CreateTexture.
+        if (nSequence >= node->m_nSequences) {
+            break;
+        }
         node->m_aTextureIds[nTextureIndex] = nTextureIndex + 8 * nIndex + 789;
         memset(pData, 0, sizeof(DWORD) * node->m_texSize.cx * node->m_texSize.cy);
 
