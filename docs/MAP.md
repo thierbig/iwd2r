@@ -1,15 +1,15 @@
 # Subsystem map
 
-Generated from commit `64a59c52f` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
+Generated from commit `1e61421c3` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
 
-Totals: 578 files, 429104 lines, 0 `TODO: Incomplete`, 12187 address comments.
+Totals: 578 files, 429109 lines, 0 `TODO: Incomplete`, 12190 address comments.
 
 | Family | Files | Lines | `TODO: Incomplete` | Address comments | Platform headers included |
 |---|---:|---:|---:|---:|---|
 | AI | 22 | 9869 | 0 | 428 | — |
 | Game | 113 | 144101 | 0 | 3219 | replay.h |
 | Screens | 36 | 80726 | 0 | 2090 | — |
-| UI | 28 | 14172 | 0 | 529 | — |
+| UI | 28 | 14177 | 0 | 532 | — |
 | Video | 34 | 33019 | 0 | 1229 | ddraw_shim.h, gl_compat.h |
 | Resources | 65 | 11457 | 0 | 358 | dsound_shim.h |
 | Sound | 20 | 8061 | 0 | 286 | dsound_shim.h, win32_api.h |
@@ -18,4 +18,4 @@ Totals: 578 files, 429104 lines, 0 `TODO: Incomplete`, 12187 address comments.
 | Other | 124 | 59818 | 0 | 2055 | compose.h, hang_watch.h, replay.h, script.h, state_dump.h, text_fonts.h, text_layer.h, window.h |
 | compat | 37 | 4556 | 0 | 8 | win32_api.h |
 | platform | 79 | 15816 | 0 | 4 | affinity.h, clock.h, compose.h, crash.h, data_dir.h, ddraw_shim.h, dsound_shim.h, fs.h, gl_compat.h, gpu_probe.h, handles.h, hang_watch.h, imm_stub.h, input_settings.h, png.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, win32_api.h, window.h |
-| **Total** | 578 | 429104 | 0 | 12187 | |
+| **Total** | 578 | 429109 | 0 | 12190 | |
