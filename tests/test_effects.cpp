@@ -482,6 +482,38 @@ TEST_CASE("condition effects set the original's state bits", "[effects][data]")
     delete pSprite;
 }
 
+TEST_CASE("sleep (39) queues its wake-up effect once, also while the world is stopped", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    CTimerWorld* pTimer = g_pBaldurChitin->GetObjectGame()->GetWorldTimer();
+    REQUIRE(!pTimer->m_active);
+
+    CGameEffect* pSleep = Make(CGAMEEFFECT_SLEEP, 0, 0, 0, 10);
+    pSleep->m_casterLevel = 7;
+
+    // While the timer is stopped, AddEffect runs the list itself, and once
+    // more for every effect added on the way. A sleep that adds its wake-up
+    // effect on every pass never lets this return.
+    pSprite->AddEffect(pSleep, CGameAIBase::EFFECT_LIST_TIMED, TRUE, TRUE);
+    pSprite->field_562C = TRUE;
+    pSprite->ProcessEffectList();
+
+    CHECK((pSprite->m_derivedStats.m_generalState & (STATE_SLEEPING | STATE_HELPLESS)) == (STATE_SLEEPING | STATE_HELPLESS));
+    INT nWakeUps = 0;
+    POSITION pos = pSprite->m_timedEffectList.GetHeadPosition();
+    while (pos != NULL) {
+        CGameEffect* pEffect = pSprite->m_timedEffectList.GetNext(pos);
+        if (pEffect->m_effectID == CGAMEEFFECT_SETSEQUENCE) {
+            nWakeUps++;
+            CHECK(pEffect->m_casterLevel == 7);
+        }
+    }
+    CHECK(nWakeUps == 1);
+
+    delete pSprite;
+}
+
 TEST_CASE("regeneration (98) queues a persistent heal", "[effects][data]")
 {
     REQUIRE_ENGINE();

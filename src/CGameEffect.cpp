@@ -7993,25 +7993,30 @@ BOOL CGameEffectSleep::ApplyEffect(CGameSprite* pSprite)
         // NOTE: Uninline.
         AddPortraitIcon(pSprite, 14);
 
+        // The first call only (0x4B14D9 skips the feedback and the wake-up
+        // effect alike). Adding the effect on every call never ends while the
+        // world timer is stopped: AddEffect then asks for another
+        // ProcessEffectList pass, and each pass calls this again.
         if (m_secondaryType) {
             // NOTE: Uninline.
             DisplayStringRef(pSprite, 14001);
+
+            ITEM_EFFECT* effect = new ITEM_EFFECT;
+
+            // NOTE: Uninline.
+            ClearItemEffect(effect, CGAMEEFFECT_SETSEQUENCE);
+
+            effect->dwFlags = CGameSprite::SEQ_AWAKE;
+            effect->durationType = 4;
+            effect->duration = (m_duration - g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime) / 15;
+            CGameEffect* pEffect = CGameEffect::DecodeEffect(effect,
+                CPoint(-1, -1),
+                -1,
+                CPoint(-1, -1));
+            delete effect;
+            pEffect->m_casterLevel = m_casterLevel;
+            pSprite->AddEffect(pEffect, CGameAIBase::EFFECT_LIST_TIMED, TRUE, TRUE);
         }
-
-        ITEM_EFFECT* effect = new ITEM_EFFECT;
-
-        // NOTE: Uninline.
-        ClearItemEffect(effect, CGAMEEFFECT_SETSEQUENCE);
-
-        effect->dwFlags = CGameSprite::SEQ_AWAKE;
-        effect->durationType = 4;
-        effect->duration = (m_duration - g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime) / 15;
-        CGameEffect* pEffect = CGameEffect::DecodeEffect(effect,
-            CPoint(-1, -1),
-            -1,
-            CPoint(-1, -1));
-        delete effect;
-        pSprite->AddEffect(pEffect, CGameAIBase::EFFECT_LIST_TIMED, TRUE, TRUE);
     }
 
     if (pSprite->m_nSequence != CGameSprite::SEQ_DIE
