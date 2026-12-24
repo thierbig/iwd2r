@@ -1558,14 +1558,14 @@ BOOL CVidInf::FXUnlock(DWORD dwFlags, const CRect* pFxRect, const CPoint& ptRef)
             if (g_pChitin->cVideo.field_13A) {
                 cVidPoly.FillPoly(reinterpret_cast<WORD*>(CVideo3d::texImageData),
                     CVidTile::BYTES_PER_TEXEL * CVIDINF_FX_WIDTH,
-                    pFxRect,
+                    *pFxRect,
                     field_24,
                     dwPolyFlags,
                     ptRef);
             } else {
                 cVidPoly.FillPoly(reinterpret_cast<WORD*>(CVideo3d::texImageData),
                     CVidTile::BYTES_PER_TEXEL * m_rLockedRect.Width(),
-                    pFxRect,
+                    *pFxRect,
                     field_24,
                     dwPolyFlags,
                     ptRef);
@@ -1594,7 +1594,7 @@ BOOL CVidInf::FXUnlock(DWORD dwFlags, const CRect* pFxRect, const CPoint& ptRef)
 
         cVidPoly.FillPoly(reinterpret_cast<WORD*>(m_SurfaceDesc.lpSurface),
             m_SurfaceDesc.lPitch,
-            pFxRect,
+            *pFxRect,
             field_24,
             dwPolyFlags | 0x2,
             ptRef);
