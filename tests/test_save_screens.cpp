@@ -523,6 +523,21 @@ TEST_CASE("save screen: saving a new slot and overwriting one and the load scree
     CHECK(pLoad->m_aGameSlots[delta]->m_sFileTime != "");
     CHECK(pLoad->m_aGameSlots[delta]->m_sCharacterName != "");
 
+    // A save without a screenshot shows the ICEWIND2 picture. Writing a
+    // screenshot points that name at the written file; with the file gone
+    // there is nothing to draw, and the slot stays empty.
+    {
+        REQUIRE(pLoad->m_aGameSlots[delta]->m_cResScreenShot.m_pData == NULL);
+        CResHelper<CResBitmap, 1> cScreenFile;
+        BYTE aData[4] = { 'B', 'M', 0, 0 };
+        CString sDir = pGame->GetDirSaveRoot() + "default\\";
+        cScreenFile.SetResRef(CResRef("ICEWIND2"), TRUE, TRUE);
+        REQUIRE(static_cast<CRes*>(cScreenFile.GetRes())->Write(sDir, aData, sizeof(aData)));
+        REQUIRE(DeleteFileA(sDir + "ICEWIND2.BMP"));
+        CRect rArea(10, 10, 110, 85);
+        CHECK(pLoad->DrawScreenShot(delta - pLoad->m_nTopGameSlot, rArea, rArea));
+    }
+
     // Loading it brings the party back in AR1000.
     pGame->DestroyGame(FALSE, FALSE);
     REQUIRE(delta - pLoad->m_nTopGameSlot >= 0);
