@@ -1054,7 +1054,7 @@ void CVidFont::RenderCharacters(const CString& sString, INT x, INT y, CVidFontRe
 
     INT nTextureIndex;
     INT nTextureId = -1;
-    BYTE ch;
+    UINT ch;
 
     INT nScale = 1;
     if (m_bDoubleSize) {
@@ -1071,7 +1071,7 @@ void CVidFont::RenderCharacters(const CString& sString, INT x, INT y, CVidFontRe
     // Skip left.
     INT nIndex = 0;
     while (nIndex < sString.GetLength()) {
-        ch = sString[nIndex] - 1;
+        ch = static_cast<BYTE>(sString[nIndex]) - 1;
         if (x + node->m_aGlyphWidths[ch] * nScale >= rClip.left) {
             break;
         }
@@ -1081,11 +1081,13 @@ void CVidFont::RenderCharacters(const CString& sString, INT x, INT y, CVidFontRe
     }
 
     while (nIndex < sString.GetLength()) {
-        if (x > rClip.right) {
+        if (x >= rClip.right) {  // 0x7a1787: cmp ebp,edx / jge (>=, not >)
             break;
         }
 
-        ch = sString[nIndex] - 1;
+        // 0x7a179f-0x7a17a5: dec/cmp 0xff/ja on the zero-extended raw byte;
+        // fires only for raw NUL (raw - 1 wraps to 0xffffffff)
+        ch = static_cast<BYTE>(sString[nIndex]) - 1;
         if (ch <= 0xFF) {
             if (x < rClip.left) {
                 x1 = static_cast<float>(rClip.left);
