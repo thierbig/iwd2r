@@ -64,7 +64,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': 'CGameArea',
     'this_size': 0xB60,
-    'members': [],
+    'members': (),
     'extra': {
         'getcost_orig': 0x547B10,
         'getcost_ours': ('map',

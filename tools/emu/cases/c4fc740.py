@@ -53,8 +53,8 @@ CASE = {
     'convention': 'thiscall',
     'this_class': 'CMessageDisplayTextRef',
     'this_size': 0x24,
-    'members': ['m_targetId', 'm_sourceId', 'm_name', 'm_text',
-                'm_nameColor', 'm_textColor', 'm_marker', 'm_moveToTop'],
+    'members': ('m_targetId', 'm_sourceId', 'm_name', 'm_text',
+                'm_nameColor', 'm_textColor', 'm_marker', 'm_moveToTop'),
     'field_mapped': True,
     'extra': {
         'chitin_orig': 0x8CF6DC,

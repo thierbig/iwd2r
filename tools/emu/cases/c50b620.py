@@ -32,7 +32,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': 'CMessageSpriteEquipment',
     'this_size': THIS_SIZE,
-    'members': ['m_equipment', 'm_nWeaponSet'],
+    'members': ('m_equipment', 'm_nWeaponSet'),
     'field_mapped': True,
     'vptr_norm': True,
     'returns': 'void',

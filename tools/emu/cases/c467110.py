@@ -51,7 +51,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': 'CGameAIBase',
     'this_size': 0x600,
-    'members': [],
+    'members': (),
     'extra': {
         'got_orig': 0x46B155,
         'got_ours': ('map', '?GetObjectType@CGameObject@@UAEEXZ'),

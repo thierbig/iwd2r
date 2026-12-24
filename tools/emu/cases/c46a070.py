@@ -89,7 +89,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': 'CGameArea',
     'this_size': 0xB60,
-    'members': [],
+    'members': (),
     'extra': {
         'chitin_orig': 0x8CF6DC,
         'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
