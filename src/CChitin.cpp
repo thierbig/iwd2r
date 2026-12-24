@@ -14,6 +14,7 @@
 #include "CVidFont.h"
 #include "CWarp.h"
 #include "msvc_atol.h"
+#include "platform/frame_gate.h"
 #include "platform/hang_watch.h"
 #include "platform/test_knobs.h"
 
@@ -817,12 +818,15 @@ int CChitin::WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
         while (!PeekMessageA(&msg, NULL, 0, 0, 0)) {
             platform::hang_watch::Beat();
             if (field_1932 == 0) {
-                if (m_bDisplayStale == TRUE) {
+                // DEVIATION: no frame starts while a save draws its picture
+                // on the AI thread (platform/frame_gate.h).
+                if (m_bDisplayStale == TRUE && platform::frame_gate::Begin()) {
                     m_bDisplayStale = FALSE;
 
                     m_bInSynchronousUpdate = TRUE;
                     SynchronousUpdate();
                     m_bInSynchronousUpdate = FALSE;
+                    platform::frame_gate::End();
 
                     m_bAIStale = TRUE;
                 }

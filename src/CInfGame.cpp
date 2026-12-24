@@ -53,6 +53,9 @@
 #include "IcewindMisc.h"
 #include "compat/marshal_ptr.h"
 #include "compat/path_hook.h"
+#include "platform/frame_gate.h"
+
+#include <optional>
 
 #define FIFTY_THREE 53
 
@@ -7158,9 +7161,49 @@ BYTE CInfGame::GetFrameRate()
     return static_cast<BYTE>(g_pBaldurChitin->GetActiveEngine()->pVidMode->field_94);
 }
 
+// Waits for the main thread's frame, at most two seconds. The visible area's
+// list lock is given up meanwhile when this thread has it, as sub_59FA00 does:
+// the frame needs it.
+static void WaitForFrameUnderWay(const platform::frame_gate::Hold& hold)
+{
+    if (hold.WaitForFrame(0)) {
+        return;
+    }
+
+    CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
+    INT nCounter = 0;
+    if (pArea != NULL && pArea->m_ListManipulationThreadId == GetCurrentThreadId()) {
+        nCounter = pArea->m_nListManipulationThreadCounter;
+    }
+
+    for (INT n = 0; n < nCounter; n++) {
+        pArea->SetListManipulationThreadId(0);
+        LeaveCriticalSection(&(pArea->field_214));
+    }
+
+    hold.WaitForFrame(2000);
+
+    for (INT n = 0; n < nCounter; n++) {
+        EnterCriticalSection(&(pArea->field_214));
+        pArea->SetListManipulationThreadId(GetCurrentThreadId());
+    }
+}
+
 // 0x5BE900
 void CInfGame::SynchronousUpdate()
 {
+    // DEVIATION: the saves call this on the AI thread, and the exe's only
+    // guard against a frame under way is the Sleep(100) below: a frame that
+    // takes longer to show draws from the same surfaces as the picture. Ours
+    // holds the main thread's frames back until the picture is done. The
+    // frame under way may have taken the picture itself, so the flag is read
+    // again after the wait.
+    std::optional<platform::frame_gate::Hold> hold;
+    if (field_366E) {
+        hold.emplace();
+        WaitForFrameUnderWay(*hold);
+    }
+
     if (field_366E) {
         CResHelper<CResBitmap, 1> cScreenFile;
         CResHelper<CResBitmap, 1> cPortraitFile;
