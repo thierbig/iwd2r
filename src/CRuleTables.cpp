@@ -1532,6 +1532,7 @@ const CString CRuleTables::GetAlignmentString(BYTE nAlignment) const
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CRuleTables.cpp
     // __LINE__: 1354
     UTIL_ASSERT(FALSE);
+    return CString();
 }
 
 // 0x541DA0
@@ -3551,6 +3552,7 @@ const C2DArray* CRuleTables::GetClassAbilityTable(BYTE nClass, DWORD nSpecialist
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CRuleTables.cpp
     // __LINE__: 6354
     UTIL_ASSERT_MSG(FALSE, "GetClassAbilityTable Being  called incorrectly");
+    return NULL;
 }
 
 // 0x5461E0

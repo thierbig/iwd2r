@@ -548,11 +548,13 @@ SHORT CGameAnimationTypeMonsterMulti::GetCastHeight()
             // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
             // __LINE__: 10641
             UTIL_ASSERT(FALSE);
+            return 35;
         }
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
         // __LINE__: 10646
         UTIL_ASSERT(FALSE);
+        return 35;
     }
 }
 
