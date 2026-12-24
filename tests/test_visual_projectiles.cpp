@@ -4948,13 +4948,13 @@ TEST_CASE("visual projectiles: the short AScorcT beam decodes to its beam", "[vi
     // The decoder leaves the ctor's TRA_M04 in place (unlike the scorcher
     // case 109, which re-assigns TRA_17 over it).
     CHECK(pBeam->m_fireSoundRef == "TRA_M04");
-    delete pProjectile;
     // The speed comes from the cell's frame height (three quarters of it),
     // so the decode and a direct construction must agree.
     CProjectile8515DC direct;
     CHECK(direct.m_speed == pBeam->m_speed);
     CHECK(direct.m_lifeSpan == 10);
     CHECK(direct.m_fireSoundRef == "TRA_M04");
+    delete pProjectile;
 }
 
 // The Wall of Fire (DecodeProjectile 0x51EAF0, ctor 0x581CA0
