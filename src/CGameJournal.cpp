@@ -257,7 +257,9 @@ BOOL CGameJournal::InsertEntryAfter(CString szText, DWORD nIndex, INT nChapter, 
             static_cast<CUIControlTextDisplay*>(g_pBaldurChitin->m_pEngineJournal->GetManager()->GetPanel(2)->GetControl(1)));
     }
 
-    return FALSE;
+    // exe 0x4C6956: shared exit loads eax with 1 -- InsertEntryAfter
+    // reports success (FALSE only on the early text-empty return).
+    return TRUE;
 }
 
 // 0x4C6970
