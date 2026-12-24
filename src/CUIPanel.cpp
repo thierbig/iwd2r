@@ -140,7 +140,8 @@ BOOL CUIPanel::RemoveControl(DWORD nID)
         }
     }
 
-    return TRUE;
+    // 0x4d2b44 returns FALSE when no control matches (was TRUE).
+    return FALSE;
 }
 
 // 0x4D2B90
