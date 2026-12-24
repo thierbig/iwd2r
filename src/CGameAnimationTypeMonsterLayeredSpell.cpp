@@ -459,9 +459,6 @@ void CGameAnimationTypeMonsterLayeredSpell::ClearColorEffects(BYTE colorRange)
     switch (colorRange & 0xF0) {
     case 0x00:
         if (m_falseColor) {
-            m_g1VidCellBase.SetTintColor(RGB(CVidPalette::NO_TINT, CVidPalette::NO_TINT, CVidPalette::NO_TINT));
-            m_g2VidCellBase.SetTintColor(RGB(CVidPalette::NO_TINT, CVidPalette::NO_TINT, CVidPalette::NO_TINT));
-
             m_g1VidCellBase.DeleteRangeAffects(colorRange & 0xF);
             m_g2VidCellBase.DeleteRangeAffects(colorRange & 0xF);
 
@@ -741,6 +738,38 @@ void CGameAnimationTypeMonsterLayeredSpell::SetColorEffectAll(BYTE effectType, C
             if (!MIRROR_BAM) {
                 m_g1VidCellExtend.SetTintColor(tintColor);
                 m_g2VidCellExtend.SetTintColor(tintColor);
+            }
+        }
+    }
+
+    if (m_currentVidCellWeapon != NULL) {
+        if (m_falseColor) {
+            for (BYTE colorRange = 0; colorRange < CVidPalette::NUM_RANGES; colorRange++) {
+                SetColorEffect(effectType, colorRange | 0x10, tintColor, periodLength);
+            }
+        } else {
+            if (effectType != 0) {
+                m_g1VidCellWeaponBase.AddResPaletteAffect(effectType, tintColor, periodLength);
+                m_g2VidCellWeaponBase.AddResPaletteAffect(effectType, tintColor, periodLength);
+
+                m_g1VidCellWeaponBase.SuppressTint(0);
+                m_g2VidCellWeaponBase.SuppressTint(0);
+
+                if (!MIRROR_BAM) {
+                    m_g1VidCellWeaponExtend.AddResPaletteAffect(effectType, tintColor, periodLength);
+                    m_g2VidCellWeaponExtend.AddResPaletteAffect(effectType, tintColor, periodLength);
+
+                    m_g1VidCellWeaponExtend.SuppressTint(0);
+                    m_g2VidCellWeaponExtend.SuppressTint(0);
+                }
+            } else {
+                m_g1VidCellWeaponBase.SetTintColor(tintColor);
+                m_g2VidCellWeaponBase.SetTintColor(tintColor);
+
+                if (!MIRROR_BAM) {
+                    m_g1VidCellWeaponExtend.SetTintColor(tintColor);
+                    m_g2VidCellWeaponExtend.SetTintColor(tintColor);
+                }
             }
         }
     }

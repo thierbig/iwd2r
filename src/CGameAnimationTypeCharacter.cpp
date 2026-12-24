@@ -1865,7 +1865,7 @@ void CGameAnimationTypeCharacter::SetColorEffectAll(BYTE effectType, COLORREF ti
         }
     }
 
-    if (m_currentVidCellHelmet != NULL) {
+    if (m_bEquipHelmet && m_currentVidCellHelmet != NULL) {
         for (BYTE colorRange = 0; colorRange < CVidPalette::NUM_RANGES; colorRange++) {
             SetColorEffect(effectType, colorRange | 0x30, tintColor, periodLength);
         }
@@ -1932,7 +1932,7 @@ void CGameAnimationTypeCharacter::SetColorRangeAll(BYTE rangeValue)
         }
     }
 
-    if (m_currentVidCellHelmet != NULL) {
+    if (m_bEquipHelmet && m_currentVidCellHelmet != NULL) {
         for (BYTE colorRange = 0; colorRange < CVidPalette::NUM_RANGES; colorRange++) {
             SetColorRange(colorRange | 0x30, rangeValue);
         }
