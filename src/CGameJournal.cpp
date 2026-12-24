@@ -722,7 +722,7 @@ void CGameJournal::Save(INT iChapter)
                 CTimerWorld::GetCurrentTimeString(pEntry->m_nTime, 15980, sTime);
                 g_pBaldurChitin->m_cTlkTable.Fetch(pEntry->m_strText, strRes);
 
-                sTime += strRes.szText;
+                sTime += " : " + strRes.szText;
 
                 sub_4C7600(stream, sTime);
                 fputs("\n\n", stream);
