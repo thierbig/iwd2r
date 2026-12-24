@@ -573,7 +573,7 @@ int preloadBuffers(Sound* sound)
         // offset current for the next refill: past the bytes just read if the
         // section did not change, back to 0 if it did.
         if (section == musicGetSection()) {
-            sound->field_6C += bytesRead;
+            sound->field_6C = soundAdvanceSectionOffset(sound->field_6C, bytesRead);
         } else {
             sound->field_6C = 0;
         }
@@ -897,6 +897,15 @@ int soundContinue(Sound* sound)
     return soundErrorno;
 }
 
+// The original adds without a limit (0x7D2094 and refreshSoundBuffers), so
+// the count turns negative after 2 GB of one section. Past a section's end
+// every position means the same, so ours stops at 1 GB.
+int soundAdvanceSectionOffset(int offset, int bytes)
+{
+    const int limit = 0x40000000;
+    return offset < limit - bytes ? offset + bytes : limit;
+}
+
 // 0x7D2B50
 void refreshSoundBuffers(Sound* sound)
 {
@@ -1043,7 +1052,7 @@ void refreshSoundBuffers(Sound* sound)
                     sound->field_6C = secondSectionSize;
                 } else {
                     if (section == musicGetSection()) {
-                        sound->field_6C += sectionSize;
+                        sound->field_6C = soundAdvanceSectionOffset(sound->field_6C, sectionSize);
                     } else {
                         sound->field_6C = 0;
                     }
@@ -1122,7 +1131,7 @@ void refreshSoundBuffers(Sound* sound)
                                         sound->field_6C = secondSectionSize;
                                     } else {
                                         if (section == musicGetSection()) {
-                                            sound->field_6C += sectionSize;
+                                            sound->field_6C = soundAdvanceSectionOffset(sound->field_6C, sectionSize);
                                         } else {
                                             sound->field_6C = 0;
                                         }
@@ -1169,7 +1178,7 @@ void refreshSoundBuffers(Sound* sound)
                                 sound->field_6C = secondSectionSize;
                             } else {
                                 if (section == musicGetSection()) {
-                                    sound->field_6C += sectionSize;
+                                    sound->field_6C = soundAdvanceSectionOffset(sound->field_6C, sectionSize);
                                 } else {
                                     sound->field_6C = 0;
                                 }

@@ -397,6 +397,12 @@ int audioSeek(int fd, long offset, int origin)
         break;
     }
 
+    // A negative position would reach audioRead below as a huge length for a
+    // 4096-byte buffer, as it does in the original.
+    if (pos < 0) {
+        pos = 0;
+    }
+
     int rc;
     if ((audioStream->flags & AUDIO_STREAM_COMPRESSED) != 0) {
         if (pos > audioStream->currentPos) {

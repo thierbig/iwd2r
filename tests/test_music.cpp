@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include <catch2/catch_test_macros.hpp>
 
+#include "music/audio.h"
 #include "music/music.h"
 #include "music/sound.h"
 
@@ -68,6 +69,50 @@ TEST_CASE("sound: a streaming read past the end clears the buffer instead of ove
         soundUpdate();
     }
     soundDelete(sound);
+}
+
+// The bytes played of a music section are counted while it repeats, and the
+// count is where the song resumes when the party comes back to the area. After
+// 2 GB (hours in one place) the original's count turns negative, and its seek
+// then decodes the whole section into a 4096-byte buffer.
+TEST_CASE("sound: the played length of a repeating section stays a valid position", "[sound]")
+{
+    int offset = 0;
+    for (int i = 0; i < 70000; i++) {
+        const int next = soundAdvanceSectionOffset(offset, 0x8000);
+        REQUIRE(next >= offset);
+        offset = next;
+    }
+    // The section size list adds up to a buffer's length to it.
+    CHECK(offset <= INT_MAX - 0x1000000);
+    CHECK(soundAdvanceSectionOffset(100, 0x8000) == 100 + 0x8000);
+}
+
+TEST_CASE("music: seeking to a negative position starts the section over", "[music][data]")
+{
+    const char* data = std::getenv("IWD2_DATA");
+    if (data == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    const fs::path acm = fs::path(data) / "Music" / "B3" / "B3b4.acm";
+    std::error_code ec;
+    if (!fs::exists(acm, ec)) {
+        SKIP("[iwd2r-skip] no Music/B3/B3b4.acm");
+    }
+
+    SoundSystem system;
+    audioInit(CompressedQuery);
+    std::string name = acm.string();
+    const int fd = audioOpen(name.data(), 0x200);
+    REQUIRE(fd > 0);
+    unsigned char first[512];
+    REQUIRE(audioRead(fd, first, sizeof(first)) == sizeof(first));
+    CHECK(audioSeek(fd, -0x7FFF8000L, SEEK_SET) == 0);
+    unsigned char again[512];
+    REQUIRE(audioRead(fd, again, sizeof(again)) == sizeof(again));
+    CHECK(std::memcmp(first, again, sizeof(first)) == 0);
+    audioCloseFile(fd);
+    audioClose();
 }
 
 #ifndef _WIN32

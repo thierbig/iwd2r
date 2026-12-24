@@ -156,6 +156,8 @@ int soundSetChannel(Sound* sound, int channels);
 void fadeSounds();
 int soundFadeContinue(Sound* sound, int t, int end);
 int soundFadePause(Sound* sound, int t, int end);
+// Adds the bytes just queued to the played length of a repeating section.
+int soundAdvanceSectionOffset(int offset, int bytes);
 void soundUpdate();
 void soundSetTimerRunner(SoundTimerRunner* runner);
 int soundSetFileIO(Sound* sound, SoundOpenDataFunc* open, SoundCloseDataFunc* close, SoundReadDataFunc* read, SoundWriteDataFunc* write, SoundSeekDataFunc* seek, SoundTellDataFunc* tell, SoundFileSizeFunc* filesize);
