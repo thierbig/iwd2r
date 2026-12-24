@@ -528,10 +528,13 @@ BOOL CInfToolTip::Render(INT nSurface, int x, int y, const CRect& rClip, CVidPol
     CVidInf* pVidInf = static_cast<CVidInf*>(g_pBaldurChitin->GetCurrentVideoMode());
 
     CSize size2;
-    GetFrameSize(2, field_5DC, size2, TRUE);
+    // exe 0x5982ea/0x5982f5: the flag BYTE is ebx=0 (FALSE) -- Demand then
+    // goes through its not-demanded path instead of skipping when the bam
+    // copy is already resident.  ours had TRUE; port-fixed this row.
+    GetFrameSize(2, field_5DC, size2, FALSE);
 
     CSize size1;
-    GetFrameSize(1, field_5DA, size1, TRUE);
+    GetFrameSize(1, field_5DA, size1, FALSE);
 
     LONG nWidth1 = size1.cx / 2;
     LONG nWidth2 = size2.cx / 2;
