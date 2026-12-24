@@ -856,6 +856,60 @@ class Machine:
             uc.mem_write(stack_args[0], data)
             self._rec_write_bytes(stack_args[0], data)
             retval = spec.get('ret', int(l < r and t < b))
+        elif action == 'offset_rect':
+            # user32::OffsetRect(rect, dx, dy): shift left/top by dx and
+            # right/bottom by dy, EAX = nonzero.  Companion to the
+            # 'intersect' action (c793820 precedent): a body feeds the
+            # intersected clip through OffsetRect into UnionRect
+            # (c4d3810 CUIPanel::InvalidateRect dirty-rect lane), so the
+            # rect state must be recomputed per call or the final
+            # m_rDirty comparison loses the feed-forward.
+            def _rc4(i):
+                return list(struct.unpack('<4i', uc.mem_read(stack_args[i], 16)))
+            vals = _rc4(0)
+            dx = struct.unpack('<i', struct.pack('<I', stack_args[1] & 0xFFFFFFFF))[0]
+            dy = struct.unpack('<i', struct.pack('<I', stack_args[2] & 0xFFFFFFFF))[0]
+            vals[0] += dx
+            vals[1] += dy
+            vals[2] += dx
+            vals[3] += dy
+            data = struct.pack('<4i', *vals)
+            uc.mem_write(stack_args[0], data)
+            self._rec_write_bytes(stack_args[0], data)
+            retval = spec.get('ret', 1)
+        elif action == 'union_rect':
+            # user32::UnionRect(dest, src1, src2): Win32 semantics --
+            # both empty -> dest = (0,0,0,0), EAX = 0; exactly one empty
+            # -> dest = the other, EAX = 1; else the bounding box
+            # (min/max per edge), EAX = 1.  c4d3810 merges the panel's
+            # pre-existing dirty rect with the clipped invalid rect, so
+            # the empty-source cases are load-bearing state, not just
+            # return values.
+            def _rc(i, j):
+                return struct.unpack('<i', uc.mem_read(stack_args[i] + 4 * j, 4))[0]
+
+            def _empty(i):
+                r = [_rc(i, j) for j in range(4)]
+                return r[0] >= r[2] or r[1] >= r[3]
+            e1, e2 = _empty(1), _empty(2)
+            if e1 and e2:
+                data = struct.pack('<4i', 0, 0, 0, 0)
+                ret = 0
+            elif e1:
+                data = struct.pack('<4i', *[_rc(2, j) for j in range(4)])
+                ret = 1
+            elif e2:
+                data = struct.pack('<4i', *[_rc(1, j) for j in range(4)])
+                ret = 1
+            else:
+                data = struct.pack('<4i', min(_rc(1, 0), _rc(2, 0)),
+                                   min(_rc(1, 1), _rc(2, 1)),
+                                   max(_rc(1, 2), _rc(2, 2)),
+                                   max(_rc(1, 3), _rc(2, 3)))
+                ret = 1
+            uc.mem_write(stack_args[0], data)
+            self._rec_write_bytes(stack_args[0], data)
+            retval = spec.get('ret', ret)
         elif action == 'store_arg':
             # A FetchString-shaped callee that fills the caller's buffer
             # through a STACK-ARG pointer (c4269c0: exe thiscall
