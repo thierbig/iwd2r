@@ -2499,8 +2499,11 @@ void CVidInf::RestoreSurfaces()
     }
 }
 
-// #binary-identical
 // 0x7A0210
+// (fd9a8eef1 fixed the 24/32bpp shift-loop caps; ours compiles to a
+// different instruction sequence than the exe now -- icount 190 vs 184,
+// field_C2=0 stored before m_dwBBitShift -- so #binary-identical no
+// longer applies. Semantics verified equal by emu case 0x7A0210.)
 void CVidInf::ParsePixelFormat(const DDPIXELFORMAT& ddpf)
 {
     USHORT bit;
