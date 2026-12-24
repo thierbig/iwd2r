@@ -73,7 +73,7 @@ def build(side, inp, pe, addrs, ctx):
 
 SETS = {
     # 3d set: pass-through; m_nFade = 0 trips any accidental division
-    's1-3d-on':       dict(is3d=1, fade=0, color=0x00ABC123),
+    's1-3d-on':       dict(is3d=1, fade=0, color=0x000AB123),
     's2-3d-word':     dict(is3d=0x80000000, fade=255, color=1234),
     # fade arm: 400*20/8 = 1000
     's3-fade-base':   dict(is3d=0, fade=20, color=400),
