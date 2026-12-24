@@ -116,7 +116,7 @@ SETS = {
     'happy': {
         'surface': 2, 'rect': (0x11, 0x22, 0x33, 0x44),
         'start': (100, 100), 'end': (300, 200),
-        'rgb': (0x00FF0000, 0x0000FF00, 0x000000FF),
+        'rgb': (0x00FF0000, 0x0000FF00, 0x000000FF),  # lint: ok (bolt colors)
         'rand': [10, 30, 50, 70, 5, 25],
         'gsp': [12, 8, 16, 10],
         'vm': 1,
@@ -146,7 +146,7 @@ SETS = {
     'zero-jitter': {
         'surface': 0, 'rect': (-3, -4, 5, 6),
         'start': (0, 0), 'end': (36, 12),
-        'rgb': (0x00FFFFFF, 0x00FFFF00, 0x0000FFFF),
+        'rgb': (0x00FFFFFF, 0x00FFFF00, 0x0000FFFF),  # lint: ok (bolt colors)
         'rand': [0, 0, 0, 0, 0, 0],
         'gsp': [2, 2, 2, 2],
         'vm': 1,
