@@ -4132,7 +4132,10 @@ BOOL CVidCell::Render3d(INT nRefPtX, INT nRefPtY, const CRect& rClip, CVidPoly* 
     }
 
     if (m_pFrame == NULL) {
-        if (!GetFrame(FALSE)) {
+        // 0x7C4AC5: `mov ecx, [esp + 0x4c]` (arg8 bDemanded), push, then
+        // `call dword ptr [eax + 0x18]` on the CVidCell vtable — the demand
+        // flag is forwarded to GetFrame (sibling overload does the same).
+        if (!GetFrame(bDemanded)) {
             return FALSE;
         }
     }
