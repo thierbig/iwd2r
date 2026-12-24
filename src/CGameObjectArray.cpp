@@ -635,11 +635,14 @@ void CGameObjectArray::Clean()
         UTIL_ASSERT(FALSE);
     }
 
+    int nWaits = 0;
     while (m_nMaxArrayIndex >= 0) {
         // DEVIATION: the exe deletes the object even while the path search
         // still reads it, or the search map of its area. The search lets go
-        // of it soon, without needing anything the caller holds.
-        if (m_pArray[m_nMaxArrayIndex].m_shareCounts[THREAD_SEARCH] != 0) {
+        // of it soon, without needing anything the caller holds. The wait has a
+        // limit, so a share that is never given back cannot hang the game.
+        if (m_pArray[m_nMaxArrayIndex].m_shareCounts[THREAD_SEARCH] != 0 && nWaits < 5000) {
+            nWaits++;
             lock.Unlock();
             SleepEx(1, FALSE);
             lock.Lock(INFINITE);
