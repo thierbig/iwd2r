@@ -782,7 +782,10 @@ TEST_CASE("inventory: the paper doll waits until the world has drawn the charact
         while (stage == 0) {
             std::this_thread::yield();
         }
-        (pInventory->*calls[n])();
+        // Out of the array first: GCC 13's -fsanitize=bounds reads a wrong n in
+        // (pInventory->*calls[n])().
+        const auto pCall = calls[n];
+        (pInventory->*pCall)();
         const int nStageAfter = stage;
         draw.join();
         CHECK(nStageAfter == 2);

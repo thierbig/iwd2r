@@ -3531,7 +3531,7 @@ TEST_CASE("vid: BltBmp24To16 converts 24-bit pixels into the mode's 16-bit field
     // up from the pointer handed in (row 2 then row 1).
     setMode16(true);
     std::vector<WORD> canvas(kW * kH, 0xFFFF);
-    const BYTE data[12] = { 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x12, 0x34, 0x56 };
+    const BYTE data[18] = { 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x12, 0x34, 0x56 };
     CHECK(bitmap->BltBmp24To16(&canvas[index(1, 2)], static_cast<LONG>(kPitch), const_cast<BYTE*>(data),
         CSize(3, 2), 0, 0));
     CHECK(canvas[index(1, 2)] == 0x001F); // blue 0xFF -> 31

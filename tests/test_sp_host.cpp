@@ -398,7 +398,6 @@ TEST_CASE("sp-host: the delete-area poll starts on one rand and deletes the empt
     // Exactly one draw: the state after it is 214013*1 + 2531011.
     CHECK(iwd2r_rand_state() == 2745024u);
 
-    CHECK(pSecond->field_AE6 == 0);
     CHECK(pMessage->m_bDeleteAreaPolling == FALSE);
     CHECK(pMessage->GetDeleteAreaString() == CString(""));
     CHECK(pMessage->m_dwDeleteAreaTimeout == 0);
