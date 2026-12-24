@@ -12,6 +12,7 @@
 #include "ScreenLayout.h"
 #include "platform/data_dir.h"
 #include "platform/present.h"
+#include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/window.h"
 #include "render/text_capture.h"
@@ -127,6 +128,19 @@ int iwd2r_main(int argc, char** argv)
             render::text_capture::Uninstall();
         }
     } textCaptureGuard;
+
+    // Program Options/Smooth Creatures (0, the default, or 1): the world's
+    // creatures are shown at the window's resolution with their edges
+    // smoothed (platform/sprite_layer.h). Only the presented image changes.
+    // Ctrl+Shift+C switches it while playing.
+    const int factor = platform::sprites::FactorFor(screen.scale);
+    const bool smoothCreatures = GetPrivateProfileIntA("Program Options", "Smooth Creatures", 0, ".\\Icewind2.ini") != 0;
+    if (factor != 0) {
+        platform::sprites::WorldLayer().SetFactor(factor);
+    } else if (smoothCreatures) {
+        std::cerr << "iwd2r: Smooth Creatures=1 shows nothing at World Scale=1 (one game pixel is one screen pixel); set World Scale=2 or more" << std::endl;
+    }
+    platform::sprites::SetEnabled(smoothCreatures && factor != 0);
 
     // Ruling R27: the window's client area is the engine's screen, so
     // GetSystemMetrics(SM_CXSCREEN) must report the game resolution before

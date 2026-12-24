@@ -16,6 +16,7 @@
 #include "CVideo3d.h"
 #include "CVisibility.h"
 #include "render/api.h"
+#include "render/smooth_creatures.h"
 
 // 0x851928
 const DWORD CInfTileSet::USE_COLORKEY = 1;
@@ -1846,6 +1847,17 @@ BOOL CInfinity::FXBltFrom(INT nDestSurface, CRect& rFXRect, INT x, INT y, INT nR
     // __LINE__: 3163
     UTIL_ASSERT(nDestSurface == CVIDINF_SURFACE_BACK);
 
+    // DEVIATION: Smooth Creatures (an iwd2r option, off by default) reads
+    // the destination before and after the blit. The frame is the same.
+    render::smooth_creatures::Capture capture(pVidMode->pSurfaces,
+        rFXRect.Size(),
+        rViewPort.left + x - nCurrentX,
+        rViewPort.top + y - nCurrentY,
+        nRefPointX,
+        nRefPointY,
+        rViewPort,
+        dwFlags);
+
     return static_cast<CVidInf*>(pVidMode)->FXBltToBack(rFXRect,
         rViewPort.left + x - nCurrentX,
         rViewPort.top + y - nCurrentY,
@@ -2372,6 +2384,9 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
     if (pVidMode == NULL) {
         return RENDER_ERROR;
     }
+
+    // DEVIATION: Smooth Creatures, as in FXBltFrom: a new frame starts.
+    render::smooth_creatures::BeginFrame();
 
     if (m_bRenderMessage) {
         return RenderMessageScreen(pNewVidMode, nSurface);

@@ -14,6 +14,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/recording.cpp"
     "src/render/recording.h"
     "src/render/render.cpp"
+    "src/render/smooth_creatures.cpp"
+    "src/render/smooth_creatures.h"
     "src/render/text_capture.cpp"
     "src/render/text_capture.h"
     "src/BalDataTypes.h"

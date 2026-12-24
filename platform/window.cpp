@@ -11,6 +11,7 @@
 #include "platform/present.h"
 #include "platform/replay.h"
 #include "platform/script.h"
+#include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/win32_api.h"
 
@@ -371,6 +372,13 @@ void Translate(const SDL_Event& e, bool& displayChanged)
         if (e.key.scancode == SDL_SCANCODE_T && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
             if (!e.key.repeat)
                 std::fprintf(stderr, "text: %s\n", platform::text::Toggle() ? "scalable" : "classic");
+            return;
+        }
+        // Ctrl+Shift+C switches the smooth creatures (platform/sprite_layer.h);
+        // not a key press either.
+        if (e.key.scancode == SDL_SCANCODE_C && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
+            if (!e.key.repeat)
+                std::fprintf(stderr, "creatures: %s\n", platform::sprites::Toggle() ? "smooth" : "classic");
             return;
         }
         // Auto-repeat is not a new press: the engine times its own repeat.

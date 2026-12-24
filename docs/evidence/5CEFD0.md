@@ -553,3 +553,7 @@ black square. 17 door cells of the game's WEDs have none, among them DOOR1 of
 AR2001 and AR3001 and GATE2 of AR1200. The field is a SHORT now; the same
 compare is at 0x5CCF7C, 0x5CD15B, 0x5CDAE3, 0x5D0830, 0x5D0A5E, 0x5D0B4E and
 0x5D0DFF.
+
+2026-12-24, Smooth Creatures (an iwd2r option, off by default): the layer of finer pixels is emptied when a frame starts
+(src/render/smooth_creatures). With the option off the call returns at once; the frame is
+the same either way.

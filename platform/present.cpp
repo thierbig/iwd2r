@@ -3,6 +3,7 @@
 
 #include "platform/gpu_probe.h"
 #include "platform/present_backend.h"
+#include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/text_overlay.h"
 
@@ -220,18 +221,28 @@ namespace {
     }
 
     // The scalable text (platform/text_overlay.h): the glyphs the frame
-    // still shows, at output resolution, over the regions just drawn.
+    // still shows, at output resolution, over the regions just drawn. With
+    // smooth creatures on (platform/sprite_layer.h) their finer pixels go
+    // under the text, in the same overlay.
     void DrawTextOverlay(Backend& b, const uint32_t* xrgb, int width, int height, int pitchBytes)
     {
-        if (!text::Enabled())
+        const bool sprites = sprites::Enabled();
+        if (!text::Enabled() && !sprites)
             return;
         int ow = 0;
         int oh = 0;
         if (!b.OutputSize(&ow, &oh))
             return;
         text::Composer& composer = text::PresentComposer();
-        composer.Compose(text::BackLayer(), xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::FontScale());
-        b.DrawText(composer.Result());
+        if (text::Enabled())
+            composer.Compose(text::BackLayer(), xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::FontScale());
+        if (!sprites) {
+            b.DrawText(composer.Result());
+            return;
+        }
+        sprites::Layer& layer = sprites::WorldLayer();
+        layer.Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, composer.Drawn());
+        b.DrawText(layer.Result());
     }
 
     // One frame through the backend; false when it was skipped.
