@@ -3663,7 +3663,7 @@ TEST_CASE("ime: the composition window's rect follows the font, the mosaic and t
 // thread's last release deletes the object the other was just given.
 TEST_CASE("dimm: two threads get and release the same resource", "[uimisc][dimm]")
 {
-    class BareChitin : public CChitin {
+    class BareChitin final : public CChitin {
     public:
         void MessageThreadMain(void*) override { }
         void RSThreadMain(void*) override { }
