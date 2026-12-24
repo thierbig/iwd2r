@@ -998,7 +998,9 @@ BOOL CVidFont::TextOut3d(const CString& sText, int x, int y, const CRect& rClip,
 
         COLORREF rgbColor = m_rgbForegroundColor;
         if (m_bPaletteChanged) {
-            g_pChitin->GetCurrentVideoMode()->ApplyBrightnessContrast(rgbColor);
+            // 0x7A13E5 call / 0x7A13EA mov ebx,eax: the exe keeps the return
+            // as the color glColor4f consumes.
+            rgbColor = g_pChitin->GetCurrentVideoMode()->ApplyBrightnessContrast(rgbColor);
         } else {
             rgbColor = RGB(255, 255, 255);
         }
