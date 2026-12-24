@@ -1077,6 +1077,12 @@ void CScreenKeymaps::OnErrorButtonClick(INT nButton)
 
             for (index = 0; index < CSCREENKEYMAPS_PAGES * CSCREENKEYMAPS_PER_PAGE; index++) {
                 INT nKeymap = dword_8B3FE0[index / CSCREENKEYMAPS_PER_PAGE][index % CSCREENKEYMAPS_PER_PAGE];
+                // iwd2r: the table's empty rows are -1; the original reads the
+                // bytes in front of both arrays for them.
+                if (nKeymap < 0) {
+                    continue;
+                }
+
                 if (m_pKeymap[nKeymap] == m_nConflictKey
                     && m_pKeymapFlags[nKeymap] == m_nConflictKeyFlag) {
                     SetKeymap(index / CSCREENKEYMAPS_PER_PAGE, index % CSCREENKEYMAPS_PER_PAGE, 0, 0);
