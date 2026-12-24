@@ -1870,6 +1870,9 @@ BOOL CInfinity::FXBltFrom(INT nDestSurface, CRect& rFXRect, INT x, INT y, INT nR
 // 0x5CE130
 BOOL CInfinity::FXPrep(CRect& rFXRect, DWORD dwFlags, INT nDestSurface, const CPoint& ptPos, const CPoint& ptReference)
 {
+    // DEVIATION: Smooth Creatures (an iwd2r option) notes a new creature.
+    render::smooth_creatures::StartCreature();
+
     if ((dwFlags & 0x80) != 0 && nDestSurface == -1) {
         return FALSE;
     }

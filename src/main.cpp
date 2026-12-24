@@ -10,6 +10,7 @@
 
 #include "CBaldurChitin.h"
 #include "ScreenLayout.h"
+#include "platform/creature_pack.h"
 #include "platform/data_dir.h"
 #include "platform/present.h"
 #include "platform/sprite_layer.h"
@@ -141,6 +142,14 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: Smooth Creatures=1 shows nothing at World Scale=1 (one game pixel is one screen pixel); set World Scale=2 or more" << std::endl;
     }
     platform::sprites::SetEnabled(smoothCreatures && factor != 0);
+
+    // Program Options/Creature Pack=<folder>: with Smooth Creatures on, the
+    // creatures come from the HD pack's 4x images (platform/creature_pack.h).
+    char creaturePack[MAX_PATH] = "";
+    GetPrivateProfileStringA("Program Options", "Creature Pack", "", creaturePack, sizeof(creaturePack), ".\\Icewind2.ini");
+    if (!platform::creature_pack::SetFolder(creaturePack)) {
+        std::cerr << "iwd2r: Creature Pack: no folder " << creaturePack << "; creatures are smoothed without it" << std::endl;
+    }
 
     // Ruling R27: the window's client area is the engine's screen, so
     // GetSystemMetrics(SM_CXSCREEN) must report the game resolution before

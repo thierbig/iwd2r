@@ -19,6 +19,7 @@
 #pragma once
 
 #include "compat/win_types.h"
+#include "platform/creature_pack.h"
 #include "platform/text_overlay.h"
 
 #include <cstdint>
@@ -40,6 +41,10 @@ public:
     // One creature: rect in frame pixels (inside frameW x frameH), its
     // pixels before and after the blit, row by row (XRGB8888, X ignored).
     void Add(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
+    // The same creature from the pack: Factor() * Factor() paints per pixel of
+    // rect and which pixels may show it (creature_pack::Fine and Visible).
+    void AddPainted(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
+        const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine);
     // Draws what still shows of the layer over the frame into an overlay of
     // outW x outH, and text (may be null) over it. True when any creature
     // pixel was drawn.
@@ -48,6 +53,8 @@ public:
     const text::Overlay& Result() const { return m_overlay; }
 
 private:
+    void Fit(int frameW, int frameH);
+
     int m_factor;
     int m_w = 0;
     int m_h = 0;

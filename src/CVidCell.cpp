@@ -6,6 +6,7 @@
 #include "CVidPoly.h"
 #include "CVideo3d.h"
 #include "render/api.h"
+#include "render/creature_cells.h"
 
 // 0x8BAC88
 DWORD CVidCell::dword_8BAC88 = -1;
@@ -854,6 +855,10 @@ BOOL CVidCell::Render(WORD* pSurface, LONG lPitch, INT nRefPointX, INT nRefPoint
             }
         }
     }
+
+    // DEVIATION: Smooth Creatures with a creature pack (iwd2r options) notes
+    // what was drawn. The surface is the same.
+    render::smooth_creatures::NoteCell(*this, nRefPointX, nRefPointY, dwFlags, nTransVal, CVidImage::rgbTempPal);
 
     pRes->Release();
     m_pFrame = NULL;

@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "compat/win_types.h"
+#include "platform/creature_pack.h"
 #include "platform/ddraw_shim.h"
+#include "render/creature_cells.h"
 
 namespace render::smooth_creatures {
 
@@ -33,7 +35,17 @@ private:
     RECT m_rect {};
     int m_width = 0;
     int m_height = 0;
+    bool Paint(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
+
     std::vector<DWORD> m_before;
+    // The creature's cells from the pack; empty: smoothed from its own pixels.
+    std::vector<platform::creature_pack::Cell> m_cells;
+    // The FX rectangle's corner on the back buffer, and its size.
+    int m_left = 0;
+    int m_top = 0;
+    SIZE m_size {};
+    bool m_mirrorX = false;
+    bool m_mirrorY = false;
 };
 
 }

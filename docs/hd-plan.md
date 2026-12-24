@@ -41,7 +41,8 @@ re-implemented on our own presenter.
 | SDL3 GPU presenter | done, opt-in (`Presenter=gpu`): Vulkan backend on Linux and Windows, scale filters `nearest`, `sharp`, `smooth`, `fsr`, `nis`; runtime hotkey toggle; falls back to classic when no device exists |
 | Region composition | done: each UI panel's 1× rectangle is composited at the UI scale, the world at its own scale, so the UI can be 2× at desktop resolution while the world stays 1× |
 | Scalable text | done, opt-in: TrueType text rendering (`Text Renderer=scalable`) |
-| Smooth creatures | done, opt-in (`Smooth Creatures=1`, `World Scale` 2 and up): the pack's EPX creature baseline computed while the game draws, so that baseline needs no pack; loading redrawn creatures from a pack is still phase 4 |
+| Smooth creatures | done, opt-in (`Smooth Creatures=1`, `World Scale` 2 and up): the pack's EPX creature baseline computed while the game draws, so that baseline needs no pack |
+| Creature pack | done, opt-in (`Creature Pack=<folder>` with `Smooth Creatures=1`): creatures drawn from the pack's 4x images with the game's own colours, tints, shadows and walls; a redrawn creature may be larger than the original. Tiles and normal maps are still phase 4 |
 | Desktop runs | `IWD2R_DESKTOP_OK=1 python3 tools/play.py --sound --resolution desktop --scale 2 ...` |
 | Ideas borrowed from IWD2EE's unfinished OpenGL/HD work (not ported) | notes and traces under [renderer/wso/](renderer/wso/index.md): camera zoom, HD tiles, HD sprites, UI scale, supersampled fonts, viewport-relative sound, pathfinding, uncapped FPS, markers, load times. Its author never finished it; these are ideas, not a specification |
 

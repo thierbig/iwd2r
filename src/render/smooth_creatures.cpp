@@ -4,11 +4,109 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <memory>
+#include <string>
+#include <utility>
 
+#include "CChitin.h"
+#include "CVidCell.h"
 #include "CVidInf.h"
+#include "CVidPalette.h"
 #include "platform/sprite_layer.h"
 
 namespace render::smooth_creatures {
+
+namespace pack = platform::creature_pack;
+
+namespace {
+
+    // The creature being composed: every cell so far, or none once a cell has
+    // no usable frame in the pack.
+    std::vector<pack::Cell> g_cells;
+    bool g_open = false;
+
+    // The frame's palette indices, runs of the transparent index expanded.
+    std::vector<uint8_t> Indices(const uint8_t* data, bool compressed, size_t count, uint8_t transparent)
+    {
+        std::vector<uint8_t> out;
+        if (!compressed) {
+            out.assign(data, data + count);
+            return out;
+        }
+        out.reserve(count);
+        while (out.size() < count) {
+            const uint8_t index = *data++;
+            size_t n = 1;
+            if (index == transparent) {
+                n = std::min<size_t>(static_cast<size_t>(*data++) + 1, count - out.size());
+            }
+            out.insert(out.end(), n, index);
+        }
+        return out;
+    }
+
+    bool Note(CVidCell& cell, int x, int y, DWORD dwFlags, int nTransVal, const DWORD* rgbPalette)
+    {
+        // The glow and the brightest-pixel blends (0x200, 0x8) and doubled
+        // frames are left to the smoothing.
+        if (cell.m_pFrame == NULL || cell.m_bDoubleSize || g_pChitin->cVideo.m_nBpp != 32
+            || (dwFlags & CVIDCELL_BRIGHTEST) != 0 || ((dwFlags & 0x200) != 0 && CVidCell::TRANSLUCENT_BLTS_ON)) {
+            return false;
+        }
+        CResCell* const pRes = cell.pRes;
+        const std::shared_ptr<const pack::File> file = pack::Open(std::string(cell.GetResRef().GetResRefStr()));
+        if (file == nullptr || pRes->m_pFrames == NULL) {
+            return false;
+        }
+        const pack::Frame* const frame = file->Find(static_cast<size_t>(cell.m_pFrame - pRes->m_pFrames));
+        if (frame == nullptr || frame->width1 != cell.m_pFrame->nWidth || frame->height1 != cell.m_pFrame->nHeight
+            || frame->centerX1 != cell.m_pFrame->nCenterX || frame->centerY1 != cell.m_pFrame->nCenterY) {
+            return false;
+        }
+        if (frame->width1 == 0 || frame->height1 == 0) {
+            return true;
+        }
+
+        pack::Cell c;
+        c.x = x;
+        c.y = y;
+        c.frame = *frame;
+        c.pixels = file->Pixels(*frame);
+        if (c.pixels.empty()) {
+            return false;
+        }
+        c.packTransparent = file->Transparent();
+        const BAMHEADER* const pHeader = pRes->m_bCacheHeader ? pRes->m_pBamHeaderCopy : pRes->m_pBamHeader;
+        c.transparent = pHeader->nTransparentColor;
+        c.original = Indices(pRes->GetFrameData(cell.m_pFrame, FALSE), pRes->GetCompressed(cell.m_pFrame, FALSE) != FALSE,
+            static_cast<size_t>(frame->width1) * static_cast<size_t>(frame->height1), c.transparent);
+        c.palette.assign(rgbPalette, rgbPalette + 256);
+        c.key = static_cast<uint32_t>(g_pChitin->GetCurrentVideoMode()->field_24);
+        if ((dwFlags & CVIDIMG_TRANSLUCENT) != 0) {
+            c.blend = pack::Blend::Translucent;
+            c.trans = nTransVal;
+        } else if ((dwFlags & 0x4) != 0 && CVidCell::TRANSLUCENT_SHADOWS_ON && cell.m_bShadowOn) {
+            c.blend = pack::Blend::ClearShadow;
+        }
+        g_cells.push_back(std::move(c));
+        return true;
+    }
+
+}
+
+void StartCreature()
+{
+    g_cells.clear();
+    g_open = pack::HasFolder() && platform::sprites::Enabled();
+}
+
+void NoteCell(CVidCell& cell, int x, int y, DWORD dwFlags, int nTransVal, const DWORD* rgbPalette)
+{
+    if (g_open && !Note(cell, x, y, dwFlags, nTransVal, rgbPalette)) {
+        g_cells.clear();
+        g_open = false;
+    }
+}
 
 void BeginFrame()
 {
@@ -24,8 +122,27 @@ Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nR
     }
     IDirectDrawSurface* const pBack = pSurfaces[CVIDINF_SURFACE_BACK];
 
-    const int left = x - ((dwFlags & 0x10) != 0 ? size.cx - nRefPointX : nRefPointX);
-    const int top = y - ((dwFlags & 0x20) != 0 ? size.cy - nRefPointY : nRefPointY);
+    m_cells.swap(g_cells);
+    g_cells.clear();
+    g_open = false;
+    m_size = size;
+    m_mirrorX = (dwFlags & 0x10) != 0;
+    m_mirrorY = (dwFlags & 0x20) != 0;
+    int left = x - ((dwFlags & 0x10) != 0 ? size.cx - nRefPointX : nRefPointX);
+    int top = y - ((dwFlags & 0x20) != 0 ? size.cy - nRefPointY : nRefPointY);
+
+    m_left = left;
+    m_top = top;
+    int right = left + size.cx;
+    int bottom = top + size.cy;
+    if (!m_cells.empty()) {
+        // A redrawn creature can be larger than the original.
+        const RECT reach = pack::Reach(m_cells, 4);
+        left = std::min<int>(left, m_left + (m_mirrorX ? size.cx - reach.right : reach.left));
+        right = std::max<int>(right, m_left + (m_mirrorX ? size.cx - reach.left : reach.right));
+        top = std::min<int>(top, m_top + (m_mirrorY ? size.cy - reach.bottom : reach.top));
+        bottom = std::max<int>(bottom, m_top + (m_mirrorY ? size.cy - reach.top : reach.bottom));
+    }
 
     DDSURFACEDESC ddsd;
     if (pBack->Lock(NULL, &ddsd, DDLOCK_WAIT | DDLOCK_READONLY, NULL) != DD_OK) {
@@ -37,8 +154,8 @@ Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nR
 
     m_rect.left = std::max(std::max<LONG>(clip.left, 0), static_cast<LONG>(left));
     m_rect.top = std::max(std::max<LONG>(clip.top, 0), static_cast<LONG>(top));
-    m_rect.right = std::min(std::min<LONG>(clip.right, m_width), static_cast<LONG>(left + size.cx));
-    m_rect.bottom = std::min(std::min<LONG>(clip.bottom, m_height), static_cast<LONG>(top + size.cy));
+    m_rect.right = std::min(std::min<LONG>(clip.right, m_width), static_cast<LONG>(right));
+    m_rect.bottom = std::min(std::min<LONG>(clip.bottom, m_height), static_cast<LONG>(bottom));
     if (m_rect.right <= m_rect.left || m_rect.bottom <= m_rect.top) {
         return;
     }
@@ -57,7 +174,46 @@ Capture::~Capture()
     }
     const std::vector<uint32_t> before32(m_before.begin(), m_before.end());
     const std::vector<uint32_t> after32(after.begin(), after.end());
+    const bool painted = Paint(before32, after32);
+    pack::Count(painted);
+    if (painted) {
+        return;
+    }
     platform::sprites::WorldLayer().Add(m_width, m_height, m_rect, before32, after32);
+}
+
+// The creature from the pack; false to have it smoothed instead.
+bool Capture::Paint(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after)
+{
+    if (m_cells.empty()) {
+        return false;
+    }
+    platform::sprites::Layer& layer = platform::sprites::WorldLayer();
+    const int w = m_rect.right - m_rect.left;
+    const int h = m_rect.bottom - m_rect.top;
+    // The rectangle in the FX surface, where a mirrored creature is unmirrored.
+    const int left = m_mirrorX ? m_size.cx - (m_rect.right - m_left) : m_rect.left - m_left;
+    const int top = m_mirrorY ? m_size.cy - (m_rect.bottom - m_top) : m_rect.top - m_top;
+    const auto mirror = [this](std::vector<pack::Paint>* paints, int width, int height) {
+        for (int y = 0; m_mirrorX && y < height; y++) {
+            std::reverse(paints->begin() + static_cast<ptrdiff_t>(y) * width, paints->begin() + static_cast<ptrdiff_t>(y + 1) * width);
+        }
+        for (int y = 0; m_mirrorY && y < height / 2; y++) {
+            std::swap_ranges(paints->begin() + static_cast<ptrdiff_t>(y) * width, paints->begin() + static_cast<ptrdiff_t>(y + 1) * width,
+                paints->begin() + static_cast<ptrdiff_t>(height - 1 - y) * width);
+        }
+    };
+
+    std::vector<pack::Paint> coarse = pack::Coarse(m_cells, left, top, w, h);
+    mirror(&coarse, w, h);
+    const std::vector<uint8_t> visible = pack::Visible(coarse, before, after, w, h);
+    if (visible.empty()) {
+        return false;
+    }
+    std::vector<pack::Paint> fine = pack::Fine(m_cells, 4, layer.Factor(), left, top, w, h);
+    mirror(&fine, w * layer.Factor(), h * layer.Factor());
+    layer.AddPainted(m_width, m_height, m_rect, before, after, visible, fine);
+    return true;
 }
 
 bool Capture::Read(std::vector<DWORD>* pixels)

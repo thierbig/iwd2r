@@ -1,8 +1,8 @@
 # Subsystem map
 
-Generated from commit `bd45e2ddf` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
+Generated from commit `e4b28d698` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
 
-Totals: 584 files, 430212 lines, 0 `TODO: Incomplete`, 12200 address comments.
+Totals: 587 files, 430920 lines, 0 `TODO: Incomplete`, 12200 address comments.
 
 | Family | Files | Lines | `TODO: Incomplete` | Address comments | Platform headers included |
 |---|---:|---:|---:|---:|---|
@@ -10,12 +10,12 @@ Totals: 584 files, 430212 lines, 0 `TODO: Incomplete`, 12200 address comments.
 | Game | 113 | 144310 | 0 | 3219 | frame_gate.h, replay.h |
 | Screens | 36 | 80772 | 0 | 2090 | — |
 | UI | 28 | 14177 | 0 | 532 | — |
-| Video | 34 | 33090 | 0 | 1237 | ddraw_shim.h, gl_compat.h |
+| Video | 34 | 33098 | 0 | 1237 | ddraw_shim.h, gl_compat.h |
 | Resources | 65 | 11493 | 0 | 358 | dsound_shim.h |
 | Sound | 20 | 8083 | 0 | 286 | dsound_shim.h, win32_api.h |
 | Messaging | 10 | 39472 | 0 | 1543 | — |
-| Engine core | 10 | 8091 | 0 | 441 | data_dir.h, ddraw_shim.h, frame_gate.h, fs.h, hang_watch.h, present.h, replay.h, sprite_layer.h, test_knobs.h, text_layer.h, window.h |
-| Other | 126 | 59983 | 0 | 2054 | compose.h, ddraw_shim.h, hang_watch.h, replay.h, script.h, sprite_layer.h, state_dump.h, text_fonts.h, text_layer.h, window.h |
+| Engine core | 10 | 8100 | 0 | 441 | creature_pack.h, data_dir.h, ddraw_shim.h, frame_gate.h, fs.h, hang_watch.h, present.h, replay.h, sprite_layer.h, test_knobs.h, text_layer.h, window.h |
+| Other | 127 | 60173 | 0 | 2054 | compose.h, creature_pack.h, ddraw_shim.h, hang_watch.h, replay.h, script.h, sprite_layer.h, state_dump.h, text_fonts.h, text_layer.h, window.h |
 | compat | 37 | 4556 | 0 | 8 | win32_api.h |
-| platform | 83 | 16310 | 0 | 4 | affinity.h, clock.h, compose.h, crash.h, data_dir.h, ddraw_shim.h, dsound_shim.h, fs.h, gl_compat.h, gpu_probe.h, handles.h, hang_watch.h, imm_stub.h, input_settings.h, png.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, sprite_layer.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, win32_api.h, window.h |
-| **Total** | 584 | 430212 | 0 | 12200 | |
+| platform | 85 | 16811 | 0 | 4 | affinity.h, clock.h, compose.h, crash.h, creature_pack.h, data_dir.h, ddraw_shim.h, dsound_shim.h, fs.h, gl_compat.h, gpu_probe.h, handles.h, hang_watch.h, imm_stub.h, input_settings.h, png.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, sprite_layer.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, win32_api.h, window.h |
+| **Total** | 587 | 430920 | 0 | 12200 | |

@@ -97,6 +97,59 @@ void Layer::BeginFrame()
     }
 }
 
+void Layer::Fit(int frameW, int frameH)
+{
+    if (m_w == frameW && m_h == frameH)
+        return;
+    m_w = frameW;
+    m_h = frameH;
+    const size_t n = static_cast<size_t>(frameW) * static_cast<size_t>(frameH);
+    m_stamps.assign(n, 0u);
+    m_expected.assign(n, 0u);
+    m_fine.assign(n * static_cast<size_t>(m_factor) * static_cast<size_t>(m_factor), 0u);
+    m_touched.clear();
+    m_stamp = 1;
+}
+
+void Layer::AddPainted(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
+    const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine)
+{
+    const int w = rect.right - rect.left;
+    const int h = rect.bottom - rect.top;
+    if (w <= 0 || h <= 0 || rect.left < 0 || rect.top < 0 || rect.right > frameW || rect.bottom > frameH)
+        return;
+    const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    const size_t f = static_cast<size_t>(m_factor);
+    if (before.size() < count || after.size() < count || visible.size() < count || fine.size() < count * f * f)
+        return;
+    Fit(frameW, frameH);
+
+    const size_t fineRow = static_cast<size_t>(w) * f;
+    for (size_t i = 0; i < count; i++) {
+        if (visible[i] != 1)
+            continue;
+        const size_t x = i % static_cast<size_t>(w);
+        const size_t y = i / static_cast<size_t>(w);
+        const creature_pack::Paint* paint = fine.data() + y * f * fineRow + x * f;
+        const uint32_t was = before[i] & kRgb;
+        bool nothing = was == (after[i] & kRgb);
+        for (size_t s = 0; s < f * f && nothing; s++)
+            nothing = paint[s / f * fineRow + s % f].Nothing();
+        if (nothing)
+            continue;
+        const size_t p = (static_cast<size_t>(rect.top) + y) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left) + x;
+        // The finer pixels of a creature drawn earlier show behind this one.
+        const bool behind = m_stamps[p] == m_stamp && m_expected[p] == was;
+        uint32_t* o = m_fine.data() + p * f * f;
+        for (size_t s = 0; s < f * f; s++)
+            o[s] = paint[s / f * fineRow + s % f].Over(behind ? o[s] : was);
+        if (m_stamps[p] != m_stamp)
+            m_touched.push_back(static_cast<uint32_t>(p));
+        m_stamps[p] = m_stamp;
+        m_expected[p] = after[i] & kRgb;
+    }
+}
+
 void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after)
 {
     const int w = rect.right - rect.left;
@@ -108,16 +161,7 @@ void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint
         return;
     const size_t f = static_cast<size_t>(m_factor);
     const size_t cell = f * f;
-    if (m_w != frameW || m_h != frameH) {
-        m_w = frameW;
-        m_h = frameH;
-        const size_t n = static_cast<size_t>(frameW) * static_cast<size_t>(frameH);
-        m_stamps.assign(n, 0u);
-        m_expected.assign(n, 0u);
-        m_fine.assign(n * cell, 0u);
-        m_touched.clear();
-        m_stamp = 1;
-    }
+    Fit(frameW, frameH);
 
     std::vector<uint32_t> keys(count);
     for (size_t i = 0; i < count; i++) {
