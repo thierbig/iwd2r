@@ -59,6 +59,8 @@ namespace {
     {
         l.worldUiShiftX = 0;
         l.worldUiShiftY = 0;
+        l.worldBorderPanels[BORDER_LEFT] = {};
+        l.worldBorderPanels[BORDER_RIGHT] = {};
         l.dialogAutoScrollRange = kOriginalDialogAutoScrollRange;
         l.field_4A28 = 0;
         l.field_4A2C = 0;
@@ -353,6 +355,10 @@ ScreenLayout ComputeScreenLayout(int width, int height, int uiScale, int worldSc
     const int worldHeight = l.guiExt[0] == '1' ? 768 : 600;
     l.worldUiShiftX = (uiWidth - worldWidth) / 2;
     l.worldUiShiftY = height - worldHeight;
+    const int worldRight = l.worldUiShiftX + worldWidth;
+    const int worldTop = height - kDeepestWorldPanel;
+    l.worldBorderPanels[BORDER_LEFT] = { 0, worldTop, l.worldUiShiftX, kDeepestWorldPanel, fx, fy };
+    l.worldBorderPanels[BORDER_RIGHT] = { worldRight, worldTop, uiWidth - worldRight, kDeepestWorldPanel, ux + kUiWidth, fy };
 
     // IEex_Extern_InitResolution: just outside the viewport.
     const double hw = width / 2.0;
@@ -687,8 +693,16 @@ int BorderSideForPanelID(int nPanelID)
 bool RenderBorderMosaic(CVidMosaic& mosaic, int nPanelID, int nSurface, const CRect& rClip, DWORD dwFlags, BOOL bDemanded)
 {
     const ScreenLayout& l = Current();
-    const int side = BorderSideForPanelID(nPanelID);
-    if (side < 0 || IsOriginalResolution(l.screenWidth, l.screenHeight)) {
+    const BorderPanelLayout* panel = NULL;
+    if (const int side = BorderSideForPanelID(nPanelID); side >= 0) {
+        panel = &(l.borderPanels[side]);
+    }
+    for (int side = 0; side < 2; side++) {
+        if (nPanelID == WORLD_BORDER_PANEL_IDS[side]) {
+            panel = &(l.worldBorderPanels[side]);
+        }
+    }
+    if (panel == NULL || IsOriginalResolution(l.screenWidth, l.screenHeight)) {
         return false;
     }
     if (mosaic.pRes == NULL) {
@@ -698,7 +712,7 @@ bool RenderBorderMosaic(CVidMosaic& mosaic, int nPanelID, int nSurface, const CR
     CSize size;
     mosaic.GetSize(size, bDemanded);
 
-    const BorderPanelLayout& p = l.borderPanels[side];
+    const BorderPanelLayout& p = *panel;
     CRect rPanel(p.x, p.y, p.x + p.width, p.y + p.height);
     CRect r;
     if (!r.IntersectRect(rPanel, rClip)) {

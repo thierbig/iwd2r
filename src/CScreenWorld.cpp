@@ -511,6 +511,22 @@ void CScreenWorld::EngineGameInit()
         m_cUIManager.ShiftPanels(CPoint(screenLayout.worldUiShiftX, screenLayout.worldUiShiftY));
     }
 
+    // iwd2r: the stone beside them, as every other screen has it. Without it
+    // the loading screen's stays there until a cutscene or the hide-interface
+    // key draws the area over it. They have no controls, so clicks go through.
+    for (int side = 0; side < 2; side++) {
+        const iwd2r::BorderPanelLayout& layout = screenLayout.worldBorderPanels[side];
+        if (layout.width > 0) {
+            UI_PANELHEADER panelInfo = g_pBaldurChitin->m_aBorderPanels[side];
+            panelInfo.nPanelID = iwd2r::WORLD_BORDER_PANEL_IDS[side];
+            panelInfo.x = layout.x;
+            panelInfo.y = layout.y;
+            panelInfo.nWidth = layout.width;
+            panelInfo.nHeight = layout.height;
+            m_cUIManager.AddPanel(&panelInfo);
+        }
+    }
+
     m_pCurrentScrollBar = NULL;
     m_bored = FALSE;
     m_boredCount = 0;
