@@ -1358,8 +1358,8 @@ void CGameSprite::AddToArea(CGameArea* pNewArea, const CPoint& pos, LONG posZ, B
     BOOLEAN v1 = FALSE;
 
     CGameObject::AddToArea(pNewArea, pos, posZ, listType);
-    m_posExact.x = m_pos.x << 10;
-    m_posExact.y = (m_pos.y << 12) / 3;
+    m_posExact.x = m_pos.x * 1024;
+    m_posExact.y = (m_pos.y * 4096) / 3;
     m_posOld = m_pos;
     field_562C = 1;
 

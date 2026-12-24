@@ -973,7 +973,7 @@ int CSoundMixer::GetSongPlaying()
 // 0x7ACA30
 int CSoundMixer::sub_7ACA30()
 {
-    return (field_C0 << 30) >> 31;
+    return static_cast<int>(static_cast<DWORD>(field_C0) << 30) >> 31;
 }
 
 // NOTE: Inlined in `CInfGame::ApplyVolumeSliders` and probably other places.
