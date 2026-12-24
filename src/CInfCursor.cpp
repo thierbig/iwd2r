@@ -687,10 +687,10 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
     field_5E6 = 0;
 
     CSize size1;
-    GetFrameSize(1, field_5DA, size1, TRUE);
+    GetFrameSize(1, field_5DA, size1, FALSE); // exe pushes 0 (0x5989b6)
 
     CSize size2;
-    GetFrameSize(2, field_5DC, size2, TRUE);
+    GetFrameSize(2, field_5DC, size2, FALSE); // exe pushes 0 (0x5989d0)
 
     WORD nMaxWidth = static_cast<WORD>(field_5E4 - size2.cx - size1.cx);
 
@@ -700,21 +700,32 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
         if (textRef != -1 && g_pBaldurChitin->GetTlkTable().Fetch(textRef, strRes)) {
             lines[0] = strRes.szText;
             CUtil::TrimRight(lines[0]);
-            nLines = CUtil::SplitString(&m_font,
+            // The fetched line lands in lines[0]; the exe increments the
+            // split count (mov bl,al 0x598b89 + inc bl 0x598c66), so the
+            // measured span covers lines[0..ret].
+            // exe passes the full nMaxWidth here -- push ebx at 0x598b78
+            // (ebx = nMaxWidth: movsx [esi+0x5E4] 0x5989e1 minus size1/size2
+            // 0x5989f6-f8, saved for the final clamp at [esp+0x14] 0x5989fa);
+            // the other three SplitString lanes do subtract 8
+            // (0x598a9f/0x598bb9/0x598c37).
+            nLines = static_cast<BYTE>(CUtil::SplitString(&m_font,
                 sExtra,
-                nMaxWidth - 8,
+                nMaxWidth,
                 1,
                 &(lines[1]),
                 FALSE,
                 TRUE,
                 TRUE,
-                -1);
+                -1) + 1);
         } else {
             int pos = CUtil::Find(sExtra, '\n', 0);
             if (pos != -1) {
                 lines[0] = sExtra.Left(pos);
                 CUtil::TrimRight(lines[0]);
-                nLines = CUtil::SplitString(&m_font,
+                // Same +1 as the Fetch lane: the exe falls through into
+                // the inc bl at 0x598c66 (count = ret + 1); only the
+                // pos == -1 lane (0x598bcd) and the strRes lane keep ret.
+                nLines = static_cast<BYTE>(CUtil::SplitString(&m_font,
                     sExtra.Mid(pos + 1),
                     nMaxWidth - 8,
                     1,
@@ -722,7 +733,7 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
                     FALSE,
                     TRUE,
                     TRUE,
-                    -1);
+                    -1) + 1);
             } else {
                 nLines = CUtil::SplitString(&m_font,
                     sExtra.Mid(pos + 1),
@@ -778,6 +789,9 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
         }
     }
 
+    // DEVIATION: the exe has no lock here -- ours serializes the tooltip
+    // text swap under s_toolTipTextLock and copies from local lines[]
+    // where the exe splits directly into field_5EC (0x598d07 ret 8).
     CSingleLock lock(&s_toolTipTextLock, TRUE);
     field_5EC[0] = lines[0];
     field_5EC[1] = lines[1];
