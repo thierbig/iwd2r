@@ -1416,6 +1416,7 @@ void CGameAnimationTypeCharacter::GetAnimationResRef(CString& resRef, BYTE range
             && ((m_animationID & 0xF00) != 0x400
                 || (m_animationID & 0xF) == 0x2)) {
             resRef = m_heightCode + m_helmetResRef;
+            resRef.SetAt(1, 'P');
         }
         break;
     default:
