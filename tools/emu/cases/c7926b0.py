@@ -185,6 +185,8 @@ CASE = {
         # every loop pass, Stop after the loop. No exe counterpart.
         'hwbeat_ours': ('map', '?Beat@hang_watch@platform@@YAXXZ'),
         'hwstop_ours': ('map', '?Stop@hang_watch@platform@@YAXXZ'),
+        'fgbegin_ours': ('map', '?Begin@frame_gate@platform@@YA_NXZ'),
+        'fgend_ours': ('map', '?End@frame_gate@platform@@YAXXZ'),
     },
     'returns': 'u32',            # msg.wParam (materialized by GetMessageA)
 }
@@ -400,6 +402,15 @@ def build(side, inp, pe, addrs, ctx):
         # precedent) -- a heartbeat store and a disarm, no game state.
         m.add_stub({'name': 'platform::hang_watch::Beat', 'kind': 'code',
                     'addr': addrs['hwbeat_ours'], 'conv': 'cdecl',
+                    'nargs': 0, 'pop': 0, 'inline_ok': True,
+                    'default': {'ret': 0}})
+        # The frame gate (platform/frame_gate.h): open, no save is under way.
+        m.add_stub({'name': 'platform::frame_gate::Begin', 'kind': 'code',
+                    'addr': addrs['fgbegin_ours'], 'conv': 'cdecl',
+                    'nargs': 0, 'pop': 0, 'inline_ok': True,
+                    'default': {'ret': 1}})
+        m.add_stub({'name': 'platform::frame_gate::End', 'kind': 'code',
+                    'addr': addrs['fgend_ours'], 'conv': 'cdecl',
                     'nargs': 0, 'pop': 0, 'inline_ok': True,
                     'default': {'ret': 0}})
         m.add_stub({'name': 'platform::hang_watch::Stop', 'kind': 'code',
