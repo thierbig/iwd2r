@@ -155,7 +155,11 @@ DWORD CUIPanel::TimerAsynchronousUpdate()
         POSITION pos = m_lControls.GetHeadPosition();
         while (pos != NULL) {
             CUIControlBase* pControl = m_lControls.GetNext(pos);
-            if (pControl->m_bActive
+            // 0x4d2bf0 re-tests the PANEL's m_bActive inside the loop,
+            // not pControl->m_bActive (ours read the control byte at
+            // 0x817707); an inactive-render panel must not run the
+            // active/tooltip branch regardless of control state.
+            if (m_bActive
                 && (g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nTooltips != INT_MAX || m_pManager->field_76)
                 && pControl->IsOver(pt)) {
                 pControl->TimerAsynchronousUpdate(TRUE);
