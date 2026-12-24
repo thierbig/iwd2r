@@ -54,7 +54,7 @@ retry semantics real on both sides.
 GetObjectType dispatches through a FAKE planted vtable (c431140
 pattern): [pobj] = vt block, [vt+4] = per-side stub address; the stub
 ret IS the type constant under set control, so flipping 0x31 -> 0x32
-flips the operator= call while ReleaseShare still fires.
+flips the operator= call while ReleaseDeny still fires.
 
 The operator= boundary stub compares the receiver: exe feeds it
 pObject+0xB24 from the inline lea, ours feeds it whatever the REAL
@@ -181,16 +181,16 @@ def build(side, inp, pe, addrs, ctx):
 
 
 SETS = {
-    # sprite: single SUCCESS share, type 0x31 -> operator= + ReleaseShare
+    # sprite: single SUCCESS deny, type 0x31 -> operator= + ReleaseDeny
     'set1-sprite': dict(targetId=0x1234, ok=True, retry=None,
                         type=0x31, failrc=0),
-    # non-sprite: type 0x32 -> assignment SKIPPED, ReleaseShare still runs
+    # non-sprite: type 0x32 -> assignment SKIPPED, ReleaseDeny still runs
     'set2-nonsprite': dict(targetId=-2, ok=True, retry=None,
                            type=0x32, failrc=0),
     # retry: SHARED then DENIED then SUCCESS (3 GetDeny calls), sprite
     'set3-retry': dict(targetId=0x7FFF, ok=True, retry=[4, 5],
                        type=0x31, failrc=0),
-    # miss: unknown rc -> no ReleaseShare, no type check at all
+    # miss: unknown rc -> no ReleaseDeny, no type check at all
     'set4-miss': dict(targetId=0x1234, ok=False, retry=None,
                       type=0x31, failrc=2),
 }
