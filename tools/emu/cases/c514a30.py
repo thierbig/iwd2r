@@ -1,6 +1,6 @@
 """0x514A30 CMessageWeaponImmumityUpdate::Run().
 
-    do { rc = GetShare(m_targetId, THREAD_ASYNCH, &pObject, INFINITE); }
+    do { rc = GetDeny(m_targetId, THREAD_ASYNCH, &pObject, INFINITE); }
     while (rc == SHARED || rc == DENIED);          retry loop: exe reloads
                                                    game each pass (0x514a34)
                                                    and compares against
@@ -38,15 +38,12 @@
                                                    (inline vs call) so the
                                                    comparison point is the
                                                    operator= boundary
-    ReleaseShare(m_targetId, THREAD_ASYNCH, INFINITE);   exe 0x59a010
+    ReleaseDeny(m_targetId, THREAD_ASYNCH, INFINITE);   exe 0x59a010
 
-Callees are stubbed at each side's ACTUAL address; two exe addresses
-differ from the c514830 (MarshalMessage) callees because the exe calls
-different GetShare/ReleaseShare overloads per callsite (Run: 0x599c70 /
-0x59a010; MarshalMessage: 0x599a50 / 0x599e70 -- identical 4/3-arg
-push patterns and pop counts), while ours routes both callers through
-the single ?GetShare@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z /
-?ReleaseShare@CGameObjectArray@@QAEEHEI@Z pair.  The per-side stub
+Callees are stubbed at each side's ACTUAL address.  Run takes the
+exclusive pair (GetDeny 0x599c70 / ReleaseDeny 0x59a010), unlike
+MarshalMessage (c514830), which only reads (GetShare 0x599a50 /
+ReleaseShare 0x599e70).  The per-side stub
 binds each side's real callee, and the compared arg lists (with the
 BYTE flag masked 0xFF, the &pObject slot masked 0 -- caller stack slot
 differs per side, c431140 waiver-5 pattern; pObject is delivered via
@@ -90,12 +87,12 @@ CASE = {
     'field_mapped': True,
     'extra': {'chitin_orig': 0x8CF6DC,
               'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
-              'getshare_orig': 0x599C70,
-              'getshare_ours': ('map',
-                                '?GetShare@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z'),
-              'releaseshare_orig': 0x59A010,
-              'releaseshare_ours': ('map',
-                                    '?ReleaseShare@CGameObjectArray@@QAEEHEI@Z'),
+              'getdeny_orig': 0x599C70,
+              'getdeny_ours': ('map',
+                                '?GetDeny@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z'),
+              'releasedeny_orig': 0x59A010,
+              'releasedeny_ours': ('map',
+                                    '?ReleaseDeny@CGameObjectArray@@QAEEHEI@Z'),
               'got_orig': 0x431231,
               'got_ours': ('map', '?GetObjectType@CGameObject@@UAEEXZ'),
               'opassign_orig': 0x4E7150,
@@ -154,8 +151,8 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(addrs['ts_ours'], bytes([49]))
 
     hit = {'writes': [(2, [pobj])], 'ret': 0}
-    gs = {'name': 'CGameObjectArray::GetShare', 'kind': 'code',
-          'addr': addrs['getshare_' + side], 'conv': 'thiscall',
+    gs = {'name': 'CGameObjectArray::GetDeny', 'kind': 'code',
+          'addr': addrs['getdeny_' + side], 'conv': 'thiscall',
           'nargs': 4, 'pop': 16,
           # BYTE flag (arg 1) mask; &pObject caller slot masked 0 --
           # delivered via the write through that pointer
@@ -164,8 +161,8 @@ def build(side, inp, pe, addrs, ctx):
     if inp['retry']:
         gs['rets'] = list(inp['retry'])
     m.add_stub(gs)
-    m.add_stub({'name': 'CGameObjectArray::ReleaseShare', 'kind': 'code',
-                'addr': addrs['releaseshare_' + side], 'conv': 'thiscall',
+    m.add_stub({'name': 'CGameObjectArray::ReleaseDeny', 'kind': 'code',
+                'addr': addrs['releasedeny_' + side], 'conv': 'thiscall',
                 'nargs': 3, 'pop': 12,
                 'arg_masks': [None, None, 0xFF, None],   # BYTE flag (arg 1)
                 'default': {'ret': 0}})
@@ -190,7 +187,7 @@ SETS = {
     # non-sprite: type 0x32 -> assignment SKIPPED, ReleaseShare still runs
     'set2-nonsprite': dict(targetId=-2, ok=True, retry=None,
                            type=0x32, failrc=0),
-    # retry: SHARED then DENIED then SUCCESS (3 GetShare calls), sprite
+    # retry: SHARED then DENIED then SUCCESS (3 GetDeny calls), sprite
     'set3-retry': dict(targetId=0x7FFF, ok=True, retry=[4, 5],
                        type=0x31, failrc=0),
     # miss: unknown rc -> no ReleaseShare, no type check at all
