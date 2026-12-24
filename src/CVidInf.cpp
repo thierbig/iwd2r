@@ -2576,8 +2576,11 @@ void CVidInf::ParsePixelFormat(const DDPIXELFORMAT& ddpf)
         break;
     case 24:
     case 32:
+        // exe loops bit<0x20 in this branch (cmp ax,0x20 at 0x7a0271,
+        // 0x7a028f, 0x7a02ad); only the 16bpp branch caps at 16
+        // (cmp ax,0x10 at 0x7a0303).
         dwRBitMask = m_dwRBitMask;
-        for (bit = 0; bit < 16; bit++) {
+        for (bit = 0; bit < 32; bit++) {
             if ((dwRBitMask & 1) != 0) {
                 break;
             }
@@ -2587,7 +2590,7 @@ void CVidInf::ParsePixelFormat(const DDPIXELFORMAT& ddpf)
         m_dwRBitShift = bit;
 
         dwGBitMask = m_dwGBitMask;
-        for (bit = 0; bit < 16; bit++) {
+        for (bit = 0; bit < 32; bit++) {
             if ((dwGBitMask & 1) != 0) {
                 break;
             }
@@ -2598,7 +2601,7 @@ void CVidInf::ParsePixelFormat(const DDPIXELFORMAT& ddpf)
         m_dwGBitShift = bit;
 
         dwBBitMask = m_dwBBitMask;
-        for (bit = 0; bit < 16; bit++) {
+        for (bit = 0; bit < 32; bit++) {
             if ((dwBBitMask & 1) != 0) {
                 break;
             }
