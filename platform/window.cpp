@@ -6,12 +6,12 @@
 #include "platform/window.h"
 #include "platform/crash.h"
 
+#include "platform/creature_pack.h"
 #include "platform/data_dir.h"
 #include "platform/input_settings.h"
 #include "platform/present.h"
 #include "platform/replay.h"
 #include "platform/script.h"
-#include "platform/creature_pack.h"
 #include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/win32_api.h"
