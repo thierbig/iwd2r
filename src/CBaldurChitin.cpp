@@ -1602,11 +1602,18 @@ void CBaldurChitin::LoadOptions()
 
     CVidCell::TRANSLUCENT_SHADOWS_ON = pOptions->m_bTranslucentShadows;
 
-    if (pOptions->m_nTooltips > 99 && pOptions->m_nTooltips != INT_MAX) {
+    // 0x424de3: clamps the full dword UNSIGNED (cmp eax,0x63 / jbe keeps
+    // 0..99, so a negative value falls through to the INT_MAX test and
+    // becomes 30); a signed > here would keep it instead.
+    if (static_cast<UINT>(pOptions->m_nTooltips) > 99 &&
+        pOptions->m_nTooltips != INT_MAX) {
         pOptions->m_nTooltips = 30;
     }
 
-    BYTE nGammaCorrection = GetPrivateProfileIntA(PROGRAM_OPTIONS_SECTION_KEY,
+    // 0x424e15-0x424e26: clamps the full signed int (test/jl, cmp 5 / jle)
+    // and only stores the low byte at the end -- an int local, not BYTE
+    // (a BYTE local would truncate 0x105 to 5 and keep it).
+    int nGammaCorrection = GetPrivateProfileIntA(PROGRAM_OPTIONS_SECTION_KEY,
         GAMMA_CORRECTION_KEY,
         0,
         GetIniFileName());
@@ -1616,7 +1623,9 @@ void CBaldurChitin::LoadOptions()
 
     cVideo.m_pVidModes[0]->m_nGammaCorrection = nGammaCorrection;
 
-    BYTE nBrightnessCorrection = GetPrivateProfileIntA(PROGRAM_OPTIONS_SECTION_KEY,
+    // 0x424e49-0x424e54: same full-int clamp (jl / cmp 0x28 / jle), byte
+    // store at the end.
+    int nBrightnessCorrection = GetPrivateProfileIntA(PROGRAM_OPTIONS_SECTION_KEY,
         BRIGHTNESS_CORRECTION_KEY,
         0,
         GetIniFileName());
