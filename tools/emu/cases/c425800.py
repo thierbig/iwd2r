@@ -72,7 +72,7 @@ def build(side, inp, pe, addrs, ctx):
 
     # symmetric absolute markers prove the region is untouched by the
     # forward path (the member slot itself stays zero: callee is stubbed)
-    m.uc.mem_write(this + 0x100, struct.pack('<III', 0xA58001, 0xA58002, 0xA58003))
+    m.uc.mem_write(this + 0x100, struct.pack('<III', 0xA58001, 0xA58002, 0xA58003))  # lint: ok marker values, not addresses
 
     m.add_stub({'name': 'CSwitchCDStatus::Update', 'kind': 'code',
                 'addr': addrs['upd_' + side], 'conv': 'thiscall',
