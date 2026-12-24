@@ -900,7 +900,18 @@ BOOL CVidInf::FXPrep(CRect& rFXRect, DWORD dwFlags, const CPoint& ptPos, const C
     CPoint pt = ptReference;
 
     if (g_pChitin->cVideo.Is3dAccelerated()) {
-        memset(CVideo3d::texImageData, 0, rFXRect.Height() * 2048);
+        // exe 0x79c7a3/0x79c7cd: the 3d texel-rect clear splits on
+        // cVideo.field_13A.  Set (0x79c7a5-0x79c7bd): (bottom-top)<<9
+        // dwords = Height rows of the fixed 2048-byte texel pitch.
+        // Clear (0x79c7cd-0x79c7ec): (bottom-top)*(right-left) dwords
+        // = the tight Width*Height*4 texel rect.
+        DWORD cbTexels;
+        if (g_pChitin->cVideo.field_13A) {
+            cbTexels = rFXRect.Height() * 2048;
+        } else {
+            cbTexels = rFXRect.Width() * rFXRect.Height() * 4;
+        }
+        memset(CVideo3d::texImageData, 0, cbTexels);
         return TRUE;
     }
 
