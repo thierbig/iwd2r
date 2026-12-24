@@ -1612,6 +1612,9 @@ void CVidTile::RenderTexture(INT nTextureId, const CRect& rDest, INT x, INT y, D
     CVideo3d::glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
+    CVideo3d::glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
+
     if ((dwFlags & 0x3) != 0) {
         CVideo3d::glEnable(GL_BLEND);
         g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
@@ -1640,10 +1643,8 @@ void CVidTile::RenderTexture(INT nTextureId, const CRect& rDest, INT x, INT y, D
     CVideo3d::glEnd();
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
-    CVideo3d::glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
-
     if ((dwFlags & 0x3) != 0) {
         CVideo3d::glDisable(GL_BLEND);
+        g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
     }
 }
