@@ -1,5 +1,7 @@
 #include "CInfGame.h"
 
+#include <atomic>
+
 #include "CAIGroup.h"
 #include "CAIObjectType.h"
 #include "CAIScript.h"
@@ -5595,6 +5597,23 @@ void CInfGame::RenderPortrait(DWORD portraitId, const CPoint& cpRenderPosition, 
     }
 }
 
+// The video mode of a tile pool swap that is still to be done, or NULL.
+static std::atomic<CVidMode*> g_pPendingPoolVidMode(NULL);
+
+// DEVIATION: not in the exe, see WorldEngineActivated. The caller holds the
+// visible area's field_1FC. Returns whether there was a swap to do.
+BOOL CInfGame::SwapPendingVRamPool()
+{
+    CVidMode* pVidMode = g_pPendingPoolVidMode.exchange(NULL);
+    if (pVidMode == NULL) {
+        return FALSE;
+    }
+
+    m_cVRamPool.DetachSurfaces();
+    m_cVRamPool.AttachSurfaces(pVidMode);
+    return TRUE;
+}
+
 // 0x5AF7F0
 void CInfGame::WorldEngineActivated(CVidMode* pVidMode)
 {
@@ -5604,12 +5623,16 @@ void CInfGame::WorldEngineActivated(CVidMode* pVidMode)
     // DEVIATION: the exe swaps the pool with no lock. CGameArea::Render holds
     // the visible area's field_1FC for the whole frame and walks the pool, so
     // when the AI thread re-activates the world screen (a cutscene's end) the
-    // main thread could read the freed tile table.
+    // main thread could read the freed tile table. Waiting for that lock is no
+    // option: a script that starts a movie comes here while it denies its own
+    // object, and Render waits for that object. During a frame the swap is
+    // left to the next one (SwapPendingVRamPool).
     CGameArea* pArea = m_gameAreas[m_visibleArea];
-    EnterCriticalSection(&(pArea->field_1FC));
-    m_cVRamPool.DetachSurfaces();
-    m_cVRamPool.AttachSurfaces(pVidMode);
-    LeaveCriticalSection(&(pArea->field_1FC));
+    g_pPendingPoolVidMode = pVidMode;
+    if (TryEnterCriticalSection(&(pArea->field_1FC))) {
+        SwapPendingVRamPool();
+        LeaveCriticalSection(&(pArea->field_1FC));
+    }
 
     pArea->OnActivation();
     m_cButtonArray.ResetState();

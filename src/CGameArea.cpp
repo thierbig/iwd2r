@@ -6076,6 +6076,10 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
     g_pBaldurChitin->GetObjectGame()->BeginListManipulation(this);
     EnterCriticalSection(&field_1FC);
 
+    // DEVIATION: a tile pool swap asked for during the last frame, see
+    // CInfGame::WorldEngineActivated.
+    m_pGame->SwapPendingVRamPool();
+
     if (CCacheStatus::dword_8D0BA8) {
         CCacheStatus::dword_8D0BA8 = FALSE;
 
