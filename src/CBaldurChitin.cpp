@@ -692,7 +692,7 @@ CBaldurChitin::~CBaldurChitin()
 
     WritePrivateProfileStringA(PROGRAM_OPTIONS_SECTION_KEY,
         FIRST_RUN_KEY,
-        "1",
+        "0",
         FILE_NAME);
 
     m_cTlkTable.CloseFile(0, byte_8FB954);
