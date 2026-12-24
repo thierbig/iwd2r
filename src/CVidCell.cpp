@@ -4027,9 +4027,16 @@ void CVidCell::RenderTexture(INT x, INT y, const CRect& rFxRect, CSize dataPitch
 
         BYTE nBrightnessCorrection = g_pChitin->GetCurrentVideoMode()->m_nBrightnessCorrection;
         if (nBrightnessCorrection != 0) {
-            r = ~((~nBrightnessCorrection * ~r) >> 8);
-            g = ~((~nBrightnessCorrection * ~g) >> 8);
-            b = ~((~nBrightnessCorrection * ~b) >> 8);
+            // exe 0x7C4655-0x7C468D: the NOTs are byte-sized (`xor eax,eax;
+            // mov al,...; not al` -- upper bits stay zero) and the stored
+            // multiplier is (~B)&0xFF, so every intermediate stays in
+            // 0..255; promoting `~x` to int makes this garbage whenever an
+            // operand has the high bit set (B=0x80, r=255: exe 255, int
+            // math 126).
+            BYTE nb = static_cast<BYTE>(~nBrightnessCorrection);
+            r = static_cast<BYTE>(~static_cast<BYTE>((nb * static_cast<BYTE>(~r)) >> 8));
+            g = static_cast<BYTE>(~static_cast<BYTE>((nb * static_cast<BYTE>(~g)) >> 8));
+            b = static_cast<BYTE>(~static_cast<BYTE>((nb * static_cast<BYTE>(~b)) >> 8));
         }
 
         BYTE nGammaCorrection = g_pChitin->GetCurrentVideoMode()->m_nGammaCorrection;
@@ -4083,6 +4090,11 @@ void CVidCell::RenderTexture(INT x, INT y, const CRect& rFxRect, CSize dataPitch
 
         CVideo3d::glDisable(GL_BLEND);
         g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
+        // exe 0x7c493c -> 0x7c4941: the 0x200 path ends at its own
+        // glDisable+CheckResults3d and returns (pop ebx/esi/edi, ret
+        // 0x20); falling through would run the tail glDisable a second
+        // time.
+        return;
     }
 
     CVideo3d::glDisable(GL_BLEND);
