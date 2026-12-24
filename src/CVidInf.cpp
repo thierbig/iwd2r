@@ -2417,7 +2417,10 @@ void CVidInf::RestoreSurfaces()
             ddck.dwColorSpaceLowValue = m_dwGBitMask;
             ddck.dwColorSpaceHighValue = ddck.dwColorSpaceLowValue;
 
-            if (!g_pChitin->m_bFullscreen) {
+            // exe 0x7a001c-0x7a0020: test pSurfaces[BACK] for NULL before
+            // the gated Restore (missing check crashed the emu case).
+            if (!g_pChitin->m_bFullscreen &&
+                pSurfaces[CVIDINF_SURFACE_BACK] != NULL) {
                 hr = pSurfaces[CVIDINF_SURFACE_BACK]->Restore();
                 CheckResults(hr);
             }
