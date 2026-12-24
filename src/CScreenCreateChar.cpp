@@ -3698,6 +3698,7 @@ CString CScreenCreateChar::GetCurrentPortrait(CGameSprite* pSprite)
         // __LINE__: 5534
         UTIL_ASSERT(FALSE);
     }
+    return CString();
 }
 
 // NOTE: Inlined.
@@ -6644,6 +6645,7 @@ int CScreenCreateChar::GetRaceFeatColumn(BYTE nRace, BYTE nSubRace)
         // __LINE__: 17961
         UTIL_ASSERT(FALSE);
     }
+    return 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -7986,6 +7988,7 @@ BYTE CUIControlButtonCharGenAlignmentSelection::GetAlignment()
         // __LINE__: 12022
         UTIL_ASSERT(FALSE);
     }
+    return 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -8242,6 +8245,7 @@ BYTE CUIControlButtonCharGenGenderSelection::GetGender()
         // __LINE__: 12415
         UTIL_ASSERT(FALSE);
     }
+    return 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -8396,6 +8400,7 @@ BYTE CUIControlButtonCharGenClassSelection::GetClass()
         // __LINE__: 12662
         UTIL_ASSERT(FALSE);
     }
+    return 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -8544,6 +8549,7 @@ BYTE CUIControlButtonCharGenRaceSelection::GetRace()
         // __LINE__: 12897
         UTIL_ASSERT(FALSE);
     }
+    return 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -10647,6 +10653,7 @@ DWORD CUIControlButtonMonkPaladinSpecializationSelection::GetHelp(CGameSprite* p
         // __LINE__: 16523
         UTIL_ASSERT(FALSE);
     }
+    return 0xFFFFFFFF;
 }
 
 // 0x621CE0

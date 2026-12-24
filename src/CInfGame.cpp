@@ -11949,6 +11949,7 @@ UINT CInfGame::GetSpellcasterIndex(const BYTE& nClass)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23583
     UTIL_ASSERT_MSG(FALSE, sError);
+    return 8;
 }
 
 // NOTE: The exe keeps this on CInfGame (0x5CA730) and takes `nList` by
@@ -11982,6 +11983,7 @@ BYTE CInfGame::GetSpellcasterClass(const UINT& nIndex)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23624
     UTIL_ASSERT_MSG(FALSE, sError);
+    return 0;
 }
 
 // NOTE: The exe keeps this on CInfGame (0x5CA870) and takes `nIndex` by
@@ -12012,6 +12014,7 @@ DWORD CInfGame::GetSpellcasterClassMask(const UINT& nIndex)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23663
     UTIL_ASSERT_MSG(FALSE, "Invalid spell caster class mask");
+    return 0;
 }
 
 // NOTE: The exe keeps this on CInfGame (0x5CA910) and takes `a1` by
@@ -12046,6 +12049,7 @@ UINT CInfGame::GetSpellcasterDomainIndex(const DWORD& nSpecialization)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23714
     UTIL_ASSERT_MSG(FALSE, "Invalid spell caster domain index");
+    return 10;
 }
 
 // 0x5CA9E0
@@ -12079,6 +12083,7 @@ DWORD CInfGame::GetClassMask(const BYTE& nClass)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23834
     UTIL_ASSERT_MSG(FALSE, "CInfGame::GetClassMask() - Invalid class mask!");
+    return 0;
 }
 
 // 0x5CAAD0

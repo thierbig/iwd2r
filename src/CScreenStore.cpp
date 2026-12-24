@@ -6133,6 +6133,7 @@ DWORD CScreenStore::GetDefaultMainPanel()
         // __LINE__: 13563
         UTIL_ASSERT(FALSE);
     }
+    return 2;
 }
 
 // 0x67E250

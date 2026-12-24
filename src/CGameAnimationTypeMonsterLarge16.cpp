@@ -295,6 +295,7 @@ char* CGameAnimationTypeMonsterLarge16::GetSndReady()
         // __LINE__: 9344
         UTIL_ASSERT(FALSE);
     }
+    return "";
 }
 
 // 0x6B3090
