@@ -3,9 +3,8 @@
 Exe (23 instrs): [this+8] CResRef vs "" via CResRef::operator==(LPCSTR)
 0x78ABB0 (`test eax,eax; je` -> ZERO keeps going, nonzero = equal bails
 FALSE); then the CResHelper pRes guard: [this+4] NULL -> FALSE; else
-CRes::Demand (DIRECT call 0x7808E0 at 0x402B33, ecx = pRes -- ours now
-uses the same qualified `pRes->CRes::Demand()`; an unqualified
-`pRes->Demand()` binds the CResText::Demand shadow, ours 0x6F41B0) and
+CResText::Demand (call 0x7808E0 at 0x402B33, ecx = pRes; it runs
+CRes::Demand 0x77E390 and then parses the text) and
 `setne al` on a RE-LOAD of [this+4] -- the return lane rides the
 member, not Demand's return value.
 
@@ -41,7 +40,7 @@ CASE = {
         'cmp': 0x78ABB0,
         'cmp_ours': ('map', '??8CResRef@@QBEHPBD@Z'),
         'dem': 0x7808E0,
-        'dem_ours': ('map', '?Demand@CRes@@QAEPAXXZ'),
+        'dem_ours': ('map', '?Demand@CResText@@QAEPAXXZ'),
     },
 }
 
@@ -63,7 +62,7 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CResRef::operator==(LPCSTR)', 'kind': 'code',
                 'addr': a('cmp'), 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
                 'arg_masks': [0, 0], 'rets': inp['cmp']})
-    dem = {'name': 'CRes::Demand', 'kind': 'code', 'addr': a('dem'),
+    dem = {'name': 'CResText::Demand', 'kind': 'code', 'addr': a('dem'),
            'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'arg_masks': [0],
            'default': {'ret': 0}}
     m.add_stub(dem)

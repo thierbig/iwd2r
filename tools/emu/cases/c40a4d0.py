@@ -4,8 +4,8 @@ Evidence docs/evidence/40A4D0.md; survey row for the CAI id list loader.
 Exe body 0x40A4D0..0x40A784 (ret 4): SEH frame, idLine[256] zeroed via
 rep stosd, then `if (pRes) pRes->Request()` inlined (call 0x77E610 only
 when pRes != 0, 0x40A50B/0x40A516); inside `if (pRes != NULL)`:
-CRes::Demand 0x7808E0 (0x40A527), CResText::GetText sret 0x403320
-(0x40A534), CRes::Release 0x780A40 (0x40A544), then the text pipeline
+CResText::Demand 0x7808E0 (0x40A527), CResText::GetText sret 0x403320
+(0x40A534), CResText::Release 0x780A40 (0x40A544), then the text pipeline
 CAIUtil::ReadAfterChar 0x4216D0 / ReadToChar 0x4215F0 (both cdecl with
 hidden sret, `add esp,0xC`), per-iteration sscanf 0x7E7B99 with fmt
 "%i %s" (0x8A6520) writing &id and idLine, operator new 0x7FC95B for an
@@ -65,11 +65,11 @@ CASE = {
         # but keeps the inner CRes::Request out-of-line (trace 0x6ec3d0)
         'req_ours': ('map', '?Request@CRes@@QAEHXZ'),
         'dem_orig': 0x7808E0,
-        'dem_ours': ('map', '?Demand@CRes@@QAEPAXXZ'),
+        'dem_ours': ('map', '?Demand@CResText@@QAEPAXXZ'),
         'gt_orig': 0x403320,
         'gt_ours': ('map', '?GetText@CResText@@QAE?AVCString@@XZ'),
         'rel_orig': 0x780A40,
-        'rel_ours': ('map', '?Release@CRes@@QAEHXZ'),
+        'rel_ours': ('map', '?Release@CResText@@QAEHXZ'),
         'rac_orig': 0x4216D0,
         'rac_ours': ('map', '?ReadAfterChar@CAIUtil@@SA?AVCString@@AAV2@D@Z'),
         'rtc_orig': 0x4215F0,
@@ -232,9 +232,9 @@ def build(side, inp, pe, addrs, ctx):
     # always -> one-sided count absorbed by inline_ok on both stubs
     stub('CResHelper::Request', a('req'), 'thiscall', 0, 0,
          arg_masks=[0], inline_ok=True)
-    stub('CRes::Demand', a('dem'), 'thiscall', 0, 0,
+    stub('CResText::Demand', a('dem'), 'thiscall', 0, 0,
          arg_masks=[0], default={'ret': 0})
-    stub('CRes::Release', a('rel'), 'thiscall', 0, 0,
+    stub('CResText::Release', a('rel'), 'thiscall', 0, 0,
          arg_masks=[0], default={'ret': 0})
     # ours inlines the header-defined CResText::GetText (CResText.h:11)
     # and materializes the return with the out-of-line copy ctor; the exe

@@ -44,10 +44,7 @@ BOOL C2DArray::Demand()
         return FALSE;
     }
 
-    // 0x402B33 calls `CRes::Demand` (0x7808E0) directly. A plain
-    // `pRes->Demand()` resolves to the `CResText::Demand` shadow (ours
-    // 0x6F41B0), which adds a Parse pass the exe does not perform here.
-    pRes->CRes::Demand();
+    pRes->Demand();
 
     return pRes != NULL;
 }
