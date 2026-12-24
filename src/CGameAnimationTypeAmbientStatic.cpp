@@ -311,18 +311,18 @@ void CGameAnimationTypeAmbientStatic::ClearColorEffectsAll()
         if (!MIRROR_BAM) {
             m_g1VidCellExtend.SetTintColor(RGB(CVidPalette::NO_TINT, CVidPalette::NO_TINT, CVidPalette::NO_TINT));
         }
+    }
 
-        m_g1VidCellBase.DeleteResPaletteAffect();
+    m_g1VidCellBase.DeleteResPaletteAffect();
+
+    // NOTE: Uninline.
+    m_g1VidCellBase.UnsuppressTintAllRanges();
+
+    if (!MIRROR_BAM) {
+        m_g1VidCellExtend.DeleteResPaletteAffect();
 
         // NOTE: Uninline.
-        m_g1VidCellBase.UnsuppressTintAllRanges();
-
-        if (!MIRROR_BAM) {
-            m_g1VidCellExtend.DeleteResPaletteAffect();
-
-            // NOTE: Uninline.
-            m_g1VidCellExtend.UnsuppressTintAllRanges();
-        }
+        m_g1VidCellExtend.UnsuppressTintAllRanges();
     }
 }
 
