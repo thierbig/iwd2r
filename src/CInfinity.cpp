@@ -2830,8 +2830,13 @@ BOOL CInfinity::RequestRect(int x1, int y1, int x2, int y2)
                 RequestTile(x, y1 + delta, flags, CDimm::PRIORITY_MEDIUM);
             }
 
-            if (r.PtInRect(CPoint(x, y1 - delta))) {
-                RequestTile(x, y1 - delta, flags, CDimm::PRIORITY_MEDIUM);
+            // Exe walks the opposite border too: the second test is
+            // (x, y2 - delta), not (x, y1 - delta). [esp+0x10] loads y2
+            // (0x5cff7a) and is decremented per delta round (0x5cffe8-
+            // 0x5cffea); the PtInRect test is 0x5cffb1-0x5cffbc and the
+            // RequestTile call 0x5cffd1.
+            if (r.PtInRect(CPoint(x, y2 - delta))) {
+                RequestTile(x, y2 - delta, flags, CDimm::PRIORITY_MEDIUM);
             }
         }
     }
@@ -2842,8 +2847,11 @@ BOOL CInfinity::RequestRect(int x1, int y1, int x2, int y2)
                 RequestTile(x1 + delta, y, flags, CDimm::PRIORITY_MEDIUM);
             }
 
-            if (r.PtInRect(CPoint(x1 - delta, y))) {
-                RequestTile(x1 - delta, y, flags, CDimm::PRIORITY_MEDIUM);
+            // Same for the vertical borders: (x2 - delta, y) -- [esp+0x10]
+            // loads x2 (0x5d000e), decremented per delta round (0x5d0065-
+            // 0x5d0067); test 0x5d0037-0x5d0042, call 0x5d0057.
+            if (r.PtInRect(CPoint(x2 - delta, y))) {
+                RequestTile(x2 - delta, y, flags, CDimm::PRIORITY_MEDIUM);
             }
         }
     }
