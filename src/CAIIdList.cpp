@@ -50,7 +50,10 @@ void CAIIdList::LoadList(BOOL faster)
     Request();
 
     if (pRes != NULL) {
-        pRes->Demand();
+        // 0x40A527 calls `CRes::Demand` (0x7808E0) directly. A plain
+        // `pRes->Demand()` resolves to the `CResText::Demand` shadow (ours
+        // 0x6F41B0), which adds a Parse pass the exe does not perform here.
+        pRes->CRes::Demand();
         CString text = pRes->GetText();
         pRes->Release();
 
