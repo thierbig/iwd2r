@@ -24,6 +24,7 @@ static void MessageThreadMain(void* userInfo);
 static void RSThreadMain(void* userInfo);
 static void MainAIThread(void* userInfo);
 static void WaitForMainAIThread(CChitin* pChitin);
+static void WaitForAIUpdate(CChitin* pChitin);
 static void MusicThreadMain(void* userInfo);
 static void CALLBACK TimerFunction(UINT uTimerID, UINT uMsg, DWORD_PTR dwUser, DWORD_PTR dw1, DWORD_PTR dw2);
 
@@ -530,8 +531,10 @@ void CChitin::OnDisplayChange()
 
     field_F8 = 1;
     m_bReInitializing = TRUE;
+    WaitForAIUpdate(this);
 
-    if (pActiveEngine != NULL) {
+    // DEVIATION: see OnAltTab.
+    if (pActiveEngine != NULL && !cProgressBar.m_bProgressBarActivated) {
         pActiveEngine->EngineDeactivated();
     }
 
@@ -1282,8 +1285,10 @@ BOOLEAN CChitin::OnAltEnter(BOOLEAN bSave)
 
     field_F8 = 1;
     m_bReInitializing = TRUE;
+    WaitForAIUpdate(this);
 
-    if (pActiveEngine != NULL) {
+    // DEVIATION: see OnAltTab.
+    if (pActiveEngine != NULL && !cProgressBar.m_bProgressBarActivated) {
         pActiveEngine->EngineDeactivated();
     }
 
@@ -1375,8 +1380,12 @@ void CChitin::OnAltTab(HWND hWnd, BOOL a2)
         byte_8FB950 = 1;
         field_1C4A = 0;
         m_bReInitializing = TRUE;
+        WaitForAIUpdate(this);
 
-        if (pActiveEngine != NULL) {
+        // DEVIATION: the exe deactivates the screen also while something
+        // loads, and never activates it again for that (above). The world
+        // screen then uses an area the AI thread is still making or deleting.
+        if (pActiveEngine != NULL && !cProgressBar.m_bProgressBarActivated) {
             pActiveEngine->EngineDeactivated();
         }
 
@@ -1461,8 +1470,10 @@ int CChitin::AskCloseConfirmation()
     if (m_bFullscreen) {
         field_F8 = 1;
         m_bReInitializing = TRUE;
+        WaitForAIUpdate(this);
 
-        if (pActiveEngine != NULL) {
+        // DEVIATION: see OnAltTab.
+        if (pActiveEngine != NULL && !cProgressBar.m_bProgressBarActivated) {
             pActiveEngine->EngineDeactivated();
         }
 
@@ -2541,6 +2552,22 @@ static void WaitForMainAIThread(CChitin* pChitin)
     for (int nTry = 0; nTry < 200; nTry++) {
         ResumeThread(pChitin->m_hMainAIThread);
         if (WaitForSingleObject(pChitin->m_hMainAIThread, 50) == WAIT_OBJECT_0) {
+            return;
+        }
+    }
+}
+
+// iwd2r: DEVIATION. The window procedure stops the updates with
+// m_bReInitializing and at once deactivates the active screen, on the main
+// thread. The original does not wait for the update already running, which uses
+// that screen (its mouse capture, its area) and the video and the sound that
+// are closed next. Bounded, and not while something loads: that one update
+// lasts until the load ends, and waits for this thread to draw the progress.
+static void WaitForAIUpdate(CChitin* pChitin)
+{
+    for (int nTry = 0; nTry < 250; nTry++) {
+        SleepEx(1, FALSE);
+        if (!pChitin->m_bInAsynchronousUpdate || pChitin->cProgressBar.m_bProgressBarActivated) {
             return;
         }
     }

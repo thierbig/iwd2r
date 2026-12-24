@@ -130,6 +130,7 @@ CASE = {
     'vptr_norm': True,
     'returns': 'void',           # QAEXXZ: plain ret, no AL semantics
     'extra': {
+        'hid_sleepex_ours': ('map', '?SleepEx@@YAIIH@Z'),
         'gchitin_orig': 0x8CF6D8,
         'gchitin_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
         'getrect_orig': 0x8474E0,
@@ -306,4 +307,11 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 4, 'pop': 16 if side == 'orig' else 0,
                 'arg_masks': [None, 0, 0, None],
                 'default': {'ret': 0}})
+    # DEVIATION: ours waits for the AI update to end. Ours only, so the call
+    # is stubbed but not compared.
+    if side == 'ours':
+        m.add_stub({'name': 'SleepEx', 'kind': 'code',
+                    'addr': addrs['hid_sleepex_ours'], 'conv': 'cdecl',
+                    'nargs': 2, 'pop': 0, 'default': {'ret': 0},
+                    'inline_ok': True})
     return m

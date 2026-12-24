@@ -87,6 +87,7 @@ CASE = {
     'field_mapped': False,
     'returns': 'void',
     'extra': {
+        'hid_sleepex_ours': ('map', '?SleepEx@@YAIIH@Z'),
         'resume_orig': 0x790570,
         'resume_ours': ('map', '?Resume@CChitin@@QAEXXZ'),
         'init3d_orig': 0x7BBAF0,
@@ -203,6 +204,13 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CChitin::SetProgressBarActivateEngine',
                 'kind': 'iat', 'addr': this_vt + 0x60, 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'default': {'ret': 0}})
+    # DEVIATION: ours waits for the AI update to end. Ours only, so the call
+    # is stubbed but not compared.
+    if side == 'ours':
+        m.add_stub({'name': 'SleepEx', 'kind': 'code',
+                    'addr': addrs['hid_sleepex_ours'], 'conv': 'cdecl',
+                    'nargs': 2, 'pop': 0, 'default': {'ret': 0},
+                    'inline_ok': True})
     return m
 
 

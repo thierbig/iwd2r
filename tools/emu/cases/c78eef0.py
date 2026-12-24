@@ -114,6 +114,7 @@ CASE = {
     'vptr_norm': True,
     'returns': 'u32',            # ebp: the MessageBox result / literal 6
     'extra': {
+        'hid_sleepex_ours': ('map', '?SleepEx@@YAIIH@Z'),
         'msgbox_orig': 0x8474E8,
         'msgbox_ours': ('map', '?MessageBoxA@@YAHPAUHWND__@@PBD1I@Z'),
         'destroy_orig': 0x847480,
@@ -280,4 +281,11 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['destroy_' + side], 'conv': 'cdecl',
                 'nargs': 1, 'pop': 4 if side == 'orig' else 0,
                 'default': {'ret': 1}})
+    # DEVIATION: ours waits for the AI update to end. Ours only, so the call
+    # is stubbed but not compared.
+    if side == 'ours':
+        m.add_stub({'name': 'SleepEx', 'kind': 'code',
+                    'addr': addrs['hid_sleepex_ours'], 'conv': 'cdecl',
+                    'nargs': 2, 'pop': 0, 'default': {'ret': 0},
+                    'inline_ok': True})
     return m
