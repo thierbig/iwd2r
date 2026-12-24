@@ -448,12 +448,25 @@ void CGameJournal::ChangeEntry(DWORD nIndex, CString szNewText, INT nChapter, BY
     // __LINE__: 815
     UTIL_ASSERT(m_aChapters[nChapter] != NULL);
 
-    CGameJournalEntry* pEntry;
+    // exe 0x4C6F54-0x4C6F77: the walk is match-counted with nIndex, not
+    // first-match — per node, on a match, cnt (ebp) is compared to nIndex
+    // BEFORE incrementing (edx=ebp; inc ebp; cmp edx,[esp+0x8C]; je done), so
+    // the loop stops at the nIndex-th match (0-based). On exhaustion the exe
+    // keeps the last examined node in edi as pEntry (0x4C6F77 jmp 0x4C6F80),
+    // which the GetAt-per-iteration shape below reproduces. The exe's
+    // empty-list arm loads the szNewText data pointer as a stand-in for the
+    // never-initialized pEntry (0x4C6F79 mov edi,[esp+0x90] — VC6 scratch
+    // reuse, UB); we keep pEntry NULL there so the line-829 assert fires.
+    CGameJournalEntry* pEntry = NULL;
     POSITION pos = m_aChapters[nChapter]->GetHeadPosition();
+    int nCount = 0;
     while (pos != NULL) {
         pEntry = m_aChapters[nChapter]->GetAt(pos);
         if ((nCharacter & pEntry->m_bCharacter) != 0) {
-            break;
+            if (nCount == (int)nIndex) {
+                break;
+            }
+            nCount++;
         }
         m_aChapters[nChapter]->GetNext(pos);
     }
