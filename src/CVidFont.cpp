@@ -1071,12 +1071,19 @@ void CVidFont::RenderCharacters(const CString& sString, INT x, INT y, CVidFontRe
     // Skip left.
     INT nIndex = 0;
     while (nIndex < sString.GetLength()) {
-        ch = static_cast<BYTE>(sString[nIndex]) - 1;
-        if (x + node->m_aGlyphWidths[ch] * nScale >= rClip.left) {
+        BYTE raw = static_cast<BYTE>(sString[nIndex]);
+        // DEVIATION: the exe indexes m_aGlyphWidths[(BYTE)ch - 1]
+        // unconditionally here (0x7a1720/0x7a173a, [ecx+edx*4-4]); a raw
+        // NUL wraps the index to 0xFFFFFFFF and the 32-bit exe reads the
+        // harmless dword 8 bytes before the table. On a 64-bit build that
+        // same index is a far out-of-bounds read, so we never perform it:
+        // a NUL has width 0 in this loop.
+        INT nWidth = raw == 0 ? 0 : node->m_aGlyphWidths[raw - 1];
+        if (x + nWidth * nScale >= rClip.left) {
             break;
         }
 
-        x += node->m_aGlyphWidths[ch] * nScale;
+        x += nWidth * nScale;
         nIndex++;
     }
 
