@@ -8891,7 +8891,11 @@ BOOL CInfGame::CanEnterStore(STRREF& strError)
 
         if (rc == CGameObjectArray::SUCCESS) {
             if (pSprite->Animate()) {
-                if (cResArea != "") {
+                if (pSprite->GetArea() == NULL) {
+                    // Between two areas, as in CanRestParty; the original
+                    // reads through the null pointer (0x5C2173).
+                    bScattered = TRUE;
+                } else if (cResArea != "") {
                     if (cResArea != pSprite->GetArea()->m_resRef) {
                         bScattered = TRUE;
                     }
@@ -9703,6 +9707,17 @@ BOOL CInfGame::CanRestParty(STRREF& strError, unsigned char bInStore, unsigned c
 
             if (pSprite->Animate()) {
                 bNoneAlive = FALSE;
+
+                // A character between two areas has none: the party is
+                // scattered. The original reads through the null pointer
+                // here (0x5C1F1E, 0x5C1F53).
+                if (pSprite->GetArea() == NULL) {
+                    bScattered = TRUE;
+                    m_cObjectArray.ReleaseDeny(nCharacterId,
+                        CGameObjectArray::THREAD_ASYNCH,
+                        INFINITE);
+                    continue;
+                }
 
                 // NOTE: The original computes this and never reads it.
                 if (bAllInDungeon && (pSprite->GetArea()->m_header.m_areaType & 0x20) != 0) {

@@ -380,6 +380,45 @@ TEST_CASE("rest: CanRestParty asks to rest a gathered party and refuses a scatte
     pArea->m_header.m_flags = flags;
 }
 
+TEST_CASE("rest: a party member between two areas counts as scattered", "[rest][store][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<CGameSprite*> party = NewGameWithParty(2);
+    if (party.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+
+    // A character has no area while it changes areas. The original reads
+    // the area's name and flags through the null pointer (0x5C1F1E,
+    // 0x5C1F53, 0x5C2173) when Rest or a store comes at that moment.
+    for (CGameSprite* pSprite : party) {
+        CGameArea* pArea = pSprite->m_pArea;
+        const DWORD flags = pArea->m_header.m_flags;
+        pArea->m_header.m_flags &= ~0x2;
+        pSprite->m_pArea = NULL;
+
+        STRREF strError = static_cast<STRREF>(-1);
+        const BOOL bRest = pGame->CanRestParty(strError, FALSE, FALSE, FALSE);
+        const STRREF strRest = strError;
+        const BOOL bRestQuiet = pGame->CanRestParty(strError, FALSE, TRUE, FALSE);
+        const BOOL bStore = pGame->CanEnterStore(strError);
+
+        pSprite->m_pArea = pArea;
+        pArea->m_header.m_flags = flags;
+        CHECK(bRest == FALSE);
+        CHECK(strRest == 16457);
+        CHECK(bRestQuiet == FALSE);
+        CHECK(bStore == FALSE);
+    }
+}
+
 TEST_CASE("rest: CanRestParty refuses while a party member has Mold Touch or Shroud of Flame", "[rest][data]")
 {
     if (DataDir() == nullptr) {
