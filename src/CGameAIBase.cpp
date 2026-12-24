@@ -6512,6 +6512,7 @@ SHORT CGameAIBase::BitGlobal()
         if (GetObjectType() == CGameObject::TYPE_SPRITE) {
             CGameSprite* pSprite = static_cast<CGameSprite*>(this);
             CString sLocalName(sName);
+            CVariable var;
             CVariable* pVariable = pSprite->GetLocalVariables()->FindKey(sLocalName);
             if (pVariable != NULL) {
                 if (!CombineGlobalBit(pVariable->m_intValue, m_curAction.m_specificID, m_curAction.m_specificID2)) {
@@ -6519,7 +6520,6 @@ SHORT CGameAIBase::BitGlobal()
                 }
             } else {
                 // The original constructs this one on the stack too.
-                CVariable var;
                 var.SetName(sLocalName);
                 if (!CombineGlobalBit(var.m_intValue, m_curAction.m_specificID, m_curAction.m_specificID2)) {
                     return ACTION_ERROR;
@@ -6542,6 +6542,7 @@ SHORT CGameAIBase::BitGlobal()
 
         CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetArea(sScope);
         if (pArea != NULL) {
+            CVariable var;
             CVariable* pVariable = pArea->GetVariables()->FindKey(sName);
             if (pVariable != NULL) {
                 if (!CombineGlobalBit(pVariable->m_intValue, m_curAction.m_specificID, m_curAction.m_specificID2)) {
@@ -6550,7 +6551,6 @@ SHORT CGameAIBase::BitGlobal()
             } else {
                 // The original news the variable here and deletes it
                 // after the AddKey copy; a stack variable does the same.
-                CVariable var;
                 var.SetName(sName);
                 if (!CombineGlobalBit(var.m_intValue, m_curAction.m_specificID, m_curAction.m_specificID2)) {
                     return ACTION_ERROR;
@@ -6648,13 +6648,13 @@ SHORT CGameAIBase::GlobalBitGlobal()
         if (GetObjectType() == CGameObject::TYPE_SPRITE) {
             CGameSprite* pSprite = static_cast<CGameSprite*>(this);
             CString sLocalName(sDestName);
+            CVariable var;
             CVariable* pVariable = pSprite->GetLocalVariables()->FindKey(sLocalName);
             if (pVariable != NULL) {
                 if (!CombineGlobalBit(pVariable->m_intValue, nSrc, m_curAction.m_specificID)) {
                     return ACTION_ERROR;
                 }
             } else {
-                CVariable var;
                 var.SetName(sLocalName);
                 if (!CombineGlobalBit(var.m_intValue, nSrc, m_curAction.m_specificID)) {
                     return ACTION_ERROR;
@@ -6677,6 +6677,7 @@ SHORT CGameAIBase::GlobalBitGlobal()
 
         CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetArea(sDestScope);
         if (pArea != NULL) {
+            CVariable var;
             CVariable* pVariable = pArea->GetVariables()->FindKey(sDestName);
             if (pVariable != NULL) {
                 if (!CombineGlobalBit(pVariable->m_intValue, nSrc, m_curAction.m_specificID)) {
@@ -6685,7 +6686,6 @@ SHORT CGameAIBase::GlobalBitGlobal()
             } else {
                 // The original news the variable here and deletes it after
                 // the AddKey copy; a stack variable does the same.
-                CVariable var;
                 var.SetName(sDestName);
                 if (!CombineGlobalBit(var.m_intValue, nSrc, m_curAction.m_specificID)) {
                     return ACTION_ERROR;
