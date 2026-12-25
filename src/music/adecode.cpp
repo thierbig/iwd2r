@@ -919,7 +919,17 @@ static void untransform_subband0(unsigned char* prv, unsigned char* buf, int ste
             int v20;
             int v22;
             if (v30 & 0x01) {
+                // exe 0x7C80A1..0x7C80D4, the first two rows of an odd half
+                // count; both seed the pairs below.
+                int hi = *(short*)(prv + 2);
 
+                v20 = *v19;
+                *v19 = *(short*)prv + 2 * hi + v20;
+                v19 += step;
+
+                v22 = *v19;
+                *v19 = 2 * v20 - hi - v22;
+                v19 += step;
             } else {
                 v20 = (int)*(short*)prv;
                 v22 = *(int*)prv >> 16;
@@ -1141,6 +1151,11 @@ size_t AudioDecoder_Read(AudioDecoder* ad, void* buf, size_t size)
 
             samp_ptr = ad->samp_ptr;
             samp_cnt = ad->samp_cnt;
+
+            // iwd2r: a damaged header can announce empty blocks.
+            if (samp_cnt <= 0) {
+                break;
+            }
         }
 
         int v13 = *(int*)samp_ptr;
@@ -1158,6 +1173,11 @@ size_t AudioDecoder_Read(AudioDecoder* ad, void* buf, size_t size)
 // 0x7C82E0
 void AudioDecoder_Close(AudioDecoder* ad)
 {
+    // iwd2r: a file that is not an ACM has no decoder, and is closed like the rest.
+    if (ad == NULL) {
+        return;
+    }
+
     if (ad->bits.bytes.buf != NULL) {
         free(ad->bits.bytes.buf);
     }
