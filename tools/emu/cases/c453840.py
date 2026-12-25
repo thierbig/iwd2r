@@ -189,6 +189,41 @@ CASE = {
         # 0x8D1408 frozen, ours' class static via the map.
         'dp_orig': 0x8D1408,
         'dp_ours': ('map', 'CGameAIBase::DEAD_GLOBAL_PREFIX'),
+        # Object arms (Range/See/Detect/Exists/Dead/IsActive): the cause
+        # resolvers stubbed both sides (c44dc10 pattern), SeeTarget, the
+        # Range-TRUE setter, the IsActive family, Orderable, CheckLOS,
+        # and the real GetPos both sides (exe 0x41E1E0 `lea eax,[ecx+6]`
+        # -- the image folds GetPos AND CAIObjectType::GetCause into one
+        # body; ours keeps separate symbols, both real from the
+        # vtable +0x1C slot).
+        'gpos_orig': 0x41E1E0,
+        'gpos_ours': ('map', '?GetPos@CGameObject@@UAEAAVCPoint@@XZ'),
+        'scca0_orig': 0x40CCA0,
+        'scca0_ours': ('map',
+                       '?sub_40CCA0@CAIObjectType@@QBEPAVCGameObject@@'
+                       'PAVCGameAIBase@@H@Z'),
+        'scb20_orig': 0x40CB20,
+        'scb20_ours': ('map',
+                       '?sub_40CB20@CAIObjectType@@QBEPAVCGameObject@@'
+                       'PAVCGameAIBase@@EH@Z'),
+        'sd0f0_orig': 0x40D0F0,
+        'sd0f0_ours': ('map',
+                       '?sub_40D0F0@CAIObjectType@@QBEPAVCGameObject@@'
+                       'PAVCGameAIBase@@H@Z'),
+        'seentgt_orig': 0x44DAC0,
+        'seentgt_ours': ('map', '?SeeTarget@CGameAIBase@@QAEHPAVCGameObject@@H@Z'),
+        's4530f0_orig': 0x4530F0,
+        's4530f0_ours': ('map', '?sub_4530F0@CGameAIBase@@QAEXABVCAIObjectType@@@Z'),
+        'sndact_orig': 0x4C9670,
+        'sndact_ours': ('map', '?IsActive@CGameSound@@QAEHXZ'),
+        'spact_orig': 0x45B760,
+        'spact_ours': ('map', '?GetActive@CGameSprite@@QAEHXZ'),
+        'tgact_orig': 0x45B950,
+        'tgact_ours': ('map', '?sub_45B950@CGameTrigger@@QAEHXZ'),
+        'ord_orig': 0x728460,
+        'ord_ours': ('map', '?Orderable@CGameSprite@@QAEHH@Z'),
+        'los_orig': 0x46A820,
+        'los_ours': ('map', '?CheckLOS@CGameArea@@QAEHABVCPoint@@0PBEE@Z'),
         # Text arms: Vars needs the chitin global too (same address as
         # chitin_*; its write happens later in build, so it wins in the
         # text sets, which never reach the release tail) and Lib needs
@@ -405,14 +440,23 @@ def build(side, inp, pe, addrs, ctx):
     vt[4:8] = struct.pack('<I', objpage)
     vt[0x98:0x9C] = struct.pack('<I', vrpage)
     vt[0x9C:0xA0] = struct.pack('<I', vttpage)
+    # Commit-9: slot +0x1C is the REAL GetPos on both sides (exe
+    # 0x41E1E0 `lea eax,[ecx+6]`; ours' ?GetPos@CGameObject@@UAE from the
+    # map, returning &m_pos -- src/CGameObject.h packs CGameObject to 2,
+    # so ours' m_pos sits at +6 too).  Range/Detect call
+    # pObject->GetPos() and this->GetPos() through it; only the pointed
+    # CPoint fields need planting.
+    vt[0x1C:0x20] = struct.pack('<I', addrs['gpos_' + side])
     thisvt = m.preseed_heap(0xA8, bytes(vt), 0)
     # Sprite vtable: slot +0x10 (GetAIType) and slot +4 (GetObjectType,
     # 0x45D643) -- both dispatched by GetReaction on the sprite.  The
-    # slot-content page is the same address on both sides.
-    svt = bytearray(0x14)
+    # slot-content page is the same address on both sides.  Commit-9
+    # grows it to 0x20 for slot +0x1C (GetPos, same real pair as above).
+    svt = bytearray(0x20)
     svt[0x04:0x08] = struct.pack('<I', objpage)
     svt[0x10:0x14] = struct.pack('<I', gatpage)
-    svtpage = m.preseed_heap(0x14, bytes(svt), 0)
+    svt[0x1C:0x20] = struct.pack('<I', addrs['gpos_' + side])
+    svtpage = m.preseed_heap(0x20, bytes(svt), 0)
     sb = bytearray(max(0x40, s_id_u + 4, s_hp_u + 2, s_max_u + 2,
                        s_mor_u + 1, s_gs_u + 4, s_clmask_u + 4,
                        s_clv_u + NCLASS))
@@ -439,6 +483,20 @@ def build(side, inp, pe, addrs, ctx):
     for i, lv in enumerate(inp['clv']):
         sb[s_clv_x + i] = lv
         sb[s_clv_u + i] = lv
+    # Commit-9 object-arm plants: the GetObjectType byte (+4 both sides,
+    # CGameObject packs to 2), the sprite m_pos (48,0) -> grid (3,0) for
+    # the Range/Detect geometry, and the BASE-stats general state (Dead's
+    # second read: exe S_BASE_X+0x18 == CCreatureFileHeader.m_generalState,
+    # src/FileFormat.h).  Dead tests derived first, then base -- the
+    # alive sets keep both non-DEAD, the derived-true set flips inp
+    # ['gstate'] alone, the base-true set flips inp['bstate'] alone.
+    for at in (4, off_id['m_objectType'][0]):
+        sb[at] = inp['ttype']
+    for at in (6, off_id['m_pos'][0]):
+        struct.pack_into('<ii', sb, at, 48, 0)
+    struct.pack_into('<I', sb, S_BASE_X + 0x18, inp['bstate'])
+    struct.pack_into('<I', sb, nested('m_baseStats', 'm_generalState'),
+                     inp['bstate'])
     spr = m.preseed_heap(len(sb), bytes(sb), 0)
 
     # this-window plants: vtable always (GetTriggerSprite in the numeric
@@ -501,6 +559,9 @@ def build(side, inp, pe, addrs, ctx):
     # pointer only flows through the compared argument stream).
     area = blk_alloc(0x40)
     terr = blk_alloc(0x40)
+    # Commit-9 Detect cross-area set: a second area blob.  Allocated
+    # unconditionally so blk_alloc order stays identical both sides.
+    area2 = blk_alloc(0x40)
     if not text:
         # m_nEnemyAlly = EA_GOODCUTOFF: not EA_PC, so the reputation band
         # comes from the sprite's planted derived m_nReputation and the
@@ -513,6 +574,21 @@ def build(side, inp, pe, addrs, ctx):
         # m_pArea offset from the PDB).
         w(this_addr + area_x, struct.pack('<I', area))
         w(this_addr + area_u, struct.pack('<I', area))
+        # Commit-9: sprite.m_pArea -> area2 for the Detect cross-area set
+        # (inp['xarea']), the same area blob otherwise.  Detect's tail
+        # compares pObject->GetArea() (inline `mov eax,[esi+0x12]` exe
+        # 0x454F44) against this->m_pArea.
+        sar = area2 if inp['xarea'] else area
+        w(spr + area_x, struct.pack('<I', sar))
+        w(spr + area_u, struct.pack('<I', sar))
+        # Commit-9: this.m_lSeen (exe CGameAIBase +0x252, ours' live
+        # offset) gets the same zeros+EA content as the aitype blob, so
+        # CAIObjectType::Equal (real 0x40CC40 both sides) compares TRUE
+        # and See/Detect take the fast path (no display/bookkeeping).
+        # Equal compares nine scalar fields, NOT the CString name --
+        # see docs/evidence/453840.md round-9 notes.
+        w(this_addr + 0x252 + AITYPE_EA_X, bytes([AI_ENEMYALLY]))
+        w(this_addr + ab['m_lSeen'][0] + ai_ea_u, bytes([AI_ENEMYALLY]))
         # Both rule tables planted IN-BOUNDS (20x1): the fixture game blob
         # never ran the CRuleTables ctor that Loads the real tables, so a
         # bounds miss would read the zeroed m_default CString and fault.
@@ -729,6 +805,77 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'lstrlenA', 'kind': 'iat', 'addr': 0x84713C,
                     'conv': 'stdcall', 'nargs': 1, 'pop': 4,
                     'inline_ok': True, 'action': lstrlena})
+
+    # ---- Commit-9 object arms (Exists/Dead/Range/See/IsActive/Detect).
+    # The three CAIObjectType resolvers run as stubs on both sides (the
+    # real Decode body would drag in CRT string traffic; the c44dc10
+    # dispatcher stubs them the same way).  raw[0] is the ecx receiver
+    # (the CAIObjectType& copied into the caller frame -- addresses
+    # diverge across sides, masked 0); the object argument is a
+    # blk_alloc'd blob whose address is identical both sides.
+    #   Exists 0x400D: Decode(this) then sub_40D0F0(this, TRUE).
+    #   Dead   0x4051: Decode(this) then sub_40D0F0(this, TRUE).
+    #   Range  0x4018: sub_40CB20(this, TYPE_AIBASE, FALSE).
+    # All three return the sprite pointer when inp['found'] (the trigger
+    # resolves), else 0 -- the not-found sets flip the branch both sides.
+    resolver_default = {'ret': spr if inp['found'] else 0}
+    m.add_stub({'name': 'CAIObjectType::sub_40CCA0', 'kind': 'code',
+                'addr': addrs['scca0_' + side], 'conv': 'thiscall',
+                'nargs': 2, 'pop': 8, 'arg_masks': [0, None, None],
+                'default': dict(resolver_default)})
+    m.add_stub({'name': 'CAIObjectType::sub_40CB20', 'kind': 'code',
+                'addr': addrs['scb20_' + side], 'conv': 'thiscall',
+                'nargs': 3, 'pop': 12,
+                'arg_masks': [0, None, 0xFF, None],
+                'default': dict(resolver_default)})
+    m.add_stub({'name': 'CAIObjectType::sub_40D0F0', 'kind': 'code',
+                'addr': addrs['sd0f0_' + side], 'conv': 'thiscall',
+                'nargs': 2, 'pop': 8, 'arg_masks': [0, None, None],
+                'default': dict(resolver_default)})
+    # SeeTarget(this, CGameObject*, int): return value IS the seen flag
+    # (See 0x401C and Detect 0x4074 both gate on it).  No arg_masks: the
+    # target pointer is the identical blk_alloc'd targ cell, and the int
+    # is a constant (GetSpecifics).
+    m.add_stub({'name': 'CGameAIBase::SeeTarget', 'kind': 'code',
+                'addr': addrs['seentgt_' + side], 'conv': 'thiscall',
+                'nargs': 2, 'pop': 8, 'default': {'ret': inp['seen']}})
+    # sub_4530F0(this, const CAIObjectType&): void bookkeeping on Range
+    # TRUE (field_342.Set).  Void both sides; the CAIObjectType& argument
+    # is the gatpage-stub answer (aitype blob, same address both sides).
+    m.add_stub({'name': 'CGameAIBase::sub_4530F0', 'kind': 'code',
+                'addr': addrs['s4530f0_' + side], 'conv': 'thiscall',
+                'nargs': 1, 'pop': 4, 'default': {'ret': 0}})
+    # IsActive dispatch callees, all thiscall nargs=0 pop=0 (Task 216:
+    # the receiver is never counted).  inp['act'] picks exactly one of
+    # the three per set -- the object type byte decides the branch.
+    m.add_stub({'name': 'CGameSound::IsActive', 'kind': 'code',
+                'addr': addrs['sndact_' + side], 'conv': 'thiscall',
+                'nargs': 0, 'pop': 0, 'default': {'ret': inp['act']}})
+    m.add_stub({'name': 'CGameSprite::GetActive', 'kind': 'code',
+                'addr': addrs['spact_' + side], 'conv': 'thiscall',
+                'nargs': 0, 'pop': 0, 'default': {'ret': inp['act']}})
+    m.add_stub({'name': 'CGameTrigger::sub_45B950', 'kind': 'code',
+                'addr': addrs['tgact_' + side], 'conv': 'thiscall',
+                'nargs': 0, 'pop': 0, 'default': {'ret': inp['act']}})
+    # Orderable(this, int): non-virtual gate inside Detect (0x454C77
+    # calls CGameSprite::Orderable 0x728460).  Kept at ret 0 -- the
+    # covered Detect sets all take the FALSE path past it, so the
+    # return never feeds a branch (the Orderable arm itself is
+    # batch-10 work).
+    m.add_stub({'name': 'CGameSprite::Orderable', 'kind': 'code',
+                'addr': addrs['ord_' + side], 'conv': 'thiscall',
+                'nargs': 1, 'pop': 4, 'default': {'ret': 0}})
+    # CGameArea::CheckLOS(this, const CPoint*, const CPoint*, const
+    # BYTE*, int): raw[0] = ecx = the area blob (same address both
+    # sides); idx1/idx2 are cross-side &m_pos pointers (exe packed +6,
+    # ours live offset) -- masked; idx3 is the vttpage-answered terrain
+    # table pointer (same both sides); idx4 is the orderable BYTE
+    # (VC6 pushes sub-dword params with garbage high bits, Task 216).
+    m.add_stub({'name': 'CGameArea::CheckLOS', 'kind': 'code',
+                'addr': addrs['los_' + side], 'conv': 'thiscall',
+                'nargs': 4, 'pop': 16,
+                'arg_masks': [None, 0, 0, None, 0xFF],
+                'default': {'ret': inp['los']}})
     return m
 
 
@@ -739,7 +886,11 @@ W = dict(trig=0x4010, spec=41, i2=STAT_MAXHITPOINTS, f54c=10, f550=1,
          clmask=1, clv=(5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
          count=3, vr=30,
          # Commit-6: world-timer m_gameTime (63000 ms -> hour 14).
-         gmsec=63000)
+         gmsec=63000,
+         # Commit-9 object arms: sprite GetObjectType byte (0x31 SPRITE),
+         # BASE-stats general state (Dead's second read; 0 = alive),
+         # SeeTarget/CheckLOS/IsActive-callee answers, Detect cross-area.
+         ttype=0x31, bstate=0, seen=1, act=1, los=1, xarea=0)
 
 SETS = {
     # Dispatch-only arms: no stub call at all.
@@ -948,4 +1099,60 @@ SETS = {
     # name still misses; NumDeadLT then answers spec > 0 FALSE.
     'nd-lt-longname-false': dict(W, trig=0x4073, text='GOBLINX' * 7,
                                  spec=0),
+
+    # ---- Commit-9 object arms (docs/evidence/453840-arms-84i.md).
+    # Exists 0x400D -> 0x453C9C: Decode(this) + sub_40D0F0(this, TRUE);
+    # the resolver stub answers the sprite pointer or 0.
+    'exists-true': dict(W, trig=0x400D),
+    'exists-notfound-false': dict(W, trig=0x400D, found=0),
+    # Dead 0x4051 -> 0x4566A6: NULL || type != SPRITE || derived STATE_DEAD
+    # || base STATE_DEAD.  STATE_DEAD = 0x800 (bit 11).
+    'dead-notfound-true': dict(W, trig=0x4051, found=0),
+    'dead-notsprite-true': dict(W, trig=0x4051, ttype=0x21),
+    'dead-derived-true': dict(W, trig=0x4051, gstate=0x800),
+    'dead-base-true': dict(W, trig=0x4051, bstate=0x800),
+    'dead-alive-false': dict(W, trig=0x4051),
+    'dead-bit10-false': dict(W, trig=0x4051, gstate=0x400),
+    # Range 0x4018 -> 0x454851.  Geometry: sprite (48,0) -> grid (3,0),
+    # this (0,0) -> (0,0), nDistance = 9.  nRange = (GetSpecifics()+1)^2.
+    # spec=2 EQ:  9 == 9  | spec=3 LT:  9 < 16 | spec=1 GT:  9 > 4.
+    # Boundaries at spec=2 prove == vs < and == vs >.
+    'range-notfound-false': dict(W, trig=0x4018, found=0),
+    'range-eq-true': dict(W, trig=0x4018, spec=2, i2=1),
+    'range-eq-false': dict(W, trig=0x4018, spec=1, i2=1),
+    'range-lt-true': dict(W, trig=0x4018, spec=3, i2=2),
+    'range-lt-boundary-false': dict(W, trig=0x4018, spec=2, i2=2),
+    'range-gt-true': dict(W, trig=0x4018, spec=1, i2=3),
+    'range-gt-boundary-false': dict(W, trig=0x4018, spec=2, i2=3),
+    'range-mode0-false': dict(W, trig=0x4018, spec=2, i2=0),
+    # See 0x401C -> 0x454B03: sub_40CCA0(this, FALSE) resolves the
+    # target, then SeeTarget(pObject2, GetSpecifics()).  NO NULL check
+    # on pObject2 in the port -- the not-found set pairs found=0 with
+    # seen=0 so SeeTarget returns FALSE before any deref (both sides).
+    # seen=0 flips the control-flow-driving stub ret (proof set).
+    'see-true': dict(W, trig=0x401C),
+    'see-los-false': dict(W, trig=0x401C, seen=0),
+    'see-notfound-false': dict(W, trig=0x401C, found=0, seen=0),
+    # IsActive 0x40D7 -> 0x45A534: NULL || dispatch on GetObjectType --
+    # SOUND 0x10 -> CGameSound::IsActive, SPRITE 0x31 -> GetActive,
+    # TRIGGER 0x41 -> sub_45B950, others fall through FALSE.
+    'isact-null-false': dict(W, trig=0x40D7, found=0),
+    'isact-sound-true': dict(W, trig=0x40D7, ttype=0x10),
+    'isact-sound-false': dict(W, trig=0x40D7, ttype=0x10, act=0),
+    'isact-sprite-true': dict(W, trig=0x40D7),
+    'isact-sprite-false': dict(W, trig=0x40D7, act=0),
+    'isact-trigger-true': dict(W, trig=0x40D7, ttype=0x41),
+    'isact-trigger-false': dict(W, trig=0x40D7, ttype=0x41, act=0),
+    'isact-other-false': dict(W, trig=0x40D7, ttype=0x21),
+    # Detect 0x4074 -> 0x454C17: resolver + Orderable gate + distance
+    # vs visual-range, then CheckLOS inside range, then the area
+    # compare.  Port tail: bResult = FALSE; if (distSq <= rangeSq)
+    # bResult = CheckLOS(...) != FALSE; then && same-area -- so the far
+    # set (vr=2, distSq 9 > 4) yields FALSE with LOS never called.
+    # los=0 flips the control-flow-driving stub ret (proof set).
+    'dt-notfound-false': dict(W, trig=0x4074, found=0),
+    'dt-los-true': dict(W, trig=0x4074),
+    'dt-los-false': dict(W, trig=0x4074, los=0),
+    'dt-far-false': dict(W, trig=0x4074, vr=2),
+    'dt-crossarea-false': dict(W, trig=0x4074, xarea=1),
 }
