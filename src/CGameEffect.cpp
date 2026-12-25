@@ -16941,6 +16941,8 @@ BOOL CGameEffectHitPointsOnDeath::ApplyEffect(CGameSprite* pSprite)
 
             delete effect;
         }
+
+        m_done = TRUE;
     } else {
         m_done = FALSE;
     }
