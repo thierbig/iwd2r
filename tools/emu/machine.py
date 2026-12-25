@@ -31,7 +31,7 @@ IMAGE_BASE = 0x400000
 # scratch regions sit above the largest image (ours spans ~0x102c000)
 STACK_LO, STACK_SZ = 0x10000000, 0x00100000
 HEAP_LO, HEAP_SZ = 0x11000000, 0x00100000
-BLK_LO, BLK_SZ = 0x12000000, 0x00010000
+BLK_LO, BLK_SZ = 0x12000000, 0x00020000
 TIB_LO = 0x7FF9E000
 RET_MAGIC = 0x60000000       # emu_start() until-address; never executed
 STUB_PAGE = 0x61000000       # address space for IAT-slot stub redirects
@@ -45,7 +45,7 @@ HEAP_BUMP0 = HEAP_LO + 0x1000
 BLK_PTR = [BLK_LO]           # bump cursor for this/args/sentinel blocks
 
 # fixed sentinel object addresses (inputs; never dereferenced by stubs)
-SENT = {'anim': BLK_LO + 0x8000, 'shadow': BLK_LO + 0x9000, 'vidcell': BLK_LO + 0xA000}
+SENT = {'anim': BLK_LO + 0x18000, 'shadow': BLK_LO + 0x19000, 'vidcell': BLK_LO + 0x1A000}
 
 
 def blk_alloc(size):

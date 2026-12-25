@@ -29,7 +29,10 @@ FUNCS = {
                       '@@FPBEAAV?$CTypedPtrList@VCPtrList@@PAH@@HH@Z', T, 8),
     'GetAllInRangeBack': (0x46D590, '?GetAllInRangeBack@CGameArea@@QAEXABVCPoint@@ABVCAIObjectType@@FPBE'
                           'AAV?$CTypedPtrList@VCPtrList@@PAH@@HHH@Z', T, 8),
-    'PlaySound': (0x52A4E0, '?PlaySound@CProjectile@@QAEXVCResRef@@HH@Z', T, 4),
+    # ours' build renames this member: mmsystem.h's "#define PlaySound
+    # PlaySoundA" macro expands the plain-C++ name, so the map symbol is
+    # PlaySoundA (src/CProjectile.cpp:3194 pairs the body with exe 0x52A4E0).
+    'PlaySound': (0x52A4E0, '?PlaySoundA@CProjectile@@QAEXVCResRef@@HH@Z', T, 4),
     'SetCoordinates': (0x7AA5E0, '?SetCoordinates@CSound@@QAEXHHH@Z', T, 3),
     'SequenceSet': (0x7AE290, '?SequenceSet@CVidCell@@QAEHF@Z', T, 1),
     'Sparkle': (0x51AE40, '??0CGameObject84D624@@QAE@GGG@Z', T, 3),
@@ -57,7 +60,12 @@ FUNCS = {
     'ListCtor': (0x7FB239, None, T, 1),
     'ListDtor': (0x7FB298, None, T, 0),
     'ListRemoveAll': (0x7FB278, None, T, 0),
-    'ListAddTail': (0x7FBE4E, None, T, 1),
+    # ours keeps AddTail a real call too: CTypedPtrList::AddTail forwards
+    # to the out-of-line CPtrList::AddTail(void*) shim (compat/mfc_list.h:314),
+    # so stubbing the shim gives both sides the same no-write list action.
+    # Ctor/Dtor/RemoveAll stay ours-inlined from compat/mfc_list.h (no
+    # ours symbol to stub; their stack writes drop and header zeros agree).
+    'ListAddTail': (0x7FBE4E, '?AddTail@CPtrList@@QAEPAU__POSITION@@PAX@Z', T, 1),
 }
 
 GLOBALS = {

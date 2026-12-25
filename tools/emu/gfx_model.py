@@ -224,7 +224,7 @@ class Gfx:
         """The address of a CString holding `text`."""
         chars = self.blob(struct.pack('<iii', 1, len(text), len(text)) + text + b'\0') + 12
         cell = self.blob(struct.pack('<I', chars))
-        self._cells = dict(getattr(self, '_cells', {}), **{cell: chars})
+        self._cells = {**getattr(self, '_cells', {}), cell: chars}
         return cell
 
     def read_blob(self, cell):
