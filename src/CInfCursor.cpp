@@ -161,6 +161,8 @@ void CInfCursor::SetCursor(INT nNewCursor, BOOLEAN bForce)
 
                 m_vcArrow.FrameSet(0);
                 pVidMode->SetPointer(&m_vcArrow, TRUE, -1);
+                pVidMode->m_bPointerEnabled = TRUE;
+                g_pBaldurChitin->m_bPointerUpdated = FALSE;
             }
             break;
         case 101:
@@ -908,7 +910,7 @@ void CInfToolTip::StoreBackground(INT nFrom, INT nTo, INT x, INT y, const CRect&
     // 0x599442 -> middle term sub ecx,edx 0x599459, right term add eax,edx
     // 0x5994BC.  7-arg twin: sar 0x5991ab/0x5991ad, add ecx,edx 0x5991af,
     // middle term 0x5991da+0x5991e0.
-    rStorage.left = max(min(max(x - field_5DE / 2 - size1.cx / 2, rClip.left),
+    rStorage.left = max(min(max(x - field_5DE / 2, rClip.left),
                             rClip.right - field_5DE - size1.cx / 2
                                 - size2.cx / 2),
         rClip.left);
