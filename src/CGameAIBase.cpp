@@ -11078,6 +11078,9 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
                 INFINITE);
             pObject = NULL;
 
+            // 0x45782A: the named type is decoded too, after the cause's
+            // share is released.
+            typeNamed.Decode(this);
             pObject = typeNamed.sub_40CCA0(this, FALSE);
             if (pObject == NULL) {
                 return FALSE;
