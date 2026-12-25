@@ -194,8 +194,14 @@ CInfTileSet::~CInfTileSet()
         for (int index = 0; index < m_nTiles; index++) {
             CResInfTile* pTile = m_pResTiles[index];
             if (pTile != NULL) {
-                // NOTE: Uninline.
-                m_pVRamPool->EmptyTile(pTile->m_nVRamTile);
+                {
+                    // ClearAll may give the tile's place to another one
+                    // between the read of its index and the call.
+                    VRamPoolGuard guard;
+
+                    // NOTE: Uninline.
+                    m_pVRamPool->EmptyTile(pTile->m_nVRamTile);
+                }
 
                 g_pChitin->cDimm.Dump(m_pResTiles[index], 1, 0);
 
@@ -542,6 +548,9 @@ BOOL CInfTileSet::SetResID(RESID nNewID, CResRef cResRef, RESID nNewDualID, CRes
         for (int index = 0; index < m_nTiles; index++) {
             if (m_pResTiles[index] != NULL) {
                 if (m_pVRamPool != NULL) {
+                    // As in the destructor.
+                    VRamPoolGuard guard;
+
                     // NOTE: Uninline.
                     m_pVRamPool->EmptyTile(m_pResTiles[index]->m_nVRamTile);
                 }
