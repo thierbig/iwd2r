@@ -1442,7 +1442,7 @@ BOOLEAN CNetwork::SelectModemAddress(INT nAddressNumber)
     m_nModemAddress = nAddressNumber;
     m_bModemAddressSelected = TRUE;
 
-    return TRUE;
+    return m_bModemEnumerated;
 }
 
 // 0x7A57A0
@@ -1467,6 +1467,11 @@ void CNetwork::SetApplicationOptions(BOOLEAN bKeepAlive, BOOLEAN bMigrateHost)
 {
     m_bSessionOptionsDefined = TRUE;
     m_dwSessionFlags = 0;
+
+    if (bKeepAlive == TRUE) {
+        // DirectPlay's DPSESSION_KEEPALIVE.
+        m_dwSessionFlags = 0x40;
+    }
 }
 
 // 0x7A5800
@@ -1501,7 +1506,7 @@ BOOLEAN CNetwork::SetSerialBaudRate(UINT nBaudRate)
 // 0x7A5890
 BOOLEAN CNetwork::SetSerialPort(UINT nPort)
 {
-    if (nPort != 0 || nPort > 4) {
+    if (nPort < 1 || nPort > 4) {
         return FALSE;
     }
 
