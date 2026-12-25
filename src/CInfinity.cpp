@@ -3051,27 +3051,29 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                             }
                         }
                     }
-                } else {
-                    for (WORD index = 0; index < pTileData->nNumTiles; index++) {
-                        int nTile = pTileList[index + pTileData->nStartingTile];
-                        if (nTile < pTileSets[0]->m_nTiles) {
-                            CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
-                            if (pRes != NULL) {
-                                if ((a3 & 1) != 0) {
-                                    pRes->CancelRequest();
-                                }
+                }
+            } else {
+                // 0x5D082A/0x5D0834 -> 0x5D0895: the tile's own list is walked
+                // when the secondary tile is not shown.
+                for (WORD index = 0; index < pTileData->nNumTiles; index++) {
+                    int nTile = pTileList[index + pTileData->nStartingTile];
+                    if (nTile < pTileSets[0]->m_nTiles) {
+                        CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                        if (pRes != NULL) {
+                            if ((a3 & 1) != 0) {
+                                pRes->CancelRequest();
+                            }
 
-                                if ((a3 & 0x2) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->CancelRequest();
-                                    }
+                            if ((a3 & 0x2) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->CancelRequest();
                                 }
+                            }
 
-                                // FIXME: Will never be true.
-                                if ((a3 & 0x4) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->CancelRequest();
-                                    }
+                            // FIXME: Will never be true.
+                            if ((a3 & 0x4) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->CancelRequest();
                                 }
                             }
                         }
@@ -3110,8 +3112,10 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                         if (pTileList != NULL) {
                             for (WORD index = 0; index < pTileData->nNumTiles; index++) {
                                 int nTile = pTileList[index + pTileData->nStartingTile];
-                                if (nTile < pTileSets[0]->m_nTiles) {
-                                    CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                                // 0x5D09C8/0x5D09CF/0x5D09D7: the layer walk
+                                // uses tile set nLayer.
+                                if (nTile < pTileSets[nLayer]->m_nTiles) {
+                                    CResInfTile* pRes = pTileSets[nLayer]->m_pResTiles[nTile];
                                     if (pRes != NULL) {
                                         if ((v1 & 1) != 0) {
                                             pRes->CancelRequest();
@@ -3137,27 +3141,29 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                 }
             }
         }
-    }
 
-    if (pTileData->nSecondary != -1) {
-        if (pResWED->GetTileList(0) != NULL) {
-            if (pTileData->nSecondary >= 0 && pTileData->nSecondary < pTileSets[0]->m_nTiles) {
-                CResInfTile* pRes = pTileSets[0]->m_pResTiles[pTileData->nSecondary];
-                if (pRes != NULL) {
-                    if ((a3 & 1) != 0) {
-                        pRes->CancelRequest();
-                    }
-
-                    if ((a3 & 0x2) != 0) {
-                        if (pRes->m_pDualTileRes != NULL) {
-                            pRes->m_pDualTileRes->CancelRequest();
+        // 0x5D0912 -> 0x5D0AC5: a tile without layers ends above; the
+        // secondary tile is cancelled here only after the layer walk.
+        if (pTileData->nSecondary != -1) {
+            if (pResWED->GetTileList(0) != NULL) {
+                if (pTileData->nSecondary >= 0 && pTileData->nSecondary < pTileSets[0]->m_nTiles) {
+                    CResInfTile* pRes = pTileSets[0]->m_pResTiles[pTileData->nSecondary];
+                    if (pRes != NULL) {
+                        if ((a3 & 1) != 0) {
+                            pRes->CancelRequest();
                         }
-                    }
 
-                    // FIXME: Will never be true.
-                    if ((a3 & 0x4) != 0) {
-                        if (pRes->m_pDualTileRes != NULL) {
-                            pRes->m_pDualTileRes->CancelRequest();
+                        if ((a3 & 0x2) != 0) {
+                            if (pRes->m_pDualTileRes != NULL) {
+                                pRes->m_pDualTileRes->CancelRequest();
+                            }
+                        }
+
+                        // FIXME: Will never be true.
+                        if ((a3 & 0x4) != 0) {
+                            if (pRes->m_pDualTileRes != NULL) {
+                                pRes->m_pDualTileRes->CancelRequest();
+                            }
                         }
                     }
                 }
