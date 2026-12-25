@@ -7288,12 +7288,12 @@ BOOL CGameEffectResistMagic::ApplyEffect(CGameSprite* pSprite)
         break;
     case 1:
         if (pSprite->GetDerivedStats()->m_nMagicDamageResistance < m_effectAmount) {
-            pSprite->GetDerivedStats()->m_nMagicDamageResistance = static_cast<SHORT>(m_effectAmount);
+            pSprite->GetDerivedStats()->m_nMagicDamageResistance = static_cast<BYTE>(m_effectAmount);
         }
         m_done = FALSE;
         break;
     case 2:
-        pSprite->GetDerivedStats()->m_nMagicDamageResistance = static_cast<SHORT>(m_effectAmount) * pSprite->GetDerivedStats()->m_nMagicDamageResistance / 100;
+        pSprite->GetDerivedStats()->m_nMagicDamageResistance = static_cast<SHORT>(m_effectAmount) * pSprite->m_tempStats.m_nMagicDamageResistance / 100;
         m_done = FALSE;
         break;
     default:
