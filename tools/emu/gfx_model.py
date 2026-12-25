@@ -36,8 +36,9 @@ PIXELS, PIXEL_STEP = HEAP + 0x80000, 0x10000
 SURFACELOST, SURFACEBUSY = 0x887601C2, 0x887601AE
 
 # Members the exe classes inherit from the CResHelper template, which has no
-# offset comments: pRes as each class's Render reads it.
-EXE_BASE = {'CVidCell': {'pRes': 0xA8}, 'CVidFont': {'pRes': 0xA8}, 'CVidBitmap': {'pRes': 0xA4}}
+# offset comments (pRes as each class's Render reads it), and CVidPalette's.
+EXE_BASE = {'CVidPalette': {'m_nAUCounter': 0, 'm_nAUCounterBase': 4, 'm_pPalette': 8, 'm_nEntries': 0xC, 'm_nType': 0x14, 'm_bPaletteOwner': 0x16},
+            'CVidCell': {'pRes': 0xA8}, 'CVidFont': {'pRes': 0xA8}, 'CVidBitmap': {'pRes': 0xA4}}
 
 # name: (exe pointer cell, our static member, argument kinds)
 GL = {
