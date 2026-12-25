@@ -4087,12 +4087,14 @@ SHORT CGameAIBase::TakePartyItem()
                 if (taken > 0) {
                     number -= taken;
                     PlaceItem(new CItem(CResRef(sName), 1, 0, 0, 0, 0), TRUE, TRUE, taken, TRUE);
-                    if (m_curAction.m_actionID == 204 && number <= 0) {
-                        pGame->GetObjectArray()->ReleaseShare(nCharacterId,
-                            CGameObjectArray::THREAD_ASYNCH,
-                            INFINITE);
-                        return ACTION_DONE;
-                    }
+                }
+
+                // Tested even when the bags gave nothing (0x463FFF).
+                if (m_curAction.m_actionID == 204 && number <= 0) {
+                    pGame->GetObjectArray()->ReleaseShare(nCharacterId,
+                        CGameObjectArray::THREAD_ASYNCH,
+                        INFINITE);
+                    return ACTION_DONE;
                 }
             }
         }
