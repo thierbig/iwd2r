@@ -9777,6 +9777,11 @@ BOOLEAN CBaldurMessage::GetGameSpyQueryInfo(CString& sResponse)
     // NOTE: Uninline.
     INT nChapter = g_pBaldurChitin->GetObjectGame()->GetCurrentChapter();
 
+    // 0x43C94D: a negative chapter counts as 0.
+    if (nChapter < 0) {
+        nChapter = 0;
+    }
+
     sResRef = "chapters";
     CList<DWORD, DWORD>* pList = g_pBaldurChitin->GetObjectGame()->GetRuleTables().GetChapterText(CResRef(sResRef), nChapter);
 
