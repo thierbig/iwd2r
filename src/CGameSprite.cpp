@@ -20310,6 +20310,14 @@ void CGameSprite::FeedBack(WORD nFeedBackId, LONG a3, LONG a4, LONG a5, LONG a6,
                     -1,
                     m_id,
                     m_id);
+            } else {
+                g_pBaldurChitin->GetBaldurMessage()->DisplayTextRef(GetNameRef(),
+                    25138, // "Singing Battlesong"
+                    rgbNameColor,
+                    RGB(215, 215, 190),
+                    -1,
+                    m_id,
+                    m_id);
             }
         }
         break;
@@ -20477,6 +20485,14 @@ void CGameSprite::FeedBack(WORD nFeedBackId, LONG a3, LONG a4, LONG a5, LONG a6,
 
                 g_pBaldurChitin->GetBaldurMessage()->DisplayText(GetName(),
                     sText,
+                    rgbNameColor,
+                    RGB(215, 215, 190),
+                    -1,
+                    m_id,
+                    m_id);
+            } else {
+                g_pBaldurChitin->GetBaldurMessage()->DisplayTextRef(GetNameRef(),
+                    39881, // "Using Feat: Lingering Song"
                     rgbNameColor,
                     RGB(215, 215, 190),
                     -1,
