@@ -4708,6 +4708,40 @@ TEST_CASE("sprite: the inline item and state actions update the current sprite",
     ClearMessages();
 }
 
+TEST_CASE("sprite: Heart of Fury gives an enemy three times its hit points and 80 more", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    const CPoint pos = pCharacter->GetPos();
+    CGameOptions* pOptions = g_pBaldurChitin->GetObjectGame()->GetOptions();
+    const INT nOldNightmareMode = pOptions->m_nNightmareMode;
+
+    pOptions->m_nNightmareMode = 0;
+    CGameSprite* pNormal = AddCreature(pArea, "10GOB", pos);
+    REQUIRE(pNormal != NULL);
+    pOptions->m_nNightmareMode = 1;
+    CGameSprite* pNightmare = AddCreature(pArea, "10GOB", pos);
+    pOptions->m_nNightmareMode = nOldNightmareMode;
+    REQUIRE(pNightmare != NULL);
+
+    // 0x70E4FE-0x70E51A: the product first, then the 80.
+    CHECK(pNightmare->m_baseStats.m_hitPoints == 3 * pNormal->m_baseStats.m_hitPoints + 80);
+    CHECK(pNightmare->m_baseStats.m_maxHitPointsBase == 3 * pNormal->m_baseStats.m_maxHitPointsBase + 80);
+
+    ClearMessages();
+}
+
 TEST_CASE("sprite: the fly side is signed in SetTargetFly and AIUpdateFly", "[ai][data]")
 {
     if (DataDir() == nullptr) {
