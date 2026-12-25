@@ -12223,6 +12223,9 @@ void CGameSprite::GetQuickWeapon(BYTE buttonNum, CButtonData& buttonData)
             while (!buttons->IsEmpty()) {
                 delete buttons->RemoveHead();
             }
+            // The magic weapon's button is the answer (0x71D5A4 ret 8).
+            delete buttons;
+            return;
         }
         delete buttons;
     }
