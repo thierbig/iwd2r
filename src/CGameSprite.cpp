@@ -4542,7 +4542,7 @@ void CGameSprite::OnLightningStrike()
                     nProb += 35;
                     break;
                 case 52:
-                    nProb += 40;
+                    nProb += 70;
                     break;
                 }
             }
