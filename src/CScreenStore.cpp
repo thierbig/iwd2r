@@ -186,9 +186,9 @@ CScreenStore::CScreenStore()
     m_pVirtualKeys[56] = CKeyInfo(VK_NUMPAD8, -1, 0);
     m_pVirtualKeys[57] = CKeyInfo(VK_NUMPAD9, -1, 0);
     m_pVirtualKeys[58] = CKeyInfo(VK_MULTIPLY, -1, 0);
-    m_pVirtualKeys[59] = CKeyInfo(VK_ADD, -1, 0);
+    m_pVirtualKeys[59] = CKeyInfo(VK_ADD, 0, 0);
     m_pVirtualKeys[60] = CKeyInfo(VK_SEPARATOR, -1, 0);
-    m_pVirtualKeys[61] = CKeyInfo(VK_SUBTRACT, -1, 0);
+    m_pVirtualKeys[61] = CKeyInfo(VK_SUBTRACT, 0, 0);
     m_pVirtualKeys[62] = CKeyInfo(VK_DECIMAL, -1, 0);
     m_pVirtualKeys[63] = CKeyInfo(VK_DIVIDE, -1, 0);
     m_pVirtualKeys[64] = CKeyInfo(VK_F1, -1, 0);
@@ -8188,9 +8188,6 @@ BOOL CUIControlPortraitStore::Render(BOOL bForce)
 CUIControlButtonStoreBuyDrinksDrink::CUIControlButtonStoreBuyDrinksDrink(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
-    STR_RES strRes;
-    g_pBaldurChitin->GetTlkTable().Fetch(14293, strRes); // "Rent"
-    SetText(strRes.szText);
 }
 
 // 0x683930

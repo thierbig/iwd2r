@@ -9,6 +9,8 @@
 #include "CScreenCharacter.h"
 #include "CScreenCreateChar.h"
 #include "CUIControlButton.h"
+#include "CUIControlButton3State.h"
+#include "CUIControlScrollBar.h"
 #include "CUIPanel.h"
 #include "ScreenLayout.h"
 #include "data_view.h"
@@ -402,6 +404,69 @@ TEST_CASE("character generation: every feat row's plus and minus buttons work", 
         nRows++;
     }
     CHECK(nRows == 10);
+
+    pCreateChar->DismissPopup(pSprite);
+    pCreateChar->m_nGameSprite = nOldSprite;
+}
+
+// The ranger's favored enemy page (panel 15 of GUICG.CHU: Done is control 11,
+// Back 10, the help text 8, the rows 22-32, the list's bar 1; there is no
+// control 0 and no control 12). Opening it asks for Done (0x610364), a click
+// on a row writes the help text (0x61FF71) and the rows start at the
+// scrolled row (0x6101E1).
+TEST_CASE("character generation: the ranger's favored enemy page opens, scrolls and takes a row", "[character][chargen][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    NewGameWithOneCharacter(cre, "Probe");
+    CGameSprite* pSprite = PartySprite();
+    REQUIRE(pSprite != NULL);
+
+    CScreenCreateChar* pCreateChar = g_pBaldurChitin->m_pEngineCreateChar;
+    const INT nOldSprite = pCreateChar->m_nGameSprite;
+    pCreateChar->m_nGameSprite = pSprite->GetId();
+    pCreateChar->SummonPopup(15, pSprite);
+    CUIPanel* pPanel = pCreateChar->GetTopPopup();
+    REQUIRE(pPanel != NULL);
+    REQUIRE(pPanel->m_nID == 15);
+    CHECK(pPanel->GetControl(0) == NULL);
+    CHECK(pPanel->GetControl(12) == NULL);
+
+    auto* pDone = static_cast<CUIControlButton*>(pPanel->GetControl(11));
+    REQUIRE(pDone != NULL);
+    CHECK_FALSE(pDone->m_bEnabled);
+
+    const auto Row = [&](INT nRow) {
+        auto* pRow = static_cast<CUIControlButton3State*>(pPanel->GetControl(22 + nRow));
+        REQUIRE(pRow != NULL);
+        REQUIRE(pRow->m_pText != NULL);
+        return pRow;
+    };
+    // Sixteen races, eleven rows: at the bottom the first row is the sixth.
+    const CString sSixth = *Row(5)->m_pText;
+    CHECK(*Row(0)->m_pText != sSixth);
+    auto* pBar = static_cast<CUIControlScrollBar*>(pPanel->GetControl(1));
+    REQUIRE(pBar != NULL);
+    for (int n = 0; n < 5; n++) {
+        pBar->OnScrollDown();
+    }
+    CHECK(pCreateChar->m_nTopHatedRace == 5);
+    CHECK(*Row(0)->m_pText == sSixth);
+
+    Row(0)->OnLButtonClick(CPoint(0, 0));
+    CHECK(pSprite->m_baseStats.m_favoredEnemies[0] == pCreateChar->GetHatedRace(5));
+    CHECK(Row(0)->m_bSelected);
+    CHECK_FALSE(Row(5)->m_bSelected);
+    CHECK(pDone->m_bEnabled);
 
     pCreateChar->DismissPopup(pSprite);
     pCreateChar->m_nGameSprite = nOldSprite;

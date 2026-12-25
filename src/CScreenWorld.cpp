@@ -111,15 +111,15 @@ CScreenWorld::CScreenWorld()
     m_pVirtualKeys[46] = CKeyInfo(VK_INSERT, -1, 0);
     m_pVirtualKeys[47] = CKeyInfo(VK_DELETE, 0, 0);
     m_pVirtualKeys[48] = CKeyInfo(VK_NUMPAD0, -1, 0);
-    m_pVirtualKeys[49] = CKeyInfo(VK_NUMPAD1, -1, 0);
-    m_pVirtualKeys[50] = CKeyInfo(VK_NUMPAD2, -1, 0);
-    m_pVirtualKeys[51] = CKeyInfo(VK_NUMPAD3, -1, 0);
-    m_pVirtualKeys[52] = CKeyInfo(VK_NUMPAD4, -1, 0);
+    m_pVirtualKeys[49] = CKeyInfo(VK_NUMPAD1, 1, 1);
+    m_pVirtualKeys[50] = CKeyInfo(VK_NUMPAD2, 1, 1);
+    m_pVirtualKeys[51] = CKeyInfo(VK_NUMPAD3, 1, 1);
+    m_pVirtualKeys[52] = CKeyInfo(VK_NUMPAD4, 1, 1);
     m_pVirtualKeys[53] = CKeyInfo(VK_NUMPAD5, -1, 0);
-    m_pVirtualKeys[54] = CKeyInfo(VK_NUMPAD6, -1, 0);
-    m_pVirtualKeys[55] = CKeyInfo(VK_NUMPAD7, -1, 0);
-    m_pVirtualKeys[56] = CKeyInfo(VK_NUMPAD8, -1, 0);
-    m_pVirtualKeys[57] = CKeyInfo(VK_NUMPAD9, -1, 0);
+    m_pVirtualKeys[54] = CKeyInfo(VK_NUMPAD6, 1, 1);
+    m_pVirtualKeys[55] = CKeyInfo(VK_NUMPAD7, 1, 1);
+    m_pVirtualKeys[56] = CKeyInfo(VK_NUMPAD8, 1, 1);
+    m_pVirtualKeys[57] = CKeyInfo(VK_NUMPAD9, 1, 1);
     m_pVirtualKeys[58] = CKeyInfo(VK_MULTIPLY, -1, 0);
     m_pVirtualKeys[59] = CKeyInfo(VK_ADD, -1, 0);
     m_pVirtualKeys[60] = CKeyInfo(VK_SEPARATOR, -1, 0);
@@ -152,8 +152,8 @@ CScreenWorld::CScreenWorld()
     m_pVirtualKeys[87] = CKeyInfo(VK_OEM_PERIOD, 0, 0);
     m_pVirtualKeys[88] = CKeyInfo(VK_OEM_2, 0, 0);
     m_pVirtualKeys[89] = CKeyInfo(VK_TAB, -1, 0);
-    m_pVirtualKeys[90] = CKeyInfo(VK_PRIOR, 0, 0);
-    m_pVirtualKeys[91] = CKeyInfo(VK_NEXT, 0, 0);
+    m_pVirtualKeys[90] = CKeyInfo(VK_NEXT, -1, 0);
+    m_pVirtualKeys[91] = CKeyInfo(VK_PRIOR, -1, 0);
 
     // FIXME: Buffer overrun.
     m_pVirtualKeys[92] = CKeyInfo(VK_PROCESSKEY, -1, 0);
@@ -2214,7 +2214,8 @@ void CScreenWorld::OnMouseMove(CPoint pt)
     m_cUIManager.OnMouseMove(pt);
 
     CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
-    if (pArea != NULL) {
+    if (pArea != NULL
+        && (g_pBaldurChitin->GetObjectGame()->GetGameSave()->m_mode & 0x1) != 0) {
         pArea->OnMouseMove(pt);
     }
 }
@@ -4042,13 +4043,10 @@ void CScreenWorld::CancelPopup()
         StopContainer();
         field_EA4 = -1;
         break;
-    case 15:
     case 17:
-        StopDeath();
-        field_EA4 = -1;
-        break;
     case 19:
     case 21:
+    case 22:
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenWorld.cpp
@@ -5118,13 +5116,13 @@ void CScreenWorld::CancelEngine()
         StopContainer();
         field_EA4 = -1;
         break;
-    case 15:
     case 17:
         StopDeath();
         field_EA4 = -1;
         break;
     case 19:
     case 21:
+    case 22:
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenWorld.cpp
@@ -6464,7 +6462,7 @@ void CUIControlScrollBarWorldContainer::OnPageUp(DWORD nLines)
         // NOTE: Unused.
         pWorld->GetNumContainerRows(nContainer);
 
-        nNewTopContainerRow = max(pWorld->m_nTopGroupRow - (nStep != 0 ? nStep : 2), 0);
+        nNewTopContainerRow = max(pWorld->m_nTopContainerRow - (nStep != 0 ? nStep : 2), 0);
 
         if (pWorld->m_nTopContainerRow != nNewTopContainerRow) {
             pWorld->m_nTopContainerRow = nNewTopContainerRow;
@@ -6525,7 +6523,7 @@ void CUIControlScrollBarWorldContainer::OnPageDown(DWORD nLines)
     switch (m_nID) {
     case 52:
         // NOTE: Uninline.
-        nNumContainerRows = pWorld->GetNumContainerRows(nContainer);
+        nNumContainerRows = pWorld->GetNumContainerRows(nContainer) - 2;
         nNewTopContainerRow = min(nNumContainerRows,
             pWorld->m_nTopContainerRow + (nStep != 0 ? nStep : 2));
 
@@ -6633,7 +6631,7 @@ void CUIControlScrollBarWorldContainer::OnScrollDown()
     switch (m_nID) {
     case 52:
         // NOTE: Uninline.
-        if (pWorld->m_nTopContainerRow < pWorld->GetNumContainerRows(nContainer)) {
+        if (pWorld->m_nTopContainerRow < pWorld->GetNumContainerRows(nContainer) - 2) {
             pWorld->m_nTopContainerRow++;
 
             // NOTE: Uninline.
@@ -6684,7 +6682,7 @@ void CUIControlScrollBarWorldContainer::OnScroll()
     switch (m_nID) {
     case 52:
         // NOTE: Uninline.
-        pWorld->m_nTopContainerRow = pWorld->GetNumContainerRows(nContainer) * field_144 / field_142;
+        pWorld->m_nTopContainerRow = (pWorld->GetNumContainerRows(nContainer) - 2) * field_144 / field_142;
 
         // NOTE: Uninline.
         InvalidateSlots();
@@ -6899,7 +6897,7 @@ void CUIControlButtonClock::TimerAsynchronousUpdate(BOOLEAN bInside)
         CTimerWorld* pTimerWorld = g_pBaldurChitin->GetObjectGame()->GetWorldTimer();
 
         BYTE nSequenceLength = m_vcGear.GetSequenceLength(m_vcGear.m_nCurrentSequence, FALSE);
-        m_vcGear.FrameSet(pTimerWorld->m_gameTime % nSequenceLength);
+        m_vcGear.FrameSet((pTimerWorld->m_gameTime & 0xFFFF) % nSequenceLength);
 
         InvalidateRect();
 

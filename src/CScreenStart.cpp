@@ -242,7 +242,7 @@ void CScreenStart::OnQuitButtonClick()
 {
     CSingleLock lock(&m_cUIManager.field_36, TRUE);
 
-    m_nErrorState = 0;
+    m_nErrorState = 1;
     m_dwErrorTextId = 19532;
     m_strErrorButtonText[0] = 15417;
     m_strErrorButtonText[1] = 13727;
@@ -436,7 +436,7 @@ void CScreenStart::ResetErrorPanel(CUIPanel* pPanel)
     strRes.cSound.SetFireForget(TRUE);
     strRes.cSound.Play(FALSE);
 
-    CUIControlTextDisplay* pText = static_cast<CUIControlTextDisplay*>(pPanel->GetControl(3));
+    CUIControlTextDisplay* pText = static_cast<CUIControlTextDisplay*>(pPanel->GetControl(0));
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenStart.cpp
     // __LINE__: 1639

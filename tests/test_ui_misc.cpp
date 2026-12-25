@@ -4695,3 +4695,91 @@ TEST_CASE("party screen: Escape stays on a new game's party screen", "[ui][data]
     pScreen->field_45C = 0;
     g_pBaldurChitin->pActiveEngine = pSaved;
 }
+
+// The container window's scroll bars (panel 8, controls 52 and 53): the
+// container's pages go from its own top row (0x696AD8), not the backpack's,
+// and its last top row is (items + 4) / 5 (0x696D07-0x696D21,
+// 0x6972DD-0x6972F1); only the bar's length counts two rows more (0x69748F).
+TEST_CASE("container: the window's bar scrolls by the container's own rows", "[uimisc][container][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    CGameSprite* pSprite = PartyMember();
+    if (pSprite == NULL) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
+    const CPoint& pt = pSprite->GetPos();
+    CGameContainer* pPile = new CGameContainer(pSprite->GetArea(), CRect(pt.x - 8, pt.y - 6, pt.x + 9, pt.y + 7));
+    for (int n = 0; n < 23; n++) {
+        pPile->m_lstItems.AddTail(new CItem(CResRef("00GEM01"), 1, 0, 0, 0, 0));
+    }
+    const LONG nOldContainer = pGame->m_iContainer;
+    pGame->m_iContainer = pPile->GetId();
+
+    auto* pBar = static_cast<CUIControlScrollBarWorldContainer*>(pWorld->GetManager()->GetPanel(8)->GetControl(52));
+    REQUIRE(pBar != NULL);
+
+    // Page up moves two rows from the container's top row.
+    pWorld->m_nTopGroupRow = 0;
+    pWorld->m_nTopContainerRow = 4;
+    pBar->OnPageUp(0);
+    CHECK(pWorld->m_nTopContainerRow == 2);
+    pWorld->m_nTopGroupRow = 8;
+    pBar->OnPageUp(1);
+    CHECK(pWorld->m_nTopContainerRow == 1);
+    CHECK(pWorld->m_nTopGroupRow == 8);
+
+    // 23 items: five rows of five, so the fifth row is the last top row.
+    pBar->OnPageDown(20);
+    CHECK(pWorld->m_nTopContainerRow == 5);
+    pBar->OnScrollDown();
+    CHECK(pWorld->m_nTopContainerRow == 5);
+    pBar->field_142 = 100;
+    pBar->field_144 = 50;
+    pBar->OnScroll();
+    CHECK(pWorld->m_nTopContainerRow == 2);
+
+    pWorld->m_nTopGroupRow = 0;
+    pWorld->m_nTopContainerRow = 0;
+    pGame->m_iContainer = nOldContainer;
+    pPile->RemoveFromArea();
+}
+
+// 0x68C236: the area under the pointer hears of the mouse with game input
+// only, so a cut scene or a dialog leaves its highlights and cursor alone.
+TEST_CASE("world screen: the mouse reaches the area with game input only", "[uimisc][worldkeys][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    CGameSprite* pSprite = PartyMember();
+    if (pSprite == NULL) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameArea* pArea = pGame->GetVisibleArea();
+    REQUIRE(pArea != NULL);
+    REQUIRE(pArea->m_bAreaLoaded);
+    const auto nOldMode = pGame->GetGameSave()->m_mode;
+
+    pGame->GetGameSave()->m_mode |= 0x1;
+    g_pBaldurChitin->m_pEngineWorld->OnMouseMove(CPoint(200, 150));
+    CHECK(pArea->m_ptMousePos == CPoint(200, 150));
+    pGame->GetGameSave()->m_mode &= ~0x1;
+    g_pBaldurChitin->m_pEngineWorld->OnMouseMove(CPoint(210, 160));
+    CHECK(pArea->m_ptMousePos == CPoint(200, 150));
+
+    pGame->GetGameSave()->m_mode = nOldMode;
+}

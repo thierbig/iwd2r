@@ -2030,6 +2030,8 @@ BOOL CScreenCreateChar::ResetAbility(CGameSprite* pSprite, const CString& sMin, 
             }
             nRolls--;
         }
+
+        nAbility = static_cast<BYTE>(nValue);
     } else {
         nAbility = static_cast<BYTE>(g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nDefaultCharGenPoints);
     }
@@ -2362,7 +2364,7 @@ void CScreenCreateChar::ResetFeatsPanel(CUIPanel* pPanel, CGameSprite* pSprite)
     CString sNumber;
 
     for (int index = 0; index < CGAMESPRITE_FEAT_NUMFEATS; index++) {
-        pSprite->SetFeatValue(ruleTables.GetSkillId(index), 0);
+        pSprite->SetFeatValue(ruleTables.GetFeatId(index), 0);
     }
 
     pSprite->field_562C = 1;
@@ -3635,7 +3637,7 @@ void CScreenCreateChar::UpdateHatedRacePanel(CUIPanel* pPanel, CGameSprite* pSpr
 
     for (INT nIndex = 0; nIndex < 11; nIndex++) {
         // NOTE: Uninline.
-        BYTE nRace = GetHatedRace(nIndex);
+        BYTE nRace = GetHatedRace(m_nTopHatedRace + nIndex);
 
         CUIControlButton3State* pButton = static_cast<CUIControlButton3State*>(pPanel->GetControl(22 + nIndex));
 
@@ -3658,7 +3660,7 @@ void CScreenCreateChar::UpdateHatedRacePanel(CUIPanel* pPanel, CGameSprite* pSpr
     // NOTE: Uninline.
     pScrollBar->UpdateScrollBar();
 
-    CUIControlButton* pDone = static_cast<CUIControlButton*>(pPanel->GetControl(0));
+    CUIControlButton* pDone = static_cast<CUIControlButton*>(pPanel->GetControl(11));
     pDone->SetEnabled(IsDoneButtonClickable(pSprite));
 }
 
@@ -10072,7 +10074,7 @@ void CUIControlButtonCharGenHatedRaceSelection::OnLButtonClick(CPoint pt)
             UTIL_ASSERT(FALSE);
         }
 
-        pCreateChar->UpdateHelp(m_pPanel->m_nID, 12, strHelp);
+        pCreateChar->UpdateHelp(m_pPanel->m_nID, 8, strHelp);
         pCreateChar->UpdatePopupPanel(m_pPanel->m_nID, pSprite);
 
         g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(nGameSprite,
