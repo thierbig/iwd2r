@@ -388,8 +388,10 @@ int musicLoadSongList(char** list, int num)
                             char* next = nextToken(tokenValue);
 
                             if (token[0] == '@') {
-                                if (strcmpi(token + 1, "tag") == 0) {
-                                    strcpy(jumpList[index].tag[section], tokenValue);
+                                // iwd2r: the original copies without a limit, and
+                                // from NULL when the line ends at "@tag".
+                                if (strcmpi(token + 1, "tag") == 0 && tokenValue != NULL) {
+                                    strncpy(jumpList[index].tag[section], tokenValue, 7);
 
                                     if (strcmpi(tokenValue, "end") == 0) {
                                         jumpList[index].list[section * numSongs + index] = -1;
@@ -693,12 +695,10 @@ int musicSetPath(const char* path, const char* extension)
 {
     strcpy(defaultMusicPath, path);
 
-    size_t end = strlen(defaultMusicPath) - 1;
-    // exe 0x7d5cca-0x7d5cce: cmp al,0x5c (backslash) then cmp al,0x2f
-    // (slash). Ours had a multichar '//' constant here, which never
-    // compares equal to a single char, so the backslash test never fired.
-    if (defaultMusicPath[end] != '\\' && defaultMusicPath[end] != '/') {
-        strcpy(&(defaultMusicPath[end + 1]), "/");
+    size_t length = strlen(defaultMusicPath);
+    // exe 0x7d5cca-0x7d5cce: cmp al,0x5c (backslash) then cmp al,0x2f (slash).
+    if (length == 0 || (defaultMusicPath[length - 1] != '\\' && defaultMusicPath[length - 1] != '/')) {
+        strcpy(&(defaultMusicPath[length]), "/");
     }
 
     strcpy(defaultMusicExtension, extension);
@@ -1039,7 +1039,7 @@ void stripCRLF(char* string)
     }
 
     if (pch != string) {
-        strcpy(string, pch);
+        memmove(string, pch, strlen(pch) + 1);
     }
 }
 
