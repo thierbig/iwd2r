@@ -1,0 +1,210 @@
+"""One builder for the small member functions: getters, setters and forwarders.
+
+A case that only reads or stores a member, answers a constant or hands its
+arguments on needs a table, not a hand-written fixture.  Its CASE carries:
+
+  objects  {name: class or None}: the objects the function reaches, 'this'
+           first.  Each lies in a zone the framework does not compare, is
+           filled with a byte pattern (a read of the wrong place shows) and is
+           checked whole after the run.
+  size     {name: bytes}, for an object other than the 0x5000 default.
+  fields   {label: (object, exe offset, (our member path), bytes)}.  The exe
+           offset is the listing's; ours comes from the build's PDB.  An embedded
+           object that is only a receiver has 0 bytes: it gives the name.
+  vtables  {object: extra key} of the real vtable of each side (`key` and
+           `key_ours`), so virtual calls dispatch and run for real.
+  globals  {extra key: object} pointers to plant in the images.
+  args     [(name, kind)]: 'val' passes the input's number (or the address of
+           an object given as '&name'), 'string' a CString cell, 'dword' the
+           address of a dword the callee may write, 'block' the address of a
+           pointer it sets to a new block (the block's content is compared).
+  ret      'u32' | 'u16' | 'u8' | 'void' | 'addr' (an address, reported by the
+           field or object it names) | 'cstr' (the characters) | 'string' (the
+           text of the CString it points to).
+  callees  [(name, extra key, convention, [argument kinds])], kinds as in ret
+           plus 'gone' for an argument the callee ignores and 'out' for one it
+           fills with the set's 'out' {callee: number, or bytes for a CString, or
+           a list of those, one per call}.
+           Convention 'win32' is an import cell in the exe (stdcall) and a cdecl
+           function in ours.  A fifth item, 'quiet', leaves the call out of the
+           stream (library plumbing); it answers its receiver.
+  static   {extra key: init key} CString statics: the program's own
+           initialiser runs first, so the text is the image's, not the case's.
+
+A set gives the fields and arguments by name, an object's whole content as bytes
+under the object's name (a table: it is then reported whole), 'ret' for what the
+callees answer (a number, or {callee: number, or a function of the arguments
+shown}) and 'ini' {(section, key): number} for GetPrivateProfileIntA.
+
+The compared stream is: each callee with its receiver and arguments, then the
+return value, every field's value, any byte changed outside the fields and
+the argument cells.
+"""
+import struct
+
+import lib_model
+
+GPPI = {'gppi_orig': 0x847310, 'gppi_ours': ('map', '?GetPrivateProfileIntA@@YAIPBD0H0@Z')}
+WIDTH = {'u32': 0xFFFFFFFF, 'u16': 0xFFFF, 'u8': 0xFF}
+
+
+def builder(case):
+    def build(side, inp, pe, addrs, ctx):
+        return _build(case, side, inp, pe, addrs, ctx)
+    return build
+
+
+def _build(case, side, inp, pe, addrs, ctx):
+    from machine import (BLK_LO, BLK_PTR, ESP0, RET_MAGIC, UC_X86_REG_EBP, UC_X86_REG_EIP,
+                         UC_X86_REG_ESP, Machine, blk_alloc)
+    u32 = lambda v: struct.pack('<I', v & 0xFFFFFFFF)
+    at = lambda key: addrs.get(key if side == 'orig' else key + '_ours')
+
+    BLK_PTR[0] = BLK_LO
+    args = [(n, blk_alloc(4), 4, 'val' if kind == 'val' else 'ref')
+            for n, kind in case.get('args', ())]
+    m = Machine(side, pe, addrs[side], 'thiscall', lib_model.BIG_LO, 0, args)
+    lib = lib_model.Lib(m, side, addrs)
+    rd = lambda a, n: int.from_bytes(m.uc.mem_read(a, n), 'little')
+
+    base, size = {}, {}
+    for name in case['objects']:
+        size[name] = case.get('size', {}).get(name, 0x5000)
+        base[name] = lib.big_block(size[name])
+        m.uc.mem_write(base[name], bytes((i * 37 + (i >> 8) * 5 + 11) & 0xFF for i in range(size[name])))
+    assert base['this'] == m.this_addr
+
+    where = {}
+    for label, (obj, exe_off, path, width) in case.get('fields', {}).items():
+        off = exe_off
+        if side == 'ours':
+            import layout
+            off = layout.nested_offset(ctx['pdb'], case['objects'][obj], path)
+        assert off + width <= size[obj], label
+        where[label] = (base[obj] + off, width)
+
+    def value(v):
+        return base[v[1:]] if isinstance(v, str) and v[0] == '&' else v
+
+    for obj, key in case.get('vtables', {}).items():
+        m.uc.mem_write(base[obj], u32(at(key)))
+    if 'empty_orig' in addrs and side == 'orig':
+        m.uc.mem_write(addrs['empty_orig'], u32(lib.empty))    # afxEmptyString, the inlined CString()
+    for key, obj in case.get('globals', {}).items():
+        m.uc.mem_write(at(key), u32(base[obj]))
+    for label, (addr, width) in where.items():
+        if label in inp:
+            m.uc.mem_write(addr, (value(inp[label]) & (1 << 8 * width) - 1).to_bytes(width, 'little'))
+    for obj in base:
+        if obj in inp:
+            assert len(inp[obj]) == size[obj], obj
+            m.uc.mem_write(base[obj], inp[obj])
+    for name, cell, _s, mode in args:
+        if dict(case['args'])[name] == 'string':
+            lib.put(cell, inp[name].encode())
+        else:
+            m.uc.mem_write(cell, u32(value(inp[name])))
+    cells = {cell: name for name, cell, _s, _m in args}
+
+    def named(addr):
+        """What an address points at, in words both sides share."""
+        if not addr:
+            return 'NULL'
+        for label, (a, _w) in where.items():
+            if a == addr:
+                return label
+        for obj, a in base.items():
+            if a == addr:
+                return obj
+        return cells.get(addr, 'unnamed %#x' % addr)
+
+    def shown(kind, v):
+        if kind in WIDTH:
+            return v & WIDTH[kind]
+        if kind == 'addr':
+            return named(v)
+        if kind == 'cstr':
+            return lib.chars(v)
+        if kind == 'string':
+            return lib.get(v)
+        assert kind in ('gone', 'out'), kind
+        return '-'
+
+    times = {}
+
+    def callee(name, key, conv, kinds, quiet=None):
+        this = ['addr'] if conv == 'thiscall' else []
+        iat = conv == 'win32' and side == 'orig'
+        if conv == 'win32':
+            conv = 'stdcall' if iat else 'cdecl'
+
+        def action(_m, raw):
+            if quiet:
+                return raw[0], None
+            for k, v in zip(this + kinds, raw):
+                if k == 'out' and name in inp.get('out', {}):
+                    new = inp['out'][name]
+                    if isinstance(new, list):       # one per call
+                        times[name] = times.get(name, -1) + 1
+                        new = new[times[name]]
+                    if isinstance(new, bytes):
+                        lib.put(v, new)
+                    else:
+                        m.uc.mem_write(v, u32(new))
+            seen = [shown(k, v) for k, v in zip(this + kinds, raw)]
+            ret = inp.get('ret', 0)
+            ret = ret.get(name, 0) if isinstance(ret, dict) else ret
+            return (ret(seen) if callable(ret) else ret) & 0xFFFFFFFF, seen
+        m.add_stub({'name': name, 'kind': 'iat' if iat else 'code', 'addr': at(key), 'conv': conv,
+                    'nargs': len(kinds), 'pop': 0 if conv == 'cdecl' else 4 * len(kinds),
+                    'action': action})
+
+    for spec in case.get('callees', ()):
+        callee(*spec)
+
+    if 'gppi_' + side in addrs:
+        def gppi(_m, a):
+            sect, key = lib.chars(a[0]).decode(), lib.chars(a[1]).decode()
+            return inp['ini'].get((sect, key), a[2]), [sect, key, a[2], lib.chars(a[3])]
+        m.add_stub({'name': 'GetPrivateProfileIntA', 'kind': 'iat' if side == 'orig' else 'code',
+                    'addr': addrs['gppi_' + side], 'conv': 'stdcall' if side == 'orig' else 'cdecl',
+                    'nargs': 4, 'pop': 16 if side == 'orig' else 0, 'action': gppi})
+
+    for key, init in case.get('static', {}).items():
+        # `atexit` only registers the destructor
+        m.add_stub({'name': 'atexit', 'kind': 'code', 'addr': at('atexit'), 'conv': 'cdecl',
+                    'nargs': 1, 'pop': 0, 'action': lambda _m, _a: (0, None)})
+        m.entry_esp = ESP0 - 4
+        m.uc.mem_write(ESP0 - 4, u32(RET_MAGIC))
+        m.uc.reg_write(UC_X86_REG_ESP, ESP0 - 4)
+        m.uc.reg_write(UC_X86_REG_EBP, ESP0)
+        m.uc.emu_start(at(init), RET_MAGIC, count=10000)
+        assert m.uc.reg_read(UC_X86_REG_EIP) == RET_MAGIC, 'initialiser did not return'
+        assert lib.get(at(key)), 'initialiser left the string empty'
+    m.calls.clear()
+    m.writes.clear()
+
+    before = {o: bytes(m.uc.mem_read(base[o], size[o])) for o in base}
+
+    def end():
+        out = [('returns', shown(case['ret'], m.ret) if case['ret'] != 'void' else '-')]
+        for label, (addr, width) in where.items():
+            v = rd(addr, width)
+            out.append((label, named(v) if v in base.values() else v))
+        for obj, old in before.items():
+            now = bytes(m.uc.mem_read(base[obj], size[obj]))
+            if obj in inp:
+                out.append((obj, now))
+                continue
+            known = {a - base[obj] + i for a, w in where.values() for i in range(w)}
+            out += [('%s+%#x' % (obj, i), now[i]) for i in range(len(old))
+                    if old[i] != now[i] and i not in known]
+        for name, cell, _s, mode in args:
+            if mode == 'ref':
+                kind, v = dict(case['args'])[name], rd(cell, 4)
+                out.append((name, lib.get(cell) if kind == 'string' else
+                            v if kind == 'dword' or not v else
+                            bytes(m.uc.mem_read(v, lib.sizes[v]))))
+        return ['at the end', out]
+    m.at_end.append(end)
+    return m

@@ -883,7 +883,7 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
 
     m_pMusicPositions = new CMusicPosition[MAX_MUSIC_POSITIONS];
     for (int k = 0; k < MAX_MUSIC_POSITIONS; k++) {
-        m_pMusicPositions[k].m_areaResRef = "";
+        m_pMusicPositions[k].m_areaResRef = "XXXXXXXX"; // 0x423896
         m_pMusicPositions[k].m_nSong = -1;
         m_pMusicPositions[k].m_nSection = 0;
         m_pMusicPositions[k].m_nPosition = 0;
@@ -1984,7 +1984,7 @@ void CBaldurChitin::OnMultiplayerSessionClose()
         0,
         g_pBaldurChitin->GetIniFileName());
 
-    if (bEnabled) {
+    if (bEnabled == TRUE) {
         // NOTE: Unused.
         INT nServiceProviderType;
         g_pChitin->cNetwork.GetServiceProviderType(g_pChitin->cNetwork.GetServiceProvider(), nServiceProviderType);
@@ -2137,7 +2137,9 @@ void CBaldurChitin::OnMultiplayerPlayerLeave(PLAYER_ID playerID, const CString& 
 
     if (g_pChitin->cNetwork.GetSessionOpen()) {
         if (g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
-            nHostLocation = g_pChitin->cNetwork.m_nLocalPlayer;
+            // 0x425d4b: the place is read as a byte, so the check below cannot
+            // fail while the local player is -1.
+            nHostLocation = static_cast<BYTE>(g_pChitin->cNetwork.m_nLocalPlayer);
 
             // __FILE__: C:\Projects\Icewind2\src\Baldur\CBaldurChitin.cpp
             // __LINE__: 2725
@@ -2411,20 +2413,22 @@ CString CBaldurChitin::GetFirstCDRomDrive()
 
     DWORD nDrives = GetLogicalDrives();
 
-    for (BYTE nDrive = 0; nDrive < 32; nDrive++) {
+    // 0x426e53: bits 0-30 only.
+    for (BYTE nDrive = 0; nDrive < 31; nDrive++) {
         if (field_49B1) {
-            sDrive = "";
             break;
         }
 
         if (((1 << nDrive) & nDrives) != 0) {
             sDrive.Format("%c:\\", nDrive + 'A');
             if (GetDriveTypeA(sDrive.GetBuffer(sDrive.GetLength())) == DRIVE_CDROM) {
-                break;
+                return sDrive;
             }
         }
     }
 
+    // 0x426e58: with no CD drive the name is empty, not the last drive tried.
+    sDrive = "";
     return sDrive;
 }
 
@@ -2530,7 +2534,7 @@ BOOL CBaldurChitin::RemoveMusicPosition(CResRef cResRef, INT nSong)
                 nIndex++;
             }
 
-            m_pMusicPositions[nIndex].m_areaResRef = "";
+            m_pMusicPositions[nIndex].m_areaResRef = "XXXXXXXX"; // 0x428977
             m_pMusicPositions[nIndex].m_nSong = -1;
             m_pMusicPositions[nIndex].m_nSection = 0;
             m_pMusicPositions[nIndex].m_nPosition = 0;

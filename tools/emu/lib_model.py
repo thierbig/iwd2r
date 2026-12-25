@@ -240,6 +240,7 @@ class Lib:
         self.open_files = {}                 # CFile object address -> [path, pos, pre-open]
         self.finds = {}                      # find handle -> remaining entries
         self.blocks = {}                     # operator new block -> serial (or a case's name)
+        self.sizes = {}                 # block address: bytes asked for
         self.quiet = set()                   # blocks whose delete is not recorded
         m.uc.mem_map(ARENA_LO, ARENA_SZ)
         m.uc.mem_map(BIG_LO, BIG_SZ)
@@ -634,6 +635,7 @@ class Lib:
     def m_new(self, m, a):
         ptr = m._bump(a[0])
         self.blocks[ptr] = len(self.blocks)
+        self.sizes[ptr] = a[0]
         return ptr, [a[0]]
 
     def m_delete(self, m, a):
