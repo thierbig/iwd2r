@@ -17942,7 +17942,7 @@ void CGameSprite::CheckModal()
                                 && (pDoor->m_dwFlags & 0x8)) { // TRAPDETECTABLE
                                 CAITrigger trapFound(CAITRIGGER_DETECTED, m_typeAI, 0);
                                 CMessage* message = new CMessageSetTrigger(trapFound,
-                                    pDoor->m_id, m_id);
+                                    m_id, pDoor->m_id);
                                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
                                 pDoor->m_trapDetected = 1;
                                 bDetected = TRUE;
@@ -17967,7 +17967,7 @@ void CGameSprite::CheckModal()
                                 && (pTrigger->m_dwFlags & 0x8)) { // TRAPDETECTABLE
                                 CAITrigger trapFound(CAITRIGGER_DETECTED, m_typeAI, 0);
                                 CMessage* message = new CMessageSetTrigger(trapFound,
-                                    pTrigger->m_id, m_id);
+                                    m_id, pTrigger->m_id);
                                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
                                 pTrigger->m_trapDetected = 1;
                                 bDetected = TRUE;
@@ -17980,7 +17980,7 @@ void CGameSprite::CheckModal()
                         if (bDetected) {
                             CMessage* message = new CMessageTriggerStatus(pTrigger->m_dwFlags,
                                 pTrigger->m_trapActivated, pTrigger->m_trapDetected,
-                                pTrigger->m_id, m_id);
+                                m_id, pTrigger->m_id);
                             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
                         }
                     }
@@ -17994,7 +17994,7 @@ void CGameSprite::CheckModal()
                             if (difficulty <= searchSkill * 7 && difficulty != 100) {
                                 CAITrigger trapFound(CAITRIGGER_DETECTED, m_typeAI, 0);
                                 CMessage* message = new CMessageSetTrigger(trapFound,
-                                    pContainer->m_id, m_id);
+                                    m_id, pContainer->m_id);
                                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
                                 pContainer->SetTrapDetected(1);
                                 pContainer->SetDrawPoly(400);
