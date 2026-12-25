@@ -4546,7 +4546,7 @@ void CGameSprite::OnLightningStrike()
                     nProb += 35;
                     break;
                 case 52:
-                    nProb += 40;
+                    nProb += 70;
                     break;
                 }
             }
@@ -4585,7 +4585,8 @@ SHORT CGameSprite::GetNumSounds(SHORT nOffset, SHORT nMaxNum)
 
     if (m_secondarySounds == "") {
         for (INT nIndex = 0; nIndex < nMaxNum; nIndex++) {
-            if (m_baseStats.m_speech[nOffset + nIndex] == -1) {
+            if (m_baseStats.m_speech[nOffset + nIndex] == -1
+                || m_baseStats.m_speech[nOffset + nIndex] == 0) {
                 break;
             }
 
@@ -5152,7 +5153,11 @@ void CGameSprite::VerbalConstant(LONG verbalConstant)
             sSoundName.TrimRight();
             sSoundName = sSoundSetName + sSoundName;
 
-            strRes.cSound.SetResRef(CResRef(sSoundName), TRUE, TRUE);
+            if (nNumber == 0
+                || g_pBaldurChitin->cDimm.m_cKeyTable.FindKey(CResRef(sSoundName), 4, TRUE) != NULL) {
+                strRes.szText = "";
+                strRes.cSound.SetResRef(CResRef(sSoundName), TRUE, TRUE);
+            }
         }
 
         strRes.szText.TrimLeft();
@@ -5186,7 +5191,7 @@ void CGameSprite::VerbalConstant(LONG verbalConstant)
             if (!strRes.cSound.GetLooping()) {
                 strRes.cSound.SetFireForget(TRUE);
             }
-            if (strRes.cSound.Play(FALSE)) {
+            if (strRes.cSound.Play(m_pos.x, m_pos.y, 0, FALSE)) {
                 m_talkingCounter = min(strRes.cSound.GetPlayTime() / 66, STANDARD_VERBAL_CONSTANT_LENGTH);
             }
 
@@ -5196,7 +5201,7 @@ void CGameSprite::VerbalConstant(LONG verbalConstant)
                 g_pBaldurChitin->GetScreenWorld()->DisplayText(m_sName,
                     sText,
                     nameColor,
-                    RGB(160, 200, 215),
+                    RGB(215, 215, 190),
                     -1,
                     FALSE);
             }
@@ -5346,9 +5351,9 @@ BYTE CGameSprite::GetSound(BYTE soundID)
         } else {
             nNumSounds = GetNumSounds(15, 7);
             if (nNumSounds > 0) {
-                nSound = field_710A % nNumSounds;
+                nSound = field_710A % nNumSounds + 15;
             } else {
-                nSound = 0;
+                nSound = 15;
             }
             field_710A++;
             field_710C++;
@@ -6660,7 +6665,8 @@ void CGameSprite::SetCursor(LONG nToolTip)
             }
             break;
         case 1:
-            if (pGame->GetIconIndex() != -1) {
+            // GetIconIndex is a BYTE: "none" reads back as 255.
+            if (pGame->GetIconIndex() != 255) {
                 g_pBaldurChitin->GetObjectCursor()->SetCursor(pGame->GetIconIndex(), FALSE);
             } else {
                 g_pBaldurChitin->GetObjectCursor()->SetCursor(20, FALSE);
@@ -6704,10 +6710,11 @@ void CGameSprite::SetCursor(LONG nToolTip)
                     if (rc == CGameObjectArray::SUCCESS) {
                         if (pSprite->m_baseStats.m_skills[CGAMESPRITE_SKILL_PICK_POCKET] == 0) {
                             g_pBaldurChitin->GetObjectCursor()->SetGreyScale(TRUE);
-                            pGame->GetObjectArray()->ReleaseShare(nCharacterId,
-                                CGameObjectArray::THREAD_ASYNCH,
-                                INFINITE);
                         }
+
+                        pGame->GetObjectArray()->ReleaseShare(nCharacterId,
+                            CGameObjectArray::THREAD_ASYNCH,
+                            INFINITE);
                     }
                 }
                 break;
@@ -6718,6 +6725,7 @@ void CGameSprite::SetCursor(LONG nToolTip)
                 g_pBaldurChitin->GetObjectCursor()->SetCursor(pGame->GetIconIndex(), FALSE);
                 break;
             }
+            break;
         case 3:
             g_pBaldurChitin->GetObjectCursor()->SetCursor(6, FALSE);
             break;
@@ -7463,9 +7471,9 @@ void CGameSprite::RenderSpriteCover(CVidMode* pVidMode, INT nSurface, CVidCell* 
             vfx.m_nTransValue);
 
         rGCBounds.left = newPos.x - ptReference.x;
-        rGCBounds.top = newPos.y + m_posZ - ptReference.y;
+        rGCBounds.top = newPos.y - ptReference.y;
         rGCBounds.right = rGCBounds.left + rFX.Width();
-        rGCBounds.bottom = rGCBounds.top + rFX.Height() - m_posZ;
+        rGCBounds.bottom = rGCBounds.top + rFX.Height();
         m_pArea->GetInfinity()->FXRenderClippingPolys(newPos.x,
             newPos.y - m_posZ,
             m_posZ,
@@ -8861,7 +8869,7 @@ void CGameSprite::MarshalMessage(BYTE** pData, DWORD* dwSize)
     *reinterpret_cast<BYTE*>(*pData + cnt) = nAreaStringLength;
     cnt += sizeof(BYTE);
 
-    memcpy(*pData + cnt, sSpriteString.GetBuffer(nAreaStringLength), nAreaStringLength);
+    memcpy(*pData + cnt, sAreaString.GetBuffer(nAreaStringLength), nAreaStringLength);
     cnt += nAreaStringLength;
 
     *reinterpret_cast<LONG*>(*pData + cnt) = pos.x;
@@ -9962,7 +9970,7 @@ void CGameSprite::InitQuickSpellData(CResRef resRef, BYTE type, CButtonData& cBu
             if (nClass == CAIOBJECTTYPE_C_CLERIC) {
                 BOOLEAN bFound = FALSE;
                 for (UINT nLevel = 0; nLevel < m_domainSpells.m_nHighestLevel; nLevel++) {
-                    if (!bFound) {
+                    if (bFound) {
                         break;
                     }
 
@@ -9972,16 +9980,16 @@ void CGameSprite::InitQuickSpellData(CResRef resRef, BYTE type, CButtonData& cBu
                     }
                 }
             }
-        } else {
+        } else if (nClassIndex < CSPELLLIST_NUM_CLASSES) {
             BOOLEAN bFound = FALSE;
-            for (UINT nLevel = 0; nLevel < m_spells.m_spellsByClass[nClass].m_nHighestLevel; nLevel++) {
-                if (!bFound) {
+            for (UINT nLevel = 0; nLevel < m_spells.m_spellsByClass[nClassIndex].m_nHighestLevel; nLevel++) {
+                if (bFound) {
                     break;
                 }
 
-                if (m_spells.m_spellsByClass[nClass].Find(v1, nLevel, v2) == TRUE) {
+                if (m_spells.m_spellsByClass[nClassIndex].Find(v1, nLevel, v2) == TRUE) {
                     bFound = TRUE;
-                    count += m_spells.m_spellsByClass[nClass].m_lists[nLevel].Get(v2)->field_8;
+                    count += m_spells.m_spellsByClass[nClassIndex].m_lists[nLevel].Get(v2)->field_8;
                 }
             }
         }
@@ -10047,6 +10055,7 @@ void CGameSprite::InitQuickSpellData(CResRef resRef, BYTE type, CButtonData& cBu
         cButtonData.m_icon = CString(pBestAbility->quickSlotIcon);
         cButtonData.m_name = cSpell.GetGenericName();
         cButtonData.m_abilityId.m_itemType = 1;
+        cButtonData.m_abilityId.m_res = resRef;
         cButtonData.m_abilityId.m_targetType = pBestAbility->actionType;
         cButtonData.m_abilityId.field_1D = a5;
         cButtonData.m_abilityId.m_nClass = nClass;
@@ -10377,6 +10386,7 @@ CItem* CGameSprite::GetLauncher(const ITEM_ABILITY* ability, SHORT& launcherSlot
         }
 
         for (index = 0; index < 8; index++) {
+            launcherSlot = static_cast<SHORT>(43 + index);
             if (m_equipment.m_items[43 + index] != NULL
                 && m_equipment.m_items[43 + index]->GetItemType() == 15) {
                 return m_equipment.m_items[43 + index];
@@ -10393,6 +10403,7 @@ CItem* CGameSprite::GetLauncher(const ITEM_ABILITY* ability, SHORT& launcherSlot
         }
 
         for (index = 0; index < 8; index++) {
+            launcherSlot = static_cast<SHORT>(43 + index);
             if (m_equipment.m_items[43 + index] != NULL
                 && m_equipment.m_items[43 + index]->GetItemType() == 27) {
                 return m_equipment.m_items[43 + index];
@@ -10409,6 +10420,7 @@ CItem* CGameSprite::GetLauncher(const ITEM_ABILITY* ability, SHORT& launcherSlot
         }
 
         for (index = 0; index < 8; index++) {
+            launcherSlot = static_cast<SHORT>(43 + index);
             if (m_equipment.m_items[43 + index] != NULL
                 && m_equipment.m_items[43 + index]->GetItemType() == 18) {
                 return m_equipment.m_items[43 + index];
@@ -10863,12 +10875,12 @@ void CGameSprite::sub_71A550(CButtonData buttonData, BOOLEAN firstCall)
             m_currentUseButton.m_abilityId.m_res.CopyToString(string);
 
             // NOTE: Uninline.
-            action = CAIAction(CAIAction::SPELL,
+            action = CAIAction(CAIAction::SPELLNODEC,
                 m_typeAI,
                 string,
                 0,
                 m_currentUseButton.m_abilityId.m_nClass | (m_currentUseButton.m_abilityId.field_1E << 8));
-
+            action.m_specificID3 = m_currentUseButton.m_abilityId.field_1D;
             ClearActions(FALSE);
             m_userCommandPause = 75;
             m_triggerId = CGameObjectArray::INVALID_INDEX;
@@ -10883,7 +10895,7 @@ void CGameSprite::sub_71A550(CButtonData buttonData, BOOLEAN firstCall)
             m_currentUseButton.m_abilityId.m_res.CopyToString(string);
 
             // NOTE: This call is not inlined (see above).
-            action = CAIAction(CAIAction::SPELL,
+            action = CAIAction(CAIAction::FORCESPELL,
                 m_typeAI,
                 string,
                 0,
@@ -12437,7 +12449,7 @@ void CGameSprite::AutoPause(DWORD type)
                     break;
                 }
             } else {
-                strPause = 17324; // "Auto-Paused: Unknown Reason"
+                return;
             }
 
             CScreenWorld* pWorld = g_pBaldurChitin->GetScreenWorld();
@@ -25380,7 +25392,7 @@ SHORT CGameSprite::PlayDead()
 {
     CMessage* message;
 
-    if (m_nSequence != SEQ_DIE || m_nSequence != SEQ_TWITCH) {
+    if (m_nSequence != SEQ_DIE && m_nSequence != SEQ_TWITCH) {
         message = new CMessageSetSequence(SEQ_DIE, m_id, m_id);
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     }
@@ -26576,7 +26588,7 @@ SHORT CGameSprite::LeaveParty()
                     0,
                     m_animation.m_animation->CanLieDown() ? CGAMEOBJECT_LIST_BACK : CGAMEOBJECT_LIST_FRONT);
                 SetSequence(9);
-                SetFacing(GetDirection());
+                SetFacing(GetDirection(pProtagonist->GetPos()));
             }
 
             pGame->GetObjectArray()->ReleaseShare(nProtagonist,
@@ -28176,7 +28188,7 @@ SHORT CGameSprite::GroupAttack(CGameSprite* pTarget)
         return ACTION_INTERRUPTABLE;
     }
 
-    CAIObjectType typeAI(GetAIType());
+    CAIObjectType typeAI(pTarget->GetAIType());
     typeAI.SetName(CString(""));
     typeAI.SetInstance(-1);
     m_curAction.m_acteeID.Set(typeAI);
@@ -29576,16 +29588,14 @@ SHORT CGameSprite::UseItem(CGameAIBase* pTarget)
     // bytes. The port's own layout cannot reproduce those cross-type bytes,
     // so it applies the dead test where it is meaningful (sprites, whose
     // m_baseStats' general state is the original's field) and treats every
-    // non-sprite target as live. The arm drops the path only when this
-    // action already committed (field_7118, +0x7118 -- the same flag as the
-    // reach and facing arms, not m_pPath at +0x5382 as in UseItemPoint's
-    // drop paths). The ordinary in-range arm joins at the facing section
+    // non-sprite target as live. The arm drops the path when there is one
+    // (m_pPath, 0x746A69 reads +0x5382). The ordinary in-range arm joins at the facing section
     // without any message. Every live non-sprite target uses only the
     // caster's personal space; a live sprite adds both.
     BOOL targetDead = pTarget->GetObjectType() == CGameObject::TYPE_SPRITE
         && (static_cast<CGameSprite*>(pTarget)->m_baseStats.m_generalState & STATE_DEAD) != 0;
     if (targetDead) {
-        if (field_7118 != 0) {
+        if (m_pPath != NULL) {
             CMessage* message = new CMessageDropPath(m_id, m_id);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
@@ -30483,7 +30493,7 @@ SHORT CGameSprite::EquipItem()
 SHORT CGameSprite::FindTraps()
 {
     if (!m_typeAI.IsClassValid(CAIObjectType::C_ROGUE)
-        || !m_typeAI.IsClassValid(CAIObjectType::C_MONK)) {
+        && !m_typeAI.IsClassValid(CAIObjectType::C_MONK)) {
         return ACTION_ERROR;
     }
 
@@ -31109,7 +31119,7 @@ SHORT CGameSprite::RemoveTraps(CGameAIBase* pTarget)
 SHORT CGameSprite::Turn()
 {
     if (!m_typeAI.IsClassValid(CAIObjectType::C_CLERIC)
-        || !m_typeAI.IsClassValid(CAIObjectType::C_PALADIN)) {
+        && !m_typeAI.IsClassValid(CAIObjectType::C_PALADIN)) {
         return ACTION_ERROR;
     }
 
@@ -32363,7 +32373,7 @@ SHORT CGameSprite::GetCasterLevel(CSpell* pSpell, BYTE nClass, DWORD nSpecializa
     }
 
     for (UINT nClassIndex = nStart; nClassIndex < nEnd; nClassIndex++) {
-        nClass = g_pBaldurChitin->GetObjectGame()->GetSpellcasterClass(nStart);
+        nClass = g_pBaldurChitin->GetObjectGame()->GetSpellcasterClass(nClassIndex);
         switch (nClass) {
         case CAIOBJECTTYPE_C_BARD:
         case CAIOBJECTTYPE_C_DRUID:
@@ -34541,10 +34551,9 @@ BOOL CGameSprite::sub_763150(UINT nFeatNumber)
         if (m_derivedStats.m_nSTR >= 13) {
             if (sub_763150(CGAMESPRITE_FEAT_POWER_ATTACK)) {
                 INT nValue = GetFeatValue(CGAMESPRITE_FEAT_CLEAVE);
-                if (nValue == 1 || nValue == 2) {
-                    if (m_baseStats.m_attackBase >= 4) {
-                        return TRUE;
-                    }
+                if (nValue == 1
+                    || (nValue == 2 && static_cast<signed char>(m_baseStats.m_attackBase) >= 4)) {
+                    return TRUE;
                 }
             }
         }
@@ -34843,62 +34852,62 @@ BOOL CGameSprite::sub_763A40(UINT nFeatNumber, INT a2)
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_MARTIAL_AXE:
         return (m_baseStats.m_featAxe != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featAxe < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_MARTIAL_BOW:
         return (m_baseStats.m_featBow != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featBow < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_MARTIAL_FLAIL:
         return (m_baseStats.m_featFlail != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featFlail < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_MARTIAL_GREATSWORD:
         return (m_baseStats.m_featGreatSword != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featGreatSword < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_MARTIAL_HAMMER:
         return (m_baseStats.m_featHammer != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featHammer < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_MARTIAL_LARGESWORD:
         return (m_baseStats.m_featLargeSword != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featLargeSword < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_MARTIAL_POLEARM:
         return (m_baseStats.m_featPolearm != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featPolearm < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_SIMPLE_CROSSBOW:
         return (m_baseStats.m_featCrossbow != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featCrossbow < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_SIMPLE_MACE:
         return (m_baseStats.m_featMace != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featMace < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_SIMPLE_MISSILE:
         return (m_baseStats.m_featMissile != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featMissile < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_SIMPLE_QUARTERSTAFF:
         return (m_baseStats.m_featQuarterStaff != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featQuarterStaff < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_SIMPLE_SMALLBLADE:
         return (m_baseStats.m_featSmallBlade != CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE - 1
-                   || m_baseStats.m_attackBase >= 4)
+                   || m_baseStats.m_fighterLevel >= 4)
             && m_baseStats.m_featSmallBlade < CGAMESPRITE_FEAT_MAX_WEAPON_UPGRADE
             && sub_763200(nFeatNumber, 1);
     case CGAMESPRITE_FEAT_SPELL_FOCUS_ENCHANTMENT:
@@ -36908,7 +36917,7 @@ BOOLEAN CGameSprite::sub_725330(const CResRef& resRef, const DWORD& dwClassMask,
 
     if (nLevel < CSPELLLIST_MAX_LEVELS) {
         nStartLevel = nLevel;
-        nStartLevel = nLevel + 1;
+        nEndLevel = nLevel + 1;
     }
 
     UINT nID;
@@ -36959,10 +36968,10 @@ BOOLEAN CGameSprite::sub_725330(const CResRef& resRef, const DWORD& dwClassMask,
                 UINT nIndex = 0;
 
                 // NOTE: Uninline.
-                v1 = m_domainSpells.Find(nID, nStartLevel, nIndex);
+                v1 = m_domainSpells.Find(nID, nCurrLevel, nIndex);
                 if (v1 == TRUE && a4 == TRUE) {
                     // NOTE: Uninline.
-                    v1 = m_innateSpells.CheckF8(nIndex);
+                    v1 = m_domainSpells.m_lists[nCurrLevel].CheckF8(nIndex);
                 }
             }
         }
