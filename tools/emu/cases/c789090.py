@@ -172,6 +172,21 @@ def build(side, inp, pe, addrs, ctx):
         d.update(kw)
         m.add_stub(d)
 
+    wspec = dict(name='CFile::Write', kind='code', addr=a('cfwrite'),
+                 conv='thiscall', nargs=2, pop=8,
+                 arg_masks=[0, None, None])
+
+    def write(mach, raw):
+        # The exe's Write throws on a full disk; its catch (0x7891C9)
+        # ends with esi = 0 at 0x7891DE and falls into the Close the
+        # normal path jumps to, so clearing esi here is that path.
+        if side == 'orig' and inp.get('full'):
+            mach.uc.reg_write(UC_X86_REG_ESI, 0)
+        return 0, mach._rec_args(wspec, raw)
+
+    wspec['action'] = write
+    m.add_stub(wspec)
+
     if side == 'orig':
         stub('CFile::CFile', a('cfctor'), 'thiscall', 0, 0, rets=[0],
              inline_ok=True)
@@ -190,20 +205,6 @@ def build(side, inp, pe, addrs, ctx):
              rets=[1], arg_masks=[0, None])
         stub('CFile::Open', a('cfopen'), 'thiscall', 3, 12,
              rets=[inp.get('open', 1)], arg_masks=[0, 0, None, None])
-        wspec = dict(name='CFile::Write', kind='code', addr=a('cfwrite'),
-                     conv='thiscall', nargs=2, pop=8,
-                     arg_masks=[0, None, None])
-
-        def write(mach, raw):
-            # The exe's Write throws on a full disk; its catch (0x7891C9)
-            # ends with esi = 0 at 0x7891DE and falls into the Close the
-            # normal path jumps to, so clearing esi here is that path.
-            if inp.get('full'):
-                mach.uc.reg_write(UC_X86_REG_ESI, 0)
-            return 0, mach._rec_args(wspec, raw)
-
-        wspec['action'] = write
-        m.add_stub(wspec)
         stub('CFile::Close', a('cfclose'), 'thiscall', 0, 0, rets=[0],
              arg_masks=[0])
         stub('lcs', a('lcs'), 'stdcall', 1, 4, kind='iat', rets=[0])
@@ -231,8 +232,6 @@ def build(side, inp, pe, addrs, ctx):
              arg_masks=[0, None])
         stub('CFile::Open', a('cfopen'), 'thiscall', 3, 12,
              rets=[inp.get('open', 1)], arg_masks=[0, 0, None, None])
-        stub('CFile::Write', a('cfwrite'), 'thiscall', 2, 8, rets=[0],
-             arg_masks=[0, None, None])
         stub('CFile::WriteOk', a('cfwriteok'), 'thiscall', 0, 0,
              rets=[0 if inp.get('full') else 1], inline_ok=True)
         stub('CFile::Close', a('cfclose'), 'thiscall', 0, 0, rets=[0],
