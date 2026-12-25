@@ -1407,7 +1407,11 @@ BOOL CBaldurMessage::SendPermissionToServer(const CString& sPlayerName, INT nPer
 
     DestroyBuffer(pMessage);
 
-    return TRUE;
+    // 0x42B490: every path exits at 0x42b5ab and the exe returns FALSE on
+    // all of them (xor eax,eax at 0x42b5c1 before ret 0xc) -- the send
+    // path included.  Our send path returned TRUE; the only caller ignores
+    // the result, so match the exe.
+    return FALSE;
 }
 
 // 0x42B5E0
