@@ -5862,7 +5862,13 @@ void CProjectile85112C::DeliverEffects()
         return;
     }
 
-    if (pTarget->GetObjectType() == CGameObject::TYPE_SPRITE) {
+    // The gate is the SOURCE's type, not the target's: 0x57E2AE-0x57E2BD
+    // reads the first GetShare's out-pointer (the slot the retry block's
+    // lea ecx,[esp+8] at 0x57E1EB fills) through vtable slot 4 and compares
+    // it against [0x84C507] == TYPE_SPRITE (raw byte 0x31 at file offset
+    // 0x44C507). The same pointer is 0x585230's first argument at
+    // 0x57E315-0x57E325.
+    if (pSource->GetObjectType() == CGameObject::TYPE_SPRITE) {
         // NOTE: The original also asks 0x585230 here and drops the answer.
         DWORD nSavingThrow = 0;
         if (IcewindMisc::sub_5852A0(static_cast<CGameSprite*>(pSource), static_cast<CGameSprite*>(pTarget)) == TRUE) { // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
@@ -5877,8 +5883,10 @@ void CProjectile85112C::DeliverEffects()
 
     CProjectile::DeliverEffects();
 
-    // NOTE: With a sprite for a target the original keeps both shares for
-    // good (0x57E360-0x57E36D); ours always gives them back.
+    // NOTE: With a sprite source the original keeps both shares for good —
+    // the sprite path 0x57E360-0x57E36D contains no ReleaseShare; only the
+    // non-sprite path (0x57E2BF-0x57E30B) releases. Ours always gives them
+    // back.
     pObjects->ReleaseShare(nSourceId,
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
