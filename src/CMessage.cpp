@@ -13583,7 +13583,7 @@ void CMessageDisplayText::MarshalMessage(BYTE** pData, DWORD* dwSize)
 
         g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
             CGameObjectArray::THREAD_ASYNCH,
-                    F        ITE);
+            INFINITE);
     }
 
     *dwSize = sizeof(PLAYER_ID)
@@ -18860,7 +18860,7 @@ void CMessageSetPath::MarshalMessage(BYTE** pData, DWORD* dwSize)
 
     g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
         CGameObjectArray::THREAD_ASYNCH,
-            F    ITE);
+        INFINITE);
 
     *dwSize = sizeof(PLAYER_ID)
         + sizeof(LONG)
