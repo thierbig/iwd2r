@@ -20187,7 +20187,7 @@ void CGameSprite::FeedBack(WORD nFeedBackId, LONG a3, LONG a4, LONG a5, LONG a6,
                 g_pBaldurChitin->GetTlkTable().Fetch(a6, strRes);
                 g_pBaldurChitin->GetTlkTable().SetToken(CString("RESOURCE"), strRes.szText);
                 g_pBaldurChitin->GetTlkTable().Fetch(26818, strRes); // "Unaffected by effects from <RESOURCE>"
-                sText.Format("%s (%+d)", strRes.szText, a3);
+                sText = strRes.szText;
                 g_pBaldurChitin->GetBaldurMessage()->DisplayText(GetName(),
                     sText,
                     rgbNameColor,
@@ -20345,7 +20345,7 @@ void CGameSprite::FeedBack(WORD nFeedBackId, LONG a3, LONG a4, LONG a5, LONG a6,
             STR_RES strRes;
             CString sText;
             g_pBaldurChitin->GetTlkTable().Fetch(37668, strRes); // "Missed <TARGETNAME> due to concealment."
-            sText.Format("%s (%+d)", strRes.szText, a3);
+            sText = strRes.szText;
             g_pBaldurChitin->GetBaldurMessage()->DisplayText(GetName(),
                 sText,
                 rgbNameColor,
