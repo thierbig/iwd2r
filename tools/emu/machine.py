@@ -31,7 +31,12 @@ IMAGE_BASE = 0x400000
 # scratch regions sit above the largest image (ours spans ~0x102c000)
 STACK_LO, STACK_SZ = 0x10000000, 0x00100000
 HEAP_LO, HEAP_SZ = 0x11000000, 0x00100000
-BLK_LO, BLK_SZ = 0x12000000, 0x00010000
+BLK_LO, BLK_SZ = 0x12000000, 0x00100000   # ends at 0x13000000 (exclusive):
+                                          # c7ce3d0 plants a literal table at
+                                          # 0x13000000 and needs it outside the
+                                          # blk _norm range; the 16K area could
+                                          # not hold the projectile Kit
+                                          # (chitin+game+area+target ~0xF800)
 TIB_LO = 0x7FF9E000
 RET_MAGIC = 0x60000000       # emu_start() until-address; never executed
 STUB_PAGE = 0x61000000       # address space for IAT-slot stub redirects
@@ -51,7 +56,9 @@ SENT = {'anim': BLK_LO + 0x8000, 'shadow': BLK_LO + 0x9000, 'vidcell': BLK_LO + 
 def blk_alloc(size):
     addr = (BLK_PTR[0] + 0xF) & ~0xF
     BLK_PTR[0] = addr + size
-    assert BLK_PTR[0] < SENT['anim'], 'block area exhausted'
+    # guard the widened region's end (was SENT['anim'], the 16K cap); the
+    # SENT addresses themselves stay fixed at their committed values
+    assert BLK_PTR[0] < BLK_LO + BLK_SZ - 0x400, 'block area exhausted'
     return addr
 
 
