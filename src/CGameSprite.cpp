@@ -10332,7 +10332,7 @@ CGameButtonList* CGameSprite::GetItemUsages(SHORT slotNum, WORD buttonType, SHOR
                             if (curAmmoAbility->maxUsageCount == 0) {
                                 pButtonData->m_bDisplayCount = FALSE;
                             }
-                            pButtonData->m_abilityId.field_10 = cRule.GetItemAbilityDescription(pAmmo->GetResRef(), nAmmoAbility);
+                            pButtonData->m_abilityId.field_10 = cRule.GetItemAbilityDescription(pItem->GetResRef(), nAmmoAbility);
                             if (pButtonData->m_abilityId.field_10 == -1) {
                                 pButtonData->m_abilityId.field_10 = pAmmo->GetGenericName();
                             }
