@@ -145,10 +145,10 @@ TEST_CASE("fs resolve ignores the case of accented letters", "[fs]")
     std::error_code ec;
     stdfs::create_directories(tree.root / "characters");
     std::ofstream(tree.root / "characters" / "L\xE9"
-                                              "a.chr")
+                                             "a.chr")
         << "x";
     if (!tree.caseSensitive || !stdfs::exists(tree.root / "characters" / "L\xE9"
-                                                                          "a.chr",
+                                                                         "a.chr",
             ec))
         SKIP("the filesystem folds case itself or refuses the name");
     platform::fs::SetDataRoot(tree.str());

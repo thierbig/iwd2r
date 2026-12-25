@@ -4653,9 +4653,11 @@ TEST_CASE("sprite: Heart of Fury gives an enemy three times its hit points and 8
     pOptions->m_nNightmareMode = nOldNightmareMode;
     REQUIRE(pNightmare != NULL);
 
-    // 0x70E4FE-0x70E51A: the product first, then the 80.
-    CHECK(pNightmare->m_baseStats.m_hitPoints == 3 * pNormal->m_baseStats.m_hitPoints + 80);
-    CHECK(pNightmare->m_baseStats.m_maxHitPointsBase == 3 * pNormal->m_baseStats.m_maxHitPointsBase + 80);
+    // 0x70E4FE-0x70E51A: the product first, then the 80. The mode also adds 10
+    // to the constitution, which is worth 5 hit points for each level.
+    const INT nBonus = 80 + 5 * pNightmare->m_derivedStats.m_nLevel;
+    CHECK(pNightmare->m_baseStats.m_hitPoints == 3 * pNormal->m_baseStats.m_hitPoints + nBonus);
+    CHECK(pNightmare->m_baseStats.m_maxHitPointsBase == 3 * pNormal->m_baseStats.m_maxHitPointsBase + nBonus);
 
     ClearMessages();
 }
@@ -6711,16 +6713,17 @@ TEST_CASE("sprite: UseItem handles potions and wands through action 34", "[ai][d
 
     // Slot resolution on the next fresh action spends the last charge. A dead
     // target skips even the hopeless range check and takes the object's only
-    // drop-path arm, which fires only when the action already committed
-    // (field_7118 from a prior in-range tick); m_pPath is not consulted,
-    // unlike UseItemPoint's drop paths. The committed flag also skips the
-    // facing turn. An ordinary in-range call sends no such message.
+    // drop-path arm, which fires when there is a path (0x746A69). The
+    // committed flag (field_7118) skips the facing turn. An ordinary in-range
+    // call sends no such message.
     const DWORD savedHedronState = pHedron->m_baseStats.m_generalState;
     pHedron->m_baseStats.m_generalState |= STATE_DEAD;
     ClearMessages();
     prepare(hedron, nPotionSlot, 0);
     pCharacter->field_7118 = 1;
+    pCharacter->m_pPath = new LONG[1]();
     CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_DONE);
+    pCharacter->DropPath();
     pHedron->m_baseStats.m_generalState = savedHedronState;
     CHECK(Queued<CMessageDropPath>().size() == 1);
     // This ability's usageFlags are 1, so CheckIfUsedUp removes the item and

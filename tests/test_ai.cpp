@@ -898,7 +898,7 @@ TEST_CASE("ai: detect traps marks a trapped door detected and redraws its outlin
     CHECK(pDoor->m_drawPoly == 400);
 
     CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
-    REQUIRE(handler.m_messageList.GetCount() == 3);
+    REQUIRE(handler.m_messageList.GetCount() == 4);
     POSITION pos = handler.m_messageList.GetHeadPosition();
     auto* pSet = dynamic_cast<CMessageSetTrigger*>(handler.m_messageList.GetNext(pos));
     REQUIRE(pSet != nullptr);
@@ -911,6 +911,8 @@ TEST_CASE("ai: detect traps marks a trapped door detected and redraws its outlin
     auto* pDraw = dynamic_cast<CMessageSetDrawPoly*>(handler.m_messageList.GetNext(pos));
     REQUIRE(pDraw != nullptr);
     CHECK(pDraw->m_time == 400);
+    // 0x486A76 sets the flag that 0x486BF9 tests: the door sends its state.
+    CHECK(dynamic_cast<CMessageDoorStatus*>(handler.m_messageList.GetNext(pos)) != nullptr);
 
     // Already detected: the second pass touches no message list.
     ClearMessages();

@@ -4945,9 +4945,9 @@ TEST_CASE("visual projectiles: the short AScorcT beam decodes to its beam", "[vi
     CHECK(pBeam->m_bHasHeight == TRUE);
     CHECK(pBeam->m_callBackProjectile == -1);
     CHECK(pBeam->m_sVisualEffect == "");
-    // The decoder leaves the ctor's TRA_M04 in place (unlike the scorcher
-    // case 109, which re-assigns TRA_17 over it).
-    CHECK(pBeam->m_fireSoundRef == "TRA_M04");
+    // The decoder replaces the ctor's TRA_M04, as in the scorcher case 109
+    // (0x527DB6).
+    CHECK(pBeam->m_fireSoundRef == "TRA_17");
     // The speed comes from the cell's frame height (three quarters of it),
     // so the decode and a direct construction must agree.
     CProjectile8515DC direct;
