@@ -238,6 +238,16 @@ GCOUNT_X = 0x45B200                 # CPtrList::GetCount `mov eax,[ecx+0xC]`
 # order (vptr, m_pNodeHead, m_pNodeTail, m_nCount) -- one shared constant,
 # not an ours-side literal.
 NC_COUNT_OFF = 0xC
+# Commit-6 (Time family) exe offset, frozen: CInfGame::m_worldTime at
+# 0x1B78 -- GetWorldTimer 0x453010 is `lea eax,[ecx+0x1B78]; ret`, and
+# src/CInfGame.h carries the `/* 1B78 */ CTimerWorld m_worldTime` member
+# with the matching static_assert (citing exe 0x59CC84).  CTimerWorld::
+# m_gameTime sits at +0 on both sides (CTimerWorld.h static_assert ==
+# 0x00).  GetCurrentHour 0x45B500 and the band predicates read the exe's
+# initialized .data constants (0x84EC0C/D/E = 15/60/5 bytes, 0x84EC10 =
+# 108000, bands 0x84EC1C/24/2C/34 = 27000/31500/94500/99000 -- all equal
+# to ours' TIMESCALE_*/TIME_* constants).
+WT_X = 0x1B78
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -315,6 +325,19 @@ def build(side, inp, pe, addrs, ctx):
         # referential array trick keeps one blob for both sides).
         game_pad, _ = g2.plant_g2(m, side, addrs, game, chitin,
                                   {'tstop': 0, 'tcast': 0}, offs=offs)
+        # CTimerWorld::m_gameTime (CTimerWorld+0) inside CInfGame's
+        # embedded world timer: exe game+WT_X, ours game+game_pad+<live
+        # m_worldTime>.  The whole Time chain then runs REAL on both
+        # sides with no stubs: g_pBaldurChitin -> GetObjectGame 0x40CB10
+        # -> GetWorldTimer 0x453010 -> GetCurrentHour 0x45B500 / IsDay
+        # 0x45B540 / IsDusk 0x45B5D0 / IsNight 0x45B570 / IsDawn
+        # 0x45B5A0 (the exe image's .data constants carry the band
+        # boundaries; nothing in any arm writes the timer, so the aux
+        # region stays exempt from the state compare).
+        wt_u = layout.our_offsets(pdb, 'CInfGame')['m_worldTime'][0]
+        assert game_pad + wt_u + 4 <= g2.GAME_SZ, hex(game_pad + wt_u)
+        for gu in (game + WT_X, game + game_pad + wt_u):
+            m.uc.mem_write(gu, struct.pack('<I', inp['gmsec'] & 0xFFFFFFFF))
     # THREAD_ASYNCH byte (release tail reads it; exe and ours images hold
     # different file values, so plant it on both sides regardless).
     m.uc.mem_write(addrs['ta_' + side], bytes([0]))
@@ -649,7 +672,9 @@ W = dict(trig=0x4010, spec=41, i2=STAT_MAXHITPOINTS, f54c=10, f550=1,
          gstate=0x11, roll=10, chr=13, rep=15,
          # Commit-5: Level (clmask/clv) and NumCreature (count/vr).
          clmask=1, clv=(5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-         count=3, vr=30)
+         count=3, vr=30,
+         # Commit-6: world-timer m_gameTime (63000 ms -> hour 14).
+         gmsec=63000)
 
 SETS = {
     # Dispatch-only arms: no stub call at all.
@@ -779,4 +804,26 @@ SETS = {
     'numcr-lt-at-eq': dict(W, trig=0x4029, count=2, spec=2),
     'numcr-zero-count': dict(W, trig=0x4028, count=0, spec=0),
     'numcr-vr-passthru': dict(W, trig=0x4028, count=3, spec=3, vr=17),
+    # ---- Commit 6: Time family, all REAL code on both sides off the
+    # planted m_gameTime (hour = msec % 108000 // 4500; 63000 -> 14).
+    # Time 0x401E (eq: sub/neg/sbb/inc), TimeGT 0x4068 (setg), TimeLT
+    # 0x4069 (setl) compare the hour against the specifics; the wrap set
+    # proves the % 108000 (123000 -> hour 3).  TimeOfDay 0x401F gates
+    # the band unsigned (`cmp eax,3 / ja 0x45AB39`), jump table
+    # 0x45B1B4: 0 IsDay / 1 IsDusk / 2 IsNight / 3 IsDawn -- each band
+    # planted inside its window, plus the out-of-band and negative
+    # specifics through the ja.
+    'time-eq-true': dict(W, trig=0x401E, spec=14),
+    'time-eq-false': dict(W, trig=0x401E, spec=13),
+    'time-eq-wrap': dict(W, trig=0x401E, gmsec=123000, spec=3),
+    'timegt-boundary': dict(W, trig=0x4068, spec=13),
+    'timegt-at-eq': dict(W, trig=0x4068, spec=14),
+    'timelt-boundary': dict(W, trig=0x4069, spec=15),
+    'timelt-at-eq': dict(W, trig=0x4069, spec=14),
+    'tod-day': dict(W, trig=0x401F, spec=0, gmsec=54000),
+    'tod-dusk': dict(W, trig=0x401F, spec=1, gmsec=96750),
+    'tod-night': dict(W, trig=0x401F, spec=2, gmsec=100000),
+    'tod-dawn': dict(W, trig=0x401F, spec=3, gmsec=29250),
+    'tod-outofband-spec4': dict(W, trig=0x401F, spec=4),
+    'tod-neg-spec': dict(W, trig=0x401F, spec=-1),
 }
