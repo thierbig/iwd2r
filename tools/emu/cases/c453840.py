@@ -52,9 +52,45 @@ body; dispatch-only sets (true/false/unknown/delay/rand) call no stub
 at all.  Reach: --verbose must show gts in every sprite set on BOTH
 sides, rs only in the found ones.
 
+Commit-2 arms (string-scope Global family) -- sets with a `text` key
+take a different fixture path:
+- 0x400F/34/35 Global/GlobalGT/GlobalLT: triggerCopy.m_string1 is
+  copied by the prologue (CString machinery intercepted at entry by
+  lib_model.Lib, cstring group -- the copy ctor 0x7FC98F, operator=
+  0x7FCD07/0x7FCD57, MakeUpper 0x7FD0F0, Left 0x7FAA72, Right 0x7FA9F6
+  are HELPERS entries on both sides), MakeUpper'd, split Left(6) /
+  Right(len-6) into sScope/sName.
+  - GLOBAL: g_pBaldurChitin global 0x8CF6DC -> game at +0x1C54 ->
+    GetVariables 0x453090 -> FindKey virtual `call [edx+4]` (vars_model
+    stubs it both sides).  Found: EQ inlines the value read
+    ([var+0x28], exe 0x4031a6 == ours' member read; CVariable::
+    m_intValue is static_assert-pinned at 0x28 both sides),
+    GT/LT call CVariable::GetIntValue 0x45B600 real (trivial getter on
+    the planted var).  Compare vs GetSpecifics 0x41E1F0 (trivial
+    getter on trig+2, real both sides).  Miss: EQ tests spec==0, GT
+    spec<0, LT spec>0 (a missing variable reads as 0).
+  - LOCALS: GetObjectType virtual slot +4 (STUB_PAGE vstub objpage
+    planted as the slot CONTENT on both sides -- ours declares it
+    virtual at the same slot, CGameObject.h:51) answers the planted
+    type byte; not TYPE_SPRITE -> FALSE tail.  Otherwise
+    GetLocalVariables 0x45B770 (exe body is `mov eax,[ecx+0x72b2]`)
+    -> FindKey -> same compares.
+
+The text fixture moves `this` to a lib big_block (0x7300): the LOCALS
+arm needs a locals pointer at this+0x72B2, far outside the 0x59a
+window, and big-block writes are excluded from the compared state.
+Known variables: game DOOR=5, game NEG=-3, locals DOOR=6 (KNOWN).
+The type byte is TYPE_SPRITE or one less (locals-notsprite); the
+locals pointer is planted only for sprite sets.  m_string1 gets a
+lib.new_chars(text) buffer overriding the locked empty cell (the
+prologue copy runs the intercepted CString path, which records
+nothing: its destinations are stack locals).
+
 Precedents: c44dc10 (sister dispatcher, g2 seam, dual plants,
 symmetric this_init re-snapshot), c401bd0 (stack-arg 'val' cell),
-c410b40 (rets_writes through a stack-arg slot).
+c410b40 (rets_writes through a stack-arg slot), c45ede0 (Lib+Vars
+construction order: dummy-this Machine, Lib, big_block this,
+m.this_addr reassign, Vars with KNOWN + area names).
 
 Expected verdict: EQUAL per set -- the only this-window bytes are the
 planted fields; the return value (TRUE/FALSE) is the compared output.
@@ -62,6 +98,9 @@ planted fields; the return value (TRUE/FALSE) is the compared output.
 
 import struct
 from pathlib import Path
+
+import lib_model
+import vars_model
 
 CASE = {
     'name': 'CGameAIBase::EvaluateStatusTrigger',
@@ -82,9 +121,20 @@ CASE = {
         'ta_ours': ('map', '?THREAD_ASYNCH@CGameObjectArray@@2EB'),
         'chitin_orig': 0x8CF6DC,
         'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+        # Text arms: Vars needs the chitin global too (same address as
+        # chitin_*; its write happens later in build, so it wins in the
+        # text sets, which never reach the release tail) and Lib needs
+        # the CString/CRT/operator-new stub keys.
+        **vars_model.EXTRA,
+        **lib_model.extra('cstring', 'crt_str', 'mem', 'mem_ours'),
     },
     'returns': 'u32',
 }
+
+# (list, NAME) -> value.  'DOOR'/'NEG'/'MISS' are the Right(6) of the
+# set names GLOBALDOOR/GLOBALNEG/GLOBALMISS (MakeUpper is a no-op on
+# them).  GLOBALMISS is deliberately not in the table.
+KNOWN = {('game', 'DOOR'): 5, ('game', 'NEG'): -3, ('locals', 'DOOR'): 6}
 
 # exe offsets, frozen (header comments / c44dc10 disasm).
 F54C_X, F550_X, RND_X = 0x54C, 0x550, 0x584
@@ -109,6 +159,7 @@ def build(side, inp, pe, addrs, ctx):
     off_id = layout.our_offsets(pdb, 'CGameObject')
     ab = layout.our_offsets(pdb, 'CGameAIBase')
     so = layout.our_offsets(pdb, 'CGameSprite')
+    off_sprite_locals = so['m_pLocalVariables'][0]
 
     def nested(*q):
         return layout.nested_offset(pdb, 'CGameSprite', q)
@@ -127,30 +178,59 @@ def build(side, inp, pe, addrs, ctx):
     s_hp_x, s_hp_u = S_HP_X, nested('m_baseStats', 'm_hitPoints')
     s_max_x, s_max_u = DS_MAXHP_X, nested('m_derivedStats', 'm_nMaxHitPoints')
 
-    this_addr = blk_alloc(0x59A)
     trig = blk_alloc(0x56)   # sizeof(CAITrigger) == 0x56 (pack(2))
     targ = blk_alloc(4)      # cell carrying the const CAITrigger& value
 
-    m = Machine(side, pe, addrs[side], 'thiscall', this_addr, 0x59A,
-                [('pTrigger', targ, 4, 'val')])
+    text = inp.get('text')
+    if text:
+        # String arms get a dummy in-window this first; Lib/big_block
+        # below replaces it (c45ede0 order).
+        m = Machine(side, pe, addrs[side], 'thiscall', blk_alloc(0x10), 0x10,
+                    [('pTrigger', targ, 4, 'val')])
+    else:
+        this_addr = blk_alloc(0x59A)
+        m = Machine(side, pe, addrs[side], 'thiscall', this_addr, 0x59A,
+                    [('pTrigger', targ, 4, 'val')])
 
     # G2 seam: the release tail's ReleaseShare `this` (the game's
-    # CGameObjectArray-owning CInfGame), SAME address both sides.
-    m.uc.mem_map(g2.AUX_LO, g2.AUX_SZ)
-    chitin = g2.aux_alloc(g2.CHITIN_SZ)
-    game = g2.aux_alloc(g2.GAME_SZ)
-    offs = g2.ours_g2_offsets(pdb) if side == 'ours' else None
-    g2.plant_g2(m, side, addrs, game, chitin,
-                {'tstop': 0, 'tcast': 0}, offs=offs)
+    # CGameObjectArray-owning CInfGame), SAME address both sides.  Text
+    # sets skip it: g2's aux region IS Lib's ARENA (both 0x13000000), and
+    # Vars below replants chitin/game itself -- the release tail only
+    # walks g_pBaldurChitin -> game (ReleaseShare is a stub that never
+    # dereferences), so Vars' planting covers it too.
+    if not text:
+        m.uc.mem_map(g2.AUX_LO, g2.AUX_SZ)
+        chitin = g2.aux_alloc(g2.CHITIN_SZ)
+        game = g2.aux_alloc(g2.GAME_SZ)
+        offs = g2.ours_g2_offsets(pdb) if side == 'ours' else None
+        g2.plant_g2(m, side, addrs, game, chitin,
+                    {'tstop': 0, 'tcast': 0}, offs=offs)
+    # THREAD_ASYNCH byte (release tail reads it; exe and ours images hold
+    # different file values, so plant it on both sides regardless).
     m.uc.mem_write(addrs['ta_' + side], bytes([0]))
+
+    if text:
+        # Text fixture (c45ede0 order): Lib allocates the big-block arena,
+        # `this` moves to a 0x7300 big block, Vars plants the game
+        # globals (chitin ptr at the gbaldur global, game ptr at
+        # chitin+0x1C54).  Vars resolves ours-side offsets from the PDB
+        # itself (object.type -> CGameObject::m_objectType, sprite.locals
+        # -> CGameSprite::m_pLocalVariables), matching the frozen exe
+        # dict on the orig side.
+        lib = lib_model.Lib(m, side, addrs)
+        this_addr = lib.big_block(0x7300)
+        m.this_addr = this_addr
+        game = vars_model.Vars(lib, pe, addrs, KNOWN, ('AR1000', 'AR2000'))
 
     # Preseeded heap, IDENTICAL order both sides: this vtable (+0xA4
     # GetTriggerSprite only -- commit-1 arms call no other virtual), the
     # sprite block (id at exe +0x5c AND ours' live m_id, hit points and
     # max hit points at the exe offsets AND ours' live nested offsets).
     gtspage = STUB_PAGE + 0x00
+    objpage = STUB_PAGE + 0x40   # CGameObject::GetObjectType virtual slot
     vt = bytearray(0xA8)
     vt[0xA4:0xA8] = struct.pack('<I', gtspage)
+    vt[4:8] = struct.pack('<I', objpage)
     thisvt = m.preseed_heap(0xA8, bytes(vt), 0)
     sb = bytearray(max(0x40, s_id_u + 4, s_hp_u + 2, s_max_u + 2))
     sb.extend(bytes(0x2000 - len(sb)))
@@ -162,16 +242,21 @@ def build(side, inp, pe, addrs, ctx):
         struct.pack_into('<h', sb, at, inp['stat'])
     spr = m.preseed_heap(len(sb), bytes(sb), 0)
 
-    # this-window plants: vtable, the three number fields the commit-1
-    # arms read (Delay/RandomNum), each at the exe offset AND ours'.
+    # this-window plants: vtable always (GetTriggerSprite in the numeric
+    # arms, GetObjectType in the text arms); the Delay/RandomNum numbers
+    # only in the numeric sets (the big-block this of the text arms never
+    # reads them), and this_init re-snapshot only there too (text sets
+    # keep the dummy ctor snapshot -- this_init is only the final_state
+    # replay baseline and text arms write nothing into this).
     w = m.uc.mem_write
     w(this_addr, struct.pack('<I', thisvt))
-    for xo, uo, val, kind in ((f54c_x, f54c_u, inp['f54c'], '<i'),
-                              (f550_x, f550_u, inp['f550'], '<h'),
-                              (rnd_x, rnd_u, inp['rand'], '<i')):
-        w(this_addr + xo, struct.pack(kind, val))
-        w(this_addr + uo, struct.pack(kind, val))
-    m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
+    if not text:
+        for xo, uo, val, kind in ((f54c_x, f54c_u, inp['f54c'], '<i'),
+                                  (f550_x, f550_u, inp['f550'], '<h'),
+                                  (rnd_x, rnd_u, inp['rand'], '<i')):
+            w(this_addr + xo, struct.pack(kind, val))
+            w(this_addr + uo, struct.pack(kind, val))
+        m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
 
     # trigger plants: m_triggerID/m_specificID/m_specific2 dual-planted.
     # The three CString slots (m_triggerCause.m_name at +6, m_string1
@@ -203,6 +288,27 @@ def build(side, inp, pe, addrs, ctx):
         w(trig + uo, struct.pack(kind, val))
     w(targ, struct.pack('<I', trig))
 
+    if text:
+        # Text sets override the m_string1 slots (exe +0x4E / ours'
+        # m_string1) with a REAL MFC buffer for the scope text; the
+        # prologue copy ctor (intercepted s_ctor_copy both sides) then
+        # makes its own copy via lib.put, so nothing in the arm reads the
+        # locked cell.  LOCALS arms also get the type byte
+        # (GetObjectType's answer, at the exe offset 4 AND ours' live
+        # m_objectType -- Vars resolved the same PDB value) and, when the
+        # set asks for a sprite, the locals hash pointer (GetLocalVariables
+        # is `mov eax,[ecx+0x72b2]` exe / m_pLocalVariables ours).
+        sptr = lib.new_chars(text.encode('ascii'))
+        w(trig + 0x4E, struct.pack('<i', sptr))
+        w(trig + to['m_string1'][0], struct.pack('<i', sptr))
+        tv = vars_model.TYPE_SPRITE if inp.get('sprite', 1) \
+            else vars_model.TYPE_SPRITE - 1
+        w(this_addr + (4 if side == 'orig' else off_id['m_objectType'][0]),
+          bytes([tv]))
+        if inp.get('sprite', 1):
+            lx = 0x72B2 if side == 'orig' else off_sprite_locals
+            w(this_addr + lx, struct.pack('<I', game.locals))
+
     # GetTriggerSprite (vtable slot 0x29 / byte 0xA4): answers ret 0 like
     # the real 0x45D050 (bNoRelease stays FALSE); rets_writes plants the
     # sprite pointer through the ppSprite stack slot, NULL when the set
@@ -223,6 +329,19 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['rs_' + side], 'conv': 'thiscall',
                 'nargs': 3, 'pop': 12, 'arg_masks': ta_mask,
                 'default': {'ret': 0}})
+    # CGameObject::GetObjectType (virtual slot +4, objpage; exe 0x45B680,
+    # `mov al,[ecx+4]; ret` over m_objectType -- src/CGameObject.cpp:145).
+    # Ours is the
+    # same virtual slot (src/CGameObject.h:51).  Stubbed both sides as a
+    # slot-content vstub answering the planted type byte -- only the
+    # LOCALS arm dispatches it (numeric arms never touch slot +4).
+    t_off = 4 if side == 'orig' else off_id['m_objectType'][0]
+
+    def getobjecttype(mch, raw):
+        return bytes(mch.uc.mem_read(raw[0] + t_off, 1))[0], None
+    m.add_stub({'name': 'CGameObject::GetObjectType', 'kind': 'code',
+                'addr': objpage, 'conv': 'thiscall',
+                'nargs': 0, 'pop': 0, 'action': getobjecttype})
     if side == 'orig':
         # KERNEL32 IAT 0x84713C = lstrlenA, hit by the exe's CString copy
         # ctor 0x7FC98F (locked src -> share pointer -> operator=(char
@@ -280,4 +399,36 @@ SETS = {
     'rand-gt-at-eq': dict(W, trig=0x4048, rand=17, spec=10, i2=8),
     'rand-lt-boundary': dict(W, trig=0x4049, rand=17, spec=10, i2=9),
     'rand-mismatch': dict(W, trig=0x4047, rand=17, spec=10, i2=5),
+    # ---- Commit 2: string-scope arms (GLOBAL 0x400F / GLOBALGT 0x4034 /
+    # GLOBALLT 0x4035 / LOCALS).  'text' switches build() to the Lib/Vars
+    # fixture; MakeUpper is a no-op on the already-uppercase names, so
+    # Right(GetLength()-6) yields exactly the KNOWN key.
+    # EQ: found -> value == spec; miss -> spec == 0 (bResult TRUE iff the
+    # specific matches zero).
+    'global-eq-true': dict(W, trig=0x400F, text='GLOBALDOOR', spec=5),
+    'global-eq-false': dict(W, trig=0x400F, text='GLOBALDOOR', spec=6),
+    'global-miss-spec0': dict(W, trig=0x400F, text='GLOBALMISS', spec=0),
+    'global-miss-spec5': dict(W, trig=0x400F, text='GLOBALMISS', spec=5),
+    # GT: found -> value > spec (signed, setg); miss -> spec < 0.
+    'global-gt-boundary': dict(W, trig=0x4034, text='GLOBALDOOR', spec=4),
+    'global-gt-at-eq': dict(W, trig=0x4034, text='GLOBALDOOR', spec=5),
+    'global-gt-miss-neg': dict(W, trig=0x4034, text='GLOBALMISS', spec=-1),
+    'global-gt-miss-zero': dict(W, trig=0x4034, text='GLOBALMISS', spec=0),
+    'global-gt-neg-value': dict(W, trig=0x4034, text='GLOBALNEG', spec=-4),
+    # LT: found -> value < spec (signed, setl); miss -> spec > 0.
+    'global-lt-boundary': dict(W, trig=0x4035, text='GLOBALDOOR', spec=6),
+    'global-lt-at-eq': dict(W, trig=0x4035, text='GLOBALDOOR', spec=5),
+    'global-lt-miss-pos': dict(W, trig=0x4035, text='GLOBALMISS', spec=1),
+    'global-lt-miss-zero': dict(W, trig=0x4035, text='GLOBALMISS', spec=0),
+    'global-lt-neg-value': dict(W, trig=0x4035, text='GLOBALNEG', spec=-2),
+    # LOCALS scope: GetObjectType gate (planted byte TYPE_SPRITE or one
+    # less) then the sprite's locals hash.  'sprite' defaults to 1.
+    'locals-eq-true': dict(W, trig=0x400F, text='LOCALSDOOR', spec=6,
+                           sprite=1),
+    'locals-notsprite': dict(W, trig=0x400F, text='LOCALSDOOR', spec=6,
+                             sprite=0),
+    'locals-gt-boundary': dict(W, trig=0x4034, text='LOCALSDOOR', spec=5,
+                               sprite=1),
+    'locals-miss-spec0': dict(W, trig=0x400F, text='LOCALSMISS', spec=0,
+                              sprite=1),
 }
