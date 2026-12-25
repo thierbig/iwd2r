@@ -10,11 +10,10 @@ Listing 0x4242b0..0x424603 (exe, boundaries verified) vs ours 0x48e820:
         0x4242f4; GetIniFileName is a       VIRTUAL slot 0xa0 of this's
         vtable call 0x4242db                vtable (exe vtable 0x847f90,
                                             slot holds 0x422de0)
-    if invalid (0x4242fa..0x424304)         NOT driven: the INI rets are
-        -> sValue.Format at 0x7faee8        scripted 15/1/15, always valid,
-        + WritePrivateProfileStringA        so the CString/rewrite arm is
-        0x42434a + ~CString 0x7fcc1a        skipped on both sides (arm is
-                                            identical text, value-only lane)
+    if invalid (0x4242fa..0x424304)         sets bad-priority-*: the text
+        -> sValue.Format at 0x7faee8        written back is compared
+        + WritePrivateProfileStringA        (lib_model's CString)
+        0x42434a + ~CString 0x7fcc1a
     SetThreadPriority(GetCurrentThread(),   IAT 0x8472f4/0x8472f8 via
         nAI) 0x424361                       edi/ebx
     if (!field_1A28 [this+0x1a28] word)     0x424379
@@ -22,7 +21,7 @@ Listing 0x4242b0..0x424603 (exe, boundaries verified) vs ours 0x48e820:
         -> GetPrivateProfileIntA(NT_SMOOTH_SOUND_KEY 0x8a6e94, def 1)
         != 0 -> SetThreadPriority(cur, 2)
     nMusic = GetPrivateProfileIntA(key      0x4243da; same Format arm,
-        0x8a6e7c, 15)                       scripted valid
+        0x8a6e7c, 15)                       both driven
     SetThreadPriority(m_hMusicThread        0x42445b, handle [this+0x38c]
         [this+0x38c], nMusic)
     L_top: if (m_bExitMainAIThread          [this+0x388] 0x42445d
@@ -76,10 +75,8 @@ iteration), the render/ai ramp arm (f19c += 5, SleepEx), the decay arm
 (f19c = max(f19c-1,0), SleepEx), the m_bAIStale==TRUE block and the
 skip arm, the WAIT_ABANDONED early return out of the ELSE arm (the
 stub-ret FLIP: WaitForSingleObject 0 vs 0x80 between sets), and the
-exit-path SuspendThread.  The CString/WritePrivateProfileStringA
-rewrite arm is excluded by construction (all three scripted INI rets
-are valid); it is a value-only lane behind identical source text on
-both sides.
+exit-path SuspendThread, and the rewrite of a priority outside 0..2 / 15.
+Every call argument is compared (handles, priorities, waits, sleeps).
 
 Comparison surface = stub stream + recorded flip writes + the member
 and static lanes: field_1A28, field_19C, m_bInAsynchronousUpdate,
@@ -116,6 +113,8 @@ write lanes, same member/static stores, no other writes on either side.
 
 import struct
 from pathlib import Path
+
+import lib_model
 
 # exe side: frozen offsets (CChitin unless noted).  ours: asserted live.
 NT_REL = 0xFA          # dwPlatformId
@@ -194,6 +193,9 @@ CASE = {
         'susp_ours': ('map', '?SuspendThread@@YAIPAX@Z'),
         'wait': 0x84731C,
         'wait_ours': ('map', '?WaitForSingleObject@@YAIPAXI@Z'),
+        'wpps': 0x847308,
+        'wpps_ours': ('map', '?WritePrivateProfileStringA@@YAHPBD000@Z'),
+        **lib_model.extra('cstring'),
         'sleep': 0x84733C,
         'sleep_ours': ('map', '?SleepEx@@YAIIH@Z'),
     },
@@ -251,6 +253,17 @@ def build(side, inp, pe, addrs, ctx):
                    struct.pack('<I', eng if inp['proj'] else eng + 0x1000))
 
     # -- stubs -------------------------------------------------------------
+    lib = lib_model.Lib(m, side, addrs)
+
+    def write_ini(_m, args):
+        return 1, [lib.chars(args[0]), lib.chars(args[1]), lib.chars(args[2]),
+                   args[3] == iniblk]
+    m.add_stub({'name': 'kernel32!WritePrivateProfileStringA',
+                'kind': 'iat' if side == 'orig' else 'code',
+                'addr': a('wpps'),
+                'conv': 'stdcall' if side == 'orig' else 'cdecl',
+                'nargs': 4, 'pop': 16 if side == 'orig' else 0,
+                'action': write_ini})
     def flips(spec_list):
         return [{'nth': n, 'addr': this + EXIT_REL}
                 for n, w in inp.get(spec_list, ()) if w == 'exit']
@@ -263,7 +276,7 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 0, 'pop': 0, 'default': {'ret': iniblk}})
     m.add_stub({'name': 'CChitin::AsynchronousUpdate (vslot 0x90)',
                 'kind': 'code', 'addr': a('au'), 'conv': 'thiscall',
-                'nargs': 5, 'pop': 20, 'arg_masks': [0] * 5,
+                'nargs': 5, 'pop': 20,
                 'default': {'ret': 0}})
     m.add_stub({'name': 'kernel32!GetPrivateProfileIntA',
                 'kind': 'iat' if side == 'orig' else 'code',
@@ -282,13 +295,13 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': a('stp'),
                 'conv': 'stdcall' if side == 'orig' else 'cdecl',
                 'nargs': 2, 'pop': 8 if side == 'orig' else 0,
-                'arg_masks': [0, 0], 'default': {'ret': 1}})
+                'default': {'ret': 1}})
     m.add_stub({'name': 'kernel32!ResetEvent',
                 'kind': 'iat' if side == 'orig' else 'code',
                 'addr': a('re'),
                 'conv': 'stdcall' if side == 'orig' else 'cdecl',
                 'nargs': 1, 'pop': 4 if side == 'orig' else 0,
-                'arg_masks': [0], 'default': {'ret': 1},
+                'default': {'ret': 1},
                 'flips': flips('re_flips')})
     m.add_stub({'name': 'kernel32!GetTickCount',
                 'kind': 'iat' if side == 'orig' else 'code',
@@ -300,19 +313,19 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': a('susp'),
                 'conv': 'stdcall' if side == 'orig' else 'cdecl',
                 'nargs': 1, 'pop': 4 if side == 'orig' else 0,
-                'arg_masks': [0], 'default': {'ret': 0}})
+                'default': {'ret': 0}})
     m.add_stub({'name': 'kernel32!WaitForSingleObject',
                 'kind': 'iat' if side == 'orig' else 'code',
                 'addr': a('wait'),
                 'conv': 'stdcall' if side == 'orig' else 'cdecl',
                 'nargs': 2, 'pop': 8 if side == 'orig' else 0,
-                'arg_masks': [0, 0], 'rets': inp['wait_rets']})
+                'rets': inp['wait_rets']})
     m.add_stub({'name': 'kernel32!SleepEx',
                 'kind': 'iat' if side == 'orig' else 'code',
                 'addr': a('sleep'),
                 'conv': 'stdcall' if side == 'orig' else 'cdecl',
                 'nargs': 2, 'pop': 8 if side == 'orig' else 0,
-                'arg_masks': [0, 0], 'default': {'ret': 0}})
+                'default': {'ret': 0}})
     return m
 
 
@@ -321,6 +334,10 @@ W = dict(exit0=0, proj=0, rnd=20, f19c=10, ais=0,
          re_flips=[])
 
 SETS = {
+    # priorities outside 0..2 and 15 are replaced by 15 and written back
+    'bad-priority-high': dict(W, exit0=1, ini_rets=[3, 1, 16]),
+    'bad-priority-negative': dict(W, exit0=1, ini_rets=[0xFFFFFFFF, 0, 0x80000000]),
+    'low-priority': dict(W, exit0=1, ini_rets=[0, 1, 2]),
     # flag pre-planted: init section only, no loop body
     'exit-planted': dict(W, exit0=1),
     # one full else-arm iteration on the ramp branch (f19c 10->15,

@@ -219,6 +219,56 @@ def _signed(v):
     return ctypes.c_int32(v).value
 
 
+def _text_at(m, ptr):
+    """Bytes up to the NUL at a character pointer ('' for NULL)."""
+    out = bytearray()
+    while ptr:
+        b = m.uc.mem_read(ptr + len(out), 1)[0]
+        if not b:
+            break
+        out.append(b)
+    return bytes(out)
+
+
+# CAIObjectType (0x3C bytes) and CAIAction (0xD6), the exe's layout and, by
+# the static_asserts in CAIAction.h, ours: (name, offset, format), 's' a CString.
+AITYPE_FIELDS = (
+    ('m_sName', 0x00, 's'), ('m_nEnemyAlly', 0x04, 'B'), ('m_nGeneral', 0x05, 'B'),
+    ('m_nRace', 0x06, 'B'), ('m_nSubRace', 0x07, 'B'), ('m_nClass', 0x08, 'B'),
+    ('m_nInstance', 0x0A, 'i'), ('m_SpecialCase', 0x0E, '5s'), ('m_nSpecific', 0x13, 'B'),
+    ('m_nGender', 0x14, 'B'), ('m_nAlignment', 0x15, 'B'), ('m_nAvClass', 0x16, 'B'),
+    ('m_nClassMask', 0x18, 'i'), ('m_nLocationType', 0x1C, 'i'), ('m_ptCenter', 0x20, '2i'),
+    ('m_nRadius', 0x28, 'i'), ('m_rect', 0x2C, '4i'))
+ACTION_FIELDS = (
+    ('m_actionID', 0x00, 'h'), ('m_actorID', 0x02, AITYPE_FIELDS),
+    ('m_acteeID', 0x3E, AITYPE_FIELDS), ('m_acteeID2', 0x7A, AITYPE_FIELDS),
+    ('m_specificID', 0xB6, 'i'), ('m_specificID2', 0xBA, 'i'), ('m_specificID3', 0xBE, 'i'),
+    ('m_string1', 0xC2, 's'), ('m_string2', 0xC6, 's'), ('m_dest', 0xCA, '2i'),
+    ('m_internalFlags', 0xD2, 'I'))
+
+
+def decode(m, blob, fields=ACTION_FIELDS, base=0, prefix=''):
+    """The non-zero members of an object by name, padding left out and strings
+    by content.  `blob` is the object's bytes: an argument passed by value
+    (`struct.pack('<%dI' % n, *raw[1:1 + n])`) or a read of memory.  An object
+    type without a location leaves its place members unset, so they are skipped."""
+    out = []
+    if fields is AITYPE_FIELDS and not struct.unpack_from('<i', blob, base + 0x1C)[0]:
+        fields = fields[:-3]
+    for name, off, fmt in fields:
+        if isinstance(fmt, tuple):
+            out += decode(m, blob, fmt, base + off, prefix + name + '.')
+            continue
+        if fmt == 's':
+            val = _text_at(m, struct.unpack_from('<I', blob, base + off)[0])
+        else:
+            val = struct.unpack_from('<' + fmt, blob, base + off)
+            val = val[0] if len(val) == 1 else val
+        if any(val if isinstance(val, (bytes, tuple)) else (val,)):
+            out.append(f'{prefix}{name}={val}')
+    return out
+
+
 class Lib:
     """The model bound to one machine.
 

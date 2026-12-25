@@ -13,7 +13,7 @@ SUCCESS(0): actee.Set(pSprite->GetAIType()) (GetAIType is the CGameObject
 virtual const-ref slot +0x10 on both images, dispatched through a planted
 sprite vtable into a shared vstub returning a planted CAIObjectType blob),
 actee.m_nInstance = -1, actee.m_sName = CString(""), GroupAction(
-GROUPATTACK actee, TRUE, NULL) and GroupAction(ATTACK target, TRUE,
+GROUPATTACK actee, TRUE, NULL) and GroupAction(ATTACK target, FALSE,
 &leaderAction) with the CAIAction by-value blob on the stack, then
 ReleaseShare(iObject, THREAD_ASYNCH, INFINITE); a non-SUCCESS exit of
 the retry loop drives NO GroupAction and NO ReleaseShare.  With count
@@ -23,15 +23,9 @@ Stub seams:
 1.  GroupAction is stubbed on both sides (exe 0x404D00, ours map
     ?GroupAction@CAIGroup@@QAEXVCAIAction@@HPAV2@@Z) -- its real body
     walks the whole member list through GetShare/FeedBack and would
-    multiply the blast radius.  thiscall, 56 stack args (0xD8 action
-    blob = 54 dwords + override + leaderAction), pop 224.  The action
-    blob cells are masked to 0 except cell 1 (mask 0xFFFF = the
-    m_actionID word: GROUPATTACK vs ATTACK is the semantic payload of
-    the row) -- the remaining blob bytes are exe-side stack garbage /
-    image-local CString singleton pointers that no mask can compare
-    across images; override is compared for real (TRUE); the
-    leaderAction cell is compared on 'single' (NULL == NULL) and masked
-    on the multi sets (&leaderAction is a per-frame stack address).
+    multiply the blast radius.  thiscall, 56 stack args (the 0xD6-byte
+    action = 54 cells, override, leaderAction), pop 224.  The action and
+    the leader's action are compared member by member (lib_model.decode).
 2.  GetShare / ReleaseShare (exe 0x599A50 / 0x599E70, ours map) are
     stubbed with the c405a10 contract: the THREAD_ASYNCH byte slot is
     masked 0xFF (ours loads the planted constant byte over a dirty
@@ -58,7 +52,7 @@ Stub seams:
 
 Undriven: nothing reachable is left out -- the early-out (empty list),
 the single-member arm (leaderAction NULL compared), the multi SUCCESS
-path with two retry codes (GROUPATTACK then ATTACK with a masked
+path with two retry codes (GROUPATTACK then ATTACK with
 &leaderAction, ReleaseShare fired), and the multi non-SUCCESS bail
 (no GroupAction / no ReleaseShare) are all driven.
 
@@ -69,12 +63,13 @@ can produce, so the fixtures keep the list consistent and the guard
 forms are documented here rather than forced apart.  Ours carries a
 FIXME above the leaderAction construction (constructed just for the
 call) -- that is a code-shape remark, not a behavior difference: both
-sides build the ATTACK action and pass &leaderAction, which the masked
-cell + compared actionID/override cells cover.
+sides build the ATTACK action and pass &leaderAction.
 """
 
 import struct
 from pathlib import Path
+
+import lib_model
 
 # exe-side seams, frozen listing literals (decompile 4088C0.c / c405a10)
 EXE_HEAD = 0xA          # CAIGroup m_memberList.m_pNodeHead
@@ -183,17 +178,16 @@ def build(side, inp, pe, addrs, ctx):
 
     m.uc.mem_write(b1, pack('<I', inp['iobj'] & 0xFFFFFFFF))
 
-    # leaderAction cell: compared on 'single' (NULL == NULL), masked on
-    # the multi sets (&leaderAction is a per-frame stack address)
-    la_mask = 0 if inp['la_cmp'] is None else None
+    # The action travels by value (0xD6 bytes, 54 cells); it and the leader's
+    # action behind the last argument are compared member by member.
+    def group_action(mach, raw):
+        value = pack('<54I', *(v & 0xFFFFFFFF for v in raw[1:55]))
+        leader = raw[56] and lib_model.decode(mach, bytes(mach.uc.mem_read(raw[56], 0xD6)))
+        return 0, [raw[0] == this, lib_model.decode(mach, value), raw[55], leader]
 
     m.add_stub({'name': 'CAIGroup::GroupAction', 'kind': 'code',
                 'addr': addrs['ga_' + side], 'conv': 'thiscall',
-                'nargs': 56, 'pop': 224,
-                # receiver; actionID word; 0xD8-8 blob bytes uncomparable;
-                # override; leaderAction
-                'arg_masks': [None, 0xFFFF] + [0] * 53 + [None, la_mask],
-                'default': {'ret': 0}})
+                'nargs': 56, 'pop': 224, 'action': group_action})
 
     gd = {'name': 'CGameObjectArray::GetShare', 'kind': 'code',
           'addr': addrs['gs_' + side], 'conv': 'thiscall',
@@ -235,14 +229,14 @@ def build(side, inp, pe, addrs, ctx):
     return m
 
 
-W = dict(count=2, iobj=0x1234, ea=2, cls=3, inst=7, gd=None, la_cmp=None)
+W = dict(count=2, iobj=0x1234, ea=2, cls=3, inst=7, gd=None)
 
 SETS = {
     # empty list: guard early-out on both sides, zero stub events
     'empty': dict(W, count=0),
     # single member: one GroupAction(ATTACK, TRUE, NULL); the NULL
-    # leaderAction cell is compared for real
-    'single': dict(W, count=1, la_cmp=0),
+    # leaderAction cell is compared
+    'single': dict(W, count=1),
     # multi: GetShare retries SHARED(4) -> DENIED(5) then exhausts to
     # SUCCESS(0): GROUPATTACK then ATTACK(&leaderAction) + ReleaseShare
     'multi-retry': dict(W, gd=[4, 5]),

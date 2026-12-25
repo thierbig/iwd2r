@@ -150,6 +150,20 @@ CASE = {
 }
 
 
+def _msg_ctor(m, raw):
+    # Ours constructs the message out of line: write what the arguments of
+    # the call say, so a wrong value, scope, name or id shows up as DIFF.
+    u32 = lambda a: struct.unpack('<I', m.uc.mem_read(a, 4))[0]
+    this, name, scope, value, inc, caller, target, flags = raw
+    for off, size, v in ((4, 4, target), (8, 4, caller),
+                         (0xC, 4, u32(scope)), (0x10, 4, u32(name)),
+                         (0x14, 4, value), (0x18, 1, inc & 0xFF),
+                         (0x19, 4, flags)):
+        m.uc.mem_write(this + off, (v & 0xFFFFFFFF).to_bytes(4, 'little')[:size])
+        m._rec_write(this + off, size, v)
+    return this, None
+
+
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
@@ -188,26 +202,6 @@ def build(side, inp, pe, addrs, ctx):
     PVAR = m.preseed_heap(0x30, bytes(0x30), 0)
     NB_MSG = m.preseed_heap(0x50, bytes(0x50), 0)
     m.uc.mem_write(PVAR + 0x28, struct.pack('<I', inp['pvar0']))
-    if inp['newseq'] != 'none':
-        # The message body's final content: the exe builds it inline (real
-        # runtime writes land in its write log); ours goes through the
-        # stubbed CMessageSetVariable ctor (real code would AddRef the
-        # shared blobs, an out-of-scope asymmetry).  final_state() replays
-        # the WRITE LOG onto the init snapshots, so the ctor's net effect
-        # is modeled as write-log entries: ids at +4/+8, the shared
-        # CString data pointers at +0xC (sScope -> LSC) and +0x10 (sName
-        # -> RST -- the exe tail 0x46074b assigns scope/name in that
-        # order), nValue at +0x14.  Write sequences therefore differ by
-        # design; sets report EQUAL(state).
-        from machine import HEAP_LO
-        off = NB_MSG - HEAP_LO
-        m.writes.extend([
-            ('heap', off + 4, 4, inp['id']),
-            ('heap', off + 8, 4, inp['id']),
-            ('heap', off + 0xC, 4, LSC),
-            ('heap', off + 0x10, 4, RST),
-            ('heap', off + 0x14, 4, inp['nValue']),
-        ])
     GVH = m.preseed_heap(0x10, bytes(0x10), 0)
     LVH = m.preseed_heap(0x10, bytes(0x10), 0)
 
@@ -381,9 +375,9 @@ def build(side, inp, pe, addrs, ctx):
     if side == 'ours':
         m.add_stub({'name': 'CMessageSetVariable::CMessageSetVariable',
                     'kind': 'code', 'addr': addrs['msgctor_ours'],
-                    'conv': 'thiscall', 'nargs': 8, 'pop': 32,
-                    'arg_masks': [0] * 9, 'inline_ok': True,
-                    'default': {'ret': 0}})
+                    'conv': 'thiscall', 'nargs': 7, 'pop': 28,
+                    'arg_masks': [0] * 8, 'inline_ok': True,
+                    'action': _msg_ctor})
     return m
 
 

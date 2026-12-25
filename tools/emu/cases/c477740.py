@@ -173,11 +173,29 @@ SETS = {
     # 10 and 4*9/3=12: sqrt(244)=15.62 -> 16 (0x477D0B fadd 0.5), 12 below.
     's13-ellipse-round': dict(state=3, sel=(100, 200, 110, 209),
                               movedest=(800, 600)),
+    # the radius is rounded to nearest: sqrt(20^2+13^2) = 23.85 -> 24.
+    's10b-ellipse-round': dict(state=3, sel=(100, 200, 120, 210),
+                               movedest=(1000, 2000)),
+    # a selection dragged up and left, clamped to the view.
+    's05b-hl-negative': dict(sel=(300, 400, -50, -20)),
     # portraits: GetShare(portrait 5) -> RenderDamageArrow -> ReleaseShare.
     's11-damage': dict(nchars=1, gcount=1, gcid=987654, share=['h'], pp=[5]),
     # 2nd CInfRender returns RENDER_MESSAGESCREEN (2) -> early-out past walks.
     's12-messagescreen': dict(cinfr=[0, 2]),
 }
+
+
+def _content(i, n):
+    # A rect or size built in the frame: its address says nothing, so the n
+    # LONGs behind argument i are recorded instead (raw[0] is the receiver).
+    def act(m, raw):
+        rec = ['0x%08x' % v for v in raw]
+        rec[0] = 'this'
+        rec[i] = struct.unpack('<%di' % n, m.uc.mem_read(raw[i], 4 * n))
+        if i == 2:
+            rec[1] = struct.unpack('<2i', m.uc.mem_read(raw[1], 8))
+        return 0, rec
+    return act
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -368,11 +386,11 @@ def build(side, inp, pe, addrs, ctx):
         dict(name='CInfinity::DrawHighlightRect', kind='code',
              addr=addrs['drawhl_' + side], conv='thiscall',
              nargs=3, pop=12, default={'ret': 0},
-             arg_masks=[None, 0, None, None]),
+             arg_masks=[None, 0, None, None], action=_content(1, 4)),
         dict(name='CInfinity::DrawEllipse', kind='code',
              addr=addrs['drawel_' + side], conv='thiscall',
              nargs=3, pop=12, default={'ret': 0},
-             arg_masks=[None, None, 0, None]),
+             arg_masks=[None, None, 0, None], action=_content(2, 2)),
         dict(name='CTimerWorld::StartTime', kind='code',
              addr=addrs['starttime_' + side], conv='thiscall',
              nargs=0, pop=0, default={'ret': 0}, arg_masks=[0]),

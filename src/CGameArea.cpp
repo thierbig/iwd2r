@@ -6250,7 +6250,8 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
                 int height = abs(m_selectSquare.Height());
 
                 CSize axes;
-                axes.cx = static_cast<LONG>(sqrt(width * width + (4 * height / 3) * (4 * height / 3)) + 0.5);
+                // The length is rounded to nearest (fadd 0.5 at 0x477D0B).
+                axes.cx = static_cast<LONG>(sqrt(static_cast<double>(width * width + (4 * height / 3) * (4 * height / 3))) + 0.5);
                 axes.cy = 3 * axes.cx / 4;
                 m_cInfinity.DrawEllipse(m_moveDest, axes, RGB(0, 255, 0));
             }
@@ -6371,7 +6372,7 @@ void CGameArea::SetApproachingDusk()
 // 0x478490
 void CGameArea::SetDawn(BYTE nIntensity, BOOLEAN bPlayDayNightMovie)
 {
-    m_sndAmbientDayVolume = static_cast<WORD>(nIntensity * m_headerSound.m_dayAmbientVolume / 256);
+    m_sndAmbientDayVolume = static_cast<WORD>(nIntensity * (m_headerSound.m_dayAmbientVolume & 0xFFFF) / 256);
     if (m_sndAmbientDay.IsSoundPlaying()) {
         m_sndAmbientDay.SetVolume(m_sndAmbientVolume * m_sndAmbientDayVolume / 100);
     } else {
@@ -6393,7 +6394,11 @@ void CGameArea::SetDawn(BYTE nIntensity, BOOLEAN bPlayDayNightMovie)
         }
     }
 
-    m_sndAmbientNightVolume = static_cast<WORD>(nIntensity * m_headerSound.m_nightAmbientVolume / 256);
+    // 0x478788-0x47879C: as in SetDusk the night volume is what the day leaves,
+    // (WORD)nightVol - (WORD)((n * nightVol) >> 8): the night ambient fades out
+    // as the dawn intensity rises.
+    m_sndAmbientNightVolume = static_cast<WORD>(static_cast<WORD>(m_headerSound.m_nightAmbientVolume)
+        - static_cast<WORD>((nIntensity * m_headerSound.m_nightAmbientVolume) >> 8));
     if (m_sndAmbientNight.IsSoundPlaying()) {
         m_sndAmbientNight.SetVolume(m_sndAmbientVolume * m_sndAmbientNightVolume / 100);
     } else {

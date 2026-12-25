@@ -621,7 +621,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
             if (nTotalBytes != 0) {
                 v1 = PROGRESSBAR_FOREGROUND_START_X
                     + PROGRESSBAR_FOREGROUND_X_OFFSET
-                    + static_cast<LONG>(static_cast<float>(nBytesCopied) / static_cast<float>(nTotalBytes) * static_cast<float>(PROGRESSBAR_BACKGROUND_SIZE_X - PROGRESSBAR_FOREGROUND_X_OFFSET));
+                    + static_cast<LONG>(static_cast<double>(static_cast<float>(nBytesCopied)) / static_cast<float>(nTotalBytes) * static_cast<float>(PROGRESSBAR_BACKGROUND_SIZE_X - PROGRESSBAR_FOREGROUND_X_OFFSET));
             } else {
                 v1 = PROGRESSBAR_FOREGROUND_START_X + PROGRESSBAR_FOREGROUND_X_OFFSET;
             }
@@ -730,7 +730,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                                 mosaicRect.right = mosSize.cx;
                                 mosaicRect.bottom = mosSize.cy;
 
-                                if (static_cast<float>(nCopied) / static_cast<float>(nToCopy) >= 0.99
+                                if (static_cast<double>(static_cast<float>(nCopied)) / static_cast<float>(nToCopy) >= 0.99
                                     || (bWaitingArea == TRUE && rand() % 16 > 8)) {
                                     m_mosMinibarSkullHighlighted.Render(CVIDINF_SURFACE_BACK,
                                         x + nStartX + MINIBAR_SKULL_START_X,
@@ -751,7 +751,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
 
                                 INT nLength = MINIBAR_FOREGROUND_START_X + nStartX + MINIBAR_FOREGROUND_FORCE_DISPLAY_SIZE_X;
                                 if (nToCopy != 0) {
-                                    nLength += static_cast<INT>(static_cast<float>(nCopied) / static_cast<float>(nToCopy) * static_cast<float>(dword_8A7C14 - MINIBAR_FOREGROUND_FORCE_DISPLAY_SIZE_X));
+                                    nLength += static_cast<INT>(static_cast<double>(static_cast<float>(nCopied)) / static_cast<float>(nToCopy) * static_cast<float>(dword_8A7C14 - MINIBAR_FOREGROUND_FORCE_DISPLAY_SIZE_X));
                                 }
 
                                 m_mosMinibarForeground.GetSize(mosSize, TRUE);
@@ -843,7 +843,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                         mosaicRect.right = mosSize.cx;
                         mosaicRect.bottom = mosSize.cy;
 
-                        if (static_cast<float>(nBytesCopied) / static_cast<float>(nTotalBytes) >= 0.99f) {
+                        if (static_cast<double>(static_cast<float>(nBytesCopied)) / static_cast<float>(nTotalBytes) >= 0.99) {
                             m_mosProgressBarSkullHighlighted.Render(CVIDINF_SURFACE_BACK,
                                 x + PROGRESSBAR_SKULL_START_X,
                                 y + PROGRESSBAR_SKULL_START_Y,

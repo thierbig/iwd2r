@@ -136,7 +136,7 @@ CASE = {
         'csassign_orig': 0x7FCD57,
         'csassign_ours': ('map', '??4CString@@QAEAAV0@PBD@Z'),
     },
-    'returns': 'void',
+    'returns': 'u32',
 }
 
 SETS = {

@@ -652,7 +652,7 @@ BOOL CDimm::DirectoryCopyFiles(const CString& sSource, const CString& sDest)
         sResolvedDest = sDest;
     }
 
-    if (!WriteSetUp(sResolvedDest + "foo.bar", sTemp)) {
+    if (!WriteSetUp(sDest + "foo.bar", sTemp)) {
         return FALSE;
     }
 
