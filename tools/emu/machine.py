@@ -867,6 +867,53 @@ class Machine:
             uc.mem_write(lst + 0xC, struct.pack('<i', cnt))
             self._rec_write(lst + 0xC, 4, cnt)
             retval = struct.unpack('<I', uc.mem_read(node + 8, 4))[0]
+        elif action == 'add_tail':
+            # thiscall CObList::AddTail(void*) primitive, sibling of
+            # 'remove_at'/'remove_head' above: append one node to the
+            # list in ECX -- MFC's CObList::AddTail (exe 0x7FBE4E, whose
+            # NewNode 0x7FB2C1 holds the m_nCount++) bump-allocates a
+            # zeroed node {pNext +0, pPrev +4, data +8}, stores pNext=0,
+            # pPrev=old tail, data=arg, then links the old tail's pNext
+            # (or the head on an empty list), bumps the count and moves
+            # the tail -- exactly the store order ours inlines
+            # (CChitin::AddEngine ours 0x4a20a0: operator new(0xC), the
+            # same zeroed ctor block, then the identical sequence
+            # against the embedded CObList at +0x54), so the recorded
+            # write streams line up address-for-address when the exe
+            # calls the real helper while ours has no call at all.
+            # Same node/list layout as 'remove_at'; returns NULL.
+            lst = uc.reg_read(UC_X86_REG_ECX)
+            elem = stack_args[0]
+            node = self._bump(12)
+            uc.mem_write(node, b'\0' * 12)
+            self._rec_write_bytes(node, b'\0' * 12)
+            self._rec_write(node, 4, 0)                # pNext = NULL
+            self._rec_write(node + 4, 4, 0)            # pPrev = NULL
+            uc.mem_write(node + 8, struct.pack('<I', elem))
+            self._rec_write(node + 8, 4, elem)         # data = arg
+            tail = struct.unpack('<I', uc.mem_read(lst + 8, 4))[0]
+            uc.mem_write(node + 4, struct.pack('<I', tail))
+            self._rec_write(node + 4, 4, tail)         # pPrev = old tail
+            cnt = (struct.unpack('<i', uc.mem_read(lst + 0xC, 4))[0] + 1) \
+                & 0xFFFFFFFF
+            if tail:
+                # non-empty: ours 0x4a20e2 pNext link, 0x4a20e4 count,
+                # 0x4a20e8 tail
+                uc.mem_write(tail, struct.pack('<I', node))
+                self._rec_write(tail, 4, node)
+                uc.mem_write(lst + 0xC, struct.pack('<I', cnt))
+                self._rec_write(lst + 0xC, 4, cnt)
+                uc.mem_write(lst + 8, struct.pack('<I', node))
+                self._rec_write(lst + 8, 4, node)
+            else:
+                # empty: ours 0x4a20f0 count, 0x4a20f3 head, 0x4a20f6 tail
+                uc.mem_write(lst + 0xC, struct.pack('<I', cnt))
+                self._rec_write(lst + 0xC, 4, cnt)
+                uc.mem_write(lst + 4, struct.pack('<I', node))
+                self._rec_write(lst + 4, 4, node)
+                uc.mem_write(lst + 8, struct.pack('<I', node))
+                self._rec_write(lst + 8, 4, node)
+            retval = 0
         elif action == 'write_args':
             # e.g. SetRect(lprc, lprc+1..): store args[1:] as dwords through args[0]
             ptr = stack_args[0]
