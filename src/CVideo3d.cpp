@@ -1450,7 +1450,6 @@ BOOL CVidMode::DrawLine3d(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, const CRec
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
     CVideo3d::glBegin(GL_LINES);
-    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
     if (nXFrom > nXTo || nYFrom > nYTo) {
         CVideo3d::glVertex3f(static_cast<float>(nXTo) + CVideo3d::SUB_PIXEL_SHIFT,
