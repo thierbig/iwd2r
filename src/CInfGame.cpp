@@ -5135,7 +5135,7 @@ BOOL CInfGame::SelectCharacter(LONG characterId, BOOLEAN bPlaySelectSound)
     SHORT nPortrait = GetCharacterPortraitNum(characterId);
 
     if (nPortrait == -1) {
-        if (!IsAlly(characterId) || !IsFamiliar(characterId)) {
+        if (!IsAlly(characterId) && !IsFamiliar(characterId)) {
             return FALSE;
         }
     }
@@ -5764,7 +5764,8 @@ void CInfGame::EnablePortrait(BYTE nControlId, BOOL bEnable)
 BOOLEAN CInfGame::ExtendedDayNightAreaActive()
 {
     for (int index = 0; index < CINFGAME_MAX_AREAS; index++) {
-        if ((m_gameAreas[index]->m_header.m_areaType & 0x40) != 0) {
+        if (m_gameAreas[index] != NULL
+            && (m_gameAreas[index]->m_header.m_areaType & 0x40) != 0) {
             return TRUE;
         }
     }
@@ -6457,7 +6458,7 @@ void CInfGame::StepAnimation(BYTE direction)
                             for (SHORT nDirection = 0; nDirection <= 15; nDirection++) {
                                 pSprite->GetAnimation()->ChangeDirection(nDirection);
 
-                                for (INT nFrame = 0; nFrame < 40; nFrame--) {
+                                for (INT nFrame = 0; nFrame < 40; nFrame++) {
                                     pSprite->GetAnimation()->CalculateFxRect(rFx, ptRef, pSprite->m_posZ);
                                     pSprite->GetAnimation()->IncrementFrame();
                                 }
@@ -6482,7 +6483,7 @@ void CInfGame::StepAnimation(BYTE direction)
                             for (SHORT nDirection = 0; nDirection <= 15; nDirection++) {
                                 pSprite->GetAnimation()->ChangeDirection(nDirection);
 
-                                for (INT nFrame = 0; nFrame < 40; nFrame--) {
+                                for (INT nFrame = 0; nFrame < 40; nFrame++) {
                                     pSprite->GetAnimation()->CalculateFxRect(rFx, ptRef, pSprite->m_posZ);
                                     pSprite->GetAnimation()->IncrementFrame();
                                 }
@@ -7483,7 +7484,7 @@ void CInfGame::ApplyVolumeSliders(BOOLEAN a2)
     g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(3, m_cOptions.m_nVolumeSFX);
     g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(4, m_cOptions.m_nVolumeSFX);
     g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(5, m_cOptions.m_nVolumeSFX);
-    g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(2, m_cOptions.m_nVolumeVoices);
+    g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(6, m_cOptions.m_nVolumeVoices);
 
     for (int k = 7; k < 13; k++) {
         g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(k, m_cOptions.m_nVolumeVoices);
@@ -11030,7 +11031,7 @@ BOOLEAN CInfGame::GetGameSpyCharacterInformation(INT nCharacterSlot, CString& sN
     BYTE nClass = pSprite->m_derivedStats.GetBestClass();
 
     sName = pSprite->GetName();
-    ruleTables.GetRaceStringMixed(pSprite->m_liveTypeAI.m_nRace, sClass, 0);
+    ruleTables.GetRaceStringMixed(pSprite->m_liveTypeAI.m_nRace, sRace, 0);
     ruleTables.GetClassStringGameSpy(nClass, pSprite->m_baseStats.m_specialization, sClass);
 
     sTemp.Format("/%d", pSprite->m_derivedStats.m_nLevel);
@@ -11484,6 +11485,8 @@ SHORT CInfGame::TakeItemFromStore(const CResRef& cResStore, const CResRef& cResI
                     if (g_pChitin->cNetwork.GetSessionHosting()) {
                         pStore->RemoveItemExt(cResItem, tempItem.m_flags, -1, 1, NULL);
                     }
+
+                    removed++;
                 }
 
                 if (!g_pChitin->cNetwork.GetSessionHosting()) {

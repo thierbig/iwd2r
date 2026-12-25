@@ -1344,7 +1344,7 @@ CVidPalette* CGameAnimationTypeCharacter::GetAnimationPalette(BYTE range)
         // __LINE__: 19185
         UTIL_ASSERT(m_currentVidCell != NULL);
 
-        if (!m_falseColor) {
+        if (m_falseColor) {
             return &m_charPalette;
         }
 
