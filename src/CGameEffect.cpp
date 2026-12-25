@@ -10629,7 +10629,7 @@ BOOL CGameEffectDisease::ApplyEffect(CGameSprite* pSprite)
         pSprite->m_bonusStats.m_nINT -= static_cast<SHORT>(m_effectAmount);
         return TRUE;
     case 8:
-        pSprite->m_bonusStats.m_nINT -= static_cast<SHORT>(m_effectAmount);
+        pSprite->m_bonusStats.m_nWIS -= static_cast<SHORT>(m_effectAmount);
         return TRUE;
     case 9:
         pSprite->m_bonusStats.m_nCHR -= static_cast<SHORT>(m_effectAmount);
