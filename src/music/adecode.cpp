@@ -66,10 +66,10 @@ static void untransform_all(AudioDecoder* ad);
 static inline void requireBits(AudioDecoder* ad, int n);
 static inline void dropBits(AudioDecoder* ad, int n);
 
-// 0x539E58
+// 0x8BDCF8
 static int AudioDecoder_cnt = 0;
 
-// 0x539E60
+// 0x8BDD00
 static ReadBandFunc ReadBand_tbl[32] = {
     ReadBand_Fmt0,
     ReadBand_Fail,
@@ -105,19 +105,19 @@ static ReadBandFunc ReadBand_tbl[32] = {
     ReadBand_Fail,
 };
 
-// 0x6730D0
+// 0xA0DFC8
 static unsigned char pack11_2[128];
 
-// 0x673150
+// 0xA0E050
 static unsigned char pack3_3[32];
 
-// 0x673170
+// 0xA0E070
 static unsigned short pack5_3[128];
 
-// 0x673270
+// 0xA0E048
 static unsigned char* AudioDecoder_scale0;
 
-// 0x673274
+// 0xA0E04C
 static unsigned char* AudioDecoder_scale_tbl;
 
 // 0x7C8770

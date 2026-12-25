@@ -273,7 +273,10 @@ void CProjectileSingleTarget::Render(CGameArea* pArea, CVidMode* pVidMode, int a
         dwFlags |= 0x4;
     }
 
-    if (field_1D8 > 1) {
+    // The original compares +0x1D8 and +0x1DA as signed WORDs (0x57859B,
+    // 0x578671).
+    const SHORT nDirections = static_cast<SHORT>(field_1D8);
+    if (nDirections > 1) {
         SetSequenceDirection(NULL);
     }
 
@@ -304,13 +307,14 @@ void CProjectileSingleTarget::Render(CGameArea* pArea, CVidMode* pVidMode, int a
         ptPos.y += m_pArea->GetHeightOffset(m_pos, m_listType);
     }
 
-    if (field_1DA > CGameSprite::DIR_N) {
+    const SHORT nDirection = static_cast<SHORT>(field_1DA);
+    if (nDirection > CGameSprite::DIR_N) {
         rBounds.left = ptReference.x - rFx.right + ptPos.x + rFx.left;
     } else {
         rBounds.left = ptPos.x - ptReference.x;
     }
 
-    if (field_1DA > CGameSprite::DIR_W && field_1DA < CGameSprite::DIR_E) {
+    if (nDirection > CGameSprite::DIR_W && nDirection < CGameSprite::DIR_E) {
         if (field_1D4) {
             ptReference.y = rFx.bottom - rFx.top - ptReference.y;
             rBounds.top = ptPos.y - m_posZ - ptReference.y;
@@ -335,11 +339,11 @@ void CProjectileSingleTarget::Render(CGameArea* pArea, CVidMode* pVidMode, int a
 
     // Mirrored past north, and between west and east, when the projectile
     // allows it (+0x2A1, +0x2A0).
-    if (field_1DA > CGameSprite::DIR_N && field_2A1 == 1) {
+    if (nDirection > CGameSprite::DIR_N && field_2A1 == 1) {
         dwFlags |= CInfinity::MIRROR_FX;
     }
 
-    if (field_1DA > CGameSprite::DIR_W && field_1DA < CGameSprite::DIR_E && field_2A0 == 1) {
+    if (nDirection > CGameSprite::DIR_W && nDirection < CGameSprite::DIR_E && field_2A0 == 1) {
         // NOTE: The original toggles MIRROR_FX here, not MIRROR_FX_UPDOWN
         // (0x57879B: the register still holds 0x85193C).
         dwFlags ^= CInfinity::MIRROR_FX;
