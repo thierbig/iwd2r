@@ -339,9 +339,6 @@ CGameDoor::~CGameDoor()
 // 0x486860
 void CGameDoor::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOOL immediateApply)
 {
-    // 0x48688E: zeroed once for the whole function; this compile never
-    // stores TRUE anywhere, so the CMessageDoorStatus post at 0x486C04 is
-    // unreachable in the shipping exe (the container twin does set its flag).
     BOOL bTrapTriggered = FALSE;
 
     switch (pEffect->m_effectID) {
@@ -366,6 +363,9 @@ void CGameDoor::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOOL imm
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(
                     new CMessageTriggerStatus(m_dwFlags, m_trapActivated, m_trapDetected, m_id, m_id),
                     FALSE);
+                // 0x486A76: set with two arguments already pushed for the
+                // next call, so [esp+0x1F] is the byte at [esp+0x17].
+                bTrapTriggered = TRUE;
                 CGameObject* pObject = m_typeAI.sub_40CCA0(reinterpret_cast<CGameAIBase*>(m_id), FALSE); // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
                 if (pObject != NULL) {
                     CAIObjectType spriteType(CGameObject::TYPE_SPRITE, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0);
