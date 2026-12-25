@@ -8353,6 +8353,9 @@ BOOLEAN CBaldurMessage::SendJournalEntryChangeToServer(CString szText, BYTE nCha
     memcpy(pByteMessage + cnt, szText, nTextLength);
     cnt += nTextLength;
 
+    *reinterpret_cast<BYTE*>(pByteMessage + cnt) = nCharacter;
+    cnt += sizeof(BYTE);
+
     *reinterpret_cast<INT*>(pByteMessage + cnt) = nChapter;
     cnt += sizeof(INT);
 
