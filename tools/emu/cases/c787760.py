@@ -64,6 +64,14 @@ CASE = {
     'returns': 'u32',
 }
 
+# Ours walks the list under the list lock (field_2FC); the exe does not.
+CASE.setdefault('extra', {}).update({
+    'own0_ours': ('map', '?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+    'own1_ours': ('map', '?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+})
+_OWN = (('EnterCriticalSection', 'own0_ours', 1, 0),
+        ('LeaveCriticalSection', 'own1_ours', 1, 0),)
+
 # CObList object bases inside CDimm (exe literals, c788be0's _EXE_LISTS);
 # m_pNodeHead sits at base+4.  Ours live-checks the base via the PDB.
 _HEADS = {'low': 0x62, 'med': 0x7E, 'high': 0x9A}
@@ -142,6 +150,11 @@ def build(side, inp, pe, addrs, ctx):
                 'arg_masks': [0, 0, None, None],
                 'arg_cstr': [None, None, True, None]})
 
+    if side == 'ours':
+        for name, key, nargs, ret in _OWN:
+            m.add_stub({'name': name, 'kind': 'code', 'addr': addrs[key],
+                        'conv': 'cdecl', 'nargs': nargs, 'pop': 0,
+                        'inline_ok': True, 'default': {'ret': ret}})
     return m
 
 

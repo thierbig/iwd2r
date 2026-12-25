@@ -3712,6 +3712,62 @@ TEST_CASE("dimm: two threads get and release the same resource", "[uimisc][dimm]
     table.DestroyTable(&(chitin->cDimm));
 }
 
+// CDimm::Request (0x787F20), CancelRequest (0x782550) and MoveRequests
+// (0x787760): both threads ask for the same resource while a load moves the
+// lists about. Without the lock around the count, the resource went onto a list
+// twice and its first entry stayed there for good.
+TEST_CASE("dimm: a resource both threads request is on the list once", "[uimisc][dimm]")
+{
+    class BareChitin final : public CChitin {
+    public:
+        void MessageThreadMain(void*) override { }
+        void RSThreadMain(void*) override { }
+        void MainAIThread(void*) override { }
+        void MusicThreadMain(void*) override { }
+    };
+
+    struct Restore {
+        CChitin* pChitin = g_pChitin;
+        ~Restore() { g_pChitin = pChitin; }
+    } restore;
+    auto chitin = std::make_unique<BareChitin>();
+    g_pChitin = chitin.get();
+    chitin->m_bExitMusicThread = TRUE;
+
+    CDimm& dimm = chitin->cDimm;
+    {
+        // Not in a file, so no file is opened for it.
+        CRes res[4];
+        for (CRes& r : res) {
+            r.SetID(0xFF000000);
+        }
+
+        const auto use = [&] {
+            for (int n = 0; n < 100000; n++) {
+                dimm.Request(&res[n % 4]);
+                dimm.CancelRequest(&res[n % 4]);
+            }
+        };
+        std::thread other(use);
+        std::thread mover([&] {
+            for (int n = 0; n < 20000; n++) {
+                dimm.MoveRequests(CDimm::PRIORITY_LOW, CDimm::PRIORITY_HIGH, 4);
+                dimm.MoveRequests(CDimm::PRIORITY_HIGH, CDimm::PRIORITY_LOW, 4);
+            }
+        });
+        use();
+        other.join();
+        mover.join();
+
+        for (const CRes& r : res) {
+            CHECK(r.field_44 == 0);
+            CHECK(r.m_pCurrentList == NULL);
+        }
+        CHECK(dimm.RequestsPendingCount() == 0);
+        // The resources go before the chitin does.
+    }
+}
+
 // CUtil::SplitString (0x780CF0): the line loop's Double Byte Character
 // Support. With g_pChitin->field_1A0 on, a lead byte takes its trail byte with
 // it (the pair is measured as one unit, and the trail byte is never tested for

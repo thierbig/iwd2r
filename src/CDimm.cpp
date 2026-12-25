@@ -6,6 +6,59 @@
 #include "CResFile.h"
 #include "CUtil.h"
 
+// The order of the resource locks (g_pChitin's), outermost first:
+//   field_314  the key table, and every free of a resource's data
+//   field_2FC  the lists, dwFlags and the request counts
+//   field_32C  the read under way
+//   field_35C  the files' reference counts
+// Any of them may be skipped, none may be taken while a later one is held.
+// Every caller of ServiceRequest and PartialServiceRequest holds field_314:
+// Alloc, inside, frees other resources while it holds field_2FC.
+
+// iwd2r: keeps a resource's file open while the resource server reads it. The
+// caller of CancelRequest closes the file of the last request, and the server
+// may be reading that request's data. A demand holds its own count already.
+class CResFileInUse {
+public:
+    CResFileInUse(CResFile* pResFile)
+        : m_pResFile(pResFile)
+        , m_bInUse(FALSE)
+    {
+        if (m_pResFile != NULL) {
+            EnterCriticalSection(&(g_pChitin->field_35C));
+            if (m_pResFile->m_nRefCount > 0) {
+                m_pResFile->m_nRefCount++;
+                m_bInUse = TRUE;
+            }
+            LeaveCriticalSection(&(g_pChitin->field_35C));
+        }
+    }
+
+    ~CResFileInUse()
+    {
+        if (m_bInUse) {
+            EnterCriticalSection(&(g_pChitin->field_35C));
+            if (m_pResFile->m_nRefCount > 1) {
+                m_pResFile->m_nRefCount--;
+            } else {
+                m_pResFile->CloseFile();
+                m_pResFile->m_nRefCount = 0;
+            }
+            LeaveCriticalSection(&(g_pChitin->field_35C));
+        }
+    }
+
+    // The last request was cancelled: the file is closed or about to be.
+    BOOL IsGone() const { return m_pResFile != NULL && !m_bInUse; }
+
+private:
+    CResFileInUse(const CResFileInUse&);
+    CResFileInUse& operator=(const CResFileInUse&);
+
+    CResFile* m_pResFile;
+    BOOL m_bInUse;
+};
+
 // #binary-identical
 // 0x781E60
 CDimm::CDimm()
@@ -179,11 +232,12 @@ BOOL CDimm::RemoveTemporaryKey(const CString& sDirName, CResRef cResRef, USHORT 
 // 0x782550
 int CDimm::CancelRequest(CRes* pRes)
 {
+    // DEVIATION: the exe counts and tests outside the lock; see Request.
+    EnterCriticalSection(&(g_pChitin->field_2FC));
+
     if (pRes->field_44 > 0) {
         pRes->field_44--;
         if (pRes->field_44 == 0 && pRes->field_40 == 0) {
-            EnterCriticalSection(&(g_pChitin->field_2FC));
-
             if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x08) == 0) {
                 if (pRes->m_pCurrentList != NULL) {
                     pRes->m_pCurrentList->RemoveAt(pRes->m_pCurrentListPos);
@@ -197,9 +251,9 @@ int CDimm::CancelRequest(CRes* pRes)
                     pRes->dwFlags |= CRes::Flags::RES_FLAG_0x08;
                 }
             }
-
-            LeaveCriticalSection(&(g_pChitin->field_2FC));
         }
+
+        LeaveCriticalSection(&(g_pChitin->field_2FC));
 
         if ((pRes->m_nID >> 20) < m_nResFiles && (pRes->m_nID & 0xFFF00000) < 0xFC000000) {
             CResFile* pResFile = m_ppResFiles[pRes->m_nID >> 20];
@@ -217,6 +271,8 @@ int CDimm::CancelRequest(CRes* pRes)
         }
     } else {
         pRes->field_44 = 0;
+
+        LeaveCriticalSection(&(g_pChitin->field_2FC));
     }
 
     return 0;
@@ -567,6 +623,9 @@ void* CDimm::InternalDemand(CRes* pRes)
         field_4 = 0;
         LeaveCriticalSection(&(g_pChitin->field_314));
 
+        // DEVIATION: no lock in the exe here, unlike the two other branches:
+        // the resource server changes dwFlags at the same time.
+        EnterCriticalSection(&(g_pChitin->field_2FC));
         if (pRes != NULL) {
             if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) != 0
                 && (pRes->dwFlags & (CRes::Flags::RES_FLAG_0x20 | CRes::Flags::RES_FLAG_0x40)) == 0) {
@@ -576,6 +635,7 @@ void* CDimm::InternalDemand(CRes* pRes)
                 pRes->dwFlags |= CRes::Flags::RES_FLAG_0x40;
             }
         }
+        LeaveCriticalSection(&(g_pChitin->field_2FC));
 
         if (pRes->field_40 == 1) {
             field_29C += pRes->nSize;
@@ -1095,6 +1155,11 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
 // 0x785C10
 int CDimm::Dump(CRes* pRes, int a2, int a3)
 {
+    // DEVIATION: the exe takes the lists' lock only. InternalDemand hands out
+    // m_pData under the key table lock, and Update looks at a resource it is
+    // about to load under it.
+    EnterCriticalSection(&(g_pChitin->field_314));
+
     if (pRes->field_40 > 0 && pRes->m_pCurrentList == NULL) {
         pRes->field_40 = 0;
     }
@@ -1251,6 +1316,7 @@ int CDimm::Dump(CRes* pRes, int a2, int a3)
     }
 
     LeaveCriticalSection(&(g_pChitin->field_2FC));
+    LeaveCriticalSection(&(g_pChitin->field_314));
 
     return 0;
 }
@@ -1890,6 +1956,10 @@ void CDimm::MoveRequests(int nOldPriority, int nNewPriority, int nCount)
     POSITION pos;
     int nRemaining = nCount;
 
+    // DEVIATION: the exe walks the lists without their lock, while the
+    // resource server takes serviced requests off them.
+    EnterCriticalSection(&(g_pChitin->field_2FC));
+
     switch (nOldPriority) {
     case PRIORITY_HIGH:
         pos = m_lRequestedHigh.GetHeadPosition();
@@ -1926,11 +1996,25 @@ void CDimm::MoveRequests(int nOldPriority, int nNewPriority, int nCount)
         // __LINE__: 4365
         UTIL_ASSERT(FALSE);
     }
+
+    LeaveCriticalSection(&(g_pChitin->field_2FC));
 }
 
 // 0x787830
 void CDimm::PartialServiceRequest(CRes* pRes, DWORD nBytesToRead)
 {
+    RESID nFileID = pRes->GetID();
+    CResFileInUse inUse((nFileID >> 20) < m_nResFiles && (nFileID & 0xFFF00000) < 0xFC000000
+            ? m_ppResFiles[nFileID >> 20]
+            : NULL);
+    if (inUse.IsGone()) {
+        // The rest can no longer be read and nobody waits for it. The exe
+        // keeps it as the read under way, which stops all other loading
+        // until something demands it.
+        Dump(pRes, 0, 0);
+        return;
+    }
+
     EnterCriticalSection(&(g_pChitin->field_32C));
 
     if (field_274 != NULL) {
@@ -1979,6 +2063,11 @@ void CDimm::PartialServiceRequest(CRes* pRes, DWORD nBytesToRead)
 void CDimm::ReduceFreedList(UINT a2)
 {
     if (a2 != 0) {
+        // DEVIATION: the exe takes the lists' lock only. A demand counts itself
+        // first and then takes the key table lock to look at the data: with
+        // that lock held here it is either counted, so we leave the data
+        // alone, or it finds the data gone and loads it again.
+        EnterCriticalSection(&(g_pChitin->field_314));
         EnterCriticalSection(&(g_pChitin->field_2FC));
 
         POSITION pos = m_lFreed.GetHeadPosition();
@@ -1997,6 +2086,7 @@ void CDimm::ReduceFreedList(UINT a2)
         }
 
         LeaveCriticalSection(&(g_pChitin->field_2FC));
+        LeaveCriticalSection(&(g_pChitin->field_314));
     }
 }
 
@@ -2006,6 +2096,8 @@ BOOL CDimm::ReduceServicedList()
 {
     POSITION pos;
 
+    // DEVIATION: see ReduceFreedList.
+    EnterCriticalSection(&(g_pChitin->field_314));
     EnterCriticalSection(&(g_pChitin->field_2FC));
 
     ReduceFreedList(1200000);
@@ -2043,6 +2135,7 @@ BOOL CDimm::ReduceServicedList()
     }
 
     LeaveCriticalSection(&(g_pChitin->field_2FC));
+    LeaveCriticalSection(&(g_pChitin->field_314));
 
     // NOTE: Uninline.
     return !MemoryAlmostFull();
@@ -2063,7 +2156,10 @@ int CDimm::Release(CRes* pRes)
         if (pRes->field_44 == 0 && pRes->field_40 == 0) {
             EnterCriticalSection(&(g_pChitin->field_2FC));
 
-            if ((pRes->dwFlags & CRes::RES_FLAG_0x08) == 0) {
+            // DEVIATION: the exe does not look at the counts again here. The
+            // other thread may have asked for the resource meanwhile.
+            if (pRes->field_44 == 0 && pRes->field_40 == 0
+                && (pRes->dwFlags & CRes::RES_FLAG_0x08) == 0) {
                 if (pRes->m_pCurrentList != NULL) {
                     pRes->m_pCurrentList->RemoveAt(pRes->m_pCurrentListPos);
                     pRes->m_pCurrentList = NULL;
@@ -2096,13 +2192,21 @@ int CDimm::Release(CRes* pRes)
 
         return 0;
     } else {
-        pRes->dwFlags &= ~0x100;
+        // DEVIATION: no lock in the exe; see ReduceFreedList. When the other
+        // thread demanded the resource meanwhile, its release does this.
+        EnterCriticalSection(&(g_pChitin->field_314));
 
-        Dump(pRes, 1, 0);
+        if (pRes->field_40 == 0 && (pRes->dwFlags & CRes::RES_FLAG_0x100) != 0) {
+            pRes->dwFlags &= ~0x100;
 
-        if (pRes->m_pDimmKeyTableEntry != NULL) {
-            pRes->SetID(pRes->m_pDimmKeyTableEntry->nID);
+            Dump(pRes, 1, 0);
+
+            if (pRes->m_pDimmKeyTableEntry != NULL) {
+                pRes->SetID(pRes->m_pDimmKeyTableEntry->nID);
+            }
         }
+
+        LeaveCriticalSection(&(g_pChitin->field_314));
 
         return 0;
     }
@@ -2182,9 +2286,13 @@ BOOL CDimm::RemoveFromDirectoryList(const CString& sDirName, BOOL bRescan)
 // 0x787F20
 int CDimm::Request(CRes* pRes)
 {
-    if (pRes->field_44 == 0 && pRes->field_40 == 0) {
-        EnterCriticalSection(&(g_pChitin->field_2FC));
+    // DEVIATION: the exe tests and counts outside the lock. Both threads ask
+    // for the same resource; when both saw no request yet, it went onto the
+    // list twice, and the first entry could never be taken off again: the
+    // resource server stopped at it for good.
+    EnterCriticalSection(&(g_pChitin->field_2FC));
 
+    if (pRes->field_44 == 0 && pRes->field_40 == 0) {
         if ((pRes->dwFlags & CRes::RES_FLAG_0x08) == CRes::RES_FLAG_0x08) {
             if (pRes->m_pCurrentList != NULL) {
                 pRes->m_pCurrentList->RemoveAt(pRes->m_pCurrentListPos);
@@ -2236,11 +2344,11 @@ int CDimm::Request(CRes* pRes)
                 }
             }
         }
-
-        LeaveCriticalSection(&(g_pChitin->field_2FC));
     }
 
     pRes->field_44 += 1;
+
+    LeaveCriticalSection(&(g_pChitin->field_2FC));
 
     if ((pRes->m_nID >> 20) < m_nResFiles && (pRes->m_nID & 0xFFF00000) < 0xFC000000) {
         CResFile* pResFile = m_ppResFiles[pRes->m_nID >> 20];
@@ -2435,6 +2543,17 @@ void CDimm::ServiceRequest(CRes* pRes, DWORD nBytesToRead)
     }
 
     if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) == 0) {
+        RESID nFileID = pRes->GetID();
+        CResFileInUse inUse((nFileID >> 20) < m_nResFiles && (nFileID & 0xFFF00000) < 0xFC000000
+                ? m_ppResFiles[nFileID >> 20]
+                : NULL);
+        if (inUse.IsGone()) {
+            // Cancelled meanwhile, or its Request has not opened the file yet;
+            // then the next look finds it open.
+            field_274 = NULL;
+            return;
+        }
+
         EnterCriticalSection(&(g_pChitin->field_2FC));
 
         if (field_274 != NULL) {

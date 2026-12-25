@@ -135,6 +135,14 @@ CASE = {
     },
 }
 
+# Ours takes the key table lock (field_314); the exe leaves it to the callers.
+CASE.setdefault('extra', {}).update({
+    'own0_ours': ('map', '?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+    'own1_ours': ('map', '?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+})
+_OWN = (('EnterCriticalSection', 'own0_ours', 1, 0),
+        ('LeaveCriticalSection', 'own1_ours', 1, 0),)
+
 _HDR_OK = [0x2059454B, 0x20203156, 5, 2, 0x40, 0x30]
 _E1 = [0x44434241, 0x48474645, 0x56780003, 0x1234]   # "ABCDEFGH", nType 3, nID 0x12345678
 _E2 = [0x4D4C4B4A, 0x504F4E4D, 0xF00D0005, 0x0BAD]   # "IJKLMNOP", nType 5, nID 0x0BADF00D
@@ -237,6 +245,11 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'memset', 'addr': addrs['memset_ours'],
                     'kind': 'iat', 'conv': 'cdecl', 'nargs': 3, 'pop': 0,
                     'inline_ok': True, 'action': 'fill'})
+    if side == 'ours':
+        for name, key, nargs, ret in _OWN:
+            m.add_stub({'name': name, 'kind': 'code', 'addr': addrs[key],
+                        'conv': 'cdecl', 'nargs': nargs, 'pop': 0,
+                        'inline_ok': True, 'default': {'ret': ret}})
     return m
 
 
