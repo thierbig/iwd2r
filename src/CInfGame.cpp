@@ -11025,7 +11025,7 @@ BOOLEAN CInfGame::GetGameSpyCharacterInformation(INT nCharacterSlot, CString& sN
     BYTE nClass = pSprite->m_derivedStats.GetBestClass();
 
     sName = pSprite->GetName();
-    ruleTables.GetRaceStringMixed(pSprite->m_liveTypeAI.m_nRace, sClass, 0);
+    ruleTables.GetRaceStringMixed(pSprite->m_liveTypeAI.m_nRace, sRace, 0);
     ruleTables.GetClassStringGameSpy(nClass, pSprite->m_baseStats.m_specialization, sClass);
 
     sTemp.Format("/%d", pSprite->m_derivedStats.m_nLevel);
