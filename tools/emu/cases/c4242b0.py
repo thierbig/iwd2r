@@ -199,6 +199,14 @@ CASE = {
     },
 }
 
+# The freeze watchdog's heartbeat (platform/hang_watch.h), ours only.
+CASE.setdefault('extra', {}).update({
+    'own0_ours': ('map', '?BeatAi@hang_watch@platform@@YAXXZ'),
+    'own1_ours': ('map', '?StopAi@hang_watch@platform@@YAXXZ'),
+})
+_OWN = (('hang_watch::BeatAi', 'own0_ours', 0, 0),
+        ('hang_watch::StopAi', 'own1_ours', 0, 0),)
+
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
@@ -313,6 +321,11 @@ def build(side, inp, pe, addrs, ctx):
                 'conv': 'stdcall' if side == 'orig' else 'cdecl',
                 'nargs': 2, 'pop': 8 if side == 'orig' else 0,
                 'arg_masks': [0, 0], 'default': {'ret': 0}})
+    if side == 'ours':
+        for name, key, nargs, ret in _OWN:
+            m.add_stub({'name': name, 'kind': 'code', 'addr': addrs[key],
+                        'conv': 'cdecl', 'nargs': nargs, 'pop': 0,
+                        'inline_ok': True, 'default': {'ret': ret}})
     return m
 
 

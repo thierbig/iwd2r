@@ -32,10 +32,13 @@ namespace {
 
     // Milliseconds since g_epoch of the last Beat; 0 = none yet (or Stop).
     std::atomic<long long> g_lastBeat { 0 };
+    // The same for the AI thread's loop.
+    std::atomic<long long> g_lastAiBeat { 0 };
     std::atomic<bool> g_stopped { false };
     Clock::time_point g_epoch;
     unsigned g_seconds = 10;
-    bool g_test = false;
+    // IWD2R_HANG_TEST: 0 none, 1 the message loop, 2 the AI thread.
+    int g_test = 0;
     // The report folder with its trailing separator; set once by Start,
     // before the thread exists.
     std::string g_dir;
@@ -52,6 +55,15 @@ namespace {
     }
 
     std::atomic<ReportHook> g_hook { nullptr };
+    std::atomic<BusyHook> g_aiBusy { nullptr };
+
+    // What stalled, for the report's first line and for stderr.
+    struct Stalled {
+        const char* report;
+        const char* log;
+    };
+    constexpr Stalled kMessageLoop { "the message loop has not come round", "no message loop pass" };
+    constexpr Stalled kAiThread { "the AI thread has not finished an update", "no AI thread pass" };
 
     void RunHook(std::FILE* f)
     {
@@ -61,12 +73,12 @@ namespace {
         }
     }
 
-    void Header(std::FILE* f, int n, long long stalledMs)
+    void Header(std::FILE* f, int n, const Stalled& what, long long stalledMs)
     {
         const std::time_t t = std::time(nullptr);
         char when[32] = "";
         std::strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", std::localtime(&t));
-        std::fprintf(f, "hang %d: the message loop has not come round for %lld ms (threshold %u s), at %s\n", n, stalledMs, g_seconds, when);
+        std::fprintf(f, "hang %d: %s for %lld ms (threshold %u s), at %s\n", n, what.report, stalledMs, g_seconds, when);
     }
 
 #ifdef _WIN32
@@ -77,7 +89,7 @@ namespace {
     // lock the stuck thread holds.
     MiniDumpWriteDumpFn g_writeDump = nullptr;
 
-    void Report(int n, long long stalledMs)
+    void Report(int n, const Stalled& what, long long stalledMs)
     {
         const std::string txt = ReportPath(n, ".txt");
         const std::string dmp = ReportPath(n, ".dmp");
@@ -97,12 +109,12 @@ namespace {
             }
         }
         if (f != nullptr) {
-            Header(f, n, stalledMs);
+            Header(f, n, what, stalledMs);
             std::fprintf(f, "%s\n", result.c_str());
             RunHook(f);
             std::fclose(f);
         }
-        std::fprintf(stderr, "hang: no message loop pass for %lld ms; report %s (%s)\n", stalledMs, txt.c_str(), result.c_str());
+        std::fprintf(stderr, "hang: %s for %lld ms; report %s (%s)\n", what.log, stalledMs, txt.c_str(), result.c_str());
         std::fflush(stderr);
     }
 
@@ -155,15 +167,15 @@ namespace {
         errno = saved;
     }
 
-    void Report(int n, long long stalledMs)
+    void Report(int n, const Stalled& what, long long stalledMs)
     {
         const std::string txt = ReportPath(n, ".txt");
         std::FILE* f = std::fopen(txt.c_str(), "w");
         if (f == nullptr) {
-            std::fprintf(stderr, "hang: no message loop pass for %lld ms; cannot create %s\n", stalledMs, txt.c_str());
+            std::fprintf(stderr, "hang: %s for %lld ms; cannot create %s\n", what.log, stalledMs, txt.c_str());
             return;
         }
-        Header(f, n, stalledMs);
+        Header(f, n, what, stalledMs);
         RunHook(f);
         std::fprintf(f, "backtraces, one thread at a time (the watchdog's own thread left out):\n");
         std::fflush(f);
@@ -194,19 +206,55 @@ namespace {
         g_fd.store(-1);
         WriteStr(fd, "\nend of report\n");
         std::fclose(f);
-        std::fprintf(stderr, "hang: no message loop pass for %lld ms; backtraces in %s\n", stalledMs, txt.c_str());
+        std::fprintf(stderr, "hang: %s for %lld ms; backtraces in %s\n", what.log, stalledMs, txt.c_str());
         std::fflush(stderr);
     }
 
 #endif
+
+    // The AI thread's half of a watch pass; `gap` is how long ago the last pass
+    // was. True when the AI thread has just reached the threshold.
+    bool AiStalled(long long threshold, long long gap, long long& stalled)
+    {
+        // One report per stall; its length counts from the last beat, or from
+        // the last moment with an excuse.
+        static bool reported = false;
+        static long long excused = 0;
+        const long long beat = g_lastAiBeat.load();
+        if (beat == 0)
+            return false;
+        const long long now = Now();
+        const BusyHook busy = g_aiBusy.load();
+        const long long mainBeat = g_lastBeat.load();
+        // 2 s without a pass here: the whole process stood still (a suspended
+        // computer, a debugger). A message loop that stands still has its own
+        // report, and the AI thread may only be waiting for it.
+        if (gap > 2000 || mainBeat == 0 || now - mainBeat > 1000 || (busy != nullptr && busy()))
+            excused = now;
+        stalled = now - (beat > excused ? beat : excused);
+        if (stalled < threshold) {
+            reported = false;
+            return false;
+        }
+        if (reported)
+            return false;
+        reported = true;
+        return true;
+    }
 
     void Watch()
     {
         const long long threshold = static_cast<long long>(g_seconds) * 1000;
         int reports = 0;
         bool reported = false;
+        long long lastPass = Now();
         while (!g_stopped.load()) {
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
+            const long long pass = Now();
+            long long aiStalled = 0;
+            if (g_test != 1 && reports < kMaxReports && AiStalled(threshold, pass - lastPass, aiStalled) && !g_stopped.load())
+                Report(++reports, kAiThread, aiStalled);
+            lastPass = Now();
             const long long last = g_lastBeat.load();
             if (last == 0 || g_stopped.load())
                 continue;
@@ -218,7 +266,7 @@ namespace {
             if (reported || reports >= kMaxReports)
                 continue;
             reported = true;
-            Report(++reports, stalled);
+            Report(++reports, kMessageLoop, stalled);
         }
     }
 
@@ -240,13 +288,19 @@ void SetReportHook(ReportHook hook)
     g_hook.store(hook);
 }
 
+void SetAiBusyHook(BusyHook hook)
+{
+    g_aiBusy.store(hook);
+}
+
 void Start()
 {
     g_seconds = ParseSeconds(std::getenv("IWD2R_HANG_SECONDS"));
     if (g_seconds == 0)
         return;
     const char* test = std::getenv("IWD2R_HANG_TEST");
-    g_test = test != nullptr && std::strcmp(test, "1") == 0;
+    if (test != nullptr && (std::strcmp(test, "1") == 0 || std::strcmp(test, "2") == 0))
+        g_test = *test - '0';
     const char* dir = std::getenv("IWD2R_SHOT_DIR");
     if (dir != nullptr && *dir != '\0') {
         g_dir = dir;
@@ -268,14 +322,14 @@ void Start()
     std::thread(Watch).detach();
 }
 
-void Beat()
-{
-    if (g_seconds == 0 || g_stopped.load(std::memory_order_relaxed))
-        return;
-    const long long now = Now();
-    if (g_test) {
+namespace {
+
+    // The heartbeat the test mode stops: only one thread ever comes here.
+    void TestStall()
+    {
         static long long first = 0;
         static bool slept = false;
+        const long long now = Now();
         if (first == 0)
             first = now;
         else if (!slept && now - first >= 2000) {
@@ -283,7 +337,30 @@ void Beat()
             std::this_thread::sleep_for(std::chrono::seconds(2 * g_seconds));
         }
     }
+
+}
+
+void Beat()
+{
+    if (g_seconds == 0 || g_stopped.load(std::memory_order_relaxed))
+        return;
+    if (g_test == 1)
+        TestStall();
     g_lastBeat.store(Now(), std::memory_order_relaxed);
+}
+
+void BeatAi()
+{
+    if (g_seconds == 0 || g_stopped.load(std::memory_order_relaxed))
+        return;
+    if (g_test == 2)
+        TestStall();
+    g_lastAiBeat.store(Now(), std::memory_order_relaxed);
+}
+
+void StopAi()
+{
+    g_lastAiBeat.store(0);
 }
 
 void Stop()

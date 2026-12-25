@@ -86,8 +86,26 @@ void WriteLockedObjects(std::FILE* out)
         std::fprintf(out, "  none\n");
 }
 
+// Whether the AI thread may stay in one update: while something loads or saves
+// (the progress bar), while the main thread keeps the updates off (a switch to
+// another window), and in a multiplayer game, where it waits for the others.
+bool AiThreadBusy()
+{
+    CBaldurChitin* chitin = g_pBaldurChitin;
+    if (chitin == nullptr || chitin->GetObjectGame() == nullptr)
+        return true;
+    return chitin->cProgressBar.m_bProgressBarActivated
+        || chitin->cDimm.m_bCDSwitchActivated
+        || chitin->m_bReInitializing
+        || (chitin->cNetwork.GetSessionOpen() && chitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL);
+}
+
 struct Registrar {
-    Registrar() { platform::hang_watch::SetReportHook(&WriteLockedObjects); }
+    Registrar()
+    {
+        platform::hang_watch::SetReportHook(&WriteLockedObjects);
+        platform::hang_watch::SetAiBusyHook(&AiThreadBusy);
+    }
 };
 
 const Registrar g_registrar;
