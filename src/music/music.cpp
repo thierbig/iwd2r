@@ -10,7 +10,7 @@
 typedef struct JumpList {
     char name[8];
     char* fileName;
-    char* list;
+    signed char* list;
     char (*tag)[8];
     char (*section)[8];
     int numSections;
@@ -30,6 +30,7 @@ static long musicSoundFilesize(int fd);
 static int internalMusicPlay(int song, int section, int position);
 static int forceSong(int song, int section, int position);
 static int setupNewSong();
+static char* sectionEntry(int song, int section);
 static char* getSectionName(char* song, char* section);
 static int openSectionFile(char* fileName);
 static void freeJumpList(JumpList* jumpList, int numSongs);
@@ -270,7 +271,7 @@ int musicLoadSongList(char** list, int num)
             jumpList[index].numSections = atoi(buf);
 
             if (jumpList[index].numSections != 0) {
-                jumpList[index].section = (char(*)[8])malloc(8 * jumpList[index].numSections);
+                jumpList[index].section = (char(*)[8])calloc(8, jumpList[index].numSections);
                 jumpList[index].tag = (char(*)[8])calloc(8, jumpList[index].numSections);
             } else {
                 jumpList[index].section = NULL;
@@ -348,7 +349,7 @@ int musicLoadSongList(char** list, int num)
                 } while (buf[0] == '#');
 
                 if (jumpList[index].numSections != 0) {
-                    jumpList[index].list = (char*)malloc(numSongs * jumpList[index].numSections);
+                    jumpList[index].list = (signed char*)malloc(numSongs * jumpList[index].numSections);
 
                     for (int k = 0; k < numSongs * jumpList[index].numSections; k++) {
                         jumpList[index].list[k] = -1;
@@ -398,11 +399,14 @@ int musicLoadSongList(char** list, int num)
                                 // NOTE: Uninline.
                                 int songRef = findSong(token);
                                 if (songRef != -1) {
-                                    if (strcmpi(token, "none") != 0 && strcmpi(token, "end") != 0) {
+                                    // exe 0x7D5122..0x7D519F, the column is the
+                                    // named song, and the section name is what
+                                    // may be "none" or "end".
+                                    if (tokenValue != NULL && strcmpi(tokenValue, "none") != 0 && strcmpi(tokenValue, "end") != 0) {
                                         // NOTE: Uninline.
-                                        jumpList[index].list[section * numSongs + index] = findSongSection(songRef, tokenValue);
+                                        jumpList[index].list[section * numSongs + songRef] = findSongSection(songRef, tokenValue);
                                     } else {
-                                        jumpList[index].list[section * numSongs + index] = -1;
+                                        jumpList[index].list[section * numSongs + songRef] = -1;
                                     }
                                 }
                             }
@@ -466,7 +470,7 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
         }
 
         // NOTE: Uninline.
-        char* fileName = getSectionName(jumpList[currentSong].name, jumpList[currentSong].section[currentSection]);
+        char* fileName = getSectionName(jumpList[currentSong].name, sectionEntry(currentSong, currentSection));
 
         // NOTE: Uninline.
         currentSectionFile = openSectionFile(fileName);
@@ -477,7 +481,7 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
         }
 
         currentSongName = jumpList[currentSong].name;
-        currentSectionName = jumpList[currentSong].section[currentSection];
+        currentSectionName = sectionEntry(currentSong, currentSection);
     }
 
     size_t bytesRead = audioRead(currentSectionFile, buf, size);
@@ -536,20 +540,21 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
     }
 
     // NOTE: Uninline.
-    char* fileName = getSectionName(jumpList[currentSong].name, jumpList[currentSong].section[currentSection]);
+    char* fileName = getSectionName(jumpList[currentSong].name, sectionEntry(currentSong, currentSection));
 
     // NOTE: Uninline.
     currentSectionFile = openSectionFile(fileName);
 
     currentSongName = jumpList[currentSong].name;
-    currentSectionName = jumpList[currentSong].section[currentSection];
+    currentSectionName = sectionEntry(currentSong, currentSection);
 
     if (v1 && nextPosition >= 0) {
         if (currentSectionFile != 0) {
             audioSeek(currentSectionFile, nextPosition - nextPosition % songSound->dataSize, 0);
         }
 
-        memset(buf, 0, size - bytesRead);
+        // exe 0x7D5805..0x7D5819, only what follows the bytes just read
+        memset((unsigned char*)buf + bytesRead, 0, size - bytesRead);
         currentSection = -2;
         return size;
     }
@@ -737,7 +742,7 @@ int forceSong(int song, int section, int position)
     }
 
     // NOTE: Uninline.
-    char* fileName = getSectionName(jumpList[currentSong].name, jumpList[currentSong].section[currentSection]);
+    char* fileName = getSectionName(jumpList[currentSong].name, sectionEntry(currentSong, currentSection));
 
     // NOTE: Uninline.
     currentSectionFile = openSectionFile(fileName);
@@ -749,7 +754,7 @@ int forceSong(int song, int section, int position)
     }
 
     currentSongName = jumpList[currentSong].name;
-    currentSectionName = jumpList[currentSong].section[currentSection];
+    currentSectionName = sectionEntry(currentSong, currentSection);
 
     // NOTE: Uninline.
     return internalMusicPlay(song, section, position);
@@ -912,6 +917,18 @@ int setupNewSong()
     soundSetCallback(songSound, deleteSound, &songSound);
 
     return 0;
+}
+
+// Section -1 is a real state (a tag is playing, or a jump named a section the
+// song does not have) and the original then reads 8 bytes before the list. NULL
+// makes the open fail quietly instead.
+char* sectionEntry(int song, int section)
+{
+    if (song < 0 || song >= numSongs || section < 0 || section >= jumpList[song].numSections
+        || jumpList[song].section == NULL) {
+        return NULL;
+    }
+    return jumpList[song].section[section];
 }
 
 // NOTE: Inlined.
