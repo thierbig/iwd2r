@@ -2364,7 +2364,7 @@ void CScreenCreateChar::ResetFeatsPanel(CUIPanel* pPanel, CGameSprite* pSprite)
     CString sNumber;
 
     for (int index = 0; index < CGAMESPRITE_FEAT_NUMFEATS; index++) {
-        pSprite->SetFeatValue(ruleTables.GetSkillId(index), 0);
+        pSprite->SetFeatValue(ruleTables.GetFeatId(index), 0);
     }
 
     pSprite->field_562C = 1;
