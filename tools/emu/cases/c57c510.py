@@ -144,15 +144,18 @@ def build(side, inp, pe, addrs, ctx):
     # retune-tail members seeded with the SAME values at the per-side
     # offsets (drifted offsets are fixture seeding, not masking) -- a
     # side reading a wrong offset would consume unseeded zero instead.
-    seed(this + (0x192 if side == 'orig' else 0x1A8), '<I', anim)
-    seed(this + (0x070 if side == 'orig' else 0x07A), '<H',
-         inp.get('speed', 100) & 0xFFFF)
-    seed(this + (0x16A if side == 'orig' else 0x17C), '<B', 1)
-    seed(this + (0x1C2 if side == 'orig' else 0x1D8), '<I', 0x51515151)
-    seed(this + (0x1D8 if side == 'orig' else 0x1E6), '<H',
-         inp.get('f1d8', 0xBEEF) & 0xFFFF)
-    seed(this + (0x152 if side == 'orig' else 0x164), '<8B',
-         *([0xEE] * 8))                 # m_fireSoundRef sentinel
+    # Resolved LIVE via ctx['off'][side] (exe from header comments, ours
+    # from the build PDB) so a layout move in ours can never rot the
+    # seeds into a phantom 0-vs-value diff (static literals did: the
+    # 2026-12-25 re-run showed ours writing m_speed=0 from an unseeded
+    # slot while the PDB-live field_map still mapped the true write).
+    off_s = ctx['off'][side]
+    seed(this + off_s['m_animation'], '<I', anim)
+    seed(this + off_s['m_speed'], '<H', inp.get('speed', 100) & 0xFFFF)
+    seed(this + off_s['m_bHasHeight'], '<B', 1)
+    seed(this + off_s['field_1C2'], '<I', 0x51515151)
+    seed(this + off_s['field_1D8'], '<H', inp.get('f1d8', 0xBEEF) & 0xFFFF)
+    seed(this + off_s['m_fireSoundRef'], '<8B', *([0xEE] * 8))
 
     # shared MSVC/VC6 node block: pre-seeded to the MSVC empty-head
     # self-wiring so the two sides' residue is only their own writes
