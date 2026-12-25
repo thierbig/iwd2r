@@ -834,9 +834,13 @@ int CChitin::WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
                 // DEVIATION: no frame starts while a save draws its picture
                 // on the AI thread (platform/frame_gate.h).
                 if (m_bDisplayStale == TRUE && platform::frame_gate::Begin()) {
+                    // DEVIATION: the exe clears the request first (0x79283F,
+                    // 0x792845). The AI thread waits until there is neither a
+                    // request nor a frame, and saw neither in between.
+                    m_bInSynchronousUpdate = TRUE;
+                    std::atomic_thread_fence(std::memory_order_seq_cst);
                     m_bDisplayStale = FALSE;
 
-                    m_bInSynchronousUpdate = TRUE;
                     SynchronousUpdate();
                     m_bInSynchronousUpdate = FALSE;
                     platform::frame_gate::End();
