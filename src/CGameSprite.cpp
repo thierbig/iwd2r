@@ -3514,43 +3514,43 @@ void CGameSprite::AIUpdateWalk()
                     m_animation.GetPersonalSpace(),
                     field_54A8,
                     field_7430);
+            }
 
-                m_posExact = posExactOld;
-                m_pos = m_posOld;
+            m_posExact = posExactOld;
+            m_pos = m_posOld;
 
-                if (m_currentSearchRequest != NULL) {
-                    pathLock.Lock(INFINITE);
+            if (m_currentSearchRequest != NULL) {
+                pathLock.Lock(INFINITE);
 
-                    // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
-                    // __LINE__: 3776
-                    UTIL_ASSERT(m_currentSearchRequest->m_serviceState != CSearchRequest::STATE_STALE);
+                // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
+                // __LINE__: 3776
+                UTIL_ASSERT(m_currentSearchRequest->m_serviceState != CSearchRequest::STATE_STALE);
 
-                    if ((m_currentSearchRequest->m_serviceState == CSearchRequest::STATE_WAITING
-                            && m_currentSearchRequest->m_collisionDelay == 0)
-                        || m_currentSearchRequest->m_serviceState == CSearchRequest::STATE_PROCESSING) {
-                        m_currentSearchRequest->m_serviceState = CSearchRequest::STATE_STALE;
-                        m_currentSearchRequest = new CSearchRequest(*m_currentSearchRequest);
-                        if (m_currentSearchRequest != NULL) {
-                            SetTarget(m_currentSearchRequest, TRUE, CSearchRequest::LIST_FRONT);
-                        } else {
-                            SetSequence(CGAMESPRITE_SEQ_HEAD_TURN);
-                        }
-                    } else {
-                        if (m_currentSearchRequest->m_pPath != NULL) {
-                            delete[] m_currentSearchRequest->m_pPath;
-                            m_currentSearchRequest->m_pPath = NULL;
-                        }
+                if ((m_currentSearchRequest->m_serviceState == CSearchRequest::STATE_WAITING
+                        && m_currentSearchRequest->m_collisionDelay == 0)
+                    || m_currentSearchRequest->m_serviceState == CSearchRequest::STATE_PROCESSING) {
+                    m_currentSearchRequest->m_serviceState = CSearchRequest::STATE_STALE;
+                    m_currentSearchRequest = new CSearchRequest(*m_currentSearchRequest);
+                    if (m_currentSearchRequest != NULL) {
                         SetTarget(m_currentSearchRequest, TRUE, CSearchRequest::LIST_FRONT);
+                    } else {
+                        SetSequence(CGAMESPRITE_SEQ_HEAD_TURN);
                     }
-
-                    pathLock.Unlock();
                 } else {
-                    CPoint pt;
-                    CPathSearch::PositionToPoint(m_pPath[m_nPath - 1], &pt);
-                    SetTarget(CPoint(pt.x * CPathSearch::GRID_SQUARE_SIZEX + CPathSearch::GRID_SQUARE_SIZEX / 2,
-                                  pt.y * CPathSearch::GRID_SQUARE_SIZEY + CPathSearch::GRID_SQUARE_SIZEY / 2),
-                        TRUE);
+                    if (m_currentSearchRequest->m_pPath != NULL) {
+                        delete[] m_currentSearchRequest->m_pPath;
+                        m_currentSearchRequest->m_pPath = NULL;
+                    }
+                    SetTarget(m_currentSearchRequest, TRUE, CSearchRequest::LIST_FRONT);
                 }
+
+                pathLock.Unlock();
+            } else {
+                CPoint pt;
+                CPathSearch::PositionToPoint(m_pPath[m_nPath - 1], &pt);
+                SetTarget(CPoint(pt.x * CPathSearch::GRID_SQUARE_SIZEX + CPathSearch::GRID_SQUARE_SIZEX / 2,
+                              pt.y * CPathSearch::GRID_SQUARE_SIZEY + CPathSearch::GRID_SQUARE_SIZEY / 2),
+                    TRUE);
             }
         } else {
             if (!m_baseStats.field_294) {
