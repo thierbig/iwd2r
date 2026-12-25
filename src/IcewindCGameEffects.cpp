@@ -462,7 +462,6 @@ BOOL IcewindCGameEffectRecitation::ApplyEffect(CGameSprite* pSprite)
             AddColorEffect(pSprite, 160, 128, 96, 30);
 
             nModifier = 2;
-            pSprite->GetDerivedStats()->m_nDamageBonus += nModifier;
             pSprite->GetDerivedStats()->m_nTHAC0 += nModifier;
             pSprite->GetDerivedStats()->m_nSaveVSFortitude += nModifier;
             pSprite->GetDerivedStats()->m_nSaveVSReflex += nModifier;
@@ -479,7 +478,6 @@ BOOL IcewindCGameEffectRecitation::ApplyEffect(CGameSprite* pSprite)
             AddColorEffect(pSprite, 128, 0, 192, 30);
 
             nModifier = -2;
-            pSprite->GetDerivedStats()->m_nDamageBonus += nModifier;
             pSprite->GetDerivedStats()->m_nTHAC0 += nModifier;
             pSprite->GetDerivedStats()->m_nSaveVSFortitude += nModifier;
             pSprite->GetDerivedStats()->m_nSaveVSReflex += nModifier;
