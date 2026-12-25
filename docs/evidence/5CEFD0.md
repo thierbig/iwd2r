@@ -557,3 +557,20 @@ compare is at 0x5CCF7C, 0x5CD15B, 0x5CDAE3, 0x5D0830, 0x5D0A5E, 0x5D0B4E and
 2026-12-24, Smooth Creatures (an iwd2r option, off by default): the layer of finer pixels is emptied when a frame starts
 (src/render/smooth_creatures). With the option off the call returns at once; the frame is
 the same either way.
+
+2026-12-25, read against the listing, five differences fixed:
+
+```
+0x5cf110  edx = nNewX, 0x5cf12a edi = nNewY, kept in [esp+0x44]/[esp+0x48]    ; before the shake
+0x5cf200  call rand ; %2 ; 0 -> neg m_screenShakeDelta.y                       ; as for x
+0x5cf5ab  add eax,-3 ; add ecx,-3 ; RequestRect                                ; also when only field_196 is set
+0x5cf735  je 0x5cf73a ; inc [esi+0x7c]                                         ; nVisibleTilesY for the height
+0x5cfac2  SetViewPosition([esp+0x44], [esp+0x48], 1)                           ; the kept position
+0x5cfada  [esi+0x290] != 0 -> skip ; [esi+0x294] != 0 -> skip ; m_bScreenShake = 0  ; both axes at rest
+```
+
+Ours moved the view by the shake and "put back" the moved position, so every
+shaken frame moved the view for good; the shake stopped when either axis came to
+rest; the vertical shake never turned round at random (one rand() less a frame);
+the row test for the height added a column; the reload asked for no margin on
+the left and above.
