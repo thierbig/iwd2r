@@ -5959,7 +5959,6 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
             if (!m_lstBlood.IsEmpty()) {
                 bloodLstPos = m_lstBlood.GetHeadPosition();
                 while (bloodLstPos != NULL) {
-                    CBlood* blood = m_lstBlood.GetNext(bloodLstPos);
                     pBlood = m_lstBlood.GetNext(bloodLstPos);
                     nBloodDir = pBlood->GetDirection();
                     if (pBlood->BloodLeft()
