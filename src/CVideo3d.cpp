@@ -1910,9 +1910,12 @@ void CVidMode::RenderTint3d(COLORREF rgbTint, const CRect& rClip)
 
     BYTE nBrightnessCorrection = g_pChitin->GetCurrentVideoMode()->m_nBrightnessCorrection;
     if (nBrightnessCorrection != 0) {
-        r = ~((~nBrightnessCorrection * ~r) >> 8);
-        g = ~((~nBrightnessCorrection * ~g) >> 8);
-        b = ~((~nBrightnessCorrection * ~b) >> 8);
+        // The complements are bytes (0x7BD2C8..0x7BD2E5): without the casts
+        // C++ promotes them to negative ints and the product is wrong.
+        BYTE nInv = static_cast<BYTE>(~nBrightnessCorrection);
+        r = static_cast<BYTE>(~((nInv * static_cast<BYTE>(~r)) >> 8));
+        g = static_cast<BYTE>(~((nInv * static_cast<BYTE>(~g)) >> 8));
+        b = static_cast<BYTE>(~((nInv * static_cast<BYTE>(~b)) >> 8));
     }
 
     BYTE nGammaCorrection = g_pChitin->GetCurrentVideoMode()->m_nGammaCorrection;
@@ -1963,9 +1966,9 @@ void CVidMode::RenderFlash3d(COLORREF rgbTint, const CRect& rClip)
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
     CVideo3d::glBegin(GL_QUADS);
-    CVideo3d::glColor4f(static_cast<float>(GetRValue(rgbTint)) / 256.0f,
-        static_cast<float>(GetGValue(rgbTint)) / 256.0f,
-        static_cast<float>(GetBValue(rgbTint)) / 256.0f,
+    CVideo3d::glColor4f(static_cast<float>(GetRValue(rgbTint)) / 255.0f,
+        static_cast<float>(GetGValue(rgbTint)) / 255.0f,
+        static_cast<float>(GetBValue(rgbTint)) / 255.0f,
         1.0f);
     CVideo3d::glVertex3f(static_cast<float>(rClip.left) + CVideo3d::SUB_PIXEL_SHIFT,
         static_cast<float>(rClip.top) + CVideo3d::SUB_PIXEL_SHIFT,
@@ -1980,9 +1983,6 @@ void CVidMode::RenderFlash3d(COLORREF rgbTint, const CRect& rClip)
         static_cast<float>(rClip.top) + CVideo3d::SUB_PIXEL_SHIFT,
         0.0f);
     CVideo3d::glEnd();
-    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
-
-    CVideo3d::glDisable(GL_BLEND);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 }
 
@@ -2185,6 +2185,9 @@ BOOL CVidInf::SetDisplayMode()
         EnumDisplaySettingsA(NULL, iBestMode, &dm);
         dm.dmFields = DM_BITSPERPEL;
         if (ChangeDisplaySettingsA(&dm, CDS_RESET | CDS_FULLSCREEN) != DISP_CHANGE_SUCCESSFUL) {
+            // 0x7BDEC6: put the desktop mode back before the message.
+            ChangeDisplaySettingsA(NULL, 0);
+
             CString sMessage;
             sMessage.LoadStringA(g_pChitin->GetIDSSetGameBitDepth());
             MessageBoxA(NULL, sMessage, CChitin::m_sGameName, 0);
@@ -2235,6 +2238,7 @@ BOOL CVidInf::CreateSurfaces3d()
 
     g_pChitin->cVideo.field_13E = 2;
     CVideo3d::glBindTexture(GL_TEXTURE_2D, 2);
+    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
     CVideo3d::glTexParameterf(GL_TEXTURE_2D,
         GL_TEXTURE_MAG_FILTER,
@@ -2280,10 +2284,10 @@ BOOL CVidInf::DestroySurfaces3d(CVidMode* pNextVidMode)
     CVideo3d::glDeleteTextures(1, &texture1);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
-    GLuint texture2 = 5;
+    GLuint texture2 = 6;
     CVideo3d::glDeleteTextures(1, &texture2);
 
-    GLuint texture3 = 6;
+    GLuint texture3 = 7;
     CVideo3d::glDeleteTextures(1, &texture3);
 
     for (int index = 0; index < m_nVRamSurfaces; index++) {
@@ -2386,9 +2390,11 @@ BOOL CVidMode::CheckResults3d(int rc)
             }
 
             if (err != prevErr) {
-                CString sMessage;
-                sMessage.Format("%s: %d occurences\n", sFunction, cnt);
-                cnt = 0;
+                if (cnt != 0) {
+                    CString sMessage;
+                    sMessage.Format("%s: %d occurences\n", sFunction, cnt);
+                    cnt = 1;
+                }
 
                 switch (err) {
                 case GL_STACK_OVERFLOW:
@@ -2423,6 +2429,8 @@ BOOL CVidMode::CheckResults3d(int rc)
             } else {
                 cnt++;
             }
+
+            prevErr = err;
         }
 
         if (cnt != 0) {
@@ -2441,15 +2449,14 @@ void CVidMode::AddDisposableTexture(INT nTextureId)
     CSingleLock lock(&m_disposableTexturesCritSect, FALSE);
     lock.Lock(INFINITE);
 
+    BOOL bFound = FALSE;
     POSITION pos = m_lDisposableTextureIds.GetHeadPosition();
-    while (pos != NULL) {
+    while (pos != NULL && !bFound) {
         INT nCurrTextureId = static_cast<INT>(reinterpret_cast<INT_PTR>(m_lDisposableTextureIds.GetNext(pos)));
-        if (nCurrTextureId == nTextureId) {
-            break;
-        }
+        bFound = nCurrTextureId == nTextureId;
     }
 
-    if (pos == NULL) {
+    if (!bFound) {
         m_lDisposableTextureIds.AddTail(reinterpret_cast<INT*>(nTextureId));
     }
 
