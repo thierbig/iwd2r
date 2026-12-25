@@ -76,6 +76,8 @@ HELPERS = {
     'c_strtol': ('crt_num', (0x7E7BCD, C, 3), (('import', 'strtol'), C, 3)),
     'c_sscanf': ('crt_num', (0x7E7B99, C, 8), (('map', '_sscanf'), C, 8)),
     'c_strncpy': ('crt_str', (0x7E83A0, C, 3), (('import', 'strncpy'), C, 3)),
+    'c_vsnprintf': ('crt_fmt', (0x7E849E, C, 4), None),
+    'c_vsnprintf#ours': ('crt_fmt', None, (('import', '__stdio_common_vsprintf'), C, 7)),
     # --- block moves: inlined by the exe, runtime imports in ours ---
     'c_memset': ('mem_ours', None, (('import', 'memset'), C, 3)),
     'c_memcpy': ('mem_ours', None, (('import', 'memcpy'), C, 3)),
@@ -290,6 +292,7 @@ class Lib:
         self.open_files = {}                 # CFile object address -> [path, pos, pre-open]
         self.finds = {}                      # find handle -> remaining entries
         self.blocks = {}                     # operator new block -> serial (or a case's name)
+        self.sizes = {}                 # block address: bytes asked for
         self.quiet = set()                   # blocks whose delete is not recorded
         m.uc.mem_map(ARENA_LO, ARENA_SZ)
         m.uc.mem_map(BIG_LO, BIG_SZ)
@@ -456,8 +459,13 @@ class Lib:
         return 0, None
 
     def s_format(self, m, a):
+        args = a[2:]
+        self.put(a[0], self._formatted(self.chars(a[1]), lambda: args.pop(0)))
+        return 0, None
+
+    def _formatted(self, fmt, arg):
         """%s and %d only; anything else is a case that needs more model."""
-        fmt, args, out, i = self.chars(a[1]), a[2:], b'', 0
+        out, i = b'', 0
         while i < len(fmt):
             if fmt[i:i + 1] != b'%':
                 out += fmt[i:i + 1]
@@ -465,14 +473,26 @@ class Lib:
                 continue
             kind = fmt[i + 1:i + 2]
             if kind == b's':
-                out += self.chars(args.pop(0))
+                out += self.chars(arg())
             elif kind == b'd':
-                out += b'%d' % _signed(args.pop(0))
+                out += b'%d' % _signed(arg())
             else:
                 raise ValueError(f'lib_model: format {fmt!r}')
             i += 2
-        self.put(a[0], out)
-        return 0, None
+        return out
+
+    def c_vsnprintf(self, m, a):
+        """_vsnprintf(buffer, size, format, va_list): up to `size` bytes, the
+        ending zero only if it fits, -1 for a text that does not."""
+        buf, size, fmt, va = a[:4]
+        cells = iter(range(va, va + 0x100, 4))
+        out = self._formatted(self.chars(fmt), lambda: self.u32(next(cells)))
+        m.uc.mem_write(buf, (out + b'\0')[:size])
+        return len(out) if len(out) <= size else 0xFFFFFFFF, [size]
+
+    def c_vsnprintf_ours(self, m, a):
+        # the runtime's one entry: (options, 64 bits), buffer, size, format, locale, va_list
+        return self.c_vsnprintf(m, [a[2], a[3], a[4], a[6]])
 
     @staticmethod
     def _cmp(x, y):
@@ -684,6 +704,7 @@ class Lib:
     def m_new(self, m, a):
         ptr = m._bump(a[0])
         self.blocks[ptr] = len(self.blocks)
+        self.sizes[ptr] = a[0]
         return ptr, [a[0]]
 
     def m_delete(self, m, a):

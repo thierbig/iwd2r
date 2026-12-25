@@ -161,6 +161,8 @@ void CInfCursor::SetCursor(INT nNewCursor, BOOLEAN bForce)
 
                 m_vcArrow.FrameSet(0);
                 pVidMode->SetPointer(&m_vcArrow, TRUE, -1);
+                pVidMode->m_bPointerEnabled = TRUE;
+                g_pBaldurChitin->m_bPointerUpdated = FALSE;
             }
             break;
         case 101:
@@ -505,7 +507,7 @@ BOOL CInfToolTip::GetFrame()
         if (field_C8 != 0) {
             m_nCurrentFrame = 0;
         } else {
-            m_nCurrentFrame--;
+            m_nCurrentFrame = nFrames - 1;
         }
     }
 
@@ -569,7 +571,7 @@ BOOL CInfToolTip::Render(INT nSurface, int x, int y, const CRect& rClip, CVidPol
     rFXClip.top = 0;
     rFXClip.right = rFXRect.Width() - nWidth2;
     rFXClip.bottom = rFXRect.Height();
-    if (!pVidInf->FXRender(this, ptCenter.x - (rFXRect.left + frameSize.cx - rFXRect.right) / 2, ptCenter.y, rFXClip, TRUE, dwRenderFlags)) {
+    if (!pVidInf->FXRender(this, ptCenter.x - ((rFXRect.left + frameSize.cx - rFXRect.right) >> 1), ptCenter.y, rFXClip, TRUE, dwRenderFlags)) {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfCursor.cpp
         // __LINE__: 1068
         UTIL_ASSERT(FALSE);
@@ -584,8 +586,10 @@ BOOL CInfToolTip::Render(INT nSurface, int x, int y, const CRect& rClip, CVidPol
     RealizePalette(dwRenderFlags);
     GetCurrentCenterPoint(ptCenter, TRUE);
 
-    INT nDestX = max(min(max(x - field_5E0 / 2, rClip.left), rClip.right - field_5E0 - nWidth2 - nWidth1), rClip.left);
-    INT nDestY = max(min(max(y - ptCenter.y, rClip.top), rClip.bottom - frameSize.cy - ptCenter.y), rClip.top);
+    // exe 0x598513..0x598559 and 0x598565..0x59859e: the lower bound first, then
+    // the upper one; the height is taken whole, without the centre (0x598584).
+    INT nDestX = min(max(x - field_5E0 / 2, rClip.left), rClip.right - field_5E0 - nWidth2 - nWidth1);
+    INT nDestY = min(max(y - ptCenter.y, rClip.top), rClip.bottom - frameSize.cy);
 
     SequenceSet(2);
     FrameSet(field_5DC);
@@ -907,8 +911,9 @@ void CInfToolTip::StoreBackground(INT nFrom, INT nTo, INT x, INT y, const CRect&
     // 5-arg: sar ecx,1 0x59943C / sar edx,1 0x59943E / add edx,ecx
     // 0x599442 -> middle term sub ecx,edx 0x599459, right term add eax,edx
     // 0x5994BC.  7-arg twin: sar 0x5991ab/0x5991ad, add ecx,edx 0x5991af,
-    // middle term 0x5991da+0x5991e0.
-    rStorage.left = max(min(max(x - field_5DE / 2 - size1.cx / 2, rClip.left),
+    // middle term 0x5991da+0x5991e0.  Only the 5-arg one also takes half the left
+    // end off x (0x599440); this one does not (0x5991c1), like Render (0x598517).
+    rStorage.left = max(min(max(x - field_5DE / 2, rClip.left),
                             rClip.right - field_5DE - size1.cx / 2
                                 - size2.cx / 2),
         rClip.left);
