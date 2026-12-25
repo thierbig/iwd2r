@@ -1,4 +1,4 @@
-"""0x422E00 CBaldurChitin::GetLogFileName.
+r"""0x422E00 CBaldurChitin::GetLogFileName.
 
 Returns the address of a literal (".\Icewind2.log").  The addresses never agree
 across the images; the characters they hold are compared.

@@ -65,7 +65,7 @@ def _build(case, side, inp, pe, addrs, ctx):
             for n, kind in case.get('args', ())]
     m = Machine(side, pe, addrs[side], 'thiscall', lib_model.BIG_LO, 0, args)
     lib = lib_model.Lib(m, side, addrs)
-    rd = lambda a, n: int.from_bytes(m.uc.mem_read(a, n), 'little')
+    rd = lambda a, n: int.from_bytes(m.uc.mem_read(a, n), 'little') if n else 0
 
     base, size = {}, {}
     for name in case['objects']:
@@ -93,8 +93,10 @@ def _build(case, side, inp, pe, addrs, ctx):
     for key, obj in case.get('globals', {}).items():
         m.uc.mem_write(at(key), u32(base[obj]))
     for label, (addr, width) in where.items():
-        if label in inp:
-            m.uc.mem_write(addr, (value(inp[label]) & (1 << 8 * width) - 1).to_bytes(width, 'little'))
+        # a member the set leaves out holds the same bytes on both sides
+        v = value(inp[label]) if label in inp else 0x5B3D1F00 + list(where).index(label)
+        if width:
+            m.uc.mem_write(addr, (v & (1 << 8 * width) - 1).to_bytes(width, 'little'))
     for obj in base:
         if obj in inp:
             assert len(inp[obj]) == size[obj], obj

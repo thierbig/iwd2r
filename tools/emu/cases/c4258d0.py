@@ -63,8 +63,6 @@ CASE = {
         'gchitin_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
         'gbaldur': 0x8CF6DC,
         'gbaldur_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
-        'tcp': 0x85E64C,
-        'tcp_ours': ('map', '?SERV_PROV_TCP_IP@CNetwork@@2HB'),
         'ptype': 0x7A5520,
         'ptype_ours': ('map', '?GetServiceProviderType@CNetwork@@QAEEHAAH@Z'),
         'start': 0x4D2060,
@@ -89,7 +87,7 @@ CASE = {
 }
 build = accessor.builder(CASE)
 
-TCP = 3        # CNetwork::SERV_PROV_TCP_IP, read from each image below
+TCP = 8        # CNetwork::SERV_PROV_TCP_IP: the dword at 0x85e64c
 
 
 def ask(game=0, roger=0, kind=TCP, **kw):

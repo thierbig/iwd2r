@@ -1,4 +1,4 @@
-"""0x422DF0 CBaldurChitin::GetKeyFileName.
+r"""0x422DF0 CBaldurChitin::GetKeyFileName.
 
 Returns the address of a literal (".\Chitin.key").  The addresses never agree
 across the images; the characters they hold are compared.

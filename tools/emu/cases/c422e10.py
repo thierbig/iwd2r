@@ -1,4 +1,4 @@
-"""0x422E10 CBaldurChitin::GetErrFileName.
+r"""0x422E10 CBaldurChitin::GetErrFileName.
 
 Returns the address of a literal (".\Icewind2.err").  The addresses never agree
 across the images; the characters they hold are compared.

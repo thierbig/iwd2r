@@ -1,4 +1,4 @@
-"""0x422DE0 CBaldurChitin::GetIniFileName.
+r"""0x422DE0 CBaldurChitin::GetIniFileName.
 
 Returns the address of a literal (".\Icewind2.ini").  The addresses never agree
 across the images; the characters they hold are compared.
