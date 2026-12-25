@@ -16490,7 +16490,7 @@ CGameEffect* CGameEffectMentalSpeed::Copy()
 // 0x4BEFE0
 BOOL CGameEffectMentalSpeed::ApplyEffect(CGameSprite* pSprite)
 {
-    pSprite->GetDerivedStats()->m_nMentalSpeed = static_cast<BYTE>(m_effectAmount);
+    pSprite->GetDerivedStats()->m_nMentalSpeed = static_cast<signed char>(m_effectAmount);
 
     return TRUE;
 }
@@ -16516,7 +16516,7 @@ CGameEffect* CGameEffectPhysicalSpeed::Copy()
 // 0x4BF000
 BOOL CGameEffectPhysicalSpeed::ApplyEffect(CGameSprite* pSprite)
 {
-    pSprite->GetDerivedStats()->m_nPhysicalSpeed = static_cast<BYTE>(m_effectAmount);
+    pSprite->GetDerivedStats()->m_nPhysicalSpeed = static_cast<signed char>(m_effectAmount);
 
     return TRUE;
 }
@@ -16544,10 +16544,10 @@ BOOL CGameEffectCastingLevelBonus::ApplyEffect(CGameSprite* pSprite)
 {
     switch (m_dwFlags) {
     case 0:
-        pSprite->GetDerivedStats()->m_nCastingLevelBonusMage = static_cast<BYTE>(m_effectAmount);
+        pSprite->GetDerivedStats()->m_nCastingLevelBonusMage = static_cast<signed char>(m_effectAmount);
         break;
     case 1:
-        pSprite->GetDerivedStats()->m_nCastingLevelBonusCleric = static_cast<BYTE>(m_effectAmount);
+        pSprite->GetDerivedStats()->m_nCastingLevelBonusCleric = static_cast<signed char>(m_effectAmount);
         break;
     }
 
