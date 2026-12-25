@@ -331,7 +331,7 @@ BOOL IcewindCGameEffectPrayer::ApplyEffect(CGameSprite* pSprite)
             // NOTE: Uninline.
             AddPortraitIcon(pSprite, 35);
 
-            AddColorEffect(pSprite, 128, 0, 92, 30);
+            AddColorEffect(pSprite, 128, 0, 192, 30);
 
             pSprite->GetDerivedStats()->m_nDamageBonus--;
             pSprite->GetDerivedStats()->m_nTHAC0--;
