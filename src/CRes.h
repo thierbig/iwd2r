@@ -138,11 +138,11 @@ public:
 
     int Release()
     {
-        if (pRes != NULL) {
-            return static_cast<CRes*>(pRes)->Release();
-        } else {
-            return 0;
-        }
+        // Binds to T::Release, not CRes::Release (Release is non-virtual).
+        // exe inline (CVidCell::IsEndOfSequence 0x7AE118): mov ecx,[esi+0xb8]
+        // (m_header.pRes); call 0x77FE40 = CResCellHeader::Release. No null
+        // check: cResRef != "" implies pRes != NULL (SetResRef invariant).
+        return pRes->Release();
     }
 
     void CancelRequest()
