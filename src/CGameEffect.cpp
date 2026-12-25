@@ -17551,9 +17551,9 @@ BOOL CGameEffectImmunitySpell::Evaluate(CGameSprite* pSprite)
     case 87:
         return g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsDay() || g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsDawn();
     case 88:
-        return !(pSprite->GetArea() != NULL && (pSprite->GetArea()->GetHeader()->m_areaType & 0x3) != 0);
+        return pSprite->GetArea() != NULL && (pSprite->GetArea()->GetHeader()->m_areaType & 0x3) == 0;
     case 89:
-        return pSprite->GetArea() != NULL && (pSprite->GetArea()->GetHeader()->m_areaType & 0x3) != 0;
+        return pSprite->GetArea() != NULL && (pSprite->GetArea()->GetHeader()->m_areaType & 0x3) == 0x3;
     case 90:
         return pSprite->GetAIType().GetRace() != CAIOBJECTTYPE_R_190;
     case 91:
