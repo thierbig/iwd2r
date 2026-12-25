@@ -14865,9 +14865,8 @@ CGameEffect* CGameEffectCastSpellPoint::Copy()
 // 0x4BCDC0
 BOOL CGameEffectCastSpellPoint::ApplyEffect(CGameSprite* pSprite)
 {
-    // The actee stays empty (0x4BCE0D): the spell goes to a point.
     // NOTE: Uninline.
-    CAIAction action(CAIAction::FORCESPELLPOINT, CAIObjectType(), 0, 0, 0);
+    CAIAction action(CAIAction::FORCESPELLPOINT, CPoint(-1, -1), 0, -1);
 
     CString str;
     m_res.CopyToString(str);

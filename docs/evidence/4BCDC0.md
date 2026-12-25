@@ -147,5 +147,7 @@ amount as the action's specific ID, which CastSpell missed.
 
 - The action's actee is the default object type (0x4BCE0D-0x4BCE35); the sprite is read only for its id
   (0x4BCF51). Ours used to put the sprite's own type there.
+- The second specific is -1 (0x4BCEB3): the constructor is the one that takes a point (0x593D70).
+  Ours used to send 0.
 
 Case module: tools/emu/cases/c4bcdc0.py
