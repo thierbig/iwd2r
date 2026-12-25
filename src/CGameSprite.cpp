@@ -19785,15 +19785,13 @@ void CGameSprite::FeedBack(WORD nFeedBackId, LONG a3, LONG a4, LONG a5, LONG a6,
         }
         break;
     case FEEDBACK_16:
-        if ((g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nEffectTextLevel & 0x10) != 0) {
-            g_pBaldurChitin->GetBaldurMessage()->DisplayTextRef(GetNameRef(),
-                a6,
-                rgbNameColor,
-                RGB(215, 215, 190),
-                -1,
-                m_id,
-                m_id);
-        }
+        g_pBaldurChitin->GetBaldurMessage()->DisplayTextRef(GetNameRef(),
+            a6,
+            rgbNameColor,
+            RGB(215, 215, 190),
+            -1,
+            m_id,
+            m_id);
         break;
     case FEEDBACK_HIDESUCCEEDED:
         if ((g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nEffectTextLevel & 0x10) != 0) {
@@ -20231,15 +20229,13 @@ void CGameSprite::FeedBack(WORD nFeedBackId, LONG a3, LONG a4, LONG a5, LONG a6,
             RGB(215, 215, 190));
         break;
     case FEEDBACK_63:
-        if ((g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nEffectTextLevel & 0x2) != 0) {
-            g_pBaldurChitin->GetBaldurMessage()->DisplayTextRef(GetNameRef(),
-                18353, // "Blinks out of existence and avoids an attack"
-                rgbNameColor,
-                RGB(215, 215, 190),
-                -1,
-                m_id,
-                m_id);
-        }
+        g_pBaldurChitin->GetBaldurMessage()->DisplayTextRef(GetNameRef(),
+            18353, // "Blinks out of existence and avoids an attack"
+            rgbNameColor,
+            RGB(215, 215, 190),
+            -1,
+            m_id,
+            m_id);
         break;
     case FEEDBACK_CRIPPLINGSTRIKEFAILED:
         if ((g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nEffectTextLevel & 0x2) != 0) {
