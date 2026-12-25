@@ -46,7 +46,8 @@ def object_case(size, args=(), fixture=None):
         for off, data in inp.get('mem', {}).items():
             m.uc.mem_write(this + off, data)
         for name in args:
-            if name in inp:
+            if name in inp and isinstance(inp[name], int):
+                # a tuple/bytes/str value is a pointer arg the fixture plants
                 m.set_arg(name, 0, p32(inp[name]))
         if fixture:
             fixture(m, side, inp, addrs, this, blk_alloc)

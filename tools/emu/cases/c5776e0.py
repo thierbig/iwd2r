@@ -14,6 +14,11 @@ CASE = {
     'members': ('m_pos', 'm_posZ', 'm_id', 'm_sourceId', 'm_targetPos', 'm_speed', 'm_animation', 'm_sound',
                 'm_nTriggerInterval', 'm_nTriggerCountdown'),
     'field_mapped': True,
+    # Task-184 doctrine: ours' out-of-line CMessage base ctor stores
+    # ??_7CMessage@@6B@ before the derived ctor stores
+    # ??_7CMessageScreenShake@@6B@; the exe inlines both stores. Zap ours'
+    # intermediate vtbl write so only the final vptr participates.
+    'vptr_norm': True,
     'extra': pm.extra('AddMessage', 'SetCoordinates'),
     'returns': 'void',
 }
