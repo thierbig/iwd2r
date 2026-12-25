@@ -2313,23 +2313,9 @@ CStringList* CBaldurChitin::GetPlayedMovies()
 
     CStringList* pStringList = new CStringList();
 
-    // DEVIATION (fixed 2026-12-25, exe-verified): the exe builds every probe
-    // path from the FIRST [Movies] key, not the key being visited: at each
-    // iteration it copies the section buffer head into a separate CString
-    // (0x4266dc lea 0x164(%esp) buffer base -> 0x4266ea call 0x7fcc88 assigns
-    // it into the object the three path builds read) and the three
-    // `sFileName +=` sites append that object (first build: 0x426712/0x426716
-    // push it, 0x42671b call CString::operator+=), while the walked token
-    // (0x4266d3/0x4266d7 CString::operator=(char const*) with push %esi as the
-    // argument) feeds only the GetPrivateProfileIntA key (0x426838) and the
-    // AddTail. Appending `buffer` (as char*) reproduces that: it appends the
-    // first NUL-terminated key. The `several` set in tools/emu/cases/c426600.py
-    // falsified the old "does the same thing" note: for keys after the first,
-    // the exe probes NAME.mve for NAME=first key for every key.
-    // The gppi result is also signed-tested by the exe (0x426851 test %eax,%eax
-    // / 0x426853 jle), so a value of -1 in the INI fails the > 0 check; hence
-    // the (int) cast below. Original code was slightly different, and NOT the
-    // same thing.
+    // The three paths are built from the first key of [Movies], not from the
+    // key being visited (0x4266DC takes the start of the buffer), as in the
+    // original. A negative value counts as not played (0x426853).
     CString sMovieName;
     CString sResolvedFileName;
     CString sFileName;
