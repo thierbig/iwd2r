@@ -9,6 +9,7 @@
 #include "CInfGame.h"
 #include "CMessage.h"
 #include "CProjectile.h"
+#include "IcewindMisc.h"
 
 // 0x55A610
 // Vtable slot 0.
@@ -134,12 +135,37 @@ IcewindCProjectileTargetMap::IcewindCProjectileTargetMap()
 // own vtable stamp 0x84EEB0. m_pOwner, m_nRange, the wall length at +0x36
 // and the corner offsets all stay uninitialized here; both wall ctors fill
 // the first three right after (Wall of Moonlight 0x5802B0 and Wall of Fire
-// 0x581CA0 stamp the length to 20), and the corners are only read by the
-// wall's own gather 0x55B1B0, which arms them elsewhere.
+// 0x581CA0 stamp the length to 20), and the walls' Fire sets the corners
+// (SetCorners). Ours starts the corners at (0, 0).
 IcewindCProjectileWallTargetMap::IcewindCProjectileWallTargetMap()
     : IcewindCProjectileTargetMap()
 {
     field_3A = 0;
+}
+
+// 0x55B010
+// The wall's four corners, as offsets from the point it stands on: 70
+// (m_nRange) to either side of the flight's direction, then 20 (field_36)
+// ahead of and behind each end. ptSource and ptTarget give the direction in
+// the 4:3 plane; the offsets are measured from ptSource, whose own position
+// falls out.
+void IcewindCProjectileWallTargetMap::SetCorners(const CPoint& ptSource, const CPoint& ptTarget)
+{
+    SHORT nDirection = CGameSprite::GetDirection(CPoint(ptSource.x, 4 * ptSource.y / 3),
+        CPoint(ptTarget.x, 4 * ptTarget.y / 3));
+    CPoint ptAhead = IcewindMisc::sub_584610(nDirection);
+    CPoint ptSide = IcewindMisc::sub_584610((nDirection + 4) % 16);
+
+    // NOTE: The original reads the radius as a dword from +0x32 (0x55B095),
+    // whose high half is field_34.
+    CPoint ptEnd1 = IcewindMisc::sub_5847B0(ptSource, ptSide.x, ptSide.y, m_nRange);
+    CPoint ptEnd2 = IcewindMisc::sub_5847B0(ptSource, -ptSide.x, -ptSide.y, m_nRange);
+
+    m_corners[0] = IcewindMisc::sub_5847B0(ptEnd1, ptAhead.x, ptAhead.y, field_36) - ptSource;
+    m_corners[1] = IcewindMisc::sub_5847B0(ptEnd1, -ptAhead.x, -ptAhead.y, field_36) - ptSource;
+    m_corners[2] = IcewindMisc::sub_5847B0(ptEnd2, -ptAhead.x, -ptAhead.y, field_36) - ptSource;
+    m_corners[3] = IcewindMisc::sub_5847B0(ptEnd2, ptAhead.x, ptAhead.y, field_36) - ptSource;
+    field_3A = 1;
 }
 
 // 0x55AD90
@@ -190,9 +216,8 @@ std::map<LONG, CPoint> IcewindCProjectileTargetMap::GatherTargets()
 // terrain argument (the base gather passes the owner's own table instead;
 // GetAllInPoly only asserts it non-null).
 // The ids are deduplicated into the same default-valued map the base gather
-// returns; m_nRange is not read. The corners themselves are only written by
-// 0x55B010, which the exe never calls, so this reads the ctor state as the
-// original does (docs/evidence/55B1B0.md).
+// returns; m_nRange is not read. The corners are the ones the wall's Fire set
+// (SetCorners).
 std::map<LONG, CPoint> IcewindCProjectileWallTargetMap::GatherTargets()
 {
     CProjectile* pOwner = static_cast<CProjectile*>(m_pOwner);

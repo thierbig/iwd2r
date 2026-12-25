@@ -244,13 +244,15 @@ public:
 // (op-new 0x2A0, the CProjectileBAM base exactly). Against the
 // CProjectileBAM vtable (0x84D9C4) the class overrides only the deleting
 // dtor (0x529AB0 over the base's 0x52B010 — ours is implicit), AIUpdate
-// 0x536D40 and Fire 0x5369A0; neither body is in-tree, so both stay
-// undeclared (IcewindCProjectileScorcher precedent) and ours inherits the
-// base virtuals.
+// 0x536D40 and Fire 0x5369A0: the cow does not fly from the caster, it falls
+// on the target from the top of the view (SPWI299).
 class CProjectile84DA4C : public CProjectileBAM {
 public:
     // 0x529A90
     CProjectile84DA4C(CResRef resRef);
+
+    /* 000C */ void AIUpdate() override; // 0x536D40
+    /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override; // 0x5369A0
 };
 
 // The plain SPFIREBL flame jet (vtable 0x84DE0C): DecodeProjectile's types

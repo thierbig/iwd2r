@@ -56,20 +56,19 @@ public:
 // stamp 0x84EEB0, which keeps the base Service 0x55A610 in slot 0 and puts
 // the wall's own gather 0x55B1B0 in slot 1 — that override walks the four
 // corner offsets at +0x3C..+0x5C instead of ranging a radius. Both wall
-// ctors arm the wall length at +0x36 to 20 after construction. The corner
-// setup 0x55B010 (which would write +0x3C..+0x5C and set +0x3A) has no
-// caller or reference anywhere in the exe, so the corners keep whatever the
-// ctor state has; the gather reads them as the original does. Offsets
+// ctors arm the wall length at +0x36 to 20 after construction, and both
+// walls' Fire (0x580600, 0x581FF0) call the corner setup 0x55B010. Offsets
 // informational as above (vtable 0x84EEB0, sizeof 0x5C in the exe: 0x2B4 +
 // 0x5C = 0x310, exactly the loop sound's CSound that follows the embed).
 class IcewindCProjectileWallTargetMap : public IcewindCProjectileTargetMap {
 public:
     IcewindCProjectileWallTargetMap(); // 0x55AF40
     std::map<LONG, CPoint> GatherTargets() override; // 0x55B1B0, vtable 0x84EEB0 slot 1
+    void SetCorners(const CPoint& ptSource, const CPoint& ptTarget); // 0x55B010
 
-    /* 0034 */ WORD field_34; // untouched by both wall ctors
+    /* 0034 */ WORD field_34; // zeroed by both wall ctors (the high half of their dword store to m_nRange)
     /* 0036 */ LONG field_36; // armed 20 by both wall ctors (the wall length)
-    /* 003A */ BYTE field_3A; // cleared by this ctor
+    /* 003A */ BYTE field_3A; // cleared by this ctor, set by SetCorners
     /* 003C */ CPoint m_corners[4]; // the four corner offsets the gather walks
 };
 
