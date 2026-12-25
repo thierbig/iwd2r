@@ -331,6 +331,7 @@ void CImm::sub_7C2E10(HWND hWnd)
 
         ImmReleaseContext(hWnd, hImc);
 
+        field_128 = 0;
         m_sCandidateList = "";
         field_134 = "";
         field_130 = "";

@@ -418,7 +418,9 @@ void CMultiplayerSettings::Unmarshal(BYTE* pData, DWORD dwSize)
         bGoreTooHigh = TRUE;
     }
 
-    g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nGoreOption = nGoreOption;
+    // The host's value is only compared; a client's own option ends up off
+    // (0x517EBC-0x517EBE).
+    g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nGoreOption = 0;
 
     nStringLength = *reinterpret_cast<BYTE*>(pData + nMsgPtr);
     nMsgPtr += sizeof(BYTE);
@@ -725,7 +727,7 @@ void CMultiplayerSettings::SetCharacterControlledByPlayer(INT nCharacterSlot, IN
 
     if (g_pChitin->cNetwork.GetSessionOpen()) {
         if (g_pChitin->cNetwork.GetSessionHosting()) {
-            if (m_pnCharacterStatus[nCharacterSlot] == CHARSTATUS_CREATING_CHARACTER
+            if (m_pnCharacterStatus[nCharacterSlot] != CHARSTATUS_CREATING_CHARACTER
                 && g_pChitin->cNetwork.GetPlayerID(nPlayerSlot) != 0) {
                 if (m_pnCharacterControlledByPlayer[nCharacterSlot] != g_pChitin->cNetwork.GetPlayerID(nPlayerSlot)) {
                     if (g_pBaldurChitin->GetObjectGame()->m_bGameLoaded == TRUE) {
@@ -1018,6 +1020,7 @@ void CMultiplayerSettings::OnDropPlayer(PLAYER_ID idDroppedPlayer)
 
         if (g_pBaldurChitin->GetActiveEngine() == g_pBaldurChitin->m_pEngineWorldMap
             && g_pBaldurChitin->GetScreenWorld()->m_idPendingMapWorldController == idDroppedPlayer) {
+            g_pBaldurChitin->m_pEngineWorldMap->m_bInControl = TRUE;
             g_pBaldurChitin->GetScreenWorld()->m_idPendingMapWorldController = g_pChitin->cNetwork.m_idLocalPlayer;
 
             // FIXME: Redundant.

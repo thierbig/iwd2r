@@ -334,9 +334,12 @@ void CWarp::TimerUpdate()
             continue;
         }
 
+        // NOTE: The test before the update decides (0x7B556B), whatever the
+        // update does to field_4.
+        BOOL bPeriodic = pTimer->field_4 == 0;
         pTimer->Update();
 
-        if (pTimer->field_4 == 0) {
+        if (bPeriodic) {
             pTimer->field_1C %= pTimer->field_18;
         }
 

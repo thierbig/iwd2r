@@ -1178,8 +1178,10 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
         pProjectile->m_bHasHeight = TRUE;
         break;
     case 346:
-        // The short AScorcT beam (the Scorcher's ten-tick sibling).
+        // The short AScorcT beam (the Scorcher's ten-tick sibling). It has
+        // its own sound in place of the constructor's (0x527DB6).
         pProjectile = new CProjectile8515DC();
+        pProjectile->m_fireSoundRef = "TRA_17";
         break;
     // The spell-hit cells (0x57E490, CProjectileSpellHit): one animation
     // played where the spell lands, its effects delivered the moment it
@@ -2748,7 +2750,9 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
         break;
     case 376:
         // Turn Undead.
-        pProjectile = new CProjectileArea850A38();
+        pArea = new CProjectileArea850A38();
+        pArea->TargetEnemy(pSprite); // 0x528880
+        pProjectile = pArea;
         break;
     case 377:
         // A pestilence cloud.

@@ -2410,6 +2410,11 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
     BOOL bWorldTimerActive = pGame->GetWorldTimer()->m_active;
     BOOL bTimeStop = pGame->m_nTimeStop;
 
+    // NOTE: The position before the shake (0x5CF110, 0x5CF12A); the end of
+    // the function puts it back.
+    INT nUnshakenX = nNewX;
+    INT nUnshakenY = nNewY;
+
     if (m_bScreenShake) {
         if (bWorldTimerActive && !bTimeStop) {
             SetViewPosition(nNewX + (m_screenShakeDelta.x >> CGameSprite::EXACT_SCALE),
@@ -2427,6 +2432,9 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
 
             if (m_screenShakeDelta.y > 0 && (currTime & 7) < 4) {
                 m_screenShakeDelta.y = min(m_screenShakeDecrease.y, m_screenShakeDelta.y) - m_screenShakeDelta.y;
+                if (rand() % 2 == 0) {
+                    m_screenShakeDelta.y = -m_screenShakeDelta.y;
+                }
             } else {
                 m_screenShakeDelta.y = -m_screenShakeDelta.y;
             }
@@ -2550,7 +2558,7 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
         }
 
         if (((rViewPort.Height() - nOffsetY) & 63) != 0) {
-            nVisibleTilesX++;
+            nVisibleTilesY++;
         }
 
         if (nScrollState == 0 || nScrollState == 9) {
@@ -2583,8 +2591,8 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
             nCurrentTileY = (nCurrentY - 63) / 64;
         }
 
-        RequestRect(nCurrentTileX,
-            nCurrentTileY,
+        RequestRect(nCurrentTileX - 3,
+            nCurrentTileY - 3,
             nCurrentTileX + nVisibleTilesX + 2,
             nCurrentTileY + nVisibleTilesY + 2);
     }
@@ -2730,9 +2738,9 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
     if (m_bScreenShake) {
         if (bWorldTimerActive
             && !bTimeStop
-            && nNewX != -1) {
-            SetViewPosition(nNewX, nNewY, TRUE);
-            if (m_screenShakeDelta.x == 0 || m_screenShakeDelta.y == 0) {
+            && nUnshakenX != -1) {
+            SetViewPosition(nUnshakenX, nUnshakenY, TRUE);
+            if (m_screenShakeDelta.x == 0 && m_screenShakeDelta.y == 0) {
                 m_bScreenShake = FALSE;
             }
         }
@@ -3051,27 +3059,27 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                             }
                         }
                     }
-                } else {
-                    for (WORD index = 0; index < pTileData->nNumTiles; index++) {
-                        int nTile = pTileList[index + pTileData->nStartingTile];
-                        if (nTile < pTileSets[0]->m_nTiles) {
-                            CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
-                            if (pRes != NULL) {
-                                if ((a3 & 1) != 0) {
-                                    pRes->CancelRequest();
-                                }
+                }
+            } else {
+                for (WORD index = 0; index < pTileData->nNumTiles; index++) {
+                    int nTile = pTileList[index + pTileData->nStartingTile];
+                    if (nTile < pTileSets[0]->m_nTiles) {
+                        CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                        if (pRes != NULL) {
+                            if ((a3 & 1) != 0) {
+                                pRes->CancelRequest();
+                            }
 
-                                if ((a3 & 0x2) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->CancelRequest();
-                                    }
+                            if ((a3 & 0x2) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->CancelRequest();
                                 }
+                            }
 
-                                // FIXME: Will never be true.
-                                if ((a3 & 0x4) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->CancelRequest();
-                                    }
+                            // FIXME: Will never be true.
+                            if ((a3 & 0x4) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->CancelRequest();
                                 }
                             }
                         }
@@ -3110,8 +3118,8 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                         if (pTileList != NULL) {
                             for (WORD index = 0; index < pTileData->nNumTiles; index++) {
                                 int nTile = pTileList[index + pTileData->nStartingTile];
-                                if (nTile < pTileSets[0]->m_nTiles) {
-                                    CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                                if (nTile < pTileSets[nLayer]->m_nTiles) {
+                                    CResInfTile* pRes = pTileSets[nLayer]->m_pResTiles[nTile];
                                     if (pRes != NULL) {
                                         if ((v1 & 1) != 0) {
                                             pRes->CancelRequest();
