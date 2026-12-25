@@ -5533,7 +5533,7 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
             }
 
             if (m_derivedStats.m_visualEffects[IWD_VFX_INVISIBILITY]) {
-                transparency = static_cast<BYTE>(abs(g_pBaldurChitin->nAUCounter % 80 - 40)) + 140;
+                transparency = static_cast<BYTE>((abs(g_pBaldurChitin->nAUCounter % 80 - 40) + 40) * 255 / 100);
             }
 
             // NOTE: Unsigned compare.
