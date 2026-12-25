@@ -28,7 +28,8 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
   callees  [(name, extra key, convention, [argument kinds])], kinds as in ret
            plus 'gone' for an argument the callee ignores and 'out' for one it
            fills with the set's 'out' {callee: number, or bytes for a CString, or
-           a tuple of dwords, or a list of those, one per call}.
+           a tuple of dwords, or a list of those, one per call,
+           or {argument index: any of those}}.
            Convention 'win32' is an import cell in the exe (stdcall) and a cdecl
            function in ours.  A fifth item, 'quiet', leaves the call out of the
            stream (library plumbing); it answers its receiver.
@@ -159,12 +160,14 @@ def _build(case, side, inp, pe, addrs, ctx):
         def action(_m, raw):
             if quiet:
                 return raw[0], None
-            for k, v in zip(this + kinds, raw):
+            for i, (k, v) in enumerate(zip(this + kinds, raw)):
                 if k == 'out' and name in inp.get('out', {}):
                     new = inp['out'][name]
                     if isinstance(new, list):       # one per call
                         times[name] = times.get(name, -1) + 1
                         new = new[times[name]]
+                    if isinstance(new, dict):
+                        new = new[i - len(this)]
                     if isinstance(new, bytes):
                         lib.put(v, new)
                     elif isinstance(new, tuple):    # a RECT and the like
