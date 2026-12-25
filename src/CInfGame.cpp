@@ -3685,7 +3685,7 @@ CGameArea* CInfGame::LoadArea(CString areaName, BYTE nTravelScreenImageToUse, BO
 
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE
         && g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
-        g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->ChangeControlOnLoadGame();
+        g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->ChangeControlOnLoadArea(m_gameAreas[cnt]);
     }
 
     if (bProgressBarRequired) {
@@ -4631,6 +4631,8 @@ void CInfGame::LoadGame(BOOLEAN bProgressBarRequired, BOOLEAN bProgressBarInPlac
     g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->sub_518690();
 
     g_pBaldurChitin->GetTlkTable().m_override.CloseFiles();
+
+    Icewind586B70::Instance()->Clear();
 
     dword_8E52EC = 0;
     dword_8E52F0 = 0;
@@ -7937,7 +7939,7 @@ BOOL CInfGame::ClearCharacterSlot(INT nCharacterSlot)
     if (pSprite->GetArea() != NULL) {
         pSprite->GetArea()->m_visibility.RemoveCharacter(pSprite->GetPos(),
             pSprite->GetId(),
-            pSprite->GetTerrainTable());
+            pSprite->GetVisibleTerrainTable());
 
         // The BYTE is compared with 0xFF (`cmp al, 0xff` at 0x5BD61E).
         if (pSprite->GetArea()->m_nCharacters != 0xFF) {
@@ -8703,7 +8705,7 @@ void CInfGame::SetProtagonist(LONG nId)
 
     BYTE rc;
     do {
-        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(g_pBaldurChitin->GetObjectGame()->m_characters[0],
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(nId,
             CGameObjectArray::THREAD_ASYNCH,
             reinterpret_cast<CGameObject**>(&pSprite),
             INFINITE);
@@ -8725,6 +8727,10 @@ void CInfGame::SetProtagonist(LONG nId)
         break;
     case CAIOBJECTTYPE_R_ELF:
         strRace = 7194;
+        // 0x5BFF40-0x5BFF81: the drow, as the deep gnome.
+        if (pSprite->GetAIType().m_nSubRace == CAIOBJECTTYPE_SUBRACE_ELF_DROW) {
+            strSurfaceUnderdark = 25689; // "outsider"
+        }
         break;
     case CAIOBJECTTYPE_R_HALF_ELF:
         strRace = 7197;
@@ -8817,7 +8823,7 @@ void CInfGame::SetProtagonist(LONG nId)
 
     m_nProtagonistId = nId;
 
-    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(g_pBaldurChitin->GetObjectGame()->m_characters[0],
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nId,
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
 }
