@@ -30,6 +30,7 @@ HEAP = 0x11000000
 CHITIN, ENGINE, MODE = HEAP + 0x30000, HEAP + 0x35000, HEAP + 0x35100
 SURF_TABLE, SURF_OBJ, SURF_VT, TRAP_VT = (HEAP + 0x35600, HEAP + 0x35700,
                                           HEAP + 0x35800, HEAP + 0x35900)
+SCRATCH = HEAP + 0x35F00                # a case maps writes it does not compare here
 OBJECTS = HEAP + 0x36000                # bump area for the case's own objects
 PIXELS, PIXEL_STEP = HEAP + 0x80000, 0x10000
 SURFACELOST, SURFACEBUSY = 0x887601C2, 0x887601AE
@@ -77,7 +78,7 @@ SURFACE = {
     'Lock': (0x64, 0x08, 4), 'Unlock': (0x80, 0x0C, 1),
     'Blt': (0x14, 0x10, 5), 'BltFast': (0x1C, 0x14, 5),
     'Flip': (0x2C, 0x18, 2), 'SetColorKey': (0x74, 0x20, 2),
-    'Restore': (0x6C, 0x40, 0), 'IsLost': (0x60, 0x44, 0),
+    'GetColorKey': (0x40, 0x24, 2), 'Restore': (0x6C, 0x40, 0), 'IsLost': (0x60, 0x44, 0),
 }
 
 # USER32 helpers the exe imports and ours has in platform/.
@@ -95,7 +96,12 @@ OURS_CRT = {'memset': ('vcruntime140.dll!memset', 3), 'memcpy': ('vcruntime140.d
 EXE_CRT = {'malloc': (0x7FC95B, 1), 'free': (0x7FC984, 1)}      # operator new/delete
 CRITSECT = {'Leave': 0x8472C8, 'Enter': 0x8472CC, 'Delete': 0x8472D0, 'Init': 0x8472D4}
 
+TEXELS = (0x907B20, '?texImageData@CVideo3d@@2PAIA')     # 512 * 512 dwords
+VT_CELL = (0x85DD44, '??_7CVidCell@@6B@')
+
 BASE = {
+    'dxblt': (0x7B67E0, '?DxBlt@CVidBlitter@@QAEHPAVIDirectDrawSurface@@PAURECT@@01IPAUDDBLTFX@@@Z'),
+    'dxfast': (0x7B6810, '?DxBltFast@CVidBlitter@@QAEHPAVIDirectDrawSurface@@PAURECT@@01IPAUDDBLTFX@@@Z'),
     'gch': (0x8CF6D8, '?g_pChitin@@3PAVCChitin@@A'),
     'vt_inf': (0x85DF88, '??_7CVidInf@@6B@'),
     'assert': (0x780C00, '?UtilAssert@CUtil@@SAXHPBD00@Z'),
@@ -144,6 +150,7 @@ class Gfx:
         self.top = OBJECTS
         self.pokes = []
         self.lock_rc, self.blt_rc = [], []
+        self.color_key = (0, 0)
         self.m = None
 
     # -- layout -----------------------------------------------------------
@@ -271,6 +278,17 @@ class Gfx:
         """fn(*args) -> ret, (ret, [recorded]) or (ret, None) = not recorded."""
         setattr(self, 'on_' + key, fn)
 
+    def clears(self, addr, size, name):
+        """Fill an image buffer with a pattern now; at the end compare how much
+        of it the function cleared and what it left behind."""
+        import hashlib
+        self.m.uc.mem_write(addr, b'\xA5' * size)
+
+        def decode():
+            d = bytes(self.m.uc.mem_read(addr, size))
+            return [name, len(d) - len(d.lstrip(b'\0')), hashlib.sha1(d).hexdigest()]
+        self.m.at_end.append(decode)
+
     def _model(self, name, conv, nargs, fn, at=None, rec=True, pop=None):
         if at is None:
             at = self._next
@@ -294,6 +312,11 @@ class Gfx:
 
     def rd_rect(self, a):
         return list(self.read(a, '4i')) if a else None
+
+    def follow(self, a):
+        """A function pointer, past our linker's incremental jump thunk."""
+        op, rel = self.read(a, 'Bi')
+        return (a + 5 + rel) & 0xFFFFFFFF if op == 0xE9 else a
 
     # -- DirectDraw -------------------------------------------------------
     def surf(self, obj):
@@ -334,6 +357,23 @@ class Gfx:
         return (self.blt_rc.pop(0) if self.blt_rc else 0), [
             self.surf(this), _s32(x), _s32(y), self.surf(src), self.rd_rect(psrc), hex(trans)]
 
+    def dx_blitter(self):
+        """cVidBlitter as its constructor leaves it: every route DirectDraw's."""
+        b = CHITIN + self.off('CChitin', 'cVideo', 'CVideo', 'cVidBlitter')
+        for n in ('m_pfnBltFast', 'm_pfnSrcKeyBltFast', 'm_pfnBltNoFX', 'm_pfnSrcKeyBltNoFX',
+                  'm_pfnBltFX', 'm_pfnSrcKeyBltFX'):
+            self.write(b + self.off('CVidBlitter', n), 'I',
+                       self.a('dxfast' if 'Fast' in n else 'dxblt'))
+        return b
+
+    def _setcolorkey(self, this, flags, p):
+        self.color_key = self.read(p, '2I')
+        return 0, [self.surf(this), hex(flags), self.color_key]
+
+    def _getcolorkey(self, this, flags, p):
+        self.put(p, struct.pack('<2I', *self.color_key))
+        return 0, [self.surf(this), hex(flags)]
+
     # -- OpenGL -----------------------------------------------------------
     def _glfn(self, name, kinds):
         def fn(*raw):
@@ -361,6 +401,8 @@ class Gfx:
     def put(self, a, data):
         """A write the function under test asked for: it belongs in the log."""
         self.m.uc.mem_write(a, data)
+        if len(data) > 0x20000:                 # texImageData; see clears()
+            return
         for i in range(0, len(data) & ~3, 4):
             self.m._rec_write(a + i, 4, struct.unpack_from('<I', data, i)[0])
         for i in range(len(data) & ~3, len(data)):

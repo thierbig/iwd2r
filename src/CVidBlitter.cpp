@@ -444,7 +444,7 @@ HRESULT CVidBlitter::SoftBlt(IDirectDrawSurface* lpDDSurface, LPRECT lpDestRect,
                 lpDDSurface->Unlock(m_destDesc.lpSurface);
             }
 
-            lpDDSurface->Unlock(m_srcDesc.lpSurface);
+            lpDDSrcSurface->Unlock(m_srcDesc.lpSurface);
 
             return DD_OK;
         }
@@ -465,7 +465,7 @@ HRESULT CVidBlitter::SoftBlt(IDirectDrawSurface* lpDDSurface, LPRECT lpDestRect,
     }
 
     lpDDSurface->Unlock(m_destDesc.lpSurface);
-    lpDDSurface->Unlock(m_srcDesc.lpSurface);
+    lpDDSrcSurface->Unlock(m_srcDesc.lpSurface);
 
     return DD_OK;
 }
@@ -534,7 +534,7 @@ HRESULT CVidBlitter::SoftSrcKeyBlt(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
             }
 
             lpDDSurface->Unlock(m_destDesc.lpSurface);
-            lpDDSurface->Unlock(m_srcDesc.lpSurface);
+            lpDDSrcSurface->Unlock(m_srcDesc.lpSurface);
 
             return DD_OK;
         }
@@ -553,7 +553,7 @@ HRESULT CVidBlitter::SoftSrcKeyBlt(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
     }
 
     lpDDSurface->Unlock(m_destDesc.lpSurface);
-    lpDDSurface->Unlock(m_srcDesc.lpSurface);
+    lpDDSrcSurface->Unlock(m_srcDesc.lpSurface);
 
     return DD_OK;
 }
