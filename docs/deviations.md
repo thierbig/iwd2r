@@ -4,7 +4,8 @@ Everything iwd2r does differently from `iwd2.exe` v2.01 on purpose. The [README]
 
 - Multiplayer is removed permanently: DirectPlay and the multiplayer screen are deleted, and the engine runs the original's single-player null-provider path.
 - The OpenGL 3D video mode is inert: OpenGL calls are no-ops, and a failed 3D init falls back to 2D with a line on stderr instead of a dialog.
-- Movies are skipped: Bink is not loaded, and a later project may decode them with FFmpeg.
+- The original's movies are skipped: Bink is not loaded. `HD Pack=<folder>` (an iwd2r key, empty by default) plays the HD pack's versions in their place, through the engine's own movie code: the movies are MPEG-1 files shown at the window's resolution on their own clock, with the original's subtitles over the picture (the original draws them in the black band under a 4:3 picture). A movie the pack does not have is over at once.
+- With `HD Pack`, the chapter screens show the pack's 16:9 pictures across the whole window in place of the stone frame and 4:3 art. The text, the buttons and what they do are the original's.
 - IME text composition is inert.
 - GDI (TrueType) text is inert.
 - Fullscreen presents as a borderless window scaled to the desktop with aspect preserved. Windowed, the window's client area is the game's whole screen, so it is game-sized rather than a desktop-sized popup. The window is not created always-on-top (the engine's WS_EX_TOPMOST is ignored), and on alt-tab a fullscreen window stays in place instead of minimizing (platform `CloseWindow`, the engine's only caller being `CChitin::OnAltTab`, does not minimize a fullscreen window; SDL's minimize-on-focus-loss is off); the engine still pauses as the original does.

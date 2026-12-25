@@ -1,5 +1,7 @@
 #define NOMINMAX
 #include "platform/present.h"
+#include "platform/backdrop.h"
+#include "platform/movie.h"
 
 #include "platform/gpu_probe.h"
 #include "platform/present_backend.h"
@@ -223,11 +225,12 @@ namespace {
     // The scalable text (platform/text_overlay.h): the glyphs the frame
     // still shows, at output resolution, over the regions just drawn. With
     // smooth creatures on (platform/sprite_layer.h) their finer pixels go
-    // under the text, in the same overlay.
+    // under the text, in the same overlay; so does the chapter screen's
+    // picture (platform/backdrop.h).
     void DrawTextOverlay(Backend& b, const uint32_t* xrgb, int width, int height, int pitchBytes)
     {
         const bool sprites = sprites::Enabled();
-        if (!text::Enabled() && !sprites)
+        if (!text::Enabled() && !sprites && !backdrop::Shown())
             return;
         int ow = 0;
         int oh = 0;
@@ -236,6 +239,11 @@ namespace {
         text::Composer& composer = text::PresentComposer();
         if (text::Enabled())
             composer.Compose(text::BackLayer(), xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::FontScale());
+        if (backdrop::Shown()) {
+            static const RECT kNone = {};
+            b.DrawText(backdrop::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, text::Enabled() ? composer.Drawn() : kNone));
+            return;
+        }
         if (!sprites) {
             b.DrawText(composer.Result());
             return;
@@ -257,7 +265,23 @@ namespace {
         b.lost = false;
         bool drawn = false;
         b.placed.clear();
-        if (b.BeginFrame()) {
+        // A movie of the HD pack is shown from its own pictures, letterboxed
+        // in the whole window (platform/movie.h).
+        const std::shared_ptr<const movie::Picture> picture = movie::Current();
+        if (picture)
+            b.letterbox = true;
+        const bool begun = b.BeginFrame();
+        if (begun && picture) {
+            b.Upload(picture->pixels.data(), picture->width, picture->height, picture->width * 4);
+            b.DrawRegion(WholeFrameRegion(picture->width, picture->height), Filter::Smooth);
+            int ow = 0;
+            int oh = 0;
+            const text::Overlay* subtitles = b.OutputSize(&ow, &oh) ? movie::Subtitles(ow, oh, s.fullscreen) : nullptr;
+            if (subtitles)
+                b.DrawText(*subtitles);
+            b.EndFrame();
+            drawn = !b.lost;
+        } else if (begun) {
             b.Upload(xrgb, width, height, pitchBytes);
             const auto regions = RegionsSnapshot();
             if (regions->empty()) {

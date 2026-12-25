@@ -3,7 +3,10 @@
 
 #include <zlib.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -76,6 +79,79 @@ bool WritePng(const char* path, const uint32_t* xrgb, int width, int height, int
     const bool written = std::fwrite(png.data(), 1, png.size(), f) == png.size();
     const bool closed = std::fclose(f) == 0;
     return written && closed;
+}
+
+bool ReadPng(const char* path, std::vector<uint32_t>* xrgb, int* width, int* height)
+{
+    std::vector<unsigned char> file;
+    std::FILE* f = path ? std::fopen(path, "rb") : nullptr;
+    if (!f)
+        return false;
+    unsigned char part[65536];
+    for (size_t n = 0; (n = std::fread(part, 1, sizeof(part), f)) > 0;)
+        file.insert(file.end(), part, part + n);
+    std::fclose(f);
+
+    auto u32 = [&file](size_t at) { return static_cast<uint32_t>(file[at]) << 24 | static_cast<uint32_t>(file[at + 1]) << 16 | static_cast<uint32_t>(file[at + 2]) << 8 | file[at + 3]; };
+    static const unsigned char kSignature[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n' };
+    if (file.size() < 33 || !std::equal(kSignature, kSignature + 8, file.begin()) || std::memcmp(&file[12], "IHDR", 4) != 0)
+        return false;
+    const uint32_t w = u32(16);
+    const uint32_t h = u32(20);
+    const size_t bytes = file[25] == 2 ? 3 : file[25] == 6 ? 4
+                                                           : 0;
+    if (w == 0 || h == 0 || w > 16384 || h > 16384 || file[24] != 8 || bytes == 0 || file[28] != 0)
+        return false;
+
+    std::vector<unsigned char> packed;
+    for (size_t at = 8; at + 12 <= file.size();) {
+        const size_t size = u32(at);
+        if (size > file.size() - at - 12)
+            return false;
+        if (std::memcmp(&file[at + 4], "IDAT", 4) == 0)
+            packed.insert(packed.end(), file.begin() + static_cast<ptrdiff_t>(at + 8), file.begin() + static_cast<ptrdiff_t>(at + 8 + size));
+        at += size + 12;
+    }
+    const size_t rowBytes = w * bytes;
+    std::vector<unsigned char> raw((rowBytes + 1) * h);
+    uLongf rawSize = static_cast<uLongf>(raw.size());
+    if (uncompress(raw.data(), &rawSize, packed.data(), static_cast<uLong>(packed.size())) != Z_OK || rawSize != raw.size())
+        return false;
+
+    xrgb->assign(static_cast<size_t>(w) * h, 0u);
+    std::vector<unsigned char> above(rowBytes, 0);
+    for (size_t y = 0; y < h; y++) {
+        const unsigned char filter = raw[y * (rowBytes + 1)];
+        unsigned char* row = &raw[y * (rowBytes + 1) + 1];
+        if (filter > 4)
+            return false;
+        for (size_t i = 0; i < rowBytes; i++) {
+            const int a = i >= bytes ? row[i - bytes] : 0;
+            const int b = above[i];
+            const int c = i >= bytes ? above[i - bytes] : 0;
+            int add = 0;
+            if (filter == 1)
+                add = a;
+            else if (filter == 2)
+                add = b;
+            else if (filter == 3)
+                add = (a + b) / 2;
+            else if (filter == 4) {
+                const int pa = std::abs(b - c);
+                const int pb = std::abs(a - c);
+                const int pc = std::abs(a + b - 2 * c);
+                add = pa <= pb && pa <= pc ? a : pb <= pc ? b
+                                                          : c;
+            }
+            row[i] = static_cast<unsigned char>(row[i] + add);
+        }
+        for (size_t x = 0; x < w; x++)
+            (*xrgb)[y * w + x] = static_cast<uint32_t>(row[x * bytes]) << 16 | static_cast<uint32_t>(row[x * bytes + 1]) << 8 | row[x * bytes + 2];
+        std::copy(row, row + rowBytes, above.begin());
+    }
+    *width = static_cast<int>(w);
+    *height = static_cast<int>(h);
+    return true;
 }
 
 }

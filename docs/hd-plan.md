@@ -43,6 +43,7 @@ re-implemented on our own presenter.
 | Scalable text | done, opt-in: TrueType text rendering (`Text Renderer=scalable`) |
 | Smooth creatures | done, opt-in (`Smooth Creatures=1`, `World Scale` 2 and up): the pack's EPX creature baseline computed while the game draws, so that baseline needs no pack |
 | Creature pack | done, opt-in (`Creature Pack=<folder>` with `Smooth Creatures=1`): creatures drawn from the pack's 4x images with the game's own colours, tints, shadows and walls; a redrawn creature may be larger than the original. Tiles and normal maps are still phase 4 |
+| HD movies and chapter screens | done, opt-in (`HD Pack=<folder>`): the pack's 1080p movies (phase 7) and 16:9 chapter screens (phase 3's first full-screen backgrounds), both made by smeagolheart |
 | Desktop runs | `IWD2R_DESKTOP_OK=1 python3 tools/play.py --sound --resolution desktop --scale 2 ...` |
 | Ideas borrowed from IWD2EE's unfinished OpenGL/HD work (not ported) | notes and traces under [renderer/wso/](renderer/wso/index.md): camera zoom, HD tiles, HD sprites, UI scale, supersampled fonts, viewport-relative sound, pathfinding, uncapped FPS, markers, load times. Its author never finished it; these are ideas, not a specification |
 
@@ -200,6 +201,10 @@ transparency) on top of the upscaler, so the pipeline is a tool of its own in th
 repository.
 
 ### Phase 7: HD movies, in the HD pack
+
+State: the engine side is done, 2026-12-25 (`HD Pack=<folder>`, platform/movie.cpp). The movies are
+smeagolheart's 1080p versions, converted to MPEG-1 so that one small decoder plays them on every
+platform. The original low-resolution movies stay skipped without a pack.
 
 HD movies ship in the community HD pack ([iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack)),
 alongside its upscaled art, and on the same terms: a fan work kept out of this repository and

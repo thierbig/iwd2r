@@ -9,6 +9,7 @@
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
 #include "platform/input_settings.h"
+#include "platform/movie.h"
 #include "platform/present.h"
 #include "platform/replay.h"
 #include "platform/script.h"
@@ -432,6 +433,8 @@ void PumpEvents()
     // The engine switches screens (world, full UI) and the world screen its
     // view size between pumps; the regions follow before the next present.
     RefreshRegions();
+    if (platform::movie::TakeDue())
+        platform::present::MarkPrimaryDirty();
     platform::present::PresentIfDirty();
     CheckSmoke();
     // The control channel and the script run once per presented frame (the

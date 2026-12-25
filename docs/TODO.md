@@ -9,7 +9,7 @@ The open work on iwd2r as a list anyone can pick from, people and coding agents 
 - bartschneider: `CGameSprite*`, `CGameEffect*`, `IcewindCGameEffect*`, `CPersistantEffect*`, `CScreen*`, `CUIControl*`, `CInfButtonArray*`/`CButtonArray_*`, `CRuleTables`, `CDerivedStats`, `CInfGame`, `CAIObjectType`, `CItem`, `CStore`, `CTimerWorld`, the multiplayer screen (0x640000-0x652E50), the animation types ([#337](https://github.com/thierbig/iwd2r/issues/337)) and world objects and sound ([#338](https://github.com/thierbig/iwd2r/issues/338)).
 - The maintainer's automated lane is working through the rest; check the latest landings on `main` before picking a class.
 
-Status as of 2026-12-23: 87.4% of functions recovered, 34.9% verified against the original ([Recovery status](../README.md#recovery-status)).
+Status as of 2026-12-25: 87.5% of functions recovered, 48.2% verified against the original ([Recovery status](../README.md#recovery-status)).
 
 ## Engine: verification (project 3, the bulk of the work)
 
@@ -37,8 +37,7 @@ Status as of 2026-12-23: 87.4% of functions recovered, 34.9% verified against th
 The engine side follows [hd-plan.md](hd-plan.md) and its "vanilla first" rule: no HD engine feature lands before the base engine is verified. The art is made now, in the separate [iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack) repository. Players never upscale anything themselves: everything ships in the pack.
 
 - **T11. Sprite pilot.** Can upscaled creature animations hold up next to HD tiles? [hd-pack#6](https://github.com/thierbig/iwd2r-hd-pack/issues/6).
-- **T12. Chapter screens.** Bring in smeagolheart's 16:9 chapter art ([hd-pack#3](https://github.com/thierbig/iwd2r-hd-pack/issues/3)) in the pack format once it exists.
-- **T13. Pack pipeline.** Portraits (IWD:EE sources, credited to Beamdog), area tiles, UI and movies, each judged under the pack's `pipeline/fidelity.md`.
+- **T13. Pack pipeline.** Portraits (IWD:EE sources, credited to Beamdog), area tiles and UI, each judged under the pack's `pipeline/fidelity.md`.
 
 ## Releases and tooling
 
