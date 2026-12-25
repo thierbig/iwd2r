@@ -6960,13 +6960,16 @@ void CGameSprite::SetSequence(SHORT nSequence)
         }
     }
 
-    if ((m_derivedStats.m_generalState & STATE_SILENCED) == 0
-        && (g_pBaldurChitin->GetObjectGame()->GetOptions()->m_bFootStepsSounds
-            || g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(m_id) == -1)
-        && m_nSequence != nSequence
-        && m_pArea == g_pBaldurChitin->GetObjectGame()->GetVisibleArea()
-        && m_pArea != NULL
-        && nSequence != SEQ_DIE
+    // The looping ready sound goes on when the same sequence is set again
+    // (0x70755E) and when there is no area (0x70756B). There is no test for
+    // the visible area here.
+    if ((m_derivedStats.m_generalState & STATE_SILENCED) != 0
+        || (!g_pBaldurChitin->GetObjectGame()->GetOptions()->m_bFootStepsSounds
+            && g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(m_id) != -1)) {
+        m_sndReady.Stop();
+    } else if (m_nSequence == nSequence || m_pArea == NULL) {
+        // Nothing to do.
+    } else if (nSequence != SEQ_DIE
         && nSequence != SEQ_SLEEP
         && nSequence != SEQ_TWITCH
         && nSequence != SEQ_WALK
