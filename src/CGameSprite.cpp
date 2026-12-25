@@ -4581,7 +4581,8 @@ SHORT CGameSprite::GetNumSounds(SHORT nOffset, SHORT nMaxNum)
 
     if (m_secondarySounds == "") {
         for (INT nIndex = 0; nIndex < nMaxNum; nIndex++) {
-            if (m_baseStats.m_speech[nOffset + nIndex] == -1) {
+            if (m_baseStats.m_speech[nOffset + nIndex] == -1
+                || m_baseStats.m_speech[nOffset + nIndex] == 0) {
                 break;
             }
 
