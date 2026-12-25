@@ -4632,6 +4632,8 @@ void CInfGame::LoadGame(BOOLEAN bProgressBarRequired, BOOLEAN bProgressBarInPlac
 
     g_pBaldurChitin->GetTlkTable().m_override.CloseFiles();
 
+    Icewind586B70::Instance()->Clear();
+
     dword_8E52EC = 0;
     dword_8E52F0 = 0;
 
