@@ -14,6 +14,7 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
   vtables  {object: extra key} of the real vtable of each side (`key` and
            `key_ours`), so virtual calls dispatch and run for real.
   globals  {extra key: object} pointers to plant in the images.
+  image    {label: (extra key, bytes)}: plain globals the function reads.
   args     [(name, kind)]: 'val' passes the input's number (or the address of
            an object given as '&name'), 'string' a CString cell, 'dword' the
            address of a dword the callee may write, 'block' the address of a
@@ -24,14 +25,14 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
   callees  [(name, extra key, convention, [argument kinds])], kinds as in ret
            plus 'gone' for an argument the callee ignores and 'out' for one it
            fills with the set's 'out' {callee: number, or bytes for a CString, or
-           a list of those, one per call}.
+           a tuple of dwords, or a list of those, one per call}.
            Convention 'win32' is an import cell in the exe (stdcall) and a cdecl
            function in ours.  A fifth item, 'quiet', leaves the call out of the
            stream (library plumbing); it answers its receiver.
   static   {extra key: init key} CString statics: the program's own
            initialiser runs first, so the text is the image's, not the case's.
 
-A set gives the fields and arguments by name, an object's whole content as bytes
+A set gives the fields and arguments by name (a CString member as bytes), an object's whole content as bytes
 under the object's name (a table: it is then reported whole), 'ret' for what the
 callees answer (a number, or {callee: number, or a function of the arguments
 shown}) and 'ini' {(section, key): number} for GetPrivateProfileIntA.
@@ -95,12 +96,16 @@ def _build(case, side, inp, pe, addrs, ctx):
     for label, (addr, width) in where.items():
         # a member the set leaves out holds the same bytes on both sides
         v = value(inp[label]) if label in inp else 0x5B3D1F00 + list(where).index(label)
-        if width:
+        if isinstance(v, bytes):
+            lib.put(addr, v)
+        elif width:
             m.uc.mem_write(addr, (v & (1 << 8 * width) - 1).to_bytes(width, 'little'))
     for obj in base:
         if obj in inp:
             assert len(inp[obj]) == size[obj], obj
             m.uc.mem_write(base[obj], inp[obj])
+    for label, (key, width) in case.get('image', {}).items():
+        m.uc.mem_write(at(key), (value(inp[label]) & (1 << 8 * width) - 1).to_bytes(width, 'little'))
     for name, cell, _s, mode in args:
         if dict(case['args'])[name] == 'string':
             lib.put(cell, inp[name].encode())
@@ -151,6 +156,8 @@ def _build(case, side, inp, pe, addrs, ctx):
                         new = new[times[name]]
                     if isinstance(new, bytes):
                         lib.put(v, new)
+                    elif isinstance(new, tuple):    # a RECT and the like
+                        m.uc.mem_write(v, b''.join(map(u32, new)))
                     else:
                         m.uc.mem_write(v, u32(new))
             seen = [shown(k, v) for k, v in zip(this + kinds, raw)]
@@ -192,7 +199,8 @@ def _build(case, side, inp, pe, addrs, ctx):
         out = [('returns', shown(case['ret'], m.ret) if case['ret'] != 'void' else '-')]
         for label, (addr, width) in where.items():
             v = rd(addr, width)
-            out.append((label, named(v) if v in base.values() else v))
+            out.append((label, lib.get(addr) if isinstance(inp.get(label), bytes) else
+                        named(v) if v in base.values() else v))
         for obj, old in before.items():
             now = bytes(m.uc.mem_read(base[obj], size[obj]))
             if obj in inp:
@@ -209,4 +217,5 @@ def _build(case, side, inp, pe, addrs, ctx):
                             bytes(m.uc.mem_read(v, lib.sizes[v]))))
         return ['at the end', out]
     m.at_end.append(end)
+    m.lib, m.objects = lib, base        # for a case that adds a stub of its own
     return m
