@@ -858,19 +858,19 @@ void CInfToolTip::SetTextRef(CString sExtra, const STRREF& textRef1, const STRRE
 
             m_font.GetRes()->Release();
             field_5E6 = min(field_5E6 + 8, nMaxWidth);
-
-            // exe takes the tooltip-text lock and stores the split lines only on
-            // the fetch-success path (0x599068..0x599074); both the failed-fetch
-            // and the textRef1==-1 paths jump to the epilogue at 0x59909e
-            // without locking or storing
-            CSingleLock lock(&s_toolTipTextLock, TRUE);
-            field_5EC[0] = lines[0];
-            field_5EC[1] = lines[1];
         } else {
-            // exe releases the res cell on the failed textRef1 fetch too
-            // (0x598e71 load / 0x598e77 call) before jumping to the epilogue
+            // exe releases the font on the failed textRef1 fetch too
+            // (0x598E71 load, 0x598E77 call).
             m_font.GetRes()->Release();
         }
+
+        // DEVIATION: the exe has no lock; it empties field_5EC before the
+        // fetch (0x598DF0-0x598E00) and splits straight into it. Ours works
+        // on lines[] and swaps the text under the lock, so a failed fetch
+        // leaves the tooltip empty in both.
+        CSingleLock lock(&s_toolTipTextLock, TRUE);
+        field_5EC[0] = lines[0];
+        field_5EC[1] = lines[1];
     }
 }
 
