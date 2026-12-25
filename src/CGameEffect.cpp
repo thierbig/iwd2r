@@ -6972,7 +6972,7 @@ BOOL CGameEffectResistAcid::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistAcid += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistAcid += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -6996,7 +6996,7 @@ BOOL CGameEffectResistAcid::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistAcidBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistAcidBase / 100;
+            pSprite->GetBaseStats()->m_resistAcidBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistAcidBase / 100;
             if (pSprite->GetBaseStats()->m_resistAcidBase > 100) {
                 pSprite->GetBaseStats()->m_resistAcidBase = 100;
             }
@@ -7052,7 +7052,7 @@ BOOL CGameEffectResistCold::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistCold += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistCold += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -7076,7 +7076,7 @@ BOOL CGameEffectResistCold::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistColdBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistColdBase / 100;
+            pSprite->GetBaseStats()->m_resistColdBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistColdBase / 100;
             if (pSprite->GetBaseStats()->m_resistColdBase > 100) {
                 pSprite->GetBaseStats()->m_resistColdBase = 100;
             }
@@ -7132,7 +7132,7 @@ BOOL CGameEffectResistElectricity::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistElectricity += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistElectricity += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -7156,7 +7156,7 @@ BOOL CGameEffectResistElectricity::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistElectricityBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistElectricityBase / 100;
+            pSprite->GetBaseStats()->m_resistElectricityBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistElectricityBase / 100;
             if (pSprite->GetBaseStats()->m_resistElectricityBase > 100) {
                 pSprite->GetBaseStats()->m_resistElectricityBase = 100;
             }
@@ -11037,7 +11037,7 @@ BOOL CGameEffectResistSlashing::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistSlashing += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistSlashing += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -11061,7 +11061,7 @@ BOOL CGameEffectResistSlashing::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistSlashingBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistSlashingBase / 100;
+            pSprite->GetBaseStats()->m_resistSlashingBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistSlashingBase / 100;
             if (pSprite->GetBaseStats()->m_resistSlashingBase > 100) {
                 pSprite->GetBaseStats()->m_resistSlashingBase = 100;
             }
@@ -11117,7 +11117,7 @@ BOOL CGameEffectResistCrushing::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistCrushing += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistCrushing += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -11141,7 +11141,7 @@ BOOL CGameEffectResistCrushing::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistCrushingBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistCrushingBase / 100;
+            pSprite->GetBaseStats()->m_resistCrushingBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistCrushingBase / 100;
             if (pSprite->GetBaseStats()->m_resistCrushingBase > 100) {
                 pSprite->GetBaseStats()->m_resistCrushingBase = 100;
             }
@@ -11197,7 +11197,7 @@ BOOL CGameEffectResistPiercing::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistPiercing += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistPiercing += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -11221,7 +11221,7 @@ BOOL CGameEffectResistPiercing::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistPiercingBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistPiercingBase / 100;
+            pSprite->GetBaseStats()->m_resistPiercingBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistPiercingBase / 100;
             if (pSprite->GetBaseStats()->m_resistPiercingBase > 100) {
                 pSprite->GetBaseStats()->m_resistPiercingBase = 100;
             }
@@ -11277,7 +11277,7 @@ BOOL CGameEffectResistMissile::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistMissile += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistMissile += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -11301,7 +11301,7 @@ BOOL CGameEffectResistMissile::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistMissileBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistMissileBase / 100;
+            pSprite->GetBaseStats()->m_resistMissileBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistMissileBase / 100;
             if (pSprite->GetBaseStats()->m_resistMissileBase > 100) {
                 pSprite->GetBaseStats()->m_resistMissileBase = 100;
             }
