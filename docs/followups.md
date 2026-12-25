@@ -219,7 +219,7 @@ The crisp-text requirement is met by `Program Options/Text Renderer=scalable` (s
 ## Persistent effects and spawn lists (from project 3, milestone 3, crashfix-regen)
 
 - `CGameEffectDisease::ApplyEffect` uses an uninitialised `pEffect` after `UTIL_ASSERT(FALSE)` for an unknown mode. This is the original's bug, kept as is.
-- Running several engine test cases in one `iwd2r_tests` process can crash at random, because each test file starts its own engine (seen with `[effects]` across test_effects and test_effects_iwd, and with the movement rounding test). ctest and the gate run one process per case, so they are unaffected.
+- Running several engine test cases in one `iwd2r_tests` process: the test files now share one engine, and `[inventory]`, `[character]`, `[options]`, `[actionbar]` and `[dialog]` pass in one process. `[effects]` still crashes (AR3000 with its ice trolls, after other cases), `[gam]` fails one check (`CachingRequirements`: 0, not 9732494, in a shared process) and `[combat]` two (hit points and draw counts pinned to a fresh process). ctest and the gate run one process per case, so they are unaffected.
 - The AR1001 stand-in in the area-move test (screens-items) can go back to AR3000 now that AR3000 loads.
 
 ## UI controls and visual systems (from project 3, milestone 5, ui-misc)

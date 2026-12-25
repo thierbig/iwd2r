@@ -12,6 +12,7 @@ test skips cleanly unless run with the emulation venv's python
 
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -431,69 +432,95 @@ class CaseContractTests(unittest.TestCase):
         self.fail(f"{name}: {key}: bad address spec {spec!r}: int | str | "
                   '("map"|"map?"|"import", name) | [spec, ...]')
 
+    # Cases named by the evidence row's address that enter somewhere else:
+    # an arm inside a function, an SEH entry chunk, a vtable slot.
+    ENTRY_ELSEWHERE = {
+        'c4525cc': 0x44DC10,
+        'c7a6895': 0x7A6840,
+        'c848f48': 0x4536E0,
+    }
+
+    def test_case_file_names(self):
+        """One lower-case c<address>.py per function: discover() reads the
+        address in any case, but a file system may not."""
+        for path in sorted((EMU / 'cases').glob('c*.py')):
+            with self.subTest(case=path.name):
+                self.assertRegex(path.name, r'^c[1-9a-f][0-9a-f]{5}\.py$')
+
     def test_case_modules(self):
         import run                                                   # tools/emu
         cases = run.discover(EMU / 'cases')
         self.assertGreaterEqual(len(cases), 3)
-        for _addr, name, path in cases:
-            mod = run.load_case(name, path)
-            for key in self.REQUIRED:
-                self.assertIn(key, mod.CASE, f'{name}: CASE[{key!r}]')
-            for key in self.BANNED:
-                self.assertNotIn(key, mod.CASE,
-                                 f'{name}: CASE[{key!r}] dropped by fix 2')
-            self.assertIsInstance(mod.CASE['exe'], int)
-            self._valid_spec(mod.CASE['ours'], name, "CASE['ours']")
-            self.assertNotIsInstance(
-                mod.CASE['ours'], int,
-                f"{name}: CASE['ours'] must be a map name, not a build-pinned "
-                'RVA (fix 2)')
-            self.assertIn(mod.CASE['returns'], ('void', 'u8', 'u16', 'u32', 'ptr'),
-                          f"{name}: CASE['returns'] must declare the EAX contract")
-            self.assertIn(mod.CASE['convention'], ('thiscall', 'cdecl'))
-            self.assertIsInstance(mod.CASE['this_size'], int)
-            if mod.CASE['convention'] == 'thiscall':
-                self.assertGreater(mod.CASE['this_size'], 0)
-            else:
-                # cdecl free-function cases pass no this at all (this_addr 0):
-                # this_size 0 is the honest shape (c428ad0, c4ec350, c5844e0).
-                self.assertGreaterEqual(mod.CASE['this_size'], 0)
-            self.assertIsInstance(mod.CASE['members'], tuple)
-            self.assertTrue(all(isinstance(m, str) for m in mod.CASE['members']))
-            for key, spec in mod.CASE['extra'].items():
-                self._valid_spec(spec, name, f'extra[{key!r}]')
-                if key.endswith('_ours'):
-                    self.assertNotIsInstance(
-                        spec, int,
-                        f"{name}: extra[{key!r}]: ours-side addresses must be "
-                        '("map"|"import", name) specs, not build-pinned literals '
-                        '(fix 2)')
-            self.assertIsInstance(mod.CASE.get('strings', []), list,
-                                  f"{name}: CASE['strings'] must be a list")
-            for i, s in enumerate(mod.CASE.get('strings', ())):
-                where = f"{name}: CASE['strings'][{i}]"
-                self.assertIsInstance(s, dict, where)
-                # The runner's contract (machine.py run_case validation):
-                # {'orig', 'ours'} required, optional (lo, hi)
-                # 'orig_span'/'ours_span' this-offset spans, and the
-                # per-entry 'ours_shape' option (machine.py TSTRING_HDR).
-                self.assertTrue({'orig', 'ours'} <= set(s)
-                                and set(s) <= {'orig', 'ours', 'orig_span',
-                                               'ours_span', 'ours_shape'},
-                                f'{where}: keys')
-                for k in ('orig', 'ours'):
-                    self.assertIsInstance(s[k], int, f'{where}[{k!r}]: this-offset')
-                    self.assertGreaterEqual(s[k], 4 if k == 'orig' else 0,
-                                            f'{where}[{k!r}]: this-offset')   # m_pData >= +4
-                for k in ('orig_span', 'ours_span'):
-                    if k in s:
-                        self.assertEqual(len(s[k]), 2, f'{where}[{k!r}]: span')
-                        self.assertTrue(all(isinstance(x, int) for x in s[k]),
-                                        f'{where}[{k!r}]: span')
-                self.assertLess(s['orig'] + 12, mod.CASE['this_size'],
-                                f'{where}: the 16-byte TString must lie inside this')
-            self.assertTrue(mod.SETS, f'{name}: SETS empty')
-            self.assertTrue(callable(mod.build), f'{name}: build')
+        # Blocked even under the emulation venv: a case that imports machine
+        # at its top would otherwise pass there and fail in CI.
+        no_machine = mock.patch.dict(sys.modules,
+                                     {'machine': None, 'unicorn': None})
+        for addr, name, path in cases:
+            # A subTest each: one drifted case must not hide the others.
+            with self.subTest(case=name):
+                with no_machine:
+                    mod = run.load_case(name, path)
+                self._check_case(mod, name, addr)
+
+    def _check_case(self, mod, name, addr):
+        for key in self.REQUIRED:
+            self.assertIn(key, mod.CASE, f'{name}: CASE[{key!r}]')
+        for key in self.BANNED:
+            self.assertNotIn(key, mod.CASE,
+                             f'{name}: CASE[{key!r}] dropped by fix 2')
+        self.assertEqual(mod.CASE['exe'], self.ENTRY_ELSEWHERE.get(name, addr),
+                         f"{name}: CASE['exe'] is not the address in the file name")
+        self._valid_spec(mod.CASE['ours'], name, "CASE['ours']")
+        self.assertNotIsInstance(
+            mod.CASE['ours'], int,
+            f"{name}: CASE['ours'] must be a map name, not a build-pinned "
+            'RVA (fix 2)')
+        self.assertIn(mod.CASE['returns'], ('void', 'u8', 'u16', 'u32', 'ptr'),
+                      f"{name}: CASE['returns'] must declare the EAX contract")
+        self.assertIn(mod.CASE['convention'], ('thiscall', 'cdecl', 'stdcall'))
+        self.assertIsInstance(mod.CASE['this_size'], int)
+        if mod.CASE['convention'] == 'thiscall':
+            self.assertGreater(mod.CASE['this_size'], 0)
+        else:
+            # cdecl and stdcall free-function cases pass no this at all (this_addr 0):
+            # this_size 0 is the honest shape (c428ad0, c4ec350, c5844e0).
+            self.assertGreaterEqual(mod.CASE['this_size'], 0)
+        self.assertIsInstance(mod.CASE['members'], tuple)
+        self.assertTrue(all(isinstance(m, str) for m in mod.CASE['members']))
+        for key, spec in mod.CASE['extra'].items():
+            self._valid_spec(spec, name, f'extra[{key!r}]')
+            if key.endswith('_ours'):
+                self.assertNotIsInstance(
+                    spec, int,
+                    f"{name}: extra[{key!r}]: ours-side addresses must be "
+                    '("map"|"import", name) specs, not build-pinned literals '
+                    '(fix 2)')
+        self.assertIsInstance(mod.CASE.get('strings', []), list,
+                              f"{name}: CASE['strings'] must be a list")
+        for i, s in enumerate(mod.CASE.get('strings', ())):
+            where = f"{name}: CASE['strings'][{i}]"
+            self.assertIsInstance(s, dict, where)
+            # The runner's contract (machine.py run_case validation):
+            # {'orig', 'ours'} required, optional (lo, hi)
+            # 'orig_span'/'ours_span' this-offset spans, and the
+            # per-entry 'ours_shape' option (machine.py TSTRING_HDR).
+            self.assertTrue({'orig', 'ours'} <= set(s)
+                            and set(s) <= {'orig', 'ours', 'orig_span',
+                                           'ours_span', 'ours_shape'},
+                            f'{where}: keys')
+            for k in ('orig', 'ours'):
+                self.assertIsInstance(s[k], int, f'{where}[{k!r}]: this-offset')
+                self.assertGreaterEqual(s[k], 4 if k == 'orig' else 0,
+                                        f'{where}[{k!r}]: this-offset')   # m_pData >= +4
+            for k in ('orig_span', 'ours_span'):
+                if k in s:
+                    self.assertEqual(len(s[k]), 2, f'{where}[{k!r}]: span')
+                    self.assertTrue(all(isinstance(x, int) for x in s[k]),
+                                    f'{where}[{k!r}]: span')
+            self.assertLess(s['orig'] + 12, mod.CASE['this_size'],
+                            f'{where}: the 16-byte TString must lie inside this')
+        self.assertTrue(mod.SETS, f'{name}: SETS empty')
+        self.assertTrue(callable(mod.build), f'{name}: build')
 
 
 class MapMatchesTests(unittest.TestCase):
@@ -573,6 +600,11 @@ class UnicornGatedTests(unittest.TestCase):
         import machine
         for name in ('IMAGE_BASE', 'STACK_LO', 'BLK_LO', 'RET_MAGIC'):
             self.assertIsInstance(getattr(machine, name), int)
+        # Restated by the cases that name their stub pockets at module level.
+        for path in (EMU / 'cases').glob('c*.py'):
+            m = re.search(r'^STUB_PAGE = (0x[0-9A-Fa-f]+)', path.read_text(), re.M)
+            if m:
+                self.assertEqual(int(m.group(1), 16), machine.STUB_PAGE, path.name)
         self.assertEqual(set(machine.SENT), {'anim', 'shadow', 'vidcell'})
         from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
         from unicorn.x86_const import UC_X86_REG_EAX

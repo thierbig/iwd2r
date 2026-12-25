@@ -52,7 +52,7 @@ Waivers (all listing-verified):
    SetFA's attrs&~1 value, _getcwd's MAX_PATH, EnterCS/LeaveCS's
    chitin+0x344, every planted ret, the BOOL return.
 4. Ours-only ??0CString@@QAE@XZ and @__security_check_cookie@4
-   (keep_eax) inline_ok -- exe has no counterparts (c781E60 precedent).
+   (keep_eax) inline_ok -- exe has no counterparts (c781e60 precedent).
 5. Exe _getcwd/_chdir are static-CRT bodies (0x7E9BF7 first bytes
    566a0ce8 / 0x7E9D2A), ours are the ucrt imports (__imp__getcwd IAT
    slot kind='iat' / __imp___chdir behind the iwd2r_chdir wrapper).

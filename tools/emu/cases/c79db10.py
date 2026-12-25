@@ -78,7 +78,7 @@ CASE = {
     'short': 'CVidInf_FXUnlock',
     'exe': 0x79DB10,
     'ours': 'CVidInf::FXUnlock',
-    'conv': 'thiscall',
+    'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x200,
     'members': (),

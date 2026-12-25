@@ -43,7 +43,7 @@ CASE = {
     'short': 'CVidInf_ParsePixelFormat',
     'exe': 0x7A0210,
     'ours': 'CVidInf::ParsePixelFormat',
-    'conv': 'thiscall',
+    'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x100,
     'members': (),

@@ -32,8 +32,6 @@ compared, and the ret is scripted per set to drive the -1 arm's branch.
 
 from pathlib import Path
 
-from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
-
 CASE = {
     'name': 'CInfCursor::SetToolTip',
     'short': 'cinfcursor-settooltip',
@@ -65,6 +63,7 @@ EMPTY_DATA = 0x0BADF00D         # sExtraText CString data marker, both sides
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
 
     this = blk_alloc(CASE['this_size'])

@@ -38,7 +38,7 @@ Waivers (all listing-verified):
    slots 0x8472CC / 0x8472C8, ours through its platform wrappers
    ?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z /
    ?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z (c789710 pattern).
-4. Ours-only @__security_check_cookie inline_ok keep_eax (c781E60
+4. Ours-only @__security_check_cookie inline_ok keep_eax (c781e60
    precedent).
 5. field_274 is only ever compared against NULL on both sides; non-NULL
    sets plant a dummy 1 (never dereferenced -- verified in both bodies).

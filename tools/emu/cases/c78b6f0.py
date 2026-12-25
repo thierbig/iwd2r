@@ -25,7 +25,6 @@ NULL skipped), >0 arm (incl. already-set 0x100 idempotence), <=0 arm
 zeroes pRes+0x1c, planted 0xA5A5A5A5, and fires the inner Dump(pRes,0,0)).
 """
 
-from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
 import struct
 
 CASE = {
@@ -57,6 +56,7 @@ def _entry(rr, pres, nid, f10, ty, upd):
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     off = ctx['off'][side]
     a = lambda n: addrs[n + '_' + side]  # extras keys are stored verbatim

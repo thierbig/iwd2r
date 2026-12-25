@@ -22,7 +22,6 @@ Status as of 2026-12-23: 87.4% of functions recovered, 34.9% verified against th
 - **T4. The last unrecovered functions.** 1,118 functions are not recovered yet, mostly compiler-generated code and multiplayer. There is no published list yet: open an issue asking for an area and the maintainer generates one from the recovery-status pass.
 - **T5. Base-engine gaps.** The night light map `m_pbmLumNight` is never allocated, and `CVidBitmap`'s 24→16-bit and tinted 24-bit blits are stubs ([hd-plan.md](hd-plan.md#1-the-one-rule-vanilla-first)). Recover them from the exe like any other function.
 - **T6. Known divergences.** [followups.md](followups.md) lists engine differences found but not fixed yet: popup-background dimming, the requester's +/- buttons, post-death RNG drift in `chr_druid_cast`, and others. Each needs a reproduction and a fix with its case.
-- **T7. Door-test crash under load.** Engine tests 217 and 219 crash with SIGSEGV now and then when the suite runs in parallel. Find the race and fix it.
 - **T8. Hang after a kill.** A player reported a freeze right after killing a goblin in the opening area. It has not been reproduced on Linux yet; a scripted repro is the first step.
 
 ## Save compatibility (proposed)

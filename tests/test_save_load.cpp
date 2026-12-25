@@ -11,6 +11,7 @@
 #include "Icewind586B70.h"
 #include "ScreenLayout.h"
 #include "data_view.h"
+#include "engine_world.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -27,79 +28,7 @@
 
 namespace {
 
-// The private view the engine runs on (what IWD2_DATA points at inside it).
-std::string g_view;
-
-// The engine in this process, as iwd2r_main builds it, without its threads.
-// Built once and leaked: the engine's globals live until the process ends.
-bool StartEngine(std::string& error)
-{
-    static bool started = false;
-    static std::string startError;
-    static bool tried = false;
-    if (tried) {
-        error = startError;
-        return started;
-    }
-    tried = true;
-
-#ifdef _WIN32
-    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
-    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
-#else
-    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
-    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
-#endif
-    // The engine writes into its data folder (temp/, cache/, the INI files):
-    // it starts on a private view, which lives until the process ends.
-    static std::unique_ptr<DataView> view;
-    const char* install = std::getenv("IWD2_DATA");
-    if (install != nullptr && *install != '\0') {
-        const std::string original = install;
-        view = std::make_unique<DataView>(original);
-        g_view = view->Path();
-#ifdef _WIN32
-        _putenv_s("IWD2_DATA", view->Path().c_str());
-#else
-        setenv("IWD2_DATA", view->Path().c_str(), 1);
-#endif
-        const bool found = platform::ResolveDataDir();
-#ifdef _WIN32
-        _putenv_s("IWD2_DATA", original.c_str());
-#else
-        setenv("IWD2_DATA", original.c_str(), 1);
-#endif
-        if (!found) {
-            startError = "data folder not found";
-            error = startError;
-            return false;
-        }
-    } else if (!platform::ResolveDataDir()) {
-        startError = "data folder not found";
-        error = startError;
-        return false;
-    }
-    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
-    if (!screen.ok) {
-        startError = screen.error;
-        error = startError;
-        return false;
-    }
-    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
-        startError = "SDL video could not start";
-        error = startError;
-        return false;
-    }
-    CBaldurChitin* chitin = new CBaldurChitin();
-    if (chitin->field_1932 != 0) {
-        startError = "CBaldurChitin refused to start";
-        error = startError;
-        return false;
-    }
-    chitin->Init(NULL);
-    started = true;
-    return true;
-}
+using engine_world::StartEngine;
 
 std::vector<char> ReadAll(const std::filesystem::path& path)
 {
@@ -520,7 +449,7 @@ TEST_CASE("CWorldMap::Marshal writes back the world map it read", "[worldmap][da
 
     // SaveGame passes CInfGame::m_sTempDir; the engine's file writer wants
     // its backslashed form. The data folder is the test's private view.
-    const std::filesystem::path written_path = std::filesystem::path(g_view) / "temp" / "WORLDMAP.WMP";
+    const std::filesystem::path written_path = engine_world::ViewPath() / "temp" / "WORLDMAP.WMP";
     std::error_code ec;
     std::filesystem::remove(written_path, ec);
 

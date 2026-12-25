@@ -30,8 +30,6 @@ dwFlags.
 
 from pathlib import Path
 
-from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
-
 CASE = {
     'name': 'CInfinity::FXLock',
     'short': 'cinfinity-fxlock',
@@ -61,6 +59,7 @@ EXE_VIDINF_FXLOCK = 0x79D050  # call 0x79d050           0x5CE20E
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x10)
     chitin = blk_alloc(0x400)    # g_pChitin target; pActiveEngine read

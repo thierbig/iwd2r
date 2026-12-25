@@ -59,8 +59,6 @@ inline_ok stub.
 from pathlib import Path
 import struct
 
-from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
-
 CASE = {
     'name': 'CMoveList::CheckLoad',
     'short': 'cmovelist-checkload',
@@ -99,6 +97,7 @@ EXE_DENIED = 5
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
 
     this = blk_alloc(0x10)         # CMoveList: vtbl/head/tail/m_nCount

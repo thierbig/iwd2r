@@ -37,7 +37,7 @@ Waivers (all listing-verified):
    not reached).
 2. Enter/LeaveCriticalSection inline_ok on both sides (c787830
    pattern); the section pointer is never dereferenced by the stubs.
-3. Ours-only @__security_check_cookie inline_ok keep_eax (c781E60
+3. Ours-only @__security_check_cookie inline_ok keep_eax (c781e60
    precedent).
 """
 import struct

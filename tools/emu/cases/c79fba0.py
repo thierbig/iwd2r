@@ -47,7 +47,7 @@ CASE = {
     'short': 'CVidInf_RenderPointerImage',
     'exe': 0x79FBA0,
     'ours': ('map', '?RenderPointerImage@CVidInf@@QAEXPAVCVidCell@@HHHHVCRect@@@Z'),
-    'conv': 'thiscall',
+    'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x200,
     'members': (),

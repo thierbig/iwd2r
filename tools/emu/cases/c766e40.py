@@ -28,7 +28,6 @@ the signed word counter through negative, drive bl both ways, and use
 a high-bit id/picked pair to pin the 32-bit compare.
 """
 
-from machine import BLK_LO, BLK_PTR, Machine, blk_alloc, STUB_PAGE
 
 CASE = {
     'name': 'CMarker::Render(sprite)',
@@ -68,11 +67,13 @@ EXE_VT_GER = 0x54             # call [edx+0x54] 0x766E85 (exe only)
 M_TYPE = 0x0                  # /* 0000 */ BYTE
 M_COUNTER = 0x2               # /* 0002 */ SHORT
 
+STUB_PAGE = 0x61000000          # machine.STUB_PAGE
 ER_STUB = STUB_PAGE + 0x160   # exe: planted into animation vtable slot
 GP_STUB = STUB_PAGE + 0x180   # both: planted into sprite vtable slot +0x1C
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x24)
     sprite = blk_alloc(0x5100)   # exe seeds [0x50F0]

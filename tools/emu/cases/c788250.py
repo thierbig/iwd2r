@@ -34,7 +34,7 @@ Waivers (all listing-verified):
    same handle; ret 0 both sides.
 3. Enter/LeaveCriticalSection inline_ok on both sides (c787830
    pattern), reached from the nested RequestsPending only.
-4. Ours-only @__security_check_cookie inline_ok keep_eax (c781E60
+4. Ours-only @__security_check_cookie inline_ok keep_eax (c781e60
    precedent).
 """
 import struct

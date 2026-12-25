@@ -48,7 +48,6 @@ Fixture notes
 from pathlib import Path
 
 import layout
-from machine import STUB_PAGE
 
 TRIPWIRE = 0x51510010
 LPSURF_TOK = 0x7000B200

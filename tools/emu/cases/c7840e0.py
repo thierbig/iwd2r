@@ -49,7 +49,7 @@ teardown still runs).
 
 Precedents: c782470/c7823C0 (CDimm this fixture, layout live-checks,
 security cookie), c4022e0 (noreturn asserts, unused here), 0x786E90
-(image-lane vtable dispatch through a real exe vtable), c785FB0 (void
+(image-lane vtable dispatch through a real exe vtable), c785fb0 (void
 returns).
 """
 

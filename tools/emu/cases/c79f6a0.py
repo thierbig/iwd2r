@@ -103,7 +103,7 @@ CASE = {
     'exe': 0x79F6A0,
     # two RenderPointer overloads in ours' map -> pin the 0-arg one.
     'ours': ('map', '?RenderPointer@CVidInf@@UAEHXZ'),
-    'conv': 'thiscall',
+    'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x200,
     'members': (),

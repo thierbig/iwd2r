@@ -106,8 +106,6 @@ hit/miss, area hit/miss, NULL area, value 0 / -1 digits, empty name.
 
 import struct as _s
 
-from machine import UcError
-
 _CASE = {
     'name': 'CtrlAltDelete_CheckVar',
     'short': 'CtrlAltDelete_CheckVar',
@@ -164,6 +162,7 @@ HK_FINDKEY = 0x210        # shared STUB_PAGE hook for the FindKey vcall
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import UcError
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc, STUB_PAGE
     import layout
     # ours' live CVariable::m_intValue offset (never pinned as a literal)
