@@ -60,8 +60,7 @@ c77e830 (clean-build evidence flow).
 import struct
 from pathlib import Path
 
-from machine import STUB_PAGE
-
+STUB_PAGE = 0x61000000          # machine.STUB_PAGE
 SEEKV = STUB_PAGE + 0x400   # synthetic vtable stubs (fixture-internal)
 READV = STUB_PAGE + 0x440
 TRIPV = STUB_PAGE + 0x480

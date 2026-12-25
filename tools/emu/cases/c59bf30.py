@@ -88,8 +88,6 @@ records; m_nCharacters=2 must produce exactly two GetShare calls).
 import struct
 from pathlib import Path
 
-from machine import BLK_LO, BLK_PTR, STUB_PAGE, Machine, blk_alloc
-
 CASE = {
     'name': 'CGameRemoteObjectArray::ChangeControlOnLoadGame',
     'short': 'RemObjArray::ChgOnLoadGame',
@@ -152,12 +150,14 @@ E_RPID, E_ROID, E_LOID, E_NEXT = 0x0, 0x4, 0x8, 0xC
 # fake CGameObject vtable + virtual stubs (STUB_PAGE harness memory,
 # identical both sides).  +0 and +4 both route GetObjectType so either
 # codegen slot lands on the same vstub.
+STUB_PAGE = 0x61000000          # machine.STUB_PAGE
 VT = STUB_PAGE + 0x300
 OTV = STUB_PAGE + 0x400
 VLTV = STUB_PAGE + 0x420
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     exe_side = side == 'orig'
 
     if exe_side:

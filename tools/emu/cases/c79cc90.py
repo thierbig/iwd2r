@@ -52,7 +52,6 @@ Fixture notes
 from pathlib import Path
 
 import layout
-from machine import STUB_PAGE
 
 TRIPWIRE = 0x51510010
 BLIT_TOK = 0x7000B100  # planted blitter-dest token, equal on both sides

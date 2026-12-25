@@ -85,8 +85,6 @@ assert.
 import struct
 from pathlib import Path
 
-from machine import BLK_LO, BLK_PTR, STUB_PAGE, Machine, blk_alloc
-
 CASE = {
     'name': 'CGameRemoteObjectArray::MarshalControlChanges',
     'short': 'RemObjArray::Marshal',
@@ -137,12 +135,14 @@ NODE_SIZE = 0x18        # 4 dwords + pNext + localControl byte (+pad)
 # harness memory, identical on both sides; exe's CSingleLock calls are
 # out-of-line and stubbed so exe never dispatches -- the plant is dead
 # weight there, kept only so final state compares equal.
+STUB_PAGE = 0x61000000          # machine.STUB_PAGE
 LOCKV = STUB_PAGE + 0x200
 UNLOCKV = STUB_PAGE + 0x220
 CRITVT = STUB_PAGE + 0x240
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     exe_side = side == 'orig'
 
     if exe_side:

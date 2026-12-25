@@ -12,6 +12,7 @@ test skips cleanly unless run with the emulation venv's python
 
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -450,10 +451,16 @@ class CaseContractTests(unittest.TestCase):
         import run                                                   # tools/emu
         cases = run.discover(EMU / 'cases')
         self.assertGreaterEqual(len(cases), 3)
+        # Blocked even under the emulation venv: a case that imports machine
+        # at its top would otherwise pass there and fail in CI.
+        no_machine = mock.patch.dict(sys.modules,
+                                     {'machine': None, 'unicorn': None})
         for addr, name, path in cases:
             # A subTest each: one drifted case must not hide the others.
             with self.subTest(case=name):
-                self._check_case(run.load_case(name, path), name, addr)
+                with no_machine:
+                    mod = run.load_case(name, path)
+                self._check_case(mod, name, addr)
 
     def _check_case(self, mod, name, addr):
         for key in self.REQUIRED:
@@ -593,6 +600,11 @@ class UnicornGatedTests(unittest.TestCase):
         import machine
         for name in ('IMAGE_BASE', 'STACK_LO', 'BLK_LO', 'RET_MAGIC'):
             self.assertIsInstance(getattr(machine, name), int)
+        # Restated by the cases that name their stub pockets at module level.
+        for path in (EMU / 'cases').glob('c*.py'):
+            m = re.search(r'^STUB_PAGE = (0x[0-9A-Fa-f]+)', path.read_text(), re.M)
+            if m:
+                self.assertEqual(int(m.group(1), 16), machine.STUB_PAGE, path.name)
         self.assertEqual(set(machine.SENT), {'anim', 'shadow', 'vidcell'})
         from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
         from unicorn.x86_const import UC_X86_REG_EAX

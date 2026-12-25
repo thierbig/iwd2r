@@ -98,7 +98,6 @@ verdicts: all EQUAL (state writes are the two pRes words + the
 import struct
 from pathlib import Path
 
-from machine import BLK_LO, BLK_PTR, STUB_PAGE, Machine, blk_alloc
 import layout
 
 TRIPWIRE = 0x51510010
@@ -238,6 +237,7 @@ def _format_action(spec, chars):
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     offs = _build_offsets(side, pe)
     is_orig = side == 'orig'

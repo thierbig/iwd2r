@@ -75,8 +75,6 @@
 import struct
 from pathlib import Path
 
-from machine import BLK_LO, Machine
-
 DST_X = 0xCA  # m_dest within m_curAction (exe getter-relative, frozen)
 SP_X = 0xB6   # m_specificID within m_curAction (exe getter-relative, frozen)
 
@@ -121,6 +119,7 @@ SETS = {
 
 
 def build(side, inp, pe, addrs, ctx):
+    from machine import BLK_LO, Machine
     import equip_fixture as ef
     import layout
     import machine
