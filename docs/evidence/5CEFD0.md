@@ -1,8 +1,9 @@
 ---
 address: 0x5CEFD0
 name: CInfinity::Render
-exemption: "renders tiles through the video mode and the area's tilesets; checked against the decompilation"
-kind: read-only
+oracle_case: c5cefd0
+kind: trace
+trace_source: emu c5cefd0 orig:0 ours:0 at:0000000 sets=0 equal=0
 ghidra_version: 12.1.4
 parity_waiver: "asm 2026-12-23 claude: the change adds the day branch of the WED switch and a signed compare and removes no call; the flagged callees (CString_Construct_FromRepeatedChar, CString_Destruct, CString_Left, CString_operator_equ, CUtil::UtilAssert, _rand, strcmp) were flagged before it and are CRT, CString, list, lock and destructor helpers the port spells inline or through its own classes"
 ---

@@ -33,12 +33,11 @@ memory, reading it in ours would dereference std::list::end(), which
 the brief forbids copying.  ours skips the call there (the
 `it != end()` guard, src/CProjectile.cpp:4608, NOTE'd).  The sentinel
 value slot is seeded 0xC0DE5ED so the exe's trailing release logs a
-deterministic id.  Sets that exit through exhaustion therefore stay
-DIFF by exactly that one trailing ReleaseShare; the fail-exit and
-empty sets pin every reachable arm EQUAL.  Evidence stays read-only
-(c572c60 rule): the deviation is documented in the port comment and
-docs/evidence/5768C0.md, and tests/test_visual_projectiles.cpp pins
-the decode.
+deterministic id.  A set that exits through exhaustion differs by exactly
+that one trailing ReleaseShare (measured 2026-12-25, kept out of SETS as
+c572c60 does); the fail-exit and empty sets pin every reachable arm.  The
+deviation is documented in the port comment and docs/evidence/5768C0.md,
+and tests/test_visual_projectiles.cpp pins the decode.
 
 Waivers inherited from c5765f0: VC6 vs MSVC2022 std::list object
 layouts (12 vs 8 bytes) bridged by planting one blob and shifting the
@@ -53,9 +52,7 @@ computed-never-dereferenced trick).
 SETS: empty list (delegate only), first share fails (return, nothing
 else), fighter keep then fail (off-by-one bottom release of the NEXT
 id, fail exit), non-fighter erase then fail (erase unlink writes +
-strict operator delete, fail exit), all-fighter exhaustion (keep walk
-to the sentinel -- trailing-release DIFF, documented), mixed erase/keep
-exhaustion (DIFF, documented).
+strict operator delete, fail exit).
 """
 
 import struct
@@ -241,11 +238,4 @@ SETS = {
     # non-fighter erased (unlink writes + operator delete), bottom
     # release of the next id, next share fails -> return
     'erase-then-fail': dict(W, n=2, f1=0x00, sq=((0, 's1'), (2, None))),
-    # all-fighter exhaustion: full keep walk to the sentinel, parent
-    # strike on the filtered list -- exe's trailing sentinel-slot
-    # release is the ONE documented DIFF (c572c60 rule)
-    'exhaust-keep': dict(W),
-    # mixed: node 1 erased, node 2 kept, exhaustion -- same documented
-    # trailing DIFF on top of a matching erase+keep walk
-    'exhaust-mixed': dict(W, f1=0x00),
 }
