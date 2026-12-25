@@ -5347,9 +5347,9 @@ BYTE CGameSprite::GetSound(BYTE soundID)
         } else {
             nNumSounds = GetNumSounds(15, 7);
             if (nNumSounds > 0) {
-                nSound = field_710A % nNumSounds;
+                nSound = field_710A % nNumSounds + 15;
             } else {
-                nSound = 0;
+                nSound = 15;
             }
             field_710A++;
             field_710C++;
