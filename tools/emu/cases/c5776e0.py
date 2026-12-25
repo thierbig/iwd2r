@@ -14,6 +14,13 @@ CASE = {
     'members': ('m_pos', 'm_posZ', 'm_id', 'm_sourceId', 'm_targetPos', 'm_speed', 'm_animation', 'm_sound',
                 'm_nTriggerInterval', 'm_nTriggerCountdown'),
     'field_mapped': True,
+    # The arrival path builds CMessageScreenShake inline (new is inline-ok).
+    # VC6 folds the dead base-ctor vptr store away; ours keeps the
+    # base-then-derived pair (two image vftable addresses at +0 of the
+    # message). vptr_norm zaps both sides' in-image pointer values so the
+    # sequences compare by shape; the extra ours-only store survives the zap
+    # and lands the three arrival sets at EQUAL(state,layout), not EQUAL.
+    'vptr_norm': True,
     'extra': pm.extra('AddMessage', 'SetCoordinates'),
     'returns': 'void',
 }
