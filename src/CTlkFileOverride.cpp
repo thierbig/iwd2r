@@ -236,12 +236,14 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
             // __FILE__: C:\Projects\Icewind2\src\chitin\ChTlkTblOverride.cpp
             // __LINE__: 933
             UTIL_ASSERT(FALSE);
+            return FALSE;
         }
 
         if (memcmp(&(m_header.nFileType), "TLK ", 4) != 0) {
             // __FILE__: C:\Projects\Icewind2\src\chitin\ChTlkTblOverride.cpp
             // __LINE__: 942
             UTIL_ASSERT(FALSE);
+            return FALSE;
         }
 
         INT nNewEntryCount = 150 * m_header.nEntryCount / 100;
@@ -273,6 +275,7 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
                 // __FILE__: C:\Projects\Icewind2\src\chitin\ChTlkTblOverride.cpp
                 // __LINE__: 970
                 UTIL_ASSERT_MSG(FALSE, "Corrupt Override file");
+                return FALSE;
             }
 
             Seek(sizeof(CTlkFileOverrideHeaderEntry) * index + sizeof(CTlkFileOverrideHeaderFileHeader), SeekPosition::begin);
@@ -283,6 +286,8 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
                 // __FILE__: C:\Projects\Icewind2\src\chitin\ChTlkTblOverride.cpp
                 // __LINE__: 996
                 UTIL_ASSERT_MSG(FALSE, "Corrupt Override file");
+                delete pKey; // NOTE: The original leaks it.
+                return FALSE;
             }
 
             AddKey(pKey);
@@ -307,7 +312,7 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
         }
     }
 
-    return FALSE;
+    return TRUE;
 }
 
 // 0x7B6070
@@ -435,8 +440,8 @@ BOOLEAN CTlkFileOverride::Fetch(DWORD strId, STR_RES& strRes)
         strRes.cSound.m_nVolumeVariance = pKey->volumeVariance;
     } else {
         strRes.cSound.SetResRef(CResRef(""), TRUE, TRUE);
-        strRes.cSound.m_nPitchVariance = pKey->pitchVariance;
-        strRes.cSound.m_nVolumeVariance = pKey->volumeVariance;
+        strRes.cSound.m_nPitchVariance = 0;
+        strRes.cSound.m_nVolumeVariance = 0;
     }
 
     if ((pKey->dwFlags & ENTRY_HAVE_TEXT) != 0) {
