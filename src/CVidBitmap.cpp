@@ -1283,8 +1283,9 @@ BOOL CVidBitmap::Render3d(INT x, INT y, const CRect& rClip, DWORD dwFlags, BOOLE
     BYTE* pData = pRes->GetImageData(m_bDoubleSize);
     m_nBitCount = pRes->GetBitDepth();
 
+    // 0x7C6C07: asks the resource itself, which is demanded already.
     CSize bmpSize;
-    GetImageDimensions(bmpSize, m_bDoubleSize);
+    pRes->GetImageDimensions(bmpSize, m_bDoubleSize);
 
     INT nBytesPerPixel;
     switch (m_nBitCount) {
