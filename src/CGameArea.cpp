@@ -2274,8 +2274,8 @@ void CGameArea::AIUpdate()
                             || (m_nScrollState == 6 && x <= 0)
                             || (m_nScrollState == 4 && x >= m_cInfinity.nAreaX - m_cInfinity.rViewPort.Width() - 1)) {
                             g_pBaldurChitin->GetObjectCursor()->SetCursor(6, FALSE);
-                            g_pBaldurChitin->GetObjectCursor()->m_nDirection = 0;
-                            m_nScrollState = 4;
+                            g_pBaldurChitin->GetObjectCursor()->m_nDirection = 4;
+                            m_nScrollState = 9;
                         }
                     }
                 } else {
