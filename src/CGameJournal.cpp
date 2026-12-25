@@ -482,7 +482,11 @@ void CGameJournal::ChangeEntry(DWORD nIndex, CString szNewText, INT nChapter, BY
         if (g_pBaldurChitin->GetTlkTable().m_override.Fetch(pEntry->m_strText, strRes)) {
             g_pBaldurChitin->GetTlkTable().m_override.Remove(pEntry->m_strText);
         }
-        m_aChapters[nChapter]->RemoveAt(pos);
+        // DEVIATION: with nIndex past the last match pos is NULL, and the exe
+        // unlinks through it (a crash); ours leaves the list as it is.
+        if (pos != NULL) {
+            m_aChapters[nChapter]->RemoveAt(pos);
+        }
     }
 
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE
