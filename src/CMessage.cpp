@@ -22218,9 +22218,15 @@ void CMessageTriggerStatus::Run()
     } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
     if (rc == CGameObjectArray::SUCCESS) {
-        pTrigger->m_dwFlags = m_dwFlags;
-        pTrigger->m_trapActivated = m_trapActivated;
-        pTrigger->m_trapDetected = m_trapDetected;
+        // DEVIATION: The door and the container send this message for their
+        // own trap as well (0x486A44, 0x47CD76), and the original writes the
+        // trigger's fields over whatever they keep there (a door's search
+        // square pointer). Their own status message carries the same values.
+        if (pTrigger->m_objectType == CGameObject::TYPE_TRIGGER) {
+            pTrigger->m_dwFlags = m_dwFlags;
+            pTrigger->m_trapActivated = m_trapActivated;
+            pTrigger->m_trapDetected = m_trapDetected;
+        }
 
         g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_targetId,
             CGameObjectArray::THREAD_ASYNCH,
