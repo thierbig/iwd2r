@@ -4030,7 +4030,8 @@ void CGameSprite::AIUpdateFly()
         }
 
         m_fCurrCircleChange += 1.0;
-        if (m_fCurrCircleChange >= m_fCircleChange) {
+        // One step ahead (0x6FB9FA adds 1.0 again before the compare).
+        if (m_fCurrCircleChange + 1.0 >= m_fCircleChange) {
             SetSequence(SEQ_READY);
         }
     }
