@@ -2582,17 +2582,15 @@ void CGameSprite::AIUpdate()
                         && m_animation.GetCurrentFrame() == field_7424
                         && m_nSequence == CGAMESPRITE_SEQ_HEAD_TURN
                         && !m_baseStats.field_294) {
-                        if (m_animation.GetCurrentFrame() == field_740C) {
-                            CSound cSound;
-                            cSound.SetResRef(field_7420, TRUE, TRUE);
-                            cSound.m_nPitchVariance = 5;
-                            cSound.m_nVolumeVariance = 20;
-                            cSound.SetChannel(13, reinterpret_cast<DWORD_PTR>(m_pArea));
-                            if (!cSound.GetLooping()) {
-                                cSound.SetFireForget(TRUE);
-                            }
-                            cSound.Play(m_pos.x, m_pos.y, 0, FALSE);
+                        CSound cSound;
+                        cSound.SetResRef(field_7420, TRUE, TRUE);
+                        cSound.m_nPitchVariance = 5;
+                        cSound.m_nVolumeVariance = 20;
+                        cSound.SetChannel(13, reinterpret_cast<DWORD_PTR>(m_pArea));
+                        if (!cSound.GetLooping()) {
+                            cSound.SetFireForget(TRUE);
                         }
+                        cSound.Play(m_pos.x, m_pos.y, 0, FALSE);
                     }
                     m_animation.IncrementFrame();
                     break;
