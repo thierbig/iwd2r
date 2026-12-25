@@ -1972,7 +1972,7 @@ void CGameSprite::AIUpdate()
                             field_54A8,
                             field_7430);
                     } else {
-                        m_pArea->IncrHeightDynamic(m_pos);
+                        m_pArea->DecrHeightDynamic(m_pos);
                     }
                     break;
                 case CGAMEOBJECT_LIST_FLIGHT:
