@@ -35,12 +35,10 @@
 # as a set per the project-wide UTIL_ASSERT policy (ours terminates
 # under the emulator); no set passes a null pVidMode.
 #
-# Stub arities: exe calls GetColorCount/GetColorTable with 1 stack
-# arg each (pop 4) and SetPalette with 1 (pop 4); ours' overloads are
-# GetColorCount()/GetColorTable() 0-arg and SetPalette(table, count,
-# TYPE_RESOURCE) 3-arg (pop 0xc).  Arity-mismatched pairs are
-# inline_ok on both sides (per-side pops); Demand and Release match
-# 0-arg both sides and stay recorded.  SetRect/IntersectRect/
+# The palette arm's stubs all compare their arguments: Demand,
+# GetColorCount, GetColorTable and Release their receiver (the same
+# planted bitmap on both sides), SetPalette(table, count, type) all of
+# them, with its receiver this+0x192.  SetRect/IntersectRect/
 # IsRectEmpty: exe calls them through the IAT, ours inlines the same
 # min/max arithmetic - the orig-only IAT stubs write/return exactly
 # what the real APIs return over this set's fixture.  Ours' epilogue
@@ -148,12 +146,7 @@ def build(side, inp, pe, addrs, ctx):
         pal = spr['m_palette'][0] if 'm_palette' in spr else None
         if pal is None:
             pal = layout.our_offsets(pdb, 'CProjectile')['m_palette'][0]
-        cvp = layout.our_offsets(pdb, 'CVidPalette')
-        pres = None
-        for nm in ('m_pPalette', 'pRes', 'm_pRes'):
-            if nm in cvp:
-                pres = pal + cvp[nm][0]
-                break
+        pres = pal + layout.our_offsets(pdb, 'CVidBitmap')['pRes'][0]
         o = dict(mparea=spr['m_pArea'][0], px=spr['m_pos'][0],
                  py=spr['m_pos'][0] + 4, lt=spr['m_listType'][0],
                  pz=spr['m_posZ'][0], dwf=spr['m_dwFlags'][0],
@@ -219,35 +212,26 @@ def build(side, inp, pe, addrs, ctx):
                 'default': {'ret': 0}})
     m.add_stub({'name': 'CResBitmap::Demand', 'kind': 'code',
                 'addr': addrs['demand_' + side], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'arg_masks': [0],
+                'nargs': 0, 'pop': 0, 'arg_masks': [None],
                 'default': {'ret': 1}})
     m.add_stub({'name': 'CResBitmap::Release', 'kind': 'code',
                 'addr': addrs['rel_' + side], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'arg_masks': [0],
+                'nargs': 0, 'pop': 0, 'arg_masks': [None],
                 'default': {'ret': 0}})
-    # Arity-mismatched pairs: exe pushes 1 stack arg for
-    # GetColorCount/GetColorTable/SetPalette, ours pushes 0/0/3 - keep
-    # inline_ok on both sides so the records stay comparable; the
-    # values that flow through them (count, table ptr) come from the
-    # recorded Demand stub's fixture and are re-checked via FXRender's
-    # compared args.
+    # SetPalette(table, count, type) is the only one of the three with
+    # stack arguments: the exe pushes them early, between the two getters
+    # (type 0x535C56, count 0x535C63, table 0x535C69).
     m.add_stub({'name': 'CResBitmap::GetColorCount', 'kind': 'code',
                 'addr': addrs['gccnt_' + side], 'conv': 'thiscall',
-                'nargs': 1 if side == 'orig' else 0,
-                'pop': 4 if side == 'orig' else 0,
-                'arg_masks': [0, None], 'inline_ok': True,
+                'nargs': 0, 'pop': 0, 'arg_masks': [None],
                 'default': {'ret': 16}})
     m.add_stub({'name': 'CResBitmap::GetColorTable', 'kind': 'code',
                 'addr': addrs['gctab_' + side], 'conv': 'thiscall',
-                'nargs': 1 if side == 'orig' else 0,
-                'pop': 4 if side == 'orig' else 0,
-                'arg_masks': [0, None], 'inline_ok': True,
+                'nargs': 0, 'pop': 0, 'arg_masks': [None],
                 'default': {'ret': 0x11220010}})
     m.add_stub({'name': 'CVidCell::SetPalette', 'kind': 'code',
                 'addr': addrs['setpal_' + side], 'conv': 'thiscall',
-                'nargs': 1 if side == 'orig' else 3,
-                'pop': 4 if side == 'orig' else 0xc,
-                'arg_masks': [0] + [None] * 3, 'inline_ok': True,
+                'nargs': 3, 'pop': 0xc, 'arg_masks': [None] * 4,
                 'default': {'ret': 0}})
     if side == 'orig':
         # The three rect APIs the exe calls through the IAT and ours

@@ -184,7 +184,9 @@ void CTlkFileOverrideText::GetString(DWORD nOffset, CString& sString)
         }
     }
 
-    sTemp.TrimRight();
+    // 0x7B673C calls CUtil::TrimRight (0x781520: space, tab and newline only,
+    // double-byte characters kept whole), not CString's.
+    CUtil::TrimRight(sTemp);
     sString = sTemp;
 }
 

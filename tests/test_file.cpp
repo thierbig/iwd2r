@@ -70,6 +70,26 @@ TEST_CASE("file: open, write, read and seek", "[file]")
     CHECK(in.GetFileName() == CString("a.bin"));
 }
 
+TEST_CASE("file: WriteOk reports a write that did not reach the disk", "[file]")
+{
+    TempDir dir;
+    CFile out;
+    CHECK(out.WriteOk() == FALSE);
+    REQUIRE(out.Open(dir.file("ok.bin").c_str(), CFile::modeWrite | CFile::modeCreate));
+    CHECK(out.WriteOk() == TRUE);
+    out.Write("abc", 3);
+    CHECK(out.WriteOk() == TRUE);
+    out.Close();
+
+#ifdef __linux__
+    // Every write to /dev/full fails with "no space left on device".
+    REQUIRE(out.Open("/dev/full", CFile::modeWrite | CFile::modeCreate));
+    out.Write("abc", 3);
+    CHECK(out.WriteOk() == FALSE);
+    out.Close();
+#endif
+}
+
 TEST_CASE("file: create and truncate modes", "[file]")
 {
     TempDir dir;

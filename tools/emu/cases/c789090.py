@@ -56,6 +56,9 @@ Waivers (all listing-verified):
 5. Exe _getcwd/_chdir are static-CRT bodies (0x7E9BF7 first bytes
    566a0ce8 / 0x7E9D2A), ours are the ucrt imports (__imp__getcwd IAT
    slot kind='iat' / __imp___chdir behind the iwd2r_chdir wrapper).
+6. A failed write: MFC throws, our CFile::Write does not, so ours asks
+   CFile::WriteOk (ours-only, inline_ok).  The exe side's C++ unwind is
+   modelled by the one register the catch at 0x7891C9 changes (esi = 0).
 """
 import struct
 from pathlib import Path
@@ -93,6 +96,7 @@ CASE = {
         'cfopen_ours': ('map', '?Open@CFile@@UAEHPBDIPAX@Z'),
         'cfwrite_orig': 0x7FD7F3,  # CFile::Write(void const*, UINT)
         'cfwrite_ours': ('map', '?Write@CFile@@UAEXPBXI@Z'),
+        'cfwriteok_ours': ('map', '?WriteOk@CFile@@QAEHXZ'),  # ours-only
         'cfclose_orig': 0x7FD8B7,  # CFile::Close()
         'cfclose_ours': ('map', '?Close@CFile@@UAEXXZ'),
         'lcs_orig': 0x8472C8,      # LeaveCriticalSection IAT slot
@@ -125,6 +129,9 @@ SETS = {
     'wsetup-fails': dict(wsetup=0),
     # _getcwd fails: return FALSE before operator+
     'cwd-fails': dict(cwd=0),
+    # the disk is full: Write throws in the exe, WriteOk says no in ours;
+    # Close, LeaveCS and _chdir still run and the BOOL is FALSE
+    'write-fails': dict(attrs=0x20, dwsize=0x40, full=1),
     # Open fails with no readonly strip: same shape, no SetFA
     'open-fails-clean': dict(attrs=0x20, open=0),
 }
@@ -132,6 +139,7 @@ SETS = {
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    from unicorn.x86_const import UC_X86_REG_ESI
 
     BLK_PTR[0] = BLK_LO
     pack = struct.pack
@@ -164,6 +172,21 @@ def build(side, inp, pe, addrs, ctx):
         d.update(kw)
         m.add_stub(d)
 
+    wspec = dict(name='CFile::Write', kind='code', addr=a('cfwrite'),
+                 conv='thiscall', nargs=2, pop=8,
+                 arg_masks=[0, None, None])
+
+    def write(mach, raw):
+        # The exe's Write throws on a full disk; its catch (0x7891C9)
+        # ends with esi = 0 at 0x7891DE and falls into the Close the
+        # normal path jumps to, so clearing esi here is that path.
+        if side == 'orig' and inp.get('full'):
+            mach.uc.reg_write(UC_X86_REG_ESI, 0)
+        return 0, mach._rec_args(wspec, raw)
+
+    wspec['action'] = write
+    m.add_stub(wspec)
+
     if side == 'orig':
         stub('CFile::CFile', a('cfctor'), 'thiscall', 0, 0, rets=[0],
              inline_ok=True)
@@ -182,8 +205,6 @@ def build(side, inp, pe, addrs, ctx):
              rets=[1], arg_masks=[0, None])
         stub('CFile::Open', a('cfopen'), 'thiscall', 3, 12,
              rets=[inp.get('open', 1)], arg_masks=[0, 0, None, None])
-        stub('CFile::Write', a('cfwrite'), 'thiscall', 2, 8, rets=[0],
-             arg_masks=[0, None, None])
         stub('CFile::Close', a('cfclose'), 'thiscall', 0, 0, rets=[0],
              arg_masks=[0])
         stub('lcs', a('lcs'), 'stdcall', 1, 4, kind='iat', rets=[0])
@@ -211,8 +232,8 @@ def build(side, inp, pe, addrs, ctx):
              arg_masks=[0, None])
         stub('CFile::Open', a('cfopen'), 'thiscall', 3, 12,
              rets=[inp.get('open', 1)], arg_masks=[0, 0, None, None])
-        stub('CFile::Write', a('cfwrite'), 'thiscall', 2, 8, rets=[0],
-             arg_masks=[0, None, None])
+        stub('CFile::WriteOk', a('cfwriteok'), 'thiscall', 0, 0,
+             rets=[0 if inp.get('full') else 1], inline_ok=True)
         stub('CFile::Close', a('cfclose'), 'thiscall', 0, 0, rets=[0],
              arg_masks=[0])
         stub('lcs', a('lcs'), 'cdecl', 1, 0, rets=[0])

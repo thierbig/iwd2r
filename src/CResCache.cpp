@@ -355,6 +355,13 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
 
     field_114 = 0;
 
+    // NOTE: Portability: the original catches the CFileException of a failed
+    // write (disk full) inside the loop (0x78C853, 0x78C8E4) and gives the
+    // copy up; asked once here, so the tail below removes the part copied.
+    if (!output.WriteOk()) {
+        field_118 = 1;
+    }
+
     input.Close();
     output.Close();
 

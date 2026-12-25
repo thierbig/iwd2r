@@ -23,7 +23,7 @@ inlined -- 0x7B666E-0x7B667E load the image's empty-string static
 ours (0x7e5a50, map 0001:003e4a50; src/CTlkFileOverride.cpp 158-186)
 walks the same chain through ours' own CFile vtable slots (Read +0x08,
 Seek +0x10) with the buffer copy inlined (rep movsd 0x7e5af1) and the
-same tail order (TrimRight ILT 0x410177 -> 0x901cb0 @0x7e5b0d,
+same tail order (CUtil::TrimRight,
 operator= ILT 0x40ac63 -> 0x9007e0 @0x7e5b1f, ~CString ILT 0x420266 ->
 0x9007d0 @0x7e5b2a, ret 8 0x7e5b4a), but the clean RelWithDebInfo build
 CALLS the CString default ctor (ILT 0x416176 -> 0x9007a0 @0x7e5a8f,
@@ -74,8 +74,8 @@ _CASE = {
     'extra': {
         'append_orig': 0x7fcfaa,  # CString::operator+=(LPCTSTR), 0x7B670C
         'append_ours': ('map', '??YCString@@QAEAAV0@PBD@Z'),
-        'trim_orig': 0x781520,    # CString::TrimRight(), 0x7b6738 tail
-        'trim_ours': ('map', '?TrimRight@CString@@QAEXXZ'),
+        'trim_orig': 0x781520,    # CUtil::TrimRight, 0x7b6738 tail
+        'trim_ours': ('map', '?TrimRight@CUtil@@SAXAAVCString@@@Z'),
         'assign_orig': 0x7fcd07,  # CString::operator=(const CString&), tail
         'assign_ours': ('map', '??4CString@@QAEAAV0@ABV0@@Z'),
         'dtor_orig': 0x7fcc1a,    # CString::~CString(), tail
@@ -153,20 +153,12 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['append_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'action': 'append_str',
                 'default': {'ret': 0}})
-    # TrimRight: fixtures carry no trailing whitespace -> record-only
-    # no-op on both.  The CONVENTIONS differ (exe 0x7B6738-0x7B6741 pushes
-    # &sTemp and cleans it up itself: cdecl void TrimRight(CString*),
-    # body reads m_pchData/[ptr-8] at [esp+0x20]; ours ?TrimRight@...@@QAEXXZ
-    # is thiscall, ecx=&sTemp, no push) -- mirror each side's real shape
-    # so both records are [&sTemp] = STACK*.
-    if side == 'orig':
-        m.add_stub({'name': 'CString::TrimRight', 'kind': 'func',
-                    'addr': addrs['trim_orig'], 'conv': 'cdecl',
-                    'nargs': 1, 'pop': 4, 'default': {'ret': 0}})
-    else:
-        m.add_stub({'name': 'CString::TrimRight', 'kind': 'func',
-                    'addr': addrs['trim_ours'], 'conv': 'thiscall',
-                    'nargs': 0, 'pop': 0, 'default': {'ret': 0}})
+    # CUtil::TrimRight(CString&): fixtures carry no trailing whitespace ->
+    # record-only no-op on both; cdecl on both sides (exe 0x7B6738-0x7B6741
+    # pushes &sTemp and cleans it up itself).
+    m.add_stub({'name': 'CUtil::TrimRight', 'kind': 'func',
+                'addr': addrs['trim_' + side], 'conv': 'cdecl',
+                'nargs': 1, 'pop': 0, 'default': {'ret': 0}})
     # sString = sTemp: stock store of sTemp.m_pchData through ECX
     m.add_stub({'name': 'CString::operator=', 'kind': 'func',
                 'addr': addrs['assign_' + side], 'conv': 'thiscall',
