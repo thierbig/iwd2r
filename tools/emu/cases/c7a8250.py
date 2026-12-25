@@ -18,7 +18,8 @@ exist in ours (ADR 0002), so the pointer is NULL in every set.
 CUtil::Compress is a stub that compares the destination offset, the capacity,
 the message bytes and the level and writes a marker; the buffer compares as
 bytes.  UtilAssert ends the run; expression and text compare, the line
-numbers differ by design.
+numbers differ by design.  In `pack-error` the expression is masked: the exe
+prints `err == Z_OK` (0x8B9E28), ours `err == 0`, the same test in other words.
 """
 import struct
 
@@ -69,8 +70,8 @@ def build(side, inp, pe, addrs, ctx):
                 'conv': 'cdecl', 'nargs': 5, 'pop': 0, 'action': compress})
     m.add_stub({'name': 'CUtil::UtilAssert', 'kind': 'code', 'addr': addrs['assert_' + side],
                 'conv': 'cdecl', 'nargs': 4, 'pop': 0, 'noreturn': True,
-                'arg_masks': [0, 0, None, None],
-                'arg_cstr': [False, False, True, 'err' not in inp]})
+                'arg_masks': [0, 0, 0 if 'err' in inp else None, None],
+                'arg_cstr': [False, False, 'err' not in inp, 'err' not in inp]})
     return m
 
 

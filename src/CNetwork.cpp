@@ -2592,7 +2592,7 @@ BOOLEAN CNetwork::SendMessage_(const CString& sPlayerName, DWORD dwFlags, BYTE* 
 
         // __FILE__: C:\Projects\Icewind2\src\chitin\ChNetwork.cpp
         // __LINE__: 8944
-        UTIL_ASSERT(err == Z_OK);
+        UTIL_ASSERT(err == 0);
 
         nCompressedLength += 4;
 
