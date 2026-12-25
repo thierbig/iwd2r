@@ -86,7 +86,7 @@ void CInfCursor::CursorUpdate(CVidMode* pVidMode)
         case 102:
             if (m_vcCustom.pRes == NULL) {
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\InfCursor.cpp
-                // __LINE__: 233
+                // __LINE__:
                 UTIL_ASSERT(FALSE);
             }
 
