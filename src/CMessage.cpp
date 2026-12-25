@@ -10005,9 +10005,13 @@ BOOLEAN CBaldurMessage::GetGameSpyQueryPlayers(CString& sResponse)
             string.Format("\\player_%d\\%s\\team_%d\\%s\\race_%d\\%s\\class_%d\\%s\\level_%d\\%s",
                 nCharacters,
                 sName,
+                nCharacters,
                 sPlayerName,
+                nCharacters,
                 sRace,
+                nCharacters,
                 sClass,
+                nCharacters,
                 sLevel);
 
             sResponse += string;
