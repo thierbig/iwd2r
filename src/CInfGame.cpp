@@ -7939,7 +7939,7 @@ BOOL CInfGame::ClearCharacterSlot(INT nCharacterSlot)
     if (pSprite->GetArea() != NULL) {
         pSprite->GetArea()->m_visibility.RemoveCharacter(pSprite->GetPos(),
             pSprite->GetId(),
-            pSprite->GetTerrainTable());
+            pSprite->GetVisibleTerrainTable());
 
         // The BYTE is compared with 0xFF (`cmp al, 0xff` at 0x5BD61E).
         if (pSprite->GetArea()->m_nCharacters != 0xFF) {
