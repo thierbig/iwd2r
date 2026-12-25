@@ -86,6 +86,23 @@ lib.new_chars(text) buffer overriding the locked empty cell (the
 prologue copy runs the intercepted CString path, which records
 nothing: its destinations are stack locals).
 
+Commit-3 arms (numeric stat families, same GetTriggerSprite shape as
+HP; all planted in the same sprite block, new SETS entries only plus
+two dual plants):
+- 0x4014/15/16 Morale/MoraleGT/MoraleLT: the base morale BYTE
+  (exe base+0x264 movzx, ours m_morale) vs the LOW BYTE of the
+  specifics; unsigned compares (eq / sbb-neg gt / sbb-neg lt).  A null
+  sprite leaves through the early epilogue (0x45AB7A) -- the found=0
+  shape is already covered by hp-notfound/stat-notfound.
+- 0x402C/2D/2E HPPercent/HPPERCENTLT/HPPercentGT: sign-extended base
+  m_hitPoints * 100 (lea x5 twice + shl 2) / derived m_nMaxHitPoints,
+  signed idiv; hpperc sets pin hp=41 max=82 -> percent 50 exactly,
+  plus one negative set (hp=-41 -> -50) for the signed divide.
+- 0x4037/38 StateCheck/NotStateCheck: the specifics mask AND the
+  derived m_generalState dword (exe `and esi,[eax]` at 0x4553b3, ours
+  the same dword read), != 0 vs == 0.  Planted state 0x11; masks 0x1
+  (hit), 0x2 (miss), 0x10 (hit for the not-arm false).
+
 Precedents: c44dc10 (sister dispatcher, g2 seam, dual plants,
 symmetric this_init re-snapshot), c401bd0 (stack-arg 'val' cell),
 c410b40 (rets_writes through a stack-arg slot), c45ede0 (Lib+Vars
@@ -141,8 +158,10 @@ F54C_X, F550_X, RND_X = 0x54C, 0x550, 0x584
 S_ID_X = 0x5C                       # CGameObject::m_id
 S_BASE_X = 0x5A4                    # CGameSprite::GetBaseStats 0x453190
 S_HP_X = S_BASE_X + 0x1C            # m_baseStats.m_hitPoints
+S_MORALE_X = S_BASE_X + 0x264       # m_baseStats.m_morale /* 0264 */
 S_DERIV_X = 0x920                   # CGameSprite::GetDerivedStats 0x4531A0
 DS_MAXHP_X = S_DERIV_X + 0x4        # CDerivedStats::m_nMaxHitPoints /* 0004 */
+DS_GSTATE_X = S_DERIV_X + 0x0       # CDerivedStats::m_generalState /* 0000 */
 # int1 param value for the CheckStat arm (ours' CDerivedStats.h:64).
 STAT_MAXHITPOINTS = 1
 
@@ -176,7 +195,9 @@ def build(side, inp, pe, addrs, ctx):
     t_i2_x, t_i2_u = 0x46, to['m_specific2'][0]
     s_id_x, s_id_u = S_ID_X, off_id['m_id'][0]
     s_hp_x, s_hp_u = S_HP_X, nested('m_baseStats', 'm_hitPoints')
+    s_mor_x, s_mor_u = S_MORALE_X, nested('m_baseStats', 'm_morale')
     s_max_x, s_max_u = DS_MAXHP_X, nested('m_derivedStats', 'm_nMaxHitPoints')
+    s_gs_x, s_gs_u = DS_GSTATE_X, nested('m_derivedStats', 'm_generalState')
 
     trig = blk_alloc(0x56)   # sizeof(CAITrigger) == 0x56 (pack(2))
     targ = blk_alloc(4)      # cell carrying the const CAITrigger& value
@@ -224,22 +245,28 @@ def build(side, inp, pe, addrs, ctx):
 
     # Preseeded heap, IDENTICAL order both sides: this vtable (+0xA4
     # GetTriggerSprite only -- commit-1 arms call no other virtual), the
-    # sprite block (id at exe +0x5c AND ours' live m_id, hit points and
-    # max hit points at the exe offsets AND ours' live nested offsets).
+    # sprite block (id at exe +0x5c AND ours' live m_id; hit points,
+    # morale, max hit points and general state at the exe offsets AND
+    # ours' live nested offsets).
     gtspage = STUB_PAGE + 0x00
     objpage = STUB_PAGE + 0x40   # CGameObject::GetObjectType virtual slot
     vt = bytearray(0xA8)
     vt[0xA4:0xA8] = struct.pack('<I', gtspage)
     vt[4:8] = struct.pack('<I', objpage)
     thisvt = m.preseed_heap(0xA8, bytes(vt), 0)
-    sb = bytearray(max(0x40, s_id_u + 4, s_hp_u + 2, s_max_u + 2))
+    sb = bytearray(max(0x40, s_id_u + 4, s_hp_u + 2, s_max_u + 2,
+                       s_mor_u + 1, s_gs_u + 4))
     sb.extend(bytes(0x2000 - len(sb)))
     for at in (s_id_x, s_id_u):
         struct.pack_into('<i', sb, at, inp['spr_id'])
     for at in (s_hp_x, s_hp_u):
         struct.pack_into('<h', sb, at, inp['hp'])
+    for at in (s_mor_x, s_mor_u):
+        sb[at] = inp['morale']
     for at in (s_max_x, s_max_u):
         struct.pack_into('<h', sb, at, inp['stat'])
+    for at in (s_gs_x, s_gs_u):
+        struct.pack_into('<I', sb, at, inp['gstate'])
     spr = m.preseed_heap(len(sb), bytes(sb), 0)
 
     # this-window plants: vtable always (GetTriggerSprite in the numeric
@@ -365,7 +392,8 @@ def build(side, inp, pe, addrs, ctx):
 
 
 W = dict(trig=0x4010, spec=41, i2=STAT_MAXHITPOINTS, f54c=10, f550=1,
-         rand=17, spr_id=0xBEEF, hp=41, stat=7, found=1)
+         rand=17, spr_id=0xBEEF, hp=41, stat=7, found=1, morale=100,
+         gstate=0x11)
 
 SETS = {
     # Dispatch-only arms: no stub call at all.
@@ -431,4 +459,28 @@ SETS = {
                                sprite=1),
     'locals-miss-spec0': dict(W, trig=0x400F, text='LOCALSMISS', spec=0,
                               sprite=1),
+    # ---- Commit 3: numeric stat families, same GetTriggerSprite shape
+    # as HP (0x4010).  Morale (0x4014-16): the base morale BYTE vs the
+    # low byte of the specifics, unsigned.  HPPercent (0x402C/D/E): the
+    # sign-extended base hp * 100 / the derived max, signed divide; sets
+    # pin hp=41 max=82 -> percent 50 exactly.  StateCheck (0x4037/38):
+    # the specifics mask AND the derived general state dword.
+    'morale-eq-true': dict(W, trig=0x4014, spec=100),
+    'morale-eq-false': dict(W, trig=0x4014, spec=101),
+    'morale-gt-boundary': dict(W, trig=0x4015, spec=99),
+    'morale-gt-at-eq': dict(W, trig=0x4015, spec=100),
+    'morale-lt-boundary': dict(W, trig=0x4016, spec=101),
+    'morale-lt-at-eq': dict(W, trig=0x4016, spec=100),
+    'hpperc-eq-true': dict(W, trig=0x402C, spec=50, hp=41, stat=82),
+    'hpperc-eq-false': dict(W, trig=0x402C, spec=51, hp=41, stat=82),
+    'hpperc-gt-boundary': dict(W, trig=0x402E, spec=49, hp=41, stat=82),
+    'hpperc-gt-at-eq': dict(W, trig=0x402E, spec=50, hp=41, stat=82),
+    'hpperc-lt-boundary': dict(W, trig=0x402D, spec=51, hp=41, stat=82),
+    'hpperc-lt-at-eq': dict(W, trig=0x402D, spec=50, hp=41, stat=82),
+    'hpperc-neg-lt-boundary': dict(W, trig=0x402D, spec=-49, hp=-41,
+                                   stat=82),
+    'state-eq-true': dict(W, trig=0x4037, spec=0x1),
+    'state-eq-false': dict(W, trig=0x4037, spec=0x2),
+    'notstate-eq-true': dict(W, trig=0x4038, spec=0x2),
+    'notstate-eq-false': dict(W, trig=0x4038, spec=0x10),
 }
