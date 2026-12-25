@@ -7875,8 +7875,9 @@ BOOL CGameEffectSaveVsWill::ApplyEffect(CGameSprite* pSprite)
                 pSprite->GetBaseStats()->m_saveVSWillBase = -40;
             }
 
+            // The exe does not ask for another pass here, unlike the
+            // Fortitude and Reflex effects.
             m_done = TRUE;
-            m_forceRepass = TRUE;
             break;
         default:
             pSprite->GetDerivedStats()->m_nSaveVSWill = static_cast<BYTE>(m_effectAmount);
