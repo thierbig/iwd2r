@@ -47,7 +47,10 @@ HELPERS = {
     's_assign': ('cstring', (0x7FCD07, T, 1), ('??4CString@@QAEAAV0@ABV0@@Z', T, 1)),
     's_assign_lit': ('cstring', (0x7FCD57, T, 1), ('??4CString@@QAEAAV0@PBD@Z', T, 1)),
     's_append_lit': ('cstring', (0x7FCFAA, T, 1), ('??YCString@@QAEAAV0@PBD@Z', T, 1)),
-    's_append': ('cstring', None, ('??YCString@@QAEAAV0@ABV0@@Z', T, 1)),
+    # exe really CALLS operator+=(CString const&) too (CBaldurChitin::GetPlayedMovies
+    # 0x42671b/0x426787/0x4267e2); its body tails into ConcatInPlace 0x7FCF4B which
+    # allocates, so it can never be left to run inline.
+    's_append': ('cstring', (0x7FCFE6, T, 1), ('??YCString@@QAEAAV0@ABV0@@Z', T, 1)),
     's_plus': ('cstring', (0x7FCDFD, S, 3), ('??H@YA?AVCString@@ABV0@0@Z', C, 3)),
     's_plus_lit': ('cstring', (0x7FCE63, S, 3), ('??H@YA?AVCString@@ABV0@PBD@Z', C, 3)),
     's_plus_ch': ('cstring', (0x7FA83C, S, 3), ('??H@YA?AVCString@@ABV0@D@Z', C, 3)),
