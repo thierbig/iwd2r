@@ -9963,7 +9963,7 @@ void CGameSprite::InitQuickSpellData(CResRef resRef, BYTE type, CButtonData& cBu
             if (nClass == CAIOBJECTTYPE_C_CLERIC) {
                 BOOLEAN bFound = FALSE;
                 for (UINT nLevel = 0; nLevel < m_domainSpells.m_nHighestLevel; nLevel++) {
-                    if (!bFound) {
+                    if (bFound) {
                         break;
                     }
 
@@ -9973,16 +9973,16 @@ void CGameSprite::InitQuickSpellData(CResRef resRef, BYTE type, CButtonData& cBu
                     }
                 }
             }
-        } else {
+        } else if (nClassIndex < CSPELLLIST_NUM_CLASSES) {
             BOOLEAN bFound = FALSE;
-            for (UINT nLevel = 0; nLevel < m_spells.m_spellsByClass[nClass].m_nHighestLevel; nLevel++) {
-                if (!bFound) {
+            for (UINT nLevel = 0; nLevel < m_spells.m_spellsByClass[nClassIndex].m_nHighestLevel; nLevel++) {
+                if (bFound) {
                     break;
                 }
 
-                if (m_spells.m_spellsByClass[nClass].Find(v1, nLevel, v2) == TRUE) {
+                if (m_spells.m_spellsByClass[nClassIndex].Find(v1, nLevel, v2) == TRUE) {
                     bFound = TRUE;
-                    count += m_spells.m_spellsByClass[nClass].m_lists[nLevel].Get(v2)->field_8;
+                    count += m_spells.m_spellsByClass[nClassIndex].m_lists[nLevel].Get(v2)->field_8;
                 }
             }
         }
@@ -10048,6 +10048,7 @@ void CGameSprite::InitQuickSpellData(CResRef resRef, BYTE type, CButtonData& cBu
         cButtonData.m_icon = CString(pBestAbility->quickSlotIcon);
         cButtonData.m_name = cSpell.GetGenericName();
         cButtonData.m_abilityId.m_itemType = 1;
+        cButtonData.m_abilityId.m_res = resRef;
         cButtonData.m_abilityId.m_targetType = pBestAbility->actionType;
         cButtonData.m_abilityId.field_1D = a5;
         cButtonData.m_abilityId.m_nClass = nClass;
