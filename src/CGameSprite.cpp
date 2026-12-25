@@ -3944,7 +3944,7 @@ BOOL CGameSprite::sub_6FB440()
             pItem->Demand();
             const ITEM_ABILITY* ability = pItem->GetAbility(m_equipment.m_selectedWeaponAbility);
             if (ability != NULL) {
-                wType = ability->type;
+                wType = ability->type & 0xFF;
             }
             pItem->Release();
         }
@@ -7010,7 +7010,7 @@ void CGameSprite::SetSequence(SHORT nSequence)
             curAttack = &DEFAULT_ATTACK;
         }
 
-        if (curAttack->type != 2) {
+        if ((curAttack->type & 0xFF) != 2) {
             LONG totalProb = 0;
             LONG prob = rand() % 100 + 1;
             for (; index < 6 && prob > totalProb; index++) {
@@ -10102,8 +10102,8 @@ void CGameSprite::InitQuickItemData(SHORT itemNum, SHORT abilityNum, int a3, CBu
 
             ITEM_ABILITY* ability = pItem->GetAbility(abilityNum);
             if (ability != NULL) {
-                if (ability->type != 4
-                    && (ability->type != 2 || CheckLauncherType(ability, NULL))) {
+                if ((ability->type & 0xFF) != 4
+                    && ((ability->type & 0xFF) != 2 || CheckLauncherType(ability, NULL))) {
                     cButtonData.m_icon = CString(ability->quickSlotIcon);
                     cButtonData.m_name = pItem->GetGenericName();
                     cButtonData.m_abilityId.m_itemType = 2;
@@ -10357,7 +10357,7 @@ CItem* CGameSprite::GetLauncher(const ITEM_ABILITY* ability, SHORT& launcherSlot
     int index;
     launcherSlot = 0;
 
-    if (ability == NULL || ability->type != 2) {
+    if (ability == NULL || (ability->type & 0xFF) != 2) {
         return NULL;
     }
 
@@ -10428,7 +10428,7 @@ SHORT CGameSprite::GetLauncherSlot(SHORT slotNum, SHORT abilityNum)
     pItem->Demand();
 
     ITEM_ABILITY* ability = pItem->GetAbility(abilityNum);
-    if (ability == NULL || ability->type != 2) {
+    if (ability == NULL || (ability->type & 0xFF) != 2) {
         pItem->Release();
         return -1;
     }
@@ -21296,7 +21296,7 @@ SHORT CGameSprite::Swing(CGameSprite* target)
         field_5630 = 0;
         field_5632 = 0;
 
-        if (curAttack->type == 2) {
+        if ((curAttack->type & 0xFF) == 2) {
             if (m_curProjectile != NULL) {
                 delete m_curProjectile;
                 m_curProjectile = NULL;
@@ -21325,7 +21325,7 @@ SHORT CGameSprite::Swing(CGameSprite* target)
     }
 
     // The missile animations of the Icewind monsters time their own release.
-    if (curAttack->type == 2) {
+    if ((curAttack->type & 0xFF) == 2) {
         if ((m_animation.GetAnimationId() & 0xF000) == 0xE000) {
             CGameAnimationTypeMonsterIcewind* pAnimation = static_cast<CGameAnimationTypeMonsterIcewind*>(m_animation.m_animation);
             if (frameType == 9) {
@@ -21371,7 +21371,7 @@ SHORT CGameSprite::Swing(CGameSprite* target)
         break;
     case 6:
         // 0x73A2F2
-        if (curAttack->type != 2) {
+        if ((curAttack->type & 0xFF) != 2) {
             if (nSequence != SEQ_ATTACK) {
                 message = new CMessageSetSequence(SEQ_ATTACK, m_id, m_id);
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
@@ -21385,7 +21385,7 @@ SHORT CGameSprite::Swing(CGameSprite* target)
     case 7:
         // 0x73A3DE
         field_7118 = 1;
-        if (curAttack->type == 2) {
+        if ((curAttack->type & 0xFF) == 2) {
             if (nSequence != SEQ_SHOOT && field_5630 != 0) {
                 message = new CMessageSetSequence(SEQ_SHOOT, m_id, m_id);
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
@@ -21435,7 +21435,7 @@ SHORT CGameSprite::Swing(CGameSprite* target)
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
 
-        if (curAttack->type == 2) {
+        if ((curAttack->type & 0xFF) == 2) {
             // 0x73A679: the missile.
             // NOTE: The original copies m_startTypeAI into a local it never
             // reads.
@@ -21675,7 +21675,7 @@ SHORT CGameSprite::Swing(CGameSprite* target)
                         }
                     }
 
-                    if (curAttack->type == 1) {
+                    if ((curAttack->type & 0xFF) == 1) {
                         sub_761AB0(target);
                     }
                 }
@@ -21687,7 +21687,7 @@ SHORT CGameSprite::Swing(CGameSprite* target)
         // 0x73B12F: the blow spends a charge.
         if (field_5630 != 0
             && curAttack->maxUsageCount != 0
-            && (curAttack->type != 1 || bHit)) {
+            && ((curAttack->type & 0xFF) != 1 || bHit)) {
             curWeapon->SetUsageCount(nAbility, curWeapon->GetUsageCount(nAbility) - 1);
         }
 
@@ -21726,7 +21726,7 @@ SHORT CGameSprite::Swing(CGameSprite* target)
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
 
-        if (curAttack->type == 2 && m_curProjectile != NULL) {
+        if ((curAttack->type & 0xFF) == 2 && m_curProjectile != NULL) {
             delete m_curProjectile;
             m_curProjectile = NULL;
         }
@@ -21765,7 +21765,7 @@ SHORT CGameSprite::Swing(CGameSprite* target)
                 field_5632 = 0;
             }
 
-            if (curAttack->type == 2) {
+            if ((curAttack->type & 0xFF) == 2) {
                 if (nSequence != SEQ_SHOOT && field_5630 != 0) {
                     message = new CMessageSetSequence(SEQ_SHOOT, m_id, m_id);
                     g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
@@ -21913,7 +21913,7 @@ BOOL CGameSprite::Hit(CGameSprite* target, CItem* curWeapon, SHORT nAbility, BOO
     // attacker who is invisible or improved invisible (unless the target
     // has blind fight), and only against a target below the second
     // barbarian and the third rogue level (uncanny dodge).
-    if (curAttack->type != 2
+    if ((curAttack->type & 0xFF) != 2
         && (m_derivedStats.m_generalState & (STATE_INVISIBLE | STATE_IMPROVEDINVISIBILITY)) != 0
         && !target->sub_763150(CGAMESPRITE_FEAT_BLIND_FIGHT)
         && target->m_baseStats.m_barbarianLevel < 2
@@ -21957,13 +21957,13 @@ BOOL CGameSprite::Hit(CGameSprite* target, CItem* curWeapon, SHORT nAbility, BOO
     SHORT launcherSlot;
     CItem* pLauncher = GetLauncher(curAttack, launcherSlot);
     if (pLauncher == NULL) {
-        if (curAttack->type == 2) {
+        if ((curAttack->type & 0xFF) == 2) {
             bRanged = TRUE;
         }
     } else {
         pLauncher->Demand();
         if (pLauncher->GetAbility(0) == NULL) {
-            if (curAttack->type == 2) {
+            if ((curAttack->type & 0xFF) == 2) {
                 bRanged = TRUE;
             }
         } else {
@@ -22466,7 +22466,7 @@ SHORT CGameSprite::sub_73CB10(CItem* curWeapon, const ITEM_ABILITY* curAttack)
 
     const CRuleTables& cRule = g_pBaldurChitin->GetObjectGame()->GetRuleTables();
 
-    if (curAttack->type == 2 || curAttack->type == 4) {
+    if ((curAttack->type & 0xFF) == 2 || (curAttack->type & 0xFF) == 4) {
         return cRule.GetAbilityScoreModifier(m_derivedStats.m_nDEX);
     }
 
@@ -22511,7 +22511,7 @@ SHORT CGameSprite::sub_73CC40(CItem* curWeapon, const ITEM_ABILITY* curAttack)
         mod += curAttack->thac0Bonus;
     }
 
-    if (curAttack->type == 2 || curAttack->type == 4) {
+    if ((curAttack->type & 0xFF) == 2 || (curAttack->type & 0xFF) == 4) {
         mod += m_derivedStats.m_nMissileTHAC0Bonus;
     }
 
@@ -22726,7 +22726,7 @@ INT CGameSprite::sub_73D1B0(CGameSprite* target, const ITEM_ABILITY* curAttack)
     // compares only the low word; the attack roll feedback shows all of it.
     DWORD mod = 0;
 
-    if (curAttack->type == 2) {
+    if ((curAttack->type & 0xFF) == 2) {
         const CPoint& ptTarget = target->GetPos();
         const CPoint& ptSelf = GetPos();
         INT dx = ptSelf.x / 16 - ptTarget.x / 16;
@@ -22753,7 +22753,7 @@ INT CGameSprite::sub_73D1B0(CGameSprite* target, const ITEM_ABILITY* curAttack)
     }
 
     if ((m_derivedStats.m_generalState & (STATE_INVISIBLE | STATE_IMPROVEDINVISIBILITY)) != 0
-        && (!target->sub_763150(CGAMESPRITE_FEAT_BLIND_FIGHT) || curAttack->type == 2)) {
+        && (!target->sub_763150(CGAMESPRITE_FEAT_BLIND_FIGHT) || (curAttack->type & 0xFF) == 2)) {
         // NOTE: The original adds the DWORD at 0x85BB86, two adjacent SHORT
         // constants: 2 in the low word and -5 in the high word.
         mod += 0xFFFB0002;
@@ -22964,7 +22964,7 @@ CGameEffect* CGameSprite::Damage(CItem* curWeapon, CItem* pLauncher, SHORT nAbil
         }
 
         if (bDamage) {
-            if (curAttack->type != 2
+            if ((curAttack->type & 0xFF) != 2
                 && m_baseStats.m_rogueLevel != 0
                 && !target->m_derivedStats.m_spellStates[SPLSTATE_SNEAK_ATTACK_IMMUNITY]
                 && (target->m_baseStats.field_2FB & 0x2) == 0) {
@@ -23098,7 +23098,7 @@ CGameEffect* CGameSprite::Damage(CItem* curWeapon, CItem* pLauncher, SHORT nAbil
     }
 
     if (bDamage
-        && curAttack->type == 1
+        && (curAttack->type & 0xFF) == 1
         && sub_763150(CGAMESPRITE_FEAT_POWER_ATTACK)
         && sub_726270(CGAMESPRITE_FEAT_POWER_ATTACK) > 0) {
         nDamage += sub_726270(CGAMESPRITE_FEAT_POWER_ATTACK);
@@ -23309,7 +23309,7 @@ CGameEffect* CGameSprite::Damage(CItem* curWeapon, CItem* pLauncher, SHORT nAbil
 
     // A weapon named ZZ<c><d>... does <d> - 5 (skipping 0) more damage
     // against a race (a letter) or an alignment (a digit).
-    if (strncmp(reinterpret_cast<const char*>(curWeapon->cResRef.GetResRef()), "ZZ", 2) == 0) {
+    if (strnicmp(reinterpret_cast<const char*>(curWeapon->cResRef.GetResRef()), "ZZ", 2) == 0) {
         char szResRef[RESREF_SIZE + 1];
         strcpy(szResRef, curWeapon->cResRef.GetResRefStr());
 
@@ -23411,7 +23411,7 @@ CGameEffect* CGameSprite::Damage(CItem* curWeapon, CItem* pLauncher, SHORT nAbil
     curWeapon->Release();
 
     if (static_cast<SHORT>(nDamage) >= target->m_baseStats.m_hitPoints
-        && curAttack->type == 1
+        && (curAttack->type & 0xFF) == 1
         && sub_763150(CGAMESPRITE_FEAT_CLEAVE) == TRUE) {
         INT nCleave = GetFeatValue(CGAMESPRITE_FEAT_CLEAVE);
         if (!m_timedEffectList.IsTypeOnList(ICEWIND_CGAMEEFFECT_FEATCLEAVE) || nCleave == 2) {
