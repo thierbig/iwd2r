@@ -244,7 +244,9 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
             UTIL_ASSERT(FALSE);
         }
 
-        INT nNewEntryCount = 150 * m_header.nEntryCount / 100;
+        // NOTE: Signed division (0x7B5EEE-0x7B5F0D): a negative count in a
+        // damaged file falls back to the 150 slots.
+        INT nNewEntryCount = static_cast<INT>(150 * m_header.nEntryCount) / 100;
         if (nNewEntryCount <= 150) {
             nNewEntryCount = 150;
         }
@@ -307,7 +309,8 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
         }
     }
 
-    return FALSE;
+    // 0x7B5E91: both the empty and the loaded file return TRUE.
+    return TRUE;
 }
 
 // 0x7B6070
@@ -430,13 +433,17 @@ BOOLEAN CTlkFileOverride::Fetch(DWORD strId, STR_RES& strRes)
     }
 
     if ((pKey->dwFlags & ENTRY_HAVE_SOUND) != 0) {
-        strRes.cSound.SetResRef(CResRef(pKey->sndResRef), TRUE, TRUE);
+        // 0x7B57A6: the exe stores the resource and its name and requests
+        // nothing, as CTlkTable::Fetch does.
+        strRes.cSound.SetResRef(CResRef(pKey->sndResRef), FALSE, TRUE);
         strRes.cSound.m_nPitchVariance = pKey->pitchVariance;
         strRes.cSound.m_nVolumeVariance = pKey->volumeVariance;
     } else {
-        strRes.cSound.SetResRef(CResRef(""), TRUE, TRUE);
-        strRes.cSound.m_nPitchVariance = pKey->pitchVariance;
-        strRes.cSound.m_nVolumeVariance = pKey->volumeVariance;
+        // 0x7B588C: without a sound both variances are zero, whatever the
+        // entry holds.
+        strRes.cSound.SetResRef(CResRef(""), FALSE, TRUE);
+        strRes.cSound.m_nPitchVariance = 0;
+        strRes.cSound.m_nVolumeVariance = 0;
     }
 
     if ((pKey->dwFlags & ENTRY_HAVE_TEXT) != 0) {
