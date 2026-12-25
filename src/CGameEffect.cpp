@@ -1039,7 +1039,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case ICEWIND_CGAMEEFFECT_BANISH:
         if (1) {
             CGameEffectDeath* pEffect = new CGameEffectDeath(effect, source, sourceID, target);
-            pEffect->SetEffectID(ICEWIND_CGAMEEFFECT_MAGIC_DEATH);
+            pEffect->SetEffectID(ICEWIND_CGAMEEFFECT_BANISH);
             pEffect->SetDWFlags(0x800);
             return pEffect;
         }
