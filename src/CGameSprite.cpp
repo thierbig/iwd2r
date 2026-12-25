@@ -32356,7 +32356,7 @@ SHORT CGameSprite::GetCasterLevel(CSpell* pSpell, BYTE nClass, DWORD nSpecializa
     }
 
     for (UINT nClassIndex = nStart; nClassIndex < nEnd; nClassIndex++) {
-        nClass = g_pBaldurChitin->GetObjectGame()->GetSpellcasterClass(nStart);
+        nClass = g_pBaldurChitin->GetObjectGame()->GetSpellcasterClass(nClassIndex);
         switch (nClass) {
         case CAIOBJECTTYPE_C_BARD:
         case CAIOBJECTTYPE_C_DRUID:
