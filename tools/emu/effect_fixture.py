@@ -44,8 +44,12 @@ STUBS = {
     'icon': {
         'Find': (0x7FB41A, None, T, 2, {'inline_ok': True}),
         'AddTail': (0x7FBE4E, '?AddTail@CPortraitIconList@@QAEPAU__POSITION@@PAH@Z', T, 1, {}),
+        # exe 0x5AF4E0 reads one stack arg and is `ret 4`; the second push the
+        # caller does (the `push 1` at 0x4B5852) belongs to the following
+        # UpdatePortrait call - VC6 pre-pushes an argument across the call.
         'GetCharacterPortraitNum': (0x5AF4E0, '?GetCharacterPortraitNum@CInfGame@@QAEFH@Z',
-                                    T, 2, {'ret': 3, 'arg_masks': [None, None, 0]}),
+                                    T, 1, {'ret': 3}),
+        # void CInfGame::UpdatePortrait(SHORT nPortrait, DWORD dwPanelId), ret 8
         'UpdatePortrait': (0x5AF360, '?UpdatePortrait@CInfGame@@QAEXFI@Z',
                            T, 2, {'arg_masks': [None, 0xFFFF, None]}),
     },
@@ -92,8 +96,12 @@ STUBS = {
     },
     'decode': {
         'delete': (0x7FC984, '??3@YAXPAXI@Z', C, 1, {}),
+        # static cdecl, 4 params (Item_effect_st*, const CPoint&, int,
+        # const CPoint&): the exe call sites (0x4ba7d7/0x4ba886/0x4bb079 in
+        # CGameEffectHitPointsOnDeath) push exactly four; nargs=5 read a dead
+        # stack dword into the call record and diverged from ours.
         'DecodeEffect': (0x48C800, '?DecodeEffect@CGameEffect@@SAPAV1@PAUItem_effect_st@@ABVCPoint@@H1@Z',
-                         C, 5, {'action': lambda mc, raw: (
+                         C, 4, {'action': lambda mc, raw: (
                              0x5000 + mc.uc.mem_read(raw[0], 1)[0],
                              [bytes(mc.uc.mem_read(raw[0], 0x30)).hex()]
                              + [mc._norm(v) for v in raw[1:]])}),
