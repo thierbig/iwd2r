@@ -1653,9 +1653,9 @@ BOOL CAIObjectType::sub_40CD80(CGameAIBase* caller, CPoint& pt, INT& nRadius) co
 
         CRect rRect;
         rRect.top = min(max(m_rect.top, 0), pArea->GetInfinity()->nAreaY);
-        rRect.bottom = min(m_rect.bottom, pArea->GetInfinity()->nAreaY + 1);
+        rRect.bottom = min(max(m_rect.bottom, rRect.top + 1), pArea->GetInfinity()->nAreaY);
         rRect.left = min(max(m_rect.left, 0), pArea->GetInfinity()->nAreaX);
-        rRect.right = min(m_rect.right, pArea->GetInfinity()->nAreaX + 1);
+        rRect.right = min(max(m_rect.right, rRect.left + 1), pArea->GetInfinity()->nAreaX);
         rRect.top = 3 * rRect.top / 4;
         rRect.bottom = 3 * rRect.bottom / 4;
         rRect.NormalizeRect();
