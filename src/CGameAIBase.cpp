@@ -3189,7 +3189,7 @@ SHORT CGameAIBase::MoveViewObject(CGameObject* target)
 
     CPoint dest(target->GetPos());
 
-    CRect viewPort(target->GetArea()->GetInfinity()->rViewPort);
+    CRect viewPort(GetArea()->GetInfinity()->rViewPort);
     // exe halves with a bare arithmetic shift (0x45f6a4 sub eax,ecx;
     // 0x45f6aa sar eax,1 for Width, 0x45f6ae sub ecx; 0x45f6b8
     // sar ecx,1 for Height -- no cdq round-toward-zero correction,
@@ -3450,7 +3450,7 @@ SHORT CGameAIBase::DoubleClickRButtonObject(CGameObject* target)
     }
 
     // NOTE: Uninline.
-    return DoubleClickLButton(dest);
+    return DoubleClickRButton(dest);
 }
 
 // 0x45FD20
@@ -4089,12 +4089,14 @@ SHORT CGameAIBase::TakePartyItem()
                 if (taken > 0) {
                     number -= taken;
                     PlaceItem(new CItem(CResRef(sName), 1, 0, 0, 0, 0), TRUE, TRUE, taken, TRUE);
-                    if (m_curAction.m_actionID == 204 && number <= 0) {
-                        pGame->GetObjectArray()->ReleaseShare(nCharacterId,
-                            CGameObjectArray::THREAD_ASYNCH,
-                            INFINITE);
-                        return ACTION_DONE;
-                    }
+                }
+
+                // Tested even when the bags gave nothing (0x463FFF).
+                if (m_curAction.m_actionID == 204 && number <= 0) {
+                    pGame->GetObjectArray()->ReleaseShare(nCharacterId,
+                        CGameObjectArray::THREAD_ASYNCH,
+                        INFINITE);
+                    return ACTION_DONE;
                 }
             }
         }
@@ -10897,12 +10899,12 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
         // (GetArea 0x40CB00, 0x454EAE-0x454EB6). A FALSE answer
         // releases the share inline by GetId, nulls pObject and breaks
         // FALSE through 0x456E71 (0x454EB8). A TRUE answer asks
-        // m_lTrigger.Equal against the cause's AI type (0x40CC40 at
+        // m_lSeen.Equal against the cause's AI type (0x40CC40 at
         // 0x454ED0): already the last-seen object breaks TRUE as is
         // (0x454ED7) with no bookkeeping; otherwise a party-member
         // cause (GetCharacterPortraitNum 0x5AF4E0 at 0x454EF4) sets
         // m_canBeSeen to 4 * (VISIBLE_DELAY + 1) (0x454F0E), the type
-        // is recorded in m_lTrigger (0x45B370 at 0x454F1E), and a
+        // is recorded in m_lSeen (0x45B370 at 0x454F1E), and a
         // CMessageSetLastObject with the cause's AI type, type
         // CAITRIGGER_SEE (0x401C), caller and target both m_id is
         // posted (0x454F48) before the same inline release and a TRUE
@@ -10919,11 +10921,11 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
         // (INVALID_INDEX, 0x454CBD) breaks FALSE through the release
         // tail, releasing nothing. A hit that is a party member
         // (0x5AF4E0 at 0x454CD1) sets m_canBeSeen (0x454CEB) before the
-        // answer turns TRUE (0x454CF7). m_lTrigger already holding
+        // answer turns TRUE (0x454CF7). m_lSeen already holding
         // that instance id breaks TRUE as is (0x454D01); otherwise a
         // type carrying only that instance is built (0x40AE80 at
         // 0x454D26, SetInstance 0x45B470 at 0x454D3B), recorded in
-        // m_lTrigger (0x45B370 at 0x454D4A), and a CMessageSetLastObject
+        // m_lSeen (0x45B370 at 0x454D4A), and a CMessageSetLastObject
         // with the DECODED cause -- the search's spec, not the found
         // object's type -- type CAITRIGGER_SEE and caller and target
         // both m_id is posted (0x454D81) before a TRUE break through
@@ -10972,7 +10974,7 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
                 break;
             }
 
-            if (m_lTrigger.Equal(pObject->GetAIType()) != FALSE) {
+            if (m_lSeen.Equal(pObject->GetAIType()) != FALSE) {
                 // Already the last-seen object: TRUE with no bookkeeping
                 // (0x454ED7).
                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pObject->GetId(),
@@ -10985,7 +10987,7 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
             if (g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(pObject->GetId()) != -1) {
                 m_canBeSeen = 4 * (CGameObject::VISIBLE_DELAY + 1);
             }
-            m_lTrigger.Set(pObject->GetAIType());
+            m_lSeen.Set(pObject->GetAIType());
             CMessage* message = new CMessageSetLastObject(pObject->GetAIType(), CAITRIGGER_SEE, m_id, m_id);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
 
@@ -11026,10 +11028,10 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
                 m_canBeSeen = 4 * (CGameObject::VISIBLE_DELAY + 1);
             }
             bResult = TRUE;
-            if (m_lTrigger.GetInstance() != nId) {
+            if (m_lSeen.GetInstance() != nId) {
                 CAIObjectType type(0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0);
                 type.SetInstance(nId);
-                m_lTrigger.Set(type);
+                m_lSeen.Set(type);
                 CMessage* message = new CMessageSetLastObject(triggerCopy.GetCause(), CAITRIGGER_SEE, m_id, m_id);
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
             }
@@ -11080,6 +11082,9 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
                 INFINITE);
             pObject = NULL;
 
+            // 0x45782A: the named type is decoded too, after the cause's
+            // share is released.
+            typeNamed.Decode(this);
             pObject = typeNamed.sub_40CCA0(this, FALSE);
             if (pObject == NULL) {
                 return FALSE;
