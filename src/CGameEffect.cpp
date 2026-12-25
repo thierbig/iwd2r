@@ -10799,7 +10799,7 @@ void CGameEffectDisease::sub_4B5E50(CGameSprite* pSprite)
 void CGameEffectDisease::sub_4B5FF0(CGameSprite* pSprite)
 {
     if (IcewindMisc::IsDead(pSprite) != TRUE) {
-        for (int index = 0; index < m_effectAmount; index += 7) {
+        for (int index = 0; index < m_effectAmount; index++) {
             CGameEffect* copy = Copy();
             copy->m_dwFlags = 11;
             copy->m_durationType = 4;
