@@ -114,8 +114,15 @@ def _build(case, side, inp, pe, addrs, ctx):
         if obj in inp:
             assert len(inp[obj]) == size[obj], obj
             m.uc.mem_write(base[obj], inp[obj])
-    for label, (key, width) in case.get('image', {}).items():
-        m.uc.mem_write(at(key), (value(inp[label]) & (1 << 8 * width) - 1).to_bytes(width, 'little'))
+    image = case.get('image') or {}
+    if isinstance(image, list):
+        # run.py's image-globals lane ([{name, orig, ours, size}]): those
+        # statics are watched and compared by machine.run_case, nothing to
+        # plant here.
+        pass
+    else:
+        for label, (key, width) in image.items():
+            m.uc.mem_write(at(key), (value(inp[label]) & (1 << 8 * width) - 1).to_bytes(width, 'little'))
     for name, cell, _s, mode in args:
         kind = dict(kinds)[name]
         if kind == 'string':
