@@ -10732,6 +10732,7 @@ void CGameEffectDisease::sub_4B5BF0(CGameSprite* pSprite)
                 3,
                 static_cast<BYTE>(m_spellLevel),
                 0);
+            pEffect->m_flags |= 0x2;
 
             CMessage* message = new CMessageAddEffect(pEffect,
                 pSprite->GetId(),
