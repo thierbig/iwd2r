@@ -198,6 +198,9 @@ CASE = {
         **lib_model.extra('cstring'),
         'sleep': 0x84733C,
         'sleep_ours': ('map', '?SleepEx@@YAIIH@Z'),
+        # ours-only freeze-watchdog hooks (platform/hang_watch.h)
+        'hwbeat_ours': ('map', '?BeatAi@hang_watch@platform@@YAXXZ'),
+        'hwstop_ours': ('map', '?StopAi@hang_watch@platform@@YAXXZ'),
     },
 }
 
@@ -326,6 +329,12 @@ def build(side, inp, pe, addrs, ctx):
                 'conv': 'stdcall' if side == 'orig' else 'cdecl',
                 'nargs': 2, 'pop': 8 if side == 'orig' else 0,
                 'default': {'ret': 0}})
+    if side == 'ours':
+        for fn in ('hwbeat', 'hwstop'):
+            m.add_stub({'name': 'platform::hang_watch ' + fn, 'kind': 'code',
+                        'addr': addrs[fn + '_ours'], 'conv': 'cdecl',
+                        'nargs': 0, 'pop': 0, 'inline_ok': True,
+                        'default': {'ret': 0}})
     return m
 
 

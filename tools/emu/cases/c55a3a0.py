@@ -87,7 +87,7 @@ CASE = {
         'cdtor': 0x7FCC1A,
         'cdtor_ours': ('map', '??1CString@@QAE@XZ'),
         'mid': 0x7FA93D, 'mid_ours': ('map', '?Mid@CString@@QBE?AV1@H@Z'),
-        'atoi': 0x7E7B8E, 'atoi_ours': ('import', 'atoi'),
+        'atoi': 0x7E7B8E, 'atoi_ours': ('map', '?iwd2r_atol@@YAHPBD@Z'),
         'gbc_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
     },
 }
@@ -201,7 +201,7 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub(mid_spec)
     # CRT atoi: recorded, rets scripted from the parsed integer.
     m.add_stub({'name': 'atoi', 'addr': a('atoi'),
-                'kind': 'code' if side == 'orig' else 'iat',
+                'kind': 'code',
                 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
                 'rets': [int(inp['cmd'][2:])], 'default': {'ret': 0}})
     return m

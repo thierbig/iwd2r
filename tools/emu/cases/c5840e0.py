@@ -243,7 +243,7 @@ def build(side, inp, pe, addrs, ctx):
                 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
                 'rets': list(sim['digs']) or [0]})
     m.add_stub({'name': 'atoi',
-                'kind': 'iat' if side == 'ours' else 'code',
+                'kind': 'code',
                 'addr': addrs['atoi_' + side],
                 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
                 'rets': list(sim['atois']) or [0]})

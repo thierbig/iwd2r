@@ -94,7 +94,7 @@ def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(CASE['this_size'])
-    sdata = blk_alloc(0x10)
+    sdata = blk_alloc(0x20) + 12     # the by-value CString: its characters
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
                 [('sData', sdata, 4, 'ref')])
 
@@ -123,9 +123,8 @@ def build(side, inp, pe, addrs, ctx):
     empty = cpage0 + 12
 
     # --- sData: only its length is read, by ours
-    text = blk_alloc(0x20) + 12
+    text = sdata
     m.uc.mem_write(text - 12, struct.pack('<iii', -1, iters + 2, iters + 2))
-    m.uc.mem_write(sdata, struct.pack('<I', text))
 
     # --- list seeding: free ring f1 -> ... -> fn -> f1; planted free = f1.
     newresp = blk_alloc(0x24)       # reserved so the cursor never lands inside

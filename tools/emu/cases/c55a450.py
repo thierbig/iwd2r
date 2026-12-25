@@ -23,7 +23,7 @@ pop 8) delivering the substring through rets_writes into the caller's
 sret slot ('ret': 'arg0'), with the substring CStringData planted per
 side at identical BLK addresses, so atoi's arg (the temp's m_pchData)
 compares NATIVELY -- no mask. atoi is recorded on both sides (exe CRT
-thunk 0x7e7b8e / ours ucrt import) and its rets are scripted from the
+thunk 0x7e7b8e / ours iwd2r_atol) and its rets are scripted from the
 same integer the sim parses, so the 4000/6000 boundary decisions compare
 through the real return-value stream. The temp/arg CString dtors are
 inline_ok (the exe dtors 2x per long arm through 0x7fcc1a; ours dtors
@@ -120,7 +120,7 @@ def build(side, inp, pe, addrs, ctx):
     # CRT atoi: recorded, rets scripted from the sim-parsed integer; static
     # CRT thunk on the exe side, IAT slot on ours (c5840e0 precedent).
     m.add_stub({'name': 'atoi',
-                'kind': 'iat' if side == 'ours' else 'code',
+                'kind': 'code',
                 'addr': addrs['atoi_' + side],
                 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
                 'rets': [int(cmd[2:])] if reach else [0]})
