@@ -1,7 +1,7 @@
 #define NOMINMAX
 #include "compat/mfc_string.h"
-#include "compat/mfc_resource.h"
 #include "compat/code_page_case.h"
+#include "compat/mfc_resource.h"
 
 #include <climits>
 #include <cstdio>
