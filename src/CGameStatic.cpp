@@ -133,10 +133,7 @@ void CGameStatic::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
         CRect rDirty;
         if (rDirty.IntersectRect(rFrame, rClip)) {
             if ((m_header.m_dwFlags & 0x4) != 0) {
-                if (g_pChitin->cVideo.Is3dAccelerated()) {
-                    dwFlags |= 0x80000000;
-                }
-                dwFlags |= 0x30000;
+                dwFlags |= g_pChitin->cVideo.Is3dAccelerated() ? 0x20000 : 0x30000;
                 m_vidCell.SetTintColor(m_pArea->GetTintColor(CPoint(m_pos.x, m_pos.y - m_posZ),
                     m_listType));
             }
