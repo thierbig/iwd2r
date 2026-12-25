@@ -4134,7 +4134,7 @@ BOOL CVidCell::Render3d(INT nRefPtX, INT nRefPtY, DWORD dwFlags, INT nTransVal)
 
     CRect rClip(0, 0, CVideo::SCREENWIDTH, CVideo::SCREENHEIGHT);
 
-    BOOLEAN bResult = Render3d(nRefPtX, nRefPtY, rClip, FALSE, dwFlags);
+    BOOLEAN bResult = Render3d(nRefPtX, nRefPtY, rClip, TRUE, dwFlags);
 
     pRes->Release();
     m_pFrame = NULL;
@@ -4384,6 +4384,8 @@ BOOL CVidCell::FXRender3d(INT nRefPtX, INT nRefPtY, const CRect& rFXRect, DWORD 
 
     CRect rClip(0, 0, CVideo::SCREENWIDTH, CVideo::SCREENHEIGHT);
     bResult = FXRender3d(nRefPtX, nRefPtY, rFXRect, rClip, TRUE, dwFlags, bAlphaValues);
+
+    pRes->Release();
     m_pFrame = NULL;
 
     return bResult;
