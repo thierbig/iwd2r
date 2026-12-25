@@ -1421,12 +1421,15 @@ void CGameSprite::AddToArea(CGameArea* pNewArea, const CPoint& pos, LONG posZ, B
         // __LINE__: 1548
         UTIL_ASSERT(pGame != NULL);
 
-        if (pGame->GetCharacterPortraitNum(m_id) != -1
-            && Animate()) {
-            m_posLastVisMapEntry = pos;
-            pNewArea->m_visibility.AddCharacter(m_posLastVisMapEntry,
-                m_id,
-                m_visibleTerrainTable);
+        if (pGame->GetCharacterPortraitNum(m_id) != -1) {
+            // A dead member has no view but counts (0x6F44DE je 0x6F450B).
+            if (Animate()) {
+                m_posLastVisMapEntry = pos;
+                pNewArea->m_visibility.AddCharacter(m_posLastVisMapEntry,
+                    m_id,
+                    m_visibleTerrainTable);
+            }
+
             // NOTE: The original compares the BYTE count with 0xFF
             // (`cmp al, 0xff`); our BYTE against the int -1 never matched.
             if (pNewArea->m_nCharacters != 0xFF) {
