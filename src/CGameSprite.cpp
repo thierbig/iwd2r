@@ -7464,9 +7464,9 @@ void CGameSprite::RenderSpriteCover(CVidMode* pVidMode, INT nSurface, CVidCell* 
             vfx.m_nTransValue);
 
         rGCBounds.left = newPos.x - ptReference.x;
-        rGCBounds.top = newPos.y + m_posZ - ptReference.y;
+        rGCBounds.top = newPos.y - ptReference.y;
         rGCBounds.right = rGCBounds.left + rFX.Width();
-        rGCBounds.bottom = rGCBounds.top + rFX.Height() - m_posZ;
+        rGCBounds.bottom = rGCBounds.top + rFX.Height();
         m_pArea->GetInfinity()->FXRenderClippingPolys(newPos.x,
             newPos.y - m_posZ,
             m_posZ,
