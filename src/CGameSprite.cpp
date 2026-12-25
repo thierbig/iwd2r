@@ -7214,7 +7214,7 @@ void CGameSprite::SetTargetFly(BYTE circleType, BYTE facing, LONG radius)
 
         m_fCircleChange = static_cast<double>(m_radius) * static_cast<double>(circleType) * 3.1415926535 / static_cast<double>(m_animation.GetMoveScale()) / 2.0;
 
-        switch (abs(4 * ((m_nDirection + 2) / 4))) {
+        switch (4 * ((m_nDirection + 2) / 4) % 16) {
         case 0:
             m_posOld.x += m_radius * nCircleFacing;
             break;
