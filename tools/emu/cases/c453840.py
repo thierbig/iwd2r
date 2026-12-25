@@ -169,6 +169,15 @@ CASE = {
         # thiscall (WORD, int, int, int, int, int, int) -> pop 28).
         'fb_orig': 0x7349A0,
         'fb_ours': ('map', '?FeedBack@CGameSprite@@QAEXGHHHHHH@Z'),
+        # NumCreature arms: CGameArea::GetAllInRange -- the 7-arg
+        # const CPoint& overload (LONG* list element mangles PAH; the
+        # 8-arg POSITION overload is a different symbol).  ours via the
+        # map; GetCount is orig-side only (ours inlines compat GetCount).
+        'gair_orig': 0x46D140,
+        'gair_ours': ('map',
+                      '?GetAllInRange@CGameArea@@QAEXABVCPoint@@ABVCAIObject'
+                      'Type@@FPBEAAV?$CTypedPtrList@VCPtrList@@PAH@@HH@Z'),
+        'gc_orig': 0x45B200,
         # ours-only: CString::ReleaseBuffer (header fixup), see the
         # stub comment in build().
         'rb_ours': ('map', '?ReleaseBuffer@CString@@QAEXH@Z'),
@@ -214,6 +223,21 @@ AI_ENEMYALLY = 30                   # CAIOBJECTTYPE_EA_GOODCUTOFF (not EA_PC)
 FEEDBACK_ID = 29                    # the arm's FeedBack id (word ds:0x85C0EC)
 AI_CELL_CH = b'2\x00'               # charisma table payload -> +2
 AI_CELL_RP = b'3\x00'               # reputation table payload -> +3
+# Commit-5 (Level + NumCreature families) exe offsets, frozen (header
+# comments and the 0x457A98/0x455237 arm disasms; GetClassMaskLevel
+# 0x447950 walks m_classMask bits against m_nClassLevels).
+DS_CLMASK_X = S_DERIV_X + 0x42      # CDerivedStats::m_classMask /* 0042 */
+DS_CLV_X = S_DERIV_X + 0x47         # CDerivedStats::m_nClassLevels /* 0047 */
+NCLASS = 11                         # CAIOBJECT_CLASS_MAX (CAIObjectType.h)
+LEVEL_MASK_ARG = 0xFFF              # the arm's GetClassMaskLevel argument
+AREA_X = 0x12                       # CGameObject::m_pArea /* 0012 */
+GAIR_X = 0x46D140                   # CGameArea::GetAllInRange (7-arg overload)
+GCOUNT_X = 0x45B200                 # CPtrList::GetCount `mov eax,[ecx+0xC]`
+# CPtrList::m_nCount sits at +0xC on BOTH sides: the exe disasm above
+# reads [ecx+0xC] and compat/mfc_list.h pins ours to the same MFC member
+# order (vptr, m_pNodeHead, m_pNodeTail, m_nCount) -- one shared constant,
+# not an ours-side literal.
+NC_COUNT_OFF = 0xC
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -254,6 +278,13 @@ def build(side, inp, pe, addrs, ctx):
     rt = layout.our_offsets(pdb, 'CRuleTables')
     c2 = layout.our_offsets(pdb, 'C2DArray')
     s_gs_x, s_gs_u = DS_GSTATE_X, nested('m_derivedStats', 'm_generalState')
+    # Commit-5: Level trio (classMask + m_nClassLevels in the derived
+    # stats blob, which IS the sb sprite block) and NumCreature trio
+    # (m_pArea on this -- exe +0x12, ours' live CGameObject offset).
+    s_clmask_x, s_clmask_u = DS_CLMASK_X, nested('m_derivedStats',
+                                                 'm_classMask')
+    s_clv_x, s_clv_u = DS_CLV_X, nested('m_derivedStats', 'm_nClassLevels')
+    area_x, area_u = AREA_X, off_id['m_pArea'][0]
 
     trig = blk_alloc(0x56)   # sizeof(CAITrigger) == 0x56 (pack(2))
     targ = blk_alloc(4)      # cell carrying the const CAITrigger& value
@@ -309,9 +340,13 @@ def build(side, inp, pe, addrs, ctx):
     gtspage = STUB_PAGE + 0x00
     objpage = STUB_PAGE + 0x40   # CGameObject::GetObjectType virtual slot
     gatpage = STUB_PAGE + 0xC0   # CGameSprite::GetAIType virtual slot +0x10
+    vrpage = STUB_PAGE + 0x100   # CGameAIBase::GetVisualRange slot +0x98
+    vttpage = STUB_PAGE + 0x140  # GetVisibleTerrainTable slot +0x9C
     vt = bytearray(0xA8)
     vt[0xA4:0xA8] = struct.pack('<I', gtspage)
     vt[4:8] = struct.pack('<I', objpage)
+    vt[0x98:0x9C] = struct.pack('<I', vrpage)
+    vt[0x9C:0xA0] = struct.pack('<I', vttpage)
     thisvt = m.preseed_heap(0xA8, bytes(vt), 0)
     # Sprite vtable: slot +0x10 (GetAIType) and slot +4 (GetObjectType,
     # 0x45D643) -- both dispatched by GetReaction on the sprite.  The
@@ -321,7 +356,8 @@ def build(side, inp, pe, addrs, ctx):
     svt[0x10:0x14] = struct.pack('<I', gatpage)
     svtpage = m.preseed_heap(0x14, bytes(svt), 0)
     sb = bytearray(max(0x40, s_id_u + 4, s_hp_u + 2, s_max_u + 2,
-                       s_mor_u + 1, s_gs_u + 4))
+                       s_mor_u + 1, s_gs_u + 4, s_clmask_u + 4,
+                       s_clv_u + NCLASS))
     sb.extend(bytes(0x2000 - len(sb)))
     struct.pack_into('<I', sb, 0, svtpage)
     for at in (s_id_x, s_id_u):
@@ -338,6 +374,13 @@ def build(side, inp, pe, addrs, ctx):
         struct.pack_into('<h', sb, at, inp['chr'])
     for at in (s_rep_x, s_rep_u):
         struct.pack_into('<h', sb, at, inp['rep'])
+    # Level trio: m_classMask + m_nClassLevels in the derived-stats blob
+    # (GetClassMaskLevel 0x447950 walks mask bits -> levels).
+    for at in (s_clmask_x, s_clmask_u):
+        struct.pack_into('<I', sb, at, inp['clmask'])
+    for i, lv in enumerate(inp['clv']):
+        sb[s_clv_x + i] = lv
+        sb[s_clv_u + i] = lv
     spr = m.preseed_heap(len(sb), bytes(sb), 0)
 
     # this-window plants: vtable always (GetTriggerSprite in the numeric
@@ -393,6 +436,13 @@ def build(side, inp, pe, addrs, ctx):
     # in-bounds.  The aiType blob is allocated unconditionally (blk_alloc
     # order is identical both sides by construction).
     aitype = blk_alloc(0x20)
+    # NumCreature fixture blobs (allocated unconditionally -- blk_alloc
+    # order is identical both sides): the m_pArea target blob and the
+    # GetVisibleTerrainTable pointer answer.  Neither is ever
+    # dereferenced (GetAllInRange is stubbed on both sides; the table
+    # pointer only flows through the compared argument stream).
+    area = blk_alloc(0x40)
+    terr = blk_alloc(0x40)
     if not text:
         # m_nEnemyAlly = EA_GOODCUTOFF: not EA_PC, so the reputation band
         # comes from the sprite's planted derived m_nReputation and the
@@ -400,6 +450,11 @@ def build(side, inp, pe, addrs, ctx):
         # ranger branch short-circuits on both sides.
         w(aitype + AITYPE_EA_X, bytes([AI_ENEMYALLY]))
         w(aitype + ai_ea_u, bytes([AI_ENEMYALLY]))
+        # this.m_pArea -> the stub-backed area blob (exe CGameObject +0x12
+        # per the 0x455237 arm disasm `mov ecx,[edi+0x12]`; ours' live
+        # m_pArea offset from the PDB).
+        w(this_addr + area_x, struct.pack('<I', area))
+        w(this_addr + area_u, struct.pack('<I', area))
         # Both rule tables planted IN-BOUNDS (20x1): the fixture game blob
         # never ran the CRuleTables ctor that Loads the real tables, so a
         # bounds miss would read the zeroed m_default CString and fault.
@@ -509,6 +564,49 @@ def build(side, inp, pe, addrs, ctx):
                 # `and esi,0xff`), so the fixture masks at that width.
                 'arg_masks': [None, None, 0xFF, None, None, None,
                               None, None]})
+    # NumCreature trio virtuals on this's vtable (exe 0x455237 arm:
+    # `call [edx+0x9c]` GetVisibleTerrainTable then `call [eax+0x98]`
+    # GetVisualRange; src/CGameAIBase.h slots 0x9C/0x98).  Slot-content
+    # vstubs, same page addresses both sides.
+    m.add_stub({'name': 'CGameAIBase::GetVisualRange', 'kind': 'code',
+                'addr': vrpage, 'conv': 'thiscall',
+                'nargs': 0, 'pop': 0, 'default': {'ret': inp['vr']}})
+    m.add_stub({'name': 'CGameAIBase::GetVisibleTerrainTable',
+                'kind': 'code', 'addr': vttpage, 'conv': 'thiscall',
+                'nargs': 0, 'pop': 0, 'default': {'ret': terr}})
+    # CGameArea::GetAllInRange (exe 0x46D140; ours via the map):
+    # (const CPoint&, const CAIObjectType&, SHORT, const BYTE*,
+    # CTypedPtrList<CPtrList,LONG*>&, BOOL, BOOL) -> 7 stack args, pop 28.
+    # The exe call site pushes &m_pos (this+6, packed CPoint) and
+    # &triggerCopy.m_triggerCause (a caller-frame stack local); ours'
+    # unpacked m_pos sits elsewhere and its trigger copy is at a
+    # different stack slot -- masked raw args idx1/idx2/idx5 (&targets,
+    # also a caller-frame local).  The action writes the planted count
+    # into the caller-frame list at m_nCount (+0xC, NC_COUNT_OFF) and
+    # returns it: the count is the control-flow-driving value (flip it
+    # and the NumCreature verdicts flip).
+    def gair(mch, raw):
+        cnt = inp['count']
+        mch.uc.mem_write(raw[5] + NC_COUNT_OFF, struct.pack('<i', cnt))
+        return cnt, None
+    m.add_stub({'name': 'CGameArea::GetAllInRange', 'kind': 'code',
+                'addr': addrs['gair_' + side], 'conv': 'thiscall',
+                'nargs': 7, 'pop': 28,
+                'arg_masks': [None, 0, 0, None, None, 0, None, None],
+                'action': gair})
+    if side == 'orig':
+        # CPtrList::GetCount (exe 0x45B200 `mov eax,[ecx+0xC]; ret`): the
+        # exe calls it after GetAllInRange; ours INLINES it (compat
+        # mfc_list.h GetCount).  Orig-side stub + inline_ok absorbs the
+        # one-sided record (lstrlenA shape); the action proves the exe
+        # reads exactly the count the GetAllInRange stub planted.
+        def getcount(mch, raw):
+            return int.from_bytes(
+                mch.uc.mem_read(raw[0] + NC_COUNT_OFF, 4), 'little'), None
+        m.add_stub({'name': 'CPtrList::GetCount', 'kind': 'code',
+                    'addr': addrs['gc_orig'], 'conv': 'thiscall',
+                    'nargs': 0, 'pop': 0, 'inline_ok': True,
+                    'action': getcount})
     if side == 'ours':
         # ours' C2DArray::GetAtLong (src/C2DArray.cpp:210, // 0x403440)
         # spells the table read as GetBuffer(128) + ReleaseBuffer();
@@ -548,7 +646,10 @@ def build(side, inp, pe, addrs, ctx):
 
 W = dict(trig=0x4010, spec=41, i2=STAT_MAXHITPOINTS, f54c=10, f550=1,
          rand=17, spr_id=0xBEEF, hp=41, stat=7, found=1, morale=100,
-         gstate=0x11, roll=10, chr=13, rep=15)
+         gstate=0x11, roll=10, chr=13, rep=15,
+         # Commit-5: Level (clmask/clv) and NumCreature (count/vr).
+         clmask=1, clv=(5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+         count=3, vr=30)
 
 SETS = {
     # Dispatch-only arms: no stub call at all.
@@ -650,4 +751,32 @@ SETS = {
     'reaction-lt-boundary': dict(W, trig=0x403E, spec=16),
     'reaction-lt-at-eq': dict(W, trig=0x403E, spec=15),
     'reaction-notsprite': dict(W, trig=0x403C, spec=15, found=0),
+    # Commit-5 Level trio (0x4094 eq / 0x4095 gt / 0x4096 lt): the arm
+    # resolves the trigger sprite, then GetClassMaskLevel(0xFFF) sums
+    # m_nClassLevels over m_classMask bits.  Boundaries straddle the
+    # planted level sum 5.
+    'level-eq-true': dict(W, trig=0x4094, spec=5),
+    'level-eq-false': dict(W, trig=0x4094, spec=6),
+    'level-gt-boundary': dict(W, trig=0x4095, spec=4),
+    'level-gt-at-eq': dict(W, trig=0x4095, spec=5),
+    'level-lt-boundary': dict(W, trig=0x4096, spec=6),
+    'level-lt-at-eq': dict(W, trig=0x4096, spec=5),
+    'level-multiclass-sum': dict(W, trig=0x4094, clmask=0x6,
+                                 clv=(0, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0),
+                                 spec=5),
+    'level-zeromask-zero': dict(W, trig=0x4094, clmask=0,
+                                clv=(7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+                                spec=0),
+    'level-notfound': dict(W, trig=0x4094, spec=5, found=0),
+    # Commit-5 NumCreature trio (0x4028 eq / 0x4029 lt / 0x402A gt): the
+    # count comes from the GetAllInRange stub (write + return), the exe
+    # then reads it back through GetCount; boundaries straddle count.
+    'numcr-eq-true': dict(W, trig=0x4028, count=3, spec=3),
+    'numcr-eq-false': dict(W, trig=0x4028, count=3, spec=4),
+    'numcr-gt-boundary': dict(W, trig=0x402A, count=5, spec=4),
+    'numcr-gt-at-eq': dict(W, trig=0x402A, count=5, spec=5),
+    'numcr-lt-boundary': dict(W, trig=0x4029, count=2, spec=3),
+    'numcr-lt-at-eq': dict(W, trig=0x4029, count=2, spec=2),
+    'numcr-zero-count': dict(W, trig=0x4028, count=0, spec=0),
+    'numcr-vr-passthru': dict(W, trig=0x4028, count=3, spec=3, vr=17),
 }
