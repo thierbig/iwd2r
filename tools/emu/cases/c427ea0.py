@@ -56,7 +56,7 @@ CASE = {
 build = accessor.builder(CASE)
 
 W = {'text': '&control', 'format': b'%s has %d gold', 'word': b'Ana', 'number': 37,
-     'label-colour': 0x112233, 'text-colour': 0xAABBCC, 'colour': 0x445566}
+     'label-colour': 0x112233, 'text-colour': 0x33BBCC, 'colour': 0x445566}
 SETS = {
     'text': dict(W),
     'negative': dict(W, number=-5),
