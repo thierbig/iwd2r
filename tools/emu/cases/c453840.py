@@ -103,6 +103,33 @@ two dual plants):
   the same dword read), != 0 vs == 0.  Planted state 0x11; masks 0x1
   (hit), 0x2 (miss), 0x10 (hit for the not-arm false).
 
+Commit-4 arms (Reaction family, GetReaction REAL both sides):
+- 0x403C/D/E Reaction/ReactionGT/ReactionLT: GetTriggerSprite fetch
+  (same shape as HP), then GetReaction(this, pSprite) runs REAL (exe
+  0x45D560 / ours // 0x45D560): reaction = m_reactionRoll (this+0x590)
+  + charisma table + reputation table, BYTE.  The arm posts
+  FeedBack(29, reaction, 0, 0, -1, 0, 0) (CGameSprite::FeedBack
+  0x7349A0, stubbed both sides, pop 28) and compares reaction vs
+  GetSpecifics (eq / setg / setl).  Fixture: aiType blob with
+  m_nEnemyAlly = EA_GOODCUTOFF (30, not EA_PC -> the reputation band
+  comes from the sprite's planted derived m_nReputation; no game
+  m_nReputation read) and m_nClassMask = 0 (ranger branch
+  short-circuits; NOTE the exe re-calls GetAIType at 0x45D64F inside
+  that branch while ours reads the saved reference -- unreached with
+  mask 0).  Both rule tables are planted IN-BOUNDS at the game blob
+  (exe CInfGame+0, disasm 0x45D5BD; ours game+plant_g2 game_pad
+  +m_ruleTables) as 20x1 arrays whose m_pArray entries all point at
+  ONE locked CString cell per table ("2" charisma / "3" reputation;
+  refs=-1, nAllocLength=0x80 keeps GetBuffer(128) in place, and the
+  exe's inlined GetAtLong only reads m_pchData) -- the fixture game
+  never ran the CRuleTables ctor that Loads the real tables, so the
+  out-of-bounds default path must stay unreached.  reaction =
+  roll(10) + 2 + 3 = 15.  The sprite block gains a vtable (slot +0x10
+  only, GetAIType vstub answering the aiType blob; slot-content page
+  shared by both sides) and derived m_nCHR 13 / m_nReputation 15
+  (dual offsets -- ours' live offsets equal the exe's here).  A null
+  sprite leaves through the early epilogue (found=0 set).
+
 Precedents: c44dc10 (sister dispatcher, g2 seam, dual plants,
 symmetric this_init re-snapshot), c401bd0 (stack-arg 'val' cell),
 c410b40 (rets_writes through a stack-arg slot), c45ede0 (Lib+Vars
@@ -138,6 +165,13 @@ CASE = {
         'ta_ours': ('map', '?THREAD_ASYNCH@CGameObjectArray@@2EB'),
         'chitin_orig': 0x8CF6DC,
         'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+        # Reaction arms: CGameSprite::FeedBack (exe 0x7349A0, void
+        # thiscall (WORD, int, int, int, int, int, int) -> pop 28).
+        'fb_orig': 0x7349A0,
+        'fb_ours': ('map', '?FeedBack@CGameSprite@@QAEXGHHHHHH@Z'),
+        # ours-only: CString::ReleaseBuffer (header fixup), see the
+        # stub comment in build().
+        'rb_ours': ('map', '?ReleaseBuffer@CString@@QAEXH@Z'),
         # Text arms: Vars needs the chitin global too (same address as
         # chitin_*; its write happens later in build, so it wins in the
         # text sets, which never reach the release tail) and Lib needs
@@ -164,6 +198,22 @@ DS_MAXHP_X = S_DERIV_X + 0x4        # CDerivedStats::m_nMaxHitPoints /* 0004 */
 DS_GSTATE_X = S_DERIV_X + 0x0       # CDerivedStats::m_generalState /* 0000 */
 # int1 param value for the CheckStat arm (ours' CDerivedStats.h:64).
 STAT_MAXHITPOINTS = 1
+# Commit-4 (Reaction family) exe offsets, frozen (header comments and
+# the GetReaction disasm).
+S_DS_CHR_X = S_DERIV_X + 0x5E       # CDerivedStats::m_nCHR /* 005E */
+S_DS_REP_X = S_DERIV_X + 0x74       # CDerivedStats::m_nReputation /* 0074 */
+ROLL_X = 0x590                      # CGameAIBase::m_reactionRoll /* 0590 */
+RULES_X = 0x0                       # CInfGame::m_ruleTables (0x45D5BD +0x20)
+RT_CH_X = 0x0                       # CRuleTables::m_tReactionModCharisma
+RT_REP_X = 0x24                     # CRuleTables::m_tReactionModReputation
+C2_PARR_X = 0x18                    # C2DArray::m_pArray
+C2_SX_X = 0x20                      # C2DArray::m_nSizeX
+C2_SY_X = 0x22                      # C2DArray::m_nSizeY
+AITYPE_EA_X = 0x4                   # CAIObjectType::m_nEnemyAlly (0x45D58E)
+AI_ENEMYALLY = 30                   # CAIOBJECTTYPE_EA_GOODCUTOFF (not EA_PC)
+FEEDBACK_ID = 29                    # the arm's FeedBack id (word ds:0x85C0EC)
+AI_CELL_CH = b'2\x00'               # charisma table payload -> +2
+AI_CELL_RP = b'3\x00'               # reputation table payload -> +3
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -197,6 +247,12 @@ def build(side, inp, pe, addrs, ctx):
     s_hp_x, s_hp_u = S_HP_X, nested('m_baseStats', 'm_hitPoints')
     s_mor_x, s_mor_u = S_MORALE_X, nested('m_baseStats', 'm_morale')
     s_max_x, s_max_u = DS_MAXHP_X, nested('m_derivedStats', 'm_nMaxHitPoints')
+    s_chr_x, s_chr_u = S_DS_CHR_X, nested('m_derivedStats', 'm_nCHR')
+    s_rep_x, s_rep_u = S_DS_REP_X, nested('m_derivedStats', 'm_nReputation')
+    roll_x, roll_u = ROLL_X, ab['m_reactionRoll'][0]
+    ai_ea_u = layout.our_offsets(pdb, 'CAIObjectType')['m_nEnemyAlly'][0]
+    rt = layout.our_offsets(pdb, 'CRuleTables')
+    c2 = layout.our_offsets(pdb, 'C2DArray')
     s_gs_x, s_gs_u = DS_GSTATE_X, nested('m_derivedStats', 'm_generalState')
 
     trig = blk_alloc(0x56)   # sizeof(CAITrigger) == 0x56 (pack(2))
@@ -224,8 +280,10 @@ def build(side, inp, pe, addrs, ctx):
         chitin = g2.aux_alloc(g2.CHITIN_SZ)
         game = g2.aux_alloc(g2.GAME_SZ)
         offs = g2.ours_g2_offsets(pdb) if side == 'ours' else None
-        g2.plant_g2(m, side, addrs, game, chitin,
-                    {'tstop': 0, 'tcast': 0}, offs=offs)
+        # game_pad: ours' game object sits game+pad (the self-
+        # referential array trick keeps one blob for both sides).
+        game_pad, _ = g2.plant_g2(m, side, addrs, game, chitin,
+                                  {'tstop': 0, 'tcast': 0}, offs=offs)
     # THREAD_ASYNCH byte (release tail reads it; exe and ours images hold
     # different file values, so plant it on both sides regardless).
     m.uc.mem_write(addrs['ta_' + side], bytes([0]))
@@ -250,13 +308,22 @@ def build(side, inp, pe, addrs, ctx):
     # ours' live nested offsets).
     gtspage = STUB_PAGE + 0x00
     objpage = STUB_PAGE + 0x40   # CGameObject::GetObjectType virtual slot
+    gatpage = STUB_PAGE + 0xC0   # CGameSprite::GetAIType virtual slot +0x10
     vt = bytearray(0xA8)
     vt[0xA4:0xA8] = struct.pack('<I', gtspage)
     vt[4:8] = struct.pack('<I', objpage)
     thisvt = m.preseed_heap(0xA8, bytes(vt), 0)
+    # Sprite vtable: slot +0x10 (GetAIType) and slot +4 (GetObjectType,
+    # 0x45D643) -- both dispatched by GetReaction on the sprite.  The
+    # slot-content page is the same address on both sides.
+    svt = bytearray(0x14)
+    svt[0x04:0x08] = struct.pack('<I', objpage)
+    svt[0x10:0x14] = struct.pack('<I', gatpage)
+    svtpage = m.preseed_heap(0x14, bytes(svt), 0)
     sb = bytearray(max(0x40, s_id_u + 4, s_hp_u + 2, s_max_u + 2,
                        s_mor_u + 1, s_gs_u + 4))
     sb.extend(bytes(0x2000 - len(sb)))
+    struct.pack_into('<I', sb, 0, svtpage)
     for at in (s_id_x, s_id_u):
         struct.pack_into('<i', sb, at, inp['spr_id'])
     for at in (s_hp_x, s_hp_u):
@@ -267,6 +334,10 @@ def build(side, inp, pe, addrs, ctx):
         struct.pack_into('<h', sb, at, inp['stat'])
     for at in (s_gs_x, s_gs_u):
         struct.pack_into('<I', sb, at, inp['gstate'])
+    for at in (s_chr_x, s_chr_u):
+        struct.pack_into('<h', sb, at, inp['chr'])
+    for at in (s_rep_x, s_rep_u):
+        struct.pack_into('<h', sb, at, inp['rep'])
     spr = m.preseed_heap(len(sb), bytes(sb), 0)
 
     # this-window plants: vtable always (GetTriggerSprite in the numeric
@@ -280,7 +351,8 @@ def build(side, inp, pe, addrs, ctx):
     if not text:
         for xo, uo, val, kind in ((f54c_x, f54c_u, inp['f54c'], '<i'),
                                   (f550_x, f550_u, inp['f550'], '<h'),
-                                  (rnd_x, rnd_u, inp['rand'], '<i')):
+                                  (rnd_x, rnd_u, inp['rand'], '<i'),
+                                  (roll_x, roll_u, inp['roll'], '<B')):
             w(this_addr + xo, struct.pack(kind, val))
             w(this_addr + uo, struct.pack(kind, val))
         m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
@@ -314,6 +386,53 @@ def build(side, inp, pe, addrs, ctx):
         w(trig + xo, struct.pack(kind, val))
         w(trig + uo, struct.pack(kind, val))
     w(targ, struct.pack('<I', trig))
+
+    # Commit-4 Reaction fixture (numeric sets only -- the text arms never
+    # run GetReaction).  GetReaction runs REAL on both sides (exe
+    # 0x45D560 / ours // 0x45D560), so every blob it touches must exist
+    # in-bounds.  The aiType blob is allocated unconditionally (blk_alloc
+    # order is identical both sides by construction).
+    aitype = blk_alloc(0x20)
+    if not text:
+        # m_nEnemyAlly = EA_GOODCUTOFF: not EA_PC, so the reputation band
+        # comes from the sprite's planted derived m_nReputation and the
+        # game's m_nReputation is never read.  m_nClassMask stays 0: the
+        # ranger branch short-circuits on both sides.
+        w(aitype + AITYPE_EA_X, bytes([AI_ENEMYALLY]))
+        w(aitype + ai_ea_u, bytes([AI_ENEMYALLY]))
+        # Both rule tables planted IN-BOUNDS (20x1): the fixture game blob
+        # never ran the CRuleTables ctor that Loads the real tables, so a
+        # bounds miss would read the zeroed m_default CString and fault.
+        # All 20 m_pArray slots point at ONE locked CString cell per table
+        # ("2" charisma / "3" reputation): refs=-1 + nAllocLength=0x80
+        # keep ours' GetBuffer(128) in place (no heap traffic), and the
+        # exe's inlined GetAtLong loads the m_pArray element AS m_pchData
+        # (exe `mov eax,[parr+4x]` then pushes it to the real CRT atol
+        # 0x7E7B03; ours' CString* m_pArray[x].GetBuffer reads the same
+        # first dword), so every entry holds the m_pchData char* itself:
+        # one VC6 CStringData block per table ([refs=-1][nDataLength=1]
+        # [nAllocLength=0x80] then the chars) -- nDataLength pre-planted
+        # to the strlen so ours' ReleaseBuffer is a final-state no-op,
+        # and 0x80 >= GetBuffer(128) keeps it in place (no heap traffic).
+        rules_x = game + RULES_X
+        rules_u = game + game_pad + \
+            layout.our_offsets(pdb, 'CInfGame')['m_ruleTables'][0]
+        for rt_x, rt_u, cellbytes in (
+                (RT_CH_X, rt['m_tReactionModCharisma'][0], AI_CELL_CH),
+                (RT_REP_X, rt['m_tReactionModReputation'][0], AI_CELL_RP)):
+            parr = blk_alloc(0x50)
+            cell = m.preseed_heap(12 + len(cellbytes),
+                                  struct.pack('<iii', -1, 1, 0x80)
+                                  + cellbytes, 0) + 12
+            for i in range(20):
+                w(parr + 4 * i, struct.pack('<I', cell))
+            for base, parr_off, sx_off, sy_off in (
+                    (rules_x + rt_x, C2_PARR_X, C2_SX_X, C2_SY_X),
+                    (rules_u + rt_u, c2['m_pArray'][0], c2['m_nSizeX'][0],
+                     c2['m_nSizeY'][0])):
+                w(base + parr_off, struct.pack('<I', parr))
+                w(base + sx_off, struct.pack('<h', 20))
+                w(base + sy_off, struct.pack('<h', 1))
 
     if text:
         # Text sets override the m_string1 slots (exe +0x4E / ours'
@@ -369,6 +488,42 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CGameObject::GetObjectType', 'kind': 'code',
                 'addr': objpage, 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'action': getobjecttype})
+    # CGameSprite::GetAIType (virtual slot +0x10 on the sprite vtable
+    # page; exe 0x45D394 region dispatches it at 0x45D594).  Action-less
+    # stubs need a 'default' -- answers the planted aiType blob, same
+    # address both sides (allocation order is identical by construction).
+    m.add_stub({'name': 'CGameSprite::GetAIType', 'kind': 'code',
+                'addr': gatpage, 'conv': 'thiscall',
+                'nargs': 0, 'pop': 0, 'default': {'ret': aitype}})
+    # CGameSprite::FeedBack (exe 0x7349A0, `ret 0x1C`): the arm posts
+    # (29, reaction, 0, 0, -1, 0, 0); stubbed both sides so the call and
+    # its argument stream compare.  (WORD, int x6) after the receiver ->
+    # pop 28.  ours' ?FeedBack@CGameSprite@@QAEXGHHHHHH@Z via the map.
+    m.add_stub({'name': 'CGameSprite::FeedBack', 'kind': 'code',
+                'addr': addrs['fb_' + side], 'conv': 'thiscall',
+                'nargs': 7, 'pop': 28, 'default': {'ret': 0},
+                # raw args idx0=this; idx2=reaction.  The exe call site
+                # builds it with `xor dx,dx; mov dl,al`, leaving stale
+                # EAX[31:16] bits (0x1200000a vs ours' 0x0000000a); the
+                # exe itself masks the byte at the compare (0x45553a
+                # `and esi,0xff`), so the fixture masks at that width.
+                'arg_masks': [None, None, 0xFF, None, None, None,
+                              None, None]})
+    if side == 'ours':
+        # ours' C2DArray::GetAtLong (src/C2DArray.cpp:210, // 0x403440)
+        # spells the table read as GetBuffer(128) + ReleaseBuffer();
+        # the exe's inlined lookup inside GetReaction (0x45D560) pushes
+        # the m_pArray element (m_pchData) straight to CRT atol
+        # 0x7E7B03 and never touches the CString header.  ReleaseBuffer
+        # only fixes up nDataLength and the NUL terminator -- both are
+        # pre-planted (len 1 == strlen, terminator in place), so the
+        # call is header bookkeeping with no effect on the atol value.
+        # Stubbed ours-side only; inline_ok absorbs the one-sided call
+        # from the stream compare (same shape as the lstrlenA stub).
+        m.add_stub({'name': 'CString::ReleaseBuffer', 'kind': 'code',
+                    'addr': addrs['rb_ours'], 'conv': 'thiscall',
+                    'nargs': 1, 'pop': 4, 'inline_ok': True,
+                    'default': {'ret': 0}})
     if side == 'orig':
         # KERNEL32 IAT 0x84713C = lstrlenA, hit by the exe's CString copy
         # ctor 0x7FC98F (locked src -> share pointer -> operator=(char
@@ -393,7 +548,7 @@ def build(side, inp, pe, addrs, ctx):
 
 W = dict(trig=0x4010, spec=41, i2=STAT_MAXHITPOINTS, f54c=10, f550=1,
          rand=17, spr_id=0xBEEF, hp=41, stat=7, found=1, morale=100,
-         gstate=0x11)
+         gstate=0x11, roll=10, chr=13, rep=15)
 
 SETS = {
     # Dispatch-only arms: no stub call at all.
@@ -483,4 +638,16 @@ SETS = {
     'state-eq-false': dict(W, trig=0x4037, spec=0x2),
     'notstate-eq-true': dict(W, trig=0x4038, spec=0x2),
     'notstate-eq-false': dict(W, trig=0x4038, spec=0x10),
+    # ---- Commit 4: Reaction family (0x403C/D/E), one body spelled three
+    # times (exe 0x4554D9/0x45554C/0x4555C1).  GetReaction is REAL both
+    # sides: roll(10) + charisma "2" + reputation "3" = 15; spec values
+    # straddle 15.  The boundary set per GT/LT arm plus the at-equality
+    # set, and the object-not-found branch once for the shape.
+    'reaction-eq-true': dict(W, trig=0x403C, spec=15),
+    'reaction-eq-false': dict(W, trig=0x403C, spec=16),
+    'reaction-gt-boundary': dict(W, trig=0x403D, spec=14),
+    'reaction-gt-at-eq': dict(W, trig=0x403D, spec=15),
+    'reaction-lt-boundary': dict(W, trig=0x403E, spec=16),
+    'reaction-lt-at-eq': dict(W, trig=0x403E, spec=15),
+    'reaction-notsprite': dict(W, trig=0x403C, spec=15, found=0),
 }
