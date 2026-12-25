@@ -58,16 +58,29 @@ BOOL CChitin::SCREEN_SAVE_ACTIVE_LOADED;
 // 0x8FB950
 BOOLEAN CChitin::byte_8FB950;
 
+// iwd2r: DEVIATION. The window puts wheel turns on m_lMouseWheel and the AI
+// thread takes them off. The exe keeps them apart with m_bInMouseWheelQueue
+// alone, which both can find clear at once: that breaks the list, and the heap
+// with it. Innermost lock: held for the list only, never across a call to an
+// engine.
+struct MouseWheelLock {
+    CRITICAL_SECTION cs;
+    MouseWheelLock() { InitializeCriticalSection(&cs); }
+};
+static MouseWheelLock s_mouseWheelLock;
+
 // 0x78D960
 static LRESULT CALLBACK WndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
 {
     if ((g_pChitin->field_16C && Msg == g_pChitin->field_170)
         || Msg == WM_MOUSEWHEEL) {
+        EnterCriticalSection(&(s_mouseWheelLock.cs));
         if (!g_pChitin->m_bInMouseWheelQueue) {
             g_pChitin->m_bInMouseWheelQueue = TRUE;
             g_pChitin->m_lMouseWheel.AddTail(reinterpret_cast<void*>(wParam));
             g_pChitin->m_bInMouseWheelQueue = FALSE;
         }
+        LeaveCriticalSection(&(s_mouseWheelLock.cs));
         return 0;
     }
 
@@ -1058,11 +1071,13 @@ void CChitin::SelectEngine(CWarp* pNewEngine)
                 pActiveEngine->pVidMode->DeactivateVideoMode(pNewEngine->pVidMode);
             }
 
+            EnterCriticalSection(&(s_mouseWheelLock.cs));
             if (!m_bInMouseWheelQueue) {
                 m_bInMouseWheelQueue = TRUE;
                 m_lMouseWheel.RemoveAll();
                 m_bInMouseWheelQueue = FALSE;
             }
+            LeaveCriticalSection(&(s_mouseWheelLock.cs));
 
             m_mouseLDblClickCount = m_mouseDblClickTime;
             GetAsyncKeyState(m_mouseLButton);
@@ -1620,6 +1635,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
         }
 
         if (m_bEngineActive && pActiveEngine != NULL) {
+            EnterCriticalSection(&(s_mouseWheelLock.cs));
             if (!m_bInMouseWheelQueue) {
                 m_bInMouseWheelQueue = TRUE;
 
@@ -1653,6 +1669,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                 }
 
                 m_bInMouseWheelQueue = FALSE;
+                LeaveCriticalSection(&(s_mouseWheelLock.cs));
 
                 if (nTicks > 0) {
                     if (pActiveEngine->CheckMouseWheel()) {
@@ -1662,6 +1679,8 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                             wParam);
                     }
                 }
+            } else {
+                LeaveCriticalSection(&(s_mouseWheelLock.cs));
             }
 
             CVidMode* pVidMode = GetCurrentVideoMode();

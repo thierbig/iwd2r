@@ -165,6 +165,14 @@ CASE = {
     },
 }
 
+# Ours locks the list of wheel turns (MouseWheelLock); the exe has only the flag.
+CASE.setdefault('extra', {}).update({
+    'own0_ours': ('map', '?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+    'own1_ours': ('map', '?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+})
+_OWN = (('EnterCriticalSection', 'own0_ours', 1, 0),
+        ('LeaveCriticalSection', 'own1_ours', 1, 0),)
+
 SETS = {
     'erasebkgnd': dict(msg=0x14, wp=0, lp=0, upd=0),
     'langchange': dict(msg=0x106, wp=0, lp=0, upd=0),
@@ -271,4 +279,9 @@ def build(side, inp, pe, addrs, ctx):
     stub('CChitin::ShutDown', vt + 0x9C, 'thiscall', 3, 12,
          kind='iat', noreturn=True)
 
+    if side == 'ours':
+        for name, key, nargs, ret in _OWN:
+            m.add_stub({'name': name, 'kind': 'code', 'addr': addrs[key],
+                        'conv': 'cdecl', 'nargs': nargs, 'pop': 0,
+                        'inline_ok': True, 'default': {'ret': ret}})
     return m
