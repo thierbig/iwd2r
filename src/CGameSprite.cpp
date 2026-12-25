@@ -2627,6 +2627,8 @@ void CGameSprite::AIUpdate()
                         if (m_animation.IsEndOfSequence()) {
                             if (rand() % 10 == 0) {
                                 m_nTwitches--;
+                                // 0x6F8B43 goes on into the frame step.
+                                m_animation.IncrementFrame();
                             }
                         } else {
                             m_animation.IncrementFrame();
