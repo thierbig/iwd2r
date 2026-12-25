@@ -11,15 +11,22 @@ handler stores is compared (effect_fixture.py).
 import effect_fixture as fx
 import lib_model
 
-CASE = fx.case(0x4BCDC0, 'CGameEffectCastSpellPoint', ('assert', 'chitin'),
+CASE = fx.case(0x4BCDC0, 'CGameEffectCastSpellPoint', ('assert', 'chitin'), vptr_norm=True,
                extra={**lib_model.extra('cstring', 'mem'), 'AddMessage_orig': 0x4F7500,
-                      'AddMessage_ours': ('map', fx.ADD_MESSAGE)})
+                      'AddMessage_ours': ('map', fx.ADD_MESSAGE),
+                      # the scalar new: see c4bc630.py
+                      'm_new_ours': ('map', '??2@YAPAXI@Z'),
+                      'mallociat_ours': ('import', 'malloc')})
 
 
 def build(side, inp, pe, addrs, ctx):
     m = fx.build(CASE, side, inp, pe, addrs,
                  vt_sprite={0x10: fx.get_ai_type()})
-    fx.cast_message(m, addrs, side, pe, inp['res'])
+    if side == 'ours':
+        m.add_stub({'name': 'malloc', 'kind': 'iat',
+                    'addr': addrs['mallociat_ours'], 'conv': 'cdecl',
+                    'nargs': 1, 'pop': 0, 'action': 'bump_new'})
+    fx.cast_message(m, addrs, side, pe, inp['res'], actee=True)
     return m
 
 

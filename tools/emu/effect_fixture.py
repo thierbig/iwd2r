@@ -275,14 +275,16 @@ def get_ai_type():
     return dict(name='GetAIType', nargs=0, pop=0, action=action)
 
 
-def cast_message(m, addrs, side, pe, res):
+def cast_message(m, addrs, side, pe, res, actee=False):
     """CastSpell's surroundings: working CStrings, a live object type and an
-    AddMessage that records the action it is given by content."""
+    AddMessage that records the action it is given by content (with actee, also
+    the bytes and the instance of the action's target)."""
     import lib_model
     lib = lib_model.Lib(m, side, addrs)
     m.set_this(EFF['m_res0'], res.ljust(8, b'\0'))
     if side == 'orig':
         act, aid, spec, s1, dest, tgt, src = 0xC, 0, 0xB6, 0xC2, 0xCA, 4, 8
+        who, inst = 0x3E, 0xA
     else:
         import layout
         from pathlib import Path
@@ -292,6 +294,8 @@ def cast_message(m, addrs, side, pe, res):
         act = msg['m_action'][0]
         aid, spec, s1, dest = (a[n][0] for n in ('m_actionID', 'm_specificID', 'm_string1', 'm_dest'))
         tgt, src = msg['m_targetId'][0], msg['m_sourceId'][0]
+        who = a['m_acteeID'][0]
+        inst = layout.our_offsets(pdb, 'CAIObjectType')['m_nInstance'][0]
     ot = m._bump(0x40)
     m.uc.mem_write(ot, struct.pack('<I', lib.empty) + bytes(range(1, 0x39)))
     m.ai_type = ot
@@ -302,7 +306,8 @@ def cast_message(m, addrs, side, pe, res):
         return 0, [f'target={rd(tgt, 4):#x}', f'source={rd(src, 4):#x}',
                    f'action={rd(act + aid, 2)}', f'specific={rd(act + spec, 4)}',
                    f'dest={rd(act + dest, 4):#x},{rd(act + dest + 4, 4):#x}',
-                   f'spell={lib.get(p + act + s1)!r}', raw[2]]
+                   f'spell={lib.get(p + act + s1)!r}', raw[2]] + (
+                       [f'actee={rd(act + who + 4, 4):#x}/{rd(act + who + inst, 4):#x}'] if actee else [])
     m.add_stub({'name': 'AddMessage', 'kind': 'code', 'addr': addrs['AddMessage_' + side],
                 'conv': 'thiscall', 'nargs': 2, 'pop': 8, 'action': add_message})
 
