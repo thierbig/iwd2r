@@ -845,17 +845,32 @@ void CInfToolTip::SetTextRef(CString sExtra, const STRREF& textRef1, const STRRE
             if (nLines > 0) {
                 CUtil::TrimRight(lines[nLines - 1]);
                 for (BYTE nLine = 0; nLine < nLines; nLine++) {
-                    field_5E6 = max(static_cast<SHORT>(m_font.GetStringLength(lines[nLine], TRUE)), field_5E6);
+                    // exe compares then writes conditionally (0x59902e cmp ax /
+                    // 0x599035 jle / 0x599037 mov [esi+0x5e6]) -- the max() macro
+                    // would evaluate GetStringLength twice per winning iteration
+                    // and store field_5E6 unconditionally every iteration
+                    SHORT w = static_cast<SHORT>(m_font.GetStringLength(lines[nLine], TRUE));
+                    if (w > field_5E6) {
+                        field_5E6 = w;
+                    }
                 }
             }
 
             m_font.GetRes()->Release();
             field_5E6 = min(field_5E6 + 8, nMaxWidth);
-        }
 
-        CSingleLock lock(&s_toolTipTextLock, TRUE);
-        field_5EC[0] = lines[0];
-        field_5EC[1] = lines[1];
+            // exe takes the tooltip-text lock and stores the split lines only on
+            // the fetch-success path (0x599068..0x599074); both the failed-fetch
+            // and the textRef1==-1 paths jump to the epilogue at 0x59909e
+            // without locking or storing
+            CSingleLock lock(&s_toolTipTextLock, TRUE);
+            field_5EC[0] = lines[0];
+            field_5EC[1] = lines[1];
+        } else {
+            // exe releases the res cell on the failed textRef1 fetch too
+            // (0x598e71 load / 0x598e77 call) before jumping to the epilogue
+            m_font.GetRes()->Release();
+        }
     }
 }
 
