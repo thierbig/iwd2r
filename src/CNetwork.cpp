@@ -1,5 +1,6 @@
 #include "CNetwork.h"
 #include <string.h>
+#include <zlib.h>
 
 #include "CChitin.h"
 #include "CUtil.h"
@@ -2143,6 +2144,10 @@ void CNetwork::GetRawPlayerName(INT nPlayerNumber, CString& sPlayerName)
 // 0x7A72B0
 PLAYER_ID CNetwork::FindPlayerIDByName(const CString& sPlayerName, BOOLEAN bInvisible)
 {
+    if (sPlayerName.Compare("") == 0) {
+        return 0;
+    }
+
     for (INT nPlayerNumber = 0; nPlayerNumber < CNETWORK_MAX_PLAYERS; nPlayerNumber++) {
         if (m_psPlayerName[nPlayerNumber].Compare(sPlayerName) == 0) {
             if (bInvisible || m_pbPlayerVisible[nPlayerNumber]) {
@@ -2164,12 +2169,9 @@ INT CNetwork::FindPlayerLocationByID(PLAYER_ID playerID, BOOLEAN bInvisible)
     }
 
     for (INT nPlayerNumber = 0; nPlayerNumber < CNETWORK_MAX_PLAYERS; nPlayerNumber++) {
-        if (m_pPlayerID[nPlayerNumber] == playerID) {
-            if (bInvisible || m_pbPlayerVisible[nPlayerNumber]) {
-                return nPlayerNumber;
-            } else {
-                return -1;
-            }
+        if (m_pPlayerID[nPlayerNumber] == playerID
+            && (bInvisible == TRUE || m_pbPlayerVisible[nPlayerNumber] == TRUE)) {
+            return nPlayerNumber;
         }
     }
 
@@ -2184,12 +2186,9 @@ INT CNetwork::FindPlayerLocationByName(const CString& sPlayerName, BOOLEAN bInvi
     }
 
     for (INT nPlayerNumber = 0; nPlayerNumber < CNETWORK_MAX_PLAYERS; nPlayerNumber++) {
-        if (m_psPlayerName[nPlayerNumber].Compare(sPlayerName) == 0) {
-            if (bInvisible || m_pbPlayerVisible[nPlayerNumber]) {
-                return nPlayerNumber;
-            } else {
-                return -1;
-            }
+        if (m_psPlayerName[nPlayerNumber].Compare(sPlayerName) == 0
+            && (bInvisible == TRUE || m_pbPlayerVisible[nPlayerNumber] == TRUE)) {
+            return nPlayerNumber;
         }
     }
 
@@ -2710,7 +2709,7 @@ BOOLEAN CNetwork::SendSpecificMessage(const CString& sPlayerName, DWORD dwFlags,
 
         // __FILE__: C:\Projects\Icewind2\src\chitin\ChNetwork.cpp
         // __LINE__: 9166
-        UTIL_ASSERT(err == 0);
+        UTIL_ASSERT(err == Z_OK);
 
         pMessage[SPEC_MSG_HEADER_LENGTH] = static_cast<BYTE>(nDataSize >> 24);
         pMessage[SPEC_MSG_HEADER_LENGTH + 1] = static_cast<BYTE>(nDataSize >> 16);
@@ -2771,6 +2770,11 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
             + pData[SPEC_MSG_HEADER_LENGTH + 3];
 
         pUncompressedData = new BYTE[dwUncompressedSize + SPEC_MSG_HEADER_LENGTH];
+
+        // __FILE__: C:\Projects\Icewind2\src\chitin\ChNetwork.cpp
+        // __LINE__: 9305
+        UTIL_ASSERT(pUncompressedData != NULL);
+
         pUncompressedData[SPEC_MSG_FLAG] = pData[SPEC_MSG_FLAG];
         pUncompressedData[SPEC_MSG_TYPE] = pData[SPEC_MSG_TYPE];
         pUncompressedData[SPEC_MSG_SUBTYPE] = pData[SPEC_MSG_SUBTYPE];
@@ -2796,6 +2800,11 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
             dwUncompressedSize = 2 * ((pData[SPEC_MSG_HEADER_LENGTH] << 24) + (pData[SPEC_MSG_HEADER_LENGTH + 1] << 16) + (pData[SPEC_MSG_HEADER_LENGTH + 2] << 8) + pData[SPEC_MSG_HEADER_LENGTH + 3]);
 
             pUncompressedData = new BYTE[dwUncompressedSize + SPEC_MSG_HEADER_LENGTH];
+
+            // __FILE__: C:\Projects\Icewind2\src\chitin\ChNetwork.cpp
+            // __LINE__: 9344
+            UTIL_ASSERT(pUncompressedData != NULL);
+
             pUncompressedData[SPEC_MSG_FLAG] = pData[SPEC_MSG_FLAG];
             pUncompressedData[SPEC_MSG_TYPE] = pData[SPEC_MSG_TYPE];
             pUncompressedData[SPEC_MSG_SUBTYPE] = pData[SPEC_MSG_SUBTYPE];
@@ -2820,7 +2829,7 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
 
             // FIXME: Not used.
             CString sError;
-            sError.Format("Network Layer: size of %d succeeded, half size failed\n", err);
+            sError.Format("Network Layer: size of %d succeeded, half size failed\n", dwUncompressedSize);
         }
 
         dwSize = dwUncompressedSize + SPEC_MSG_HEADER_LENGTH;
@@ -2831,7 +2840,7 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
             + (pData[2] << 8)
             + pData[3];
 
-        pUncompressedData = new BYTE[dwUncompressedSize + SPEC_MSG_HEADER_LENGTH];
+        pUncompressedData = new BYTE[dwUncompressedSize];
 
         // __FILE__: C:\Projects\Icewind2\src\chitin\ChNetwork.cpp
         // __LINE__: 9384
@@ -2886,7 +2895,7 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
 
             // FIXME: Not used.
             CString sError;
-            sError.Format("Network Layer: size of %d succeeded, half size failed\n", err);
+            sError.Format("Network Layer: size of %d succeeded, half size failed\n", dwUncompressedSize);
         }
 
         dwSize = dwUncompressedSize;
