@@ -1458,7 +1458,11 @@ BOOL CBaldurMessage::OnSettingsPermissionSet(INT nMsgFrom, BYTE* pMessage, DWORD
         nPlayerToFind = -1;
     }
 
-    if (nPlayerToFind == g_pChitin->cNetwork.m_idLocalPlayer) {
+    // 0x42b6ab: the exe compares the payload playerID against
+    // m_idLocalPlayer, not the FindPlayerLocationByID result --
+    // a self-target message fires the local SetSinglePermission even
+    // when the player's id and location index differ.
+    if (playerID == g_pChitin->cNetwork.m_idLocalPlayer) {
         g_pBaldurChitin->GetObjectGame()->m_singlePlayerPermissions.SetSinglePermission(nPermission, bValue);
     }
 
