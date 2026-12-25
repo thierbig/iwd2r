@@ -485,6 +485,9 @@ class Lib:
                 out += (b'%' + width + b's') % text if width else text
             elif kind == b'd':
                 out += (b'%' + width + b'd') % _signed(arg())
+            elif kind == b'c':
+                # one character from an integer argument ("A" + i drive letters)
+                out += bytes([arg() & 0xFF])
             else:
                 raise ValueError(f'lib_model: format {fmt!r}')
             i = j + 1
