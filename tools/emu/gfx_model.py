@@ -113,6 +113,15 @@ BASE = {
 }
 
 
+# CSingleLock, stepped over: ours locks in places where the exe does not.
+LOCK_STUBS = {
+    'Lock': (0x7E6CE2, '?Lock@CSingleLock@@QAEHI@Z', 'thiscall', 1),
+    'Unlock': (0x7E6CF7, '?Unlock@CSingleLock@@QAEHXZ', 'thiscall', 0),
+    'LockCtor': (0x7E6CBB, None, 'thiscall', 2),
+    'LockDtor': (None, '??1CSingleLock@@QAE@XZ', 'thiscall', 0),
+}
+
+
 def case(exe, sym, name, returns, stubs=None, data=None, gl=False, convention='thiscall',
          image=()):
     """The CASE table.  stubs: key -> (exe, our symbol, convention, nargs);
@@ -155,6 +164,7 @@ class Gfx:
         self.top = OBJECTS
         self.pokes = []
         self.lock_rc, self.blt_rc = [], []
+        self._freed, self._names, self._list = [], None, None
         self.color_key = (0, 0)
         self.shadow = 0x0841 if bpp == 16 else 0x101008     # the mode's shadow colour
         self.fade, self.global_tint, self.brightness, self.gamma = 20, 0xFFFFFF, 0, 0
@@ -199,6 +209,41 @@ class Gfx:
         affects = a + self.off('CVidImage', 'm_paletteAffects')
         self.poke(affects, '3I', tint, add, light)
         return a
+
+    def res(self, cls, demands=1, **fields):
+        """A CRes-derived object with the given members set."""
+        a = self.blob(b'', 0x100)
+        self.poke(a + self.off('CRes', 'field_40'), 'i', demands)
+        for n, v in fields.items():
+            self.poke(a + self.off(cls, n), 'I', v & 0xFFFFFFFF)
+        return a
+
+    def string(self, text):
+        """The address of a CString holding `text`."""
+        chars = self.blob(struct.pack('<iii', 1, len(text), len(text)) + text + b'\0') + 12
+        cell = self.blob(struct.pack('<I', chars))
+        self._cells = dict(getattr(self, '_cells', {}), **{cell: chars})
+        return cell
+
+    def read_blob(self, cell):
+        """The character pointer inside a string() cell, before the run."""
+        return self._cells[cell]
+
+    def freed(self, names):
+        """Record which of the named blocks the function frees."""
+        def rec():
+            return ['freed', [names.get(p, 'node') for p in self._freed if p in names]]
+        self._names = rec
+
+    def list_at(self, key, items, names):
+        """Plant a CPtrList at the global `key`; returns the node addresses.
+        Both builds keep {vtable, head, tail, count} and {next, prev, data}."""
+        nodes = [self.blob(b'', 12) for _ in items]
+        for i, (n, v) in enumerate(zip(nodes, items)):
+            self.poke(n, '3I', nodes[i + 1] if i + 1 < len(nodes) else 0, nodes[i - 1] if i else 0, v)
+        self._list = (self.a(key), nodes, names)
+        self.poke(self.a(key) + 4, '6I', nodes[0] if nodes else 0, nodes[-1] if nodes else 0, len(nodes), 0, 0, 10)
+        return nodes
 
     def rect(self, r):
         return self.blob(struct.pack('<4i', *r))
@@ -288,14 +333,34 @@ class Gfx:
                 size = sum(2 if c == 'd' else 1 for c in kinds)
                 w(self.a('gl_' + n), 'I', self._model(n, 'stdcall', size, self._glfn(n, kinds)))
         for k, spec in self.stubs.items():
-            if self.a('st_' + k) is None:
+            if spec is LOCK_STUBS.get(k):
+                if spec[self.side == 'ours'] is not None:
+                    self._model(k, spec[2], spec[3], lambda *_: 1, at=self.a('st_' + k), rec=False)
+                continue
+            if spec[self.side == 'ours'] is None:
                 continue
             fn = getattr(self, 'on_' + k, None)
             self._model(k, spec[2], spec[3], fn or (lambda *_: 0), at=self.a('st_' + k),
                         pop=spec[4] if len(spec) > 4 else None)
         for addr, data in self.pokes:
             m.uc.mem_write(addr, data)
+        if self._names:
+            m.at_end.append(self._names)
+        if self._list:
+            m.at_end.append(self._walk)
+            nodes = self._list[1]            # a removed node keeps different links
+            m.heap_map = lambda off: (SCRATCH - HEAP if any(
+                n <= off + HEAP < n + 12 for n in nodes) else off)
         return m
+
+    def _walk(self):
+        base, _n, names = self._list
+        head, tail, count = self.read(base + 4, '3I')
+        out, last = [], 0
+        while head and len(out) < 50:
+            last, (head, _p, v) = head, self.read(head, '3I')
+            out.append(names.get(v, v))
+        return ['list', count, out, tail == last]
 
     def on(self, key, fn):
         """fn(*args) -> ret, (ret, [recorded]) or (ret, None) = not recorded."""
@@ -444,7 +509,8 @@ class Gfx:
     def _c_malloc(self, n):
         return self.alloc(n)
 
-    def _c_free(self, _p):
+    def _c_free(self, p):
+        self._freed.append(p)
         return 0
 
     # -- USER32 (ours runs its own inline versions of the rest) -------

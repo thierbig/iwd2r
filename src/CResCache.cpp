@@ -221,11 +221,18 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
 
     field_118 = 0;
 
+    // A file larger than the whole cache is not copied (0x78C5C7).
+    if (m_nCacheSize < nSize) {
+        input.Close();
+        return FALSE;
+    }
+
     if (GetUnusedSize() < nSize) {
         FlushCache(nSize);
         if (GetUnusedSize() < nSize) {
+            // Both grow by the shortfall (0x78C616, 0x78C618).
             int v1 = nSize - GetUnusedSize();
-            m_nCacheSize += v1 + m_nAvailableCacheSize;
+            m_nCacheSize += v1;
             m_nAvailableCacheSize += v1;
             if (GetUnusedSize() < nSize) {
                 m_nCacheSize -= v1;
@@ -326,8 +333,9 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
         }
 
         if (field_118 == 1) {
+            // The progress stays where it is: 0x78C926 reads it and 0x78C943
+            // stores the same value back.
             nTotalBytesRead = nTotalBytesToRead;
-            g_pChitin->cProgressBar.m_nActionProgress = nTotalBytesRead;
         } else {
             nTotalBytesRead += nBytesRead;
             g_pChitin->cProgressBar.m_nActionProgress += nBytesRead;
