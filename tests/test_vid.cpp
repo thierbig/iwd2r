@@ -228,6 +228,26 @@ TEST_CASE("fill_poly_notched_square", "[vid]")
     CHECK(FillNonConvex(notch, 5, kWhole, 0x1) == Expected(NotchRows()));
 }
 
+// Another area's polygon loaded at a freed one's address with the same vertex
+// count draws its own shape. The original's cache (0x7C1DE0) compares the
+// address and the count only and draws the old one: a deviation.
+TEST_CASE("fill_poly_reused_vertex_list", "[vid]")
+{
+    ChitinScope scope;
+    static CVIDPOLY_VERTEX list[] = { { 2, 2 }, { 6, 6 }, { 10, 2 }, { 10, 10 }, { 2, 10 } };
+    static const CVIDPOLY_VERTEX moved[] = { { 5, 2 }, { 9, 6 }, { 13, 2 }, { 13, 10 }, { 5, 10 } };
+    CHECK(FillNonConvex(list, 5, kWhole, 0x1) == Expected(NotchRows()));
+
+    std::copy(std::begin(moved), std::end(moved), std::begin(list));
+    auto rows = NotchRows();
+    for (auto& row : rows) {
+        row.second.first += 3;
+        row.second.second += 3;
+    }
+    CHECK(FillNonConvex(list, 5, kWhole, 0x1) == Expected(rows));
+    CHECK(FillNonConvex(list, 5, kWhole, 0x1) == Expected(rows));
+}
+
 // The notch clipped to (4,3)-(9,8): rows 3..7, columns 4..8 (the clip's last
 // row and column are drawn, as in FillConvexPoly).
 TEST_CASE("fill_poly_notched_square_clipped", "[vid]")
