@@ -122,6 +122,11 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(cpage0, struct.pack('<iii', -1, 0, 4))
     empty = cpage0 + 12
 
+    # --- sData: only its length is read, by ours
+    text = blk_alloc(0x20) + 12
+    m.uc.mem_write(text - 12, struct.pack('<iii', -1, iters + 2, iters + 2))
+    m.uc.mem_write(sdata, struct.pack('<I', text))
+
     # --- list seeding: free ring f1 -> ... -> fn -> f1; planted free = f1.
     newresp = blk_alloc(0x24)       # reserved so the cursor never lands inside
     fnodes = [blk_alloc(12) for _ in range(iters)]
@@ -174,6 +179,9 @@ def build(side, inp, pe, addrs, ctx):
         i = seq['i']
         seq['i'] += 1
         page = (rb_pages + [empty])[i] if i < len(rb_pages) + 1 else empty
+        # the real one cuts the block off; ours stops when the text stays as
+        # long as it was (a block without its closing mark)
+        mm.uc.mem_write(text - 8, struct.pack('<i', iters + 1 - i))
         mm.uc.mem_write(raw[0], struct.pack('<I', page))
         return raw[0], [0, 0, 0]
 
