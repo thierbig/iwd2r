@@ -13493,7 +13493,7 @@ BOOL CGameEffectMovementRate::ApplyEffect(CGameSprite* pSprite)
             pSprite->GetAnimation()->SetMoveScale(static_cast<BYTE>(m_effectAmount));
             break;
         case 2:
-            pSprite->GetAnimation()->SetMoveScale(pSprite->GetAnimation()->GetMoveScaleDefault() * static_cast<BYTE>(m_effectAmount) / 100);
+            pSprite->GetAnimation()->SetMoveScale(pSprite->GetAnimation()->GetMoveScaleDefault() * m_effectAmount / 100);
             break;
         default:
             // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
@@ -13540,7 +13540,7 @@ BOOL CGameEffectMovementRateWithPortrait::ApplyEffect(CGameSprite* pSprite)
             pSprite->GetAnimation()->SetMoveScale(static_cast<BYTE>(m_effectAmount));
             break;
         case 2:
-            pSprite->GetAnimation()->SetMoveScale(pSprite->GetAnimation()->GetMoveScaleDefault() * static_cast<BYTE>(m_effectAmount) / 100);
+            pSprite->GetAnimation()->SetMoveScale(pSprite->GetAnimation()->GetMoveScaleDefault() * m_effectAmount / 100);
             break;
         default:
             // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
