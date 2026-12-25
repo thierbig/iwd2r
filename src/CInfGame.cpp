@@ -6456,7 +6456,7 @@ void CInfGame::StepAnimation(BYTE direction)
                             for (SHORT nDirection = 0; nDirection <= 15; nDirection++) {
                                 pSprite->GetAnimation()->ChangeDirection(nDirection);
 
-                                for (INT nFrame = 0; nFrame < 40; nFrame--) {
+                                for (INT nFrame = 0; nFrame < 40; nFrame++) {
                                     pSprite->GetAnimation()->CalculateFxRect(rFx, ptRef, pSprite->m_posZ);
                                     pSprite->GetAnimation()->IncrementFrame();
                                 }
@@ -6481,7 +6481,7 @@ void CInfGame::StepAnimation(BYTE direction)
                             for (SHORT nDirection = 0; nDirection <= 15; nDirection++) {
                                 pSprite->GetAnimation()->ChangeDirection(nDirection);
 
-                                for (INT nFrame = 0; nFrame < 40; nFrame--) {
+                                for (INT nFrame = 0; nFrame < 40; nFrame++) {
                                     pSprite->GetAnimation()->CalculateFxRect(rFx, ptRef, pSprite->m_posZ);
                                     pSprite->GetAnimation()->IncrementFrame();
                                 }
