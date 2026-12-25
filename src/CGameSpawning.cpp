@@ -22,6 +22,8 @@ CGameSpawning::CGameSpawning(CGameArea* pArea, CAreaFileRandomMonsterSpawningPoi
 
     CVariable variable;
     variable.SetName(m_spawningObject.m_scriptName);
+    // NOTE: Before the object is added (0x4C9857), so this is INVALID_INDEX.
+    variable.m_intValue = m_id;
     pArea->GetNamedCreatures()->AddKey(variable);
 
     if (m_spawningObject.m_probDay == 0) {

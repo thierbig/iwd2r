@@ -27,6 +27,7 @@ CGameStatic::CGameStatic(CGameArea* pArea, CAreaFileStaticObject* pStaticObject)
     if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Add(&m_id, this, INFINITE) == CGameObjectArray::SUCCESS) {
         CVariable variable;
         variable.SetName(CString(m_header.m_scriptName));
+        variable.m_intValue = m_id;
         pArea->GetNamedCreatures()->AddKey(variable);
 
         AddToArea(pArea,
