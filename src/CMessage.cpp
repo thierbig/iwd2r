@@ -1888,13 +1888,17 @@ BOOL CBaldurMessage::OnSettingsImportingOptionSet(INT nMsgFrom, BYTE* pMessage, 
         return FALSE;
     }
 
+    // exe 0x42C274: not-hosting branches to the FindPlayerLocationByID check
+    // (0x42C2B2-0x42C2DA); hosting falls through to GetPermission only and a
+    // granted permission jumps straight to the size guard (0x42C29C -> 0x42C2F0).
+    // The two checks are exclusive alternatives, not nested.
     if (g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
         if (!g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->GetPermission(nMsgFrom, CGamePermission::LEADER)) {
             return FALSE;
-        } else {
-            if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
-                return FALSE;
-            }
+        }
+    } else {
+        if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
+            return FALSE;
         }
     }
 
