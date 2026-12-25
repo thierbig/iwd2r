@@ -830,6 +830,37 @@ class Machine:
             uc.mem_write(lst + 0xC, struct.pack('<i', cnt))
             self._rec_write(lst + 0xC, 4, cnt)
             retval = 0
+        elif action == 'remove_head':
+            # thiscall CPtrList::RemoveHead() primitive, sibling of
+            # 'remove_at' above: unlink the head node from the list in ECX
+            # and drop the count -- MFC's CList::RemoveHead body (exe
+            # 0x7FBE77: m_pNodeHead = old->pNext, neighbour pPrev/tail
+            # fixup, m_nCount--, returns the entry) exactly as ours
+            # inlines it (compat CList::RemoveHead: same three recorded
+            # stores + operator delete + dec), for when the exe calls the
+            # real helper while ours has no call at all (the free of the
+            # node itself and FreeNode's free-list recycling stay
+            # unrecorded on both sides).  Same node/list layout as
+            # 'remove_at'; returns the entry (eax = node->data), which is
+            # what the exe's callers consume.
+            lst = uc.reg_read(UC_X86_REG_ECX)
+            node = struct.unpack('<I', uc.mem_read(lst + 4, 4))[0]
+            nxt = struct.unpack('<I', uc.mem_read(node, 4))[0]
+            prv = struct.unpack('<I', uc.mem_read(node + 4, 4))[0]
+            uc.mem_write(lst + 4, struct.pack('<I', nxt))
+            self._rec_write(lst + 4, 4, nxt)
+            tail = struct.unpack('<I', uc.mem_read(lst + 8, 4))[0]
+            if tail == node:
+                uc.mem_write(lst + 8, struct.pack('<I', prv))
+                self._rec_write(lst + 8, 4, prv)
+            else:
+                uc.mem_write(nxt + 4, struct.pack('<I', prv))
+                self._rec_write(nxt + 4, 4, prv)
+            cnt = (struct.unpack('<i', uc.mem_read(lst + 0xC, 4))[0] - 1) \
+                & 0xFFFFFFFF
+            uc.mem_write(lst + 0xC, struct.pack('<i', cnt))
+            self._rec_write(lst + 0xC, 4, cnt)
+            retval = struct.unpack('<I', uc.mem_read(node + 8, 4))[0]
         elif action == 'write_args':
             # e.g. SetRect(lprc, lprc+1..): store args[1:] as dwords through args[0]
             ptr = stack_args[0]
