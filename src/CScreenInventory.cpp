@@ -1670,7 +1670,7 @@ void CScreenInventory::ResetAbilitiesPanel(CUIPanel* pPanel)
             if (pItem != NULL) {
                 pItem->Demand();
                 ITEM_ABILITY* ability = pItem->GetAbility(0);
-                if (ability != NULL && ability->type == 4) {
+                if (ability != NULL && (ability->type & 0xFF) == 4) {
                     abilityNum = -1;
                 }
                 pItem->Release();
@@ -2198,7 +2198,7 @@ BOOL CScreenInventory::IsAbilitiesButtonActive()
         if (1) {
             pItem->Demand();
             ITEM_ABILITY* pAbility = pItem->GetAbility(0);
-            if (pAbility != NULL && pAbility->type == 4) {
+            if (pAbility != NULL && (pAbility->type & 0xFF) == 4) {
                 pItem->Release();
                 break;
             }
