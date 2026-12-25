@@ -197,12 +197,16 @@ def build(side, inp, pe, addrs, ctx):
                 'pop': 0})
 
     # ---- exe/ours paired stubs, identical NAME per side ----
+    # Not compared: ours also locks the list of wheel turns.
     m.add_stub({'name': 'EnterCriticalSection',
+                'inline_ok': True,
                 'kind': 'iat' if side == 'orig' else 'code',
                 'addr': addrs['enter_' + side], 'conv': 'cdecl',
                 'nargs': 1, 'pop': 4 if side == 'orig' else 0,
                 'arg_masks': [0], 'default': {'ret': 0}})
+    # Not compared: ours also locks the list of wheel turns.
     m.add_stub({'name': 'LeaveCriticalSection',
+                'inline_ok': True,
                 'kind': 'iat' if side == 'orig' else 'code',
                 'addr': addrs['leave_' + side], 'conv': 'cdecl',
                 'nargs': 1, 'pop': 4 if side == 'orig' else 0,

@@ -165,13 +165,16 @@ def build(side, inp, pe, addrs, ctx):
     # ours' CS calls go through the static iwd2r_platform wrappers
     # (cdecl, no IAT deref at the call site); the exe calls the IAT
     # cells stdcall.  Same stub names, per-side conv/pop to match each
-    # side's call shape.  Args raw-ignored (same chitin band).
+    # side's call shape.  Args raw-ignored (same chitin band).  Not
+    # compared: ours also covers the list and flag changes (field_2FC).
     cs_conv = 'cdecl' if side == 'ours' else 'stdcall'
     cs_pop = 0 if side == 'ours' else 4
     stub('EnterCriticalSection', a('entcs') if side == 'ours' else ent,
-         cs_conv, 1, cs_pop, arg_masks=[None], default={'ret': 0})
+         cs_conv, 1, cs_pop, arg_masks=[None], inline_ok=True,
+         default={'ret': 0})
     stub('LeaveCriticalSection', a('levcs') if side == 'ours' else lev,
-         cs_conv, 1, cs_pop, arg_masks=[None], default={'ret': 0})
+         cs_conv, 1, cs_pop, arg_masks=[None], inline_ok=True,
+         default={'ret': 0})
     stub('OnResourceServiced', tgt, 'thiscall', 0, 0,
          arg_masks=[None], default={'ret': 0})
     stub('OnResourceFreed', page + 0x30, 'thiscall', 0, 0,

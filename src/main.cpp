@@ -197,9 +197,19 @@ int iwd2r_main(int argc, char** argv)
 
     // DestroyServices has told the engine's threads to end, but nothing waits
     // for them: one still in its loop would read baldurChitin after it is
-    // gone (the music thread sleeps 25 ms between looks at its flag).
+    // gone. The message thread sleeps a second between looks at its flag.
     for (HANDLE hThread : { baldurChitin.m_hMusicThread, baldurChitin.m_hMessageThread, baldurChitin.m_hRSThread, baldurChitin.m_hMainAIThread }) {
-        if (hThread != NULL && WaitForSingleObject(hThread, 1000) == WAIT_TIMEOUT) {
+        // A thread that saw the flag too late may only now have suspended
+        // itself: resume it at every look. At most 3 seconds.
+        DWORD dwResult = WAIT_OBJECT_0;
+        for (int nTry = 0; hThread != NULL && nTry < 60; nTry++) {
+            ResumeThread(hThread);
+            dwResult = WaitForSingleObject(hThread, 50);
+            if (dwResult != WAIT_TIMEOUT) {
+                break;
+            }
+        }
+        if (dwResult == WAIT_TIMEOUT) {
             std::cerr << "iwd2r: an engine thread did not end in time" << std::endl;
         }
     }

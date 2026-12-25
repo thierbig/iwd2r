@@ -46,6 +46,7 @@
 #include "ScreenLayout.h"
 #include "resource.h"
 #include "platform/fs.h"
+#include "platform/hang_watch.h"
 #include "platform/replay.h"
 
 #define FILE_NAME ".\\Icewind2.ini"
@@ -1104,6 +1105,9 @@ void CBaldurChitin::MainAIThread(void* userInfo)
     // wait lands on every 11th iteration for the whole session.
     DWORD v1 = 0;
     while (!m_bExitMainAIThread) {
+        // iwd2r: the freeze watchdog's heartbeat (platform/hang_watch.h).
+        platform::hang_watch::BeatAi();
+
         if (g_pBaldurChitin->pActiveEngine == g_pBaldurChitin->m_pEngineProjector) {
             if (v1++ == 10) {
                 v1 = 0;
@@ -1151,9 +1155,12 @@ void CBaldurChitin::MainAIThread(void* userInfo)
         }
 
         if (m_bExitMainAIThread) {
+            platform::hang_watch::StopAi();
             SuspendThread(m_hMainAIThread);
         }
     }
+
+    platform::hang_watch::StopAi();
 }
 
 // 0x422B80

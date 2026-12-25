@@ -351,6 +351,14 @@ void CDimmKeyTable::RescanDirectoryNumberAndName(int nDirNumber, const CString& 
 // 0x78B940
 BOOL CDimmKeyTable::RescanEverything()
 {
+    // DEVIATION: the exe leaves the lock to its callers, and the multiplayer
+    // screen (0x6629E0) does not take it. The lock is recursive: the callers
+    // that hold it already are not affected.
+    struct TableLock {
+        TableLock() { EnterCriticalSection(&(g_pChitin->field_314)); }
+        ~TableLock() { LeaveCriticalSection(&(g_pChitin->field_314)); }
+    } lock;
+
     CFile keyFile;
     CString v1;
     CResRef resRef;

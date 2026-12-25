@@ -18,9 +18,25 @@ namespace platform::hang_watch {
 // The message loop (not the frame) is the heartbeat: frames stop while the
 // window is inactive, the loop does not, and a loop that stops is what
 // Windows reports as "Not Responding".
+//
+// The AI thread has its own heartbeat, BeatAi, once per pass of its loop
+// (CBaldurChitin::MainAIThread): when it stops the picture may still move while
+// the game does not. A paused game keeps beating. Its stall is reported the
+// same way, but only while the message loop itself is alive (a stuck message
+// loop has its own report, and the AI thread may just be waiting for it), and
+// the time the busy hook claims does not count. StopAi: the AI thread's loop
+// is over.
 void Start();
 void Beat();
+void BeatAi();
+void StopAi();
 void Stop();
+
+// Whether the AI thread has a reason to stay in one update (a load, a wait
+// for other players). Called on the watchdog's thread a few times a second, so
+// it must only read, never lock. nullptr (the default) means never.
+using BusyHook = bool (*)();
+void SetAiBusyHook(BusyHook hook);
 
 // The engine's part of a report: called on the watchdog's thread, after the
 // header, to describe state the stacks alone do not show (which objects are
@@ -36,6 +52,7 @@ inline constexpr int kMaxReports = 3;
 unsigned ParseSeconds(const char* value);
 
 // IWD2R_HANG_TEST=1: Beat sleeps once for twice the threshold, on the first
-// pass two seconds after the first, so the tests can see a report.
+// pass two seconds after the first, so the tests can see a report; the AI
+// thread is not watched. IWD2R_HANG_TEST=2: BeatAi does the same instead.
 
 }

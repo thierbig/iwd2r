@@ -119,6 +119,9 @@ TEST_CASE("hang watchdog threshold comes from IWD2R_HANG_SECONDS", "[crash][hang
 #ifndef _WIN32
 TEST_CASE("hang watchdog writes every thread's backtrace and the game goes on", "[crash][hang][data]")
 {
+    // The message loop, or the AI thread while the message loop goes on.
+    const bool aiThread = GENERATE(false, true);
+    INFO("AI thread " << aiThread);
     const char* env = std::getenv("IWD2_DATA");
     if (env == nullptr || *env == '\0') {
         SKIP("[iwd2r-skip] IWD2_DATA unset");
@@ -130,10 +133,12 @@ TEST_CASE("hang watchdog writes every thread's backtrace and the game goes on", 
     int raw = 0;
     {
         DataView view(data);
-        // IWD2R_HANG_TEST: the message loop sleeps 2 s (twice the threshold)
-        // once, two seconds in; IWD2R_SMOKE_FRAMES ends the run afterwards.
-        const std::string full = "SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy IWD2R_AUDIO=null IWD2R_HANG_TEST=1 IWD2R_HANG_SECONDS=1 IWD2R_SMOKE_FRAMES=300 "
-                                 "IWD2R_SHOT_DIR=\""
+        // IWD2R_HANG_TEST: the message loop (1) or the AI thread (2) sleeps for
+        // twice the threshold once, two seconds in; IWD2R_SMOKE_FRAMES ends the
+        // run afterwards. The AI thread gets a threshold no slow start reaches.
+        const std::string full = std::string("SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy IWD2R_AUDIO=null ")
+            + (aiThread ? "IWD2R_HANG_TEST=2 IWD2R_HANG_SECONDS=3 " : "IWD2R_HANG_TEST=1 IWD2R_HANG_SECONDS=1 ")
+            + "IWD2R_SMOKE_FRAMES=300 IWD2R_SHOT_DIR=\""
             + dir.string() + "\" IWD2_DATA=\"" + view.Path() + "\" timeout 120 \"" IWD2R_EXE "\" > \"" + out + "\" 2>&1";
         raw = std::system(full.c_str());
     }
@@ -152,10 +157,10 @@ TEST_CASE("hang watchdog writes every thread's backtrace and the game goes on", 
         << report);
     CHECK(WIFEXITED(raw));
     CHECK(WEXITSTATUS(raw) == 0);
-    CHECK(log.find("hang: no message loop pass for") != std::string::npos);
-    CHECK(report.find("hang 1: the message loop has not come round for") != std::string::npos);
+    CHECK(log.find(aiThread ? "hang: no AI thread pass for" : "hang: no message loop pass for") != std::string::npos);
+    CHECK(report.find(aiThread ? "hang 1: the AI thread has not finished an update for" : "hang 1: the message loop has not come round for") != std::string::npos);
     CHECK(report.find("\nthread ") != std::string::npos);
-    // The stuck main thread's stack shows where it sleeps.
+    // The stuck thread's stack shows where it sleeps.
     CHECK(report.find("Beat") != std::string::npos);
     CHECK(report.find("end of report") != std::string::npos);
     // The engine's hook (src/HangReport.cpp) adds the locked-object section.

@@ -61,6 +61,14 @@ CASE = {
     'extra': {'free_orig': 0x7E9689},
 }
 
+# Ours locks the pool of video memory tiles (VRamPoolGuard); the exe does not.
+CASE.setdefault('extra', {}).update({
+    'own0_ours': ('map', '?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+    'own1_ours': ('map', '?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+})
+_OWN = (('EnterCriticalSection', 'own0_ours', 1, 0),
+        ('LeaveCriticalSection', 'own1_ours', 1, 0),)
+
 TILE_SIZE = 0x72   # src/CInfinity.h static_assert sizeof(CResInfTile)
 POOL_DEFS = 4
 TS_BLOB = 0xC0     # CInfTileSet data blob; only +0xB4 m_pResTiles used
@@ -132,6 +140,11 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'free', 'kind': 'iat',
                     'addr': pe.import_slots()['free'], 'conv': 'cdecl',
                     'nargs': 1, 'pop': 0, 'action': 'free'})
+    if side == 'ours':
+        for name, key, nargs, ret in _OWN:
+            m.add_stub({'name': name, 'kind': 'code', 'addr': addrs[key],
+                        'conv': 'cdecl', 'nargs': nargs, 'pop': 0,
+                        'inline_ok': True, 'default': {'ret': ret}})
     return m
 
 

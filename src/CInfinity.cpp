@@ -157,6 +157,26 @@ const CResRef CInfinity::THUNDERRESREFS[3] = {
     CResRef("Amb_E13f"),
 };
 
+// iwd2r: DEVIATION. All areas share one pool of video memory tiles, and it
+// points back into their tile sets. The exe has no lock for it: when the AI
+// thread deletes the area the party left while the main thread draws the first
+// frame of the new one, ClearAll (0x5CBF30) can write to a tile just freed.
+// Innermost lock: nothing else is locked and nobody is waited for under it.
+struct VRamPoolGuard {
+    struct Lock {
+        CRITICAL_SECTION cs;
+        Lock() { InitializeCriticalSection(&cs); }
+    };
+    static Lock m_lock;
+
+    VRamPoolGuard() { EnterCriticalSection(&(m_lock.cs)); }
+    ~VRamPoolGuard() { LeaveCriticalSection(&(m_lock.cs)); }
+    VRamPoolGuard(const VRamPoolGuard&) = delete;
+    VRamPoolGuard& operator=(const VRamPoolGuard&) = delete;
+};
+
+VRamPoolGuard::Lock VRamPoolGuard::m_lock;
+
 // NOTE: Inlined.
 CInfTileSet::CInfTileSet()
 {
@@ -174,8 +194,14 @@ CInfTileSet::~CInfTileSet()
         for (int index = 0; index < m_nTiles; index++) {
             CResInfTile* pTile = m_pResTiles[index];
             if (pTile != NULL) {
-                // NOTE: Uninline.
-                m_pVRamPool->EmptyTile(pTile->m_nVRamTile);
+                {
+                    // ClearAll may give the tile's place to another one
+                    // between the read of its index and the call.
+                    VRamPoolGuard guard;
+
+                    // NOTE: Uninline.
+                    m_pVRamPool->EmptyTile(pTile->m_nVRamTile);
+                }
 
                 g_pChitin->cDimm.Dump(m_pResTiles[index], 1, 0);
 
@@ -199,6 +225,8 @@ CInfTileSet::~CInfTileSet()
 // 0x5CB090
 int CInfTileSet::AttachToVRam(int nTile)
 {
+    VRamPoolGuard guard;
+
     if (m_pVRamPool == NULL) {
         return -1;
     }
@@ -228,6 +256,8 @@ int CInfTileSet::AttachToVRam(int nTile)
 // 0x5CB190
 int CInfTileSet::DetachFromVRam(int nTile)
 {
+    VRamPoolGuard guard;
+
     if (m_pVRamPool == NULL) {
         return -1;
     }
@@ -518,14 +548,16 @@ BOOL CInfTileSet::SetResID(RESID nNewID, CResRef cResRef, RESID nNewDualID, CRes
         for (int index = 0; index < m_nTiles; index++) {
             if (m_pResTiles[index] != NULL) {
                 if (m_pVRamPool != NULL) {
+                    // As in the destructor.
+                    VRamPoolGuard guard;
+
                     // NOTE: Uninline.
                     m_pVRamPool->EmptyTile(m_pResTiles[index]->m_nVRamTile);
                 }
             }
 
-            g_pChitin->cDimm.Dump(m_pResTiles[index], 1, 0);
-
             if (m_pResTiles[index] != NULL) {
+                g_pChitin->cDimm.Dump(m_pResTiles[index], 1, 0);
                 delete m_pResTiles[index];
                 m_pResTiles[index] = NULL;
             }
@@ -862,6 +894,8 @@ BOOL CVRamPool::AttachSurfaces(CVidMode* pVidMode)
         return FALSE;
     }
 
+    VRamPoolGuard guard;
+
     m_pSurfaces = pVidInf->m_pVRamSurfaces;
     m_nVTiles = pVidInf->m_nVRamSurfaces;
     m_pTileDefs = reinterpret_cast<TileDefinition*>(malloc(sizeof(TileDefinition) * m_nVTiles));
@@ -878,6 +912,8 @@ BOOL CVRamPool::AttachSurfaces(CVidMode* pVidMode)
 // 0x5CBF30
 void CVRamPool::ClearAll()
 {
+    VRamPoolGuard guard;
+
     for (int index = 0; index < m_nVTiles; index++) {
         if (m_pTileDefs[index].pTileSet != NULL) {
             m_pTileDefs[index].pTileSet->m_pResTiles[m_pTileDefs[index].nTile]->m_nVRamTile = -1;
@@ -892,6 +928,8 @@ void CVRamPool::ClearAll()
 // 0x5CBF90
 BOOL CVRamPool::DetachSurfaces()
 {
+    VRamPoolGuard guard;
+
     // NOTE: Uninline.
     ClearAll();
 
@@ -909,6 +947,8 @@ BOOL CVRamPool::DetachSurfaces()
 // 0x5CC010
 void CVRamPool::InvalidateAll()
 {
+    VRamPoolGuard guard;
+
     for (int index = 0; index < m_nVTiles; index++) {
         if (m_pTileDefs[index].pTileSet != NULL) {
             m_pTileDefs[index].pTileSet->m_pResTiles[m_pTileDefs[index].nTile]->m_nVRamFlags &= ~0x2;
@@ -950,6 +990,8 @@ int CVRamPool::AssociateTile(CInfTileSet* pTileSet, int nTile)
 // NOTE: Inlined.
 BOOL CVRamPool::EmptyTile(int nVTile)
 {
+    VRamPoolGuard guard;
+
     if (nVTile < 0 || nVTile >= m_nVTiles) {
         return FALSE;
     }
@@ -3061,6 +3103,8 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                     }
                 }
             } else {
+                // 0x5D082A/0x5D0834 -> 0x5D0895: the tile's own list is walked
+                // when the secondary tile is not shown.
                 for (WORD index = 0; index < pTileData->nNumTiles; index++) {
                     int nTile = pTileList[index + pTileData->nStartingTile];
                     if (nTile < pTileSets[0]->m_nTiles) {
@@ -3118,6 +3162,8 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                         if (pTileList != NULL) {
                             for (WORD index = 0; index < pTileData->nNumTiles; index++) {
                                 int nTile = pTileList[index + pTileData->nStartingTile];
+                                // 0x5D09C8/0x5D09CF/0x5D09D7: the layer walk
+                                // uses tile set nLayer.
                                 if (nTile < pTileSets[nLayer]->m_nTiles) {
                                     CResInfTile* pRes = pTileSets[nLayer]->m_pResTiles[nTile];
                                     if (pRes != NULL) {
@@ -3145,27 +3191,29 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                 }
             }
         }
-    }
 
-    if (pTileData->nSecondary != -1) {
-        if (pResWED->GetTileList(0) != NULL) {
-            if (pTileData->nSecondary >= 0 && pTileData->nSecondary < pTileSets[0]->m_nTiles) {
-                CResInfTile* pRes = pTileSets[0]->m_pResTiles[pTileData->nSecondary];
-                if (pRes != NULL) {
-                    if ((a3 & 1) != 0) {
-                        pRes->CancelRequest();
-                    }
-
-                    if ((a3 & 0x2) != 0) {
-                        if (pRes->m_pDualTileRes != NULL) {
-                            pRes->m_pDualTileRes->CancelRequest();
+        // 0x5D0912 -> 0x5D0AC5: a tile without layers ends above; the
+        // secondary tile is cancelled here only after the layer walk.
+        if (pTileData->nSecondary != -1) {
+            if (pResWED->GetTileList(0) != NULL) {
+                if (pTileData->nSecondary >= 0 && pTileData->nSecondary < pTileSets[0]->m_nTiles) {
+                    CResInfTile* pRes = pTileSets[0]->m_pResTiles[pTileData->nSecondary];
+                    if (pRes != NULL) {
+                        if ((a3 & 1) != 0) {
+                            pRes->CancelRequest();
                         }
-                    }
 
-                    // FIXME: Will never be true.
-                    if ((a3 & 0x4) != 0) {
-                        if (pRes->m_pDualTileRes != NULL) {
-                            pRes->m_pDualTileRes->CancelRequest();
+                        if ((a3 & 0x2) != 0) {
+                            if (pRes->m_pDualTileRes != NULL) {
+                                pRes->m_pDualTileRes->CancelRequest();
+                            }
+                        }
+
+                        // FIXME: Will never be true.
+                        if ((a3 & 0x4) != 0) {
+                            if (pRes->m_pDualTileRes != NULL) {
+                                pRes->m_pDualTileRes->CancelRequest();
+                            }
                         }
                     }
                 }
