@@ -6525,7 +6525,7 @@ void CUIControlScrollBarWorldContainer::OnPageDown(DWORD nLines)
     switch (m_nID) {
     case 52:
         // NOTE: Uninline.
-        nNumContainerRows = pWorld->GetNumContainerRows(nContainer);
+        nNumContainerRows = pWorld->GetNumContainerRows(nContainer) - 2;
         nNewTopContainerRow = min(nNumContainerRows,
             pWorld->m_nTopContainerRow + (nStep != 0 ? nStep : 2));
 
@@ -6633,7 +6633,7 @@ void CUIControlScrollBarWorldContainer::OnScrollDown()
     switch (m_nID) {
     case 52:
         // NOTE: Uninline.
-        if (pWorld->m_nTopContainerRow < pWorld->GetNumContainerRows(nContainer)) {
+        if (pWorld->m_nTopContainerRow < pWorld->GetNumContainerRows(nContainer) - 2) {
             pWorld->m_nTopContainerRow++;
 
             // NOTE: Uninline.
@@ -6684,7 +6684,7 @@ void CUIControlScrollBarWorldContainer::OnScroll()
     switch (m_nID) {
     case 52:
         // NOTE: Uninline.
-        pWorld->m_nTopContainerRow = pWorld->GetNumContainerRows(nContainer) * field_144 / field_142;
+        pWorld->m_nTopContainerRow = (pWorld->GetNumContainerRows(nContainer) - 2) * field_144 / field_142;
 
         // NOTE: Uninline.
         InvalidateSlots();
