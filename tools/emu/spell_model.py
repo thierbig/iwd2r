@@ -55,7 +55,9 @@ def plant(m, side, ctx, res, parsed=1, demands=1, data=None):
         ours_offsets(ctx['pdb'])
         m.uc.mem_write(res + LOCK, pack('<I', vt))
         for slot, name, nargs in ((4, 'Lock', 1), (8, 'Unlock', 0)):
-            at = STUB_PAGE + 0xF00 + 0x10 * slot
+            at = STUB_PAGE + 0x160 + 0x10 * slot  # low page zone: fetches at the
+            # last ~0x100 bytes of STUB_PAGE fault (UC_ERR_FETCH_UNMAPPED), so no
+            # vstub may live near +0xF00 (c405e00 proved +0x160..+0x180 run).
             m.uc.mem_write(vt + slot, pack('<I', at))
             m.add_stub({'name': 'CCriticalSection::' + name, 'kind': 'code', 'addr': at,
                         'conv': 'thiscall', 'nargs': nargs, 'pop': 4 * nargs,
