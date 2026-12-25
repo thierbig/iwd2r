@@ -1910,9 +1910,11 @@ void CVidMode::RenderTint3d(COLORREF rgbTint, const CRect& rClip)
 
     BYTE nBrightnessCorrection = g_pChitin->GetCurrentVideoMode()->m_nBrightnessCorrection;
     if (nBrightnessCorrection != 0) {
-        r = ~((~nBrightnessCorrection * ~r) >> 8);
-        g = ~((~nBrightnessCorrection * ~g) >> 8);
-        b = ~((~nBrightnessCorrection * ~b) >> 8);
+        // The exe inverts bytes (0x7BD2CA, 0x7BD2E1).
+        BYTE nInv = static_cast<BYTE>(~nBrightnessCorrection);
+        r = ~((nInv * static_cast<BYTE>(~r)) >> 8);
+        g = ~((nInv * static_cast<BYTE>(~g)) >> 8);
+        b = ~((nInv * static_cast<BYTE>(~b)) >> 8);
     }
 
     BYTE nGammaCorrection = g_pChitin->GetCurrentVideoMode()->m_nGammaCorrection;
@@ -1963,9 +1965,9 @@ void CVidMode::RenderFlash3d(COLORREF rgbTint, const CRect& rClip)
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
     CVideo3d::glBegin(GL_QUADS);
-    CVideo3d::glColor4f(static_cast<float>(GetRValue(rgbTint)) / 256.0f,
-        static_cast<float>(GetGValue(rgbTint)) / 256.0f,
-        static_cast<float>(GetBValue(rgbTint)) / 256.0f,
+    CVideo3d::glColor4f(static_cast<float>(GetRValue(rgbTint)) / 255.0f,
+        static_cast<float>(GetGValue(rgbTint)) / 255.0f,
+        static_cast<float>(GetBValue(rgbTint)) / 255.0f,
         1.0f);
     CVideo3d::glVertex3f(static_cast<float>(rClip.left) + CVideo3d::SUB_PIXEL_SHIFT,
         static_cast<float>(rClip.top) + CVideo3d::SUB_PIXEL_SHIFT,
@@ -1980,9 +1982,6 @@ void CVidMode::RenderFlash3d(COLORREF rgbTint, const CRect& rClip)
         static_cast<float>(rClip.top) + CVideo3d::SUB_PIXEL_SHIFT,
         0.0f);
     CVideo3d::glEnd();
-    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
-
-    CVideo3d::glDisable(GL_BLEND);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 }
 
