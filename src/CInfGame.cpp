@@ -5762,7 +5762,8 @@ void CInfGame::EnablePortrait(BYTE nControlId, BOOL bEnable)
 BOOLEAN CInfGame::ExtendedDayNightAreaActive()
 {
     for (int index = 0; index < CINFGAME_MAX_AREAS; index++) {
-        if ((m_gameAreas[index]->m_header.m_areaType & 0x40) != 0) {
+        if (m_gameAreas[index] != NULL
+            && (m_gameAreas[index]->m_header.m_areaType & 0x40) != 0) {
             return TRUE;
         }
     }
