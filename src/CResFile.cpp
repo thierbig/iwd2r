@@ -353,6 +353,7 @@ BOOL CResFile::OpenFile()
     if (m_cFile.Read(m_pHeader, sizeof(BIFF_HEADER)) != sizeof(BIFF_HEADER)) {
         m_cFile.Close();
         delete m_pHeader;
+        m_pHeader = NULL;
         return FALSE;
     }
 
@@ -360,6 +361,7 @@ BOOL CResFile::OpenFile()
         if (memcmp(&(m_pHeader->dwFileType), "BIFC", 4) != 0) {
             m_cFile.Close();
             delete m_pHeader;
+            m_pHeader = NULL;
             return FALSE;
         }
 
@@ -422,6 +424,7 @@ BOOL CResFile::OpenFile()
         if (m_pVarEntries == NULL) {
             m_cFile.Close();
             delete m_pHeader;
+            m_pHeader = NULL;
             return FALSE;
         }
 
