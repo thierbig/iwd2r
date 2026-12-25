@@ -30,7 +30,7 @@ FUNCS = {
     'kick': (0x7A6D10, '?KickPlayer@CNetwork@@QAEEIE@Z', T, 2, (None, 0xFF)),
     'closesession': (0x7A5A60, '?OnCloseSession@CNetwork@@QAEXXZ', T, 0),
     'addtail': (0x7FBE4E, '?AddTail@CPtrList@@QAEPAU__POSITION@@PAX@Z', T, 1),
-    'removeat': (0x7FB3E3, '?RemoveAt@?$CList@PAXPAX@@QAEXPAU__POSITION@@@Z', T, 1),
+    'removeat': (0x7FB3E3, '?RemoveAt@CPtrList@@QAEXPAU__POSITION@@@Z', T, 1),
 }
 msg_model.FUNCS.update(FUNCS)
 WIN32 = {'tick': (0x847300, '?GetTickCount@@YAIXZ', 0),
@@ -47,6 +47,7 @@ def extra(*keys):
            'jm_ours': ('map', '?JM@CNetwork@@2VCString@@B')}
     for key, (iat, sym, _n) in WIN32.items():
         out[key + '_orig'], out[key + '_ours'] = iat, ('map', sym)
+    out.pop('removeat_ours', None)           # inlined
     return out
 
 
@@ -105,6 +106,7 @@ class Net(msg_model.World):
 
     def append(self, lst, value):
         node, u32 = self.lib.big_block(12), self.lib.u32
+        self.lib.quiet.add(node)
         tail = u32(lst + 8)
         for i, v in enumerate((0, tail, value)):
             self.p32(node + 4 * i, v)
@@ -122,10 +124,26 @@ class Net(msg_model.World):
         self.m.uc.mem_write(node, b'\xDD' * 12)
 
     def lists(self):
-        """Answer AddTail and RemoveAt with working lists."""
+        """Working lists: AddTail and the exe's RemoveAt answered here, the contents
+        of all windows' lists recorded at the end."""
         self.stub('addtail', lambda a: self.append(a[0], a[1]),
                   lambda a: [self.name(a[0]), self.read_entry(a[1])])
-        self.stub('removeat', lambda a: self.remove(a[0], a[1]) or 0, lambda a: [self.name(a[0])])
+        if self.side == 'orig':              # inlined in ours, which frees the node itself
+            self.stub('removeat', lambda a: self.remove(a[0], a[1]) or 0, False)
+
+        def contents():
+            out = []
+            for i in (*range(6), None):
+                for at in (0x2E, 0x4A):
+                    node, prev = self.lib.u32(self.window(i) + at + 4), 0
+                    while node:
+                        assert self.lib.u32(node + 4) == prev, 'broken list'
+                        out.append((i, hex(at), self.read_entry(self.lib.u32(node + 8))))
+                        prev, node = node, self.lib.u32(node)
+                    assert self.lib.u32(self.window(i) + at + 8) == prev, 'broken tail'
+            return ['on the lists', out]
+
+        self.m.at_end.append(contents)
 
     def read_entry(self, e):
         u32 = self.lib.u32

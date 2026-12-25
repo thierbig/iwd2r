@@ -19,7 +19,9 @@ empty and ready for the next player.
 Kept differences, not compared: the exe leaks a queued message that the main object
 has consumed, ours frees it (`leaks` below).  Not measured: a bundle whose last piece
 is cut short, or no memory (0x7A2CCC, 0x7A2B46), where the exe returns inside the
-critical section; and a host id outside the player table, where it indexes with -1.
+critical section; a host id outside the player table, where it indexes with -1; and
+the host's own window with a message on it, where the exe appends to the list it walks
+and never ends (ours frees the messages).
 """
 import struct
 
@@ -63,7 +65,6 @@ SETS = {
                             leaks=(0,)),
     'both': dict(out=single(b'MG', b'frame'), queue=[single(b'MG', b'queued')]),
     'counter-wraps': dict(out=single(b'MG', b'frame'), first=0xFFFF, next=0),
-    'the-host-leaves': dict(player=2, out=single(b'MG', b'frame'), queue=[single(b'MG', b'q')]),
     'host-is-player-0': dict(host=0, out=single(b'MG', b'frame')),
     'no-host': dict(host=0xFFFFFFFF),
     'not-in-a-session': dict(local=0),
@@ -106,7 +107,7 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': vt + 0x88 if side == 'orig' else addrs['callback_ours']})
     w.lists()
     w.stub('removeall')
-    # The lists hold addresses; what is on them is recorded by the two list calls.
+    # The lists hold addresses; what is on them is recorded at the end.
     w.skip['chitin'] = {net_model.NET + net_model.WINDOW + 0x88 * i + at + k
                         for i in range(6) for at in (0x2E, 0x4A) for k in range(4, 12)}
     w.snapshot()

@@ -484,11 +484,15 @@ void CNetworkWindow::ShutDown()
 
     // What this window has not delivered goes on to the host (0x7A29F9,
     // 0x7A2ABA, 0x7A2C09).
-    // NOTE: The exe indexes the windows with -1 when there is no host; ours
-    // frees the message then.
-    CNetworkWindow* pServerWindow = nServerLocation != -1
-        ? &(g_pChitin->cNetwork.m_pSlidingWindow[nServerLocation])
-        : NULL;
+    // NOTE: The exe indexes the windows with -1 when there is no host, and
+    // never gets to the end of the list when the host's own window is shut
+    // with a message on it, as it appends to the list it walks. Ours frees
+    // the messages in both cases.
+    CNetworkWindow* pServerWindow = NULL;
+    if (nServerLocation != -1
+        && &(g_pChitin->cNetwork.m_pSlidingWindow[nServerLocation]) != this) {
+        pServerWindow = &(g_pChitin->cNetwork.m_pSlidingWindow[nServerLocation]);
+    }
 
     EnterCriticalSection(&(g_pChitin->cNetwork.field_F52));
 
