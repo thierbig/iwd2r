@@ -15246,7 +15246,7 @@ BOOL CGameEffectGreasePool::ApplyEffect(CGameSprite* pSprite)
     AddPortraitIcon(pSprite, 94);
 
     if (pSprite->GetAnimation()->GetMoveScale() != 0) {
-        pSprite->GetAnimation()->SetMoveScale(0);
+        pSprite->GetAnimation()->SetMoveScale(1);
     }
 
     if (m_secondaryType) {
