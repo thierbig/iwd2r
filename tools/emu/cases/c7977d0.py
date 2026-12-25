@@ -21,5 +21,5 @@ def build(side, inp, pe, addrs, ctx):
     g = gm.Gfx(side, pe, addrs, ctx, bpp=inp['bpp'])
     p = inp['pts']
     pts = g.blob(struct.pack('<%di' % (2 * len(p)), *[v for q in p for v in q]))
-    return g.start([pts, len(p), g.pixels(0), g.pitch, g.rect(inp['rect']), 0xC86432,
+    return g.start([pts, len(p), g.pixels(0), g.pitch, g.rect(inp['rect']), 0x486432,
                     inp['clipped']], this=gm.MODE)

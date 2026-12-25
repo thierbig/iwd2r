@@ -32,4 +32,4 @@ def build(side, inp, pe, addrs, ctx):
     off = g.blob(struct.pack('<2i', *inp['off']))
     g.on('Poly3d', lambda this, pp, k, r, rgb, o: (
         5, [pp == pts, k & 0xFFFF, g.rd_rect(r), hex(rgb), g.read(o, '2i')]))
-    return g.start([pts, n, g.rect(inp['rect']), 0xC86432, off], this=gm.MODE)
+    return g.start([pts, n, g.rect(inp['rect']), 0x486432, off], this=gm.MODE)
