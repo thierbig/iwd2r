@@ -7247,9 +7247,6 @@ void CUIControlButtonInventoryRequesterCancel::OnLButtonClick(CPoint pt)
 CUIControlButtonInventoryRequesterPlusMinus::CUIControlButtonInventoryRequesterPlusMinus(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButtonPlusMinus(panel, controlInfo)
 {
-    STR_RES strRes;
-    g_pBaldurChitin->GetTlkTable().Fetch(13727, strRes);
-    SetText(strRes.szText);
 }
 
 // 0x6338C0
