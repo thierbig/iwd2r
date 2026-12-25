@@ -84,8 +84,9 @@ FUNCS = {
     'fetchstring': (0x427B60, '?FetchString@CBaldurEngine@@SA?AVCString@@I@Z', C, 2),
     'reputation': (0x5452C0, '?GetReputationDescription@CRuleTables@@QBEIF@Z', T, 1, (W,)),
     'permission': (0x517FE0, '?GetPermission@CMultiplayerSettings@@QAEEHH@Z', T, 2),
-    'newitem': (0x4E7E90, '??0CItem@@QAE@VCResRef@@GGGHI@Z', T, 7,
-                (None, None, W, W, W, None, None)),
+    'newitem': (0x4E7E90, '??0CItem@@QAE@VCResRef@@GGGHI@Z', T, 7),
+    'addaction': (0x40DD90, '?Add@CAIResponse@@QAEXABVCAIAction@@@Z', T, 1),
+    'ctorlen': (0x7FA7F5, '??0CString@@QAE@PBDH@Z', T, 2),
 }
 
 DATA = {
@@ -296,3 +297,50 @@ def message(this_size, name, short, exe, ours, extra_, **more):
     return {'name': name, 'short': short, 'exe': exe, 'ours': ours, 'convention': 'thiscall',
             'this_class': None, 'this_size': this_size, 'members': (), 'strings': [],
             'field_mapped': False, 'returns': 'void', 'extra': extra_, **more}
+
+
+def ctor_len(world):
+    """CString(characters, length), which lib_model does not have."""
+    def make(a):
+        world.lib.put(a[0], world.read(a[1], a[2]) if a[2] else b'')
+        return a[0]
+    world.stub('ctorlen', make, False)
+
+
+# --- CAIAction, 0xD6 bytes, and the CAIObjectType inside it ---
+ACTION_SIZE = 0xD6
+OBJECT_BYTES = (4, 5, 6, 7, 8, 0x13, 0x14, 0x15, 0x16)      # the nine selector bytes
+
+
+def plant_action(world, action):
+    """A CAIAction from {'id', 'types': 3 x {'name', 'sel', 'mask', 'instance',
+    'special'}, 'ids': 3 longs, 'strings': 2, 'dest': 2 longs}."""
+    lib, w = world.lib, world
+    addr = lib.big_block(ACTION_SIZE)
+    w.p16(addr, action['id'])
+    for i, t in enumerate(action['types']):
+        at = addr + 2 + 0x3C * i
+        w.p32(at, lib.new_chars(t['name']))
+        for off, v in zip(OBJECT_BYTES, t['sel']):
+            w.p8(at + off, v)
+        w.p32(at + 0xA, t['instance'])
+        w.m.uc.mem_write(at + 0xE, bytes(t['special']))
+        w.p32(at + 0x18, t['mask'])
+    for i, v in enumerate(action['ids']):
+        w.p32(addr + 0xB6 + 4 * i, v)
+    for i, text in enumerate(action['strings']):
+        w.p32(addr + 0xC2 + 4 * i, lib.new_chars(text))
+    for i, v in enumerate(action['dest']):
+        w.p32(addr + 0xCA + 4 * i, v)
+    return addr
+
+
+def read_action(world, addr):
+    """The same content back, for the record of a call that takes an action."""
+    lib, w = world.lib, world
+    types = []
+    for i in range(3):
+        at = addr + 2 + 0x3C * i
+        types.append((lib.get(at), w.read(at + 4, 0x15).hex(), hex(lib.u32(at + 0x18))))
+    return [w.read(addr, 2).hex(), types, w.read(addr + 0xB6, 12).hex(), lib.get(addr + 0xC2),
+            lib.get(addr + 0xC6), w.read(addr + 0xCA, ACTION_SIZE - 0xCA).hex()]

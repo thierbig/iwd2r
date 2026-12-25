@@ -85,11 +85,9 @@ def build(side, inp, pe, addrs, ctx):
         return 0
 
     def message(a):
-        """The message object; only its first dword, the vtable, is used."""
-        msg = w.lib.big_block(4)
+        """The constructed message; only its vtable is used."""
         w.p32(a[0], vt)
         w.names[a[0]] = 'message'
-        assert msg
         return a[0]
 
     vt = w.vtable(w.lib.big_block(4), {4: ('GetCommType', 0, 3)})
