@@ -57,7 +57,7 @@ Waivers (all listing-verified):
    (0x780C00 @0x789749) with terminal semantics the emu does not model;
    ours asserts.  The m_pData-NULL arm IS driven ('fresh').
 6. Ours-only @__security_check_cookie inline_ok keep_eax (precedent
-   c781E60).
+   c781e60).
 """
 import struct
 from pathlib import Path

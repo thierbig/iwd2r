@@ -1,5 +1,5 @@
 """Differential emulation cases, one module per function, named by its
-address in the original iwd2.exe (c578970.py -> 0x578970).
+address in the original iwd2.exe, in lower-case hex (c5fbe70.py -> 0x5FBE70).
 
 Contract (see run.py):
   CASE    declarative table: exe address, our function's map name, calling

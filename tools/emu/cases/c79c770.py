@@ -48,7 +48,7 @@ CASE = {
     'short': 'CVidInf_FXPrep',
     'exe': 0x79C770,
     'ours': 'CVidInf::FXPrep',
-    'conv': 'thiscall',
+    'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x200,
     'members': (),

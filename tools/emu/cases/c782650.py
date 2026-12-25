@@ -39,7 +39,7 @@ symbols), no real filesystem or heap is touched.  ResolveFileName and
 chdir rets are scripted per set; chdir's default ret 0 covers every
 call a set does not script (scripted rets exhaust to 0 anyway, but
 unscripted is clearer).  Ours-only @__security_check_cookie inline_ok
-keep_eax (c781E60 precedent).
+keep_eax (c781e60 precedent).
 
 Waivers:
 1. CString ctor/dtor stubs inline_ok on BOTH sides (exe thiscall

@@ -44,7 +44,7 @@ Waivers (all listing-verified):
    IAT slots 0x8472CC / 0x8472C8, ours through its platform wrappers
    ?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z /
    ?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z (c789710 pattern).
-4. Ours-only @__security_check_cookie inline_ok keep_eax (c781E60
+4. Ours-only @__security_check_cookie inline_ok keep_eax (c781e60
    precedent).
 """
 import struct

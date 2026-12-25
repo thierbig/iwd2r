@@ -63,7 +63,7 @@ CASE = {
     'short': 'VidPoly::3d convex fill',
     'exe': 0x7C15F0,
     'ours': 'CVidPoly::FillConvexPoly3d',
-    'conv': 'thiscall',
+    'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x18,
     'members': (),

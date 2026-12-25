@@ -21,7 +21,7 @@ Waivers (all listing-verified):
    slots 0x8472CC / 0x8472C8, ours through its platform wrappers
    ?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z /
    ?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z (c787830 pattern).
-2. Ours-only @__security_check_cookie inline_ok keep_eax (c781E60
+2. Ours-only @__security_check_cookie inline_ok keep_eax (c781e60
    precedent).
 """
 import struct

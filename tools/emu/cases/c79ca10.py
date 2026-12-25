@@ -57,7 +57,7 @@ CASE = {
     'short': 'CVidInf_FXBltBackTo',
     'exe': 0x79CA10,
     'ours': 'CVidInf::FXBltBackTo',
-    'conv': 'thiscall',
+    'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x200,
     'members': (),

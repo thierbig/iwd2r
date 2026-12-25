@@ -55,7 +55,7 @@ CASE = {
     'short': 'CVidInf_RestoreSurfaces',
     'exe': 0x79FFA0,
     'ours': 'CVidInf::RestoreSurfaces',
-    'conv': 'thiscall',
+    'convention': 'thiscall',
     'this_class': None,
     'this_size': 0x700,
     'members': (),

@@ -54,6 +54,7 @@ CASE = {
     'this_class': None,
     'this_size': 0x200,          # unused by the function on both sides
     'members': (),
+    'field_mapped': False,
     'returns': 'ptr',
     'extra': {
         'new_orig': 0x7FC95B,    # operator new (exe)
