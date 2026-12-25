@@ -308,7 +308,6 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
             m_vidFont.SetColor(RGB(255, 255, 255), RGB(0, 0, 0), FALSE);
 
             m_initialsFont.SetResRef(CResRef("INITIALS"), g_pBaldurChitin->field_4A28, FALSE);
-            m_initialsFont.RegisterFont();
 
             m_parchmentFont.SetResRef(CResRef("INFOFONT"), g_pBaldurChitin->field_4A28, FALSE);
             m_parchmentFont.RegisterFont();
@@ -383,7 +382,8 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                 m_nCurrentHint = 0;
             }
 
-            sOutputString.Format("%d", m_nCurrentHint);
+            // The next loading screen shows the next hint (inc edx, 0x440fc3).
+            sOutputString.Format("%d", m_nCurrentHint + 1);
             WritePrivateProfileStringA("Game Options",
                 "Current Loading Hint",
                 sOutputString,
@@ -410,7 +410,6 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
             m_vidFont.GetRes()->Release();
             m_vidFont.Unload();
             m_initialsFont.GetRes()->Release();
-            m_initialsFont.Unload();
             m_parchmentFont.GetRes()->Release();
             m_parchmentFont.Unload();
             m_mosMinibarSkull.GetRes()->Release();
@@ -663,7 +662,6 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                                 TRUE);
 
                             sTemp.Format("%d", nSecondsToTimeout);
-                            sTemp = strRes.szText;
                             pVidInf->BKTextOut(&m_vidFont,
                                 sTemp,
                                 PROGRESSBAR_TIMEOUT_CENTER_X - m_vidFont.GetStringLength(sTemp, TRUE) / 2,
@@ -678,7 +676,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
 
                     for (SHORT nColumn = 0; nColumn < 2; nColumn++) {
                         for (SHORT nRow = 0; nRow < 3; nRow++) {
-                            SHORT nPlayerIndex = nColumn * 2 + nRow;
+                            SHORT nPlayerIndex = nColumn * 3 + nRow;
                             CString sPlayerName;
                             BOOLEAN bWaitingArea;
                             LONG nWaitReason;
@@ -975,7 +973,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                             INT nFontHeight;
                             switch (nLines) {
                             case 2:
-                                nFontHeight = m_vidFont.GetFontHeight(TRUE);
+                                nFontHeight = m_vidFont.GetFontHeight(TRUE) / 2; // sar ebx,1 (0x442786)
                                 pVidInf->BKTextOut(&m_vidFont,
                                     sStrings[0],
                                     UPDATE_TEXT_X - m_vidFont.GetStringLength(sStrings[0], TRUE) / 2,
@@ -1034,7 +1032,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                                 pVidInf->BKTextOut(&m_vidFont,
                                     sStrings[2],
                                     UPDATE_TEXT_X - m_vidFont.GetStringLength(sStrings[2], TRUE) / 2,
-                                    UPDATE_TEXT_Y + nFontHeight,
+                                    UPDATE_TEXT_Y + nFontHeight / 2,
                                     clipRect,
                                     0,
                                     TRUE);
@@ -1053,6 +1051,11 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                         }
 
                         pVidInf->BKUnlock();
+                    } else {
+                        // Without the mark below (0x4422a7..0x4422e5).
+                        pVidInf->Flip(FALSE);
+                        renderLock.Unlock();
+                        return;
                     }
                 }
 
@@ -1061,8 +1064,11 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                 m_nScreensDrawn = 0;
             }
         }
+
+        // Only a progress step marks it (0x442821); showing and hiding the
+        // screen leave by 0x44148d.
+        dword_8D0BA8 = TRUE;
     }
 
     renderLock.Unlock();
-    dword_8D0BA8 = TRUE;
 }
