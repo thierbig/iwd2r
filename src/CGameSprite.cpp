@@ -19540,7 +19540,7 @@ void CGameSprite::FeedBack(WORD nFeedBackId, LONG a3, LONG a4, LONG a5, LONG a6,
             }
 
             if (strRes.szText != "") {
-                sText1 = strRes.szText + " " + sText2 + sText1;
+                sText1 = strRes.szText + sText2 + sText1;
             }
 
             if (a3 == 1) {
