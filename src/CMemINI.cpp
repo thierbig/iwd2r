@@ -181,9 +181,12 @@ int CMemINI::Load(const CString& source)
     }
 
     // NOTE: Uninline.
-    res.Rewind();
+    if (!res.Rewind()) {
+        return 0;
+    }
 
-    CMemINISection* section;
+    // No section yet (0x6A114E): a value above the first section is skipped.
+    CMemINISection* section = NULL;
     while (!res.IsEOF()) {
         CString str = res.GetLine();
         str.TrimLeft();
@@ -225,6 +228,9 @@ int CMemINI::Load(const CString& source)
         mpLastSection = reinterpret_cast<CMemINISection*>(GetHead());
     }
 
+    // The demand Rewind left on the file (0x6A1395).
+    res.Release();
+
     return values;
 }
 
@@ -240,10 +246,11 @@ CMemINIRes::CMemINIRes()
 }
 
 // NOTE: Inlined.
-void CMemINIRes::Rewind()
+BOOL CMemINIRes::Rewind()
 {
     mDataLength = GetDataSize();
     mpData = GetData();
+    return mpData != NULL;
 }
 
 // 0x6A1440

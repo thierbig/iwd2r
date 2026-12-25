@@ -62,7 +62,7 @@ class CMemINIRes : public CResHelper<CResINI, 2050> {
 public:
     CMemINIRes();
     BOOL IsEOF() const { return mEOF; }
-    void Rewind();
+    BOOL Rewind();
     CString GetLine();
     BYTE* GetData();
     DWORD GetDataSize();
