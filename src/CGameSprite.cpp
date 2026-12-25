@@ -34534,10 +34534,9 @@ BOOL CGameSprite::sub_763150(UINT nFeatNumber)
         if (m_derivedStats.m_nSTR >= 13) {
             if (sub_763150(CGAMESPRITE_FEAT_POWER_ATTACK)) {
                 INT nValue = GetFeatValue(CGAMESPRITE_FEAT_CLEAVE);
-                if (nValue == 1 || nValue == 2) {
-                    if (m_baseStats.m_attackBase >= 4) {
-                        return TRUE;
-                    }
+                if (nValue == 1
+                    || (nValue == 2 && static_cast<signed char>(m_baseStats.m_attackBase) >= 4)) {
+                    return TRUE;
                 }
             }
         }
