@@ -12430,7 +12430,7 @@ void CGameSprite::AutoPause(DWORD type)
                     break;
                 }
             } else {
-                strPause = 17324; // "Auto-Paused: Unknown Reason"
+                return;
             }
 
             CScreenWorld* pWorld = g_pBaldurChitin->GetScreenWorld();
