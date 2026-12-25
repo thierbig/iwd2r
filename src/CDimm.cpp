@@ -2167,7 +2167,8 @@ BOOL CDimm::RemoveFromDirectoryList(const CString& sDirName, BOOL bRescan)
     POSITION pos = m_lDirectories.GetHeadPosition();
     while (pos != NULL) {
         sCurrentDirName = m_lDirectories.GetAt(pos);
-        if (sResolvedDirName == sCurrentDirName) {
+        // Without case, like AddToDirectoryList (_mbsicmp, 0x787DAF).
+        if (sResolvedDirName.CompareNoCase(sCurrentDirName) == 0) {
             break;
         }
 

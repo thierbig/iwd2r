@@ -3914,7 +3914,7 @@ void CInfinity::AIUpdate()
                 || g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
                 if (g_pBaldurChitin->GetObjectGame()->GetOptions()->m_bWeatherEnabled
                     && sndThunder.GetVolume() > 85
-                    && rand() % 100 < m_lightningStrikeProb) {
+                    && rand() % 100 <= m_lightningStrikeProb) { // 0x5D22CE
                     m_pArea->OnLightningStrike();
                 }
             }

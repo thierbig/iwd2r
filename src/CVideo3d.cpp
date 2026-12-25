@@ -1910,9 +1910,11 @@ void CVidMode::RenderTint3d(COLORREF rgbTint, const CRect& rClip)
 
     BYTE nBrightnessCorrection = g_pChitin->GetCurrentVideoMode()->m_nBrightnessCorrection;
     if (nBrightnessCorrection != 0) {
-        r = ~((~nBrightnessCorrection * ~r) >> 8);
-        g = ~((~nBrightnessCorrection * ~g) >> 8);
-        b = ~((~nBrightnessCorrection * ~b) >> 8);
+        // The exe inverts bytes (0x7BD2CA, 0x7BD2E1).
+        BYTE nInv = static_cast<BYTE>(~nBrightnessCorrection);
+        r = ~((nInv * static_cast<BYTE>(~r)) >> 8);
+        g = ~((nInv * static_cast<BYTE>(~g)) >> 8);
+        b = ~((nInv * static_cast<BYTE>(~b)) >> 8);
     }
 
     BYTE nGammaCorrection = g_pChitin->GetCurrentVideoMode()->m_nGammaCorrection;
@@ -1963,9 +1965,9 @@ void CVidMode::RenderFlash3d(COLORREF rgbTint, const CRect& rClip)
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
     CVideo3d::glBegin(GL_QUADS);
-    CVideo3d::glColor4f(static_cast<float>(GetRValue(rgbTint)) / 256.0f,
-        static_cast<float>(GetGValue(rgbTint)) / 256.0f,
-        static_cast<float>(GetBValue(rgbTint)) / 256.0f,
+    CVideo3d::glColor4f(static_cast<float>(GetRValue(rgbTint)) / 255.0f,
+        static_cast<float>(GetGValue(rgbTint)) / 255.0f,
+        static_cast<float>(GetBValue(rgbTint)) / 255.0f,
         1.0f);
     CVideo3d::glVertex3f(static_cast<float>(rClip.left) + CVideo3d::SUB_PIXEL_SHIFT,
         static_cast<float>(rClip.top) + CVideo3d::SUB_PIXEL_SHIFT,
@@ -1980,9 +1982,6 @@ void CVidMode::RenderFlash3d(COLORREF rgbTint, const CRect& rClip)
         static_cast<float>(rClip.top) + CVideo3d::SUB_PIXEL_SHIFT,
         0.0f);
     CVideo3d::glEnd();
-    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
-
-    CVideo3d::glDisable(GL_BLEND);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 }
 
@@ -2280,10 +2279,10 @@ BOOL CVidInf::DestroySurfaces3d(CVidMode* pNextVidMode)
     CVideo3d::glDeleteTextures(1, &texture1);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
-    GLuint texture2 = 5;
+    GLuint texture2 = 6; // 0x7BE21A
     CVideo3d::glDeleteTextures(1, &texture2);
 
-    GLuint texture3 = 6;
+    GLuint texture3 = 7; // 0x7BE224
     CVideo3d::glDeleteTextures(1, &texture3);
 
     for (int index = 0; index < m_nVRamSurfaces; index++) {
@@ -2441,15 +2440,16 @@ void CVidMode::AddDisposableTexture(INT nTextureId)
     CSingleLock lock(&m_disposableTexturesCritSect, FALSE);
     lock.Lock(INFINITE);
 
+    // GetNext has already moved past the entry it returns, so the position
+    // cannot tell whether the last entry matched (0x7BED9F skips the add).
+    BOOL bFound = FALSE;
     POSITION pos = m_lDisposableTextureIds.GetHeadPosition();
-    while (pos != NULL) {
+    while (pos != NULL && !bFound) {
         INT nCurrTextureId = static_cast<INT>(reinterpret_cast<INT_PTR>(m_lDisposableTextureIds.GetNext(pos)));
-        if (nCurrTextureId == nTextureId) {
-            break;
-        }
+        bFound = nCurrTextureId == nTextureId;
     }
 
-    if (pos == NULL) {
+    if (!bFound) {
         m_lDisposableTextureIds.AddTail(reinterpret_cast<INT*>(nTextureId));
     }
 
