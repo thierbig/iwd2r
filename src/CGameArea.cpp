@@ -6249,7 +6249,8 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
                 int height = abs(m_selectSquare.Height());
 
                 CSize axes;
-                axes.cx = static_cast<LONG>(sqrt(width * width + (4 * height / 3) * (4 * height / 3)));
+                // The length is rounded to nearest (fadd 0.5 at 0x477D0B).
+                axes.cx = static_cast<LONG>(sqrt(static_cast<double>(width * width + (4 * height / 3) * (4 * height / 3))) + 0.5);
                 axes.cy = 3 * axes.cx / 4;
                 m_cInfinity.DrawEllipse(m_moveDest, axes, RGB(0, 255, 0));
             }

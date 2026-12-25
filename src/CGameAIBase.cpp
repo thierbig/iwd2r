@@ -1805,7 +1805,9 @@ SHORT CGameAIBase::ExecuteAction()
         // above the base m_hitPoints (0x4515D7-0x4515E0 otherwise jumps to
         // the release tail without a store); with specifics2 != 0 the value
         // is the current base m_hitPoints itself. The store truncates through
-        // __ftol into the base m_hitPoints word (0x45161C-0x45162F).
+        // __ftol into the base m_hitPoints word (0x45161C-0x45162F). Both
+        // products of two floats stay on the x87 stack, so they are exact
+        // (0x4515D3, 0x45161C): 35 percent of 100 is 34, not 35.
         pTarget = GetTargetShareType(CGameObject::TYPE_SPRITE);
         if (pTarget == NULL) {
             // 0x45150E: the 0x44E1DB tail forces ACTION_DONE before the
@@ -1834,7 +1836,7 @@ SHORT CGameAIBase::ExecuteAction()
         if (m_curAction.GetSpecifics2() == 0) {
             float fBaseHitPoints = static_cast<float>(pSprite->GetBaseStats()->m_hitPoints);
             float fMaxHitPoints = static_cast<float>(pSprite->GetDerivedStats()->m_nMaxHitPoints);
-            if (fMaxHitPoints * fPercent <= fBaseHitPoints) {
+            if (static_cast<double>(fMaxHitPoints) * fPercent <= fBaseHitPoints) {
                 // 0x4515E0: done without storing.
                 returnValue = ACTION_DONE;
                 goto release;
@@ -1844,7 +1846,7 @@ SHORT CGameAIBase::ExecuteAction()
             fValue = static_cast<float>(pSprite->GetBaseStats()->m_hitPoints);
         }
 
-        pSprite->GetBaseStats()->m_hitPoints = static_cast<SHORT>(fValue * fPercent);
+        pSprite->GetBaseStats()->m_hitPoints = static_cast<SHORT>(static_cast<double>(fValue) * fPercent);
         returnValue = ACTION_DONE;
         goto release;
     }
