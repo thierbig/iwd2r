@@ -157,6 +157,26 @@ const CResRef CInfinity::THUNDERRESREFS[3] = {
     CResRef("Amb_E13f"),
 };
 
+// iwd2r: DEVIATION. All areas share one pool of video memory tiles, and it
+// points back into their tile sets. The exe has no lock for it: when the AI
+// thread deletes the area the party left while the main thread draws the first
+// frame of the new one, ClearAll (0x5CBF30) can write to a tile just freed.
+// Innermost lock: nothing else is locked and nobody is waited for under it.
+struct VRamPoolGuard {
+    struct Lock {
+        CRITICAL_SECTION cs;
+        Lock() { InitializeCriticalSection(&cs); }
+    };
+    static Lock m_lock;
+
+    VRamPoolGuard() { EnterCriticalSection(&(m_lock.cs)); }
+    ~VRamPoolGuard() { LeaveCriticalSection(&(m_lock.cs)); }
+    VRamPoolGuard(const VRamPoolGuard&) = delete;
+    VRamPoolGuard& operator=(const VRamPoolGuard&) = delete;
+};
+
+VRamPoolGuard::Lock VRamPoolGuard::m_lock;
+
 // NOTE: Inlined.
 CInfTileSet::CInfTileSet()
 {
@@ -199,6 +219,8 @@ CInfTileSet::~CInfTileSet()
 // 0x5CB090
 int CInfTileSet::AttachToVRam(int nTile)
 {
+    VRamPoolGuard guard;
+
     if (m_pVRamPool == NULL) {
         return -1;
     }
@@ -228,6 +250,8 @@ int CInfTileSet::AttachToVRam(int nTile)
 // 0x5CB190
 int CInfTileSet::DetachFromVRam(int nTile)
 {
+    VRamPoolGuard guard;
+
     if (m_pVRamPool == NULL) {
         return -1;
     }
@@ -523,9 +547,8 @@ BOOL CInfTileSet::SetResID(RESID nNewID, CResRef cResRef, RESID nNewDualID, CRes
                 }
             }
 
-            g_pChitin->cDimm.Dump(m_pResTiles[index], 1, 0);
-
             if (m_pResTiles[index] != NULL) {
+                g_pChitin->cDimm.Dump(m_pResTiles[index], 1, 0);
                 delete m_pResTiles[index];
                 m_pResTiles[index] = NULL;
             }
@@ -862,6 +885,8 @@ BOOL CVRamPool::AttachSurfaces(CVidMode* pVidMode)
         return FALSE;
     }
 
+    VRamPoolGuard guard;
+
     m_pSurfaces = pVidInf->m_pVRamSurfaces;
     m_nVTiles = pVidInf->m_nVRamSurfaces;
     m_pTileDefs = reinterpret_cast<TileDefinition*>(malloc(sizeof(TileDefinition) * m_nVTiles));
@@ -878,6 +903,8 @@ BOOL CVRamPool::AttachSurfaces(CVidMode* pVidMode)
 // 0x5CBF30
 void CVRamPool::ClearAll()
 {
+    VRamPoolGuard guard;
+
     for (int index = 0; index < m_nVTiles; index++) {
         if (m_pTileDefs[index].pTileSet != NULL) {
             m_pTileDefs[index].pTileSet->m_pResTiles[m_pTileDefs[index].nTile]->m_nVRamTile = -1;
@@ -892,6 +919,8 @@ void CVRamPool::ClearAll()
 // 0x5CBF90
 BOOL CVRamPool::DetachSurfaces()
 {
+    VRamPoolGuard guard;
+
     // NOTE: Uninline.
     ClearAll();
 
@@ -909,6 +938,8 @@ BOOL CVRamPool::DetachSurfaces()
 // 0x5CC010
 void CVRamPool::InvalidateAll()
 {
+    VRamPoolGuard guard;
+
     for (int index = 0; index < m_nVTiles; index++) {
         if (m_pTileDefs[index].pTileSet != NULL) {
             m_pTileDefs[index].pTileSet->m_pResTiles[m_pTileDefs[index].nTile]->m_nVRamFlags &= ~0x2;
@@ -950,6 +981,8 @@ int CVRamPool::AssociateTile(CInfTileSet* pTileSet, int nTile)
 // NOTE: Inlined.
 BOOL CVRamPool::EmptyTile(int nVTile)
 {
+    VRamPoolGuard guard;
+
     if (nVTile < 0 || nVTile >= m_nVTiles) {
         return FALSE;
     }

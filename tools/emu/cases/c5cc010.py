@@ -39,6 +39,14 @@ CASE = {
     'returns': 'void',
 }
 
+# Ours locks the pool of video memory tiles (VRamPoolGuard); the exe does not.
+CASE.setdefault('extra', {}).update({
+    'own0_ours': ('map', '?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+    'own1_ours': ('map', '?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+})
+_OWN = (('EnterCriticalSection', 'own0_ours', 1, 0),
+        ('LeaveCriticalSection', 'own1_ours', 1, 0),)
+
 
 def _offs(side, pe):
     """(vtiles_off, defs_off, ntile_off, ptset_off, restiles_off, flags_off)."""
@@ -86,6 +94,11 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(rA + fl_off, p('<I', 0xA5A5A5FF))
     if inp.get('bit'):
         m.uc.mem_write(rB + fl_off, p('<I', 0x2))
+    if side == 'ours':
+        for name, key, nargs, ret in _OWN:
+            m.add_stub({'name': name, 'kind': 'code', 'addr': addrs[key],
+                        'conv': 'cdecl', 'nargs': nargs, 'pop': 0,
+                        'inline_ok': True, 'default': {'ret': ret}})
     return m
 
 
