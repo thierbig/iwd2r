@@ -824,6 +824,8 @@ void CGameDoor::SetCursor(LONG nToolTip)
                         nNewCursor = 26;
                     }
 
+                    g_pBaldurChitin->GetObjectCursor()->SetCursor(nNewCursor, FALSE);
+
                     SHORT nPortrait = g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter();
 
                     // NOTE: Uninline.
