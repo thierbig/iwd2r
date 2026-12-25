@@ -6809,7 +6809,7 @@ void CGameSprite::SetCharacterToolTip(CUIControlBase* pControl)
             } else {
                 g_pBaldurChitin->GetObjectCursor()->SetToolTip(-1,
                     NULL,
-                    m_sName + "\n" + strRes.szText);
+                    m_sName);
             }
         }
     }
