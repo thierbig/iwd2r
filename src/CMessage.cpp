@@ -3779,7 +3779,9 @@ BOOL CBaldurMessage::ObjectAdd(LONG localObjectID, BYTE nObjectType, BYTE* pObje
         + sizeof(DWORD)
         + dwObjectDataSize;
     pByteMessage = CreateBuffer(dwSize);
-    if (pByteMessage != NULL) {
+    // The exe bails on a NULL buffer (0x42FF04 `test ebx,ebx`,
+    // 0x42FF06 `je` to the FALSE tail) and proceeds on success.
+    if (pByteMessage == NULL) {
         return FALSE;
     }
 
