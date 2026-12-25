@@ -2313,7 +2313,9 @@ CStringList* CBaldurChitin::GetPlayedMovies()
 
     CStringList* pStringList = new CStringList();
 
-    // NOTE: Original code is slightly different, but does the same thing.
+    // The three paths are built from the first key of [Movies], not from the
+    // key being visited (0x4266DC takes the start of the buffer), as in the
+    // original. A negative value counts as not played (0x426853).
     CString sMovieName;
     CString sResolvedFileName;
     CString sFileName;
@@ -2326,7 +2328,7 @@ CStringList* CBaldurChitin::GetPlayedMovies()
         BOOL bFound = FALSE;
 
         sFileName = "hd0:\\override\\";
-        sFileName += sMovieName;
+        sFileName += buffer;
         sFileName += ".mve";
 
         if (g_pChitin->lAliases.ResolveFileName(sFileName, sResolvedFileName) == TRUE) {
@@ -2339,7 +2341,7 @@ CStringList* CBaldurChitin::GetPlayedMovies()
 
         if (!bFound) {
             sFileName = "hd0:\\data\\";
-            sFileName += sMovieName;
+            sFileName += buffer;
             sFileName += ".mve";
 
             if (g_pChitin->lAliases.ResolveFileName(sFileName, sResolvedFileName) == TRUE) {
@@ -2352,7 +2354,7 @@ CStringList* CBaldurChitin::GetPlayedMovies()
 
             if (!bFound) {
                 sFileName = "cd2:\\data\\";
-                sFileName += sMovieName;
+                sFileName += buffer;
                 sFileName += ".mve";
 
                 if (g_pChitin->lAliases.ResolveFileName(sFileName, sResolvedFileName) == TRUE) {
@@ -2365,7 +2367,7 @@ CStringList* CBaldurChitin::GetPlayedMovies()
             }
         }
 
-        if (GetPrivateProfileIntA("Movies", sMovieName, 0, GetIniFileName()) > 0 && bFound) {
+        if ((int)GetPrivateProfileIntA("Movies", sMovieName, 0, GetIniFileName()) > 0 && bFound) {
             pStringList->AddTail(sMovieName);
         }
 

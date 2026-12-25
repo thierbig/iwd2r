@@ -424,6 +424,9 @@ void CScreenMovies::StartMovies(INT nEngineState)
             m_pMovies->GetPrev(prev);
             m_pMovies->RemoveAt(pos);
             if (prev != NULL) {
+                // The one after the removed entry (0x647A23): from prev itself
+                // it would be listed twice and the rest be one off.
+                m_pMovies->GetNext(prev);
                 pos = prev;
             } else {
                 pos = m_pMovies->GetHeadPosition();

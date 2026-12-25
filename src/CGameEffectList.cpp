@@ -154,6 +154,7 @@ ULONG CGameEffectList::Marshal(BYTE** ptrPtr, BYTE version, BOOL moreThenPermane
                         effect.effectID = static_cast<WORD>(node->m_effectID);
                         effect.spellLevel = static_cast<BYTE>(node->m_spellLevel);
                         effect.targetType = static_cast<BYTE>(node->m_targetType);
+                        effect.effectAmount = node->m_effectAmount;
                         effect.dwFlags = node->m_dwFlags;
                         effect.durationType = static_cast<WORD>(node->m_durationType);
                         effect.duration = node->m_duration;

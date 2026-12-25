@@ -76,7 +76,7 @@ namespace {
                 SDL_RenderTexture(renderer_, texture_, nullptr, nullptr);
                 int ow = 0;
                 int oh = 0;
-                if (SDL_GetCurrentRenderOutputSize(renderer_, &ow, &oh)) {
+                if (SDL_GetRenderOutputSize(renderer_, &ow, &oh)) {
                     const SDL_FRect d = WholeFrameRect(textureWidth_, textureHeight_, ow, oh, letterbox);
                     Place(region.frame, d, region.ui);
                 }
@@ -97,7 +97,7 @@ namespace {
             int oh = 0;
             int ww = 0;
             int wh = 0;
-            if (SDL_GetCurrentRenderOutputSize(renderer_, &ow, &oh) && SDL_GetWindowSize(window_, &ww, &wh) && ww > 0 && wh > 0) {
+            if (SDL_GetRenderOutputSize(renderer_, &ow, &oh) && SDL_GetWindowSize(window_, &ww, &wh) && ww > 0 && wh > 0) {
                 px = static_cast<float>(ow) / static_cast<float>(ww);
                 py = static_cast<float>(oh) / static_cast<float>(wh);
             }
@@ -110,7 +110,7 @@ namespace {
 
         bool OutputSize(int* w, int* h) override
         {
-            return frameReady_ && renderer_ && SDL_GetCurrentRenderOutputSize(renderer_, w, h) && *w > 0 && *h > 0;
+            return frameReady_ && renderer_ && SDL_GetRenderOutputSize(renderer_, w, h) && *w > 0 && *h > 0;
         }
 
         // The overlay as one texture the output's size, premultiplied,

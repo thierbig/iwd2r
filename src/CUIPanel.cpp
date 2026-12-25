@@ -9,6 +9,7 @@
 #include "CVidInf.h"
 #include "CVidPoly.h"
 #include "ScreenLayout.h"
+#include "render/chapter_art.h"
 
 // 0x4D2750
 CUIPanel::CUIPanel(CUIManager* manager, UI_PANELHEADER* panelInfo)
@@ -385,6 +386,7 @@ void CUIPanel::Render()
                 0x1,
                 FALSE);
         }
+        render::chapter_art::Draw(this, rDirty);
 
         POSITION pos = m_lControls.GetHeadPosition();
         while (pos != NULL) {

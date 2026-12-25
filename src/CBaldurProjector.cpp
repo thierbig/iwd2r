@@ -6,6 +6,7 @@
 #include "CScreenWorld.h"
 #include "CUtil.h"
 #include "CVidInf.h"
+#include "platform/movie.h"
 
 // 0x8CFF2C
 BOOLEAN CBaldurProjector::byte_8CFF2C;
@@ -51,7 +52,9 @@ void CBaldurProjector::sub_43E300(HBINK bnk)
         // 0x43E3F7: advance the movie-subtitle overlay one frame (the exe's
         // single NULL test at 0x43E3FE also guards the composite below).
         if (pProjectorSubtitles != NULL) {
-            pProjectorSubtitles->field_4++;
+            // iwd2r: an HD pack movie is timed by its pictures, not by the
+            // number of updates (platform/movie.h).
+            pProjectorSubtitles->field_4 = platform::movie::SubtitleFrame(pProjectorSubtitles->field_4 + 1);
 
             if (pProjectorSubtitles->m_pLines != NULL) {
                 CProjectorSubtitlesLine* pLine = &pProjectorSubtitles->m_pLines[pProjectorSubtitles->field_C];
@@ -96,6 +99,7 @@ void CBaldurProjector::sub_43E300(HBINK bnk)
             CVidMode* pVidMode = g_pChitin->pActiveEngine->pVidMode;
 
             pSurface->BltFast(nDestXWide, nBandY, pVidMode->pSurfaces[8], &pProjectorSubtitles->rcRect, DDBLTFAST_WAIT);
+            platform::movie::SetBand(nDestXWide, nBandY, pProjectorSubtitles->rcRect.right, pProjectorSubtitles->rcRect.bottom);
         }
 
         m_pfnBinkDoFrame(bnk);

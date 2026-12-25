@@ -9,6 +9,7 @@
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
 #include "platform/input_settings.h"
+#include "platform/movie.h"
 #include "platform/present.h"
 #include "platform/replay.h"
 #include "platform/script.h"
@@ -385,6 +386,12 @@ void Translate(const SDL_Event& e, bool& displayChanged)
             }
             return;
         }
+        // Ctrl+Shift+M switches the HD pack's maps (platform/map_layer.h).
+        if (e.key.scancode == SDL_SCANCODE_M && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
+            if (!e.key.repeat)
+                std::fprintf(stderr, "maps: %s\n", platform::map_layer::Toggle() ? "HD" : "original");
+            return;
+        }
         // Auto-repeat is not a new press: the engine times its own repeat.
         if (!e.key.repeat)
             MarkKeyPressed(e.key.scancode);
@@ -432,6 +439,8 @@ void PumpEvents()
     // The engine switches screens (world, full UI) and the world screen its
     // view size between pumps; the regions follow before the next present.
     RefreshRegions();
+    if (platform::movie::TakeDue())
+        platform::present::MarkPrimaryDirty();
     platform::present::PresentIfDirty();
     CheckSmoke();
     // The control channel and the script run once per presented frame (the

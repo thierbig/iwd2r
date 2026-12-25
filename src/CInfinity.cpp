@@ -16,6 +16,7 @@
 #include "CVideo3d.h"
 #include "CVisibility.h"
 #include "render/api.h"
+#include "render/hd_map.h"
 #include "render/smooth_creatures.h"
 
 // 0x851928
@@ -408,6 +409,9 @@ BOOL CInfTileSet::Render(CVidMode* pVidMode, INT nSurface, INT nTile, INT nStenc
             dwFlags);
     }
 
+    // DEVIATION: HD Pack (an iwd2r option, off by default): the pack's maps
+    // are laid over the presented image; the tile itself is drawn as before.
+    render::hd_map::Note(*this, nSurface, nTile, x, y, rDest);
     return RenderToSecondary(pSurface, nSurface, rDest, x, y, dwFlags, nColorKey);
 }
 
@@ -2432,6 +2436,7 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
 
     // DEVIATION: Smooth Creatures, as in FXBltFrom: a new frame starts.
     render::smooth_creatures::BeginFrame();
+    render::hd_map::BeginFrame();
 
     if (m_bRenderMessage) {
         return RenderMessageScreen(pNewVidMode, nSurface);
@@ -2776,6 +2781,9 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
             }
         }
     }
+
+    // DEVIATION: HD Pack, as in CInfTileSet::Render: the ground is complete.
+    render::hd_map::EndTiles(pVidMode);
 
     if (m_bScreenShake) {
         if (bWorldTimerActive

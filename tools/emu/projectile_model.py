@@ -50,7 +50,10 @@ FUNCS = {
     'IsFriend': (0x585230, None, C, 2),
     'IsEnemy': (0x5852A0, '?sub_5852A0@IcewindMisc@@SAEPAVCGameSprite@@0@Z', C, 2),
     'SpellHit': (0x560310, '?DecodeSpellHitProjectile@CProjectile@@SAPAV1@IPAVCGameSprite@@E@Z', C, 3),
-    'FireMessage': (0x500470, '??0CMessageFireProjectile@@QAE@GJABVCPoint@@JJJE@Z', T, 7),
+    # ours mangles the int params H where the exe spells long J (same 7-arg
+    # thiscall ABI); the exe spelling ??0...GJABVCPoint@@JJJE@Z is NOT in our
+    # map (CMessage.obj: ??0CMessageFireProjectile@@QAE@GHABVCPoint@@HHHE@Z)
+    'FireMessage': (0x500470, '??0CMessageFireProjectile@@QAE@GHABVCPoint@@HHHE@Z', T, 7),
     'GetSourcePosition': (0x52A640, '?GetSourcePosition@CProjectile@@SAXHAAVCPoint@@E@Z', C, 3),
     'GameDelete': (0x59A530, None, T, 4),
     'BaseDtor': (0x7A8E20, None, T, 0),
