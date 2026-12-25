@@ -9778,6 +9778,11 @@ BOOLEAN CBaldurMessage::GetGameSpyQueryInfo(CString& sResponse)
     // NOTE: Uninline.
     INT nChapter = g_pBaldurChitin->GetObjectGame()->GetCurrentChapter();
 
+    // 0x43C94D: a negative chapter counts as 0.
+    if (nChapter < 0) {
+        nChapter = 0;
+    }
+
     sResRef = "chapters";
     CList<DWORD, DWORD>* pList = g_pBaldurChitin->GetObjectGame()->GetRuleTables().GetChapterText(CResRef(sResRef), nChapter);
 
@@ -13551,6 +13556,86 @@ BYTE CMessageDisplayText::GetMsgSubType()
     // The original reads the subtype table byte at 0x84CEE7 (0x84CED7 + 16),
     // which holds 16.
     return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_DISPLAY_TEXT;
+}
+
+// 0x4FC170
+void CMessageDisplayText::MarshalMessage(BYTE** pData, DWORD* dwSize)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 8454
+    UTIL_ASSERT(pData != NULL && dwSize != NULL);
+
+    CGameObject* pObject;
+
+    BYTE rc;
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    // A target that is gone is no reason not to show the text (0x4FC230).
+    PLAYER_ID remotePlayerID = 0;
+    LONG remoteObjectID = CGameObjectArray::INVALID_INDEX;
+    if (rc == CGameObjectArray::SUCCESS) {
+        remotePlayerID = pObject->m_remotePlayerID;
+        remoteObjectID = pObject->m_remoteObjectID;
+
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+    }
+
+    *dwSize = sizeof(PLAYER_ID)
+        + sizeof(LONG)
+        + sizeof(SHORT);
+    *dwSize += m_name.GetLength() + sizeof(SHORT);
+    *dwSize += m_text.GetLength()
+        + sizeof(COLORREF)
+        + sizeof(COLORREF)
+        + sizeof(LONG)
+        + sizeof(BOOLEAN);
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 8484
+    UTIL_ASSERT(*dwSize <= STATICBUFFERSIZE);
+
+    DWORD cnt = 0;
+
+    *reinterpret_cast<PLAYER_ID*>(*pData + cnt) = remotePlayerID;
+    cnt += sizeof(PLAYER_ID);
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = remoteObjectID;
+    cnt += sizeof(LONG);
+
+    *reinterpret_cast<SHORT*>(*pData + cnt) = static_cast<SHORT>(m_name.GetLength());
+    cnt += sizeof(SHORT);
+
+    memcpy(*pData + cnt, static_cast<LPCTSTR>(m_name), m_name.GetLength());
+    cnt += m_name.GetLength();
+
+    *reinterpret_cast<SHORT*>(*pData + cnt) = static_cast<SHORT>(m_text.GetLength());
+    cnt += sizeof(SHORT);
+
+    memcpy(*pData + cnt, static_cast<LPCTSTR>(m_text), m_text.GetLength());
+    cnt += m_text.GetLength();
+
+    *reinterpret_cast<COLORREF*>(*pData + cnt) = m_nameColor;
+    cnt += sizeof(COLORREF);
+
+    *reinterpret_cast<COLORREF*>(*pData + cnt) = m_textColor;
+    cnt += sizeof(COLORREF);
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = m_marker;
+    cnt += sizeof(LONG);
+
+    *reinterpret_cast<BOOLEAN*>(*pData + cnt) = m_moveToTop;
+    cnt += sizeof(BOOLEAN);
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 8535
+    UTIL_ASSERT(cnt == *dwSize);
 }
 
 // 0x4FC390
@@ -18746,6 +18831,90 @@ BYTE CMessageSetPath::GetMsgType()
 BYTE CMessageSetPath::GetMsgSubType()
 {
     return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_SET_PATH;
+}
+
+// 0x508120
+void CMessageSetPath::MarshalMessage(BYTE** pData, DWORD* dwSize)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 19169
+    UTIL_ASSERT(pData != NULL && dwSize != NULL);
+
+    CGameObject* pObject;
+
+    BYTE rc;
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        *dwSize = 0;
+        return;
+    }
+
+    PLAYER_ID remotePlayerID = pObject->m_remotePlayerID;
+    LONG remoteObjectID = pObject->m_remoteObjectID;
+    BYTE nAreaLength = static_cast<BYTE>(m_sAreaString.GetLength());
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    *dwSize = sizeof(PLAYER_ID)
+        + sizeof(LONG)
+        + sizeof(BYTE)
+        + nAreaLength
+        + sizeof(LONG)
+        + sizeof(SHORT)
+        + sizeof(SHORT)
+        + sizeof(LONG)
+        + sizeof(LONG);
+    *dwSize += sizeof(LONG) * m_nPath;
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 19198
+    UTIL_ASSERT(*dwSize <= STATICBUFFERSIZE);
+
+    DWORD cnt = 0;
+
+    *reinterpret_cast<PLAYER_ID*>(*pData + cnt) = remotePlayerID;
+    cnt += sizeof(PLAYER_ID);
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = remoteObjectID;
+    cnt += sizeof(LONG);
+
+    *reinterpret_cast<BYTE*>(*pData + cnt) = nAreaLength;
+    cnt += sizeof(BYTE);
+
+    memcpy(*pData + cnt, static_cast<LPCTSTR>(m_sAreaString), nAreaLength);
+    cnt += nAreaLength;
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = m_position;
+    cnt += sizeof(LONG);
+
+    *reinterpret_cast<SHORT*>(*pData + cnt) = m_nPath;
+    cnt += sizeof(SHORT);
+
+    *reinterpret_cast<SHORT*>(*pData + cnt) = m_currPath;
+    cnt += sizeof(SHORT);
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = m_currDest.x;
+    cnt += sizeof(LONG);
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = m_currDest.y;
+    cnt += sizeof(LONG);
+
+    if (m_nPath > 0) {
+        memcpy(*pData + cnt, m_pPath, sizeof(LONG) * m_nPath);
+        cnt += sizeof(LONG) * m_nPath;
+    }
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 19244
+    UTIL_ASSERT(cnt == *dwSize);
 }
 
 // 0x508320
@@ -31170,10 +31339,11 @@ void CMessageRemoveItem::Run()
 
             if ((m_slot - CGameSpriteEquipment::SLOT_WEAPON) / 2 == pSprite->m_nWeaponSet) {
                 pSprite->sub_726F20();
-            }
 
-            if (pGame->GetCharacterPortraitNum(pSprite->GetId()) == g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter()) {
-                pGame->GetButtonArray()->UpdateButtons();
+                // 0x5045A6 skips the button bar too for any other slot.
+                if (pGame->GetCharacterPortraitNum(pSprite->GetId()) == g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter()) {
+                    pGame->GetButtonArray()->UpdateButtons();
+                }
             }
         }
 
