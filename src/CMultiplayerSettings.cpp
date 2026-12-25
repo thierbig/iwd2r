@@ -418,7 +418,9 @@ void CMultiplayerSettings::Unmarshal(BYTE* pData, DWORD dwSize)
         bGoreTooHigh = TRUE;
     }
 
-    g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nGoreOption = nGoreOption;
+    // The host's value is only compared; a client's own option ends up off
+    // (0x517EBC-0x517EBE).
+    g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nGoreOption = 0;
 
     nStringLength = *reinterpret_cast<BYTE*>(pData + nMsgPtr);
     nMsgPtr += sizeof(BYTE);
