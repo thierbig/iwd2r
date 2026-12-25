@@ -15191,6 +15191,7 @@ BOOL CGameEffectWebHold::ApplyEffect(CGameSprite* pSprite)
 
             pSprite->GetDerivedStats()->m_spellStates[SPLSTATE_WEB] = true;
 
+            pSprite->GetDerivedStats()->m_nTHAC0 -= 2;
             AdjustDEX(pSprite, -4);
 
             // NOTE: Uninline
