@@ -153,18 +153,18 @@ void IcewindCProjectileWallTargetMap::SetCorners(const CPoint& ptSource, const C
 {
     SHORT nDirection = CGameSprite::GetDirection(CPoint(ptSource.x, 4 * ptSource.y / 3),
         CPoint(ptTarget.x, 4 * ptTarget.y / 3));
-    CPoint ptAhead = IcewindMisc::sub_584610(nDirection);
-    CPoint ptSide = IcewindMisc::sub_584610((nDirection + 4) % 16);
+    CPoint ptAhead = IcewindMisc::sub_584610(nDirection); // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
+    CPoint ptSide = IcewindMisc::sub_584610((nDirection + 4) % 16); // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
 
     // NOTE: The original reads the radius as a dword from +0x32 (0x55B095),
     // whose high half is field_34.
-    CPoint ptEnd1 = IcewindMisc::sub_5847B0(ptSource, ptSide.x, ptSide.y, m_nRange);
-    CPoint ptEnd2 = IcewindMisc::sub_5847B0(ptSource, -ptSide.x, -ptSide.y, m_nRange);
+    CPoint ptEnd1 = IcewindMisc::sub_5847B0(ptSource, ptSide.x, ptSide.y, m_nRange); // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
+    CPoint ptEnd2 = IcewindMisc::sub_5847B0(ptSource, -ptSide.x, -ptSide.y, m_nRange); // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
 
-    m_corners[0] = IcewindMisc::sub_5847B0(ptEnd1, ptAhead.x, ptAhead.y, field_36) - ptSource;
-    m_corners[1] = IcewindMisc::sub_5847B0(ptEnd1, -ptAhead.x, -ptAhead.y, field_36) - ptSource;
-    m_corners[2] = IcewindMisc::sub_5847B0(ptEnd2, -ptAhead.x, -ptAhead.y, field_36) - ptSource;
-    m_corners[3] = IcewindMisc::sub_5847B0(ptEnd2, ptAhead.x, ptAhead.y, field_36) - ptSource;
+    m_corners[0] = IcewindMisc::sub_5847B0(ptEnd1, ptAhead.x, ptAhead.y, field_36) - ptSource; // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
+    m_corners[1] = IcewindMisc::sub_5847B0(ptEnd1, -ptAhead.x, -ptAhead.y, field_36) - ptSource; // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
+    m_corners[2] = IcewindMisc::sub_5847B0(ptEnd2, -ptAhead.x, -ptAhead.y, field_36) - ptSource; // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
+    m_corners[3] = IcewindMisc::sub_5847B0(ptEnd2, ptAhead.x, ptAhead.y, field_36) - ptSource; // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
     field_3A = 1;
 }
 

@@ -5861,7 +5861,7 @@ void CProjectile85112C::DeliverEffects()
     if (pTarget->GetObjectType() == CGameObject::TYPE_SPRITE) {
         // NOTE: The original also asks 0x585230 here and drops the answer.
         DWORD nSavingThrow = 0;
-        if (IcewindMisc::sub_5852A0(static_cast<CGameSprite*>(pSource), static_cast<CGameSprite*>(pTarget)) == TRUE) {
+        if (IcewindMisc::sub_5852A0(static_cast<CGameSprite*>(pSource), static_cast<CGameSprite*>(pTarget)) == TRUE) { // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
             nSavingThrow = 0x8;
         }
 
@@ -6656,7 +6656,7 @@ void CProjectile851554::OnArrival()
         return;
     }
 
-    CGameEffect* pSplash = IcewindMisc::sub_585380(pSource, 0, 0, nDamage, 4, 0x8);
+    CGameEffect* pSplash = IcewindMisc::sub_585380(pSource, 0, 0, nDamage, 4, 0x8); // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
     pSplash->m_sourceRes = "SpWi422";
     AddEffect2(pSplash);
 
