@@ -223,7 +223,7 @@ void CTimerWorld::CheckForTriggerEventPast()
                 if (time >= TIME_APPROACHING_DUSK) {
                     pActiveArea->SetApproachingDusk();
                 }
-            } else if (time >= TIME_NIGHT && time < TIME_DAWN) {
+            } else if (time >= TIME_NIGHT || time < TIME_DAWN) {
                 pActiveArea->SetNight();
                 m_nLastPercentage = -1;
 
