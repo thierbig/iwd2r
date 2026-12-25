@@ -29577,16 +29577,14 @@ SHORT CGameSprite::UseItem(CGameAIBase* pTarget)
     // bytes. The port's own layout cannot reproduce those cross-type bytes,
     // so it applies the dead test where it is meaningful (sprites, whose
     // m_baseStats' general state is the original's field) and treats every
-    // non-sprite target as live. The arm drops the path only when this
-    // action already committed (field_7118, +0x7118 -- the same flag as the
-    // reach and facing arms, not m_pPath at +0x5382 as in UseItemPoint's
-    // drop paths). The ordinary in-range arm joins at the facing section
+    // non-sprite target as live. The arm drops the path when there is one
+    // (m_pPath, 0x746A69 reads +0x5382). The ordinary in-range arm joins at the facing section
     // without any message. Every live non-sprite target uses only the
     // caster's personal space; a live sprite adds both.
     BOOL targetDead = pTarget->GetObjectType() == CGameObject::TYPE_SPRITE
         && (static_cast<CGameSprite*>(pTarget)->m_baseStats.m_generalState & STATE_DEAD) != 0;
     if (targetDead) {
-        if (field_7118 != 0) {
+        if (m_pPath != NULL) {
             CMessage* message = new CMessageDropPath(m_id, m_id);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
