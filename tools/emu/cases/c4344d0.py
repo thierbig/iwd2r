@@ -26,8 +26,10 @@ host-match reset shows as three zeroing stores.
 
 Absorbed asymmetries (inline_ok): GetHostPlayerName -- exe inlines it
 into a -1 test on [chitin+0x10e0] plus two CString copy helpers
-(0x7fcd07 copy-ctor from the name-table entry, 0x7fcd57 ctor from the
-"" literal 0x8c5cf8; both stubbed exe-side only), ours calls the
+(0x7fcd07 operator=(CString const&) from the name-table entry -- the
+bytes self-assign-check [this] vs [arg] -- and 0x7fcd57
+operator=(char const*) assigning the "" literal 0x8c5cf8; both stubbed
+exe-side only), ours calls the
 out-of-line CNetwork method (stubbed ours-side, ret 0, CString& slot
 masked).  CString dtor runs on every exe arm including the closed bail;
 ours' ctor/dtor pair is partly elided -- dtor stub inline_ok both sides
@@ -50,8 +52,9 @@ Constants asserted from real image bytes both sides: MSG_TYPE_DIALOG 68
 [0x84CF51], MSG_SUBTYPE_DIALOG_CANCEL_REQUEST 67 [0x84CF54],
 SEND_GUARANTEED 0x200 [0x85E664]; ours via map statics.
 
-Sets: client arm with host id -1 (the "" literal ctor helper), client
-arm with a name-table id (the copy-ctor helper), the FLIP pair's host
+Sets: client arm with host id -1 (the "" literal operator= helper),
+client arm with a name-table id (the operator=(CString const&) helper),
+the FLIP pair's host
 side -- hosting 0 -> 1 flips ours' GetSessionHosting stub ret AND the
 planted [chit+0x1033] byte, so both sides leave the client arm (ssm
 call 1 -> 0, --verbose proof) -- with the id match (triplet reset),
@@ -92,8 +95,8 @@ CASE = {
         'dtor_orig': 0x7FCC1A,      # exe CString_Destruct
         'dtor_ours': ('map', '??1CString@@QAE@XZ'),
         'ctordef_ours': ('map', '??0CString@@QAE@XZ'),
-        'cctor_orig': 0x7FCD07,     # exe CString copy-ctor (name table)
-        'cstr_orig': 0x7FCD57,      # exe CString ctor from "" literal
+        'cctor_orig': 0x7FCD07,     # exe CString operator=(CString const&)
+        'cstr_orig': 0x7FCD57,      # exe CString operator=(char const*)
         'gso_ours': ('map', '?GetSessionOpen@CNetwork@@QAEEXZ'),
         'gsh_ours': ('map', '?GetSessionHosting@CNetwork@@QAEEXZ'),
         'gog_ours': ('map', '?GetObjectGame@CBaldurChitin@@QAEPAVCInfGame@@XZ'),
@@ -203,11 +206,11 @@ def build(side, inp, pe, addrs, ctx):
         # exe inlines GetHostPlayerName as a -1 test plus two CString
         # copy helpers into the sHostName temp; both absorbed (ours has
         # no matching calls -- it runs the out-of-line method instead).
-        m.add_stub({'name': 'CString::CString(CString const&)', 'kind': 'code',
+        m.add_stub({'name': 'CString::operator=(CString const&)', 'kind': 'code',
                     'addr': addrs['cctor_orig'], 'conv': 'thiscall',
                     'nargs': 1, 'pop': 4, 'arg_masks': [None, 0],
                     'default': {'ret': 0}, 'inline_ok': True})
-        m.add_stub({'name': 'CString::CString(char const*)', 'kind': 'code',
+        m.add_stub({'name': 'CString::operator=(char const*)', 'kind': 'code',
                     'addr': addrs['cstr_orig'], 'conv': 'thiscall',
                     'nargs': 1, 'pop': 4, 'arg_masks': [None, 0],
                     'default': {'ret': 0}, 'inline_ok': True})
@@ -250,7 +253,7 @@ SETS = {
     # (0x7fcd57 helper), sends the 1-byte payload, clears the tail
     'client-literal': dict(open=1, hosting=0, idhost=0xFFFFFFFF,
                            idlocal=7, mhostid=7),
-    # client arm with a name-table id: exe takes the copy-ctor helper
+    # client arm with a name-table id: exe takes operator=(CString const&)
     # (0x7fcd07) instead; same send + tail shape
     'client-named': dict(open=1, hosting=0, idhost=1, idlocal=7, mhostid=7),
     # FLIP (vs client-literal): hosting 0 -> 1 flips ours'
