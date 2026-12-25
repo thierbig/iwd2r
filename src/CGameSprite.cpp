@@ -10860,12 +10860,12 @@ void CGameSprite::sub_71A550(CButtonData buttonData, BOOLEAN firstCall)
             m_currentUseButton.m_abilityId.m_res.CopyToString(string);
 
             // NOTE: Uninline.
-            action = CAIAction(CAIAction::SPELL,
+            action = CAIAction(CAIAction::SPELLNODEC,
                 m_typeAI,
                 string,
                 0,
                 m_currentUseButton.m_abilityId.m_nClass | (m_currentUseButton.m_abilityId.field_1E << 8));
-
+            action.m_specificID3 = m_currentUseButton.m_abilityId.field_1D;
             ClearActions(FALSE);
             m_userCommandPause = 75;
             m_triggerId = CGameObjectArray::INVALID_INDEX;
@@ -10880,7 +10880,7 @@ void CGameSprite::sub_71A550(CButtonData buttonData, BOOLEAN firstCall)
             m_currentUseButton.m_abilityId.m_res.CopyToString(string);
 
             // NOTE: This call is not inlined (see above).
-            action = CAIAction(CAIAction::SPELL,
+            action = CAIAction(CAIAction::FORCESPELL,
                 m_typeAI,
                 string,
                 0,
