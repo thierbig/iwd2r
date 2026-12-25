@@ -194,7 +194,14 @@ CASE = {
 # (list, NAME) -> value.  'DOOR'/'NEG'/'MISS' are the Right(6) of the
 # set names GLOBALDOOR/GLOBALNEG/GLOBALMISS (MakeUpper is a no-op on
 # them).  GLOBALMISS is deliberately not in the table.
-KNOWN = {('game', 'DOOR'): 5, ('game', 'NEG'): -3, ('locals', 'DOOR'): 6}
+KNOWN = {('game', 'DOOR'): 5, ('game', 'NEG'): -3, ('locals', 'DOOR'): 6,
+         # Commit-7 GlobalTimer arms (0x403F/0x4040/0x4041/0x40E3):
+         # TIMER/LATER/NOW straddle the default gmsec 63000 (below /
+         # above / exactly at), NEG=-3 re-proves the unsigned compare
+         # (0xFFFFFFFD is never below 63000), and the MYAREA sets reach
+         # AR1000's own list after the area-header rename.
+         ('game', 'TIMER'): 50000, ('game', 'LATER'): 70000,
+         ('game', 'NOW'): 63000, ('area:AR1000', 'TIMER'): 50000}
 
 # exe offsets, frozen (header comments / c44dc10 disasm).
 F54C_X, F550_X, RND_X = 0x54C, 0x550, 0x584
@@ -354,6 +361,19 @@ def build(side, inp, pe, addrs, ctx):
         this_addr = lib.big_block(0x7300)
         m.this_addr = this_addr
         game = vars_model.Vars(lib, pe, addrs, KNOWN, ('AR1000', 'AR2000'))
+        # Commit-7 GlobalTimer arms read the world timer after the
+        # FindKey hit: exe GetObjectGame 0x40CB10 -> GetWorldTimer
+        # 0x453010 (`lea eax,[ecx+0x1B78]`) -> GetTime 0x45B240
+        # (`mov eax,[ecx]`); ours reads game's m_worldTime.m_gameTime
+        # inline.  Vars' game blob spans game..game+game.named+0x10
+        # (0x4818 bytes exe), so +0x1B78 lands inside without touching
+        # m_variables (0x47FC) or m_namedCreatures (0x4808) -- same
+        # dual-plant as the numeric Time sets above.
+        wt_t = layout.our_offsets(pdb, 'CInfGame')['m_worldTime'][0]
+        gt = WT_X if side == 'orig' else wt_t
+        assert gt + 4 <= game.off['game.named'] + 0x10, hex(gt)
+        m.uc.mem_write(game.game + gt,
+                       struct.pack('<I', inp['gmsec'] & 0xFFFFFFFF))
 
     # Preseeded heap, IDENTICAL order both sides: this vtable (+0xA4
     # GetTriggerSprite only -- commit-1 arms call no other virtual), the
@@ -532,6 +552,24 @@ def build(side, inp, pe, addrs, ctx):
         if inp.get('sprite', 1):
             lx = 0x72B2 if side == 'orig' else off_sprite_locals
             w(this_addr + lx, struct.pack('<I', game.locals))
+        if inp.get('text2'):
+            # GlobalTimer arms split the strings: m_string1 carries the
+            # NAME (the `text` plant above), m_string2 the SCOPE the arm
+            # uppercases and cuts to six characters (exe +0x52 / ours'
+            # m_string2).
+            sp2 = lib.new_chars(inp['text2'].encode('ascii'))
+            w(trig + 0x52, struct.pack('<i', sp2))
+            w(trig + to['m_string2'][0], struct.pack('<i', sp2))
+        if inp.get('area'):
+            # MYAREA sets: the arm renames the scope through
+            # m_pArea->GetHeader() (exe 0x68BFF0 `mov eax,ecx; ret`,
+            # header at +0; ours src/CGameArea.cpp:7045, m_header at +0
+            # per src/CGameArea.h:251) and looks the area up by name --
+            # plant the caller's m_pArea at exe +0x12 / ours' live
+            # m_pArea (Vars resolved the same PDB offset).
+            pa = 0x12 if side == 'orig' else game.off['object.area']
+            w(this_addr + pa,
+              struct.pack('<I', game.areas[inp['area']]))
 
     # GetTriggerSprite (vtable slot 0x29 / byte 0xA4): answers ret 0 like
     # the real 0x45D050 (bNoRelease stays FALSE); rets_writes plants the
@@ -826,4 +864,36 @@ SETS = {
     'tod-dawn': dict(W, trig=0x401F, spec=3, gmsec=29250),
     'tod-outofband-spec4': dict(W, trig=0x401F, spec=4),
     'tod-neg-spec': dict(W, trig=0x401F, spec=-1),
+    # Commit-7: GlobalTimer arms -- scope in m_string2 (uppercased, cut
+    # to six chars), name in m_string1; default gmsec 63000.  A missing
+    # variable answers TRUE for 0x4040 (timer never started = expired),
+    # FALSE for 0x403F/0x4041.  Found: (ULONG)value < gmsec for 0x4040,
+    # == for 0x403F, gmsec strictly below value for 0x4041; 0x40E3 never
+    # reads the value.
+    'gt-exp-true': dict(W, trig=0x4040, text='TIMER', text2='GLOBAL'),
+    'gt-exp-false': dict(W, trig=0x4040, text='LATER', text2='GLOBAL'),
+    'gt-exp-miss-true': dict(W, trig=0x4040, text='MISSING', text2='GLOBAL'),
+    'gt-exp-neg-false': dict(W, trig=0x4040, text='NEG', text2='GLOBAL'),
+    'gt-exp-locals-true': dict(W, trig=0x4040, text='DOOR', text2='LOCALS'),
+    'gt-exp-locals-gate': dict(W, trig=0x4040, text='DOOR', text2='LOCALS',
+                               sprite=0),
+    'gt-exact-true': dict(W, trig=0x403F, text='NOW', text2='GLOBAL'),
+    'gt-exact-false': dict(W, trig=0x403F, text='TIMER', text2='GLOBAL'),
+    'gt-exact-miss-false': dict(W, trig=0x403F, text='MISSING',
+                                text2='GLOBAL'),
+    'gt-exact-neg-false': dict(W, trig=0x403F, text='NEG', text2='GLOBAL'),
+    'gt-notexp-true': dict(W, trig=0x4041, text='LATER', text2='GLOBAL'),
+    'gt-notexp-false': dict(W, trig=0x4041, text='TIMER', text2='GLOBAL'),
+    'gt-notexp-miss-false': dict(W, trig=0x4041, text='MISSING',
+                                 text2='GLOBAL'),
+    'gt-notexp-neg-true': dict(W, trig=0x4041, text='NEG', text2='GLOBAL'),
+    'gt-started-true': dict(W, trig=0x40E3, text='TIMER', text2='GLOBAL'),
+    'gt-started-miss-false': dict(W, trig=0x40E3, text='MISSING',
+                                  text2='GLOBAL'),
+    # MYAREA: the rename walks m_pArea->GetHeader() (name at +0 both
+    # sides) -> GetArea('AR1000') -> the area's own variable list.
+    'gt-exp-myarea-true': dict(W, trig=0x4040, text='TIMER', text2='MYAREA',
+                               area='AR1000'),
+    'gt-exact-myarea-false': dict(W, trig=0x403F, text='TIMER',
+                                  text2='MYAREA', area='AR1000'),
 }
