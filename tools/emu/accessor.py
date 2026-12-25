@@ -27,7 +27,7 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
   null_page  True maps page 0, so that a set with a NULL object gets past an
            assertion that is a stub here.
   callees  [(name, extra key, convention, [argument kinds])], kinds as in ret
-           plus 'gone' for an argument the callee ignores and 'out' for one it
+           plus 'rect', 'point' and 'resref' for what one points at, 'gone' for an argument the callee ignores and 'out' for one it
            fills with the set's 'out' {callee: number, or bytes for a CString, or
            a tuple of dwords, or a list of those, one per call,
            or {argument index: any of those}}.
@@ -39,8 +39,8 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
 
 A set gives the fields and arguments by name (a CString member as bytes), an object's whole content as bytes
 under the object's name (a table: it is then reported whole), 'ret' for what the
-callees answer (a number, or {callee: number, or a function of the arguments
-shown}) and 'ini' {(section, key): number} for GetPrivateProfileIntA.
+callees answer (a number, or {callee: number, a list with one per call, or a
+function of the arguments shown}) and 'ini' {(section, key): number} for GetPrivateProfileIntA.
 
 The compared stream is: each callee with its receiver and arguments, then the
 return value, every field's value, any byte changed outside the fields and
@@ -149,6 +149,11 @@ def _build(case, side, inp, pe, addrs, ctx):
             return lib.chars(v)
         if kind == 'string':
             return lib.get(v)
+        if kind == 'resref':
+            return bytes(m.uc.mem_read(v, 8)).split(b'\0')[0]
+        if kind in ('rect', 'point'):
+            return struct.unpack('<4i' if kind == 'rect' else '<2i',
+                                 m.uc.mem_read(v, 16 if kind == 'rect' else 8)) if v else 'NULL'
         assert kind in ('gone', 'out'), kind
         return '-'
 
@@ -180,6 +185,9 @@ def _build(case, side, inp, pe, addrs, ctx):
             seen = [shown(k, v) for k, v in zip(this + kinds, raw)]
             ret = inp.get('ret', 0)
             ret = ret.get(name, 0) if isinstance(ret, dict) else ret
+            if isinstance(ret, list):               # one per call
+                times[name, 0] = times.get((name, 0), -1) + 1
+                ret = ret[times[name, 0]]
             return value(ret(seen) if callable(ret) else ret) & 0xFFFFFFFF, seen
         m.add_stub({'name': name, 'kind': 'iat' if iat else 'code', 'addr': at(key), 'conv': conv,
                     'nargs': len(kinds), 'pop': 0 if conv == 'cdecl' else 4 * len(kinds),
