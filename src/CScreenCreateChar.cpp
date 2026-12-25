@@ -3635,7 +3635,7 @@ void CScreenCreateChar::UpdateHatedRacePanel(CUIPanel* pPanel, CGameSprite* pSpr
 
     for (INT nIndex = 0; nIndex < 11; nIndex++) {
         // NOTE: Uninline.
-        BYTE nRace = GetHatedRace(nIndex);
+        BYTE nRace = GetHatedRace(m_nTopHatedRace + nIndex);
 
         CUIControlButton3State* pButton = static_cast<CUIControlButton3State*>(pPanel->GetControl(22 + nIndex));
 
