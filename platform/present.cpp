@@ -237,7 +237,8 @@ namespace {
     // picture (platform/backdrop.h).
     void DrawTextOverlay(Backend& b, const uint32_t* xrgb, int width, int height, int pitchBytes)
     {
-        const bool sprites = sprites::Enabled();
+        // The sprite layer also draws the HD map under its creatures.
+        const bool sprites = sprites::Enabled() || map_layer::Enabled();
         if (!text::Enabled() && !sprites && !backdrop::Shown())
             return;
         int ow = 0;

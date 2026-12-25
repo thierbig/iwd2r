@@ -2,14 +2,19 @@
 #define NOMINMAX
 #include <catch2/catch_test_macros.hpp>
 
+#include "platform/area_pack.h"
 #include "platform/backdrop.h"
+#include "platform/map_layer.h"
 #include "platform/movie.h"
 #include "platform/png.h"
+#include "platform/sprite_layer.h"
 
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -22,11 +27,13 @@ struct Pack {
     {
         std::filesystem::create_directories(root / "chapters");
         std::filesystem::create_directories(root / "movies");
+        std::filesystem::create_directories(root / "areas");
     }
     ~Pack()
     {
         platform::backdrop::SetFolder("");
         platform::movie::SetFolder("");
+        platform::area_pack::SetFolder("");
         std::error_code ignored;
         std::filesystem::remove_all(root, ignored);
     }
@@ -116,4 +123,150 @@ TEST_CASE("the movie library is there only with a pack that has movies", "[hd_pa
         CHECK(movie::Current() == nullptr);
         close(bink);
     }
+}
+
+namespace {
+
+// AR1.HDT with three tiles: a picture, none, and one that is no PNG.
+void WriteAreas(const Pack& pack, const std::vector<uint32_t>& tile)
+{
+    const std::string png = (pack.root / "tile.png").string();
+    REQUIRE(platform::WritePng(png.c_str(), tile.data(), 256, 256, 256 * 4));
+    std::ifstream in(png, std::ios::binary);
+    const std::string picture((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string bad = "not a picture";
+    std::string file = "HDT1";
+    const auto put = [&file](uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; i++)
+            file += static_cast<char>(v >> (8 * i) & 0xFF);
+    };
+    put(3, 2);
+    put(4, 2);
+    put(0, 4);
+    const uint32_t at = 12 + 3 * 8;
+    put(at, 4);
+    put(static_cast<uint32_t>(picture.size()), 4);
+    put(0, 4);
+    put(0, 4);
+    put(at + static_cast<uint32_t>(picture.size()), 4);
+    put(static_cast<uint32_t>(bad.size()), 4);
+    std::ofstream(pack.root / "areas" / "AR1.HDT", std::ios::binary) << file << picture << bad;
+}
+
+platform::map_layer::Light Half()
+{
+    platform::map_layer::Light light;
+    for (size_t i = 0; i < 256; i++)
+        light.r[i] = light.g[i] = light.b[i] = static_cast<uint8_t>(i / 2);
+    return light;
+}
+
+}
+
+TEST_CASE("the pack's area tiles are read behind the game's back", "[hd_pack]")
+{
+    namespace area = platform::area_pack;
+    Pack pack;
+    CHECK_FALSE(area::SetFolder(pack.root.string()));
+    CHECK_FALSE(area::Available());
+
+    std::vector<uint32_t> tile(256 * 256, 0x204060);
+    tile[0] = 0x608060; // the first 2x2 pixels average to 0x305060
+    WriteAreas(pack, tile);
+    REQUIRE(area::SetFolder(pack.root.string()));
+    CHECK(area::Find("AR1", 0, 2) == nullptr); // asked for
+    CHECK(area::Find("AR1", 0, 4) == nullptr);
+    CHECK(area::Find("AR1", 1, 2) == nullptr);
+    CHECK(area::Find("AR1", 2, 2) == nullptr);
+    CHECK(area::Find("AR1", 3, 2) == nullptr);
+    CHECK(area::Find("AR2", 0, 2) == nullptr);
+    CHECK(area::Find("../AR1", 0, 2) == nullptr);
+    area::Finish();
+
+    const auto half = area::Find("AR1", 0, 2);
+    REQUIRE(half != nullptr);
+    REQUIRE(half->pixels.size() == 128 * 128);
+    CHECK(half->pixels[0] == 0x305060);
+    CHECK(half->pixels[1] == 0x204060);
+    const auto whole = area::Find("AR1", 0, 4);
+    REQUIRE(whole != nullptr);
+    CHECK(whole->pixels == tile);
+    // None, damaged, past the end, no such file: the game's own.
+    CHECK(area::Find("AR1", 1, 2) == nullptr);
+    CHECK(area::Find("AR1", 2, 2) == nullptr);
+    CHECK(area::Find("AR1", 3, 2) == nullptr);
+    CHECK(area::Find("AR2", 0, 2) == nullptr);
+    CHECK(area::Held() == (128 * 128 + 256 * 256) * sizeof(uint32_t));
+
+    std::ofstream(pack.root / "areas" / "AR3.HDT", std::ios::binary) << "HDT1";
+    CHECK(area::Find("AR3", 0, 2) == nullptr);
+    area::Finish();
+    CHECK(area::Find("AR3", 0, 2) == nullptr);
+}
+
+TEST_CASE("the HD map shows where the frame still holds the ground", "[hd_pack]")
+{
+    namespace map = platform::map_layer;
+    using platform::text::Placement;
+    constexpr int w = 80;
+    constexpr int h = 70;
+    auto tile = std::make_shared<platform::area_pack::Tile>();
+    tile->factor = 2;
+    tile->pixels.resize(128 * 128);
+    for (size_t i = 0; i < tile->pixels.size(); i++)
+        tile->pixels[i] = static_cast<uint32_t>(i * 2);
+    // The engine's tile is one colour; it stands at (10, 4), under a light
+    // that halves it. Fog took pixel (12, 4) before the layer saw the frame.
+    const std::vector<uint32_t> drawn(64 * 64, 0x303030);
+    std::vector<uint32_t> frame(static_cast<size_t>(w) * h, 0x010101);
+    for (size_t y = 4; y < 68; y++) {
+        for (size_t x = 10; x < 74; x++)
+            frame[y * w + x] = 0x303030;
+    }
+    frame[4 * w + 12] = 0;
+    map::Layer layer;
+    layer.SetFactor(2);
+    layer.BeginFrame(w, h, Half());
+    layer.Add(10, 4, { 0, 0, 70, h }, drawn.data(), tile, frame.data(), w);
+    // Something is drawn over pixel (11, 4) later.
+    frame[4 * w + 11] = 0xFF0000;
+
+    platform::sprites::Layer sprites(2);
+    sprites.SetMap(&layer);
+    std::vector<Placement> placements(1);
+    placements[0].frame = { 0, 0, w, h };
+    placements[0].sx = placements[0].sy = 2.0f;
+    placements[0].clip = { 0, 0, w * 2, h * 2 };
+    REQUIRE(sprites.Compose(frame.data(), w, h, w, placements, w * 2, h * 2, nullptr, {}));
+    const auto at = [&sprites](int x, int y) { return sprites.Result().pixels[static_cast<size_t>(y) * w * 2 + static_cast<size_t>(x)]; };
+    CHECK(at(20, 8) == (0xFF000000u | 0));
+    CHECK(at(21, 8) == (0xFF000000u | 1));
+    CHECK(at(20, 9) == (0xFF000000u | Half().On(128 * 2)));
+    CHECK(at(19, 8) == 0); // left of the tile
+    CHECK(at(22, 8) == 0); // drawn over
+    CHECK(at(24, 8) == 0); // fog
+    CHECK(at(26, 8) != 0);
+    CHECK(at(139, 8) != 0);
+    CHECK(at(140, 8) == 0); // outside the view
+
+    // A creature over it stands on the finer ground.
+    std::vector<uint32_t> fine(4);
+    CHECK(layer.Under(20, 10, 0x303030, fine.data()));
+    CHECK(fine[0] == Half().On((6 * 2 * 128 + 10 * 2) * 2));
+    CHECK_FALSE(layer.Under(20, 10, 0x181818, fine.data()));
+    CHECK_FALSE(layer.Under(12, 4, 0, fine.data()));
+
+    // A panel shown larger than in the frame hides what is behind it.
+    Placement panel = placements[0];
+    panel.ui = true;
+    panel.frame = { 0, 60, 20, h };
+    panel.clip = { 0, 80, w * 2, h * 2 };
+    placements.push_back(panel);
+    REQUIRE(sprites.Compose(frame.data(), w, h, w, placements, w * 2, h * 2, nullptr, {}));
+    CHECK(at(40, 79) != 0);
+    CHECK(at(40, 80) == 0);
+
+    layer.Clear();
+    CHECK_FALSE(sprites.Compose(frame.data(), w, h, w, placements, w * 2, h * 2, nullptr, {}));
+    CHECK(at(40, 20) == 0);
 }

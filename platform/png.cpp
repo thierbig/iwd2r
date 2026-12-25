@@ -91,7 +91,11 @@ bool ReadPng(const char* path, std::vector<uint32_t>* xrgb, int* width, int* hei
     for (size_t n = 0; (n = std::fread(part, 1, sizeof(part), f)) > 0;)
         file.insert(file.end(), part, part + n);
     std::fclose(f);
+    return ReadPng(std::move(file), xrgb, width, height);
+}
 
+bool ReadPng(std::vector<unsigned char> file, std::vector<uint32_t>* xrgb, int* width, int* height)
+{
     auto u32 = [&file](size_t at) { return static_cast<uint32_t>(file[at]) << 24 | static_cast<uint32_t>(file[at + 1]) << 16 | static_cast<uint32_t>(file[at + 2]) << 8 | file[at + 3]; };
     static const unsigned char kSignature[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n' };
     if (file.size() < 33 || !std::equal(kSignature, kSignature + 8, file.begin()) || std::memcmp(&file[12], "IHDR", 4) != 0)

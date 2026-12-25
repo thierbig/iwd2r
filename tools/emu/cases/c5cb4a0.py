@@ -103,6 +103,8 @@ CASE = {
         'rts_ours': ('map',
                      '?RenderToSecondary@CInfTileSet@@QAEHPAVIDirect'
                      'DrawSurface@@HABVCRect@@HHII@Z'),
+        'hdnote_ours': ('map', '?Note@hd_map@render@@YAXAAVCInfTileSet'
+                        '@@HHHHABURECT@@@Z'),
         'gchitin_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
     },
 }
@@ -237,6 +239,12 @@ def build(side, inp, pe, addrs, ctx):
                 'conv': 'thiscall', 'nargs': 7, 'pop': 28,
                 'arg_masks': [None] * 8,
                 'default': {'ret': 1}})
+    if side == 'ours':
+        # The HD pack's maps: ours only.
+        m.add_stub({'name': 'render::hd_map::Note', 'kind': 'code',
+                    'addr': addrs['hdnote_ours'], 'conv': 'cdecl',
+                    'nargs': 6, 'pop': 0, 'inline_ok': True,
+                    'default': {'ret': 0}})
     return m
 
 

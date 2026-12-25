@@ -61,6 +61,8 @@ CASE = {
         'clip_orig': 0x7BC110, 'clip_ours': ('map', '?Set3dClipRect@CVidMode@@SAXABVCRect@@@Z'),
         'rand_orig': 0x7E8160, 'rand_ours': ('map', '?iwd2r_rand@@YAHXZ'),
         'smooth_ours': ('map', '?BeginFrame@smooth_creatures@render@@YAXXZ'),
+        'hdbegin_ours': ('map', '?BeginFrame@hd_map@render@@YAXXZ'),
+        'hdend_ours': ('map', '?EndTiles@hd_map@render@@YAXPAVCVidMode@@@Z'),
         'gog_ours': ('map', '?GetObjectGame@CBaldurChitin@@QAEPAVCInfGame@@XZ'),
         'gwt_ours': ('map', '?GetWorldTimer@CInfGame@@QAEPAVCTimerWorld@@XZ'),
         'is3d_ours': ('map', '?Is3dAccelerated@CVideo@@QAEHXZ'),
@@ -177,6 +179,9 @@ def build(side, inp, pe, addrs, ctx):
                 ('CInfGame::GetWorldTimer', 'gwt', game + wt, 'thiscall'),
                 ('CVideo::Is3dAccelerated', 'is3d', 0, 'thiscall')):
             stub(nm, key, 0, ret=r, conv=conv, inline_ok=True)
+        # The HD pack's maps: ours only.
+        stub('render::hd_map::BeginFrame', 'hdbegin', 0, conv='cdecl', inline_ok=True)
+        stub('render::hd_map::EndTiles', 'hdend', 1, conv='cdecl', inline_ok=True)
     return m
 
 
