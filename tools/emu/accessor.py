@@ -16,12 +16,15 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
   globals  {extra key: object} pointers to plant in the images.
   image    {label: (extra key, bytes)}: plain globals the function reads.
   args     [(name, kind)]: 'val' passes the input's number (or the address of
-           an object given as '&name'), 'string' a CString cell, 'dword' the
+           an object given as '&name', or of characters given as bytes), 'string' a CString cell, 'dword' the
            address of a dword the callee may write, 'block' the address of a
-           pointer it sets to a new block (the block's content is compared).
+           pointer it sets to a new block (the block's content is compared),
+           'exe this' a `this` on the stack that only the exe's function takes.
   ret      'u32' | 'u16' | 'u8' | 'void' | 'addr' (an address, reported by the
            field or object it names) | 'cstr' (the characters) | 'string' (the
            text of the CString it points to).
+  null_page  True maps page 0, so that a set with a NULL object gets past an
+           assertion that is a stub here.
   callees  [(name, extra key, convention, [argument kinds])], kinds as in ret
            plus 'gone' for an argument the callee ignores and 'out' for one it
            fills with the set's 'out' {callee: number, or bytes for a CString, or
@@ -62,10 +65,13 @@ def _build(case, side, inp, pe, addrs, ctx):
     at = lambda key: addrs.get(key if side == 'orig' else key + '_ours')
 
     BLK_PTR[0] = BLK_LO
-    args = [(n, blk_alloc(4), 4, 'val' if kind == 'val' else 'ref')
-            for n, kind in case.get('args', ())]
+    kinds = [(n, kind) for n, kind in case.get('args', ()) if kind != 'exe this' or side == 'orig']
+    args = [(n, blk_alloc(4), 4, 'ref' if kind in ('string', 'dword', 'block') else 'val')
+            for n, kind in kinds]
     m = Machine(side, pe, addrs[side], 'thiscall', lib_model.BIG_LO, 0, args)
     lib = lib_model.Lib(m, side, addrs)
+    if case.get('null_page'):
+        m.uc.mem_map(0, 0x1000)
     rd = lambda a, n: int.from_bytes(m.uc.mem_read(a, n), 'little') if n else 0
 
     base, size = {}, {}
@@ -107,8 +113,13 @@ def _build(case, side, inp, pe, addrs, ctx):
     for label, (key, width) in case.get('image', {}).items():
         m.uc.mem_write(at(key), (value(inp[label]) & (1 << 8 * width) - 1).to_bytes(width, 'little'))
     for name, cell, _s, mode in args:
-        if dict(case['args'])[name] == 'string':
+        kind = dict(kinds)[name]
+        if kind == 'string':
             lib.put(cell, inp[name].encode())
+        elif kind == 'exe this':
+            m.uc.mem_write(cell, u32(base['this']))
+        elif isinstance(inp[name], bytes):
+            m.uc.mem_write(cell, u32(lib.new_chars(inp[name])))
         else:
             m.uc.mem_write(cell, u32(value(inp[name])))
     cells = {cell: name for name, cell, _s, _m in args}
@@ -163,7 +174,7 @@ def _build(case, side, inp, pe, addrs, ctx):
             seen = [shown(k, v) for k, v in zip(this + kinds, raw)]
             ret = inp.get('ret', 0)
             ret = ret.get(name, 0) if isinstance(ret, dict) else ret
-            return (ret(seen) if callable(ret) else ret) & 0xFFFFFFFF, seen
+            return value(ret(seen) if callable(ret) else ret) & 0xFFFFFFFF, seen
         m.add_stub({'name': name, 'kind': 'iat' if iat else 'code', 'addr': at(key), 'conv': conv,
                     'nargs': len(kinds), 'pop': 0 if conv == 'cdecl' else 4 * len(kinds),
                     'action': action})
@@ -211,7 +222,7 @@ def _build(case, side, inp, pe, addrs, ctx):
                     if old[i] != now[i] and i not in known]
         for name, cell, _s, mode in args:
             if mode == 'ref':
-                kind, v = dict(case['args'])[name], rd(cell, 4)
+                kind, v = dict(kinds)[name], rd(cell, 4)
                 out.append((name, lib.get(cell) if kind == 'string' else
                             v if kind == 'dword' or not v else
                             bytes(m.uc.mem_read(v, lib.sizes[v]))))
