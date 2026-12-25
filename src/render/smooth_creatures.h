@@ -38,8 +38,10 @@ private:
     bool Paint(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
 
     std::vector<DWORD> m_before;
-    // The creature's cells from the pack; empty: smoothed from its own pixels.
+    // The creature's cells from the pack, when every one was found there;
+    // else it is smoothed from its own pixels.
     std::vector<platform::creature_pack::Cell> m_cells;
+    bool m_noted = false;
     // The FX rectangle's corner on the back buffer, and its size.
     int m_left = 0;
     int m_top = 0;

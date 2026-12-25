@@ -44,8 +44,11 @@ public:
     // The frame's palette indices, row by row; empty when it has none or its
     // data is damaged.
     std::vector<uint8_t> Pixels(const Frame& frame) const;
+    // Different for every file parsed in this run.
+    uint64_t Id() const { return m_id; }
 
 private:
+    uint64_t m_id = 0;
     std::vector<uint8_t> m_bytes;
     std::vector<Frame> m_frames;
     int m_scale = 0;
@@ -53,16 +56,27 @@ private:
 };
 
 // The folder; empty (the default) for no pack. False, and no pack, when
-// there is no such folder.
+// there is no such folder or no pack file is in it.
 bool SetFolder(const std::string& folder);
 bool HasFolder();
+// A new world frame: Open may read files again (see there).
+void BeginFrame();
 // Counts a creature drawn with the option on, from the pack or without it;
 // Report is the sentence for the console (empty without a pack).
 void Count(bool painted);
 std::string Report();
 // The pack's file for a BAM (its name without extension, any case), or null.
-// Files stay in memory up to a limit, least recently used first out.
+// Files stay in memory up to a limit, least recently used first out. When a
+// frame has spent its time on reading files the rest are null until the next
+// frame, so that a fight's first blow does not stop the game while a dozen
+// files are read.
 std::shared_ptr<const File> Open(const std::string& name);
+// File::Pixels, kept in memory the same way; null when it has none or its data
+// is damaged. A creature repeats the frames of its animation.
+using Image = std::shared_ptr<const std::vector<uint8_t>>;
+Image Decoded(const File& file, const Frame& frame);
+// Bytes held by both.
+size_t Held();
 
 // How a cell's pixels meet the ground.
 enum class Blend {
@@ -79,7 +93,7 @@ struct Cell {
     Frame frame;
     std::vector<uint8_t> original; // width1 * height1
     uint8_t transparent = 0;
-    std::vector<uint8_t> pixels; // width * height, from the pack
+    Image pixels; // width * height, from the pack
     uint8_t packTransparent = 0;
     std::vector<uint32_t> palette; // 256
     uint32_t key = 0; // the FX surface's transparent colour
@@ -112,7 +126,9 @@ RECT Reach(const std::vector<Cell>& cells, int scale);
 // the engine's blit: 1 where it was drawn as coarse says, 0 where a wall in
 // front removed it. Pixels the original frames do not cover take their nearest
 // neighbour's answer. A pixel with some other colour in it (blood, a spell) is
-// 2: it is left as the frame has it. Empty when too many pixels are.
+// 2: it is left as the frame has it. Empty when too many pixels are; all 0
+// when the frames have nothing to show (the MGENS* creatures are blank) and
+// the ground did not change.
 std::vector<uint8_t> Visible(const std::vector<Paint>& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height);
 
 }
