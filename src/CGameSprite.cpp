@@ -9510,8 +9510,8 @@ void CGameSprite::Unmarshal(BYTE* pCreature, LONG creatureSize, WORD facing, int
             bIncreaseStats = TRUE;
         } else {
             if (offsets->m_enemyAlly > CAIObjectType::EA_GOODCUTOFF) {
-                m_baseStats.m_hitPoints = 3 * (m_baseStats.m_hitPoints + 80);
-                m_baseStats.m_maxHitPointsBase = 3 * (m_baseStats.m_maxHitPointsBase + 80);
+                m_baseStats.m_hitPoints = 3 * m_baseStats.m_hitPoints + 80;
+                m_baseStats.m_maxHitPointsBase = 3 * m_baseStats.m_maxHitPointsBase + 80;
                 bIncreaseStats = TRUE;
             }
         }
