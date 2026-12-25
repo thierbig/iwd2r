@@ -3213,7 +3213,7 @@ BOOLEAN CGameSprite::CompressTime(DWORD deltaTime)
     if (pLeader->m_pArea == m_pArea
         && (*(BYTE*)((BYTE*)m_pArea + 0x40) & 1) != 0) { // +0x40: m_randomCreatureString[8], bit 0
         CGameSprite* pLeaderSprite = static_cast<CGameSprite*>(pLeader);
-        SHORT nDirection = static_cast<SHORT>((pLeaderSprite->m_nNewDirection + 8) * 360 / 16 % 360);
+        SHORT nDirection = static_cast<SHORT>((pLeaderSprite->m_nDirection + 8) * 360 / 16 % 360);
         SHORT nFormation = bConnectionEstablished
             ? 6
             : pGame->GetGameSave()->m_curFormation;
