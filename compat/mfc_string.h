@@ -19,6 +19,17 @@ struct CStringData {
 class CString;
 
 namespace compat {
+
+// Case mapping by code page, as VC6's _mbsupr (0x7EB13E) and _mbslwr
+// (0x7EB1C8) do it for a single-byte one. The tables start as Windows-1252.
+char CodePageUpper(char c);
+char CodePageLower(char c);
+
+// On Windows, rebuilds the tables from the system's ANSI code page as the
+// original's CRT start-up does (_setmbcp(_MB_CP_ANSI) at 0x7EC226, then
+// setSBUpLow 0x7EC098). Elsewhere there is no such setting: does nothing.
+void InitCodePageCase();
+
 namespace detail {
 
     // A CString becomes const char*; everything else is passed through after decay.

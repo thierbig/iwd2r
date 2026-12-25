@@ -83,9 +83,8 @@ public:
 // reaches (vtable 0x84F1C4). Once it has exploded it fires its secondary
 // projectile (type m_nSecondaryType + 1) with a copy of its effects at each
 // target found, every m_nHitModulus-th time a target is found.
-// NOTE: 0x5705D0 (send factory for the screen-shake message). Its only exe
-// caller (0x575C99) sits in the unexported chunk 0x532F00-0x5335FF, so no
-// ported function calls it yet; named after the message it queues.
+// 0x5705D0 (send factory for the screen-shake message), called by the Tremor's
+// Fire (0x575C90); named after the message it queues.
 void SendScreenShakeMessage(LONG nId);
 
 class CProjectileArea : public CProjectileSingleTarget {
@@ -293,6 +292,7 @@ public:
 class CProjectileFieryCloud : public CProjectileArea {
 public:
     CProjectileFieryCloud();
+    /* 000C */ void AIUpdate() override; // 0x5737F0
 
     /* 065E */ DWORD field_65E;
 };
@@ -400,23 +400,27 @@ public:
 };
 
 // The portal animation flipping hack (projectile types 294 open and 297
-// close, vtable 0x850420): not a spell — the engine reuses an area
-// projectile as the door overlay. The ctor runs the base at 2000 around
-// and retargets to NOT_SPRITE only; no visuals, no members of its own.
+// close, vtable 0x850420; SPIN979 and SPIN974): it swaps the open and the
+// closed cells of the portal's static object in the area. The ctor runs the
+// base at 2000 around and retargets to NOT_SPRITE only; no visuals, no
+// members of its own.
 class CProjectilePortalAnimFlip : public CProjectileArea {
 public:
     // 0x5756C0
     CProjectilePortalAnimFlip();
+    /* 000C */ void AIUpdate() override; // 0x575720
 };
 
 // Tremor (SPPR719, projectile type 306, vtable 0x850558): the family's
 // most minimal spell leaf — beyond the base ctor at 0x100 around it only
 // loads the looping area sound ARE_P27 into the first explosion and
-// widens the radius to 0x15E. No members of its own.
+// widens the radius to 0x15E, and its Fire shakes the screen. No members of
+// its own.
 class CProjectileTremor : public CProjectileArea {
 public:
     // 0x575B90
     CProjectileTremor();
+    /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override; // 0x575C90
 };
 
 // A breath (projectile type 349, vtable 0x85072C): it arrives on its
@@ -488,6 +492,7 @@ public:
 class CProjectileBigBoulder : public CProjectileArea {
 public:
     CProjectileBigBoulder();
+    /* 000C */ void AIUpdate() override; // 0x5776E0
 };
 
 // Symbol of Death (SPPR726, projectile type 365, vtable 0x850B70): the

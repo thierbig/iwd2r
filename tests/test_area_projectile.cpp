@@ -19,6 +19,7 @@
 #include "CDimmKeyTable.h"
 #include "CInfGame.h"
 #include "CProjectileArea.h"
+#include "CProjectileSingleTarget.h"
 #include "CSound.h"
 #include "CSoundMixer.h"
 #include "CVidMode.h"
@@ -347,4 +348,38 @@ TEST_CASE("area tick (0x56FAF0): an empty third sound leaves the loop silent", "
     CHECK(proj.m_loopingSound.m_nYCoordinate == 0);
     CHECK(proj.m_nTriggerCountdown == 1);
     CHECK(proj.m_nDuration == 9);
+}
+
+// The walls of moonlight and fire: each class allows one wall at a time and
+// counts it; the destructor takes it off (0x5803E0, 0x581DD0). A wall that
+// cannot be placed (0x580600, 0x581FF0) deletes itself and the counter is as
+// before; the original leaks it.
+template <class Wall>
+static void CheckWallCounter(int& nWalls)
+{
+    AreaFixture fixture;
+
+    nWalls = 2;
+    delete new Wall();
+    CHECK(nWalls == 1);
+    delete new Wall();
+    CHECK(nWalls == 0);
+    delete new Wall();
+    CHECK(nWalls == 0);
+
+    // The second wall.
+    nWalls = 1;
+    (new Wall())->Fire(NULL, CGameObjectArray::INVALID_INDEX, CGameObjectArray::INVALID_INDEX, CPoint(700, 650), 0, 0);
+    CHECK(nWalls == 1);
+
+    // The first, whose caster is gone.
+    nWalls = 0;
+    (new Wall())->Fire(NULL, CGameObjectArray::INVALID_INDEX, CGameObjectArray::INVALID_INDEX, CPoint(700, 650), 0, 0);
+    CHECK(nWalls == 0);
+}
+
+TEST_CASE("wall_counter: one wall at a time, taken off by its destructor", "[areaprojectile]")
+{
+    CheckWallCounter<CProjectileWallOfMoonlight>(CInfGame::dword_8E52EC);
+    CheckWallCounter<CProjectileWallOfFire>(CInfGame::dword_8E52F0);
 }

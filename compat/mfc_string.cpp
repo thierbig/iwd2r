@@ -28,10 +28,42 @@ char AsciiLower(char c)
     return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
 }
 
-char AsciiUpper(char c)
+// The letters setSBUpLow (0x7EC098) finds above 0x7F in Windows-1252: the
+// ones GetStringType calls a letter of one case and LCMapString maps to the
+// other. The sharp s, the micro sign, the florin and the two ordinals are
+// lower-case letters that map to themselves.
+struct CaseTables {
+    unsigned char upper[256];
+    unsigned char lower[256];
+};
+
+constexpr void AddPair(CaseTables& t, int nUpper, int nLower)
 {
-    return (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c;
+    t.upper[nLower] = static_cast<unsigned char>(nUpper);
+    t.lower[nUpper] = static_cast<unsigned char>(nLower);
 }
+
+constexpr CaseTables Windows1252()
+{
+    CaseTables t {};
+    for (int n = 0; n < 256; ++n) {
+        t.upper[n] = static_cast<unsigned char>(n);
+        t.lower[n] = static_cast<unsigned char>(n);
+    }
+    for (int n = 'A'; n <= 'Z'; ++n)
+        AddPair(t, n, n + 0x20);
+    for (int n = 0xC0; n <= 0xDE; ++n) {
+        if (n != 0xD7) // the multiplication sign (0xF7 is the division sign)
+            AddPair(t, n, n + 0x20);
+    }
+    AddPair(t, 0x8A, 0x9A); // S with caron
+    AddPair(t, 0x8C, 0x9C); // OE
+    AddPair(t, 0x8E, 0x9E); // Z with caron
+    AddPair(t, 0x9F, 0xFF); // Y with diaeresis
+    return t;
+}
+
+CaseTables g_case = Windows1252();
 
 bool IsSpace(char c)
 {
@@ -39,6 +71,54 @@ bool IsSpace(char c)
 }
 
 } // namespace
+
+char compat::CodePageUpper(char c)
+{
+    return static_cast<char>(g_case.upper[static_cast<unsigned char>(c)]);
+}
+
+char compat::CodePageLower(char c)
+{
+    return static_cast<char>(g_case.lower[static_cast<unsigned char>(c)]);
+}
+
+void compat::InitCodePageCase()
+{
+#ifdef _WIN32
+    const UINT nCodePage = GetACP();
+    CPINFO info;
+    if (!GetCPInfo(nCodePage, &info))
+        return;
+
+    CaseTables t {};
+    for (int n = 0; n < 256; ++n) {
+        t.upper[n] = static_cast<unsigned char>(n);
+        t.lower[n] = static_cast<unsigned char>(n);
+    }
+
+    // NOTE: The original maps the pairs of a double-byte code page through
+    // LCMapString; ours maps ASCII only there, as it always did.
+    for (int n = 1; n < (info.MaxCharSize == 1 ? 256 : 128); ++n) {
+        const char c = static_cast<char>(n);
+        wchar_t wc;
+        WORD wType = 0;
+        if (MultiByteToWideChar(nCodePage, 0, &c, 1, &wc, 1) != 1
+            || !GetStringTypeW(CT_CTYPE1, &wc, 1, &wType)
+            || (wType & (C1_UPPER | C1_LOWER)) == 0) {
+            continue;
+        }
+
+        const bool bUpper = (wType & C1_UPPER) != 0;
+        wchar_t wcMapped;
+        char cMapped;
+        if (LCMapStringW(0, bUpper ? LCMAP_LOWERCASE : LCMAP_UPPERCASE, &wc, 1, &wcMapped, 1) == 1
+            && WideCharToMultiByte(nCodePage, 0, &wcMapped, 1, &cMapped, 1, nullptr, nullptr) == 1) {
+            (bUpper ? t.lower : t.upper)[n] = static_cast<unsigned char>(cMapped);
+        }
+    }
+    g_case = t;
+#endif
+}
 
 int CStringCompare(const char* a, const char* b)
 {
@@ -210,6 +290,8 @@ int CString::Compare(const char* psz) const
     return std::strcmp(m_pchData, psz);
 }
 
+// The original's is _mbsicmp (0x7E8182), which on a single-byte code page is
+// _stricmp (0x7EF450) in the C locale: ASCII only, unlike MakeUpper.
 int CString::CompareNoCase(const char* psz) const
 {
     const unsigned char* a = reinterpret_cast<const unsigned char*>(m_pchData);
@@ -357,16 +439,18 @@ void CString::TrimRight(const char* set)
         Assign(m_pchData, len);
 }
 
+// 0x7FD0F0
 void CString::MakeUpper()
 {
     for (int i = 0, n = GetLength(); i < n; ++i)
-        m_pchData[i] = AsciiUpper(m_pchData[i]);
+        m_pchData[i] = compat::CodePageUpper(m_pchData[i]);
 }
 
+// 0x7FD102
 void CString::MakeLower()
 {
     for (int i = 0, n = GetLength(); i < n; ++i)
-        m_pchData[i] = AsciiLower(m_pchData[i]);
+        m_pchData[i] = compat::CodePageLower(m_pchData[i]);
 }
 
 void CString::MakeReverse()
