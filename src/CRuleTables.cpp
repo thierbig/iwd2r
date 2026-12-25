@@ -3190,10 +3190,12 @@ BOOL CRuleTables::GetCustomSound(CString& sName, BYTE nSoundId) const
     LONG value;
 
     value = m_tCustomSound.GetAtLong(CPoint(0, nSoundId));
-    if (value < 10) {
-        sName.Format("0%d", value);
+
+    INT nNumber = nSoundId + 1;
+    if (nNumber < 10) {
+        sName.Format("0%d", nNumber);
     } else {
-        sName.Format("%d", value);
+        sName.Format("%d", nNumber);
     }
 
     return value;
