@@ -9086,7 +9086,7 @@ void CGameSprite::Unmarshal(CSavedGamePartyCreature* pCreature, BOOLEAN bPartyMe
     INT nDruidLevel = m_derivedStats.GetClassLevel(CAIOBJECTTYPE_C_DRUID);
     if (nDruidLevel > 0) {
         INT nMaxShapeshifts = pGame->GetRuleTables().GetMaxDruidShapeshifts(m_baseStats, nDruidLevel) - m_shapeshifts.field_14;
-        if (nMaxShapeshifts) {
+        if (nMaxShapeshifts > 0) {
             sub_724C40(nMaxShapeshifts);
             m_shapeshifts.sub_725D30(nMaxShapeshifts, FALSE);
         }
