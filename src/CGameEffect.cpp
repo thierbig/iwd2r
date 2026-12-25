@@ -6574,7 +6574,7 @@ BOOL CGameEffectMorale::ApplyEffect(CGameSprite* pSprite)
         pSprite->GetBaseStats()->m_morale = static_cast<BYTE>(m_effectAmount);
         break;
     case 2:
-        pSprite->GetBaseStats()->m_morale = pSprite->GetBaseStats()->m_morale * static_cast<BYTE>(m_effectAmount) / 100;
+        pSprite->GetBaseStats()->m_morale = pSprite->GetBaseStats()->m_morale * static_cast<SHORT>(m_effectAmount) / 100;
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
@@ -7666,7 +7666,7 @@ BOOL CGameEffectSaveVsFortitude::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_saveVSFortitudeBase = pSprite->GetBaseStats()->m_saveVSFortitudeBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_saveVSFortitudeBase = pSprite->GetBaseStats()->m_saveVSFortitudeBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetBaseStats()->m_saveVSFortitudeBase > 40) {
                 pSprite->GetBaseStats()->m_saveVSFortitudeBase = 40;
@@ -7680,7 +7680,7 @@ BOOL CGameEffectSaveVsFortitude::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nSaveVSFortitude = pSprite->GetBaseStats()->m_saveVSFortitudeBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nSaveVSFortitude = pSprite->GetBaseStats()->m_saveVSFortitudeBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetDerivedStats()->m_nSaveVSFortitude > 40) {
                 pSprite->GetDerivedStats()->m_nSaveVSFortitude = 40;
@@ -7781,7 +7781,7 @@ BOOL CGameEffectSaveVsRelfex::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_saveVSReflexBase = pSprite->GetBaseStats()->m_saveVSReflexBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_saveVSReflexBase = pSprite->GetBaseStats()->m_saveVSReflexBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetBaseStats()->m_saveVSReflexBase > 40) {
                 pSprite->GetBaseStats()->m_saveVSReflexBase = 40;
@@ -7795,7 +7795,7 @@ BOOL CGameEffectSaveVsRelfex::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nSaveVSReflex = pSprite->GetBaseStats()->m_saveVSReflexBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nSaveVSReflex = pSprite->GetBaseStats()->m_saveVSReflexBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetDerivedStats()->m_nSaveVSReflex > 40) {
                 pSprite->GetDerivedStats()->m_nSaveVSReflex = 40;
@@ -7896,7 +7896,7 @@ BOOL CGameEffectSaveVsWill::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_saveVSWillBase = pSprite->GetBaseStats()->m_saveVSWillBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_saveVSWillBase = pSprite->GetBaseStats()->m_saveVSWillBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetBaseStats()->m_saveVSWillBase > 40) {
                 pSprite->GetBaseStats()->m_saveVSWillBase = 40;
@@ -7910,7 +7910,7 @@ BOOL CGameEffectSaveVsWill::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nSaveVSWill = pSprite->GetBaseStats()->m_saveVSWillBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nSaveVSWill = pSprite->GetBaseStats()->m_saveVSWillBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetDerivedStats()->m_nSaveVSWill > 40) {
                 pSprite->GetDerivedStats()->m_nSaveVSWill = 40;
@@ -12454,12 +12454,12 @@ BOOL CGameEffectMoralBreak::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_moraleBreak = pSprite->GetBaseStats()->m_moraleBreak * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_moraleBreak = pSprite->GetBaseStats()->m_moraleBreak * static_cast<SHORT>(m_effectAmount) / 100;
             m_forceRepass = TRUE;
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nMoraleBreak = pSprite->GetBaseStats()->m_moraleBreak * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nMoraleBreak = pSprite->GetBaseStats()->m_moraleBreak * static_cast<SHORT>(m_effectAmount) / 100;
             m_done = FALSE;
             break;
         }
@@ -12564,12 +12564,12 @@ BOOL CGameEffectReputation::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_reputation = pSprite->GetBaseStats()->m_reputation * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_reputation = pSprite->GetBaseStats()->m_reputation * static_cast<SHORT>(m_effectAmount) / 100;
             m_forceRepass = TRUE;
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nReputation = pSprite->GetBaseStats()->m_reputation * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nReputation = pSprite->GetBaseStats()->m_reputation * static_cast<SHORT>(m_effectAmount) / 100;
             m_done = FALSE;
             break;
         }
