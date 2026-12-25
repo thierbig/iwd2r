@@ -26577,7 +26577,7 @@ SHORT CGameSprite::LeaveParty()
                     0,
                     m_animation.m_animation->CanLieDown() ? CGAMEOBJECT_LIST_BACK : CGAMEOBJECT_LIST_FRONT);
                 SetSequence(9);
-                SetFacing(GetDirection());
+                SetFacing(GetDirection(pProtagonist->GetPos()));
             }
 
             pGame->GetObjectArray()->ReleaseShare(nProtagonist,
