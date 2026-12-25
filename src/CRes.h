@@ -138,11 +138,14 @@ public:
 
     int Release()
     {
-        // Binds to T::Release, not CRes::Release (Release is non-virtual).
-        // exe inline (CVidCell::IsEndOfSequence 0x7AE118): mov ecx,[esi+0xb8]
-        // (m_header.pRes); call 0x77FE40 = CResCellHeader::Release. No null
-        // check: cResRef != "" implies pRes != NULL (SetResRef invariant).
-        return pRes->Release();
+        // T's own Release (0x7AE118 calls 0x77FE40): it also marks the resource
+        // as not parsed. The NULL check is ours: 0x5A0F50 can release a file
+        // that was not found.
+        if (pRes != NULL) {
+            return pRes->Release();
+        } else {
+            return 0;
+        }
     }
 
     void CancelRequest()
