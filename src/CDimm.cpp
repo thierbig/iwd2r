@@ -14,6 +14,8 @@
 // Any of them may be skipped, none may be taken while a later one is held.
 // Every caller of ServiceRequest and PartialServiceRequest holds field_314:
 // Alloc, inside, frees other resources while it holds field_2FC.
+// CRes::OnResourceServiced and OnResourceFreed run under field_2FC: an override
+// must not take any other lock.
 
 // iwd2r: keeps a resource's file open while the resource server reads it. The
 // caller of CancelRequest closes the file of the last request, and the server
@@ -2286,6 +2288,33 @@ BOOL CDimm::RemoveFromDirectoryList(const CString& sDirName, BOOL bRescan)
 // 0x787F20
 int CDimm::Request(CRes* pRes)
 {
+    // DEVIATION: the exe opens the file last. The resource server could then
+    // find the resource on the list with its file still closed.
+    if ((pRes->m_nID >> 20) < m_nResFiles && (pRes->m_nID & 0xFFF00000) < 0xFC000000) {
+        CResFile* pResFile = m_ppResFiles[pRes->m_nID >> 20];
+
+        CResCache* pResCache = &(g_pChitin->cDimm.cResCache);
+        EnterCriticalSection(&(g_pChitin->field_35C));
+        while (pResCache->field_110 == 1) {
+            LeaveCriticalSection(&(g_pChitin->field_35C));
+
+            while (pResCache->field_110 == 1) {
+                SleepEx(50, FALSE);
+            }
+
+            EnterCriticalSection(&(g_pChitin->field_35C));
+        }
+
+        if (pResFile->m_nRefCount <= 0) {
+            pResFile->m_nRefCount = 0;
+            pResFile->OpenFile();
+        }
+
+        pResFile->m_nRefCount += 1;
+
+        LeaveCriticalSection(&(g_pChitin->field_35C));
+    }
+
     // DEVIATION: the exe tests and counts outside the lock. Both threads ask
     // for the same resource; when both saw no request yet, it went onto the
     // list twice, and the first entry could never be taken off again: the
@@ -2349,31 +2378,6 @@ int CDimm::Request(CRes* pRes)
     pRes->field_44 += 1;
 
     LeaveCriticalSection(&(g_pChitin->field_2FC));
-
-    if ((pRes->m_nID >> 20) < m_nResFiles && (pRes->m_nID & 0xFFF00000) < 0xFC000000) {
-        CResFile* pResFile = m_ppResFiles[pRes->m_nID >> 20];
-
-        CResCache* pResCache = &(g_pChitin->cDimm.cResCache);
-        EnterCriticalSection(&(g_pChitin->field_35C));
-        while (pResCache->field_110 == 1) {
-            LeaveCriticalSection(&(g_pChitin->field_35C));
-
-            while (pResCache->field_110 == 1) {
-                SleepEx(50, FALSE);
-            }
-
-            EnterCriticalSection(&(g_pChitin->field_35C));
-        }
-
-        if (pResFile->m_nRefCount <= 0) {
-            pResFile->m_nRefCount = 0;
-            pResFile->OpenFile();
-        }
-
-        pResFile->m_nRefCount += 1;
-
-        LeaveCriticalSection(&(g_pChitin->field_35C));
-    }
 
     return 0;
 }
@@ -2548,8 +2552,7 @@ void CDimm::ServiceRequest(CRes* pRes, DWORD nBytesToRead)
                 ? m_ppResFiles[nFileID >> 20]
                 : NULL);
         if (inUse.IsGone()) {
-            // Cancelled meanwhile, or its Request has not opened the file yet;
-            // then the next look finds it open.
+            // Cancelled meanwhile.
             field_274 = NULL;
             return;
         }
