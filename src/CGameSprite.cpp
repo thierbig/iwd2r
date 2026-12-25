@@ -9026,8 +9026,8 @@ void CGameSprite::Unmarshal(CSavedGamePartyCreature* pCreature, BOOLEAN bPartyMe
         }
 
         CPoint pos;
-        pos.x = pCreature->m_posX != -1 ? pCreature->m_posX : -1;
-        pos.y = pCreature->m_posY != -1 ? pCreature->m_posY : -1;
+        pos.x = pCreature->m_posX != 0xFFFF ? pCreature->m_posX : -1;
+        pos.y = pCreature->m_posY != 0xFFFF ? pCreature->m_posY : -1;
 
         if ((pCreature->m_wFlags & 0x8000) == 0) {
             if ((m_baseStats.m_generalState & STATE_DEAD) != 0
