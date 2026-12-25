@@ -301,6 +301,7 @@ class Lib:
         self.blocks = {}                     # operator new block -> serial (or a case's name)
         self.sizes = {}                 # block address: bytes asked for
         self.quiet = set()                   # blocks whose delete is not recorded
+        self.named = {}                      # cell -> tag, replacing its address in records
         m.uc.mem_map(ARENA_LO, ARENA_SZ)
         m.uc.mem_map(BIG_LO, BIG_SZ)
         self.big_top = BIG_LO
@@ -358,6 +359,12 @@ class Lib:
         ptr = self.u32(cell)
         return bytes(self.m.uc.mem_read(ptr, self.u32(ptr - 8)))
 
+    def name_cell(self, cell, tag):
+        """Record stores into `cell` under a fixed tag instead of a per-side
+        address: real image statics (m_sBuildNumber &co) live at different
+        addresses on the two sides, and the address is not what's compared."""
+        self.named[cell] = tag
+
     def put(self, cell, text, alloc=None):
         """Store text into the CString object at `cell`.  A store outside the
         frame is an output of the function under test and is recorded."""
@@ -365,7 +372,9 @@ class Lib:
         self.m.uc.mem_write(cell, struct.pack('<I', ptr))
         region, off = self.m._region(cell)
         if region not in ('stack', 'other'):
-            self.m.calls.append(['CString store', [region, off, text], None, False])
+            tag = self.named.get(cell)
+            rec = ['static', tag, text] if tag else [region, off, text]
+            self.m.calls.append(['CString store', rec, None, False])
 
     def s_ctor(self, m, a):
         m.uc.mem_write(a[0], struct.pack('<I', self.empty))
