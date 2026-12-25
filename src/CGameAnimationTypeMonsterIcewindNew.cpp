@@ -727,7 +727,7 @@ CVidPalette* CGameAnimationTypeMonsterIcewindNew::GetAnimationPalette(BYTE range
         // __LINE__: 28129
         UTIL_ASSERT(m_currentVidCell != NULL);
 
-        break;
+        return &m_charPalette;
     case 0x10:
     case 0x20:
     case 0x30:
