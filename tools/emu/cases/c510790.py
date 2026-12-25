@@ -147,6 +147,10 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(this + off['m_trapDetected'], pack('<H', inp['det']))
     m.uc.mem_write(this + off['m_trapActivated'], pack('<H', inp['act']))
 
+    # ours only stores into a real trigger (a DEVIATION, src/CMessage.cpp);
+    # m_objectType is at +4 on both sides
+    m.uc.mem_write(trg + 4, bytes([65]))
+
     # target witnesses (waiver 4): the runtime stores overwrite these
     m.uc.mem_write(trg + f_rel, pack('<I', 0x11223344))
     m.uc.mem_write(trg + a_rel, pack('<H', 0xCCDD))
