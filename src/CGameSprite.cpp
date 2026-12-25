@@ -20153,19 +20153,19 @@ void CGameSprite::FeedBack(WORD nFeedBackId, LONG a3, LONG a4, LONG a5, LONG a6,
     case FEEDBACK_GAINEDBARDSONG:
         if (g_pBaldurChitin->GetActiveEngine() != g_pBaldurChitin->m_pEngineCreateChar) {
             STR_RES strRes;
-            CString sText;
             g_pBaldurChitin->GetTlkTable().Fetch(a6, strRes);
             g_pBaldurChitin->GetTlkTable().SetToken(TOKEN_SPECIALABILITY, strRes.szText);
             g_pBaldurChitin->GetTlkTable().Fetch(26320, strRes); // "Gained Bard Song: <SPECIALABILITYNAME>"
             g_pBaldurChitin->m_pEngineWorld->DisplayText(GetName(),
-                sText,
+                strRes.szText,
                 rgbNameColor,
                 RGB(215, 215, 190),
                 -1,
                 FALSE);
-        }
-        if (g_pBaldurChitin->GetActiveEngine() != g_pBaldurChitin->m_pEngineCharacter) {
-            g_pBaldurChitin->GetActiveEngine()->PlayGUISound(CResRef("GAM_11"));
+
+            if (g_pBaldurChitin->GetActiveEngine() != g_pBaldurChitin->m_pEngineCharacter) {
+                g_pBaldurChitin->GetActiveEngine()->PlayGUISound(CResRef("GAM_11"));
+            }
         }
         break;
     case FEEDBACK_STATICCHARGEEND:
