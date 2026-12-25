@@ -31169,10 +31169,11 @@ void CMessageRemoveItem::Run()
 
             if ((m_slot - CGameSpriteEquipment::SLOT_WEAPON) / 2 == pSprite->m_nWeaponSet) {
                 pSprite->sub_726F20();
-            }
 
-            if (pGame->GetCharacterPortraitNum(pSprite->GetId()) == g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter()) {
-                pGame->GetButtonArray()->UpdateButtons();
+                // 0x5045A6 skips the button bar too for any other slot.
+                if (pGame->GetCharacterPortraitNum(pSprite->GetId()) == g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter()) {
+                    pGame->GetButtonArray()->UpdateButtons();
+                }
             }
         }
 
