@@ -37,6 +37,8 @@ CASE = {
         'mosaic_orig': 0x7B0C80,
         'mosaic_ours': ('map', '?Render@CVidMosaic@@QAEHHHHABVCRect@@0IH@Z'),
         'border_ours': ('map', '?RenderBorderMosaic@iwd2r@@YA_NAAVCVidMosaic@@HHABVCRect@@IH@Z'),
+        # the HD pack's chapter picture, off without a pack
+        'chapter_art_ours': ('map', '?Draw@chapter_art@render@@YAXPAVCUIPanel@@ABURECT@@@Z'),
         'dither_orig': 0x4D3610,
         'dither_ours': ('map', '?RenderDither@CUIPanel@@QAEXABVCRect@@@Z'),
         'imm_orig': 0x7C3140,
@@ -156,6 +158,7 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 0, 'pop': 0, 'noreturn': True})
     if not orig:
         code('RenderBorderMosaic', addrs['border_ours'], 6, lambda mach, a: (0, None), 'cdecl')
+        code('ChapterArtDraw', addrs['chapter_art_ours'], 2, lambda mach, a: (0, None), 'cdecl')
         return m
 
     def user32(name, nargs, action):

@@ -57,6 +57,9 @@ CASE = {
         'lock_ours': ('map', '?Lock@Surface@?A0x00000000@@UAEHPAURECT@@PAUDDSURFACEDESC@@IPAX@Z'),
         'unlock_ours': ('map', '?Unlock@Surface@?A0x00000000@@UAEHPAX@Z'),
         'restore_ours': ('map', '?Restore@Surface@?A0x00000000@@UAEHXZ'),
+        # the HD pack's movie hooks: no pack movie is open here
+        'subframe_ours': ('map', '?SubtitleFrame@movie@platform@@YAHH@Z'),
+        'setband_ours': ('map', '?SetBand@movie@platform@@YAXHHHH@Z'),
         **lib_model.extra('cstring', 'mem_ours'),
     },
     'returns': 'void',
@@ -230,6 +233,12 @@ def build(side, inp, pe, addrs, ctx):
          hex(lib.u32(a[6] + off['fx.color']))]))
     stub('Render', 'render', 0, lambda _m, a: (0, [a[0] == subs, lib.get(a[0] + off['s.text']),
                                                    s32(a[0] + off['s.line'])]))
+
+    if side == 'ours':
+        for name, key, nargs, action in (('SubtitleFrame', 'subframe', 1, lambda _m, a: (a[0], None)),
+                                         ('SetBand', 'setband', 4, lambda _m, a: (0, None))):
+            m.add_stub({'name': name, 'kind': 'code', 'addr': addrs[key + '_ours'], 'conv': 'cdecl',
+                        'nargs': nargs, 'pop': 0, 'action': action})
 
     def bink(name, field, nargs, action):
         m.add_stub({'name': name, 'kind': 'iat', 'addr': this + off[field], 'conv': 'stdcall',
