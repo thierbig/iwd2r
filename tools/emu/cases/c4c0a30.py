@@ -32,13 +32,6 @@ def build(side, inp, pe, addrs, ctx):
         eff = m._bump(0x190)
         m.uc.mem_write(eff, struct.pack('<I', vts[dice])
                        + b''.join(struct.pack('<I', 0x41 + k + len(nodes)) for k in range(0x5F)))
-        # BART (recorded, not fixed -- CGameEffectList.cpp is Bart's lane): the
-        # exe also stores node->m_effectAmount into ITEM_EFFECT.effectAmount
-        # (0x4C0ADF mov 0x18(%esi),%edx / 0x4C0AE2 mov %edx,0x28(%esp)); ours
-        # never assigns effect.effectAmount (store block 0x59A29B-0x59A2D6 has
-        # no write to the +0x04 slot).  Plant 0 so the unassigned dword is 0 on
-        # both sides; any nonzero value would DIFF by that one dword.
-        m.uc.mem_write(eff + 0x18, struct.pack('<I', 0))
         m.uc.mem_write(eff + 0x20, struct.pack('<I', dur))
         nodes.append((m._bump(0xC), eff))
     for k, (node, value) in enumerate(nodes):
