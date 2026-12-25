@@ -882,7 +882,18 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nS
                 BYTE* pMessage = new BYTE[dwDataSize];
                 if (pMessage != NULL) {
                     bCompressed = node->pData[5];
-                    memcpy(pMessage, pData + CNetwork::dword_85E694, dwDataSize);
+
+                    // 0x7A3588 skips the header a second time (pData already
+                    // points past it), so the copy starts dword_85E694 bytes
+                    // into the message.
+                    // DEVIATION: the exe then reads that many bytes past the
+                    // end of the entry; ours stops at the end and zeroes them.
+                    DWORD dwAvailable = 0;
+                    if (dwDataSize > CNetwork::dword_85E694) {
+                        dwAvailable = dwDataSize - CNetwork::dword_85E694;
+                        memcpy(pMessage, pData + CNetwork::dword_85E694, dwAvailable);
+                    }
+                    memset(pMessage + dwAvailable, 0, dwDataSize - dwAvailable);
 
                     m_lQueueIncomingMessages.RemoveAt(pos);
                     delete[] node->pData;
@@ -913,8 +924,8 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nS
                 dwDataSize = 0;
 
                 while (otherPos != NULL && remaining > 0) {
-                    node = m_lQueueIncomingMessages.GetAt(otherPos);
-                    dwDataSize += node->dwSize + CNetwork::SPEC_MSG_HEADER_LENGTH;
+                    node = m_lQueueIncomingMessages.GetNext(otherPos);
+                    dwDataSize += node->dwSize;
 
                     if (remaining == cnt) {
                         dwDataSize -= CNetwork::dword_85E68C;
@@ -1001,14 +1012,17 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nS
                 LeaveCriticalSection(&(g_pChitin->cNetwork.field_F52));
                 return NULL;
             } else {
-                while (cnt - 1 > 0) {
+                // 0x7A34F4: running off the end of the queue ends the search.
+                while (cnt - 1 > 0 && pos != NULL) {
                     m_lQueueIncomingMessages.GetNext(pos);
                     cnt--;
                 }
             }
         }
 
-        m_lQueueIncomingMessages.GetNext(pos);
+        if (pos != NULL) {
+            m_lQueueIncomingMessages.GetNext(pos);
+        }
     }
 
     LeaveCriticalSection(&(g_pChitin->cNetwork.field_F52));
