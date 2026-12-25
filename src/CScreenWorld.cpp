@@ -2214,7 +2214,8 @@ void CScreenWorld::OnMouseMove(CPoint pt)
     m_cUIManager.OnMouseMove(pt);
 
     CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
-    if (pArea != NULL) {
+    if (pArea != NULL
+        && (g_pBaldurChitin->GetObjectGame()->GetGameSave()->m_mode & 0x1) != 0) {
         pArea->OnMouseMove(pt);
     }
 }
