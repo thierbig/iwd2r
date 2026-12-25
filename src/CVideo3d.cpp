@@ -2440,15 +2440,16 @@ void CVidMode::AddDisposableTexture(INT nTextureId)
     CSingleLock lock(&m_disposableTexturesCritSect, FALSE);
     lock.Lock(INFINITE);
 
+    // GetNext has already moved past the entry it returns, so the position
+    // cannot tell whether the last entry matched (0x7BED9F skips the add).
+    BOOL bFound = FALSE;
     POSITION pos = m_lDisposableTextureIds.GetHeadPosition();
-    while (pos != NULL) {
+    while (pos != NULL && !bFound) {
         INT nCurrTextureId = static_cast<INT>(reinterpret_cast<INT_PTR>(m_lDisposableTextureIds.GetNext(pos)));
-        if (nCurrTextureId == nTextureId) {
-            break;
-        }
+        bFound = nCurrTextureId == nTextureId;
     }
 
-    if (pos == NULL) {
+    if (!bFound) {
         m_lDisposableTextureIds.AddTail(reinterpret_cast<INT*>(nTextureId));
     }
 
