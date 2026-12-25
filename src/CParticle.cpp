@@ -466,10 +466,11 @@ void CParticle::Render3d(const CRect& rClipRect, const CRect& rLockedRect, USHOR
 
     switch (nFlag) {
     case CONNECT:
+        // Both ends move into the locked rectangle (0x7CC823, 0x7CC82A).
         pVidMode->DrawLine3d(((nXPrev - m_vel.x) >> RESOLUTION_INC) - v1,
-            ((3 * (nYPrev - m_vel.y) / 4 - nZPrev + nZPrevVel) >> RESOLUTION_INC) - v2,
-            nXPrev >> RESOLUTION_INC,
-            (3 * nYPrev / 4 - nZPrev) >> RESOLUTION_INC,
+            (((3 * (nYPrev - m_vel.y) >> 2) - nZPrev + nZPrevVel) >> RESOLUTION_INC) - v2,
+            (nXPrev >> RESOLUTION_INC) - v1,
+            (((3 * nYPrev >> 2) - nZPrev) >> RESOLUTION_INC) - v2,
             rLockedRect,
             m_rgbColor);
         break;
@@ -478,9 +479,6 @@ void CParticle::Render3d(const CRect& rClipRect, const CRect& rLockedRect, USHOR
         g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
         CVideo3d::glDisable(GL_TEXTURE_2D);
-        g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
-
-        CVideo3d::glPointSize(static_cast<float>(1));
         g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
         CVideo3d::glColor4f(static_cast<float>(GetRValue(m_rgbColor)) / 255.0f,
@@ -492,7 +490,7 @@ void CParticle::Render3d(const CRect& rClipRect, const CRect& rLockedRect, USHOR
         CVideo3d::glBegin(GL_POINTS);
         while (nLoops > 0) {
             pt.x = nXPrev >> RESOLUTION_INC;
-            pt.y = ((3 * nYPrev) / 4 - nZPrev) >> RESOLUTION_INC;
+            pt.y = ((3 * nYPrev >> 2) - nZPrev) >> RESOLUTION_INC;
             if (rClipRect.PtInRect(pt)) {
                 // NOTE: Original code adds `CVideo3d::SUB_PIXEL_SHIFT`, however
                 // it's value (0.2) is too small and due to rounding all points
@@ -544,7 +542,7 @@ void CParticle::Render3d(const CRect& rClipRect, const CRect& rLockedRect, USHOR
         CVideo3d::glBegin(GL_POINTS);
         while (nLoops > 0) {
             pt.x = nXPrev >> RESOLUTION_INC;
-            pt.y = ((3 * nYPrev) / 4 - nZPrev) >> RESOLUTION_INC;
+            pt.y = ((3 * nYPrev >> 2) - nZPrev) >> RESOLUTION_INC;
             if (rClipRect.PtInRect(pt)) {
                 // NOTE: See above, but in case of blobs its only meaningful
                 // for point size 1. Point sizes 2 and 3 are always visible.
