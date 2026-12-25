@@ -357,6 +357,7 @@ CChitin::~CChitin()
     DeleteCriticalSection(&field_2FC);
     DeleteCriticalSection(&field_32C);
     DeleteCriticalSection(&field_314);
+    DeleteCriticalSection(&field_344);
     DeleteCriticalSection(&field_C4);
     DeleteCriticalSection(&field_35C);
 
