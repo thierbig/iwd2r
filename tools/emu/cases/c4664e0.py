@@ -153,6 +153,16 @@ CASE = {
 }
 
 
+def _msg_ctor(m, raw):
+    # Ours constructs the message out of line: write what the arguments of
+    # the call say, so swapped or wrong ids show up as DIFF.
+    this, _trigger, caller, target = raw
+    for off, v in ((4, target), (8, caller)):
+        m.uc.mem_write(this + off, struct.pack('<I', v))
+        m._rec_write(this + off, 4, v)
+    return this, None
+
+
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
@@ -199,15 +209,6 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(DOOR + EXE_SID_OFF, struct.pack('<I', inp['did']))
         m.uc.mem_write(DOOR + EXE_RPID_OFF, struct.pack('<I', inp['rpid']))
         m.uc.mem_write(DOOR + EXE_DOOR_FLAGS, struct.pack('<B', inp['flags']))
-    if inp['newseq'] == 'full':
-        # ours' message ctor is stubbed; model its net effect as write-log
-        # entries (final_state replays them): +4 target did, +8 sender sid.
-        from machine import HEAP_LO
-        off = NB - HEAP_LO
-        m.writes.extend([
-            ('heap', off + 4, 4, inp['did']),
-            ('heap', off + 8, 4, inp['sid']),
-        ])
     # arg cell content AFTER Machine() -- _build zeroes every arg block
     m.uc.mem_write(cell, struct.pack('<I', DOOR))
 
@@ -320,7 +321,7 @@ def build(side, inp, pe, addrs, ctx):
                     'kind': 'code', 'addr': addrs['msgctor_ours'],
                     'conv': 'thiscall', 'nargs': 3, 'pop': 12,
                     'arg_masks': [0] * 4, 'inline_ok': True,
-                    'default': {'ret': 0}})
+                    'action': _msg_ctor})
         m.add_stub({'name': 'CAITrigger::~CAITrigger', 'kind': 'code',
                     'addr': addrs['tdtor_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'arg_masks': [0], 'inline_ok': True,
