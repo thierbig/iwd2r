@@ -678,7 +678,7 @@ int musicSetVolume(int volume)
     currentMusicVolume = volume;
 
     if (songSound != NULL) {
-        soundVolume(songSound, volume);
+        soundVolume(songSound, currentMusicVolume);
     }
 
     return 0;
