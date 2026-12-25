@@ -866,7 +866,7 @@ BOOL IcewindCGameEffectColorGlowDissipate::ApplyEffect(CGameSprite* pSprite)
 
 // 0x55F5E0
 IcewindCGameEffectSummon::IcewindCGameEffectSummon(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
-    : CGameEffect(effect, source, sourceID, target, FALSE)
+    : CGameEffect(effect, source, sourceID, target, TRUE)
 {
     field_18C = 0;
     field_190 = 0;
