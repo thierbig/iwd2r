@@ -571,16 +571,16 @@ void CBaldurProjector::TimerAsynchronousUpdate()
 
         if (g_pChitin->cNetwork.GetSessionOpen() == TRUE
             && !g_pChitin->cNetwork.GetSessionHosting()) {
-            // NOTE: A client tells the host its movie is over
-            // (CBaldurMessage::SendSignal 0x53, 0x31); multiplayer is not
-            // ported (ADR 0002).
+            // A client tells the host its movie is over (0x43F51F).
+            g_pBaldurChitin->GetBaldurMessage()->SendSignal(CBaldurMessage::SIGNAL_SERVER,
+                CBaldurMessage::SIGNAL_END_MAJOR_EVENT);
         }
 
         if (g_pChitin->cNetwork.GetSessionHosting() == 1
             && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL) {
-            // NOTE: The host lets players join again
-            // (CMultiplayerSettings::SetListenToJoinOption); multiplayer is
-            // not ported (ADR 0002).
+            // The host lets players join again (0x43F562).
+            g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->SetListenToJoinOption(
+                g_pBaldurChitin->m_pEngineWorld->m_bEndMajorEventListenToJoin, TRUE);
         }
 
         SelectEngine(pLastEngine);
@@ -599,6 +599,13 @@ void CBaldurProjector::TimerAsynchronousUpdate()
                 if (m_hBink != NULL) {
                     m_pfnBinkClose(m_hBink);
                     m_hBink = NULL;
+                }
+
+                // The subtitles go with their movie (0x43F637).
+                if (pProjectorSubtitles != NULL) {
+                    pProjectorSubtitles->Unload();
+                    ::operator delete(pProjectorSubtitles);
+                    pProjectorSubtitles = NULL;
                 }
 
                 if (field_145) {
