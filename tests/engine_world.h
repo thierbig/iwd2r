@@ -1,8 +1,7 @@
 // Test helpers: the engine as iwd2r_main starts it on a private view of the
 // install (tests/data_view.h), and a new game with one party member in
-// AR1000 to which creatures of the game's files are added (the helpers
-// tests/test_gam.cpp, tests/test_dialog.cpp and tests/test_combat.cpp each
-// copy). Header-only; the engine starts once per process.
+// AR1000 to which creatures of the game's files are added. Header-only; the
+// engine starts once per process, whichever test file asks first.
 #pragma once
 
 #include "CBaldurChitin.h"
@@ -49,72 +48,6 @@ inline const char* DataDir()
     return env != nullptr && *env != '\0' ? env : nullptr;
 }
 
-// The engine as iwd2r_main builds it (tests/test_gam.cpp's StartEngine; one engine per process).
-inline bool StartEngine(std::string& error)
-{
-    static bool started = false;
-    static std::string startError;
-    static bool tried = false;
-    if (tried) {
-        error = startError;
-        return started;
-    }
-    tried = true;
-
-#ifdef _WIN32
-    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
-    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
-#else
-    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
-    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
-#endif
-    static std::unique_ptr<DataView> view;
-    const std::string original = DataDir();
-    view = std::make_unique<DataView>(original);
-    ViewPath() = view->Path();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", view->Path().c_str());
-#else
-    setenv("IWD2_DATA", view->Path().c_str(), 1);
-#endif
-    const bool found = platform::ResolveDataDir();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", original.c_str());
-#else
-    setenv("IWD2_DATA", original.c_str(), 1);
-#endif
-    if (!found) {
-        startError = "data folder not found";
-        return false;
-    }
-    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
-    if (!screen.ok) {
-        startError = screen.error;
-        return false;
-    }
-    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
-        startError = "SDL video could not start";
-        return false;
-    }
-    CBaldurChitin* chitin = new CBaldurChitin();
-    if (chitin->field_1932 != 0) {
-        startError = "CBaldurChitin refused to start";
-        return false;
-    }
-    chitin->Init(NULL);
-    POSITION pos = chitin->lEngines.GetHeadPosition();
-    while (pos != NULL) {
-        CWarp* pEngine = static_cast<CWarp*>(chitin->lEngines.GetNext(pos));
-        if (pEngine != NULL) {
-            pEngine->EngineInitialized();
-        }
-    }
-    chitin->m_pEngineCreateChar->SetVideoMode(0);
-    chitin->pActiveEngine = chitin->m_pEngineCreateChar;
-    started = true;
-    return true;
-}
-
 inline std::string Lower(std::string s)
 {
     for (char& c : s)
@@ -136,6 +69,92 @@ inline uint32_t Le32(const std::string& d, size_t at)
 {
     return uint32_t(static_cast<unsigned char>(d[at])) | (uint32_t(static_cast<unsigned char>(d[at + 1])) << 8)
         | (uint32_t(static_cast<unsigned char>(d[at + 2])) << 16) | (uint32_t(static_cast<unsigned char>(d[at + 3])) << 24);
+}
+
+// The engine's private view of the install, removed by tests/main.cpp.
+inline std::unique_ptr<DataView>& View()
+{
+    static std::unique_ptr<DataView> view;
+    return view;
+}
+
+// The engine as iwd2r_main builds it, on a private view of the install (the
+// engine writes into its data folder). One engine per process, shared by
+// every test file and leaked: a second CBaldurChitin would take the globals
+// from under the first one's threads. `saves` counts only for the call that
+// starts it. tests/main.cpp ends the process without running destructors
+// under those threads.
+inline bool StartEngine(std::string& error, DataView::Saves saves = DataView::Saves::FromInstall)
+{
+    static bool started = false;
+    static std::string startError;
+    static bool tried = false;
+    if (tried) {
+        error = startError;
+        return started;
+    }
+    tried = true;
+    const auto fail = [&](const std::string& why) {
+        startError = why;
+        error = why;
+        return false;
+    };
+
+#ifdef _WIN32
+    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
+    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
+#else
+    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
+    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
+#endif
+    const std::string original = DataDir();
+    View() = std::make_unique<DataView>(original, saves);
+    ViewPath() = View()->Path();
+#ifdef _WIN32
+    _putenv_s("IWD2_DATA", View()->Path().c_str());
+#else
+    setenv("IWD2_DATA", View()->Path().c_str(), 1);
+#endif
+    const bool found = platform::ResolveDataDir();
+#ifdef _WIN32
+    _putenv_s("IWD2_DATA", original.c_str());
+#else
+    setenv("IWD2_DATA", original.c_str(), 1);
+#endif
+    if (!found) {
+        return fail("data folder not found");
+    }
+    std::error_code ec;
+    if (!fs::exists(Child(ViewPath(), "mpsave"), ec)) {
+        fs::create_directories(ViewPath() / "mpsave", ec);
+    }
+    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
+    if (!screen.ok) {
+        return fail(screen.error);
+    }
+    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
+        return fail("SDL video could not start");
+    }
+    CBaldurChitin* chitin = new CBaldurChitin();
+    // The constructor leaves these two alone (the game's own object is static,
+    // so zero); an assertion's ShutDown resumes the threads they name.
+    chitin->m_hMainAIThread = NULL;
+    chitin->m_hMessageThread = NULL;
+    if (chitin->field_1932 != 0) {
+        return fail("CBaldurChitin refused to start");
+    }
+    chitin->Init(NULL);
+    POSITION pos = chitin->lEngines.GetHeadPosition();
+    while (pos != NULL) {
+        CWarp* pEngine = static_cast<CWarp*>(chitin->lEngines.GetNext(pos));
+        if (pEngine != NULL) {
+            pEngine->EngineInitialized();
+        }
+    }
+    chitin->m_pEngineCreateChar->SetVideoMode(0);
+    chitin->pActiveEngine = chitin->m_pEngineCreateChar;
+    started = true;
+    return true;
 }
 
 // The main loop's drawn frames (tests/test_gam.cpp's FramePump).
@@ -188,12 +207,27 @@ inline std::vector<BYTE> FinishedCharacter()
     return std::vector<BYTE>();
 }
 
+// CInfGame::NewGame (0x5ABA20) on the process's one engine: the game an earlier
+// test case left is destroyed first, as leaving for the main menu does
+// (CInfGame::DestroyGame, 0x59FB50); NewGame asserts an empty party.
+inline void NewGame()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    const bool standing = pGame->m_nCharacters != 0
+        || std::any_of(std::begin(pGame->m_gameAreas), std::end(pGame->m_gameAreas),
+            [](const CGameArea* pArea) { return pArea != NULL; });
+    if (standing) {
+        pGame->DestroyGame(FALSE, FALSE);
+    }
+    pGame->NewGame(FALSE, FALSE);
+}
+
 // A new game with one party member standing in AR1000 (tests/test_combat.cpp's
 // NewGameInStartArea).
 inline CGameSprite* NewGameInStartArea(std::vector<BYTE>& bytes)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    NewGame();
 
     CGameSprite* pSprite = new CGameSprite(bytes.data(),
         static_cast<LONG>(bytes.size()),
