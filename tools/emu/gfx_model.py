@@ -35,6 +35,10 @@ OBJECTS = HEAP + 0x36000                # bump area for the case's own objects
 PIXELS, PIXEL_STEP = HEAP + 0x80000, 0x10000
 SURFACELOST, SURFACEBUSY = 0x887601C2, 0x887601AE
 
+# Members the exe classes inherit from the CResHelper template, which has no
+# offset comments: pRes as each class's Render reads it.
+EXE_BASE = {'CVidCell': {'pRes': 0xA8}, 'CVidFont': {'pRes': 0xA8}, 'CVidBitmap': {'pRes': 0xA4}}
+
 # name: (exe pointer cell, our static member, argument kinds)
 GL = {
     'glBegin': (0x907524, '?glBegin@CVideo3d@@2P6GXI@ZA', 'i'),
@@ -151,6 +155,8 @@ class Gfx:
         self.pokes = []
         self.lock_rc, self.blt_rc = [], []
         self.color_key = (0, 0)
+        self.shadow = 0x0841 if bpp == 16 else 0x101008     # the mode's shadow colour
+        self.fade, self.global_tint, self.brightness, self.gamma = 20, 0xFFFFFF, 0, 0
         self.m = None
 
     # -- layout -----------------------------------------------------------
@@ -165,7 +171,10 @@ class Gfx:
             else:
                 _OFFS[key] = {n: o for n, (o, _s) in
                               layout.our_offsets(Path(self.ctx['pdb']), cls).items()}
-        o = _OFFS[key][path[0]]
+        if self.side == 'orig' and path[0] in EXE_BASE.get(cls, ()):
+            o = EXE_BASE[cls][path[0]]
+        else:
+            o = _OFFS[key][path[0]]
         return o + self.off(*path[1:]) if len(path) > 1 else o
 
     def alloc(self, size):
@@ -180,6 +189,14 @@ class Gfx:
     def blob(self, data, size=0):
         a = self.alloc(max(len(data), size, 4))
         self.pokes.append((a, bytes(data)))
+        return a
+
+    def vid_image(self, cls, size, tint=0xFFFFFF, add=0, light=0xFFFFFF):
+        """A CVidImage-derived object as its constructor leaves it: no palette
+        yet, white tint, no range affects."""
+        a = self.blob(b'', size)
+        affects = a + self.off('CVidImage', 'm_paletteAffects')
+        self.poke(affects, '3I', tint, add, light)
         return a
 
     def rect(self, r):
@@ -226,6 +243,11 @@ class Gfx:
             mode('m_dw%sBitCount' % c, 'I', f[6 + i])
         for n, c in zip(('field_C2', 'field_C6', 'field_CA'), f[6:]):
             mode(n, 'I', 8 - c)
+        mode('field_24', 'I', self.shadow)
+        mode('m_nFade', 'B', self.fade)
+        mode('rgbGlobalTint', 'I', self.global_tint)
+        mode('m_nBrightnessCorrection', 'B', self.brightness)
+        mode('m_nGammaCorrection', 'B', self.gamma)
         mode('m_nSurfaces', 'I', self.nsurf)
         mode('pSurfaces', 'I', SURF_TABLE)
         for i in range(self.nsurf):
