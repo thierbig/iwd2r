@@ -5756,7 +5756,7 @@ BOOL IcewindCGameEffectBane::ApplyEffect(CGameSprite* pSprite)
 {
     if (m_secondaryType) {
         DisplayStringRef(pSprite, 14406); // "Afflicted by Bane"
-        RemoveAllOfType(pSprite, CGAMEEFFECT_NON_CUMULATIVEAID, -1);
+        RemoveAllOfType(pSprite, CGAMEEFFECT_NON_CUMULATIVEBLESS, -1);
     }
 
     if (!pSprite->GetDerivedStats()->m_spellStates[CGAMEEFFECT_DURATIONCASTING]) {
