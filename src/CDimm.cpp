@@ -888,6 +888,7 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
     BYTE* pDest = NULL;
     BYTE* pSrc = NULL;
     DWORD nMaxDestSize = 0;
+    DWORD nMaxSrcSize = 0;
 
     sSaveFileName = sSaveDir;
     if (sSaveFileName.ReverseFind('\\') == sSaveFileName.GetLength() - 1) {
@@ -966,19 +967,35 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
     BOOL bResult = TRUE;
 
     while (input.GetPosition() < input.GetLength()) {
-        DWORD nFileNameLength;
+        // DEVIATION: the exe trusts the lengths in the file. Ours stops, as it
+        // does for bad data, when one is more than what is left of the file.
+        DWORD nFileNameLength = 0;
         input.Read(&nFileNameLength, 4);
+        if (nFileNameLength > input.GetLength() - input.GetPosition()) {
+            bResult = FALSE;
+            break;
+        }
         input.Read(sFileName.GetBuffer(nFileNameLength), nFileNameLength);
         sFileName.ReleaseBuffer();
 
         if (output.Open(sResolvedTempDir + sFileName, CFile::OpenFlags::modeWrite | CFile::OpenFlags::typeBinary | CFile::OpenFlags::shareExclusive | CFile::OpenFlags::modeCreate, NULL)) {
-            DWORD nDestSize;
+            DWORD nDestSize = 0;
             input.Read(&nDestSize, 4);
 
-            DWORD nSrcSize;
+            DWORD nSrcSize = 0;
             input.Read(&nSrcSize, 4);
 
-            if (nDestSize > nMaxDestSize) {
+            if (nSrcSize > input.GetLength() - input.GetPosition()) {
+                bResult = FALSE;
+
+                output.Close();
+                break;
+            }
+
+            // DEVIATION: the exe looks at the unpacked size only (0x7857F5): it
+            // reads an empty first member to NULL, and a packed form larger
+            // than the buffer past its end.
+            if (pDest == NULL || nDestSize > nMaxDestSize || nSrcSize > nMaxSrcSize) {
                 if (pDest != NULL) {
                     delete[] pDest;
                 }
@@ -987,7 +1004,8 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
                     delete[] pSrc;
                 }
 
-                nMaxDestSize = max(nDestSize, 65535);
+                nMaxDestSize = max(max(nDestSize, nMaxDestSize), 65535);
+                nMaxSrcSize = max(nMaxDestSize, nSrcSize);
 
                 pDest = new BYTE[nMaxDestSize];
                 if (pDest == NULL) {
@@ -997,7 +1015,7 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
                     break;
                 }
 
-                pSrc = new BYTE[max(nMaxDestSize, nSrcSize)];
+                pSrc = new BYTE[nMaxSrcSize];
                 if (pSrc == NULL) {
                     bResult = FALSE;
 
@@ -1053,7 +1071,8 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
                     delete[] pSrc;
                 }
 
-                pSrc = new BYTE[max(nMaxDestSize, nSrcSize)];
+                nMaxSrcSize = max(nMaxDestSize, nSrcSize);
+                pSrc = new BYTE[nMaxSrcSize];
                 if (pSrc == NULL) {
                     bResult = FALSE;
 

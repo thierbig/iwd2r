@@ -347,6 +347,67 @@ TEST_CASE("CompressDirectory packs a directory that UncompressDirectory restores
     CHECK_FALSE(std::filesystem::exists(target.path() / "ICEWIND2.SAV"));
 }
 
+// UncompressDirectory (0x785190) on archives the exe reads or writes out of
+// bounds for: an empty first member, a packed form larger than the buffer the
+// first member left, lengths that run past the end of the file.
+TEST_CASE("UncompressDirectory stays inside its buffers on odd archives", "[dimm][data]")
+{
+    const char* env = std::getenv("IWD2_DATA");
+    if (env == nullptr || *env == '\0') {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+
+    const auto pack = [](const char* name, const std::vector<char>& bytes) {
+        TempDir dir("dimm-one");
+        WriteAll(dir.path() / name, bytes);
+        REQUIRE(g_pChitin->cDimm.CompressDirectory(dir.Dir(), dir.Dir()));
+        return ReadAll(dir.path() / "ICEWIND2.SAV");
+    };
+    const auto unpack = [](const TempDir& dir, const std::vector<char>& sav) {
+        WriteAll(dir.path() / "ICEWIND2.SAV", sav);
+        return g_pChitin->cDimm.UncompressDirectory(dir.Dir(), dir.Dir());
+    };
+
+    const std::vector<char> small = { 'A', 'R', 'E', 'A' };
+    std::mt19937 rng(11);
+    std::vector<char> noise(65535);
+    for (char& c : noise) {
+        c = static_cast<char>(rng());
+    }
+    const std::vector<char> smallSav = pack("AR1001.ARE", small);
+    const std::vector<char> noiseSav = pack("AR1002.ARE", noise);
+    REQUIRE(noiseSav.size() > 8 + noise.size());
+
+    {
+        TempDir target("dimm-empty");
+        CHECK(unpack(target, pack("EMPTY.ARE", {})) == TRUE);
+        CHECK(std::filesystem::exists(target.path() / "EMPTY.ARE"));
+        CHECK(ReadAll(target.path() / "EMPTY.ARE").empty());
+    }
+    std::vector<char> both = smallSav;
+    both.insert(both.end(), noiseSav.begin() + 8, noiseSav.end());
+    {
+        TempDir target("dimm-noise");
+        CHECK(unpack(target, both) == TRUE);
+        CHECK(ReadAll(target.path() / "AR1001.ARE") == small);
+        CHECK(ReadAll(target.path() / "AR1002.ARE") == noise);
+    }
+    {
+        // Cut inside the second member's data: the first stays, the load fails.
+        TempDir target("dimm-cut");
+        CHECK(unpack(target, std::vector<char>(both.begin(), both.end() - 100)) == FALSE);
+        CHECK(ReadAll(target.path() / "AR1001.ARE") == small);
+    }
+    {
+        std::vector<char> name = smallSav;
+        std::memset(name.data() + 8, 0x7F, 4);
+        TempDir target("dimm-name");
+        CHECK(unpack(target, name) == FALSE);
+    }
+}
+
 TEST_CASE("CompressDirectory skips the save, game, bitmap and map files in any case", "[dimm][data]")
 {
     const char* env = std::getenv("IWD2_DATA");
