@@ -2279,10 +2279,10 @@ BOOL CVidInf::DestroySurfaces3d(CVidMode* pNextVidMode)
     CVideo3d::glDeleteTextures(1, &texture1);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
-    GLuint texture2 = 5;
+    GLuint texture2 = 6; // 0x7BE21A
     CVideo3d::glDeleteTextures(1, &texture2);
 
-    GLuint texture3 = 6;
+    GLuint texture3 = 7; // 0x7BE224
     CVideo3d::glDeleteTextures(1, &texture3);
 
     for (int index = 0; index < m_nVRamSurfaces; index++) {
