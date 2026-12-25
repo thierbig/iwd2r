@@ -3059,27 +3059,27 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                             }
                         }
                     }
-                } else {
-                    for (WORD index = 0; index < pTileData->nNumTiles; index++) {
-                        int nTile = pTileList[index + pTileData->nStartingTile];
-                        if (nTile < pTileSets[0]->m_nTiles) {
-                            CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
-                            if (pRes != NULL) {
-                                if ((a3 & 1) != 0) {
-                                    pRes->CancelRequest();
-                                }
+                }
+            } else {
+                for (WORD index = 0; index < pTileData->nNumTiles; index++) {
+                    int nTile = pTileList[index + pTileData->nStartingTile];
+                    if (nTile < pTileSets[0]->m_nTiles) {
+                        CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                        if (pRes != NULL) {
+                            if ((a3 & 1) != 0) {
+                                pRes->CancelRequest();
+                            }
 
-                                if ((a3 & 0x2) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->CancelRequest();
-                                    }
+                            if ((a3 & 0x2) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->CancelRequest();
                                 }
+                            }
 
-                                // FIXME: Will never be true.
-                                if ((a3 & 0x4) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->CancelRequest();
-                                    }
+                            // FIXME: Will never be true.
+                            if ((a3 & 0x4) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->CancelRequest();
                                 }
                             }
                         }
@@ -3118,8 +3118,8 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                         if (pTileList != NULL) {
                             for (WORD index = 0; index < pTileData->nNumTiles; index++) {
                                 int nTile = pTileList[index + pTileData->nStartingTile];
-                                if (nTile < pTileSets[0]->m_nTiles) {
-                                    CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                                if (nTile < pTileSets[nLayer]->m_nTiles) {
+                                    CResInfTile* pRes = pTileSets[nLayer]->m_pResTiles[nTile];
                                     if (pRes != NULL) {
                                         if ((v1 & 1) != 0) {
                                             pRes->CancelRequest();
@@ -3922,7 +3922,7 @@ void CInfinity::AIUpdate()
                 || g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
                 if (g_pBaldurChitin->GetObjectGame()->GetOptions()->m_bWeatherEnabled
                     && sndThunder.GetVolume() > 85
-                    && rand() % 100 < m_lightningStrikeProb) {
+                    && rand() % 100 <= m_lightningStrikeProb) {
                     m_pArea->OnLightningStrike();
                 }
             }
