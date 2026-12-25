@@ -3187,7 +3187,7 @@ SHORT CGameAIBase::MoveViewObject(CGameObject* target)
 
     CPoint dest(target->GetPos());
 
-    CRect viewPort(target->GetArea()->GetInfinity()->rViewPort);
+    CRect viewPort(GetArea()->GetInfinity()->rViewPort);
     // exe halves with a bare arithmetic shift (0x45f6a4 sub eax,ecx;
     // 0x45f6aa sar eax,1 for Width, 0x45f6ae sub ecx; 0x45f6b8
     // sar ecx,1 for Height -- no cdq round-toward-zero correction,
