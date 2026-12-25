@@ -5422,7 +5422,10 @@ BOOLEAN CBaldurMessage::SendSignal(BYTE signalType, BYTE signalToSend)
 
     DestroyBuffer(pData);
 
-    return FALSE;
+    // exe 0x433519: `mov al, 1` -- SendSignal reports success unconditionally
+    // after the send (only the guard/NULL bails report failure, 0x433409 and
+    // 0x43344e `xor al, al`, which ours matches).
+    return TRUE;
 }
 
 // 0x433530
