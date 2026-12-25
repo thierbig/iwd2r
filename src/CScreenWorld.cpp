@@ -6464,7 +6464,7 @@ void CUIControlScrollBarWorldContainer::OnPageUp(DWORD nLines)
         // NOTE: Unused.
         pWorld->GetNumContainerRows(nContainer);
 
-        nNewTopContainerRow = max(pWorld->m_nTopGroupRow - (nStep != 0 ? nStep : 2), 0);
+        nNewTopContainerRow = max(pWorld->m_nTopContainerRow - (nStep != 0 ? nStep : 2), 0);
 
         if (pWorld->m_nTopContainerRow != nNewTopContainerRow) {
             pWorld->m_nTopContainerRow = nNewTopContainerRow;
