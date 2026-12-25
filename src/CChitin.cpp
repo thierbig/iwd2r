@@ -357,6 +357,7 @@ CChitin::~CChitin()
     DeleteCriticalSection(&field_2FC);
     DeleteCriticalSection(&field_32C);
     DeleteCriticalSection(&field_314);
+    DeleteCriticalSection(&field_344);
     DeleteCriticalSection(&field_C4);
     DeleteCriticalSection(&field_35C);
 
@@ -1600,7 +1601,7 @@ void CChitin::DestroyServices()
 // 0x78F0E0
 void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD dw1, DWORD dw2)
 {
-    int v1 = 0;
+    LONG nTicks = 0;
     CSingleLock positionLock(&m_csPointerPosition, FALSE);
 
     if (!m_bReInitializing) {
@@ -1636,7 +1637,6 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                 }
 
                 BOOL bForward;
-                LONG nTicks;
                 LONG nRemainder;
                 if (nDelta < 0) {
                     bForward = FALSE;
@@ -1690,7 +1690,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                 }
 
                 if (pt.x == m_ptPointer.x && pt.y == m_ptPointer.y) {
-                    if (v1 > 0) {
+                    if (nTicks > 0) {
                         if (pActiveEngine->CheckMouseMove()) {
                             pActiveEngine->OnMouseMove(pt);
                         }
@@ -1708,7 +1708,11 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                 }
             } else {
                 if (field_F9 && (pt.x == 0 || pt.x == m_nScreenWidth - 1)) {
-                    pt.x = min(max(pt.x, 0), m_nScreenWidth - 1);
+                    // 0x78F328: the right edge of the desktop becomes the right
+                    // edge of the game screen, which is what scrolls the area.
+                    if (pt.x == m_nScreenWidth - 1) {
+                        pt.x = CVideo::SCREENWIDTH - 1;
+                    }
 
                     if (pVidMode != NULL) {
                         pVidMode->m_bPointerInside = TRUE;
@@ -1716,7 +1720,9 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                     pt.y = pt.y * (CVideo::SCREENHEIGHT - 1) / (m_nScreenHeight - 1);
                 } else if (field_F9 && (pt.y == 0 || pt.y == m_nScreenHeight - 1)) {
                     pt.x = pt.x * (CVideo::SCREENWIDTH - 1) / (m_nScreenWidth - 1);
-                    pt.y = min(max(pt.y, 0), m_nScreenHeight - 1);
+                    if (pt.y == m_nScreenHeight - 1) {
+                        pt.y = CVideo::SCREENHEIGHT - 1;
+                    }
 
                     if (pVidMode != NULL) {
                         pVidMode->m_bPointerInside = TRUE;
@@ -1731,7 +1737,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                 }
 
                 if (pt.x == m_ptPointer.x && pt.y == m_ptPointer.y) {
-                    if (v1 > 0) {
+                    if (nTicks > 0) {
                         if (pActiveEngine->CheckMouseMove()) {
                             pActiveEngine->OnMouseMove(pt);
                         }
@@ -1741,7 +1747,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                     m_ptPointer = pt;
                     positionLock.Unlock();
 
-                    m_bPointerUpdated = FALSE;
+                    // 0x78F3D3: outside the window m_bPointerUpdated stays as it is.
 
                     if (pActiveEngine->CheckMouseMove()) {
                         pActiveEngine->OnMouseMove(pt);
@@ -1907,40 +1913,42 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                         }
                     }
                 }
-            }
 
-            SHORT nKeys = pActiveEngine->GetNumVirtualKeys();
-            SHORT nKeysFlags = 0;
-            if (nKeys > 0) {
-                CKeyInfo* pKeys = pActiveEngine->GetVirtualKeys();
-                BYTE* pKeysFlags = pActiveEngine->GetVirtualKeysFlags();
+                // 0x78F5F4: Alt held on an engine without the Alt key skips the
+                // virtual keys as well as the mouse buttons.
+                SHORT nKeys = pActiveEngine->GetNumVirtualKeys();
+                SHORT nKeysFlags = 0;
+                if (nKeys > 0) {
+                    CKeyInfo* pKeys = pActiveEngine->GetVirtualKeys();
+                    BYTE* pKeysFlags = pActiveEngine->GetVirtualKeysFlags();
 
-                for (SHORT nKey = 0; nKey < nKeys; nKey++) {
-                    SHORT nState = GetAsyncKeyState(pKeys[nKey].m_keyCode);
-                    if (nState == 0) {
-                        pKeys[nKey].m_repeatCount = 0;
-                    } else if (nState == SHRT_MIN) {
-                        pKeys[nKey].m_repeatCount++;
-                    } else {
-                        BOOL bFirstPress = pKeys[nKey].m_repeatCount == 0;
-                        pKeys[nKey].m_repeatCount++;
-                        if (bFirstPress) {
-                            pKeysFlags[nKeysFlags++] = pKeys[nKey].m_keyCode;
+                    for (SHORT nKey = 0; nKey < nKeys; nKey++) {
+                        SHORT nState = GetAsyncKeyState(pKeys[nKey].m_keyCode);
+                        if (nState == 0) {
+                            pKeys[nKey].m_repeatCount = 0;
+                        } else if (nState == SHRT_MIN) {
+                            pKeys[nKey].m_repeatCount++;
                         } else {
-                            if (pKeys[nKey].m_repeatCount >= pKeys[nKey].m_repeatDelay
-                                && ((pKeys[nKey].m_repeatCount - pKeys[nKey].m_repeatDelay) % pKeys[nKey].m_repeatRate) == 0) {
+                            BOOL bFirstPress = pKeys[nKey].m_repeatCount == 0;
+                            pKeys[nKey].m_repeatCount++;
+                            if (bFirstPress) {
                                 pKeysFlags[nKeysFlags++] = pKeys[nKey].m_keyCode;
+                            } else {
+                                if (pKeys[nKey].m_repeatCount >= pKeys[nKey].m_repeatDelay
+                                    && ((pKeys[nKey].m_repeatCount - pKeys[nKey].m_repeatDelay) % pKeys[nKey].m_repeatRate) == 0) {
+                                    pKeysFlags[nKeysFlags++] = pKeys[nKey].m_keyCode;
+                                }
+                            }
+
+                            if ((nState & 0x8000) == 0) {
+                                pKeys[nKey].m_repeatCount = 0;
                             }
                         }
-
-                        if ((nState & 0x8000) == 0) {
-                            pKeys[nKey].m_repeatCount = 0;
-                        }
                     }
-                }
 
-                if (nKeysFlags != 0) {
-                    pActiveEngine->OnKeyDown(nKeysFlags);
+                    if (nKeysFlags != 0) {
+                        pActiveEngine->OnKeyDown(nKeysFlags);
+                    }
                 }
             }
 
