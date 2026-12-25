@@ -26,6 +26,7 @@ static void RSThreadMain(void* userInfo);
 static void MainAIThread(void* userInfo);
 static void WaitForMainAIThread(CChitin* pChitin);
 static void WaitForAIUpdate(CChitin* pChitin);
+static void StopMusicThread(CChitin* pChitin);
 static void MusicThreadMain(void* userInfo);
 static void CALLBACK TimerFunction(UINT uTimerID, UINT uMsg, DWORD_PTR dwUser, DWORD_PTR dw1, DWORD_PTR dw2);
 
@@ -1588,16 +1589,8 @@ void CChitin::DestroyServices()
         } while (dwSuspendCount > 1);
     }
 
-    m_bExitMusicThread = TRUE;
-    if (m_hMusicThread != NULL) {
-        do {
-            dwSuspendCount = ResumeThread(m_hMusicThread);
-            if (dwSuspendCount == -1) {
-                GetLastError();
-                break;
-            }
-        } while (dwSuspendCount > 1);
-    }
+    // DEVIATION: see StopMusicThread. The exe sets the flag here and goes on.
+    StopMusicThread(this);
 
     field_142 = 0;
     cSoundMixer.CleanUp();
@@ -2577,6 +2570,11 @@ static void WaitForMainAIThread(CChitin* pChitin)
     // at once without waiting (harmless: the thread has left). The handle
     // value could in principle be reused by then.
     for (int nTry = 0; nTry < 200; nTry++) {
+        // An update that loads waits for its frame to be drawn (sub_59FA00
+        // 0x59FA00). No frame comes any more: this thread is here.
+        pChitin->m_bDisplayStale = FALSE;
+        pChitin->m_bInSynchronousUpdate = FALSE;
+
         ResumeThread(pChitin->m_hMainAIThread);
         if (WaitForSingleObject(pChitin->m_hMainAIThread, 50) == WAIT_OBJECT_0) {
             return;
@@ -2597,6 +2595,42 @@ static void WaitForAIUpdate(CChitin* pChitin)
         if (!pChitin->m_bInAsynchronousUpdate || pChitin->cProgressBar.m_bProgressBarActivated) {
             return;
         }
+    }
+}
+
+// iwd2r: DEVIATION. The flag that ends the music thread also turns the sound
+// mixer's lock off (CSoundMixer::Lock 0x7AC970), so the original closes the
+// music while the thread may still be mixing it. Its process ends at once; ours
+// crashed now and then. The flag is set while nobody holds the lock, and the
+// thread is waited for before DestroyServices closes the sound. Both waits are
+// bounded.
+static void StopMusicThread(CChitin* pChitin)
+{
+    BOOL bLocked = FALSE;
+    for (int nTry = 0; nTry < 200 && !bLocked; nTry++) {
+        bLocked = TryEnterCriticalSection(&(pChitin->field_394));
+        if (!bLocked) {
+            SleepEx(5, FALSE);
+        }
+    }
+
+    pChitin->m_bExitMusicThread = TRUE;
+
+    if (bLocked) {
+        LeaveCriticalSection(&(pChitin->field_394));
+    }
+
+    if (pChitin->m_hMusicThread != NULL) {
+        DWORD dwSuspendCount;
+        do {
+            dwSuspendCount = ResumeThread(pChitin->m_hMusicThread);
+            if (dwSuspendCount == -1) {
+                GetLastError();
+                break;
+            }
+        } while (dwSuspendCount > 1);
+
+        WaitForSingleObject(pChitin->m_hMusicThread, 1000);
     }
 }
 

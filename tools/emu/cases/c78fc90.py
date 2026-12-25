@@ -116,6 +116,17 @@ CASE = {
     },
 }
 
+# StopMusicThread, ours only: the flag is set under the mixer's lock and the
+# thread is waited for.
+CASE.setdefault('extra', {}).update({
+    'own0_ours': ('map', '?TryEnterCriticalSection@@YAHPAUCRITICAL_SECTION@@@Z'),
+    'own1_ours': ('map', '?LeaveCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z'),
+    'own2_ours': ('map', '?WaitForSingleObject@@YAIPAXI@Z'),
+})
+_OWN = (('TryEnterCriticalSection', 'own0_ours', 1, 1),
+        ('LeaveCriticalSection', 'own1_ours', 1, 0),
+        ('WaitForSingleObject', 'own2_ours', 2, 0),)
+
 W = dict(h=[1, 1, 1, 1], rt=[1] * 4, nt=2, f13c=0)
 SETS = {
     's1-happy':            dict(W),
@@ -211,4 +222,9 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CVideo::ReleaseResources', 'kind': 'code',
                 'addr': addrs['vrl_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'default': {'ret': 0}})
+    if side == 'ours':
+        for name, key, nargs, ret in _OWN:
+            m.add_stub({'name': name, 'kind': 'code', 'addr': addrs[key],
+                        'conv': 'cdecl', 'nargs': nargs, 'pop': 0,
+                        'inline_ok': True, 'default': {'ret': ret}})
     return m
