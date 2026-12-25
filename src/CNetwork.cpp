@@ -237,7 +237,9 @@ BOOLEAN CNetworkWindow::CheckIncomingQueue()
     if (memcmp(pData + CNetwork::dword_85E698, (LPCSTR)CNetwork::JM, CNetwork::dword_85E69C) == 0) {
         int cnt = 0;
         for (int offset = CNetwork::dword_85E69C + CNetwork::dword_85E698; offset < CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0; offset++) {
-            cnt = pData[offset] + (cnt << 8);
+            // The exe sign-extends each count byte here (movsx at 0x7A218F),
+            // unlike the removers, which zero-extend it.
+            cnt = static_cast<signed char>(pData[offset]) + (cnt << 8);
         }
 
         while (pos != NULL && cnt > 0) {
@@ -299,7 +301,7 @@ BOOLEAN CNetworkWindow::CheckIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nSpec
     if (!m_lQueueIncomingMessages.IsEmpty()) {
         POSITION pos = m_lQueueIncomingMessages.GetHeadPosition();
         while (pos != NULL) {
-            BYTE* pData = m_lQueueIncomingMessages.GetNext(pos)->pData;
+            BYTE* pData = m_lQueueIncomingMessages.GetAt(pos)->pData;
 
             if (memcmp(pData + CNetwork::dword_85E698, (LPCSTR)CNetwork::MG, CNetwork::dword_85E69C) == 0) {
                 pData += CNetwork::dword_85E694;
@@ -314,13 +316,15 @@ BOOLEAN CNetworkWindow::CheckIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nSpec
             if (memcmp(pData + CNetwork::dword_85E698, (LPCSTR)CNetwork::JM, CNetwork::dword_85E69C) == 0) {
                 int cnt = 0;
                 for (int offset = CNetwork::dword_85E69C + CNetwork::dword_85E698; offset < CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0; offset++) {
-                    cnt = pData[offset] + (cnt << 8);
+                    cnt = static_cast<signed char>(pData[offset]) + (cnt << 8);
                 }
 
                 pData += CNetwork::dword_85E68C;
                 if (pData[CNetwork::SPEC_MSG_FLAG] == CNetwork::SPEC_MSG_FLAG_ENABLED
                     && pData[CNetwork::SPEC_MSG_TYPE] == nSpecMsgType
                     && pData[CNetwork::SPEC_MSG_SUBTYPE] == nSpecMsgSubType) {
+                    // 0x7A24BD counts the fragments from the entry that starts
+                    // the message, not from the one after it.
                     while (pos != NULL && cnt > 0) {
                         m_lQueueIncomingMessages.GetNext(pos);
                         cnt--;
@@ -329,6 +333,16 @@ BOOLEAN CNetworkWindow::CheckIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nSpec
                     LeaveCriticalSection(&(g_pChitin->cNetwork.field_F52));
                     return cnt == 0;
                 }
+
+                // 0x7A2485: skip the rest of this message's fragments.
+                while (cnt - 1 > 0 && pos != NULL) {
+                    m_lQueueIncomingMessages.GetNext(pos);
+                    cnt--;
+                }
+            }
+
+            if (pos != NULL) {
+                m_lQueueIncomingMessages.GetNext(pos);
             }
         }
     }
