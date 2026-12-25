@@ -467,21 +467,27 @@ class Lib:
         return 0, None
 
     def _formatted(self, fmt, arg):
-        """%s and %d only; anything else is a case that needs more model."""
+        """%s and %d with an optional C width/zero-pad prefix (%03d); anything
+        else is a case that needs more model."""
         out, i = b'', 0
         while i < len(fmt):
             if fmt[i:i + 1] != b'%':
                 out += fmt[i:i + 1]
                 i += 1
                 continue
-            kind = fmt[i + 1:i + 2]
+            j = i + 1
+            while fmt[j:j + 1].isdigit():
+                j += 1
+            kind = fmt[j:j + 1]
+            width = fmt[i + 1:j]
             if kind == b's':
-                out += self.chars(arg())
+                text = self.chars(arg())
+                out += (b'%' + width + b's') % text if width else text
             elif kind == b'd':
-                out += b'%d' % _signed(arg())
+                out += (b'%' + width + b'd') % _signed(arg())
             else:
                 raise ValueError(f'lib_model: format {fmt!r}')
-            i += 2
+            i = j + 1
         return out
 
     def c_vsnprintf(self, m, a):

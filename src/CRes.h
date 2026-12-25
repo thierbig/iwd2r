@@ -138,8 +138,11 @@ public:
 
     int Release()
     {
+        // T's own Release (0x7AE118 calls 0x77FE40): it also marks the resource
+        // as not parsed. The NULL check is ours: 0x5A0F50 can release a file
+        // that was not found.
         if (pRes != NULL) {
-            return static_cast<CRes*>(pRes)->Release();
+            return pRes->Release();
         } else {
             return 0;
         }

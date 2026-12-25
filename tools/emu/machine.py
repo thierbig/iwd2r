@@ -24,7 +24,7 @@ from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
 from unicorn.x86_const import (
     UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_EIP,
     UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS, UC_X86_REG_FS,
-    UC_X86_REG_GDTR,
+    UC_X86_REG_GDTR, UC_X86_REG_FPCW,
 )
 
 IMAGE_BASE = 0x400000
@@ -221,6 +221,12 @@ class Machine:
         uc.reg_write(UC_X86_REG_ES, 0x10)
         uc.reg_write(UC_X86_REG_SS, 0x10)                   # B=1: 32-bit stack, no 64K wrap
         uc.reg_write(UC_X86_REG_FS, 0x18)                   # selector for entry 3
+        # Unicorn's reset FPU control word is 0x0000 (no exception masks). A real
+        # Windows thread starts with CW=0x027F (all masks set), and the CRT's
+        # exception-aware _ftol2 relies on it: iwd2.exe 0x7EA074 -> 0x7F3726 does
+        # fstcw and treats a clear precision-mask bit as "unmasked inexact" and
+        # throws (_invalid_parameter, 0x7f2f4f). Give both machines the startup CW.
+        uc.reg_write(UC_X86_REG_FPCW, 0x027F)
         for _, addr, size, _ in self.arg_blocks:
             uc.mem_write(addr, b'\0' * size)
         uc.mem_write(self.this_addr, b'\0' * self.this_size)
@@ -829,6 +835,84 @@ class Machine:
                 & 0xFFFFFFFF
             uc.mem_write(lst + 0xC, struct.pack('<i', cnt))
             self._rec_write(lst + 0xC, 4, cnt)
+            retval = 0
+        elif action == 'remove_head':
+            # thiscall CPtrList::RemoveHead() primitive, sibling of
+            # 'remove_at' above: unlink the head node from the list in ECX
+            # and drop the count -- MFC's CList::RemoveHead body (exe
+            # 0x7FBE77: m_pNodeHead = old->pNext, neighbour pPrev/tail
+            # fixup, m_nCount--, returns the entry) exactly as ours
+            # inlines it (compat CList::RemoveHead: same three recorded
+            # stores + operator delete + dec), for when the exe calls the
+            # real helper while ours has no call at all (the free of the
+            # node itself and FreeNode's free-list recycling stay
+            # unrecorded on both sides).  Same node/list layout as
+            # 'remove_at'; returns the entry (eax = node->data), which is
+            # what the exe's callers consume.
+            lst = uc.reg_read(UC_X86_REG_ECX)
+            node = struct.unpack('<I', uc.mem_read(lst + 4, 4))[0]
+            nxt = struct.unpack('<I', uc.mem_read(node, 4))[0]
+            prv = struct.unpack('<I', uc.mem_read(node + 4, 4))[0]
+            uc.mem_write(lst + 4, struct.pack('<I', nxt))
+            self._rec_write(lst + 4, 4, nxt)
+            tail = struct.unpack('<I', uc.mem_read(lst + 8, 4))[0]
+            if tail == node:
+                uc.mem_write(lst + 8, struct.pack('<I', prv))
+                self._rec_write(lst + 8, 4, prv)
+            else:
+                uc.mem_write(nxt + 4, struct.pack('<I', prv))
+                self._rec_write(nxt + 4, 4, prv)
+            cnt = (struct.unpack('<i', uc.mem_read(lst + 0xC, 4))[0] - 1) \
+                & 0xFFFFFFFF
+            uc.mem_write(lst + 0xC, struct.pack('<i', cnt))
+            self._rec_write(lst + 0xC, 4, cnt)
+            retval = struct.unpack('<I', uc.mem_read(node + 8, 4))[0]
+        elif action == 'add_tail':
+            # thiscall CObList::AddTail(void*) primitive, sibling of
+            # 'remove_at'/'remove_head' above: append one node to the
+            # list in ECX -- MFC's CObList::AddTail (exe 0x7FBE4E, whose
+            # NewNode 0x7FB2C1 holds the m_nCount++) bump-allocates a
+            # zeroed node {pNext +0, pPrev +4, data +8}, stores pNext=0,
+            # pPrev=old tail, data=arg, then links the old tail's pNext
+            # (or the head on an empty list), bumps the count and moves
+            # the tail -- exactly the store order ours inlines
+            # (CChitin::AddEngine ours 0x4a20a0: operator new(0xC), the
+            # same zeroed ctor block, then the identical sequence
+            # against the embedded CObList at +0x54), so the recorded
+            # write streams line up address-for-address when the exe
+            # calls the real helper while ours has no call at all.
+            # Same node/list layout as 'remove_at'; returns NULL.
+            lst = uc.reg_read(UC_X86_REG_ECX)
+            elem = stack_args[0]
+            node = self._bump(12)
+            uc.mem_write(node, b'\0' * 12)
+            self._rec_write_bytes(node, b'\0' * 12)
+            self._rec_write(node, 4, 0)                # pNext = NULL
+            self._rec_write(node + 4, 4, 0)            # pPrev = NULL
+            uc.mem_write(node + 8, struct.pack('<I', elem))
+            self._rec_write(node + 8, 4, elem)         # data = arg
+            tail = struct.unpack('<I', uc.mem_read(lst + 8, 4))[0]
+            uc.mem_write(node + 4, struct.pack('<I', tail))
+            self._rec_write(node + 4, 4, tail)         # pPrev = old tail
+            cnt = (struct.unpack('<i', uc.mem_read(lst + 0xC, 4))[0] + 1) \
+                & 0xFFFFFFFF
+            if tail:
+                # non-empty: ours 0x4a20e2 pNext link, 0x4a20e4 count,
+                # 0x4a20e8 tail
+                uc.mem_write(tail, struct.pack('<I', node))
+                self._rec_write(tail, 4, node)
+                uc.mem_write(lst + 0xC, struct.pack('<I', cnt))
+                self._rec_write(lst + 0xC, 4, cnt)
+                uc.mem_write(lst + 8, struct.pack('<I', node))
+                self._rec_write(lst + 8, 4, node)
+            else:
+                # empty: ours 0x4a20f0 count, 0x4a20f3 head, 0x4a20f6 tail
+                uc.mem_write(lst + 0xC, struct.pack('<I', cnt))
+                self._rec_write(lst + 0xC, 4, cnt)
+                uc.mem_write(lst + 4, struct.pack('<I', node))
+                self._rec_write(lst + 4, 4, node)
+                uc.mem_write(lst + 8, struct.pack('<I', node))
+                self._rec_write(lst + 8, 4, node)
             retval = 0
         elif action == 'write_args':
             # e.g. SetRect(lprc, lprc+1..): store args[1:] as dwords through args[0]
