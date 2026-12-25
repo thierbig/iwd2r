@@ -24,7 +24,7 @@ from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
 from unicorn.x86_const import (
     UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_EIP,
     UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS, UC_X86_REG_FS,
-    UC_X86_REG_GDTR,
+    UC_X86_REG_GDTR, UC_X86_REG_FPCW,
 )
 
 IMAGE_BASE = 0x400000
@@ -221,6 +221,12 @@ class Machine:
         uc.reg_write(UC_X86_REG_ES, 0x10)
         uc.reg_write(UC_X86_REG_SS, 0x10)                   # B=1: 32-bit stack, no 64K wrap
         uc.reg_write(UC_X86_REG_FS, 0x18)                   # selector for entry 3
+        # Unicorn's reset FPU control word is 0x0000 (no exception masks). A real
+        # Windows thread starts with CW=0x027F (all masks set), and the CRT's
+        # exception-aware _ftol2 relies on it: iwd2.exe 0x7EA074 -> 0x7F3726 does
+        # fstcw and treats a clear precision-mask bit as "unmasked inexact" and
+        # throws (_invalid_parameter, 0x7f2f4f). Give both machines the startup CW.
+        uc.reg_write(UC_X86_REG_FPCW, 0x027F)
         for _, addr, size, _ in self.arg_blocks:
             uc.mem_write(addr, b'\0' * size)
         uc.mem_write(self.this_addr, b'\0' * self.this_size)
