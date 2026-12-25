@@ -115,6 +115,33 @@ TEST_CASE("music: seeking to a negative position starts the section over", "[mus
     audioClose();
 }
 
+// musicSoundRead (0x7D5260) reads stream 0 when a section or tag file is
+// missing, and a file that is not an ACM has no decoder to read or close.
+TEST_CASE("music: a missing or damaged file is silent", "[music]")
+{
+    const fs::path file = fs::temp_directory_path() / "iwd2r-damaged.acm";
+    {
+        std::ofstream out(file, std::ios::binary);
+        out << "this is not an ACM file";
+    }
+
+    SoundSystem system;
+    audioInit(CompressedQuery);
+    unsigned char buf[64];
+    CHECK(audioRead(0, buf, sizeof(buf)) == 0);
+
+    std::string name = file.string();
+    const int fd = audioOpen(name.data(), 0x8000);
+    REQUIRE(fd > 0);
+    CHECK(audioRead(fd, buf, sizeof(buf)) == 0);
+    CHECK(audioSeek(fd, 0, SEEK_SET) == 0);
+    CHECK(audioCloseFile(fd) == 0);
+    audioClose();
+
+    std::error_code ec;
+    fs::remove(file, ec);
+}
+
 #ifndef _WIN32
 // The chapter screen's song start (CScreenChapter::TimerAsynchronousUpdate ->
 // CSoundMixer::StartSong(n, 0x4 | 0x1) -> musicFade -> soundFadePause ->
