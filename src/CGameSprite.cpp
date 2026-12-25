@@ -36900,7 +36900,7 @@ BOOLEAN CGameSprite::sub_725330(const CResRef& resRef, const DWORD& dwClassMask,
 
     if (nLevel < CSPELLLIST_MAX_LEVELS) {
         nStartLevel = nLevel;
-        nStartLevel = nLevel + 1;
+        nEndLevel = nLevel + 1;
     }
 
     UINT nID;
@@ -36951,10 +36951,10 @@ BOOLEAN CGameSprite::sub_725330(const CResRef& resRef, const DWORD& dwClassMask,
                 UINT nIndex = 0;
 
                 // NOTE: Uninline.
-                v1 = m_domainSpells.Find(nID, nStartLevel, nIndex);
+                v1 = m_domainSpells.Find(nID, nCurrLevel, nIndex);
                 if (v1 == TRUE && a4 == TRUE) {
                     // NOTE: Uninline.
-                    v1 = m_innateSpells.CheckF8(nIndex);
+                    v1 = m_domainSpells.m_lists[nCurrLevel].CheckF8(nIndex);
                 }
             }
         }
