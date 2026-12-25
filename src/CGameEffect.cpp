@@ -16762,7 +16762,7 @@ BOOL CGameEffectFindFamiliar::ApplyEffect(CGameSprite* pSprite)
     effect->durationType = 1;
     effect->probabilityUpper = 100;
     pEffect = CGameEffect::DecodeEffect(effect, pFamiliar->GetPos(), pSprite->GetId(), CPoint(-1, -1));
-    message = new CMessageAddEffect(pEffect, pFamiliar->GetId(), pSprite->GetId());
+    message = new CMessageAddEffect(pEffect, pSprite->GetId(), pFamiliar->GetId());
     g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     delete effect;
 
@@ -16773,7 +16773,7 @@ BOOL CGameEffectFindFamiliar::ApplyEffect(CGameSprite* pSprite)
     effect->durationType = 1;
     effect->probabilityUpper = 100;
     pEffect = CGameEffect::DecodeEffect(effect, pFamiliar->GetPos(), pSprite->GetId(), CPoint(-1, -1));
-    message = new CMessageAddEffect(pEffect, pFamiliar->GetId(), pSprite->GetId());
+    message = new CMessageAddEffect(pEffect, pSprite->GetId(), pFamiliar->GetId());
     g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     delete effect;
 
