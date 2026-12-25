@@ -7,9 +7,10 @@ loop; the exe (0x7c7f78-0x7c7fc0) runs one butterfly pair per iteration
     b0  = prv_lo + 2*prv_hi + old_b0
     b1  = 2*old_b0 - prv_hi - old_b1
     prv = (old_b0, old_b1) as two 16-bit halves;  prv += 4; buf += 4
-count == 4 (0x7c7fd0..) and the general arm close the rest; the
-general arm's odd-lane path reads uninitialized state on both sides
-(exe defect, recorded not copied) so only even count>>1 is exercised.
+count == 4 (0x7c7fd0..) and the general arm close the rest.  With an odd
+count>>1 the general arm first does two rows by themselves
+(0x7c80a1..0x7c80d4) and carries them into the groups of four; ours used to
+skip them.  No shipped file has such a row count, a modded one can.
 
 Args are 'ref' cells -- start() pushes the cell address for 'ref', so
 the cells ARE the prv/buf buffers; step/count are 'val' cells.  Sizes
@@ -73,4 +74,9 @@ SETS = {
     'count4-step1': dict(step=1, count=4, prv_len=8, buf_len=16),
     # general arm with even lane count (count>>1 == 4).
     'general-even-step3': dict(step=3, count=8, prv_len=32, buf_len=104),
+    # odd count>>1: two rows, then groups of four.
+    'odd-count6-step1': dict(step=1, count=6, prv_len=8, buf_len=24),
+    'odd-count6-step3': dict(step=3, count=6, prv_len=16, buf_len=72),
+    'odd-count10-step2': dict(step=2, count=10, prv_len=8, buf_len=80),
+    'odd-count14-step1': dict(step=1, count=14, prv_len=8, buf_len=56),
 }
