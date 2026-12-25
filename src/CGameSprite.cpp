@@ -6263,7 +6263,7 @@ void CGameSprite::RenderPortrait(const CPoint& cpRenderPosition, const CSize& sz
             m_vbPortraitSmall.RenderDirect(CVIDINF_SURFACE_BACK,
                 r2.left,
                 r2.top,
-                r2 & r2,
+                r2 & rClip,
                 0x20000,
                 FALSE);
         }
