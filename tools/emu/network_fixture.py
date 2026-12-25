@@ -26,7 +26,7 @@ WIDTH = {
     'm_nServiceProvider': 4, 'm_bSessionEnumerated': 1, 'm_bSessionSelected': 1,
     'm_nSession': 4, 'm_nTotalSessions': 4, 'm_pbSessionPasswordRequired': 1,
     'm_pSessionGuid': 16, 'm_guidSession': 16, 'm_bConnectionEstablished': 1,
-    'm_nMaxPlayers': 4, 'm_pPlayerID': 4, 'm_pbPlayerVisible': 1,
+    'm_nMaxPlayers': 4, 'm_nLocalPlayer': 4, 'm_pPlayerID': 4, 'm_pbPlayerVisible': 1,
 }
 TEXT = {'m_psSessionName', 'm_psPlayerName'}
 

@@ -2443,7 +2443,7 @@ BYTE* CNetwork::FetchMessage(INT& nMsgFrom, INT& nMsgTo, DWORD& dwSize)
 
     for (INT nPlayer = 0; nPlayer < CNETWORK_MAX_PLAYERS; nPlayer++) {
         if (m_pPlayerID[nPlayer] != 0
-            && m_pSlidingWindow[nPlayer].m_bInitialized
+            && m_pSlidingWindow[nPlayer].m_bInitialized == TRUE
             && m_pSlidingWindow[nPlayer].CheckIncomingQueue() == TRUE) {
             pData = m_pSlidingWindow[nPlayer].RemoveFromIncomingQueue(idDPFrom,
                 idDPTo,
@@ -2485,19 +2485,18 @@ BYTE* CNetwork::FetchSpecificMessage(const CString& sPlayerName, BYTE nSpecMsgTy
 
     PLAYER_ID idDPFrom;
     PLAYER_ID idDPTo;
-    DWORD dwDataSize;
     BOOLEAN bCompressed;
     BYTE* pData = m_pSlidingWindow[nPlayer].RemoveFromIncomingQueueSpecific(nSpecMsgType,
         nSpecMsgSubType,
         idDPFrom,
         idDPTo,
-        dwDataSize,
+        dwSize,
         bCompressed);
     if (!bCompressed) {
         return pData;
     }
 
-    BYTE* pUncompressedData = UncompressMessage(pData, dwDataSize);
+    BYTE* pUncompressedData = UncompressMessage(pData, dwSize);
     delete[] pData;
     return pUncompressedData;
 }
