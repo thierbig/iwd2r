@@ -29940,8 +29940,8 @@ SHORT CGameSprite::UseItemPoint()
 
     LONG nearLimit = personalHalf + range;
     // The far limit takes one square of slack beyond the near limit's reach:
-    // the binary adds the WORD global at ds:0x85BC86 (value 1).
-    LONG farLimit = range + 1 + personalHalf + 1;
+    // the binary adds the WORD global at ds:0x85BC86 (value 1, 0x747834).
+    LONG farLimit = range + personalHalf + 1;
     if ((nearLimit * nearLimit < distance && !field_7118)
         || farLimit * farLimit < distance
         || !m_pArea->CheckLOS(castPoint, pos, GetVisibleTerrainTable(), FALSE)) {
