@@ -85,6 +85,8 @@ CASE = {
         'opdel': 0x7FC984, 'opdel_ours': ('map', '??3@YAXPAX@Z'),
         'release': 0x43EECB,
         'release_ours': ('map', '?EraseScreen@CVidMode@@UAEHII@Z'),
+        # the HD pack's movie hook: no pack movie is open here
+        'hold_ours': ('map', '?Hold@movie@platform@@YAXXZ'),
         'byte': 0x8FB950, 'byte_ours': ('map', '?byte_8FB950@CChitin@@2EA'),
         'gch': 0x8CF6D8, 'gch_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
         'gbc': 0x8CF6DC,
@@ -188,6 +190,10 @@ def build(side, inp, pe, addrs, ctx):
                        pack('<I', sub if inp['sub'] else 0))
 
     # -- stubs -------------------------------------------------------------
+    if side == 'ours':
+        m.add_stub({'name': 'movie::Hold', 'kind': 'code',
+                    'addr': a('hold'), 'conv': 'cdecl', 'nargs': 0,
+                    'pop': 0, 'inline_ok': True, 'default': {'ret': 0}})
     kern = (lambda spec: dict(spec,
                               kind='iat' if side == 'orig' else 'code',
                               conv='stdcall' if side == 'orig' else 'cdecl'))

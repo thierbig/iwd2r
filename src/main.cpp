@@ -210,6 +210,11 @@ int iwd2r_main(int argc, char** argv)
         ~RegionSourceGuard() { platform::window::SetRegionSource(nullptr); }
     } regionSourceGuard;
 
+    // A movie the player quit from while another window had the focus.
+    struct MovieGuard {
+        ~MovieGuard() { platform::movie::SetFolder(""); }
+    } movieGuard;
+
     baldurChitin.Init(NULL);
     int rc = baldurChitin.WinMain(NULL, NULL, cmdLine.data(), SW_SHOW);
 

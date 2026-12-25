@@ -91,6 +91,9 @@ CASE = {
         'ctor_ours': ('map', '??0CProjectorSubtitles@@'
                              'QAE@PAUCProjectorSubtitlesLine@@H@Z'),
         'eqs': 0x7FCD57, 'eqs_ours': ('map', '??4CString@@QAEAAV0@PBD@Z'),
+        # the HD pack's movie hooks: no pack movie is open here
+        'hold_ours': ('map', '?Hold@movie@platform@@YAXXZ'),
+        'subframe_ours': ('map', '?SubtitleFrame@movie@platform@@YAHH@Z'),
         'byte': 0x8FB950, 'byte_ours': ('map', '?byte_8FB950@CChitin@@2EA'),
         'pdim': 0x906900, 'pdim_ours': ('map', '?pDimm@CWarp@@2PAVCDimm@@A'),
         'pmixg': 0x9068FC,
@@ -235,6 +238,11 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(a('psub'), pack('<I', sub))
 
     # -- stubs -------------------------------------------------------------
+    if side == 'ours':
+        for hook, key, nargs in (('movie::Hold', 'hold', 0), ('movie::SubtitleFrame', 'subframe', 1)):
+            m.add_stub({'name': hook, 'kind': 'code', 'addr': a(key),
+                        'conv': 'cdecl', 'nargs': nargs, 'pop': 0,
+                        'inline_ok': True, 'default': {'ret': 0}})
     # kernel32: exe hooks the IAT cell (stdcall, callee cleans); ours has no
     # IAT -- the import resolves to our own cdecl wrapper (caller cleans).
     kern = (lambda spec: dict(spec,

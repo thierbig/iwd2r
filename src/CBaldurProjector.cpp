@@ -321,6 +321,8 @@ void CBaldurProjector::EngineActivated()
         }
 
         if (m_hBink != NULL) {
+            // iwd2r: an HD pack movie goes on where it was (platform/movie.h).
+            platform::movie::Hold();
             m_pfnBinkClose(m_hBink);
             m_hBink = NULL;
         }
@@ -371,6 +373,18 @@ void CBaldurProjector::EngineActivated()
             pProjectorSubtitles = new CProjectorSubtitles(
                 CProjectorSubtitles::LoadLines(m_currentMovieResRef, &nSubtitlesColor, nWidth), nWidth);
             pProjectorSubtitles->m_rgbColor = nSubtitlesColor;
+
+            // iwd2r: an HD pack movie that goes on where it was starts with
+            // the line due there, not with a run through all before it.
+            int nFrame = platform::movie::SubtitleFrame(0);
+            CProjectorSubtitlesLine* pLines = pProjectorSubtitles->m_pLines;
+            if (nFrame > 0 && pLines != NULL) {
+                int nLine = 0;
+                while (pLines[nLine].field_0 > 0 && pLines[nLine + 1].field_0 > 0 && pLines[nLine + 1].field_0 <= nFrame) {
+                    nLine++;
+                }
+                pProjectorSubtitles->field_C = nLine;
+            }
         }
     }
 
@@ -401,6 +415,12 @@ void CBaldurProjector::EngineDeactivated()
 
         if (m_hBink != NULL) {
             while (m_pfnBinkWait(m_hBink)) {
+            }
+
+            // iwd2r: the window lost the focus; an HD pack movie goes on where
+            // it was when the focus is back (platform/movie.h).
+            if (CChitin::byte_8FB950) {
+                platform::movie::Hold();
             }
 
             m_pfnBinkClose(m_hBink);

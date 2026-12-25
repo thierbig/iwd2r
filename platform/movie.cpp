@@ -153,6 +153,36 @@ namespace {
             return m_index;
         }
 
+        // Stops the clock and the sound where they are, and lets them go on.
+        void Pause()
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            Advance();
+            if (m_paused || m_ended)
+                return;
+            m_paused = true;
+            m_pausedAt = Clock::now();
+            if (m_started && m_sound)
+                m_sound->Stop();
+        }
+
+        void Resume()
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            if (!m_paused)
+                return;
+            m_paused = false;
+            m_start += Clock::now() - m_pausedAt;
+            if (m_started && m_sound)
+                m_sound->Play(0, 0, DSBPLAY_LOOPING);
+        }
+
+        bool Paused()
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            return m_paused;
+        }
+
         // BinkWait: nonzero while the next picture is not due. At the end
         // it is 0 for good, as EngineDeactivated spins on it.
         int Wait()
@@ -172,6 +202,7 @@ namespace {
         }
 
         Bink bink;
+        std::string source; // "" for one that is over at once
 
     private:
         struct Queued {
@@ -183,7 +214,7 @@ namespace {
         // pictures decoded, together with the sound.
         void Advance()
         {
-            if (m_ended)
+            if (m_ended || m_paused)
                 return;
             const Clock::time_point now = Clock::now();
             if (!m_started) {
@@ -341,9 +372,11 @@ namespace {
         bool m_started = false;
         bool m_decoded = false;
         bool m_ended = false;
+        bool m_paused = false;
         bool m_stop = false;
         float m_gain = 1.0f;
         Clock::time_point m_start;
+        Clock::time_point m_pausedAt;
 
         IDirectSoundBuffer* m_sound = nullptr;
         DWORD m_soundRate = 0;
@@ -367,6 +400,7 @@ namespace {
     // and the presenter reads it on the main one.
     std::mutex g_mutex;
     std::shared_ptr<Player> g_player;
+    std::shared_ptr<Player> g_held; // paused by Hold, then closed
     Band g_band;
 
     std::shared_ptr<Player> Open()
@@ -392,6 +426,23 @@ namespace {
     Bink* __stdcall BinkOpen(const char* name, unsigned int)
     {
         const std::string file = FileFor(name);
+        std::shared_ptr<Player> held;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            held.swap(g_held);
+        }
+        if (held && !file.empty() && held->source == file) {
+            std::shared_ptr<Player> last;
+            {
+                std::lock_guard<std::mutex> lock(g_mutex);
+                last.swap(g_player);
+                g_player = held;
+                Clear(g_band);
+            }
+            held->Resume();
+            return &held->bink;
+        }
+        held.reset();
         auto player = std::make_shared<Player>();
         if (file.empty()) {
             player->OpenEmpty();
@@ -399,6 +450,8 @@ namespace {
             std::fprintf(stderr, "iwd2r: HD Pack: %s is not a movie iwd2r can play\n", file.c_str());
             player = std::make_shared<Player>();
             player->OpenEmpty();
+        } else {
+            player->source = file;
         }
         std::shared_ptr<Player> last;
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -413,6 +466,8 @@ namespace {
         std::shared_ptr<Player> last;
         std::lock_guard<std::mutex> lock(g_mutex);
         if (g_player && bink == &g_player->bink) {
+            if (g_player->Paused())
+                g_held.swap(g_player);
             last.swap(g_player);
             Clear(g_band);
         }
@@ -517,6 +572,12 @@ namespace {
 bool SetFolder(const std::string& folder)
 {
     g_folder.clear();
+    std::shared_ptr<Player> held;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        held.swap(g_held);
+    }
+    held.reset();
     if (folder.empty())
         return true;
     std::error_code failed;
@@ -568,6 +629,13 @@ bool TakeDue()
 {
     const auto player = Open();
     return player && player->TakeDue();
+}
+
+void Hold()
+{
+    const auto player = Open();
+    if (player)
+        player->Pause();
 }
 
 void SetBand(int x, int y, int width, int height)
