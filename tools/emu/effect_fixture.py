@@ -96,8 +96,12 @@ STUBS = {
     },
     'decode': {
         'delete': (0x7FC984, '??3@YAXPAXI@Z', C, 1, {}),
+        # static cdecl, 4 params (Item_effect_st*, const CPoint&, int,
+        # const CPoint&): the exe call sites (0x4ba7d7/0x4ba886/0x4bb079 in
+        # CGameEffectHitPointsOnDeath) push exactly four; nargs=5 read a dead
+        # stack dword into the call record and diverged from ours.
         'DecodeEffect': (0x48C800, '?DecodeEffect@CGameEffect@@SAPAV1@PAUItem_effect_st@@ABVCPoint@@H1@Z',
-                         C, 5, {'action': lambda mc, raw: (
+                         C, 4, {'action': lambda mc, raw: (
                              0x5000 + mc.uc.mem_read(raw[0], 1)[0],
                              [bytes(mc.uc.mem_read(raw[0], 0x30)).hex()]
                              + [mc._norm(v) for v in raw[1:]])}),
