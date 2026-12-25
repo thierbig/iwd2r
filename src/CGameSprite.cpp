@@ -25373,7 +25373,7 @@ SHORT CGameSprite::PlayDead()
 {
     CMessage* message;
 
-    if (m_nSequence != SEQ_DIE || m_nSequence != SEQ_TWITCH) {
+    if (m_nSequence != SEQ_DIE && m_nSequence != SEQ_TWITCH) {
         message = new CMessageSetSequence(SEQ_DIE, m_id, m_id);
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     }
