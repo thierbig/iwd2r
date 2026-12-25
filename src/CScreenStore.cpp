@@ -8188,9 +8188,6 @@ BOOL CUIControlPortraitStore::Render(BOOL bForce)
 CUIControlButtonStoreBuyDrinksDrink::CUIControlButtonStoreBuyDrinksDrink(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
-    STR_RES strRes;
-    g_pBaldurChitin->GetTlkTable().Fetch(14293, strRes); // "Rent"
-    SetText(strRes.szText);
 }
 
 // 0x683930
