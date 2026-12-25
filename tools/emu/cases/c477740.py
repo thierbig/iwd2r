@@ -23,8 +23,9 @@ Waivers:
   (literal tuple compare, per-side image-region writes kept) cannot match;
   final_state replays this/arg/heap only, so sets still compare. Statics
   are preset identically pre-start (write hook registers at start()).
-- drawhl arg1 / drawel arg2 masked 0: refs to stack locals, per-side
-  addresses differ (c475870 precedent). &m_moveDest (drawel arg1) and the
+- drawhl arg1 / drawel arg2: refs to stack locals, per-side addresses
+  differ, so the rectangle and the axes they point at are recorded in
+  their place (s13: the +0.5 of 0x477D0B). &m_moveDest (drawel arg1) and the
   CRect member compare unmasked - offsets converged.
 - exe inlines CInfGame::GetObjectArray as `add ecx,0x372C` and
   CBaldurChitin::GetObjectGame as [baldur+0x1C54]; ours' real getters are
@@ -169,6 +170,9 @@ SETS = {
     # state 3 -> ellipse arm (sqrt/__ftol both sides).
     's10-ellipse': dict(state=3, sel=(100, 200, 300, 400),
                         movedest=(1000, 2000)),
+    # 10 and 4*9/3=12: sqrt(244)=15.62 -> 16 (0x477D0B fadd 0.5), 12 below.
+    's13-ellipse-round': dict(state=3, sel=(100, 200, 110, 209),
+                              movedest=(800, 600)),
     # portraits: GetShare(portrait 5) -> RenderDamageArrow -> ReleaseShare.
     's11-damage': dict(nchars=1, gcount=1, gcid=987654, share=['h'], pp=[5]),
     # 2nd CInfRender returns RENDER_MESSAGESCREEN (2) -> early-out past walks.
@@ -434,4 +438,16 @@ def build(side, inp, pe, addrs, ctx):
                         addr=addrs['gcid_ours'], conv='thiscall',
                         nargs=1, pop=4, arg_masks=[0, 0],
                         default={'ret': inp.get('gcid', 0)}, inline_ok=True))
+
+    record = m._rec_args
+
+    def rec_args(spec, raw):
+        out = record(spec, raw)
+        for name, slot, n in (('CInfinity::DrawHighlightRect', 1, 4),
+                              ('CInfinity::DrawEllipse', 2, 2)):
+            if spec['name'] == name:
+                out[slot] = 'at:%s' % (struct.unpack(
+                    '<%di' % n, bytes(m.uc.mem_read(raw[slot], 4 * n))),)
+        return out
+    m._rec_args = rec_args
     return m

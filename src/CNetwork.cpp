@@ -2044,6 +2044,13 @@ BOOLEAN CNetwork::MakePlayersVisible()
 // 0x7A7220
 PLAYER_ID CNetwork::GetPlayerID(INT nPlayerNumber)
 {
+    // DEVIATION: the exe indexes the tables with the -1 that
+    // FindPlayerLocationByID answers for an unknown player. Ours answers what
+    // it does for a player nobody sees.
+    if (nPlayerNumber < 0 || nPlayerNumber >= CNETWORK_MAX_PLAYERS) {
+        return 0;
+    }
+
     if (m_pbPlayerVisible[nPlayerNumber] == TRUE) {
         return m_pPlayerID[nPlayerNumber];
     } else {
@@ -2054,6 +2061,12 @@ PLAYER_ID CNetwork::GetPlayerID(INT nPlayerNumber)
 // 0x7A7240
 void CNetwork::GetPlayerName(INT nPlayerNumber, CString& sPlayerName)
 {
+    // DEVIATION: see GetPlayerID.
+    if (nPlayerNumber < 0 || nPlayerNumber >= CNETWORK_MAX_PLAYERS) {
+        sPlayerName = "";
+        return;
+    }
+
     if (m_pbPlayerVisible[nPlayerNumber] == TRUE) {
         sPlayerName = m_psPlayerName[nPlayerNumber];
     } else {

@@ -1,6 +1,7 @@
 #include "CLUAConsole.h"
 
 #include "CtrlAltDelete.h"
+#include "msvc_atol.h"
 
 #include <cctype>
 
@@ -304,7 +305,7 @@ void CLUAConsole::ParseArgs(CString sArgs)
             }
             AddTextArg(sToken.Mid(1, sToken.GetLength() - 2));
         } else if (isdigit(sToken[0]) || sToken[0] == '-') {
-            field_10.SetAtGrow(field_10.GetSize(), atoi(sToken));
+            field_10.SetAtGrow(field_10.GetSize(), iwd2r_atol(sToken));
             field_8++;
         } else {
             return;

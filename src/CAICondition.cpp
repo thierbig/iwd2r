@@ -120,12 +120,21 @@ void CAICondition::Read(CString sData)
 {
     CString sTriggerData;
 
+    INT nLength = sData.GetLength();
     sTriggerData = CAIUtil::ReadBetween(sData, CString("TR\n"));
 
     while (sTriggerData.GetLength() > 0) {
         CAITrigger* pTrigger = new CAITrigger(CAITrigger::NO_TRIGGER, 0);
         pTrigger->Read(sTriggerData);
         m_triggerList.AddTail(pTrigger);
+
+        // DEVIATION: ReadBetween leaves the text alone when the last block has no
+        // closing mark, so the exe reads that block again without end. Ours
+        // reads it once.
+        if (sData.GetLength() == nLength) {
+            break;
+        }
+        nLength = sData.GetLength();
 
         sTriggerData = CAIUtil::ReadBetween(sData, CString("TR\n"));
     }

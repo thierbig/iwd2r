@@ -5774,7 +5774,8 @@ BOOLEAN CBaldurMessage::OnProgressBarStatus(INT nMsgFrom, BYTE* pMessage, DWORD 
     bTimeoutVisible = *reinterpret_cast<BOOLEAN*>(pMessage + nMsgPtr);
     nMsgPtr += sizeof(BOOLEAN);
 
-    nSecondsToTimeout = *reinterpret_cast<DWORD*>(pMessage + nMsgPtr);
+    // One byte (0x433D5A, widened at 0x433DDA) of the DWORD the sender writes.
+    nSecondsToTimeout = *reinterpret_cast<BYTE*>(pMessage + nMsgPtr);
     nMsgPtr += sizeof(DWORD);
 
     g_pChitin->cProgressBar.SetRemoteActionProgress(nSender, nActionProgress);

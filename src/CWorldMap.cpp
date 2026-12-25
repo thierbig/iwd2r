@@ -4,6 +4,7 @@
 #include "CGameArea.h"
 #include "CInfGame.h"
 #include "CUtil.h"
+#include "msvc_atol.h"
 
 // 0x558870
 CWorldMap::CWorldMap()
@@ -660,7 +661,7 @@ DWORD CWorldMap::sub_55A450(CString sResArea)
         return 0;
     }
 
-    INT nNumber = atoi(sResArea.Mid(2));
+    INT nNumber = iwd2r_atol(sResArea.Mid(2));
     if (nNumber < 4000) {
         return 0;
     }

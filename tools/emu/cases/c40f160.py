@@ -23,8 +23,9 @@ again at 0x40F637, 0x40F47D, 0x40F33C) and cancels one request, so a script
 resource stays requested for the rest of the session.  Ours requests it once
 (DEVIATION in the source).  A repeated Request is left out of the comparison.
 
-Not driven: a script with an odd number of "CR\\n" marks.  Both loop for ever
-on it, because ReadBetween leaves the text alone when it finds no end.
+Not driven: a script with an odd number of "CR\\n" marks.  The exe loops for
+ever on it, because ReadBetween leaves the text alone when it finds no end;
+ours stops (DEVIATION in the source).
 """
 import struct
 
