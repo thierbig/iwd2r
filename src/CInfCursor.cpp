@@ -86,7 +86,7 @@ void CInfCursor::CursorUpdate(CVidMode* pVidMode)
         case 102:
             if (m_vcCustom.pRes == NULL) {
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\InfCursor.cpp
-                // __LINE__:
+                // __LINE__: 233
                 UTIL_ASSERT(FALSE);
             }
 
@@ -161,6 +161,8 @@ void CInfCursor::SetCursor(INT nNewCursor, BOOLEAN bForce)
 
                 m_vcArrow.FrameSet(0);
                 pVidMode->SetPointer(&m_vcArrow, TRUE, -1);
+                pVidMode->m_bPointerEnabled = TRUE;
+                g_pBaldurChitin->m_bPointerUpdated = FALSE;
             }
             break;
         case 101:

@@ -16,7 +16,8 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
   globals  {extra key: object} pointers to plant in the images.
   image    {label: (extra key, bytes)}: plain globals the function reads.
   args     [(name, kind)]: 'val' passes the input's number (or the address of
-           an object given as '&name', or of characters given as bytes), 'string' a CString cell, 'dword' the
+           an object given as '&name' or a field as '@label',
+           or of characters given as bytes), 'string' a CString cell, 'dword' the
            address of a dword the callee may write, 'block' the address of a
            pointer it sets to a new block (the block's content is compared),
            'exe this' a `this` on the stack that only the exe's function takes.
@@ -92,7 +93,9 @@ def _build(case, side, inp, pe, addrs, ctx):
         where[label] = (base[obj] + off, width)
 
     def value(v):
-        return base[v[1:]] if isinstance(v, str) and v[0] == '&' else v
+        if isinstance(v, str):      # '&object' or '@field'
+            return base[v[1:]] if v[0] == '&' else where[v[1:]][0]
+        return v
 
     for obj, key in case.get('vtables', {}).items():
         m.uc.mem_write(base[obj], u32(at(key)))
