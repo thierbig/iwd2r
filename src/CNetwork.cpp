@@ -729,6 +729,8 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueue(PLAYER_ID& idDPFrom, PLAYER_ID& id
         dwDataSize = 0;
 
         while (pos != NULL && remaining > 0) {
+            // 0x7A2F58 reloads the entry of the current position each pass.
+            node = m_lQueueIncomingMessages.GetNext(pos);
             dwDataSize += node->dwSize;
 
             if (remaining == cnt) {
@@ -774,7 +776,6 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueue(PLAYER_ID& idDPFrom, PLAYER_ID& id
             }
 
             remaining--;
-            m_lQueueIncomingMessages.GetNext(pos);
         }
 
         if (remaining == 0) {
