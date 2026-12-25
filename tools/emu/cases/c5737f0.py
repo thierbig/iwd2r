@@ -16,7 +16,14 @@ CASE = {
                 'm_bCheckForNonSprites', 'm_bExploded', 'm_bTravels', 'm_bAnimation1', 'm_animation1',
                 'm_bAnimation2', 'm_animation2', 'm_nDuration', 'm_nTriggerCountdown', 'field_65E'),
     'field_mapped': True,
-    'extra': pm.extra('GetAllInRange', 'GetAllInRangeBack', 'PlaySound', 'SetCoordinates', 'Sparkle'),
+    # PlaySound's ours map name gains an A (mmsystem.h renames the token);
+    # the shared FUNCS entry still carries the source spelling, so pin the
+    # explicit pair here (same shape as c56f820 et al.).
+    'extra': dict(
+        pm.extra('GetAllInRange', 'GetAllInRangeBack', 'SetCoordinates', 'Sparkle'),
+        PlaySound_orig=0x52A4E0,
+        PlaySound_ours=('map', '?PlaySoundA@CProjectile@@QAEXVCResRef@@HH@Z'),
+    ),
     'returns': 'void',
 }
 
