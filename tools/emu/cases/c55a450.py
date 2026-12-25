@@ -51,7 +51,7 @@ CASE = {
     'returns': 'u32',
     'extra': {
         'mid_orig': 0x7FA93D, 'mid_ours': ('map', '?Mid@CString@@QBE?AV1@H@Z'),
-        'atoi_orig': 0x7E7B8E, 'atoi_ours': ('import', 'atoi'),
+        'atoi_orig': 0x7E7B8E, 'atoi_ours': ('map', '?iwd2r_atol@@YAHPBD@Z'),
         'dtor_orig': 0x7FCC1A, 'dtor_ours': ('map', '??1CString@@QAE@XZ'),
     },
 }

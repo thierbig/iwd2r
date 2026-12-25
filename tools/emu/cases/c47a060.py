@@ -79,7 +79,7 @@ CASE = {
                      '?GetGlobalVariable@CGameAIBase@@SAPAVCVariable@@'
                      'ABVCString@@0H@Z'),
         'atoi_orig': 0x7E7B8E,
-        'atoi_ours': ('import', 'atoi'),
+        'atoi_ours': ('map', '?iwd2r_atol@@YAHPBD@Z'),
     },
     'returns': 'void',
     'vptr_norm': True,

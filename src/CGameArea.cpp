@@ -29,6 +29,7 @@
 #include "CUtil.h"
 #include "CVidPoly.h"
 #include "compat/marshal_ptr.h"
+#include "msvc_atol.h"
 #include "platform/replay.h"
 
 #include <vector>
@@ -6249,7 +6250,7 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
                 int height = abs(m_selectSquare.Height());
 
                 CSize axes;
-                axes.cx = static_cast<LONG>(sqrt(width * width + (4 * height / 3) * (4 * height / 3)));
+                axes.cx = static_cast<LONG>(sqrt(width * width + (4 * height / 3) * (4 * height / 3)) + 0.5);
                 axes.cy = 3 * axes.cx / 4;
                 m_cInfinity.DrawEllipse(m_moveDest, axes, RGB(0, 255, 0));
             }
@@ -7092,7 +7093,7 @@ void CGameArea::sub_47A060()
                     pValue->GetName(),
                     0);
                 if (pVariable != NULL) {
-                    pVariable->m_intValue = atoi(pValue->GetValue());
+                    pVariable->m_intValue = iwd2r_atol(pValue->GetValue());
                 }
             }
         }

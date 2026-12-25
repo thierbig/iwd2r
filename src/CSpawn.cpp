@@ -12,6 +12,7 @@
 #include "CTimerWorld.h"
 #include "CUtil.h"
 #include "CVariableHash.h"
+#include "msvc_atol.h"
 
 template <class Thing>
 static void _SpawnReleasePointer(Thing*& rPointer);
@@ -445,7 +446,7 @@ CSpawnList::CSpawnList(CMemINI* pMemINI, const CString& sSection)
 
         // NOTE: Uninline.
         if (GetINIKey(pSection, IntervalKey, sValue)) {
-            mInterval = atoi(sValue);
+            mInterval = iwd2r_atol(sValue);
         }
 
         if (mInterval < 15) {
@@ -820,7 +821,7 @@ void CSpawn::Read(CMemINISection* pSection)
 
             int nValues = ReadValues(sValue, Values);
             for (int index = 0; index < nValues && index < 8; index++) {
-                aValues[index] = atoi(Values[index]);
+                aValues[index] = iwd2r_atol(Values[index]);
             }
 
             mSearchType.Set(CAIObjectType(static_cast<BYTE>(aValues[0]),
@@ -854,7 +855,7 @@ void CSpawn::Read(CMemINISection* pSection)
 
         // NOTE: Uninline.
         if (GetINIKey(pSection, SpecVarIncKey, sValue)) {
-            field_136 = atoi(sValue);
+            field_136 = iwd2r_atol(sValue);
         } else {
             field_136 = 0;
         }
@@ -877,28 +878,28 @@ void CSpawn::Read(CMemINISection* pSection)
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, SpecVarIncKey, sValue)) {
-        field_13A = atoi(sValue);
+        field_13A = iwd2r_atol(sValue);
     } else {
         field_13A = 0;
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, AreaDiff1Key, sValue)) {
-        field_13F = atoi(sValue) > 0;
+        field_13F = iwd2r_atol(sValue) > 0;
     } else {
         field_13F = TRUE;
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, AreaDiff2Key, sValue)) {
-        field_140 = atoi(sValue) > 0;
+        field_140 = iwd2r_atol(sValue) > 0;
     } else {
         field_140 = TRUE;
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, AreaDiff3Key, sValue)) {
-        field_141 = atoi(sValue) > 0;
+        field_141 = iwd2r_atol(sValue) > 0;
     } else {
         field_141 = TRUE;
     }
@@ -909,7 +910,7 @@ void CSpawn::Read(CMemINISection* pSection)
             mpSearchQtyVar = new CSpawnVar(pSection->Get(SpecQtyKey));
             SpawnFlags |= SPAWN_SEARCH_QTY_GLOBAL;
         } else {
-            mSearchQty = atoi(sValue);
+            mSearchQty = iwd2r_atol(sValue);
         }
     } else {
         mSearchQty = 1;
@@ -927,7 +928,7 @@ void CSpawn::Read(CMemINISection* pSection)
         int count = ReadValues(sValue, Regions);
 
         for (int index = 0; index < Regions.GetCount() && index < 4; index++) {
-            mSearchRegion[index] = atoi(Regions[index]);
+            mSearchRegion[index] = iwd2r_atol(Regions[index]);
         }
 
         switch (count) {
@@ -963,7 +964,7 @@ void CSpawn::Read(CMemINISection* pSection)
             mpCreateQtyLabel = new CString(sValue.Mid(pos + ScopeStr.GetLength()));
             SpawnFlags |= SPAWN_QTY_GLOBAL;
         } else {
-            mCreateQty = atoi(sValue);
+            mCreateQty = iwd2r_atol(sValue);
         }
     } else {
         SpawnFlags |= SPAWN_CREATE_SEARCH_QTY;
@@ -976,37 +977,37 @@ void CSpawn::Read(CMemINISection* pSection)
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, EAKey, sValue)) {
-        mEA = static_cast<BYTE>(atoi(sValue));
+        mEA = static_cast<BYTE>(iwd2r_atol(sValue));
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, GeneralKey, sValue)) {
-        mGeneral = static_cast<BYTE>(atoi(sValue));
+        mGeneral = static_cast<BYTE>(iwd2r_atol(sValue));
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, RaceKey, sValue)) {
-        mRace = static_cast<BYTE>(atoi(sValue));
+        mRace = static_cast<BYTE>(iwd2r_atol(sValue));
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, ClassKey, sValue)) {
-        mClass = static_cast<BYTE>(atoi(sValue));
+        mClass = static_cast<BYTE>(iwd2r_atol(sValue));
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, GenderKey, sValue)) {
-        mGender = static_cast<BYTE>(atoi(sValue));
+        mGender = static_cast<BYTE>(iwd2r_atol(sValue));
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, SpecificsKey, sValue)) {
-        mSpecifics = static_cast<BYTE>(atoi(sValue));
+        mSpecifics = static_cast<BYTE>(iwd2r_atol(sValue));
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, AlignmentKey, sValue)) {
-        mAlignment = static_cast<BYTE>(atoi(sValue));
+        mAlignment = static_cast<BYTE>(iwd2r_atol(sValue));
     }
 
     // NOTE: Uninline.
@@ -1051,25 +1052,25 @@ void CSpawn::Read(CMemINISection* pSection)
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, DeathGoodKey, sValue)) {
-        mDeathGoodModifier = atoi(sValue);
+        mDeathGoodModifier = iwd2r_atol(sValue);
         SpawnFlags |= SPAWN_MODIFIES_GOOD;
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, DeathGoodKey, sValue)) {
-        mDeathLawModifier = atoi(sValue);
+        mDeathLawModifier = iwd2r_atol(sValue);
         SpawnFlags |= SPAWN_MODIFIES_LAW;
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, DeathLadyKey, sValue)) {
-        mDeathLadyModifier = atoi(sValue);
+        mDeathLadyModifier = iwd2r_atol(sValue);
         SpawnFlags |= SPAWN_MODIFIES_LADY;
     }
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, DeathMurderKey, sValue)) {
-        mDeathMurderModifier = atoi(sValue);
+        mDeathMurderModifier = iwd2r_atol(sValue);
         SpawnFlags |= SPAWN_MODIFIES_MURDER;
     }
 
@@ -1108,7 +1109,7 @@ void CSpawn::Read(CMemINISection* pSection)
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, FacingKey, sValue)) {
-        Facing = atoi(sValue);
+        Facing = iwd2r_atol(sValue);
         SpawnFlags |= SPAWN_SET_FACING;
     } else {
         Facing = 0;
@@ -1702,7 +1703,7 @@ int CSpawnPointArray::Parse(const CString& sData)
             int semicolonPos = sPoint.ReverseFind(':');
             if (semicolonPos >= 0) {
                 if (semicolonPos != sPoint.GetLength() - 1) {
-                    facing = atoi(sPoint.Mid(semicolonPos + 1));
+                    facing = iwd2r_atol(sPoint.Mid(semicolonPos + 1));
                 } else {
                     facing = 0;
                 }
@@ -1713,8 +1714,8 @@ int CSpawnPointArray::Parse(const CString& sData)
 
             int separatorPos = sPoint.FindOneOf(",.");
             if (separatorPos > 0 && separatorPos < sPoint.GetLength() - 1) {
-                pt.x = atoi(sPoint.Left(separatorPos));
-                pt.y = atoi(sPoint.Mid(separatorPos + 1));
+                pt.x = iwd2r_atol(sPoint.Left(separatorPos));
+                pt.y = iwd2r_atol(sPoint.Mid(separatorPos + 1));
                 Add(new CSpawnPoint(pt, facing));
                 count++;
             }
