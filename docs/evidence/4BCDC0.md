@@ -2,7 +2,7 @@
 address: 0x4BCDC0
 name: CGameEffectCastSpellPoint::ApplyEffect
 kind: trace
-trace_source: emu c4bcdc0 orig:0 ours:0 at:0000000 sets=0 equal=0
+trace_source: emu c4bcdc0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:7a07dc9d453f5d350e67682eef4c2d7f4aecfc64814fee8831324f221fdb7495 at:8e200459228b sets=2 equal=2
 ghidra_version: 12.1.4
 parity_waiver: "asm 2026-12-25 claude: this change removes no call; the check reports the same callees on the tree before it. They are spelled as C++ operators, constructors, macros or helpers in the source."
 ---
@@ -149,5 +149,12 @@ amount as the action's specific ID, which CastSpell missed.
   (0x4BCF51). Ours used to put the sprite's own type there.
 - The second specific is -1 (0x4BCEB3): the constructor is the one that takes a point (0x593D70).
   Ours used to send 0.
+
+Case module: tools/emu/cases/c4bcdc0.py
+
+## Emulation
+
+- `set1`: EQUAL(state)
+- `set2-zero`: EQUAL(state)
 
 Case module: tools/emu/cases/c4bcdc0.py
