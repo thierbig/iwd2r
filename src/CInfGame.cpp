@@ -5133,7 +5133,7 @@ BOOL CInfGame::SelectCharacter(LONG characterId, BOOLEAN bPlaySelectSound)
     SHORT nPortrait = GetCharacterPortraitNum(characterId);
 
     if (nPortrait == -1) {
-        if (!IsAlly(characterId) || !IsFamiliar(characterId)) {
+        if (!IsAlly(characterId) && !IsFamiliar(characterId)) {
             return FALSE;
         }
     }
