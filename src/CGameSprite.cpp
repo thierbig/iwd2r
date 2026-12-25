@@ -6706,10 +6706,11 @@ void CGameSprite::SetCursor(LONG nToolTip)
                     if (rc == CGameObjectArray::SUCCESS) {
                         if (pSprite->m_baseStats.m_skills[CGAMESPRITE_SKILL_PICK_POCKET] == 0) {
                             g_pBaldurChitin->GetObjectCursor()->SetGreyScale(TRUE);
-                            pGame->GetObjectArray()->ReleaseShare(nCharacterId,
-                                CGameObjectArray::THREAD_ASYNCH,
-                                INFINITE);
                         }
+
+                        pGame->GetObjectArray()->ReleaseShare(nCharacterId,
+                            CGameObjectArray::THREAD_ASYNCH,
+                            INFINITE);
                     }
                 }
                 break;
@@ -6720,6 +6721,7 @@ void CGameSprite::SetCursor(LONG nToolTip)
                 g_pBaldurChitin->GetObjectCursor()->SetCursor(pGame->GetIconIndex(), FALSE);
                 break;
             }
+            break;
         case 3:
             g_pBaldurChitin->GetObjectCursor()->SetCursor(6, FALSE);
             break;
