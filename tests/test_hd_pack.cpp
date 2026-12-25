@@ -16,6 +16,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -123,6 +124,53 @@ TEST_CASE("the movie library is there only with a pack that has movies", "[hd_pa
         CHECK(movie::Current() == nullptr);
         close(bink);
     }
+}
+
+TEST_CASE("a movie closed on hold goes on where it was, any other starts over", "[hd_pack]")
+{
+    namespace movie = platform::movie;
+    Pack pack;
+    // Two seconds of a test picture, 25 a second.
+    const auto from = std::filesystem::path(IWD2R_SOURCE_DIR) / "tests" / "fixtures" / "movie.mpg";
+    std::filesystem::copy_file(from, pack.root / "movies" / "INTRO.mpg");
+    std::filesystem::copy_file(from, pack.root / "movies" / "END.mpg");
+    REQUIRE(movie::SetFolder(pack.root.string()));
+    using Open = void*(WINAPI*)(const char*, UINT);
+    const auto open = reinterpret_cast<Open>(movie::Entry("_BinkOpen@8"));
+    const auto close = reinterpret_cast<void(WINAPI*)(void*)>(movie::Entry("_BinkClose@4"));
+    const auto until = [](int picture) {
+        for (int i = 0; i < 500 && movie::SubtitleFrame(0) < picture; i++) {
+            movie::Current();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return movie::SubtitleFrame(0);
+    };
+
+    void* bink = open("INTRO.mve", 0);
+    const int left = until(10);
+    REQUIRE(left >= 10);
+    movie::Hold();
+    const int held = movie::SubtitleFrame(0);
+    close(bink);
+    CHECK(movie::Current() == nullptr);
+    std::this_thread::sleep_for(std::chrono::milliseconds(400)); // ten pictures
+    bink = open("INTRO.mve", 0);
+    CHECK(movie::SubtitleFrame(0) == held);
+    CHECK(movie::Current() != nullptr);
+    CHECK(movie::SubtitleFrame(0) <= held + 5);
+    CHECK(until(held + 5) >= held + 5);
+
+    // On hold, but another movie is next.
+    movie::Hold();
+    close(bink);
+    bink = open("END.mve", 0);
+    CHECK(movie::SubtitleFrame(0) == 0);
+    REQUIRE(until(5) >= 5);
+    // Closed without a hold.
+    close(bink);
+    bink = open("END.mve", 0);
+    CHECK(movie::SubtitleFrame(0) == 0);
+    close(bink);
 }
 
 namespace {

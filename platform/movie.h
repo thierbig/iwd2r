@@ -28,7 +28,7 @@ struct Picture {
 };
 
 // The pack's folder; empty (the default) for no pack. False, and no pack,
-// when it has no movies/*.mpg.
+// when it has no movies/*.mpg. Also lets go of a movie on hold.
 bool SetFolder(const std::string& folder);
 bool Available();
 // The entry point a Bink import name stands for ("_BinkOpen@8"), or null.
@@ -39,6 +39,10 @@ void (*Entry(const char* name))();
 std::shared_ptr<const Picture> Current();
 // Main thread: whether that picture changed since the last call.
 bool TakeDue();
+
+// The window lost the focus: the engine is about to close its movie and opens
+// it again when the focus is back. That movie then goes on where it was.
+void Hold();
 
 // The engine's subtitle band, just drawn on the back buffer. The movie is
 // copied over it (a 16:9 picture covers the whole screen), so CopyToBuffer
