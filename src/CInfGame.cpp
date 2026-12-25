@@ -11478,6 +11478,8 @@ SHORT CInfGame::TakeItemFromStore(const CResRef& cResStore, const CResRef& cResI
                     if (g_pChitin->cNetwork.GetSessionHosting()) {
                         pStore->RemoveItemExt(cResItem, tempItem.m_flags, -1, 1, NULL);
                     }
+
+                    removed++;
                 }
 
                 if (!g_pChitin->cNetwork.GetSessionHosting()) {
