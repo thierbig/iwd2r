@@ -181,6 +181,14 @@ CASE = {
         # ours-only: CString::ReleaseBuffer (header fixup), see the
         # stub comment in build().
         'rb_ours': ('map', '?ReleaseBuffer@CString@@QAEXH@Z'),
+        # NumDead arms (0x4071-0x4073): the arm builds
+        # DEAD_GLOBAL_PREFIX + GetString1() before the FindKey.  The
+        # prefix is a CRT-initialized global CString (raw zeros in both
+        # images -- static initializers never run in the emu), so the
+        # fixture plants a real MFC blob behind each side's cell: exe
+        # 0x8D1408 frozen, ours' class static via the map.
+        'dp_orig': 0x8D1408,
+        'dp_ours': ('map', 'CGameAIBase::DEAD_GLOBAL_PREFIX'),
         # Text arms: Vars needs the chitin global too (same address as
         # chitin_*; its write happens later in build, so it wins in the
         # text sets, which never reach the release tail) and Lib needs
@@ -201,7 +209,14 @@ KNOWN = {('game', 'DOOR'): 5, ('game', 'NEG'): -3, ('locals', 'DOOR'): 6,
          # (0xFFFFFFFD is never below 63000), and the MYAREA sets reach
          # AR1000's own list after the area-header rename.
          ('game', 'TIMER'): 50000, ('game', 'LATER'): 70000,
-         ('game', 'NOW'): 63000, ('area:AR1000', 'TIMER'): 50000}
+         ('game', 'NOW'): 63000, ('area:AR1000', 'TIMER'): 50000,
+         # Commit-8 NumDead arms (0x4071-0x4073): the lookup name is the
+         # concatenation "_DEAD" + string1, so these keys are spelled
+         # with the prefix.  GOBLIN/TROLL/HAG straddle the compares
+         # (equal 5 / above 12 / negative -3); "_DEADMISSING" is
+         # deliberately absent (the per-arm miss tails).
+         ('game', '_DEADGOBLIN'): 5, ('game', '_DEADTROLL'): 12,
+         ('game', '_DEADHAG'): -3}
 
 # exe offsets, frozen (header comments / c44dc10 disasm).
 F54C_X, F550_X, RND_X = 0x54C, 0x550, 0x584
@@ -570,6 +585,18 @@ def build(side, inp, pe, addrs, ctx):
             pa = 0x12 if side == 'orig' else game.off['object.area']
             w(this_addr + pa,
               struct.pack('<I', game.areas[inp['area']]))
+        # Commit-8 NumDead arms (0x4071-0x4073) concatenate the
+        # CRT-initialized "_DEAD" prefix global onto GetString1() before
+        # the FindKey (exe operator+(CString const&, CString const&)
+        # 0x7FCDFD / ours ??H@YA?AVCString@@ABV0@0@Z, both the Lib
+        # s_plus stub, reading both arg cells).  The prefix cell is raw
+        # zeros in each image -- plant a real MFC CStringData blob
+        # (new_chars writes the {nRefs, nDataLength, nAllocLength}
+        # header ahead of the chars) behind each side's cell: exe
+        # 0x8D1408, ours' CGameAIBase::DEAD_GLOBAL_PREFIX via the map.
+        # alloc=31 so a grow-free single re-alloc stays out of the way.
+        pfx = lib.new_chars(b'_DEAD', alloc=31)
+        w(addrs['dp_' + side], struct.pack('<I', pfx))
 
     # GetTriggerSprite (vtable slot 0x29 / byte 0xA4): answers ret 0 like
     # the real 0x45D050 (bNoRelease stays FALSE); rets_writes plants the
@@ -896,4 +923,29 @@ SETS = {
                                area='AR1000'),
     'gt-exact-myarea-false': dict(W, trig=0x403F, text='TIMER',
                                   text2='MYAREA', area='AR1000'),
+    # Commit-8: NumDead arms -- the lookup name is the "_DEAD" prefix
+    # global concatenated onto m_string1, so KNOWN spells those keys
+    # with the prefix.  Found: value (the var's +0x28 int via GetIntValue
+    # 0x45B600) == specifics for NumDead, > for NumDeadGT, < for
+    # NumDeadLT.  Missing variable: NumDead reads specifics == 0, GT
+    # specifics < 0, LT specifics > 0.  Boundary values answer FALSE for
+    # both GT and LT.
+    'nd-eq-hit-true': dict(W, trig=0x4071, text='GOBLIN', spec=5),
+    'nd-eq-hit-false': dict(W, trig=0x4071, text='TROLL', spec=5),
+    'nd-eq-neghit-true': dict(W, trig=0x4071, text='HAG', spec=-3),
+    'nd-miss-zero-true': dict(W, trig=0x4071, text='MISSING', spec=0),
+    'nd-miss-neg-false': dict(W, trig=0x4071, text='MISSING', spec=-1),
+    'nd-gt-true': dict(W, trig=0x4072, text='TROLL', spec=5),
+    'nd-gt-boundary-false': dict(W, trig=0x4072, text='TROLL', spec=12),
+    'nd-gt-miss-neg-true': dict(W, trig=0x4072, text='MISSING', spec=-1),
+    'nd-gt-miss-zero-false': dict(W, trig=0x4072, text='MISSING', spec=0),
+    'nd-lt-true': dict(W, trig=0x4073, text='GOBLIN', spec=9),
+    'nd-lt-boundary-false': dict(W, trig=0x4073, text='GOBLIN', spec=5),
+    'nd-lt-miss-pos-true': dict(W, trig=0x4073, text='MISSING', spec=1),
+    'nd-lt-miss-zero-false': dict(W, trig=0x4073, text='MISSING', spec=0),
+    # 49-char string1 -> a 54-char concat: the arm's Left(32) builds and
+    # destroys a truncation both sides discard, while the untruncated
+    # name still misses; NumDeadLT then answers spec > 0 FALSE.
+    'nd-lt-longname-false': dict(W, trig=0x4073, text='GOBLINX' * 7,
+                                 spec=0),
 }
