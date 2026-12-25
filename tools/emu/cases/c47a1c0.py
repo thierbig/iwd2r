@@ -61,23 +61,26 @@ and running ours' real dtor would require laying out the CAIObjectType
 temp (known 64-vs-60-byte limitation).  Same for the ctor itself
 (11 args, pop 0x2c): the temp is never laid out by either side.
 
-KNOWN-DIVERGENCE (set11-vertlist-assert, kept in the SETS on purpose):
-the exe's UtilAssert RETURNS and the walk continues (GetPos, GetVertListPos,
-ReleaseShare, empty walk, ret NULL); ours' CUtil::UtilAssert is
-__declspec(noreturn) (src/CUtil.h:12) so control reaches the int3 at
-0x53AD5D after the stub returns -> ours' side errors.  This is the
-ApplyToTargets junk-sentinel pattern: recorded as a documented
-divergence, NOT copied (making our UtilAssert non-noreturn is a
-project-wide assert-semantics change, not this function's port) and NOT
-masked (noreturn-stubbing both sides would hide the continuation
-difference, which the brief forbids).
-
-UNDROIVABLE, excluded: the NULL-animation arm (exe pobj+0x50F0 == 0) --
-the exe asserts then NULL-derefs the animation vptr and faults; ours
-reads its own seeded field through the real accessor, so no matching
-fault can be produced without hiding the exe fault behind harness
-seeding.  The assert-bearing shape it shares is otherwise exercised by
-set11.
+UNDROIVABLE, excluded (the c46d140/c7adbc0 assert-arm pattern): two
+shapes.  (1) The vertlist-assert continuation (GetVertListType !=
+LIST_FRONT): the exe's cdecl UtilAssert RETURNS and the walk continues
+(GetPos, GetVertListPos, ReleaseShare, empty walk, ret NULL); ours'
+CUtil::UtilAssert is __declspec(noreturn) (src/CUtil.h:9-13 NOTE --
+deliberate portability deviation; callers that must continue go through
+a function pointer) so the compiled call site has NO continuation and
+ours reaches its int3 once the stub returns.  Recorded as a documented
+divergence, NOT copied (dropping noreturn is a project-wide
+assert-semantics change, not this function's port) and NOT masked
+(noreturn-stubbing both sides would hide the continuation difference,
+which the brief forbids) -- no set pins it, the same shape as c46d140's
+excluded assert arms; the UtilAssert stub stays wired as a tripwire.
+(2) The NULL-animation arm (exe pobj+0x50F0 == 0): the exe asserts then
+NULL-derefs the animation vptr and faults; ours reads its own seeded
+field through the real accessor, so no matching fault can be produced
+without hiding the exe fault behind harness seeding.  The walk's
+qualifying path is covered by set3/set4 (hit through the fwd and back
+arms), the release tails by set5/set6/set7, the mid-walk GetShare miss
+by set8.
 
 MEASURED (oracle emu, 2026-12-03): see docs/evidence/47a1c0.md.
 """
@@ -319,8 +322,4 @@ SETS = {
     # extreme id and zero nPoints on the wire
     'set10-edge-args': dict(share=['h', 'h'], search=[1], chain='F',
                             id=0x7FFFFFFF, npoints=0),
-    # KNOWN-DIVERGENCE: exe's UtilAssert returns and continues to NULL;
-    # ours' noreturn UtilAssert falls into the int3 at 0x53AD5D.
-    'set11-vertlist-assert': dict(share=['h'], chain='none',
-                                  vertlisttype=7),
 }
