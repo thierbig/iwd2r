@@ -22,6 +22,7 @@
 
 #include <cstring>
 #include <memory>
+#include <vector>
 
 extern CChitin* g_pChitin;
 
@@ -3217,16 +3218,16 @@ TEST_CASE("msg: OnProgressBarStatus reads the seconds as one byte", "[network][m
     ChitinScope scope;
     g_pChitin->cNetwork.m_nHostPlayer = 2;
 
-    BYTE packet[CNetwork::SPEC_MSG_HEADER_LENGTH + 18] = {};
+    std::vector<BYTE> packet(CNetwork::SPEC_MSG_HEADER_LENGTH + 18);
     const DWORD nSeconds = 300;
     packet[CNetwork::SPEC_MSG_HEADER_LENGTH + 13] = TRUE;
-    std::memcpy(packet + CNetwork::SPEC_MSG_HEADER_LENGTH + 14, &nSeconds, sizeof(nSeconds));
+    std::memcpy(packet.data() + CNetwork::SPEC_MSG_HEADER_LENGTH + 14, &nSeconds, sizeof(nSeconds));
 
     CBaldurMessage message;
     g_pChitin->cProgressBar.m_nSecondsToTimeout = 7;
-    CHECK(message.OnProgressBarStatus(1, packet, sizeof(packet)) == TRUE);
+    CHECK(message.OnProgressBarStatus(1, packet.data(), packet.size()) == TRUE);
     CHECK(g_pChitin->cProgressBar.m_nSecondsToTimeout == 7);
-    CHECK(message.OnProgressBarStatus(2, packet, sizeof(packet)) == TRUE);
+    CHECK(message.OnProgressBarStatus(2, packet.data(), packet.size()) == TRUE);
     CHECK(g_pChitin->cProgressBar.m_nSecondsToTimeout == (300 & 0xFF));
     CHECK(g_pChitin->cProgressBar.m_bTimeoutVisible == TRUE);
 }
