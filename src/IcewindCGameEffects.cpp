@@ -4744,9 +4744,9 @@ BOOL IcewindCGameEffectEntropyShield::ApplyEffect(CGameSprite* pSprite)
         pSprite->m_bonusStats.m_nResistCold += 10;
         pSprite->m_bonusStats.m_nResistElectricity += 10;
         pSprite->m_bonusStats.m_nResistAcid += 10;
-        pSprite->m_bonusStats.m_nSaveVSFortitude += 10;
-        pSprite->m_bonusStats.m_nSaveVSReflex += 10;
-        pSprite->m_bonusStats.m_nSaveVSWill += 10;
+        pSprite->m_bonusStats.m_nSaveVSFortitude += 2;
+        pSprite->m_bonusStats.m_nSaveVSReflex += 2;
+        pSprite->m_bonusStats.m_nSaveVSWill += 2;
 
         pSprite->GetDerivedStats()->m_cImmunitiesProjectile.AddTail(reinterpret_cast<DWORD*>(1));
         pSprite->GetDerivedStats()->m_cImmunitiesProjectile.AddTail(reinterpret_cast<DWORD*>(3));
