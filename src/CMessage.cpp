@@ -1809,7 +1809,7 @@ BOOL CBaldurMessage::OnSettingsGoreRequirement(INT nMsgFrom, BYTE* pMessage, DWO
     DWORD nMsgPtr;
     DWORD nClientGore;
     DWORD nClientGoreOption;
-    BOOLEAN bModifiedGore;
+    BOOLEAN bModifiedGore = FALSE; // exe 0x42c025 xor bl,bl inits the flag
 
     if (!g_pChitin->cNetwork.GetSessionOpen()
         || !g_pChitin->cNetwork.GetSessionHosting()) {
