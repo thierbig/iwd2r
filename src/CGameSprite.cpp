@@ -12286,6 +12286,7 @@ void CGameSprite::GetQuickWeapon(BYTE buttonNum, CButtonData& buttonData)
                 buttonData.m_name = pItem->GetGenericName();
                 buttonData.m_abilityId.m_itemType = 2;
                 buttonData.m_abilityId.m_itemNum = buttonNum + 43;
+                buttonData.m_abilityId.m_abilityNum = -1;
                 buttonData.m_abilityId.m_targetType = -1;
                 buttonData.m_abilityId.field_10 = pItem->GetGenericName();
             }
