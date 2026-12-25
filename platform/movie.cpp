@@ -452,9 +452,9 @@ namespace {
             bool any = false;
             for (LONG by = std::max<LONG>(band.rect.top, 0); by < std::min(band.rect.bottom, screen.cy); by++) {
                 for (LONG bx = std::max<LONG>(band.rect.left, 0); bx < std::min(band.rect.right, screen.cx); bx++) {
-                    const uint32_t p = row(by)[bx] & kRgb;
+                    const uint32_t p = row(by)[bx];
                     pixels[static_cast<size_t>(by - band.rect.top) * static_cast<size_t>(bandWidth) + static_cast<size_t>(bx - band.rect.left)] = p;
-                    any = any || p != 0;
+                    any = any || (p & kRgb) != 0 || text::IsTag(text::TagOf(p));
                 }
             }
             if (pixels != band.pixels) {
@@ -473,8 +473,8 @@ namespace {
             for (int by = 0; by < bandHeight; by++) {
                 for (int bx = 0; bx < bandWidth; bx++) {
                     const uint32_t p = band.pixels[static_cast<size_t>(by) * static_cast<size_t>(bandWidth) + static_cast<size_t>(bx)];
-                    if (p != 0)
-                        row(band.rect.top + by)[band.rect.left + bx] = p;
+                    if ((p & kRgb) != 0)
+                        row(band.rect.top + by)[band.rect.left + bx] = p & kRgb;
                 }
             }
         }
@@ -614,8 +614,8 @@ const text::Overlay* Subtitles(int outW, int outH, bool letterbox)
     const float sy = at.h / static_cast<float>(screen.cy);
     const int bw = band.rect.right - band.rect.left;
     const int bh = band.rect.bottom - band.rect.top;
-    auto text = [&](int x, int y) {
-        return x >= 0 && y >= 0 && x < bw && y < bh ? band.pixels[static_cast<size_t>(y) * static_cast<size_t>(bw) + static_cast<size_t>(x)] : 0u;
+    auto pixel = [&](int x, int y) {
+        return x >= 0 && y >= 0 && x < bw && y < bh ? band.pixels[static_cast<size_t>(y) * static_cast<size_t>(bw) + static_cast<size_t>(x)] & kRgb : 0u;
     };
     const int top = std::max(0, static_cast<int>(at.y + static_cast<float>(band.rect.top - 1) * sy));
     const int bottom = std::min(outH, static_cast<int>(at.y + static_cast<float>(band.rect.bottom + 1) * sy) + 1);
@@ -623,7 +623,7 @@ const text::Overlay* Subtitles(int outW, int outH, bool letterbox)
         const int by = static_cast<int>(std::floor((static_cast<float>(oy) + 0.5f - at.y) / sy)) - band.rect.top;
         for (int ox = 0; ox < outW; ox++) {
             const int bx = static_cast<int>(std::floor((static_cast<float>(ox) + 0.5f - at.x) / sx)) - band.rect.left;
-            const uint32_t p = text(bx, by);
+            const uint32_t p = pixel(bx, by);
             uint32_t& out = overlay.pixels[static_cast<size_t>(oy) * static_cast<size_t>(outW) + static_cast<size_t>(ox)];
             if (p != 0) {
                 out = 0xFF000000u | p;
@@ -633,9 +633,31 @@ const text::Overlay* Subtitles(int outW, int outH, bool letterbox)
             bool edge = false;
             for (int dy = -1; dy <= 1 && !edge; dy++)
                 for (int dx = -1; dx <= 1 && !edge; dx++)
-                    edge = text(bx + dx, by + dy) != 0;
+                    edge = pixel(bx + dx, by + dy) != 0;
             if (edge)
                 out = 0xFF000000u;
+        }
+    }
+    // With the scalable text the band holds its glyphs' tags instead
+    // (platform/text_layer.h): the same composer as the frame's text draws
+    // them, on the band as a frame of its own.
+    if (text::Enabled()) {
+        static text::Composer composer;
+        text::Placement place;
+        place.frame = { 0, 0, bw, bh };
+        place.x = at.x + static_cast<float>(band.rect.left) * sx;
+        place.y = at.y + static_cast<float>(band.rect.top) * sy;
+        place.sx = sx;
+        place.sy = sy;
+        place.clip = { 0, 0, outW, outH };
+        place.ui = true;
+        composer.Compose(text::BackLayer(), band.pixels.data(), bw, bh, bw, { place }, outW, outH, text::FontScale());
+        const text::Overlay& glyphs = composer.Result();
+        if (!glyphs.empty && glyphs.pixels.size() == overlay.pixels.size()) {
+            for (size_t i = 0; i < overlay.pixels.size(); i++) {
+                if (glyphs.pixels[i] != 0)
+                    overlay.pixels[i] = text::Over(glyphs.pixels[i], overlay.pixels[i]);
+            }
         }
     }
     return &overlay;

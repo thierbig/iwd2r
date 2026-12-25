@@ -10,12 +10,14 @@
 #include "platform/text_overlay.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 
 namespace platform::present {
@@ -51,8 +53,14 @@ namespace {
         SIZE mode = { 0, 0 };
         int scale = 1;
         bool fullscreen = false;
-        bool dirty = false;
+        std::atomic<bool> dirty { false };
+        // The thread that made the present target: the only one that draws.
+        std::atomic<std::thread::id> presentThread {};
         int frames = 0;
+        // The engine flips a movie's frames on its AI thread
+        // (CBaldurProjector::TimerAsynchronousUpdate): the swap and every
+        // look at the primary take primaryMutex.
+        std::mutex primaryMutex;
         const std::vector<uint32_t>* primary = nullptr;
         int primaryWidth = 0;
         int primaryHeight = 0;
@@ -435,6 +443,7 @@ void SetPresentTarget(SDL_Window* window)
     StopBackend();
     s.active = BackendKind::Classic;
     s.window = window;
+    s.presentThread = window ? std::this_thread::get_id() : std::thread::id {};
     if (s.window)
         SDL_SetWindowFullscreen(s.window, s.fullscreen);
     if (HasTarget())
@@ -580,16 +589,28 @@ void PresentIfDirty()
     State& s = S();
     if (!s.dirty)
         return;
-    if (!s.primary) {
+    const uint32_t* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    {
+        std::lock_guard<std::mutex> lock(s.primaryMutex);
+        if (s.primary) {
+            pixels = s.primary->data();
+            width = s.primaryWidth;
+            height = s.primaryHeight;
+        }
+    }
+    if (!pixels) {
         s.dirty = false;
         return;
     }
-    Present(s.primary->data(), s.primaryWidth, s.primaryHeight, s.primaryWidth * 4);
+    Present(pixels, width, height, width * 4);
 }
 
 uint64_t HashPrimary()
 {
-    const State& s = S();
+    State& s = S();
+    std::lock_guard<std::mutex> lock(s.primaryMutex);
     if (!s.primary)
         return kFnvOffset;
     return Fnv1a(kFnvOffset, s.primary->data(), s.primary->size() * sizeof(uint32_t));
@@ -597,9 +618,22 @@ uint64_t HashPrimary()
 
 int PresentedFrames() { return S().frames; }
 
+void SwapPrimary(std::vector<uint32_t>& front, std::vector<uint32_t>& back)
+{
+    std::lock_guard<std::mutex> lock(S().primaryMutex);
+    std::swap(front, back);
+}
+
+bool OnPresentThread()
+{
+    const std::thread::id thread = S().presentThread;
+    return thread == std::thread::id {} || thread == std::this_thread::get_id();
+}
+
 void SetPrimary(const std::vector<uint32_t>* pixels, int width, int height)
 {
     State& s = S();
+    std::lock_guard<std::mutex> lock(s.primaryMutex);
     s.primary = pixels;
     s.primaryWidth = pixels ? width : 0;
     s.primaryHeight = pixels ? height : 0;
@@ -609,7 +643,8 @@ const std::vector<uint32_t>* Primary() { return S().primary; }
 
 bool PrimaryFrame(const uint32_t** pixels, int* width, int* height, int* pitchBytes)
 {
-    const State& s = S();
+    State& s = S();
+    std::lock_guard<std::mutex> lock(s.primaryMutex);
     if (!s.primary || s.primaryWidth <= 0 || s.primaryHeight <= 0
         || s.primary->size() < static_cast<size_t>(s.primaryWidth) * static_cast<size_t>(s.primaryHeight))
         return false;

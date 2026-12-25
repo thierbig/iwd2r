@@ -225,6 +225,9 @@ struct Backend {
         SetClip(clip);
         return *this;
     }
+    // The surface (CVIDINF_SURFACE_*) a DrawText chained to it draws on; the
+    // back buffer without it.
+    virtual Backend& OnSurface(int) { return *this; }
 };
 
 namespace detail {
