@@ -1,8 +1,8 @@
 ---
 address: 0x4BCDC0
 name: CGameEffectCastSpellPoint::ApplyEffect
-kind: read-only
-exemption: "read against the disassembly 2026-12-25; its emulator case is written but its set-up does not run yet"
+kind: trace
+trace_source: emu c4bcdc0 orig:0 ours:0 at:0000000 sets=0 equal=0
 ghidra_version: 12.1.4
 parity_waiver: "asm 2026-12-25 claude: this change removes no call; the check reports the same callees on the tree before it. They are spelled as C++ operators, constructors, macros or helpers in the source."
 ---
@@ -144,3 +144,8 @@ Both handlers end with m_done = 1 in the exe (0x4BC80C, 0x4BCFB5); ours left
 the effect in the timed list, so a creature kept being ordered to cast the
 same spell on every pass over its effects.  0x4BC787 also stores the effect
 amount as the action's specific ID, which CastSpell missed.
+
+- The action's actee is the default object type (0x4BCE0D-0x4BCE35); the sprite is read only for its id
+  (0x4BCF51). Ours used to put the sprite's own type there.
+
+Case module: tools/emu/cases/c4bcdc0.py
