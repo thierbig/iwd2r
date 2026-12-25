@@ -21,7 +21,10 @@ SETS = {
     'set3-other': dict(eff=dict(m_dwFlags=2)),
     'set4-good-first': dict(eff=dict(m_dwFlags=0, m_secondaryType=1)),
     'set5-bad-first': dict(eff=dict(m_dwFlags=1, m_secondaryType=1)),
-    'set6-already': dict(eff=dict(m_dwFlags=0), clear_bits=False),
+    # SPLSTATE_BENEFICIAL_RECITATION (14) preset: the block must be skipped.
+    # (A bare clear_bits=False does NOT do this -- fill word 118 = 0x38 has no
+    # bit 14, so the set degenerated into a third copy of the run path.)
+    'set6-already': dict(eff=dict(m_dwFlags=0), spr={('derived', 0xEC, 2): 0x4000}),
     'set7-attacks': dict(eff=dict(m_dwFlags=1), spr={('derived', 0x1A, 2): 5}),
     'set8-few-attacks': dict(eff=dict(m_dwFlags=1), spr={('derived', 0x1A, 2): 4}),
 }
