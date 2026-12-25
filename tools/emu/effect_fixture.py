@@ -44,8 +44,12 @@ STUBS = {
     'icon': {
         'Find': (0x7FB41A, None, T, 2, {'inline_ok': True}),
         'AddTail': (0x7FBE4E, '?AddTail@CPortraitIconList@@QAEPAU__POSITION@@PAH@Z', T, 1, {}),
+        # exe 0x5AF4E0 reads one stack arg and is `ret 4`; the second push the
+        # caller does (the `push 1` at 0x4B5852) belongs to the following
+        # UpdatePortrait call - VC6 pre-pushes an argument across the call.
         'GetCharacterPortraitNum': (0x5AF4E0, '?GetCharacterPortraitNum@CInfGame@@QAEFH@Z',
-                                    T, 2, {'ret': 3, 'arg_masks': [None, None, 0]}),
+                                    T, 1, {'ret': 3}),
+        # void CInfGame::UpdatePortrait(SHORT nPortrait, DWORD dwPanelId), ret 8
         'UpdatePortrait': (0x5AF360, '?UpdatePortrait@CInfGame@@QAEXFI@Z',
                            T, 2, {'arg_masks': [None, 0xFFFF, None]}),
     },
