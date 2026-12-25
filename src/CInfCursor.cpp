@@ -808,10 +808,11 @@ void CInfToolTip::SetTextRef(CString sExtra, const STRREF& textRef1, const STRRE
         field_5E6 = 0;
 
         CSize size1;
-        GetFrameSize(1, field_5DA, size1, TRUE);
+        // exe pushes BYTE 0 for both trailing flags (0x598e0b, 0x598e25)
+        GetFrameSize(1, field_5DA, size1, FALSE);
 
         CSize size2;
-        GetFrameSize(2, field_5DC, size2, TRUE);
+        GetFrameSize(2, field_5DC, size2, FALSE);
 
         WORD nMaxWidth = static_cast<WORD>(field_5E4 - size2.cx - size1.cx);
 
