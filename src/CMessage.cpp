@@ -1628,10 +1628,10 @@ BOOL CBaldurMessage::OnSettingsCharacterControlSet(INT nMsgFrom, BYTE* pMessage,
     if (g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
         if (!g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->GetPermission(nMsgFrom, CGamePermission::LEADER)) {
             return FALSE;
-        } else {
-            if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
-                return FALSE;
-            }
+        }
+    } else {
+        if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
+            return FALSE;
         }
     }
 
@@ -1647,8 +1647,8 @@ BOOL CBaldurMessage::OnSettingsCharacterControlSet(INT nMsgFrom, BYTE* pMessage,
     playerID = *reinterpret_cast<PLAYER_ID*>(pMessage + nMsgPtr);
     nMsgPtr += sizeof(PLAYER_ID);
 
-    bFlush = *reinterpret_cast<INT*>(pMessage + nMsgPtr);
-    nMsgPtr += sizeof(INT);
+    bFlush = *reinterpret_cast<BOOLEAN*>(pMessage + nMsgPtr);
+    nMsgPtr += sizeof(BOOLEAN);
 
     bCharacterUpdate = *reinterpret_cast<BOOLEAN*>(pMessage + nMsgPtr);
     nMsgPtr += sizeof(BOOLEAN);
