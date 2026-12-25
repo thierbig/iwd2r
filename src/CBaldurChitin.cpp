@@ -999,8 +999,10 @@ void CBaldurChitin::MessageThreadMain(void* userInfo)
 {
     RegisterThread();
 
+    // Not set by the exe either (0x42419b reads the slot of `push ecx`, so
+    // `this`): any value but a negative one enters the inner loop.
+    INT nMillis = 0;
     while (!m_bExitMessageThread) {
-        INT nMillis;
         while (!m_bExitMessageThread) {
             if (g_pChitin->cNetwork.GetSessionOpen()
                 && g_pChitin->cNetwork.m_idLocalPlayer != 0) {
