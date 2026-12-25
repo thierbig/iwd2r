@@ -1857,7 +1857,7 @@ void CGameSprite::AIUpdate()
             if (static_cast<int>(m_baseStats.field_2F9 - m_baseStats.m_fadeSpeed) < 0) {
                 m_baseStats.m_generalState &= ~STATE_FADE_IN;
                 m_derivedStats.m_generalState &= ~STATE_FADE_IN;
-                m_baseStats.field_2F9 = -1;
+                m_baseStats.field_2F9 = 0;
             } else {
                 m_baseStats.field_2F9 -= m_baseStats.m_fadeSpeed;
             }
