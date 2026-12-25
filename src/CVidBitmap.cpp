@@ -1283,8 +1283,9 @@ BOOL CVidBitmap::Render3d(INT x, INT y, const CRect& rClip, DWORD dwFlags, BOOLE
     BYTE* pData = pRes->GetImageData(m_bDoubleSize);
     m_nBitCount = pRes->GetBitDepth();
 
+    // 0x7C6C07: asks the resource itself, which is demanded already.
     CSize bmpSize;
-    GetImageDimensions(bmpSize, m_bDoubleSize);
+    pRes->GetImageDimensions(bmpSize, m_bDoubleSize);
 
     INT nBytesPerPixel;
     switch (m_nBitCount) {
@@ -1353,8 +1354,9 @@ BOOL CVidBitmap::Render3d(INT x, INT y, const CRect& rClip, DWORD dwFlags, BOOLE
                     dwFlags);
                 break;
             case 24:
+                // 0x7C6E55: either one is enough.
                 if ((dwFlags & 0xFFFF0000) != 0
-                    && g_pChitin->GetCurrentVideoMode()->ApplyBrightnessContrast(RGB(128, 128, 128)) != RGB(128, 128, 128)) {
+                    || g_pChitin->GetCurrentVideoMode()->ApplyBrightnessContrast(RGB(128, 128, 128)) != RGB(128, 128, 128)) {
                     bResult = BltBmp24To32Tint(&(CVideo3d::texImageData[lTilePitch * (tileSize.cy - 1) / CVidTile::BYTES_PER_TEXEL]),
                         lTilePitch,
                         pTileData,
@@ -1377,7 +1379,8 @@ BOOL CVidBitmap::Render3d(INT x, INT y, const CRect& rClip, DWORD dwFlags, BOOLE
             }
 
             if (!bResult) {
-                if (bDemanded) {
+                // 0x7C703A: give back only our own demand.
+                if (!bDemanded) {
                     pRes->Release();
                 }
                 return FALSE;
