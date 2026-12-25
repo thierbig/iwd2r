@@ -8855,7 +8855,7 @@ void CGameSprite::MarshalMessage(BYTE** pData, DWORD* dwSize)
     *reinterpret_cast<BYTE*>(*pData + cnt) = nAreaStringLength;
     cnt += sizeof(BYTE);
 
-    memcpy(*pData + cnt, sSpriteString.GetBuffer(nAreaStringLength), nAreaStringLength);
+    memcpy(*pData + cnt, sAreaString.GetBuffer(nAreaStringLength), nAreaStringLength);
     cnt += nAreaStringLength;
 
     *reinterpret_cast<LONG*>(*pData + cnt) = pos.x;
