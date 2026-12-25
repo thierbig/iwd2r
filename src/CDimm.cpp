@@ -2944,8 +2944,11 @@ BOOL CDimm::WriteFile(const CString& sDirName, const CString& sFileName, LPVOID 
     }
 
     if (cFile.Open(sResolvedFileName, CFile::OpenFlags::modeCreate | CFile::OpenFlags::typeBinary | CFile::OpenFlags::modeWrite, NULL)) {
-        bResult = TRUE;
         cFile.Write(lpBuf, dwSize);
+
+        // NOTE: Portability: the original catches the CFileException of a
+        // failed write (disk full) and returns FALSE (0x7891C9).
+        bResult = cFile.WriteOk();
         cFile.Close();
     }
 

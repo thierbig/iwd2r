@@ -173,6 +173,14 @@ void CFile::Flush()
         fflush(asFile(m_hFile));
 }
 
+BOOL CFile::WriteOk()
+{
+    if (m_hFile == hFileNull)
+        return FALSE;
+    FILE* file = asFile(m_hFile);
+    return fflush(file) == 0 && ferror(file) == 0;
+}
+
 CString CFile::GetFilePath() const
 {
     return m_path;
