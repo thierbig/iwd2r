@@ -178,7 +178,7 @@ def _build_offsets(side, pe):
     if side in _OFFS:
         return _OFFS[side]
     if side == 'orig':
-        offs = {}
+        offs = {'dbl': 0xD6}
     else:
         pdb = Path(pe.path).with_suffix('.pdb')
         # ours' CVidCell inherits pRes from CResHelper<CResCell,1000>;
@@ -187,7 +187,8 @@ def _build_offsets(side, pe):
             pres = layout.nested_offset(pdb, 'CVidCell', ('pRes',))
         except Exception:
             pres = layout.our_offsets(pdb, 'CVidCell')['pRes'][0]
-        offs = {'pres': pres}
+        offs = {'pres': pres,
+                'dbl': layout.our_offsets(pdb, 'CVidCell')['m_bDoubleSize'][0]}
     _OFFS[side] = offs
     return offs
 
@@ -203,7 +204,7 @@ def _helper_action(B):
     return act
 
 
-def _ours_setresref_action(B, poff):
+def _ours_setresref_action(B, poff, dbloff):
     # ours CVidCell::SetResRef: [recv+pRes_off] = pRes, then the body's
     # own store (`pRes->m_bCacheHeader = m_header.GetResRef() == ""`,
     # src/CVidCell.cpp:4481, m_bCacheHeader = CResCell+0x7E per
@@ -216,9 +217,23 @@ def _ours_setresref_action(B, poff):
         recv = raw[0]
         mach.uc.mem_write(recv + poff, struct.pack('<I', B))
         mach._rec_write(recv + poff, 4, B)
+        # m_bDoubleSize = bDoubleSize; the exe stores it inline.  Read back
+        # by the Render stub, so a wrong size flag shows there.
+        mach.uc.mem_write(recv + dbloff, struct.pack('<I', raw[2]))
         mach.uc.mem_write(B + 0x7E, struct.pack('<I', 1))
         mach._rec_write(B + 0x7E, 4, 1)
         return 0, None
+    return act
+
+
+def _render_action(spec, dbloff, ret):
+    # The rClip content and the cell's m_bDoubleSize are part of what Render
+    # draws; both live in the frame, so their addresses alone say nothing.
+    def act(mach, raw):
+        rec = list(mach._rec_args(spec, raw))
+        rec.append(tuple(struct.unpack('<iiii', mach.uc.mem_read(raw[4], 16))))
+        rec.append(struct.unpack('<I', mach.uc.mem_read(raw[0] + dbloff, 4))[0])
+        return ret, rec
     return act
 
 
@@ -332,11 +347,13 @@ def build(side, inp, pe, addrs, ctx):
     # (termination compare).  Every Render call in a set returns the same
     # value (no rets script: rets would exhaust to 0 from the second call,
     # injecting a mid-loop failure the real callee never shows).
-    m.add_stub({'name': 'CVidCell::Render(int,int,int,int,const CRect&,'
-                'CVidPoly*,uint,int,uint)', 'kind': 'code',
-                'addr': a('render'), 'conv': 'thiscall', 'nargs': 8,
-                'pop': 32, 'arg_masks': [None] * 9,
-                'default': {'ret': inp['render']}})
+    rspec = {'name': 'CVidCell::Render(int,int,int,int,const CRect&,'
+             'CVidPoly*,uint,int,uint)', 'kind': 'code',
+             'addr': a('render'), 'conv': 'thiscall', 'nargs': 8,
+             'pop': 32, 'arg_masks': [None] * 9,
+             'default': {'ret': inp['render']}}
+    rspec['action'] = _render_action(rspec, offs['dbl'], inp['render'])
+    m.add_stub(rspec)
     # CVidImage::SetTintColor(COLORREF) -- fires only in the tint arm.
     m.add_stub({'name': 'CVidImage::SetTintColor(COLORREF)', 'kind': 'code',
                 'addr': a('tint'), 'conv': 'thiscall', 'nargs': 1,
@@ -397,7 +414,8 @@ def build(side, inp, pe, addrs, ctx):
                     'addr': addrs['setrr_ours'],
                     'conv': 'thiscall', 'nargs': 4, 'pop': 16,
                     'arg_masks': [None] * 5, 'inline_ok': True,
-                    'action': _ours_setresref_action(B, offs['pres']),
+                    'action': _ours_setresref_action(B, offs['pres'],
+                                                     offs['dbl']),
                     'default': {'ret': 0}})
         # ours-only singles (exe inlines / pre-GS VC6; c427b60 shapes)
         empty = addrs['strempty_ours']
@@ -495,6 +513,20 @@ SET_LIST = [
     {'key': 'forcesecond', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0, 'ne': 1,
      'dbl': 0, 'flags': 0, 'wcount': 0, 'force': 0, 'wsecond': 0,
      'force2': 1, 'tint': 0, 'num': '0', 'render': 1},
+    # The double-size mode: every offset scales, except the forced single
+    # digit's (0x4E6A67) and the second count's y (0x4E6C6F).
+    {'key': 'forcecount-double', 'a1': 0, 'w': 80, 'h': 90, 'empty': 0, 'ne': 1,
+     'dbl': 1, 'flags': 0, 'wcount': 0, 'force': 1, 'wsecond': 0,
+     'force2': 0, 'tint': 0, 'num': '0', 'render': 1},
+    {'key': 'wcount-double', 'a1': 0, 'w': 80, 'h': 90, 'empty': 0, 'ne': 1,
+     'dbl': 1, 'flags': 0, 'wcount': 12, 'force': 0, 'wsecond': 0,
+     'force2': 0, 'tint': 0, 'num': '0', 'render': 1},
+    {'key': 'second-double', 'a1': 0, 'w': 80, 'h': 90, 'empty': 0, 'ne': 1,
+     'dbl': 1, 'flags': 0, 'wcount': 0, 'force': 0, 'wsecond': 42,
+     'force2': 0, 'tint': 0, 'num': '42', 'render': 1},
+    {'key': 'force-both-double', 'a1': 0, 'w': 80, 'h': 90, 'empty': 0, 'ne': 1,
+     'dbl': 1, 'flags': 0, 'wcount': 0, 'force': 1, 'wsecond': 42,
+     'force2': 0, 'tint': 0, 'num': '42', 'render': 1},
     # RET-FLIP PROOF: Render ret 0 -> UtilAssert "bResult" noreturn
     # on both sides; run_case compares the terminations.
     {'key': 'render-fail', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0, 'ne': 1,
