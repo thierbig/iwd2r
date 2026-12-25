@@ -381,7 +381,6 @@ BOOL IcewindCGameEffectRighteousWrathOfFaithful::ApplyEffect(CGameSprite* pSprit
 
             AddColorEffect(pSprite, 215, 182, 0, 30);
 
-            pSprite->GetDerivedStats()->m_nDamageBonus++;
             pSprite->GetDerivedStats()->m_nTHAC0++;
             pSprite->GetDerivedStats()->m_nSaveVSFortitude++;
             pSprite->GetDerivedStats()->m_nSaveVSReflex++;
@@ -407,6 +406,7 @@ BOOL IcewindCGameEffectRighteousWrathOfFaithful::ApplyEffect(CGameSprite* pSprit
             pSprite->GetDerivedStats()->m_nSaveVSFortitude += 2;
             pSprite->GetDerivedStats()->m_nSaveVSReflex += 2;
             pSprite->GetDerivedStats()->m_nSaveVSWill += 2;
+            pSprite->GetDerivedStats()->m_nMaxHitPoints += 8;
 
             if (m_secondaryType) {
                 pSprite->GetBaseStats()->m_hitPoints += 8;
