@@ -34,7 +34,8 @@ def build(side, inp, pe, addrs, ctx):
     for name in CASE['members']:
         m.set_this(ctx['off'][side][name], struct.pack('<I', lib.new_chars(b'old')))
     m.set_arg('sValue', 0, struct.pack('<I', lib.new_chars(inp['text'])))
-    m.add_stub({'name': '~CString', 'kind': 'code', 'addr': addrs['s_dtor_' + side], 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
+    m.add_stub({'name': '~CString', 'kind': 'code', 'addr': addrs['s_dtor_' + side],
+                'conv': 'thiscall', 'nargs': 0, 'pop': 0,
                 'action': lambda _m, r: (0, ['the argument' if r[0] == ESP0 - 4 else hex(r[0])])})
     return m
 
