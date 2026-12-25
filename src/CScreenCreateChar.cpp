@@ -10072,7 +10072,7 @@ void CUIControlButtonCharGenHatedRaceSelection::OnLButtonClick(CPoint pt)
             UTIL_ASSERT(FALSE);
         }
 
-        pCreateChar->UpdateHelp(m_pPanel->m_nID, 12, strHelp);
+        pCreateChar->UpdateHelp(m_pPanel->m_nID, 8, strHelp);
         pCreateChar->UpdatePopupPanel(m_pPanel->m_nID, pSprite);
 
         g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(nGameSprite,
