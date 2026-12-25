@@ -5148,7 +5148,11 @@ void CGameSprite::VerbalConstant(LONG verbalConstant)
             sSoundName.TrimRight();
             sSoundName = sSoundSetName + sSoundName;
 
-            strRes.cSound.SetResRef(CResRef(sSoundName), TRUE, TRUE);
+            if (nNumber == 0
+                || g_pBaldurChitin->cDimm.m_cKeyTable.FindKey(CResRef(sSoundName), 4, TRUE) != NULL) {
+                strRes.szText = "";
+                strRes.cSound.SetResRef(CResRef(sSoundName), TRUE, TRUE);
+            }
         }
 
         strRes.szText.TrimLeft();
@@ -5182,7 +5186,7 @@ void CGameSprite::VerbalConstant(LONG verbalConstant)
             if (!strRes.cSound.GetLooping()) {
                 strRes.cSound.SetFireForget(TRUE);
             }
-            if (strRes.cSound.Play(FALSE)) {
+            if (strRes.cSound.Play(m_pos.x, m_pos.y, 0, FALSE)) {
                 m_talkingCounter = min(strRes.cSound.GetPlayTime() / 66, STANDARD_VERBAL_CONSTANT_LENGTH);
             }
 
@@ -5192,7 +5196,7 @@ void CGameSprite::VerbalConstant(LONG verbalConstant)
                 g_pBaldurChitin->GetScreenWorld()->DisplayText(m_sName,
                     sText,
                     nameColor,
-                    RGB(160, 200, 215),
+                    RGB(215, 215, 190),
                     -1,
                     FALSE);
             }
