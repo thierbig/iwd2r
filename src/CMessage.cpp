@@ -13611,13 +13611,13 @@ void CMessageDisplayText::MarshalMessage(BYTE** pData, DWORD* dwSize)
     *reinterpret_cast<SHORT*>(*pData + cnt) = static_cast<SHORT>(m_name.GetLength());
     cnt += sizeof(SHORT);
 
-    memcpy(*pData + cnt, static_cast<LPCSTR>(m_name), m_name.GetLength());
+    memcpy(*pData + cnt, static_cast<LPCTSTR>(m_name), m_name.GetLength());
     cnt += m_name.GetLength();
 
     *reinterpret_cast<SHORT*>(*pData + cnt) = static_cast<SHORT>(m_text.GetLength());
     cnt += sizeof(SHORT);
 
-    memcpy(*pData + cnt, static_cast<LPCSTR>(m_text), m_text.GetLength());
+    memcpy(*pData + cnt, static_cast<LPCTSTR>(m_text), m_text.GetLength());
     cnt += m_text.GetLength();
 
     *reinterpret_cast<COLORREF*>(*pData + cnt) = m_nameColor;
@@ -18888,7 +18888,7 @@ void CMessageSetPath::MarshalMessage(BYTE** pData, DWORD* dwSize)
     *reinterpret_cast<BYTE*>(*pData + cnt) = nAreaLength;
     cnt += sizeof(BYTE);
 
-    memcpy(*pData + cnt, static_cast<LPCSTR>(m_sAreaString), nAreaLength);
+    memcpy(*pData + cnt, static_cast<LPCTSTR>(m_sAreaString), nAreaLength);
     cnt += nAreaLength;
 
     *reinterpret_cast<LONG*>(*pData + cnt) = m_position;
