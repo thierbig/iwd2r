@@ -5116,13 +5116,13 @@ void CScreenWorld::CancelEngine()
         StopContainer();
         field_EA4 = -1;
         break;
-    case 15:
     case 17:
         StopDeath();
         field_EA4 = -1;
         break;
     case 19:
     case 21:
+    case 22:
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenWorld.cpp
