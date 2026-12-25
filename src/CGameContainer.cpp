@@ -1567,7 +1567,7 @@ SHORT CGameContainer::FindItemSlot(const CResRef& res)
     SHORT nSlot = 0;
     while (pos != NULL) {
         CItem* pItem = m_lstItems.GetNext(pos);
-        if (pItem->GetResRef() == res) {
+        if (pItem != NULL && pItem->GetResRef() == res) {
             return nSlot;
         }
 
@@ -1585,7 +1585,7 @@ SHORT CGameContainer::CountItem(const CResRef& res)
     SHORT nCount = 0;
     while (pos != NULL) {
         CItem* pItem = m_lstItems.GetNext(pos);
-        if (pItem->GetResRef() == res) {
+        if (pItem != NULL && pItem->GetResRef() == res) {
             if (pItem->GetMaxStackable() > 1) {
                 nCount += pItem->GetUsageCount(0);
             } else {
