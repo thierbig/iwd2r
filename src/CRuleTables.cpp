@@ -4018,9 +4018,9 @@ BYTE CRuleTables::GetSpecializationIndex(BYTE nClass, DWORD nSpecialization) con
         switch (nSpecialization & SPECMASK_PALADIN) {
         case SPECMASK_PALADIN_ILMATER:
             return 1;
-        case SPECMASK_PALADIN_HELM:
-            return 2;
         case SPECMASK_PALADIN_MYSTRA:
+            return 2;
+        case SPECMASK_PALADIN_HELM:
             return 3;
         }
         break;
@@ -4034,9 +4034,9 @@ BYTE CRuleTables::GetSpecializationIndex(BYTE nClass, DWORD nSpecialization) con
             return 3;
         case SPECMASK_WIZARD_ENCHANTER:
             return 4;
-        case SPECMASK_WIZARD_ILLUSIONIST:
-            return 5;
         case SPECMASK_WIZARD_EVOKER:
+            return 5;
+        case SPECMASK_WIZARD_ILLUSIONIST:
             return 6;
         case SPECMASK_WIZARD_NECROMANCER:
             return 7;
@@ -4092,9 +4092,9 @@ DWORD CRuleTables::GetSpecializationMask(BYTE nClass, BYTE nIndex) const
         case 1:
             return SPECMASK_PALADIN_ILMATER;
         case 2:
-            return SPECMASK_PALADIN_HELM;
-        case 3:
             return SPECMASK_PALADIN_MYSTRA;
+        case 3:
+            return SPECMASK_PALADIN_HELM;
         }
         break;
     case CAIOBJECTTYPE_C_WIZARD:
@@ -4108,9 +4108,9 @@ DWORD CRuleTables::GetSpecializationMask(BYTE nClass, BYTE nIndex) const
         case 4:
             return SPECMASK_WIZARD_ENCHANTER;
         case 5:
-            return SPECMASK_WIZARD_ILLUSIONIST;
-        case 6:
             return SPECMASK_WIZARD_EVOKER;
+        case 6:
+            return SPECMASK_WIZARD_ILLUSIONIST;
         case 7:
             return SPECMASK_WIZARD_NECROMANCER;
         case 8:
