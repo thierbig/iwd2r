@@ -24,6 +24,8 @@ namespace {
     // no usable frame in the pack.
     std::vector<pack::Cell> g_cells;
     bool g_open = false;
+    // Whether any cell was noted, a blank one too.
+    bool g_noted = false;
 
     // The frame's palette indices, runs of the transparent index expanded.
     std::vector<uint8_t> Indices(const uint8_t* data, bool compressed, size_t count, uint8_t transparent)
@@ -71,14 +73,15 @@ namespace {
         c.x = x;
         c.y = y;
         c.frame = *frame;
-        c.pixels = file->Pixels(*frame);
-        if (c.pixels.empty()) {
+        c.pixels = pack::Decoded(*file, *frame);
+        const BYTE* const pData = pRes->GetFrameData(cell.m_pFrame, FALSE);
+        if (c.pixels == nullptr || pData == NULL) {
             return false;
         }
         c.packTransparent = file->Transparent();
         const BAMHEADER* const pHeader = pRes->m_bCacheHeader ? pRes->m_pBamHeaderCopy : pRes->m_pBamHeader;
         c.transparent = pHeader->nTransparentColor;
-        c.original = Indices(pRes->GetFrameData(cell.m_pFrame, FALSE), pRes->GetCompressed(cell.m_pFrame, FALSE) != FALSE,
+        c.original = Indices(pData, pRes->GetCompressed(cell.m_pFrame, FALSE) != FALSE,
             static_cast<size_t>(frame->width1) * static_cast<size_t>(frame->height1), c.transparent);
         c.palette.assign(rgbPalette, rgbPalette + 256);
         c.key = static_cast<uint32_t>(g_pChitin->GetCurrentVideoMode()->field_24);
@@ -96,13 +99,21 @@ namespace {
 
 void StartCreature()
 {
+    if (!platform::sprites::Drawing()) {
+        return;
+    }
     g_cells.clear();
-    g_open = pack::HasFolder() && platform::sprites::Enabled();
+    g_noted = false;
+    g_open = pack::HasFolder();
 }
 
 void NoteCell(CVidCell& cell, int x, int y, DWORD dwFlags, int nTransVal, const DWORD* rgbPalette)
 {
-    if (g_open && !Note(cell, x, y, dwFlags, nTransVal, rgbPalette)) {
+    if (!platform::sprites::Drawing() || !g_open) {
+        return;
+    }
+    g_noted = Note(cell, x, y, dwFlags, nTransVal, rgbPalette);
+    if (!g_noted) {
         g_cells.clear();
         g_open = false;
     }
@@ -110,20 +121,23 @@ void NoteCell(CVidCell& cell, int x, int y, DWORD dwFlags, int nTransVal, const 
 
 void BeginFrame()
 {
-    if (platform::sprites::Enabled()) {
+    if (platform::sprites::Drawing()) {
         platform::sprites::WorldLayer().BeginFrame();
+        pack::BeginFrame();
     }
 }
 
 Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nRefPointX, int nRefPointY, const RECT& clip, DWORD dwFlags)
 {
-    if (!platform::sprites::Enabled() || pSurfaces == NULL || pSurfaces[CVIDINF_SURFACE_BACK] == NULL) {
+    if (!platform::sprites::Drawing() || pSurfaces == NULL || pSurfaces[CVIDINF_SURFACE_BACK] == NULL) {
         return;
     }
     IDirectDrawSurface* const pBack = pSurfaces[CVIDINF_SURFACE_BACK];
 
     m_cells.swap(g_cells);
+    m_noted = g_noted;
     g_cells.clear();
+    g_noted = false;
     g_open = false;
     m_size = size;
     m_mirrorX = (dwFlags & 0x10) != 0;
@@ -185,7 +199,7 @@ Capture::~Capture()
 // The creature from the pack; false to have it smoothed instead.
 bool Capture::Paint(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after)
 {
-    if (m_cells.empty()) {
+    if (!m_noted) {
         return false;
     }
     platform::sprites::Layer& layer = platform::sprites::WorldLayer();
@@ -209,6 +223,9 @@ bool Capture::Paint(const std::vector<uint32_t>& before, const std::vector<uint3
     const std::vector<uint8_t> visible = pack::Visible(coarse, before, after, w, h);
     if (visible.empty()) {
         return false;
+    }
+    if (std::find(visible.begin(), visible.end(), uint8_t { 1 }) == visible.end()) {
+        return true;
     }
     std::vector<pack::Paint> fine = pack::Fine(m_cells, 4, layer.Factor(), left, top, w, h);
     mirror(&fine, w * layer.Factor(), h * layer.Factor());

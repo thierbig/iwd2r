@@ -3,13 +3,15 @@
 #define NOMINMAX
 #include <catch2/catch_test_macros.hpp>
 
+#include "creature_pack_files.h"
 #include "platform/creature_pack.h"
 #include "platform/sprite_layer.h"
 
 #include <cstdint>
+#include <memory>
+#include <string>
+#include <thread>
 #include <vector>
-
-#include <zlib.h>
 
 namespace pack = platform::creature_pack;
 namespace sprites = platform::sprites;
@@ -20,35 +22,10 @@ const uint32_t G = 0x00204060; // the ground
 const uint32_t C = 0x00F0C080; // the creature
 const uint32_t K = 0x0000FF00; // the FX surface's transparent colour
 
-void Put16(std::vector<uint8_t>* out, int v)
-{
-    out->push_back(static_cast<uint8_t>(v & 0xFF));
-    out->push_back(static_cast<uint8_t>(v >> 8 & 0xFF));
-}
-
-void Put32(std::vector<uint8_t>* out, uint32_t v)
-{
-    Put16(out, static_cast<int>(v & 0xFFFF));
-    Put16(out, static_cast<int>(v >> 16));
-}
-
 // A pack file with one w1 x h1 frame whose 4x image is given.
 std::vector<uint8_t> OneFrame(int w1, int h1, int w, int h, int cx, int cy, const std::vector<uint8_t>& image)
 {
-    std::vector<uint8_t> z(compressBound(static_cast<uLong>(image.size())));
-    uLongf n = static_cast<uLongf>(z.size());
-    REQUIRE(compress(z.data(), &n, image.data(), static_cast<uLong>(image.size())) == Z_OK);
-    std::vector<uint8_t> out = { 'I', '2', 'C', '1' };
-    Put16(&out, 1);
-    Put16(&out, 4);
-    Put32(&out, 0);
-    for (const int v : { w1, h1, 0, 0, w, h, cx, cy })
-        Put16(&out, v);
-    Put32(&out, 12 + 28);
-    Put32(&out, static_cast<uint32_t>(n));
-    Put32(&out, 0);
-    out.insert(out.end(), z.begin(), z.begin() + static_cast<ptrdiff_t>(n));
-    return out;
+    return creature_pack_files::File(0, { { w1, h1, 0, 0, w, h, cx, cy, image } });
 }
 
 // A 2x1 creature at (1, 1): colour 2, shadow 1.
@@ -62,12 +39,12 @@ pack::Cell Creature()
     c.frame.width = 8;
     c.frame.height = 4;
     c.original = { 2, 1 };
-    c.pixels = {
+    c.pixels = std::make_shared<const std::vector<uint8_t>>(std::vector<uint8_t> {
         0, 2, 2, 2, 1, 1, 1, 1, //
         2, 2, 2, 2, 1, 1, 1, 1, //
         2, 2, 2, 2, 1, 1, 1, 1, //
         2, 2, 2, 2, 1, 1, 1, 1, //
-    };
+    });
     c.palette.assign(256, C);
     c.palette[1] = 0;
     c.key = K;
@@ -103,13 +80,89 @@ TEST_CASE("creature pack: a file gives back its frames, a damaged one nothing", 
 
 TEST_CASE("creature pack: names cannot leave the folder", "[creature_pack]")
 {
+    const creature_pack_files::Folder folder;
     REQUIRE_FALSE(pack::SetFolder("/nonexistent"));
     REQUIRE_FALSE(pack::HasFolder());
-    REQUIRE(pack::SetFolder("."));
+    REQUIRE_FALSE(pack::SetFolder(folder.Name())); // no pack file in it
+    REQUIRE_FALSE(pack::HasFolder());
+    folder.Write("BLANK.I2C", OneFrame(1, 1, 4, 4, 0, 0, std::vector<uint8_t>(16)));
+    REQUIRE(pack::SetFolder(folder.Name()));
+    REQUIRE(pack::HasFolder());
     REQUIRE(pack::Open("CHMB1G1") == nullptr);
     REQUIRE(pack::Open("../../etc/passwd") == nullptr);
+    REQUIRE(pack::Open("C:/BLANK") == nullptr);
+    REQUIRE(pack::Open("") == nullptr);
+    pack::BeginFrame();
+    REQUIRE(pack::Open("blank") != nullptr);
+    REQUIRE(pack::SetFolder(folder.Name() + "/"));
+    REQUIRE(pack::Open("Blank") != nullptr);
     REQUIRE(pack::SetFolder(""));
     REQUIRE_FALSE(pack::HasFolder());
+    REQUIRE(pack::Open("BLANK") == nullptr);
+}
+
+TEST_CASE("creature pack: damaged files on disk are left to the game's frames", "[creature_pack]")
+{
+    const std::vector<uint8_t> image = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+    const std::vector<uint8_t> good = OneFrame(1, 1, 4, 4, 0, 0, image);
+    const creature_pack_files::Folder folder;
+    folder.Write("GOOD.I2C", good);
+    folder.Write("EMPTY.I2C", {});
+    folder.Write("SHORT.I2C", { good.begin(), good.end() - 1 });
+    folder.Write("HEADER.I2C", { good.begin(), good.begin() + 8 });
+    folder.Write("OTHER.I2C", std::vector<uint8_t>(200, 0x42));
+    std::vector<uint8_t> garbled = good;
+    garbled[42] = static_cast<uint8_t>(garbled[42] ^ 0xFF);
+    folder.Write("GARBLED.I2C", garbled);
+    // 8192 x 8192 from a few bytes: refused before 64 MB are asked for.
+    std::vector<uint8_t> huge = good;
+    huge[12 + 9] = 0x20;
+    huge[12 + 11] = 0x20;
+    huge[12 + 8] = huge[12 + 10] = 0;
+    folder.Write("HUGE.I2C", huge);
+
+    REQUIRE(pack::SetFolder(folder.Name()));
+    for (const char* const name : { "EMPTY", "SHORT", "HEADER", "OTHER", "HUGE", "ABSENT" }) {
+        INFO(name);
+        pack::BeginFrame();
+        REQUIRE(pack::Open(name) == nullptr);
+        REQUIRE(pack::Open(name) == nullptr);
+    }
+    REQUIRE(pack::Held() == 0);
+
+    pack::BeginFrame();
+    const auto file = pack::Open("GARBLED");
+    REQUIRE(file != nullptr);
+    REQUIRE(pack::Decoded(*file, *file->Find(0)) == nullptr);
+    REQUIRE(pack::Decoded(*file, *file->Find(0)) == nullptr);
+
+    pack::BeginFrame();
+    const auto fine = pack::Open("GOOD");
+    REQUIRE(fine != nullptr);
+    const pack::Image first = pack::Decoded(*fine, *fine->Find(0));
+    REQUIRE(first != nullptr);
+    REQUIRE(*first == image);
+    REQUIRE(pack::Decoded(*fine, *fine->Find(0)) == first); // not decompressed again
+    pack::Frame other = *fine->Find(0);
+    other.width = 8;
+    REQUIRE(pack::Decoded(*fine, other) == nullptr);
+}
+
+TEST_CASE("creature pack: memory stays within its limit", "[creature_pack]")
+{
+    // Each image is 16 MB of nothing: five of them are over the 64 MB kept.
+    const std::vector<uint8_t> bytes = OneFrame(1024, 1024, 4096, 4096, 0, 0, std::vector<uint8_t>(size_t { 4096 } * 4096));
+    const creature_pack_files::Folder folder;
+    for (int i = 0; i < 6; i++)
+        folder.Write("BIG" + std::to_string(i) + ".I2C", bytes);
+    REQUIRE(pack::SetFolder(folder.Name()));
+    for (int i = 0; i < 6; i++) {
+        pack::BeginFrame();
+        const auto file = pack::Open("BIG" + std::to_string(i));
+        REQUIRE(file != nullptr);
+        REQUIRE(pack::Decoded(*file, *file->Find(0)) != nullptr);
+        REQUIRE(pack::Held() <= (size_t { 65 } << 20));
+    }
 }
 
 TEST_CASE("creature pack: colour, half-bright shadow and averaged edges", "[creature_pack]")
@@ -156,6 +209,11 @@ TEST_CASE("creature pack: walls hide it, other colours are left alone", "[creatu
     // One pixel of four has something else in it, then two.
     REQUIRE(pack::Visible(coarse, before, { G, C, 0x00FF0000, C, C }, 5, 1) == std::vector<uint8_t> { 1, 1, 2, 1, 1 });
     REQUIRE(pack::Visible(coarse, before, { G, C, 0x00FF0000, 0x00FF0000, C }, 5, 1).empty());
+    // A blank creature (MGENSC): nothing to show and nothing wrong, unless
+    // something else was drawn with it.
+    const std::vector<pack::Paint> blank(5);
+    REQUIRE(pack::Visible(blank, before, before, 5, 1) == std::vector<uint8_t>(5, 0));
+    REQUIRE(pack::Visible(blank, before, { G, G, C, G, G }, 5, 1).empty());
 }
 
 TEST_CASE("creature pack: the layer shows it only while the frame is unchanged", "[creature_pack]")
@@ -182,4 +240,38 @@ TEST_CASE("creature pack: the layer shows it only while the frame is unchanged",
     frame[5] = 0;
     REQUIRE(layer.Compose(frame.data(), 4, 3, 4, { p }, 16, 12, nullptr, RECT {}));
     REQUIRE(layer.Result().pixels[4 * 16 + 5] == 0);
+}
+
+TEST_CASE("creature pack: Ctrl+Shift+C forgets the creatures, and does nothing at World Scale 1", "[creature_pack]")
+{
+    sprites::Layer& layer = sprites::WorldLayer();
+    const int factor = layer.Factor();
+    layer.SetFactor(4);
+    sprites::SetEnabled(true);
+    layer.AddPainted(4, 3, { 1, 1, 3, 2 }, { G, G }, { C, 0x00102030 }, { 1, 1 }, pack::Fine({ Creature() }, 4, 4, 1, 1, 2, 1));
+    std::vector<uint32_t> frame(12, G);
+    frame[5] = C;
+    frame[6] = 0x00102030;
+    platform::text::Placement p;
+    p.frame = { 0, 0, 4, 3 };
+    p.sx = 4.0f;
+    p.sy = 4.0f;
+    p.clip = { 0, 0, 16, 12 };
+    REQUIRE(layer.Compose(frame.data(), 4, 3, 4, { p }, 16, 12, nullptr, RECT {}));
+    REQUIRE_FALSE(sprites::Toggle());
+    REQUIRE(sprites::Toggle());
+    REQUIRE_FALSE(layer.Compose(frame.data(), 4, 3, 4, { p }, 16, 12, nullptr, RECT {}));
+    REQUIRE(layer.Result().empty);
+
+    // A save's picture, drawn on the AI thread, leaves the layer alone.
+    REQUIRE(sprites::Drawing());
+    bool other = true;
+    std::thread([&other] { other = sprites::Drawing(); }).join();
+    REQUIRE_FALSE(other);
+
+    layer.SetFactor(0);
+    sprites::SetEnabled(false);
+    REQUIRE_FALSE(sprites::Toggle());
+    REQUIRE_FALSE(sprites::Enabled());
+    layer.SetFactor(factor);
 }

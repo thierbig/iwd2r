@@ -136,9 +136,8 @@ int iwd2r_main(int argc, char** argv)
     // Ctrl+Shift+C switches it while playing.
     const int factor = platform::sprites::FactorFor(screen.scale);
     const bool smoothCreatures = GetPrivateProfileIntA("Program Options", "Smooth Creatures", 0, ".\\Icewind2.ini") != 0;
-    if (factor != 0) {
-        platform::sprites::WorldLayer().SetFactor(factor);
-    } else if (smoothCreatures) {
+    platform::sprites::WorldLayer().SetFactor(factor);
+    if (factor == 0 && smoothCreatures) {
         std::cerr << "iwd2r: Smooth Creatures=1 shows nothing at World Scale=1 (one game pixel is one screen pixel); set World Scale=2 or more" << std::endl;
     }
     platform::sprites::SetEnabled(smoothCreatures && factor != 0);
@@ -148,7 +147,9 @@ int iwd2r_main(int argc, char** argv)
     char creaturePack[MAX_PATH] = "";
     GetPrivateProfileStringA("Program Options", "Creature Pack", "", creaturePack, sizeof(creaturePack), ".\\Icewind2.ini");
     if (!platform::creature_pack::SetFolder(creaturePack)) {
-        std::cerr << "iwd2r: Creature Pack: no folder " << creaturePack << "; creatures are smoothed without it" << std::endl;
+        std::cerr << "iwd2r: Creature Pack: no .I2C files in " << creaturePack << "; creatures are smoothed without it" << std::endl;
+    } else if (creaturePack[0] != '\0') {
+        std::cerr << "iwd2r: Creature Pack: " << creaturePack << (smoothCreatures ? "" : " (not used until Smooth Creatures=1)") << std::endl;
     }
 
     // Ruling R27: the window's client area is the engine's screen, so

@@ -32,7 +32,8 @@ void Epx(const std::vector<uint32_t>& in, int w, int h, std::vector<uint32_t>* o
 
 class Layer {
 public:
-    // Finer pixels per frame pixel and axis: 2 or 4 (4 is two EPX passes).
+    // Finer pixels per frame pixel and axis: 2 or 4 (4 is two EPX passes);
+    // 0 at World Scale 1, where the option cannot be switched on.
     explicit Layer(int factor = 2);
     void SetFactor(int factor);
     int Factor() const { return m_factor; }
@@ -67,13 +68,17 @@ private:
     RECT m_drawn = {};
 };
 
-// The world view's layer (one per process; the engine draws and presents on
-// the main thread).
+// The world view's layer (one per process, for the main thread only).
 Layer& WorldLayer();
 
-// The option, and the Ctrl+Shift+C hotkey. Toggle returns the new state.
+// The option, and the Ctrl+Shift+C hotkey. Toggle returns the new state (off
+// with factor 0).
 void SetEnabled(bool enabled);
 bool Enabled();
+// Enabled, and this is the thread that set it, the main thread: a save's
+// picture is drawn on the AI thread (CInfGame::SynchronousUpdate) and must not
+// touch the layer the main thread may be showing.
+bool Drawing();
 bool Toggle();
 
 // The factor for a World Scale: 2 at 2, 4 above. 0 at 1, where a frame

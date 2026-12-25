@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <thread>
 
 namespace platform::sprites {
 
@@ -16,6 +17,7 @@ namespace {
     const uint32_t kShadow = 0x02000000;
 
     std::atomic<bool> g_enabled { false };
+    std::atomic<std::thread::id> g_thread; // the last to call SetEnabled
 
     uint32_t Half(uint32_t rgb) { return (rgb >> 1) & 0x007F7F7F; }
 
@@ -311,14 +313,17 @@ Layer& WorldLayer()
 void SetEnabled(bool enabled)
 {
     WorldLayer().BeginFrame();
+    g_thread = std::this_thread::get_id();
     g_enabled = enabled;
 }
 
 bool Enabled() { return g_enabled; }
 
+bool Drawing() { return g_enabled && g_thread.load() == std::this_thread::get_id(); }
+
 bool Toggle()
 {
-    SetEnabled(!g_enabled);
+    SetEnabled(!g_enabled && WorldLayer().Factor() != 0);
     return g_enabled;
 }
 
