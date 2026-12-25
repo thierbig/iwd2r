@@ -2718,7 +2718,9 @@ void CGameArea::AIUpdate()
 
                     if (m_nBattleSongCounter > 0) {
                         if (m_nCurrentSong != 3) {
+                            LONG nBattleSongCounter = m_nBattleSongCounter;
                             PlaySong(3, 0x2 | 0x1);
+                            m_nBattleSongCounter = nBattleSongCounter;
                         }
                     } else {
                         if ((m_header.m_flags & 0x4) == 0) {
@@ -2737,12 +2739,14 @@ void CGameArea::AIUpdate()
                         }
                     }
 
-                    if (g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsDay()) {
+                    if (g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsDay()
+                        && m_nCurrentSong == 1) {
                         PlaySong(-1, 0x4 | 0x2);
                         m_nCurrentSong = 0;
                         m_startedMusic = FALSE;
                         m_startedMusicCounter = 600;
-                    } else if (g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsNight()) {
+                    } else if (g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsNight()
+                        && m_nCurrentSong == 0) {
                         PlaySong(-1, 0x4 | 0x2);
                         m_nCurrentSong = 1;
                         m_startedMusic = FALSE;
