@@ -1760,8 +1760,60 @@ CGameObject* CAIObjectType::sub_40D0F0(CGameAIBase* caller, BOOL checkBackList) 
 
     LONG nId = m_nInstance;
     if (nId < 0) {
-        // NOTE: Uninline.
-        nId = sub_40CED0(caller, checkBackList);
+        // Not sub_40CED0: this resolver sees invisible objects (0x40D1C9,
+        // 0x40D325), and a caller off the front list searches from its own
+        // position over its visual range when the type has no location
+        // (0x40D1F5..0x40D207).
+        if (caller->GetArea() != NULL) {
+            if (caller->GetVertListType() != CGameObject::LIST_FRONT
+                || m_nLocationType != CAIOBJECTTYPE_LOCATION_TYPE_NONE) {
+                CPoint pt = caller->GetPos();
+                INT nRadius = caller->GetVisualRange();
+
+                if (m_nLocationType != CAIOBJECTTYPE_LOCATION_TYPE_NONE) {
+                    // NOTE: Uninline.
+                    sub_40CD80(caller, pt, nRadius);
+                }
+
+                nId = caller->GetArea()->sub_46DAE0(pt.x,
+                    pt.y,
+                    *this,
+                    nRadius,
+                    caller->GetVisibleTerrainTable(),
+                    FALSE,
+                    TRUE,
+                    0,
+                    0);
+            } else {
+                nId = caller->GetArea()->GetNearest(caller->GetId(),
+                    *this,
+                    caller->GetVisualRange(),
+                    caller->GetVisibleTerrainTable(),
+                    TRUE,
+                    TRUE,
+                    FALSE,
+                    FALSE,
+                    FALSE);
+            }
+
+            if (nId == -1 && checkBackList) {
+                CTypedPtrList<CPtrList, LONG*> targets;
+
+                caller->GetArea()->GetAllInRangeBack(caller->GetPos(),
+                    *this,
+                    caller->GetVisualRange(),
+                    caller->GetVisibleTerrainTable(),
+                    targets,
+                    TRUE,
+                    FALSE,
+                    FALSE);
+                if (targets.GetCount() != 0) {
+                    nId = static_cast<LONG>(reinterpret_cast<INT_PTR>(targets.GetHead()));
+                }
+            }
+        } else {
+            nId = CGameObjectArray::INVALID_INDEX;
+        }
     }
 
     // NOTE: The original starts the object at NULL (0x40D114); a failed
