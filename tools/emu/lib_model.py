@@ -162,7 +162,8 @@ def plant_res(lib, pe, addrs, this, resref=b'AR1000\0\0', rtype=0x3F2, res_id=0x
     The virtual calls go through a vtable built here on the exe side (slots
     from the listings) and through the class's own vtable on ours; the bodies
     the case scripts are stubbed on both.  GetResRef and GetType run for real
-    on ours and are answered from the same entry on the exe side.
+    on ours and are answered from the same entry on the exe side; an
+    entry-less plant answers '' / 0xFFFF on both (exe 0x77E570, 0x77E5D0).
     Returns the address of the resource."""
     from pathlib import Path
 
@@ -190,7 +191,9 @@ def plant_res(lib, pe, addrs, this, resref=b'AR1000\0\0', rtype=0x3F2, res_id=0x
         return 1, rec
 
     def getresref(mach, a):
-        mach.uc.mem_write(a[1], resref)
+        # exe 0x77E570 CRes::GetResRef: entry resRef when valid, else
+        # operator=("") (0x77E598, literal 0x8C5CF8) -> eight zero bytes.
+        mach.uc.mem_write(a[1], resref if entry else b'\0' * 8)
         return a[1], None
 
     def vstub(name, slot, key_, nargs, action):
@@ -205,7 +208,8 @@ def plant_res(lib, pe, addrs, this, resref=b'AR1000\0\0', rtype=0x3F2, res_id=0x
     vstub('GetFixedResourceSize', 0x14, 'size_ours', 0, lambda _m, a: (size, None))
     vstub('GetFixedResourceDataOffset', 0x18, 'dataoff_ours', 0, lambda _m, a: (dataoff, None))
     vstub('GetResRef', 0x1C, None, 1, getresref)
-    vstub('GetType', 0x20, None, 0, lambda _m, a: (rtype, None))
+    vstub('GetType', 0x20, None, 0,
+          (lambda _m, a: (rtype, None)) if entry else (lambda _m, a: (0xFFFF, None)))
     m.add_stub({'name': 'GetElementInDirectoryList', 'kind': 'code',
                 'addr': addrs['dirlist_' + side], 'conv': T, 'nargs': 2, 'pop': 8,
                 'action': dirlist})
@@ -467,8 +471,9 @@ class Lib:
         return 0, None
 
     def _formatted(self, fmt, arg):
-        """%s and %d with an optional C width/zero-pad prefix (%03d); anything
-        else is a case that needs more model."""
+        """%s and %d with an optional C width/zero-pad prefix (%03d) and a
+        `%.*s` precision (precision first in the arg order); anything else is
+        a case that needs more model."""
         out, i = b'', 0
         while i < len(fmt):
             if fmt[i:i + 1] != b'%':
@@ -478,12 +483,28 @@ class Lib:
             j = i + 1
             while fmt[j:j + 1].isdigit():
                 j += 1
+            w_end = j
+            prec = None
+            if fmt[j:j + 1] == b'.':
+                j += 1
+                if fmt[j:j + 1] == b'*':
+                    j += 1
+                    prec = arg() & 0xFFFFFFFF
+                else:
+                    p0 = j
+                    while fmt[j:j + 1].isdigit():
+                        j += 1
+                    prec = int(fmt[p0:j])
             kind = fmt[j:j + 1]
-            width = fmt[i + 1:j]
+            width = fmt[i + 1:w_end]
             if kind == b's':
                 text = self.chars(arg())
+                if prec is not None:
+                    text = text[:prec]
                 out += (b'%' + width + b's') % text if width else text
             elif kind == b'd':
+                if prec is not None:
+                    raise ValueError(f'lib_model: format {fmt!r}')
                 out += (b'%' + width + b'd') % _signed(arg())
             elif kind == b'c':
                 # one character from an integer argument ("A" + i drive letters)
