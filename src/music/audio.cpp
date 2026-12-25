@@ -337,6 +337,13 @@ size_t audioRead(int fd, void* buf, size_t size)
 {
     EnterCriticalSection(&soundCritSect);
 
+    // iwd2r: musicSoundRead passes 0 when a section or tag file is missing; the
+    // original then reads the stream before the first one.
+    if (fd < 1 || fd > numAudio) {
+        LeaveCriticalSection(&soundCritSect);
+        return 0;
+    }
+
     AudioStream* audioStream = &(audio[fd - 1]);
 
     size_t bytesRead;

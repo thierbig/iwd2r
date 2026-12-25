@@ -400,9 +400,8 @@ Sound* soundAllocate(int type, int soundFlags)
 
     sound->bufferDesc.dwFlags = DSBCAPS_GETCURRENTPOSITION2;
 
-    // 0x7d1d11: the CTRLVOLUME cap follows the type (any bit set), not the
-    // volume control flag; SOUND_CTRL_VOLUME was only forced into soundFlags.
-    if (type != 0) {
+    // exe 0x7D1D0D reads back the soundFlags & 2 that 0x7D1CE8 stored.
+    if ((soundFlags & SOUND_CTRL_VOLUME) != 0) {
         sound->bufferDesc.dwFlags |= DSBCAPS_CTRLVOLUME;
     }
 
@@ -518,7 +517,8 @@ int preloadBuffers(Sound* sound)
             sound->soundFlags |= SOUND_FLAG_0x100 | SOUND_LOOPING;
         }
 
-        if (size <= sound->dataSize * sound->numBuffers) {
+        // exe 0x7D1F40, unsigned
+        if (static_cast<unsigned int>(size) <= static_cast<unsigned int>(sound->dataSize * sound->numBuffers)) {
             if (sound->dataSize * (size / sound->dataSize) != size) {
                 size = sound->dataSize * (size / sound->dataSize + 1);
             }
@@ -984,9 +984,10 @@ void refreshSoundBuffers(Sound* sound)
             0);
         if (hr == DSERR_BUFFERLOST) {
             IDirectSoundBuffer_Restore(sound->soundBuffer);
+            // exe 0x7D2CAC takes the default block size here.
             hr = IDirectSoundBuffer_Lock(sound->soundBuffer,
                 sound->dataSize * sound->field_74,
-                sound->dataSize * v2,
+                dataSize * v2,
                 &audioPtr1,
                 &audioBytes1,
                 &audioPtr2,
@@ -1029,6 +1030,9 @@ void refreshSoundBuffers(Sound* sound)
                     int pos = sound->io.tell(sound->io.fd);
                     if (sound->dataSize + pos > sound->field_58) {
                         bytesRead = sound->io.read(sound->io.fd, sound->data, sound->field_58 - pos);
+                    } else {
+                        // exe 0x7D2D96
+                        bytesRead = sound->io.read(sound->io.fd, sound->data, sound->dataSize);
                     }
                 }
 
@@ -1058,7 +1062,8 @@ void refreshSoundBuffers(Sound* sound)
                     }
                 }
 
-                if (bytesRead > sound->dataSize) {
+                // exe 0x7D2E57, unsigned: a failed read (-1) counts too.
+                if (static_cast<unsigned int>(bytesRead) > static_cast<unsigned int>(sound->dataSize)) {
                     dword_A0E1C0++;
 
                     bytesRead = sound->dataSize;
@@ -1781,7 +1786,7 @@ int soundGetVolume(Sound* sound)
     if (volume == -10000) {
         v1 = 0;
     } else {
-        v1 = (int)(32767.0 / pow(2.0, (-volume * 0.001)));
+        v1 = (int)(32767.0 / pow(2.0, (-volume / 1000.0)));
     }
 
     v2 = VOLUME_MAX * v1 / masterVol;
