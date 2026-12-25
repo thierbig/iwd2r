@@ -6662,7 +6662,8 @@ void CGameSprite::SetCursor(LONG nToolTip)
             }
             break;
         case 1:
-            if (pGame->GetIconIndex() != -1) {
+            // GetIconIndex is a BYTE: "none" reads back as 255.
+            if (pGame->GetIconIndex() != 255) {
                 g_pBaldurChitin->GetObjectCursor()->SetCursor(pGame->GetIconIndex(), FALSE);
             } else {
                 g_pBaldurChitin->GetObjectCursor()->SetCursor(20, FALSE);
