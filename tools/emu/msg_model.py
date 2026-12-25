@@ -84,6 +84,7 @@ FUNCS = {
     'fetchstring': (0x427B60, '?FetchString@CBaldurEngine@@SA?AVCString@@I@Z', C, 2),
     'reputation': (0x5452C0, '?GetReputationDescription@CRuleTables@@QBEIF@Z', T, 1, (W,)),
     'permission': (0x517FE0, '?GetPermission@CMultiplayerSettings@@QAEEHH@Z', T, 2),
+    'playerid': (0x7A7220, '?GetPlayerID@CNetwork@@QAEIH@Z', T, 1),
     'newitem': (0x4E7E90, '??0CItem@@QAE@VCResRef@@GGGHI@Z', T, 7),
     'addaction': (0x40DD90, '?Add@CAIResponse@@QAEXABVCAIAction@@@Z', T, 1),
     'ctorlen': (0x7FA7F5, '??0CString@@QAE@PBDH@Z', T, 2),
@@ -344,3 +345,10 @@ def read_action(world, addr):
         types.append((lib.get(at), w.read(at + 4, 0x15).hex(), hex(lib.u32(at + 0x18))))
     return [w.read(addr, 2).hex(), types, w.read(addr + 0xB6, 12).hex(), lib.get(addr + 0xC2),
             lib.get(addr + 0xC6), w.read(addr + 0xCA, ACTION_SIZE - 0xCA).hex()]
+
+
+def format_any(world, pushed=17):
+    """CString::Format with more arguments than lib_model's reads."""
+    lib, m, side = world.lib, world.m, world.side
+    m.add_stub({'name': 's_format', 'kind': 'code', 'addr': world.addrs['s_format_' + side],
+                'conv': C, 'nargs': pushed, 'pop': 0, 'action': lib.s_format})

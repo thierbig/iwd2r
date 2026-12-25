@@ -1,8 +1,8 @@
 ---
 address: 0x4FBFD0
 name: CMessageCutSceneModeStatus::Run
-exemption: "unmeasured: no emu case or reading yet; awaits its emu case (CMessage verification issues)"
-kind: read-only
+kind: trace
+trace_source: emu c4fbfd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:d40c2b2f4926031f6a1a660aac8da761bcbafc4225a62f6ced38d8bad9019703 at:bea8ecd122e0 sets=13 equal=13
 ghidra_version: 12.1.4
 ---
 
@@ -81,3 +81,21 @@ void CMessageCutSceneModeStatus::Run(void)
 ## Notes
 
 verification area: see the CMessage verification issues
+
+## Emulation
+
+- `on`: EQUAL
+- `on-other-byte`: EQUAL
+- `on-paused-host`: EQUAL
+- `on-paused-client`: EQUAL
+- `on-running-host`: EQUAL
+- `on-pause-stays`: EQUAL
+- `on-from-cutscene`: EQUAL
+- `on-in-dialog`: EQUAL
+- `off-from-cutscene`: EQUAL
+- `off-other-mode`: EQUAL
+- `off-in-dialog`: EQUAL
+- `off-paused-host`: EQUAL
+- `second-area`: EQUAL
+
+Case module: tools/emu/cases/c4fbfd0.py
