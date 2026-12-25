@@ -956,7 +956,7 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
 
                     // __FILE__: C:\Projects\Icewind2\src\Baldur\CBaldurChitin.cpp
                     // __LINE__: 1148
-                    UTIL_ASSERT(bOpened);
+                    UTIL_ASSERT_MSG(bOpened, "Could not open male tlk file");
                 }
             } else {
                 byte_8BA28C = byte_8FB954;
@@ -965,7 +965,7 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
 
                     // __FILE__: C:\Projects\Icewind2\src\Baldur\CBaldurChitin.cpp
                     // __LINE__: 1158
-                    UTIL_ASSERT(bOpened);
+                    UTIL_ASSERT_MSG(bOpened, "No tlk file");
                 }
             }
         } else {
@@ -975,7 +975,7 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
 
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\CBaldurChitin.cpp
                 // __LINE__: 1169
-                UTIL_ASSERT(bOpened);
+                UTIL_ASSERT_MSG(bOpened, "No tlk file");
             }
         }
     } else {
@@ -985,7 +985,7 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
 
             // __FILE__: C:\Projects\Icewind2\src\Baldur\CBaldurChitin.cpp
             // __LINE__: 1181
-            UTIL_ASSERT(bOpened);
+            UTIL_ASSERT_MSG(bOpened, "No tlk file");
         }
     }
 
