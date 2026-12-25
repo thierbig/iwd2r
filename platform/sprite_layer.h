@@ -20,6 +20,7 @@
 
 #include "compat/win_types.h"
 #include "platform/creature_pack.h"
+#include "platform/map_layer.h"
 #include "platform/text_overlay.h"
 
 #include <cstdint>
@@ -39,6 +40,9 @@ public:
     int Factor() const { return m_factor; }
     // A new world frame: forgets every creature.
     void BeginFrame();
+    // The HD map under the creatures (may be null): what shows behind them,
+    // and what Compose draws first.
+    void SetMap(const map_layer::Layer* map) { m_map = map; }
     // One creature: rect in frame pixels (inside frameW x frameH), its
     // pixels before and after the blit, row by row (XRGB8888, X ignored).
     void Add(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
@@ -55,7 +59,11 @@ public:
 
 private:
     void Fit(int frameW, int frameH);
+    // Whether finer pixels are behind frame pixel p, which holds was: an
+    // earlier creature's, left where they are, or the map's, put there.
+    bool Behind(size_t p, uint32_t was);
 
+    const map_layer::Layer* m_map = nullptr;
     int m_factor;
     int m_w = 0;
     int m_h = 0;

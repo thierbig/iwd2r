@@ -17,6 +17,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/creature_cells.h"
     "src/render/chapter_art.cpp"
     "src/render/chapter_art.h"
+    "src/render/hd_map.cpp"
+    "src/render/hd_map.h"
     "src/render/smooth_creatures.cpp"
     "src/render/smooth_creatures.h"
     "src/render/text_capture.cpp"

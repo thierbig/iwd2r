@@ -10,8 +10,10 @@
 
 #include "CBaldurChitin.h"
 #include "ScreenLayout.h"
+#include "platform/area_pack.h"
 #include "platform/backdrop.h"
 #include "platform/creature_pack.h"
+#include "platform/map_layer.h"
 #include "platform/movie.h"
 #include "platform/data_dir.h"
 #include "platform/present.h"
@@ -161,7 +163,11 @@ int iwd2r_main(int argc, char** argv)
     if (hdPack[0] != '\0') {
         const bool movies = platform::movie::SetFolder(hdPack);
         const bool chapters = platform::backdrop::SetFolder(hdPack);
-        std::cerr << "iwd2r: HD Pack: " << hdPack << (movies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << std::endl;
+        const bool maps = platform::area_pack::SetFolder(hdPack);
+        platform::map_layer::World().SetFactor(factor);
+        platform::sprites::WorldLayer().SetMap(&platform::map_layer::World());
+        platform::map_layer::SetEnabled(maps && factor != 0);
+        std::cerr << "iwd2r: HD Pack: " << hdPack << (maps ? factor != 0 ? ", maps" : ", maps (not shown at World Scale=1)" : ", no maps") << (movies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << std::endl;
     }
 
     // Ruling R27: the window's client area is the engine's screen, so

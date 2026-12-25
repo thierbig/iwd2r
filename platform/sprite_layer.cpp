@@ -113,6 +113,16 @@ void Layer::Fit(int frameW, int frameH)
     m_stamp = 1;
 }
 
+bool Layer::Behind(size_t p, uint32_t was)
+{
+    if (m_stamps[p] == m_stamp && m_expected[p] == was)
+        return true;
+    if (m_map == nullptr || m_map->Factor() != m_factor)
+        return false;
+    const size_t cell = static_cast<size_t>(m_factor) * static_cast<size_t>(m_factor);
+    return m_map->Under(static_cast<int>(p % static_cast<size_t>(m_w)), static_cast<int>(p / static_cast<size_t>(m_w)), was, m_fine.data() + p * cell);
+}
+
 void Layer::AddPainted(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
     const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine)
 {
@@ -140,8 +150,8 @@ void Layer::AddPainted(int frameW, int frameH, const RECT& rect, const std::vect
         if (nothing)
             continue;
         const size_t p = (static_cast<size_t>(rect.top) + y) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left) + x;
-        // The finer pixels of a creature drawn earlier show behind this one.
-        const bool behind = m_stamps[p] == m_stamp && m_expected[p] == was;
+        // Finer pixels already there show behind this one.
+        const bool behind = Behind(p, was);
         uint32_t* o = m_fine.data() + p * f * f;
         for (size_t s = 0; s < f * f; s++)
             o[s] = paint[s / f * fineRow + s % f].Over(behind ? o[s] : was);
@@ -195,8 +205,8 @@ void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint
                 continue;
             const size_t p = static_cast<size_t>(rect.top + y) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left + x);
             const uint32_t was = before[i] & kRgb;
-            // The finer pixels of a creature drawn earlier show behind this one.
-            const bool behind = m_stamps[p] == m_stamp && m_expected[p] == was;
+            // Finer pixels already there show behind this one.
+            const bool behind = Behind(p, was);
             // One flat colour is what the frame already shows.
             if (uniform && (keys[i] != kShadow || !behind)) {
                 m_stamps[p] = 0;
@@ -239,7 +249,9 @@ bool Layer::Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixe
     }
 
     RECT drawn = {};
-    bool any = false;
+    if (m_map != nullptr)
+        drawn = m_map->Draw(frame, frameW, frameH, pitchPixels, placements, &o);
+    bool any = !Empty(drawn);
     const int f = m_factor;
     if (frame != nullptr && frameW == m_w && frameH == m_h) {
         for (const text::Placement& p : placements) {

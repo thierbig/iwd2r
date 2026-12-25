@@ -14,5 +14,7 @@ bool WritePng(const char* path, const uint32_t* xrgb, int width, int height, int
 // Reads an 8-bit RGB or RGBA PNG without interlacing (the HD pack's pictures)
 // as XRGB8888; alpha is ignored. False on anything else or a damaged file.
 bool ReadPng(const char* path, std::vector<uint32_t>* xrgb, int* width, int* height);
+// The same from the file's bytes.
+bool ReadPng(std::vector<unsigned char> file, std::vector<uint32_t>* xrgb, int* width, int* height);
 
 }
