@@ -128,7 +128,8 @@ def case(exe, sym, name, returns, stubs=None, data=None, gl=False, convention='t
     data: key -> (exe address, our symbol) for globals a case plants."""
     extra = {}
     table = dict(BASE, **(data or {}))
-    table.update({'st_' + k: v[:2] for k, v in (stubs or {}).items()})
+    table.update({'st_' + k: (v[0][1] if isinstance(v[0], tuple) else v[0], v[1])
+                  for k, v in (stubs or {}).items()})
     if gl:
         table.update({'gl_' + k: v[:2] for k, v in GL.items()})
     for n in OURS_USER32:
@@ -155,11 +156,12 @@ _OFFS = {}
 
 class Gfx:
     def __init__(self, side, pe, addrs, ctx, bpp=32, is3d=0, w=48, h=40,
-                 surfaces=2, fmt565=True, stubs=None, gl=False):
+                 surfaces=2, fmt565=True, stubs=None, gl=False, crt=True):
         self.side, self.pe, self.addrs, self.ctx = side, pe, addrs, ctx
         self.bpp, self.is3d, self.w, self.h = bpp, is3d, w, h
         self.nsurf, self.fmt565 = surfaces, fmt565
         self.stubs, self.gl = stubs or {}, gl
+        self.crt = crt                       # False: lib_model brings new, delete and memcpy
         self.pitch = (w * (bpp // 8) + 11) & ~3
         self.top = OBJECTS
         self.pokes = []
@@ -316,7 +318,7 @@ class Gfx:
                 w(cell, 'I', self._model(n, 'stdcall', k, getattr(self, '_u_' + n), rec=False))
             for n, cell in CRITSECT.items():
                 w(cell, 'I', self._model(n, 'stdcall', 1, lambda *_: 0, rec=False))
-            for n, (at, k) in EXE_CRT.items():
+            for n, (at, k) in EXE_CRT.items() if self.crt else ():
                 self._model(n, 'cdecl', k, getattr(self, '_c_' + n), at=at, rec=False)
         else:
             for n in OURS_USER32:
@@ -340,8 +342,14 @@ class Gfx:
             if spec[self.side == 'ours'] is None:
                 continue
             fn = getattr(self, 'on_' + k, None)
-            self._model(k, spec[2], spec[3], fn or (lambda *_: 0), at=self.a('st_' + k),
-                        pop=spec[4] if len(spec) > 4 else None)
+            mine = spec[self.side == 'ours']
+            conv = spec[2] if isinstance(spec[2], str) else spec[2][self.side == 'ours']
+            cell = self.a('st_' + k) if isinstance(mine, tuple) else None      # an import slot
+            at = self._model(k, conv, spec[3], fn or (lambda *_: 0),
+                             at=None if cell else self.a('st_' + k),
+                             pop=spec[4] if len(spec) > 4 else None)
+            if cell:
+                w(cell, 'I', at)
         for addr, data in self.pokes:
             m.uc.mem_write(addr, data)
         if self._names:
