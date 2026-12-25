@@ -35416,7 +35416,7 @@ INT CGameSprite::GetEffectiveCharacterLevel()
 // 0x764590
 INT CGameSprite::GetRacialFavoredClass(DWORD& nSpecialization)
 {
-    INT iClass;
+    INT iClass = 0;
 
     nSpecialization = 0;
 
