@@ -7875,8 +7875,8 @@ BOOL CGameEffectSaveVsWill::ApplyEffect(CGameSprite* pSprite)
                 pSprite->GetBaseStats()->m_saveVSWillBase = -40;
             }
 
-            m_forceRepass = TRUE;
             m_done = TRUE;
+            m_forceRepass = TRUE;
             break;
         default:
             pSprite->GetDerivedStats()->m_nSaveVSWill = static_cast<BYTE>(m_effectAmount);
