@@ -166,7 +166,7 @@ ULONG CGameEffectList::Marshal(BYTE** ptrPtr, BYTE version, BOOL moreThenPermane
                             effect.diceSize = node->m_diceSize;
                         } else {
                             effect.numDice = node->m_maxLevel;
-                            effect.diceSize = node->m_diceSize;
+                            effect.diceSize = node->m_minLevel;
                         }
 
                         effect.savingThrow = node->m_savingThrow;
