@@ -12361,7 +12361,7 @@ BOOL CGameEffectGold::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->m_bonusStats.m_nXP += static_cast<SHORT>(m_effectAmount);
+            pSprite->m_bonusStats.m_nGold += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
             break;
         }
@@ -12374,7 +12374,7 @@ BOOL CGameEffectGold::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nXP = static_cast<BYTE>(m_effectAmount);
+            pSprite->GetDerivedStats()->m_nGold = static_cast<BYTE>(m_effectAmount);
             m_done = FALSE;
             break;
         }
@@ -12387,7 +12387,7 @@ BOOL CGameEffectGold::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nXP = pSprite->GetBaseStats()->m_gold * static_cast<SHORT>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nGold = pSprite->GetBaseStats()->m_gold * static_cast<SHORT>(m_effectAmount) / 100;
             m_done = FALSE;
             break;
         }
