@@ -2385,7 +2385,8 @@ BOOL CVidMode::CheckResults3d(int rc)
         for (int k = 0; k < 255; k++) {
             GLenum err = CVideo3d::glGetError();
             if (err == GL_NO_ERROR) {
-                break;
+                // 0x7BEADE leaves without the last message.
+                return bResult;
             }
 
             if (err != prevErr) {

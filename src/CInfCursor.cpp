@@ -180,7 +180,7 @@ void CInfCursor::SetCursor(INT nNewCursor, BOOLEAN bForce)
                 // NOTE: The cast is exact: the exe halves both frame widths
                 // (sar ecx,1 / sar edx,1) and stores the 16-bit sum in
                 // field_5DE (SHORT).
-                m_vcToolTip.field_5DE = static_cast<short>((size1.cx / 2) + (size2.cx / 2));
+                m_vcToolTip.field_5DE = static_cast<short>((size1.cx >> 1) + (size2.cx >> 1));
                 m_vcToolTip.field_5E2 = 0;
 
                 pVidMode->SetPointer(&m_vcToolTip, TRUE, -1);

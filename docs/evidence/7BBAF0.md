@@ -2,7 +2,7 @@
 address: 0x7BBAF0
 name: CVideo::Initialize3d
 kind: trace
-trace_source: emu c7bbaf0 orig:0 ours:0 at:0000000 sets=0 equal=0
+trace_source: emu c7bbaf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:7d63bf657fa16309bc0b8ce56c3b3f51b594348487b02cc87786ada98f993ce3 at:af659a392f37 sets=8 equal=8
 ghidra_version: 12.1.4
 ---
 
@@ -90,3 +90,16 @@ undefined4 CVideo::Initialize3d(HWND param_1,int param_2,int param_3)
 - SetWindowPos gets HWND_NOTOPMOST (-2) and right-left, bottom-top of the adjusted rectangle (0x7BBB7B-0x7BBB98).
 - m_hDC is stored before SetPixelFormat is tested, so a failure returns FALSE with m_hDC set (0x7BBBB8, 0x7BBBC3); ours too.
 - The GL context is not checked for NULL in either.
+
+## Emulation
+
+- `windowed`: EQUAL
+- `windowed_a4`: EQUAL
+- `fullscreen`: EQUAL
+- `fullscreen_a4`: EQUAL
+- `mode_fails`: EQUAL
+- `format_fails`: EQUAL
+- `format_fails_full`: EQUAL
+- `no_vidmode`: EQUAL
+
+Case module: tools/emu/cases/c7bbaf0.py

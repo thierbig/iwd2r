@@ -2,7 +2,7 @@
 address: 0x7BCBB0
 name: CVidMode::DrawEllipseHOctant3d
 kind: trace
-trace_source: emu c7bcbb0 orig:0 ours:0 at:0000000 sets=0 equal=0
+trace_source: emu c7bcbb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:7d63bf657fa16309bc0b8ce56c3b3f51b594348487b02cc87786ada98f993ce3 at:af659a392f37 sets=9 equal=9
 ghidra_version: 12.1.4
 ---
 
@@ -96,3 +96,17 @@ LONG CVidMode::DrawEllipseHOctant3d(char *param_1,undefined4 param_2)
 ## Notes
 
 - Kept difference: ours adds 0.5 to each coordinate where the exe adds SUB_PIXEL_SHIFT (0.2f, `fadd [0x848398]` at 0x7BCD2B/0x7BCD41 and 0x7BCDA1/0x7BCDB7). The NOTE in the source says why: at 0.2 the points fall between pixels and the arc is not drawn. The case plants 0.5 in the exe's cell; every other command, argument and the returned y compare as they are.
+
+## Emulation
+
+- `noclip`: EQUAL
+- `noclip_back`: EQUAL
+- `inside`: EQUAL
+- `partial`: EQUAL
+- `edges`: EQUAL
+- `outside`: EQUAL
+- `empty`: EQUAL
+- `empty_noclip`: EQUAL
+- `noengine`: EQUAL
+
+Case module: tools/emu/cases/c7bcbb0.py

@@ -3,7 +3,7 @@ address: 0x5CEFD0
 name: CInfinity::Render
 oracle_case: c5cefd0
 kind: trace
-trace_source: emu c5cefd0 orig:0 ours:0 at:0000000 sets=0 equal=0
+trace_source: emu c5cefd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:7d63bf657fa16309bc0b8ce56c3b3f51b594348487b02cc87786ada98f993ce3 at:af659a392f37 sets=22 equal=22
 ghidra_version: 12.1.4
 parity_waiver: "asm 2026-12-23 claude: the change adds the day branch of the WED switch and a signed compare and removes no call; the flagged callees (CString_Construct_FromRepeatedChar, CString_Destruct, CString_Left, CString_operator_equ, CUtil::UtilAssert, _rand, strcmp) were flagged before it and are CRT, CString, list, lock and destructor helpers the port spells inline or through its own classes"
 ---
@@ -575,3 +575,30 @@ shaken frame moved the view for good; the shake stopped when either axis came to
 rest; the vertical shake never turned round at random (one rand() less a frame);
 the row test for the height added a column; the reload asked for no margin on
 the left and above.
+
+## Emulation
+
+- `not-initialised`: EQUAL(layout)
+- `moved`: EQUAL(layout)
+- `moved-aligned`: EQUAL(layout)
+- `moved-negative`: EQUAL(layout)
+- `refresh-and-resize`: EQUAL(layout)
+- `odd-viewport`: EQUAL(layout)
+- `scrolling-state-3`: EQUAL(layout)
+- `scrolling-state-9`: EQUAL(layout)
+- `autoscroll`: EQUAL(layout)
+- `still`: EQUAL(layout)
+- `still-reload`: EQUAL(layout)
+- `still-reload-negative`: EQUAL(layout)
+- `shake-both-coins-0`: EQUAL(layout)
+- `shake-both-coins-1`: EQUAL(layout)
+- `shake-negative-coin`: EQUAL(layout)
+- `shake-other-half`: EQUAL(layout)
+- `shake-x-at-rest`: EQUAL(layout)
+- `shake-y-at-rest`: EQUAL(layout)
+- `shake-over`: EQUAL(layout)
+- `shake-paused`: EQUAL(layout)
+- `shake-timestop`: EQUAL(layout)
+- `shake-unplaced`: EQUAL(layout)
+
+Case module: tools/emu/cases/c5cefd0.py

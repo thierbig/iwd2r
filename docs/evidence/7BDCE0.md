@@ -2,7 +2,7 @@
 address: 0x7BDCE0
 name: CVidInf::SetDisplayMode
 kind: trace
-trace_source: emu c7bdce0 orig:0 ours:0 at:0000000 sets=0 equal=0
+trace_source: emu c7bdce0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:7d63bf657fa16309bc0b8ce56c3b3f51b594348487b02cc87786ada98f993ce3 at:af659a392f37 sets=16 equal=16
 parity_waiver: "asm 2026-12-25 claude: CString_Destruct (0x7FCC1A) and CString_LoadStringA (0x800599) are the exe's out-of-line MFC CString members, spelled `CString sMessage; sMessage.LoadStringA(..)` in ours; CUtil::UtilAssert (0x780C00) is called through the UTIL_ASSERT_MSG macro; the c7bdce0 trace compares their effects"
 ghidra_version: 12.1.4
 ---
@@ -141,3 +141,24 @@ DEVMODE.dmSize is not compared: 0x94 in the exe's SDK, 0x9C in ours. The
 expression text of the assertion is `i>0` in the exe and `i > 0` in ours.
 
 Before the fix the same case reported a DIFF for these sets: depth_message, depth_message_no_size and depth_message_16.
+
+## Emulation
+
+- `first_try`: EQUAL(state)
+- `depth_16`: EQUAL(state)
+- `no_match`: EQUAL(state)
+- `zero_frequency`: EQUAL(state)
+- `fps_85`: EQUAL(state)
+- `wide_screen`: EQUAL(state)
+- `second_try`: EQUAL
+- `third_try`: EQUAL
+- `height_only`: EQUAL
+- `metrics_match`: EQUAL
+- `fourth_try`: EQUAL
+- `size_message`: EQUAL
+- `depth_message`: EQUAL
+- `depth_message_no_size`: EQUAL
+- `depth_message_16`: EQUAL
+- `no_modes_asserts`: EQUAL
+
+Case module: tools/emu/cases/c7bdce0.py

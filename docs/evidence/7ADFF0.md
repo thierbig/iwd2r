@@ -3,7 +3,7 @@ address: 0x7ADFF0
 name: CVidCell::FrameSet
 oracle_case: tools/emu/cases/c7adff0.py
 kind: trace
-trace_source: emu c7adff0 orig:0 ours:0 at:0000000 sets=0 equal=0
+trace_source: emu c7adff0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:7d63bf657fa16309bc0b8ce56c3b3f51b594348487b02cc87786ada98f993ce3 at:af659a392f37 sets=4 equal=4
 ghidra_version: 12.1.4
 ---
 
@@ -227,3 +227,12 @@ None.
 ## Notes
 
 Stores the word at +0xC4 and returns 1 (0x7adff5).
+
+## Emulation
+
+- `zero`: EQUAL
+- `seven`: EQUAL
+- `negative`: EQUAL
+- `high-word`: EQUAL
+
+Case module: tools/emu/cases/c7adff0.py
