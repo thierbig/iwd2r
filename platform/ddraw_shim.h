@@ -62,6 +62,9 @@
 #define DDSCL_NORMAL 0x00000008
 #define DDSCL_EXCLUSIVE 0x00000010
 
+// EnumDisplayModes.
+#define DDEDM_REFRESHRATES 0x00000001
+
 // Lock, Flip, SetColorKey.
 #define DDLOCK_WAIT 0x00000001
 // The original's Lock calls use these (dest 0x21 = WAIT|WRITEONLY at
