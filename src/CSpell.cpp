@@ -423,7 +423,7 @@ BOOL CSpell::CheckUsableBy(CGameSprite* pSprite) const
     }
 
     if ((dwClassMask & CLASSMASK_SORCERER) != 0
-        && (dwNotUsableBy & 0x80000000) == 0) {
+        && (dwNotUsableBy & 0x20000000) == 0) {
         return TRUE;
     }
 
@@ -469,7 +469,9 @@ BOOL CSpell::CheckUsableBy(CGameSprite* pSprite) const
                 : FALSE;
         }
 
-        return (dwNotUsableBy & 0x4000) != 0;
+        // The universal wizard: usable unless the spell's 0x4000 bit is set, as
+        // for the specialists (0x54ACB7-0x54ACC9).
+        return (dwNotUsableBy & 0x4000) == 0;
     }
 
     if ((dwNotUsableBy & 0x0) == 0) {
