@@ -1,0 +1,41 @@
+// A picture behind a full-UI screen at the window's own resolution: the HD
+// pack's 16:9 chapter screens (Program Options/HD Pack=<folder>, an iwd2r
+// option), <folder>/chapters/<MOSAIC>.png.
+//
+// The engine's screen gets the picture at its own size (Coarse, drawn over
+// the panels' mosaics by src/render/chapter_art). When the frame is
+// presented, every frame pixel that still holds that colour is shown from the
+// picture itself; what was drawn over it (text, buttons, the pointer) is shown
+// as the frame has it. The picture also fills the window around the screen's
+// region when the UI has a scale of its own.
+#pragma once
+
+#include "compat/win_types.h"
+#include "platform/text_overlay.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace platform::backdrop {
+
+// The pack's folder; empty (the default) for none. False, and none, when it
+// has no chapters/*.png.
+bool SetFolder(const std::string& folder);
+bool Available();
+
+// Main thread only, all of these. Show puts chapters/<name>.png (any case) up
+// and keeps it until Hide; false when the pack has no such picture.
+bool Show(const std::string& name);
+void Hide();
+bool Shown();
+
+// The picture as the engine's screen of width x height shows it, XRGB8888.
+const std::vector<uint32_t>& Coarse(int width, int height);
+
+// The overlay for a frame: the picture where it shows, text (may be null)
+// over it.
+const text::Overlay& Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,
+    int outW, int outH, const text::Overlay* text, const RECT& textDrawn);
+
+}

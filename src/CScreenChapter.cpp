@@ -11,6 +11,7 @@
 #include "CScreenWorld.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#include "render/chapter_art.h"
 
 // 0x5D2ED0
 CScreenChapter::CScreenChapter()
@@ -189,6 +190,7 @@ void CScreenChapter::EngineDeactivated()
         }
     }
 
+    render::chapter_art::Hide();
     m_preLoadFontRealms.Unload();
 
     g_pBaldurChitin->GetObjectCursor()->CursorUpdate(pVidMode);

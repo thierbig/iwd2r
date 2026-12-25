@@ -10,7 +10,9 @@
 
 #include "CBaldurChitin.h"
 #include "ScreenLayout.h"
+#include "platform/backdrop.h"
 #include "platform/creature_pack.h"
+#include "platform/movie.h"
 #include "platform/data_dir.h"
 #include "platform/present.h"
 #include "platform/sprite_layer.h"
@@ -150,6 +152,16 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: Creature Pack: no .I2C files in " << creaturePack << "; creatures are smoothed without it" << std::endl;
     } else if (creaturePack[0] != '\0') {
         std::cerr << "iwd2r: Creature Pack: " << creaturePack << (smoothCreatures ? "" : " (not used until Smooth Creatures=1)") << std::endl;
+    }
+
+    // Program Options/HD Pack=<folder>: the pack's movies and chapter screens
+    // (platform/movie.h, platform/backdrop.h).
+    char hdPack[MAX_PATH] = "";
+    GetPrivateProfileStringA("Program Options", "HD Pack", "", hdPack, sizeof(hdPack), ".\\Icewind2.ini");
+    if (hdPack[0] != '\0') {
+        const bool movies = platform::movie::SetFolder(hdPack);
+        const bool chapters = platform::backdrop::SetFolder(hdPack);
+        std::cerr << "iwd2r: HD Pack: " << hdPack << (movies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << std::endl;
     }
 
     // Ruling R27: the window's client area is the engine's screen, so

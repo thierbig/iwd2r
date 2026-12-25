@@ -341,7 +341,7 @@ void CVidFont::RealizePalette(COLORREF rgbForegroundColor, COLORREF rgbBackgroun
 // 0x793720
 BOOL CVidFont::TextOut(const CString& sString, int x, int y, const CRect& rClip, INT nSurface)
 {
-    if (auto* b = render::Active(); b && b->Clipped(rClip).DrawText(*this, sString, { x, y }, 0)) return TRUE;
+    if (auto* b = render::Active(); b && b->Clipped(rClip).OnSurface(nSurface).DrawText(*this, sString, { x, y }, 0)) return TRUE;
     int length = sString.GetLength();
     for (int index = 0; index < length; index++) {
         SequenceSet(static_cast<BYTE>(sString.GetAt(index)) - 1);
