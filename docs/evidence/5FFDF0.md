@@ -2,7 +2,7 @@
 address: 0x5FFDF0
 name: CScreenConnection::UpdateMissionPackPanel
 kind: trace
-trace_source: emu c5ffdf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:e404df6748881e083ce60732c2e2a7875185017743ed9d4660c11fa97236d8d1 at:0bd7ce2c70d2 sets=6 equal=6
+trace_source: emu c5ffdf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:0f45a7bfde534176d8dbfba9cd37bf50246cea9d13d08ab3f2019c2c4c335ad7 at:9431fa1041bf sets=6 equal=6
 ghidra_version: 12.1.4
 ---
 
@@ -99,8 +99,3 @@ void CScreenConnection::UpdateMissionPackPanel(void)
 
 Case module: tools/emu/cases/c5ffdf0.py
 
-6 sets, found by the search in that module; they reach 28 of the 38
-basic blocks of the original.
-No set reaches the assertions at 0x5FFE07, 0x5FFE2E, 0x5FFE64, 0x5FFE94,
-0x5FFF26. The callees are stand-ins that record their
-receiver and arguments; what the function writes is compared byte by byte.

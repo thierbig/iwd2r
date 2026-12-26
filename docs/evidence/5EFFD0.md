@@ -2,7 +2,7 @@
 address: 0x5EFFD0
 name: FUN_005effd0
 kind: trace
-trace_source: emu c5effd0 orig:0 ours:0 at:0000000 sets=0 equal=0
+trace_source: emu c5effd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:0f45a7bfde534176d8dbfba9cd37bf50246cea9d13d08ab3f2019c2c4c335ad7 at:9431fa1041bf sets=9 equal=9
 ghidra_version: 12.1.4
 ---
 
@@ -3035,3 +3035,17 @@ No set reaches the assertions at 0x5F06BB, 0x5F1471, 0x5F14DA, 0x5F163C,
 Left out: the text buffer between the calls (the lines themselves are
 compared), the repeated getter 0x726270, and the arrays made and freed. The callees are stand-ins that record their
 receiver and arguments; what the function writes is compared byte by byte.
+
+## Emulation
+
+- `draw-0`: EQUAL
+- `draw-1`: EQUAL
+- `draw-2`: EQUAL
+- `draw-3`: EQUAL
+- `draw-4`: EQUAL
+- `draw-5`: EQUAL
+- `draw-6`: EQUAL
+- `draw-7`: EQUAL
+- `draw-8`: EQUAL
+
+Case module: tools/emu/cases/c5effd0.py

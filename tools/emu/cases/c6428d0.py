@@ -5,6 +5,8 @@ basic blocks of the original.
 No set reaches 0x642A20 (CDimm::GetResObject), 0x642A3D, 0x642A41
 (CResRef::operator=), 0x642A58, 0x642A5A (CRes::Request), 0x642A71
 (CResRef::operator=).
+
+Without the fix (commit 07931df1a) the sets draw-0, draw-2 differ.
 """
 import world
 

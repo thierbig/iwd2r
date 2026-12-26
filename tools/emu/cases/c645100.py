@@ -4,6 +4,8 @@
 basic blocks of the original.
 No set reaches 0x645230, 0x645250, 0x645255, 0x645280, 0x645286
 (CGameObjectArray::ReleaseShare).
+
+Without the fix (commit ab9ad646a) the set draw-1 differs.
 """
 import world
 

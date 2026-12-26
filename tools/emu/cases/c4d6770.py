@@ -4,6 +4,9 @@
 basic blocks of the original.
 No set reaches the assertion at 0x4D6845. No set reaches 0x4D6A83
 (CResRef::operator=), 0x4D6A9A.
+
+Without the fix (commit f65b22356) the sets draw-0, draw-1, draw-2, draw-3,
+draw-4 differ.
 """
 import world
 

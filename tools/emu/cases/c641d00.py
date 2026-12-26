@@ -4,6 +4,9 @@
 basic blocks of the original.
 No set reaches the assertions at 0x641D34, 0x641DE8, 0x641E49, 0x641E6A. No set
 reaches 0x641EC7 (CSound::~CSound).
+
+Without the fix (commit ab9ad646a) the sets draw-0, draw-1, draw-2, draw-3,
+draw-4 differ.
 """
 import world
 

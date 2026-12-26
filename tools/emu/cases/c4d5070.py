@@ -10,6 +10,9 @@ blocks.
 Left out: the original asks for the width of a centred line once, ours twice
 (the FIXME there); the stand-in answers differently each time. The array of
 lines freed at the end is not compared.
+
+Without the fix (commit 998c8549d) the sets draw-0, draw-1, draw-2, draw-5,
+draw-8, draw-9 and others differ.
 """
 import world
 

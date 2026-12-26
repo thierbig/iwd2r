@@ -7,6 +7,9 @@ No set reaches the assertions at 0x640BB8, 0x640BF2. No set reaches 0x640AF4,
 0x640B1B, 0x640B20, 0x640B35, 0x640B3A, 0x640B48, 0x640B53
 (CScreenMap::OnDoneButtonClick), 0x640B5A, 0x640B81, 0x640B90 and 2 further
 blocks.
+
+Without the fix (commit f65b22356) the sets draw-0, draw-1, draw-2, draw-3,
+draw-5, draw-6 differ.
 """
 import world
 

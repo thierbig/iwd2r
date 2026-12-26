@@ -4,6 +4,9 @@
 basic blocks of the original.
 No set reaches 0x64655F, 0x6465AA (CResRef::operator=), 0x6465C5, 0x646621,
 0x64666C (CResRef::operator=), 0x646687.
+
+Without the fix (commit 5f2457cc5) the sets draw-0, draw-1, draw-2, draw-3,
+draw-4, draw-5 differ.
 """
 import world
 

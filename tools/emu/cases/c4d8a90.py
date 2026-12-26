@@ -5,6 +5,9 @@ basic blocks of the original.
 No set reaches 0x4D8AC8, 0x4D8B4E, 0x4D8C9D, 0x4D8D86.
 A negative odd size (no such control exists) is left out: the original halves
 it with sar (0x4D8F11), ours with a division, one pixel apart.
+
+Without the fix (commit 250b5cc7e) the sets draw-0, draw-1, draw-5, draw-6
+differ.
 """
 import world
 

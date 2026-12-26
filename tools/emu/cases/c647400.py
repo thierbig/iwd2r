@@ -5,6 +5,8 @@ basic blocks of the original.
 No set reaches the assertions at 0x64745E, 0x6474A2. No set reaches 0x647454,
 0x647477, 0x647481, 0x647488, 0x6474BA, 0x6474C2, 0x6474CD, 0x6474DC, 0x6474E1,
 0x6474E3.
+
+Without the fix (commit 764efe37f) the sets draw-0, draw-2, draw-3 differ.
 """
 import world
 

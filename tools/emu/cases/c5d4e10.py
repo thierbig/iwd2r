@@ -3,6 +3,9 @@
 6 sets, found by the search in that module; they reach 16 of the 18
 basic blocks of the original.
 No set reaches the assertion at 0x5D4E26.
+
+Without the fix (commit c3e580207) the sets draw-0, draw-1, draw-4, draw-5
+differ.
 """
 import world
 

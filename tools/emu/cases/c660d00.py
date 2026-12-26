@@ -7,6 +7,9 @@ No set reaches 0x660D84, 0x660DC3
 0x660F3B, 0x66104D, 0x661051, 0x661138, 0x661143
 (CMultiplayerSettings::SetPlayerReady), 0x661168, 0x6611DA, 0x6611E4, 0x6611E9
 (CScreenSinglePlayer::OnCancelButtonClick) and 6 further blocks.
+
+Without the fix (commit ab9ad646a) the sets draw-0, draw-1, draw-3, draw-5,
+draw-6 differ.
 """
 import world
 

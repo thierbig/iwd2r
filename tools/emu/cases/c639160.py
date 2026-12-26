@@ -7,6 +7,8 @@ No set reaches the assertion at 0x6391F5. No set reaches 0x639191, 0x63919B,
 (CScreenKeymaps::SelectKeymap), 0x6391BD (CScreenKeymaps::sub_63A660),
 0x6391D7, 0x6391DC, 0x63920D, 0x63922C, 0x63927D, 0x63929A, 0x63929C
 (CInfGame::SetKey) and 31 further blocks.
+
+Without the fix (commit ab9ad646a) the set draw-5 differs.
 """
 import world
 

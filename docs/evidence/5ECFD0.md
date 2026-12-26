@@ -2,7 +2,7 @@
 address: 0x5ECFD0
 name: CUIControlButtonCharacterError::CUIControlButtonCharacterError
 kind: trace
-trace_source: emu c5ecfd0 orig:0 ours:0 at:0000000 sets=0 equal=0
+trace_source: emu c5ecfd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:0f45a7bfde534176d8dbfba9cd37bf50246cea9d13d08ab3f2019c2c4c335ad7 at:9431fa1041bf sets=3 equal=3
 ghidra_version: 12.1.4
 ---
 
@@ -37,3 +37,11 @@ void CUIControlButtonCharacterError::CUIControlButtonCharacterError
 basic blocks of the original.
 Every block is reached. The callees are stand-ins that record their
 receiver and arguments; what the function writes is compared byte by byte.
+
+## Emulation
+
+- `draw-0`: EQUAL
+- `draw-1`: EQUAL
+- `draw-2`: EQUAL
+
+Case module: tools/emu/cases/c5ecfd0.py

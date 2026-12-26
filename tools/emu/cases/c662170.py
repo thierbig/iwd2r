@@ -7,6 +7,9 @@ reaches 0x662535 (CBaldurEngine::FetchString), 0x662544, 0x662556, 0x66256C
 (CBaldurEngine::FetchString), 0x66257B, 0x66258D.
 One draw left out: ours stores an empty name over an empty name in the
 creature (GetName).
+
+Without the fix (commit 9d4cfd35d) the sets draw-0, draw-2, draw-3, draw-4,
+draw-7, draw-8 differ.
 """
 import world
 

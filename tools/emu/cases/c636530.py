@@ -6,6 +6,8 @@ No set reaches the assertions at 0x636798, 0x6367D3. No set reaches 0x6365B1
 (CGameJournal::SaveAll), 0x6365C7, 0x63660B, 0x636615, 0x63661A, 0x636624,
 0x63662B (CScreenJournal::OnCancelButtonClick), 0x636632, 0x636637, 0x63664B,
 0x636650, 0x63665E, 0x636669, 0x636671 and 26 further blocks.
+
+Without the fix (commit 250b5cc7e) the sets draw-0, draw-5 differ.
 """
 import world
 
