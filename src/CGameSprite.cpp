@@ -9724,6 +9724,7 @@ void CGameSprite::LoadAreaInformation(CAreaFileCreature* pCreature)
     if (tempRes != "") {
         CAIScript* pScript = new CAIScript(CResRef(tempRes));
 
+        field_4FFC = tempRes;
         CResRef(tempRes).GetResRef(m_baseStats.m_scriptTeam);
         SetScript(2, pScript);
     }
