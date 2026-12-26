@@ -14076,7 +14076,7 @@ BOOL CGameEffectPolymorph::ApplyEffect(CGameSprite* pSprite)
         0x7FFFFFFF,
         CPoint(-1, -1),
         0);
-    pShape->SetResRef(creatureData.GetResRef());
+    pShape->SetResRef(CResRef(creatureData.GetResRef().GetResRefStr()));
     creatureData.ReleaseData();
 
     if (pShape != NULL) {
