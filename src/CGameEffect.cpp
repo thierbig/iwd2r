@@ -5129,6 +5129,7 @@ CGameEffectDeath::CGameEffectDeath(ITEM_EFFECT* effect, const CPoint& source, LO
 
 // 0x494150
 CGameEffectDeath::CGameEffectDeath(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target, int a5)
+    : CGameEffect(effect, source, sourceID, target, FALSE)
 {
     field_18C = a5;
 }
