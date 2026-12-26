@@ -12340,7 +12340,7 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
         }
 
         m_teamScript = script;
-        m_teamScript->m_cResRef.GetResRef(m_baseStats.m_scriptTeam);
+        field_4FFC = m_teamScript->m_cResRef;
         break;
     case 3:
         if (m_special2Script != NULL) {
