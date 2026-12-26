@@ -2378,7 +2378,7 @@ def overrider(table, side, pe, ctx):
 
 
 def settle(table, inp, pe, addrs, ctx, watch=None):
-    fix = dict(_NOW.get('fix', {}).get(table['exe'], {}))
+    fix = dict(inp['fix'] if 'fix' in inp else _NOW.get('fix', {}).get(table['exe'], {}))
     dic = immediates(str(pe.path), table['exe'], table['size'])
     for _ in range(60):
         shared = Shared(inp, dic)
@@ -2393,7 +2393,8 @@ def settle(table, inp, pe, addrs, ctx, watch=None):
         if hit is None or hit in fix:
             break
         fix[hit] = 'void*'
-    _NOW.setdefault('fix', {})[table['exe']] = fix
+    if 'fix' not in inp:                       # a set that brings its own does not depend on the sets before it
+        _NOW.setdefault('fix', {})[table['exe']] = fix
     _NOW['last'] = (m, w)
     out = Shared(inp, dic)
     out.fix = fix
@@ -2631,7 +2632,8 @@ def search(argv):
             for key, v in old[0].get('set', {}).items():       # what every set of the case fixes stays fixed
                 if key not in dom and all(i.get('set', {}).get(key, '') == v for i in old):
                     fixed.setdefault(key, v)
-            corpus = [{'seed': i.get('seed', 0), 'set': {**i.get('set', {}), **fixed}} for i in old] + \
+            corpus = [{'seed': i.get('seed', 0), 'set': {**i.get('set', {}), **fixed},
+                       **({'fix': i['fix']} if 'fix' in i else {})} for i in old] + \
                 [{'seed': c['seed'], 'set': dict(fixed)} for c in corpus]
         tried, guide, kinds = 0, None, {}
         if args.steer:
@@ -2679,10 +2681,10 @@ def search(argv):
             if guide and verdict not in ('ERROR', 'NULL'):
                 guide.learn(inp, world.trace)
             if verdict in ('EQUAL', 'EQUAL(state)') and len(plain) < 40:
-                plain.append((inp, len(m.calls)))
+                plain.append((dict(inp, fix=dict(shared.fix)), len(m.calls)))
             if new and verdict not in ('ERROR', 'NULL'):
                 seen |= cover
-                keep.append((inp, verdict, cover))
+                keep.append((dict(inp, fix=dict(shared.fix)), verdict, cover))
                 labels = read_labels(world)
                 for _ in range(max(6, args.rounds // 12)):
                     if not labels:
@@ -2749,10 +2751,13 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
         picked.append((inp, cover))
     sets = []
     for inp, cover in picked:
+        bare = dict(inp, fix={})               # most find the nameless pointers again by themselves
+        if inp['fix'] and cover <= cover_of(bare):
+            inp = bare
         for key in list(inp['set']):
             if key in eval(args.dom) or key in eval(args.set):
                 continue
-            less = {'seed': inp['seed'], 'set': {k: v for k, v in inp['set'].items() if k != key}}
+            less = dict(inp, set={k: v for k, v in inp['set'].items() if k != key})
             if cover <= cover_of(less):
                 inp = less
         sets.append(inp)
@@ -2761,10 +2766,15 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
             break
         if inp not in sets:
             sets.append(inp)
+    got = set().union(*(cover_of(inp) & blocks for inp in sets)) if sets else set()
+    if not any(inp['fix'] for inp in sets):
+        sets = [{k: v for k, v in inp.items() if k != 'fix'} for inp in sets] if not _NOW.get('fix', {}).get(table['exe']) else sets
     va = table['exe']
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
+    if table.get('real'):
+        table['real'] = tuple(dict.fromkeys(table['real']))
     if table.get('range'):                     # only the bounds that bound something here
         table['range'] = {k: v for k, v in table['range'].items() if k in _NOW.get('ranged', ())}
     more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain', 'range') if table.get(k))
@@ -2776,10 +2786,13 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
         body = f"{{'seed': {inp['seed']}"
         if inp['set']:
             body += ", 'set': {" + ', '.join(f'{k!r}: {v!r}' for k, v in inp['set'].items()) + '}'
+        if 'fix' in inp:
+            body += f", 'fix': {inp['fix']!r}"
         line = f"    'draw-{i}': {body}}},"
         if len(line) > 110 and inp['set']:
             line = f"    'draw-{i}': {{'seed': {inp['seed']}, 'set': {{\n" + \
-                ''.join(f'        {k!r}: {v!r},\n' for k, v in inp['set'].items()) + '    }},'
+                ''.join(f'        {k!r}: {v!r},\n' for k, v in inp['set'].items()) + \
+                ('    }}' if 'fix' not in inp else f"    }}, 'fix': {inp['fix']!r}}}") + ','
         out.append(line)
     out += ['}', '', '', 'def build(side, inp, pe, addrs, ctx):',
             '    return world.build(CASE, side, inp, pe, addrs, ctx)', '']
