@@ -84,6 +84,7 @@ struct Region {
     const std::type_info& (*dynamic)(const void*) = nullptr; // resolve cls at first use
     const ClassInfo* static_cls = nullptr;
     bool pinned = false; // never stale (this space owns the host object)
+    bool keep = false; // its address is not given to another view (Vas::keep)
     std::function<void()> dispose; // frees an adopted host object
     std::uint64_t stamp[2] = { 0, 0 };
 };
@@ -118,6 +119,10 @@ public:
     // (and the image stays zero) when the file is not a PE32 for 0x400000.
     bool load_exe_image(const std::string& path);
     bool has_exe_image() const { return exe_loaded_; }
+
+    // The view at `base` keeps its address when the space runs out, for an
+    // address the Lua holds on to between entries. It still goes stale.
+    void keep(Addr base);
 
     Addr alloc(std::uint32_t size, RegionKind kind, const std::string& name);
     bool free(Addr a);

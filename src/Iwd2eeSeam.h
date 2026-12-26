@@ -21,8 +21,13 @@
 
 #ifdef IWD2R_IWD2EE
 
+#include "BalDataTypes.h"
+
+class CDerivedStats;
 class CGameEffect;
 class CGameSprite;
+class CInfGame;
+class CItem;
 
 namespace iwd2ee {
 
@@ -47,6 +52,57 @@ void OnGameThreadStart();
 // the effect and the creature.
 void InvokeLua(CGameEffect* pEffect, CGameSprite* pSprite);
 
+// The rules' handlers, in ieex/engine_rules.cpp. Each calls the Lua function
+// IEex's patch calls at that address, or does what the patch's own x86 code
+// does. A handler that answers does so for IWD2EE_SEAM_TEST: true when the
+// engine's own next step must not run (the handler did it, or forbids it).
+
+// The rules run (not IWD2R_IWD2EE_OPCODES=none).
+bool RulesOn();
+// Opcode 501: adds (nSign 1) or takes back (-1) m_effectAmount at the
+// creature's offset m_dwFlags, m_special bytes wide.
+void ModifyData(CGameEffect* pEffect, CGameSprite* pSprite, int nSign);
+// Opcode 502: the function named by m_res sees every effect that is about to
+// be added to the creature.
+void ScreenEffects(CGameEffect* pEffect, CGameSprite* pSprite);
+// true: the effect was refused and deleted.
+bool RefuseEffect(CGameEffect* pEffect, CGameSprite* pSprite, BOOL bImmediateApply);
+void ResolveEffect(CGameEffect* pEffect);
+void OnWeaponDamage(CGameSprite* pSprite, CGameEffect* pDamage, CItem* pWeapon, CItem* pLauncher, BOOL bCritical, BOOL bLastSwing);
+void PersistantEffectsBegin(CGameSprite* pSprite);
+void PersistantEffectsEnd(CGameSprite* pSprite);
+bool TimeStandsStill();
+
+void OnGameObjectAdded(LONG nObjectId);
+void OnGameObjectBeingDeleted(LONG nObjectId);
+void OnGameObjectsBeingCleaned();
+void OnAfterConstructSprite(CGameSprite* pSprite);
+void OnPostCreatureHandleEffects(CGameSprite* pSprite);
+void OnPostCreatureProcessEffectList(CGameSprite* pSprite);
+void OnConstructDerivedStats(CDerivedStats* pStats);
+void OnReloadDerivedStats(CDerivedStats* pStats, CGameSprite* pSprite);
+void OnCopyDerivedStats(CDerivedStats* pTo, const CDerivedStats* pFrom);
+void OnDestructDerivedStats(CDerivedStats* pStats);
+
+bool BypassSummonLimit(CGameEffect* pEffect, CGameSprite* pSummoner);
+bool OnAddSummonToLimit(CGameEffect* pEffect, CGameSprite* pSummoner, CGameSprite* pSummoned);
+
+bool CheckItemUsable(CGameSprite* pSprite, CItem* pItem, STRREF* pError, BOOL* pUsable);
+bool CheckSwapItem(CGameSprite* pSprite, CItem* pItem, STRREF* pError, BOOL* pResult, BOOL* pDone);
+
+bool SelectCustomToolbar(CInfGame* pGame, CGameSprite* pSprite);
+void ClearActionbar(CGameSprite* pSprite);
+void ResetActionbar(CGameSprite* pSprite);
+bool RestrictActionbar(CGameSprite* pSprite, INT nButtonType);
+
+template <unsigned EXE_ADDR, unsigned SITE_SIZE>
+inline bool SeamActive()
+{
+    static_assert(EXE_ADDR >= 0x400000 && EXE_ADDR < 0x900000, "IWD2EE_SEAM_TEST: exe address outside iwd2.exe .text");
+    static_assert(SITE_SIZE > 1, "IWD2EE_SEAM_TEST: name the Lua site");
+    return g_iwd2eeActive;
+}
+
 } // namespace iwd2ee
 
 #define IWD2EE_SEAM(EXE_ADDR, LUA_SITE, ...)                          \
@@ -59,6 +115,18 @@ void InvokeLua(CGameEffect* pEffect, CGameSprite* pSprite);
             __VA_ARGS__;                                              \
         }                                                             \
     } while (0)
+
+// The result-changing sibling: an expression, false without an install. It
+// stands in front of the engine's own statement, whose lines stay as they
+// are:
+//
+//     #ifdef IWD2R_IWD2EE
+//         if (IWD2EE_SEAM_TEST(0x5B9D20, "IEex_Creature_Patch.lua:412", iwd2ee::...)) {
+//             return bIwd2eeUsable;
+//         }
+//     #endif
+#define IWD2EE_SEAM_TEST(EXE_ADDR, LUA_SITE, ...) \
+    (::iwd2ee::SeamActive<(EXE_ADDR), sizeof(LUA_SITE)>() && (__VA_ARGS__))
 
 #endif // IWD2R_IWD2EE
 

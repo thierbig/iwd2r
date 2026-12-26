@@ -298,12 +298,20 @@ void Vas::drop(Addr base)
 }
 
 // The view range is full: forget every view neither state may use now.
+void Vas::keep(Addr base)
+{
+    Guard lock(mutex_);
+    auto it = regions_.find(base);
+    if (it != regions_.end())
+        it->second->keep = true;
+}
+
 void Vas::collect_stale()
 {
     std::vector<Addr> gone;
     for (auto it = regions_.lower_bound(kViewBase); it != regions_.end(); ++it) {
         const Region& r = *it->second;
-        if (!r.pinned && r.kind == RegionKind::Object && r.stamp[0] != epoch_[0] && r.stamp[1] != epoch_[1])
+        if (!r.pinned && !r.keep && r.kind == RegionKind::Object && r.stamp[0] != epoch_[0] && r.stamp[1] != epoch_[1])
             gone.push_back(it->first);
     }
     for (Addr a : gone)

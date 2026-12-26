@@ -1222,6 +1222,9 @@ BOOL CGameEffect::ResolveEffect(CGameSprite* pSprite)
         return FALSE;
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x4A30A9, "IEex_Opcode_Patch.lua:89", ::iwd2ee::ResolveEffect(this));
+#endif
     ULONG nGameTime = g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime;
 
     switch (m_durationType) {
@@ -10403,6 +10406,11 @@ BOOL CGameEffectDamageMod::ApplyEffect(CGameSprite* pSprite)
     switch (m_dwFlags) {
     case 0:
         pSprite->GetDerivedStats()->m_nDamageBonus += static_cast<SHORT>(m_effectAmount);
+#ifdef IWD2R_IWD2EE
+        if (IWD2EE_SEAM_TEST(0x4B524C, "IEex_Opcode_Patch.lua:74", ::iwd2ee::RulesOn())) {
+            break;
+        }
+#endif
         if (pSprite->GetDerivedStats()->m_nDamageBonus > 20) {
             pSprite->GetDerivedStats()->m_nDamageBonus = 20;
         }
@@ -19498,6 +19506,20 @@ BOOL CGameEffectModifyData::ApplyEffect(CGameSprite* pSprite)
     return FALSE;
 }
 
+void CGameEffectModifyData::OnAddSpecific(CGameSprite* pSprite)
+{
+    if (::iwd2ee::g_iwd2eeActive) {
+        ::iwd2ee::ModifyData(this, pSprite, 1);
+    }
+}
+
+void CGameEffectModifyData::OnRemove(CGameSprite* pSprite)
+{
+    if (::iwd2ee::g_iwd2eeActive) {
+        ::iwd2ee::ModifyData(this, pSprite, -1);
+    }
+}
+
 CGameEffectScreenEffects::CGameEffectScreenEffects(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
     : CGameEffectIWD2EEInert(effect, source, sourceID, target)
 {
@@ -19510,5 +19532,14 @@ CGameEffect* CGameEffectScreenEffects::Copy()
     delete effect;
     copy->CopyFromBase(this);
     return copy;
+}
+
+// IEex_Opcode_Patch.lua:274-322.
+BOOL CGameEffectScreenEffects::ApplyEffect(CGameSprite* pSprite)
+{
+    if (::iwd2ee::g_iwd2eeActive) {
+        ::iwd2ee::ScreenEffects(this, pSprite);
+    }
+    return TRUE;
 }
 #endif

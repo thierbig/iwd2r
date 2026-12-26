@@ -5,8 +5,6 @@
 // The start-up order, the two Lua states and the opcode are IEex's
 // (IEex_Core_Patch.lua, IEex_Opcode_Patch.lua, by Bubb and the IWD2EE team;
 // docs/THIRD_PARTY.md); no code is copied.
-#include "Iwd2eeSeam.h"
-
 #include <bitset>
 #include <cstdio>
 #include <cstdlib>
@@ -19,6 +17,8 @@
 #include <vector>
 
 #include <SDL3/SDL_filesystem.h>
+
+#include "Iwd2eeSeam.h"
 
 #include "C2DArray.h"
 #include "CAIAction.h"
@@ -41,10 +41,13 @@
 #include "CVariableHash.h"
 #include "CtrlAltDelete.h"
 #include "IcewindMisc.h"
+#include "ieex/engine_host.h"
 #include "ieex/runtime.h"
 #include "platform/script.h"
 
 namespace iwd2ee {
+
+thread_local bool t_originalUsable = false;
 
 namespace {
 
@@ -67,6 +70,15 @@ namespace {
     // IWD2R_IWD2EE_OPCODES=all runs every one (to find what is missing),
     // none keeps all of them inert.
     const char* const kReadyFunctions[] = { "B3FEAT", "EXDAMAGE" };
+
+    // ready, all or none (IWD2R_IWD2EE_OPCODES); none also stops the rules'
+    // seams, so a save goes through the engine as in the vanilla game.
+    const std::string& Mode()
+    {
+        static const char* const env = std::getenv("IWD2R_IWD2EE_OPCODES");
+        static const std::string mode = env == nullptr ? "ready" : env;
+        return mode;
+    }
 
     std::string Lower(std::string s)
     {
@@ -288,7 +300,12 @@ namespace {
         });
         rt.bind_call(0x5B9D20, "CInfGame::CheckIfSpriteCanUseItem", CheckItemUsable);
         // The name IEex keeps the unhooked function under.
-        rt.native_label("CInfGame::CheckItemUsable", CheckItemUsable);
+        rt.native_label("CInfGame::CheckItemUsable", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            t_originalUsable = true;
+            const Addr usable = CheckItemUsable(r, a, ecx);
+            t_originalUsable = false;
+            return usable;
+        });
 
         // -- strings
 
@@ -671,6 +688,8 @@ void DetectInstall()
         std::fprintf(stderr, "iwd2r: IWD2EE install, but iwd2r's IWD2EE Lua is not in %s; rules not active\n", dir.c_str());
         return;
     }
+    g_options.all_ready = Mode() == "all";
+    g_options.ready.assign(std::begin(kReadyFunctions), std::end(kReadyFunctions));
     ReadEvals();
     platform::script::SetCheckpointListener(OnCheckpoint);
     g_iwd2eeActive = true;
@@ -724,25 +743,33 @@ void OnGameThreadStart()
     Runtime::set_thread(2);
 }
 
-void InvokeLua(CGameEffect* pEffect, CGameSprite* pSprite)
+Runtime* EngineRuntime() { return g_runtime; }
+
+bool AsyncReady() { return g_asyncReady; }
+
+bool RulesOn() { return g_iwd2eeActive && Mode() != "none"; }
+
+bool FunctionReady(const std::string& name, const char* opcode)
 {
     if (!g_asyncReady) {
-        return;
+        return false;
     }
+    bool ready = Mode() == "all";
+    for (const char* f : kReadyFunctions) {
+        ready = ready || (Mode() == "ready" && name == f);
+    }
+    g_runtime->log().note(ready ? "opcode-called" : "opcode-inert", name, opcode, "");
+    return ready;
+}
+
+void InvokeLua(CGameEffect* pEffect, CGameSprite* pSprite)
+{
     BYTE res[RESREF_SIZE + 1] = {};
     pEffect->m_res.GetResRef(res);
     const std::string name = reinterpret_cast<const char*>(res);
-    static const char* const env = std::getenv("IWD2R_IWD2EE_OPCODES");
-    static const std::string mode = env == nullptr ? "ready" : env;
-    bool ready = mode == "all";
-    for (const char* f : kReadyFunctions) {
-        ready = ready || (mode == "ready" && name == f);
-    }
-    if (!ready) {
-        g_runtime->log().note("opcode-inert", name, "opcode 500 function not enabled yet", "");
+    if (!FunctionReady(name, "opcode 500")) {
         return;
     }
-    g_runtime->log().note("opcode-called", name, "opcode 500", "");
     g_runtime->call_effect(name, [&](std::vector<std::uint32_t>& args) {
         args.push_back(g_runtime->vas().view_of(pEffect));
         args.push_back(g_runtime->vas().view_of(static_cast<CGameObject*>(pSprite)));

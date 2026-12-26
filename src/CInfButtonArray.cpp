@@ -17,6 +17,9 @@
 #include "CUIManager.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // 0x851700
 const BYTE CInfButtonArray::STATE_NONE = 0;
@@ -4441,6 +4444,11 @@ BOOL CInfButtonArray::OnRButtonPressed(int buttonID)
         }
         break;
     case 114:
+#ifdef IWD2R_IWD2EE
+        if (IWD2EE_SEAM_TEST(0x594831, "IEex_Creature_Patch.lua:204", ::iwd2ee::RestrictActionbar(pSprite, m_buttonTypes[buttonID]))) {
+            break;
+        }
+#endif
         switch (m_buttonTypes[buttonID]) {
         case 2:
         case 3:

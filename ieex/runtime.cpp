@@ -797,6 +797,7 @@ Runtime::~Runtime()
 void Runtime::set_current(lua_State* L) { t_current = L; }
 
 void Runtime::set_thread(int id) { t_thread = id; }
+int Runtime::thread() { return t_thread; }
 
 lua_State* Runtime::state_for(Addr handle) const
 {
@@ -1053,6 +1054,14 @@ bool Runtime::boot_state(lua_State* L, const char* which)
     expose_all_in(L);
     lua_pushstring(L, which);
     lua_setglobal(L, "iwd2r_state");
+    if (!opt_.all_ready) {
+        lua_newtable(L);
+        for (const std::string& name : opt_.ready) {
+            lua_pushboolean(L, 1);
+            lua_setfield(L, -2, name.c_str());
+        }
+        lua_setglobal(L, "iwd2r_ready");
+    }
     const std::uint64_t errors = log_.count("lua-error") + log_.count("lua-syntax") + log_.count("file-missing");
     return run_file(L, "iwd2r_Boot.lua")
         && log_.count("lua-error") + log_.count("lua-syntax") + log_.count("file-missing") == errors;
@@ -1129,11 +1138,24 @@ bool Runtime::call_global(int which, const std::string& name, const std::vector<
 
 bool Runtime::call_effect(const std::string& name, const std::function<void(std::vector<std::uint32_t>&)>& args)
 {
-    std::lock_guard<std::recursive_mutex> lock(state_mutex_[1]);
-    Vas::Entry entry(vas_, 1);
+    return call_with(1, name, args);
+}
+
+bool Runtime::call_with(int which, const std::string& name,
+    const std::function<void(std::vector<std::uint32_t>&)>& args, std::vector<std::uint32_t>* results)
+{
+    std::lock_guard<std::recursive_mutex> lock(state_mutex_[which]);
+    Vas::Entry entry(vas_, which);
     std::vector<std::uint32_t> a;
     args(a);
-    return call_global(1, name, a);
+    return call_global(which, name, a, results);
+}
+
+void Runtime::enter(int which, const std::function<void()>& fn)
+{
+    std::lock_guard<std::recursive_mutex> lock(state_mutex_[which]);
+    Vas::Entry entry(vas_, which);
+    fn();
 }
 
 bool Runtime::eval(int which, const std::string& expr, std::string* out)

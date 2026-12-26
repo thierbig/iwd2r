@@ -23,6 +23,9 @@
 #include <cctype>
 #include <list>
 #include <string>
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // NOTE: I'm not sure where these constants belong.
 
@@ -932,6 +935,11 @@ BOOL IcewindCGameEffectSummon::ApplyEffect(CGameSprite* pSprite)
 
     CGameSprite* pCaster = field_18C;
     for (int i = 0; i < total; ++i) {
+#ifdef IWD2R_IWD2EE
+        if (IWD2EE_SEAM_TEST(0x55F787, "IEex_Opcode_Patch.lua:406", ::iwd2ee::BypassSummonLimit(this, pCaster))) {
+            // this summon does not count
+        } else
+#endif
         // re-lint: disable RE004 (address-derived in this tree: Icewind586B70::sub_586CA0 has no recovered name)
         if (!Icewind586B70::Instance()->sub_586CA0(pCaster)) {
             pCaster->FeedBack(CGameSprite::FEEDBACK_TOOMANYSUMMONED, 0, 0, 0, -1, 0, 0);
@@ -1127,6 +1135,9 @@ CGameSprite* IcewindCGameEffectSummon::SpawnFromResRef(const CString& resRef, co
     pSpawned->SetFacing(field_18C->GetDirection(field_18C->GetPos()));
     pSpawned->m_posStart = pSpawned->m_pos;
 
+#ifdef IWD2R_IWD2EE
+    if (!IWD2EE_SEAM_TEST(0x55FE99, "IEex_Opcode_Patch.lua:475", ::iwd2ee::OnAddSummonToLimit(this, field_18C, pSpawned)))
+#endif
     Icewind586B70::Instance()->sub_586D60(field_18C, pSpawned);
 
     CMessage* pMessage = new CMessageAddSummonLink(pSpawned->m_id,
