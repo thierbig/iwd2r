@@ -1122,6 +1122,8 @@ class World:
         over = self.case.get('slots', {}).get((typ, slot)) or self.case.get('slots', {}).get(slot)
         if over:
             return over[0], over[1], f'{typ}->vt[{slot:#x}]', ''
+        if self.side == 'orig' and typ.endswith('VariableHash') and slot in (4, 8):
+            slot = 12 - slot                   # our compiler puts two virtuals of one name the other way round
         cls = typ
         names = by_address(self.case['map'])
         pub = _publics(self.case['map'])
