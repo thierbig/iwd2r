@@ -114,6 +114,23 @@ TEST_CASE("auto-pause bits without a name stay")
     CHECK(ini.Get("Game Options", "Auto Pause State") == std::string("2049"));
 }
 
+TEST_CASE("a new player's game pauses for enemies and traps only")
+{
+    IniFile ini;
+    ini.Parse("[Game Options]\nSubtitles=1\n");
+    Settings settings;
+    settings.FromIni(ini);
+    settings.ToIni(ini, {});
+    CHECK(ini.Get("Game Options", "Auto Pause State") == std::string("512"));
+    CHECK(ini.Get("Game Options", "Pause On Trap") == std::string("1"));
+
+    ini.Parse("[Game Options]\nAuto Pause State=0\nPause On Trap=0\n");
+    settings.FromIni(ini);
+    settings.ToIni(ini, {});
+    CHECK(ini.Get("Game Options", "Auto Pause State") == std::string("0"));
+    CHECK(ini.Get("Game Options", "Pause On Trap") == std::string("0"));
+}
+
 TEST_CASE("strange values in settings.json do no harm")
 {
     const auto json = Json::Parse(R"({ "resolution": "12x9", "ui_size": 99, "world_size": -3, "volumes": { "music": 5000 }, "sound": "yes", "auto_pause": ["nonsense"] })");

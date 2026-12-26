@@ -42,7 +42,8 @@ struct Settings {
     bool sound = true;
     // Music, voices, ambients, effects, movies; kept while the sound is off.
     std::array<int, 5> volumes { { 100, 100, 100, 100, 85 } };
-    std::array<bool, 10> pause {};
+    // An enemy sighted (the start of a fight) and a trap found.
+    std::array<bool, 10> pause { { true, false, false, false, false, false, false, false, false, true } };
 
     // Reads what is there; everything else keeps its value.
     void FromJson(const Json& json);
