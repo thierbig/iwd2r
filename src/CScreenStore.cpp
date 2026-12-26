@@ -8308,6 +8308,10 @@ BOOL CUIControlButtonStoreRequesterItem::Render(BOOL bForce)
 
     CVidMode* pVidMode = g_pBaldurChitin->GetCurrentVideoMode();
 
+    if (m_resRef == "") {
+        return FALSE;
+    }
+
     // NOTE: Uninline.
     vcIcon.SetResRef(m_resRef, m_pPanel->m_pManager->m_bDoubleSize, TRUE, TRUE);
 
