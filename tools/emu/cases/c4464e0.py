@@ -5,7 +5,7 @@ basic blocks of the original.
 """
 import world
 
-CASE = world.case(0x4464E0, 1027, 'CDerivedStats', 'CDerivedStats::operator+=')
+CASE = world.case(0x4464E0, 1027, 'CDerivedStats', 'CDerivedStats::operator+=', ours=('map', '??YCDerivedStats@@QAEAAV0@ABV0@@Z'))
 
 SETS = {
     'draw-0': {'seed': 0},
