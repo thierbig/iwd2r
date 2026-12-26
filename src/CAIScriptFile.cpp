@@ -2287,7 +2287,9 @@ CString CAIScriptFile::ReadAfterChar(const CString& sLine, char c)
     if (index >= 0) {
         sString = sLine.Right(sLine.GetLength() - index - 1);
     } else {
-        sString = sLine;
+        // The original copies sLine straight into the caller's return slot
+        // here (0x41e02d-0x41e041, one CString copy-ctor, no operator=).
+        return sLine;
     }
 
     return sString;
