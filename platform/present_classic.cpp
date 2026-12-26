@@ -1,4 +1,7 @@
+#define NOMINMAX
 #include "platform/present_backend.h"
+
+#include <algorithm>
 
 namespace platform::present {
 
@@ -29,6 +32,12 @@ namespace {
             overlayWidth_ = 0;
             overlayHeight_ = 0;
             overlayVersion_ = 0;
+            if (worldTexture_) {
+                SDL_DestroyTexture(worldTexture_);
+                worldTexture_ = nullptr;
+            }
+            worldTextureWidth_ = 0;
+            worldTextureHeight_ = 0;
             if (texture_) {
                 SDL_DestroyTexture(texture_);
                 texture_ = nullptr;
@@ -45,6 +54,8 @@ namespace {
         bool BeginFrame() override
         {
             frameReady_ = false;
+            worldWidth_ = 0;
+            worldHeight_ = 0;
             return window_ != nullptr;
         }
 
@@ -106,6 +117,47 @@ namespace {
                 src.w * s * px, src.h * s * py };
             SDL_RenderTexture(renderer_, texture_, &src, &dst);
             Place(region.frame, dst, region.ui);
+        }
+
+        bool Filters() const override { return false; }
+
+        void UploadWorld(const uint32_t* xrgb, int w, int h, int pitch) override
+        {
+            if (!frameReady_)
+                return;
+            if (worldTexture_ && (worldTextureWidth_ < w || worldTextureHeight_ < h)) {
+                SDL_DestroyTexture(worldTexture_);
+                worldTexture_ = nullptr;
+            }
+            if (!worldTexture_) {
+                worldTextureWidth_ = std::max(w, worldTextureWidth_);
+                worldTextureHeight_ = std::max(h, worldTextureHeight_);
+                worldTexture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, worldTextureWidth_, worldTextureHeight_);
+                if (!worldTexture_)
+                    return;
+            }
+            const SDL_Rect r = { 0, 0, w, h };
+            SDL_UpdateTexture(worldTexture_, &r, xrgb, pitch);
+            worldWidth_ = w;
+            worldHeight_ = h;
+        }
+
+        void DrawWorld(const SDL_FRect& dest, const RECT& clip, Filter filter) override
+        {
+            if (!frameReady_ || !worldTexture_ || worldWidth_ <= 0)
+                return;
+            int lw = 0;
+            int lh = 0;
+            SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
+            SDL_GetRenderLogicalPresentation(renderer_, &lw, &lh, &mode);
+            SDL_SetRenderLogicalPresentation(renderer_, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+            SDL_SetTextureScaleMode(worldTexture_, filter == Filter::Smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+            const SDL_Rect r = { static_cast<int>(clip.left), static_cast<int>(clip.top), static_cast<int>(clip.right - clip.left), static_cast<int>(clip.bottom - clip.top) };
+            const SDL_FRect src = { 0.0f, 0.0f, static_cast<float>(worldWidth_), static_cast<float>(worldHeight_) };
+            SDL_SetRenderClipRect(renderer_, &r);
+            SDL_RenderTexture(renderer_, worldTexture_, &src, &dest);
+            SDL_SetRenderClipRect(renderer_, nullptr);
+            SDL_SetRenderLogicalPresentation(renderer_, lw, lh, mode);
         }
 
         bool OutputSize(int* w, int* h) override
@@ -276,6 +328,13 @@ namespace {
         SDL_ScaleMode textureScaleMode_ = SDL_SCALEMODE_LINEAR;
         bool frameReady_ = false;
         bool cleared_ = false;
+        // The world under the camera zoom: the texture only grows, the picture
+        // is its top left part.
+        SDL_Texture* worldTexture_ = nullptr;
+        int worldTextureWidth_ = 0;
+        int worldTextureHeight_ = 0;
+        int worldWidth_ = 0; // this frame's picture, 0 for none
+        int worldHeight_ = 0;
         SDL_Texture* overlayTexture_ = nullptr;
         int overlayWidth_ = 0;
         int overlayHeight_ = 0;

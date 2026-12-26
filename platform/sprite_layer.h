@@ -56,6 +56,9 @@ public:
     bool Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,
         int outW, int outH, const text::Overlay* text, const RECT& textDrawn);
     const text::Overlay& Result() const { return m_overlay; }
+    // The map and the creatures alone, over what out holds. Returns the
+    // rectangle it drew in.
+    RECT Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements, text::Overlay* out) const;
 
 private:
     void Fit(int frameW, int frameH);
@@ -87,6 +90,15 @@ bool Enabled();
 // picture is drawn on the AI thread (CInfGame::SynchronousUpdate) and must not
 // touch the layer the main thread may be showing.
 bool Drawing();
+// While one lives on the main thread, Drawing says no: what is drawn meanwhile
+// is not the world's.
+class Pause {
+public:
+    Pause();
+    ~Pause();
+    Pause(const Pause&) = delete;
+    Pause& operator=(const Pause&) = delete;
+};
 bool Toggle();
 
 // The factor for a World Scale: 2 at 2, 4 above. 0 at 1, where a frame

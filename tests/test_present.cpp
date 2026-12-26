@@ -4,6 +4,7 @@
 #include "platform/present.h"
 #include "platform/present_backend.h"
 #include "platform/sprite_layer.h"
+#include "platform/world_view.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,6 +12,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -801,6 +803,133 @@ TEST_CASE("rcas_sharpens_beside_saturated_channels", "[present]")
             CHECK(((sharp[i] >> 16) & 0xFFu) == red);
     }
     b->Shutdown();
+}
+
+namespace {
+
+constexpr int kViewW = 320;
+constexpr int kViewH = 200; // the lowest 40 rows of the frame are a panel
+
+platform::world_view::View ViewOf(const std::vector<uint32_t>& world, int w, int h, double zoom)
+{
+    platform::world_view::View view;
+    view.world = world.data();
+    view.width = w;
+    view.height = h;
+    view.pitch = w;
+    view.part = { 0, 0, w, h };
+    view.frame = { 0, 0, kViewW, 240 };
+    view.panels = { 40, kViewH, 280, 240 };
+    view.zoom = zoom;
+    return view;
+}
+
+// The frame with the world's small copy, a panel and one pointer pixel.
+std::vector<uint32_t> FrameWith(const platform::world_view::View& view)
+{
+    std::vector<uint32_t> frame(320 * 240, 0u);
+    platform::world_view::Put(view, frame.data(), 320);
+    for (int y = kViewH; y < 240; y++)
+        std::fill_n(frame.begin() + y * 320 + 40, 240, 0x00123456u);
+    frame[50 * 320 + 60] = 0x00FEDCBAu;
+    return frame;
+}
+
+}
+
+TEST_CASE("a zoomed world is drawn from its own pixels, the frame's things over it", "[present][zoom]")
+{
+    namespace world_view = platform::world_view;
+    for (const BackendKind kind : { BackendKind::Classic, BackendKind::Gpu }) {
+        OffscreenVideo video;
+        REQUIRE(video.ok);
+        present::SetWindowScale(2);
+        SDL_Window* window = SDL_CreateWindow("zoom", 640, 480, 0);
+        REQUIRE(window != nullptr);
+        present::SetBackend(kind);
+        present::SetPresentTarget(window);
+        if (present::ActiveBackend() != kind) {
+            SDL_DestroyWindow(window);
+            WARN("no " << (kind == BackendKind::Gpu ? "gpu" : "classic") << " presenter");
+            continue;
+        }
+        present::SetFilter(Filter::Sharp);
+        INFO((kind == BackendKind::Gpu ? "gpu" : "classic"));
+
+        // Half as large on an output twice the frame: a world pixel is an
+        // output pixel, although the frame has only every other one.
+        const std::vector<uint32_t> world = Distinct(640, 480);
+        world_view::View view = ViewOf(world, 640, 480, 0.5);
+        const std::vector<uint32_t> frame = FrameWith(view);
+        CHECK(frame[0] == world[641]);
+        const std::vector<uint32_t> plain = frame;
+        world_view::NewFrame();
+        present::SetPrimary(&plain, 320, 240);
+        present::Present(plain.data(), 320, 240, 320 * 4);
+        std::vector<uint32_t> out;
+        int w = 0;
+        int h = 0;
+        REQUIRE(present::ReadbackPresented(&out, &w, &h));
+        REQUIRE(w == 640);
+        REQUIRE(h == 480);
+        int wrong = 0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                uint32_t want = world[static_cast<size_t>(y * 640 + x)];
+                if (y >= 2 * kViewH && x >= 80 && x < 560)
+                    want = 0x00123456u;
+                if (y / 2 == 50 && x / 2 == 60)
+                    want = 0x00FEDCBAu;
+                wrong += (out[static_cast<size_t>(y * w + x)] & 0xFFFFFFu) != want;
+            }
+        }
+        CHECK(wrong == 0);
+
+        // The next frame has no view: it is the frame alone.
+        present::SetFilter(Filter::Nearest);
+        world_view::NewFrame();
+        CHECK(world_view::Shown() == nullptr);
+        present::Present(plain.data(), 320, 240, 320 * 4);
+        REQUIRE(present::ReadbackPresented(&out, &w, &h));
+        CHECK(Mismatches(out, Upscaled(plain, 320, 240, 2)) == 0);
+
+        // Larger, and off the pixels by a half: a flat colour stays flat up to
+        // every edge, on both presenters.
+        const std::vector<uint32_t> flat(640 * 480, 0x00406080u);
+        view = ViewOf(flat, 640, 480, 1.25);
+        view.part = { 0, 0, 257, 193 };
+        view.left = 0.4;
+        view.top = 0.4;
+        const std::vector<uint32_t> larger = FrameWith(view);
+        present::SetPrimary(&larger, 320, 240);
+        present::SetPrimary(&larger, 320, 240);
+        present::SetFilter(Filter::Sharp);
+        world_view::NewFrame();
+        present::Present(larger.data(), 320, 240, 320 * 4);
+        REQUIRE(present::ReadbackPresented(&out, &w, &h));
+        wrong = 0;
+        for (int y = 0; y < 2 * kViewH; y++) {
+            for (int x = 0; x < w; x++) {
+                if (y / 2 != 50 || x / 2 != 60)
+                    wrong += (out[static_cast<size_t>(y * w + x)] & 0xFFFFFFu) != 0x00406080u;
+            }
+        }
+        CHECK(wrong == 0);
+        world_view::Clear();
+        present::SetPresentTarget(nullptr);
+        SDL_DestroyWindow(window);
+    }
+}
+
+TEST_CASE("the view's corner falls on whole output pixels", "[present][zoom]")
+{
+    using platform::world_view::Snapped;
+    CHECK(Snapped(100, 1, 2) == 100);
+    for (const double zoom : { 0.5, 0.57, 0.8, 1.25, 1.5 }) {
+        const double at = Snapped(123.4567, zoom, 2) * zoom * 2;
+        CHECK(std::abs(at - std::round(at)) < 1e-6);
+        CHECK(std::abs(Snapped(123.4567, zoom, 2) - 123.4567) <= 0.5 / (zoom * 2) + 1e-9);
+    }
 }
 
 TEST_CASE("presenter settings parse", "[present]")
