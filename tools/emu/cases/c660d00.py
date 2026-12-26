@@ -9,6 +9,8 @@ No set reaches 0x660F2D, 0x660F3B, 0x66104D, 0x661051, 0x66118A
 
 Left out: a game without a host (-1), whose number the original hands on as
 255.
+
+Without the fix (commit ab9ad646a) the sets draw-4, draw-5 differ.
 """
 import world
 
