@@ -914,7 +914,7 @@ void CScreenInventory::SetErrorString(STRREF strError, COLORREF rgb)
 void CScreenInventory::UpdatePersonalItemStatus(LONG nCharacterId)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    SHORT nPortrait = GetSelectedCharacter();
+    SHORT nPortrait = m_nSelectedCharacter;
     if (pGame->GetCharacterId(nPortrait) == nCharacterId) {
         if (GetTopPopup() != NULL) {
             switch (GetTopPopup()->m_nID) {
@@ -1044,7 +1044,7 @@ LONG CScreenInventory::FetchGroundPile(SHORT nPortraitId, BOOL bEvenIfDead)
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
 
-    if (pArea == NULL || !bEvenIfDead && nHP <= 0) {
+    if (pArea == NULL || (!bEvenIfDead && nHP <= 0)) {
         return CGameObjectArray::INVALID_INDEX;
     }
 
@@ -1670,7 +1670,7 @@ void CScreenInventory::ResetAbilitiesPanel(CUIPanel* pPanel)
             if (pItem != NULL) {
                 pItem->Demand();
                 ITEM_ABILITY* ability = pItem->GetAbility(0);
-                if (ability != NULL && ability->type == 4) {
+                if (ability != NULL && (ability->type & 0xFF) == 4) {
                     abilityNum = -1;
                 }
                 pItem->Release();
@@ -2198,7 +2198,7 @@ BOOL CScreenInventory::IsAbilitiesButtonActive()
         if (1) {
             pItem->Demand();
             ITEM_ABILITY* pAbility = pItem->GetAbility(0);
-            if (pAbility != NULL && pAbility->type == 4) {
+            if (pAbility != NULL && (pAbility->type & 0xFF) == 4) {
                 pItem->Release();
                 break;
             }
@@ -3576,6 +3576,9 @@ void CScreenInventory::PlaySwapSound(CItem* pOldItem, CItem* pNewItem)
         case 73:
             PlayGUISound(RESREF_SOUND_8CB1B0);
             break;
+        default:
+            PlayGUISound(RESREF_SOUND_EQUIP_TAKE_GENERIC);
+            break;
         }
     }
 }
@@ -4682,11 +4685,20 @@ void CScreenInventory::UpdateAppearance()
     // NOTE: Uninline.
     LONG nCharacterId = pGame->GetCharacterId(nPortrait);
 
+    // DEVIATION: the exe takes a share, which does nothing on this thread. The
+    // sprite wears the inventory's animation below, and the world could still be
+    // drawing it: the draw demanded one picture and released another, which left
+    // a use count too low and crashed a later draw. The deny waits for the draw.
+    // The lock comes first, as in TimerAsynchronousUpdate: the slots'
+    // Render waits for the sprite while it holds the lock.
+    CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+    renderLock.Lock(INFINITE);
+
     CGameSprite* pSprite;
 
     BYTE rc;
     do {
-        rc = pGame->GetObjectArray()->GetShare(nCharacterId,
+        rc = pGame->GetObjectArray()->GetDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             reinterpret_cast<CGameObject**>(&pSprite),
             INFINITE);
@@ -4694,9 +4706,6 @@ void CScreenInventory::UpdateAppearance()
 
     if (rc == CGameObjectArray::SUCCESS) {
         if ((pSprite->m_derivedStats.m_generalState & STATE_DEAD) == 0) {
-            CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
-            renderLock.Lock(INFINITE);
-
             // NOTE: Uninline.
             m_animation.SetAnimationType(pSprite->GetBaseStats()->m_animationType,
                 pSprite->GetBaseStats()->m_colors,
@@ -4722,14 +4731,14 @@ void CScreenInventory::UpdateAppearance()
 
             // NOTE: Uninline.
             m_animation.SetSequence(pSprite->GetIdleSequence());
-
-            renderLock.Unlock();
         }
 
-        pGame->GetObjectArray()->ReleaseShare(nCharacterId,
+        pGame->GetObjectArray()->ReleaseDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
     }
+
+    renderLock.Unlock();
 }
 
 // 0x62F100
@@ -4741,11 +4750,15 @@ void CScreenInventory::BeginSwap()
     // NOTE: Uninline.
     LONG nCharacterId = pGame->GetCharacterId(nPortrait);
 
+    // DEVIATION: a share in the exe; see UpdateAppearance.
+    CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+    renderLock.Lock(INFINITE);
+
     CGameSprite* pSprite;
 
     BYTE rc;
     do {
-        rc = pGame->GetObjectArray()->GetShare(nCharacterId,
+        rc = pGame->GetObjectArray()->GetDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             reinterpret_cast<CGameObject**>(&pSprite),
             INFINITE);
@@ -4753,21 +4766,18 @@ void CScreenInventory::BeginSwap()
 
     if (rc == CGameObjectArray::SUCCESS) {
         if ((pSprite->m_derivedStats.m_generalState & STATE_DEAD) == 0) {
-            CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
-            renderLock.Lock(INFINITE);
-
             CGameAnimationType* animation = pSprite->m_animation.m_animation;
             pSprite->m_animation.m_animation = m_animation.m_animation;
             pSprite->UnequipAll(TRUE);
             pSprite->m_animation.m_animation = animation;
-
-            renderLock.Unlock();
         }
 
-        pGame->GetObjectArray()->ReleaseShare(nCharacterId,
+        pGame->GetObjectArray()->ReleaseDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
     }
+
+    renderLock.Unlock();
 }
 
 // 0x62F230
@@ -4779,11 +4789,15 @@ void CScreenInventory::EndSwap()
     // NOTE: Uninline.
     LONG nCharacterId = pGame->GetCharacterId(nPortrait);
 
+    // DEVIATION: a share in the exe; see UpdateAppearance.
+    CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+    renderLock.Lock(INFINITE);
+
     CGameSprite* pSprite;
 
     BYTE rc;
     do {
-        rc = pGame->GetObjectArray()->GetShare(nCharacterId,
+        rc = pGame->GetObjectArray()->GetDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             reinterpret_cast<CGameObject**>(&pSprite),
             INFINITE);
@@ -4791,21 +4805,18 @@ void CScreenInventory::EndSwap()
 
     if (rc == CGameObjectArray::SUCCESS) {
         if ((pSprite->m_derivedStats.m_generalState & STATE_DEAD) == 0) {
-            CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
-            renderLock.Lock(INFINITE);
-
             CGameAnimationType* animation = pSprite->m_animation.m_animation;
             pSprite->m_animation.m_animation = m_animation.m_animation;
             pSprite->EquipAll(TRUE);
             pSprite->m_animation.m_animation = animation;
-
-            renderLock.Unlock();
         }
 
-        pGame->GetObjectArray()->ReleaseShare(nCharacterId,
+        pGame->GetObjectArray()->ReleaseDeny(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
     }
+
+    renderLock.Unlock();
 }
 
 // 0x62F360
@@ -6381,6 +6392,11 @@ CUIControlButtonInventoryAppearance::~CUIControlButtonInventoryAppearance()
 {
 }
 
+// 0x71E750
+void CUIControlButtonInventoryAppearance::OnMouseMove(CPoint pt)
+{
+}
+
 // 0x62E770
 BOOL CUIControlButtonInventoryAppearance::OnLButtonDown(CPoint pt)
 {
@@ -7164,9 +7180,6 @@ BOOL CUIControlButtonInventoryRequesterItem::Render(BOOL bForce)
         y += (m_size.cy - nHeight) / 2;
     }
 
-    CSize iconSize;
-    vcIcon.GetCurrentFrameSize(iconSize, FALSE);
-
     CRect rFrame(x, y, x + nWidth, y + nHeight);
 
     CRect rClip;
@@ -7239,9 +7252,6 @@ void CUIControlButtonInventoryRequesterCancel::OnLButtonClick(CPoint pt)
 CUIControlButtonInventoryRequesterPlusMinus::CUIControlButtonInventoryRequesterPlusMinus(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButtonPlusMinus(panel, controlInfo)
 {
-    STR_RES strRes;
-    g_pBaldurChitin->GetTlkTable().Fetch(13727, strRes);
-    SetText(strRes.szText);
 }
 
 // 0x6338C0
@@ -7446,8 +7456,8 @@ BOOL CUIControlButtonInventoryHistoryIcon::Render(BOOL bForce)
         rClip.IntersectRect(rFrame, m_rDirty);
 
         vcIcon.Render(0,
-            ptCenter.x + (m_size.cx - frameSize.cx) / 2,
-            ptCenter.y + (m_size.cy - frameSize.cy) / 2,
+            x + ptCenter.x + (m_size.cx - frameSize.cx) / 2,
+            y + ptCenter.y + (m_size.cy - frameSize.cy) / 2,
             rClip,
             NULL,
             0,

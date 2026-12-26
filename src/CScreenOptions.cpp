@@ -2616,7 +2616,7 @@ void CUIControlButtonOptionsGameCommand::OnLButtonClick(CPoint pt)
                 UTIL_ASSERT(pKeymaps != NULL);
 
                 pKeymaps->StartKeymaps();
-                pEngine->SelectEngine(pKeymaps);
+                pKeymaps->SelectEngine(pKeymaps);
                 pKeymaps->m_bFromMainMenu = pEngine->m_bFromMainMenu;
             }
             break;

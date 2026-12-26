@@ -1,0 +1,25 @@
+"""0x7526D0 CGameSprite::RandomFly, in a made-up world (tools/emu/world.py).
+
+10 sets, found by the search in that module; they reach 79 of the 83
+basic blocks of the original.
+"""
+import world
+
+CASE = world.case(0x7526D0, 1706, 'CGameSprite', 'CGameSprite::RandomFly', clean=True)
+
+SETS = {
+    'draw-0': {'seed': 0},
+    'draw-1': {'seed': 13},
+    'draw-2': {'seed': 2},
+    'draw-3': {'seed': 10},
+    'draw-4': {'seed': 14},
+    'draw-5': {'seed': 1},
+    'draw-6': {'seed': 8},
+    'draw-7': {'seed': 21},
+    'draw-8': {'seed': 3},
+    'draw-9': {'seed': 4},
+}
+
+
+def build(side, inp, pe, addrs, ctx):
+    return world.build(CASE, side, inp, pe, addrs, ctx)

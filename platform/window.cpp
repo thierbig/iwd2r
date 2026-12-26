@@ -6,11 +6,14 @@
 #include "platform/window.h"
 #include "platform/crash.h"
 
+#include "platform/creature_pack.h"
 #include "platform/data_dir.h"
 #include "platform/input_settings.h"
+#include "platform/movie.h"
 #include "platform/present.h"
 #include "platform/replay.h"
 #include "platform/script.h"
+#include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/win32_api.h"
 
@@ -373,6 +376,22 @@ void Translate(const SDL_Event& e, bool& displayChanged)
                 std::fprintf(stderr, "text: %s\n", platform::text::Toggle() ? "scalable" : "classic");
             return;
         }
+        // Ctrl+Shift+C switches the smooth creatures (platform/sprite_layer.h);
+        // not a key press either.
+        if (e.key.scancode == SDL_SCANCODE_C && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
+            if (!e.key.repeat) {
+                std::fprintf(stderr, "creatures: %s\n", platform::sprites::Toggle() ? "smooth" : "classic");
+                if (platform::creature_pack::HasFolder())
+                    std::fprintf(stderr, "%s\n", platform::creature_pack::Report().c_str());
+            }
+            return;
+        }
+        // Ctrl+Shift+M switches the HD pack's maps (platform/map_layer.h).
+        if (e.key.scancode == SDL_SCANCODE_M && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
+            if (!e.key.repeat)
+                std::fprintf(stderr, "maps: %s\n", platform::map_layer::Toggle() ? "HD" : "original");
+            return;
+        }
         // Auto-repeat is not a new press: the engine times its own repeat.
         if (!e.key.repeat)
             MarkKeyPressed(e.key.scancode);
@@ -420,6 +439,8 @@ void PumpEvents()
     // The engine switches screens (world, full UI) and the world screen its
     // view size between pumps; the regions follow before the next present.
     RefreshRegions();
+    if (platform::movie::TakeDue())
+        platform::present::MarkPrimaryDirty();
     platform::present::PresentIfDirty();
     CheckSmoke();
     // The control channel and the script run once per presented frame (the
@@ -466,6 +487,9 @@ bool InitScreen(int width, int height, int scale, int uiScale)
     UiRegions().uiScale = uiScale >= 1 ? uiScale : platform::present::WindowScale();
     RefreshRegions();
     SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
+    // A borderless fullscreen window stays put when another window takes
+    // focus (alt-tab); see CloseWindow.
+    SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
     if (!VideoUp() && !SDL_Init(SDL_INIT_VIDEO))
         return false;
     RefreshDesktopSize();
@@ -571,6 +595,9 @@ HWND CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD style,
     // SDL would otherwise add SDL_EVENT_QUIT to the last window's close
     // request, and the engine would see two WM_CLOSE (two confirmations).
     SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
+    // A borderless fullscreen window stays put when another window takes
+    // focus (alt-tab); see CloseWindow.
+    SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
     if (!VideoUp() && !SDL_Init(SDL_INIT_VIDEO))
         return NULL;
 
@@ -603,7 +630,13 @@ HWND CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD style,
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, (style & WS_POPUP) != 0);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, (style & WS_VISIBLE) == 0);
-    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_ALWAYS_ON_TOP_BOOLEAN, (exStyle & WS_EX_TOPMOST) != 0);
+    // iwd2r deviation: the engine creates its window WS_EX_TOPMOST
+    // (CChitin.cpp, as the original's exclusive fullscreen needed). Honoured,
+    // our borderless window stayed drawn over every other window, so alt-tab
+    // moved focus but never showed what it switched to. The window is created
+    // normal; an explicit SetWindowPos(HWND_TOPMOST) is still honoured.
+    (void)exStyle;
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_ALWAYS_ON_TOP_BOOLEAN, false);
     SDL_Window* window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
     if (!window)
@@ -1115,8 +1148,17 @@ int MessageBoxA(HWND hWnd, LPCSTR text, LPCSTR caption, UINT type)
 
 BOOL CloseWindow(HWND hWnd)
 {
-    if (!Rec(hWnd))
+    WindowRecord* rec = Rec(hWnd);
+    if (!rec)
         return FALSE;
+    // iwd2r deviation: the engine's only caller is CChitin::OnAltTab, which
+    // minimizes a fullscreen window when it loses focus, as the exclusive
+    // display mode of 2002 required. Our fullscreen is a borderless window
+    // over the desktop: minimizing it on alt-tab only makes it vanish and
+    // fight for focus on the way back. Leave it in place (the engine still
+    // pauses on WM_ACTIVATEAPP); a windowed game still minimizes.
+    if (rec->window && (SDL_GetWindowFlags(rec->window) & SDL_WINDOW_FULLSCREEN))
+        return TRUE;
     ShowWindow(hWnd, SW_MINIMIZE);
     return TRUE;
 }

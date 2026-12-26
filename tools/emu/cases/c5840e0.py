@@ -73,7 +73,7 @@ CASE = {
         'sag_orig': 0x7FB967,
         'sag_ours': ('map', '?SetAtGrow@CDWordArray@@QAEXHI@Z'),
         'isdigit_orig': 0x7E93D9, 'isdigit_ours': ('import', 'isdigit'),
-        'atoi_orig': 0x7E7B8E, 'atoi_ours': ('import', 'atoi'),
+        'atoi_orig': 0x7E7B8E, 'atoi_ours': ('map', '?iwd2r_atol@@YAHPBD@Z'),
     },
 }
 
@@ -243,7 +243,7 @@ def build(side, inp, pe, addrs, ctx):
                 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
                 'rets': list(sim['digs']) or [0]})
     m.add_stub({'name': 'atoi',
-                'kind': 'iat' if side == 'ours' else 'code',
+                'kind': 'code',
                 'addr': addrs['atoi_' + side],
                 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
                 'rets': list(sim['atois']) or [0]})

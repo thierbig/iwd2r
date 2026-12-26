@@ -2,6 +2,7 @@
 #define CMESSAGE_H_
 
 #include "mfc.h"
+#include "compat/exe_container.h"
 
 #include <bitset>
 #include <list>
@@ -901,6 +902,7 @@ public:
     SHORT GetCommType() override;
     BYTE GetMsgType() override;
     BYTE GetMsgSubType() override;
+    void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
 
@@ -1375,6 +1377,7 @@ public:
     SHORT GetCommType() override;
     BYTE GetMsgType() override;
     BYTE GetMsgSubType() override;
+    void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
 
@@ -2027,9 +2030,7 @@ public:
     CMessage97(LONG caller, LONG target, INT nScript, const CResRef& resScript);
     SHORT GetCommType() override;
     BYTE GetMsgType() override;
-    // GetMsgSubType (0x4F6C80) stays undeclared here: 0x4F6C80 is parked
-    // (docs/wso/import-parked/4F6C80.json), and the slot falls back to the
-    // defined base CMessage::GetMsgSubType (src/CMessage.cpp:7602).
+    BYTE GetMsgSubType() override;
     void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
@@ -2301,12 +2302,13 @@ public:
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
 
-    CResRef m_store;
+    /* 000C */ CResRef m_store;
 };
 
 class CMessageSetProtagonist : public CMessage {
 public:
-    CMessageSetProtagonist(LONG nId, LONG caller, LONG target);
+    // exe arg order (see the ctor in CMessage.cpp): caller, target, nId
+    CMessageSetProtagonist(LONG caller, LONG target, LONG nId);
     SHORT GetCommType() override;
     BYTE GetMsgType() override;
     BYTE GetMsgSubType() override;
@@ -2319,7 +2321,8 @@ public:
 
 class CMessageStartCombatMusic : public CMessage {
 public:
-    CMessageStartCombatMusic(int slot, LONG caller, LONG target);
+    // exe arg order (see the ctor in CMessage.cpp): caller, target, slot
+    CMessageStartCombatMusic(LONG caller, LONG target, int slot);
     SHORT GetCommType() override;
     BYTE GetMsgType() override;
     BYTE GetMsgSubType() override;
@@ -2340,7 +2343,7 @@ public:
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
 
-    CResRef m_store;
+    /* 000C */ CResRef m_store;
 };
 
 // NOTE: The name is inferred - the original symbol is unknown;
@@ -2401,6 +2404,10 @@ public:
     ~CMessageSpellLevelImmumityUpdate() override;
     SHORT GetCommType() override;
     BYTE GetMsgType() override;
+    // The original's slot holds 0x516D40, one body shared (/OPT:ICF) with
+    // CMessageProjectileImmumityUpdate::GetMsgSubType: both return the
+    // spell-level immunities subtype (the byte at 0x84CF3F).
+    BYTE GetMsgSubType() override;
     void MarshalMessage(BYTE** pData, DWORD* dwSize) override;
     BOOL UnmarshalMessage(BYTE* pData, DWORD dwSize) override;
     void Run() override;
@@ -2697,7 +2704,7 @@ public:
     // padding is pinned as an explicit byte field to keep _Myhead/_Mysize
     // on the exe's offsets (the ctor 0x5152C0 byte-writes it).
     /* 000C */ BYTE m_anAllocator[4];
-    /* 0010 */ std::list<CMessage*> m_messages;
+    /* 0010 */ ExeList<CMessage*> m_messages;
 };
 
 // A message removing an item from a player's inventory slot.

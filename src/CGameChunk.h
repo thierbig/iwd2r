@@ -39,7 +39,7 @@ public:
 // CGameAnimationType::SetAnimationType (an effect animation ID and colour
 // range values) facing its velocity, and a sound it plays now and then
 // (one chance in 200 a tick). CGameObject85BFE8 and the cloud projectiles
-// (0x52E4D0, 0x52EC80, not ported) make them.
+// (0x52E4D0, 0x52EC80) make them.
 class CGameObject85BF7C : public CGameObject {
 public:
     CGameObject85BF7C(USHORT animationID, BYTE* colorRangeValues, const CString& sSound, CGameArea* pArea, const CPoint& ptExact, LONG posZ, const CPoint& velocity, WORD nLife, BYTE nFade, BYTE nWallMode);
@@ -64,7 +64,7 @@ public:
 // hardcoded looks (a fire pillar, three clouds of effect animations 0x500,
 // 0x600 and 0x700, and 0x800) instead of an area projectile's
 // descriptions. Its particles throw CGameObject85BF7C pieces; it draws
-// nothing itself. Its callers (0x52E940, 0x52F1C0) are not ported.
+// nothing itself. Its callers are 0x52E940 and 0x52F1C0.
 class CGameObject85BFE8 : public CGameObject {
 public:
     class Particle {

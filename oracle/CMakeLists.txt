@@ -120,6 +120,21 @@ constexpr uint32_t kVanillaCrtRanges[][2] = {
         cases/ui_map.cpp
         cases/spellbook.cpp
         cases/ui_inventory.cpp
+        cases/world_remove_from_area.cpp
+        cases/world_objects_misc.cpp
+        cases/weather_particles.cpp
+        cases/world_renders.cpp
+        cases/world_object_ctors.cpp
+        cases/sound_mixer_music.cpp
+        cases/sound_properties.cpp
+        cases/weather.cpp
+        cases/sound_small.cpp
+        cases/sound_play.cpp
+        cases/sound_mixer_queue.cpp
+        cases/sound_mixer_lifecycle.cpp
+        cases/world_object_big.cpp
+        cases/sound_buffers.cpp
+        cases/sound_channel.cpp
         $<TARGET_OBJECTS:iwd2r_engine>)
     target_include_directories(iwd2r_oracle PRIVATE "${PROJECT_SOURCE_DIR}"
         "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}/generated")

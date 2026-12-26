@@ -154,6 +154,10 @@ CMemINISection* CMemINI::GetSection(const CString& sectionName)
         CMemINISection* section = reinterpret_cast<CMemINISection*>(GetNext(pos));
         if (section != NULL) {
             if (section->GetSectionName().CompareNoCase(sectionName) == 0) {
+                // exe 0x6a0e7c mov [this+0x20], edi -- GetSection caches
+                // the hit for GetFast; the same store is inlined in
+                // GetFast at 0x6a0f23 (mov [ebx+0x20], esi).
+                mpLastSection = section;
                 return section;
             }
         }
@@ -177,9 +181,12 @@ int CMemINI::Load(const CString& source)
     }
 
     // NOTE: Uninline.
-    res.Rewind();
+    if (!res.Rewind()) {
+        return 0;
+    }
 
-    CMemINISection* section;
+    // No section yet (0x6A114E): a value above the first section is skipped.
+    CMemINISection* section = NULL;
     while (!res.IsEOF()) {
         CString str = res.GetLine();
         str.TrimLeft();
@@ -221,6 +228,9 @@ int CMemINI::Load(const CString& source)
         mpLastSection = reinterpret_cast<CMemINISection*>(GetHead());
     }
 
+    // The demand Rewind left on the file (0x6A1395).
+    res.Release();
+
     return values;
 }
 
@@ -236,10 +246,11 @@ CMemINIRes::CMemINIRes()
 }
 
 // NOTE: Inlined.
-void CMemINIRes::Rewind()
+BOOL CMemINIRes::Rewind()
 {
     mDataLength = GetDataSize();
     mpData = GetData();
+    return mpData != NULL;
 }
 
 // 0x6A1440
@@ -260,18 +271,22 @@ CString CMemINIRes::GetLine()
 
     CString str(reinterpret_cast<char*>(mpData + start), end - start);
 
-    while (end < mDataLength) {
-        if (mpData[end] != '\r' && mpData[end] != '\n') {
-            break;
+    if (end < mDataLength) {
+        while (end < mDataLength) {
+            if (mpData[end] != '\r' && mpData[end] != '\n') {
+                break;
+            }
+            end++;
         }
-        end++;
-    }
 
-    if (end >= mDataLength) {
+        if (end >= mDataLength) {
+            mEOF = TRUE;
+        }
+
+        mFilePosition = end;
+    } else {
         mEOF = TRUE;
     }
-
-    mFilePosition = end;
 
     return str;
 }

@@ -197,7 +197,7 @@ CASE = {
         'sub': 0x42A3F0,
         'sub_ours': ('map', '?sub_42A3F0@CBaldurMessage@@QAEEPAEIE@Z'),
         'del': 0x7FC984,
-        'del_ours': ('map', '??3@YAXPAXI@Z'),
+        'del_ours': ('map', '??_V@YAXPAX@Z'),
         'sleep': 0x84733C,
         'sleep_ours': ('map', '?SleepEx@@YAIIH@Z'),
         'ctd': 0x7FCC1A,

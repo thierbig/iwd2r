@@ -679,14 +679,14 @@ CPoint* CAIGroup::GetOffsets(SHORT formationType, SHORT nDirection, BOOL bAtLeas
     return pOffsets;
 }
 
-// x87 __ftol (0x7E812C): truncation toward zero, and the integer indefinite
-// 0x80000000 for a NaN or a value out of range.
+// x87 __ftol (0x7E812C): truncates to 64 bits (fistp qword) and returns the low
+// 32, so a NaN or a value out of range gives 0.
 static LONG Ftol(double value)
 {
-    if (!(value > -2147483649.0 && value < 2147483648.0)) {
-        return static_cast<LONG>(0x80000000u);
+    if (!(value >= -9223372036854775808.0 && value < 9223372036854775808.0)) {
+        return 0;
     }
-    return static_cast<LONG>(value);
+    return static_cast<LONG>(static_cast<LONGLONG>(value));
 }
 
 // NOTE: The name is a guess: turns each offset about the leader by
@@ -1818,6 +1818,13 @@ void CAIGroup::ClearActions()
     while (pos != NULL) {
         LONG memberId = static_cast<LONG>(reinterpret_cast<INT_PTR>(m_memberList.GetNext(pos)));
 
+        // exe 0x408757 (cmp edi,[0x851878]; the cell holds the
+        // INVALID_INDEX constant) / 0x40875f (je 0x408879): members
+        // holding INVALID_INDEX skip the deny handshake entirely.
+        if (memberId == CGameObjectArray::INVALID_INDEX) {
+            continue;
+        }
+
         CGameSprite* pSprite;
 
         BYTE rc;
@@ -1877,8 +1884,10 @@ void CAIGroup::GroupSetTarget(LONG iObject)
             // they are constructed just for the call which leads to pretty
             // ugly invocation.
             CAIAction leaderAction(CAIAction::ATTACK, target, 0, 0, 0);
+            // 0x408C61 pushes 0 for `override` here; the other two
+            // GroupAction calls (0x408A96, 0x408DFE) push 1.
             GroupAction(CAIAction(CAIAction::ATTACK, target, 0, 0, 0),
-                TRUE,
+                FALSE,
                 &leaderAction);
 
             g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(iObject,

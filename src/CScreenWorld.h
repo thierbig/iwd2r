@@ -309,6 +309,7 @@ class CUIControlButtonWorldContainerSlot : public CUIControlButton {
 public:
     CUIControlButtonWorldContainerSlot(CUIPanel* pPanel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButtonWorldContainerSlot() override;
+    BOOL OnLButtonDown(CPoint pt) override;
     BOOL Render(BOOL bForce) override;
     void OnLButtonClick(CPoint pt) override;
 };

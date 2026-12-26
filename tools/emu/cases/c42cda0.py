@@ -204,12 +204,12 @@ def build(side, inp, pe, addrs, ctx):
         assert bc['m_pEngineCreateChar'][0] == EXE_CH_CREATE, 'createchar'
         assert bc['m_pEngineLoad'][0] == EXE_CH_LOAD, 'engineload'
         # ADR 0002: ours has no m_pEngineMultiPlayer (exe 0x1c90), so
-        # m_pEngineConnection sits 4 lower than the exe's 0x1c98.  The
-        # member is never planted here -- both sides compare the active
+        # m_pEngineConnection now sits at the exe's 0x1c98 (field_1C90
+        # filler, f010d1752).  The
         # engine against a zero dword at their own offset -- but pin the
         # known shift so a future layout change surfaces HERE.
-        assert bc['m_pEngineConnection'][0] == EXE_CH_CONN - 4, \
-            'engineconnection (ADR-0002 -4 shift)'
+        assert bc['m_pEngineConnection'][0] == EXE_CH_CONN, \
+            'engineconnection (= exe since the field_1C90 filler)'
         mps = layout.our_offsets(pdb, 'CInfGame')['m_multiplayerSettings'][0]
         assert mps == 0x1BB2, 'm_multiplayerSettings (masked SetArb rcvr)'
         mps_ret = game + mps          # GetMultiplayerSettings stub ret

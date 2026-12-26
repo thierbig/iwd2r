@@ -118,11 +118,11 @@ public:
 // else. Against the base's 32-entry vtable 0x84D8B8 it overrides only
 // the deleting dtor (0x57F360 — the scalar half 0x57F380 is a jmp
 // straight to CProjectile's 0x51E9B0; ours implicit, the
-// CProjectile84DAD4 precedent) and DeliverEffects (0x57E1D0, not in
-// tree, left undeclared).
+// CProjectile84DAD4 precedent) and DeliverEffects (0x57E1D0).
 class CProjectile85112C : public CProjectile84D8B8 {
 public:
     CProjectile85112C();
+    /* 0078 */ void DeliverEffects() override; // 0x57E1D0
 };
 
 // Type 312's projectile (vtable 0x85133C): a memberless direct CProjectile

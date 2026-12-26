@@ -1,8 +1,8 @@
 ---
 address: 0x4ECAB0
 name: CtrlAltDelete_AddGold
-exemption: "no oracle case: the only caller is the unported console dispatcher 0x5838A0; adding gold needs a live party. The forward is pinned in-tree against the listing below."
-kind: read-only
+kind: trace
+trace_source: emu c4ecab0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:07f6d73bd6a2d2caddc36e0bfa806e8af1ca32a06cdc923edd643e815f629033 at:0447c86add5a sets=4 equal=4
 ghidra_version: 12.1.4
 ---
 
@@ -40,3 +40,12 @@ docs/followups.md).
 
 None: the callee reaches the party's gold, which needs a loaded game.
 Verified against the listing above.
+
+## Emulation
+
+- `set1-zero`: EQUAL
+- `set2-one`: EQUAL
+- `set3-typical`: EQUAL
+- `set4-max`: EQUAL
+
+Case module: tools/emu/cases/c4ecab0.py

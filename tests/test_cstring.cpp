@@ -91,6 +91,32 @@ TEST_CASE("cstring case", "[cstring]")
     CHECK(s == "abc1");
 }
 
+// The original's MakeUpper/MakeLower (0x7FD0F0/0x7FD102) go by the ANSI code
+// page: a French button label is "CR\xC9ER", not "CR\xE9ER".
+TEST_CASE("cstring case of accented letters (Windows-1252)", "[cstring]")
+{
+    CString s("cr\xE9"
+              "er \xE0\xF7\xFF\x9C\xDF\xB5");
+    s.MakeUpper();
+    CHECK(s == "CR\xC9"
+               "ER \xC0\xF7\x9F\x8C\xDF\xB5");
+    s.MakeLower();
+    CHECK(s == "cr\xE9"
+               "er \xE0\xF7\xFF\x9C\xDF\xB5");
+
+    CString t("\xC9TATS \xD7");
+    t.MakeLower();
+    CHECK(t == "\xE9tats \xD7");
+
+    // CompareNoCase stays ASCII there (_mbsicmp -> _stricmp, 0x7E8182).
+    CHECK(CString("\xE9").CompareNoCase("\xC9") != 0);
+    CHECK(CString("\xE9"
+                  "A")
+              .CompareNoCase("\xE9"
+                             "a")
+        == 0);
+}
+
 TEST_CASE("cstring format", "[cstring]")
 {
     CString s;

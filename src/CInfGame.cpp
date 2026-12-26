@@ -1,5 +1,7 @@
 #include "CInfGame.h"
 
+#include <atomic>
+
 #include "CAIGroup.h"
 #include "CAIObjectType.h"
 #include "CAIScript.h"
@@ -21,6 +23,7 @@
 #include "CItem.h"
 #include "CMessage.h"
 #include "CPathSearch.h"
+#include "CResBIO.h"
 #include "CResCHR.h"
 #include "CResCache.h"
 #include "CResFile.h"
@@ -51,6 +54,9 @@
 #include "IcewindMisc.h"
 #include "compat/marshal_ptr.h"
 #include "compat/path_hook.h"
+#include "platform/frame_gate.h"
+
+#include <optional>
 
 #define FIFTY_THREE 53
 
@@ -1672,12 +1678,7 @@ LONG CInfGame::ImportCharacter(const CString& sFileName, INT nIndex)
 {
     CResHelper<CResCHR, 1018> cCharacterFile;
     BOOLEAN bTemporaryKey = FALSE;
-    // NOTE: The original allocates resources of type 1022 as a class of its
-    // own, CResBIO (vtable 0x8480C8, ctor inlined in AllocResObject case
-    // 1022, `Demand` 0x4029F0); this call site keeps reading the data
-    // through the plain `CRes` base, so `CResBIO::Demand`'s parsed latch is
-    // not exercised here.
-    CResHelper<CRes, 1022> cBiographyFile;
+    CResHelper<CResBIO, 1022> cBiographyFile;
     STR_RES strRes;
 
     // NOTE: Uninline.
@@ -2771,7 +2772,7 @@ void CInfGame::Unmarshal(BYTE* pGame, LONG nGame, BOOLEAN bProgressBarInPlace)
         }
 
         if (nCreatures > 0) {
-            dwProgressPerCreature = 4374000 / nCreatures;
+            dwProgressPerCreature = 4375000 / nCreatures;
             dwProgressFinal = 156250;
         } else {
             dwProgressPerCreature = 0;
@@ -2824,7 +2825,7 @@ void CInfGame::Unmarshal(BYTE* pGame, LONG nGame, BOOLEAN bProgressBarInPlace)
                             dwSize))
                     != NULL) {
                     pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                    delete pData;
+                    delete[] pData;
                 }
 
                 g_pChitin->m_bDisplayStale = TRUE;
@@ -2972,7 +2973,7 @@ void CInfGame::Unmarshal(BYTE* pGame, LONG nGame, BOOLEAN bProgressBarInPlace)
                             dwSize))
                     != NULL) {
                     pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                    delete pData;
+                    delete[] pData;
                 }
 
                 g_pChitin->m_bDisplayStale = TRUE;
@@ -3680,7 +3681,7 @@ CGameArea* CInfGame::LoadArea(CString areaName, BYTE nTravelScreenImageToUse, BO
 
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE
         && g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
-        g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->ChangeControlOnLoadGame();
+        g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->ChangeControlOnLoadArea(m_gameAreas[cnt]);
     }
 
     if (bProgressBarRequired) {
@@ -4627,6 +4628,8 @@ void CInfGame::LoadGame(BOOLEAN bProgressBarRequired, BOOLEAN bProgressBarInPlac
 
     g_pBaldurChitin->GetTlkTable().m_override.CloseFiles();
 
+    Icewind586B70::Instance()->Clear();
+
     dword_8E52EC = 0;
     dword_8E52F0 = 0;
 
@@ -4839,7 +4842,10 @@ void CInfGame::NewGame(BOOLEAN bProgressBarRequired, BOOLEAN bProgressBarInPlace
     g_pBaldurChitin->GetTlkTable().m_override.CloseFiles();
 
     if (g_pChitin->cDimm.DirectoryRemoveFiles(CString(".\\mpsave\\default\\"))) {
+        // DEVIATION: the exe rescans without the lock here, unlike SaveGame.
+        EnterCriticalSection(&(g_pChitin->field_314));
         g_pChitin->cDimm.m_cKeyTable.RescanEverything();
+        LeaveCriticalSection(&(g_pChitin->field_314));
     }
 
     InitGame(FALSE, FALSE);
@@ -5110,11 +5116,11 @@ void CInfGame::UnselectAll()
                 INFINITE);
 
             // NOTE: Uninline.
-            UpdatePortrait(GetFixedOrderCharacterPortraitNum(pGroup[cnt]), 1);
+            UpdatePortrait(GetCharacterPortraitNum(pGroup[cnt]), 1);
         }
     }
 
-    delete pGroup;
+    delete[] pGroup;
 }
 
 // 0x5AD8A0
@@ -5125,7 +5131,7 @@ BOOL CInfGame::SelectCharacter(LONG characterId, BOOLEAN bPlaySelectSound)
     SHORT nPortrait = GetCharacterPortraitNum(characterId);
 
     if (nPortrait == -1) {
-        if (!IsAlly(characterId) || !IsFamiliar(characterId)) {
+        if (!IsAlly(characterId) && !IsFamiliar(characterId)) {
             return FALSE;
         }
     }
@@ -5330,6 +5336,8 @@ void CInfGame::ReleaseServerStore(const CResRef& store)
 
                 m_aServerStore[cnt] = NULL;
             }
+
+            return;
         }
     }
 }
@@ -5571,10 +5579,13 @@ void CInfGame::RenderPortrait(DWORD portraitId, const CPoint& cpRenderPosition, 
     if (iSprite != CGameObjectArray::INVALID_INDEX) {
         CGameSprite* pSprite;
 
-        BYTE rc = m_cObjectArray.GetShare(iSprite,
-            CGameObjectArray::THREAD_ASYNCH,
-            reinterpret_cast<CGameObject**>(&pSprite),
-            INFINITE);
+        BYTE rc;
+        do {
+            rc = m_cObjectArray.GetShare(iSprite,
+                CGameObjectArray::THREAD_1,
+                reinterpret_cast<CGameObject**>(&pSprite),
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
         if (rc == CGameObjectArray::SUCCESS) {
             pSprite->RenderPortrait(cpRenderPosition,
@@ -5586,10 +5597,27 @@ void CInfGame::RenderPortrait(DWORD portraitId, const CPoint& cpRenderPosition, 
                 bDoubleSize);
 
             m_cObjectArray.ReleaseShare(iSprite,
-                CGameObjectArray::THREAD_ASYNCH,
+                CGameObjectArray::THREAD_1,
                 INFINITE);
         }
     }
+}
+
+// The video mode of a tile pool swap that is still to be done, or NULL.
+static std::atomic<CVidMode*> g_pPendingPoolVidMode(NULL);
+
+// DEVIATION: not in the exe, see WorldEngineActivated. The caller holds the
+// visible area's field_1FC. Returns whether there was a swap to do.
+BOOL CInfGame::SwapPendingVRamPool()
+{
+    CVidMode* pVidMode = g_pPendingPoolVidMode.exchange(NULL);
+    if (pVidMode == NULL) {
+        return FALSE;
+    }
+
+    m_cVRamPool.DetachSurfaces();
+    m_cVRamPool.AttachSurfaces(pVidMode);
+    return TRUE;
 }
 
 // 0x5AF7F0
@@ -5597,9 +5625,22 @@ void CInfGame::WorldEngineActivated(CVidMode* pVidMode)
 {
     m_nState = 0;
     m_cButtonArray.m_nSelectedButton = 100;
-    m_cVRamPool.DetachSurfaces();
-    m_cVRamPool.AttachSurfaces(pVidMode);
-    m_gameAreas[m_visibleArea]->OnActivation();
+
+    // DEVIATION: the exe swaps the pool with no lock. CGameArea::Render holds
+    // the visible area's field_1FC for the whole frame and walks the pool, so
+    // when the AI thread re-activates the world screen (a cutscene's end) the
+    // main thread could read the freed tile table. Waiting for that lock is no
+    // option: a script that starts a movie comes here while it denies its own
+    // object, and Render waits for that object. During a frame the swap is
+    // left to the next one (SwapPendingVRamPool).
+    CGameArea* pArea = m_gameAreas[m_visibleArea];
+    g_pPendingPoolVidMode = pVidMode;
+    if (TryEnterCriticalSection(&(pArea->field_1FC))) {
+        SwapPendingVRamPool();
+        LeaveCriticalSection(&(pArea->field_1FC));
+    }
+
+    pArea->OnActivation();
     m_cButtonArray.ResetState();
 }
 
@@ -5724,7 +5765,8 @@ void CInfGame::EnablePortrait(BYTE nControlId, BOOL bEnable)
 BOOLEAN CInfGame::ExtendedDayNightAreaActive()
 {
     for (int index = 0; index < CINFGAME_MAX_AREAS; index++) {
-        if ((m_gameAreas[index]->m_header.m_areaType & 0x40) != 0) {
+        if (m_gameAreas[index] != NULL
+            && (m_gameAreas[index]->m_header.m_areaType & 0x40) != 0) {
             return TRUE;
         }
     }
@@ -6417,7 +6459,7 @@ void CInfGame::StepAnimation(BYTE direction)
                             for (SHORT nDirection = 0; nDirection <= 15; nDirection++) {
                                 pSprite->GetAnimation()->ChangeDirection(nDirection);
 
-                                for (INT nFrame = 0; nFrame < 40; nFrame--) {
+                                for (INT nFrame = 0; nFrame < 40; nFrame++) {
                                     pSprite->GetAnimation()->CalculateFxRect(rFx, ptRef, pSprite->m_posZ);
                                     pSprite->GetAnimation()->IncrementFrame();
                                 }
@@ -6442,7 +6484,7 @@ void CInfGame::StepAnimation(BYTE direction)
                             for (SHORT nDirection = 0; nDirection <= 15; nDirection++) {
                                 pSprite->GetAnimation()->ChangeDirection(nDirection);
 
-                                for (INT nFrame = 0; nFrame < 40; nFrame--) {
+                                for (INT nFrame = 0; nFrame < 40; nFrame++) {
                                     pSprite->GetAnimation()->CalculateFxRect(rFx, ptRef, pSprite->m_posZ);
                                     pSprite->GetAnimation()->IncrementFrame();
                                 }
@@ -6686,7 +6728,7 @@ void CInfGame::CompressContainer(LONG nContainerId)
         CGameObjectArray::THREAD_ASYNCH,
         reinterpret_cast<CGameObject**>(&pContainer),
         INFINITE);
-    if (rc = CGameObjectArray::SUCCESS) {
+    if (rc == CGameObjectArray::SUCCESS) {
         pContainer->CompressContainer();
 
         m_cObjectArray.ReleaseDeny(nContainerId,
@@ -7123,9 +7165,49 @@ BYTE CInfGame::GetFrameRate()
     return static_cast<BYTE>(g_pBaldurChitin->GetActiveEngine()->pVidMode->field_94);
 }
 
+// Waits for the main thread's frame, at most two seconds. The visible area's
+// list lock is given up meanwhile when this thread has it, as sub_59FA00 does:
+// the frame needs it.
+static void WaitForFrameUnderWay(const platform::frame_gate::Hold& hold)
+{
+    if (hold.WaitForFrame(0)) {
+        return;
+    }
+
+    CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
+    INT nCounter = 0;
+    if (pArea != NULL && pArea->m_ListManipulationThreadId == GetCurrentThreadId()) {
+        nCounter = pArea->m_nListManipulationThreadCounter;
+    }
+
+    for (INT n = 0; n < nCounter; n++) {
+        pArea->SetListManipulationThreadId(0);
+        LeaveCriticalSection(&(pArea->field_214));
+    }
+
+    hold.WaitForFrame(2000);
+
+    for (INT n = 0; n < nCounter; n++) {
+        EnterCriticalSection(&(pArea->field_214));
+        pArea->SetListManipulationThreadId(GetCurrentThreadId());
+    }
+}
+
 // 0x5BE900
 void CInfGame::SynchronousUpdate()
 {
+    // DEVIATION: the saves call this on the AI thread, and the exe's only
+    // guard against a frame under way is the Sleep(100) below: a frame that
+    // takes longer to show draws from the same surfaces as the picture. Ours
+    // holds the main thread's frames back until the picture is done. The
+    // frame under way may have taken the picture itself, so the flag is read
+    // again after the wait.
+    std::optional<platform::frame_gate::Hold> hold;
+    if (field_366E) {
+        hold.emplace();
+        WaitForFrameUnderWay(*hold);
+    }
+
     if (field_366E) {
         CResHelper<CResBitmap, 1> cScreenFile;
         CResHelper<CResBitmap, 1> cPortraitFile;
@@ -7403,7 +7485,7 @@ void CInfGame::ApplyVolumeSliders(BOOLEAN a2)
     g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(3, m_cOptions.m_nVolumeSFX);
     g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(4, m_cOptions.m_nVolumeSFX);
     g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(5, m_cOptions.m_nVolumeSFX);
-    g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(2, m_cOptions.m_nVolumeVoices);
+    g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(6, m_cOptions.m_nVolumeVoices);
 
     for (int k = 7; k < 13; k++) {
         g_pBaldurChitin->cSoundMixer.SetChannelVolumeFast(k, m_cOptions.m_nVolumeVoices);
@@ -7468,7 +7550,7 @@ void CInfGame::UseMagicOnGround(CPoint pt)
                     string,
                     pt,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }
@@ -7482,7 +7564,7 @@ void CInfGame::UseMagicOnGround(CPoint pt)
                     string,
                     pt,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }
@@ -7499,7 +7581,7 @@ void CInfGame::UseMagicOnGround(CPoint pt)
                     string,
                     pt,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }
@@ -7566,7 +7648,7 @@ void CInfGame::UseMagicOnObject(LONG target)
                     targetType,
                     string,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }
@@ -7580,7 +7662,7 @@ void CInfGame::UseMagicOnObject(LONG target)
                     targetType,
                     string,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }
@@ -7615,7 +7697,7 @@ void CInfGame::UseMagicOnObject(LONG target)
                     targetType,
                     string,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }
@@ -7777,7 +7859,10 @@ BOOL CInfGame::RemoveCharacterFromParty(LONG id, BOOL& overflow)
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
 
-    for (cnt = 0; cnt < m_nCharacters - 1; cnt++) {
+    // The portraits after the leaver move up one place (0x5BD3E2-0x5BD462).
+    for (cnt = nPortrait; cnt < m_nCharacters - 1; cnt++) {
+        m_characterPortraits[cnt] = m_characterPortraits[cnt + 1];
+
         do {
             rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(m_characterPortraits[cnt],
                 CGameObjectArray::THREAD_ASYNCH,
@@ -7856,7 +7941,7 @@ BOOL CInfGame::ClearCharacterSlot(INT nCharacterSlot)
     if (pSprite->GetArea() != NULL) {
         pSprite->GetArea()->m_visibility.RemoveCharacter(pSprite->GetPos(),
             pSprite->GetId(),
-            pSprite->GetTerrainTable());
+            pSprite->GetVisibleTerrainTable());
 
         // The BYTE is compared with 0xFF (`cmp al, 0xff` at 0x5BD61E).
         if (pSprite->GetArea()->m_nCharacters != 0xFF) {
@@ -8622,7 +8707,7 @@ void CInfGame::SetProtagonist(LONG nId)
 
     BYTE rc;
     do {
-        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(g_pBaldurChitin->GetObjectGame()->m_characters[0],
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(nId,
             CGameObjectArray::THREAD_ASYNCH,
             reinterpret_cast<CGameObject**>(&pSprite),
             INFINITE);
@@ -8644,6 +8729,10 @@ void CInfGame::SetProtagonist(LONG nId)
         break;
     case CAIOBJECTTYPE_R_ELF:
         strRace = 7194;
+        // 0x5BFF40-0x5BFF81: the drow, as the deep gnome.
+        if (pSprite->GetAIType().m_nSubRace == CAIOBJECTTYPE_SUBRACE_ELF_DROW) {
+            strSurfaceUnderdark = 25689; // "outsider"
+        }
         break;
     case CAIOBJECTTYPE_R_HALF_ELF:
         strRace = 7197;
@@ -8736,7 +8825,7 @@ void CInfGame::SetProtagonist(LONG nId)
 
     m_nProtagonistId = nId;
 
-    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(g_pBaldurChitin->GetObjectGame()->m_characters[0],
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nId,
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
 }
@@ -8810,7 +8899,11 @@ BOOL CInfGame::CanEnterStore(STRREF& strError)
 
         if (rc == CGameObjectArray::SUCCESS) {
             if (pSprite->Animate()) {
-                if (cResArea != "") {
+                if (pSprite->GetArea() == NULL) {
+                    // Between two areas, as in CanRestParty; the original
+                    // reads through the null pointer (0x5C2173).
+                    bScattered = TRUE;
+                } else if (cResArea != "") {
                     if (cResArea != pSprite->GetArea()->m_resRef) {
                         bScattered = TRUE;
                     }
@@ -9623,6 +9716,17 @@ BOOL CInfGame::CanRestParty(STRREF& strError, unsigned char bInStore, unsigned c
             if (pSprite->Animate()) {
                 bNoneAlive = FALSE;
 
+                // A character between two areas has none: the party is
+                // scattered. The original reads through the null pointer
+                // here (0x5C1F1E, 0x5C1F53).
+                if (pSprite->GetArea() == NULL) {
+                    bScattered = TRUE;
+                    m_cObjectArray.ReleaseDeny(nCharacterId,
+                        CGameObjectArray::THREAD_ASYNCH,
+                        INFINITE);
+                    continue;
+                }
+
                 // NOTE: The original computes this and never reads it.
                 if (bAllInDungeon && (pSprite->GetArea()->m_header.m_areaType & 0x20) != 0) {
                     bAllInDungeon = TRUE;
@@ -9987,7 +10091,7 @@ static void PartyTransitionMoveSprite(CGameSprite* pSprite,
             pOldArea->field_436 = 1;
             pOldArea->field_438 = pGame->m_worldTime.m_gameTime;
 
-            delete pData;
+            delete[] pData;
 
             bMarshalled = TRUE;
         }
@@ -10163,7 +10267,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
                 dwSize);
             if (pData != NULL) {
                 pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                delete pData;
+                delete[] pData;
                 nDemands++;
             }
 
@@ -10256,7 +10360,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
                 pOldArea->field_436 = 1;
                 pOldArea->field_438 = pGame->m_worldTime.m_gameTime;
 
-                delete pData;
+                delete[] pData;
             }
         }
 
@@ -10376,7 +10480,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
                         dwSize);
                     if (pData != NULL) {
                         pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                     }
                 } while (pData != NULL);
 
@@ -10387,7 +10491,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
                         dwSize);
                     if (pData != NULL) {
                         pMessage->OnProgressBarStatus(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                     }
                 } while (pData != NULL);
 
@@ -10414,7 +10518,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
                         dwSize);
                     if (pData != NULL) {
                         pMessage->OnProgressBarStatus(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                     }
                 } while (pData != NULL);
 
@@ -10591,7 +10695,7 @@ void CInfGame::sub_5C4AD0(LONG nCharacterId, LONG nTriggerId, CString sAreaName)
                 dwSize);
             if (pData != NULL) {
                 pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                delete pData;
+                delete[] pData;
                 nDemands++;
             }
 
@@ -10928,7 +11032,7 @@ BOOLEAN CInfGame::GetGameSpyCharacterInformation(INT nCharacterSlot, CString& sN
     BYTE nClass = pSprite->m_derivedStats.GetBestClass();
 
     sName = pSprite->GetName();
-    ruleTables.GetRaceStringMixed(pSprite->m_liveTypeAI.m_nRace, sClass, 0);
+    ruleTables.GetRaceStringMixed(pSprite->m_liveTypeAI.m_nRace, sRace, 0);
     ruleTables.GetClassStringGameSpy(nClass, pSprite->m_baseStats.m_specialization, sClass);
 
     sTemp.Format("/%d", pSprite->m_derivedStats.m_nLevel);
@@ -11382,6 +11486,8 @@ SHORT CInfGame::TakeItemFromStore(const CResRef& cResStore, const CResRef& cResI
                     if (g_pChitin->cNetwork.GetSessionHosting()) {
                         pStore->RemoveItemExt(cResItem, tempItem.m_flags, -1, 1, NULL);
                     }
+
+                    removed++;
                 }
 
                 if (!g_pChitin->cNetwork.GetSessionHosting()) {
@@ -11868,6 +11974,7 @@ UINT CInfGame::GetSpellcasterIndex(const BYTE& nClass)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23583
     UTIL_ASSERT_MSG(FALSE, sError);
+    return 8;
 }
 
 // NOTE: The exe keeps this on CInfGame (0x5CA730) and takes `nList` by
@@ -11901,6 +12008,7 @@ BYTE CInfGame::GetSpellcasterClass(const UINT& nIndex)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23624
     UTIL_ASSERT_MSG(FALSE, sError);
+    return 0;
 }
 
 // NOTE: The exe keeps this on CInfGame (0x5CA870) and takes `nIndex` by
@@ -11931,6 +12039,7 @@ DWORD CInfGame::GetSpellcasterClassMask(const UINT& nIndex)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23663
     UTIL_ASSERT_MSG(FALSE, "Invalid spell caster class mask");
+    return 0;
 }
 
 // NOTE: The exe keeps this on CInfGame (0x5CA910) and takes `a1` by
@@ -11965,6 +12074,7 @@ UINT CInfGame::GetSpellcasterDomainIndex(const DWORD& nSpecialization)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23714
     UTIL_ASSERT_MSG(FALSE, "Invalid spell caster domain index");
+    return 10;
 }
 
 // 0x5CA9E0
@@ -11998,6 +12108,7 @@ DWORD CInfGame::GetClassMask(const BYTE& nClass)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23834
     UTIL_ASSERT_MSG(FALSE, "CInfGame::GetClassMask() - Invalid class mask!");
+    return 0;
 }
 
 // 0x5CAAD0
@@ -12409,7 +12520,7 @@ CSpellResRefList::CSpellResRefList()
 CSpellResRefList::~CSpellResRefList()
 {
     if (m_pList != NULL) {
-        delete m_pList;
+        delete[] m_pList;
     }
     m_nCount = 0;
 }
@@ -12433,7 +12544,7 @@ void CSpellResRefList::Load(const C2DArray& Table, const INT& nResRefColumn)
     UTIL_ASSERT(nResRefColumn < Table.GetWidth());
 
     if (m_pList != NULL) {
-        delete m_pList;
+        delete[] m_pList;
         m_nCount = 0;
     }
 
@@ -12509,7 +12620,8 @@ CSpellList::CSpellList()
 CSpellList::~CSpellList()
 {
     if (m_pList != NULL) {
-        delete m_pList;
+        delete[] m_pList;
+        m_pList = NULL;
     }
     m_nCount = 0;
 }
@@ -12542,11 +12654,14 @@ void CSpellList::Load(const std::vector<CSpellListEntry>& spells)
 // 0x5CA250
 bool CSpellList::GetSpellLevel(const UINT& nID, UINT& nLevel)
 {
+    // `nLevel` gets an index into this list, not a level: the entry before the
+    // match (0 for the first), as the original leaves it (0x5CA275).
+    nLevel = 0;
     for (UINT nIndex = 0; nIndex < m_nCount; nIndex++) {
         if (m_pList[nIndex].m_nID == nID) {
-            nLevel = m_pList[nIndex].m_nLevel;
             return true;
         }
+        nLevel = nIndex;
     }
 
     nLevel = 0;
@@ -12760,10 +12875,10 @@ BOOL UpgradeCreatureFileV20ToV21(BYTE** ppCreature, LONG* plSize)
     // 0x48..0x56 compact by two (five words + five bytes).
     memcpy(pNew + 0x46, pOld + 0x48, 0xF);
 
-    // 0x59..0x5c compact by four; 0x5d (signed) is divided by ten — the
+    // 0x59..0x5c compact by four; 0x5d (signed) is divided by five — the
     // imul 0x66666667 / sar 1 / round-toward-zero sequence at 0x5A4014.
     memcpy(pNew + 0x55, pOld + 0x59, 4);
-    pNew[0x59] = static_cast<BYTE>(*reinterpret_cast<const signed char*>(pOld + 0x5D) / 10);
+    pNew[0x59] = static_cast<BYTE>(*reinterpret_cast<const signed char*>(pOld + 0x5D) / 5);
     memcpy(pNew + 0x5A, pOld + 0x5E, 6);
 
     // 0x6b..0x6d compact by six; 0x82 and the 0x84..0xa3 color block by
@@ -12792,19 +12907,19 @@ BOOL UpgradeCreatureFileV20ToV21(BYTE** ppCreature, LONG* plSize)
 
     // --- 0x5A41BA-0x5A4B9B: stat block and BG1 class conversion ---
 
-    // Opening stat divides (0x5A41BA-0x5A427D): all unsigned /10 — each byte
+    // Opening stat divides (0x5A41BA-0x5A427D): all unsigned /5 — each byte
     // loads into a zeroed cl (the xor ecx,ecx is scheduler-hoisted upstream:
     // 0x5A41D4 for src 0x68, 0x5A41EF for 0x67, 0x5A420A for 0x6A, 0x5A4216
     // for 0x69, 0x5A4247 for 0x231, 0x5A4256 for 0x83).
-    pNew[0x21E] = pOld[0x45] / 10;
+    pNew[0x21E] = pOld[0x45] / 5;
     pNew[0x220] = pOld[0x66]; // plain byte, no divide
-    pNew[0x221] = pOld[0x68] / 10;
-    pNew[0x222] = pOld[0x67] / 10;
-    pNew[0x223] = pOld[0x6A] / 10;
-    pNew[0x224] = pOld[0x69] / 10;
+    pNew[0x221] = pOld[0x68] / 5;
+    pNew[0x222] = pOld[0x67] / 5;
+    pNew[0x223] = pOld[0x6A] / 5;
+    pNew[0x224] = pOld[0x69] / 5;
     pNew[0x225] = 0; // literal (0x5A422F)
-    pNew[0x226] = pOld[0x231] / 10;
-    pNew[0x227] = pOld[0x83] / 10;
+    pNew[0x226] = pOld[0x231] / 5;
+    pNew[0x227] = pOld[0x83] / 5;
     *reinterpret_cast<DWORD*>(pNew + 0x270) = 0; // xor edx,edx (0x5A4283)
 
     // Skills block (0x5A428B-0x5A4407): 0x2B bytes from 0x248 (ten dwords +
@@ -14015,13 +14130,13 @@ BOOL CInfGame::ApplyPartyRoster(LONG* pDesiredPartyIds, SHORT nDesiredOverflowCo
                 }
             }
 
-            // The direction message is notify-gated; the area population
+            // The visibility message is notify-gated; the area population
             // count is not — it drops at 0x5AE87E even when the gate fails.
             if (g_pChitin->cNetwork.m_nServiceProvider == CNetwork::SERV_PROV_NULL
                 || g_pChitin->cNetwork.m_idLocalPlayer == pSprite->m_remotePlayerID) {
                 if (!bOverflow) {
                     g_pBaldurChitin->GetMessageHandler()->AddMessage(
-                        new CMessageChangeDirection(0, nCurrentId, nCurrentId), FALSE);
+                        new CMessageVisibilityMapMove(FALSE, nCurrentId, nCurrentId), FALSE);
                 }
             }
             if (!bOverflow && pSprite->m_pArea != NULL
@@ -14100,14 +14215,14 @@ BOOL CInfGame::ApplyPartyRoster(LONG* pDesiredPartyIds, SHORT nDesiredOverflowCo
                 return FALSE;
             }
 
-            // The joining direction message is notify-gated (face = 1 this
+            // The joining visibility message is notify-gated (TRUE this
             // time); the area population count bumps whatever the gate
             // says (0x5AEC97-0x5AECBD), with a saturated 0xFF count
             // resetting to one instead of rolling over.
             if (g_pChitin->cNetwork.m_nServiceProvider == CNetwork::SERV_PROV_NULL
                 || g_pChitin->cNetwork.m_idLocalPlayer == pSprite->m_remotePlayerID) {
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(
-                    new CMessageChangeDirection(1, pSprite->m_id, pSprite->m_id), FALSE);
+                    new CMessageVisibilityMapMove(TRUE, pSprite->m_id, pSprite->m_id), FALSE);
             }
             if (pSprite->m_pArea != NULL) {
                 if (pSprite->m_pArea->m_nCharacters == 0xFF) {

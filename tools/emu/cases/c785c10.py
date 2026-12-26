@@ -309,7 +309,9 @@ def build(side, inp, pe, addrs, ctx):
     if side == 'orig':
         for name, slot in (('EnterCriticalSection', addrs['enter_orig']),
                            ('LeaveCriticalSection', addrs['leave_orig'])):
+            # Not compared: ours also takes the key table lock (field_314).
             m.add_stub({'name': name, 'kind': 'iat', 'addr': slot,
+                        'inline_ok': True,
                         'conv': 'stdcall', 'nargs': 1, 'pop': 4,
                         'action': 'plain', 'ret': 0})
         # operator-delete thunk (m_pData) AND CRT free (pRes) both named
@@ -333,7 +335,9 @@ def build(side, inp, pe, addrs, ctx):
     else:
         for name, key in (('EnterCriticalSection', 'enter_ours'),
                           ('LeaveCriticalSection', 'leave_ours')):
+            # Not compared: ours also takes the key table lock (field_314).
             m.add_stub({'name': name, 'kind': 'code', 'addr': addrs[key],
+                        'inline_ok': True,
                         'conv': 'cdecl', 'nargs': 1, 'pop': 0,
                         'action': 'plain', 'ret': 0})
         m.add_stub({'name': 'free', 'kind': 'iat', 'addr': addrs['free_ours'],

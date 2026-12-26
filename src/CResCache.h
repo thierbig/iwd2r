@@ -15,6 +15,7 @@ public:
 
     CResCache();
     ~CResCache();
+    void RemoveAllEntries();
 
     void AccessFileInCache(UINT nIndex);
     void AddFileToCache(UINT nIndex, const CTime& cTime, DWORD nSize);

@@ -30,7 +30,9 @@ resref (RESREF, 8 bytes); an array member adds "count". Two classes the
 original lays out as plain values count as such: CResRef is a resref and
 CPoint is i32 with count 2 (x, y); a SCRIPTNAME (char[32]) is i8 with count
 32 and a POSITION is a ptr. Methods (anything with a parenthesis) are
-ignored.
+ignored. A member line declares one member: a line with several
+declarators ("int m_a, m_b;") is an error, since one offset comment can
+only place the first of them.
 
 MFC's containers have no comments of ours: their 32-bit layout (VC6 MFC
 4.2, afxcoll.h) is built in. CPtrList (and CObList, CTypedPtrList) has
@@ -111,6 +113,25 @@ DEFINE = re.compile(r'^\s*#define\s+([A-Za-z_]\w*)\s+(\d+)\s*$', re.M)
 
 class FieldError(Exception):
     pass
+
+
+class DeclaratorError(FieldError):
+    """A commented member line the generator cannot read as one member."""
+
+
+def top_level_comma(text):
+    """Whether text has a comma outside <>, () and [] brackets: a
+    declaration with several declarators, not the comma of a template's
+    arguments (CTypedPtrList<CPtrList, int*>)."""
+    depth = 0
+    for ch in text:
+        if ch in '<([':
+            depth += 1
+        elif ch in '>)]':
+            depth -= 1
+        elif ch == ',' and depth == 0:
+            return True
+    return False
 
 
 def bases(head):
@@ -236,6 +257,11 @@ class Headers:
             if not m or '(' in m.group(2):
                 continue
             where = '%s:%d' % (path, first_line + n)
+            if top_level_comma(m.group(2)):
+                raise DeclaratorError(
+                    '%s: %s declares several members on one commented '
+                    'line; give each its own line and offset comment'
+                    % (where, ' '.join(m.group(2).split())))
             decl = DECL.match(m.group(2).strip())
             if not decl or not decl.group(1).strip():
                 continue
@@ -255,6 +281,8 @@ class Headers:
         for base, shift in bases(head):
             try:
                 inherited = self.members(base)
+            except DeclaratorError:
+                raise
             except FieldError:
                 continue
             for member_name, member in inherited.items():

@@ -186,9 +186,9 @@ CScreenStore::CScreenStore()
     m_pVirtualKeys[56] = CKeyInfo(VK_NUMPAD8, -1, 0);
     m_pVirtualKeys[57] = CKeyInfo(VK_NUMPAD9, -1, 0);
     m_pVirtualKeys[58] = CKeyInfo(VK_MULTIPLY, -1, 0);
-    m_pVirtualKeys[59] = CKeyInfo(VK_ADD, -1, 0);
+    m_pVirtualKeys[59] = CKeyInfo(VK_ADD, 0, 0);
     m_pVirtualKeys[60] = CKeyInfo(VK_SEPARATOR, -1, 0);
-    m_pVirtualKeys[61] = CKeyInfo(VK_SUBTRACT, -1, 0);
+    m_pVirtualKeys[61] = CKeyInfo(VK_SUBTRACT, 0, 0);
     m_pVirtualKeys[62] = CKeyInfo(VK_DECIMAL, -1, 0);
     m_pVirtualKeys[63] = CKeyInfo(VK_DIVIDE, -1, 0);
     m_pVirtualKeys[64] = CKeyInfo(VK_F1, -1, 0);
@@ -382,7 +382,7 @@ CScreenStore::~CScreenStore()
     m_cResStore = "";
     m_cResBag = "";
 
-    DestroyGroupItems(TRUE);
+    DestroyGroupItems(FALSE);
 
     // NOTE: Uninlie.
     DestroySpellItems();
@@ -741,12 +741,12 @@ void CScreenStore::OnPortraitLClick(DWORD nPortrait)
                     FALSE);
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
 
-                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nOldCharacterId,
+                // FIXME: Leaks share if new sprite if old not found.
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nNewCharacterId,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
 
-                // FIXME: Leaks share if new sprite if old not found.
-                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nNewCharacterId,
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nOldCharacterId,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
             }
@@ -916,9 +916,17 @@ void CScreenStore::TimerAsynchronousUpdate()
 // 0x672D50
 void CScreenStore::TimerSynchronousUpdate()
 {
+    g_pBaldurChitin->GetObjectGame()->SynchronousUpdate();
+
+    // DEVIATION: the exe enters m_critSect first (0x672D5A) and Render then
+    // takes the manager's lock. A click on one of the store's tabs takes them
+    // the other way round (0x67ED50, 0x673A00), so the two threads could wait
+    // for each other forever. The manager's lock also keeps the popup stack
+    // still: a click removes a popup from it while this walks it.
+    CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+    renderLock.Lock(INFINITE);
     EnterCriticalSection(&m_critSect);
 
-    g_pBaldurChitin->GetObjectGame()->SynchronousUpdate();
     m_cUIManager.Render();
 
     for (INT nIndex = 0; nIndex < m_lPopupStack.GetCount(); nIndex++) {
@@ -940,6 +948,7 @@ void CScreenStore::TimerSynchronousUpdate()
     }
 
     LeaveCriticalSection(&m_critSect);
+    renderLock.Unlock();
 
     pVidMode->Flip(TRUE);
 }
@@ -1237,7 +1246,7 @@ void CScreenStore::sub_6734F0(CUIPanel* pPanel)
     UpdateLabel(pPanel,
         0x10000000,
         "%s",
-        pItem->GetGenericName());
+        (LPCSTR)FetchString(pItem->GetGenericName()));
 
     if ((pItem->m_flags & 0x1) == 0) {
         // "NOT IDENTIFIED"
@@ -1291,7 +1300,7 @@ void CScreenStore::sub_673740(CUIPanel* pPanel)
 BOOL CScreenStore::IsCharacterAlive(SHORT nPortraitNum)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    BOOL bAlive;
+    BOOL bAlive = TRUE;
 
     // NOTE: Uninline.
     LONG nCharacterId = pGame->GetCharacterId(nPortraitNum);
@@ -1515,7 +1524,7 @@ void CScreenStore::UpdateMainPanel()
         // __LINE__: 2221
         UTIL_ASSERT(m_pMainPanel != NULL);
 
-        m_pCurrentScrollBar = static_cast<CUIControlScrollBar*>(m_pMainPanel->GetControl(7));
+        m_pCurrentScrollBar = static_cast<CUIControlScrollBar*>(m_pButtonBar->GetControl(7));
 
         CUIControlButton* pButton = static_cast<CUIControlButton*>(m_pButtonBar->GetControl(0));
 
@@ -5018,7 +5027,7 @@ void CScreenStore::OnDoneButtonClick()
                     SelectGroupItem(field_14E2, TRUE);
 
                     // NOTE: Uninline.
-                    SetStoreItemCount(field_14E2, field_14DE);
+                    SetGroupItemCount(field_14E2, field_14DE);
 
                     // NOTE: Uninline.
                     UpdateGroupCost();
@@ -6124,6 +6133,7 @@ DWORD CScreenStore::GetDefaultMainPanel()
         // __LINE__: 13563
         UTIL_ASSERT(FALSE);
     }
+    return 2;
 }
 
 // 0x67E250
@@ -7858,9 +7868,9 @@ void CUIControlButtonStoreStoreSpell::OnRButtonClick(CPoint pt)
     switch (m_pPanel->m_nID) {
     case 5:
         nIndex = pStore->m_nTopSpellItem + m_nID - 8;
-        pos = pStore->m_lGroupItems.FindIndex(nIndex);
+        pos = pStore->m_lSpellItems.FindIndex(nIndex);
         if (pos != NULL) {
-            pItem = pStore->m_lGroupItems.GetAt(pos);
+            pItem = pStore->m_lSpellItems.GetAt(pos);
             pStore->m_cResInfoSpell = pItem->m_cResSpell;
             pStore->SummonPopup(14);
         }
@@ -8138,6 +8148,31 @@ CUIControlPortraitStore::~CUIControlPortraitStore()
 {
 }
 
+// 0x77AB90
+void CUIControlPortraitStore::ActivateToolTip()
+{
+    LONG nCharacterId = g_pBaldurChitin->GetObjectGame()->GetCharacterId(static_cast<SHORT>(m_nID));
+    if (nCharacterId != CGameObjectArray::INVALID_INDEX) {
+        CGameSprite* pSprite;
+
+        BYTE rc;
+        do {
+            rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(nCharacterId,
+                CGameObjectArray::THREAD_ASYNCH,
+                reinterpret_cast<CGameObject**>(&pSprite),
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+        if (rc == CGameObjectArray::SUCCESS) {
+            pSprite->SetCharacterToolTip(this);
+
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nCharacterId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+        }
+    }
+}
+
 // 0x683810
 void CUIControlPortraitStore::OnLButtonClick(CPoint pt)
 {
@@ -8178,9 +8213,6 @@ BOOL CUIControlPortraitStore::Render(BOOL bForce)
 CUIControlButtonStoreBuyDrinksDrink::CUIControlButtonStoreBuyDrinksDrink(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
-    STR_RES strRes;
-    g_pBaldurChitin->GetTlkTable().Fetch(14293, strRes); // "Rent"
-    SetText(strRes.szText);
 }
 
 // 0x683930
@@ -8301,6 +8333,10 @@ BOOL CUIControlButtonStoreRequesterItem::Render(BOOL bForce)
 
     CVidMode* pVidMode = g_pBaldurChitin->GetCurrentVideoMode();
 
+    if (m_resRef == "") {
+        return FALSE;
+    }
+
     // NOTE: Uninline.
     vcIcon.SetResRef(m_resRef, m_pPanel->m_pManager->m_bDoubleSize, TRUE, TRUE);
 
@@ -8332,9 +8368,6 @@ BOOL CUIControlButtonStoreRequesterItem::Render(BOOL bForce)
     if (m_size.cy > nHeight) {
         y += (m_size.cy - nHeight) / 2;
     }
-
-    CSize iconSize;
-    vcIcon.GetCurrentFrameSize(iconSize, FALSE);
 
     CRect rFrame(x, y, x + nWidth, y + nHeight);
 

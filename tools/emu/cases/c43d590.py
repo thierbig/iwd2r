@@ -201,7 +201,7 @@ CASE = {
         # omits (T166 waiver) -- inline_ok, never recorded
         'find': 0x7A7320,
         'del': 0x7FC984,
-        'del_ours': ('map', '??3@YAXPAXI@Z'),
+        'del_ours': ('map', '??_V@YAXPAX@Z'),
         'sleep': 0x8472C4,          # KERNEL32!Sleep IAT slot (pefile)
         'sleep_ours': ('map', '?SleepEx@@YAIIH@Z'),
         'ctd': 0x7FCC1A,

@@ -29,13 +29,13 @@ import shutil
 import signal
 import subprocess
 import sys
-import threading
 import time
 
 # The sibling modules (python3 -I does not put the script's folder on the
 # path).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dataview  # noqa: E402
+import filelock  # noqa: E402
 
 # The engine updates (and the in-engine script advances) 30 times a second;
 # `wait N` is N of those frames.
@@ -300,7 +300,8 @@ def parse_scenario(text):
     'line'), accepting exactly what platform::script::Parse accepts.
 
     Actions: wait {frames}, move/click/rclick {x, y, ui}, key {key}, type
-    {text}, shot {name}, checkpoint {name}, quit, origin {ui}. A checkpoint
+    {text}, shot {name}, spawn {resref} (replay-only), checkpoint {name},
+    quit, origin {ui}. A checkpoint
     is where the replay recorder (oracle/replay) dumps state; the drivers
     here ask the engine for a state dump there. ui is True when X Y are in
     the
@@ -374,6 +375,12 @@ def parse_scenario(text):
             if any(c in args[0] for c in '/\\:'):
                 fail('shot name must not contain a path')
             actions.append({'op': 'shot', 'name': args[0], 'line': number})
+        elif v == 'SPAWN':
+            if len(args) != 1:
+                fail('spawn needs one resref')
+            if not re.fullmatch(r'[A-Za-z0-9_]{1,8}', args[0]):
+                fail('spawn resref must be 1-8 letters, digits or _')
+            actions.append({'op': 'spawn', 'resref': args[0], 'line': number})
         elif v == 'CHECKPOINT':
             if len(args) != 1:
                 fail('checkpoint needs one name')
@@ -825,6 +832,8 @@ def describe(action):
         return 'type %s' % action['text']
     if op == 'shot':
         return 'shot %s' % action['name']
+    if op == 'spawn':
+        return 'spawn %s' % action['resref']
     if op == 'checkpoint':
         return 'checkpoint %s' % action['name']
     if op == 'origin':
@@ -1024,28 +1033,45 @@ def kill_group(proc, grace=3.0):
         proc.wait()
 
 
-_display_lock = threading.Lock()
+def display_lock_path():
+    """The lock start_xvfb picks and starts under: one file per user, in the
+    user-local home ($IWD2R_HOME, else ~/.local/share/iwd2r, as
+    tools/oracle.py reads it), so every worktree's runs share it. Display
+    numbers belong to the machine, not to a checkout."""
+    home = os.environ.get('IWD2R_HOME') or os.path.expanduser(
+        '~/.local/share/iwd2r')
+    return os.path.join(home, 'xvfb-display.lock')
 
 
-def start_xvfb(width, height, taken, log_file):
+def start_xvfb(width, height, taken, log_file, lock_path=None):
     """Starts Xvfb on a free display; returns (number, process). taken is a
     set of numbers this process already uses (updated; shared by parallel
-    runs)."""
+    runs).
+
+    The number is picked and the server started under one lock
+    (tools/filelock.py on lock_path, display_lock_path() by default), held
+    until the display answers. Two runs started at the same moment, in one
+    process or from different worktrees, would otherwise pick the same free
+    number: the second Xvfb exits, but not before x_display_ready has seen
+    the first one's server, and both games would run on one display. Under
+    the lock the second run picks only once the first server's socket and
+    lock file exist, so pick_display passes over its number."""
     for _ in range(5):
-        with _display_lock:
+        with filelock.hold(lock_path or display_lock_path(), 'xvfb display'):
             n = pick_display(taken=taken)
             taken.add(n)
-        proc = subprocess.Popen(
-            ['Xvfb', ':%d' % n, '-screen', '0', '%dx%dx24' % (width, height),
-             '-nolisten', 'tcp'],
-            stdout=log_file, stderr=subprocess.STDOUT, start_new_session=True)
-        deadline = time.time() + 10
-        while time.time() < deadline:
-            if proc.poll() is not None:
-                break
-            if x_display_ready(':%d' % n):
-                return n, proc
-            time.sleep(0.1)
+            proc = subprocess.Popen(
+                ['Xvfb', ':%d' % n, '-screen', '0',
+                 '%dx%dx24' % (width, height), '-nolisten', 'tcp'],
+                stdout=log_file, stderr=subprocess.STDOUT,
+                start_new_session=True)
+            deadline = time.time() + 10
+            while time.time() < deadline:
+                if proc.poll() is not None:
+                    break
+                if x_display_ready(':%d' % n):
+                    return n, proc
+                time.sleep(0.1)
         kill_group(proc)
     raise RuntimeError('Xvfb did not start')
 
@@ -1442,6 +1468,8 @@ class XDriver:
         elif op == 'shot':
             self.screen_shot(action['name'])
             self.engine_shot(action['name'])
+        elif op == 'spawn':
+            raise DriverError('line %d: spawn is replay-only' % action['line'])
         elif op == 'checkpoint':
             self.state_dump(action['name'])
         elif op == 'quit':

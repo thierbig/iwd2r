@@ -2438,14 +2438,17 @@ void CellBlend(CaseContext& ctx, CellMode mode, uint64_t salt)
             oursResult = oursCell->sub_7D1190(mine.data() + start, kCellCanvas * 4, dwFlags, range);
             break;
         case CellMode::Blt:
-            oursResult = oursCell->Blt8To32(mine.data() + start, kCellCanvas * 4, dwFlags, nTransVal);
+            oursResult = oursCell->Blt8To32(mine.data() + start, kCellCanvas * 4, dwFlags, nTransVal,
+                CVidCell::SurfaceRange { NULL, NULL });
             break;
         case CellMode::ClearShadow:
-            oursResult = oursCell->Blt8To32ClearShadow(mine.data() + start, kCellCanvas * 4, dwFlags);
+            oursResult = oursCell->Blt8To32ClearShadow(mine.data() + start, kCellCanvas * 4, dwFlags,
+                CVidCell::SurfaceRange { NULL, NULL });
             break;
         case CellMode::Brightest:
         default:
-            oursResult = oursCell->Blt8To32Brightest(mine.data() + start, kCellCanvas * 4, dwFlags);
+            oursResult = oursCell->Blt8To32Brightest(mine.data() + start, kCellCanvas * 4, dwFlags,
+                CVidCell::SurfaceRange { NULL, NULL });
             break;
         }
         ctx.CountInputs(1);

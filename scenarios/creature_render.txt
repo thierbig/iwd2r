@@ -1,0 +1,174 @@
+# #337 batch 15: the three creature Render bodies that need a live in-view
+# sprite and FX surfaces -- CGameAnimationTypeMonster::Render (0x6AC310),
+# CGameAnimationTypeMonsterOld::Render (0x6B03E0) and
+# CGameAnimationTypeMonsterMulti::Render (0x6B71F0).
+#
+# The fixture is tests/test_creature_render.cpp's three creatures from the
+# game's own CRE files, standing in AR1000: the mind flayer 53ZEPH (0x7F01,
+# CGameAnimationTypeMonster), the wolf 12WOLF (0x7B00, MonsterOld) and the
+# black dragon 60GUARDI (0x1201, MonsterMulti, nine quadrants). The scenario
+# spawns them with the script's `spawn` verb (each side calls the same cheat
+# spawn CtrlAltDelete_CreateCreature 0x4EC390, at the search square nearest
+# the viewport centre, then shows the new sprite with sub_75F3D0(0): 12WOLF
+# and 60GUARDI start hidden by their CRE's field_294 byte, which the test
+# fixture clears too) after world_entry.txt's new game in AR1000 and the
+# opening dialog closed. One shot and one checkpoint after each spawn: the
+# zeph shot has only the mind flayer drawn through 0x6AC310, wolf adds the
+# wolf through 0x6B03E0, guardian adds the dragon through 0x6B71F0.
+#
+# Resolution=800, seed 1, replay-only (the real-input drivers cannot spawn).
+# timeout: 420
+wait 150
+checkpoint menu
+# New Game (645,262), then Done (537,562) with New Party selected, then the
+# first slot's Create Character (530,100). Waits as in world_entry.txt for
+# the Windows Sandbox recorder.
+click 645 262
+wait 180
+click 537 562
+wait 150
+click 530 100
+wait 150
+checkpoint chargen
+# Gender (400,128): Male (400,286), Next (536,562) to Appearance; Next keeps
+# the first portrait and returns to the main menu.
+click 400 128
+wait 30
+click 400 286
+wait 20
+click 536 562
+wait 30
+click 536 562
+wait 30
+# Race (400,163): Elf (400,198), Next; Class (400,198): Fighter (400,268),
+# Next; Alignment (400,233): Chaotic Good (400,198), Next.
+click 400 163
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+click 400 198
+wait 30
+click 400 268
+wait 20
+click 536 562
+wait 30
+click 400 233
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+# Abilities (400,268): + at 499,170 STR three times and 499,242 CON once,
+# - at 517,278 INT and 517,350 CHA; Next asks about the unspent points and
+# Yes (338,331) keeps them.
+click 400 268
+wait 30
+click 499 170
+wait 20
+click 499 170
+wait 20
+click 499 170
+wait 20
+click 499 242
+wait 20
+click 517 278
+wait 20
+click 517 350
+wait 20
+click 536 562
+wait 30
+click 338 331
+wait 30
+# Skills (400,303): Intimidate's + (499,420) four times, Next (536,562).
+click 400 303
+wait 30
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 499 420
+wait 15
+click 536 562
+wait 30
+# Feats: Blind-Fight's + (499,168) and Dash's + (499,384), Next.
+click 499 168
+wait 15
+click 499 384
+wait 15
+click 536 562
+wait 30
+# Appearance (400,338), Sound, then Name (400,373): Probe, Done (458,268).
+click 400 338
+wait 30
+click 536 562
+wait 30
+click 536 562
+wait 30
+click 400 373
+wait 30
+type Probe
+wait 15
+click 458 268
+wait 30
+checkpoint named
+# Next (536,562) finishes the character and shows Party Formation.
+click 536 562
+wait 60
+checkpoint party_formation
+# Done (634,507) starts the game on the chapter screen; Done (514,549)
+# loads AR1000 into the world screen.
+click 634 507
+wait 150
+checkpoint chapter
+click 514 549
+wait 150
+checkpoint world
+wait 300
+checkpoint world_settled
+# The opening dialog (Hedron, entry 0), the same six replies as summon.txt:
+# ends with "We'll be careful. Farewell, Hedron."
+checkpoint opening_dialog
+click 300 399
+wait 60
+click 340 437
+wait 60
+click 250 386
+wait 60
+click 280 437
+wait 60
+click 398 583
+wait 60
+click 250 399
+wait 120
+checkpoint opening_done
+# Centre the view on Probe as summon.txt does (the portrait double-click
+# puts Probe at screen 400,216).
+origin ui
+click 528 460
+click 528 460
+wait 10
+checkpoint centred
+shot centred
+# The mind flayer 53ZEPH (0x7F01): CGameAnimationTypeMonster::Render.
+spawn 53ZEPH
+wait 20
+checkpoint zeph
+shot zeph
+# The wolf 12WOLF (0x7B00): CGameAnimationTypeMonsterOld::Render.
+spawn 12WOLF
+wait 20
+checkpoint wolf
+shot wolf
+# The black dragon 60GUARDI (0x1201): CGameAnimationTypeMonsterMulti::Render.
+spawn 60GUARDI
+wait 20
+checkpoint guardian
+shot guardian
+wait 20
+checkpoint creatures_settled
+shot creatures_settled
+quit

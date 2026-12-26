@@ -5692,9 +5692,9 @@ void WallLevelUpStartAbilitiesCase(CaseContext& ctx)
         sprite->m_startTypeAI.m_nGender = 2;
         sprite->m_startTypeAI.m_nAlignment = 0x13;
         sprite->m_startTypeAI.m_nClassMask = 0x44;
-        sprite->field_7282 = 0x11;
-        sprite->field_7283 = 0x22;
-        sprite->field_7284 = 0x33;
+        sprite->field_7282[0] = 0x11;
+        sprite->field_7282[1] = 0x22;
+        sprite->field_7282[2] = 0x33;
         sprite->field_728E = 0x44;
         sprite->field_562C = 0;
         sprite->m_nHPCONBonusTotalOld = 77;
@@ -5757,9 +5757,9 @@ void WallLevelUpStartAbilitiesCase(CaseContext& ctx)
         oracle::Compare(ctx, std::string(reinterpret_cast<char*>(original.derivedClassLevels), 11),
             std::string(reinterpret_cast<char*>(sprite->m_derivedStats.m_nClassLevels), 11));
         oracle::Compare(ctx, original.field86A, our.Screen()->field_86A);
-        oracle::Compare(ctx, static_cast<int32_t>(original.f7282), static_cast<int32_t>(sprite->field_7282));
-        oracle::Compare(ctx, static_cast<int32_t>(original.f7283), static_cast<int32_t>(sprite->field_7283));
-        oracle::Compare(ctx, static_cast<int32_t>(original.f7284), static_cast<int32_t>(sprite->field_7284));
+        oracle::Compare(ctx, static_cast<int32_t>(original.f7282), static_cast<int32_t>(sprite->field_7282[0]));
+        oracle::Compare(ctx, static_cast<int32_t>(original.f7283), static_cast<int32_t>(sprite->field_7282[1]));
+        oracle::Compare(ctx, static_cast<int32_t>(original.f7284), static_cast<int32_t>(sprite->field_7282[2]));
         oracle::Compare(ctx, original.f728E, sprite->field_728E);
         oracle::Compare(ctx, original.f562C, sprite->field_562C);
         oracle::Compare(ctx, original.hpConOld, static_cast<int32_t>(sprite->m_nHPCONBonusTotalOld));

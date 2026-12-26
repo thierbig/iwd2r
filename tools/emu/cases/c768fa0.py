@@ -140,6 +140,10 @@ CASE = {
         'mcpyiat_ours': ('import', 'memcpy'),
         'msetiat_ours': ('import', 'memset'),
         'strstr_ours': ('import', 'strstr'),
+        # ours' CVariable ctor / early CString copies run through the
+        # ucrt strncpy import (921959fdf); the exe's run its in-image
+        # _strncpy.  Fixture sources are NUL-padded, so 'copy' is exact.
+        'sncpy_ours': ('import', 'strncpy'),
         # format seam (exe VC6 CString::Format / ours FormatV)
         'fmt': 0x7FAEE8,
         'fv_ours': ('map', '?FormatV@CString@@QAEXPBDPAD@Z'),
@@ -409,6 +413,13 @@ def build(side, inp, pe, addrs, ctx):
              'inline_ok': True},
             {'name': 'strstr', 'addr': a('strstr'), 'kind': 'iat',
              'conv': 'cdecl', 'nargs': 2, 'pop': 0, 'action': 'strstr',
+             'inline_ok': True},
+            # ours' CVariable ctor name copies go through the ucrt
+            # strncpy import (921959fdf); exe's ctor is in-image
+            # _strncpy.  Same binding as c4688a0/c480480 'sncpy'.
+            {'name': 'sncpy', 'addr': a('sncpy'), 'kind': 'iat',
+             'conv': 'cdecl', 'nargs': 3, 'pop': 0,
+             'arg_masks': [None, None, None], 'action': 'copy',
              'inline_ok': True},
             # compat CVariable::SetName goes through a runtime-initialized
             # dispatch cell that faults under the emu (waiver 4)

@@ -10,8 +10,15 @@
 
 #include "CBaldurChitin.h"
 #include "ScreenLayout.h"
+#include "platform/area_pack.h"
+#include "platform/backdrop.h"
+#include "platform/creature_pack.h"
+#include "platform/map_layer.h"
+#include "platform/movie.h"
 #include "platform/data_dir.h"
+#include "platform/portraits.h"
 #include "platform/present.h"
+#include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/window.h"
 #include "render/text_capture.h"
@@ -128,6 +135,43 @@ int iwd2r_main(int argc, char** argv)
         }
     } textCaptureGuard;
 
+    // Program Options/Smooth Creatures (0, the default, or 1): the world's
+    // creatures are shown at the window's resolution with their edges
+    // smoothed (platform/sprite_layer.h). Only the presented image changes.
+    // Ctrl+Shift+C switches it while playing.
+    const int factor = platform::sprites::FactorFor(screen.scale);
+    const bool smoothCreatures = GetPrivateProfileIntA("Program Options", "Smooth Creatures", 0, ".\\Icewind2.ini") != 0;
+    platform::sprites::WorldLayer().SetFactor(factor);
+    if (factor == 0 && smoothCreatures) {
+        std::cerr << "iwd2r: Smooth Creatures=1 shows nothing at World Scale=1 (one game pixel is one screen pixel); set World Scale=2 or more" << std::endl;
+    }
+    platform::sprites::SetEnabled(smoothCreatures && factor != 0);
+
+    // Program Options/Creature Pack=<folder>: with Smooth Creatures on, the
+    // creatures come from the HD pack's 4x images (platform/creature_pack.h).
+    char creaturePack[MAX_PATH] = "";
+    GetPrivateProfileStringA("Program Options", "Creature Pack", "", creaturePack, sizeof(creaturePack), ".\\Icewind2.ini");
+    if (!platform::creature_pack::SetFolder(creaturePack)) {
+        std::cerr << "iwd2r: Creature Pack: no .I2C files in " << creaturePack << "; creatures are smoothed without it" << std::endl;
+    } else if (creaturePack[0] != '\0') {
+        std::cerr << "iwd2r: Creature Pack: " << creaturePack << (smoothCreatures ? "" : " (not used until Smooth Creatures=1)") << std::endl;
+    }
+
+    // Program Options/HD Pack=<folder>: the pack's movies, chapter screens,
+    // portraits and maps (platform/movie.h, backdrop.h, portraits.h, area_pack.h).
+    char hdPack[MAX_PATH] = "";
+    GetPrivateProfileStringA("Program Options", "HD Pack", "", hdPack, sizeof(hdPack), ".\\Icewind2.ini");
+    if (hdPack[0] != '\0') {
+        const bool movies = platform::movie::SetFolder(hdPack);
+        const bool chapters = platform::backdrop::SetFolder(hdPack);
+        const bool portraits = platform::portraits::SetFolder(hdPack);
+        const bool maps = platform::area_pack::SetFolder(hdPack);
+        platform::map_layer::World().SetFactor(factor);
+        platform::sprites::WorldLayer().SetMap(&platform::map_layer::World());
+        platform::map_layer::SetEnabled(maps && factor != 0);
+        std::cerr << "iwd2r: HD Pack: " << hdPack << (maps ? factor != 0 ? ", maps" : ", maps (not shown at World Scale=1)" : ", no maps") << (movies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << (portraits ? ", portraits" : ", no portraits") << std::endl;
+    }
+
     // Ruling R27: the window's client area is the engine's screen, so
     // GetSystemMetrics(SM_CXSCREEN) must report the game resolution before
     // CBaldurChitin's constructor reads it. The window is that screen times
@@ -168,7 +212,31 @@ int iwd2r_main(int argc, char** argv)
         ~RegionSourceGuard() { platform::window::SetRegionSource(nullptr); }
     } regionSourceGuard;
 
+    // A movie the player quit from while another window had the focus.
+    struct MovieGuard {
+        ~MovieGuard() { platform::movie::SetFolder(""); }
+    } movieGuard;
+
     baldurChitin.Init(NULL);
     int rc = baldurChitin.WinMain(NULL, NULL, cmdLine.data(), SW_SHOW);
+
+    // DestroyServices has told the engine's threads to end, but nothing waits
+    // for them: one still in its loop would read baldurChitin after it is
+    // gone. The message thread sleeps a second between looks at its flag.
+    for (HANDLE hThread : { baldurChitin.m_hMusicThread, baldurChitin.m_hMessageThread, baldurChitin.m_hRSThread, baldurChitin.m_hMainAIThread }) {
+        // A thread that saw the flag too late may only now have suspended
+        // itself: resume it at every look. At most 3 seconds.
+        DWORD dwResult = WAIT_OBJECT_0;
+        for (int nTry = 0; hThread != NULL && nTry < 60; nTry++) {
+            ResumeThread(hThread);
+            dwResult = WaitForSingleObject(hThread, 50);
+            if (dwResult != WAIT_TIMEOUT) {
+                break;
+            }
+        }
+        if (dwResult == WAIT_TIMEOUT) {
+            std::cerr << "iwd2r: an engine thread did not end in time" << std::endl;
+        }
+    }
     return rc;
 }

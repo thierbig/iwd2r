@@ -681,13 +681,11 @@ void CScreenLoad::OnMainCancelButtonClick()
             m_cUIManager.KillCapture();
         }
 
-        // NOTE: Repeats code block above.
+        // NOTE: As the code block above, without the check of the lock.
         if (g_pChitin->cNetwork.GetSessionOpen() == TRUE) {
             CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-            if (pGame->GetMultiplayerSettings()->m_bArbitrationLockStatus == TRUE) {
-                pGame->GetMultiplayerSettings()->SetArbitrationLockAllowInput(TRUE);
-                pGame->GetMultiplayerSettings()->SetArbitrationLockStatus(FALSE, 0);
-            }
+            pGame->GetMultiplayerSettings()->SetArbitrationLockAllowInput(TRUE);
+            pGame->GetMultiplayerSettings()->SetArbitrationLockStatus(FALSE, 0);
         }
 
         g_pChitin->cNetwork.CloseSession(TRUE);
@@ -973,11 +971,13 @@ BOOL CScreenLoad::DrawScreenShot(INT nSlot, const CRect& rArea, const CRect& rCl
     } else {
         vbScreenShot.SetResRef(CResRef("ICEWIND2"), TRUE, TRUE);
         vbScreenShot.m_bDoubleSize = g_pBaldurChitin->field_4A28;
-        bResult = vbScreenShot.RenderDirect(0, rArea.left, rArea.top, rClip, 0, FALSE);
 
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenLoad.cpp
-        // __LINE__: 1599
-        UTIL_ASSERT(bResult);
+        // DEVIATION: the exe asserts that this draws (line 1599, 0x63D6AE).
+        // Writing a save's screenshot points ICEWIND2 at that file (0x789250),
+        // which is then moved into the save, so until the key table is
+        // rescanned there may be nothing to draw. Ours leaves the picture
+        // empty, as the save screen does in both (0x65C850).
+        vbScreenShot.RenderDirect(0, rArea.left, rArea.top, rClip, 0, FALSE);
     }
 
     return TRUE;
@@ -1797,6 +1797,9 @@ void CUIControlButtonLoadError::OnLButtonClick(CPoint pt)
     if (pPanel != NULL) {
         switch (pPanel->m_nID) {
         case 1:
+            pLoad->OnErrorButtonClick(m_nID - 1);
+            break;
+        case 2:
             // NOTE: Inlining.
             if (1) {
                 CSingleLock renderLock(&(pLoad->m_cUIManager.field_36), FALSE);
@@ -1804,9 +1807,6 @@ void CUIControlButtonLoadError::OnLButtonClick(CPoint pt)
                 pLoad->DismissPopup();
                 renderLock.Unlock();
             }
-            break;
-        default:
-            pLoad->OnErrorButtonClick(m_nID - 1);
             break;
         }
     } else {

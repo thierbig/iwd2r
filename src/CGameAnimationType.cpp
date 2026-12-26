@@ -255,7 +255,16 @@ BYTE CGameAnimationType::GetMoveScaleDefault()
 // 0x55D100
 NECK_POINTS CGameAnimationType::GetNeckOffsets(SHORT nDirection)
 {
-    return m_neckOffsets[nDirection / 2];
+    // Exe 0x55D105: `movswl; sar $1` indexes the 8-entry table at this+0x22
+    // at m_neckOffsets[nDirection >> 1].  For nDirection < 0 that is entry
+    // -1 = the dword at this+0x1E (m_pSndDeath/m_nSndFreq), outside the
+    // table -- an OOB read.  The project does not copy exe UB, so return an
+    // empty offset for the negative arm instead of reproducing the read.
+    if (nDirection < 0) {
+        NECK_POINTS none = {0, 0};
+        return none;
+    }
+    return m_neckOffsets[nDirection >> 1];
 }
 
 // 0x4699E0

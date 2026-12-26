@@ -552,7 +552,7 @@ CVidPalette::~CVidPalette()
 {
     if (m_nType == TYPE_RANGE) {
         if (m_bPaletteOwner) {
-            delete m_pPalette;
+            delete[] m_pPalette;
         }
     }
 }
@@ -584,7 +584,7 @@ void CVidPalette::SetType(USHORT nType)
     case TYPE_RANGE:
         m_nEntries = 256;
         if (m_pPalette != NULL) {
-            delete m_pPalette;
+            delete[] m_pPalette;
         }
 
         m_pPalette = new RGBQUAD[m_nEntries];
@@ -1267,7 +1267,13 @@ void CVidPalette::RealizeResource(DWORD* pDestPalette, INT nBpp, DWORD dwFlags, 
     }
 
     for (INT nIndex = nReservedEntries; nIndex < 256; nIndex++) {
-        RGBQUAD rgb = m_pPalette[nIndex];
+        // DEVIATION: the exe reads 256 entries whatever the table holds. The
+        // SHWATER1 to SHWATER7 bitmaps have 217, and the read ran past the
+        // resource; no pixel uses the missing ones.
+        RGBQUAD rgb = {};
+        if (nIndex < m_nEntries) {
+            rgb = m_pPalette[nIndex];
+        }
 
         // Grey: all three channels (0x7C0B80); ours kept the blue.
         if ((dwFlags & 0x80000) != 0) {
@@ -1345,8 +1351,14 @@ void CVidPalette::QuickRealizeResource(DWORD* pDestPalette, INT nBpp)
     DWORD dwBBitShift = pVidMode->m_dwBBitShift;
 
     if (bIs16) {
+        // exe 0x7BF150 quick path 16bpp loop: each term is built in a 16-bit
+        // register (shl ax/bx/dx 0x7BF2F8-0x7BF304) so it truncates to 16
+        // bits before the OR (0x7BF307/0x7BF30A), and the result is stored
+        // as a WORD into the low half of each dword slot (mov word ptr
+        // [edi], ax 0x7BF30D, lea edi,[edi+4] 0x7BF310).
+        WORD* pDest = (WORD*)pDestPalette;
         for (int index = 0; index < m_nEntries; index++) {
-            pDestPalette[index] = ((m_pPalette[index].rgbRed >> v1) << dwRBitShift) | ((m_pPalette[index].rgbGreen >> v2) << dwGBitShift) | ((m_pPalette[index].rgbBlue >> v3) << dwBBitShift);
+            pDest[index * 2] = (WORD)((WORD)((m_pPalette[index].rgbRed >> v1) << dwRBitShift) | (WORD)((m_pPalette[index].rgbGreen >> v2) << dwGBitShift) | (WORD)((m_pPalette[index].rgbBlue >> v3) << dwBBitShift));
         }
     } else {
         for (int index = 0; index < m_nEntries; index++) {
@@ -1413,18 +1425,19 @@ void CVidPalette::RealizeResource3d(DWORD* pDestPalette, DWORD dwFlags, CVIDIMG_
     if (pAffectArgs != NULL) {
         if (pAffectArgs->pRangeAdds[0] != NULL) {
             if (pAffectArgs->aRangeAddPeriods[0] == 1 || pAffectArgs->aRangeAddPeriods[0] == 0) {
-                rgbInv.rgbRed *= ~GetRValue(*pAffectArgs->pRangeAdds[0]);
-                rgbInv.rgbGreen *= ~GetGValue(*pAffectArgs->pRangeAdds[0]);
-                rgbInv.rgbBlue *= ~GetBValue(*pAffectArgs->pRangeAdds[0]);
+                rgbInv.rgbRed *= static_cast<BYTE>(~GetRValue(*pAffectArgs->pRangeAdds[0]));
+                rgbInv.rgbGreen *= static_cast<BYTE>(~GetGValue(*pAffectArgs->pRangeAdds[0]));
+                rgbInv.rgbBlue *= static_cast<BYTE>(~GetBValue(*pAffectArgs->pRangeAdds[0]));
+                nAddPercentage = pAffectArgs->aRangeAddPeriods[0];
             } else {
                 nAddPercentage = m_nAUCounter % (2 * pAffectArgs->aRangeAddPeriods[0]);
                 if (nAddPercentage > pAffectArgs->aRangeAddPeriods[0]) {
                     nAddPercentage = 2 * pAffectArgs->aRangeAddPeriods[0] - nAddPercentage;
                 }
 
-                rgbInv.rgbRed *= ~(nAddPercentage * GetRValue(*pAffectArgs->pRangeAdds[0]) / pAffectArgs->aRangeAddPeriods[0]);
-                rgbInv.rgbGreen *= ~(nAddPercentage * GetGValue(*pAffectArgs->pRangeAdds[0]) / pAffectArgs->aRangeAddPeriods[0]);
-                rgbInv.rgbBlue *= ~(nAddPercentage * GetBValue(*pAffectArgs->pRangeAdds[0]) / pAffectArgs->aRangeAddPeriods[0]);
+                rgbInv.rgbRed *= static_cast<BYTE>(~(nAddPercentage * GetRValue(*pAffectArgs->pRangeAdds[0]) / pAffectArgs->aRangeAddPeriods[0]));
+                rgbInv.rgbGreen *= static_cast<BYTE>(~(nAddPercentage * GetGValue(*pAffectArgs->pRangeAdds[0]) / pAffectArgs->aRangeAddPeriods[0]));
+                rgbInv.rgbBlue *= static_cast<BYTE>(~(nAddPercentage * GetBValue(*pAffectArgs->pRangeAdds[0]) / pAffectArgs->aRangeAddPeriods[0]));
             }
 
             bAdd = TRUE;
@@ -1486,7 +1499,7 @@ void CVidPalette::RealizeResource3d(DWORD* pDestPalette, DWORD dwFlags, CVIDIMG_
         }
     }
 
-    for (INT nIndex = nReservedEntries; nIndex < 256; nIndex++) {
+    for (INT nIndex = nReservedEntries; nIndex < m_nEntries; nIndex++) {
         RGBQUAD rgb = m_pPalette[nIndex];
 
         if (bTint) {

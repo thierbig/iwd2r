@@ -234,3 +234,47 @@ void CUIControlBase::SetNeedMouseMove()
     m_bNeedMouseMove = TRUE;
     m_pPanel->m_bNeedMouseMove = TRUE;
 }
+
+static CCriticalSection s_textLinesLock;
+
+CUITextLines::CUITextLines(const CString* pText, const SHORT& nTextLines)
+{
+    CSingleLock lock(&s_textLinesLock, TRUE);
+    m_nLines = max(nTextLines, 0);
+    m_pLines = new CString[m_nLines];
+    for (SHORT nLine = 0; nLine < m_nLines; nLine++) {
+        m_pLines[nLine] = pText[nLine];
+    }
+}
+
+CUITextLines::~CUITextLines()
+{
+    delete[] m_pLines;
+}
+
+void CUITextLines::Split(CVidFont* pFont, const CString& sText, WORD nLineLength, BYTE nMaxLines, CString* pText, SHORT& nTextLines)
+{
+    CString* pLines = new CString[nMaxLines];
+    BYTE nLines = CUtil::SplitString(pFont,
+        sText,
+        nLineLength,
+        nMaxLines,
+        pLines,
+        FALSE,
+        FALSE,
+        TRUE,
+        -1);
+
+    {
+        CSingleLock lock(&s_textLinesLock, TRUE);
+        // SplitString leaves the old text when it has nothing to split.
+        if (nLines != 0) {
+            for (BYTE nLine = 0; nLine < nMaxLines; nLine++) {
+                pText[nLine] = pLines[nLine];
+            }
+        }
+        nTextLines = nLines;
+    }
+
+    delete[] pLines;
+}

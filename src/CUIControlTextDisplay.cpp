@@ -538,9 +538,13 @@ void CUIControlTextDisplay::RemoveAll()
     }
     m_plstStrings->RemoveAll();
 
+    // DEVIATION: the exe clears m_posTopString after the unlock (0x4E2BDB,
+    // 0x4E2BEC). Render waits on this lock on the main thread, and would then
+    // start from a line that was just deleted.
+    m_posTopString = NULL;
+
     lock.Unlock();
 
-    m_posTopString = NULL;
     field_5A = 0;
     field_5C = 0;
     m_posHighlightedItem = NULL;
@@ -754,6 +758,20 @@ BOOL CUIControlTextDisplay::Render(BOOL bForce)
         lock.Unlock();
     }
 
+    // 0x4E32B5..0x4E32BB: the exe locks field_A8E here (push -1; the
+    // CSingleLock built at 0x4E3236; call CSingleLock::Lock) and holds it
+    // for the whole walk of m_plstStrings. RemoveAll (0x4E2B50) and
+    // RemoveString (0x4E2C60) take the same lock to delete lines. The port
+    // had dropped this call, so a line could be deleted under the walk
+    // (crash: CDisplayString* 0x3 at the GetBossPos read).
+    renderLock.Lock(INFINITE);
+
+    // iwd2r: the exe tests m_posTopString only before it locks, so a removal
+    // in between can leave the list empty here and GetAt(NULL) below faults.
+    if (m_posTopString == NULL) {
+        return FALSE;
+    }
+
     m_textFont.pRes->Demand();
     m_labelFont.pRes->Demand();
 
@@ -802,7 +820,7 @@ BOOL CUIControlTextDisplay::Render(BOOL bForce)
             pVidInf->BKTextOut(&m_labelFont,
                 pDisplayString->m_sLabel,
                 pt.x + 3 * (m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1),
-                pt.y - pDisplayString->m_nLine * m_nFontHeight + nBaseLineHeight,
+                pt.y - m_plstStrings->GetAt(pos)->m_nLine * m_nFontHeight + nBaseLineHeight,
                 rClip,
                 0,
                 FALSE);
@@ -829,7 +847,7 @@ BOOL CUIControlTextDisplay::Render(BOOL bForce)
             pVidInf->BKTextOut(&m_labelFont,
                 pDisplayString->m_sLabel,
                 pt.x + 3 * (m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1),
-                pt.y - pDisplayString->m_nLine * m_nFontHeight + nBaseLineHeight,
+                pt.y + nBaseLineHeight,
                 rClip,
                 0,
                 FALSE);

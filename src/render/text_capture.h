@@ -45,10 +45,16 @@ std::vector<Cell> Cells(CVidFont& font, const char* text, POINT pos);
 class Backend : public render::Backend {
 public:
     void SetClip(const RECT& clip) override { m_clip = clip; }
+    render::Backend& OnSurface(int surface) override
+    {
+        m_surface = surface;
+        return *this;
+    }
     bool DrawText(const CVidFont& font, const char* text, POINT pos, DWORD flags) override;
 
 private:
     RECT m_clip {};
+    int m_surface = 0; // CVIDINF_SURFACE_BACK
 };
 
 // Installs the capture as the render backend (render::Set) and turns the

@@ -181,6 +181,26 @@ typedef struct {
     INT field_4;
 } CGameSpriteSoundEntry;
 
+// The list behind CGameSprite::m_portraitIcons.
+//
+// DEVIATION: the exe has a plain CTypedPtrList here and no lock. The AI thread
+// empties and refills it whenever a sprite's effects are processed, while the
+// main thread draws the party's portraits from it (RenderPortrait only holds a
+// share on the sprite, which the AI thread's own update does not wait for), so
+// the drawing could follow a freed node. Every change takes the lock, and the
+// drawing works on a copy. It has no members of its own, so the layout is the
+// list's.
+class CPortraitIconList : public CTypedPtrList<CPtrList, int*> {
+public:
+    POSITION AddTail(int* pIcon);
+    void RemoveAt(POSITION position);
+    void RemoveAll();
+    void CopyTo(CTypedPtrList<CPtrList, int*>& lCopy) const;
+};
+
+static_assert(sizeof(CPortraitIconList) == sizeof(CTypedPtrList<CPtrList, int*>),
+    "CPortraitIconList must not change CGameSprite's layout");
+
 // 0x7432
 // The state CMessageSpriteUpdate::MarshalMessage (0x50C550) last sent for a
 // sprite, CGameSprite+0x7432, 0xFC bytes in the original. The encoder compares
@@ -1154,7 +1174,7 @@ public:
     /* 712A */ int m_talkingCounter;
     /* 712E */ BYTE m_talkingRenderCount;
     /* 712F */ BOOLEAN m_inControlLastTime;
-    /* 7130 */ CTypedPtrList<CPtrList, int*> m_portraitIcons; // NOTE: Stores actual ints disguised as pointers.
+    /* 7130 */ CPortraitIconList m_portraitIcons; // NOTE: Stores actual ints disguised as pointers.
     /* 714C */ CVidCell m_portraitIconVidCell;
     /* 7226 */ BOOL m_firstActionSound;
     /* 722A */ ULONG field_722A;

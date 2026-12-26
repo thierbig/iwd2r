@@ -75,13 +75,7 @@ CGameSprite* NewGameInStartAreaHost(std::vector<BYTE>& bytes)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
-    for (INT nSlot = 0; nSlot < CINFGAME_MAXCHARACTERS; nSlot++) {
-        if (pGame->GetCharacterSlot(nSlot) != -1) {
-            pGame->ClearCharacterSlot(nSlot);
-        }
-    }
-
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
 
     CGameSprite* pSprite = new CGameSprite(bytes.data(),
         static_cast<LONG>(bytes.size()),

@@ -262,7 +262,9 @@ void CStore::Marshal(const CString& sDirName)
 
     pHeader->m_nbuyTypesOffset = cnt;
     pHeader->m_nBuyTypesCount = m_nBuyTypes;
-    memcpy(pData + cnt, m_pBuyTypes, sizeof(DWORD) * m_nBuyTypes);
+    if (m_pBuyTypes != NULL) {
+        memcpy(pData + cnt, m_pBuyTypes, sizeof(DWORD) * m_nBuyTypes);
+    }
     cnt += sizeof(DWORD) * m_nBuyTypes;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CStore.cpp
@@ -271,7 +273,9 @@ void CStore::Marshal(const CString& sDirName)
 
     pHeader->m_drinkOffset = cnt;
     pHeader->m_drinkCount = m_nDrinks;
-    memcpy(pData + cnt, m_pDrinks, sizeof(CStoreFileDrinks) * m_nDrinks);
+    if (m_pDrinks != NULL) {
+        memcpy(pData + cnt, m_pDrinks, sizeof(CStoreFileDrinks) * m_nDrinks);
+    }
     cnt += sizeof(CStoreFileDrinks) * m_nDrinks;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CStore.cpp
@@ -280,7 +284,9 @@ void CStore::Marshal(const CString& sDirName)
 
     pHeader->m_spellOffset = cnt;
     pHeader->m_spellCount = m_nSpells;
-    memcpy(pData + cnt, m_pSpells, sizeof(CStoreFileSpell) * m_nSpells);
+    if (m_pSpells != NULL) {
+        memcpy(pData + cnt, m_pSpells, sizeof(CStoreFileSpell) * m_nSpells);
+    }
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CStore.cpp
     // __LINE__: 378

@@ -1,5 +1,7 @@
 # HD classic: local upscaling spike (2026-10-13)
 
+> **Superseded (2026-12-20).** Players never upscale anything on their own machine. All upscaling, art and movies alike, is done by the community HD pack's maintainers and shipped as a separate download ([iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack); [HD plan](../hd-plan.md)). This note is kept only as a record of the decoding work.
+
 A throwaway feasibility probe for the future HD-classic project: AI-upscaling the player's own game art locally, on the player's machine, into a cache. Nothing derived from game art is shipped or committed. The probe's scripts were not kept; this note records what it found.
 
 ## Verdict

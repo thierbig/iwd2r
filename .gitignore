@@ -404,6 +404,7 @@ oracle/runs/
 *.sav
 *.SAV
 .gates.lock
+.gates.landing.lock
 docs/wso/claims.json.lock
 
 # ctest output a worker leaves behind when it runs the engine tests in a batch worktree

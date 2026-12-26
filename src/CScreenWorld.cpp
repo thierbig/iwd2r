@@ -107,19 +107,19 @@ CScreenWorld::CScreenWorld()
     m_pVirtualKeys[42] = CKeyInfo(VK_UP, 0, 0);
     m_pVirtualKeys[43] = CKeyInfo(VK_RIGHT, 0, 0);
     m_pVirtualKeys[44] = CKeyInfo(VK_DOWN, 0, 0);
-    m_pVirtualKeys[45] = CKeyInfo(VK_SNAPSHOT, -1, 0);
+    m_pVirtualKeys[45] = CKeyInfo(0x2A, -1, 0); // VK_PRINT
     m_pVirtualKeys[46] = CKeyInfo(VK_INSERT, -1, 0);
     m_pVirtualKeys[47] = CKeyInfo(VK_DELETE, 0, 0);
     m_pVirtualKeys[48] = CKeyInfo(VK_NUMPAD0, -1, 0);
-    m_pVirtualKeys[49] = CKeyInfo(VK_NUMPAD1, -1, 0);
-    m_pVirtualKeys[50] = CKeyInfo(VK_NUMPAD2, -1, 0);
-    m_pVirtualKeys[51] = CKeyInfo(VK_NUMPAD3, -1, 0);
-    m_pVirtualKeys[52] = CKeyInfo(VK_NUMPAD4, -1, 0);
+    m_pVirtualKeys[49] = CKeyInfo(VK_NUMPAD1, 1, 1);
+    m_pVirtualKeys[50] = CKeyInfo(VK_NUMPAD2, 1, 1);
+    m_pVirtualKeys[51] = CKeyInfo(VK_NUMPAD3, 1, 1);
+    m_pVirtualKeys[52] = CKeyInfo(VK_NUMPAD4, 1, 1);
     m_pVirtualKeys[53] = CKeyInfo(VK_NUMPAD5, -1, 0);
-    m_pVirtualKeys[54] = CKeyInfo(VK_NUMPAD6, -1, 0);
-    m_pVirtualKeys[55] = CKeyInfo(VK_NUMPAD7, -1, 0);
-    m_pVirtualKeys[56] = CKeyInfo(VK_NUMPAD8, -1, 0);
-    m_pVirtualKeys[57] = CKeyInfo(VK_NUMPAD9, -1, 0);
+    m_pVirtualKeys[54] = CKeyInfo(VK_NUMPAD6, 1, 1);
+    m_pVirtualKeys[55] = CKeyInfo(VK_NUMPAD7, 1, 1);
+    m_pVirtualKeys[56] = CKeyInfo(VK_NUMPAD8, 1, 1);
+    m_pVirtualKeys[57] = CKeyInfo(VK_NUMPAD9, 1, 1);
     m_pVirtualKeys[58] = CKeyInfo(VK_MULTIPLY, -1, 0);
     m_pVirtualKeys[59] = CKeyInfo(VK_ADD, -1, 0);
     m_pVirtualKeys[60] = CKeyInfo(VK_SEPARATOR, -1, 0);
@@ -138,7 +138,7 @@ CScreenWorld::CScreenWorld()
     m_pVirtualKeys[73] = CKeyInfo(VK_F10, -1, 0);
     m_pVirtualKeys[74] = CKeyInfo(VK_F11, -1, 0);
     m_pVirtualKeys[75] = CKeyInfo(VK_F12, -1, 0);
-    m_pVirtualKeys[76] = CKeyInfo(VK_NUMLOCK, -1, 0);
+    m_pVirtualKeys[76] = CKeyInfo(VK_SNAPSHOT, -1, 0);
     m_pVirtualKeys[77] = CKeyInfo(VK_RETURN, -1, 0);
     m_pVirtualKeys[78] = CKeyInfo(VK_OEM_3, 0, 0);
     m_pVirtualKeys[79] = CKeyInfo(VK_OEM_MINUS, 0, 0);
@@ -152,8 +152,8 @@ CScreenWorld::CScreenWorld()
     m_pVirtualKeys[87] = CKeyInfo(VK_OEM_PERIOD, 0, 0);
     m_pVirtualKeys[88] = CKeyInfo(VK_OEM_2, 0, 0);
     m_pVirtualKeys[89] = CKeyInfo(VK_TAB, -1, 0);
-    m_pVirtualKeys[90] = CKeyInfo(VK_PRIOR, 0, 0);
-    m_pVirtualKeys[91] = CKeyInfo(VK_NEXT, 0, 0);
+    m_pVirtualKeys[90] = CKeyInfo(VK_NEXT, -1, 0);
+    m_pVirtualKeys[91] = CKeyInfo(VK_PRIOR, -1, 0);
 
     // FIXME: Buffer overrun.
     m_pVirtualKeys[92] = CKeyInfo(VK_PROCESSKEY, -1, 0);
@@ -354,7 +354,9 @@ int CScreenWorld::GetSelectedCharacter()
     if (iSprite == CGameObjectArray::INVALID_INDEX) {
         BOOLEAN bFoundControlledCharacter = FALSE;
 
-        for (nCharacter = 0; nCharacter < CINFGAME_MAXCHARACTERS; nCharacter++) {
+        // NOTE: The loop counts once more after the character is found, so the
+        // answer is the portrait after it (0x686986), as in the original.
+        for (nCharacter = 0; !bFoundControlledCharacter && nCharacter < CINFGAME_MAXCHARACTERS; nCharacter++) {
             // NOTE: Uninline.
             LONG nCharacterId = pGame->GetCharacterId(nCharacter);
 
@@ -379,10 +381,6 @@ int CScreenWorld::GetSelectedCharacter()
                         CGameObjectArray::THREAD_ASYNCH,
                         INFINITE);
                 }
-            }
-
-            if (bFoundControlledCharacter) {
-                break;
             }
         }
 
@@ -476,8 +474,11 @@ void CScreenWorld::EngineDeactivated()
     if (CChitin::byte_8FB950
         && g_pChitin->cNetwork.GetSessionOpen() == TRUE
         && g_pChitin->cNetwork.GetSessionHosting() == TRUE
-        && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL) {
-        g_pBaldurChitin->m_pEngineWorld->TogglePauseGame(0, 1, 0);
+        && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL
+        && !g_pBaldurChitin->m_pEngineWorld->m_bPaused) {
+        // EngineActivated lifts this pause again.
+        field_142 = TRUE;
+        TogglePauseGame(1, 1, 0);
     }
 
     // NOTE: Uninline.
@@ -509,6 +510,22 @@ void CScreenWorld::EngineGameInit()
     const iwd2r::ScreenLayout& screenLayout = iwd2r::CurrentScreenLayout();
     if (screenLayout.worldUiShiftX != 0 || screenLayout.worldUiShiftY != 0) {
         m_cUIManager.ShiftPanels(CPoint(screenLayout.worldUiShiftX, screenLayout.worldUiShiftY));
+    }
+
+    // iwd2r: the stone beside them, as every other screen has it. Without it
+    // the loading screen's stays there until a cutscene or the hide-interface
+    // key draws the area over it. They have no controls, so clicks go through.
+    for (int side = 0; side < 2; side++) {
+        const iwd2r::BorderPanelLayout& layout = screenLayout.worldBorderPanels[side];
+        if (layout.width > 0) {
+            UI_PANELHEADER panelInfo = g_pBaldurChitin->m_aBorderPanels[side];
+            panelInfo.nPanelID = iwd2r::WORLD_BORDER_PANEL_IDS[side];
+            panelInfo.x = layout.x;
+            panelInfo.y = layout.y;
+            panelInfo.nWidth = layout.width;
+            panelInfo.nHeight = layout.height;
+            m_cUIManager.AddPanel(&panelInfo);
+        }
     }
 
     m_pCurrentScrollBar = NULL;
@@ -586,6 +603,7 @@ void CScreenWorld::EngineGameInit()
     m_pActiveDialogDisplay = static_cast<CUIControlTextDisplay*>(g_pBaldurChitin->m_pEngineWorld->GetManager()->GetPanel(GetPanel_22_0())->GetControl(1));
     m_nAutoHideInterface = 0;
     m_nAutoUnhideInterface = 0;
+    field_1204 = 0;
 
     if (!field_11F0) {
         field_11F0 = TRUE;
@@ -673,7 +691,17 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                     || nDialogPanel == static_cast<LONG>(GetPanel_21_0())
                     || nDialogPanel == static_cast<LONG>(GetPanel_19_0()))) {
                 CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
-                CGameDialogEntry* pEntry = pWorld->m_internalLoadedDialog.m_dialogEntries[pWorld->m_internalLoadedDialog.m_currentEntryIndex];
+                const CGameDialogSprite& dialog = pWorld->m_internalLoadedDialog;
+
+                // DEVIATION: the exe reads the entry without a check (0x6875A1).
+                // m_bInControlOfDialog stays set after a conversation, so with
+                // the input off (the party died, a cut scene) a number still
+                // gets here, and the last dialog loaded may have no entries.
+                CGameDialogEntry* pEntry = NULL;
+                if (dialog.m_currentEntryIndex < static_cast<DWORD>(dialog.m_dialogEntries.GetSize())) {
+                    pEntry = dialog.m_dialogEntries[dialog.m_currentEntryIndex];
+                }
+                SHORT nReplies = pEntry != NULL ? static_cast<SHORT>(pEntry->GetSize()) : 0;
 
                 SHORT nNumber;
                 if (nKey >= '1' && nKey <= '9') {
@@ -682,7 +710,7 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                     nNumber = nKey - '`';
                 }
 
-                for (SHORT nReply = 0; nReply < pEntry->GetSize(); nReply++) {
+                for (SHORT nReply = 0; nReply < nReplies; nReply++) {
                     if (pEntry->GetAt(nReply)->m_displayListId == nNumber) {
                         if (GetTickCount() > field_11BA + 600) {
                             g_pBaldurChitin->m_pEngineWorld->m_internalLoadedDialog.m_responseMarker = nReply;
@@ -2188,7 +2216,8 @@ void CScreenWorld::OnMouseMove(CPoint pt)
     m_cUIManager.OnMouseMove(pt);
 
     CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
-    if (pArea != NULL) {
+    if (pArea != NULL
+        && (g_pBaldurChitin->GetObjectGame()->GetGameSave()->m_mode & 0x1) != 0) {
         pArea->OnMouseMove(pt);
     }
 }
@@ -3126,8 +3155,8 @@ void CScreenWorld::UpdateContainerStatus(LONG nContainerId, SHORT nSlotNum)
                 for (INT nButtonID = 0; nButtonID <= 9; nButtonID++) {
                     pPanel->GetControl(nButtonID)->InvalidateRect();
                 }
-            } else if (nSlotNum >= 0 && nSlotNum <= 9) {
-                CUIControlBase* pControl = pPanel->GetControl(nSlotNum);
+            } else if (nIndex >= 0 && nIndex <= 9) {
+                CUIControlBase* pControl = pPanel->GetControl(nIndex);
 
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenWorld.cpp
                 // __LINE__: 4044
@@ -3778,7 +3807,7 @@ void CScreenWorld::SetCurrentXP(DWORD dwCurrentXP)
         }
     }
 
-    delete pSpriteList;
+    delete[] pSpriteList;
 }
 
 // 0x6907E0
@@ -3835,12 +3864,10 @@ void CScreenWorld::ConfigureContainer()
         UnhideInterface();
     }
 
-    // NOTE: the original also selects the right-side info panel here (id 7, or
-    // 15 when two engine globals read non-zero), re-checks it through a
-    // vtable+0xCC call that takes an argument our GetManager() does not, and
-    // records the id in field_114C when the panel's +0xF4 flag reads 1; those
-    // globals and that argument-taking call are unmapped, so the panel swap is
-    // left unrecovered.
+    // Remember the panel to go back to when the container closes (0x690923).
+    if (GetManager()->GetPanel(GetPanel_21_7())->m_bActive == TRUE) {
+        field_114C = GetPanel_21_7();
+    }
 
     sub_695570(FALSE, FALSE);  // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
 
@@ -4016,13 +4043,10 @@ void CScreenWorld::CancelPopup()
         StopContainer();
         field_EA4 = -1;
         break;
-    case 15:
     case 17:
-        StopDeath();
-        field_EA4 = -1;
-        break;
     case 19:
     case 21:
+    case 22:
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenWorld.cpp
@@ -4672,7 +4696,7 @@ void CScreenWorld::StartDeath()
     }
 
     UpdateLabel(pPanel,
-        -1,
+        0xFFFFFFF,
         "%s",
         (LPCSTR)FetchString(strRef));
 
@@ -4773,7 +4797,7 @@ void CScreenWorld::SetPendingChapterChange(BYTE nChapter, BYTE* szChapterResRef)
         memcpy(m_szChapterTransitionResRef, szChapterResRef, RESREF_SIZE);
     } else {
         m_bChapterTransitionPending = FALSE;
-        m_nChapterTransition = -1;
+        m_nChapterTransition = 255;
         memset(m_szChapterTransitionResRef, 0, RESREF_SIZE);
     }
 }
@@ -5092,13 +5116,13 @@ void CScreenWorld::CancelEngine()
         StopContainer();
         field_EA4 = -1;
         break;
-    case 15:
     case 17:
         StopDeath();
         field_EA4 = -1;
         break;
     case 19:
     case 21:
+    case 22:
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenWorld.cpp
@@ -5216,7 +5240,7 @@ void CScreenWorld::DeleteArea(CGameArea* pArea)
         if (pAreaData != NULL) {
             areaFile.SetResRef(pArea->m_resRef, TRUE, TRUE);
             areaFile.GetRes()->Write(pGame->m_sTempDir, pAreaData, nAreaData);
-            delete pAreaData;
+            delete[] pAreaData;
         }
     }
 
@@ -5244,6 +5268,9 @@ void CScreenWorld::DeleteArea(CGameArea* pArea)
                 // The next visible area is the area of the first party
                 // member found; the original releases that member's share
                 // twice (0x694098 and 0x6940BB).
+                // DEVIATION: The area being deleted is never picked. The
+                // original can pick it (a dead member still lies there, or
+                // it is the last loaded slot) and then shows an empty slot.
                 BOOL bMoved = FALSE;
                 for (SHORT nCharacter = 0; nCharacter < 6 && bMoved == FALSE; nCharacter++) {
                     LONG nCharacterId = pGame->GetFixedOrderCharacterId(nCharacter);
@@ -5261,7 +5288,7 @@ void CScreenWorld::DeleteArea(CGameArea* pArea)
                     } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
                     if (rc == CGameObjectArray::SUCCESS) {
-                        if (pObject->m_pArea != NULL) {
+                        if (pObject->m_pArea != NULL && pObject->m_pArea != pArea) {
                             pGame->m_visibleArea = pObject->m_pArea->m_id;
                             pGame->GetObjectArray()->ReleaseShare(nCharacterId,
                                 CGameObjectArray::THREAD_ASYNCH,
@@ -5281,14 +5308,14 @@ void CScreenWorld::DeleteArea(CGameArea* pArea)
                 if (bMoved == FALSE) {
                     // No party member's area: the first loaded slot.
                     for (BYTE nArea = 0; nArea < CINFGAME_MAX_AREAS; nArea++) {
-                        if (pGame->m_gameAreas[nArea] != NULL) {
+                        if (pGame->m_gameAreas[nArea] != NULL && nArea != nSlot) {
                             pGame->m_visibleArea = nArea;
                         }
                     }
                 }
             } else {
                 for (BYTE nArea = 0; nArea < CINFGAME_MAX_AREAS; nArea++) {
-                    if (pGame->m_gameAreas[nArea] != NULL) {
+                    if (pGame->m_gameAreas[nArea] != NULL && nArea != nSlot) {
                         pGame->m_visibleArea = nArea;
                     }
                 }
@@ -5944,6 +5971,31 @@ CUIControlButtonWorldContainerSlot::~CUIControlButtonWorldContainerSlot()
 {
 }
 
+// 0x66D760
+BOOL CUIControlButtonWorldContainerSlot::OnLButtonDown(CPoint pt)
+{
+    // NOTE: The base class plays the click sound here; this body does not.
+    if (!m_bActive) {
+        return FALSE;
+    }
+
+    if ((m_nMouseButtons & LBUTTON) == 0) {
+        return FALSE;
+    }
+
+    m_cVidCell.FrameSet(m_nPressedFrame);
+    m_bPressed = TRUE;
+
+    m_pPanel->m_pManager->SetCapture(this, CUIManager::MOUSELBUTTON);
+    InvalidateRect();
+
+    m_pPanel->m_pManager->field_32 = m_nID;
+    m_pPanel->m_pManager->field_2D = 0;
+    m_pPanel->m_pManager->field_1C = 0;
+
+    return TRUE;
+}
+
 // 0x6957E0
 void CUIControlButtonWorldContainerSlot::OnLButtonClick(CPoint pt)
 {
@@ -6435,7 +6487,7 @@ void CUIControlScrollBarWorldContainer::OnPageUp(DWORD nLines)
         // NOTE: Unused.
         pWorld->GetNumContainerRows(nContainer);
 
-        nNewTopContainerRow = max(pWorld->m_nTopGroupRow - (nStep != 0 ? nStep : 2), 0);
+        nNewTopContainerRow = max(pWorld->m_nTopContainerRow - (nStep != 0 ? nStep : 2), 0);
 
         if (pWorld->m_nTopContainerRow != nNewTopContainerRow) {
             pWorld->m_nTopContainerRow = nNewTopContainerRow;
@@ -6496,7 +6548,7 @@ void CUIControlScrollBarWorldContainer::OnPageDown(DWORD nLines)
     switch (m_nID) {
     case 52:
         // NOTE: Uninline.
-        nNumContainerRows = pWorld->GetNumContainerRows(nContainer);
+        nNumContainerRows = pWorld->GetNumContainerRows(nContainer) - 2;
         nNewTopContainerRow = min(nNumContainerRows,
             pWorld->m_nTopContainerRow + (nStep != 0 ? nStep : 2));
 
@@ -6604,7 +6656,7 @@ void CUIControlScrollBarWorldContainer::OnScrollDown()
     switch (m_nID) {
     case 52:
         // NOTE: Uninline.
-        if (pWorld->m_nTopContainerRow < pWorld->GetNumContainerRows(nContainer)) {
+        if (pWorld->m_nTopContainerRow < pWorld->GetNumContainerRows(nContainer) - 2) {
             pWorld->m_nTopContainerRow++;
 
             // NOTE: Uninline.
@@ -6655,7 +6707,7 @@ void CUIControlScrollBarWorldContainer::OnScroll()
     switch (m_nID) {
     case 52:
         // NOTE: Uninline.
-        pWorld->m_nTopContainerRow = pWorld->GetNumContainerRows(nContainer) * field_144 / field_142;
+        pWorld->m_nTopContainerRow = (pWorld->GetNumContainerRows(nContainer) - 2) * field_144 / field_142;
 
         // NOTE: Uninline.
         InvalidateSlots();
@@ -6870,7 +6922,7 @@ void CUIControlButtonClock::TimerAsynchronousUpdate(BOOLEAN bInside)
         CTimerWorld* pTimerWorld = g_pBaldurChitin->GetObjectGame()->GetWorldTimer();
 
         BYTE nSequenceLength = m_vcGear.GetSequenceLength(m_vcGear.m_nCurrentSequence, FALSE);
-        m_vcGear.FrameSet(pTimerWorld->m_gameTime % nSequenceLength);
+        m_vcGear.FrameSet((pTimerWorld->m_gameTime & 0xFFFF) % nSequenceLength);
 
         InvalidateRect();
 
@@ -7029,6 +7081,7 @@ void CUIControlButtonWorldDeathQuit::OnLButtonClick(CPoint pt)
     // __LINE__: 12289
     UTIL_ASSERT(pGame != NULL);
 
+    g_pBaldurChitin->m_pEngineConnection->field_FB0 = 0;
     pWorld->SelectEngine(g_pBaldurChitin->m_pEngineConnection);
 
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE) {

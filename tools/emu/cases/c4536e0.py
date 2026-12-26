@@ -9,30 +9,26 @@ BROADCAST_FORCED_OTHERS.  CMessageStoreMarkup (Task 83f's broadcast,
 copies in src/CMessage.cpp.  Fixed this batch: the StoreMarkup copy
 returned BROADCAST_FORCED (4) -- every sibling returned 5 and the exe
 byte at 0x848210 is 5.  returns 'u16' pins the SHORT; one set.
-"""
 
-CASE = {
-    'name': 'CMessageStoreMarkup::GetCommType',
-    'short': 'CMessageStoreMarkup::GetCommType',
-    'exe': 0x4536E0,
-    'ours': '?GetCommType@CMessageStoreMarkup@@UAEFXZ',
-    'convention': 'thiscall',
-    'this_class': None,
-    'this_size': 0x10,
-    'members': (),
-    'field_mapped': False,
-    'extra': {},
-    'returns': 'u16',
-}
+One set per message class whose vtable holds this body (slot 1), run through
+both vtables (world.overrider): how a message is delivered is a property of the
+class, and the delivery constant is all this body says.
+"""
+import world
+
+CASE = world.case(0x4536E0, 7, 'CMessageStoreMarkup', 'CMessageStoreMarkup::GetCommType', slot=0x4)
+
+CLASSES = """
+    CMessageSetAreaType CMessageSetAreaRestEncounter CMessageChangeStat
+    CMessage112 CMessageSetDrawPoly CMessageStoreRemoveItem CMessagePlaySoundRef
+    CMessageEnterStoreMode CMessageEscapeArea CMessageStopEscapeArea CMessageExitDialogMode
+    CMessageExitStoreMode CMessageFamiliarRemoveResRef CMessageReputationChange
+    CMessageStoreAddItem CMessageChapterDone CMessage117
+""".split()
+
+SETS = {cls: {'seed': 0, 'cls': cls} for cls in CLASSES}
+SETS['CMessageStoreMarkup'] = {'seed': 0}      # its constructor is inlined, so its vtable has no label
 
 
 def build(side, inp, pe, addrs, ctx):
-    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
-    BLK_PTR[0] = BLK_LO
-    this = blk_alloc(0x10)
-    return Machine(side, pe, addrs[side], 'thiscall', this, 0x10, [])
-
-
-SETS = {
-    'set1-const': dict(),
-}
+    return world.build(CASE, side, inp, pe, addrs, ctx)

@@ -75,8 +75,6 @@
 import struct
 from pathlib import Path
 
-from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
-
 VT_EXE = 0x84EBCC
 
 CASE = {
@@ -125,6 +123,8 @@ def w32(uc, a, *dw):
 
 
 def build(side, inp, pe, addrs, ctx):
+    # lazy import: the contract test loads case modules without unicorn
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     if side == 'ours':
         import layout
         pdb = Path(pe.path).with_suffix('.pdb')

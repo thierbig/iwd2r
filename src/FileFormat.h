@@ -463,9 +463,9 @@ public:
     /* 0046 */ SHORT m_armorClassSlashingAdjustment;
     /* 0048 */ BYTE m_attackBase;
     /* 0049 */ BYTE m_numberOfAttacksBase;
-    /* 004A */ BYTE m_saveVSFortitudeBase;
-    /* 004B */ BYTE m_saveVSReflexBase;
-    /* 004C */ BYTE m_saveVSWillBase;
+    /* 004A */ signed char m_saveVSFortitudeBase;
+    /* 004B */ signed char m_saveVSReflexBase;
+    /* 004C */ signed char m_saveVSWillBase;
     /* 004D */ signed char m_resistFireBase;
     /* 004E */ signed char m_resistColdBase;
     /* 004F */ signed char m_resistElectricityBase;
@@ -767,7 +767,21 @@ class CAreaVariable {
 public:
     CAreaVariable()
     {
-        memset(this, 0, sizeof(*this));
+        // 0x452BD0 CVariable::CVariable -- the exe's ctor strncpy's both
+        // SCRIPTNAMEs from "" (0x452BD1-0x452BDB / 0x452BF8-0x452C01,
+        // _strncpy 0x7E83A0 NUL-padding the full 32 bytes) and zeroes
+        // the scalar fields with explicit stores (0x452BE2/0x452BE7/
+        // 0x452BEB/0x452BEF/0x452BF2/0x452BF5).  The semantic effect is
+        // the memset this replaces, but the call stream differs: the exe
+        // emits two _strncpy records per construction, a memset emits
+        // none (CVariableHash::ClearAll 0x550280 construction traffic).
+        strncpy(m_name, "", sizeof(SCRIPTNAME));
+        m_floatValue = 0;               // dwords +0x2C and +0x30
+        m_type = 0;
+        m_resRefType = 0;
+        m_dwValue = 0;
+        m_intValue = 0;
+        strncpy(m_stringValue, "", sizeof(SCRIPTNAME));
     }
 
     /* 0000 */ SCRIPTNAME m_name;

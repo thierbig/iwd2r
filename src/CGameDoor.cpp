@@ -292,23 +292,23 @@ CGameDoor::CGameDoor(CGameArea* pArea, CAreaFileDoorObject* pDoorObject, CAreaPo
 CGameDoor::~CGameDoor()
 {
     if (m_pOpenPolygon != NULL) {
-        delete m_pOpenPolygon;
+        delete[] m_pOpenPolygon;
     }
 
     if (m_pClosedPolygon != NULL) {
-        delete m_pClosedPolygon;
+        delete[] m_pClosedPolygon;
     }
 
     if (m_pOpenSearch != NULL) {
-        delete m_pOpenSearch;
+        delete[] m_pOpenSearch;
     }
 
     if (m_pClosedSearch != NULL) {
-        delete m_pClosedSearch;
+        delete[] m_pClosedSearch;
     }
 
     if (field_6EE != NULL) {
-        delete field_6EE;
+        delete[] field_6EE;
         field_6EE = NULL;
     }
 
@@ -322,7 +322,7 @@ CGameDoor::~CGameDoor()
     field_6DA.SetSize(0);
 
     if (field_706 != NULL) {
-        delete field_706;
+        delete[] field_706;
         field_706 = NULL;
     }
 
@@ -339,9 +339,6 @@ CGameDoor::~CGameDoor()
 // 0x486860
 void CGameDoor::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOOL immediateApply)
 {
-    // 0x48688E: zeroed once for the whole function; this compile never
-    // stores TRUE anywhere, so the CMessageDoorStatus post at 0x486C04 is
-    // unreachable in the shipping exe (the container twin does set its flag).
     BOOL bTrapTriggered = FALSE;
 
     switch (pEffect->m_effectID) {
@@ -366,6 +363,9 @@ void CGameDoor::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOOL imm
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(
                     new CMessageTriggerStatus(m_dwFlags, m_trapActivated, m_trapDetected, m_id, m_id),
                     FALSE);
+                // 0x486A76: set with two arguments already pushed for the
+                // next call, so [esp+0x1F] is the byte at [esp+0x17].
+                bTrapTriggered = TRUE;
                 CGameObject* pObject = m_typeAI.sub_40CCA0(reinterpret_cast<CGameAIBase*>(m_id), FALSE); // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
                 if (pObject != NULL) {
                     CAIObjectType spriteType(CGameObject::TYPE_SPRITE, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0);
@@ -402,7 +402,7 @@ void CGameDoor::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOOL imm
         forceSpell.SetString1(spellRes);
         forceSpell.m_specificID = pEffect->m_effectAmount;
         g_pBaldurChitin->GetMessageHandler()->AddMessage(
-            new CMessageAddAction(forceSpell, m_id, pEffect->m_sourceID), FALSE);
+            new CMessageInsertAction(forceSpell, m_id, pEffect->m_sourceID), FALSE);
         break;
     }
 
@@ -824,6 +824,8 @@ void CGameDoor::SetCursor(LONG nToolTip)
                         nNewCursor = 26;
                     }
 
+                    g_pBaldurChitin->GetObjectCursor()->SetCursor(nNewCursor, FALSE);
+
                     SHORT nPortrait = g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter();
 
                     // NOTE: Uninline.
@@ -1224,9 +1226,10 @@ static STRREF ToggleDoorLockedText(CGameDoor* pDoor)
 // listener's distance.
 static BYTE ToggleDoorSoundPriority(const CPoint& ptListener, const CPoint& pos)
 {
-    LONG dx = ptListener.x - pos.x;
-    LONG dy = ptListener.y - pos.y;
-    LONG nPriority = 99 - ((dy * dy / 144 + dx * dx / 256) * 99) / 6400;
+    // The squares wrap at 32 bits (0x48A13A, 0x48A140): a door far off the map.
+    DWORD dx = ptListener.x - pos.x;
+    DWORD dy = ptListener.y - pos.y;
+    LONG nPriority = 99 - static_cast<LONG>((static_cast<LONG>(dy * dy) / 144 + static_cast<LONG>(dx * dx) / 256) * 99u) / 6400;
     if (nPriority < 0) {
         nPriority = 0;
     }
@@ -1768,7 +1771,7 @@ void CGameDoor::OnActionButton(const CPoint& pt)
         pGroup->GroupAction(moveToPoint, FALSE, NULL);
     }
 
-    delete pGroupList;
+    delete[] pGroupList;
 }
 
 // 0x47D7F0

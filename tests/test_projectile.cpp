@@ -19,6 +19,7 @@
 #include "CScreenWorld.h"
 #include "ScreenLayout.h"
 #include "data_view.h"
+#include "engine_world.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -46,28 +47,9 @@ namespace {
 
 namespace fs = std::filesystem;
 
-const char* DataDir()
-{
-    const char* env = std::getenv("IWD2_DATA");
-    return env != nullptr && *env != '\0' ? env : nullptr;
-}
-
-std::string Lower(std::string s)
-{
-    for (char& c : s)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
-fs::path Child(const fs::path& dir, const std::string& name)
-{
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(dir, ec)) {
-        if (Lower(entry.path().filename().string()) == Lower(name))
-            return entry.path();
-    }
-    return dir / name;
-}
+using engine_world::Child;
+using engine_world::DataDir;
+using engine_world::Lower;
 
 uint32_t Le32(const std::string& d, size_t at)
 {
@@ -75,73 +57,10 @@ uint32_t Le32(const std::string& d, size_t at)
         | (uint32_t(static_cast<unsigned char>(d[at + 2])) << 16) | (uint32_t(static_cast<unsigned char>(d[at + 3])) << 24);
 }
 
-fs::path g_view;
+// The private view of the install the engine runs on.
+const fs::path& g_view = engine_world::ViewPath();
 
-// The engine as iwd2r_main builds it (tests/test_gam.cpp's StartEngine).
-bool StartEngine(std::string& error)
-{
-    static bool started = false;
-    static std::string startError;
-    static bool tried = false;
-    if (tried) {
-        error = startError;
-        return started;
-    }
-    tried = true;
-
-#ifdef _WIN32
-    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
-    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
-#else
-    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
-    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
-#endif
-    static std::unique_ptr<DataView> view;
-    const std::string original = DataDir();
-    view = std::make_unique<DataView>(original);
-    g_view = view->Path();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", view->Path().c_str());
-#else
-    setenv("IWD2_DATA", view->Path().c_str(), 1);
-#endif
-    const bool found = platform::ResolveDataDir();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", original.c_str());
-#else
-    setenv("IWD2_DATA", original.c_str(), 1);
-#endif
-    if (!found) {
-        startError = "data folder not found";
-        return false;
-    }
-    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
-    if (!screen.ok) {
-        startError = screen.error;
-        return false;
-    }
-    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
-        startError = "SDL video could not start";
-        return false;
-    }
-    CBaldurChitin* chitin = new CBaldurChitin();
-    if (chitin->field_1932 != 0) {
-        startError = "CBaldurChitin refused to start";
-        return false;
-    }
-    chitin->Init(NULL);
-    POSITION pos = chitin->lEngines.GetHeadPosition();
-    while (pos != NULL) {
-        CWarp* pEngine = static_cast<CWarp*>(chitin->lEngines.GetNext(pos));
-        if (pEngine != NULL) {
-            pEngine->EngineInitialized();
-        }
-    }
-    chitin->m_pEngineCreateChar->SetVideoMode(0);
-    chitin->pActiveEngine = chitin->m_pEngineCreateChar;
-    started = true;
-    return true;
-}
+using engine_world::StartEngine;
 
 // The main loop's drawn frames (tests/test_gam.cpp's FramePump).
 class FramePump {
@@ -196,7 +115,7 @@ std::vector<BYTE> FinishedCharacter()
 CGameSprite* NewGameInStartArea(std::vector<BYTE>& bytes)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
 
     CGameSprite* pSprite = new CGameSprite(bytes.data(),
         static_cast<LONG>(bytes.size()),
@@ -833,6 +752,34 @@ TEST_CASE("projectile: the cone's Fire lays out its corners and puff points", "[
     ClearMessages();
 }
 
+// Fired at the source's own position the cone has no direction: every point is
+// 0 times infinity, and __ftol (0x7E812C, a 64-bit fistp whose low half is
+// returned) makes 0 of a NaN.
+TEST_CASE("projectile: a cone fired at its own feet sends its puffs to the map's corner", "[projectile][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    ClearMessages();
+    CGameArea* pArea = pSprite->GetArea();
+    pArea->SortLists();
+
+    CPoint ptSource;
+    CProjectile::GetSourcePosition(pSprite->GetId(), ptSource, TRUE);
+
+    CProjectile850DDC* pCone = new CProjectile850DDC("", "SPMAGMIS");
+    pCone->Fire(pArea, pSprite->GetId(), CGameObjectArray::INVALID_INDEX, ptSource, 7, 3);
+    CHECK(pCone->m_ptEnd == CPoint(0, 0));
+    for (const CPoint& corner : pCone->m_corners) {
+        CHECK(corner == CPoint(0, 0));
+    }
+    REQUIRE(pCone->m_puffPoints.size() == 11);
+    for (const CPoint& pt : pCone->m_puffPoints) {
+        CHECK(pt == CPoint(0, 0));
+    }
+
+    pCone->RemoveSelf();
+    ClearMessages();
+}
+
 TEST_CASE("projectile: the cone gives copies of its effects to what is inside it", "[projectile][data]")
 {
     PROBE_OR_SKIP(pSprite);
@@ -1262,7 +1209,7 @@ TEST_CASE("projectile: CMessageFireProjectile replicates the whirlwind's wander 
     net.m_nServiceProvider = 1;
     net.m_idLocalPlayer = 0x7F00;
 
-    CMessageFireProjectile* pMessage = new CMessageFireProjectile(305,
+    CMessageFireProjectile* pMessage = new CMessageFireProjectile(304,
         pSprite->GetId(),
         pSprite->GetPos(),
         0,

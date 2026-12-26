@@ -4,6 +4,7 @@
 #include "CGameArea.h"
 #include "CInfGame.h"
 #include "CUtil.h"
+#include "msvc_atol.h"
 
 // 0x558870
 CWorldMap::CWorldMap()
@@ -29,29 +30,29 @@ void CWorldMap::ClearData()
     if (m_ppAreas != NULL) {
         for (DWORD nIndex = 0; nIndex < m_cHeader.m_nMapCount; nIndex++) {
             if (m_ppAreas != NULL) {
-                delete m_ppAreas[nIndex];
+                delete[] m_ppAreas[nIndex];
                 m_ppAreas[nIndex] = NULL;
             }
         }
 
-        delete m_ppAreas;
+        delete[] m_ppAreas;
         m_ppAreas = NULL;
     }
 
     if (m_ppLinks != NULL) {
         for (DWORD nIndex = 0; nIndex < m_cHeader.m_nMapCount; nIndex++) {
             if (m_ppLinks != NULL) {
-                delete m_ppLinks[nIndex];
+                delete[] m_ppLinks[nIndex];
                 m_ppLinks[nIndex] = NULL;
             }
         }
 
-        delete m_ppLinks;
+        delete[] m_ppLinks;
         m_ppLinks = NULL;
     }
 
     if (m_pData != NULL) {
-        delete m_pData;
+        delete[] m_pData;
         m_pData = NULL;
     }
 
@@ -660,7 +661,7 @@ DWORD CWorldMap::sub_55A450(CString sResArea)
         return 0;
     }
 
-    INT nNumber = atoi(sResArea.Mid(2));
+    INT nNumber = iwd2r_atol(sResArea.Mid(2));
     if (nNumber < 4000) {
         return 0;
     }

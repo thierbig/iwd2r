@@ -160,12 +160,31 @@ HRESULT CVidBlitter::BltFast(IDirectDrawSurface* lpDDSurface, DWORD dwX, DWORD d
 // own DDSURFACEDESC blocks (+0x06 for the destination, +0x72 for the source)
 // take the locks, and their lpSurface (dest +0x2A, src +0x96) is copied into
 // m_pDestSurface (+0xE2) and m_pSrcSurface (+0xDE). A surface that is still
-// drawing restores the surfaces and retries. The HRESULTs are mapped to the
-// codes the original answers (0x7B6B20): E_OUTOFMEMORY and the invalid-
-// parameter family become DDERR_OUTOFMEMORY / DDERR_INVALIDPARAMS, anything
-// else DDERR_GENERIC.
+// drawing restores the surfaces and retries (the exe's Lock-retry compare is
+// the DDERR_SURFACELOST value, 0x887601C2: 0x7B6B43 and 0x7B70F1). Both lock
+// failures are mapped
+// through the same switch (0x7B6B7E-0x7B6BCF and 0x7B6C3D-0x7B6C8E).
 //
 // 0x7B6B20
+static HRESULT MapLockFailure(HRESULT hr)
+{
+    switch (hr) {
+    case DDERR_OUTOFMEMORY:
+        // 0x7B6C6A
+        return (HRESULT)0x88760037;
+    case DDERR_INVALIDPARAMS:
+    case DDERR_INVALIDOBJECT:
+    case DDERR_SURFACELOST:
+    case DDERR_WASSTILLDRAWING:
+        // 0x7B6CAD / 0x7B6C8E; the lost/still-drawing pair is 0x7B7161 /
+        // 0x7B716C in 0x7B7070's switch
+        return hr;
+    default:
+        // 0x7B6BA8 / 0x7B6C5F
+        return DDERR_GENERIC;
+    }
+}
+
 int CVidBlitter::SoftLockSurfaces(IDirectDrawSurface* lpDDSurface, LPRECT lpDestRect, IDirectDrawSurface* lpDDSrcSurface, LPRECT lpSrcRect)
 {
     HRESULT hr;
@@ -173,9 +192,9 @@ int CVidBlitter::SoftLockSurfaces(IDirectDrawSurface* lpDDSurface, LPRECT lpDest
     do {
         while (true) {
             m_destDesc.dwSize = sizeof(DDSURFACEDESC);
-            hr = lpDDSurface->Lock(lpDestRect, &m_destDesc, DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH, NULL);
+            hr = lpDDSurface->Lock(lpDestRect, &m_destDesc, DDLOCK_WAIT | DDLOCK_WRITEONLY, NULL);
 
-            if (hr != DDERR_WASSTILLDRAWING) {
+            if (hr != DDERR_SURFACELOST) {
                 break;
             }
 
@@ -186,15 +205,15 @@ int CVidBlitter::SoftLockSurfaces(IDirectDrawSurface* lpDDSurface, LPRECT lpDest
     } while (hr == DDERR_SURFACEBUSY);
 
     if (hr != DD_OK) {
-        return hr;
+        return MapLockFailure(hr);
     }
 
     do {
         while (true) {
             m_srcDesc.dwSize = sizeof(DDSURFACEDESC);
-            hr = lpDDSrcSurface->Lock(lpSrcRect, &m_srcDesc, DDSD_CAPS | DDSD_LPSURFACE, NULL);
+            hr = lpDDSrcSurface->Lock(lpSrcRect, &m_srcDesc, DDLOCK_WAIT | DDLOCK_READONLY, NULL);
 
-            if (hr != DDERR_WASSTILLDRAWING) {
+            if (hr != DDERR_SURFACELOST) {
                 break;
             }
 
@@ -205,17 +224,7 @@ int CVidBlitter::SoftLockSurfaces(IDirectDrawSurface* lpDDSurface, LPRECT lpDest
     if (hr != DD_OK) {
         lpDDSurface->Unlock(m_destDesc.lpSurface);
 
-        // NOTE: The original's mapping (0x7B6B20); the engine only ever
-        // reports the first failure it meets.
-        switch (hr) {
-        case DDERR_OUTOFMEMORY:
-            return DDERR_OUTOFMEMORY;
-        case DDERR_INVALIDPARAMS:
-        case DDERR_INVALIDOBJECT:
-            return DDERR_INVALIDPARAMS;
-        default:
-            return DDERR_GENERIC;
-        }
+        return MapLockFailure(hr);
     }
 
     m_pDestSurface = m_destDesc.lpSurface;
@@ -280,10 +289,15 @@ void CVidBlitter::SoftKeyRow(BYTE* pDest, const BYTE* pSrc, DWORD nBytes, WORD n
 }
 
 // The DDBLT_COLORFILL form: the destination rect filled with the DDBLTFX's
-// 16-bit fill colour, two pixels a dword (0x7B7070). With no destination rect
-// the original reads the surface's own size with GetSurfaceDesc, which our
-// shim does not have; Lock(NULL) returns the whole surface instead, the same
-// rectangle.
+// 16-bit fill colour, two pixels a dword (0x7B7070).
+//
+// Deliberate divergence in the NULL-rect path, not copied: the original
+// builds (0, 0, dwHeight, dwWidth) -- transposed, 0x7b7088-0x7b70ba via
+// GetSurfaceDesc + SetRect -- and then fills dwWidth columns x dwHeight
+// rows through it, running past the surface end whenever width > height.
+// Ours locks the whole surface (Lock(NULL)) and fills the true w x h. The
+// non-NULL path matches the original: CopyRect into a local (0x7b70bc)
+// and Lock(&rDest) with DDLOCK_WAIT|DDLOCK_WRITEONLY (0x21, 0x7b70de).
 //
 // 0x7B7070
 HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDestRect, LPDDBLTFX lpDDBltFx)
@@ -310,9 +324,9 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
     do {
         while (true) {
             m_destDesc.dwSize = sizeof(DDSURFACEDESC);
-            hr = lpDDSurface->Lock(lpDestRect, &m_destDesc, DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH, NULL);
+            hr = lpDDSurface->Lock(&rDest, &m_destDesc, DDLOCK_WAIT | DDLOCK_WRITEONLY, NULL);
 
-            if (hr != DDERR_WASSTILLDRAWING) {
+            if (hr != DDERR_SURFACELOST) {
                 break;
             }
 
@@ -321,7 +335,7 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
     } while (hr == DDERR_SURFACEBUSY);
 
     if (hr != DD_OK) {
-        return hr;
+        return MapLockFailure(hr);
     }
 
     if (lpDestRect == NULL) {
@@ -332,34 +346,36 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
     m_pDestSurface = m_destDesc.lpSurface;
 
     if (nHeight > 0) {
-        BYTE* pRow = static_cast<BYTE*>(m_pDestSurface);
         LONG lPitch = m_destDesc.lPitch;
         WORD nColor = static_cast<WORD>(lpDDBltFx->dwFillColor);
+        DWORD nColor2 = static_cast<DWORD>(nColor) << 16 | nColor;
 
         for (LONG y = 0; y < nHeight; y++) {
-            WORD* pPixels = reinterpret_cast<WORD*>(pRow);
+            DWORD* pPixels = reinterpret_cast<DWORD*>(m_pDestSurface);
 
-            for (DWORD x = 0; x < nWidth; x++) {
-                pPixels[x] = nColor;
+            for (DWORD x = 0; x < nWidth / 2; x++) {
+                pPixels[x] = nColor2;
             }
 
-            pRow += lPitch;
+            if (nWidth & 1) {
+                reinterpret_cast<WORD*>(pPixels)[nWidth - 1] = nColor;
+            }
+
+            m_pDestSurface = static_cast<BYTE*>(m_pDestSurface) + lPitch;
         }
     }
 
     hr = lpDDSurface->Unlock(m_destDesc.lpSurface);
 
-    switch (hr) {
-    case DD_OK:
+    if (hr == DD_OK) {
         return DD_OK;
-    case DDERR_OUTOFMEMORY:
-        return DDERR_OUTOFMEMORY;
-    case DDERR_INVALIDPARAMS:
-    case DDERR_INVALIDOBJECT:
-        return DDERR_INVALIDPARAMS;
-    default:
-        return DDERR_GENERIC;
     }
+
+    if (hr == DDERR_SURFACEBUSY) {
+        return hr;
+    }
+
+    return MapLockFailure(hr);
 }
 
 // The plain software blit of a 16-bit surface: the destination rect from the
@@ -428,7 +444,7 @@ HRESULT CVidBlitter::SoftBlt(IDirectDrawSurface* lpDDSurface, LPRECT lpDestRect,
                 lpDDSurface->Unlock(m_destDesc.lpSurface);
             }
 
-            lpDDSurface->Unlock(m_srcDesc.lpSurface);
+            lpDDSrcSurface->Unlock(m_srcDesc.lpSurface);
 
             return DD_OK;
         }
@@ -449,7 +465,7 @@ HRESULT CVidBlitter::SoftBlt(IDirectDrawSurface* lpDDSurface, LPRECT lpDestRect,
     }
 
     lpDDSurface->Unlock(m_destDesc.lpSurface);
-    lpDDSurface->Unlock(m_srcDesc.lpSurface);
+    lpDDSrcSurface->Unlock(m_srcDesc.lpSurface);
 
     return DD_OK;
 }
@@ -518,7 +534,7 @@ HRESULT CVidBlitter::SoftSrcKeyBlt(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
             }
 
             lpDDSurface->Unlock(m_destDesc.lpSurface);
-            lpDDSurface->Unlock(m_srcDesc.lpSurface);
+            lpDDSrcSurface->Unlock(m_srcDesc.lpSurface);
 
             return DD_OK;
         }
@@ -537,7 +553,7 @@ HRESULT CVidBlitter::SoftSrcKeyBlt(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
     }
 
     lpDDSurface->Unlock(m_destDesc.lpSurface);
-    lpDDSurface->Unlock(m_srcDesc.lpSurface);
+    lpDDSrcSurface->Unlock(m_srcDesc.lpSurface);
 
     return DD_OK;
 }

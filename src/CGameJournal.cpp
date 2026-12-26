@@ -240,11 +240,13 @@ BOOL CGameJournal::InsertEntryAfter(CString szText, DWORD nIndex, INT nChapter, 
         m_aChapters[nChapter]->AddTail(pEntry);
     }
 
+    // exe 0x4C68A6-0x4C68BE: session-closed OR hosting (ours repeated
+    // GetSessionOpen(), making the clause always true).
     if ((g_pBaldurChitin->GetObjectGame()->GetCharactersControlled() & nCharacter) != 0
-        && (!g_pChitin->cNetwork.GetSessionOpen() || g_pChitin->cNetwork.GetSessionOpen())) {
+        && (!g_pChitin->cNetwork.GetSessionOpen() || g_pChitin->cNetwork.GetSessionHosting())) {
         g_pBaldurChitin->GetObjectGame()->FeedBack(CInfGame::FEEDBACK_JOURNAL_UPDATE,
             0,
-            FALSE);
+            TRUE);   // exe 0x4C68D4 pushes 1 for the BYTE arg
     }
 
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE
@@ -255,7 +257,9 @@ BOOL CGameJournal::InsertEntryAfter(CString szText, DWORD nIndex, INT nChapter, 
             static_cast<CUIControlTextDisplay*>(g_pBaldurChitin->m_pEngineJournal->GetManager()->GetPanel(2)->GetControl(1)));
     }
 
-    return FALSE;
+    // exe 0x4C6956: shared exit loads eax with 1 -- InsertEntryAfter
+    // reports success (FALSE only on the early text-empty return).
+    return TRUE;
 }
 
 // 0x4C6970
@@ -444,12 +448,25 @@ void CGameJournal::ChangeEntry(DWORD nIndex, CString szNewText, INT nChapter, BY
     // __LINE__: 815
     UTIL_ASSERT(m_aChapters[nChapter] != NULL);
 
-    CGameJournalEntry* pEntry;
+    // exe 0x4C6F54-0x4C6F77: the walk is match-counted with nIndex, not
+    // first-match — per node, on a match, cnt (ebp) is compared to nIndex
+    // BEFORE incrementing (edx=ebp; inc ebp; cmp edx,[esp+0x8C]; je done), so
+    // the loop stops at the nIndex-th match (0-based). On exhaustion the exe
+    // keeps the last examined node in edi as pEntry (0x4C6F77 jmp 0x4C6F80),
+    // which the GetAt-per-iteration shape below reproduces. The exe's
+    // empty-list arm loads the szNewText data pointer as a stand-in for the
+    // never-initialized pEntry (0x4C6F79 mov edi,[esp+0x90] — VC6 scratch
+    // reuse, UB); we keep pEntry NULL there so the line-829 assert fires.
+    CGameJournalEntry* pEntry = NULL;
     POSITION pos = m_aChapters[nChapter]->GetHeadPosition();
+    int nCount = 0;
     while (pos != NULL) {
         pEntry = m_aChapters[nChapter]->GetAt(pos);
         if ((nCharacter & pEntry->m_bCharacter) != 0) {
-            break;
+            if (nCount == (int)nIndex) {
+                break;
+            }
+            nCount++;
         }
         m_aChapters[nChapter]->GetNext(pos);
     }
@@ -465,7 +482,11 @@ void CGameJournal::ChangeEntry(DWORD nIndex, CString szNewText, INT nChapter, BY
         if (g_pBaldurChitin->GetTlkTable().m_override.Fetch(pEntry->m_strText, strRes)) {
             g_pBaldurChitin->GetTlkTable().m_override.Remove(pEntry->m_strText);
         }
-        m_aChapters[nChapter]->RemoveAt(pos);
+        // DEVIATION: with nIndex past the last match pos is NULL, and the exe
+        // unlinks through it (a crash); ours leaves the list as it is.
+        if (pos != NULL) {
+            m_aChapters[nChapter]->RemoveAt(pos);
+        }
     }
 
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE
@@ -649,7 +670,13 @@ void CGameJournal::sub_4C7600(FILE* stream, const CString& sString)
 void CGameJournal::SaveAll()
 {
     for (INT iChapter = 0; iChapter < NUM_CHAPTERS; iChapter++) {
-        Save(iChapter);
+        // exe 0x4C7719-0x4C7721 loads m_aChapters[iChapter]->m_pNodeHead,
+        // tests it, and skips the Save call for empty chapters; the exe
+        // dereferences the slot unconditionally, ours keeps a NULL guard.
+        if (m_aChapters[iChapter] != NULL
+                && m_aChapters[iChapter]->GetHeadPosition() != NULL) {
+            Save(iChapter);
+        }
     }
 }
 
@@ -699,7 +726,7 @@ void CGameJournal::Save(INT iChapter)
                 CTimerWorld::GetCurrentTimeString(pEntry->m_nTime, 15980, sTime);
                 g_pBaldurChitin->m_cTlkTable.Fetch(pEntry->m_strText, strRes);
 
-                sTime += strRes.szText;
+                sTime += " : " + strRes.szText;
 
                 sub_4C7600(stream, sTime);
                 fputs("\n\n", stream);

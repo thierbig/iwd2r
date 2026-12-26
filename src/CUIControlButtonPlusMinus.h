@@ -11,6 +11,7 @@ class CUIControlButtonPlusMinus : public CUIControlButton {
 public:
     CUIControlButtonPlusMinus(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButtonPlusMinus() override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     void KillFocus() override;
     void TimerAsynchronousUpdate(BOOLEAN bInside) override;
     BOOL OnLButtonDown(CPoint pt) override;

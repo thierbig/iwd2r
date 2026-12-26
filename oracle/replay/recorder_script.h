@@ -13,6 +13,7 @@ class ScriptEvents {
 public:
     virtual ~ScriptEvents() = default;
     virtual void Shot(const std::string& name, int line) = 0;
+    virtual void Spawn(const std::string& resRef, int line) = 0;
     virtual void Quit(int line) = 0;
     virtual void Checkpoint(const std::string& name, int line) = 0;
 };

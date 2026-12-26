@@ -27,6 +27,7 @@
 #include "CChitin.h"
 #include "CResRef.h"
 #include "CSound.h"
+#include "CSoundChannel.h"
 #include "CSoundMixer.h"
 #include "platform/dsound_shim.h"
 
@@ -167,5 +168,64 @@ TEST_CASE("sound: dtor releases the sound buffer unless fire-forget",
     delete sound;
 
     CHECK(buf->Release() == 0);
+    CHECK(ds->Release() == 0);
+}
+
+// A door far off the map closes in play, about 62500 and 64100 from the
+// listener: the squared distance wraps below 0, and the exe (0x7AA24D) then
+// reads about 100 MB in front of the square root table.
+TEST_CASE("sound: ResetVolume is silent for a source so far off that the "
+          "squared distance wraps",
+    "[sound]")
+{
+    ChitinScope chitin;
+    CSoundMixer& mixer = g_pChitin->cSoundMixer;
+
+    platform::dsound::UseNullBackend(true);
+    IDirectSound* ds = nullptr;
+    REQUIRE(DirectSoundCreate(nullptr, &ds, nullptr) == DS_OK);
+    REQUIRE(ds->SetCooperativeLevel(nullptr, DSSCL_EXCLUSIVE) == DS_OK);
+    WAVEFORMATEX wfx = {};
+    wfx.wFormatTag = WAVE_FORMAT_PCM;
+    wfx.nChannels = 1;
+    wfx.nSamplesPerSec = 22050;
+    wfx.wBitsPerSample = 16;
+    wfx.nBlockAlign = 2;
+    wfx.nAvgBytesPerSec = 22050 * 2;
+    DSBUFFERDESC desc = {};
+    desc.dwSize = sizeof(desc);
+    desc.dwFlags = DSBCAPS_CTRLVOLUME | DSBCAPS_CTRLPAN;
+    desc.dwBufferBytes = 4410;
+    desc.lpwfxFormat = &wfx;
+    IDirectSoundBuffer* buf = nullptr;
+    REQUIRE(ds->CreateSoundBuffer(&desc, &buf, nullptr) == DS_OK);
+
+    CSoundChannel channel;
+    channel.m_nVolume = 100;
+    mixer.m_aChannels.SetAtGrow(0, &channel);
+    mixer.m_bMixerInitialized = TRUE;
+    mixer.m_nPanRange = 768;
+    mixer.m_nXCoordinate = 0;
+    mixer.m_nYCoordinate = 0;
+    {
+        CSound sound;
+        sound.m_nChannel = 0;
+        sound.m_bPositionedSound = TRUE;
+        sound.m_nArea = 1;
+        sound.pSoundBuffer = buf;
+
+        sound.m_nXCoordinate = 0;
+        sound.m_nYCoordinate = 0;
+        CHECK(sound.ResetVolume());
+        CHECK(sound.m_nRangeVolume == 100);
+
+        sound.m_nXCoordinate = 62519;
+        sound.m_nYCoordinate = 64101;
+        CHECK(sound.ResetVolume());
+        CHECK(sound.m_nRangeVolume == 0);
+
+        mixer.m_bMixerInitialized = FALSE;
+    }
+    mixer.m_aChannels.RemoveAll();
     CHECK(ds->Release() == 0);
 }

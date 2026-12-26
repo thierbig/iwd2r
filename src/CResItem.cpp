@@ -48,7 +48,7 @@ ITEM_EFFECT* CResItem::GetAbilityEffect(int nAbility, int nEffect)
 {
     if (m_bParsed) {
         if (nAbility >= 0 && nAbility < m_pHeader->abilityCount) {
-            if (nEffect >= 0 && nEffect <= m_pAbilities[nAbility].effectCount) {
+            if (nEffect >= 0 && nEffect < m_pAbilities[nAbility].effectCount) {
                 return &(m_pEffects[m_pAbilities[nAbility].startingEffect + nEffect]);
             }
         }

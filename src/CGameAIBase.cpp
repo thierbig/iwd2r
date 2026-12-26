@@ -88,7 +88,8 @@ CGameAIBase::CGameAIBase()
     m_lSeen.Set(CAIObjectType::NOONE);
     m_lTalkedTo.Set(CAIObjectType::NOONE);
     m_lHeard.Set(CAIObjectType::NOONE);
-    field_306.Set(CAIObjectType::NOONE);
+    // field_306 gets its ctor but NOT a Set(NOONE) call in the exe
+    // (ctor block 0x44c633/0x44c641; Set block 0x44c7d2..0x44c8a5 skips 0x306)
     field_342.Set(CAIObjectType::NOONE);
     field_37E.Set(CAIObjectType::NOONE);
     field_3BA.Set(CAIObjectType::NOONE);
@@ -125,7 +126,7 @@ CGameAIBase::CGameAIBase()
     field_594 = 0;
     field_595 = 1;
     field_596 = 0;
-    m_randValue = rand() & 0x7FFF;
+    m_randValue = rand() % 32767; // exe 0x44ca94 cdq / 0x44ca9a mov ecx,0x7fff / 0x44ca9f idiv ecx
 }
 
 // 0x44D160
@@ -235,7 +236,9 @@ void CGameAIBase::CheckTimers(LONG cycles)
 // 0x44D640
 void CGameAIBase::ClearActions(BOOL a1)
 {
-    if (a1) {
+    // exe: `cmp dword ptr [esp+4],1 / jne 0x44D6D8` — only exactly TRUE spares
+    // the spell family; any other value (e.g. 2) clears everything.
+    if (a1 == TRUE) {
         POSITION pos = m_queuedActions.GetHeadPosition();
         while (pos != NULL) {
             POSITION curr = pos;
@@ -1804,7 +1807,9 @@ SHORT CGameAIBase::ExecuteAction()
         // above the base m_hitPoints (0x4515D7-0x4515E0 otherwise jumps to
         // the release tail without a store); with specifics2 != 0 the value
         // is the current base m_hitPoints itself. The store truncates through
-        // __ftol into the base m_hitPoints word (0x45161C-0x45162F).
+        // __ftol into the base m_hitPoints word (0x45161C-0x45162F). Both
+        // products of two floats stay on the x87 stack, so they are exact
+        // (0x4515D3, 0x45161C): 35 percent of 100 is 34, not 35.
         pTarget = GetTargetShareType(CGameObject::TYPE_SPRITE);
         if (pTarget == NULL) {
             // 0x45150E: the 0x44E1DB tail forces ACTION_DONE before the
@@ -1833,7 +1838,7 @@ SHORT CGameAIBase::ExecuteAction()
         if (m_curAction.GetSpecifics2() == 0) {
             float fBaseHitPoints = static_cast<float>(pSprite->GetBaseStats()->m_hitPoints);
             float fMaxHitPoints = static_cast<float>(pSprite->GetDerivedStats()->m_nMaxHitPoints);
-            if (fMaxHitPoints * fPercent <= fBaseHitPoints) {
+            if (static_cast<double>(fMaxHitPoints) * fPercent <= fBaseHitPoints) {
                 // 0x4515E0: done without storing.
                 returnValue = ACTION_DONE;
                 goto release;
@@ -1843,7 +1848,7 @@ SHORT CGameAIBase::ExecuteAction()
             fValue = static_cast<float>(pSprite->GetBaseStats()->m_hitPoints);
         }
 
-        pSprite->GetBaseStats()->m_hitPoints = static_cast<SHORT>(fValue * fPercent);
+        pSprite->GetBaseStats()->m_hitPoints = static_cast<SHORT>(static_cast<double>(fValue) * fPercent);
         returnValue = ACTION_DONE;
         goto release;
     }
@@ -2884,10 +2889,11 @@ void CGameAIBase::ApplyTriggers()
 
             switch (pTrigger->m_triggerID) {
             case CAITRIGGER_ATTACKEDBY:
+                m_lAttackStyle = pTrigger->m_specificID;
                 AutoPause(2);
                 if (!m_lAttacker.Equal(pTrigger->GetCause())
-                    && (g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(m_id) != -1
-                        || g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(pTrigger->GetCause().GetInstance()) != -1)) {
+                    && (g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(m_id) == -1
+                        || g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(pTrigger->GetCause().GetInstance()) == -1)) {
                     m_lAttacker.Set(pTrigger->GetCause());
                     message = new CMessageSetLastObject(pTrigger->GetCause(),
                         CAITRIGGER_ATTACKEDBY,
@@ -2925,6 +2931,7 @@ void CGameAIBase::ApplyTriggers()
                 break;
             case CAITRIGGER_HITBY:
                 m_lAttackStyle = pTrigger->m_specificID;
+                AutoPause(4);
                 if (!m_lHitter.Equal(pTrigger->GetCause())) {
                     m_lHitter.Set(pTrigger->GetCause());
                     message = new CMessageSetLastObject(pTrigger->GetCause(),
@@ -2989,10 +2996,16 @@ BOOL CGameAIBase::PartyHasItem(const CResRef& resRef)
         LONG nCharacterId = pGame->GetCharacterId(nPortrait);
 
         CGameSprite* pSprite;
-        BYTE rc = pGame->GetObjectArray()->GetShare(nCharacterId,
-            CGameObjectArray::THREAD_ASYNCH,
-            reinterpret_cast<CGameObject**>(&pSprite),
-            INFINITE);
+        // exe 0x45DFF4/0x45DFFA/0x45E004: retry the share while the slot is
+        // SHARED (4) or DENIED (5); anything but SUCCESS (0) leaves the walk
+        BYTE rc;
+        do {
+            rc = pGame->GetObjectArray()->GetShare(nCharacterId,
+                CGameObjectArray::THREAD_ASYNCH,
+                reinterpret_cast<CGameObject**>(&pSprite),
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED
+                 || rc == CGameObjectArray::DENIED);
         if (rc != CGameObjectArray::SUCCESS) {
             break;
         }
@@ -3039,7 +3052,8 @@ void CGameAIBase::ApplyEffectToParty(CGameEffect* pEffect)
                     pGame->GetObjectArray()->ReleaseShare(nCharacterId,
                         CGameObjectArray::THREAD_ASYNCH,
                         INFINITE);
-                    message = new CMessageAddEffect(pEffect, m_id, nCharacterId);
+                    CGameEffect* pCopy = pEffect->Copy();
+                    message = new CMessageAddEffect(pCopy, m_id, nCharacterId);
                     g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
                 } else {
                     pGame->GetObjectArray()->ReleaseShare(nCharacterId,
@@ -3048,7 +3062,8 @@ void CGameAIBase::ApplyEffectToParty(CGameEffect* pEffect)
                 }
             }
         } else {
-            message = new CMessageAddEffect(pEffect, m_id, nCharacterId);
+            CGameEffect* pCopy = pEffect->Copy();
+            message = new CMessageAddEffect(pCopy, m_id, nCharacterId);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
         }
     }
@@ -3110,7 +3125,11 @@ SHORT CGameAIBase::MoveView(CPoint dest, int speed)
             field_594 = TRUE;
         }
 
-        if (x != dest.x && y != dest.y) {
+        // 0x45F451 cmp ebx,ebp / 0x45F453 jne 0x45F46B and 0x45F459 cmp
+        // [esp+0x20],ecx / 0x45F45D jne 0x45F46B: either coordinate not yet
+        // at its destination returns ACTION_NORMAL while field_594 stays
+        // set; only BOTH arrived fall through to 0x45F45F (field_594 = 0).
+        if (x != dest.x || y != dest.y) {
             return ACTION_NORMAL;
         }
 
@@ -3135,8 +3154,12 @@ SHORT CGameAIBase::MoveViewPoint()
     CPoint dest(m_curAction.m_dest);
 
     CRect viewPort(GetArea()->GetInfinity()->rViewPort);
-    dest.x -= viewPort.Width() / 2;
-    dest.y -= viewPort.Height() / 2;
+    // exe halves with a bare arithmetic shift (0x45f604 sub edx,eax;
+    // 0x45f60c sar edx,1 for Width, 0x45f60a sub eax,ecx; 0x45f60e
+    // sar eax,1 for Height -- no cdq round-toward-zero correction,
+    // i.e. a source >> 1, not / 2; floor for negative extents).
+    dest.x -= viewPort.Width() >> 1;
+    dest.y -= viewPort.Height() >> 1;
 
     if (dest.x < 0) {
         dest.x = 0;
@@ -3168,9 +3191,13 @@ SHORT CGameAIBase::MoveViewObject(CGameObject* target)
 
     CPoint dest(target->GetPos());
 
-    CRect viewPort(target->GetArea()->GetInfinity()->rViewPort);
-    dest.x -= viewPort.Width() / 2;
-    dest.y -= viewPort.Height() / 2;
+    CRect viewPort(GetArea()->GetInfinity()->rViewPort);
+    // exe halves with a bare arithmetic shift (0x45f6a4 sub eax,ecx;
+    // 0x45f6aa sar eax,1 for Width, 0x45f6ae sub ecx; 0x45f6b8
+    // sar ecx,1 for Height -- no cdq round-toward-zero correction,
+    // i.e. a source >> 1, not / 2; floor for negative extents).
+    dest.x -= viewPort.Width() >> 1;
+    dest.y -= viewPort.Height() >> 1;
 
     SHORT speed = static_cast<SHORT>(m_curAction.m_specificID);
 
@@ -3425,7 +3452,7 @@ SHORT CGameAIBase::DoubleClickRButtonObject(CGameObject* target)
     }
 
     // NOTE: Uninline.
-    return DoubleClickLButton(dest);
+    return DoubleClickRButton(dest);
 }
 
 // 0x45FD20
@@ -3486,7 +3513,8 @@ SHORT CGameAIBase::SendTrigger(CGameAIBase* sprite)
 SHORT CGameAIBase::Wait()
 {
     if (m_actionCount == 0) {
-        m_curAction.m_specificID *= 15;
+        // Wraps at 32 bits (0x4600C0).
+        m_curAction.m_specificID = static_cast<LONG>(static_cast<DWORD>(m_curAction.m_specificID) * 15);
     }
 
     m_curAction.m_specificID--;
@@ -3516,7 +3544,7 @@ SHORT CGameAIBase::Shout()
     CTypedPtrList<CPtrList, LONG*> targets;
 
     SHORT range = m_curAction.m_actionID != CAIACTION_212
-        ? GetVisualRange()
+        ? GetHelpRange()
         : SHORT_MAX;
 
     m_pArea->GetAllInRange(m_pos,
@@ -3782,7 +3810,7 @@ SHORT CGameAIBase::ApplySpell(CGameObject* pTarget)
             delete pEffect;
             break;
         case 6:
-            GetArea()->ApplyEffectToSprites(pEffect, FALSE, TRUE, GetAIType().m_nSpecific, NULL);
+            GetArea()->ApplyEffectToSprites(pEffect, FALSE, TRUE, m_typeAI.m_nSpecific, NULL);
             delete pEffect;
             break;
         case 7:
@@ -4063,12 +4091,14 @@ SHORT CGameAIBase::TakePartyItem()
                 if (taken > 0) {
                     number -= taken;
                     PlaceItem(new CItem(CResRef(sName), 1, 0, 0, 0, 0), TRUE, TRUE, taken, TRUE);
-                    if (m_curAction.m_actionID == 204 && number <= 0) {
-                        pGame->GetObjectArray()->ReleaseShare(nCharacterId,
-                            CGameObjectArray::THREAD_ASYNCH,
-                            INFINITE);
-                        return ACTION_DONE;
-                    }
+                }
+
+                // Tested even when the bags gave nothing (0x463FFF).
+                if (m_curAction.m_actionID == 204 && number <= 0) {
+                    pGame->GetObjectArray()->ReleaseShare(nCharacterId,
+                        CGameObjectArray::THREAD_ASYNCH,
+                        INFINITE);
+                    return ACTION_DONE;
                 }
             }
         }
@@ -4484,18 +4514,26 @@ SHORT CGameAIBase::DisplayString(CGameAIBase* sprite)
     strRes.szText.TrimLeft();
 
     if (sprite->m_typeAI.GetEnemyAlly() == CAIObjectType::EA_PC) {
-        if (strRes.cSound.m_nLooping == 0) {
-            strRes.cSound.SetFireForget(TRUE);
-        }
+        // exe 0x46571a-0x465720: gate the whole sound block on the TLK
+        // entry's wave resource (pRes == NULL skips SetFireForget,
+        // SetChannel and Play, but still falls into the szText compare);
+        // the else arm (0x4657b4) has no such gate.
+        if (strRes.cSound.pRes != NULL) {
+            if (strRes.cSound.m_nLooping == 0) {
+                strRes.cSound.SetFireForget(TRUE);
+            }
 
-        if (sprite->GetObjectType() == TYPE_SPRITE) {
-            strRes.cSound.SetChannel(static_cast<CGameSprite*>(sprite)->GetChannel(),
-                reinterpret_cast<DWORD_PTR>(m_pArea));
-        } else {
-            strRes.cSound.SetChannel(14, reinterpret_cast<DWORD_PTR>(m_pArea));
-        }
+            if (sprite->GetObjectType() == TYPE_SPRITE) {
+                strRes.cSound.SetChannel(static_cast<CGameSprite*>(sprite)->GetChannel(),
+                    reinterpret_cast<DWORD_PTR>(m_pArea));
+            } else {
+                strRes.cSound.SetChannel(14, reinterpret_cast<DWORD_PTR>(m_pArea));
+            }
 
-        strRes.cSound.Play(m_pos.x, m_pos.y, 0, FALSE);
+            // exe 0x465762: 1-arg Play(0); the else arm (0x4657f4) keeps
+            // the 4-arg positional Play below.
+            strRes.cSound.Play(FALSE);
+        }
 
         if (strRes.szText != "") {
             g_pBaldurChitin->GetBaldurMessage()->DisplayTextRef(name,
@@ -4612,7 +4650,12 @@ SHORT CGameAIBase::RevealAreaOnMap()
 
     g_pBaldurChitin->GetObjectGame()->FeedBack(CInfGame::FEEDBACK_WORLDMAP_UPDATE, 0, TRUE);
 
-    g_pBaldurChitin->GetBaldurMessage()->SendMapWorldRevealArea(m_curAction.GetString1());
+    // The exe evaluates the member-call argument before the receiver
+    // (GetString1 0x4660D5 before GetBaldurMessage 0x4660E5); a named
+    // local gives ours the same call order, which C++ leaves
+    // unspecified.
+    CString sAreaSend = m_curAction.GetString1();
+    g_pBaldurChitin->GetBaldurMessage()->SendMapWorldRevealArea(sAreaSend);
 
     return ACTION_DONE;
 }
@@ -4693,12 +4736,21 @@ SHORT CGameAIBase::SetMusic()
 // 0x466910
 SHORT CGameAIBase::LeaveAreaLUAPanic()
 {
+    // The exe builds caller-owned temporaries for both getter results before
+    // the gate (GetString1 0x466947 first, GetString2 0x466961), copies them
+    // into the argument slots, and destructs the temporaries itself at the
+    // shared tail (0x4669cb temp2, 0x4669dc temp1, both arms). Named locals
+    // give ours the same shape and pin the argument evaluation order, which
+    // C++ leaves unspecified.
+    CString sAreaName = m_curAction.GetString1();
+    CString sParchment = m_curAction.GetString2();
+
     if (g_pChitin->cNetwork.m_bConnectionEstablished == TRUE) {
         // NOTE: Uninline.
         g_pBaldurChitin->GetBaldurMessage()->SendLeaveAreaLuaPanic(m_curAction.m_dest,
             static_cast<SHORT>(m_curAction.m_specificID),
-            m_curAction.GetString1(),
-            m_curAction.GetString2());
+            sAreaName,
+            sParchment);
     }
 
     return ACTION_DONE;
@@ -6471,6 +6523,7 @@ SHORT CGameAIBase::BitGlobal()
         if (GetObjectType() == CGameObject::TYPE_SPRITE) {
             CGameSprite* pSprite = static_cast<CGameSprite*>(this);
             CString sLocalName(sName);
+            CVariable var;
             CVariable* pVariable = pSprite->GetLocalVariables()->FindKey(sLocalName);
             if (pVariable != NULL) {
                 if (!CombineGlobalBit(pVariable->m_intValue, m_curAction.m_specificID, m_curAction.m_specificID2)) {
@@ -6478,7 +6531,6 @@ SHORT CGameAIBase::BitGlobal()
                 }
             } else {
                 // The original constructs this one on the stack too.
-                CVariable var;
                 var.SetName(sLocalName);
                 if (!CombineGlobalBit(var.m_intValue, m_curAction.m_specificID, m_curAction.m_specificID2)) {
                     return ACTION_ERROR;
@@ -6501,6 +6553,7 @@ SHORT CGameAIBase::BitGlobal()
 
         CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetArea(sScope);
         if (pArea != NULL) {
+            CVariable var;
             CVariable* pVariable = pArea->GetVariables()->FindKey(sName);
             if (pVariable != NULL) {
                 if (!CombineGlobalBit(pVariable->m_intValue, m_curAction.m_specificID, m_curAction.m_specificID2)) {
@@ -6509,7 +6562,6 @@ SHORT CGameAIBase::BitGlobal()
             } else {
                 // The original news the variable here and deletes it
                 // after the AddKey copy; a stack variable does the same.
-                CVariable var;
                 var.SetName(sName);
                 if (!CombineGlobalBit(var.m_intValue, m_curAction.m_specificID, m_curAction.m_specificID2)) {
                     return ACTION_ERROR;
@@ -6607,13 +6659,13 @@ SHORT CGameAIBase::GlobalBitGlobal()
         if (GetObjectType() == CGameObject::TYPE_SPRITE) {
             CGameSprite* pSprite = static_cast<CGameSprite*>(this);
             CString sLocalName(sDestName);
+            CVariable var;
             CVariable* pVariable = pSprite->GetLocalVariables()->FindKey(sLocalName);
             if (pVariable != NULL) {
                 if (!CombineGlobalBit(pVariable->m_intValue, nSrc, m_curAction.m_specificID)) {
                     return ACTION_ERROR;
                 }
             } else {
-                CVariable var;
                 var.SetName(sLocalName);
                 if (!CombineGlobalBit(var.m_intValue, nSrc, m_curAction.m_specificID)) {
                     return ACTION_ERROR;
@@ -6636,6 +6688,7 @@ SHORT CGameAIBase::GlobalBitGlobal()
 
         CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetArea(sDestScope);
         if (pArea != NULL) {
+            CVariable var;
             CVariable* pVariable = pArea->GetVariables()->FindKey(sDestName);
             if (pVariable != NULL) {
                 if (!CombineGlobalBit(pVariable->m_intValue, nSrc, m_curAction.m_specificID)) {
@@ -6644,7 +6697,6 @@ SHORT CGameAIBase::GlobalBitGlobal()
             } else {
                 // The original news the variable here and deletes it after
                 // the AddKey copy; a stack variable does the same.
-                CVariable var;
                 var.SetName(sDestName);
                 if (!CombineGlobalBit(var.m_intValue, nSrc, m_curAction.m_specificID)) {
                     return ACTION_ERROR;
@@ -7801,11 +7853,15 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
             return FALSE;
         }
     case 0x4043:
-        // InParty: the trigger's object is a living party member. Every
-        // exit is a direct return, as 0x4042.
+        // InParty: the trigger's object is a living party member. The
+        // portrait and match exits are direct returns; the FALSE tail
+        // re-releases the share still held (0x45AD4C).
         {
             CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-            CGameObject* pCharacter;
+            // All three GetShare sites store into one stack slot
+            // ([esp+0x10], zeroed by the prologue at 0x4538dd every
+            // call), so the variable starts null and survives the loops.
+            CGameObject* pCharacter = NULL;
             triggerCopy.Decode(this);
             LONG nInstance = triggerCopy.GetCause().GetInstance();
 
@@ -7883,6 +7939,21 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
                 if (bMatch) {
                     return TRUE;
                 }
+            }
+
+            // 0x45AD4C: the shared FALSE tail re-releases whatever share
+            // is still held, by the object's own id (CGameObject::GetId,
+            // 0x4530B0) rather than the seat/cell id used in the loops
+            // above. The tail's second release block (0x45ADB2) and its
+            // guard slot ([esp+0x28], zeroed at 0x45392f) are only ever
+            // touched by other arms sharing this frame, never by a path
+            // that reaches the tail from 0x4043. The portrait leg's dead
+            // exit has its own epilogue (0x45629F) and never reaches
+            // this tail.
+            if (pCharacter != NULL) {
+                pGame->GetObjectArray()->ReleaseShare(pCharacter->GetId(),
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
             }
             return FALSE;
         }
@@ -10854,12 +10925,12 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
         // (GetArea 0x40CB00, 0x454EAE-0x454EB6). A FALSE answer
         // releases the share inline by GetId, nulls pObject and breaks
         // FALSE through 0x456E71 (0x454EB8). A TRUE answer asks
-        // m_lTrigger.Equal against the cause's AI type (0x40CC40 at
+        // m_lSeen.Equal against the cause's AI type (0x40CC40 at
         // 0x454ED0): already the last-seen object breaks TRUE as is
         // (0x454ED7) with no bookkeeping; otherwise a party-member
         // cause (GetCharacterPortraitNum 0x5AF4E0 at 0x454EF4) sets
         // m_canBeSeen to 4 * (VISIBLE_DELAY + 1) (0x454F0E), the type
-        // is recorded in m_lTrigger (0x45B370 at 0x454F1E), and a
+        // is recorded in m_lSeen (0x45B370 at 0x454F1E), and a
         // CMessageSetLastObject with the cause's AI type, type
         // CAITRIGGER_SEE (0x401C), caller and target both m_id is
         // posted (0x454F48) before the same inline release and a TRUE
@@ -10876,11 +10947,11 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
         // (INVALID_INDEX, 0x454CBD) breaks FALSE through the release
         // tail, releasing nothing. A hit that is a party member
         // (0x5AF4E0 at 0x454CD1) sets m_canBeSeen (0x454CEB) before the
-        // answer turns TRUE (0x454CF7). m_lTrigger already holding
+        // answer turns TRUE (0x454CF7). m_lSeen already holding
         // that instance id breaks TRUE as is (0x454D01); otherwise a
         // type carrying only that instance is built (0x40AE80 at
         // 0x454D26, SetInstance 0x45B470 at 0x454D3B), recorded in
-        // m_lTrigger (0x45B370 at 0x454D4A), and a CMessageSetLastObject
+        // m_lSeen (0x45B370 at 0x454D4A), and a CMessageSetLastObject
         // with the DECODED cause -- the search's spec, not the found
         // object's type -- type CAITRIGGER_SEE and caller and target
         // both m_id is posted (0x454D81) before a TRUE break through
@@ -10929,7 +11000,7 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
                 break;
             }
 
-            if (m_lTrigger.Equal(pObject->GetAIType()) != FALSE) {
+            if (m_lSeen.Equal(pObject->GetAIType()) != FALSE) {
                 // Already the last-seen object: TRUE with no bookkeeping
                 // (0x454ED7).
                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(pObject->GetId(),
@@ -10942,7 +11013,7 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
             if (g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(pObject->GetId()) != -1) {
                 m_canBeSeen = 4 * (CGameObject::VISIBLE_DELAY + 1);
             }
-            m_lTrigger.Set(pObject->GetAIType());
+            m_lSeen.Set(pObject->GetAIType());
             CMessage* message = new CMessageSetLastObject(pObject->GetAIType(), CAITRIGGER_SEE, m_id, m_id);
             g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
 
@@ -10983,10 +11054,10 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
                 m_canBeSeen = 4 * (CGameObject::VISIBLE_DELAY + 1);
             }
             bResult = TRUE;
-            if (m_lTrigger.GetInstance() != nId) {
+            if (m_lSeen.GetInstance() != nId) {
                 CAIObjectType type(0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0);
                 type.SetInstance(nId);
-                m_lTrigger.Set(type);
+                m_lSeen.Set(type);
                 CMessage* message = new CMessageSetLastObject(triggerCopy.GetCause(), CAITRIGGER_SEE, m_id, m_id);
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
             }
@@ -11037,6 +11108,9 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
                 INFINITE);
             pObject = NULL;
 
+            // 0x45782A: the named type is decoded too, after the cause's
+            // share is released.
+            typeNamed.Decode(this);
             pObject = typeNamed.sub_40CCA0(this, FALSE);
             if (pObject == NULL) {
                 return FALSE;

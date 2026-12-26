@@ -10,11 +10,10 @@ this+8, 4 x 0xB4 (CVidMosaic[4] field_8), CCriticalSection field_EF8.
 
 The four resource releases call per-overload targets in the exe --
 CResMosaic::Release 0x7805A0 twice, CResCell::Release 0x77F820 twice,
-both UNCONDITIONAL (`mov ecx,[off]; call`) -- while ours folds all four
-into shared CRes::Release (?Release@CRes@@QAEHXZ, 0x6E7B70) behind
-test/je null guards (our CResHelper::Release inline).  Stubbed under
-ONE name 'CRes::Release' (bodies never run; with non-NULL receivers the
-ECX sequences match exactly, order included).
+both UNCONDITIONAL (`mov ecx,[off]; call`).  Ours calls the same two
+overloads behind test/je null guards (our CResHelper::Release inline).
+Each overload is stubbed under its own name, so the call order, the
+overload and the receivers are compared.
 
 Tail (both sides, all inline_ok/compiler traffic, none of it compared):
 the exe decrements a real CRITICAL_SECTION at field_EF8 -- vtable store
@@ -63,7 +62,8 @@ CASE = {
     'extra': {
         'relmosaic_orig': 0x7805A0,   # CResMosaic::Release
         'relcell_orig': 0x77F820,     # CResCell::Release
-        'rel_ours': ('map', '?Release@CRes@@QAEHXZ'),
+        'relmosaic_ours': ('map', '?Release@CResMosaic@@QAEHXZ'),
+        'relcell_ours': ('map', '?Release@CResCell@@QAEHXZ'),
         'font_orig': 0x792D10,        # CVidFont::~CVidFont
         'font_ours': ('map', '??1CVidFont@@QAE@XZ'),
         'mos_orig': 0x7B0B20,         # CVidMosaic::~CVidMosaic
@@ -96,17 +96,12 @@ def build(side, inp, pe, addrs, ctx):
     # vptr_norm zaps on both sides.
     m.uc.mem_write(this + 0xEF8, struct.pack('<II', 0, 0))
 
-    # one name for all four releases: exe's two overloads + ours' shared
-    # CRes::Release body, none of which runs (ECX receivers compared)
-    for key in ('relmosaic_orig', 'relcell_orig'):
-        if side == 'orig':
-            m.add_stub({'name': 'CRes::Release', 'kind': 'code',
-                        'addr': addrs[key], 'conv': 'thiscall',
-                        'nargs': 0, 'pop': 0, 'ret': 1})
-    if side == 'ours':
-        m.add_stub({'name': 'CRes::Release', 'kind': 'code',
-                    'addr': addrs['rel_ours'], 'conv': 'thiscall',
+    for key, name in (('relmosaic_', 'CResMosaic::Release'),
+                      ('relcell_', 'CResCell::Release')):
+        m.add_stub({'name': name, 'kind': 'code',
+                    'addr': addrs[key + side], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'ret': 1})
+    if side == 'ours':
         # CCriticalSection dtor tail: operator delete(ptr,0x30) -> free;
         # the caller pops its own cdecl arg (pop ecx @0xb9af3e), so the
         # stub pops nothing.  inline_ok like the exe's Delete/Close

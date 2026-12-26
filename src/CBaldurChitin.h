@@ -134,7 +134,7 @@ public:
     /* 00A0 */ const char* GetIniFileName() override;
     /* 00A4 */ const char* GetKeyFileName() override;
     /* 00A8 */ const char* GetLogFileName() override;
-    /* 00A8 */ const char* GetErrFileName() override;
+    /* 00AC */ const char* GetErrFileName() override;
     /* 00B0 */ void SaveBitsPerPixel(USHORT nBpp) override;
     /* 00B4 */ UINT GetSavedBitsPerPixel() override;
     /* 00B8 */ BYTE GetNumberSoundChannels() override;
@@ -175,6 +175,11 @@ public:
     /* 1C84 */ CScreenStart* m_pEngineStart;
     /* 1C88 */ CScreenWorld* m_pEngineWorld;
     /* 1C8C */ CScreenStore* m_pEngineStore;
+    /* 1C90 */ void* field_1C90; // #guess: unlisted exe slot (comment ladder
+                                 // jumps 1C8C -> 1C94); exe reads [chitin
+                                 // +0x1C9C] for m_pEngineWorldMap at
+                                 // OnMapWorldCancelRequest 0x43548e/0x435494
+                                 // and OnMapWorldAnnounceStatus 0x435676
     /* 1C94 */ CScreenSinglePlayer* m_pEngineSinglePlayer;
     /* 1C98 */ CScreenConnection* m_pEngineConnection;
     /* 1C9C */ CScreenWorldMap* m_pEngineWorldMap;

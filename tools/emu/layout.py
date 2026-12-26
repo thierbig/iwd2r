@@ -38,7 +38,7 @@ CACHE_VERSION = 3
 
 # VC6/Win32 scalar and MFC types appearing as data members in src/*.h.
 HEADER_BUILTIN = {
-    'void': 0, 'char': 1, 'signed char': 1, 'unsigned char': 1, 'BYTE': 1,
+    'void': 0, 'char': 1, 'signed char': 1, 'unsigned char': 1, 'BYTE': 1, 'CHAR': 1,
     'BOOLEAN': 1, 'bool': 1, 'short': 2, 'SHORT': 2, 'unsigned short': 2,
     'USHORT': 2, 'WORD': 2, 'wchar_t': 2, 'int': 4, 'signed int': 4,
     'unsigned int': 4, 'UINT': 4, 'unsigned': 4, 'long': 4, 'LONG': 4,
@@ -47,7 +47,9 @@ HEADER_BUILTIN = {
     'LONG64': 8, 'ULONGLONG': 8, 'LONGLONG': 8, 'double': 8,
     'CPoint': 8, 'CSize': 8, 'CRect': 16, 'CString': 4, 'POSITION': 4,
     'STRREF': 4, 'ULONG32': 4, 'UINT32': 4, 'INT32': 4, 'UINT64': 8,
-    'LONG32': 4,
+    'LONG32': 4, 'INT': 4, 'RESID': 4, 'DWORD_PTR': 4, 'UINT_PTR': 4, 'INT_PTR': 4,
+    'LONG_PTR': 4, 'HWND': 4, 'RECT': 16, 'SCRIPTNAME': 32,
+    'CKeyInfo': 8,
 }
 
 # Names as llvm-pdbutil prints basic types inline: `0x0074 (int)`.
@@ -65,7 +67,7 @@ FieldMap = namedtuple('FieldMap', 'map exe_only ours_only')
 
 # ------------------------------------------------------------ header parsing
 
-_CLASS_RE = re.compile(r'^\s*(?:class|struct)\s+([A-Za-z_]\w*)\s*'
+_CLASS_RE = re.compile(r'^\s*(?:typedef\s+)?(?:class|struct)\s+([A-Za-z_]\w*)\s*'
                        r'(?::\s*([^{;]+))?\s*\{', re.MULTILINE)
 _MEMBER_RE = re.compile(r'/\*\s*(?:0[xX])?([0-9A-Fa-f]{3,8})\s*\*/\s*([^;{}]+);')
 # `Type  name`, `Type  name[N]`, `Type  name = init`, `Type* name`
@@ -699,8 +701,12 @@ def header_index(header_dir):
     its first (declaration-order) occurrence.
     """
     idx = {}
-    for p in sorted(Path(header_dir).glob('*.h')):
-        for name, rec in parse_header_classes(p.read_text(errors='replace')).items():
+    texts = [p.read_text(errors='replace') for p in sorted(Path(header_dir).glob('*.h'))]
+    sizes = {m[1]: str(int(m[2], 0)) for t in texts                  # array sizes given by a macro
+             for m in re.finditer(r'^#define\s+(\w+)\s+\(?(0x[0-9A-Fa-f]+|\d+)\)?\s*(?://.*)?$', t, re.M)}
+    for t in texts:
+        t = re.sub(r'\[([A-Za-z_]\w*)\]', lambda m: f'[{sizes.get(m[1], m[1])}]', t)
+        for name, rec in parse_header_classes(t).items():
             idx.setdefault(name, rec)
     return idx
 

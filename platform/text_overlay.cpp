@@ -68,23 +68,6 @@ namespace {
         std::vector<uint8_t> mask; // box-sized: where it may draw
     };
 
-    // Premultiplied ARGB "over": src over dst.
-    uint32_t Over(uint32_t src, uint32_t dst)
-    {
-        const uint32_t sa = src >> 24;
-        if (sa == 255)
-            return src;
-        const uint32_t inv = 255 - sa;
-        uint32_t out = 0;
-        for (int shift = 0; shift < 32; shift += 8) {
-            const uint32_t s = (src >> shift) & 0xFF;
-            const uint32_t d = (dst >> shift) & 0xFF;
-            const uint32_t v = s + (d * inv + 127) / 255;
-            out |= std::min<uint32_t>(v, 255) << shift;
-        }
-        return out;
-    }
-
     // A colour at a coverage, premultiplied.
     uint32_t Premultiplied(uint32_t rgb, uint32_t alpha)
     {
@@ -94,6 +77,22 @@ namespace {
         return (alpha << 24) | (r << 16) | (g << 8) | b;
     }
 
+}
+
+uint32_t Over(uint32_t src, uint32_t dst)
+{
+    const uint32_t sa = src >> 24;
+    if (sa == 255)
+        return src;
+    const uint32_t inv = 255 - sa;
+    uint32_t out = 0;
+    for (int shift = 0; shift < 32; shift += 8) {
+        const uint32_t s = (src >> shift) & 0xFF;
+        const uint32_t d = (dst >> shift) & 0xFF;
+        const uint32_t v = s + (d * inv + 127) / 255;
+        out |= std::min<uint32_t>(v, 255) << shift;
+    }
+    return out;
 }
 
 int PlacementFor(const std::vector<Placement>& placements, const RECT& cell)

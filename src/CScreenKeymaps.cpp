@@ -241,8 +241,8 @@ CScreenKeymaps::CScreenKeymaps()
     m_pVirtualKeys[87] = CKeyInfo(VK_OEM_PERIOD, 0, 0);
     m_pVirtualKeys[88] = CKeyInfo(VK_OEM_2, 0, 0);
     m_pVirtualKeys[89] = CKeyInfo(VK_TAB, -1, 0);
-    m_pVirtualKeys[90] = CKeyInfo(VK_PRIOR, 0, 0);
-    m_pVirtualKeys[91] = CKeyInfo(VK_NEXT, 0, 0);
+    m_pVirtualKeys[90] = CKeyInfo(VK_NEXT, 0, 0);
+    m_pVirtualKeys[91] = CKeyInfo(VK_PRIOR, 0, 0);
 
     m_bSystemKeyCtrl = FALSE;
     m_bSystemKeyShift = FALSE;
@@ -563,7 +563,8 @@ void CScreenKeymaps::HandleKeyDown(BYTE nKey)
         nKey = nKey;
     } else {
         nKey = g_pBaldurChitin->GetObjectGame()->sub_5A97D0(g_pBaldurChitin->GetObjectGame()->sub_5A9780(nKey));
-        if (nKey < 0) {
+        // Any key without a symbol comes back as -1.
+        if (nKey == static_cast<BYTE>(-1)) {
             return;
         }
     }
@@ -1077,6 +1078,12 @@ void CScreenKeymaps::OnErrorButtonClick(INT nButton)
 
             for (index = 0; index < CSCREENKEYMAPS_PAGES * CSCREENKEYMAPS_PER_PAGE; index++) {
                 INT nKeymap = dword_8B3FE0[index / CSCREENKEYMAPS_PER_PAGE][index % CSCREENKEYMAPS_PER_PAGE];
+                // iwd2r: the table's empty rows are -1; the original reads the
+                // bytes in front of both arrays for them.
+                if (nKeymap < 0) {
+                    continue;
+                }
+
                 if (m_pKeymap[nKeymap] == m_nConflictKey
                     && m_pKeymapFlags[nKeymap] == m_nConflictKeyFlag) {
                     SetKeymap(index / CSCREENKEYMAPS_PER_PAGE, index % CSCREENKEYMAPS_PER_PAGE, 0, 0);

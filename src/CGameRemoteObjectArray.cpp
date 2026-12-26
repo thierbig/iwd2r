@@ -65,7 +65,7 @@ CGameRemoteObjectArray::~CGameRemoteObjectArray()
     Clean();
 
     if (m_pArray != NULL) {
-        delete m_pArray;
+        delete[] m_pArray;
         m_pArray = NULL;
     }
 }
@@ -92,7 +92,7 @@ BOOL CGameRemoteObjectArray::Add(PLAYER_ID remotePlayerID, LONG remoteObjectID, 
             memset(&(pNewArray[m_nArraySize]), 0, sizeof(CGameRemoteObjectListEntry*) * (nNewArraySize - m_nArraySize));
         }
 
-        delete m_pArray;
+        delete[] m_pArray;
         m_pArray = pNewArray;
         m_nArraySize = nNewArraySize;
     }
@@ -697,33 +697,47 @@ BOOL CGameRemoteObjectArray::ChangeControlOnLoadGame()
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
 
-                if (objectType == CGameObject::TYPE_SPRITE) {
-                    do {
-                        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(entry->localObjectID,
-                            CGameObjectArray::THREAD_ASYNCH,
-                            &pObject,
-                            INFINITE);
-                    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+                // The original gates the whole tail of this arm on the
+                // SHARED object's remote player id: edi = [pObject+0x62]
+                // (0x59BFBB), tested at 0x59BFF2 -- test edi,edi /
+                // jne 0x59C0AF jumps straight to the next entry, skipping
+                // both the sprite deny arm and ChangeControl for objects
+                // that still carry a remote controller.
+                if (remotePlayerID == 0) {
+                    if (objectType == CGameObject::TYPE_SPRITE) {
+                        do {
+                            rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(entry->localObjectID,
+                                CGameObjectArray::THREAD_ASYNCH,
+                                &pObject,
+                                INFINITE);
+                        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
-                    if (rc == CGameObjectArray::SUCCESS) {
-                        static_cast<CGameSprite*>(pObject)->m_inControlLastTime = TRUE;
-                        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(entry->localObjectID,
-                            CGameObjectArray::THREAD_ASYNCH,
-                            INFINITE);
+                        if (rc == CGameObjectArray::SUCCESS) {
+                            static_cast<CGameSprite*>(pObject)->m_inControlLastTime = TRUE;
+                            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(entry->localObjectID,
+                                CGameObjectArray::THREAD_ASYNCH,
+                                INFINITE);
+                        }
                     }
-                }
 
-                ChangeControl(0,
-                    remoteObjectID,
-                    g_pChitin->cNetwork.m_idLocalPlayer,
-                    entry->localObjectID,
-                    listType == CGameObject::LIST_FLIGHT);
+                    ChangeControl(0,
+                        remoteObjectID,
+                        g_pChitin->cNetwork.m_idLocalPlayer,
+                        entry->localObjectID,
+                        listType == CGameObject::LIST_FLIGHT);
+                }
             }
             entry = entry->pNext;
         }
     }
 
-    for (SHORT nCharacterSlot = 0; nCharacterSlot < CINFGAME_MAXCHARACTERS; nCharacterSlot++) {
+    // The original bounds this walk on the live character count, not the
+    // CINFGAME_MAXCHARACTERS constant: head test cmp ax, word [esi+0x3846]
+    // (m_nCharacters) at 0x59C0DF, same re-read on the increment at
+    // 0x59C28F.
+    for (SHORT nCharacterSlot = 0;
+        nCharacterSlot < g_pBaldurChitin->GetObjectGame()->m_nCharacters;
+        nCharacterSlot++) {
         LONG nCharacterId = g_pBaldurChitin->GetObjectGame()->GetCharacterSlot(nCharacterSlot);
 
         CGameObject* pObject;
@@ -789,7 +803,12 @@ BOOL CGameRemoteObjectArray::ChangeControlOnLoadGame()
 // NOTE: Inlined.
 void CGameRemoteObjectArray::Clean()
 {
-    for (SHORT nIndex = 0; nIndex < m_nArraySize; nIndex++) {
+    // The original walks buckets HIGH to LOW: it starts at m_nArraySize-1 and
+    // steps down (0x59ADF2 dec ax / 0x59AE3C dec in the destructor's inlined
+    // copy at 0x59ADD0; 0x59AAD2 / 0x59AB1F sub ebp,4 / 0x59AB22 dec in the
+    // copy inlined into CGameObjectArray::Clean 0x59A9D0), freeing each
+    // bucket's chain head-first before clearing the head.
+    for (SHORT nIndex = m_nArraySize - 1; nIndex >= 0; nIndex--) {
         CGameRemoteObjectListEntry* node = m_pArray[nIndex];
         while (node != NULL) {
             CGameRemoteObjectListEntry* next = node->pNext;

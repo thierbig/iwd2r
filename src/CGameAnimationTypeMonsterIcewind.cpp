@@ -187,7 +187,9 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
                 m_rEllipse.right = 24;
                 m_rEllipse.bottom = 18;
             } else {
-                m_resRef += "AEFW"[((animationID >> 4) & 0xF) - 1];
+                // NOTE: The original indexes the string with the nibble itself
+                // (0x6E0AF2-0x6E0AFA), so 0x10 is E, 0x20 F and 0x30 W.
+                m_resRef += "AEFW"[(animationID >> 4) & 0xF];
                 m_rEllipse.left = -36;
                 m_rEllipse.top = -24;
                 m_rEllipse.right = 36;
@@ -252,7 +254,7 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
             m_rEllipse.right = 24;
             m_rEllipse.bottom = 18;
             m_resRef = "MFE2";
-            m_colorBlood = 48;
+            m_colorBlood = 47;
             m_colorChunks = -1;
             m_personalSpace = 3;
             m_pSndDeath = "FAL_03B";
@@ -547,6 +549,7 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
             break;
         case 0x60:
             m_resRef = "MYET";
+            m_colorChunks = -1;
             m_nSndFreq = 8;
             m_pSndDeath = "FAL_03B";
             break;
@@ -617,6 +620,7 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
         case 0xE0:
             m_resRef = "MSCR";
             m_nSndFreq = 9;
+            m_colorChunks = -1;
             m_rEllipse.left = -24;
             m_rEllipse.top = -18;
             m_rEllipse.right = 24;
@@ -787,7 +791,7 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
         break;
     case 0xA00:
         switch (animationID & 0xF0) {
-        case 0x10:
+        case 0x20:
             m_moveScale = 7;
             m_moveScaleCurrent = 7;
             m_resRef = "MCRD";
@@ -876,6 +880,8 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
             m_pSndDeath = "FAL_03B";
             break;
         case 0x50:
+            m_pSndDeath = "FAL_03B";
+
             switch (animationID & 0xF) {
             case 0x1:
                 m_moveScale = 5;
@@ -1095,15 +1101,17 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
         switch (animationID & 0xF0) {
         case 0x00:
             m_resRef = "MCOR";
+            m_nSndFreq = 8;
             break;
         case 0x10:
             m_resRef = "MGLA";
+            m_nSndFreq = 8;
             break;
         case 0x20:
             m_resRef = "MLEM";
+            m_nSndFreq = 8;
             break;
         }
-        m_nSndFreq = 8;
         break;
     case 0xE00:
         m_rEllipse.left = -24;
@@ -1197,6 +1205,16 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
             break;
         case 0xC0:
             m_resRef = "MGEN";
+            m_rEllipse.left = -36;
+            m_rEllipse.top = -24;
+            m_rEllipse.right = 36;
+            m_rEllipse.bottom = 24;
+            m_colorChunks = 0;
+            m_colorBlood = -1;
+            m_personalSpace = 3;
+            break;
+        case 0xD0:
+            m_resRef = "MGEN";
             m_rEllipse.left = -48;
             m_rEllipse.top = -36;
             m_rEllipse.right = 48;
@@ -1217,10 +1235,10 @@ CGameAnimationTypeMonsterIcewind::CGameAnimationTypeMonsterIcewind(USHORT animat
             break;
         case 0xF0:
             m_resRef = "MGEN";
-            m_rEllipse.left = -48;
-            m_rEllipse.top = -36;
-            m_rEllipse.right = 48;
-            m_rEllipse.bottom = 36;
+            m_rEllipse.left = -64;
+            m_rEllipse.top = -48;
+            m_rEllipse.right = 64;
+            m_rEllipse.bottom = 48;
             m_colorChunks = 0;
             m_colorBlood = -1;
             m_personalSpace = 7;
@@ -1525,7 +1543,9 @@ char* CGameAnimationTypeMonsterIcewind::GetSndWalk(SHORT tableIndex)
     char* szTemp;
 
     if (m_animationID == ANIM_DRAGON_WHITE) {
-        szTemp = new char[8];
+        // DEVIATION: the exe allocates 8 bytes and copies the 8 letters without
+        // a terminator; strcpy below writes the ninth.
+        szTemp = new char[9];
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
         // __LINE__: 26114
@@ -1542,6 +1562,7 @@ char* CGameAnimationTypeMonsterIcewind::GetSndWalk(SHORT tableIndex)
     case 0xE030:
     case 0xE040:
     case 0xE050:
+    case 0xE240:
     case 0xE250:
     case 0xE260:
     case 0xE280:
@@ -1870,36 +1891,36 @@ void CGameAnimationTypeMonsterIcewind::ClearColorEffectsAll()
         m_wkVidCellBase.UnsuppressTintAllRanges();
 
         if (m_bExtendDir && !MIRROR_BAM) {
-            m_a1VidCellBase.DeleteResPaletteAffect();
-            m_a2VidCellBase.DeleteResPaletteAffect();
-            m_a3VidCellBase.DeleteResPaletteAffect();
-            m_a4VidCellBase.DeleteResPaletteAffect();
-            m_deVidCellBase.DeleteResPaletteAffect();
-            m_ghVidCellBase.DeleteResPaletteAffect();
-            m_slVidCellBase.DeleteResPaletteAffect();
-            m_guVidCellBase.DeleteResPaletteAffect();
-            m_spVidCellBase.DeleteResPaletteAffect();
-            m_caVidCellBase.DeleteResPaletteAffect();
-            m_scVidCellBase.DeleteResPaletteAffect();
-            m_sdVidCellBase.DeleteResPaletteAffect();
-            m_twVidCellBase.DeleteResPaletteAffect();
-            m_wkVidCellBase.DeleteResPaletteAffect();
+            m_a1VidCellExtend.DeleteResPaletteAffect();
+            m_a2VidCellExtend.DeleteResPaletteAffect();
+            m_a3VidCellExtend.DeleteResPaletteAffect();
+            m_a4VidCellExtend.DeleteResPaletteAffect();
+            m_deVidCellExtend.DeleteResPaletteAffect();
+            m_ghVidCellExtend.DeleteResPaletteAffect();
+            m_slVidCellExtend.DeleteResPaletteAffect();
+            m_guVidCellExtend.DeleteResPaletteAffect();
+            m_spVidCellExtend.DeleteResPaletteAffect();
+            m_caVidCellExtend.DeleteResPaletteAffect();
+            m_scVidCellExtend.DeleteResPaletteAffect();
+            m_sdVidCellExtend.DeleteResPaletteAffect();
+            m_twVidCellExtend.DeleteResPaletteAffect();
+            m_wkVidCellExtend.DeleteResPaletteAffect();
 
             // NOTE: Uninline.
-            m_a1VidCellBase.UnsuppressTintAllRanges();
-            m_a2VidCellBase.UnsuppressTintAllRanges();
-            m_a3VidCellBase.UnsuppressTintAllRanges();
-            m_a4VidCellBase.UnsuppressTintAllRanges();
-            m_deVidCellBase.UnsuppressTintAllRanges();
-            m_ghVidCellBase.UnsuppressTintAllRanges();
-            m_slVidCellBase.UnsuppressTintAllRanges();
-            m_guVidCellBase.UnsuppressTintAllRanges();
-            m_spVidCellBase.UnsuppressTintAllRanges();
-            m_caVidCellBase.UnsuppressTintAllRanges();
-            m_scVidCellBase.UnsuppressTintAllRanges();
-            m_sdVidCellBase.UnsuppressTintAllRanges();
-            m_twVidCellBase.UnsuppressTintAllRanges();
-            m_wkVidCellBase.UnsuppressTintAllRanges();
+            m_a1VidCellExtend.UnsuppressTintAllRanges();
+            m_a2VidCellExtend.UnsuppressTintAllRanges();
+            m_a3VidCellExtend.UnsuppressTintAllRanges();
+            m_a4VidCellExtend.UnsuppressTintAllRanges();
+            m_deVidCellExtend.UnsuppressTintAllRanges();
+            m_ghVidCellExtend.UnsuppressTintAllRanges();
+            m_slVidCellExtend.UnsuppressTintAllRanges();
+            m_guVidCellExtend.UnsuppressTintAllRanges();
+            m_spVidCellExtend.UnsuppressTintAllRanges();
+            m_caVidCellExtend.UnsuppressTintAllRanges();
+            m_scVidCellExtend.UnsuppressTintAllRanges();
+            m_sdVidCellExtend.UnsuppressTintAllRanges();
+            m_twVidCellExtend.UnsuppressTintAllRanges();
+            m_wkVidCellExtend.UnsuppressTintAllRanges();
         }
     }
 }

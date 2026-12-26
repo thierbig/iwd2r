@@ -198,6 +198,7 @@ public:
     IcewindCGameEffectVampiricTouch(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
     BOOL ApplyEffect(CGameSprite* pSprite) override;
+    BOOL UsesDice() override { return TRUE; } // 0x49FC40
 };
 
 class IcewindCGameEffectColorGlowDissipate : public CGameEffect {
@@ -256,6 +257,7 @@ public:
     IcewindCGameEffectSalamanderAura(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
     BOOL ApplyEffect(CGameSprite* pSprite) override;
+    BOOL UsesDice() override { return TRUE; } // 0x49FC40
 };
 
 class IcewindCGameEffectUmberHulkGaze : public CGameEffect {
@@ -420,6 +422,7 @@ public:
     IcewindCGameEffectVitriolicSphere(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
     BOOL ApplyEffect(CGameSprite* pSprite) override;
+    BOOL UsesDice() override { return TRUE; } // 0x49FC40
 };
 
 class IcewindCGameEffectSuppressHPDisplay : public CGameEffect {

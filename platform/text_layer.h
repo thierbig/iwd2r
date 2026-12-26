@@ -34,9 +34,11 @@ inline uint8_t TagOf(uint32_t pixel)
     return static_cast<uint8_t>(pixel >> 24);
 }
 
-// Whether a byte can be a tag: 1 to 254, except 0x7F and 0x80. The engine's
+// Whether a byte can be a tag: 2 to 254, except 0x7F and 0x80. The engine's
 // own pixels hold 0x00 or 0xFF in the X byte (realized palettes set 0xFF;
-// CVidPoly's translucent fill halves it to 0x7F), so those never mark text.
+// CVidPoly's translucent fill halves it to 0x7F), and 0x01 where the Gamma
+// Correction carried a bright red of a 24-bit bitmap past its byte
+// (CVidBitmap::BltBmp24To32Tint, as in the original), so those never mark text.
 bool IsTag(uint8_t value);
 
 enum GlyphFlags : uint8_t {

@@ -22,6 +22,7 @@
 #include "IcewindMisc.h"
 #include "ScreenLayout.h"
 #include "data_view.h"
+#include "engine_world.h"
 #include "msvc_rand.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
@@ -43,6 +44,8 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <type_traits>
+#include <typeinfo>
 #include <vector>
 
 // The ApplyEffect of the Icewind effect classes (IcewindCGameEffects.cpp)
@@ -55,28 +58,9 @@ namespace {
 
 namespace fs = std::filesystem;
 
-const char* DataDir()
-{
-    const char* env = std::getenv("IWD2_DATA");
-    return env != nullptr && *env != '\0' ? env : nullptr;
-}
-
-std::string Lower(std::string s)
-{
-    for (char& c : s)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
-fs::path Child(const fs::path& dir, const std::string& name)
-{
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(dir, ec)) {
-        if (Lower(entry.path().filename().string()) == Lower(name))
-            return entry.path();
-    }
-    return dir / name;
-}
+using engine_world::Child;
+using engine_world::DataDir;
+using engine_world::Lower;
 
 uint32_t Le32(const std::string& d, size_t at)
 {
@@ -84,73 +68,10 @@ uint32_t Le32(const std::string& d, size_t at)
         | (uint32_t(static_cast<unsigned char>(d[at + 2])) << 16) | (uint32_t(static_cast<unsigned char>(d[at + 3])) << 24);
 }
 
-fs::path g_view;
+// The private view of the install the engine runs on.
+const fs::path& g_view = engine_world::ViewPath();
 
-// The engine as iwd2r_main builds it (tests/test_gam.cpp's StartEngine).
-bool StartEngine(std::string& error)
-{
-    static bool started = false;
-    static std::string startError;
-    static bool tried = false;
-    if (tried) {
-        error = startError;
-        return started;
-    }
-    tried = true;
-
-#ifdef _WIN32
-    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
-    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
-#else
-    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
-    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
-#endif
-    static std::unique_ptr<DataView> view;
-    const std::string original = DataDir();
-    view = std::make_unique<DataView>(original);
-    g_view = view->Path();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", view->Path().c_str());
-#else
-    setenv("IWD2_DATA", view->Path().c_str(), 1);
-#endif
-    const bool found = platform::ResolveDataDir();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", original.c_str());
-#else
-    setenv("IWD2_DATA", original.c_str(), 1);
-#endif
-    if (!found) {
-        startError = "data folder not found";
-        return false;
-    }
-    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
-    if (!screen.ok) {
-        startError = screen.error;
-        return false;
-    }
-    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
-        startError = "SDL video could not start";
-        return false;
-    }
-    CBaldurChitin* chitin = new CBaldurChitin();
-    if (chitin->field_1932 != 0) {
-        startError = "CBaldurChitin refused to start";
-        return false;
-    }
-    chitin->Init(NULL);
-    POSITION pos = chitin->lEngines.GetHeadPosition();
-    while (pos != NULL) {
-        CWarp* pEngine = static_cast<CWarp*>(chitin->lEngines.GetNext(pos));
-        if (pEngine != NULL) {
-            pEngine->EngineInitialized();
-        }
-    }
-    chitin->m_pEngineCreateChar->SetVideoMode(0);
-    chitin->pActiveEngine = chitin->m_pEngineCreateChar;
-    started = true;
-    return true;
-}
+using engine_world::StartEngine;
 
 // The main loop's drawn frames (tests/test_gam.cpp's FramePump).
 class FramePump {
@@ -205,7 +126,7 @@ std::vector<BYTE> FinishedCharacter()
 CGameSprite* NewGameInStartArea(std::vector<BYTE>& bytes)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
 
     CGameSprite* pSprite = new CGameSprite(bytes.data(),
         static_cast<LONG>(bytes.size()),
@@ -442,6 +363,141 @@ TEST_CASE("effects-iwd: the summon class overrides all four exe slots and keeps 
 #endif
 }
 
+// 0x4A2D50 IcewindCGameEffectFeatRapidShot::Copy: the exe allocates and
+// constructs the class whose vtable it writes (0x84C308, the feat family at
+// 0x84C268..0x84C308) and then CopyFromBase; it is not a Stone Skins
+// (vtable 0x84B2F0, 0x49CB80). A type-and-record compare catches a wrong
+// allocation even though CopyFromBase would still copy the base fields.
+TEST_CASE("effects-iwd: the feat-mode effects copy to their own class and keep the record", "[effects][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    (void)pSprite;
+    auto checkCopy = [](WORD effectID, auto* typedPointer) {
+        using T = std::remove_pointer_t<decltype(typedPointer)>;
+        ITEM_EFFECT item;
+        memset(&item, 0, sizeof(item));
+        CGameEffect::ClearItemEffect(&item, effectID);
+        item.targetType = 1;
+        item.spellLevel = 2;
+        item.effectAmount = 3;
+        item.dwFlags = 0x11223344;
+        item.durationType = 1;
+        item.duration = 0;
+        item.probabilityUpper = 77;
+        item.probabilityLower = 5;
+        memcpy(item.res, "SPWI001", sizeof(item.res));
+        item.numDice = 2;
+        item.diceSize = 6;
+        item.savingThrow = 0x1;
+        item.saveMod = -2;
+        item.special = 9;
+
+        std::unique_ptr<CGameEffect> original(CGameEffect::DecodeEffect(&item, CPoint(123, 456), 789, CPoint(321, 654)));
+        REQUIRE(original != nullptr);
+        REQUIRE(dynamic_cast<T*>(original.get()) != nullptr);
+        original->m_school = 4;
+        original->field_48 = 5;
+        original->m_minLevel = 1;
+        original->m_maxLevel = 9;
+        original->m_flags = 0x2;
+        original->m_effectAmount2 = 11;
+        original->m_effectAmount3 = 12;
+        original->m_effectAmount4 = 13;
+        original->m_effectAmount5 = 14;
+        original->m_res2 = CResRef("SPWI002");
+        original->m_res3 = CResRef("SPWI003");
+        original->m_sourceType = 3;
+        original->m_sourceRes = CResRef("SPPR001");
+        original->m_sourceFlags = 7;
+        original->m_projectileType = 8;
+        original->m_slotNum = 2;
+        original->m_casterLevel = 10;
+        original->m_spellPenetrationBonus = 4;
+        original->m_secondaryType = 0;
+
+        std::unique_ptr<CGameEffect> copy(original->Copy());
+        REQUIRE(copy != nullptr);
+        CGameEffect* pCopy = copy.get();
+        CHECK(typeid(*pCopy) == typeid(T));
+        CHECK(dynamic_cast<CGameEffectStoneSkins*>(pCopy) == nullptr);
+        const CGameEffectBase& expected = *original;
+        const CGameEffectBase& actual = *copy;
+        CHECK(std::memcmp(&expected, &actual, sizeof(CGameEffectBase)) == 0);
+        CHECK(copy->m_sourceID == original->m_sourceID);
+    };
+
+    checkCopy(ICEWIND_CGAMEEFFECT_FEATPOWERATTACK, static_cast<IcewindCGameEffectFeatPowerAttack*>(nullptr));
+    checkCopy(ICEWIND_CGAMEEFFECT_FEATEXPERTISE, static_cast<IcewindCGameEffectFeatExpertise*>(nullptr));
+    checkCopy(ICEWIND_CGAMEEFFECT_FEATARTERIALSTRIKE, static_cast<IcewindCGameEffectFeatArterialStrike*>(nullptr));
+    checkCopy(ICEWIND_CGAMEEFFECT_FEATHAMSTRING, static_cast<IcewindCGameEffectFeatHamstring*>(nullptr));
+    checkCopy(ICEWIND_CGAMEEFFECT_FEATRAPIDSHOT, static_cast<IcewindCGameEffectFeatRapidShot*>(nullptr));
+}
+
+// 0x726570 CGameSprite::sub_726570: each positive feat rank queues a fresh
+// effect with durationType 1 (the exe stores the word at 0x8491aa, e.g.
+// 0x7265a3), the same value the action bar's toggle gives it. With
+// durationType 0 the effect expires on the next effect pass, so a load and
+// re-save lost it; the re-save after a load must keep the mode on.
+TEST_CASE("effects-iwd: sub_726570 re-queues feat-mode effects with durationType 1", "[effects][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    ClearMessages();
+    int savedRanks[5];
+    for (int i = 0; i < 5; i++) {
+        savedRanks[i] = pSprite->field_4C54[i];
+        pSprite->field_4C54[i] = 1;
+    }
+
+    pSprite->sub_726570();
+
+    const WORD expectedIds[] = {
+        ICEWIND_CGAMEEFFECT_FEATPOWERATTACK,
+        ICEWIND_CGAMEEFFECT_FEATEXPERTISE,
+        ICEWIND_CGAMEEFFECT_FEATARTERIALSTRIKE,
+        ICEWIND_CGAMEEFFECT_FEATHAMSTRING,
+        ICEWIND_CGAMEEFFECT_FEATRAPIDSHOT,
+    };
+    std::vector<CMessageAddEffect*> queued;
+    CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
+    POSITION pos = handler.m_messageList.GetHeadPosition();
+    while (pos != NULL) {
+        if (CMessageAddEffect* pAdd = dynamic_cast<CMessageAddEffect*>(handler.m_messageList.GetNext(pos))) {
+            queued.push_back(pAdd);
+        }
+    }
+    REQUIRE(queued.size() == 5);
+    for (size_t i = 0; i < queued.size(); i++) {
+        INFO("effect " << i);
+        REQUIRE(queued[i]->m_effect != nullptr);
+        CHECK(queued[i]->m_effect->m_effectID == expectedIds[i]);
+        CHECK(queued[i]->m_effect->m_durationType == 1);
+        CHECK(queued[i]->m_effect->m_secondaryType == 1);
+        CHECK(queued[i]->m_effect->CheckExpiration() == FALSE);
+        switch (i) {
+        case 0:
+            CHECK(dynamic_cast<IcewindCGameEffectFeatPowerAttack*>(queued[i]->m_effect) != nullptr);
+            break;
+        case 1:
+            CHECK(dynamic_cast<IcewindCGameEffectFeatExpertise*>(queued[i]->m_effect) != nullptr);
+            break;
+        case 2:
+            CHECK(dynamic_cast<IcewindCGameEffectFeatArterialStrike*>(queued[i]->m_effect) != nullptr);
+            break;
+        case 3:
+            CHECK(dynamic_cast<IcewindCGameEffectFeatHamstring*>(queued[i]->m_effect) != nullptr);
+            break;
+        case 4:
+            CHECK(dynamic_cast<IcewindCGameEffectFeatRapidShot*>(queued[i]->m_effect) != nullptr);
+            break;
+        }
+    }
+
+    for (int i = 0; i < 5; i++) {
+        pSprite->field_4C54[i] = savedRanks[i];
+    }
+    ClearMessages();
+}
+
 // The slot-7 UsesDice and slot-2 ApplyEffect overrides on a real decode: the
 // summon effect reports that it uses dice, and a zero-count summon (no dice,
 // no amount) walks the guard path and finishes without touching a spawn.
@@ -536,7 +592,7 @@ TEST_CASE("effects-iwd: visual spell hit (233) queues a CMessageFireProjectile a
     REQUIRE(!handler.m_messageList.IsEmpty());
     CMessageFireProjectile* message = dynamic_cast<CMessageFireProjectile*>(handler.m_messageList.GetHead());
     REQUIRE(message != nullptr);
-    CHECK(message->m_projectileType == 0x1004);
+    CHECK(message->m_projectileType == 0x1005);
     CHECK(message->m_projectileTargetId == pSprite->GetId());
     CHECK(message->m_projectileTarget == pSprite->GetPos());
     CHECK(message->m_height == 0);
@@ -839,7 +895,7 @@ TEST_CASE("effects-iwd: fire shield (406) red and blue set their states", "[effe
     CHECK(pEffect->ApplyEffect(pSprite) == TRUE);
 
     // Each of the three adds a when-struck entry (stats-spell fix round 1).
-    std::list<CWhenStruckEntry>& list = pStats->m_whenStruckList;
+    auto& list = pStats->m_whenStruckList;
     list.clear();
     pEffect = Decode(pSprite, ICEWIND_CGAMEEFFECT_FIRESHIELD, 0, 0);
     pEffect->m_res = "SPWI403";
@@ -1457,7 +1513,7 @@ TEST_CASE("effects-iwd: casting glow (235) queues its message and fires the scho
         REQUIRE(!messages.IsEmpty());
         CMessageFireProjectile* message = dynamic_cast<CMessageFireProjectile*>(messages.GetHead());
         REQUIRE(message != nullptr);
-        CHECK(message->m_projectileType == types[school]);
+        CHECK(message->m_projectileType == types[school] + 1);
         CHECK(message->m_projectileTargetId == pSprite->GetId());
         CHECK(message->GetSource() == pSprite->GetId());
         CHECK(message->GetTarget() == pSprite->GetId());

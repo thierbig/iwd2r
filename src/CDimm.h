@@ -48,7 +48,7 @@ public:
     int DumpAll();
     void DebugDumpResourceLists(int nUnused);
     int FindDirectoryInDirectoryList(const CString& sDirName);
-    BOOL FindFileInDirectoryList(const CString& sDirName, CString& sFileName);
+    BOOL FindFileInDirectoryList(const CString& sFileName, CString& sDirName);
     BOOL GetElementInDirectoryList(int a2, CString& a3);
     int GetMemoryAmount();
     UINT GetResFileID(const CString& sName);

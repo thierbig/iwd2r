@@ -34,6 +34,7 @@
 #include "Icewind586B70.h"
 #include "ScreenLayout.h"
 #include "data_view.h"
+#include "engine_world.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -56,79 +57,10 @@ namespace {
 
 namespace fs = std::filesystem;
 
-// The private view of the install this process's engine runs on (set by
-// StartEngine; as tests/test_rest_store.cpp does).
-fs::path g_view;
+// The private view of the install the engine runs on.
+const fs::path& g_view = engine_world::ViewPath();
 
-// The engine in this process, as iwd2r_main builds it, without a game
-// loaded: the game object, its variables, object array and message handler
-// exist. Built once and leaked: the engine's globals live until the process
-// ends. The engine writes into its data folder: it starts on a private view.
-bool StartEngine(std::string& error)
-{
-    static bool started = false;
-    static std::string startError;
-    static bool tried = false;
-    if (tried) {
-        error = startError;
-        return started;
-    }
-    tried = true;
-
-#ifdef _WIN32
-    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
-    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
-#else
-    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
-    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
-#endif
-    static std::unique_ptr<DataView> view;
-    const char* install = std::getenv("IWD2_DATA");
-    if (install != nullptr && *install != '\0') {
-        const std::string original = install;
-        view = std::make_unique<DataView>(original);
-        g_view = view->Path();
-#ifdef _WIN32
-        _putenv_s("IWD2_DATA", view->Path().c_str());
-#else
-        setenv("IWD2_DATA", view->Path().c_str(), 1);
-#endif
-        const bool found = platform::ResolveDataDir();
-#ifdef _WIN32
-        _putenv_s("IWD2_DATA", original.c_str());
-#else
-        setenv("IWD2_DATA", original.c_str(), 1);
-#endif
-        if (!found) {
-            startError = "data folder not found";
-            return false;
-        }
-    } else if (!platform::ResolveDataDir()) {
-        startError = "data folder not found";
-        return false;
-    }
-    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
-    if (!screen.ok) {
-        startError = screen.error;
-        return false;
-    }
-    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
-        startError = "SDL video could not start";
-        return false;
-    }
-    CBaldurChitin* chitin = new CBaldurChitin();
-    if (chitin->field_1932 != 0) {
-        startError = "CBaldurChitin refused to start";
-        return false;
-    }
-    chitin->Init(NULL);
-    // The sprites' palettes read the video mode (CVidPalette::SetType), as
-    // tests/test_cre.cpp gives it.
-    chitin->m_pEngineCreateChar->SetVideoMode(0);
-    chitin->pActiveEngine = chitin->m_pEngineCreateChar;
-    started = true;
-    return true;
-}
+using engine_world::StartEngine;
 
 #define REQUIRE_ENGINE()                            \
     do {                                            \
@@ -966,6 +898,8 @@ TEST_CASE("ai: detect traps marks a trapped door detected and redraws its outlin
     CHECK(pDoor->m_drawPoly == 400);
 
     CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
+    // The outline message goes to the other players only (0x4536E0), so it is
+    // not in the list of a single player game.
     REQUIRE(handler.m_messageList.GetCount() == 3);
     POSITION pos = handler.m_messageList.GetHeadPosition();
     auto* pSet = dynamic_cast<CMessageSetTrigger*>(handler.m_messageList.GetNext(pos));
@@ -976,9 +910,8 @@ TEST_CASE("ai: detect traps marks a trapped door detected and redraws its outlin
     CHECK(pStatus->m_dwFlags == 0x8);
     CHECK(pStatus->m_trapActivated == 1);
     CHECK(pStatus->m_trapDetected == 1);
-    auto* pDraw = dynamic_cast<CMessageSetDrawPoly*>(handler.m_messageList.GetNext(pos));
-    REQUIRE(pDraw != nullptr);
-    CHECK(pDraw->m_time == 400);
+    // 0x486A76 sets the flag that 0x486BF9 tests: the door sends its state.
+    CHECK(dynamic_cast<CMessageDoorStatus*>(handler.m_messageList.GetNext(pos)) != nullptr);
 
     // Already detected: the second pass touches no message list.
     ClearMessages();
@@ -1001,7 +934,7 @@ TEST_CASE("ai: a trigger hit by a cast-spell effect forces the spell on the effe
     std::memset(storage, 0, sizeof(CGameTrigger));
     new (storage) CGameAIBase();
     CGameTrigger* pTrigger = reinterpret_cast<CGameTrigger*>(storage);
-    // The CMessageAddAction is SEND-routed, so it needs a live target; the
+    // The CMessageInsertAction (vtable 0x8489B4, 0x4CDB1F) is SEND-routed, so it needs a live target; the
     // trigger borrows a live AI object's id for its own, so the caller and
     // target ids in the message are distinct live values.
     CGameAIBase* pProxy = AddAIObject();
@@ -1018,7 +951,7 @@ TEST_CASE("ai: a trigger hit by a cast-spell effect forces the spell on the effe
 
     CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
     REQUIRE(handler.m_messageList.GetCount() == 1);
-    auto* message = dynamic_cast<CMessageAddAction*>(handler.m_messageList.GetHead());
+    auto* message = dynamic_cast<CMessageInsertAction*>(handler.m_messageList.GetHead());
     REQUIRE(message != nullptr);
     CHECK(message->m_action.m_actionID == CAIAction::FORCESPELL);
     CHECK(message->m_action.m_acteeID.Equal(pTrigger->m_typeAI));
@@ -1169,6 +1102,35 @@ TEST_CASE("ai: the sprite's dispatcher runs its own actions and leaves the rest 
     pSprite->SetCurrAction(action);
     CHECK(pSprite->ExecuteAction() == CGameAIBase::ACTION_ERROR);
 
+    ClearMessages();
+}
+
+TEST_CASE("ai: Dialogue with the whole party dead fails the action", "[ai][data]")
+{
+    // The original asserts and shuts down here (0x7293AB); a creature's script
+    // can reach it while the "party has been killed" box is up.
+    REQUIRE_ENGINE();
+    ClearMessages();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameSprite* pSprite = MakeSprite();
+    CGameSprite* pDead = MakeSprite();
+    pDead->GetBaseStats()->m_generalState |= STATE_DEAD;
+
+    SHORT nCharacters = pGame->m_nCharacters;
+    LONG nCharacter = pGame->m_characters[0];
+    LONG nPortrait = pGame->m_characterPortraits[0];
+    pGame->m_nCharacters = 1;
+    pGame->m_characters[0] = pDead->GetId();
+    pGame->m_characterPortraits[0] = pDead->GetId();
+
+    CAIAction action;
+    action.m_actionID = CAIAction::DIALOGUE;
+    pSprite->SetCurrAction(action);
+    CHECK(pSprite->ExecuteAction() == CGameAIBase::ACTION_ERROR);
+
+    pGame->m_nCharacters = nCharacters;
+    pGame->m_characters[0] = nCharacter;
+    pGame->m_characterPortraits[0] = nPortrait;
     ClearMessages();
 }
 
@@ -1912,7 +1874,7 @@ TEST_CASE("ai: ExecuteAction 7 and 228 CreateCreature place and register a new s
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea = pGame->LoadArea(CString("AR3000"), 0, FALSE, FALSE);
     REQUIRE(pArea != NULL);
     pArea->SortLists();
@@ -2123,7 +2085,7 @@ TEST_CASE("ai: ExecuteAction 227 CreateCreatureObject places at the target and r
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea = pGame->LoadArea(CString("AR3000"), 0, FALSE, FALSE);
     REQUIRE(pArea != NULL);
     pArea->SortLists();
@@ -2330,7 +2292,7 @@ TEST_CASE("ai: ExecuteAction 82 CreateItem stores the new item or hands it to th
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea = pGame->LoadArea(CString("AR3000"), 0, FALSE, FALSE);
     REQUIRE(pArea != NULL);
     pArea->SortLists();
@@ -2505,7 +2467,7 @@ TEST_CASE("ai: ExecuteAction 116/204 TakePartyItem takes the member's item or sp
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea = pGame->LoadArea(CString("AR3000"), 0, FALSE, FALSE);
     REQUIRE(pArea != NULL);
     pArea->SortLists();
@@ -2668,7 +2630,7 @@ TEST_CASE("ai: ExecuteAction 220/226 TakeItemListParty takes 2DA-listed items fr
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea = pGame->LoadArea(CString("AR3000"), 0, FALSE, FALSE);
     REQUIRE(pArea != NULL);
     pArea->SortLists();
@@ -3276,7 +3238,7 @@ TEST_CASE("ai: ExecuteAction 295 TransferInventory hands the actee the whole inv
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea1000 = pGame->LoadArea(CString("AR1000"), 0, FALSE, FALSE);
     REQUIRE(pArea1000 != NULL);
     pArea1000->SortLists();
@@ -3556,7 +3518,7 @@ TEST_CASE("ai: ExecuteAction 294 XEquipItem equips with a swap and unequips to t
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea = pGame->LoadArea(CString("AR3000"), 0, FALSE, FALSE);
     REQUIRE(pArea != NULL);
     pArea->SortLists();
@@ -4398,7 +4360,7 @@ TEST_CASE("ai: ExecuteAction 316 242 251 318 304 and 288 feats stats drops area 
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea1000 = pGame->LoadArea(CString("AR1000"), 0, FALSE, FALSE);
     REQUIRE(pArea1000 != NULL);
     pArea1000->SortLists();
@@ -4610,7 +4572,7 @@ TEST_CASE("ai: ExecuteAction 233 235 278 282 283 and 325 hide sequence drop excl
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea1000 = pGame->LoadArea(CString("AR1000"), 0, FALSE, FALSE);
     REQUIRE(pArea1000 != NULL);
     pArea1000->SortLists();
@@ -4998,7 +4960,7 @@ TEST_CASE("ai: ExecuteAction 185 287 and 284 master area hp percent and script n
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea1000 = pGame->LoadArea(CString("AR1000"), 0, FALSE, FALSE);
     REQUIRE(pArea1000 != NULL);
     pArea1000->SortLists();
@@ -5312,7 +5274,7 @@ TEST_CASE("ai: EvaluateStatusTrigger 0x40B5 0x40B6 0x40B7 0x40C1 0x40C2 and 0x40
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea1000 = pGame->LoadArea(CString("AR1000"), 0, FALSE, FALSE);
     REQUIRE(pArea1000 != NULL);
     pArea1000->SortLists();
@@ -5463,7 +5425,7 @@ TEST_CASE("ai: EvaluateStatusTrigger 0x4017 0x401D 0x40AE 0x40EE 0x4083 0x4084 0
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea1000 = pGame->LoadArea(CString("AR1000"), 0, FALSE, FALSE);
     REQUIRE(pArea1000 != NULL);
     pArea1000->SortLists();
@@ -5557,7 +5519,7 @@ TEST_CASE("ai: ExecuteAction 290 and 291 fire the target sprite's spell hit", "[
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea = pGame->LoadArea(CString("AR3000"), 0, FALSE, FALSE);
     REQUIRE(pArea != NULL);
     pArea->SortLists();
@@ -5715,7 +5677,7 @@ TEST_CASE("ai: EvaluateStatusTrigger 0x4027 0x404E 0x404F 0x4050 0x4066 0x406A 0
     } joinPump { pumpRunning, pump };
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameArea* pArea1000 = pGame->LoadArea(CString("AR1000"), 0, FALSE, FALSE);
     REQUIRE(pArea1000 != NULL);
     pArea1000->SortLists();

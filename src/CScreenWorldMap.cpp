@@ -132,6 +132,7 @@ CScreenWorldMap::CScreenWorldMap()
 
     m_bCtrlKeyDown = FALSE;
     m_bShiftKeyDown = FALSE;
+    m_bCapsLockKeyOn = FALSE;
     m_ptMapView.x = 0;
     m_ptMapView.y = 0;
     field_FCA = RGB(224, 180, 15);
@@ -1182,7 +1183,7 @@ static void MoveSpriteToArea(CGameArea* pArea,
             pOldArea->field_436 = 1;
             pOldArea->field_438 = pGame->m_worldTime.m_gameTime;
 
-            delete pData;
+            delete[] pData;
 
             bMarshalled = TRUE;
         }
@@ -1468,7 +1469,7 @@ void CScreenWorldMap::MoveToArea(CString sEntryPoint, const CResRef& cResArea, D
 
                 pGame->SelectToolbar();
                 g_pChitin->SetProgressBar(FALSE, 0, 0, 0, FALSE, 0, FALSE, 0, FALSE, FALSE, 255);
-                delete pOffsets;
+                delete[] pOffsets;
                 pGame->GetObjectArray()->ReleaseDeny(field_FF6,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
@@ -1513,7 +1514,7 @@ void CScreenWorldMap::MoveToArea(CString sEntryPoint, const CResRef& cResArea, D
 
                 pGame->SelectToolbar();
                 g_pChitin->SetProgressBar(FALSE, 0, 0, 0, FALSE, 0, FALSE, 0, FALSE, FALSE, 255);
-                delete pOffsets;
+                delete[] pOffsets;
                 pGame->GetObjectArray()->ReleaseDeny(field_FF6,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
@@ -1543,7 +1544,7 @@ void CScreenWorldMap::MoveToArea(CString sEntryPoint, const CResRef& cResArea, D
                 INFINITE);
         }
 
-        delete pOffsets;
+        delete[] pOffsets;
 
         pGame->SelectToolbar();
 
@@ -1667,7 +1668,7 @@ BOOL CScreenWorldMap::DrawMap(const CRect& r)
         CRect rMosaic;
         rMosaic.IntersectRect(CRect(m_ptMapView, mapSize), rMap2);
 
-        BOOL bResult = m_vmMap.Render(CVIDINF_SURFACE_BACK,
+        bResult = m_vmMap.Render(CVIDINF_SURFACE_BACK,
             rControl.left - m_ptMapView.x,
             rControl.top - m_ptMapView.y,
             rMosaic,

@@ -1,8 +1,8 @@
 ---
 address: 0x5ADAE0
 name: CInfGame::SelectToolbar
-exemption: "needs the object array, the selection and the world screen; run by Unmarshal in world_entry and checked by tests/test_ui_misc.cpp [uimisc]"
-kind: read-only
+kind: trace
+trace_source: emu c5adae0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:71e17281d75fe9da5cb36279f7d06e52d17e888a1a22badf3712ff0adf01d360 at:e5054ddb11dd sets=11 equal=11
 ghidra_version: 12.1.4
 ---
 
@@ -147,3 +147,19 @@ screen. Unmarshal calls it at every game load (`world_entry`).
 ## WSO delta
 
 disagreed with WSO at e8dd16a750966af53f24daaf49dcb4fb13594c13: fork body is "TODO: Incomplete", drops the exe's tail world-panel-8 StopContainer on every path and calls SetCustomButtonTypes/SetQuickWeaponSlot/GetCustomButtonValue which our tree lacks, ours matches the exe decompile; case readout-5ADAE0 decides
+
+## Emulation
+
+- `nobody`: EQUAL
+- `several`: EQUAL
+- `two-other-panel`: EQUAL
+- `one`: EQUAL
+- `one-no-panel`: EQUAL
+- `one-creature`: EQUAL
+- `pc-is-one`: EQUAL
+- `gone`: EQUAL
+- `held`: EQUAL
+- `no-list`: EQUAL
+- `byte-count`: EQUAL
+
+Case module: tools/emu/cases/c5adae0.py

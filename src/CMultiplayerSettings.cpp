@@ -366,7 +366,7 @@ void CMultiplayerSettings::Unmarshal(BYTE* pData, DWORD dwSize)
                     && (m_bFirstConnected != TRUE || m_bArbitrationLockStatus)) {
                     g_pBaldurChitin->GetBaldurMessage()->DemandCharacterSlot(nIndexCharacter,
                         FALSE,
-                        g_pChitin->cNetwork.m_nHostPlayer);
+                        static_cast<BYTE>(g_pChitin->cNetwork.m_nHostPlayer));
                 }
             } else {
                 if (m_pnCharacterStatus[nIndexCharacter] == CHARSTATUS_CHARACTER) {
@@ -418,7 +418,9 @@ void CMultiplayerSettings::Unmarshal(BYTE* pData, DWORD dwSize)
         bGoreTooHigh = TRUE;
     }
 
-    g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nGoreOption = nGoreOption;
+    // NOTE: The host's value only takes part in the comparison above. The exe
+    // stores zero, not the received option (0x517EBC xor ebx,ebx / 0x517EBE).
+    g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nGoreOption = 0;
 
     nStringLength = *reinterpret_cast<BYTE*>(pData + nMsgPtr);
     nMsgPtr += sizeof(BYTE);
@@ -471,30 +473,39 @@ void CMultiplayerSettings::SetPermission(INT nPlayerSlot, INT nPermission, BOOLE
 {
     if (g_pChitin->cNetwork.GetSessionOpen()) {
         if (g_pChitin->cNetwork.GetSessionHosting()) {
+            // NOTE: The exe also asks GetPlayerID for slot -1 (0x518126), which
+            // reads in front of the visibility flags. No player there.
+            PLAYER_ID playerID = nPlayerSlot != -1
+                ? g_pChitin->cNetwork.GetPlayerID(nPlayerSlot)
+                : 0;
+
             CGamePermission* pPermission;
-            if (nPlayerSlot != -1
-                && g_pChitin->cNetwork.GetPlayerID(nPlayerSlot) != 0) {
+            if (playerID != 0) {
                 pPermission = &(m_pcPermissions[nPlayerSlot]);
             } else {
                 pPermission = &m_cDefaultPermissions;
             }
 
-            if (g_pChitin->cNetwork.GetPlayerID(nPlayerSlot) == g_pChitin->cNetwork.m_idLocalPlayer) {
-                bPermissionValue = TRUE;
-                g_pBaldurChitin->GetObjectGame()->m_singlePlayerPermissions.SetSinglePermission(nPermission, bPermissionValue);
+            // The local player always gets the permission, but the grants that
+            // come with LEADER and PURCHASING below follow the requested value
+            // (0x518131 keeps it in bl, 0x518169 tests bl).
+            BOOLEAN bNewValue = bPermissionValue;
+            if (playerID == g_pChitin->cNetwork.m_idLocalPlayer) {
+                bNewValue = TRUE;
+                g_pBaldurChitin->GetObjectGame()->m_singlePlayerPermissions.SetSinglePermission(nPermission, TRUE);
             }
 
-            pPermission->SetSinglePermission(nPermission, bPermissionValue);
+            pPermission->SetSinglePermission(nPermission, bNewValue);
 
             if (bPermissionValue == TRUE) {
                 if (nPermission == CGamePermission::LEADER) {
-                    for (INT nOtherPermission = 0; nOtherPermission < CGamePermission::TOTAL_PERMISSIONS; nOtherPermission++) {
-                        pPermission->SetSinglePermission(nOtherPermission, bPermissionValue);
+                    for (BYTE nOtherPermission = 0; nOtherPermission < CGamePermission::TOTAL_PERMISSIONS; nOtherPermission++) {
+                        pPermission->SetSinglePermission(nOtherPermission, bNewValue);
                     }
                 }
 
                 if (nPermission == CGamePermission::PURCHASING) {
-                    pPermission->SetSinglePermission(CGamePermission::DIALOG, bPermissionValue);
+                    pPermission->SetSinglePermission(CGamePermission::DIALOG, bNewValue);
                 }
             }
 
@@ -659,7 +670,12 @@ void CMultiplayerSettings::sub_518580(PLAYER_ID playerID, INT characterSlotBeing
     UTIL_ASSERT(characterSlotBeingViewed >= -1 && characterSlotBeingViewed < MAX_CHARACTERS);
 
     INT nPlayerSlot = g_pChitin->cNetwork.FindPlayerLocationByID(playerID, TRUE);
-    field_AC[nPlayerSlot] = characterSlotBeingViewed;
+
+    // NOTE: The exe stores without a check (0x518637); for a player who is
+    // already gone that writes in front of the array.
+    if (nPlayerSlot != -1) {
+        field_AC[nPlayerSlot] = characterSlotBeingViewed;
+    }
 }
 
 // 0x518650
@@ -674,7 +690,12 @@ void CMultiplayerSettings::sub_518650()
 void CMultiplayerSettings::sub_518660(PLAYER_ID playerID, BOOLEAN a2)
 {
     INT nPlayerSlot = g_pChitin->cNetwork.FindPlayerLocationByID(playerID, TRUE);
-    field_B2[nPlayerSlot] = a2;
+
+    // NOTE: The exe stores without a check (0x51867F); for a player who is
+    // already gone that writes in front of the array.
+    if (nPlayerSlot != -1) {
+        field_B2[nPlayerSlot] = a2;
+    }
 }
 
 // 0x518690
@@ -725,11 +746,14 @@ void CMultiplayerSettings::SetCharacterControlledByPlayer(INT nCharacterSlot, IN
 
     if (g_pChitin->cNetwork.GetSessionOpen()) {
         if (g_pChitin->cNetwork.GetSessionHosting()) {
-            if (m_pnCharacterStatus[nCharacterSlot] == CHARSTATUS_CREATING_CHARACTER
+            // NOTE: Slot -1 has no player; the exe asks GetPlayerID anyway and
+            // reads in front of the visibility flags.
+            if (m_pnCharacterStatus[nCharacterSlot] != CHARSTATUS_CREATING_CHARACTER
+                && nPlayerSlot != -1
                 && g_pChitin->cNetwork.GetPlayerID(nPlayerSlot) != 0) {
                 if (m_pnCharacterControlledByPlayer[nCharacterSlot] != g_pChitin->cNetwork.GetPlayerID(nPlayerSlot)) {
                     if (g_pBaldurChitin->GetObjectGame()->m_bGameLoaded == TRUE) {
-                        LONG nCharacterId = g_pBaldurChitin->GetObjectGame()->GetCharacterId(nCharacterSlot);
+                        LONG nCharacterId = g_pBaldurChitin->GetObjectGame()->GetFixedOrderCharacterId(nCharacterSlot);
                         CMessage* message = new CMessage101(FALSE,
                             nCharacterId,
                             nCharacterId,
@@ -774,13 +798,15 @@ void CMultiplayerSettings::SetCharacterControlledByPlayer(INT nCharacterSlot, IN
                 if (!m_bArbitrationLockStatus) {
                     if (g_pBaldurChitin->GetObjectGame()->m_bGameLoaded == TRUE) {
                         g_pBaldurChitin->GetBaldurMessage()->ObjectControlSuggestion(m_pnCharacterControlledByPlayer[nCharacterSlot],
-                            g_pBaldurChitin->GetObjectGame()->GetCharacterId(nCharacterSlot));
+                            g_pBaldurChitin->GetObjectGame()->GetFixedOrderCharacterId(nCharacterSlot));
                     }
                 }
             }
         } else {
             CString sPlayerName;
-            g_pChitin->cNetwork.GetPlayerName(nPlayerSlot, sPlayerName);
+            if (nPlayerSlot != -1) {
+                g_pChitin->cNetwork.GetPlayerName(nPlayerSlot, sPlayerName);
+            }
             g_pBaldurChitin->GetBaldurMessage()->SendCharacterControlToServer(sPlayerName,
                 nCharacterSlot,
                 bFlush,
@@ -853,12 +879,12 @@ void CMultiplayerSettings::SignalCharacterStatus(INT nCharacterSlot, BYTE nStatu
                     m_pnCharacterStatus[nCharacterSlot] = 0;
                 }
 
-                if (g_pChitin->cNetwork.m_nLocalPlayer != g_pChitin->cNetwork.FindPlayerLocationByID(m_pnCharacterControlledByPlayer[nCharacterSlot], FALSE)) {
+                if (static_cast<BYTE>(g_pChitin->cNetwork.m_nLocalPlayer) != g_pChitin->cNetwork.FindPlayerLocationByID(m_pnCharacterControlledByPlayer[nCharacterSlot], FALSE)) {
                     g_pBaldurChitin->GetObjectGame()->ClearCharacterSlot(nCharacterSlot);
                 }
             } else if (nStatus == CHARSTATUS_SIGNAL_CREATION_COMPLETE
                 || nStatus == CHARSTATUS_SIGNAL_IMPORTED) {
-                if (g_pChitin->cNetwork.m_nLocalPlayer == g_pChitin->cNetwork.FindPlayerLocationByID(m_pnCharacterControlledByPlayer[nCharacterSlot], FALSE)
+                if (static_cast<BYTE>(g_pChitin->cNetwork.m_nLocalPlayer) == g_pChitin->cNetwork.FindPlayerLocationByID(m_pnCharacterControlledByPlayer[nCharacterSlot], FALSE)
                     || bLocalMessage) {
                     m_pnCharacterStatus[nCharacterSlot] = 1;
                 } else {
@@ -1018,6 +1044,7 @@ void CMultiplayerSettings::OnDropPlayer(PLAYER_ID idDroppedPlayer)
 
         if (g_pBaldurChitin->GetActiveEngine() == g_pBaldurChitin->m_pEngineWorldMap
             && g_pBaldurChitin->GetScreenWorld()->m_idPendingMapWorldController == idDroppedPlayer) {
+            g_pBaldurChitin->m_pEngineWorldMap->m_bInControl = TRUE;
             g_pBaldurChitin->GetScreenWorld()->m_idPendingMapWorldController = g_pChitin->cNetwork.m_idLocalPlayer;
 
             // FIXME: Redundant.

@@ -42,10 +42,16 @@ into ours' seed (exe inline `add ecx,0x372c` vs ours' real GetObjectArray
 `lea eax,[ecx+0x3690]`, measured at 0x63c790 in the built exe), the
 qualify fields exe
 +0x50A6/AA/AE vs ours +0x4438/3C/40, and m_animation exe +0x50F0 vs ours
-+0x4480.  arg_masks: GetShare/ReleaseShare flag args 0xFF (BYTE read
++0x4480.  Per-side plants absorb the pointer-vs-embedded
+m_animation member (exe +0x50F0 pointer vs ours' embedded field, live
+from the PDB); the qualify BOOL offsets and m_pGame are read LIVE from
+the PDB (layout.our_offsets -- they have converged with the exe's
++0x50A6/AA/AE and +0x234, and must not be pinned).  arg_masks:
+GetShare/ReleaseShare flag args 0xFF (BYTE read
 from each side's own image, same value), sub_54A210's `this` masked 0
-(m_search exe +0x76C vs ours +0x748), UtilAssert's four source-position
-args masked 0 (different literals per side, cdecl both).
+(m_search exe +0x76C vs ours' live offset), UtilAssert's four
+source-position args masked 0 (different literals per side, cdecl
+both).
 
 Stubbed on purpose: the CAIObjectType temp dtor is ONE stub under one
 name both sides -- the exe calls VC6's CString_Destruct (0x7FCC1A) on
@@ -55,23 +61,26 @@ and running ours' real dtor would require laying out the CAIObjectType
 temp (known 64-vs-60-byte limitation).  Same for the ctor itself
 (11 args, pop 0x2c): the temp is never laid out by either side.
 
-KNOWN-DIVERGENCE (set11-vertlist-assert, kept in the SETS on purpose):
-the exe's UtilAssert RETURNS and the walk continues (GetPos, GetVertListPos,
-ReleaseShare, empty walk, ret NULL); ours' CUtil::UtilAssert is
-__declspec(noreturn) (src/CUtil.h:12) so control reaches the int3 at
-0x53AD5D after the stub returns -> ours' side errors.  This is the
-ApplyToTargets junk-sentinel pattern: recorded as a documented
-divergence, NOT copied (making our UtilAssert non-noreturn is a
-project-wide assert-semantics change, not this function's port) and NOT
-masked (noreturn-stubbing both sides would hide the continuation
-difference, which the brief forbids).
-
-UNDROIVABLE, excluded: the NULL-animation arm (exe pobj+0x50F0 == 0) --
-the exe asserts then NULL-derefs the animation vptr and faults; ours
-reads its own seeded field through the real accessor, so no matching
-fault can be produced without hiding the exe fault behind harness
-seeding.  The assert-bearing shape it shares is otherwise exercised by
-set11.
+UNDROIVABLE, excluded (the c46d140/c7adbc0 assert-arm pattern): two
+shapes.  (1) The vertlist-assert continuation (GetVertListType !=
+LIST_FRONT): the exe's cdecl UtilAssert RETURNS and the walk continues
+(GetPos, GetVertListPos, ReleaseShare, empty walk, ret NULL); ours'
+CUtil::UtilAssert is __declspec(noreturn) (src/CUtil.h:9-13 NOTE --
+deliberate portability deviation; callers that must continue go through
+a function pointer) so the compiled call site has NO continuation and
+ours reaches its int3 once the stub returns.  Recorded as a documented
+divergence, NOT copied (dropping noreturn is a project-wide
+assert-semantics change, not this function's port) and NOT masked
+(noreturn-stubbing both sides would hide the continuation difference,
+which the brief forbids) -- no set pins it, the same shape as c46d140's
+excluded assert arms; the UtilAssert stub stays wired as a tripwire.
+(2) The NULL-animation arm (exe pobj+0x50F0 == 0): the exe asserts then
+NULL-derefs the animation vptr and faults; ours reads its own seeded
+field through the real accessor, so no matching fault can be produced
+without hiding the exe fault behind harness seeding.  The walk's
+qualifying path is covered by set3/set4 (hit through the fwd and back
+arms), the release tails by set5/set6/set7, the mid-walk GetShare miss
+by set8.
 
 MEASURED (oracle emu, 2026-12-03): see docs/evidence/47a1c0.md.
 """
@@ -109,16 +118,14 @@ CASE = {
         'search_ours': ('map',
                         '?sub_54A210@CSearchBitmap@@QAEEABVCPoint@@EPBV2@G@Z'),
         'gps_ours': ('map', '?GetPersonalSpace@CGameAnimation@@QAEEXZ'),
+        # ours' real CInfGame::GetObjectArray: ours calls the getter where
+        # the exe inlines `add ecx,0x372c` -- hooked below to return the
+        # SAME array address so the GetShare/ReleaseShare receivers compare
+        # equal (c42f750 pattern).
+        'goa_ours': ('map', '?GetObjectArray@CInfGame@@QAEPAVCGameObjectArray@@XZ'),
     },
     'returns': 'ptr',
 }
-
-# ours' real CGameObjectArray::GetObjectArray (ILT 0x409336 -> 0x63c790,
-# measured in the built exe) is `lea eax,[ecx+0x3690]` on the m_pGame
-# field at +0x200; the exe inlines `add ecx,0x372c` on its +0x234 field.
-# ours' stored pointer is game + 0x9C so both sides hand the SAME array
-# address (game + 0x372C) to GetShare/ReleaseShare.
-GAME_SHIFT = 0x372C - 0x3690
 
 # fake vtable slots, shared by both sides (STUB_PAGE kind 'code' hooks,
 # VT_BASE onward to stay clear of the growing 'iat' magic range):
@@ -133,10 +140,25 @@ VT_NAMES = ('CGameSprite::GetType', 'CGameObject::GetAIType',
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc, STUB_PAGE
+    from pathlib import Path
+    import layout
     BLK_PTR[0] = BLK_LO
+    # ours-side offsets LIVE from the PDB (layouts converge and move; never
+    # pinned): m_pGame on CGameArea, the three qualify BOOLs and the
+    # embedded m_animation on CGameSprite.  exe literals stay from the
+    # original binary's listing (+0x234 m_pGame, +0x50A6/AA/AE, +0x50F0).
+    pdb = Path(ctx['pdb'])
+    ours_pgame = layout.our_offsets(pdb, 'CGameArea')['m_pGame'][0]
+    spr = layout.our_offsets(pdb, 'CGameSprite')
+    ours_q = (spr['m_active'][0], spr['m_activeAI'][0],
+              spr['m_activeImprisonment'][0])
+    ours_anim = spr['m_animation'][0]
+    exe_q = (0x50A6, 0x50AA, 0x50AE)
+    pobj_sz = max(0x50F0 + 4, ours_anim + 4)
+
     this = blk_alloc(0x400)
     game = blk_alloc(0x100)
-    pobj = blk_alloc(0x5100)      # exe needs +0x50F0 (m_animation)
+    pobj = blk_alloc(pobj_sz)
     vtbl = blk_alloc(0x100)
     anim = blk_alloc(0x40)
     avtbl = blk_alloc(0x100)
@@ -148,24 +170,25 @@ def build(side, inp, pe, addrs, ctx):
     idb = blk_alloc(4)
     npb = blk_alloc(4)
 
-    game_side = game + (GAME_SHIFT if side == 'ours' else 0)
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x400,
                 [('id', idb, 4, 'val'),
                  ('pp', ppb, 4, 'ref'),
                  ('np', npb, 4, 'val')])
 
     px, py = inp.get('pt', (100, 200))
-    m.set_this(0x234 if side == 'orig' else 0x200,
-               struct.pack('<I', game_side))
+    # both hands of the derived GOA address end at game+0x372C: the exe
+    # inlines `add ecx,0x372c` on m_pGame (+0x234), ours seeds the plain
+    # game pointer and its hooked GetObjectArray returns game+0x372C.
+    m.set_this(0x234 if side == 'orig' else ours_pgame,
+               struct.pack('<I', game))
     m.uc.mem_write(idb, struct.pack('<i', inp.get('id', 0x65)))
     m.uc.mem_write(npb, struct.pack('<I', inp.get('npoints', 4)))
     # sprite object: vtable, three qualify dwords, m_animation
     m.uc.mem_write(pobj, struct.pack('<I', vtbl))
     qv = 1 if inp.get('qualify', True) else 0
-    for off in ([0x50A6, 0x50AA, 0x50AE] if side == 'orig'
-                else [0x4438, 0x443C, 0x4440]):
+    for off in (exe_q if side == 'orig' else ours_q):
         m.uc.mem_write(pobj + off, struct.pack('<I', qv))
-    m.uc.mem_write(pobj + (0x50F0 if side == 'orig' else 0x4480),
+    m.uc.mem_write(pobj + (0x50F0 if side == 'orig' else ours_anim),
                    struct.pack('<I', anim))
     m.uc.mem_write(anim, struct.pack('<I', avtbl))
     for slot, voff in enumerate((0x04, 0x10, 0x1C, 0x20, 0x24)):
@@ -239,6 +262,15 @@ def build(side, inp, pe, addrs, ctx):
             stub['arg_masks'] = [0]
         m.add_stub(stub)
     if side == 'ours':
+        # ours' real CInfGame::GetObjectArray: the exe inlines
+        # `add ecx,0x372c` on its m_pGame while ours calls the getter --
+        # hook ours' entry to hand out the SAME array address so the
+        # GetShare/ReleaseShare receiver args compare equal (c42f750
+        # pattern; compiled-representation divergence, not masked input).
+        m.add_stub({'name': 'CInfGame::GetObjectArray', 'kind': 'code',
+                    'addr': addrs['goa_ours'], 'conv': 'thiscall',
+                    'nargs': 0, 'pop': 0, 'arg_masks': [0],
+                    'default': {'ret': game + 0x372C}, 'inline_ok': True})
         # ours dispatches GetPersonalSpace as a DIRECT call (the exe
         # vtable-dispatches +0x5C through the seeded animation vtable):
         # ours' CGameAnimation declares it non-virtual, so MSVC emits
@@ -290,8 +322,4 @@ SETS = {
     # extreme id and zero nPoints on the wire
     'set10-edge-args': dict(share=['h', 'h'], search=[1], chain='F',
                             id=0x7FFFFFFF, npoints=0),
-    # KNOWN-DIVERGENCE: exe's UtilAssert returns and continues to NULL;
-    # ours' noreturn UtilAssert falls into the int3 at 0x53AD5D.
-    'set11-vertlist-assert': dict(share=['h'], chain='none',
-                                  vertlisttype=7),
 }

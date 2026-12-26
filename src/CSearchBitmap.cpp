@@ -88,7 +88,7 @@ CSearchBitmap::CSearchBitmap()
 CSearchBitmap::~CSearchBitmap()
 {
     if (m_pDynamicCost != NULL) {
-        delete m_pDynamicCost;
+        delete[] m_pDynamicCost;
         m_pDynamicCost = NULL;
     }
 }
@@ -176,7 +176,11 @@ BYTE CSearchBitmap::GetCost(const CPoint& point, const BYTE* terrainTable, BYTE 
         return totalCost;
     }
 
-    int radius = (personalSpace - 2) / 2;
+    // Floor division: the exe computes ((personalSpace & 0xff) - 2) with
+    // `sub eax,2` (0x547C1B) then `sar eax,1` (0x547C1E).  A truncating
+    // `/ 2` would give radius 0 at personalSpace == 1 and sweep the
+    // origin cell where the exe skips the scan entirely.
+    int radius = (personalSpace - 2) >> 1;
     int minX = max(point.x - radius, 0);
     int maxX = min(point.x + radius, m_GridSquareDimensions.cx);
     int minY = max(point.y - radius, 0);
@@ -448,6 +452,10 @@ SHORT CSearchBitmap::GetStructureHeight(SHORT nTableIndex)
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CSearchBitmap.cpp
         // __LINE__: 717
         UTIL_ASSERT(FALSE);
+        // 0x5482B0: after the assert call (0x5482d6) the exe does `mov ax,si`
+        // (0x5482de) with esi=0 from `xor esi,esi` (0x5482b6) -- this path
+        // returns 0.
+        return 0;
     }
 }
 
@@ -467,10 +475,10 @@ void CSearchBitmap::Init(CGameArea* pArea, CString szResRef)
 void CSearchBitmap::Uninit()
 {
     if (m_pDynamicCost != NULL) {
-        delete m_pDynamicCost;
+        delete[] m_pDynamicCost;
         m_pDynamicCost = NULL;
     }
-    m_resSearch.GetRes()->Release();
+    m_resSearch.GetRes()->DecrementDemands();
 }
 
 // 0x5484C0
@@ -754,11 +762,11 @@ CSearchRequest::CSearchRequest()
     m_targetIds = NULL;
     m_nTargetPoints = 0;
     m_targetPoints = NULL;
-    m_minNodes = g_pBaldurChitin->GetObjectGame()->GetFrameRate() < 10
+    m_minNodes = g_pBaldurChitin->GetObjectGame()->GetFrameRate() < 9
         ? MINNODES * (g_pBaldurChitin->GetObjectGame()->GetFrameRate() + 1) / 10
         : MINNODES;
     m_maxNodes = MAXNODES;
-    m_minNodesBack = g_pBaldurChitin->GetObjectGame()->GetFrameRate() < 10
+    m_minNodesBack = g_pBaldurChitin->GetObjectGame()->GetFrameRate() < 9
         ? MINNODESBACK * (g_pBaldurChitin->GetObjectGame()->GetFrameRate() + 1) / 10
         : MINNODESBACK;
     m_maxNodesBack = MAXNODESBACK;
@@ -824,19 +832,19 @@ CSearchRequest::CSearchRequest(const CSearchRequest& other)
 CSearchRequest::~CSearchRequest()
 {
     if (m_partyIds != NULL) {
-        delete m_partyIds;
+        delete[] m_partyIds;
     }
 
     if (m_targetIds != NULL) {
-        delete m_targetIds;
+        delete[] m_targetIds;
     }
 
     if (m_targetPoints != NULL) {
-        delete m_targetPoints;
+        delete[] m_targetPoints;
     }
 
     if (m_pPath != NULL) {
-        delete m_pPath;
+        delete[] m_pPath;
     }
 }
 
@@ -1181,6 +1189,11 @@ void SearchThreadMain(void* userInfo)
                                         pArea->m_bInPathSearch = FALSE;
                                     }
                                 } else {
+                                    // DEVIATION: the exe clears the flag after it
+                                    // has taken and left the lock. DestroyGame
+                                    // holds that lock while it waits for the flag,
+                                    // so the two would wait for each other forever.
+                                    pArea->m_bInPathSearch = FALSE;
                                     searchLock.Lock(INFINITE);
 
                                     if (searchRequest->m_serviceState != CSearchRequest::STATE_STALE) {
@@ -1190,7 +1203,6 @@ void SearchThreadMain(void* userInfo)
                                     }
 
                                     searchLock.Unlock();
-                                    pArea->m_bInPathSearch = FALSE;
                                 }
                             } else {
                                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(searchRequest->m_sourceId,
@@ -1234,6 +1246,13 @@ void SearchThreadMain(void* userInfo)
                 }
             } else {
                 delete searchRequest;
+            }
+
+            // DEVIATION: The original goes on to the next request without the
+            // lock when the last one failed (0x54A0C1, 0x54A128, 0x54A13A),
+            // while the AI thread may be adding to the same lists.
+            if (!searchLock.IsLocked()) {
+                searchLock.Lock(INFINITE);
             }
         }
 

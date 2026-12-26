@@ -346,6 +346,7 @@ class CUIControlButtonCharGenAbilitiesAllocate : public CUIControlButton {
 public:
     CUIControlButtonCharGenAbilitiesAllocate(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButtonCharGenAbilitiesAllocate() override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     void OnLButtonClick(CPoint pt) override;
 };
 
@@ -353,6 +354,7 @@ class CUIControlButtonCharGenAbilitiesReroll : public CUIControlButton {
 public:
     CUIControlButtonCharGenAbilitiesReroll(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButtonCharGenAbilitiesReroll() override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     void OnLButtonClick(CPoint pt) override;
 };
 
@@ -591,6 +593,9 @@ class CUIControlButtonCharGenBiography : public CUIControlButton {
 public:
     CUIControlButtonCharGenBiography(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButtonCharGenBiography() override;
+    BOOL OnLButtonDown(CPoint pt) override;
+    void OnLButtonUp(CPoint pt) override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     void OnLButtonClick(CPoint pt) override;
 };
 
@@ -598,6 +603,9 @@ class CUIControlButtonCharGenBiographyClear : public CUIControlButton {
 public:
     CUIControlButtonCharGenBiographyClear(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButtonCharGenBiographyClear() override;
+    BOOL OnLButtonDown(CPoint pt) override;
+    void OnLButtonUp(CPoint pt) override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     void OnLButtonClick(CPoint pt) override;
 };
 
@@ -605,6 +613,9 @@ class CUIControlButtonCharGenBiographyRevert : public CUIControlButton {
 public:
     CUIControlButtonCharGenBiographyRevert(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButtonCharGenBiographyRevert() override;
+    BOOL OnLButtonDown(CPoint pt) override;
+    void OnLButtonUp(CPoint pt) override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     void OnLButtonClick(CPoint pt) override;
 };
 

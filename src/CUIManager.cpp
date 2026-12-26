@@ -159,7 +159,9 @@ void CUIManager::TimerAsynchronousUpdate()
 {
     DWORD nID = -1;
     if (m_bInitialized) {
-        if (field_18) {
+        // 0x4D3F28: a hidden interface neither updates its panels nor counts
+        // toward the tooltip.
+        if (field_18 && !m_bHidden) {
             POSITION pos = m_lPanels.GetHeadPosition();
             while (pos != NULL) {
                 CUIPanel* pPanel = m_lPanels.GetNext(pos);

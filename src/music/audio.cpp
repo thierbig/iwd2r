@@ -161,7 +161,9 @@ int audio_fseek(FILE* stream, long offset, int origin)
     int rc = fseek(stream, offset, origin);
     dword_A16428 = 0;
     dword_A16424 = 0;
-    dword_A1642C &= ~0x1;
+    // 0x7d9772-0x7d977c: the exe derives the EOF flag from the fseek result
+    // (setne on rc) rather than clearing it unconditionally.
+    dword_A1642C = (dword_A1642C & ~0x1) | (rc != 0 ? 0x1 : 0);
     return rc;
 }
 
@@ -212,7 +214,16 @@ int defaultCompressionFunc(char* fname)
 // 0x7D9870
 int audioOpen(char* fname, int mode)
 {
-    int compression = queryCompressedFunc(fname) != 0 ? 2 : 0;
+    // 0x7d9880-0x7d989f: the exe copies fname to a local buffer and passes
+    // the COPY to queryCompressedFunc (0x7d98a6) and audioOpenPtr (0x7d9913)
+    // -- the query may rewrite the extension in place. The exe uses a fixed
+    // 0x110-byte stack frame with no length check; we heap-allocate instead.
+    char* fnameCopy = strdup(fname);
+    if (fnameCopy == NULL) {
+        return -1;
+    }
+
+    int compression = queryCompressedFunc(fnameCopy) != 0 ? 2 : 0;
 
     char modeStr[4] = { 0 };
     char* pm = modeStr;
@@ -232,8 +243,9 @@ int audioOpen(char* fname, int mode)
         *pm++ = 'b';
     }
 
-    FILE* stream = audioOpenPtr(fname, modeStr);
+    FILE* stream = audioOpenPtr(fnameCopy, modeStr);
     if (stream == NULL) {
+        free(fnameCopy);
         return -1;
     }
 
@@ -278,12 +290,16 @@ int audioOpen(char* fname, int mode)
             &(audioStream->channels),
             &(audioStream->sampleRate),
             &(audioStream->filesize));
+        // 0x7d9af5-0x7d9afb: the exe doubles the decoder-reported filesize
+        // after Create_AudioDecoder (audioSeek 0x7d9f5a does the same).
+        audioStream->filesize *= 2;
     } else {
         audioStream->filesize = fileLength(audioStream->file);
     }
 
     audioStream->currentPos = 0;
 
+    free(fnameCopy);
     return index + 1;
 }
 
@@ -321,20 +337,32 @@ size_t audioRead(int fd, void* buf, size_t size)
 {
     EnterCriticalSection(&soundCritSect);
 
+    // iwd2r: musicSoundRead passes 0 when a section or tag file is missing; the
+    // original then reads the stream before the first one.
+    if (fd < 1 || fd > numAudio) {
+        LeaveCriticalSection(&soundCritSect);
+        return 0;
+    }
+
     AudioStream* audioStream = &(audio[fd - 1]);
 
     size_t bytesRead;
     if ((audioStream->flags & AUDIO_STREAM_COMPRESSED) == 0) {
         bytesRead = audioReadPtr(buf, 1, size, audioStream->file);
     } else {
-        bytesRead = AudioDecoder_Read(audio->decoder, buf, size);
+        if (audioStream->decoder == NULL) {
+            LeaveCriticalSection(&soundCritSect);
+            return 0;
+        }
+
+        bytesRead = AudioDecoder_Read(audioStream->decoder, buf, size);
         if (audioStream->preReadPos != audioStream->preReadSize) {
             size_t bytesToCopy = audioStream->preReadSize - audioStream->preReadPos;
             if (bytesToCopy > size) {
                 bytesToCopy = size;
             }
 
-            memcpy(buf, audioStream->preReadBuf, bytesToCopy);
+            memcpy(buf, audioStream->preReadBuf + audioStream->preReadPos, bytesToCopy);
             audioStream->preReadPos += bytesToCopy;
         }
     }
@@ -369,6 +397,17 @@ int audioSeek(int fd, long offset, int origin)
     case SEEK_END:
         pos = offset + audioStream->filesize;
         break;
+    default:
+        // 0x7d9d1b-0x7d9d3f: the exe falls through with the raw fd as the
+        // target position when the origin is not SEEK_SET/CUR/END.
+        pos = fd;
+        break;
+    }
+
+    // A negative position would reach audioRead below as a huge length for a
+    // 4096-byte buffer, as it does in the original.
+    if (pos < 0) {
+        pos = 0;
     }
 
     int rc;

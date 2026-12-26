@@ -3,6 +3,8 @@
 
 #include "mfc.h"
 
+#include "compat/exe_pmf.h"
+
 #define CVPOLY_MAX_VERTICIES 256
 
 typedef struct {
@@ -25,7 +27,9 @@ typedef struct CVidPolyEdge {
 
 class CVidPoly {
 public:
-    typedef void (CVidPoly::*DrawHLineFunc)(void* pSurface, int xMin, int xMax, DWORD dwColor, const CRect& rSurface, const CPoint& ptRef);
+    // One dword as in the exe (compat/exe_pmf.h): the ctor 0x7C0DB0 stores
+    // DrawHLine16's code address at +0x14.
+    typedef ExePmf<void (CVidPoly::*)(void* pSurface, int xMin, int xMax, DWORD dwColor, const CRect& rSurface, const CPoint& ptRef)>::type DrawHLineFunc;
 
     static const BYTE m_aDitherMask[];
 

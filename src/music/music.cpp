@@ -10,7 +10,7 @@
 typedef struct JumpList {
     char name[8];
     char* fileName;
-    char* list;
+    signed char* list;
     char (*tag)[8];
     char (*section)[8];
     int numSections;
@@ -28,7 +28,9 @@ static long musicSoundTell(int fd);
 static long musicSoundFilesize(int fd);
 
 static int internalMusicPlay(int song, int section, int position);
+static int forceSong(int song, int section, int position);
 static int setupNewSong();
+static char* sectionEntry(int song, int section);
 static char* getSectionName(char* song, char* section);
 static int openSectionFile(char* fileName);
 static void freeJumpList(JumpList* jumpList, int numSongs);
@@ -154,6 +156,10 @@ void deleteSound(void* userData, int action)
         if (fadeSong >= 0) {
             // NOTE: Uninline.
             musicForceSection(fadeSong, fadeSection, fadePosition);
+            // exe 0x7d4440-0x7d4452 restores the music volume after the
+            // forced song, same as the 0x4000 fast path; the & 0xffff there
+            // is dead because musicSetVolume stores a 16-bit value.
+            soundVolume(songSound, currentMusicVolume);
         } else if (nextSong >= 0 && nextSection >= 0 && nextPosition >= 0) {
             // NOTE: Uninline.
             musicForceSection(nextSong, nextSection, nextPosition);
@@ -265,7 +271,7 @@ int musicLoadSongList(char** list, int num)
             jumpList[index].numSections = atoi(buf);
 
             if (jumpList[index].numSections != 0) {
-                jumpList[index].section = (char(*)[8])malloc(8 * jumpList[index].numSections);
+                jumpList[index].section = (char(*)[8])calloc(8, jumpList[index].numSections);
                 jumpList[index].tag = (char(*)[8])calloc(8, jumpList[index].numSections);
             } else {
                 jumpList[index].section = NULL;
@@ -343,7 +349,7 @@ int musicLoadSongList(char** list, int num)
                 } while (buf[0] == '#');
 
                 if (jumpList[index].numSections != 0) {
-                    jumpList[index].list = (char*)malloc(numSongs * jumpList[index].numSections);
+                    jumpList[index].list = (signed char*)malloc(numSongs * jumpList[index].numSections);
 
                     for (int k = 0; k < numSongs * jumpList[index].numSections; k++) {
                         jumpList[index].list[k] = -1;
@@ -382,8 +388,10 @@ int musicLoadSongList(char** list, int num)
                             char* next = nextToken(tokenValue);
 
                             if (token[0] == '@') {
-                                if (strcmpi(token + 1, "tag") == 0) {
-                                    strcpy(jumpList[index].tag[section], tokenValue);
+                                // iwd2r: the original copies without a limit, and
+                                // from NULL when the line ends at "@tag".
+                                if (strcmpi(token + 1, "tag") == 0 && tokenValue != NULL) {
+                                    strncpy(jumpList[index].tag[section], tokenValue, 7);
 
                                     if (strcmpi(tokenValue, "end") == 0) {
                                         jumpList[index].list[section * numSongs + index] = -1;
@@ -393,11 +401,14 @@ int musicLoadSongList(char** list, int num)
                                 // NOTE: Uninline.
                                 int songRef = findSong(token);
                                 if (songRef != -1) {
-                                    if (strcmpi(token, "none") != 0 && strcmpi(token, "end") != 0) {
+                                    // exe 0x7D5122..0x7D519F, the column is the
+                                    // named song, and the section name is what
+                                    // may be "none" or "end".
+                                    if (tokenValue != NULL && strcmpi(tokenValue, "none") != 0 && strcmpi(tokenValue, "end") != 0) {
                                         // NOTE: Uninline.
-                                        jumpList[index].list[section * numSongs + index] = findSongSection(songRef, tokenValue);
+                                        jumpList[index].list[section * numSongs + songRef] = findSongSection(songRef, tokenValue);
                                     } else {
-                                        jumpList[index].list[section * numSongs + index] = -1;
+                                        jumpList[index].list[section * numSongs + songRef] = -1;
                                     }
                                 }
                             }
@@ -454,12 +465,14 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
     }
 
     if (currentSectionFile == 0) {
-        if (jumpList[currentSong].list == NULL) {
+        // DEVIATION: with no current song (-1, set when a song sound is
+        // deleted or done) the exe reads the entry before the list.
+        if (currentSong < 0 || jumpList[currentSong].list == NULL) {
             return 0;
         }
 
         // NOTE: Uninline.
-        char* fileName = getSectionName(jumpList[currentSong].name, jumpList[currentSong].section[currentSection]);
+        char* fileName = getSectionName(jumpList[currentSong].name, sectionEntry(currentSong, currentSection));
 
         // NOTE: Uninline.
         currentSectionFile = openSectionFile(fileName);
@@ -470,7 +483,7 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
         }
 
         currentSongName = jumpList[currentSong].name;
-        currentSectionName = jumpList[currentSong].section[currentSection];
+        currentSectionName = sectionEntry(currentSong, currentSection);
     }
 
     size_t bytesRead = audioRead(currentSectionFile, buf, size);
@@ -481,7 +494,8 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
     audioCloseFile(currentSectionFile);
     currentSectionFile = 0;
 
-    if (jumpList[currentSong].list == NULL) {
+    // DEVIATION: as above, no current song.
+    if (currentSong < 0 || jumpList[currentSong].list == NULL) {
         return bytesRead;
     }
 
@@ -491,7 +505,9 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
         currentSong = nextSong;
         v1 = 1;
     } else if (nextSong == numSongs || jumpList[currentSong].list[currentSection * numSongs + nextSong] == -1) {
-        if (jumpList[currentSong].tag[currentSection][0] != '\0') {
+        // exe 0x7d549a/0x7d54a5: an entry with no tag pointer takes the
+        // plain list path (0x7d5677) instead of dereferencing it.
+        if (jumpList[currentSong].tag != NULL && jumpList[currentSong].tag[currentSection][0] != '\0') {
             char* fileName = getSectionName(jumpList[currentSong].name, jumpList[currentSong].tag[currentSection]);
             if (stricmp(jumpList[currentSong].tag[currentSection], "none") == 0) {
                 currentSong = nextSong;
@@ -517,24 +533,30 @@ size_t musicSoundRead(int fd, void* buf, size_t size)
             currentSection = jumpList[currentSong].list[currentSection * numSongs + currentSong];
         }
     } else {
+        // exe 0x7d548e jne 0x7d56a0, then 0x7d56a2/0x7d56ae: the list byte
+        // is the queued jump target — apply it together with the song
+        // change. Ours kept the old section, so the current section
+        // repeated instead of jumping.
+        currentSection = jumpList[currentSong].list[currentSection * numSongs + nextSong];
         currentSong = nextSong;
     }
 
     // NOTE: Uninline.
-    char* fileName = getSectionName(jumpList[currentSong].name, jumpList[currentSong].section[currentSection]);
+    char* fileName = getSectionName(jumpList[currentSong].name, sectionEntry(currentSong, currentSection));
 
     // NOTE: Uninline.
     currentSectionFile = openSectionFile(fileName);
 
     currentSongName = jumpList[currentSong].name;
-    currentSectionName = jumpList[currentSong].section[currentSection];
+    currentSectionName = sectionEntry(currentSong, currentSection);
 
     if (v1 && nextPosition >= 0) {
         if (currentSectionFile != 0) {
             audioSeek(currentSectionFile, nextPosition - nextPosition % songSound->dataSize, 0);
         }
 
-        memset(buf, 0, size - bytesRead);
+        // exe 0x7D5805..0x7D5819, only what follows the bytes just read
+        memset((unsigned char*)buf + bytesRead, 0, size - bytesRead);
         currentSection = -2;
         return size;
     }
@@ -573,6 +595,10 @@ void musicFade(int song, int section, int position, int fadeTime)
         fadeSection = section;
         fadePosition = position;
         soundFadePause(songSound, fadeTime, 0);
+    } else {
+        // exe 0x7d5898-0x7d58af: with no song sound loaded, musicFade falls
+        // back to forceSong(song, section, position) instead of doing nothing.
+        forceSong(song, section, position);
     }
 }
 
@@ -652,7 +678,7 @@ int musicSetVolume(int volume)
     currentMusicVolume = volume;
 
     if (songSound != NULL) {
-        soundVolume(songSound, volume);
+        soundVolume(songSound, currentMusicVolume);
     }
 
     return 0;
@@ -669,9 +695,10 @@ int musicSetPath(const char* path, const char* extension)
 {
     strcpy(defaultMusicPath, path);
 
-    size_t end = strlen(defaultMusicPath) - 1;
-    if (defaultMusicPath[end] != '//' && defaultMusicPath[end] != '/') {
-        strcpy(&(defaultMusicPath[end + 1]), "/");
+    size_t length = strlen(defaultMusicPath);
+    // exe 0x7d5cca-0x7d5cce: cmp al,0x5c (backslash) then cmp al,0x2f (slash).
+    if (length == 0 || (defaultMusicPath[length - 1] != '\\' && defaultMusicPath[length - 1] != '/')) {
+        strcpy(&(defaultMusicPath[length]), "/");
     }
 
     strcpy(defaultMusicExtension, extension);
@@ -703,7 +730,9 @@ int forceSong(int song, int section, int position)
 
     nextSong = song;
     nextPosition = -1;
-    nextSection = 1;
+    // exe 0x7d5e6a-0x7d5e73: or ecx,0xffffffff covers BOTH nextPosition and
+    // nextSection — the queued section is "none", not section 1.
+    nextSection = -1;
 
     fadeSong = -3;
 
@@ -713,17 +742,19 @@ int forceSong(int song, int section, int position)
     }
 
     // NOTE: Uninline.
-    char* fileName = getSectionName(jumpList[currentSong].name, jumpList[currentSong].section[currentSection]);
+    char* fileName = getSectionName(jumpList[currentSong].name, sectionEntry(currentSong, currentSection));
 
     // NOTE: Uninline.
     currentSectionFile = openSectionFile(fileName);
 
     if (currentSectionFile == NULL) {
-        return 0;
+        // exe 0x7d5f8d-0x7d5f96: open failure (or NULL section name,
+        // 0x7d5ec9 -> 0x7d5f57) jumps to 0x7d60cb and returns 5, not 0.
+        return 5;
     }
 
     currentSongName = jumpList[currentSong].name;
-    currentSectionName = jumpList[currentSong].section[currentSection];
+    currentSectionName = sectionEntry(currentSong, currentSection);
 
     // NOTE: Uninline.
     return internalMusicPlay(song, section, position);
@@ -767,7 +798,9 @@ int musicGetSongPlaying()
 int musicGetPosition()
 {
     if (songSound == NULL) {
-        return -1;
+        // exe 0x7d6177 jumps to 0x7d6195 (xor eax,eax) when songSound is NULL,
+        // unlike the sibling getters 0x7D6110/0x7D6140 which return -1.
+        return 0;
     }
 
     int pos = soundGetDirectSoundBufferPosition(songSound);
@@ -855,6 +888,17 @@ int setupNewSong()
         return 5;
     }
 
+    // exe forceSong's second inline (0x7d5ffc-0x7d6014) frees the previous
+    // song sound once the guards pass, before allocating the replacement,
+    // and clears dword_A0E1D0 with it. Only live through forceSong's
+    // songSound != NULL switch path: musicSetSong/musicStop only reach this
+    // with songSound == NULL and their inlines have no such block.
+    if (songSound != NULL) {
+        soundDelete(songSound);
+        songSound = NULL;
+        dword_A0E1D0 = 0;
+    }
+
     songSound = soundAllocate(SOUND_TYPE_STREAMING | SOUND_TYPE_FIRE_AND_FORGET | SOUND_TYPE_0x20, SOUND_16BIT | SOUND_CTRL_VOLUME);
     if (songSound == NULL) {
         return 5;
@@ -875,32 +919,52 @@ int setupNewSong()
     return 0;
 }
 
+// Section -1 is a real state (a tag is playing, or a jump named a section the
+// song does not have) and the original then reads 8 bytes before the list. NULL
+// makes the open fail quietly instead.
+char* sectionEntry(int song, int section)
+{
+    if (song < 0 || song >= numSongs || section < 0 || section >= jumpList[song].numSections
+        || jumpList[song].section == NULL) {
+        return NULL;
+    }
+    return jumpList[song].section[section];
+}
+
 // NOTE: Inlined.
 char* getSectionName(char* song, char* section)
 {
     // 0xA0E2F0
     static char buf[256];
 
-    if (section != NULL) {
-        if (strnicmp(section, "SPC", 3) == 0) {
-            sprintf(buf,
-                "%s%s.%s",
-                defaultMusicPath,
-                section,
-                defaultMusicExtension);
-        } else if (strnicmp(section, "MX0000A", 7) == 0) {
-            sprintf(buf,
-                "%sMX0000/MX0000A.ACM",
-                defaultMusicPath);
-        } else {
-            sprintf(buf,
-                "%s%s/%s%s.%s",
-                defaultMusicPath,
-                song,
-                song,
-                section,
-                defaultMusicExtension);
-        }
+    if (section == NULL) {
+        // Every exe inline checks the section pointer before touching buf
+        // (forceSong 0x7d5ec9 -> 0x7d5f57; musicSoundRead 0x7d52db ->
+        // 0x7d536b and 0x7d56c5 -> 0x7d5755) and lets the NULL flow into
+        // openSectionFile(NULL) -> musicDebug + 0. Returning the stale buf
+        // here would instead reopen whatever path a previous call left in
+        // it.
+        return NULL;
+    }
+
+    if (strnicmp(section, "SPC", 3) == 0) {
+        sprintf(buf,
+            "%s%s.%s",
+            defaultMusicPath,
+            section,
+            defaultMusicExtension);
+    } else if (strnicmp(section, "MX0000A", 7) == 0) {
+        sprintf(buf,
+            "%sMX0000/MX0000A.ACM",
+            defaultMusicPath);
+    } else {
+        sprintf(buf,
+            "%s%s/%s%s.%s",
+            defaultMusicPath,
+            song,
+            song,
+            section,
+            defaultMusicExtension);
     }
 
     return buf;
@@ -975,7 +1039,7 @@ void stripCRLF(char* string)
     }
 
     if (pch != string) {
-        strcpy(string, pch);
+        memmove(string, pch, strlen(pch) + 1);
     }
 }
 

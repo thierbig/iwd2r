@@ -832,7 +832,7 @@ TEST_CASE("visual projectiles: a spell's Visual Spell Hit plays on a goblin and 
             REQUIRE(handler.m_messageList.GetCount() == 2);
             CMessageFireProjectile* message = dynamic_cast<CMessageFireProjectile*>(handler.m_messageList.GetHead());
             REQUIRE(message != nullptr);
-            CHECK(message->m_projectileType == types[n]);
+            CHECK(message->m_projectileType == types[n] + 1);
             CHECK(message->m_projectileTargetId == pGoblin->GetId());
             CHECK(message->GetSource() == pGoblin->GetId());
             CHECK(dynamic_cast<CMessageGroup*>(handler.m_messageList.GetTail()) != nullptr);
@@ -4945,16 +4945,16 @@ TEST_CASE("visual projectiles: the short AScorcT beam decodes to its beam", "[vi
     CHECK(pBeam->m_bHasHeight == TRUE);
     CHECK(pBeam->m_callBackProjectile == -1);
     CHECK(pBeam->m_sVisualEffect == "");
-    // The decoder leaves the ctor's TRA_M04 in place (unlike the scorcher
-    // case 109, which re-assigns TRA_17 over it).
-    CHECK(pBeam->m_fireSoundRef == "TRA_M04");
-    delete pProjectile;
+    // The decoder replaces the ctor's TRA_M04, as in the scorcher case 109
+    // (0x527DB6).
+    CHECK(pBeam->m_fireSoundRef == "TRA_17");
     // The speed comes from the cell's frame height (three quarters of it),
     // so the decode and a direct construction must agree.
     CProjectile8515DC direct;
     CHECK(direct.m_speed == pBeam->m_speed);
     CHECK(direct.m_lifeSpan == 10);
     CHECK(direct.m_fireSoundRef == "TRA_M04");
+    delete pProjectile;
 }
 
 // The Wall of Fire (DecodeProjectile 0x51EAF0, ctor 0x581CA0

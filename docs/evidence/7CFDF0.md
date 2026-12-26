@@ -3,6 +3,7 @@ address: 0x7CFDF0
 name: CVidCell::Blt8To32
 oracle_case: vid/cell_blt8to32_point
 kind: oracle
+parity_waiver: "asm 2026-12-21 claude driver: the flagged callee is present: CUtil::UtilAssert (0x780C00) is the UTIL_ASSERT macro; the exe's two calls (lines 0x13A5, 0x13A6) are ours at 5029 and 5030"
 ghidra_version: 12.1.4
 ---
 

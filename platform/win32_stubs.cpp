@@ -2,6 +2,7 @@
 // child processes, no other processes. Each returns what Windows returns when the feature is
 // unavailable, so the engine falls back to its own paths.
 #define NOMINMAX
+#include "platform/movie.h"
 #include "platform/win32_api.h"
 
 #include <cctype>
@@ -19,7 +20,13 @@ char g_moduleSentinel;
 
 }
 
-HMODULE LoadLibraryA(LPCSTR) { return NULL; }
+// The movie library is the HD pack's player (platform/movie.h) when there is
+// a pack with movies; nothing else can be loaded.
+HMODULE LoadLibraryA(LPCSTR name)
+{
+    static char library;
+    return name && std::strcmp(name, "binkw32") == 0 && platform::movie::Available() ? reinterpret_cast<HMODULE>(&library) : NULL;
+}
 
 BOOL FreeLibrary(HMODULE) { return TRUE; }
 
@@ -41,6 +48,8 @@ FARPROC GetProcAddress(HMODULE, LPCSTR name)
         // Through void (*)(), the generic function pointer type, as callers
         // of GetProcAddress cast back to the real type.
         return reinterpret_cast<FARPROC>(reinterpret_cast<void (*)()>(&SetProcessAffinityMaskEntry));
+    if (platform::movie::Available())
+        return reinterpret_cast<FARPROC>(platform::movie::Entry(name));
     return NULL;
 }
 

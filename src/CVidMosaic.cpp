@@ -428,9 +428,8 @@ BOOL CVidMosaic::Render3d(int x, int y, const CRect& rMosaic, const CRect& rClip
         pRes->Demand();
     }
 
-    // NOTE: Original code is different and hard to replicate one to one. This
-    // code is based on `CVidMosaic::Render` implementation and adjusted for
-    // 3D stuff.
+    // NOTE: The original takes the first tile's column and row from
+    // GetTileNumber and has no bounds; ours keeps the range inside the mosaic.
     WORD nTileSize = pRes->GetTileSize(m_bDoubleSize);
     WORD nMosaicWidth = pRes->GetMosaicWidth(m_bDoubleSize);
     WORD nMosaicHeight = pRes->GetMosaicHeight(m_bDoubleSize);
@@ -470,16 +469,25 @@ BOOL CVidMosaic::Render3d(int x, int y, const CRect& rMosaic, const CRect& rClip
     for (INT nTileY = nFirstTileY; nTileY < nLastTileY; nTileY++) {
         int destY = y + nTileY * nTileSize;
 
-        rTile.bottom = min(nMosaicHeight - nTileY * nTileSize, nTileSize);
-        if (destY + rTile.bottom < rClip.top || destY > rClip.bottom) {
-            continue;
+        // Rows end at the first one below the clip (0x7C5C49).
+        if (destY >= rClip.bottom) {
+            break;
         }
 
         for (INT nTileX = nFirstTileX; nTileX < nLastTileX; nTileX++) {
             int destX = x + nTileX * nTileSize;
 
+            // The pointer, once for every tile of the range (0x7C5C98).
+            g_pChitin->GetCurrentVideoMode()->RenderPointer();
+
             rTile.right = min(nMosaicWidth - nTileX * nTileSize, nTileSize);
-            if (destX + rTile.right < rClip.left || destX > rClip.right) {
+            rTile.bottom = min(nMosaicHeight - nTileY * nTileSize, nTileSize);
+            if (rTile.right <= 0 || rTile.bottom <= 0) {
+                break;
+            }
+
+            // The clip test is on whole tiles, also for the last ones (0x7C5D8A).
+            if (destX + nTileSize < rClip.left || destX >= rClip.right || destY + nTileSize < rClip.top) {
                 continue;
             }
 

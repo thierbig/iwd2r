@@ -30,12 +30,12 @@ public:
     const CString& GetAt(const CPoint& coordinates) const;
 
 protected:
-    CString* m_pNamesX;
-    CString* m_pNamesY;
-    CString* m_pArray;
-    CString m_default;
-    SHORT m_nSizeX;
-    SHORT m_nSizeY;
+    /* 0010 */ CString* m_pNamesX;
+    /* 0014 */ CString* m_pNamesY;
+    /* 0018 */ CString* m_pArray;
+    /* 001C */ CString m_default;
+    /* 0020 */ SHORT m_nSizeX;
+    /* 0022 */ SHORT m_nSizeY;
 };
 
 #endif /* C2DARRAY_H_ */

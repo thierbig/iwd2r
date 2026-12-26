@@ -1,8 +1,8 @@
 ---
 address: 0x4EDAB0
 name: CtrlAltDelete_SetChapter
-kind: read-only
-exemption: "no oracle case: reached only from the debug console (CtrlAltDelete/CLUAConsole command handlers), which needs a live game with the console enabled"
+kind: trace
+trace_source: emu c4edab0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:a7eccf5dcc2d0c4f8f09f35e47490d3261463fe007af3f5806751bf37e7b30fe at:8a00ed0f644c sets=3 equal=3
 parity_waiver: "asm lints 2026-12-11 port1: body unchanged since it landed; this change only split its // 0xADDR marker onto its own line (cb9510cfa), which made the checker treat it as touched. The flagged callees are the standing CString member spellings (CString_Destruct/operator=), the UTIL_ASSERT expansion (CUtil::UtilAssert) and inlined ctors; the lints (narrow Format literals, sub_ names) predate this change and are left for a dedicated cleanup."
 ghidra_version: 12.1.4
 ---
@@ -85,3 +85,17 @@ field_38/field_3C with edi at 0x77C384-0x77C38C, the tree has no
 constructor, and the zero-argument line parses no token so its CountArgs
 would read the member's stack garbage (verified: garbage there sends the
 line to the -2 arm).
+
+## Notes
+
+3 sets, found by the search in that module; they reach 17 of the 17
+basic blocks of the original. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
+
+## Emulation
+
+- `draw-0`: EQUAL
+- `draw-1`: EQUAL
+- `draw-2`: EQUAL
+
+Case module: tools/emu/cases/c4edab0.py

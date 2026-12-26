@@ -1,8 +1,8 @@
 ---
 address: 0x4BBCB0
 name: CGameEffect_opcode_141_2
-exemption: "visual only; needs a sprite in an area; tested in tests/test_visual_projectiles.cpp [visualprojectile]"
-kind: read-only
+kind: trace
+trace_source: emu c4bbcb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:e61dea94796f sets=23 equal=23
 ghidra_version: 12.1.4
 ---
 
@@ -436,3 +436,32 @@ tests/test_visual_projectiles.cpp applies the effects of SPWI984 (modes 24, 25, 
 ## WSO delta
 
 disagreed with WSO at e8dd16a: his body needs CProjectileSPBOOM/CProjectileCallLightning/CProjectilePhaseBAM, undeclared in our src/*.h, and his type-field composition is arithmetically equal to ours' case table — nothing behavioural to adopt; case dump-4BBCB0 decides
+
+## Emulation
+
+- `draw-0`: EQUAL
+- `draw-1`: EQUAL
+- `draw-2`: EQUAL
+- `draw-3`: EQUAL
+- `draw-4`: EQUAL
+- `draw-5`: EQUAL
+- `draw-6`: EQUAL
+- `draw-7`: EQUAL
+- `draw-8`: EQUAL
+- `draw-9`: EQUAL
+- `draw-10`: EQUAL
+- `draw-11`: EQUAL
+- `draw-12`: EQUAL
+- `draw-13`: EQUAL
+- `draw-14`: EQUAL
+- `draw-15`: EQUAL
+- `draw-16`: EQUAL
+- `draw-17`: EQUAL
+- `draw-18`: EQUAL
+- `draw-19`: EQUAL
+- `draw-20`: EQUAL
+- `draw-21`: EQUAL
+- `draw-22`: EQUAL
+
+Case module: tools/emu/cases/c4bbcb0.py
+

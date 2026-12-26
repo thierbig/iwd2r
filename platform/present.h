@@ -166,6 +166,13 @@ uint64_t HashPrimary();
 
 int PresentedFrames();
 
+// A flip: exchanges the primary's pixels with the back buffer's.
+void SwapPrimary(std::vector<uint32_t>& front, std::vector<uint32_t>& back);
+// Whether this is the thread that made the present target. SDL draws on that
+// one only; a flip on another (a movie's, on the engine's AI thread) marks the
+// primary dirty and the main thread's next PumpEvents shows it.
+bool OnPresentThread();
+
 // Registers the primary surface's pixels (the vector itself, so swapping its
 // contents keeps the registration valid); nullptr unregisters. Called by the
 // DirectDraw shim only.

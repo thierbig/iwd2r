@@ -224,6 +224,7 @@ class CUIControlButtonInventoryAppearance : public CUIControlButton {
 public:
     CUIControlButtonInventoryAppearance(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButtonInventoryAppearance() override;
+    void OnMouseMove(CPoint pt) override;
     BOOL OnLButtonDown(CPoint pt) override;
     BOOL Render(BOOL bForce) override;
 };

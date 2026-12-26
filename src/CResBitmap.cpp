@@ -24,6 +24,12 @@ CResBitmap::~CResBitmap()
 void* CResBitmap::Demand()
 {
     void* pData = CRes::Demand();
+
+    // DEVIATION: the exe parses and clears without a lock. The other thread's
+    // Release could clear the pointers between our parse and our use of them.
+    CSingleLock lock(&field_20, FALSE);
+    lock.Lock(INFINITE);
+
     if (!bParsed || GetDemands() <= 1) {
         Parse(pData);
 
@@ -173,7 +179,10 @@ void CResBitmap::GetImageDimensions(CSize& size, BOOL bDoubleSize)
         size.cx = pBitmapInfoHeader->biWidth;
         size.cy = pBitmapInfoHeader->biHeight;
 
-        if (bDoubleSize) {
+        // NOTE: 0x77ef94-9c skips the doubling for 4bpp bitmaps -- they are
+        // stored at full resolution, like the halving guards in
+        // GetPixelValue (0x77f0b7-be) and GetPixelColor.
+        if (bDoubleSize && pBitmapInfoHeader->biBitCount != 4) {
             size.cx *= 2;
             size.cy *= 2;
         }
@@ -196,9 +205,12 @@ BOOL CResBitmap::GetPixelColor(int x, int y, RGBQUAD& color, BOOL bDoubleSize)
         color = pColorTable[GetPixelValue(x, y, bDoubleSize)];
         return TRUE;
     case 24:
+        // 0x77f007-11: sar x,1 / sar y,1 -- a double-size bitmap is stored
+        // at half resolution, so screen coordinates halve into it (same
+        // transform as GetPixelValue 0x77f0cd-cf).
         if (bDoubleSize) {
-            x *= 2;
-            y *= 2;
+            x >>= 1;
+            y >>= 1;
         }
 
         // __FILE__: C:\Projects\Icewind2\src\chitin\ChDataTypes.cpp
@@ -206,6 +218,8 @@ BOOL CResBitmap::GetPixelColor(int x, int y, RGBQUAD& color, BOOL bDoubleSize)
         UTIL_ASSERT(!(x >= pBitmapInfoHeader->biWidth || x < 0 || y > pBitmapInfoHeader->biHeight || y < 0));
 
         color = *reinterpret_cast<RGBQUAD*>(pBitmapData + 3 * x + 4 * nXWords * (pBitmapInfoHeader->biHeight - y - 1));
+
+        return TRUE; // 0x77f06c-73: the 24bpp arm returns TRUE too
     }
 
     return FALSE;
@@ -214,9 +228,11 @@ BOOL CResBitmap::GetPixelColor(int x, int y, RGBQUAD& color, BOOL bDoubleSize)
 // 0x77F0B0
 BYTE CResBitmap::GetPixelValue(int x, int y, BOOL bDoubleSize)
 {
+    // 0x77f0c5-cf: sar x,1 / sar y,1 -- screen coordinates halve into the
+    // half-res double-size bitmap (arithmetic shift, floor for negatives).
     if (bDoubleSize && pBitmapInfoHeader->biBitCount != 4) {
-        x *= 2;
-        y *= 2;
+        x >>= 1;
+        y >>= 1;
     }
 
     if (x >= 0 && x < pBitmapInfoHeader->biWidth
@@ -245,6 +261,11 @@ BYTE CResBitmap::GetPixelValue(int x, int y, BOOL bDoubleSize)
 int CResBitmap::Release()
 {
     int rc = CRes::Release();
+
+    // DEVIATION: see Demand. A Demand that comes in after this test parses again.
+    CSingleLock lock(&field_20, FALSE);
+    lock.Lock(INFINITE);
+
     if (GetDemands() <= 0) {
         bParsed = FALSE;
         pBitmapFileHeader = NULL;
@@ -257,6 +278,11 @@ int CResBitmap::Release()
 void CResBitmap::DecrementDemands()
 {
     g_pChitin->cDimm.Release(this);
+
+    // DEVIATION: see Demand and Release; the exe takes no lock here either.
+    CSingleLock lock(&field_20, FALSE);
+    lock.Lock(INFINITE);
+
     if (GetDemands() <= 0) {
         bParsed = FALSE;
         pBitmapFileHeader = NULL;

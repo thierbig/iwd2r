@@ -50,6 +50,14 @@ Changes from the originals:
 
 The fonts are embedded unmodified under their original names (the OFL allows bundling them with software; the licence files travel with them in the source tree). SHA-256: CrimsonPro-Bold.ttf d8fc7d47b2b8681e7513e365764808b986999e1a78928cc58d04f237d8b8f798, Marcellus-Regular.ttf 1cf0cd10b17d35e852729962cc1ffaffed94514895972458345e2df34abb2f81, MarcellusSC-Regular.ttf 03044ab65228b0554c9a5c1e63df29d4e58a71857e212801aaf768dfd106bdf0, UncialAntiqua-Regular.ttf 33a5128b59d1c95d4f3788164f4ab3a1196f0a982263cb2cd278c47418366766.
 
+## Movies
+
+`Program Options/HD Pack` (platform/movie.cpp) decodes the HD pack's movies with pl_mpeg.
+
+| Our files | From | Licence |
+|---|---|---|
+| `third_party/pl_mpeg/pl_mpeg.h` | pl_mpeg, [phoboslab/pl_mpeg](https://github.com/phoboslab/pl_mpeg) at commit c871f2be022ece7ef4f64230b4fb8e1fb9eb6023 (SHA-256 3a8cb30c83c2a1147719c30fe0c8b93da2987aa43140077c575b39aaa75fc2c9), unmodified | MIT; Copyright (c) 2019 Dominic Szablewski; the notice is at the top of the file |
+
 ## Recovered engine code from the WSO fork
 
 Engine functions recovered by the parallel effort at [WillScarlettOhara/iwd2-re](https://github.com/WillScarlettOhara/iwd2-re) (the WSO fork) are imported behind the evidence gate, per function or as whole files where we lack the file; [docs/wso/README.md](wso/README.md) describes the project and the import rules. Each import commit marks the functions it brings with the trailer:
@@ -125,11 +133,7 @@ The structural-parity gate itself — tools/parity/run.py (the changed-functions
 
 ## IWD2EE and IEex
 
-iwd2r is adding support for [Icewind Dale II: Enhanced Edition](https://github.com/RedChimera/IWD2EE) (IWD2EE) and its script extender, IEex. Neither repository carries a licence file. Their use in iwd2r rests on a written grant:
-
-> I hereby give you the right to use all files and assets from our iwd2ee project and its subprojects
-
-Bubb (GitHub Bubb13), speaking for the whole IWD2EE project, to the iwd2r maintainer on Discord, 2026-12-17. The screenshot is kept by the maintainer, with an earlier message in which Bubb gave the maintainer access to the IEexHelper repository.
+iwd2r is adding support for [Icewind Dale II: Enhanced Edition](https://github.com/RedChimera/IWD2EE) (IWD2EE) and its script extender, IEex. Neither repository carries a licence file. Their use in iwd2r rests on a grant: on 2026-12-17 Bubb (GitHub Bubb13), speaking for the whole IWD2EE project, gave iwd2r the right to use all files and assets of the IWD2EE project and its subprojects, IEexHelper included, on the condition that iwd2r sends its users to IWD2EE's own page ([RedChimera/IWD2EE](https://github.com/RedChimera/IWD2EE)) to download IWD2EE. iwd2r does not distribute IWD2EE itself; players install it from there. The maintainer keeps the record of the grant.
 
 | Our files | From | Rights |
 |---|---|---|
@@ -138,6 +142,10 @@ Bubb (GitHub Bubb13), speaking for the whole IWD2EE project, to the iwd2r mainta
 | IEexLoader: nothing copied | [Bubb13/IEexLoader](https://github.com/Bubb13/IEexLoader) at `82b391c3eccfdbb783ab88a4ae194b8e4d896961`, the IWD2 loader | An IEex subproject, covered by the same grant as far as the work is Bubb's; iwd2r does not inject, so it needs none of it |
 
 **Ownership confirmed.** The 1 Pixel Productions art and animations, the translations, and the WeiDU functions by kjeron and CamDawg: ownership confirmed by Bubb for the team, 2026-12-17, so the grant covers them. The portrait and menu art are the team's as well and fall under the same grant to use everything (confirmed to the owner, 2026-12-18). None of them is in iwd2r yet; the import so far is Lua only.
+
+**Distribution.** iwd2r never hosts or bundles IWD2EE. The planned install wizard downloads it from RedChimera's own release, shows that it comes from there and credits the team, and links to [their page](https://github.com/RedChimera/IWD2EE); players can also install it by hand from that page. The 46 Lua files above are the source iwd2r's IWD2EE build runs, kept in the repository under the grant.
+
+**Planned, not in the tree yet:** [LuaJIT](https://luajit.org) 2.1 (MIT License, Mike Pall), the Lua runtime for the IWD2EE build, to be vendored at a pinned commit with its licence when the runtime lands; and [WeiDU](https://github.com/WeiDUorg/weidu) (GPL), which the wizard will download from its own releases rather than ship.
 
 **Not covered, never redistributed:** altered vanilla game files, that is every IWD2EE resource (ITM, SPL, BCS, BAM, 2DA, CRE, ...) that carries the original game's data under one of the game's own resource names. The player's own copy of the game supplies them; any IWD2EE change to them is applied on the player's machine.
 

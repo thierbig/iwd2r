@@ -146,7 +146,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
                     pVidMode->DrawLine16((nXPrev - m_vel.x) >> RESOLUTION_INC,
                         (((nYPrev - m_vel.y) * 3 >> 2) - nZPrev + nZPrevVel) >> RESOLUTION_INC,
                         nXPrev >> RESOLUTION_INC,
-                        ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC,
+                        (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC,
                         reinterpret_cast<WORD*>(pSurface),
                         lPitch >> 1,
                         rDrawClip,
@@ -166,7 +166,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
                     pVidMode->DrawLine24((nXPrev - m_vel.x) >> RESOLUTION_INC,
                         (((nYPrev - m_vel.y) * 3 >> 2) - nZPrev + nZPrevVel) >> RESOLUTION_INC,
                         nXPrev >> RESOLUTION_INC,
-                        ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC,
+                        (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC,
                         reinterpret_cast<BYTE*>(pSurface),
                         lPitch,
                         rDrawClip,
@@ -185,7 +185,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
                 pVidMode->DrawLine32((nXPrev - m_vel.x) >> RESOLUTION_INC,
                     (((nYPrev - m_vel.y) * 3 >> 2) - nZPrev + nZPrevVel) >> RESOLUTION_INC,
                     nXPrev >> RESOLUTION_INC,
-                    ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC,
+                    (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC,
                     reinterpret_cast<DWORD*>(pSurface),
                     lPitch / 4,
                     rDrawClip,
@@ -199,7 +199,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
         switch (nBpp) {
         case 16:
             while (nLoops > 0) {
-                CPoint pt(nXPrev >> RESOLUTION_INC, ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC);
+                CPoint pt(nXPrev >> RESOLUTION_INC, (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC);
                 if (rClipRect.PtInRect(pt)) {
                     reinterpret_cast<WORD*>(pSurface)[(pt.y - rClipRect.top) * (lPitch >> 1) - rClipRect.left + pt.x]
                         = static_cast<WORD>(color);
@@ -213,7 +213,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
             break;
         case 24:
             while (nLoops > 0) {
-                CPoint pt(nXPrev >> RESOLUTION_INC, ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC);
+                CPoint pt(nXPrev >> RESOLUTION_INC, (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC);
                 if (rClipRect.PtInRect(pt)) {
                     BYTE* pPixel = reinterpret_cast<BYTE*>(pSurface)
                         + (pt.x - rClipRect.left) * 3 + (pt.y - rClipRect.top) * lPitch;
@@ -251,7 +251,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
                 RenderBlob16(reinterpret_cast<WORD*>(pSurface),
                     lPitch >> 1,
                     nXPrev >> RESOLUTION_INC,
-                    ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC,
+                    (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC,
                     rClipRect,
                     nBlobSize,
                     color);
@@ -267,7 +267,7 @@ void CParticle::Render(LPVOID pSurface, LONG lPitch, const CRect& rClipRect, USH
                 RenderBlob24(reinterpret_cast<BYTE*>(pSurface),
                     lPitch,
                     nXPrev >> RESOLUTION_INC,
-                    ((nYPrev * 3) >> 2) - nZPrev >> RESOLUTION_INC,
+                    (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC,
                     rClipRect,
                     nBlobSize,
                     color);
@@ -455,7 +455,6 @@ void CParticle::Render3d(const CRect& rClipRect, const CRect& rLockedRect, USHOR
     LONG v1 = rClipRect.left - rLockedRect.left;
     LONG v2 = rClipRect.top - rLockedRect.top;
     CVidMode* pVidMode = g_pChitin->GetCurrentVideoMode();
-    DWORD color = pVidMode->ReduceColor(m_rgbColor);
     LONG nXPrev = m_pos.x;
     LONG nYPrev = m_pos.y;
     LONG nZPrev = m_pos.z;
@@ -466,21 +465,20 @@ void CParticle::Render3d(const CRect& rClipRect, const CRect& rLockedRect, USHOR
 
     switch (nFlag) {
     case CONNECT:
-        pVidMode->DrawLine3d(((nXPrev - m_vel.x) >> RESOLUTION_INC) - v1,
-            ((3 * (nYPrev - m_vel.y) / 4 - nZPrev + nZPrevVel) >> RESOLUTION_INC) - v2,
-            nXPrev >> RESOLUTION_INC,
-            (3 * nYPrev / 4 - nZPrev) >> RESOLUTION_INC,
-            rLockedRect,
-            m_rgbColor);
+        if (nLoops > 0) {
+            pVidMode->DrawLine3d(((nXPrev - m_vel.x) >> RESOLUTION_INC) - v1,
+                ((((nYPrev - m_vel.y) * 3 >> 2) - nZPrev + nZPrevVel) >> RESOLUTION_INC) - v2,
+                (nXPrev >> RESOLUTION_INC) - v1,
+                ((((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC) - v2,
+                rLockedRect,
+                m_rgbColor);
+        }
         break;
     case DOTS:
         CVideo3d::glDisable(GL_BLEND);
         g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
         CVideo3d::glDisable(GL_TEXTURE_2D);
-        g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
-
-        CVideo3d::glPointSize(static_cast<float>(1));
         g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
         CVideo3d::glColor4f(static_cast<float>(GetRValue(m_rgbColor)) / 255.0f,
@@ -492,7 +490,7 @@ void CParticle::Render3d(const CRect& rClipRect, const CRect& rLockedRect, USHOR
         CVideo3d::glBegin(GL_POINTS);
         while (nLoops > 0) {
             pt.x = nXPrev >> RESOLUTION_INC;
-            pt.y = ((3 * nYPrev) / 4 - nZPrev) >> RESOLUTION_INC;
+            pt.y = (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC;
             if (rClipRect.PtInRect(pt)) {
                 // NOTE: Original code adds `CVideo3d::SUB_PIXEL_SHIFT`, however
                 // it's value (0.2) is too small and due to rounding all points
@@ -544,7 +542,7 @@ void CParticle::Render3d(const CRect& rClipRect, const CRect& rLockedRect, USHOR
         CVideo3d::glBegin(GL_POINTS);
         while (nLoops > 0) {
             pt.x = nXPrev >> RESOLUTION_INC;
-            pt.y = ((3 * nYPrev) / 4 - nZPrev) >> RESOLUTION_INC;
+            pt.y = (((nYPrev * 3) >> 2) - nZPrev) >> RESOLUTION_INC;
             if (rClipRect.PtInRect(pt)) {
                 // NOTE: See above, but in case of blobs its only meaningful
                 // for point size 1. Point sizes 2 and 3 are always visible.

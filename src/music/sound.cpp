@@ -48,6 +48,9 @@ static int addSoundData(Sound* sound, unsigned char* data, int size);
 // 0x8BDE30
 static UINT fadeEventHandle = -1;
 
+// Runs a fade tick under the game's own music lock; see doTimerEvent.
+static SoundTimerRunner* timerRunner = NULL;
+
 // 08BDE38
 static SoundMallocFunc* mallocPtr = defaultMalloc;
 
@@ -397,6 +400,7 @@ Sound* soundAllocate(int type, int soundFlags)
 
     sound->bufferDesc.dwFlags = DSBCAPS_GETCURRENTPOSITION2;
 
+    // exe 0x7D1D0D reads back the soundFlags & 2 that 0x7D1CE8 stored.
     if ((soundFlags & SOUND_CTRL_VOLUME) != 0) {
         sound->bufferDesc.dwFlags |= DSBCAPS_CTRLVOLUME;
     }
@@ -513,7 +517,8 @@ int preloadBuffers(Sound* sound)
             sound->soundFlags |= SOUND_FLAG_0x100 | SOUND_LOOPING;
         }
 
-        if (size <= sound->dataSize * sound->numBuffers) {
+        // exe 0x7D1F40, unsigned
+        if (static_cast<unsigned int>(size) <= static_cast<unsigned int>(sound->dataSize * sound->numBuffers)) {
             if (sound->dataSize * (size / sound->dataSize) != size) {
                 size = sound->dataSize * (size / sound->dataSize + 1);
             }
@@ -563,6 +568,15 @@ int preloadBuffers(Sound* sound)
             musicGetSecondSectionSize(),
             0);
         sound->field_6C = musicGetSecondSectionSize();
+    } else {
+        // 0x7d2080-0x7d2094: with no second section the exe keeps the running
+        // offset current for the next refill: past the bytes just read if the
+        // section did not change, back to 0 if it did.
+        if (section == musicGetSection()) {
+            sound->field_6C = soundAdvanceSectionOffset(sound->field_6C, bytesRead);
+        } else {
+            sound->field_6C = 0;
+        }
     }
 
     int rc = soundSetData(sound, data, size);
@@ -601,6 +615,10 @@ int soundRewind(Sound* sound)
 
     HRESULT hr;
     if ((sound->type & SOUND_TYPE_STREAMING) != 0) {
+        // 0x7d22cc-0x7d22d2: the exe rewinds the file itself before refilling
+        // the streaming buffers; without this the refill reads from wherever
+        // playback had progressed to.
+        sound->io.seek(sound->io.fd, 0, SEEK_SET);
         sound->soundFlags &= ~(SOUND_FLAG_0x200 | SOUND_FLAG_0x80);
         sound->field_74 = 0;
         sound->lastPosition = 0;
@@ -645,7 +663,9 @@ int soundPlayFromPosition(Sound* sound, int pos)
         pos = 0;
     }
 
-    if ((sound->statusFlags & SOUND_STATUS_DONE) == 0 || pos >= 0) {
+    // 0x7d23c4-0x7d23dc: rewind when DONE is set, or when a position was
+    // requested (pos is clamped to 0 above, so this always rewinds).
+    if ((sound->statusFlags & SOUND_STATUS_DONE) != 0 || pos >= 0) {
         soundRewind(sound);
 
         if (pos >= 0) {
@@ -722,8 +742,16 @@ void soundMgrDelete(Sound* sound)
     soundRemoveFadingSound(sound);
 
     if (sound->soundBuffer != NULL) {
-        // NOTE: Uninline.
-        soundStop(sound);
+        // 0x7d3e1e-0x7d3e52: the exe re-checks driverInit (0x15) and deleted
+        // (0x16) before stopping, and with the sound not playing it skips the
+        // stop without touching soundErrorno (the NOT_PLAYING write at
+        // 0x7d3e56 is unreachable). soundStop would clobber the global with
+        // SOUND_NOT_PLAYING there, so only call it while playing - its own
+        // driverInit/deleted checks still match the exe's 0x15/0x16 writes.
+        if ((sound->statusFlags & SOUND_STATUS_IS_PLAYING) != 0) {
+            // NOTE: Uninline.
+            soundStop(sound);
+        }
 
         if (sound->callback != NULL) {
             sound->callback(sound->callbackUserData, 1);
@@ -782,7 +810,7 @@ int soundDelete(Sound* sound)
 
     sound->deleted = 1;
 
-    if (sound->io.fd == -1) {
+    if (sound->io.fd != -1) {
         sound->io.close(sound->io.fd);
         sound->io.fd = -1;
     }
@@ -869,6 +897,15 @@ int soundContinue(Sound* sound)
     return soundErrorno;
 }
 
+// The original adds without a limit (0x7D2094 and refreshSoundBuffers), so
+// the count turns negative after 2 GB of one section. Past a section's end
+// every position means the same, so ours stops at 1 GB.
+int soundAdvanceSectionOffset(int offset, int bytes)
+{
+    const int limit = 0x40000000;
+    return offset < limit - bytes ? offset + bytes : limit;
+}
+
 // 0x7D2B50
 void refreshSoundBuffers(Sound* sound)
 {
@@ -947,9 +984,10 @@ void refreshSoundBuffers(Sound* sound)
             0);
         if (hr == DSERR_BUFFERLOST) {
             IDirectSoundBuffer_Restore(sound->soundBuffer);
+            // exe 0x7D2CAC takes the default block size here.
             hr = IDirectSoundBuffer_Lock(sound->soundBuffer,
                 sound->dataSize * sound->field_74,
-                sound->dataSize * v2,
+                dataSize * v2,
                 &audioPtr1,
                 &audioBytes1,
                 &audioPtr2,
@@ -992,6 +1030,9 @@ void refreshSoundBuffers(Sound* sound)
                     int pos = sound->io.tell(sound->io.fd);
                     if (sound->dataSize + pos > sound->field_58) {
                         bytesRead = sound->io.read(sound->io.fd, sound->data, sound->field_58 - pos);
+                    } else {
+                        // exe 0x7D2D96
+                        bytesRead = sound->io.read(sound->io.fd, sound->data, sound->dataSize);
                     }
                 }
 
@@ -1015,13 +1056,14 @@ void refreshSoundBuffers(Sound* sound)
                     sound->field_6C = secondSectionSize;
                 } else {
                     if (section == musicGetSection()) {
-                        sound->field_6C += sectionSize;
+                        sound->field_6C = soundAdvanceSectionOffset(sound->field_6C, sectionSize);
                     } else {
                         sound->field_6C = 0;
                     }
                 }
 
-                if (bytesRead > sound->dataSize) {
+                // exe 0x7D2E57, unsigned: a failed read (-1) counts too.
+                if (static_cast<unsigned int>(bytesRead) > static_cast<unsigned int>(sound->dataSize)) {
                     dword_A0E1C0++;
 
                     bytesRead = sound->dataSize;
@@ -1094,7 +1136,7 @@ void refreshSoundBuffers(Sound* sound)
                                         sound->field_6C = secondSectionSize;
                                     } else {
                                         if (section == musicGetSection()) {
-                                            sound->field_6C += sectionSize;
+                                            sound->field_6C = soundAdvanceSectionOffset(sound->field_6C, sectionSize);
                                         } else {
                                             sound->field_6C = 0;
                                         }
@@ -1141,7 +1183,7 @@ void refreshSoundBuffers(Sound* sound)
                                 sound->field_6C = secondSectionSize;
                             } else {
                                 if (section == musicGetSection()) {
-                                    sound->field_6C += sectionSize;
+                                    sound->field_6C = soundAdvanceSectionOffset(sound->field_6C, sectionSize);
                                 } else {
                                     sound->field_6C = 0;
                                 }
@@ -1198,7 +1240,8 @@ int soundPlaying(Sound* sound)
         return 0;
     }
 
-    return (sound->statusFlags & SOUND_STATUS_IS_PLAYING) != 0;
+    // 0x7d326f-0x7d3275: the exe returns the raw masked bits, not a 0/1 bool.
+    return sound->statusFlags & SOUND_STATUS_IS_PLAYING;
 }
 
 // 0x7D3290
@@ -1214,7 +1257,8 @@ int soundPaused(Sound* sound)
         return 0;
     }
 
-    return (sound->statusFlags & SOUND_STATUS_IS_PAUSED) != 0;
+    // 0x7d32bf-0x7d32c5: the exe returns the raw masked bits, not a 0/1 bool.
+    return sound->statusFlags & SOUND_STATUS_IS_PAUSED;
 }
 
 // 0x7D32E0
@@ -1222,7 +1266,10 @@ int soundVolumeHMItoDirectSound(int volume)
 {
     double normalizedVolume;
 
-    if (volume > VOLUME_MAX) {
+    // 0x7d32ef-0x7d32f4: the exe's clamp compare is unsigned (jbe), so a
+    // negative volume clamps to VOLUME_MAX and converts as 0 instead of
+    // running log2 on a negative argument.
+    if ((unsigned int)volume > (unsigned int)VOLUME_MAX) {
         volume = VOLUME_MAX;
     }
 
@@ -1450,6 +1497,8 @@ void soundRemoveFadingSound(Sound* sound)
                 removeFadeSound(fadeSound);
                 break;
             }
+
+            fadeSound = fadeSound->next;
         }
     }
 }
@@ -1590,6 +1639,9 @@ int internalSoundFade(Sound* sound, int millis, int end, int pause)
 
     fadeEventHandle = timeSetEvent(40, 10, doTimerEvent, reinterpret_cast<DWORD_PTR>(fadeSounds), 1);
     if (fadeEventHandle == 0) {
+        // exe 0x7d41b4 restores -1 before failing, so the next fade re-arms
+        // the timer instead of early-returning on the dead 0 handle.
+        fadeEventHandle = -1;
         soundErrorno = SOUND_UNKNOWN_ERROR;
         return soundErrorno;
     }
@@ -1605,8 +1657,26 @@ void CALLBACK doTimerEvent(UINT uTimerID, UINT uMsg, DWORD_PTR dwUser, DWORD_PTR
 
     if (dwUser != 0) {
         fn = (void (*)())dwUser;
-        fn();
+
+        // DEVIATION: the exe runs the fade with no lock, so it could delete
+        // the song while the music thread's soundUpdate read it. A tick that
+        // finds either lock busy is skipped and the next one, 40 ms later,
+        // carries on; it must not wait, because soundClose joins this timer
+        // while it holds soundCritSect.
+        if (TryEnterCriticalSection(&soundCritSect)) {
+            if (timerRunner != NULL) {
+                timerRunner(fn);
+            } else {
+                fn();
+            }
+            LeaveCriticalSection(&soundCritSect);
+        }
     }
+}
+
+void soundSetTimerRunner(SoundTimerRunner* runner)
+{
+    timerRunner = runner;
 }
 
 // 0x7D41F0
@@ -1697,12 +1767,16 @@ int soundGetVolume(Sound* sound)
     int v2;
     int diff;
 
-    if (!deviceInit) {
+    // The exe (inline site 0x7d403d inside internalSoundFade) guards on
+    // driverInit (0xa0e194), not deviceInit, and additionally bails with
+    // 0x16 on sound->deleted (0xa8) before touching the buffer
+    // (0x7d4061/0x7d406c) -- same order: init, buffer, deleted.
+    if (!driverInit) {
         soundErrorno = SOUND_NOT_INITIALIZED;
         return soundErrorno;
     }
 
-    if (sound == NULL || sound->soundBuffer == NULL) {
+    if (sound == NULL || sound->soundBuffer == NULL || sound->deleted != 0) {
         soundErrorno = SOUND_NO_SOUND;
         return soundErrorno;
     }
@@ -1712,7 +1786,7 @@ int soundGetVolume(Sound* sound)
     if (volume == -10000) {
         v1 = 0;
     } else {
-        v1 = (int)(32767.0 / pow(2.0, (-volume * 0.001)));
+        v1 = (int)(32767.0 / pow(2.0, (-volume / 1000.0)));
     }
 
     v2 = VOLUME_MAX * v1 / masterVol;

@@ -194,7 +194,7 @@ def build(side, inp, pe, addrs, ctx):
         assert net_rel + net['m_bIsHost'][0] == EXE_NET_HOST
         bc = layout.our_offsets(pdb, 'CBaldurChitin')
         assert bc['m_pObjectGame'][0] == EXE_CH_GAME
-        assert bc['m_pEngineChapter'][0] == 0x1C9C
+        assert bc['m_pEngineChapter'][0] == 0x1CA0
         engchap = bc['m_pEngineChapter'][0]
         assert layout.our_offsets(pdb, 'CChitin')['pActiveEngine'][0] \
             == EXE_PA_ACTIVE

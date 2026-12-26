@@ -771,4 +771,6 @@ when none has it. Paths are stored repo-relative. `wave.py next` skips claimed f
 skips files of assigned batches. Run `git pull --ff-only` before every merge
 into `first`. Keep one ledger per plan. `tools/gates.sh` takes an exclusive
 lock on `.gates.lock` at the main repo root, so two gates never run at once;
-`--no-wait` fails fast instead of waiting.
+`--no-wait` fails fast instead of waiting. A landing's gate (`--landing`, or
+`IWD2R_GATE_LANDING=1` as `wave.py close` sets it) goes before the other
+waiting gates.

@@ -12,6 +12,7 @@
 
 static void MusicDebug(char* string);
 static int MusicCompressQuery(char* name);
+static void RunMusicTimer(void (*fn)());
 
 // 0x9039D8
 BYTE CSoundMixer::m_tSqrtTable[10001];
@@ -284,6 +285,7 @@ void CSoundMixer::Initialize(CWnd* pWnd, int nNewMaxVoices, int nNewMaxChannels)
     }
 
     if (soundInit(m_hWnd, m_pDirectSound, 16, 0x2000, 22050) == SOUND_NO_ERROR) {
+        soundSetTimerRunner(RunMusicTimer);
         if (musicInit(MusicCompressQuery) == 0) {
             musicSetDebugFunc(MusicDebug);
             m_bMusicInitialized = TRUE;
@@ -433,7 +435,7 @@ void CSoundMixer::SetChannelVolume(int nChannelNumber, int nNewVolume)
         POSITION pos = m_lVoices.GetHeadPosition();
         while (pos != NULL) {
             CVoice* pVoice = static_cast<CVoice*>(m_lVoices.GetNext(pos));
-            if (pVoice->GetChannel() == nChannelNumber) {
+            if (pVoice != NULL && pVoice->GetChannel() == nChannelNumber) {
                 pVoice->ResetVolume();
             }
         }
@@ -580,11 +582,16 @@ BOOL CSoundMixer::UpdateSoundList(INT nPriority)
         POSITION pos = voicePos;
         CVoice* pVoice = static_cast<CVoice*>(m_lVoices.GetNext(voicePos));
         if (pVoice->IsSoundPlaying()) {
-            if (m_nActiveArea && 0
-                && pVoice->m_pSound && NULL
-                && pVoice->m_pSound->m_nArea && 0
-                && pVoice->m_pSound->m_nArea && m_nActiveArea
-                && m_nActiveArea && -1) {
+            if (m_nActiveArea == 0
+                || pVoice->m_pSound == NULL
+                || pVoice->m_pSound->m_nArea == 0
+                || pVoice->m_pSound->m_nArea == m_nActiveArea
+                || m_nActiveArea == static_cast<DWORD_PTR>(-1)) {
+                if (pVoice->GetPriority() < nPriority) {
+                    nPriority = pVoice->GetPriority();
+                    v1 = pVoice;
+                }
+            } else {
                 if (pVoice->m_pSound->m_nLooping != 0) {
                     m_lWaiting.AddHead(pVoice->m_pSound);
                 }
@@ -592,11 +599,6 @@ BOOL CSoundMixer::UpdateSoundList(INT nPriority)
                 if (m_lVoices.Find(pVoice) != NULL) {
                     m_lVoices.RemoveAt(pos);
                     delete pVoice;
-                }
-            } else {
-                if (pVoice->GetPriority() < nPriority) {
-                    nPriority = pVoice->GetPriority();
-                    v1 = pVoice;
                 }
             }
         } else {
@@ -754,11 +756,13 @@ BOOL CSoundMixer::SetMusicSongs(INT nNumSongs, CHAR** ppSongFiles)
 // 0x7AC480
 void CSoundMixer::SetMusicVolume(int nNewVolume)
 {
-    Lock();
+    if (m_bMusicInitialized) {
+        Lock();
 
-    musicSetVolume(VOLUME_MAX * nNewVolume / 100);
+        musicSetVolume(VOLUME_MAX * nNewVolume / 100);
 
-    Unlock();
+        Unlock();
+    }
 }
 
 // 0x7AC4F0
@@ -810,7 +814,7 @@ void CSoundMixer::StartSong(INT nSong, INT nSection, INT nPosition, DWORD dwFlag
                             musicFade(-1, nSection, nPosition, dwFlags & 0xFFFF);
                         } else {
                             // NOTE: Uninline.
-                            StopMusic(TRUE);
+                            StopMusic(FALSE);
                         }
                         break;
                     }
@@ -828,6 +832,7 @@ void CSoundMixer::StartSong(INT nSong, INT nSection, INT nPosition, DWORD dwFlag
                         break;
                     case 2:
                         musicSetSong(nSong, nSection, nPosition);
+                        bFadeIn = FALSE;
                         break;
                     case 3:
                         musicFade(nSong, nSection, nPosition, 1500);
@@ -953,13 +958,22 @@ BOOL CSoundMixer::sub_7ACA10()
 // 0x7ACA20
 int CSoundMixer::GetSongPlaying()
 {
-    return musicGetSongPlaying();
+    // DEVIATION: the exe asks with no lock, unlike GetSectionPlaying and
+    // GetMusicPosition. The AI thread calls this when a screen activates, and
+    // a song change on another thread frees the section list being walked.
+    Lock();
+
+    int song = musicGetSongPlaying();
+
+    Unlock();
+
+    return song;
 }
 
 // 0x7ACA30
 int CSoundMixer::sub_7ACA30()
 {
-    return (field_C0 << 30) >> 31;
+    return static_cast<int>(static_cast<DWORD>(field_C0) << 30) >> 31;
 }
 
 // NOTE: Inlined in `CInfGame::ApplyVolumeSliders` and probably other places.
@@ -1015,6 +1029,21 @@ void CSoundMixer::RemoveFromLoopingList(CSound* pSound)
 // 0x7ACA40
 static void MusicDebug(char* string)
 {
+}
+
+// Runs a music fade tick under the lock every other music call holds, or skips
+// it when that lock is busy. The condition is CSoundMixer::Lock's own.
+static void RunMusicTimer(void (*fn)())
+{
+    if (g_pChitin == NULL || g_pChitin->m_bExitMusicThread == TRUE) {
+        fn();
+        return;
+    }
+
+    if (TryEnterCriticalSection(&(g_pChitin->field_394))) {
+        fn();
+        LeaveCriticalSection(&(g_pChitin->field_394));
+    }
 }
 
 // 0x7ACA50

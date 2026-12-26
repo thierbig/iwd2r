@@ -145,6 +145,10 @@ void CAIScript::Read(CResRef cNewResRef, BOOL playerScript)
 
     CString sText;
 
+    // DEVIATION: the exe requests the resource a second time when it fetches
+    // it from the helper (0x40F33C, 0x40F47D, 0x40F637) but cancels only one
+    // request, so every script read stays requested and is never freed. Ours
+    // requests it once.
     if (playerScript) {
         // NOTE: Lots of inlined stuff from this point.
         CAIPlayerScript cPScript;
@@ -184,6 +188,7 @@ void CAIScript::Read(CResRef cNewResRef, BOOL playerScript)
     BOOL bInLoad = pGame->m_bInLoadGame == TRUE || pGame->m_bInLoadArea == TRUE;
 
     CString v1 = CAIUtil::ReadBetween(sText, CString("SC\n"));
+    INT nLength = v1.GetLength();
     CString v2 = CAIUtil::ReadBetween(v1, CString("CR\n"));
 
     while (v2.GetLength() > 0) {
@@ -201,6 +206,14 @@ void CAIScript::Read(CResRef cNewResRef, BOOL playerScript)
         Add(pConditionResponse->m_condition, pConditionResponse->m_responseSet);
 
         delete pConditionResponse;
+
+        // DEVIATION: ReadBetween leaves the text alone when the last block has no
+        // closing mark, so the exe reads that block again without end. Ours
+        // reads it once.
+        if (v1.GetLength() == nLength) {
+            break;
+        }
+        nLength = v1.GetLength();
 
         v2 = CAIUtil::ReadBetween(v1, CString("CR\n"));
     }

@@ -121,6 +121,7 @@ void CAIResponse::Read(CString sData)
     v1 = CAIUtil::ReadTo(sData, CString("AC\n"), FALSE);
     m_weight = static_cast<SHORT>(strtol(v1, NULL, 10));
 
+    INT nLength = sData.GetLength();
     v2 = CAIUtil::ReadBetween(sData, CString("AC\n"));
     while (v2.GetLength() > 0) {
         temp.Read(v2);
@@ -129,6 +130,14 @@ void CAIResponse::Read(CString sData)
         m_actionList.AddTail(action);
 
         temp = CAIAction::NULL_ACTION;
+
+        // DEVIATION: ReadBetween leaves the text alone when the last block has no
+        // closing mark, so the exe reads that block again without end. Ours
+        // reads it once.
+        if (sData.GetLength() == nLength) {
+            break;
+        }
+        nLength = sData.GetLength();
 
         v2 = CAIUtil::ReadBetween(sData, CString("AC\n"));
     }
@@ -206,6 +215,7 @@ void CAIResponseSet::Read(CString sData)
     CString v1;
     CString v2;
 
+    INT nLength = sData.GetLength();
     v2 = CAIUtil::ReadBetween(sData, CString("RE\n"));
     while (v2.GetLength() > 0) {
         CAIResponse* response = new CAIResponse();
@@ -214,6 +224,12 @@ void CAIResponseSet::Read(CString sData)
         Add(*response);
 
         delete response;
+
+        // DEVIATION: see CAIResponse::Read.
+        if (sData.GetLength() == nLength) {
+            break;
+        }
+        nLength = sData.GetLength();
 
         v2 = CAIUtil::ReadBetween(sData, CString("RE\n"));
     }

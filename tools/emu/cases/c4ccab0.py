@@ -124,7 +124,7 @@ CASE = {
     'convention': 'thiscall',
     'this_class': 'CGameTrigger',
     'this_size': 0x660,
-    'members': [],
+    'members': (),
     'field_mapped': {},
     'vptr_norm': True,
     # CAIObjectType name (exe TString at this+0x20 vs ours compat CString at

@@ -118,6 +118,13 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(O('m_nLength'), p('<i', inp['length']))
     m.set_this(O('m_nHalfWidth'), p('<i', inp['halfwidth']))
     m.set_this(O('m_nPuffSpacing'), p('<i', inp['spacing']))
+    # the vector starts empty with room for every point, so neither side
+    # reallocates: the growth policy is the library's, the points are the
+    # game's.  0x2F6 is past VC6's allocator word: {first, last, end} on
+    # both sides.
+    buf = blk_alloc(0x80)
+    vec = O('m_puffPoints')
+    m.set_this(vec, p('<III', buf, buf, buf + 0x80))
     m.uc.mem_write(off['gchitin'], p('<I', chitin))
     m.uc.mem_write(chitin + off['game_in_chitin'], p('<I', game))
 

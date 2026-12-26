@@ -112,6 +112,12 @@ void CImmunitiesSpellLevel::ClearAll()
 // 0x4E7030
 CImmunitiesSpellLevel& CImmunitiesSpellLevel::operator=(const CImmunitiesSpellLevel& other)
 {
+    // exe 0x4E7033-0x4E7036: `cmp eax, esi / je` skips the 10-dword copy
+    // when this == &other.
+    if (this == &other) {
+        return *this;
+    }
+
     for (int index = 0; index < 10; index++) {
         m_levels[index] = other.m_levels[index];
     }
@@ -142,12 +148,16 @@ CWeaponIdentification::CWeaponIdentification(const CWeaponIdentification& other)
 // 0x4E70A0
 BOOL CWeaponIdentification::OfType(const CWeaponIdentification& other) const
 {
+    // Each arm (0x4E70BF-0x4E7103) fails when the flags DIFFER on the bit and
+    // other's mask marks it: `test dl, 2 / je` keeps eax when the xor bit is
+    // clear, then `test [esi+6], 2 / je` keeps it when the mask bit is clear.
+    // The mask says which bits must AGREE, not which may differ.
     return (other.m_itemType == m_itemType || other.m_itemType == 0)
-        && (((other.m_itemFlags ^ m_itemFlags) & 0x2) != 0 || (other.m_itemFlagMask & 0x2) == 0)
-        && (((other.m_itemFlags ^ m_itemFlags) & 0x10) != 0 || (other.m_itemFlagMask & 0x10) == 0)
-        && (((other.m_itemFlags ^ m_itemFlags) & 0x40) != 0 || (other.m_itemFlagMask & 0x40) == 0)
-        && (((other.m_itemFlags ^ m_itemFlags) & 0x100) != 0 || (other.m_itemFlagMask & 0x100) == 0)
-        && (((other.m_itemFlags ^ m_itemFlags) & 0x200) != 0 || (other.m_itemFlagMask & 0x200) == 0)
+        && (((other.m_itemFlags ^ m_itemFlags) & 0x2) == 0 || (other.m_itemFlagMask & 0x2) == 0)
+        && (((other.m_itemFlags ^ m_itemFlags) & 0x10) == 0 || (other.m_itemFlagMask & 0x10) == 0)
+        && (((other.m_itemFlags ^ m_itemFlags) & 0x40) == 0 || (other.m_itemFlagMask & 0x40) == 0)
+        && (((other.m_itemFlags ^ m_itemFlags) & 0x100) == 0 || (other.m_itemFlagMask & 0x100) == 0)
+        && (((other.m_itemFlags ^ m_itemFlags) & 0x200) == 0 || (other.m_itemFlagMask & 0x200) == 0)
         && (other.m_attributes >= m_attributes);
 }
 
@@ -500,15 +510,17 @@ ULONG CImmunitiesProjectile::Marshal(BYTE** ptrPtr)
 
     LONG length = sizeof(DWORD) * GetCount();
     if (length > 0) {
-        // NOTE: Original code is slightly different.
         BYTE* ptr = new BYTE[length];
         int offset = 0;
 
         POSITION pos = GetHeadPosition();
         while (pos != NULL) {
-            DWORD* pId = GetNext(pos);
-
-            *reinterpret_cast<DWORD*>(ptr + offset) = *pId;
+            // The list stores DWORD values, not pointers (see Unmarshal; the
+            // operator= copy uses the same idiom). The exe copies the node
+            // payload straight into the output buffer with no dereference
+            // (0x4E6DCB..0x4E6DD2: node->data -> out).
+            *reinterpret_cast<DWORD*>(ptr + offset) =
+                static_cast<DWORD>(reinterpret_cast<INT_PTR>(GetNext(pos)));
             offset += sizeof(DWORD);
         }
 
@@ -534,6 +546,12 @@ void CImmunitiesProjectile::Unmarshal(BYTE* data, ULONG nSize)
         *pId = *reinterpret_cast<DWORD*>(data + offset);
         offset += sizeof(DWORD);
 
-        AddTail(pId);
+        // The exe allocates this 4-byte block, writes the value into it and
+        // then drops it (call 0x7FC95B at 0x4E6E27, write at 0x4E6E36 -- the
+        // block leaks by design) and stores the VALUE itself in the list
+        // (push %ecx at 0x4E6E38; AddTail 0x7FBE4E/0x7FB2C1 puts its arg
+        // into node->data). Keep the alloc+write stream and the leak; store
+        // the value, the payload is never dereferenced.
+        AddTail(reinterpret_cast<DWORD*>(*pId));
     }
 }

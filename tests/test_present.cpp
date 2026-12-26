@@ -277,6 +277,50 @@ TEST_CASE("classic_offscreen_identity", "[present]")
     }
 }
 
+TEST_CASE("classic_whole_frame_scale_mode_outlives_a_region_list", "[present]")
+{
+    // At Scale 1 the classic texture is made with SDL's default, linear
+    // scaling, so a window that is not the frame's size (a resized window,
+    // a high-DPI display) shows the whole frame smoothed. A composition
+    // region sets the texture to nearest. Once the region list empties, the
+    // whole-frame path draws with the mode the texture was made with again.
+    OffscreenVideo video;
+    REQUIRE(video.ok);
+    std::vector<uint32_t> px = Picture(320, 240);
+    present::SetPrimary(&px, 320, 240);
+    present::SetBackend(BackendKind::Classic);
+    present::SetWindowScale(1);
+    SDL_Window* window = SDL_CreateWindow("present classic scale mode", 640, 480, SDL_WINDOW_HIDDEN);
+    REQUIRE(window != nullptr);
+    present::SetPresentTarget(window);
+    REQUIRE(present::ActiveBackend() == BackendKind::Classic);
+    present::Present(px.data(), 320, 240, 320 * 4);
+    std::vector<uint32_t> before;
+    int w = 0;
+    int h = 0;
+    REQUIRE(present::ReadbackPresented(&before, &w, &h));
+    REQUIRE(w == 640);
+    REQUIRE(h == 480);
+    // Smoothed, so not the nearest-neighbour upscale: the two modes can be
+    // told apart on this picture.
+    const std::vector<uint32_t> nearest = Upscaled(px, 320, 240, 2);
+    REQUIRE(Mismatches(before, nearest) > 0);
+
+    present::SetRegions({ MakeRegion({ 0, 0, 320, 240 }, 0, 0, 640, 480, 2) });
+    std::vector<uint32_t> composed;
+    REQUIRE(present::ReadbackPresented(&composed, &w, &h));
+    CHECK(Mismatches(composed, nearest) == 0);
+
+    present::SetRegions({});
+    std::vector<uint32_t> after;
+    REQUIRE(present::ReadbackPresented(&after, &w, &h));
+    CHECK(Mismatches(after, before) == 0);
+    CHECK(Mismatches(after, nearest) > 0);
+
+    present::SetPresentTarget(nullptr);
+    SDL_DestroyWindow(window);
+}
+
 TEST_CASE("gpu_identity_sharp_integer_scale", "[present]")
 {
     OffscreenVideo video;

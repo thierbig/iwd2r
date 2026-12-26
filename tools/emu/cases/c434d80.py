@@ -218,7 +218,7 @@ def build(side, inp, pe, addrs, ctx):
         assert bco['m_pObjectGame'][0] == EXE_CH_GAME
         assert bco['m_pEngineWorld'][0] == EXE_CH_WORLD
         engchap = bco['m_pEngineChapter'][0]       # 0x1c9c (exe 0x1ca0)
-        assert engchap == 0x1C9C
+        assert engchap == 0x1CA0
         ci = layout.our_offsets(pdb, 'CInfGame')
         mode_off = ci['m_gameSave'][0] \
             + layout.our_offsets(pdb, 'CGameSave')['m_mode'][0]

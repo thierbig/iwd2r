@@ -31,6 +31,7 @@
 #include "CVisibility.h"
 #include "ScreenLayout.h"
 #include "data_view.h"
+#include "engine_world.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -70,6 +71,10 @@ namespace {
 
 namespace fs = std::filesystem;
 
+using engine_world::Child;
+using engine_world::DataDir;
+using engine_world::Lower;
+
 std::string ReadFile(const fs::path& path)
 {
     std::ifstream in(path, std::ios::binary);
@@ -87,109 +92,12 @@ uint16_t Le16(const std::string& d, size_t at)
     return static_cast<uint16_t>(uint16_t(static_cast<unsigned char>(d[at])) | (uint16_t(static_cast<unsigned char>(d[at + 1])) << 8));
 }
 
-std::string Lower(std::string s)
-{
-    for (char& c : s)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
-const char* DataDir()
-{
-    const char* env = std::getenv("IWD2_DATA");
-    return env != nullptr && *env != '\0' ? env : nullptr;
-}
-
-// The entry of `dir` whose name matches `name` without regard to case.
-fs::path Child(const fs::path& dir, const std::string& name)
-{
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(dir, ec)) {
-        if (Lower(entry.path().filename().string()) == Lower(name))
-            return entry.path();
-    }
-    return dir / name;
-}
-
 // ---- The engine in this process ----------------------------------------
 
-// The engine as iwd2r_main builds it, on a private view of the install that
-// lives until the process ends (as tests/test_cre.cpp does). Built once and
-// leaked: the engine's globals live until the process ends.
-fs::path g_view;
+// The private view of the install the engine runs on.
+const fs::path& g_view = engine_world::ViewPath();
 
-bool StartEngine(std::string& error)
-{
-    static bool started = false;
-    static std::string startError;
-    static bool tried = false;
-    if (tried) {
-        error = startError;
-        return started;
-    }
-    tried = true;
-
-#ifdef _WIN32
-    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
-    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
-#else
-    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
-    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
-#endif
-    static std::unique_ptr<DataView> view;
-    const std::string original = DataDir();
-    view = std::make_unique<DataView>(original);
-    g_view = view->Path();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", view->Path().c_str());
-#else
-    setenv("IWD2_DATA", view->Path().c_str(), 1);
-#endif
-    const bool found = platform::ResolveDataDir();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", original.c_str());
-#else
-    setenv("IWD2_DATA", original.c_str(), 1);
-#endif
-    if (!found) {
-        startError = "data folder not found";
-        return false;
-    }
-    // SaveGame copies into mpsave/default, which an install made without
-    // saves may lack.
-    std::error_code ec;
-    if (!fs::exists(Child(g_view, "mpsave"), ec)) {
-        fs::create_directories(g_view / "mpsave", ec);
-    }
-    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
-    if (!screen.ok) {
-        startError = screen.error;
-        return false;
-    }
-    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
-        startError = "SDL video could not start";
-        return false;
-    }
-    CBaldurChitin* chitin = new CBaldurChitin();
-    if (chitin->field_1932 != 0) {
-        startError = "CBaldurChitin refused to start";
-        return false;
-    }
-    chitin->Init(NULL);
-    // CChitin::InitInstance (0x790080) without its threads: every engine
-    // loads its panels, which UpdatePortraitToolTip and the save read.
-    POSITION pos = chitin->lEngines.GetHeadPosition();
-    while (pos != NULL) {
-        CWarp* pEngine = static_cast<CWarp*>(chitin->lEngines.GetNext(pos));
-        if (pEngine != NULL) {
-            pEngine->EngineInitialized();
-        }
-    }
-    chitin->m_pEngineCreateChar->SetVideoMode(0);
-    chitin->pActiveEngine = chitin->m_pEngineCreateChar;
-    started = true;
-    return true;
-}
+using engine_world::StartEngine;
 
 // Stands in for the main loop the tests do not run: the engine's waits for
 // a drawn frame (CInfGame::sub_59FA00 spins until m_bDisplayStale clears)
@@ -270,7 +178,7 @@ CGameSprite* MakePartySprite(std::vector<BYTE>& bytes, const char* name)
 CGameSprite* NewGameWithOneCharacter(std::vector<BYTE>& bytes, const char* name)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
 
     CGameSprite* pSprite = MakePartySprite(bytes, name);
 
@@ -594,6 +502,96 @@ TEST_CASE("gam: SaveGame's game file loads back and saves again byte for byte", 
     CHECK(pGame->m_pGameAreaMaster->m_resRef == "AR1000");
     CHECK(pGame->m_nCharacters == 1);
     CHECK(LoadedAreas(pGame) == 1);
+}
+
+// #218 follow-up (PR #334's save where quick-weapon slot 2 went 10 -> -1
+// across load and re-save). Marshal 0x70B2F0 writes m_quickWeapons[2]'s
+// item/ability number to CSavedGamePartyCreature +0x8C/+0x9C. On load the
+// tail of CGameSprite::Unmarshal 0x70C600 calls sub_726810, which calls
+// sub_726F20: each quick-weapon slot is rebuilt from its equipped weapon
+// slot. Slot 2 is weapon set 1's main hand (equipment slot 45); when that is
+// empty, sub_726F20 stores the default CButtonData (itemNum -1, abilityNum
+// -1) and field_3D3A 0. The original exe does the same: a Windows Sandbox
+// recording on marvin (run qw16-fist-resave, 2026-12-18) loading a Docks
+// Save copy patched to slot 2 item 10 (fist), ability 0, field_2A7[2] 0 and
+// re-saving wrote -1 for slot 2 too. Not a guard in InitQuickItemData
+// 0x714DB0 (00FIST has one type-1 ability and the check passes in both)
+// and not a divergence to fix; pin the original's load/re-save result.
+TEST_CASE("gam: a quick-weapon slot 2 rebuilt from an empty weapon set loads and re-saves as -1", "[gam][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameSprite* pSprite = NewGameWithOneCharacter(cre, "Probe");
+    pGame->UpdateCharacterSlots();
+    pGame->SetupCharacters(FALSE);
+    REQUIRE(pGame->m_pGameAreaMaster != NULL);
+    for (int n = 0; n < CINFGAME_MAX_AREAS; n++) {
+        if (pGame->m_gameAreas[n] != NULL)
+            pGame->m_gameAreas[n]->SortLists();
+    }
+
+    // The save's quick-weapon slot 2 points at equipment slot 10 (the fist,
+    // 00FIST) with ability 0, while weapon set 1's main hand (slot 45) is
+    // empty, as in the original save that showed the change. Empty slot 45
+    // whatever the stock pregenerated character carried there.
+    REQUIRE(pSprite->m_equipment.m_items[10] != NULL);
+    if (pSprite->m_equipment.m_items[45] != NULL) {
+        if (pSprite->m_equipment.m_selectedWeapon == 45) {
+            pSprite->m_equipment.m_selectedWeapon = CGameSpriteEquipment::SLOT_FIST;
+            pSprite->m_equipment.m_selectedWeaponAbility = 0;
+        }
+        delete pSprite->m_equipment.m_items[45];
+        pSprite->m_equipment.m_items[45] = NULL;
+    }
+    REQUIRE(pSprite->m_equipment.m_items[45] == NULL);
+    pSprite->m_quickWeapons[2].m_abilityId.m_itemNum = 10;
+    pSprite->m_quickWeapons[2].m_abilityId.m_abilityNum = 0;
+    pSprite->m_quickWeapons[2].m_abilityId.m_itemType = 2;
+    pSprite->field_3D3A[2] = 0;
+
+    REQUIRE(pGame->SaveGame(FALSE, FALSE, FALSE));
+    const std::string first = SavedGame();
+    CheckGameFile(first);
+    REQUIRE(first.size() >= 0xB4 + 0x340);
+    CHECK(static_cast<SHORT>(Le16(first, 0xB4 + 0x8C + 2 * 2)) == 10);
+    CHECK(static_cast<SHORT>(Le16(first, 0xB4 + 0x9C + 2 * 2)) == 0);
+    CHECK(static_cast<BYTE>(first[0xB4 + 0x2A7 + 2]) == 0);
+
+    pGame->DestroyGame(FALSE, FALSE);
+    pGame->LoadGame(FALSE, FALSE);
+    REQUIRE(pGame->m_pGameAreaMaster != NULL);
+    REQUIRE(pGame->m_nCharacters == 1);
+
+    LONG id = pGame->GetCharacterId(0);
+    CGameObject* pObject = NULL;
+    REQUIRE(pGame->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS);
+    CGameSprite* pLoaded = static_cast<CGameSprite*>(pObject);
+    CHECK(pLoaded->m_equipment.m_items[10] != NULL);
+    CHECK(pLoaded->m_equipment.m_items[45] == NULL);
+    CHECK(pLoaded->m_quickWeapons[2].m_abilityId.m_itemNum == -1);
+    CHECK(pLoaded->m_quickWeapons[2].m_abilityId.m_abilityNum == -1);
+    CHECK(pLoaded->m_quickWeapons[2].m_abilityId.m_itemType == -1);
+    CHECK(pLoaded->field_3D3A[2] == 0);
+    pGame->GetObjectArray()->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+
+    // Marshal 0x70B2F0 writes the rebuilt defaults to the re-save.
+    REQUIRE(pGame->SaveGame(FALSE, FALSE, FALSE));
+    const std::string second = SavedGame();
+    CheckGameFile(second);
+    CHECK(static_cast<SHORT>(Le16(second, 0xB4 + 0x8C + 2 * 2)) == -1);
+    CHECK(static_cast<SHORT>(Le16(second, 0xB4 + 0x9C + 2 * 2)) == -1);
+    CHECK(static_cast<BYTE>(second[0xB4 + 0x2A7 + 2]) == 0);
 }
 
 // LoadArea asks CachingRequirements (0x5A04B0) for the area's caching budget

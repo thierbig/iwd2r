@@ -127,7 +127,7 @@
 #define CVIDPALETTE_SKIN_BROWNGREY 113
 #define CVIDPALETTE_SKIN_RICHBROWN 114
 
-typedef struct {
+typedef struct CVIDIMG_PALETTEAFFECT {
     /* 0000 */ COLORREF rgbTintColor;
     /* 0004 */ COLORREF rgbAddColor;
     /* 0008 */ COLORREF rgbLightColor;

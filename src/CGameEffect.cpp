@@ -441,10 +441,12 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 890
         UTIL_ASSERT_MSG(FALSE, "CGameEffectResistMagicFire game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case 85:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 894
         UTIL_ASSERT_MSG(FALSE, "CGameEffectResistMagicCold game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case CGAMEEFFECT_RESISTSLASHING:
         return new CGameEffectResistSlashing(effect, source, sourceID, target);
     case CGAMEEFFECT_RESISTCRUSHING:
@@ -507,6 +509,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 988
         UTIL_ASSERT_MSG(FALSE, "CGameEffectDetectAlignment game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case CGAMEEFFECT_DISPELINVISIBLE:
         return new CGameEffectDispelInvisible(effect, source, sourceID, target);
     case CGAMEEFFECT_SHOWAREA:
@@ -533,6 +536,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1025
         UTIL_ASSERT_MSG(FALSE, "CGameEffectSummon game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case CGAMEEFFECT_CONFUSION:
         return new CGameEffectConfusion(effect, source, sourceID, target);
     case CGAMEEFFECT_NON_CUMULATIVEAID:
@@ -555,6 +559,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1056
         UTIL_ASSERT_MSG(FALSE, "CGameEffectNon_CumulativeChantBad game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case CGAMEEFFECT_SETSEQUENCE:
         return new CGameEffectSetSequence(effect, source, sourceID, target);
     case CGAMEEFFECT_DISPLAYSTRING:
@@ -593,10 +598,12 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 818
         UTIL_ASSERT_MSG(FALSE, "CGameEffectMinorGlobe game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case 156:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 822
         UTIL_ASSERT_MSG(FALSE, "CGameEffectShieldGlobe game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case CGAMEEFFECT_WEBHOLD:
         return new CGameEffectWebHold(effect, source, sourceID, target);
     case CGAMEEFFECT_GREASEPOOL:
@@ -755,6 +762,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1329
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSnillocsSnowballSwarmDamage game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_CASTINGGLOW:
         return new IcewindCGameEffectCastingGlow(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_PANIC:
@@ -763,6 +771,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1340
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectMagicalStoneDamage game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_SAVINGTHROWCHANGE:
         return new IcewindCGameEffectSavingThrowChange(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SLOWPOISON:
@@ -771,50 +780,60 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1350
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSummoningSpell game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_VAMPIRICTOUCH:
         return new IcewindCGameEffectVampiricTouch(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_CREATUREAFFECTEDANIMATION:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1357
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectCreatureAffectedAnimation game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_ANIMATEDEAD:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1361
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectAnimateDead game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_PRAYER:
         return new IcewindCGameEffectPrayer(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_PRAYERBAD:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1368
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectPrayerBad game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_SUMMONINGSPELLMIXED:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1372
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSummoningSpellMixed game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_BELTYNSBURNINGBLOOD:
         return new IcewindCGameEffectBeltynsBurningBlood(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SHADOWMONSTERS:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1379
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectShadowMonsters game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_RECITATION:
         return new IcewindCGameEffectRecitation(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_RECITATIONBAD:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1386
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectRecitationBad game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_LICHTOUCH:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1390
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectLichTouch game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_SOLSSEARINGORB:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1394
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSolsSearingOrb game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_OILOFSERPENTSSCALES:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1398
         UTIL_ASSERT_MSG(FALSE, "Oil of the Serpent's Scales game effect not supported in Icewind II (-rjf)");
+        return NULL;
     case ICEWIND_CGAMEEFFECT_REMOVEEFFECTOFRESOURCE:
         return new IcewindCGameEffectRemoveEffectOfResource(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SALAMANDERAURA:
@@ -825,14 +844,14 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1411
         UTIL_ASSERT_MSG(FALSE, "Zombie Lord Aura game effect not supported in Icewind II (-rjf)");
-        (effect, source, sourceID, target);
+        return NULL;
     case ICEWIND_CGAMEEFFECT_IMMUNITYTORESOURCE:
         return new IcewindCGameEffectImmunityToResource(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SUMMONCREATURE:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1418
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSummonCreature game effect not supported in Icewind II (-rjf)");
-        (effect, source, sourceID, target);
+        return NULL;
     case ICEWIND_CGAMEEFFECT_ANIMATIONREMOVE:
         return new IcewindCGameEffectAnimationRemove(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_IMMUNITYTOEFFECTRESOURCE:
@@ -841,7 +860,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1428
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSummonPomabs game effect not supported in Icewind II (-rjf)");
-        (effect, source, sourceID, target);
+        return NULL;
     case ICEWIND_CGAMEEFFECT_DOMINATE:
         return new IcewindCGameEffectDominate(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_STATICCHARGE:
@@ -878,7 +897,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1477
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSoulEater game effect not supported in Icewind II (-rjf)");
-        (effect, source, sourceID, target);
+        return NULL;
     case ICEWIND_CGAMEEFFECT_SHROUDOFFLAME:
         return new IcewindCGameEffectShroudOfFlame(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_ANIMALRAGE:
@@ -909,7 +928,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1515
         UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectDragonGemCutscene game effect not supported in Icewind II (-rjf)");
-        (effect, source, sourceID, target);
+        return NULL;
     case ICEWIND_CGAMEEFFECT_IMMUNITYSPELL:
         if (1) {
             CGameEffectImmunitySpell* pEffect = new CGameEffectImmunitySpell(effect, source, sourceID, target);
@@ -1020,7 +1039,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case ICEWIND_CGAMEEFFECT_BANISH:
         if (1) {
             CGameEffectDeath* pEffect = new CGameEffectDeath(effect, source, sourceID, target);
-            pEffect->SetEffectID(ICEWIND_CGAMEEFFECT_MAGIC_DEATH);
+            pEffect->SetEffectID(ICEWIND_CGAMEEFFECT_BANISH);
             pEffect->SetDWFlags(0x800);
             return pEffect;
         }
@@ -1082,6 +1101,18 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
         return new IcewindCGameEffectFeatHamstring(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_FEATRAPIDSHOT:
         return new IcewindCGameEffectFeatRapidShot(effect, source, sourceID, target);
+#ifdef IWD2R_IWD2EE
+    // IWD2EE's opcodes, where IEex hooks the default case (0x48C882).
+    case IWD2EE_CGAMEEFFECT_INVOKELUA:
+        CGameEffectIWD2EEInert::NoteDetected();
+        return new CGameEffectInvokeLua(effect, source, sourceID, target);
+    case IWD2EE_CGAMEEFFECT_MODIFYDATA:
+        CGameEffectIWD2EEInert::NoteDetected();
+        return new CGameEffectModifyData(effect, source, sourceID, target);
+    case IWD2EE_CGAMEEFFECT_SCREENEFFECTS:
+        CGameEffectIWD2EEInert::NoteDetected();
+        return new CGameEffectScreenEffects(effect, source, sourceID, target);
+#endif
     }
 
     CString sError;
@@ -1090,6 +1121,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 1744
     UTIL_ASSERT_MSG(FALSE, (LPCSTR)sError);
+    return NULL;
 }
 
 // 0x452C80
@@ -1167,6 +1199,7 @@ CGameEffect* CGameEffect::Copy()
     // __FILE__: .\Include\CGameEffect.h
     // __LINE__: 496
     UTIL_ASSERT(FALSE);
+    return NULL;
 }
 
 // 0x452E40
@@ -1175,6 +1208,7 @@ BOOL CGameEffect::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: .\Include\CGameEffect.h
     // __LINE__: 565
     UTIL_ASSERT(FALSE);
+    return TRUE;
 }
 
 // 0x4A3030
@@ -5107,6 +5141,7 @@ CGameEffectDeath::CGameEffectDeath(ITEM_EFFECT* effect, const CPoint& source, LO
 
 // 0x494150
 CGameEffectDeath::CGameEffectDeath(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target, int a5)
+    : CGameEffect(effect, source, sourceID, target, FALSE)
 {
     field_18C = a5;
 }
@@ -6551,7 +6586,7 @@ BOOL CGameEffectMorale::ApplyEffect(CGameSprite* pSprite)
         pSprite->GetBaseStats()->m_morale = static_cast<BYTE>(m_effectAmount);
         break;
     case 2:
-        pSprite->GetBaseStats()->m_morale = pSprite->GetBaseStats()->m_morale * static_cast<BYTE>(m_effectAmount) / 100;
+        pSprite->GetBaseStats()->m_morale = pSprite->GetBaseStats()->m_morale * static_cast<SHORT>(m_effectAmount) / 100;
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
@@ -6570,7 +6605,7 @@ BOOL CGameEffectMorale::ApplyEffect(CGameSprite* pSprite)
 
 // -----------------------------------------------------------------------------
 
-// NOTE: Inlined.
+// 0x494920
 CGameEffectPanic::CGameEffectPanic(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
     : CGameEffect(effect, source, sourceID, target, FALSE)
 {
@@ -6950,7 +6985,7 @@ BOOL CGameEffectResistAcid::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistAcid += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistAcid += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -6974,7 +7009,7 @@ BOOL CGameEffectResistAcid::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistAcidBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistAcidBase / 100;
+            pSprite->GetBaseStats()->m_resistAcidBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistAcidBase / 100;
             if (pSprite->GetBaseStats()->m_resistAcidBase > 100) {
                 pSprite->GetBaseStats()->m_resistAcidBase = 100;
             }
@@ -7030,7 +7065,7 @@ BOOL CGameEffectResistCold::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistCold += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistCold += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -7054,7 +7089,7 @@ BOOL CGameEffectResistCold::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistColdBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistColdBase / 100;
+            pSprite->GetBaseStats()->m_resistColdBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistColdBase / 100;
             if (pSprite->GetBaseStats()->m_resistColdBase > 100) {
                 pSprite->GetBaseStats()->m_resistColdBase = 100;
             }
@@ -7110,7 +7145,7 @@ BOOL CGameEffectResistElectricity::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistElectricity += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistElectricity += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -7134,7 +7169,7 @@ BOOL CGameEffectResistElectricity::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistElectricityBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistElectricityBase / 100;
+            pSprite->GetBaseStats()->m_resistElectricityBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistElectricityBase / 100;
             if (pSprite->GetBaseStats()->m_resistElectricityBase > 100) {
                 pSprite->GetBaseStats()->m_resistElectricityBase = 100;
             }
@@ -7266,12 +7301,12 @@ BOOL CGameEffectResistMagic::ApplyEffect(CGameSprite* pSprite)
         break;
     case 1:
         if (pSprite->GetDerivedStats()->m_nMagicDamageResistance < m_effectAmount) {
-            pSprite->GetDerivedStats()->m_nMagicDamageResistance = static_cast<SHORT>(m_effectAmount);
+            pSprite->GetDerivedStats()->m_nMagicDamageResistance = static_cast<BYTE>(m_effectAmount);
         }
         m_done = FALSE;
         break;
     case 2:
-        pSprite->GetDerivedStats()->m_nMagicDamageResistance = static_cast<SHORT>(m_effectAmount) * pSprite->GetDerivedStats()->m_nMagicDamageResistance / 100;
+        pSprite->GetDerivedStats()->m_nMagicDamageResistance = static_cast<SHORT>(m_effectAmount) * pSprite->m_tempStats.m_nMagicDamageResistance / 100;
         m_done = FALSE;
         break;
     default:
@@ -7643,7 +7678,7 @@ BOOL CGameEffectSaveVsFortitude::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_saveVSFortitudeBase = pSprite->GetBaseStats()->m_saveVSFortitudeBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_saveVSFortitudeBase = pSprite->GetBaseStats()->m_saveVSFortitudeBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetBaseStats()->m_saveVSFortitudeBase > 40) {
                 pSprite->GetBaseStats()->m_saveVSFortitudeBase = 40;
@@ -7657,7 +7692,7 @@ BOOL CGameEffectSaveVsFortitude::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nSaveVSFortitude = pSprite->GetBaseStats()->m_saveVSFortitudeBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nSaveVSFortitude = pSprite->GetBaseStats()->m_saveVSFortitudeBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetDerivedStats()->m_nSaveVSFortitude > 40) {
                 pSprite->GetDerivedStats()->m_nSaveVSFortitude = 40;
@@ -7758,7 +7793,7 @@ BOOL CGameEffectSaveVsRelfex::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_saveVSReflexBase = pSprite->GetBaseStats()->m_saveVSReflexBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_saveVSReflexBase = pSprite->GetBaseStats()->m_saveVSReflexBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetBaseStats()->m_saveVSReflexBase > 40) {
                 pSprite->GetBaseStats()->m_saveVSReflexBase = 40;
@@ -7772,7 +7807,7 @@ BOOL CGameEffectSaveVsRelfex::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nSaveVSReflex = pSprite->GetBaseStats()->m_saveVSReflexBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nSaveVSReflex = pSprite->GetBaseStats()->m_saveVSReflexBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetDerivedStats()->m_nSaveVSReflex > 40) {
                 pSprite->GetDerivedStats()->m_nSaveVSReflex = 40;
@@ -7852,7 +7887,8 @@ BOOL CGameEffectSaveVsWill::ApplyEffect(CGameSprite* pSprite)
                 pSprite->GetBaseStats()->m_saveVSWillBase = -40;
             }
 
-            m_forceRepass = TRUE;
+            // The exe does not ask for another pass here, unlike the
+            // Fortitude and Reflex effects.
             m_done = TRUE;
             break;
         default:
@@ -7873,7 +7909,7 @@ BOOL CGameEffectSaveVsWill::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_saveVSWillBase = pSprite->GetBaseStats()->m_saveVSWillBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_saveVSWillBase = pSprite->GetBaseStats()->m_saveVSWillBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetBaseStats()->m_saveVSWillBase > 40) {
                 pSprite->GetBaseStats()->m_saveVSWillBase = 40;
@@ -7887,7 +7923,7 @@ BOOL CGameEffectSaveVsWill::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nSaveVSWill = pSprite->GetBaseStats()->m_saveVSWillBase * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nSaveVSWill = pSprite->GetBaseStats()->m_saveVSWillBase * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetDerivedStats()->m_nSaveVSWill > 40) {
                 pSprite->GetDerivedStats()->m_nSaveVSWill = 40;
@@ -7993,25 +8029,30 @@ BOOL CGameEffectSleep::ApplyEffect(CGameSprite* pSprite)
         // NOTE: Uninline.
         AddPortraitIcon(pSprite, 14);
 
+        // The first call only (0x4B14D9 skips the feedback and the wake-up
+        // effect alike). Adding the effect on every call never ends while the
+        // world timer is stopped: AddEffect then asks for another
+        // ProcessEffectList pass, and each pass calls this again.
         if (m_secondaryType) {
             // NOTE: Uninline.
             DisplayStringRef(pSprite, 14001);
+
+            ITEM_EFFECT* effect = new ITEM_EFFECT;
+
+            // NOTE: Uninline.
+            ClearItemEffect(effect, CGAMEEFFECT_SETSEQUENCE);
+
+            effect->dwFlags = CGameSprite::SEQ_AWAKE;
+            effect->durationType = 4;
+            effect->duration = (m_duration - g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime) / 15;
+            CGameEffect* pEffect = CGameEffect::DecodeEffect(effect,
+                CPoint(-1, -1),
+                -1,
+                CPoint(-1, -1));
+            delete effect;
+            pEffect->m_casterLevel = m_casterLevel;
+            pSprite->AddEffect(pEffect, CGameAIBase::EFFECT_LIST_TIMED, TRUE, TRUE);
         }
-
-        ITEM_EFFECT* effect = new ITEM_EFFECT;
-
-        // NOTE: Uninline.
-        ClearItemEffect(effect, CGAMEEFFECT_SETSEQUENCE);
-
-        effect->dwFlags = CGameSprite::SEQ_AWAKE;
-        effect->durationType = 4;
-        effect->duration = (m_duration - g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime) / 15;
-        CGameEffect* pEffect = CGameEffect::DecodeEffect(effect,
-            CPoint(-1, -1),
-            -1,
-            CPoint(-1, -1));
-        delete effect;
-        pSprite->AddEffect(pEffect, CGameAIBase::EFFECT_LIST_TIMED, TRUE, TRUE);
     }
 
     if (pSprite->m_nSequence != CGameSprite::SEQ_DIE
@@ -8319,6 +8360,9 @@ BOOL CGameEffectStoneToFlesh::ApplyEffect(CGameSprite* pSprite)
     pSprite->m_timedEffectList.RemoveAllOfType(pSprite, CGAMEEFFECT_PORTRAITICON, pSprite->m_timedEffectList.m_posCurrent, 71);
 
     if ((pSprite->m_baseStats.m_flags & 0x800) != 0) {
+        // 0x4B220D: on every machine; the message repeats it for the others.
+        pSprite->m_dialog = CResRef("MULTIJ");
+
         // NOTE: Inlined CGameObject::InControl.
         if (pSprite->InControl()) {
             message = new CMessageSetDialogResRef(CResRef("MULTIJ"), pSprite->GetId(), pSprite->GetId());
@@ -8925,6 +8969,81 @@ CGameEffectAnimationChange::CGameEffectAnimationChange(ITEM_EFFECT* effect, cons
     : CGameEffect(effect, source, sourceID, target, FALSE)
 {
     field_18C = -1;
+}
+
+// 0x4B34F0
+CGameEffectAnimationChange::~CGameEffectAnimationChange()
+{
+    // DEVIATION: The original does not look at m_bInDestroyGame here (its
+    // sister CGameEffectDisguise does, 0x4C3AA0). While a game is torn down
+    // the areas go before the characters, so a wearer found now could hold
+    // the pointer of a deleted area.
+    if (field_188 != 0 && !g_pBaldurChitin->GetObjectGame()->m_bInDestroyGame) {
+        LONG sourceId = m_sourceID;
+
+        CGameObject* pObject;
+        BYTE rc;
+        do {
+            rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(sourceId,
+                CGameObjectArray::THREAD_ASYNCH,
+                &pObject,
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+        if (rc == CGameObjectArray::SUCCESS) {
+            CGameSprite* pSprite = static_cast<CGameSprite*>(pObject);
+
+            pSprite->UnequipAll(TRUE);
+
+            if (pSprite->GetArea() != NULL) {
+                if (pSprite->GetAnimation()->GetListType() != CGameObject::LIST_FLIGHT) {
+                    BYTE personalSpace = pSprite->GetAnimation()->GetPersonalSpace();
+                    BYTE enemyAlly = pSprite->GetAIType().m_nEnemyAlly;
+                    CPoint ptSearch;
+                    ptSearch.x = pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX;
+                    ptSearch.y = pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY;
+                    pSprite->GetArea()->m_search.RemoveObject(ptSearch,
+                        enemyAlly,
+                        personalSpace,
+                        pSprite->field_54A8,
+                        pSprite->field_7430);
+                }
+            }
+
+            // DEVIATION: The original has no test for -1, the value of an
+            // effect that never ran: it then asks for animation 0xFFFF, which
+            // does not exist.
+            if (field_18C != -1) {
+                // NOTE: Inlined CGameAnimation::SetAnimationType.
+                pSprite->GetAnimation()->SetAnimationType(static_cast<USHORT>(field_18C),
+                    pSprite->GetBaseStats()->m_colors,
+                    pSprite->GetDirection());
+            }
+
+            if (pSprite->GetArea() != NULL) {
+                if (pSprite->GetAnimation()->GetListType() != CGameObject::LIST_FLIGHT) {
+                    BYTE personalSpace = pSprite->GetAnimation()->GetPersonalSpace();
+                    BYTE enemyAlly = pSprite->GetAIType().m_nEnemyAlly;
+                    CPoint ptSearch;
+                    ptSearch.x = pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX;
+                    ptSearch.y = pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY;
+                    pSprite->GetArea()->m_search.AddObject(ptSearch,
+                        enemyAlly,
+                        personalSpace,
+                        pSprite->field_54A8,
+                        pSprite->field_7430);
+                }
+            }
+
+            pSprite->JumpToPoint(pSprite->GetPos(), TRUE);
+            pSprite->SetIdleSequence();
+            pSprite->EquipAll(TRUE);
+
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(sourceId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+        }
+    }
 }
 
 // 0x495AD0
@@ -10188,7 +10307,8 @@ BOOL CGameEffectAIChange::ApplyEffect(CGameSprite* pSprite)
 {
     CAIObjectType type(pSprite->GetAIType());
     CAIObjectType liveType(pSprite->m_liveTypeAI);
-    CAIObjectType startType(pSprite->m_startTypeAI);
+    // The original starts from the live type here, not from m_startTypeAI.
+    CAIObjectType startType(pSprite->m_liveTypeAI);
 
     switch (m_dwFlags) {
     case 0:
@@ -10602,7 +10722,7 @@ BOOL CGameEffectDisease::ApplyEffect(CGameSprite* pSprite)
         pSprite->m_bonusStats.m_nINT -= static_cast<SHORT>(m_effectAmount);
         return TRUE;
     case 8:
-        pSprite->m_bonusStats.m_nINT -= static_cast<SHORT>(m_effectAmount);
+        pSprite->m_bonusStats.m_nWIS -= static_cast<SHORT>(m_effectAmount);
         return TRUE;
     case 9:
         pSprite->m_bonusStats.m_nCHR -= static_cast<SHORT>(m_effectAmount);
@@ -10705,6 +10825,7 @@ void CGameEffectDisease::sub_4B5BF0(CGameSprite* pSprite)
                 3,
                 static_cast<BYTE>(m_spellLevel),
                 0);
+            pEffect->m_flags |= 0x2;
 
             CMessage* message = new CMessageAddEffect(pEffect,
                 pSprite->GetId(),
@@ -10772,7 +10893,7 @@ void CGameEffectDisease::sub_4B5E50(CGameSprite* pSprite)
 void CGameEffectDisease::sub_4B5FF0(CGameSprite* pSprite)
 {
     if (IcewindMisc::IsDead(pSprite) != TRUE) {
-        for (int index = 0; index < m_effectAmount; index += 7) {
+        for (int index = 0; index < m_effectAmount; index++) {
             CGameEffect* copy = Copy();
             copy->m_dwFlags = 11;
             copy->m_durationType = 4;
@@ -11009,7 +11130,7 @@ BOOL CGameEffectResistSlashing::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistSlashing += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistSlashing += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -11033,7 +11154,7 @@ BOOL CGameEffectResistSlashing::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistSlashingBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistSlashingBase / 100;
+            pSprite->GetBaseStats()->m_resistSlashingBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistSlashingBase / 100;
             if (pSprite->GetBaseStats()->m_resistSlashingBase > 100) {
                 pSprite->GetBaseStats()->m_resistSlashingBase = 100;
             }
@@ -11089,7 +11210,7 @@ BOOL CGameEffectResistCrushing::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistCrushing += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistCrushing += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -11113,7 +11234,7 @@ BOOL CGameEffectResistCrushing::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistCrushingBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistCrushingBase / 100;
+            pSprite->GetBaseStats()->m_resistCrushingBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistCrushingBase / 100;
             if (pSprite->GetBaseStats()->m_resistCrushingBase > 100) {
                 pSprite->GetBaseStats()->m_resistCrushingBase = 100;
             }
@@ -11169,7 +11290,7 @@ BOOL CGameEffectResistPiercing::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistPiercing += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistPiercing += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -11193,7 +11314,7 @@ BOOL CGameEffectResistPiercing::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistPiercingBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistPiercingBase / 100;
+            pSprite->GetBaseStats()->m_resistPiercingBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistPiercingBase / 100;
             if (pSprite->GetBaseStats()->m_resistPiercingBase > 100) {
                 pSprite->GetBaseStats()->m_resistPiercingBase = 100;
             }
@@ -11249,7 +11370,7 @@ BOOL CGameEffectResistMissile::ApplyEffect(CGameSprite* pSprite)
             m_forceRepass = TRUE;
             m_done = TRUE;
         } else {
-            pSprite->m_bonusStats.m_nResistMissile += static_cast<BYTE>(m_effectAmount);
+            pSprite->m_bonusStats.m_nResistMissile += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
         }
         break;
@@ -11273,7 +11394,7 @@ BOOL CGameEffectResistMissile::ApplyEffect(CGameSprite* pSprite)
         break;
     case 2:
         if (m_durationType == 1) {
-            pSprite->GetBaseStats()->m_resistMissileBase = static_cast<BYTE>(m_effectAmount) * pSprite->GetBaseStats()->m_resistMissileBase / 100;
+            pSprite->GetBaseStats()->m_resistMissileBase = static_cast<SHORT>(m_effectAmount) * pSprite->GetBaseStats()->m_resistMissileBase / 100;
             if (pSprite->GetBaseStats()->m_resistMissileBase > 100) {
                 pSprite->GetBaseStats()->m_resistMissileBase = 100;
             }
@@ -11632,7 +11753,7 @@ BOOL CGameEffectFatigue::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nFatigue += static_cast<BYTE>(m_effectAmount);
+            pSprite->GetDerivedStats()->m_nFatigue = static_cast<BYTE>(m_effectAmount);
 
             if (pSprite->GetDerivedStats()->m_nFatigue > 100) {
                 pSprite->GetDerivedStats()->m_nFatigue = 100;
@@ -11649,7 +11770,7 @@ BOOL CGameEffectFatigue::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_fatigue = pSprite->GetBaseStats()->m_fatigue * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_fatigue = pSprite->GetBaseStats()->m_fatigue * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetBaseStats()->m_fatigue > 100) {
                 pSprite->GetBaseStats()->m_fatigue = 100;
@@ -11659,7 +11780,7 @@ BOOL CGameEffectFatigue::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nFatigue = pSprite->GetBaseStats()->m_fatigue * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nFatigue = pSprite->GetBaseStats()->m_fatigue * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetDerivedStats()->m_nFatigue > 100) {
                 pSprite->GetDerivedStats()->m_nFatigue = 100;
@@ -11735,7 +11856,7 @@ BOOL CGameEffectIntoxication::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nIntoxication += static_cast<BYTE>(m_effectAmount);
+            pSprite->GetDerivedStats()->m_nIntoxication = static_cast<BYTE>(m_effectAmount);
 
             if (pSprite->GetDerivedStats()->m_nIntoxication > 100) {
                 pSprite->GetDerivedStats()->m_nIntoxication = 100;
@@ -11752,7 +11873,7 @@ BOOL CGameEffectIntoxication::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_intoxication = pSprite->GetBaseStats()->m_intoxication * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_intoxication = pSprite->GetBaseStats()->m_intoxication * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetBaseStats()->m_intoxication > 100) {
                 pSprite->GetBaseStats()->m_intoxication = 100;
@@ -11762,7 +11883,7 @@ BOOL CGameEffectIntoxication::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nIntoxication = pSprite->GetBaseStats()->m_intoxication * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nIntoxication = pSprite->GetBaseStats()->m_intoxication * static_cast<SHORT>(m_effectAmount) / 100;
 
             if (pSprite->GetDerivedStats()->m_nIntoxication > 100) {
                 pSprite->GetDerivedStats()->m_nIntoxication = 100;
@@ -11980,6 +12101,7 @@ BOOL CGameEffectSTRExtra::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 15953
     UTIL_ASSERT(FALSE);
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -12137,6 +12259,7 @@ BOOL CGameEffectProtectionFromCreature::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 16143
     UTIL_ASSERT_MSG(FALSE, "CGameEffectProtectionCircle game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -12332,7 +12455,7 @@ BOOL CGameEffectGold::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->m_bonusStats.m_nXP += static_cast<SHORT>(m_effectAmount);
+            pSprite->m_bonusStats.m_nGold += static_cast<SHORT>(m_effectAmount);
             m_done = FALSE;
             break;
         }
@@ -12345,7 +12468,7 @@ BOOL CGameEffectGold::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nXP = static_cast<BYTE>(m_effectAmount);
+            pSprite->GetDerivedStats()->m_nGold = static_cast<BYTE>(m_effectAmount);
             m_done = FALSE;
             break;
         }
@@ -12358,7 +12481,7 @@ BOOL CGameEffectGold::ApplyEffect(CGameSprite* pSprite)
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nXP = pSprite->GetBaseStats()->m_gold * static_cast<SHORT>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nGold = pSprite->GetBaseStats()->m_gold * static_cast<SHORT>(m_effectAmount) / 100;
             m_done = FALSE;
             break;
         }
@@ -12423,12 +12546,12 @@ BOOL CGameEffectMoralBreak::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_moraleBreak = pSprite->GetBaseStats()->m_moraleBreak * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_moraleBreak = pSprite->GetBaseStats()->m_moraleBreak * static_cast<SHORT>(m_effectAmount) / 100;
             m_forceRepass = TRUE;
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nMoraleBreak = pSprite->GetBaseStats()->m_moraleBreak * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nMoraleBreak = pSprite->GetBaseStats()->m_moraleBreak * static_cast<SHORT>(m_effectAmount) / 100;
             m_done = FALSE;
             break;
         }
@@ -12533,12 +12656,12 @@ BOOL CGameEffectReputation::ApplyEffect(CGameSprite* pSprite)
     case 2:
         switch (m_durationType) {
         case 1:
-            pSprite->GetBaseStats()->m_reputation = pSprite->GetBaseStats()->m_reputation * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetBaseStats()->m_reputation = pSprite->GetBaseStats()->m_reputation * static_cast<SHORT>(m_effectAmount) / 100;
             m_forceRepass = TRUE;
             m_done = TRUE;
             break;
         default:
-            pSprite->GetDerivedStats()->m_nReputation = pSprite->GetBaseStats()->m_reputation * static_cast<BYTE>(m_effectAmount) / 100;
+            pSprite->GetDerivedStats()->m_nReputation = pSprite->GetBaseStats()->m_reputation * static_cast<SHORT>(m_effectAmount) / 100;
             m_done = FALSE;
             break;
         }
@@ -12621,6 +12744,7 @@ BOOL CGameEffectRetreatFrom::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 16918
     UTIL_ASSERT_MSG(FALSE, "CGameEffectRetreatFrom game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -13461,7 +13585,7 @@ BOOL CGameEffectMovementRate::ApplyEffect(CGameSprite* pSprite)
             pSprite->GetAnimation()->SetMoveScale(static_cast<BYTE>(m_effectAmount));
             break;
         case 2:
-            pSprite->GetAnimation()->SetMoveScale(pSprite->GetAnimation()->GetMoveScaleDefault() * static_cast<BYTE>(m_effectAmount) / 100);
+            pSprite->GetAnimation()->SetMoveScale(pSprite->GetAnimation()->GetMoveScaleDefault() * m_effectAmount / 100);
             break;
         default:
             // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
@@ -13508,7 +13632,7 @@ BOOL CGameEffectMovementRateWithPortrait::ApplyEffect(CGameSprite* pSprite)
             pSprite->GetAnimation()->SetMoveScale(static_cast<BYTE>(m_effectAmount));
             break;
         case 2:
-            pSprite->GetAnimation()->SetMoveScale(pSprite->GetAnimation()->GetMoveScaleDefault() * static_cast<BYTE>(m_effectAmount) / 100);
+            pSprite->GetAnimation()->SetMoveScale(pSprite->GetAnimation()->GetMoveScaleDefault() * m_effectAmount / 100);
             break;
         default:
             // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
@@ -13887,6 +14011,9 @@ BOOL CGameEffectPetrification::ApplyEffect(CGameSprite* pSprite)
             pSprite->GetId(),
             CPoint(-1, -1));
 
+        // 0x4BB098: the death counts for whoever turned the creature to stone.
+        pEffect->m_sourceID = m_sourceID;
+
         CMessage* message = new CMessageAddEffect(pEffect,
             pSprite->GetId(),
             pSprite->GetId());
@@ -14166,9 +14293,17 @@ CGameEffect* CGameEffectDisplayString::Copy()
 BOOL CGameEffectDisplayString::ApplyEffect(CGameSprite* pSprite)
 {
     STRREF str = static_cast<STRREF>(m_effectAmount);
-    if (str != -1) {
-        // NOTE: Uninline.
-        DisplayStringRef(pSprite, str);
+    // Unlike DisplayStringRef (0x4A4D10) this one also speaks while a game or
+    // an area is loading.
+    if (str != -1
+        && (g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nEffectTextLevel & 0x8) != 0) {
+        g_pBaldurChitin->GetBaldurMessage()->DisplayTextRef(pSprite->GetNameRef(),
+            str,
+            CVidPalette::RANGE_COLORS[pSprite->GetBaseStats()->m_colors[2]],
+            RGB(0xD7, 0xD7, 0xBE),
+            -1,
+            pSprite->GetId(),
+            pSprite->GetId());
     }
 
     m_done = TRUE;
@@ -14645,10 +14780,14 @@ BOOL CGameEffectCastSpell::ApplyEffect(CGameSprite* pSprite)
     m_res.CopyToString(str);
     action.SetString1(str);
 
+    action.m_specificID = m_effectAmount;
+
     CMessageInsertAction* pMessage = new CMessageInsertAction(action,
         pSprite->GetId(),
         m_sourceID);
     g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
+
+    m_done = TRUE;
 
     return TRUE;
 }
@@ -14828,10 +14967,8 @@ CGameEffect* CGameEffectCastSpellPoint::Copy()
 // 0x4BCDC0
 BOOL CGameEffectCastSpellPoint::ApplyEffect(CGameSprite* pSprite)
 {
-    CAIObjectType target = pSprite->GetAIType();
-
     // NOTE: Uninline.
-    CAIAction action(CAIAction::FORCESPELLPOINT, target, 0, 0, 0);
+    CAIAction action(CAIAction::FORCESPELLPOINT, CPoint(-1, -1), 0, -1);
 
     CString str;
     m_res.CopyToString(str);
@@ -14844,6 +14981,8 @@ BOOL CGameEffectCastSpellPoint::ApplyEffect(CGameSprite* pSprite)
         pSprite->GetId(),
         m_sourceID);
     g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
+
+    m_done = TRUE;
 
     return TRUE;
 }
@@ -15070,7 +15209,7 @@ CGameEffect* CGameEffectSanctuary::Copy()
 // 0x4BD5E0
 BOOL CGameEffectSanctuary::ApplyEffect(CGameSprite* pSprite)
 {
-    pSprite->GetDerivedStats()->m_visualEffects |= IWD_VFX_SANCTUARY;
+    pSprite->GetDerivedStats()->m_visualEffects.set(IWD_VFX_SANCTUARY, true);
     pSprite->GetDerivedStats()->m_spellStates.set(SPLSTATE_SANCTUARY);
 
     // NOTE: Uninline.
@@ -15155,6 +15294,7 @@ BOOL CGameEffectWebHold::ApplyEffect(CGameSprite* pSprite)
 
             pSprite->GetDerivedStats()->m_spellStates[SPLSTATE_WEB] = true;
 
+            pSprite->GetDerivedStats()->m_nTHAC0 -= 2;
             AdjustDEX(pSprite, -4);
 
             // NOTE: Uninline
@@ -15210,7 +15350,7 @@ BOOL CGameEffectGreasePool::ApplyEffect(CGameSprite* pSprite)
     AddPortraitIcon(pSprite, 94);
 
     if (pSprite->GetAnimation()->GetMoveScale() != 0) {
-        pSprite->GetAnimation()->SetMoveScale(0);
+        pSprite->GetAnimation()->SetMoveScale(1);
     }
 
     if (m_secondaryType) {
@@ -15300,7 +15440,7 @@ BOOL CGameEffectDispelSanctuary::ApplyEffect(CGameSprite* pSprite)
 
 // -----------------------------------------------------------------------------
 
-// 0x494920
+// NOTE: Inlined.
 CGameEffectRemovePanic::CGameEffectRemovePanic(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
     : CGameEffect(effect, source, sourceID, target, FALSE)
 {
@@ -15509,7 +15649,7 @@ CGameEffect* CGameEffectResistanceToMagic::Copy()
     return copy;
 }
 
-// 0x04BDCD0
+// 0x4BDCD0
 BOOL CGameEffectResistanceToMagic::ApplyEffect(CGameSprite* pSprite)
 {
     if (m_effectAmount > 0) {
@@ -15785,6 +15925,8 @@ BOOL CGameEffectRemoveInnateAbility::ApplyEffect(CGameSprite* pSprite)
 {
     pSprite->RemoveSpecialAbility(m_res);
 
+    m_done = TRUE;
+
     return TRUE;
 }
 
@@ -15881,6 +16023,7 @@ BOOL CGameEffectHoldCreatureSpell::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 21645
     UTIL_ASSERT_MSG(FALSE, "CGameEffectHoldCreatureSpell game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -16449,7 +16592,7 @@ CGameEffect* CGameEffectMentalSpeed::Copy()
 // 0x4BEFE0
 BOOL CGameEffectMentalSpeed::ApplyEffect(CGameSprite* pSprite)
 {
-    pSprite->GetDerivedStats()->m_nMentalSpeed = static_cast<BYTE>(m_effectAmount);
+    pSprite->GetDerivedStats()->m_nMentalSpeed = static_cast<signed char>(m_effectAmount);
 
     return TRUE;
 }
@@ -16475,7 +16618,7 @@ CGameEffect* CGameEffectPhysicalSpeed::Copy()
 // 0x4BF000
 BOOL CGameEffectPhysicalSpeed::ApplyEffect(CGameSprite* pSprite)
 {
-    pSprite->GetDerivedStats()->m_nPhysicalSpeed = static_cast<BYTE>(m_effectAmount);
+    pSprite->GetDerivedStats()->m_nPhysicalSpeed = static_cast<signed char>(m_effectAmount);
 
     return TRUE;
 }
@@ -16503,10 +16646,10 @@ BOOL CGameEffectCastingLevelBonus::ApplyEffect(CGameSprite* pSprite)
 {
     switch (m_dwFlags) {
     case 0:
-        pSprite->GetDerivedStats()->m_nCastingLevelBonusMage = static_cast<BYTE>(m_effectAmount);
+        pSprite->GetDerivedStats()->m_nCastingLevelBonusMage = static_cast<signed char>(m_effectAmount);
         break;
     case 1:
-        pSprite->GetDerivedStats()->m_nCastingLevelBonusCleric = static_cast<BYTE>(m_effectAmount);
+        pSprite->GetDerivedStats()->m_nCastingLevelBonusCleric = static_cast<signed char>(m_effectAmount);
         break;
     }
 
@@ -16525,7 +16668,7 @@ CGameEffectFeatCleave::CGameEffectFeatCleave(ITEM_EFFECT* effect, const CPoint& 
 CGameEffect* CGameEffectFeatCleave::Copy()
 {
     ITEM_EFFECT* effect = GetItemEffect();
-    CGameEffectFindFamiliar* copy = new CGameEffectFindFamiliar(effect, m_source, m_sourceID, m_target);
+    CGameEffectFeatCleave* copy = new CGameEffectFeatCleave(effect, m_source, m_sourceID, m_target);
     delete effect;
     copy->CopyFromBase(this);
     return copy;
@@ -16656,8 +16799,8 @@ BOOL CGameEffectFindFamiliar::ApplyEffect(CGameSprite* pSprite)
     // GetEllipseRect (0x4699e0); semantically it is &cfile.cResRef.
     pFamiliar->SetResRef(CResRef(cfile.cResRef.GetResRefStr()));
     cfile.ReleaseData();
-    // 0x4ba16b: the original then SetResRefs a default (empty) CString.
-    pFamiliar->SetResRef(CResRef(""));
+    // 0x4BA170: and once more, by the name the pool gave.
+    pFamiliar->SetResRef(CResRef(sFamiliar));
 
     pGame->AddCharacterToFamiliars(pFamiliar->GetId());
     pFamiliar->MakeGlobal();
@@ -16693,10 +16836,11 @@ BOOL CGameEffectFindFamiliar::ApplyEffect(CGameSprite* pSprite)
     // blue-green colour range), a CProjectileBAM.
     static_cast<CProjectile84DFA4*>(pProjectile)->SetColorRange(0, 0x33);
     // 0x4BA3C6: slot 0x88 on that class is PlayAt(area, (x, y + 1)).
-    static_cast<CProjectile84DFA4*>(pProjectile)->PlayAt(pFamiliar->m_pArea, CPoint(ptPlaced.x, ptPlaced.y + 1));
+    static_cast<CProjectile84DFA4*>(pProjectile)->PlayAt(pFamiliar->m_pArea, CPoint(pFamiliar->GetPos().x, pFamiliar->GetPos().y + 1));
+    // 0x4BA3FC: the message carries the point (0, 0).
     CMessageFireProjectile* pFire = new CMessageFireProjectile(pProjectile->m_projectileType,
         pFamiliar->GetId(),
-        ptPlaced,
+        CPoint(0, 0),
         0x1e,
         pFamiliar->GetId(),
         pFamiliar->GetId(),
@@ -16724,7 +16868,7 @@ BOOL CGameEffectFindFamiliar::ApplyEffect(CGameSprite* pSprite)
     effect->durationType = 1;
     effect->probabilityUpper = 100;
     pEffect = CGameEffect::DecodeEffect(effect, pFamiliar->GetPos(), pSprite->GetId(), CPoint(-1, -1));
-    message = new CMessageAddEffect(pEffect, pFamiliar->GetId(), pSprite->GetId());
+    message = new CMessageAddEffect(pEffect, pSprite->GetId(), pFamiliar->GetId());
     g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     delete effect;
 
@@ -16735,7 +16879,7 @@ BOOL CGameEffectFindFamiliar::ApplyEffect(CGameSprite* pSprite)
     effect->durationType = 1;
     effect->probabilityUpper = 100;
     pEffect = CGameEffect::DecodeEffect(effect, pFamiliar->GetPos(), pSprite->GetId(), CPoint(-1, -1));
-    message = new CMessageAddEffect(pEffect, pFamiliar->GetId(), pSprite->GetId());
+    message = new CMessageAddEffect(pEffect, pSprite->GetId(), pFamiliar->GetId());
     g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     delete effect;
 
@@ -16793,6 +16937,7 @@ BOOL CGameEffectIgnoreDialogPause::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 22409
     UTIL_ASSERT_MSG(FALSE, "CGameEffectIgnoreDialogPause game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -16902,6 +17047,8 @@ BOOL CGameEffectHitPointsOnDeath::ApplyEffect(CGameSprite* pSprite)
 
             delete effect;
         }
+
+        m_done = TRUE;
     } else {
         m_done = FALSE;
     }
@@ -17073,6 +17220,7 @@ BOOL CGameEffectImmunityLevelDecrement::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 22530
     UTIL_ASSERT_MSG(FALSE, "CGameEffectImmunityLevelDecrement game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -17153,6 +17301,7 @@ BOOL CGameEffectImmunitySchool::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 22603
     UTIL_ASSERT_MSG(FALSE, "CGameEffectImmunitySchool game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -17179,6 +17328,7 @@ BOOL CGameEffectImmunitySecondaryType::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 22629
     UTIL_ASSERT_MSG(FALSE, "CGameEffectImmunitySecondaryType game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -17481,10 +17631,12 @@ BOOL CGameEffectImmunitySpell::Evaluate(CGameSprite* pSprite)
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 23134
         UTIL_ASSERT_MSG(FALSE, "CGameEffectImmunitySpell::ApplyEffect - Test for IF_BARD_SKALD is obsolete");
+        return FALSE;
     case 79:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 23137
         UTIL_ASSERT_MSG(FALSE, "CGameEffectImmunitySpell::ApplyEffect - Test for IF_BARD_SKALD is obsolete");
+        return FALSE;
     case 80:
         return !IcewindMisc::IsEnemyNearby(pSprite);
     case 81:
@@ -17502,9 +17654,9 @@ BOOL CGameEffectImmunitySpell::Evaluate(CGameSprite* pSprite)
     case 87:
         return g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsDay() || g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsDawn();
     case 88:
-        return !(pSprite->GetArea() != NULL && (pSprite->GetArea()->GetHeader()->m_areaType & 0x3) != 0);
+        return pSprite->GetArea() != NULL && (pSprite->GetArea()->GetHeader()->m_areaType & 0x3) == 0;
     case 89:
-        return pSprite->GetArea() != NULL && (pSprite->GetArea()->GetHeader()->m_areaType & 0x3) != 0;
+        return pSprite->GetArea() != NULL && (pSprite->GetArea()->GetHeader()->m_areaType & 0x3) == 0x3;
     case 90:
         return pSprite->GetAIType().GetRace() != CAIOBJECTTYPE_R_190;
     case 91:
@@ -17518,6 +17670,7 @@ BOOL CGameEffectImmunitySpell::Evaluate(CGameSprite* pSprite)
         // __LINE__: 23214
         UTIL_ASSERT(FALSE);
     }
+    return FALSE;
 }
 
 // -----------------------------------------------------------------------------
@@ -17601,6 +17754,7 @@ BOOL CGameEffectPowerWordKill::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24032
     UTIL_ASSERT_MSG(FALSE, "CGameEffectPowerWordKill game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -17627,6 +17781,7 @@ BOOL CGameEffectPowerWordStun::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24057
     UTIL_ASSERT_MSG(FALSE, "CGameEffectPowerWordStun game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -17653,6 +17808,7 @@ BOOL CGameEffectImprisonment::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24141
     UTIL_ASSERT_MSG(FALSE, "CGameEffectImprisonment game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -17679,6 +17835,7 @@ BOOL CGameEffectFreedom::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24166
     UTIL_ASSERT_MSG(FALSE, "CGameEffectFreedom game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -17705,6 +17862,7 @@ BOOL CGameEffectMaze::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24214
     UTIL_ASSERT_MSG(FALSE, "CGameEffectMaze game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -17812,6 +17970,7 @@ BOOL CGameEffectPowerWordSleep::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24337
     UTIL_ASSERT_MSG(FALSE, "CGameEffectPowerWordSleep game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -17927,6 +18086,7 @@ BOOL CGameEffectProtectionCircle::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24445
     UTIL_ASSERT_MSG(FALSE, "CGameEffectProtectionCircle game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -18034,6 +18194,7 @@ BOOL CGameEffectImmunitySchoolDecrement::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24543
     UTIL_ASSERT_MSG(FALSE, "CGameEffectImmunitySchoolDecrement game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -18087,6 +18248,7 @@ BOOL CGameEffectRevealMagic::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24592
     UTIL_ASSERT_MSG(FALSE, "CGameEffectRevealMagic game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -18113,6 +18275,7 @@ BOOL CGameEffectSecondaryTypeDecrement::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24620
     UTIL_ASSERT_MSG(FALSE, "CGameEffectSecondaryTypeDecrement game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -18139,6 +18302,7 @@ BOOL CGameEffectBounceSchoolDecrement::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24645
     UTIL_ASSERT_MSG(FALSE, "CGameEffectBounceSchoolDecrement game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -18165,6 +18329,7 @@ BOOL CGameEffectBounceSecondaryTypeDecrement::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24671
     UTIL_ASSERT_MSG(FALSE, "CGameEffectBounceSecondaryTypeDecrement game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -18191,6 +18356,7 @@ BOOL CGameEffectDispelSchoolOne::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24696
     UTIL_ASSERT_MSG(FALSE, "CGameEffectDispelSchoolOne game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -18217,6 +18383,7 @@ BOOL CGameEffectDispelSecondaryTypeOne::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24696
     UTIL_ASSERT_MSG(FALSE, "CGameEffectDispelSecondaryTypeOne game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -18243,6 +18410,7 @@ BOOL CGameEffectTimeStop::ApplyEffect(CGameSprite* pSprite)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
     // __LINE__: 24747
     UTIL_ASSERT_MSG(FALSE, "CGameEffectTimeStop game effect not supported in Icewind II (-rjf)");
+    return TRUE;
 }
 
 // -----------------------------------------------------------------------------
@@ -18564,6 +18732,7 @@ CPersistantEffect* CPersistantEffect::Copy()
     // __FILE__: .\Include\CGameEffect.h
     // __LINE__: 3665
     UTIL_ASSERT_MSG(FALSE, "COPY missing");
+    return NULL;
 }
 
 // 0x4C1080
@@ -19253,3 +19422,80 @@ CPersistantEffect* CPersistantEffect84C484::Copy()
 {
     return new CPersistantEffect84C484(*this);
 }
+
+#ifdef IWD2R_IWD2EE
+// IWD2EE-only (CGameEffect.h): no exe counterpart.
+
+CGameEffectIWD2EEInert::CGameEffectIWD2EEInert(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
+    : CGameEffect(effect, source, sourceID, target, FALSE)
+{
+}
+
+// IEex's ApplyEffect for 500 and 502 (IEex_Opcode_Patch.lua:106-162 and
+// 274-322): `mov eax, 1` on both the IEex_Debug_DisableOpcodes path and the
+// normal one.
+BOOL CGameEffectIWD2EEInert::ApplyEffect(CGameSprite* pSprite)
+{
+    (void)pSprite;
+    return TRUE;
+}
+
+void CGameEffectIWD2EEInert::NoteDetected()
+{
+    static bool noted = false;
+    if (!noted) {
+        noted = true;
+        fprintf(stderr, "iwd2r: IWD2EE content detected, rules not active\n");
+    }
+}
+
+CGameEffectInvokeLua::CGameEffectInvokeLua(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
+    : CGameEffectIWD2EEInert(effect, source, sourceID, target)
+{
+}
+
+CGameEffect* CGameEffectInvokeLua::Copy()
+{
+    ITEM_EFFECT* effect = GetItemEffect();
+    CGameEffectInvokeLua* copy = new CGameEffectInvokeLua(effect, m_source, m_sourceID, m_target);
+    delete effect;
+    copy->CopyFromBase(this);
+    return copy;
+}
+
+CGameEffectModifyData::CGameEffectModifyData(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
+    : CGameEffectIWD2EEInert(effect, source, sourceID, target)
+{
+}
+
+CGameEffect* CGameEffectModifyData::Copy()
+{
+    ITEM_EFFECT* effect = GetItemEffect();
+    CGameEffectModifyData* copy = new CGameEffectModifyData(effect, m_source, m_sourceID, m_target);
+    delete effect;
+    copy->CopyFromBase(this);
+    return copy;
+}
+
+// IEex leaves ModifyData's ApplyEffect at the exe's 0x799E20
+// (`xor eax, eax; ret 4`; IEex_Common_State.lua:2346), see CGameEffect.h.
+BOOL CGameEffectModifyData::ApplyEffect(CGameSprite* pSprite)
+{
+    (void)pSprite;
+    return FALSE;
+}
+
+CGameEffectScreenEffects::CGameEffectScreenEffects(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
+    : CGameEffectIWD2EEInert(effect, source, sourceID, target)
+{
+}
+
+CGameEffect* CGameEffectScreenEffects::Copy()
+{
+    ITEM_EFFECT* effect = GetItemEffect();
+    CGameEffectScreenEffects* copy = new CGameEffectScreenEffects(effect, m_source, m_sourceID, m_target);
+    delete effect;
+    copy->CopyFromBase(this);
+    return copy;
+}
+#endif

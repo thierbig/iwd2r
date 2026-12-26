@@ -94,7 +94,9 @@ CPathSearch::CPathSearch(CPathNode** pListGrid)
     m_pListGrid = pListGrid;
     m_pathBegin = NULL;
     m_nPathNodes = 0;
-    m_pathCurrent = 0;
+    // NOTE: starts at -1 (exe ctor 0x51D653: `movw $0xffff,0x16(%edi)`); 0
+    // would alias an unused node index.
+    m_pathCurrent = -1;
     m_pathSmooth = TRUE;
 }
 
@@ -102,14 +104,14 @@ CPathSearch::CPathSearch(CPathNode** pListGrid)
 CPathSearch::~CPathSearch()
 {
     if (m_pathBegin != NULL) {
-        delete m_pathBegin;
+        delete[] m_pathBegin;
         m_pathBegin = NULL;
         m_nPathNodes = 0;
         m_pathCurrent = -1;
     }
 
     if (--m_nInstances == 0) {
-        delete m_nodeList;
+        delete[] m_nodeList;
         m_nodeList = NULL;
     }
 }
@@ -521,7 +523,7 @@ SHORT CPathSearch::BuildPathList(CPathNode* startNode, CSearchBitmap* pSearchBit
         if (m_pathSmooth) {
             pathSmooth = new LONG[m_nPathNodes - 1];
             if (pathSmooth == NULL) {
-                delete m_pathBegin;
+                delete[] m_pathBegin;
                 m_pathBegin = NULL;
                 m_nPathNodes = 0;
                 return -1;
@@ -573,7 +575,7 @@ SHORT CPathSearch::BuildPathList(CPathNode* startNode, CSearchBitmap* pSearchBit
             pivotPoints[1] = pivotPoints[2];
             pivotPoints[2] = 0;
             SmoothPath(pivotPoints, pathSmooth, tempCost, pSearchBitmap, bBump);
-            delete pathSmooth;
+            delete[] pathSmooth;
         }
     } else {
         m_pathBegin[0] = startNode->m_gridPosition;
@@ -669,7 +671,7 @@ int CPathSearch::FindPath(POINT* startPoint, POINT* goalPoints, int nGoalPoints,
     }
 
     if (m_pathBegin != NULL) {
-        delete m_pathBegin;
+        delete[] m_pathBegin;
         m_pathBegin = NULL;
         m_nPathNodes = 0;
         m_pathCurrent = -1;
@@ -677,7 +679,7 @@ int CPathSearch::FindPath(POINT* startPoint, POINT* goalPoints, int nGoalPoints,
 
     if (m_nodeList == NULL || maxNodeLimit > m_nNodeList) {
         if (m_nodeList != NULL) {
-            delete m_nodeList;
+            delete[] m_nodeList;
             m_nodeList = NULL;
         }
 
@@ -760,7 +762,9 @@ int CPathSearch::FindPath(POINT* startPoint, POINT* goalPoints, int nGoalPoints,
                                     m_pListGrid[childPosition] = childNode;
                                 }
                                 childNode->m_costStart = newCostStart;
-                                childNode->m_costTotal = newCostStart + EstimateCost(childPosition, goalPositions, nGoalPoints);
+                                // NOTE: With no goal on the map the estimate is 0x7FFFFFFD
+                                // and the sum wraps (0x51E6D9).
+                                childNode->m_costTotal = static_cast<LONG>(static_cast<DWORD>(newCostStart) + EstimateCost(childPosition, goalPositions, nGoalPoints));
                                 childNode->m_pathNodePrev = bestIncomplete;
                                 if (!childNode->m_fIsOpen) {
                                     InsertOpenList(childNode);
@@ -772,7 +776,8 @@ int CPathSearch::FindPath(POINT* startPoint, POINT* goalPoints, int nGoalPoints,
             }
         }
 
-        if (currentNode->m_costTotal - currentNode->m_costStart > bestIncomplete->m_costTotal - bestIncomplete->m_costStart) {
+        if (static_cast<LONG>(static_cast<DWORD>(currentNode->m_costTotal) - currentNode->m_costStart)
+            > static_cast<LONG>(static_cast<DWORD>(bestIncomplete->m_costTotal) - bestIncomplete->m_costStart)) {
             currentNode = bestIncomplete;
         }
 

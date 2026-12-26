@@ -65,7 +65,7 @@ void CImm::sub_7C2680(HWND hWnd, LPARAM lParam)
 
             field_134 = lpCompStr;
 
-            delete lpCompStr;
+            delete[] lpCompStr;
 
             if ((lParam & GCS_COMPATTR) != 0) {
                 LONG nCompStrAttrLength = ImmGetCompositionStringA(hImc, GCS_COMPATTR, NULL, 0);
@@ -79,7 +79,7 @@ void CImm::sub_7C2680(HWND hWnd, LPARAM lParam)
                     ImmGetCompositionStringA(hImc, GCS_COMPATTR, lpCompStrAttr, nCompStrAttrLength);
                     lpCompStrAttr[nCompStrAttrLength] = '\0';
 
-                    delete lpCompStrAttr;
+                    delete[] lpCompStrAttr;
                 }
             }
         }
@@ -105,12 +105,12 @@ void CImm::sub_7C27D0(HWND hWnd, BOOL a3)
             // __LINE__: 176
             UTIL_ASSERT(lpResultStr != NULL);
 
-            ImmGetCompositionStringA(hImc, GCS_COMPSTR, lpResultStr, nResultStrLength);
+            ImmGetCompositionStringA(hImc, GCS_RESULTSTR, lpResultStr, nResultStrLength);
             lpResultStr[nResultStrLength] = '\0';
 
             field_130 = lpResultStr;
 
-            delete lpResultStr;
+            delete[] lpResultStr;
 
             if (a3) {
                 LONG nResultClsLength = ImmGetCompositionStringA(hImc, GCS_RESULTCLAUSE, NULL, 0);
@@ -126,7 +126,7 @@ void CImm::sub_7C27D0(HWND hWnd, BOOL a3)
 
                     field_130 += CString(lpResultCls);
 
-                    delete lpResultCls;
+                    delete[] lpResultCls;
 
                     field_134 = "";
                     m_sCandidateList = "";
@@ -134,6 +134,8 @@ void CImm::sub_7C27D0(HWND hWnd, BOOL a3)
                     g_pChitin->pActiveEngine->OnKeyDown(1);
                 }
             }
+        } else {
+            field_130 = "";
         }
 
         ImmReleaseContext(hWnd, hImc);
@@ -192,10 +194,15 @@ void CImm::HandleCandidateList(HWND hWnd, LPARAM lParam)
                     // __LINE__: 306
                     UTIL_ASSERT(lpStr != NULL);
 
-                    ImmGetCandidateListA(hImc, index, (LPCANDIDATELIST)lpStr, lParam);
+                    // 0x7C2A80: the exe reloads the PROBED length for the
+                    // fill dwBufLen (stored `mov [esp+0x30], eax` 0x7c2b1b,
+                    // reloaded `mov eax,[esp+0x30]` 0x7c2b4c, pushed
+                    // 0x7c2b50) -- lParam is only the bit mask.
+                    ImmGetCandidateListA(hImc, index, (LPCANDIDATELIST)lpStr,
+                                         nLength);
                     m_sCandidateList = ParseCandidateList((LPCANDIDATELIST)lpStr);
 
-                    delete lpStr;
+                    delete[] lpStr;
 
                     m_dwState |= 0x2;
                 }
@@ -324,6 +331,7 @@ void CImm::sub_7C2E10(HWND hWnd)
 
         ImmReleaseContext(hWnd, hImc);
 
+        field_128 = 0;
         m_sCandidateList = "";
         field_134 = "";
         field_130 = "";

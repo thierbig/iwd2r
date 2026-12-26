@@ -180,6 +180,9 @@ CASE = {
         'mcpyiat_ours': ('import', 'memcpy'),
         'msetiat_ours': ('import', 'memset'),
         'strstr_ours': ('import', 'strstr'),
+        # fresh CVariable ctor name copies (ours only; the exe's ctor
+        # runs its in-image _strncpy 0x7E83A0)
+        'sncpy_ours': ('import', 'strncpy'),
         # fresh-var name store (ours only, not-found arm)
         'sn_ours': ('map', '?SetName@CVariable@@QAEXVCString@@@Z'),
         # planted global (exe literal 0x8CF6DC)
@@ -511,6 +514,14 @@ def build(side, inp, pe, addrs, ctx):
             # internally (int index = ret - base), so the stub is inline_ok
             {'name': 'strstr', 'addr': a('strstr'), 'kind': 'iat',
              'conv': 'cdecl', 'nargs': 2, 'pop': 0, 'action': 'strstr',
+             'inline_ok': True},
+            # ours' real CVariable ctor copies m_name via the ucrt
+            # strncpy import (twice per 921959fdf); the exe's ctor runs
+            # its in-image _strncpy.  The fixture source is NUL-padded,
+            # so the 'copy' action is exact (same as c480480 'sncpy').
+            {'name': 'sncpy', 'addr': a('sncpy'), 'kind': 'iat',
+             'conv': 'cdecl', 'nargs': 3, 'pop': 0,
+             'arg_masks': [None, None, None], 'action': 'copy',
              'inline_ok': True},
             # ours' CVariable::SetName (fresh-var name store, not-found
             # arm only) copies via an anonymous static function-pointer

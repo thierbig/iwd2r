@@ -37,8 +37,8 @@ CUIControlButton::CUIControlButton(CUIPanel* panel, UI_CONTROL_BUTTON* controlIn
     field_139 = 0;
     m_nTextFlags = controlInfo->nTextFlags;
     if (m_pPanel->m_pManager->m_bDoubleSize) {
-        field_658 = ((2 * controlInfo->xHigh) << 8) | (2 * controlInfo->xLow);
-        field_65C = ((2 * controlInfo->yHigh) << 8) | (2 * controlInfo->yLow);
+        field_658 = (static_cast<BYTE>(2 * controlInfo->xHigh) << 8) | static_cast<BYTE>(2 * controlInfo->xLow);
+        field_65C = (static_cast<BYTE>(2 * controlInfo->yHigh) << 8) | static_cast<BYTE>(2 * controlInfo->yLow);
     } else {
         field_658 = (controlInfo->xHigh << 8) | controlInfo->xLow;
         field_65C = (controlInfo->yHigh << 8) | controlInfo->yLow;
@@ -324,13 +324,16 @@ BOOL CUIControlButton::Render(BOOL bForce)
         SHORT nBaseLineHeight = m_cVidFont.GetBaseLineHeight(TRUE);
         SHORT nFontHeight = m_cVidFont.GetFontHeight(TRUE);
 
+        // NOTE: A copy; see CUITextLines.
+        CUITextLines cText(m_pText, m_nTextLines);
+
         if ((m_nTextFlags & 0x10) != 0) {
             if ((m_nTextFlags & 0x4) != 0) {
                 pt.y += field_65C;
             } else if ((m_nTextFlags & 0x8) != 0) {
-                pt.y += field_65C - nFontHeight + m_nTextLines;
+                pt.y += field_65C - nFontHeight + cText.GetCount();
             } else {
-                pt.y += field_65C - nFontHeight * m_nTextLines / 2;
+                pt.y += field_65C - nFontHeight * cText.GetCount() / 2;
             }
         } else {
             if ((m_nTextFlags & 0x4) != 0) {
@@ -338,38 +341,38 @@ BOOL CUIControlButton::Render(BOOL bForce)
             } else if ((m_nTextFlags & 0x8) != 0) {
                 pt.y += m_size.cy
                     - dword_8AB9B4 * (m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1)
-                    - nFontHeight * m_nTextLines;
+                    - nFontHeight * cText.GetCount();
             } else {
-                pt.y += (m_size.cy - nFontHeight * m_nTextLines) / 2;
+                pt.y += (m_size.cy - nFontHeight * cText.GetCount()) / 2;
             }
         }
 
-        for (int nLine = 0; nLine < m_nTextLines; nLine++) {
+        for (int nLine = 0; nLine < cText.GetCount(); nLine++) {
             int x;
             if ((m_nTextFlags & 0x10) != 0) {
                 if ((m_nTextFlags & 0x1) != 0) {
                     x = pt.x + field_658;
                 } else if ((m_nTextFlags & 0x2) != 0) {
                     x = pt.x + field_658
-                        - m_cVidFont.GetStringLength(m_pText[nLine], TRUE);
+                        - m_cVidFont.GetStringLength(cText[nLine], TRUE);
                 } else {
                     x = pt.x + field_658
-                        - m_cVidFont.GetStringLength(m_pText[nLine], TRUE) / 2;
+                        - m_cVidFont.GetStringLength(cText[nLine], TRUE) / 2;
                 }
             } else {
                 if ((m_nTextFlags & 0x1) != 0) {
                     x = pt.x + dword_8AB9B4 * (m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1);
                 } else if ((m_nTextFlags & 0x2) != 0) {
                     // FIXME: Calculating string width twice.
-                    x = pt.x + max(m_size.cx - m_cVidFont.GetStringLength(m_pText[nLine], TRUE), 0);
+                    x = pt.x + max(m_size.cx - m_cVidFont.GetStringLength(cText[nLine], TRUE), 0);
                 } else {
                     // FIXME: Calculating string width twice.
-                    x = pt.x + max(m_size.cx - m_cVidFont.GetStringLength(m_pText[nLine], TRUE), 0) / 2;
+                    x = pt.x + max(m_size.cx - m_cVidFont.GetStringLength(cText[nLine], TRUE), 0) / 2;
                 }
             }
 
             pVidInf->BKTextOut(&m_cVidFont,
-                m_pText[nLine],
+                cText[nLine],
                 x,
                 pt.y + nBaseLineHeight,
                 rDirtyRect,
@@ -378,6 +381,8 @@ BOOL CUIControlButton::Render(BOOL bForce)
 
             pt.y += nFontHeight;
         }
+
+        m_cVidFont.pRes->Release();
     }
 
     pVidInf->BKUnlock();
@@ -467,27 +472,12 @@ void CUIControlButton::SetText(const CString& sText)
     }
 
     BOOL bDoubleSize = m_pPanel->m_pManager->m_bDoubleSize;
-    if ((field_654 & 0x100) != 0) {
-        m_nTextLines = CUtil::SplitString(&m_cVidFont,
-            sCopy,
-            m_size.cx - 2 * dword_8AB9B4 * (bDoubleSize ? 2 : 1),
-            m_nMaxLines,
-            m_pText,
-            FALSE,
-            FALSE,
-            TRUE,
-            -1);
-    } else {
-        m_nTextLines = CUtil::SplitString(&m_cVidFont,
-            sCopy,
-            m_size.cx - 2 * dword_8AB9B4 * (bDoubleSize ? 2 : 1),
-            1,
-            m_pText,
-            FALSE,
-            FALSE,
-            TRUE,
-            -1);
-    }
+    CUITextLines::Split(&m_cVidFont,
+        sCopy,
+        m_size.cx - 2 * dword_8AB9B4 * (bDoubleSize ? 2 : 1),
+        (field_654 & 0x100) != 0 ? m_nMaxLines : 1,
+        m_pText,
+        m_nTextLines);
 
     InvalidateRect();
 }

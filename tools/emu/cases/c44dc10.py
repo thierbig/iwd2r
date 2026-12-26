@@ -255,6 +255,27 @@ def build(side, inp, pe, addrs, ctx):
     sb[0x12:0x16] = struct.pack('<i', inp['area'])
     sb[off_id['m_pArea'][0]:off_id['m_pArea'][0] + 4] = \
         struct.pack('<i', inp['area'])
+    # SetHPPercent (287) reads and writes the sprite's own stats: the base
+    # (exe 0x453190) and derived (0x4531A0) blocks, each at its side's offset.
+    hp_at = None
+    if 'hp' in inp:
+        if side == 'orig':
+            base, deriv = 0x5A4, 0x920
+            gs_b, hp_b, gs_d, max_d = 0x18, 0x1C, 0x0, 0x4
+        else:
+            so = layout.our_offsets(pdb, 'CGameSprite')
+            base, deriv = so['m_baseStats'][0], so['m_derivedStats'][0]
+            no = lambda *q: layout.nested_offset(pdb, 'CGameSprite', q)
+            gs_b = no('m_baseStats', 'm_generalState') - base
+            hp_b = no('m_baseStats', 'm_hitPoints') - base
+            gs_d = no('m_derivedStats', 'm_generalState') - deriv
+            max_d = no('m_derivedStats', 'm_nMaxHitPoints') - deriv
+        sb.extend(bytes(0x2000 - len(sb)))
+        struct.pack_into('<I', sb, base + gs_b, 0)
+        struct.pack_into('<h', sb, base + hp_b, inp['hp'])
+        struct.pack_into('<I', sb, deriv + gs_d, inp['state'])
+        struct.pack_into('<h', sb, deriv + max_d, inp['maxhp'])
+        hp_at = base + hp_b
     spr = m.preseed_heap(len(sb), bytes(sb), 0)
     cpt = m.preseed_heap(8, struct.pack('<ii', 0x60, 0x70), 0)
     cdata = inp['cstr']
@@ -317,10 +338,18 @@ def build(side, inp, pe, addrs, ctx):
     # upper 24 bits are stale garbage on ours only.  Compare the
     # argument at byte width (machine.py's arg_masks purpose).
     ta_mask = [None, None, 0xFF, None]
-    m.add_stub({'name': 'CGameObjectArray::ReleaseShare', 'kind': 'code',
-                'addr': addrs['rs_' + side], 'conv': 'thiscall',
-                'nargs': 3, 'pop': 12, 'arg_masks': ta_mask,
-                'default': {'ret': 0}})
+    rs = {'name': 'CGameObjectArray::ReleaseShare', 'kind': 'code',
+          'addr': addrs['rs_' + side], 'conv': 'thiscall',
+          'nargs': 3, 'pop': 12, 'arg_masks': ta_mask,
+          'default': {'ret': 0}}
+    if hp_at is not None:
+        # The hit points as they are when the target is released.
+        def _rs_action(mach, raw):
+            hp = struct.unpack('<h', mach.uc.mem_read(spr + hp_at, 2))[0]
+            return 0, ['0x%x' % raw[1], '0x%x' % (raw[2] & 0xFF),
+                       '0x%x' % raw[3], ('hit points', hp)]
+        rs['action'] = _rs_action
+    m.add_stub(rs)
     m.add_stub({'name': 'CGameObjectArray::ReleaseDeny', 'kind': 'code',
                 'addr': addrs['rdn_' + side], 'conv': 'thiscall',
                 'nargs': 3, 'pop': 12, 'arg_masks': ta_mask,
@@ -395,4 +424,13 @@ SETS = {
     # (esi=-1) straight through the dispatch with ebp==0: SLAR(-1),
     # no release, no xeq.
     'a294-notarget': dict(W, action=294, scca_rets=[0], obj_rets=[]),
+    # Arm 287 (SetHPPercent): the products of two floats are exact on the
+    # x87 stack, so 35 percent of 100 truncates to 34.
+    'a287-max-35': dict(W, action=287, spec=35, spec2=0, hp=10, maxhp=100, state=0),
+    'a287-max-50': dict(W, action=287, spec=50, spec2=0, hp=10, maxhp=80, state=0),
+    'a287-already-above': dict(W, action=287, spec=35, spec2=0, hp=35, maxhp=100, state=0),
+    'a287-current-35': dict(W, action=287, spec=35, spec2=1, hp=100, maxhp=120, state=0),
+    'a287-over-100': dict(W, action=287, spec=250, spec2=0, hp=10, maxhp=57, state=0),
+    'a287-negative': dict(W, action=287, spec=0xFFFFFFFB, spec2=1, hp=40, maxhp=57, state=0),
+    'a287-dead': dict(W, action=287, spec=50, spec2=0, hp=1, maxhp=57, state=0x800),
 }

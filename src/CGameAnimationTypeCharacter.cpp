@@ -282,6 +282,7 @@ CGameAnimationTypeCharacter::CGameAnimationTypeCharacter(USHORT animationID, BYT
                 m_heightCodeHelmet = "WQN";
                 m_heightCode = m_heightCodeHelmet;
             }
+            break;
         default:
             // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
             // __LINE__: 18029
@@ -440,6 +441,7 @@ CGameAnimationTypeCharacter::CGameAnimationTypeCharacter(USHORT animationID, BYT
             m_colorBlood = 34;
             m_bDetectedByInfravision = FALSE;
             m_nSndFreq = 5;
+            break;
         default:
             // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
             // __LINE__: 18218
@@ -753,7 +755,7 @@ void CGameAnimationTypeCharacter::CalculateFxRect(CRect& rFx, CPoint& ptReferenc
 // 0x6C62C0
 void CGameAnimationTypeCharacter::CalculateGCBoundsRect(CRect& rGCBounds, const CPoint& pos, const CPoint& ptReference, LONG posZ, LONG nWidth, LONG nHeight)
 {
-    if (MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
+    if (m_currentBamDirection > m_extendDirectionTest) {
         rGCBounds.left = ptReference.x + pos.x - nWidth;
     } else {
         rGCBounds.left = pos.x - ptReference.x;
@@ -1342,7 +1344,7 @@ CVidPalette* CGameAnimationTypeCharacter::GetAnimationPalette(BYTE range)
         // __LINE__: 19185
         UTIL_ASSERT(m_currentVidCell != NULL);
 
-        if (!m_falseColor) {
+        if (m_falseColor) {
             return &m_charPalette;
         }
 
@@ -1414,6 +1416,7 @@ void CGameAnimationTypeCharacter::GetAnimationResRef(CString& resRef, BYTE range
             && ((m_animationID & 0xF00) != 0x400
                 || (m_animationID & 0xF) == 0x2)) {
             resRef = m_heightCode + m_helmetResRef;
+            resRef.SetAt(1, 'P');
         }
         break;
     default:
@@ -1862,7 +1865,7 @@ void CGameAnimationTypeCharacter::SetColorEffectAll(BYTE effectType, COLORREF ti
         }
     }
 
-    if (m_currentVidCellHelmet != NULL) {
+    if (m_bEquipHelmet && m_currentVidCellHelmet != NULL) {
         for (BYTE colorRange = 0; colorRange < CVidPalette::NUM_RANGES; colorRange++) {
             SetColorEffect(effectType, colorRange | 0x30, tintColor, periodLength);
         }
@@ -1929,7 +1932,7 @@ void CGameAnimationTypeCharacter::SetColorRangeAll(BYTE rangeValue)
         }
     }
 
-    if (m_currentVidCellHelmet != NULL) {
+    if (m_bEquipHelmet && m_currentVidCellHelmet != NULL) {
         for (BYTE colorRange = 0; colorRange < CVidPalette::NUM_RANGES; colorRange++) {
             SetColorRange(colorRange | 0x30, rangeValue);
         }

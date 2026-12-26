@@ -8,6 +8,7 @@
 #include "CVidPalette.h"
 #include "IcewindCProjectileTargetMap.h"
 #include "IcewindCVisualEffect.h"
+#include "compat/exe_container.h"
 
 #include <set>
 #include <string>
@@ -102,7 +103,15 @@ public:
     /* 02DA */ LONG m_nHalfWidth;
     /* 02DE */ std::string m_sPuff;
     /* 02EE */ LONG field_2EE;
-    /* 02F2 */ std::vector<CPoint> m_puffPoints;
+    // The exe has one more 4-byte field at 0x2F2 here (between field_2EE and
+    // the vector); ours does not declare a member for it, so exe 0x2F2-0x2F5
+    // stays exe-only in the field map.  exe evidence for the vector base
+    // 0x2F6: Fire pushes the puff points via the insert helper with
+    // ecx = this+0x2F2 and container fields at +4/+8/+C (0x57A4BB/0x57A4E9
+    // -> 0x57AB70), and sub_88's puff loop walks [this+0x2F6] against
+    // [this+0x2FA] (0x57A99A/0x57A9A0).  m_nPuffSpacing stays at 0x302
+    // (idivl 0x302(%esi) at 0x579FA9).
+    /* 02F6 */ std::vector<CPoint> m_puffPoints;
     /* 0302 */ LONG m_nPuffSpacing;
     /* 0306 */ LONG m_nPuffSpeed;
     /* 030A */ LONG m_nPuffSpeedRandom;
@@ -162,7 +171,7 @@ public:
 
     // The ids this wave has already struck (exe std::set internals: _Myhead
     // 0x2BA, _Multi 0x2BE, NIL sentinel 0x8E28C8).
-    /* 02B6 */ std::set<DWORD> m_struckTargets;
+    /* 02B6 */ ExeSet<DWORD> m_struckTargets;
 
     /* 02C6 */ LONG m_tickCount;
     /* 02CA */ LONG m_strikePeriod;
@@ -192,7 +201,7 @@ public:
     // 0x2B2, _Multi 0x2B6, _Mysize 0x2BA, NIL sentinel 0x8D48B4, refcount
     // 0x8D48B0; native size 0x2BE). It is the last member, so the VC6-vs-ours
     // std::set size drift stays inside sizeof.
-    /* 02AE */ std::set<LONG> m_struckTargets;
+    /* 02AE */ ExeSet<LONG> m_struckTargets;
 };
 
 // The rebounding bolt (vtable 0x85101C, sizeof 0x2EC): the older,
@@ -362,11 +371,8 @@ public:
 // (its scalar body 0x5803E0 is the compiler's member teardown: the loop
 // sound's CSound dtor first at +0x310, then the wall tracker's map at
 // +0x2B4, spelled implicitly by ours), slot 0x0C AIUpdate 0x580550, slot
-// 0x6C Fire 0x580600, and slot 0x70 OnArrival 0x5820B0 (ported below,
-// shared with the Wall of Fire). AIUpdate and Fire are not ported and are
-// not declared — a declared-but-undefined virtual would become the key
-// function and leave the vtable unemitted — so the class inherits the base
-// virtuals for them.
+// 0x6C Fire 0x580600, and slot 0x70 OnArrival 0x5820B0 (shared with the
+// Wall of Fire).
 class CProjectileWallOfMoonlight : public CProjectileSingleTarget {
 public:
     // 0x5802B0. Binds the WoMoonX wall through the base, constructs the
@@ -380,6 +386,9 @@ public:
     // gates cleared along with field_1DE and the byte at +0x2A0, and the
     // AFT_P21 fire sound looped.
     CProjectileWallOfMoonlight();
+    /* 0000 */ ~CProjectileWallOfMoonlight() override; // 0x5803E0
+    /* 000C */ void AIUpdate() override; // 0x580550
+    /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override; // 0x580600
 
     // 0x5820B0 (the same function the Wall of Fire's vtable carries at
     // 0x70). On arrival the wall starts its ARE_P22 loop once — fire and
@@ -407,10 +416,8 @@ public:
 // (0x850CAC) over the family's 34 — slot 0x00's deleting dtor 0x580CC0
 // (its scalar body 0x580CE0 is the compiler's member teardown walking
 // the base tracker map at +0x2AE, spelled implicitly by ours) and slot
-// 0x70 OnArrival 0x580E10 (the same base slot the two walls override;
-// not ported). Neither is declared — a declared-but-undefined virtual
-// would become the key function and leave the vtable unemitted — so the
-// class inherits the base virtuals for them.
+// 0x70 OnArrival 0x580E10 (the same base slot the two walls override).
+// Each of Mordenkainen's Force Missiles is one (types 324-330 fire them).
 class CProjectile851554 : public CProjectileSingleTarget {
 public:
     // 0x580C00. Binds the MFMissT travel cell through the base, then
@@ -423,6 +430,7 @@ public:
     // copy-from-back on the visual effect, the height gate raised along
     // with the +0x1C2 flag, and the TRA_55 fire sound.
     CProjectile851554();
+    /* 0070 */ void OnArrival() override; // 0x580E10
 
     // The base strike tracker the ctor arms (the only added member — no
     // loop sound's CSound in this class: owner +0x2B2, service period
@@ -447,10 +455,12 @@ public:
     // segment count and gives the beam its ten-tick lifespan.
     CProjectile8515DC();
 
-    // Four slots differ from the base vtable — dtor 0x579B10 (slot 0),
-    // AIUpdate 0x5811B0 (slot 3), Render 0x581520 (slot 19), Fire 0x581170
-    // (slot 27) — and stay undeclared here (not ported), so the class
-    // inherits the base's virtuals everywhere else.
+    // Four slots differ from the base vtable — dtor 0x579B10 (slot 0) and
+    // these three.
+    /* 000C */ void AIUpdate() override; // 0x5811B0
+    /* 004C */ void Render(CGameArea* pArea, CVidMode* pVidMode, int nSurface) override; // 0x581520
+    /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override; // 0x581170
+
     /* 02AE */ BYTE m_lifeSpan;
     /* 02AF */ BYTE m_nSegments;
     /* 02B0 */ LONG m_deltaZ;
@@ -466,9 +476,7 @@ public:
 // wall tracker's map walk at +0x2B4, spelled implicitly by ours), slot
 // 0x0C AIUpdate 0x581F40, slot 0x6C Fire 0x581FF0, and slot 0x70
 // OnArrival 0x5820B0 — the same shared override the moonlight wall
-// carries. AIUpdate and Fire are not ported and are not declared — a
-// declared-but-undefined virtual would become the key function and leave
-// the vtable unemitted — so the class inherits the base virtuals for them.
+// carries.
 class CProjectileWallOfFire : public CProjectileSingleTarget {
 public:
     // 0x581CA0. Statement-for-statement the moonlight wall's ctor with
@@ -482,6 +490,9 @@ public:
     // visual effect, both height gates cleared along with field_1DE, and
     // the AFT_P21 fire sound looped.
     CProjectileWallOfFire();
+    /* 0000 */ ~CProjectileWallOfFire() override; // 0x581DD0
+    /* 000C */ void AIUpdate() override; // 0x581F40
+    /* 006C */ void Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType) override; // 0x581FF0
 
     // 0x5820B0, the same body as the moonlight wall's (see
     // CProjectileWallOfMoonlight::OnArrival); both vtables hold this one

@@ -90,13 +90,51 @@ void CAITrigger::Read(const CString& sData)
 
     CString v1 = CAIUtil::ReadTo(sMutableData, CString("OB\n"), FALSE);
 
-    sscanf(v1,
-        "%d %d %d %d %d ",
-        &m_triggerID,
-        &m_specificID,
-        &m_flags,
-        &m_specific2,
-        &m_specific3);
+    // exe fmt literal is "%d %ld %ld %ld %ld " (0x420EA0), straight into the
+    // members. Where long is 4 bytes (Win32, Win64, Linux x86) ours does the
+    // same; the %d into the SHORT m_triggerID writes 4 bytes, bytes 2-3
+    // landing in m_specificID (packed at +0x02), which the next %ld then
+    // overwrites -- all inside the object, as in the exe.
+    if constexpr (sizeof(long) == sizeof(LONG)) {
+        sscanf(v1,
+            "%d %ld %ld %ld %ld ",
+            reinterpret_cast<int*>(&m_triggerID),
+            reinterpret_cast<long*>(&m_specificID),
+            reinterpret_cast<long*>(&m_flags),
+            reinterpret_cast<long*>(&m_specific2),
+            reinterpret_cast<long*>(&m_specific3));
+    } else {
+        // LP64: %ld would write 8 bytes into each 4-byte LONG, so scan
+        // through ints and store only the fields sscanf filled, leaving the
+        // rest as they were (the exe's sscanf leaves unscanned members alone).
+        int nTriggerID = 0;
+        int nSpecificID = 0;
+        int nFlags = 0;
+        int nSpecific2 = 0;
+        int nSpecific3 = 0;
+        int nScanned = sscanf(v1,
+            "%d %d %d %d %d ",
+            &nTriggerID,
+            &nSpecificID,
+            &nFlags,
+            &nSpecific2,
+            &nSpecific3);
+        if (nScanned >= 1) {
+            m_triggerID = static_cast<SHORT>(nTriggerID);
+        }
+        if (nScanned >= 2) {
+            m_specificID = nSpecificID;
+        }
+        if (nScanned >= 3) {
+            m_flags = nFlags;
+        }
+        if (nScanned >= 4) {
+            m_specific2 = nSpecific2;
+        }
+        if (nScanned >= 5) {
+            m_specific3 = nSpecific3;
+        }
+    }
 
     m_string1 = CAIUtil::ReadBetween(sMutableData, CString('"'));
     m_string2 = CAIUtil::ReadBetween(sMutableData, CString('"'));

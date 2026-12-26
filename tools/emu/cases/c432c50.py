@@ -185,7 +185,7 @@ CASE = {
         'new': 0x7FC95B,
         'new_ours': ('map', '??_U@YAPAXI@Z'),
         'del': 0x7FC984,
-        'del_ours': ('map', '??3@YAXPAXI@Z'),
+        'del_ours': ('map', '??_V@YAXPAX@Z'),
         'ctd': 0x7FCC1A,
         'ctd_ours': ('map', '??1CString@@QAE@XZ'),
         # ours-only: see Masks

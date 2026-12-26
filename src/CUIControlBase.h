@@ -6,6 +6,7 @@
 #include "BalDataTypes.h"
 
 class CUIPanel;
+class CVidFont;
 
 // The exe lays CUIControl out packed to 2: the ctor (0x4D23B0) stores
 // m_pPanel as a dword at +0x6 -- unaligned, immediately after the byte at
@@ -78,5 +79,28 @@ public:
     /* 004E */ CString m_sKey; // #guess
 };
 #pragma pack(pop)
+
+// NOTE: Not in the original. A control's lines of text are written on the main
+// AI thread (an effect that runs out updates the character screen) while the
+// main thread draws them, and assigning a CString frees the old characters.
+// The drawing works on a copy, and a new text is built apart and then moved in,
+// both under one lock that is never held while anything else is locked.
+class CUITextLines {
+public:
+    CUITextLines(const CString* pText, const SHORT& nTextLines);
+    ~CUITextLines();
+    CUITextLines(const CUITextLines&) = delete;
+    CUITextLines& operator=(const CUITextLines&) = delete;
+
+    SHORT GetCount() const { return m_nLines; }
+    const CString& operator[](INT nLine) const { return m_pLines[nLine]; }
+
+    // CUtil::SplitString into `pText` and `nTextLines`.
+    static void Split(CVidFont* pFont, const CString& sText, WORD nLineLength, BYTE nMaxLines, CString* pText, SHORT& nTextLines);
+
+private:
+    CString* m_pLines;
+    SHORT m_nLines;
+};
 
 #endif /* CUICONTROLBASE_H_ */

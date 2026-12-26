@@ -69,11 +69,14 @@ namespace {
                 // through the same presentation.
                 SDL_SetRenderLogicalPresentation(renderer_, textureWidth_, textureHeight_,
                     letterbox ? SDL_LOGICAL_PRESENTATION_LETTERBOX : SDL_LOGICAL_PRESENTATION_STRETCH);
+                // A composition region leaves the texture nearest (below);
+                // the whole frame is drawn with the mode it was made with.
+                SDL_SetTextureScaleMode(texture_, textureScaleMode_);
                 Clear();
                 SDL_RenderTexture(renderer_, texture_, nullptr, nullptr);
                 int ow = 0;
                 int oh = 0;
-                if (SDL_GetCurrentRenderOutputSize(renderer_, &ow, &oh)) {
+                if (SDL_GetRenderOutputSize(renderer_, &ow, &oh)) {
                     const SDL_FRect d = WholeFrameRect(textureWidth_, textureHeight_, ow, oh, letterbox);
                     Place(region.frame, d, region.ui);
                 }
@@ -94,7 +97,7 @@ namespace {
             int oh = 0;
             int ww = 0;
             int wh = 0;
-            if (SDL_GetCurrentRenderOutputSize(renderer_, &ow, &oh) && SDL_GetWindowSize(window_, &ww, &wh) && ww > 0 && wh > 0) {
+            if (SDL_GetRenderOutputSize(renderer_, &ow, &oh) && SDL_GetWindowSize(window_, &ww, &wh) && ww > 0 && wh > 0) {
                 px = static_cast<float>(ow) / static_cast<float>(ww);
                 py = static_cast<float>(oh) / static_cast<float>(wh);
             }
@@ -107,7 +110,7 @@ namespace {
 
         bool OutputSize(int* w, int* h) override
         {
-            return frameReady_ && renderer_ && SDL_GetCurrentRenderOutputSize(renderer_, w, h) && *w > 0 && *h > 0;
+            return frameReady_ && renderer_ && SDL_GetRenderOutputSize(renderer_, w, h) && *w > 0 && *h > 0;
         }
 
         // The overlay as one texture the output's size, premultiplied,
@@ -223,9 +226,12 @@ namespace {
                 texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
                 if (!texture_)
                     return false;
-                // Scaled frames keep their pixels square and sharp.
+                // Scaled frames keep their pixels square and sharp; at
+                // Scale 1 the texture keeps SDL's default.
                 if (windowScale > 1)
                     SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
+                if (!SDL_GetTextureScaleMode(texture_, &textureScaleMode_))
+                    textureScaleMode_ = windowScale > 1 ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR;
                 textureWidth_ = width;
                 textureHeight_ = height;
             }
@@ -266,6 +272,8 @@ namespace {
         SDL_Texture* texture_ = nullptr;
         int textureWidth_ = 0;
         int textureHeight_ = 0;
+        // The scale mode texture_ was made with (EnsureTexture).
+        SDL_ScaleMode textureScaleMode_ = SDL_SCALEMODE_LINEAR;
         bool frameReady_ = false;
         bool cleared_ = false;
         SDL_Texture* overlayTexture_ = nullptr;

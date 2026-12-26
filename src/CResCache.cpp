@@ -31,9 +31,16 @@ CResCache::CResCache()
     InitializeCriticalSection(&m_criticalSection);
 }
 
-// #binary-identical
 // 0x78C020
 CResCache::~CResCache()
+{
+    RemoveAllEntries();
+    DeleteCriticalSection(&m_criticalSection);
+}
+
+// iwd2r: the body of ~CResCache, so that ~CDimm can run it while the key
+// table still exists.
+void CResCache::RemoveAllEntries()
 {
     EnterCriticalSection(&m_criticalSection);
 
@@ -59,7 +66,6 @@ CResCache::~CResCache()
     m_nAvailableCacheSize = m_nCacheSize;
 
     LeaveCriticalSection(&m_criticalSection);
-    DeleteCriticalSection(&m_criticalSection);
 }
 
 // 0x78C130
@@ -215,11 +221,18 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
 
     field_118 = 0;
 
+    // A file larger than the whole cache is not copied (0x78C5C7).
+    if (m_nCacheSize < nSize) {
+        input.Close();
+        return FALSE;
+    }
+
     if (GetUnusedSize() < nSize) {
         FlushCache(nSize);
         if (GetUnusedSize() < nSize) {
+            // Both grow by the shortfall (0x78C616, 0x78C618).
             int v1 = nSize - GetUnusedSize();
-            m_nCacheSize += v1 + m_nAvailableCacheSize;
+            m_nCacheSize += v1;
             m_nAvailableCacheSize += v1;
             if (GetUnusedSize() < nSize) {
                 m_nCacheSize -= v1;
@@ -241,7 +254,7 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
     }
 
     if (!output.Open(sDstFileName, CFile::OpenFlags::modeWrite | CFile::OpenFlags::modeCreate | CFile::OpenFlags::typeBinary, NULL)) {
-        delete pBuffer;
+        delete[] pBuffer;
         input.Close();
         return FALSE;
     }
@@ -269,13 +282,13 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
                 DWORD nCompressedChunkSize = chunkHeader[1];
 
                 if (nBufferSize < nUncompressedChunkSize) {
-                    delete pBuffer;
+                    delete[] pBuffer;
 
                     nBufferSize = nUncompressedChunkSize;
                     pBuffer = new BYTE[nBufferSize];
                     if (pBuffer == NULL) {
                         if (pCompressedBuffer != NULL) {
-                            delete pCompressedBuffer;
+                            delete[] pCompressedBuffer;
                         }
                         return FALSE;
                     }
@@ -283,13 +296,13 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
 
                 if (nCompressedBufferSize < nCompressedChunkSize) {
                     if (pCompressedBuffer != NULL) {
-                        delete pCompressedBuffer;
+                        delete[] pCompressedBuffer;
                     }
 
                     nCompressedBufferSize = max(nCompressedChunkSize, 1024);
                     pCompressedBuffer = new BYTE[nCompressedBufferSize];
                     if (pCompressedBuffer == NULL) {
-                        delete pBuffer;
+                        delete[] pBuffer;
                         return FALSE;
                     }
                 }
@@ -298,8 +311,8 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
                 if (nBytesRead != nCompressedChunkSize) {
                     field_118 = 1;
 
-                    delete pCompressedBuffer;
-                    delete pBuffer;
+                    delete[] pCompressedBuffer;
+                    delete[] pBuffer;
 
                     return FALSE;
                 }
@@ -320,8 +333,9 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
         }
 
         if (field_118 == 1) {
+            // The progress stays where it is: 0x78C926 reads it and 0x78C943
+            // stores the same value back.
             nTotalBytesRead = nTotalBytesToRead;
-            g_pChitin->cProgressBar.m_nActionProgress = nTotalBytesRead;
         } else {
             nTotalBytesRead += nBytesRead;
             g_pChitin->cProgressBar.m_nActionProgress += nBytesRead;
@@ -341,14 +355,21 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
 
     field_114 = 0;
 
+    // NOTE: Portability: the original catches the CFileException of a failed
+    // write (disk full) inside the loop (0x78C853, 0x78C8E4) and gives the
+    // copy up; asked once here, so the tail below removes the part copied.
+    if (!output.WriteOk()) {
+        field_118 = 1;
+    }
+
     input.Close();
     output.Close();
 
     if (pCompressedBuffer != NULL) {
-        delete pCompressedBuffer;
+        delete[] pCompressedBuffer;
     }
 
-    delete pBuffer;
+    delete[] pBuffer;
 
     if (field_118 == 1) {
         CFile::Remove(sDstFileName);
@@ -601,7 +622,16 @@ BOOL CResCache::RefreshStatus(const CString& sDirName)
     LeaveCriticalSection(&m_criticalSection);
 
     for (unsigned int k = 0; k < g_pChitin->cDimm.m_nResFiles; k++) {
-        if (!g_pChitin->cDimm.m_cKeyTable.m_bInitialized && k >= g_pChitin->cDimm.m_cKeyTable.m_nResFiles) {
+        // exe 0x78D2B5-0x78D2BD: mov ecx,[chitin+0x78E]; test ecx,ecx;
+        // je 0x78D1C0 -- the !initialized check returns FALSE on its own.
+        if (!g_pChitin->cDimm.m_cKeyTable.m_bInitialized) {
+            return FALSE;
+        }
+        // exe 0x78D2C3-0x78D2C9: cmp ebp,[chitin+0x796]; jae 0x78D1C0 --
+        // the range check returns FALSE on its own (the previous single
+        // && condition only failed when BOTH held and then still walked
+        // the entries array when the table was uninitialized).
+        if (k >= g_pChitin->cDimm.m_cKeyTable.m_nResFiles) {
             return FALSE;
         }
 

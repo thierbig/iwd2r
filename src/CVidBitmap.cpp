@@ -5,6 +5,7 @@
 #include "CVidInf.h"
 #include "CVideo3d.h"
 #include "render/api.h"
+#include "render/portrait_art.h"
 
 // 0x7B2A40
 CVidBitmap::CVidBitmap()
@@ -344,6 +345,10 @@ BOOL CVidBitmap::RenderDirect(INT nSurface, INT x, INT y, const CRect& rClip, DW
         }
 
         g_pChitin->GetCurrentVideoMode()->UnLockSurface(nSurface, ddsd.lpSurface);
+
+        // DEVIATION: the HD pack's portraits (render/portrait_art.h); nothing
+        // without a pack.
+        render::portrait_art::Drawn(*this, nSurface, x, y, rSurface, dwFlags);
     }
 
     if (!bDemanded) {
@@ -969,7 +974,7 @@ BOOL CVidBitmap::BltBmp8To32(DWORD* pSurface, LONG lPitch, BYTE* pData, const CS
             *pSurface++ = rgbTempPal[*pData++];
         }
 
-        pSurface += -bmpSize.cx - lPitch / 4;
+        pSurface = (DWORD*)((BYTE*)pSurface - (lPitch + bmpSize.cx * 4));
         pData += nDataJump;
     }
 
@@ -1010,7 +1015,10 @@ BOOL CVidBitmap::BltBmp24To32(DWORD* pSurface, LONG lPitch, BYTE* pData, const C
                 pData += 3;
             }
 
-            pSurface += -bmpSize.cx - lPitch / 4;
+            // 0x7CD6E8 computes the row stride with `sar eax, 2` (floor division)
+            // and the tail 0x7CD7D1-0x7CD7DB steps back by that many dwords, so
+            // a negative pitch must floor, not truncate toward zero.
+            pSurface += -bmpSize.cx - (lPitch >> 2);
             pData += nDataJump;
         }
     } else {
@@ -1020,7 +1028,10 @@ BOOL CVidBitmap::BltBmp24To32(DWORD* pSurface, LONG lPitch, BYTE* pData, const C
                 pData += 3;
             }
 
-            pSurface += -bmpSize.cx - lPitch / 4;
+            // 0x7CD7FE folds the row stride in bytes (`lea ecx, [eax + ecx * 4]`,
+            // i.e. lPitch + cx * 4) and the tail 0x7CD849 subtracts that BYTE
+            // count, so the pointer rewind is unaligned-safe byte math.
+            pSurface = (DWORD*)((BYTE*)pSurface - (lPitch + bmpSize.cx * 4));
             pData += nDataJump;
         }
     }
@@ -1277,8 +1288,9 @@ BOOL CVidBitmap::Render3d(INT x, INT y, const CRect& rClip, DWORD dwFlags, BOOLE
     BYTE* pData = pRes->GetImageData(m_bDoubleSize);
     m_nBitCount = pRes->GetBitDepth();
 
+    // 0x7C6C07: asks the resource itself, which is demanded already.
     CSize bmpSize;
-    GetImageDimensions(bmpSize, m_bDoubleSize);
+    pRes->GetImageDimensions(bmpSize, m_bDoubleSize);
 
     INT nBytesPerPixel;
     switch (m_nBitCount) {
@@ -1347,8 +1359,9 @@ BOOL CVidBitmap::Render3d(INT x, INT y, const CRect& rClip, DWORD dwFlags, BOOLE
                     dwFlags);
                 break;
             case 24:
+                // 0x7C6E55: either one is enough.
                 if ((dwFlags & 0xFFFF0000) != 0
-                    && g_pChitin->GetCurrentVideoMode()->ApplyBrightnessContrast(RGB(128, 128, 128)) != RGB(128, 128, 128)) {
+                    || g_pChitin->GetCurrentVideoMode()->ApplyBrightnessContrast(RGB(128, 128, 128)) != RGB(128, 128, 128)) {
                     bResult = BltBmp24To32Tint(&(CVideo3d::texImageData[lTilePitch * (tileSize.cy - 1) / CVidTile::BYTES_PER_TEXEL]),
                         lTilePitch,
                         pTileData,
@@ -1371,7 +1384,8 @@ BOOL CVidBitmap::Render3d(INT x, INT y, const CRect& rClip, DWORD dwFlags, BOOLE
             }
 
             if (!bResult) {
-                if (bDemanded) {
+                // 0x7C703A: give back only our own demand.
+                if (!bDemanded) {
                     pRes->Release();
                 }
                 return FALSE;

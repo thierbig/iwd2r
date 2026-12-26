@@ -62,7 +62,7 @@ namespace {
 
 bool IsTag(uint8_t value)
 {
-    return value != 0x00 && value != 0xFF && value != 0x7F && value != 0x80;
+    return value > 0x01 && value != 0xFF && value != 0x7F && value != 0x80;
 }
 
 uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)

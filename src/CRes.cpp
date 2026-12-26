@@ -73,6 +73,10 @@ void* CRes::Demand()
             CSingleLock lock(&field_20, FALSE);
             lock.Lock(INFINITE);
 
+            // The exe returns the pointer it reads under the lock (0x77E3FF): the
+            // other thread may have uncompressed and freed the earlier one.
+            pData = m_pData;
+
             unsigned char* pBytes = reinterpret_cast<unsigned char*>(m_pData);
             if (*(pBytes + 3) == 'C') {
                 DWORD nSizeNew = *(reinterpret_cast<DWORD*>(pBytes + 8)) + 1;

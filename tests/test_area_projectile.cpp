@@ -19,6 +19,7 @@
 #include "CDimmKeyTable.h"
 #include "CInfGame.h"
 #include "CProjectileArea.h"
+#include "CProjectileSingleTarget.h"
 #include "CSound.h"
 #include "CSoundMixer.h"
 #include "CVidMode.h"
@@ -294,14 +295,16 @@ TEST_CASE("area tick (0x56FAF0): the looping gate reads the third explosion's so
     proj.m_nDuration = 10;
     proj.m_explosion2.m_sound = "BBB00002";
     proj.m_explosion3.m_sound = "CCC00003";
-    // OnArrival's channel state without the mixer machinery (SetChannel
-    // needs an initialized mixer): the area id must match the mixer's
-    // active area or Play returns before storing the coordinates, and a
-    // negative mixer listener x takes Play's early range-volume arm
-    // (src/CSound.cpp:709) so the pan/range division never runs on the
+    // OnArrival's channel state without the mixer machinery: Play(x,y,z)
+    // proceeds only when m_bMixerInitialized is set (the exe guard at
+    // 0x7A9DBC returns FALSE on a zeroed mixer), so set it, match the area
+    // id with the mixer's active area, and give the mixer a negative
+    // listener x so Play takes its early range-volume arm
+    // (src/CSound.cpp:709) and the pan/range division never runs on the
     // zeroed mixer's m_nPanRange.
     proj.m_loopingSound.m_nArea = reinterpret_cast<DWORD_PTR>(proj.m_pArea);
     CSoundMixer* pMixer = static_cast<CSoundMixer*>(CSound::m_pSoundMixer);
+    pMixer->m_bMixerInitialized = TRUE;
     pMixer->m_nActiveArea = reinterpret_cast<DWORD_PTR>(proj.m_pArea);
     pMixer->m_nXCoordinate = -1;
     proj.m_loopingSound.m_nXCoordinate = -77;
@@ -345,4 +348,38 @@ TEST_CASE("area tick (0x56FAF0): an empty third sound leaves the loop silent", "
     CHECK(proj.m_loopingSound.m_nYCoordinate == 0);
     CHECK(proj.m_nTriggerCountdown == 1);
     CHECK(proj.m_nDuration == 9);
+}
+
+// The walls of moonlight and fire: each class allows one wall at a time and
+// counts it; the destructor takes it off (0x5803E0, 0x581DD0). A wall that
+// cannot be placed (0x580600, 0x581FF0) deletes itself and the counter is as
+// before; the original leaks it.
+template <class Wall>
+static void CheckWallCounter(int& nWalls)
+{
+    AreaFixture fixture;
+
+    nWalls = 2;
+    delete new Wall();
+    CHECK(nWalls == 1);
+    delete new Wall();
+    CHECK(nWalls == 0);
+    delete new Wall();
+    CHECK(nWalls == 0);
+
+    // The second wall.
+    nWalls = 1;
+    (new Wall())->Fire(NULL, CGameObjectArray::INVALID_INDEX, CGameObjectArray::INVALID_INDEX, CPoint(700, 650), 0, 0);
+    CHECK(nWalls == 1);
+
+    // The first, whose caster is gone.
+    nWalls = 0;
+    (new Wall())->Fire(NULL, CGameObjectArray::INVALID_INDEX, CGameObjectArray::INVALID_INDEX, CPoint(700, 650), 0, 0);
+    CHECK(nWalls == 0);
+}
+
+TEST_CASE("wall_counter: one wall at a time, taken off by its destructor", "[areaprojectile]")
+{
+    CheckWallCounter<CProjectileWallOfMoonlight>(CInfGame::dword_8E52EC);
+    CheckWallCounter<CProjectileWallOfFire>(CInfGame::dword_8E52F0);
 }

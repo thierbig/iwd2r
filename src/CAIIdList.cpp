@@ -35,7 +35,7 @@ CAIIdList::~CAIIdList()
     m_idList.RemoveAll();
 
     if (m_faster) {
-        delete m_pIdArray;
+        delete[] m_pIdArray;
     }
 }
 
@@ -55,7 +55,13 @@ void CAIIdList::LoadList(BOOL faster)
         pRes->Release();
 
         CString line;
-        CString remainingText = CAIUtil::ReadAfterChar(text, '\n');
+        CString remainingText;
+        // 0x40A56F ReadAfterChar writes an sret temp; 0x40A584 assigns it
+        // into remainingText via CString::operator=(const CString&)
+        // (0x7FCD07) and 0x40A594 destroys the temp. The exe declares the
+        // variable and assigns; direct-initialization would copy-elide
+        // the operator= call away.
+        remainingText = CAIUtil::ReadAfterChar(text, '\n');
         while (remainingText.GetLength() > 0) {
             line = CAIUtil::ReadToChar(remainingText, '\n');
             remainingText = CAIUtil::ReadAfterChar(remainingText, '\n');

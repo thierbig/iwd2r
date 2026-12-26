@@ -64,6 +64,14 @@ target_include_directories(miniaudio INTERFACE "${miniaudio_SOURCE_DIR}")
 
 add_subdirectory(third_party/zlib)
 
+if(NOT MSVC)
+    # The engine was written for VC6, which neither treats signed overflow as
+    # impossible nor assumes that pointers of different types never alias. The
+    # code relies on both (wrapping timers and hashes, records read through
+    # casts), so GCC and Clang must not optimise on those assumptions.
+    add_compile_options(-fwrapv -fno-strict-aliasing)
+endif()
+
 enable_testing()
 list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
 include(Catch)
@@ -97,6 +105,18 @@ target_include_directories(iwd2r_engine PRIVATE
     "${PROJECT_SOURCE_DIR}"
     ${ZLIB_INCLUDE_DIRS})
 target_link_libraries(iwd2r_engine PRIVATE iwd2r_compat iwd2r_platform ${ZLIB_LIBRARIES})
+# Typo-class warnings are errors even in the decompiled engine: an assignment
+# used as a condition (`if (rc = SUCCESS)`) leaked a container's deny and froze
+# the game after looting (0x5B8180). GCC/Clang report it under -Wparentheses
+# (which also asks for brackets around mixed && / || and shift / bitwise
+# precedence, spelled out in src/ so the flag stays clean); MSVC as C4706.
+if(MSVC)
+    target_compile_options(iwd2r_engine PRIVATE /w14706 /we4706)
+else()
+    # A function that falls off its end is worse here than under VC6, which
+    # returned whatever EAX held: GCC and Clang drop the rest of the code.
+    target_compile_options(iwd2r_engine PRIVATE -Werror=parentheses -Werror=return-type)
+endif()
 
 # The game. A console program for now, so the smoke run's stdout is visible on
 # Windows too.

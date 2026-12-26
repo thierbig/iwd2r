@@ -1,8 +1,8 @@
 ---
 address: 0x5EFAA0
 name: FUN_005efaa0
-exemption: "writes the selected character's text sheet; checked by tests/test_ui_misc.cpp [uimisc][character]"
-kind: read-only
+kind: trace
+trace_source: emu c5efaa0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:4380e9559a2f17bb97c9de8c7ec2379e901b59d7dd78c9f80050fcc747d5f3c8 at:794fc6ae80c7 sets=3 equal=3
 ghidra_version: 12.1.4
 ---
 
@@ -65,3 +65,16 @@ sLabel, const char* format, INT nValue, BYTE bIndent)` (__cdecl): as
 export).
 
 Tests: through the text character sheet tests in tests/test_ui_misc.cpp.
+
+3 sets, found by the search in that module; they reach 7 of the 7
+basic blocks of the original.
+Every block is reached. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
+
+## Emulation
+
+- `draw-0`: EQUAL
+- `draw-1`: EQUAL
+- `draw-2`: EQUAL
+
+Case module: tools/emu/cases/c5efaa0.py

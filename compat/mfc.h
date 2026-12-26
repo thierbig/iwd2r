@@ -62,10 +62,10 @@
 #define VERIFY(x) ((void)(x))
 #define AFX_INLINE inline
 
-// MFC's release-build check: any non-null address is valid.
-inline BOOL AfxIsValidAddress(const void* address, UINT bytes, BOOL readWrite = TRUE)
-{
-    (void)bytes;
-    (void)readWrite;
-    return address != NULL ? TRUE : FALSE;
-}
+// MFC's release-build check: any non-null address is valid. The definition
+// lives out-of-line in win_types.cpp (like MFC's real copy, exe 0x7FB089):
+// with the body visible here MSVC dropped every call whose result was
+// unused -- all four DumpAll validate loops vanished, while the exe calls
+// its MFC copy out-of-line (DumpAll exe 0x785FB0: calls at 0x785FCE /
+// 0x785FF9 / 0x786021 / 0x786049).
+BOOL AfxIsValidAddress(const void* address, UINT bytes, BOOL readWrite = TRUE);

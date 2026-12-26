@@ -17,20 +17,21 @@ tools/emu/cases/, and tools/oracle.py's `emu` subcommand drives this module
 through the emulation venv's interpreter ($IWD2R_HOME/emu-venv).
 """
 
+import os
 import struct
 
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UcError
 from unicorn.x86_const import (
     UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_EIP,
     UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS, UC_X86_REG_FS,
-    UC_X86_REG_GDTR,
+    UC_X86_REG_GDTR, UC_X86_REG_FPCW,
 )
 
 IMAGE_BASE = 0x400000
 # scratch regions sit above the largest image (ours spans ~0x102c000)
 STACK_LO, STACK_SZ = 0x10000000, 0x00100000
 HEAP_LO, HEAP_SZ = 0x11000000, 0x00100000
-BLK_LO, BLK_SZ = 0x12000000, 0x00010000
+BLK_LO, BLK_SZ = 0x12000000, 0x00020000
 TIB_LO = 0x7FF9E000
 RET_MAGIC = 0x60000000       # emu_start() until-address; never executed
 STUB_PAGE = 0x61000000       # address space for IAT-slot stub redirects
@@ -44,7 +45,7 @@ HEAP_BUMP0 = HEAP_LO + 0x1000
 BLK_PTR = [BLK_LO]           # bump cursor for this/args/sentinel blocks
 
 # fixed sentinel object addresses (inputs; never dereferenced by stubs)
-SENT = {'anim': BLK_LO + 0x8000, 'shadow': BLK_LO + 0x9000, 'vidcell': BLK_LO + 0xA000}
+SENT = {'anim': BLK_LO + 0x18000, 'shadow': BLK_LO + 0x19000, 'vidcell': BLK_LO + 0x1A000}
 
 
 def blk_alloc(size):
@@ -148,12 +149,32 @@ class Machine:
     that is pushed by value).  Every x86 argument push here is 4 bytes.
     """
 
-    def __init__(self, side, pe, entry, conv, this_addr, this_size, arg_blocks):
+    def __init__(self, side, pe, entry, conv, this_addr, this_size, arg_blocks,
+                 sents=None):
         self.side, self.pe, self.entry, self.conv = side, pe, entry, conv
         self.this_addr, self.this_size = this_addr, this_size
         self.arg_blocks = arg_blocks
+        # per-machine normalization sentinels ({key: addr}): own-image data
+        # addresses a side pushes by value (e.g. CVidPalette::Realize's
+        # rgbTempPal -- exe literal 0x9064F8 vs ours' map-resolved static).
+        # Checked in _norm before every region test; module SENT cannot
+        # hold one key for both lanes because both machines exist (and
+        # normalize) before either starts.
+        self.sents = dict(sents or {})
         self.writes = []                      # (region, offset, size, value)
         self.calls = []                       # [name, [norm args], ret, inline_ok]
+        # last-executed PCs ring buffer, only when EMU_DEBUG_TRACE is set
+        # (a Unicorn code hook on every instruction is far too slow to pay
+        # for outside an error hunt); printed by run_case's ERROR path.
+        # EMU_DEBUG_TRACE=/path dumps the FULL history to that file instead
+        # (unwinding a derailment needs more than the 64-PC ring).
+        val = os.environ.get('EMU_DEBUG_TRACE')
+        self._trace = [] if val else None
+        self._trace_file = val if (val and '/' in val) else None
+        # Callables run after a normal return; each gives [name, decoded] for
+        # the end of the compared call stream.  For a result whose bytes hold
+        # pointers (an object with a CString in it), compared by content.
+        self.at_end = []
         self.ret = None
         self.error = None
         self.bump = HEAP_BUMP0
@@ -200,6 +221,12 @@ class Machine:
         uc.reg_write(UC_X86_REG_ES, 0x10)
         uc.reg_write(UC_X86_REG_SS, 0x10)                   # B=1: 32-bit stack, no 64K wrap
         uc.reg_write(UC_X86_REG_FS, 0x18)                   # selector for entry 3
+        # Unicorn's reset FPU control word is 0x0000 (no exception masks). A real
+        # Windows thread starts with CW=0x027F (all masks set), and the CRT's
+        # exception-aware _ftol2 relies on it: iwd2.exe 0x7EA074 -> 0x7F3726 does
+        # fstcw and treats a clear precision-mask bit as "unmasked inexact" and
+        # throws (_invalid_parameter, 0x7f2f4f). Give both machines the startup CW.
+        uc.reg_write(UC_X86_REG_FPCW, 0x027F)
         for _, addr, size, _ in self.arg_blocks:
             uc.mem_write(addr, b'\0' * size)
         uc.mem_write(self.this_addr, b'\0' * self.this_size)
@@ -210,6 +237,7 @@ class Machine:
         self.stubs = {}                                    # hook addr -> spec
         self.watch = {}                                    # addr -> spec
         self._retseq = {}                                  # hook addr -> next 'rets' index
+        self._flagseq = {}                        # (hook addr, flip idx) -> call count
         self.icount = 0
         self.terminated = None        # noreturn stub: (name, [args]) at stop (fix 3)
         uc.hook_add(UC_HOOK_CODE, self._on_code)
@@ -293,6 +321,8 @@ class Machine:
             self.error = f'instruction budget exhausted (icount={self.icount})'
             return
         self.ret = uc.reg_read(UC_X86_REG_EAX)
+        for decode in self.at_end:
+            self.calls.append([*decode(), None, False])
 
     # -- hooks ---------------------------------------------------------------
     def _region(self, addr):
@@ -313,6 +343,10 @@ class Machine:
 
     def _rec_write(self, addr, size, value):
         region, off = self._region(addr)
+        if region == 'heap':
+            hm = getattr(self, 'heap_map', None)
+            if hm is not None:
+                off = hm(off) if callable(hm) else hm.get(off, off)
         self.writes.append((region, off, size, value & ((1 << (size * 8)) - 1)))
 
     def _rec_write_bytes(self, addr, data):
@@ -327,6 +361,12 @@ class Machine:
         self._rec_write(addr, size, value)
 
     def _norm(self, v):
+        # per-machine sentinels first: exact matches on addresses that live
+        # in each side's OWN image (.data), so no region check can claim
+        # them -- see Machine.__init__'s sents comment.
+        for k, s in self.sents.items():
+            if v == s:
+                return 'sent:' + k
         if STACK_LO <= v < STACK_LO + STACK_SZ:
             return 'STACK*'
         if HEAP_LO <= v < HEAP_LO + HEAP_SZ:
@@ -390,6 +430,10 @@ class Machine:
 
     def _on_code(self, uc, addr, size, ud):
         self.icount += 1
+        if self._trace is not None:
+            self._trace.append(addr)
+            if len(self._trace) > 64:
+                del self._trace[:32]
         if addr == RET_MAGIC:
             uc.emu_stop()
             return
@@ -424,6 +468,21 @@ class Machine:
             uc.emu_stop()
             return
 
+        if callable(action):
+            # A stub written in Python: action(machine, raw) -> (ret, rec).
+            # `raw` is the undecoded argument list (`this` first for a
+            # thiscall).  rec is what the compared call stream records --
+            # normally the arguments decoded to their content, because
+            # string and file helpers take pointers that never agree across
+            # the images -- or None for a helper with no effect of its own
+            # (tools/emu/lib_model.py).
+            retval, rec = action(self, raw)
+            self.calls.append([spec['name'], self._rec_args(spec, raw) if rec is None else rec,
+                               None, rec is None])
+            uc.reg_write(UC_X86_REG_ESP, esp + 4 + spec.get('pop', 0))
+            uc.reg_write(UC_X86_REG_EAX, retval & 0xFFFFFFFF)
+            uc.reg_write(UC_X86_REG_EIP, retaddr)
+            return
         if action == 'bump_new':
             size = stack_args[0]
             ptr = self._bump(size)
@@ -435,6 +494,18 @@ class Machine:
             dst, src, n = stack_args[0], stack_args[1], stack_args[2]
             data = bytes(uc.mem_read(src, n)) if n else b''
             if n:
+                uc.mem_write(dst, data)
+                self._rec_write_bytes(dst, data)
+            retval = dst
+        elif action == 'copy_n':
+            # Fixed-size copy for a 2-arg ABI where the length is a
+            # property of the callee, not a stack arg (c4765c0:
+            # user32!CopyRect(dst, src) always moves 16 bytes -- the exe
+            # pushes no length for the 'copy' action's third arg to read).
+            dst, src = stack_args[0], stack_args[1]
+            n = spec.get('n', 0)
+            if n:
+                data = bytes(uc.mem_read(src, n))
                 uc.mem_write(dst, data)
                 self._rec_write_bytes(dst, data)
             retval = dst
@@ -485,6 +556,45 @@ class Machine:
             uc.mem_write(ecx, struct.pack('<I', val))
             self._rec_write(ecx, 4, val)
             retval = ecx
+        elif action == 'copy_ecx':
+            # thiscall operator=(const T&) primitive for 8-byte-by-value
+            # PODs (CResRef): copy spec['n'] (default 8) bytes from
+            # stack_args[0] through ECX (`this`), return ECX (*this).
+            # Mirror of 'copy' with the destination in ECX; the real
+            # bodies both sides reduce to the inline 2x dword rep movs.
+            n = spec.get('n', 8)
+            ecx = uc.reg_read(UC_X86_REG_ECX)
+            if n:
+                data = bytes(uc.mem_read(stack_args[0], n))
+                uc.mem_write(ecx, data)
+                self._rec_write_bytes(ecx, data)
+            retval = ecx
+        elif action == 'copy_ecx2':
+            # exe CResRef entry-move helper 0x78AC30 (AddMusicPosition
+            # shift/insert callee): thiscall with TWO stack args and
+            # `ret 8` -- stack_args[1] is the 8-byte source, ECX the
+            # primary destination, and stack_args[0] a SECOND
+            # destination (the caller's dead stack scratch, written
+            # but never read): mov eax,[esp+8] / mov edx,[eax] / mov
+            # [ecx],edx / mov eax,[eax+4] / mov [ecx+4],eax / mov
+            # eax,[esp+4] / mov [eax],edx / mov ecx,[ecx+4] / mov
+            # [eax+4],ecx / ret 8.  Ours' operator= (??4CResRef at
+            # 0x6ef1d0) has the SAME two-stack-arg ret-8 dual-write ABI --
+            # ECX=dst1, [ebp+8]=dst2 (its caller's dead temp), [ebp+0xc]=
+            # src -- so one stub spec serves both sides; inline_ok=True
+            # drops the call records out of calls_eq and the write lane
+            # carries the comparison (dst2 lands in the stack region,
+            # dropped by keep()).
+            src, dst2 = stack_args[1], stack_args[0]
+            ecx = uc.reg_read(UC_X86_REG_ECX)
+            if src:
+                data = bytes(uc.mem_read(src, 8))
+                uc.mem_write(ecx, data)
+                self._rec_write_bytes(ecx, data)
+                if dst2:
+                    uc.mem_write(dst2, data)
+                    self._rec_write_bytes(dst2, data)
+            retval = ecx
         elif action == 'clear_len':
             # thiscall CString::Empty-shaped primitive: the observable
             # contract is "nDataLength becomes 0" -- both implementations
@@ -498,11 +608,14 @@ class Machine:
             uc.mem_write(ptr - 8, struct.pack('<i', 0))
             self._rec_write(ptr - 8, 4, 0)
             retval = 0
-        elif action in ('append_char', 'append_str'):
+        elif action in ('append_char', 'append_str', 'append_ref'):
             # thiscall CString += primitive: append stack_args[0]'s low byte
-            # (char overload) or the NUL-terminated bytes read at
-            # stack_args[0] (LPCTSTR overload) at the object's buffer and
-            # grow nDataLength at [ptr-8] -- loop gates and the inline
+            # (char overload), the NUL-terminated bytes read at
+            # stack_args[0] (LPCTSTR overload), or -- append_ref, the const
+            # CString& overload (case 0x4ED730 CtrlAltDelete_CheckVar) --
+            # the bytes at the m_pchData the source object holds (the arg is
+            # the object's address, one deref deeper).  Grows nDataLength at
+            # [ptr-8] -- loop gates and the inline
             # GetAt-style last-char checks read both for real.  In-place is
             # the honest COW shortcut: every blob these stubs touch is a
             # case-owned fixture with nRefs -1 (locked -> no copy) and spare
@@ -510,12 +623,37 @@ class Machine:
             # real bodies are not runnable here (exe 0x7FCFAA GetBuffer/COW
             # machinery, ours compat CString realloc + free of the
             # bump-allocated blob header).  Recorded per byte so final state
-            # stays exact.
-            ptr = struct.unpack('<I', uc.mem_read(uc.reg_read(UC_X86_REG_ECX), 4))[0]
+            # stays exact.  spec['at'] pins the target buffer explicitly --
+            # needed when the exe object's own m_pchData is an image static
+            # the other side can never hold (exe CVariableHash::FindKey
+            # 0x54FECA-FED0's inline default ctor stores image static
+            # 0x8c1758 straight into its strip buffer, so += must land on a
+            # case-owned blob instead; same rationale as setat_char's
+            # KickPlayer pin below).
+            # spec['repoint'] stores the fixture buffer pointer through ECX
+            # (the object's own stack slot, dropped from the write sequence
+            # like the inline ctor's store) BEFORE the target-buffer read:
+            # a strip loop's caller keeps appending through the object
+            # (exe 0x550F70 0x550fe0's empty-check derefs [sTemp], ours
+            # compares the same way), so the object's m_pchData must end up
+            # on the case-owned blob for the later compares to read the
+            # stripped bytes -- 'at' alone would leave it on the per-side
+            # empty-string static and every walk compare would see "".
+            rep = spec.get('repoint')
+            if rep is not None:
+                uc.mem_write(uc.reg_read(UC_X86_REG_ECX),
+                             struct.pack('<I', rep))
+            ptr = spec.get('at')
+            if ptr is None:
+                ptr = struct.unpack('<I',
+                                    uc.mem_read(uc.reg_read(UC_X86_REG_ECX),
+                                                4))[0]
             if action == 'append_char':
                 data = bytes([stack_args[0] & 0xFF])
             else:
                 src = stack_args[0] & 0xFFFFFFFF
+                if action == 'append_ref':
+                    src = struct.unpack('<I', uc.mem_read(src, 4))[0]
                 data = b''
                 while True:
                     b = uc.mem_read(src + len(data), 1)[0]
@@ -529,12 +667,385 @@ class Machine:
             uc.mem_write(ptr - 8, struct.pack('<i', old + len(data)))
             self._rec_write(ptr - 8, 4, old + len(data))
             retval = 0
+        elif action == 'concat_obj':
+            # free CString operator+(const CString&, const CString&) with the
+            # VC6-style hidden sret as the FIRST stack arg: stack_args[0] =
+            # &result cell, [1] = &lhs cell, [2] = &rhs cell; every cell holds
+            # an m_pchData pointer (the same ptr-cell convention the += and
+            # assign_ecx stubs use).  Appends the rhs text into the lhs blob
+            # (in place: every blob is a case-owned fixture, nRefs -1 locked,
+            # spare nAllocLength, so neither implementation would allocate;
+            # the real bodies are not runnable here) and stores the lhs
+            # pointer through the sret cell; EAX = the sret cell, which the
+            # caller re-pushes as operator='s arg (exe 0x7813b8, ours
+            # 0x8152c6 -- both push EAX, neither re-reads the slot).  An
+            # EMPTY rhs writes nothing -- the real ConcatInPlace early-outs
+            # on nSrcLen == 0, and iteration 0's rhs is the exe's image
+            # afxEmptyString vs ours' fixture blob, so the empty path must
+            # not touch any comparable byte.  Serves c781330's two helper
+            # shapes with one recorded contract (3 x STACK* args, per-byte
+            # buffer writes): exe CString_Concat 0x7FCDFD (sret-stdcall,
+            # callee ret 0xC -> spec pop 0xC) and ours
+            # ??H@YA?AVCString@@ABV0@0@Z (cdecl, caller `add esp,0xc`
+            # 0x8152c3 -> spec pop 0).
+            dptr = struct.unpack('<I', uc.mem_read(stack_args[1], 4))[0]
+            sptr = struct.unpack('<I', uc.mem_read(stack_args[2], 4))[0]
+            data = b''
+            while True:
+                b = uc.mem_read(sptr + len(data), 1)[0]
+                if b == 0:
+                    break
+                data += bytes([b])
+            if data:
+                old = struct.unpack('<i', uc.mem_read(dptr - 8, 4))[0]
+                uc.mem_write(dptr + old, data + b'\0')
+                for i, b in enumerate(data + b'\0'):
+                    self._rec_write(dptr + old + i, 1, b)
+                uc.mem_write(dptr - 8, struct.pack('<i', old + len(data)))
+                self._rec_write(dptr - 8, 4, old + len(data))
+            uc.mem_write(stack_args[0], struct.pack('<I', dptr))
+            self._rec_write(stack_args[0], 4, dptr)  # stack cell -> dropped
+            retval = stack_args[0]
+        elif action == 'init_cstr':
+            # thiscall CString default-ctor-shaped primitive: store a fixed
+            # fixture buffer pointer (spec['val']) through ECX (`this`) as
+            # the object's m_pchData and return 0.  The real bodies are not
+            # runnable here: the exe inlines its ctor (0x7a6d33/0x7a6dd2 in
+            # KickPlayer load the image's empty-string static 0x8c1758 -- an
+            # own-image VA the other side can never hold) and ours points at
+            # the compat Empty() singleton, which would COW-copy on first
+            # write.  Pointing the object at one case-planted buffer makes
+            # the caller's inline GetLength/SetAt ([m_pchData-8] header
+            # reads) run for real on identical bytes.  The store lands in
+            # the object's own stack slot, so like the inline ctor's store
+            # it drops from the write sequence; the calls lane carries it.
+            ecx = uc.reg_read(UC_X86_REG_ECX)
+            val = spec.get('val', 0) & 0xFFFFFFFF
+            via = spec.get('via')
+            if via == 'stack0':
+                # UDT-return getters (CString::Left/Right, GetString1): VC6
+                # hands the hidden sret slot in as the first stack arg while
+                # ECX is the source `this`.  Store through the sret slot and
+                # hand the slot back as the by-value result.
+                tgt = stack_args[0]
+                retval = tgt
+            elif via == 'ecx_deref_arg0':
+                # operator=(const CString&)/copy-ctor shape: *this := the
+                # source object's buffer pointer (share without refcount
+                # traffic); ECX is `this`, stack_args[0] the source ref.
+                val = struct.unpack('<I', uc.mem_read(stack_args[0], 4))[0]
+                tgt = ecx
+                retval = ecx
+            else:
+                tgt = ecx
+                retval = spec.get('ret', 0)
+            if 'cstr_vals' in spec:
+                # Keyed by the LPCTSTR literal's CONTENT: one caller can
+                # build two different strings through the same ctor call
+                # target (sub_4D1220 pushes "\validate\" then "\final\"),
+                # and the literal pointers are image-private per side.
+                raw = bytes(uc.mem_read(stack_args[0] & 0xFFFFFFFF, 16))
+                val = spec['cstr_vals'].get(raw.split(b'\0')[0],
+                                            val) & 0xFFFFFFFF
+            uc.mem_write(tgt, struct.pack('<I', val))
+            self._rec_write(tgt, 4, val)
+        elif action == 'cstr_char':
+            # CString(TCHAR, int)-ctor / operator=(TCHAR)-shaped primitive:
+            # reset a case-planted scratch buffer to [at]=ch, [at+1]=0 and
+            # nDataLength [at-8]=1, store the buffer pointer through ECX
+            # (this->m_pchData) and return this.  Both shapes reduce to the
+            # same recorded stream, so one stub serves the exe's
+            # FromRepeatedChar 0x7fa7c1 / op=(TCHAR) 0x7fa827 pair and ours'
+            # ??0CString@@QAE@DH@Z / ??4CString@@QAEAAV0@D@Z pair; only the
+            # planted buffer writes compare (object cells are per-side
+            # stack temps, dropped), so the byte stream is identical no
+            # matter which construction each side used.
+            ch = stack_args[0] & 0xFF
+            at = spec.get('at')
+            uc.mem_write(at, bytes([ch, 0]))
+            self._rec_write(at, 1, ch)
+            self._rec_write(at + 1, 1, 0)
+            uc.mem_write(at - 8, struct.pack('<i', 1))
+            self._rec_write(at - 8, 4, 1)
+            ecx = uc.reg_read(UC_X86_REG_ECX)
+            uc.mem_write(ecx, struct.pack('<I', at))
+            self._rec_write(ecx, 4, at)
+            retval = ecx
+        elif action == 'setat_char':
+            # thiscall CString::SetAt(i, ch) primitive: store stack_args[1]'s
+            # low byte at m_pchData[stack_args[0]] and return 0.  Only one
+            # side ever carries it (in KickPlayer the exe calls SetAt
+            # 0x7fd114 while ours inlines the header's m_pchData[i] = ch, so
+            # the exe stub is marked inline_ok); 'at' pins the case-planted
+            # buffer because the exe object's own m_pchData is its image
+            # static 0x8c1758.
+            pch = spec.get('at')
+            if pch is None:
+                pch = struct.unpack('<I', uc.mem_read(uc.reg_read(UC_X86_REG_ECX), 4))[0]
+            idx = stack_args[0] & 0xFFFFFFFF
+            ch = stack_args[1] & 0xFF
+            uc.mem_write(pch + idx, bytes([ch]))
+            self._rec_write(pch + idx, 1, ch)
+            retval = spec.get('ret', 0)
+        elif action == 'set_at':
+            # thiscall CString::SetAt(i, ch) primitive: write stack_args[1]'s
+            # low byte at [this]+stack_args[0] -- both implementations reduce
+            # to that one byte store (exe 0x7FD114 `mov [eax+ecx], dl`, ours
+            # inlines `mov byte [esi+ecx], 0`).  Recorded per byte so the
+            # final state carries the truncation.
+            ptr = struct.unpack('<I', uc.mem_read(uc.reg_read(UC_X86_REG_ECX), 4))[0]
+            off = stack_args[0]
+            val = stack_args[1] & 0xFF
+            uc.mem_write(ptr + off, bytes([val]))
+            self._rec_write(ptr + off, 1, val)
+            retval = 0
+        elif action == 'remove_at':
+            # thiscall CPtrList::RemoveAt(POSITION) primitive: unlink the
+            # node at stack_args[0] from the list in ECX and drop the
+            # count -- MFC's CList::RemoveAt body (exe 0x7FB3E3: head/tail
+            # member fixups + neighbour cross-links + m_nCount--) exactly
+            # as ours inlines it inline (e.g. CGameJournal::DeleteEntry
+            # 0x593B..: same four stores + operator delete + dec), so both
+            # sides must perform identical recorded stores for the state
+            # lanes to compare when the exe calls the real helper while
+            # ours has no call at all (the free of the node itself stays
+            # unrecorded on both sides -- ours' operator delete is a
+            # separate inline_ok stub, the exe's runs inside this stub).
+            # Node layout: pNext +0, pPrev +4, data +8; list object:
+            # m_pNodeHead +4, m_pNodeTail +8, m_nCount +0xC.
+            lst = uc.reg_read(UC_X86_REG_ECX)
+            node = stack_args[0]
+            head = struct.unpack('<I', uc.mem_read(lst + 4, 4))[0]
+            tail = struct.unpack('<I', uc.mem_read(lst + 8, 4))[0]
+            nxt = struct.unpack('<I', uc.mem_read(node, 4))[0]
+            prv = struct.unpack('<I', uc.mem_read(node + 4, 4))[0]
+            if head == node:
+                uc.mem_write(lst + 4, struct.pack('<I', nxt))
+                self._rec_write(lst + 4, 4, nxt)
+            else:
+                uc.mem_write(prv, struct.pack('<I', nxt))
+                self._rec_write(prv, 4, nxt)
+            if tail == node:
+                uc.mem_write(lst + 8, struct.pack('<I', prv))
+                self._rec_write(lst + 8, 4, prv)
+            else:
+                uc.mem_write(nxt + 4, struct.pack('<I', prv))
+                self._rec_write(nxt + 4, 4, prv)
+            cnt = (struct.unpack('<i', uc.mem_read(lst + 0xC, 4))[0] - 1) \
+                & 0xFFFFFFFF
+            uc.mem_write(lst + 0xC, struct.pack('<i', cnt))
+            self._rec_write(lst + 0xC, 4, cnt)
+            retval = 0
+        elif action == 'remove_head':
+            # thiscall CPtrList::RemoveHead() primitive, sibling of
+            # 'remove_at' above: unlink the head node from the list in ECX
+            # and drop the count -- MFC's CList::RemoveHead body (exe
+            # 0x7FBE77: m_pNodeHead = old->pNext, neighbour pPrev/tail
+            # fixup, m_nCount--, returns the entry) exactly as ours
+            # inlines it (compat CList::RemoveHead: same three recorded
+            # stores + operator delete + dec), for when the exe calls the
+            # real helper while ours has no call at all (the free of the
+            # node itself and FreeNode's free-list recycling stay
+            # unrecorded on both sides).  Same node/list layout as
+            # 'remove_at'; returns the entry (eax = node->data), which is
+            # what the exe's callers consume.
+            lst = uc.reg_read(UC_X86_REG_ECX)
+            node = struct.unpack('<I', uc.mem_read(lst + 4, 4))[0]
+            nxt = struct.unpack('<I', uc.mem_read(node, 4))[0]
+            prv = struct.unpack('<I', uc.mem_read(node + 4, 4))[0]
+            uc.mem_write(lst + 4, struct.pack('<I', nxt))
+            self._rec_write(lst + 4, 4, nxt)
+            tail = struct.unpack('<I', uc.mem_read(lst + 8, 4))[0]
+            if tail == node:
+                uc.mem_write(lst + 8, struct.pack('<I', prv))
+                self._rec_write(lst + 8, 4, prv)
+            else:
+                uc.mem_write(nxt + 4, struct.pack('<I', prv))
+                self._rec_write(nxt + 4, 4, prv)
+            cnt = (struct.unpack('<i', uc.mem_read(lst + 0xC, 4))[0] - 1) \
+                & 0xFFFFFFFF
+            uc.mem_write(lst + 0xC, struct.pack('<i', cnt))
+            self._rec_write(lst + 0xC, 4, cnt)
+            retval = struct.unpack('<I', uc.mem_read(node + 8, 4))[0]
+        elif action == 'add_tail':
+            # thiscall CObList::AddTail(void*) primitive, sibling of
+            # 'remove_at'/'remove_head' above: append one node to the
+            # list in ECX -- MFC's CObList::AddTail (exe 0x7FBE4E, whose
+            # NewNode 0x7FB2C1 holds the m_nCount++) bump-allocates a
+            # zeroed node {pNext +0, pPrev +4, data +8}, stores pNext=0,
+            # pPrev=old tail, data=arg, then links the old tail's pNext
+            # (or the head on an empty list), bumps the count and moves
+            # the tail -- exactly the store order ours inlines
+            # (CChitin::AddEngine ours 0x4a20a0: operator new(0xC), the
+            # same zeroed ctor block, then the identical sequence
+            # against the embedded CObList at +0x54), so the recorded
+            # write streams line up address-for-address when the exe
+            # calls the real helper while ours has no call at all.
+            # Same node/list layout as 'remove_at'; returns NULL.
+            lst = uc.reg_read(UC_X86_REG_ECX)
+            elem = stack_args[0]
+            node = self._bump(12)
+            uc.mem_write(node, b'\0' * 12)
+            self._rec_write_bytes(node, b'\0' * 12)
+            self._rec_write(node, 4, 0)                # pNext = NULL
+            self._rec_write(node + 4, 4, 0)            # pPrev = NULL
+            uc.mem_write(node + 8, struct.pack('<I', elem))
+            self._rec_write(node + 8, 4, elem)         # data = arg
+            tail = struct.unpack('<I', uc.mem_read(lst + 8, 4))[0]
+            uc.mem_write(node + 4, struct.pack('<I', tail))
+            self._rec_write(node + 4, 4, tail)         # pPrev = old tail
+            cnt = (struct.unpack('<i', uc.mem_read(lst + 0xC, 4))[0] + 1) \
+                & 0xFFFFFFFF
+            if tail:
+                # non-empty: ours 0x4a20e2 pNext link, 0x4a20e4 count,
+                # 0x4a20e8 tail
+                uc.mem_write(tail, struct.pack('<I', node))
+                self._rec_write(tail, 4, node)
+                uc.mem_write(lst + 0xC, struct.pack('<I', cnt))
+                self._rec_write(lst + 0xC, 4, cnt)
+                uc.mem_write(lst + 8, struct.pack('<I', node))
+                self._rec_write(lst + 8, 4, node)
+            else:
+                # empty: ours 0x4a20f0 count, 0x4a20f3 head, 0x4a20f6 tail
+                uc.mem_write(lst + 0xC, struct.pack('<I', cnt))
+                self._rec_write(lst + 0xC, 4, cnt)
+                uc.mem_write(lst + 4, struct.pack('<I', node))
+                self._rec_write(lst + 4, 4, node)
+                uc.mem_write(lst + 8, struct.pack('<I', node))
+                self._rec_write(lst + 8, 4, node)
+            retval = 0
         elif action == 'write_args':
             # e.g. SetRect(lprc, lprc+1..): store args[1:] as dwords through args[0]
             ptr = stack_args[0]
             for i, dw in enumerate(stack_args[1:5]):
                 uc.mem_write(ptr + 4 * i, struct.pack('<I', dw & 0xFFFFFFFF))
                 self._rec_write(ptr + 4 * i, 4, dw)
+            retval = spec.get('ret', 1)
+        elif action == 'intersect':
+            # user32::IntersectRect(dest, src1, src2): dest = intersection
+            # of the two caller rects (max of lefts/tops, min of
+            # rights/bottoms), EAX = nonzero iff the result is non-empty.
+            # Needed when a body gates per-glyph rects through GDI rect
+            # calls the other side inlines (c793820 CVidFont::TextOut
+            # 0x7939b1), so the dest fields must be recomputed per call
+            # from the caller's own stack rects -- static rets_writes
+            # cannot track the per-glyph coordinates.
+            def _rc(i, j):
+                return struct.unpack('<i', uc.mem_read(stack_args[i] + 4 * j, 4))[0]
+            l = max(_rc(1, 0), _rc(2, 0))
+            t = max(_rc(1, 1), _rc(2, 1))
+            r = min(_rc(1, 2), _rc(2, 2))
+            b = min(_rc(1, 3), _rc(2, 3))
+            data = struct.pack('<4i', l, t, r, b)
+            uc.mem_write(stack_args[0], data)
+            self._rec_write_bytes(stack_args[0], data)
+            retval = spec.get('ret', int(l < r and t < b))
+        elif action == 'offset_rect':
+            # user32::OffsetRect(rect, dx, dy): shift left/top by dx and
+            # right/bottom by dy, EAX = nonzero.  Companion to the
+            # 'intersect' action (c793820 precedent): a body feeds the
+            # intersected clip through OffsetRect into UnionRect
+            # (c4d3810 CUIPanel::InvalidateRect dirty-rect lane), so the
+            # rect state must be recomputed per call or the final
+            # m_rDirty comparison loses the feed-forward.
+            def _rc4(i):
+                return list(struct.unpack('<4i', uc.mem_read(stack_args[i], 16)))
+            vals = _rc4(0)
+            dx = struct.unpack('<i', struct.pack('<I', stack_args[1] & 0xFFFFFFFF))[0]
+            dy = struct.unpack('<i', struct.pack('<I', stack_args[2] & 0xFFFFFFFF))[0]
+            vals[0] += dx
+            vals[1] += dy
+            vals[2] += dx
+            vals[3] += dy
+            data = struct.pack('<4i', *vals)
+            uc.mem_write(stack_args[0], data)
+            self._rec_write_bytes(stack_args[0], data)
+            retval = spec.get('ret', 1)
+        elif action == 'union_rect':
+            # user32::UnionRect(dest, src1, src2): Win32 semantics --
+            # both empty -> dest = (0,0,0,0), EAX = 0; exactly one empty
+            # -> dest = the other, EAX = 1; else the bounding box
+            # (min/max per edge), EAX = 1.  c4d3810 merges the panel's
+            # pre-existing dirty rect with the clipped invalid rect, so
+            # the empty-source cases are load-bearing state, not just
+            # return values.
+            def _rc(i, j):
+                return struct.unpack('<i', uc.mem_read(stack_args[i] + 4 * j, 4))[0]
+
+            def _empty(i):
+                r = [_rc(i, j) for j in range(4)]
+                return r[0] >= r[2] or r[1] >= r[3]
+            e1, e2 = _empty(1), _empty(2)
+            if e1 and e2:
+                data = struct.pack('<4i', 0, 0, 0, 0)
+                ret = 0
+            elif e1:
+                data = struct.pack('<4i', *[_rc(2, j) for j in range(4)])
+                ret = 1
+            elif e2:
+                data = struct.pack('<4i', *[_rc(1, j) for j in range(4)])
+                ret = 1
+            else:
+                data = struct.pack('<4i', min(_rc(1, 0), _rc(2, 0)),
+                                   min(_rc(1, 1), _rc(2, 1)),
+                                   max(_rc(1, 2), _rc(2, 2)),
+                                   max(_rc(1, 3), _rc(2, 3)))
+                ret = 1
+            uc.mem_write(stack_args[0], data)
+            self._rec_write_bytes(stack_args[0], data)
+            retval = spec.get('ret', ret)
+        elif action == 'store_arg':
+            # A FetchString-shaped callee that fills the caller's buffer
+            # through a STACK-ARG pointer (c4269c0: exe thiscall
+            # FetchString(strref, CString& out) -> out at k=1, strref at
+            # sref=0; ours' static CString FetchString(unsigned) returns
+            # through the hidden sret slot -> sret at k=0, strref at
+            # sref=1).  The stored value comes from spec['vals'] keyed by
+            # the strref arg (numerically identical on both sides:
+            # 0x50ea/0x50eb/0x50ec = 20714/20715/20716), falling back to
+            # spec['val'].  The retval is the pointer itself: ours' caller
+            # re-pushes EAX as the operator= source, so the sret pointer
+            # must survive in EAX.
+            ptr = stack_args[spec.get('k', 0)] & 0xFFFFFFFF
+            key = stack_args[spec.get('sref', 1)] & 0xFFFFFFFF
+            val = spec.get('vals', {}).get(key,
+                                           spec.get('val', 0)) & 0xFFFFFFFF
+            uc.mem_write(ptr, struct.pack('<I', val))
+            self._rec_write(ptr, 4, val)
+            retval = ptr
+        elif action == 'store_point':
+            # A CPoint-returning callee whose two callers take the value
+            # differently (c4765c0 exe: GetWorldCoordinates returns
+            # &local and the caller reads [eax]; ours' MSVC2022 build
+            # reads its own hidden-sret buffer).  Write the spec'd (x, y)
+            # pair through stack_args[k] -- each side's own buffer -- and
+            # hand back spec['ret'] if given (the exe reads [eax]), else
+            # the pointer.
+            ptr = stack_args[spec.get('k', 0)] & 0xFFFFFFFF
+            data = struct.pack('<ii', spec.get('x', 0), spec.get('y', 0))
+            uc.mem_write(ptr, data)
+            self._rec_write_bytes(ptr, data)
+            retval = spec.get('ret', ptr)
+        elif action == 'read_buf':
+            # A Read(buf, count) callee that deposits scripted file content:
+            # each call pops the next bytes blob off spec['script'] and
+            # writes it through stack_args[spec.get('k', 0)], truncated /
+            # zero-padded to the caller's count arg (spec['cnt'], default
+            # stack_args[1]).  No stock action can fill a Read buffer with
+            # multi-byte content, and without it any chain that re-reads
+            # what an earlier read wrote is undriveable (c7b6500
+            # CFile::Read fills m_nNextFreeOffset and the 0x20C entry
+            # struct the splice loop walks).  Both sides run the same
+            # script in call order, so the deposits land identically; a
+            # call-sequence divergence desyncs the queues and shows up as
+            # a DIFF instead of hiding one.
+            ptr = stack_args[spec.get('k', 0)] & 0xFFFFFFFF
+            n = stack_args[spec.get('cnt', 1)] & 0xFFFFFFFF
+            script = spec.get('script')
+            blob = script.pop(0) if script else b''
+            data = blob[:n].ljust(n, b'\0')
+            uc.mem_write(ptr, data)
+            self._rec_write_bytes(ptr, data)
             retval = spec.get('ret', 1)
         elif action == 'list_init':
             # A callee that returns an x86 std::list BY VALUE builds it
@@ -662,6 +1173,53 @@ class Machine:
                 if retval:
                     break
                 i += 1
+        elif action == 'strcmp':
+            # CRT strcmp over live emulated memory (strcmp(a, b)): the
+            # caller branches on the sign/zero of the result, so the
+            # compare must actually run over the emulated bytes -- a
+            # scripted constant would silently force every string
+            # relation to "equal". Returns the canonical -1/0/1 of the
+            # first differing unsigned byte pair, like
+            # strlen/strstr above (c79d970: exe in-image CRT strcmp vs
+            # ours' CStringCompare -> std::strcmp both comparing the
+            # live font-name bytes).
+            a = stack_args[0]
+            b = stack_args[1]
+            i = 0
+            while True:
+                ca = uc.mem_read(a + i, 1)[0]
+                cb = uc.mem_read(b + i, 1)[0]
+                if ca != cb:
+                    retval = 0xFFFFFFFF if ca < cb else 1
+                    break
+                if ca == 0:
+                    retval = 0
+                    break
+                i += 1
+        elif action == 'stricmp':
+            # Case-insensitive compare over live emulated memory: same
+            # canonical -1/0/1 retvals as strcmp, but each byte folds A-Z
+            # to lowercase before the compare, mirroring the exe's
+            # CompareStrings fast path 0x7EF450-0x7EF496 (sub 0x20 on
+            # 'A'..'Z' of BOTH operands; ours calls the same fold through
+            # its stricmp import).
+            a = stack_args[0]
+            b = stack_args[1]
+            i = 0
+            while True:
+                ca = uc.mem_read(a + i, 1)[0]
+                cb = uc.mem_read(b + i, 1)[0]
+                if 0x41 <= ca <= 0x5A:
+                    ca += 0x20
+                if 0x41 <= cb <= 0x5A:
+                    cb += 0x20
+                if ca != cb:
+                    retval = 0xFFFFFFFF if ca < cb else 1
+                    break
+                if ca == 0:
+                    retval = 0
+                    break
+                i += 1
         else:
             resp = spec.get('ret_by_ecx')
             if resp is not None:
@@ -687,6 +1245,16 @@ class Machine:
         # thiscall stub that is the caller's `this`, i.e. "ctor returns this".
         if spec.get('ret') == 'ecx':
             retval = uc.reg_read(UC_X86_REG_ECX)
+        # spec['ret'] == 'ecx_deref': hand back the dword at [ECX] -- for a
+        # CString helper called through a stack temp whose data pointer the
+        # ctor stub planted ('init_cstr'), that is the temp's buffer.  One
+        # caller building two strings through the same helper (sub_4D1220:
+        # GetBuffer on "\validate\" then "\final\") needs a different
+        # buffer per call site, and a scripted 'rets' sequence cannot
+        # follow the branch that jumps straight to the second site.
+        if spec.get('ret') == 'ecx_deref':
+            retval = struct.unpack(
+                '<I', uc.mem_read(uc.reg_read(UC_X86_REG_ECX), 4))[0]
         # spec['ret'] == 'arg0': hand back the first STACK argument -- the
         # VC6 sret slot of a by-value struct return (CAIObjectType::GetName's
         # CString result).  The caller derefs EAX immediately after the call
@@ -721,6 +1289,26 @@ class Machine:
                         uc.mem_write(ptr + 4 * j,
                                      struct.pack('<I', val & 0xFFFFFFFF)[:nb])
                         self._rec_write(ptr + 4 * j, nb, val)
+
+        # spec['flips'] = [{'nth': N, 'addr': A, 'val': V}, ...]: side-effect
+        # planter for driver loops.  On the call whose 1-based index reaches
+        # nth (never before it), write V (default 1) as a BYTE at absolute
+        # A and record it through _rec_write so the flip lands in the
+        # compared write stream at its blk-relative lane on both sides.
+        # Needed when a state byte the body only READS (an exit flag, a
+        # session-open byte) must transition mid-run -- e.g. a stubbed
+        # SleepEx flipping the caller's m_bExitMessageThread: nothing
+        # inside a MessageThreadMain-shaped body ever writes it, so
+        # without a planted transition every such loop is undrivable.
+        for fi, flip in enumerate(spec.get('flips', ())):
+            key = (spec['hook_addr'], fi)
+            n = self._flagseq.get(key, 0) + 1
+            self._flagseq[key] = n
+            if n >= flip.get('nth', 1):
+                fv = flip.get('val', 1)
+                fa = flip['addr']
+                uc.mem_write(fa, struct.pack('<B', fv & 0xFF))
+                self._rec_write(fa, 1, fv)
 
         self.calls.append([spec['name'], self._rec_args(spec, raw), self._norm(retval),
                            spec.get('inline_ok', False)])
@@ -965,6 +1553,15 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
             print(f'  {tag}: ERROR {m.error} writes={len(m.writes)} calls={len(m.calls)}')
             if __import__('os').environ.get('EMU_DEBUG_CALLS'):
                 print(f'  {tag} calls: {m.calls}')
+            if m._trace:
+                if m._trace_file:
+                    with open(m._trace_file, 'w') as fh:
+                        fh.write(' '.join(hex(p) for p in m._trace) + '\n')
+                    print(f'  {tag} PCs -> {m._trace_file} '
+                          f'({len(m._trace)} entries)')
+                else:
+                    print(f'  {tag} last PCs: '
+                          + ' '.join(hex(p) for p in m._trace))
             return 'ERROR'
 
     if mo.terminated or mu.terminated:

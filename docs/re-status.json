@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-18",
+  "at": "2026-12-26",
   "ghidra": {
     "functions": 8903,
     "bytes": 3785205,
@@ -11,17 +11,17 @@
     }
   },
   "recovered": {
-    "functions": 7778,
-    "bytes": 3625205
+    "functions": 7790,
+    "bytes": 3629766
   },
   "verified": {
-    "functions": 1504,
-    "bytes": 1323691,
+    "functions": 7612,
+    "bytes": 3480519,
     "by_kind": {
-      "oracle": 416,
-      "replay": 278,
-      "trace": 221,
-      "emu": 589
+      "oracle": 554,
+      "replay": 314,
+      "trace": 213,
+      "emu": 6531
     }
   },
   "scenarios": [
@@ -38,6 +38,7 @@
     "console_cheats",
     "container_loot",
     "containers",
+    "creature_render",
     "door_effect",
     "druid_flame_blade",
     "equip_shots",
@@ -60,6 +61,8 @@
     "spell_effects",
     "spell_showcase",
     "start_screen",
+    "store",
+    "store_tail",
     "summon",
     "walk_and_talk",
     "world_entry",

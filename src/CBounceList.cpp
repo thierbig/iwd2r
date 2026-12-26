@@ -13,9 +13,17 @@ void CBounceList::Process(CGameSprite* pSprite)
 
         CGameSprite* pTarget;
 
+        // 0x43FE3A-0x43FE40: the exe loads m_targetId through the projectile
+        // once per node into ebx and saves it to [esp+0x18]; GetShare retries
+        // (0x43FE72/0x43FE7A) and the ReleaseShare call (0x43FFC0) reuse that
+        // saved value even though Fire() nulls node->m_pProjectile at
+        // 0x43FF94 -- re-reading through the node here would deref NULL on
+        // the fire path.
+        LONG targetId = node->m_pProjectile->m_targetId;
+
         BYTE rc;
         do {
-            rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(node->m_pProjectile->m_targetId,
+            rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(targetId,
                 CGameObjectArray::THREAD_ASYNCH,
                 reinterpret_cast<CGameObject**>(&pTarget),
                 INFINITE);
@@ -52,7 +60,7 @@ void CBounceList::Process(CGameSprite* pSprite)
                 node->m_pProjectile = NULL;
             }
 
-            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(node->m_pProjectile->m_targetId,
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(targetId,
                 CGameObjectArray::THREAD_ASYNCH,
                 INFINITE);
         }

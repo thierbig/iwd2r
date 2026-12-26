@@ -10,6 +10,7 @@ CGameAnimationTypeMonsterIcewindNew::CGameAnimationTypeMonsterIcewindNew(USHORT 
     : m_charPalette(CVidPalette::TYPE_RANGE)
     , m_weaponPalette(CVidPalette::TYPE_RANGE)
 {
+    m_animationID = animationID;
     field_34E6 = 0;
     m_renderWeapons = TRUE;
     field_34E2 = 0;
@@ -726,7 +727,7 @@ CVidPalette* CGameAnimationTypeMonsterIcewindNew::GetAnimationPalette(BYTE range
         // __LINE__: 28129
         UTIL_ASSERT(m_currentVidCell != NULL);
 
-        break;
+        return &m_charPalette;
     case 0x10:
     case 0x20:
     case 0x30:
@@ -1057,69 +1058,71 @@ void CGameAnimationTypeMonsterIcewindNew::SetColorEffect(BYTE effectType, BYTE c
         }
         break;
     case 0x10:
-        m_a1VidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_a2VidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_a3VidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_a4VidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_deVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_ghVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_slVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_guVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_spVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_caVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_scVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_sdVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_twVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-        m_wkVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-
-        if (effectType != 0) {
-            m_a1VidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_a2VidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_a3VidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_a4VidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_deVidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_ghVidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_slVidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_guVidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_spVidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_caVidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_scVidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_sdVidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_twVidCellWeaponBase.SuppressTint(colorRange & 0xF);
-            m_wkVidCellWeaponBase.SuppressTint(colorRange & 0xF);
-        }
-
-        if (!MIRROR_BAM) {
-            m_a1VidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_a2VidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_a3VidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_a4VidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_deVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_ghVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_slVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_guVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_spVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_caVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_scVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_sdVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_twVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
-            m_wkVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+        if (m_currentVidCellWeapon != NULL && m_currentVidCellWeapon->GetResRef().IsValid()) {
+            m_a1VidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_a2VidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_a3VidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_a4VidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_deVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_ghVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_slVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_guVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_spVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_caVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_scVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_sdVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_twVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+            m_wkVidCellWeaponBase.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
 
             if (effectType != 0) {
-                m_a1VidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_a2VidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_a3VidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_a4VidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_deVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_ghVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_slVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_guVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_spVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_caVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_scVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_sdVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_twVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
-                m_wkVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                m_a1VidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_a2VidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_a3VidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_a4VidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_deVidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_ghVidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_slVidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_guVidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_spVidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_caVidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_scVidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_sdVidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_twVidCellWeaponBase.SuppressTint(colorRange & 0xF);
+                m_wkVidCellWeaponBase.SuppressTint(colorRange & 0xF);
+            }
+
+            if (!MIRROR_BAM) {
+                m_a1VidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_a2VidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_a3VidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_a4VidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_deVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_ghVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_slVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_guVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_spVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_caVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_scVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_sdVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_twVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+                m_wkVidCellWeaponExtend.AddRangeAffect(effectType, colorRange & 0xF, tintColor, periodLength);
+
+                if (effectType != 0) {
+                    m_a1VidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_a2VidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_a3VidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_a4VidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_deVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_ghVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_slVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_guVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_spVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_caVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_scVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_sdVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_twVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                    m_wkVidCellWeaponExtend.SuppressTint(colorRange & 0xF);
+                }
             }
         }
         break;
@@ -1129,7 +1132,7 @@ void CGameAnimationTypeMonsterIcewindNew::SetColorEffect(BYTE effectType, BYTE c
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
         // __LINE__: 28716
-        UTIL_ASSERT(m_currentVidCell != NULL);
+        UTIL_ASSERT(FALSE);
     }
 }
 
@@ -1331,6 +1334,7 @@ SHORT CGameAnimationTypeMonsterIcewindNew::SetSequence(SHORT nSequence)
             m_currentVidCellWeaponBase = &m_deVidCellWeaponBase;
             m_currentVidCellWeaponExtend = &m_deVidCellWeaponExtend;
         }
+        break;
     case 6:
         if (m_currentBamSequence != 0
             || m_currentVidCellBase != &m_sdVidCellBase) {
@@ -1451,8 +1455,8 @@ SHORT CGameAnimationTypeMonsterIcewindNew::SetSequence(SHORT nSequence)
         }
         break;
     case 17:
-        m_currentVidCellBase = &m_a1VidCellBase;
-        m_currentVidCellExtend = &m_a1VidCellExtend;
+        m_currentVidCellBase = &m_slVidCellBase;
+        m_currentVidCellExtend = &m_slVidCellExtend;
         m_currentBamSequence = 0;
         if (m_currentVidCellWeapon != NULL) {
             m_currentVidCellWeaponBase = &m_slVidCellWeaponBase;

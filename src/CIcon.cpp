@@ -95,14 +95,16 @@ void CIcon::RenderIcon(int a1, const CPoint& pos, const CSize& size, const CRect
                     x -= 5 * scale;
                 } while (wRemaining > 0);
             } else if (bForceCount) {
-                // NOTE: Uninline.
-                vcNumber.SetResRef(CResRef("NUMBER"), bDoubleSize, TRUE, TRUE);
+                // NOTE: Uninline. The original draws this forced zero in
+                // the normal size and at the unscaled offset, also in the
+                // double-size mode (0x4E6A57, 0x4E6A67).
+                vcNumber.SetResRef(CResRef("NUMBER"), FALSE, TRUE, TRUE);
 
                 vcNumber.SequenceSet(0);
                 vcNumber.FrameSet(0);
 
-                x += LAST_DIGIT_OFFSET.x * scale;
-                y += LAST_DIGIT_OFFSET.y * scale;
+                x += LAST_DIGIT_OFFSET.x;
+                y += LAST_DIGIT_OFFSET.y;
 
                 bResult = vcNumber.Render(0, x, y, rClip, NULL, 0, 0, -1);
 

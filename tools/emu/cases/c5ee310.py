@@ -1,0 +1,20 @@
+"""0x5EE310 CUIControlScrollBarCharacterHatedRace::OnScrollDown, in a made-up world (tools/emu/world.py).
+
+4 sets, found by the search in that module; they reach 11 of the 19
+basic blocks of the original.
+No set reaches the assertions at 0x5EE324, 0x5EE360, 0x5EE396, 0x5EE3BE.
+"""
+import world
+
+CASE = world.case(0x5EE310, 221, 'CUIControlScrollBarCharacterHatedRace', 'CUIControlScrollBarCharacterHatedRace::OnScrollDown')
+
+SETS = {
+    'draw-0': {'seed': 0, 'set': {'chitin.m_pEngineCharacter.m_nTopHatedRace': 0}},
+    'draw-1': {'seed': 6, 'set': {'chitin.m_pEngineCharacter.m_nTopHatedRace': 30}},
+    'draw-2': {'seed': 1, 'set': {'chitin.m_pEngineCharacter.m_nTopHatedRace': 1}},
+    'draw-3': {'seed': 2, 'set': {'chitin.m_pEngineCharacter.m_nTopHatedRace': 0}},
+}
+
+
+def build(side, inp, pe, addrs, ctx):
+    return world.build(CASE, side, inp, pe, addrs, ctx)

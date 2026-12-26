@@ -1,18 +1,24 @@
-"""emu case 0x533600 CProjectileSprayCell::SpawnSprayCells (ours 0x6dbd00).
+"""emu case 0x533600 CProjectileSPBRNHND::SpawnSprayCells (ours
+map-resolved as ?SpawnSprayCells@CProjectileSPBRNHND@@QAEXABVCPoint@@FFH@Z;
+the spawner lives on the SPBRNHND projectile -- see the re-home commit and
+src/CProjectileBAM.h's class note -- while the cells it news stay
+CProjectileSprayCell).
 
 SpawnSprayCells(const CPoint& pt, char nCount, char nDir, int bSecondRow)
 is the spray-projectile recursion: it computes the four spread offsets
 from the 8x32-byte direction table (dir*2 selects the row, offsets
-signed-divided by 100 -- exe imul 0x10624dd3/sar 6, ours imul
-0x51eb851f/sar 5, identical quotients over the byte-identical tables),
+signed-divided by 1000 -- exe imul 0x10624dd3/sar 6 + sign add, ours the
+same magic, identical quotients over the byte-identical tables),
 operator-news a CProjectileSprayCell (0x2a2 both sides post-task-107),
 ctors it
 from (m_animation->field_ac, m_animation->field_b0), clears the cell
 fields, plants the exe vptr 0x84e724 (exe only -- ours' cell keeps the
-pool zero and dispatches through a mapped page 0, waiver 4), copies
-this->field_2A0/2A1 (word [this+0x2a0] both sides post-task-107)
-and nDir into the cell, SetSequenceDirection(cell, 0), SetPalette(cell,
-&this->m_palette), AddVisualToArea(cell, m_pArea, &pt1, m_posZ), then
+pool zero and dispatches through a mapped page 0, waiver 4), copies the
+lifetime word (word [this+0x2a0] both sides: SPBRNHND's
+m_animationLifetime, PDB-resolved on ours) into the cell's field_2A0,
+and nDir into the cell, SetSequenceDirection(cell, 0),
+SetPalette(cell, &this->m_palette), AddVisualToArea(cell, m_pArea,
+&pt1, m_posZ), then
 -- only when bSecondRow == 0 -- repeats the whole block for &pt2.  The
 recursion gate reads the ORIGINAL nCount signed (exe movsx + dec +
 test/jle; ours cmp ax,1/jle): SpawnSprayCells(&pt3, nCount-1, nDir, 1)
@@ -45,7 +51,7 @@ Waivers (all listing-verified under /tmp/task97-nsb9f):
     CONTENTS and the pt1..pt4 stack-local spread arithmetic are NOT
     in the observed channel; their equality rests on the listing
     comparison of both disassemblies (same add order pt.x/y, same
-    /100 quotients, tables byte-identical: exe 0x84d6b8 vs ours
+    /1000 quotients, tables byte-identical: exe 0x84d6b8 vs ours
     0xc625e0, 256 bytes equal) plus the call streams.
 
  2. SetPalette's palette argument is masked to 0: it is the
@@ -74,13 +80,11 @@ Waivers (all listing-verified under /tmp/task97-nsb9f):
     allocate more than 14 cells (pool 16): exhaustion would return 0
     on ours (mapped page 0 keeps it running) while the exe faults.
 
- 6. ILT thunks: ours' calls go through ILT jmps (operator new
-    0x408738 -> 0xb96045, ctor 0x41c1b6 -> 0x6d8870,
-    SetSequenceDirection 0x41c521 -> 0x6dbb80, SetPalette 0x40cfea ->
-    0x81f1c0, recursion 0x40b852 -> 0x6dbd00); stubs are registered
-    at the map-resolved real bodies, and the RECURSIVE self-call is
-    deliberately un-stubbed so the recursion runs for real on both
-    sides (exe calls 0x533600 directly).
+ 6. ILT thunks: ours' calls go through ILT jmps to the map-resolved
+    real bodies (operator new, the SprayCell ctor, SetSequenceDirection,
+    SetPalette); stubs are registered at those real bodies, and the
+    RECURSIVE self-call is deliberately un-stubbed so the recursion
+    runs for real on both sides (exe calls 0x533600 directly).
 
  7. Exe stack-frame accounting: the `mov dword [esp+0x34], 0xffffffff`
     in front of each AddVisualToArea vcall writes the SEH scope state
@@ -112,13 +116,13 @@ EXE_W2A0 = 0x2A0                # field_2A0 (word with field_2A1)
 EXE_W2A1 = 0x2A1                # field_2A1
 
 CASE = {
-    'name': 'CProjectileSprayCell::SpawnSprayCells',
+    'name': 'CProjectileSPBRNHND::SpawnSprayCells',
     'short': 'SpraySpawnCells',
     'exe': 0x533600,
-    'ours': ('map', '?SpawnSprayCells@CProjectileSprayCell@@QAEX'
+    'ours': ('map', '?SpawnSprayCells@CProjectileSPBRNHND@@QAEX'
                     'ABVCPoint@@FFH@Z'),
     'convention': 'thiscall',
-    'this_class': 'CProjectileSprayCell',
+    'this_class': 'CProjectileSPBRNHND',
     'this_size': 0x2A2,         # exe extent 0x2a2 (ours matches post-task-107)
     'members': (),
     'field_mapped': True,
@@ -153,20 +157,19 @@ def _geo(side, pe):
         return {'anim': EXE_ANIM, 'area': EXE_AREA, 'posz': EXE_POSZ,
                 'bhh': EXE_BHH, 'w2a0': EXE_W2A0, 'w2a1': EXE_W2A1}
     pdb = Path(pe.path).with_suffix('.pdb')
-    tr = layout.our_offsets(pdb, 'CProjectileSprayCell')
-    # post-task-107 ours' CProjectileSprayCell sits AT the exe offsets
-    # (anim/area/bhh/field_2A0 all exe now); the old +0x1C drift is gone.
-    # field_2A1 no longer has its own PDB symbol (field_2A0 is one 2-byte
-    # field) - it stays the second byte at field_2A0+1 == EXE_W2A1
+    tr = layout.our_offsets(pdb, 'CProjectileSPBRNHND')
+    # post-task-107 ours' CProjectileBAM base sits AT the exe offsets;
+    # the copied lifetime word is SPBRNHND's own m_animationLifetime
+    # (exe word [this+0x2a0]); its second byte is +1
     assert tr['m_animation'][0] == EXE_ANIM
     assert tr['m_pArea'][0] == EXE_AREA
     assert tr['m_posZ'][0] == EXE_POSZ
     assert tr['m_bHasHeight'][0] == EXE_BHH
-    assert tr['field_2A0'][0] == EXE_W2A0
-    assert tr['field_2A0'][0] + 1 == EXE_W2A1
+    life = tr['m_animationLifetime'][0]
+    assert life == EXE_W2A0
     return {'anim': tr['m_animation'][0], 'area': tr['m_pArea'][0],
             'posz': tr['m_posZ'][0], 'bhh': tr['m_bHasHeight'][0],
-            'w2a0': tr['field_2A0'][0], 'w2a1': tr['field_2A0'][0] + 1}
+            'w2a0': life, 'w2a1': life + 1}
 
 
 def build(side, inp, pe, addrs, ctx):

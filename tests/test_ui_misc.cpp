@@ -32,6 +32,7 @@
 #include "CScreenInventory.h"
 #include "CScreenJournal.h"
 #include "CScreenMap.h"
+#include "CScreenSinglePlayer.h"
 #include "CScreenStore.h"
 #include "CScreenWorld.h"
 #include "CScreenWorldMap.h"
@@ -51,6 +52,7 @@
 #include "compat/marshal_ptr.h"
 #include "compat/msvc_rand.h"
 #include "data_view.h"
+#include "engine_world.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -89,6 +91,10 @@ namespace {
 
 namespace fs = std::filesystem;
 
+using engine_world::Child;
+using engine_world::DataDir;
+using engine_world::Lower;
+
 std::string ReadFile(const fs::path& path)
 {
     std::ifstream in(path, std::ios::binary);
@@ -101,102 +107,13 @@ uint32_t Le32(const std::string& d, size_t at)
         | (uint32_t(static_cast<unsigned char>(d[at + 2])) << 16) | (uint32_t(static_cast<unsigned char>(d[at + 3])) << 24);
 }
 
-std::string Lower(std::string s)
-{
-    for (char& c : s)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
+// The private view of the install the engine runs on.
+const fs::path& g_view = engine_world::ViewPath();
 
-const char* DataDir()
-{
-    const char* env = std::getenv("IWD2_DATA");
-    return env != nullptr && *env != '\0' ? env : nullptr;
-}
-
-// The entry of `dir` whose name matches `name` without regard to case.
-fs::path Child(const fs::path& dir, const std::string& name)
-{
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(dir, ec)) {
-        if (Lower(entry.path().filename().string()) == Lower(name))
-            return entry.path();
-    }
-    return dir / name;
-}
-
-// The engine as iwd2r_main builds it, on a private view of the install (as
-// tests/test_gam.cpp does), every engine's panels loaded. Built once and
-// leaked: the engine's globals live until the process ends.
-fs::path g_view;
-
+// The one engine of the process, on a view without the install's saves.
 bool StartEngine(std::string& error)
 {
-    static bool started = false;
-    static std::string startError;
-    static bool tried = false;
-    if (tried) {
-        error = startError;
-        return started;
-    }
-    tried = true;
-
-#ifdef _WIN32
-    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
-    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
-#else
-    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
-    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
-#endif
-    static std::unique_ptr<DataView> view;
-    const std::string original = DataDir();
-    view = std::make_unique<DataView>(original, DataView::Saves::None);
-    g_view = view->Path();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", view->Path().c_str());
-#else
-    setenv("IWD2_DATA", view->Path().c_str(), 1);
-#endif
-    const bool found = platform::ResolveDataDir();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", original.c_str());
-#else
-    setenv("IWD2_DATA", original.c_str(), 1);
-#endif
-    if (!found) {
-        startError = "data folder not found";
-        return false;
-    }
-    std::error_code ec;
-    if (!fs::exists(Child(g_view, "mpsave"), ec)) {
-        fs::create_directories(g_view / "mpsave", ec);
-    }
-    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
-    if (!screen.ok) {
-        startError = screen.error;
-        return false;
-    }
-    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
-        startError = "SDL video could not start";
-        return false;
-    }
-    CBaldurChitin* chitin = new CBaldurChitin();
-    if (chitin->field_1932 != 0) {
-        startError = "CBaldurChitin refused to start";
-        return false;
-    }
-    chitin->Init(NULL);
-    POSITION pos = chitin->lEngines.GetHeadPosition();
-    while (pos != NULL) {
-        CWarp* pEngine = static_cast<CWarp*>(chitin->lEngines.GetNext(pos));
-        if (pEngine != NULL) {
-            pEngine->EngineInitialized();
-        }
-    }
-    chitin->m_pEngineCreateChar->SetVideoMode(0);
-    chitin->pActiveEngine = chitin->m_pEngineCreateChar;
-    started = true;
-    return true;
+    return engine_world::StartEngine(error, DataView::Saves::None);
 }
 
 // Stands in for the main loop: the engine's waits for a drawn frame return
@@ -253,7 +170,7 @@ std::vector<BYTE> FinishedCharacter()
 void NewGameWithOneCharacter(std::vector<BYTE>& bytes, const char* name)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
 
     CGameSprite* pSprite = new CGameSprite(bytes.data(),
         static_cast<LONG>(bytes.size()),
@@ -2655,11 +2572,11 @@ TEST_CASE("travel: LeaveAreaName on the region takes the member to the entry poi
 }
 
 // LeaveAreaLUA (0x74B340): the action's first string names the area to load
-// and the member is put at its own point there (in search squares, the
-// nearest open square), in the new area and selected; the area left behind
+// and the member is put at the action's destination there (the nearest open
+// square), in the new area and selected; the area left behind
 // is marshalled and the action is done. The second string is the resref the
 // travel screen is picked for: when it is set the image is 5, else random.
-TEST_CASE("travel: LeaveAreaLUA takes the member to the named area at its own point", "[uimisc][travel][data]")
+TEST_CASE("travel: LeaveAreaLUA puts the member at the action's destination", "[uimisc][travel][data]")
 {
     if (DataDir() == nullptr) {
         SKIP("[iwd2r-skip] IWD2_DATA unset");
@@ -2680,14 +2597,14 @@ TEST_CASE("travel: LeaveAreaLUA takes the member to the named area at its own po
     REQUIRE(pArea != NULL);
     const CPoint ptStart = pSprite->GetPos();
     SelectAlone(pSprite);
-    // The house's entrance point (FR1000, 165,224): the member keeps its
-    // own point in the new area.
+    // The house's entrance point (FR1000, 165,224), far from where the
+    // member stands in AR1000.
     const CPoint ptDest(165, 224);
-    PutAt(pSprite, ptDest);
+    REQUIRE(std::abs(ptStart.x - ptDest.x) > 8 * CPathSearch::GRID_SQUARE_SIZEX);
     g_pChitin->cSoundMixer.Initialize(&g_pChitin->cWnd, 16, g_pChitin->GetNumberSoundChannels());
     CWarp* pEngine = g_pChitin->pActiveEngine;
 
-    CAIAction leave(CAIAction::LEAVEAREALUA, CString("AR1005"), CPoint(0, 0), 0);
+    CAIAction leave(CAIAction::LEAVEAREALUA, CString("AR1005"), ptDest, 0);
     leave.m_specificID2 = 0;
     leave.m_string2 = "AR1005";
     CHECK(RunTravelAction(pSprite, leave) == CGameAIBase::ACTION_DONE);
@@ -2706,11 +2623,13 @@ TEST_CASE("travel: LeaveAreaLUA takes the member to the named area at its own po
     CHECK(pGame->m_cTravelScreenArea == CResRef("AR1005"));
 
     // Back without the resref: the travel screen is picked randomly.
-    CAIAction back(CAIAction::LEAVEAREALUA, CString("AR1000"), CPoint(0, 0), 0);
+    CAIAction back(CAIAction::LEAVEAREALUA, CString("AR1000"), ptStart, 0);
     back.m_specificID2 = 0;
     CHECK(RunTravelAction(pSprite, back) == CGameAIBase::ACTION_DONE);
     g_pBaldurChitin->GetMessageHandler()->AsynchronousUpdate();
     CHECK(pSprite->GetArea() == pArea);
+    CHECK(std::abs(pSprite->GetPos().x - ptStart.x) <= 4 * CPathSearch::GRID_SQUARE_SIZEX);
+    CHECK(std::abs(pSprite->GetPos().y - ptStart.y) <= 4 * CPathSearch::GRID_SQUARE_SIZEY);
     // Without the second string the resref is left alone (only the image
     // number is picked, and LoadArea rolls that again).
     CHECK(pGame->m_cTravelScreenArea == CResRef("AR1005"));
@@ -3548,9 +3467,10 @@ TEST_CASE("notes: the 0x47B150 square match needs both coordinates", "[uimisc][n
 // synthetic MOS resource, the height three lines of the edit's font plus the
 // padding either side clamped to the mosaic's height, and the placement
 // against the panel and the edit. The mosaic's GetSize Demands and Releases
-// its resource, so the synthetic CResMosaic is flagged loaded (0x4|0x10) and
-// carries a high m_nID: CDimm hands back m_pData without touching a file
-// (InternalDemand's shortcut), on a zeroed chitin or the engine's alike.
+// its resource, so the synthetic CResMosaic is flagged loaded and serviced
+// (0x4|0x40; it has no vtable for OnResourceServiced) and carries a high m_nID:
+// CDimm hands back m_pData without touching a file, on a zeroed chitin (with
+// the two locks InternalDemand takes) or the engine's alike.
 TEST_CASE("ime: the composition window's rect follows the font, the mosaic and the panel", "[uimisc][ime]")
 {
     CChitin* pSaved = g_pChitin;
@@ -3558,6 +3478,8 @@ TEST_CASE("ime: the composition window's rect follows the font, the mosaic and t
     if (g_pChitin == NULL) {
         chitinStorage.reset(new unsigned char[sizeof(CChitin)]());
         g_pChitin = reinterpret_cast<CChitin*>(chitinStorage.get());
+        InitializeCriticalSection(&g_pChitin->field_314);
+        InitializeCriticalSection(&g_pChitin->field_2FC);
     }
     struct Restore {
         CChitin* pChitin;
@@ -3578,12 +3500,14 @@ TEST_CASE("ime: the composition window's rect follows the font, the mosaic and t
 
     auto* resStorage = new unsigned char[sizeof(CResMosaic)]();
     auto* res = reinterpret_cast<CResMosaic*>(resStorage);
-    res->dwFlags = CRes::RES_FLAG_0x04 | CRes::RES_FLAG_0x10;
+    res->dwFlags = CRes::RES_FLAG_0x04 | CRes::RES_FLAG_0x40;
     res->m_pData = mos.data();
     res->nSize = static_cast<DWORD>(mos.size());
     res->field_18 = 0;
     res->field_44 = 1;
     res->m_nID = 0xFF000000;
+    // Demand and Release take the resource's lock.
+    new (&res->field_20) CCriticalSection();
 
     auto* mosaicStorage = new unsigned char[sizeof(CVidMosaic)]();
     auto* mosaic = reinterpret_cast<CVidMosaic*>(mosaicStorage);
@@ -3648,6 +3572,116 @@ TEST_CASE("ime: the composition window's rect follows the font, the mosaic and t
     // down to the mosaic's own.
     setMosaic(40, 8);
     CHECK(rect(CPoint(0, 0), CSize(200, 50), CPoint(0, 0), CSize(60, 10), 2) == CRect(20, 10, 60, 18));
+}
+
+// CDimm::GetResObject (0x786DF0) and ReleaseResObject (0x787CE0): the drawing
+// and the AI thread get and release the same picture. Without the lock one
+// thread's last release deletes the object the other was just given.
+TEST_CASE("dimm: two threads get and release the same resource", "[uimisc][dimm]")
+{
+    class BareChitin final : public CChitin {
+    public:
+        void MessageThreadMain(void*) override { }
+        void RSThreadMain(void*) override { }
+        void MainAIThread(void*) override { }
+        void MusicThreadMain(void*) override { }
+    };
+
+    struct Restore {
+        CChitin* pChitin = g_pChitin;
+        ~Restore() { g_pChitin = pChitin; }
+    } restore;
+    auto chitin = std::make_unique<BareChitin>();
+    g_pChitin = chitin.get();
+    // No music thread: the mixer's destructor takes no lock.
+    chitin->m_bExitMusicThread = TRUE;
+
+    CDimmKeyTable& table = chitin->cDimm.m_cKeyTable;
+    REQUIRE(table.BuildNewTable(8) == TRUE);
+    table.m_pEntries = table.m_pNewEntries;
+    table.m_nEntries = table.m_nNewEntries;
+    table.m_pNewEntries = NULL;
+    const CResRef resRef("FORM1");
+    REQUIRE(table.AddKey(resRef, 1, 0xFF000000) == TRUE);
+    CDimmKeyTableEntry* pEntry = table.FindKey(resRef, 1, FALSE);
+    REQUIRE(pEntry != NULL);
+
+    std::atomic<int> nWrong { 0 };
+    const auto use = [&] {
+        for (int n = 0; n < 100000; n++) {
+            CRes* pRes = g_pChitin->cDimm.GetResObject(resRef, 1, FALSE);
+            if (pRes == NULL || pRes->GetID() != 0xFF000000) {
+                nWrong++;
+            }
+            g_pChitin->cDimm.ReleaseResObject(pRes);
+        }
+    };
+    std::thread other(use);
+    use();
+    other.join();
+
+    CHECK(nWrong == 0);
+    CHECK(pEntry->field_10 == 0);
+    CHECK(pEntry->pRes == NULL);
+
+    table.m_bInitialized = FALSE;
+    table.DestroyTable(&(chitin->cDimm));
+}
+
+// CDimm::Request (0x787F20), CancelRequest (0x782550) and MoveRequests
+// (0x787760): both threads ask for the same resource while a load moves the
+// lists about. Without the lock around the count, the resource went onto a list
+// twice and its first entry stayed there for good.
+TEST_CASE("dimm: a resource both threads request is on the list once", "[uimisc][dimm]")
+{
+    class BareChitin final : public CChitin {
+    public:
+        void MessageThreadMain(void*) override { }
+        void RSThreadMain(void*) override { }
+        void MainAIThread(void*) override { }
+        void MusicThreadMain(void*) override { }
+    };
+
+    struct Restore {
+        CChitin* pChitin = g_pChitin;
+        ~Restore() { g_pChitin = pChitin; }
+    } restore;
+    auto chitin = std::make_unique<BareChitin>();
+    g_pChitin = chitin.get();
+    chitin->m_bExitMusicThread = TRUE;
+
+    CDimm& dimm = chitin->cDimm;
+    {
+        // Not in a file, so no file is opened for it.
+        CRes res[4];
+        for (CRes& r : res) {
+            r.SetID(0xFF000000);
+        }
+
+        const auto use = [&] {
+            for (int n = 0; n < 100000; n++) {
+                dimm.Request(&res[n % 4]);
+                dimm.CancelRequest(&res[n % 4]);
+            }
+        };
+        std::thread other(use);
+        std::thread mover([&] {
+            for (int n = 0; n < 20000; n++) {
+                dimm.MoveRequests(CDimm::PRIORITY_LOW, CDimm::PRIORITY_HIGH, 4);
+                dimm.MoveRequests(CDimm::PRIORITY_HIGH, CDimm::PRIORITY_LOW, 4);
+            }
+        });
+        use();
+        other.join();
+        mover.join();
+
+        for (const CRes& r : res) {
+            CHECK(r.field_44 == 0);
+            CHECK(r.m_pCurrentList == NULL);
+        }
+        CHECK(dimm.RequestsPendingCount() == 0);
+        // The resources go before the chitin does.
+    }
 }
 
 // CUtil::SplitString (0x780CF0): the line loop's Double Byte Character
@@ -4692,4 +4726,116 @@ TEST_CASE("sprite: the old-area placement helper restores area, search and visib
     pSprite->m_activeImprisonment = bOldActiveImprisonment;
     pSprite->m_derivedStats.m_generalState = dwOldState;
     pSprite->m_cLastSpriteUpdate.m_bFullUpdateRequired = bOldFullUpdate;
+}
+
+// CScreenSinglePlayer::OnKeyDown (0x660B90): on the party screen of a new game
+// (field_45C 1) Escape does nothing (0x660C2D); there is no world yet.
+TEST_CASE("party screen: Escape stays on a new game's party screen", "[ui][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+
+    CScreenSinglePlayer* pScreen = g_pBaldurChitin->m_pEngineSinglePlayer;
+    CWarp* pSaved = g_pBaldurChitin->pActiveEngine;
+    g_pBaldurChitin->pActiveEngine = pScreen;
+    pScreen->field_45C = 1;
+    pScreen->m_pVirtualKeysFlags[0] = VK_ESCAPE;
+
+    pScreen->OnKeyDown(1);
+
+    CHECK(g_pBaldurChitin->pActiveEngine == pScreen);
+    pScreen->field_45C = 0;
+    g_pBaldurChitin->pActiveEngine = pSaved;
+}
+
+// The container window's scroll bars (panel 8, controls 52 and 53): the
+// container's pages go from its own top row (0x696AD8), not the backpack's,
+// and its last top row is (items + 4) / 5 (0x696D07-0x696D21,
+// 0x6972DD-0x6972F1); only the bar's length counts two rows more (0x69748F).
+TEST_CASE("container: the window's bar scrolls by the container's own rows", "[uimisc][container][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    CGameSprite* pSprite = PartyMember();
+    if (pSprite == NULL) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
+    const CPoint& pt = pSprite->GetPos();
+    CGameContainer* pPile = new CGameContainer(pSprite->GetArea(), CRect(pt.x - 8, pt.y - 6, pt.x + 9, pt.y + 7));
+    for (int n = 0; n < 23; n++) {
+        pPile->m_lstItems.AddTail(new CItem(CResRef("00GEM01"), 1, 0, 0, 0, 0));
+    }
+    const LONG nOldContainer = pGame->m_iContainer;
+    pGame->m_iContainer = pPile->GetId();
+
+    auto* pBar = static_cast<CUIControlScrollBarWorldContainer*>(pWorld->GetManager()->GetPanel(8)->GetControl(52));
+    REQUIRE(pBar != NULL);
+
+    // Page up moves two rows from the container's top row.
+    pWorld->m_nTopGroupRow = 0;
+    pWorld->m_nTopContainerRow = 4;
+    pBar->OnPageUp(0);
+    CHECK(pWorld->m_nTopContainerRow == 2);
+    pWorld->m_nTopGroupRow = 8;
+    pBar->OnPageUp(1);
+    CHECK(pWorld->m_nTopContainerRow == 1);
+    CHECK(pWorld->m_nTopGroupRow == 8);
+
+    // 23 items: five rows of five, so the fifth row is the last top row.
+    pBar->OnPageDown(20);
+    CHECK(pWorld->m_nTopContainerRow == 5);
+    pBar->OnScrollDown();
+    CHECK(pWorld->m_nTopContainerRow == 5);
+    pBar->field_142 = 100;
+    pBar->field_144 = 50;
+    pBar->OnScroll();
+    CHECK(pWorld->m_nTopContainerRow == 2);
+
+    pWorld->m_nTopGroupRow = 0;
+    pWorld->m_nTopContainerRow = 0;
+    pGame->m_iContainer = nOldContainer;
+    pPile->RemoveFromArea();
+}
+
+// 0x68C236: the area under the pointer hears of the mouse with game input
+// only, so a cut scene or a dialog leaves its highlights and cursor alone.
+TEST_CASE("world screen: the mouse reaches the area with game input only", "[uimisc][worldkeys][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    CGameSprite* pSprite = PartyMember();
+    if (pSprite == NULL) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameArea* pArea = pGame->GetVisibleArea();
+    REQUIRE(pArea != NULL);
+    REQUIRE(pArea->m_bAreaLoaded);
+    const auto nOldMode = pGame->GetGameSave()->m_mode;
+
+    pGame->GetGameSave()->m_mode |= 0x1;
+    g_pBaldurChitin->m_pEngineWorld->OnMouseMove(CPoint(200, 150));
+    CHECK(pArea->m_ptMousePos == CPoint(200, 150));
+    pGame->GetGameSave()->m_mode &= ~0x1;
+    g_pBaldurChitin->m_pEngineWorld->OnMouseMove(CPoint(210, 160));
+    CHECK(pArea->m_ptMousePos == CPoint(200, 150));
+
+    pGame->GetGameSave()->m_mode = nOldMode;
 }

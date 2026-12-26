@@ -41,6 +41,9 @@ struct BorderPanelLayout {
     int anchorY;
 };
 
+// The panel IDs of ScreenLayout::worldBorderPanels.
+constexpr int WORLD_BORDER_PANEL_IDS[2] = { -7, -6 };
+
 // Indices into ScreenLayout::borderPanels and m_aBorderPanels.
 enum BorderSide {
     BORDER_LEFT = 0,
@@ -78,6 +81,11 @@ struct ScreenLayout {
     // original four.
     int worldUiShiftX;
     int worldUiShiftY;
+
+    // The stone beside the world screen's bottom panels (left, right), as
+    // deep as the deepest of them; the world viewport is drawn over the rows
+    // it uses. Empty at the original four sizes, whose panels span the width.
+    BorderPanelLayout worldBorderPanels[2];
 
     // Squared distance beyond which a dialog's speaker is scrolled to
     // instantly rather than smoothly (the constants at 0x484BA2 and
@@ -322,8 +330,8 @@ void ForEachMosaicTile(int anchorX, int anchorY, int mosaicWidth, int mosaicHeig
 }
 
 // Draws a stone border panel's mosaic tiled from its anchor over the part of
-// the panel inside rClip (screen coordinates), for the panel IDs -5..-2 at a
-// non-original size. False, drawing nothing, at the original four sizes or
+// the panel inside rClip (screen coordinates), for the panel IDs -5..-2 and
+// the world screen's two (WORLD_BORDER_PANEL_IDS) at a non-original size. False, drawing nothing, at the original four sizes or
 // for any other panel: the caller then draws as the original does.
 bool RenderBorderMosaic(CVidMosaic& mosaic, int nPanelID, int nSurface, const CRect& rClip, DWORD dwFlags, BOOL bDemanded);
 

@@ -385,6 +385,12 @@ void CScreenConnection::EngineDeactivated()
     }
 }
 
+// 0x5D72C0
+void CScreenConnection::EngineDestroyed()
+{
+    m_cUIManager.fUninit();
+}
+
 // 0x5FADD0
 void CScreenConnection::EngineInitialized()
 {
@@ -841,6 +847,11 @@ void CScreenConnection::TimerSynchronousUpdate()
     RenderTorch();
 
     if (m_bIsNight) {
+        // DEVIATION: the exe looks at the popup stack with no lock, while the
+        // AI thread may be closing the last popup (under this lock).
+        CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+        renderLock.Lock(INFINITE);
+
         if (GetTopPopup() == NULL) {
             SHORT nCurrentFrame = m_vcTorch.m_nCurrentFrame;
             SHORT nCurrentSequence = m_vcTorch.m_nCurrentSequence;
@@ -868,7 +879,7 @@ void CScreenConnection::EnablePopupPanel(DWORD dwPanelId, BOOL bEnable)
     // __LINE__: 1718
     UTIL_ASSERT(pPanel != NULL);
 
-    pPanel->SetEnabled(dwPanelId);
+    pPanel->SetEnabled(bEnable);
 }
 
 // NOTE: Inlined.
@@ -1286,7 +1297,7 @@ void CScreenConnection::QuickLoadGame()
         pGame->SetupCharacters(FALSE);
 
         for (INT nSlot = 0; nSlot < 6; nSlot++) {
-            if (pGame->GetCharacterId(nSlot) == CGameObjectArray::INVALID_INDEX) {
+            if (pGame->GetCharacterSlot(nSlot) == CGameObjectArray::INVALID_INDEX) {
                 pGame->GetMultiplayerSettings()->SignalCharacterStatus(nSlot,
                     CMultiplayerSettings::CHARSTATUS_SIGNAL_DELETED,
                     TRUE,
@@ -1846,7 +1857,7 @@ void CScreenConnection::OnDoneButtonClick()
 
         WritePrivateProfileStringA("Multiplayer",
             "Player Name",
-            sPassword,
+            sPlayerName,
             g_pBaldurChitin->GetIniFileName());
 
         pNetwork->EnumeratePlayers(FALSE);
@@ -1902,7 +1913,7 @@ void CScreenConnection::OnDoneButtonClick()
         DismissPopup();
 
         m_nErrorState = 4;
-        m_strErrorText = 20273;
+        m_strErrorText = 20274; // 0x5FE52A, "Joining selected session ..."
         SummonPopup(19);
 
         pVidMode->m_bPointerEnabled = FALSE;
@@ -2165,6 +2176,12 @@ void CScreenConnection::EnableMainPanel(BOOL bEnable)
 // 0x5FEE50
 void CScreenConnection::UpdateMainPanel()
 {
+    // DEVIATION: the exe takes no lock. The main thread gets here from
+    // EngineActivated when the window comes to the front, while the AI thread
+    // is in TimerAsynchronousUpdate, and both rewrite the same button text.
+    CSingleLock lock(&(m_cUIManager.field_36), FALSE);
+    lock.Lock(INFINITE);
+
     CUIPanel* pPanel = m_cUIManager.GetPanel(0);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenConnection.cpp
@@ -2887,16 +2904,18 @@ void CScreenConnection::ResetSerialPanel()
         "Serial Port",
         1,
         g_pBaldurChitin->GetIniFileName());
+    pNetwork->SetSerialPort(nSerialPort);
     if (pNetwork->m_nSerialPort != nSerialPort) {
-        pNetwork->SetSerialPort(nSerialPort);
+        pNetwork->SetSerialPort(1);
     }
 
     UINT nSerialBaudRate = GetPrivateProfileIntA("Multiplayer",
         "Serial Baud",
         38400,
         g_pBaldurChitin->GetIniFileName());
+    pNetwork->SetSerialBaudRate(nSerialBaudRate);
     if (pNetwork->m_nSerialBaudRate != nSerialBaudRate) {
-        pNetwork->SetSerialBaudRate(nSerialBaudRate);
+        pNetwork->SetSerialBaudRate(38400);
     }
 
     m_nSerialPort = pNetwork->m_nSerialPort;
@@ -3136,7 +3155,7 @@ void CScreenConnection::ResetImportPanel()
         hFindFile = FindFirstFileA(sPath, &findFileData);
         if (hFindFile != INVALID_HANDLE_VALUE) {
             field_FB8 = 1;
-            UpdateHelp(pPanel->m_nID, 0, 26318);
+            UpdateHelp(pPanel->m_nID, 0, 26317);
 
             // FIXME: Leaking `hFindFile`.
             return;
@@ -3144,7 +3163,7 @@ void CScreenConnection::ResetImportPanel()
     }
 
     field_FB8 = 0;
-    UpdateHelp(pPanel->m_nID, 0, 26317);
+    UpdateHelp(pPanel->m_nID, 0, 26318);
 }
 
 // 0x600770
@@ -3453,10 +3472,11 @@ void CScreenConnection::HandleEMEvent(BYTE nEvent, BYTE nEventStage)
                 CString sIPAddress = g_pChitin->cNetwork.m_sIPAddress;
 
                 if (g_pChitin->cNetwork.m_bConnectionInitialized == TRUE) {
-                    g_pChitin->cNetwork.EnumerateSessions(FALSE, FALSE);
+                    g_pChitin->cNetwork.EnumerateSessions(m_bEnumeratingAsynchronous, FALSE);
                 }
 
-                int v1 = 10;
+                // Two passes without an address, six with one (0x600EB2-0x600FB8).
+                int v1 = 20;
                 if (sIPAddress != "") {
                     v1 = 60;
                 }
@@ -3556,6 +3576,8 @@ void CScreenConnection::HandleJoinCompletion(BYTE nEvent)
         renderLock.Unlock();
     } else if (nEvent == 9) {
         renderLock.Lock(INFINITE);
+
+        m_nSessionIndex = -1;
 
         if (m_bJoinReturnValue) {
             DismissPopup();
@@ -3762,6 +3784,9 @@ void CScreenConnection::AutoSelectServiceProvider()
         break;
     }
 
+    // A modem without a name clears m_nProtocol; the number read is what goes
+    // back to the ini file (0x601DB4, 0x601F10).
+    const INT nLastProtocol = m_nProtocol;
     if (m_nProtocol != 0) {
         INT nNewProvider = 0;
         switch (m_nProtocol) {
@@ -3832,14 +3857,15 @@ void CScreenConnection::AutoSelectServiceProvider()
             UTIL_ASSERT(FALSE);
         }
 
-        for (INT nIndex = 0; nIndex < pNetwork->m_nTotalServiceProviders; nIndex++) {
+        // Without a provider nothing is selected or written (0x601EC7).
+        for (INT nIndex = 0; nNewProvider != 0 && nIndex < pNetwork->m_nTotalServiceProviders; nIndex++) {
             INT nProvider;
             pNetwork->GetServiceProviderType(nIndex, nProvider);
             if (nProvider == nNewProvider) {
                 pNetwork->SelectServiceProvider(nIndex);
 
                 CString sNewLastProtocolUsed;
-                sNewLastProtocolUsed.Format("%d", m_nProtocol);
+                sNewLastProtocolUsed.Format("%d", nLastProtocol);
 
                 WritePrivateProfileStringA("Multiplayer",
                     "Last Protocol Used",
@@ -4707,7 +4733,7 @@ void CUIControlEditConnectionWithDefault::OnKeyDown(SHORT nKey)
     // __LINE__: 8581
     UTIL_ASSERT(pConnection != NULL);
 
-    switch (m_nField) {
+    switch (m_pPanel->m_nID) {
     case 5:
         pConnection->m_nSessionIndex = -1;
         break;
@@ -4901,6 +4927,9 @@ CUIControlButtonConnectionLobbyMenu::CUIControlButtonConnectionLobbyMenu(CUIPane
         break;
     case 3:
         dwStrId = 13906; // "Exit"
+        break;
+    default:
+        dwStrId = -1;
         break;
     }
 

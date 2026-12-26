@@ -381,7 +381,7 @@ struct ScrollFixture {
             // again in the last one, hence two requests per visit).
             pTileData->nStartingTile = 0;
             pTileData->nNumTiles = 1;
-            pTileData->nSecondary = static_cast<WORD>(i);
+            pTileData->nSecondary = static_cast<SHORT>(i);
             // A second layer the fixture does not have (the WED has one
             // layer), so the layer walk is a no-op in both and the trailing
             // secondary request runs.

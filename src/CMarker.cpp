@@ -105,8 +105,12 @@ void CMarker::AsynchronousUpdate(CGameSprite* pSprite)
                     if (pSprite->m_bSelected) {
                         m_rgbColor = PC_SELECTED_COLOR;
                     } else {
+                        // exe 0x766ac0-0x766ac9: mov ecx,[eax+0x104c];
+                        // cmp ecx,[edi+0x62]; sete al; test al,al;
+                        // je 0x766b18 -- ids EQUAL mean this machine
+                        // owns the sprite -> controlled color
                         if ((g_pChitin->cNetwork.GetServiceProvider() == CNetwork::SERV_PROV_NULL
-                                || g_pChitin->cNetwork.m_idLocalPlayer != pSprite->m_remotePlayerID)
+                                || g_pChitin->cNetwork.m_idLocalPlayer == pSprite->m_remotePlayerID)
                             && pSprite->m_nUnselectableCounter == 0) {
                             m_rgbColor = PC_COLOR;
 
@@ -152,8 +156,10 @@ void CMarker::AsynchronousUpdate(CGameSprite* pSprite)
                 if (pSprite->m_bSelected) {
                     m_rgbColor = PC_SELECTED_COLOR;
                 } else {
+                    // exe 0x766ac0-0x766ac9 (see ARENAPC branch above):
+                    // sete -- ids EQUAL -> controlled color
                     if ((g_pChitin->cNetwork.GetServiceProvider() == CNetwork::SERV_PROV_NULL
-                            || g_pChitin->cNetwork.m_idLocalPlayer != pSprite->m_remotePlayerID)
+                            || g_pChitin->cNetwork.m_idLocalPlayer == pSprite->m_remotePlayerID)
                         && pSprite->m_nUnselectableCounter == 0) {
                         m_rgbColor = PC_COLOR;
 
@@ -164,6 +170,12 @@ void CMarker::AsynchronousUpdate(CGameSprite* pSprite)
                         m_rgbColor = PC_NONECONTROLED_COLOR;
                     }
                 }
+            } else {
+                // exe 0x7669ff-0x766a2c jump 0x766a55:
+                // mov dword ptr [esi+6],0xffff; jmp 0x766c06 -- the
+                // <=GOODCUTOFF branch writes the morale-fail color too
+                // (ours previously fell through and kept the old color)
+                m_rgbColor = PC_MORALE_FAILURE_COLOR;
             }
         }
     } else {
@@ -314,6 +326,11 @@ BYTE CMarker::SetType(BYTE nType)
                 m_type = ELLIPSE;
             }
         }
+        break;
+    default:
+        // The original asserts on any type other than RECTICLE/ELLIPSE
+        // (0x7670E4 to 0x7670F5) and then returns the old type.
+        UTIL_ASSERT(FALSE);
         break;
     }
 

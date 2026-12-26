@@ -17,6 +17,7 @@
 #include "CUIPanel.h"
 #include "ScreenLayout.h"
 #include "data_view.h"
+#include "engine_world.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -44,6 +45,10 @@ namespace {
 
 namespace fs = std::filesystem;
 
+using engine_world::Child;
+using engine_world::DataDir;
+using engine_world::Lower;
+
 std::string ReadFile(const fs::path& path)
 {
     std::ifstream in(path, std::ios::binary);
@@ -56,103 +61,10 @@ uint32_t Le32(const std::string& d, size_t at)
         | (uint32_t(static_cast<unsigned char>(d[at + 2])) << 16) | (uint32_t(static_cast<unsigned char>(d[at + 3])) << 24);
 }
 
-std::string Lower(std::string s)
-{
-    for (char& c : s)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
+// The private view of the install the engine runs on.
+const fs::path& g_view = engine_world::ViewPath();
 
-const char* DataDir()
-{
-    const char* env = std::getenv("IWD2_DATA");
-    return env != nullptr && *env != '\0' ? env : nullptr;
-}
-
-// The entry of `dir` whose name matches `name` without regard to case.
-fs::path Child(const fs::path& dir, const std::string& name)
-{
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(dir, ec)) {
-        if (Lower(entry.path().filename().string()) == Lower(name))
-            return entry.path();
-    }
-    return dir / name;
-}
-
-// The engine as iwd2r_main builds it, on a private view of the install (as
-// tests/test_gam.cpp does), every engine's panels loaded. Built once and
-// leaked: the engine's globals live until the process ends.
-fs::path g_view;
-
-bool StartEngine(std::string& error)
-{
-    static bool started = false;
-    static std::string startError;
-    static bool tried = false;
-    if (tried) {
-        error = startError;
-        return started;
-    }
-    tried = true;
-
-#ifdef _WIN32
-    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
-    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
-#else
-    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
-    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
-#endif
-    static std::unique_ptr<DataView> view;
-    const std::string original = DataDir();
-    view = std::make_unique<DataView>(original);
-    g_view = view->Path();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", view->Path().c_str());
-#else
-    setenv("IWD2_DATA", view->Path().c_str(), 1);
-#endif
-    const bool found = platform::ResolveDataDir();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", original.c_str());
-#else
-    setenv("IWD2_DATA", original.c_str(), 1);
-#endif
-    if (!found) {
-        startError = "data folder not found";
-        return false;
-    }
-    std::error_code ec;
-    if (!fs::exists(Child(g_view, "mpsave"), ec)) {
-        fs::create_directories(g_view / "mpsave", ec);
-    }
-    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
-    if (!screen.ok) {
-        startError = screen.error;
-        return false;
-    }
-    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
-        startError = "SDL video could not start";
-        return false;
-    }
-    CBaldurChitin* chitin = new CBaldurChitin();
-    if (chitin->field_1932 != 0) {
-        startError = "CBaldurChitin refused to start";
-        return false;
-    }
-    chitin->Init(NULL);
-    POSITION pos = chitin->lEngines.GetHeadPosition();
-    while (pos != NULL) {
-        CWarp* pEngine = static_cast<CWarp*>(chitin->lEngines.GetNext(pos));
-        if (pEngine != NULL) {
-            pEngine->EngineInitialized();
-        }
-    }
-    chitin->m_pEngineCreateChar->SetVideoMode(0);
-    chitin->pActiveEngine = chitin->m_pEngineCreateChar;
-    started = true;
-    return true;
-}
+using engine_world::StartEngine;
 
 // Stands in for the main loop: the engine's waits for a drawn frame return
 // as soon as they begin.
@@ -208,7 +120,7 @@ std::vector<BYTE> FinishedCharacter()
 void NewGameWithOneCharacter(std::vector<BYTE>& bytes, const char* name)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
 
     CGameSprite* pSprite = new CGameSprite(bytes.data(),
         static_cast<LONG>(bytes.size()),
@@ -400,6 +312,71 @@ TEST_CASE("save screen: the slots list each save with its name and time and chap
 // number, keeps an overwritten save's number when it has one, and frees the
 // slots as it leaves (StopSave). The load screen then lists the saves
 // without an empty slot and loads one.
+// A quick save writes its files on two threads: SaveGame on the AI thread,
+// the screenshot and portraits (CInfGame::SynchronousUpdate) on the window's.
+// Relative paths resolve from the current directory, so setting up a write
+// must not change it, not even for a moment.
+TEST_CASE("save: two threads that set up writes leave each other's paths alone", "[save][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    ClearSaves();
+
+    CDimm& dimm = g_pChitin->cDimm;
+    CString sExpected;
+    REQUIRE(g_pChitin->lAliases.ResolveFileName(CString(".\\temp\\"), sExpected) == TRUE);
+    const fs::path cwd = fs::current_path();
+
+    // Both threads also create the same new directory, as the first save of a
+    // name does.
+    constexpr int rounds = 300;
+    std::atomic<int> round { -1 };
+    std::atomic<int> failed { 0 };
+    const auto setUp = [&](int n) {
+        CString sFile;
+        CString sResolved;
+        sFile.Format(".\\mpsave\\Race%d\\foo.bar", n);
+        if (!dimm.WriteSetUp(sFile, sResolved)) {
+            failed++;
+        }
+    };
+    std::thread other([&] {
+        for (int n = 0; n < rounds; n++) {
+            while (round.load() < n) {
+            }
+            for (int i = 0; i < 10; i++) {
+                setUp(n);
+            }
+        }
+    });
+    int moved = 0;
+    for (int n = 0; n < rounds; n++) {
+        round = n;
+        for (int i = 0; i < 10; i++) {
+            CString sResolved;
+            g_pChitin->lAliases.ResolveFileName(CString(".\\temp\\"), sResolved);
+            if (sResolved != sExpected) {
+                moved++;
+            }
+            setUp(n);
+        }
+    }
+    other.join();
+
+    CHECK(moved == 0);
+    CHECK(failed.load() == 0);
+    CHECK(fs::current_path() == cwd);
+    fs::current_path(cwd);
+    for (int n = 0; n < rounds; n++) {
+        fs::remove_all(Child(SaveRoot(), "Race" + std::to_string(n)));
+    }
+    ClearSaves();
+}
+
 TEST_CASE("save screen: saving a new slot and overwriting one and the load screen loads it", "[save][load][data]")
 {
     if (DataDir() == nullptr) {
@@ -457,6 +434,21 @@ TEST_CASE("save screen: saving a new slot and overwriting one and the load scree
     CHECK(pLoad->m_aGameSlots[delta]->m_sChapter != "");
     CHECK(pLoad->m_aGameSlots[delta]->m_sFileTime != "");
     CHECK(pLoad->m_aGameSlots[delta]->m_sCharacterName != "");
+
+    // A save without a screenshot shows the ICEWIND2 picture. Writing a
+    // screenshot points that name at the written file; with the file gone
+    // there is nothing to draw, and the slot stays empty.
+    {
+        REQUIRE(pLoad->m_aGameSlots[delta]->m_cResScreenShot.m_pData == NULL);
+        CResHelper<CResBitmap, 1> cScreenFile;
+        BYTE aData[4] = { 'B', 'M', 0, 0 };
+        CString sDir = pGame->GetDirSaveRoot() + "default\\";
+        cScreenFile.SetResRef(CResRef("ICEWIND2"), TRUE, TRUE);
+        REQUIRE(static_cast<CRes*>(cScreenFile.GetRes())->Write(sDir, aData, sizeof(aData)));
+        REQUIRE(DeleteFileA(sDir + "ICEWIND2.BMP"));
+        CRect rArea(10, 10, 110, 85);
+        CHECK(pLoad->DrawScreenShot(delta - pLoad->m_nTopGameSlot, rArea, rArea));
+    }
 
     // Loading it brings the party back in AR1000.
     pGame->DestroyGame(FALSE, FALSE);

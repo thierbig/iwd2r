@@ -9,6 +9,13 @@ class CUtil {
 public:
     static int Compress(BYTE* pDest, DWORD* nDestSize, const BYTE* pSrc, DWORD nSrcSize, int nLevel);
     static int Uncompress(BYTE* dest, DWORD* destLen, const BYTE* source, DWORD sourceLen);
+    // __declspec(noreturn): the assert is terminal at every call site that
+    // declares it so (the dialog is fatal); MSVC then elides the callers'
+    // dead return paths.  Callers that must CONTINUE past the assert (the
+    // exe's cdecl call sites clean up and fall through, e.g. CompressTime's
+    // 0x536F6C) call it through a plain function pointer instead -- noreturn
+    // is not part of the function type, so an indirect call keeps its
+    // continuation.
     __declspec(noreturn) static void UtilAssert(int nLineNumber, const char* szFileName, const char* pExp, const char* pText);
     static LONG UtilRandInt(LONG nRange, LONG nWeight);
     static int GetCurrentBitsPerPixels();

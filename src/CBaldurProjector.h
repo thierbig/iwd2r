@@ -97,6 +97,7 @@ public:
     /* 00A8 */ BYTE* GetVirtualKeysFlags() override;
     /* 00AC */ void OnKeyDown(SHORT a2) override;
     /* 00C0 */ void TimerAsynchronousUpdate() override;
+    /* 0118 */ BOOL StopMusic() override;
 
     void PlayMovie(const CResRef& cResRef);
     BOOL ResolveMovieFileName(const CResRef& cResRef, CString& sMovieFileName);

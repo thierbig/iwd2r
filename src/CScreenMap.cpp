@@ -186,7 +186,7 @@ void CScreenMap::OnMouseMove(CPoint pt)
     m_cUIManager.OnMouseMove(pt);
 }
 
-// 0x686660
+// 0x699600
 SHORT CScreenMap::GetNumVirtualKeys()
 {
     return CSCREENMAP_VIRTUAL_KEYS;
@@ -198,7 +198,7 @@ CKeyInfo* CScreenMap::GetVirtualKeys()
     return m_pVirtualKeys;
 }
 
-// 0x668C30
+// 0x699620
 BYTE* CScreenMap::GetVirtualKeysFlags()
 {
     return m_pVirtualKeysFlags;
@@ -251,7 +251,8 @@ void CScreenMap::EngineDeactivated()
     if (CChitin::byte_8FB950
         && g_pChitin->cNetwork.GetSessionOpen() == TRUE
         && g_pChitin->cNetwork.GetSessionHosting() == TRUE
-        && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL) {
+        && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL
+        && !g_pBaldurChitin->m_pEngineWorld->m_bPaused) {
         g_pBaldurChitin->m_pEngineWorld->TogglePauseGame(0, 1, 0);
     }
 
@@ -326,6 +327,10 @@ void CScreenMap::OnKeyDown(SHORT nKeysFlags)
 
     if (nKeysFlags > 0) {
         for (SHORT nKeyFlag = 0; nKeyFlag < nKeysFlags; nKeyFlag++) {
+            if (m_cUIManager.OnKeyDown(m_pVirtualKeysFlags[nKeyFlag])) {
+                continue;
+            }
+
             switch (m_pVirtualKeysFlags[nKeyFlag]) {
             case VK_TAB:
                 m_cUIManager.ForceToolTip();
@@ -502,22 +507,30 @@ void CScreenMap::OnPortraitLClick(DWORD nPortrait)
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
                 // __LINE__: 873
                 UTIL_ASSERT(FALSE);
+
+                return;
             }
         }
 
         // NOTE: Uninline.
         iSelectedSprite = g_pBaldurChitin->GetObjectGame()->GetCharacterId(static_cast<SHORT>(m_nSelectedCharacter));
 
-        if (iSelectedSprite != CGameObjectArray::INVALID_INDEX) {
-            rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(iSelectedSprite,
-                CGameObjectArray::THREAD_ASYNCH,
-                reinterpret_cast<CGameObject**>(&pSelectedSprite),
-                INFINITE);
-            if (rc != CGameObjectArray::SUCCESS) {
-                // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
-                // __LINE__: 881
-                UTIL_ASSERT(FALSE);
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(iSelectedSprite,
+            CGameObjectArray::THREAD_ASYNCH,
+            reinterpret_cast<CGameObject**>(&pSelectedSprite),
+            INFINITE);
+        if (rc != CGameObjectArray::SUCCESS) {
+            // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
+            // __LINE__: 881
+            UTIL_ASSERT(FALSE);
+
+            if (iOldSprite != CGameObjectArray::INVALID_INDEX) {
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(iOldSprite,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
             }
+
+            return;
         }
 
         if (pMapControl->m_bActive || pMapControl->m_bInactiveRender) {
@@ -657,11 +670,15 @@ void CScreenMap::TimerAsynchronousUpdate()
                     pLeftPanel->GetControl(nPortrait)->InvalidateRect();
 
                     pMapControl->SetRenderCharacter(nPortrait, 0);
+                }
 
-                    // FIXME: Character id should be outside of the loop.
-                    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(g_pBaldurChitin->GetObjectGame()->GetCharacterId(nPortrait),
-                        CGameObjectArray::THREAD_ASYNCH,
-                        INFINITE);
+                // FIXME: Character id should be outside of the loop.
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(g_pBaldurChitin->GetObjectGame()->GetCharacterId(nPortrait),
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+
+                if (nPicked != -1) {
+                    break;
                 }
             }
         }
@@ -969,7 +986,7 @@ void CScreenMap::ResetErrorPanel(CUIPanel* pPanel)
 
     strRes.cSound.SetChannel(0, 0);
     strRes.cSound.SetFireForget(TRUE);
-    strRes.cSound.Play(TRUE);
+    strRes.cSound.Play(FALSE);
 
     CUIControlTextDisplay* pText = static_cast<CUIControlTextDisplay*>(pPanel->GetControl(3));
 
@@ -981,7 +998,7 @@ void CScreenMap::ResetErrorPanel(CUIPanel* pPanel)
     UpdateText(pText, "%s", (LPCSTR)strRes.szText);
 
     for (INT nButton = 0; nButton < m_nNumErrorButtons; nButton++) {
-        CUIControlButton* pButton = static_cast<CUIControlButton*>(pPanel->GetControl(nButton + 1));
+        CUIControlButton* pButton = static_cast<CUIControlButton*>(pPanel->GetControl(nButton));
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
         // __LINE__: 1584
@@ -1273,6 +1290,7 @@ CUIControlButtonMapAreaMap::CUIControlButtonMapAreaMap(CUIPanel* panel, UI_CONTR
     m_bNeedMouseMove = TRUE;
 
     field_7DA = 0;
+    field_7BC = FALSE;
 
     for (int index = 0; index < 6; index++) {
         m_charPositions[index].ptPos.x = -1;
@@ -1329,9 +1347,6 @@ BOOL CUIControlButtonMapAreaMap::OnLButtonDown(CPoint pt)
     }
 
     m_pPanel->m_pManager->SetCapture(this, CUIManager::MOUSELBUTTON);
-
-    CSize mapSize;
-    m_vmMap.GetSize(mapSize, FALSE);
 
     CRect r;
     r.left = m_pArea->GetInfinity()->nNewX;
@@ -1717,7 +1732,7 @@ void CUIControlButtonMapAreaMap::RenderCharacters(const CRect& rClip)
             BYTE rc;
             do {
                 rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_charPositions[index].id,
-                    CGameObjectArray::THREAD_ASYNCH,
+                    CGameObjectArray::THREAD_1,
                     reinterpret_cast<CGameObject**>(&pSprite),
                     INFINITE);
             } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
@@ -1726,7 +1741,7 @@ void CUIControlButtonMapAreaMap::RenderCharacters(const CRect& rClip)
                 pSprite->RenderToMapScreen(rClip, m_charPositions[index].ptPos);
 
                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_charPositions[index].id,
-                    CGameObjectArray::THREAD_ASYNCH,
+                    CGameObjectArray::THREAD_1,
                     INFINITE);
             }
         }
@@ -2067,7 +2082,7 @@ void CUIControlButtonMapAreaMap::SetMap(CGameArea* pArea)
 // 0x645100
 void CUIControlButtonMapAreaMap::TimerAsynchronousUpdate(BOOLEAN bInside)
 {
-    CUIControlBase::TimerAsynchronousUpdate(bInside);
+    CUIControlBase::TimerAsynchronousUpdate(FALSE);
 
     if (field_720 && field_75C != field_764) {
         CenterViewPort(field_764);
@@ -2436,7 +2451,7 @@ void CUIControlButtonMapShowNotes::OnLButtonClick(CPoint pt)
 CUIControlButtonMapNote::CUIControlButtonMapNote(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, RBUTTON, 0)
 {
-    SetNeedMouseMove();
+    m_bNeedMouseMove = TRUE;
     field_666 = 0;
     field_668 = 0;
     m_nDisabledFrame = 0;
@@ -2523,7 +2538,7 @@ CUIControlButtonMapNoteFlagChoice::CUIControlButtonMapNoteFlagChoice(CUIPanel* p
     : CUIControlButton3State(panel, controlInfo, LBUTTON, 0)
 {
     // NOTE: Uninline.
-    m_cVidCell.SetResRef(CResRef("FLAG1"), m_pPanel->m_pManager->m_bDoubleSize, TRUE, TRUE);
+    m_cVidCell.SetResRef(CResRef("FLAG1"), m_pPanel->m_pManager->m_bDoubleSize, FALSE, TRUE);
 
     BYTE nSequence = static_cast<BYTE>(m_nID - 4);
     BYTE nNumberSequences = static_cast<BYTE>(m_cVidCell.GetNumberSequences(FALSE));

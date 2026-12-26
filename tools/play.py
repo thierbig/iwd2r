@@ -48,7 +48,10 @@ the install is never written. The view is removed after the run unless
 
 Each run gets runs/<YYYYMMDD-HHMMSS>/ in the repository: log.txt (the game's
 stdout and stderr), the screenshots, ini-backup/ and summary.txt. The exit
-code is the game's.
+code is the game's. If the game freezes (no message-loop pass for 10 s;
+IWD2R_HANG_SECONDS changes it, 0 turns it off) the run folder also gets
+hang-<n>.txt: every thread's backtrace on Linux, and on Windows a note
+beside hang-<n>.dmp, a minidump of the whole process (platform/hang_watch.h).
 
 Standard library only.
 """

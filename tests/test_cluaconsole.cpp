@@ -148,6 +148,20 @@ TEST_CASE("CLUAConsole.ParseArgs splits at each comma or paren (FindOneOf 0x5841
     CHECK(static_cast<int>(m.field_10[0]) == -3);
 }
 
+// The exe never returns here: it files the 7 again and again.
+TEST_CASE("CLUAConsole.ParseArgs files a number after the closing paren once", "[clua]")
+{
+    CLUAConsole c;
+    c.field_0 = 0x1D;
+    c.field_8 = 0;
+    c.field_C = 0;
+    c.ParseArgs("5)7");
+    CHECK(c.field_8 == 2);
+    REQUIRE(c.field_10.GetSize() == 2);
+    CHECK(c.field_10[0] == 5);
+    CHECK(c.field_10[1] == 7);
+}
+
 TEST_CASE("CLUAConsole.ParseArgs stops on the bare paren tail", "[clua]")
 {
     CLUAConsole c;

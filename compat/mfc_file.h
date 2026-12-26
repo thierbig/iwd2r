@@ -57,6 +57,12 @@ public:
     virtual void Abort();
     virtual void Flush();
 
+    // TRUE when every Write so far reached the file. MFC's Write throws a
+    // CFileException when it cannot write (disk full); this one does not
+    // throw, so a caller that catches it in the original asks here, before
+    // Close.
+    BOOL WriteOk();
+
     CString GetFilePath() const;
     // Records the path without opening anything, as MFC does.
     virtual void SetFilePath(const char* path);

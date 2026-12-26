@@ -309,6 +309,17 @@ bool Parse(const std::string& text, std::vector<Command>& commands, std::string&
             c.text = args[0];
             if (c.text.find_first_of("/\\:") != std::string::npos)
                 return fail("shot name must not contain a path");
+        } else if (v == "SPAWN") {
+            c.verb = Verb::Spawn;
+            if (args.size() != 1)
+                return fail("spawn needs one resref");
+            c.text = args[0];
+            if (c.text.empty() || c.text.size() > 8)
+                return fail("spawn resref must be 1-8 letters, digits or _");
+            for (char ch : c.text) {
+                if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '_')
+                    return fail("spawn resref must be 1-8 letters, digits or _");
+            }
         } else if (v == "CHECKPOINT") {
             c.verb = Verb::Checkpoint;
             if (args.size() != 1)
@@ -450,6 +461,11 @@ std::vector<Player::Step> Player::Expand(const std::vector<Command>& commands, i
             s.name = c.text;
             steps.push_back(s);
             break;
+        case Verb::Spawn:
+            s.action = Action::Spawn;
+            s.name = c.text;
+            steps.push_back(s);
+            break;
         case Verb::Quit:
             s.action = Action::Quit;
             steps.push_back(s);
@@ -487,6 +503,9 @@ bool Player::Begin(const Step& step, Effects& effects)
         break;
     case Action::Shot:
         effects.Shot(step.name, step.line);
+        return false;
+    case Action::Spawn:
+        effects.Spawn(step.name, step.line);
         return false;
     case Action::Quit:
         effects.Quit(step.line);

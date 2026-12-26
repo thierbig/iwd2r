@@ -141,7 +141,7 @@ def build(side, inp, pe, addrs, ctx):
                 'default': {'writes': [(0, [buf])], 'ret': inp['size']}})
     for key, nm in (('delete_orig', 'operator_delete'),
                     ('del_ours', 'operator_delete'),
-                    ('delv_ours', 'operator_delete[]')):
+                    ('delv_ours', 'operator_delete')):
         if key in addrs:
             m.add_stub({'name': nm, 'kind': 'code', 'addr': addrs[key],
                         'conv': 'cdecl', 'nargs': 1, 'pop': 0, 'action': 'free'})

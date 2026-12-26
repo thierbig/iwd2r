@@ -118,3 +118,24 @@ TEST_CASE("script response set totals the weights from 0", "[script][ai]")
         CHECK((pChosen->m_responseNum == 1 || pChosen->m_responseNum == 2));
     }
 }
+
+// ReadBetween leaves the text alone when a block has no closing mark, and the
+// exe's four readers then read that block for ever. Ours read it once.
+TEST_CASE("script readers stop at a block without its closing mark", "[script][ai]")
+{
+    CString sCondition(kCondition);
+    CAICondition condition;
+    condition.Read(sCondition.Left(sCondition.GetLength() - 3));
+    CHECK(condition.m_triggerList.GetCount() == 2);
+
+    CString sResponse(kResponse);
+    CAIResponse response;
+    response.Read(sResponse.Left(sResponse.GetLength() - 3));
+    CHECK(response.m_weight == 70);
+    CHECK(response.m_actionList.GetCount() == 2);
+
+    CAIResponseSet set;
+    set.Read(CString("RE\n") + sResponse + CString("RE\nRE\n") + sResponse);
+    CHECK(set.m_responseList.GetCount() == 2);
+    CHECK(set.m_weightTotal == 140);
+}

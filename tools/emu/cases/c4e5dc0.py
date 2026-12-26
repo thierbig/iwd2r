@@ -1,0 +1,128 @@
+"""0x4E5DC0 CUIControlEditScrollBar::OnPageUp, in a made-up world (tools/emu/world.py).
+
+8 sets, found by the search in that module; they reach 22 of the 22
+basic blocks of the original.
+Every block is reached.
+"""
+import world
+
+CASE = world.case(0x4E5DC0, 275, 'CUIControlEditScrollBar', 'CUIControlEditScrollBar::OnPageUp')
+
+SETS = {
+    'draw-0': {'seed': 9, 'set': {
+        'this.m_nTextDisplayID': 1,
+        'GetControl(0x1):type': 'CUIControlEditMultiLineScroller*',
+        'GetControl(0x4):type': 'CUIControlScrollBar*',
+        'this.m_pPanel.GetControl(0x1).field_892': 4,
+        'this.m_pPanel.GetControl(0x1).field_878': 4,
+        'this.m_pPanel.GetControl(0x1).field_87A': 3,
+        'this.m_pPanel.GetControl(0x1).field_86E': 2,
+        'this.field_142': 100,
+        'this.field_144': 60,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_142': 60,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_146': 0,
+        'arg0': 4294967295,
+    }},
+    'draw-1': {'seed': 18, 'set': {
+        'this.m_nTextDisplayID': 1,
+        'GetControl(0x1):type': 'CUIControlEditMultiLineScroller*',
+        'GetControl(0x4):type': 'CUIControlScrollBar*',
+        'this.m_pPanel.GetControl(0x1).field_892': 4,
+        'this.m_pPanel.GetControl(0x1).field_878': 1,
+        'this.m_pPanel.GetControl(0x1).field_87A': 3,
+        'this.m_pPanel.GetControl(0x1).field_86E': 30,
+        'this.field_142': 60,
+        'this.field_144': 0,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_142': 60,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_146': 0,
+        'arg0': 3,
+    }},
+    'draw-2': {'seed': 15, 'set': {
+        'this.m_nTextDisplayID': 1,
+        'GetControl(0x1):type': 'CUIControlEditMultiLineScroller*',
+        'GetControl(0x4):type': 'CUIControlScrollBar*',
+        'this.m_pPanel.GetControl(0x1).field_892': 4,
+        'this.m_pPanel.GetControl(0x1).field_878': 4,
+        'this.m_pPanel.GetControl(0x1).field_87A': 0,
+        'this.m_pPanel.GetControl(0x1).field_86E': 30,
+        'this.field_142': 60,
+        'this.field_144': 100,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_142': 60,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_146': 0,
+        'arg0': 20,
+    }},
+    'draw-3': {'seed': 21, 'set': {
+        'this.m_nTextDisplayID': 1,
+        'GetControl(0x1):type': 'CUIControlEditMultiLineScroller*',
+        'GetControl(0x4):type': 'CUIControlScrollBar*',
+        'this.m_pPanel.GetControl(0x1).field_892': 4,
+        'this.m_pPanel.GetControl(0x1).field_878': 4,
+        'this.m_pPanel.GetControl(0x1).field_87A': 40,
+        'this.m_pPanel.GetControl(0x1).field_86E': 30,
+        'this.field_142': 100,
+        'this.field_144': 7,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_142': 60,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_146': 1,
+        'arg0': 3,
+    }},
+    'draw-4': {'seed': 0, 'set': {
+        'this.m_nTextDisplayID': -1,
+        'GetControl(0x1):type': 'CUIControlEditMultiLineScroller*',
+        'GetControl(0x4):type': 'CUIControlScrollBar*',
+        'this.m_pPanel.GetControl(0x1).field_892': 4,
+        'this.m_pPanel.GetControl(0x1).field_878': 0,
+        'this.m_pPanel.GetControl(0x1).field_87A': 4,
+        'this.m_pPanel.GetControl(0x1).field_86E': 0,
+        'this.field_142': 1,
+        'this.field_144': 0,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_142': 60,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_146': 1,
+        'arg0': 1,
+    }},
+    'draw-5': {'seed': 25, 'set': {
+        'this.m_nTextDisplayID': 1,
+        'GetControl(0x1):type': 'CUIControlEditMultiLineScroller*',
+        'GetControl(0x4):type': 'CUIControlScrollBar*',
+        'this.m_pPanel.GetControl(0x1).field_892': 4,
+        'this.m_pPanel.GetControl(0x1).field_878': 1,
+        'this.m_pPanel.GetControl(0x1).field_87A': 3,
+        'this.m_pPanel.GetControl(0x1).field_86E': 0,
+        'this.field_142': 1,
+        'this.field_144': 33,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_142': 60,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_146': 0,
+        'arg0': 4294967295,
+    }},
+    'draw-6': {'seed': 23, 'set': {
+        'this.m_nTextDisplayID': 1,
+        'GetControl(0x1):type': 'CUIControlEditMultiLineScroller*',
+        'GetControl(0x4):type': 'CUIControlScrollBar*',
+        'this.m_pPanel.GetControl(0x1).field_892': 4,
+        'this.m_pPanel.GetControl(0x1).field_878': 1,
+        'this.m_pPanel.GetControl(0x1).field_87A': 0,
+        'this.m_pPanel.GetControl(0x1).field_86E': 0,
+        'this.field_142': 60,
+        'this.field_144': 100,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_142': 60,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_146': 0,
+        'arg0': 1,
+    }},
+    'draw-7': {'seed': 26, 'set': {
+        'this.m_nTextDisplayID': 1,
+        'GetControl(0x1):type': 'CUIControlEditMultiLineScroller*',
+        'GetControl(0x4):type': 'CUIControlScrollBar*',
+        'this.m_pPanel.GetControl(0x1).field_892': 4,
+        'this.m_pPanel.GetControl(0x1).field_878': 11,
+        'this.m_pPanel.GetControl(0x1).field_87A': 10,
+        'this.m_pPanel.GetControl(0x1).field_86E': 2,
+        'this.field_142': 100,
+        'this.field_144': 0,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_142': 60,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_146': 0,
+        'arg0': 1,
+    }},
+}
+
+
+def build(side, inp, pe, addrs, ctx):
+    return world.build(CASE, side, inp, pe, addrs, ctx)

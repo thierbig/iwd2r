@@ -1969,8 +1969,13 @@ def close_batch(state_path=STATE_PATH, repo=ROOT, batch_id=None,
                     problems.append(f'{label}: {bar}')
     gate_kind = None
     if gate and not problems and wt is not None:
+        # close lands the batch, so its gate goes before the other waiting
+        # gates (gates.sh, landing priority).  The environment carries the
+        # mark: a worktree whose gates.sh predates --landing ignores it,
+        # where it would refuse the flag.
         g = subprocess.run(['bash', 'tools/gates.sh', '--base', base],
-                           cwd=wt, capture_output=True, text=True)
+                           cwd=wt, capture_output=True, text=True,
+                           env=dict(os.environ, IWD2R_GATE_LANDING='1'))
         if g.returncode != 0:
             problems.append(f'tools/gates.sh --base {base} failed in {wt} '
                             f'(exit {g.returncode}):')

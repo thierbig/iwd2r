@@ -1,0 +1,97 @@
+// HD maps (platform/area_pack.h): the world's ground at more than the
+// engine's own resolution, for World Scale 2 and up.
+//
+// The engine draws its map as always. When its tiles are down and before
+// anything stands on them, src/render/hd_map hands the layer each tile the
+// pack has. A frame pixel belongs to the map where it holds the tile's own
+// colour under the light of the moment; where fog, a dither or water took its
+// place it does not. When the frame is presented, a pixel of the map that
+// still holds that colour is shown from the pack's tile, under the same light.
+// Whatever was drawn over it changed the colour and is shown as it is.
+#pragma once
+
+#include "compat/win_types.h"
+#include "platform/area_pack.h"
+#include "platform/text_overlay.h"
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <unordered_map>
+#include <vector>
+
+namespace platform::map_layer {
+
+// What the light does to each channel: the lit value of 0 to 255.
+struct Light {
+    std::array<uint8_t, 256> r {};
+    std::array<uint8_t, 256> g {};
+    std::array<uint8_t, 256> b {};
+    bool operator==(const Light& other) const { return r == other.r && g == other.g && b == other.b; }
+    uint32_t On(uint32_t rgb) const { return static_cast<uint32_t>(r[rgb >> 16 & 0xFF]) << 16 | static_cast<uint32_t>(g[rgb >> 8 & 0xFF]) << 8 | b[rgb & 0xFF]; }
+};
+
+class Layer {
+public:
+    // Finer pixels per frame pixel and axis (sprites::FactorFor); 0 for none.
+    void SetFactor(int factor);
+    int Factor() const { return m_factor; }
+
+    // A new world frame of width x height: forgets the map.
+    void BeginFrame(int frameW, int frameH, const Light& light);
+    // Forgets the map until the next BeginFrame.
+    void Clear() { m_cells.clear(); }
+    // The tile whose corner is at (x, y) of the frame, seen inside clip.
+    // drawn is its 64x64 colours as the engine draws them (XRGB8888); frame
+    // is the frame with the tiles down.
+    void Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, const uint32_t* frame, int pitchPixels);
+    bool Empty() const { return m_cells.empty(); }
+
+    // The factor x factor finer pixels of a frame pixel; false when it is not
+    // the map's or the map did not leave this colour there.
+    bool Under(int fx, int fy, uint32_t colour, uint32_t* fine) const;
+
+    // Draws what still shows of the map into an overlay of the output's size
+    // and returns the rectangle it drew in.
+    RECT Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements, text::Overlay* out) const;
+
+private:
+    struct Cell {
+        int x = 0;
+        int y = 0;
+        RECT rect {};
+        const std::vector<uint32_t>* lit = nullptr;
+    };
+    // A tile under the light, opaque: kept while the light and the view stay.
+    struct Lit {
+        std::shared_ptr<const area_pack::Tile> tile;
+        std::vector<uint32_t> pixels;
+        uint32_t frame = 0; // the last that used it
+    };
+    const std::vector<uint32_t>& LitPixels(std::shared_ptr<const area_pack::Tile> tile);
+
+    void DrawCell(const Cell& cell, uint16_t id, const uint32_t* frame, int pitchPixels, const std::vector<text::Placement>& placements, const text::Placement& p, text::Overlay* out, RECT* drawn) const;
+
+    int m_factor = 0;
+    int m_w = 0;
+    int m_h = 0;
+    uint32_t m_frame = 0;
+    Light m_light;
+    std::unordered_map<const area_pack::Tile*, Lit> m_lit; // its elements stay where they are
+    std::vector<Cell> m_cells;
+    std::vector<uint16_t> m_ids; // per frame pixel: its cell + 1, 0 for none
+    std::vector<uint32_t> m_expected; // the colour the tile left in it
+};
+
+// The world view's layer (one per process, for the main thread only).
+Layer& World();
+
+// The option's hotkey, Ctrl+Shift+M: on when a pack with maps is there.
+// Toggle returns the new state.
+void SetEnabled(bool enabled);
+bool Enabled();
+// Enabled, and this is the thread that set it, as sprites::Drawing.
+bool Drawing();
+bool Toggle();
+
+}

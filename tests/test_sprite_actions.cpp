@@ -34,6 +34,7 @@
 #include "ScreenLayout.h"
 #include "compat/msvc_rand.h"
 #include "data_view.h"
+#include "engine_world.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -69,28 +70,9 @@ namespace {
 
 namespace fs = std::filesystem;
 
-const char* DataDir()
-{
-    const char* env = std::getenv("IWD2_DATA");
-    return env != nullptr && *env != '\0' ? env : nullptr;
-}
-
-std::string Lower(std::string s)
-{
-    for (char& c : s)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
-fs::path Child(const fs::path& dir, const std::string& name)
-{
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(dir, ec)) {
-        if (Lower(entry.path().filename().string()) == Lower(name))
-            return entry.path();
-    }
-    return dir / name;
-}
+using engine_world::Child;
+using engine_world::DataDir;
+using engine_world::Lower;
 
 uint32_t Le32(const std::string& d, size_t at)
 {
@@ -98,73 +80,10 @@ uint32_t Le32(const std::string& d, size_t at)
         | (uint32_t(static_cast<unsigned char>(d[at + 2])) << 16) | (uint32_t(static_cast<unsigned char>(d[at + 3])) << 24);
 }
 
-fs::path g_view;
+// The private view of the install the engine runs on.
+const fs::path& g_view = engine_world::ViewPath();
 
-// The engine as iwd2r_main builds it (tests/test_gam.cpp's StartEngine).
-bool StartEngine(std::string& error)
-{
-    static bool started = false;
-    static std::string startError;
-    static bool tried = false;
-    if (tried) {
-        error = startError;
-        return started;
-    }
-    tried = true;
-
-#ifdef _WIN32
-    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
-    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
-#else
-    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
-    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
-#endif
-    static std::unique_ptr<DataView> view;
-    const std::string original = DataDir();
-    view = std::make_unique<DataView>(original);
-    g_view = view->Path();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", view->Path().c_str());
-#else
-    setenv("IWD2_DATA", view->Path().c_str(), 1);
-#endif
-    const bool found = platform::ResolveDataDir();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", original.c_str());
-#else
-    setenv("IWD2_DATA", original.c_str(), 1);
-#endif
-    if (!found) {
-        startError = "data folder not found";
-        return false;
-    }
-    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
-    if (!screen.ok) {
-        startError = screen.error;
-        return false;
-    }
-    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
-        startError = "SDL video could not start";
-        return false;
-    }
-    CBaldurChitin* chitin = new CBaldurChitin();
-    if (chitin->field_1932 != 0) {
-        startError = "CBaldurChitin refused to start";
-        return false;
-    }
-    chitin->Init(NULL);
-    POSITION pos = chitin->lEngines.GetHeadPosition();
-    while (pos != NULL) {
-        CWarp* pEngine = static_cast<CWarp*>(chitin->lEngines.GetNext(pos));
-        if (pEngine != NULL) {
-            pEngine->EngineInitialized();
-        }
-    }
-    chitin->m_pEngineCreateChar->SetVideoMode(0);
-    chitin->pActiveEngine = chitin->m_pEngineCreateChar;
-    started = true;
-    return true;
-}
+using engine_world::StartEngine;
 
 // The main loop's drawn frames (tests/test_gam.cpp's FramePump).
 class FramePump {
@@ -226,7 +145,7 @@ std::vector<BYTE> FinishedCharacter()
 CGameSprite* NewGameInStartArea(std::vector<BYTE>& bytes)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
 
     CGameSprite* pSprite = new CGameSprite(bytes.data(),
         static_cast<LONG>(bytes.size()),
@@ -2526,6 +2445,44 @@ TEST_CASE("sprite: a weapon set change takes off the old set and selects the new
     ClearMessages();
 }
 
+// 0x70782F: when no swing is rolled the sprite takes its idle sequence. The
+// default attack, used when the wielded slot is empty, has no swing chances.
+TEST_CASE("sprite: an attack sequence without a weapon in the wielded slot ends idle", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    REQUIRE(pCharacter->GetArea() != NULL);
+
+    CGameSpriteEquipment& equipment = pCharacter->m_equipment;
+    const BYTE nSlot = 46;
+    CItem* pOld = equipment.m_items[nSlot];
+    equipment.m_items[nSlot] = NULL;
+    equipment.m_selectedWeapon = nSlot;
+    equipment.m_selectedWeaponAbility = 0;
+
+    pCharacter->SetSequence(CGameSprite::SEQ_ATTACK);
+    CHECK(pCharacter->m_nSequence == pCharacter->GetIdleSequence());
+    CHECK(equipment.m_selectedWeapon == CGameSpriteEquipment::SLOT_FIST);
+
+    // With the fist wielded a swing is always rolled; a character's
+    // animation answers SEQ_ATTACK for each of the three.
+    pCharacter->SetSequence(CGameSprite::SEQ_ATTACK);
+    CHECK(pCharacter->m_nSequence == CGameSprite::SEQ_ATTACK);
+
+    equipment.m_items[nSlot] = pOld;
+    ClearMessages();
+}
+
 TEST_CASE("game: ClearCharacterSlot leaves an area count of 0xFF alone", "[ai][data]")
 {
     if (DataDir() == nullptr) {
@@ -2883,8 +2840,7 @@ TEST_CASE("sprite: the FIRE_SHIELD vfx cells start on sequence 1", "[ai][data]")
         SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
     }
 
-    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     CGameSprite* pSprite = new CGameSprite(cre.data(),
         static_cast<LONG>(cre.size()),
         0,
@@ -4670,6 +4626,42 @@ TEST_CASE("sprite: the inline item and state actions update the current sprite",
     ClearMessages();
 }
 
+TEST_CASE("sprite: Heart of Fury gives an enemy three times its hit points and 80 more", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    const CPoint pos = pCharacter->GetPos();
+    CGameOptions* pOptions = g_pBaldurChitin->GetObjectGame()->GetOptions();
+    const INT nOldNightmareMode = pOptions->m_nNightmareMode;
+
+    pOptions->m_nNightmareMode = 0;
+    CGameSprite* pNormal = AddCreature(pArea, "10GOB", pos);
+    REQUIRE(pNormal != NULL);
+    pOptions->m_nNightmareMode = 1;
+    CGameSprite* pNightmare = AddCreature(pArea, "10GOB", pos);
+    pOptions->m_nNightmareMode = nOldNightmareMode;
+    REQUIRE(pNightmare != NULL);
+
+    // 0x70E4FE-0x70E51A: the product first, then the 80. The mode also adds 10
+    // to the constitution, which is worth 5 hit points for each level.
+    const INT nBonus = 80 + 5 * pNightmare->m_derivedStats.m_nLevel;
+    CHECK(pNightmare->m_baseStats.m_hitPoints == 3 * pNormal->m_baseStats.m_hitPoints + nBonus);
+    CHECK(pNightmare->m_baseStats.m_maxHitPointsBase == 3 * pNormal->m_baseStats.m_maxHitPointsBase + nBonus);
+
+    ClearMessages();
+}
+
 TEST_CASE("sprite: the fly side is signed in SetTargetFly and AIUpdateFly", "[ai][data]")
 {
     if (DataDir() == nullptr) {
@@ -5162,6 +5154,60 @@ TEST_CASE("sprite: JoinParty overflows a full party without moving the gold", "[
     CHECK(pJoiner->m_movementScript != NULL);
 }
 
+TEST_CASE("game: the portraits after a leaving party member move up", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> bytes = FinishedCharacter();
+    if (bytes.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pFirst = NewGameInStartArea(bytes);
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    LONG ids[4] = { pFirst->GetId() };
+    for (INT n = 1; n < 4; n++) {
+        CGameSprite* pMember = new CGameSprite(bytes.data(),
+            static_cast<LONG>(bytes.size()),
+            0,
+            0,
+            static_cast<DWORD>(-1),
+            0,
+            0,
+            INT_MAX,
+            CPoint(-1, -1),
+            0);
+        pMember->m_pArea = pFirst->m_pArea;
+        ids[n] = pMember->GetId();
+        REQUIRE(pGame->AddCharacterToParty(ids[n], -1) == TRUE);
+    }
+    REQUIRE(pGame->m_nCharacters == 4);
+
+    // From the middle.
+    BOOL bOverflow = TRUE;
+    REQUIRE(pGame->RemoveCharacterFromParty(ids[1], bOverflow) == TRUE);
+    CHECK(bOverflow == FALSE);
+    CHECK(pGame->m_nCharacters == 3);
+    CHECK(pGame->GetCharacterPortraitNum(ids[1]) == -1);
+    CHECK(pGame->m_characterPortraits[0] == ids[0]);
+    CHECK(pGame->m_characterPortraits[1] == ids[2]);
+    CHECK(pGame->m_characterPortraits[2] == ids[3]);
+    CHECK(pGame->m_characterPortraits[3] == -1);
+
+    // The leader.
+    REQUIRE(pGame->RemoveCharacterFromParty(ids[0], bOverflow) == TRUE);
+    CHECK(pGame->m_nCharacters == 2);
+    CHECK(pGame->m_characterPortraits[0] == ids[2]);
+    CHECK(pGame->m_characterPortraits[1] == ids[3]);
+    CHECK(pGame->m_characterPortraits[2] == -1);
+
+    ClearMessages();
+}
+
 TEST_CASE("game: ApplyPartyRoster replaces a party slot and resets the newcomer", "[ai][data]")
 {
     if (DataDir() == nullptr) {
@@ -5613,6 +5659,77 @@ TEST_CASE("sprite: LeaveParty updates the active screen's selected portrait", "[
 
     CHECK(pEngine->m_nSelectedCharacter == 0);
     CHECK(pGame->GetCharacterPortraitNum(pLeaver->GetId()) == -1);
+}
+
+namespace {
+
+// Records how often the watched object is denied when the screen is told to
+// show another portrait.
+class DenyProbeScreen : public CBaldurEngine {
+public:
+    void OnPortraitLClick(DWORD nPortrait) override
+    {
+        m_nPortrait = nPortrait;
+        m_nDenies = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->m_pArray[(m_nWatched >> 16) & 0x7FFF].m_denyCounts[CGameObjectArray::THREAD_ASYNCH];
+    }
+
+    LONG m_nWatched = -1;
+    int m_nDenies = -1;
+    DWORD m_nPortrait = static_cast<DWORD>(-1);
+};
+
+} // namespace
+
+// The screen's render lock may be held by the main thread while it waits for a
+// share of this sprite, so the sprite is not denied during the call.
+TEST_CASE("sprite: LeaveParty lets go of the member while the screen changes portrait", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+
+    std::vector<std::vector<BYTE>> candidates = FinishedCharacters();
+    if (candidates.size() < 2) {
+        SKIP("[iwd2r-skip] fewer than two CHR V2.2 files");
+    }
+
+    CGameSprite* pCharacter = NewGameInStartArea(candidates[0]);
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameSprite* pLeaver = new CGameSprite(candidates[1].data(),
+        static_cast<LONG>(candidates[1].size()),
+        0,
+        0,
+        static_cast<DWORD>(-1),
+        0,
+        0,
+        INT_MAX,
+        CPoint(-1, -1),
+        0);
+    pLeaver->m_pArea = pCharacter->m_pArea;
+    const LONG nLeaverId = pLeaver->GetId();
+    REQUIRE(pGame->AddCharacterToParty(nLeaverId, -1) == TRUE);
+
+    DenyProbeScreen screen;
+    screen.m_nWatched = nLeaverId;
+    CWarp* pEngine = g_pBaldurChitin->pActiveEngine;
+    g_pBaldurChitin->pActiveEngine = &screen;
+    // No selection: it equals the portrait number of the member once it has
+    // left (-1), which is when the screen is switched.
+    screen.SetSelectedCharacter(-1);
+
+    CGameObject* pObject;
+    REQUIRE(pGame->GetObjectArray()->GetDeny(nLeaverId, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS);
+    CHECK(pLeaver->LeaveParty() == CGameAIBase::ACTION_DONE);
+    g_pBaldurChitin->pActiveEngine = pEngine;
+
+    CHECK(screen.m_nPortrait == static_cast<DWORD>(pGame->GetCharacterPortraitNum(pGame->GetProtagonist())));
+    CHECK(screen.m_nDenies == 0);
+    // Held again afterwards: the caller releases it.
+    CHECK(pGame->GetObjectArray()->ReleaseDeny(nLeaverId, CGameObjectArray::THREAD_ASYNCH, INFINITE) == CGameObjectArray::SUCCESS);
 }
 
 TEST_CASE("sprite: LeaveParty leaves the world screen's selected portrait alone", "[ai][data]")
@@ -6557,8 +6674,8 @@ TEST_CASE("sprite: UseItem handles potions and wands through action 34", "[ai][d
     CHECK(Queued<CMessageAddEffect>().size() == 5);
     std::vector<CMessageFireProjectile*> potionFire = Queued<CMessageFireProjectile>();
     REQUIRE(potionFire.size() == 1);
-    // DecodeProjectile converts ITM missile id 1 to its internal type 0.
-    CHECK(potionFire[0]->m_projectileType == 0);
+    // The message carries the ITM missile id, which the receiver decodes again.
+    CHECK(potionFire[0]->m_projectileType == 1);
     CHECK(potionFire[0]->m_projectileTargetId == pCharacter->GetId());
     CHECK(potionFire[0]->m_projectileTarget == pCharacter->GetPos());
     // No UMD roll and no whirlwind seed: this use path draws no random number.
@@ -6596,16 +6713,17 @@ TEST_CASE("sprite: UseItem handles potions and wands through action 34", "[ai][d
 
     // Slot resolution on the next fresh action spends the last charge. A dead
     // target skips even the hopeless range check and takes the object's only
-    // drop-path arm, which fires only when the action already committed
-    // (field_7118 from a prior in-range tick); m_pPath is not consulted,
-    // unlike UseItemPoint's drop paths. The committed flag also skips the
-    // facing turn. An ordinary in-range call sends no such message.
+    // drop-path arm, which fires when there is a path (0x746A69). The
+    // committed flag (field_7118) skips the facing turn. An ordinary in-range
+    // call sends no such message.
     const DWORD savedHedronState = pHedron->m_baseStats.m_generalState;
     pHedron->m_baseStats.m_generalState |= STATE_DEAD;
     ClearMessages();
     prepare(hedron, nPotionSlot, 0);
     pCharacter->field_7118 = 1;
+    pCharacter->m_pPath = new LONG[1]();
     CHECK(pCharacter->ExecuteAction() == CGameAIBase::ACTION_DONE);
+    pCharacter->DropPath();
     pHedron->m_baseStats.m_generalState = savedHedronState;
     CHECK(Queued<CMessageDropPath>().size() == 1);
     // This ability's usageFlags are 1, so CheckIfUsedUp removes the item and
@@ -6650,8 +6768,7 @@ TEST_CASE("sprite: UseItem handles potions and wands through action 34", "[ai][d
     CHECK(Queued<CMessageAddEffect>().empty());
     std::vector<CMessageFireProjectile*> wandFire = Queued<CMessageFireProjectile>();
     REQUIRE(wandFire.size() == 1);
-    // ITM missile id 68 similarly becomes internal projectile type 67.
-    CHECK(wandFire[0]->m_projectileType == 67);
+    CHECK(wandFire[0]->m_projectileType == 68);
     CHECK(wandFire[0]->m_projectileTargetId == pCharacter->GetId());
     CHECK(wandFire[0]->m_projectileTarget == pCharacter->GetPos());
     CHECK(Queued<CMessageSetDirection>().size() == 1);
@@ -6706,7 +6823,7 @@ TEST_CASE("sprite: UseItem handles potions and wands through action 34", "[ai][d
     CHECK(Queued<CMessageAddEffect>().size() == 5);
     std::vector<CMessageFireProjectile*> doorFire = Queued<CMessageFireProjectile>();
     REQUIRE(doorFire.size() == 1);
-    CHECK(doorFire[0]->m_projectileType == 0);
+    CHECK(doorFire[0]->m_projectileType == 1);
     CHECK(doorFire[0]->m_projectileTargetId == pDoor->GetId());
     CHECK(doorFire[0]->m_projectileTarget == pDoor->GetPos());
     CHECK(Queued<CMessageSetDirection>().size() == 1);
@@ -7381,6 +7498,67 @@ TEST_CASE("sprite: AIUpdate merges the global tint into the area tint for infrav
     ClearMessages();
 }
 
+// The original gives both effects duration type 1 (the WORD at 0x8491AA, read
+// at 0x6F6985 and 0x6F8DA5): with 0 the next effect pass drops them again.
+TEST_CASE("sprite: the daylight penalty and a deep gnome's nondetection stay on", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    ClearMessages();
+
+    // AR1000 is outdoors with day and night; noon.
+    REQUIRE((pArea->GetHeader()->m_areaType & 0x43) == 0x3);
+    pGame->GetWorldTimer()->m_gameTime = 12 * CTimerWorld::TIMESCALE_MSEC_PER_HOUR;
+
+    const auto tick = [&](BYTE nRace, BYTE nSubRace) {
+        // The update puts the character's own race back, so change that.
+        for (CAIObjectType* pType : { &pCharacter->m_typeAI, &pCharacter->m_startTypeAI, &pCharacter->m_liveTypeAI }) {
+            pType->m_nRace = nRace;
+            pType->m_nSubRace = nSubRace;
+        }
+        pCharacter->GetBaseStats()->m_subrace = nSubRace;
+        for (int i = 0; i < 6; i++) {
+            pGame->GetWorldTimer()->m_gameTime++;
+            g_pChitin->nAUCounter++;
+            pCharacter->AIUpdate();
+            g_pBaldurChitin->GetMessageHandler()->AsynchronousUpdate();
+        }
+    };
+
+    tick(CAIOBJECTTYPE_R_ELF, CAIOBJECTTYPE_SUBRACE_ELF_DROW);
+    CHECK(pCharacter->GetTimedEffectList()->IsTypeOnList(ICEWIND_CGAMEEFFECT_DAYBLINDNESS) == TRUE);
+
+    // Midnight takes it off.
+    pGame->GetWorldTimer()->m_gameTime = 24 * CTimerWorld::TIMESCALE_MSEC_PER_HOUR;
+    tick(CAIOBJECTTYPE_R_ELF, CAIOBJECTTYPE_SUBRACE_ELF_DROW);
+    CHECK(pCharacter->GetTimedEffectList()->IsTypeOnList(ICEWIND_CGAMEEFFECT_DAYBLINDNESS) == FALSE);
+
+    // With type 1 nondetection (0x4B4C60's permanent arm) goes to the base
+    // state, not only the derived one.
+    pCharacter->GetBaseStats()->m_generalState &= ~STATE_NONDETECTION;
+    // This part runs only while the world does.
+    const BOOLEAN bOldTimer = pGame->GetWorldTimer()->m_active;
+    pGame->GetWorldTimer()->m_active = TRUE;
+    tick(CAIOBJECTTYPE_R_GNOME, CAIOBJECTTYPE_SUBRACE_GNOME_DEEP);
+    CHECK((pCharacter->GetBaseStats()->m_generalState & STATE_NONDETECTION) != 0);
+    pGame->GetWorldTimer()->m_active = bOldTimer;
+    ClearMessages();
+}
+
 TEST_CASE("sprite: turn undead with nothing in range draws the affected count and does nothing", "[ai][data]")
 {
     if (DataDir() == nullptr) {
@@ -7488,4 +7666,45 @@ TEST_CASE("sprite: AIUpdate reads the area count before RemoveFromArea clears th
     pCharacter->m_derivedStats.m_generalState = dwOldState;
     pCharacter->m_nSequence = nOldSequence;
     pCharacter->m_nTwitches = nOldTwitches;
+}
+
+// 0x71B3B0: the tooltip name goes to the quick item's own button. It used to
+// be stored under the inventory slot number, which is a bard song button.
+TEST_CASE("sprite: a quick item's tooltip name goes to its own button", "[sprite][quickitem]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pCharacter = NewGameInStartArea(cre);
+
+    CItem* pOldItem = pCharacter->m_equipment.m_items[15];
+    CItem* pPotion = new CItem(CResRef("00POTN01"), 1, 0, 0, 0, 0);
+    pCharacter->m_equipment.m_items[15] = pPotion;
+    const STRREF strName = pPotion->GetGenericName();
+    REQUIRE(strName != 0);
+
+    pCharacter->m_quickItems[1].m_abilityId.m_itemNum = 15;
+    pCharacter->m_quickItems[1].m_name = 1;
+    for (int nSong = 0; nSong < 9; nSong++) {
+        pCharacter->m_quickSongs[nSong].m_name = 2;
+    }
+
+    pCharacter->CheckToolTipItem(1);
+
+    CHECK(pCharacter->m_quickItems[1].m_name == strName);
+    CHECK(static_cast<STRREF>(pCharacter->m_quickItems[1].m_abilityId.field_10) == strName);
+    for (int nSong = 0; nSong < 9; nSong++) {
+        CHECK(pCharacter->m_quickSongs[nSong].m_name == 2);
+    }
+
+    pCharacter->m_equipment.m_items[15] = pOldItem;
+    delete pPotion;
 }

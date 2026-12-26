@@ -8,7 +8,10 @@ whose lines changed in `git diff <base>...HEAD`. A function spans from its
 address comment to the first line after its definition that starts with `}`.
 Changes outside every span (includes, globals, comments between functions),
 changes in headers, and deleted functions or files are ignored; files new in
-the branch count in full. Only committed changes are compared.
+the branch count in full. Only committed changes are compared. A function
+whose only change is `#ifdef IWD2R_IWD2EE` ... `#endif` blocks (the optional
+IWD2EE patch, compiled out of the default build; without_iwd2ee) is not
+touched.
 
 --worktree audits the working tree instead: the diff runs from the base's
 merge point to the working tree, so the staged and unstaged edits and the
@@ -354,10 +357,39 @@ def touched(repo, base, worktree=False):
                         r = git(repo, 'show', f'{point}:{path}', check=False)
                         before = span_texts(r.stdout.splitlines()
                                             if r.returncode == 0 else [])
-                    if before.get(address) == '\n'.join(lines[first:last + 1]):
+                    text = '\n'.join(lines[first:last + 1])
+                    if before.get(address) == text:
+                        continue
+                    # A change made only of IWD2EE blocks leaves the
+                    # default build's function as it was at the base.
+                    old = before.get(address)
+                    if old is not None and \
+                            without_iwd2ee(old) == without_iwd2ee(text):
                         continue
                 result.append((path, address, name))
     return result
+
+
+# The optional IWD2EE patch (docs/iwd2ee.md): code between `#ifdef
+# IWD2R_IWD2EE` and its `#endif` is compiled only with the CMake option
+# IWD2R_IWD2EE, never in the default (vanilla) build, and has no counterpart
+# in the exe. A block with an #else or #elif, or nested conditionals, is not
+# recognised and stays in the text: what it holds may be compiled in the
+# default build.
+IWD2EE_BLOCK = re.compile(
+    r'^[ \t]*#[ \t]*ifdef[ \t]+IWD2R_IWD2EE[ \t]*\n'
+    r'(?:(?![ \t]*#[ \t]*(?:if\w*|else|elif|endif)\b).*\n)*?'
+    r'[ \t]*#[ \t]*endif\b[^\n]*(?:\n|$)', re.M)
+
+
+def without_iwd2ee(text):
+    """text without its `#ifdef IWD2R_IWD2EE` ... `#endif` blocks: the
+    function as the default build compiles it. touched() compares functions
+    by this, so a change made only of such blocks touches no function for
+    the evidence check and structural parity."""
+    if not text.endswith('\n'):
+        text += '\n'
+    return IWD2EE_BLOCK.sub('', text)
 
 
 def span_texts(lines):

@@ -20,6 +20,19 @@
 //   shot NAME     write the current primary surface as NAME.png into
 //                 IWD2R_SHOT_DIR (default: the working directory, which is
 //                 the install directory once the engine has started)
+//   spawn RESREF  create one creature from the game's CRE file RESREF (1-8
+//                 letters, digits or _) in the visible area, at the search
+//                 square nearest the viewport centre as the cheat console's
+//                 CtrlAltDelete_CreateCreature does (0x4EC390 in the
+//                 original), and show it (CGameSprite::sub_75F3D0(0),
+//                 clearing the CRE's start-hidden byte field_294: the
+//                 tests/test_creature_render.cpp fixture does the same for
+//                 12WOLF and 60GUARDI). The replay recorder calls the
+//                 original's own functions; our engine registers a Spawner
+//                 (SetSpawner, from src/StateDumpSources.cpp) that calls
+//                 our port of them. The real-input drivers have no way to
+//                 deliver it, so a scenario that spawns is replay-only.
+//                 Instant, like shot.
 //   checkpoint NAME
 //                 a named point for state dumps: checkpoint-NAME.json is
 //                 written there, by the replay recorder in the original
@@ -59,6 +72,13 @@ void Start(std::vector<Command> commands);
 // reports one line through platform::ReportFatal and exits the process with
 // code 5.
 void StartFromEnvironment();
+
+// The engine's creature spawner for the `spawn` verb: creates RESREF in the
+// visible area and returns true, or returns false with why set (no game or
+// no world screen). Registered by the engine (src/StateDumpSources.cpp);
+// the platform layer does not know the engine's classes.
+using Spawner = bool (*)(const std::string& resRef, std::string& why);
+void SetSpawner(Spawner spawner);
 
 // Replay mode: starts the script StartFromEnvironment kept, for a screen of
 // width x height. True when there was one.

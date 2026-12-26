@@ -358,6 +358,8 @@ void CGameSpriteEquipment::Unmarshal(CCreatureFileEquipment* pHeader, CCreatureF
         // __LINE__: 15397
         UTIL_ASSERT(pHeader != NULL && pItems != NULL && pSprite != NULL);
 
+        m_pSprite = pSprite;
+
         if ((pSprite->GetAIType().m_nClassMask & CLASSMASK_MONK) != 0) {
             pSprite->SetMonkAbilities();
         } else {

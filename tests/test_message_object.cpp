@@ -732,3 +732,33 @@ TEST_CASE("object add: OnObjectAdd leaves the guard set when a container's area 
     CHECK(message.OnObjectAdd(0, packet, dwSize) == FALSE);
     CHECK(message.m_bInOnObjectAdd == TRUE);
 }
+
+// An object that deletes itself in its own AI update is still denied when its
+// slot is freed. Another thread's new object can take the slot before the AI
+// update releases it, and used to stay denied for good: the drawing waited for
+// it forever.
+TEST_CASE("object array: a reused slot does not keep the last object's deny", "[msg][objectarray]")
+{
+    ChitinScope chitin;
+    GameScope game;
+    CGameObjectArray* pArray = game.Game()->GetObjectArray();
+
+    CGameObject* pOld = new CGameObject();
+    LONG nOld;
+    REQUIRE(pArray->Add(&nOld, pOld, INFINITE) == CGameObjectArray::SUCCESS);
+
+    CGameObject* pObject;
+    REQUIRE(pArray->GetDeny(nOld, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS);
+    REQUIRE(pArray->Delete(nOld, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE) == CGameObjectArray::SUCCESS);
+    delete pOld;
+
+    CGameObject* pNew = new CGameObject();
+    LONG nNew;
+    REQUIRE(pArray->Add(&nNew, pNew, INFINITE) == CGameObjectArray::SUCCESS);
+    REQUIRE((nNew >> 16) == (nOld >> 16));
+
+    CHECK(pArray->ReleaseDeny(nOld, CGameObjectArray::THREAD_ASYNCH, INFINITE) == CGameObjectArray::DELETED);
+    REQUIRE(pArray->GetShare(nNew, CGameObjectArray::THREAD_1, &pObject, INFINITE) == CGameObjectArray::SUCCESS);
+    CHECK(pObject == pNew);
+    CHECK(pArray->ReleaseShare(nNew, CGameObjectArray::THREAD_1, INFINITE) == CGameObjectArray::SUCCESS);
+}

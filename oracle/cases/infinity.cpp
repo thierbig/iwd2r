@@ -660,6 +660,7 @@ void ScrollingRequestRect(CaseContext& ctx)
 
         std::vector<uint8_t> oursChitinStorage(sizeof(CChitin), 0);
         auto* ourChitin = reinterpret_cast<CChitin*>(oursChitinStorage.data());
+        InitializeCriticalSection(&ourChitin->field_314);
         InitializeCriticalSection(&ourChitin->field_2FC);
         g_pChitin = ourChitin;
 
@@ -870,6 +871,7 @@ void CaseScrollingCancelRequestRect(CaseContext& ctx)
 
         std::vector<uint8_t> oursChitinStorage(sizeof(CChitin), 0);
         auto* ourChitin = reinterpret_cast<CChitin*>(oursChitinStorage.data());
+        InitializeCriticalSection(&ourChitin->field_314);
         InitializeCriticalSection(&ourChitin->field_2FC);
         g_pChitin = ourChitin;
 
