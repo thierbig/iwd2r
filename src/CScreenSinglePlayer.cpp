@@ -2372,7 +2372,7 @@ BOOL CScreenSinglePlayer::IsPortraitButtonClickable(INT nCharacterSlot)
 
     return !pSettings->m_bFirstConnected
         && bSlotFull
-        && pSettings->m_bArbitrationLockStatus;
+        && pSettings->m_bArbitrationLockAllowInput;
 }
 
 // 0x665340

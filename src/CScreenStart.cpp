@@ -486,7 +486,9 @@ void CScreenStart::OnErrorButtonClick(DWORD nID)
 
     switch (m_nErrorState) {
     case 0:
-        DismissPopup();
+        if (nID == 0) {
+            DismissPopup();
+        }
         break;
     case 1:
         switch (nID) {
@@ -504,7 +506,9 @@ void CScreenStart::OnErrorButtonClick(DWORD nID)
         }
         break;
     case 2:
-        DismissPopup();
+        if (nID == 0) {
+            DismissPopup();
+        }
         break;
     }
 
