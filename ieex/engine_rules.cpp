@@ -83,7 +83,7 @@ namespace {
     // gets a key of its own at its first use.
 
     struct StatsMember {
-        CDerivedStats CGameSprite::* member;
+        CDerivedStats CGameSprite::*member;
         Addr offset;
     };
     const StatsMember kStats[] = {

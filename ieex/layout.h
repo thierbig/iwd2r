@@ -14,8 +14,8 @@
 // the compiler's, not the generator's.
 #pragma once
 
-#include <cstddef>
 #include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <type_traits>
