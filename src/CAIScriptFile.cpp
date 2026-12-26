@@ -2678,11 +2678,11 @@ CString CAIScriptFile::GetParameter(SHORT parNum, CString IDLine)
     if (parameters != "") {
         parameters = parameters.Left(parameters.GetLength() - 1);
         curParNum = 0;
-        while (curParNum < parNum) {
+        do {
             curPar = ReadToChar(parameters, ',');
             parameters = ReadAfterChar(parameters, ',');
             curParNum++;
-        }
+        } while (curParNum < parNum);
 
         curPar.TrimLeft();
         curPar.TrimRight();
