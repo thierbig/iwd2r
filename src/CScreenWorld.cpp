@@ -3862,12 +3862,10 @@ void CScreenWorld::ConfigureContainer()
         UnhideInterface();
     }
 
-    // NOTE: the original also selects the right-side info panel here (id 7, or
-    // 15 when two engine globals read non-zero), re-checks it through a
-    // vtable+0xCC call that takes an argument our GetManager() does not, and
-    // records the id in field_114C when the panel's +0xF4 flag reads 1; those
-    // globals and that argument-taking call are unmapped, so the panel swap is
-    // left unrecovered.
+    // Remember the panel to go back to when the container closes (0x690923).
+    if (GetManager()->GetPanel(GetPanel_21_7())->m_bActive == TRUE) {
+        field_114C = GetPanel_21_7();
+    }
 
     sub_695570(FALSE, FALSE);  // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
 
