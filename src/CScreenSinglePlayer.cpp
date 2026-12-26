@@ -3116,7 +3116,7 @@ CUIControlButtonSinglePlayerPartyModify::~CUIControlButtonSinglePlayerPartyModif
 {
 }
 
-// 0x667810
+// 0x6679C0
 void CUIControlButtonSinglePlayerPartyModify::OnLButtonClick(CPoint pt)
 {
     CScreenSinglePlayer* pSinglePlayer = g_pBaldurChitin->m_pEngineSinglePlayer;

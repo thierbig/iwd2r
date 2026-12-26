@@ -7064,7 +7064,7 @@ CUIControlButtonCharGenPopupDone::~CUIControlButtonCharGenPopupDone()
 {
 }
 
-// 615B50
+// 0x615B50
 void CUIControlButtonCharGenPopupDone::OnLButtonClick(CPoint)
 {
     CScreenCreateChar* pCreateChar = g_pBaldurChitin->m_pEngineCreateChar;
@@ -7392,6 +7392,12 @@ CUIControlButtonCharGenAbilitiesReroll::~CUIControlButtonCharGenAbilitiesReroll(
 {
 }
 
+// 0x61A070
+BOOL CUIControlButtonCharGenAbilitiesReroll::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
+}
+
 // 0x619E40
 void CUIControlButtonCharGenAbilitiesReroll::OnLButtonClick(CPoint pt)
 {
@@ -7432,6 +7438,12 @@ CUIControlButtonCharGenAbilitiesAllocate::CUIControlButtonCharGenAbilitiesAlloca
 // 0x619FD0
 CUIControlButtonCharGenAbilitiesAllocate::~CUIControlButtonCharGenAbilitiesAllocate()
 {
+}
+
+// 0x61A070
+BOOL CUIControlButtonCharGenAbilitiesAllocate::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
 }
 
 // 0x61A090
@@ -10874,6 +10886,34 @@ CUIControlButtonCharGenBiography::~CUIControlButtonCharGenBiography()
 {
 }
 
+// 0x5ECCF0
+BOOL CUIControlButtonCharGenBiography::OnLButtonDown(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDown(pt);
+    } else {
+        return FALSE;
+    }
+}
+
+// 0x5EC9B0
+void CUIControlButtonCharGenBiography::OnLButtonUp(CPoint pt)
+{
+    if (m_bEnabled) {
+        CUIControlButton::OnLButtonUp(pt);
+    }
+}
+
+// 0x779AD0
+BOOL CUIControlButtonCharGenBiography::OnLButtonDblClk(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDblClk(pt);
+    } else {
+        return FALSE;
+    }
+}
+
 // 0x6224D0
 void CUIControlButtonCharGenBiography::OnLButtonClick(CPoint pt)
 {
@@ -10926,6 +10966,34 @@ CUIControlButtonCharGenBiographyClear::~CUIControlButtonCharGenBiographyClear()
 {
 }
 
+// 0x5ECCF0
+BOOL CUIControlButtonCharGenBiographyClear::OnLButtonDown(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDown(pt);
+    } else {
+        return FALSE;
+    }
+}
+
+// 0x5EC9B0
+void CUIControlButtonCharGenBiographyClear::OnLButtonUp(CPoint pt)
+{
+    if (m_bEnabled) {
+        CUIControlButton::OnLButtonUp(pt);
+    }
+}
+
+// 0x779AD0
+BOOL CUIControlButtonCharGenBiographyClear::OnLButtonDblClk(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDblClk(pt);
+    } else {
+        return FALSE;
+    }
+}
+
 // 0x6226F0
 void CUIControlButtonCharGenBiographyClear::OnLButtonClick(CPoint pt)
 {
@@ -10953,6 +11021,34 @@ CUIControlButtonCharGenBiographyRevert::CUIControlButtonCharGenBiographyRevert(C
 // 0x622800
 CUIControlButtonCharGenBiographyRevert::~CUIControlButtonCharGenBiographyRevert()
 {
+}
+
+// 0x5ECCF0
+BOOL CUIControlButtonCharGenBiographyRevert::OnLButtonDown(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDown(pt);
+    } else {
+        return FALSE;
+    }
+}
+
+// 0x5EC9B0
+void CUIControlButtonCharGenBiographyRevert::OnLButtonUp(CPoint pt)
+{
+    if (m_bEnabled) {
+        CUIControlButton::OnLButtonUp(pt);
+    }
+}
+
+// 0x779AD0
+BOOL CUIControlButtonCharGenBiographyRevert::OnLButtonDblClk(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDblClk(pt);
+    } else {
+        return FALSE;
+    }
 }
 
 // 0x6228A0

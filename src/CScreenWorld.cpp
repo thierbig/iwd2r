@@ -5971,6 +5971,31 @@ CUIControlButtonWorldContainerSlot::~CUIControlButtonWorldContainerSlot()
 {
 }
 
+// 0x66D760
+BOOL CUIControlButtonWorldContainerSlot::OnLButtonDown(CPoint pt)
+{
+    // NOTE: The base class plays the click sound here; this body does not.
+    if (!m_bActive) {
+        return FALSE;
+    }
+
+    if ((m_nMouseButtons & LBUTTON) == 0) {
+        return FALSE;
+    }
+
+    m_cVidCell.FrameSet(m_nPressedFrame);
+    m_bPressed = TRUE;
+
+    m_pPanel->m_pManager->SetCapture(this, CUIManager::MOUSELBUTTON);
+    InvalidateRect();
+
+    m_pPanel->m_pManager->field_32 = m_nID;
+    m_pPanel->m_pManager->field_2D = 0;
+    m_pPanel->m_pManager->field_1C = 0;
+
+    return TRUE;
+}
+
 // 0x6957E0
 void CUIControlButtonWorldContainerSlot::OnLButtonClick(CPoint pt)
 {

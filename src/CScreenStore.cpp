@@ -8148,6 +8148,31 @@ CUIControlPortraitStore::~CUIControlPortraitStore()
 {
 }
 
+// 0x77AB90
+void CUIControlPortraitStore::ActivateToolTip()
+{
+    LONG nCharacterId = g_pBaldurChitin->GetObjectGame()->GetCharacterId(static_cast<SHORT>(m_nID));
+    if (nCharacterId != CGameObjectArray::INVALID_INDEX) {
+        CGameSprite* pSprite;
+
+        BYTE rc;
+        do {
+            rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(nCharacterId,
+                CGameObjectArray::THREAD_ASYNCH,
+                reinterpret_cast<CGameObject**>(&pSprite),
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+        if (rc == CGameObjectArray::SUCCESS) {
+            pSprite->SetCharacterToolTip(this);
+
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nCharacterId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+        }
+    }
+}
+
 // 0x683810
 void CUIControlPortraitStore::OnLButtonClick(CPoint pt)
 {

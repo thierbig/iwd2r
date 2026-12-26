@@ -23,6 +23,7 @@
 #include "CItem.h"
 #include "CMessage.h"
 #include "CPathSearch.h"
+#include "CResBIO.h"
 #include "CResCHR.h"
 #include "CResCache.h"
 #include "CResFile.h"
@@ -1677,12 +1678,7 @@ LONG CInfGame::ImportCharacter(const CString& sFileName, INT nIndex)
 {
     CResHelper<CResCHR, 1018> cCharacterFile;
     BOOLEAN bTemporaryKey = FALSE;
-    // NOTE: The original allocates resources of type 1022 as a class of its
-    // own, CResBIO (vtable 0x8480C8, ctor inlined in AllocResObject case
-    // 1022, `Demand` 0x4029F0); this call site keeps reading the data
-    // through the plain `CRes` base, so `CResBIO::Demand`'s parsed latch is
-    // not exercised here.
-    CResHelper<CRes, 1022> cBiographyFile;
+    CResHelper<CResBIO, 1022> cBiographyFile;
     STR_RES strRes;
 
     // NOTE: Uninline.
@@ -12625,6 +12621,7 @@ CSpellList::~CSpellList()
 {
     if (m_pList != NULL) {
         delete[] m_pList;
+        m_pList = NULL;
     }
     m_nCount = 0;
 }

@@ -4161,6 +4161,12 @@ CUIControlButton85C3BC::~CUIControlButton85C3BC()
 {
 }
 
+// 0x61A070
+BOOL CUIControlButton85C3BC::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
+}
+
 // 0x77B6F0
 BOOL CUIControlButton85C3BC::OnLButtonDown(CPoint pt)
 {
@@ -4214,6 +4220,12 @@ CUIControlButton85C434::CUIControlButton85C434(CUIPanel* panel, UI_CONTROL_BUTTO
 // 0x77A4D0
 CUIControlButton85C434::~CUIControlButton85C434()
 {
+}
+
+// 0x61A070
+BOOL CUIControlButton85C434::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
 }
 
 // 0x77E0F0
@@ -4462,6 +4474,12 @@ CUIControlButton85D3E4::~CUIControlButton85D3E4()
 {
 }
 
+// 0x61A070
+BOOL CUIControlButton85D3E4::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
+}
+
 // 0x77B6F0
 BOOL CUIControlButton85D3E4::OnLButtonDown(CPoint pt)
 {
@@ -4515,6 +4533,12 @@ CUIControlButton85D45C::CUIControlButton85D45C(CUIPanel* panel, UI_CONTROL_BUTTO
 // 0x77AAE0
 CUIControlButton85D45C::~CUIControlButton85D45C()
 {
+}
+
+// 0x61A070
+BOOL CUIControlButton85D45C::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
 }
 
 // 0x77E0F0

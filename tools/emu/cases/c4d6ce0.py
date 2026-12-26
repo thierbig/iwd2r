@@ -6,7 +6,22 @@ Every block is reached.
 """
 import world
 
-CASE = world.case(0x4D6CE0, 39, 'CUIControlEdit', 'CUIControlEdit::SetActive')
+CASE = world.case(0x4D6CE0, 39, 'CUIControlEdit', 'CUIControlEdit::SetActive', slot=0x4)
+
+# the other classes whose vtable holds this body in the slot
+CLASSES = ('CUIControlEditMultiLine',
+           'CUIControlEditMultiLineScroller',
+           'CUIControlEditCharacter',
+           'CUIControlEditConnectionWithDefault',
+           'CUIControlEditCharGen',
+           'CUIControlEditInventoryRequesterAmount',
+           'CUIControlEditMultiLineMapNote',
+           'CUIControlEditMultiPlayerChat',
+           'CUIControlEditSaveName',
+           'CUIControlEditSinglePlayerChat',
+           'CUIControlEditStoreRequesterAmount',
+           'CUIControlEditMultiLineJournalAnnotation',
+           'CUIControlEditLua')
 
 SETS = {
     'draw-0': {'seed': 0},
@@ -14,6 +29,7 @@ SETS = {
     'draw-2': {'seed': 1},
     'draw-3': {'seed': 3},
 }
+SETS.update({f'{cls}-{seed}': {'seed': seed, 'cls': cls} for cls in CLASSES for seed in (0, 2, 1, 3)})
 
 
 def build(side, inp, pe, addrs, ctx):

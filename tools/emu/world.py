@@ -30,7 +30,12 @@ A case is a table: `CASE = world.case(0x5E6950, 210, 'CScreenCharacter',
 {'this.m_x': 3, 'GetPanel#0.ret': 0, 'arg0': 7}}.  A `set` entry replaces one
 draw: a member by path, a stub's result `Name#k.ret`, an argument `argN`.
 `real` names callees that run for real on both sides (one of the sides has
-them inline), `skip` callees left out of the stream.
+them inline), `skip` callees left out of the stream, `pure` lookups one side repeats (the same
+question has the same answer, and the calls are not recorded),
+`low` parameters ('CGameSprite::FeedBack:1') of which the original reads one word.
+With `slot` in the table a
+set may name a class (`'cls': 'CUIControlButtonX'`): both sides then run what
+that class's vtable holds in the slot (see overrider).
 
 `python tools/emu/world.py 0xADDR` (run by the emulation venv) looks for sets:
 it tries seeds, changes the members the body read, keeps what reaches new code
@@ -57,6 +62,7 @@ STR_LO = 0x15000000
 RECT = 'CRect CPoint CSize RECT POINT SIZE'.split()
 BYTES1 = {'BYTE', 'BOOLEAN', 'CHAR', 'char', 'bool', 'unsigned char', 'signed char', 'UCHAR'}
 BYTES2 = {'SHORT', 'WORD', 'short', 'unsigned short', 'USHORT'}
+STD_LIST = re.compile(r'(?:const )?std::list<\s*([\w:]+ ?\*)\s*>')
 POD = {'CPoint': 8, 'CSize': 8, 'POINT': 8, 'SIZE': 8, 'CRect': 16, 'RECT': 16}
 SCALARS = BYTES1 | BYTES2 | set('int INT UINT DWORD LONG ULONG BOOL STRREF unsigned COLORREF'.split()) | \
     {'unsigned int', 'unsigned long', 'long'}
@@ -744,6 +750,8 @@ class World:
 
             def m_new(lib, _m, a):
                 k = world.next('new')
+                if OBJ_STEP - 0x100 <= a[0] < 0x100000:   # a table larger than an object's page
+                    return lib.big_block(a[0]), None
                 return world.sh.place(f'new#{k}', ''), None
 
             def m_delete(lib, _m, a):
@@ -801,6 +809,10 @@ class World:
             if hit:
                 m.add_stub({'name': 'SetToken', 'kind': 'code', 'addr': 0x400000 + hit, 'conv': 'thiscall',
                             'nargs': 2, 'pop': 8, 'action': self.set_token})
+            hit = _publics(map_path).get('??A?$CMapBase@VCString@@V1@@@QAEAAVCString@@ABV1@@Z')
+            if hit:
+                m.add_stub({'name': 'operator[]', 'kind': 'code', 'addr': 0x400000 + hit, 'conv': 'thiscall',
+                            'nargs': 1, 'pop': 4, 'action': lambda _m, a: (self.token(a[1]), None)})
         for at, name in EXE_CRT.items() if side == 'orig' else ():
             _c, n, act = IMPORTS[name]
             m.add_stub({'name': name, 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': n, 'pop': 0,
@@ -814,6 +826,8 @@ class World:
                         'pop': 4, 'action': lambda _m, a: (self.token(a[1]), None)})
             m.add_stub({'name': 'RemoveAll', 'kind': 'code', 'addr': 0x7FB278, 'conv': 'thiscall', 'nargs': 0,
                         'pop': 0, 'action': self.remove_all})
+            m.add_stub({'name': 'atexit', 'kind': 'code', 'addr': 0x7E74C6, 'conv': 'cdecl', 'nargs': 1,
+                        'pop': 0, 'action': lambda _m, _a: (0, None)})
             m.add_stub({'name': 'CPlex', 'kind': 'code', 'addr': 0x7FB7A8, 'conv': 'stdcall', 'nargs': 3,
                         'pop': 12, 'action': self.plex})
             for at in LIST_REMOVE_AT:
@@ -1312,6 +1326,10 @@ class World:
                              'conv': 'thiscall' if sig.thiscall else 'cdecl', 'nargs': n,
                              'pop': pop if self.side == 'orig' else (4 * n if sig.thiscall else 0),
                              'action': self.stub(sig, pop, want)})
+        for at in self.case.get('mute') or () if self.side == 'orig' else ():
+            pop = ret_pop(self.exe_path, at)   # what only the original does, a message to other players
+            self.m.add_stub({'name': 'muted', 'kind': 'code', 'addr': at, 'conv': 'thiscall', 'nargs': pop // 4, 'pop': pop,
+                             'action': lambda _m, _a: (0, None)})
         if self.side == 'ours':                # our handle for a stored pointer is the pointer here
             for name in ('iwd2r::MarshalPtr', 'iwd2r::UnmarshalPtr'):
                 for at, *_rest in our_functions(self.case['map']).get(name, ()):
@@ -1360,6 +1378,8 @@ class World:
             return 4
         if ret == 'CResRef':
             return 8
+        if STD_LIST.match(ret):
+            return 12
         if ret and not ret.endswith(('*', '&')) and ret in headers() and exe_flat(ret):
             return class_size(ret)
         return None
@@ -1368,7 +1388,7 @@ class World:
         """Record one call by its declared types; draw its result."""
         sh = self.sh
         short = name if virtual else name.split('::')[-1] if '::' in name else name
-        pure = PURE.get(name)
+        pure = PURE.get(name) or name in (self.case.get('pure') or ())
         if pure:                       # a lookup: the same question has the same answer
             tag = f'{self.name(ecx)[1:]}.{short}({",".join(self.show(p, [v]) for p, v in zip(params, raw))})'
             ret = self.control_type(params, raw) if pure == 'control' else ret
@@ -1407,6 +1427,10 @@ class World:
             if other == 'CString' and 'CResRef' in p:                # the name ours has made already
                 rec.append(repr(self.chars(vals[0])[:8].upper()))
                 continue
+            if f'{name}:{j}' in (self.case.get('low') or ()):       # the original reads its lower half only
+                vals = [vals[0] & 0xFFFF]
+            if self.side == 'orig' and f'{name}:{j}' in (self.case.get('deref') or ()):    # by reference there, by value in ours
+                vals = [self.lib.u32(vals[0])]
             rec.append(self.show(other or p, vals))
             base = re.sub(r'\bconst\b', '', p).strip()
             if (name, j) in IN_ONLY or 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
@@ -1462,7 +1486,19 @@ class World:
             self.bad = at
             return
         in_world = OBJ_LO <= at < OBJ_LO + OBJ_STEP * OBJ_MAX
-        if t.endswith('*'):
+        if STD_LIST.match(t):                  # nodes {next, previous, value} on both sides; the head is one more
+            n = self.sh.number(key + '.count') % 4
+            nodes = [self.sh.place(f'{key}.n{i}', '') for i in range(n + 1)]
+            for i, node in enumerate(nodes):
+                self.touch(node)
+                self.store(node, 4, nodes[(i + 1) % (n + 1)])
+                self.store(node + 4, 4, nodes[i - 1])
+                if i:
+                    self.store(node + 8, 4, self.value(f'{key}[{i - 1}]', STD_LIST.match(t)[1], 4))
+            at += 4 * (self.side == 'orig')    # behind the allocator
+            self.store(at, 4, nodes[0])
+            self.store(at + 4, 4, n)
+        elif t.endswith('*'):
             self.store(at, 4, self.value(key, t, 4))
         elif t == 'CString':
             self.lib.put(at, self.sh.text(key))
@@ -1602,7 +1638,7 @@ class World:
                 if n == 0x1C and LISTS.match(t):       # the allocator's two pointers
                     hidden.setdefault(label, set()).update(range(o + 0x10, o + 0x18))
                 # a list's vtable has no label in the original; a dead member keeps some base's
-                dead = 4 if LISTS.match(t) else 0x20 if t == 'CCriticalSection' else 0
+                dead = 4 if LISTS.match(t) or t.startswith('CArray<') else 0x20 if t == 'CCriticalSection' else 0
                 hidden.setdefault(label, set()).update(range(o, o + dead))
                 if t == 'CKeyInfo':                    # what stands after the three bytes of a key
                     hidden[label].update(range(o + 7, o + n, 8))
@@ -1831,7 +1867,7 @@ BYTE_REFS = {('CGameSpriteGroupedSpellList::sub_726060', 3), ('CGameSprite::Remo
              ('CGameSpriteGroupedSpellList::Remove', 3)}
 
 # one function of the original, several of the same body in ours
-TWINS = {0x4022B0: ('CRes::Release',), 0x401BA0: ('CRes::Release',),
+TWINS = {0x77F190: ('CResBitmap::Release',), 0x4022B0: ('CRes::Release',), 0x401BA0: ('CRes::Release',),
          0x61D0E0: ('CUIControlButtonCharacterPortrait::SetPortrait',)}
 
 
@@ -2035,7 +2071,10 @@ def _i_sse(w, name):                           # the argument and the result are
     from unicorn.x86_const import UC_X86_REG_XMM0
     x = w.m.uc.reg_read(UC_X86_REG_XMM0)
     v = struct.unpack('<d', (x & (1 << 64) - 1).to_bytes(8, 'little'))[0]
-    out = struct.pack('<d', getattr(math, name)(v))
+    try:
+        out = struct.pack('<d', getattr(math, name)(v))
+    except ValueError:                         # sqrt of a negative: the library's quiet NaN
+        out = struct.pack('<Q', 0xFFF8000000000000)
     w.m.uc.reg_write(UC_X86_REG_XMM0, x >> 64 << 64 | int.from_bytes(out, 'little'))
     return 0, None
 
@@ -2205,10 +2244,33 @@ _NOW = {}
 def build(table, side, inp, pe, addrs, ctx):
     """One side of one set.  The original is run once beforehand to find the
     dwords it uses as pointers that no declaration names (Shared.fix)."""
+    if 'cls' in inp:
+        table = dict(table, object=inp['cls'])
+        addrs = dict(addrs, **{side: overrider(table, side, pe, ctx)})
     if side == 'orig':
         shared = settle(table, inp, pe, addrs, ctx)
         _NOW['shared'] = shared
     return assemble(table, side, inp, pe, addrs, ctx, _NOW['shared'])[0]
+
+
+def overrider(table, side, pe, ctx):
+    """What stands in the vtable slot CASE['slot'] of the set's class ('cls').
+    One body of the original serves many classes; a set per class shows that
+    ours runs the same one, whoever declares it."""
+    cls = table['object']
+    if side == 'orig':
+        vt = table.get('vtables', {}).get(cls)         # for a class whose constructor is inlined
+        if vt is None:
+            vt, = [va for va, name in constructed(str(pe.path)).items() if name == cls]
+    else:
+        vt = 0x400000 + _publics(str(Path(ctx['pdb']).with_suffix('.map')))[f'??_7{cls}@@6B@']
+    fn = struct.unpack_from('<I', pe.data, pe.foff(vt - 0x400000 + table['slot']))[0]
+    code = pe.foff(fn - 0x400000)
+    if side == 'ours' and pe.data[code] == 0xE9:       # the linker's jump table
+        fn += 5 + struct.unpack_from('<i', pe.data, code + 1)[0]
+    if side == 'orig' and fn != table['exe']:
+        raise ValueError(f'{cls}+{table["slot"]:#x} of the original is {fn:#x}, not {table["exe"]:#x}')
+    return fn
 
 
 def settle(table, inp, pe, addrs, ctx):
@@ -2372,6 +2434,10 @@ def search(argv):
     ap.add_argument('--allow', default='')
     ap.add_argument('--note', default='')
     ap.add_argument('--skip', default='')
+    ap.add_argument('--low', default='', help='callee:n for a parameter the original reads as a word')
+    ap.add_argument('--pure', default='', help='callees that answer the same question alike and are not recorded')
+    ap.add_argument('--deref', default='', help='callee:n for a parameter the original takes by reference and ours by value')
+    ap.add_argument('--mute', default='', help='addresses of the original left out: messages to other players')
     ap.add_argument('--wide', default='', help='argN of a BYTE that the original reads as a dword')
     ap.add_argument('--ret')
     ap.add_argument('--self', help='the receiver is this object, e.g. chitin.m_pObjectGame')
@@ -2401,6 +2467,14 @@ def search(argv):
             table = case(va, sizes[va], sig.cls if sig.thiscall else None, sig.name)
         if args.real:
             table['real'] = tuple(table.get('real') or ()) + tuple(args.real.split(','))
+        if args.low:
+            table['low'] = tuple(args.low.split(','))
+        if args.pure:
+            table['pure'] = tuple(args.pure.split(','))
+        if args.deref:
+            table['deref'] = tuple(args.deref.split(','))
+        if args.mute:
+            table['mute'] = tuple(int(x, 16) for x in args.mute.split(','))
         if args.ret:
             table['ret'] = args.ret
         if args.wide:
@@ -2505,7 +2579,10 @@ def search(argv):
         if args.emit and set(tally) <= {'EQUAL', 'EQUAL(state)', 'EQUAL(assert)', 'NULL'} | set(args.allow.split(',')):
             def cover_of(inp):
                 cover = set()
-                shared = settle(table, inp, pe_o, addrs, ctx)
+                try:
+                    shared = settle(table, inp, pe_o, addrs, ctx)
+                except AssertionError:    # a set with one value less may not settle: it covers nothing
+                    return cover
                 m, _w = assemble(table, 'orig', inp, pe_o, addrs, ctx, shared)
                 m.uc.hook_add(unicorn.UC_HOOK_BLOCK, lambda _u, a, _s, _d: cover.add(a),
                               begin=va, end=va + table['size'])
@@ -2543,7 +2620,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain') if table.get(k))
     if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
         at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
         more = f", ours=('map', {next(k for k, v in _publics(table['map']).items() if v + 0x400000 == at)!r})" + more

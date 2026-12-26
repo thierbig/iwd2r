@@ -898,7 +898,9 @@ TEST_CASE("ai: detect traps marks a trapped door detected and redraws its outlin
     CHECK(pDoor->m_drawPoly == 400);
 
     CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
-    REQUIRE(handler.m_messageList.GetCount() == 4);
+    // The outline message goes to the other players only (0x4536E0), so it is
+    // not in the list of a single player game.
+    REQUIRE(handler.m_messageList.GetCount() == 3);
     POSITION pos = handler.m_messageList.GetHeadPosition();
     auto* pSet = dynamic_cast<CMessageSetTrigger*>(handler.m_messageList.GetNext(pos));
     REQUIRE(pSet != nullptr);
@@ -908,9 +910,6 @@ TEST_CASE("ai: detect traps marks a trapped door detected and redraws its outlin
     CHECK(pStatus->m_dwFlags == 0x8);
     CHECK(pStatus->m_trapActivated == 1);
     CHECK(pStatus->m_trapDetected == 1);
-    auto* pDraw = dynamic_cast<CMessageSetDrawPoly*>(handler.m_messageList.GetNext(pos));
-    REQUIRE(pDraw != nullptr);
-    CHECK(pDraw->m_time == 400);
     // 0x486A76 sets the flag that 0x486BF9 tests: the door sends its state.
     CHECK(dynamic_cast<CMessageDoorStatus*>(handler.m_messageList.GetNext(pos)) != nullptr);
 

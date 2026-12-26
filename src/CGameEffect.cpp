@@ -8959,6 +8959,81 @@ CGameEffectAnimationChange::CGameEffectAnimationChange(ITEM_EFFECT* effect, cons
     field_18C = -1;
 }
 
+// 0x4B34F0
+CGameEffectAnimationChange::~CGameEffectAnimationChange()
+{
+    // DEVIATION: The original does not look at m_bInDestroyGame here (its
+    // sister CGameEffectDisguise does, 0x4C3AA0). While a game is torn down
+    // the areas go before the characters, so a wearer found now could hold
+    // the pointer of a deleted area.
+    if (field_188 != 0 && !g_pBaldurChitin->GetObjectGame()->m_bInDestroyGame) {
+        LONG sourceId = m_sourceID;
+
+        CGameObject* pObject;
+        BYTE rc;
+        do {
+            rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(sourceId,
+                CGameObjectArray::THREAD_ASYNCH,
+                &pObject,
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+        if (rc == CGameObjectArray::SUCCESS) {
+            CGameSprite* pSprite = static_cast<CGameSprite*>(pObject);
+
+            pSprite->UnequipAll(TRUE);
+
+            if (pSprite->GetArea() != NULL) {
+                if (pSprite->GetAnimation()->GetListType() != CGameObject::LIST_FLIGHT) {
+                    BYTE personalSpace = pSprite->GetAnimation()->GetPersonalSpace();
+                    BYTE enemyAlly = pSprite->GetAIType().m_nEnemyAlly;
+                    CPoint ptSearch;
+                    ptSearch.x = pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX;
+                    ptSearch.y = pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY;
+                    pSprite->GetArea()->m_search.RemoveObject(ptSearch,
+                        enemyAlly,
+                        personalSpace,
+                        pSprite->field_54A8,
+                        pSprite->field_7430);
+                }
+            }
+
+            // DEVIATION: The original has no test for -1, the value of an
+            // effect that never ran: it then asks for animation 0xFFFF, which
+            // does not exist.
+            if (field_18C != -1) {
+                // NOTE: Inlined CGameAnimation::SetAnimationType.
+                pSprite->GetAnimation()->SetAnimationType(static_cast<USHORT>(field_18C),
+                    pSprite->GetBaseStats()->m_colors,
+                    pSprite->GetDirection());
+            }
+
+            if (pSprite->GetArea() != NULL) {
+                if (pSprite->GetAnimation()->GetListType() != CGameObject::LIST_FLIGHT) {
+                    BYTE personalSpace = pSprite->GetAnimation()->GetPersonalSpace();
+                    BYTE enemyAlly = pSprite->GetAIType().m_nEnemyAlly;
+                    CPoint ptSearch;
+                    ptSearch.x = pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX;
+                    ptSearch.y = pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY;
+                    pSprite->GetArea()->m_search.AddObject(ptSearch,
+                        enemyAlly,
+                        personalSpace,
+                        pSprite->field_54A8,
+                        pSprite->field_7430);
+                }
+            }
+
+            pSprite->JumpToPoint(pSprite->GetPos(), TRUE);
+            pSprite->SetIdleSequence();
+            pSprite->EquipAll(TRUE);
+
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(sourceId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+        }
+    }
+}
+
 // 0x495AD0
 CGameEffect* CGameEffectAnimationChange::Copy()
 {
