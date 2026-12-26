@@ -204,6 +204,62 @@ class PlayArgsTest(unittest.TestCase):
                                         '--set', 'A/B=x=y')[2:],
                          ['Game Options/Gore=0', 'A/B=x=y'])
 
+    def test_iwd2ee(self):
+        build = play.iwd2ee_windows()
+        self.assertNotEqual(build['preset'], play.WIN_PRESET)
+        self.assertEqual(build['exe_rel'], 'build/%s/RelWithDebInfo/iwd2r.exe'
+                         % build['preset'])
+        with open(os.path.join(ROOT, 'CMakePresets.json')) as f:
+            presets = {p['name']: p for p in json.load(f)['configurePresets']}
+        for name in (build['preset'], play.LINUX_PRESET + play.IWD2EE_SUFFIX):
+            self.assertEqual(presets[name]['cacheVariables'],
+                             {'IWD2R_IWD2EE': 'ON'})
+        for argv in (['--in-place'], ['--iwd2ee', '--linux', '--in-place'],
+                     ['--iwd2ee', '--vm', 'linux', '--suite'],
+                     ['--env', 'PATH=/x'], ['--env', 'IWD2R_X']):
+            with contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit, msg=argv):
+                    play.parse_args(argv)
+
+    def test_iwd2ee_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            install = os.path.join(tmp, 'install')
+            copy = os.path.join(tmp, 'x', 'game')
+            env = {'IWD2R_IWD2EE_INSTALL': install}
+            for name in ('CHITIN.KEY', 'mpsave/1/ICEWIND2.GAM', 'cache/a',
+                         'temp/b'):
+                path = os.path.join(install, name)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                open(path, 'w').close()
+            with self.assertRaises(SystemExit):  # vanilla: no M__IEex.lua
+                play.iwd2ee_copy(env, copy)
+            os.makedirs(os.path.join(install, 'Override'))
+            open(os.path.join(install, 'Override', 'M__IEex.lua'),
+                 'w').close()
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(play.iwd2ee_copy(env, copy), copy)
+            self.assertTrue(os.path.isfile(
+                os.path.join(copy, 'mpsave', '1', 'ICEWIND2.GAM')))
+            self.assertEqual(os.listdir(os.path.join(copy, 'cache')), [])
+            # A complete copy is the player's: no second sync, not even with
+            # the install gone.
+            save = os.path.join(copy, 'mpsave', '1', 'ICEWIND2.GAM')
+            with open(save, 'w') as f:
+                f.write('later')
+            play.iwd2ee_copy({'IWD2R_IWD2EE_INSTALL': '/nowhere'}, copy)
+            with open(save) as f:
+                self.assertEqual(f.read(), 'later')
+            # The game runs in it for a window or --in-place, never in an
+            # install.
+            def in_place(data, *argv):
+                return play.plays_in_place(play.parse_args(list(argv)), data)
+            self.assertTrue(in_place(copy, '--iwd2ee'))
+            self.assertTrue(in_place(copy, '--iwd2ee', '--headless',
+                                     '--in-place'))
+            self.assertFalse(in_place(copy, '--iwd2ee', '--headless'))
+            self.assertFalse(in_place(copy))
+            self.assertFalse(in_place(install, '--iwd2ee', '--in-place'))
+
     def test_bad_flags_rejected(self):
         for argv in (['--resolution', 'wide'], ['--scale', '5'],
                      ['--vm', 'linux', '--script', 'x', '--resolution', '640'],

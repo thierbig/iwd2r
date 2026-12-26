@@ -33,6 +33,17 @@ ${IWD2R_HOME:-~/.local/share/iwd2r}/game (as tools/gates.sh), for Windows runs
 verified copy `oracle.py vanilla` builds. When the copy is missing the run
 stops and says how to make it; the IWD2EE install is never the default.
 
+--iwd2ee builds the IWD2EE option (docs/iwd2ee.md) in a build folder of its
+own, the preset windows-msvc-x64-iwd2ee (linux-gcc-iwd2ee with --linux); the
+default build is not touched. A Windows run plays on
+%USERPROFILE%\\iwd2r-iwd2ee\\game, a copy of the IWD2EE install which the first
+run makes (about 1.9 GB, once). The install ($IWD2R_IWD2EE_INSTALL, else the
+folder `oracle.py vanilla` copies from) is only read. A run with a window
+plays in that copy itself, so saves and options stay in it; a --headless one
+gets a private view as always. --linux reads
+${IWD2R_HOME:-~/.local/share/iwd2r}/iwd2ee-game. --data names another IWD2EE
+folder for one run, on a private view.
+
 Game options never touch the INI files: they reach the engine through the
 IWD2R_INI_OVERRIDE environment variable. Every *.ini in the install root is
 still backed up before the run and restored byte-identical afterwards (also
@@ -75,6 +86,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import attempt  # noqa: E402
 import dataview  # noqa: E402
 import filelock  # noqa: E402
+import iwd2ee_saves  # noqa: E402
 import oracle  # noqa: E402
 import realinput  # noqa: E402
 import winhome  # noqa: E402
@@ -112,6 +124,13 @@ WIN_PRESET = 'windows-msvc-x64'
 # The preset's build configuration (CMakePresets.json).
 WIN_EXE_REL = 'build/windows-msvc-x64/RelWithDebInfo/iwd2r.exe'
 LINUX_PRESET = 'linux-gcc'
+IWD2EE_SUFFIX = '-iwd2ee'
+# The copy of the IWD2EE install that Windows --iwd2ee runs use, and the file
+# that says it is complete (and that it is ours to write to).
+IWD2EE_COPY = winhome.WIN_HOME + '/iwd2r-iwd2ee/game'
+IWD2EE_MARKER = 'iwd2r-copy.json'
+# What the engine fills again by itself.
+IWD2EE_NOT_COPIED = ('/cache/*', '/temp/*', '/tempsave/*', '/crash/*')
 SYNC_EXCLUDE = ('build/', 'runs/')
 SCENARIOS = os.path.join(ROOT, 'scenarios')
 VM_MODES = ('linux', 'windows', 'all')
@@ -213,6 +232,10 @@ def parse_args(argv):
     ap.add_argument('--set', dest='sets', action='append', default=[],
                     metavar='Section/Key=Value',
                     help='any other INI override (repeatable)')
+    ap.add_argument('--env', dest='envs', action='append', default=[],
+                    metavar='IWD2R_NAME=VALUE',
+                    help='one more IWD2R_ variable for the game (repeatable); '
+                    'a path in it is one the game can open')
     ap.add_argument('--frames', type=int, metavar='N',
                     help='exit after N presented frames (IWD2R_SMOKE_FRAMES)')
     ap.add_argument('--script', metavar='FILE',
@@ -225,6 +248,12 @@ def parse_args(argv):
                     'vanilla copy: $IWD2R_HOME/game or '
                     '~/.local/share/iwd2r/game for Linux runs, '
                     + WINDOWS_DATA + ' for Windows runs)')
+    ap.add_argument('--iwd2ee', action='store_true',
+                    help='the IWD2EE build, on a copy of your IWD2EE install '
+                    '(%s, made by the first run)' % IWD2EE_COPY)
+    ap.add_argument('--in-place', action='store_true',
+                    help='with --iwd2ee: play in the copy itself, so saves '
+                    'and options stay there (what a run with a window does)')
     ap.add_argument('--no-build', action='store_true',
                     help='run the existing build without syncing or building')
     ap.add_argument('--keep-data-view', action='store_true',
@@ -268,6 +297,15 @@ def parse_args(argv):
         ap.error('--jobs must be positive')
     if args.timeout is not None and args.timeout <= 0:
         ap.error('--timeout must be positive')
+    for entry in args.envs:
+        if not re.match(r'IWD2R_\w+=', entry):
+            ap.error('--env expects IWD2R_NAME=VALUE: %r' % entry)
+    if args.envs and args.vm:
+        ap.error('--env does not apply to --vm runs')
+    if args.iwd2ee and args.vm:
+        ap.error('--iwd2ee does not apply to --vm runs')
+    if args.in_place and (not args.iwd2ee or args.linux):
+        ap.error('--in-place needs --iwd2ee, on Windows')
     for entry in args.sets:
         if not SET_RE.match(entry):
             ap.error('--set expects "Section/Key=Value" without ";": %r' % entry)
@@ -470,14 +508,69 @@ def resolve_data(arg, platform, env=None):
     return data
 
 
-def build_linux():
-    build_dir = os.path.join(ROOT, 'build', LINUX_PRESET)
+def is_iwd2ee(folder):
+    """An IWD2EE install, by the file the engine looks for
+    (iwd2ee::DetectInstall)."""
+    return any(os.path.isfile(os.path.join(folder, name, 'M__IEex.lua'))
+               for name in ('override', 'Override'))
+
+
+def iwd2ee_copy(env, copy=IWD2EE_COPY):
+    """The IWD2EE copy for Windows runs; the first call makes it. The marker
+    is written last, so a copy that was cut short is completed the next time
+    and a complete one, with the player's new saves, is never written
+    again."""
+    marker = os.path.join(copy, IWD2EE_MARKER)
+    if os.path.isfile(marker):
+        return copy
+    source = env.get('IWD2R_IWD2EE_INSTALL') or oracle.INSTALL
+    if not has_key(source) or not is_iwd2ee(source):
+        sys.exit('play: no IWD2EE install at %s (CHITIN.KEY and '
+                 'override/M__IEex.lua); set IWD2R_IWD2EE_INSTALL to its '
+                 'folder' % source)
+    log('copying the IWD2EE install %s to %s (once, about 1.9 GB)'
+        % (source, copy))
+    os.makedirs(copy, exist_ok=True)
+    started = time.time()
+    if subprocess.run(['rsync', '-rt'] + ['--exclude=' + e for e in
+                                          IWD2EE_NOT_COPIED]
+                      + [source.rstrip('/') + '/', copy + '/']).returncode:
+        sys.exit('play: the copy failed; the next run goes on with it')
+    with open(marker, 'w') as f:
+        json.dump({'source': source}, f)
+    log('copied in %.0f s' % (time.time() - started))
+    return copy
+
+
+def resolve_iwd2ee_data(arg, platform, env=None):
+    """--data, else the IWD2EE copy of the platform. IWD2_DATA is not used:
+    it names a vanilla folder for the other runs."""
+    env = os.environ if env is None else env
+    data = arg or (linux_data(env)[:-len('game')] + 'iwd2ee-game'
+                   if platform == 'linux' else iwd2ee_copy(env))
+    data = resolve_data(data, platform, env)
+    if not is_iwd2ee(data):
+        sys.exit('play: %s is no IWD2EE install (no override/M__IEex.lua)'
+                 % data)
+    return data
+
+
+def make_writable(view):
+    """The frozen Linux copy is read-only; a view's own files must not
+    be."""
+    for name in os.listdir(view):
+        if not os.path.islink(os.path.join(view, name)):
+            iwd2ee_saves.writable(os.path.join(view, name))
+
+
+def build_linux(preset=LINUX_PRESET):
+    build_dir = os.path.join(ROOT, 'build', preset)
     if not os.path.isfile(os.path.join(build_dir, 'CMakeCache.txt')):
-        log('configuring %s' % LINUX_PRESET)
-        if stream(['cmake', '--preset', LINUX_PRESET], cwd=ROOT) != 0:
+        log('configuring %s' % preset)
+        if stream(['cmake', '--preset', preset], cwd=ROOT) != 0:
             sys.exit('play: configure failed')
-    log('building %s (target iwd2r)' % LINUX_PRESET)
-    if stream(['cmake', '--build', '--preset', LINUX_PRESET,
+    log('building %s (target iwd2r)' % preset)
+    if stream(['cmake', '--build', '--preset', preset,
                '--target', 'iwd2r'], cwd=ROOT) != 0:
         sys.exit('play: build failed')
     return os.path.join(build_dir, 'iwd2r')
@@ -547,6 +640,13 @@ def build_windows(preset=WIN_PRESET, target='iwd2r', exe_rel=WIN_EXE_REL,
     if not os.path.isfile(exe):
         sys.exit('play: build produced no %s' % exe)
     return exe
+
+
+def iwd2ee_windows():
+    """build_windows' arguments for the IWD2EE build."""
+    preset = WIN_PRESET + IWD2EE_SUFFIX
+    return dict(preset=preset, bat_name='play-build-iwd2ee.bat',
+                exe_rel=WIN_EXE_REL.replace(WIN_PRESET, preset))
 
 
 X86_EXE_REL = 'build/windows-msvc-x86/RelWithDebInfo/iwd2r.exe'
@@ -975,6 +1075,15 @@ def stage_fixtures(view, fixtures):
         log('staged fixture %s as Characters/%s' % (source, name))
 
 
+def plays_in_place(args, data):
+    """Whether the game runs in data itself instead of a private view: only
+    in the IWD2EE copy play.py made, for a run with a window (or
+    --in-place)."""
+    return bool(args.iwd2ee and not args.linux
+                and (args.in_place or not args.headless)
+                and os.path.isfile(os.path.join(data, IWD2EE_MARKER)))
+
+
 def main(argv):
     args = parse_args(argv)
     if args.vm:
@@ -987,8 +1096,13 @@ def main(argv):
     refusal = desktop_refusal(headless, os.environ)
     if refusal:
         sys.exit(refusal)
-    data = resolve_data(args.data, 'linux' if args.linux else 'windows')
+    data = (resolve_iwd2ee_data if args.iwd2ee else resolve_data)(
+        args.data, 'linux' if args.linux else 'windows')
     log('data: %s' % data)
+    in_place = plays_in_place(args, data)
+    if args.in_place and not in_place:
+        sys.exit('play: --in-place needs a copy play.py made (%s in it)'
+                 % IWD2EE_MARKER)
     script = os.path.abspath(args.script) if args.script else None
     if script and not os.path.isfile(script):
         sys.exit('play: no script %s' % script)
@@ -997,13 +1111,15 @@ def main(argv):
                                 args.scale)
 
     if args.linux:
-        exe = os.path.join(ROOT, 'build', LINUX_PRESET, 'iwd2r') \
-            if args.no_build else build_linux()
+        preset = LINUX_PRESET + (IWD2EE_SUFFIX if args.iwd2ee else '')
+        exe = os.path.join(ROOT, 'build', preset, 'iwd2r') \
+            if args.no_build else build_linux(preset)
     else:
+        build = iwd2ee_windows() if args.iwd2ee else {}
         if not args.no_build:
             sync_windows()
-        exe = build_windows() if not args.no_build else \
-            os.path.join(WIN_CHECKOUT, WIN_EXE_REL)
+        exe = build_windows(**build) if not args.no_build else \
+            os.path.join(WIN_CHECKOUT, build.get('exe_rel', WIN_EXE_REL))
 
     count_launch(args)
     now = datetime.datetime.now()
@@ -1022,10 +1138,13 @@ def main(argv):
         with open(log_path, 'w') as log_file:
             if args.linux:
                 view = dataview.make_view(data, os.path.join(run_dir, 'data'))
+                if args.iwd2ee:
+                    make_writable(view)
                 stage_fixtures(view, fixtures)
                 env = child_env(os.environ, view, overrides, headless,
                                 args.frames, script, run_dir, args.sound,
                                 args.shot_presented)
+                env.update(e.split('=', 1) for e in args.envs)
                 try:
                     code = run_linux(exe, env, log_file)
                 finally:
@@ -1040,16 +1159,18 @@ def main(argv):
                     shutil.copy2(script, os.path.join(win_run, 'script.txt'))
                     win_script = wslpath('-w', os.path.join(win_run, 'script.txt'))
                 # The view is on the Windows drive: junctions and hard links.
-                view = dataview.make_view(data, os.path.join(win_run, 'data'))
+                view = data if in_place else dataview.make_view(
+                    data, os.path.join(win_run, 'data'))
                 stage_fixtures(view, fixtures)
                 env_vars = child_env({}, wslpath('-w', view), overrides,
                                      headless, args.frames, win_script,
                                      wslpath('-w', win_run), args.sound,
                                      args.shot_presented)
+                env_vars.update(e.split('=', 1) for e in args.envs)
                 try:
                     code = run_windows(exe, env_vars, win_run, log_file)
                 finally:
-                    if not args.keep_data_view:
+                    if not args.keep_data_view and not in_place:
                         dataview.remove_view(view)
                     for name in os.listdir(win_run):
                         if name not in ('run.bat', 'script.txt', 'data'):
@@ -1059,12 +1180,15 @@ def main(argv):
         log('interrupted')
         code = 130
     finally:
-        changed = restore_inis(backup, data, names)
-        restored = 'yes (%d files, %d had changed: %s)' % (
-            len(names), len(changed), ', '.join(changed) or 'none')
-        log('restored %d INI files in %s byte-identical (%d had changed%s)' % (
-            len(names), data, len(changed),
-            ': ' + ', '.join(changed) if changed else ''))
+        if in_place:
+            restored = 'no: the options stay in the copy'
+        else:
+            changed = restore_inis(backup, data, names)
+            restored = 'yes (%d files, %d had changed: %s)' % (
+                len(names), len(changed), ', '.join(changed) or 'none')
+            log('restored %d INI files in %s byte-identical (%d had changed%s)'
+                % (len(names), data, len(changed),
+                   ': ' + ', '.join(changed) if changed else ''))
         shots = sorted(n for n in os.listdir(run_dir) if n.endswith('.png'))
         write_summary(run_dir, argv, 'linux' if args.linux else 'windows',
                       code, overrides, script, shots, time.time() - started,
