@@ -106,6 +106,9 @@ def headers():
     for cls, res in (('CItem', 'CResItem*'), ('CSpell', 'CResSpell*')):
         texts[cls]['members'] = [(4, 'BOOL', 'bLoading', []), (8, res, 'pRes', []),
                                  (0xC, 'CResRef', 'cResRef', [])] + list(texts[cls]['members'])
+    # its header gives the offsets in CGameSprite
+    texts['CGameSpriteLastUpdate']['members'] = [(o - 0x7432 if o >= 0x7432 else o, *m) for o, *m in
+                                                 texts['CGameSpriteLastUpdate']['members']]
     layout.HEADER_BUILTIN.setdefault('CRITICAL_SECTION', 24)
     layout.HEADER_BUILTIN.setdefault('RESREF', 8)
     return texts
@@ -702,6 +705,11 @@ class World:
                         'pop': 4, 'action': lambda _m, a: (self.token(a[1]), None)})
             m.add_stub({'name': 'RemoveAll', 'kind': 'code', 'addr': 0x7FB278, 'conv': 'thiscall', 'nargs': 0,
                         'pop': 0, 'action': self.remove_all})
+            m.add_stub({'name': 'CPlex', 'kind': 'code', 'addr': 0x7FB7A8, 'conv': 'stdcall', 'nargs': 3,
+                        'pop': 12, 'action': self.plex})
+            for at in LIST_REMOVE_AT:
+                m.add_stub({'name': 'RemoveAt', 'kind': 'code', 'addr': at, 'conv': 'thiscall', 'nargs': 1,
+                            'pop': 4, 'action': self.remove_at})
             # CSingleLock: locks are not compared (ours takes more of them)
             for at, n in ((0x7E6CBB, 2), (0x7E6CE2, 1), (0x7E6CF7, 0)):
                 m.add_stub({'name': 'CSingleLock', 'kind': 'code', 'addr': at, 'conv': 'thiscall', 'nargs': n,
@@ -740,6 +748,22 @@ class World:
             self.store(node + 4 * i, 4, v)
         self.store(a[0] + 0xC, 4, self.lib.u32(a[0] + 0xC) + 1)
         return node, None
+
+    def plex(self, _m, a):
+        """A template list's node block (CPlex::Create): one node, as ours makes them."""
+        node = self.sh.place(f'new#{self.next("new")}', '')
+        self.sh.nodes.add(self.name(node))
+        self.touch(node)
+        self.touch(a[0])
+        self.m.uc.mem_write(a[0] + 4, struct.pack('<I', 1))      # m_nBlockSize
+        return node - 4, None
+
+    def remove_at(self, _m, a):
+        """A template list's RemoveAt: the links, then the node."""
+        nxt, prev = self.lib.u32(a[1]), self.lib.u32(a[1] + 4)
+        self.store(prev or a[0] + 4, 4, nxt)
+        self.store(nxt + 4 if nxt else a[0] + 8, 4, prev)
+        return self.free_node(_m, a)
 
     def remove_all(self, _m, a):
         """The original gives the nodes back with their block, ours one by one."""
@@ -800,6 +824,13 @@ class World:
 
     def on_read(self, _uc, _a, addr, size, _v, _ud):
         self.reads.append((addr, size))
+
+    def reached(self, *addrs):
+        """The library, once the objects that a copy goes through exist."""
+        for a in addrs:
+            if a:
+                self.touch(a)
+        return self.lib
 
     def make(self, k):
         """The object's memory, drawn at exe offsets and laid out for this side."""
@@ -1099,6 +1130,8 @@ class World:
             if self.side == 'ours':
                 for twin in TWINS.get(sig.addr, ()):
                     for t in our_functions(self.case['map']).get(twin, ()):
+                        if t[0] in self.m.stubs:
+                            continue
                         self.m.add_stub({'name': sig.name, 'kind': 'code', 'addr': t[0], 'conv': 'thiscall',
                                          'nargs': len(sig.params), 'pop': 4 * len(sig.params),
                                          'action': self.stub(sig, 4 * len(sig.params), len(sig.params))})
@@ -1112,6 +1145,13 @@ class World:
                              'conv': 'thiscall' if sig.thiscall else 'cdecl', 'nargs': n,
                              'pop': pop if self.side == 'orig' else (4 * n if sig.thiscall else 0),
                              'action': self.stub(sig, pop, want)})
+        if self.side == 'ours':                # our static locks were never constructed here
+            for name in ('CCriticalSection::Lock', 'CCriticalSection::Unlock'):
+                for at, params, *_rest in our_functions(self.case['map']).get(name, ()):
+                    n = len([p for p in params if p != 'void'])
+                    if at not in self.m.stubs:
+                        self.m.add_stub({'name': name, 'kind': 'code', 'addr': at, 'conv': 'thiscall', 'nargs': n,
+                                         'pop': 4 * n, 'action': lambda _m, _raw: (1, None)})
 
     def stub(self, sig, pop, want):
         params = list(sig.params)
@@ -1436,9 +1476,9 @@ IMPORTS = {
     '_Mtx_lock': ('C', 1, _i_quiet), '_Mtx_unlock': ('C', 1, _i_quiet),
     'EnterCriticalSection': ('S', 1, _i_quiet), 'LeaveCriticalSection': ('S', 1, _i_quiet),
     'InterlockedIncrement': ('S', 1, _i_quiet), 'InterlockedDecrement': ('S', 1, _i_quiet),
-    'memset': ('C', 3, lambda w, a: w.lib.c_memset(w.m, a)),
-    'memcpy': ('C', 3, lambda w, a: w.lib.c_memcpy(w.m, a)),
-    'memmove': ('C', 3, lambda w, a: w.lib.c_memcpy(w.m, a)),
+    'memset': ('C', 3, lambda w, a: w.reached(a[0]).c_memset(w.m, a)),
+    'memcpy': ('C', 3, lambda w, a: w.reached(a[0], a[1]).c_memcpy(w.m, a)),
+    'memmove': ('C', 3, lambda w, a: w.reached(a[0], a[1]).c_memcpy(w.m, a)),
     'strlen': ('C', 1, _i_strlen),
     'strncpy': ('C', 3, lambda w, a: w.lib.c_strncpy(w.m, a)),
     'strncmp': ('C', 3, lambda w, a: w.lib.c_strncmp(w.m, a)),
@@ -1457,6 +1497,10 @@ IMPORTS = {
     'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
     'GetPrivateProfileIntA': ('S', 4, lambda w, a: (a[2], None)),
     'abs': ('C', 1, lambda w, a: (abs(_s32(a[0])), None)),
+    'GetCurrentThreadId': ('S', 0, lambda w, a: (1, None)),
+    'WritePrivateProfileStringA': ('S', 4, lambda w, a: (1, [w.lib.chars(x) if x else None for x in a])),
+    '__stdio_common_vsscanf': ('C', 7, lambda w, a: _i_sscanf(w, (a[2], a[4], *(w.lib.u32(a[6] + 4 * i) for i in range(4))))),
+    'sscanf': ('C', 6, lambda w, a: _i_sscanf(w, a)),
 }
 
 # lookups without an effect: not recorded, answered by receiver and arguments
@@ -1465,13 +1509,17 @@ PURE = {'CInfGame::GetSpellcasterIndex': True, 'CItem::GetMaxStackable': True, '
 
 # arguments our source passes as `const unsigned int&` of which the original
 # reads one byte (0x726125, 0x724E7A); its callers set only that byte
-BYTE_REFS = {('CGameSpriteGroupedSpellList::sub_7260B0', 3), ('CGameSprite::RemoveKnownSpell', 3)}
+BYTE_REFS = {('CGameSpriteGroupedSpellList::sub_7260B0', 3), ('CGameSprite::RemoveKnownSpell', 3),
+             ('CGameSpriteGroupedSpellList::Remove', 3)}
 
 # one function of the original, several of the same body in ours
-TWINS = {0x61D0E0: ('CUIControlButtonCharacterPortrait::SetPortrait',)}
+TWINS = {0x4022B0: ('CRes::Release',), 0x401BA0: ('CRes::Release',),
+         0x61D0E0: ('CUIControlButtonCharacterPortrait::SetPortrait',)}
 
 
 VT_SEEN = {}
+# vtables of the original whose slots do not tell the class
+EXE_VTABLES = {0x8487CC: 'CMessageAddEffect'}
 
 
 def vtable_class(pe, va, map_path):
@@ -1479,12 +1527,16 @@ def vtable_class(pe, va, map_path):
     the labels of the functions in its slots."""
     if (map_path, va) in VT_SEEN:
         return VT_SEEN[map_path, va]
-    name = None
-    if map_path:
+    name = None if map_path else EXE_VTABLES.get(va)
+    if name:
+        pass
+    elif map_path:
         if (map_path, None) not in VT_SEEN:
             VT_SEEN[map_path, None] = {0x400000 + a: k[4:-5] for k, a in _publics(map_path).items()
                                        if k.startswith('??_7') and k.endswith('@@6B@')}
         name = VT_SEEN[map_path, None].get(va)
+        if name and name.startswith('?$C'):    # MFC's list and array templates: no name in the original
+            name = None
     elif va % 4 == 0 and va >= 0x847000:
         votes = {}
         for i in range(60):
@@ -1535,6 +1587,18 @@ def _i_sprintf(w, a):
     return len(text), None
 
 
+def _i_sscanf(w, a):                           # numbers only
+    text, n = w.lib.chars(a[0]).decode('latin-1'), 0
+    for kind in re.findall(r'%l?([du])', w.lib.chars(a[1]).decode('latin-1')):
+        m = re.match(r'\s*([-+]?\d+)', text)
+        if not m:
+            break
+        w.touch(a[2 + n])
+        w.store(a[2 + n], 4, int(m[1]) & 0xFFFFFFFF)
+        text, n = text[m.end():], n + 1
+    return n, None
+
+
 def _i_vsprintf(w, a):                         # (options, 64 bits), buffer, size, format, locale, va_list
     va = a[6]
     text = w.lib._formatted(w.lib.chars(a[4]), iter(w.lib.u32(va + 4 * i) for i in range(16)).__next__)
@@ -1571,7 +1635,10 @@ PANEL_ID = re.compile(r'\.Get(?:Panel|Control)\((0x[0-9a-f]+)\)\.m_nID$')
 RUN_VIRTUAL = re.compile(r'::(GetSelectedCharacter|GetManager)$')
 
 # the original's own copies of C library functions
-EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E8317: 'sprintf', 0x7E7B8E: 'atol'}
+EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E7B99: 'sscanf', 0x7E8317: 'sprintf', 0x7E7B8E: 'atol'}
+
+# RemoveAt of the original's CList templates
+LIST_REMOVE_AT = (0x727D50,)
 
 # empty functions of the original that the linker folded with others of the
 # same shape (destroying a vector's plain elements ends in one of these)
@@ -1893,6 +1960,8 @@ def search(argv):
                     verdict = machine.run_case('s', b, inp, pe_o, pe_u, returns='void')
                 if m.terminated:
                     verdict += '(assert)'
+                if m.error and verdict == 'ERROR':
+                    verdict = 'NULL'             # the original itself faults: no contract
                 if (m.error or probe.error) and getattr(w, 'bad', None) is not None and not 0x10000 <= w.bad < 0xFFFFFF00:
                     verdict = 'NULL'             # the original itself faults: no contract
             except Exception as e:
