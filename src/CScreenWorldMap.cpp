@@ -132,6 +132,7 @@ CScreenWorldMap::CScreenWorldMap()
 
     m_bCtrlKeyDown = FALSE;
     m_bShiftKeyDown = FALSE;
+    m_bCapsLockKeyOn = FALSE;
     m_ptMapView.x = 0;
     m_ptMapView.y = 0;
     field_FCA = RGB(224, 180, 15);
