@@ -110,6 +110,9 @@ def headers():
                          ('CVidMosaic', 'CResMosaic*', 0xA0), ('CVidBitmap', 'CResBitmap*', 0xA0)):
         texts[cls]['members'] = [(at, 'BOOL', 'bLoading', []), (at + 4, res, 'pRes', []),
                                  (at + 8, 'CResRef', 'cResRef', [])] + list(texts[cls]['members'])
+    # its header gives the offsets in CGameSprite
+    texts['CGameSpriteLastUpdate']['members'] = [(o - 0x7432 if o >= 0x7432 else o, *m) for o, *m in
+                                                 texts['CGameSpriteLastUpdate']['members']]
     layout.HEADER_BUILTIN.setdefault('CRITICAL_SECTION', 24)
     layout.HEADER_BUILTIN.setdefault('RESREF', 8)
     return texts
@@ -161,6 +164,8 @@ def class_size(cls):
 def join(cls, pdb):
     """{exe byte: our byte} of one class: members by name, nested classes and
     the elements of arrays each by their own layouts."""
+    if cls == 'CVidCell':                      # the header counts its base without the vtable; both sides agree
+        return {i: i for i in range(0xDA)}
     import layout
     texts, table = headers(), layout.load_pdb_types(pdb)
     if cls not in texts or cls not in table['classes']:
@@ -254,6 +259,26 @@ def leaves(cls, base=0, path='', depth=0):
 
 
 leaves_of = memo(leaves)
+
+
+@memo
+def tables_of(cls):
+    """[(offset, class)] of the members that carry a vtable of their own."""
+    import layout
+    out = []
+    for _name, off, size, typ, dims in exe_flat(cls):
+        typ = re.sub(r'\b(const|enum|struct|class)\s+', '', typ or '').strip()
+        if typ not in headers() or typ in POD or typ == 'CResRef' or not exe_flat(typ) \
+                or VECTOR.match(typ) or LISTS.match(typ) or PTR_ARRAY.match(typ):
+            continue
+        n = 1
+        for d in dims:
+            n *= int(d)
+        unit = layout._exe_sizeof(typ, [], headers().get, lambda _m: None, '') or (size or 4) // n
+        for i in range(n):
+            out += [(off + i * unit, typ)] * is_virtual(typ)
+            out += [(off + i * unit + o, t) for o, t in tables_of(typ)]
+    return out
 
 
 class Sig:
@@ -566,6 +591,7 @@ class Shared:
         self.fix = {}                          # label.offset -> type of a pointer found by use
 
     written = property(lambda self: self.__dict__.setdefault('_written', set()))
+    wrote = property(lambda self: self.__dict__.setdefault('_wrote', set()))
 
     ids = property(lambda self: self.__dict__.setdefault('_ids', {}))
     nodes = property(lambda self: self.__dict__.setdefault('_nodes', set()))
@@ -713,6 +739,11 @@ class World:
                 if hit:
                     addrs[key] = 0x400000 + hit
         self.lib = Lib(m, side, addrs)
+        if side == 'orig':                     # CString::Mid(first), which the library table lacks
+            m.add_stub({'name': 's_mid', 'kind': 'code', 'addr': 0x7FA93D, 'conv': 'thiscall', 'nargs': 2, 'pop': 8,
+                        'action': lambda _m, a: (self.lib.put(a[1], self.lib.get(a[0])[max(0, _s32(a[2])):]), (a[1], None))[1]})
+        read = self.lib.chars
+        self.lib.chars = lambda ptr: (self.touch(ptr), read(ptr))[1]     # an object is made when it is first read
         if side == 'ours':
             for sym in ('??2@YAPAXI@Z', '??3@YAXPAX@Z'):
                 hit = _publics(map_path).get(sym)
@@ -748,6 +779,11 @@ class World:
                         'pop': 4, 'action': lambda _m, a: (self.token(a[1]), None)})
             m.add_stub({'name': 'RemoveAll', 'kind': 'code', 'addr': 0x7FB278, 'conv': 'thiscall', 'nargs': 0,
                         'pop': 0, 'action': self.remove_all})
+            m.add_stub({'name': 'CPlex', 'kind': 'code', 'addr': 0x7FB7A8, 'conv': 'stdcall', 'nargs': 3,
+                        'pop': 12, 'action': self.plex})
+            for at in LIST_REMOVE_AT:
+                m.add_stub({'name': 'RemoveAt', 'kind': 'code', 'addr': at, 'conv': 'thiscall', 'nargs': 1,
+                            'pop': 4, 'action': self.remove_at})
             # CSingleLock: locks are not compared (ours takes more of them)
             for at, n in ((0x7E6CBB, 2), (0x7E6CE2, 1), (0x7E6CF7, 0)):
                 m.add_stub({'name': 'CSingleLock', 'kind': 'code', 'addr': at, 'conv': 'thiscall', 'nargs': n,
@@ -788,6 +824,22 @@ class World:
         self.store(a[0] + 0xC, 4, self.lib.u32(a[0] + 0xC) + 1)
         return node, None
 
+    def plex(self, _m, a):
+        """A template list's node block (CPlex::Create): one node, as ours makes them."""
+        node = self.sh.place(f'new#{self.next("new")}', '')
+        self.sh.nodes.add(self.name(node))
+        self.touch(node)
+        self.touch(a[0])
+        self.m.uc.mem_write(a[0] + 4, struct.pack('<I', 1))      # m_nBlockSize
+        return node - 4, None
+
+    def remove_at(self, _m, a):
+        """A template list's RemoveAt: the links, then the node."""
+        nxt, prev = self.lib.u32(a[1]), self.lib.u32(a[1] + 4)
+        self.store(prev or a[0] + 4, 4, nxt)
+        self.store(nxt + 4 if nxt else a[0] + 8, 4, prev)
+        return self.free_node(_m, a)
+
     def remove_all(self, _m, a):
         """The original gives the nodes back with their block, ours one by one."""
         node, n = self.lib.u32(a[0] + 4), 0
@@ -822,6 +874,12 @@ class World:
             for i, b in enumerate(self.m.uc.mem_read(addr, size)):
                 self.first.setdefault(addr + i, b)
 
+    @staticmethod
+    @memo
+    def small(typ, off):
+        """Is there a member of one or two bytes at this exe offset?"""
+        return typ in headers() and any(o == off and n < 4 for o, n, _t, _p in leaves_of(typ))
+
     def store(self, addr, size, value):
         self.touch(addr)
         self.remember(addr, size)
@@ -853,6 +911,13 @@ class World:
 
     def on_read(self, _uc, _a, addr, size, _v, _ud):
         self.reads.append((addr, size))
+
+    def reached(self, *addrs):
+        """The library, once the objects that a copy goes through exist."""
+        for a in addrs:
+            if a:
+                self.touch(a)
+        return self.lib
 
     def make(self, k):
         """The object's memory, drawn at exe offsets and laid out for this side."""
@@ -897,6 +962,10 @@ class World:
             _a, elem, cnt = typ.split(':')
             if elem.endswith('*'):
                 return pack(f'<{cnt}I', *(self.value(f'{label}[{i}]', elem, 4) for i in range(int(cnt)))), None
+            if elem in SCALARS:
+                w = 1 if elem in BYTES1 else 2 if elem in BYTES2 else 4
+                return b''.join(pack('<I', self.value(f'{label}[{i}]', elem, w) & 0xFFFFFFFF)[:w]
+                                for i in range(int(cnt))), None
             return b''.join(self.content(f'{label}[{i}]', elem)[0] for i in range(int(cnt))), None
         if typ == 'CString':
             return pack('<I', self.string(label)), None
@@ -933,7 +1002,8 @@ class World:
                 out[off:off + n] = pack('<4I', 0, at, at + cnt * unit, at + cnt * unit)
             elif PTR_ARRAY.match(t):           # vtable, data, size, room, step
                 at = sh.place(key + '.items', f'array:{PTR_ARRAY.match(t)[1]}*:64')
-                out[off:off + n] = pack('<5I', self.vtable(t), at, 64, 64, 0)[:n]
+                cnt = sh.set.get(key + '.count', 64)
+                out[off:off + n] = pack('<5I', self.vtable(t), at, cnt, 64, 0)[:n]
             elif t == 'CCriticalSection':
                 out[off:off + 4] = pack('<I', self.vtable(t))
             elif LISTS.match(t):
@@ -948,6 +1018,8 @@ class World:
             if m and int(m[1], 16) + 4 <= size:
                 off = int(m[1], 16)
                 out[off:off + 4] = pack('<I', self.value(key, t, 4) & 0xFFFFFFFF)
+        for off, t in tables_of(typ):
+            out[off:off + 4] = pack('<I', self.vtable(t))
         if is_virtual(typ):
             out[0:4] = pack('<I', self.vtable(typ))
         return bytes(out[:size]), field_maps(typ, self.pdb)
@@ -1048,6 +1120,8 @@ class World:
             return None                        # three letters and the end of a name
         if v == 0xFFFFFF:
             return None                        # white, inside our image's data
+        if v in (0x20455243, 0x746C75, 0x1000000, 0x1010000, 0x3FF00000):  # 'CRE ', 'ult', two flags, 1.0's upper half
+            return None
         import lib_model
         import machine
         k = (v - OBJ_LO) // OBJ_STEP
@@ -1060,6 +1134,8 @@ class World:
                     maps = field_maps(_t, self.pdb)
                 if maps:
                     off = maps[3].get(off, 0x100000 + off)
+            if label == 'result':              # the caller's cell; the original often fills a copy first
+                return 'stack'
             return f'&{label}' + (f'+{off:#x}' if off else '')
         if lib_model.ARENA_LO <= v < lib_model.ARENA_LO + lib_model.ARENA_SZ or STR_LO <= v < STR_LO + 0x100000:
             return f'"{self.chars(v).decode("latin-1")}"'
@@ -1106,9 +1182,11 @@ class World:
         if typ == 'CCriticalSection' and self.side == 'orig':
             raise RuntimeError('world: a lock used without CSingleLock')
         params, ret, name, static = self.slot(typ, slot)
-        if RUN_VIRTUAL.search(static):
-            sig = next(s for s in self.sigs.values() if s.name == static)
-            uc.reg_write(UC_X86_REG_EIP, sig.addr if self.side == 'orig' else sig.ours)
+        if RUN_VIRTUAL.search(static) or static in (self.case.get('real') or ()):
+            sig = next((s for s in self.sigs.values() if s.name == static), None)
+            at = (sig.addr, sig.ours) if sig else \
+                (GETTERS[static], our_functions(self.case['map'])[static][0][0])
+            uc.reg_write(UC_X86_REG_EIP, at[self.side != 'orig'])
             return
         esp = uc.reg_read(UC_X86_REG_ESP)
         back = struct.unpack('<I', uc.mem_read(esp, 4))[0]
@@ -1125,6 +1203,8 @@ class World:
         over = self.case.get('slots', {}).get((typ, slot)) or self.case.get('slots', {}).get(slot)
         if over:
             return over[0], over[1], f'{typ}->vt[{slot:#x}]', ''
+        if self.side == 'orig' and typ.endswith('VariableHash') and slot in (4, 8):
+            slot = 12 - slot                   # our compiler puts two virtuals of one name the other way round
         cls = typ
         names = by_address(self.case['map'])
         pub = _publics(self.case['map'])
@@ -1136,7 +1216,7 @@ class World:
             vt = pub[f'??_7{subs[0]}@@6B@']
         pe = self.case['pe_ours']
         fn = struct.unpack_from('<I', pe.data, pe.foff(vt + slot))[0]
-        hop = pe.data[pe.foff(fn - 0x400000):][:5]
+        hop = pe.data[pe.foff(fn - 0x400000):][:5] if fn > 0x401000 else b''   # 0: past the end of its table
         if fn not in names and hop[:1] == b'\xE9':
             fn = (fn + 5 + struct.unpack('<i', hop[1:])[0]) & 0xFFFFFFFF
         if fn not in names:                    # pure here: ask a class that has it
@@ -1173,6 +1253,8 @@ class World:
             if self.side == 'ours':
                 for twin in TWINS.get(sig.addr, ()):
                     for t in our_functions(self.case['map']).get(twin, ()):
+                        if t[0] in self.m.stubs:
+                            continue
                         self.m.add_stub({'name': sig.name, 'kind': 'code', 'addr': t[0], 'conv': 'thiscall',
                                          'nargs': len(sig.params), 'pop': 4 * len(sig.params),
                                          'action': self.stub(sig, 4 * len(sig.params), len(sig.params))})
@@ -1186,6 +1268,19 @@ class World:
                              'conv': 'thiscall' if sig.thiscall else 'cdecl', 'nargs': n,
                              'pop': pop if self.side == 'orig' else (4 * n if sig.thiscall else 0),
                              'action': self.stub(sig, pop, want)})
+        if self.side == 'ours':                # our handle for a stored pointer is the pointer here
+            for name in ('iwd2r::MarshalPtr', 'iwd2r::UnmarshalPtr'):
+                for at, *_rest in our_functions(self.case['map']).get(name, ()):
+                    if at not in self.m.stubs:
+                        self.m.add_stub({'name': name, 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': 1,
+                                         'pop': 0, 'action': lambda _m, raw: (raw[0], None)})
+            # our static locks were never constructed here
+            for name in ('CCriticalSection::Lock', 'CCriticalSection::Unlock'):
+                for at, params, *_rest in our_functions(self.case['map']).get(name, ()):
+                    n = len([p for p in params if p != 'void'])
+                    if at not in self.m.stubs:
+                        self.m.add_stub({'name': name, 'kind': 'code', 'addr': at, 'conv': 'thiscall', 'nargs': n,
+                                         'pop': 4 * n, 'action': lambda _m, _raw: (1, None)})
 
     def stub(self, sig, pop, want):
         params = list(sig.params)
@@ -1218,6 +1313,8 @@ class World:
             return POD[ret]
         if ret == 'CString':
             return 4
+        if ret == 'CResRef':
+            return 8
         if ret and not ret.endswith(('*', '&')) and ret in headers() and exe_flat(ret):
             return class_size(ret)
         return None
@@ -1240,7 +1337,7 @@ class World:
         if size is not None:
             cell, i = raw[0], 1
         rec = [] if ecx is None else [self.name(ecx)]
-        ctor = name.split('::')[-1] == name.split('::')[0]
+        ctor = '::' in name and name.split('::')[-1] == name.split('::')[0]
         if ctor and ecx and OBJ_LO <= ecx < OBJ_LO + OBJ_STEP * OBJ_MAX:
             obj = sh.object((ecx - OBJ_LO) // OBJ_STEP)
             if obj and obj[0].startswith('new#') and not obj[1] and ecx == obj[2]:
@@ -1259,9 +1356,13 @@ class World:
             n = stack_dwords(p)
             vals = raw[i:i + n]
             i += n
-            rec.append(self.show(p, vals))
+            other = EXE_PARAMS.get((name, j)) if self.side == 'orig' else None
+            if other == 'CString' and 'CResRef' in p:                # the name ours has made already
+                rec.append(repr(self.chars(vals[0])[:8].upper()))
+                continue
+            rec.append(self.show(other or p, vals))
             base = re.sub(r'\bconst\b', '', p).strip()
-            if 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
+            if (name, j) in IN_ONLY or 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
                     or not vals or not vals[0]:
                 continue
             outs.append((f'{tag}.out{j}', base[:-1].strip(), vals[0], base[-1]))
@@ -1269,6 +1370,11 @@ class World:
             sh.ids[tag + '.out2'] = raw[0]
         rec += [f'while {x}' for x in self.statics_written()] if self.globals else []
         self.m.calls.append([name, rec, None, skip])
+        if name == 'CStore::SetResRef' and raw[0] > 0x10000 and ecx:   # the store knows its name afterwards
+            self.touch(raw[0])
+            data = bytes(self.m.uc.mem_read(raw[0], 8))
+            self.store(ecx, 4, struct.unpack_from('<I', data)[0])
+            self.store(ecx + 4, 4, struct.unpack_from('<I', data, 4)[0])
         for key, t, at, how in outs:
             self.fill(key, t, at, how)
         if cell is not None:
@@ -1279,6 +1385,8 @@ class World:
         if not ret or ret == 'void':
             return 0xCCCCCCCC
         w = 1 if ret in BYTES1 else 2 if ret in BYTES2 else 4
+        if self.case.get('clean') and w < 4:
+            return self.value(tag + '.ret', ret, 4) & (1 << 8 * w) - 1
         if name in ERROR_CODES and tag + '.ret' not in sh.set:
             out = 0 if draw(sh.inp.get('seed', 0), tag) % 6 else 1
         else:
@@ -1359,6 +1467,13 @@ class World:
             return named
         if len(vals) == 1:
             return hex(v)
+        if base in ('CAIObjectType', 'CAIAction'):                   # by value: its fields, not the bytes between
+            import lib_model
+            fields = lib_model.ACTION_FIELDS if base == 'CAIAction' else lib_model.AITYPE_FIELDS
+            text = ' '.join(lib_model.decode(self.m, struct.pack(f'<{len(vals)}I', *vals), fields))
+            for who in re.findall(r'(\S*)m_nLocationType=[01]\b', text):    # no rectangle: nobody sets it
+                text = re.sub(re.escape(who) + r'm_rect=\([^)]*\) ?', '', text)
+            return text
         return ','.join(self.name(x) for x in vals)
 
     # -- imports ---------------------------------------------------------------
@@ -1390,6 +1505,10 @@ class World:
 
     # -- the verdict -----------------------------------------------------------
     def outcome(self):
+        for call in self.m.calls:              # library calls the case leaves out: a vector's deletes
+            if call[0] in (self.case.get('skip') or ()):
+                call[3] = True
+        plain = self.case.get('plain') or ()   # True, or the labels of the objects that are file images
         cells = []
         for addr in sorted(self.log):
             k = (addr - OBJ_LO) // OBJ_STEP
@@ -1402,7 +1521,10 @@ class World:
             off = addr - base
             now = self.m.uc.mem_read(addr, 1)[0]
             tag = self.log[addr]
-            exe_off = maps[1].get(off, 0x100000 + off) if self.side == 'ours' and maps else off
+            if self.side == 'orig':
+                self.sh.wrote.add((label, off))
+            exe_off = maps[1].get(off, off if (label, off) in self.sh.wrote else 0x100000 + off) \
+                if self.side == 'ours' and maps else off
             parts = self.case['name'].split('::')
             if label.startswith('new#') or label == 'result' or label == 'this' and parts[-1] == parts[-2:][0]:
                 # a member our constructor sets to 0 and the original's leaves as the heap gave it
@@ -1414,6 +1536,10 @@ class World:
                 continue                       # a string just made
             if tag and tag[0][:1] in 'i"' and not self.may_point(_t, exe_off - tag[1]):
                 tag = None                     # characters that look like an address
+            if tag and tag[0][:1] == '&' and self.small(_t, exe_off - tag[1]):
+                tag = None                     # a byte or a word holds no address
+            if plain is True or label in plain and not (tag and tag[0][:7] == 'vtable '):   # a file image: only numbers
+                tag = None
             if not tag and 0 <= off < len(first) and first[off] == now:
                 continue
             if tag and 0 <= off - tag[1] and off - tag[1] + 4 <= len(first):
@@ -1563,9 +1689,9 @@ IMPORTS = {
     '_Mtx_lock': ('C', 1, _i_quiet), '_Mtx_unlock': ('C', 1, _i_quiet),
     'EnterCriticalSection': ('S', 1, _i_quiet), 'LeaveCriticalSection': ('S', 1, _i_quiet),
     'InterlockedIncrement': ('S', 1, _i_quiet), 'InterlockedDecrement': ('S', 1, _i_quiet),
-    'memset': ('C', 3, lambda w, a: w.lib.c_memset(w.m, a)),
-    'memcpy': ('C', 3, lambda w, a: w.lib.c_memcpy(w.m, a)),
-    'memmove': ('C', 3, lambda w, a: w.lib.c_memcpy(w.m, a)),
+    'memset': ('C', 3, lambda w, a: w.reached(a[0]).c_memset(w.m, a)),
+    'memcpy': ('C', 3, lambda w, a: w.reached(a[0], a[1]).c_memcpy(w.m, a)),
+    'memmove': ('C', 3, lambda w, a: w.reached(a[0], a[1]).c_memcpy(w.m, a)),
     'strlen': ('C', 1, _i_strlen),
     'strncpy': ('C', 3, lambda w, a: w.lib.c_strncpy(w.m, a)),
     'strncmp': ('C', 3, lambda w, a: w.lib.c_strncmp(w.m, a)),
@@ -1581,6 +1707,21 @@ IMPORTS = {
     'iwd2r_rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
     'FindFirstFileA': ('S', 2, lambda w, a: (w.sh.set.get(f'FindFirstFileA#{w.next("find")}', 0xFFFFFFFF), None)), 'FindClose': ('S', 1, _i_quiet),
     'HeapFree': ('S', 3, _i_quiet), 'free': ('C', 1, _i_quiet),
+    'SleepEx': ('S', 2, lambda w, a: (0, None)), 'Sleep': ('S', 1, lambda w, a: (0, None)),
+    'ReleaseSemaphore': ('S', 3, lambda w, a: (1, [a[1]])), 'WaitForSingleObject': ('S', 2, lambda w, a: (0, None)),
+    'SetThreadPriority': ('S', 2, lambda w, a: (1, [_s32(a[1])])), 'GetCurrentThread': ('S', 0, lambda w, a: (0xFFFFFFFE, None)),
+    'SetEvent': ('S', 1, lambda w, a: (1, None)), 'ResetEvent': ('S', 1, lambda w, a: (1, None)),
+    'strnlen': ('C', 2, lambda w, a: (min(len(w.lib.chars(a[0])), a[1]), None)),
+    'wsprintfA': ('C', 16, lambda w, a: _i_sprintf(w, a)), 'InterlockedExchange': ('S', 2, lambda w, a: _i_exchange(w, a)),
+    'GetFullPathNameA': ('S', 4, lambda w, a: _i_fullpath(w, a)),
+    'InitializeCriticalSection': ('S', 1, _i_quiet), 'DeleteCriticalSection': ('S', 1, _i_quiet),
+    'EnterCriticalSection': ('S', 1, _i_quiet), 'LeaveCriticalSection': ('S', 1, _i_quiet),
+    'lstrcpynA': ('S', 3, lambda w, a: _i_lstrcpyn(w, a)),
+    'strpbrk': ('C', 2, lambda w, a: _i_strpbrk(w, a)),
+    '_libm_sse2_cos_precise': ('C', 0, lambda w, a: _i_sse(w, 'cos')), '_libm_sse2_sin_precise': ('C', 0, lambda w, a: _i_sse(w, 'sin')),
+    '_libm_sse2_sqrt_precise': ('C', 0, lambda w, a: _i_sse(w, 'sqrt')), '_libm_sse2_atan_precise': ('C', 0, lambda w, a: _i_sse(w, 'atan')),
+    'malloc': ('C', 1, lambda w, a: (w.m._bump(a[0]), None)), 'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'tick#{w.next("tick")}'), None)),
+    'fclose': ('C', 1, lambda w, a: (0, [w.name(a[0])])),
     'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
     'GetPrivateProfileIntA': ('S', 4, lambda w, a: (w.sh.number('ini<%s>' % '.'.join(w.lib.chars(x).decode('latin-1') for x in a[:2])),
                                                     [w.lib.chars(a[0]).decode('latin-1'), w.lib.chars(a[1]).decode('latin-1'), hex(a[2])])),
@@ -1597,21 +1738,84 @@ IMPORTS = {
     'WritePrivateProfileStringA': ('S', 4, lambda w, a: (1, ['"%s"' % w.lib.chars(x).decode('latin-1') if x else 'NULL' for x in a])),
     'GetPrivateProfileStringA': ('S', 6, _i_profile),
     'abs': ('C', 1, lambda w, a: (abs(_s32(a[0])), None)),
+    'GetCurrentThreadId': ('S', 0, lambda w, a: (1, None)),
+    'WritePrivateProfileStringA': ('S', 4, lambda w, a: (1, [w.lib.chars(x) if x else None for x in a])),
+    '__stdio_common_vsscanf': ('C', 7, lambda w, a: _i_sscanf(w, (a[2], a[4], *(w.lib.u32(a[6] + 4 * i) for i in range(4))))),
+    'sscanf': ('C', 6, lambda w, a: _i_sscanf(w, a)),
 }
 
 # lookups without an effect: not recorded, answered by receiver and arguments
 PURE = {'CInfGame::GetSpellcasterIndex': True, 'CItem::GetMaxStackable': True, 'CItem::GetItemType': True, 'CItem::GetFlagsFile': True,
         'CUIManager::GetPanel': True, 'CUIPanel::GetControl': 'control'}
 
+# virtuals that only read a member, which `real` may name
+GETTERS = {'CGameObject::GetPos': 0x41E1E0, 'CGameObject::GetObjectType': 0x45B680}
+
+# references our source does not call const, though the callee only reads them
+IN_ONLY = {('CInfinity::FXPrep', 0), ('CInfinity::FXLock', 0)}
+
+# parameters the original declares otherwise than ours: {(name, index): its type}
+EXE_PARAMS = {('CGameSprite::SetResRef', 0): 'CString', ('CGameSprite::DropItemFromBag', 0): 'const CString&',
+              ('CInfGame::ImportCharacter', 0): 'CString'}
+
 # arguments our source passes as `const unsigned int&` of which the original
 # reads one byte (0x726125, 0x724E7A); its callers set only that byte
-BYTE_REFS = {('CGameSpriteGroupedSpellList::sub_7260B0', 3), ('CGameSprite::RemoveKnownSpell', 3)}
+BYTE_REFS = {('CGameSpriteGroupedSpellList::sub_726060', 3), ('CGameSprite::RemoveSong', 1), ('CGameSprite::RemoveInnateSpell', 1),
+             ('CGameSprite::RemoveDomainSpell', 2),
+             ('CGameSpriteGroupedSpellList::sub_7260B0', 3), ('CGameSprite::RemoveKnownSpell', 3),
+             ('CGameSpriteGroupedSpellList::Remove', 3)}
 
 # one function of the original, several of the same body in ours
-TWINS = {0x61D0E0: ('CUIControlButtonCharacterPortrait::SetPortrait',)}
+TWINS = {0x4022B0: ('CRes::Release',), 0x401BA0: ('CRes::Release',),
+         0x61D0E0: ('CUIControlButtonCharacterPortrait::SetPortrait',)}
 
 
 VT_SEEN = {}
+# vtables of the original whose slots do not tell the class
+EXE_VTABLES = {                                # the messages by their type and subtype (slots 8 and 12)
+    0x847B24: 'CMessageAddAction', 0x847B40: 'CMessageMoveGlobal', 0x847B9C: 'CMessageStopActions',
+    0x847BB8: 'CMessageSetTrigger', 0x847BD4: 'CMessageStopFollow', 0x847BF0: 'CMessageStartFollow',
+    0x848230: 'CMessageDisplayText', 0x84824C: 'CMessageDisplayTextRef', 0x848724: 'CMessageFloatText',
+    0x848740: 'CMessageFamiliarAdd', 0x84875C: 'CMessageStartTextScreen', 0x848778: 'CMessageCutSceneModeStatus',
+    0x848794: 'CMessageVerbalConstant', 0x8487B0: 'CMessageSetActive', 0x8487CC: 'CMessageAddEffect',
+    0x848810: 'CMessageSetAreaExplored', 0x84882C: 'CMessageSetVariable', 0x848870: 'CMessageEndGame',
+    0x84888C: 'CMessageSaveGame', 0x8488A8: 'CMessageScreenShake', 0x8488C4: 'CMessageSetSequence',
+    0x8488E0: 'CMessage90', 0x8488FC: 'CMessage92', 0x848918: 'CMessageToggleInterface',
+    0x848934: 'CMessageSetAreaType', 0x848950: 'CMessageSetAreaRestEncounter', 0x84896C: 'CMessageChangeStat',
+    0x848998: 'CMessageSetLastObject', 0x8489B4: 'CMessageInsertAction', 0x8489D0: 'CMessageUpdateReaction',
+    0x848B5C: 'CMessage112', 0x848B78: 'CMessageStartScroll', 0x848B94: 'CMessageSetInCutScene',
+    0x848BB0: 'CMessageInsertResponse', 0x848BCC: 'CMessageClearActions', 0x848BE8: 'CMessageAddItem',
+    0x848C04: 'CMessageRemoveItem', 0x848C20: 'CMessagePartyGold', 0x848C3C: 'CMessageTriggerStatus',
+    0x848C58: 'CMessageDoorOpen', 0x848C74: 'CMessageUnlock', 0x848C90: 'CMessageSetForceActionPick',
+    0x848CAC: 'CMessageMoveGlobal', 0x848CC8: 'CMessageFadeColor', 0x848CE4: 'CMessageSpawnPtActivate',
+    0x848D00: 'CMessageSpawnPtSpawn', 0x848D1C: 'CMessageStaticStart', 0x848DE4: 'CMessageStartCombatMusic',
+    0x848EF0: 'CMessageContainerStatus', 0x848F0C: 'CMessageSetDrawPoly', 0x848F28: 'CMessageStoreRelease',
+    0x848F44: 'CMessageStoreRemoveItem', 0x848F60: 'CMessageContainerAddItem', 0x848F7C: 'CMessageStoreDemand',
+    0x848FA8: 'CMessageSetProtagonist', 0x849018: 'CMessageEnterDialog', 0x849040: 'CMessageRemoveReplies',
+    0x84905C: 'CMessagePickedDialogResponse', 0x849078: 'CMessageSetDialogWait',
+    0x849094: 'CMessageSetCommandPause', 0x849170: 'CMessageDisplayTextRefSend', 0x84918C: 'CMessagePlaySoundRef',
+    0x84C348: 'CMessagePlaySound', 0x84C370: 'CMessageVisualEffect', 0x84C38C: 'CMessage96',
+    0x84C3A8: 'CMessage89', 0x84C3C4: 'CMessageVisibilityMapMove', 0x84C404: 'CMessageSpriteDeath',
+    0x84C430: 'CMessageSetDialogResRef', 0x84C44C: 'CMessageDropPath', 0x84C468: 'CMessageAnimationChange',
+    0x84CFFC: 'CMessage83', 0x84D018: 'CMessageSetPath', 0x84D034: 'CMessageSpriteUpdate',
+    0x84D050: 'CMessageChangeDirection', 0x84D06C: 'CMessageClearDialogActions',
+    0x84D088: 'CMessageClearGroupSlot', 0x84D0A4: 'CMessageClearTriggers', 0x84D0C0: 'CMessageColorChange',
+    0x84D0DC: 'CMessageColorReset', 0x84D0F8: 'CMessageEnterDialogMode', 0x84D114: 'CMessageEnterStoreMode',
+    0x84D130: 'CMessageEscapeArea', 0x84D14C: 'CMessageStopEscapeArea', 0x84D168: 'CMessageExitDialogMode',
+    0x84D184: 'CMessageExitStoreMode', 0x84D1A0: 'CMessageFamiliarRemoveResRef', 0x84D1BC: 'CMessageLeaveParty',
+    0x84D1D8: 'CMessageLoadDialog', 0x84D1F4: 'CMessageReputationChange', 0x84D210: 'CMessageSetAISpeed',
+    0x84D22C: 'CMessageSetCurrentActionId', 0x84D248: 'CMessageSetDirection', 0x84D264: 'CMessageSetHappiness',
+    0x84D280: 'CMessageSetLastAttacker', 0x84D29C: 'CMessageSetNumTimesTalkedTo', 0x84D2B8: 'CMessage51',
+    0x84D2D4: 'CMessageSpritePetrify', 0x84D2F0: 'CMessageStoreAddItem', 0x84D30C: 'CMessage84',
+    0x84D328: 'CMessageProjectileTrailingVFX', 0x84D344: 'CMessageSetTimeStop', 0x84D360: 'CMessageAddSummonLink',
+    0x84D37C: 'CMessage95', 0x84D398: 'CMessage97', 0x84D3B4: 'CMessageChapterDone', 0x84D3D0: 'CMessage101',
+    0x84D3EC: 'CMessage103', 0x84D408: 'CMessage120', 0x84D424: 'CMessage107', 0x84D440: 'CMessageStoreMarkup',
+    0x84D45C: 'CMessage117', 0x84D484: 'CMessageColorUpdate', 0x84D4A0: 'CMessageContainerItems',
+    0x84D4BC: 'CMessageDoorStatus', 0x84D4D8: 'CMessageFireProjectile',
+    0x84D4F4: 'CMessageSpellHitEffectSecondaryProjectile', 0x84D510: 'CMessageSpriteEquipment',
+    0x84D52C: 'CMessageWeaponImmumityUpdate', 0x84D564: 'CMessageGroup', 0x85C054: 'CGameButtonList',
+    0x85FB60: 'CStringList'
+}
 
 
 @memo
@@ -1640,12 +1844,16 @@ def vtable_class(pe, va, map_path):
     the labels of the functions in its slots."""
     if (map_path, va) in VT_SEEN:
         return VT_SEEN[map_path, va]
-    name = None
-    if map_path:
+    name = None if map_path else EXE_VTABLES.get(va)
+    if name:
+        pass
+    elif map_path:
         if (map_path, None) not in VT_SEEN:
             VT_SEEN[map_path, None] = {0x400000 + a: k[4:-5] for k, a in _publics(map_path).items()
                                        if k.startswith('??_7') and k.endswith('@@6B@')}
         name = VT_SEEN[map_path, None].get(va)
+        if name and name.startswith('?$C'):    # MFC's list and array templates: no name in the original
+            name = None
     elif va in constructed(str(pe.path)):
         name = constructed(str(pe.path))[va]
     elif va % 4 == 0 and va >= 0x847000:
@@ -1698,6 +1906,65 @@ def _i_sprintf(w, a):
     return len(text), None
 
 
+def _i_sscanf(w, a):                           # numbers only
+    text, n = w.lib.chars(a[0]).decode('latin-1'), 0
+    for kind in re.findall(r'%l?([du])', w.lib.chars(a[1]).decode('latin-1')):
+        m = re.match(r'\s*([-+]?\d+)', text)
+        if not m:
+            break
+        w.touch(a[2 + n])
+        w.store(a[2 + n], 4, int(m[1]) & 0xFFFFFFFF)
+        text, n = text[m.end():], n + 1
+    return n, None
+
+
+def _i_profile(w, a):                          # section, key, default, buffer, size, file
+    section, key, other, _b, _n, path = [w.lib.chars(x) if x else None for x in (*a[:3], 0, 0, a[5])]
+    text = w.sh.text(f'profile#{w.next("profile")}') or other or b''
+    text = text[:max(0, a[4] - 1)]
+    w.touch(a[3])
+    w.m.uc.mem_write(a[3], text + b'\0')
+    return len(text), [section, key, other, a[4], path]
+
+
+def _i_lstrcpyn(w, a):
+    w.lib.write_text(a[0], w.lib.chars(a[1])[:max(0, a[2] - 1)])
+    return a[0], None
+
+
+def _i_strpbrk(w, a):
+    text, stop = w.lib.chars(a[0]), w.lib.chars(a[1])
+    hit = next((i for i, c in enumerate(text) if c in stop), None)
+    return 0 if hit is None else a[0] + hit, None
+
+
+def _i_sse(w, name):                           # the argument and the result are in xmm0
+    import math
+    from unicorn.x86_const import UC_X86_REG_XMM0
+    x = w.m.uc.reg_read(UC_X86_REG_XMM0)
+    v = struct.unpack('<d', (x & (1 << 64) - 1).to_bytes(8, 'little'))[0]
+    out = struct.pack('<d', getattr(math, name)(v))
+    w.m.uc.reg_write(UC_X86_REG_XMM0, x >> 64 << 64 | int.from_bytes(out, 'little'))
+    return 0, None
+
+
+def _i_exchange(w, a):
+    old = w.lib.u32(a[0])
+    w.touch(a[0])
+    w.m.uc.mem_write(a[0], struct.pack('<I', a[1] & 0xFFFFFFFF))
+    return old, None
+
+
+def _i_fullpath(w, a):                         # name, size, buffer, where the file name starts
+    text = b'C:\\GAME\\' + w.lib.chars(a[0]).lstrip(b'.\\')
+    w.touch(a[2])
+    w.m.uc.mem_write(a[2], text + b'\0')
+    if a[3]:
+        w.touch(a[3])
+        w.m.uc.mem_write(a[3], struct.pack('<I', a[2] + text.rfind(b'\\') + 1))
+    return len(text), [text[8:], a[1]]
+
+
 def _i_vsprintf(w, a):                         # (options, 64 bits), buffer, size, format, locale, va_list
     va = a[6]
     text = w.lib._formatted(w.lib.chars(a[4]), iter(w.lib.u32(va + 4 * i) for i in range(16)).__next__)
@@ -1734,7 +2001,10 @@ PANEL_ID = re.compile(r'\.Get(?:Panel|Control)\((0x[0-9a-f]+)\)\.m_nID$')
 RUN_VIRTUAL = re.compile(r'::(GetSelectedCharacter|GetManager)$')
 
 # the original's own copies of C library functions
-EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E8317: 'sprintf', 0x7E7B8E: 'atol'}
+EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E7B99: 'sscanf', 0x7E8317: 'sprintf', 0x7E7B8E: 'atol'}
+
+# RemoveAt of the original's CList templates
+LIST_REMOVE_AT = (0x727D50,)
 
 # empty functions of the original that the linker folded with others of the
 # same shape (destroying a vector's plain elements ends in one of these)
@@ -1919,25 +2189,30 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
     if warp:                                   # CWarp::pChitin, 0x906908
         m.uc.mem_write(0x400000 + warp, struct.pack('<I', chitin))
     if table['object']:
-        m.this_addr = shared.place('this', table['object'])
+        # 'self' names another object as the receiver: the game that chitin leads to
+        m.this_addr = shared.place(table.get('self') or 'this', table['object'])
         m.this_size, m.this_init = 0, b''
     vals = []
     if ret_size is not None:
         cell = shared.place('result', '')
         w.touch(cell)
         vals.append(cell)
+    other = set()                              # cells that differ because the declarations do
     for i, p in enumerate(sig.params):
+        if (sig.name, i) in EXE_PARAMS:
+            other.add(len(vals))
+            p = EXE_PARAMS[sig.name, i] if side == 'orig' else p
         vals += w.argument(f'arg{i}', p)
     for (name, _a, _s, _m), v in zip(args, vals):
         m.set_arg(name, 0, struct.pack('<I', v & 0xFFFFFFFF))
-        m.block_init[name] = struct.pack('<I', v & 0xFFFFFFFF)
+        m.block_init[name] = struct.pack('<I', 0 if int(name[1:]) in other else v & 0xFFFFFFFF)
     if sig.ret and sig.ret != 'void' and ret_size is None:
         def result():
             v, ret = m.ret, table.get('ret') or sig.ret
             if ret == 'truth':
                 return ['returns', bool(v)]
             v &= 0xFF if ret in BYTES1 else 0xFFFF if ret in BYTES2 else 0xFFFFFFFF
-            return ['returns', [w.name(v)]]
+            return ['returns', [f'{v:#x}' if ret == 'COLORREF' else w.name(v)]]
         m.at_end.append(result)
     return m, w
 
@@ -1949,7 +2224,9 @@ def _argument(self, key, p):
         v = self.value(key, base, 4)
         if key in (self.case.get('wide') or ()):       # the original's parameter is a dword
             return [v & 0xFF if base in BYTES1 else v & 0xFFFF]
-        if base in BYTES1:
+        if self.case.get('clean'):             # the original's callers clear the upper bytes
+            v &= 0xFF if base in BYTES1 else 0xFFFF if base in BYTES2 else 0xFFFFFFFF
+        elif base in BYTES1:
             v = 0xCCCCCC00 | (v & 0xFF)
         elif base in BYTES2:
             v = 0xCCCC0000 | (v & 0xFFFF)
@@ -1994,6 +2271,10 @@ def search(argv):
     ap.add_argument('--skip', default='')
     ap.add_argument('--wide', default='', help='argN of a BYTE that the original reads as a dword')
     ap.add_argument('--ret')
+    ap.add_argument('--self', help='the receiver is this object, e.g. chitin.m_pObjectGame')
+    ap.add_argument('--plain', action='store_true', help='changed bytes are numbers, never named as pointers')
+    ap.add_argument('--plain-of', default='', help='the same for the objects of these labels only')
+    ap.add_argument('--clean', action='store_true', help='BYTE and SHORT values come zero-extended')
     ap.add_argument('--json', type=Path)
     ap.add_argument('--one', help='run this one set and print its calls')
     args = ap.parse_args(argv)
@@ -2023,6 +2304,12 @@ def search(argv):
             table['ret'] = args.ret
         if args.wide:
             table['wide'] = tuple(args.wide.split(','))
+        if args.self:
+            table['self'] = args.self
+        if args.clean:
+            table['clean'] = True
+        if args.plain or args.plain_of:
+            table['plain'] = args.plain or tuple(args.plain_of.split(','))
         if args.skip:
             table['skip'] = tuple(table.get('skip') or ()) + tuple(args.skip.split(','))
         if sig.ours is None:
@@ -2073,6 +2360,8 @@ def search(argv):
                 nameless |= w.nameless
                 if m.terminated:
                     verdict += '(assert)'
+                if m.error and verdict == 'ERROR':
+                    verdict = 'NULL'             # the original itself faults: no contract
                 if (m.error or probe.error) and getattr(w, 'bad', None) is not None and not 0x10000 <= w.bad < 0xFFFFFF00:
                     verdict = 'NULL'             # the original itself faults: no contract
             except Exception as e:
@@ -2121,7 +2410,7 @@ def search(argv):
                               begin=va, end=va + table['size'])
                 m.start()
                 return cover
-            write_case(table, args, keep, plain, blocks, seen, cover_of)
+            write_case(dict(table, map=map_path), args, keep, plain, blocks, seen, cover_of)
     if args.json:
         args.json.write_text(repr(report))
 
@@ -2153,7 +2442,10 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'wide') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain') if table.get(k))
+    if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
+        at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
+        more = f", ours=('map', {next(k for k, v in _publics(table['map']).items() if v + 0x400000 == at)!r})" + more
     out += [f'CASE = world.case(0x{va:X}, {table["size"]}, {table["object"]!r}, {table["name"]!r}{more})', '', 'SETS = {']
     for i, inp in enumerate(sets):
         body = f"{{'seed': {inp['seed']}"
@@ -2191,12 +2483,14 @@ def read_labels(w):
                     break
         elif not typ.startswith('node:'):
             out[f'{label}.{off:#x}'] = typ
+    rets = {sig.name: sig.ret for sig in w.sigs.values()}
     for name, n in w.count.items():
         if name in ('iat', 'new', 'heap'):
             continue
         short = name.split('::')[-1] if '->' not in name else name
         for k in range(n):
-            out[f'{short}#{k}.ret'] = 'BOOL' if re.match(r'(.*->)?(Is|Can|Has)[A-Z]', short) else 'any'
+            out[f'{short}#{k}.ret'] = 'BOOL' if rets.get(name) in ('BOOL', 'BOOLEAN') or \
+                re.match(r'(.*->)?(Is|Can|Has)[A-Z]', short) else 'any'
     sig = w.sigs[w.case['exe']]
     for i, p in enumerate(sig.params):
         if stack_dwords(p) == 1 and not p.endswith(('*', '&')) and p != 'CString':

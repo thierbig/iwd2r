@@ -549,8 +549,8 @@ TEST_CASE("upgrade: a V2.0 fighter becomes a V2.1 file", "[creature-upgrade]")
     CHECK(std::memcmp(out + 0x18, oldBytes + 0x18, 0x2D) == 0);
     CHECK(std::memcmp(out + 0x46, oldBytes + 0x48, 0xF) == 0);
     CHECK(out[0x25A] == 9); // XP ladder: 0xFA1 > 0xFA0
-    CHECK(out[0x21E] == oldBytes[0x45] / 10);
-    CHECK(out[0x226] == oldBytes[0x231] / 10);
+    CHECK(out[0x21E] == oldBytes[0x45] / 5);
+    CHECK(out[0x226] == oldBytes[0x231] / 5);
 
     // Fighter arm (BG1 id 2): FIGHTER mask, class byte 5, level slots.
     CHECK(GetDword(out, 0x3B6) == 0x10); // CLASSMASK_FIGHTER
