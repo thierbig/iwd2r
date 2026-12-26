@@ -9,10 +9,26 @@ import world
 CASE = world.case(0x647160, 353, 'CScreenMovies', 'CScreenMovies::EngineActivated')
 
 SETS = {
-    'draw-0': {'seed': 2},
-    'draw-1': {'seed': 0},
-    'draw-2': {'seed': 4},
-    'draw-3': {'seed': 6},
+    'draw-0': {'seed': 2, 'set': {
+        'GetResObject#0.ret:type': 'CResCell*',
+        'GetResObject#1.ret:type': 'CResCell*',
+        'GetResObject#2.ret:type': 'CResCell*',
+    }},
+    'draw-1': {'seed': 0, 'set': {
+        'GetResObject#0.ret:type': 'CResCell*',
+        'GetResObject#1.ret:type': 'CResCell*',
+        'GetResObject#2.ret:type': 'CResCell*',
+    }},
+    'draw-2': {'seed': 4, 'set': {
+        'GetResObject#0.ret:type': 'CResCell*',
+        'GetResObject#1.ret:type': 'CResCell*',
+        'GetResObject#2.ret:type': 'CResCell*',
+    }},
+    'draw-3': {'seed': 6, 'set': {
+        'GetResObject#0.ret:type': 'CResCell*',
+        'GetResObject#1.ret:type': 'CResCell*',
+        'GetResObject#2.ret:type': 'CResCell*',
+    }},
 }
 
 

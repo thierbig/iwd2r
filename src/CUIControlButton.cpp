@@ -37,8 +37,8 @@ CUIControlButton::CUIControlButton(CUIPanel* panel, UI_CONTROL_BUTTON* controlIn
     field_139 = 0;
     m_nTextFlags = controlInfo->nTextFlags;
     if (m_pPanel->m_pManager->m_bDoubleSize) {
-        field_658 = ((2 * controlInfo->xHigh) << 8) | (2 * controlInfo->xLow);
-        field_65C = ((2 * controlInfo->yHigh) << 8) | (2 * controlInfo->yLow);
+        field_658 = (static_cast<BYTE>(2 * controlInfo->xHigh) << 8) | static_cast<BYTE>(2 * controlInfo->xLow);
+        field_65C = (static_cast<BYTE>(2 * controlInfo->yHigh) << 8) | static_cast<BYTE>(2 * controlInfo->yLow);
     } else {
         field_658 = (controlInfo->xHigh << 8) | controlInfo->xLow;
         field_65C = (controlInfo->yHigh << 8) | controlInfo->yLow;
@@ -381,6 +381,8 @@ BOOL CUIControlButton::Render(BOOL bForce)
 
             pt.y += nFontHeight;
         }
+
+        m_cVidFont.pRes->Release();
     }
 
     pVidInf->BKUnlock();

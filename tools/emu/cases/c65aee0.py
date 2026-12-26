@@ -12,12 +12,8 @@ CASE = world.case(0x65AEE0, 1083, 'CScreenSave', 'CScreenSave::UpdateMainPanel')
 SETS = {
     'draw-0': {'seed': 3},
     'draw-1': {'seed': 0},
-    'draw-2': {'seed': 3, 'set': {
-        'CUIControlButton->InvalidateRect#0.ret': 5,
-        'CUIControlButton->InvalidateRect#5.ret': 2,
-        'SetEnabled#4.ret': 6,
-    }},
-    'draw-3': {'seed': 3, 'set': {'UpdateLabel#1.ret': 6, 'this.m_aGameSlots.items[10].m_sFileName': 1}},
+    'draw-2': {'seed': 24},
+    'draw-3': {'seed': 37},
 }
 
 

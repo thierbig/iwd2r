@@ -2496,10 +2496,8 @@ void CRuleTables::GetClassStringLower(BYTE nClass, DWORD nSpecialist, DWORD dwFl
         break;
     }
 
-    if (strMageSchool != -1) {
-        g_pBaldurChitin->GetTlkTable().Fetch(strMageSchool, strRes);
-        g_pBaldurChitin->GetTlkTable().SetToken(TOKEN_MAGESCHOOL, strRes.szText);
-    }
+    g_pBaldurChitin->GetTlkTable().Fetch(strMageSchool, strRes);
+    g_pBaldurChitin->GetTlkTable().SetToken(TOKEN_MAGESCHOOL, strRes.szText);
 
     STRREF strFighterType;
     if ((dwFlags & 0x200) != 0) {
@@ -3375,12 +3373,22 @@ BYTE CRuleTables::MapCharacterSpecializationToSchool(WORD nSpecialistMage) const
 // 0x545A90
 DWORD CRuleTables::GetFeatName(DWORD id) const
 {
-    for (SHORT nIndex = 0; nIndex < m_tFeats.GetHeight(); nIndex++) {
-        if (GetFeatId(nIndex) == id) {
-            const CString& sValue = m_tFeats.GetAt(CPoint(1, nIndex));
-            DWORD str;
-            sscanf(sValue, "%d", &str);
-            return str != 0 ? str : -1;
+    // NOTE: As in GetSkillDescription both parses go into the id argument
+    // (0x545ADB and 0x545B3C).
+    const DWORD nSought = id;
+    const SHORT nHeight = m_tFeats.GetHeight();
+    SHORT nIndex;
+    for (nIndex = 0; nIndex < nHeight; nIndex++) {
+        sscanf(m_tFeats.GetAt(CPoint(0, nIndex)), "%d", &id);
+        if (id == nSought) {
+            break;
+        }
+    }
+
+    if (nIndex != nHeight || id == nSought) {
+        sscanf(m_tFeats.GetAt(CPoint(1, nIndex)), "%d", &id);
+        if (id != 0) {
+            return id;
         }
     }
 
@@ -3391,20 +3399,31 @@ DWORD CRuleTables::GetFeatName(DWORD id) const
 DWORD CRuleTables::GetFeatId(DWORD index) const
 {
     const CString& sValue = m_tFeats.GetAt(CPoint(0, index));
-    DWORD id;
-    sscanf(sValue, "%d", &id);
-    return id;
+    // NOTE: As in the original the number is read into the argument, which a
+    // cell without a number leaves alone (0x545BA6).
+    sscanf(sValue, "%d", &index);
+    return index;
 }
 
 // 0x545BC0
 DWORD CRuleTables::GetFeatDescription(DWORD id) const
 {
-    for (SHORT nIndex = 0; nIndex < m_tFeats.GetHeight(); nIndex++) {
-        if (GetFeatId(nIndex) == id) {
-            const CString& sValue = m_tFeats.GetAt(CPoint(2, nIndex));
-            DWORD str;
-            sscanf(sValue, "%d", &str);
-            return str != 0 ? str : -1;
+    // NOTE: As in GetSkillDescription both parses go into the id argument
+    // (0x545C0B and 0x545C6C).
+    const DWORD nSought = id;
+    const SHORT nHeight = m_tFeats.GetHeight();
+    SHORT nIndex;
+    for (nIndex = 0; nIndex < nHeight; nIndex++) {
+        sscanf(m_tFeats.GetAt(CPoint(0, nIndex)), "%d", &id);
+        if (id == nSought) {
+            break;
+        }
+    }
+
+    if (nIndex != nHeight || id == nSought) {
+        sscanf(m_tFeats.GetAt(CPoint(2, nIndex)), "%d", &id);
+        if (id != 0) {
+            return id;
         }
     }
 
@@ -3414,12 +3433,22 @@ DWORD CRuleTables::GetFeatDescription(DWORD id) const
 // 0x545CA0
 DWORD CRuleTables::GetSkillName(DWORD id) const
 {
-    for (SHORT nIndex = 0; nIndex < m_tSkills.GetHeight(); nIndex++) {
-        if (GetSkillId(nIndex) == id) {
-            const CString& sValue = m_tSkills.GetAt(CPoint(1, nIndex));
-            DWORD str;
-            sscanf(sValue, "%d", &str);
-            return str != 0 ? str : -1;
+    // NOTE: As in GetSkillDescription both parses go into the id argument
+    // (0x545CEB and 0x545D4C).
+    const DWORD nSought = id;
+    const SHORT nHeight = m_tSkills.GetHeight();
+    SHORT nIndex;
+    for (nIndex = 0; nIndex < nHeight; nIndex++) {
+        sscanf(m_tSkills.GetAt(CPoint(0, nIndex)), "%d", &id);
+        if (id == nSought) {
+            break;
+        }
+    }
+
+    if (nIndex != nHeight || id == nSought) {
+        sscanf(m_tSkills.GetAt(CPoint(1, nIndex)), "%d", &id);
+        if (id != 0) {
+            return id;
         }
     }
 
@@ -3493,7 +3522,10 @@ CResRef CRuleTables::sub_545EB0(BYTE nLevel, BYTE nIndex) const
 // 0x545FD0
 INT CRuleTables::GetLoadingHint(INT nHintNumber) const
 {
-    return atol(m_tLoadingHints.GetAt(CPoint(0, nHintNumber)));
+    // NOTE: As in the original the number is read into the argument, which a
+    // cell without a number leaves alone.
+    sscanf(m_tLoadingHints.GetAt(CPoint(0, nHintNumber)), "%d", &nHintNumber);
+    return nHintNumber;
 }
 
 // 0x546020

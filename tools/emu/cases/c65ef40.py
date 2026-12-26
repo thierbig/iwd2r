@@ -10,7 +10,7 @@ CASE = world.case(0x65EF40, 254, 'CUIControlScrollBarSaveGames', 'CUIControlScro
 
 SETS = {
     'draw-0': {'seed': 0},
-    'draw-1': {'seed': 352},
+    'draw-1': {'seed': 268},
     'draw-2': {'seed': 1},
     'draw-3': {'seed': 2},
 }

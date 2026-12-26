@@ -15,19 +15,12 @@ import world
 CASE = world.case(0x6669E0, 1122, 'CUIControlButtonSinglePlayerModifyCharacterDelete', 'CUIControlButtonSinglePlayerModifyCharacterDelete::OnLButtonClick')
 
 SETS = {
-    'draw-0': {'seed': 2, 'set': {
-        'chitin.m_pEngineSinglePlayer.field_458': 2,
-        'GetCharacterStatus#0.ret': 1,
-    }},
-    'draw-1': {'seed': 37},
-    'draw-2': {'seed': 37, 'set': {'Delete#0.ret': 0, 'chitin.cNetwork.m_nHostPlayer': 0}},
+    'draw-0': {'seed': 2, 'set': {'GetCharacterStatus#0.ret': 1}},
+    'draw-1': {'seed': 40, 'set': {'GetCharacterStatus#0.ret': 1}},
+    'draw-2': {'seed': 37},
     'draw-3': {'seed': 0},
     'draw-4': {'seed': 3},
-    'draw-5': {'seed': 2, 'set': {
-        'chitin.m_pEngineSinglePlayer.field_458': 2,
-        'GetCharacterSlot#0.ret': 0,
-        'GetCharacterStatus#0.ret': 1,
-    }},
+    'draw-5': {'seed': 8},
 }
 
 

@@ -132,6 +132,7 @@ CScreenWorldMap::CScreenWorldMap()
 
     m_bCtrlKeyDown = FALSE;
     m_bShiftKeyDown = FALSE;
+    m_bCapsLockKeyOn = FALSE;
     m_ptMapView.x = 0;
     m_ptMapView.y = 0;
     field_FCA = RGB(224, 180, 15);
@@ -1667,7 +1668,7 @@ BOOL CScreenWorldMap::DrawMap(const CRect& r)
         CRect rMosaic;
         rMosaic.IntersectRect(CRect(m_ptMapView, mapSize), rMap2);
 
-        BOOL bResult = m_vmMap.Render(CVIDINF_SURFACE_BACK,
+        bResult = m_vmMap.Render(CVIDINF_SURFACE_BACK,
             rControl.left - m_ptMapView.x,
             rControl.top - m_ptMapView.y,
             rMosaic,

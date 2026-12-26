@@ -3,6 +3,8 @@
 7 sets, found by the search in that module; they reach 29 of the 33
 basic blocks of the original.
 No set reaches 0x64FA6C (CResRef::CResRef), 0x64FA7A, 0x64FA9A, 0x64FAF8.
+
+Without the fix (commit f65b22356) the sets draw-0, draw-5, draw-6 differ.
 """
 import world
 

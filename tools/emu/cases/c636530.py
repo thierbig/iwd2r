@@ -1,122 +1,46 @@
 """0x636530 CScreenJournal::OnKeyDown, in a made-up world (tools/emu/world.py).
 
-17 sets, found by the search in that module; they reach 63 of the 90
+8 sets, found by the search in that module; they reach 46 of the 90
 basic blocks of the original.
-No set reaches the assertions at 0x636798, 0x6367D3. No set reaches 0x636561
-(CUIManager::OnKeyDown), 0x63660B, 0x636615, 0x636637, 0x63664B, 0x636813,
-0x636822 (CBaldurEngine::OnLeftPanelButtonClick), 0x636835, 0x636837, 0x63683B
-(CBaldurEngine::OnLeftPanelButtonClick), 0x63684E, 0x636850
-(CBaldurEngine::OnLeftPanelButtonClick), 0x636863, 0x636865 and 9 further
-blocks.
+No set reaches the assertions at 0x636798, 0x6367D3. No set reaches 0x6365B1
+(CGameJournal::SaveAll), 0x6365C7, 0x63660B, 0x636615, 0x63661A, 0x636624,
+0x63662B (CScreenJournal::OnCancelButtonClick), 0x636632, 0x636637, 0x63664B,
+0x636650, 0x63665E, 0x636669, 0x636671 and 26 further blocks.
+
+Without the fix (commit 250b5cc7e) the sets draw-0, draw-5 differ.
 """
 import world
 
 CASE = world.case(0x636530, 921, 'CScreenJournal', 'CScreenJournal::OnKeyDown')
 
 SETS = {
-    'draw-0': {'seed': 1, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 13,
-        'this.m_lPopupStack.n2.data.m_nID': 50,
-    }},
-    'draw-1': {'seed': 2, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 32,
-        'this.m_lPopupStack.n2.data.m_nID': 8,
-    }},
-    'draw-2': {'seed': 34, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 34,
-        'this.m_lPopupStack.n2.data.m_nID': 5,
-    }},
-    'draw-3': {'seed': 21, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 33,
-        'this.m_lPopupStack.n2.data.m_nID': 9,
+    'draw-0': {'seed': 15, 'set': {
         'this.m_lPopupStack.count': 0,
+        'this.m_lPopupStack.n0.data.m_nID': 5,
+        'chitin.m_pObjectGame.m_pKeymap[6]': 0,
+        'this.m_pVirtualKeysFlags[5]': 2,
+        'chitin.m_pObjectGame.m_pKeymap[0]': 2,
     }},
-    'draw-4': {'seed': 37, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 27,
-        'this.m_lPopupStack.n2.data.m_nID': 7,
+    'draw-1': {'seed': 0, 'set': {
+        'this.m_lPopupStack.count': 0,
+        'this.m_lPopupStack.n0.data.m_nID': 8,
+        'this.m_pVirtualKeysFlags[5]': 4294967248,
     }},
-    'draw-5': {'seed': 11, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 44,
-        'this.m_lPopupStack.n2.data.m_nID': 6,
+    'draw-2': {'seed': 16, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 8}},
+    'draw-3': {'seed': 0, 'set': {
+        'this.m_lPopupStack.count': 0,
+        'this.m_lPopupStack.n0.data.m_nID': 8,
+        'this.m_pVirtualKeysFlags[5]': 4294967248,
+        'chitin.m_pObjectGame.m_pKeymap[4]': 371,
     }},
-    'draw-6': {'seed': 13, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 49,
-        'this.m_lPopupStack.n2.data.m_nID': 9,
+    'draw-4': {'seed': 2, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 29}},
+    'draw-5': {'seed': 15, 'set': {
+        'this.m_lPopupStack.count': 0,
+        'this.m_lPopupStack.n0.data.m_nID': 5,
+        'this.m_pVirtualKeysFlags[1]': 371,
     }},
-    'draw-7': {'seed': 17, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 65,
-        'this.m_lPopupStack.n2.data.m_nID': 7,
-    }},
-    'draw-8': {'seed': 31, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 83,
-        'this.m_lPopupStack.n2.data.m_nID': 5,
-    }},
-    'draw-9': {'seed': 1, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 9,
-        'this.m_lPopupStack.n2.data.m_nID': 50,
-    }},
-    'draw-10': {'seed': 0, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 32,
-        'this.m_lPopupStack.n2.data.m_nID': 8,
-    }},
-    'draw-11': {'seed': 6, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 73,
-        'this.m_lPopupStack.n2.data.m_nID': 9,
-    }},
-    'draw-12': {'seed': 21, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 33,
-        'this.m_lPopupStack.n2.data.m_nID': 9,
-    }},
-    'draw-13': {'seed': 0, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 49,
-        'this.m_lPopupStack.n2.data.m_nID': 8,
-    }},
-    'draw-14': {'seed': 11, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 34,
-        'this.m_lPopupStack.n2.data.m_nID': 6,
-    }},
-    'draw-15': {'seed': 20, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 44,
-        'this.m_lPopupStack.n2.data.m_nID': 3,
-    }},
-    'draw-16': {'seed': 1, 'set': {
-        'OnKeyDown#0.ret': 0,
-        'arg0': 1,
-        'this.m_pVirtualKeysFlags[0]': 32,
-        'this.m_lPopupStack.n2.data.m_nID': 50,
-    }},
+    'draw-6': {'seed': 14, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 29}},
+    'draw-7': {'seed': 1, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 7}},
 }
 
 

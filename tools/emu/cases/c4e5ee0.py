@@ -1,8 +1,9 @@
 """0x4E5EE0 CUIControlEditScrollBar::OnPageDown, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 30 of the 33
+7 sets, most of them found by the search in that module; they reach 30 of the 33
 basic blocks of the original.
 No set reaches 0x4E5F5E, 0x4E6021, 0x4E602B.
+above-0x7fff differs without the fix: the original drops bit 15 of the count.
 """
 import world
 
@@ -92,6 +93,20 @@ SETS = {
         'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_142': 60,
         'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_146': 0,
         'arg0': 4294967295,
+    }},
+    'above-0x7fff': {'seed': 6, 'set': {
+        'this.m_nTextDisplayID': 1,
+        'GetControl(0x1):type': 'CUIControlEditMultiLineScroller*',
+        'GetControl(0x4):type': 'CUIControlScrollBar*',
+        'this.m_pPanel.GetControl(0x1).field_892': 4,
+        'this.m_pPanel.GetControl(0x1).field_878': 11,
+        'this.m_pPanel.GetControl(0x1).field_87A': 40,
+        'this.m_pPanel.GetControl(0x1).field_86E': 2,
+        'this.field_142': 60,
+        'this.field_144': 33,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_142': 60,
+        'this.m_pPanel.GetControl(0x1).m_pPanel.GetControl(0x4).field_146': 0,
+        'arg0': 0xFFFF,
     }},
 }
 

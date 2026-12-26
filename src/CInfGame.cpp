@@ -12878,10 +12878,10 @@ BOOL UpgradeCreatureFileV20ToV21(BYTE** ppCreature, LONG* plSize)
     // 0x48..0x56 compact by two (five words + five bytes).
     memcpy(pNew + 0x46, pOld + 0x48, 0xF);
 
-    // 0x59..0x5c compact by four; 0x5d (signed) is divided by ten — the
+    // 0x59..0x5c compact by four; 0x5d (signed) is divided by five — the
     // imul 0x66666667 / sar 1 / round-toward-zero sequence at 0x5A4014.
     memcpy(pNew + 0x55, pOld + 0x59, 4);
-    pNew[0x59] = static_cast<BYTE>(*reinterpret_cast<const signed char*>(pOld + 0x5D) / 10);
+    pNew[0x59] = static_cast<BYTE>(*reinterpret_cast<const signed char*>(pOld + 0x5D) / 5);
     memcpy(pNew + 0x5A, pOld + 0x5E, 6);
 
     // 0x6b..0x6d compact by six; 0x82 and the 0x84..0xa3 color block by
@@ -12910,19 +12910,19 @@ BOOL UpgradeCreatureFileV20ToV21(BYTE** ppCreature, LONG* plSize)
 
     // --- 0x5A41BA-0x5A4B9B: stat block and BG1 class conversion ---
 
-    // Opening stat divides (0x5A41BA-0x5A427D): all unsigned /10 — each byte
+    // Opening stat divides (0x5A41BA-0x5A427D): all unsigned /5 — each byte
     // loads into a zeroed cl (the xor ecx,ecx is scheduler-hoisted upstream:
     // 0x5A41D4 for src 0x68, 0x5A41EF for 0x67, 0x5A420A for 0x6A, 0x5A4216
     // for 0x69, 0x5A4247 for 0x231, 0x5A4256 for 0x83).
-    pNew[0x21E] = pOld[0x45] / 10;
+    pNew[0x21E] = pOld[0x45] / 5;
     pNew[0x220] = pOld[0x66]; // plain byte, no divide
-    pNew[0x221] = pOld[0x68] / 10;
-    pNew[0x222] = pOld[0x67] / 10;
-    pNew[0x223] = pOld[0x6A] / 10;
-    pNew[0x224] = pOld[0x69] / 10;
+    pNew[0x221] = pOld[0x68] / 5;
+    pNew[0x222] = pOld[0x67] / 5;
+    pNew[0x223] = pOld[0x6A] / 5;
+    pNew[0x224] = pOld[0x69] / 5;
     pNew[0x225] = 0; // literal (0x5A422F)
-    pNew[0x226] = pOld[0x231] / 10;
-    pNew[0x227] = pOld[0x83] / 10;
+    pNew[0x226] = pOld[0x231] / 5;
+    pNew[0x227] = pOld[0x83] / 5;
     *reinterpret_cast<DWORD*>(pNew + 0x270) = 0; // xor edx,edx (0x5A4283)
 
     // Skills block (0x5A428B-0x5A4407): 0x2B bytes from 0x248 (ten dwords +

@@ -107,7 +107,7 @@ CScreenWorld::CScreenWorld()
     m_pVirtualKeys[42] = CKeyInfo(VK_UP, 0, 0);
     m_pVirtualKeys[43] = CKeyInfo(VK_RIGHT, 0, 0);
     m_pVirtualKeys[44] = CKeyInfo(VK_DOWN, 0, 0);
-    m_pVirtualKeys[45] = CKeyInfo(VK_SNAPSHOT, -1, 0);
+    m_pVirtualKeys[45] = CKeyInfo(0x2A, -1, 0); // VK_PRINT
     m_pVirtualKeys[46] = CKeyInfo(VK_INSERT, -1, 0);
     m_pVirtualKeys[47] = CKeyInfo(VK_DELETE, 0, 0);
     m_pVirtualKeys[48] = CKeyInfo(VK_NUMPAD0, -1, 0);
@@ -138,7 +138,7 @@ CScreenWorld::CScreenWorld()
     m_pVirtualKeys[73] = CKeyInfo(VK_F10, -1, 0);
     m_pVirtualKeys[74] = CKeyInfo(VK_F11, -1, 0);
     m_pVirtualKeys[75] = CKeyInfo(VK_F12, -1, 0);
-    m_pVirtualKeys[76] = CKeyInfo(VK_NUMLOCK, -1, 0);
+    m_pVirtualKeys[76] = CKeyInfo(VK_SNAPSHOT, -1, 0);
     m_pVirtualKeys[77] = CKeyInfo(VK_RETURN, -1, 0);
     m_pVirtualKeys[78] = CKeyInfo(VK_OEM_3, 0, 0);
     m_pVirtualKeys[79] = CKeyInfo(VK_OEM_MINUS, 0, 0);
@@ -605,6 +605,7 @@ void CScreenWorld::EngineGameInit()
     m_pActiveDialogDisplay = static_cast<CUIControlTextDisplay*>(g_pBaldurChitin->m_pEngineWorld->GetManager()->GetPanel(GetPanel_22_0())->GetControl(1));
     m_nAutoHideInterface = 0;
     m_nAutoUnhideInterface = 0;
+    field_1204 = 0;
 
     if (!field_11F0) {
         field_11F0 = TRUE;

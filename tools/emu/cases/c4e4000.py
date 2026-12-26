@@ -7,9 +7,8 @@ No set reaches the assertions at 0x4E407E, 0x4E41BC. No set reaches 0x4E40BE
 (CVidFont::SetColor), 0x4E40F9 (CVidFont::GetFontHeight), 0x4E4102, 0x4E4120,
 0x4E412A (CTlkTable::Fetch), 0x4E4144 (CVidFont::GetFontHeight), 0x4E414D,
 0x4E4157, 0x4E415A, 0x4E417C, 0x4E418F and 11 further blocks.
-Every set stops at one of the original's own assertions, after the base
-constructor. A label whose text is split differs on purpose: ours splits into a
-new array under a lock and swaps it in, the original into the member.
+
+Without the fix (commit f65b22356) the set draw-0 differs.
 """
 import world
 

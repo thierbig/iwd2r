@@ -6,6 +6,9 @@ No set reaches the assertions at 0x601598, 0x601645. No set reaches 0x6016CA
 (CNetwork::sub_7A61D0).
 No set reaches the assertions at 0x601598, 0x601645. No set reaches 0x6016CA
 (CNetwork::sub_7A61D0).
+
+Without the fix (commit 250b5cc7e) the sets draw-0, draw-3, draw-4, draw-5,
+draw-6 differ.
 """
 import world
 

@@ -11,10 +11,7 @@ CASE = world.case(0x663C90, 536, 'CScreenSinglePlayer', 'CScreenSinglePlayer::St
 SETS = {
     'draw-0': {'seed': 3},
     'draw-1': {'seed': 1},
-    'draw-2': {'seed': 3, 'set': {
-        'this+0x30.GetPanel(0x0).GetControl(0x19).m_rgbLabelColor': 0,
-        'chitin.m_pObjectGame.m_multiplayerSettings.m_bFirstConnected': 1,
-    }},
+    'draw-2': {'seed': 20},
     'draw-3': {'seed': 2},
 }
 

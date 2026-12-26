@@ -4,6 +4,9 @@
 basic blocks of the original.
 No set reaches 0x642E6E, 0x642EB3, 0x642F0D, 0x642F34
 (CBaldurEngine::PlayGUISound).
+
+Without the fix (commit ab9ad646a) the sets draw-0, draw-1, draw-3, draw-4,
+draw-5 differ.
 """
 import world
 

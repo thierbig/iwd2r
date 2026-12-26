@@ -507,22 +507,30 @@ void CScreenMap::OnPortraitLClick(DWORD nPortrait)
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
                 // __LINE__: 873
                 UTIL_ASSERT(FALSE);
+
+                return;
             }
         }
 
         // NOTE: Uninline.
         iSelectedSprite = g_pBaldurChitin->GetObjectGame()->GetCharacterId(static_cast<SHORT>(m_nSelectedCharacter));
 
-        if (iSelectedSprite != CGameObjectArray::INVALID_INDEX) {
-            rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(iSelectedSprite,
-                CGameObjectArray::THREAD_ASYNCH,
-                reinterpret_cast<CGameObject**>(&pSelectedSprite),
-                INFINITE);
-            if (rc != CGameObjectArray::SUCCESS) {
-                // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
-                // __LINE__: 881
-                UTIL_ASSERT(FALSE);
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(iSelectedSprite,
+            CGameObjectArray::THREAD_ASYNCH,
+            reinterpret_cast<CGameObject**>(&pSelectedSprite),
+            INFINITE);
+        if (rc != CGameObjectArray::SUCCESS) {
+            // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
+            // __LINE__: 881
+            UTIL_ASSERT(FALSE);
+
+            if (iOldSprite != CGameObjectArray::INVALID_INDEX) {
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(iOldSprite,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
             }
+
+            return;
         }
 
         if (pMapControl->m_bActive || pMapControl->m_bInactiveRender) {
@@ -662,11 +670,15 @@ void CScreenMap::TimerAsynchronousUpdate()
                     pLeftPanel->GetControl(nPortrait)->InvalidateRect();
 
                     pMapControl->SetRenderCharacter(nPortrait, 0);
+                }
 
-                    // FIXME: Character id should be outside of the loop.
-                    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(g_pBaldurChitin->GetObjectGame()->GetCharacterId(nPortrait),
-                        CGameObjectArray::THREAD_ASYNCH,
-                        INFINITE);
+                // FIXME: Character id should be outside of the loop.
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(g_pBaldurChitin->GetObjectGame()->GetCharacterId(nPortrait),
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+
+                if (nPicked != -1) {
+                    break;
                 }
             }
         }
@@ -2526,7 +2538,7 @@ CUIControlButtonMapNoteFlagChoice::CUIControlButtonMapNoteFlagChoice(CUIPanel* p
     : CUIControlButton3State(panel, controlInfo, LBUTTON, 0)
 {
     // NOTE: Uninline.
-    m_cVidCell.SetResRef(CResRef("FLAG1"), m_pPanel->m_pManager->m_bDoubleSize, TRUE, TRUE);
+    m_cVidCell.SetResRef(CResRef("FLAG1"), m_pPanel->m_pManager->m_bDoubleSize, FALSE, TRUE);
 
     BYTE nSequence = static_cast<BYTE>(m_nID - 4);
     BYTE nNumberSequences = static_cast<BYTE>(m_cVidCell.GetNumberSequences(FALSE));

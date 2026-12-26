@@ -10,11 +10,11 @@ import world
 CASE = world.case(0x639F40, 446, 'CScreenKeymaps', 'CScreenKeymaps::SummonPopup')
 
 SETS = {
-    'draw-0': {'seed': 0, 'set': {'arg0': 1}},
-    'draw-1': {'seed': 2, 'set': {'arg0': 3}},
-    'draw-2': {'seed': 1, 'set': {'arg0': 3, 'this.m_cUIManager.m_pFocusedControl': 0}},
-    'draw-3': {'seed': 3, 'set': {'arg0': 1}},
-    'draw-4': {'seed': 4, 'set': {'arg0': 1}},
+    'draw-0': {'seed': 3, 'set': {'this.m_lPopupStack.count': 1}},
+    'draw-1': {'seed': 14, 'set': {'this.m_lPopupStack.count': 0}},
+    'draw-2': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_cUIManager.m_pFocusedControl': 0}},
+    'draw-3': {'seed': 10, 'set': {'this.m_lPopupStack.count': 1}},
+    'draw-4': {'seed': 13, 'set': {'this.m_lPopupStack.count': 1}},
 }
 
 
