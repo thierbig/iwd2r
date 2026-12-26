@@ -6,7 +6,14 @@ Every block is reached.
 """
 import world
 
-CASE = world.case(0x5ECCF0, 33, 'CUIControlButtonJournalAnnotate', 'CUIControlButtonJournalAnnotate::OnLButtonDown')
+CASE = world.case(0x5ECCF0, 33, 'CUIControlButtonJournalAnnotate', 'CUIControlButtonJournalAnnotate::OnLButtonDown', slot=0x18)
+
+# the other classes whose vtable holds this body in the slot
+CLASSES = ('CUIControlButtonCharacterBiographyRevert',
+           'CUIControlButtonCharacterBiographyClear',
+           'CUIControlButtonCharGenBiography',
+           'CUIControlButtonCharGenBiographyClear',
+           'CUIControlButtonCharGenBiographyRevert')
 
 SETS = {
     'draw-0': {'seed': 0},
@@ -14,6 +21,7 @@ SETS = {
     'draw-2': {'seed': 4},
     'draw-3': {'seed': 7},
 }
+SETS.update({f'{cls}-{seed}': {'seed': seed, 'cls': cls} for cls in CLASSES for seed in (0, 1, 4, 7)})
 
 
 def build(side, inp, pe, addrs, ctx):

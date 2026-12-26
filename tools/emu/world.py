@@ -30,7 +30,9 @@ A case is a table: `CASE = world.case(0x5E6950, 210, 'CScreenCharacter',
 {'this.m_x': 3, 'GetPanel#0.ret': 0, 'arg0': 7}}.  A `set` entry replaces one
 draw: a member by path, a stub's result `Name#k.ret`, an argument `argN`.
 `real` names callees that run for real on both sides (one of the sides has
-them inline), `skip` callees left out of the stream.
+them inline), `skip` callees left out of the stream.  With `slot` in the table a
+set may name a class (`'cls': 'CUIControlButtonX'`): both sides then run what
+that class's vtable holds in the slot (see overrider).
 
 `python tools/emu/world.py 0xADDR` (run by the emulation venv) looks for sets:
 it tries seeds, changes the members the body read, keeps what reaches new code
@@ -2205,10 +2207,33 @@ _NOW = {}
 def build(table, side, inp, pe, addrs, ctx):
     """One side of one set.  The original is run once beforehand to find the
     dwords it uses as pointers that no declaration names (Shared.fix)."""
+    if 'cls' in inp:
+        table = dict(table, object=inp['cls'])
+        addrs = dict(addrs, **{side: overrider(table, side, pe, ctx)})
     if side == 'orig':
         shared = settle(table, inp, pe, addrs, ctx)
         _NOW['shared'] = shared
     return assemble(table, side, inp, pe, addrs, ctx, _NOW['shared'])[0]
+
+
+def overrider(table, side, pe, ctx):
+    """What stands in the vtable slot CASE['slot'] of the set's class ('cls').
+    One body of the original serves many classes; a set per class shows that
+    ours runs the same one, whoever declares it."""
+    cls = table['object']
+    if side == 'orig':
+        vt = table.get('vtables', {}).get(cls)         # for a class whose constructor is inlined
+        if vt is None:
+            vt, = [va for va, name in constructed(str(pe.path)).items() if name == cls]
+    else:
+        vt = 0x400000 + _publics(str(Path(ctx['pdb']).with_suffix('.map')))[f'??_7{cls}@@6B@']
+    fn = struct.unpack_from('<I', pe.data, pe.foff(vt - 0x400000 + table['slot']))[0]
+    code = pe.foff(fn - 0x400000)
+    if side == 'ours' and pe.data[code] == 0xE9:       # the linker's jump table
+        fn += 5 + struct.unpack_from('<i', pe.data, code + 1)[0]
+    if side == 'orig' and fn != table['exe']:
+        raise ValueError(f'{cls}+{table["slot"]:#x} of the original is {fn:#x}, not {table["exe"]:#x}')
+    return fn
 
 
 def settle(table, inp, pe, addrs, ctx):

@@ -6,7 +6,10 @@ Every block is reached.
 """
 import world
 
-CASE = world.case(0x66D760, 121, 'CUIControlButtonSpellbookSpell', 'CUIControlButtonSpellbookSpell::OnLButtonDown')
+CASE = world.case(0x66D760, 121, 'CUIControlButtonSpellbookSpell', 'CUIControlButtonSpellbookSpell::OnLButtonDown', slot=0x18)
+
+# the other classes whose vtable holds this body in the slot
+CLASSES = ('CUIControlButtonWorldContainerSlot',)
 
 SETS = {
     'draw-0': {'seed': 5},
@@ -15,6 +18,7 @@ SETS = {
     'draw-3': {'seed': 13},
     'draw-4': {'seed': 20},
 }
+SETS.update({f'{cls}-{seed}': {'seed': seed, 'cls': cls} for cls in CLASSES for seed in (5, 0, 1, 13, 20)})
 
 
 def build(side, inp, pe, addrs, ctx):

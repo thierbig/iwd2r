@@ -45,6 +45,9 @@ basic blocks of the original.
 Every block is reached. The callees are stand-ins that record their
 receiver and arguments; what the function writes is compared byte by byte.
 
+One body for six classes (vtable slot 0x18): the journal's annotate buttons and the biography buttons of the record and
+character generation screens. A set per class runs what our vtable holds there.
+
 ## Emulation
 
 - `draw-0`: EQUAL
