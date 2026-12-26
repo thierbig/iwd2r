@@ -5831,7 +5831,7 @@ BOOL IcewindCGameEffectFeatPowerAttack::ApplyEffect(CGameSprite* pSprite)
             }
             pSprite->FeedBack(CGameSprite::FEEDBACK_TOGGLEFEAT,
                 0,
-                0,
+                nRank,
                 0,
                 35794, // "Power Attack"
                 0,
@@ -5917,7 +5917,7 @@ BOOL IcewindCGameEffectFeatExpertise::ApplyEffect(CGameSprite* pSprite)
             }
             pSprite->FeedBack(CGameSprite::FEEDBACK_TOGGLEFEAT,
                 0,
-                0,
+                nRank,
                 0,
                 35785, // "Expertise"
                 0,

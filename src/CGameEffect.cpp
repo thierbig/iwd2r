@@ -8348,6 +8348,9 @@ BOOL CGameEffectStoneToFlesh::ApplyEffect(CGameSprite* pSprite)
     pSprite->m_timedEffectList.RemoveAllOfType(pSprite, CGAMEEFFECT_PORTRAITICON, pSprite->m_timedEffectList.m_posCurrent, 71);
 
     if ((pSprite->m_baseStats.m_flags & 0x800) != 0) {
+        // 0x4B220D: on every machine; the message repeats it for the others.
+        pSprite->m_dialog = CResRef("MULTIJ");
+
         // NOTE: Inlined CGameObject::InControl.
         if (pSprite->InControl()) {
             message = new CMessageSetDialogResRef(CResRef("MULTIJ"), pSprite->GetId(), pSprite->GetId());
@@ -10217,7 +10220,8 @@ BOOL CGameEffectAIChange::ApplyEffect(CGameSprite* pSprite)
 {
     CAIObjectType type(pSprite->GetAIType());
     CAIObjectType liveType(pSprite->m_liveTypeAI);
-    CAIObjectType startType(pSprite->m_startTypeAI);
+    // The original starts from the live type here, not from m_startTypeAI.
+    CAIObjectType startType(pSprite->m_liveTypeAI);
 
     switch (m_dwFlags) {
     case 0:
@@ -13920,6 +13924,9 @@ BOOL CGameEffectPetrification::ApplyEffect(CGameSprite* pSprite)
             pSprite->GetId(),
             CPoint(-1, -1));
 
+        // 0x4BB098: the death counts for whoever turned the creature to stone.
+        pEffect->m_sourceID = m_sourceID;
+
         CMessage* message = new CMessageAddEffect(pEffect,
             pSprite->GetId(),
             pSprite->GetId());
@@ -14199,9 +14206,17 @@ CGameEffect* CGameEffectDisplayString::Copy()
 BOOL CGameEffectDisplayString::ApplyEffect(CGameSprite* pSprite)
 {
     STRREF str = static_cast<STRREF>(m_effectAmount);
-    if (str != -1) {
-        // NOTE: Uninline.
-        DisplayStringRef(pSprite, str);
+    // Unlike DisplayStringRef (0x4A4D10) this one also speaks while a game or
+    // an area is loading.
+    if (str != -1
+        && (g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nEffectTextLevel & 0x8) != 0) {
+        g_pBaldurChitin->GetBaldurMessage()->DisplayTextRef(pSprite->GetNameRef(),
+            str,
+            CVidPalette::RANGE_COLORS[pSprite->GetBaseStats()->m_colors[2]],
+            RGB(0xD7, 0xD7, 0xBE),
+            -1,
+            pSprite->GetId(),
+            pSprite->GetId());
     }
 
     m_done = TRUE;
@@ -15107,7 +15122,7 @@ CGameEffect* CGameEffectSanctuary::Copy()
 // 0x4BD5E0
 BOOL CGameEffectSanctuary::ApplyEffect(CGameSprite* pSprite)
 {
-    pSprite->GetDerivedStats()->m_visualEffects |= IWD_VFX_SANCTUARY;
+    pSprite->GetDerivedStats()->m_visualEffects.set(IWD_VFX_SANCTUARY, true);
     pSprite->GetDerivedStats()->m_spellStates.set(SPLSTATE_SANCTUARY);
 
     // NOTE: Uninline.

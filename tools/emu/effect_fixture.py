@@ -162,18 +162,23 @@ def check(ctx_pdb):
     _checked.add(ctx_pdb)
 
 
-def build(case_, side, inp, pe, addrs, vt_this=None, vt_sprite=None, anim=None):
+def build(case_, side, inp, pe, addrs, vt_this=None, vt_sprite=None, anim=None,
+          sprite_size=SPRITE_SIZE, more=None):
     """vt_*: {slot: stub spec} for virtual calls on the effect, the sprite and
-    the sprite's animation object."""
+    the sprite's animation object.  more: [(name, value)] stack arguments after
+    the sprite."""
     from machine import BLK_LO, BLK_PTR, HEAP_LO, STUB_PAGE, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     if side == 'ours':
         from pathlib import Path
         check(Path(pe.path).with_suffix('.pdb'))
     this = blk_alloc(THIS_SIZE)
-    sprite = blk_alloc(SPRITE_SIZE)
-    m = Machine(side, pe, addrs[side], 'thiscall', this, THIS_SIZE,
-                [('pSprite', sprite, SPRITE_SIZE, 'ref')])
+    sprite = blk_alloc(sprite_size)
+    extra = [(n, blk_alloc(4), 4, 'val') for n, _v in more or ()]
+    m = Machine(side, pe, addrs[side], case_['convention'], this, THIS_SIZE,
+                [('pSprite', sprite, sprite_size, 'ref')] + extra)
+    for n, v in more or ():
+        m.set_arg(n, 0, struct.pack('<I', v & 0xFFFFFFFF))
 
     fill = inp.get('fill')
     for b, size in (('base', 0x37C), ('derived', 0x188), ('temp', 0x188), ('bonus', 0x188)):
