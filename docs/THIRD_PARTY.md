@@ -145,7 +145,7 @@ iwd2r is adding support for [Icewind Dale II: Enhanced Edition](https://github.c
 
 **Distribution.** iwd2r never hosts or bundles IWD2EE. The planned install wizard downloads it from RedChimera's own release, shows that it comes from there and credits the team, and links to [their page](https://github.com/RedChimera/IWD2EE); players can also install it by hand from that page. The 46 Lua files above are the source iwd2r's IWD2EE build runs, kept in the repository under the grant.
 
-**Planned, not in the tree yet:** [LuaJIT](https://luajit.org) 2.1 (MIT License, Mike Pall), the Lua runtime for the IWD2EE build, to be vendored at a pinned commit with its licence when the runtime lands; and [WeiDU](https://github.com/WeiDUorg/weidu) (GPL), which the wizard will download from its own releases rather than ship.
+**Planned, not in the tree:** [WeiDU](https://github.com/WeiDUorg/weidu) (GPL), which the wizard will download from its own releases rather than ship.
 
 **Not covered, never redistributed:** altered vanilla game files, that is every IWD2EE resource (ITM, SPL, BCS, BAM, 2DA, CRE, ...) that carries the original game's data under one of the game's own resource names. The player's own copy of the game supplies them; any IWD2EE change to them is applied on the player's machine.
 
