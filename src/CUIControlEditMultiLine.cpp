@@ -2116,7 +2116,7 @@ void CUIControlEditMultiLineScroller::AdjustVisibleIndex()
         CUIControlScrollBar* pScrollBar = static_cast<CUIControlScrollBar*>(m_pPanel->GetControl(field_892));
 
         // NOTE: Uninline.
-        pScrollBar->AdjustScrollBar(field_878, field_878, field_87A);
+        pScrollBar->AdjustScrollBar(static_cast<SHORT>(field_86E), field_87A, field_878);
     }
 }
 
@@ -2190,7 +2190,7 @@ void CUIControlEditMultiLineScroller::OnScrollDown()
 // NOTE: Uninline.
 void CUIControlEditMultiLineScroller::OnPageUp(DWORD nLines)
 {
-    SHORT v1 = static_cast<SHORT>(nLines);
+    SHORT v1 = static_cast<SHORT>(nLines & 0x7FFF);
     if (v1 > field_878) {
         v1 = field_878;
     }
@@ -2216,7 +2216,7 @@ void CUIControlEditMultiLineScroller::OnPageDown(DWORD nLines)
     if (field_87A < field_878) {
         field_86E = 0;
     } else {
-        SHORT v1 = static_cast<SHORT>(nLines);
+        SHORT v1 = static_cast<SHORT>(nLines & 0x7FFF);
         if (v1 > field_878) {
             v1 = field_878;
         }
