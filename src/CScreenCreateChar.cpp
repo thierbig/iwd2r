@@ -2894,6 +2894,8 @@ void CScreenCreateChar::UpdateCustomPortraitsPanel(CUIPanel* pPanel, CGameSprite
     // NOTE: Uninline.
     pPortrait->SetPortrait(CResRef(sPortrait));
 
+    UpdateLabel(pPanel, 0x10000008, "%s", (LPCSTR)sPortrait);
+
     pPortrait = static_cast<CUIControlButtonCharGenPortrait*>(pPanel->GetControl(0));
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCreateChar.cpp
