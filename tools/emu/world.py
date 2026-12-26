@@ -61,7 +61,7 @@ POD = {'CPoint': 8, 'CSize': 8, 'POINT': 8, 'SIZE': 8, 'CRect': 16, 'RECT': 16}
 SCALARS = BYTES1 | BYTES2 | set('int INT UINT DWORD LONG ULONG BOOL STRREF unsigned COLORREF'.split()) | \
     {'unsigned int', 'unsigned long', 'long'}
 VECTOR = re.compile(r'std::vector<(\w+)>$')
-LISTS = re.compile(r'C(TypedPtr)?List<|CObList$|CPtrList$|CStringList$')
+LISTS = re.compile(r'(?!.*\*$)(C(TypedPtr)?List<|CObList$|CPtrList$|CStringList$)')
 PTR_ARRAY = re.compile(r'CTypedPtrArray<\s*\w+\s*,\s*(\w+)\s*\*\s*>$')
 STRPTR = {'LPCSTR', 'LPCTSTR', 'LPSTR', 'LPTSTR'}
 WIN32_POP = {'enterCriticalSection': 1}
@@ -104,9 +104,10 @@ def headers():
                                      (0x58, 'unsigned char', 'field_58', []),
                                      (0x5A, 'CTlkFileOverride', 'm_override', [])]
     # the members of the CResHelper template, which the header parser skips
-    for cls, res in (('CItem', 'CResItem*'), ('CSpell', 'CResSpell*')):
-        texts[cls]['members'] = [(4, 'BOOL', 'bLoading', []), (8, res, 'pRes', []),
-                                 (0xC, 'CResRef', 'cResRef', [])] + list(texts[cls]['members'])
+    for cls, res, at in (('CItem', 'CResItem*', 4), ('CSpell', 'CResSpell*', 4), ('CVidCell', 'CResCell*', 0xA4),
+                         ('CVidMosaic', 'CResMosaic*', 0xA0), ('CVidBitmap', 'CResBitmap*', 0xA0)):
+        texts[cls]['members'] = [(at, 'BOOL', 'bLoading', []), (at + 4, res, 'pRes', []),
+                                 (at + 8, 'CResRef', 'cResRef', [])] + list(texts[cls]['members'])
     layout.HEADER_BUILTIN.setdefault('CRITICAL_SECTION', 24)
     layout.HEADER_BUILTIN.setdefault('RESREF', 8)
     return texts
@@ -125,6 +126,8 @@ def exe_flat(cls):
         line.append(texts[line[-1]]['bases'][0])
     if 'CGameEffect' in line:
         effect = {m[2] for m in texts['CGameEffectBase']['members']}
+    if 'CVidCell' in line:                     # a base without a vtable, behind the one of CVidCell
+        effect = {m[2] for m in texts['CVidImage']['members']}
     for n, o, s in layout._exe_flat(texts, cls, lambda _m: None):
         typ, dims = types.get(n, ('', []))
         one = layout._exe_sizeof(typ, [], texts.get, lambda _m: None, '') if typ and not dims else None
@@ -132,6 +135,8 @@ def exe_flat(cls):
             dims = [str(s // one)]             # an array whose length is a named constant
         if not s:                              # the last member
             s = 8 if typ == 'CResRef' else 4 if typ == 'CString' else one or 0
+        if one == 4 and s in (1, 2) and typ in ('int', 'INT', 'BOOL', 'LONG', 'DWORD'):
+            typ = 'BYTE' if s == 1 else 'SHORT'  # the next member's offset says how wide it is
         if n in effect:
             o += 4                             # its header counts from the end of CGameEffect's vtable pointer
         out.append((n, o, s, typ, dims))
@@ -921,6 +926,11 @@ class World:
                     k = key if n <= 4 else f'{key}.{i:#x}'
                     w = min(4, n - i)
                     out[off + i:off + i + w] = pack('<I', self.value(k, sh.fix.get(k) or t, w) & 0xFFFFFFFF)[:w]
+        for key, t in sh.fix.items():          # pointers no declaration names
+            m = re.fullmatch(re.escape(label) + r'\.(0x[0-9a-f]+)', key)
+            if m and int(m[1], 16) + 4 <= size:
+                off = int(m[1], 16)
+                out[off:off + 4] = pack('<I', self.value(key, t, 4) & 0xFFFFFFFF)
         if is_virtual(typ):
             out[0:4] = pack('<I', self.vtable(typ))
         return bytes(out[:size]), field_maps(typ, self.pdb)
@@ -1017,6 +1027,8 @@ class World:
             return None                        # four letters, not an address
         if 0x202020 <= v < 0x7F0000 and all(0x20 < b < 0x7F for b in struct.pack('<I', v)[:3]):
             return None                        # three letters and the end of a name
+        if v == 0xFFFFFF:
+            return None                        # white, inside our image's data
         import lib_model
         import machine
         k = (v - OBJ_LO) // OBJ_STEP
@@ -1062,6 +1074,16 @@ class World:
         from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
         off = addr - VT_LO - VT_CODE
         typ, slot = REG.vt_names[off // 0x1000], off % 0x1000
+        if LISTS.match(typ) and slot == 4:     # `delete list`
+            from unicorn.x86_const import UC_X86_REG_ECX as ECX
+            at = uc.reg_read(ECX)
+            self.remove_all(None, [at])
+            self.freed.add(self.name(at)[1:])
+            self.m.calls.append(['delete list', [self.name(at)], None, False])
+            esp = uc.reg_read(UC_X86_REG_ESP)
+            uc.reg_write(UC_X86_REG_EIP, struct.unpack('<I', uc.mem_read(esp, 4))[0])
+            uc.reg_write(UC_X86_REG_ESP, esp + 8)
+            return
         if typ == 'CCriticalSection' and self.side == 'orig':
             raise RuntimeError('world: a lock used without CSingleLock')
         params, ret, name, static = self.slot(typ, slot)
@@ -1249,7 +1271,7 @@ class World:
     def control_type(self, _params, raw):
         """The class our source casts the control to."""
         casts = control_casts(self.case['exe'])
-        return self.sh.set.get(f'GetControl({raw[0]:#x}):type') or casts.get(raw[0]) or casts.get(None) or \
+        return self.sh.set.get(f'GetControl({raw[0]:#x}):type') or self.sh.set.get('GetControl():type') or casts.get(raw[0]) or casts.get(None) or \
             'CUIControlBase*'
 
     def variadic(self, fmt, vals):
@@ -1355,7 +1377,7 @@ class World:
             if k not in self.made or self.made[k] is None:
                 continue
             label, _t, base = self.sh.object(k)
-            if label in self.freed:
+            if label in self.freed or label.startswith('heap#'):
                 continue
             first, maps = self.made[k]
             off = addr - base
@@ -1458,6 +1480,22 @@ def _i_offset(w, a):
     return 1, None
 
 
+def _i_inflate(w, a):
+    r = _rect(w, a[0])
+    dx, dy = _s32(a[1]), _s32(a[2])
+    _put_rect(w, a[0], [r[0] - dx, r[1] - dy, r[2] + dx, r[3] + dy])
+    return 1, None
+
+
+def _i_profile(w, a):
+    """An ini text: drawn by section and key; the default when it is empty."""
+    names = [w.lib.chars(x).decode('latin-1') for x in a[:3]]
+    text = w.sh.text(f'ini<{names[0]}.{names[1]}>') or names[2].encode('latin-1')
+    text = text[:max(a[4] - 1, 0)]
+    w.lib.write_text(a[3], text)
+    return len(text), [*names, hex(a[4])]
+
+
 def _i_ptin(w, a):
     r = _rect(w, a[0])
     return int(r[0] <= _s32(a[1]) < r[2] and r[1] <= _s32(a[2]) < r[3]), None
@@ -1509,7 +1547,17 @@ IMPORTS = {
     'FindFirstFileA': ('S', 2, lambda w, a: (0xFFFFFFFF, None)), 'FindClose': ('S', 1, _i_quiet),
     'HeapFree': ('S', 3, _i_quiet), 'free': ('C', 1, _i_quiet),
     'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
-    'GetPrivateProfileIntA': ('S', 4, lambda w, a: (a[2], None)),
+    'GetPrivateProfileIntA': ('S', 4, lambda w, a: (w.sh.number('ini<%s>' % '.'.join(w.lib.chars(x).decode('latin-1') for x in a[:2])),
+                                                    [w.lib.chars(a[0]).decode('latin-1'), w.lib.chars(a[1]).decode('latin-1'), hex(a[2])])),
+    'CloseHandle': ('S', 1, _i_quiet), 'IsDBCSLeadByte': ('S', 1, _i_quiet),
+    'malloc': ('C', 1, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),   # our strings' buffers
+    'HeapAlloc': ('S', 3, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
+    'GetProcessHeap': ('S', 0, lambda w, a: (1, None)),
+    'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'GetTickCount#{w.next("GetTickCount")}') & 0xFFFFFFFF, None)),
+    'InitializeCriticalSection': ('S', 1, _i_quiet), 'DeleteCriticalSection': ('S', 1, _i_quiet),
+    'InflateRect': ('S', 3, _i_inflate), 'InvalidateRect': ('S', 3, _i_quiet),
+    'WritePrivateProfileStringA': ('S', 4, lambda w, a: (1, ['"%s"' % w.lib.chars(x).decode('latin-1') if x else 'NULL' for x in a])),
+    'GetPrivateProfileStringA': ('S', 6, _i_profile),
     'abs': ('C', 1, lambda w, a: (abs(_s32(a[0])), None)),
 }
 
@@ -1528,6 +1576,27 @@ TWINS = {0x61D0E0: ('CUIControlButtonCharacterPortrait::SetPortrait',)}
 VT_SEEN = {}
 
 
+@memo
+def constructed(path):
+    """{vtable of the original: class}: what each labelled constructor stores last."""
+    md, read = exe_code(path)
+    out = {}
+    for va, sig in sorted(labelled().items()):
+        if not sig.cls or sig.name.split('::')[-1] != sig.cls.split('::')[-1]:
+            continue
+        last = None
+        for ins in md.disasm(read(va, extent(va)), va):
+            m = re.fullmatch(r'dword ptr \[e..\], (0x[0-9a-f]+)', ins.op_str) if ins.mnemonic == 'mov' else None
+            if m and 0x847000 <= int(m[1], 16) < 0x8A6000 and int(m[1], 16) % 4 == 0 and \
+                    0x401000 <= struct.unpack('<I', read(int(m[1], 16), 4))[0] < 0x847000:
+                last = int(m[1], 16)
+            if ins.mnemonic == 'ret':
+                break
+        if last:
+            out.setdefault(last, sig.cls)
+    return out
+
+
 def vtable_class(pe, va, map_path):
     """The class whose vtable stands at va: by our map, or in the original by
     the labels of the functions in its slots."""
@@ -1539,6 +1608,8 @@ def vtable_class(pe, va, map_path):
             VT_SEEN[map_path, None] = {0x400000 + a: k[4:-5] for k, a in _publics(map_path).items()
                                        if k.startswith('??_7') and k.endswith('@@6B@')}
         name = VT_SEEN[map_path, None].get(va)
+    elif va in constructed(str(pe.path)):
+        name = constructed(str(pe.path))[va]
     elif va % 4 == 0 and va >= 0x847000:
         votes = {}
         for i in range(60):
@@ -1758,7 +1829,7 @@ def blame(w):
         if size != 4:
             continue
         v = struct.unpack('<I', w.m.uc.mem_read(addr, 4))[0]
-        if -0x10 <= w.bad - v < 0x10000:
+        if v and -0x10 <= w.bad - v < 0x10000:
             k = (addr - OBJ_LO) // OBJ_STEP
             label, typ, base = w.sh.object(k)
             off = addr - base
@@ -1801,6 +1872,9 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
     assert game
     for key in ('chitin_', 'base_'):
         m.uc.mem_write(addrs[key + side], struct.pack('<I', chitin))
+    warp = _publics(map_path).get('?pChitin@CWarp@@2PAVCChitin@@A') if side == 'ours' else 0x506908
+    if warp:                                   # CWarp::pChitin, 0x906908
+        m.uc.mem_write(0x400000 + warp, struct.pack('<I', chitin))
     if table['object']:
         m.this_addr = shared.place('this', table['object'])
         m.this_size, m.this_init = 0, b''
@@ -1830,6 +1904,8 @@ def _argument(self, key, p):
     n = stack_dwords(base)
     if n == 1:
         v = self.value(key, base, 4)
+        if key in (self.case.get('wide') or ()):       # the original's parameter is a dword
+            return [v & 0xFF if base in BYTES1 else v & 0xFFFF]
         if base in BYTES1:
             v = 0xCCCCCC00 | (v & 0xFF)
         elif base in BYTES2:
@@ -1873,6 +1949,7 @@ def search(argv):
     ap.add_argument('--allow', default='')
     ap.add_argument('--note', default='')
     ap.add_argument('--skip', default='')
+    ap.add_argument('--wide', default='', help='argN of a BYTE that the original reads as a dword')
     ap.add_argument('--ret')
     ap.add_argument('--json', type=Path)
     ap.add_argument('--one', help='run this one set and print its calls')
@@ -1901,6 +1978,8 @@ def search(argv):
             table['real'] = tuple(table.get('real') or ()) + tuple(args.real.split(','))
         if args.ret:
             table['ret'] = args.ret
+        if args.wide:
+            table['wide'] = tuple(args.wide.split(','))
         if args.skip:
             table['skip'] = tuple(table.get('skip') or ()) + tuple(args.skip.split(','))
         if sig.ours is None:
@@ -2030,7 +2109,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'wide') if table.get(k))
     out += [f'CASE = world.case(0x{va:X}, {table["size"]}, {table["object"]!r}, {table["name"]!r}{more})', '', 'SETS = {']
     for i, inp in enumerate(sets):
         body = f"{{'seed': {inp['seed']}"
@@ -2069,7 +2148,7 @@ def read_labels(w):
         elif not typ.startswith('node:'):
             out[f'{label}.{off:#x}'] = typ
     for name, n in w.count.items():
-        if name in ('iat', 'new'):
+        if name in ('iat', 'new', 'heap'):
             continue
         short = name.split('::')[-1] if '->' not in name else name
         for k in range(n):
