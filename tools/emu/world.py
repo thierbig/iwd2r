@@ -1524,6 +1524,7 @@ IMPORTS = {
     'malloc': ('C', 1, lambda w, a: (w.m._bump(a[0]), None)), 'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'tick#{w.next("tick")}'), None)),
     'fclose': ('C', 1, lambda w, a: (0, [w.name(a[0])])),
     'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
+    'GetPrivateProfileStringA': ('S', 6, lambda w, a: _i_profile(w, a)),
     'GetPrivateProfileIntA': ('S', 4, lambda w, a: (a[2], None)),
     'abs': ('C', 1, lambda w, a: (abs(_s32(a[0])), None)),
     'GetCurrentThreadId': ('S', 0, lambda w, a: (1, None)),
@@ -1548,7 +1549,50 @@ TWINS = {0x4022B0: ('CRes::Release',), 0x401BA0: ('CRes::Release',),
 
 VT_SEEN = {}
 # vtables of the original whose slots do not tell the class
-EXE_VTABLES = {0x8487CC: 'CMessageAddEffect'}
+EXE_VTABLES = {                                # the messages by their type and subtype (slots 8 and 12)
+    0x847B24: 'CMessageAddAction', 0x847B40: 'CMessageMoveGlobal', 0x847B9C: 'CMessageStopActions',
+    0x847BB8: 'CMessageSetTrigger', 0x847BD4: 'CMessageStopFollow', 0x847BF0: 'CMessageStartFollow',
+    0x848230: 'CMessageDisplayText', 0x84824C: 'CMessageDisplayTextRef', 0x848724: 'CMessageFloatText',
+    0x848740: 'CMessageFamiliarAdd', 0x84875C: 'CMessageStartTextScreen', 0x848778: 'CMessageCutSceneModeStatus',
+    0x848794: 'CMessageVerbalConstant', 0x8487B0: 'CMessageSetActive', 0x8487CC: 'CMessageAddEffect',
+    0x848810: 'CMessageSetAreaExplored', 0x84882C: 'CMessageSetVariable', 0x848870: 'CMessageEndGame',
+    0x84888C: 'CMessageSaveGame', 0x8488A8: 'CMessageScreenShake', 0x8488C4: 'CMessageSetSequence',
+    0x8488E0: 'CMessage90', 0x8488FC: 'CMessage92', 0x848918: 'CMessageToggleInterface',
+    0x848934: 'CMessageSetAreaType', 0x848950: 'CMessageSetAreaRestEncounter', 0x84896C: 'CMessageChangeStat',
+    0x848998: 'CMessageSetLastObject', 0x8489B4: 'CMessageInsertAction', 0x8489D0: 'CMessageUpdateReaction',
+    0x848B5C: 'CMessage112', 0x848B78: 'CMessageStartScroll', 0x848B94: 'CMessageSetInCutScene',
+    0x848BB0: 'CMessageInsertResponse', 0x848BCC: 'CMessageClearActions', 0x848BE8: 'CMessageAddItem',
+    0x848C04: 'CMessageRemoveItem', 0x848C20: 'CMessagePartyGold', 0x848C3C: 'CMessageTriggerStatus',
+    0x848C58: 'CMessageDoorOpen', 0x848C74: 'CMessageUnlock', 0x848C90: 'CMessageSetForceActionPick',
+    0x848CAC: 'CMessageMoveGlobal', 0x848CC8: 'CMessageFadeColor', 0x848CE4: 'CMessageSpawnPtActivate',
+    0x848D00: 'CMessageSpawnPtSpawn', 0x848D1C: 'CMessageStaticStart', 0x848DE4: 'CMessageStartCombatMusic',
+    0x848EF0: 'CMessageContainerStatus', 0x848F0C: 'CMessageSetDrawPoly', 0x848F28: 'CMessageStoreRelease',
+    0x848F44: 'CMessageStoreRemoveItem', 0x848F60: 'CMessageContainerAddItem', 0x848F7C: 'CMessageStoreDemand',
+    0x848FA8: 'CMessageSetProtagonist', 0x849018: 'CMessageEnterDialog', 0x849040: 'CMessageRemoveReplies',
+    0x84905C: 'CMessagePickedDialogResponse', 0x849078: 'CMessageSetDialogWait',
+    0x849094: 'CMessageSetCommandPause', 0x849170: 'CMessageDisplayTextRefSend', 0x84918C: 'CMessagePlaySoundRef',
+    0x84C348: 'CMessagePlaySound', 0x84C370: 'CMessageVisualEffect', 0x84C38C: 'CMessage96',
+    0x84C3A8: 'CMessage89', 0x84C3C4: 'CMessageVisibilityMapMove', 0x84C404: 'CMessageSpriteDeath',
+    0x84C430: 'CMessageSetDialogResRef', 0x84C44C: 'CMessageDropPath', 0x84C468: 'CMessageAnimationChange',
+    0x84CFFC: 'CMessage83', 0x84D018: 'CMessageSetPath', 0x84D034: 'CMessageSpriteUpdate',
+    0x84D050: 'CMessageChangeDirection', 0x84D06C: 'CMessageClearDialogActions',
+    0x84D088: 'CMessageClearGroupSlot', 0x84D0A4: 'CMessageClearTriggers', 0x84D0C0: 'CMessageColorChange',
+    0x84D0DC: 'CMessageColorReset', 0x84D0F8: 'CMessageEnterDialogMode', 0x84D114: 'CMessageEnterStoreMode',
+    0x84D130: 'CMessageEscapeArea', 0x84D14C: 'CMessageStopEscapeArea', 0x84D168: 'CMessageExitDialogMode',
+    0x84D184: 'CMessageExitStoreMode', 0x84D1A0: 'CMessageFamiliarRemoveResRef', 0x84D1BC: 'CMessageLeaveParty',
+    0x84D1D8: 'CMessageLoadDialog', 0x84D1F4: 'CMessageReputationChange', 0x84D210: 'CMessageSetAISpeed',
+    0x84D22C: 'CMessageSetCurrentActionId', 0x84D248: 'CMessageSetDirection', 0x84D264: 'CMessageSetHappiness',
+    0x84D280: 'CMessageSetLastAttacker', 0x84D29C: 'CMessageSetNumTimesTalkedTo', 0x84D2B8: 'CMessage51',
+    0x84D2D4: 'CMessageSpritePetrify', 0x84D2F0: 'CMessageStoreAddItem', 0x84D30C: 'CMessage84',
+    0x84D328: 'CMessageProjectileTrailingVFX', 0x84D344: 'CMessageSetTimeStop', 0x84D360: 'CMessageAddSummonLink',
+    0x84D37C: 'CMessage95', 0x84D398: 'CMessage97', 0x84D3B4: 'CMessageChapterDone', 0x84D3D0: 'CMessage101',
+    0x84D3EC: 'CMessage103', 0x84D408: 'CMessage120', 0x84D424: 'CMessage107', 0x84D440: 'CMessageStoreMarkup',
+    0x84D45C: 'CMessage117', 0x84D484: 'CMessageColorUpdate', 0x84D4A0: 'CMessageContainerItems',
+    0x84D4BC: 'CMessageDoorStatus', 0x84D4D8: 'CMessageFireProjectile',
+    0x84D4F4: 'CMessageSpellHitEffectSecondaryProjectile', 0x84D510: 'CMessageSpriteEquipment',
+    0x84D52C: 'CMessageWeaponImmumityUpdate', 0x84D564: 'CMessageGroup', 0x85C054: 'CGameButtonList',
+    0x85FB60: 'CStringList'
+}
 
 
 def vtable_class(pe, va, map_path):
@@ -1626,6 +1670,15 @@ def _i_sscanf(w, a):                           # numbers only
         w.store(a[2 + n], 4, int(m[1]) & 0xFFFFFFFF)
         text, n = text[m.end():], n + 1
     return n, None
+
+
+def _i_profile(w, a):                          # section, key, default, buffer, size, file
+    section, key, other, _b, _n, path = [w.lib.chars(x) if x else None for x in (*a[:3], 0, 0, a[5])]
+    text = w.sh.text(f'profile#{w.next("profile")}') or other or b''
+    text = text[:max(0, a[4] - 1)]
+    w.touch(a[3])
+    w.m.uc.mem_write(a[3], text + b'\0')
+    return len(text), [section, key, other, a[4], path]
 
 
 def _i_vsprintf(w, a):                         # (options, 64 bits), buffer, size, format, locale, va_list
