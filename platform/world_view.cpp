@@ -147,6 +147,15 @@ namespace {
                     const uint32_t* const is = frame + static_cast<ptrdiff_t>(y) * pitch;
                     const uint32_t* const was = kept.copy.data() + static_cast<ptrdiff_t>(y - view.frame.top) * side - view.frame.left;
                     for (LONG x = part.left; x < part.right; x++) {
+                        // Nearly all of it is the copy still: 16 at a time.
+                        for (uint32_t other = 0; x + 16 <= part.right; x += 16) {
+                            for (LONG i = x; i < x + 16; i++)
+                                other |= is[i] ^ was[i];
+                            if ((other & kRgb) != 0)
+                                break;
+                        }
+                        if (x == part.right)
+                            break;
                         const uint32_t now = is[x] & kRgb;
                         if (now == was[x])
                             continue;
