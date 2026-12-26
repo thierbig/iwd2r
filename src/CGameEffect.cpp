@@ -766,8 +766,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case ICEWIND_CGAMEEFFECT_CASTINGGLOW:
         return new IcewindCGameEffectCastingGlow(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_PANIC:
-        // NOTE: The exe builds the remover here (0x490E46 calls 0x494920).
-        return new CGameEffectRemovePanic(effect, source, sourceID, target);
+        return new CGameEffectPanic(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_MAGICALSTONEDAMAGE:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1340
@@ -6593,7 +6592,7 @@ BOOL CGameEffectMorale::ApplyEffect(CGameSprite* pSprite)
 
 // -----------------------------------------------------------------------------
 
-// NOTE: Inlined.
+// 0x494920
 CGameEffectPanic::CGameEffectPanic(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
     : CGameEffect(effect, source, sourceID, target, FALSE)
 {
@@ -15353,7 +15352,7 @@ BOOL CGameEffectDispelSanctuary::ApplyEffect(CGameSprite* pSprite)
 
 // -----------------------------------------------------------------------------
 
-// 0x494920
+// NOTE: Inlined.
 CGameEffectRemovePanic::CGameEffectRemovePanic(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
     : CGameEffect(effect, source, sourceID, target, FALSE)
 {
