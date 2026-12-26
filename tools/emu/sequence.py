@@ -33,7 +33,8 @@ def functions(groups=(), **table):
     out = {f'{n}_orig': a for n, (a, _s) in table.items()}
     out.update({f'{n}_ours': ('map', s) for n, (_a, s) in table.items()})
     out.update(lib_model.extra('mem', 'mem_ours', *groups))
-    out.update({'m_new1_ours': ('map', '??2@YAPAXI@Z'), 'm_delete1_ours': ('map', '??3@YAXPAX@Z')})
+    out.update({'m_new1_ours': ('map', '??2@YAPAXI@Z'), 'm_delete1_ours': ('map', '??3@YAXPAX@Z'),
+                'memmove_ours': ('import', 'memmove')})
     return out
 
 
@@ -65,6 +66,15 @@ class Seq:
             if f'{key}_{side}' in addrs:
                 m.add_stub({'name': key, 'kind': 'code', 'addr': addrs[f'{key}_{side}'], 'conv': 'cdecl',
                             'nargs': 1, 'pop': 0, 'action': act})
+
+        if side == 'ours':                      # a vector moves its elements
+            m.add_stub({'name': 'memmove', 'kind': 'iat', 'addr': addrs['memmove_ours'], 'conv': 'cdecl', 'nargs': 3,
+                        'pop': 0, 'action': self._memmove})
+
+    @staticmethod
+    def _memmove(m, a):
+        m.uc.mem_write(a[0], bytes(m.uc.mem_read(a[1], a[2])) if a[2] else b'')
+        return a[0], None
 
     # -- memory -------------------------------------------------------------
     def block(self, size):

@@ -807,6 +807,10 @@ class World:
             if hit:
                 m.add_stub({'name': 'SetToken', 'kind': 'code', 'addr': 0x400000 + hit, 'conv': 'thiscall',
                             'nargs': 2, 'pop': 8, 'action': self.set_token})
+            hit = _publics(map_path).get('??A?$CMapBase@VCString@@V1@@@QAEAAVCString@@ABV1@@Z')
+            if hit:
+                m.add_stub({'name': 'operator[]', 'kind': 'code', 'addr': 0x400000 + hit, 'conv': 'thiscall',
+                            'nargs': 1, 'pop': 4, 'action': lambda _m, a: (self.token(a[1]), None)})
         for at, name in EXE_CRT.items() if side == 'orig' else ():
             _c, n, act = IMPORTS[name]
             m.add_stub({'name': name, 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': n, 'pop': 0,
