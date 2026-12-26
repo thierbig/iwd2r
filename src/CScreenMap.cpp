@@ -507,22 +507,30 @@ void CScreenMap::OnPortraitLClick(DWORD nPortrait)
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
                 // __LINE__: 873
                 UTIL_ASSERT(FALSE);
+
+                return;
             }
         }
 
         // NOTE: Uninline.
         iSelectedSprite = g_pBaldurChitin->GetObjectGame()->GetCharacterId(static_cast<SHORT>(m_nSelectedCharacter));
 
-        if (iSelectedSprite != CGameObjectArray::INVALID_INDEX) {
-            rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(iSelectedSprite,
-                CGameObjectArray::THREAD_ASYNCH,
-                reinterpret_cast<CGameObject**>(&pSelectedSprite),
-                INFINITE);
-            if (rc != CGameObjectArray::SUCCESS) {
-                // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
-                // __LINE__: 881
-                UTIL_ASSERT(FALSE);
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(iSelectedSprite,
+            CGameObjectArray::THREAD_ASYNCH,
+            reinterpret_cast<CGameObject**>(&pSelectedSprite),
+            INFINITE);
+        if (rc != CGameObjectArray::SUCCESS) {
+            // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
+            // __LINE__: 881
+            UTIL_ASSERT(FALSE);
+
+            if (iOldSprite != CGameObjectArray::INVALID_INDEX) {
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(iOldSprite,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
             }
+
+            return;
         }
 
         if (pMapControl->m_bActive || pMapControl->m_bInactiveRender) {
