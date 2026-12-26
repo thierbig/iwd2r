@@ -100,6 +100,8 @@ def headers():
                 layout.HEADER_BUILTIN[base] = 0x1C
     layout.HEADER_BUILTIN.setdefault('COLORREF', 4)
     # laid out by its constructor 0x793E15; the header gives no offsets
+    texts['CUIControlEditConnectionWithDefault']['members'] = [(0x8A2, 'BYTE', 'm_nField', [])]   # 0x604918
+    texts['CUIControlEditMultiLine']['members'].append((0x884, 'int', 'field_884', []))      # a gap
     texts['CTlkTable']['members'] = [(0x38, 'CCriticalSection', 'field_38', []),
                                      (0x58, 'unsigned char', 'field_58', []),
                                      (0x5A, 'CTlkFileOverride', 'm_override', [])]
@@ -690,7 +692,11 @@ class World:
                 return world.sh.place(f'new#{k}', ''), None
 
             def m_delete(lib, _m, a):
+                if lib_model.ARENA_LO <= a[0] < lib_model.ARENA_LO + lib_model.ARENA_SZ:
+                    return 0, None             # a string's buffer
                 name = world.name(a[0])
+                if world.side == 'ours' and name.startswith('0x'):
+                    return 0, None             # what our lock kept outside itself
                 world.freed.add(name[1:])
                 return 0, None if not a[0] or name in world.sh.nodes or re.search(r'\.n\d+$', name) else [name]
 
@@ -714,6 +720,17 @@ class World:
                     m.add_stub({'name': 'm_new' if sym[2] == '2' else 'm_delete', 'kind': 'code', 'addr': 0x400000 + hit, 'conv': 'cdecl',
                                 'nargs': 1, 'pop': 0,
                                 'action': self.lib.m_new if sym[2] == '2' else self.lib.m_delete})
+            for sym, n in (('?Lock@CCriticalSection@@UAEHI@Z', 1), ('?Unlock@CCriticalSection@@UAEHXZ', 0),
+                           ('??0CCriticalSection@@QAE@XZ', 0), ('??1CCriticalSection@@UAE@XZ', 0)):
+                hit = _publics(map_path).get(sym)
+                if hit and 0x400000 + hit not in m.stubs:      # a lock of our own, made before main
+                    m.add_stub({'name': 'Lock', 'kind': 'code', 'addr': 0x400000 + hit, 'conv': 'thiscall',
+                                'nargs': n, 'pop': 4 * n, 'action': lambda _m, a: (a[0], None)})
+            hit = _publics(map_path).get('__Init_thread_epoch')
+            if hit:                            # our local statics count as made
+                m.uc.mem_write(0x7FF9E02C, struct.pack('<I', 0x7FF9E800))
+                m.uc.mem_write(0x7FF9E800, struct.pack('<I', 0x7FF9E900))
+                m.uc.mem_write(0x7FF9E900, struct.pack('<64I', *[0x7FFFFFFF] * 64))
             hit = _publics(map_path).get('?SetToken@CTlkTable@@QAEXABVCString@@0@Z')
             if hit:
                 m.add_stub({'name': 'SetToken', 'kind': 'code', 'addr': 0x400000 + hit, 'conv': 'thiscall',
@@ -955,6 +972,8 @@ class World:
     def value(self, key, typ, size):
         """One scalar member, stub result or argument."""
         sh = self.sh
+        if size == 4 and str(sh.set.get(key)).startswith('&'):
+            return sh.place(sh.set[key][1:])   # another object of this world, by name
         if typ == 'CString':
             return self.string(key)
         if typ in STRPTR or typ in ('const char*', 'char*'):
@@ -1383,13 +1402,16 @@ class World:
             off = addr - base
             now = self.m.uc.mem_read(addr, 1)[0]
             tag = self.log[addr]
-            if label.startswith('new#') or label == 'result':
+            exe_off = maps[1].get(off, 0x100000 + off) if self.side == 'ours' and maps else off
+            parts = self.case['name'].split('::')
+            if label.startswith('new#') or label == 'result' or label == 'this' and parts[-1] == parts[-2:][0]:
                 # a member our constructor sets to 0 and the original's leaves as the heap gave it
                 if self.side == 'orig':
                     self.sh.written.add((label, off))
-                elif not now and not tag and (label, off) not in self.sh.written:
+                elif not now and not tag and (label, exe_off) not in self.sh.written:
                     continue
-            exe_off = maps[1].get(off, 0x100000 + off) if self.side == 'ours' and maps else off
+            if tag and tag[0] == '""' and (label.startswith('new#') or label == 'this' and parts[-1] == parts[-2:][0]):
+                continue                       # a string just made
             if tag and tag[0][:1] in 'i"' and not self.may_point(_t, exe_off - tag[1]):
                 tag = None                     # characters that look like an address
             if not tag and 0 <= off < len(first) and first[off] == now:
@@ -1399,13 +1421,18 @@ class World:
                 if self.pointer(was) == tag[0]:
                     continue
             cells.append((label, exe_off, tag[0] if tag and tag[1] == 0 else '.' if tag else now))
-        hidden = {}
+        hidden, own = {}, set()
         for label in {c[0] for c in cells}:
             typ = self.sh.types.get(label, '')
             for o, n, t, _p in leaves_of(typ) if typ in headers() else ():
                 if n == 0x1C and LISTS.match(t):       # the allocator's two pointers
                     hidden.setdefault(label, set()).update(range(o + 0x10, o + 0x18))
-        cells = [c for c in cells if c[1] not in hidden.get(c[0], ())]
+                # a list's vtable has no label in the original; a dead member keeps some base's
+                dead = 4 if LISTS.match(t) else 0x20 if t == 'CCriticalSection' else 0
+                hidden.setdefault(label, set()).update(range(o, o + dead))
+                own |= {c[2][1:] for c in cells if dead == 0x20 and c[0] == label and o <= c[1] < o + dead
+                        and str(c[2]).startswith('&new#')}      # what our lock keeps outside itself
+        cells = [c for c in cells if c[1] not in hidden.get(c[0], ()) and c[0] not in own]
         cells.sort(key=lambda c: (c[0], c[1]))
         out, i = [], 0
         while i < len(cells):
@@ -1544,11 +1571,13 @@ IMPORTS = {
     '__stdio_common_vsprintf': ('C', 7, lambda w, a: _i_vsprintf(w, a)),
     'rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
     'iwd2r_rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
-    'FindFirstFileA': ('S', 2, lambda w, a: (0xFFFFFFFF, None)), 'FindClose': ('S', 1, _i_quiet),
+    'FindFirstFileA': ('S', 2, lambda w, a: (w.sh.set.get(f'FindFirstFileA#{w.next("find")}', 0xFFFFFFFF), None)), 'FindClose': ('S', 1, _i_quiet),
     'HeapFree': ('S', 3, _i_quiet), 'free': ('C', 1, _i_quiet),
     'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
     'GetPrivateProfileIntA': ('S', 4, lambda w, a: (w.sh.number('ini<%s>' % '.'.join(w.lib.chars(x).decode('latin-1') for x in a[:2])),
                                                     [w.lib.chars(a[0]).decode('latin-1'), w.lib.chars(a[1]).decode('latin-1'), hex(a[2])])),
+    'Sleep': ('S', 1, lambda w, a: (0, [hex(a[0])])),
+    'strpbrk': ('C', 2, lambda w, a: (next((a[0] + i for i, c in enumerate(w.lib.chars(a[0])) if c in w.lib.chars(a[1])), 0), None)),
     'CloseHandle': ('S', 1, _i_quiet), 'IsDBCSLeadByte': ('S', 1, _i_quiet),
     'malloc': ('C', 1, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),   # our strings' buffers
     'HeapAlloc': ('S', 3, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),

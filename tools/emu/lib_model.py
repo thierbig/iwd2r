@@ -58,6 +58,7 @@ HELPERS = {
     's_append_ch': ('cstring', (0x7FCFD1, T, 1), ('??YCString@@QAEAAV0@D@Z', T, 1)),
     's_trimright': ('cstring', (0x7FAEFB, T, 0), ('?TrimRight@CString@@QAEXXZ', T, 0)),
     's_trimleft': ('cstring', (0x7FAF47, T, 0), ('?TrimLeft@CString@@QAEXXZ', T, 0)),
+    's_makelower': ('cstring', (0x7FD102, T, 0), ('?MakeLower@CString@@QAEXXZ', T, 0)),
     's_makeupper': ('cstring', (0x7FD0F0, T, 0), ('?MakeUpper@CString@@QAEXXZ', T, 0)),
     's_left': ('cstring', (0x7FAA72, T, 2), ('?Left@CString@@QBE?AV1@H@Z', T, 2)),
     's_right': ('cstring', (0x7FA9F6, T, 2), ('?Right@CString@@QBE?AV1@H@Z', T, 2)),
@@ -430,6 +431,10 @@ class Lib:
 
     def s_trimleft(self, m, a):
         self.put(a[0], self.get(a[0]).lstrip(b' \t\n\v\f\r'))
+        return 0, None
+
+    def s_makelower(self, m, a):
+        self.put(a[0], self.get(a[0]).lower())
         return 0, None
 
     def s_makeupper(self, m, a):
