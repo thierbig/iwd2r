@@ -10,7 +10,8 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
   size     {name: bytes}, for an object other than the 0x5000 default.
   fields   {label: (object, exe offset, (our member path), bytes)}.  The exe
            offset is the listing's; ours comes from the build's PDB, plus any
-           number in the path (bytes into an array member).  An embedded
+           number in the path (bytes into an array member); no path means the
+           same offset, in a block that is no class of ours.  An embedded
            object that is only a receiver has 0 bytes: it gives the name.
   vtables  {object: extra key} of the real vtable of each side (`key` and
            `key_ours`), so virtual calls dispatch and run for real.
@@ -51,12 +52,20 @@ The compared stream is: each callee with its receiver and arguments, then the
 return value, every field's value, any byte changed outside the fields and
 the argument cells.
 """
+import functools
 import struct
 
 import lib_model
 
 GPPI = {'gppi_orig': 0x847310, 'gppi_ours': ('map', '?GetPrivateProfileIntA@@YAIPBD0H0@Z')}
 WIDTH = {'u32': 0xFFFFFFFF, 'u16': 0xFFFF, 'u8': 0xFF}
+
+
+@functools.lru_cache(None)
+def _ours(pdb, cls, path):
+    import layout
+    return (layout.nested_offset(pdb, cls, [p for p in path if isinstance(p, str)])
+            + sum(p for p in path if isinstance(p, int)))
 
 
 def builder(case):
@@ -91,11 +100,8 @@ def _build(case, side, inp, pe, addrs, ctx):
     where = {}
     for label, (obj, exe_off, path, width) in case.get('fields', {}).items():
         off = exe_off
-        if side == 'ours':
-            import layout
-            off = layout.nested_offset(ctx['pdb'], case['objects'][obj],
-                                       [p for p in path if isinstance(p, str)])
-            off += sum(p for p in path if isinstance(p, int))
+        if side == 'ours' and path:
+            off = _ours(ctx['pdb'], case['objects'][obj], tuple(path))
         assert off + width <= size[obj], label
         where[label] = (base[obj] + off, width)
 

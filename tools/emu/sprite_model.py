@@ -23,6 +23,21 @@ import lib_model
 T, S, C = 'thiscall', 'stdcall', 'cdecl'
 SUCCESS, SHARED, DENIED, BAD = 0, 4, 5, 3    # CGameObjectArray results
 
+def message(m, at, v):
+    """A queued message: its class, then its bytes after the vtable."""
+    if not v:
+        return 'NULL'
+    vt = m.lib.u32(v)
+    kind = next((n for n in MESSAGES if at('vt ' + n) == vt), 'vtable %#x' % vt)
+    m.lib.quiet.add(v)
+    return kind, bytes(m.uc.mem_read(v + 4, m.lib.sizes[v] - 4)).hex()
+
+
+def action(m, at, v):
+    """A CAIAction by its non-zero members."""
+    return lib_model.decode(m, bytes(m.uc.mem_read(v, 0xD6)))
+
+
 FUNCS = {
     'UtilAssert': (0x780C00, '?UtilAssert@CUtil@@SAXHPBD00@Z', C, ['gone'] * 4, 'end'),
     'GetDeny': (0x599C70, '?GetDeny@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z', T,
@@ -30,6 +45,11 @@ FUNCS = {
     'ReleaseDeny': (0x59A010, '?ReleaseDeny@CGameObjectArray@@QAEEHEI@Z', T, ['u32', 'u8', 'u32']),
     'GetShare': (0x599A50, '?GetShare@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z', T,
                  ['u32', 'u8', 'out', 'u32']),
+    'AddMessage': (0x4F7500, '?AddMessage@CMessageHandler@@QAEFPAVCMessage@@H@Z', T,
+                   [message, 'u32']),
+    'GetCharacterPortraitNum': (0x5AF4E0, '?GetCharacterPortraitNum@CInfGame@@QAEFH@Z', T, ['u32']),
+    'PlaySound': (0x7011E0, '?PlaySoundA@CGameSprite@@QAEXEHHH@Z', T, ['u8', 'u32', 'u32', 'u32']),
+    'SetAI': (0x40B6E0, '?Set@CAIObjectType@@QAEXABV1@@Z', T, ['addr']),
     'ReleaseShare': (0x599E70, '?ReleaseShare@CGameObjectArray@@QAEEHEI@Z', T,
                      ['u32', 'u8', 'u32']),
 }
@@ -51,6 +71,7 @@ FIELDS = {
 }
 
 MESSAGES = {
+    'CMessageDropPath': 0x84C44C,
     'CMessagePlaySound': 0x84C348,
 }
 
@@ -60,21 +81,6 @@ GLOBALS = {
     'gchitin': 0x8CF6D8,
     'gchitin_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
 }
-
-
-def message(m, at, v):
-    """A queued message: its class, then its bytes after the vtable."""
-    if not v:
-        return 'NULL'
-    vt = m.lib.u32(v)
-    kind = next((n for n in MESSAGES if at('vt ' + n) == vt), 'vtable %#x' % vt)
-    m.lib.quiet.add(v)
-    return kind, bytes(m.uc.mem_read(v + 4, m.lib.sizes[v] - 4)).hex()
-
-
-def action(m, at, v):
-    """A CAIAction by its non-zero members."""
-    return lib_model.decode(m, bytes(m.uc.mem_read(v, 0xD6)))
 
 
 def ident(m, at, v):
@@ -89,6 +95,8 @@ def byte(m, at, v):
 
 def _path(text):
     """'m_a.m_b+0x10' -> ('m_a', 'm_b', 0x10)"""
+    if text is None:
+        return None
     name, _plus, off = text.partition('+')
     return (*name.split('.'), int(off, 0)) if off else tuple(name.split('.'))
 
