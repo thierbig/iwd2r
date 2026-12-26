@@ -1913,7 +1913,7 @@ void CScreenConnection::OnDoneButtonClick()
         DismissPopup();
 
         m_nErrorState = 4;
-        m_strErrorText = 20273;
+        m_strErrorText = 20274; // 0x5FE52A, "Joining selected session ..."
         SummonPopup(19);
 
         pVidMode->m_bPointerEnabled = FALSE;
