@@ -1429,6 +1429,8 @@ class World:
                 continue
             if f'{name}:{j}' in (self.case.get('low') or ()):       # the original reads its lower half only
                 vals = [vals[0] & 0xFFFF]
+            if self.side == 'orig' and f'{name}:{j}' in (self.case.get('deref') or ()):    # by reference there, by value in ours
+                vals = [self.lib.u32(vals[0])]
             rec.append(self.show(other or p, vals))
             base = re.sub(r'\bconst\b', '', p).strip()
             if (name, j) in IN_ONLY or 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
@@ -2434,6 +2436,7 @@ def search(argv):
     ap.add_argument('--skip', default='')
     ap.add_argument('--low', default='', help='callee:n for a parameter the original reads as a word')
     ap.add_argument('--pure', default='', help='callees that answer the same question alike and are not recorded')
+    ap.add_argument('--deref', default='', help='callee:n for a parameter the original takes by reference and ours by value')
     ap.add_argument('--mute', default='', help='addresses of the original left out: messages to other players')
     ap.add_argument('--wide', default='', help='argN of a BYTE that the original reads as a dword')
     ap.add_argument('--ret')
@@ -2468,6 +2471,8 @@ def search(argv):
             table['low'] = tuple(args.low.split(','))
         if args.pure:
             table['pure'] = tuple(args.pure.split(','))
+        if args.deref:
+            table['deref'] = tuple(args.deref.split(','))
         if args.mute:
             table['mute'] = tuple(int(x, 16) for x in args.mute.split(','))
         if args.ret:
@@ -2574,7 +2579,10 @@ def search(argv):
         if args.emit and set(tally) <= {'EQUAL', 'EQUAL(state)', 'EQUAL(assert)', 'NULL'} | set(args.allow.split(',')):
             def cover_of(inp):
                 cover = set()
-                shared = settle(table, inp, pe_o, addrs, ctx)
+                try:
+                    shared = settle(table, inp, pe_o, addrs, ctx)
+                except AssertionError:    # a set with one value less may not settle: it covers nothing
+                    return cover
                 m, _w = assemble(table, 'orig', inp, pe_o, addrs, ctx, shared)
                 m.uc.hook_add(unicorn.UC_HOOK_BLOCK, lambda _u, a, _s, _d: cover.add(a),
                               begin=va, end=va + table['size'])
@@ -2612,7 +2620,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain') if table.get(k))
     if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
         at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
         more = f", ours=('map', {next(k for k, v in _publics(table['map']).items() if v + 0x400000 == at)!r})" + more
