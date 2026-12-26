@@ -15,6 +15,7 @@
 #include "CVidPoly.h"
 #include "CVideo3d.h"
 #include "CVisibility.h"
+#include "ScreenLayout.h"
 #include "render/api.h"
 #include "render/hd_map.h"
 #include "render/smooth_creatures.h"
@@ -1844,7 +1845,7 @@ CPoint CInfinity::GetWorldCoordinates(const CPoint& ptScreen)
     // PtInRect is right/bottom-exclusive and drops the (right, bottom)
     // seam points the exe maps.  Miss still reports (-1,-1)
     // (0x5CE006/09 or ecx,edx,-1).
-    if (ptScreen.x < rViewPort.left || ptScreen.x > rViewPort.right || ptScreen.y < rViewPort.top || ptScreen.y > rViewPort.bottom) {
+    if (ptScreen.x < rViewPort.left || ptScreen.x > rViewPort.right || ptScreen.y < rViewPort.top || ptScreen.y > rViewPort.bottom || IsOnPanels(ptScreen)) {
         ptWorld.x = -1;
         ptWorld.y = -1;
     } else {
@@ -2334,7 +2335,8 @@ BOOL CInfinity::SetViewPort(const CRect& rRect)
         UTIL_ASSERT(FALSE);
     }
 
-    rViewPort = rRect;
+    // DEVIATION: The world goes on beside the panels, see GetClearView.
+    rViewPort = iwd2r::BesidePanels(rRect, true);
 
     if ((nCurrentX != m_ptScrollDest.x || nCurrentY != m_ptScrollDest.y)
         && (m_ptScrollDest.x != -1 || m_ptScrollDest.y != -1)) {
@@ -2348,6 +2350,16 @@ BOOL CInfinity::SetViewPort(const CRect& rRect)
     m_bResizedViewPort = TRUE;
 
     return TRUE;
+}
+
+CRect CInfinity::GetClearView() const
+{
+    return iwd2r::AbovePanels(rViewPort);
+}
+
+bool CInfinity::IsOnPanels(const CPoint& ptScreen) const
+{
+    return iwd2r::IsOnWorldPanels(rViewPort, ptScreen);
 }
 
 // 0x5CEDE0
@@ -3412,10 +3424,8 @@ BOOL CInfinity::InitViewPort(const CRect& rRect)
     nOffsetX = rRect.left;
     nOffsetY = rRect.top;
 
-    rViewPort.left = rRect.left;
-    rViewPort.top = rRect.top;
-    rViewPort.right = rRect.right;
-    rViewPort.bottom = rRect.bottom;
+    // DEVIATION: The world goes on beside the panels, see GetClearView.
+    rViewPort = iwd2r::BesidePanels(rRect, false);
 
     EnterCriticalSection(&(m_pArea->field_1FC));
     m_bResizedViewPort = TRUE;
@@ -3519,8 +3529,10 @@ BOOL CInfinity::SetViewPosition(INT x, INT y, BOOLEAN bSetExactScale)
         m_ptCurrentPosExact.y = 0;
     }
 
-    if (y > nAreaY - rViewPort.Height()) {
-        y = nAreaY - rViewPort.Height();
+    // DEVIATION: The last row of the area scrolls to the panels' top, as in
+    // the original, where the view ends there.
+    if (y > nAreaY - GetClearView().Height()) {
+        y = nAreaY - GetClearView().Height();
         if (y < 0) {
             y = 0;
         }

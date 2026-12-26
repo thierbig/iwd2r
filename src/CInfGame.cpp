@@ -5732,7 +5732,7 @@ void CInfGame::OnPortraitLDblClick(DWORD id)
         if (rc == CGameObjectArray::SUCCESS) {
             CGameArea* pArea = pSprite->GetArea();
             if (pArea != NULL) {
-                CRect rView(pArea->GetInfinity()->rViewPort);
+                CRect rView(pArea->GetInfinity()->GetClearView());
                 INT x = rView.Width() / -2;
                 INT y = rView.Height() / -2;
 
@@ -8506,7 +8506,7 @@ void CInfGame::SetupCharacters(BOOLEAN bProgressBarInPlace)
         UTIL_ASSERT(pArea != NULL);
 
         pArea->m_cInfinity.SetViewPosition(ptView.x - (pArea->m_cInfinity.rViewPort.right - pArea->m_cInfinity.rViewPort.left) / 2,
-            ptView.y - (pArea->m_cInfinity.rViewPort.bottom - pArea->m_cInfinity.rViewPort.top) / 2,
+            ptView.y - pArea->m_cInfinity.GetClearView().Height() / 2,
             TRUE);
     } else {
         pArea = LoadArea(m_multiplayerSettings.GetAreaStartName(), 255, FALSE, bProgressBarInPlace);
@@ -10124,7 +10124,7 @@ static void PartyTransitionMoveSprite(CGameSprite* pSprite,
             if (pGame->m_gameAreas[pGame->m_visibleArea] != pArea) {
                 CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
                 CRect rView = pWorld->GetNewViewSize();
-                if (!EqualRect(&rView, &(pArea->m_cInfinity.rViewPort))) {
+                if (!EqualRect(rView, pArea->m_cInfinity.GetClearView())) {
                     pWorld->SetNewViewSize(rView, FALSE);
                 }
 
@@ -10137,7 +10137,7 @@ static void PartyTransitionMoveSprite(CGameSprite* pSprite,
                     pGame->SelectCharacter(nId, FALSE);
                 }
             } else if (pOldArea == pArea) {
-                const CRect& rView = pArea->m_cInfinity.rViewPort;
+                const CRect rView = pArea->m_cInfinity.GetClearView();
                 pArea->m_cInfinity.SetViewPosition(pos.x - rView.Width() / 2,
                     pos.y - rView.Height() / 2,
                     TRUE);
@@ -10392,7 +10392,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
             && pLeader->m_pArea != NULL) {
             CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
             CRect rView = pWorld->GetNewViewSize();
-            if (!EqualRect(&rView, &(pLeader->m_pArea->m_cInfinity.rViewPort))) {
+            if (!EqualRect(rView, pLeader->m_pArea->m_cInfinity.GetClearView())) {
                 pWorld->SetNewViewSize(rView, FALSE);
             }
 
@@ -10405,7 +10405,7 @@ void CInfGame::LeaveAreaLUA(LONG nCharacterId, LONG nX, LONG nY, SHORT nDirectio
                 pGame->UnselectAll();
             }
         } else if (pOldArea == pArea) {
-            const CRect& rView = pArea->m_cInfinity.rViewPort;
+            const CRect rView = pArea->m_cInfinity.GetClearView();
             pArea->m_cInfinity.SetViewPosition(ptEntry.x - rView.Width() / 2,
                 ptEntry.y - rView.Height() / 2,
                 TRUE);

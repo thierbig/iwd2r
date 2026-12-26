@@ -22,7 +22,9 @@ using iwd2r::ScreenSize;
 
 namespace {
 
-void CheckRect(const LayoutRect& r, int left, int top, int right, int bottom)
+// A LayoutRect or a RECT.
+template <typename Rect>
+void CheckRect(const Rect& r, int left, int top, int right, int bottom)
 {
     CHECK(r.left == left);
     CHECK(r.top == top);
@@ -345,21 +347,6 @@ TEST_CASE("the stone is one frame along the screen's edges", "[layout]")
     CHECK(of(p, 1393, 867) == from(2, 112, 33, 711));
     CHECK(of(p, 1394, 867) >> 20 == 5);
 
-    // The world screen's bottom panels at (128, 1152) and (240, 1040).
-    p = ComposeWorld(art, 1280, 720, 128, 1152);
-    CHECK(of(p, 0, 500) == from(1, 112, 0, 84 + 380));
-    CHECK(of(p, 1279, 719) == from(2, 112, 111, 683));
-    // Two bands of 120 on each side, from the mosaics' first column to their
-    // last.
-    p = ComposeWorld(art, 1280, 720, 240, 1040);
-    for (const int x : { 0, 120 }) {
-        CHECK(of(p, x, 600) == from(1, 112, 0, 84 + 480));
-        CHECK(of(p, x + 119, 600) == from(1, 112, 111, 84 + 480));
-        CHECK(of(p, 1040 + x, 600) == from(2, 112, 0, 84 + 480));
-        CHECK(of(p, 1040 + x + 119, 600) == from(2, 112, 111, 84 + 480));
-    }
-    CHECK(of(p, 0, 119) == from(1, 112, 0, 683)); // the rows go on upwards
-
     // A UI as high as the picture: bands only, one at 16:9 and three at 21:9.
     p = Compose(art, 1067, 600, { 133, 0, 933, 600 });
     CHECK(of(p, 0, 0) == from(1, 112, 0, 84));
@@ -377,7 +364,6 @@ TEST_CASE("the stone is one frame along the screen's edges", "[layout]")
         const int y = (h - 600) / 2;
         const Picture q = Compose(art, w, h, { x, y, x + 800, y + 600 });
         CHECK(q.pixels.size() == static_cast<size_t>(w) * h);
-        CHECK(ComposeWorld(art, w, h, x, x + 800).pixels.size() == static_cast<size_t>(w) * h);
     }
 }
 
@@ -667,13 +653,12 @@ TEST_CASE("world_viewport_excludes_reserved_rects", "[layout]")
     CHECK(l.uiWidth == 960);
     CHECK(l.uiHeight == 540);
     // The UI at 2x has 960x540 frame pixels: the 800x600 panels (GUIW08),
-    // centred in the band's 960 columns, bottom-anchored.
+    // bottom-centred in the frame.
     CHECK(std::string(l.guiExt) == "08");
     CHECK(l.field_4A28 == 0);
     CHECK(l.field_4A2C == 0);
-    CHECK(l.worldUiShiftX == 80);
+    CHECK(l.worldUiShiftX == 560);
     CHECK(l.worldUiShiftY == 480);
-    CHECK(l.worldUiShiftX + 800 <= l.uiWidth);
 
     // The toolbar (167 deep) reserves twice its depth.
     CheckRect(l.stru_8E79B8, 0, 0, 1920, 1080 - 2 * 167);
@@ -684,42 +669,32 @@ TEST_CASE("world_viewport_excludes_reserved_rects", "[layout]")
     REQUIRE(l.uiPanelRects.size() == 1);
     CHECK(l.uiPanelRects[0].top == 1080 - 167);
     CHECK(l.uiPanelRects[0].bottom == 1080);
-    CHECK(l.uiPanelRects[0].left == 0);
-    CHECK(l.uiPanelRects[0].right == 1920);
+    CHECK(l.uiPanelRects[0].left == 560);
+    CHECK(l.uiPanelRects[0].right == 1360);
 
     const SIZE window = { 1920, 1080 };
     const std::vector<Region> regions = iwd2r::RegionsFor(l, iwd2r::SCREEN_WORLD, l.stru_8E79B8.bottom, window);
     REQUIRE(regions.size() == 2);
-    CHECK(platform::compose::Tiles(regions, window));
     const Region* world = WorldRegion(regions);
     const Region* ui = UiRegion(regions);
     REQUIRE(world != nullptr);
     REQUIRE(ui != nullptr);
-    // The world: the viewport at 1x, its bottom the toolbar band's top.
+    // The world at 1x is the whole frame, and the panels lie over it.
     CHECK(world->scale == 1);
-    CHECK(world->frame.top == 0);
-    CHECK(world->frame.right == 1920);
-    CHECK(world->frame.bottom == l.stru_8E79B8.bottom);
-    CHECK(world->window.bottom == l.stru_8E79B8.bottom);
-    // The toolbar band: 2 x 167 window rows across the window, showing the
-    // band's first 960 columns (the centred panels) at 2x.
+    CheckRect(world->frame, 0, 0, 1920, 1080);
+    CheckRect(world->window, 0, 0, 1920, 1080);
+    CHECK(ui == &regions[1]);
     CHECK(ui->scale == 2);
-    CHECK(ui->window.top == world->window.bottom);
-    CHECK(ui->window.bottom - ui->window.top == 2 * 167);
-    CHECK(ui->window.left == 0);
-    CHECK(ui->window.right == 1920);
-    CHECK(ui->frame.left == 0);
-    CHECK(ui->frame.right == 960);
-    CHECK(ui->frame.top == 1080 - 167);
-    CHECK(ui->frame.bottom == 1080);
+    CheckRect(ui->window, 160, 1080 - 2 * 167, 1760, 1080);
+    CheckRect(ui->frame, 560, 1080 - 167, 1360, 1080);
+    CheckRect(iwd2r::WorldPanelsCover(l, l.stru_8E79B8.bottom), 160, 1080 - 2 * 167, 1760, 1080);
 
     // The dialog panel's viewport reserves its own depth; the hidden
     // interface none.
     const std::vector<Region> dialog = iwd2r::RegionsFor(l, iwd2r::SCREEN_WORLD, l.stru_8E7958.bottom, window);
     REQUIRE(dialog.size() == 2);
-    CHECK(WorldRegion(dialog)->frame.bottom == 1080 - 2 * 284);
     CHECK(UiRegion(dialog)->frame.top == 1080 - 284);
-    CHECK(platform::compose::Tiles(dialog, window));
+    CHECK(UiRegion(dialog)->window.top == 1080 - 2 * 284);
     const std::vector<Region> hidden = iwd2r::RegionsFor(l, iwd2r::SCREEN_WORLD, l.stru_8E7548.bottom, window);
     REQUIRE(hidden.size() == 1);
     CHECK_FALSE(hidden[0].ui);
@@ -780,8 +755,8 @@ TEST_CASE("world_viewport_excludes_reserved_rects", "[layout]")
     CHECK(iwd2r::RegionsFor(l1366, iwd2r::SCREEN_WORLD, l1366.stru_8E79B8.bottom, w1366).size() == 1);
 
     // Every UI scale over every world scale at the common sizes: the
-    // world viewports clear the reserved bands, the regions tile, and the
-    // world screen's toolbar lies inside the columns its region shows.
+    // world viewports clear the panels, the world fills the window, and the
+    // world screen's toolbar lies inside what its region shows.
     const int sizes[][2] = { { 1920, 1080 }, { 2560, 1440 }, { 3840, 2160 }, { 1600, 1200 }, { 1366, 768 } };
     for (const auto& output : sizes) {
         for (int uiScale = 1; uiScale <= 4; uiScale++) {
@@ -800,20 +775,19 @@ TEST_CASE("world_viewport_excludes_reserved_rects", "[layout]")
                 CHECK(x.worldUiShiftX >= 0);
                 const SIZE win = { r.outputWidth, r.outputHeight };
                 const std::vector<Region> rs = iwd2r::RegionsFor(x, iwd2r::SCREEN_WORLD, x.stru_8E79B8.bottom, win);
-                CHECK(platform::compose::Tiles(rs, win));
                 const Region* w = WorldRegion(rs);
                 REQUIRE(w != nullptr);
+                CHECK(platform::compose::Tiles({ *w }, win));
+                CHECK(w->frame.bottom == r.height);
                 if (x.fullUiScale == r.worldScale) {
                     CHECK(platform::compose::Tiles(iwd2r::RegionsFor(x, iwd2r::SCREEN_FULL_UI, 0, win), win));
                 }
                 if (x.worldUiScale == r.worldScale) {
                     // The old layout and the whole frame.
                     CHECK(rs.size() == 1);
-                    CHECK(w->frame.bottom == r.height);
                     continue;
                 }
                 CHECK(x.stru_8E79B8.bottom == r.height - iwd2r::ReservedDepth(167, x.worldUiScale, r.worldScale));
-                CHECK(w->frame.bottom == x.stru_8E79B8.bottom);
                 const Region* u = UiRegion(rs);
                 REQUIRE(u != nullptr);
                 const int panelWidth = std::string(x.guiExt) == "10" ? 1024 : 800;
@@ -822,6 +796,9 @@ TEST_CASE("world_viewport_excludes_reserved_rects", "[layout]")
                 CHECK(toolbar.right <= u->frame.right);
                 CHECK(toolbar.top >= u->frame.top);
                 CHECK(toolbar.bottom <= u->frame.bottom);
+                CHECK(u->window.left >= 0);
+                CHECK(u->window.top >= x.stru_8E79B8.bottom * r.worldScale);
+                CHECK(u->window.bottom == win.cy);
             }
         }
     }
@@ -905,9 +882,7 @@ TEST_CASE("world_panels_lie_in_the_band", "[layout]")
     // worldUiShiftX/Y, doubled where the original draws the world UI double
     // size), lies inside the band WorldPanelRects gives for its viewport and
     // inside the region that shows it: the UI region at the UI scale when
-    // the scales differ (nothing in the rows between the band's top and the
-    // world viewport's bottom, which no region shows), the whole frame
-    // otherwise.
+    // the scales differ, the whole frame otherwise.
     struct Case {
         int width;
         int height;
@@ -955,30 +930,50 @@ TEST_CASE("world_panels_lie_in_the_band", "[layout]")
     }
 }
 
-TEST_CASE("world border stone fills the sides of the bottom panels", "[layout]")
+TEST_CASE("the world goes on beside the bottom panels", "[layout]")
 {
+    const ScreenLayout before = iwd2r::CurrentScreenLayout();
+    // At the original's sizes the panels span the width: every view as asked.
     for (const auto& [w, h] : { std::pair(800, 600), std::pair(1024, 768), std::pair(1600, 1200), std::pair(2048, 1536) }) {
         const ScreenLayout l = ComputeScreenLayout(w, h);
-        CHECK(l.worldBorderPanels[0].width == 0);
-        CHECK(l.worldBorderPanels[1].width == 0);
+        iwd2r::SetCurrentScreenLayout(l);
+        const RECT view = { 0, 0, w, l.stru_8E79B8.bottom };
+        CheckRect(iwd2r::BesidePanels(view, true), 0, 0, w, view.bottom);
+        CheckRect(iwd2r::AbovePanels(view), 0, 0, w, view.bottom);
+        CHECK_FALSE(iwd2r::IsOnWorldPanels(view, { w / 2, h - 1 }));
+        CHECK(iwd2r::CurrentWorldPanels().panels.right == 0);
     }
-    for (const auto& [w, h, ui] : { std::tuple(1920, 1080, 1), std::tuple(1366, 768, 1), std::tuple(1024, 600, 1), std::tuple(3840, 2160, 2), std::tuple(800, 720, 1) }) {
-        INFO(w << "x" << h << " ui " << ui);
-        const ScreenLayout l = ComputeScreenLayout(w, h, ui, 1);
-        const int uiPanelWidth = std::string(l.guiExt) == "10" ? 1024 : 800;
-        const auto& left = l.worldBorderPanels[0];
-        const auto& right = l.worldBorderPanels[1];
-        // Left stone, panel, right stone: the whole width the UI shows.
-        CHECK(left.x == 0);
-        CHECK(left.width == l.worldUiShiftX);
-        CHECK(right.x == left.width + uiPanelWidth);
-        CHECK(right.x + right.width == l.uiWidth);
-        // Down to the bottom, and up past the deepest panel.
-        for (const auto* p : { &left, &right }) {
-            CHECK(p->y + p->height == l.screenHeight);
-            CHECK(p->y <= l.stru_8E7958.bottom + iwd2r::ReservedDepth(284, l.worldUiScale, l.worldScale) - 284);
+
+    // 2560x1440 at Scale 2 and World Scale 2, and 1920x1080 at 2 and 1.
+    for (const auto& [w, h, ui, world, left] : { std::tuple(1280, 720, 2, 2, 240), std::tuple(1920, 1080, 2, 1, 160) }) {
+        INFO(w << "x" << h);
+        const ScreenLayout l = ComputeScreenLayout(w, h, ui, world);
+        iwd2r::SetCurrentScreenLayout(l);
+        for (const LONG bottom : { static_cast<LONG>(l.stru_8E79B8.bottom), static_cast<LONG>(l.stru_8E7958.bottom), static_cast<LONG>(l.stru_8E79F8.bottom), static_cast<LONG>(l.stru_8E7988.bottom) }) {
+            const RECT drawn = iwd2r::BesidePanels({ 0, 0, w, bottom }, true);
+            CheckRect(drawn, 0, 0, w, h);
+            CheckRect(iwd2r::AbovePanels(drawn), 0, 0, w, bottom);
+            CHECK_FALSE(iwd2r::IsOnWorldPanels(drawn, { left, bottom - 1 }));
+            CHECK(iwd2r::IsOnWorldPanels(drawn, { left, bottom }));
+            CHECK_FALSE(iwd2r::IsOnWorldPanels(drawn, { left - 1, bottom }));
+            CHECK(iwd2r::IsOnWorldPanels(drawn, { w - left - 1, h - 1 }));
+            CHECK_FALSE(iwd2r::IsOnWorldPanels(drawn, { w - left, h - 1 }));
+            CheckRect(iwd2r::CurrentWorldPanels().cover, left, bottom, w - left, h);
+            CHECK(iwd2r::CurrentWorldPanels().panels.right - iwd2r::CurrentWorldPanels().panels.left == 800);
+            // An area loaded behind the visible one leaves its view alone, and
+            // so does the save game's picture.
+            iwd2r::BesidePanels({ 0, 0, w, 10 }, false);
+            CheckRect(iwd2r::BesidePanels({ 100, 50, 612, 434 }, true), 100, 50, 612, 434);
+            CheckRect(iwd2r::AbovePanels({ 100, 50, 612, 434 }), 100, 50, 612, 434);
+            CheckRect(iwd2r::AbovePanels(drawn), 0, 0, w, bottom);
         }
+        // The interface hidden.
+        const RECT all = iwd2r::BesidePanels({ 0, 0, w, h }, true);
+        CheckRect(iwd2r::AbovePanels(all), 0, 0, w, h);
+        CHECK_FALSE(iwd2r::IsOnWorldPanels(all, { w / 2, h - 1 }));
+        CHECK(iwd2r::CurrentWorldPanels().panels.right == 0);
     }
+    iwd2r::SetCurrentScreenLayout(before);
 }
 
 TEST_CASE("auto_world_scale", "[layout]")
@@ -1097,11 +1092,11 @@ TEST_CASE("resize_recomputes_regions", "[layout]")
             r.window.bottom -= oy;
         }
         const SIZE output = { 1920, 1080 };
-        CHECK(platform::compose::Tiles(regions, output));
+        CHECK(platform::compose::Tiles({ regions[0] }, output));
         const Region* ui = UiRegion(*current);
         REQUIRE(ui != nullptr);
-        CHECK(ui->window.left == ox);
-        CHECK(ui->window.right == ox + 1920);
+        CHECK(ui->window.left == ox + 160);
+        CHECK(ui->window.right == ox + 1760);
         CHECK(ui->window.bottom == oy + 1080);
         CHECK(ui->window.bottom - ui->window.top == 2 * 167);
         // The toolbar's centre in the window, as the presenter draws the

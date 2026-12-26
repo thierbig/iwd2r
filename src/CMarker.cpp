@@ -81,7 +81,7 @@ void CMarker::AsynchronousUpdate(CGameSprite* pSprite)
     BOOLEAN dialogTalker = FALSE;
     if (g_pBaldurChitin->GetObjectGame()->GetGameSave()->m_mode == 386
         || g_pBaldurChitin->GetObjectGame()->GetGameSave()->m_mode == 1282) {
-        CRect rViewPort(pSprite->GetArea()->GetInfinity()->rViewPort);
+        CRect rViewPort(pSprite->GetArea()->GetInfinity()->GetClearView());
 
         INT x;
         INT y;

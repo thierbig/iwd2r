@@ -41,9 +41,6 @@ struct BorderPanelLayout {
     int anchorY;
 };
 
-// The panel IDs of ScreenLayout::worldBorderPanels.
-constexpr int WORLD_BORDER_PANEL_IDS[2] = { -7, -6 };
-
 // Indices into ScreenLayout::borderPanels and m_aBorderPanels.
 enum BorderSide {
     BORDER_LEFT = 0,
@@ -82,11 +79,6 @@ struct ScreenLayout {
     int worldUiShiftX;
     int worldUiShiftY;
 
-    // The stone beside the world screen's bottom panels (left, right), as
-    // deep as the deepest of them; the world viewport is drawn over the rows
-    // it uses. Empty at the original four sizes, whose panels span the width.
-    BorderPanelLayout worldBorderPanels[2];
-
     // Squared distance beyond which a dialog's speaker is scrolled to
     // instantly rather than smoothly (the constants at 0x484BA2 and
     // 0x6902D4): the original's 700 * 700 at its four resolutions, IEex's
@@ -105,25 +97,19 @@ struct ScreenLayout {
     int worldUiScale;
     int fullUiScale;
 
-    // The world screen's UI panels as compose::Layout takes them: their 1x
-    // rectangles in frame coordinates, one full-width band along the bottom
-    // edge as deep as the toolbar (the panels themselves sit in the band's
-    // first uiWidth columns, see worldUiShiftX). WorldPanelRects gives the
-    // band for another viewport (dialog, death, hidden interface).
+    // The world screen's UI panels: their 1x rectangle in frame coordinates,
+    // bottom-centred and as deep as the toolbar. WorldPanelRects gives it for
+    // another viewport (dialog, death, hidden interface). The world is drawn
+    // on both sides of it (BesidePanels).
     //
-    // Every GUIW08/GUIW10 panel the world screen shows lies in one
-    // full-width band along the bottom edge whose depth is the distance
-    // from the world screen's requested view size (SetNewViewSize) to the
-    // frame bottom: each panel lies within the bottom band (the action bar is stacked above the toolbar) and no deeper than the
+    // Every GUIW08/GUIW10 panel the world screen shows lies in that rectangle,
+    // whose depth is the distance from the world screen's requested view size
+    // (SetNewViewSize) to the frame bottom: each panel is no deeper than the
     // viewport it is shown over (toolbar 167 for the comm, action, chat and
     // multiplayer bars, container 124, death 139, dialog 284), and every
     // control lies inside its panel (tests/test_layout.cpp
     // world_panels_lie_in_the_band holds the CHU rectangles). A panel
-    // outside the band would not be shown at the UI scale: with the UI
-    // scale above the world scale, no region shows the frame rows between
-    // the world viewport's bottom and the band's top (the reserved depth
-    // minus the band's), so a panel there would be hidden, and one above
-    // them would be shown at the world scale inside the world region.
+    // outside it would be drawn over by the world.
     std::vector<RECT> uiPanelRects;
     // A full-UI screen's 1x rectangle: the 800x600 UI centred in the frame,
     // where every screen but the world screen shifts its panels.
@@ -169,8 +155,7 @@ EffectiveScales EffectiveUiScales(int outputWidth, int outputHeight, int uiScale
 // its four sizes). Otherwise the generalised layout at every size (the
 // engine never doubles its own UI, field_4A28/field_4A2C stay 0) with, at
 // worldUiScale:
-// - guiExt chosen and the world screen's panels centred for the UI's size
-//   (uiWidth x uiHeight), so they lie within the columns the UI band shows;
+// - guiExt chosen for the UI's size (uiWidth x uiHeight);
 // - every world viewport's distance from the bottom (a bottom panel's
 //   depth) reserved at depth x max(worldUiScale, worldScale) / worldScale,
 //   rounded up, as compose::Layout reserves it, so the world never covers a
@@ -186,10 +171,30 @@ ScreenLayout ComputeScreenLayout(int width, int height);
 int ReservedDepth(int depth, int uiScale, int worldScale);
 
 // The world screen's UI panels (as uiPanelRects) for a world viewport whose
-// bottom edge is viewportBottom: a full-width bottom band whose reserved
+// bottom edge is viewportBottom: the bottom-centred rectangle whose reserved
 // depth is the viewport's distance from the frame bottom. Empty when the
 // viewport reaches the bottom (the interface hidden).
 std::vector<RECT> WorldPanelRects(const ScreenLayout& layout, int viewportBottom);
+
+// The part of the frame those panels hide: their rectangle as large as the
+// presenter shows it (worldUiScale over worldScale). Empty as above.
+RECT WorldPanelsCover(const ScreenLayout& layout, int viewportBottom);
+
+// Where the panels leave room beside them (the original's four sizes do not)
+// the world is drawn down to the bottom of the screen. The engine goes on
+// asking for the view above the panels: BesidePanels gives the view to draw for
+// it, and remembers the one asked for when it is for the visible area;
+// AbovePanels gives that one back. Any other rectangle stays as it is.
+RECT BesidePanels(const RECT& view, bool visibleArea);
+RECT AbovePanels(const RECT& view);
+// Whether a point of such a view is on the panels.
+bool IsOnWorldPanels(const RECT& view, POINT pt);
+// What the panels hide now, and the panels themselves in the frame.
+struct WorldPanels {
+    RECT cover;
+    RECT panels;
+};
+WorldPanels CurrentWorldPanels();
 
 // Which kind of screen the engine shows: the world screen, whose UI manager
 // is initialised with field_4A2C ("world UI drawn double size"; GUIW08 or
@@ -209,9 +214,8 @@ enum ScreenKind {
 // times worldScale centred in the window (the window itself unless it was
 // resized or is a fullscreen display of another size); the presenter
 // clears the rest. One region showing the whole frame when the screen's UI
-// scale equals worldScale. World screens whose regions do not tile (a
-// panel outside the bottom band) assert in a debug build and fall back to
-// that one region in a release build, with a line on stderr.
+// scale equals worldScale. Otherwise the world screen is the whole frame at
+// worldScale with the panels' region over it, bottom-centred.
 std::vector<platform::compose::Region> RegionsFor(const ScreenLayout& layout, ScreenKind kind, int viewportBottom, SIZE window);
 
 // RegionsFor the current layout and the screen the engine shows now (the
@@ -349,8 +353,7 @@ void ForEachMosaicTile(int anchorX, int anchorY, int mosaicWidth, int mosaicHeig
 }
 
 // Draws the part of a stone border panel inside rClip (screen coordinates),
-// for the panel IDs -5..-2 and the world screen's two (WORLD_BORDER_PANEL_IDS)
-// at a non-original size: from the frame of render/stone_frame.h, or the
+// for the panel IDs -5..-2 at a non-original size: from the frame of render/stone_frame.h, or the
 // panel's mosaic tiled from its anchor when that has none. False, drawing
 // nothing, at the original four sizes or for any other panel: the caller then
 // draws as the original does.

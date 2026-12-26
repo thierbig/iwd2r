@@ -6006,7 +6006,7 @@ void CGameSprite::RenderMarkers(CVidMode* pVidMode, INT nSurface)
         BOOLEAN dialogTalker = FALSE;
         if (g_pBaldurChitin->GetObjectGame()->GetGameSave()->m_mode == 386
             || g_pBaldurChitin->GetObjectGame()->GetGameSave()->m_mode == 1282) {
-            CRect rViewPort(m_pArea->GetInfinity()->rViewPort);
+            CRect rViewPort(m_pArea->GetInfinity()->GetClearView());
 
             INT x;
             INT y;
@@ -7569,7 +7569,8 @@ void CGameSprite::RenderDamageArrow(CGameArea* pArea, CVidMode* pVidMode, INT nS
     rViewPort.left = pInfinity->nCurrentX;
     rViewPort.top = pInfinity->nCurrentY;
     rViewPort.right = pInfinity->rViewPort.right - pInfinity->rViewPort.left + pInfinity->nCurrentX;
-    rViewPort.bottom = pInfinity->rViewPort.bottom - pInfinity->rViewPort.top + pInfinity->nCurrentY;
+    // DEVIATION: Above the panels, where the arrow can be seen.
+    rViewPort.bottom = pInfinity->GetClearView().Height() + pInfinity->nCurrentY;
 
     ptPos = m_pos;
     ptPos.y += m_pArea->GetHeightOffset(m_pos, m_listType);
@@ -7591,7 +7592,7 @@ void CGameSprite::RenderDamageArrow(CGameArea* pArea, CVidMode* pVidMode, INT nS
     // The arrow points from the viewport's edge or corner nearest the
     // sprite: sequences 0-7 run east, north-east, north, north-west, west,
     // south-west, south and south-east.
-    const CRect& rScreen = pInfinity->rViewPort;
+    const CRect rScreen = pInfinity->GetClearView();
     if (ptPos.x < rViewPort.left) {
         if (m_posZ + ptPos.y < rViewPort.top) {
             x = rScreen.left;
@@ -26950,7 +26951,7 @@ static void LeaveAreaNameMoveSprite(CGameSprite* pLeader,
             if (pGame->m_gameAreas[pGame->m_visibleArea] != pArea) {
                 CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
                 CRect rView = pWorld->GetNewViewSize();
-                if (!EqualRect(&rView, &(pArea->m_cInfinity.rViewPort))) {
+                if (!EqualRect(rView, pArea->m_cInfinity.GetClearView())) {
                     pWorld->SetNewViewSize(rView, FALSE);
                 }
 
@@ -26963,7 +26964,7 @@ static void LeaveAreaNameMoveSprite(CGameSprite* pLeader,
                     pGame->SelectCharacter(nId, FALSE);
                 }
             } else if (pOldArea == pArea) {
-                const CRect& rView = pArea->m_cInfinity.rViewPort;
+                const CRect rView = pArea->m_cInfinity.GetClearView();
                 pArea->m_cInfinity.SetViewPosition(pos.x - rView.Width() / 2,
                     pos.y - rView.Height() / 2,
                     TRUE);
@@ -27265,14 +27266,14 @@ SHORT CGameSprite::LeaveAreaLUA()
 
     if (pGame->m_gameAreas[pGame->m_visibleArea] == m_pArea || m_pArea == NULL) {
         if (pArea == m_pArea) {
-            const CRect& rView = pArea->m_cInfinity.rViewPort;
+            const CRect rView = pArea->m_cInfinity.GetClearView();
             pArea->m_cInfinity.SetViewPosition(ptCenter.x - rView.Width() / 2,
                 ptCenter.y - rView.Height() / 2,
                 TRUE);
         }
     } else {
         CRect rView = g_pBaldurChitin->m_pEngineWorld->GetNewViewSize();
-        if (!EqualRect(&rView, &m_pArea->m_cInfinity.rViewPort)) {
+        if (!EqualRect(rView, m_pArea->m_cInfinity.GetClearView())) {
             g_pBaldurChitin->m_pEngineWorld->SetNewViewSize(rView, FALSE);
         }
 

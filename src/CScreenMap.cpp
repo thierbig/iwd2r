@@ -591,7 +591,7 @@ void CScreenMap::OnPortraitLDblClick(DWORD nPortrait)
         if (pSprite->GetArea() == pMapControl->m_pArea) {
             CPoint pt;
             pt.x = pSprite->GetPos().x - pMapControl->m_pArea->GetInfinity()->rViewPort.Width() / 2;
-            pt.y = pSprite->GetPos().y - pMapControl->m_pArea->GetInfinity()->rViewPort.Height() / 2;
+            pt.y = pSprite->GetPos().y - pMapControl->m_pArea->GetInfinity()->GetClearView().Height() / 2;
             pMapControl->CenterViewPort(pt);
         }
 
@@ -1352,7 +1352,7 @@ BOOL CUIControlButtonMapAreaMap::OnLButtonDown(CPoint pt)
     r.left = m_pArea->GetInfinity()->nNewX;
     r.top = m_pArea->GetInfinity()->nNewY;
     r.right = r.left + m_pArea->GetInfinity()->rViewPort.Width();
-    r.bottom = r.top + m_pArea->GetInfinity()->rViewPort.Height();
+    r.bottom = r.top + m_pArea->GetInfinity()->GetClearView().Height();
 
     // NOTE: Uninline.
     CPoint ptWorld = ConvertScreenToWorldCoords(pt);
@@ -1399,7 +1399,7 @@ void CUIControlButtonMapAreaMap::OnLButtonClick(CPoint pt)
             ptWorld.y -= field_726;
         } else {
             ptWorld.x -= m_pArea->GetInfinity()->rViewPort.Width() / 2;
-            ptWorld.y -= m_pArea->GetInfinity()->rViewPort.Height() / 2;
+            ptWorld.y -= m_pArea->GetInfinity()->GetClearView().Height() / 2;
         }
 
         CenterViewPort(ptWorld);
@@ -2051,7 +2051,7 @@ void CUIControlButtonMapAreaMap::SetMap(CGameArea* pArea)
             field_72A.left = m_pArea->GetInfinity()->nNewX;
             field_72A.top = m_pArea->GetInfinity()->nNewY;
             field_72A.right = field_72A.left + m_pArea->GetInfinity()->rViewPort.Width();
-            field_72A.bottom = field_72A.top + m_pArea->GetInfinity()->rViewPort.Height();
+            field_72A.bottom = field_72A.top + m_pArea->GetInfinity()->GetClearView().Height();
 
             if (field_72A.left > m_pArea->GetInfinity()->nAreaX - field_72A.right + field_72A.left - 1) {
                 field_72A.OffsetRect(-1, 0);
