@@ -1667,7 +1667,7 @@ BOOL CScreenWorldMap::DrawMap(const CRect& r)
         CRect rMosaic;
         rMosaic.IntersectRect(CRect(m_ptMapView, mapSize), rMap2);
 
-        BOOL bResult = m_vmMap.Render(CVIDINF_SURFACE_BACK,
+        bResult = m_vmMap.Render(CVIDINF_SURFACE_BACK,
             rControl.left - m_ptMapView.x,
             rControl.top - m_ptMapView.y,
             rMosaic,
