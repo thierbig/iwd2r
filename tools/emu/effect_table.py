@@ -179,7 +179,8 @@ CALLS = {
 
 # virtual calls: {slot: (name, decoders, default return)}
 VT_EFFECT = {0x04: ('Copy', (_i,), 'effect'), 0x1C: ('UsesDice', (_i,), 0)}
-VT_SPRITE = {0x10: ('GetAIType', (_i,), 'aitype'), 0x1C: ('GetPos', (_i,), 'pos'),
+VT_SPRITE = {0x04: ('GetObjectType', (_i,), 0x31),
+             0x10: ('GetAIType', (_i,), 'aitype'), 0x1C: ('GetPos', (_i,), 'pos'),
              0x6C: ('ClearActions', (_i, _i), 0), 0x78: ('AddEffect', (_i, _i, _b, _i, _i), 0),
              0x94: ('SetScript', (_i, _w, _i), 0), 0xBC: ('SetAIType', (_i, 'aitype', _i, _i), 0),
              0xC0: ('ResetAITypeLive', (_i,), 0)}
