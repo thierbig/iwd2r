@@ -1,6 +1,6 @@
 """0x545A90 CRuleTables::GetFeatName, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 20 of the 20
+7 sets, found by the search in that module; they reach 20 of the 20
 basic blocks of the original.
 """
 import world
@@ -13,6 +13,8 @@ SETS = {
     'draw-2': {'seed': 2},
     'draw-3': {'seed': 10},
     'draw-4': {'seed': 31},
+    'as it was before the fix, 1': {'seed': 0},
+    'as it was before the fix, 2': {'seed': 6},
 }
 
 

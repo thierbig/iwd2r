@@ -1,6 +1,6 @@
 """0x724BD0 CGameSprite::AddShapeshift, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 5 of the 5
+6 sets, found by the search in that module; they reach 5 of the 5
 basic blocks of the original.
 """
 import world
@@ -12,6 +12,8 @@ SETS = {
     'draw-1': {'seed': 0},
     'draw-2': {'seed': 3},
     'draw-3': {'seed': 4},
+    'as it was before the fix, 1': {'seed': 21},
+    'as it was before the fix, 2': {'seed': 31},
 }
 
 
