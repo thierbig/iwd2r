@@ -6,10 +6,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <new>
 #include <string>
 
 #include "C2DArray.h"
 #include "CDimm.h"
+#include "CGameSpriteSpells.h"
+#include "CMessage.h"
 #include "CResRef.h"
 #include "ieex/layout.h"
 #include "ieex/runtime.h"
@@ -260,6 +263,50 @@ TEST_CASE("an adopted object covers its own part of the block")
     CHECK(disposed == 1);
     CHECK(r.vas().object_at<CString>(block + 8) == nullptr);
     CHECK_FALSE(r.vas().adopt_typed(block + 0x1E, &disposed, type_desc<CString>(), nullptr));
+}
+
+// The Lua makes one effect after another in one entry; the engine deletes
+// each, and the next one may be made in its memory or partly over it.
+TEST_CASE("a new object where a deleted one was has its own address and class")
+{
+    Options o;
+    Runtime r(o);
+    alignas(16) unsigned char memory[2 * sizeof(CMessagePartyGold)];
+    const TypeDesc* any = type_desc<CMessage*>();
+
+    CMessage* first = new (memory) CMessagePartyGold(FALSE, FALSE, 100, 1, 2);
+    CHECK(r.vas().object_at<CMessagePartyGold>(r.vas().to_view(first, any)) == first);
+    first->~CMessage();
+
+    CMessage* second = new (memory) CMessageFadeColor(FALSE, 1, 2, 3, 4, 5);
+    const Addr a = r.vas().to_view(second, any);
+    CHECK(r.vas().object_at<CMessageFadeColor>(a) == second);
+    CHECK(r.vas().object_at<CMessagePartyGold>(a) == nullptr);
+    second->~CMessage();
+
+    CMessage* third = new (memory + 0x10) CMessagePartyGold(FALSE, FALSE, 100, 6, 7);
+    const Addr b = r.vas().to_view(third, any);
+    CHECK(r.vas().object_at<CMessagePartyGold>(b) == third);
+    CHECK(r.vas().read32(b + 4) == static_cast<Addr>(third->m_targetId));
+    CHECK(r.log().count("object-overrun") == 0);
+    third->~CMessage();
+}
+
+TEST_CASE("a std::vector reads as VC6's: allocator, first, last, end")
+{
+    Options o;
+    Runtime r(o);
+    CGameSpriteSpellList list;
+    list.m_List.push_back({ 7, 1, 2, 3 });
+    list.m_List.push_back({ 9, 4, 5, 6 });
+    const Addr a = r.vas().view_of(&list);
+    const Addr first = r.vas().read32(a + 4);
+    CHECK(r.vas().read32(a + 8) - first == 2 * 0x10);
+    CHECK(r.vas().read32(first) == 7);
+    CHECK(r.vas().read32(first + 0x10) == 9);
+    CHECK(r.vas().read32(first + 0x1C) == 6);
+    r.vas().write32(first + 0x14, 44);
+    CHECK(list.m_List[1].field_4 == 44);
 }
 
 // On a 32-bit build, the generated tables and this build's layout must

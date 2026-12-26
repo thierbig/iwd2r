@@ -14,12 +14,15 @@
 #include "ieex/layout.h"
 
 #include "CBaldurChitin.h"
+#include "CGameAnimation.h"
+#include "CGameAnimationType.h"
 #include "CGameArea.h"
 #include "CGameEffect.h"
 #include "CGameEffectList.h"
 #include "CGameObjectArray.h"
 #include "CGameSprite.h"
 #include "CInfGame.h"
+#include "CItem.h"
 
 namespace iwd2ee {
 
@@ -115,6 +118,16 @@ namespace {
         out << "{\"portrait\":" << nPortrait;
         if (c != nullptr) {
             Members(out, "", c, reinterpret_cast<const std::uint8_t*>(pSprite));
+        }
+        const ClassInfo* a = iwd2r::ieex::find_class(&iwd2r::ieex::TypeKey<CGameAnimationType>::id);
+        if (a != nullptr && pSprite->m_animation.m_animation != nullptr) {
+            Members(out, "animation.", a, reinterpret_cast<const std::uint8_t*>(pSprite->m_animation.m_animation));
+        }
+        for (int i = 0; i < 51; i++) {
+            const CItem* pItem = pSprite->m_equipment.m_items[i];
+            if (pItem != nullptr) {
+                out << ",\n\"item[" << i << "]\":" << Quoted(reinterpret_cast<const char*>(pItem->cResRef.GetResRef()), RESREF_SIZE);
+            }
         }
         Effects(out, "timed", pSprite->m_timedEffectList);
         Effects(out, "equipped", pSprite->m_equipedEffectList);

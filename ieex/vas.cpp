@@ -539,6 +539,8 @@ Addr Vas::to_view(const void* host, const TypeDesc* t, std::uint32_t count)
                                                      : fresh(*r);
             if (r->pinned || same) {
                 touch(*r);
+                if (r->dynamic && r->cls && std::memcmp(&r->vptr, host, sizeof r->vptr) != 0)
+                    r->cls = nullptr; // another object of the hierarchy, made in its place
                 if (r->lazy_string)
                     r->flat_size = 0; // its text may have changed: measure again
                 return hv->second;
@@ -556,8 +558,14 @@ Addr Vas::to_view(const void* host, const TypeDesc* t, std::uint32_t count)
             const std::uint32_t rel = static_cast<std::uint32_t>(h - it->first);
             const std::uint32_t idx = rel / r->cls->host_size;
             std::uint32_t w32;
-            if (host_offset_to_w32(r->cls, rel - idx * r->cls->host_size, &w32))
-                return r->base + idx * r->cls->w32_size + w32;
+            if (host_offset_to_w32(r->cls, rel - idx * r->cls->host_size, &w32)) {
+                const Addr at = r->base + idx * r->cls->w32_size + w32;
+                // An object deleted since leaves its view behind while the
+                // Lua runs on, and the next one may be made where it was: a
+                // class's object is part of this one only as such a member.
+                if (r->pinned || !cls || !cls->polymorphic || object_of(at, t->key, false))
+                    return at;
+            }
         }
     }
     // A block this space owns (an IEex_Malloc result stored in the engine)?
@@ -675,6 +683,7 @@ void Vas::resolve(Region& r)
             c = nullptr;
         }
         r.cls = c ? c : r.static_cls;
+        std::memcpy(&r.vptr, r.host, sizeof r.vptr);
         r.name = r.cls->name;
     }
 }

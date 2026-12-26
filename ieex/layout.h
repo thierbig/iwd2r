@@ -15,6 +15,7 @@
 #pragma once
 
 #include <cstddef>
+#include <bitset>
 #include <cstdint>
 #include <string>
 #include <type_traits>
@@ -105,6 +106,11 @@ template <class T>
 struct IsPolymorphic<T, std::enable_if_t<(sizeof(T) > 0) && std::is_class_v<T>>> : std::is_polymorphic<T> { };
 
 template <class T>
+inline constexpr bool small_bitset = false;
+template <std::size_t N>
+inline constexpr bool small_bitset<std::bitset<N>> = N <= 32;
+
+template <class T>
 struct is_vector : std::false_type { };
 template <class T>
 struct is_vector<std::vector<T>> : std::negation<std::is_same<T, bool>> { };
@@ -170,6 +176,11 @@ const TypeDesc* type_desc()
     } else if constexpr (is_vector<U>::value) {
         static const TypeDesc d { Kind::Vector, false, sizeof(U), nullptr, type_desc<typename U::value_type>(), 0, false,
             false, false, nullptr, &vector_elements<U> };
+        return &d;
+    } else if constexpr (small_bitset<U>) {
+        // One dword in the exe; here one word of the host's size, lowest
+        // byte first on every machine iwd2r runs on.
+        static const TypeDesc d { Kind::Scalar, false, sizeof(U), nullptr, nullptr, 0, false, false, false, nullptr };
         return &d;
     } else if constexpr (std::is_class_v<U> || std::is_union_v<U>) {
         static const TypeDesc d { Kind::Class, false, sizeof(U), &TypeKey<U>::id, nullptr, 0, false, false, false, nullptr };

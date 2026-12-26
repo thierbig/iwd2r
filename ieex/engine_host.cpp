@@ -641,6 +641,7 @@ namespace {
         if (const char* folder = std::getenv("IWD2R_IWD2EE_DUMP")) {
             DumpCreatures(std::string(folder) + "/creatures-" + name + ".json");
         }
+        bool evaluated = false;
         for (const auto& e : g_evals) {
             if (e.first != name || g_runtime == nullptr) {
                 continue;
@@ -653,7 +654,13 @@ namespace {
             }
             std::string value;
             const bool ok = g_runtime->eval(state, expr, &value);
+            evaluated = true;
             std::printf("iwd2ee-eval: %s: %s %s %s\n", name.c_str(), e.second.c_str(), ok ? "=" : "ERROR", value.c_str());
+        }
+        // Once more when the lines above may have changed something: an
+        // effect of no duration is gone again by the next checkpoint.
+        if (const char* folder = std::getenv("IWD2R_IWD2EE_DUMP"); folder != nullptr && evaluated) {
+            DumpCreatures(std::string(folder) + "/creatures-" + name + "-evaluated.json");
         }
         std::fflush(stdout);
         WriteLog();

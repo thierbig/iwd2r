@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Opcode 500's and 502's functions, one by one, against the engine's state.
+
+Usage: iwd2ee_rules.py [FUNCTION ...] [--save NAME] [--list] [--exe PATH]
+                       [--game DIR] [--saves DIR] [--opcodes all|ready]
+                       [--quiet-diff] [--timeout SECONDS]
+
+Needs an engine built with IWD2R_IWD2EE=ON and an IWD2EE install, as
+tools/iwd2ee_boot.py does. One run loads a save and then plays every case of
+CASES in turn: the effect is put on a creature the way an item's or a
+spell's is, some game time passes, and the creatures' state from before is
+compared with the state after. The state is ieex/engine_dump.cpp's: read
+from the engine's own objects under their C++ names, not through the Lua.
+
+What a case expects is written from what the function's Lua says it does
+(mod/iwd2ee/ieex_override/IEex_IWD2_State.lua), by exe offset into the
+creature, or as an effect that must or must not be on it. A case passes when
+all of it is so. The other values that changed are printed (--quiet-diff
+leaves them out); a gap in the Lua's runtime (an address that stands for
+nothing, an engine call iwd2r does not have, a Lua error) fails the run.
+
+Exit 0: every case passes; 77: no install there.
+
+Standard library only.
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import iwd2ee_boot as boot  # noqa: E402
+import iwd2ee_saves as saves  # noqa: E402
+from iwd2ee_rule_cases import CASES, SAVE  # noqa: E402
+
+NO_AUTO_PAUSE = 'Game Options/Auto Pause State=0'
+LAYOUT = os.path.join(saves.ROOT, 'ieex', 'generated', 'layout_members.inc')
+LOAD = """\
+wait 60
+checkpoint menu
+click 645 295
+wait 60
+click 685 102
+wait 400
+checkpoint loaded
+wait 90
+"""
+
+
+# IWD2EE's own: MEBLEED puts MECURERM on with opcode 500, but it is one of
+# opcode 502's (three arguments), so there it stops at once in IEex as well.
+LUA_BUGS = {'MECURERM'}
+
+
+def layout():
+    """{class: [(exe offset, size, member)]} of the generated table."""
+    out = {}
+    with open(LAYOUT) as f:
+        for line in f:
+            m = re.match(r'IEEX_(?:OWN|MEMBER)\((\w+), (\w+), (?:"[^"]*", )?'
+                         r'0x([0-9A-F]+), 0x([0-9A-F]+)\)', line)
+            if m:
+                out.setdefault(m.group(1), []).append(
+                    (int(m.group(3), 16), int(m.group(4), 16), m.group(2)))
+    return out
+
+
+# The members the dump writes with their own members, and their classes.
+NESTED = {'m_derivedStats': 'CDerivedStats', 'm_tempStats': 'CDerivedStats',
+          'm_bonusStats': 'CDerivedStats', 'm_baseStats': 'CCreatureFileHeader',
+          'm_typeAI': 'CAIObjectType', 'm_liveTypeAI': 'CAIObjectType',
+          'm_startTypeAI': 'CAIObjectType', 'm_curAction': 'CAIAction'}
+
+
+def path_of(table, cls, offset, state):
+    """The dump's name for the exe offset; the array element when the name
+    alone is not in `state`."""
+    for at, size, name in table[cls]:
+        if at <= offset < at + max(size, 1):
+            if name in NESTED:
+                return name + '.' + path_of(
+                    table, NESTED[name], offset - at,
+                    {k[len(name) + 1:]: v for k, v in state.items()
+                     if k.startswith(name + '.')})
+            if name in state or offset == at and name + '[0]' not in state:
+                return name
+            n = sum(1 for k in state if k.startswith(name + '['))
+            return '%s[%d]' % (name, (offset - at) // (size // n))
+    raise KeyError('%s+0x%X' % (cls, offset))
+
+
+def lua(value):
+    if isinstance(value, dict):
+        return '{%s}' % ', '.join('["%s"] = %s' % (k, lua(v))
+                                  for k, v in value.items())
+    if isinstance(value, str):
+        # `=EXPR` is Lua, any other text a string.
+        return value[1:] if value.startswith('=') else '"%s"' % value
+    return str(value)
+
+
+def who(n):
+    return 'IEex_GetActorIDPortrait(%d)' % n
+
+
+def apply(case):
+    e = {'opcode': 500, 'target': 2, 'timing': 0, 'duration': 1,
+         'resource': case['fn'], 'parent_resource': 'IWD2RTST',
+         'casterlvl': 10, 'source_id': '=' + who(case.get('source', 0))}
+    e.update(case.get('effect', {}))
+    return 'IEex_ApplyEffectToActor(%s, %s)' % (who(case.get('on', 1)), lua(e))
+
+
+def compare(case, table, before, after):
+    """[what is wrong], [the paths the case explains]."""
+    wrong, known = [], []
+    for key, want in case.get('expect', {}).items():
+        who_, offset = key if isinstance(key, tuple) else (case.get('on', 1), key)
+        a, b = before[who_], after[who_]
+        word = isinstance(offset, str) and offset.startswith('word ')
+        if word:  # part of a wider member
+            offset = int(offset[5:], 16)
+            path, skip = path_of(table, 'CGameSprite', offset & ~3, a), offset & 3
+        else:
+            path = offset if isinstance(offset, str) else path_of(
+                table, 'CGameSprite', offset, a)
+        known.append((who_, path))
+        x, y = a.get(path, 0), b.get(path, 0)
+        if word:
+            x, y = (v >> 8 * skip & 0xFFFF for v in (x, y))
+        if callable(want):
+            ok, text = want(x, y, b), 'the rule in the case'
+        elif isinstance(want, str) and not re.fullmatch('.-?(0x[0-9A-Fa-f]+|[0-9]+)', want):
+            ok, text = y == want[1:], want[1:]
+        elif isinstance(want, str):  # '=N', '|N', '&N'
+            n = int(want[1:], 0)
+            goal = {'=': n, '|': x | n, '&': x & n}[want[0]]
+            ok, text = y == goal, str(goal)
+        else:
+            ok, text = y == x + want, str(x + want)
+        if not ok:
+            wrong.append('character %d, %s: was %s, is %s, wanted %s' % (
+                who_, path, x, y, text))
+    for add, key in ((True, 'effects'), (False, 'gone')):
+        for want in case.get(key, []):
+            want = dict(want)
+            on = want.pop('on', case.get('on', 1))
+
+            def match(e):
+                return all((v(e.get(k)) if callable(v) else e.get(k) == v)
+                           for k, v in want.items())
+            count = [sum(match(e) for e in d[on]['timed'] + d[on]['equipped'])
+                     for d in (before, after)]
+            if (count[1] <= count[0]) if add else (count[1] >= count[0]):
+                wrong.append('character %d: effect %s %s (%d before, %d after)'
+                             % (on, want, 'did not come' if add else 'is still'
+                                ' there', count[0], count[1]))
+    for want in case.get('absent', []):
+        on = after[case.get('on', 1)]
+        if any(all(e.get(k) == v for k, v in want.items())
+               for e in on['timed'] + on['equipped']):
+            wrong.append('effect %s is there' % want)
+    return wrong, known
+
+
+# What changes by itself from one moment to the next.
+RESTLESS = re.compile(r'field_(44A|54C|70F\w|72E\w)$|m_canBeSeen|m_rand|AUCounter'
+                      r'|m_lastRegen|m_nBounceC|m_noActionC|CommandPause'
+                      r'|m_modalCounter|m_tempStats')
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    p.add_argument('functions', nargs='*')
+    p.add_argument('--exe', default=saves.DEFAULT_EXE)
+    p.add_argument('--game', default=os.environ.get('IWD2R_TEST_IWD2EE_FINAL')
+                   or os.path.expanduser('~/.local/share/iwd2r/iwd2ee-game-final'))
+    p.add_argument('--saves', default=os.environ.get('IWD2R_TEST_IWD2EE_SAVES')
+                   or os.path.join(saves.DEFAULT_GAME, 'mpsave'))
+    p.add_argument('--save', default=SAVE)
+    p.add_argument('--opcodes', default='all')
+    p.add_argument('--timeout', type=int, default=900)
+    p.add_argument('--keep', action='store_true')
+    p.add_argument('--quiet-diff', action='store_true')
+    p.add_argument('--list', action='store_true')
+    args = p.parse_args(argv)
+    cases = [c for c in CASES if not args.functions or c['fn'] in args.functions]
+    if args.list:
+        for c in cases:
+            print('%-9s %s' % (c['fn'], c['what']))
+        print('%d functions' % len({c['fn'] for c in cases}))
+        return 0
+    if not os.path.isdir(os.path.join(args.saves, args.save)):
+        print('[iwd2r-skip] no save %s in %s' % (args.save, args.saves))
+        return 77
+    table = layout()
+    scenario, evals = LOAD, ['%s @async IEex_IsGamePaused()' % c for c in
+                             ('loaded', 's0', 'b0')]
+    for i, c in enumerate(cases):
+        # An effect that is just over has left its values behind until the
+        # effects are gone through once more, in the original too: any new
+        # effect makes the engine do that.
+        for n in sorted({c.get('on', 1), c.get('source', 0)}):
+            evals.append('s%d @async IEex_ApplyEffectToActor(%s, %s)' % (
+                i, who(n), lua({'opcode': 0, 'target': 2, 'timing': 0,
+                                'parent_resource': 'IWD2RTS0'})))
+        for e in c.get('before', []):
+            evals.append('s%d @async %s' % (i, e))
+        evals.append('b%d @async %s' % (i, apply(c) if 'effect' in c
+                                        or not c.get('call') else c['call']))
+        for e in c.get('after', []):
+            evals.append('a%d @async %s' % (i, e))
+        scenario += 'checkpoint s%d\nwait %d\ncheckpoint b%d\nwait %d\n' \
+            'checkpoint a%d\nwait %d\n' % (i, c.get('settle', 4), i,
+                                         c.get('wait', 12), i, c.get('rest', 70))
+    scenario += 'quit\n'
+    top = os.path.join(saves.ROOT, 'runs')
+    os.makedirs(top, exist_ok=True)
+    root = tempfile.mkdtemp(prefix='iwd2ee-rules-', dir=top)
+    out, lines, code = boot.start(args.save, args, root, scenario, evals,
+                                  {'IWD2R_IWD2EE_DUMP': '@OUT@',
+                                   'IWD2R_INI_OVERRIDE': ';'.join(
+                                       saves.OVERRIDES + [NO_AUTO_PAUSE])})
+    failed = 0
+    if code != 0:
+        print('WRONG  the engine ended with %s' % code)
+        failed += 1
+    for i, c in enumerate(cases):
+        try:
+            before, after = [], []
+            for tag, to in (('b%d', before),
+                            ('b%d-evaluated' if c.get('now') else 'a%d', after)):
+                with open(os.path.join(out, 'creatures-%s.json' % (tag % i))) as f:
+                    d = json.load(f)
+                to += sorted((x for x in d['creatures'] if x['portrait'] >= 0),
+                             key=lambda x: x['portrait'])
+                to.append(d['time'])
+            wrong, known = compare(c, table, before, after)
+        except (OSError, ValueError, KeyError) as e:
+            wrong, known, before, after = ['no state to compare: %r' % e], [], [], []
+        print('%s  %-9s %s' % ('WRONG' if wrong else 'ok   ', c['fn'], c['what']))
+        for w in wrong:
+            print('         ' + w)
+        failed += bool(wrong)
+        if (before and after and before[-1] == after[-1]
+                and not c.get('now')):
+            print('WRONG    no game time passed')
+            failed += 1
+        if args.quiet_diff:
+            continue
+        for n, (a, b) in enumerate(zip(before[:-1], after[:-1])):
+            if n not in (c.get('on', 1), c.get('source', 0)):
+                continue
+            changed = ['%s %s>%s' % (k, a.get(k, 0), b.get(k, 0))
+                       for k in sorted(set(a) | set(b))
+                       if k not in ('timed', 'equipped') and (n, k) not in known
+                       and not RESTLESS.search(k)
+                       and a.get(k, 0) != b.get(k, 0)]
+            if changed:
+                print('         %d also: %s' % (n, ', '.join(changed)[:600]))
+    prefix = 'iwd2ee-eval: '
+    for line in lines:
+        if line.startswith(prefix) and ' ERROR ' in line:
+            print('WRONG  ' + line)
+            failed += 1
+    with open(os.path.join(out, 'gaps.jsonl')) as f:
+        for line in f:
+            e = json.loads(line)
+            if (e['kind'] == 'lua-error'
+                    and e['key'].split(':')[0] in LUA_BUGS):
+                continue
+            if e['kind'] not in boot.HARMLESS:
+                print('WRONG  %s x%d: %s | %s | %s' % (
+                    e['kind'], e['count'], e['key'], e['detail'][:400], e['site']))
+                failed += 1
+    print('run in %s' % out)
+    print('%d cases, %d wrong' % (len(cases), failed))
+    return 1 if failed or not cases else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

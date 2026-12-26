@@ -83,6 +83,7 @@ struct Region {
     bool lazy_string = false; // Object, flat: measure the C string at first use
     const std::type_info& (*dynamic)(const void*) = nullptr; // resolve cls at first use
     const ClassInfo* static_cls = nullptr;
+    const void* vptr = nullptr; // Object, dynamic: what `cls` was read from
     bool pinned = false; // never stale (this space owns the host object)
     bool keep = false; // its address is not given to another view (Vas::keep)
     std::function<void()> dispose; // frees an adopted host object
