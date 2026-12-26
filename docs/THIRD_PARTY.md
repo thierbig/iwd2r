@@ -84,7 +84,7 @@ The additions are MIT, under the standard MIT text quoted at the top of this fil
 
 ## Recovered engine code and layout fixes from the Deoroot fork
 
-[Deoroot/iwd2-re](https://github.com/Deoroot/iwd2-re) is a fork of the same base. Its work is read through a read-only remote and taken only after the exe confirms the body or the layout ([contributing.md](contributing.md)). Each import commit carries the trailer:
+[Deoroot/iwd2-re](https://github.com/Deoroot/iwd2-re) is a fork of the same base. Its work is read through a read-only remote and taken only after the exe confirms the body or the layout ([maintaining.md](maintaining.md)). Each import commit carries the trailer:
 
 ```
 Imported-From: Deoroot/iwd2-re@<40-char sha>

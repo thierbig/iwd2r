@@ -1,24 +1,11 @@
-# Contributing
+# Maintaining iwd2r
 
-iwd2r is recovered function by function, and every function is settled by the original `iwd2.exe`: its instructions decide a behaviour or a layout, never a guess, another fork or a third-party header. This file says how to take part, what a change must carry, and what a machine needs to run the verification pipeline. How to build is in the [README](../README.md#build), how to run in [running.md](running.md), and how each verification tool works in [verification.md](verification.md).
+What a machine needs to run every check, how the worktrees are laid out, what the gate does, and how the batch driver works. To take part, start with [CONTRIBUTING.md](../CONTRIBUTING.md): how to pick something, what a change needs and how to send it. How each verification tool works is in [verification.md](verification.md).
 
-## Taking an area
+Two rules for the engine code go further than that guide:
 
-Work is handed out as areas, each a GitHub issue that lists its rows (functions by exe address) and what they need: a port, an oracle or emulator case for a function that so far rests on a reading, a scenario, a layout fix. To start, open an issue on [thierbig/iwd2r](https://github.com/thierbig/iwd2r/issues) asking for an area, or comment on one that is open. An area is exclusive while it is open: nobody else edits its classes, and a finding there is reported to whoever holds the area rather than fixed over their head.
-
-Send pull requests against `main`, one per row or per family of structs, each with the case, scenario or trace that proves it as its regression test. The easiest places to start:
-
-- a reading of one function against its disassembly (`tools/parity/annotate.py`), written up as an evidence file;
-- an oracle or emulator case for a function no scenario reaches;
-- a new game scenario, recorded in the original and replayed in ours.
-
-## What a change must carry
-
-- **Evidence.** Every function you change under `src/` that carries a `// 0xADDR` comment needs an evidence file in `docs/evidence/`, with a case that ran or a written reason for none ([evidence/README.md](evidence/README.md)). The gate refuses the change otherwise.
-- **The exe's instruction addresses.** A claim about a behaviour or a layout cites the instructions that show it, in the commit message or the evidence file.
-- **Layouts match, undefined behaviour does not.** A class is laid out as the exe lays it out on 32-bit builds, and the fix is pinned with a `static_assert` on the offset or size that only applies there (64-bit builds have other layouts by design). But never copy the exe's undefined behaviour: keep every NULL check, bounds check and member initialization ours has, even where the exe has none.
+- **Layouts match on 32-bit builds.** A class is laid out as the exe lays it out, and a layout fix is pinned with a `static_assert` on the offset or size that only applies there (64-bit builds have other layouts by design).
 - **A fork is a hint.** A body or a layout from another recovery (or from IEexHelper's `engine_structs.h`, [offsets/README.md](offsets/README.md)) is a candidate until an exe access confirms it; then it is imported with its `Imported-From:` trailer.
-- **A green gate.** `tools/gates.sh --base first` ([below](#the-gate)) passes before a branch lands. The steps that need the original exe or the Windows host skip without them, and the maintainer runs the full gate when a pull request is landed.
 
 ## Running the verification pipeline yourself
 
