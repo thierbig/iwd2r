@@ -178,6 +178,21 @@ CASE = {
                       '?GetAllInRange@CGameArea@@QAEXABVCPoint@@ABVCAIObject'
                       'Type@@FPBEAAV?$CTypedPtrList@VCPtrList@@PAH@@HH@Z'),
         'gc_orig': 0x45B200,
+        # Party arms (0x4042 PartyHasItem / 0x4043 InParty): GetShare
+        # (0x4042's resolver loop AND 0x4043's unchecked portrait
+        # share), the two CGameSprite item finders, and
+        # CAIObjectType::OfType (the InParty match test).  The overflow
+        # scan's GetSize 0x799E80 / GetAt 0x65F8F0 run REAL on both
+        # sides against the planted 0x14-byte CTypedPtrArray blob (no
+        # stub), so they need no alias here.
+        'gs_orig': 0x599A50,
+        'gs_ours': ('map', '?GetShare@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z'),
+        'fip_orig': 0x71D310,
+        'fip_ours': ('map', '?FindItemPersonal@CGameSprite@@QAEFABVCString@@HH@Z'),
+        'fib_orig': 0x722530,
+        'fib_ours': ('map', '?FindItemBags@CGameSprite@@QAEFABVCString@@HH@Z'),
+        'oft_orig': 0x40AFE0,
+        'oft_ours': ('map', '?OfType@CAIObjectType@@QBEHABV1@HH@Z'),
         # ours-only: CString::ReleaseBuffer (header fixup), see the
         # stub comment in build().
         'rb_ours': ('map', '?ReleaseBuffer@CString@@QAEXH@Z'),
@@ -674,6 +689,64 @@ def build(side, inp, pe, addrs, ctx):
         pfx = lib.new_chars(b'_DEAD', alloc=31)
         w(addrs['dp_' + side], struct.pack('<I', pfx))
 
+    # Commit-10 party arms (0x4042/0x4043).  CInfGame's party fields
+    # sit at the SAME offsets in both images (ours' PDB:
+    # m_characterPortraits 0x382E, m_nCharacters 0x3846,
+    # m_characterOverflow 0x3864 -- the in-tree comments at
+    # src/CInfGame.h:499-502).  Ungated on purpose: the ip/php sets run
+    # on the numeric fixture (empty trigger name so Decode
+    # early-returns), so the game-object base differs per fixture --
+    # the text branch parks the game object at the blob start on both
+    # sides (Vars), while the numeric branch parks the exe's at the
+    # blob start and ours' at game+game_pad (g2.plant_g2's
+    # self-referential array trick).  One base per fixture; identical
+    # absolute bytes either way.
+    w = m.uc.mem_write
+    if text:
+        gbase = game.game
+    else:
+        gbase = game + (game_pad if side == 'ours' else 0)
+        # portraits..overflow tail (0x3864 + 0x14) must fit the
+        # numeric game blob
+        assert game_pad + 0x3878 <= g2.GAME_SZ, hex(game_pad + 0x3878)
+    if inp.get('num') is not None:
+        # Seated roster: m_nCharacters bounds GetCharacterId
+        # 0x452FE0 (real both sides); unseated tail slots stay -1
+        # so a portrait lookup misses them for real.
+        pids = list(inp['pids']) + [-1] * (6 - len(inp['pids']))
+        w(gbase + 0x382E, struct.pack('<6i', *pids))
+        w(gbase + 0x3846, struct.pack('<h', inp['num']))
+    if inp.get('ovn'):
+        # Character-overflow array (CTypedPtrArray<CPtrArray,int*>,
+        # 0x14 bytes: vptr, m_pData, m_nSize, m_nMaxSize,
+        # m_nGrowBy -- compat/mfc_array.h static_asserts the same
+        # layout into ours).  GetSize 0x799E80 and GetAt 0x65F8F0
+        # run REAL on both sides against these bytes, so the blob
+        # must be byte-identical: the cells page is preseeded with
+        # the first id at index 0 (m_nMaxSize 8 covers a 1-element
+        # scan; the id is what *GetAt hands to GetShare).
+        cells = m.preseed_heap(0x20,
+                               struct.pack('<8i', inp['ovid'],
+                                           0, 0, 0, 0, 0, 0, 0), 0)
+        w(gbase + 0x3864,
+          struct.pack('<5i', 0, cells, inp['ovn'], 8, 0))
+    if inp.get('inst') is not None:
+        # Trigger cause instance (CAIObjectType::m_nInstance,
+        # exe +0x0A inside the cause embedded at CAITrigger+0x06
+        # per the static_asserts in src/CAITrigger.h:286-287 and
+        # src/CAIObjectType.h:487-488; ours compiles the same
+        # header).  The prologue copy propagates the planted
+        # scalar bytes and Decode early-returns on the empty
+        # m_sName, so the value survives to GetInstance.  A
+        # zero-filled cause would read GetInstance() == 0 and hit
+        # portrait slot 0, so every set that must reach the party
+        # loop plants -1 explicitly.
+        ti_x = 0x06 + 0x0A
+        ti_u = to['m_triggerCause'][0] \
+            + layout.our_offsets(pdb, 'CAIObjectType')['m_nInstance'][0]
+        w(trig + ti_x, struct.pack('<i', inp['inst']))
+        w(trig + ti_u, struct.pack('<i', inp['inst']))
+
     # GetTriggerSprite (vtable slot 0x29 / byte 0xA4): answers ret 0 like
     # the real 0x45D050 (bNoRelease stays FALSE); rets_writes plants the
     # sprite pointer through the ppSprite stack slot, NULL when the set
@@ -876,6 +949,69 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 4, 'pop': 16,
                 'arg_masks': [None, 0, 0, None, 0xFF],
                 'default': {'ret': inp['los']}})
+    # ---- Commit-10 party arms (0x4042 / 0x4043).  GetShare runs as a
+    # stub on both sides (the real body walks the object-array hash
+    # buckets under the array CRITICAL_SECTION; src/CGameObjectArray.cpp
+    # // 0x599A50).  rc codes are the byte globals at 0x85186C-0x851872
+    # (SUCCESS 0 / DELETED 2 / SHARED 4 / DENIED 5,
+    # src/CGameObjectArray.cpp:11-30); the rc sequence comes from
+    # inp['gsr'] per call (repeat-last at the end).  raw[3] is the
+    # caller-frame CGameObject* out-slot (written, not compared): the
+    # real body stores *ptr = NULL before every branch, so a
+    # non-SUCCESS entry plants NULL and SUCCESS plants the shared spr
+    # blob.  The receiver is &pGame->m_cObjectArray (embedded at
+    # CInfGame+0x372C in BOTH images -- ours' PDB offset is identical),
+    # the id is the portrait/overflow value both sides planted, the
+    # thread byte is THREAD_ASYNCH (mask 0xFF per ta_mask), and
+    # INFINITE is the same 0xFFFFFFFF constant -- so only the out-slot
+    # is masked away and the id stays a witness.
+    gsr = list(inp['gsr'])
+    gsi = [0]
+
+    def gshare(mch, raw, gsr=gsr, gsi=gsi):
+        rc = gsr[min(gsi[0], len(gsr) - 1)]
+        gsi[0] += 1
+        mch.uc.mem_write(raw[3],
+                         struct.pack('<I', spr if rc == 0 else 0))
+        return rc, None
+    m.add_stub({'name': 'CGameObjectArray::GetShare', 'kind': 'code',
+                'addr': addrs['gs_' + side], 'conv': 'thiscall',
+                'nargs': 4, 'pop': 16,
+                'arg_masks': [None, None, 0xFF, 0, None],
+                'action': gshare})
+    # FindItemPersonal / FindItemBags (both sides; // 0x71D310 and
+    # // 0x722530): the PartyHasItem arm calls each finder once per
+    # character (`FindItemPersonal(...) != -1 || FindItemBags(...) !=
+    # -1`).  raw[1] is the caller-frame copy's &m_string1 (mask 0);
+    # the two ints are the same 0/FALSE constants on both sides.  rets
+    # walk inp['fi'] / inp['fb'] per call (repeat-last), so a [-1, 0]
+    # sequence drives the second-character leg while the scalar
+    # default covers the one-character sets.
+    for nm, key, aa in (('FindItemPersonal', 'fi', 'fip_'),
+                        ('FindItemBags', 'fb', 'fib_')):
+        seq = inp[key] if isinstance(inp[key], list) else [inp[key]]
+        ctr = [0]
+
+        def finder(mch, raw, seq=seq, ctr=ctr):
+            r = seq[min(ctr[0], len(seq) - 1)]
+            ctr[0] += 1
+            return r, None
+        m.add_stub({'name': 'CGameSprite::' + nm, 'kind': 'code',
+                    'addr': addrs[aa + side], 'conv': 'thiscall',
+                    'nargs': 3, 'pop': 12,
+                    'arg_masks': [None, 0, None, None],
+                    'action': finder})
+    # CAIObjectType::OfType (both sides; // 0x40AFE0): the InParty
+    # match test `pCharacter->GetAIType().OfType(cause, FALSE, FALSE)`.
+    # The receiver is the gatpage-stub answer (the aitype blob, same
+    # address both sides); raw[1] is &triggerCopy.GetCause() -- the
+    # caller-frame copy lives on each side's own stack (mask 0); the
+    # two BOOLs are FALSE constants.  The return drives the match.
+    m.add_stub({'name': 'CAIObjectType::OfType', 'kind': 'code',
+                'addr': addrs['oft_' + side], 'conv': 'thiscall',
+                'nargs': 3, 'pop': 12,
+                'arg_masks': [None, 0, None, None],
+                'default': {'ret': inp['oft']}})
     return m
 
 
@@ -890,7 +1026,14 @@ W = dict(trig=0x4010, spec=41, i2=STAT_MAXHITPOINTS, f54c=10, f550=1,
          # Commit-9 object arms: sprite GetObjectType byte (0x31 SPRITE),
          # BASE-stats general state (Dead's second read; 0 = alive),
          # SeeTarget/CheckLOS/IsActive-callee answers, Detect cross-area.
-         ttype=0x31, bstate=0, seen=1, act=1, los=1, xarea=0)
+         ttype=0x31, bstate=0, seen=1, act=1, los=1, xarea=0,
+         # Commit-10 party arms: seated count (None = no plant) +
+         # portrait ids, cause instance (None = no plant; a missing
+         # plant reads 0, which hits portrait slot 0), GetShare rc
+         # sequence, per-character finder answers, OfType answer,
+         # overflow size + first cell id.
+         num=None, pids=(0x2222,), inst=None, gsr=[0], fi=-1, fb=-1,
+         oft=0, ovn=0, ovid=0x4444)
 
 SETS = {
     # Dispatch-only arms: no stub call at all.
@@ -1155,4 +1298,57 @@ SETS = {
     'dt-los-false': dict(W, trig=0x4074, los=0),
     'dt-far-false': dict(W, trig=0x4074, vr=2),
     'dt-crossarea-false': dict(W, trig=0x4074, xarea=1),
+    # Commit-10 party arms.  0x4042 PartyHasItem scans the seated
+    # roster: GetNumCharacters -> GetCharacterId -> GetShare (retry on
+    # SHARED/DENIED; any other failure GIVES UP at 0x455B3C and returns
+    # FALSE -- src/CGameAIBase.cpp:7833-7835 NOTE) -> the
+    # FindItemPersonal/FindItemBags disjunction.  All of them carry
+    # `found=1` (GetTriggerSprite must resolve first, like every text
+    # set) and the planted roster via `num`.
+    'php-true': dict(W, trig=0x4042, num=1, fi=0),
+    'php-bags-true': dict(W, trig=0x4042, num=1, fi=-1, fb=0),
+    'php-false': dict(W, trig=0x4042, num=1, fi=-1, fb=-1),
+    # The give-up deviation: first (and only) GetShare answers DELETED
+    # -> immediate FALSE, no finder call at all.
+    'php-sharefail-giveup': dict(W, trig=0x4042, num=1, gsr=[2]),
+    # Two-seat roster: character 0 misses both finders, character 1
+    # hits FindItemPersonal (short-circuiting FindItemBags on that
+    # character -- fi=[-1, 0] walks the per-character sequence).
+    'php-second-char': dict(W, trig=0x4042, num=2,
+                            pids=(0x2222, 0x3333), gsr=[0, 0], fi=[-1, 0]),
+    # 0x4043 InParty: GetInstance() from the planted cause instance.
+    # != -1 with a portrait hit (GetCharacterPortraitNum 0x5AF4E0, real
+    # both sides, scans the planted 6-slot table): ONE GetShare with NO
+    # rc check (NOTE at src/CGameAIBase.cpp:7859-7862), then the dead
+    # test on the shared sprite's derived state.
+    'ip-portrait-alive': dict(W, trig=0x4043, inst=0x2222, num=1),
+    'ip-portrait-dead': dict(W, trig=0x4043, inst=0x2222, num=1,
+                             gstate=0x811),
+    # Portrait MISS with instance != -1 jumps straight to the
+    # character-overflow scan (0x456218 je 0x45648E), skipping the
+    # party loop.  The overflow leg is real code on both sides
+    # (GetSize/GetAt against the planted blob) around the rc-checked
+    # GetShare + OfType stubs.
+    'ip-portrait-miss-overflow': dict(W, trig=0x4043, inst=0x5555,
+                                      num=0, ovn=1, oft=1),
+    'ip-portrait-miss-overflow-false': dict(W, trig=0x4043,
+                                            inst=0x5555, num=0, ovn=1),
+    # Instance == -1 takes the else branch: the party loop
+    # (GetCharacterId per seat, rc-checked GetShare that SKIPS an
+    # unshareable character and keeps scanning -- NOTE at
+    # src/CGameAIBase.cpp:7882-7884 -- the opposite of 0x4042's
+    # give-up), then falls through to the same overflow scan.
+    'ip-loop-hit': dict(W, trig=0x4043, inst=-1, num=1, oft=1),
+    # Match-but-dead: OfType hits, the derived-state test fails, the
+    # loop exhausts, the empty overflow scan returns FALSE.
+    'ip-loop-dead': dict(W, trig=0x4043, inst=-1, num=1, oft=1,
+                         gstate=0x811),
+    # First seat unshareable (rc DELETED -> continue), second seat
+    # matches -- the skip-and-continue leg 0x4042 never runs.
+    'ip-loop-sharefail-skip': dict(W, trig=0x4043, inst=-1, num=2,
+                                   pids=(0x2222, 0x3333), gsr=[2, 0],
+                                   oft=1),
+    # Boundary: zero-seat roster and empty overflow -- the loop skips
+    # and the scan exhausts without a single GetShare.
+    'ip-noinstance-empty-false': dict(W, trig=0x4043, inst=-1, num=0),
 }
