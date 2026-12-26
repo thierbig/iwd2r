@@ -426,7 +426,7 @@ BOOL CUIControlScrollBar::Render(BOOL bForce)
         rTrack.left = pt.x + (m_size.cx - trackSize.cx) / 2;
         rTrack.top = y + m_pScrollUpButton->m_size.cy + pt.y;
         rTrack.right = rTrack.left + trackSize.cx;
-        rTrack.bottom = min(rTrack.top + trackSize.cy, field_140);
+        rTrack.bottom = min(rTrack.top + trackSize.cy, pt.y + m_pScrollUpButton->m_size.cy + field_140);
 
         CRect rTrackClip;
         if (rTrackClip.IntersectRect(rTrack, rDirtyRect)) {
