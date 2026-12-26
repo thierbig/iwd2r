@@ -3391,9 +3391,10 @@ DWORD CRuleTables::GetFeatName(DWORD id) const
 DWORD CRuleTables::GetFeatId(DWORD index) const
 {
     const CString& sValue = m_tFeats.GetAt(CPoint(0, index));
-    DWORD id;
-    sscanf(sValue, "%d", &id);
-    return id;
+    // NOTE: As in the original the number is read into the argument, which a
+    // cell without a number leaves alone (0x545BA6).
+    sscanf(sValue, "%d", &index);
+    return index;
 }
 
 // 0x545BC0
@@ -3493,7 +3494,10 @@ CResRef CRuleTables::sub_545EB0(BYTE nLevel, BYTE nIndex) const
 // 0x545FD0
 INT CRuleTables::GetLoadingHint(INT nHintNumber) const
 {
-    return atol(m_tLoadingHints.GetAt(CPoint(0, nHintNumber)));
+    // NOTE: As in the original the number is read into the argument, which a
+    // cell without a number leaves alone.
+    sscanf(m_tLoadingHints.GetAt(CPoint(0, nHintNumber)), "%d", &nHintNumber);
+    return nHintNumber;
 }
 
 // 0x546020

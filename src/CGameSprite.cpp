@@ -36769,9 +36769,7 @@ BOOLEAN CGameSprite::AddShapeshift(const CResRef& resRef, const unsigned int& a2
         return FALSE;
     }
 
-    m_shapeshifts.Add(nID, 0, 0, a2);
-
-    return TRUE;
+    return m_shapeshifts.Add(nID, 0, 0, a2);
 }
 
 // 0x724C40
