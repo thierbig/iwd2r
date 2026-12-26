@@ -2,7 +2,7 @@
 address: 0x4BDCD0
 name: CGameEffectResistanceToMagic::ApplyEffect
 kind: trace
-trace_source: emu c4bdcd0 orig:0 ours:0 at:0000000 sets=0 equal=0
+trace_source: emu c4bdcd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:00f96a9f4c4a sets=30 equal=30
 ghidra_version: 12.1.4
 ---
 
@@ -77,3 +77,38 @@ undefined4 CGameEffectResistanceToMagic::ApplyEffect(int param_1)
 - 0x7FBE4E CPtrList_AddTail
 
 ## Notes
+
+## Emulation
+
+- `flags-0-duration-0-amount--60`: EQUAL
+- `flags-0-duration-0-amount-0`: EQUAL
+- `flags-0-duration-0-amount-5`: EQUAL
+- `flags-0-duration-0-amount-45`: EQUAL
+- `flags-0-duration-0-amount-100`: EQUAL
+- `flags-0-duration-1-amount--60`: EQUAL
+- `flags-0-duration-1-amount-0`: EQUAL
+- `flags-0-duration-1-amount-5`: EQUAL
+- `flags-0-duration-1-amount-45`: EQUAL
+- `flags-0-duration-1-amount-100`: EQUAL
+- `flags-1-duration-0-amount--60`: EQUAL
+- `flags-1-duration-0-amount-0`: EQUAL
+- `flags-1-duration-0-amount-5`: EQUAL
+- `flags-1-duration-0-amount-45`: EQUAL
+- `flags-1-duration-0-amount-100`: EQUAL
+- `flags-1-duration-1-amount--60`: EQUAL
+- `flags-1-duration-1-amount-0`: EQUAL
+- `flags-1-duration-1-amount-5`: EQUAL
+- `flags-1-duration-1-amount-45`: EQUAL
+- `flags-1-duration-1-amount-100`: EQUAL
+- `flags-2-duration-0-amount--60`: EQUAL
+- `flags-2-duration-0-amount-0`: EQUAL
+- `flags-2-duration-0-amount-5`: EQUAL
+- `flags-2-duration-0-amount-45`: EQUAL
+- `flags-2-duration-0-amount-100`: EQUAL
+- `flags-2-duration-1-amount--60`: EQUAL
+- `flags-2-duration-1-amount-0`: EQUAL
+- `flags-2-duration-1-amount-5`: EQUAL
+- `flags-2-duration-1-amount-45`: EQUAL
+- `flags-2-duration-1-amount-100`: EQUAL
+
+Case module: tools/emu/cases/c4bdcd0.py
