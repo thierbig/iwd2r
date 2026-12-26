@@ -381,6 +381,8 @@ BOOL CUIControlButton::Render(BOOL bForce)
 
             pt.y += nFontHeight;
         }
+
+        m_cVidFont.pRes->Release();
     }
 
     pVidInf->BKUnlock();
