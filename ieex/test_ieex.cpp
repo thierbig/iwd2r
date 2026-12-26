@@ -313,8 +313,8 @@ TEST_CASE("a std::vector reads as VC6's: allocator, first, last, end")
 // The compiler works out the host side of the tables, so another compiler's
 // layout moves with them. What it must not break, on any build: every type
 // has its own key, no member leaves its class, members that are apart in the
-// exe are apart here, and a plain value has the exe's size (`long`, and a
-// bitset's word, are 8 bytes on LP64 hosts only).
+// exe are apart here, and a plain value has the exe's size, or the
+// pointer's where the exe has 4 bytes (INT_PTR; on LP64 hosts also `long`).
 TEST_CASE("the layout tables hold in this compiler's layout")
 {
     std::set<const void*> keys;
@@ -336,7 +336,7 @@ TEST_CASE("the layout tables hold in this compiler's layout")
                 exe_size /= t->count;
             }
             if (t->kind == Kind::Scalar)
-                CHECK((t->host_size == exe_size || (sizeof(long) == 8 && t->host_size == 8 && exe_size == 4)));
+                CHECK((t->host_size == exe_size || (t->host_size == sizeof(void*) && exe_size == 4)));
             else if (t->kind == Kind::Pointer)
                 CHECK((t->host_size == sizeof(void*) && exe_size == 4));
             else if (t->kind == Kind::Class)
