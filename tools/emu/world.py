@@ -1156,7 +1156,13 @@ class World:
                              'conv': 'thiscall' if sig.thiscall else 'cdecl', 'nargs': n,
                              'pop': pop if self.side == 'orig' else (4 * n if sig.thiscall else 0),
                              'action': self.stub(sig, pop, want)})
-        if self.side == 'ours':                # our static locks were never constructed here
+        if self.side == 'ours':                # our handle for a stored pointer is the pointer here
+            for name in ('iwd2r::MarshalPtr', 'iwd2r::UnmarshalPtr'):
+                for at, *_rest in our_functions(self.case['map']).get(name, ()):
+                    if at not in self.m.stubs:
+                        self.m.add_stub({'name': name, 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': 1,
+                                         'pop': 0, 'action': lambda _m, raw: (raw[0], None)})
+            # our static locks were never constructed here
             for name in ('CCriticalSection::Lock', 'CCriticalSection::Unlock'):
                 for at, params, *_rest in our_functions(self.case['map']).get(name, ()):
                     n = len([p for p in params if p != 'void'])
@@ -1371,6 +1377,7 @@ class World:
         for call in self.m.calls:              # library calls the case leaves out: a vector's deletes
             if call[0] in (self.case.get('skip') or ()):
                 call[3] = True
+        plain = self.case.get('plain') or ()   # True, or the labels of the objects that are file images
         cells = []
         for addr in sorted(self.log):
             k = (addr - OBJ_LO) // OBJ_STEP
@@ -1394,7 +1401,7 @@ class World:
                 tag = None                     # characters that look like an address
             if tag and tag[0][:1] == '&' and self.small(_t, exe_off - tag[1]):
                 tag = None                     # a byte or a word holds no address
-            if self.case.get('plain'):         # a file image: every byte is only a number
+            if plain is True or label in plain:       # a file image: every byte is only a number
                 tag = None
             if not tag and 0 <= off < len(first) and first[off] == now:
                 continue

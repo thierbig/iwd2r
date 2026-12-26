@@ -5,7 +5,7 @@ basic blocks of the original.
 """
 import world
 
-CASE = world.case(0x546830, 37, 'CRuleTables', 'CRuleTables::IsHatedRace')
+CASE = world.case(0x546830, 37, 'CRuleTables', 'CRuleTables::IsHatedRace', ours=('map', '?IsHatedRace@CRuleTables@@QBEEAAEABVCCreatureFileHeader@@@Z'))
 
 SETS = {
     'draw-0': {'seed': 0},

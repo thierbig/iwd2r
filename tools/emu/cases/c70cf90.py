@@ -10,7 +10,7 @@ import struct
 
 import world
 
-CASE = world.case(0x70CF90, 6078, 'CGameSprite', 'CGameSprite::Unmarshal', clean=True,
+CASE = world.case(0x70CF90, 6078, 'CGameSprite', 'CGameSprite::Unmarshal', clean=True, plain=('new#0', 'new#1'),
                   ours=('map', '?Unmarshal@CGameSprite@@QAEXPAEHGH@Z'),
                   slots={('CTypedPtrList<CPtrList, CButtonData*>', 4): (['UINT'], 'void')})
 
