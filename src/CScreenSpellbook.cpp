@@ -1376,7 +1376,8 @@ BOOL CScreenSpellbook::IsDoneButtonClickable()
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenSpellbook.cpp
         // __LINE__: 2335
-        UTIL_ASSERT(pPanel != NULL);
+        UTIL_ASSERT(FALSE);
+        return FALSE;
     }
 
     return TRUE;
