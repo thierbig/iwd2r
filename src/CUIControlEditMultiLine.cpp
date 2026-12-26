@@ -37,7 +37,7 @@ CUIControlEditMultiLine::CUIControlEditMultiLine(CUIPanel* panel, UI_CONTROL_EDI
     field_877 = 1;
 
     CResRef cursorResRef(controlInfo->refCursor);
-    m_vcCursor.SetResRef(cursorResRef, m_pPanel->m_pManager->m_bDoubleSize, TRUE, TRUE);
+    m_vcCursor.SetResRef(cursorResRef, m_pPanel->m_pManager->m_bDoubleSize, FALSE, TRUE);
 
     m_vcCursor.m_bDoubleSize = m_pPanel->m_pManager->m_bDoubleSize;
 
