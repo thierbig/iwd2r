@@ -875,6 +875,10 @@ class World:
             _a, elem, cnt = typ.split(':')
             if elem.endswith('*'):
                 return pack(f'<{cnt}I', *(self.value(f'{label}[{i}]', elem, 4) for i in range(int(cnt)))), None
+            if elem in SCALARS:
+                w = 1 if elem in BYTES1 else 2 if elem in BYTES2 else 4
+                return b''.join(pack('<I', self.value(f'{label}[{i}]', elem, w) & 0xFFFFFFFF)[:w]
+                                for i in range(int(cnt))), None
             return b''.join(self.content(f'{label}[{i}]', elem)[0] for i in range(int(cnt))), None
         if typ == 'CString':
             return pack('<I', self.string(label)), None
