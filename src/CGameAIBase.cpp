@@ -7846,11 +7846,15 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
             return FALSE;
         }
     case 0x4043:
-        // InParty: the trigger's object is a living party member. Every
-        // exit is a direct return, as 0x4042.
+        // InParty: the trigger's object is a living party member. The
+        // portrait and match exits are direct returns; the FALSE tail
+        // re-releases the share still held (0x45AD4C).
         {
             CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-            CGameObject* pCharacter;
+            // All three GetShare sites store into one stack slot
+            // ([esp+0x10], zeroed by the prologue at 0x4538dd every
+            // call), so the variable starts null and survives the loops.
+            CGameObject* pCharacter = NULL;
             triggerCopy.Decode(this);
             LONG nInstance = triggerCopy.GetCause().GetInstance();
 
@@ -7928,6 +7932,21 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
                 if (bMatch) {
                     return TRUE;
                 }
+            }
+
+            // 0x45AD4C: the shared FALSE tail re-releases whatever share
+            // is still held, by the object's own id (CGameObject::GetId,
+            // 0x4530B0) rather than the seat/cell id used in the loops
+            // above. The tail's second release block (0x45ADB2) and its
+            // guard slot ([esp+0x28], zeroed at 0x45392f) are only ever
+            // touched by other arms sharing this frame, never by a path
+            // that reaches the tail from 0x4043. The portrait leg's dead
+            // exit has its own epilogue (0x45629F) and never reaches
+            // this tail.
+            if (pCharacter != NULL) {
+                pGame->GetObjectArray()->ReleaseShare(pCharacter->GetId(),
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
             }
             return FALSE;
         }
