@@ -476,8 +476,11 @@ void CScreenWorld::EngineDeactivated()
     if (CChitin::byte_8FB950
         && g_pChitin->cNetwork.GetSessionOpen() == TRUE
         && g_pChitin->cNetwork.GetSessionHosting() == TRUE
-        && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL) {
-        g_pBaldurChitin->m_pEngineWorld->TogglePauseGame(0, 1, 0);
+        && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL
+        && !g_pBaldurChitin->m_pEngineWorld->m_bPaused) {
+        // EngineActivated lifts this pause again.
+        field_142 = TRUE;
+        TogglePauseGame(1, 1, 0);
     }
 
     // NOTE: Uninline.
