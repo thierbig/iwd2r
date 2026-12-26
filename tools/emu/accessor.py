@@ -9,7 +9,9 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
            checked whole after the run.
   size     {name: bytes}, for an object other than the 0x5000 default.
   fields   {label: (object, exe offset, (our member path), bytes)}.  The exe
-           offset is the listing's; ours comes from the build's PDB.  An embedded
+           offset is the listing's; ours comes from the build's PDB.  A number
+           at the end of the path is a byte offset into the member (an array
+           element).  An embedded
            object that is only a receiver has 0 bytes: it gives the name.
   vtables  {object: extra key} of the real vtable of each side (`key` and
            `key_ours`), so virtual calls dispatch and run for real.
@@ -34,8 +36,18 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
            Convention 'win32' is an import cell in the exe (stdcall) and a cdecl
            function in ours.  A fifth item, 'quiet', leaves the call out of the
            stream (library plumbing); it answers its receiver.
+           'UtilAssert' ends the run: it never returns.
+  lists    {label: (object, exe offset, (our member path))}: CPtrList members.  The
+           set gives the elements; the links are planted, both builds' own list
+           code runs, and the elements are read back at the end.
+  messages {exe vtable: (class, {label: (exe offset, (our member path), bytes)})} of the
+           objects the function allocates: operator new hands out memory that is
+           not compared, and an argument of kind 'message' shows the object by
+           class and by these members.
   static   {extra key: init key} CString statics: the program's own
            initialiser runs first, so the text is the image's, not the case's.
+
+`default` holds what every set shares.
 
 A set gives the fields and arguments by name (a CString member as bytes), an object's whole content as bytes
 under the object's name (a table: it is then reported whole), 'ret' for what the
@@ -66,6 +78,7 @@ def _build(case, side, inp, pe, addrs, ctx):
     u32 = lambda v: struct.pack('<I', v & 0xFFFFFFFF)
     at = lambda key: addrs.get(key if side == 'orig' else key + '_ours')
 
+    inp = {**case.get('default', {}), **inp}
     BLK_PTR[0] = BLK_LO
     kinds = [(n, kind) for n, kind in case.get('args', ()) if kind != 'exe this' or side == 'orig']
     args = [(n, blk_alloc(4), 4, 'ref' if kind in ('string', 'dword', 'block') else 'val')
@@ -83,12 +96,17 @@ def _build(case, side, inp, pe, addrs, ctx):
         m.uc.mem_write(base[name], bytes((i * 37 + (i >> 8) * 5 + 11) & 0xFF for i in range(size[name])))
     assert base['this'] == m.this_addr
 
+    def ours_at(obj, path):
+        import layout
+        plus = path[-1] if isinstance(path[-1], int) else 0
+        return plus + layout.nested_offset(ctx['pdb'], case['objects'][obj],
+                                           path[:-1] if isinstance(path[-1], int) else path)
+
     where = {}
     for label, (obj, exe_off, path, width) in case.get('fields', {}).items():
         off = exe_off
-        if side == 'ours':
-            import layout
-            off = layout.nested_offset(ctx['pdb'], case['objects'][obj], path)
+        if side == 'ours' and path:         # no path: plain memory of the case's own
+            off = ours_at(obj, path)
         assert off + width <= size[obj], label
         where[label] = (base[obj] + off, width)
 
@@ -147,6 +165,16 @@ def _build(case, side, inp, pe, addrs, ctx):
                 return obj
         return cells.get(addr, 'unnamed %#x' % addr)
 
+    def message(v):
+        import layout
+        vt = rd(v, 4)
+        for exe_vt, (cls, members) in case['messages'].items():
+            if vt == (exe_vt if side == 'orig' else addrs['vt %s_ours' % cls]):
+                return [cls] + [(label, named(x) if x in base.values() else x) for label, x in (
+                    (label, rd(v + (off if side == 'orig' else layout.nested_offset(ctx['pdb'], cls, path)), n))
+                    for label, (off, path, n) in members.items())]
+        return 'unknown vtable %#x' % vt
+
     def shown(kind, v):
         if kind in WIDTH:
             return v & WIDTH[kind]
@@ -156,6 +184,8 @@ def _build(case, side, inp, pe, addrs, ctx):
             return lib.chars(v)
         if kind == 'string':
             return lib.get(v)
+        if kind == 'message':
+            return message(v)
         if kind == 'resref':
             return bytes(m.uc.mem_read(v, 8)).split(b'\0')[0]
         if kind in ('rect', 'point'):
@@ -167,6 +197,10 @@ def _build(case, side, inp, pe, addrs, ctx):
     times = {}
 
     def callee(name, key, conv, kinds, quiet=None):
+        if name == 'UtilAssert':        # the run ends there, on both sides
+            m.add_stub({'name': name, 'kind': 'code', 'addr': at(key), 'conv': conv, 'nargs': 0,
+                        'pop': 0, 'noreturn': True})
+            return
         this = ['addr'] if conv == 'thiscall' else []
         iat = conv == 'win32' and side == 'orig'
         if conv == 'win32':
@@ -188,7 +222,7 @@ def _build(case, side, inp, pe, addrs, ctx):
                     elif isinstance(new, tuple):    # a RECT and the like
                         m.uc.mem_write(v, b''.join(map(u32, new)))
                     else:
-                        m.uc.mem_write(v, u32(new))
+                        m.uc.mem_write(v, u32(value(new)))
             seen = [shown(k, v) for k, v in zip(this + kinds, raw)]
             ret = inp.get('ret', 0)
             ret = ret.get(name, 0) if isinstance(ret, dict) else ret
@@ -210,6 +244,46 @@ def _build(case, side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'GetPrivateProfileIntA', 'kind': 'iat' if side == 'orig' else 'code',
                     'addr': addrs['gppi_' + side], 'conv': 'stdcall' if side == 'orig' else 'cdecl',
                     'nargs': 4, 'pop': 16 if side == 'orig' else 0, 'action': gppi})
+
+    if case.get('messages'):
+        m.add_stub({'name': 'new', 'kind': 'code', 'addr': at('new'), 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
+                    'action': lambda _m, a: (lib.big_block(a[0]), None)})
+
+    lists = {}
+    for label, (obj, exe_off, path) in case.get('lists', {}).items():
+        lists[label] = at_ = base[obj] + (exe_off if side == 'orig' else ours_at(obj, path))
+        nodes = [lib.big_block(12) for _ in inp[label]]
+        for i, (node, v) in enumerate(zip(nodes, inp[label])):
+            m.uc.mem_write(node, u32((nodes + [0])[i + 1]) + u32(([0] + nodes)[i]) + u32(value(v)))
+        m.uc.mem_write(at_ + 4, u32(nodes[0] if nodes else 0) + u32(nodes[-1] if nodes else 0)
+                       + u32(len(nodes)) + u32(0) + u32(0) + u32(10))
+    if lists:
+        # node memory: the exe's CPlex::Create(head, count, size), ours operator new
+        def plex(_m, a):
+            block = lib.big_block(4 + a[1] * a[2])
+            m.uc.mem_write(block, u32(rd(a[0], 4)))
+            m.uc.mem_write(a[0], u32(block))
+            return block, None
+        if side == 'orig':
+            m.add_stub({'name': 'plex', 'kind': 'code', 'addr': 0x7FB7A8, 'conv': 'stdcall', 'nargs': 3,
+                        'pop': 12, 'action': plex})
+        else:
+            for key, act in (('??2@YAPAXI@Z', lambda _m, a: (lib.big_block(12), None)
+                              if a[0] == 12 else lib.m_new(_m, a)),
+                             ('??3@YAXPAXI@Z', lambda _m, a: (0, None) if a[0] >= lib_model.BIG_LO
+                              else lib.m_delete(_m, a))):
+                m.add_stub({'name': 'm_new' if 'YAPAX' in key else 'm_delete', 'kind': 'code',
+                            'addr': at('node ' + key), 'conv': 'cdecl', 'nargs': 1, 'pop': 0, 'action': act})
+
+    def elements(addr):
+        """The list's elements, its links and its count checked."""
+        out, prev, node = [], 0, rd(addr + 4, 4)
+        while node and len(out) < 100:
+            assert rd(node + 4, 4) == prev, 'back link'
+            v = rd(node + 8, 4)
+            out.append(named(v) if v in base.values() else v)
+            prev, node = node, rd(node, 4)
+        return out, rd(addr + 8, 4) == prev, rd(addr + 12, 4)
 
     for key, init in case.get('static', {}).items():
         # `atexit` only registers the destructor
@@ -233,12 +307,14 @@ def _build(case, side, inp, pe, addrs, ctx):
             v = rd(addr, width)
             out.append((label, lib.get(addr) if isinstance(inp.get(label), bytes) else
                         named(v) if v in base.values() else v))
+        out += [(label, elements(addr)) for label, addr in lists.items()]
         for obj, old in before.items():
             now = bytes(m.uc.mem_read(base[obj], size[obj]))
             if obj in inp:
                 out.append((obj, now))
                 continue
-            known = {a - base[obj] + i for a, w in where.values() for i in range(w)}
+            known = {a - base[obj] + i for a, w in list(where.values()) + [(a, 0x1C) for a in lists.values()]
+                     for i in range(w)}
             out += [('%s+%#x' % (obj, i), now[i]) for i in range(len(old))
                     if old[i] != now[i] and i not in known]
         for name, cell, _s, mode in args:

@@ -78,6 +78,8 @@ HELPERS = {
     'c_strncmp': ('crt', (0x7E9A30, C, 3), (('import', 'strncmp'), C, 3)),
     'c_strtol': ('crt_num', (0x7E7BCD, C, 3), (('import', 'strtol'), C, 3)),
     'c_sscanf': ('crt_num', (0x7E7B99, C, 8), (('map', '_sscanf'), C, 8)),
+    'c_atol': ('crt_atol', (0x7E7B03, C, 1), (('import', 'atol'), C, 1)),
+    'c_atoi': ('crt_atol', (0x7E7B8E, C, 1), (('import', 'atoi'), C, 1)),
     'c_strncpy': ('crt_str', (0x7E83A0, C, 3), (('import', 'strncpy'), C, 3)),
     'c_vsnprintf': ('crt_fmt', (0x7E849E, C, 4), None),
     'c_vsnprintf#ours': ('crt_fmt', None, (('import', '__stdio_common_vsprintf'), C, 7)),
@@ -569,6 +571,12 @@ class Lib:
         assert not a[1] and a[2] == 10, 'lib_model: strtol'
         num = re.match(rb'[ \t-\r]*([+-]?\d+)', self.chars(a[0]))
         return min(max(int(num[1]) if num else 0, -1 << 31), (1 << 31) - 1), None
+
+    def c_atol(self, m, a):
+        num = re.match(rb'[ \t-\r]*([+-]?\d+)', self.chars(a[0]))
+        return min(max(int(num[1]) if num else 0, -1 << 31), (1 << 31) - 1), None
+
+    c_atoi = c_atol
 
     def c_sscanf(self, m, a):
         """%d and literal characters only."""
