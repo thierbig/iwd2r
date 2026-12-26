@@ -2754,12 +2754,20 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
         bare = dict(inp, fix={})               # most find the nameless pointers again by themselves
         if inp['fix'] and cover <= cover_of(bare):
             inp = bare
-        for key in list(inp['set']):
-            if key in eval(args.dom) or key in eval(args.set):
-                continue
-            less = dict(inp, set={k: v for k, v in inp['set'].items() if k != key})
-            if cover <= cover_of(less):
-                inp = less
+        keys = [k for k in inp['set'] if k not in eval(args.dom) and k not in eval(args.set)]
+        size = max(1, len(keys) // 2)
+        while keys:                            # what it does not need: half of the values at once, then a quarter, then one by one
+            at = 0
+            while at < len(keys):
+                less = dict(inp, set={k: v for k, v in inp['set'].items() if k not in keys[at:at + size]})
+                if cover <= cover_of(less):
+                    inp = less
+                    del keys[at:at + size]
+                else:
+                    at += size
+            if size == 1:
+                break
+            size //= 2
         sets.append(inp)
     for inp, _n in sorted(plain, key=lambda p: -p[1]):
         if len(sets) >= len(picked) + 2:
