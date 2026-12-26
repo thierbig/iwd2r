@@ -8001,6 +8001,8 @@ void CGameSprite::UpdateSpriteEffect()
                 if (!m_derivedStats.m_spellStates[SPLSTATE_EYE_OF_STONE]) {
                     nSequence++;
                 }
+                field_7548[IWD_VFX_SEVEN_EYES].SequenceSet(nSequence);
+                field_7548[IWD_VFX_SEVEN_EYES_2].SequenceSet(nSequence);
                 if (!field_9088[IWD_VFX_SEVEN_EYES].IsSoundPlaying()) {
                     if (nSequence == 7) {
                         field_9088[IWD_VFX_SEVEN_EYES].Stop();
@@ -8016,8 +8018,6 @@ void CGameSprite::UpdateSpriteEffect()
                         field_9088[IWD_VFX_SEVEN_EYES].Play(m_pos.x, m_pos.y, 0, FALSE);
                     }
                 }
-                field_7548[IWD_VFX_SEVEN_EYES].SequenceSet(nSequence);
-                field_7548[IWD_VFX_SEVEN_EYES_2].SequenceSet(nSequence);
                 if (field_7548[IWD_VFX_SEVEN_EYES].IsEndOfSequence(FALSE)) {
                     field_7548[IWD_VFX_SEVEN_EYES].FrameSet(0);
                     field_7548[IWD_VFX_SEVEN_EYES_2].FrameSet(0);
