@@ -156,6 +156,12 @@ CALLS = {
     'GetShare': (0x599A50, '?GetShare@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z', T,
                  (_i, _i, _b, _x, _i), 'share'),
     'ReleaseShare': (0x599E70, '?ReleaseShare@CGameObjectArray@@QAEEHEI@Z', T, (_i, _i, _b, _i), 0),
+    'GetDeny': (0x599C70, '?GetDeny@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z', T,
+                (_i, _i, _b, _x, _i), 'share'),
+    'ReleaseDeny': (0x59A010, '?ReleaseDeny@CGameObjectArray@@QAEEHEI@Z', T, (_i, _i, _b, _i), 0),
+    'IsEnemyNearby': (0x584EF0, '?IsEnemyNearby@IcewindMisc@@SAEPAVCGameSprite@@@Z', C, (_i,), (0, 1)),
+    'SetDirection': (0x706C80, '?SetDirection@CGameSprite@@QAEXF@Z', T, (_i, _w), 0),
+    'MessageEquipment': (0x50B510, '??0CMessageSpriteEquipment@@QAE@PAVCGameSprite@@HH@Z', T, (_i,) * 4, 'this'),
     'DecodeEffect': (0x48C800, '?DecodeEffect@CGameEffect@@SAPAV1@PAUItem_effect_st@@ABVCPoint@@H1@Z', C,
                      (_item, _pt, _i, _pt), 'effect'),
     'AddMessage': (0x4F7500, fx.ADD_MESSAGE, T, (_x, _i, _i), 0),
@@ -183,6 +189,7 @@ VT_ANIM = {0x00: ('AnimDelete', (_i, _i), 0), 0x3C: ('GetListType', (_i,), 1),
            0x5C: ('GetPersonalSpace', (_i,), 3), 0x9C: ('SetColorEffect', (_i, _b, _b, _i, _b), 0),
            0xA0: ('SetColorEffectAll', (_i, _b, _i, _b), 0)}
 VT_OTHER = {0x00: ('Delete', (_i, _i), 0), 0x04: ('Copy', (_i,), 'effect')}
+VT_SOURCE = {**VT_OTHER, 0x1C: ('SourcePos', (_i,), 'pos2')}
 VT_ENGINE = {0xD0: ('GetSelectedCharacter', (_i,), 3)}
 
 # fields of the game and of the main object, the same offsets in both builds
@@ -221,7 +228,7 @@ def case(exe, cls, name='ApplyEffect', sig='UAEHPAVCGameSprite@@@Z', returns='u3
          ours=None, sprite=True, **kw):
     """real: names in CALLS this case lets run.  args: the stack arguments
     after the sprite, or None for the sprite alone.  sprite=False: a function
-    without the sprite argument."""
+    without the sprite argument; sprite='other': its argument is no sprite."""
     ex = {**lib_model.extra('cstring', 'mem', 'mem_ours', 'crt_str', 'crt_num'), 'm_new_ours': ('map', '??2@YAPAXI@Z'),
           'mallociat_ours': ('import', 'malloc'),
           'bchitin_orig': 0x8CF6DC, 'bchitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
@@ -261,17 +268,45 @@ def _callee(m, name, decoders, default, rets):
             mc.uc.mem_write(r, struct.pack('<I', mc.vt_other))
         elif r == 'pos':
             r = mc.pos
+        elif r == 'pos2':
+            r = mc.pos2
         elif r == 'aitype':
             r = mc.pobj + 0x20
         elif r == 'cell':
             r = mc.cell
-        elif name == 'GetShare':
+        elif name in ('GetShare', 'GetDeny'):
             if r == 'share':
                 r = 0
             if not r:
                 mc.uc.mem_write(raw[3], struct.pack('<I', mc.source))
         return r, rec
     return action
+
+
+def by_content(m, name, size, decode):
+    """An object the two builds lay out differently: compare what `decode`
+    reads from it when it is handed to the callee `name`, not its bytes."""
+    for spec in m.stubs.values():
+        if spec['name'] == 'm_new':
+            new = spec['action']
+            spec['action'] = lambda mc, raw, new=new: (new(mc, raw)[0], None)
+        if spec['name'] == name:
+            def action(mc, raw):
+                at = mc._norm(raw[1])
+                if isinstance(at, str) and at.startswith('heap+'):
+                    lo = int(at[5:], 16)
+                    mc.writes[:] = [w for w in mc.writes if w[0] != 'heap' or not lo <= w[1] < lo + size]
+                return 0, [mc._norm(raw[0]), decode(mc, raw[1])]
+            spec['action'] = action
+
+
+def uncompared(m, *names):
+    """Callees without an effect of their own (getters, a copy that is planted
+    as the original): not compared by number and place."""
+    def drop():
+        m.calls[:] = [c for c in m.calls if c[0] not in names]
+        return ['not compared', sorted(names)]
+    m.at_end.append(drop)
 
 
 def builder(case_, tune=None):
@@ -315,8 +350,10 @@ def builder(case_, tune=None):
         m.new_anim = atype
         m.pos = lib.big_block(8)
         mem(m.pos, pack('<ii', 111, -222))
+        m.pos2 = lib.big_block(8)
+        mem(m.pos2, pack('<ii', 1600, 900))
         m.source = lib.big_block(0x9E00)
-        mem(m.source, pack('<I', m.vt_other))
+        mem(m.source, pack('<I', vtable(VT_SOURCE)))
         mem(m.source + 0x5C, pack('<I', 0x99))
         m.cell = lib.big_block(8)
         mem(m.cell, pack('<I', lib.new_chars(inp.get('cell', b'321'))))
@@ -331,7 +368,8 @@ def builder(case_, tune=None):
 
         def types_at_end():
             return ['object types', [aitype(m.pobj + off) for off in TYPES]]
-        m.at_end.append(types_at_end)
+        if case_['sprite'] is True:
+            m.at_end.append(types_at_end)
 
         game, chitin, engine = lib.big_block(0x5100), lib.big_block(0x5000), lib.big_block(0x100)
         m.game, m.chitin = game, chitin

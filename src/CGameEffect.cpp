@@ -8348,6 +8348,9 @@ BOOL CGameEffectStoneToFlesh::ApplyEffect(CGameSprite* pSprite)
     pSprite->m_timedEffectList.RemoveAllOfType(pSprite, CGAMEEFFECT_PORTRAITICON, pSprite->m_timedEffectList.m_posCurrent, 71);
 
     if ((pSprite->m_baseStats.m_flags & 0x800) != 0) {
+        // 0x4B220D: on every machine; the message repeats it for the others.
+        pSprite->m_dialog = CResRef("MULTIJ");
+
         // NOTE: Inlined CGameObject::InControl.
         if (pSprite->InControl()) {
             message = new CMessageSetDialogResRef(CResRef("MULTIJ"), pSprite->GetId(), pSprite->GetId());
