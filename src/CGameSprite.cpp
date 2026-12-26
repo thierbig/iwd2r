@@ -18996,6 +18996,7 @@ void CGameSprite::ClearAI(BOOLEAN bSetSequence)
     ClearActions(FALSE);
     ClearTriggers();
     SetCurrAction(CAIAction::NULL_ACTION);
+    m_curAction = CAIAction::NULL_ACTION;
 
     if (bSetSequence) {
         if (m_nSequence != GetIdleSequence()
@@ -28238,6 +28239,9 @@ SHORT CGameSprite::Enemy()
     m_equipedEffectList.RemoveAllOfType(this, ICEWIND_CGAMEEFFECT_CHARM, m_equipedEffectList.m_posCurrent, -1);
     m_timedEffectList.RemoveAllOfType(this, CGAMEEFFECT_CHARM, m_timedEffectList.m_posCurrent, -1);
     m_timedEffectList.RemoveAllOfType(this, ICEWIND_CGAMEEFFECT_CHARM, m_timedEffectList.m_posCurrent, -1);
+    // NOTE: The original passes each of these two lists the other list's
+    // position (0x750EA1, 0x750EB4), so the effect being applied is not kept
+    // and is deleted under its own ApplyEffect.
     m_timedEffectList.RemoveAllOfType(this, CGAMEEFFECT_SETAISCRIPT, m_timedEffectList.m_posCurrent, -1);
     m_equipedEffectList.RemoveAllOfType(this, CGAMEEFFECT_SETAISCRIPT, m_equipedEffectList.m_posCurrent, -1);
     g_pBaldurChitin->GetObjectGame()->RemoveCharacterFromAllies(m_id);
