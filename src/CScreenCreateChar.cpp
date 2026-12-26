@@ -8752,9 +8752,9 @@ DWORD CUIControlButtonClericWizardSpecializationSelection::GetSpecialization(BYT
         case 5:
             return SPECMASK_WIZARD_ENCHANTER;
         case 6:
-            return SPECMASK_WIZARD_ILLUSIONIST;
-        case 7:
             return SPECMASK_WIZARD_EVOKER;
+        case 7:
+            return SPECMASK_WIZARD_ILLUSIONIST;
         case 8:
             return SPECMASK_WIZARD_NECROMANCER;
         case 9:
