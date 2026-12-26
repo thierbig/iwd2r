@@ -44,6 +44,12 @@ CScreenStart::~CScreenStart()
 {
 }
 
+// 0x49FC40
+BOOL CScreenStart::CheckSystemKeyCtrl()
+{
+    return TRUE;
+}
+
 // 0x66F230
 void CScreenStart::SetSystemKeyCtrl(BOOLEAN bValue)
 {
@@ -154,6 +160,12 @@ void CScreenStart::OnLButtonUp(CPoint pt)
     m_cUIManager.OnLButtonUp(pt);
 }
 
+// 0x49FC40
+BOOL CScreenStart::CheckMouseRButton()
+{
+    return TRUE;
+}
+
 // 0x66F4D0
 void CScreenStart::TimerSynchronousUpdate()
 {
@@ -201,11 +213,15 @@ void CScreenStart::UpdateMainPanel()
         pButton->SetEnabled(TRUE);
 
         pButton = static_cast<CUIControlButton*>(pPanel->GetControl(1));
-        pButton->SetText(FetchString(13728));
+        pButton->SetText(FetchString(13729));
         pButton->SetEnabled(TRUE);
 
         pButton = static_cast<CUIControlButton*>(pPanel->GetControl(2));
         pButton->SetText(FetchString(24110));
+        pButton->SetEnabled(TRUE);
+
+        pButton = static_cast<CUIControlButton*>(pPanel->GetControl(3));
+        pButton->SetText(FetchString(15416));
         pButton->SetEnabled(TRUE);
 
         break;
@@ -474,7 +490,9 @@ void CScreenStart::OnErrorButtonClick(DWORD nID)
 
     switch (m_nErrorState) {
     case 0:
-        DismissPopup();
+        if (nID == 0) {
+            DismissPopup();
+        }
         break;
     case 1:
         switch (nID) {
@@ -492,7 +510,9 @@ void CScreenStart::OnErrorButtonClick(DWORD nID)
         }
         break;
     case 2:
-        DismissPopup();
+        if (nID == 0) {
+            DismissPopup();
+        }
         break;
     }
 
@@ -507,6 +527,8 @@ void CScreenStart::ResetVersionMismatchPanel(CUIPanel* pPanel)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenStart.cpp
     // __LINE__: 1853
     UTIL_ASSERT(pText != NULL);
+
+    pText->RemoveAll();
 
     g_pBaldurChitin->GetTlkTable().SetToken(TOKEN_SERVERVERSION,
         g_pBaldurChitin->GetBaldurMessage()->GetVersionControlShutdownServerString());

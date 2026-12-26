@@ -1,8 +1,8 @@
 ---
 address: 0x5FBEF0
 name: CScreenConnection::TimerSynchronousUpdate
-exemption: "draws a screen from the frame loop; read against the disassembly line by line"
-kind: read-only
+kind: trace
+trace_source: emu c5fbef0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:29e976d8247373670891d0c905afe93c3d0b10da320aae92feac30d559b75357 at:6701e45175b7 sets=7 equal=7
 ghidra_version: 12.1.4
 ---
 
@@ -90,3 +90,20 @@ Read against the disassembly line by line, all branches.
 
 2026-12-22: ours holds the UI manager's lock while it looks at the popup stack for the torch; the
 exe holds none. Same gap as CScreenCreateChar::TimerSynchronousUpdate (0x607A40).
+
+7 sets, found by the search in that module; they reach 31 of the 33
+basic blocks of the original.
+No set reaches 0x5FC065, 0x5FC06B. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
+
+## Emulation
+
+- `draw-0`: EQUAL
+- `draw-1`: EQUAL
+- `draw-2`: EQUAL
+- `draw-3`: EQUAL
+- `draw-4`: EQUAL
+- `draw-5`: EQUAL
+- `draw-6`: EQUAL
+
+Case module: tools/emu/cases/c5fbef0.py

@@ -251,7 +251,8 @@ void CScreenMap::EngineDeactivated()
     if (CChitin::byte_8FB950
         && g_pChitin->cNetwork.GetSessionOpen() == TRUE
         && g_pChitin->cNetwork.GetSessionHosting() == TRUE
-        && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL) {
+        && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL
+        && !g_pBaldurChitin->m_pEngineWorld->m_bPaused) {
         g_pBaldurChitin->m_pEngineWorld->TogglePauseGame(0, 1, 0);
     }
 
@@ -326,6 +327,10 @@ void CScreenMap::OnKeyDown(SHORT nKeysFlags)
 
     if (nKeysFlags > 0) {
         for (SHORT nKeyFlag = 0; nKeyFlag < nKeysFlags; nKeyFlag++) {
+            if (m_cUIManager.OnKeyDown(m_pVirtualKeysFlags[nKeyFlag])) {
+                continue;
+            }
+
             switch (m_pVirtualKeysFlags[nKeyFlag]) {
             case VK_TAB:
                 m_cUIManager.ForceToolTip();
@@ -981,7 +986,7 @@ void CScreenMap::ResetErrorPanel(CUIPanel* pPanel)
     UpdateText(pText, "%s", (LPCSTR)strRes.szText);
 
     for (INT nButton = 0; nButton < m_nNumErrorButtons; nButton++) {
-        CUIControlButton* pButton = static_cast<CUIControlButton*>(pPanel->GetControl(nButton + 1));
+        CUIControlButton* pButton = static_cast<CUIControlButton*>(pPanel->GetControl(nButton));
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
         // __LINE__: 1584
@@ -1273,6 +1278,7 @@ CUIControlButtonMapAreaMap::CUIControlButtonMapAreaMap(CUIPanel* panel, UI_CONTR
     m_bNeedMouseMove = TRUE;
 
     field_7DA = 0;
+    field_7BC = FALSE;
 
     for (int index = 0; index < 6; index++) {
         m_charPositions[index].ptPos.x = -1;
@@ -1329,9 +1335,6 @@ BOOL CUIControlButtonMapAreaMap::OnLButtonDown(CPoint pt)
     }
 
     m_pPanel->m_pManager->SetCapture(this, CUIManager::MOUSELBUTTON);
-
-    CSize mapSize;
-    m_vmMap.GetSize(mapSize, FALSE);
 
     CRect r;
     r.left = m_pArea->GetInfinity()->nNewX;
@@ -1717,7 +1720,7 @@ void CUIControlButtonMapAreaMap::RenderCharacters(const CRect& rClip)
             BYTE rc;
             do {
                 rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_charPositions[index].id,
-                    CGameObjectArray::THREAD_ASYNCH,
+                    CGameObjectArray::THREAD_1,
                     reinterpret_cast<CGameObject**>(&pSprite),
                     INFINITE);
             } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
@@ -1726,7 +1729,7 @@ void CUIControlButtonMapAreaMap::RenderCharacters(const CRect& rClip)
                 pSprite->RenderToMapScreen(rClip, m_charPositions[index].ptPos);
 
                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_charPositions[index].id,
-                    CGameObjectArray::THREAD_ASYNCH,
+                    CGameObjectArray::THREAD_1,
                     INFINITE);
             }
         }
@@ -2067,7 +2070,7 @@ void CUIControlButtonMapAreaMap::SetMap(CGameArea* pArea)
 // 0x645100
 void CUIControlButtonMapAreaMap::TimerAsynchronousUpdate(BOOLEAN bInside)
 {
-    CUIControlBase::TimerAsynchronousUpdate(bInside);
+    CUIControlBase::TimerAsynchronousUpdate(FALSE);
 
     if (field_720 && field_75C != field_764) {
         CenterViewPort(field_764);
@@ -2436,7 +2439,7 @@ void CUIControlButtonMapShowNotes::OnLButtonClick(CPoint pt)
 CUIControlButtonMapNote::CUIControlButtonMapNote(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, RBUTTON, 0)
 {
-    SetNeedMouseMove();
+    m_bNeedMouseMove = TRUE;
     field_666 = 0;
     field_668 = 0;
     m_nDisabledFrame = 0;

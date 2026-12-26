@@ -1,0 +1,22 @@
+"""0x6428D0 CUIControlButtonMapAreaMap::CUIControlButtonMapAreaMap, in a made-up world (tools/emu/world.py).
+
+4 sets, found by the search in that module; they reach 20 of the 26
+basic blocks of the original.
+No set reaches 0x642A20 (CDimm::GetResObject), 0x642A3D, 0x642A41
+(CResRef::operator=), 0x642A58, 0x642A5A (CRes::Request), 0x642A71
+(CResRef::operator=).
+"""
+import world
+
+CASE = world.case(0x6428D0, 595, 'CUIControlButtonMapAreaMap', 'CUIControlButtonMapAreaMap::CUIControlButtonMapAreaMap')
+
+SETS = {
+    'draw-0': {'seed': 0},
+    'draw-1': {'seed': 3},
+    'draw-2': {'seed': 2},
+    'draw-3': {'seed': 4},
+}
+
+
+def build(side, inp, pe, addrs, ctx):
+    return world.build(CASE, side, inp, pe, addrs, ctx)

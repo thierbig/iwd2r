@@ -385,6 +385,12 @@ void CScreenConnection::EngineDeactivated()
     }
 }
 
+// 0x5D72C0
+void CScreenConnection::EngineDestroyed()
+{
+    m_cUIManager.fUninit();
+}
+
 // 0x5FADD0
 void CScreenConnection::EngineInitialized()
 {
@@ -873,7 +879,7 @@ void CScreenConnection::EnablePopupPanel(DWORD dwPanelId, BOOL bEnable)
     // __LINE__: 1718
     UTIL_ASSERT(pPanel != NULL);
 
-    pPanel->SetEnabled(dwPanelId);
+    pPanel->SetEnabled(bEnable);
 }
 
 // NOTE: Inlined.
@@ -1291,7 +1297,7 @@ void CScreenConnection::QuickLoadGame()
         pGame->SetupCharacters(FALSE);
 
         for (INT nSlot = 0; nSlot < 6; nSlot++) {
-            if (pGame->GetCharacterId(nSlot) == CGameObjectArray::INVALID_INDEX) {
+            if (pGame->GetCharacterSlot(nSlot) == CGameObjectArray::INVALID_INDEX) {
                 pGame->GetMultiplayerSettings()->SignalCharacterStatus(nSlot,
                     CMultiplayerSettings::CHARSTATUS_SIGNAL_DELETED,
                     TRUE,
@@ -2898,16 +2904,18 @@ void CScreenConnection::ResetSerialPanel()
         "Serial Port",
         1,
         g_pBaldurChitin->GetIniFileName());
+    pNetwork->SetSerialPort(nSerialPort);
     if (pNetwork->m_nSerialPort != nSerialPort) {
-        pNetwork->SetSerialPort(nSerialPort);
+        pNetwork->SetSerialPort(1);
     }
 
     UINT nSerialBaudRate = GetPrivateProfileIntA("Multiplayer",
         "Serial Baud",
         38400,
         g_pBaldurChitin->GetIniFileName());
+    pNetwork->SetSerialBaudRate(nSerialBaudRate);
     if (pNetwork->m_nSerialBaudRate != nSerialBaudRate) {
-        pNetwork->SetSerialBaudRate(nSerialBaudRate);
+        pNetwork->SetSerialBaudRate(38400);
     }
 
     m_nSerialPort = pNetwork->m_nSerialPort;
@@ -3147,7 +3155,7 @@ void CScreenConnection::ResetImportPanel()
         hFindFile = FindFirstFileA(sPath, &findFileData);
         if (hFindFile != INVALID_HANDLE_VALUE) {
             field_FB8 = 1;
-            UpdateHelp(pPanel->m_nID, 0, 26318);
+            UpdateHelp(pPanel->m_nID, 0, 26317);
 
             // FIXME: Leaking `hFindFile`.
             return;
@@ -3155,7 +3163,7 @@ void CScreenConnection::ResetImportPanel()
     }
 
     field_FB8 = 0;
-    UpdateHelp(pPanel->m_nID, 0, 26317);
+    UpdateHelp(pPanel->m_nID, 0, 26318);
 }
 
 // 0x600770
@@ -3567,6 +3575,8 @@ void CScreenConnection::HandleJoinCompletion(BYTE nEvent)
         renderLock.Unlock();
     } else if (nEvent == 9) {
         renderLock.Lock(INFINITE);
+
+        m_nSessionIndex = -1;
 
         if (m_bJoinReturnValue) {
             DismissPopup();
@@ -4718,7 +4728,7 @@ void CUIControlEditConnectionWithDefault::OnKeyDown(SHORT nKey)
     // __LINE__: 8581
     UTIL_ASSERT(pConnection != NULL);
 
-    switch (m_nField) {
+    switch (m_pPanel->m_nID) {
     case 5:
         pConnection->m_nSessionIndex = -1;
         break;
@@ -4912,6 +4922,9 @@ CUIControlButtonConnectionLobbyMenu::CUIControlButtonConnectionLobbyMenu(CUIPane
         break;
     case 3:
         dwStrId = 13906; // "Exit"
+        break;
+    default:
+        dwStrId = -1;
         break;
     }
 

@@ -440,11 +440,6 @@ void CScreenSinglePlayer::TimerAsynchronousUpdate()
     CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
     renderLock.Lock(INFINITE);
 
-    if (pPanel != NULL) {
-        // NOTE: Uninline.
-        UpdatePopupPanel(pPanel->m_nID);
-    }
-
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
     if (field_45C == 2) {
@@ -963,6 +958,10 @@ void CScreenSinglePlayer::OnCancelButtonClick()
         // NOTE: Uninline.
         OnLogoutButtonClick();
         break;
+    default:
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\infscreensingleplayer.cpp
+        // __LINE__: 1587
+        UTIL_ASSERT(FALSE);
     }
 
     renderLock.Unlock();
@@ -1225,8 +1224,8 @@ void CScreenSinglePlayer::UpdateMainPanelCharacter(CUIPanel* pPanel, INT nCharac
         pButton->SetActive(bModifyCharacterActive);
         pButton->SetInactiveRender(bModifyCharacterActive);
 
-        pLabel->SetActive(bModifyCharacterActive);
-        pLabel->SetInactiveRender(bModifyCharacterActive);
+        pLabel->SetActive(!bModifyCharacterActive);
+        pLabel->SetInactiveRender(!bModifyCharacterActive);
 
         if (bModifyCharacterActive) {
             if (bSlotFree) {
@@ -1257,7 +1256,7 @@ void CScreenSinglePlayer::UpdateMainPanelCharacter(CUIPanel* pPanel, INT nCharac
             pPanel->InvalidateRect(&rButtonFrame);
 
             CRect rLabelFrame(pPanel->m_ptOrigin + pLabel->m_ptOrigin,
-                pButton->m_size);
+                pLabel->m_size);
             pPanel->InvalidateRect(&rLabelFrame);
         }
     } else {
@@ -2372,12 +2371,16 @@ BOOL CScreenSinglePlayer::IsPortraitButtonClickable(INT nCharacterSlot)
 
     return !pSettings->m_bFirstConnected
         && bSlotFull
-        && pSettings->m_bArbitrationLockStatus;
+        && pSettings->m_bArbitrationLockAllowInput;
 }
 
 // 0x665340
 void CScreenSinglePlayer::OnPortraitButtonClick(INT nButton)
 {
+    if (!IsPortraitButtonClickable(nButton)) {
+        return;
+    }
+
     CSingleLock renderLock(&(GetManager()->field_36), FALSE);
     renderLock.Lock(INFINITE);
 
@@ -2528,8 +2531,8 @@ void CUIControlButtonSinglePlayerPortrait::SetPortrait(const CResRef& resRef)
 {
     if (m_portraitResRef != resRef) {
         m_portraitResRef = resRef;
-        InvalidateRect();
     }
+    InvalidateRect();
 }
 
 // 0x665AE0
