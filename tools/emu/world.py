@@ -1609,7 +1609,8 @@ GETTERS = {'CGameObject::GetPos': 0x41E1E0, 'CGameObject::GetObjectType': 0x45B6
 IN_ONLY = {('CInfinity::FXPrep', 0), ('CInfinity::FXLock', 0)}
 
 # parameters the original declares otherwise than ours: {(name, index): its type}
-EXE_PARAMS = {('CGameSprite::SetResRef', 0): 'CString'}
+EXE_PARAMS = {('CGameSprite::SetResRef', 0): 'CString', ('CGameSprite::DropItemFromBag', 0): 'const CString&',
+              ('CInfGame::ImportCharacter', 0): 'CString'}
 
 # arguments our source passes as `const unsigned int&` of which the original
 # reads one byte (0x726125, 0x724E7A); its callers set only that byte
@@ -2016,11 +2017,15 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
         cell = shared.place('result', '')
         w.touch(cell)
         vals.append(cell)
+    other = set()                              # cells that differ because the declarations do
     for i, p in enumerate(sig.params):
+        if (sig.name, i) in EXE_PARAMS:
+            other.add(len(vals))
+            p = EXE_PARAMS[sig.name, i] if side == 'orig' else p
         vals += w.argument(f'arg{i}', p)
     for (name, _a, _s, _m), v in zip(args, vals):
         m.set_arg(name, 0, struct.pack('<I', v & 0xFFFFFFFF))
-        m.block_init[name] = struct.pack('<I', v & 0xFFFFFFFF)
+        m.block_init[name] = struct.pack('<I', 0 if int(name[1:]) in other else v & 0xFFFFFFFF)
     if sig.ret and sig.ret != 'void' and ret_size is None:
         def result():
             v, ret = m.ret, table.get('ret') or sig.ret
