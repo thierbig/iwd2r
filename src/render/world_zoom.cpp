@@ -650,6 +650,9 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     render::text_capture::SetCovered({});
     g_picture = {};
     g_picture.world = true;
+    if (!platform::world_view::Finer(Zoom(infinity))) {
+        m_pPause = std::make_unique<platform::sprites::Pause>();
+    }
     m_pBack = pVidMode->pSurfaces[CVIDINF_SURFACE_BACK];
     pVidMode->pSurfaces[CVIDINF_SURFACE_BACK] = pWorld;
 }

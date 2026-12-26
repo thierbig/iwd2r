@@ -18,6 +18,9 @@
 #include "compat/win_types.h"
 #include "mfc.h"
 
+#include "platform/sprite_layer.h"
+
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -117,6 +120,7 @@ private:
     CGameArea* m_pArea;
     CVidMode* m_pVidMode;
     IDirectDrawSurface* m_pBack = nullptr;
+    std::unique_ptr<platform::sprites::Pause> m_pPause; // at the widest views
 };
 
 }

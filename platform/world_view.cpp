@@ -84,7 +84,7 @@ namespace {
 
     // The world f times as large, with the finer pixels of the map and the
     // creatures where they show.
-    void ComposeFine(const View& view, int f)
+    void ComposeFine(const View& view, int f, bool layers)
     {
         const int w = view.part.right - view.part.left;
         const int h = view.part.bottom - view.part.top;
@@ -107,7 +107,7 @@ namespace {
             for (int i = 1; i < f; i++)
                 std::copy_n(to, row, to + static_cast<size_t>(i) * row);
         }
-        if (!sprites::Enabled() && !map_layer::Enabled())
+        if (!layers)
             return;
         text::Placement p;
         p.frame = view.part;
@@ -200,6 +200,8 @@ double Snapped(double left, double zoom, double s)
     return std::round(left * step) / step;
 }
 
+bool Finer(double zoom) { return zoom * OutputScale() >= 1.3; }
+
 void Put(const View& view, uint32_t* frame, int pitch)
 {
     const int w = view.frame.right - view.frame.left;
@@ -270,7 +272,7 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
     const double sx = view.zoom * world->sx;
     const double sy = view.zoom * world->sy;
     const bool even = Whole(sx) && Whole(sy);
-    const bool layers = (sprites::Enabled() || map_layer::Enabled()) && sprites::WorldLayer().Factor() > 1;
+    const bool layers = Finer(view.zoom) && (sprites::Enabled() || map_layer::Enabled()) && sprites::WorldLayer().Factor() > 1;
     // The classic presenter has no sharp filter: twice as large and then
     // smoothed looks the same.
     const bool classic = !b.Filters();
@@ -282,7 +284,7 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
     const LONG pw = view.part.right - view.part.left;
     const LONG ph = view.part.bottom - view.part.top;
     if (f > 1) {
-        ComposeFine(view, f);
+        ComposeFine(view, f, layers);
         b.UploadWorld(g_fine.pixels.data(), g_fine.width, g_fine.height, g_fine.width * 4);
         filter = present::Filter::Smooth;
     } else {

@@ -90,8 +90,9 @@ bool Enabled();
 // picture is drawn on the AI thread (CInfGame::SynchronousUpdate) and must not
 // touch the layer the main thread may be showing.
 bool Drawing();
-// While one lives on the main thread, Drawing says no: what is drawn meanwhile
-// is not the world's.
+// While one lives on the main thread, Drawing says no, here and in
+// map_layer.h: what is drawn meanwhile is not the world's, or too small to
+// gain from finer pixels.
 class Pause {
 public:
     Pause();
@@ -99,6 +100,7 @@ public:
     Pause(const Pause&) = delete;
     Pause& operator=(const Pause&) = delete;
 };
+bool Paused();
 bool Toggle();
 
 // The factor for a World Scale: 2 at 2, 4 above. 0 at 1, where a frame

@@ -1,6 +1,8 @@
 #define NOMINMAX
 #include "platform/map_layer.h"
 
+#include "platform/sprite_layer.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -224,7 +226,7 @@ void SetEnabled(bool enabled)
 
 bool Enabled() { return g_enabled; }
 
-bool Drawing() { return g_enabled && g_thread.load() == std::this_thread::get_id(); }
+bool Drawing() { return g_enabled && g_thread.load() == std::this_thread::get_id() && !sprites::Paused(); }
 
 bool Toggle()
 {

@@ -338,7 +338,9 @@ void SetEnabled(bool enabled)
 
 bool Enabled() { return g_enabled; }
 
-bool Drawing() { return g_enabled && g_thread.load() == std::this_thread::get_id() && g_pauses == 0; }
+bool Drawing() { return g_enabled && g_thread.load() == std::this_thread::get_id() && !Paused(); }
+
+bool Paused() { return g_pauses != 0; }
 
 Pause::Pause() { g_pauses++; }
 Pause::~Pause() { g_pauses--; }
