@@ -17596,10 +17596,10 @@ CMessageSetDrawPoly::CMessageSetDrawPoly(SHORT time, LONG caller, LONG target)
     m_time = time;
 }
 
-// 0x453510
+// 0x4536E0
 SHORT CMessageSetDrawPoly::GetCommType()
 {
-    return BROADCAST;
+    return BROADCAST_FORCED_OTHERS;
 }
 
 // 0x40A0E0
@@ -24963,10 +24963,10 @@ CMessageStaticStart::CMessageStaticStart(BOOLEAN bStart, LONG caller, LONG targe
     m_bStart = bStart;
 }
 
-// 0x43E170
+// 0x453510
 SHORT CMessageStaticStart::GetCommType()
 {
-    return BROADCAST_FORCED;
+    return BROADCAST;
 }
 
 // 0x40A0E0
@@ -30422,8 +30422,9 @@ void CMessagePickedDialogResponse::Run()
 
 // -----------------------------------------------------------------------------
 
-// 0x50A4D0
-// 0x45B890.  The exe writes m_sScope (0xC) then m_sName (0x10) via the
+// 0x45B890
+//
+// NOTE: The exe writes m_sScope (0xC) then m_sName (0x10) via the
 // CString copy ctor 0x7FCD07 and finally the four scalars; a0 is the NAME,
 // a1 the SCOPE.  Only 0x4F1A55/0x4F1B38 call it out-of-line; every other
 // exe site inlines this body.
@@ -30438,6 +30439,7 @@ CMessageSetVariable::CMessageSetVariable(const CString& sName, const CString& sS
     m_dwFlags = dwFlags;
 }
 
+// 0x50A4D0
 void CMessageSetVariable::MarshalMessage(BYTE** pData, DWORD* dwSize)
 {
     UTIL_ASSERT(pData != NULL && dwSize != NULL);
