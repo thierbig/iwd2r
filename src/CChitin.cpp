@@ -17,6 +17,9 @@
 #include "platform/frame_gate.h"
 #include "platform/hang_watch.h"
 #include "platform/test_knobs.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 #include <atomic>
 
@@ -502,6 +505,9 @@ BOOL CChitin::InitInstance()
 
     field_BC = timeSetEvent(1000 / TIMER_UPDATES_PER_SECOND, 5, ::TimerFunction, 0, 1);
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x7901FE, "IEex_Core_Patch.lua:134", ::iwd2ee::OnGameThreadCreate());
+#endif
     m_hMainAIThread = reinterpret_cast<HANDLE>(_beginthread(::MainAIThread, 0, NULL));
 
     SCREEN_SAVE_ACTIVE_LOADED = SystemParametersInfoA(SPI_GETSCREENSAVEACTIVE, 0, &SCREEN_SAVE_ACTIVE, 0);
@@ -2554,6 +2560,9 @@ static void MainAIThread(void* userInfo)
 {
     // iwd2r: noted for CChitin::ShutDown's wait (see WaitForMainAIThread).
     g_mainAIThreadId = GetCurrentThreadId();
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x7928E0, "IEex_Core_Patch.lua:171", ::iwd2ee::OnGameThreadStart());
+#endif
     g_pChitin->MainAIThread(userInfo);
 }
 

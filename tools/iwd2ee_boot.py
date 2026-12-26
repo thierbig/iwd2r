@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""The IWD2EE rules runtime inside the engine, on a real save, headless.
+
+Usage: iwd2ee_boot.py [--exe PATH] [--game DIR] [--save NAME ...]
+                      [--all] [--eval EXPR ...] [--opcodes none|ready|all]
+                      [--timeout SECONDS] [--keep]
+
+Needs an engine built with IWD2R_IWD2EE=ON (preset linux-gcc-iwd2ee) and an
+IWD2EE install (default ~/.local/share/iwd2r/iwd2ee-game, or the folder in
+IWD2R_TEST_IWD2EE). The install is only read: the game runs on a private
+data view (tools/dataview.py), as in tools/iwd2ee_saves.py.
+
+Each save is loaded from the Load Game screen. IEex's Lua is started by the
+engine itself, in both of its states; when the world has settled the sync
+state is asked, for every party member,
+
+    IEex_GetActorName(IEex_GetActorIDCharacter(N))
+
+and the answer must be the name in the save's own party table (character 0
+is the leader). The async state is asked the leader's name too. The run
+fails as well when the Lua raised an error, or read or wrote an address that
+stands for nothing (anything but HARMLESS below).
+
+--eval adds an expression, printed and not checked (`@async EXPR` for the
+game thread's state). Without --save the first save is used, with --all
+every one. Exit 0: all pass; 77: no install there (a skipped test).
+
+Standard library only.
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import dataview  # noqa: E402
+import iwd2ee_saves as saves  # noqa: E402
+import savediff  # noqa: E402
+
+SCENARIO = """\
+wait 60
+checkpoint menu
+click 645 295
+wait 60
+click 685 102
+wait 400
+checkpoint loaded
+wait 150
+checkpoint loaded_settled
+shot loaded_settled
+quit
+"""
+# The gap list's kinds (ieex/log.h) that are no fault: opcode 500's count,
+# a dword read for one of its bytes, and features of IEexHelper that iwd2r
+# rebuilds natively. Any other entry - an address that stands for nothing, an
+# unbound engine call, a view used after its object may be gone, a Lua
+# error - fails the run.
+HARMLESS = ('opcode-called', 'opcode-inert', 'padding-read', 'native-missing')
+
+
+def party(folder):
+    with open(saves.file_named(folder, 'ICEWIND2.GAM'), 'rb') as f:
+        entries = savediff.gam_entries(f.read()) or []
+    return [e['name'] for e in entries if e['table'] == 'party']
+
+
+def run(name, args, root):
+    """Runs one save; returns the list of what is wrong."""
+    src = os.path.join(args.game, 'mpsave', name)
+    out = tempfile.mkdtemp(prefix='run.', dir=root)
+    view = os.path.join(out, 'data')
+    dataview.make_view(args.game, view)
+    try:
+        for entry in os.listdir(view):
+            path = os.path.join(view, entry)
+            if not os.path.islink(path):
+                saves.writable(path)
+        # The Load screen lists saves by folder order: only this one stays.
+        mpsave = saves.file_named(view, 'mpsave')
+        aside = os.path.join(out, 'other-saves')
+        os.makedirs(aside)
+        for entry in os.listdir(mpsave):
+            if entry.lower() not in (saves.OWN, name.lower()):
+                os.rename(os.path.join(mpsave, entry),
+                          os.path.join(aside, entry))
+        names = party(src)
+        asks = ['IEex_GetActorName(IEex_GetActorIDCharacter(%d))' % i
+                for i in range(len(names))]
+        want = dict(zip(asks, names))
+        want['@async ' + asks[0]] = names[0]
+        script = os.path.join(out, 'scenario.txt')
+        with open(script, 'w') as f:
+            f.write(SCENARIO)
+        evals = os.path.join(out, 'eval.txt')
+        with open(evals, 'w') as f:
+            for e in list(want) + args.eval:
+                f.write('loaded_settled %s\n' % e)
+        gaps_path = os.path.join(out, 'gaps.jsonl')
+        env = dict(os.environ)
+        for var in ('IWD2R_SMOKE_FRAMES', 'IWD2R_CONTROL_DIR',
+                    'IWD2R_IWD2EE_LUA'):
+            env.pop(var, None)
+        env.update({'IWD2_DATA': view,
+                    'IWD2R_INI_OVERRIDE': ';'.join(saves.OVERRIDES),
+                    'IWD2R_SHOT_DIR': out, 'IWD2R_AUDIO': 'null',
+                    'SDL_VIDEO_DRIVER': 'dummy', 'SDL_AUDIO_DRIVER': 'dummy',
+                    'IWD2R_SCRIPT': script, 'IWD2R_STATE_DUMP': out,
+                    'IWD2R_SEED': '1', 'IWD2R_DUMP_EVERY': '0',
+                    'IWD2R_IWD2EE_EVAL': evals, 'IWD2R_IWD2EE_ECHO': '1',
+                    'IWD2R_IWD2EE_LOG': gaps_path,
+                    'IWD2R_IWD2EE_OPCODES': args.opcodes})
+        log_path = os.path.join(out, 'log.txt')
+        with open(log_path, 'w') as log:
+            proc = subprocess.Popen([os.path.abspath(args.exe)],
+                                    cwd=saves.ROOT, env=env, stdout=log,
+                                    stderr=subprocess.STDOUT)
+            try:
+                code = proc.wait(timeout=args.timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                code = 'timeout'
+    finally:
+        if not args.keep:
+            dataview.remove_view(view)
+    wrong = []
+    if code != 0:
+        wrong.append('the engine ended with %s' % code)
+    with open(log_path, errors='replace') as f:
+        lines = f.read().splitlines()
+    if 'IEex startup completed successfully!' not in '\n'.join(lines):
+        wrong.append('IEex did not say it started')
+    prefix = 'iwd2ee-eval: loaded_settled: '
+    answers = [ln[len(prefix):] for ln in lines if ln.startswith(prefix)]
+    for ask, name_wanted in want.items():
+        line = '%s = %s' % (ask, name_wanted)
+        ok = line in answers
+        print('  %s  %s' % ('ok  ' if ok else 'FAIL', line))
+        if not ok:
+            wrong.append('%s: wanted %r, got %r' % (ask, name_wanted, [
+                a for a in answers if a.startswith(ask + ' ')]))
+    for answer in answers:
+        if any(answer.startswith(e + ' ') for e in args.eval):
+            print('        ' + answer)
+    counts = {}
+    try:
+        with open(gaps_path) as f:
+            for ln in f:
+                e = json.loads(ln)
+                counts[e['kind']] = counts.get(e['kind'], 0) + e['count']
+                if e['kind'] not in HARMLESS:
+                    wrong.append('%s x%d: %s | %s | %s' % (
+                        e['kind'], e['count'], e['key'], e['detail'],
+                        e['site']))
+                elif e['kind'].startswith('opcode-'):
+                    print('        %s %s x%d' % (e['kind'], e['key'],
+                                                 e['count']))
+    except OSError:
+        wrong.append('no gap list was written')
+    print('  gap list: ' + (', '.join('%s %d' % kv for kv in
+                                      sorted(counts.items())) or 'empty'))
+    print('  run in %s' % out)
+    return wrong
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    p.add_argument('--exe', default=saves.DEFAULT_EXE)
+    p.add_argument('--game', default=os.environ.get('IWD2R_TEST_IWD2EE')
+                   or saves.DEFAULT_GAME)
+    p.add_argument('--save', action='append', default=[])
+    p.add_argument('--all', action='store_true')
+    p.add_argument('--eval', action='append', default=[])
+    p.add_argument('--opcodes', default='ready')
+    p.add_argument('--timeout', type=int, default=300)
+    p.add_argument('--keep', action='store_true')
+    p.add_argument('--from-test', action='store_true',
+                   help='skip (77) unless IWD2R_TEST_IWD2EE is set')
+    args = p.parse_args(argv)
+    if args.from_test and not os.environ.get('IWD2R_TEST_IWD2EE'):
+        print('[iwd2r-skip] IWD2R_TEST_IWD2EE names no IWD2EE install')
+        return 77
+    root = os.path.join(args.game, 'mpsave')
+    if not os.path.isdir(root):
+        print('[iwd2r-skip] no IWD2EE install at %s' % args.game)
+        return 77
+    names = args.save or [n for n in sorted(os.listdir(root))
+                          if n.lower() != saves.OWN
+                          and saves.is_save(os.path.join(root, n))]
+    if not args.save and not args.all:
+        names = names[:1]
+    top = os.path.join(saves.ROOT, 'runs')
+    os.makedirs(top, exist_ok=True)
+    run_root = tempfile.mkdtemp(prefix='iwd2ee-boot-', dir=top)
+    failed = 0
+    for name in names:
+        print(name)
+        wrong = run(name, args, run_root)
+        for w in wrong[:40]:
+            print('  WRONG  ' + w[:300])
+        failed += bool(wrong)
+    print('%d of %d saves pass' % (len(names) - failed, len(names)))
+    return 1 if failed or not names else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

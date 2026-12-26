@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <map>
 #include <memory>
+#include <mutex>
+#include <unordered_set>
 #include <string>
 #include <unordered_map>
 
@@ -21,7 +23,31 @@ namespace {
         std::shared_ptr<Data> table;
     };
 
+    struct Data;
+    // Every table alive: a light userdata the Lua kept is checked against
+    // it, so a table replaced since is an error in Lua, not freed memory.
+    std::unordered_set<const Data*>& live()
+    {
+        static std::unordered_set<const Data*> s;
+        return s;
+    }
+
+    // The bridges are shared by the two Lua states, which run on two
+    // engine threads. IEexHelper locks each bridge by name; here one lock
+    // covers the maps for the length of one operation (never while Lua
+    // runs), and SynchronizedBridgeOperation holds one per bridge name
+    // around its Lua function, which may call the engine.
+    std::recursive_mutex& maps_mutex()
+    {
+        static std::recursive_mutex m;
+        return m;
+    }
+
     struct Data {
+        Data() { live().insert(this); }
+        ~Data() { live().erase(this); }
+        Data(const Data&) = delete;
+        Data& operator=(const Data&) = delete;
         std::map<int, Container> ints;
         std::map<std::string, Container> strings;
     };
@@ -30,6 +56,41 @@ namespace {
     {
         static std::unordered_map<std::string, std::shared_ptr<Data>> b;
         return b;
+    }
+
+    std::recursive_mutex& operation_mutex(const std::string& name)
+    {
+        static std::map<std::string, std::recursive_mutex> m;
+        std::lock_guard<std::recursive_mutex> lock(maps_mutex());
+        return m[name];
+    }
+
+    // Misuse by the Lua. Thrown while the maps are locked and turned into a
+    // Lua error by op<>, once every C++ object is gone: LuaJIT's errors do
+    // not run destructors on every target.
+    struct BridgeError {
+        std::string what;
+    };
+
+    using Lock = std::unique_lock<std::recursive_mutex>;
+    using Op = int (*)(lua_State*, Lock&);
+
+    int run_op(lua_State* L, Op f)
+    {
+        Lock lock(maps_mutex());
+        try {
+            return f(L, lock);
+        } catch (const BridgeError& e) {
+            lua_pushstring(L, e.what.c_str());
+            return -1;
+        }
+    }
+
+    template <Op F>
+    int op(lua_State* L)
+    {
+        const int n = run_op(L, F);
+        return n < 0 ? lua_error(L) : n;
     }
 
     void fill_data(lua_State* L, Data* d, int t);
@@ -131,10 +192,12 @@ namespace {
             }
             return b.get();
         }
-        if (lua_type(L, 1) == LUA_TLIGHTUSERDATA)
-            return static_cast<Data*>(lua_touserdata(L, 1));
-        luaL_error(L, "bridge: argument 1 must be a bridge name or a bridge table");
-        return nullptr;
+        if (lua_type(L, 1) == LUA_TLIGHTUSERDATA) {
+            auto* d = static_cast<Data*>(lua_touserdata(L, 1));
+            if (live().count(d))
+                return d;
+        }
+        throw BridgeError { "bridge: argument 1 must be a bridge name or a live bridge table" };
     }
 
     Container* slot(lua_State* L, Data* d, int idx, bool create)
@@ -153,8 +216,7 @@ namespace {
                 return &it->second;
             return create ? &d->strings[k] : nullptr;
         }
-        luaL_error(L, "bridge: invalid key type %s", luaL_typename(L, idx));
-        return nullptr;
+        throw BridgeError { std::string("bridge: invalid key type ") + luaL_typename(L, idx) };
     }
 
     // Keys 2..limit name nested tables, created on the way like IEexHelper's
@@ -172,7 +234,7 @@ namespace {
         return d;
     }
 
-    int get_bridge(lua_State* L)
+    int get_bridge(lua_State* L, Lock&)
     {
         Data* d = arg_data(L);
         const int top = lua_gettop(L);
@@ -185,7 +247,7 @@ namespace {
         return 1;
     }
 
-    int get_bridge_create(lua_State* L)
+    int get_bridge_create(lua_State* L, Lock&)
     {
         Data* d = arg_data(L);
         const int top = lua_gettop(L);
@@ -202,7 +264,7 @@ namespace {
         return 1;
     }
 
-    int set_bridge(lua_State* L)
+    int set_bridge(lua_State* L, Lock&)
     {
         Data* d = arg_data(L);
         const int top = lua_gettop(L);
@@ -211,7 +273,7 @@ namespace {
         return 0;
     }
 
-    int clear_bridge(lua_State* L)
+    int clear_bridge(lua_State* L, Lock&)
     {
         Data* d = drill(L, arg_data(L), lua_gettop(L));
         d->ints.clear();
@@ -219,7 +281,7 @@ namespace {
         return 0;
     }
 
-    int erase_bridge_key(lua_State* L)
+    int erase_bridge_key(lua_State* L, Lock&)
     {
         const int top = lua_gettop(L);
         Data* d = drill(L, arg_data(L), top - 1);
@@ -230,14 +292,14 @@ namespace {
         return 0;
     }
 
-    int get_bridge_num_ints(lua_State* L)
+    int get_bridge_num_ints(lua_State* L, Lock&)
     {
         Data* d = drill(L, arg_data(L), lua_gettop(L));
         lua_pushinteger(L, static_cast<lua_Integer>(d->ints.size()));
         return 1;
     }
 
-    int get_bridge_ptr(lua_State* L)
+    int get_bridge_ptr(lua_State* L, Lock&)
     {
         // IEexHelper returns the container's C++ address for hook code to read;
         // nothing here executes hook code, so there is no address to give.
@@ -245,7 +307,7 @@ namespace {
         return 1;
     }
 
-    int init_bridge_from_table(lua_State* L)
+    int init_bridge_from_table(lua_State* L, Lock& lock)
     {
         bool created;
         Data* d = arg_data(L, &created);
@@ -260,7 +322,10 @@ namespace {
                 lua_setglobal(L, name);
                 lua_pushvalue(L, 2);
                 lua_getglobal(L, name);
-                if (lua_pcall(L, 1, 0, 0) != 0) {
+                lock.unlock();
+                const int status = lua_pcall(L, 1, 0, 0);
+                lock.lock();
+                if (status != 0) {
                     std::fprintf(stderr, "ieex: InitBridgeFromTable(%s): %s\n", name, lua_tostring(L, -1));
                     lua_pop(L, 1);
                 }
@@ -276,13 +341,16 @@ namespace {
         return 0;
     }
 
-    int init_bridge(lua_State* L)
+    int init_bridge(lua_State* L, Lock& lock)
     {
         bool created;
         arg_data(L, &created);
         if (created) {
             lua_pushvalue(L, 2);
-            if (lua_pcall(L, 0, 0, 0) != 0) {
+            lock.unlock();
+            const int status = lua_pcall(L, 0, 0, 0);
+            lock.lock();
+            if (status != 0) {
                 std::fprintf(stderr, "ieex: InitBridge: %s\n", lua_tostring(L, -1));
                 lua_pop(L, 1);
             }
@@ -290,7 +358,7 @@ namespace {
         return 0;
     }
 
-    int iterate_bridge(lua_State* L)
+    int iterate_bridge(lua_State* L, Lock& lock)
     {
         const int top = lua_gettop(L);
         Data* d = drill(L, arg_data(L), top - 1);
@@ -298,7 +366,10 @@ namespace {
             lua_pushvalue(L, top);
             pushkey();
             push_container(L, c);
-            if (lua_pcall(L, 2, 1, 0) != 0) {
+            lock.unlock();
+            const int status = lua_pcall(L, 2, 1, 0);
+            lock.lock();
+            if (status != 0) {
                 std::fprintf(stderr, "ieex: IterateBridge: %s\n", lua_tostring(L, -1));
                 lua_pop(L, 1);
                 return false;
@@ -309,10 +380,10 @@ namespace {
         };
         // iterate over copies: the callback may change the bridge
         const auto ints = d->ints;
+        const auto strings = d->strings;
         for (const auto& kv : ints)
             if (call([&] { lua_pushinteger(L, kv.first); }, kv.second))
                 return 0;
-        const auto strings = d->strings;
         for (const auto& kv : strings)
             if (call([&] { lua_pushstring(L, kv.first.c_str()); }, kv.second))
                 return 0;
@@ -346,13 +417,13 @@ namespace {
             one("\"" + kv.first + "\"", kv.second);
     }
 
-    int print_bridge(lua_State* L)
+    int print_bridge(lua_State* L, Lock&)
     {
         print_data(arg_data(L), 0);
         return 0;
     }
 
-    int read_data_from_bridge(lua_State* L)
+    int read_data_from_bridge(lua_State* L, Lock&)
     {
         Data* d = drill(L, arg_data(L), lua_gettop(L));
         lua_newtable(L);
@@ -360,12 +431,12 @@ namespace {
         return 1;
     }
 
-    int write_data_to_bridge(lua_State* L)
+    int write_data_to_bridge(lua_State* L, Lock&)
     {
         Data* d = arg_data(L);
         lua_getglobal(L, lua_tostring(L, 1));
         if (lua_type(L, -1) != LUA_TTABLE)
-            return luaL_error(L, "WriteDataToBridge: the global %s is not a table", lua_tostring(L, 1));
+            throw BridgeError { std::string("WriteDataToBridge: the global ") + lua_tostring(L, 1) + " is not a table" };
         fill_data(L, d, -1);
         lua_pop(L, 1);
         return 0;
@@ -373,13 +444,26 @@ namespace {
 
     int synchronized_bridge_operation(lua_State* L)
     {
-        Data* d = arg_data(L);
+        const char* name = lua_type(L, 1) == LUA_TSTRING ? lua_tostring(L, 1) : "";
+        std::recursive_mutex& m = operation_mutex(name);
+        void* table = nullptr;
+        {
+            Lock lock(maps_mutex());
+            try {
+                table = arg_data(L);
+            } catch (const BridgeError&) {
+                // argument 2 runs all the same, with no table
+            }
+        }
         lua_getglobal(L, "debug");
         lua_getfield(L, -1, "traceback");
         lua_pushvalue(L, 2);
-        lua_pushlightuserdata(L, d);
-        if (lua_pcall(L, 1, 0, -3) != 0) {
-            std::fprintf(stderr, "ieex: SynchronizedBridgeOperation: %s\n", lua_tostring(L, -1));
+        lua_pushlightuserdata(L, table);
+        m.lock();
+        const int status = lua_pcall(L, 1, 0, -3);
+        m.unlock();
+        if (status != 0) {
+            std::fprintf(stderr, "ieex: SynchronizedBridgeOperation(%s): %s\n", name, lua_tostring(L, -1));
             lua_pop(L, 1);
         }
         lua_pop(L, 2);
@@ -395,19 +479,19 @@ void open_bridge(lua_State* L)
         lua_CFunction f;
     };
     const Fn fns[] = {
-        { "ClearBridge", clear_bridge },
-        { "EraseBridgeKey", erase_bridge_key },
-        { "GetBridgeCreate", get_bridge_create },
-        { "GetBridge", get_bridge },
-        { "GetBridgeNumInts", get_bridge_num_ints },
-        { "GetBridgePtr", get_bridge_ptr },
-        { "InitBridgeFromTable", init_bridge_from_table },
-        { "InitBridge", init_bridge },
-        { "IterateBridge", iterate_bridge },
-        { "PrintBridgeData", print_bridge },
-        { "ReadDataFromBridge", read_data_from_bridge },
-        { "SetBridge", set_bridge },
-        { "WriteDataToBridge", write_data_to_bridge },
+        { "ClearBridge", op<clear_bridge> },
+        { "EraseBridgeKey", op<erase_bridge_key> },
+        { "GetBridgeCreate", op<get_bridge_create> },
+        { "GetBridge", op<get_bridge> },
+        { "GetBridgeNumInts", op<get_bridge_num_ints> },
+        { "GetBridgePtr", op<get_bridge_ptr> },
+        { "InitBridgeFromTable", op<init_bridge_from_table> },
+        { "InitBridge", op<init_bridge> },
+        { "IterateBridge", op<iterate_bridge> },
+        { "PrintBridgeData", op<print_bridge> },
+        { "ReadDataFromBridge", op<read_data_from_bridge> },
+        { "SetBridge", op<set_bridge> },
+        { "WriteDataToBridge", op<write_data_to_bridge> },
     };
     for (const Fn& f : fns) {
         const std::string base = std::string("IEex_Helper_") + f.name;
@@ -420,6 +504,10 @@ void open_bridge(lua_State* L)
     lua_setglobal(L, "IEex_Helper_SynchronizedBridgeOperation");
 }
 
-void reset_bridges() { bridges().clear(); }
+void reset_bridges()
+{
+    std::lock_guard<std::recursive_mutex> lock(maps_mutex());
+    bridges().clear();
+}
 
 } // namespace iwd2r::ieex

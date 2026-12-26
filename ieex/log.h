@@ -8,7 +8,9 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <map>
+#include <mutex>
 #include <ostream>
 #include <string>
 #include <utility>
@@ -30,7 +32,11 @@ public:
     // Returns true the first time (kind, key) is seen.
     bool note(const std::string& kind, const std::string& key, const std::string& detail,
         const std::string& site);
-    void info(const std::string& line) { lines_.push_back(line); }
+    // Safe from both engine threads, like note() and count().
+    void info(const std::string& line);
+
+    // Called for each entry's first occurrence.
+    std::function<void(const LogEntry&)> on_first;
 
     const std::vector<std::string>& lines() const { return lines_; }
     std::vector<const LogEntry*> entries() const; // first-occurrence order
@@ -41,6 +47,7 @@ private:
     std::map<std::pair<std::string, std::string>, LogEntry> map_;
     std::vector<std::string> lines_;
     std::uint64_t next_ = 0;
+    mutable std::recursive_mutex mutex_;
 };
 
 std::string json_escape(const std::string& s);

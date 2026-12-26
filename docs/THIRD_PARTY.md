@@ -153,9 +153,9 @@ Ownership of the "Custom DLL Fixes & Changes v1.5.0 by MindChild" material, whic
 
 **Credits.** IWD2EE's readme credits the project as follows. Chris Dix (@semiticgoddess) started the IWD2EE project, brought the team together, did the first half of its components and most of the writing, including NPC dialogue. @OlvynChuru created the second half of the components, all the new items and almost all the new spells and feats, the encounter and AI changes, and the Lua functions that are called by the new opcodes. @Bubb created most of the base functions and the new opcodes, and quality-of-life features including quickloot, faster loading times and built-in widescreen. @mrfearless created the IEex loader. @kjeron created WeiDU functions used by the installer; @CamDawg revised WeiDU files to run faster; @mleduque fixed an installer command for Linux. The readme also thanks the over 300 playtesters. `mod/iwd2ee/README.md` gives the Lua's authors file by file.
 
-## IEex prototype (IWD2R_IWD2EE, off by default)
+## IEex runtime (IWD2R_IWD2EE, off by default)
 
-The IEex feasibility prototype (`ieex/`, [docs/ieex/inventory.md](ieex/inventory.md)) embeds LuaJIT to run IWD2EE's IEex scripts. It is built only with `-DIWD2R_IWD2EE=ON` (the `linux-gcc-iwd2ee` preset), together with the vendored LuaJIT below; a default build compiles neither, and the game never links it.
+The IEex runtime (`ieex/`, [docs/iwd2ee.md](iwd2ee.md), [docs/ieex/inventory.md](ieex/inventory.md)) embeds LuaJIT to run IWD2EE's rules, written by Bubb and OlvynChuru, on the interface of Bubb's IEex. It is built only with `-DIWD2R_IWD2EE=ON` (the `linux-gcc-iwd2ee` preset), together with the vendored LuaJIT below; a default build compiles neither, and its game does not link it.
 
 | Our files | From | Licence |
 |---|---|---|
@@ -164,4 +164,4 @@ The IEex feasibility prototype (`ieex/`, [docs/ieex/inventory.md](ieex/inventory
 
 LuaJIT is used rather than PUC Lua because IWD2EE ships LuaJIT 2.0.5 (`lua51.dll`): its scripts are Lua 5.1 with LuaJIT's `bit` library, and LuaJIT 2.1's `math.random` gives 2.0.5's sequence for the same seed (`ieex/test_ieex.cpp` pins three seeds). `third_party/luajit/CMakeLists.txt` builds it with LuaJIT's own Makefile and `-ffp-contract=off`, which keeps that true on FMA targets such as arm64.
 
-The prototype reads IWD2EE's IEex Lua at run time from a folder the user names (`iwd2r_ieex_boot --override`, `IWD2R_IWD2EE_OVERRIDE` for the test).
+The game reads the Lua of `mod/iwd2ee/` (above), plus the three files IWD2EE's installer writes into the player's own `override` folder. The separate test program reads it from a folder the user names (`iwd2r_ieex_boot --override`, `IWD2R_IWD2EE_OVERRIDE` for the test).

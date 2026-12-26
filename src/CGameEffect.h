@@ -2041,6 +2041,7 @@ class CGameEffectInvokeLua : public CGameEffectIWD2EEInert {
 public:
     CGameEffectInvokeLua(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
+    BOOL ApplyEffect(CGameSprite* pSprite) override;
 };
 
 // IEex_Opcode_Patch.lua:170-266 (IWD2EE 60de546) gives ModifyData only

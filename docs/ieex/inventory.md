@@ -125,6 +125,8 @@ The real disagreements are 2-byte alignment drifts that the exe settles in IEexH
 
 ## 6. The prototype
 
+This section describes the separate test program `iwd2r_ieex_boot`. The same runtime now runs inside the engine, without the exe image and without the patch files: [docs/iwd2ee.md](../iwd2ee.md).
+
 `ieex/` (built with `-DIWD2R_IWD2EE=ON`) is a LuaJIT 2.1 host (`third_party/luajit`, the Lua 5.1 C API, LuaJIT's own `bit`; `tonumber(s, base)` is wrapped to keep a 32-bit `strtoul`, as on Win32) that implements IEex.dll's six functions, the assembled natives, IEexHelper's Lua API (bridges reimplemented) and the loader labels, over a virtual 32-bit address space:
 
 - The original exe's image (read as data with `--exe`) at 0x400000. Writes to it are journaled as patches, never applied: they are the hook list.

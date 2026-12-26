@@ -703,6 +703,9 @@ end
 -- have to take place to make that happen.
 IEex_AbsoluteOnce("IEex_GetLuaState", function()
 
+	-- iwd2r: the runtime makes the async state (ieex/runtime.cpp)
+	if IEex_iwd2r then return end
+
 	-- Rest of special async globals in IEex_Core_Patch
 	IEex_AsyncState = IEex_Call(IEex_Label("_luaL_newstate"), {}, nil, 0x0)
 	IEex_Call(IEex_Label("_luaL_openlibs"), {IEex_AsyncState}, nil, 0x4)
@@ -751,6 +754,9 @@ IEex_AbsoluteOnce("IEex_GetLuaState", function()
 end)
 
 function IEex_WriteDelayedPatches()
+
+	-- iwd2r: machine code; the feat hooks become seams (docs/iwd2ee.md)
+	if IEex_iwd2r then return end
 
 	if IEex_Vanilla then return end
 

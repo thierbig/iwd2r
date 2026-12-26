@@ -8,6 +8,7 @@ namespace iwd2r::ieex {
 bool Log::note(const std::string& kind, const std::string& key, const std::string& detail,
     const std::string& site)
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto [it, fresh] = map_.try_emplace({ kind, key });
     LogEntry& e = it->second;
     if (fresh) {
@@ -18,11 +19,23 @@ bool Log::note(const std::string& kind, const std::string& key, const std::strin
         e.order = next_++;
     }
     ++e.count;
+    if (fresh && on_first)
+        on_first(e);
     return fresh;
+}
+
+void Log::info(const std::string& line)
+{
+    // The boot's output is what is looked at; a game session must not grow
+    // this for ever.
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (lines_.size() < 20000)
+        lines_.push_back(line);
 }
 
 std::vector<const LogEntry*> Log::entries() const
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     std::vector<const LogEntry*> out;
     out.reserve(map_.size());
     for (const auto& kv : map_)
@@ -33,6 +46,7 @@ std::vector<const LogEntry*> Log::entries() const
 
 std::uint64_t Log::count(const std::string& kind) const
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     std::uint64_t n = 0;
     for (const auto& kv : map_)
         if (kv.first.first == kind)
@@ -76,6 +90,7 @@ std::string json_escape(const std::string& s)
 
 void Log::write_jsonl(std::ostream& out) const
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     for (const LogEntry* e : entries()) {
         out << "{\"kind\":\"" << json_escape(e->kind) << "\",\"key\":\"" << json_escape(e->key)
             << "\",\"count\":" << e->count << ",\"order\":" << e->order << ",\"site\":\""

@@ -26,6 +26,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -51,6 +52,14 @@ struct Options {
     bool keep_going = true;
     // Echo the Lua's print() output to stdout.
     bool echo = false;
+    // Inside the engine (ieex/engine_host.cpp): no exe image and no patch
+    // files. override_dir holds iwd2r's copy of the Lua (mod/iwd2ee/
+    // ieex_override), boot_dir iwd2r's own bootstrap (mod/iwd2ee/iwd2r), and
+    // install_dir the install's override folder, for the three files WeiDU
+    // writes per install.
+    bool engine = false;
+    std::string boot_dir;
+    std::string install_dir;
 };
 
 class Runtime {
@@ -76,6 +85,29 @@ public:
     // The vanilla boot: M__IEex.lua as IEex.dll runs it. Returns whether
     // the Lua reached "IEex startup completed successfully!".
     bool boot();
+    // The engine's boot: iwd2r's Boot.lua in the sync state, then in a second,
+    // async state (IEex's `_g_lua_async`), both on the calling thread. No
+    // patch file runs. True when both reached their end.
+    bool boot_engine();
+    bool boot_engine_async();
+    // The engine thread the calling thread is, as IEex_GetCurrentThread
+    // tells the Lua: 1 the main (sync) thread, 2 the game (async) thread.
+    static void set_thread(int id);
+    // Calls the global Lua function `name` with numbers in the state `which`
+    // (0 sync, 1 async), protected; an error is logged (lua-error) and
+    // returned as false. `results` receives as many numbers as it has room
+    // for.
+    bool call_global(int which, const std::string& name, const std::vector<std::uint32_t>& args,
+        std::vector<std::uint32_t>* results = nullptr);
+    // call_global in the async state with arguments made inside the entry,
+    // as views must be to stay fresh for it.
+    bool call_effect(const std::string& name, const std::function<void(std::vector<std::uint32_t>&)>& args);
+    // `return <expr>` in that state, as text; false with the error text.
+    bool eval(int which, const std::string& expr, std::string* out);
+    // How a call through a vtable slot of `this` is made (slot offset in the
+    // exe's vtable, arguments, ecx).
+    using VcallFn = std::function<std::uint32_t(Runtime&, std::uint32_t slot, const Args&, std::uint32_t ecx)>;
+    void bind_vcall(VcallFn fn) { vcall_ = std::move(fn); }
     // Binds every native (IEex.dll's, the assembled ones, IEexHelper's) in
     // the sync state at once, the state the boot reaches after
     // IEex_Common_Patch / IEex_Helper_Patch: for tests that drive the API
@@ -106,11 +138,13 @@ public:
     std::uint32_t call(Addr a, const Args& args, std::uint32_t ecx);
 
     lua_State* state_for(Addr handle) const;
-    void set_current(lua_State* L) { cur_ = L; }
+    void set_current(lua_State* L);
 
 private:
     lua_State* new_state();
     void install_natives();
+    void expose_all_in(lua_State* L);
+    bool boot_state(lua_State* L, const char* which);
     void install_helper_natives(lua_State* L);
     void install_dll_procs();
     std::string resolve(const std::string& name) const;
@@ -119,7 +153,10 @@ private:
     Log log_;
     Vas vas_;
     lua_State* L_ = nullptr; // the sync state
-    lua_State* cur_ = nullptr; // the state whose native is running
+    lua_State* async_ = nullptr; // the engine boot's async state
+    std::recursive_mutex state_mutex_[2];
+    mutable std::recursive_mutex mutex_; // labels
+    VcallFn vcall_;
     std::vector<lua_State*> owned_;
     std::map<Addr, lua_State*> states_; // _g_lua / IEex_AsyncState handles
     std::map<Addr, std::pair<std::string, CallFn>> calls_; // exe functions

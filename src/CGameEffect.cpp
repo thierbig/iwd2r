@@ -33,6 +33,9 @@
 #include <cstdio>
 #include <list>
 #include <string>
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // NOTE: Not used. It does not include many effects. Formatting is odd.
 //
@@ -19461,6 +19464,16 @@ CGameEffect* CGameEffectInvokeLua::Copy()
     delete effect;
     copy->CopyFromBase(this);
     return copy;
+}
+
+// IEex_Opcode_Patch.lua:104-167: the async state's Lua function named by
+// m_res gets the effect and the creature; TRUE whatever it did.
+BOOL CGameEffectInvokeLua::ApplyEffect(CGameSprite* pSprite)
+{
+    if (::iwd2ee::g_iwd2eeActive) {
+        ::iwd2ee::InvokeLua(this, pSprite);
+    }
+    return TRUE;
 }
 
 CGameEffectModifyData::CGameEffectModifyData(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)

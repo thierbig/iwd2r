@@ -37,3 +37,16 @@ target_link_libraries(iwd2r_ieex_tests PRIVATE iwd2r_ieex iwd2r_compat iwd2r_pla
     Catch2::Catch2WithMain)
 iwd2r_strict_warnings(iwd2r_ieex_tests)
 catch_discover_tests(iwd2r_ieex_tests TEST_PREFIX "ieex: " PROPERTIES TIMEOUT 300)
+
+# mod/iwd2ee's Lua is as released, or listed in EDITS.tsv.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME "ieex: mod/iwd2ee edits are listed"
+    COMMAND Python3::Interpreter -I "${PROJECT_SOURCE_DIR}/tools/ieex/check_edits.py")
+# The runtime in the engine on a real IWD2EE save; skipped unless
+# IWD2R_TEST_IWD2EE names an install (it is only read).
+if(NOT WIN32)
+    add_test(NAME "iwd2ee: a save's party is read from Lua"
+        COMMAND Python3::Interpreter -I "${PROJECT_SOURCE_DIR}/tools/iwd2ee_boot.py" --from-test
+            --exe "$<TARGET_FILE:iwd2r>")
+    set_tests_properties("iwd2ee: a save's party is read from Lua" PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+endif()

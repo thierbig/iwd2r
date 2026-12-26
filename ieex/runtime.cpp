@@ -19,6 +19,10 @@ namespace {
 
     const char* const kRegistryKey = "iwd2r_ieex_runtime";
 
+    // Each engine thread runs its own Lua state.
+    thread_local lua_State* t_current = nullptr; // the state whose native is running
+    thread_local int t_thread = 1; // IEex_GetCurrentThread's answer
+
     std::string hex(std::uint64_t v)
     {
         char buf[24];
@@ -439,6 +443,10 @@ namespace {
 
     int l_get_current_thread(lua_State* L)
     {
+        if (rt(L).options().engine) {
+            push_s32(L, static_cast<std::uint32_t>(t_thread));
+            return 1;
+        }
         lua_getglobal(L, "IEex_InAsyncState");
         const bool async = lua_toboolean(L, -1);
         lua_pop(L, 1);
@@ -592,6 +600,33 @@ namespace {
 
     // -- IEexHelper's Lua functions ------------------------------------------------
 
+    std::recursive_mutex& holder_mutex()
+    {
+        static std::recursive_mutex m;
+        return m;
+    }
+
+    // IEexHelper's named locks (GetOrCreateGlobalLock), by name or handle.
+    std::recursive_mutex& named_lock(lua_State* L)
+    {
+        static std::map<std::string, std::recursive_mutex> locks;
+        const std::string key = lua_type(L, 1) == LUA_TNUMBER ? rt(L).label_name(to_u32(L, 1))
+                                                              : std::string("lock:") + luaL_checkstring(L, 1);
+        std::lock_guard<std::recursive_mutex> lock(holder_mutex());
+        return locks[key];
+    }
+
+    int h_lock_global(lua_State* L)
+    {
+        named_lock(L).lock();
+        return 0;
+    }
+    int h_unlock_global(lua_State* L)
+    {
+        named_lock(L).unlock();
+        return 0;
+    }
+
     std::map<std::string, std::uint64_t>& micro_holders()
     {
         static std::map<std::string, std::uint64_t> m;
@@ -605,23 +640,33 @@ namespace {
     }
     int h_store_micro(lua_State* L)
     {
-        micro_holders()[luaL_checkstring(L, 1)] = micros();
+        const std::string key = luaL_checkstring(L, 1);
+        std::lock_guard<std::recursive_mutex> lock(holder_mutex());
+        micro_holders()[key] = micros();
         return 0;
     }
     int h_assign_micro(lua_State* L)
     {
-        micro_holders()[luaL_checkstring(L, 1)] = micro_holders()[luaL_checkstring(L, 2)];
+        const std::string key = luaL_checkstring(L, 1);
+        const std::string other = luaL_checkstring(L, 2);
+        std::lock_guard<std::recursive_mutex> lock(holder_mutex());
+        micro_holders()[key] = micro_holders()[other];
         return 0;
     }
     int h_exists_micro(lua_State* L)
     {
-        lua_pushboolean(L, micro_holders().count(luaL_checkstring(L, 1)) > 0);
+        const std::string key = luaL_checkstring(L, 1);
+        std::lock_guard<std::recursive_mutex> lock(holder_mutex());
+        lua_pushboolean(L, micro_holders().count(key) > 0);
         return 1;
     }
     int h_diff_micro(lua_State* L)
     {
+        const std::string key = luaL_checkstring(L, 1);
+        const std::string other = luaL_checkstring(L, 2);
+        std::lock_guard<std::recursive_mutex> lock(holder_mutex());
         auto& m = micro_holders();
-        lua_pushnumber(L, static_cast<lua_Number>(static_cast<std::int64_t>(m[luaL_checkstring(L, 1)]) - static_cast<std::int64_t>(m[luaL_checkstring(L, 2)])));
+        lua_pushnumber(L, static_cast<lua_Number>(static_cast<std::int64_t>(m[key]) - static_cast<std::int64_t>(m[other])));
         return 1;
     }
     int h_sleep(lua_State* L)
@@ -629,7 +674,6 @@ namespace {
         std::this_thread::sleep_for(std::chrono::milliseconds(to_u32(L, 1)));
         return 0;
     }
-    int h_noop(lua_State*) { return 0; }
     int h_lock_handle(lua_State* L)
     {
         push_s32(L, rt(L).native_label(std::string("lock:") + luaL_checkstring(L, 1)));
@@ -718,7 +762,9 @@ Runtime::Runtime(const Options& o)
     vas_.site = [this] { return site(); };
     if (!opt_.exe_path.empty() && !vas_.load_exe_image(opt_.exe_path))
         log_.note("setup", "exe-image", "could not read " + opt_.exe_path + " as the IWD2 PE32 image", "");
-    if (!vas_.has_exe_image())
+    if (opt_.engine)
+        vas_.set_engine_mode();
+    else if (!vas_.has_exe_image())
         log_.note("setup", "no-exe-image",
             "exe reads return zeros: IEex's checks of the bytes it patches see nothing", "");
     label_region_ = vas_.alloc(0x40000, RegionKind::Native, "native labels");
@@ -730,10 +776,16 @@ Runtime::Runtime(const Options& o)
 
 Runtime::~Runtime()
 {
+    if (std::find(owned_.begin(), owned_.end(), t_current) != owned_.end())
+        t_current = nullptr;
     for (lua_State* L : owned_)
         lua_close(L);
     reset_bridges();
 }
+
+void Runtime::set_current(lua_State* L) { t_current = L; }
+
+void Runtime::set_thread(int id) { t_thread = id; }
 
 lua_State* Runtime::state_for(Addr handle) const
 {
@@ -743,6 +795,7 @@ lua_State* Runtime::state_for(Addr handle) const
 
 Addr Runtime::native_label(const std::string& name, CallFn fn)
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto it = label_by_name_.find(name);
     if (it != label_by_name_.end()) {
         if (fn)
@@ -751,6 +804,8 @@ Addr Runtime::native_label(const std::string& name, CallFn fn)
     }
     const Addr a = label_region_ + label_next_;
     label_next_ += 0x10;
+    if (label_next_ >= 0x40000)
+        log_.note("setup", "labels-exhausted", name, "");
     label_by_name_[name] = a;
     labels_[a] = { name, std::move(fn) };
     return a;
@@ -758,6 +813,7 @@ Addr Runtime::native_label(const std::string& name, CallFn fn)
 
 std::string Runtime::label_name(Addr a) const
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto it = labels_.find(a);
     return it == labels_.end() ? std::string() : it->second.first;
 }
@@ -771,8 +827,8 @@ std::string Runtime::site(bool patch) const
 {
     lua_Debug ar;
     std::string first;
-    lua_State* L = cur_ ? cur_ : L_;
-    for (int level = 0; lua_getstack(L, level, &ar); ++level) {
+    lua_State* L = t_current ? t_current : (opt_.engine ? nullptr : L_);
+    for (int level = 0; L && lua_getstack(L, level, &ar); ++level) {
         if (!lua_getinfo(L, "Sl", &ar) || ar.currentline <= 0 || ar.source[0] != '@')
             continue;
         std::string src = ar.source + 1;
@@ -792,11 +848,22 @@ std::string Runtime::site(bool patch) const
 
 std::uint32_t Runtime::call(Addr a, const Args& args, std::uint32_t ecx)
 {
-    auto l = labels_.find(a);
-    if (l != labels_.end()) {
-        if (l->second.second)
-            return l->second.second(*this, args, ecx);
-        log_.note("label-unbound", l->second.first, "IEex_Call of a native label this host does not implement",
+    if (a >= kVcallBase && a < kVcallBase + 0x1000 && vcall_)
+        return vcall_(*this, a - kVcallBase, args, ecx);
+    CallFn label;
+    bool is_label = false;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        auto l = labels_.find(a);
+        if (l != labels_.end()) {
+            is_label = true;
+            label = l->second.second;
+        }
+    }
+    if (is_label) {
+        if (label)
+            return label(*this, args, ecx);
+        log_.note("label-unbound", label_name(a), "IEex_Call of a native label this host does not implement",
             site());
         return 0;
     }
@@ -816,9 +883,17 @@ std::string Runtime::resolve(const std::string& name) const
     const auto slash = base.find_last_of("/\\");
     if (slash != std::string::npos)
         base = base.substr(slash + 1);
+    const std::string want = lower(base);
+    const std::string* dir = &opt_.override_dir;
+    if (opt_.engine) {
+        if (want == "ieex_ini.lua" || want == "ieex_weidu.lua" || want == "ieex_tra.lua")
+            dir = &opt_.install_dir;
+        else if (want.rfind("iwd2r_", 0) == 0)
+            dir = &opt_.boot_dir;
+    }
     std::error_code ec;
-    for (const auto& e : std::filesystem::directory_iterator(opt_.override_dir, ec)) {
-        if (lower(e.path().filename().string()) == lower(base))
+    for (const auto& e : std::filesystem::directory_iterator(*dir, ec)) {
+        if (lower(e.path().filename().string()) == want)
             return e.path().string();
     }
     return std::string();
@@ -871,13 +946,13 @@ end
 
 bool Runtime::run_file(lua_State* L, const std::string& name)
 {
-    lua_State* const saved = cur_;
-    cur_ = L;
+    lua_State* const saved = t_current;
+    t_current = L;
     struct Restore {
         lua_State*& cur;
         lua_State* saved;
         ~Restore() { cur = saved; }
-    } restore { cur_, saved };
+    } restore { t_current, saved };
     const std::string path = resolve(name);
     if (path.empty()) {
         log_.note("file-missing", name, "dofile target not in " + opt_.override_dir, site());
@@ -944,13 +1019,125 @@ bool Runtime::boot()
     return completed_;
 }
 
-void Runtime::expose_all()
+void Runtime::expose_all() { expose_all_in(L_); }
+
+void Runtime::expose_all_in(lua_State* L)
 {
     for (const Native& n : kNatives) {
-        lua_pushcfunction(L_, n.f);
-        lua_setglobal(L_, n.name);
+        lua_pushcfunction(L, n.f);
+        lua_setglobal(L, n.name);
     }
-    install_helper_natives(L_);
+    install_helper_natives(L);
+}
+
+bool Runtime::boot_state(lua_State* L, const char* which)
+{
+    expose_all_in(L);
+    lua_pushstring(L, which);
+    lua_setglobal(L, "iwd2r_state");
+    const std::uint64_t errors = log_.count("lua-error") + log_.count("lua-syntax") + log_.count("file-missing");
+    return run_file(L, "iwd2r_Boot.lua")
+        && log_.count("lua-error") + log_.count("lua-syntax") + log_.count("file-missing") == errors;
+}
+
+bool Runtime::boot_engine()
+{
+    std::lock_guard<std::recursive_mutex> lock(state_mutex_[0]);
+    Vas::Entry entry(vas_, 0);
+    return boot_state(L_, "sync");
+}
+
+bool Runtime::boot_engine_async()
+{
+    std::lock_guard<std::recursive_mutex> lock(state_mutex_[1]);
+    if (!async_) {
+        async_ = new_state();
+        states_[native_label("_g_lua_async")] = async_;
+    }
+    Vas::Entry entry(vas_, 1);
+    return boot_state(async_, "async");
+}
+
+namespace {
+    // The Lua stack, the running state and the view epoch of one entry.
+    struct StateScope {
+        lua_State* L;
+        int top;
+        lua_State* saved;
+        explicit StateScope(lua_State* l)
+            : L(l)
+            , top(lua_gettop(l))
+            , saved(t_current)
+        {
+            t_current = l;
+        }
+        ~StateScope()
+        {
+            lua_settop(L, top);
+            t_current = saved;
+        }
+    };
+} // namespace
+
+bool Runtime::call_global(int which, const std::string& name, const std::vector<std::uint32_t>& args,
+    std::vector<std::uint32_t>* results)
+{
+    lua_State* L = which ? async_ : L_;
+    if (!L)
+        return false;
+    std::lock_guard<std::recursive_mutex> lock(state_mutex_[which]);
+    Vas::Entry entry(vas_, which);
+    StateScope scope(L);
+    lua_getglobal(L, "debug");
+    lua_getfield(L, -1, "traceback");
+    lua_getglobal(L, name.c_str());
+    if (!lua_isfunction(L, -1)) {
+        log_.note("lua-undefined", name, "called by the engine, defined by no Lua file", "");
+        return false;
+    }
+    for (std::uint32_t a : args)
+        push_s32(L, a);
+    const int want = results ? static_cast<int>(results->size()) : 0;
+    if (lua_pcall(L, static_cast<int>(args.size()), want, scope.top + 2) != LUA_OK) {
+        const char* e = lua_tostring(L, -1);
+        const std::string err = e ? e : "?";
+        log_.note("lua-error", name + ": " + first_line(err), err, "");
+        return false;
+    }
+    for (int i = 0; i < want; ++i)
+        (*results)[static_cast<std::size_t>(i)] = to_u32(L, i - want);
+    return true;
+}
+
+bool Runtime::call_effect(const std::string& name, const std::function<void(std::vector<std::uint32_t>&)>& args)
+{
+    std::lock_guard<std::recursive_mutex> lock(state_mutex_[1]);
+    Vas::Entry entry(vas_, 1);
+    std::vector<std::uint32_t> a;
+    args(a);
+    return call_global(1, name, a);
+}
+
+bool Runtime::eval(int which, const std::string& expr, std::string* out)
+{
+    lua_State* L = which ? async_ : L_;
+    if (!L) {
+        *out = "no such Lua state";
+        return false;
+    }
+    std::lock_guard<std::recursive_mutex> lock(state_mutex_[which]);
+    Vas::Entry entry(vas_, which);
+    StateScope scope(L);
+    const std::string code = "return tostring(" + expr + ")";
+    if (luaL_loadbuffer(L, code.data(), code.size(), "=eval") != LUA_OK || lua_pcall(L, 0, 1, 0) != LUA_OK) {
+        const char* e = lua_tostring(L, -1);
+        *out = e ? e : "?";
+        log_.note("lua-error", "eval: " + first_line(*out), *out, "");
+        return false;
+    }
+    const char* s = lua_tostring(L, -1);
+    *out = s ? s : "";
+    return true;
 }
 
 bool Runtime::start_async()
@@ -958,7 +1145,7 @@ bool Runtime::start_async()
     // Seam 1, exe 0x7901FE (CChitin::InitInstance, before its
     // CreateThreadWrapper call 0x7E9429 starts the game thread): IEex_Core_Patch.lua makes it call
     // IEex_Extern_CreateAsyncState() in the sync state.
-    cur_ = L_;
+    t_current = L_;
     lua_getglobal(L_, "debug");
     lua_getfield(L_, -1, "traceback");
     lua_remove(L_, -2);
@@ -993,7 +1180,7 @@ bool Runtime::start_async()
     }
     if (!run_file(A, "override\\IEex_Async.lua"))
         return false;
-    cur_ = A;
+    t_current = A;
     lua_getglobal(A, "debug");
     lua_getfield(A, -1, "traceback");
     lua_remove(A, -2);
@@ -1007,7 +1194,7 @@ bool Runtime::start_async()
         lua_pop(A, 1);
     }
     lua_pop(A, 1);
-    cur_ = nullptr;
+    t_current = nullptr;
     // IEex_Async.lua's last act: the sync thread may run on
     lua_getglobal(L_, "IEex_AsyncInitialLock");
     const Addr lock = to_u32(L_, -1);
@@ -1148,8 +1335,8 @@ void Runtime::install_helper_natives(lua_State* L)
         { "IEex_Helper_ExistsMicroseconds", h_exists_micro },
         { "IEex_Helper_GetMicrosecondsDiff", h_diff_micro },
         { "IEex_Helper_Sleep", h_sleep },
-        { "IEex_Helper_LockGlobal", h_noop },
-        { "IEex_Helper_UnlockGlobal", h_noop },
+        { "IEex_Helper_LockGlobal", h_lock_global },
+        { "IEex_Helper_UnlockGlobal", h_unlock_global },
         { "IEex_Helper_GetOrCreateGlobalLock", h_lock_handle },
         { "IEex_Helper_GetGameDirectory", h_game_dir },
         { "IEex_Helper_DirectoryExists", h_dir_exists },
@@ -1234,7 +1421,7 @@ void Runtime::install_dll_procs()
         return static_cast<std::uint32_t>(v.size());
     };
     d["kernel32!writeprivateprofilestringa"] = [](Runtime& r, const Args& a, std::uint32_t) {
-        // (section, key, value, file): never write the user's INI from a probe
+        // (section, key, value, file): never write the player's INI from here
         std::string what;
         for (std::size_t i = 0; i < a.size() && i < 4; ++i)
             what += (i ? " | " : "") + (a[i] ? r.vas().read_cstring(a[i]) : std::string("(null)"));

@@ -19,12 +19,24 @@
 // pointee (registered on first sight). A 64-bit build therefore runs the
 // same Lua unchanged; so does a Win32 build whose layout drifted from the
 // exe, as far as the table's offsets are the exe's.
+//
+// An object keeps its view address for as long as it is the same object
+// (IEex keys its bridges by object address, in both Lua states), but a view
+// may be read or written only while it is fresh: its address was handed
+// out (read from a pointer, given to a callback or returned by a call)
+// during the current outermost entry into Lua. An address the Lua kept from
+// an earlier entry may name an object the engine has freed since; using it
+// reads zero and is logged as view-stale. Vas::Entry marks an entry.
+//
+// Both engine threads use one Vas: every public function takes its lock,
+// which is never held while engine or Lua code runs.
 #pragma once
 
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -37,7 +49,15 @@ using Addr = std::uint32_t;
 
 constexpr Addr kExeBase = 0x400000;
 constexpr Addr kExeEnd = 0xA21000;
+// All below 0x80000000: the Lua reads addresses as signed numbers and tests
+// them with `> 0`.
 constexpr Addr kSyntheticBase = 0x10000000;
+constexpr Addr kViewBase = 0x30000000;
+constexpr Addr kViewEnd = 0x7FF00000;
+// The view of a class's vtable: slot reads give kVcallBase + slot, which
+// Runtime::call dispatches on `this`.
+constexpr Addr kVtableBase = 0x0E000000;
+constexpr Addr kVcallBase = 0x0F000000;
 
 class Log;
 
@@ -57,6 +77,15 @@ struct Region {
     const ClassInfo* cls = nullptr; // Object: its layout (nullptr = flat)
     std::uint32_t count = 1; // Object: elements (a heap array)
     std::uint32_t flat_size = 0; // Object, flat: host bytes that may be read
+    const TypeDesc* elem = nullptr; // Object: an array of `count` pointers or CStrings
+    const TypeDesc* node = nullptr; // Object: a CPtrList node, and what its data is
+    bool is_node = false;
+    bool lazy_string = false; // Object, flat: measure the C string at first use
+    const std::type_info& (*dynamic)(const void*) = nullptr; // resolve cls at first use
+    const ClassInfo* static_cls = nullptr;
+    bool pinned = false; // never stale (this space owns the host object)
+    std::function<void()> dispose; // frees an adopted host object
+    std::uint64_t stamp[2] = { 0, 0 };
 };
 
 struct PatchByte {
@@ -68,6 +97,22 @@ struct PatchByte {
 class Vas {
 public:
     explicit Vas(Log& log);
+    ~Vas();
+
+    // One entry of Lua state `state` (0 sync, 1 async) on this thread:
+    // the outermost one starts a new freshness epoch for that state.
+    class Entry {
+    public:
+        Entry(Vas& v, int state);
+        ~Entry();
+        Entry(const Entry&) = delete;
+        Entry& operator=(const Entry&) = delete;
+
+    private:
+        Vas& vas_;
+        int saved_;
+        int state_;
+    };
 
     // The original exe's mapped image (section bytes at their RVAs). False
     // (and the image stays zero) when the file is not a PE32 for 0x400000.
@@ -87,6 +132,21 @@ public:
     // map_object at a chosen address inside a reserved hole (an engine
     // object embedded in one the host does not have: CChitin::cDimm).
     Addr map_object_at(Addr at, void* host, const ClassInfo* cls, const std::string& name);
+    // An engine object made by an adapter inside a block the Lua allocated
+    // (its exe-sized bytes cannot hold ours): the block's address becomes a
+    // view of `host`, never stale; free() or release_adopted() runs
+    // `dispose`. False when `at` is not the start of a heap block.
+    bool adopt(Addr at, void* host, const ClassInfo* cls, std::function<void()> dispose);
+    bool adopt_typed(Addr at, void* host, const TypeDesc* elem, std::function<void()> dispose);
+    // Ends an adoption (the Lua ran the object's destructor): the address
+    // is a plain zeroed block again.
+    bool release_adopted(Addr at);
+    // An object known by class name; its dynamic class when it has one.
+    template <class T>
+    Addr view_of(const T* host)
+    {
+        return to_view(host, type_desc<T*>());
+    }
     // A flat view of `size` host bytes (a C string, a scalar buffer).
     Addr map_flat(void* host, std::uint32_t size, const std::string& name);
     // The view address for a host pointer seen in a pointer member `t`: an
@@ -113,6 +173,10 @@ public:
     std::string read_cstring(Addr a, std::size_t max = 1 << 16);
     void write_bytes(Addr a, const void* p, std::size_t n);
 
+    // In the engine no exe image exists: a read of one that has no binding
+    // logs exe-read, a write exe-write, and neither has an effect.
+    void set_engine_mode() { refuse_exe_writes_ = true; }
+
     // Exe-image writes in order (the patch journal).
     const std::vector<PatchByte>& patches() const { return patches_; }
     // Where the Lua was when each patch byte was written (index-aligned).
@@ -126,15 +190,32 @@ private:
         std::uint8_t* rd, const std::uint8_t* wr, const std::string& path);
 
     std::uint32_t pointer_extent(const ClassInfo* c, const std::uint8_t* host, const char* member);
+    // The 32-bit value at `off` when one member holds exactly that dword.
+    bool fast_read32(Region& r, std::uint32_t off, std::uint32_t* v);
+    bool list_byte(const TypeDesc* t, std::uint8_t* host, std::uint32_t o, std::uint8_t* rd, const std::uint8_t* wr);
+    Addr node_view(const void* node, const TypeDesc* data);
+    void resolve(Region& r);
+    bool usable(Region& r);
+    void touch(Region& r);
+    bool fresh(const Region& r) const;
+    Region& new_view(const void* host, std::uint32_t reserve);
+    void drop(Addr base);
+    void collect_stale();
 
     Log& log_;
     std::uint32_t extent_hint_ = 0; // the pointer member being read: its array count
     std::vector<std::uint8_t> exe_;
     bool exe_loaded_ = false;
+    bool refuse_exe_writes_ = false;
     std::vector<PatchByte> patches_;
     std::map<Addr, std::unique_ptr<Region>> regions_; // by base
     std::unordered_map<const void*, Addr> host_views_; // host object -> view
     Addr next_ = kSyntheticBase;
+    Addr next_view_ = kViewBase;
+    std::multimap<std::uint32_t, Addr> free_heap_; // rounded size -> address
+    std::map<std::uintptr_t, Addr> host_blocks_; // our own blocks' bytes -> address
+    std::uint64_t epoch_[2] = { 0, 0 };
+    mutable std::recursive_mutex mutex_;
     // Pointer members are written a byte at a time (IEex_WriteDword is four
     // IEex_WriteByte calls): the bytes collect here until all four are in.
     struct Pending {

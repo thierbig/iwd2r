@@ -2,6 +2,9 @@
 
 --Disables favored classes, so all races can multiclass without experience penalties
 
+-- iwd2r: changes bytes of the exe; needs a seam (docs/iwd2ee.md)
+if IEex_iwd2r then return end
+
 IEex_DisableCodeProtection()
 
 IEex_WriteDword(0x7645AF, 0xC0E9)
