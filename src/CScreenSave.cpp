@@ -1106,7 +1106,7 @@ BOOL CScreenSave::DrawScreenShot(INT nSlot, const CRect& rArea, const CRect& rCl
 }
 
 // 0x65CAB0
-BOOL CScreenSave::DrawPortrait(USHORT nPortrait, INT nSlot, const CRect& rArea, const CRect& rClip)
+BOOL CScreenSave::DrawPortrait(USHORT nPortrait, INT nSlot, const CRect& rArea, const CRect rClip)
 {
     CVidBitmap vbPortrait(CResRef(""), g_pBaldurChitin->field_4A28);
 
