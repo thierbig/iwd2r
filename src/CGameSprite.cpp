@@ -12539,12 +12539,9 @@ void CGameSprite::AddKnownDivineSpells(const BYTE& nClass)
                         UTIL_ASSERT(FALSE);
                     }
 
-                    if (cSpell.pRes != NULL) {
+                    if (cSpell.pRes != NULL
+                        && (cSpell.GetNotUsableBy() & dwClassFlags) == 0) {
                         // FIXME: Calls `GetNotUsableBy` many times.
-                        if ((cSpell.GetNotUsableBy() & dwClassFlags) != 0) {
-                            continue;
-                        }
-
                         if ((cSpell.GetNotUsableBy() & 0x4) != 0
                             && IcewindMisc::IsGood(this)) {
                             continue;
@@ -12576,14 +12573,14 @@ void CGameSprite::AddKnownDivineSpells(const BYTE& nClass)
                             && !IcewindMisc::IsChaotic(this)) {
                             continue;
                         }
-
-                        // NOTE: Uninline.
-                        bool bResult = AddKnownSpell(nClass, nLevel, resRef, 0, 0, 0);
-
-                        // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
-                        // __LINE__: 21648
-                        UTIL_ASSERT(bResult == true);
                     }
+
+                    // NOTE: Uninline.
+                    bool bResult = AddKnownSpell(nClass, nLevel, resRef, 0, 0, 0);
+
+                    // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
+                    // __LINE__: 21648
+                    UTIL_ASSERT(bResult == true);
                 }
             }
         }
