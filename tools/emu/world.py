@@ -1326,6 +1326,10 @@ class World:
                              'conv': 'thiscall' if sig.thiscall else 'cdecl', 'nargs': n,
                              'pop': pop if self.side == 'orig' else (4 * n if sig.thiscall else 0),
                              'action': self.stub(sig, pop, want)})
+        for at in self.case.get('mute') or () if self.side == 'orig' else ():
+            pop = ret_pop(self.exe_path, at)   # what only the original does, a message to other players
+            self.m.add_stub({'name': 'muted', 'kind': 'code', 'addr': at, 'conv': 'thiscall', 'nargs': pop // 4, 'pop': pop,
+                             'action': lambda _m, _a: (0, None)})
         if self.side == 'ours':                # our handle for a stored pointer is the pointer here
             for name in ('iwd2r::MarshalPtr', 'iwd2r::UnmarshalPtr'):
                 for at, *_rest in our_functions(self.case['map']).get(name, ()):
@@ -2430,6 +2434,7 @@ def search(argv):
     ap.add_argument('--skip', default='')
     ap.add_argument('--low', default='', help='callee:n for a parameter the original reads as a word')
     ap.add_argument('--pure', default='', help='callees that answer the same question alike and are not recorded')
+    ap.add_argument('--mute', default='', help='addresses of the original left out: messages to other players')
     ap.add_argument('--wide', default='', help='argN of a BYTE that the original reads as a dword')
     ap.add_argument('--ret')
     ap.add_argument('--self', help='the receiver is this object, e.g. chitin.m_pObjectGame')
@@ -2463,6 +2468,8 @@ def search(argv):
             table['low'] = tuple(args.low.split(','))
         if args.pure:
             table['pure'] = tuple(args.pure.split(','))
+        if args.mute:
+            table['mute'] = tuple(int(x, 16) for x in args.mute.split(','))
         if args.ret:
             table['ret'] = args.ret
         if args.wide:
@@ -2605,7 +2612,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain') if table.get(k))
     if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
         at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
         more = f", ours=('map', {next(k for k, v in _publics(table['map']).items() if v + 0x400000 == at)!r})" + more
