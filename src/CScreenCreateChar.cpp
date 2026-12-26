@@ -9330,6 +9330,10 @@ BOOL CUIControlButtonCharGenHairSkinColor::Render(BOOL bForce)
         return FALSE;
     }
 
+    if (m_nRenderCount == 0 && !bForce) {
+        return FALSE;
+    }
+
     if (m_pPalette == NULL) {
         m_pPalette = new CVidPalette(CVidPalette::TYPE_RANGE);
 
@@ -9898,7 +9902,11 @@ void CUIControlScrollBarCharGenHatedRace::OnPageUp(DWORD nLines)
     // __LINE__: 15296
     UTIL_ASSERT(pCreateChar != NULL);
 
-    INT nStep = min(nLines, 11);
+    INT nStep = abs(static_cast<INT>(nLines));
+    if (nStep == 0) {
+        nStep = 11;
+    }
+
     INT nTopHatedRace = max(pCreateChar->m_nTopHatedRace - nStep, 0);
 
     if (nTopHatedRace != pCreateChar->m_nTopHatedRace) {
@@ -9921,7 +9929,11 @@ void CUIControlScrollBarCharGenHatedRace::OnPageDown(DWORD nLines)
     // __LINE__: 15334
     UTIL_ASSERT(pCreateChar != NULL);
 
-    INT nStep = min(nLines, 11);
+    INT nStep = abs(static_cast<INT>(nLines));
+    if (nStep == 0) {
+        nStep = 11;
+    }
+
     INT nTopHatedRace = min(pCreateChar->m_nTopHatedRace + nStep, 5);
 
     if (nTopHatedRace != pCreateChar->m_nTopHatedRace) {
