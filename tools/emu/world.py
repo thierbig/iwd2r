@@ -257,7 +257,8 @@ leaves_of = memo(leaves)
 
 
 class Sig:
-    __slots__ = ('addr', 'name', 'cls', 'ret', 'params', 'thiscall', 'ours', 'pop', 'static')
+    __slots__ = ('addr', 'name', 'cls', 'ret', 'params', 'thiscall', 'ours', 'pop', 'static',
+                 'ours_dec')
 
     def __repr__(self):
         return f'{self.ret} {self.name}({", ".join(self.params)})'
@@ -292,13 +293,28 @@ _DEF = re.compile(r'^(?P<ret>[\w:<>,&*\s]*?)\s*\b(?P<name>(?:\w+(?:<[^>]*>)?::)*
 
 
 @memo
-def labelled():
-    """{exe address: Sig} of every `// 0xADDR` definition under src/."""
+def labelled(sub=False):
+    """{exe address: Sig} of every `// 0xADDR` definition under src/.
+
+    With `sub` also the labels one level down (src/music, src/render) and the
+    top-level headers, and there indented labels count too (a few functions
+    live as declarations in headers, e.g. C2DArray::GetDefault).  search()
+    consults that tier only for a row address that has no top-level label,
+    so the stub set of every other case stays what it was.
+    """
     out = {}
-    for path in sorted(SRC.glob('*.cpp')) + sorted(SRC.glob('*.h')):
+    paths = sorted(SRC.glob('*.cpp')) + sorted(SRC.glob('*.h'))
+    if sub:
+        paths += sorted(SRC.glob('*.h')) + sorted(SRC.glob('*/*.cpp')) + sorted(SRC.glob('*/*.h'))
+    pat = re.compile(r'\s*// 0x([0-9A-Fa-f]{6})') if sub else re.compile(r'// 0x([0-9A-Fa-f]{6})')
+    for path in paths:
         lines = path.read_text(errors='replace').split('\n')
+        cls = ''
         for i, line in enumerate(lines):
-            m = re.fullmatch(r'// 0x([0-9A-Fa-f]{6})', line.rstrip())
+            c = re.match(r'(?:class|struct)\s+(\w+)', line)
+            if c:
+                cls = c[1] + '::'
+            m = pat.fullmatch(line.rstrip())
             if not m:
                 continue
             text, k = '', i + 1
@@ -319,6 +335,8 @@ def labelled():
                 continue
             sig = Sig()
             sig.addr, sig.name = int(m[1], 16), d['name'].strip()
+            if sub and '::' not in sig.name and cls:
+                sig.name = cls + sig.name      # header decls carry no class prefix
             if sig.addr >= 0x847000:
                 continue                       # data, see statics()
             sig.static = 'static' in d['ret'].split()
@@ -327,6 +345,7 @@ def labelled():
             sig.params = [param_type(p) for p in split_args(d['args'])]
             sig.cls = sig.name.rpartition('::')[0]
             sig.ours, sig.pop, sig.thiscall = None, None, bool(sig.cls)
+            sig.ours_dec = None
             out.setdefault(sig.addr, sig)
     return out
 
@@ -479,17 +498,23 @@ def ret_pop(path, va):
 
 
 @memo
-def signatures(exe_path, map_path):
+def signatures(exe_path, map_path, sub=False):
     """labelled() with our address and the bytes the callee pops filled in."""
     ours, out = our_functions(map_path), {}
-    for addr, sig in labelled().items():
+    for addr, sig in labelled(sub).items():
         cands = ours.get(sig.name.replace(' ', '')) or ours.get(sig.name + 'A') or []
+        multi = len({c[0] for c in cands}) > 1 if cands else False
         if len(cands) > 1:
             want = [_canon(p) for p in sig.params]
             exact = [c for c in cands if c[1] == want]
             cands = exact or [c for c in cands if len(c[1]) == len(want)] or cands
         if len(cands) == 1 or (cands and len({c[0] for c in cands}) == 1):
             sig.ours, _p, sig.thiscall = cands[0][:3]
+            # the friendly name is ambiguous in our map (true overloads): keep
+            # the chosen candidate's decorated name so write_case can pin it
+            # into the CASE -- run.resolve() matches it exactly, no ambiguity.
+            if multi:
+                sig.ours_dec = cands[0][3]
             if not sig.ret and sig.cls.split('::')[-1] != sig.name.split('::')[-1].lstrip('~'):
                 sig.ret = 'void'
         out[addr] = sig
@@ -627,6 +652,8 @@ class World:
         self.reads, self.globals, self.freed, self.nameless, self.first = [], [], set(), set(), {}
         self.pe = pe
         self.sigs = signatures(exe_path, map_path)
+        if self.case['exe'] not in self.sigs:      # a sub-tier row (see labelled(sub))
+            self.sigs = {**self.sigs, **signatures(exe_path, map_path, True)}
         self.exe_path = exe_path
         uc = m.uc
         uc.mem_map(VT_LO, VT_SZ)
@@ -1588,6 +1615,19 @@ IMPORTS = {
     'strpbrk': ('C', 2, lambda w, a: (next((a[0] + i for i, c in enumerate(w.lib.chars(a[0])) if c in w.lib.chars(a[1])), 0), None)),
     'CloseHandle': ('S', 1, _i_quiet), 'IsDBCSLeadByte': ('S', 1, _i_quiet),
     'malloc': ('C', 1, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),   # our strings' buffers
+    'realloc': ('C', 2, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
+    'HeapReAlloc': ('S', 4, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
+    'TlsGetValue': ('C', 1, lambda w, a: (0x15080000, None)),   # the CRT's errno slot
+    'TlsSetValue': ('C', 2, _i_quiet),
+    '_Mtx_trylock': ('C', 1, lambda w, a: (1, None)),
+    'CreateFileA': ('S', 7, lambda w, a: (0xFFFFFFFF, None)),   # INVALID_HANDLE_VALUE: no real files
+    # our CRT is static too; errno/console support calls of its read/write/tell
+    'SetLastError': ('S', 1, _i_quiet), 'GetLastError': ('S', 0, _i_quiet),
+    'GetFileType': ('S', 1, _i_quiet), 'GetConsoleMode': ('S', 2, _i_quiet),
+    # UCRT file functions ours imports; no real files exist -> -1 like the exe's own CRT
+    '_open': ('C', 2, lambda w, a: (0xFFFFFFFF, None)), '_close': ('C', 1, lambda w, a: (0xFFFFFFFF, None)),
+    '_write': ('C', 3, lambda w, a: (0xFFFFFFFF, None)), '_read': ('C', 3, lambda w, a: (0xFFFFFFFF, None)),
+    '_lseek': ('C', 3, lambda w, a: (0xFFFFFFFF, None)), '_tell': ('C', 1, lambda w, a: (0xFFFFFFFF, None)),
     'HeapAlloc': ('S', 3, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
     'GetProcessHeap': ('S', 0, lambda w, a: (1, None)),
     'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'GetTickCount#{w.next("GetTickCount")}') & 0xFFFFFFFF, None)),
@@ -1734,7 +1774,10 @@ PANEL_ID = re.compile(r'\.Get(?:Panel|Control)\((0x[0-9a-f]+)\)\.m_nID$')
 RUN_VIRTUAL = re.compile(r'::(GetSelectedCharacter|GetManager)$')
 
 # the original's own copies of C library functions
-EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E8317: 'sprintf', 0x7E7B8E: 'atol'}
+EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E8317: 'sprintf', 0x7E7B8E: 'atol',
+           0x7E9772: 'malloc', 0x7EA296: 'realloc',   # music/sound.cpp defaultMalloc/defaultRealloc thunks
+           0x7FA5A2: '_tell', 0x7F0A45: '_lseek', 0x7F0659: '_write', 0x7F0DE8: '_read',
+           0x7F5436: '_open', 0x7F01BB: '_close'}   # soundOpenData/soundWriteData/... CRT thunks
 
 # empty functions of the original that the linker folded with others of the
 # same shape (destroying a vector's plain elements ends in one of these)
@@ -1892,7 +1935,7 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
     if side == 'orig':
         _NOW['exe_path'] = exe_path
     table = dict(table, map=map_path, pe_ours=ours_pe)
-    sig = signatures(exe_path, map_path)[table['exe']]
+    sig = signatures(exe_path, map_path).get(table['exe']) or signatures(exe_path, map_path, True)[table['exe']]
     ret_size = World.sret(sig.ret)
     dwords = sum(stack_dwords(p) for p in sig.params) + (ret_size is not None)
     args = [(f'a{i}', blk_alloc(4), 4, 'val') for i in range(dwords)]
@@ -2011,7 +2054,7 @@ def search(argv):
     report = {}
     for text in args.addrs:
         va = int(text, 16)
-        sig = sigs[va]
+        sig = sigs[va] if va in sigs else signatures(str(run.DEFAULT_ORIG), map_path, True)[va]
         table = run.load_case(cases[va].stem, cases[va]).CASE if va in cases else None
         if not {'chitin_ours', 'base_ours'} <= set((table or {}).get('extra') or ()):     # none, or one written by hand
             table = case(va, sizes[va], sig.cls if sig.thiscall else None, sig.name)
@@ -2023,6 +2066,8 @@ def search(argv):
             table['wide'] = tuple(args.wide.split(','))
         if args.skip:
             table['skip'] = tuple(table.get('skip') or ()) + tuple(args.skip.split(','))
+        if args.emit and sig.ours_dec and table.get('ours') == sig.name:
+            table['ours'] = sig.ours_dec   # ambiguous ours name: pin the decorated one
         if sig.ours is None:
             print(f'{va:#x} {sig.name}: not found once in our map')
             report[text] = {'name': sig.name, 'status': 'nomap'}
@@ -2152,6 +2197,8 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
     more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'wide') if table.get(k))
+    if table.get('ours') not in (None, table['name']):
+        more += f', ours={table["ours"]!r}'
     out += [f'CASE = world.case(0x{va:X}, {table["size"]}, {table["object"]!r}, {table["name"]!r}{more})', '', 'SETS = {']
     for i, inp in enumerate(sets):
         body = f"{{'seed': {inp['seed']}"
