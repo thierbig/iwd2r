@@ -10217,7 +10217,8 @@ BOOL CGameEffectAIChange::ApplyEffect(CGameSprite* pSprite)
 {
     CAIObjectType type(pSprite->GetAIType());
     CAIObjectType liveType(pSprite->m_liveTypeAI);
-    CAIObjectType startType(pSprite->m_startTypeAI);
+    // The original starts from the live type here, not from m_startTypeAI.
+    CAIObjectType startType(pSprite->m_liveTypeAI);
 
     switch (m_dwFlags) {
     case 0:
