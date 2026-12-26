@@ -5027,7 +5027,7 @@ void CScreenStore::OnDoneButtonClick()
                     SelectGroupItem(field_14E2, TRUE);
 
                     // NOTE: Uninline.
-                    SetStoreItemCount(field_14E2, field_14DE);
+                    SetGroupItemCount(field_14E2, field_14DE);
 
                     // NOTE: Uninline.
                     UpdateGroupCost();

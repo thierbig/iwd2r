@@ -1,23 +1,137 @@
 """0x601CB0 CScreenConnection::AutoSelectServiceProvider, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 34 of the 68
+10 sets, found by the search in that module; they reach 65 of the 68
 basic blocks of the original.
-No set reaches the assertion at 0x602029. No set reaches 0x601D7F, 0x601D99,
-0x601DA6, 0x601DD3, 0x601DF0, 0x601E0D, 0x601E24, 0x601E38, 0x601E46, 0x601E55,
-0x601E5C, 0x601E65 (CNetwork::UnselectModemAddress), 0x601E6C
-(CNetwork::FindModemAddress), 0x601E78 (CNetwork::SelectModemAddress) and 18
-further blocks.
+No set reaches the assertion at 0x602029. No set reaches 0x601D4E.
+
+Without the fix (0x601EC7, no provider selects nothing; 0x601DB4, the number
+that is written back) the sets draw-0, draw-6 differ.
 """
 import world
 
 CASE = world.case(0x601CB0, 918, 'CScreenConnection', 'CScreenConnection::AutoSelectServiceProvider')
 
 SETS = {
-    'draw-0': {'seed': 27},
-    'draw-1': {'seed': 0},
-    'draw-2': {'seed': 944},
-    'draw-3': {'seed': 31},
-    'draw-4': {'seed': 37},
+    'draw-0': {'seed': 3, 'set': {
+        'chitin.field_110': 0,
+        'chitin.m_bStartUpConnect': 0,
+        'chitin.cNetwork.m_nTotalServiceProviders': 3,
+        'chitin.cNetwork.m_nModemAddress': 1,
+        'chitin.cNetwork.m_nSerialPort': 1,
+        'chitin.cNetwork.m_nSerialBaudRate': 9600,
+        'ini<Multiplayer.Last Protocol Used>': b'3',
+        'ini<Multiplayer.Modem Selected>': b'',
+        'ini<Multiplayer.Serial Port>': 2,
+        'ini<Multiplayer.Serial Baud>': 9600,
+    }},
+    'draw-1': {'seed': 4, 'set': {
+        'chitin.field_110': 0,
+        'chitin.m_bStartUpConnect': 0,
+        'chitin.cNetwork.m_nTotalServiceProviders': 3,
+        'chitin.cNetwork.m_nModemAddress': 1,
+        'chitin.cNetwork.m_nSerialPort': 1,
+        'chitin.cNetwork.m_nSerialBaudRate': 9600,
+        'ini<Multiplayer.Last Protocol Used>': b'4',
+        'ini<Multiplayer.Modem Selected>': b'A',
+        'ini<Multiplayer.Serial Port>': 1,
+        'ini<Multiplayer.Serial Baud>': 38400,
+    }},
+    'draw-2': {'seed': 5, 'set': {
+        'chitin.field_110': 0,
+        'chitin.m_bStartUpConnect': 0,
+        'chitin.cNetwork.m_nTotalServiceProviders': 3,
+        'chitin.cNetwork.m_nModemAddress': 1,
+        'chitin.cNetwork.m_nSerialPort': 1,
+        'chitin.cNetwork.m_nSerialBaudRate': 9600,
+        'ini<Multiplayer.Last Protocol Used>': b'3',
+        'ini<Multiplayer.Modem Selected>': b'A',
+        'ini<Multiplayer.Serial Port>': 1,
+        'ini<Multiplayer.Serial Baud>': 38400,
+    }},
+    'draw-3': {'seed': 2, 'set': {
+        'chitin.field_110': 0,
+        'chitin.m_bStartUpConnect': 0,
+        'chitin.cNetwork.m_nTotalServiceProviders': 3,
+        'chitin.cNetwork.m_nModemAddress': -1,
+        'chitin.cNetwork.m_nSerialPort': 2,
+        'chitin.cNetwork.m_nSerialBaudRate': 38400,
+        'ini<Multiplayer.Last Protocol Used>': b'1',
+        'ini<Multiplayer.Modem Selected>': b'',
+        'ini<Multiplayer.Serial Port>': 1,
+        'ini<Multiplayer.Serial Baud>': 38400,
+    }},
+    'draw-4': {'seed': 7, 'set': {
+        'chitin.field_110': 0,
+        'chitin.m_bStartUpConnect': 0,
+        'chitin.cNetwork.m_nTotalServiceProviders': 3,
+        'chitin.cNetwork.m_nModemAddress': 1,
+        'chitin.cNetwork.m_nSerialPort': 1,
+        'chitin.cNetwork.m_nSerialBaudRate': 9600,
+        'ini<Multiplayer.Last Protocol Used>': b'2',
+        'ini<Multiplayer.Modem Selected>': b'',
+        'ini<Multiplayer.Serial Port>': 2,
+        'ini<Multiplayer.Serial Baud>': 38400,
+    }},
+    'draw-5': {'seed': 0, 'set': {
+        'chitin.field_110': 0,
+        'chitin.m_bStartUpConnect': 0,
+        'chitin.cNetwork.m_nTotalServiceProviders': 3,
+        'chitin.cNetwork.m_nModemAddress': -1,
+        'chitin.cNetwork.m_nSerialPort': 1,
+        'chitin.cNetwork.m_nSerialBaudRate': 38400,
+        'ini<Multiplayer.Last Protocol Used>': b'0',
+        'ini<Multiplayer.Modem Selected>': b'A',
+        'ini<Multiplayer.Serial Port>': 1,
+        'ini<Multiplayer.Serial Baud>': 38400,
+    }},
+    'draw-6': {'seed': 1, 'set': {
+        'chitin.field_110': 0,
+        'chitin.m_bStartUpConnect': 0,
+        'chitin.cNetwork.m_nTotalServiceProviders': 3,
+        'chitin.cNetwork.m_nModemAddress': -1,
+        'chitin.cNetwork.m_nSerialPort': 1,
+        'chitin.cNetwork.m_nSerialBaudRate': 38400,
+        'ini<Multiplayer.Last Protocol Used>': b'3',
+        'ini<Multiplayer.Modem Selected>': b'',
+        'ini<Multiplayer.Serial Port>': 2,
+        'ini<Multiplayer.Serial Baud>': 38400,
+    }},
+    'draw-7': {'seed': 6, 'set': {
+        'chitin.field_110': 0,
+        'chitin.m_bStartUpConnect': 0,
+        'chitin.cNetwork.m_nTotalServiceProviders': 3,
+        'chitin.cNetwork.m_nModemAddress': -1,
+        'chitin.cNetwork.m_nSerialPort': 2,
+        'chitin.cNetwork.m_nSerialBaudRate': 9600,
+        'ini<Multiplayer.Last Protocol Used>': b'4',
+        'ini<Multiplayer.Modem Selected>': b'A',
+        'ini<Multiplayer.Serial Port>': 1,
+        'ini<Multiplayer.Serial Baud>': 9600,
+    }},
+    'draw-8': {'seed': 9, 'set': {
+        'chitin.field_110': 0,
+        'chitin.m_bStartUpConnect': 0,
+        'chitin.cNetwork.m_nTotalServiceProviders': 3,
+        'chitin.cNetwork.m_nModemAddress': 1,
+        'chitin.cNetwork.m_nSerialPort': 2,
+        'chitin.cNetwork.m_nSerialBaudRate': 9600,
+        'ini<Multiplayer.Last Protocol Used>': b'3',
+        'ini<Multiplayer.Modem Selected>': b'A',
+        'ini<Multiplayer.Serial Port>': 2,
+        'ini<Multiplayer.Serial Baud>': 38400,
+    }},
+    'draw-9': {'seed': 20, 'set': {
+        'chitin.field_110': 0,
+        'chitin.m_bStartUpConnect': 0,
+        'chitin.cNetwork.m_nTotalServiceProviders': 3,
+        'chitin.cNetwork.m_nModemAddress': 1,
+        'chitin.cNetwork.m_nSerialPort': 1,
+        'chitin.cNetwork.m_nSerialBaudRate': 38400,
+        'ini<Multiplayer.Last Protocol Used>': b'3',
+        'ini<Multiplayer.Modem Selected>': b'A',
+        'ini<Multiplayer.Serial Port>': 2,
+        'ini<Multiplayer.Serial Baud>': 38400,
+    }},
 }
 
 

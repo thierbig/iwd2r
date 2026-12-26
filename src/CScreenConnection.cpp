@@ -1913,7 +1913,7 @@ void CScreenConnection::OnDoneButtonClick()
         DismissPopup();
 
         m_nErrorState = 4;
-        m_strErrorText = 20273;
+        m_strErrorText = 20274; // 0x5FE52A, "Joining selected session ..."
         SummonPopup(19);
 
         pVidMode->m_bPointerEnabled = FALSE;
@@ -3472,10 +3472,11 @@ void CScreenConnection::HandleEMEvent(BYTE nEvent, BYTE nEventStage)
                 CString sIPAddress = g_pChitin->cNetwork.m_sIPAddress;
 
                 if (g_pChitin->cNetwork.m_bConnectionInitialized == TRUE) {
-                    g_pChitin->cNetwork.EnumerateSessions(FALSE, FALSE);
+                    g_pChitin->cNetwork.EnumerateSessions(m_bEnumeratingAsynchronous, FALSE);
                 }
 
-                int v1 = 10;
+                // Two passes without an address, six with one (0x600EB2-0x600FB8).
+                int v1 = 20;
                 if (sIPAddress != "") {
                     v1 = 60;
                 }
@@ -3783,6 +3784,9 @@ void CScreenConnection::AutoSelectServiceProvider()
         break;
     }
 
+    // A modem without a name clears m_nProtocol; the number read is what goes
+    // back to the ini file (0x601DB4, 0x601F10).
+    const INT nLastProtocol = m_nProtocol;
     if (m_nProtocol != 0) {
         INT nNewProvider = 0;
         switch (m_nProtocol) {
@@ -3853,14 +3857,15 @@ void CScreenConnection::AutoSelectServiceProvider()
             UTIL_ASSERT(FALSE);
         }
 
-        for (INT nIndex = 0; nIndex < pNetwork->m_nTotalServiceProviders; nIndex++) {
+        // Without a provider nothing is selected or written (0x601EC7).
+        for (INT nIndex = 0; nNewProvider != 0 && nIndex < pNetwork->m_nTotalServiceProviders; nIndex++) {
             INT nProvider;
             pNetwork->GetServiceProviderType(nIndex, nProvider);
             if (nProvider == nNewProvider) {
                 pNetwork->SelectServiceProvider(nIndex);
 
                 CString sNewLastProtocolUsed;
-                sNewLastProtocolUsed.Format("%d", m_nProtocol);
+                sNewLastProtocolUsed.Format("%d", nLastProtocol);
 
                 WritePrivateProfileStringA("Multiplayer",
                     "Last Protocol Used",

@@ -12,6 +12,9 @@
 CUIControlScrollBar::CUIControlScrollBar(CUIPanel* panel, UI_CONTROL_SCROLLBAR* controlInfo)
     : CUIControlBase(panel, &(controlInfo->base), 1)
 {
+    field_148 = 0;
+    field_4 = 1; // 0x4E4816, the constant at 0x84C899
+
     // NOTE: Uninline.
     m_cVidCell.SetResRef(CResRef(controlInfo->refBam), m_pPanel->m_pManager->m_bDoubleSize, FALSE, TRUE);
 
