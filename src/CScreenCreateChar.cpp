@@ -3871,24 +3871,28 @@ void CScreenCreateChar::CancelCreateChar()
 // 0x610850
 void CScreenCreateChar::RecallMemoryAbilities(BYTE& nSTR, BYTE& nDEX, BYTE& nCON, BYTE& nINT, BYTE& nWIS, BYTE& nCHR, INT& nExtra)
 {
-    if (m_nMemorySTR != -1) {
+    if (m_nMemorySTR != 0xFF) {
         nSTR = m_nMemorySTR;
     }
 
-    if (m_nMemoryDEX != -1) {
+    if (m_nMemoryDEX != 0xFF) {
         nDEX = m_nMemoryDEX;
     }
 
-    if (m_nMemoryCON != -1) {
+    if (m_nMemoryCON != 0xFF) {
         nCON = m_nMemoryCON;
     }
 
-    if (m_nMemoryINT != -1) {
+    if (m_nMemoryINT != 0xFF) {
         nINT = m_nMemoryINT;
     }
 
-    if (m_nMemoryWIS != -1) {
+    if (m_nMemoryWIS != 0xFF) {
         nWIS = m_nMemoryWIS;
+    }
+
+    if (m_nMemoryCHR != 0xFF) {
+        nCHR = m_nMemoryCHR;
     }
 
     if (m_nMemoryExtra >= 0) {
@@ -4846,7 +4850,7 @@ void CScreenCreateChar::DeleteCharacter()
     // __LINE__: 7288
     UTIL_ASSERT(pGame != NULL);
 
-    CGameSprite* pSprite;
+    CGameSprite* pSprite = NULL;
     BYTE rc;
     do {
         rc = pGame->GetObjectArray()->GetShare(GetSpriteId(),
@@ -4859,19 +4863,21 @@ void CScreenCreateChar::DeleteCharacter()
         pGame->GetObjectArray()->ReleaseShare(GetSpriteId(),
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
+    }
 
-        rc = pGame->GetObjectArray()->Delete(GetSpriteId(),
-            CGameObjectArray::THREAD_ASYNCH,
-            NULL,
-            INFINITE);
-        if (rc == CGameObjectArray::SUCCESS) {
-            if (pSprite != NULL) {
-                delete pSprite;
-            }
-            SetSpriteId(CGameObjectArray::INVALID_INDEX);
-        } else {
-            SetSpriteId(CGameObjectArray::INVALID_INDEX);
+    // The original deletes the object and forgets the id even when the share
+    // failed (0x613A94 jumps to the Delete at 0x613AB3).
+    rc = pGame->GetObjectArray()->Delete(GetSpriteId(),
+        CGameObjectArray::THREAD_ASYNCH,
+        NULL,
+        INFINITE);
+    if (rc == CGameObjectArray::SUCCESS) {
+        if (pSprite != NULL) {
+            delete pSprite;
         }
+        SetSpriteId(CGameObjectArray::INVALID_INDEX);
+    } else {
+        SetSpriteId(CGameObjectArray::INVALID_INDEX);
     }
 }
 
@@ -7328,12 +7334,12 @@ void CUIControlButtonCharGenAbilitiesRecall::OnLButtonClick(CPoint pt)
     } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
     if (rc == CGameObjectArray::SUCCESS) {
-        if (pCreateChar->m_nMemorySTR != -1
-            || pCreateChar->m_nMemoryDEX != -1
-            || pCreateChar->m_nMemoryCON != -1
-            || pCreateChar->m_nMemoryINT != -1
-            || pCreateChar->m_nMemoryWIS != -1
-            || pCreateChar->m_nMemoryCHR != -1
+        if (pCreateChar->m_nMemorySTR != 0xFF
+            || pCreateChar->m_nMemoryDEX != 0xFF
+            || pCreateChar->m_nMemoryCON != 0xFF
+            || pCreateChar->m_nMemoryINT != 0xFF
+            || pCreateChar->m_nMemoryWIS != 0xFF
+            || pCreateChar->m_nMemoryCHR != 0xFF
             || pCreateChar->m_nMemoryExtra >= 0) {
             CCreatureFileHeader* pBStats = &(pSprite->m_baseStats);
 
