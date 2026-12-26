@@ -1,0 +1,143 @@
+"""Several calls in a row on one side: build an object with its own
+constructor and setters, then ask it questions.
+
+The exe's std::set, std::map, std::vector and std::list (VC6) and ours
+(current MSVC) share no layout, so a case cannot plant one image for both.
+It can let each side build its own: Seq writes a small caller that makes the
+calls one after another, runs everything for real, and records what each call
+returned.  The containers are read back by content (`tree`, `chain`), never by
+address.
+
+    q = Seq(side, pe, addrs, ctx, {'ctor': 0x447B60, ...})
+    obj = q.block(0x40)
+    q.call('ctor', obj, 10, 1)
+    q.call('IsGeneric', obj, ret=lambda v: v & 0xFF)
+    q.see('types', lambda: q.tree(obj + q.at(8, 'CDamageReduction', 'm_damageTypes')))
+    return q.done()
+
+`addrs` holds `<name>_orig` / `<name>_ours` for every function called.
+"""
+import struct
+from pathlib import Path
+
+CODE_LO, CODE_SZ = 0x16000000, 0x10000
+RES_LO = CODE_LO + 0x8000
+EXE_NIL, EXE_NIL_REFS = 0x8D13F4, 0x8D13F8       # VC6: one nil node for every tree of a type
+
+
+def functions(**table):
+    """CASE['extra'] for {name: (exe address, our symbol)}."""
+    import lib_model
+    out = {f'{n}_orig': a for n, (a, _s) in table.items()}
+    out.update({f'{n}_ours': ('map', s) for n, (_a, s) in table.items()})
+    out.update(lib_model.extra('mem', 'mem_ours'))
+    out.update({'m_new1_ours': ('map', '??2@YAPAXI@Z'), 'm_delete1_ours': ('map', '??3@YAXPAX@Z')})
+    return out
+
+
+class Seq:
+    def __init__(self, side, pe, addrs, ctx, nils=(EXE_NIL,)):
+        import lib_model
+        from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+        BLK_PTR[0] = BLK_LO
+        self.side, self.addrs, self.ctx = side, addrs, ctx
+        self.m = m = Machine(side, pe, CODE_LO, 'thiscall', blk_alloc(16), 16, [])
+        m.uc.mem_map(CODE_LO, CODE_SZ)
+        self.lib = lib_model.Lib(m, side, {k: v for k, v in addrs.items() if not k.startswith(('m_new', 'm_delete'))})
+        self.code, self.results = bytearray(), 0
+        if side == 'orig':
+            for a in (0x7F9A11, 0x7F9AAD):      # std::_Lockit
+                m.add_stub({'name': 'Lockit', 'kind': 'code', 'addr': a, 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
+                            'action': lambda _m, a: (a[0], None)})
+            for a in nils:                      # the first tree of the program made it
+                nil = self.block(0x20)
+                m.uc.mem_write(nil, struct.pack('<5I', 0, 0, 0, 0, 1))
+                m.uc.mem_write(a, struct.pack('<2I', nil, 1))
+            self.nils = {self.u32(a) for a in nils}
+        # the heap works, and what a container takes from it is not compared
+        for key, act in (('m_new', lambda _m, a: (self.block(a[0]), None)), ('m_delete', lambda _m, a: (0, None)),
+                         ('m_new1', lambda _m, a: (self.block(a[0]), None)), ('m_delete1', lambda _m, a: (0, None)),
+                         ('m_delete#ours', lambda _m, a: (0, None))):
+            if f'{key}_{side}' in addrs:
+                m.add_stub({'name': key, 'kind': 'code', 'addr': addrs[f'{key}_{side}'], 'conv': 'cdecl',
+                            'nargs': 1, 'pop': 0, 'action': act})
+
+    # -- memory -------------------------------------------------------------
+    def block(self, size):
+        """Zeroed memory whose writes are not compared."""
+        return self.lib.big_block(size)
+
+    def u32(self, a):
+        return struct.unpack('<I', self.m.uc.mem_read(a, 4))[0]
+
+    def i32(self, a):
+        return struct.unpack('<i', self.m.uc.mem_read(a, 4))[0]
+
+    def poke(self, a, *values):
+        self.m.uc.mem_write(a, struct.pack('<%dI' % len(values), *(v & 0xFFFFFFFF for v in values)))
+
+    def at(self, exe, cls, member):
+        """The offset of a member: `exe` in the original, the PDB's in ours."""
+        if self.side == 'orig':
+            return exe
+        import layout
+        return layout.our_offsets(Path(self.ctx['pdb']), cls)[member][0]
+
+    def size(self, exe, cls):
+        if self.side == 'orig':
+            return exe
+        import layout
+        table = layout.load_pdb_types(Path(self.ctx['pdb']))
+        return table['types'][str(table['classes'][cls])]['sizeof']
+
+    # -- the calls ----------------------------------------------------------
+    def call(self, fn, this, *args, ret=None, conv='thiscall'):
+        """One call.  `ret` turns the raw result into what is compared."""
+        c = self.code
+        for a in reversed(args):
+            c += b'\x68' + struct.pack('<I', a & 0xFFFFFFFF)
+        if conv == 'thiscall':
+            c += b'\xB9' + struct.pack('<I', this)
+        c += b'\xB8' + struct.pack('<I', self.addrs[f'{fn}_{self.side}']) + b'\xFF\xD0'
+        if conv == 'cdecl' and args:
+            c += b'\x81\xC4' + struct.pack('<I', 4 * len(args))
+        cell = RES_LO + 4 * self.results
+        self.results += 1
+        c += b'\xA3' + struct.pack('<I', cell)
+        if ret:
+            self.m.at_end.append(lambda: [fn, [ret(self.u32(cell))]])
+        return cell
+
+    def see(self, name, read):
+        """Something to compare after the last call."""
+        self.m.at_end.append(lambda: [name, [read()]])
+
+    def done(self):
+        self.m.uc.mem_write(CODE_LO, bytes(self.code) + b'\xC3')
+        return self.m
+
+    # -- containers by content ----------------------------------------------
+    def tree(self, at, read=None):
+        """The values of a std::set/map object, in order."""
+        read = read or self.i32
+        if self.side == 'orig':                 # {allocator, compare}, head, multi, size; node {left, parent, right, value}
+            head, size, val = self.u32(at + 4), self.u32(at + 0xC), 0xC
+        else:                                   # head, size; node {left, parent, right, colour, isnil, value}
+            head, size, val = self.u32(at), self.u32(at + 4), 0x10
+
+        def nil(n):
+            return n in self.nils if self.side == 'orig' else bool(self.m.uc.mem_read(n + 0xD, 1)[0])
+
+        def walk(n):
+            if nil(n):
+                return []
+            return walk(self.u32(n)) + [read(n + val)] + walk(self.u32(n + 8))
+        out = walk(self.u32(head + 4))
+        assert len(out) == size, f'{len(out)} nodes, size {size}'
+        return out
+
+    def vector(self, at, first, count, stride):
+        """Make the std::vector at `at` hold `count` elements built at `first`."""
+        end = first + count * stride
+        self.poke(at, *((0, first, end, end) if self.side == 'orig' else (first, end, end)))
+
