@@ -1,8 +1,8 @@
 """0x7A9020 CSound::CopyData: lock the whole buffer, let the resource write its
 samples into the first part, unlock both parts; 1190 bytes count as failure.
 
-The buffer is DirectSound's in the original and compat/'s in ours, with fewer
-virtual functions in front.
+The buffer is DirectSound's in the original and compat/'s in ours, an ordinary
+class with fewer virtual functions in front.
 """
 import sequence
 
@@ -25,8 +25,10 @@ def build(side, inp, pe, addrs, ctx):
         for at, v in zip(a[3:7], (0x11110000, 0x222, 0x33330000, 0x444)):
             q.poke(at, v)
         return inp['lock'] & 0xFFFFFFFF, [q.name(a[0]), a[1], a[2], a[7]]
-    q.vtable(buf, {0x2C if side == 'orig' else 0x1C: ('Lock', 'stdcall', 8, lock),
-                   0x4C if side == 'orig' else 0x3C: ('Unlock', 'stdcall', 5, lambda a: (0, [q.name(a[0]), *a[1:]]))})
+    com = side == 'orig'
+    conv = 'stdcall' if com else 'thiscall'
+    q.vtable(buf, {0x2C if com else 0x1C: ('Lock', conv, 7 + com, lock),
+                   0x4C if com else 0x3C: ('Unlock', conv, 4 + com, lambda a: (0, [q.name(a[0]), *a[1:]]))})
     q.stub('CopyWaveData', 'thiscall', 1, lambda a: (inp['bytes'], [q.name(a[0]), a[1]]))
     q.call('CopyData', obj, ret=lambda v: v)
     return q.done()

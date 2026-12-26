@@ -26,12 +26,13 @@ EXE_NIL, EXE_NIL_REFS = 0x8D13F4, 0x8D13F8       # VC6: one nil node for every t
 ESP = 30                                         # UC_X86_REG_ESP
 
 
-def functions(**table):
-    """CASE['extra'] for {name: (exe address, our symbol)}."""
+def functions(groups=(), **table):
+    """CASE['extra'] for {name: (exe address, our symbol)}, with these helper
+    groups of lib_model."""
     import lib_model
     out = {f'{n}_orig': a for n, (a, _s) in table.items()}
     out.update({f'{n}_ours': ('map', s) for n, (_a, s) in table.items()})
-    out.update(lib_model.extra('mem', 'mem_ours'))
+    out.update(lib_model.extra('mem', 'mem_ours', *groups))
     out.update({'m_new1_ours': ('map', '??2@YAPAXI@Z'), 'm_delete1_ours': ('map', '??3@YAXPAX@Z')})
     return out
 
@@ -78,6 +79,9 @@ class Seq:
 
     def poke(self, a, *values):
         self.m.uc.mem_write(a, struct.pack('<%dI' % len(values), *(v & 0xFFFFFFFF for v in values)))
+
+    def half(self, a, value):
+        self.m.uc.mem_write(a, struct.pack('<H', value & 0xFFFF))
 
     def at(self, exe, cls, member):
         """The offset of a member: `exe` in the original, the PDB's in ours."""
