@@ -531,7 +531,8 @@ void CUIControlEdit::OnKeyDown(SHORT nKey)
     case VK_F3:
     case VK_PROCESSKEY:
         if (g_pChitin->field_1A4) {
-            g_pChitin->cImm.sub_7C2CC0(g_pChitin->GetWnd()->GetSafeHwnd());
+            CWnd* pWnd = g_pChitin->GetWnd();
+            g_pChitin->cImm.sub_7C2CC0(pWnd != NULL ? pWnd->GetSafeHwnd() : NULL);
 
             // FIXME: Unused.
             g_pChitin->GetWnd();
