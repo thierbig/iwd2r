@@ -538,6 +538,9 @@ Plain::Plain(CInfinity* pInfinity)
             const bool cut = g.cut;
             Apply(*pInfinity, 1, plain);
             g.cut = cut;
+            // SetViewPort starts from the position of the last picture.
+            pInfinity->nCurrentX = pInfinity->nNewX;
+            pInfinity->nCurrentY = pInfinity->nNewY;
         }
     }
     pInfinity->m_currentPosCritSect.Unlock();
@@ -552,6 +555,8 @@ Plain::~Plain()
     {
         const Lock lock(g_lock);
         Apply(*m_pInfinity, m_zoom, g.plain);
+        m_pInfinity->nCurrentX = m_pInfinity->nNewX;
+        m_pInfinity->nCurrentY = m_pInfinity->nNewY;
     }
     m_pInfinity->m_currentPosCritSect.Unlock();
 }

@@ -1766,6 +1766,10 @@ TEST_CASE("creature render: the pointer finds the same creature at every zoom", 
             const world_zoom::Plain plain(pInfinity);
             CHECK(pInfinity->rViewPort == rScreen);
             CHECK_FALSE(world_zoom::Zoomed(*pInfinity));
+            // SaveScreen gives the picture its own size first.
+            pInfinity->SetViewPort(rScreen);
+            CHECK(pInfinity->nNewX == rPlain.left);
+            CHECK(std::abs(pInfinity->nNewY - rPlain.top) <= 60);
         }
         CHECK(world_zoom::Zoomed(*pInfinity) == (zoom != 1.0));
         // A cutscene is shown without the zoom, and its scroll waits until the
