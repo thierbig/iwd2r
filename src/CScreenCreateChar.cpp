@@ -8152,7 +8152,7 @@ BOOL CUIControlButtonCharGenKnownArcaneSpellSelection::Render(BOOL bForce)
             rClip,
             m_iconResRef,
             m_pPanel->m_pManager->m_bDoubleSize,
-            m_bEnabled ? 0x1 : 0,
+            m_bEnabled ? 0 : 0x1,
             0,
             FALSE,
             0,
@@ -10273,13 +10273,15 @@ BOOL CUIControlButtonCharGenMemorizedArcaneSpellSelection::Render(BOOL bForce)
         CRect rClip;
         rClip.IntersectRect(rControlFrame, m_rDirty);
 
+        // NOTE: The exe forgets the size argument here, so its flag for a
+        // disabled button lands in its place (0x620A83) and the flags are 0.
         CIcon::RenderIcon(0,
             pos,
             m_size,
             rClip,
             m_iconResRef,
             m_pPanel->m_pManager->m_bDoubleSize,
-            m_bEnabled ? 0x1 : 0,
+            0,
             0,
             FALSE,
             0,
@@ -10287,7 +10289,7 @@ BOOL CUIControlButtonCharGenMemorizedArcaneSpellSelection::Render(BOOL bForce)
             0);
     }
 
-    return TRUE;
+    return FALSE;
 }
 
 // -----------------------------------------------------------------------------
@@ -10335,8 +10337,6 @@ void CUIControlButtonCharGenMemorizedDivineSpellSelection::SetSpell(CResRef cRes
             }
 
             cSpell.Release();
-        } else {
-            SetToolTipStrRef(-1, -1, -1);
         }
     }
 }
@@ -10444,13 +10444,15 @@ BOOL CUIControlButtonCharGenMemorizedDivineSpellSelection::Render(BOOL bForce)
         CRect rClip;
         rClip.IntersectRect(rControlFrame, m_rDirty);
 
+        // NOTE: The exe forgets the size argument here, so its flag for a
+        // disabled button lands in its place (0x6213E3) and the flags are 0.
         CIcon::RenderIcon(0,
             pos,
             m_size,
             rClip,
             m_iconResRef,
             m_pPanel->m_pManager->m_bDoubleSize,
-            m_bEnabled ? 0x1 : 0,
+            0,
             0,
             FALSE,
             0,
