@@ -1797,6 +1797,9 @@ void CUIControlButtonLoadError::OnLButtonClick(CPoint pt)
     if (pPanel != NULL) {
         switch (pPanel->m_nID) {
         case 1:
+            pLoad->OnErrorButtonClick(m_nID - 1);
+            break;
+        case 2:
             // NOTE: Inlining.
             if (1) {
                 CSingleLock renderLock(&(pLoad->m_cUIManager.field_36), FALSE);
@@ -1804,9 +1807,6 @@ void CUIControlButtonLoadError::OnLButtonClick(CPoint pt)
                 pLoad->DismissPopup();
                 renderLock.Unlock();
             }
-            break;
-        default:
-            pLoad->OnErrorButtonClick(m_nID - 1);
             break;
         }
     } else {
