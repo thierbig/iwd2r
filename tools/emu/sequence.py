@@ -60,9 +60,9 @@ class Seq:
                 self.poke(count, 1)
             self.nils = {self.u32(a) for a in nils}
         # the heap works, and what a container takes from it is not compared
-        for key, act in (('m_new', lambda _m, a: (self.block(a[0]), None)), ('m_delete', lambda _m, a: (0, None)),
-                         ('m_new1', lambda _m, a: (self.block(a[0]), None)), ('m_delete1', lambda _m, a: (0, None)),
-                         ('m_delete#ours', lambda _m, a: (0, None))):
+        self.live = set()                       # allocated and not freed yet
+        for key, act in (('m_new', self._new), ('m_delete', self._delete), ('m_new1', self._new),
+                         ('m_delete1', self._delete), ('m_delete#ours', self._delete)):
             if f'{key}_{side}' in addrs:
                 m.add_stub({'name': key, 'kind': 'code', 'addr': addrs[f'{key}_{side}'], 'conv': 'cdecl',
                             'nargs': 1, 'pop': 0, 'action': act})
@@ -70,6 +70,15 @@ class Seq:
         if side == 'ours':                      # a vector moves its elements
             m.add_stub({'name': 'memmove', 'kind': 'iat', 'addr': addrs['memmove_ours'], 'conv': 'cdecl', 'nargs': 3,
                         'pop': 0, 'action': self._memmove})
+
+    def _new(self, _m, a):
+        at = self.block(a[0])
+        self.live.add(at)
+        return at, None
+
+    def _delete(self, _m, a):
+        self.live.discard(a[0])
+        return 0, None
 
     @staticmethod
     def _memmove(m, a):
@@ -178,6 +187,19 @@ class Seq:
             self.m.at_end.append(lambda: [fn, [ret(self.u32(cell))]])
         return cell
 
+    def pointer(self, fn, cell):
+        """`fn()` on the object an earlier call returned."""
+        self.code += b'\x8B\x0D' + struct.pack('<I', cell) + b'\xB8' \
+            + struct.pack('<I', self.addrs[f'{fn}_{self.side}']) + b'\xFF\xD0'
+
+    def then(self, action):
+        """Something this side does between two calls (plants a container)."""
+        at, self.spare = self.spare, self.spare + 16
+        self.m.uc.mem_write(at, b'\xC3')
+        self.m.add_stub({'name': 'then', 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': 0, 'pop': 0,
+                         'action': lambda _m, _a: (action(), (0, None))[1]})
+        self.code += b'\xB8' + struct.pack('<I', at) + b'\xFF\xD0'
+
     def see(self, name, read):
         """Something to compare after the last call."""
         self.m.at_end.append(lambda: [name, [read()]])
@@ -205,6 +227,34 @@ class Seq:
         out = walk(self.u32(head + 4))
         assert len(out) == size, f'{len(out)} nodes, size {size}'
         return out
+
+    def plant_tree(self, at, values):
+        """Put up to three values in the empty std::set/map of dwords at `at`."""
+        values = sorted(values)
+        orig = self.side == 'orig'
+        nodes = [self._new(None, [0x14])[0] for _v in values]
+        head = self.u32(at + 4 if orig else at)
+        nil = min(self.nils) if orig else head
+        root = len(values) // 2
+        for i, (n, v) in enumerate(zip(nodes, values)):
+            kids = [nodes[j] if i == root and 0 <= j < len(values) else nil for j in (root - 1, root + 1)]
+            up = head if i == root else nodes[root]
+            if orig:
+                self.poke(n, kids[0], up, kids[1], v, int(i == root))
+            else:
+                self.poke(n, kids[0], up, kids[1], int(i == root), v)
+        if values:
+            self.poke(head, nodes[0], nodes[root], nodes[-1])
+            self.poke(at + (0xC if orig else 4), len(values))
+
+    def string(self, at):
+        """The characters of the std::string at `at`."""
+        if self.side == 'orig':                 # allocator, characters, length, room
+            chars, n = self.u32(at + 4), self.u32(at + 8)
+        else:                                   # characters or where they are, length, room
+            n = self.u32(at + 0x10)
+            chars = self.u32(at) if self.u32(at + 0x14) > 15 else at
+        return bytes(self.m.uc.mem_read(chars, n)).decode('latin-1') if n else ''
 
     def vector(self, at, first, count, stride):
         """Make the std::vector at `at` hold `count` elements built at `first`."""

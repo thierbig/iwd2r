@@ -750,6 +750,8 @@ class World:
 
             def m_new(lib, _m, a):
                 k = world.next('new')
+                if a[0] >= OBJ_STEP - 0x100:   # a table larger than an object's page
+                    return lib.big_block(a[0]), None
                 return world.sh.place(f'new#{k}', ''), None
 
             def m_delete(lib, _m, a):
@@ -824,6 +826,8 @@ class World:
                         'pop': 4, 'action': lambda _m, a: (self.token(a[1]), None)})
             m.add_stub({'name': 'RemoveAll', 'kind': 'code', 'addr': 0x7FB278, 'conv': 'thiscall', 'nargs': 0,
                         'pop': 0, 'action': self.remove_all})
+            m.add_stub({'name': 'atexit', 'kind': 'code', 'addr': 0x7E74C6, 'conv': 'cdecl', 'nargs': 1,
+                        'pop': 0, 'action': lambda _m, _a: (0, None)})
             m.add_stub({'name': 'CPlex', 'kind': 'code', 'addr': 0x7FB7A8, 'conv': 'stdcall', 'nargs': 3,
                         'pop': 12, 'action': self.plex})
             for at in LIST_REMOVE_AT:
@@ -1857,7 +1861,7 @@ BYTE_REFS = {('CGameSpriteGroupedSpellList::sub_726060', 3), ('CGameSprite::Remo
              ('CGameSpriteGroupedSpellList::Remove', 3)}
 
 # one function of the original, several of the same body in ours
-TWINS = {0x4022B0: ('CRes::Release',), 0x401BA0: ('CRes::Release',),
+TWINS = {0x77F190: ('CResBitmap::Release',), 0x4022B0: ('CRes::Release',), 0x401BA0: ('CRes::Release',),
          0x61D0E0: ('CUIControlButtonCharacterPortrait::SetPortrait',)}
 
 
@@ -2061,7 +2065,10 @@ def _i_sse(w, name):                           # the argument and the result are
     from unicorn.x86_const import UC_X86_REG_XMM0
     x = w.m.uc.reg_read(UC_X86_REG_XMM0)
     v = struct.unpack('<d', (x & (1 << 64) - 1).to_bytes(8, 'little'))[0]
-    out = struct.pack('<d', getattr(math, name)(v))
+    try:
+        out = struct.pack('<d', getattr(math, name)(v))
+    except ValueError:                         # sqrt of a negative: the library's quiet NaN
+        out = struct.pack('<Q', 0xFFF8000000000000)
     w.m.uc.reg_write(UC_X86_REG_XMM0, x >> 64 << 64 | int.from_bytes(out, 'little'))
     return 0, None
 
