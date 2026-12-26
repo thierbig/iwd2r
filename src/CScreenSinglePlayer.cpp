@@ -1464,10 +1464,10 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                 }
 
                 if (nPlayerCount > 1) {
-                    while (v2 > 0) {
+                    while (v1 > 0) {
                         g_pChitin->m_bDisplayStale = TRUE;
                         Sleep(60);
-                        v2--;
+                        v1--;
                     }
                 }
 
