@@ -3,8 +3,10 @@
 #include "ieex/layout.h"
 
 #include <algorithm>
+#include <set>
 #include <typeindex>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 // offsetof on classes with virtual functions is conditionally supported;
@@ -67,6 +69,49 @@ const ClassInfo k_classes[] = {
 #undef IEEX_CLASS_END
     // clang-format on
 
+    // Row C, column B: C derives from B, and B sits at C's start.
+    template <class... T>
+    struct TypeList { };
+    template <class C, class B>
+    bool base_at_start()
+    {
+        if constexpr (std::is_base_of_v<B, C>) {
+            // Not a virtual base: static_cast down compiles.
+            alignas(16) static const char room[16] = {};
+            const C* c = reinterpret_cast<const C*>(room);
+            return static_cast<const void*>(static_cast<const B*>(c)) == room;
+        } else {
+            return false;
+        }
+    }
+    struct End { };
+    using AllClasses = TypeList<
+#define IEEX_CLASS(C, W32SIZE) C,
+#define IEEX_FLAT_CLASS(C, W32SIZE) C,
+#define IEEX_MEMBER(C, M, PATH, W32OFF, W32SIZE)
+#define IEEX_OWN(C, M, W32OFF, W32SIZE)
+#define IEEX_CLASS_END(C)
+#include "ieex/generated/layout_members.inc"
+#undef IEEX_CLASS
+#undef IEEX_FLAT_CLASS
+#undef IEEX_MEMBER
+#undef IEEX_OWN
+#undef IEEX_CLASS_END
+        End>;
+    using KeyPair = std::pair<const void*, const void*>;
+    template <class C, class... B>
+    void add_bases(std::set<KeyPair>& out, TypeList<B...>)
+    {
+        ((base_at_start<C, B>() ? void(out.emplace(&TypeKey<C>::id, &TypeKey<B>::id)) : void()), ...);
+    }
+    template <class... C>
+    std::set<KeyPair> all_bases(TypeList<C...> all)
+    {
+        std::set<KeyPair> out;
+        (add_bases<C>(out, all), ...);
+        return out;
+    }
+
     // C2DArray's own members are protected and its base is a template, so
     // the generator lists none; the Lua reads all of them (IEex_2DAGetAt...).
     struct C2DArrayLayout : C2DArray {
@@ -114,11 +159,27 @@ const ClassInfo k_classes[] = {
 
     const Index& index()
     {
-        static const Index i;
+        // never destroyed: the game thread may still use it at the end
+        static const Index& i = *new Index;
         return i;
     }
 
 } // namespace
+
+std::uint32_t exe_vtable(const std::type_info& t)
+{
+    static const auto& tables = *new std::unordered_map<std::type_index, std::uint32_t> {
+        { typeid(CGameObject84D624), 0x84D624 },
+        { typeid(CGameObject84F0DC), 0x84F0DC },
+        { typeid(CGameObject84F14C), 0x84F14C },
+        { typeid(CGameChunk), 0x85BF10 },
+        { typeid(CGameObject85BF7C), 0x85BF7C },
+        { typeid(CGameObject85BFE8), 0x85BFE8 },
+        { typeid(CProjectile850F9C), 0x850F9C },
+    };
+    auto it = tables.find(t);
+    return it == tables.end() ? 0 : it->second;
+}
 
 const ClassInfo* find_class(const void* key)
 {
@@ -136,6 +197,12 @@ const ClassInfo* find_class_type(const std::type_info& t)
 {
     auto it = index().by_type.find(std::type_index(t));
     return it == index().by_type.end() ? nullptr : it->second;
+}
+
+bool class_is_a(const void* derived, const void* base)
+{
+    static const auto& bases = *new std::set<KeyPair>(all_bases(AllClasses {}));
+    return derived == base || bases.count({ derived, base }) != 0;
 }
 
 std::size_t class_count() { return sizeof(k_classes) / sizeof(k_classes[0]); }

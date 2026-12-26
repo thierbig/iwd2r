@@ -88,6 +88,8 @@ Options are flags, never INI edits: `--windowed` (default) or `--fullscreen`, `-
 
 The game data is a vanilla copy by default, because the project verifies against vanilla first: Linux runs read `${IWD2R_HOME:-~/.local/share/iwd2r}/game` (as `tools/gates.sh` does), and Windows runs (the host build and `--vm windows`) read `%USERPROFILE%\iwd2r-oracle\game` (`$IWD2R_WIN_HOME/iwd2r-oracle/game` from WSL, default `/mnt/c/Users/<your user>`; see `tools/winhome.py`), the verified copy that `python3 tools/oracle.py vanilla` builds and marks with `vanilla.ok`. Make the Linux copy from it with `rsync -a --exclude temp --exclude cache --exclude tempsave --exclude mpsave --exclude ScrnShot /mnt/c/Users/<you>/iwd2r-oracle/game/ ~/.local/share/iwd2r/game/`. When the copy is missing, `play.py` stops and says how to make it. Your own install (for example one with IWD2EE) is never the default: point a run at it with `--data PATH` or `IWD2_DATA`, which take precedence.
 
+`--iwd2ee` plays the IWD2EE build instead, on a copy of your IWD2EE install that it makes itself: see [iwd2ee.md](iwd2ee.md#windows).
+
 ### Building the copy from GOG's installers
 
 Without a Windows install, macOS and Linux build the same copy straight from GOG's installers:

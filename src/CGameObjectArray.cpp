@@ -6,6 +6,9 @@
 #include "CGameSprite.h"
 #include "CInfGame.h"
 #include "CUtil.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // 0x85186C
 const BYTE CGameObjectArray::SUCCESS = 0;
@@ -477,12 +480,18 @@ BYTE CGameObjectArray::Add(LONG* index, CGameObject* ptr, DWORD dwTimeOut)
 
     lock.Unlock();
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x59A4FE, "IEex_Creature_Patch.lua:19", ::iwd2ee::OnGameObjectAdded(*index));
+#endif
     return SUCCESS;
 }
 
 // 0x59A530
 BYTE CGameObjectArray::Delete(LONG index, BYTE threadNum, CGameObject** ptr, DWORD dwTimeOut)
 {
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x59A530, "IEex_Creature_Patch.lua:57", ::iwd2ee::OnGameObjectBeingDeleted(index));
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 881
     UTIL_ASSERT(threadNum == THREAD_ASYNCH);
@@ -627,6 +636,9 @@ BYTE CGameObjectArray::ChangeEntry(LONG index, BYTE threadNum, CGameObject* ptr,
 // 0x59A9D0
 void CGameObjectArray::Clean()
 {
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x59A9D0, "IEex_Creature_Patch.lua:92", ::iwd2ee::OnGameObjectsBeingCleaned());
+#endif
     CSingleLock lock(&m_cs, FALSE);
 
     if (!lock.Lock(INFINITE)) {

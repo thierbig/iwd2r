@@ -160,9 +160,14 @@ void Settings::FromIni(const IniFile& ini)
     if (sound)
         volumes = loud;
 
-    const int state = ini.GetInt(kGame, "Auto Pause State", 0);
-    for (size_t i = 0; i < kPauseReasons.size(); ++i)
-        pause[i] = kPauseReasons[i].bit != 0 ? (static_cast<unsigned>(state) & kPauseReasons[i].bit) != 0 : ini.GetInt(kGame, "Pause On Trap", 0) != 0;
+    // A reason the player never chose stays at our default.
+    const std::optional<std::string> state = ini.Get(kGame, "Auto Pause State");
+    for (size_t i = 0; i < kPauseReasons.size(); ++i) {
+        if (kPauseReasons[i].bit == 0)
+            pause[i] = ini.GetInt(kGame, "Pause On Trap", pause[i] ? 1 : 0) != 0;
+        else if (state)
+            pause[i] = (static_cast<unsigned>(ini.GetInt(kGame, "Auto Pause State", 0)) & kPauseReasons[i].bit) != 0;
+    }
 }
 
 std::string Settings::WorldScale(const ScreenSize& desktop) const

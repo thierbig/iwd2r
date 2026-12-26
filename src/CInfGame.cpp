@@ -57,6 +57,9 @@
 #include "platform/frame_gate.h"
 
 #include <optional>
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 #define FIFTY_THREE 53
 
@@ -5244,6 +5247,11 @@ void CInfGame::SelectToolbar()
             return;
         }
 
+#ifdef IWD2R_IWD2EE
+        if (IWD2EE_SEAM_TEST(0x5ADBAE, "IEex_Creature_Patch.lua:191", ::iwd2ee::SelectCustomToolbar(this, pSprite))) {
+            // every creature has the action bar that can be changed
+        } else
+#endif
         if (IcewindMisc::IsPC(pSprite) == TRUE) {
             m_cButtonArray.UpdateCustomizableButtonTypes(pSprite->field_3D14);
             m_cButtonArray.UpdateSelectedWeaponSet(pSprite->m_nWeaponSet);
@@ -14506,6 +14514,11 @@ BOOL CInfGame::SwapItemPersonal(SHORT nPortrait, SHORT nSlotNum, CItem*& pItem, 
     // `bDone` jumps to the final release, as the original's shared exit.
     BOOL bDone = FALSE;
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x5B8334, "IEex_Creature_Patch.lua:438", ::iwd2ee::CheckSwapItem(pSprite, pItem, &errorCode, &bResult, &bDone))) {
+        // the rules answered in place of the checks below
+    } else
+#endif
     if (pItem != NULL) {
         DWORD nNotUsableBy = pItem->GetNotUsableBy();
 
@@ -15319,6 +15332,12 @@ BOOL CInfGame::CheckIfPlayerInPortraitSlotCanUseItem(SHORT nPortrait, CItem* pIt
 // 0x5B9D20
 BOOL CInfGame::CheckIfSpriteCanUseItem(CGameSprite* pSprite, CItem* pItem, STRREF* pError, BOOL bAsynch)
 {
+#ifdef IWD2R_IWD2EE
+    BOOL bIwd2eeUsable;
+    if (IWD2EE_SEAM_TEST(0x5B9D20, "IEex_Creature_Patch.lua:412", ::iwd2ee::CheckItemUsable(pSprite, pItem, pError, &bIwd2eeUsable))) {
+        return bIwd2eeUsable;
+    }
+#endif
     BOOL bUsable = TRUE;
 
     if (pItem != NULL) {

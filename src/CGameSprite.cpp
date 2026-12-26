@@ -44,6 +44,9 @@
 #include "IcewindMisc.h"
 #include "marshal_ptr.h"
 #include "msvc_atol.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // 0x8D86B0
 //
@@ -1136,6 +1139,12 @@ CGameSprite::CGameSprite(BYTE* pCreature, LONG creatureSize, int a3, WORD type, 
 
         field_753A = 0;
         field_753C = 0;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x6F2967, "IEex_Creature_Patch.lua:194", ::iwd2ee::ClearActionbar(this));
+#endif
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x6F296D, "IEex_Creature_Patch.lua:378", ::iwd2ee::OnAfterConstructSprite(this));
+#endif
     } else {
         // FIXME: Does not look cool.
         delete this;
@@ -17064,8 +17073,14 @@ void CGameSprite::ProcessAI()
 
     // 0x72DAC5
     if (!ProcessEffectList()) {
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x72DAC7, "IEex_Creature_Patch.lua:160", ::iwd2ee::OnPostCreatureProcessEffectList(this));
+#endif
         return;
     }
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x72DAC7, "IEex_Creature_Patch.lua:160", ::iwd2ee::OnPostCreatureProcessEffectList(this));
+#endif
 
     if (m_posVertList == NULL) {
         return;
@@ -17211,12 +17226,18 @@ BOOL CGameSprite::ProcessEffectList()
         if (((m_id ^ field_44A) & 0xF) == 0 || field_562C || m_bHPCONBonusTotalUpdate) {
             m_lastRegenerationTime = g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime;
 
+#ifdef IWD2R_IWD2EE
+            if (!IWD2EE_SEAM_TEST(0x72DF5A, "IEex_Creature_Patch.lua:397", ::iwd2ee::TimeStandsStill())) {
+#endif
             // The saving throw rolls (CGameEffect::CheckSave reads them).
             field_70F6 = rand() % 20 + 1;
             field_70F7 = rand() % 20 + 1;
             field_70F8 = rand() % 20 + 1;
             field_70F9 = rand() % 20 + 1;
             field_70FA = rand() % 100;
+#ifdef IWD2R_IWD2EE
+            }
+#endif
 
             // Whether the carried weight no longer matches the animation's
             // move scale (0x72DFC4-0x72E1A6).
@@ -17361,6 +17382,9 @@ BOOL CGameSprite::ProcessEffectList()
                 g_pBaldurChitin->GetObjectGame()->UpdatePortrait(g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(m_id), 1);
 
                 bResult = HandleEffects();
+#ifdef IWD2R_IWD2EE
+                IWD2EE_SEAM(0x72E754, "IEex_Creature_Patch.lua:175", ::iwd2ee::OnPostCreatureHandleEffects(this));
+#endif
 
                 m_bForceVisualEffects = TRUE;
 
@@ -18734,10 +18758,20 @@ void CGameSprite::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOOL i
 
     if (!pEffect->sub_4A3310(this, &field_70F6, &field_70F7, &field_70F8, &field_70F9, &field_70FA)
         && !noSave) {
+#ifdef IWD2R_IWD2EE
+        if (IWD2EE_SEAM_TEST(0x733137, "IEex_Opcode_Patch.lua:329", ::iwd2ee::RefuseEffect(pEffect, this, immediateApply))) {
+            return;
+        }
+#endif
         if (pEffect != NULL) {
             delete pEffect;
         }
     } else {
+#ifdef IWD2R_IWD2EE
+        if (IWD2EE_SEAM_TEST(0x733137, "IEex_Opcode_Patch.lua:329", ::iwd2ee::RefuseEffect(pEffect, this, immediateApply))) {
+            return;
+        }
+#endif
         field_562C = 1;
 
         if (immediateApply) {
@@ -18776,6 +18810,9 @@ void CGameSprite::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOOL i
 // not model it, and nothing in src/ reads it.
 static void UpdateRegeneratedPersistantEffects(CTypedPtrList<CPtrList, CPersistantEffect*>& list, CGameSprite* pSprite, LONG deltaT)
 {
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x51E8B0, "IEex_Opcode_Patch.lua:44", ::iwd2ee::PersistantEffectsBegin(pSprite));
+#endif
     POSITION pos = list.GetHeadPosition();
     while (pos != NULL) {
         POSITION posOld = pos;
@@ -18788,6 +18825,9 @@ static void UpdateRegeneratedPersistantEffects(CTypedPtrList<CPtrList, CPersista
 
         pEffect->AIUpdate(pSprite, deltaT);
         if ((pSprite->m_baseStats.m_generalState & STATE_DEAD) != 0) {
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x51E926, "IEex_Opcode_Patch.lua:54", ::iwd2ee::PersistantEffectsEnd(pSprite));
+#endif
             return;
         }
 
@@ -18796,6 +18836,9 @@ static void UpdateRegeneratedPersistantEffects(CTypedPtrList<CPtrList, CPersista
             delete pEffect;
         }
     }
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x51E926, "IEex_Opcode_Patch.lua:54", ::iwd2ee::PersistantEffectsEnd(pSprite));
+#endif
 }
 
 // 0x733200
@@ -23496,6 +23539,9 @@ CGameEffect* CGameSprite::Damage(CItem* curWeapon, CItem* pLauncher, SHORT nAbil
     curWeapon->LoadWeaponIdentification(weaponId);
     pDamage->m_special = weaponId.m_attributes;
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x73EA38, "IEex_Opcode_Patch.lua:18", ::iwd2ee::OnWeaponDamage(this, pDamage, curWeapon, pLauncher, bCritical, bOffHand));
+#endif
     return pDamage;
 }
 
@@ -30655,7 +30701,12 @@ SHORT CGameSprite::Hide()
                     nHearing = 0;
                 }
                 LONG nResult;
-                if (nHearing + nRoll < nMoveSilently) {
+                if (
+#ifdef IWD2R_IWD2EE
+                    IWD2EE_SEAM_TEST(0x757E5F, "IEex_Creature_Patch.lua:292", ::iwd2ee::RulesOn())
+                    ? nHearing + nRoll >= nMoveSilently :
+#endif
+                    nHearing + nRoll < nMoveSilently) {
                     bHidden = FALSE;
                     nResult = 0x9981;
                 } else {
@@ -35430,6 +35481,11 @@ INT CGameSprite::GetEffectiveCharacterLevel()
 {
     INT nLevel = m_derivedStats.m_nLevel;
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x764531, "EX_LVADJ.LUA:9", iwd2ee::g_installOptions.bNoLevelAdjustment)) {
+        return nLevel;
+    }
+#endif
     switch (m_typeAI.m_nRace) {
     case CAIOBJECTTYPE_R_HUMAN:
         switch (m_typeAI.m_nSubRace) {
@@ -35472,6 +35528,11 @@ INT CGameSprite::GetRacialFavoredClass(DWORD& nSpecialization)
 
     nSpecialization = 0;
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x7645AF, "EX_FAVCL.LUA:9", iwd2ee::g_installOptions.bNoFavoredClass)) {
+        return m_derivedStats.m_nLevel == 0 ? CAIOBJECTTYPE_C_FIGHTER : m_derivedStats.GetBestClass();
+    }
+#endif
     switch (m_typeAI.m_nRace) {
     case CAIOBJECTTYPE_R_HUMAN:
         switch (m_typeAI.m_nSubRace) {
@@ -36602,6 +36663,9 @@ INT CGameSprite::GetNextHatedRacesSlot()
 // 0x724610
 void CGameSprite::ResetQuickSlots()
 {
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x724610, "IEex_Creature_Patch.lua:228", ::iwd2ee::ResetActionbar(this));
+#endif
     const CRuleTables& ruleTables = g_pBaldurChitin->GetObjectGame()->GetRuleTables();
     INT nClass = m_derivedStats.GetBestClass() - 1;
 

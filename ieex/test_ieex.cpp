@@ -6,9 +6,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <new>
+#include <set>
 #include <string>
 
+#include "C2DArray.h"
 #include "CDimm.h"
+#include "CGameSpriteSpells.h"
+#include "CMessage.h"
 #include "CResRef.h"
 #include "ieex/layout.h"
 #include "ieex/runtime.h"
@@ -203,6 +208,149 @@ TEST_CASE("exe offsets land on this build's members: the key-table walk")
     kt.m_pNewEntries = kt.m_pEntries;
 
     kt.DestroyTable(&dimm);
+}
+
+// Vas::object_at is what an engine call's adapter (engine_host.cpp) makes of
+// an address the Lua passes: only that class's objects, never a cast.
+TEST_CASE("an address of another class is no object of the asked one")
+{
+    Options o;
+    Runtime r(o);
+    CDimm dimm;
+    const Addr view = r.vas().view_of(&dimm);
+    CHECK(r.vas().object_at<CDimm>(view) == &dimm);
+    // a member, at its exe offset
+    CHECK(r.vas().object_at<CDimmKeyTable>(view + 0x24C) == &dimm.m_cKeyTable);
+    CHECK(r.vas().object_at<CDimm>(view + 0x24C) == nullptr);
+    CHECK(r.vas().object_at<CDimmKeyTable>(view) == nullptr);
+    CHECK(r.vas().object_at<CDimmKeyTable>(view + 0x24D) == nullptr);
+    CHECK(r.vas().object_at<CDimm>(view + 0x2A8) == nullptr);
+    CHECK(r.vas().object_at<CString>(view) == nullptr);
+
+    // Derived to base, not the other way, and no pointer to a wrong object
+    // gets into the engine.
+    C2DArray array;
+    const Addr other = r.vas().view_of(&array);
+    CHECK(class_is_a(find_class_named("CGameSprite")->key, find_class_named("CGameObject")->key));
+    CHECK_FALSE(class_is_a(find_class_named("CGameObject")->key, find_class_named("CGameSprite")->key));
+    CDimmKeyTable& kt = dimm.m_cKeyTable;
+    REQUIRE(kt.BuildNewTable(8) == TRUE);
+    CDimmKeyTableEntry* const entries = kt.m_pNewEntries;
+    r.vas().write32(view + 0x24C + 0x18, other);
+    CHECK(kt.m_pNewEntries == entries);
+    CHECK(r.log().count("pointer-unresolved") == 1);
+    kt.m_pEntries = kt.m_pNewEntries;
+    kt.DestroyTable(&dimm);
+}
+
+// An object the Lua constructs inside a larger block (IEex_MemoryManager
+// lays several into one).
+TEST_CASE("an adopted object covers its own part of the block")
+{
+    Options o;
+    Runtime r(o);
+    const Addr block = r.vas().alloc(0x20, RegionKind::Heap, "block");
+    r.vas().write32(block, 0x11223344);
+    r.vas().write32(block + 0xC, 0x55667788);
+    int disposed = 0;
+    auto* text = new CString("abc");
+    REQUIRE(r.vas().adopt_typed(block + 8, text, type_desc<CString>(), [&disposed, text] { ++disposed; delete text; }));
+    CHECK(r.vas().object_at<CString>(block + 8) == text);
+    CHECK(r.vas().read_cstring(r.vas().read32(block + 8)) == "abc");
+    CHECK(r.vas().read32(block) == 0x11223344);
+    CHECK(r.vas().read32(block + 0xC) == 0x55667788);
+    // the block's end is the object's
+    CHECK(r.vas().free(block));
+    CHECK(disposed == 1);
+    CHECK(r.vas().object_at<CString>(block + 8) == nullptr);
+    CHECK_FALSE(r.vas().adopt_typed(block + 0x1E, &disposed, type_desc<CString>(), nullptr));
+}
+
+// The Lua makes one effect after another in one entry; the engine deletes
+// each, and the next one may be made in its memory or partly over it.
+TEST_CASE("a new object where a deleted one was has its own address and class")
+{
+    Options o;
+    Runtime r(o);
+    alignas(16) unsigned char memory[2 * sizeof(CMessagePartyGold)];
+    const TypeDesc* any = type_desc<CMessage*>();
+
+    CMessage* first = new (memory) CMessagePartyGold(FALSE, FALSE, 100, 1, 2);
+    CHECK(r.vas().object_at<CMessagePartyGold>(r.vas().to_view(first, any)) == first);
+    first->~CMessage();
+
+    CMessage* second = new (memory) CMessageFadeColor(FALSE, 1, 2, 3, 4, 5);
+    const Addr a = r.vas().to_view(second, any);
+    CHECK(r.vas().object_at<CMessageFadeColor>(a) == second);
+    CHECK(r.vas().object_at<CMessagePartyGold>(a) == nullptr);
+    second->~CMessage();
+
+    CMessage* third = new (memory + 0x10) CMessagePartyGold(FALSE, FALSE, 100, 6, 7);
+    const Addr b = r.vas().to_view(third, any);
+    CHECK(r.vas().object_at<CMessagePartyGold>(b) == third);
+    CHECK(r.vas().read32(b + 4) == static_cast<Addr>(third->m_targetId));
+    CHECK(r.log().count("object-overrun") == 0);
+    third->~CMessage();
+}
+
+TEST_CASE("a std::vector reads as VC6's: allocator, first, last, end")
+{
+    Options o;
+    Runtime r(o);
+    CGameSpriteSpellList list;
+    list.m_List.push_back({ 7, 1, 2, 3 });
+    list.m_List.push_back({ 9, 4, 5, 6 });
+    const Addr a = r.vas().view_of(&list);
+    const Addr first = r.vas().read32(a + 4);
+    CHECK(r.vas().read32(a + 8) - first == 2 * 0x10);
+    CHECK(r.vas().read32(first) == 7);
+    CHECK(r.vas().read32(first + 0x10) == 9);
+    CHECK(r.vas().read32(first + 0x1C) == 6);
+    r.vas().write32(first + 0x14, 44);
+    CHECK(list.m_List[1].field_4 == 44);
+}
+
+// The compiler works out the host side of the tables, so another compiler's
+// layout moves with them. What it must not break, on any build: every type
+// has its own key, no member leaves its class, members that are apart in the
+// exe are apart here, and a plain value has the exe's size, or the
+// pointer's where the exe has 4 bytes (INT_PTR; on LP64 hosts also `long`).
+TEST_CASE("the layout tables hold in this compiler's layout")
+{
+    std::set<const void*> keys;
+    std::size_t members = 0;
+    for (std::size_t i = 0; i < class_count(); ++i) {
+        const ClassInfo* c = class_at(i);
+        INFO(c->name);
+        CHECK(keys.insert(c->key).second);
+        CHECK(find_class(c->key) != nullptr);
+        for (std::uint32_t m = 0; m < c->member_count; ++m, ++members) {
+            const MemberInfo& a = c->members[m];
+            INFO(a.name);
+            CHECK(a.host_off + a.type->host_size <= c->host_size);
+            const TypeDesc* t = a.type;
+            std::uint32_t exe_size = a.w32_size;
+            for (; t->kind == Kind::Array && t->count != 0; t = t->elem) {
+                CHECK(t->host_size == t->count * t->elem->host_size);
+                CHECK(exe_size % t->count == 0);
+                exe_size /= t->count;
+            }
+            if (t->kind == Kind::Scalar)
+                CHECK((t->host_size == exe_size || (t->host_size == sizeof(void*) && exe_size == 4)));
+            else if (t->kind == Kind::Pointer)
+                CHECK((t->host_size == sizeof(void*) && exe_size == 4));
+            else if (t->kind == Kind::Class)
+                if (const ClassInfo* k = find_class(t->key))
+                    CHECK((k->host_size == t->host_size && k->w32_size == exe_size));
+            for (std::uint32_t n = m + 1; n < c->member_count; ++n) {
+                const MemberInfo& b = c->members[n];
+                INFO(b.name);
+                if (a.w32_off + a.w32_size <= b.w32_off)
+                    CHECK((a.host_off + a.type->host_size <= b.host_off || b.host_off + b.type->host_size <= a.host_off));
+            }
+        }
+    }
+    CHECK(members > 5000);
 }
 
 // On a 32-bit build, the generated tables and this build's layout must

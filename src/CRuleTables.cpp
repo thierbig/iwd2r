@@ -10,6 +10,9 @@
 #include "CTimerWorld.h"
 #include "CUtil.h"
 #include "msvc_atol.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // 0x8DE8C8
 const CString CRuleTables::RANDOM_TREASURE_TIERS("lmrvvvvv");
@@ -2353,6 +2356,12 @@ void CRuleTables::GetNextLevel(BYTE nClass, CDerivedStats& DStats, CGameSprite* 
     BYTE nClassLevel = static_cast<BYTE>(DStats.GetClassLevel(nClass));
 
     v1--;
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x543893, "EX_XPCAP.lua:9", iwd2ee::g_installOptions.nLevelCap != 30)) {
+        DStats.SetClassLevel(nClass, nClassLevel + ((v1 < iwd2ee::g_installOptions.nLevelCap ? v1 : iwd2ee::g_installOptions.nLevelCap) - DStats.m_nLevel));
+        return;
+    }
+#endif
     if (v1 >= 30) {
         v1 = 30;
     }
@@ -2939,6 +2948,11 @@ void CRuleTables::AdjustStoreMarkup(BYTE nCHR, SHORT nReputation, DWORD& dwMarku
 // 0x544C70
 DWORD CRuleTables::GetXPCap() const
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x544C70, "EX_XPCAP.lua:12", true)) {
+        return iwd2ee::g_installOptions.nXPCap;
+    }
+#endif
     return 528000;
 }
 

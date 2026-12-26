@@ -5,14 +5,13 @@
 // The start-up order, the two Lua states and the opcode are IEex's
 // (IEex_Core_Patch.lua, IEex_Opcode_Patch.lua, by Bubb and the IWD2EE team;
 // docs/THIRD_PARTY.md); no code is copied.
-#include "Iwd2eeSeam.h"
-
 #include <bitset>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <string>
@@ -20,22 +19,36 @@
 
 #include <SDL3/SDL_filesystem.h>
 
+#include "Iwd2eeSeam.h"
+
 #include "C2DArray.h"
+#include "CAIAction.h"
+#include "CAIScriptFile.h"
 #include "CBaldurChitin.h"
 #include "CBaldurEngine.h"
 #include "CDerivedStats.h"
 #include "CDimm.h"
+#include "CGameArea.h"
 #include "CGameEffect.h"
 #include "CGameObjectArray.h"
 #include "CGameSprite.h"
+#include "CGameStatic.h"
 #include "CInfGame.h"
+#include "CItem.h"
 #include "CResItem.h"
 #include "CResUI.h"
+#include "CScreenCharacter.h"
+#include "CScreenCreateChar.h"
+#include "CVariableHash.h"
+#include "CtrlAltDelete.h"
 #include "IcewindMisc.h"
+#include "ieex/engine_host.h"
 #include "ieex/runtime.h"
 #include "platform/script.h"
 
 namespace iwd2ee {
+
+thread_local bool t_originalUsable = false;
 
 namespace {
 
@@ -53,11 +66,61 @@ namespace {
     // process ends, and the objects the Lua made need the engine to go.
     Runtime* g_runtime = nullptr;
     bool g_asyncReady = false;
-    // Opcode 500's functions whose engine calls are all bound and which were
-    // checked in the engine; the others stay inert, as in P1.
+    // The functions of opcodes 500 and 502, and the rules run on every tick
+    // or new effect, whose results were compared in the engine's own state
+    // (tools/iwd2ee_rules.py has a case for each); the others stay inert.
     // IWD2R_IWD2EE_OPCODES=all runs every one (to find what is missing),
     // none keeps all of them inert.
-    const char* const kReadyFunctions[] = { "B3FEAT", "EXDAMAGE" };
+    const char* const kReadyFunctions[] = {
+        "B3FEAT", "EXBUTTON", "EXCHARGE", "EXDAMAGE", "EXEFFMOD",
+        "EXITMFLG", "EXLNGAOE", "EXMETALV", "EXMODMEM", "EXPRINTO",
+        "EXSEARCH", "EXSPLDEF", "EXVISEFF",
+        "IEex_EvaluatePermanentRepeatingEffects", "IEex_HeightMod",
+        "MEACTIVA", "MEACTSPL", "MEACVTYP", "MEAILCO2", "MEAMBIDE",
+        "MEAOESP2", "MEAPRBON", "MEARCAEV", "MEAREAGL", "MEARMARC",
+        "MEARMMA2", "MEARMMAS", "MEBARBDR", "MEBARBMV", "MEBASEAM",
+        "MEBASEAN", "MEBLARV", "MEBLEED", "MEBLEEDW", "MEBLINK",
+        "MEBUFFRC", "MECIRCLE", "MECLEARA", "MECLSCAS", "MECLSNAM",
+        "MECOPYEQ", "MECOPYS2", "MECRIT", "MECRITIM", "MECRWEAP",
+        "MECURERM", "MEDAMPRC", "MEDAMSLV", "MEDARKNE", "MEDARKSP",
+        "MEDEATYP", "MEDEFLEC", "MEEAFIEN", "MEENLARG", "MEERASEW",
+        "MEERUPT", "MEETHERE", "MEEXHIT", "MEFACE", "MEFEINT", "MEFISTWP",
+        "MEFOOLSM", "MEGARGOS", "MEGARGOY", "MEGHOSTW", "MEGLOBEF",
+        "MEGRAPPL", "MEGRVGLB", "MEHALFTH", "MEHEALIN", "MEHFMDHP",
+        "MEHGTMOD", "MEHGTST", "MEHIDECR", "MEIMBUS2", "MEIMPALA",
+        "MEIMPTWF", "MEJUMPST", "MEKAERVA", "MEKEEPHP", "MEKENSE2",
+        "MEKENSEI", "MEKILLSP", "MEKITSPL", "MEKNOCKD", "MELINKST",
+        "MEMARKCR", "MEMENDIN", "MEMIRRIM", "MEMODDUR", "MEMODFEA",
+        "MEMODOFF", "MEMODSKL", "MEMODSTA", "MEMONKAN", "MEMOONBL",
+        "MEMOVSPL", "MENOTEL", "MENPCXP", "MEOFFANI", "MEONCAST",
+        "MEONHIT", "MEONSONG", "MEOP130", "MEOP16", "MEOP40", "MEOP408",
+        "MEOP415", "MEOP427", "MEOPCSPL", "MEPALSPL", "MEPERFEC",
+        "MEPICKP2", "MEPOLYBA", "MEPOLYBL", "MEPOLYMO", "MEPSTACK",
+        "MEPSTAIR", "MEQUIPLE", "MEQUIVNO", "MEQUIVPA", "MERACESP",
+        "MERAGE", "MERAGEST", "MERAISED", "MERAPREL", "MERECALL",
+        "MERECTSP", "MEREMOPC", "MEREMSSE", "MEREND", "MEREPERM",
+        "MEREPLIT", "MERESCON", "MERESTOR", "MERESTRE", "MERNWEAP",
+        "MEROTATE", "MESAFESP", "MESANCTI", "MESANCTU", "MESETAPR",
+        "MESETGLB", "MESHLDF2", "MESHLDFO", "MESKLPTC", "MESMITE",
+        "MESMITEH", "MESOULBI", "MESPELL", "MESPIN", "MESPLAP2",
+        "MESPLATK", "MESPLPR2", "MESPLPRT", "MESPLSAV", "MESPLSE2",
+        "MESPLSTS", "MESTATEI", "MESTATES", "MESTATPR", "MESTATRO",
+        "MESTATSC", "MESTATSP", "MESTEALE", "MESUCREA", "MESUMCAS",
+        "MESUMMOD", "MESVVTYP", "METELEBL", "METELEFI", "METELMOV",
+        "METIMELG", "METIMETR", "METIRELE", "METOUGHN", "METRANST",
+        "METURNUN", "METWDEF2", "METWDEFE", "MEUNSTUC", "MEWEPENC",
+        "MEWEPFLG", "MEWHIRLA", "MEWINGBU", "MEXPBALA"
+    };
+
+    // ready, all or none (IWD2R_IWD2EE_OPCODES); none also stops the rules'
+    // seams, so a save goes through the engine as in the vanilla game.
+    const std::string& Mode()
+    {
+        static const char* const env = std::getenv("IWD2R_IWD2EE_OPCODES");
+        // Never destroyed, as g_runtime.
+        static const std::string& mode = *new std::string(env == nullptr ? "ready" : env);
+        return mode;
+    }
 
     std::string Lower(std::string s)
     {
@@ -80,16 +143,16 @@ namespace {
 
     std::uint32_t Arg(const Args& a, std::size_t i) { return i < a.size() ? a[i] : 0u; }
 
-    // The live T a view address stands for. nullptr (logged) when the
-    // address is no view, or a view of something else.
+    // The live T a view address stands for (Vas::object_at). nullptr, logged,
+    // when the address is no view, or names something that is not a T.
     template <class T>
     T* Object(Runtime& r, Addr a, const char* what)
     {
-        void* host = r.vas().to_host(a);
-        if (host == nullptr) {
-            r.log().note("call-argument", what, "not the address of a live object", r.site());
+        T* p = r.vas().object_at<T>(a);
+        if (p == nullptr) {
+            r.log().note("call-argument", what, "not the address of a live object of that class", r.site());
         }
-        return static_cast<T*>(host);
+        return p;
     }
 
     CGameSprite* Sprite(Runtime& r, Addr a, const char* what)
@@ -123,6 +186,22 @@ namespace {
         return CPoint(static_cast<int>(r.vas().read32(a)), static_cast<int>(r.vas().read32(a + 4)));
     }
 
+    // A CString passed by value: the Lua pushes its one dword, the text.
+    CString TextArg(Runtime& r, Addr text) { return CString(r.vas().read_cstring(text).c_str()); }
+
+    // `p`, made for the Lua's block at `at`, which becomes a view of it. The
+    // block's end or the destructor call deletes it.
+    template <class T>
+    Addr Place(Runtime& r, Addr at, T* p, const char* what)
+    {
+        if (!r.vas().adopt(at, p, find_class(&TypeKey<T>::id), [p] { delete p; })) {
+            delete p;
+            r.log().note("call-argument", what, "not a block the Lua allocated", r.site());
+            return 0;
+        }
+        return at;
+    }
+
     // Constructs a CString in the Lua's four bytes at `at`
     // (~CString 0x7FCC1A or IEex_Free ends it).
     void PlaceString(Runtime& r, Addr at, const CString& s)
@@ -132,6 +211,20 @@ namespace {
             delete p;
             r.log().note("call-argument", "CString result", "not a block the Lua allocated", r.site());
         }
+    }
+
+    Addr CheckItemUsable(Runtime& r, const Args& a, Addr ecx)
+    {
+        auto* pGame = Object<CInfGame>(r, ecx, "CInfGame::CheckIfSpriteCanUseItem");
+        CGameSprite* pSprite = Sprite(r, Arg(a, 0), "CInfGame::CheckIfSpriteCanUseItem");
+        auto* pItem = Object<CItem>(r, Arg(a, 1), "CInfGame::CheckIfSpriteCanUseItem");
+        if (pGame == nullptr || pSprite == nullptr || pItem == nullptr) {
+            return 0;
+        }
+        STRREF strError = r.vas().read32(Arg(a, 2));
+        const BOOL bUsable = pGame->CheckIfSpriteCanUseItem(pSprite, pItem, &strError, static_cast<BOOL>(Arg(a, 3)));
+        r.vas().write32(Arg(a, 2), strError);
+        return static_cast<Addr>(bUsable);
     }
 
     // The engine functions the Lua calls by exe address. Arguments in C
@@ -203,16 +296,84 @@ namespace {
         // on them: the block becomes a view of a real one.
         rt.bind_call(0x402B70, "C2DArray::Load", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
             auto* pArray = new C2DArray();
-            if (!r.vas().adopt(ecx, pArray, find_class(&TypeKey<C2DArray>::id), [pArray] { delete pArray; })) {
-                delete pArray;
-                r.log().note("call-argument", "C2DArray::Load", "not a block the Lua allocated", r.site());
-                return 0;
+            if (Place(r, ecx, pArray, "C2DArray::Load") != 0) {
+                pArray->Load(ReadResRef(r, Arg(a, 0)));
             }
-            pArray->Load(ReadResRef(r, Arg(a, 0)));
             return 0;
         });
 
+        rt.bind_call(0x401BA0, "CResItem::Release", [](Runtime& r, const Args&, Addr ecx) -> Addr {
+            // CResSpell's in our source; the exe folded the two (same code).
+            auto* pRes = dynamic_cast<CResItem*>(Object<CRes>(r, ecx, "CResItem::Release"));
+            return pRes == nullptr ? 0 : static_cast<Addr>(pRes->Release());
+        });
+
+        // -- items
+
+        rt.bind_call(0x4E7E90, "CItem::CItem", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            RESREF res;
+            for (int i = 0; i < RESREF_SIZE; i++) {
+                res[i] = static_cast<BYTE>(Arg(a, i / 4) >> (8 * (i % 4)));
+            }
+            return Place(r, ecx, new CItem(CResRef(res), static_cast<WORD>(Arg(a, 2)), static_cast<WORD>(Arg(a, 3)), static_cast<WORD>(Arg(a, 4)), static_cast<int>(Arg(a, 5)), Arg(a, 6)), "CItem::CItem");
+        });
+        rt.bind_call(0x4E8180, "CItem::~CItem", [](Runtime& r, const Args&, Addr ecx) -> Addr {
+            if (!r.vas().release_adopted(ecx)) {
+                r.log().note("call-argument", "CItem::~CItem", "not an item made for the Lua", r.site());
+            }
+            return 0;
+        });
+        rt.bind_call(0x4E82B0, "CItem::Demand", [](Runtime& r, const Args&, Addr ecx) -> Addr {
+            auto* pItem = Object<CItem>(r, ecx, "CItem::Demand");
+            return pItem == nullptr ? 0 : static_cast<Addr>(pItem->Demand());
+        });
+        rt.bind_call(0x4E82F0, "CItem::Release", [](Runtime& r, const Args&, Addr ecx) -> Addr {
+            auto* pItem = Object<CItem>(r, ecx, "CItem::Release");
+            return pItem == nullptr ? 0 : static_cast<Addr>(pItem->Release());
+        });
+        rt.bind_call(0x4E9610, "CItem::GetAbility", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            auto* pItem = Object<CItem>(r, ecx, "CItem::GetAbility");
+            ITEM_ABILITY* pAbility = pItem == nullptr ? nullptr : pItem->GetAbility(static_cast<INT>(Arg(a, 0)));
+            return pAbility == nullptr ? 0 : r.vas().map_flat(pAbility, sizeof(ITEM_ABILITY), "ITEM_ABILITY");
+        });
+        rt.bind_call(0x4E97E0, "CItem::GetItemType", [](Runtime& r, const Args&, Addr ecx) -> Addr {
+            auto* pItem = Object<CItem>(r, ecx, "CItem::GetItemType");
+            return pItem == nullptr ? 0 : pItem->GetItemType();
+        });
+        rt.bind_call(0x5B9D20, "CInfGame::CheckIfSpriteCanUseItem", CheckItemUsable);
+        // The name IEex keeps the unhooked function under.
+        rt.native_label("CInfGame::CheckItemUsable", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            t_originalUsable = true;
+            const Addr usable = CheckItemUsable(r, a, ecx);
+            t_originalUsable = false;
+            return usable;
+        });
+
         // -- strings
+
+        rt.bind_call(0x7FCC88, "CString::CString(char const*)", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            PlaceString(r, ecx, TextArg(r, Arg(a, 0)));
+            return ecx;
+        });
+        rt.bind_call(0x7FCD57, "CString::operator=(char const*)", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            if (auto* pString = Object<CString>(r, ecx, "CString::operator=")) {
+                *pString = TextArg(r, Arg(a, 0));
+            }
+            return ecx;
+        });
+        rt.bind_call(0x78AA30, "CResRef::GetResRefStr", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            PlaceString(r, Arg(a, 0), ReadResRef(r, ecx).GetResRefStr());
+            return Arg(a, 0);
+        });
+        // CMapStringToString::operator[]; the Lua's one map is the tokens
+        // (IEex_SetToken), which our CTlkTable keeps at another offset.
+        rt.bind_call(0x7FC1A5, "CMapStringToString::operator[]", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            if (ecx != r.vas().view_of(g_pBaldurChitin) + 0x1CC8) {
+                r.log().note("call-argument", "CMapStringToString::operator[]", "not the token map", r.site());
+                return 0;
+            }
+            return r.vas().view_of(&g_pBaldurChitin->GetTlkTable().m_mapTokens[TextArg(r, Arg(a, 0))]);
+        });
 
         rt.bind_call(0x427B60, "CBaldurEngine::FetchString", [](Runtime& r, const Args& a, Addr) -> Addr {
             PlaceString(r, Arg(a, 0), CBaldurEngine::FetchString(Arg(a, 1)));
@@ -225,8 +386,137 @@ namespace {
             return 0;
         });
 
+        // -- variables
+
+        rt.bind_call(0x452BD0, "CVariable::CVariable", [](Runtime& r, const Args&, Addr ecx) -> Addr {
+            return Place(r, ecx, new CVariable(), "CVariable::CVariable");
+        });
+
+        // -- the world
+
+        rt.bind_call(0x46A820, "CGameArea::CheckLOS", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            auto* pArea = Object<CGameArea>(r, ecx, "CGameArea::CheckLOS");
+            const auto* pTable = static_cast<const BYTE*>(r.vas().to_host(Arg(a, 2)));
+            if (pArea == nullptr || pTable == nullptr) {
+                return 0;
+            }
+            const CPoint start = ReadPoint(r, Arg(a, 0));
+            const CPoint goal = ReadPoint(r, Arg(a, 1));
+            return static_cast<Addr>(pArea->CheckLOS(start, goal, pTable, static_cast<BOOLEAN>(Arg(a, 3))));
+        });
+        // The new object joins the area; the engine deletes it.
+        rt.bind_call(0x4CA530, "CGameStatic::CGameStatic", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            static_assert(sizeof(CAreaFileStaticObject) == 0x4C, "the file's record");
+            auto* pArea = Object<CGameArea>(r, Arg(a, 0), "CGameStatic::CGameStatic");
+            if (pArea == nullptr) {
+                return 0;
+            }
+            CAreaFileStaticObject record;
+            unsigned char* p = reinterpret_cast<unsigned char*>(&record);
+            for (Addr i = 0; i < sizeof(record); i++) {
+                p[i] = r.vas().read8(Arg(a, 1) + i);
+            }
+            auto* pStatic = new CGameStatic(pArea, &record);
+            if (!r.vas().adopt(ecx, pStatic, find_class(&TypeKey<CGameStatic>::id), nullptr)) {
+                r.log().note("call-argument", "CGameStatic::CGameStatic", "not a block the Lua allocated", r.site());
+            }
+            return ecx;
+        });
+        rt.bind_call(0x4EC390, "CtrlAltDelete_CreateCreature", [](Runtime& r, const Args& a, Addr) -> Addr {
+            CtrlAltDelete_CreateCreature(TextArg(r, Arg(a, 0)));
+            return 0;
+        });
+        rt.bind_call(0x4EC1C0, "CtrlAltDelete_DisplayText", [](Runtime& r, const Args& a, Addr) -> Addr {
+            CtrlAltDelete_DisplayText(TextArg(r, Arg(a, 0)));
+            return 0;
+        });
+        rt.bind_call(0x5B75C0, "CInfGame::GetGroundPile", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            auto* pGame = Object<CInfGame>(r, ecx, "CInfGame::GetGroundPile");
+            return pGame == nullptr ? Addr(-1) : static_cast<Addr>(pGame->GetGroundPile(static_cast<int>(Arg(a, 0))));
+        });
+        rt.bind_call(0x5C0BB0, "CInfGame::AddExperienceParty", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            auto* pGame = Object<CInfGame>(r, ecx, "CInfGame::AddExperienceParty");
+            return pGame == nullptr ? 0
+                                    : static_cast<Addr>(pGame->AddExperienceParty(Arg(a, 0),
+                                          static_cast<BOOLEAN>(Arg(a, 1)), static_cast<BOOLEAN>(Arg(a, 2))));
+        });
+        rt.bind_call(0x5C1160, "CInfGame::RestParty", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            auto* pGame = Object<CInfGame>(r, ecx, "CInfGame::RestParty");
+            return pGame == nullptr ? 0
+                                    : pGame->RestParty(static_cast<INT>(Arg(a, 0)), static_cast<BOOLEAN>(Arg(a, 1)));
+        });
+        rt.bind_call(0x5ADAE0, "CInfGame::SelectToolbar", [](Runtime& r, const Args&, Addr ecx) -> Addr {
+            if (auto* pGame = Object<CInfGame>(r, ecx, "CInfGame::SelectToolbar")) {
+                pGame->SelectToolbar();
+            }
+            return 0;
+        });
+        rt.bind_call(0x589110, "CInfButtonArray::SetState", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            auto* pButtons = Object<CInfButtonArray>(r, ecx, "CInfButtonArray::SetState");
+            return pButtons == nullptr ? 0
+                                       : static_cast<Addr>(pButtons->SetState(static_cast<INT>(Arg(a, 0)),
+                                             static_cast<BYTE>(Arg(a, 1))));
+        });
+        rt.bind_call(0x5E0B20, "CScreenCharacter::UpdatePopupPanel", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            auto* pScreen = Object<CScreenCharacter>(r, ecx, "CScreenCharacter::UpdatePopupPanel");
+            CGameSprite* pSprite = Sprite(r, Arg(a, 1), "CScreenCharacter::UpdatePopupPanel");
+            if (pScreen != nullptr && pSprite != nullptr) {
+                pScreen->UpdatePopupPanel(Arg(a, 0), pSprite);
+            }
+            return 0;
+        });
+        rt.bind_call(0x60CEB0, "CScreenCreateChar::UpdatePopupPanel", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            auto* pScreen = Object<CScreenCreateChar>(r, ecx, "CScreenCreateChar::UpdatePopupPanel");
+            CGameSprite* pSprite = Sprite(r, Arg(a, 1), "CScreenCreateChar::UpdatePopupPanel");
+            if (pScreen != nullptr && pSprite != nullptr) {
+                pScreen->UpdatePopupPanel(Arg(a, 0), pSprite);
+            }
+            return 0;
+        });
+
+        // -- scripts
+
+        rt.bind_call(0x40FDC0, "CAIScriptFile::CAIScriptFile", [](Runtime& r, const Args&, Addr ecx) -> Addr {
+            return Place(r, ecx, new CAIScriptFile(), "CAIScriptFile::CAIScriptFile");
+        });
+        rt.bind_call(0x40FEB0, "CAIScriptFile::~CAIScriptFile", [](Runtime& r, const Args&, Addr ecx) -> Addr {
+            if (!r.vas().release_adopted(ecx)) {
+                r.log().note("call-argument", "CAIScriptFile::~CAIScriptFile", "not one made for the Lua", r.site());
+            }
+            return 0;
+        });
+        rt.bind_call(0x410120, "CAIScriptFile::ParseResponseString", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            if (auto* pFile = Object<CAIScriptFile>(r, ecx, "CAIScriptFile::ParseResponseString")) {
+                pFile->ParseResponseString(TextArg(r, Arg(a, 0)));
+            }
+            return 0;
+        });
+
         // -- creatures
 
+        rt.bind_call(0x72DE60, "CGameSprite::ProcessEffectList", [](Runtime& r, const Args&, Addr ecx) -> Addr {
+            CGameSprite* pSprite = Sprite(r, ecx, "CGameSprite::ProcessEffectList");
+            return pSprite == nullptr ? 0 : static_cast<Addr>(pSprite->ProcessEffectList());
+        });
+        rt.bind_call(0x726800, "CGameSprite::sub_726800", [](Runtime& r, const Args&, Addr ecx) -> Addr {
+            CGameSprite* pSprite = Sprite(r, ecx, "CGameSprite::sub_726800");
+            return pSprite == nullptr ? 0 : static_cast<Addr>(pSprite->sub_726800());
+        });
+        rt.bind_call(0x745950, "CGameSprite::JumpToPoint", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            CGameSprite* pSprite = Sprite(r, ecx, "CGameSprite::JumpToPoint");
+            return pSprite == nullptr ? 0
+                                      : static_cast<Addr>(pSprite->JumpToPoint(CPoint(static_cast<int>(Arg(a, 0)), static_cast<int>(Arg(a, 1))), static_cast<BOOL>(Arg(a, 2))));
+        });
+        rt.bind_call(0x763150, "CGameSprite::sub_763150", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            CGameSprite* pSprite = Sprite(r, ecx, "CGameSprite::sub_763150");
+            return pSprite == nullptr || Arg(a, 0) >= CGAMESPRITE_FEAT_NUMFEATS ? 0 : static_cast<Addr>(pSprite->sub_763150(Arg(a, 0)));
+        });
+        rt.bind_call(0x725950, "CGameSpriteSpellList::Add", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            auto* pList = Object<CGameSpriteSpellList>(r, ecx, "CGameSpriteSpellList::Add");
+            return pList == nullptr ? 0
+                                    : pList->Add(r.vas().read32(Arg(a, 0)), r.vas().read32(Arg(a, 1)),
+                                          r.vas().read32(Arg(a, 2)), r.vas().read32(Arg(a, 3)));
+        });
         rt.bind_call(0x71F760, "CGameSprite::GetName", [](Runtime& r, const Args&, Addr ecx) -> Addr {
             CGameSprite* pSprite = Sprite(r, ecx, "CGameSprite::GetName");
             return pSprite == nullptr ? 0 : r.vas().view_of(&pSprite->GetName());
@@ -297,6 +587,26 @@ namespace {
         rt.bind_vcall([](Runtime& r, std::uint32_t slot, const Args& a, Addr ecx) -> Addr {
             char key[48];
             std::snprintf(key, sizeof(key), "vtable +0x%X", static_cast<unsigned>(slot));
+            if (auto* pHash = r.vas().object_at<CVariableHash>(ecx)) {
+                switch (slot) {
+                case 0x0:
+                    if (auto* pVariable = Object<CVariable>(r, Arg(a, 0), "CVariableHash::AddKey")) {
+                        return static_cast<Addr>(pHash->AddKey(*pVariable));
+                    }
+                    return 0;
+                case 0x4:
+                    return r.vas().view_of(pHash->FindKey(TextArg(r, Arg(a, 0))));
+                }
+                r.log().note("vcall-unbound", std::string("CVariableHash ") + key, std::to_string(a.size()) + " args", r.site());
+                return 0;
+            }
+            CGameAIBase* pBase = slot == 0x88 ? r.vas().object_at<CGameAIBase>(ecx) : nullptr;
+            if (pBase != nullptr) {
+                if (auto* pAction = Object<CAIAction>(r, Arg(a, 0), "CGameAIBase::InsertAction")) {
+                    pBase->InsertAction(*pAction);
+                }
+                return 0;
+            }
             CGameSprite* pSprite = Sprite(r, ecx, key);
             if (pSprite == nullptr) {
                 return 0;
@@ -307,6 +617,11 @@ namespace {
                     pSprite->AddEffect(pEffect, static_cast<BYTE>(Arg(a, 1)), static_cast<BOOL>(Arg(a, 2)),
                         static_cast<BOOL>(Arg(a, 3)));
                 }
+                return 0;
+            case 0x9C:
+                return r.vas().map_flat(const_cast<BYTE*>(pSprite->GetVisibleTerrainTable()), 16, "terrain table");
+            case 0xB0:
+                pSprite->AutoPause(Arg(a, 0));
                 return 0;
             }
             r.log().note("vcall-unbound", key, std::to_string(a.size()) + " args", r.site());
@@ -364,6 +679,11 @@ namespace {
 
     void OnCheckpoint(const std::string& name)
     {
+        // IWD2R_IWD2EE_DUMP names a folder for DumpCreatures' files.
+        if (const char* folder = std::getenv("IWD2R_IWD2EE_DUMP")) {
+            DumpCreatures(std::string(folder) + "/creatures-" + name + ".json");
+        }
+        bool evaluated = false;
         for (const auto& e : g_evals) {
             if (e.first != name || g_runtime == nullptr) {
                 continue;
@@ -376,10 +696,62 @@ namespace {
             }
             std::string value;
             const bool ok = g_runtime->eval(state, expr, &value);
+            evaluated = true;
             std::printf("iwd2ee-eval: %s: %s %s %s\n", name.c_str(), e.second.c_str(), ok ? "=" : "ERROR", value.c_str());
+        }
+        // Once more when the lines above may have changed something: an
+        // effect of no duration is gone again by the next checkpoint.
+        if (const char* folder = std::getenv("IWD2R_IWD2EE_DUMP"); folder != nullptr && evaluated) {
+            DumpCreatures(std::string(folder) + "/creatures-" + name + "-evaluated.json");
         }
         std::fflush(stdout);
         WriteLog();
+    }
+
+    // `name = N` in one of the install's own files, which the installer
+    // filled in.
+    INT InstalledNumber(const char* file, const std::string& name, INT nDefault)
+    {
+        std::ifstream in(FindEntry(g_options.install_dir, file));
+        std::string line;
+        while (std::getline(in, line)) {
+            if (line.rfind(name + " = ", 0) == 0) {
+                return std::atoi(line.c_str() + name.size() + 3);
+            }
+        }
+        return nDefault;
+    }
+
+    void ReadInstallOptions()
+    {
+        const auto chosen = [](const char* module) {
+            std::string value;
+            return g_runtime->eval(0, std::string("IEex_Modules[\"") + module + "\"]", &value) && value == "true";
+        };
+        InstallOptions o;
+        if (chosen("EX_XPCAP")) {
+            o.nLevelCap = InstalledNumber("EX_XPCAP.lua", "level_cap", o.nLevelCap);
+            // -1 is the largest number: no cap.
+            o.nXPCap = static_cast<DWORD>(InstalledNumber("EX_XPCAP.lua", "xp_cap", static_cast<INT>(o.nXPCap)));
+        }
+        if (chosen("EX_SKLPT")) {
+            o.nSavedSkillPoints = InstalledNumber("IEex_WEIDU.LUA", "ex_max_skill_points_saved_for_next_level", o.nSavedSkillPoints);
+        }
+        o.bNoLevelAdjustment = chosen("EX_LVADJ");
+        o.bNoFavoredClass = chosen("EX_FAVCL");
+        g_installOptions = o;
+        std::printf("iwd2ee-options: level cap %d, experience cap %d, saved skill points %d, no level adjustment %d, no favoured class %d\n",
+            static_cast<int>(o.nLevelCap), static_cast<int>(o.nXPCap), static_cast<int>(o.nSavedSkillPoints), o.bNoLevelAdjustment, o.bNoFavoredClass);
+    }
+
+    // No file of the mod names its version. METRPCAS came with the final
+    // release (3.3.3 does not have it).
+    bool IsFinalRelease(const std::string& override_dir)
+    {
+        const std::string file = FindEntry(override_dir, "IEex_IWD2_State.lua");
+        std::ifstream in(file, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        return text.find("function METRPCAS") != std::string::npos;
     }
 
 } // namespace
@@ -415,6 +787,11 @@ void DetectInstall()
         std::fprintf(stderr, "iwd2r: IWD2EE install, but iwd2r's IWD2EE Lua is not in %s; rules not active\n", dir.c_str());
         return;
     }
+    if (!IsFinalRelease(override_dir)) {
+        std::fprintf(stderr, "iwd2r: this IWD2EE install is older than the final release; iwd2r uses the final release's Lua with it, so some of its spells and items follow newer rules\n");
+    }
+    g_options.all_ready = Mode() == "all";
+    g_options.ready.assign(std::begin(kReadyFunctions), std::end(kReadyFunctions));
     ReadEvals();
     platform::script::SetCheckpointListener(OnCheckpoint);
     g_iwd2eeActive = true;
@@ -447,6 +824,7 @@ void OnBeforeGameObject()
 void OnInitDone()
 {
     g_runtime->call_global(0, "IEex_Extern_Stage2Startup", {});
+    ReadInstallOptions();
 }
 
 // On vanilla the async state loads its files on the game thread while the
@@ -468,25 +846,33 @@ void OnGameThreadStart()
     Runtime::set_thread(2);
 }
 
-void InvokeLua(CGameEffect* pEffect, CGameSprite* pSprite)
+Runtime* EngineRuntime() { return g_runtime; }
+
+bool AsyncReady() { return g_asyncReady; }
+
+bool RulesOn() { return g_iwd2eeActive && Mode() != "none"; }
+
+bool FunctionReady(const std::string& name, const char* opcode)
 {
     if (!g_asyncReady) {
-        return;
+        return false;
     }
+    bool ready = Mode() == "all";
+    for (const char* f : kReadyFunctions) {
+        ready = ready || (Mode() == "ready" && name == f);
+    }
+    g_runtime->log().note(ready ? "opcode-called" : "opcode-inert", name, opcode, "");
+    return ready;
+}
+
+void InvokeLua(CGameEffect* pEffect, CGameSprite* pSprite)
+{
     BYTE res[RESREF_SIZE + 1] = {};
     pEffect->m_res.GetResRef(res);
     const std::string name = reinterpret_cast<const char*>(res);
-    static const char* const env = std::getenv("IWD2R_IWD2EE_OPCODES");
-    static const std::string mode = env == nullptr ? "ready" : env;
-    bool ready = mode == "all";
-    for (const char* f : kReadyFunctions) {
-        ready = ready || (mode == "ready" && name == f);
-    }
-    if (!ready) {
-        g_runtime->log().note("opcode-inert", name, "opcode 500 function not enabled yet", "");
+    if (!FunctionReady(name, "opcode 500")) {
         return;
     }
-    g_runtime->log().note("opcode-called", name, "opcode 500", "");
     g_runtime->call_effect(name, [&](std::vector<std::uint32_t>& args) {
         args.push_back(g_runtime->vas().view_of(pEffect));
         args.push_back(g_runtime->vas().view_of(static_cast<CGameObject*>(pSprite)));
