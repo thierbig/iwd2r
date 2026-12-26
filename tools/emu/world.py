@@ -629,8 +629,28 @@ class World:
                 return dst, None
 
             def _formatted(lib, fmt, arg):
-                # %2.2d is a number of two digits, as %02d
-                return super()._formatted(re.sub(rb'%(\d)\.\1d', rb'%0\1d', fmt), arg)
+                def one(m):
+                    flags, wide, prec, kind = m[1], m[2], m[3], m[4]
+                    if kind == b'%':
+                        return b'%'
+                    prec = _s32(arg()) if prec == b'*' else int(prec) if prec else None
+                    v = arg()
+                    if kind in b'di':
+                        text = b'%d' % _s32(v)
+                    elif kind == b'u':
+                        text = b'%d' % (v & 0xFFFFFFFF)
+                    elif kind in b'xX':
+                        text = (b'%x' if kind == b'x' else b'%X') % (v & 0xFFFFFFFF)
+                    elif kind == b'c':
+                        text = bytes([v & 0xFF])
+                    else:
+                        text = lib.chars(v)[:prec]
+                    if kind in b'diuxX':
+                        sign, text = (b'-', text[1:]) if text[:1] == b'-' else (b'+' if b'+' in flags else b'', text)
+                        text = sign + text.rjust(prec or 0, b'0').rjust(
+                            int(wide or 0) - len(sign) if b'0' in flags else 0, b'0')
+                    return text.ljust(int(wide or 0)) if b'-' in flags else text.rjust(int(wide or 0))
+                return re.sub(rb'%([-+0 #]*)(\d*)(?:\.(\d+|\*))?l?([diuxXcs%])', one, fmt)
 
             def write_text(lib, dst, text):
                 for i, c in enumerate(text + b'\0'):
@@ -1427,6 +1447,8 @@ IMPORTS = {
     '__stdio_common_vsprintf': ('C', 7, lambda w, a: _i_vsprintf(w, a)),
     'rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
     'iwd2r_rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
+    'FindFirstFileA': ('S', 2, lambda w, a: (0xFFFFFFFF, None)), 'FindClose': ('S', 1, _i_quiet),
+    'HeapFree': ('S', 3, _i_quiet), 'free': ('C', 1, _i_quiet),
     'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
     'GetPrivateProfileIntA': ('S', 4, lambda w, a: (a[2], None)),
     'abs': ('C', 1, lambda w, a: (abs(_s32(a[0])), None)),
