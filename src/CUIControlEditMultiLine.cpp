@@ -2099,7 +2099,7 @@ CUIControlEditMultiLineScroller::CUIControlEditMultiLineScroller(CUIPanel* panel
     field_897 = 0;
     field_898 = 0;
     field_899 = 0;
-    field_892 = field_36;
+    field_892 = controlInfo->field_36;
 }
 
 // 0x4E18D0
