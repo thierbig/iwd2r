@@ -474,7 +474,7 @@ void CScreenSinglePlayer::TimerAsynchronousUpdate()
                 while (!bFinishedCharacter) {
                     g_pBaldurChitin->GetBaldurMessage()->DemandCharacterSlot(cnt,
                         FALSE,
-                        g_pChitin->cNetwork.m_nHostPlayer);
+                        (BYTE)g_pChitin->cNetwork.m_nHostPlayer);
 
                     DWORD dwStartTickCount = GetTickCount();
                     BOOLEAN bFinished = FALSE;
@@ -524,7 +524,7 @@ void CScreenSinglePlayer::TimerAsynchronousUpdate()
                                 CBaldurMessage::MSG_SUBTYPE_PLAYERCHAR_DEMAND_REPLY,
                                 dwSize);
 
-                            g_pBaldurChitin->GetBaldurMessage()->OnDemandCharacterSlotReply(g_pChitin->cNetwork.m_nHostPlayer,
+                            g_pBaldurChitin->GetBaldurMessage()->OnDemandCharacterSlotReply((BYTE)g_pChitin->cNetwork.m_nHostPlayer,
                                 pMessage,
                                 dwSize);
 
