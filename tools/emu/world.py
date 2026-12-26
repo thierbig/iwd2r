@@ -949,8 +949,8 @@ class World:
         self.m.uc.mem_map(base & ~(OBJ_STEP - 1), OBJ_STEP)
         self.made[k] = None
         sh = self.sh
-        key = (sh.inp.get('seed', 0), label, typ, id(sh.dict), sh.mine(label, sh.set), sh.mine(label, sh.fix),
-               sh.ids.get(label))
+        key = (sh.inp.get('seed', 0), label, typ, tuple(sh.dict or ()), sh.mine(label, sh.set), sh.mine(label, sh.fix),
+               sh.ids.get(label), self.case['object'] if label == 'chitin' else None)
         kept = REG.contents.get(key)
         if kept is None:
             outer, sh.placed = sh.placed, []
@@ -1003,7 +1003,8 @@ class World:
             out = bytearray()
             for off in range(0, n, unit):
                 key = f'{label}.{off:#x}'
-                v = self.value(key, sh.set.get(key + ':type') or sh.fix.get(key)
+                raw = sh.set.get(key + ':type', '')   # raw memory typed by the set
+                v = self.value(key, raw if raw and ':' not in raw else sh.fix.get(key)
                                or (typ if typ.endswith('*') else ''), unit)
                 out += pack('<I', v & 0xFFFFFFFF)[:unit]
             return bytes(out), None
@@ -1523,7 +1524,7 @@ class World:
                     raise RuntimeError(f'world: import {_name} has no model')
             else:
                 act = (lambda _m, raw, _f=act: _f(self, raw))
-            self.m.stubs[magic] = {'name': {'SleepEx': 'Sleep'}.get(name, name), 'conv': 'cdecl', 'nargs': n, 'hook_addr': magic,
+            self.m.stubs[magic] = {'name': {'SleepEx': 'Sleep', '__stdio_common_vfprintf': 'fprintf'}.get(name, name), 'conv': 'cdecl', 'nargs': n, 'hook_addr': magic,
                                    'pop': 4 * n if conv == 'S' else 0, 'action': act}
         self.m.uc.mem_map(IAT_LO, 0x10000)
         if self.side == 'ours':                # our platform layer's own copies
@@ -1616,6 +1617,8 @@ class World:
                 self.nameless.add(addr)
                 continue
             name, off = table[every[k]][0], addr - every[k]
+            if name in (self.case.get('skip') or ()):   # a text buffer that the callees show in full
+                continue
             now = bytes(self.m.uc.mem_read(addr, size))
             tag = self.pointer(int.from_bytes(now, 'little')) if size == 4 else None
             if tag:
