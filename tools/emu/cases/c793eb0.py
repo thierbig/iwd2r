@@ -1,3 +1,12 @@
+"""CTlkTable::~CTlkTable (exe 0x793EB0) - hand-written case: tears down
+m_mapTlkFiles, m_mapTokens, the CCriticalSection member and the embedded
+CTlkFileOverride.
+
+2 sets (empty / nullfile); both reach the tail teardown, with the
+map-walk loops driven by stubbed MFC map ops on the exe side and real
+std-container COMDATs on ours.
+"""
+
 # Emulation case: CTlkTable::~CTlkTable @ 0x793EB0 (exe) vs ours.
 #
 # The dtor tears down: map1 (m_mapTlkFiles, CMapBase<WORD,void*>), map2

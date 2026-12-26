@@ -50,7 +50,6 @@ HERE = Path(__file__).resolve().parent
 SRC = HERE.parent.parent / 'src'
 
 OBJ_LO, OBJ_STEP, OBJ_MAX = 0x20000000, 0x10000, 0x4000
-NEW_SIZE = {}                        # {fresh new# address: operator new's size arg}
 VT_LO, VT_SZ = 0x68000000, 0x00200000       # vtables; each slot points at itself + VT_CODE
 VT_CODE = 0x01000000
 IAT_LO = 0x6A000000
@@ -63,7 +62,6 @@ SCALARS = BYTES1 | BYTES2 | set('int INT UINT DWORD LONG ULONG BOOL STRREF unsig
     {'unsigned int', 'unsigned long', 'long'}
 VECTOR = re.compile(r'std::vector<(\w+)>$')
 LISTS = re.compile(r'(?!.*\*$)(C(TypedPtr)?List<|CObList$|CPtrList$|CStringList$)')
-_VTLIST = re.compile(r'\??\$?(C(TypedPtr)?List|CPtrList|CObList|CStringList)(?![A-Za-z])')
 PTR_ARRAY = re.compile(r'CTypedPtrArray<\s*\w+\s*,\s*(\w+)\s*\*\s*>$')
 STRPTR = {'LPCSTR', 'LPCTSTR', 'LPSTR', 'LPTSTR'}
 WIN32_POP = {'enterCriticalSection': 1}
@@ -739,9 +737,7 @@ class World:
 
             def m_new(lib, _m, a):
                 k = world.next('new')
-                at = world.sh.place(f'new#{k}', '')
-                NEW_SIZE[at] = a[0]
-                return at, None
+                return world.sh.place(f'new#{k}', ''), None
 
             def m_delete(lib, _m, a):
                 if lib_model.ARENA_LO <= a[0] < lib_model.ARENA_LO + lib_model.ARENA_SZ:
@@ -1376,15 +1372,7 @@ class World:
         if ctor and ecx and OBJ_LO <= ecx < OBJ_LO + OBJ_STEP * OBJ_MAX:
             obj = sh.object((ecx - OBJ_LO) // OBJ_STEP)
             if obj and obj[0].startswith('new#') and not obj[1] and ecx == obj[2]:
-                # operator new's own size identifies what this block is for; a
-                # member subobject's constructor runs on the fresh block too
-                # when the original inlines the wrapping ctor (CAIScriptFile::
-                # Clear at 0x40fd30 calls CResRef::CResRef() on the new
-                # CAIScript), so only type from a constructor of the same size
-                cls = name.split('::')[0]
-                want = NEW_SIZE.get(ecx)
-                if want is None or cls not in headers() or class_size(cls) == want:
-                    sh.types[obj[0]] = name.split('::')[0]
+                sh.types[obj[0]] = name.split('::')[0]
         # a constructor, destructor or copy on the caller's stack is the
         # compiler's business: what it made shows where it is used
         skip = name in (self.case.get('skip') or ()) or name.startswith('CCriticalSection') \
@@ -1594,41 +1582,14 @@ class World:
         hidden, own = {}, set()
         for label in {c[0] for c in cells}:
             typ = self.sh.types.get(label, '')
-            fresh = NEW_SIZE.get(OBJ_LO + OBJ_STEP * REG.index.get(label, -1) + 0x100) \
-                if label.startswith('new#') and not typ else None
-            if fresh:
-                # the original inlines the wrapping constructor (CAIScriptFile::
-                # Clear at 0x40fd30 news a CAIScript whose own ctor never runs
-                # as a call), so take the class from operator new's own size
-                # when exactly one class this big keeps a list where the fresh
-                # block's vtable went
-                vts = [c[1] for c in cells if c[0] == label
-                       and isinstance(c[2], str) and c[2].startswith('vtable')]
-                fits = [c2 for c2 in headers() if class_size(c2) == fresh
-                        and any(LISTS.match(t) and o in vts
-                                for o, n, t, _d in leaves_of(c2))]
-                if len(fits) == 1:
-                    typ = fits[0]
             for o, n, t, _p in leaves_of(typ) if typ in headers() else ():
                 if n == 0x1C and LISTS.match(t):       # the allocator's two pointers
                     hidden.setdefault(label, set()).update(range(o + 0x10, o + 0x18))
-                # a list's vtable has no label in the original; a dead member keeps some base's;
-                # an embedded CFile keeps its build's vtable pointer, which both destructors
-                # rewrite (0x40feb0: the original's 0x85fadc against ours' named one)
-                dead = 4 if LISTS.match(t) else 0x20 if t == 'CCriticalSection' else 4 if t == 'CFile' else 0
+                # a list's vtable has no label in the original; a dead member keeps some base's
+                dead = 4 if LISTS.match(t) else 0x20 if t == 'CCriticalSection' else 0
                 hidden.setdefault(label, set()).update(range(o, o + dead))
                 own |= {c[2][1:] for c in cells if dead == 0x20 and c[0] == label and o <= c[1] < o + dead
                         and str(c[2]).startswith('&new#')}      # what our lock keeps outside itself
-            if fresh and not typ:      # CAIScript, CAlias and CWarp all keep a
-                for c in cells:        # list at 0xc, so hide just the block's
-                    if c[0] == label and isinstance(c[2], str) and c[2].startswith('vtable'):
-                        hidden.setdefault(label, set()).update(range(c[1], c[1] + 4))
-                        # own vtable lanes: the inlined constructor installed
-                        # each build's own vtable, and a real deviation shows
-                        # in the fields, which stay compared
-        for c in cells:      # a list's vtable: ours names its own compat list,
-            if isinstance(c[2], str) and _VTLIST.match(c[2][7:]):
-                hidden.setdefault(c[0], set()).add(c[1])   # the original only has some base's
         cells = [c for c in cells if c[1] not in hidden.get(c[0], ()) and c[0] not in own]
         cells.sort(key=lambda c: (c[0], c[1]))
         out, i = [], 0
@@ -1780,12 +1741,6 @@ IMPORTS = {
     'atol': ('C', 1, lambda w, a: (_i_atol(w.lib.chars(a[0])), None)),
     'atoi': ('C', 1, lambda w, a: (_i_atol(w.lib.chars(a[0])), None)),
     'sprintf': ('C', 16, lambda w, a: _i_sprintf(w, a)),
-    # wsprintfA: the exe's user32 varargs formatter (same buffer+format shape
-    # as sprintf); ours models it identically so its import slot resolves.
-    'wsprintfA': ('C', 16, lambda w, a: _i_sprintf(w, a)),
-    # fclose: the exe's CFile teardown closes its CRT handle; nothing the
-    # compared state can observe comes back from it
-    'fclose': ('C', 4, lambda w, a: (0, None)),
     '__stdio_common_vsprintf': ('C', 7, lambda w, a: _i_vsprintf(w, a)),
     'rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
     'iwd2r_rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),

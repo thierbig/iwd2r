@@ -12,7 +12,9 @@ public:
     /* 0008 */ BOOL m_bLoaded;
     /* 000C */ INT m_nRefCount;
     /* 0010 */ INT m_aTextureIds[8];
-    /* 0030 */ BYTE m_aFirstGlyph[8];
+    // 7, not 8: the ctor fill is dword@+0x30 + word@+0x34 + byte@+0x36
+    // (0x7A0716/0x7A071A/0x7A0723) and stops at +0x36; +0x37 is padding.
+    /* 0030 */ BYTE m_aFirstGlyph[7];
     /* 0038 */ CSize m_texSize;
     /* 0040 */ INT m_nFontHeight;
     /* 0044 */ INT m_nBaseLineHeight;

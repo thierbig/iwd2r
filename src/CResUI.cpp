@@ -71,7 +71,10 @@ UI_CONTROL* CResUI::GetControl(UINT nPanel, UINT nControl)
         return NULL;
     }
 
-    UI_PANELHEADER* pPanel = &(m_pPanels[nPanel]);
+    // 0x4014EC: pPanel = m_pHeader + nOffsetToPanelTable + nPanel*0x1C --
+    // this function derives the panel array from the header block; it never
+    // reads m_pPanels (only GetPanel/GetControlNo do).
+    UI_PANELHEADER* pPanel = reinterpret_cast<UI_PANELHEADER*>(reinterpret_cast<unsigned char*>(m_pHeader) + m_pHeader->nOffsetToPanelTable) + nPanel;
     if (nControl >= pPanel->nControls) {
         return NULL;
     }
