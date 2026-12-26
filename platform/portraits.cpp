@@ -27,7 +27,7 @@ namespace {
         RECT image = {};
         int frameW = 0;
         int frameH = 0;
-        std::array<uint8_t, 256> light {};
+        Light light;
         std::vector<uint32_t> held; // the RGB the engine left in each pixel of image
         bool (*still)() = nullptr;
         // The picture at the output's size, for the part of the output the
@@ -59,6 +59,8 @@ namespace {
         return s;
     }
 
+    bool SameLight(const Light& a, const Light& b) { return a.grey == b.grey && a.r == b.r && a.g == b.g && a.b == b.b; }
+
     bool Empty(const RECT& r) { return r.left >= r.right || r.top >= r.bottom; }
 
     RECT Meet(const RECT& a, const RECT& b)
@@ -85,12 +87,13 @@ namespace {
         if (file == s.files.end())
             return nullptr;
         auto picture = std::make_shared<Picture>();
-        if (!ReadBmp(file->second.string(), picture.get())) {
-            std::fprintf(stderr, "iwd2r: HD Pack: %s is not a 24-bit BMP of %dx%d\n", file->second.string().c_str(), kWidth, kHeight);
+        const Size size = Small(name) ? kSmall : kLarge;
+        if (!ReadBmp(file->second.string(), size, picture.get())) {
+            std::fprintf(stderr, "iwd2r: HD Pack: %s is not a 24-bit BMP of %dx%d\n", file->second.string().c_str(), size.width, size.height);
             s.files.erase(file);
             return nullptr;
         }
-        if (s.pictures.size() >= 8)
+        if (s.pictures.size() >= 16)
             s.pictures.clear();
         s.pictures[name] = picture;
         return picture;
@@ -118,14 +121,20 @@ namespace {
         p.fineRect = out;
         p.fine.clear();
         p.fine.reserve(static_cast<size_t>(out.right - out.left) * static_cast<size_t>(out.bottom - out.top));
-        const double perX = static_cast<double>(kWidth) / (p.image.right - p.image.left);
-        const double perY = static_cast<double>(kHeight) / (p.image.bottom - p.image.top);
+        const auto [width, height] = Small(p.name) ? kSmall : kLarge;
+        const double perX = static_cast<double>(width) / (p.image.right - p.image.left);
+        const double perY = static_cast<double>(height) / (p.image.bottom - p.image.top);
         for (LONG y = out.top; y < out.bottom; y++) {
-            const double fy = std::clamp(((y + 0.5 - at.y) / at.sy + at.frame.top - p.image.top) * perY - 0.5, 0.0, kHeight - 1.0);
+            const double fy = std::clamp(((y + 0.5 - at.y) / at.sy + at.frame.top - p.image.top) * perY - 0.5, 0.0, height - 1.0);
             for (LONG x = out.left; x < out.right; x++) {
-                const double fx = std::clamp(((x + 0.5 - at.x) / at.sx + at.frame.left - p.image.left) * perX - 0.5, 0.0, kWidth - 1.0);
-                const uint32_t c = backdrop::Sample(art, kWidth, kHeight, fx, fy);
-                p.fine.push_back(0xFF000000u | static_cast<uint32_t>(p.light[c >> 16 & 0xFF]) << 16 | static_cast<uint32_t>(p.light[c >> 8 & 0xFF]) << 8 | p.light[c & 0xFF]);
+                const double fx = std::clamp(((x + 0.5 - at.x) / at.sx + at.frame.left - p.image.left) * perX - 0.5, 0.0, width - 1.0);
+                const uint32_t c = backdrop::Sample(art, width, height, fx, fy);
+                uint32_t r = c >> 16 & 0xFF;
+                uint32_t g = c >> 8 & 0xFF;
+                uint32_t b = c & 0xFF;
+                if (p.light.grey)
+                    r = g = b = (r + g + b) >> 2;
+                p.fine.push_back(0xFF000000u | static_cast<uint32_t>(p.light.r[r]) << 16 | static_cast<uint32_t>(p.light.g[g]) << 8 | p.light.b[b]);
             }
         }
     }
@@ -144,11 +153,15 @@ namespace {
 
 }
 
-bool ReadBmp(const std::string& path, std::vector<uint32_t>* pixels)
+bool Small(const std::string& name) { return !name.empty() && (name.back() == 'S' || name.back() == 's'); }
+
+bool ReadBmp(const std::string& path, Size size, std::vector<uint32_t>* pixels)
 {
+    const auto width = static_cast<uint32_t>(size.width);
+    const auto height = static_cast<uint32_t>(size.height);
     constexpr uint32_t kHeader = 54;
-    constexpr uint32_t kStride = kWidth * 3; // a multiple of 4 already
-    constexpr uint32_t kBits = kStride * kHeight;
+    const uint32_t stride = width * 3; // a multiple of 4 already
+    const uint32_t bytes = stride * height;
     pixels->clear();
     std::ifstream file(std::filesystem::path(path), std::ios::binary);
     std::array<unsigned char, kHeader> head {};
@@ -157,20 +170,20 @@ bool ReadBmp(const std::string& path, std::vector<uint32_t>* pixels)
     const auto word = [&](size_t at) { return static_cast<uint32_t>(head[at] | head[at + 1] << 8); };
     const auto dword = [&](size_t at) { return word(at) | word(at + 2) << 16; };
     const uint32_t bits = dword(10);
-    if (head[0] != 'B' || head[1] != 'M' || dword(14) < 40 || dword(18) != kWidth || dword(22) != kHeight || word(26) != 1 || word(28) != 24 || dword(30) != 0 || bits < kHeader)
+    if (head[0] != 'B' || head[1] != 'M' || dword(14) < 40 || dword(18) != width || dword(22) != height || word(26) != 1 || word(28) != 24 || dword(30) != 0 || bits < kHeader)
         return false;
     file.seekg(0, std::ios::end);
-    const std::streamoff size = file.tellg();
-    if (size < 0 || static_cast<uint64_t>(size) < static_cast<uint64_t>(bits) + kBits)
+    const std::streamoff end = file.tellg();
+    if (end < 0 || static_cast<uint64_t>(end) < static_cast<uint64_t>(bits) + bytes)
         return false;
-    std::vector<unsigned char> data(kBits);
+    std::vector<unsigned char> data(bytes);
     file.seekg(static_cast<std::streamoff>(bits));
-    if (!file.read(reinterpret_cast<char*>(data.data()), kBits))
+    if (!file.read(reinterpret_cast<char*>(data.data()), bytes))
         return false;
-    pixels->reserve(static_cast<size_t>(kWidth) * kHeight);
-    for (int y = kHeight - 1; y >= 0; y--) {
-        const unsigned char* at = data.data() + static_cast<size_t>(y) * kStride;
-        for (int x = 0; x < kWidth; x++, at += 3)
+    pixels->reserve(static_cast<size_t>(width) * height);
+    for (int y = size.height - 1; y >= 0; y--) {
+        const unsigned char* at = data.data() + static_cast<size_t>(y) * stride;
+        for (int x = 0; x < size.width; x++, at += 3)
             pixels->push_back(static_cast<uint32_t>(at[2]) << 16 | static_cast<uint32_t>(at[1]) << 8 | at[0]);
     }
     return true;
@@ -188,7 +201,7 @@ bool SetFolder(const std::string& folder)
     std::error_code failed;
     for (std::filesystem::directory_iterator at(std::filesystem::path(folder) / "portraits", failed), end; !failed && at != end; at.increment(failed)) {
         const std::string file = Upper(at->path().filename().string());
-        if (file.size() > 6 && file.compare(file.size() - 6, 6, "_L.BMP") == 0)
+        if (file.size() > 6 && (file.compare(file.size() - 6, 6, "_L.BMP") == 0 || file.compare(file.size() - 6, 6, "_S.BMP") == 0))
             s.files[file.substr(0, file.size() - 4)] = at->path();
     }
     return !s.files.empty();
@@ -216,7 +229,7 @@ void Forget(const RECT& rect)
 }
 
 void Put(const std::string& name, const RECT& image, const RECT& drawn, const uint32_t* frame, int frameW, int frameH, int pitchPixels,
-    const std::array<uint8_t, 256>& light, bool (*still)())
+    const Light& light, bool (*still)())
 {
     State& s = S();
     const std::lock_guard<std::mutex> lock(s.mutex);
@@ -228,7 +241,7 @@ void Put(const std::string& name, const RECT& image, const RECT& drawn, const ui
     const LONG w = image.right - image.left;
     auto p = std::find_if(s.portraits.begin(), s.portraits.end(), [&](const Portrait& o) {
         return o.name == wanted && o.image.left == image.left && o.image.top == image.top && o.image.right == image.right && o.image.bottom == image.bottom
-            && o.frameW == frameW && o.frameH == frameH && o.light == light && o.still == still;
+            && o.frameW == frameW && o.frameH == frameH && SameLight(o.light, light) && o.still == still;
     });
     if (p == s.portraits.end()) {
         Portrait added;

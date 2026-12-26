@@ -135,37 +135,40 @@ bool Still() { return g_still; }
 
 }
 
-TEST_CASE("a portrait file that is not a 420x660 24-bit BMP is refused", "[hd_pack]")
+TEST_CASE("a portrait file that is not a 24-bit BMP of its size is refused", "[hd_pack]")
 {
     namespace portraits = platform::portraits;
     Pack pack;
     const std::filesystem::path path = pack.root / "portraits" / "A_L.BMP";
-    const std::string good = Bmp(portraits::kWidth, portraits::kHeight, 0x102030u);
+    const std::string good = Bmp(portraits::kLarge.width, portraits::kLarge.height, 0x102030u);
     std::vector<uint32_t> pixels;
     std::string bottom = good; // the file's first row is the picture's last
     bottom[54] = 0x7F;
     Save(path, bottom);
-    REQUIRE(portraits::ReadBmp(path.string(), &pixels));
-    REQUIRE(pixels.size() == static_cast<size_t>(portraits::kWidth) * portraits::kHeight);
+    REQUIRE(portraits::ReadBmp(path.string(), portraits::kLarge, &pixels));
+    REQUIRE(pixels.size() == static_cast<size_t>(portraits::kLarge.width) * portraits::kLarge.height);
     CHECK(pixels[0] == 0x102030u);
-    CHECK(pixels[pixels.size() - portraits::kWidth] == 0x10207Fu);
+    CHECK(pixels[pixels.size() - portraits::kLarge.width] == 0x10207Fu);
 
     const auto refused = [&](const std::string& bytes) {
         Save(path, bytes);
-        return !portraits::ReadBmp(path.string(), &pixels) && pixels.empty();
+        return !portraits::ReadBmp(path.string(), portraits::kLarge, &pixels) && pixels.empty();
     };
     CHECK(refused(""));
     CHECK(refused("BM"));
     CHECK(refused(good.substr(0, 54)));
     CHECK(refused(good.substr(0, good.size() - 1)));
     CHECK(refused(Bmp(210, 330, 0u)));
+    Save(path, Bmp(portraits::kSmall.width, portraits::kSmall.height, 0x102030u));
+    REQUIRE(portraits::ReadBmp(path.string(), portraits::kSmall, &pixels));
+    CHECK(pixels.size() == 168u * 168u);
     for (const auto& [at, value] : std::vector<std::pair<size_t, char>> { { 0, 'X' }, { 10, 0 }, { 13, 0x7F }, { 14, 12 }, { 18, 0 }, { 21, 0x40 }, { 25, 0x40 }, { 28, 32 }, { 30, 1 } }) {
         std::string bad = good;
         bad[at] = value;
         INFO("byte " << at);
         CHECK(refused(bad));
     }
-    CHECK_FALSE(portraits::ReadBmp((pack.root / "none.bmp").string(), &pixels));
+    CHECK_FALSE(portraits::ReadBmp((pack.root / "none.bmp").string(), portraits::kLarge, &pixels));
 }
 
 TEST_CASE("a pack's portrait shows where the frame still holds the game's", "[hd_pack]")
@@ -174,9 +177,9 @@ TEST_CASE("a pack's portrait shows where the frame still holds the game's", "[hd
     Pack pack;
     CHECK_FALSE(portraits::SetFolder(pack.root.string()));
     CHECK_FALSE(portraits::Available());
-    Save(pack.root / "portraits" / "small_s.bmp", Bmp(42, 42, 0u));
+    Save(pack.root / "portraits" / "small.bmp", Bmp(42, 42, 0u));
     CHECK_FALSE(portraits::SetFolder(pack.root.string()));
-    Save(pack.root / "portraits" / "hmf_l.bmp", Bmp(portraits::kWidth, portraits::kHeight, 0x204060u));
+    Save(pack.root / "portraits" / "hmf_l.bmp", Bmp(portraits::kLarge.width, portraits::kLarge.height, 0x204060u));
     Save(pack.root / "portraits" / "BAD_L.BMP", "BM");
     REQUIRE(portraits::SetFolder(pack.root.string()));
     CHECK(portraits::Has("HMF_L"));
@@ -191,10 +194,10 @@ TEST_CASE("a pack's portrait shows where the frame still holds the game's", "[hd
     for (int y = image.top; y < image.bottom; y++)
         for (int x = image.left; x < image.right; x++)
             at(x, y) = 0xFF111111u;
-    std::array<uint8_t, 256> light {};
-    for (size_t i = 0; i < light.size(); i++)
-        light[i] = static_cast<uint8_t>(i);
-    light[0x40] = 0x41;
+    portraits::Light light;
+    for (size_t i = 0; i < light.r.size(); i++)
+        light.r[i] = light.g[i] = light.b[i] = static_cast<uint8_t>(i);
+    light.g[0x40] = 0x41;
     platform::text::Placement p;
     p.frame = { 0, 0, w, h };
     p.sx = p.sy = 1.5f;
@@ -240,6 +243,53 @@ TEST_CASE("a pack's portrait shows where the frame still holds the game's", "[hd
     CHECK(compose() == nullptr);
     g_still = true;
     CHECK(compose() == nullptr);
+}
+
+TEST_CASE("a small portrait shows hurt from the bottom, and grey when dead", "[hd_pack]")
+{
+    namespace portraits = platform::portraits;
+    Pack pack;
+    Save(pack.root / "portraits" / "HMF_S.BMP", Bmp(portraits::kSmall.width, portraits::kSmall.height, 0x4080C0u));
+    REQUIRE(portraits::SetFolder(pack.root.string()));
+    CHECK(portraits::Has("hmf_s"));
+    CHECK_FALSE(portraits::Has("HMF_L"));
+
+    // The game's 42x42 at (4, 6), shown at 2.
+    const int w = 60;
+    const int h = 60;
+    const RECT image = { 4, 6, 46, 48 };
+    std::vector<uint32_t> frame(static_cast<size_t>(w) * h, 0x00111111u);
+    portraits::Light white;
+    for (size_t i = 0; i < white.r.size(); i++)
+        white.r[i] = white.g[i] = white.b[i] = static_cast<uint8_t>(i);
+    portraits::Light red = white;
+    red.g.fill(0x10);
+    red.b.fill(0x20);
+    portraits::Light dead = white;
+    dead.grey = true;
+    platform::text::Placement p;
+    p.frame = { 0, 0, w, h };
+    p.sx = p.sy = 2.0f;
+    p.clip = { 0, 0, 120, 120 };
+    const std::vector<platform::text::Placement> placements { p };
+    const auto draw = [&](const RECT& drawn, const portraits::Light& light) { portraits::Put("HMF_S", image, drawn, frame.data(), w, h, w, light, &Still); };
+    const auto pixel = [&](int x, int y) {
+        const platform::text::Overlay* const o = portraits::Compose(frame.data(), w, h, w, placements, 120, 120, nullptr, {});
+        REQUIRE(o != nullptr);
+        return o->pixels[static_cast<size_t>(y) * 120 + static_cast<size_t>(x)];
+    };
+    g_still = true;
+
+    // As CGameSprite::RenderPortrait: red all over, then the healthy part.
+    draw(image, red);
+    draw({ 4, 6, 46, 27 }, white);
+    CHECK(pixel(8, 12) == 0xFF4080C0u);
+    CHECK(pixel(91, 53) == 0xFF4080C0u);
+    CHECK(pixel(8, 54) == 0xFF401020u);
+    CHECK(pixel(91, 95) == 0xFF401020u);
+    CHECK(pixel(8, 96) == 0u);
+    draw(image, dead);
+    CHECK(pixel(50, 80) == 0xFF606060u); // (0x40 + 0x80 + 0xC0) / 4
 }
 
 TEST_CASE("the movie library is there only with a pack that has movies", "[hd_pack]")
