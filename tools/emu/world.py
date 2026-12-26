@@ -2293,10 +2293,8 @@ def search(argv):
     for text in args.addrs:
         va = int(text, 16)
         sig = sigs[va]
-        if va in cases:
-            mod = run.load_case(cases[va].stem, cases[va])
-            table = mod.CASE
-        else:
+        table = run.load_case(cases[va].stem, cases[va]).CASE if va in cases else None
+        if not {'chitin_ours', 'base_ours'} <= set((table or {}).get('extra') or ()):     # none, or one written by hand
             table = case(va, sizes[va], sig.cls if sig.thiscall else None, sig.name)
         if args.real:
             table['real'] = tuple(table.get('real') or ()) + tuple(args.real.split(','))
