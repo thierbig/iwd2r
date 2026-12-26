@@ -15,6 +15,7 @@ namespace platform::map_layer {
 namespace {
 
     const uint32_t kRgb = 0x00FFFFFF;
+    const uint32_t kNever = 0xFF000000; // no colour of a frame pixel (XRGB8888 & kRgb)
 
     std::atomic<bool> g_enabled { false };
     std::atomic<std::thread::id> g_thread; // the last to call SetEnabled
@@ -26,6 +27,25 @@ namespace {
         return { std::max(a.left, b.left), std::max(a.top, b.top), std::min(a.right, b.right), std::min(a.bottom, b.bottom) };
     }
 
+    // The parts of the rectangles that hole does not cover.
+    std::vector<RECT> Without(const std::vector<RECT>& rects, const RECT& hole)
+    {
+        std::vector<RECT> out;
+        for (const RECT& r : rects) {
+            const RECT h = Cut(r, hole);
+            if (IsEmpty(h)) {
+                out.push_back(r);
+                continue;
+            }
+            for (const RECT& part : { RECT { r.left, r.top, r.right, h.top }, RECT { r.left, h.bottom, r.right, r.bottom },
+                     RECT { r.left, h.top, h.left, h.bottom }, RECT { h.right, h.top, r.right, h.bottom } }) {
+                if (!IsEmpty(part))
+                    out.push_back(part);
+            }
+        }
+        return out;
+    }
+
     bool Inside(const RECT& r, LONG x, LONG y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
 
     // Where one frame pixel's edges fall in the output, for a run of them.
@@ -35,6 +55,47 @@ namespace {
         for (int i = 0; i <= count; i++)
             edges[static_cast<size_t>(i)] = std::clamp(static_cast<LONG>(std::lround(start + static_cast<float>(first + i) * step)), low, high);
         return edges;
+    }
+
+    // Averages side x side blocks of n x n pixels of from.
+    void Average(const std::vector<uint32_t>& from, int side, int n, std::vector<uint32_t>* out)
+    {
+        const size_t s = static_cast<size_t>(side);
+        const size_t step = static_cast<size_t>(n);
+        const uint32_t count = static_cast<uint32_t>(n * n);
+        out->resize(s * s);
+        for (size_t y = 0; y < s; y++) {
+            for (size_t x = 0; x < s; x++) {
+                uint32_t rb = 0;
+                uint32_t g = 0;
+                for (size_t sy = 0; sy < step; sy++) {
+                    const uint32_t* const p = from.data() + (y * step + sy) * s * step + x * step;
+                    for (size_t sx = 0; sx < step; sx++) {
+                        rb += p[sx] & 0x00FF00FF;
+                        g += p[sx] >> 8 & 0xFF;
+                    }
+                }
+                const uint32_t r = ((rb >> 16) + count / 2) / count;
+                const uint32_t b = ((rb & 0xFFFF) + count / 2) / count;
+                (*out)[y * s + x] = r << 16 | (g + count / 2) / count << 8 | b;
+            }
+        }
+    }
+
+    // Each of count pixels detail times as wide.
+    void Widen(const uint32_t* from, size_t count, size_t detail, uint32_t* to)
+    {
+        if (detail == 1) {
+            std::copy_n(from, count, to);
+        } else if (detail == 2) {
+            for (size_t i = 0; i < count; i++) {
+                to[2 * i] = from[i];
+                to[2 * i + 1] = from[i];
+            }
+        } else {
+            for (size_t i = 0; i < count; i++)
+                std::fill_n(to + i * detail, detail, from[i]);
+        }
     }
 
 }
@@ -53,7 +114,11 @@ void Layer::BeginFrame(int frameW, int frameH, const Light& light)
     m_cells.clear();
     m_frame++;
     if (!(m_light == light)) {
-        m_lit.clear();
+        for (auto& [tile, lit] : m_lit) {
+            lit.drawn.clear();
+            lit.pixels.clear();
+            lit.averagedLit.clear();
+        }
         m_light = light;
     }
     // Tiles the view left some frames ago.
@@ -70,17 +135,39 @@ void Layer::BeginFrame(int frameW, int frameH, const Light& light)
     }
 }
 
-const std::vector<uint32_t>& Layer::LitPixels(std::shared_ptr<const area_pack::Tile> tile)
+const std::vector<uint32_t>& Layer::LitPixels(Lit& lit) const
 {
-    Lit& lit = m_lit[tile.get()];
-    if (lit.tile == nullptr) {
-        lit.pixels.resize(tile->pixels.size());
+    if (lit.pixels.empty()) {
+        lit.pixels.resize(lit.tile->pixels.size());
         for (size_t i = 0; i < lit.pixels.size(); i++)
-            lit.pixels[i] = 0xFF000000u | m_light.On(tile->pixels[i]);
-        lit.tile = std::move(tile);
+            lit.pixels[i] = 0xFF000000u | m_light.On(lit.tile->pixels[i]);
     }
-    lit.frame = m_frame;
     return lit.pixels;
+}
+
+// The light falls on the averages: it is nearly linear, so that is what the
+// average of the lit pixels is, and a change of the light costs less.
+const std::vector<uint32_t>& Layer::Averaged(Lit& lit, int detail) const
+{
+    if (detail == m_factor)
+        return LitPixels(lit);
+    if (lit.detail != detail) {
+        Average(lit.tile->pixels, area_pack::kTile * detail, m_factor / detail, &lit.averaged);
+        lit.averagedLit.clear();
+        lit.detail = detail;
+    }
+    if (lit.averagedLit.empty()) {
+        lit.averagedLit.resize(lit.averaged.size());
+        for (size_t i = 0; i < lit.averaged.size(); i++)
+            lit.averagedLit[i] = 0xFF000000u | m_light.On(lit.averaged[i]);
+    }
+    return lit.averagedLit;
+}
+
+bool Layer::Knows(const area_pack::Tile& tile) const
+{
+    const auto known = m_lit.find(&tile);
+    return known != m_lit.end() && !known->second.drawn.empty();
 }
 
 void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, const uint32_t* frame, int pitchPixels)
@@ -90,19 +177,29 @@ void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shar
     const RECT rect = Cut(Cut({ x, y, x + side, y + side }, clip), whole);
     if (IsEmpty(rect) || m_factor == 0 || tile == nullptr || tile->factor != m_factor || m_cells.size() >= 0xFFFF)
         return;
-    const uint16_t id = static_cast<uint16_t>(m_cells.size() + 1);
-    for (LONG fy = rect.top; fy < rect.bottom; fy++) {
-        const uint32_t* const have = frame + static_cast<size_t>(fy) * static_cast<size_t>(pitchPixels);
-        const uint32_t* const want = drawn + static_cast<size_t>(fy - y) * static_cast<size_t>(side);
-        const size_t row = static_cast<size_t>(fy) * static_cast<size_t>(m_w);
-        for (LONG fx = rect.left; fx < rect.right; fx++) {
-            const uint32_t is = have[fx] & kRgb;
-            const size_t p = row + static_cast<size_t>(fx);
-            m_ids[p] = is == (want[fx - x] & kRgb) ? id : uint16_t { 0 };
-            m_expected[p] = is;
-        }
+    Lit& lit = m_lit[tile.get()];
+    if (lit.drawn.empty()) {
+        if (drawn == nullptr)
+            return;
+        lit.drawn.assign(drawn, drawn + static_cast<size_t>(side) * static_cast<size_t>(side));
+        for (uint32_t& colour : lit.drawn)
+            colour &= kRgb;
     }
-    m_cells.push_back({ x, y, rect, &LitPixels(std::move(tile)) });
+    if (lit.tile == nullptr)
+        lit.tile = std::move(tile);
+    lit.frame = m_frame;
+    const uint16_t id = static_cast<uint16_t>(m_cells.size() + 1);
+    const size_t count = static_cast<size_t>(rect.right - rect.left);
+    for (LONG fy = rect.top; fy < rect.bottom; fy++) {
+        const uint32_t* const have = frame + static_cast<size_t>(fy) * static_cast<size_t>(pitchPixels) + static_cast<size_t>(rect.left);
+        const uint32_t* const want = lit.drawn.data() + static_cast<size_t>(fy - y) * static_cast<size_t>(side) + static_cast<size_t>(rect.left - x);
+        const size_t row = static_cast<size_t>(fy) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left);
+        std::fill_n(m_ids.data() + row, count, id);
+        uint32_t* const expected = m_expected.data() + row;
+        for (size_t i = 0; i < count; i++)
+            expected[i] = (have[i] & kRgb) == want[i] ? want[i] : kNever;
+    }
+    m_cells.push_back({ x, y, rect, &lit });
 }
 
 bool Layer::Under(int fx, int fy, uint32_t colour, uint32_t* fine) const
@@ -115,10 +212,12 @@ bool Layer::Under(int fx, int fy, uint32_t colour, uint32_t* fine) const
     const Cell& cell = m_cells[static_cast<size_t>(m_ids[p]) - 1];
     const size_t f = static_cast<size_t>(m_factor);
     const size_t side = static_cast<size_t>(area_pack::kTile) * f;
-    const uint32_t* from = cell.lit->data() + static_cast<size_t>(fy - cell.y) * f * side + static_cast<size_t>(fx - cell.x) * f;
+    // At the widest views nothing else needs the whole tile under the light.
+    const bool lit = !cell.lit->pixels.empty();
+    const uint32_t* from = (lit ? cell.lit->pixels : cell.lit->tile->pixels).data() + static_cast<size_t>(fy - cell.y) * f * side + static_cast<size_t>(fx - cell.x) * f;
     for (size_t sy = 0; sy < f; sy++) {
         for (size_t sx = 0; sx < f; sx++)
-            *fine++ = from[sy * side + sx] & kRgb;
+            *fine++ = lit ? from[sy * side + sx] & kRgb : m_light.On(from[sy * side + sx]);
     }
     return true;
 }
@@ -139,6 +238,7 @@ void Layer::DrawCell(const Cell& cell, uint16_t id, const uint32_t* frame, int p
         return;
 
     const int f = m_factor;
+    const std::vector<uint32_t>& lit = LitPixels(*cell.lit);
     const size_t side = static_cast<size_t>(area_pack::kTile) * static_cast<size_t>(f);
     const bool panels = std::any_of(placements.begin(), placements.end(), [&rect](const text::Placement& q) { return q.ui && !IsEmpty(Cut(q.frame, rect)); });
     // The tile's column for each output column.
@@ -174,7 +274,7 @@ void Layer::DrawCell(const Cell& cell, uint16_t id, const uint32_t* frame, int p
         }
         for (LONG y = top; y < bottom; y++) {
             const int sy = std::clamp(static_cast<int>((static_cast<float>(y) + 0.5f - y0) / p.sy * static_cast<float>(f)), 0, static_cast<int>(side) - 1);
-            const uint32_t* const from = cell.lit->data() + static_cast<size_t>(sy) * side;
+            const uint32_t* const from = lit.data() + static_cast<size_t>(sy) * side;
             uint32_t* const to = out->pixels.data() + static_cast<size_t>(y) * static_cast<size_t>(out->width);
             for (const auto& [left, right] : runs) {
                 const int* const column = columns.data() + (left - xs.front());
@@ -209,6 +309,69 @@ RECT Layer::Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels,
             std::fill_n(out->pixels.begin() + static_cast<ptrdiff_t>(y) * out->width + box.left, box.right - box.left, 0u);
     }
     return drawn;
+}
+
+void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out) const
+{
+    const size_t d = static_cast<size_t>(detail);
+    const size_t outRow = static_cast<size_t>(part.right - part.left) * d;
+    const auto at = [&](LONG x, LONG y) { return out + static_cast<size_t>(y - part.top) * d * outRow + static_cast<size_t>(x - part.left) * d; };
+    const auto pixels = [&](LONG x, LONG y) { return frame + static_cast<ptrdiff_t>(y) * pitchPixels + x; };
+    const auto repeat = [&](uint32_t* row, size_t count) {
+        for (size_t i = 1; i < d; i++)
+            std::copy_n(row, count, row + i * outRow);
+    };
+
+    // What no tile covers.
+    std::vector<RECT> rest = { part };
+    const bool map = frameW == m_w && frameH == m_h && m_factor > 0;
+    for (size_t i = 0; map && i < m_cells.size(); i++)
+        rest = Without(rest, m_cells[i].rect);
+    for (const RECT& r : rest) {
+        const size_t count = static_cast<size_t>(r.right - r.left);
+        for (LONG y = r.top; y < r.bottom; y++) {
+            Widen(pixels(r.left, y), count, d, at(r.left, y));
+            repeat(at(r.left, y), count * d);
+        }
+    }
+    if (!map)
+        return;
+
+    const size_t side = static_cast<size_t>(area_pack::kTile) * d;
+    for (const Cell& cell : m_cells) {
+        const RECT r = Cut(cell.rect, part);
+        if (IsEmpty(r))
+            continue;
+        const std::vector<uint32_t>& lit = Averaged(*cell.lit, detail);
+        const size_t count = static_cast<size_t>(r.right - r.left);
+        for (LONG y = r.top; y < r.bottom; y++) {
+            const uint32_t* const have = pixels(r.left, y);
+            const uint32_t* const expected = m_expected.data() + static_cast<size_t>(y) * static_cast<size_t>(m_w) + static_cast<size_t>(r.left);
+            const uint32_t* const from = lit.data() + static_cast<size_t>(y - cell.y) * d * side + static_cast<size_t>(r.left - cell.x) * d;
+            uint32_t* const to = at(r.left, y);
+            // Nearly always the whole row is the map's.
+            uint32_t other = 0;
+            for (size_t i = 0; i < count; i++)
+                other |= (have[i] & kRgb) ^ expected[i];
+            if (other == 0) {
+                for (size_t i = 0; i < d; i++)
+                    std::copy_n(from + i * side, count * d, to + i * outRow);
+                continue;
+            }
+            if (d == 1) {
+                for (size_t i = 0; i < count; i++)
+                    to[i] = (have[i] & kRgb) == expected[i] ? from[i] : have[i];
+                continue;
+            }
+            for (size_t i = 0; i < count; i++) {
+                const bool shows = (have[i] & kRgb) == expected[i];
+                for (size_t sy = 0; sy < d; sy++) {
+                    for (size_t sx = 0; sx < d; sx++)
+                        to[sy * outRow + i * d + sx] = shows ? from[sy * side + i * d + sx] : have[i];
+                }
+            }
+        }
+    }
 }
 
 Layer& World()

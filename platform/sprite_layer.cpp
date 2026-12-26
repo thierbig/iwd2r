@@ -277,6 +277,39 @@ RECT Layer::Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels,
     return drawn;
 }
 
+void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out) const
+{
+    static const map_layer::Layer kNone;
+    (m_map != nullptr ? *m_map : kNone).Picture(frame, frameW, frameH, pitchPixels, part, detail, out);
+    if (frameW != m_w || frameH != m_h)
+        return;
+    const size_t f = static_cast<size_t>(m_factor);
+    const size_t d = static_cast<size_t>(detail);
+    const size_t n = f / d;
+    const uint32_t count = static_cast<uint32_t>(n * n);
+    const size_t outRow = static_cast<size_t>(part.right - part.left) * d;
+    for (const uint32_t index : m_touched) {
+        const LONG x = static_cast<LONG>(index % static_cast<uint32_t>(m_w));
+        const LONG y = static_cast<LONG>(index / static_cast<uint32_t>(m_w));
+        if (m_stamps[index] != m_stamp || !Inside(part, x, y) || (frame[static_cast<ptrdiff_t>(y) * pitchPixels + x] & kRgb) != m_expected[index])
+            continue;
+        const uint32_t* const fine = m_fine.data() + static_cast<size_t>(index) * f * f;
+        uint32_t* const to = out + static_cast<size_t>(y - part.top) * d * outRow + static_cast<size_t>(x - part.left) * d;
+        for (size_t oy = 0; oy < d; oy++) {
+            for (size_t ox = 0; ox < d; ox++) {
+                uint32_t rb = 0;
+                uint32_t g = 0;
+                for (size_t i = 0; i < n * n; i++) {
+                    const uint32_t colour = fine[(oy * n + i / n) * f + ox * n + i % n];
+                    rb += colour & 0x00FF00FF;
+                    g += colour >> 8 & 0xFF;
+                }
+                to[oy * outRow + ox] = 0xFF000000u | ((rb >> 16) + count / 2) / count << 16 | (g + count / 2) / count << 8 | ((rb & 0xFFFF) + count / 2) / count;
+            }
+        }
+    }
+}
+
 bool Layer::Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,
     int outW, int outH, const text::Overlay* text, const RECT& textDrawn)
 {

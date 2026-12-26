@@ -59,6 +59,9 @@ public:
     // The map and the creatures alone, over what out holds. Returns the
     // rectangle it drew in.
     RECT Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements, text::Overlay* out) const;
+    // The picture of part of the frame, as map_layer::Layer::Picture, with the
+    // creatures.
+    void Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out) const;
 
 private:
     void Fit(int frameW, int frameH);

@@ -167,11 +167,14 @@ void EndTiles(CVidMode* pVidMode)
     layer.BeginFrame(static_cast<int>(ddsd.dwWidth), static_cast<int>(ddsd.dwHeight), LightNow());
     std::array<uint32_t, kPixels> drawn {};
     for (const Noted& n : g_noted) {
-        const std::array<DWORD, 256> lit = Lit(n.original->palette);
-        for (size_t i = 0; i < kPixels; i++) {
-            drawn[i] = lit[n.original->indices[i]];
+        const bool known = layer.Knows(*n.tile);
+        if (!known) {
+            const std::array<DWORD, 256> lit = Lit(n.original->palette);
+            for (size_t i = 0; i < kPixels; i++) {
+                drawn[i] = lit[n.original->indices[i]];
+            }
         }
-        layer.Add(n.x, n.y, n.clip, drawn.data(), n.tile, static_cast<const uint32_t*>(ddsd.lpSurface), static_cast<int>(ddsd.lPitch / 4));
+        layer.Add(n.x, n.y, n.clip, known ? nullptr : drawn.data(), n.tile, static_cast<const uint32_t*>(ddsd.lpSurface), static_cast<int>(ddsd.lPitch / 4));
     }
     pBack->Unlock(ddsd.lpSurface);
     g_noted.clear();

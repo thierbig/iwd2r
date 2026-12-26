@@ -17,6 +17,9 @@ namespace platform::world_view {
 namespace {
 
     const uint32_t kRgb = 0x00FFFFFF;
+    // A picture this much smaller than what the output shows of it looks as
+    // the finer one does.
+    const double kRoom = 1.3;
 
     // A view and the small copy of it in the frame, row by row.
     struct Kept {
@@ -82,6 +85,17 @@ namespace {
         return g_shown;
     }
 
+    // How many pixels a world pixel gets along each axis of the picture, of
+    // the layers' factor: as few as show all the output has room for at s
+    // output pixels per world pixel.
+    int Detail(int factor, double s)
+    {
+        int detail = factor;
+        while (detail > 1 && s < kRoom * (detail / 2))
+            detail /= 2;
+        return detail;
+    }
+
     // The world f times as large, with the finer pixels of the map and the
     // creatures where they show.
     void ComposeFine(const View& view, int f, bool layers)
@@ -91,6 +105,10 @@ namespace {
         g_fine.width = w * f;
         g_fine.height = h * f;
         g_fine.pixels.resize(static_cast<size_t>(g_fine.width) * static_cast<size_t>(g_fine.height));
+        if (layers) {
+            sprites::WorldLayer().Picture(view.world, view.width, view.height, view.pitch, view.part, f, g_fine.pixels.data());
+            return;
+        }
         const size_t row = static_cast<size_t>(g_fine.width);
         for (int y = 0; y < h; y++) {
             const uint32_t* const from = view.world + static_cast<ptrdiff_t>(view.part.top + y) * view.pitch + view.part.left;
@@ -107,14 +125,6 @@ namespace {
             for (int i = 1; i < f; i++)
                 std::copy_n(to, row, to + static_cast<size_t>(i) * row);
         }
-        if (!layers)
-            return;
-        text::Placement p;
-        p.frame = view.part;
-        p.sx = static_cast<float>(f);
-        p.sy = static_cast<float>(f);
-        p.clip = { 0, 0, g_fine.width, g_fine.height };
-        sprites::WorldLayer().Draw(view.world, view.width, view.height, view.pitch, { p }, &g_fine);
     }
 
     // The frame's pixels that are not the small copy's, as squares; those it
@@ -276,14 +286,14 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
     const bool classic = !b.Filters();
     int f = 1;
     if (layers)
-        f = sprites::WorldLayer().Factor();
+        f = Detail(sprites::WorldLayer().Factor(), std::max(sx, sy));
     else if (sx > 1.0001 && classic && !even)
         f = 2;
     present::Filter filter = b.chosen == present::Filter::Smooth ? present::Filter::Smooth : b.chosen == present::Filter::Nearest && even ? present::Filter::Nearest
                                                                                                                                           : present::Filter::Sharp;
     const LONG pw = view.part.right - view.part.left;
     const LONG ph = view.part.bottom - view.part.top;
-    if (f > 1) {
+    if (f > 1 || layers) {
         ComposeFine(view, f, layers);
         b.UploadWorld(g_fine.pixels.data(), g_fine.width, g_fine.height, g_fine.width * 4);
         filter = present::Filter::Smooth;

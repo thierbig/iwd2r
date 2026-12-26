@@ -42,9 +42,11 @@ public:
     // Forgets the map until the next BeginFrame.
     void Clear() { m_cells.clear(); }
     // The tile whose corner is at (x, y) of the frame, seen inside clip.
-    // drawn is its 64x64 colours as the engine draws them (XRGB8888); frame
-    // is the frame with the tiles down.
+    // drawn is its 64x64 colours as the engine draws them (XRGB8888), kept
+    // while the light and the view stay: null where Knows says so. frame is
+    // the frame with the tiles down.
     void Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, const uint32_t* frame, int pitchPixels);
+    bool Knows(const area_pack::Tile& tile) const;
     bool Empty() const { return m_cells.empty(); }
 
     // The factor x factor finer pixels of a frame pixel; false when it is not
@@ -55,20 +57,32 @@ public:
     // and returns the rectangle it drew in.
     RECT Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements, text::Overlay* out) const;
 
+    // The picture of part of the frame, detail x detail pixels a frame pixel
+    // (detail divides the factor; the finer pixels are averaged down to it):
+    // the map where it shows, else the frame. out has detail times part's
+    // size, row by row.
+    void Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out) const;
+
 private:
+    // A tile of the view, kept while the view stays; what the light made of
+    // it is made again when the light changes.
+    struct Lit {
+        std::shared_ptr<const area_pack::Tile> tile;
+        std::vector<uint32_t> drawn; // the engine's own, 64x64
+        std::vector<uint32_t> pixels; // the tile's, opaque, once asked for
+        int detail = 0; // of the next two
+        std::vector<uint32_t> averaged; // the tile's without the light
+        std::vector<uint32_t> averagedLit; // opaque
+        uint32_t frame = 0; // the last that used it
+    };
     struct Cell {
         int x = 0;
         int y = 0;
         RECT rect {};
-        const std::vector<uint32_t>* lit = nullptr;
+        Lit* lit = nullptr;
     };
-    // A tile under the light, opaque: kept while the light and the view stay.
-    struct Lit {
-        std::shared_ptr<const area_pack::Tile> tile;
-        std::vector<uint32_t> pixels;
-        uint32_t frame = 0; // the last that used it
-    };
-    const std::vector<uint32_t>& LitPixels(std::shared_ptr<const area_pack::Tile> tile);
+    const std::vector<uint32_t>& LitPixels(Lit& lit) const;
+    const std::vector<uint32_t>& Averaged(Lit& lit, int detail) const;
 
     void DrawCell(const Cell& cell, uint16_t id, const uint32_t* frame, int pitchPixels, const std::vector<text::Placement>& placements, const text::Placement& p, text::Overlay* out, RECT* drawn) const;
 
@@ -80,7 +94,7 @@ private:
     std::unordered_map<const area_pack::Tile*, Lit> m_lit; // its elements stay where they are
     std::vector<Cell> m_cells;
     std::vector<uint16_t> m_ids; // per frame pixel: its cell + 1, 0 for none
-    std::vector<uint32_t> m_expected; // the colour the tile left in it
+    std::vector<uint32_t> m_expected; // the colour the tile left in it, kNever where it left none
 };
 
 // The world view's layer (one per process, for the main thread only).
