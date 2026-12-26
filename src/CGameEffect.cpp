@@ -16749,10 +16749,11 @@ BOOL CGameEffectFindFamiliar::ApplyEffect(CGameSprite* pSprite)
     // blue-green colour range), a CProjectileBAM.
     static_cast<CProjectile84DFA4*>(pProjectile)->SetColorRange(0, 0x33);
     // 0x4BA3C6: slot 0x88 on that class is PlayAt(area, (x, y + 1)).
-    static_cast<CProjectile84DFA4*>(pProjectile)->PlayAt(pFamiliar->m_pArea, CPoint(ptPlaced.x, ptPlaced.y + 1));
+    static_cast<CProjectile84DFA4*>(pProjectile)->PlayAt(pFamiliar->m_pArea, CPoint(pFamiliar->GetPos().x, pFamiliar->GetPos().y + 1));
+    // 0x4BA3FC: the message carries the point (0, 0).
     CMessageFireProjectile* pFire = new CMessageFireProjectile(pProjectile->m_projectileType,
         pFamiliar->GetId(),
-        ptPlaced,
+        CPoint(0, 0),
         0x1e,
         pFamiliar->GetId(),
         pFamiliar->GetId(),
