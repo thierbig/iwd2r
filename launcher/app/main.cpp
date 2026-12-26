@@ -1,11 +1,280 @@
-#include "launcher/core/system.h"
+// iwd2r-launcher                       the window
+// iwd2r-launcher --folder DIR          the window, with this folder as iwd2r's
+// iwd2r-launcher --unattended FILE     no window; launcher/README.md
+// iwd2r-launcher --pictures DIR [N]    draws every page with made-up content
+//                                      into DIR, at N times the size, without
+//                                      a window; for looking at the design
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+
+#include "backends/imgui_impl_sdl3.h"
+#include "backends/imgui_impl_sdlrenderer3.h"
+#include "imgui.h"
+
+#include "launcher/app/app.h"
+#include "launcher/app/theme.h"
+#include "launcher/core/launcher.h"
 #include "launcher/core/unattended.h"
 
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+
+namespace {
+
+using launcher::App;
+
+// The smallest page everything fits on, at 100%.
+constexpr float kLeastWidth = 860;
+constexpr float kLeastHeight = 600;
+
+int Fail(const char* what)
+{
+    const std::string text = std::string(what) + ": " + SDL_GetError();
+    std::fprintf(stderr, "iwd2r-launcher: %s\n", text.c_str());
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "iwd2r", text.c_str(), nullptr);
+    return 1;
+}
+
+launcher::ScreenSize DesktopSize()
+{
+    launcher::ScreenSize size;
+    if (const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay())) {
+        size.width = static_cast<int>(static_cast<float>(mode->w) * mode->pixel_density);
+        size.height = static_cast<int>(static_cast<float>(mode->h) * mode->pixel_density);
+    }
+    return size;
+}
+
+void Frame(App& app, SDL_Renderer* renderer, float width, float height)
+{
+    ImGui::NewFrame();
+    app.Draw(width, height);
+    ImGui::Render();
+    const ImGuiIO& io = ImGui::GetIO();
+    SDL_SetRenderScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+    SDL_SetRenderDrawColor(renderer, 20, 21, 18, 255);
+    SDL_RenderClear(renderer);
+    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+}
+
+int RunWindow(const std::string& folder)
+{
+    SDL_SetAppMetadata("iwd2r launcher", launcher::OwnVersion().Text().c_str(), "io.github.thierbig.iwd2r.launcher");
+    if (!SDL_Init(SDL_INIT_VIDEO))
+        return Fail("No window can be opened");
+    float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    if (scale <= 0)
+        scale = 1;
+    int width = static_cast<int>(1040 * scale);
+    int height = static_cast<int>(720 * scale);
+    SDL_Rect room;
+    if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &room)) {
+        width = std::min(width, room.w * 19 / 20);
+        height = std::min(height, room.h * 9 / 10);
+    }
+    SDL_Window* window = SDL_CreateWindow("iwd2r - Icewind Dale II", width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    if (window == nullptr)
+        return Fail("No window can be opened");
+    SDL_SetWindowMinimumSize(window, 640, 420);
+    SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
+    if (renderer == nullptr)
+        renderer = SDL_CreateRenderer(window, SDL_SOFTWARE_RENDERER);
+    if (renderer == nullptr)
+        return Fail("Nothing can be drawn");
+    SDL_SetRenderVSync(renderer, 1);
+
+    ImGui::CreateContext();
+    ImGui::GetIO().IniFilename = nullptr;
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
+    ImGui_ImplSDLRenderer3_Init(renderer);
+    launcher::theme::Load();
+
+    const std::unique_ptr<launcher::System> system = launcher::RealSystem();
+    {
+        App app(*system);
+        app.Start(folder.empty() ? launcher::ChosenRoot() : launcher::FromUtf8(folder), DesktopSize(), window);
+        bool open = true;
+        bool hidden = false;
+        // ImGui settles a frame or two after the last event.
+        int frames = 3;
+        while (open) {
+            // Without work and events nothing is drawn; the wait ends now and
+            // then to look at the system's folder dialog.
+            SDL_Event event;
+            bool got = SDL_WaitEventTimeout(&event, frames > 0 ? 1 : app.Moving() ? 40
+                                                                                  : 200);
+            while (got) {
+                ImGui_ImplSDL3_ProcessEvent(&event);
+                frames = 3;
+                if (event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(window))) {
+                    if (app.Close())
+                        open = false;
+                    else
+                        SDL_HideWindow(window);
+                }
+                got = SDL_PollEvent(&event);
+            }
+            app.Poll();
+            if (app.WantsToQuit())
+                open = false;
+            if (app.Hidden() != hidden) {
+                hidden = app.Hidden();
+                if (hidden) {
+                    SDL_MinimizeWindow(window);
+                } else {
+                    SDL_ShowWindow(window);
+                    SDL_RestoreWindow(window);
+                    SDL_RaiseWindow(window);
+                }
+                frames = 3;
+            }
+            if (!open || (SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) != 0) {
+                frames = 0;
+                continue;
+            }
+            int w = 0;
+            int h = 0;
+            SDL_GetWindowSize(window, &w, &h);
+            const float density = std::max(0.1f, SDL_GetWindowPixelDensity(window));
+            const float wanted = std::max(0.5f, SDL_GetWindowDisplayScale(window) / density);
+            // A small window gets smaller text rather than cut-off buttons.
+            const float unit = std::max(0.5f, std::min({ wanted, static_cast<float>(w) / kLeastWidth, static_cast<float>(h) / kLeastHeight }));
+            if (unit != launcher::theme::Unit())
+                launcher::theme::SetUnit(unit);
+            ImGui_ImplSDLRenderer3_NewFrame();
+            ImGui_ImplSDL3_NewFrame();
+            Frame(app, renderer, static_cast<float>(w), static_cast<float>(h));
+            SDL_RenderPresent(renderer);
+            frames = std::max(0, frames - 1);
+        }
+    }
+    ImGui_ImplSDLRenderer3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext();
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}
+
+struct Picture {
+    const char* name;
+    void (*fill)(App&);
+};
+
+void SomeGames(App& app)
+{
+    App::Found clean;
+    clean.folder = "C:\\GOG Games\\Icewind Dale 2";
+    clean.report.code = launcher::Code::Ok;
+    clean.report.summary = "Icewind Dale II 2.01, complete and clean.";
+    App::Found modded;
+    modded.folder = "D:\\Games\\Icewind Dale II with IWD2EE";
+    modded.report.code = launcher::Code::HasIwd2ee;
+    modded.report.modded = true;
+    modded.report.summary = "IWD2EE is installed in this game. iwd2r can't play IWD2EE yet, so it needs a game without it.";
+    app.m_games = { clean, modded };
+    app.m_chosen = 0;
+}
+
+int DrawPictures(const std::string& folder, float scale)
+{
+    const Picture pictures[] = {
+        { "1-looking", [](App& app) { app.m_page = App::Page::Looking; app.m_progress.doing = "Looking for Icewind Dale II"; } },
+        { "2-game", [](App& app) { app.m_page = App::Page::Game; SomeGames(app); } },
+        { "2-game-none", [](App& app) { app.m_page = App::Page::Game; } },
+        { "2-game-mods", [](App& app) {
+             app.m_page = App::Page::Game;
+             SomeGames(app);
+             app.m_games.erase(app.m_games.begin() + 1);
+             app.m_games[0].report.modded = true;
+             app.m_games[0].report.summary = "Icewind Dale II, complete, with mods in it. iwd2r would copy it with its mods.";
+             app.m_games[0].report.mods = { "WeiDU installed TWEAKS (2 parts)." };
+         } },
+        { "3-play", [](App& app) { app.m_page = App::Page::Play; } },
+        { "4-pack", [](App& app) { app.m_page = App::Page::Pack; } },
+        { "4-pack-have", [](App& app) { app.m_page = App::Page::Pack; app.m_havePack = true; app.m_settings.hdPack = "D:\\Downloads\\HD pack"; } },
+        { "5-copying", [](App& app) {
+             app.m_page = App::Page::Copying;
+             SomeGames(app);
+             app.m_progress = { "Copying the game", "CD2/Data/AR3001.bif", 612000000, 1390000000 };
+         } },
+        { "6-stopped", [](App& app) { app.m_page = App::Page::Paused; app.m_message = "The disk is full. Make some room and start again: the copy goes on where it stopped."; } },
+        { "7-home", [](App& app) { app.m_page = App::Page::Home; } },
+        { "7-home-crash", [](App& app) { app.m_page = App::Page::Home; app.m_crashed = true; } },
+        { "7-home-report", [](App& app) { app.m_page = App::Page::Home; app.m_report = "C:\\Users\\Player\\AppData\\Local\\iwd2r\\reports\\iwd2r-report-20261226-153000.txt"; } },
+        { "8-settings", [](App& app) { app.m_page = App::Page::Settings; app.m_settings.pause = { { true, true, false, true, true, false, false, false, false, true } }; } },
+        { "9-repairing", [](App& app) { app.m_page = App::Page::Repairing; app.m_progress = { "Checking every file", "Data/ANMchar.bif", 212000000, 1390000000 }; } },
+        { "9-repaired", [](App& app) {
+             app.m_page = App::Page::Repaired;
+             app.m_repair.checked = 2843;
+             app.m_repair.repaired = { "Data/ANMchar.bif", "Music/B1.mus" };
+         } },
+        { "10-running", [](App& app) { app.m_page = App::Page::Running; } },
+        { "11-closed", [](App& app) { app.m_page = App::Page::Closed; app.m_message = "The launcher is already open."; } },
+    };
+    const int width = static_cast<int>(1280 * scale);
+    const int height = static_cast<int>(720 * scale);
+    std::error_code ec;
+    std::filesystem::create_directories(launcher::FromUtf8(folder), ec);
+    SDL_Surface* surface = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
+    SDL_Renderer* renderer = surface != nullptr ? SDL_CreateSoftwareRenderer(surface) : nullptr;
+    if (renderer == nullptr)
+        return Fail("Nothing can be drawn");
+    const std::unique_ptr<launcher::System> system = launcher::RealSystem();
+    int result = 0;
+    for (const Picture& picture : pictures) {
+        ImGui::CreateContext();
+        ImGuiIO& io = ImGui::GetIO();
+        io.IniFilename = nullptr;
+        io.DisplaySize = ImVec2(static_cast<float>(width), static_cast<float>(height));
+        ImGui_ImplSDLRenderer3_Init(renderer);
+        launcher::theme::Load();
+        launcher::theme::SetUnit(scale);
+        {
+            App app(*system);
+            app.m_pictures = true;
+            app.m_root = "C:\\Users\\Player\\AppData\\Local\\iwd2r";
+            app.m_version = "0.1.0";
+            picture.fill(app);
+            // The second frame knows how large everything is, the third is
+            // the one to keep.
+            for (int i = 0; i < 4; ++i) {
+                io.DeltaTime = 0.3f;
+                ImGui_ImplSDLRenderer3_NewFrame();
+                Frame(app, renderer, io.DisplaySize.x, io.DisplaySize.y);
+            }
+            SDL_RenderPresent(renderer);
+        }
+        const std::string file = folder + "/" + picture.name + ".png";
+        if (!SDL_SavePNG(surface, file.c_str()))
+            result = Fail(file.c_str());
+        else
+            std::printf("%s\n", file.c_str());
+        ImGui_ImplSDLRenderer3_Shutdown();
+        ImGui::DestroyContext();
+    }
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroySurface(surface);
+    return result;
+}
+
+}
 
 int main(int argc, char** argv)
 {
     if (argc == 3 && std::strcmp(argv[1], "--unattended") == 0)
         return launcher::RunUnattended(argv[2], *launcher::RealSystem());
-    return 2;
+    if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "--pictures") == 0)
+        return DrawPictures(argv[2], argc == 4 ? std::clamp(static_cast<float>(std::atof(argv[3])), 0.5f, 4.0f) : 1.0f);
+    if (argc == 3 && std::strcmp(argv[1], "--folder") == 0)
+        return RunWindow(argv[2]);
+    if (argc > 1) {
+        std::fprintf(stderr, "usage: iwd2r-launcher [--folder DIR | --unattended FILE | --pictures DIR [SCALE]]\n");
+        return 2;
+    }
+    return RunWindow({});
 }

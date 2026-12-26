@@ -14,8 +14,21 @@ set_property(SOURCE core/launcher.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "IWD2R_VERSION_STRING=\"${IWD2R_VERSION_STRING}\"")
 iwd2r_strict_warnings(iwd2r_launcher_core)
 
-add_executable(iwd2r-launcher app/main.cpp)
-target_link_libraries(iwd2r-launcher PRIVATE iwd2r_launcher_core)
+# Dear ImGui (third_party/imgui, unmodified, MIT) draws the window's controls
+# through SDL's 2D renderer. Third-party code, so not held to our warnings.
+set(IMGUI "${PROJECT_SOURCE_DIR}/third_party/imgui")
+add_library(iwd2r_imgui STATIC
+    "${IMGUI}/imgui.cpp" "${IMGUI}/imgui_draw.cpp" "${IMGUI}/imgui_tables.cpp" "${IMGUI}/imgui_widgets.cpp"
+    "${IMGUI}/backends/imgui_impl_sdl3.cpp" "${IMGUI}/backends/imgui_impl_sdlrenderer3.cpp")
+target_include_directories(iwd2r_imgui SYSTEM PUBLIC "${IMGUI}")
+target_compile_definitions(iwd2r_imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_DISABLE_DEMO_WINDOWS IMGUI_DISABLE_DEBUG_TOOLS)
+target_link_libraries(iwd2r_imgui PUBLIC SDL3::SDL3-static)
+
+# text_faces.cpp: the game's own TrueType faces, made by platform/CMakeLists.txt.
+set(faces "${PROJECT_BINARY_DIR}/platform/text_faces.cpp")
+set_source_files_properties("${faces}" PROPERTIES GENERATED TRUE)
+add_executable(iwd2r-launcher WIN32 app/app.cpp app/main.cpp app/theme.cpp "${faces}")
+target_link_libraries(iwd2r-launcher PRIVATE iwd2r_launcher_core iwd2r_imgui)
 # Beside iwd2r, where the launcher looks for the game program.
 set_target_properties(iwd2r-launcher PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 iwd2r_strict_warnings(iwd2r-launcher)
