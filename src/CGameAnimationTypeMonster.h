@@ -16,6 +16,7 @@ public:
     /* 0028 */ BOOLEAN CanLieDown() override;
     /* 002C */ BOOLEAN DetectedByInfravision() override;
     /* 0058 */ BOOL GetPathSmooth() override;
+    /* 006C */ char* GetSndWalk(SHORT tableIndex) override;
     /* 0074 */ BOOL IsFalseColor() override;
     /* 007C */ BOOL IsMirroring() override;
     /* 0080 */ BOOL IsBeginningOfSequence() override;
