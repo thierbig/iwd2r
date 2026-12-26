@@ -23,12 +23,13 @@ enum class Verb { Wait,
     Spawn,
     Quit,
     Origin,
-    Checkpoint };
+    Checkpoint,
+    Wheel };
 
 struct Command {
     Verb verb = Verb::Wait;
     int line = 0;
-    int x = 0; // wait: the frame count
+    int x = 0; // wait: the frame count; wheel: the notches, forward above 0
     int y = 0;
     int vk = 0; // key
     std::vector<int> mods; // key: the CTRL/SHIFT/ALT held around the press, written order
@@ -63,6 +64,8 @@ public:
     virtual void Spawn(const std::string& resRef, int line) = 0;
     virtual void Quit(int line) = 0;
     virtual void Checkpoint(const std::string& name, int line) = 0;
+    // The replay recorder has none: a scenario that turns the wheel is ours.
+    virtual void Wheel(int /*notches*/, int /*line*/) { }
 };
 
 // Runs parsed commands, one Advance per frame. Not thread-safe: a driver
@@ -95,7 +98,8 @@ private:
         Shot,
         Spawn,
         Quit,
-        Checkpoint };
+        Checkpoint,
+        Wheel };
 
     struct Step {
         Action action = Action::Wait;

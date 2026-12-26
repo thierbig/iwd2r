@@ -342,6 +342,12 @@ bool Parse(const std::string& text, std::vector<Command>& commands, std::string&
                 return fail("origin needs ui or screen");
             ui = mode == "UI";
             c.ui = ui;
+        } else if (v == "WHEEL") {
+            c.verb = Verb::Wheel;
+            const bool back = args.size() == 1 && args[0][0] == '-';
+            if (args.size() != 1 || !ParseInt(back ? args[0].substr(1) : args[0], c.x) || c.x < 1 || c.x > 100)
+                return fail("wheel needs 1 to 100 notches, or -1 to -100");
+            c.x = back ? -c.x : c.x;
         } else if (v == "QUIT") {
             c.verb = Verb::Quit;
             if (!args.empty())
@@ -475,6 +481,11 @@ std::vector<Player::Step> Player::Expand(const std::vector<Command>& commands, i
             s.name = c.text;
             steps.push_back(s);
             break;
+        case Verb::Wheel:
+            s.action = Action::Wheel;
+            s.x = c.x;
+            steps.push_back(s);
+            break;
         case Verb::Origin:
             break;
         }
@@ -512,6 +523,9 @@ bool Player::Begin(const Step& step, Effects& effects)
         return false;
     case Action::Checkpoint:
         effects.Checkpoint(step.name, step.line);
+        return false;
+    case Action::Wheel:
+        effects.Wheel(step.x, step.line);
         return false;
     }
     framesLeft_ = step.frames;

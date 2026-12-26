@@ -151,6 +151,11 @@ public:
         std::fflush(stdout);
     }
 
+    void Wheel(int notches, int) override
+    {
+        platform::window::EnqueueMessage(WM_MOUSEWHEEL, static_cast<WPARAM>(static_cast<DWORD>(static_cast<WORD>(static_cast<short>(notches * 120))) << 16), 0);
+    }
+
     void Quit(int) override
     {
         platform::window::EnqueueMessage(WM_CLOSE, 0, 0);
