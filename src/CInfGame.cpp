@@ -5340,6 +5340,8 @@ void CInfGame::ReleaseServerStore(const CResRef& store)
 
                 m_aServerStore[cnt] = NULL;
             }
+
+            return;
         }
     }
 }
