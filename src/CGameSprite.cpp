@@ -11199,7 +11199,7 @@ SHORT CGameSprite::JoinParty()
     }
 
     // The normal join: the creature's gold moves to the party, its reputation
-    // is reset, the party gold message carries the amount, and it faces south.
+    // is reset, the party gold message carries the amount, and it starts to clear the fog of war.
     ClearActions(FALSE);
     DropPath();
     field_722A = pGame->GetWorldTimer()->m_gameTime;
@@ -11214,7 +11214,7 @@ SHORT CGameSprite::JoinParty()
     }
     m_cGameStats.RecordJoinParty();
     g_pBaldurChitin->GetMessageHandler()->AddMessage(
-        new CMessageChangeDirection(1, m_id, m_id), FALSE);
+        new CMessageVisibilityMapMove(TRUE, m_id, m_id), FALSE);
     m_pArea->m_nCharacters = m_pArea->m_nCharacters == 0xFF
         ? 1
         : static_cast<BYTE>(m_pArea->m_nCharacters + 1);
@@ -26516,7 +26516,7 @@ void CGameSprite::sub_751BD0()
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
     g_pBaldurChitin->GetMessageHandler()->AddMessage(
-        new CMessageChangeDirection(1, m_id, m_id), FALSE);
+        new CMessageVisibilityMapMove(TRUE, m_id, m_id), FALSE);
 
     m_pArea->m_nCharacters = m_pArea->m_nCharacters == 0xFF
         ? 1
@@ -26625,7 +26625,7 @@ SHORT CGameSprite::LeaveParty()
 
         if (!bOverflow && m_pArea != NULL) {
             g_pBaldurChitin->GetMessageHandler()->AddMessage(
-                new CMessageChangeDirection(0, m_id, m_id), FALSE);
+                new CMessageVisibilityMapMove(FALSE, m_id, m_id), FALSE);
 
             if (m_pArea->m_nCharacters != 0xFF) {
                 m_pArea->m_nCharacters--;
