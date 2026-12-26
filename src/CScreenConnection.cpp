@@ -1297,7 +1297,7 @@ void CScreenConnection::QuickLoadGame()
         pGame->SetupCharacters(FALSE);
 
         for (INT nSlot = 0; nSlot < 6; nSlot++) {
-            if (pGame->GetCharacterId(nSlot) == CGameObjectArray::INVALID_INDEX) {
+            if (pGame->GetCharacterSlot(nSlot) == CGameObjectArray::INVALID_INDEX) {
                 pGame->GetMultiplayerSettings()->SignalCharacterStatus(nSlot,
                     CMultiplayerSettings::CHARSTATUS_SIGNAL_DELETED,
                     TRUE,

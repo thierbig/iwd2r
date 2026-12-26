@@ -958,6 +958,10 @@ void CScreenSinglePlayer::OnCancelButtonClick()
         // NOTE: Uninline.
         OnLogoutButtonClick();
         break;
+    default:
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\infscreensingleplayer.cpp
+        // __LINE__: 1587
+        UTIL_ASSERT(FALSE);
     }
 
     renderLock.Unlock();
