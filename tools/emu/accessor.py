@@ -9,7 +9,9 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
            checked whole after the run.
   size     {name: bytes}, for an object other than the 0x5000 default.
   fields   {label: (object, exe offset, (our member path), bytes)}.  The exe
-           offset is the listing's; ours comes from the build's PDB.  An embedded
+           offset is the listing's; ours comes from the build's PDB, plus any
+           number in the path (bytes into an array member); no path means the
+           same offset, in a block that is no class of ours.  An embedded
            object that is only a receiver has 0 bytes: it gives the name.
   vtables  {object: extra key} of the real vtable of each side (`key` and
            `key_ours`), so virtual calls dispatch and run for real.
@@ -32,8 +34,13 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
            a tuple of dwords, or a list of those, one per call,
            or {argument index: any of those}}.
            Convention 'win32' is an import cell in the exe (stdcall) and a cdecl
-           function in ours.  A fifth item, 'quiet', leaves the call out of the
-           stream (library plumbing); it answers its receiver.
+           function in ours; 'crt' a function linked into the exe and an import
+           cell (cdecl) in ours.  Convention 'virtual' has (object, slot) in place of
+           the extra key: the object gets a vtable of stubs.  An argument kind
+           may be a function (machine, at, value) -> what to show.
+           A fifth item, 'quiet', leaves the call out of the stream (library
+           plumbing); it answers its receiver.  'end' ends the run there
+           (an assertion, which our compiler takes as not returning).
   static   {extra key: init key} CString statics: the program's own
            initialiser runs first, so the text is the image's, not the case's.
 
@@ -46,12 +53,20 @@ The compared stream is: each callee with its receiver and arguments, then the
 return value, every field's value, any byte changed outside the fields and
 the argument cells.
 """
+import functools
 import struct
 
 import lib_model
 
 GPPI = {'gppi_orig': 0x847310, 'gppi_ours': ('map', '?GetPrivateProfileIntA@@YAIPBD0H0@Z')}
 WIDTH = {'u32': 0xFFFFFFFF, 'u16': 0xFFFF, 'u8': 0xFF}
+
+
+@functools.lru_cache(None)
+def _ours(pdb, cls, path):
+    import layout
+    return (layout.nested_offset(pdb, cls, [p for p in path if isinstance(p, str)])
+            + sum(p for p in path if isinstance(p, int)))
 
 
 def builder(case):
@@ -61,7 +76,7 @@ def builder(case):
 
 
 def _build(case, side, inp, pe, addrs, ctx):
-    from machine import (BLK_LO, BLK_PTR, ESP0, RET_MAGIC, UC_X86_REG_EBP, UC_X86_REG_EIP,
+    from machine import (BLK_LO, BLK_PTR, ESP0, RET_MAGIC, STACK_LO, STACK_SZ, UC_X86_REG_EBP, UC_X86_REG_EIP,
                          UC_X86_REG_ESP, Machine, blk_alloc)
     u32 = lambda v: struct.pack('<I', v & 0xFFFFFFFF)
     at = lambda key: addrs.get(key if side == 'orig' else key + '_ours')
@@ -86,9 +101,8 @@ def _build(case, side, inp, pe, addrs, ctx):
     where = {}
     for label, (obj, exe_off, path, width) in case.get('fields', {}).items():
         off = exe_off
-        if side == 'ours':
-            import layout
-            off = layout.nested_offset(ctx['pdb'], case['objects'][obj], path)
+        if side == 'ours' and path:
+            off = _ours(ctx['pdb'], case['objects'][obj], tuple(path))
         assert off + width <= size[obj], label
         where[label] = (base[obj] + off, width)
 
@@ -99,6 +113,11 @@ def _build(case, side, inp, pe, addrs, ctx):
 
     for obj, key in case.get('vtables', {}).items():
         m.uc.mem_write(base[obj], u32(at(key)))
+    slots = {}
+    for _name, key, conv, *_rest in case.get('callees', ()):
+        if conv == 'virtual' and key[0] not in slots:
+            slots[key[0]] = lib.big_block(0x200)
+            m.uc.mem_write(base[key[0]], u32(slots[key[0]]))
     if 'empty_orig' in addrs and side == 'orig':
         m.uc.mem_write(addrs['empty_orig'], u32(lib.empty))    # afxEmptyString, the inlined CString()
     for key, obj in case.get('globals', {}).items():
@@ -145,9 +164,15 @@ def _build(case, side, inp, pe, addrs, ctx):
         for obj, a in base.items():
             if a == addr:
                 return obj
+        if addr in lib.blocks:
+            return 'new block %s' % lib.blocks[addr]
+        if STACK_LO <= addr < STACK_LO + STACK_SZ:
+            return 'a local'
         return cells.get(addr, 'unnamed %#x' % addr)
 
     def shown(kind, v):
+        if callable(kind):
+            return kind(m, at, v)
         if kind in WIDTH:
             return v & WIDTH[kind]
         if kind == 'addr':
@@ -167,13 +192,12 @@ def _build(case, side, inp, pe, addrs, ctx):
     times = {}
 
     def callee(name, key, conv, kinds, quiet=None):
+        iat = conv == 'virtual' or (conv, side) in (('win32', 'orig'), ('crt', 'ours'))
+        conv = {'virtual': 'thiscall', 'win32': 'stdcall' if iat else 'cdecl', 'crt': 'cdecl'}.get(conv, conv)
         this = ['addr'] if conv == 'thiscall' else []
-        iat = conv == 'win32' and side == 'orig'
-        if conv == 'win32':
-            conv = 'stdcall' if iat else 'cdecl'
 
         def action(_m, raw):
-            if quiet:
+            if quiet == 'quiet':
                 return raw[0], None
             for i, (k, v) in enumerate(zip(this + kinds, raw)):
                 if k == 'out' and name in inp.get('out', {}):
@@ -188,7 +212,7 @@ def _build(case, side, inp, pe, addrs, ctx):
                     elif isinstance(new, tuple):    # a RECT and the like
                         m.uc.mem_write(v, b''.join(map(u32, new)))
                     else:
-                        m.uc.mem_write(v, u32(new))
+                        m.uc.mem_write(v, u32(value(new)))
             seen = [shown(k, v) for k, v in zip(this + kinds, raw)]
             ret = inp.get('ret', 0)
             ret = ret.get(name, 0) if isinstance(ret, dict) else ret
@@ -196,7 +220,9 @@ def _build(case, side, inp, pe, addrs, ctx):
                 times[name, 0] = times.get((name, 0), -1) + 1
                 ret = ret[times[name, 0]]
             return value(ret(seen) if callable(ret) else ret) & 0xFFFFFFFF, seen
-        m.add_stub({'name': name, 'kind': 'iat' if iat else 'code', 'addr': at(key), 'conv': conv,
+        addr = slots[key[0]] + key[1] if isinstance(key, tuple) else at(key)
+        m.add_stub({'name': name, 'kind': 'iat' if iat else 'code', 'addr': addr, 'conv': conv,
+                    'noreturn': quiet == 'end', 'arg_masks': [0] * len(kinds),
                     'nargs': len(kinds), 'pop': 0 if conv == 'cdecl' else 4 * len(kinds),
                     'action': action})
 
@@ -250,4 +276,5 @@ def _build(case, side, inp, pe, addrs, ctx):
         return ['at the end', out]
     m.at_end.append(end)
     m.lib, m.objects = lib, base        # for a case that adds a stub of its own
+    m.named, m.value = named, value
     return m

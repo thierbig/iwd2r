@@ -9601,6 +9601,7 @@ void CGameSprite::UnmarshalScripts()
     sFileName = m_baseStats.m_scriptTeam;
     if (sFileName != "") {
         m_teamScript = new CAIScript(CResRef(sFileName));
+        field_4FFC = m_teamScript->m_cResRef;
         if (m_teamScript->IsEmpty()) {
             delete m_teamScript;
             m_teamScript = NULL;
@@ -9723,6 +9724,7 @@ void CGameSprite::LoadAreaInformation(CAreaFileCreature* pCreature)
     if (tempRes != "") {
         CAIScript* pScript = new CAIScript(CResRef(tempRes));
 
+        field_4FFC = tempRes;
         CResRef(tempRes).GetResRef(m_baseStats.m_scriptTeam);
         SetScript(2, pScript);
     }
@@ -11197,7 +11199,7 @@ SHORT CGameSprite::JoinParty()
     }
 
     // The normal join: the creature's gold moves to the party, its reputation
-    // is reset, the party gold message carries the amount, and it faces south.
+    // is reset, the party gold message carries the amount, and it starts to clear the fog of war.
     ClearActions(FALSE);
     DropPath();
     field_722A = pGame->GetWorldTimer()->m_gameTime;
@@ -11212,7 +11214,7 @@ SHORT CGameSprite::JoinParty()
     }
     m_cGameStats.RecordJoinParty();
     g_pBaldurChitin->GetMessageHandler()->AddMessage(
-        new CMessageChangeDirection(1, m_id, m_id), FALSE);
+        new CMessageVisibilityMapMove(TRUE, m_id, m_id), FALSE);
     m_pArea->m_nCharacters = m_pArea->m_nCharacters == 0xFF
         ? 1
         : static_cast<BYTE>(m_pArea->m_nCharacters + 1);
@@ -12340,7 +12342,7 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
         }
 
         m_teamScript = script;
-        m_teamScript->m_cResRef.GetResRef(m_baseStats.m_scriptTeam);
+        field_4FFC = m_teamScript->m_cResRef;
         break;
     case 3:
         if (m_special2Script != NULL) {
@@ -12472,7 +12474,7 @@ void CGameSprite::PlayDialogSound(CGameSprite* pNPC)
             pNPC->GetId());
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     } else {
-        PlaySound(SOUND_SELECT, TRUE, TRUE, FALSE);
+        pNPC->PlaySound(SOUND_SELECT, TRUE, TRUE, FALSE);
     }
 }
 
@@ -12537,12 +12539,9 @@ void CGameSprite::AddKnownDivineSpells(const BYTE& nClass)
                         UTIL_ASSERT(FALSE);
                     }
 
-                    if (cSpell.pRes != NULL) {
+                    if (cSpell.pRes != NULL
+                        && (cSpell.GetNotUsableBy() & dwClassFlags) == 0) {
                         // FIXME: Calls `GetNotUsableBy` many times.
-                        if ((cSpell.GetNotUsableBy() & dwClassFlags) != 0) {
-                            continue;
-                        }
-
                         if ((cSpell.GetNotUsableBy() & 0x4) != 0
                             && IcewindMisc::IsGood(this)) {
                             continue;
@@ -12574,14 +12573,14 @@ void CGameSprite::AddKnownDivineSpells(const BYTE& nClass)
                             && !IcewindMisc::IsChaotic(this)) {
                             continue;
                         }
-
-                        // NOTE: Uninline.
-                        bool bResult = AddKnownSpell(nClass, nLevel, resRef, 0, 0, 0);
-
-                        // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
-                        // __LINE__: 21648
-                        UTIL_ASSERT(bResult == true);
                     }
+
+                    // NOTE: Uninline.
+                    bool bResult = AddKnownSpell(nClass, nLevel, resRef, 0, 0, 0);
+
+                    // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
+                    // __LINE__: 21648
+                    UTIL_ASSERT(bResult == true);
                 }
             }
         }
@@ -26517,7 +26516,7 @@ void CGameSprite::sub_751BD0()
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
     g_pBaldurChitin->GetMessageHandler()->AddMessage(
-        new CMessageChangeDirection(1, m_id, m_id), FALSE);
+        new CMessageVisibilityMapMove(TRUE, m_id, m_id), FALSE);
 
     m_pArea->m_nCharacters = m_pArea->m_nCharacters == 0xFF
         ? 1
@@ -26626,7 +26625,7 @@ SHORT CGameSprite::LeaveParty()
 
         if (!bOverflow && m_pArea != NULL) {
             g_pBaldurChitin->GetMessageHandler()->AddMessage(
-                new CMessageChangeDirection(0, m_id, m_id), FALSE);
+                new CMessageVisibilityMapMove(FALSE, m_id, m_id), FALSE);
 
             if (m_pArea->m_nCharacters != 0xFF) {
                 m_pArea->m_nCharacters--;
@@ -31013,13 +31012,14 @@ SHORT CGameSprite::RemoveTraps(CGameAIBase* pTarget)
         } else {
             FeedBack(FEEDBACK_ROLL, roll, skill - skillModifier, skillModifier, 0x9963, dc, 0);
 
-            if (25 < pDoor->m_trapDisarmingDifficulty - dc) {
+            if (25 < pDoor->m_trapDisarmingDifficulty - check) {
                 CAITrigger trigger(CAITRIGGER_OPENED, m_typeAI, 0);
                 message = new CMessageSetTrigger(trigger, m_id, pDoor->GetId());
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
 
                 if ((pDoor->m_dwFlags & 4) == 0) {
                     pDoor->m_trapActivated = 0;
+                    bDisarmed = TRUE;
                 }
             }
 
@@ -31061,7 +31061,7 @@ SHORT CGameSprite::RemoveTraps(CGameAIBase* pTarget)
         } else {
             FeedBack(FEEDBACK_ROLL, roll, skill - skillModifier, skillModifier, 0x9963, dc, 0);
 
-            if (25 < pTrigger->m_trapDisarmingDifficulty - dc) {
+            if (25 < pTrigger->m_trapDisarmingDifficulty - check) {
                 CAITrigger trigger(CAITRIGGER_ENTERED, m_typeAI, 0);
                 message = new CMessageSetTrigger(trigger, m_id, pTrigger->GetId());
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
@@ -31100,13 +31100,14 @@ SHORT CGameSprite::RemoveTraps(CGameAIBase* pTarget)
         } else {
             FeedBack(FEEDBACK_ROLL, roll, skill - skillModifier, skillModifier, 0x9963, dc, 0);
 
-            if (25 < pContainer->m_trapRemovalDifficulty - dc) {
+            if (25 < pContainer->m_trapRemovalDifficulty - check) {
                 CAITrigger trigger(CAITRIGGER_OPENED, m_typeAI, 0);
                 message = new CMessageSetTrigger(trigger, m_id, pContainer->GetId());
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
 
                 if ((pContainer->m_dwFlags & 8) == 0) {
                     pContainer->SetTrapActivated(0);
+                    bDisarmed = TRUE;
                 }
             }
 
@@ -35185,7 +35186,7 @@ INT CGameSprite::GetSkillValue(UINT iSkillNumber)
     // __LINE__: 30444
     UTIL_ASSERT(iSkillNumber < CGAMESPRITE_SKILL_NUMSKILLS);
 
-    return m_baseStats.m_skills[iSkillNumber];
+    return static_cast<signed char>(m_baseStats.m_skills[iSkillNumber]);
 }
 
 // 0x764310
@@ -35874,7 +35875,9 @@ void CGameSprite::DisplaySkills(CUIControlTextDisplay* pText)
 
     for (int index = 0; index < CGAMESPRITE_SKILL_NUMSKILLS; index++) {
         INT nSkillId = ruleTables.GetSkillId(index);
-        if (m_baseStats.m_skills[nSkillId] == m_derivedStats.m_nSkills[nSkillId]) {
+        // Read as a signed byte (0x765EC9).
+        INT nBaseSkill = static_cast<signed char>(m_baseStats.m_skills[nSkillId]);
+        if (nBaseSkill == m_derivedStats.m_nSkills[nSkillId]) {
             if (m_derivedStats.m_nSkills[nSkillId] != 0) {
                 CBaldurEngine::UpdateText(pText,
                     "%s: %d",
@@ -35886,7 +35889,7 @@ void CGameSprite::DisplaySkills(CUIControlTextDisplay* pText)
                 "%s: %d (%d)",
                 (LPCSTR)CBaldurEngine::FetchString(ruleTables.GetSkillName(nSkillId)),
                 m_derivedStats.m_nSkills[nSkillId],
-                m_baseStats.m_skills[nSkillId]);
+                nBaseSkill);
         }
     }
 }
