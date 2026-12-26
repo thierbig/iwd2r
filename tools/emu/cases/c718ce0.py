@@ -15,6 +15,8 @@ SETS = {
     'draw-4': {'seed': 549, 'set': {'arg0': 8, 'arg1': 4}},
     'draw-5': {'seed': 0, 'set': {'arg0': 2, 'arg1': 2}},
     'draw-6': {'seed': 1, 'set': {'arg0': 8, 'arg1': 4}},
+    # DIFF while ours widened field_1E with its sign
+    'class-word-negative': {'seed': 7, 'set': {'arg0': 1, 'arg1': 2, 'arg2': 0, 'this.m_currentUseButton.m_abilityId.m_targetType': 5, 'this.m_currentUseButton.m_abilityId.field_1E': 65535}},
 }
 
 
