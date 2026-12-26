@@ -15,13 +15,13 @@
     "bytes": 3628777
   },
   "verified": {
-    "functions": 4705,
-    "bytes": 2529298,
+    "functions": 5539,
+    "bytes": 2735268,
     "by_kind": {
       "oracle": 554,
       "replay": 314,
-      "trace": 214,
-      "emu": 3623
+      "trace": 213,
+      "emu": 4458
     }
   },
   "scenarios": [

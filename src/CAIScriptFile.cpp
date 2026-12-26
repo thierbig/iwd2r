@@ -2041,7 +2041,7 @@ CPoint CAIScriptFile::ParsePoint(CString sLine)
             restOfString = ReadAfterChar(restOfString, '.');
             if (restOfString.GetLength() != 0) {
                 element = restOfString.Left(restOfString.GetLength() - 1);
-                if (element.GetString() != 0) {
+                if (element.GetLength() != 0) {
                     y = static_cast<SHORT>(strtol(element, NULL, 10));
 
                     return CPoint(x, y);

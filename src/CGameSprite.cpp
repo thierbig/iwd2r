@@ -3016,8 +3016,10 @@ BOOLEAN CGameSprite::CompressTime(DWORD deltaTime)
         }
     }
 
-    if (m_active == 0 || m_activeAI == 0 || m_activeImprisonment == 0) {
-        if (((m_timeOfDayVisible >> pGame->GetWorldTimer()->GetCurrentHour()) & 0x1) != 0) {
+    const BOOL bActive = m_active != 0 && m_activeAI != 0 && m_activeImprisonment != 0;
+    const BOOL bVisible = ((m_timeOfDayVisible >> pGame->GetWorldTimer()->GetCurrentHour()) & 0x1) != 0;
+    if (bActive != bVisible) {
+        if (bVisible) {
             m_active = TRUE;
             switch (m_listType) {
             case CGAMEOBJECT_LIST_FRONT:
@@ -5143,6 +5145,7 @@ void CGameSprite::VerbalConstant(LONG verbalConstant)
     if (CanSpeak(verbalConstant >= 36 && verbalConstant < 38, FALSE)
         && verbalConstant >= 0 && verbalConstant < 64) {
         g_pBaldurChitin->GetTlkTable().Fetch(m_baseStats.m_speech[verbalConstant], strRes);
+        strRes.cSound.SetChannel(channel, reinterpret_cast<DWORD_PTR>(m_pArea));
         COLORREF nameColor = CVidPalette::RANGE_COLORS[m_baseStats.m_colors[CVIDPALETTE_RANGE_MAIN_CLOTH]];
         if (m_secondarySounds != "") {
             CString sSoundName;
@@ -7397,8 +7400,8 @@ void CGameSprite::StartSpriteEffect(BYTE spriteEffect, BYTE intensityLevel, BYTE
         UTIL_ASSERT(FALSE);
     }
 
-    int cnt = m_spriteEffectSequenceLength * (m_spriteEffectBaseIntensity + m_spriteEffectRandomIntensity - 1);
-    if (m_spriteEffectSequenceLength * (m_spriteEffectBaseIntensity + m_spriteEffectRandomIntensity - 1) > 0) {
+    int cnt = m_spriteEffectSequenceLength * (static_cast<CHAR>(m_spriteEffectBaseIntensity) + m_spriteEffectRandomIntensity - 1);
+    if (m_spriteEffectSequenceLength * (static_cast<CHAR>(m_spriteEffectBaseIntensity) + m_spriteEffectRandomIntensity - 1) > 0) {
         m_pSpriteEffectArray = new USHORT[cnt];
         if (m_pSpriteEffectArray == NULL) {
             // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
@@ -9174,6 +9177,9 @@ void CGameSprite::Unmarshal(BYTE* pCreature, LONG creatureSize, WORD facing, int
             if (bAlloced && pOld != NULL) {
                 delete[] pOld;
             }
+
+            // The V2.2 image is this function's own (freed at 0x70E6F6).
+            bAlloced = bAlloced || pOld != NULL;
         }
     }
 
@@ -9218,11 +9224,15 @@ void CGameSprite::Unmarshal(BYTE* pCreature, LONG creatureSize, WORD facing, int
     offsets = reinterpret_cast<CCreatureFileOffsets*>(pCreature + 900);
     creatureSize -= sizeof(CCreatureFileOffsets);
 
-    if (m_baseStats.m_subrace == -1) {
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
+    // __LINE__: 12846
+    UTIL_ASSERT(creatureSize > 0);
+
+    if (m_baseStats.m_subrace == 0xFF) {
         m_baseStats.m_subrace = 0;
     }
 
-    if (offsets->m_class == 0 || offsets->m_class == -1) {
+    if (offsets->m_class == 0 || offsets->m_class == 0xFF) {
         offsets->m_class = CAIOBJECTTYPE_C_FIGHTER;
         offsets->m_avClass = CAIOBJECTTYPE_C_FIGHTER;
         offsets->m_classMask = CLASSMASK_FIGHTER;
@@ -9532,7 +9542,7 @@ void CGameSprite::Unmarshal(BYTE* pCreature, LONG creatureSize, WORD facing, int
 
         if (bIncreaseStats) {
             // NOTE: Uninline.
-            BYTE moveScale = GetAnimation()->GetMoveScale();
+            BYTE moveScale = GetAnimation()->GetMoveScaleDefault();
 
             // NOTE: Uninline.
             GetAnimation()->SetMoveScale(static_cast<BYTE>(static_cast<float>(moveScale) * 1.3f + 1.0f));
@@ -10881,7 +10891,7 @@ void CGameSprite::sub_71A550(CButtonData buttonData, BOOLEAN firstCall)
                 m_typeAI,
                 string,
                 0,
-                m_currentUseButton.m_abilityId.m_nClass | (m_currentUseButton.m_abilityId.field_1E << 8));
+                m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(m_currentUseButton.m_abilityId.field_1E) << 8));
             action.m_specificID3 = m_currentUseButton.m_abilityId.field_1D;
             ClearActions(FALSE);
             m_userCommandPause = 75;
@@ -10901,7 +10911,7 @@ void CGameSprite::sub_71A550(CButtonData buttonData, BOOLEAN firstCall)
                 m_typeAI,
                 string,
                 0,
-                m_currentUseButton.m_abilityId.m_nClass | (m_currentUseButton.m_abilityId.field_1E << 8));
+                m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(m_currentUseButton.m_abilityId.field_1E) << 8));
             action.m_specificID3 = m_currentUseButton.m_abilityId.field_1D;
             ClearActions(FALSE);
             m_userCommandPause = 75;
@@ -28207,7 +28217,7 @@ SHORT CGameSprite::GroupAttack(CGameSprite* pTarget)
     typeAI.SetInstance(-1);
     m_curAction.m_acteeID.Set(typeAI);
     AddAction(m_curAction);
-    AddAction(CAIAction(CAIAction::ATTACK, m_curAction.m_acteeID, 0, 0, 0));
+    AddAction(CAIAction(CAIAction::ATTACKNOSOUND, m_curAction.m_acteeID, 0, 0, 0));
 
     return ACTION_DONE;
 }
@@ -36767,9 +36777,7 @@ BOOLEAN CGameSprite::AddShapeshift(const CResRef& resRef, const unsigned int& a2
         return FALSE;
     }
 
-    m_shapeshifts.Add(nID, 0, 0, a2);
-
-    return TRUE;
+    return m_shapeshifts.Add(nID, 0, 0, a2);
 }
 
 // 0x724C40

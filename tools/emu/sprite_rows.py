@@ -50,8 +50,13 @@ ROWS = {
     0x45B760: _getter('GetActive', 'QAEHXZ', 0x50A6, 'm_active', 'u32'),
     0x45B770: _getter('GetLocalVariables', 'QAEPAVCVariableHash@@XZ', 0x72B2, 'm_pLocalVariables', 'u32'),
     0x58FEE0: _getter('GetLastSong', 'QAEEXZ', 0x3D42, 'm_nLastSong', 'u8'),
+    0x45B720: _getter('GetDirection', 'QAEFXZ', 0x5380, 'm_nDirection', 'u16'),
     # members by address
     0x6F2B50: _address('GetVisibleTerrainTable', 'UAEPBEXZ', 0x50CB, 'm_visibleTerrainTable'),
+    0x453190: _address('GetBaseStats', 'QAEPAVCCreatureFileHeader@@XZ', 0x5A4, 'm_baseStats'),
+    0x4531A0: _address('GetDerivedStats', 'QAEPAVCDerivedStats@@XZ', 0x920, 'm_derivedStats'),
+    0x45B730: _address('GetAnimation', 'QAEPAVCGameAnimation@@XZ', 0x50EC, 'm_animation'),
+    0x45B740: _address('GetEquipment', 'QAEPAVCGameSpriteEquipment@@XZ', 0x4AD8, 'm_equipment'),
     0x6F2C60: _address('GetTerrainTable', 'UAEPBEXZ', 0x50BB, 'm_terrainTable'),
     0x75E880: _address('GetLiveAIType', 'QAEABVCAIObjectType@@XZ', 0x3DFA, 'm_liveTypeAI'),
     0x4531C0: _address('GetEquipedEffectList', 'QAEPAVCGameEffectList@@XZ', 0x54FA, 'm_equipedEffectList'),
