@@ -474,7 +474,7 @@ void CScreenSinglePlayer::TimerAsynchronousUpdate()
                 while (!bFinishedCharacter) {
                     g_pBaldurChitin->GetBaldurMessage()->DemandCharacterSlot(cnt,
                         FALSE,
-                        g_pChitin->cNetwork.m_nHostPlayer);
+                        (BYTE)g_pChitin->cNetwork.m_nHostPlayer);
 
                     DWORD dwStartTickCount = GetTickCount();
                     BOOLEAN bFinished = FALSE;
