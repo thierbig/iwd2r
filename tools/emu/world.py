@@ -256,6 +256,26 @@ def leaves(cls, base=0, path='', depth=0):
 leaves_of = memo(leaves)
 
 
+@memo
+def embedded(cls, base=0, depth=0):
+    """[(offset, class)] of the members that are objects with virtual functions."""
+    import layout
+    out = []
+    for name, off, _size, typ, dims in exe_flat(cls):
+        typ = re.sub(r'\b(const|enum|struct|class)\s+', '', typ or '').strip()
+        if typ not in headers() or typ in POD or typ == 'CResRef' or depth > 5 or not exe_flat(typ):
+            continue
+        n = 1
+        for d in dims:
+            n *= int(d)
+        unit = layout._exe_sizeof(typ, [], headers().get, lambda _m: None, '') or 0
+        for i in range(n if unit else 1):
+            if is_virtual(typ):
+                out.append((base + off + i * unit, typ))
+            out += embedded(typ, base + off + i * unit, depth + 1)
+    return out
+
+
 class Sig:
     __slots__ = ('addr', 'name', 'cls', 'ret', 'params', 'thiscall', 'ours', 'pop', 'static')
 
@@ -509,7 +529,8 @@ def draw(seed, *key):
 
 
 NAMED_LISTS = {'CGameButtonList': 'CTypedPtrList<CPtrList, CButtonData*>',
-               'CPersistantEffectList': 'CTypedPtrList<CPtrList, CPersistantEffect*>'}
+               'CPersistantEffectList': 'CTypedPtrList<CPtrList, CPersistantEffect*>',
+               'CWorldMapList': 'CList<DWORD, DWORD>'}
 NUMBERS = [b'0', b'1', b'2', b'3', b'5', b'8', b'12', b'-1', b'****']
 TEXTS = [b'', b'A', b'Potion', b'default', b'00TEST01', b'NONE']
 
@@ -624,6 +645,7 @@ class World:
         import lib_model
         self.m, self.side, self.pdb, self.sh, self.case = m, side, pdb, shared, case
         self.made, self.log, self.count = {}, {}, {}
+        self.asked = {}
         self.reads, self.globals, self.freed, self.nameless, self.first = [], [], set(), set(), {}
         self.pe = pe
         self.sigs = signatures(exe_path, map_path)
@@ -698,7 +720,9 @@ class World:
                 if world.side == 'ours' and name.startswith('0x'):
                     return 0, None             # what our lock kept outside itself
                 world.freed.add(name[1:])
-                return 0, None if not a[0] or name in world.sh.nodes or re.search(r'\.n\d+$', name) else [name]
+                quiet = not a[0] or name in world.sh.nodes or re.search(r'\.n\d+$', name) \
+                    or 'm_delete' in (world.case.get('skip') or ())
+                return 0, None if quiet else [name]
 
             m_delete_ours = m_delete
         groups = ('cstring', 'crt', 'crt_str', 'crt_num', 'mem')
@@ -910,7 +934,8 @@ class World:
             out = bytearray()
             for off in range(0, n, unit):
                 key = f'{label}.{off:#x}'
-                v = self.value(key, sh.fix.get(key) or (typ if typ.endswith('*') else ''), unit)
+                v = self.value(key, sh.set.get(key + ':type') or sh.fix.get(key)
+                               or (typ if typ.endswith('*') else ''), unit)
                 out += pack('<I', v & 0xFFFFFFFF)[:unit]
             return bytes(out), None
         size = class_size(typ)
@@ -948,6 +973,9 @@ class World:
             if m and int(m[1], 16) + 4 <= size:
                 off = int(m[1], 16)
                 out[off:off + 4] = pack('<I', self.value(key, t, 4) & 0xFFFFFFFF)
+        for off, t in embedded(typ):           # the vtables of the objects inside it
+            if off + 4 <= size:
+                out[off:off + 4] = pack('<I', self.vtable(t))
         if is_virtual(typ):
             out[0:4] = pack('<I', self.vtable(typ))
         return bytes(out[:size]), field_maps(typ, self.pdb)
@@ -973,7 +1001,7 @@ class World:
         """One scalar member, stub result or argument."""
         sh = self.sh
         if size == 4 and str(sh.set.get(key)).startswith('&'):
-            return sh.place(sh.set[key][1:])   # another object of this world, by name
+            return sh.place(*sh.set[key][1:].split(':', 1))   # another object of this world, by name (:type)
         if typ == 'CString':
             return self.string(key)
         if typ in STRPTR or typ in ('const char*', 'char*'):
@@ -1097,7 +1125,9 @@ class World:
             from unicorn.x86_const import UC_X86_REG_ECX as ECX
             at = uc.reg_read(ECX)
             self.remove_all(None, [at])
-            self.freed.add(self.name(at)[1:])
+            own = self.name(at)[1:]
+            self.freed.add(own)                # with the nodes taken out of it before
+            self.freed.update(x for x in (self.sh.object(k)[0] for k in self.made) if x.startswith(own + '.n'))
             self.m.calls.append(['delete list', [self.name(at)], None, False])
             esp = uc.reg_read(UC_X86_REG_ESP)
             uc.reg_write(UC_X86_REG_EIP, struct.unpack('<I', uc.mem_read(esp, 4))[0])
@@ -1219,6 +1249,8 @@ class World:
             return POD[ret]
         if ret == 'CString':
             return 4
+        if ret == 'CResRef':
+            return 8
         if ret and not ret.endswith(('*', '&')) and ret in headers() and exe_flat(ret):
             return class_size(ret)
         return None
@@ -1231,6 +1263,8 @@ class World:
         if pure:                       # a lookup: the same question has the same answer
             tag = f'{self.name(ecx)[1:]}.{short}({",".join(self.show(p, [v]) for p, v in zip(params, raw))})'
             ret = self.control_type(params, raw) if pure == 'control' else ret
+            if pure is True and not ret.endswith('*'):
+                self.asked[tag] = ret          # the search may change the answer
             return self.value(tag, ret, 4)
         k = self.next(name)
         tag = f'{short}#{k}'
@@ -1446,7 +1480,8 @@ class World:
             i += len(run)
             val = '%0*x' % (2 * len(run), int.from_bytes(bytes(run), 'little')) if isinstance(v, int) else v
             out.append(f'{label}+{off:#x}={val}')
-        return ['changed', out + self.statics_written()]
+        left_out = self.case.get('skip') or ()   # `skip` may name a member too: 'this+0x100e'
+        return ['changed', [x for x in out if x.split('=')[0] not in left_out] + self.statics_written()]
 
     def statics_written(self):
         """The static data of our source's labels that changed, by its name."""
@@ -1574,6 +1609,11 @@ IMPORTS = {
     '_strnicmp': ('C', 3, lambda w, a: w.lib.c_strnicmp(w.m, a)),
     '_stricmp': ('C', 2, lambda w, a: w.lib.c_stricmp(w.m, a)),
     'fputs': ('C', 2, lambda w, a: (0, ['"' + w.lib.chars(a[0]).decode('latin-1') + '"', w.name(a[1])])),
+    'fopen': ('C', 2, lambda w, a: (0x0F11E000, ['"' + w.lib.chars(x).decode('latin-1') + '"' for x in a[:2]])),
+    'fclose': ('C', 1, lambda w, a: (0, [w.name(a[0])])),
+    'fprintf': ('C', 12, lambda w, a: _i_fprintf(w, a[0], a[1], iter(a[2:]).__next__)),
+    '__stdio_common_vfprintf': ('C', 6, lambda w, a: _i_fprintf(
+        w, a[2], a[3], iter(w.lib.u32(a[5] + 4 * i) for i in range(16)).__next__)),
     'atol': ('C', 1, lambda w, a: (_i_atol(w.lib.chars(a[0])), None)),
     'atoi': ('C', 1, lambda w, a: (_i_atol(w.lib.chars(a[0])), None)),
     'sprintf': ('C', 16, lambda w, a: _i_sprintf(w, a)),
@@ -1706,6 +1746,11 @@ def _i_vsprintf(w, a):                         # (options, 64 bits), buffer, siz
     return len(text), None
 
 
+def _i_fprintf(w, file, fmt, args):
+    text = w.lib._formatted(w.lib.chars(fmt), args)
+    return len(text), ['"' + text.decode('latin-1') + '"', w.name(file)]
+
+
 @memo
 def body_of(va):
     for path in sorted(SRC.glob('*.cpp')):
@@ -1735,7 +1780,8 @@ PANEL_ID = re.compile(r'\.Get(?:Panel|Control)\((0x[0-9a-f]+)\)\.m_nID$')
 RUN_VIRTUAL = re.compile(r'::(GetSelectedCharacter|GetManager)$')
 
 # the original's own copies of C library functions
-EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E8317: 'sprintf', 0x7E7B8E: 'atol'}
+EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E8317: 'sprintf', 0x7E7B8E: 'atol',
+           0x7E8AAB: 'fopen', 0x7E89C1: 'fprintf', 0x7E89FD: 'fclose'}
 
 # empty functions of the original that the linker folded with others of the
 # same shape (destroying a vector's plain elements ends in one of these)
@@ -1915,6 +1961,8 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
         if key.startswith('static '):
             (at, size), = {(at, size) for at, (name, size) in data_labels(map_path)[side == 'ours'].items()
                            if name == key[7:]}
+            if isinstance(value, str):         # '&label:type'
+                value = shared.place(*value[1:].split(':', 1))
             m.uc.mem_write(at, struct.pack('<I', value & 0xFFFFFFFF)[:size])
     warp = _publics(map_path).get('?pChitin@CWarp@@2PAVCChitin@@A') if side == 'ours' else 0x506908
     if warp:                                   # CWarp::pChitin, 0x906908
@@ -2192,6 +2240,7 @@ def read_labels(w):
                     break
         elif not typ.startswith('node:'):
             out[f'{label}.{off:#x}'] = typ
+    out.update(w.asked)
     for name, n in w.count.items():
         if name in ('iat', 'new', 'heap'):
             continue
