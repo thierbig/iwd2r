@@ -783,7 +783,7 @@ void App::DrawSettings()
     FolderField("hd", m_settings.hdPack);
     Small("Creature pack's folder (empty for none)");
     FolderField("creatures", m_settings.creaturePack);
-    Small("Smooth creatures, HD creatures and HD maps show when the world is near and the screen has 1440 lines or more.");
+    Small("Smooth creatures, HD creatures and HD maps show when the world is near, on a screen of 1600 x 1200 or larger.");
     EndPanel();
     ImGui::EndGroup();
 
