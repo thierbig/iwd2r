@@ -25,6 +25,9 @@ Then the leader hurts the second party member through opcode 500's
 EXDAMAGE, and the engine's state dump must show the hit points gone (the
 damage less the victim's crushing resistance).
 
+Last, the inventory, the record, the spells, the map and the journal are
+opened: IEex's Lua answers there too, above all who may use which item.
+
 --windows runs the Windows build (preset windows-msvc-x64-iwd2ee, built by
 `play.py --iwd2ee`) through `play.py --headless`, on that tool's copy of the
 install; the checks are the same.
@@ -65,6 +68,21 @@ checkpoint loaded_settled
 shot loaded_settled
 wait 30
 checkpoint after_damage
+key I
+wait 60
+shot inventory
+key R
+wait 60
+shot record
+key S
+wait 60
+key M
+wait 60
+key J
+wait 60
+key G
+wait 60
+checkpoint screens
 quit
 """
 # The gap list's kinds (ieex/log.h) that are no fault: opcode 500's count,
