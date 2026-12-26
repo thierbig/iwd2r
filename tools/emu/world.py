@@ -794,6 +794,12 @@ class World:
         return True
 
     # -- memory --------------------------------------------------------------
+    @staticmethod
+    @memo
+    def small(typ, off):
+        """Is there a member of one or two bytes at this exe offset?"""
+        return typ in headers() and any(o == off and n < 4 for o, n, _t, _p in leaves_of(typ))
+
     def store(self, addr, size, value):
         self.touch(addr)
         self.m.uc.mem_write(addr, struct.pack('<I', value & 0xFFFFFFFF)[:size])
@@ -915,7 +921,8 @@ class World:
                 out[off:off + n] = pack('<4I', 0, at, at + cnt * unit, at + cnt * unit)
             elif PTR_ARRAY.match(t):           # vtable, data, size, room, step
                 at = sh.place(key + '.items', f'array:{PTR_ARRAY.match(t)[1]}*:64')
-                out[off:off + n] = pack('<5I', self.vtable(t), at, 64, 64, 0)[:n]
+                cnt = sh.set.get(key + '.count', 64)
+                out[off:off + n] = pack('<5I', self.vtable(t), at, cnt, 64, 0)[:n]
             elif t == 'CCriticalSection':
                 out[off:off + 4] = pack('<I', self.vtable(t))
             elif LISTS.match(t):
@@ -1385,6 +1392,8 @@ class World:
             exe_off = maps[1].get(off, 0x100000 + off) if self.side == 'ours' and maps else off
             if tag and tag[0][:1] in 'i"' and not self.may_point(_t, exe_off - tag[1]):
                 tag = None                     # characters that look like an address
+            if tag and tag[0][:1] == '&' and self.small(_t, exe_off - tag[1]):
+                tag = None                     # a byte or a word holds no address
             if self.case.get('plain'):         # a file image: every byte is only a number
                 tag = None
             if not tag and 0 <= off < len(first) and first[off] == now:
@@ -1901,6 +1910,7 @@ def search(argv):
     ap.add_argument('--skip', default='')
     ap.add_argument('--ret')
     ap.add_argument('--self', help='the receiver is this object, e.g. chitin.m_pObjectGame')
+    ap.add_argument('--plain', action='store_true', help='changed bytes are numbers, never named as pointers')
     ap.add_argument('--clean', action='store_true', help='BYTE and SHORT values come zero-extended')
     ap.add_argument('--json', type=Path)
     ap.add_argument('--one', help='run this one set and print its calls')
@@ -1933,6 +1943,8 @@ def search(argv):
             table['self'] = args.self
         if args.clean:
             table['clean'] = True
+        if args.plain:
+            table['plain'] = True
         if args.skip:
             table['skip'] = tuple(table.get('skip') or ()) + tuple(args.skip.split(','))
         if sig.ours is None:
