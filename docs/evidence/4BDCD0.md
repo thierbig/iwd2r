@@ -4,6 +4,7 @@ name: CGameEffectResistanceToMagic::ApplyEffect
 kind: trace
 trace_source: emu c4bdcd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:e61dea94796f sets=30 equal=30
 ghidra_version: 12.1.4
+parity_waiver: "asm 2026-12-26 claude: CPtrList Find and AddTail, GetCharacterPortraitNum and UpdatePortrait are AddPortraitIcon, inlined in the exe. Case c4bdcd0 sees the portrait calls on both sides, 18 each."
 ---
 
 # 0x4BDCD0 CGameEffectResistanceToMagic::ApplyEffect
