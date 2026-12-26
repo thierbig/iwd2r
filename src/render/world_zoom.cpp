@@ -66,7 +66,6 @@ namespace {
         double least = 1;
         double most = 1;
 
-        bool used = false; // some area was zoomed in this run
         double wanted = 1; // what the player set, kept from area to area
         Turn turn;
 
@@ -89,6 +88,12 @@ namespace {
     std::recursive_mutex g_lock;
     // The one CInfinity that is zoomed now: anything else is left alone.
     std::atomic<const CInfinity*> g_zoomed { nullptr };
+
+    // Whether the option is on, and whether some area was zoomed in this run.
+    // Everything the engine asks looks at these and at g_zoomed first: without
+    // a zoom it takes no lock.
+    std::atomic<bool> g_on { false };
+    std::atomic<bool> g_used { false };
 
     using Lock = std::lock_guard<std::recursive_mutex>;
 
@@ -185,7 +190,7 @@ namespace {
             infinity.m_ptScrollDest = Shifted(infinity, infinity.m_ptScrollDest, from, zoom);
         }
         g.last = exact;
-        g.used = true;
+        g_used = true;
         g_zoomed = zoom == 1 ? nullptr : &infinity;
     }
 
@@ -332,14 +337,19 @@ void SetRange(bool on, double least, double most)
     g = {};
     g_zoomed = nullptr;
     g.on = on;
+    g_on = on;
+    g_used = false;
     g.least = std::min(least, 1.0);
     g.most = std::max(most, 1.0);
 }
 
 int TileSurfaces(int nLeast)
 {
+    if (!g_on) {
+        return nLeast;
+    }
     const Lock lock(g_lock);
-    if (!g.on || g.least == 1) {
+    if (g.least == 1) {
         return nLeast;
     }
     const auto tiles = [](int pixels) { return (static_cast<int>(std::ceil(pixels / g.least)) + 1 + 63) / 64 + 1; };
@@ -348,8 +358,11 @@ int TileSurfaces(int nLeast)
 
 bool OnWheel(CBaldurEngine& engine, bool in, LONG ticks)
 {
+    if (!g_on) {
+        return false;
+    }
     const Lock lock(g_lock);
-    if (!g.on || &engine != g_pBaldurChitin->m_pEngineWorld || g_pBaldurChitin->GetActiveEngine() != &engine) {
+    if (&engine != g_pBaldurChitin->m_pEngineWorld || g_pBaldurChitin->GetActiveEngine() != &engine) {
         return false;
     }
     CGameArea* const pArea = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
@@ -399,12 +412,18 @@ double Zoom(const CInfinity& infinity)
 
 CRect ScreenView(const CInfinity& infinity)
 {
+    if (!Zoomed(infinity)) {
+        return infinity.rViewPort;
+    }
     const Lock lock(g_lock);
     return Zoomed(infinity) ? g.frame : infinity.rViewPort;
 }
 
 CRect PlainView(const CInfinity& infinity, bool drawn)
 {
+    if (!Zoomed(infinity)) {
+        return CRect(CPoint(drawn ? infinity.nCurrentX : infinity.nNewX, drawn ? infinity.nCurrentY : infinity.nNewY), CSize(infinity.rViewPort.Width(), infinity.rViewPort.Height()));
+    }
     const Lock lock(g_lock);
     CPoint at(drawn ? infinity.nCurrentX : infinity.nNewX, drawn ? infinity.nCurrentY : infinity.nNewY);
     CSize size(infinity.rViewPort.Width(), infinity.rViewPort.Height());
@@ -417,6 +436,9 @@ CRect PlainView(const CInfinity& infinity, bool drawn)
 
 CRect Shown(const CInfinity& infinity, const CRect& rScreen)
 {
+    if (!Zoomed(infinity)) {
+        return rScreen;
+    }
     const Lock lock(g_lock);
     // A cutscene is easing the zoom back to 1: it moves the view as if it
     // were there already.
@@ -433,6 +455,9 @@ CRect ClearView(const CInfinity& infinity)
 
 CRect Resized(const CInfinity& infinity, const CRect& rScreen)
 {
+    if (!Zoomed(infinity)) {
+        return rScreen;
+    }
     const Lock lock(g_lock);
     if (!Zoomed(infinity)) {
         return rScreen;
@@ -445,6 +470,9 @@ CRect Resized(const CInfinity& infinity, const CRect& rScreen)
 
 void Forget(const CInfinity& infinity)
 {
+    if (!g_on) {
+        return;
+    }
     const Lock lock(g_lock);
     if (g.pInfinity == &infinity) {
         g_zoomed = nullptr;
@@ -482,6 +510,9 @@ CPoint NearestWorldAt(const CInfinity& infinity, const CPoint& ptScreen)
 
 CPoint SeenAt(const CInfinity& infinity, const CPoint& ptPlain)
 {
+    if (!Zoomed(infinity)) {
+        return ptPlain;
+    }
     const Lock lock(g_lock);
     if (!Zoomed(infinity)) {
         return ptPlain;
@@ -494,8 +525,11 @@ CPoint SeenAt(const CInfinity& infinity, const CPoint& ptPlain)
 
 bool Astray(const CInfinity& infinity)
 {
+    if (!g_used) {
+        return false;
+    }
     const Lock lock(g_lock);
-    return g.used && !g.held && !HasScroll(infinity);
+    return !g.held && !HasScroll(infinity);
 }
 
 std::vector<CRect> WeatherViews(const CInfinity& infinity, const CRect& rClip)
@@ -650,7 +684,7 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     : m_pArea(pArea)
     , m_pVidMode(pVidMode)
 {
-    if (!g.on) {
+    if (!g_on) {
         return;
     }
     CInfinity& infinity = *pArea->GetInfinity();
