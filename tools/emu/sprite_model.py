@@ -33,6 +33,16 @@ def message(m, at, v):
     return kind, bytes(m.uc.mem_read(v + 4, m.lib.sizes[v] - 4)).hex()
 
 
+def trigger_message(m, at, v):
+    """A queued message whose trigger holds three texts (+0x12, +0x5A, +0x5E)."""
+    kind, *data = message(m, at, v)
+    if kind != 'CMessageSetTrigger':
+        return kind, *data
+    cells = (0x12, 0x5A, 0x5E)
+    return kind, *(m.lib.get(v + c) for c in cells), ''.join(data[0][2 * (a - 4):2 * (b - 4)] for a, b in zip(
+        (4, *(c + 4 for c in cells)), (*cells, m.lib.sizes[v])))
+
+
 def action(m, at, v):
     """A CAIAction by its non-zero members."""
     return lib_model.decode(m, bytes(m.uc.mem_read(v, 0xD6)))
@@ -73,6 +83,11 @@ FIELDS = {
 MESSAGES = {
     'CMessageDropPath': 0x84C44C,
     'CMessagePlaySound': 0x84C348,
+    'CMessagePartyGold': 0x848C20,
+    'CMessageSetDialogResRef': 0x84C430,
+    'CMessageSetTrigger': 0x847BB8,
+    'CMessageVisibilityMapMove': 0x84C3C4,
+    'CMessageChangeDirection': 0x84D050,
 }
 
 GLOBALS = {

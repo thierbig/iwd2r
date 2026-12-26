@@ -563,3 +563,122 @@ ROWS.update({
         sets={n: {'enemy%d' % i: 255 if i in free else i for i in range(8)}
               for n, free in (('first', range(8)), ('third', (2, 5)), ('last', (7,)), ('none', ()))}),
 })
+
+
+# --- joining and leaving the party -----------------------------------------
+_SETTINGS = '@CMultiplayerSettings@@QAEX'
+PARTY = {
+    'AddMessage': (0x4F7500, '?AddMessage@CMessageHandler@@QAEFPAVCMessage@@H@Z', T,
+                   [sprite_model.trigger_message, 'u32']),
+    'CharacterPartyOrderRequest': (0x432050, '?CharacterPartyOrderRequest@CBaldurMessage@@QAEEXZ', T, []),
+    'GetCharacterSlot': (0x5BD650, '?GetCharacterSlot@CInfGame@@QAEHH@Z', T, ['u32']),
+    'SetCharacterControlledByPlayer': (0x518710, '?SetCharacterControlledByPlayer' + _SETTINGS + 'HHEE@Z', T,
+                                       ['u32', 'u32', 'u8', 'u8']),
+    'SignalCharacterStatus': (0x518BA0, '?SignalCharacterStatus' + _SETTINGS + 'HEEE@Z', T,
+                              ['u32', 'u8', 'u8', 'u8']),
+    'SetCharacterReady': (0x518A70, '?SetCharacterReady' + _SETTINGS + 'HEE@Z', T, ['u32', 'u8', 'u8']),
+}
+JOINED = {'RecordJoinParty': (0x4CB000, '?RecordJoinParty@CGameStatsSprite@@QAEXXZ', T, [])}
+PARTY_FIELDS = {
+    'id': (0x5C, 'm_id', 4), 'area*': (0x12, 'm_pArea', 4), 'gamestats': (0x4BB6, 'm_cGameStats', 0),
+    'in area': ('area', 0x1ED, 'm_nCharacters', 1), 'host': ('chitin', 0x1033, 'cNetwork.m_bIsHost', 1),
+    'connected': ('chitin', 0x1032, 'cNetwork.m_bConnectionEstablished', 1),
+    'net': ('chitin', 0x4888, 'm_cBaldurMessage', 0), 'settings': ('game', 0x1BB2, 'm_multiplayerSettings', 0)}
+SCRIPTS = {'CAIScript': (0x45FE00, '??0CAIScript@@QAE@VCResRef@@@Z', T, ['u32', 'u32']),
+           'Read': (0x40F160, '?Read@CAIScript@@QAEXVCResRef@@H@Z', T, ['u32', 'u32', 'u32'])}
+_SCRIPT = {('this', 0x94): ('SetScript', ['u16', 'addr'])}
+_SIX = {'id': 9, 'area*': '&area', 'in area': 2, 'host': 0, 'connected': 0}
+
+
+def _slots(*ids):
+    return lambda seen: ids[seen[1]]
+
+
+ROWS.update({
+    0x751BD0: dict(
+        name='sub_751BD0', sym='QAEXXZ', world=True, objects={'area': 'CGameArea'}, fields=PARTY_FIELDS,
+        messages=['CMessageVisibilityMapMove', 'CMessageChangeDirection'], callees={**PARTY, **JOINED},
+        note='Somebody from the overflow takes a free place in the party: he starts to clear the fog of war '
+             '(CMessageVisibilityMapMove, vtable 0x84C3C4, at 0x751BE9), counts in his area, and a host hands his '
+             'slot to the local player.',
+        sets={n: {**_SIX, 'in area': c, 'host': h, 'connected': on, 'ret': {'GetCharacterSlot': _slots(*ids)}}
+              for n, c, h, on, ids in (
+                  ('single', 2, 1, 0, (1, 9, 3, 0, 0, 0)), ('host', 0, 1, 1, (9, 2, 3, 4, 5, 6)),
+                  ('host-last', 254, 1, 1, (1, 2, 3, 4, 5, 9)), ('guest', 255, 0, 1, (9, 2, 3, 4, 5, 6)),
+                  ('host-2', 1, 2, 2, (9, 2, 3, 4, 5, 6)), ('twice', 1, 1, 1, (9, 2, 9, 4, 5, 6)))}),
+    0x750F10: dict(
+        name='JoinParty', sym='QAEFXZ', ret='u16', world=True, objects={'area': 'CGameArea'}, fresh=True,
+        note='A creature joins: into the party, or the overflow when that is full. In the party he starts to clear the '
+             'fog of war (CMessageVisibilityMapMove, vtable 0x84C3C4, at 0x751022) and his gold goes to the party. '
+             'Contents of a new script are not compared, only the name it was made or read with.',
+        messages=['CMessageVisibilityMapMove', 'CMessageChangeDirection', 'CMessagePartyGold', 'CMessageSetTrigger',
+                  'CMessageSetDialogResRef'],
+        extra={'join file': 0x8DF098, 'join file_ours': ('map', '?JOIN_DIALOG_FILE@CRuleTables@@2VCString@@B')},
+        fields={**PARTY_FIELDS, 'flags': (0x5AC, 'm_baseStats.m_flags', 4), 'gold': (0x5B8, 'm_baseStats.m_gold', 4),
+                'gold now': (0x988, 'm_derivedStats.m_nGold', 4), 'fatigue': (0x601, 'm_baseStats.m_fatigue', 1),
+                'reputation': (0x5E0, 'm_baseStats.m_reputation', 1), 'joined at': (0x722A, 'field_722A', 4),
+                'strongest': (0x4BB6, 'm_cGameStats.m_strStrongestKillName', 4), 'EA': (0x24, 'm_typeAI.m_nEnemyAlly', 1),
+                'EA live': (0x3DFE, 'm_liveTypeAI.m_nEnemyAlly', 1), 'EA start': (0x3E3A, 'm_startTypeAI.m_nEnemyAlly', 1),
+                'name': (0x20, 'm_typeAI', 4), 'dialog': (0x56DC, 'm_dialog', 8),
+                'script name': (0x554, 'm_scriptName', 4), 'time': ('game', 0x1B78, 'm_worldTime.m_gameTime', 4),
+                'members': ('game', 0x3846, 'm_nCharacters', 2), 'dialogs': ('game', 0x8B0, 'm_ruleTables.m_tPostDialog', 0),
+                'no dialog': ('game', 0x8CC, 'm_ruleTables.m_tPostDialog.m_default', 4),
+                'found': ('game', 0x5380, None, 4),
+                **{'member%d' % i: ('game', 0x382E + 4 * i, 'm_characterPortraits+%d' % (4 * i), 4) for i in range(6)}},
+        size={'game': 0x5400},
+        callees={**PARTY, **JOINED, **SCRIPTS, 'GetCharacterPortraitNum': sprite_model.FUNCS['GetCharacterPortraitNum'],
+                 'AddCharacterToParty': (0x5BD070, '?AddCharacterToParty@CInfGame@@QAEHHF@Z', T, ['u32', 'u16']),
+                 'AddCharacterToOverflow': (0x5C2250, '?AddCharacterToOverflow@CInfGame@@QAEHH@Z', T, ['u32']),
+                 'DropPath': (0x6FF2F0, '?DropPath@CGameSprite@@QAEXXZ', T, []),
+                 'GetAt': (0x403340, '?GetAt@C2DArray@@QBEABVCString@@ABV2@0@Z', T,
+                           [lambda m, at, v: v == at('join file'), 'string'])},
+        virtuals={('this', 0x6C): ('ClearActions', ['u32']), **_SCRIPT},
+        sets={n: {**_SIX, 'in area': c, 'host': h, 'connected': on, 'flags': fl, 'gold': 321, 'strongest': k,
+                  'name': b'Hero', 'script name': b'HERO', 'no dialog': b'NONE', 'found': dlg, 'time': 12345,
+                  'members': k and 2, 'member0': 9, 'member1': 77,
+                  'ret': {'GetCharacterPortraitNum': num, 'AddCharacterToParty': p, 'AddCharacterToOverflow': o,
+                          'GetAt': '@found', 'GetCharacterSlot': _slots(5, 9, 0, 0, 0, 0)}}
+              for n, num, p, o, c, h, on, fl, k, dlg in (
+                  ('already', 0, 1, 1, 2, 1, 0, 0, 1, b'HEROD'), ('nowhere', 0xFFFF, 0, 0, 2, 1, 0, 0, 1, b'HEROD'),
+                  ('single', 0xFFFF, 1, 0, 2, 1, 0, 0, 1, b'HEROD'), ('no-kill', 0xFFFF, 1, 0, 255, 1, 0, 0x800, 0, b'NONE'),
+                  ('host', 0xFFFF, 1, 0, 0, 1, 1, 0x800, 1, b'HEROD'), ('guest', 0xFFFF, 1, 0, 254, 0, 1, 0, 1, b'none'),
+                  ('overflow', 0xFFFF, 0, 1, 2, 1, 0, 0, 1, b'HEROD'),
+                  ('overflow-host', 0xFFFF, 0, 1, 2, 1, 1, 0x800, 1, b'NONE'))}),
+    0x751CD0: dict(
+        name='LeaveParty', sym='QAEFXZ', ret='u16', world=True, objects={'area': 'CGameArea', 'screen': None}, fresh=True,
+        note='A member leaves: he no longer clears the fog of war (CMessageVisibilityMapMove, vtable 0x84C3C4, at '
+             '0x751FBC), becomes neutral, his place goes back to the host. Not run: the member who died on his feet '
+             '(0x751D45-0x751F3E), those who wait in the overflow, and items to hand back.',
+        messages=['CMessageVisibilityMapMove', 'CMessageChangeDirection', 'CMessageSetTrigger'],
+        fields={**PARTY_FIELDS, 'hp': (0x5C0, 'm_baseStats.m_hitPoints', 2), 'flags': (0x5AC, 'm_baseStats.m_flags', 4),
+                'state': (0x920, 'm_derivedStats.m_generalState', 4), 'expires': (0x3E74, 'm_expirationTime', 4),
+                'EA': (0x24, 'm_typeAI.m_nEnemyAlly', 1), 'EA live': (0x3DFE, 'm_liveTypeAI.m_nEnemyAlly', 1),
+                'EA start': (0x3E3A, 'm_startTypeAI.m_nEnemyAlly', 1), 'name': (0x20, 'm_typeAI', 4),
+                'time': ('game', 0x1B78, 'm_worldTime.m_gameTime', 4), 'members': ('game', 0x3846, 'm_nCharacters', 2),
+                'globals': ('game', 0x384C, 'm_lstGlobalCreatures+4', 4), 'waiting': ('game', 0x386C, 'm_characterOverflow+8', 4),
+                'active': ('chitin', 0x3C4, 'pActiveEngine', 4), 'world': ('chitin', 0x1C88, 'm_pEngineWorld', 4),
+                **{'member%d' % i: ('game', 0x382E + 4 * i, 'm_characterPortraits+%d' % (4 * i), 4) for i in range(6)},
+                **{'slot%d' % i: (0x4AD8 + 4 * i, 'm_equipment.m_items+%d' % (4 * i), 4) for i in range(51)}},
+        callees={**PARTY, **SCRIPTS,
+                 'RemoveCharacterFromParty': (0x5BD270, '?RemoveCharacterFromParty@CInfGame@@QAEHHAAH@Z', T,
+                                              ['u32', 'out']),
+                 'RemoveCharacterFromAllies': (0x5BDA50, '?RemoveCharacterFromAllies@CInfGame@@QAEHH@Z', T, ['u32']),
+                 'RemoveCharacterFromFamiliars': (0x5BDB20, '?RemoveCharacterFromFamiliars@CInfGame@@QAEHH@Z', T,
+                                                  ['u32']),
+                 'GetProtagonist': (0x5BFC40, '?GetProtagonist@CInfGame@@QAEHXZ', T, []),
+                 'SelectCharacter': (0x5AD8A0, '?SelectCharacter@CInfGame@@QAEHHE@Z', T, ['u32', 'u8']),
+                 'SelectToolbar': (0x5ADAE0, '?SelectToolbar@CInfGame@@QAEXXZ', T, [])},
+        virtuals=_SCRIPT,
+        sets={n: {**_SIX, 'area*': '&area' if c is not None else 0, 'in area': c or 0, 'host': h, 'connected': on,
+                  'flags': fl, 'state': st, 'hp': 5, 'expires': 77, 'name': b'Hero', 'time': 12345, 'members': 2,
+                  'member0': 9, 'member1': 77, 'globals': 0, 'waiting': 0, 'active': '&screen', 'world': '&screen',
+                  **{'slot%d' % i: 0 for i in range(51)}, 'out': {'RemoveCharacterFromParty': o},
+                  'ret': {'RemoveCharacterFromParty': p, 'RemoveCharacterFromAllies': al, 'RemoveCharacterFromFamiliars': fam,
+                          'GetProtagonist': 42, 'GetCharacterSlot': _slots(5, 9, 0, 0, 0, 0)}}
+              for n, p, o, al, fam, c, h, on, fl, st in (
+                  ('single', 1, 0, 0, 0, 2, 1, 0, 0, 0), ('last-in-area', 1, 0, 0, 0, 1, 1, 0, 0, 0),
+                  ('host', 1, 0, 0, 0, 255, 1, 1, 2, 0x800), ('guest', 1, 0, 0, 0, 3, 0, 1, 0, 0x800),
+                  ('host-no-slot', 1, 0, 0, 0, 3, 1, 1, 2, 0), ('from-overflow', 1, 1, 0, 0, 2, 1, 1, 0, 0),
+                  ('no-area', 1, 0, 0, 0, None, 1, 0, 0, 0), ('ally', 0, 0, 1, 0, 2, 1, 0, 0, 0),
+                  ('familiar', 0, 0, 0, 1, 2, 1, 0, 0, 0), ('stranger', 0, 0, 0, 0, 0, 1, 0, 0, 0))}),
+})
