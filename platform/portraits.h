@@ -63,8 +63,9 @@ void Put(const std::string& name, const RECT& image, const RECT& drawn, const ui
     const Light& light, bool (*still)());
 
 // The overlay for a frame: the portraits where they show, text (may be null)
-// over them. Null when none shows, or at one output pixel per frame pixel.
+// over them; shown gets the part it covers. Null, and shown left alone, when none
+// shows, or at one output pixel per frame pixel.
 const text::Overlay* Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,
-    int outW, int outH, const text::Overlay* text, const RECT& textDrawn);
+    int outW, int outH, const text::Overlay* text, const RECT& textDrawn, RECT* shown = nullptr);
 
 }

@@ -255,17 +255,18 @@ namespace {
             b.DrawText(backdrop::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, text::Enabled() ? composer.Drawn() : kNone));
             return;
         }
-        if (const text::Overlay* const shown = portraits::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, composer.Drawn())) {
-            b.DrawText(*shown);
-            return;
-        }
+        // From the top: the text, the portraits, the creatures and the map.
+        const text::Overlay* over = text::Enabled() ? &composer.Result() : nullptr;
+        RECT overDrawn = composer.Drawn();
+        if (const text::Overlay* const shown = portraits::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, over, overDrawn, &overDrawn))
+            over = shown;
         if (!sprites) {
-            if (text::Enabled())
-                b.DrawText(composer.Result());
+            if (over != nullptr)
+                b.DrawText(*over);
             return;
         }
         sprites::Layer& layer = sprites::WorldLayer();
-        layer.Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, composer.Drawn());
+        layer.Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, over, overDrawn);
         b.DrawText(layer.Result());
     }
 

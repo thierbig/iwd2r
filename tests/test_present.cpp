@@ -1,7 +1,9 @@
 #define NOMINMAX
 #include "platform/gpu_probe.h"
+#include "platform/portraits.h"
 #include "platform/present.h"
 #include "platform/present_backend.h"
+#include "platform/sprite_layer.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -275,6 +277,75 @@ TEST_CASE("classic_offscreen_identity", "[present]")
         present::SetPresentTarget(nullptr);
         SDL_DestroyWindow(window);
     }
+}
+
+TEST_CASE("a portrait of the pack leaves the creatures of the same frame smooth", "[present][hd_pack]")
+{
+    namespace portraits = platform::portraits;
+    namespace sprites = platform::sprites;
+    OffscreenVideo video;
+    REQUIRE(video.ok);
+    // A pack with one small portrait, blue.
+    const std::filesystem::path pack = std::filesystem::temp_directory_path() / ("iwd2r_present_pack_" + std::to_string(SDL_GetTicksNS()));
+    std::filesystem::create_directories(pack / "portraits");
+    {
+        std::string bmp(54 + 168 * 168 * 3, '\0');
+        bmp[0] = 'B';
+        bmp[1] = 'M';
+        bmp[10] = 54;
+        bmp[14] = 40;
+        bmp[18] = bmp[22] = static_cast<char>(168);
+        bmp[26] = 1;
+        bmp[28] = 24;
+        for (size_t i = 54; i < bmp.size(); i += 3)
+            bmp[i] = static_cast<char>(0xF0);
+        std::ofstream(pack / "portraits" / "HMF_S.BMP", std::ios::binary) << bmp;
+    }
+    REQUIRE(portraits::SetFolder(pack.string()));
+
+    // The game's portrait at (50, 10), a creature of two pixels at (10, 10).
+    constexpr int w = 100;
+    constexpr int h = 60;
+    constexpr uint32_t kGround = 0x00203040;
+    constexpr uint32_t kFine = 0x00C08040;
+    std::vector<uint32_t> px(static_cast<size_t>(w) * h, kGround);
+    for (size_t y = 10; y < 52; y++)
+        std::fill_n(px.begin() + static_cast<ptrdiff_t>(y * w + 50), 42, 0x00111111u);
+    px[10 * w + 10] = px[10 * w + 11] = 0x00808080;
+    portraits::Light light;
+    for (size_t i = 0; i < light.r.size(); i++)
+        light.r[i] = light.g[i] = light.b[i] = static_cast<uint8_t>(i);
+    const RECT image = { 50, 10, 92, 52 };
+    portraits::Put("HMF_S", image, image, px.data(), w, h, w, light, nullptr);
+    sprites::Layer& layer = sprites::WorldLayer();
+    const int factor = layer.Factor();
+    layer.SetFactor(2);
+    sprites::SetEnabled(true);
+    layer.AddPainted(w, h, { 10, 10, 12, 11 }, { kGround, kGround }, { 0x00808080, 0x00808080 }, { 1, 1 }, std::vector<platform::creature_pack::Paint>(8, { 0, 0xC000, 0x8000, 0x4000 }));
+
+    present::SetPrimary(&px, w, h);
+    present::SetBackend(BackendKind::Classic);
+    present::SetWindowScale(2);
+    SDL_Window* window = SDL_CreateWindow("present portrait", w * 2, h * 2, SDL_WINDOW_HIDDEN);
+    REQUIRE(window != nullptr);
+    present::SetPresentTarget(window);
+    present::SetRegions({ MakeRegion({ 0, 0, w, h }, 0, 0, w * 2, h * 2, 2) });
+    present::Present(px.data(), w, h, w * 4);
+    std::vector<uint32_t> out;
+    int outW = 0;
+    int outH = 0;
+    REQUIRE(present::ReadbackPresented(&out, &outW, &outH));
+    const auto at = [&](int x, int y) { return out[static_cast<size_t>(y) * static_cast<size_t>(outW) + static_cast<size_t>(x)] & 0x00FFFFFFu; };
+    CHECK(at(140, 60) == 0x000000F0u);
+    CHECK(at(20, 20) == kFine);
+    CHECK(at(4, 4) == kGround);
+
+    portraits::SetFolder("");
+    sprites::SetEnabled(false);
+    layer.SetFactor(factor);
+    present::SetPresentTarget(nullptr);
+    SDL_DestroyWindow(window);
+    std::filesystem::remove_all(pack);
 }
 
 TEST_CASE("classic_whole_frame_scale_mode_outlives_a_region_list", "[present]")
