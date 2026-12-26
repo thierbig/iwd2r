@@ -10085,6 +10085,34 @@ CUIControlButtonCharacterBiographyRevert::~CUIControlButtonCharacterBiographyRev
 {
 }
 
+// 0x5ECCF0
+BOOL CUIControlButtonCharacterBiographyRevert::OnLButtonDown(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDown(pt);
+    } else {
+        return FALSE;
+    }
+}
+
+// 0x5EC9B0
+void CUIControlButtonCharacterBiographyRevert::OnLButtonUp(CPoint pt)
+{
+    if (m_bEnabled) {
+        CUIControlButton::OnLButtonUp(pt);
+    }
+}
+
+// 0x779AD0
+BOOL CUIControlButtonCharacterBiographyRevert::OnLButtonDblClk(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDblClk(pt);
+    } else {
+        return FALSE;
+    }
+}
+
 // 0x5ECA90
 void CUIControlButtonCharacterBiographyRevert::OnLButtonClick(CPoint pt)
 {
@@ -10146,6 +10174,34 @@ CUIControlButtonCharacterBiographyClear::CUIControlButtonCharacterBiographyClear
 // 0x5ECD40
 CUIControlButtonCharacterBiographyClear::~CUIControlButtonCharacterBiographyClear()
 {
+}
+
+// 0x5ECCF0
+BOOL CUIControlButtonCharacterBiographyClear::OnLButtonDown(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDown(pt);
+    } else {
+        return FALSE;
+    }
+}
+
+// 0x5EC9B0
+void CUIControlButtonCharacterBiographyClear::OnLButtonUp(CPoint pt)
+{
+    if (m_bEnabled) {
+        CUIControlButton::OnLButtonUp(pt);
+    }
+}
+
+// 0x779AD0
+BOOL CUIControlButtonCharacterBiographyClear::OnLButtonDblClk(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDblClk(pt);
+    } else {
+        return FALSE;
+    }
 }
 
 // 0x5ECDE0

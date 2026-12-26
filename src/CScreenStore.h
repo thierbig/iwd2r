@@ -465,6 +465,7 @@ class CUIControlPortraitStore : public CUIControlButton {
 public:
     CUIControlPortraitStore(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlPortraitStore() override;
+    void ActivateToolTip() override;
     BOOL Render(BOOL bForce) override;
     void OnLButtonClick(CPoint pt) override;
 };

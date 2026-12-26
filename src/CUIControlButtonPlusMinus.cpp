@@ -13,6 +13,12 @@ CUIControlButtonPlusMinus::~CUIControlButtonPlusMinus()
 {
 }
 
+// 0x61A070
+BOOL CUIControlButtonPlusMinus::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
+}
+
 // 0x4E6520
 BOOL CUIControlButtonPlusMinus::OnLButtonDown(CPoint pt)
 {
