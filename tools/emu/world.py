@@ -1452,6 +1452,7 @@ class World:
     def answer(self, name, ret, params, ecx, raw, virtual=False):
         """Record one call by its declared types; draw its result."""
         sh = self.sh
+        self.called = name
         short = name if virtual else name.split('::')[-1] if '::' in name else name
         pure = PURE.get(name) or name in (self.case.get('pure') or ())
         if pure:                       # a lookup: the same question has the same answer
@@ -1627,7 +1628,7 @@ class World:
                 fields = lib_model.ACTION_FIELDS if t == 'CAIAction' else lib_model.AITYPE_FIELDS
                 blob = bytes(self.m.uc.mem_read(v, 0xD6 if t == 'CAIAction' else 0x3C))
                 return placed(' '.join(lib_model.decode(self.m, blob, fields)))
-            if v and t in POD and named == 'stack' and p.startswith('const'):
+            if v and t in POD and p.startswith('const') and (named == 'stack' or self.called == 'CImm::sub_7C3020'):      # the exe hands that one copies
                 return str(struct.unpack('<%di' % (POD[t] // 4), self.m.uc.mem_read(v, POD[t])))
             return named
         if len(vals) == 1:
@@ -1847,6 +1848,22 @@ def _i_atol(text):
     return int(m[1]) if m else 0
 
 
+def _i_flag(name):
+    """A yes/no of Windows: no unless the set says otherwise by `name#n`."""
+    return lambda w, _a: (w.sh.set.get(f'{name}#{w.next(name)}', 0), None)
+
+
+def _i_clip(w, _a):
+    """The clipboard's text: `clipboard`, none when the set gives none."""
+    text = w.sh.set.get('clipboard')
+    if text is None:
+        return 0, None
+    at = w.sh.place('clipboard', '')
+    w.touch(at)
+    w.lib.write_text(at, text)
+    return at, None
+
+
 def _i_strlen(w, a):
     return len(w.lib.chars(a[0])), None
 
@@ -1899,7 +1916,11 @@ IMPORTS = {
                                                     [w.lib.chars(a[0]).decode('latin-1'), w.lib.chars(a[1]).decode('latin-1'), hex(a[2])])),
     'Sleep': ('S', 1, lambda w, a: (0, [hex(a[0])])), 'SleepEx': ('S', 2, lambda w, a: (0, [hex(a[0])])),   # ours sleeps by SleepEx
     'strpbrk': ('C', 2, lambda w, a: (next((a[0] + i for i, c in enumerate(w.lib.chars(a[0])) if c in w.lib.chars(a[1])), 0), None)),
-    'CloseHandle': ('S', 1, _i_quiet), 'IsDBCSLeadByte': ('S', 1, _i_quiet),
+    'CloseHandle': ('S', 1, _i_quiet), 'IsDBCSLeadByte': ('S', 1, _i_flag('IsDBCSLeadByte')),
+    'OpenClipboard': ('S', 1, _i_flag('OpenClipboard')), 'CloseClipboard': ('S', 0, lambda w, a: (1, [])),
+    'GetClipboardData': ('S', 1, _i_clip), 'SetClipboardData': ('S', 2, lambda w, a: (a[1], [hex(a[0]), repr(bytes(w.lib.chars(a[1])))])),
+    'GlobalAlloc': ('S', 2, lambda w, a: (w.sh.place(f'global#{w.next("global")}', ''), [hex(a[0]), hex(a[1])])),
+    'GlobalLock': ('S', 1, lambda w, a: (a[0], None)), 'GlobalUnlock': ('S', 1, _i_quiet), 'GlobalFree': ('S', 1, lambda w, a: (0, [])),
     'malloc': ('C', 1, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),   # our strings' buffers
     'realloc': ('C', 2, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
     'HeapReAlloc': ('S', 4, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
