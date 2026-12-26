@@ -682,3 +682,65 @@ ROWS.update({
                   ('no-area', 1, 0, 0, 0, None, 1, 0, 0, 0), ('ally', 0, 0, 1, 0, 2, 1, 0, 0, 0),
                   ('familiar', 0, 0, 0, 1, 2, 1, 0, 0, 0), ('stranger', 0, 0, 0, 0, 0, 1, 0, 0, 0))}),
 })
+
+
+# --- traps -----------------------------------------------------------------
+_DOOR, _CONTAINER, _TRIGGER = 9, 0x11, 0x41      # GetObjectType: 0x84C503, 0x84C502, 0x84C509
+RAND = {'rand': (0x7E8160, ('import', 'api-ms-win-crt-utility-l1-1-0.dll!rand'), 'crt', [])}
+_TRAPS = {'door': ('CGameDoor', _DOOR, 0x5C4, 0x64A, 'm_trapDisarmingDifficulty', 4),
+          'chest': ('CGameContainer', _CONTAINER, 0x88E, 0x894, 'm_trapRemovalDifficulty', 8),
+          'trap': ('CGameTrigger', _TRIGGER, 0x5D6, 0x610, 'm_trapDisarmingDifficulty', 2)}
+
+
+def _trap(kind, difficulty, die, active=1, flags=0, skill=10, bonus=3, spot=(100, 100), path=0, net=(0, 0), move=0,
+          again=None):
+    """One attempt: the other two targets keep their pattern bytes."""
+    _cls, number, *_rest, stays = _TRAPS[kind]
+    return {'target': '&' + kind, kind + ' flags': stays if flags == 'stays' else flags,
+            kind + ' difficulty': difficulty, kind + ' active': active,
+            'skill': skill, 'x': 90, 'y': 110, 'path': path, 'connected': net[0], 'host': net[1], 'spot': spot[0],
+            'spot y': spot[1], 'id': 9, kind + ' id': 77, 'name': b'Hero', kind + ' poly': 1, 'in message': 1,
+            'ret': {n: {'GetObjectType': number, 'GetPos': '@spot', 'rand': die - 1, 'sub_763E40': bonus,
+                        'MoveToPoint': move}[n.split(' ')[0]]
+                    for n in ('GetObjectType', 'GetPos', 'rand', 'sub_763E40', 'MoveToPoint')}}
+
+
+ROWS.update({
+    0x759240: dict(
+        name='RemoveTraps', sym='QAEFPAVCGameAIBase@@@Z', ret='u16', world=True, args=[('target', 'val')],
+        note='Disarm a trap: d20 + skill against 10 + difficulty / 7 (100 never). A miss by more than 25 sets the trap '
+             'off, and a trap that works once is spent. The state of a door or container goes out after a disarm and '
+             'also after a spent trap (0x7597A7, 0x75A1A7), that of a floor trap only after a disarm.',
+        objects={'door': 'CGameDoor', 'chest': 'CGameContainer', 'trap': 'CGameTrigger', 'point': None},
+        messages=['CMessageSetForceActionPick', 'CMessageDropPath', 'CMessageSetTrigger', 'CMessageDoorStatus',
+                  'CMessageContainerStatus', 'CMessageTriggerStatus'],
+        fields={'id': (0x5C, 'm_id', 4), 'x': (6, 'm_pos', 4), 'y': (0xA, 'm_pos+4', 4), 'name': (0x20, 'm_typeAI', 4),
+                'dest': (0x540, 'm_curAction.m_dest', 4), 'dest y': (0x544, 'm_curAction.m_dest+4', 4),
+                'path': (0x5382, 'm_pPath', 4), 'skill': (0xA69, 'm_derivedStats.m_nSkills+5', 1),
+                'host': PARTY_FIELDS['host'], 'connected': PARTY_FIELDS['connected'],
+                'in message': ('chitin', 0x488C, 'm_cBaldurMessage.m_bInMessageSetDrawPoly', 4),
+                'spot': ('point', 0, None, 4), 'spot y': ('point', 4, None, 4),
+                **{k: v for n, (_cls, _t, fl, dif, member, _s) in _TRAPS.items() for k, v in {
+                    n + ' id': (n, 0x5C, 'm_id', 4), n + ' flags': (n, fl, 'm_dwFlags', 4),
+                    n + ' difficulty': (n, dif, member, 2), n + ' active': (n, dif + 2, 'm_trapActivated', 2),
+                    n + ' detected': (n, dif + 4, 'm_trapDetected', 2)}.items()}},
+        callees={'AddMessage': PARTY['AddMessage'], **FEEDBACK, **RAND,
+                 'sub_763E40': (0x763E40, '?sub_763E40@CGameSprite@@QAEHI@Z', T, ['u32']),
+                 'MoveToPoint': (0x73FEC0, '?MoveToPoint@CGameSprite@@QAEFABVCPoint@@H@Z', T, ['point', 'u32']),
+                 'door SetDrawPoly': (0x48B350, '?SetDrawPoly@CGameDoor@@QAEXF@Z', T, ['u16']),
+                 'chest SetDrawPoly': (0x481780, '?SetDrawPoly@CGameContainer@@QAEXF@Z', T, ['u16']),
+                 'trap SetDrawPoly': (0x4D0230, '?SetDrawPoly@CGameTrigger@@QAEXF@Z', T, ['u16'])},
+        virtuals={(n, slot): (f, []) for n in _TRAPS for slot, f in ((4, 'GetObjectType'), (0x1C, 'GetPos'))},
+        sets={'no-target': _trap('door', 0, 1) | {'target': 0},
+              **{'%s-%s' % (k, n): _trap(k, *a, **kw) for k in _TRAPS for n, a, kw in (
+                  ('easy', (14, 10), {}), ('just', (56, 9), {}), ('just-not', (56, 8), {}), ('never', (100, 20), {}),
+                  ('never-90', (100, 20), {'skill': 90}), ('miss-25', (41, 1), {'skill': 0}),
+                  ('miss-26', (42, 1), {'skill': 0}), ('miss-stays', (90, 1), {'flags': 'stays'}),
+                  ('miss-word', (0xFFFF, 1), {}), ('negative-skill', (20, 19), {'skill': 0xF6}),
+                  ('no-trap', (14, 10), {'active': 0}), ('has-path', (14, 10), {'path': '&point'}),
+                  ('flag-0x100', (14, 10), {'flags': 0x100}))},
+              **{'far-%s-%d' % (n, m): _trap('chest', 14, 10, spot=(200, 100), net=net, move=m)
+                 for n, net in (('single', (0, 0)), ('host', (1, 1)), ('guest', (1, 0))) for m in (0xFFFF, 1)},
+              'guest-5': _trap('door', 14, 10, spot=(170, 110), net=(1, 0), move=1),
+              'host-5': _trap('door', 14, 10, spot=(170, 110), net=(1, 1), move=1)}),
+})

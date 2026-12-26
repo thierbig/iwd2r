@@ -88,6 +88,10 @@ MESSAGES = {
     'CMessageSetTrigger': 0x847BB8,
     'CMessageVisibilityMapMove': 0x84C3C4,
     'CMessageChangeDirection': 0x84D050,
+    'CMessageDoorStatus': 0x84D4BC,
+    'CMessageContainerStatus': 0x848EF0,
+    'CMessageTriggerStatus': 0x848C3C,
+    'CMessageSetForceActionPick': 0x848C90,
 }
 
 GLOBALS = {

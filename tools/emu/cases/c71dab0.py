@@ -36,7 +36,7 @@ SHORT = b'CUT\0\0\0\0\0' + bytes(range(1, 0x39))
 
 
 def _set(level, old, text=SCRIPT):
-    slots = {s: 0x01010101 * (i + 1) for i, s in enumerate(SLOTS)}
+    slots = {s: 0x1101 * (i + 1) for i, s in enumerate(SLOTS)}
     if level < 7:
         slots[SLOTS[level]] = '&old' if old else 0
     return {**slots, 'level': level, 'script': '&new', 'new': text}
