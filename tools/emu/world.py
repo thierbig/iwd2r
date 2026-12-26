@@ -1,0 +1,2059 @@
+"""A made-up world for engine functions: every object a function reaches exists.
+
+The hand-written cases plant the few fields a body reads.  The screens reach
+through ten objects before they do anything, so this fixture turns it round:
+the class headers and the build's PDB say what every member is, and the world
+makes any object the moment it is touched, on both sides from the same draw.
+
+  objects   A pointer member of type T* leads to a new T.  Each object has a
+            name made of its path (`this`, `game.m_pX`, `GetPanel#0`), and its
+            content is drawn from (seed, name, member), so both sides see the
+            same values each at its own member offsets (exe: the header
+            comments; ours: the PDB, joined by layout.field_map).
+  callees   Every function the original's body calls that our source labels
+            (`// 0xADDR`) is stubbed on both sides under that name: arguments
+            are recorded by the declared types (a BYTE as a byte, a CString by
+            its text, a pointer by the name of the object), the result and the
+            out parameters are drawn from (seed, name, how-manyth call).
+            Whatever only our side calls (accessors the original inlines) runs
+            for real.  Virtual calls go through a made-up vtable and are
+            recorded with the class and slot.
+  library   CString, new and delete work for real (lib_model); the Win32
+            rectangle calls are modelled here.
+  compared  the calls in order, the return value, and the last value of every
+            byte the function changed in any object, each named by object and
+            EXE offset, pointers by what they point at.
+
+A case is a table: `CASE = world.case(0x5E6950, 210, 'CScreenCharacter',
+'CScreenCharacter::CheckDropEquipment')` plus SETS of {'seed': n, 'set':
+{'this.m_x': 3, 'GetPanel#0.ret': 0, 'arg0': 7}}.  A `set` entry replaces one
+draw: a member by path, a stub's result `Name#k.ret`, an argument `argN`.
+`real` names callees that run for real on both sides (one of the sides has
+them inline), `skip` callees left out of the stream.
+
+`python tools/emu/world.py 0xADDR` (run by the emulation venv) looks for sets:
+it tries seeds, changes the members the body read, keeps what reaches new code
+of the original, and prints every set that differs.
+"""
+import ctypes
+import hashlib
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SRC = HERE.parent.parent / 'src'
+
+OBJ_LO, OBJ_STEP, OBJ_MAX = 0x20000000, 0x10000, 0x4000
+VT_LO, VT_SZ = 0x68000000, 0x00200000       # vtables; each slot points at itself + VT_CODE
+VT_CODE = 0x01000000
+IAT_LO = 0x6A000000
+STR_LO = 0x15000000
+RECT = 'CRect CPoint CSize RECT POINT SIZE'.split()
+BYTES1 = {'BYTE', 'BOOLEAN', 'CHAR', 'char', 'bool', 'unsigned char', 'signed char', 'UCHAR'}
+BYTES2 = {'SHORT', 'WORD', 'short', 'unsigned short', 'USHORT'}
+POD = {'CPoint': 8, 'CSize': 8, 'POINT': 8, 'SIZE': 8, 'CRect': 16, 'RECT': 16}
+SCALARS = BYTES1 | BYTES2 | set('int INT UINT DWORD LONG ULONG BOOL STRREF unsigned COLORREF'.split()) | \
+    {'unsigned int', 'unsigned long', 'long'}
+VECTOR = re.compile(r'std::vector<(\w+)>$')
+LISTS = re.compile(r'C(TypedPtr)?List<|CObList$|CPtrList$|CStringList$')
+PTR_ARRAY = re.compile(r'CTypedPtrArray<\s*\w+\s*,\s*(\w+)\s*\*\s*>$')
+STRPTR = {'LPCSTR', 'LPCTSTR', 'LPSTR', 'LPTSTR'}
+WIN32_POP = {'enterCriticalSection': 1}
+
+_CACHE = {}
+
+
+def memo(fn):
+    def wrap(*a):
+        key = (fn.__name__, a)
+        if key not in _CACHE:
+            _CACHE[key] = fn(*a)
+        return _CACHE[key]
+    return wrap
+
+
+# ------------------------------------------------------------- declarations
+
+@memo
+def headers():
+    import layout
+    if not hasattr(layout.load_pdb_types, 'kept'):       # one parse per process
+        load, kept = layout.load_pdb_types, {}
+
+        def once(pdb, verbose=False):
+            if str(pdb) not in kept:
+                kept[str(pdb)] = load(pdb, verbose=verbose)
+            return kept[str(pdb)]
+        once.kept = kept
+        layout.load_pdb_types = once
+    texts = layout.header_index(SRC)
+    for rec in texts.values():
+        for _o, t, _n, _d in rec['members']:
+            base = t.replace('const ', '').strip()
+            if LISTS.match(base):
+                layout.HEADER_BUILTIN[base] = 0x1C
+    layout.HEADER_BUILTIN.setdefault('COLORREF', 4)
+    # laid out by its constructor 0x793E15; the header gives no offsets
+    texts['CTlkTable']['members'] = [(0x38, 'CCriticalSection', 'field_38', []),
+                                     (0x58, 'unsigned char', 'field_58', []),
+                                     (0x5A, 'CTlkFileOverride', 'm_override', [])]
+    # the members of the CResHelper template, which the header parser skips
+    for cls, res in (('CItem', 'CResItem*'), ('CSpell', 'CResSpell*')):
+        texts[cls]['members'] = [(4, 'BOOL', 'bLoading', []), (8, res, 'pRes', []),
+                                 (0xC, 'CResRef', 'cResRef', [])] + list(texts[cls]['members'])
+    layout.HEADER_BUILTIN.setdefault('CRITICAL_SECTION', 24)
+    layout.HEADER_BUILTIN.setdefault('RESREF', 8)
+    return texts
+
+
+@memo
+def exe_flat(cls):
+    import layout
+    texts = headers()
+    if cls not in texts:
+        return []
+    types = layout._exe_member_types(texts, cls, lambda _m: None)
+    out = []
+    line, effect = [cls], ()
+    while line and line[-1] in texts and texts[line[-1]]['bases']:
+        line.append(texts[line[-1]]['bases'][0])
+    if 'CGameEffect' in line:
+        effect = {m[2] for m in texts['CGameEffectBase']['members']}
+    for n, o, s in layout._exe_flat(texts, cls, lambda _m: None):
+        typ, dims = types.get(n, ('', []))
+        one = layout._exe_sizeof(typ, [], texts.get, lambda _m: None, '') if typ and not dims else None
+        if one and s and s // one >= (8 if one == 1 else 2) and not VECTOR.match(typ):
+            dims = [str(s // one)]             # an array whose length is a named constant
+        if not s:                              # the last member
+            s = 8 if typ == 'CResRef' else 4 if typ == 'CString' else one or 0
+        if n in effect:
+            o += 4                             # its header counts from the end of CGameEffect's vtable pointer
+        out.append((n, o, s, typ, dims))
+    return out
+
+
+@memo
+def is_virtual(cls):
+    rec = headers().get(cls)
+    return bool(rec) and (rec['virtual'] or any(is_virtual(b) for b in rec['bases']))
+
+
+@memo
+def class_size(cls):
+    flat = exe_flat(cls)
+    return max([o + (s or 4) for _n, o, s, _t, _d in flat] or [4]) + 3 & ~3
+
+
+@memo
+def join(cls, pdb):
+    """{exe byte: our byte} of one class: members by name, nested classes and
+    the elements of arrays each by their own layouts."""
+    import layout
+    texts, table = headers(), layout.load_pdb_types(pdb)
+    if cls not in texts or cls not in table['classes']:
+        return {}
+    out = {}
+    if is_virtual(cls):
+        out.update({i: i for i in range(4)})
+    ti = table['classes'][cls]
+    ours = {n: (o, s) for n, o, s in layout._our_flat(table, cls, lambda _m: None, ti=ti)}
+    own = {n for _o, _t, n, _d in texts[cls]['members']}
+    flat = exe_flat(cls)
+    for name, off, size, typ, dims in [f for f in flat if f[0] in own] + [f for f in flat if f[0] not in own]:
+        if name not in ours:
+            continue
+        at, osize = ours[name]
+        typ = re.sub(r'\b(const|enum|struct|class)\s+', '', typ or '').strip()
+        if VECTOR.match(typ):                  # VC6 keeps an allocator dword in front
+            out.update({off + i: at + i for i in range(4)})          # its address only
+            out.update({off + 4 + i: at + i for i in range(12)})
+            continue
+        n = 1
+        for d in dims:
+            n *= int(d)
+        unit = layout._exe_sizeof(typ, [], texts.get, lambda _m: None, '') if typ else None
+        if typ in texts and not exe_flat(typ):
+            unit = None                        # a class whose members carry no offsets
+        unit = unit or max((size or osize or 4) // n, 1)
+        ounit = max((osize or unit * n) // n, 1)
+        sub = join(typ, pdb) if typ in texts and typ not in POD and typ != 'CResRef' else {}
+        for i in range(n):
+            if sub:
+                for e, o in sub.items():
+                    if e < unit and o < ounit:
+                        out.setdefault(off + i * unit + e, at + i * ounit + o)
+            else:
+                for e in range(min(unit, ounit)):
+                    out.setdefault(off + i * unit + e, at + i * ounit + e)
+    return out
+
+
+@memo
+def field_maps(cls, pdb):
+    """({exe byte: our byte}, back, our size, back for addresses)."""
+    import layout
+    fwd = dict(join(cls, pdb))
+    if not fwd:
+        return None
+    table = layout.load_pdb_types(pdb)
+    size = max(table['types'][str(table['classes'][cls])]['sizeof'] or 0, max(fwd.values()) + 1)
+    back, names = {}, {}
+    for e, o in fwd.items():
+        back[o] = e
+        names.setdefault(o, e)
+    delta, top = 0, class_size(cls)            # bytes between the members: as the member before
+    for o in range(size):
+        if o in back:
+            delta = back[o] - o
+        elif 0 <= o + delta < top and o + delta not in fwd:
+            back[o] = o + delta
+            fwd[o + delta] = o
+            names.setdefault(o, o + delta)
+    return fwd, back, size, names
+
+
+def leaves(cls, base=0, path='', depth=0):
+    """[(offset, size, type, path)] of a class down to scalars and pointers."""
+    import layout
+    out = []
+    for name, off, size, typ, dims in exe_flat(cls):
+        typ = re.sub(r'\b(const|enum|struct|class)\s+', '', typ or '').strip()
+        if name.startswith('m_pad_'):
+            continue
+        if VECTOR.match(typ):
+            out.append((base + off, 16, typ, path + name))
+            continue
+        n = 1
+        for d in dims:
+            n *= int(d)
+        unit = layout._exe_sizeof(typ, [], headers().get, lambda _m: None, '') if typ else None
+        if not unit:
+            unit = (size or 4) // n or 1
+        for i in range(n):
+            at, sub = base + off + i * unit, path + name + (f'[{i}]' if dims else '')
+            if typ in headers() and typ not in POD and typ != 'CResRef' and depth < 6 \
+                    and exe_flat(typ):
+                out += [(o, s, t, p) for o, s, t, p in leaves(typ, at, sub + '.', depth + 1)
+                        if o + s <= at + unit]
+            else:
+                out.append((at, unit, typ, sub))
+    return out
+
+
+leaves_of = memo(leaves)
+
+
+class Sig:
+    __slots__ = ('addr', 'name', 'cls', 'ret', 'params', 'thiscall', 'ours', 'pop', 'static')
+
+    def __repr__(self):
+        return f'{self.ret} {self.name}({", ".join(self.params)})'
+
+
+def split_args(text):
+    out, depth, cur = [], 0, ''
+    for c in text:
+        depth += (c in '(<[') - (c in ')>]')
+        if c == ',' and depth == 0:
+            out.append(cur)
+            cur = ''
+        else:
+            cur += c
+    return [p.strip() for p in out + [cur] if p.strip() and p.strip() != 'void']
+
+
+def param_type(text):
+    """'const CResRef& r' -> 'const CResRef&'; 'BYTE* a' -> 'BYTE*'."""
+    text = re.sub(r'\s*=.*$', '', re.sub(r'/\*.*?\*/', '', text)).strip()
+    arr = re.search(r'\[\d*\]$', text)
+    text = re.sub(r'\[\d*\]$', '', text)
+    m = re.match(r'(.*?[\s*&])([A-Za-z_]\w*)$', text)
+    if m and m[1].strip() not in ('unsigned', 'const', 'signed', 'struct', 'long'):
+        text = m[1]
+    text = re.sub(r'\s+([*&])', r'\1', text.strip())
+    return text + ('*' if arr else '')
+
+
+_DEF = re.compile(r'^(?P<ret>[\w:<>,&*\s]*?)\s*\b(?P<name>(?:\w+(?:<[^>]*>)?::)*(?:~?\w+|operator\s*\S+))\s*'
+                  r'\((?P<args>.*)\)\s*(?:const)?\s*(?::.*)?$', re.S)
+
+
+@memo
+def labelled():
+    """{exe address: Sig} of every `// 0xADDR` definition under src/."""
+    out = {}
+    for path in sorted(SRC.glob('*.cpp')) + sorted(SRC.glob('*.h')):
+        lines = path.read_text(errors='replace').split('\n')
+        for i, line in enumerate(lines):
+            m = re.fullmatch(r'// 0x([0-9A-Fa-f]{6})', line.rstrip())
+            if not m:
+                continue
+            text, k = '', i + 1
+            while k < len(lines) and k < i + 30:
+                s = lines[k].strip()
+                k += 1
+                if not text and (s.startswith('//') or not s):
+                    continue
+                s = re.sub(r'//.*$', '', s)
+                if s.startswith('{') or s.startswith(':'):
+                    break
+                text += ' ' + s
+                if s.endswith(';') or '{' in s:
+                    text = text.split('{')[0].rstrip('; ')
+                    break
+            d = _DEF.match(text.strip())
+            if not d:
+                continue
+            sig = Sig()
+            sig.addr, sig.name = int(m[1], 16), d['name'].strip()
+            if sig.addr >= 0x847000:
+                continue                       # data, see statics()
+            sig.static = 'static' in d['ret'].split()
+            sig.ret = re.sub(r'\b(static|inline|virtual|const)\b', '', d['ret']).strip()
+            sig.ret = re.sub(r'\s+([*&])', r'\1', sig.ret)
+            sig.params = [param_type(p) for p in split_args(d['args'])]
+            sig.cls = sig.name.rpartition('::')[0]
+            sig.ours, sig.pop, sig.thiscall = None, None, bool(sig.cls)
+            out.setdefault(sig.addr, sig)
+    return out
+
+
+@memo
+def statics(map_path):
+    """[(type, text, exe address, our address)] of the labelled static
+    CResRef and CString objects, whose constructors never ran here."""
+    pub, out = {}, []
+    for dec, rva in _publics(map_path).items():
+        m = re.match(r'\?(\w+)@(\w+)@@2', dec)
+        if m:
+            pub[f'{m[2]}::{m[1]}'] = 0x400000 + rva
+    for path in sorted(SRC.glob('*.cpp')):
+        for at, typ, name, text in re.findall(
+                r'^// 0x([0-9A-F]{6})\n(?:const )?(CResRef|CString) (\w+::\w+)\("(.*?)"\);',
+                path.read_text(errors='replace'), re.M):
+            if name in pub:
+                out.append((typ, text.encode().decode('unicode_escape').encode('latin-1'),
+                            int(at, 16), pub[name]))
+        for at, name, *r in re.findall(
+                r'^// 0x([0-9A-F]{6})\n(?:const )?(?:CRect|CSize|CPoint) (\w+::\w+)\((\d+), (\d+)(?:, (\d+), (\d+))?\);',
+                path.read_text(errors='replace'), re.M):
+            if name in pub:
+                out.append(('CRect', struct.pack('<%di' % len(list(filter(None, r))), *map(int, filter(None, r))), int(at, 16), pub[name]))
+    return out
+
+
+@memo
+def demangled(map_path):
+    """{decorated: (address, undecorated)} of the functions in our map."""
+    st = os.stat(map_path)
+    base = os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache')
+    cache = Path(base) / 'iwd2r' / 'emu' / f'undname2-{st.st_size}-{int(st.st_mtime)}.json'
+    if cache.exists():
+        return json.loads(cache.read_text())
+    import truth
+    publics = truth.parse_map(Path(map_path).read_text(errors='replace'))
+    names = [n for n in publics if n.startswith('?')]
+    text = subprocess.run(['llvm-undname-18', '--no-access-specifier', '--no-member-type'],
+                          input='\n'.join(names) + '\n', capture_output=True, text=True).stdout
+    out = {}
+    for block in text.split('\n\n'):
+        two = block.strip().split('\n')
+        if len(two) >= 2 and two[0] in publics:
+            out[two[0]] = [0x400000 + publics[two[0]], two[1]]
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.with_suffix(f'.{os.getpid()}').write_text(json.dumps(out))
+    cache.with_suffix(f'.{os.getpid()}').replace(cache)
+    return out
+
+
+def _canon(t):
+    t = re.sub(r'\b(const|class|struct|enum|union|volatile)\b', '', t)
+    t = re.sub(r'\s+', ' ', t).replace(' *', '*').replace(' &', '&').strip()
+    known = {'BYTE': 'unsigned char', 'BOOLEAN': 'unsigned char', 'CHAR': 'char', 'WORD': 'unsigned short',
+             'SHORT': 'short', 'BOOL': 'int', 'INT': 'int', 'LONG': 'long', 'DWORD': 'unsigned int',
+             'UINT': 'unsigned int', 'STRREF': 'unsigned int', 'PLAYER_ID': 'unsigned int', 'ULONG': 'unsigned long',
+             'LPCSTR': 'char*', 'LPCTSTR': 'char*', 'LPSTR': 'char*', 'COLORREF': 'unsigned int',
+             'unsigned long': 'unsigned int', 'long': 'int'}
+    stem, tail = re.match(r'([^*&]*)([*&]*)$', t).groups() if re.match(r'([^*&]*)([*&]*)$', t) else (t, '')
+    stem = stem.strip()
+    for _ in range(2):
+        stem = known.get(stem, stem)
+        m = re.match(r'(.*?)([*&]+)$', stem)
+        if m:
+            stem, tail = m[1], m[2] + tail
+    return stem + tail
+
+
+@memo
+def our_functions(map_path):
+    """{friendly name: [(address, [canonical parameters], thiscall, decorated)]}."""
+    out = {}
+    for dec, (addr, text) in demangled(map_path).items():
+        m = re.match(r'^(.*?)(__(?:thiscall|cdecl|stdcall|fastcall))\s+(.*?)\((.*)\)(?: const)?(?: \w+)*$', text)
+        if m:
+            out.setdefault(m[3].replace(' ', ''), []).append(
+                (addr, [_canon(p) for p in split_args(m[4])], m[2] == '__thiscall', dec, m[1].strip()))
+    return out
+
+
+def stack_dwords(t):
+    if t.endswith(('*', '&')) or t in STRPTR:
+        return 1
+    if t in POD:
+        return POD[t] // 4
+    if t in ('CResRef', 'double', '__int64', 'ULONGLONG', 'LONGLONG'):
+        return 2
+    if t == 'CString':
+        return 1
+    if t in headers() and exe_flat(t):
+        return -(-class_size(t) // 4)
+    return 1
+
+
+@memo
+def exe_code(path):
+    import capstone
+    from machine import PeImage
+    pe = PeImage(Path(path))
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    md.detail = False
+
+    def read(va, n):
+        try:
+            off = pe.foff(va - 0x400000)
+        except ValueError:
+            return b''
+        return pe.data[off:off + n]
+    return md, read
+
+
+@memo
+def ret_pop(path, va):
+    """N of the first `ret N` met going through the function from the top."""
+    md, read = exe_code(path)
+    ins = None
+    for ins in md.disasm(read(va, 0x6000), va):
+        if ins.mnemonic == 'ret':
+            return int(ins.op_str or '0', 16)
+        if ins.mnemonic == 'jmp' and ins.address == va:
+            return ret_pop(path, int(ins.op_str, 16))
+    # a jump table stops the sweep: go on behind it
+    va = (ins.address + ins.size + 1) if ins else va + 1
+    return ret_pop(path, va) if len(_CACHE) < 10 ** 6 else 0
+
+
+@memo
+def signatures(exe_path, map_path):
+    """labelled() with our address and the bytes the callee pops filled in."""
+    ours, out = our_functions(map_path), {}
+    for addr, sig in labelled().items():
+        cands = ours.get(sig.name.replace(' ', '')) or ours.get(sig.name + 'A') or []
+        if len(cands) > 1:
+            want = [_canon(p) for p in sig.params]
+            exact = [c for c in cands if c[1] == want]
+            cands = exact or [c for c in cands if len(c[1]) == len(want)] or cands
+        if len(cands) == 1 or (cands and len({c[0] for c in cands}) == 1):
+            sig.ours, _p, sig.thiscall = cands[0][:3]
+            if not sig.ret and sig.cls.split('::')[-1] != sig.name.split('::')[-1].lstrip('~'):
+                sig.ret = 'void'
+        out[addr] = sig
+    return out
+
+
+@memo
+def vt_image():
+    return struct.pack('<%dI' % (VT_SZ // 4), *range(VT_LO + VT_CODE, VT_LO + VT_CODE + VT_SZ, 4))
+
+
+# ------------------------------------------------------------------ the draw
+
+def draw(seed, *key):
+    """A deterministic 64-bit number for one thing in one world."""
+    return int.from_bytes(hashlib.blake2b(repr((seed,) + key).encode(), digest_size=8).digest(), 'little')
+
+
+NAMED_LISTS = {'CGameButtonList': 'CTypedPtrList<CPtrList, CButtonData*>',
+               'CPersistantEffectList': 'CTypedPtrList<CPtrList, CPersistantEffect*>'}
+NUMBERS = [b'0', b'1', b'2', b'3', b'5', b'8', b'12', b'-1', b'****']
+TEXTS = [b'', b'A', b'Potion', b'default', b'00TEST01', b'NONE']
+
+
+class Registry:
+    """Names to addresses, for the whole process: the same object has the same
+    address in every set, so drawn contents can be kept."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.index, self.labels = {}, []
+        self.vts, self.vt_names = {}, []
+        self.texts, self.blob = {}, bytearray()
+        self.contents = {}
+
+    def place(self, label):
+        k = self.index.get(label)
+        if k is None:
+            k = self.index[label] = len(self.labels)
+            assert k < OBJ_MAX, 'world: too many objects'
+            self.labels.append(label)
+        return OBJ_LO + OBJ_STEP * k + 0x100
+
+    def vtable(self, typ):
+        if typ not in self.vts:
+            self.vts[typ] = len(self.vt_names)
+            self.vt_names.append(typ)
+            assert len(self.vt_names) < VT_SZ >> 12
+        return VT_LO + 0x1000 * self.vts[typ]
+
+    def text(self, text):
+        if text not in self.texts:
+            at = (len(self.blob) + 7) & ~7
+            self.blob += b'\0' * (at - len(self.blob)) + struct.pack('<3i', 1, len(text), len(text)) + text + b'\0'
+            self.texts[text] = STR_LO + at + 12
+        return self.texts[text]
+
+
+REG = Registry()
+
+
+class Shared:
+    """What both sides of one set agree on: names, types, choices."""
+
+    def __init__(self, inp, dictionary):
+        if len(REG.labels) > OBJ_MAX // 2 or len(REG.contents) > 6000:
+            REG.reset()
+        self.inp, self.dict = inp, dictionary
+        self.set = inp.get('set') or {}
+        self.types = {}                        # label -> type, of everything placed
+        self.placed = None                     # while an object is drawn: what it placed
+        self.fix = {}                          # label.offset -> type of a pointer found by use
+
+    written = property(lambda self: self.__dict__.setdefault('_written', set()))
+
+    ids = property(lambda self: self.__dict__.setdefault('_ids', {}))
+    nodes = property(lambda self: self.__dict__.setdefault('_nodes', set()))
+
+    def place(self, label, typ=''):
+        typ = NAMED_LISTS.get(typ, typ)
+        if not self.types.get(label):
+            self.types[label] = typ
+        if self.placed is not None:
+            self.placed.append((label, typ))
+        return REG.place(label)
+
+    def object(self, k):
+        """(label, type, address) of the k-th object of the registry, or None."""
+        if k < len(REG.labels) and REG.labels[k] in self.types:
+            return REG.labels[k], self.types[REG.labels[k]], OBJ_LO + OBJ_STEP * k + 0x100
+        return None
+
+    def mine(self, label, table):
+        return tuple(sorted((k, repr(v)) for k, v in table.items() if k.startswith(label)))
+
+    def number(self, key, size=4, boolean=False):
+        if key in self.set:
+            v = self.set[key]
+            if isinstance(v, int):
+                return v
+        r = draw(self.inp.get('seed', 0), key)
+        pick, val = r % 100, r >> 16
+        if boolean:
+            return pick % 2
+        if key.endswith('.field_142'):         # a scroll bar's travel, which it divides by
+            return 1 + val % 12
+        if key.endswith('.field_144') or ROW.search(key):
+            return val % 12
+        if pick < 30:
+            return 0
+        if pick < 50:
+            return 1
+        if pick < 58:
+            return 0xFFFFFFFF
+        if pick < 75 or not self.dict:
+            return val % 12
+        if pick < 95:
+            return self.dict[val % len(self.dict)]
+        return val % 0x7F
+
+    def text(self, key):
+        if isinstance(self.set.get(key), bytes):
+            return self.set[key]
+        r = draw(self.inp.get('seed', 0), key)
+        return TEXTS[r % len(TEXTS)]
+
+
+class World:
+    def __init__(self, m, case, side, pe, pdb, map_path, exe_path, shared):
+        import lib_model
+        self.m, self.side, self.pdb, self.sh, self.case = m, side, pdb, shared, case
+        self.made, self.log, self.count = {}, {}, {}
+        self.reads, self.globals, self.freed = [], [], set()
+        self.pe = pe
+        self.sigs = signatures(exe_path, map_path)
+        self.exe_path = exe_path
+        uc = m.uc
+        uc.mem_map(VT_LO, VT_SZ)
+        uc.mem_write(VT_LO, vt_image())
+        uc.mem_map(VT_LO + VT_CODE, VT_SZ)
+        uc.mem_map(STR_LO, 0x100000)
+        uc.mem_write(STR_LO, bytes(REG.blob))
+        self.have = len(REG.blob)
+        self.vt_ready = set()
+        world = self
+
+        class Lib(lib_model.Lib):
+            def put(lib, cell, text, alloc=None):
+                ptr = lib.new_chars(text, alloc)
+                world.store(cell, 4, ptr)
+
+            def get(lib, cell):
+                return world.chars(lib.u32(cell))
+
+            def u32(lib, addr):
+                world.touch(addr)
+                if not 0x10000 <= addr < 0xFFFFFF00:
+                    world.bad = addr
+                return super().u32(addr)
+
+            def _copy_in(lib, dst, data):
+                for i in range(0, len(data) - 3, 4):
+                    world.store(dst + i, 4, struct.unpack_from('<I', data, i)[0])
+                for i in range(len(data) & ~3, len(data)):
+                    world.store(dst + i, 1, data[i])
+                return dst, None
+
+            def _formatted(lib, fmt, arg):
+                # %2.2d is a number of two digits, as %02d
+                return super()._formatted(re.sub(rb'%(\d)\.\1d', rb'%0\1d', fmt), arg)
+
+            def write_text(lib, dst, text):
+                for i, c in enumerate(text + b'\0'):
+                    world.store(dst + i, 1, c)
+
+            def m_new(lib, _m, a):
+                k = world.next('new')
+                return world.sh.place(f'new#{k}', ''), None
+
+            def m_delete(lib, _m, a):
+                name = world.name(a[0])
+                world.freed.add(name[1:])
+                return 0, None if not a[0] or name in world.sh.nodes or re.search(r'\.n\d+$', name) else [name]
+
+            m_delete_ours = m_delete
+        groups = ('cstring', 'crt', 'crt_str', 'crt_num', 'mem')
+        addrs = {}
+        for key, spec in lib_model.extra(*groups).items():
+            if not key.endswith('_' + side):
+                continue
+            if side == 'orig':
+                addrs[key] = spec
+            elif isinstance(spec, tuple) and spec[0] == 'map':
+                hit = _publics(map_path).get(spec[1])
+                if hit:
+                    addrs[key] = 0x400000 + hit
+        self.lib = Lib(m, side, addrs)
+        if side == 'ours':
+            for sym in ('??2@YAPAXI@Z', '??3@YAXPAX@Z'):
+                hit = _publics(map_path).get(sym)
+                if hit and 0x400000 + hit not in m.stubs:
+                    m.add_stub({'name': 'm_new' if sym[2] == '2' else 'm_delete', 'kind': 'code', 'addr': 0x400000 + hit, 'conv': 'cdecl',
+                                'nargs': 1, 'pop': 0,
+                                'action': self.lib.m_new if sym[2] == '2' else self.lib.m_delete})
+            hit = _publics(map_path).get('?SetToken@CTlkTable@@QAEXABVCString@@0@Z')
+            if hit:
+                m.add_stub({'name': 'SetToken', 'kind': 'code', 'addr': 0x400000 + hit, 'conv': 'thiscall',
+                            'nargs': 2, 'pop': 8, 'action': self.set_token})
+        for at, name in EXE_CRT.items() if side == 'orig' else ():
+            _c, n, act = IMPORTS[name]
+            m.add_stub({'name': name, 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': n, 'pop': 0,
+                        'action': lambda _m, raw, _f=act: _f(self, raw)})
+        if side == 'orig':
+            m.add_stub({'name': 'NewNode', 'kind': 'code', 'addr': 0x7FB2C1, 'conv': 'thiscall', 'nargs': 2,
+                        'pop': 8, 'action': self.new_node})
+            m.add_stub({'name': 'FreeNode', 'kind': 'code', 'addr': 0x7FBE35, 'conv': 'thiscall', 'nargs': 1,
+                        'pop': 4, 'action': self.free_node})
+            m.add_stub({'name': 'operator[]', 'kind': 'code', 'addr': 0x7FC1A5, 'conv': 'thiscall', 'nargs': 1,
+                        'pop': 4, 'action': lambda _m, a: (self.token(a[1]), None)})
+            m.add_stub({'name': 'RemoveAll', 'kind': 'code', 'addr': 0x7FB278, 'conv': 'thiscall', 'nargs': 0,
+                        'pop': 0, 'action': self.remove_all})
+            # CSingleLock: locks are not compared (ours takes more of them)
+            for at, n in ((0x7E6CBB, 2), (0x7E6CE2, 1), (0x7E6CF7, 0)):
+                m.add_stub({'name': 'CSingleLock', 'kind': 'code', 'addr': at, 'conv': 'thiscall', 'nargs': n,
+                            'pop': 4 * n, 'action': lambda _m, _a: (1, None)})
+        for typ, text, *at in statics(map_path):
+            at = at[side == 'ours']
+            uc.mem_write(at, text if typ == 'CRect' else text.ljust(8, b'\0')[:8] if typ == 'CResRef' else
+                         struct.pack('<I', self.text(text)))
+        self.imports()
+        self.callees()
+        import unicorn
+        uc.hook_add(unicorn.UC_HOOK_MEM_UNMAPPED, self.unmapped)
+        uc.hook_add(unicorn.UC_HOOK_CODE, self.vcall, begin=VT_LO + VT_CODE,
+                    end=VT_LO + VT_CODE + VT_SZ)
+        if shared.inp.get('trace'):
+            uc.hook_add(unicorn.UC_HOOK_MEM_READ, self.on_read, begin=OBJ_LO,
+                        end=OBJ_LO + OBJ_STEP * OBJ_MAX)
+
+        def region(addr, _old=m._region):
+            if OBJ_LO <= addr < OBJ_LO + OBJ_STEP * OBJ_MAX:
+                return 'tib', addr
+            r = _old(addr)
+            return ('tib', addr) if r[0] in ('image', 'other', 'heap') else r
+
+        def record(addr, size, value):
+            self.log_write(addr, size, value)
+        m._region = region
+        m._rec_write = record
+        m.at_end.append(self.outcome)
+
+    # MFC's lists run for real on the original's side, over these two
+    def new_node(self, _m, a):
+        node = self.sh.place(f'new#{self.next("new")}', '')
+        self.sh.nodes.add(self.name(node))
+        for i, v in enumerate((a[2], a[1], 0)):
+            self.store(node + 4 * i, 4, v)
+        self.store(a[0] + 0xC, 4, self.lib.u32(a[0] + 0xC) + 1)
+        return node, None
+
+    def remove_all(self, _m, a):
+        """The original gives the nodes back with their block, ours one by one."""
+        node, n = self.lib.u32(a[0] + 4), 0
+        while node and n < 1000:
+            self.freed.add(self.name(node)[1:])
+            node, n = self.lib.u32(node), n + 1
+        for off in (4, 8, 0xC):
+            self.store(a[0] + off, 4, 0)
+        return 0, None
+
+    def free_node(self, _m, a):
+        self.freed.add(self.name(a[1])[1:])
+        n = self.lib.u32(a[0] + 0xC) - 1
+        self.store(a[0] + 0xC, 4, n)
+        if not n:
+            self.store(a[0] + 4, 4, 0)
+            self.store(a[0] + 8, 4, 0)
+        return 0, None
+
+    @staticmethod
+    def may_point(typ, off):
+        if typ not in headers():
+            return True
+        for o, n, t, _p in leaves_of(typ):
+            if o <= off < o + n:
+                return t.endswith('*') or t == 'CString' or t in STRPTR or bool(LISTS.match(t))
+        return True
+
+    # -- memory --------------------------------------------------------------
+    def store(self, addr, size, value):
+        self.touch(addr)
+        self.m.uc.mem_write(addr, struct.pack('<I', value & 0xFFFFFFFF)[:size])
+        self.log_write(addr, size, value)
+
+    def log_write(self, addr, size, value):
+        if OBJ_LO <= addr < OBJ_LO + OBJ_STEP * OBJ_MAX:
+            tag = self.pointer(value & 0xFFFFFFFF) if size == 4 else None
+            for i in range(size):
+                self.log[addr + i] = (tag, i) if tag else None
+        elif 0x400000 <= addr < 0x400000 + self.pe.span:
+            self.globals.append((addr, size, value))
+
+    def touch(self, addr):
+        if OBJ_LO <= addr < OBJ_LO + OBJ_STEP * OBJ_MAX:
+            k = (addr - OBJ_LO) // OBJ_STEP
+            if k not in self.made and self.sh.object(k):
+                self.make(k)
+            return True
+        return False
+
+    def unmapped(self, uc, _access, addr, _size, _value, _ud):
+        if self.touch(addr):
+            k = (addr - OBJ_LO) // OBJ_STEP
+            return k in self.made
+        self.bad = addr
+        return False
+
+    def on_read(self, _uc, _a, addr, size, _v, _ud):
+        self.reads.append((addr, size))
+
+    def make(self, k):
+        """The object's memory, drawn at exe offsets and laid out for this side."""
+        label, typ, base = self.sh.object(k)
+        self.m.uc.mem_map(base & ~(OBJ_STEP - 1), OBJ_STEP)
+        self.made[k] = None
+        sh = self.sh
+        key = (sh.inp.get('seed', 0), label, typ, id(sh.dict), sh.mine(label, sh.set), sh.mine(label, sh.fix),
+               sh.ids.get(label))
+        kept = REG.contents.get(key)
+        if kept is None:
+            outer, sh.placed = sh.placed, []
+            data, maps = self.content(label, typ)
+            kept = REG.contents[key] = (data, maps, sh.placed)
+            sh.placed = outer
+        data, maps, placed = kept
+        for name, t in placed:
+            if not sh.types.get(name):
+                sh.types[name] = t
+        if self.side == 'ours' and maps:
+            fwd, _back, size, _names = maps
+            out = bytearray(b'\xA5' * max(size, 4))
+            for e, o in fwd.items():
+                if e < len(data) and o < len(out):
+                    out[o] = data[e]
+            data = bytes(out)
+        self.m.uc.mem_write(base, bytes(data))
+        self.made[k] = (bytes(data), maps)
+
+    def content(self, label, typ):
+        sh, pack = self.sh, struct.pack
+        if typ.startswith('node:'):
+            # 'node:<element type>:<how many follow>:<index>'
+            _n, elem, left, idx = typ.split(':', 3)
+            owner = label.rpartition('.n')[0]
+            nxt = sh.place(f'{owner}.n{int(idx) + 1}', f'node:{elem}:{int(left) - 1}:{int(idx) + 1}') \
+                if int(left) else 0
+            prv = sh.place(f'{owner}.n{int(idx) - 1}') if int(idx) else 0
+            return pack('<III', nxt, prv, self.value(label + '.data', elem, 4)), None
+        if typ.startswith('array:'):
+            _a, elem, cnt = typ.split(':')
+            if elem.endswith('*'):
+                return pack(f'<{cnt}I', *(self.value(f'{label}[{i}]', elem, 4) for i in range(int(cnt)))), None
+            return b''.join(self.content(f'{label}[{i}]', elem)[0] for i in range(int(cnt))), None
+        if typ == 'CString':
+            return pack('<I', self.string(label)), None
+        if LISTS.match(typ):
+            return self.list_head(label, typ), None
+        if typ in POD or typ == 'CResRef' or typ not in headers() or not exe_flat(typ):
+            unit = 1 if typ in BYTES1 else 2 if typ in BYTES2 else 4
+            if typ == 'CResRef':
+                return sh.text(label).ljust(8, b'\0')[:8], None
+            n = 0x400
+            out = bytearray()
+            for off in range(0, n, unit):
+                key = f'{label}.{off:#x}'
+                v = self.value(key, sh.fix.get(key) or (typ if typ.endswith('*') else ''), unit)
+                out += pack('<I', v & 0xFFFFFFFF)[:unit]
+            return bytes(out), None
+        size = class_size(typ)
+        out = bytearray(size)
+        for off in range(0, size - 3, 4):
+            out[off:off + 4] = pack('<I', draw(sh.inp.get('seed', 0), label, off) & 0x303)
+        for off, n, t, path in leaves_of(typ):
+            key = f'{label}.{path}'
+            if t == 'CResRef':
+                out[off:off + n] = sh.text(key).ljust(8, b'\0')[:n]
+            elif t in POD:
+                for i in range(0, n, 4):
+                    out[off + i:off + i + 4] = pack('<I', sh.number(f'{key}.{i}') & 0xFFFFFFFF)
+            elif VECTOR.match(t):
+                elem, unit = VECTOR.match(t)[1], class_size(VECTOR.match(t)[1])
+                cnt = sh.set.get(key + '.count')
+                if cnt is None:
+                    cnt = draw(sh.inp.get('seed', 0), key) % 4
+                at = sh.place(key + '.items', f'array:{elem}:{cnt}') if cnt else 0
+                out[off:off + n] = pack('<4I', 0, at, at + cnt * unit, at + cnt * unit)
+            elif PTR_ARRAY.match(t):           # vtable, data, size, room, step
+                at = sh.place(key + '.items', f'array:{PTR_ARRAY.match(t)[1]}*:64')
+                out[off:off + n] = pack('<5I', self.vtable(t), at, 64, 64, 0)[:n]
+            elif t == 'CCriticalSection':
+                out[off:off + 4] = pack('<I', self.vtable(t))
+            elif LISTS.match(t):
+                out[off:off + n] = self.list_head(key, t)[:n]
+            else:
+                for i in range(0, n, 4):
+                    k = key if n <= 4 else f'{key}.{i:#x}'
+                    w = min(4, n - i)
+                    out[off + i:off + i + w] = pack('<I', self.value(k, sh.fix.get(k) or t, w) & 0xFFFFFFFF)[:w]
+        if is_virtual(typ):
+            out[0:4] = pack('<I', self.vtable(typ))
+        return bytes(out[:size]), field_maps(typ, self.pdb)
+
+    def list_head(self, key, t):
+        """An MFC list of up to three nodes."""
+        sh = self.sh
+        m = re.match(r'CTypedPtrList<\s*\w+\s*,\s*(.*?)\s*>$', t) or \
+            re.match(r'CList<\s*(.*?)\s*,', t)
+        elem = m[1] if m else 'CString' if t == 'CStringList' else 'void*'
+        cnt = sh.set.get(key + '.count')
+        if cnt is None:
+            cnt = draw(sh.inp.get('seed', 0), key) % 4
+        head = sh.place(f'{key}.n0', f'node:{elem}:{cnt - 1}:0') if cnt else 0
+        tail = 0
+        for i in range(cnt):
+            tail = sh.place(f'{key}.n{i}', f'node:{elem}:{cnt - 1 - i}:{i}')
+        return struct.pack('<7I', self.vtable(t), head, tail, cnt, 0, 0, 10)
+
+    NEVER_NULL = re.compile(r'^(chitin|game)\b|m_pManager$|m_pPanel$|^new#')
+
+    def value(self, key, typ, size):
+        """One scalar member, stub result or argument."""
+        sh = self.sh
+        if typ == 'CString':
+            return self.string(key)
+        if typ in STRPTR or typ in ('const char*', 'char*'):
+            return self.string(key)
+        if typ.endswith(('*', '&')) and size == 4:
+            to = re.sub(r'\bconst\b', '', typ[:-1]).strip()
+            if key.startswith('chitin.m_pEngine') and to == self.case['object'] and key not in sh.set:
+                return sh.place('this', to)    # there is one of each screen
+            if isinstance(sh.set.get(key), int):
+                return sh.set[key]
+            if to == 'CString' and key.endswith('m_pArray'):
+                return sh.place(key, 'array:CString:4096')   # the cells of a 2DA table
+            to = sh.set.get(key + ':type') or {'CGameObject': 'CGameSprite', 'CGameAIBase': 'CGameSprite',
+                                               'void': ''}.get(to, to)
+            return sh.place(key, to)
+        m = PANEL_ID.search(key)
+        if m and key not in sh.set:            # a panel or control found by its id has that id
+            return int(m[1], 16)
+        if key.endswith('.m_id') and key[:-5] in sh.ids and key not in sh.set:
+            return sh.ids[key[:-5]]            # the object found by an id has that id
+        return sh.number(key, size, typ in ('BOOL', 'BOOLEAN'))
+
+    def string(self, key):
+        """A CString's characters, header in front, as an object of its own."""
+        text = self.sh.text(key)
+        if ('GetAt#' in key or 'm_pArray[' in key) and not isinstance(self.sh.set.get(key), bytes):      # a table's cell
+            text = NUMBERS[draw(self.sh.inp.get('seed', 0), key) % len(NUMBERS)]
+        return self.text(text)
+
+    def token(self, key):
+        """The cell of a CMapStringToString: `token<KEY>`."""
+        return self.sh.place('token<' + self.lib.chars(self.lib.u32(key) if self.side == 'ours' else key)
+                             .decode('latin-1') + '>', 'CString')
+
+    def set_token(self, _m, a):
+        self.store(self.token(a[1]), 4, self.lib.u32(a[2]))
+        return 0, None
+
+    def text(self, text):
+        ptr = REG.text(text)
+        if len(REG.blob) > self.have:
+            self.m.uc.mem_write(STR_LO + self.have, bytes(REG.blob[self.have:]))
+            self.have = len(REG.blob)
+        return ptr
+
+    def chars(self, ptr):
+        if self.touch(ptr) and False:
+            return b''
+        try:
+            n = struct.unpack('<i', self.m.uc.mem_read(ptr - 8, 4))[0]
+            if 0 <= n < 0x1000:
+                text = bytes(self.m.uc.mem_read(ptr, n))
+                if b'\0' not in text:
+                    return text
+            return self.lib.chars(ptr)
+        except Exception:
+            return b'<unreadable %x>' % ptr
+
+    # -- names ---------------------------------------------------------------
+    def name(self, v):
+        return self.pointer(v) or hex(v)
+
+    def pointer(self, v):
+        if all(0x20 < b < 0x7F for b in struct.pack('<I', v & 0xFFFFFFFF)):
+            return None                        # four letters, not an address
+        """What a dword points at, by name; None for a plain number."""
+        import lib_model
+        import machine
+        k = (v - OBJ_LO) // OBJ_STEP
+        if 0 <= k < OBJ_MAX and self.sh.object(k):
+            label, _t, base = self.sh.object(k)
+            off = v - base
+            maps = (self.made.get(k) or (None, None))[1]
+            if self.side == 'ours' and off:
+                if maps is None:
+                    maps = field_maps(_t, self.pdb)
+                if maps:
+                    off = maps[3].get(off, 0x100000 + off)
+            return f'&{label}' + (f'+{off:#x}' if off else '')
+        if lib_model.ARENA_LO <= v < lib_model.ARENA_LO + lib_model.ARENA_SZ or STR_LO <= v < STR_LO + 0x100000:
+            return f'"{self.chars(v).decode("latin-1")}"'
+        if VT_LO <= v < VT_LO + VT_SZ:
+            return 'vtable'
+        if 0x401000 <= v < 0x400000 + self.pe.span:
+            vt = vtable_class(self.pe, v, self.case['map'] if self.side == 'ours' else None)
+            if vt:
+                return f'vtable {vt}'
+            try:
+                text = self.lib.chars(v)[:200]
+            except Exception:
+                return 'image'
+            if all(32 <= c < 127 or c in (9, 10, 13) for c in text):
+                return f'"{text.decode("latin-1")}"'
+            return 'image'
+        if machine.STACK_LO <= v < machine.STACK_LO + machine.STACK_SZ:
+            return 'stack'
+        return None
+
+    def next(self, name):
+        k = self.count.get(name, 0)
+        self.count[name] = k + 1
+        return k
+
+    # -- calls ---------------------------------------------------------------
+    def vtable(self, typ):
+        return REG.vtable(typ)
+
+    def vcall(self, uc, addr, _size, _ud):
+        from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
+        off = addr - VT_LO - VT_CODE
+        typ, slot = REG.vt_names[off // 0x1000], off % 0x1000
+        if typ == 'CCriticalSection' and self.side == 'orig':
+            raise RuntimeError('world: a lock used without CSingleLock')
+        params, ret, name, static = self.slot(typ, slot)
+        if RUN_VIRTUAL.search(static):
+            sig = next(s for s in self.sigs.values() if s.name == static)
+            uc.reg_write(UC_X86_REG_EIP, sig.addr if self.side == 'orig' else sig.ours)
+            return
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        back = struct.unpack('<I', uc.mem_read(esp, 4))[0]
+        n = sum(stack_dwords(p) for p in params) + (self.sret(ret) is not None)
+        raw = list(struct.unpack('<%dI' % n, uc.mem_read(esp + 4, 4 * n))) if n else []
+        ecx = uc.reg_read(UC_X86_REG_ECX)
+        val = self.answer(name, ret, params, ecx, raw, True)
+        uc.reg_write(UC_X86_REG_ESP, esp + 4 + 4 * n)
+        uc.reg_write(UC_X86_REG_EAX, val & 0xFFFFFFFF)
+        uc.reg_write(UC_X86_REG_EIP, back)
+
+    def slot(self, typ, slot):
+        """(params, ret, name, static) of a virtual, read from OUR vtable."""
+        over = self.case.get('slots', {}).get((typ, slot)) or self.case.get('slots', {}).get(slot)
+        if over:
+            return over[0], over[1], f'{typ}->vt[{slot:#x}]', ''
+        cls = typ
+        names = by_address(self.case['map'])
+        pub = _publics(self.case['map'])
+        vt = pub.get(f'??_7{cls}@@6B@')
+        if vt is None:
+            subs = [c for c, r in headers().items() if typ in r['bases'] and f'??_7{c}@@6B@' in pub]
+            if not subs:
+                raise RuntimeError(f'world: no vtable of {typ} (slot {slot:#x})')
+            vt = pub[f'??_7{subs[0]}@@6B@']
+        pe = self.case['pe_ours']
+        fn = struct.unpack_from('<I', pe.data, pe.foff(vt + slot))[0]
+        hop = pe.data[pe.foff(fn - 0x400000):][:5]
+        if fn not in names and hop[:1] == b'\xE9':
+            fn = (fn + 5 + struct.unpack('<i', hop[1:])[0]) & 0xFFFFFFFF
+        if fn not in names:                    # pure here: ask a class that has it
+            for sub, r in headers().items():
+                if typ in r['bases'] and f'??_7{sub}@@6B@' in pub:
+                    try:
+                        params, ret, name, _s = self.slot(sub, slot)
+                        return params, ret, f'{typ}->' + name.split('->')[-1], ''
+                    except RuntimeError:
+                        continue
+            raise RuntimeError(f'world: {typ} slot {slot:#x} -> {fn:#x} has no name')
+        friendly, params, ret = names[fn]
+        return params, ret, f'{typ}->{friendly.split("::")[-1]}', friendly
+
+    def callees(self):
+        """Stubs for the labelled functions."""
+        real = {s.name for s in self.sigs.values() if REAL.match(s.name)} - set(self.case.get('stub') or ())
+        real |= set(self.case.get('real') or ())
+        calls = direct_calls(self.exe_path, self.case['exe'], self.case['size'])
+        todo = [self.sigs[a] for a in calls if a in self.sigs and a != self.case['exe']]
+        for a in calls:                       # what a callee that runs for real calls
+            if a not in self.sigs or self.sigs[a].name in real:   # or that has no name (a template's)
+                todo += [self.sigs[b] for b in direct_calls(self.exe_path, a, extent(a)) if b in self.sigs]
+        for sig in dict.fromkeys(todo):
+            if sig.name in real:
+                continue
+            at = sig.addr if self.side == 'orig' else sig.ours
+            if at is None or at in self.m.stubs:
+                continue
+            if self.side == 'orig' and sig.ours is None:
+                continue                      # inline in ours: runs for real here
+            if self.case['exe'] == sig.addr or self.side == 'orig' and sig.addr in EMPTY:
+                continue
+            if self.side == 'ours':
+                for twin in TWINS.get(sig.addr, ()):
+                    for t in our_functions(self.case['map']).get(twin, ()):
+                        self.m.add_stub({'name': sig.name, 'kind': 'code', 'addr': t[0], 'conv': 'thiscall',
+                                         'nargs': len(sig.params), 'pop': 4 * len(sig.params),
+                                         'action': self.stub(sig, 4 * len(sig.params), len(sig.params))})
+            sret = self.sret(sig.ret) is not None
+            want = sum(stack_dwords(p) for p in sig.params) + sret
+            pop = ret_pop(self.exe_path, sig.addr)
+            n = max(want, pop // 4)
+            if '...' in sig.params:            # the original's variadic members take `this` first
+                n = 12
+            self.m.add_stub({'name': sig.name, 'kind': 'code', 'addr': at,
+                             'conv': 'thiscall' if sig.thiscall else 'cdecl', 'nargs': n,
+                             'pop': pop if self.side == 'orig' else (4 * n if sig.thiscall else 0),
+                             'action': self.stub(sig, pop, want)})
+
+    def stub(self, sig, pop, want):
+        params = list(sig.params)
+        while pop and params and sum(stack_dwords(p) for p in params) + (self.sret(sig.ret) is not None) > pop // 4:
+            params.pop()                       # one the original does not take
+
+        def action(_m, raw):
+            ecx = raw.pop(0) if sig.thiscall else None
+            if '...' in params and self.side == 'orig' and sig.cls:
+                raw.pop(0)
+            if self.side == 'orig' and sig.thiscall and ecx < 0x10000:
+                self.bad = ecx                 # a NULL receiver: the original would fault inside
+                self.m.error = 'NULL receiver'
+                self.m.uc.emu_stop()
+                return 0, None
+            if sig.name == 'CUtil::UtilAssert':
+                self.m.terminated = ('assert', [])
+                self.m.uc.emu_stop()
+                return 0, None
+            if pop and pop // 4 != want:
+                self.m.calls.append([f'{sig.name}: declared {want} dwords, the original pops {pop // 4}',
+                                     [], None, True])
+            return self.answer(sig.name, sig.ret, params, ecx, raw), None
+        return action
+
+    @staticmethod
+    def sret(ret):
+        ret = ret.strip()
+        if ret in POD:
+            return POD[ret]
+        if ret == 'CString':
+            return 4
+        if ret and not ret.endswith(('*', '&')) and ret in headers() and exe_flat(ret):
+            return class_size(ret)
+        return None
+
+    def answer(self, name, ret, params, ecx, raw, virtual=False):
+        """Record one call by its declared types; draw its result."""
+        sh = self.sh
+        short = name if virtual else name.split('::')[-1] if '::' in name else name
+        pure = PURE.get(name)
+        if pure:                       # a lookup: the same question has the same answer
+            tag = f'{self.name(ecx)[1:]}.{short}({",".join(self.show(p, [v]) for p, v in zip(params, raw))})'
+            ret = self.control_type(params, raw) if pure == 'control' else ret
+            return self.value(tag, ret, 4)
+        k = self.next(name)
+        tag = f'{short}#{k}'
+        i = 0
+        out = 0
+        size = self.sret(ret)
+        cell = None
+        if size is not None:
+            cell, i = raw[0], 1
+        rec = [] if ecx is None else [self.name(ecx)]
+        ctor = name.split('::')[-1] == name.split('::')[0]
+        if ctor and ecx and OBJ_LO <= ecx < OBJ_LO + OBJ_STEP * OBJ_MAX:
+            obj = sh.object((ecx - OBJ_LO) // OBJ_STEP)
+            if obj and obj[0].startswith('new#') and not obj[1] and ecx == obj[2]:
+                sh.types[obj[0]] = name.split('::')[0]
+        # a constructor, destructor or copy on the caller's stack is the
+        # compiler's business: what it made shows where it is used
+        skip = name in (self.case.get('skip') or ()) or name.startswith('CCriticalSection') \
+            or (rec[:1] == ['stack'] and (ctor or '::~' in name or name.endswith('operator=')))
+        outs = []
+        for j, p in enumerate(params):
+            if p == '...':
+                rec.append(self.variadic(raw[i - 1], raw[i:]))
+                break
+            if (name, j) in BYTE_REFS:
+                p = 'const BYTE&'
+            n = stack_dwords(p)
+            vals = raw[i:i + n]
+            i += n
+            rec.append(self.show(p, vals))
+            base = re.sub(r'\bconst\b', '', p).strip()
+            if 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
+                    or not vals or not vals[0]:
+                continue
+            outs.append((f'{tag}.out{j}', base[:-1].strip(), vals[0], base[-1]))
+        if name in ('CGameObjectArray::GetShare', 'CGameObjectArray::GetDeny'):
+            sh.ids[tag + '.out2'] = raw[0]
+        self.m.calls.append([name, rec, None, skip])
+        for key, t, at, how in outs:
+            self.fill(key, t, at, how)
+        if cell is not None:
+            self.fill(tag + '.ret', ret, cell, '&')
+            return cell
+        if ctor:
+            return ecx
+        if not ret or ret == 'void':
+            return 0xCCCCCCCC
+        w = 1 if ret in BYTES1 else 2 if ret in BYTES2 else 4
+        if name in ERROR_CODES and tag + '.ret' not in sh.set:
+            out = 0 if draw(sh.inp.get('seed', 0), tag) % 6 else 1
+        else:
+            out = self.value(tag + '.ret', ret, 4)
+        if w == 1:                     # the upper bytes of AL are anybody's
+            return 0xCCCCCC00 | (out & 0xFF)
+        return 0xCCCC0000 | (out & 0xFFFF) if w == 2 else out
+
+    def control_type(self, _params, raw):
+        """The class our source casts the control to."""
+        casts = control_casts(self.case['exe'])
+        return self.sh.set.get(f'GetControl({raw[0]:#x}):type') or casts.get(raw[0]) or casts.get(None) or \
+            'CUIControlBase*'
+
+    def variadic(self, fmt, vals):
+        out = []
+        for kind in re.findall(r'%[-+ 0-9.]*l?([a-zA-Z%])', self.lib.chars(fmt).decode('latin-1')):
+            if kind != '%':
+                v = vals.pop(0)
+                out.append(self.lib.chars(v).decode('latin-1') if kind == 's' else str(_s32(v)))
+        return ' | '.join(out)
+
+    def fill(self, key, t, at, how):
+        """An out parameter, or a structure returned through memory."""
+        if not 0x10000 <= at < 0xFFFFFF00:
+            self.bad = at
+            return
+        in_world = OBJ_LO <= at < OBJ_LO + OBJ_STEP * OBJ_MAX
+        if t.endswith('*'):
+            self.store(at, 4, self.value(key, t, 4))
+        elif t == 'CString':
+            self.lib.put(at, self.sh.text(key))
+        elif t in POD:
+            for j in range(0, POD[t], 4):
+                self.store(at + j, 4, self.sh.number(f'{key}.{j}'))
+        elif t == 'CResRef':
+            data = self.sh.text(key).ljust(8, b'\0')[:8]
+            self.store(at, 4, struct.unpack_from('<I', data)[0])
+            self.store(at + 4, 4, struct.unpack_from('<I', data, 4)[0])
+        elif t in SCALARS:
+            w = 1 if t in BYTES1 else 2 if t in BYTES2 else 4
+            if how == '&' or not in_world:
+                self.store(at, w, self.sh.number(key))
+
+    def show(self, p, vals):
+        """One argument as the call stream records it."""
+        base = re.sub(r'\bconst\b', '', p).strip()
+        v = vals[0] if vals else 0
+        if base in BYTES1:
+            return hex(v & 0xFF)
+        if base in BYTES2:
+            return hex(v & 0xFFFF)
+        if base == 'CString':
+            return f'"{self.chars(v).decode("latin-1")}"'
+        if base in ('CString&',):
+            return f'"{self.chars(self.lib.u32(v)).decode("latin-1")}"' if p.startswith('const') else self.name(v)
+        if base in STRPTR or base == 'char*':
+            return f'"{self.lib.chars(v).decode("latin-1")}"' if v else 'NULL'
+        if base == 'CResRef':
+            return repr(struct.pack('<2I', *vals).split(b'\0')[0])
+        if base.endswith(('*', '&')):
+            t = base[:-1].strip()
+            named = self.name(v)
+            if v and p.startswith('const') and t in SCALARS and 0x10000 <= v:
+                w = 1 if t in BYTES1 else 2 if t in BYTES2 else 4
+                self.touch(v)
+                return hex(int.from_bytes(self.m.uc.mem_read(v, w), 'little'))
+            if v and t == 'CResRef' and p.startswith('const'):
+                self.touch(v)
+                return repr(bytes(self.m.uc.mem_read(v, 8)).split(b'\0')[0])
+            if v and t in ('CAIObjectType', 'CAIAction') and named == 'stack' and p.startswith('const'):
+                import lib_model
+                fields = lib_model.ACTION_FIELDS if t == 'CAIAction' else lib_model.AITYPE_FIELDS
+                blob = bytes(self.m.uc.mem_read(v, 0xD6 if t == 'CAIAction' else 0x3C))
+                return ' '.join(lib_model.decode(self.m, blob, fields))
+            if v and t in POD and named == 'stack' and p.startswith('const'):
+                return str(struct.unpack('<%di' % (POD[t] // 4), self.m.uc.mem_read(v, POD[t])))
+            return named
+        if len(vals) == 1:
+            return hex(v)
+        return ','.join(self.name(x) for x in vals)
+
+    # -- imports ---------------------------------------------------------------
+    def imports(self):
+        for key, slot in self.pe.import_slots().items():
+            if '!' not in key:
+                continue
+            name = key.split('!')[1]
+            fn = IMPORTS.get(name)
+            k = self.count.setdefault('iat', 0)
+            self.count['iat'] += 1
+            magic = IAT_LO + 0x10 * k
+            self.m.uc.mem_write(slot, struct.pack('<I', magic))
+            conv, n, act = fn or (None, 0, None)
+            if fn is None:
+                def act(_m, _raw, _name=name):
+                    raise RuntimeError(f'world: import {_name} has no model')
+            else:
+                act = (lambda _m, raw, _f=act: _f(self, raw))
+            self.m.stubs[magic] = {'name': name, 'conv': 'cdecl', 'nargs': n, 'hook_addr': magic,
+                                   'pop': 4 * n if conv == 'S' else 0, 'action': act}
+        self.m.uc.mem_map(IAT_LO, 0x10000)
+        if self.side == 'ours':                # our platform layer's own copies
+            for name, at in platform_functions(self.case['map']).items():
+                if name in IMPORTS and at not in self.m.stubs:
+                    _c, n, act = IMPORTS[name]
+                    self.m.add_stub({'name': name, 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': n,
+                                     'pop': 0, 'action': lambda _m, raw, _f=act: _f(self, raw)})
+
+    # -- the verdict -----------------------------------------------------------
+    def outcome(self):
+        cells = []
+        for addr in sorted(self.log):
+            k = (addr - OBJ_LO) // OBJ_STEP
+            if k not in self.made or self.made[k] is None:
+                continue
+            label, _t, base = self.sh.object(k)
+            if label in self.freed:
+                continue
+            first, maps = self.made[k]
+            off = addr - base
+            now = self.m.uc.mem_read(addr, 1)[0]
+            tag = self.log[addr]
+            if label.startswith('new#') or label == 'result':
+                # a member our constructor sets to 0 and the original's leaves as the heap gave it
+                if self.side == 'orig':
+                    self.sh.written.add((label, off))
+                elif not now and not tag and (label, off) not in self.sh.written:
+                    continue
+            exe_off = maps[1].get(off, 0x100000 + off) if self.side == 'ours' and maps else off
+            if tag and tag[0][:1] in 'i"' and not self.may_point(_t, exe_off - tag[1]):
+                tag = None                     # characters that look like an address
+            if not tag and 0 <= off < len(first) and first[off] == now:
+                continue
+            if tag and 0 <= off - tag[1] and off - tag[1] + 4 <= len(first):
+                was = struct.unpack_from('<I', first, off - tag[1])[0]
+                if self.pointer(was) == tag[0]:
+                    continue
+            cells.append((label, exe_off, tag[0] if tag and tag[1] == 0 else '.' if tag else now))
+        hidden = {}
+        for label in {c[0] for c in cells}:
+            typ = self.sh.types.get(label, '')
+            for o, n, t, _p in leaves_of(typ) if typ in headers() else ():
+                if n == 0x1C and LISTS.match(t):       # the allocator's two pointers
+                    hidden.setdefault(label, set()).update(range(o + 0x10, o + 0x18))
+        cells = [c for c in cells if c[1] not in hidden.get(c[0], ())]
+        cells.sort(key=lambda c: (c[0], c[1]))
+        out, i = [], 0
+        while i < len(cells):
+            label, off, v = cells[i]
+            run = [v]
+            while i + len(run) < len(cells) and cells[i + len(run)][:2] == (label, off + len(run)) \
+                    and len(run) < 4 and isinstance(cells[i + len(run)][2], int) == isinstance(v, int) \
+                    and (isinstance(v, int) or cells[i + len(run)][2] == '.'):
+                run.append(cells[i + len(run)][2])
+            i += len(run)
+            val = '%0*x' % (2 * len(run), int.from_bytes(bytes(run), 'little')) if isinstance(v, int) else v
+            out.append(f'{label}+{off:#x}={val}')
+        return ['changed', out]
+
+
+def _rect(w, at):
+    w.touch(at)
+    return list(struct.unpack('<4i', w.m.uc.mem_read(at, 16)))
+
+
+def _put_rect(w, at, r):
+    for i, v in enumerate(r):
+        w.store(at + 4 * i, 4, v)
+
+
+def _s32(v):
+    return ctypes.c_int32(v).value
+
+
+def _i_setrect(w, a):
+    _put_rect(w, a[0], a[1:5])
+    return 1, None
+
+
+def _i_copyrect(w, a):
+    _put_rect(w, a[0], _rect(w, a[1]))
+    return 1, None
+
+
+def _i_intersect(w, a):
+    x, y = _rect(w, a[1]), _rect(w, a[2])
+    r = [max(x[0], y[0]), max(x[1], y[1]), min(x[2], y[2]), min(x[3], y[3])]
+    ok = r[0] < r[2] and r[1] < r[3]
+    _put_rect(w, a[0], r if ok else [0] * 4)
+    return int(ok), None
+
+
+def _i_offset(w, a):
+    r = _rect(w, a[0])
+    dx, dy = _s32(a[1]), _s32(a[2])
+    _put_rect(w, a[0], [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy])
+    return 1, None
+
+
+def _i_ptin(w, a):
+    r = _rect(w, a[0])
+    return int(r[0] <= _s32(a[1]) < r[2] and r[1] <= _s32(a[2]) < r[3]), None
+
+
+def _i_isempty(w, a):
+    r = _rect(w, a[0])
+    return int(r[0] >= r[2] or r[1] >= r[3]), None
+
+
+def _i_quiet(_w, _a):
+    return 0, None
+
+
+def _i_atol(text):
+    m = re.match(rb'\s*([-+]?\d+)', text)
+    return int(m[1]) if m else 0
+
+
+def _i_strlen(w, a):
+    return len(w.lib.chars(a[0])), None
+
+
+IMPORTS = {
+    'SetRect': ('S', 5, _i_setrect), 'CopyRect': ('S', 2, _i_copyrect),
+    'SetRectEmpty': ('S', 1, lambda w, a: (_put_rect(w, a[0], [0] * 4), (1, None))[1]),
+    'IntersectRect': ('S', 3, _i_intersect), 'OffsetRect': ('S', 3, _i_offset),
+    'PtInRect': ('S', 3, _i_ptin), 'IsRectEmpty': ('S', 1, _i_isempty),
+    'EqualRect': ('S', 2, lambda w, a: (int(_rect(w, a[0]) == _rect(w, a[1])), None)),
+    '_Mtx_lock': ('C', 1, _i_quiet), '_Mtx_unlock': ('C', 1, _i_quiet),
+    'EnterCriticalSection': ('S', 1, _i_quiet), 'LeaveCriticalSection': ('S', 1, _i_quiet),
+    'InterlockedIncrement': ('S', 1, _i_quiet), 'InterlockedDecrement': ('S', 1, _i_quiet),
+    'memset': ('C', 3, lambda w, a: w.lib.c_memset(w.m, a)),
+    'memcpy': ('C', 3, lambda w, a: w.lib.c_memcpy(w.m, a)),
+    'memmove': ('C', 3, lambda w, a: w.lib.c_memcpy(w.m, a)),
+    'strlen': ('C', 1, _i_strlen),
+    'strncpy': ('C', 3, lambda w, a: w.lib.c_strncpy(w.m, a)),
+    'strncmp': ('C', 3, lambda w, a: w.lib.c_strncmp(w.m, a)),
+    'strtol': ('C', 3, lambda w, a: w.lib.c_strtol(w.m, a)),
+    '_strnicmp': ('C', 3, lambda w, a: w.lib.c_strnicmp(w.m, a)),
+    '_stricmp': ('C', 2, lambda w, a: w.lib.c_stricmp(w.m, a)),
+    'fputs': ('C', 2, lambda w, a: (0, ['"' + w.lib.chars(a[0]).decode('latin-1') + '"', w.name(a[1])])),
+    'atol': ('C', 1, lambda w, a: (_i_atol(w.lib.chars(a[0])), None)),
+    'atoi': ('C', 1, lambda w, a: (_i_atol(w.lib.chars(a[0])), None)),
+    'sprintf': ('C', 16, lambda w, a: _i_sprintf(w, a)),
+    '__stdio_common_vsprintf': ('C', 7, lambda w, a: _i_vsprintf(w, a)),
+    'rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
+    'iwd2r_rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
+    'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
+    'GetPrivateProfileIntA': ('S', 4, lambda w, a: (a[2], None)),
+    'abs': ('C', 1, lambda w, a: (abs(_s32(a[0])), None)),
+}
+
+# lookups without an effect: not recorded, answered by receiver and arguments
+PURE = {'CInfGame::GetSpellcasterIndex': True, 'CItem::GetMaxStackable': True, 'CItem::GetItemType': True, 'CItem::GetFlagsFile': True,
+        'CUIManager::GetPanel': True, 'CUIPanel::GetControl': 'control'}
+
+# arguments our source passes as `const unsigned int&` of which the original
+# reads one byte (0x726125, 0x724E7A); its callers set only that byte
+BYTE_REFS = {('CGameSpriteGroupedSpellList::sub_7260B0', 3), ('CGameSprite::RemoveKnownSpell', 3)}
+
+# one function of the original, several of the same body in ours
+TWINS = {0x61D0E0: ('CUIControlButtonCharacterPortrait::SetPortrait',)}
+
+
+VT_SEEN = {}
+
+
+def vtable_class(pe, va, map_path):
+    """The class whose vtable stands at va: by our map, or in the original by
+    the labels of the functions in its slots."""
+    if (map_path, va) in VT_SEEN:
+        return VT_SEEN[map_path, va]
+    name = None
+    if map_path:
+        if (map_path, None) not in VT_SEEN:
+            VT_SEEN[map_path, None] = {0x400000 + a: k[4:-5] for k, a in _publics(map_path).items()
+                                       if k.startswith('??_7') and k.endswith('@@6B@')}
+        name = VT_SEEN[map_path, None].get(va)
+    elif va % 4 == 0 and va >= 0x847000:
+        votes = {}
+        for i in range(60):
+            if i == 8 and any(votes.values()):
+                break                          # the next class's vtable may follow
+            try:
+                at = pe.foff(va - 0x400000 + 4 * i)
+                fn = struct.unpack_from('<I', pe.data, at)[0]
+                if fn % 16 or not 0x401000 <= fn < 0x847000 or \
+                        pe.data[pe.foff(fn - 0x400001)] not in (0x90, 0xC3, 0xCC):
+                    break
+            except Exception:
+                break
+            sig = labelled().get(fn) if isinstance(labelled(), dict) else None
+            cls = (sig or '').rpartition('::')[0] if isinstance(sig, str) else getattr(sig, 'cls', None)
+            if cls:
+                votes[cls] = votes.get(cls, 0) + 1
+            elif i == 0 and not votes:
+                votes[''] = 0
+
+        def depth(c):
+            r = headers().get(c)
+            return 1 + max([depth(b) for b in r['bases']] or [0]) if r else 0
+
+        def line(c):
+            r = headers().get(c)
+            return {c}.union(*(line(b) for b in r['bases'])) if r else {c}
+        if votes:                              # the class most slots name, or one derived from it
+            top = max(votes, key=lambda c: votes[c])
+            name = max((c for c in votes if top in line(c)), key=depth) or '?'
+    VT_SEEN[map_path, va] = name
+    return name
+
+
+@memo
+def platform_functions(map_path):
+    out = {}
+    for dec, rva in _publics(map_path).items():
+        m = re.match(r'\?(\w+)@@YA', dec)
+        if m:
+            out.setdefault(m[1], 0x400000 + rva)
+    return out
+
+
+def _i_sprintf(w, a):
+    text = w.lib._formatted(w.lib.chars(a[1]), iter(a[2:]).__next__)
+    w.lib.write_text(a[0], text)
+    return len(text), None
+
+
+def _i_vsprintf(w, a):                         # (options, 64 bits), buffer, size, format, locale, va_list
+    va = a[6]
+    text = w.lib._formatted(w.lib.chars(a[4]), iter(w.lib.u32(va + 4 * i) for i in range(16)).__next__)
+    w.lib.write_text(a[2], text)
+    return len(text), None
+
+
+@memo
+def body_of(va):
+    for path in sorted(SRC.glob('*.cpp')):
+        m = re.search(r'^// 0x%06X\n(.*?)^}' % va, path.read_text(errors='replace'), re.M | re.S)
+        if m:
+            return m[1]
+    return ''
+
+
+@memo
+def control_casts(va):
+    """{control id or None for any: class pointer} from our function's casts."""
+    out, kinds = {}, []
+    for cls, arg in re.findall(r'static_cast<(\w+\*)>\([^;]*?GetControl\(([^;]*?)\)\)', body_of(va)):
+        kinds.append(cls)
+        if re.fullmatch(r'-?\d+|0x[0-9A-Fa-f]+', arg):
+            out.setdefault(int(arg, 0) & 0xFFFFFFFF, cls)
+    if kinds:
+        rest = [k for k in kinds if k not in out.values()] or kinds
+        out[None] = max(rest, key=rest.count)
+    return out
+
+
+PANEL_ID = re.compile(r'\.Get(?:Panel|Control)\((0x[0-9a-f]+)\)\.m_nID$')
+
+# our code reads the member where the original asks the virtual getter
+RUN_VIRTUAL = re.compile(r'::(GetSelectedCharacter|GetManager)$')
+
+# the original's own copies of C library functions
+EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E8317: 'sprintf', 0x7E7B8E: 'atol'}
+
+# empty functions of the original that the linker folded with others of the
+# same shape (destroying a vector's plain elements ends in one of these)
+EMPTY = {0x448630, 0x778900}
+
+# value classes whose constructors and copies run for real
+REAL = re.compile(r'^(CResRef::.*|CAIObjectType::(CAIObjectType|~CAIObjectType|Set|operator=|GetName|SetName)|'
+                  r'CAIAction::(CAIAction|~CAIAction|operator=)|\w+::GetTopPopup|CUIManager::KillCapture|'
+                  r'CBaldurChitin::Get\w+)$')
+
+# BYTE results where 0 is success; the object is only there then
+ERROR_CODES = {'CGameObjectArray::' + n for n in
+               ('GetShare', 'GetDeny', 'GetReadLock', 'GetDenyRead', 'GetObjectPtr', 'GetSharePtr')}
+
+
+@memo
+def _publics(map_path):
+    import truth
+    return truth.parse_map(Path(map_path).read_text(errors='replace'))
+
+
+@memo
+def extent(va):
+    """Room up to the next labelled function: no callee is longer."""
+    import bisect
+    every = sorted(labelled())
+    k = bisect.bisect_right(every, va)
+    return min(every[k] - va, 0x800) if k < len(every) else 0x800
+
+
+@memo
+def by_address(map_path):
+    out = {}
+    for name, rows in our_functions(map_path).items():
+        for addr, params, _t, _dec, ret in rows:
+            ret = _canon(ret.replace('virtual', '').replace('static', ''))
+            out.setdefault(addr, (name, params, ret))
+    return out
+
+
+@memo
+def direct_calls(path, va, size):
+    md, read = exe_code(path)
+    out, at, end = [], va, va + size
+    while at < end:
+        last = at
+        for ins in md.disasm(read(at, end - at), at):
+            last = ins.address + ins.size
+            if ins.mnemonic in ('call', 'jmp') and re.fullmatch(r'0x[0-9a-f]+', ins.op_str):
+                to = int(ins.op_str, 16)
+                if (ins.mnemonic == 'call' or not va <= to < end) and to not in out:
+                    out.append(to)
+        at = last if last > at else at + 1
+        if at < end:
+            at += 1
+    return out
+
+
+@memo
+def immediates(path, va, size):
+    md, read = exe_code(path)
+    out, at, end = set(), va, va + size
+    while at < end:
+        last = at
+        for ins in md.disasm(read(at, end - at), at):
+            last = ins.address + ins.size
+            if ins.mnemonic in ('cmp', 'sub', 'add', 'test', 'and'):
+                m = re.search(r', (-?0x[0-9a-f]+|-?\d+)$', ins.op_str)
+                if m and 'esp' not in ins.op_str:
+                    v = int(m[1], 0)
+                    out |= {v & 0xFFFFFFFF, (v + 1) & 0xFFFFFFFF, (v - 1) & 0xFFFFFFFF}
+        at = last + 1 if last > at else at + 1
+    return tuple(sorted(v for v in out if v < 0x10000 or v > 0xFFFF0000))
+
+
+# ------------------------------------------------------------------ the case
+
+def case(exe, size, cls, name, ours=None, **more):
+    """The CASE table of one function; its signature is the label's in src/."""
+    out = {'name': name, 'short': name.split('::')[-1], 'exe': exe, 'ours': ours or name,
+           'size': size, 'convention': 'thiscall' if cls else 'cdecl', 'this_class': None,
+           'object': cls, 'this_size': 4 if cls else 0, 'members': (), 'field_mapped': False, 'vptr_norm': False,
+           'extra': {'chitin_orig': 0x8CF6DC,
+                     'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+                     'base_orig': 0x8CF6D8, 'base_ours': ('map', '?g_pChitin@@3PAVCChitin@@A')},
+           'returns': 'void'}
+    out.update(more)
+    return out
+
+
+_NOW = {}
+
+
+def build(table, side, inp, pe, addrs, ctx):
+    """One side of one set.  The original is run once beforehand to find the
+    dwords it uses as pointers that no declaration names (Shared.fix)."""
+    if side == 'orig':
+        shared = settle(table, inp, pe, addrs, ctx)
+        _NOW['shared'] = shared
+    return assemble(table, side, inp, pe, addrs, ctx, _NOW['shared'])[0]
+
+
+def settle(table, inp, pe, addrs, ctx):
+    fix = dict(_NOW.get('fix', {}).get(table['exe'], {}))
+    dic = immediates(str(pe.path), table['exe'], table['size'])
+    for _ in range(60):
+        shared = Shared(inp, dic)
+        shared.fix = fix
+        m, w = assemble(table, 'orig', dict(inp, trace=1), pe, addrs, ctx, shared, trace=True)
+        m.start()
+        if not m.error or getattr(w, 'bad', None) is None:
+            break
+        hit = blame(w)
+        if hit is None or hit in fix:
+            break
+        fix[hit] = 'void*'
+    _NOW.setdefault('fix', {})[table['exe']] = fix
+    _NOW['last'] = (m, w)
+    out = Shared(inp, dic)
+    out.fix = fix
+    return out
+
+
+def blame(w):
+    """The dword of an object, read lately, that the bad address was made of."""
+    for addr, size in reversed(w.reads[-400:]):
+        if size != 4:
+            continue
+        v = struct.unpack('<I', w.m.uc.mem_read(addr, 4))[0]
+        if -0x10 <= w.bad - v < 0x10000:
+            k = (addr - OBJ_LO) // OBJ_STEP
+            label, typ, base = w.sh.object(k)
+            off = addr - base
+            for o, n, _t, path in leaves_of(typ) if typ in headers() else ():
+                if o <= off < o + n:
+                    return f'{label}.{path}' + (f'.{(off - o) & ~3:#x}' if n > 4 else '')
+            return f'{label}.{off:#x}'
+    return None
+
+
+def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
+    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    BLK_PTR[0] = BLK_LO
+    pdb = ctx['pdb']
+    map_path = str(Path(pdb).with_suffix('.map'))
+    ours_pe = _NOW.setdefault(('pe', pdb), None)
+    if ours_pe is None:
+        from machine import PeImage
+        ours_pe = _NOW[('pe', pdb)] = PeImage(Path(pdb).with_suffix('.exe'))
+    import run
+    exe_path = str(_NOW.get('exe_path') or (pe.path if side == 'orig' else run.DEFAULT_ORIG))
+    if side == 'orig':
+        _NOW['exe_path'] = exe_path
+    table = dict(table, map=map_path, pe_ours=ours_pe)
+    sig = signatures(exe_path, map_path)[table['exe']]
+    ret_size = World.sret(sig.ret)
+    dwords = sum(stack_dwords(p) for p in sig.params) + (ret_size is not None)
+    args = [(f'a{i}', blk_alloc(4), 4, 'val') for i in range(dwords)]
+    dummy = blk_alloc(16)
+    m = Machine(side, pe, addrs[side], table['convention'], dummy, 16, args)
+    w = World(m, table, side, pe, pdb, map_path, exe_path, shared)
+    if trace:
+        import unicorn
+        if not shared.inp.get('trace'):
+            m.uc.hook_add(unicorn.UC_HOOK_MEM_READ, w.on_read, begin=OBJ_LO,
+                          end=OBJ_LO + OBJ_STEP * OBJ_MAX)
+    chitin = shared.place('chitin', 'CBaldurChitin')
+    shared.fix.setdefault('chitin.m_pObjectGame', 'CInfGame*')
+    game = shared.place('chitin.m_pObjectGame', 'CInfGame')
+    assert game
+    for key in ('chitin_', 'base_'):
+        m.uc.mem_write(addrs[key + side], struct.pack('<I', chitin))
+    if table['object']:
+        m.this_addr = shared.place('this', table['object'])
+        m.this_size, m.this_init = 0, b''
+    vals = []
+    if ret_size is not None:
+        cell = shared.place('result', '')
+        w.touch(cell)
+        vals.append(cell)
+    for i, p in enumerate(sig.params):
+        vals += w.argument(f'arg{i}', p)
+    for (name, _a, _s, _m), v in zip(args, vals):
+        m.set_arg(name, 0, struct.pack('<I', v & 0xFFFFFFFF))
+        m.block_init[name] = struct.pack('<I', v & 0xFFFFFFFF)
+    if sig.ret and sig.ret != 'void' and ret_size is None:
+        def result():
+            v, ret = m.ret, table.get('ret') or sig.ret
+            if ret == 'truth':
+                return ['returns', bool(v)]
+            v &= 0xFF if ret in BYTES1 else 0xFFFF if ret in BYTES2 else 0xFFFFFFFF
+            return ['returns', [w.name(v)]]
+        m.at_end.append(result)
+    return m, w
+
+
+def _argument(self, key, p):
+    base = re.sub(r'\bconst\b', '', p).strip()
+    n = stack_dwords(base)
+    if n == 1:
+        v = self.value(key, base, 4)
+        if base in BYTES1:
+            v = 0xCCCCCC00 | (v & 0xFF)
+        elif base in BYTES2:
+            v = 0xCCCC0000 | (v & 0xFFFF)
+        return [v]
+    if base == 'CResRef':
+        return list(struct.unpack('<2I', self.sh.text(key).ljust(8, b'\0')[:8]))
+    if base in headers() and base not in POD:
+        data, _maps = self.content(key, base)
+        data = data.ljust(4 * n, b'\0')
+        return list(struct.unpack('<%dI' % n, data[:4 * n]))
+    return [self.sh.number(f'{key}.{4 * i}') for i in range(n)]
+
+
+World.argument = _argument
+
+
+# ------------------------------------------------------------- the set search
+
+def search(argv):
+    import argparse
+    import contextlib
+    import io
+    import random
+
+    import machine
+    import run
+    import truth
+    ap = argparse.ArgumentParser()
+    ap.add_argument('addrs', nargs='+')
+    ap.add_argument('--ours', type=Path, default=None)
+    ap.add_argument('--seeds', type=int, default=40)
+    ap.add_argument('--rounds', type=int, default=150)
+    ap.add_argument('--show', type=int, default=2, help='differing sets printed in full')
+    ap.add_argument('--sizes', type=Path, help='tsv with address, name, file, size')
+    ap.add_argument('--real', default='')
+    ap.add_argument('--set', default='{}')
+    ap.add_argument('--dom', default='{}', help='{key: values} the search keeps to')
+    ap.add_argument('--emit', type=Path, nargs='?', const=HERE / 'cases',
+                    help='write the case file of a function that differs nowhere')
+    ap.add_argument('--allow', default='')
+    ap.add_argument('--note', default='')
+    ap.add_argument('--skip', default='')
+    ap.add_argument('--ret')
+    ap.add_argument('--json', type=Path)
+    ap.add_argument('--one', help='run this one set and print its calls')
+    args = ap.parse_args(argv)
+    ours = args.ours or run.default_ours()
+    pe_o, pe_u = machine.PeImage(run.DEFAULT_ORIG), machine.PeImage(ours / 'iwd2r.exe')
+    pdb, map_path = str(ours / 'iwd2r.pdb'), str(ours / 'iwd2r.map')
+    publics = truth.parse_map((ours / 'iwd2r.map').read_text(errors='replace'))
+    sizes = {}
+    for line in args.sizes.read_text().split('\n') if args.sizes else ():
+        f = line.split('\t')
+        if len(f) > 3:
+            sizes[int(f[0], 16)] = int(f[3])
+    sigs = signatures(str(run.DEFAULT_ORIG), map_path)
+    cases = {a: p for a, _n, p in run.discover(HERE / 'cases')}
+    report = {}
+    for text in args.addrs:
+        va = int(text, 16)
+        sig = sigs[va]
+        if va in cases:
+            mod = run.load_case(cases[va].stem, cases[va])
+            table = mod.CASE
+        else:
+            table = case(va, sizes[va], sig.cls if sig.thiscall else None, sig.name)
+        if args.real:
+            table['real'] = tuple(table.get('real') or ()) + tuple(args.real.split(','))
+        if args.ret:
+            table['ret'] = args.ret
+        if args.skip:
+            table['skip'] = tuple(table.get('skip') or ()) + tuple(args.skip.split(','))
+        if sig.ours is None:
+            print(f'{va:#x} {sig.name}: not found once in our map')
+            report[text] = {'name': sig.name, 'status': 'nomap'}
+            continue
+        addrs = {'orig': va, 'ours': sig.ours, 'chitin_orig': 0x8CF6DC, 'base_orig': 0x8CF6D8}
+        for k in ('chitin_ours', 'base_ours'):
+            addrs[k] = run.resolve(table['extra'][k], machine, truth, publics, pe_u)
+        ctx = {'pdb': pdb}
+        if args.one:
+            inp = eval(args.one)
+            shared = settle(table, inp, pe_o, addrs, ctx)
+            for side, pe in (('orig', pe_o), ('ours', pe_u)):
+                m, w = assemble(table, side, inp, pe, addrs, ctx, shared)
+                m.start()
+                print(side, m.error, 'bad', hex(getattr(w, 'bad', 0)), 'fix', shared.fix if side == 'orig' else '')
+                for c in m.calls + [m.terminated]:
+                    print('   ', c[:2] if c else '')
+                print('    globals', [(hex(a), n, hex(v)) for a, n, v in w.globals][:10])
+            continue
+        seen, keep, tally, shown, plain = set(), [], {}, 0, []
+        fixed, dom = eval(args.set), eval(args.dom)
+        rng = random.Random(va)
+        dic = immediates(str(run.DEFAULT_ORIG), va, table['size']) or (0, 1)
+        corpus = [{'seed': s, 'set': dict(fixed)} for s in range(args.seeds)]
+        tried = 0
+        while corpus and tried < args.seeds + args.rounds:
+            inp = corpus.pop(0)
+            for key, values in dom.items():
+                if inp['set'].get(key) not in values:
+                    inp['set'][key] = rng.choice(values)
+            tried += 1
+            cover = set()
+            try:
+                shared = settle(table, inp, pe_o, addrs, ctx)
+                probe, world = _NOW['last']
+                m, w = assemble(table, 'orig', inp, pe_o, addrs, ctx, shared)
+                import unicorn
+                m.uc.hook_add(unicorn.UC_HOOK_BLOCK,
+                              lambda _u, a, _s, _d: cover.add(a), begin=va, end=va + table['size'])
+                buf = io.StringIO()
+
+                def b(side, _i, pe, _m=m, _sh=shared):
+                    return _m if side == 'orig' else assemble(table, side, inp, pe, addrs, ctx, _sh)[0]
+                with contextlib.redirect_stdout(buf):
+                    verdict = machine.run_case('s', b, inp, pe_o, pe_u, returns='void')
+                if m.terminated:
+                    verdict += '(assert)'
+                if (m.error or probe.error) and getattr(w, 'bad', None) is not None and not 0x10000 <= w.bad < 0xFFFFFF00:
+                    verdict = 'NULL'             # the original itself faults: no contract
+            except Exception as e:
+                verdict, buf = 'ERROR', io.StringIO(f'\n{type(e).__name__}: {e}')
+                if os.environ.get('WORLD_TRACE'):
+                    raise
+            tally[verdict] = tally.get(verdict, 0) + 1
+            new = cover - seen
+            if verdict in ('EQUAL', 'EQUAL(state)') and len(plain) < 40:
+                plain.append((inp, len(m.calls)))
+            if new and verdict not in ('ERROR', 'NULL'):
+                seen |= cover
+                keep.append((inp, verdict, cover))
+                labels = read_labels(world)
+                for _ in range(max(6, args.rounds // 12)):
+                    if not labels:
+                        break
+                    s = dict(inp['set'])
+                    for key, t in rng.sample(labels, min(len(labels), rng.choice((1, 1, 2, 3)))):
+                        s[key] = mutate(rng, t, dic)
+                    corpus.append({'seed': inp['seed'], 'set': s})
+            elif keep and len(corpus) == 0 and tried < args.seeds + args.rounds:
+                base = rng.choice(keep)[0]
+                corpus.append({'seed': rng.randrange(1000), 'set': dict(base['set'])})
+            if verdict not in ('EQUAL', 'EQUAL(state)', 'EQUAL(assert)', 'NULL') and shown < args.show:
+                shown += 1
+                print(f'  {verdict} {inp}')
+                for line in buf.getvalue().split('\n')[1:18]:
+                    if ('icount' not in line or 'ERROR' in line) and 'ret:' not in line:
+                        print('   ', line[:420])
+        blocks = leaders(str(run.DEFAULT_ORIG), va, table['size'])
+        miss = sorted(blocks - seen)
+        print(f'{va:#x} {sig.name} size={table["size"]}: {tally} blocks {len(blocks & seen)}/{len(blocks)}'
+              f' missed {" ".join("%x" % x for x in miss[:14])}')
+        report[text] = {'name': sig.name, 'tally': tally, 'blocks': [len(blocks & seen), len(blocks)],
+                        'sets': [k for k, v, _c in keep if v.startswith('EQUAL')]}
+        if args.emit and set(tally) <= {'EQUAL', 'EQUAL(state)', 'EQUAL(assert)', 'NULL'} | set(args.allow.split(',')):
+            def cover_of(inp):
+                cover = set()
+                shared = settle(table, inp, pe_o, addrs, ctx)
+                m, _w = assemble(table, 'orig', inp, pe_o, addrs, ctx, shared)
+                m.uc.hook_add(unicorn.UC_HOOK_BLOCK, lambda _u, a, _s, _d: cover.add(a),
+                              begin=va, end=va + table['size'])
+                m.start()
+                return cover
+            write_case(table, args, keep, plain, blocks, seen, cover_of)
+    if args.json:
+        args.json.write_text(repr(report))
+
+
+def write_case(table, args, keep, plain, blocks, seen, cover_of):
+    """tools/emu/cases/cXXXXXX.py: the fewest of the found sets that together
+    reach what all of them reached, and the two busiest plain draws."""
+    pool = [(i, c & blocks) for i, v, c in keep if v in ('EQUAL', 'EQUAL(state)', 'EQUAL(assert)')]
+    want, got, picked = set().union(*(c for _i, c in pool)) if pool else set(), set(), []
+    while got != want:
+        inp, cover = max(pool, key=lambda p: (len(p[1] - got), -len(p[0]['set'])))
+        got |= cover
+        picked.append((inp, cover))
+    sets = []
+    for inp, cover in picked:
+        for key in list(inp['set']):
+            if key in eval(args.dom) or key in eval(args.set):
+                continue
+            less = {'seed': inp['seed'], 'set': {k: v for k, v in inp['set'].items() if k != key}}
+            if cover <= cover_of(less):
+                inp = less
+        sets.append(inp)
+    for inp, _n in sorted(plain, key=lambda p: -p[1]):
+        if len(sets) >= len(picked) + 2:
+            break
+        if inp not in sets:
+            sets.append(inp)
+    va = table['exe']
+    out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
+           f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
+           'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret') if table.get(k))
+    out += [f'CASE = world.case(0x{va:X}, {table["size"]}, {table["object"]!r}, {table["name"]!r}{more})', '', 'SETS = {']
+    for i, inp in enumerate(sets):
+        body = f"{{'seed': {inp['seed']}"
+        if inp['set']:
+            body += ", 'set': {" + ', '.join(f'{k!r}: {v!r}' for k, v in inp['set'].items()) + '}'
+        line = f"    'draw-{i}': {body}}},"
+        if len(line) > 110 and inp['set']:
+            line = f"    'draw-{i}': {{'seed': {inp['seed']}, 'set': {{\n" + \
+                ''.join(f'        {k!r}: {v!r},\n' for k, v in inp['set'].items()) + '    }},'
+        out.append(line)
+    out += ['}', '', '', 'def build(side, inp, pe, addrs, ctx):',
+            '    return world.build(CASE, side, inp, pe, addrs, ctx)', '']
+    (args.emit / f'c{va:x}.py').write_text('\n'.join(out))
+    print(f'    wrote c{va:x}.py: {len(sets)} sets, {len(got)}/{len(blocks)} blocks')
+
+
+def read_labels(w):
+    out = {}
+    for addr, _size in w.reads:
+        k = (addr - OBJ_LO) // OBJ_STEP
+        label, typ, base = w.sh.object(k)
+        off = addr - base
+        if typ in headers():
+            for o, n, t, path in leaves_of(typ):
+                if o <= off < o + n:
+                    if LISTS.match(t):
+                        out[f'{label}.{path}.count'] = 'count'
+                    elif VECTOR.match(t):
+                        out[f'{label}.{path}.count'] = 'count'
+                    elif n <= 4 and not t.endswith('*') and not re.search(r'(Share|Deny)#\d+\.out2$', label + path[4:]):
+                        out[f'{label}.{path}'] = 'row' if ROW.search(path) else \
+                            'travel' if path == 'field_142' else t
+                    elif t.endswith('*') and not World.NEVER_NULL.search(f'{label}.{path}'):
+                        out[f'{label}.{path}'] = 'null'
+                    break
+        elif not typ.startswith('node:'):
+            out[f'{label}.{off:#x}'] = typ
+    for name, n in w.count.items():
+        if name in ('iat', 'new'):
+            continue
+        short = name.split('::')[-1] if '->' not in name else name
+        for k in range(n):
+            out[f'{short}#{k}.ret'] = 'BOOL' if re.match(r'(.*->)?(Is|Can|Has)[A-Z]', short) else 'any'
+    sig = w.sigs[w.case['exe']]
+    for i, p in enumerate(sig.params):
+        if stack_dwords(p) == 1 and not p.endswith(('*', '&')) and p != 'CString':
+            out[f'arg{i}'] = p
+    return sorted(out.items())
+
+
+ROW = re.compile(r'\b(m_nTop\w+|field_1852)$')            # the first row a list shows: never below 0
+
+
+def mutate(rng, t, dic):
+    if t == 'travel':
+        return 1 + rng.randrange(12)
+    if t == 'row':
+        return rng.randrange(20)
+    if t == 'count':
+        return rng.randrange(4)
+    if t == 'null':
+        return rng.choice((0, None))
+    if t in ('BOOL', 'BOOLEAN'):
+        return rng.randrange(2)
+    return rng.choice((0, 1, 2, 3, rng.randrange(12), rng.choice(dic), rng.choice(dic), rng.choice(dic)))
+
+
+@memo
+def leaders(path, va, size):
+    """Basic-block starts reachable by direct flow (jump tables followed)."""
+    md, read = exe_code(path)
+    todo, seen, blocks = [va], set(), set()
+    end = va + size
+    while todo:
+        at = todo.pop()
+        if at in blocks or not va <= at < end:
+            continue
+        blocks.add(at)
+        for ins in md.disasm(read(at, end - at), at):
+            if ins.address in seen:
+                break
+            seen.add(ins.address)
+            mn = ins.mnemonic
+            if mn == 'ret':
+                break
+            if mn == 'jmp' and not ins.op_str.startswith('0x'):
+                m = re.search(r'\*4 \+ (0x[0-9a-f]+)\]', ins.op_str)
+                if m:
+                    t = int(m[1], 16)
+                    while True:
+                        v = struct.unpack('<I', read(t, 4))[0]
+                        if not va <= v < end:
+                            break
+                        todo.append(v)
+                        t += 4
+                break
+            if mn.startswith('j'):
+                todo.append(int(ins.op_str, 16))
+                if mn == 'jmp':
+                    break
+                todo.append(ins.address + ins.size)
+                break
+            if mn == 'call':
+                todo.append(ins.address + ins.size)
+                break
+    return blocks
+
+
+if __name__ == '__main__':
+    sys.path.insert(0, str(HERE))
+    sys.path.insert(0, str(HERE.parent))
+    import world                      # the module the cases import, not __main__
+    sys.exit(world.search(sys.argv[1:]))
