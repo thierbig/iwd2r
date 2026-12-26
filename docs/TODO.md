@@ -9,11 +9,11 @@ The open work on iwd2r as a list anyone can pick from, people and coding agents 
 - bartschneider: `CGameSprite*`, `CGameEffect*`, `IcewindCGameEffect*`, `CPersistantEffect*`, `CScreen*`, `CUIControl*`, `CInfButtonArray*`/`CButtonArray_*`, `CRuleTables`, `CDerivedStats`, `CInfGame`, `CAIObjectType`, `CItem`, `CStore`, `CTimerWorld`, the multiplayer screen (0x640000-0x652E50), the animation types ([#337](https://github.com/thierbig/iwd2r/issues/337)) and world objects and sound ([#338](https://github.com/thierbig/iwd2r/issues/338)).
 - The maintainer's automated lane is working through the rest; check the latest landings on `main` before picking a class.
 
-Status as of 2026-12-26: 87.5% of functions recovered, 76.8% verified against the original ([Recovery status](../README.md#recovery-status)).
+Status as of 2026-12-26: 87.5% of functions recovered, 84.7% verified against the original ([Recovery status](../README.md#recovery-status)).
 
 ## Engine: verification (project 3, the bulk of the work)
 
-- **T1. Upgrade readings to running cases.** 952 recovered functions rest on a reading of the disassembly only (`kind: read-only` in `docs/evidence/`). Pick a class outside the reserved lanes, write an emulator or oracle case per function, flip the evidence, and fix what the case shows. List them with `grep -l "^kind: read-only" docs/evidence/*.md`. Between 1 function in 15 and 1 in 8 turns out wrong, so this is where most bugs are found.
+- **T1. Upgrade readings to running cases.** 248 recovered functions rest on a reading of the disassembly only (`kind: read-only` in `docs/evidence/`). Pick a class outside the reserved lanes, write an emulator or oracle case per function, flip the evidence, and fix what the case shows. List them with `grep -l "^kind: read-only" docs/evidence/*.md`. Between 1 function in 15 and 1 in 8 turns out wrong, so this is where most bugs are found.
 - **T2. Message layer: closed 2026-12-25.** All four areas ([#340](https://github.com/thierbig/iwd2r/issues/340)-[#343](https://github.com/thierbig/iwd2r/issues/343)) are verified.
 - **T3. New scenarios.** 43 recorded scenarios replay identically today, all early-game. Record new ones in the original and replay them in ours: later chapters, more spells and creatures, dialogs with branches, traps, resting, chapter transitions. See [verification.md](verification.md).
 

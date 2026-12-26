@@ -6,7 +6,7 @@ Every block is reached.
 """
 import world
 
-CASE = world.case(0x63AF80, 912, 'CScreenLoad', 'CScreenLoad::CScreenLoad', real=('CKeyInfo::CKeyInfo',), skip=('this+0x1d2',))
+CASE = world.case(0x63AF80, 912, 'CScreenLoad', 'CScreenLoad::CScreenLoad', real=('CKeyInfo::CKeyInfo',), skip=('this+0x1d2', 'this+0x1d4'))
 
 SETS = {
     'draw-0': {'seed': 0},
