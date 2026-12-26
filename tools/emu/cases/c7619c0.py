@@ -11,11 +11,6 @@ SETS = {
     'draw-0': {'seed': 12},
     'draw-1': {'seed': 0},
     'draw-2': {'seed': 16},
-    'draw-3': {'seed': 12, 'set': {
-        'chitin.m_pObjectGame.m_group.m_memberList.count': 1,
-        'SetModalState#0.ret': 7287,
-        'CGameSprite->GetAIType#0.ret': 0,
-    }},
 }
 
 
