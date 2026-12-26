@@ -27,9 +27,12 @@
 #include "CVidPoly.h"
 #include "CWeather.h"
 #include "engine_world.h"
+#include "render/world_zoom.h"
 #include "render_surfaces.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -1684,4 +1687,94 @@ TEST_CASE("creature render: a door tile without a secondary one keeps its pictur
     const Difference difference = Compare(before, after, scope.Screen(), rTile);
     INFO("changed " << difference.changed);
     CHECK(difference.changed < 200);
+}
+
+// The camera zoom (render/world_zoom.h): the pointer over a creature finds it
+// at every zoom, and what the game's rules read of the view is what it was.
+TEST_CASE("creature render: the pointer finds the same creature at every zoom", "[render][zoom][data]")
+{
+    namespace world_zoom = render::world_zoom;
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CGameArea* pArea = world.pArea;
+    CInfinity* pInfinity = pArea->GetInfinity();
+    const CPoint pos = world.pCharacter->GetPos();
+    CGameSprite* pWolf = AddCreature(pArea, "12WOLF", CPoint(pos.x + 110, pos.y + 50));
+    REQUIRE(pWolf != NULL);
+    pWolf->m_canBeSeen = CGameObject::VISIBLE_DELAY + 10;
+    pWolf->m_baseStats.field_294 = 0;
+
+    AreaScope scope(pArea);
+    REQUIRE(scope.Ok());
+    scope.CentreOn(CPoint(pos.x + 30, pos.y + 20));
+    const CRect rPlain = pInfinity->GetPlainView();
+    const CRect rScreen = pInfinity->rViewPort;
+
+    // The world's surface needs the video's DirectDraw, which no test opens.
+    IDirectDraw* pDirectDraw = NULL;
+    REQUIRE(DirectDrawCreate(NULL, &pDirectDraw, NULL) == DD_OK);
+    IDirectDraw2* const pVideoBefore = g_pChitin->cVideo.m_pDirectDraw2;
+    REQUIRE(pDirectDraw->QueryInterface(IID_IDirectDraw2, reinterpret_cast<LPVOID*>(&g_pChitin->cVideo.m_pDirectDraw2)) == DD_OK);
+    const CPoint pointerBefore = g_pChitin->m_ptPointer;
+    CScreenWorld* const pWorld = g_pBaldurChitin->m_pEngineWorld;
+
+    for (const double zoom : { 0.5, 0.75, 1.0, 1.5 }) {
+        INFO("zoom " << zoom);
+        world_zoom::SetRange(true, std::min(zoom, 1.0), std::max(zoom, 1.0));
+        if (zoom != 1.0) {
+            g_pChitin->m_ptPointer = CPoint(CVideo::SCREENWIDTH / 2, CVideo::SCREENHEIGHT / 2 - 40);
+            CHECK(world_zoom::OnWheel(*pWorld, zoom > 1, 20));
+            for (int i = 0; i < 2; i++) {
+                world_zoom::Frame frame(pArea, scope.VidMode());
+                Sleep(200);
+            }
+            CHECK(world_zoom::Zoom(*pInfinity) == zoom);
+            CHECK(pInfinity->GetScreenView() == rScreen);
+        } else {
+            CHECK_FALSE(world_zoom::Zoomed(*pInfinity));
+        }
+        const auto on = [&](const CPoint& pt) {
+            return CPoint(rScreen.left + static_cast<int>(std::lround((pt.x - pInfinity->m_ptCurrentPosExact.x / 10000.0) * zoom)),
+                rScreen.top + static_cast<int>(std::lround((pt.y - pInfinity->m_ptCurrentPosExact.y / 10000.0) * zoom)));
+        };
+        for (CGameSprite* pSprite : { world.pCharacter, pWolf }) {
+            const CPoint ptWorld(pSprite->GetPos().x, pSprite->GetPos().y - 10);
+            const CPoint pt = pInfinity->GetWorldCoordinates(on(ptWorld));
+            CHECK(std::abs(pt.x - ptWorld.x) <= 2);
+            CHECK(std::abs(pt.y - ptWorld.y) <= 2);
+            CHECK(pSprite->IsOver(pt));
+            CHECK_FALSE((pSprite == pWolf ? world.pCharacter : pWolf)->IsOver(pt));
+        }
+        // The wheel turned over the middle column: the rules' view is the
+        // same across.
+        if (zoom != 1.0) {
+            const CRect rNow = pInfinity->GetPlainView();
+            CHECK(rNow.Width() == rPlain.Width());
+            CHECK(rNow.Height() == rPlain.Height());
+            CHECK(rNow.left == rPlain.left);
+        }
+        // A save's picture: zoom 1 for as long as it takes.
+        {
+            const world_zoom::Plain plain(pInfinity);
+            CHECK(pInfinity->rViewPort == rScreen);
+            CHECK_FALSE(world_zoom::Zoomed(*pInfinity));
+        }
+        CHECK(world_zoom::Zoomed(*pInfinity) == (zoom != 1.0));
+        world_zoom::Forget(*pInfinity);
+        pInfinity->rViewPort = rScreen;
+        scope.CentreOn(CPoint(pos.x + 30, pos.y + 20));
+    }
+
+    world_zoom::SetRange(false, 1, 1);
+    g_pChitin->m_ptPointer = pointerBefore;
+    g_pChitin->cVideo.m_pDirectDraw2->Release();
+    g_pChitin->cVideo.m_pDirectDraw2 = pVideoBefore;
+    pDirectDraw->Release();
 }

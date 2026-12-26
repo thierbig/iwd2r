@@ -4535,6 +4535,8 @@ void CGameSprite::OnLightningStrike()
     rView.top = m_pArea->GetInfinity()->nNewY;
     rView.right = m_pArea->GetInfinity()->nNewX + m_pArea->GetInfinity()->rViewPort.Width();
     rView.bottom = m_pArea->GetInfinity()->nNewY + m_pArea->GetInfinity()->rViewPort.Height();
+    // DEVIATION: Without the camera zoom.
+    m_pArea->GetInfinity()->Unzoom(rView);
 
     BYTE nProb = 30;
 
@@ -8725,6 +8727,8 @@ void CGameSprite::Marshal(CSavedGamePartyCreature& partyCreature, BOOLEAN bNetwo
         INT x;
         INT y;
         m_pArea->GetInfinity()->GetViewPosition(x, y);
+        // DEVIATION: Without the camera zoom.
+        m_pArea->GetInfinity()->Unzoom(x, y);
         partyCreature.m_posViewX = static_cast<WORD>(x);
         partyCreature.m_posViewY = static_cast<WORD>(y);
     } else {
@@ -13817,6 +13821,8 @@ BOOLEAN CGameSprite::DoAIUpdate(BOOLEAN active, LONG counter)
                         rView.top = cInfinity.nCurrentY;
                         rView.right = cInfinity.rViewPort.right - cInfinity.rViewPort.left + cInfinity.nCurrentX;
                         rView.bottom = cInfinity.rViewPort.bottom - cInfinity.rViewPort.top + cInfinity.nCurrentY;
+                        // DEVIATION: Without the camera zoom.
+                        cInfinity.Unzoom(rView, true);
 
                         CRect rIntersect;
                         IntersectRect(&rIntersect, &rSprite, &rView);
@@ -16597,6 +16603,8 @@ void CGameSprite::ProcessAI()
                 INT y;
                 m_pArea->GetInfinity()->GetViewPosition(x, y);
                 rView.OffsetRect(x, y);
+                // DEVIATION: Without the camera zoom.
+                m_pArea->GetInfinity()->Unzoom(rView);
                 if (!rView.PtInRect(m_pos)) {
                     field_550++;
                     bProcess = FALSE;
@@ -17006,6 +17014,8 @@ void CGameSprite::ProcessAI()
                         INT y;
                         m_pArea->GetInfinity()->GetViewPosition(x, y);
                         rView.OffsetRect(x, y);
+                        // DEVIATION: Without the camera zoom.
+                        m_pArea->GetInfinity()->Unzoom(rView);
                         if (!rView.PtInRect(m_pos)) {
                             field_550++;
                             bProcess = FALSE;
@@ -22146,6 +22156,8 @@ BOOL CGameSprite::Hit(CGameSprite* target, CItem* curWeapon, SHORT nAbility, BOO
                 INT y;
                 m_pArea->GetInfinity()->GetViewPosition(x, y);
                 rViewPort.OffsetRect(x, y);
+                // DEVIATION: Without the camera zoom.
+                m_pArea->GetInfinity()->Unzoom(rViewPort);
 
                 if (rViewPort.PtInRect(m_pos)
                     && pGame->GetCharacterPortraitNum(m_id) != -1) {
@@ -25753,6 +25765,8 @@ SHORT CGameSprite::RandomWalk()
             INT nViewY;
             m_pArea->m_cInfinity.GetViewPosition(nViewX, nViewY);
             rView.OffsetRect(nViewX, nViewY);
+            // DEVIATION: Without the camera zoom, below too.
+            m_pArea->m_cInfinity.Unzoom(rView);
             if (!rView.PtInRect(m_pos)) {
                 goto noTarget;
             }
@@ -25761,6 +25775,7 @@ SHORT CGameSprite::RandomWalk()
         int nWalk = rand() % 2;
 
         CRect rBounds(m_pArea->m_cInfinity.rViewPort);
+        m_pArea->m_cInfinity.Unzoom(rBounds);
         int nWidth = rBounds.Width();
         int nHeight = rBounds.Height();
         if (m_huntingRange != 0 && static_cast<int>(m_huntingRange) * 2 < nWidth) {
@@ -25908,6 +25923,8 @@ SHORT CGameSprite::RandomWalkContinuous()
     AddAction(action);
 
     CRect rBounds(m_pArea->m_cInfinity.rViewPort);
+    // DEVIATION: Without the camera zoom.
+    m_pArea->m_cInfinity.Unzoom(rBounds);
     int nWidth = rBounds.Width();
     int nHeight = rBounds.Height();
     if (m_huntingRange != 0 && static_cast<int>(m_huntingRange) * 2 < nWidth) {

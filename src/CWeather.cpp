@@ -1018,6 +1018,8 @@ void CRainStorm::AsynchronousUpdate()
                 pArea->GetInfinity()->nNewY,
                 pArea->GetInfinity()->nNewX + pArea->GetInfinity()->rViewPort.Width(),
                 pArea->GetInfinity()->nNewY + pArea->GetInfinity()->rViewPort.Height());
+            // DEVIATION: Without the camera zoom.
+            pArea->GetInfinity()->Unzoom(rNewWorldViewPort);
 
             CRect rOld(m_rOldWorldViewPort.left << CParticle::RESOLUTION_INC,
                 m_rOldWorldViewPort.top << CParticle::RESOLUTION_INC,
@@ -1146,6 +1148,8 @@ void CSnowStorm::AsynchronousUpdate()
                 pArea->GetInfinity()->nNewY,
                 pArea->GetInfinity()->nNewX + pArea->GetInfinity()->rViewPort.Width(),
                 pArea->GetInfinity()->nNewY + pArea->GetInfinity()->rViewPort.Height());
+            // DEVIATION: Without the camera zoom.
+            pArea->GetInfinity()->Unzoom(rNewWorldViewPort);
 
             CRect rOld(m_rOldWorldViewPort.left << CParticle::RESOLUTION_INC,
                 m_rOldWorldViewPort.top << CParticle::RESOLUTION_INC,

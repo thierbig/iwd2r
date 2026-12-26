@@ -19,6 +19,7 @@
 #include "render/api.h"
 #include "render/hd_map.h"
 #include "render/smooth_creatures.h"
+#include "render/world_zoom.h"
 
 // 0x851928
 const DWORD CInfTileSet::USE_COLORKEY = 1;
@@ -1123,6 +1124,9 @@ CInfinity::CInfinity()
 // 0x5CC710
 CInfinity::~CInfinity()
 {
+    // DEVIATION: The camera zoom (render/world_zoom.h) lets go of the area.
+    render::world_zoom::Forget(*this);
+
     if (bWEDDemanded) {
         FreeWED();
     }
@@ -1838,6 +1842,11 @@ CPoint CInfinity::GetWorldCoordinates(const CPoint& ptScreen)
 {
     CPoint ptWorld;
 
+    // DEVIATION: The camera zoom (render/world_zoom.h).
+    if (render::world_zoom::Zoomed(*this)) {
+        return render::world_zoom::WorldAt(*this, ptScreen);
+    }
+
     // 0x5CDFCC/CE cmp x,rViewPort.left + jl, 0x5CDFD0/D3 cmp
     // x,rViewPort.right + jg, 0x5CDFDD cmp y,rViewPort.top + jl,
     // 0x5CDFDF/E2 cmp y,rViewPort.bottom + jg: the body rejects only
@@ -2336,7 +2345,7 @@ BOOL CInfinity::SetViewPort(const CRect& rRect)
     }
 
     // DEVIATION: The world goes on beside the panels, see GetClearView.
-    rViewPort = iwd2r::BesidePanels(rRect, true);
+    rViewPort = render::world_zoom::Resized(*this, iwd2r::BesidePanels(rRect, true));
 
     if ((nCurrentX != m_ptScrollDest.x || nCurrentY != m_ptScrollDest.y)
         && (m_ptScrollDest.x != -1 || m_ptScrollDest.y != -1)) {
@@ -2354,12 +2363,51 @@ BOOL CInfinity::SetViewPort(const CRect& rRect)
 
 CRect CInfinity::GetClearView() const
 {
-    return iwd2r::AbovePanels(rViewPort);
+    return render::world_zoom::Zoomed(*this) ? render::world_zoom::ClearView(*this) : CRect(iwd2r::AbovePanels(rViewPort));
+}
+
+CRect CInfinity::GetScreenView() const
+{
+    return render::world_zoom::ScreenView(*this);
+}
+
+CRect CInfinity::GetScreenClearView() const
+{
+    return iwd2r::AbovePanels(GetScreenView());
+}
+
+CRect CInfinity::GetPlainView(bool bDrawn) const
+{
+    return render::world_zoom::PlainView(*this, bDrawn);
+}
+
+void CInfinity::Unzoom(CRect& rView, bool bDrawn) const
+{
+    if (render::world_zoom::Zoomed(*this)) {
+        rView = GetPlainView(bDrawn);
+    }
+}
+
+void CInfinity::Unzoom(INT& x, INT& y) const
+{
+    if (render::world_zoom::Zoomed(*this)) {
+        x = GetPlainView().left;
+        y = GetPlainView().top;
+    }
+}
+
+void CInfinity::DragCorner(CRect& rSelect, const CPoint& ptScreen) const
+{
+    if (render::world_zoom::Zoomed(*this)) {
+        const CPoint pt = render::world_zoom::NearestWorldAt(*this, ptScreen);
+        rSelect.right = pt.x;
+        rSelect.bottom = pt.y;
+    }
 }
 
 bool CInfinity::IsOnPanels(const CPoint& ptScreen) const
 {
-    return iwd2r::IsOnWorldPanels(rViewPort, ptScreen);
+    return iwd2r::IsOnWorldPanels(GetScreenView(), ptScreen);
 }
 
 // 0x5CEDE0
@@ -2383,10 +2431,13 @@ BOOL CInfinity::PostRender(CVidMode* pNewVidMode, int a2, CSearchBitmap* pVisibi
             nCurrentX + rViewPort.Width(),
             nCurrentY + rViewPort.Height());
 
-        pRainStorm->Render(pVidMode,
-            a2,
-            rClip,
-            rgbRainColor);
+        // DEVIATION: The storm repeats itself over a zoomed view.
+        for (const CRect& rPart : render::world_zoom::WeatherViews(*this, rClip)) {
+            pRainStorm->Render(pVidMode,
+                a2,
+                rPart,
+                rgbRainColor);
+        }
     }
 
     if (nCurrentSnowLevel != 0 && pSnowStorm->IsInitialized()) {
@@ -2397,10 +2448,13 @@ BOOL CInfinity::PostRender(CVidMode* pNewVidMode, int a2, CSearchBitmap* pVisibi
             nCurrentX + rViewPort.Width(),
             nCurrentY + rViewPort.Height());
 
-        pSnowStorm->Render(pVidMode,
-            a2,
-            rClip,
-            rgbSnowColor);
+        // DEVIATION: The storm repeats itself over a zoomed view.
+        for (const CRect& rPart : render::world_zoom::WeatherViews(*this, rClip)) {
+            pSnowStorm->Render(pVidMode,
+                a2,
+                rPart,
+                rgbSnowColor);
+        }
     }
 
     if (bRenderCallLightning) {
@@ -3424,7 +3478,9 @@ BOOL CInfinity::InitViewPort(const CRect& rRect)
     nOffsetX = rRect.left;
     nOffsetY = rRect.top;
 
-    // DEVIATION: The world goes on beside the panels, see GetClearView.
+    // DEVIATION: The world goes on beside the panels, see GetClearView, and a
+    // view set up anew is not zoomed (render/world_zoom.h).
+    render::world_zoom::Forget(*this);
     rViewPort = iwd2r::BesidePanels(rRect, false);
 
     EnterCriticalSection(&(m_pArea->field_1FC));
@@ -3514,8 +3570,10 @@ BOOL CInfinity::SetViewPosition(INT x, INT y, BOOLEAN bSetExactScale)
         m_ptCurrentPosExact.x = 0;
     }
 
-    if (x > nAreaX - rViewPort.Width()) {
-        x = nAreaX - rViewPort.Width();
+    // DEVIATION: GetClearView for the width too, which is rViewPort's without
+    // the camera zoom.
+    if (x > nAreaX - GetClearView().Width()) {
+        x = nAreaX - GetClearView().Width();
         if (x < 0) {
             // exe 0x5D1264: sar ecx,1 -- arithmetic shift (floor), not
             // truncating division; odd negative bounds round down.
@@ -3534,7 +3592,9 @@ BOOL CInfinity::SetViewPosition(INT x, INT y, BOOLEAN bSetExactScale)
     if (y > nAreaY - GetClearView().Height()) {
         y = nAreaY - GetClearView().Height();
         if (y < 0) {
-            y = 0;
+            // DEVIATION: A map that is lower than a zoomed view is in its
+            // middle, as one that is narrower.
+            y = render::world_zoom::Zoomed(*this) ? y >> 1 : 0;
         }
         m_ptCurrentPosExact.y = 10000 * y;
     }

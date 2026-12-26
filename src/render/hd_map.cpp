@@ -45,6 +45,8 @@ namespace {
     };
 
     std::vector<Noted> g_noted;
+    bool g_skip = false;
+    bool g_skipNext = false;
     COLORREF g_tint = 0;
     COLORREF g_add = 0;
     std::map<std::pair<std::string, int>, std::shared_ptr<const Original>> g_originals;
@@ -115,8 +117,12 @@ namespace {
 
 }
 
+void SkipPass() { g_skipNext = true; }
+
 void BeginFrame()
 {
+    g_skip = g_skipNext;
+    g_skipNext = false;
     if (platform::map_layer::Drawing()) {
         g_noted.clear();
         platform::map_layer::World().Clear();
@@ -126,7 +132,7 @@ void BeginFrame()
 
 void Note(CInfTileSet& tiles, INT nSurface, INT nTile, INT x, INT y, const RECT& rDest)
 {
-    if (!platform::map_layer::Drawing() || nSurface != CVIDINF_SURFACE_BACK || g_pChitin->cVideo.m_nBpp != 32) {
+    if (g_skip || !platform::map_layer::Drawing() || nSurface != CVIDINF_SURFACE_BACK || g_pChitin->cVideo.m_nBpp != 32) {
         return;
     }
     CResInfTile* const pRes = tiles.m_pResTiles[nTile];
@@ -148,7 +154,7 @@ void Note(CInfTileSet& tiles, INT nSurface, INT nTile, INT x, INT y, const RECT&
 
 void EndTiles(CVidMode* pVidMode)
 {
-    if (!platform::map_layer::Drawing()) {
+    if (g_skip || !platform::map_layer::Drawing()) {
         return;
     }
     platform::map_layer::Layer& layer = platform::map_layer::World();

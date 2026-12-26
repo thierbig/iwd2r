@@ -1449,6 +1449,8 @@ int CSpawn::ExecuteSpawn(CGameArea* pArea)
         pInfinity->nCurrentY,
         pInfinity->rViewPort.right - pInfinity->rViewPort.left + pInfinity->nCurrentX,
         pInfinity->rViewPort.bottom - pInfinity->rViewPort.top + pInfinity->nCurrentY);
+    // DEVIATION: Without the camera zoom.
+    pInfinity->Unzoom(rViewPort, true);
 
     if (SelectSpawnPoint(pArea, rViewPort, 0) <= 0) {
         return -1;
@@ -1662,6 +1664,8 @@ BOOL CSpawnPoint::IsInViewport(CGameArea* pArea)
     r.top = pArea->GetInfinity()->nCurrentY;
     r.right = r.left + pArea->GetInfinity()->rViewPort.Width();
     r.bottom = r.top + pArea->GetInfinity()->rViewPort.Height();
+    // DEVIATION: Without the camera zoom.
+    pArea->GetInfinity()->Unzoom(r, true);
 
     return r.PtInRect(mLocation);
 }
