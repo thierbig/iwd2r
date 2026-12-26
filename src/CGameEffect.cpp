@@ -8985,10 +8985,14 @@ CGameEffectAnimationChange::~CGameEffectAnimationChange()
 
             if (pSprite->GetArea() != NULL) {
                 if (pSprite->GetAnimation()->GetListType() != CGameObject::LIST_FLIGHT) {
-                    pSprite->GetArea()->m_search.RemoveObject(CPoint(pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX,
-                                                                  pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY),
-                        pSprite->GetAIType().m_nEnemyAlly,
-                        pSprite->GetAnimation()->GetPersonalSpace(),
+                    BYTE personalSpace = pSprite->GetAnimation()->GetPersonalSpace();
+                    BYTE enemyAlly = pSprite->GetAIType().m_nEnemyAlly;
+                    CPoint ptSearch;
+                    ptSearch.x = pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX;
+                    ptSearch.y = pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY;
+                    pSprite->GetArea()->m_search.RemoveObject(ptSearch,
+                        enemyAlly,
+                        personalSpace,
                         pSprite->field_54A8,
                         pSprite->field_7430);
                 }
@@ -9006,10 +9010,14 @@ CGameEffectAnimationChange::~CGameEffectAnimationChange()
 
             if (pSprite->GetArea() != NULL) {
                 if (pSprite->GetAnimation()->GetListType() != CGameObject::LIST_FLIGHT) {
-                    pSprite->GetArea()->m_search.AddObject(CPoint(pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX,
-                                                               pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY),
-                        pSprite->GetAIType().m_nEnemyAlly,
-                        pSprite->GetAnimation()->GetPersonalSpace(),
+                    BYTE personalSpace = pSprite->GetAnimation()->GetPersonalSpace();
+                    BYTE enemyAlly = pSprite->GetAIType().m_nEnemyAlly;
+                    CPoint ptSearch;
+                    ptSearch.x = pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX;
+                    ptSearch.y = pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY;
+                    pSprite->GetArea()->m_search.AddObject(ptSearch,
+                        enemyAlly,
+                        personalSpace,
                         pSprite->field_54A8,
                         pSprite->field_7430);
                 }
