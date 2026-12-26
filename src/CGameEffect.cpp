@@ -2203,6 +2203,15 @@ BOOL CGameEffect::CheckSave(CGameSprite* pSprite, BYTE* pFortitudeRoll, BYTE* pR
     }
 
     BYTE bSaved;
+#ifdef IWD2R_IWD2EE
+    // IWD2EE keeps its own flags in m_savingThrow, so most of its effects get
+    // here without a save type, where the original compares a dword with three
+    // unwritten bytes (the NOTE on nRoll above). Taken as zero, one roll in
+    // twenty would turn such an effect away; here they are taken as set.
+    if (::iwd2ee::g_iwd2eeActive && nSaveType == 0) {
+        nRoll |= 0x100;
+    }
+#endif
     if (nRoll == 20 || (nBonus >= nDC && nRoll != 1)) {
         bSaved = TRUE;
     } else {
