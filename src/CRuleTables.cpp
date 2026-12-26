@@ -3097,7 +3097,7 @@ void CRuleTables::GetClassStringGameSpy(BYTE nClass, DWORD nSpecialist, CString&
     switch (nClass) {
     case CAIOBJECTTYPE_C_BARBARIAN:
         // "Barbarian"
-        strClass = 10;
+        strClass = 40;
         break;
     case CAIOBJECTTYPE_C_BARD:
         // "Bard"
