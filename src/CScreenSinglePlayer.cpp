@@ -2378,6 +2378,10 @@ BOOL CScreenSinglePlayer::IsPortraitButtonClickable(INT nCharacterSlot)
 // 0x665340
 void CScreenSinglePlayer::OnPortraitButtonClick(INT nButton)
 {
+    if (!IsPortraitButtonClickable(nButton)) {
+        return;
+    }
+
     CSingleLock renderLock(&(GetManager()->field_36), FALSE);
     renderLock.Lock(INFINITE);
 
@@ -2528,8 +2532,8 @@ void CUIControlButtonSinglePlayerPortrait::SetPortrait(const CResRef& resRef)
 {
     if (m_portraitResRef != resRef) {
         m_portraitResRef = resRef;
-        InvalidateRect();
     }
+    InvalidateRect();
 }
 
 // 0x665AE0

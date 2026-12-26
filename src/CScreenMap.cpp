@@ -1717,7 +1717,7 @@ void CUIControlButtonMapAreaMap::RenderCharacters(const CRect& rClip)
             BYTE rc;
             do {
                 rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_charPositions[index].id,
-                    CGameObjectArray::THREAD_ASYNCH,
+                    CGameObjectArray::THREAD_1,
                     reinterpret_cast<CGameObject**>(&pSprite),
                     INFINITE);
             } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
@@ -1726,7 +1726,7 @@ void CUIControlButtonMapAreaMap::RenderCharacters(const CRect& rClip)
                 pSprite->RenderToMapScreen(rClip, m_charPositions[index].ptPos);
 
                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_charPositions[index].id,
-                    CGameObjectArray::THREAD_ASYNCH,
+                    CGameObjectArray::THREAD_1,
                     INFINITE);
             }
         }
@@ -2436,7 +2436,7 @@ void CUIControlButtonMapShowNotes::OnLButtonClick(CPoint pt)
 CUIControlButtonMapNote::CUIControlButtonMapNote(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, RBUTTON, 0)
 {
-    SetNeedMouseMove();
+    m_bNeedMouseMove = TRUE;
     field_666 = 0;
     field_668 = 0;
     m_nDisabledFrame = 0;

@@ -1000,7 +1000,7 @@ void CScreenJournal::CancelEngine()
 
 // 0x637BE0
 CUIControlButtonJournalScroll::CUIControlButtonJournalScroll(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
-    : CUIControlButton(panel, controlInfo, LBUTTON, 0)
+    : CUIControlButton(panel, controlInfo, LBUTTON, 1)
 {
 }
 
@@ -1027,7 +1027,7 @@ void CUIControlButtonJournalScroll::OnLButtonClick(CPoint pt)
         }
         break;
     case 4:
-        if (pJournal->m_nChapter <= CGameJournal::NUM_CHAPTERS - 1) {
+        if (pJournal->m_nChapter < CGameJournal::NUM_CHAPTERS - 1) {
             pJournal->m_nChapter++;
             pJournal->UpdateMainPanel();
             pJournal->PlayGUISound(CBaldurEngine::RESREF_SOUND_PRIESTSCROLL);
@@ -1036,7 +1036,7 @@ void CUIControlButtonJournalScroll::OnLButtonClick(CPoint pt)
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\infscreenjournal.cpp
         // __LINE__: 2006
-        UTIL_ASSERT(pJournal != NULL);
+        UTIL_ASSERT(FALSE);
     }
 }
 
