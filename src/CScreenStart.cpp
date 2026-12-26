@@ -213,11 +213,15 @@ void CScreenStart::UpdateMainPanel()
         pButton->SetEnabled(TRUE);
 
         pButton = static_cast<CUIControlButton*>(pPanel->GetControl(1));
-        pButton->SetText(FetchString(13728));
+        pButton->SetText(FetchString(13729));
         pButton->SetEnabled(TRUE);
 
         pButton = static_cast<CUIControlButton*>(pPanel->GetControl(2));
         pButton->SetText(FetchString(24110));
+        pButton->SetEnabled(TRUE);
+
+        pButton = static_cast<CUIControlButton*>(pPanel->GetControl(3));
+        pButton->SetText(FetchString(15416));
         pButton->SetEnabled(TRUE);
 
         break;

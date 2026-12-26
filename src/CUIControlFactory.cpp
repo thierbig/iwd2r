@@ -5291,7 +5291,7 @@ BOOL CUIControlButtonMultiPlayerPortrait::Render(BOOL bForce)
 
         // FIXME: Calls `GetBitCount` two times.
         if (vbPortrait.GetBitCount(FALSE) != 24 && vbPortrait.GetBitCount(FALSE) != 8) {
-            vbPortrait.SetResRef(CInfGame::SILHOUETTE_PORTRAIT_SM, TRUE, FALSE);
+            vbPortrait.SetResRef(CInfGame::SILHOUETTE_PORTRAIT_SM, TRUE, TRUE);
             vbPortrait.m_bDoubleSize = m_pPanel->m_pManager->m_bDoubleSize;
         }
 

@@ -42,8 +42,11 @@ CUIControlEdit::CUIControlEdit(CUIPanel* panel, UI_CONTROL_EDIT* controlInfo, in
     field_873 = 1;
 
     m_mosBackground.SetResRef(CResRef(controlInfo->refMosaic), FALSE, TRUE);
+    m_mosBackground.m_bDoubleSize = m_pPanel->m_pManager->m_bDoubleSize;
     m_mosTextFocusedBackground.SetResRef(CResRef(controlInfo->refMosaicTextFocused), FALSE, TRUE);
+    m_mosTextFocusedBackground.m_bDoubleSize = m_pPanel->m_pManager->m_bDoubleSize;
     m_mosTextUnFocusedBackground.SetResRef(CResRef(controlInfo->refMosaicTextUnFocused), FALSE, TRUE);
+    m_mosTextUnFocusedBackground.m_bDoubleSize = m_pPanel->m_pManager->m_bDoubleSize;
 
     // NOTE: Uninline.
     m_vcCursor.SetResRef(CResRef(controlInfo->refCursor), m_pPanel->m_pManager->m_bDoubleSize, FALSE, TRUE);
