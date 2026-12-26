@@ -1017,7 +1017,7 @@ class World:
 
     def pointer(self, v):
         """What a dword points at, by name; None for a plain number."""
-        if all(0x20 < b < 0x7F for b in struct.pack('<I', v & 0xFFFFFFFF)):
+        if all(0x20 < b < 0x7F for b in struct.pack('<I', v & 0xFFFFFFFF)) or v == 0x20455243:   # 'CRE '
             return None                        # four letters, not an address
         import lib_model
         import machine
