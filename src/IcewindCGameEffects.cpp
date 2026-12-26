@@ -1625,17 +1625,6 @@ BOOL IcewindCGameEffectDominate::ApplyEffect(CGameSprite* pSprite)
             if (rc == CGameObjectArray::SUCCESS) {
                 CGameSprite* pSourceSprite = static_cast<CGameSprite*>(pSource);
 
-                if (pSourceSprite->GetAIType().m_nEnemyAlly > CAIObjectType::EA_GOODCUTOFF) {
-                    nEnemyAlly = CAIObjectType::EA_ENEMY;
-                }
-
-                enemyTypeAI.Set(pSourceSprite->GetAIType().GetEnemyOf());
-
-                if (pGame->GetCharacterPortraitNum(pSprite->GetId()) != -1
-                    && pGame->GetCharacterPortraitNum(pSourceSprite->GetId()) != -1) {
-                    bPartyCharm = TRUE;
-                }
-
                 if (!Icewind586B70::Instance()->sub_586CF0(pSourceSprite, pSprite)) {
                     pGame->GetObjectArray()->ReleaseShare(m_sourceID,
                         CGameObjectArray::THREAD_ASYNCH,
@@ -1657,6 +1646,20 @@ BOOL IcewindCGameEffectDominate::ApplyEffect(CGameSprite* pSprite)
                     pSprite->GetId(),
                     pSprite->GetId());
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
+
+                // 0x56489d-0x564936: the enemy-allegiance pick, the enemy type
+                // and the party-charm check all follow the message, after the
+                // sub_586CF0 gate -- not before it.
+                if (pSourceSprite->GetAIType().m_nEnemyAlly > CAIObjectType::EA_GOODCUTOFF) {
+                    nEnemyAlly = CAIObjectType::EA_ENEMY;
+                }
+
+                enemyTypeAI.Set(pSourceSprite->GetAIType().GetEnemyOf());
+
+                if (pGame->GetCharacterPortraitNum(pSprite->GetId()) != -1
+                    && pGame->GetCharacterPortraitNum(pSourceSprite->GetId()) != -1) {
+                    bPartyCharm = TRUE;
+                }
 
                 type.m_nEnemyAlly = nEnemyAlly;
 
