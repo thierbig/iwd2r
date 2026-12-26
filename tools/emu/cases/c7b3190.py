@@ -7,7 +7,9 @@ import gfx_model as gm
 
 STUBS = {'Demand': (0x77EC60, '?Demand@CResBitmap@@QAEPAXXZ', 'thiscall', 0),
          'Release': (0x77F190, '?Release@CResBitmap@@QAEHXZ', 'thiscall', 0),
-         'Direct3d': (0x7C7070, '?RenderDirect3d@CVidBitmap@@QAEHHHABVCRect@@IE@Z', 'thiscall', 5)}
+         'Direct3d': (0x7C7070, '?RenderDirect3d@CVidBitmap@@QAEHHHABVCRect@@IE@Z', 'thiscall', 5),
+         # the HD pack's portraits, off without a pack
+         'Portrait': (None, '?Drawn@portrait_art@render@@YAXAAVCVidBitmap@@HHHABURECT@@I@Z', 'cdecl', 6)}
 CASE = gm.case(0x7B3190, '?RenderDirect@CVidBitmap@@QAEHHHHABVCRect@@IE@Z', 'CVidBitmap::RenderDirect',
                'u32', STUBS)
 IN = (0, 0, 64, 48)
@@ -50,6 +52,7 @@ def build(side, inp, pe, addrs, ctx):
     g.on('Demand', lambda this: (1, [this == res]))
     g.on('Release', lambda this: (1, [this == res]))
     g.on('Direct3d', lambda this, x, y, clip, fl, d: (7, [this == v, x, y, g.rd_rect(clip), hex(fl), d & 0xFF]))
+    g.on('Portrait', lambda *_: (0, None))
     m = g.start([1, *inp['at'], g.rect(inp['clip']), inp['flags'], inp['demanded']], this=v)
     lo, hi = v - gm.HEAP, v - gm.HEAP + 0x200
     m.heap_map = lambda off: gm.SCRATCH - gm.HEAP if lo <= off < hi else off
