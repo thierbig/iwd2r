@@ -1261,7 +1261,7 @@ static void MoveSpriteToArea(CGameArea* pArea,
 
                 pGame->UnselectAll();
             } else if (pOldArea == pArea) {
-                CRect rView = pArea->m_cInfinity.rViewPort;
+                CRect rView = pArea->m_cInfinity.GetClearView();
                 pArea->m_cInfinity.SetViewPosition(pos.x - rView.Width() / 2,
                     pos.y - rView.Height() / 2,
                     TRUE);

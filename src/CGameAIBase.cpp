@@ -3104,8 +3104,8 @@ SHORT CGameAIBase::MoveView(CPoint dest, int speed)
         dest.x = maxX;
     }
 
-    int maxY = pVisibleArea->GetInfinity()->rViewPort.top
-        - pVisibleArea->GetInfinity()->rViewPort.bottom
+    int maxY = pVisibleArea->GetInfinity()->GetClearView().top
+        - pVisibleArea->GetInfinity()->GetClearView().bottom
         + pVisibleArea->GetInfinity()->nAreaY;
     if (dest.y > maxY) {
         dest.y = maxY;
@@ -3153,7 +3153,7 @@ SHORT CGameAIBase::MoveViewPoint()
 {
     CPoint dest(m_curAction.m_dest);
 
-    CRect viewPort(GetArea()->GetInfinity()->rViewPort);
+    CRect viewPort(GetArea()->GetInfinity()->GetClearView());
     // exe halves with a bare arithmetic shift (0x45f604 sub edx,eax;
     // 0x45f60c sar edx,1 for Width, 0x45f60a sub eax,ecx; 0x45f60e
     // sar eax,1 for Height -- no cdq round-toward-zero correction,
@@ -3191,7 +3191,7 @@ SHORT CGameAIBase::MoveViewObject(CGameObject* target)
 
     CPoint dest(target->GetPos());
 
-    CRect viewPort(GetArea()->GetInfinity()->rViewPort);
+    CRect viewPort(GetArea()->GetInfinity()->GetClearView());
     // exe halves with a bare arithmetic shift (0x45f6a4 sub eax,ecx;
     // 0x45f6aa sar eax,1 for Width, 0x45f6ae sub ecx; 0x45f6b8
     // sar ecx,1 for Height -- no cdq round-toward-zero correction,

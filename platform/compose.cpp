@@ -350,9 +350,10 @@ bool WindowToFrame(const std::vector<Region>& regions, float x, float y, float* 
         return false;
     const Region* hit = nullptr;
     for (const Region& r : regions) {
-        if (Contains(r.window, x, y)) {
+        if (Contains(r.window, x, y) && (!hit || r.ui)) {
             hit = &r;
-            break;
+            if (r.ui)
+                break;
         }
     }
     if (!hit)

@@ -10,6 +10,7 @@
 #include "render/stone_frame.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <cctype>
 #include <climits>
@@ -63,8 +64,6 @@ namespace {
     {
         l.worldUiShiftX = 0;
         l.worldUiShiftY = 0;
-        l.worldBorderPanels[BORDER_LEFT] = {};
-        l.worldBorderPanels[BORDER_RIGHT] = {};
         l.dialogAutoScrollRange = kOriginalDialogAutoScrollRange;
         l.field_4A28 = 0;
         l.field_4A2C = 0;
@@ -358,17 +357,11 @@ ScreenLayout ComputeScreenLayout(int width, int height, int uiScale, int worldSc
     l.borderPanels[BORDER_TOP] = { ux, 0, kUiWidth, uy, ux, fy };
     l.borderPanels[BORDER_BOTTOM] = { ux, uy + kUiHeight, kUiWidth, height - uy - kUiHeight, ux, uy + kUiHeight };
 
-    // The world screen's panels bottom-centred in the columns the UI band
-    // shows (the whole width with equal scales): compose::Layout shows a
-    // full-width bottom band's first uiWidth columns.
+    // The world screen's panels bottom-centred.
     const int worldWidth = l.guiExt[0] == '1' ? 1024 : 800;
     const int worldHeight = l.guiExt[0] == '1' ? 768 : 600;
-    l.worldUiShiftX = (uiWidth - worldWidth) / 2;
+    l.worldUiShiftX = (width - worldWidth) / 2;
     l.worldUiShiftY = height - worldHeight;
-    const int worldRight = l.worldUiShiftX + worldWidth;
-    const int worldTop = height - kDeepestWorldPanel;
-    l.worldBorderPanels[BORDER_LEFT] = { 0, worldTop, l.worldUiShiftX, kDeepestWorldPanel, fx, fy };
-    l.worldBorderPanels[BORDER_RIGHT] = { worldRight, worldTop, uiWidth - worldRight, kDeepestWorldPanel, ux + kUiWidth, fy };
 
     // IEex_Extern_InitResolution: just outside the viewport.
     const double hw = width / 2.0;
@@ -395,7 +388,80 @@ std::vector<RECT> WorldPanelRects(const ScreenLayout& l, int viewportBottom)
     while (depth < l.screenHeight && ReservedDepth(depth + 1, l.worldUiScale, l.worldScale) <= reserved) {
         depth++;
     }
-    return { MakeRect(0, l.screenHeight - depth, l.screenWidth, l.screenHeight) };
+    return { MakeRect(l.worldUiShiftX, l.screenHeight - depth, l.screenWidth - l.worldUiShiftX, l.screenHeight) };
+}
+
+RECT WorldPanelsCover(const ScreenLayout& l, int viewportBottom)
+{
+    const std::vector<RECT> panels = WorldPanelRects(l, viewportBottom);
+    if (panels.empty()) {
+        return MakeRect(0, 0, 0, 0);
+    }
+    // To both sides of the middle, as far as the presenter shows them.
+    const int width = (std::min)(ReservedDepth(panels[0].right - panels[0].left, l.worldUiScale, l.worldScale), l.screenWidth);
+    const int left = (l.screenWidth - width) / 2;
+    return MakeRect(left, viewportBottom, left + width, l.screenHeight);
+}
+
+namespace {
+
+    // The bottom of the view the engine asked for: written by the game's
+    // thread, read by the drawing one.
+    std::atomic<LONG> s_viewBottom { 0 };
+
+    // The layout in use when its panels leave room beside them, else NULL.
+    std::atomic<const ScreenLayout*> s_besideLayout { NULL };
+
+    bool SpansScreen(const ScreenLayout& l, const RECT& view)
+    {
+        return view.left == 0 && view.top == 0 && view.right == l.screenWidth;
+    }
+
+}
+
+RECT BesidePanels(const RECT& view, bool visibleArea)
+{
+    const ScreenLayout* l = s_besideLayout;
+    if (l == NULL || !SpansScreen(*l, view)) {
+        return view;
+    }
+    if (visibleArea || s_viewBottom == 0) {
+        s_viewBottom = view.bottom;
+    }
+    return MakeRect(0, 0, l->screenWidth, l->screenHeight);
+}
+
+RECT AbovePanels(const RECT& view)
+{
+    const ScreenLayout* l = s_besideLayout;
+    if (l == NULL || !SpansScreen(*l, view) || view.bottom != l->screenHeight) {
+        return view;
+    }
+    return MakeRect(0, 0, view.right, s_viewBottom);
+}
+
+bool IsOnWorldPanels(const RECT& view, POINT pt)
+{
+    const LONG bottom = AbovePanels(view).bottom;
+    if (pt.y < bottom || bottom == view.bottom) {
+        return false;
+    }
+    const RECT cover = WorldPanelsCover(*s_besideLayout, bottom);
+    return pt.x >= cover.left && pt.x < cover.right;
+}
+
+WorldPanels CurrentWorldPanels()
+{
+    const ScreenLayout* l = s_besideLayout;
+    WorldPanels w = {};
+    if (l != NULL) {
+        const std::vector<RECT> panels = WorldPanelRects(*l, s_viewBottom);
+        if (!panels.empty()) {
+            w.panels = panels[0];
+            w.cover = WorldPanelsCover(*l, s_viewBottom);
+        }
+    }
+    return w;
 }
 
 std::vector<platform::compose::Region> RegionsFor(const ScreenLayout& l, ScreenKind kind, int viewportBottom, SIZE window)
@@ -415,17 +481,13 @@ std::vector<platform::compose::Region> RegionsFor(const ScreenLayout& l, ScreenK
     if (kind == SCREEN_FULL_UI) {
         regions = platform::compose::Layout(frame, output, l.fullUiScale, l.worldScale, {}, &l.fullUiRect);
     } else {
-        regions = platform::compose::Layout(frame, output, l.worldUiScale, l.worldScale, WorldPanelRects(l, viewportBottom), NULL);
-        if (!platform::compose::Tiles(regions, output)) {
-            // Spec section 6: a world screen's panels must leave a
-            // rectangle for the world.
-            assert(!"world screen regions do not tile the window");
-            static bool reported = false;
-            if (!reported) {
-                reported = true;
-                std::fprintf(stderr, "iwd2r: the world screen's UI panels do not tile the window; showing it at World Scale\n");
-            }
-            regions = platform::compose::Layout(frame, output, l.worldScale, l.worldScale, {}, NULL);
+        regions = platform::compose::Layout(frame, output, l.worldScale, l.worldScale, {}, NULL);
+        const std::vector<RECT> panels = WorldPanelRects(l, viewportBottom);
+        if (l.worldUiScale != l.worldScale && !panels.empty()) {
+            const LONG width = (panels[0].right - panels[0].left) * l.worldUiScale;
+            const LONG height = (panels[0].bottom - panels[0].top) * l.worldUiScale;
+            const LONG left = (output.cx - width) / 2;
+            regions.push_back(Region { panels[0], { left, output.cy - height, left + width, output.cy }, static_cast<float>(l.worldUiScale), true });
         }
     }
     for (Region& r : regions) {
@@ -734,6 +796,7 @@ const std::string& IniResolutionText()
 void SetCurrentScreenLayout(const ScreenLayout& layout)
 {
     Current() = layout;
+    s_besideLayout = layout.worldUiShiftX > 0 ? &Current() : NULL;
 }
 
 const ScreenLayout& CurrentScreenLayout()
@@ -764,11 +827,6 @@ bool RenderBorderMosaic(CVidMosaic& mosaic, int nPanelID, int nSurface, const CR
     if (const int side = BorderSideForPanelID(nPanelID); side >= 0) {
         panel = &(l.borderPanels[side]);
     }
-    for (int side = 0; side < 2; side++) {
-        if (nPanelID == WORLD_BORDER_PANEL_IDS[side]) {
-            panel = &(l.worldBorderPanels[side]);
-        }
-    }
     if (panel == NULL || IsOriginalResolution(l.screenWidth, l.screenHeight)) {
         return false;
     }
@@ -783,7 +841,7 @@ bool RenderBorderMosaic(CVidMosaic& mosaic, int nPanelID, int nSurface, const CR
     }
     CRect rPart;
     if (!rPart.IntersectRect(CRect(panel->x, panel->y, panel->x + panel->width, panel->y + panel->height), rClip)
-        || render::stone_frame::Draw(nSurface, rPart, BorderSideForPanelID(nPanelID) < 0)) {
+        || render::stone_frame::Draw(nSurface, rPart)) {
         return true;
     }
 

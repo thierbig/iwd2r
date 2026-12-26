@@ -42,6 +42,10 @@ struct Cell {
 // and frame as the body does (at the last character).
 std::vector<Cell> Cells(CVidFont& font, const char* text, POINT pos);
 
+// While the area is drawn behind the world screen's panels (render/panel_cover):
+// no glyph is added inside covered, whose own glyphs stay. Empty for none.
+void SetCovered(const RECT& covered);
+
 class Backend : public render::Backend {
 public:
     void SetClip(const RECT& clip) override { m_clip = clip; }

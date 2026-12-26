@@ -1,6 +1,6 @@
 # Running iwd2r
 
-How to start the engine, by hand or through `tools/play.py`, and every setting that changes what it shows. The short version is in the [README](../README.md#run); this file is the reference. What you need on a machine to run the verification pipeline (Windows Sandbox, the oracle's game copies, Frida) is in [contributing.md](contributing.md).
+How to start the engine, by hand or through `tools/play.py`, and every setting that changes what it shows. The short version is in the [README](../README.md#run); this file is the reference. What you need on a machine to run the verification pipeline (Windows Sandbox, the oracle's game copies, Frida) is in [maintaining.md](maintaining.md).
 
 Nothing here ships game data: every run reads your own copy of Icewind Dale II.
 
@@ -45,7 +45,7 @@ All of these are keys of the `[Program Options]` section of `icewind2.ini`. The 
 - Development aids for the scalable text (environment variables, not INI keys): `IWD2R_TEXT_FONT_<RESREF>=<file.ttf>[@<size factor>]` draws one bitmap font (`IWD2R_TEXT_FONT_NORMAL`, `IWD2R_TEXT_FONT_STONEBIG`, ...) with a TrueType file instead of its bundled face, for comparing candidate faces without a rebuild (stderr names the file it loaded); `IWD2R_TEXT_DEBUG=1` prints one stderr line per font, colour and flags combination the capture sees: the colours it chose, the cap height and baseline it measured, and a sample string.
 - The engine's screen must be at least 800x600; anything smaller is refused at start-up with a message.
 
-At 800x600, 1024x768, 1600x1200 and 2048x1536 the layout is the original's (1600 and 2048 draw the UI double size). At any other size the 800x600 UI is centred, one stone frame runs along the screen's edges, the world view spans the screen above the bottom panels and the world screen's panels sit bottom-centre. Override any key for one run with `IWD2R_INI_OVERRIDE="Program Options/Resolution=800"` (entries are `Section/Key=Value`, separated by `;`).
+At 800x600, 1024x768, 1600x1200 and 2048x1536 the layout is the original's (1600 and 2048 draw the UI double size). At any other size the 800x600 UI is centred, one stone frame runs along the screen's edges, the world view fills the whole screen and the world screen's panels sit bottom-centre over it. Override any key for one run with `IWD2R_INI_OVERRIDE="Program Options/Resolution=800"` (entries are `Section/Key=Value`, separated by `;`).
 
 The game window is the engine's screen times `World Scale` (`Scale` unless set); with `Full Screen=1`, or when that is as wide as the desktop (the original's rule), it is letterboxed onto the desktop. Like the original, iwd2r pins itself to one CPU core at start-up, so expect one busy core.
 

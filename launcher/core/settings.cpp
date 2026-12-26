@@ -1,0 +1,255 @@
+#include "launcher/core/settings.h"
+
+#include <algorithm>
+#include <cstdlib>
+
+namespace launcher {
+
+namespace {
+
+    const char kProgram[] = "Program Options";
+    const char kGame[] = "Game Options";
+    const char* const kVolumeKeys[] = { "Volume Music", "Volume Voices", "Volume Ambients", "Volume SFX", "Volume Movie" };
+    const char* const kVolumeIds[] = { "music", "voices", "ambients", "effects", "movies" };
+
+    // The heights the original gives these widths (docs/running.md, Height).
+    int UsualHeight(int width)
+    {
+        switch (width) {
+        case 800:
+            return 600;
+        case 1024:
+            return 768;
+        case 1600:
+            return 1200;
+        case 2048:
+            return 1536;
+        default:
+            return width * 9 / 16;
+        }
+    }
+
+    int InRange(int64_t value, int low, int high)
+    {
+        return static_cast<int>(std::max<int64_t>(low, std::min<int64_t>(high, value)));
+    }
+
+    // "auto" or a missing value is 0.
+    int SizeFrom(const Json& value, int fallback)
+    {
+        if (value.kind() == Json::Kind::Number)
+            return InRange(value.AsInt(), 0, 4);
+        return value.AsText() == "auto" ? 0 : fallback;
+    }
+
+    Json SizeTo(int size)
+    {
+        return size == 0 ? Json("auto") : Json(size);
+    }
+
+    void SetFlag(IniFile& ini, const char* section, const char* key, bool on)
+    {
+        ini.Set(section, key, on ? "1" : "0");
+    }
+
+    void SetFolder(IniFile& ini, const char* key, const std::string& folder)
+    {
+        const std::optional<std::string> text = folder.empty() ? std::nullopt : ToGamePath(FromUtf8(folder));
+        if (text)
+            ini.Set(kProgram, key, *text);
+        else
+            ini.Remove(kProgram, key);
+    }
+
+}
+
+const std::array<PauseReason, 10> kPauseReasons { {
+    { "enemy-sighted", "An enemy is sighted", 0x200 },
+    { "attacked", "A character is attacked", 0x2 },
+    { "hit", "A character is hit", 0x4 },
+    { "injured", "A character is badly hurt", 0x8 },
+    { "dead", "A character dies", 0x10 },
+    { "weapon-unusable", "A weapon can't be used", 0x1 },
+    { "target-gone", "A target is gone", 0x20 },
+    { "spell-cast", "A spell is cast", 0x400 },
+    { "round-end", "A round ends", 0x40 },
+    { "trap-found", "A trap is found", 0 },
+} };
+
+void Settings::FromJson(const Json& json)
+{
+    const Json& resolution = json["resolution"];
+    if (resolution.AsText() == "desktop") {
+        width = 0;
+        height = 0;
+    } else {
+        const std::string text = resolution.AsText();
+        const size_t cross = text.find('x');
+        if (cross != std::string::npos) {
+            const int w = std::atoi(text.c_str());
+            const int h = std::atoi(text.c_str() + cross + 1);
+            // The engine starts at 800x600 or more.
+            if (w >= 800 && h >= 600 && w <= 16384 && h <= 16384) {
+                width = w;
+                height = h;
+            }
+        }
+    }
+    fullScreen = json["full_screen"].AsBool(fullScreen);
+    uiSize = SizeFrom(json["ui_size"], uiSize);
+    worldSize = SizeFrom(json["world_size"], worldSize);
+    hdPack = json["hd_pack"].AsText(hdPack);
+    creaturePack = json["creature_pack"].AsText(creaturePack);
+    smoothCreatures = json["smooth_creatures"].AsBool(smoothCreatures);
+    sound = json["sound"].AsBool(sound);
+    for (size_t i = 0; i < volumes.size(); ++i)
+        volumes[i] = InRange(json["volumes"][kVolumeIds[i]].AsInt(volumes[i]), 0, 100);
+    if (const Json* list = json.Find("auto_pause")) {
+        pause.fill(false);
+        for (const Json& item : list->Items()) {
+            for (size_t i = 0; i < kPauseReasons.size(); ++i)
+                pause[i] = pause[i] || item.AsText() == kPauseReasons[i].id;
+        }
+    }
+}
+
+void Settings::ToJson(Json& json) const
+{
+    json.Set("resolution", width == 0 ? "desktop" : std::to_string(width) + "x" + std::to_string(height));
+    json.Set("full_screen", fullScreen);
+    json.Set("ui_size", SizeTo(uiSize));
+    json.Set("world_size", SizeTo(worldSize));
+    json.Set("hd_pack", hdPack);
+    json.Set("creature_pack", creaturePack);
+    json.Set("smooth_creatures", smoothCreatures);
+    json.Set("sound", sound);
+    Json loud = Json::Object();
+    for (size_t i = 0; i < volumes.size(); ++i)
+        loud.Set(kVolumeIds[i], volumes[i]);
+    json.Set("volumes", loud);
+    Json reasons = Json::List();
+    for (size_t i = 0; i < kPauseReasons.size(); ++i) {
+        if (pause[i])
+            reasons.Append(kPauseReasons[i].id);
+    }
+    json.Set("auto_pause", reasons);
+}
+
+void Settings::FromIni(const IniFile& ini)
+{
+    if (const std::optional<std::string> resolution = ini.Get(kProgram, "Resolution")) {
+        if (EqualsNoCase(*resolution, "desktop")) {
+            width = 0;
+            height = 0;
+        } else if (const int w = ini.GetInt(kProgram, "Resolution", 0); w >= 800) {
+            width = w;
+            height = ini.GetInt(kProgram, "Height", UsualHeight(w));
+        }
+    }
+    fullScreen = ini.GetInt(kProgram, "Full Screen", fullScreen ? 1 : 0) != 0;
+    if (const std::optional<std::string> scale = ini.Get(kProgram, "Scale"))
+        uiSize = EqualsNoCase(*scale, "auto") ? 0 : InRange(ini.GetInt(kProgram, "Scale", 1), 1, 4);
+    smoothCreatures = ini.GetInt(kProgram, "Smooth Creatures", smoothCreatures ? 1 : 0) != 0;
+    hdPack = ToUtf8(FromGamePath(ini.Get(kProgram, "HD Pack").value_or(std::string())));
+    creaturePack = ToUtf8(FromGamePath(ini.Get(kProgram, "Creature Pack").value_or(std::string())));
+
+    std::array<int, 5> loud = volumes;
+    for (size_t i = 0; i < loud.size(); ++i)
+        loud[i] = InRange(ini.GetInt(kProgram, kVolumeKeys[i], loud[i]), 0, 100);
+    sound = std::any_of(loud.begin(), loud.end(), [](int volume) { return volume > 0; });
+    if (sound)
+        volumes = loud;
+
+    const int state = ini.GetInt(kGame, "Auto Pause State", 0);
+    for (size_t i = 0; i < kPauseReasons.size(); ++i)
+        pause[i] = kPauseReasons[i].bit != 0 ? (static_cast<unsigned>(state) & kPauseReasons[i].bit) != 0 : ini.GetInt(kGame, "Pause On Trap", 0) != 0;
+}
+
+std::string Settings::WorldScale(const ScreenSize& desktop) const
+{
+    const int wanted = worldSize == 0 ? 2 : worldSize;
+    // With Scale=auto a larger value is taken as Scale, which always fits.
+    if (uiSize == 0)
+        return std::to_string(wanted);
+    const int w = width != 0 ? width : desktop.width;
+    const int h = height != 0 ? height : desktop.height;
+    if (w == 0 || h == 0)
+        return "auto";
+    return std::to_string(std::max(1, std::min({ wanted, uiSize, w / 800, h / 600 })));
+}
+
+void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
+{
+    if (width == 0) {
+        ini.Set(kProgram, "Resolution", "desktop");
+        ini.Remove(kProgram, "Height");
+    } else {
+        ini.Set(kProgram, "Resolution", std::to_string(width));
+        ini.Set(kProgram, "Height", std::to_string(height));
+    }
+    SetFlag(ini, kProgram, "Full Screen", fullScreen);
+    ini.Set(kProgram, "Scale", uiSize == 0 ? "auto" : std::to_string(uiSize));
+    ini.Set(kProgram, "World Scale", WorldScale(desktop));
+    ini.Set(kProgram, "Presenter", "gpu");
+    ini.Set(kProgram, "Text Renderer", "scalable");
+    // A filter the player picked by hand stays.
+    if (!ini.Get(kProgram, "Scale Filter"))
+        ini.Set(kProgram, "Scale Filter", "sharp");
+    SetFlag(ini, kProgram, "Smooth Creatures", smoothCreatures);
+    SetFolder(ini, "HD Pack", hdPack);
+    SetFolder(ini, "Creature Pack", creaturePack);
+
+    for (size_t i = 0; i < volumes.size(); ++i)
+        ini.Set(kProgram, kVolumeKeys[i], std::to_string(sound ? volumes[i] : 0));
+
+    // Bits the launcher has no name for stay as they are.
+    unsigned state = static_cast<unsigned>(ini.GetInt(kGame, "Auto Pause State", 0));
+    for (size_t i = 0; i < kPauseReasons.size(); ++i) {
+        if (kPauseReasons[i].bit != 0)
+            state = pause[i] ? state | kPauseReasons[i].bit : state & ~kPauseReasons[i].bit;
+        else
+            SetFlag(ini, kGame, "Pause On Trap", pause[i]);
+    }
+    ini.Set(kGame, "Auto Pause State", std::to_string(state));
+}
+
+void PointAtCopy(IniFile& ini, const std::string& folder)
+{
+    // "..\\vanilla\\" and not ".\\": the engine, like the original, builds a
+    // wrong path from an alias that starts with one dot (CAliasList, 0x781AC0).
+    const std::string home = "..\\" + folder + "\\";
+    ini.Set("Alias", "HD0:", home);
+    ini.Set("Alias", "CD1:", home + "Data\\");
+    ini.Set("Alias", "CD2:", home + "CD2\\");
+    for (int cd = 3; cd <= 9; ++cd)
+        ini.Remove("Alias", "CD" + std::to_string(cd) + ":");
+}
+
+bool PointsAtCopy(const IniFile& ini, const std::string& folder)
+{
+    return ini.Get("Alias", "HD0:") == "..\\" + folder + "\\";
+}
+
+std::string CheckHdPack(const stdfs::path& folder)
+{
+    if (!IsFolder(folder))
+        return "There is no such folder.";
+    for (const char* part : { "areas", "movies", "chapters", "portraits" }) {
+        if (FindChild(folder, part))
+            return {};
+    }
+    return "This isn't the HD pack: it has none of the folders areas, movies, chapters and portraits.";
+}
+
+std::string CheckCreaturePack(const stdfs::path& folder)
+{
+    if (!IsFolder(folder))
+        return "There is no such folder.";
+    for (const std::string& name : ListNames(folder)) {
+        if (EndsWithNoCase(name, ".i2c"))
+            return {};
+    }
+    return "This isn't a creature pack: it has no .I2C files.";
+}
+
+}

@@ -2234,7 +2234,8 @@ void CGameArea::AIUpdate()
         && m_ptMousePos.x >= m_cInfinity.rViewPort.left
         && m_ptMousePos.x < m_cInfinity.rViewPort.right
         && m_ptMousePos.y >= m_cInfinity.rViewPort.top
-        && m_ptMousePos.y < m_cInfinity.rViewPort.bottom;
+        && m_ptMousePos.y < m_cInfinity.rViewPort.bottom
+        && !m_cInfinity.IsOnPanels(m_ptMousePos);
 
     CPoint ptWorldMouse = m_cInfinity.GetWorldCoordinates(m_ptMousePos);
 
@@ -2247,7 +2248,7 @@ void CGameArea::AIUpdate()
                     if (m_ptMousePos.x == 0 && x <= 0) {
                         if (m_nScrollState == 7
                             || (m_nScrollState == 8 && y <= 0)
-                            || (m_nScrollState == 6 && y >= m_cInfinity.nAreaY - m_cInfinity.rViewPort.Height() - 1)) {
+                            || (m_nScrollState == 6 && y >= m_cInfinity.nAreaY - m_cInfinity.GetClearView().Height() - 1)) {
                             g_pBaldurChitin->GetObjectCursor()->SetCursor(6, FALSE);
                             g_pBaldurChitin->GetObjectCursor()->m_nDirection = 6;
                             m_nScrollState = 9;
@@ -2256,7 +2257,7 @@ void CGameArea::AIUpdate()
                         && x >= m_cInfinity.nAreaX - m_cInfinity.rViewPort.Width() - 1) {
                         if (m_nScrollState == 3
                             || (m_nScrollState == 2 && y <= 0)
-                            || (m_nScrollState == 4 && y >= m_cInfinity.nAreaY - m_cInfinity.rViewPort.Height() - 1)) {
+                            || (m_nScrollState == 4 && y >= m_cInfinity.nAreaY - m_cInfinity.GetClearView().Height() - 1)) {
                             g_pBaldurChitin->GetObjectCursor()->SetCursor(6, FALSE);
                             g_pBaldurChitin->GetObjectCursor()->m_nDirection = 2;
                             m_nScrollState = 9;
@@ -2270,7 +2271,7 @@ void CGameArea::AIUpdate()
                             m_nScrollState = 9;
                         }
                     } else if (m_ptMousePos.y == CVideo::SCREENHEIGHT - 1
-                        && y >= m_cInfinity.nAreaY - m_cInfinity.rViewPort.Height() - 1) {
+                        && y >= m_cInfinity.nAreaY - m_cInfinity.GetClearView().Height() - 1) {
                         if (m_nScrollState == 5
                             || (m_nScrollState == 6 && x <= 0)
                             || (m_nScrollState == 4 && x >= m_cInfinity.nAreaX - m_cInfinity.rViewPort.Width() - 1)) {
@@ -2294,7 +2295,7 @@ void CGameArea::AIUpdate()
                         } else {
                             CPoint ptScreen;
                             ptScreen.x = min(max(m_cInfinity.rViewPort.left, m_ptMousePos.x), m_cInfinity.rViewPort.right - 1);
-                            ptScreen.y = min(max(m_cInfinity.rViewPort.top, m_ptMousePos.y), m_cInfinity.rViewPort.bottom - 1);
+                            ptScreen.y = min(max(m_cInfinity.GetClearView().top, m_ptMousePos.y), m_cInfinity.GetClearView().bottom - 1);
 
                             CPoint ptWorld = m_cInfinity.GetWorldCoordinates(ptScreen);
                             ptCursor.x = 2 * m_moveDest.x - ptWorld.x;
@@ -5120,8 +5121,8 @@ void CGameArea::SetListenPosition()
     CPoint ptListen;
     CPoint ptCheck;
 
-    ptListen.x = m_cInfinity.nNewX + m_cInfinity.rViewPort.Width() / 2;
-    ptListen.y = m_cInfinity.nNewY + m_cInfinity.rViewPort.Height() / 2;
+    ptListen.x = m_cInfinity.nNewX + m_cInfinity.GetClearView().Width() / 2;
+    ptListen.y = m_cInfinity.nNewY + m_cInfinity.GetClearView().Height() / 2;
 
     if (m_visibility.IsTileExplored(m_visibility.PointToTile(ptListen))) {
         g_pBaldurChitin->cSoundMixer.SetListenPosition(ptListen.x, ptListen.y, 0);
@@ -5129,9 +5130,9 @@ void CGameArea::SetListenPosition()
     }
 
     cnt = 0;
-    range = m_cInfinity.rViewPort.Width() / CVisibilityMap::SQUARE_SIZEX;
+    range = m_cInfinity.GetClearView().Width() / CVisibilityMap::SQUARE_SIZEX;
     ptCheck.x = m_cInfinity.nNewX + CVisibilityMap::SQUARE_SIZEX / 2;
-    ptCheck.y = m_cInfinity.nNewY + m_cInfinity.rViewPort.Height() / 2;
+    ptCheck.y = m_cInfinity.nNewY + m_cInfinity.GetClearView().Height() / 2;
     while (cnt < range) {
         if (m_visibility.IsTileExplored(m_visibility.PointToTile(ptCheck))) {
             g_pBaldurChitin->cSoundMixer.SetListenPosition(ptListen.x, ptListen.y, 0);
@@ -5142,8 +5143,8 @@ void CGameArea::SetListenPosition()
     }
 
     cnt = 0;
-    range = m_cInfinity.rViewPort.Height() / CVisibilityMap::SQUARE_SIZEY;
-    ptCheck.x = m_cInfinity.nNewX + m_cInfinity.rViewPort.Width() / 2;
+    range = m_cInfinity.GetClearView().Height() / CVisibilityMap::SQUARE_SIZEY;
+    ptCheck.x = m_cInfinity.nNewX + m_cInfinity.GetClearView().Width() / 2;
     ptCheck.y = m_cInfinity.nNewY + CVisibilityMap::SQUARE_SIZEY / 2;
     while (cnt < range) {
         if (m_visibility.IsTileExplored(m_visibility.PointToTile(ptCheck))) {
@@ -5260,7 +5261,8 @@ void CGameArea::OnActionButtonDown(const CPoint& pt)
     if (pt.x >= m_cInfinity.rViewPort.left
         && pt.x < m_cInfinity.rViewPort.right
         && pt.y >= m_cInfinity.rViewPort.top
-        && pt.y < m_cInfinity.rViewPort.bottom) {
+        && pt.y < m_cInfinity.rViewPort.bottom
+        && !m_cInfinity.IsOnPanels(pt)) {
         CPoint mouseSearchSquare;
         SHORT searchSquareCode;
 
@@ -5642,8 +5644,9 @@ void CGameArea::OnActionButtonClickTravel(const CPoint& pt)
 void CGameArea::OnActionButtonDblClk(const CPoint& pt)
 {
     if (m_cInfinity.rViewPort.PtInRect(pt)
+        && !m_cInfinity.IsOnPanels(pt)
         && g_pBaldurChitin->GetObjectGame()->GetState() == 0) {
-        CRect rView(m_cInfinity.rViewPort);
+        CRect rView(m_cInfinity.GetClearView());
         LONG v1 = rView.Width() / -2;
         LONG v2 = rView.Height() / -2;
         CPoint ptWorld = m_cInfinity.GetWorldCoordinates(pt);
@@ -5660,6 +5663,7 @@ void CGameArea::OnFormationButtonDown(const CPoint& pt)
         && pt.x < m_cInfinity.rViewPort.right
         && pt.y >= m_cInfinity.rViewPort.top
         && pt.y < m_cInfinity.rViewPort.bottom
+        && !m_cInfinity.IsOnPanels(pt)
         && gameState == 0) {
         if (m_selectSquare.left == -1
             && m_visibility.IsTileExplored(m_visibility.PointToTile(worldMousePoint))) {
@@ -5752,13 +5756,14 @@ void CGameArea::OnMouseMove(const CPoint& pt)
             if (pt.x >= m_cInfinity.rViewPort.left
                 && pt.x < m_cInfinity.rViewPort.right
                 && pt.y >= m_cInfinity.rViewPort.top
-                && pt.y < m_cInfinity.rViewPort.bottom) {
+                && pt.y < m_cInfinity.rViewPort.bottom
+                && !m_cInfinity.IsOnPanels(pt)) {
                 ptCursor.x = 2 * m_moveDest.x - ptWorld.x;
                 ptCursor.y = 2 * m_moveDest.y - ptWorld.y;
             } else {
                 CPoint ptScreen;
                 ptScreen.x = min(max(pt.x, m_cInfinity.rViewPort.left), m_cInfinity.rViewPort.right - 1);
-                ptScreen.y = min(max(pt.y, m_cInfinity.rViewPort.top), m_cInfinity.rViewPort.bottom - 1);
+                ptScreen.y = min(max(pt.y, m_cInfinity.GetClearView().top), m_cInfinity.GetClearView().bottom - 1);
 
                 ptWorld = m_cInfinity.GetWorldCoordinates(ptScreen);
 
@@ -5830,7 +5835,7 @@ void CGameArea::OnMouseMove(const CPoint& pt)
                 }
                 g_pBaldurChitin->GetObjectCursor()->m_nDirection = 6;
             } else {
-                if (x > 0 || y < m_cInfinity.nAreaY - m_cInfinity.rViewPort.Height() - 1) {
+                if (x > 0 || y < m_cInfinity.nAreaY - m_cInfinity.GetClearView().Height() - 1) {
                     g_pBaldurChitin->GetObjectCursor()->SetCursor(100, FALSE);
                     m_nScrollState = 6;
                 } else {
@@ -5862,7 +5867,7 @@ void CGameArea::OnMouseMove(const CPoint& pt)
                 g_pBaldurChitin->GetObjectCursor()->m_nDirection = 2;
             } else {
                 if (x < m_cInfinity.nAreaX - m_cInfinity.rViewPort.Width() - 1
-                    || y < m_cInfinity.nAreaY - m_cInfinity.rViewPort.Height() - 1) {
+                    || y < m_cInfinity.nAreaY - m_cInfinity.GetClearView().Height() - 1) {
                     g_pBaldurChitin->GetObjectCursor()->SetCursor(100, FALSE);
                     m_nScrollState = 4;
                 } else {
@@ -5915,7 +5920,7 @@ void CGameArea::OnMouseMove(const CPoint& pt)
     } else if (pt.y == CVideo::SCREENHEIGHT - 1) {
         if (pt.x > CVideo::SCREENWIDTH / 16) {
             if (pt.x < 15 * CVideo::SCREENWIDTH / 16 - 1) {
-                if (y < m_cInfinity.nAreaY - m_cInfinity.rViewPort.Height() - 1) {
+                if (y < m_cInfinity.nAreaY - m_cInfinity.GetClearView().Height() - 1) {
                     g_pBaldurChitin->GetObjectCursor()->SetCursor(100, FALSE);
                     m_nScrollState = 5;
                 } else {
@@ -5925,7 +5930,7 @@ void CGameArea::OnMouseMove(const CPoint& pt)
                 g_pBaldurChitin->GetObjectCursor()->m_nDirection = 4;
             } else {
                 if (x < m_cInfinity.nAreaX - m_cInfinity.rViewPort.Width() - 1
-                    || y < m_cInfinity.nAreaY - m_cInfinity.rViewPort.Height() - 1) {
+                    || y < m_cInfinity.nAreaY - m_cInfinity.GetClearView().Height() - 1) {
                     g_pBaldurChitin->GetObjectCursor()->SetCursor(100, FALSE);
                     m_nScrollState = 4;
                 } else {
@@ -5935,7 +5940,7 @@ void CGameArea::OnMouseMove(const CPoint& pt)
                 g_pBaldurChitin->GetObjectCursor()->m_nDirection = 3;
             }
         } else {
-            if (x > 0 || y < m_cInfinity.nAreaY - m_cInfinity.rViewPort.Height() - 1) {
+            if (x > 0 || y < m_cInfinity.nAreaY - m_cInfinity.GetClearView().Height() - 1) {
                 g_pBaldurChitin->GetObjectCursor()->SetCursor(100, FALSE);
                 m_nScrollState = 6;
             } else {

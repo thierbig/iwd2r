@@ -26,6 +26,7 @@
 #include "CUtil.h"
 #include "CVidInf.h"
 #include "ScreenLayout.h"
+#include "render/panel_cover.h"
 
 // 0x85A1EC
 const LONG CScreenWorld::BORED_TIME = 3000;
@@ -512,22 +513,6 @@ void CScreenWorld::EngineGameInit()
         m_cUIManager.ShiftPanels(CPoint(screenLayout.worldUiShiftX, screenLayout.worldUiShiftY));
     }
 
-    // iwd2r: the stone beside them, as every other screen has it. Without it
-    // the loading screen's stays there until a cutscene or the hide-interface
-    // key draws the area over it. They have no controls, so clicks go through.
-    for (int side = 0; side < 2; side++) {
-        const iwd2r::BorderPanelLayout& layout = screenLayout.worldBorderPanels[side];
-        if (layout.width > 0) {
-            UI_PANELHEADER panelInfo = g_pBaldurChitin->m_aBorderPanels[side];
-            panelInfo.nPanelID = iwd2r::WORLD_BORDER_PANEL_IDS[side];
-            panelInfo.x = layout.x;
-            panelInfo.y = layout.y;
-            panelInfo.nWidth = layout.width;
-            panelInfo.nHeight = layout.height;
-            m_cUIManager.AddPanel(&panelInfo);
-        }
-    }
-
     m_pCurrentScrollBar = NULL;
     m_bored = FALSE;
     m_boredCount = 0;
@@ -650,7 +635,8 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                     || ptPointer.x < pArea->GetInfinity()->rViewPort.left
                     || ptPointer.x >= pArea->GetInfinity()->rViewPort.right
                     || ptPointer.y < pArea->GetInfinity()->rViewPort.top
-                    || ptPointer.y >= pArea->GetInfinity()->rViewPort.bottom) {
+                    || ptPointer.y >= pArea->GetInfinity()->rViewPort.bottom
+                    || pArea->GetInfinity()->IsOnPanels(ptPointer)) {
                     m_cUIManager.ForceToolTip();
                 }
                 continue;
@@ -1308,7 +1294,8 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                         || ptPointer.x < pArea->GetInfinity()->rViewPort.left
                         || ptPointer.x >= pArea->GetInfinity()->rViewPort.right
                         || ptPointer.y < pArea->GetInfinity()->rViewPort.top
-                        || ptPointer.y >= pArea->GetInfinity()->rViewPort.bottom) {
+                        || ptPointer.y >= pArea->GetInfinity()->rViewPort.bottom
+                        || pArea->GetInfinity()->IsOnPanels(ptPointer)) {
                         m_cUIManager.ForceToolTip(); // 0x68BC34
                         pArea->m_nToolTip = pArea->m_pGame->m_cOptions.m_nTooltips;
                     }
@@ -1402,7 +1389,8 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                     || ptPointer.x < pArea->GetInfinity()->rViewPort.left
                     || ptPointer.x >= pArea->GetInfinity()->rViewPort.right
                     || ptPointer.y < pArea->GetInfinity()->rViewPort.top
-                    || ptPointer.y >= pArea->GetInfinity()->rViewPort.bottom) {
+                    || ptPointer.y >= pArea->GetInfinity()->rViewPort.bottom
+                    || pArea->GetInfinity()->IsOnPanels(ptPointer)) {
                     m_cUIManager.ForceToolTip();
                     pArea->m_nToolTip = pArea->m_pGame->m_cOptions.m_nTooltips;
                 }
@@ -1861,7 +1849,7 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                     if (m_waitingOnResize) {
                         rViewSize = m_newViewSize;
                     } else if (pGame->GetVisibleArea() != NULL) {
-                        CopyRect(&rViewSize, &(pGame->GetVisibleArea()->GetInfinity()->rViewPort));
+                        rViewSize = pGame->GetVisibleArea()->GetInfinity()->GetClearView();
                     } else {
                         rViewSize = CInfinity::stru_8E79B8;
                     }
@@ -2541,7 +2529,7 @@ void CScreenWorld::AsynchronousUpdate(BOOL bActiveEngine)
                     if (m_waitingOnResize > 0) {
                         EnterCriticalSection(&(pArea->field_1FC));
 
-                        if (!EqualRect(pArea->GetInfinity()->rViewPort, m_newViewSize)
+                        if (!EqualRect(pArea->GetInfinity()->GetClearView(), m_newViewSize)
                             || m_bForceViewSize) {
                             INT x;
                             INT y;
@@ -2627,7 +2615,7 @@ void CScreenWorld::AsynchronousUpdate(BOOL bActiveEngine)
                 INFINITE);
 
             CPoint ptPos = pObject->GetPos();
-            CRect rViewPort = pObject->GetArea()->GetInfinity()->rViewPort;
+            CRect rViewPort = pObject->GetArea()->GetInfinity()->GetClearView();
 
             CGameArea* pVisibleArea = pGame->GetVisibleArea();
             pVisibleArea->GetInfinity()->m_ptScrollDest.x = ptPos.x - rViewPort.Width() / 2;
@@ -2991,6 +2979,9 @@ void CScreenWorld::TimerSynchronousUpdate()
 
         CGameArea* pArea = pGame->GetVisibleArea();
         if (pArea != NULL) {
+            // DEVIATION: The area goes on beside the panels; they stay as
+            // they are where it is drawn behind them.
+            render::panel_cover::Cover cover(pVidMode, 0);
             pVidMode->EnableScissoring();
             pArea->Render(pVidMode, 0);
             pVidMode->DisableScissoring();
@@ -3766,7 +3757,7 @@ void CScreenWorld::SaveScreen()
 
     CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
     pArea->GetInfinity()->GetViewPosition(x, y);
-    rViewPort.CopyRect(pArea->GetInfinity()->rViewPort);
+    rViewPort = pArea->GetInfinity()->GetClearView();
 
     pArea->GetInfinity()->SetViewPort(CInfinity::stru_8E79A8);
 
@@ -4296,7 +4287,7 @@ CRect CScreenWorld::GetNewViewSize()
 
     CGameArea* pVisibleArea = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
     if (pVisibleArea != NULL) {
-        return pVisibleArea->GetInfinity()->rViewPort;
+        return pVisibleArea->GetInfinity()->GetClearView();
     }
 
     return CInfinity::stru_8E79B8;

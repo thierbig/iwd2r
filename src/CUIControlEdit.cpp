@@ -402,6 +402,17 @@ void CUIControlEdit::OnKeyDown(SHORT nKey)
 
         InvalidateRect();
         break;
+    case VK_ESCAPE:
+        // The text from before the edit comes back and the edit ends
+        // (0x4D79AA).
+        m_sText = field_868;
+        field_872 = 1;
+
+        // NOTE: Uninline.
+        m_pPanel->m_pManager->KillCapture();
+
+        InvalidateRect();
+        break;
     case VK_SPACE:
         if (field_85C != 2) {
             if (m_sText.GetLength() != m_nMaxLength) {
@@ -520,7 +531,8 @@ void CUIControlEdit::OnKeyDown(SHORT nKey)
     case VK_F3:
     case VK_PROCESSKEY:
         if (g_pChitin->field_1A4) {
-            g_pChitin->cImm.sub_7C2CC0(g_pChitin->GetWnd()->GetSafeHwnd());
+            CWnd* pWnd = g_pChitin->GetWnd();
+            g_pChitin->cImm.sub_7C2CC0(pWnd != NULL ? pWnd->GetSafeHwnd() : NULL);
 
             // FIXME: Unused.
             g_pChitin->GetWnd();
@@ -705,9 +717,11 @@ void CUIControlEdit::OnKeyDown(SHORT nKey)
                 m_nCursorIndex++;
 
                 AdjustVisibleIndex();
-                InvalidateRect();
                 break;
             }
+
+            // Any other key redraws too (0x4D8560).
+            InvalidateRect();
         }
         break;
     }

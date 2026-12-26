@@ -341,14 +341,14 @@ void CGameSpriteEquipment::Unmarshal(CCreatureFileEquipment* pHeader, CCreatureF
             pSprite->SetMonkAbilities();
         } else {
             m_items[SLOT_FIST] = new CItem(CResRef("00FIST"), 0, 0, 0, 0, 0);
-
-            // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
-            // __LINE__: 15386
-            UTIL_ASSERT(m_items[SLOT_FIST] != NULL);
-
-            m_selectedWeapon = SLOT_FIST;
-            m_selectedWeaponAbility = 0;
         }
+
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
+        // __LINE__: 15386
+        UTIL_ASSERT(m_items[SLOT_FIST] != NULL);
+
+        m_selectedWeapon = SLOT_FIST;
+        m_selectedWeaponAbility = 0;
     } else {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
         // __LINE__: 15396

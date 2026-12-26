@@ -2,7 +2,7 @@
 address: 0x5BDFE0
 name: CInfGame_B3AUTO_005bdfe0
 kind: trace
-trace_source: emu c5bdfe0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:e61dea94796f sets=9 equal=9
+trace_source: emu c5bdfe0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:0c2862a23113ab4215daa93d6e855f7fbbc387adc0bcd10f41694583e9f9601b at:17cf313de036 sets=15 equal=15
 ghidra_version: 12.1.4
 ---
 
@@ -388,9 +388,9 @@ LAB_005be753:
 
 ## Notes
 
-Emulator case (2026-12-26): made from the EQUAL sets of the search. Left out: argument 5, whose level tie reads a stack slot the original never sets (0x5BE35E, see the NOTE in the source). Argument 5 is therefore NOT covered by the case.
+Emulator case (2026-12-26): made from the EQUAL sets of the search.
 
-The party member a Decode object picks: 1 the lowest level (a tie: the lower class mask level 0xD1), 2 the highest (a tie: the higher class mask level), 3 the most damaged (max HP - HP), 4 the least damaged, 5 the highest-level male (NOTE: its tie compares a stack slot it never sets, local_4 at 0x5BE35E; ours starts it at 0), 6 the worst AC, 7 the best AC. Dead members (derived STATE_DEAD) are skipped; a busy share is retried. INVALID_INDEX when none qualifies. Decode's case (CAIObjectType.cpp, ai-dispatch's file) still answers NOONE; wiring it is a request.
+The party member a Decode object picks: 1 the lowest level (a tie: the lower class mask level 0xD1), 2 the highest (a tie: the higher class mask level), 3 the most damaged (max HP - HP), 4 the least damaged, 5 the highest-level male (same tie rule as 2: the class level of the best so far is kept in [esp+0x14] at 0x5BE3BD; an earlier note here took the write at 0x5BE36D, one push deeper, for that slot and called it unset), 6 the worst AC, 7 the best AC. Dead members (derived STATE_DEAD) are skipped; a busy share is retried. INVALID_INDEX when none qualifies. Decode's case (CAIObjectType.cpp, ai-dispatch's file) still answers NOONE; wiring it is a request.
 
 ## Emulation
 
@@ -403,6 +403,12 @@ The party member a Decode object picks: 1 the lowest level (a tie: the lower cla
 - `draw-6`: EQUAL
 - `draw-7`: EQUAL
 - `draw-8`: EQUAL
+- `draw-9`: EQUAL
+- `draw-10`: EQUAL
+- `draw-11`: EQUAL
+- `draw-12`: EQUAL
+- `draw-13`: EQUAL
+- `draw-14`: EQUAL
 
 Case module: tools/emu/cases/c5bdfe0.py
 

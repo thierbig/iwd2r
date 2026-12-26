@@ -1,0 +1,74 @@
+// What the player can choose, and how it is written into the copy's
+// icewind2.ini. docs/running.md explains each key.
+#pragma once
+
+#include "launcher/core/files.h"
+#include "launcher/core/ini.h"
+#include "launcher/core/json.h"
+
+#include <array>
+#include <string>
+#include <vector>
+
+namespace launcher {
+
+// When the game pauses by itself: a bit of "Auto Pause State", or 0 for the
+// separate key "Pause On Trap".
+struct PauseReason {
+    const char* id; // in settings.json and the answers files
+    const char* label;
+    unsigned bit;
+};
+extern const std::array<PauseReason, 10> kPauseReasons;
+
+struct ScreenSize {
+    int width = 0; // 0 when it is not known
+    int height = 0;
+};
+
+struct Settings {
+    // 0 x 0 is the desktop's own size.
+    int width = 0;
+    int height = 0;
+    bool fullScreen = true;
+    int uiSize = 0; // 1 to 4, or 0 for the largest that fits
+    // How near the world is drawn: 1 shows the most of it, 2 to 4 enlarge it,
+    // 0 is 2 where the screen has room for it. Smooth creatures and the HD
+    // maps need 2 or more.
+    int worldSize = 0;
+    std::string hdPack; // UTF-8 folder, empty for none
+    std::string creaturePack; // the same
+    bool smoothCreatures = true;
+    bool sound = true;
+    // Music, voices, ambients, effects, movies; kept while the sound is off.
+    std::array<int, 5> volumes { { 100, 100, 100, 100, 85 } };
+    std::array<bool, 10> pause {};
+
+    // Reads what is there; everything else keeps its value.
+    void FromJson(const Json& json);
+    void ToJson(Json& json) const;
+
+    // What the INI says now: the player may have changed things in the game or
+    // by hand.
+    void FromIni(const IniFile& ini);
+    // desktop is the player's screen.
+    void ToIni(IniFile& ini, const ScreenSize& desktop) const;
+
+    // The value of "World Scale". The engine refuses to start when the size
+    // divided by it is under 800x600, so it is never larger than that allows.
+    std::string WorldScale(const ScreenSize& desktop) const;
+};
+
+// Makes the game's own paths ([Alias]) lead to the copy in folder, whatever
+// they were before, relative to the folder the game runs in. A path to the
+// original would be used as it stands on Windows, and the game would write
+// there; an absolute one also breaks on accents and long names.
+void PointAtCopy(IniFile& ini, const std::string& folder);
+bool PointsAtCopy(const IniFile& ini, const std::string& folder);
+
+// Why the folder cannot serve as the HD pack or the creature pack; empty when
+// it can.
+std::string CheckHdPack(const stdfs::path& folder);
+std::string CheckCreaturePack(const stdfs::path& folder);
+
+}

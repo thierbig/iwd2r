@@ -32,10 +32,14 @@ draw: a member by path, a stub's result `Name#k.ret`, an argument `argN`.
 `real` names callees that run for real on both sides (one of the sides has
 them inline), `skip` callees left out of the stream, `pure` lookups one side repeats (the same
 question has the same answer, and the calls are not recorded),
+`range` bounds draws ({'FindItemPersonal#\\d+.ret$': (-1, 20)}),
 `low` parameters ('CGameSprite::FeedBack:1') of which the original reads one word.
 With `slot` in the table a
 set may name a class (`'cls': 'CUIControlButtonX'`): both sides then run what
 that class's vtable holds in the slot (see overrider).
+
+With `--steer N` the search follows where each compared number came from and
+aims N more sets at the branches never turned (steer.py).
 
 `python tools/emu/world.py 0xADDR` (run by the emulation venv) looks for sets:
 it tries seeds, changes the members the body read, keeps what reaches new code
@@ -268,6 +272,11 @@ def leaves(cls, base=0, path='', depth=0):
 
 
 leaves_of = memo(leaves)
+
+
+@memo
+def leaf_at(cls, off):
+    return next(((o, n, t, path) for o, n, t, path in leaves_of(cls) if o <= off < o + n), None)
 
 
 @memo
@@ -610,13 +619,14 @@ class Shared:
     """What both sides of one set agree on: names, types, choices."""
 
     def __init__(self, inp, dictionary):
-        if len(REG.labels) > OBJ_MAX // 2 or len(REG.contents) > 6000:
+        if len(REG.labels) > OBJ_MAX // 4 or len(REG.contents) > 6000:
             REG.reset()
         self.inp, self.dict = inp, dictionary
         self.set = inp.get('set') or {}
         self.types = {}                        # label -> type, of everything placed
         self.placed = None                     # while an object is drawn: what it placed
         self.fix = {}                          # label.offset -> type of a pointer found by use
+        self.ranges = ()
 
     written = property(lambda self: self.__dict__.setdefault('_written', set()))
     wrote = property(lambda self: self.__dict__.setdefault('_wrote', set()))
@@ -647,9 +657,15 @@ class Shared:
             if isinstance(v, int):
                 return v
         r = draw(self.inp.get('seed', 0), key)
+        for rx, values in self.ranges:         # the case's own bounds: a slot number, a type
+            if re.search(rx, key):
+                _NOW.setdefault('ranged', set()).add(rx)
+                return values[r % len(values)]
         pick, val = r % 100, r >> 16
         if boolean:
             return pick % 2
+        if key.endswith(('.rows.count', '.type.count')):        # of a 2DA or a store a function makes for itself
+            return 0
         if key.endswith('.field_142'):         # a scroll bar's travel, which it divides by
             return 1 + val % 12
         if key.endswith('.field_144') or ROW.search(key):
@@ -678,7 +694,7 @@ class World:
         import lib_model
         self.m, self.side, self.pdb, self.sh, self.case = m, side, pdb, shared, case
         self.made, self.log, self.count = {}, {}, {}
-        self.asked = {}
+        self.asked, self.last_pure, self.texts, self.arg_names = {}, None, {}, {}      # for steer.py
         self.reads, self.globals, self.freed, self.nameless, self.first = [], [], set(), set(), {}
         self.pe = pe
         self.sigs = signatures(exe_path, map_path)
@@ -962,6 +978,54 @@ class World:
     def on_read(self, _uc, _a, addr, size, _v, _ud):
         self.reads.append((addr, size))
 
+    def object_at(self, v):
+        k = (v - OBJ_LO) // OBJ_STEP
+        hit = self.sh.object(k) if 0 <= k < OBJ_MAX else None
+        return hit if hit and hit[2] == v and not hit[0].startswith(('new#', 'heap#')) else None
+
+    def label_at(self, addr):
+        """(key, type, where in its dword) of the draw a byte of an object comes from, for `set`."""
+        k = (addr - OBJ_LO) // OBJ_STEP
+        if not 0 <= k < OBJ_MAX or not self.sh.object(k):
+            return None
+        label, typ, base = self.sh.object(k)
+        off = addr - base
+        if off < 0 or label.startswith('new#'):
+            return None
+        if typ.startswith('node:'):
+            return (f'{label}.data', typ.split(':', 3)[1], 0) if off >= 8 else \
+                (label.rpartition('.n')[0] + '.count', 'count', 0) if off < 4 else None
+        if typ.startswith('array:'):
+            elem = typ.split(':')[1]
+            unit = 4 if elem.endswith('*') or elem == 'CString' else 1 if elem in BYTES1 else 2 if elem in BYTES2 else \
+                4 if elem in SCALARS else class_size(elem)
+            if elem.endswith('*') or elem == 'CString' or elem in SCALARS:
+                return f'{label}[{off // unit}]', elem, off % unit
+            label, typ, off = f'{label}[{off // unit}]', elem, off % unit
+        if typ == 'CResRef':
+            return (label + '.name', typ, 0) if off < 8 else None
+        if typ in headers() and typ not in POD and exe_flat(typ):
+            hit = leaf_at(typ, off)
+            if hit:
+                o, n, t, path = hit
+                key = f'{label}.{path}'
+                if LISTS.match(t):
+                    return (key + '.count', 'count', 0) if off - o in (4, 8, 0xC) else None
+                if VECTOR.match(t) or PTR_ARRAY.match(t):
+                    return key + '.count', 'count', 0
+                if t in POD:
+                    return f'{key}.{(off - o) & ~3}', 'int', (off - o) & 3
+                return (key, t, off - o) if n <= 4 else (key, t, 0) if t == 'CResRef' else \
+                    (f'{key}.{(off - o) & ~3:#x}', t, (off - o) & 3)
+            return f'{label}.{off & ~3:#x}', self.sh.fix.get(f'{label}.{off & ~3:#x}', '?'), off & 3
+        unit = 1 if typ in BYTES1 else 2 if typ in BYTES2 else 4
+        key = f'{label}.{off & ~(unit - 1):#x}'
+        return key, self.sh.fix.get(key) or typ or 'int', off & (unit - 1)
+
+    @staticmethod
+    def scalar_size(t):
+        return 1 if t in BYTES1 else 2 if t in BYTES2 else 4
+
     def reached(self, *addrs):
         """The library, once the objects that a copy goes through exist."""
         for a in addrs:
@@ -975,7 +1039,7 @@ class World:
         self.m.uc.mem_map(base & ~(OBJ_STEP - 1), OBJ_STEP)
         self.made[k] = None
         sh = self.sh
-        key = (sh.inp.get('seed', 0), label, typ, tuple(sh.dict or ()), sh.mine(label, sh.set), sh.mine(label, sh.fix),
+        key = (sh.inp.get('seed', 0), label, typ, tuple(sh.dict or ()), repr(sh.ranges), sh.mine(label, sh.set), sh.mine(label, sh.fix),
                sh.ids.get(label), self.case['object'] if label == 'chitin' else None)
         kept = REG.contents.get(key)
         if kept is None:
@@ -1024,7 +1088,7 @@ class World:
         if typ in POD or typ == 'CResRef' or typ not in headers() or not exe_flat(typ):
             unit = 1 if typ in BYTES1 else 2 if typ in BYTES2 else 4
             if typ == 'CResRef':
-                return sh.text(label).ljust(8, b'\0')[:8], None
+                return sh.text(label + '.name' if label + '.name' in sh.set else label).ljust(8, b'\0')[:8], None
             n = 0x400
             out = bytearray()
             for off in range(0, n, unit):
@@ -1125,6 +1189,7 @@ class World:
         text = self.sh.text(key)
         if ('GetAt#' in key or 'm_pArray[' in key) and not isinstance(self.sh.set.get(key), bytes):      # a table's cell
             text = NUMBERS[draw(self.sh.inp.get('seed', 0), key) % len(NUMBERS)]
+        self.texts.setdefault(text, []).append(key)
         return self.text(text)
 
     def token(self, key):
@@ -1170,8 +1235,8 @@ class World:
             return None                        # four letters, not an address
         if 0x202020 <= v < 0x7F0000 and all(0x20 < b < 0x7F for b in struct.pack('<I', v)[:3]):
             return None                        # three letters and the end of a name
-        if v == 0xFFFFFF:
-            return None                        # white, inside our image's data
+        if v in (0xFFFFFF, 0xFF0000):
+            return None                        # white and blue, inside our image's data
         if v >> 24 == 0x20 and all(0x20 < b < 0x7F for b in struct.pack('<I', v)[:3]):
             return None                        # the last letters of a name and its blank
         if 0x1000000 <= v < 0x10000000 and all(b < 0x10 for b in struct.pack('<I', v)):
@@ -1387,6 +1452,7 @@ class World:
     def answer(self, name, ret, params, ecx, raw, virtual=False):
         """Record one call by its declared types; draw its result."""
         sh = self.sh
+        self.called = name
         short = name if virtual else name.split('::')[-1] if '::' in name else name
         pure = PURE.get(name) or name in (self.case.get('pure') or ())
         if pure:                       # a lookup: the same question has the same answer
@@ -1394,6 +1460,7 @@ class World:
             ret = self.control_type(params, raw) if pure == 'control' else ret
             if pure is True and not ret.endswith('*'):
                 self.asked[tag] = ret          # the search may change the answer
+            self.last_pure = tag
             return self.value(tag, ret, 4)
         k = self.next(name)
         tag = f'{short}#{k}'
@@ -1413,6 +1480,9 @@ class World:
         # compiler's business: what it made shows where it is used
         skip = name in (self.case.get('skip') or ()) or name.startswith('CCriticalSection') \
             or (rec[:1] == ['stack'] and (ctor or '::~' in name or name.endswith('operator=')))
+        if name == 'CItem::operator=' and self.name(raw[0]) == 'stack' and rec[0].startswith('&new#'):
+            at = field_maps('CItem', self.pdb)[0] if self.side == 'ours' else {o: o for o in range(0x24)}
+            skip = skip or not any(self.m.uc.mem_read(raw[0] + at[o], 1)[0] for o in range(0xC, 0x24) if o in at)     # an empty item copied into a new one
         outs = []
         for j, p in enumerate(params):
             if p == '...':
@@ -1446,6 +1516,19 @@ class World:
             data = bytes(self.m.uc.mem_read(raw[0], 8))
             self.store(ecx, 4, struct.unpack_from('<I', data)[0])
             self.store(ecx + 4, 4, struct.unpack_from('<I', data, 4)[0])
+        if name == 'C2DArray::Load' and self.name(ecx) == 'stack':     # rows of one cell (or `.cols.count`), as many as the set says
+            at = field_maps('C2DArray', self.pdb)[0] if self.side == 'ours' else {o: o for o in (0x18, 0x20, 0x22)}
+            self.store(ecx + at[0x18], 4, sh.place(tag + '.cells', 'array:CString:64'))
+            self.store(ecx + at[0x20], 2, sh.set.get(tag + '.cols.count', 1))
+            self.fill(tag + '.rows.count', 'SHORT', ecx + at[0x22], '&')
+        if name in ('CStore::SetResRef', 'CStore::CStore') and params and self.name(ecx) == 'stack':     # a store of the function's own
+            at = field_maps('CStore', self.pdb)[0] if self.side == 'ours' else {8: 8, 0xFC: 0xFC}
+            self.fill(tag + '.type.count', 'DWORD', ecx + at[8], '&')
+            self.fill(tag + '.rows.count', 'DWORD', ecx + at[0xFC], '&')
+        if name == 'CStore::GetItem' and self.name(ecx) == 'stack' and self.name(raw[1]) == 'stack':
+            at = field_maps('CItem', self.pdb)[0] if self.side == 'ours' else {o: o for o in range(0x24)}
+            for o, t in ((0xC, 'CResRef'), (0x18, 'WORD'), (0x1A, 'WORD'), (0x1C, 'WORD'), (0x1E, 'WORD'), (0x20, 'DWORD')):
+                self.fill(f'{tag}.out1.{o:#x}', t, raw[1] + at[o], '&')
         for key, t, at, how in outs:
             self.fill(key, t, at, how)
         if cell is not None:
@@ -1509,6 +1592,17 @@ class World:
             data = self.sh.text(key).ljust(8, b'\0')[:8]
             self.store(at, 4, struct.unpack_from('<I', data)[0])
             self.store(at + 4, 4, struct.unpack_from('<I', data, 4)[0])
+        elif t in STRUCT_OUTS and self.case.get('structs'):   # a typedef struct: its members like an object's
+            for off, name, mt, ou in STRUCT_OUTS[t]:
+                at_off = ou if self.side == 'ours' else off
+                if mt == 'CString':
+                    self.lib.put(at + at_off, self.sh.text(f'{key}.{name}'))
+                else:
+                    data, maps = self.content(f'{key}.{name}', mt)
+                    fwd = maps[0] if maps else {}
+                    for e in range(0, len(data) - 3, 4):
+                        o = fwd.get(e, e) if self.side == 'ours' else e
+                        self.store(at + at_off + o, 4, struct.unpack_from('<I', data, e)[0])
         elif t in SCALARS:
             w = 1 if t in BYTES1 else 2 if t in BYTES2 else 4
             if how == '&' or not in_world:
@@ -1545,7 +1639,7 @@ class World:
                 fields = lib_model.ACTION_FIELDS if t == 'CAIAction' else lib_model.AITYPE_FIELDS
                 blob = bytes(self.m.uc.mem_read(v, 0xD6 if t == 'CAIAction' else 0x3C))
                 return placed(' '.join(lib_model.decode(self.m, blob, fields)))
-            if v and t in POD and named == 'stack' and p.startswith('const'):
+            if v and t in POD and p.startswith('const') and (named == 'stack' or self.called == 'CImm::sub_7C3020'):      # the exe hands that one copies
                 return str(struct.unpack('<%di' % (POD[t] // 4), self.m.uc.mem_read(v, POD[t])))
             return named
         if len(vals) == 1:
@@ -1576,14 +1670,14 @@ class World:
                     raise RuntimeError(f'world: import {_name} has no model')
             else:
                 act = (lambda _m, raw, _f=act: _f(self, raw))
-            self.m.stubs[magic] = {'name': {'SleepEx': 'Sleep', '__stdio_common_vfprintf': 'fprintf'}.get(name, name), 'conv': 'cdecl', 'nargs': n, 'hook_addr': magic,
+            self.m.stubs[magic] = {'name': {'SleepEx': 'Sleep', 'timeGetTime': 'GetTickCount', '__stdio_common_vfprintf': 'fprintf'}.get(name, name), 'conv': 'cdecl', 'nargs': n, 'hook_addr': magic,
                                    'pop': 4 * n if conv == 'S' else 0, 'action': act}
         self.m.uc.mem_map(IAT_LO, 0x10000)
         if self.side == 'ours':                # our platform layer's own copies
             for name, at in platform_functions(self.case['map']).items():
                 if name in IMPORTS and at not in self.m.stubs:
                     _c, n, act = IMPORTS[name]
-                    self.m.add_stub({'name': {'SleepEx': 'Sleep'}.get(name, name), 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': n,
+                    self.m.add_stub({'name': {'SleepEx': 'Sleep', 'timeGetTime': 'GetTickCount'}.get(name, name), 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': n,
                                      'pop': 0, 'action': lambda _m, raw, _f=act: _f(self, raw)})
 
     # -- the verdict -----------------------------------------------------------
@@ -1765,6 +1859,22 @@ def _i_atol(text):
     return int(m[1]) if m else 0
 
 
+def _i_flag(name):
+    """A yes/no of Windows: no unless the set says otherwise by `name#n`."""
+    return lambda w, _a: (w.sh.set.get(f'{name}#{w.next(name)}', 0), None)
+
+
+def _i_clip(w, _a):
+    """The clipboard's text: `clipboard`, none when the set gives none."""
+    text = w.sh.set.get('clipboard')
+    if text is None:
+        return 0, None
+    at = w.sh.place('clipboard', '')
+    w.touch(at)
+    w.lib.write_text(at, text)
+    return at, None
+
+
 def _i_strlen(w, a):
     return len(w.lib.chars(a[0])), None
 
@@ -1782,6 +1892,9 @@ IMPORTS = {
     'memcpy': ('C', 3, lambda w, a: w.reached(a[0], a[1]).c_memcpy(w.m, a)),
     'memmove': ('C', 3, lambda w, a: w.reached(a[0], a[1]).c_memcpy(w.m, a)),
     'strlen': ('C', 1, _i_strlen),
+    'IsProcessorFeaturePresent': ('S', 1, lambda w, a: (0, None)),   # CRT: no feature, plain path
+    'SetUnhandledExceptionFilter': ('S', 1, lambda w, a: (0, None)),   # CRT: no filter, default handler
+    'UnhandledExceptionFilter': ('S', 1, lambda w, a: (0, None)),   # CRT: continue search, default handler
     'strncpy': ('C', 3, lambda w, a: w.lib.c_strncpy(w.m, a)),
     'strncmp': ('C', 3, lambda w, a: w.lib.c_strncmp(w.m, a)),
     'strtol': ('C', 3, lambda w, a: w.lib.c_strtol(w.m, a)),
@@ -1817,7 +1930,11 @@ IMPORTS = {
                                                     [w.lib.chars(a[0]).decode('latin-1'), w.lib.chars(a[1]).decode('latin-1'), hex(a[2])])),
     'Sleep': ('S', 1, lambda w, a: (0, [hex(a[0])])), 'SleepEx': ('S', 2, lambda w, a: (0, [hex(a[0])])),   # ours sleeps by SleepEx
     'strpbrk': ('C', 2, lambda w, a: (next((a[0] + i for i, c in enumerate(w.lib.chars(a[0])) if c in w.lib.chars(a[1])), 0), None)),
-    'CloseHandle': ('S', 1, _i_quiet), 'IsDBCSLeadByte': ('S', 1, _i_quiet),
+    'CloseHandle': ('S', 1, _i_quiet), 'IsDBCSLeadByte': ('S', 1, _i_flag('IsDBCSLeadByte')),
+    'OpenClipboard': ('S', 1, _i_flag('OpenClipboard')), 'CloseClipboard': ('S', 0, lambda w, a: (1, [])),
+    'GetClipboardData': ('S', 1, _i_clip), 'SetClipboardData': ('S', 2, lambda w, a: (a[1], [hex(a[0]), repr(bytes(w.lib.chars(a[1])))])),
+    'GlobalAlloc': ('S', 2, lambda w, a: (w.sh.place(f'global#{w.next("global")}', ''), [hex(a[0]), hex(a[1])])),
+    'GlobalLock': ('S', 1, lambda w, a: (a[0], None)), 'GlobalUnlock': ('S', 1, _i_quiet), 'GlobalFree': ('S', 1, lambda w, a: (0, [])),
     'malloc': ('C', 1, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),   # our strings' buffers
     'realloc': ('C', 2, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
     'HeapReAlloc': ('S', 4, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
@@ -1835,6 +1952,7 @@ IMPORTS = {
     'HeapAlloc': ('S', 3, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
     'GetProcessHeap': ('S', 0, lambda w, a: (1, None)),
     'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'GetTickCount#{w.next("GetTickCount")}') & 0xFFFFFFFF, None)),
+    'timeGetTime': ('S', 0, lambda w, a: (w.sh.number(f'GetTickCount#{w.next("GetTickCount")}') & 0xFFFFFFFF, None)),      # the same clock
     'GetSystemDefaultLangID': ('S', 0, lambda w, a: (w.sh.number(f'GetSystemDefaultLangID#{w.next("GetSystemDefaultLangID")}') & 0xFFFF, None)),
     'InflateRect': ('S', 3, _i_inflate), 'InvalidateRect': ('S', 3, _i_quiet),
     'GetPrivateProfileStringA': ('S', 6, _i_profile),
@@ -1858,6 +1976,14 @@ IN_ONLY = {('CInfinity::FXPrep', 0), ('CInfinity::FXLock', 0)}
 # parameters the original declares otherwise than ours: {(name, index): its type}
 EXE_PARAMS = {('CGameSprite::SetResRef', 0): 'CString', ('CGameSprite::DropItemFromBag', 0): 'const CString&',
               ('CInfGame::ImportCharacter', 0): 'CString'}
+
+# typedef structs the headers do not describe: {(name): ((exe offset, member, type, ours offset), ...)}
+# in a case with structs=True each member is planted like an object (off by
+# default: it changes what the earlier cases saw), exe offsets for the original and the
+# PDB's for ours; members from src (CStrRes.h); STR_RES exe cSound at +0x4
+# (Fetch arg written at 0x5c2c3f/0x5c2c5e, SetChannel this 0x5c2cb7, exe
+# gate 0x5c2c88 reads strRes+0xC = cSound.pRes)
+STRUCT_OUTS = {'STR_RES': ((0x0, 'szText', 'CString', 0x0), (0x4, 'cSound', 'CSound', 0x4))}
 
 # arguments our source passes as `const unsigned int&` of which the original
 # reads one byte (0x726125, 0x724E7A); its callers set only that byte
@@ -2273,13 +2399,15 @@ def overrider(table, side, pe, ctx):
     return fn
 
 
-def settle(table, inp, pe, addrs, ctx):
-    fix = dict(_NOW.get('fix', {}).get(table['exe'], {}))
+def settle(table, inp, pe, addrs, ctx, watch=None):
+    fix = dict(inp['fix'] if 'fix' in inp else _NOW.get('fix', {}).get(table['exe'], {}))
     dic = immediates(str(pe.path), table['exe'], table['size'])
     for _ in range(60):
         shared = Shared(inp, dic)
         shared.fix = fix
         m, w = assemble(table, 'orig', dict(inp, trace=1), pe, addrs, ctx, shared, trace=True)
+        if watch:
+            w.trace = watch(w, shared)
         m.start()
         if not m.error or getattr(w, 'bad', None) is None:
             break
@@ -2287,7 +2415,8 @@ def settle(table, inp, pe, addrs, ctx):
         if hit is None or hit in fix:
             break
         fix[hit] = 'void*'
-    _NOW.setdefault('fix', {})[table['exe']] = fix
+    if 'fix' not in inp:                       # a set that brings its own does not depend on the sets before it
+        _NOW.setdefault('fix', {})[table['exe']] = fix
     _NOW['last'] = (m, w)
     out = Shared(inp, dic)
     out.fix = fix
@@ -2325,6 +2454,7 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
     if side == 'orig':
         _NOW['exe_path'] = exe_path
     table = dict(table, map=map_path, pe_ours=ours_pe)
+    shared.ranges = tuple((table.get('range') or {}).items())
     sig = signatures(exe_path, map_path).get(table['exe']) or signatures(exe_path, map_path, True)[table['exe']]
     ret_size = World.sret(sig.ret)
     dwords = sum(stack_dwords(p) for p in sig.params) + (ret_size is not None)
@@ -2367,6 +2497,8 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
         if (sig.name, i) in EXE_PARAMS:
             other.add(len(vals))
             p = EXE_PARAMS[sig.name, i] if side == 'orig' else p
+        if stack_dwords(p) == 1:
+            w.arg_names[len(vals)] = f'arg{i}', re.sub(r'\bconst\b', '', p).strip()
         vals += w.argument(f'arg{i}', p)
     for (name, _a, _s, _m), v in zip(args, vals):
         m.set_arg(name, 0, struct.pack('<I', v & 0xFFFFFFFF))
@@ -2434,6 +2566,7 @@ def search(argv):
     ap.add_argument('--allow', default='')
     ap.add_argument('--note', default='')
     ap.add_argument('--skip', default='')
+    ap.add_argument('--structs', action='store_true', help='plant the members of STRUCT_OUTS types')
     ap.add_argument('--low', default='', help='callee:n for a parameter the original reads as a word')
     ap.add_argument('--pure', default='', help='callees that answer the same question alike and are not recorded')
     ap.add_argument('--deref', default='', help='callee:n for a parameter the original takes by reference and ours by value')
@@ -2445,6 +2578,9 @@ def search(argv):
     ap.add_argument('--plain-of', default='', help='the same for the objects of these labels only')
     ap.add_argument('--clean', action='store_true', help='BYTE and SHORT values come zero-extended')
     ap.add_argument('--json', type=Path)
+    ap.add_argument('--range', help='{pattern of keys: values} drawn and tried for them, kept in the case')
+    ap.add_argument('--steer', type=int, default=0, help='then this many inputs aimed at the branches never turned (steer.py)')
+    ap.add_argument('--start', help='a python file whose SETS the search starts from (the case itself: "case")')
     ap.add_argument('--one', help='run this one set and print its calls')
     args = ap.parse_args(argv)
     ours = args.ours or run.default_ours()
@@ -2458,7 +2594,7 @@ def search(argv):
             sizes[int(f[0], 16)] = int(f[3])
     sigs = signatures(str(run.DEFAULT_ORIG), map_path)
     cases = {a: p for a, _n, p in run.discover(HERE / 'cases')}
-    report = {}
+    report, set_of_args = {}, eval(args.set)
     for text in args.addrs:
         va = int(text, 16)
         sig = sigs[va] if va in sigs else signatures(str(run.DEFAULT_ORIG), map_path, True)[va]
@@ -2469,6 +2605,8 @@ def search(argv):
             table['real'] = tuple(table.get('real') or ()) + tuple(args.real.split(','))
         if args.low:
             table['low'] = tuple(args.low.split(','))
+        if args.structs:
+            table['structs'] = True
         if args.pure:
             table['pure'] = tuple(args.pure.split(','))
         if args.deref:
@@ -2483,6 +2621,8 @@ def search(argv):
             table['self'] = args.self
         if args.clean:
             table['clean'] = True
+        if args.range:
+            table['range'] = {**(table.get('range') or {}), **eval(args.range)}
         if args.plain or args.plain_of:
             table['plain'] = args.plain or tuple(args.plain_of.split(','))
         if args.skip:
@@ -2507,20 +2647,38 @@ def search(argv):
                 print('    globals', [(hex(a), n, hex(v)) for a, n, v in w.globals][:10])
             continue
         seen, keep, tally, shown, plain, nameless = set(), [], {}, 0, [], set()
-        fixed, dom = eval(args.set), eval(args.dom)
+        fixed, dom = dict(set_of_args), eval(args.dom)
         rng = random.Random(va)
         dic = immediates(str(run.DEFAULT_ORIG), va, table['size']) or (0, 1)
         corpus = [{'seed': s, 'set': dict(fixed)} for s in range(args.seeds)]
-        tried = 0
-        while corpus and tried < args.seeds + args.rounds:
-            inp = corpus.pop(0)
+        if args.start:
+            path = cases[va] if args.start == 'case' else Path(args.start)
+            old = list(run.load_case('start', path).SETS.values())
+            for key, v in old[0].get('set', {}).items():       # what every set of the case fixes stays fixed
+                if key not in dom and all(i.get('set', {}).get(key, '') == v for i in old):
+                    fixed.setdefault(key, v)
+            corpus = [{'seed': i.get('seed', 0), 'set': {**i.get('set', {}), **fixed},
+                       **({'fix': i['fix']} if 'fix' in i else {})} for i in old] + \
+                [{'seed': c['seed'], 'set': dict(fixed)} for c in corpus]
+        tried, guide, kinds = 0, None, {}
+        if args.steer:
+            import steer
+            _md, code = exe_code(str(run.DEFAULT_ORIG))
+            blocks, succ = leaders(str(run.DEFAULT_ORIG), va, table['size']), successors(str(run.DEFAULT_ORIG), va, table['size'])
+            guide = steer.Steer(table.get('range') or {}, blocks, succ, fixed, dom, dic, rng, lambda key: not World.NEVER_NULL.search(key))
+
+            def watch(w, sh):
+                return steer.Trace(w, va, table['size'], code, sh)
+        while corpus and tried < args.seeds + args.rounds or guide and tried < args.seeds + args.rounds + args.steer:
+            inp = corpus.pop(0) if tried < args.seeds + args.rounds and corpus else guide.propose(seen) or \
+                {'seed': rng.randrange(1000), 'set': dict(fixed)}
             for key, values in dom.items():
                 if inp['set'].get(key) not in values:
                     inp['set'][key] = rng.choice(values)
             tried += 1
             cover = set()
             try:
-                shared = settle(table, inp, pe_o, addrs, ctx)
+                shared = settle(table, inp, pe_o, addrs, ctx, watch if guide else None)
                 probe, world = _NOW['last']
                 m, w = assemble(table, 'orig', inp, pe_o, addrs, ctx, shared)
                 import unicorn
@@ -2545,11 +2703,13 @@ def search(argv):
                     raise
             tally[verdict] = tally.get(verdict, 0) + 1
             new = cover - seen
+            if guide and verdict not in ('ERROR', 'NULL'):
+                guide.learn(inp, world.trace)
             if verdict in ('EQUAL', 'EQUAL(state)') and len(plain) < 40:
-                plain.append((inp, len(m.calls)))
+                plain.append((dict(inp, fix=dict(shared.fix)), len(m.calls)))
             if new and verdict not in ('ERROR', 'NULL'):
                 seen |= cover
-                keep.append((inp, verdict, cover))
+                keep.append((dict(inp, fix=dict(shared.fix)), verdict, cover))
                 labels = read_labels(world)
                 for _ in range(max(6, args.rounds // 12)):
                     if not labels:
@@ -2562,16 +2722,27 @@ def search(argv):
                 base = rng.choice(keep)[0]
                 corpus.append({'seed': rng.randrange(1000), 'set': {
                     k: v for k, v in base['set'].items() if k not in dom or rng.random() < 0.5}})
-            if verdict not in ('EQUAL', 'EQUAL(state)', 'EQUAL(assert)', 'NULL') and shown < args.show:
+            if verdict not in ('EQUAL', 'EQUAL(state)', 'EQUAL(assert)', 'NULL') and guide:
+                kind = steer.kind_of(buf.getvalue())
+                kinds[kind] = kinds.get(kind, 0) + 1
+            if verdict not in ('EQUAL', 'EQUAL(state)', 'EQUAL(assert)', 'NULL') and (kinds[kind] == 1 if guide else True) \
+                    and shown < args.show:
                 shown += 1
                 print(f'  {verdict} {inp}')
                 for line in buf.getvalue().split('\n')[1:18]:
                     if ('icount' not in line or 'ERROR' in line) and 'ret:' not in line:
                         print('   ', line[:420])
         blocks = leaders(str(run.DEFAULT_ORIG), va, table['size'])
-        miss = sorted(blocks - seen)
+        dead = {b for b in blocks - seen if guide and code(b - 5, 5)[:1] == b'\xe8'
+                and b + struct.unpack('<i', code(b - 4, 4))[0] == 0x780C00}     # behind an assertion, which does not return
+        miss = sorted(blocks - seen - dead)
         print(f'{va:#x} {sig.name} size={table["size"]}: {tally} blocks {len(blocks & seen)}/{len(blocks)}'
-              f' missed {" ".join("%x" % x for x in miss[:14])}')
+              f' missed {" ".join("%x" % x for x in miss[:14])}'
+              + (f' ({len(miss)}, and {len(dead)} behind assertions)' if guide else ''))
+        if guide:
+            for kind, n in sorted(kinds.items(), key=lambda x: -x[1])[:12]:
+                print(f'    {n} x {kind}')
+            guide.report(seen)
         if nameless:
             print('    writes data without a label:', ' '.join('%x' % a for a in sorted(nameless)[:12]))
         report[text] = {'name': sig.name, 'tally': tally, 'blocks': [len(blocks & seen), len(blocks)],
@@ -2588,6 +2759,17 @@ def search(argv):
                               begin=va, end=va + table['size'])
                 m.start()
                 return cover
+
+            def same(inp):                     # a trimmed set must still agree
+                try:
+                    shared = settle(table, inp, pe_o, addrs, ctx)
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        return machine.run_case('s', lambda side, _i, pe: assemble(
+                            table, side, inp, pe, addrs, ctx, shared)[0], inp, pe_o, pe_u, returns='void').startswith('EQUAL')
+                except AssertionError:
+                    return False
+            cover_of.same = same
+            args.set = repr(fixed)
             write_case(dict(table, map=map_path), args, keep, plain, blocks, seen, cover_of)
     if args.json:
         args.json.write_text(repr(report))
@@ -2604,23 +2786,41 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
         picked.append((inp, cover))
     sets = []
     for inp, cover in picked:
-        for key in list(inp['set']):
-            if key in eval(args.dom) or key in eval(args.set):
-                continue
-            less = {'seed': inp['seed'], 'set': {k: v for k, v in inp['set'].items() if k != key}}
-            if cover <= cover_of(less):
-                inp = less
+        bare = dict(inp, fix={})               # most find the nameless pointers again by themselves
+        if inp['fix'] and cover <= cover_of(bare) and cover_of.same(bare):
+            inp = bare
+        keys = [k for k in inp['set'] if k not in eval(args.dom) and k not in eval(args.set)]
+        size = max(1, len(keys) // 2)
+        while keys:                            # what it does not need: half of the values at once, then a quarter, then one by one
+            at = 0
+            while at < len(keys):
+                less = dict(inp, set={k: v for k, v in inp['set'].items() if k not in keys[at:at + size]})
+                if cover <= cover_of(less) and cover_of.same(less):
+                    inp = less
+                    del keys[at:at + size]
+                else:
+                    at += size
+            if size == 1:
+                break
+            size //= 2
         sets.append(inp)
     for inp, _n in sorted(plain, key=lambda p: -p[1]):
         if len(sets) >= len(picked) + 2:
             break
         if inp not in sets:
             sets.append(inp)
+    got = set().union(*(cover_of(inp) & blocks for inp in sets)) if sets else set()
+    if not any(inp['fix'] for inp in sets):
+        sets = [{k: v for k, v in inp.items() if k != 'fix'} for inp in sets] if not _NOW.get('fix', {}).get(table['exe']) else sets
     va = table['exe']
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain') if table.get(k))
+    if table.get('real'):
+        table['real'] = tuple(dict.fromkeys(table['real']))
+    if table.get('range'):                     # only the bounds that bound something here
+        table['range'] = {k: v for k, v in table['range'].items() if k in _NOW.get('ranged', ())}
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain', 'range', 'structs') if table.get(k))
     if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
         at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
         more = f", ours=('map', {next(k for k, v in _publics(table['map']).items() if v + 0x400000 == at)!r})" + more
@@ -2629,10 +2829,13 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
         body = f"{{'seed': {inp['seed']}"
         if inp['set']:
             body += ", 'set': {" + ', '.join(f'{k!r}: {v!r}' for k, v in inp['set'].items()) + '}'
+        if 'fix' in inp:
+            body += f", 'fix': {inp['fix']!r}"
         line = f"    'draw-{i}': {body}}},"
         if len(line) > 110 and inp['set']:
             line = f"    'draw-{i}': {{'seed': {inp['seed']}, 'set': {{\n" + \
-                ''.join(f'        {k!r}: {v!r},\n' for k, v in inp['set'].items()) + '    }},'
+                ''.join(f'        {k!r}: {v!r},\n' for k, v in inp['set'].items()) + \
+                ('    }}' if 'fix' not in inp else f"    }}, 'fix': {inp['fix']!r}}}") + ','
         out.append(line)
     out += ['}', '', '', 'def build(side, inp, pe, addrs, ctx):',
             '    return world.build(CASE, side, inp, pe, addrs, ctx)', '']
@@ -2735,6 +2938,30 @@ def leaders(path, va, size):
                 todo.append(ins.address + ins.size)
                 break
     return blocks
+
+
+@memo
+def successors(path, va, size):
+    """{address of a conditional or table jump: where it may go}."""
+    md, read = exe_code(path)
+    out = {}
+    for at in leaders(path, va, size):
+        for ins in md.disasm(read(at, va + size - at), at):
+            mn = ins.mnemonic
+            if mn == 'jmp' and not ins.op_str.startswith('0x'):
+                m = re.search(r'\*4 \+ (0x[0-9a-f]+)\]', ins.op_str)
+                t = int(m[1], 16) if m else 0
+                while t:
+                    v = struct.unpack('<I', read(t, 4))[0]
+                    if not va <= v < va + size:
+                        break
+                    out.setdefault(ins.address, []).append(v)
+                    t += 4
+            elif mn[0] == 'j' and mn != 'jmp':
+                out[ins.address] = [int(ins.op_str, 16), ins.address + ins.size]
+            if mn == 'ret' or mn[0] == 'j':
+                break
+    return out
 
 
 if __name__ == '__main__':

@@ -21,6 +21,9 @@ namespace render::text_capture {
 
 namespace {
 
+// The loading screen draws on its own thread, and never behind panels.
+thread_local RECT s_covered = {};
+
     // What the capture knows of one bitmap font, read once from its BAM.
     struct FontInfo {
         bool mapped = false;
@@ -334,6 +337,17 @@ bool Backend::DrawText(const CVidFont& constFont, const char* text, POINT pos, D
         g.cell = cell.rect;
         g.clip = Intersect(m_clip, surface);
         g.box = Intersect(cell.rect, g.clip);
+        const RECT hidden = Intersect(g.box, s_covered);
+        if (hidden.right > hidden.left && hidden.bottom > hidden.top) {
+            // Up to the side it comes from.
+            if (g.box.top < s_covered.top)
+                g.box.bottom = s_covered.top;
+            else if (g.box.left < s_covered.left)
+                g.box.right = s_covered.left;
+            else
+                g.box.left = s_covered.right < g.box.right ? s_covered.right : g.box.right;
+            g.clip = Intersect(g.clip, g.box);
+        }
         if (g.box.right <= g.box.left || g.box.bottom <= g.box.top)
             continue;
         g.baseline = pos.y + info.baselineOffset * scale;
@@ -433,6 +447,11 @@ bool Toggle()
     if (g_pChitin != nullptr)
         g_pChitin->RedrawScreen();
     return Installed();
+}
+
+void SetCovered(const RECT& covered)
+{
+    s_covered = covered;
 }
 
 }

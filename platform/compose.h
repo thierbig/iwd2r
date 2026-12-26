@@ -66,8 +66,8 @@ struct Region {
 std::vector<Region> Layout(SIZE frame, SIZE window, int uiScale, int worldScale,
     const std::vector<RECT>& uiPanelsFrame, const RECT* fullUiFrame);
 
-// Maps a window point to the frame through the first region whose window
-// rectangle contains it, else the world region (else the first region, on a
+// Maps a window point to the frame through the first UI region whose window
+// rectangle contains it, else the first other one that does, else the world region (else the first region, on a
 // full-UI screen): frame origin + (point - window origin) / scale. False,
 // leaving fx/fy untouched, only when regions is empty. The result is not
 // clamped: the caller clamps to the frame.

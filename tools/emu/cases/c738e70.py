@@ -1,6 +1,6 @@
 """0x738E70 CGameSprite::AttackReevaluate, in a made-up world (tools/emu/world.py).
 
-12 sets, found by the search in that module; they reach 127 of the 208
+21 sets, found by the search in that module; they reach 195 of the 208
 basic blocks of the original.
 """
 import world
@@ -8,18 +8,42 @@ import world
 CASE = world.case(0x738E70, 3309, 'CGameSprite', 'CGameSprite::AttackReevaluate', clean=True)
 
 SETS = {
-    'draw-0': {'seed': 35},
+    'draw-0': {'seed': 2, 'set': {
+        'GetTargetShareAIType#0.ret.m_animation.m_animation': None,
+        'this.m_actionCount': 0,
+        'GetCharacterPortraitNum#0.ret': 4294967295,
+    }},
     'draw-1': {'seed': 10, 'set': {'GetTargetShareAIType#0.ret.m_derivedStats.m_generalState': 18817}},
-    'draw-2': {'seed': 2, 'set': {'PlaySong#0.ret': 1, 'GetAbility#0.ret.0x0': 2}},
-    'draw-3': {'seed': 18},
-    'draw-4': {'seed': 2, 'set': {'CheckLOS#0.ret': 1, 'this.m_equipment.m_items[1]': 0}},
-    'draw-5': {'seed': 19},
-    'draw-6': {'seed': 3},
-    'draw-7': {'seed': 10},
-    'draw-8': {'seed': 23},
-    'draw-9': {'seed': 1, 'set': {'GetTargetShareAIType#0.ret.m_animation.m_animation': 0}},
-    'draw-10': {'seed': 2},
-    'draw-11': {'seed': 32},
+    'draw-2': {'seed': 35, 'set': {
+        'GetAbility#0.ret.0x24': 3,
+        'GetUsageCount#0.ret': 0,
+        'GetAbility#0.ret.0x20': 65536,
+    }},
+    'draw-3': {'seed': 35, 'set': {'GetAbility#0.ret': 0}},
+    'draw-4': {'seed': 35, 'set': {'GetAbility#0.ret.0x0': 4}},
+    'draw-5': {'seed': 35, 'set': {'GetAbility#0.ret.0x24': 3, 'this.m_attackFrame': 0}},
+    'draw-6': {'seed': 2, 'set': {'PlaySong#0.ret': 1, 'GetAbility#0.ret.0x0': 2}},
+    'draw-7': {'seed': 18},
+    'draw-8': {'seed': 9, 'set': {'GetTargetShareAIType#1.ret': 0}},
+    'draw-9': {'seed': 2, 'set': {'CheckLOS#0.ret': 1, 'this.m_equipment.m_items[1]': 0}},
+    'draw-10': {'seed': 2, 'set': {'GetAbility#0.ret.0x0': 2, 'GetLauncher#0.ret': 0}},
+    'draw-11': {'seed': 2, 'set': {
+        'GetTargetShareAIType#0.ret.m_animation.m_animation': None,
+        'this.m_actionCount': 0,
+    }},
+    'draw-12': {'seed': 19},
+    'draw-13': {'seed': 3},
+    'draw-14': {'seed': 10},
+    'draw-15': {'seed': 1, 'set': {'GetTargetShareAIType#0.ret.m_animation.m_animation': 0}},
+    'draw-16': {'seed': 2, 'set': {'MoveToObject#0.ret': 4294967295}},
+    'draw-17': {'seed': 35, 'set': {'CGameSprite->GetPos#2.ret': 2, 'this.m_animation.m_animation': 0}},
+    'draw-18': {'seed': 35, 'set': {
+        'GetAbility#0.ret.0x24': 3,
+        'this.m_attackFrame': 0,
+        'this.m_curAction.m_actionID': 105,
+    }},
+    'draw-19': {'seed': 35},
+    'draw-20': {'seed': 35, 'set': {'CGameSprite->GetPos#2.ret': 1}},
 }
 
 

@@ -1,0 +1,131 @@
+// The launcher's pages. Everything the pages show is in this class's plain
+// members, so that --pictures can fill them in without a game.
+#pragma once
+
+#include "launcher/app/worker.h"
+#include "launcher/core/launcher.h"
+
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+struct SDL_Window;
+
+namespace launcher {
+
+class App {
+public:
+    explicit App(System& system)
+        : m_system(system)
+    {
+    }
+
+    enum class Page { Looking, // for the player's game
+        Game, // question 1
+        Play, // question 2
+        Pack, // question 3
+        Copying,
+        Paused, // the copy was stopped or failed
+        Home,
+        Settings,
+        Repairing,
+        Repaired,
+        Running, // the game
+        Closed }; // nothing works, only Quit
+
+    // Opens the launcher's folder and picks the first page.
+    void Start(const stdfs::path& root, const ScreenSize& desktop, SDL_Window* window);
+    // The whole window. size is in ImGui's units.
+    void Draw(float width, float height);
+    void Poll();
+
+    // The player closed the window; true when the program can end now.
+    bool Close();
+    bool WantsToQuit() const { return m_quit; }
+    // The window should be out of the way.
+    bool Hidden() const { return m_page == Page::Running; }
+    // Something moves on the page, so it needs new frames without input.
+    bool Moving() const { return m_worker.Running(); }
+
+    struct Found {
+        std::string folder;
+        GameReport report;
+    };
+
+    // What the pages show.
+    Page m_page = Page::Looking;
+    std::vector<Found> m_games;
+    int m_chosen = -1;
+    bool m_withSaves = false;
+    bool m_allowMods = false;
+    Settings m_settings;
+    bool m_havePack = false;
+    Progress m_progress; // of the pictures; the worker's otherwise
+    bool m_pictures = false;
+    std::string m_root;
+    std::string m_message; // trouble, shown on Home, Paused and Closed
+    std::string m_notice; // good news on Home
+    std::string m_report; // the saved crash report
+    bool m_crashed = false;
+    std::string m_version;
+    RepairReport m_repair;
+    Result m_repairResult;
+
+private:
+    void DrawLooking();
+    void DrawGame();
+    void DrawPlay();
+    void DrawPack();
+    void DrawCopying();
+    void DrawPaused();
+    void DrawHome();
+    void DrawSettings();
+    void DrawRepairing();
+    void DrawRepaired();
+    void DrawRunning();
+    void DrawClosed();
+
+    void Look();
+    void AddGame(const std::string& folder);
+    void Install();
+    void PlayGame();
+    void Repair();
+    void ChangeRoot(const std::string& folder);
+    void OpenRoot(const stdfs::path& root);
+    void AfterOpen();
+    void GoHome();
+
+    // A folder in a text field with a Browse button; true when it changed.
+    bool FolderField(const char* id, std::string& folder);
+    void Browse(std::function<void(const std::string&)> then);
+    void FocusIfNew() const;
+    Progress NowDoing() const { return m_pictures ? m_progress : m_worker.Now(); }
+
+    System& m_system;
+    std::unique_ptr<Launcher> m_launcher;
+    ScreenSize m_desktop;
+    SDL_Window* m_window = nullptr;
+    Worker m_worker;
+    bool m_quit = false;
+    bool m_quitAfter = false; // when the game or the copy has ended
+    Page m_shown = Page::Closed; // in the last frame
+    bool m_newPage = false;
+    std::string m_other; // the folder typed on the game page
+    std::string m_checkedPack; // the HD pack's folder looked at last
+    std::string m_packTrouble;
+    std::string m_newRoot;
+    bool m_changingRoot = false;
+
+    // Folders picked in the system's dialog, which may answer from another
+    // thread, and after this object is gone.
+    struct Inbox {
+        std::mutex mutex;
+        std::vector<std::pair<std::string, bool>> answers; // text, and whether it is a folder (or an error)
+    };
+    std::shared_ptr<Inbox> m_inbox = std::make_shared<Inbox>();
+    std::function<void(const std::string&)> m_picked;
+};
+
+}

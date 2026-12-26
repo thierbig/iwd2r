@@ -29,7 +29,7 @@ kept divergences (documented, no src change):
 
 fixture tricks:
   - both static-init guard schemes pre-satisfied (exe byte 0x8d3980 = 7;
-    ours TSS0/TSS1 = 1 against a fake TLS block epoch = 1 at [block+0x124],
+    ours TSS0/TSS1 = 1 against a fake TLS block epoch = 1 at its place in the block,
     fs:[0x2c] -> fake ThreadLocalStoragePointer) so no dynamic-initializer
     or _Init_thread_header code runs on either side.
   - the exe's shipped KERNEL32!InterlockedIncrement (0x847138) and
@@ -99,6 +99,8 @@ CASE = {
         'tss1': ('map', '?$TSS1@?1??sub_480480@CGameContainer@@'
                         'QAEXFPAVCItem@@@Z@4HA'),
         'tlsidx': ('map', '__tls_index'),
+        'tlsfirst': ('map', '__tls_start'),
+        'epoch': ('map', '__Init_thread_epoch'),
         # ours routes CRT memset/memcpy through import thunks; malloc/free/
         # toupper are real imports ours' hash normalize loops call
         'mset': ('import', 'memset'),
@@ -186,12 +188,12 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(a('tss0'), pack('<I', 1))   # static-init guards, bit0
         m.uc.mem_write(a('tss1'), pack('<I', 1))
         # fake TLS: the TSS prologue does fs:[0x2c] -> pointer array -> block
-        # (index = live __tls_index) -> [block+0x124] is the init epoch; the
+        # (index = live __tls_index) -> [block + its place in .tls] is the init epoch; the
         # guards compare TSS <= epoch for the FAST path, so epoch = 1.
         m.uc.mem_write(TIB_LO + 0x2C, pack('<I', TLS_PTR_ARRAY))
         idx = struct.unpack('<I', m.uc.mem_read(a('tlsidx'), 4))[0]
         m.uc.mem_write(TLS_PTR_ARRAY + 4 * idx, pack('<I', TLS_BLOCK))
-        m.uc.mem_write(TLS_BLOCK + 0x124, pack('<I', 1))
+        m.uc.mem_write(TLS_BLOCK + a('epoch') - a('tlsfirst'), pack('<I', 1))
     # HC_SLOT_NAME: MFC CStringData header sits at ptr-12 (identical layout
     # on both sides: compat/mfc_string.h CStringData = nRefs/nDataLength/
     # nAllocLength at -12/-8/-4).  nRefs=1 keeps all exe CStrings lazy

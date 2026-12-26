@@ -24,6 +24,10 @@ if(IWD2R_IWD2EE)
     add_compile_definitions(IWD2R_IWD2EE)
 endif()
 
+# The launcher (launcher/): the program that installs, starts and updates the
+# game for players. It needs Dear ImGui, which nothing else uses.
+option(IWD2R_LAUNCHER "Build the launcher" OFF)
+
 function(iwd2r_strict_warnings target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /WX)
@@ -157,4 +161,8 @@ if(IWD2R_IWD2EE)
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/mod/iwd2ee/ieex_override" "$<TARGET_FILE_DIR:iwd2r>/iwd2ee/ieex_override"
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/mod/iwd2ee/iwd2r" "$<TARGET_FILE_DIR:iwd2r>/iwd2ee/iwd2r"
         VERBATIM)
+endif()
+
+if(IWD2R_LAUNCHER)
+    add_subdirectory(launcher)
 endif()

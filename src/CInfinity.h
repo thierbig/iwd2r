@@ -204,6 +204,12 @@ public:
     void SetScreenShake(BOOL bScreenShake, WORD duration, const CPoint& screenShakeDelta);
     BOOLEAN OutlinePoly(const CPoint* pPoly, SHORT nVertices, const CRect& rClip, COLORREF rgbColor);
     BOOL SetViewPort(const CRect& rRect);
+
+    // iwd2r: What the original's rViewPort is: the view without the rows of the
+    // panels. What centres on the view or limits its scrolling uses it.
+    CRect GetClearView() const;
+    // iwd2r: Whether a screen point in the view is on one of those panels.
+    bool IsOnPanels(const CPoint& ptScreen) const;
     BOOL SetViewPosition(INT x, INT y, BOOLEAN bSetExactScale);
     void CallLightning(INT xWorldPos, INT yWorldPos);
     void Scroll(CPoint ptDest, SHORT speed);
@@ -245,6 +251,8 @@ public:
     /* 003C */ int nTilesY;
     /* 0040 */ int nNewX;
     /* 0044 */ int nNewY;
+    // iwd2r: At a size whose bottom panels are narrower than the screen it
+    // goes on beside and behind them; GetClearView is the part above them.
     /* 0048 */ CRect rViewPort;
     /* 0058 */ CRect rVRamRect;
     /* 0068 */ int field_68;

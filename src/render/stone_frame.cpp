@@ -139,7 +139,6 @@ namespace {
         bool loaded = false;
         Art art;
         Picture full;
-        Picture world;
     };
 
     State& S()
@@ -222,17 +221,6 @@ Picture Compose(const Art& art, int width, int height, const RECT& ui)
     return p;
 }
 
-Picture ComposeWorld(const Art& art, int width, int height, int left, int right)
-{
-    if (std::min(left, width - right) >= kColumn) {
-        return Sides(art, width, height, left, right, height - kUiHeight);
-    }
-    // The bands without their outer rim, which is as much as the bottom ones
-    // show round a UI at 1280x720.
-    const int cut = kTop - 60;
-    return Bands(art, width, height, left, height - kUiHeight, std::max(cut, kSide - left), cut);
-}
-
 void Load()
 {
     State& s = S();
@@ -250,7 +238,7 @@ void Load()
         && Read("GUIJRNL", 800, 433, kSlate, s.art.slate);
 }
 
-bool Draw(int nSurface, const RECT& rClip, bool bWorld)
+bool Draw(int nSurface, const RECT& rClip)
 {
     State& s = S();
     const std::lock_guard<std::mutex> lock(s.mutex);
@@ -259,17 +247,15 @@ bool Draw(int nSurface, const RECT& rClip, bool bWorld)
     }
 
     const iwd2r::ScreenLayout& l = iwd2r::CurrentScreenLayout();
-    const iwd2r::BorderPanelLayout& right = l.worldBorderPanels[iwd2r::BORDER_RIGHT];
     // The part of the frame that is shown: the picture is made for it.
-    const RECT shown = bWorld ? RECT { 0, 0, right.x + right.width, l.screenHeight } : iwd2r::FullUiView();
+    const RECT shown = iwd2r::FullUiView();
     const int width = shown.right - shown.left;
     const int height = shown.bottom - shown.top;
-    Picture& picture = bWorld ? s.world : s.full;
+    Picture& picture = s.full;
     if (picture.width != width || picture.height != height) {
         const int x = l.fullUiRect.left - shown.left;
         const int y = l.fullUiRect.top - shown.top;
-        picture = bWorld ? ComposeWorld(s.art, width, height, l.worldBorderPanels[iwd2r::BORDER_LEFT].width, right.x)
-                         : Compose(s.art, width, height, { x, y, x + kUiWidth, y + kUiHeight });
+        picture = Compose(s.art, width, height, { x, y, x + kUiWidth, y + kUiHeight });
     }
 
     CVidMode* pVidMode = g_pChitin->GetCurrentVideoMode();
