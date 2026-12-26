@@ -1521,6 +1521,11 @@ IMPORTS = {
     'iwd2r_rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
     'FindFirstFileA': ('S', 2, lambda w, a: (0xFFFFFFFF, None)), 'FindClose': ('S', 1, _i_quiet),
     'HeapFree': ('S', 3, _i_quiet), 'free': ('C', 1, _i_quiet),
+    'SleepEx': ('S', 2, lambda w, a: (0, None)), 'Sleep': ('S', 1, lambda w, a: (0, None)),
+    'ReleaseSemaphore': ('S', 3, lambda w, a: (1, [a[1]])), 'WaitForSingleObject': ('S', 2, lambda w, a: (0, None)),
+    'SetThreadPriority': ('S', 2, lambda w, a: (1, [_s32(a[1])])), 'GetCurrentThread': ('S', 0, lambda w, a: (0xFFFFFFFE, None)),
+    'SetEvent': ('S', 1, lambda w, a: (1, None)), 'ResetEvent': ('S', 1, lambda w, a: (1, None)),
+    'strnlen': ('C', 2, lambda w, a: (min(len(w.lib.chars(a[0])), a[1]), None)),
     'malloc': ('C', 1, lambda w, a: (w.m._bump(a[0]), None)), 'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'tick#{w.next("tick")}'), None)),
     'fclose': ('C', 1, lambda w, a: (0, [w.name(a[0])])),
     'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
@@ -1539,7 +1544,8 @@ PURE = {'CInfGame::GetSpellcasterIndex': True, 'CItem::GetMaxStackable': True, '
 
 # arguments our source passes as `const unsigned int&` of which the original
 # reads one byte (0x726125, 0x724E7A); its callers set only that byte
-BYTE_REFS = {('CGameSpriteGroupedSpellList::sub_7260B0', 3), ('CGameSprite::RemoveKnownSpell', 3),
+BYTE_REFS = {('CGameSprite::RemoveSong', 1), ('CGameSprite::RemoveInnateSpell', 1),
+             ('CGameSpriteGroupedSpellList::sub_7260B0', 3), ('CGameSprite::RemoveKnownSpell', 3),
              ('CGameSpriteGroupedSpellList::Remove', 3)}
 
 # one function of the original, several of the same body in ours

@@ -5145,6 +5145,7 @@ void CGameSprite::VerbalConstant(LONG verbalConstant)
     if (CanSpeak(verbalConstant >= 36 && verbalConstant < 38, FALSE)
         && verbalConstant >= 0 && verbalConstant < 64) {
         g_pBaldurChitin->GetTlkTable().Fetch(m_baseStats.m_speech[verbalConstant], strRes);
+        strRes.cSound.SetChannel(channel, reinterpret_cast<DWORD_PTR>(m_pArea));
         COLORREF nameColor = CVidPalette::RANGE_COLORS[m_baseStats.m_colors[CVIDPALETTE_RANGE_MAIN_CLOTH]];
         if (m_secondarySounds != "") {
             CString sSoundName;
