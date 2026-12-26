@@ -30,7 +30,10 @@ A case is a table: `CASE = world.case(0x5E6950, 210, 'CScreenCharacter',
 {'this.m_x': 3, 'GetPanel#0.ret': 0, 'arg0': 7}}.  A `set` entry replaces one
 draw: a member by path, a stub's result `Name#k.ret`, an argument `argN`.
 `real` names callees that run for real on both sides (one of the sides has
-them inline), `skip` callees left out of the stream.  With `slot` in the table a
+them inline), `skip` callees left out of the stream, `pure` lookups one side repeats (the same
+question has the same answer, and the calls are not recorded),
+`low` parameters ('CGameSprite::FeedBack:1') of which the original reads one word.
+With `slot` in the table a
 set may name a class (`'cls': 'CUIControlButtonX'`): both sides then run what
 that class's vtable holds in the slot (see overrider).
 
@@ -59,6 +62,7 @@ STR_LO = 0x15000000
 RECT = 'CRect CPoint CSize RECT POINT SIZE'.split()
 BYTES1 = {'BYTE', 'BOOLEAN', 'CHAR', 'char', 'bool', 'unsigned char', 'signed char', 'UCHAR'}
 BYTES2 = {'SHORT', 'WORD', 'short', 'unsigned short', 'USHORT'}
+STD_LIST = re.compile(r'(?:const )?std::list<\s*([\w:]+ ?\*)\s*>')
 POD = {'CPoint': 8, 'CSize': 8, 'POINT': 8, 'SIZE': 8, 'CRect': 16, 'RECT': 16}
 SCALARS = BYTES1 | BYTES2 | set('int INT UINT DWORD LONG ULONG BOOL STRREF unsigned COLORREF'.split()) | \
     {'unsigned int', 'unsigned long', 'long'}
@@ -1362,6 +1366,8 @@ class World:
             return 4
         if ret == 'CResRef':
             return 8
+        if STD_LIST.match(ret):
+            return 12
         if ret and not ret.endswith(('*', '&')) and ret in headers() and exe_flat(ret):
             return class_size(ret)
         return None
@@ -1370,7 +1376,7 @@ class World:
         """Record one call by its declared types; draw its result."""
         sh = self.sh
         short = name if virtual else name.split('::')[-1] if '::' in name else name
-        pure = PURE.get(name)
+        pure = PURE.get(name) or name in (self.case.get('pure') or ())
         if pure:                       # a lookup: the same question has the same answer
             tag = f'{self.name(ecx)[1:]}.{short}({",".join(self.show(p, [v]) for p, v in zip(params, raw))})'
             ret = self.control_type(params, raw) if pure == 'control' else ret
@@ -1409,6 +1415,8 @@ class World:
             if other == 'CString' and 'CResRef' in p:                # the name ours has made already
                 rec.append(repr(self.chars(vals[0])[:8].upper()))
                 continue
+            if f'{name}:{j}' in (self.case.get('low') or ()):       # the original reads its lower half only
+                vals = [vals[0] & 0xFFFF]
             rec.append(self.show(other or p, vals))
             base = re.sub(r'\bconst\b', '', p).strip()
             if (name, j) in IN_ONLY or 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
@@ -1464,7 +1472,19 @@ class World:
             self.bad = at
             return
         in_world = OBJ_LO <= at < OBJ_LO + OBJ_STEP * OBJ_MAX
-        if t.endswith('*'):
+        if STD_LIST.match(t):                  # nodes {next, previous, value} on both sides; the head is one more
+            n = self.sh.number(key + '.count') % 4
+            nodes = [self.sh.place(f'{key}.n{i}', '') for i in range(n + 1)]
+            for i, node in enumerate(nodes):
+                self.touch(node)
+                self.store(node, 4, nodes[(i + 1) % (n + 1)])
+                self.store(node + 4, 4, nodes[i - 1])
+                if i:
+                    self.store(node + 8, 4, self.value(f'{key}[{i - 1}]', STD_LIST.match(t)[1], 4))
+            at += 4 * (self.side == 'orig')    # behind the allocator
+            self.store(at, 4, nodes[0])
+            self.store(at + 4, 4, n)
+        elif t.endswith('*'):
             self.store(at, 4, self.value(key, t, 4))
         elif t == 'CString':
             self.lib.put(at, self.sh.text(key))
@@ -2397,6 +2417,8 @@ def search(argv):
     ap.add_argument('--allow', default='')
     ap.add_argument('--note', default='')
     ap.add_argument('--skip', default='')
+    ap.add_argument('--low', default='', help='callee:n for a parameter the original reads as a word')
+    ap.add_argument('--pure', default='', help='callees that answer the same question alike and are not recorded')
     ap.add_argument('--wide', default='', help='argN of a BYTE that the original reads as a dword')
     ap.add_argument('--ret')
     ap.add_argument('--self', help='the receiver is this object, e.g. chitin.m_pObjectGame')
@@ -2426,6 +2448,10 @@ def search(argv):
             table = case(va, sizes[va], sig.cls if sig.thiscall else None, sig.name)
         if args.real:
             table['real'] = tuple(table.get('real') or ()) + tuple(args.real.split(','))
+        if args.low:
+            table['low'] = tuple(args.low.split(','))
+        if args.pure:
+            table['pure'] = tuple(args.pure.split(','))
         if args.ret:
             table['ret'] = args.ret
         if args.wide:
@@ -2568,7 +2594,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain') if table.get(k))
     if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
         at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
         more = f", ours=('map', {next(k for k, v in _publics(table['map']).items() if v + 0x400000 == at)!r})" + more

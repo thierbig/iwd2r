@@ -22,7 +22,8 @@ from pathlib import Path
 
 CODE_LO, CODE_SZ = 0x16000000, 0x10000
 RES_LO = CODE_LO + 0x8000
-EXE_NIL, EXE_NIL_REFS = 0x8D13F4, 0x8D13F8       # VC6: one nil node for every tree of a type
+EXE_NIL, EXE_NIL_REFS = 0x8D13F4, 0x8D13F8       # VC6: one nil node for every tree of a type, and its users
+ESP = 30                                         # UC_X86_REG_ESP
 
 
 def functions(**table):
@@ -36,7 +37,7 @@ def functions(**table):
 
 
 class Seq:
-    def __init__(self, side, pe, addrs, ctx, nils=(EXE_NIL,)):
+    def __init__(self, side, pe, addrs, ctx, nils=(EXE_NIL,), refs=(EXE_NIL_REFS,)):
         import lib_model
         from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
         BLK_PTR[0] = BLK_LO
@@ -44,15 +45,17 @@ class Seq:
         self.m = m = Machine(side, pe, CODE_LO, 'thiscall', blk_alloc(16), 16, [])
         m.uc.mem_map(CODE_LO, CODE_SZ)
         self.lib = lib_model.Lib(m, side, {k: v for k, v in addrs.items() if not k.startswith(('m_new', 'm_delete'))})
-        self.code, self.results = bytearray(), 0
+        self.code, self.results, self.named = bytearray(), 0, {}
+        self.spare = CODE_LO + 0xC000
         if side == 'orig':
             for a in (0x7F9A11, 0x7F9AAD):      # std::_Lockit
                 m.add_stub({'name': 'Lockit', 'kind': 'code', 'addr': a, 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
                             'action': lambda _m, a: (a[0], None)})
-            for a in nils:                      # the first tree of the program made it
-                nil = self.block(0x20)
-                m.uc.mem_write(nil, struct.pack('<5I', 0, 0, 0, 0, 1))
-                m.uc.mem_write(a, struct.pack('<2I', nil, 1))
+            nil = self.block(0x20)              # the first tree of the program made it; one for all types here
+            m.uc.mem_write(nil, struct.pack('<5I', 0, 0, 0, 0, 1))
+            for a, count in zip(nils, refs):
+                self.poke(a, nil)
+                self.poke(count, 1)
             self.nils = {self.u32(a) for a in nils}
         # the heap works, and what a container takes from it is not compared
         for key, act in (('m_new', lambda _m, a: (self.block(a[0]), None)), ('m_delete', lambda _m, a: (0, None)),
@@ -89,6 +92,59 @@ class Seq:
         import layout
         table = layout.load_pdb_types(Path(self.ctx['pdb']))
         return table['types'][str(table['classes'][cls])]['sizeof']
+
+    def stub(self, fn, conv, nargs, action):
+        """A stand-in for `fn`: action(args) -> (result, what is compared or None)."""
+        self.m.add_stub({'name': fn, 'kind': 'code', 'addr': self.addrs[f'{fn}_{self.side}'], 'conv': conv,
+                         'nargs': nargs, 'pop': 4 * nargs if conv == 'thiscall' else 0,
+                         'action': lambda _m, a: action(a)})
+
+    def iat(self, name, slot, nargs, result):
+        """An import only the original calls; not compared."""
+        if self.side == 'orig':
+            self.m.add_stub({'name': name, 'kind': 'iat', 'addr': slot, 'conv': 'stdcall', 'nargs': nargs,
+                             'pop': 4 * nargs, 'action': lambda _m, a: (result(a), None)})
+
+    def vtable(self, obj, slots):
+        """Virtual functions that are stand-ins: {offset: (name, conv, nargs, action)}."""
+        table = self.block(max(slots) + 4)
+        self.poke(obj, table)
+        for off, (name, conv, nargs, action) in slots.items():
+            at, self.spare = self.spare, self.spare + 16
+            self.m.uc.mem_write(at, b'\xC3')
+            self.poke(table + off, at)
+            self.m.add_stub({'name': name, 'kind': 'code', 'addr': at, 'conv': conv, 'nargs': nargs,
+                             'pop': 0 if conv == 'cdecl' else 4 * nargs, 'action': lambda _m, a, act=action: act(a)})
+
+    def name(self, at):
+        """The name of an address given in `named`."""
+        return self.named.get(at, hex(at))
+
+    def object(self, cls, pad=0, leave=()):
+        """An object of `cls` filled with 0xCD, compared member by member after
+        the last call as {exe offset: byte}.  `leave` names (first, last) exe
+        ranges that are looked at another way (pointers, containers)."""
+        import world
+        fwd, _back, size, _names = world.field_maps(cls, self.ctx['pdb'])
+        obj = self.block(max(size, world.class_size(cls)) + pad)
+        self.m.uc.mem_write(obj, b'\xCD' * max(size, world.class_size(cls)))
+        joined, cls_virtual = dict(world.join(cls, self.ctx['pdb'])), world.is_virtual(cls)
+
+        def look():
+            out = {}
+            for e, o in sorted(joined.items()):
+                if e < 4 and cls_virtual or any(lo <= e < hi for lo, hi in leave):
+                    continue
+                v = self.m.uc.mem_read(obj + (e if self.side == 'orig' else o), 1)[0]
+                if v != 0xCD:
+                    out[f'{e:#x}'] = v
+            return out
+        self.see(cls, look)
+        return obj
+
+    def text(self, at):
+        """The characters of the CString at `at`."""
+        return self.lib.chars(self.u32(at)).decode('latin-1')
 
     # -- the calls ----------------------------------------------------------
     def call(self, fn, this, *args, ret=None, conv='thiscall'):
