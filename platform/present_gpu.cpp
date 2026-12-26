@@ -330,7 +330,7 @@ namespace {
                 dest = WholeFrameRect(frameW_, frameH_, outW_, outH_, letterbox);
                 clip = { 0, 0, outW_, outH_ };
             } else {
-                const float s = static_cast<float>(region.scale);
+                const float s = region.scale;
                 const RECT& win = region.window;
                 dest = { static_cast<float>(win.left) * pixelsX_, static_cast<float>(win.top) * pixelsY_,
                     fw * s * pixelsX_, fh * s * pixelsY_ };

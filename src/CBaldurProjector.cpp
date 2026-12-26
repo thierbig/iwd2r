@@ -1,5 +1,7 @@
 #include "CBaldurProjector.h"
 
+#include <algorithm>
+
 #include "C2DArray.h"
 #include "CBaldurChitin.h"
 #include "CInfGame.h"
@@ -287,6 +289,14 @@ CBaldurProjector::~CBaldurProjector()
     }
 
     if (pProjectorSubtitles != NULL) {
+        // DEVIATION: when the player quits during a movie, DestroyServices has
+        // already freed the video modes. The exe reads the freed one here
+        // (0x43EB4C); without one, Unload leaves the surface alone.
+        CVidMode* const* pVidModes = g_pChitin->cVideo.m_pVidModes;
+        if (g_pChitin->pActiveEngine == this && std::find(pVidModes, pVidModes + 4, pVidMode) == pVidModes + 4) {
+            pVidMode = NULL;
+        }
+
         // The exe inlines FUN_0043f900 here (0x43EAFF-0x43EB7D).
         pProjectorSubtitles->Unload();
         ::operator delete(pProjectorSubtitles);

@@ -6,6 +6,7 @@
 #include "platform/present.h"
 #include "platform/win32_api.h"
 #include "platform/window.h"
+#include "render/stone_frame.h"
 
 #include <SDL3/SDL.h>
 
@@ -294,6 +295,121 @@ TEST_CASE("layout mosaic tiles cover a rectangle from the anchor", "[layout]")
     at.clear();
     iwd2r::ForEachMosaicTile(0, 0, 100, 100, 5, 5, 5, 50, collect);
     CHECK(at.empty());
+}
+
+TEST_CASE("the stone is one frame along the screen's edges", "[layout]")
+{
+    using namespace render::stone_frame;
+    // Each picture in one colour, with its position in the low bits.
+    const auto picture = [](int width, int height, uint32_t colour) {
+        Picture p { width, height, {} };
+        for (int i = 0; i < width * height; i++)
+            p.pixels.push_back(colour << 20 | static_cast<uint32_t>(i));
+        return p;
+    };
+    const Art art { picture(112, 768, 1), picture(112, 768, 2), picture(800, 84, 3), picture(800, 84, 4), picture(646, 270, 5) };
+    const auto of = [](const Picture& p, int x, int y) { return p.pixels[static_cast<size_t>(y) * p.width + x]; };
+    const auto from = [](uint32_t colour, int width, int x, int y) { return colour << 20 | static_cast<uint32_t>(y * width + x); };
+
+    // 1024x768 is the mosaics themselves.
+    Picture p = Compose(art, 1024, 768, { 112, 84, 912, 684 });
+    REQUIRE(p.pixels.size() == 1024u * 768);
+    CHECK(of(p, 0, 0) == from(1, 112, 0, 0));
+    CHECK(of(p, 111, 767) == from(1, 112, 111, 767));
+    CHECK(of(p, 912, 400) == from(2, 112, 0, 400));
+    CHECK(of(p, 112, 0) == from(3, 800, 0, 0));
+    CHECK(of(p, 911, 767) == from(4, 800, 799, 83));
+
+    // 2560x1440 at 2: 24 rows of the top band are off the screen, and as many
+    // columns of the side ones; slate, and a rim beside the UI.
+    p = Compose(art, 1280, 720, { 240, 60, 1040, 660 });
+    CHECK(of(p, 0, 0) == from(1, 112, 24, 24));
+    CHECK(of(p, 87, 300) == from(1, 112, 111, 84 + 240));
+    CHECK(of(p, 88, 300) >> 20 == 5);
+    CHECK(of(p, 205, 300) >> 20 == 5);
+    CHECK(of(p, 206, 300) == from(1, 112, 78, 84 + 240));
+    CHECK(of(p, 239, 659) == from(1, 112, 111, 683));
+    CHECK(of(p, 1040, 60) == from(2, 112, 0, 84));
+    CHECK(of(p, 1074, 300) >> 20 == 5);
+    CHECK(of(p, 1279, 719) == from(2, 112, 87, 743));
+    CHECK(of(p, 150, 59) == from(3, 800, 710, 83)); // the band goes on over the slate
+    CHECK(of(p, 240, 59) == from(3, 800, 0, 83));
+
+    // 1920x1080: whole bands, slate, and a rim all round the UI.
+    p = Compose(art, 1920, 1080, { 560, 240, 1360, 840 });
+    CHECK(of(p, 0, 0) == from(1, 112, 0, 0));
+    CHECK(of(p, 1919, 1079) == from(2, 112, 111, 767));
+    CHECK(of(p, 700, 211) >> 20 == 5);
+    CHECK(of(p, 560, 212) == from(3, 800, 0, 56));
+    CHECK(of(p, 526, 212) == from(1, 112, 78, 56));
+    CHECK(of(p, 1393, 867) == from(2, 112, 33, 711));
+    CHECK(of(p, 1394, 867) >> 20 == 5);
+
+    // The world screen's bottom panels at (128, 1152) and (240, 1040).
+    p = ComposeWorld(art, 1280, 720, 128, 1152);
+    CHECK(of(p, 0, 500) == from(1, 112, 0, 84 + 380));
+    CHECK(of(p, 1279, 719) == from(2, 112, 111, 683));
+    // Two bands of 120 on each side, from the mosaics' first column to their
+    // last.
+    p = ComposeWorld(art, 1280, 720, 240, 1040);
+    for (const int x : { 0, 120 }) {
+        CHECK(of(p, x, 600) == from(1, 112, 0, 84 + 480));
+        CHECK(of(p, x + 119, 600) == from(1, 112, 111, 84 + 480));
+        CHECK(of(p, 1040 + x, 600) == from(2, 112, 0, 84 + 480));
+        CHECK(of(p, 1040 + x + 119, 600) == from(2, 112, 111, 84 + 480));
+    }
+    CHECK(of(p, 0, 119) == from(1, 112, 0, 683)); // the rows go on upwards
+
+    // A UI as high as the picture: bands only, one at 16:9 and three at 21:9.
+    p = Compose(art, 1067, 600, { 133, 0, 933, 600 });
+    CHECK(of(p, 0, 0) == from(1, 112, 0, 84));
+    CHECK(of(p, 132, 599) == from(1, 112, 111, 683));
+    CHECK(of(p, 933, 0) == from(2, 112, 0, 84));
+    CHECK(of(p, 1066, 599) == from(2, 112, 111, 683));
+    p = Compose(art, 1434, 600, { 317, 0, 1117, 600 });
+    CHECK(of(p, 106, 5) == from(1, 112, 0, 89));
+    CHECK(of(p, 316, 5) == from(1, 112, 110, 89)); // a little narrower: between two columns
+
+    // Sizes with little or no room beside the UI, odd ones too.
+    for (const auto& [w, h] : std::vector<std::pair<int, int>> { { 800, 600 }, { 1067, 600 }, { 1281, 721 }, { 1040, 800 }, { 1280, 1024 }, { 3440, 1440 }, { 7680, 4320 } }) {
+        INFO(w << "x" << h);
+        const int x = (w - 800) / 2;
+        const int y = (h - 600) / 2;
+        const Picture q = Compose(art, w, h, { x, y, x + 800, y + 600 });
+        CHECK(q.pixels.size() == static_cast<size_t>(w) * h);
+        CHECK(ComposeWorld(art, w, h, x, x + 800).pixels.size() == static_cast<size_t>(w) * h);
+    }
+}
+
+TEST_CASE("the 800x600 screens fit the window", "[layout]")
+{
+    struct Size {
+        int width;
+        int height;
+        int world;
+        float scale;
+        RECT frame;
+    };
+    // 2560x1440, 1920x1080, 3440x1440, 2560x1600 and 1280x1024.
+    for (const Size& s : std::vector<Size> {
+             { 1280, 720, 2, 2.4f, { 107, 60, 1174, 660 } },
+             { 1920, 1080, 1, 1.8f, { 427, 240, 1494, 840 } },
+             { 1720, 720, 2, 2.4f, { 143, 60, 1577, 660 } },
+             { 1280, 800, 2, 1600 / 600.0f, { 160, 100, 1120, 700 } },
+             { 1280, 1024, 1, 1.6f, { 240, 192, 1040, 832 } },
+         }) {
+        INFO(s.width << "x" << s.height);
+        const iwd2r::ScreenLayout l = iwd2r::ComputeScreenLayout(s.width, s.height, s.world, s.world);
+        const iwd2r::FittedUi f = iwd2r::FitFullUi(l);
+        CHECK(f.scale == s.scale);
+        CHECK(f.frame.left == s.frame.left);
+        CHECK(f.frame.top == s.frame.top);
+        CHECK(f.frame.right == s.frame.right);
+        CHECK(f.frame.bottom == s.frame.bottom);
+        // Up to the window's edges.
+        CHECK((f.frame.right - f.frame.left) * f.scale >= s.width * s.world - 0.01f);
+        CHECK((f.frame.bottom - f.frame.top) * f.scale >= s.height * s.world - 0.01f);
+    }
 }
 
 TEST_CASE("layout parses Resolution, Height and Scale", "[layout]")

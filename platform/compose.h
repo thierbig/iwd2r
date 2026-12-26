@@ -20,7 +20,7 @@ namespace platform::compose {
 struct Region {
     RECT frame; // engine pixels
     RECT window; // window pixels
-    int scale; // window pixels per engine pixel
+    float scale; // window pixels per engine pixel
     bool ui; // a UI panel (or full-UI screen) region, not the world
 };
 

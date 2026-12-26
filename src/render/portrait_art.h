@@ -1,5 +1,5 @@
 // The HD pack's portraits (platform/portraits.h, an iwd2r option): tells the
-// presenter where the engine drew a large portrait the pack has.
+// presenter where the engine drew a portrait the pack has.
 #ifndef IWD2R_RENDER_PORTRAIT_ART_H_
 #define IWD2R_RENDER_PORTRAIT_ART_H_
 

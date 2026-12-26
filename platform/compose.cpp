@@ -255,7 +255,7 @@ std::vector<Region> Layout(SIZE frame, SIZE window, int uiScale, int worldScale,
     const RECT wholeWindow = MakeRect(0, 0, window.cx, window.cy);
 
     if (uiScale == worldScale)
-        return { Region { wholeFrame, wholeWindow, worldScale, false } };
+        return { Region { wholeFrame, wholeWindow, static_cast<float>(worldScale), false } };
 
     if (fullUiFrame) {
         // One UI region centred in the window, cropped about its centre to
@@ -273,7 +273,7 @@ std::vector<Region> Layout(SIZE frame, SIZE window, int uiScale, int worldScale,
             SetEdge(&w, axis, 0, wStart);
             SetEdge(&w, axis, 1, wStart + fit * uiScale);
         }
-        return { Region { f, w, uiScale, true } };
+        return { Region { f, w, static_cast<float>(uiScale), true } };
     }
 
     std::vector<Panel> panels;
@@ -325,7 +325,7 @@ std::vector<Region> Layout(SIZE frame, SIZE window, int uiScale, int worldScale,
         // The world takes the slack: its frame fits its window at the scale.
         worldFrame.right = std::min(worldFrame.right, worldFrame.left + (worldWindow.right - worldWindow.left) / worldScale);
         worldFrame.bottom = std::min(worldFrame.bottom, worldFrame.top + (worldWindow.bottom - worldWindow.top) / worldScale);
-        regions.push_back(Region { worldFrame, worldWindow, worldScale, false });
+        regions.push_back(Region { worldFrame, worldWindow, static_cast<float>(worldScale), false });
     }
 
     for (const Panel& p : panels) {
@@ -339,7 +339,7 @@ std::vector<Region> Layout(SIZE frame, SIZE window, int uiScale, int worldScale,
             else
                 SetEdge(&f, axis, 1, Edge(f, axis, 0) + n);
         }
-        regions.push_back(Region { f, w, uiScale, true });
+        regions.push_back(Region { f, w, static_cast<float>(uiScale), true });
     }
     return regions;
 }
@@ -359,7 +359,7 @@ bool WindowToFrame(const std::vector<Region>& regions, float x, float y, float* 
         hit = WorldRegion(regions);
     if (!hit)
         hit = &regions.front();
-    const float scale = static_cast<float>(hit->scale);
+    const float scale = hit->scale;
     *fx = static_cast<float>(hit->frame.left) + (x - static_cast<float>(hit->window.left)) / scale;
     *fy = static_cast<float>(hit->frame.top) + (y - static_cast<float>(hit->window.top)) / scale;
     return true;
@@ -380,7 +380,7 @@ bool FrameToWindow(const std::vector<Region>& regions, float fx, float fy, float
         hit = WorldRegion(regions);
     if (!hit)
         hit = &regions.front();
-    const float scale = static_cast<float>(hit->scale);
+    const float scale = hit->scale;
     *x = static_cast<float>(hit->window.left) + (fx - static_cast<float>(hit->frame.left)) * scale;
     *y = static_cast<float>(hit->window.top) + (fy - static_cast<float>(hit->frame.top)) * scale;
     return true;

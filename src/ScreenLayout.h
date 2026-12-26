@@ -216,7 +216,26 @@ std::vector<platform::compose::Region> RegionsFor(const ScreenLayout& layout, Sc
 
 // RegionsFor the current layout and the screen the engine shows now (the
 // active engine, the world screen's view size, the progress screen).
+// None when the scales are equal and the screen is not fitted: the
+// presenter's own path.
 std::vector<platform::compose::Region> CurrentRegions(SIZE window);
+
+// Program Options/Fit Menus: whether the 800x600 screens are shown as large as
+// the window allows, at a scale that need not be whole. Only while the gpu
+// presenter shows the frames with a filter that suits one.
+void SetFitMenus(bool fit);
+
+// The part of the frame a fitted 800x600 screen shows, and its scale: all of
+// the UI and what is beside it up to the window's edges.
+struct FittedUi {
+    RECT frame;
+    float scale;
+};
+FittedUi FitFullUi(const ScreenLayout& layout);
+
+// The part of the current layout's frame the 800x600 screens show now: the
+// whole frame, or the fitted part.
+RECT FullUiView();
 
 // True for the four sizes the original's switch handles.
 bool IsOriginalResolution(int width, int height);
@@ -329,10 +348,12 @@ void ForEachMosaicTile(int anchorX, int anchorY, int mosaicWidth, int mosaicHeig
     }
 }
 
-// Draws a stone border panel's mosaic tiled from its anchor over the part of
-// the panel inside rClip (screen coordinates), for the panel IDs -5..-2 and
-// the world screen's two (WORLD_BORDER_PANEL_IDS) at a non-original size. False, drawing nothing, at the original four sizes or
-// for any other panel: the caller then draws as the original does.
+// Draws the part of a stone border panel inside rClip (screen coordinates),
+// for the panel IDs -5..-2 and the world screen's two (WORLD_BORDER_PANEL_IDS)
+// at a non-original size: from the frame of render/stone_frame.h, or the
+// panel's mosaic tiled from its anchor when that has none. False, drawing
+// nothing, at the original four sizes or for any other panel: the caller then
+// draws as the original does.
 bool RenderBorderMosaic(CVidMosaic& mosaic, int nPanelID, int nSurface, const CRect& rClip, DWORD dwFlags, BOOL bDemanded);
 
 }

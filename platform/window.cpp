@@ -511,7 +511,8 @@ void RefreshRegions()
 {
     const RegionState& r = UiRegions();
     const int worldScale = platform::present::WindowScale();
-    if (r.uiScale == worldScale) {
+    const bool equal = r.uiScale == worldScale;
+    if (equal && !r.source) {
         // Equal scales: the presenter's own path, untouched.
         if (!platform::present::Regions()->empty())
             platform::present::SetRegions({});
@@ -540,6 +541,8 @@ void RefreshRegions()
     } else {
         regions = platform::compose::Layout(screen, window, r.uiScale, worldScale, {}, nullptr);
     }
+    // At equal scales the source gives none for a screen shown as the whole
+    // frame.
     if (!SameRegions(regions, *platform::present::Regions()))
         platform::present::SetRegions(std::move(regions));
 }
