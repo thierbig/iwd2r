@@ -6511,7 +6511,7 @@ void CInfGame::StepAnimation(BYTE direction)
                 pSprite->UnequipAll(FALSE);
                 pSprite->GetAnimation()->SetAnimationType(animationList[m_currAnimation],
                     pSprite->GetBaseStats()->m_colors,
-                    0);
+                    pSprite->m_nDirection);
                 pSprite->EquipAll(FALSE);
 
                 pSprite->GetAnimation()->SetSequence(pSprite->m_nSequence);
@@ -6548,7 +6548,7 @@ void CInfGame::StepAnimation(BYTE direction)
                 pSprite->UnequipAll(FALSE);
                 pSprite->GetAnimation()->SetAnimationType(animationList[m_currAnimation],
                     pSprite->GetBaseStats()->m_colors,
-                    0);
+                    pSprite->m_nDirection);
                 pSprite->EquipAll(FALSE);
 
                 pSprite->GetAnimation()->SetSequence(pSprite->m_nSequence);
@@ -8302,9 +8302,6 @@ LONG CInfGame::sub_5BDFE0(SHORT nType)
 {
     LONG nBest = CGameObjectArray::INVALID_INDEX;
     INT nBestClassLevel = 0;
-    // NOTE: Case 5 compares a level tie with a stack slot it never sets
-    // (local_4, 0x5BE35E); ours starts it at 0.
-    INT nUnsetClassLevel = 0;
     SHORT nIndex;
     SHORT nValue;
     CGameSprite* pSprite;
@@ -8353,18 +8350,14 @@ LONG CInfGame::sub_5BDFE0(SHORT nType)
                 BYTE nLevel = pSprite->GetDerivedStats()->m_nLevel;
                 if (nLevel > nValue) {
                     nBest = GetCharacterId(nIndex);
-                    if (nType == 2) {
-                        nBestClassLevel = pSprite->GetDerivedStats()->GetClassMaskLevel(0xD1);
-                    }
+                    nBestClassLevel = pSprite->GetDerivedStats()->GetClassMaskLevel(0xD1);
                     nValue = nLevel;
                 } else if (nLevel == nValue) {
                     INT nClassLevel = pSprite->GetDerivedStats()->GetClassMaskLevel(0xD1);
-                    if ((nType == 2 ? nBestClassLevel : nUnsetClassLevel) < nClassLevel) {
+                    if (nBestClassLevel < nClassLevel) {
                         nBest = GetCharacterId(nIndex);
                         nValue = pSprite->GetDerivedStats()->m_nLevel;
-                        if (nType == 2) {
-                            nBestClassLevel = nClassLevel;
-                        }
+                        nBestClassLevel = nClassLevel;
                     }
                 }
             }
@@ -15001,7 +14994,7 @@ BOOL CInfGame::SwapItemPersonal(SHORT nPortrait, SHORT nSlotNum, CItem*& pItem, 
         }
     }
 
-    if (!bDone && bQuickItemSlot && pItem != NULL) {
+    if (!bDone && bResult && bQuickItemSlot && pItem != NULL) {
         pItem->Demand();
         ITEM_ABILITY* pAbility = pItem->GetAbility(0);
         if (pAbility == NULL) {
