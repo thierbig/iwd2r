@@ -820,7 +820,7 @@ BOOL CUIControlTextDisplay::Render(BOOL bForce)
             pVidInf->BKTextOut(&m_labelFont,
                 pDisplayString->m_sLabel,
                 pt.x + 3 * (m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1),
-                pt.y - pDisplayString->m_nLine * m_nFontHeight + nBaseLineHeight,
+                pt.y - m_plstStrings->GetAt(pos)->m_nLine * m_nFontHeight + nBaseLineHeight,
                 rClip,
                 0,
                 FALSE);

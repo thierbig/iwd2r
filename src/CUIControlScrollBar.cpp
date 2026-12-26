@@ -382,7 +382,7 @@ BOOL CUIControlScrollBar::Render(BOOL bForce)
     }
 
     m_cVidCell.pRes->Demand();
-    m_cVidCell.RealizePalette(0);
+    m_cVidCell.RealizePalette(0x1);
 
     CRect rControlRect(m_pPanel->m_ptOrigin + m_ptOrigin, m_size);
 
