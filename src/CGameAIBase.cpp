@@ -3544,7 +3544,7 @@ SHORT CGameAIBase::Shout()
     CTypedPtrList<CPtrList, LONG*> targets;
 
     SHORT range = m_curAction.m_actionID != CAIACTION_212
-        ? GetVisualRange()
+        ? GetHelpRange()
         : SHORT_MAX;
 
     m_pArea->GetAllInRange(m_pos,
