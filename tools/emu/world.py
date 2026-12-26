@@ -1583,6 +1583,7 @@ IMPORTS = {
     'HeapAlloc': ('S', 3, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
     'GetProcessHeap': ('S', 0, lambda w, a: (1, None)),
     'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'GetTickCount#{w.next("GetTickCount")}') & 0xFFFFFFFF, None)),
+    'GetSystemDefaultLangID': ('S', 0, lambda w, a: (w.sh.number(f'GetSystemDefaultLangID#{w.next("GetSystemDefaultLangID")}') & 0xFFFF, None)),
     'InitializeCriticalSection': ('S', 1, _i_quiet), 'DeleteCriticalSection': ('S', 1, _i_quiet),
     'InflateRect': ('S', 3, _i_inflate), 'InvalidateRect': ('S', 3, _i_quiet),
     'WritePrivateProfileStringA': ('S', 4, lambda w, a: (1, ['"%s"' % w.lib.chars(x).decode('latin-1') if x else 'NULL' for x in a])),
@@ -1901,6 +1902,11 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
     assert game
     for key in ('chitin_', 'base_'):
         m.uc.mem_write(addrs[key + side], struct.pack('<I', chitin))
+    for key, value in shared.inp.get('set', {}).items():       # 'static CChitin::byte_8FB950': 1
+        if key.startswith('static '):
+            (at, size), = {(at, size) for at, (name, size) in data_labels(map_path)[side == 'ours'].items()
+                           if name == key[7:]}
+            m.uc.mem_write(at, struct.pack('<I', value & 0xFFFFFFFF)[:size])
     warp = _publics(map_path).get('?pChitin@CWarp@@2PAVCChitin@@A') if side == 'ours' else 0x506908
     if warp:                                   # CWarp::pChitin, 0x906908
         m.uc.mem_write(0x400000 + warp, struct.pack('<I', chitin))
