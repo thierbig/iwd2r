@@ -54,8 +54,10 @@ def give(n, **e):
     """An effect of the engine's own, put on party member n first."""
     e = dict({'target': 2, 'timing': 0, 'duration': 2,
               'parent_resource': TAG}, **e)
-    body = ', '.join('["%s"] = %s' % (k, '"%s"' % v if isinstance(v, str)
-                                      else v) for k, v in e.items())
+    body = ', '.join(
+        '["%s"] = %s' % (k, v[1:] if str(v).startswith('=') else
+                         '"%s"' % v if isinstance(v, str) else v)
+        for k, v in e.items())
     return 'IEex_ApplyEffectToActor(%s, {%s, ["source_id"] = %s})' % (
         who(n), body, who(n))
 
@@ -808,6 +810,52 @@ CASES = [
              {'m_effectID': 288, 'm_dwFlags': 236, 'm_effectAmount': -4,
               'm_res': 'USGRAPPD'}],
          expect={'m_derivedStats.m_spellStates[236]': '=1'}),
+    # (the hidden creature of each area wears the item that runs it)
+    dict(fn='MEAREAGL', what='the lasting area effects of an area', on=2,
+         effect=dict(word('USDAMA08'), resource='EXLNGAOE', special=0x1870,
+                     target_x='=IEex_ReadDword(%s + 0x6)' % cre(2),
+                     target_y='=IEex_ReadDword(%s + 0xA)' % cre(2),
+                     duration=3), wait=30,
+         effects=[{'m_effectID': 73, 'm_effectAmount': 8}]),
+    dict(fn='MEQUIPLE', what='notes the quiver it will refill', on=2,
+         effect={'special': 60},
+         effects=[{'m_effectID': 288, 'm_dwFlags': 187,
+                   'm_sourceRes': 'MEQUIPLE', 'm_res': '00AROW01'}]),
+    dict(fn='MEQUIVNO', what='puts the noted number of arrows back', on=2,
+         effect={}, expect={'item[11].m_useCount1': 0},
+         gone=[{'m_effectID': 288, 'm_dwFlags': 187}]),
+    dict(fn='MEQUIVNO', what='as noted in the effect', on=2,
+         before=[give(2, opcode=288, parameter1=33, parameter2=187,
+                      duration=9, resource='00AROW01',
+                      parent_resource='MEQUIPLE')],
+         effect={}, expect={'item[11].m_useCount1': '=33'},
+         after=['IEex_ApplyEffectToActor(%s, {["opcode"] = 500, ["target"] = '
+                '2, ["parameter1"] = 80, ["parameter2"] = 1, ["special"] = '
+                '11, ["resource"] = "EXCHARGE"})' % who(2)]),
+    dict(fn='MEERUPT', what='a spell where the summoner stands', on=1,
+         before=['IEex_WriteDword(%s + 0x72C, IEex_ReadDword(%s + 0x700))'
+                 % (cre(1), cre(0))], settle=10, effect=word('USDAMA09'),
+         effects=[{'m_effectID': 73, 'm_effectAmount': 9}],
+         after=['IEex_WriteDword(%s + 0x72C, -1)' % cre(1)]),
+    dict(fn='MEBASEAM', what='another body for the summoner', on=1,
+         before=['IEex_WriteDword(%s + 0x72C, IEex_ReadDword(%s + 0x700))'
+                 % (cre(1), cre(0)),
+                 give(0, opcode=500, resource='MEBASEAN', duration=3,
+                      parameter1='=IEex_ReadDword(%s + 0x5C4)' % cre(0))],
+         settle=10, effect={'parameter1': 0x6300},
+         effects=[{'on': 0, 'm_effectID': 500, 'm_res': 'MEBASEAN',
+                   'm_effectAmount': 0x6300}],
+         after=['IEex_WriteDword(%s + 0x72C, -1)' % cre(1)]),
+    dict(fn='MEAILCO2', what='a stored spell when it is hurt', on=2,
+         before=[give(2, opcode=0, savingthrow=0x2000000, duration=5,
+                      vvcresource='USDAMA10',
+                      parent_resource='USAILCON'),
+                 '(function() ex_ailment_contingency_conditions["USDAMA10"] '
+                 '= 1 ex_hp = IEex_ReadSignedWord(%s + 0x5C0, 0) '
+                 'IEex_WriteWord(%s + 0x5C0, 3) end)()' % (cre(2), cre(2))],
+         effect={}, gone=[{'m_sourceRes': 'USAILCON'}],
+         effects=[{'m_effectID': 73, 'm_effectAmount': 10}],
+         after=['IEex_WriteWord(%s + 0x5C0, ex_hp)' % cre(2)]),
     dict(fn='MEGRVGLB', what='turns gravity round inside a globe', on=3,
          effect={'target_x': '=IEex_ReadDword(%s + 0x6)' % cre(3),
                  'target_y': '=IEex_ReadDword(%s + 0xA)' % cre(3)},
