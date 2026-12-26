@@ -257,7 +257,7 @@ void CScreenMovies::TimerSynchronousUpdate()
     pVidMode->Flip(TRUE);
 }
 
-// 0x06475B0
+// 0x6475B0
 void CScreenMovies::OnMovieItemSelect(INT nMovieIndex)
 {
     CUIPanel* pPanel;

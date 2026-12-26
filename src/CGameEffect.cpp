@@ -15562,7 +15562,7 @@ CGameEffect* CGameEffectResistanceToMagic::Copy()
     return copy;
 }
 
-// 0x04BDCD0
+// 0x4BDCD0
 BOOL CGameEffectResistanceToMagic::ApplyEffect(CGameSprite* pSprite)
 {
     if (m_effectAmount > 0) {
