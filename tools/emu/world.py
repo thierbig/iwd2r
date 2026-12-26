@@ -1509,6 +1509,17 @@ class World:
             data = self.sh.text(key).ljust(8, b'\0')[:8]
             self.store(at, 4, struct.unpack_from('<I', data)[0])
             self.store(at + 4, 4, struct.unpack_from('<I', data, 4)[0])
+        elif t in STRUCT_OUTS:             # a typedef struct: plant its members like an object
+            for off, name, mt, ou in STRUCT_OUTS[t]:
+                at_off = ou if self.side == 'ours' else off
+                if mt == 'CString':
+                    self.lib.put(at + at_off, self.sh.text(f'{key}.{name}'))
+                else:
+                    data, maps = self.content(f'{key}.{name}', mt)
+                    fwd = maps[0] if maps else {}
+                    for e in range(0, len(data) - 3, 4):
+                        o = fwd.get(e, e) if self.side == 'ours' else e
+                        self.store(at + at_off + o, 4, struct.unpack_from('<I', data, e)[0])
         elif t in SCALARS:
             w = 1 if t in BYTES1 else 2 if t in BYTES2 else 4
             if how == '&' or not in_world:
@@ -1782,6 +1793,9 @@ IMPORTS = {
     'memcpy': ('C', 3, lambda w, a: w.reached(a[0], a[1]).c_memcpy(w.m, a)),
     'memmove': ('C', 3, lambda w, a: w.reached(a[0], a[1]).c_memcpy(w.m, a)),
     'strlen': ('C', 1, _i_strlen),
+    'IsProcessorFeaturePresent': ('S', 1, lambda w, a: (0, None)),   # CRT: no feature, plain path
+    'SetUnhandledExceptionFilter': ('S', 1, lambda w, a: (0, None)),   # CRT: no filter, default handler
+    'UnhandledExceptionFilter': ('S', 1, lambda w, a: (0, None)),   # CRT: continue search, default handler
     'strncpy': ('C', 3, lambda w, a: w.lib.c_strncpy(w.m, a)),
     'strncmp': ('C', 3, lambda w, a: w.lib.c_strncmp(w.m, a)),
     'strtol': ('C', 3, lambda w, a: w.lib.c_strtol(w.m, a)),
@@ -1858,6 +1872,13 @@ IN_ONLY = {('CInfinity::FXPrep', 0), ('CInfinity::FXLock', 0)}
 # parameters the original declares otherwise than ours: {(name, index): its type}
 EXE_PARAMS = {('CGameSprite::SetResRef', 0): 'CString', ('CGameSprite::DropItemFromBag', 0): 'const CString&',
               ('CInfGame::ImportCharacter', 0): 'CString'}
+
+# typedef structs the headers do not describe: {(name): ((exe offset, member, type, ours offset), ...)}
+# each member is planted like an object, exe offsets for the original and the
+# PDB's for ours; members from src (CStrRes.h); STR_RES exe cSound at +0x4
+# (Fetch arg written at 0x5c2c3f/0x5c2c5e, SetChannel this 0x5c2cb7, exe
+# gate 0x5c2c88 reads strRes+0xC = cSound.pRes)
+STRUCT_OUTS = {'STR_RES': ((0x0, 'szText', 'CString', 0x0), (0x4, 'cSound', 'CSound', 0x4))}
 
 # arguments our source passes as `const unsigned int&` of which the original
 # reads one byte (0x726125, 0x724E7A); its callers set only that byte
