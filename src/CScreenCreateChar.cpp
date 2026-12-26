@@ -1717,7 +1717,7 @@ void CScreenCreateChar::ResetMemorizeArcaneSpellsPanel(CUIPanel* pPanel, CGameSp
         for (nLevel = 0; nLevel < CSPELLLIST_MAX_LEVELS; nLevel++) {
             if (typeAI.m_nClass == CAIOBJECTTYPE_C_BARD
                 || typeAI.m_nClass == CAIOBJECTTYPE_C_SORCERER) {
-                nMaxKnownSpellsBase = ruleTables.GetMaxKnownSpells(typeAI.m_nClass,
+                nMaxKnownSpellsBase = ruleTables.GetMaxKnownSpells(g_pBaldurChitin->GetObjectGame()->GetSpellcasterClass(nClassIndex),
                     typeAI,
                     DStats,
                     pSprite->GetSpecialization(),
