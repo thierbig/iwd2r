@@ -51,19 +51,32 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
 
 A set gives the fields and arguments by name (a CString member as bytes), an object's whole content as bytes
 under the object's name (a table: it is then reported whole), 'ret' for what the
-callees answer (a number, or {callee: number, a list with one per call, or a
-function of the arguments shown}) and 'ini' {(section, key): number} for GetPrivateProfileIntA.
+callees answer (a number, or {callee: number, a list with one per call, a
+function of the arguments shown, or ('arg', i) for argument i itself, as a
+function that returns an object does}) and 'ini' {(section, key): number} for GetPrivateProfileIntA.
 
 The compared stream is: each callee with its receiver and arguments, then the
 return value, every field's value, any byte changed outside the fields and
 the argument cells.
 """
+import functools
 import struct
 
 import lib_model
 
 GPPI = {'gppi_orig': 0x847310, 'gppi_ours': ('map', '?GetPrivateProfileIntA@@YAIPBD0H0@Z')}
 WIDTH = {'u32': 0xFFFFFFFF, 'u16': 0xFFFF, 'u8': 0xFF}
+
+
+@functools.lru_cache(None)
+def pattern(size):
+    return bytes((i * 37 + (i >> 8) * 5 + 11) & 0xFF for i in range(size))
+
+
+@functools.lru_cache(None)
+def member_at(pdb, cls, path):
+    import layout                           # each call reads the layout cache from disk
+    return layout.nested_offset(pdb, cls, path)
 
 
 def builder(case):
@@ -93,14 +106,14 @@ def _build(case, side, inp, pe, addrs, ctx):
     for name in case['objects']:
         size[name] = case.get('size', {}).get(name, 0x5000)
         base[name] = lib.big_block(size[name])
-        m.uc.mem_write(base[name], bytes((i * 37 + (i >> 8) * 5 + 11) & 0xFF for i in range(size[name])))
+        m.uc.mem_write(base[name], pattern(size[name]))
     assert base['this'] == m.this_addr
 
     def ours_at(obj, path):
-        import layout
         plus = path[-1] if isinstance(path[-1], int) else 0
-        return plus + layout.nested_offset(ctx['pdb'], case['objects'][obj],
-                                           path[:-1] if isinstance(path[-1], int) else path)
+        if case['objects'][obj] is None:    # no class of ours: (offset,)
+            return plus
+        return plus + member_at(ctx['pdb'], case['objects'][obj], tuple(path[:-1] if isinstance(path[-1], int) else path))
 
     where = {}
     for label, (obj, exe_off, path, width) in case.get('fields', {}).items():
@@ -166,12 +179,11 @@ def _build(case, side, inp, pe, addrs, ctx):
         return cells.get(addr, 'unnamed %#x' % addr)
 
     def message(v):
-        import layout
         vt = rd(v, 4)
         for exe_vt, (cls, members) in case['messages'].items():
             if vt == (exe_vt if side == 'orig' else addrs['vt %s_ours' % cls]):
                 return [cls] + [(label, named(x) if x in base.values() else x) for label, x in (
-                    (label, rd(v + (off if side == 'orig' else layout.nested_offset(ctx['pdb'], cls, path)), n))
+                    (label, rd(v + (off if side == 'orig' else member_at(ctx['pdb'], cls, path)), n))
                     for label, (off, path, n) in members.items())]
         return 'unknown vtable %#x' % vt
 
@@ -229,6 +241,8 @@ def _build(case, side, inp, pe, addrs, ctx):
             if isinstance(ret, list):               # one per call
                 times[name, 0] = times.get((name, 0), -1) + 1
                 ret = ret[times[name, 0]]
+            if isinstance(ret, tuple):              # ('arg', i): the argument itself, a returned object
+                ret = raw[len(this) + ret[1]]
             return value(ret(seen) if callable(ret) else ret) & 0xFFFFFFFF, seen
         m.add_stub({'name': name, 'kind': 'iat' if iat else 'code', 'addr': at(key), 'conv': conv,
                     'nargs': len(kinds), 'pop': 0 if conv == 'cdecl' else 4 * len(kinds),
@@ -312,6 +326,8 @@ def _build(case, side, inp, pe, addrs, ctx):
             now = bytes(m.uc.mem_read(base[obj], size[obj]))
             if obj in inp:
                 out.append((obj, now))
+                continue
+            if old == now:
                 continue
             known = {a - base[obj] + i for a, w in list(where.values()) + [(a, 0x1C) for a in lists.values()]
                      for i in range(w)}

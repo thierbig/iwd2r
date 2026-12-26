@@ -95,3 +95,22 @@ def take(ids_, *sprites, answers=0, call='GetShare', party=None, ret=None, out=N
 
 PARTY = {**portraits(), 'party': ('this', 0x3846, ('m_nCharacters',), 2),
          'array': ('this', 0x372C, ('m_cObjectArray',), 0)}
+
+
+def text8(s):
+    """A resource name as the number its eight bytes make."""
+    return int.from_bytes(s.encode().ljust(8, b'\0'), 'little')
+
+
+# the open stores of the game that runs the session
+STORES = {**{'store%d' % i: ('this', 0x4B48 + 4 * i, ('m_aServerStore', 4 * i), 4) for i in range(12)},
+          **{'held%d' % i: ('this', 0x4B78 + i, ('m_nServerStoreDemands', i), 1) for i in range(12)},
+          'open': ('chitin', 0x1032, ('cNetwork', 'm_bConnectionEstablished'), 1),
+          'host': ('chitin', 0x1033, ('cNetwork', 'm_bIsHost'), 1),
+          'a-name': ('a', 0, ('m_resRef',), 8), 'b-name': ('b', 0, ('m_resRef',), 8), 'asked': ('want', 0, (), 8)}
+
+
+def store(asked, session=1, host=1, held=1, a='30AMMO', b='30SALIAH', **places):
+    """The set values of a look at the game's twelve open stores."""
+    return {**{'store%d' % i: 0 for i in range(12)}, **{'held%d' % i: held for i in range(12)}, **places,
+            'open': session, 'host': host, 'a-name': text8(a), 'b-name': text8(b), 'asked': text8(asked), 'name': '&want'}
