@@ -113,7 +113,7 @@ may_skip() {
     case "$1" in
         tools/gates.sh|tools/i686_compile.sh|tools/parity/*|tools/dataview_rules.json|tools/check_evidence.py|tools/oracle.py) return 1 ;;
         docs/*|.superpowers/*|.github/*|tools/*) return 0 ;;
-        README.md|LICENSE.md|tests/test_tools.py) return 0 ;;
+        README.md|CONTRIBUTING.md|LICENSE.md|tests/test_tools.py) return 0 ;;
     esac
     return 1
 }

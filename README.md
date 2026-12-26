@@ -22,7 +22,7 @@ The game is not finished yet: a new party gets into the world, walks, talks, fig
 
 > **Looking for contributors: the community HD pack.** An HD art pack for iwd2r (upscaled UI, portraits, area tiles and creature animations) has just started as a separate project, [iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack). It is a fan work, kept out of this repository, and it needs help: people with AI upscaling experience, Infinity Engine BAM and palette know-how, or an eye for pixel art. See its README.
 
-**Want to help?** Work is handed out as areas of the engine, each a GitHub issue listing functions by address; you send pull requests that carry their own proof against the original. One outside contributor, [bartschneider](https://github.com/bartschneider), has landed more than 300 that way. A reading of a single function, an oracle or emulator case for a function no scenario reaches, and a new game scenario are the easiest places to start: see [docs/contributing.md](docs/contributing.md). **[docs/TODO.md](docs/TODO.md) lists everything that is left, for people and coding agents alike: pick an item and claim it.**
+**Want to help?** Read **[CONTRIBUTING.md](CONTRIBUTING.md)**: there is work for players, modders, translators, artists and programmers, and [docs/TODO.md](docs/TODO.md) lists everything that is left. One outside contributor, [bartschneider](https://github.com/bartschneider), has landed more than 300 pull requests.
 
 ## Playing
 
@@ -190,7 +190,7 @@ The gate, `tools/gates.sh --base first`, builds both Linux presets and runs thei
 
 ## Contributing
 
-[docs/contributing.md](docs/contributing.md) covers how areas are handed out, what a pull request must carry, what a machine needs for the full verification pipeline (a Windows 11 host with Windows Sandbox, WSL2, your own copy of the game), the worktree layout, the gate, and the batch driver with its house rules. The short version:
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to take part: what to pick, how to set up, how to report a bug, how to prove a function and what a pull request needs. [docs/maintaining.md](docs/maintaining.md) covers the full verification pipeline. The short version:
 
 - The original exe decides. A behaviour or a layout is settled by its instructions, never by a guess, another fork or a third-party header.
 - Every function you change that carries a `// 0xADDR` comment needs evidence.
