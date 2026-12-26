@@ -1203,6 +1203,8 @@ class World:
             return POD[ret]
         if ret == 'CString':
             return 4
+        if ret == 'CResRef':
+            return 8
         if ret and not ret.endswith(('*', '&')) and ret in headers() and exe_flat(ret):
             return class_size(ret)
         return None
@@ -1257,6 +1259,11 @@ class World:
         if name in ('CGameObjectArray::GetShare', 'CGameObjectArray::GetDeny'):
             sh.ids[tag + '.out2'] = raw[0]
         self.m.calls.append([name, rec, None, skip])
+        if name == 'CStore::SetResRef' and raw[0] > 0x10000 and ecx:   # the store knows its name afterwards
+            self.touch(raw[0])
+            data = bytes(self.m.uc.mem_read(raw[0], 8))
+            self.store(ecx, 4, struct.unpack_from('<I', data)[0])
+            self.store(ecx + 4, 4, struct.unpack_from('<I', data, 4)[0])
         for key, t, at, how in outs:
             self.fill(key, t, at, how)
         if cell is not None:
