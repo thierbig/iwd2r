@@ -2,6 +2,8 @@
 
 The creature file is made here, byte for byte (`cre`): the 900 bytes of base
 statistics behind the signature, the table of offsets and the lists it names.
+Not among the sets: a file of a version nobody knows (V9.1).  The original
+deletes its caller's buffer then (0x70E6F6); ours leaves it alone.
 """
 import random
 import struct
@@ -15,11 +17,11 @@ CASE = world.case(0x70CF90, 6078, 'CGameSprite', 'CGameSprite::Unmarshal', clean
 HEAD, OFFS, DATA = 900, 900 + 0x2AA, 1584
 
 
-def cre(seed, sig=b'CRE V2.2', lists=1, put=(), size=4096, version=1):
+def cre(seed, sig=b'CRE V2.2', lists=1, put=(), size=4096, version=1, at_key='arg0', fill=16):
     """{'arg0[i]': dword} of a creature file.  `lists` entries in every spell
     list, `put` {file offset: bytes} on top."""
     rng = random.Random(seed)
-    data = bytearray(rng.randrange(256) for _ in range(HEAD)) + bytearray(size - HEAD)
+    data = bytearray(rng.randrange(fill) for _ in range(HEAD)) + bytearray(size - HEAD)
     data[:8] = sig
     at = [DATA]
 
@@ -27,7 +29,7 @@ def cre(seed, sig=b'CRE V2.2', lists=1, put=(), size=4096, version=1):
         struct.pack_into('<I', data, HEAD + off, at[0])
         struct.pack_into('<I', data, HEAD + count, n)
         for _ in range(n):
-            struct.pack_into('<4I', data, at[0], rng.randrange(40), rng.randrange(4), rng.randrange(4), 0)
+            struct.pack_into('<4I', data, at[0], rng.choice((3, rng.randrange(40))), rng.randrange(4), rng.randrange(4), 0)
             at[0] += 16
         struct.pack_into('<2I', data, at[0], rng.randrange(9), rng.randrange(9))
         at[0] += 8
@@ -46,8 +48,8 @@ def cre(seed, sig=b'CRE V2.2', lists=1, put=(), size=4096, version=1):
     data[HEAD + 0x2A2:HEAD + 0x2AA] = b'10GUARD\0'
     for off, raw in dict(put).items():
         data[off:off + len(raw)] = raw
-    out = {f'arg0[{i}]': v for i, v in enumerate(struct.unpack(f'<{size // 4}I', data))}
-    out['arg0:type'] = f'array:INT:{size // 4}'
+    out = {f'{at_key}[{i}]': v for i, v in enumerate(struct.unpack(f'<{size // 4}I', data))}
+    out[f'{at_key}:type'] = f'array:INT:{size // 4}'
     # what the reader counts down to 0
     out['arg1'] = at[0] - (DATA - OFFS) + 0x68 + 20 + (0x108 if version else 0x30)
     return out
@@ -61,10 +63,24 @@ for part in ('m_spells', 'm_innateSpells', 'm_songs', 'm_shapeshifts'):
                   f'{GAME}{part}.m_pList[3]': b'**GONE'})
 
 
+NAMES.update({f'GetNumQuickWeaponSlots#{k}.ret': 2 for k in range(4)})
+
+
 def one(seed, more={}, **kw):
     return {'seed': seed, 'set': {**NAMES, **cre(seed, **kw), **more}}
 
 
+def old(seed, sig):
+    """An older file: the two converters are stubbed and hand back the file
+    `cre` makes (their own cases convert)."""
+    v21, v22 = 'UpgradeCreatureFileToV21#0.out0', 'UpgradeCreatureFileToV22#0.out0'
+    new = cre(seed, at_key=v22)
+    return one(seed, {**new, 'UpgradeCreatureFileToV22#0.out1': new['arg1'], **cre(seed, b'CRE V2.1', at_key=v21),
+                      'UpgradeCreatureFileToV21#0.out1': 2000, 'arg1': 1900,
+                      'ComputeCreatureFileV21ToV22Delta#0.ret': 48}, sig=sig, fill=1)
+
+
+BLUR = 'this.m_derivedStats.m_visualEffects'
 OPT = f'{GAME}m_cOptions.m_nNightmareMode'
 B = 8                                          # the statistics start behind the signature
 SETS = {
@@ -86,6 +102,11 @@ SETS = {
     'party creature': one(16, {'IsPC#0.ret': 1}),
     'too long': one(17, {'arg1': 4096}),
     'too short': one(18, {'arg1': 901}),
+    'flying': one(19, {'CGameAnimationType->GetListType#0.ret': 2, 'arg2': 5}),
+    'flying, blurred': one(20, {'CGameAnimationType->GetListType#0.ret': 2, 'arg2': 0xFFFD, BLUR: 1 << 24}),
+    'V2.1 file': old(21, b'CRE V2.1'),
+    'V2.0 file': old(22, b'CRE V2.0'),
+    'V9.2 file': old(23, b'CRE V9.2'),
 }
 
 

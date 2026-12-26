@@ -9176,6 +9176,9 @@ void CGameSprite::Unmarshal(BYTE* pCreature, LONG creatureSize, WORD facing, int
             if (bAlloced && pOld != NULL) {
                 delete[] pOld;
             }
+
+            // The V2.2 image is this function's own (freed at 0x70E6F6).
+            bAlloced = bAlloced || pOld != NULL;
         }
     }
 
@@ -9220,11 +9223,15 @@ void CGameSprite::Unmarshal(BYTE* pCreature, LONG creatureSize, WORD facing, int
     offsets = reinterpret_cast<CCreatureFileOffsets*>(pCreature + 900);
     creatureSize -= sizeof(CCreatureFileOffsets);
 
-    if (m_baseStats.m_subrace == -1) {
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
+    // __LINE__: 12846
+    UTIL_ASSERT(creatureSize > 0);
+
+    if (m_baseStats.m_subrace == 0xFF) {
         m_baseStats.m_subrace = 0;
     }
 
-    if (offsets->m_class == 0 || offsets->m_class == -1) {
+    if (offsets->m_class == 0 || offsets->m_class == 0xFF) {
         offsets->m_class = CAIOBJECTTYPE_C_FIGHTER;
         offsets->m_avClass = CAIOBJECTTYPE_C_FIGHTER;
         offsets->m_classMask = CLASSMASK_FIGHTER;
@@ -9534,7 +9541,7 @@ void CGameSprite::Unmarshal(BYTE* pCreature, LONG creatureSize, WORD facing, int
 
         if (bIncreaseStats) {
             // NOTE: Uninline.
-            BYTE moveScale = GetAnimation()->GetMoveScale();
+            BYTE moveScale = GetAnimation()->GetMoveScaleDefault();
 
             // NOTE: Uninline.
             GetAnimation()->SetMoveScale(static_cast<BYTE>(static_cast<float>(moveScale) * 1.3f + 1.0f));

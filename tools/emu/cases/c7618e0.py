@@ -5,7 +5,7 @@ basic blocks of the original.
 """
 import world
 
-CASE = world.case(0x7618E0, 175, 'CGameSprite', 'CGameSprite::DropItem')
+CASE = world.case(0x7618E0, 175, 'CGameSprite', 'CGameSprite::DropItem', ours=('map', '?DropItem@CGameSprite@@QAEFPAVCItem@@@Z'))
 
 SETS = {
     'draw-0': {'seed': 7},

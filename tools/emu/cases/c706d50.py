@@ -5,7 +5,7 @@ basic blocks of the original.
 """
 import world
 
-CASE = world.case(0x706D50, 123, 'CGameSprite', 'CGameSprite::GetDirection')
+CASE = world.case(0x706D50, 123, 'CGameSprite', 'CGameSprite::GetDirection', ours=('map', '?GetDirection@CGameSprite@@QAEFABVCPoint@@@Z'))
 
 SETS = {
     'draw-0': {'seed': 0},

@@ -5,7 +5,7 @@ basic blocks of the original.
 """
 import world
 
-CASE = world.case(0x54B150, 144, 'CStore', 'CStore::CStore')
+CASE = world.case(0x54B150, 144, 'CStore', 'CStore::CStore', ours=('map', '??0CStore@@QAE@ABVCResRef@@@Z'))
 
 SETS = {
     'draw-0': {'seed': 0},

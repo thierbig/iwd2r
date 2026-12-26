@@ -1210,7 +1210,7 @@ class World:
         if size is not None:
             cell, i = raw[0], 1
         rec = [] if ecx is None else [self.name(ecx)]
-        ctor = name.split('::')[-1] == name.split('::')[0]
+        ctor = '::' in name and name.split('::')[-1] == name.split('::')[0]
         if ctor and ecx and OBJ_LO <= ecx < OBJ_LO + OBJ_STEP * OBJ_MAX:
             obj = sh.object((ecx - OBJ_LO) // OBJ_STEP)
             if obj and obj[0].startswith('new#') and not obj[1] and ecx == obj[2]:
