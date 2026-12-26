@@ -7435,7 +7435,10 @@ BOOL CGameEffectResurrect::ApplyEffect(CGameSprite* pSprite)
             pSprite->m_timedEffectList.RemoveAllOfType(pSprite, CGAMEEFFECT_PORTRAITICON, pSprite->m_timedEffectList.m_posCurrent, 71);
         }
 
+        // NOTE: The exe stores the animation DWORD-wide (0x4B0682), clearing
+        // the WORD after the ID too.
         pSprite->m_baseStats.m_animationType = nAnimationType;
+        pSprite->m_baseStats.field_22 = 0;
 
         pSprite->m_baseStats.m_generalState &= ~STATE_DEAD;
         pSprite->m_derivedStats.m_generalState &= ~STATE_DEAD;
@@ -7483,7 +7486,10 @@ BOOL CGameEffectResurrect::ApplyEffect(CGameSprite* pSprite)
                 pSprite->GetAnimation()->m_animation->SetColorRange(static_cast<BYTE>(nRange), pSprite->m_baseStats.m_colors[nRange]);
             }
 
+            // NOTE: The exe stores the animation DWORD-wide (0x4B07F6,
+            // 0x4B0A8E), clearing the WORD after the ID too.
             pSprite->m_baseStats.m_animationType = nAnimationType;
+            pSprite->m_baseStats.field_22 = 0;
 
             // NOTE: Inlined CGameAnimation::SetAnimationType.
             pSprite->GetAnimation()->SetAnimationType(nAnimationType, pSprite->m_baseStats.m_colors, 0);
@@ -7535,7 +7541,10 @@ BOOL CGameEffectResurrect::ApplyEffect(CGameSprite* pSprite)
                 pSprite->GetAnimation()->m_animation->SetColorRange(static_cast<BYTE>(nRange), pSprite->m_baseStats.m_colors[nRange]);
             }
 
+            // NOTE: The exe stores the animation DWORD-wide (0x4B07F6,
+            // 0x4B0A8E), clearing the WORD after the ID too.
             pSprite->m_baseStats.m_animationType = nAnimationType;
+            pSprite->m_baseStats.field_22 = 0;
 
             // NOTE: Inlined CGameAnimation::SetAnimationType.
             pSprite->GetAnimation()->SetAnimationType(nAnimationType, pSprite->m_baseStats.m_colors, 0);
