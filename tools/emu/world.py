@@ -1361,6 +1361,9 @@ class World:
 
     # -- the verdict -----------------------------------------------------------
     def outcome(self):
+        for call in self.m.calls:              # library calls the case leaves out: a vector's deletes
+            if call[0] in (self.case.get('skip') or ()):
+                call[3] = True
         cells = []
         for addr in sorted(self.log):
             k = (addr - OBJ_LO) // OBJ_STEP
@@ -1382,6 +1385,8 @@ class World:
             exe_off = maps[1].get(off, 0x100000 + off) if self.side == 'ours' and maps else off
             if tag and tag[0][:1] in 'i"' and not self.may_point(_t, exe_off - tag[1]):
                 tag = None                     # characters that look like an address
+            if self.case.get('plain'):         # a file image: every byte is only a number
+                tag = None
             if not tag and 0 <= off < len(first) and first[off] == now:
                 continue
             if tag and 0 <= off - tag[1] and off - tag[1] + 4 <= len(first):
@@ -2056,7 +2061,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'self', 'clean') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'self', 'clean', 'plain') if table.get(k))
     out += [f'CASE = world.case(0x{va:X}, {table["size"]}, {table["object"]!r}, {table["name"]!r}{more})', '', 'SETS = {']
     for i, inp in enumerate(sets):
         body = f"{{'seed': {inp['seed']}"
