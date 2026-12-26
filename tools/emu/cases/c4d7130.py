@@ -11,6 +11,7 @@ SETS = {
     'draw-0': {'seed': 6, 'set': {
         'chitin.field_1A4': 1,
         'this.field_873': 3,
+        'this.m_nMaxLength': 9,
         'this.m_sText': b'ABCD',
         'this.m_nVisibleIndex': 1,
         'this.field_874[0]': b'one',
