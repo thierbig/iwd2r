@@ -19,7 +19,7 @@ Status as of 2026-12-26: 87.5% of functions recovered, 84.7% verified against th
 
 ## Engine: recovery and bugs
 
-- **T4. The last unrecovered functions.** 1,115 functions are not recovered yet, mostly compiler-generated code and multiplayer. There is no published list yet: open an issue asking for an area and the maintainer generates one from the recovery-status pass.
+- **T4. The last unrecovered functions.** 1,115 functions have no counterpart in our source, and [docs/unrecovered.md](unrecovered.md) says what each one is: 882 are compiler and library code, 94 only run in multiplayer, 136 are in our source under another shape, and 3 are really missing. One of those three is being ported; the other two are a debug dump of a creature (0x6FD9F0) and a screenshot in the old 3D mode (0x7BE5A0), a mode iwd2r leaves out on purpose.
 - **T5. Base-engine gaps — closed 2026-12-25.** The original never allocates the night light map either: `m_pbmLumNight` (+0x318) is only ever set to NULL (0x469EC7, 0x470C8F). `CVidBitmap`'s blits are ported (0x7B37A0, 0x7B3B70, 0x7CCE80, 0x7CD870).
 - **T6. Known divergences.** [followups.md](followups.md) lists engine differences found but not fixed yet: the missing item picture in the inventory's description popups and the split requester's +/- text (causes known), post-death RNG drift in `chr_druid_cast`, and others. Each needs a reproduction and a fix with its case.
 - **T8. Hang after a kill.** A player reported a freeze right after killing a goblin in the opening area. It has not been reproduced on Linux yet; a scripted repro is the first step.
