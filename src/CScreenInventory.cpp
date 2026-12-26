@@ -3576,6 +3576,9 @@ void CScreenInventory::PlaySwapSound(CItem* pOldItem, CItem* pNewItem)
         case 73:
             PlayGUISound(RESREF_SOUND_8CB1B0);
             break;
+        default:
+            PlayGUISound(RESREF_SOUND_EQUIP_TAKE_GENERIC);
+            break;
         }
     }
 }
@@ -7453,8 +7456,8 @@ BOOL CUIControlButtonInventoryHistoryIcon::Render(BOOL bForce)
         rClip.IntersectRect(rFrame, m_rDirty);
 
         vcIcon.Render(0,
-            ptCenter.x + (m_size.cx - frameSize.cx) / 2,
-            ptCenter.y + (m_size.cy - frameSize.cy) / 2,
+            x + ptCenter.x + (m_size.cx - frameSize.cx) / 2,
+            y + ptCenter.y + (m_size.cy - frameSize.cy) / 2,
             rClip,
             NULL,
             0,
