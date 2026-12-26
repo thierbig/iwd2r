@@ -681,13 +681,11 @@ void CScreenLoad::OnMainCancelButtonClick()
             m_cUIManager.KillCapture();
         }
 
-        // NOTE: Repeats code block above.
+        // NOTE: As the code block above, without the check of the lock.
         if (g_pChitin->cNetwork.GetSessionOpen() == TRUE) {
             CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-            if (pGame->GetMultiplayerSettings()->m_bArbitrationLockStatus == TRUE) {
-                pGame->GetMultiplayerSettings()->SetArbitrationLockAllowInput(TRUE);
-                pGame->GetMultiplayerSettings()->SetArbitrationLockStatus(FALSE, 0);
-            }
+            pGame->GetMultiplayerSettings()->SetArbitrationLockAllowInput(TRUE);
+            pGame->GetMultiplayerSettings()->SetArbitrationLockStatus(FALSE, 0);
         }
 
         g_pChitin->cNetwork.CloseSession(TRUE);
