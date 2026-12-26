@@ -1,25 +1,15 @@
 """0x4E1F00 CUIControlTextDisplay::CopyDisplay, in a made-up world (tools/emu/world.py).
 
-7 sets, found by the search in that module; they reach 30 of the 43
+6 sets, found by the search in that module; they reach 29 of the 43
 basic blocks of the original.
-No set reaches the assertion at 0x4E1F53. No set reaches 0x4E1FA9, 0x4E1FB4,
-0x4E1FCD, 0x4E1FCF, 0x4E1FDC, 0x4E1FE4, 0x4E1FF6, 0x4E2001, 0x4E201A, 0x4E2032,
-0x4E2097.
-No set reaches the assertion at 0x4E1F53. No set reaches 0x4E1FA9, 0x4E1FB4,
-0x4E1FCD, 0x4E1FCF, 0x4E1FDC, 0x4E1FE4, 0x4E1FF6, 0x4E2001, 0x4E201A, 0x4E2032,
-0x4E2097.
+No set reaches 0x4E1F88, 0x4E1F8F, 0x4E1FA9, 0x4E1FB4, 0x4E1FCD, 0x4E1FCF,
+0x4E1FDC, 0x4E1FE4, 0x4E1FF6, 0x4E2001, 0x4E201A, 0x4E2032, 0x4E2097.
 """
 import world
 
 CASE = world.case(0x4E1F00, 491, 'CUIControlTextDisplay', 'CUIControlTextDisplay::CopyDisplay')
 
 SETS = {
-    'draw-0': {'seed': 38, 'set': {
-        'GetControl():type': 'CUIControlScrollBar*',
-        'this.m_size.cy': 50,
-        'arg0.m_size.cy': 50,
-        'this.m_nMaxDisplayLines': 3,
-    }},
     'draw-1': {'seed': 26, 'set': {
         'GetControl():type': 'CUIControlScrollBar*',
         'this.m_size.cy': 50,

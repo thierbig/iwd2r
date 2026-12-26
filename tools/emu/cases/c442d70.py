@@ -6,7 +6,8 @@ Every block is reached.
 """
 import world
 
-CASE = world.case(0x442D70, 127, 'CUIControlTextDisplay', 'CUIControlTextDisplay::DisplayString')
+CASE = world.case(0x442D70, 127, 'CUIControlTextDisplay', 'CUIControlTextDisplay::DisplayString',
+                  ('map', '?DisplayString@CUIControlTextDisplay@@QAEPAU__POSITION@@ABVCString@@IHE@Z'))
 
 SETS = {
     'draw-0': {'seed': 0},
