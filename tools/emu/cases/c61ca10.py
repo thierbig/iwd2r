@@ -2,6 +2,8 @@
 
 3 sets, found by the search in that module; they reach 11 of the 14
 basic blocks of the original.
+No set reaches the assertion at 0x61CA2F. No set reaches 0x61CA4D
+(CGameObjectArray::GetDeny).
 """
 import world
 

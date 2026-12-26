@@ -2,6 +2,7 @@
 
 7 sets, found by the search in that module; they reach 29 of the 30
 basic blocks of the original.
+No set reaches 0x65BBD6.
 """
 import world
 

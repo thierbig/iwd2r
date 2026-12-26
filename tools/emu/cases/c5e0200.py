@@ -2,6 +2,11 @@
 
 5 sets, found by the search in that module; they reach 74 of the 90
 basic blocks of the original.
+No set reaches 0x5E0389, 0x5E03DA (CDimm::ReleaseResObject), 0x5E04A2
+(CItem::GetItemType), 0x5E04AB, 0x5E04B5, 0x5E04BA, 0x5E04D2, 0x5E04DC,
+0x5E04E4 (CItem::GetGenericName), 0x5E04ED (CBaldurEngine::FetchString),
+0x5E04F8, 0x5E051D, 0x5E0524, 0x5E0535 (CBaldurEngine::FetchString) and 2
+further blocks.
 """
 import world
 

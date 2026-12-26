@@ -2,6 +2,8 @@
 
 5 sets, found by the search in that module; they reach 39 of the 44
 basic blocks of the original.
+No set reaches 0x67D86D, 0x67D8B4, 0x67D8E9 (CResRef::operator=), 0x67D93C,
+0x67D943.
 """
 import world
 

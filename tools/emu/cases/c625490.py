@@ -2,6 +2,9 @@
 
 4 sets, found by the search in that module; they reach 42 of the 53
 basic blocks of the original.
+No set reaches the assertions at 0x6256A2, 0x6256CE, 0x62570C, 0x625748. No set
+reaches 0x62555B, 0x62556C (CUIManager::AddPanel), 0x62559B
+(CUIManager::GetPanel), 0x6256E3, 0x625721.
 """
 import world
 

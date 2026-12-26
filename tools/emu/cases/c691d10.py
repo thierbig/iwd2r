@@ -2,6 +2,7 @@
 
 5 sets, found by the search in that module; they reach 23 of the 24
 basic blocks of the original.
+No set reaches 0x691E0E (CGameObjectArray::GetShare).
 """
 import world
 

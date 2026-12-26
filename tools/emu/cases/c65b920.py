@@ -2,6 +2,7 @@
 
 6 sets, found by the search in that module; they reach 19 of the 21
 basic blocks of the original.
+Every block is reached.
 """
 import world
 

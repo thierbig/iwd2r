@@ -2,6 +2,7 @@
 
 3 sets, found by the search in that module; they reach 15 of the 17
 basic blocks of the original.
+No set reaches the assertion at 0x63DB58.
 """
 import world
 

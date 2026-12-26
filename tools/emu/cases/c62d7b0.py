@@ -1,7 +1,8 @@
 """0x62D7B0 CUIControlButtonInventorySlot::OnLButtonDown, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 13 of the 15
+6 sets, found by the search in that module; they reach 12 of the 15
 basic blocks of the original.
+No set reaches the assertion at 0x62D821. No set reaches 0x62D843.
 """
 import world
 

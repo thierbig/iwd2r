@@ -2,6 +2,8 @@
 
 7 sets, found by the search in that module; they reach 51 of the 64
 basic blocks of the original.
+No set reaches the assertions at 0x614B13, 0x614D83. No set reaches 0x614BD2,
+0x614C28, 0x614C42, 0x614C52, 0x614C61, 0x614C6F, 0x614D79.
 """
 import world
 

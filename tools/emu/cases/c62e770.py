@@ -1,7 +1,8 @@
 """0x62E770 CUIControlButtonInventoryAppearance::OnLButtonDown, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 10 of the 10
+6 sets, found by the search in that module; they reach 9 of the 10
 basic blocks of the original.
+No set reaches 0x62E7A7.
 """
 import world
 

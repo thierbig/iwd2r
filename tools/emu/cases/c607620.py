@@ -2,6 +2,8 @@
 
 10 sets, found by the search in that module; they reach 39 of the 43
 basic blocks of the original.
+No set reaches 0x607692 (CUIPanel::GetControl), 0x60769B, 0x60778E
+(CUIPanel::GetControl), 0x607797.
 """
 import world
 

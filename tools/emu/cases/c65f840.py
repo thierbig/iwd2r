@@ -2,6 +2,7 @@
 
 3 sets, found by the search in that module; they reach 8 of the 10
 basic blocks of the original.
+No set reaches the assertion at 0x65F86B.
 """
 import world
 

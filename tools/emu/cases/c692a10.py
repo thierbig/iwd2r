@@ -2,6 +2,7 @@
 
 3 sets, found by the search in that module; they reach 1 of the 1
 basic blocks of the original.
+Every block is reached.
 """
 import world
 

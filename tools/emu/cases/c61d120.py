@@ -2,6 +2,7 @@
 
 6 sets, found by the search in that module; they reach 39 of the 41
 basic blocks of the original.
+No set reaches 0x61D3A3 (CVidBitmap::~CVidBitmap).
 """
 import world
 

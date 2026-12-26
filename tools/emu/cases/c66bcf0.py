@@ -2,6 +2,8 @@
 
 3 sets, found by the search in that module; they reach 28 of the 33
 basic blocks of the original.
+No set reaches the assertions at 0x66BDC3, 0x66BE3E. No set reaches 0x66BEB2
+(CDimm::ReleaseResObject).
 """
 import world
 

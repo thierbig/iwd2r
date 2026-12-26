@@ -2,6 +2,9 @@
 
 4 sets, found by the search in that module; they reach 19 of the 25
 basic blocks of the original.
+No set reaches the assertion at 0x629DFA. No set reaches 0x629E54, 0x629E5F
+(CScreenInventory::DismissPopup), 0x629E66 (CScreenInventory::SetErrorString),
+0x629E77.
 """
 import world
 

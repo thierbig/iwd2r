@@ -2,6 +2,10 @@
 
 9 sets, found by the search in that module; they reach 97 of the 127
 basic blocks of the original.
+No set reaches 0x69502B, 0x695092 (CTlkTable::Fetch), 0x6950BD, 0x6950D9,
+0x6950E0 (CTlkTable::Fetch), 0x6950FB, 0x695116, 0x69511D (CTlkTable::Fetch),
+0x695138, 0x695154, 0x69515B (CTlkTable::Fetch), 0x695176, 0x695191, 0x695198
+(CTlkTable::Fetch) and 16 further blocks.
 """
 import world
 

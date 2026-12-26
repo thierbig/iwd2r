@@ -2,6 +2,8 @@
 
 7 sets, found by the search in that module; they reach 12 of the 16
 basic blocks of the original.
+No set reaches the assertion at 0x683483. No set reaches 0x68351C
+(CScreenStore::UpdateMainPanel), 0x68352E.
 """
 import world
 

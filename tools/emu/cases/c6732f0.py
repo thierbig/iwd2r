@@ -2,6 +2,8 @@
 
 5 sets, found by the search in that module; they reach 28 of the 36
 basic blocks of the original.
+No set reaches the assertions at 0x6733C7, 0x673428, 0x673449. No set reaches
+0x6734A6 (CSound::~CSound).
 """
 import world
 

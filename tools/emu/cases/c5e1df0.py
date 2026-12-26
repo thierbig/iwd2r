@@ -2,6 +2,8 @@
 
 4 sets, found by the search in that module; they reach 26 of the 34
 basic blocks of the original.
+No set reaches the assertions at 0x5E1E2E, 0x5E1EAF, 0x5E1F0E. No set reaches
+0x5E1E0E, 0x5E1E15.
 """
 import world
 

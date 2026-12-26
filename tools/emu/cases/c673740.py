@@ -2,6 +2,8 @@
 
 3 sets, found by the search in that module; they reach 27 of the 32
 basic blocks of the original.
+No set reaches the assertions at 0x673822, 0x67388C. No set reaches 0x673900
+(CDimm::ReleaseResObject).
 """
 import world
 
