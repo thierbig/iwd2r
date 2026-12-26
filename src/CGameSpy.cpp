@@ -41,7 +41,10 @@ CGameSpy::~CGameSpy()
 // bytes have.
 //
 // 0x4D0520
-static void GameSpyRc4KeySchedule(const BYTE* pKey, INT nKeyLength, BYTE* pState)
+// The originals are __stdcall (0x4D0599 ret 0xC, 0x4D067A ret 0xC,
+// 0x4D06C1 ret 8, 0x4D07EA ret 4; the exe call sites clean nothing, e.g.
+// 0x4D133D call 0x4d0680 flows straight on).
+static void __stdcall GameSpyRc4KeySchedule(const BYTE* pKey, INT nKeyLength, BYTE* pState)
 {
     for (INT i = 0; i < 0x100; i++) {
         pState[i] = static_cast<BYTE>(i);
@@ -59,7 +62,7 @@ static void GameSpyRc4KeySchedule(const BYTE* pKey, INT nKeyLength, BYTE* pState
 }
 
 // 0x4D05A0
-static void GameSpyRc4Crypt(BYTE* pData, INT nLength, BYTE* pState)
+static void __stdcall GameSpyRc4Crypt(BYTE* pData, INT nLength, BYTE* pState)
 {
     BYTE nI = pState[0x100];
     BYTE nJ = pState[0x101];
@@ -80,7 +83,7 @@ static void GameSpyRc4Crypt(BYTE* pData, INT nLength, BYTE* pState)
 // Three bytes to the four 6-bit values the GameSpy number encoding carries.
 //
 // 0x4D0680
-static void GameSpyDecode6Bits(const BYTE* pIn, BYTE* pOut)
+static void __stdcall GameSpyDecode6Bits(const BYTE* pIn, BYTE* pOut)
 {
     pOut[0] = static_cast<BYTE>(pIn[0] >> 2);
     pOut[1] = static_cast<BYTE>(((pIn[0] & 0x03) << 4) + (pIn[1] >> 4));
@@ -92,7 +95,7 @@ static void GameSpyDecode6Bits(const BYTE* pIn, BYTE* pOut)
 // the range.
 //
 // 0x4D06D0
-static BYTE GameSpyEncode6Bits(BYTE nValue)
+static BYTE __stdcall GameSpyEncode6Bits(BYTE nValue)
 {
     if (nValue < 26) {
         return static_cast<BYTE>('A' + nValue);
