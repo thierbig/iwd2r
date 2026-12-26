@@ -790,6 +790,28 @@ bool Vas::typed_byte(const TypeDesc* t, std::uint32_t w32_size, std::uint8_t* ho
         return true;
     case Kind::PtrList:
         return list_byte(t, host, o, rd, wr);
+    case Kind::Vector: {
+        if (wr) {
+            log_.note("list-write", path, "the Lua changes lists only through engine calls", site ? site() : "");
+            return false;
+        }
+        // VC6's: an allocator byte, then first, last and the storage's end.
+        const void* first = nullptr;
+        std::uint32_t count = 0;
+        t->elements(host, &first, &count);
+        std::uint32_t v = 0;
+        if (count != 0 && o >= 4 && o < 12) {
+            void* p = const_cast<void*>(first);
+            const ClassInfo* c = find_class(t->elem->key);
+            const std::uint32_t size = c ? c->w32_size : t->elem->host_size;
+            v = c ? map_object(p, c, c->name, count) : map_flat(p, size * count, path);
+            if (o >= 8)
+                v += size * count;
+        }
+        if (rd)
+            *rd = static_cast<std::uint8_t>(v >> (8 * (o % 4)));
+        return true;
+    }
     case Kind::Pointer: {
         if (wr && t->is_cstring) {
             log_.note("string-write", path, "a CString is changed only through engine calls", site ? site() : "");

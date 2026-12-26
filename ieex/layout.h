@@ -19,6 +19,7 @@
 #include <string>
 #include <type_traits>
 #include <typeinfo>
+#include <vector>
 
 // The two compat (MFC) types whose exe layout the host translates itself:
 // a CString is one pointer to its text; a CPtrList is seven fields and
@@ -45,6 +46,7 @@ enum class Kind : std::uint8_t {
     Array, // elem * count
     Opaque, // member function pointers and the like: never translated
     PtrList, // a CPtrList (0x1C bytes in the exe); elem: what the data is
+    Vector, // a std::vector (VC6: allocator, first, last, end); elem: its element
 };
 
 struct TypeDesc {
@@ -59,6 +61,8 @@ struct TypeDesc {
     bool is_cstring; // Pointer: a CString (one pointer to its text; read-only)
     // Pointer to a polymorphic class: the object's dynamic type.
     const std::type_info& (*dynamic)(const void*);
+    // Vector: its elements here.
+    void (*elements)(const void* vector, const void** first, std::uint32_t* count) = nullptr;
 };
 
 // sizeof(T), or 0 for void and incomplete types.
@@ -99,6 +103,19 @@ template <class T, class = void>
 struct IsPolymorphic : std::false_type { };
 template <class T>
 struct IsPolymorphic<T, std::enable_if_t<(sizeof(T) > 0) && std::is_class_v<T>>> : std::is_polymorphic<T> { };
+
+template <class T>
+struct is_vector : std::false_type { };
+template <class T>
+struct is_vector<std::vector<T>> : std::negation<std::is_same<T, bool>> { };
+
+template <class V>
+void vector_elements(const void* vector, const void** first, std::uint32_t* count)
+{
+    const V* v = static_cast<const V*>(vector);
+    *first = v->data();
+    *count = static_cast<std::uint32_t>(v->size());
+}
 
 template <class T>
 const std::type_info& dynamic_type(const void* p)
@@ -149,6 +166,10 @@ const TypeDesc* type_desc()
     } else if constexpr (std::is_same_v<U, CPtrList> || is_typed_list<U>::value) {
         static const TypeDesc d { Kind::PtrList, false, sizeof(U), nullptr,
             list_data_desc<typename ListElem<U>::type>(), 0, false, false, false, nullptr };
+        return &d;
+    } else if constexpr (is_vector<U>::value) {
+        static const TypeDesc d { Kind::Vector, false, sizeof(U), nullptr, type_desc<typename U::value_type>(), 0, false,
+            false, false, nullptr, &vector_elements<U> };
         return &d;
     } else if constexpr (std::is_class_v<U> || std::is_union_v<U>) {
         static const TypeDesc d { Kind::Class, false, sizeof(U), &TypeKey<U>::id, nullptr, 0, false, false, false, nullptr };

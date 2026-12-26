@@ -850,8 +850,11 @@ std::string Runtime::site(bool patch) const
         std::string here = src + ":" + std::to_string(ar.currentline);
         if (first.empty())
             first = here;
+        // IEex_ReadDword and its like say nothing about who asked.
+        if (!patch && src == "IEex_Common_State.lua")
+            continue;
         if (!patch)
-            return first;
+            return here;
         if (src.size() > 10 && src.compare(src.size() - 10, 10, "_Patch.lua") == 0)
             return here;
     }
