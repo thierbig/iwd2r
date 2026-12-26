@@ -5,7 +5,7 @@ basic blocks of the original.
 """
 import world
 
-CASE = world.case(0x7C3540, 98, 'CParticle', 'CParticle::CParticle')
+CASE = world.case(0x7C3540, 98, 'CParticle', 'CParticle::CParticle', ours='??0CParticle@@QAE@HHHHHHIFHG@Z')
 
 SETS = {
     'draw-0': {'seed': 0},
