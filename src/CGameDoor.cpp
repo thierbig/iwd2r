@@ -402,7 +402,7 @@ void CGameDoor::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOOL imm
         forceSpell.SetString1(spellRes);
         forceSpell.m_specificID = pEffect->m_effectAmount;
         g_pBaldurChitin->GetMessageHandler()->AddMessage(
-            new CMessageAddAction(forceSpell, m_id, pEffect->m_sourceID), FALSE);
+            new CMessageInsertAction(forceSpell, m_id, pEffect->m_sourceID), FALSE);
         break;
     }
 
