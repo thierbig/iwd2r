@@ -2,6 +2,9 @@
 
 --Makes it so you can save more than one skill point for the next level up.
 
+-- iwd2r: changes bytes of the exe; needs a seam (docs/iwd2ee.md)
+if IEex_iwd2r then return end
+
 IEex_DisableCodeProtection()
 
 if ex_max_skill_points_saved_for_next_level == -1 then

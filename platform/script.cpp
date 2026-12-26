@@ -19,6 +19,7 @@
 
 namespace {
 
+using platform::script::CheckpointListener;
 using platform::script::Command;
 using platform::script::Spawner;
 
@@ -117,6 +118,7 @@ bool WriteStateDump(const std::string& name, std::string& path, std::string& why
 }
 
 Spawner g_spawner = nullptr;
+CheckpointListener g_checkpointListener = nullptr;
 
 // The mutex of the player's Runtime, below.
 std::mutex& PlayerMutex();
@@ -159,6 +161,8 @@ public:
     {
         if (platform::replay::Active())
             platform::replay::Checkpoint(name, line);
+        if (g_checkpointListener)
+            g_checkpointListener(name);
     }
 };
 
@@ -188,6 +192,11 @@ namespace platform::script {
 void SetSpawner(Spawner spawner)
 {
     g_spawner = spawner;
+}
+
+void SetCheckpointListener(CheckpointListener listener)
+{
+    g_checkpointListener = listener;
 }
 
 void Start(std::vector<Command> commands)

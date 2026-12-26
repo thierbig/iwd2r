@@ -80,6 +80,12 @@ void StartFromEnvironment();
 using Spawner = bool (*)(const std::string& resRef, std::string& why);
 void SetSpawner(Spawner spawner);
 
+// Called at every `checkpoint NAME` of a script, on the thread that runs it
+// (in the replay mode after the dump). One listener; nullptr removes it. The
+// IWD2EE build's Lua evaluation uses it (ieex/engine_host.cpp).
+using CheckpointListener = void (*)(const std::string& name);
+void SetCheckpointListener(CheckpointListener listener);
+
 // Replay mode: starts the script StartFromEnvironment kept, for a screen of
 // width x height. True when there was one.
 bool StartPending(int width, int height);

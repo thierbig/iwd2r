@@ -1,6 +1,9 @@
 #include "main.h"
 
 #include "mfc.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -45,6 +48,9 @@ int iwd2r_main(int argc, char** argv)
     if (!platform::ResolveDataDir()) {
         return 2;
     }
+#ifdef IWD2R_IWD2EE
+    ::iwd2ee::DetectInstall();
+#endif
 
     // The same decision as CBaldurChitin's constructor (iwd2r::ReadScreenSize):
     // Resolution (a width or "desktop"), Height and Scale, at least 800x600

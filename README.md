@@ -45,7 +45,7 @@ The work is split into numbered projects; other documents refer to them by numbe
 | **4. Renderer**: drawing the game | Done | Draws exactly like the original by default. An optional GPU mode (Vulkan) adds scaling filters: nearest, sharp, smooth, FSR and NIS |
 | **3. Game engine**: the rules, the world, the screens | In progress, the bulk of the work | **Recovered: 96% of the original's code** (87% of its functions; what is left is mostly compiler-generated code and multiplayer). **Proven against the original: 85.5% of functions**, plus 43 recorded play scenarios that match it at every checkpoint, among them a new party entering the world, moving and talking, fights, shops, level-ups and saving and loading. Left: the remaining screens and drawing, and proving the rest of the recovered code. Details in [Recovery status](#recovery-status) |
 | **7. Imports from the other recoveries** | Ongoing | WillScarlettOhara's tree: caught up. Deoroot's: under way. See [Other recoveries](#other-recoveries) |
-| **5. IWD2EE as an optional build** | In progress, early | The option that loads IWD2EE saves is in review; the Lua runtime comes next. The default build stays vanilla. See [IWD2EE](#iwd2ee) |
+| **5. IWD2EE as an optional build** | In progress, early | IWD2EE saves load, and its Lua runs inside the game: it starts with the game and two of its own effects work. The rest of the rules come next. The default build stays vanilla. See [IWD2EE](#iwd2ee) |
 | **6. HD renderer** | Groundwork done, main work after IWD2EE | Already there, from project 4: desktop resolutions with the UI and the world scaled separately (the UI can be 2× while the world stays 1×), crisp TrueType text as an option, and the GPU mode with its filters. The HD pack's 1080p movies and 16:9 chapter screens (both by smeagolheart) play when the pack is installed. Still to come: camera zoom, HD art for the areas, interface and creatures, and lighting ([docs/hd-plan.md](docs/hd-plan.md)) |
 
 ### Recovery status
@@ -79,10 +79,10 @@ How the IWD2EE build is meant to work:
 
 The phases, in order:
 
-- **P0, in progress.** The grant is on record in [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md#iwd2ee-and-ieex), and IWD2EE's Lua is in [mod/iwd2ee/](mod/iwd2ee/README.md): 46 files, byte for byte from the final release, with a manifest of their hashes. It is data for now; no build reads it.
-- **P1, done.** IWD2EE saves load in a build with the option ([docs/iwd2ee.md](docs/iwd2ee.md)): the three opcodes (500 to 502) load as inert effects and are written back unchanged. All 13 saves of a real IWD2EE install load. The mod's rules don't run yet; that is P2 and P3.
-- **P2, in progress.** The Lua runtime, on LuaJIT 2.1: IWD2EE was written for LuaJIT 2.0.5, and 2.1 gives the same random numbers on x86, so replays can match the original. An early version already runs IWD2EE's own IEex startup to its end on Linux.
-- **After that:** the hooks that make the rules live and the UI features. The IWD2EE build comes first as 32-bit Linux, where the engine's structs have the original's layout that IWD2EE's Lua reads; 64-bit, macOS and ARM come after, through a layer that translates those reads. 
+- **P0, done.** The grant is on record in [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md#iwd2ee-and-ieex), and IWD2EE's Lua is in [mod/iwd2ee/](mod/iwd2ee/README.md): 46 files from the final release, with a manifest of their original hashes and a list of the nine edits iwd2r needs.
+- **P1, done.** IWD2EE saves load in a build with the option ([docs/iwd2ee.md](docs/iwd2ee.md)): the three opcodes (500 to 502) load as inert effects and are written back unchanged. All 13 saves of a real IWD2EE install load.
+- **P2, done.** IWD2EE's Lua runs inside iwd2r on LuaJIT 2.1, which gives the same random numbers as the LuaJIT 2.0.5 IWD2EE was written for. It reads the live game through generated offset tables, so it runs on 64-bit Linux without changes to its code; checked on all 13 saves. Opcode 500 runs the first two of IWD2EE's functions.
+- **P3 and P4, next:** the rest of the Lua functions the effects call (about 200), and the places where the engine calls the rules (feats, stats, effects, actions, projectiles). **After that:** the UI features, each with its own switch, then the Windows build, macOS and ARM.
 
 The rough horizon is about a month. That is an estimate made before the first phase was measured, not a date.
 

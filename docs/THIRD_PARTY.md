@@ -145,10 +145,23 @@ iwd2r is adding support for [Icewind Dale II: Enhanced Edition](https://github.c
 
 **Distribution.** iwd2r never hosts or bundles IWD2EE. The planned install wizard downloads it from RedChimera's own release, shows that it comes from there and credits the team, and links to [their page](https://github.com/RedChimera/IWD2EE); players can also install it by hand from that page. The 46 Lua files above are the source iwd2r's IWD2EE build runs, kept in the repository under the grant.
 
-**Planned, not in the tree yet:** [LuaJIT](https://luajit.org) 2.1 (MIT License, Mike Pall), the Lua runtime for the IWD2EE build, to be vendored at a pinned commit with its licence when the runtime lands; and [WeiDU](https://github.com/WeiDUorg/weidu) (GPL), which the wizard will download from its own releases rather than ship.
+**Planned, not in the tree:** [WeiDU](https://github.com/WeiDUorg/weidu) (GPL), which the wizard will download from its own releases rather than ship.
 
 **Not covered, never redistributed:** altered vanilla game files, that is every IWD2EE resource (ITM, SPL, BCS, BAM, 2DA, CRE, ...) that carries the original game's data under one of the game's own resource names. The player's own copy of the game supplies them; any IWD2EE change to them is applied on the player's machine.
 
 Ownership of the "Custom DLL Fixes & Changes v1.5.0 by MindChild" material, which three of the imported Lua modules carry (`EX_FAVCL.LUA`, `EX_LVADJ.LUA`, `EX_SKLPT.LUA`; their attribution lines are kept as they are): confirmed by Bubb for the team, 2026-12-18, so the grant covers it.
 
 **Credits.** IWD2EE's readme credits the project as follows. Chris Dix (@semiticgoddess) started the IWD2EE project, brought the team together, did the first half of its components and most of the writing, including NPC dialogue. @OlvynChuru created the second half of the components, all the new items and almost all the new spells and feats, the encounter and AI changes, and the Lua functions that are called by the new opcodes. @Bubb created most of the base functions and the new opcodes, and quality-of-life features including quickloot, faster loading times and built-in widescreen. @mrfearless created the IEex loader. @kjeron created WeiDU functions used by the installer; @CamDawg revised WeiDU files to run faster; @mleduque fixed an installer command for Linux. The readme also thanks the over 300 playtesters. `mod/iwd2ee/README.md` gives the Lua's authors file by file.
+
+## IEex runtime (IWD2R_IWD2EE, off by default)
+
+The IEex runtime (`ieex/`, [docs/iwd2ee.md](iwd2ee.md), [docs/ieex/inventory.md](ieex/inventory.md)) embeds LuaJIT to run IWD2EE's rules, written by Bubb and OlvynChuru, on the interface of Bubb's IEex. It is built only with `-DIWD2R_IWD2EE=ON` (the `linux-gcc-iwd2ee` preset), together with the vendored LuaJIT below; a default build compiles neither, and its game does not link it.
+
+| Our files | From | Licence |
+|---|---|---|
+| `third_party/luajit/` (`src/`, `dynasm/`, `COPYRIGHT`, `README`, `.relver`) | LuaJIT 2.1 by Mike Pall, [LuaJIT/LuaJIT](https://github.com/LuaJIT/LuaJIT.git) branch `v2.1`, commit `b82d612fe6d4d9901e63cb9fb9d7ddd201b03180` (2026-11-28; reports itself as LuaJIT 2.1.1795877850), exported with `git archive`, unmodified; `doc/`, `etc/`, the top-level Makefile and the console build scripts (`src/*build.bat` other than `msvcbuild.bat`) left out, `CMakeLists.txt` and `.clang-format` ours | MIT, `third_party/luajit/COPYRIGHT`; Copyright (C) 2005-2026 Mike Pall. The same file carries the notices of the Lua 5.1/5.2 code it includes (Copyright (C) 1994-2012 Lua.org, PUC-Rio, MIT) and of the bundled dlmalloc (public domain) |
+| `ieex/bridge.cpp` | A reimplementation of the bridge semantics (`IEex_Helper_*Bridge*`) of Bubb13's IEexHelper, [RedChimera/IEexHelper](https://github.com/RedChimera/IEexHelper); no code copied, the behaviour and the Lua-facing names follow it. `ieex/runtime.cpp` lists IEexHelper's exported function names. | Reuse granted by the author (Bubb13), with credit |
+
+LuaJIT is used rather than PUC Lua because IWD2EE ships LuaJIT 2.0.5 (`lua51.dll`): its scripts are Lua 5.1 with LuaJIT's `bit` library, and LuaJIT 2.1's `math.random` gives 2.0.5's sequence for the same seed (`ieex/test_ieex.cpp` pins three seeds). `third_party/luajit/CMakeLists.txt` builds it with LuaJIT's own Makefile and `-ffp-contract=off`, which keeps that true on FMA targets such as arm64.
+
+The game reads the Lua of `mod/iwd2ee/` (above), plus the three files IWD2EE's installer writes into the player's own `override` folder. The separate test program reads it from a folder the user names (`iwd2r_ieex_boot --override`, `IWD2R_IWD2EE_OVERRIDE` for the test).

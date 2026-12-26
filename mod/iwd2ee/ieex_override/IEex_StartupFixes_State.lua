@@ -1,6 +1,9 @@
 
 IEex_AbsoluteOnce("IEex_StartupFixes_Once", function()
 
+	-- iwd2r: the player's INI is not written; iwd2r finds the game folder itself
+	if IEex_iwd2r then return end
+
 	--------------------------------------------------
 	-- Detect and fix incorrectly set [Alias] paths --
 	--------------------------------------------------

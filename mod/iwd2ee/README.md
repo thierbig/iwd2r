@@ -2,7 +2,7 @@
 
 This directory holds the Lua of [Icewind Dale II: Enhanced Edition](https://github.com/RedChimera/IWD2EE) (IWD2EE), the IEex script extender and the IWD2EE rules written on top of it. iwd2r is adding IWD2EE support with a hybrid design: the rules Lua runs on an IEex-compatible layer inside iwd2r, and the UI features are rebuilt natively (see `docs/ieex/site-triage.md` for which engine patch sites each needs).
 
-It is data. Nothing here is compiled, and the CMake build does not read it.
+It is data: nothing here is compiled. A build with `-DIWD2R_IWD2EE=ON` copies it beside the executable, and the game runs it when the game folder is an IWD2EE install (`docs/iwd2ee.md`). A default build does not read it. `iwd2r/` holds iwd2r's own bootstrap, which is not IWD2EE's.
 
 ## Source
 
@@ -10,7 +10,7 @@ It is data. Nothing here is compiled, and the CMake build does not read it.
 - Path there: `iwd2ee/ieex_override/`. The files keep their names and that directory name here.
 - Copied byte for byte from the commit's blobs. `MANIFEST.tsv` lists each file's SHA-256, size and source path at import, and the authors of its lines (`git blame -w` at that commit, as `handle:lines`). `.gitattributes` turns off line-ending conversion so the hashes stay valid.
 
-**From the import commit on, these files are iwd2r source.** They may be edited like any other file in the repository. `MANIFEST.tsv` is not updated when they are: it records the originals, so `git diff <import commit> -- mod/iwd2ee` and a hash check against the manifest show every change made in iwd2r.
+**From the import commit on, these files are iwd2r source.** They may be edited like any other file in the repository. `MANIFEST.tsv` is not updated when they are: it records the originals, so `git diff <import commit> -- mod/iwd2ee` and a hash check against the manifest show every change made in iwd2r. `EDITS.tsv` lists each with its reason (`tools/ieex/check_edits.py` compares it with the files).
 
 ## Permission
 

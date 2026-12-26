@@ -1,0 +1,53 @@
+-- iwd2r's bootstrap for the IEex Lua, in place of M__IEex.lua and
+-- IEex_Async.lua (Bubb and the IWD2EE team). ieex/runtime.cpp runs it once
+-- in each of the two states, with iwd2r_state = "sync" (the main thread's)
+-- or "async" (the game thread's).
+--
+-- IEex.dll gives Lua six functions and the *_Patch.lua files assemble the
+-- rest as x86 code. Here every native is bound before this file runs, so
+-- only the state files are loaded, in M__IEex.lua's order. What a patch file
+-- hooks in the exe is a seam in iwd2r's source (src/Iwd2eeSeam.h).
+
+-- The edits in ieex_override/ (mod/iwd2ee/EDITS.tsv) test this.
+IEex_iwd2r = true
+
+dofile("override/IEex_Common_State.lua")
+
+-- The labels the state files use, which the loader and the patch files
+-- defined: the allocator and the loader's imports, IEexHelper's exports,
+-- and the engine functions IEex keeps reachable under a name after it
+-- replaced them (they are not replaced here).
+for name, address in pairs(IEex_AddressList()) do
+	IEex_DefineAssemblyLabel(name, address)
+end
+for name, address in pairs(IEex_Helper_ExportFunctions()) do
+	IEex_DefineAssemblyLabel(name, address)
+end
+IEex_DefineAssemblyLabel("CGameSprite::GetFeatCount", 0x762E20)          -- IEex_Core_State.lua:872
+IEex_DefineAssemblyLabel("CGameSprite::SetFeatCount", 0x762890)          -- IEex_Core_State.lua:833
+IEex_DefineAssemblyLabel("CGameSprite::MeetsFeatRequirements", 0x763200) -- IEex_Core_State.lua:932
+
+if iwd2r_state == "sync" then
+	IEex_InSyncState = true
+else
+	IEex_InAsyncState = true
+	-- IEex_ThreadBridge needs no IEex_Bridge.lua to exist: its own
+	-- InitBridgeFromTable keeps what is there. IEex_Async.lua does the same.
+	IEex_Helper_SetBridge("IEex_ThreadBridge", "Async", IEex_GetCurrentThread())
+end
+
+-- An install older than the Lua here (3.3.3 and before) lacks names the
+-- newer rules read. The release's own values stand in; the install's file,
+-- which IEex_IWD2_State.lua loads, replaces every one it has.
+dofile("shipped/IEex_TRA.LUA")
+dofile("shipped/IEex_WEIDU.LUA")
+
+dofile("override/IEex_IWD2_State.lua")
+
+if iwd2r_state == "sync" then
+	print("IEex startup completed successfully!")
+else
+	-- As IEex_Extern_SetupAsyncState (IEex_Async.lua).
+	IEex_DoStage1Indexing()
+	IEex_DoStage2Indexing()
+end

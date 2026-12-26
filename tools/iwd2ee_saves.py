@@ -394,7 +394,8 @@ def run_one(n, name, args, run_root):
                     'IWD2R_SHOT_DIR': out, 'IWD2R_AUDIO': 'null',
                     'SDL_VIDEO_DRIVER': 'dummy', 'SDL_AUDIO_DRIVER': 'dummy',
                     'IWD2R_SCRIPT': script, 'IWD2R_STATE_DUMP': out,
-                    'IWD2R_SEED': '1', 'IWD2R_DUMP_EVERY': '0'})
+                    'IWD2R_SEED': '1', 'IWD2R_DUMP_EVERY': '0',
+                    'IWD2R_IWD2EE_OPCODES': args.opcodes})
         with open(os.path.join(out, 'log.txt'), 'w') as log:
             proc = subprocess.Popen([os.path.abspath(args.exe)], cwd=ROOT,
                                     env=env, stdout=log,
@@ -467,6 +468,9 @@ def main(argv=None):
     p.add_argument('--jobs', type=int, default=2)
     p.add_argument('--timeout', type=int, default=300)
     p.add_argument('--keep', action='store_true')
+    p.add_argument('--opcodes', default='none',
+                   help='opcode 500 functions to run: none (default; the '
+                        'records must come back), ready or all')
     args = p.parse_args(argv)
     if not os.path.isfile(args.exe):
         sys.exit('iwd2ee_saves: no engine at %s (cmake --preset '

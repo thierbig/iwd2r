@@ -135,3 +135,24 @@ endif()
 iwd2r_strict_warnings(iwd2r)
 add_subdirectory(oracle)
 add_subdirectory(tests)
+
+# The IEex (IWD2EE script extender) prototype, part of the IWD2EE support
+# (the IWD2R_IWD2EE option above): a Lua host and its tests, with the
+# vendored LuaJIT 2.1. A default build adds neither directory. docs/ieex/inventory.md.
+if(IWD2R_IWD2EE)
+    add_subdirectory(ieex)
+    # The seam handlers (src/Iwd2eeSeam.h) are part of the engine, so each
+    # program made of it links the runtime.
+    target_sources(iwd2r_engine PRIVATE "${PROJECT_SOURCE_DIR}/ieex/engine_host.cpp")
+    target_link_libraries(iwd2r_engine PRIVATE iwd2r_luajit)
+    target_link_libraries(iwd2r PRIVATE iwd2r_ieex)
+    target_link_libraries(iwd2r_tests PRIVATE iwd2r_ieex)
+    if(TARGET iwd2r_oracle)
+        target_link_libraries(iwd2r_oracle PRIVATE iwd2r_ieex)
+    endif()
+    # iwd2r's copy of the mod's Lua, beside the executable.
+    add_custom_command(TARGET iwd2r POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/mod/iwd2ee/ieex_override" "$<TARGET_FILE_DIR:iwd2r>/iwd2ee/ieex_override"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/mod/iwd2ee/iwd2r" "$<TARGET_FILE_DIR:iwd2r>/iwd2ee/iwd2r"
+        VERBATIM)
+endif()

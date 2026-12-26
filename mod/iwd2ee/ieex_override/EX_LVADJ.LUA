@@ -2,6 +2,9 @@
 
 --Disables level adjustment, so aasimar, tieflings, drow, duergar, svirfneblin level up just as fast as other races.
 
+-- iwd2r: changes bytes of the exe; needs a seam (docs/iwd2ee.md)
+if IEex_iwd2r then return end
+
 IEex_DisableCodeProtection()
 
 IEex_WriteDword(0x764531, 0x24FF40EB)

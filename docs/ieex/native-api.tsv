@@ -1,0 +1,149 @@
+name	provider	boot_sites	all_sites	top_files
+IEex_ReadDword	IEex-assembled	3979	3979	IEex_IWD2_State.lua:3250,IEex_Opcode_State.lua:180,IEex_Gui_State.lua:176,IEex_Projectile_State.lua:136,IEex_Key_State.lua:88,IEex_Common_State.lua:44
+IEex_ReadLString	IEex-assembled	710	710	IEex_IWD2_State.lua:596,IEex_Gui_State.lua:34,IEex_Projectile_State.lua:29,IEex_Opcode_State.lua:25,IEex_Key_State.lua:12,IEex_Core_State.lua:6
+IEex_WriteByte	IEex.dll	284	287	IEex_IWD2_State.lua:230,IEex_Key_State.lua:19,IEex_Core_State.lua:18,IEex_Gui_State.lua:5,EX_XPCAP.lua:3,IEex_Action_State.lua:3
+ipairs	Lua std	143	143	IEex_IWD2_State.lua:82,IEex_Common_State.lua:13,IEex_Gui_State.lua:11,IEex_Key_State.lua:7,IEex_Action_State.lua:5,IEex_Dev_State.lua:5
+IEex_Call	IEex.dll	127	127	IEex_IWD2_State.lua:39,IEex_Gui_State.lua:24,IEex_Resource_State.lua:15,IEex_Common_State.lua:14,IEex_Dev_State.lua:8,IEex_Core_State.lua:7
+IEex_Helper_GetBridge	IEexHelper	78	78	IEex_Gui_State.lua:35,IEex_IWD2_State.lua:18,IEex_Creature_State.lua:7,IEex_Projectile_State.lua:6,IEex_Bridge.lua:4,IEex_Opcode_State.lua:3
+tonumber	Lua std	72	72	IEex_IWD2_State.lua:17,IEex_Core_State.lua:16,IEex_Gui_State.lua:15,IEex_Common_State.lua:9,IEex_Key_State.lua:8,IEex_Mac.lua:7
+pairs	Lua std	65	65	IEex_IWD2_State.lua:38,IEex_Gui_State.lua:5,IEex_Projectile_State.lua:4,IEex_Core_State.lua:3,IEex_Resource_State.lua:3,IEex_Action_State.lua:2
+IEex_Helper_GetBridgeNL	IEexHelper	61	61	IEex_Core_State.lua:14,IEex_Gui_State.lua:14,IEex_Key_State.lua:10,IEex_Creature_State.lua:9,IEex_Opcode_State.lua:5,IEex_UncapFPS.lua:4
+IEex_WriteLString	IEex-assembled	61	61	IEex_IWD2_State.lua:49,IEex_Opcode_State.lua:3,IEex_Common_State.lua:2,IEex_Gui_State.lua:2,IEex_Resource_State.lua:2,IEex_Dev_State.lua:1
+IEex_Helper_SetBridgeNL	IEexHelper	54	54	IEex_Gui_State.lua:14,IEex_Key_State.lua:11,IEex_Core_State.lua:10,IEex_UncapFPS.lua:5,IEex_Creature_State.lua:4,IEex_Opcode_State.lua:4
+print	IEex.dll	52	52	IEex_IWD2_State.lua:10,IEex_Resource_State.lua:9,IEex_Common_State.lua:7,IEex_Debug_State.lua:7,IEex_Dev_State.lua:7,IEex_Common_Patch.lua:3
+IEex_Helper_SetBridge	IEexHelper	51	51	IEex_Gui_State.lua:22,IEex_IWD2_State.lua:19,IEex_Core_State.lua:2,IEex_Creature_State.lua:2,IEex_Action_State.lua:1,IEex_Async.lua:1
+tostring	Lua std	51	51	IEex_IWD2_State.lua:18,IEex_Gui_State.lua:16,IEex_Common_State.lua:10,IEex_Key_State.lua:4,IEex_Core_State.lua:3
+IEex_Helper_SynchronizedBridgeOperation	IEexHelper	42	42	IEex_Key_State.lua:12,IEex_Action_State.lua:6,IEex_Core_State.lua:5,IEex_Gui_State.lua:5,IEex_Creature_State.lua:4,IEex_Bridge.lua:3
+dofile	Lua std	32	32	IEex_IWD2_State.lua:22,M__IEex.lua:6,IEex_Async.lua:2,IEex_Common_State.lua:1,IEex_IWD2_Patch.lua:1
+type	Lua std	29	29	IEex_Common_State.lua:22,IEex_IWD2_Common_State.lua:3,IEex_Mac.lua:3,IEex_Key_State.lua:1
+IEex_ReadString	IEex-assembled	22	22	IEex_IWD2_State.lua:12,IEex_Action_State.lua:4,IEex_Common_State.lua:2,IEex_Gui_State.lua:2,IEex_Async.lua:1,IEex_Key_State.lua:1
+IEex_ExposeToLua	IEex.dll	17	17	IEex_Async.lua:16,IEex_Common_State.lua:1
+IEex_Helper_GetAsyncKeyStateWrapper	IEexHelper-export (hook asm)	16	16	IEex_Key_Patch.lua:16
+IEex_WriteString	IEex-assembled	15	15	IEex_Common_State.lua:8,IEex_IWD2_State.lua:4,IEex_Core_Patch.lua:1,IEex_Core_State.lua:1,IEex_IWD2_Common_State.lua:1
+IEex_Helper_GetBridgeNumIntsNL	IEexHelper	13	13	IEex_Creature_State.lua:4,IEex_Gui_State.lua:3,IEex_Bridge.lua:2,IEex_Key_State.lua:2,IEex_Core_State.lua:1,IEex_Opcode_State.lua:1
+IEex_Helper_InitBridgeFromTable	IEexHelper	10	10	IEex_Gui_State.lua:4,IEex_Key_State.lua:3,IEex_Bridge.lua:1,IEex_Debug_State.lua:1,IEex_UncapFPS.lua:1
+next	Lua std	8	8	IEex_Common_State.lua:8
+IEex_Helper_ClearBridgeNL	IEexHelper	7	7	IEex_Core_State.lua:2,IEex_Opcode_State.lua:2,IEex_Action_State.lua:1,IEex_Gui_State.lua:1,IEex_IWD2_State.lua:1
+IEex_Helper_ReadDataFromBridgeNL	IEexHelper	7	7	IEex_Action_State.lua:3,IEex_Key_State.lua:2,IEex_Bridge.lua:1,IEex_IWD2_State.lua:1
+IEex_Helper_ClearBridge	IEexHelper	5	5	IEex_Key_State.lua:4,IEex_Creature_State.lua:1
+IEex_Helper_EraseBridgeKey	IEexHelper	5	5	IEex_Creature_State.lua:4,IEex_IWD2_State.lua:1
+IEex_Helper_GetBridgeCreateNL	IEexHelper	5	5	IEex_Bridge.lua:1,IEex_Core_State.lua:1,IEex_Creature_State.lua:1,IEex_Gui_State.lua:1,IEex_Opcode_State.lua:1
+IEex_Helper_IterateBridge	IEexHelper	5	5	IEex_Key_State.lua:4,IEex_Gui_State.lua:1
+IEex_GetCurrentThread	IEex-assembled	4	4	IEex_Bridge.lua:2,IEex_Async.lua:1,IEex_Core_State.lua:1
+IEex_Helper_LockGlobal	IEexHelper	4	4	IEex_Key_State.lua:3,IEex_Gui_State.lua:1
+IEex_Helper_PostItemSlotRenderHook	IEexHelper-export (hook asm)	4	4	IEex_Gui_Patch.lua:4
+IEex_Helper_UnlockGlobal	IEexHelper	4	4	IEex_Key_State.lua:3,IEex_Gui_State.lua:1
+IEex_Helper_UnlockGlobalDirect	IEexHelper-export (hook asm)	4	4	IEex_Core_Patch.lua:2,IEex_Gui_Patch.lua:2
+IEex_RunWithStack	IEex-assembled	4	4	IEex_Common_State.lua:1,IEex_IWD2_Common_State.lua:1,IEex_IWD2_State.lua:1,IEex_Render_State.lua:1
+getmetatable	Lua std	4	4	IEex_Common_State.lua:4
+setmetatable	Lua std	4	4	IEex_IWD2_Common_State.lua:2,IEex_Action_State.lua:1,IEex_Resource_State.lua:1
+IEex_GetMilliseconds	IEex-assembled	3	3	IEex_Common_State.lua:2,IEex_Core_State.lua:1
+IEex_Helper_BlankCCache2	IEexHelper-export (hook asm)	3	3	IEex_Gui_Patch.lua:3
+IEex_Helper_FakeKeyEvent	IEexHelper	3	3	IEex_Key_State.lua:3
+IEex_Helper_GetBridgeDirect	IEexHelper-export (hook asm)	3	3	IEex_Core_State.lua:2,IEex_Core_Patch.lua:1
+IEex_Helper_GetBridgeNumInts	IEexHelper	3	3	IEex_Bridge.lua:2,IEex_Opcode_State.lua:1
+IEex_Helper_LockGlobalDirect	IEexHelper-export (hook asm)	3	3	IEex_Gui_Patch.lua:2,IEex_Core_Patch.lua:1
+IEex_Helper_Memset	IEexHelper	3	3	IEex_Core_State.lua:2,IEex_Gui_State.lua:1
+IEex_Helper_RegisterTrace	IEexHelper	3	3	IEex_Debug_Patch.lua:3
+IEex_Helper_StoreMicroseconds	IEexHelper	3	3	IEex_Key_State.lua:2,IEex_UncapFPS.lua:1
+IEex_ClientToScreen	IEex-assembled	2	2	IEex_Key_State.lua:2
+IEex_GetSpellState	unresolved	2	2	IEex_IWD2_State.lua:2
+IEex_Helper_DirectoryExists	IEexHelper	2	2	IEex_StartupFixes_State.lua:2
+IEex_Helper_EraseBridgeKeyNL	IEexHelper	2	2	IEex_Key_State.lua:2
+IEex_Helper_ExportFunctions	IEexHelper	2	2	IEex_Async.lua:1,M__IEex.lua:1
+IEex_Helper_FindLoadedModule	IEexHelper	2	2	IEex_Render_State.lua:2
+IEex_Helper_GetBridgePtr	IEexHelper	2	2	IEex_Gui_State.lua:2
+IEex_Helper_GetMicroseconds	IEexHelper-export (hook asm)	2	2	IEex_Debug_Patch.lua:2
+IEex_Helper_GetMicrosecondsDiff	IEexHelper	2	2	IEex_Key_State.lua:1,IEex_UncapFPS.lua:1
+IEex_Helper_GetOrCreateGlobalLock	IEexHelper	2	2	IEex_Core_Patch.lua:1,IEex_Gui_Patch.lua:1
+IEex_Helper_ReadDataFromBridge	IEexHelper	2	2	IEex_Gui_State.lua:1,IEex_Key_State.lua:1
+IEex_Helper_WriteDump	IEexHelper	2	2	IEex_Core_State.lua:2
+xpcall	Lua std	2	2	IEex_Common_Patch.lua:1,M__IEex.lua:1
+IEex_AddressList	IEex.dll	1	1	IEex_Common_Patch.lua:1
+IEex_DemandResData	unresolved	1	1	IEex_IWD2_State.lua:1
+IEex_DumpCrashThreadStack	IEex-assembled	1	1	IEex_Core_State.lua:1
+IEex_GetCursorPos	IEex-assembled	1	1	IEex_UncapFPS.lua:1
+IEex_Helper_AskResolution	IEexHelper	1	1	IEex_Gui_State.lua:1
+IEex_Helper_AssignMicroseconds	IEexHelper	1	1	IEex_UncapFPS.lua:1
+IEex_Helper_BlankBackBuffer	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_BlankCCache1	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CBaldurChitin_AsyncThread	IEexHelper-export (hook asm)	1	1	IEex_UncapFPS_Patch.lua:1
+IEex_Helper_CChitin_Update	IEexHelper-export (hook asm)	1	1	IEex_UncapFPS_Patch.lua:1
+IEex_Helper_CInfCursor_SetToolTipOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CInfGame_InitHotkeyMapOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CInfGame_UpdateKeybindMappingOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CScreenKeys_InitDueToUserInteractionOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CScreenKeys_OnKeyDownProcessOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CScreenKeys_OnLButtonDownOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CScreenKeys_OnPanel1ButtonClickOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CScreenKeys_SetSelectedDisplayIndexOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CScreenKeys_SetStagedKeybindOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CScreenKeys_UpdateHoverPalettesOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CScreenKeys_UpdateLabelPalettesOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CScreenKeys_UpdateMainPanelOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CSoundImp_DestructHook	IEexHelper-export (hook asm)	1	1	IEex_Sound_Patch.lua:1
+IEex_Helper_CUIControlButtonKeys_OnLButtonClickOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CVidCell_RenderIconOverride	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Helper_CommandAndWaitForSyncThreadYield	IEexHelper-export (hook asm)	1	1	IEex_UncapFPS_Patch.lua:1
+IEex_Helper_Crash	IEexHelper-export (hook asm)	1	1	IEex_Core_Patch.lua:1
+IEex_Helper_DecrementButtonDoRender	IEexHelper	1	1	IEex_Gui_State.lua:1
+IEex_Helper_DeepCopy	IEexHelper	1	1	IEex_Gui_State.lua:1
+IEex_Helper_DumpCrashThreadStack	IEexHelper-export (hook asm)	1	1	IEex_Helper_Patch.lua:1
+IEex_Helper_DumpThreadStack	IEexHelper-export (hook asm)	1	1	IEex_Helper_Patch.lua:1
+IEex_Helper_ExistsMicroseconds	IEexHelper	1	1	IEex_UncapFPS.lua:1
+IEex_Helper_GetAsyncKeyStateClient	IEexHelper	1	1	IEex_Key_State.lua:1
+IEex_Helper_GetAttackItemFields	IEexHelper	1	1	IEex_Gui_State.lua:1
+IEex_Helper_GetBridgeCreate	IEexHelper	1	1	IEex_Bridge.lua:1
+IEex_Helper_GetGameDirectory	IEexHelper	1	1	IEex_StartupFixes_State.lua:1
+IEex_Helper_GetPressedKeysStackNL	IEexHelper	1	1	IEex_Key_State.lua:1
+IEex_Helper_GetUseItemFields	IEexHelper	1	1	IEex_Gui_State.lua:1
+IEex_Helper_InitAddresses	IEexHelper	1	1	M__IEex.lua:1
+IEex_Helper_LockGlobal	IEexHelper-export (hook asm)	1	1	IEex_Render_Patch.lua:1
+IEex_Helper_Memset	IEexHelper-export (hook asm)	1	1	IEex_Core_Patch.lua:1
+IEex_Helper_RegisterKeysScreenCustomBindings	IEexHelper	1	1	IEex_Gui_State.lua:1
+IEex_Helper_RegisterKeysScreenHardcodedMapDefaults	IEexHelper	1	1	IEex_Gui_State.lua:1
+IEex_Helper_RegisterRawInput	IEexHelper-export (hook asm)	1	1	IEex_Key_Patch.lua:1
+IEex_Helper_RenderButtonIcon	IEexHelper	1	1	IEex_Gui_State.lua:1
+IEex_Helper_RenderFoW	IEexHelper-export (hook asm)	1	1	IEex_Render_Patch.lua:1
+IEex_Helper_RenderFoWSolid	IEexHelper-export (hook asm)	1	1	IEex_Render_Patch.lua:1
+IEex_Helper_ResolveEffectHook	IEexHelper-export (hook asm)	1	1	IEex_Opcode_Patch.lua:1
+IEex_Helper_RunWithRawInputLock	IEexHelper	1	1	IEex_Key_State.lua:1
+IEex_Helper_SetPanelMosaicResref	IEexHelper	1	1	IEex_Gui_State.lua:1
+IEex_Helper_SetSyncThreadAllowedToRunWithoutSignal	IEexHelper-export (hook asm)	1	1	IEex_UncapFPS_Patch.lua:1
+IEex_Helper_SignalSyncThread	IEexHelper-export (hook asm)	1	1	IEex_UncapFPS_Patch.lua:1
+IEex_Helper_Sleep	IEexHelper	1	1	IEex_IWD2_State.lua:1
+IEex_Helper_Sleep	IEexHelper-export (hook asm)	1	1	IEex_Core_Patch.lua:1
+IEex_Helper_UnlockGlobal	IEexHelper-export (hook asm)	1	1	IEex_Render_Patch.lua:1
+IEex_Helper_WindowProcHook	IEexHelper-export (hook asm)	1	1	IEex_Key_Patch.lua:1
+IEex_Helper_WriteDataToBridgeNL	IEexHelper	1	1	IEex_Bridge.lua:1
+IEex_Helper__CUIPanel_Render__CVidMosaic_Render	IEexHelper-export (hook asm)	1	1	IEex_Gui_Patch.lua:1
+IEex_Init	IEex.dll	1	1	IEex_Common_Patch.lua:1
+IEex_ScreenToClient	IEex-assembled	1	1	IEex_UncapFPS.lua:1
+error	Lua std	1	1	IEex_Common_State.lua:1
+loadstring	Lua std	1	1	IEex_Debug_Patch.lua:1
+unpack	Lua std	1	1	IEex_Common_State.lua:1
+IEex_DumpThreadStack	IEex-assembled	0	0	
+IEex_Helper_CAIScript_ConstructCached	IEexHelper-export (hook asm)	0	0	
+IEex_Helper_CUIControlButtonChargenAnimationPreview_TimerAsynchronousUpdateOverride	IEexHelper-export (hook asm)	0	0	
+IEex_Helper_Crash	IEexHelper	0	0	
+IEex_Helper_DebugPostRenderCharacterAnimation	IEexHelper-export (hook asm)	0	0	
+IEex_Helper_GetAsyncKeyStateClient	IEexHelper-export (hook asm)	0	0	
+IEex_Helper_GetBridgePtrNL	IEexHelper	0	0	
+IEex_Helper_GetMicroseconds	IEexHelper	0	0	
+IEex_Helper_GetPressedKeysStack	IEexHelper	0	0	
+IEex_Helper_HeapAllocShim	IEexHelper-export (hook asm)	0	0	
+IEex_Helper_HeapFreeShim	IEexHelper-export (hook asm)	0	0	
+IEex_Helper_InitAddress	IEexHelper	0	0	
+IEex_Helper_InitBridge	IEexHelper	0	0	
+IEex_Helper_InitBridgeFromTableNL	IEexHelper	0	0	
+IEex_Helper_InitBridgeNL	IEexHelper	0	0	
+IEex_Helper_IterateBridgeNL	IEexHelper	0	0	
+IEex_Helper_PrintBridgeData	IEexHelper	0	0	
+IEex_Helper_PrintBridgeDataNL	IEexHelper	0	0	
+IEex_Helper_RegisterSpamTrace	IEexHelper	0	0	
+IEex_Helper_StartSpamTrace	IEexHelper	0	0	
+IEex_Helper_Trace	IEexHelper-export (hook asm)	0	11262	IEex_Trace.lua:11262
+IEex_Helper_WriteDataToBridge	IEexHelper	0	0	
+IEex_Helper_sscanf	IEexHelper-export (hook asm)	0	0	
+IEex_ReadUserdata	IEex-assembled	0	0	
+IEex_ToLightUserdata	IEex-assembled	0	0	

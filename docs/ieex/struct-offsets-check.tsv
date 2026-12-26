@@ -1,0 +1,559 @@
+class	offset	sites	status	ours_member	ours_member_off	ours_kind	helper_member	helper_member_off	base_vars
+CBaldurChitin	0x94	1	agree	CChitin::cWnd	0x78	class	CChitin::m_window	0x78	g_pBaldurChitin
+CBaldurChitin	0xE2	1	agree	CChitin::m_nNextFullscreen	0xE2	scalar	CChitin::m_bEffectiveFullScreen	0xE2	g_pBaldurChitin
+CBaldurChitin	0x3C4	1	agree	CChitin::pActiveEngine	0x3C4	pointer	CChitin::pActiveEngine	0x3C4	g_pBaldurChitin
+CBaldurChitin	0x7EA	1	agree	CChitin::cVideo	0x7EA	class	CChitin::m_cVideo	0x7EA	g_pBaldurChitin
+CBaldurChitin	0x1906	1	agree	CChitin::m_ptPointer	0x1906	class	CChitin::nCursorX	0x1906	g_pBaldurChitin
+CBaldurChitin	0x190A	1	differs	CChitin::m_ptPointer	0x1906	class	CChitin::nCursorY	0x190A	g_pBaldurChitin
+CBaldurChitin	0x1C54	2	agree	m_pObjectGame	0x1C54	pointer	m_pObjectGame	0x1C54	g_pBaldurChitin
+CBaldurChitin	0x1C60	3	agree	m_pEngineCharacter	0x1C60	pointer	m_pEngineCharacter	0x1C60	g_pBaldurChitin
+CBaldurChitin	0x1C64	5	agree	m_pEngineCreateChar	0x1C64	pointer	m_pEngineCreateCharacter	0x1C64	g_pBaldurChitin
+CBaldurChitin	0x1C78	1	agree	m_pEngineOptions	0x1C78	pointer	m_pEngineOptions	0x1C78	g_pBaldurChitin
+CBaldurChitin	0x1C80	1	agree	m_pEngineSpellbook	0x1C80	pointer	m_pEngineSpell	0x1C80	g_pBaldurChitin
+CBaldurChitin	0x1C88	1	agree	m_pEngineWorld	0x1C88	pointer	m_pEngineWorld	0x1C88	g_pBaldurChitin
+CBaldurChitin	0x1C8C	1	agree	m_pEngineStore	0x1C8C	pointer	m_pEngineStore	0x1C8C	g_pBaldurChitin
+CBaldurChitin	0x1CA8	1	agree	m_cTlkTable	0x1CA8	class	m_pEngineKeys	0x1CA8	g_pBaldurChitin
+CGameAIBase	0x476	1	agree	m_curAction	0x476	class	m_curAction	0x476	CGameAIBase
+CGameAnimationType	0x4	6	agree	m_animationID	0x4	scalar	m_animationID	0x4	animationData
+CGameAnimationType	0x6	5	ours-finer	m_moveScale	0x6	scalar	m_animationID	0x4	animationData
+CGameAnimationType	0x7	8	ours-finer	m_moveScaleCurrent	0x7	scalar	m_animationID	0x4	animationData
+CGameAnimationType	0x8	8	ours-finer	m_rEllipse	0x8	class	m_animationID	0x4	animationData
+CGameAnimationType	0xC	10	ours-finer	m_rEllipse	0x8	class	m_animationID	0x4	animationData
+CGameAnimationType	0x10	18	ours-finer	m_rEllipse	0x8	class	m_animationID	0x4	animationData
+CGameAnimationType	0x14	7	ours-finer	m_rEllipse	0x8	class	m_animationID	0x4	animationData
+CGameAnimationType	0xC6	2	ours-finer	m_combatRounds	0x44	array	m_animationID	0x4	animationData
+CGameAnimationType	0x3E4	13	ours-array	m_combatRounds	0x44	array	unknown	0x3E4	animationData
+CGameAnimationType	0x4E0	2	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x4F2	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x5BA	2	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x5CC	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x694	3	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x6A6	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x76E	2	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x780	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x848	2	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x85A	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x952	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x964	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x9EE	5	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xA2C	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xA3E	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xAC8	5	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xB06	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xB18	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xBE0	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xBF2	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xCEA	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xCFC	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xDC4	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xDD6	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xE9E	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xEB0	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xF78	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xF8A	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0xFB6	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x1082	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x1094	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x115C	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x116E	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x1236	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x1248	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x1310	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x1322	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x13EA	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x13FC	1	beyond				unknown	0x3E4	animationData
+CGameAnimationType	0x1444	3	beyond				unknown	0x3E4	animationData
+CGameArea	0x40	10	differs	m_header	0x0	class	areaType	0x40	areaData
+CGameArea	0x246	1	differs	m_iPickedOnDown	0x244	scalar	m_iPicked	0x246	CGameArea
+CGameArea	0x256	1	differs	m_nToolTip	0x254	scalar	nCursorX	0x256	CGameArea
+CGameArea	0x25A	1	differs	m_ptMousePos	0x258	class	nCursorY	0x25A	CGameArea
+CGameArea	0x41A	1	ours-array	m_visibleTerrainTable	0x414	array	m_nAIIndex	0x41A	CGameArea
+CGameArea	0x54C	4	ours-finer	m_cInfinity	0x4D8	class	m_cInfinity	0x4CC	areaData
+CGameArea	0x550	5	ours-finer	m_cInfinity	0x4D8	class	m_cInfinity	0x4CC	CGameArea,areaData
+CGameArea	0x86E	2	differs	m_search	0x780	class	m_visibility	0x860	areaData
+CGameArea	0xB16	1	differs	INIFile	0xB0C	class	m_bCannotSaveGame	0xB16	areaData
+CGameContainer	0x12	1	agree	CGameAIBase::CGameObject::m_pArea	0x12	pointer	CGameAIBase::CGameObject::pArea	0x12	CGameContainer
+CGameContainer	0x5C	1	agree	CGameAIBase::CGameObject::m_id	0x5C	scalar	CGameAIBase::CGameObject::m_id	0x5C	CGameContainer
+CGameContainer	0x5BA	1	ours-finer	m_lstItems	0x5B0	class	m_lstItems	0x5AE	CGameContainer
+CGameContainer	0x5CA	1	differs	m_lstItems	0x5B0	class	m_containerType	0x5CA	CGameContainer
+CGameContainer	0x88E	1	ours-array	m_ownedBy	0x88C	array	m_dwFlags	0x88E	CGameContainer
+CGameContainer	0x896	1	ours-array	m_ownedBy	0x88C	array	m_trapActivated	0x896	CGameContainer
+CGameContainer	0x898	1	ours-array	m_ownedBy	0x88C	array	m_trapDetected	0x898	CGameContainer
+CGameEffect	0xC	276	agree	CGameEffectBase::m_effectID	0xC	scalar	m_effectId	0xC	CGameEffect,eData,effectData,pEffect
+CGameEffect	0x10	12	agree	CGameEffectBase::m_targetType	0x10	scalar	m_targetType	0x10	eData,effectData
+CGameEffect	0x14	20	agree	CGameEffectBase::m_spellLevel	0x14	scalar	m_spellLevel	0x14	eData,effectData
+CGameEffect	0x18	405	agree	CGameEffectBase::m_effectAmount	0x18	scalar	m_effectAmount	0x18	CGameEffect,eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x19	3	agree	CGameEffectBase::m_effectAmount	0x18	scalar	m_effectAmount	0x18	effectData,originatingEffectData
+CGameEffect	0x1A	15	agree	CGameEffectBase::m_effectAmount	0x18	scalar	m_effectAmount	0x18	eData,effectData,originatingEffectData
+CGameEffect	0x1B	4	agree	CGameEffectBase::m_effectAmount	0x18	scalar	m_effectAmount	0x18	effectData
+CGameEffect	0x1C	293	agree	CGameEffectBase::m_dwFlags	0x1C	scalar	m_dWFlags	0x1C	eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x1D	2	agree	CGameEffectBase::m_dwFlags	0x1C	scalar	m_dWFlags	0x1C	effectData
+CGameEffect	0x1E	24	agree	CGameEffectBase::m_dwFlags	0x1C	scalar	m_dWFlags	0x1C	effectData,originatingEffectData
+CGameEffect	0x1F	6	agree	CGameEffectBase::m_dwFlags	0x1C	scalar	m_dWFlags	0x1C	effectData
+CGameEffect	0x20	59	agree	CGameEffectBase::m_durationType	0x20	scalar	m_durationType	0x20	eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x24	71	agree	CGameEffectBase::m_duration	0x24	scalar	m_duration	0x24	eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x2C	151	agree	CGameEffectBase::m_res	0x2C	class	m_res	0x2C	CGameEffect,eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x30	2	agree	CGameEffectBase::m_res	0x2C	class	m_res	0x2C	eData
+CGameEffect	0x34	16	agree	CGameEffectBase::m_numDice	0x34	scalar	m_numDice	0x34	eData,effectData
+CGameEffect	0x38	12	agree	CGameEffectBase::m_diceSize	0x38	scalar	m_diceSize	0x38	eData,effectData
+CGameEffect	0x3C	276	agree	CGameEffectBase::m_savingThrow	0x3C	scalar	m_savingThrow	0x3C	eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x40	33	agree	CGameEffectBase::m_saveMod	0x40	scalar	m_saveMod	0x40	eData,effectData,originatingEffectData
+CGameEffect	0x41	2	agree	CGameEffectBase::m_saveMod	0x40	scalar	m_saveMod	0x40	eData
+CGameEffect	0x42	2	agree	CGameEffectBase::m_saveMod	0x40	scalar	m_saveMod	0x40	eData
+CGameEffect	0x43	2	agree	CGameEffectBase::m_saveMod	0x40	scalar	m_saveMod	0x40	eData
+CGameEffect	0x44	279	agree	CGameEffectBase::m_special	0x44	scalar	m_special	0x44	eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x45	19	agree	CGameEffectBase::m_special	0x44	scalar	m_special	0x44	eData,effectData
+CGameEffect	0x46	53	agree	CGameEffectBase::m_special	0x44	scalar	m_special	0x44	eData,effectData,originatingEffectData
+CGameEffect	0x47	7	agree	CGameEffectBase::m_special	0x44	scalar	m_special	0x44	effectData
+CGameEffect	0x48	21	agree	CGameEffectBase::m_school	0x48	scalar	m_school	0x48	eData,effectData,originatingEffectData
+CGameEffect	0x4C	6	agree	CGameEffectBase::field_48	0x4C	scalar	m_secondaryType	0x4C	eData,effectData
+CGameEffect	0x58	12	agree	CGameEffectBase::m_flags	0x58	scalar	m_flags	0x58	eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x5C	73	agree	CGameEffectBase::m_effectAmount2	0x5C	scalar	m_effectAmount2	0x5C	CGameEffect,eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x5E	3	agree	CGameEffectBase::m_effectAmount2	0x5C	scalar	m_effectAmount2	0x5C	eData
+CGameEffect	0x60	37	agree	CGameEffectBase::m_effectAmount3	0x60	scalar	m_effectAmount3	0x60	eData,effectData,originatingEffectData
+CGameEffect	0x64	14	agree	CGameEffectBase::m_effectAmount4	0x64	scalar	m_effectAmount4	0x64	eData,effectData,pEffect
+CGameEffect	0x68	52	agree	CGameEffectBase::m_effectAmount5	0x68	scalar	m_effectAmount5	0x68	eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x6C	48	agree	CGameEffectBase::m_res2	0x6C	class	m_res2	0x6C	CGameEffect,eData,effectData,originatingEffectData
+CGameEffect	0x70	4	agree	CGameEffectBase::m_res2	0x6C	class	m_res2	0x6C	effectData,originatingEffectData
+CGameEffect	0x74	20	agree	CGameEffectBase::m_res3	0x74	class	m_res3	0x74	CGameEffect,eData,effectData,originatingEffectData
+CGameEffect	0x7C	39	agree	CGameEffectBase::m_source	0x7C	class	m_source	0x7C	eData,effectData
+CGameEffect	0x80	39	agree	CGameEffectBase::m_source	0x7C	class	m_source	0x7C	eData,effectData
+CGameEffect	0x84	62	agree	CGameEffectBase::m_target	0x84	class	m_target	0x84	eData,effectData,originatingEffectData
+CGameEffect	0x88	62	agree	CGameEffectBase::m_target	0x84	class	m_target	0x84	eData,effectData,originatingEffectData
+CGameEffect	0x8C	18	agree	CGameEffectBase::m_sourceType	0x8C	scalar	m_sourceType	0x8C	eData,effectData
+CGameEffect	0x90	213	agree	CGameEffectBase::m_sourceRes	0x90	class	m_sourceRes	0x90	CGameEffect,eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x92	1	agree	CGameEffectBase::m_sourceRes	0x90	class	m_sourceRes	0x90	effectData
+CGameEffect	0x97	2	agree	CGameEffectBase::m_sourceRes	0x90	class	m_sourceRes	0x90	eData
+CGameEffect	0x98	21	agree	CGameEffectBase::m_sourceFlags	0x98	scalar	m_sourceFlags	0x98	eData,effectData
+CGameEffect	0x9C	12	agree	CGameEffectBase::m_projectileType	0x9C	scalar	m_projectileType	0x9C	eData,effectData
+CGameEffect	0xA0	11	agree	CGameEffectBase::m_slotNum	0xA0	scalar	m_slotNum	0xA0	eData,effectData
+CGameEffect	0xA4	11	agree	CGameEffectBase::m_scriptName	0xA4	array	m_scriptName	0xA4	eData,effectData
+CGameEffect	0xC4	120	agree	CGameEffectBase::m_casterLevel	0xC4	scalar	kitNum_CasterType_SpellLevel	0xC4	eData,effectData,originatingEffectData,pEffect
+CGameEffect	0xC5	29	agree	CGameEffectBase::m_casterLevel	0xC4	scalar	kitNum_CasterType_SpellLevel	0xC4	eData,effectData,originatingEffectData,pEffect
+CGameEffect	0xC6	2	agree	CGameEffectBase::m_casterLevel	0xC4	scalar	kitNum_CasterType_SpellLevel	0xC4	effectData
+CGameEffect	0xC8	2	agree	CGameEffectBase::m_spellPenetrationBonus	0xC8	scalar	spellResistanceMod	0xC8	effectData
+CGameEffect	0xCC	86	agree	CGameEffectBase::m_secondaryType	0xCC	scalar	m_firstCall	0xCC	eData,effectData
+CGameEffect	0xD0	6	ours-finer	CGameEffectBase::m_pad	0xD0	array	m_firstCall	0xCC	eData,effectData,pEffect
+CGameEffect	0xD4	117	ours-finer	CGameEffectBase::m_pad	0xD0	array	m_firstCall	0xCC	CGameEffect,eData,effectData
+CGameEffect	0x10C	202	agree	m_sourceID	0x10C	scalar	m_sourceId	0x10C	CGameEffect,eData,effectData,originatingEffectData,pEffect
+CGameEffect	0x110	140	agree	m_done	0x110	scalar	m_done	0x110	eData,effectData,originatingEffectData
+CGameEffect	0x114	1	agree	m_forceRepass	0x114	scalar	m_forceRepass	0x114	effectData
+CGameObject	0x4	2	agree	m_objectType	0x4	scalar	m_objectType	0x4	object
+CGameObject	0x5BC	1	beyond				m_AIInhibitor	0x6C	object
+CGameSprite	0x4	17	agree	CGameAIBase::CGameObject::m_objectType	0x4	scalar	CGameAIBase::CGameObject::m_objectType	0x4	creatureData,objectData,share,summonerData,targetShare
+CGameSprite	0x6	115	agree	CGameAIBase::CGameObject::m_pos	0x6	class	CGameAIBase::CGameObject::m_pos	0x6	creatureData,currentShare,share,sourceData,staticData,targetData,targetShare,triggerData
+CGameSprite	0x8	6	agree	CGameAIBase::CGameObject::m_pos	0x6	class	CGameAIBase::CGameObject::m_pos	0x6	creatureData
+CGameSprite	0xA	115	agree	CGameAIBase::CGameObject::m_pos	0x6	class	CGameAIBase::CGameObject::m_pos	0x6	creatureData,currentShare,share,sourceData,staticData,targetData,targetShare,triggerData
+CGameSprite	0xC	6	agree	CGameAIBase::CGameObject::m_pos	0x6	class	CGameAIBase::CGameObject::m_pos	0x6	creatureData
+CGameSprite	0xE	16	agree	CGameAIBase::CGameObject::m_posZ	0xE	scalar	CGameAIBase::CGameObject::m_posZ	0xE	creatureData,sourceData
+CGameSprite	0x12	88	agree	CGameAIBase::CGameObject::m_pArea	0x12	pointer	CGameAIBase::CGameObject::pArea	0x12	actorShare,checkData,creatureData,currentShare,pSprite,share,sourceData,sourceShare,sprite,summonerData
+CGameSprite	0x24	22	agree	CGameAIBase::CGameObject::m_typeAI	0x20	class	CGameAIBase::CGameObject::m_typeAI	0x20	creatureData,currentShare,sourceData,summonerData
+CGameSprite	0x25	22	agree	CGameAIBase::CGameObject::m_typeAI	0x20	class	CGameAIBase::CGameObject::m_typeAI	0x20	checkData,creatureData,currentShare,sourceData
+CGameSprite	0x26	41	agree	CGameAIBase::CGameObject::m_typeAI	0x20	class	CGameAIBase::CGameObject::m_typeAI	0x20	checkData,creatureData,currentShare,share,sourceData
+CGameSprite	0x27	4	agree	CGameAIBase::CGameObject::m_typeAI	0x20	class	CGameAIBase::CGameObject::m_typeAI	0x20	creatureData,sourceData
+CGameSprite	0x33	3	agree	CGameAIBase::CGameObject::m_typeAI	0x20	class	CGameAIBase::CGameObject::m_typeAI	0x20	checkData
+CGameSprite	0x34	8	agree	CGameAIBase::CGameObject::m_typeAI	0x20	class	CGameAIBase::CGameObject::m_typeAI	0x20	checkData,creatureData,sourceData
+CGameSprite	0x35	29	agree	CGameAIBase::CGameObject::m_typeAI	0x20	class	CGameAIBase::CGameObject::m_typeAI	0x20	checkData,creatureData,currentShare,sourceData
+CGameSprite	0x38	4	agree	CGameAIBase::CGameObject::m_typeAI	0x20	class	CGameAIBase::CGameObject::m_typeAI	0x20	creatureData,sourceData
+CGameSprite	0x5C	2	agree	CGameAIBase::CGameObject::m_id	0x5C	scalar	CGameAIBase::CGameObject::m_id	0x5C	share,sprite
+CGameSprite	0x6E	19	agree	CGameAIBase::m_lAttacker	0x6E	class	CGameAIBase::LastAttackerOf	0x6E	share,staticData
+CGameSprite	0x72	6	agree	CGameAIBase::m_lAttacker	0x6E	class	CGameAIBase::LastAttackerOf	0x6E	share
+CGameSprite	0x8E	11	agree	CGameAIBase::m_lAttacker	0x6E	class	CGameAIBase::LastAttackerOf	0x6E	staticData
+CGameSprite	0x90	11	agree	CGameAIBase::m_lAttacker	0x6E	class	CGameAIBase::LastAttackerOf	0x6E	staticData
+CGameSprite	0xA2	14	agree	CGameAIBase::m_lAttacker	0x6E	class	CGameAIBase::LastAttackerOf	0x6E	staticData
+CGameSprite	0xC8	1	ours-finer	CGameAIBase::m_lOrderedBy	0xAE	class	CGameAIBase::LastAttackerOf	0x6E	share
+CGameSprite	0xCC	1	ours-finer	CGameAIBase::m_lOrderedBy	0xAE	class	CGameAIBase::LastAttackerOf	0x6E	share
+CGameSprite	0x116	1	ours-finer	CGameAIBase::field_EA	0xEA	class	CGameAIBase::LastAttackerOf	0x6E	share
+CGameSprite	0x11A	1	ours-finer	CGameAIBase::field_EA	0xEA	class	CGameAIBase::LastAttackerOf	0x6E	share
+CGameSprite	0x14E	2	ours-finer	CGameAIBase::field_126	0x126	class	CGameAIBase::LastAttackerOf	0x6E	share
+CGameSprite	0x17E	4	ours-finer	CGameAIBase::field_162	0x162	class	CGameAIBase::LastAttackerOf	0x6E	staticData
+CGameSprite	0x180	5	ours-finer	CGameAIBase::field_162	0x162	class	CGameAIBase::LastAttackerOf	0x6E	staticData
+CGameSprite	0x18A	2	ours-finer	CGameAIBase::field_162	0x162	class	CGameAIBase::LastAttackerOf	0x6E	share
+CGameSprite	0x190	13	ours-finer	CGameAIBase::field_162	0x162	class	CGameAIBase::LastAttackerOf	0x6E	staticData
+CGameSprite	0x192	2	ours-finer	CGameAIBase::field_162	0x162	class	CGameAIBase::LastAttackerOf	0x6E	share
+CGameSprite	0x256	2	agree	CGameAIBase::m_lSeen	0x252	class	CGameAIBase::m_lastSeenBy	0x252	share
+CGameSprite	0x25C	2	agree	CGameAIBase::m_lSeen	0x252	class	CGameAIBase::m_lastSeenBy	0x252	creatureData,sourceData
+CGameSprite	0x2AE	2	ours-finer	CGameAIBase::m_lTalkedTo	0x28E	class	CGameAIBase::m_lastSeenBy	0x252	share
+CGameSprite	0x2C6	2	ours-finer	CGameAIBase::m_lTalkedTo	0x28E	class	CGameAIBase::m_lastSeenBy	0x252	share
+CGameSprite	0x34C	4	agree	CGameAIBase::field_342	0x342	class	CGameAIBase::lastMarkedObject	0x342	creatureData,sourceData
+CGameSprite	0x416	1	agree	CGameAIBase::m_queuedActions	0x412	class	CGameAIBase::m_queuedActions	0x412	sprite
+CGameSprite	0x434	1	agree	CGameAIBase::m_pendingTriggers	0x42E	class	CGameAIBase::m_pendingTriggers	0x42E	currentShare
+CGameSprite	0x476	36	agree	CGameAIBase::m_curAction	0x476	class	CGameAIBase::m_curAction	0x476	creatureData,share,sourceData,summonerData
+CGameSprite	0x4BE	35	agree	CGameAIBase::m_curAction	0x476	class	CGameAIBase::m_curAction	0x476	creatureData,share,sourceData,summonerData,targetShare
+CGameSprite	0x52C	6	agree	CGameAIBase::m_curAction	0x476	class	CGameAIBase::m_curAction	0x476	creatureData,share
+CGameSprite	0x530	17	agree	CGameAIBase::m_curAction	0x476	class	CGameAIBase::m_curAction	0x476	creatureData
+CGameSprite	0x531	6	agree	CGameAIBase::m_curAction	0x476	class	CGameAIBase::m_curAction	0x476	creatureData
+CGameSprite	0x534	13	agree	CGameAIBase::m_curAction	0x476	class	CGameAIBase::m_curAction	0x476	creatureData
+CGameSprite	0x538	2	agree	CGameAIBase::m_curAction	0x476	class	CGameAIBase::m_curAction	0x476	share
+CGameSprite	0x540	14	agree	CGameAIBase::m_curAction	0x476	class	CGameAIBase::m_curAction	0x476	creatureData,share
+CGameSprite	0x544	14	agree	CGameAIBase::m_curAction	0x476	class	CGameAIBase::m_curAction	0x476	creatureData,share
+CGameSprite	0x554	13	agree	CGameAIBase::m_scriptName	0x554	array	CGameAIBase::m_scriptName	0x554	creatureData,currentShare,share,sourceData
+CGameSprite	0x598	7	agree	m_resRef	0x598	class	m_resref	0x598	creatureData,share,sourceData,targetShare,triggerData
+CGameSprite	0x59A	3	agree	m_resRef	0x598	class	m_resref	0x598	share,targetShare,triggerData
+CGameSprite	0x59C	2	agree	m_resRef	0x598	class	m_resref	0x598	share,targetShare
+CGameSprite	0x59E	3	agree	m_resRef	0x598	class	m_resref	0x598	share,targetShare,triggerData
+CGameSprite	0x5A0	2	agree	m_sName	0x5A0	class	m_sName	0x5A0	share,targetShare
+CGameSprite	0x5A2	3	agree	m_sName	0x5A0	class	m_sName	0x5A0	share,targetShare,triggerData
+CGameSprite	0x5A4	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share,targetShare
+CGameSprite	0x5A6	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share,targetShare,triggerData
+CGameSprite	0x5A8	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share
+CGameSprite	0x5AA	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	targetShare
+CGameSprite	0x5B0	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share,targetShare
+CGameSprite	0x5B4	7	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share,sourceData,targetShare
+CGameSprite	0x5B6	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	objectData,triggerData
+CGameSprite	0x5B8	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share,targetShare
+CGameSprite	0x5BA	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData,triggerData
+CGameSprite	0x5BC	47	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	checkData,creatureData,currentShare,share,sourceData,summonerData,targetShare
+CGameSprite	0x5BE	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData,triggerData
+CGameSprite	0x5C0	27	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,currentShare,share,sourceData,summonerData,targetShare
+CGameSprite	0x5C2	9	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,sourceData,summonerData,triggerData
+CGameSprite	0x5C4	61	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	checkData,creatureData,currentShare,objectData,share,sourceData,summonerData
+CGameSprite	0x5C6	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	objectData,triggerData
+CGameSprite	0x5CE	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	objectData,triggerData
+CGameSprite	0x5D6	12	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,objectData,share,triggerData
+CGameSprite	0x5DE	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	triggerData
+CGameSprite	0x5E0	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	targetShare
+CGameSprite	0x5E2	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,triggerData
+CGameSprite	0x5E4	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	targetShare,triggerData
+CGameSprite	0x5E6	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share
+CGameSprite	0x5E8	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	targetShare
+CGameSprite	0x5EC	25	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,sourceData,targetShare
+CGameSprite	0x5ED	7	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x5EE	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share,triggerData
+CGameSprite	0x5F0	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share
+CGameSprite	0x5F1	6	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	checkData
+CGameSprite	0x5F2	6	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	checkData
+CGameSprite	0x5F5	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x603	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x60E	5	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share,triggerData
+CGameSprite	0x610	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x612	7	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,objectData,share,triggerData
+CGameSprite	0x614	6	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share,triggerData
+CGameSprite	0x616	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	triggerData
+CGameSprite	0x61A	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	triggerData
+CGameSprite	0x626	21	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,currentShare,objectData,share,summonerData,triggerData
+CGameSprite	0x627	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x628	18	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x629	16	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x62A	17	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x62B	6	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,sprite
+CGameSprite	0x62D	16	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x62E	32	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,currentShare
+CGameSprite	0x62F	12	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x630	22	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x631	26	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x648	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share
+CGameSprite	0x64A	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x64C	6	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,objectData,share
+CGameSprite	0x64E	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x660	5	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x664	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x700	11	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share,sourceData,summonerData
+CGameSprite	0x704	7	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,currentShare
+CGameSprite	0x708	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x70A	5	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x720	20	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	checkData,creatureData,sourceData,targetShare
+CGameSprite	0x722	17	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,sourceData
+CGameSprite	0x724	11	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,sourceData
+CGameSprite	0x726	4	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x728	4	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x72C	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x730	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x731	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x732	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x733	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,currentShare
+CGameSprite	0x734	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x738	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x740	68	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,currentShare,pSprite,share
+CGameSprite	0x758	5	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x75C	47	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,currentShare,sourceData,targetShare
+CGameSprite	0x760	11	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,sourceData
+CGameSprite	0x764	18	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,sourceData
+CGameSprite	0x774	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x775	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x781	7	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x783	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x784	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x785	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,sourceData
+CGameSprite	0x786	6	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,sourceData
+CGameSprite	0x787	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x789	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x78A	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x78B	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x78C	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,sourceData
+CGameSprite	0x78D	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x7B3	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x7B4	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x7B6	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,sourceData
+CGameSprite	0x7B7	4	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x7BA	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x7BB	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x7BD	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x7C1	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData
+CGameSprite	0x7F7	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x7F8	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x7F9	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x7FA	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x7FB	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x7FC	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x7FD	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x7FE	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	sourceData
+CGameSprite	0x7FF	7	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	checkData,currentShare
+CGameSprite	0x802	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x803	7	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x804	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x805	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x806	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x807	4	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x838	19	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,currentShare
+CGameSprite	0x864	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share
+CGameSprite	0x88C	5	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x88E	16	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,objectData,share
+CGameSprite	0x892	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share
+CGameSprite	0x894	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x896	6	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,objectData,share
+CGameSprite	0x898	3	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x89F	31	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x8A0	4	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,currentShare
+CGameSprite	0x8A3	1	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	share
+CGameSprite	0x8D0	2	agree	m_baseStats	0x5A4	class	m_baseStats	0x5A4	creatureData,share
+CGameSprite	0x920	46	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	checkData,creatureData,currentShare,share,sourceData
+CGameSprite	0x924	2	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData,summonerData
+CGameSprite	0x92A	4	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x92C	22	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x936	8	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData,sourceData
+CGameSprite	0x938	17	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x93A	9	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x93C	10	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x93E	14	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x940	10	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x94A	1	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x950	6	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x952	6	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x954	6	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x956	6	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x95C	2	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x974	2	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x97C	1	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	summonerData
+CGameSprite	0x97E	4	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData,targetShare
+CGameSprite	0x984	2	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	share
+CGameSprite	0x9A6	15	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x9D2	4	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x9D4	3	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x9DC	11	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData,summonerData
+CGameSprite	0x9E4	2	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x9E6	1	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0x9F8	16	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData,sourceData
+CGameSprite	0x9FA	6	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData,targetShare
+CGameSprite	0x9FC	14	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData,sourceData
+CGameSprite	0xA00	11	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData,sourceData
+CGameSprite	0xA04	9	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData,sourceData
+CGameSprite	0xA2C	9	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0xA60	3	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0xA6A	4	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0xA6D	4	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0xA6F	4	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0xAAC	1	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0xB1C	2	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	creatureData
+CGameSprite	0xB30	1	agree	m_derivedStats	0x920	class	m_derivedStats	0x920	currentShare
+CGameSprite	0x1778	4	agree	m_tempStats	0x1778	class	m_tempStats	0x1778	creatureData
+CGameSprite	0x178E	4	agree	m_tempStats	0x1778	class	m_tempStats	0x1778	creatureData
+CGameSprite	0x1790	2	agree	m_tempStats	0x1778	class	m_tempStats	0x1778	creatureData
+CGameSprite	0x1792	1	agree	m_tempStats	0x1778	class	m_tempStats	0x1778	creatureData
+CGameSprite	0x17DC	1	agree	m_tempStats	0x1778	class	m_tempStats	0x1778	share
+CGameSprite	0x18B8	2	agree	m_tempStats	0x1778	class	m_tempStats	0x1778	creatureData
+CGameSprite	0x3448	1	agree	m_quickWeapons	0x342C	array	m_quickWeaponAbilities	0x342C	creatureData
+CGameSprite	0x34A4	1	agree	m_quickWeapons	0x342C	array	m_quickWeaponAbilities	0x342C	creatureData
+CGameSprite	0x34AC	2	agree	m_quickWeapons	0x342C	array	m_quickWeaponAbilities	0x342C	creatureData
+CGameSprite	0x34BC	1	agree	m_quickWeapons	0x342C	array	m_quickWeaponAbilities	0x342C	creatureData
+CGameSprite	0x34C0	5	agree	m_quickWeapons	0x342C	array	m_quickWeaponAbilities	0x342C	creatureData
+CGameSprite	0x3572	2	agree	m_quickWeapons	0x342C	array	m_quickWeaponAbilities	0x342C	creatureData
+CGameSprite	0x3AC0	1	ours-finer	m_quickInnates	0x38DC	array	m_quickWeaponAbilities	0x342C	creatureData
+CGameSprite	0x3D3C	8	ours-finer	field_3D3A	0x3D3A	array	nSelectedCasterTab	0x3D38	creatureData
+CGameSprite	0x3D42	2	agree	m_nLastSong	0x3D42	scalar	m_nCurrentBardSongIndex_LISTSONG	0x3D42	creatureData,sprite
+CGameSprite	0x3E3A	1	agree	m_startTypeAI	0x3E36	class	m_startTypeAI	0x3E36	currentShare
+CGameSprite	0x3E3B	1	agree	m_startTypeAI	0x3E36	class	m_startTypeAI	0x3E36	currentShare
+CGameSprite	0x3E3D	4	agree	m_startTypeAI	0x3E36	class	m_startTypeAI	0x3E36	creatureData,share
+CGameSprite	0x4A88	1	agree	m_innateSpells	0x4A84	class	innateSpellList	0x4A84	creatureData
+CGameSprite	0x4A8C	1	agree	m_innateSpells	0x4A84	class	innateSpellList	0x4A84	creatureData
+CGameSprite	0x4ADC	4	agree	m_equipment	0x4AD8	class	m_equipment	0x4AD8	creatureData
+CGameSprite	0x4B04	4	agree	m_equipment	0x4AD8	class	m_equipment	0x4AD8	creatureData
+CGameSprite	0x4B08	1	agree	m_equipment	0x4AD8	class	m_equipment	0x4AD8	creatureData
+CGameSprite	0x4B0C	1	agree	m_equipment	0x4AD8	class	m_equipment	0x4AD8	creatureData
+CGameSprite	0x4B80	1	agree	m_equipment	0x4AD8	class	m_equipment	0x4AD8	creatureData
+CGameSprite	0x4BA4	38	agree	m_equipment	0x4AD8	class	m_equipment	0x4AD8	checkData,creatureData,share,sourceData,sourceShare
+CGameSprite	0x4BA6	23	agree	m_equipment	0x4AD8	class	m_equipment	0x4AD8	checkData,creatureData,share,sourceData
+CGameSprite	0x4BD6	1	ours-finer	m_cGameStats	0x4BB6	class	m_lastCharacterCount	0x4BB4	checkData
+CGameSprite	0x4C53	3	agree	m_nModalState	0x4C53	scalar	m_nModalState	0x4C53	creatureData,sprite
+CGameSprite	0x4C54	4	agree	field_4C54	0x4C54	array	expertiseToggleState	0x4C54	creatureData
+CGameSprite	0x4C58	5	ours-array	field_4C54	0x4C54	array	powerAttackToggleState	0x4C58	creatureData
+CGameSprite	0x4C64	4	ours-array	field_4C54	0x4C54	array	rapidShotToggleState	0x4C64	creatureData
+CGameSprite	0x4C68	10	agree	m_nWeaponSet	0x4C68	scalar	m_nSelectedWeaponSet	0x4C68	checkData,creatureData
+CGameSprite	0x4D6A	1	ours-finer	m_sndArmor	0x4D36	array	m_nSelectedWeaponSet	0x4C68	creatureData
+CGameSprite	0x50F0	31	agree	m_animation	0x50EC	class	m_animation	0x50EC	checkData,creatureData,share,sourceData,summonerData
+CGameSprite	0x50F4	9	agree	m_animation	0x50EC	class	m_animation	0x50EC	creatureData,summonerData
+CGameSprite	0x5322	1	ours-finer	m_animationRunning	0x5322	scalar	m_spriteEffectClipType	0x5320	creatureData
+CGameSprite	0x5326	2	ours-finer	m_posZDelta	0x5326	scalar	m_spriteEffectClipType	0x5320	creatureData
+CGameSprite	0x537C	8	ours-finer	m_deltaDirection	0x537C	scalar	m_posLastVisMapEntry	0x5372	creatureData,sourceData
+CGameSprite	0x537E	11	ours-finer	m_nNewDirection	0x537E	scalar	m_posLastVisMapEntry	0x5372	creatureData,currentShare,share,sourceData
+CGameSprite	0x5380	11	agree	m_nDirection	0x5380	scalar	m_nDirection	0x5380	creatureData,sourceData
+CGameSprite	0x54E8	13	agree	m_castCounter	0x54E8	scalar	m_castCounter	0x54E8	creatureData
+CGameSprite	0x556E	10	ours-finer	m_curDest	0x556E	class	m_persistantEffects	0x5552	creatureData,share,sourceData
+CGameSprite	0x5572	10	ours-finer	m_curDest	0x556E	class	m_persistantEffects	0x5552	creatureData,share,sourceData
+CGameSprite	0x5604	3	ours-finer	m_speedFactor	0x5604	scalar	m_curItemAbilityNum	0x55A0	creatureData
+CGameSprite	0x5622	34	agree	m_attackFrame	0x5622	scalar	m_attackFrame	0x5622	creatureData
+CGameSprite	0x562C	2	agree	field_562C	0x562C	scalar	m_newEffect	0x562C	sprite
+CGameSprite	0x5630	1	ours-finer	field_5630	0x5630	scalar	m_newEffect	0x562C	creatureData
+CGameSprite	0x5636	13	ours-finer	field_5636	0x5636	scalar	m_leftAttack	0x5632	creatureData,sourceData
+CGameSprite	0x5690	1	agree	m_targetId	0x5690	scalar	m_targetId	0x5690	creatureData
+CGameSprite	0x569E	1	agree	m_nTempSelectedWeapon	0x569E	scalar	m_nTempSelectedWeapon	0x569E	creatureData
+CGameSprite	0x56DC	4	agree	m_dialog	0x56DC	class	m_dialog	0x56DC	creatureData,currentShare,share
+CGameSprite	0x727A	1	agree	m_nStealthGreyOut	0x727A	scalar	m_nStealthGreyOut	0x727A	objectData
+CGameSprite	0x72A4	4	agree	m_bAllowEffectListCall	0x72A4	scalar	bAllowEffectListCall	0x72A4	creatureData,share,sprite
+CGameSprite	0x72B2	1	agree	m_pLocalVariables	0x72B2	pointer	m_pLocalVariables	0x72B2	sprite
+CGameSprite	0x72EA	1	ours-finer	field_72EA	0x72EA	scalar	unusedAbilityList	0x72E6	creatureData
+CInfGame	0x37E0	4	agree	m_visibleArea	0x37E0	scalar	m_visibleArea	0x37E0	m_pObjectGame
+CInfGame	0x43E2	1	differs	m_gameSave	0x422C	class	m_gameSave	0x43E2	m_pObjectGame
+CInfGame	0x452A	1	agree	m_pKeymap	0x4514	array	aHotkeyToVirtualKey	0x4514	m_pObjectGame
+CInfinity	0x40	1	agree	nNewX	0x40	scalar	nNewX	0x40	CInfinity
+CInfinity	0x44	1	agree	nNewY	0x44	scalar	nNewY	0x44	CInfinity
+CInfinity	0x80	1	agree	nAreaX	0x80	scalar	nAreaWidth	0x80	CInfinity
+CInfinity	0x84	2	agree	nAreaY	0x84	scalar	nAreaHeight	0x84	CInfinity
+CInfinity	0x164	2	agree	m_ptCurrentPosExact	0x164	class	m_ptCurrentPosExact	0x164	infinity
+CInfinity	0x168	3	agree	m_ptCurrentPosExact	0x164	class	m_ptCurrentPosExact	0x164	CInfinity,infinity
+CInfinity	0x18E	3	ours-gap				m_ptScrollDest	0x18E	CInfinity
+CInfinity	0x192	3	ours-finer	m_ptScrollDest	0x190	class	m_ptScrollDest	0x18E	CInfinity
+CItem	0x8	8	agree	CResHelper<CResItem,1005>::pRes	0x8	pointer	CResHelper_CResItem::res	0x8	CItem,slotData
+CItem	0xC	45	agree	CResHelper<CResItem,1005>::cResRef	0xC	class	CResHelper_CResItem::resref	0xC	CItem,slotData
+CItem	0x14	4	agree	m_nAbilities	0x14	scalar	m_nAbilities	0x14	slotData
+CItem	0x18	17	agree	m_useCount1	0x18	scalar	m_useCount1	0x18	slotData
+CItem	0x1A	6	agree	m_useCount2	0x1A	scalar	m_useCount2	0x1A	slotData
+CItem	0x1C	4	agree	m_useCount3	0x1C	scalar	m_useCount3	0x1C	slotData
+CItem	0x1E	4	agree	m_wear	0x1E	scalar	m_wear	0x1E	slotData
+CItem	0x20	8	agree	m_flags	0x20	scalar	m_flags	0x20	slotData
+CItem	0x22	4	agree	m_flags	0x20	scalar	m_flags	0x20	slotData
+CItem	0x2C	4	agree	m_useSound	0x24	array	m_useSound	0x24	slotData
+CItem	0x30	2	agree	m_useSound	0x24	array	m_useSound	0x24	slotData
+CProjectile	0x6	5	agree	CGameObject::m_pos	0x6	class	CProjectile_CGameObject::m_pos	0x6	projectileData
+CProjectile	0xA	5	agree	CGameObject::m_pos	0x6	class	CProjectile_CGameObject::m_pos	0x6	projectileData
+CProjectile	0x1C	4	ours-finer	CGameObject::field_1C	0x1C	scalar	CProjectile_CGameObject::m_listType	0x1A	projectileData
+CProjectile	0x6E	14	agree	m_projectileType	0x6E	scalar	m_projectileType	0x6E	CProjectile,projectileData
+CProjectile	0x70	8	ours-finer	m_speed	0x70	scalar	m_projectileType	0x6E	CProjectile,projectileData
+CProjectile	0x72	7	ours-gap				m_nSourceID	0x72	projectileData
+CProjectile	0x76	6	differs	m_sourceId	0x74	scalar	m_nTargetID	0x76	projectileData
+CProjectile	0x9C	1	ours-finer	m_effectList	0x80	class	m_effectList	0x7E	projectileData
+CProjectile	0xA0	1	ours-finer	m_effectList	0x80	class	m_effectList	0x7E	projectileData
+CProjectile	0xA4	5	ours-finer	m_effectList	0x80	class	m_effectList	0x7E	projectileData
+CProjectile	0xA8	5	ours-finer	m_effectList	0x80	class	m_effectList	0x7E	projectileData
+CProjectile	0xC8	2	ours-finer	m_randomMinX	0xC8	scalar	m_effectList	0x7E	projectileData
+CProjectile	0xCC	2	ours-finer	m_randomMinY	0xCC	scalar	m_effectList	0x7E	projectileData
+CProjectile	0xFA	3	ours-finer	m_bSparkle	0xF8	scalar	m_effectList	0x7E	projectileData
+CProjectile	0x116	1	ours-finer	m_sound	0x104	class	m_effectList	0x7E	projectileData
+CProjectile	0x11A	1	ours-finer	m_sound	0x104	class	m_effectList	0x7E	projectileData
+CProjectile	0x18A	1	ours-finer	m_nStartDistance	0x188	scalar	m_effectList	0x7E	CProjectile
+CProjectile	0x192	4	ours-finer	field_178	0x190	scalar	m_effectList	0x7E	CProjectile,projectileData
+CProjectile	0x1DC	6	beyond				m_effectList	0x7E	projectileData
+CProjectile	0x29E	2	beyond				m_effectList	0x7E	projectileData
+CProjectile	0x2A0	7	beyond				m_effectList	0x7E	CProjectile,projectileData
+CProjectile	0x2A2	2	beyond				m_effectList	0x7E	CProjectile
+CProjectile	0x2A8	1	beyond				m_effectList	0x7E	projectileData
+CProjectile	0x2AE	14	beyond				m_effectList	0x7E	CProjectile,projectileData
+CProjectile	0x2B0	2	beyond				m_effectList	0x7E	CProjectile
+CProjectile	0x2B2	2	beyond				m_effectList	0x7E	projectileData
+CProjectile	0x2B6	2	beyond				m_effectList	0x7E	projectileData
+CProjectile	0x2CE	10	beyond				m_effectList	0x7E	CProjectile,projectileData
+CProjectile	0x2D2	2	beyond				m_effectList	0x7E	CProjectile
+CProjectile	0x4C0	9	beyond				m_effectList	0x7E	CProjectile,projectileData
+CPtrList	0x4	5	helper-only				m_pNodeHead	0x4	CPtrList
+CPtrList	0x8	2	helper-only				m_pNodeTail	0x8	CPtrList
+CPtrList	0xC	2	helper-only				m_nCount	0xC	CPtrList
+CRes	0x58	1	beyond				nResourceLocator	0x4C	res
+CScreenCharacter	0x1844	1	ours-finer	field_1844	0x1844	scalar	nCurSpellListLevel	0x1776	CScreenCharacter
+CScreenCreateChar	0x4E2	6	agree	m_nGameSprite	0x4E2	scalar	m_nSpriteId	0x4E2	chargenData
+CScreenCreateChar	0x4E6	3	ours-finer	m_nExtraFeats	0x4E6	scalar	m_nSpriteId	0x4E2	chargenData
+CScreenCreateChar	0x4EA	14	ours-finer	m_nExtraAbilityPoints	0x4EA	scalar	m_nSpriteId	0x4E2	chargenData
+CScreenCreateChar	0x4F2	4	ours-finer	m_nExtraSkillPoints	0x4F2	scalar	m_nSpriteId	0x4E2	chargenData
+CScreenCreateChar	0x53E	4	agree	m_lPopupStack	0x536	class	m_lPopupStack	0x536	chargenData
+CScreenOptions	0x43C	1	agree	m_lPopupStack	0x434	class	m_lPopupStack	0x434	CScreenOptions
+CSpell	0x8	1	ours-finer	CResHelper<CResSpell,1006>::cResRef	0x8	class	helper	0x0	CSpell
+CUIControlButton	0x116	1	agree	m_cVidCell	0x52	class	m_vidCellButton	0x52	CUIControlButton
+CUIControlButton	0x12C	2	agree	m_nNormalFrame	0x12C	scalar	m_nFrameUp	0x12C	CUIControlButton
+CUIControlButton	0x12E	2	agree	m_nPressedFrame	0x12E	scalar	m_nFrameDown	0x12E	CUIControlButton
+CUIControlButton	0x132	2	agree	m_nRenderCount	0x132	scalar	m_doRender	0x132	CUIControlButton
+CUIControlButton	0x662	1	agree	field_662	0x662	scalar	m_bPlayLButtonDownSound	0x662	CUIControlButton
+CUIManager	0x8	2	agree	m_cResRef	0x8	class	m_id	0x8	CUIManager
+CUIPanel	0x20	2	agree	m_nID	0x20	scalar	m_id	0x20	CUIPanel,panel
+CUIPanel	0x24	2	agree	m_ptOrigin	0x24	class	m_position	0x24	CUIPanel
+CUIPanel	0x28	2	agree	m_ptOrigin	0x24	class	m_position	0x24	CUIPanel
+CUIPanel	0x2C	1	agree	m_ptBaseOrigin	0x2C	class	m_ptOriginal	0x2C	CUIPanel
+CUIPanel	0x30	1	agree	m_ptBaseOrigin	0x2C	class	m_ptOriginal	0x2C	CUIPanel
+CUIPanel	0x34	2	agree	m_size	0x34	class	m_size	0x34	CUIPanel
+CUIPanel	0x38	2	agree	m_size	0x34	class	m_size	0x34	CUIPanel
+CUIPanel	0xE2	1	ours-finer	m_mosBackground	0x40	class	m_mosaic	0x3E	CUIPanel
+CUIPanel	0xF4	1	agree	m_nRenderCount	0xF4	scalar	m_active	0xF4	CUIPanel
+CUIPanel	0x10A	1	differs	m_rDirty	0xFC	class	m_bInactiveRender	0x10A	CUIPanel
+file:2DA	0x28	2	file-format						formData
+file:2DA	0x46	1	file-format						formData
+file:2DA	0x51	2	file-format						formData
+file:2DA	0x55	1	file-format						formData
+file:2DA	0x56	1	file-format						formData
+file:2DA	0x57	1	file-format						formData
+file:2DA	0x58	1	file-format						formData
+file:2DA	0x59	1	file-format						formData
+file:2DA	0x5C	1	file-format						formData
+file:2DA	0x5D	1	file-format						formData
+file:2DA	0x5E	1	file-format						formData
+file:2DA	0x5F	1	file-format						formData
+file:2DA	0x60	1	file-format						formData
+file:2DA	0x1BC	2	file-format						formData
+file:2DA	0x266	1	file-format						formData
+file:2DA	0x269	1	file-format						formData
+file:2DA	0x26A	1	file-format						formData
+file:2DA	0x303	1	file-format						formData
+file:ITM	0x8	9	file-format						itemData
+file:ITM	0xC	11	file-format						itemData
+file:ITM	0x18	17	file-format						itemData
+file:ITM	0x1C	22	file-format						itemData
+file:ITM	0x1E	1	file-format						itemData
+file:ITM	0x22	3	file-format						itemData
+file:ITM	0x29	1	file-format						itemData
+file:ITM	0x2B	1	file-format						itemData
+file:ITM	0x2D	1	file-format						itemData
+file:ITM	0x2F	1	file-format						itemData
+file:ITM	0x38	3	file-format						itemData
+file:ITM	0x3A	4	file-format						itemData
+file:ITM	0x42	3	file-format						itemData
+file:ITM	0x60	1	file-format						itemData
+file:ITM	0x64	2	file-format						itemData
+file:ITM	0x68	20	file-format						itemData
+file:ITM	0x6A	1	file-format						itemData
+file:ITM	0x72	1	file-format						itemData
+file:ITM	0x82	4	file-format						itemData
+file:ITM	0x86	3	file-format						itemData
+file:ITM	0x8E	3	file-format						itemData
+file:ITM	0x90	2	file-format						itemData
+file:ITM	0xA4	1	file-format						itemData
+file:ITM	0xA8	3	file-format						itemData
+file:ITM	0xDC	1	file-format						itemData
+file:ITM	0xE0	1	file-format						itemData
+file:ITM	0x114	1	file-format						itemData
+file:ITM	0x118	1	file-format						itemData
+file:ITM ability	0x18	1	file-format						weaponData
+file:ITM ability	0x1C	8	file-format						weaponData
+file:ITM ability	0x22	3	file-format						weaponData
+file:ITM ability	0x60	2	file-format						weaponData
+file:ITM ability	0x68	8	file-format						weaponData
+file:ITM ability	0x6A	13	file-format						weaponData
+file:ITM ability	0x70	13	file-format						weaponData
+file:ITM ability	0x90	1	file-format						weaponData
+file:SPL	0x8	16	file-format						spellData
+file:SPL	0x18	11	file-format						spellData
+file:SPL	0x1C	26	file-format						spellData
+file:SPL	0x25	3	file-format						spellData
+file:SPL	0x34	7	file-format						spellData
+file:SPL	0x50	2	file-format						spellData
+file:SPL	0x68	1	file-format						spellData
+file:SPL	0x8E	5	file-format						spellData
+file:SPL	0x90	7	file-format						spellData
+file:SPL	0x94	1	file-format						spellData
+file:SPL	0xA8	2	file-format						spellData

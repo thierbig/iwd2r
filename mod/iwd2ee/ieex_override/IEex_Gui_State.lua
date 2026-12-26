@@ -1314,6 +1314,9 @@ end
 
 function IEex_MoveHighResolutionPaddingPanels()
 
+	-- iwd2r: iwd2r lays out its own borders at any resolution
+	if IEex_iwd2r then return end
+
 	local g_pBaldurChitin = IEex_ReadDword(0x8CF6DC)
 	panelLeft_st = g_pBaldurChitin + 0x49B4
 	panelRight_st = g_pBaldurChitin + 0x49D0
@@ -2759,6 +2762,9 @@ end
 -- overrides for specific MENU->PANEL->CONTROL ids via IEex_AddControlOverride().
 
 IEex_AbsoluteOnce("IEex_CustomControls", function()
+
+	-- iwd2r: machine code; the UI features are rebuilt natively
+	if IEex_iwd2r then return end
 
 	if IEex_Vanilla then return end
 

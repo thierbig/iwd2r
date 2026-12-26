@@ -48,6 +48,9 @@
 #include "platform/fs.h"
 #include "platform/hang_watch.h"
 #include "platform/replay.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 #define FILE_NAME ".\\Icewind2.ini"
 #define PROGRAM_OPTIONS_SECTION_KEY "Program Options"
@@ -917,6 +920,9 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
     m_pEngineMovies = new CScreenMovies();
     m_pEngineKeymaps = new CScreenKeymaps();
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x59CC58, "IEex_Core_Patch.lua:405", ::iwd2ee::OnBeforeGameObject());
+#endif
     m_pObjectGame = new CInfGame();
     m_pObjectGame->StartSearchThread();
 
@@ -993,6 +999,9 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
     if (g_pChitin->cDimm.GetMemoryAmount() == 1) {
         CGameAnimationType::MIRROR_BAM = 1;
     }
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x421BA9, "IEex_Core_Patch.lua:435", ::iwd2ee::OnInitDone());
+#endif
 }
 
 // 0x424180
