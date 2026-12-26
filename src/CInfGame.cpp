@@ -15001,7 +15001,7 @@ BOOL CInfGame::SwapItemPersonal(SHORT nPortrait, SHORT nSlotNum, CItem*& pItem, 
         }
     }
 
-    if (!bDone && bQuickItemSlot && pItem != NULL) {
+    if (!bDone && bResult && bQuickItemSlot && pItem != NULL) {
         pItem->Demand();
         ITEM_ABILITY* pAbility = pItem->GetAbility(0);
         if (pAbility == NULL) {
