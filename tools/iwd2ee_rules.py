@@ -145,13 +145,20 @@ def compare(case, table, before, after):
         if not ok:
             wrong.append('character %d, %s: was %s, is %s, wanted %s' % (
                 who_, path, x, y, text))
+    if case.get('same'):
+        on = case.get('on', 1)
+        for k in sorted(set(before[on]) | set(after[on])):
+            if (k not in ('timed', 'equipped') and not RESTLESS.search(k)
+                    and before[on].get(k, 0) != after[on].get(k, 0)):
+                wrong.append('%s changed: %s to %s' % (
+                    k, before[on].get(k, 0), after[on].get(k, 0)))
     for add, key in ((True, 'effects'), (False, 'gone')):
         for want in case.get(key, []):
             want = dict(want)
             on = want.pop('on', case.get('on', 1))
 
             def match(e):
-                return all((v(e.get(k)) if callable(v) else e.get(k) == v)
+                return all((v(e.get(k, 0)) if callable(v) else e.get(k, 0) == v)
                            for k, v in want.items())
             count = [sum(match(e) for e in d[on]['timed'] + d[on]['equipped'])
                      for d in (before, after)]
@@ -161,7 +168,7 @@ def compare(case, table, before, after):
                                 ' there', count[0], count[1]))
     for want in case.get('absent', []):
         on = after[case.get('on', 1)]
-        if any(all(e.get(k) == v for k, v in want.items())
+        if any(all(e.get(k, 0) == v for k, v in want.items())
                for e in on['timed'] + on['equipped']):
             wrong.append('effect %s is there' % want)
     return wrong, known
@@ -238,6 +245,8 @@ def main(argv=None):
                     d = json.load(f)
                 to += sorted((x for x in d['creatures'] if x['portrait'] >= 0),
                              key=lambda x: x['portrait'])
+                for x in to:
+                    x.update(('global:' + k, v) for k, v in d['globals'].items())
                 to.append(d['time'])
             wrong, known = compare(c, table, before, after)
         except (OSError, ValueError, KeyError) as e:

@@ -35463,6 +35463,11 @@ INT CGameSprite::GetEffectiveCharacterLevel()
 {
     INT nLevel = m_derivedStats.m_nLevel;
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x764531, "EX_LVADJ.LUA:9", iwd2ee::g_installOptions.bNoLevelAdjustment)) {
+        return nLevel;
+    }
+#endif
     switch (m_typeAI.m_nRace) {
     case CAIOBJECTTYPE_R_HUMAN:
         switch (m_typeAI.m_nSubRace) {
@@ -35505,6 +35510,11 @@ INT CGameSprite::GetRacialFavoredClass(DWORD& nSpecialization)
 
     nSpecialization = 0;
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x7645AF, "EX_FAVCL.LUA:9", iwd2ee::g_installOptions.bNoFavoredClass)) {
+        return m_derivedStats.m_nLevel == 0 ? CAIOBJECTTYPE_C_FIGHTER : m_derivedStats.GetBestClass();
+    }
+#endif
     switch (m_typeAI.m_nRace) {
     case CAIOBJECTTYPE_R_HUMAN:
         switch (m_typeAI.m_nSubRace) {

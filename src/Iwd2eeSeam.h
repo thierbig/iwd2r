@@ -95,6 +95,17 @@ void ClearActionbar(CGameSprite* pSprite);
 void ResetActionbar(CGameSprite* pSprite);
 bool RestrictActionbar(CGameSprite* pSprite, INT nButtonType);
 
+// The four rules a player chooses at IWD2EE's installation (IEex_INI.lua),
+// which IEex writes over numbers in the exe. The defaults are the exe's own.
+struct InstallOptions {
+    INT nLevelCap = 30;
+    DWORD nXPCap = 528000;
+    INT nSavedSkillPoints = 1; // -1: any number
+    bool bNoLevelAdjustment = false;
+    bool bNoFavoredClass = false;
+};
+inline InstallOptions g_installOptions;
+
 template <unsigned EXE_ADDR, unsigned SITE_SIZE>
 inline bool SeamActive()
 {

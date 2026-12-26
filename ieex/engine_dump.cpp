@@ -64,7 +64,10 @@ namespace {
     void Value(std::ofstream& out, const std::string& path, const TypeDesc* t, const std::uint8_t* p)
     {
         if (t->kind == Kind::Scalar) {
-            out << ",\n\"" << path << "\":" << Number(p, t);
+            // A zero is left out: most of the 9,000 fields are zero.
+            if (const std::string sValue = Number(p, t); sValue != "0") {
+                out << ",\n\"" << path << "\":" << sValue;
+            }
         } else if (t->kind == Kind::Array && t->elem != nullptr) {
             for (std::uint32_t i = 0; i < t->count; i++) {
                 Value(out, path + "[" + std::to_string(i) + "]", t->elem, p + i * t->elem->host_size);
@@ -119,6 +122,7 @@ namespace {
         if (c != nullptr) {
             Members(out, "", c, reinterpret_cast<const std::uint8_t*>(pSprite));
         }
+        out << ",\n\"m_pos.x\":" << pSprite->m_pos.x << ",\n\"m_pos.y\":" << pSprite->m_pos.y;
         const ClassInfo* a = iwd2r::ieex::find_class(&iwd2r::ieex::TypeKey<CGameAnimationType>::id);
         if (a != nullptr && pSprite->m_animation.m_animation != nullptr) {
             Members(out, "animation.", a, reinterpret_cast<const std::uint8_t*>(pSprite->m_animation.m_animation));
@@ -127,6 +131,7 @@ namespace {
             const CItem* pItem = pSprite->m_equipment.m_items[i];
             if (pItem != nullptr) {
                 out << ",\n\"item[" << i << "]\":" << Quoted(reinterpret_cast<const char*>(pItem->cResRef.GetResRef()), RESREF_SIZE);
+                out << ",\n\"item[" << i << "].m_flags\":" << pItem->m_flags;
             }
         }
         Effects(out, "timed", pSprite->m_timedEffectList);
@@ -171,7 +176,16 @@ void DumpCreatures(const std::string& path)
         }
         pGame->GetObjectArray()->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
     }
-    out << "\n]}\n";
+    out << "\n],\n\"globals\":{";
+    CVariable* pVariables = nullptr;
+    WORD nVariables = 0;
+    pGame->GetVariables()->Marshal(&pVariables, &nVariables);
+    for (WORD n = 0; n < nVariables; n++) {
+        const CString sName = pVariables[n].GetName();
+        out << (n == 0 ? "\n" : ",\n") << Quoted(sName, sName.GetLength()) << ":" << pVariables[n].GetIntValue();
+    }
+    delete[] pVariables;
+    out << "}}\n";
 }
 
 } // namespace iwd2ee

@@ -24,6 +24,9 @@
 #include "IcewindMisc.h"
 #include "msvc_atol.h"
 #include "path_hook.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 #include <cstdio>
 #include <cstring>
@@ -2924,6 +2927,11 @@ void CScreenCharacter::UpdateGeneralInformation(CUIControlTextDisplay* pText, CG
         sValue.Format("%s", (LPCSTR)FetchString(24342)); // "Godhood"
     }
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x5DCD47, "EX_XPCAP.lua:11", pDStats->m_nLevel >= 30 && pDStats->m_nLevel < iwd2ee::g_installOptions.nLevelCap)) {
+        sValue.Format("%d", rule.GetNextLevelXP(pSprite->GetEffectiveCharacterLevel() + 1));
+    }
+#endif
     UpdateText(pText,
         "%s: %s",
         (LPCSTR)FetchString(17091), // "Next Level"
@@ -5151,6 +5159,9 @@ BOOL CScreenCharacter::IsDoneButtonClickable(CGameSprite* pSprite)
         break;
     case 55:
         bResult = m_nExtraSkillPoints < 2;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x5E2152, "EX_SKLPT.LUA:10", bResult = iwd2ee::g_installOptions.nSavedSkillPoints < 0 || m_nExtraSkillPoints <= iwd2ee::g_installOptions.nSavedSkillPoints);
+#endif
         break;
     case 56:
         bResult = m_nExtraFeats == 0;

@@ -11,6 +11,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <string>
@@ -65,11 +66,32 @@ namespace {
     // process ends, and the objects the Lua made need the engine to go.
     Runtime* g_runtime = nullptr;
     bool g_asyncReady = false;
-    // Opcode 500's functions whose engine calls are all bound and which were
-    // checked in the engine; the others stay inert, as in P1.
+    // The functions of opcodes 500 and 502, and the rules run on every tick
+    // or new effect, whose results were compared in the engine's own state
+    // (tools/iwd2ee_rules.py has a case for each); the others stay inert.
     // IWD2R_IWD2EE_OPCODES=all runs every one (to find what is missing),
     // none keeps all of them inert.
-    const char* const kReadyFunctions[] = { "B3FEAT", "EXDAMAGE" };
+    const char* const kReadyFunctions[] = {
+        "B3FEAT", "EXDAMAGE", "EXEFFMOD", "EXITMFLG", "EXMODMEM",
+        "IEex_EvaluatePermanentRepeatingEffects", "IEex_HeightMod", "MEACTIVA", "MEACTSPL",
+        "MEAMBIDE", "MEAOESP2", "MEAPRBON", "MEARMARC", "MEARMMA2", "MEBARBMV", "MEBASEAN",
+        "MEBLEED", "MEBLEEDW", "MEBLINK", "MEBUFFRC", "MECIRCLE", "MECLEARA", "MECLSCAS",
+        "MECLSNAM", "MECOPYEQ", "MECOPYS2", "MECRIT", "MECRITIM", "MECRWEAP", "MEDARKNE",
+        "MEEAFIEN", "MEENLARG", "MEERASEW", "MEETHERE", "MEEXHIT", "MEFACE", "MEFEINT", "MEFISTWP",
+        "MEFOOLSM", "MEGLOBEF", "MEHALFTH", "MEHEALIN", "MEHFMDHP", "MEHGTMOD", "MEHGTST",
+        "MEHIDECR", "MEIMBUS2", "MEIMPALA", "MEIMPTWF", "MEKEEPHP", "MEKENSE2", "MEKENSEI",
+        "MEKILLSP", "MEKITSPL", "MEKNOCKD", "MELINKST", "MEMARKCR", "MEMENDIN", "MEMIRRIM",
+        "MEMODDUR", "MEMODFEA", "MEMODOFF", "MEMODSKL", "MEMODSTA", "MEMONKAN", "MEMOVSPL",
+        "MENOTEL", "MENPCXP", "MEOFFANI", "MEONCAST", "MEONHIT", "MEONSONG", "MEOP130", "MEOP16",
+        "MEOP40", "MEOP408", "MEOP415", "MEOP427", "MEPALSPL", "MEPERFEC", "MEPOLYBA", "MEPOLYMO",
+        "MEPSTACK", "MEPSTAIR", "MEQUIVPA", "MERACESP", "MERAGE", "MERAGEST", "MERECALL",
+        "MEREMOPC", "MEREMSSE", "MEREND", "MEREPLIT", "MERESTOR", "MERESTRE", "MERNWEAP",
+        "MEROTATE", "MESAFESP", "MESANCTI", "MESETAPR", "MESETGLB", "MESHLDF2", "MESHLDFO",
+        "MESKLPTC", "MESMITE", "MESMITEH", "MESPELL", "MESPLAP2", "MESPLATK", "MESPLPR2",
+        "MESPLPRT", "MESPLSAV", "MESPLSE2", "MESPLSTS", "MESTATEI", "MESTATES", "MESTATRO",
+        "MESTATSC", "MESTATSP", "MESTEALE", "MESUMCAS", "METIRELE", "METOUGHN", "METURNUN",
+        "METWDEF2", "MEUNSTUC", "MEWEPENC", "MEWEPFLG", "MEWINGBU", "MEXPBALA"
+    };
 
     // ready, all or none (IWD2R_IWD2EE_OPCODES); none also stops the rules'
     // seams, so a save goes through the engine as in the vanilla game.
@@ -666,6 +688,52 @@ namespace {
         WriteLog();
     }
 
+    // `name = N` in one of the install's own files, which the installer
+    // filled in.
+    INT InstalledNumber(const char* file, const std::string& name, INT nDefault)
+    {
+        std::ifstream in(FindEntry(g_options.install_dir, file));
+        std::string line;
+        while (std::getline(in, line)) {
+            if (line.rfind(name + " = ", 0) == 0) {
+                return std::atoi(line.c_str() + name.size() + 3);
+            }
+        }
+        return nDefault;
+    }
+
+    void ReadInstallOptions()
+    {
+        const auto chosen = [](const char* module) {
+            std::string value;
+            return g_runtime->eval(0, std::string("IEex_Modules[\"") + module + "\"]", &value) && value == "true";
+        };
+        InstallOptions o;
+        if (chosen("EX_XPCAP")) {
+            o.nLevelCap = InstalledNumber("EX_XPCAP.lua", "level_cap", o.nLevelCap);
+            // -1 is the largest number: no cap.
+            o.nXPCap = static_cast<DWORD>(InstalledNumber("EX_XPCAP.lua", "xp_cap", static_cast<INT>(o.nXPCap)));
+        }
+        if (chosen("EX_SKLPT")) {
+            o.nSavedSkillPoints = InstalledNumber("IEex_WEIDU.LUA", "ex_max_skill_points_saved_for_next_level", o.nSavedSkillPoints);
+        }
+        o.bNoLevelAdjustment = chosen("EX_LVADJ");
+        o.bNoFavoredClass = chosen("EX_FAVCL");
+        g_installOptions = o;
+        std::printf("iwd2ee-options: level cap %d, experience cap %d, saved skill points %d, no level adjustment %d, no favoured class %d\n",
+            static_cast<int>(o.nLevelCap), static_cast<int>(o.nXPCap), static_cast<int>(o.nSavedSkillPoints), o.bNoLevelAdjustment, o.bNoFavoredClass);
+    }
+
+    // No file of the mod names its version. METRPCAS came with the final
+    // release (3.3.3 does not have it).
+    bool IsFinalRelease(const std::string& override_dir)
+    {
+        const std::string file = FindEntry(override_dir, "IEex_IWD2_State.lua");
+        std::ifstream in(file, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        return text.find("function METRPCAS") != std::string::npos;
+    }
+
 } // namespace
 
 void DetectInstall()
@@ -698,6 +766,9 @@ void DetectInstall()
     if (FindEntry(g_options.boot_dir, "iwd2r_Boot.lua").empty()) {
         std::fprintf(stderr, "iwd2r: IWD2EE install, but iwd2r's IWD2EE Lua is not in %s; rules not active\n", dir.c_str());
         return;
+    }
+    if (!IsFinalRelease(override_dir)) {
+        std::fprintf(stderr, "iwd2r: this IWD2EE install is older than the final release; iwd2r uses the final release's Lua with it, so some of its spells and items follow newer rules\n");
     }
     g_options.all_ready = Mode() == "all";
     g_options.ready.assign(std::begin(kReadyFunctions), std::end(kReadyFunctions));
@@ -733,6 +804,7 @@ void OnBeforeGameObject()
 void OnInitDone()
 {
     g_runtime->call_global(0, "IEex_Extern_Stage2Startup", {});
+    ReadInstallOptions();
 }
 
 // On vanilla the async state loads its files on the game thread while the

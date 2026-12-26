@@ -39,6 +39,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -91,8 +92,22 @@ def hit_points(out, checkpoint):
         return [c['hp'] for c in json.load(f)['world']['party']]
 
 
-def run(name, args, root):
-    """Runs one save; returns the list of what is wrong."""
+def move_to_own_cpu(pid):
+    """The engine binds itself to CPU 0, as the original does. Runs side by
+    side would all share that one: each keeps a CPU of its own."""
+    try:
+        cpus = sorted(os.sched_getaffinity(0))
+        cpu = {cpus[pid % len(cpus)]}
+        for tid in os.listdir('/proc/%d/task' % pid):
+            if os.sched_getaffinity(int(tid)) == {0}:
+                os.sched_setaffinity(int(tid), cpu)
+    except (OSError, AttributeError):
+        pass  # no such thing here, or the run has just ended
+
+
+def start(name, args, root, scenario, evals, extra=None):
+    """Plays `scenario` on one save with the lines of `evals` (`CHECKPOINT
+    EXPR`); returns the run's folder, the log's lines and the exit code."""
     src = os.path.join(args.saves, name)
     out = tempfile.mkdtemp(prefix='run.', dir=root)
     view = os.path.join(out, 'data')
@@ -114,22 +129,15 @@ def run(name, args, root):
         if not os.path.isdir(os.path.join(mpsave, name)):
             shutil.copytree(src, os.path.join(mpsave, name))
             saves.writable(os.path.join(mpsave, name))
-        names = party(src)
-        asks = ['IEex_GetActorName(IEex_GetActorIDCharacter(%d))' % i
-                for i in range(len(names))]
-        want = dict(zip(asks, names))
-        want['@async ' + asks[0]] = names[0]
         script = os.path.join(out, 'scenario.txt')
         with open(script, 'w') as f:
-            f.write(SCENARIO)
-        evals = os.path.join(out, 'eval.txt')
-        with open(evals, 'w') as f:
-            for e in list(want) + args.eval + [RESISTANCE, HIT]:
-                f.write('loaded_settled %s\n' % e)
-        gaps_path = os.path.join(out, 'gaps.jsonl')
+            f.write(scenario)
+        evals_path = os.path.join(out, 'eval.txt')
+        with open(evals_path, 'w') as f:
+            f.write(''.join(e + '\n' for e in evals))
         env = dict(os.environ)
         for var in ('IWD2R_SMOKE_FRAMES', 'IWD2R_CONTROL_DIR',
-                    'IWD2R_IWD2EE_LUA'):
+                    'IWD2R_IWD2EE_LUA', 'IWD2R_IWD2EE_DUMP'):
             env.pop(var, None)
         env.update({'IWD2_DATA': view,
                     'IWD2R_INI_OVERRIDE': ';'.join(saves.OVERRIDES),
@@ -137,28 +145,54 @@ def run(name, args, root):
                     'SDL_VIDEO_DRIVER': 'dummy', 'SDL_AUDIO_DRIVER': 'dummy',
                     'IWD2R_SCRIPT': script, 'IWD2R_STATE_DUMP': out,
                     'IWD2R_SEED': '1', 'IWD2R_DUMP_EVERY': '0',
-                    'IWD2R_IWD2EE_EVAL': evals, 'IWD2R_IWD2EE_ECHO': '1',
-                    'IWD2R_IWD2EE_LOG': gaps_path,
+                    'IWD2R_IWD2EE_EVAL': evals_path, 'IWD2R_IWD2EE_ECHO': '1',
+                    'IWD2R_IWD2EE_LOG': os.path.join(out, 'gaps.jsonl'),
                     'IWD2R_IWD2EE_OPCODES': args.opcodes})
+        env.update({k: v.replace('@OUT@', out)
+                    for k, v in (extra or {}).items()})
         log_path = os.path.join(out, 'log.txt')
         with open(log_path, 'w') as log:
             proc = subprocess.Popen([os.path.abspath(args.exe)],
                                     cwd=saves.ROOT, env=env, stdout=log,
                                     stderr=subprocess.STDOUT)
-            try:
-                code = proc.wait(timeout=args.timeout)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
-                code = 'timeout'
+            deadline = time.monotonic() + args.timeout
+            while (code := proc.poll()) is None:
+                if time.monotonic() > deadline:
+                    proc.kill()
+                    proc.wait()
+                    code = 'timeout'
+                    break
+                hang = os.path.join(out, 'hang-1.txt')
+                if (os.path.exists(hang)
+                        and time.time() - os.path.getmtime(hang) > 20):
+                    proc.kill()
+                    proc.wait()
+                    code = 'a hang, see ' + hang
+                    break
+                move_to_own_cpu(proc.pid)
+                time.sleep(0.25)
     finally:
         if not args.keep:
             dataview.remove_view(view)
+    with open(log_path, errors='replace') as f:
+        return out, f.read().splitlines(), code
+
+
+def run(name, args, root):
+    """Runs one save; returns the list of what is wrong."""
+    names = party(os.path.join(args.saves, name))
+    asks = ['IEex_GetActorName(IEex_GetActorIDCharacter(%d))' % i
+            for i in range(len(names))]
+    want = dict(zip(asks, names))
+    want['@async ' + asks[0]] = names[0]
+    out, lines, code = start(
+        name, args, root, SCENARIO,
+        ['loaded_settled ' + e for e in
+         list(want) + args.eval + [RESISTANCE, HIT]])
+    gaps_path = os.path.join(out, 'gaps.jsonl')
     wrong = []
     if code != 0:
         wrong.append('the engine ended with %s' % code)
-    with open(log_path, errors='replace') as f:
-        lines = f.read().splitlines()
     if 'IEex startup completed successfully!' not in '\n'.join(lines):
         wrong.append('IEex did not say it started')
     prefix = 'iwd2ee-eval: loaded_settled: '
