@@ -1,8 +1,8 @@
 ---
 address: 0x5EFAA0
 name: FUN_005efaa0
-exemption: "writes the selected character's text sheet; checked by tests/test_ui_misc.cpp [uimisc][character]"
-kind: read-only
+kind: trace
+trace_source: emu c5efaa0 orig:0 ours:0 at:0000000 sets=0 equal=0
 ghidra_version: 12.1.4
 ---
 
@@ -65,3 +65,7 @@ sLabel, const char* format, INT nValue, BYTE bIndent)` (__cdecl): as
 export).
 
 Tests: through the text character sheet tests in tests/test_ui_misc.cpp.
+
+3 sets, found by the search in that module; they reach 7 of the 7
+basic blocks of the original. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
