@@ -6,7 +6,7 @@ basic blocks of the original.
 import world
 
 CASE = world.case(0x692290, 463, 'CScreenWorld', 'CScreenWorld::DisplayText',
-                  ours='?DisplayText@CScreenWorld@@QAEPAU__POSITION@@ABVCString@@0HE@Z')
+                  ours='?DisplayText@CScreenWorld@@QAEPAU__POSITION@@ABVCString@@0IIHE@Z')
 
 SETS = {
     'draw-0': {'seed': 16},
