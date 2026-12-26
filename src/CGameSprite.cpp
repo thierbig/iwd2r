@@ -35873,7 +35873,9 @@ void CGameSprite::DisplaySkills(CUIControlTextDisplay* pText)
 
     for (int index = 0; index < CGAMESPRITE_SKILL_NUMSKILLS; index++) {
         INT nSkillId = ruleTables.GetSkillId(index);
-        if (m_baseStats.m_skills[nSkillId] == m_derivedStats.m_nSkills[nSkillId]) {
+        // Read as a signed byte (0x765EC9).
+        INT nBaseSkill = static_cast<signed char>(m_baseStats.m_skills[nSkillId]);
+        if (nBaseSkill == m_derivedStats.m_nSkills[nSkillId]) {
             if (m_derivedStats.m_nSkills[nSkillId] != 0) {
                 CBaldurEngine::UpdateText(pText,
                     "%s: %d",
@@ -35885,7 +35887,7 @@ void CGameSprite::DisplaySkills(CUIControlTextDisplay* pText)
                 "%s: %d (%d)",
                 (LPCSTR)CBaldurEngine::FetchString(ruleTables.GetSkillName(nSkillId)),
                 m_derivedStats.m_nSkills[nSkillId],
-                m_baseStats.m_skills[nSkillId]);
+                nBaseSkill);
         }
     }
 }
