@@ -156,6 +156,8 @@ def class_size(cls):
 def join(cls, pdb):
     """{exe byte: our byte} of one class: members by name, nested classes and
     the elements of arrays each by their own layouts."""
+    if cls == 'CVidCell':                      # the header counts its base without the vtable; both sides agree
+        return {i: i for i in range(0xDA)}
     import layout
     texts, table = headers(), layout.load_pdb_types(pdb)
     if cls not in texts or cls not in table['classes']:
@@ -558,6 +560,7 @@ class Shared:
         self.fix = {}                          # label.offset -> type of a pointer found by use
 
     written = property(lambda self: self.__dict__.setdefault('_written', set()))
+    wrote = property(lambda self: self.__dict__.setdefault('_wrote', set()))
 
     ids = property(lambda self: self.__dict__.setdefault('_ids', {}))
     nodes = property(lambda self: self.__dict__.setdefault('_nodes', set()))
@@ -1442,18 +1445,21 @@ class World:
             off = addr - base
             now = self.m.uc.mem_read(addr, 1)[0]
             tag = self.log[addr]
+            if self.side == 'orig':
+                self.sh.wrote.add((label, off))
             if label.startswith('new#') or label == 'result':
                 # a member our constructor sets to 0 and the original's leaves as the heap gave it
                 if self.side == 'orig':
                     self.sh.written.add((label, off))
                 elif not now and not tag and (label, off) not in self.sh.written:
                     continue
-            exe_off = maps[1].get(off, 0x100000 + off) if self.side == 'ours' and maps else off
+            exe_off = maps[1].get(off, off if (label, off) in self.sh.wrote else 0x100000 + off) \
+                if self.side == 'ours' and maps else off
             if tag and tag[0][:1] in 'i"' and not self.may_point(_t, exe_off - tag[1]):
                 tag = None                     # characters that look like an address
             if tag and tag[0][:1] == '&' and self.small(_t, exe_off - tag[1]):
                 tag = None                     # a byte or a word holds no address
-            if plain is True or label in plain:       # a file image: every byte is only a number
+            if plain is True or label in plain and not (tag and tag[0][:7] == 'vtable '):   # a file image: only numbers
                 tag = None
             if not tag and 0 <= off < len(first) and first[off] == now:
                 continue
@@ -2090,6 +2096,7 @@ def search(argv):
     ap.add_argument('--ret')
     ap.add_argument('--self', help='the receiver is this object, e.g. chitin.m_pObjectGame')
     ap.add_argument('--plain', action='store_true', help='changed bytes are numbers, never named as pointers')
+    ap.add_argument('--plain-of', default='', help='the same for the objects of these labels only')
     ap.add_argument('--clean', action='store_true', help='BYTE and SHORT values come zero-extended')
     ap.add_argument('--json', type=Path)
     ap.add_argument('--one', help='run this one set and print its calls')
@@ -2122,8 +2129,8 @@ def search(argv):
             table['self'] = args.self
         if args.clean:
             table['clean'] = True
-        if args.plain:
-            table['plain'] = True
+        if args.plain or args.plain_of:
+            table['plain'] = args.plain or tuple(args.plain_of.split(','))
         if args.skip:
             table['skip'] = tuple(table.get('skip') or ()) + tuple(args.skip.split(','))
         if sig.ours is None:

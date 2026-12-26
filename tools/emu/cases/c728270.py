@@ -5,7 +5,7 @@ basic blocks of the original.
 """
 import world
 
-CASE = world.case(0x728270, 481, 'CGameSprite', 'CGameSprite::PlaySound', clean=True)
+CASE = world.case(0x728270, 481, 'CGameSprite', 'CGameSprite::PlaySound', ours=('map', '?PlaySoundA@CGameSprite@@QAEXABVCResRef@@@Z'), clean=True)
 
 SETS = {
     'draw-0': {'seed': 0},
