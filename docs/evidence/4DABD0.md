@@ -1,8 +1,8 @@
 ---
 address: 0x4DABD0
 name: CUIControlEditMultiLine::OnLButtonDown
-exemption: "checked by tests/test_action_bar.cpp [editml] (clicking and dragging)"
-kind: read-only
+kind: trace
+trace_source: emu c4dabd0 orig:0 ours:0 at:0000000 sets=0 equal=0
 ghidra_version: 12.1.4
 ---
 
@@ -225,3 +225,8 @@ undefined4 CUIControlEditMultiLine::OnLButtonDown(int param_1,int param_2)
 ## Notes
 
 Ported (was a TODO stub), from the disassembly (0x4DABD0-0x4DB05E). Outside the text area with the focus: a pending edit (field_872) restores the saved text and reflows, the capture goes and the selection ends. Inside: takes the mouse capture (CUIManager::MOUSELBUTTON, 0x84C89C), finds the clicked line (the visible line under the cursor, at most the last), walks the lines to it and the characters to the click's x with the font's string lengths (with the double-byte steps), and puts the cursor there (the line's end right of its text); the selection's end follows and, without Shift, its start too; field_888 starts the drag. NOTEs in the code: the original adds the find's result before checking for -1, so a line search past the last break stays put; the column loop compares the column with the whole text's length.
+
+11 sets, found by the search in that module; they reach 84 of the 87
+basic blocks of the original.
+No set reaches 0x4DADE8, 0x4DAF33, 0x4DAFEB. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
