@@ -5897,7 +5897,7 @@ void CScreenCharacter::OnInformationButtonClick()
     renderLock.Lock(INFINITE);
 
     // NOTE: Uninline.
-    LONG nCharacterId = pGame->GetCharacterId(m_nSelectedCharacter);
+    LONG nCharacterId = pGame->GetCharacterId(GetSelectedCharacter());
 
     CGameSprite* pSprite;
 
@@ -5933,7 +5933,7 @@ void CScreenCharacter::OnBiographyButtonClick()
     renderLock.Lock(INFINITE);
 
     // NOTE: Uninline.
-    LONG nCharacterId = pGame->GetCharacterId(m_nSelectedCharacter);
+    LONG nCharacterId = pGame->GetCharacterId(GetSelectedCharacter());
 
     CGameSprite* pSprite;
 
@@ -5969,7 +5969,7 @@ void CScreenCharacter::OnCustomizeBiographyButtonClick()
     renderLock.Lock(INFINITE);
 
     // NOTE: Uninline.
-    LONG nCharacterId = pGame->GetCharacterId(m_nSelectedCharacter);
+    LONG nCharacterId = pGame->GetCharacterId(GetSelectedCharacter());
 
     CGameSprite* pSprite;
 

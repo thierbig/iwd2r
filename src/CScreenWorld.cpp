@@ -3153,8 +3153,8 @@ void CScreenWorld::UpdateContainerStatus(LONG nContainerId, SHORT nSlotNum)
                 for (INT nButtonID = 0; nButtonID <= 9; nButtonID++) {
                     pPanel->GetControl(nButtonID)->InvalidateRect();
                 }
-            } else if (nSlotNum >= 0 && nSlotNum <= 9) {
-                CUIControlBase* pControl = pPanel->GetControl(nSlotNum);
+            } else if (nIndex >= 0 && nIndex <= 9) {
+                CUIControlBase* pControl = pPanel->GetControl(nIndex);
 
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenWorld.cpp
                 // __LINE__: 4044
@@ -3862,12 +3862,10 @@ void CScreenWorld::ConfigureContainer()
         UnhideInterface();
     }
 
-    // NOTE: the original also selects the right-side info panel here (id 7, or
-    // 15 when two engine globals read non-zero), re-checks it through a
-    // vtable+0xCC call that takes an argument our GetManager() does not, and
-    // records the id in field_114C when the panel's +0xF4 flag reads 1; those
-    // globals and that argument-taking call are unmapped, so the panel swap is
-    // left unrecovered.
+    // Remember the panel to go back to when the container closes (0x690923).
+    if (GetManager()->GetPanel(GetPanel_21_7())->m_bActive == TRUE) {
+        field_114C = GetPanel_21_7();
+    }
 
     sub_695570(FALSE, FALSE);  // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
 
@@ -4797,7 +4795,7 @@ void CScreenWorld::SetPendingChapterChange(BYTE nChapter, BYTE* szChapterResRef)
         memcpy(m_szChapterTransitionResRef, szChapterResRef, RESREF_SIZE);
     } else {
         m_bChapterTransitionPending = FALSE;
-        m_nChapterTransition = -1;
+        m_nChapterTransition = 255;
         memset(m_szChapterTransitionResRef, 0, RESREF_SIZE);
     }
 }
@@ -7056,6 +7054,7 @@ void CUIControlButtonWorldDeathQuit::OnLButtonClick(CPoint pt)
     // __LINE__: 12289
     UTIL_ASSERT(pGame != NULL);
 
+    g_pBaldurChitin->m_pEngineConnection->field_FB0 = 0;
     pWorld->SelectEngine(g_pBaldurChitin->m_pEngineConnection);
 
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE) {

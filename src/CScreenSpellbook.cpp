@@ -1016,9 +1016,8 @@ void CScreenSpellbook::UpdateMainPanel()
 
     CUIPanel* pPanel = m_cUIManager.GetPanel(2);
 
-    // NOTE: The original also stores the scroll bar into the base engine
-    // (offset 0xFA) here.
     CUIControlScrollBar* pScrollBar = static_cast<CUIControlScrollBar*>(pPanel->GetControl(54));
+    m_pCurrentScrollBar = pScrollBar;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenSpellbook.cpp
     // __LINE__: 1826

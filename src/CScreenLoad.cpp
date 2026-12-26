@@ -681,13 +681,11 @@ void CScreenLoad::OnMainCancelButtonClick()
             m_cUIManager.KillCapture();
         }
 
-        // NOTE: Repeats code block above.
+        // NOTE: As the code block above, without the check of the lock.
         if (g_pChitin->cNetwork.GetSessionOpen() == TRUE) {
             CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-            if (pGame->GetMultiplayerSettings()->m_bArbitrationLockStatus == TRUE) {
-                pGame->GetMultiplayerSettings()->SetArbitrationLockAllowInput(TRUE);
-                pGame->GetMultiplayerSettings()->SetArbitrationLockStatus(FALSE, 0);
-            }
+            pGame->GetMultiplayerSettings()->SetArbitrationLockAllowInput(TRUE);
+            pGame->GetMultiplayerSettings()->SetArbitrationLockStatus(FALSE, 0);
         }
 
         g_pChitin->cNetwork.CloseSession(TRUE);
@@ -1799,6 +1797,9 @@ void CUIControlButtonLoadError::OnLButtonClick(CPoint pt)
     if (pPanel != NULL) {
         switch (pPanel->m_nID) {
         case 1:
+            pLoad->OnErrorButtonClick(m_nID - 1);
+            break;
+        case 2:
             // NOTE: Inlining.
             if (1) {
                 CSingleLock renderLock(&(pLoad->m_cUIManager.field_36), FALSE);
@@ -1806,9 +1807,6 @@ void CUIControlButtonLoadError::OnLButtonClick(CPoint pt)
                 pLoad->DismissPopup();
                 renderLock.Unlock();
             }
-            break;
-        default:
-            pLoad->OnErrorButtonClick(m_nID - 1);
             break;
         }
     } else {

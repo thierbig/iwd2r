@@ -741,12 +741,12 @@ void CScreenStore::OnPortraitLClick(DWORD nPortrait)
                     FALSE);
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
 
-                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nOldCharacterId,
+                // FIXME: Leaks share if new sprite if old not found.
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nNewCharacterId,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
 
-                // FIXME: Leaks share if new sprite if old not found.
-                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nNewCharacterId,
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nOldCharacterId,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
             }
@@ -1300,7 +1300,7 @@ void CScreenStore::sub_673740(CUIPanel* pPanel)
 BOOL CScreenStore::IsCharacterAlive(SHORT nPortraitNum)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    BOOL bAlive;
+    BOOL bAlive = TRUE;
 
     // NOTE: Uninline.
     LONG nCharacterId = pGame->GetCharacterId(nPortraitNum);
@@ -1524,7 +1524,7 @@ void CScreenStore::UpdateMainPanel()
         // __LINE__: 2221
         UTIL_ASSERT(m_pMainPanel != NULL);
 
-        m_pCurrentScrollBar = static_cast<CUIControlScrollBar*>(m_pMainPanel->GetControl(7));
+        m_pCurrentScrollBar = static_cast<CUIControlScrollBar*>(m_pButtonBar->GetControl(7));
 
         CUIControlButton* pButton = static_cast<CUIControlButton*>(m_pButtonBar->GetControl(0));
 
