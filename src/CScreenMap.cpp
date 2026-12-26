@@ -2530,7 +2530,7 @@ CUIControlButtonMapNoteFlagChoice::CUIControlButtonMapNoteFlagChoice(CUIPanel* p
     : CUIControlButton3State(panel, controlInfo, LBUTTON, 0)
 {
     // NOTE: Uninline.
-    m_cVidCell.SetResRef(CResRef("FLAG1"), m_pPanel->m_pManager->m_bDoubleSize, TRUE, TRUE);
+    m_cVidCell.SetResRef(CResRef("FLAG1"), m_pPanel->m_pManager->m_bDoubleSize, FALSE, TRUE);
 
     BYTE nSequence = static_cast<BYTE>(m_nID - 4);
     BYTE nNumberSequences = static_cast<BYTE>(m_cVidCell.GetNumberSequences(FALSE));
