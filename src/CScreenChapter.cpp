@@ -876,7 +876,7 @@ void CUIControlTextDisplayChapter::TimerAsynchronousUpdate(BOOLEAN bInside)
                 nElapsed = nTickCount - nEnd;
             }
 
-            field_A62 = -static_cast<SHORT>((nElapsed * m_nFontHeight) / pChapter->m_nLineDelay);
+            field_A62 = -static_cast<SHORT>(static_cast<INT>(nElapsed * m_nFontHeight) / pChapter->m_nLineDelay);
 
             if (field_A62 <= -m_nFontHeight) {
                 field_A62 = 0;
