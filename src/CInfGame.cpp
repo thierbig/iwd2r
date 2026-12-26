@@ -12625,6 +12625,7 @@ CSpellList::~CSpellList()
 {
     if (m_pList != NULL) {
         delete[] m_pList;
+        m_pList = NULL;
     }
     m_nCount = 0;
 }
