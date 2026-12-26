@@ -327,6 +327,11 @@ BYTE CMarker::SetType(BYTE nType)
             }
         }
         break;
+    default:
+        // The original asserts on any type other than RECTICLE/ELLIPSE
+        // (0x7670E4 to 0x7670F5) and then returns the old type.
+        UTIL_ASSERT(FALSE);
+        break;
     }
 
     return m_type;
