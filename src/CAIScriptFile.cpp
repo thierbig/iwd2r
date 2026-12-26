@@ -2286,6 +2286,8 @@ CString CAIScriptFile::ReadAfterChar(const CString& sLine, char c)
     int index = sLine.Find(c);
     if (index >= 0) {
         sString = sLine.Right(sLine.GetLength() - index - 1);
+    } else {
+        sString = sLine;
     }
 
     return sString;
@@ -2676,11 +2678,11 @@ CString CAIScriptFile::GetParameter(SHORT parNum, CString IDLine)
     if (parameters != "") {
         parameters = parameters.Left(parameters.GetLength() - 1);
         curParNum = 0;
-        while (curParNum < parNum) {
+        do {
             curPar = ReadToChar(parameters, ',');
             parameters = ReadAfterChar(parameters, ',');
             curParNum++;
-        }
+        } while (curParNum < parNum);
 
         curPar.TrimLeft();
         curPar.TrimRight();
