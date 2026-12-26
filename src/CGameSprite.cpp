@@ -10891,7 +10891,7 @@ void CGameSprite::sub_71A550(CButtonData buttonData, BOOLEAN firstCall)
                 m_typeAI,
                 string,
                 0,
-                m_currentUseButton.m_abilityId.m_nClass | (m_currentUseButton.m_abilityId.field_1E << 8));
+                m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(m_currentUseButton.m_abilityId.field_1E) << 8));
             action.m_specificID3 = m_currentUseButton.m_abilityId.field_1D;
             ClearActions(FALSE);
             m_userCommandPause = 75;
@@ -10911,7 +10911,7 @@ void CGameSprite::sub_71A550(CButtonData buttonData, BOOLEAN firstCall)
                 m_typeAI,
                 string,
                 0,
-                m_currentUseButton.m_abilityId.m_nClass | (m_currentUseButton.m_abilityId.field_1E << 8));
+                m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(m_currentUseButton.m_abilityId.field_1E) << 8));
             action.m_specificID3 = m_currentUseButton.m_abilityId.field_1D;
             ClearActions(FALSE);
             m_userCommandPause = 75;
@@ -28217,7 +28217,7 @@ SHORT CGameSprite::GroupAttack(CGameSprite* pTarget)
     typeAI.SetInstance(-1);
     m_curAction.m_acteeID.Set(typeAI);
     AddAction(m_curAction);
-    AddAction(CAIAction(CAIAction::ATTACK, m_curAction.m_acteeID, 0, 0, 0));
+    AddAction(CAIAction(CAIAction::ATTACKNOSOUND, m_curAction.m_acteeID, 0, 0, 0));
 
     return ACTION_DONE;
 }
