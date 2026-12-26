@@ -914,7 +914,7 @@ void CScreenInventory::SetErrorString(STRREF strError, COLORREF rgb)
 void CScreenInventory::UpdatePersonalItemStatus(LONG nCharacterId)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    SHORT nPortrait = GetSelectedCharacter();
+    SHORT nPortrait = m_nSelectedCharacter;
     if (pGame->GetCharacterId(nPortrait) == nCharacterId) {
         if (GetTopPopup() != NULL) {
             switch (GetTopPopup()->m_nID) {
