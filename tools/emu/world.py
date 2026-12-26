@@ -1492,7 +1492,9 @@ class World:
             import lib_model
             fields = lib_model.ACTION_FIELDS if base == 'CAIAction' else lib_model.AITYPE_FIELDS
             text = ' '.join(lib_model.decode(self.m, struct.pack(f'<{len(vals)}I', *vals), fields))
-            return placed(text)
+            for who in re.findall(r'(\S*)m_nLocationType=[01]\b', text):    # no rectangle: nobody sets it
+                text = re.sub(re.escape(who) + r'm_rect=\([^)]*\) ?', '', text)
+            return text
         return ','.join(self.name(x) for x in vals)
 
     # -- imports ---------------------------------------------------------------
