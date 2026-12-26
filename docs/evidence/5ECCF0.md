@@ -2,7 +2,7 @@
 address: 0x5ECCF0
 name: CUIControlButtonJournalAnnotate::OnLButtonDown
 kind: trace
-trace_source: emu c5eccf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:0f45a7bfde534176d8dbfba9cd37bf50246cea9d13d08ab3f2019c2c4c335ad7 at:9431fa1041bf sets=4 equal=4
+trace_source: emu c5eccf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:842fdbf3fdc1e754d4ca461b35346e9e2907b1ca716783761660158dbf9b311a at:b734f014cf59 sets=24 equal=24
 ghidra_version: 12.1.4
 ---
 
@@ -54,5 +54,26 @@ character generation screens. A set per class runs what our vtable holds there.
 - `draw-1`: EQUAL
 - `draw-2`: EQUAL
 - `draw-3`: EQUAL
+- `CUIControlButtonCharacterBiographyRevert-0`: EQUAL
+- `CUIControlButtonCharacterBiographyRevert-1`: EQUAL
+- `CUIControlButtonCharacterBiographyRevert-4`: EQUAL
+- `CUIControlButtonCharacterBiographyRevert-7`: EQUAL
+- `CUIControlButtonCharacterBiographyClear-0`: EQUAL
+- `CUIControlButtonCharacterBiographyClear-1`: EQUAL
+- `CUIControlButtonCharacterBiographyClear-4`: EQUAL
+- `CUIControlButtonCharacterBiographyClear-7`: EQUAL
+- `CUIControlButtonCharGenBiography-0`: EQUAL
+- `CUIControlButtonCharGenBiography-1`: EQUAL
+- `CUIControlButtonCharGenBiography-4`: EQUAL
+- `CUIControlButtonCharGenBiography-7`: EQUAL
+- `CUIControlButtonCharGenBiographyClear-0`: EQUAL
+- `CUIControlButtonCharGenBiographyClear-1`: EQUAL
+- `CUIControlButtonCharGenBiographyClear-4`: EQUAL
+- `CUIControlButtonCharGenBiographyClear-7`: EQUAL
+- `CUIControlButtonCharGenBiographyRevert-0`: EQUAL
+- `CUIControlButtonCharGenBiographyRevert-1`: EQUAL
+- `CUIControlButtonCharGenBiographyRevert-4`: EQUAL
+- `CUIControlButtonCharGenBiographyRevert-7`: EQUAL
 
 Case module: tools/emu/cases/c5eccf0.py
+
