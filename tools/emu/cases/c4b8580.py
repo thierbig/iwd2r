@@ -1,7 +1,7 @@
 """0x4B8580 CGameEffectDestroyWeapon::ApplyEffect(this, CGameSprite*).
 
 The first item with the resref goes; a selected one leaves the fist selected
-(0x4B8603), and the best melee weapon is taken up when a weapon slot was hit.
+(0x4B8610), and the best melee weapon is taken up when a weapon slot was hit.
 
 Surroundings and callee records: effect_table.py.
 """

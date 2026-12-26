@@ -1,7 +1,7 @@
 """0x4B5000 CGameEffectAIChange::ApplyEffect(this, CGameSprite*).
 
 Flags name the field of the object types to change (0 enemy-ally .. 6 alignment).
-The start type is rebuilt from the LIVE one (0x4B5091 pushes the live type a
+The start type is rebuilt from the LIVE one (0x4B508B pushes the live type a
 second time) and stored even by a timed effect.
 
 Surroundings and callee records: effect_table.py.

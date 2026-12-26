@@ -2,7 +2,7 @@
 
 The creature becomes the animation in the amount: equipment off, out of the
 search map, a new animation object, back in, equipment on.  A permanent effect
-stores the whole dword in the header (0x4B31FF); ours stores its low word, so
+stores the whole dword in the header (0x4B31FD); ours stores its low word, so
 the amounts stay below 0x10000 like every animation number.
 
 Surroundings and callee records: effect_table.py.

@@ -2,7 +2,7 @@
 
 Without the feat nothing.  The chosen rank sets one of five states; a rank turns
 the rival feat off, with feedback for both - the rank is an argument of the
-message that turns this feat on (0x56BA92).  Rank 0 ends the effect.
+message that turns this feat on (0x56BA95).  Rank 0 ends the effect.
 
 Surroundings and callee records: effect_table.py.
 """

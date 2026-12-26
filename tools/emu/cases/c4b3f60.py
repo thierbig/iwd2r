@@ -2,7 +2,7 @@
 
 Flags 0 adds, 1 sets, 2 takes a percentage of the skill (Move Silently); duration
 type 9 goes to the bonus of its own.  Flags 1 with a permanent effect changes
-nothing (0x4B3FE0).
+nothing (0x4B3FFE).
 
 Surroundings and callee records: effect_table.py.
 """

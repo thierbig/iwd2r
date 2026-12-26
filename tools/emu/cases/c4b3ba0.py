@@ -1,7 +1,7 @@
 """0x4B3BA0 CGameEffectAlignmentChange::ApplyEffect(this, CGameSprite*).
 
 The object types get the alignment in the flags; a permanent effect stores the
-start type too, built from the live one (0x4B3C0F).
+start type too, built from the live one (0x4B3C2A).
 
 Surroundings and callee records: effect_table.py.
 """

@@ -1,7 +1,7 @@
 """0x4B3840 CGameEffectAlignmentReversal::ApplyEffect(this, CGameSprite*).
 
 The three object types get the mirrored alignment; a permanent effect stores
-the start type too, built from the live one (0x4B3897).
+the start type too, built from the live one (0x4B38C9).
 
 Surroundings and callee records: effect_table.py.
 """
