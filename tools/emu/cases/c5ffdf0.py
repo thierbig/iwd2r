@@ -12,7 +12,7 @@ CASE = world.case(0x5FFDF0, 361, 'CScreenConnection', 'CScreenConnection::Update
 SETS = {
     'draw-0': {'seed': 15},
     'draw-1': {'seed': 3},
-    'draw-2': {'seed': 203},
+    'draw-2': {'seed': 0, 'set': {'this.field_FB4': 2}},
     'draw-3': {'seed': 0},
     'draw-4': {'seed': 7},
     'draw-5': {'seed': 8},

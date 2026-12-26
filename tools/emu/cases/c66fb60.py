@@ -10,12 +10,12 @@ import world
 CASE = world.case(0x66FB60, 385, 'CScreenStart', 'CScreenStart::SummonPopup')
 
 SETS = {
-    'draw-0': {'seed': 4},
-    'draw-1': {'seed': 2},
-    'draw-2': {'seed': 3},
-    'draw-3': {'seed': 0, 'set': {'this.m_cUIManager.m_pFocusedControl': 0}},
-    'draw-4': {'seed': 8},
-    'draw-5': {'seed': 15},
+    'draw-0': {'seed': 4, 'set': {'this.m_lPopupStack.count': 1}},
+    'draw-1': {'seed': 2, 'set': {'this.m_lPopupStack.count': 0}},
+    'draw-2': {'seed': 3, 'set': {'this.m_lPopupStack.count': 1}},
+    'draw-3': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_cUIManager.m_pFocusedControl': 0}},
+    'draw-4': {'seed': 8, 'set': {'this.m_lPopupStack.count': 1}},
+    'draw-5': {'seed': 10, 'set': {'this.m_lPopupStack.count': 1}},
 }
 
 

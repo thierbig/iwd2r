@@ -10,12 +10,12 @@ import world
 CASE = world.case(0x641990, 457, 'CScreenMap', 'CScreenMap::SummonPopup')
 
 SETS = {
-    'draw-0': {'seed': 0, 'set': {'arg0': 4}},
-    'draw-1': {'seed': 3, 'set': {'arg0': 5, 'this.m_cUIManager.m_pFocusedControl': 0}},
-    'draw-2': {'seed': 2, 'set': {'arg0': 4}},
-    'draw-3': {'seed': 0, 'set': {'arg0': 4, 'this+0x30.GetPanel(0x4).m_nID': 0}},
-    'draw-4': {'seed': 1, 'set': {'arg0': 3}},
-    'draw-5': {'seed': 3, 'set': {'arg0': 5}},
+    'draw-0': {'seed': 26, 'set': {'this.m_lPopupStack.count': 1}},
+    'draw-1': {'seed': 8, 'set': {'this.m_lPopupStack.count': 0}},
+    'draw-2': {'seed': 26, 'set': {'this.m_lPopupStack.count': 1, 'arg0': 5}},
+    'draw-3': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_cUIManager.m_pFocusedControl': 0}},
+    'draw-4': {'seed': 26, 'set': {'this.m_lPopupStack.count': 1, 'SetEnabled#1.ret': 3}},
+    'draw-5': {'seed': 26, 'set': {'this.m_lPopupStack.count': 1, 'InvalidateRect#0.ret': 2}},
 }
 
 

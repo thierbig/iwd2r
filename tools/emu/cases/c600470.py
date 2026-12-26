@@ -11,7 +11,7 @@ CASE = world.case(0x600470, 394, 'CScreenConnection', 'CScreenConnection::ResetP
 SETS = {
     'draw-0': {'seed': 0},
     'draw-1': {'seed': 3},
-    'draw-2': {'seed': 199},
+    'draw-2': {'seed': 4},
 }
 
 

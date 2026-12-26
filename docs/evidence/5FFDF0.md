@@ -87,11 +87,6 @@ void CScreenConnection::UpdateMissionPackPanel(void)
 
 ## Notes
 
-6 sets, found by the search in that module; they reach 28 of the 38
-basic blocks of the original.
-No set reaches the assertions at 0x5FFE07, 0x5FFE2E, 0x5FFE64, 0x5FFE94,
-0x5FFF26. The callees are stand-ins that record their
-receiver and arguments; what the function writes is compared byte by byte.
 
 ## Emulation
 
@@ -103,3 +98,9 @@ receiver and arguments; what the function writes is compared byte by byte.
 - `draw-5`: EQUAL
 
 Case module: tools/emu/cases/c5ffdf0.py
+
+6 sets, found by the search in that module; they reach 28 of the 38
+basic blocks of the original.
+No set reaches the assertions at 0x5FFE07, 0x5FFE2E, 0x5FFE64, 0x5FFE94,
+0x5FFF26. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.

@@ -9,9 +9,9 @@ import world
 CASE = world.case(0x65E200, 151, 'CUIControlEditSaveName', 'CUIControlEditSaveName::OnKeyDown')
 
 SETS = {
-    'draw-0': {'seed': 0, 'set': {'IsDoneButtonClickable#0.ret': 0, 'arg0': 27}},
-    'draw-1': {'seed': 1, 'set': {'IsDoneButtonClickable#0.ret': 0, 'arg0': 65}},
-    'draw-2': {'seed': 2, 'set': {'IsDoneButtonClickable#0.ret': 1, 'arg0': 13}},
+    'draw-0': {'seed': 0},
+    'draw-1': {'seed': 1},
+    'draw-2': {'seed': 2},
 }
 
 

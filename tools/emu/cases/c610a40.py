@@ -10,11 +10,11 @@ import world
 CASE = world.case(0x610A40, 355, 'CScreenCreateChar', 'CScreenCreateChar::OnPortraitSmallItemSelect')
 
 SETS = {
-    'draw-0': {'seed': 0},
-    'draw-1': {'seed': 2},
-    'draw-2': {'seed': 0, 'set': {'this.m_pPortraits': 0}},
-    'draw-3': {'seed': 1},
-    'draw-4': {'seed': 3},
+    'draw-0': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1}},
+    'draw-1': {'seed': 2, 'set': {'this.m_lPopupStack.count': 1}},
+    'draw-2': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_pPortraits': 0}},
+    'draw-3': {'seed': 1, 'set': {'this.m_lPopupStack.count': 1}},
+    'draw-4': {'seed': 3, 'set': {'this.m_lPopupStack.count': 1}},
 }
 
 
