@@ -14202,9 +14202,17 @@ CGameEffect* CGameEffectDisplayString::Copy()
 BOOL CGameEffectDisplayString::ApplyEffect(CGameSprite* pSprite)
 {
     STRREF str = static_cast<STRREF>(m_effectAmount);
-    if (str != -1) {
-        // NOTE: Uninline.
-        DisplayStringRef(pSprite, str);
+    // Unlike DisplayStringRef (0x4A4D10) this one also speaks while a game or
+    // an area is loading.
+    if (str != -1
+        && (g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nEffectTextLevel & 0x8) != 0) {
+        g_pBaldurChitin->GetBaldurMessage()->DisplayTextRef(pSprite->GetNameRef(),
+            str,
+            CVidPalette::RANGE_COLORS[pSprite->GetBaseStats()->m_colors[2]],
+            RGB(0xD7, 0xD7, 0xBE),
+            -1,
+            pSprite->GetId(),
+            pSprite->GetId());
     }
 
     m_done = TRUE;
