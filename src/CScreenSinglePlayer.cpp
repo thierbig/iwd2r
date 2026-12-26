@@ -2191,6 +2191,8 @@ void CScreenSinglePlayer::ResetViewCharacterPanel(CUIPanel* pPanel)
                 (LPCSTR)FetchString(1049), // "Alignment"
                 (LPCSTR)sAlignment);
 
+            UpdateText(pTextLeft, "");
+
             // NOTE: Uninline.
             UpdateExperience(pTextLeft, pSprite);
 
