@@ -5120,7 +5120,7 @@ void CInfGame::UnselectAll()
                 INFINITE);
 
             // NOTE: Uninline.
-            UpdatePortrait(GetFixedOrderCharacterPortraitNum(pGroup[cnt]), 1);
+            UpdatePortrait(GetCharacterPortraitNum(pGroup[cnt]), 1);
         }
     }
 
@@ -5340,6 +5340,8 @@ void CInfGame::ReleaseServerStore(const CResRef& store)
 
                 m_aServerStore[cnt] = NULL;
             }
+
+            return;
         }
     }
 }
@@ -5581,10 +5583,13 @@ void CInfGame::RenderPortrait(DWORD portraitId, const CPoint& cpRenderPosition, 
     if (iSprite != CGameObjectArray::INVALID_INDEX) {
         CGameSprite* pSprite;
 
-        BYTE rc = m_cObjectArray.GetShare(iSprite,
-            CGameObjectArray::THREAD_ASYNCH,
-            reinterpret_cast<CGameObject**>(&pSprite),
-            INFINITE);
+        BYTE rc;
+        do {
+            rc = m_cObjectArray.GetShare(iSprite,
+                CGameObjectArray::THREAD_1,
+                reinterpret_cast<CGameObject**>(&pSprite),
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
         if (rc == CGameObjectArray::SUCCESS) {
             pSprite->RenderPortrait(cpRenderPosition,
@@ -5596,7 +5601,7 @@ void CInfGame::RenderPortrait(DWORD portraitId, const CPoint& cpRenderPosition, 
                 bDoubleSize);
 
             m_cObjectArray.ReleaseShare(iSprite,
-                CGameObjectArray::THREAD_ASYNCH,
+                CGameObjectArray::THREAD_1,
                 INFINITE);
         }
     }
@@ -12652,11 +12657,14 @@ void CSpellList::Load(const std::vector<CSpellListEntry>& spells)
 // 0x5CA250
 bool CSpellList::GetSpellLevel(const UINT& nID, UINT& nLevel)
 {
+    // `nLevel` gets an index into this list, not a level: the entry before the
+    // match (0 for the first), as the original leaves it (0x5CA275).
+    nLevel = 0;
     for (UINT nIndex = 0; nIndex < m_nCount; nIndex++) {
         if (m_pList[nIndex].m_nID == nID) {
-            nLevel = m_pList[nIndex].m_nLevel;
             return true;
         }
+        nLevel = nIndex;
     }
 
     nLevel = 0;
@@ -14125,13 +14133,13 @@ BOOL CInfGame::ApplyPartyRoster(LONG* pDesiredPartyIds, SHORT nDesiredOverflowCo
                 }
             }
 
-            // The direction message is notify-gated; the area population
+            // The visibility message is notify-gated; the area population
             // count is not — it drops at 0x5AE87E even when the gate fails.
             if (g_pChitin->cNetwork.m_nServiceProvider == CNetwork::SERV_PROV_NULL
                 || g_pChitin->cNetwork.m_idLocalPlayer == pSprite->m_remotePlayerID) {
                 if (!bOverflow) {
                     g_pBaldurChitin->GetMessageHandler()->AddMessage(
-                        new CMessageChangeDirection(0, nCurrentId, nCurrentId), FALSE);
+                        new CMessageVisibilityMapMove(FALSE, nCurrentId, nCurrentId), FALSE);
                 }
             }
             if (!bOverflow && pSprite->m_pArea != NULL
@@ -14210,14 +14218,14 @@ BOOL CInfGame::ApplyPartyRoster(LONG* pDesiredPartyIds, SHORT nDesiredOverflowCo
                 return FALSE;
             }
 
-            // The joining direction message is notify-gated (face = 1 this
+            // The joining visibility message is notify-gated (TRUE this
             // time); the area population count bumps whatever the gate
             // says (0x5AEC97-0x5AECBD), with a saturated 0xFF count
             // resetting to one instead of rolling over.
             if (g_pChitin->cNetwork.m_nServiceProvider == CNetwork::SERV_PROV_NULL
                 || g_pChitin->cNetwork.m_idLocalPlayer == pSprite->m_remotePlayerID) {
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(
-                    new CMessageChangeDirection(1, pSprite->m_id, pSprite->m_id), FALSE);
+                    new CMessageVisibilityMapMove(TRUE, pSprite->m_id, pSprite->m_id), FALSE);
             }
             if (pSprite->m_pArea != NULL) {
                 if (pSprite->m_pArea->m_nCharacters == 0xFF) {
