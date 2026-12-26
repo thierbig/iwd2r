@@ -236,7 +236,9 @@ void CGameAIBase::CheckTimers(LONG cycles)
 // 0x44D640
 void CGameAIBase::ClearActions(BOOL a1)
 {
-    if (a1) {
+    // exe: `cmp dword ptr [esp+4],1 / jne 0x44D6D8` — only exactly TRUE spares
+    // the spell family; any other value (e.g. 2) clears everything.
+    if (a1 == TRUE) {
         POSITION pos = m_queuedActions.GetHeadPosition();
         while (pos != NULL) {
             POSITION curr = pos;
