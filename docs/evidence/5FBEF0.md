@@ -2,7 +2,7 @@
 address: 0x5FBEF0
 name: CScreenConnection::TimerSynchronousUpdate
 kind: trace
-trace_source: emu c5fbef0 orig:0 ours:0 at:0000000 sets=0 equal=0
+trace_source: emu c5fbef0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:29e976d8247373670891d0c905afe93c3d0b10da320aae92feac30d559b75357 at:6701e45175b7 sets=7 equal=7
 ghidra_version: 12.1.4
 ---
 
@@ -95,3 +95,15 @@ exe holds none. Same gap as CScreenCreateChar::TimerSynchronousUpdate (0x607A40)
 basic blocks of the original.
 No set reaches 0x5FC065, 0x5FC06B. The callees are stand-ins that record their
 receiver and arguments; what the function writes is compared byte by byte.
+
+## Emulation
+
+- `draw-0`: EQUAL
+- `draw-1`: EQUAL
+- `draw-2`: EQUAL
+- `draw-3`: EQUAL
+- `draw-4`: EQUAL
+- `draw-5`: EQUAL
+- `draw-6`: EQUAL
+
+Case module: tools/emu/cases/c5fbef0.py
