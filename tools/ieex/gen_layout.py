@@ -73,7 +73,7 @@ def game_classes():
 # Not here: CScreenJournal, CScreenSinglePlayer, CScreenWorldMap and
 # CUIControlButtonWorldMapWorldMap, where the comments and the layout differ
 # by more than padding.
-REALIGNED = re.compile(r'^(CBaldurChitin|CGameArea|CScreen(Chapter|Keymaps|Load|Movies|Save|Spellbook|Start)'
+REALIGNED = re.compile(r'^(CBaldurChitin|CGameArea|CGameAnimationType.*|CScreen(Chapter|Keymaps|Load|Movies|Save|Spellbook|Start)'
                        r'|CUIControl(ButtonScrollBar|ButtonSpellbookSpell|Edit|Encumbrance|Label|Slider))$')
 
 
