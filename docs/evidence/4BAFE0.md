@@ -4,6 +4,7 @@ name: CGameEffectPetrification::ApplyEffect
 kind: trace
 trace_source: emu c4bafe0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:2684688d47b1e8c38fa0b43b47d827c17520d55948fe60b7bdf264060ea47e0b at:5e57c5dd9f86 sets=24 equal=24
 ghidra_version: 12.1.4
+parity_waiver: "asm 2026-12-25 claude: 0x45DEA0 is the base constructor inside new CMessageAddEffect; 0x7FC95B and 0x7FC984 are new and delete."
 ---
 
 # 0x4BAFE0 CGameEffectPetrification::ApplyEffect
@@ -110,3 +111,5 @@ undefined4 CGameEffectPetrification::ApplyEffect(int *param_1)
 - `cut2-f1-a5-d1000-s1-clear`: EQUAL(state)
 
 Case module: tools/emu/cases/c4bafe0.py
+
+The Death effect carries this effect's source (0x4BB098), not the victim; ours lost it until 2026-12-25.
