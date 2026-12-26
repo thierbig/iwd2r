@@ -750,7 +750,7 @@ class World:
 
             def m_new(lib, _m, a):
                 k = world.next('new')
-                if a[0] >= OBJ_STEP - 0x100:   # a table larger than an object's page
+                if OBJ_STEP - 0x100 <= a[0] < 0x100000:   # a table larger than an object's page
                     return lib.big_block(a[0]), None
                 return world.sh.place(f'new#{k}', ''), None
 
@@ -1632,7 +1632,7 @@ class World:
                 if n == 0x1C and LISTS.match(t):       # the allocator's two pointers
                     hidden.setdefault(label, set()).update(range(o + 0x10, o + 0x18))
                 # a list's vtable has no label in the original; a dead member keeps some base's
-                dead = 4 if LISTS.match(t) else 0x20 if t == 'CCriticalSection' else 0
+                dead = 4 if LISTS.match(t) or t.startswith('CArray<') else 0x20 if t == 'CCriticalSection' else 0
                 hidden.setdefault(label, set()).update(range(o, o + dead))
                 if t == 'CKeyInfo':                    # what stands after the three bytes of a key
                     hidden[label].update(range(o + 7, o + n, 8))
