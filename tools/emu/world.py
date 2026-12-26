@@ -1592,7 +1592,7 @@ class World:
             data = self.sh.text(key).ljust(8, b'\0')[:8]
             self.store(at, 4, struct.unpack_from('<I', data)[0])
             self.store(at + 4, 4, struct.unpack_from('<I', data, 4)[0])
-        elif t in STRUCT_OUTS:             # a typedef struct: plant its members like an object
+        elif t in STRUCT_OUTS and self.case.get('structs'):   # a typedef struct: its members like an object's
             for off, name, mt, ou in STRUCT_OUTS[t]:
                 at_off = ou if self.side == 'ours' else off
                 if mt == 'CString':
@@ -1978,7 +1978,8 @@ EXE_PARAMS = {('CGameSprite::SetResRef', 0): 'CString', ('CGameSprite::DropItemF
               ('CInfGame::ImportCharacter', 0): 'CString'}
 
 # typedef structs the headers do not describe: {(name): ((exe offset, member, type, ours offset), ...)}
-# each member is planted like an object, exe offsets for the original and the
+# in a case with structs=True each member is planted like an object (off by
+# default: it changes what the earlier cases saw), exe offsets for the original and the
 # PDB's for ours; members from src (CStrRes.h); STR_RES exe cSound at +0x4
 # (Fetch arg written at 0x5c2c3f/0x5c2c5e, SetChannel this 0x5c2cb7, exe
 # gate 0x5c2c88 reads strRes+0xC = cSound.pRes)
@@ -2565,6 +2566,7 @@ def search(argv):
     ap.add_argument('--allow', default='')
     ap.add_argument('--note', default='')
     ap.add_argument('--skip', default='')
+    ap.add_argument('--structs', action='store_true', help='plant the members of STRUCT_OUTS types')
     ap.add_argument('--low', default='', help='callee:n for a parameter the original reads as a word')
     ap.add_argument('--pure', default='', help='callees that answer the same question alike and are not recorded')
     ap.add_argument('--deref', default='', help='callee:n for a parameter the original takes by reference and ours by value')
@@ -2603,6 +2605,8 @@ def search(argv):
             table['real'] = tuple(table.get('real') or ()) + tuple(args.real.split(','))
         if args.low:
             table['low'] = tuple(args.low.split(','))
+        if args.structs:
+            table['structs'] = True
         if args.pure:
             table['pure'] = tuple(args.pure.split(','))
         if args.deref:
@@ -2816,7 +2820,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
         table['real'] = tuple(dict.fromkeys(table['real']))
     if table.get('range'):                     # only the bounds that bound something here
         table['range'] = {k: v for k, v in table['range'].items() if k in _NOW.get('ranged', ())}
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain', 'range') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain', 'range', 'structs') if table.get(k))
     if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
         at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
         more = f", ours=('map', {next(k for k, v in _publics(table['map']).items() if v + 0x400000 == at)!r})" + more
