@@ -563,7 +563,8 @@ void CScreenKeymaps::HandleKeyDown(BYTE nKey)
         nKey = nKey;
     } else {
         nKey = g_pBaldurChitin->GetObjectGame()->sub_5A97D0(g_pBaldurChitin->GetObjectGame()->sub_5A9780(nKey));
-        if (nKey < 0) {
+        // Any key without a symbol comes back as -1.
+        if (nKey == static_cast<BYTE>(-1)) {
             return;
         }
     }

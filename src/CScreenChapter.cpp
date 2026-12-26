@@ -887,7 +887,7 @@ void CUIControlTextDisplayChapter::TimerAsynchronousUpdate(BOOLEAN bInside)
                 pChapter->m_nLine++;
             }
 
-            CRect rDirty(m_pPanel->m_ptOrigin + m_ptOrigin, m_size);
+            CRect rDirty(m_ptOrigin, m_size);
             m_pPanel->InvalidateRect(&rDirty);
             InvalidateRect();
         }

@@ -440,11 +440,6 @@ void CScreenSinglePlayer::TimerAsynchronousUpdate()
     CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
     renderLock.Lock(INFINITE);
 
-    if (pPanel != NULL) {
-        // NOTE: Uninline.
-        UpdatePopupPanel(pPanel->m_nID);
-    }
-
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
     if (field_45C == 2) {
@@ -1225,8 +1220,8 @@ void CScreenSinglePlayer::UpdateMainPanelCharacter(CUIPanel* pPanel, INT nCharac
         pButton->SetActive(bModifyCharacterActive);
         pButton->SetInactiveRender(bModifyCharacterActive);
 
-        pLabel->SetActive(bModifyCharacterActive);
-        pLabel->SetInactiveRender(bModifyCharacterActive);
+        pLabel->SetActive(!bModifyCharacterActive);
+        pLabel->SetInactiveRender(!bModifyCharacterActive);
 
         if (bModifyCharacterActive) {
             if (bSlotFree) {

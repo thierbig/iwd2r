@@ -985,7 +985,7 @@ void CScreenMap::ResetErrorPanel(CUIPanel* pPanel)
     UpdateText(pText, "%s", (LPCSTR)strRes.szText);
 
     for (INT nButton = 0; nButton < m_nNumErrorButtons; nButton++) {
-        CUIControlButton* pButton = static_cast<CUIControlButton*>(pPanel->GetControl(nButton + 1));
+        CUIControlButton* pButton = static_cast<CUIControlButton*>(pPanel->GetControl(nButton));
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
         // __LINE__: 1584
@@ -1334,9 +1334,6 @@ BOOL CUIControlButtonMapAreaMap::OnLButtonDown(CPoint pt)
     }
 
     m_pPanel->m_pManager->SetCapture(this, CUIManager::MOUSELBUTTON);
-
-    CSize mapSize;
-    m_vmMap.GetSize(mapSize, FALSE);
 
     CRect r;
     r.left = m_pArea->GetInfinity()->nNewX;
@@ -2072,7 +2069,7 @@ void CUIControlButtonMapAreaMap::SetMap(CGameArea* pArea)
 // 0x645100
 void CUIControlButtonMapAreaMap::TimerAsynchronousUpdate(BOOLEAN bInside)
 {
-    CUIControlBase::TimerAsynchronousUpdate(bInside);
+    CUIControlBase::TimerAsynchronousUpdate(FALSE);
 
     if (field_720 && field_75C != field_764) {
         CenterViewPort(field_764);

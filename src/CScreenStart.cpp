@@ -528,6 +528,8 @@ void CScreenStart::ResetVersionMismatchPanel(CUIPanel* pPanel)
     // __LINE__: 1853
     UTIL_ASSERT(pText != NULL);
 
+    pText->RemoveAll();
+
     g_pBaldurChitin->GetTlkTable().SetToken(TOKEN_SERVERVERSION,
         g_pBaldurChitin->GetBaldurMessage()->GetVersionControlShutdownServerString());
 
