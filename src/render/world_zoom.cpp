@@ -216,6 +216,18 @@ namespace {
         }
     }
 
+    // pInfinity if its area is still in the game: one that was left may have
+    // been deleted since.
+    CInfinity* Living(const CInfinity* pInfinity)
+    {
+        for (CGameArea* const pArea : g_pBaldurChitin->GetObjectGame()->m_gameAreas) {
+            if (pArea != nullptr && pArea->GetInfinity() == pInfinity) {
+                return pArea->GetInfinity();
+            }
+        }
+        return nullptr;
+    }
+
     // The next frame's view.
     void Step(CInfinity& infinity)
     {
@@ -226,11 +238,11 @@ namespace {
         bool fresh = false;
         if (g.pInfinity != &infinity) {
             // Another area came into view: it starts at the zoom the last one had.
-            if (g.pInfinity != nullptr && g.zoom != 1) {
-                CInfinity& left = const_cast<CInfinity&>(*g.pInfinity);
+            if (CInfinity* const left = g.zoom != 1 ? Living(g.pInfinity) : nullptr) {
                 g.cut = false;
-                Apply(left, 1, PlainNow(left));
+                Apply(*left, 1, PlainNow(*left));
             }
+            g_zoomed = nullptr;
             g.pInfinity = &infinity;
             g.zoom = 1;
             g.ease = {};

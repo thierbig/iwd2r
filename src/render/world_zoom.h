@@ -66,7 +66,7 @@ CRect Shown(const CInfinity& infinity, const CRect& rScreen);
 
 // The view asked for by SetViewPort, as rViewPort has it.
 CRect Resized(const CInfinity& infinity, const CRect& rScreen);
-// A view set up anew or gone: it is not zoomed.
+// A view set up anew: it is not zoomed.
 void Forget(const CInfinity& infinity);
 
 // The world under a screen point; held inside the view for Nearest.

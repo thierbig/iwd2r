@@ -1124,9 +1124,6 @@ CInfinity::CInfinity()
 // 0x5CC710
 CInfinity::~CInfinity()
 {
-    // DEVIATION: The camera zoom (render/world_zoom.h) lets go of the area.
-    render::world_zoom::Forget(*this);
-
     if (bWEDDemanded) {
         FreeWED();
     }

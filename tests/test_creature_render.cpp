@@ -20,6 +20,7 @@
 #include "CGameContainer.h"
 #include "CGameDoor.h"
 #include "CGameObjectArray.h"
+#include "CGameSave.h"
 #include "CGameTrigger.h"
 #include "CResWED.h"
 #include "CTiledObject.h"
@@ -1767,6 +1768,30 @@ TEST_CASE("creature render: the pointer finds the same creature at every zoom", 
             CHECK_FALSE(world_zoom::Zoomed(*pInfinity));
         }
         CHECK(world_zoom::Zoomed(*pInfinity) == (zoom != 1.0));
+        // A cutscene is shown without the zoom, and its scroll waits until the
+        // zoom is gone; afterwards it comes back.
+        BOOL& bCutScene = g_pBaldurChitin->GetObjectGame()->GetGameSave()->m_cutScene;
+        const BOOL bBefore = bCutScene;
+        bCutScene = TRUE;
+        const CPoint ptDest(rPlain.left + 40, rPlain.top + 30);
+        {
+            world_zoom::Frame frame(pArea, scope.VidMode());
+            pInfinity->m_ptScrollDest = ptDest;
+        }
+        for (int i = 0; i < 2; i++) {
+            Sleep(200);
+            world_zoom::Frame frame(pArea, scope.VidMode());
+        }
+        CHECK_FALSE(world_zoom::Zoomed(*pInfinity));
+        CHECK(pInfinity->rViewPort == rScreen);
+        CHECK(pInfinity->m_ptScrollDest == ptDest);
+        pInfinity->m_ptScrollDest = CPoint(-1, -1);
+        bCutScene = bBefore;
+        for (int i = 0; i < 2; i++) {
+            world_zoom::Frame frame(pArea, scope.VidMode());
+            Sleep(200);
+        }
+        CHECK(world_zoom::Zoom(*pInfinity) == zoom);
         world_zoom::Forget(*pInfinity);
         pInfinity->rViewPort = rScreen;
         scope.CentreOn(CPoint(pos.x + 30, pos.y + 20));
