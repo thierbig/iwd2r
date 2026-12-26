@@ -816,6 +816,7 @@ class World:
             kept = REG.contents[key] = (data, maps, sh.placed)
             sh.placed = outer
         data, maps, placed = kept
+        self.sync()
         for name, t in placed:
             if not sh.types.get(name):
                 sh.types[name] = t
@@ -953,10 +954,14 @@ class World:
 
     def text(self, text):
         ptr = REG.text(text)
+        self.sync()
+        return ptr
+
+    def sync(self):
+        """Copy in the texts the other side added since."""
         if len(REG.blob) > self.have:
             self.m.uc.mem_write(STR_LO + self.have, bytes(REG.blob[self.have:]))
             self.have = len(REG.blob)
-        return ptr
 
     def chars(self, ptr):
         if self.touch(ptr) and False:
@@ -976,9 +981,9 @@ class World:
         return self.pointer(v) or hex(v)
 
     def pointer(self, v):
+        """What a dword points at, by name; None for a plain number."""
         if all(0x20 < b < 0x7F for b in struct.pack('<I', v & 0xFFFFFFFF)):
             return None                        # four letters, not an address
-        """What a dword points at, by name; None for a plain number."""
         import lib_model
         import machine
         k = (v - OBJ_LO) // OBJ_STEP
