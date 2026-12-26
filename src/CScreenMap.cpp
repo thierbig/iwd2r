@@ -662,11 +662,15 @@ void CScreenMap::TimerAsynchronousUpdate()
                     pLeftPanel->GetControl(nPortrait)->InvalidateRect();
 
                     pMapControl->SetRenderCharacter(nPortrait, 0);
+                }
 
-                    // FIXME: Character id should be outside of the loop.
-                    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(g_pBaldurChitin->GetObjectGame()->GetCharacterId(nPortrait),
-                        CGameObjectArray::THREAD_ASYNCH,
-                        INFINITE);
+                // FIXME: Character id should be outside of the loop.
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(g_pBaldurChitin->GetObjectGame()->GetCharacterId(nPortrait),
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+
+                if (nPicked != -1) {
+                    break;
                 }
             }
         }
