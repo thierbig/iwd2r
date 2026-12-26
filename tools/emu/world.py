@@ -1038,6 +1038,8 @@ class World:
                     maps = field_maps(_t, self.pdb)
                 if maps:
                     off = maps[3].get(off, 0x100000 + off)
+            if label == 'result':              # the caller's cell; the original often fills a copy first
+                return 'stack'
             return f'&{label}' + (f'+{off:#x}' if off else '')
         if lib_model.ARENA_LO <= v < lib_model.ARENA_LO + lib_model.ARENA_SZ or STR_LO <= v < STR_LO + 0x100000:
             return f'"{self.chars(v).decode("latin-1")}"'
@@ -1104,7 +1106,7 @@ class World:
             vt = pub[f'??_7{subs[0]}@@6B@']
         pe = self.case['pe_ours']
         fn = struct.unpack_from('<I', pe.data, pe.foff(vt + slot))[0]
-        hop = pe.data[pe.foff(fn - 0x400000):][:5]
+        hop = pe.data[pe.foff(fn - 0x400000):][:5] if fn > 0x401000 else b''   # 0: past the end of its table
         if fn not in names and hop[:1] == b'\xE9':
             fn = (fn + 5 + struct.unpack('<i', hop[1:])[0]) & 0xFFFFFFFF
         if fn not in names:                    # pure here: ask a class that has it
@@ -1242,7 +1244,11 @@ class World:
             n = stack_dwords(p)
             vals = raw[i:i + n]
             i += n
-            rec.append(self.show(p, vals))
+            other = EXE_PARAMS.get((name, j)) if self.side == 'orig' else None
+            if other == 'CString' and 'CResRef' in p:                # the name ours has made already
+                rec.append(repr(self.chars(vals[0])[:8].upper()))
+                continue
+            rec.append(self.show(other or p, vals))
             base = re.sub(r'\bconst\b', '', p).strip()
             if 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
                     or not vals or not vals[0]:
@@ -1526,6 +1532,11 @@ IMPORTS = {
     'SetThreadPriority': ('S', 2, lambda w, a: (1, [_s32(a[1])])), 'GetCurrentThread': ('S', 0, lambda w, a: (0xFFFFFFFE, None)),
     'SetEvent': ('S', 1, lambda w, a: (1, None)), 'ResetEvent': ('S', 1, lambda w, a: (1, None)),
     'strnlen': ('C', 2, lambda w, a: (min(len(w.lib.chars(a[0])), a[1]), None)),
+    'wsprintfA': ('C', 16, lambda w, a: _i_sprintf(w, a)), 'InterlockedExchange': ('S', 2, lambda w, a: _i_exchange(w, a)),
+    'GetFullPathNameA': ('S', 4, lambda w, a: _i_fullpath(w, a)),
+    'InitializeCriticalSection': ('S', 1, _i_quiet), 'DeleteCriticalSection': ('S', 1, _i_quiet),
+    'EnterCriticalSection': ('S', 1, _i_quiet), 'LeaveCriticalSection': ('S', 1, _i_quiet),
+    'lstrcpynA': ('S', 3, lambda w, a: _i_lstrcpyn(w, a)),
     'malloc': ('C', 1, lambda w, a: (w.m._bump(a[0]), None)), 'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'tick#{w.next("tick")}'), None)),
     'fclose': ('C', 1, lambda w, a: (0, [w.name(a[0])])),
     'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
@@ -1541,6 +1552,9 @@ IMPORTS = {
 # lookups without an effect: not recorded, answered by receiver and arguments
 PURE = {'CInfGame::GetSpellcasterIndex': True, 'CItem::GetMaxStackable': True, 'CItem::GetItemType': True, 'CItem::GetFlagsFile': True,
         'CUIManager::GetPanel': True, 'CUIPanel::GetControl': 'control'}
+
+# parameters the original declares otherwise than ours: {(name, index): its type}
+EXE_PARAMS = {('CGameSprite::SetResRef', 0): 'CString'}
 
 # arguments our source passes as `const unsigned int&` of which the original
 # reads one byte (0x726125, 0x724E7A); its callers set only that byte
@@ -1686,6 +1700,28 @@ def _i_profile(w, a):                          # section, key, default, buffer, 
     w.touch(a[3])
     w.m.uc.mem_write(a[3], text + b'\0')
     return len(text), [section, key, other, a[4], path]
+
+
+def _i_lstrcpyn(w, a):
+    w.lib.write_text(a[0], w.lib.chars(a[1])[:max(0, a[2] - 1)])
+    return a[0], None
+
+
+def _i_exchange(w, a):
+    old = w.lib.u32(a[0])
+    w.touch(a[0])
+    w.m.uc.mem_write(a[0], struct.pack('<I', a[1] & 0xFFFFFFFF))
+    return old, None
+
+
+def _i_fullpath(w, a):                         # name, size, buffer, where the file name starts
+    text = b'C:\\GAME\\' + w.lib.chars(a[0]).lstrip(b'.\\')
+    w.touch(a[2])
+    w.m.uc.mem_write(a[2], text + b'\0')
+    if a[3]:
+        w.touch(a[3])
+        w.m.uc.mem_write(a[3], struct.pack('<I', a[2] + text.rfind(b'\\') + 1))
+    return len(text), [text[8:], a[1]]
 
 
 def _i_vsprintf(w, a):                         # (options, 64 bits), buffer, size, format, locale, va_list
@@ -1920,7 +1956,7 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
             if ret == 'truth':
                 return ['returns', bool(v)]
             v &= 0xFF if ret in BYTES1 else 0xFFFF if ret in BYTES2 else 0xFFFFFFFF
-            return ['returns', [w.name(v)]]
+            return ['returns', [f'{v:#x}' if ret == 'COLORREF' else w.name(v)]]
         m.at_end.append(result)
     return m, w
 
