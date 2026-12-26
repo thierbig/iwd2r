@@ -5583,10 +5583,13 @@ void CInfGame::RenderPortrait(DWORD portraitId, const CPoint& cpRenderPosition, 
     if (iSprite != CGameObjectArray::INVALID_INDEX) {
         CGameSprite* pSprite;
 
-        BYTE rc = m_cObjectArray.GetShare(iSprite,
-            CGameObjectArray::THREAD_ASYNCH,
-            reinterpret_cast<CGameObject**>(&pSprite),
-            INFINITE);
+        BYTE rc;
+        do {
+            rc = m_cObjectArray.GetShare(iSprite,
+                CGameObjectArray::THREAD_1,
+                reinterpret_cast<CGameObject**>(&pSprite),
+                INFINITE);
+        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
         if (rc == CGameObjectArray::SUCCESS) {
             pSprite->RenderPortrait(cpRenderPosition,
@@ -5598,7 +5601,7 @@ void CInfGame::RenderPortrait(DWORD portraitId, const CPoint& cpRenderPosition, 
                 bDoubleSize);
 
             m_cObjectArray.ReleaseShare(iSprite,
-                CGameObjectArray::THREAD_ASYNCH,
+                CGameObjectArray::THREAD_1,
                 INFINITE);
         }
     }
