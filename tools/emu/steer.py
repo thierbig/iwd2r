@@ -418,7 +418,8 @@ class Steer:
     def allowed(self, key, typ, v):
         key, _, part = key.partition('@')
         if part:
-            return key not in self.fixed and key not in self.dom and isinstance(v, int)
+            return key not in self.fixed and key not in self.dom and isinstance(v, int) \
+                and not any(rx.search(key) for rx, _v in self.ranges)
         if key in self.fixed or key.endswith('.m_id') or key.endswith('.count') and not isinstance(v, int):
             return False
         if isinstance(v, str):

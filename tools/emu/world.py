@@ -659,11 +659,12 @@ class Shared:
         r = draw(self.inp.get('seed', 0), key)
         for rx, values in self.ranges:         # the case's own bounds: a slot number, a type
             if re.search(rx, key):
+                _NOW.setdefault('ranged', set()).add(rx)
                 return values[r % len(values)]
         pick, val = r % 100, r >> 16
         if boolean:
             return pick % 2
-        if key.endswith('.rows.count'):        # of a 2DA a function loads for itself: see C2DArray::Load
+        if key.endswith(('.rows.count', '.type.count')):        # of a 2DA or a store a function makes for itself
             return 0
         if key.endswith('.field_142'):         # a scroll bar's travel, which it divides by
             return 1 + val % 12
@@ -1478,6 +1479,9 @@ class World:
         # compiler's business: what it made shows where it is used
         skip = name in (self.case.get('skip') or ()) or name.startswith('CCriticalSection') \
             or (rec[:1] == ['stack'] and (ctor or '::~' in name or name.endswith('operator=')))
+        if name == 'CItem::operator=' and self.name(raw[0]) == 'stack' and rec[0].startswith('&new#'):
+            at = field_maps('CItem', self.pdb)[0] if self.side == 'ours' else {o: o for o in range(0x24)}
+            skip = skip or not any(self.m.uc.mem_read(raw[0] + at[o], 1)[0] for o in range(0xC, 0x24) if o in at)     # an empty item copied into a new one
         outs = []
         for j, p in enumerate(params):
             if p == '...':
@@ -1516,6 +1520,14 @@ class World:
             self.store(ecx + at[0x18], 4, sh.place(tag + '.cells', 'array:CString:64'))
             self.store(ecx + at[0x20], 2, 1)
             self.fill(tag + '.rows.count', 'SHORT', ecx + at[0x22], '&')
+        if name in ('CStore::SetResRef', 'CStore::CStore') and params and self.name(ecx) == 'stack':     # a store of the function's own
+            at = field_maps('CStore', self.pdb)[0] if self.side == 'ours' else {8: 8, 0xFC: 0xFC}
+            self.fill(tag + '.type.count', 'DWORD', ecx + at[8], '&')
+            self.fill(tag + '.rows.count', 'DWORD', ecx + at[0xFC], '&')
+        if name == 'CStore::GetItem' and self.name(ecx) == 'stack' and self.name(raw[1]) == 'stack':
+            at = field_maps('CItem', self.pdb)[0] if self.side == 'ours' else {o: o for o in range(0x24)}
+            for o, t in ((0xC, 'CResRef'), (0x18, 'WORD'), (0x1A, 'WORD'), (0x1C, 'WORD'), (0x1E, 'WORD'), (0x20, 'DWORD')):
+                self.fill(f'{tag}.out1.{o:#x}', t, raw[1] + at[o], '&')
         for key, t, at, how in outs:
             self.fill(key, t, at, how)
         if cell is not None:
@@ -2731,6 +2743,8 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
+    if table.get('range'):                     # only the bounds that bound something here
+        table['range'] = {k: v for k, v in table['range'].items() if k in _NOW.get('ranged', ())}
     more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain', 'range') if table.get(k))
     if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
         at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
