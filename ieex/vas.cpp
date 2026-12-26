@@ -4,6 +4,7 @@
 #include "ieex/vas.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -637,6 +638,12 @@ Addr Vas::node_view(const void* node, const TypeDesc* data)
 // A CPtrList's exe bytes (0..0x1C).
 bool Vas::list_byte(const TypeDesc* t, std::uint8_t* host, std::uint32_t o, std::uint8_t* rd, const std::uint8_t* wr)
 {
+    if (wr && o / 4 == 3 && *wr == 0) {
+        // MERAISED empties the pile a dead character left by its count alone,
+        // after it gave the items back, and has the pile deleted.
+        host[offsetof(ListShape, count) + o % 4] = 0;
+        return true;
+    }
     if (wr) {
         log_.note("list-write", "CPtrList+" + hex(o & ~3u), "the Lua changes lists only through engine calls",
             site ? site() : "");
