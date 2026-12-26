@@ -2734,6 +2734,16 @@ def search(argv):
                               begin=va, end=va + table['size'])
                 m.start()
                 return cover
+
+            def same(inp):                     # a trimmed set must still agree
+                try:
+                    shared = settle(table, inp, pe_o, addrs, ctx)
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        return machine.run_case('s', lambda side, _i, pe: assemble(
+                            table, side, inp, pe, addrs, ctx, shared)[0], inp, pe_o, pe_u, returns='void').startswith('EQUAL')
+                except AssertionError:
+                    return False
+            cover_of.same = same
             args.set = repr(fixed)
             write_case(dict(table, map=map_path), args, keep, plain, blocks, seen, cover_of)
     if args.json:
@@ -2752,7 +2762,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
     sets = []
     for inp, cover in picked:
         bare = dict(inp, fix={})               # most find the nameless pointers again by themselves
-        if inp['fix'] and cover <= cover_of(bare):
+        if inp['fix'] and cover <= cover_of(bare) and cover_of.same(bare):
             inp = bare
         keys = [k for k in inp['set'] if k not in eval(args.dom) and k not in eval(args.set)]
         size = max(1, len(keys) // 2)
@@ -2760,7 +2770,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
             at = 0
             while at < len(keys):
                 less = dict(inp, set={k: v for k, v in inp['set'].items() if k not in keys[at:at + size]})
-                if cover <= cover_of(less):
+                if cover <= cover_of(less) and cover_of.same(less):
                     inp = less
                     del keys[at:at + size]
                 else:
