@@ -4797,7 +4797,7 @@ void CScreenWorld::SetPendingChapterChange(BYTE nChapter, BYTE* szChapterResRef)
         memcpy(m_szChapterTransitionResRef, szChapterResRef, RESREF_SIZE);
     } else {
         m_bChapterTransitionPending = FALSE;
-        m_nChapterTransition = -1;
+        m_nChapterTransition = 255;
         memset(m_szChapterTransitionResRef, 0, RESREF_SIZE);
     }
 }
