@@ -3853,7 +3853,8 @@ void CScreenConnection::AutoSelectServiceProvider()
             UTIL_ASSERT(FALSE);
         }
 
-        for (INT nIndex = 0; nIndex < pNetwork->m_nTotalServiceProviders; nIndex++) {
+        // Without a provider nothing is selected or written (0x601EC7).
+        for (INT nIndex = 0; nNewProvider != 0 && nIndex < pNetwork->m_nTotalServiceProviders; nIndex++) {
             INT nProvider;
             pNetwork->GetServiceProviderType(nIndex, nProvider);
             if (nProvider == nNewProvider) {
