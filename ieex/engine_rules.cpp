@@ -92,9 +92,10 @@ namespace {
         { &CGameSprite::m_bonusStats, 0x25D0 },
     };
 
-    std::recursive_mutex g_statsMutex;
-    std::unordered_map<const CDerivedStats*, Addr> g_statsKeys;
-    std::vector<Addr> g_freeKeys;
+    // Never destroyed: creatures may still go when the process ends.
+    std::recursive_mutex& g_statsMutex = *new std::recursive_mutex;
+    auto& g_statsKeys = *new std::unordered_map<const CDerivedStats*, Addr>;
+    auto& g_freeKeys = *new std::vector<Addr>;
     // Below the exe's image: no address the Lua could read.
     const Addr kFirstKey = 0x10000;
     Addr g_nextKey = kFirstKey;

@@ -117,7 +117,8 @@ namespace {
     const std::string& Mode()
     {
         static const char* const env = std::getenv("IWD2R_IWD2EE_OPCODES");
-        static const std::string mode = env == nullptr ? "ready" : env;
+        // Never destroyed, as g_runtime.
+        static const std::string& mode = *new std::string(env == nullptr ? "ready" : env);
         return mode;
     }
 
