@@ -1641,12 +1641,12 @@ void CScreenCreateChar::ResetArcaneSpellsPanel(CUIPanel* pPanel, CGameSprite* pS
 
     m_nSpellLevel = 1;
 
-    if ((typeAI.m_nClassMask & CAIOBJECTTYPE_C_BARD) != 0) {
+    if ((typeAI.m_nClassMask & CLASSMASK_BARD) != 0) {
         INT nBardClass = pSprite->GetDerivedStats()->GetClassLevel(CAIObjectType::C_BARD);
         m_nExtraSpells = atol(ruleTables.m_tKnownSpellsBard.GetAt(CPoint(m_nSpellLevel - 1, nBardClass - 1)));
-    } else if ((typeAI.m_nClassMask & CAIOBJECTTYPE_C_SORCERER) != 0) {
-        INT nBardClass = pSprite->GetDerivedStats()->GetClassLevel(CAIObjectType::C_BARD);
-        m_nExtraSpells = atol(ruleTables.m_tKnownSpellsSorcerer.GetAt(CPoint(m_nSpellLevel - 1, nBardClass - 1)));
+    } else if ((typeAI.m_nClassMask & CLASSMASK_SORCERER) != 0) {
+        INT nSorcererClass = pSprite->GetDerivedStats()->GetClassLevel(CAIObjectType::C_SORCERER);
+        m_nExtraSpells = atol(ruleTables.m_tKnownSpellsSorcerer.GetAt(CPoint(m_nSpellLevel - 1, nSorcererClass - 1)));
     } else {
         INT nBonus = 0;
         ruleTables.GetMaxKnownSpells(typeAI.m_nClass,
@@ -2319,10 +2319,13 @@ void CScreenCreateChar::ResetSkillsPanel(CUIPanel* pPanel, CGameSprite* pSprite)
         m_nTopSkill++;
     }
 
-    // Scroll to first available skill.
+    // NOTE: Meant to scroll to the first available skill, but the original
+    // asks for the same row past the table every time (0x60C8D2 loads the
+    // index once, outside the loop), which reads as skill 0. The list opens
+    // at the top when alchemy is available and at the bottom otherwise.
     m_nTopSkill = 0;
     while (m_nTopSkill < CGAMESPRITE_SKILL_NUMSKILLS) {
-        if (pSprite->GetSkillCost(ruleTables.GetSkillId(m_nTopSkill), pSprite->m_startTypeAI.m_nClass) != 0) {
+        if (pSprite->GetSkillCost(ruleTables.GetSkillId(CGAMESPRITE_SKILL_NUMSKILLS), pSprite->m_startTypeAI.m_nClass) != 0) {
             break;
         }
         m_nTopSkill++;
