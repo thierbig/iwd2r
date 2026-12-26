@@ -317,13 +317,28 @@ _DEF = re.compile(r'^(?P<ret>[\w:<>,&*\s]*?)\s*\b(?P<name>(?:\w+(?:<[^>]*>)?::)*
 
 
 @memo
-def labelled():
-    """{exe address: Sig} of every `// 0xADDR` definition under src/."""
+def labelled(sub=False):
+    """{exe address: Sig} of every `// 0xADDR` definition under src/.
+
+    With `sub` also the labels one level down (src/music, src/render) and the
+    top-level headers, and there indented labels count too (a few functions
+    live as declarations in headers, e.g. C2DArray::GetDefault).  search()
+    consults that tier only for a row address that has no top-level label,
+    so the stub set of every other case stays what it was.
+    """
     out = {}
-    for path in sorted(SRC.glob('*.cpp')) + sorted(SRC.glob('*.h')):
+    paths = sorted(SRC.glob('*.cpp')) + sorted(SRC.glob('*.h'))
+    if sub:
+        paths += sorted(SRC.glob('*.h')) + sorted(SRC.glob('*/*.cpp')) + sorted(SRC.glob('*/*.h'))
+    pat = re.compile(r'\s*// 0x([0-9A-Fa-f]{6})') if sub else re.compile(r'// 0x([0-9A-Fa-f]{6})')
+    for path in paths:
         lines = path.read_text(errors='replace').split('\n')
+        cls = ''
         for i, line in enumerate(lines):
-            m = re.fullmatch(r'// 0x([0-9A-Fa-f]{6})', line.rstrip())
+            c = re.match(r'(?:class|struct)\s+(\w+)', line)
+            if c:
+                cls = c[1] + '::'
+            m = pat.fullmatch(line.rstrip())
             if not m:
                 continue
             text, k = '', i + 1
@@ -344,6 +359,8 @@ def labelled():
                 continue
             sig = Sig()
             sig.addr, sig.name = int(m[1], 16), d['name'].strip()
+            if sub and '::' not in sig.name and cls:
+                sig.name = cls + sig.name      # header decls carry no class prefix
             if sig.addr >= 0x847000:
                 continue                       # data, see statics()
             sig.static = 'static' in d['ret'].split()
@@ -386,10 +403,10 @@ def data_labels(map_path):
     data that code can write."""
     unit = {**{t: 1 for t in BYTES1}, **{t: 2 for t in BYTES2}, **POD, 'CResRef': 8, 'double': 8}
     pub, exe, ours = {}, {}, {}
-    for dec, rva in _publics(map_path).items():
+    for dec, rva in re.findall(r'^ [0-9a-f]{4}:[0-9a-f]{8}\s+(\?\w+@\S*)\s+([0-9a-f]{8})', Path(map_path).read_text(errors='replace'), re.M):
         m = re.match(r'\?(\w+)@(?:(\w+)@)?@[0-3]', dec)
-        if m:
-            pub[f'{m[2]}::{m[1]}' if m[2] else m[1]] = 0x400000 + rva
+        if m:                                  # one per source file that has its own copy
+            pub.setdefault(f'{m[2]}::{m[1]}' if m[2] else m[1], []).append(int(rva, 16))
     for path in sorted(SRC.glob('*.cpp')):
         for at, typ, name, dims in re.findall(
                 r'^// 0x(8[4-9A-F][0-9A-F]{4})\n(?:static )?((?!const|static|return)[\w ]+?[ *]+)(\w+(?:::\w+)?)'
@@ -399,7 +416,8 @@ def data_labels(map_path):
                 n *= int(d, 0) if d[0].isdigit() else 1
             if name in pub:
                 row = (name, unit.get(typ.strip(), 4) * n)
-                exe[int(at, 16)] = ours[pub[name]] = row
+                exe[int(at, 16)] = row
+                ours.update({va: row for va in pub[name]})
     return exe, ours
 
 
@@ -504,10 +522,10 @@ def ret_pop(path, va):
 
 
 @memo
-def signatures(exe_path, map_path):
+def signatures(exe_path, map_path, sub=False):
     """labelled() with our address and the bytes the callee pops filled in."""
     ours, out = our_functions(map_path), {}
-    for addr, sig in labelled().items():
+    for addr, sig in labelled(sub).items():
         cands = ours.get(sig.name.replace(' ', '')) or ours.get(sig.name + 'A') or []
         if len(cands) > 1:
             want = [_canon(p) for p in sig.params]
@@ -653,6 +671,8 @@ class World:
         self.reads, self.globals, self.freed, self.nameless, self.first = [], [], set(), set(), {}
         self.pe = pe
         self.sigs = signatures(exe_path, map_path)
+        if self.case['exe'] not in self.sigs:      # a sub-tier row (see labelled(sub))
+            self.sigs = {**self.sigs, **signatures(exe_path, map_path, True)}
         self.exe_path = exe_path
         uc = m.uc
         uc.mem_map(VT_LO, VT_SZ)
@@ -1129,7 +1149,7 @@ class World:
             label, _t, base = self.sh.object(k)
             off = v - base
             maps = (self.made.get(k) or (None, None))[1]
-            if self.side == 'ours' and off:
+            if self.side == 'ours' and off > 0:            # before the object there is no member
                 if maps is None:
                     maps = field_maps(_t, self.pdb)
                 if maps:
@@ -1461,7 +1481,7 @@ class World:
                 import lib_model
                 fields = lib_model.ACTION_FIELDS if t == 'CAIAction' else lib_model.AITYPE_FIELDS
                 blob = bytes(self.m.uc.mem_read(v, 0xD6 if t == 'CAIAction' else 0x3C))
-                return ' '.join(lib_model.decode(self.m, blob, fields))
+                return placed(' '.join(lib_model.decode(self.m, blob, fields)))
             if v and t in POD and named == 'stack' and p.startswith('const'):
                 return str(struct.unpack('<%di' % (POD[t] // 4), self.m.uc.mem_read(v, POD[t])))
             return named
@@ -1471,9 +1491,7 @@ class World:
             import lib_model
             fields = lib_model.ACTION_FIELDS if base == 'CAIAction' else lib_model.AITYPE_FIELDS
             text = ' '.join(lib_model.decode(self.m, struct.pack(f'<{len(vals)}I', *vals), fields))
-            for who in re.findall(r'(\S*)m_nLocationType=[01]\b', text):    # no rectangle: nobody sets it
-                text = re.sub(re.escape(who) + r'm_rect=\([^)]*\) ?', '', text)
-            return text
+            return placed(text)
         return ','.join(self.name(x) for x in vals)
 
     # -- imports ---------------------------------------------------------------
@@ -1493,14 +1511,14 @@ class World:
                     raise RuntimeError(f'world: import {_name} has no model')
             else:
                 act = (lambda _m, raw, _f=act: _f(self, raw))
-            self.m.stubs[magic] = {'name': name, 'conv': 'cdecl', 'nargs': n, 'hook_addr': magic,
+            self.m.stubs[magic] = {'name': {'SleepEx': 'Sleep'}.get(name, name), 'conv': 'cdecl', 'nargs': n, 'hook_addr': magic,
                                    'pop': 4 * n if conv == 'S' else 0, 'action': act}
         self.m.uc.mem_map(IAT_LO, 0x10000)
         if self.side == 'ours':                # our platform layer's own copies
             for name, at in platform_functions(self.case['map']).items():
                 if name in IMPORTS and at not in self.m.stubs:
                     _c, n, act = IMPORTS[name]
-                    self.m.add_stub({'name': name, 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': n,
+                    self.m.add_stub({'name': {'SleepEx': 'Sleep'}.get(name, name), 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': n,
                                      'pop': 0, 'action': lambda _m, raw, _f=act: _f(self, raw)})
 
     # -- the verdict -----------------------------------------------------------
@@ -1523,7 +1541,8 @@ class World:
             tag = self.log[addr]
             if self.side == 'orig':
                 self.sh.wrote.add((label, off))
-            exe_off = maps[1].get(off, off if (label, off) in self.sh.wrote else 0x100000 + off) \
+            # a byte our header leaves out keeps its offset where the original wrote one no member of ours owns
+            exe_off = maps[1].get(off, off if (label, off) in self.sh.wrote and off not in owned(maps) else 0x100000 + off) \
                 if self.side == 'ours' and maps else off
             parts = self.case['name'].split('::')
             if label.startswith('new#') or label == 'result' or label == 'this' and parts[-1] == parts[-2:][0]:
@@ -1532,10 +1551,10 @@ class World:
                     self.sh.written.add((label, off))
                 elif not now and not tag and (label, exe_off) not in self.sh.written:
                     continue
-            if tag and tag[0] == '""' and (label.startswith('new#') or label == 'this' and parts[-1] == parts[-2:][0]):
-                continue                       # a string just made
             if tag and tag[0][:1] in 'i"' and not self.may_point(_t, exe_off - tag[1]):
                 tag = None                     # characters that look like an address
+            if tag and tag[0] == '""' and (label.startswith('new#') or label == 'this' and parts[-1] == parts[-2:][0]):
+                continue                       # a string just made
             if tag and tag[0][:1] == '&' and self.small(_t, exe_off - tag[1]):
                 tag = None                     # a byte or a word holds no address
             if plain is True or label in plain and not (tag and tag[0][:7] == 'vtable '):   # a file image: only numbers
@@ -1649,11 +1668,12 @@ def _i_inflate(w, a):
 
 def _i_profile(w, a):
     """An ini text: drawn by section and key; the default when it is empty."""
-    names = [w.lib.chars(x).decode('latin-1') for x in a[:3]]
-    text = w.sh.text(f'ini<{names[0]}.{names[1]}>') or names[2].encode('latin-1')
+    names = [w.lib.chars(x).decode('latin-1') if x else None for x in (*a[:3], a[5])]
+    text = w.sh.text(f'ini<{names[0]}.{names[1]}>') or (names[2] or '').encode('latin-1')
     text = text[:max(a[4] - 1, 0)]
+    w.touch(a[3])
     w.lib.write_text(a[3], text)
-    return len(text), [*names, hex(a[4])]
+    return len(text), [*map(str, names), hex(a[4])]
 
 
 def _i_ptin(w, a):
@@ -1687,7 +1707,6 @@ IMPORTS = {
     'PtInRect': ('S', 3, _i_ptin), 'IsRectEmpty': ('S', 1, _i_isempty),
     'EqualRect': ('S', 2, lambda w, a: (int(_rect(w, a[0]) == _rect(w, a[1])), None)),
     '_Mtx_lock': ('C', 1, _i_quiet), '_Mtx_unlock': ('C', 1, _i_quiet),
-    'EnterCriticalSection': ('S', 1, _i_quiet), 'LeaveCriticalSection': ('S', 1, _i_quiet),
     'InterlockedIncrement': ('S', 1, _i_quiet), 'InterlockedDecrement': ('S', 1, _i_quiet),
     'memset': ('C', 3, lambda w, a: w.reached(a[0]).c_memset(w.m, a)),
     'memcpy': ('C', 3, lambda w, a: w.reached(a[0], a[1]).c_memcpy(w.m, a)),
@@ -1707,7 +1726,6 @@ IMPORTS = {
     'iwd2r_rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
     'FindFirstFileA': ('S', 2, lambda w, a: (w.sh.set.get(f'FindFirstFileA#{w.next("find")}', 0xFFFFFFFF), None)), 'FindClose': ('S', 1, _i_quiet),
     'HeapFree': ('S', 3, _i_quiet), 'free': ('C', 1, _i_quiet),
-    'SleepEx': ('S', 2, lambda w, a: (0, None)), 'Sleep': ('S', 1, lambda w, a: (0, None)),
     'ReleaseSemaphore': ('S', 3, lambda w, a: (1, [a[1]])), 'WaitForSingleObject': ('S', 2, lambda w, a: (0, None)),
     'SetThreadPriority': ('S', 2, lambda w, a: (1, [_s32(a[1])])), 'GetCurrentThread': ('S', 0, lambda w, a: (0xFFFFFFFE, None)),
     'SetEvent': ('S', 1, lambda w, a: (1, None)), 'ResetEvent': ('S', 1, lambda w, a: (1, None)),
@@ -1717,25 +1735,34 @@ IMPORTS = {
     'InitializeCriticalSection': ('S', 1, _i_quiet), 'DeleteCriticalSection': ('S', 1, _i_quiet),
     'EnterCriticalSection': ('S', 1, _i_quiet), 'LeaveCriticalSection': ('S', 1, _i_quiet),
     'lstrcpynA': ('S', 3, lambda w, a: _i_lstrcpyn(w, a)),
-    'strpbrk': ('C', 2, lambda w, a: _i_strpbrk(w, a)),
     '_libm_sse2_cos_precise': ('C', 0, lambda w, a: _i_sse(w, 'cos')), '_libm_sse2_sin_precise': ('C', 0, lambda w, a: _i_sse(w, 'sin')),
     '_libm_sse2_sqrt_precise': ('C', 0, lambda w, a: _i_sse(w, 'sqrt')), '_libm_sse2_atan_precise': ('C', 0, lambda w, a: _i_sse(w, 'atan')),
-    'malloc': ('C', 1, lambda w, a: (w.m._bump(a[0]), None)), 'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'tick#{w.next("tick")}'), None)),
     'fclose': ('C', 1, lambda w, a: (0, [w.name(a[0])])),
-    'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
+    'getenv': ('C', 1, lambda w, a: (0, None)),
     'GetPrivateProfileIntA': ('S', 4, lambda w, a: (w.sh.number('ini<%s>' % '.'.join(w.lib.chars(x).decode('latin-1') for x in a[:2])),
                                                     [w.lib.chars(a[0]).decode('latin-1'), w.lib.chars(a[1]).decode('latin-1'), hex(a[2])])),
-    'Sleep': ('S', 1, lambda w, a: (0, [hex(a[0])])),
+    'Sleep': ('S', 1, lambda w, a: (0, [hex(a[0])])), 'SleepEx': ('S', 2, lambda w, a: (0, [hex(a[0])])),   # ours sleeps by SleepEx
     'strpbrk': ('C', 2, lambda w, a: (next((a[0] + i for i, c in enumerate(w.lib.chars(a[0])) if c in w.lib.chars(a[1])), 0), None)),
     'CloseHandle': ('S', 1, _i_quiet), 'IsDBCSLeadByte': ('S', 1, _i_quiet),
     'malloc': ('C', 1, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),   # our strings' buffers
+    'realloc': ('C', 2, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
+    'HeapReAlloc': ('S', 4, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
+    'TlsGetValue': ('C', 1, lambda w, a: (0x15080000, None)),   # the CRT's errno slot
+    'TlsSetValue': ('C', 2, _i_quiet),
+    '_Mtx_trylock': ('C', 1, lambda w, a: (1, None)),
+    'CreateFileA': ('S', 7, lambda w, a: (0xFFFFFFFF, None)),   # INVALID_HANDLE_VALUE: no real files
+    # our CRT is static too; errno/console support calls of its read/write/tell
+    'SetLastError': ('S', 1, _i_quiet), 'GetLastError': ('S', 0, _i_quiet),
+    'GetFileType': ('S', 1, _i_quiet), 'GetConsoleMode': ('S', 2, _i_quiet),
+    # UCRT file functions ours imports; no real files exist -> -1 like the exe's own CRT
+    '_open': ('C', 2, lambda w, a: (0xFFFFFFFF, None)), '_close': ('C', 1, lambda w, a: (0xFFFFFFFF, None)),
+    '_write': ('C', 3, lambda w, a: (0xFFFFFFFF, None)), '_read': ('C', 3, lambda w, a: (0xFFFFFFFF, None)),
+    '_lseek': ('C', 3, lambda w, a: (0xFFFFFFFF, None)), '_tell': ('C', 1, lambda w, a: (0xFFFFFFFF, None)),
     'HeapAlloc': ('S', 3, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
     'GetProcessHeap': ('S', 0, lambda w, a: (1, None)),
     'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'GetTickCount#{w.next("GetTickCount")}') & 0xFFFFFFFF, None)),
     'GetSystemDefaultLangID': ('S', 0, lambda w, a: (w.sh.number(f'GetSystemDefaultLangID#{w.next("GetSystemDefaultLangID")}') & 0xFFFF, None)),
-    'InitializeCriticalSection': ('S', 1, _i_quiet), 'DeleteCriticalSection': ('S', 1, _i_quiet),
     'InflateRect': ('S', 3, _i_inflate), 'InvalidateRect': ('S', 3, _i_quiet),
-    'WritePrivateProfileStringA': ('S', 4, lambda w, a: (1, ['"%s"' % w.lib.chars(x).decode('latin-1') if x else 'NULL' for x in a])),
     'GetPrivateProfileStringA': ('S', 6, _i_profile),
     'abs': ('C', 1, lambda w, a: (abs(_s32(a[0])), None)),
     'GetCurrentThreadId': ('S', 0, lambda w, a: (1, None)),
@@ -1818,20 +1845,50 @@ EXE_VTABLES = {                                # the messages by their type and 
 }
 
 
+def placed(text):
+    """A decoded action or object type without the places its location type
+    leaves unset: a point has a centre and a radius, a rectangle a rectangle
+    (0x40B6E0)."""
+    for who, kind in re.findall(r'(\S*)m_nLocationType=(-?\d+)', text):
+        for f in () if kind == '1' else (r'm_ptCenter=\([^)]*\)', r'm_nRadius=\S+'):
+            text = re.sub(r'(?<!\S)' + re.escape(who) + f + ' ?', '', text)
+        if kind != '2':
+            text = re.sub(r'(?<!\S)' + re.escape(who) + r'm_rect=\([^)]*\) ?', '', text)
+    return text.strip()
+
+
+OWNED = {}
+
+
+def owned(maps):
+    """The exe bytes some byte of our layout stands for."""
+    if id(maps) not in OWNED:
+        OWNED[id(maps)] = (maps, set(maps[1].values()))
+    return OWNED[id(maps)][1]
+
+
 @memo
 def constructed(path):
     """{vtable of the original: class}: what each labelled constructor stores last."""
     md, read = exe_code(path)
     out = {}
     for va, sig in sorted(labelled().items()):
-        if not sig.cls or sig.name.split('::')[-1] != sig.cls.split('::')[-1]:
-            continue
-        last = None
+        if not sig.cls or sig.name.split('::')[-1] != sig.cls.split('::')[-1] or not is_virtual(sig.cls):
+            continue                           # without a vtable of its own the first word is its first member's
+        last, this = None, {'ecx'}             # the registers that hold the object, not a member
         for ins in md.disasm(read(va, extent(va)), va):
-            m = re.fullmatch(r'dword ptr \[e..\], (0x[0-9a-f]+)', ins.op_str) if ins.mnemonic == 'mov' else None
-            if m and 0x847000 <= int(m[1], 16) < 0x8A6000 and int(m[1], 16) % 4 == 0 and \
-                    0x401000 <= struct.unpack('<I', read(int(m[1], 16), 4))[0] < 0x847000:
-                last = int(m[1], 16)
+            m = re.fullmatch(r'dword ptr \[(e..)\], (0x[0-9a-f]+)', ins.op_str) if ins.mnemonic == 'mov' else None
+            m = m if m and m[1] in this else None
+            to = ins.op_str.split(', ')
+            if ins.mnemonic == 'mov' and to[-1] in this and len(to[0]) == 3:
+                this.add(to[0])
+            elif ins.mnemonic not in ('push', 'cmp', 'test'):
+                this.discard(to[0])
+            if ins.mnemonic == 'call':
+                this -= {'eax', 'ecx', 'edx'}
+            if m and 0x847000 <= int(m[2], 16) < 0x8A6000 and int(m[2], 16) % 4 == 0 and \
+                    0x401000 <= struct.unpack('<I', read(int(m[2], 16), 4))[0] < 0x847000:
+                last = int(m[2], 16)
             if ins.mnemonic == 'ret':
                 break
         if last:
@@ -1918,15 +1975,6 @@ def _i_sscanf(w, a):                           # numbers only
     return n, None
 
 
-def _i_profile(w, a):                          # section, key, default, buffer, size, file
-    section, key, other, _b, _n, path = [w.lib.chars(x) if x else None for x in (*a[:3], 0, 0, a[5])]
-    text = w.sh.text(f'profile#{w.next("profile")}') or other or b''
-    text = text[:max(0, a[4] - 1)]
-    w.touch(a[3])
-    w.m.uc.mem_write(a[3], text + b'\0')
-    return len(text), [section, key, other, a[4], path]
-
-
 def _i_lstrcpyn(w, a):
     w.lib.write_text(a[0], w.lib.chars(a[1])[:max(0, a[2] - 1)])
     return a[0], None
@@ -2001,7 +2049,10 @@ PANEL_ID = re.compile(r'\.Get(?:Panel|Control)\((0x[0-9a-f]+)\)\.m_nID$')
 RUN_VIRTUAL = re.compile(r'::(GetSelectedCharacter|GetManager)$')
 
 # the original's own copies of C library functions
-EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E7B99: 'sscanf', 0x7E8317: 'sprintf', 0x7E7B8E: 'atol'}
+EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E7B99: 'sscanf', 0x7E8317: 'sprintf', 0x7E7B8E: 'atol',
+           0x7E9772: 'malloc', 0x7EA296: 'realloc',   # music/sound.cpp defaultMalloc/defaultRealloc thunks
+           0x7FA5A2: '_tell', 0x7F0A45: '_lseek', 0x7F0659: '_write', 0x7F0DE8: '_read',
+           0x7F5436: '_open', 0x7F01BB: '_close'}   # soundOpenData/soundWriteData/... CRT thunks
 
 # RemoveAt of the original's CList templates
 LIST_REMOVE_AT = (0x727D50,)
@@ -2162,7 +2213,7 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
     if side == 'orig':
         _NOW['exe_path'] = exe_path
     table = dict(table, map=map_path, pe_ours=ours_pe)
-    sig = signatures(exe_path, map_path)[table['exe']]
+    sig = signatures(exe_path, map_path).get(table['exe']) or signatures(exe_path, map_path, True)[table['exe']]
     ret_size = World.sret(sig.ret)
     dwords = sum(stack_dwords(p) for p in sig.params) + (ret_size is not None)
     args = [(f'a{i}', blk_alloc(4), 4, 'val') for i in range(dwords)]
@@ -2292,7 +2343,7 @@ def search(argv):
     report = {}
     for text in args.addrs:
         va = int(text, 16)
-        sig = sigs[va]
+        sig = sigs[va] if va in sigs else signatures(str(run.DEFAULT_ORIG), map_path, True)[va]
         table = run.load_case(cases[va].stem, cases[va]).CASE if va in cases else None
         if not {'chitin_ours', 'base_ours'} <= set((table or {}).get('extra') or ()):     # none, or one written by hand
             table = case(va, sizes[va], sig.cls if sig.thiscall else None, sig.name)
