@@ -382,7 +382,7 @@ CScreenStore::~CScreenStore()
     m_cResStore = "";
     m_cResBag = "";
 
-    DestroyGroupItems(TRUE);
+    DestroyGroupItems(FALSE);
 
     // NOTE: Uninlie.
     DestroySpellItems();
@@ -7868,9 +7868,9 @@ void CUIControlButtonStoreStoreSpell::OnRButtonClick(CPoint pt)
     switch (m_pPanel->m_nID) {
     case 5:
         nIndex = pStore->m_nTopSpellItem + m_nID - 8;
-        pos = pStore->m_lGroupItems.FindIndex(nIndex);
+        pos = pStore->m_lSpellItems.FindIndex(nIndex);
         if (pos != NULL) {
-            pItem = pStore->m_lGroupItems.GetAt(pos);
+            pItem = pStore->m_lSpellItems.GetAt(pos);
             pStore->m_cResInfoSpell = pItem->m_cResSpell;
             pStore->SummonPopup(14);
         }
@@ -8308,6 +8308,10 @@ BOOL CUIControlButtonStoreRequesterItem::Render(BOOL bForce)
 
     CVidMode* pVidMode = g_pBaldurChitin->GetCurrentVideoMode();
 
+    if (m_resRef == "") {
+        return FALSE;
+    }
+
     // NOTE: Uninline.
     vcIcon.SetResRef(m_resRef, m_pPanel->m_pManager->m_bDoubleSize, TRUE, TRUE);
 
@@ -8339,9 +8343,6 @@ BOOL CUIControlButtonStoreRequesterItem::Render(BOOL bForce)
     if (m_size.cy > nHeight) {
         y += (m_size.cy - nHeight) / 2;
     }
-
-    CSize iconSize;
-    vcIcon.GetCurrentFrameSize(iconSize, FALSE);
 
     CRect rFrame(x, y, x + nWidth, y + nHeight);
 

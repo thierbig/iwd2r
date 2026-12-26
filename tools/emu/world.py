@@ -1317,7 +1317,8 @@ class World:
                 self.m.uc.emu_stop()
                 return 0, None
             if sig.name == 'CUtil::UtilAssert':
-                self.m.terminated = ('assert', [])
+                # what went before counts too: a set that stops here still compares its calls
+                self.m.terminated = ('assert', [f'{c[0]}{c[1]}' for c in self.m.calls if not c[3]])
                 self.m.uc.emu_stop()
                 return 0, None
             if pop and pop // 4 != want:

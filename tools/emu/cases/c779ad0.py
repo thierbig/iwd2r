@@ -3,6 +3,7 @@
 4 sets, found by the search in that module; they reach 4 of the 4
 basic blocks of the original.
 Every block is reached.
+Without the fix the function does not exist in our build, and the case fails.
 """
 import world
 

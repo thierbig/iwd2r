@@ -901,3 +901,9 @@ CProjectorSubtitlesLine* CProjectorSubtitles::LoadLines(CResRef cMovie, int* pnC
 
     return pLines;
 }
+
+// 0x49FC40
+BOOL CBaldurProjector::StopMusic()
+{
+    return TRUE;
+}
