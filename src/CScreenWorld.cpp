@@ -107,7 +107,7 @@ CScreenWorld::CScreenWorld()
     m_pVirtualKeys[42] = CKeyInfo(VK_UP, 0, 0);
     m_pVirtualKeys[43] = CKeyInfo(VK_RIGHT, 0, 0);
     m_pVirtualKeys[44] = CKeyInfo(VK_DOWN, 0, 0);
-    m_pVirtualKeys[45] = CKeyInfo(VK_PRINT, -1, 0);
+    m_pVirtualKeys[45] = CKeyInfo(0x2A, -1, 0); // VK_PRINT
     m_pVirtualKeys[46] = CKeyInfo(VK_INSERT, -1, 0);
     m_pVirtualKeys[47] = CKeyInfo(VK_DELETE, 0, 0);
     m_pVirtualKeys[48] = CKeyInfo(VK_NUMPAD0, -1, 0);
