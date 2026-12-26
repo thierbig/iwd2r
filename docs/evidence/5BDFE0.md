@@ -2,7 +2,7 @@
 address: 0x5BDFE0
 name: CInfGame_B3AUTO_005bdfe0
 kind: trace
-trace_source: emu c5bdfe0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:e61dea94796f sets=9 equal=9
+trace_source: emu c5bdfe0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:813fb93421e69568f74519814bdef6dd2b03cbd09aac700fa0dcc5cd7e90d80f at:42cc785de1bc sets=15 equal=15
 ghidra_version: 12.1.4
 ---
 
@@ -403,6 +403,12 @@ The party member a Decode object picks: 1 the lowest level (a tie: the lower cla
 - `draw-6`: EQUAL
 - `draw-7`: EQUAL
 - `draw-8`: EQUAL
+- `draw-9`: EQUAL
+- `draw-10`: EQUAL
+- `draw-11`: EQUAL
+- `draw-12`: EQUAL
+- `draw-13`: EQUAL
+- `draw-14`: EQUAL
 
 Case module: tools/emu/cases/c5bdfe0.py
 
