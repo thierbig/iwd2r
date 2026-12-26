@@ -1659,14 +1659,14 @@ class World:
                     raise RuntimeError(f'world: import {_name} has no model')
             else:
                 act = (lambda _m, raw, _f=act: _f(self, raw))
-            self.m.stubs[magic] = {'name': {'SleepEx': 'Sleep', '__stdio_common_vfprintf': 'fprintf'}.get(name, name), 'conv': 'cdecl', 'nargs': n, 'hook_addr': magic,
+            self.m.stubs[magic] = {'name': {'SleepEx': 'Sleep', 'timeGetTime': 'GetTickCount', '__stdio_common_vfprintf': 'fprintf'}.get(name, name), 'conv': 'cdecl', 'nargs': n, 'hook_addr': magic,
                                    'pop': 4 * n if conv == 'S' else 0, 'action': act}
         self.m.uc.mem_map(IAT_LO, 0x10000)
         if self.side == 'ours':                # our platform layer's own copies
             for name, at in platform_functions(self.case['map']).items():
                 if name in IMPORTS and at not in self.m.stubs:
                     _c, n, act = IMPORTS[name]
-                    self.m.add_stub({'name': {'SleepEx': 'Sleep'}.get(name, name), 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': n,
+                    self.m.add_stub({'name': {'SleepEx': 'Sleep', 'timeGetTime': 'GetTickCount'}.get(name, name), 'kind': 'code', 'addr': at, 'conv': 'cdecl', 'nargs': n,
                                      'pop': 0, 'action': lambda _m, raw, _f=act: _f(self, raw)})
 
     # -- the verdict -----------------------------------------------------------
@@ -1938,6 +1938,7 @@ IMPORTS = {
     'HeapAlloc': ('S', 3, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),
     'GetProcessHeap': ('S', 0, lambda w, a: (1, None)),
     'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'GetTickCount#{w.next("GetTickCount")}') & 0xFFFFFFFF, None)),
+    'timeGetTime': ('S', 0, lambda w, a: (w.sh.number(f'GetTickCount#{w.next("GetTickCount")}') & 0xFFFFFFFF, None)),      # the same clock
     'GetSystemDefaultLangID': ('S', 0, lambda w, a: (w.sh.number(f'GetSystemDefaultLangID#{w.next("GetSystemDefaultLangID")}') & 0xFFFF, None)),
     'InflateRect': ('S', 3, _i_inflate), 'InvalidateRect': ('S', 3, _i_quiet),
     'GetPrivateProfileStringA': ('S', 6, _i_profile),
