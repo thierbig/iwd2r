@@ -506,6 +506,8 @@ void CUIControlScrollBar::TimerAsynchronousUpdate(BOOLEAN bInside)
             return;
         }
     }
+
+    CUIControlBase::TimerAsynchronousUpdate(bInside);
 }
 
 // -----------------------------------------------------------------------------
