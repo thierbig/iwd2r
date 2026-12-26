@@ -1,13 +1,13 @@
 # The functions counted as not recovered
 
-The recovery count finds 1,115 functions of the original without a counterpart in `src/`. This is what they are, read on 2026-12-26.
+The recovery count finds 1,113 functions of the original without a counterpart in `src/`. This is what they are, read on 2026-12-26.
 A row stands for all functions of the same shape; the address is the first one. The sorting was read, not run: a wrong row is worth an issue.
 
 | Group | Functions | What it means |
 |---|---|---|
-| Missing | 3 | Behaviour of the original that iwd2r does not have. |
+| Missing | 2 | Behaviour of the original that iwd2r does not have. |
 | Multiplayer | 94 | Only runs in a network game; iwd2r is single player ([ADR 2](adr/0002-single-player-only.md)). |
-| Already in our source | 48 | Written, but without the address label the recovery count looks for. |
+| Already in our source | 47 | Written, but without the address label the recovery count looks for. |
 | Written inside its caller | 88 | The original calls a helper; ours has the same steps in the caller. |
 | Compiler and library code | 882 | Container templates, string helpers, deleting destructors, static initialisers. Our toolchain makes its own. |
 
@@ -17,7 +17,6 @@ A row stands for all functions of the same shape; the address is the first one. 
 |---|---|---|---|
 | 0x6FD9F0 | 1 | 6386 | CGameSprite::DebugDump override (vtable 0x85BDD4 slot 0x30, dispatched from debug console 0x77C037-0x77C041); ours has no override so captured-creature dumps hit the empty base src/CGameObject.cpp:228 |
 | 0x7BE5A0 | 1 | 1239 | exe 3d-accelerated PrintSurfaceToBmp variant reading the OpenGL frame buffer, called from CVidInf::PrintSurfaceToBmp 0x79EC20 when m_bIs3dAccelerated; ours refuses 3d mode by spec 4.3 and returns FALSE/NULL data there, so the behaviour is deliberately absent |
-| 0x4B34F0 | 1 | 835 | deleting dtor of the opcode-53 CGameEffectAnimationChange: exe restores the saved original animation (effect+0x18C) via SetAnimationType 0x6A1800 + UnequipAll 0x71B460/EquipAll 0x71B5E0 + searchmap Remove/Add 0x548020/0x547E60 + JumpToPoint/SetIdleSequence on GetShare'd target, guarded by CGameObjectArray type bytes 0x851870/0x851871; ours has the class (src/CGameEffect.h:763) and saves field_18C in ApplyEffect (src/CGameEffect.cpp:9009 "the animation to go back to") but no dtor/OnRemove override ever reads it back (CGameEffectList.cpp:92 delete path), so a timed animation change never reverts on expiry |
 
 ## Multiplayer
 
@@ -132,7 +131,6 @@ A row stands for all functions of the same shape; the address is the first one. 
 | 0x7B0B20 | 1 | 205 | ours marks and spells ~CVidMosaic |
 | 0x421820 | 1 | 202 | exe IsSupportedOS; ours documents its deliberate removal with the OS version check |
 | 0x55D2E0 | 1 | 190 | ours declares and defines ~CGameAnimationType84EEB8 |
-| 0x45B890 | 1 | 154 | CMessageSetVariable seven-arg ctor (vtable 0x84882c), called by the TriggerSetGlobal arm 0x45A265; in tree per task-84j evidence. |
 | 0x766690 | 1 | 148 | ~CObjectMarker, marked in ours. |
 | 0x429720 | 1 | 145 | ~CBaldurMessage, marked in ours (Task 224 confirmed with an emu case). |
 | 0x4F6FC0 | 1 | 137 | ~CMessageColorUpdate, marked 0x4F6FC0 in ours. |

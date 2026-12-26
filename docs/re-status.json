@@ -11,17 +11,17 @@
     }
   },
   "recovered": {
-    "functions": 7788,
-    "bytes": 3628777
+    "functions": 7790,
+    "bytes": 3629766
   },
   "verified": {
-    "functions": 7540,
-    "bytes": 3415243,
+    "functions": 7612,
+    "bytes": 3480519,
     "by_kind": {
       "oracle": 554,
       "replay": 314,
       "trace": 213,
-      "emu": 6459
+      "emu": 6531
     }
   },
   "scenarios": [
