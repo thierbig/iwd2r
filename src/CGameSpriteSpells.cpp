@@ -34,7 +34,6 @@ BOOLEAN CGameSpriteSpellList::Add(const UINT& nID, const unsigned int& a2, const
             // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
             // __LINE__: 26483
             UTIL_ASSERT(FALSE);
-            return FALSE;
         }
 
         m_List[nIndex].field_4 = v1;
