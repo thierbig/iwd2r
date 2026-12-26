@@ -1,8 +1,9 @@
 ---
 address: 0x4BBCB0
 name: CGameEffect_opcode_141_2
+kind: trace
+trace_source: emu c4bbcb0 orig:0 ours:0 at:0000000 sets=0 equal=0
 exemption: "visual only; needs a sprite in an area; tested in tests/test_visual_projectiles.cpp [visualprojectile]"
-kind: read-only
 ghidra_version: 12.1.4
 ---
 
