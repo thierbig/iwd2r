@@ -3153,8 +3153,8 @@ void CScreenWorld::UpdateContainerStatus(LONG nContainerId, SHORT nSlotNum)
                 for (INT nButtonID = 0; nButtonID <= 9; nButtonID++) {
                     pPanel->GetControl(nButtonID)->InvalidateRect();
                 }
-            } else if (nSlotNum >= 0 && nSlotNum <= 9) {
-                CUIControlBase* pControl = pPanel->GetControl(nSlotNum);
+            } else if (nIndex >= 0 && nIndex <= 9) {
+                CUIControlBase* pControl = pPanel->GetControl(nIndex);
 
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenWorld.cpp
                 // __LINE__: 4044
