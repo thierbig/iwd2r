@@ -9601,6 +9601,7 @@ void CGameSprite::UnmarshalScripts()
     sFileName = m_baseStats.m_scriptTeam;
     if (sFileName != "") {
         m_teamScript = new CAIScript(CResRef(sFileName));
+        field_4FFC = m_teamScript->m_cResRef;
         if (m_teamScript->IsEmpty()) {
             delete m_teamScript;
             m_teamScript = NULL;
