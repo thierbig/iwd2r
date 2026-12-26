@@ -103,6 +103,11 @@ int iwd2r_main(int argc, char** argv)
     platform::present::SetFilter(scaleFilter);
     platform::present::SetSharpness(sharpen);
 
+    // Program Options/Fit Menus (1, the default, or 0): the 800x600 screens
+    // fill the window's height (ScreenLayout.h). Needs the gpu presenter and
+    // a Scale Filter other than nearest.
+    iwd2r::SetFitMenus(GetPrivateProfileIntA("Program Options", "Fit Menus", 1, ".\\Icewind2.ini") != 0);
+
     // Program Options/Text Renderer (classic, the default, or scalable) and
     // Text Font Scale (0.5 to 2, default 1): scalable draws the text with
     // TrueType faces at window resolution over the presented frame

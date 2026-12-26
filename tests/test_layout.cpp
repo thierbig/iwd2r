@@ -347,13 +347,28 @@ TEST_CASE("the stone is one frame along the screen's edges", "[layout]")
 
     // The world screen's bottom panels at (128, 1152) and (240, 1040).
     p = ComposeWorld(art, 1280, 720, 128, 1152);
-    CHECK(of(p, 0, 500) >> 20 == 1);
-    CHECK(of(p, 1279, 719) == from(2, 112, 87, 743));
+    CHECK(of(p, 0, 500) == from(1, 112, 0, 84 + 380));
+    CHECK(of(p, 1279, 719) == from(2, 112, 111, 683));
+    // Two bands of 120 on each side, from the mosaics' first column to their
+    // last.
     p = ComposeWorld(art, 1280, 720, 240, 1040);
-    CHECK(of(p, 205, 600) >> 20 == 5);
-    CHECK(of(p, 239, 600) == from(1, 112, 111, 84 + 480));
-    CHECK(of(p, 239, 660) >> 20 == 4);
-    CHECK(of(p, 1040, 600) == from(2, 112, 0, 84 + 480));
+    for (const int x : { 0, 120 }) {
+        CHECK(of(p, x, 600) == from(1, 112, 0, 84 + 480));
+        CHECK(of(p, x + 119, 600) == from(1, 112, 111, 84 + 480));
+        CHECK(of(p, 1040 + x, 600) == from(2, 112, 0, 84 + 480));
+        CHECK(of(p, 1040 + x + 119, 600) == from(2, 112, 111, 84 + 480));
+    }
+    CHECK(of(p, 0, 119) == from(1, 112, 0, 683)); // the rows go on upwards
+
+    // A UI as high as the picture: bands only, one at 16:9 and three at 21:9.
+    p = Compose(art, 1067, 600, { 133, 0, 933, 600 });
+    CHECK(of(p, 0, 0) == from(1, 112, 0, 84));
+    CHECK(of(p, 132, 599) == from(1, 112, 111, 683));
+    CHECK(of(p, 933, 0) == from(2, 112, 0, 84));
+    CHECK(of(p, 1066, 599) == from(2, 112, 111, 683));
+    p = Compose(art, 1434, 600, { 317, 0, 1117, 600 });
+    CHECK(of(p, 106, 5) == from(1, 112, 0, 89));
+    CHECK(of(p, 316, 5) == from(1, 112, 110, 89)); // a little narrower: between two columns
 
     // Sizes with little or no room beside the UI, odd ones too.
     for (const auto& [w, h] : std::vector<std::pair<int, int>> { { 800, 600 }, { 1067, 600 }, { 1281, 721 }, { 1040, 800 }, { 1280, 1024 }, { 3440, 1440 }, { 7680, 4320 } }) {
@@ -363,6 +378,37 @@ TEST_CASE("the stone is one frame along the screen's edges", "[layout]")
         const Picture q = Compose(art, w, h, { x, y, x + 800, y + 600 });
         CHECK(q.pixels.size() == static_cast<size_t>(w) * h);
         CHECK(ComposeWorld(art, w, h, x, x + 800).pixels.size() == static_cast<size_t>(w) * h);
+    }
+}
+
+TEST_CASE("the 800x600 screens fit the window", "[layout]")
+{
+    struct Size {
+        int width;
+        int height;
+        int world;
+        float scale;
+        RECT frame;
+    };
+    // 2560x1440, 1920x1080, 3440x1440, 2560x1600 and 1280x1024.
+    for (const Size& s : std::vector<Size> {
+             { 1280, 720, 2, 2.4f, { 107, 60, 1174, 660 } },
+             { 1920, 1080, 1, 1.8f, { 427, 240, 1494, 840 } },
+             { 1720, 720, 2, 2.4f, { 143, 60, 1577, 660 } },
+             { 1280, 800, 2, 1600 / 600.0f, { 160, 100, 1120, 700 } },
+             { 1280, 1024, 1, 1.6f, { 240, 192, 1040, 832 } },
+         }) {
+        INFO(s.width << "x" << s.height);
+        const iwd2r::ScreenLayout l = iwd2r::ComputeScreenLayout(s.width, s.height, s.world, s.world);
+        const iwd2r::FittedUi f = iwd2r::FitFullUi(l);
+        CHECK(f.scale == s.scale);
+        CHECK(f.frame.left == s.frame.left);
+        CHECK(f.frame.top == s.frame.top);
+        CHECK(f.frame.right == s.frame.right);
+        CHECK(f.frame.bottom == s.frame.bottom);
+        // Up to the window's edges.
+        CHECK((f.frame.right - f.frame.left) * f.scale >= s.width * s.world - 0.01f);
+        CHECK((f.frame.bottom - f.frame.top) * f.scale >= s.height * s.world - 0.01f);
     }
 }
 

@@ -1,12 +1,15 @@
 #include "ScreenLayout.h"
 
 #include "CBaldurChitin.h"
+#include "CBaldurProjector.h"
 #include "CInfinity.h"
 #include "CScreenWorld.h"
 #include "CVidMosaic.h"
+#include "platform/present.h"
 #include "platform/window.h"
 #include "render/stone_frame.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cctype>
 #include <climits>
@@ -205,6 +208,12 @@ namespace {
     {
         static int scale = 1;
         return scale;
+    }
+
+    bool& FitMenus()
+    {
+        static bool fit = false;
+        return fit;
     }
 
     int& ResolvedWorldScale()
@@ -428,6 +437,50 @@ std::vector<platform::compose::Region> RegionsFor(const ScreenLayout& l, ScreenK
     return regions;
 }
 
+void SetFitMenus(bool fit)
+{
+    FitMenus() = fit;
+}
+
+FittedUi FitFullUi(const ScreenLayout& l)
+{
+    const LONG width = l.screenWidth * l.worldScale;
+    const LONG height = l.screenHeight * l.worldScale;
+    LONG shownWidth = kUiWidth;
+    LONG shownHeight = kUiHeight;
+    FittedUi f;
+    // The columns or rows beside the UI, rounded up: the last one may be cut.
+    if (height * kUiWidth <= width * kUiHeight) {
+        f.scale = static_cast<float>(height) / kUiHeight;
+        shownWidth = std::min<LONG>((width * kUiHeight + height - 1) / height, l.screenWidth);
+    } else {
+        f.scale = static_cast<float>(width) / kUiWidth;
+        shownHeight = std::min<LONG>((height * kUiWidth + width - 1) / width, l.screenHeight);
+    }
+    const LONG left = l.fullUiRect.left - (shownWidth - kUiWidth) / 2;
+    const LONG top = l.fullUiRect.top - (shownHeight - kUiHeight) / 2;
+    f.frame = { left, top, left + shownWidth, top + shownHeight };
+    return f;
+}
+
+namespace {
+
+    bool MenusFitted(const ScreenLayout& l)
+    {
+        return FitMenus()
+            && platform::present::ActiveBackend() == platform::present::BackendKind::Gpu
+            && platform::present::CurrentFilter() != platform::present::Filter::Nearest
+            && !IsOriginalResolution(l.screenWidth, l.screenHeight);
+    }
+
+}
+
+RECT FullUiView()
+{
+    const ScreenLayout& l = Current();
+    return MenusFitted(l) ? FitFullUi(l).frame : MakeRect(0, 0, l.screenWidth, l.screenHeight);
+}
+
 std::vector<platform::compose::Region> CurrentRegions(SIZE window)
 {
     const ScreenLayout& l = Current();
@@ -449,6 +502,19 @@ std::vector<platform::compose::Region> CurrentRegions(SIZE window)
         } else {
             viewportBottom = CInfinity::stru_8E79B8.bottom;
         }
+    }
+    // A movie's subtitles are laid out for the whole frame.
+    if (kind == SCREEN_FULL_UI && MenusFitted(l)
+        && (g_pBaldurChitin == NULL || g_pBaldurChitin->pActiveEngine != g_pBaldurChitin->m_pEngineProjector)) {
+        const FittedUi f = FitFullUi(l);
+        const LONG width = l.screenWidth * l.worldScale;
+        const LONG height = l.screenHeight * l.worldScale;
+        const LONG x = (window.cx - width) / 2;
+        const LONG y = (window.cy - height) / 2;
+        return { platform::compose::Region { f.frame, { x, y, x + width, y + height }, f.scale, true } };
+    }
+    if (l.worldUiScale == l.worldScale && l.fullUiScale == l.worldScale) {
+        return {};
     }
     return RegionsFor(l, kind, viewportBottom, window);
 }

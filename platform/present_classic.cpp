@@ -101,7 +101,7 @@ namespace {
                 px = static_cast<float>(ow) / static_cast<float>(ww);
                 py = static_cast<float>(oh) / static_cast<float>(wh);
             }
-            const float s = static_cast<float>(region.scale);
+            const float s = region.scale;
             const SDL_FRect dst = { static_cast<float>(region.window.left) * px, static_cast<float>(region.window.top) * py,
                 src.w * s * px, src.h * s * py };
             SDL_RenderTexture(renderer_, texture_, &src, &dst);

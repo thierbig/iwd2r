@@ -119,7 +119,7 @@ per asset. Text already has its scalable path.
 - Verification: with no pack installed, the frame equals phase 2's at every scale.
 - Full-screen backgrounds (decided 2026-12-20, starting with the chapter screens
   `IWD2TXT0`-`IWD2TXT6`, wide art offered to the pack by smeagolheart): without a pack the
-  800×600 screen stays centred with one stone frame along the screen's edges. With
+  800×600 screen fills the window's height (`Fit Menus`) between bands of stone. With
   a pack that provides a wide version, it is drawn across the whole screen behind the panel,
   whose text and buttons stay where they are; on other aspect ratios the image is scaled to
   cover the screen and its edges cropped, so only the pack's extensions are ever trimmed.

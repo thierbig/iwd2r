@@ -51,6 +51,50 @@ namespace {
         }
     }
 
+    // The narrowest side filled with whole bands; a narrower one shows a part.
+    const int kColumn = 90;
+
+    // Rows of a side mosaic between its corners, the first at row y, across
+    // the columns left to right: as many bands side by side as fit best, each
+    // a little wider or narrower than the original's.
+    void Columns(Picture& to, const Picture& from, int left, int right, int y)
+    {
+        const int room = right - left;
+        const int count = std::max((room + kSide / 2) / kSide, 1);
+        for (int column = 0; column < room; column++) {
+            const int band = column * count / room;
+            const int start = (band * room + count - 1) / count;
+            const int width = ((band + 1) * room + count - 1) / count - start;
+            // In 1/256 of a pixel.
+            const int at = std::clamp(((2 * (column - start) + 1) * kSide * 128) / width - 128, 0, (kSide - 1) * 256);
+            const int x = at / 256;
+            const int next = std::min(x + 1, kSide - 1);
+            const uint32_t part = static_cast<uint32_t>(at % 256);
+            for (int row = 0; row < to.height; row++) {
+                const int source = kTop + ((row - y) % kUiHeight + kUiHeight) % kUiHeight;
+                const uint32_t* const pixels = from.pixels.data() + static_cast<ptrdiff_t>(source) * from.width;
+                uint32_t mixed = 0;
+                for (int shift = 0; shift < 24; shift += 8) {
+                    const uint32_t a = pixels[x] >> shift & 0xFF;
+                    const uint32_t b = pixels[next] >> shift & 0xFF;
+                    mixed |= (a * (256 - part) + b * part) / 256 << shift;
+                }
+                to.pixels[static_cast<size_t>(row) * to.width + left + column] = mixed;
+            }
+        }
+    }
+
+    Picture Sides(const Art& art, int width, int height, int left, int right, int y)
+    {
+        Picture p;
+        p.width = width;
+        p.height = height;
+        p.pixels.assign(static_cast<size_t>(width) * height, 0u);
+        Columns(p, art.left, 0, left, y);
+        Columns(p, art.right, right, width, y);
+        return p;
+    }
+
     // The slate everywhere, every second copy turned over so that no seam
     // shows, and the bands along the edges. The bands' studs and knots line
     // up with a UI at (x, y).
@@ -144,6 +188,10 @@ Picture Compose(const Art& art, int width, int height, const RECT& ui)
 {
     const int x = ui.left;
     const int y = ui.top;
+    if (y < kTopRim && x >= kColumn) {
+        return Sides(art, width, height, x, x + kUiWidth, y);
+    }
+
     Axis across = Fill(x, kSide, kSideRim);
     Axis down = Fill(y, kTop, kTopRim);
     // A band cut on one axis is cut as much on the other, so its corners meet.
@@ -176,19 +224,13 @@ Picture Compose(const Art& art, int width, int height, const RECT& ui)
 
 Picture ComposeWorld(const Art& art, int width, int height, int left, int right)
 {
+    if (std::min(left, width - right) >= kColumn) {
+        return Sides(art, width, height, left, right, height - kUiHeight);
+    }
     // The bands without their outer rim, which is as much as the bottom ones
     // show round a UI at 1280x720.
     const int cut = kTop - 60;
-    const bool post = left >= kSide - cut + kSideRim;
-    Picture p = Bands(art, width, height, left, height - kUiHeight, std::max(cut, kSide - left), cut);
-    if (post) {
-        iwd2r::ForEachMosaicTile(0, height - kUiHeight, kSideRim, kUiHeight, 0, 0, 1, height - 60, [&](int, int at) {
-            const int rows = std::min(kUiHeight, height - 60 - at);
-            Put(p, art.left, left - kSideRim, at, { kSide - kSideRim, kTop, kSide, kTop + rows });
-            Put(p, art.right, right, at, { 0, kTop, kSideRim, kTop + rows });
-        });
-    }
-    return p;
+    return Bands(art, width, height, left, height - kUiHeight, std::max(cut, kSide - left), cut);
 }
 
 void Load()
@@ -218,12 +260,16 @@ bool Draw(int nSurface, const RECT& rClip, bool bWorld)
 
     const iwd2r::ScreenLayout& l = iwd2r::CurrentScreenLayout();
     const iwd2r::BorderPanelLayout& right = l.worldBorderPanels[iwd2r::BORDER_RIGHT];
-    const int width = bWorld ? right.x + right.width : l.screenWidth;
+    // The part of the frame that is shown: the picture is made for it.
+    const RECT shown = bWorld ? RECT { 0, 0, right.x + right.width, l.screenHeight } : iwd2r::FullUiView();
+    const int width = shown.right - shown.left;
+    const int height = shown.bottom - shown.top;
     Picture& picture = bWorld ? s.world : s.full;
-    if (picture.width != width || picture.height != l.screenHeight) {
-        const iwd2r::BorderPanelLayout& top = l.borderPanels[iwd2r::BORDER_TOP];
-        picture = bWorld ? ComposeWorld(s.art, width, l.screenHeight, l.worldBorderPanels[iwd2r::BORDER_LEFT].width, right.x)
-                         : Compose(s.art, width, l.screenHeight, { top.x, top.height, top.x + kUiWidth, top.height + kUiHeight });
+    if (picture.width != width || picture.height != height) {
+        const int x = l.fullUiRect.left - shown.left;
+        const int y = l.fullUiRect.top - shown.top;
+        picture = bWorld ? ComposeWorld(s.art, width, height, l.worldBorderPanels[iwd2r::BORDER_LEFT].width, right.x)
+                         : Compose(s.art, width, height, { x, y, x + kUiWidth, y + kUiHeight });
     }
 
     CVidMode* pVidMode = g_pChitin->GetCurrentVideoMode();
@@ -238,14 +284,14 @@ bool Draw(int nSurface, const RECT& rClip, bool bWorld)
     if (pBack == NULL || pBack->Lock(NULL, &ddsd, DDLOCK_WAIT, NULL) != DD_OK) {
         return false;
     }
-    const int left = std::max<int>(rClip.left, 0);
-    const int end = std::min<int>({ rClip.right, picture.width, static_cast<int>(ddsd.dwWidth) });
-    const int bottom = std::min<int>({ rClip.bottom, picture.height, static_cast<int>(ddsd.dwHeight) });
-    for (int y = std::max<int>(rClip.top, 0); y < bottom; y++) {
-        const uint32_t* const from = picture.pixels.data() + static_cast<ptrdiff_t>(y) * picture.width;
+    const int left = static_cast<int>(std::max<LONG>({ rClip.left, shown.left, 0 }));
+    const int end = static_cast<int>(std::min<LONG>({ rClip.right, shown.right, static_cast<LONG>(ddsd.dwWidth) }));
+    const int bottom = static_cast<int>(std::min<LONG>({ rClip.bottom, shown.bottom, static_cast<LONG>(ddsd.dwHeight) }));
+    for (int y = static_cast<int>(std::max<LONG>({ rClip.top, shown.top, 0 })); y < bottom; y++) {
+        const uint32_t* const from = picture.pixels.data() + static_cast<ptrdiff_t>(y - shown.top) * picture.width;
         DWORD* const to = reinterpret_cast<DWORD*>(static_cast<BYTE*>(ddsd.lpSurface) + static_cast<ptrdiff_t>(y) * ddsd.lPitch);
         for (int x = left; x < end; x++) {
-            const uint32_t c = from[x];
+            const uint32_t c = from[x - shown.left];
             to[x] = light[c >> 16 & 0xFF] << pVidMode->m_dwRBitShift | light[c >> 8 & 0xFF] << pVidMode->m_dwGBitShift | light[c & 0xFF] << pVidMode->m_dwBBitShift;
         }
     }

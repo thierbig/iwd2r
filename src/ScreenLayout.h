@@ -216,7 +216,26 @@ std::vector<platform::compose::Region> RegionsFor(const ScreenLayout& layout, Sc
 
 // RegionsFor the current layout and the screen the engine shows now (the
 // active engine, the world screen's view size, the progress screen).
+// None when the scales are equal and the screen is not fitted: the
+// presenter's own path.
 std::vector<platform::compose::Region> CurrentRegions(SIZE window);
+
+// Program Options/Fit Menus: whether the 800x600 screens are shown as large as
+// the window allows, at a scale that need not be whole. Only while the gpu
+// presenter shows the frames with a filter that suits one.
+void SetFitMenus(bool fit);
+
+// The part of the frame a fitted 800x600 screen shows, and its scale: all of
+// the UI and what is beside it up to the window's edges.
+struct FittedUi {
+    RECT frame;
+    float scale;
+};
+FittedUi FitFullUi(const ScreenLayout& layout);
+
+// The part of the current layout's frame the 800x600 screens show now: the
+// whole frame, or the fitted part.
+RECT FullUiView();
 
 // True for the four sizes the original's switch handles.
 bool IsOriginalResolution(int width, int height);
