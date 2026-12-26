@@ -31012,13 +31012,14 @@ SHORT CGameSprite::RemoveTraps(CGameAIBase* pTarget)
         } else {
             FeedBack(FEEDBACK_ROLL, roll, skill - skillModifier, skillModifier, 0x9963, dc, 0);
 
-            if (25 < pDoor->m_trapDisarmingDifficulty - dc) {
+            if (25 < pDoor->m_trapDisarmingDifficulty - check) {
                 CAITrigger trigger(CAITRIGGER_OPENED, m_typeAI, 0);
                 message = new CMessageSetTrigger(trigger, m_id, pDoor->GetId());
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
 
                 if ((pDoor->m_dwFlags & 4) == 0) {
                     pDoor->m_trapActivated = 0;
+                    bDisarmed = TRUE;
                 }
             }
 
@@ -31060,7 +31061,7 @@ SHORT CGameSprite::RemoveTraps(CGameAIBase* pTarget)
         } else {
             FeedBack(FEEDBACK_ROLL, roll, skill - skillModifier, skillModifier, 0x9963, dc, 0);
 
-            if (25 < pTrigger->m_trapDisarmingDifficulty - dc) {
+            if (25 < pTrigger->m_trapDisarmingDifficulty - check) {
                 CAITrigger trigger(CAITRIGGER_ENTERED, m_typeAI, 0);
                 message = new CMessageSetTrigger(trigger, m_id, pTrigger->GetId());
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
@@ -31099,13 +31100,14 @@ SHORT CGameSprite::RemoveTraps(CGameAIBase* pTarget)
         } else {
             FeedBack(FEEDBACK_ROLL, roll, skill - skillModifier, skillModifier, 0x9963, dc, 0);
 
-            if (25 < pContainer->m_trapRemovalDifficulty - dc) {
+            if (25 < pContainer->m_trapRemovalDifficulty - check) {
                 CAITrigger trigger(CAITRIGGER_OPENED, m_typeAI, 0);
                 message = new CMessageSetTrigger(trigger, m_id, pContainer->GetId());
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
 
                 if ((pContainer->m_dwFlags & 8) == 0) {
                     pContainer->SetTrapActivated(0);
+                    bDisarmed = TRUE;
                 }
             }
 
