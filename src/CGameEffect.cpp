@@ -13920,6 +13920,9 @@ BOOL CGameEffectPetrification::ApplyEffect(CGameSprite* pSprite)
             pSprite->GetId(),
             CPoint(-1, -1));
 
+        // 0x4BB098: the death counts for whoever turned the creature to stone.
+        pEffect->m_sourceID = m_sourceID;
+
         CMessage* message = new CMessageAddEffect(pEffect,
             pSprite->GetId(),
             pSprite->GetId());
