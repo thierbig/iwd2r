@@ -34,7 +34,7 @@ def cre(seed, sig=b'CRE V2.2', lists=1, put=(), size=4096, version=1, at_key='ar
         struct.pack_into('<2I', data, at[0], rng.randrange(9), rng.randrange(9))
         at[0] += 8
     for b in range(0x32):
-        data[HEAD + b] = rng.randrange(1, 12)
+        data[HEAD + b] = rng.randrange(2, 12)
     data[HEAD + 0x10:HEAD + 0x30] = b'GUARD'.ljust(32, b'\0')
     struct.pack_into('<I', data, HEAD + 0x32, rng.randrange(1 << 11))
     for k in range(63):
@@ -77,7 +77,7 @@ def old(seed, sig):
     new = cre(seed, at_key=v22)
     return one(seed, {**new, 'UpgradeCreatureFileToV22#0.out1': new['arg1'], **cre(seed, b'CRE V2.1', at_key=v21),
                       'UpgradeCreatureFileToV21#0.out1': 2000, 'arg1': 1900,
-                      'ComputeCreatureFileV21ToV22Delta#0.ret': 48}, sig=sig, fill=1)
+                      'ComputeCreatureFileV21ToV22Delta#0.ret': 48}, sig=sig, fill=1, version=0)
 
 
 BLUR = 'this.m_derivedStats.m_visualEffects'
