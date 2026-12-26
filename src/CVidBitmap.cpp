@@ -5,6 +5,7 @@
 #include "CVidInf.h"
 #include "CVideo3d.h"
 #include "render/api.h"
+#include "render/portrait_art.h"
 
 // 0x7B2A40
 CVidBitmap::CVidBitmap()
@@ -344,6 +345,10 @@ BOOL CVidBitmap::RenderDirect(INT nSurface, INT x, INT y, const CRect& rClip, DW
         }
 
         g_pChitin->GetCurrentVideoMode()->UnLockSurface(nSurface, ddsd.lpSurface);
+
+        // DEVIATION: the HD pack's portraits (render/portrait_art.h); nothing
+        // without a pack.
+        render::portrait_art::Drawn(*this, nSurface, x, y, rSurface, dwFlags);
     }
 
     if (!bDemanded) {

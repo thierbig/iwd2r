@@ -45,6 +45,7 @@ re-implemented on our own presenter.
 | Creature pack | done, opt-in (`Creature Pack=<folder>` with `Smooth Creatures=1`): creatures drawn from the pack's 4x images with the game's own colours, tints, shadows and walls; a redrawn creature may be larger than the original. Normal maps are still phase 4 |
 | HD area maps | the game side is done, opt-in (`HD Pack=<folder>`, `World Scale` 2 and up): 4x map tiles (`areas/<TILESET>.HDT`) under the game's own light, fog and creatures. No map is upscaled yet; the first is AR1000, [hd-pack#36](https://github.com/thierbig/iwd2r-hd-pack/issues/36) |
 | HD movies and chapter screens | done, opt-in (`HD Pack=<folder>`): the pack's 1080p movies (phase 7) and 16:9 chapter screens (phase 3's first full-screen backgrounds), both made by smeagolheart |
+| HD portraits | done, opt-in (`HD Pack=<folder>`, a UI scale above 1): the pack's 420x660 `<NAME>_L.BMP` in place of the 210x330 originals; the 42x42 `<NAME>_S` stay the game's |
 | Desktop runs | `IWD2R_DESKTOP_OK=1 python3 tools/play.py --sound --resolution desktop --scale 2 ...` |
 | Ideas borrowed from IWD2EE's unfinished OpenGL/HD work (not ported) | notes and traces under [renderer/wso/](renderer/wso/index.md): camera zoom, HD tiles, HD sprites, UI scale, supersampled fonts, viewport-relative sound, pathfinding, uncapped FPS, markers, load times. Its author never finished it; these are ideas, not a specification |
 

@@ -7,8 +7,11 @@
 #include "platform/map_layer.h"
 #include "platform/movie.h"
 #include "platform/png.h"
+#include "platform/portraits.h"
 #include "platform/sprite_layer.h"
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -17,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -29,12 +33,14 @@ struct Pack {
         std::filesystem::create_directories(root / "chapters");
         std::filesystem::create_directories(root / "movies");
         std::filesystem::create_directories(root / "areas");
+        std::filesystem::create_directories(root / "portraits");
     }
     ~Pack()
     {
         platform::backdrop::SetFolder("");
         platform::movie::SetFolder("");
         platform::area_pack::SetFolder("");
+        platform::portraits::SetFolder("");
         std::error_code ignored;
         std::filesystem::remove_all(root, ignored);
     }
@@ -96,6 +102,144 @@ TEST_CASE("a chapter picture shows where the frame still holds it", "[hd_pack]")
     CHECK(o.pixels[10 * 32 + 14] == 0xFF204060u);
     backdrop::Hide();
     CHECK_FALSE(backdrop::Shown());
+}
+
+namespace {
+
+// A 24-bit BMP header for w x h and its pixels, all of one colour.
+std::string Bmp(int w, int h, uint32_t rgb)
+{
+    std::string file(54, '\0');
+    const auto put = [&](size_t at, uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; i++)
+            file[at + static_cast<size_t>(i)] = static_cast<char>(v >> (8 * i));
+    };
+    file[0] = 'B';
+    file[1] = 'M';
+    put(10, 54, 4);
+    put(14, 40, 4);
+    put(18, static_cast<uint32_t>(w), 4);
+    put(22, static_cast<uint32_t>(h), 4);
+    put(26, 1, 2);
+    put(28, 24, 2);
+    for (int i = 0; i < w * h; i++)
+        for (int shift = 0; shift <= 16; shift += 8)
+            file += static_cast<char>(rgb >> shift);
+    return file;
+}
+
+void Save(const std::filesystem::path& path, const std::string& bytes) { std::ofstream(path, std::ios::binary) << bytes; }
+
+bool g_still = true;
+bool Still() { return g_still; }
+
+}
+
+TEST_CASE("a portrait file that is not a 420x660 24-bit BMP is refused", "[hd_pack]")
+{
+    namespace portraits = platform::portraits;
+    Pack pack;
+    const std::filesystem::path path = pack.root / "portraits" / "A_L.BMP";
+    const std::string good = Bmp(portraits::kWidth, portraits::kHeight, 0x102030u);
+    std::vector<uint32_t> pixels;
+    std::string bottom = good; // the file's first row is the picture's last
+    bottom[54] = 0x7F;
+    Save(path, bottom);
+    REQUIRE(portraits::ReadBmp(path.string(), &pixels));
+    REQUIRE(pixels.size() == static_cast<size_t>(portraits::kWidth) * portraits::kHeight);
+    CHECK(pixels[0] == 0x102030u);
+    CHECK(pixels[pixels.size() - portraits::kWidth] == 0x10207Fu);
+
+    const auto refused = [&](const std::string& bytes) {
+        Save(path, bytes);
+        return !portraits::ReadBmp(path.string(), &pixels) && pixels.empty();
+    };
+    CHECK(refused(""));
+    CHECK(refused("BM"));
+    CHECK(refused(good.substr(0, 54)));
+    CHECK(refused(good.substr(0, good.size() - 1)));
+    CHECK(refused(Bmp(210, 330, 0u)));
+    for (const auto& [at, value] : std::vector<std::pair<size_t, char>> { { 0, 'X' }, { 10, 0 }, { 13, 0x7F }, { 14, 12 }, { 18, 0 }, { 21, 0x40 }, { 25, 0x40 }, { 28, 32 }, { 30, 1 } }) {
+        std::string bad = good;
+        bad[at] = value;
+        INFO("byte " << at);
+        CHECK(refused(bad));
+    }
+    CHECK_FALSE(portraits::ReadBmp((pack.root / "none.bmp").string(), &pixels));
+}
+
+TEST_CASE("a pack's portrait shows where the frame still holds the game's", "[hd_pack]")
+{
+    namespace portraits = platform::portraits;
+    Pack pack;
+    CHECK_FALSE(portraits::SetFolder(pack.root.string()));
+    CHECK_FALSE(portraits::Available());
+    Save(pack.root / "portraits" / "small_s.bmp", Bmp(42, 42, 0u));
+    CHECK_FALSE(portraits::SetFolder(pack.root.string()));
+    Save(pack.root / "portraits" / "hmf_l.bmp", Bmp(portraits::kWidth, portraits::kHeight, 0x204060u));
+    Save(pack.root / "portraits" / "BAD_L.BMP", "BM");
+    REQUIRE(portraits::SetFolder(pack.root.string()));
+    CHECK(portraits::Has("HMF_L"));
+    CHECK_FALSE(portraits::Has("HMF_S"));
+
+    // The game's portrait at (10, 20) of a 300x400 frame, shown at 1.5.
+    const int w = 300;
+    const int h = 400;
+    const RECT image = { 10, 20, 220, 350 };
+    std::vector<uint32_t> frame(static_cast<size_t>(w) * h, 0u);
+    const auto at = [&](int x, int y) -> uint32_t& { return frame[static_cast<size_t>(y) * w + static_cast<size_t>(x)]; };
+    for (int y = image.top; y < image.bottom; y++)
+        for (int x = image.left; x < image.right; x++)
+            at(x, y) = 0xFF111111u;
+    std::array<uint8_t, 256> light {};
+    for (size_t i = 0; i < light.size(); i++)
+        light[i] = static_cast<uint8_t>(i);
+    light[0x40] = 0x41;
+    platform::text::Placement p;
+    p.frame = { 0, 0, w, h };
+    p.sx = p.sy = 1.5f;
+    p.clip = { 0, 0, 450, 600 };
+    std::vector<platform::text::Placement> placements { p };
+    const RECT noText = {};
+    const auto compose = [&](int fw = 300) { return portraits::Compose(frame.data(), fw, h, w, placements, 450, 600, nullptr, noText); };
+    const auto put = [&](const char* name, const RECT& drawn) { portraits::Put(name, image, drawn, frame.data(), w, h, w, light, &Still); };
+    const auto shown = [](const platform::text::Overlay& o) { return static_cast<long>(o.pixels.size()) - std::count(o.pixels.begin(), o.pixels.end(), 0u); };
+    g_still = true;
+
+    CHECK(compose() == nullptr); // nothing drawn yet
+    put("BAD_L", image);
+    CHECK(compose() == nullptr);
+    put("Hmf_L", image);
+    placements[0].sx = placements[0].sy = 1.0f;
+    CHECK(compose() == nullptr);
+    placements[0].sx = placements[0].sy = 1.5f;
+    const platform::text::Overlay* o = compose();
+    REQUIRE(o != nullptr);
+    CHECK(shown(*o) == 315L * 495);
+    CHECK(o->pixels[30 * 450 + 15] == 0xFF204160u);
+    CHECK(o->pixels[30 * 450 + 14] == 0u);
+    CHECK(o->pixels[524 * 450 + 329] == 0xFF204160u);
+
+    at(100, 100) = 0u; // the pointer over one pixel, gone again after
+    CHECK(shown(*compose()) < 315L * 495);
+    at(100, 100) = 0x00111111u;
+    CHECK(shown(*compose()) == 315L * 495);
+
+    // A popup over the lower half in the very same colours; the panel is
+    // then drawn again in a part of it.
+    portraits::Forget({ 0, 185, w, h });
+    CHECK(shown(*compose()) == 315L * 247);
+    put("HMF_L", { 10, 185, 220, 251 });
+    CHECK(shown(*compose()) == 315L * 346);
+
+    CHECK(compose(200) == nullptr); // another resolution
+    CHECK(compose() == nullptr);
+    put("HMF_L", image);
+    REQUIRE(compose() != nullptr);
+    g_still = false; // the screen was left
+    CHECK(compose() == nullptr);
+    g_still = true;
+    CHECK(compose() == nullptr);
 }
 
 TEST_CASE("the movie library is there only with a pack that has movies", "[hd_pack]")
