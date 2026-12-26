@@ -353,7 +353,8 @@ void CScreenJournal::OnKeyDown(SHORT nKeysFlags)
     if (nKeysFlags > 0) {
         for (SHORT nKeyFlag = 0; nKeyFlag < nKeysFlags; nKeyFlag++) {
             if (!m_cUIManager.OnKeyDown(m_pVirtualKeysFlags[nKeyFlag])) {
-                if (m_bCtrlKeyDown) {
+                if (m_bCtrlKeyDown
+                    && (m_pVirtualKeysFlags[nKeyFlag] == 'A' || m_pVirtualKeysFlags[nKeyFlag] == 'S')) {
                     switch (m_pVirtualKeysFlags[nKeyFlag]) {
                     case 'A':
                         pGame->GetJournal()->SaveAll();
@@ -514,7 +515,7 @@ void CScreenJournal::UpdateMainPanel()
     pText->m_labelFont.GetFrameSize(64, 0, size, FALSE);
 
     SHORT nFontHeight = pText->m_labelFont.GetFontHeight(FALSE);
-    pText->field_AB4 = static_cast<short>((nFontHeight - size.cy - 1) / nFontHeight);
+    pText->field_AB4 = static_cast<short>((nFontHeight + size.cy - 1) / nFontHeight);
 
     pText->DisplayString(CString(""),
         s2.Right(s2.GetLength()),
