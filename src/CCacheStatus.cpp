@@ -8,6 +8,7 @@
 #include "CUtil.h"
 #include "CVidInf.h"
 #include "ScreenLayout.h"
+#include "render/stone_frame.h"
 
 // 0x8A7BA8
 int CCacheStatus::PARCHMENT_TEXT_START_X = 400;
@@ -270,6 +271,8 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                 m_mosBorders[side].SetResRef(g_pBaldurChitin->m_aBorderPanels[side].refMosaic, FALSE, TRUE);
                 m_mosBorders[side].m_bDoubleSize = g_pBaldurChitin->field_4A28;
             }
+            // iwd2r: read here, not while the screen is drawn.
+            render::stone_frame::Load();
 
             if (bTravel) {
                 m_mosBackground.SetResRef(CResRef("GTRSCRN"), FALSE, TRUE);

@@ -5,6 +5,7 @@
 #include "CScreenWorld.h"
 #include "CVidMosaic.h"
 #include "platform/window.h"
+#include "render/stone_frame.h"
 
 #include <cassert>
 #include <cctype>
@@ -706,6 +707,17 @@ bool RenderBorderMosaic(CVidMosaic& mosaic, int nPanelID, int nSurface, const CR
         return false;
     }
     if (mosaic.pRes == NULL) {
+        return true;
+    }
+
+    // One frame for the whole screen. The mosaics are repeated only when they
+    // are not the original's.
+    if (!bDemanded) {
+        render::stone_frame::Load();
+    }
+    CRect rPart;
+    if (!rPart.IntersectRect(CRect(panel->x, panel->y, panel->x + panel->width, panel->y + panel->height), rClip)
+        || render::stone_frame::Draw(nSurface, rPart, BorderSideForPanelID(nPanelID) < 0)) {
         return true;
     }
 
