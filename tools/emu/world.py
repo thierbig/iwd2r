@@ -1140,6 +1140,10 @@ class World:
             return None                        # three letters and the end of a name
         if v == 0xFFFFFF:
             return None                        # white, inside our image's data
+        if v >> 24 == 0x20 and all(0x20 < b < 0x7F for b in struct.pack('<I', v)[:3]):
+            return None                        # the last letters of a name and its blank
+        if 0x1000000 <= v < 0x10000000 and all(b < 0x10 for b in struct.pack('<I', v)):
+            return None                        # four small numbers, inside our image's data
         if v in (0x20455243, 0x746C75, 0x1000000, 0x1010000, 0x3FF00000):  # 'CRE ', 'ult', two flags, 1.0's upper half
             return None
         import lib_model

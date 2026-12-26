@@ -699,8 +699,12 @@ def header_index(header_dir):
     its first (declaration-order) occurrence.
     """
     idx = {}
-    for p in sorted(Path(header_dir).glob('*.h')):
-        for name, rec in parse_header_classes(p.read_text(errors='replace')).items():
+    texts = [p.read_text(errors='replace') for p in sorted(Path(header_dir).glob('*.h'))]
+    sizes = {m[1]: str(int(m[2], 0)) for t in texts                  # array sizes given by a macro
+             for m in re.finditer(r'^#define\s+(\w+)\s+\(?(0x[0-9A-Fa-f]+|\d+)\)?\s*(?://.*)?$', t, re.M)}
+    for t in texts:
+        t = re.sub(r'\[([A-Za-z_]\w*)\]', lambda m: f'[{sizes.get(m[1], m[1])}]', t)
+        for name, rec in parse_header_classes(t).items():
             idx.setdefault(name, rec)
     return idx
 
