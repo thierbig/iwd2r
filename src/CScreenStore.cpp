@@ -1246,7 +1246,7 @@ void CScreenStore::sub_6734F0(CUIPanel* pPanel)
     UpdateLabel(pPanel,
         0x10000000,
         "%s",
-        pItem->GetGenericName());
+        (LPCSTR)FetchString(pItem->GetGenericName()));
 
     if ((pItem->m_flags & 0x1) == 0) {
         // "NOT IDENTIFIED"
