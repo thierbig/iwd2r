@@ -21,6 +21,11 @@ bool FunctionReady(const std::string& name, const char* opcode);
 // The Lua's own CheckIfSpriteCanUseItem call is running on this thread: the
 // seam at the function's entry stands aside.
 extern thread_local bool t_originalUsable;
+// Writes every creature of the visible area and the party to a JSON file:
+// the plain values of CGameSprite and its stats under their C++ names, and
+// its two effect lists (engine_dump.cpp). It reads the engine's memory, not
+// the Lua's views. tools/iwd2ee_rules.py compares two of them.
+void DumpCreatures(const std::string& path);
 
 } // namespace iwd2ee
 

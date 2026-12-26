@@ -17,8 +17,8 @@ OUT_DIR defaults to ieex/generated. Writes:
 The classes are the ones IEex can reach: every game class IEexHelper's
 engine_structs.h describes (--helper, default ~/.local/share/iwd2r/refs/
 IEexHelper; its struct names only are read) plus the classes
-docs/ieex/struct-offsets.tsv attributes Lua accesses to, closed over base
-classes, embedded members, array elements and pointees. A pointer to a class
+docs/ieex/struct-offsets.tsv attributes Lua accesses to plus every class
+derived from CGameObject, closed over base classes, embedded members, array elements and pointees. A pointer to a class
 outside the set reads as an untyped view (logged).
 
 ieex/layout_tables.cpp expands them with offsetof/sizeof/decltype, so the
@@ -202,6 +202,18 @@ def refs(u):
     return out
 
 
+def game_objects(udt):
+    """Every class derived from CGameObject: what the object array holds, and
+    so what the Lua may get for an object id (each projectile has its own)."""
+    out = {'CGameObject'}
+    while True:
+        more = {n for n, u in udt.items() if n not in out
+                and any(isinstance(b.type, M.Udt) and b.type.name in out for b in u.bases)}
+        if not more:
+            return out
+        out |= more
+
+
 def roots(helper):
     out = set()
     es = os.path.join(helper, 'IEexHelper', 'engine_structs.h')
@@ -241,6 +253,7 @@ def main():
     want, stack = set(), sorted(roots(helper) & set(udt))
     if not stack:
         sys.exit('gen_layout: no root classes (IEexHelper checkout or docs/ieex/struct-offsets.tsv)')
+    stack.extend(sorted(game_objects(udt)))
     while stack:
         c = stack.pop()
         if c in want or c not in udt:

@@ -984,7 +984,8 @@ bool Vas::member_byte(const ClassInfo* c, std::uint8_t* host, std::uint32_t off,
         return list_byte(c->list, host, off, rd, wr);
     if (!m && c->polymorphic && off < 4 && rd) {
         // the vtable pointer: slots are called by number (Runtime::call)
-        *rd = static_cast<std::uint8_t>(kVtableBase >> (8 * off));
+        const std::uint32_t exe = exe_vtable(*c->type);
+        *rd = static_cast<std::uint8_t>((exe ? exe : kVtableBase) >> (8 * off));
         return true;
     }
     if (!m) {

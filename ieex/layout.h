@@ -214,6 +214,10 @@ struct ClassInfo {
     const TypeDesc* list;
 };
 
+// The exe address of the vtable of the few classes the Lua tells apart by it
+// (IEex_IterateProjectiles and its like); 0 for the others.
+std::uint32_t exe_vtable(const std::type_info& t);
+
 // The generated registry.
 const ClassInfo* find_class(const void* key);
 const ClassInfo* find_class_named(const std::string& name);

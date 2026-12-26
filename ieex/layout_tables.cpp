@@ -165,6 +165,21 @@ const ClassInfo k_classes[] = {
 
 } // namespace
 
+std::uint32_t exe_vtable(const std::type_info& t)
+{
+    static const std::unordered_map<std::type_index, std::uint32_t> tables = {
+        { typeid(CGameObject84D624), 0x84D624 },
+        { typeid(CGameObject84F0DC), 0x84F0DC },
+        { typeid(CGameObject84F14C), 0x84F14C },
+        { typeid(CGameChunk), 0x85BF10 },
+        { typeid(CGameObject85BF7C), 0x85BF7C },
+        { typeid(CGameObject85BFE8), 0x85BFE8 },
+        { typeid(CProjectile850F9C), 0x850F9C },
+    };
+    auto it = tables.find(t);
+    return it == tables.end() ? 0 : it->second;
+}
+
 const ClassInfo* find_class(const void* key)
 {
     auto it = index().by_key.find(key);

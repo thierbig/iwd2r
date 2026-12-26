@@ -637,6 +637,10 @@ namespace {
 
     void OnCheckpoint(const std::string& name)
     {
+        // IWD2R_IWD2EE_DUMP names a folder for DumpCreatures' files.
+        if (const char* folder = std::getenv("IWD2R_IWD2EE_DUMP")) {
+            DumpCreatures(std::string(folder) + "/creatures-" + name + ".json");
+        }
         for (const auto& e : g_evals) {
             if (e.first != name || g_runtime == nullptr) {
                 continue;
