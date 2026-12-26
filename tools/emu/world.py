@@ -1879,6 +1879,24 @@ def _i_strlen(w, a):
     return len(w.lib.chars(a[0])), None
 
 
+def _i_find(w, a, tag, counter, dflt):
+    # The real FindFirstFileA/FindNextFileA fill the caller's WIN32_FIND_DATA
+    # (arg 1): dwFileAttributes at +0, cFileName at +0x2c (44: after the two
+    # reserved dwords).  A set can provide them
+    # per hit as '<tag>#<k>.data' (a str or bytes, NUL-padded to 260) and
+    # '<tag>#<k>.attr'; both sides get the same writes.  The bare
+    # '<tag>#<k>' pin is the handle / BOOL as before.
+    k = w.next(counter)
+    data = w.sh.set.get(f'{tag}#{k}.data')
+    if data:
+        b = data if isinstance(data, bytes) else data.encode()
+        w.m.uc.mem_write(a[1] + 0x2C, b + b'\0' * (260 - len(b)))
+    attr = w.sh.set.get(f'{tag}#{k}.attr')
+    if attr is not None:
+        w.m.uc.mem_write(a[1], struct.pack('<I', attr))
+    return w.sh.set.get(f'{tag}#{k}', dflt)
+
+
 IMPORTS = {
     'SetRect': ('S', 5, _i_setrect), 'CopyRect': ('S', 2, _i_copyrect),
     'SetRectEmpty': ('S', 1, lambda w, a: (_put_rect(w, a[0], [0] * 4), (1, None))[1]),
@@ -1911,7 +1929,8 @@ IMPORTS = {
     '__stdio_common_vsprintf': ('C', 7, lambda w, a: _i_vsprintf(w, a)),
     'rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
     'iwd2r_rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
-    'FindFirstFileA': ('S', 2, lambda w, a: (w.sh.set.get(f'FindFirstFileA#{w.next("find")}', 0xFFFFFFFF), None)), 'FindClose': ('S', 1, _i_quiet),
+    'FindFirstFileA': ('S', 2, lambda w, a: (_i_find(w, a, 'FindFirstFileA', 'find', 0xFFFFFFFF), None)),
+    'FindNextFileA': ('S', 2, lambda w, a: (_i_find(w, a, 'FindNextFileA', 'findnext', 0), None)), 'FindClose': ('S', 1, _i_quiet),
     'HeapFree': ('S', 3, _i_quiet), 'free': ('C', 1, _i_quiet),
     'ReleaseSemaphore': ('S', 3, lambda w, a: (1, [a[1]])), 'WaitForSingleObject': ('S', 2, lambda w, a: (0, None)),
     'SetThreadPriority': ('S', 2, lambda w, a: (1, [_s32(a[1])])), 'GetCurrentThread': ('S', 0, lambda w, a: (0xFFFFFFFE, None)),

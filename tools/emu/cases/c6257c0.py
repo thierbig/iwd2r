@@ -1,13 +1,26 @@
 """0x6257C0 CScreenInventory::OnKeyDown, in a made-up world (tools/emu/world.py).
 
-16 sets, found by the search in that module; they reach 76 of the 100
-basic blocks of the original.
-No set reaches the assertions at 0x625AB6, 0x625AF3. No set reaches 0x62580E
-(CUIManager::OnKeyDown), 0x625865, 0x62586F, 0x62594D, 0x6259BA
-(CScreenInventory::UpdateRequesterPanel), 0x6259ED, 0x625A4B, 0x625A5B,
-0x625A5D (CScreenInventory::UpdateRequesterPanel), 0x625A6A, 0x625B41
-(CBaldurEngine::OnLeftPanelButtonClick), 0x625B54, 0x625B56, 0x625B6F
-(CBaldurEngine::OnLeftPanelButtonClick) and 6 further blocks.
+23 sets: 16 search-found draw sets plus 7 hand sets (keys-lpanel, ret-esc-popup,
+esc-nopopup, snapshot, requester-plus, requester-minus, requester-minus-low).
+Together they
+reach 91 of the 100 basic blocks of the original (union measured by replaying
+every set under a block hook, orig side). Every branch arm is covered: TAB
+tooltip, RETURN done, both ESCAPE arms, snapshot, portraits, the default
+keymap scan with all eight CBaldurEngine::OnLeftPanelButtonClick arms and the
+OnRestButtonClick vcall, and both requester amount clamps on both sides of
+their compares.
+
+The 9 remaining blocks, none reachable by planted state:
+- 0x625865, 0x62586F: the snapshot arm's NULL-video tail — PrintScreen
+  dereferences a null video pointer, crashing the emulator run.
+- 0x62594D, 0x6259ED: dead compiler null-ternary arms; both arms early-return
+  on a null popup before these blocks, so they have no live predecessor.
+- 0x625AB6, 0x625ACB, 0x625AF3, 0x625B08: keymap-loop assertions (index < 0
+  or >= 0x174); the loop's own induction range makes them unreachable for any
+  in-bounds iteration state.
+- 0x625BE9: a leader that only ever executes as fall-through (the ret 0x4
+  epilogue path); Unicorn's block hook fires only on jump-target entries, and
+  a code hook proves the instruction does execute.
 """
 import world
 
@@ -1133,6 +1146,136 @@ SETS = {
         'chitin.m_pObjectGame.m_pKeymapFlags[29]': 0,
         'chitin.m_pObjectGame.m_pKeymap[30]': 158,
         'chitin.m_pObjectGame.m_pKeymapFlags[30]': 0,
+    }},
+    # keys-lpanel: 9 loop iterations, m_pVirtualKeysFlags[0..8] equal to the
+    # planted m_pKeymap[0..7] plus m_pKeymap[29] (128..135 and 137, all > 0x6d
+    # so the switch falls to the default keymap scan): iterations 0..7 fire
+    # every CBaldurEngine::OnLeftPanelButtonClick arm (args 5, 8, 0, 6, 7, 4,
+    # 9, 13; inner jump tables 0x625cac/0x625c84) and iteration 8 matches
+    # keymap index 29, the OnRestButtonClick vcall arm at 0x625bc5. Every
+    # CUIManager::OnKeyDown stub call needs an explicit ret 0 pin: the gate
+    # test eax,eax; jne at 0x62581F skips the whole switch for an unpinned
+    # call.
+    'keys-lpanel': {'seed': 3, 'set': {
+        'arg0': 9,
+        'this.m_pVirtualKeysFlags[0]': 128,
+        'this.m_pVirtualKeysFlags[1]': 129,
+        'this.m_pVirtualKeysFlags[2]': 130,
+        'this.m_pVirtualKeysFlags[3]': 131,
+        'this.m_pVirtualKeysFlags[4]': 132,
+        'this.m_pVirtualKeysFlags[5]': 133,
+        'this.m_pVirtualKeysFlags[6]': 134,
+        'this.m_pVirtualKeysFlags[7]': 135,
+        'this.m_pVirtualKeysFlags[8]': 137,
+        'OnKeyDown#0.ret': 0,
+        'OnKeyDown#1.ret': 0,
+        'OnKeyDown#2.ret': 0,
+        'OnKeyDown#3.ret': 0,
+        'OnKeyDown#4.ret': 0,
+        'OnKeyDown#5.ret': 0,
+        'OnKeyDown#6.ret': 0,
+        'OnKeyDown#7.ret': 0,
+        'OnKeyDown#8.ret': 0,
+        'this.m_bCtrlKeyDown': 0,
+        'this.m_lPopupStack.count': 0,
+        'this.m_lPopupStack.n0.data.m_nID': 4,
+        'chitin.m_pObjectGame.m_pKeymap[0]': 128,
+        'chitin.m_pObjectGame.m_pKeymapFlags[0]': 0,
+        'chitin.m_pObjectGame.m_pKeymap[1]': 129,
+        'chitin.m_pObjectGame.m_pKeymapFlags[1]': 0,
+        'chitin.m_pObjectGame.m_pKeymap[2]': 130,
+        'chitin.m_pObjectGame.m_pKeymapFlags[2]': 0,
+        'chitin.m_pObjectGame.m_pKeymap[3]': 131,
+        'chitin.m_pObjectGame.m_pKeymapFlags[3]': 0,
+        'chitin.m_pObjectGame.m_pKeymap[4]': 132,
+        'chitin.m_pObjectGame.m_pKeymapFlags[4]': 0,
+        'chitin.m_pObjectGame.m_pKeymap[5]': 133,
+        'chitin.m_pObjectGame.m_pKeymapFlags[5]': 0,
+        'chitin.m_pObjectGame.m_pKeymap[6]': 134,
+        'chitin.m_pObjectGame.m_pKeymapFlags[6]': 0,
+        'chitin.m_pObjectGame.m_pKeymap[7]': 135,
+        'chitin.m_pObjectGame.m_pKeymapFlags[7]': 0,
+        'chitin.m_pObjectGame.m_pKeymap[29]': 137,
+        'chitin.m_pObjectGame.m_pKeymapFlags[29]': 0,
+    }},
+    # ret-esc-popup: two iterations; VK_RETURN and VK_ESCAPE with a popup on
+    # the stack (the exe jump table sends VK 13 to the OnDoneButtonClick arm
+    # at 0x6258FD and VK 27 to the ESC arm at 0x625874). The ESC iteration
+    # takes the popup != NULL branch into OnCancelButtonClick (0x62587E..
+    # 0x62588A); the second CUIManager::OnKeyDown stub call needs its own
+    # OnKeyDown#1.ret pin to pass the jne at 0x62581F.
+    'ret-esc-popup': {'seed': 3, 'set': {
+        'arg0': 2,
+        'this.m_pVirtualKeysFlags[0]': 13,
+        'this.m_pVirtualKeysFlags[1]': 27,
+        'OnKeyDown#0.ret': 0,
+        'OnKeyDown#1.ret': 0,
+        'this.m_bCtrlKeyDown': 0,
+        'this.m_lPopupStack.count': 1,
+        'this.m_lPopupStack.n0.data.m_nID': 4,
+    }},
+    # esc-nopopup: VK_ESCAPE with no popup on the stack takes the popup ==
+    # NULL branch: the m_animation test at 0x62588F, the SelectEngine tail
+    # (0x625897..0x6258F8) and the loop back edge.
+    'esc-nopopup': {'seed': 3, 'set': {
+        'arg0': 1,
+        'this.m_pVirtualKeysFlags[0]': 27,
+        'OnKeyDown#0.ret': 0,
+        'this.m_bCtrlKeyDown': 0,
+        'this.m_lPopupStack.count': 0,
+        'this.m_animation.m_animation': 0,
+    }},
+    # snapshot: VK_SNAPSHOT (44; byte table 0x625c1c slot 3) reaches the
+    # GetCurrentVideoMode()->PrintScreen arm body at 0x625846..0x625860. The
+    # arm's NULL-video-mode tail (0x625865, 0x62586F) derefs a planted-null
+    # pointer in both binaries and stays unreachable.
+    'snapshot': {'seed': 3, 'set': {
+        'arg0': 1,
+        'this.m_pVirtualKeysFlags[0]': 44,
+        'OnKeyDown#0.ret': 0,
+        'this.m_bCtrlKeyDown': 0,
+        'this.m_lPopupStack.count': 0,
+    }},
+    # requester-plus / requester-minus: the VK_ADD (107) and VK_SUBTRACT
+    # (109) arms require a popup whose m_nID is 4; the amount clamp then
+    # compares m_nRequesterAmount against the WORD wCount out-param of the
+    # stubbed MapButtonIdToItemInfo (0x631130). The stub writes nothing, so
+    # wCount is stack garbage: 29 (& 0xffff) at the plus arm's [esp+0x18]
+    # and < 29 at the minus arm's [esp+0x20]. Plus needs the single amount
+    # where m_nRequesterAmount < wCount <= m_nRequesterAmount + 1 (the jge
+    # at 0x6259B6 taken, jump target 0x6259BA): amount = 28. Minus has no
+    # upper entry gate, so any amount > wCount + 1 drives ecx = amount - 1
+    # past the compare (jge at 0x625A59 taken, jump target 0x625A5D):
+    # amount = 30.
+    'requester-plus': {'seed': 3, 'set': {
+        'arg0': 1,
+        'this.m_pVirtualKeysFlags[0]': 107,
+        'OnKeyDown#0.ret': 0,
+        'this.m_bCtrlKeyDown': 0,
+        'this.m_lPopupStack.count': 1,
+        'this.m_lPopupStack.n0.data.m_nID': 4,
+        'this.m_nRequesterAmount': 28,
+    }},
+    'requester-minus': {'seed': 3, 'set': {
+        'arg0': 1,
+        'this.m_pVirtualKeysFlags[0]': 109,
+        'OnKeyDown#0.ret': 0,
+        'this.m_bCtrlKeyDown': 0,
+        'this.m_lPopupStack.count': 1,
+        'this.m_lPopupStack.n0.data.m_nID': 4,
+        'this.m_nRequesterAmount': 30,
+    }},
+    # requester-minus-low: the other side of the same clamp — amount 2 keeps
+    # ecx = amount - 1 below the stub's wCount garbage, so the jge at
+    # 0x625A59 falls through to 0x625A5B and the store writes amount - 1.
+    'requester-minus-low': {'seed': 3, 'set': {
+        'arg0': 1,
+        'this.m_pVirtualKeysFlags[0]': 109,
+        'OnKeyDown#0.ret': 0,
+        'this.m_bCtrlKeyDown': 0,
+        'this.m_lPopupStack.count': 1,
+        'this.m_lPopupStack.n0.data.m_nID': 4,
+        'this.m_nRequesterAmount': 2,
     }},
 }
 
