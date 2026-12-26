@@ -113,6 +113,8 @@ private:
     Page m_shown = Page::Closed; // in the last frame
     bool m_newPage = false;
     std::string m_other; // the folder typed on the game page
+    std::string m_checkedPack; // the HD pack's folder looked at last
+    std::string m_packTrouble;
     std::string m_newRoot;
     bool m_changingRoot = false;
 

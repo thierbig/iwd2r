@@ -147,7 +147,9 @@ void App::Look()
                 if (job.Stopping())
                     break;
                 Found found;
-                found.report = CheckGame(path);
+                found.report = CheckGame(path, false, &job);
+                if (job.Stopping())
+                    break;
                 found.folder = found.report.folder;
                 games->push_back(std::move(found));
             }
@@ -172,7 +174,7 @@ void App::AddGame(const std::string& folder)
     m_worker.Start(
         [folder, found](Job& job) {
             job.Begin("Checking the folder", 0);
-            found->report = CheckGame(FromUtf8(folder));
+            found->report = CheckGame(FromUtf8(folder), false, &job);
             found->folder = found->report.folder;
             return Result();
         },
@@ -331,11 +333,16 @@ bool App::FolderField(const char* id, std::string& folder)
     return changed;
 }
 
-// The keyboard starts at the next widget when a page opens.
+// The keyboard starts at the next widget when a page opens. Every page calls
+// this once: the widget that had the focus is gone with the old page, and
+// ImGui doesn't choose another by itself.
 void App::FocusIfNew() const
 {
-    if (m_newPage)
-        ImGui::SetKeyboardFocusHere();
+    if (!m_newPage)
+        return;
+    ImGui::SetKeyboardFocusHere();
+    // Without its ring ImGui takes the first key press as "show the ring".
+    ImGui::SetNavCursorVisible(true);
 }
 
 void App::Draw(float width, float height)
@@ -482,10 +489,12 @@ void App::DrawGame()
     }
     Gap(2);
     Small(m_games.empty() ? "The game's folder:" : "Another folder:");
-    const std::string before = m_other;
     const float add = ButtonWidth("Check");
     const float browse = ButtonWidth("Browse...");
     ImGui::SetNextItemWidth(-add - browse - U(20));
+    const bool ready = m_chosen >= 0 && (m_allowMods || !m_games[static_cast<size_t>(m_chosen)].report.modded);
+    if (!ready)
+        FocusIfNew();
     const bool entered = TextField("##other", m_other, "The folder with CHITIN.KEY in it");
     ImGui::SameLine();
     if (Button("Browse...", ImVec2(browse, ImGui::GetFrameHeight())))
@@ -508,6 +517,8 @@ void App::DrawGame()
     ImGui::EndDisabled();
     StartFooter(U(170));
     ImGui::BeginDisabled(busy || report == nullptr || (report->modded && !m_allowMods));
+    if (ready)
+        FocusIfNew();
     if (Button("Next", WideButton(), Kind::Green)) {
         m_message.clear();
         m_page = Page::Play;
@@ -529,6 +540,7 @@ void App::DrawPlay()
     if (Button("Back", WideButton()))
         m_page = Page::Game;
     ImGui::SameLine();
+    FocusIfNew();
     if (Button("Next", WideButton(), Kind::Green))
         m_page = Page::Pack;
 }
@@ -545,9 +557,13 @@ void App::DrawPack()
     if (m_havePack) {
         Gap(2);
         FolderField("pack", m_settings.hdPack);
-        const std::string wrong = m_settings.hdPack.empty() ? std::string() : CheckHdPack(FromUtf8(m_settings.hdPack));
-        if (!wrong.empty() && !m_pictures)
-            Small(wrong, kBad);
+        if (m_settings.hdPack != m_checkedPack) {
+            // Once for each folder rather than in every frame.
+            m_checkedPack = m_settings.hdPack;
+            m_packTrouble = m_checkedPack.empty() || m_pictures ? std::string() : CheckHdPack(FromUtf8(m_checkedPack));
+        }
+        if (!m_packTrouble.empty())
+            Small(m_packTrouble, kBad);
     }
     Gap(14);
     BeginPanel("where");
@@ -571,8 +587,9 @@ void App::DrawPack()
     if (Button("Back", WideButton()))
         m_page = Page::Play;
     ImGui::SameLine();
-    const bool good = !m_havePack || (!m_settings.hdPack.empty() && (m_pictures || CheckHdPack(FromUtf8(m_settings.hdPack)).empty()));
+    const bool good = !m_havePack || (!m_settings.hdPack.empty() && m_settings.hdPack == m_checkedPack && m_packTrouble.empty());
     ImGui::BeginDisabled(!good || m_changingRoot || m_worker.Running());
+    FocusIfNew();
     if (Button("Install", WideButton(), Kind::Green)) {
         if (!m_havePack)
             m_settings.hdPack.clear();
@@ -608,6 +625,7 @@ void App::DrawCopying()
     Small("Each file is checked after it is copied. You can stop at any time: it goes on later where it was.");
     StartFooter(U(170));
     ImGui::BeginDisabled(m_worker.Stopping());
+    FocusIfNew();
     if (Button(m_worker.Stopping() ? "Stopping..." : "Stop", WideButton()))
         m_worker.Stop();
     ImGui::EndDisabled();
@@ -629,6 +647,7 @@ void App::DrawPaused()
         Look();
     }
     ImGui::SameLine();
+    FocusIfNew();
     if (Button("Go on", WideButton(), Kind::Green))
         Install();
 }
@@ -806,6 +825,7 @@ void App::DrawSettings()
         GoHome();
     }
     ImGui::SameLine();
+    FocusIfNew();
     if (Button("Save", WideButton(), Kind::Green)) {
         const Result result = m_launcher->SaveSettings(m_settings);
         m_message = result.message;
@@ -828,6 +848,7 @@ void App::DrawRepairing()
     Small("Damaged and missing files are copied again from your own game. Saved games, characters and settings stay as they are.");
     StartFooter(U(170));
     ImGui::BeginDisabled(m_worker.Stopping());
+    FocusIfNew();
     if (Button("Stop", WideButton()))
         m_worker.Stop();
     ImGui::EndDisabled();

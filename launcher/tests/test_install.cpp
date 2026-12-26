@@ -147,6 +147,28 @@ TEST_CASE("an interrupted copy goes on where it stopped")
     CHECK(world.State() == CopyState::Ready);
 }
 
+TEST_CASE("a stop before the first byte leaves the half copy alone")
+{
+    World world;
+    CHECK(world.Install(world.Request(), 3000).code == Code::Stopped);
+    const std::map<std::string, std::string> half = Snapshot(world.Copy());
+    REQUIRE(!half.empty());
+    for (const char* step : { "Checking your game", "Looking at the game's files" }) {
+        Launcher launcher(world.root, world.system);
+        REQUIRE(launcher.Open().Good());
+        Job job;
+        job.onChange = [&](const Progress& progress) {
+            if (progress.doing == step)
+                job.Stop();
+        };
+        CHECK(launcher.Install(world.Request(), job).code == Code::Stopped);
+        CHECK(job.Now().doing == step);
+        CHECK(launcher.State() == CopyState::Unfinished);
+        CHECK(Snapshot(world.Copy()) == half);
+    }
+    CHECK(world.Install(world.Request()).Good());
+}
+
 TEST_CASE("an unfinished copy of another game leaves nothing behind")
 {
     World world;

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "launcher/core/files.h"
+#include "launcher/core/job.h"
 #include "launcher/core/result.h"
 
 #include <cstdint>
@@ -41,8 +42,9 @@ struct GameReport {
 
 // folder may also be a file inside the game, a folder inside it (Data), or the
 // folder that holds it. thorough also walks through the compressed archives,
-// which finds one that was cut short; it takes a few seconds.
-GameReport CheckGame(const stdfs::path& folder, bool thorough = false);
+// which finds one that was cut short; it takes a few seconds. When job is asked
+// to stop, the report's code is Stopped.
+GameReport CheckGame(const stdfs::path& folder, bool thorough = false, const Job* job = nullptr);
 
 // Whether the folder has a CHITIN.KEY and is Icewind Dale II's by its other
 // files. Fast: for the search.

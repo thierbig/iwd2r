@@ -49,15 +49,17 @@ namespace {
         files.push_back(std::move(file));
     }
 
-    void AddFolder(const stdfs::path& folder, const std::string& name, int depth, std::vector<CopiedFile>& files)
+    void AddFolder(const stdfs::path& folder, const std::string& name, int depth, const Job* job, std::vector<CopiedFile>& files)
     {
         for (const std::string& entry : ListNames(folder)) {
+            if (job != nullptr && job->Stopping())
+                return;
             const stdfs::path path = folder / FromUtf8(entry);
             const std::string full = name + "/" + entry;
             if (IsFolder(path)) {
                 // A link that leads back up would never end.
                 if (depth < 8)
-                    AddFolder(path, full, depth + 1, files);
+                    AddFolder(path, full, depth + 1, job, files);
             } else if (IsFile(path) && !EqualsNoCase(entry, "desktop.ini") && !EqualsNoCase(entry, "thumbs.db") && entry != ".DS_Store") {
                 AddFile(path, full, files);
             }
@@ -236,7 +238,7 @@ Result CopyOneFile(const stdfs::path& from, const stdfs::path& to, Job* job, Cop
     return {};
 }
 
-std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves)
+std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves, const Job* job)
 {
     std::vector<std::string> folders(std::begin(kFolders), std::end(kFolders));
     if (withSaves)
@@ -256,7 +258,7 @@ std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves)
         const stdfs::path path = source / FromUtf8(name);
         const bool folder = std::any_of(folders.begin(), folders.end(), [&](const std::string& other) { return EqualsNoCase(other, name); });
         if (folder && IsFolder(path))
-            AddFolder(path, name, 0, files);
+            AddFolder(path, name, 0, job, files);
         else if (Named(kFiles, name) && IsFile(path))
             AddFile(path, name, files);
     }
@@ -266,7 +268,9 @@ std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves)
 Result CopyGame(const CopyRequest& request, System& system, Job& job)
 {
     job.Begin("Looking at the game's files", 0);
-    const std::vector<CopiedFile> plan = PlanCopy(request.source, request.withSaves);
+    const std::vector<CopiedFile> plan = PlanCopy(request.source, request.withSaves, &job);
+    if (job.Stopping())
+        return Stopped(); // the plan isn't whole
     const std::string source = ToUtf8(request.source);
 
     CopyList list;

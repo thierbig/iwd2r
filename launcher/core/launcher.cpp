@@ -257,7 +257,7 @@ Result Launcher::AddProgram()
 Result Launcher::Install(const InstallRequest& request, Job& job)
 {
     job.Begin("Checking your game", 0);
-    const GameReport report = CheckGame(FromUtf8(request.source), true);
+    const GameReport report = CheckGame(FromUtf8(request.source), true, &job);
     if (report.code != Code::Ok)
         return { report.code, report.problems.empty() ? report.summary : report.summary + " " + report.problems.front() };
     if (report.modded && !request.allowMods)
@@ -335,7 +335,9 @@ Result Launcher::Repair(Job& job, RepairReport& report)
         copy.target = GameFolder();
         copy.list = ListFile();
         copy.finished = true;
-        const GameReport original = CheckGame(copy.source, true);
+        const GameReport original = CheckGame(copy.source, true, &job);
+        if (original.code == Code::Stopped)
+            return { Code::Stopped, original.summary };
         if (original.code != Code::Ok)
             return { Code::Damaged, "The list of copied files is gone, and so is the original game at " + m_source + "." };
         result = CopyGame(copy, m_system, job);

@@ -43,7 +43,7 @@ bool HashFile(const stdfs::path& path, std::string& hash, Job* job = nullptr);
 Result CopyOneFile(const stdfs::path& from, const stdfs::path& to, Job* job, CopiedFile& copied);
 
 // The files a copy of source needs, sizes and times filled in, hashes empty.
-std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves);
+std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves, const Job* job = nullptr); // cut short when job stops
 
 // Whether the engine writes the file with this name.
 bool GameWritesFile(const std::string& name);

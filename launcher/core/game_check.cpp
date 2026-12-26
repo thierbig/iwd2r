@@ -186,11 +186,13 @@ namespace {
         return head.compare(0, 4, "BIFF") == 0 && (exact ? fileSize == size : fileSize >= size);
     }
 
-    void CheckArchives(Folder& game, const std::vector<KeyArchive>& archives, bool vanillaKey, bool thorough, GameReport& report)
+    void CheckArchives(Folder& game, const std::vector<KeyArchive>& archives, bool vanillaKey, bool thorough, const Job* job, GameReport& report)
     {
         std::vector<std::string> missing;
         std::vector<std::string> wrong;
         for (const KeyArchive& archive : archives) {
+            if (job != nullptr && job->Stopping())
+                return;
             std::optional<stdfs::path> path = game.Find(archive.name);
             for (int cd = 1; !path && cd <= 5; ++cd)
                 path = game.Find("CD" + std::to_string(cd) + "/" + archive.name);
@@ -370,7 +372,7 @@ bool LooksLikeGame(const stdfs::path& folder)
     return key && own;
 }
 
-GameReport CheckGame(const stdfs::path& folder, bool thorough)
+GameReport CheckGame(const stdfs::path& folder, bool thorough, const Job* job)
 {
     GameReport report;
     report.folder = ToUtf8(folder);
@@ -407,7 +409,13 @@ GameReport CheckGame(const stdfs::path& folder, bool thorough)
     Folder game(*located);
     if (!readable || !ParseKey(key, archives))
         report.problems.push_back("Damaged: CHITIN.KEY (the list of the game's files).");
-    CheckArchives(game, archives, vanillaKey, thorough, report);
+    CheckArchives(game, archives, vanillaKey, thorough, job, report);
+    if (job != nullptr && job->Stopping()) {
+        report.code = Code::Stopped;
+        report.summary = "Stopped.";
+        report.problems.clear();
+        return report;
+    }
     CheckText(game, report);
     for (const char* part : { "Music", "Sounds", "Override" }) {
         if (!game.Find(part))
