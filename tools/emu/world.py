@@ -22,7 +22,8 @@ makes any object the moment it is touched, on both sides from the same draw.
             rectangle calls are modelled here.
   compared  the calls in order, the return value, and the last value of every
             byte the function changed in any object, each named by object and
-            EXE offset, pointers by what they point at.
+            EXE offset, pointers by what they point at.  Static data that our
+            source labels is compared by name, at every call and at the end.
 
 A case is a table: `CASE = world.case(0x5E6950, 210, 'CScreenCharacter',
 'CScreenCharacter::CheckDropEquipment')` plus SETS of {'seed': n, 'set':
@@ -348,6 +349,29 @@ def statics(map_path):
 
 
 @memo
+def data_labels(map_path):
+    """({exe address: (name, size)}, {our address: the same}) of the labelled
+    data that code can write."""
+    unit = {**{t: 1 for t in BYTES1}, **{t: 2 for t in BYTES2}, **POD, 'CResRef': 8, 'double': 8}
+    pub, exe, ours = {}, {}, {}
+    for dec, rva in _publics(map_path).items():
+        m = re.match(r'\?(\w+)@(?:(\w+)@)?@[0-3]', dec)
+        if m:
+            pub[f'{m[2]}::{m[1]}' if m[2] else m[1]] = 0x400000 + rva
+    for path in sorted(SRC.glob('*.cpp')):
+        for at, typ, name, dims in re.findall(
+                r'^// 0x(8[4-9A-F][0-9A-F]{4})\n(?:static )?((?!const|static|return)[\w ]+?[ *]+)(\w+(?:::\w+)?)'
+                r'((?:\[\w+\])*)(?:;| = |\()', path.read_text(errors='replace'), re.M):
+            n = 1
+            for d in re.findall(r'\[(\w+)\]', dims):
+                n *= int(d, 0) if d[0].isdigit() else 1
+            if name in pub:
+                row = (name, unit.get(typ.strip(), 4) * n)
+                exe[int(at, 16)] = ours[pub[name]] = row
+    return exe, ours
+
+
+@memo
 def demangled(map_path):
     """{decorated: (address, undecorated)} of the functions in our map."""
     st = os.stat(map_path)
@@ -593,7 +617,7 @@ class World:
         import lib_model
         self.m, self.side, self.pdb, self.sh, self.case = m, side, pdb, shared, case
         self.made, self.log, self.count = {}, {}, {}
-        self.reads, self.globals, self.freed = [], [], set()
+        self.reads, self.globals, self.freed, self.nameless, self.first = [], [], set(), set(), {}
         self.pe = pe
         self.sigs = signatures(exe_path, map_path)
         self.exe_path = exe_path
@@ -727,6 +751,7 @@ class World:
             return ('tib', addr) if r[0] in ('image', 'other', 'heap') else r
 
         def record(addr, size, value):
+            self.remember(addr, size)          # the hook comes before the write
             self.log_write(addr, size, value)
         m._region = region
         m._rec_write = record
@@ -770,8 +795,14 @@ class World:
         return True
 
     # -- memory --------------------------------------------------------------
+    def remember(self, addr, size):
+        if 0x400000 <= addr < 0x400000 + self.pe.span:
+            for i, b in enumerate(self.m.uc.mem_read(addr, size)):
+                self.first.setdefault(addr + i, b)
+
     def store(self, addr, size, value):
         self.touch(addr)
+        self.remember(addr, size)
         self.m.uc.mem_write(addr, struct.pack('<I', value & 0xFFFFFFFF)[:size])
         self.log_write(addr, size, value)
 
@@ -984,6 +1015,8 @@ class World:
         """What a dword points at, by name; None for a plain number."""
         if all(0x20 < b < 0x7F for b in struct.pack('<I', v & 0xFFFFFFFF)):
             return None                        # four letters, not an address
+        if 0x202020 <= v < 0x7F0000 and all(0x20 < b < 0x7F for b in struct.pack('<I', v)[:3]):
+            return None                        # three letters and the end of a name
         import lib_model
         import machine
         k = (v - OBJ_LO) // OBJ_STEP
@@ -1193,6 +1226,7 @@ class World:
             outs.append((f'{tag}.out{j}', base[:-1].strip(), vals[0], base[-1]))
         if name in ('CGameObjectArray::GetShare', 'CGameObjectArray::GetDeny'):
             sh.ids[tag + '.out2'] = raw[0]
+        rec += [f'while {x}' for x in self.statics_written()] if self.globals else []
         self.m.calls.append([name, rec, None, skip])
         for key, t, at, how in outs:
             self.fill(key, t, at, how)
@@ -1362,7 +1396,27 @@ class World:
             i += len(run)
             val = '%0*x' % (2 * len(run), int.from_bytes(bytes(run), 'little')) if isinstance(v, int) else v
             out.append(f'{label}+{off:#x}={val}')
-        return ['changed', out]
+        return ['changed', out + self.statics_written()]
+
+    def statics_written(self):
+        """The static data of our source's labels that changed, by its name."""
+        import bisect
+        table = data_labels(self.case['map'])[self.side == 'ours']
+        every, cells = sorted(table), {}
+        for addr, size, _v in self.globals:
+            k = bisect.bisect_right(every, addr) - 1
+            if k < 0 or addr >= every[k] + table[every[k]][1]:
+                self.nameless.add(addr)
+                continue
+            name, off = table[every[k]][0], addr - every[k]
+            now = bytes(self.m.uc.mem_read(addr, size))
+            tag = self.pointer(int.from_bytes(now, 'little')) if size == 4 else None
+            if tag:
+                cells[name, off] = tag
+            for i in range(0 if tag else size):
+                if now[i] != self.first.get(addr + i, now[i]):
+                    cells[name, off + i] = f'{now[i]:02x}'
+        return [f'{n}+{o:#x}={v}' for (n, o), v in sorted(cells.items())]
 
 
 def _rect(w, at):
@@ -1604,9 +1658,12 @@ def extent(va):
 
 @memo
 def by_address(map_path):
-    out = {}
+    out, table = {}, demangled(map_path)
     for name, rows in our_functions(map_path).items():
-        for addr, params, _t, _dec, ret in rows:
+        for addr, params, _t, dec, ret in rows:
+            raw = split_args(re.match(r'^.*?__\w+\s+.*?\((.*)\)(?: const)?(?: \w+)*$', table[dec][1])[1])
+            params = [('const ' if t[-1:] in '*&' and 'const' in p.split() else '') + t
+                      for p, t in zip(raw, params)]
             ret = _canon(ret.replace('virtual', '').replace('static', ''))
             out.setdefault(addr, (name, params, ret))
     return out
@@ -1865,7 +1922,7 @@ def search(argv):
                     print('   ', c[:2] if c else '')
                 print('    globals', [(hex(a), n, hex(v)) for a, n, v in w.globals][:10])
             continue
-        seen, keep, tally, shown, plain = set(), [], {}, 0, []
+        seen, keep, tally, shown, plain, nameless = set(), [], {}, 0, [], set()
         fixed, dom = eval(args.set), eval(args.dom)
         rng = random.Random(va)
         dic = immediates(str(run.DEFAULT_ORIG), va, table['size']) or (0, 1)
@@ -1891,6 +1948,7 @@ def search(argv):
                     return _m if side == 'orig' else assemble(table, side, inp, pe, addrs, ctx, _sh)[0]
                 with contextlib.redirect_stdout(buf):
                     verdict = machine.run_case('s', b, inp, pe_o, pe_u, returns='void')
+                nameless |= w.nameless
                 if m.terminated:
                     verdict += '(assert)'
                 if (m.error or probe.error) and getattr(w, 'bad', None) is not None and not 0x10000 <= w.bad < 0xFFFFFF00:
@@ -1927,6 +1985,8 @@ def search(argv):
         miss = sorted(blocks - seen)
         print(f'{va:#x} {sig.name} size={table["size"]}: {tally} blocks {len(blocks & seen)}/{len(blocks)}'
               f' missed {" ".join("%x" % x for x in miss[:14])}')
+        if nameless:
+            print('    writes data without a label:', ' '.join('%x' % a for a in sorted(nameless)[:12]))
         report[text] = {'name': sig.name, 'tally': tally, 'blocks': [len(blocks & seen), len(blocks)],
                         'sets': [k for k, v, _c in keep if v.startswith('EQUAL')]}
         if args.emit and set(tally) <= {'EQUAL', 'EQUAL(state)', 'EQUAL(assert)', 'NULL'} | set(args.allow.split(',')):
