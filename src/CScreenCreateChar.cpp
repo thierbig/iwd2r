@@ -3317,8 +3317,13 @@ void CScreenCreateChar::UpdateArcaneSpellsPanel(CUIPanel* pPanel, CGameSprite* p
 
             CSpell cSpell;
             cSpell.SetResRef(resRef, TRUE, TRUE);
-            BOOL bUsable = cSpell.pRes != NULL && cSpell.CheckUsableBy(pSprite) == TRUE;
-            cSpell.Release();
+
+            BOOL bUsable = FALSE;
+            if (cSpell.pRes != NULL) {
+                cSpell.Demand();
+                bUsable = cSpell.pRes != NULL && cSpell.CheckUsableBy(pSprite) == TRUE;
+                cSpell.Release();
+            }
 
             if (bUsable) {
                 break;
