@@ -32,7 +32,8 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
            plus 'rect', 'point' and 'resref' for what one points at, 'gone' for an argument the callee ignores and 'out' for one it
            fills with the set's 'out' {callee: number, or bytes for a CString, or
            a tuple of dwords, or a list of those, one per call,
-           or {argument index: any of those}}.
+           or {argument index: any of those}, or a function of the raw arguments}.
+           'exe only' is an argument that ours does not pass.
            Convention 'win32' is an import cell in the exe (stdcall) and a cdecl
            function in ours.  A fifth item, 'quiet', leaves the call out of the
            stream (library plumbing); it answers its receiver.
@@ -214,6 +215,8 @@ def _build(case, side, inp, pe, addrs, ctx):
                         'pop': 0, 'noreturn': True})
             return
         this = ['addr'] if conv == 'thiscall' else []
+        if side == 'ours':
+            kinds = [k for k in kinds if k != 'exe only']
         iat = conv == 'win32' and side == 'orig'
         if conv == 'win32':
             conv = 'stdcall' if iat else 'cdecl'
@@ -224,6 +227,8 @@ def _build(case, side, inp, pe, addrs, ctx):
             for i, (k, v) in enumerate(zip(this + kinds, raw)):
                 if k == 'out' and name in inp.get('out', {}):
                     new = inp['out'][name]
+                    if callable(new):
+                        new = new(raw)
                     if isinstance(new, list):       # one per call
                         times[name] = times.get(name, -1) + 1
                         new = new[times[name]]
@@ -235,7 +240,7 @@ def _build(case, side, inp, pe, addrs, ctx):
                         m.uc.mem_write(v, b''.join(map(u32, new)))
                     else:
                         m.uc.mem_write(v, u32(value(new)))
-            seen = [shown(k, v) for k, v in zip(this + kinds, raw)]
+            seen = [shown(k, v) for k, v in zip(this + kinds, raw) if k != 'exe only']
             ret = inp.get('ret', 0)
             ret = ret.get(name, 0) if isinstance(ret, dict) else ret
             if isinstance(ret, list):               # one per call
