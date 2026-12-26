@@ -2,8 +2,7 @@
 address: 0x5BDFE0
 name: CInfGame_B3AUTO_005bdfe0
 kind: trace
-trace_source: emu c5bdfe0 orig:0 ours:0 at:0000000 sets=0 equal=0
-exemption: "needs the party in the object array; reached only by CAIObjectType::Decode (0x40C445, whose cases are still a TODO in CAIObjectType.cpp)"
+trace_source: emu c5bdfe0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:90d9bd981f43 sets=9 equal=9
 ghidra_version: 12.1.4
 ---
 
@@ -392,3 +391,17 @@ LAB_005be753:
 Emulator case (2026-12-26): made from the EQUAL sets of the search. Left out: argument 5, whose level tie reads a stack slot the original never sets (0x5BE35E, see the NOTE in the source). Argument 5 is therefore NOT covered by the case.
 
 The party member a Decode object picks: 1 the lowest level (a tie: the lower class mask level 0xD1), 2 the highest (a tie: the higher class mask level), 3 the most damaged (max HP - HP), 4 the least damaged, 5 the highest-level male (NOTE: its tie compares a stack slot it never sets, local_4 at 0x5BE35E; ours starts it at 0), 6 the worst AC, 7 the best AC. Dead members (derived STATE_DEAD) are skipped; a busy share is retried. INVALID_INDEX when none qualifies. Decode's case (CAIObjectType.cpp, ai-dispatch's file) still answers NOONE; wiring it is a request.
+
+## Emulation
+
+- `draw-0`: EQUAL
+- `draw-1`: EQUAL
+- `draw-2`: EQUAL
+- `draw-3`: EQUAL
+- `draw-4`: EQUAL
+- `draw-5`: EQUAL
+- `draw-6`: EQUAL
+- `draw-7`: EQUAL
+- `draw-8`: EQUAL
+
+Case module: tools/emu/cases/c5bdfe0.py

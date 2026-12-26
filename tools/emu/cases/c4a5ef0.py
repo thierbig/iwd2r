@@ -1,17 +1,30 @@
 """0x4A5EF0 CGameEffectSlipperyMind::OnRemove, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 29 of the 41
-basic blocks of the original.
+The three flags the data files give, each with a made and a failed save.
 """
 import world
 
 CASE = world.case(0x4A5EF0, 769, 'CGameEffectSlipperyMind', 'CGameEffectSlipperyMind::OnRemove', clean=True)
 
 SETS = {
-    'draw-0': {'seed': 898},
-    'draw-1': {'seed': 0},
-    'draw-2': {'seed': 3},
-    'draw-3': {'seed': 5, 'set': {'arg0.m_liveTypeAI.m_nRace': 4294967294}},
+    'flags-0-seed-0-save-0': {'seed': 0, 'set': {'this.m_dwFlags': 0, 'CheckSave#0.ret': 0}},
+    'flags-0-seed-0-save-1': {'seed': 0, 'set': {'this.m_dwFlags': 0, 'CheckSave#0.ret': 1}},
+    'flags-0-seed-3-save-0': {'seed': 3, 'set': {'this.m_dwFlags': 0, 'CheckSave#0.ret': 0}},
+    'flags-0-seed-3-save-1': {'seed': 3, 'set': {'this.m_dwFlags': 0, 'CheckSave#0.ret': 1}},
+    'flags-1-seed-0-save-0': {'seed': 0, 'set': {'this.m_dwFlags': 1, 'CheckSave#0.ret': 0}},
+    'flags-1-seed-0-save-1': {'seed': 0, 'set': {'this.m_dwFlags': 1, 'CheckSave#0.ret': 1}},
+    'flags-1-seed-3-save-0': {'seed': 3, 'set': {'this.m_dwFlags': 1, 'CheckSave#0.ret': 0}},
+    'flags-1-seed-3-save-1': {'seed': 3, 'set': {'this.m_dwFlags': 1, 'CheckSave#0.ret': 1}},
+    'flags-1-seed-5-save-0': {'seed': 5, 'set': {'this.m_dwFlags': 1, 'CheckSave#0.ret': 0}},
+    'flags-1-seed-5-save-1': {'seed': 5, 'set': {'this.m_dwFlags': 1, 'CheckSave#0.ret': 1}},
+    'flags-1-seed-12-save-0': {'seed': 12, 'set': {'this.m_dwFlags': 1, 'CheckSave#0.ret': 0}},
+    'flags-1-seed-12-save-1': {'seed': 12, 'set': {'this.m_dwFlags': 1, 'CheckSave#0.ret': 1}},
+    'flags-2-seed-0-save-0': {'seed': 0, 'set': {'this.m_dwFlags': 2, 'CheckSave#0.ret': 0}},
+    'flags-2-seed-0-save-1': {'seed': 0, 'set': {'this.m_dwFlags': 2, 'CheckSave#0.ret': 1}},
+    'flags-2-seed-5-save-0': {'seed': 5, 'set': {'this.m_dwFlags': 2, 'CheckSave#0.ret': 0}},
+    'flags-2-seed-5-save-1': {'seed': 5, 'set': {'this.m_dwFlags': 2, 'CheckSave#0.ret': 1}},
+    'flags-2-seed-12-save-0': {'seed': 12, 'set': {'this.m_dwFlags': 2, 'CheckSave#0.ret': 0}},
+    'flags-2-seed-12-save-1': {'seed': 12, 'set': {'this.m_dwFlags': 2, 'CheckSave#0.ret': 1}},
 }
 
 
