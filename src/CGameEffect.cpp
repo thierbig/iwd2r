@@ -16581,7 +16581,7 @@ CGameEffectFeatCleave::CGameEffectFeatCleave(ITEM_EFFECT* effect, const CPoint& 
 CGameEffect* CGameEffectFeatCleave::Copy()
 {
     ITEM_EFFECT* effect = GetItemEffect();
-    CGameEffectFindFamiliar* copy = new CGameEffectFindFamiliar(effect, m_source, m_sourceID, m_target);
+    CGameEffectFeatCleave* copy = new CGameEffectFeatCleave(effect, m_source, m_sourceID, m_target);
     delete effect;
     copy->CopyFromBase(this);
     return copy;
