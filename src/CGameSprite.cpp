@@ -7400,8 +7400,8 @@ void CGameSprite::StartSpriteEffect(BYTE spriteEffect, BYTE intensityLevel, BYTE
         UTIL_ASSERT(FALSE);
     }
 
-    int cnt = m_spriteEffectSequenceLength * (m_spriteEffectBaseIntensity + m_spriteEffectRandomIntensity - 1);
-    if (m_spriteEffectSequenceLength * (m_spriteEffectBaseIntensity + m_spriteEffectRandomIntensity - 1) > 0) {
+    int cnt = m_spriteEffectSequenceLength * (static_cast<CHAR>(m_spriteEffectBaseIntensity) + m_spriteEffectRandomIntensity - 1);
+    if (m_spriteEffectSequenceLength * (static_cast<CHAR>(m_spriteEffectBaseIntensity) + m_spriteEffectRandomIntensity - 1) > 0) {
         m_pSpriteEffectArray = new USHORT[cnt];
         if (m_pSpriteEffectArray == NULL) {
             // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
