@@ -30,7 +30,7 @@ Status as of 2026-12-26: 87.5% of functions recovered, 85.5% verified against th
 
 ## IWD2EE (optional build, project 5)
 
-- **T10. IWD2EE's rules.** Saves load and IWD2EE's Lua runs in a build with the option ([docs/iwd2ee.md](iwd2ee.md)). Next: the engine calls the rules still miss and the hooks that trigger them (P3). See the README's [IWD2EE](../README.md#iwd2ee) section for the plan and its rules: nothing of IWD2EE is hosted here.
+- **T10. IWD2EE's rules.** Saves load and IWD2EE's Lua runs in a build with the option ([docs/iwd2ee.md](iwd2ee.md)). Next: the engine calls the rules still miss and the hooks that trigger them (P3). See the README's [IWD2EE](../README.md#iwd2ee) section for the plan and its rules: players get IWD2EE from its own page.
 
 ## HD (project 6; engine work starts after project 3)
 
