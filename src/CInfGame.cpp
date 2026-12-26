@@ -5120,7 +5120,7 @@ void CInfGame::UnselectAll()
                 INFINITE);
 
             // NOTE: Uninline.
-            UpdatePortrait(GetFixedOrderCharacterPortraitNum(pGroup[cnt]), 1);
+            UpdatePortrait(GetCharacterPortraitNum(pGroup[cnt]), 1);
         }
     }
 
