@@ -16712,8 +16712,8 @@ BOOL CGameEffectFindFamiliar::ApplyEffect(CGameSprite* pSprite)
     // GetEllipseRect (0x4699e0); semantically it is &cfile.cResRef.
     pFamiliar->SetResRef(CResRef(cfile.cResRef.GetResRefStr()));
     cfile.ReleaseData();
-    // 0x4ba16b: the original then SetResRefs a default (empty) CString.
-    pFamiliar->SetResRef(CResRef(""));
+    // 0x4BA170: and once more, by the name the pool gave.
+    pFamiliar->SetResRef(CResRef(sFamiliar));
 
     pGame->AddCharacterToFamiliars(pFamiliar->GetId());
     pFamiliar->MakeGlobal();
