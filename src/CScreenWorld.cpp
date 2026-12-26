@@ -7056,6 +7056,7 @@ void CUIControlButtonWorldDeathQuit::OnLButtonClick(CPoint pt)
     // __LINE__: 12289
     UTIL_ASSERT(pGame != NULL);
 
+    g_pBaldurChitin->m_pEngineConnection->field_FB0 = 0;
     pWorld->SelectEngine(g_pBaldurChitin->m_pEngineConnection);
 
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE) {
