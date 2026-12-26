@@ -1252,7 +1252,7 @@ void CScreenSinglePlayer::UpdateMainPanelCharacter(CUIPanel* pPanel, INT nCharac
             pPanel->InvalidateRect(&rButtonFrame);
 
             CRect rLabelFrame(pPanel->m_ptOrigin + pLabel->m_ptOrigin,
-                pButton->m_size);
+                pLabel->m_size);
             pPanel->InvalidateRect(&rLabelFrame);
         }
     } else {
