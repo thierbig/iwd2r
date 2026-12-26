@@ -1,7 +1,11 @@
 """0x566080 IcewindCGameEffectTurnUndead::ApplyEffect, in a made-up world (tools/emu/world.py).
 
-7 sets, found by the search in that module; they reach 39 of the 52
-basic blocks of the original.
+10 sets: seven search draws plus three hand-steered sets through the
+m_dwFlags == 4 refresh branch (0x5660f9: immune arm 0x566113, and the
+non-immune arm 0x566142 in both its IsEvil halves), which the search
+draws never reach; they reach 49 of the 52 basic blocks of the
+original. The remaining misses 0x56625b/0x56631f/0x566362 are the
+operator-new failure arms — the allocator stub never returns NULL.
 """
 import world
 
@@ -15,6 +19,18 @@ SETS = {
     'draw-4': {'seed': 1},
     'draw-5': {'seed': 9},
     'draw-6': {'seed': 18},
+    # The m_dwFlags == 4 refresh branch: nLevel = GetLevel(pTurner) is
+    # compared (0x56610f cmp esi,eax / 0x566111 jle) against the real-run
+    # CalculateTurnUndeadFinalSourceRoll; a level of -1000 forces the jle
+    # into the non-immune arm whatever the roll is, and IsEvil#0 picks
+    # which of the two m_dwFlags rewrites (0x566153 evil / 0x566167 other)
+    # feeds the switch.
+    'refresh-immune': {'seed': 24, 'set': {'this.m_dwFlags': 4}},
+    'refresh-evil': {'seed': 24, 'set': {'this.m_dwFlags': 4,
+                                         'GetLevel#0.ret': -1000}},
+    'refresh-notevil': {'seed': 24, 'set': {'this.m_dwFlags': 4,
+                                            'GetLevel#0.ret': -1000,
+                                            'IsEvil#0.ret': 0}},
 }
 
 
