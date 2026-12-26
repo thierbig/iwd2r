@@ -55,6 +55,20 @@ wait 90
 # opcode 502's (three arguments), so there it stops at once in IEex as well.
 LUA_BUGS = {'MECURERM'}
 
+# MESOULBI ends its own effect and then puts another one on the creature, which
+# goes through the same list of opcode 502's functions. In IEex the function
+# reads the deleted effect there; here it reads zero and does nothing.
+READS_DELETED = {'MESOULBI'}
+
+
+def function_at(site):
+    """The name of the Lua function a gap's "FILE:LINE" lies in."""
+    name, line = site.rsplit(':', 1)
+    path = os.path.join(saves.ROOT, 'mod', 'iwd2ee', 'ieex_override', name)
+    with open(path, encoding='latin-1') as f:
+        found = [re.match(r'function (\w+)', x) for x in list(f)[:int(line)]]
+    return ([m.group(1) for m in found if m] or [''])[-1]
+
 
 def layout():
     """{class: [(exe offset, size, member)]} of the generated table."""
@@ -282,6 +296,9 @@ def main(argv=None):
             e = json.loads(line)
             if (e['kind'] == 'lua-error'
                     and e['key'].split(':')[0] in LUA_BUGS):
+                continue
+            if (e['kind'] == 'view-stale'
+                    and function_at(e['site']) in READS_DELETED):
                 continue
             if e['kind'] not in boot.HARMLESS:
                 print('WRONG  %s x%d: %s | %s | %s' % (

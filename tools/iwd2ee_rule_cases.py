@@ -68,6 +68,28 @@ def from_other(n, source, **e):
                                 '["source_id"] = ' + str(source))
 
 
+def later(n, source, **e):
+    """An effect from another party member that waits in the list for a while:
+    what opcode 502's functions let through can be read there."""
+    return from_other(n, who(source), **dict({'timing': 4, 'duration': 40},
+                                             **e))
+
+
+def both(*calls):
+    return '(function() %s end)()' % '; '.join(calls)
+
+
+def screen(n, name, **e):
+    """An opcode 502 effect; parent IWD2RSCR, so that it is gone at the end."""
+    return give(n, **dict({'opcode': 502, 'resource': name, 'duration': 9,
+                           'special': 0, 'parent_resource': 'IWD2RSCR'}, **e))
+
+
+def clear(n, *parents):
+    return [give(n, opcode=254, timing=1, resource=r, internal_flags=0x4000000,
+                 parent_resource='') for r in parents + ('IWD2RSCR',)]
+
+
 def word(text):
     """Two dwords of a resource name, as p1 and p2 carry it."""
     b = text.encode().ljust(8, b'\0')
@@ -697,6 +719,10 @@ CASES = [
                  'target_x': 380, 'target_y': 380},
          expect={'word 0x722': lambda b, a, _: 2 < a < 20},
          after=['IEex_WriteDword(%s + 0x720, 0)' % cre(2)]),
+    dict(fn='B3FEAT', what='takes itself off: an old version', on=2,
+         effect={'timing': 9, 'duration': 0},
+         expect={'m_baseStats.m_hitPoints': 0},
+         absent=[{'m_effectID': 500, 'm_res': 'B3FEAT'}]),
     dict(fn='MEBARBDR', what='nothing: an old version', effect={}, same=True),
     dict(fn='MEREPERM', what='nothing: an old version', effect={}, same=True),
     dict(fn='METWDEFE', what='armour class for two weapons', on=1,
@@ -871,6 +897,172 @@ CASES = [
          expect={0x5BC: lambda b, a, _: b & 0x800 and not a & 0x800,
                  0x5C0: lambda b, a, _: a > 0,
                  'item[43]': '=00BOWC02'}),
+    # --- opcode 502: a function that sees every effect that is about to come ---
+    dict(fn='MEDEFLEC', what='no damage of one type', on=2,
+         before=[screen(2, 'MEDEFLEC', parameter1=-1, parameter2=0x10)],
+         call=both(*[later(2, 1, opcode=12, parameter1=n, parameter2=t,
+                           parent_resource='IEEX_DAM')
+                     for n, t in ((5, 0x100000), (6, 0x1000000))]),
+         effects=[{'m_effectID': 12, 'm_effectAmount': 6}],
+         absent=[{'m_effectID': 12, 'm_effectAmount': 5}],
+         after=clear(2, 'IEEX_DAM')),
+    dict(fn='MEDEFLEC', what='a number of blows', on=2,
+         before=[screen(2, 'MEDEFLEC', parameter1=-1, parameter2=0x10,
+                        savingthrow=0x30000, special=1)],
+         call=both(*[later(2, 1, opcode=12, parameter1=n, parameter2=0x100000,
+                           parent_resource='IEEX_DAM') for n in (5, 6)]),
+         effects=[{'m_effectID': 12, 'm_effectAmount': 6}],
+         absent=[{'m_effectID': 12, 'm_effectAmount': 5}],
+         gone=[{'m_effectID': 502, 'm_res': 'MEDEFLEC'}],
+         after=clear(2, 'IEEX_DAM')),
+    dict(fn='MEDAMSLV', what='less damage from a weapon without magic', on=2,
+         before=[screen(2, 'MEDAMSLV', parameter1=3, parameter2=2)],
+         call=later(2, 1, opcode=12, parameter1=5, parameter2=0x100000,
+                    vvcresource='00SWDL01', parent_resource='IEEX_DAM'),
+         effects=[{'m_effectID': 12, 'm_effectAmount': 2}],
+         after=clear(2, 'IEEX_DAM')),
+    dict(fn='MEDAMSLV', what='not from a magical one', on=2,
+         before=[screen(2, 'MEDAMSLV', parameter1=3, parameter2=1)],
+         call=later(2, 1, opcode=12, parameter1=5, parameter2=0x100000,
+                    vvcresource='00SWDL01', parent_resource='IEEX_DAM'),
+         effects=[{'m_effectID': 12, 'm_effectAmount': 5}],
+         after=clear(2, 'IEEX_DAM')),
+    dict(fn='MEDAMPRC', what='half the damage of one type', on=2,
+         before=[screen(2, 'MEDAMPRC', parameter1=50, parameter2=0x10)],
+         call=both(*[later(2, 1, opcode=12, parameter1=n, parameter2=t)
+                     for n, t in ((10, 0x100000), (8, 0x1000000))]),
+         effects=[{'m_effectID': 12, 'm_effectAmount': 5},
+                  {'m_effectID': 12, 'm_effectAmount': 8}],
+         after=clear(2, TAG)),
+    dict(fn='MEDEATYP', what='another kind of death', on=2,
+         before=[screen(2, 'MEDEATYP', parameter1=0, parameter2=8,
+                        savingthrow=0x10000, special=-1)],
+         call=later(2, 1, opcode=13, parameter1=0, parameter2=4),
+         effects=[{'m_effectID': 13, 'm_effectAmount': 1, 'm_dwFlags': 8}],
+         after=clear(2, TAG)),
+    dict(fn='EXSPLDEF', what='turns one spell, then ends', on=2,
+         before=[screen(2, 'EXSPLDEF', parameter1=1, parameter2=9,
+                        savingthrow=0x80000, special=1)],
+         call=later(2, 1, opcode=54, parameter1=-7,
+                    parent_resource='SPWI112'),
+         absent=[{'m_effectID': 54, 'm_effectAmount': -7}],
+         gone=[{'m_effectID': 502, 'm_res': 'EXSPLDEF'}],
+         after=clear(2, 'SPWI112')),
+    dict(fn='EXSPLDEF', what='not one above its level', on=2,
+         before=[screen(2, 'EXSPLDEF', parameter1=3, parameter2=9,
+                        savingthrow=0x80000, special=1)],
+         call=later(2, 1, opcode=54, parameter1=-7,
+                    parent_resource='SPWI112'),
+         effects=[{'m_effectID': 54, 'm_effectAmount': -7}],
+         after=clear(2, 'SPWI112')),
+    dict(fn='MEOPCSPL', what='one opcode of one spell', on=2,
+         before=[screen(2, 'MEOPCSPL', special=54, **word('IWD2RSPL'))],
+         call=both(later(2, 1, opcode=54, parameter1=-7,
+                         parent_resource='IWD2RSPL'),
+                   later(2, 1, opcode=54, parameter1=-6)),
+         effects=[{'m_effectID': 54, 'm_effectAmount': -6}],
+         absent=[{'m_effectID': 54, 'm_effectAmount': -7}],
+         after=clear(2, TAG)),
+    dict(fn='MEPOLYBL', what='no weapon is made', on=2,
+         before=[screen(2, 'MEPOLYBL')],
+         call=both(later(2, 1, opcode=111, parameter1=1,
+                         resource='00SWDL01'),
+                   later(2, 1, opcode=111, parameter1=2, savingthrow=0x10000,
+                         resource='00SWDL01')),
+         effects=[{'m_effectID': 111, 'm_effectAmount': 2}],
+         absent=[{'m_effectID': 111, 'm_effectAmount': 1}],
+         after=clear(2, TAG)),
+    dict(fn='METELEBL', what='no teleport', on=2,
+         before=[screen(2, 'METELEBL')],
+         call=both(later(2, 1, opcode=124, parameter1=1),
+                   later(2, 1, opcode=124, parameter1=2,
+                         savingthrow=0x10000)),
+         effects=[{'m_effectID': 124, 'm_effectAmount': 2}],
+         absent=[{'m_effectID': 124, 'm_effectAmount': 1}],
+         after=clear(2, TAG)),
+    dict(fn='MEACVTYP', what='lets everything through', on=2,
+         before=[screen(2, 'MEACVTYP', parameter1=3, parameter2=8,
+                        special=2)],
+         call=later(2, 1, opcode=54, parameter1=-7), same=True,
+         effects=[{'m_effectID': 54, 'm_effectAmount': -7}],
+         after=clear(2, TAG)),
+    dict(fn='MESVVTYP', what='lets everything through', on=2,
+         before=[screen(2, 'MESVVTYP', parameter1=3, parameter2=8,
+                        special=2)],
+         call=later(2, 1, opcode=54, parameter1=-7), same=True,
+         effects=[{'m_effectID': 54, 'm_effectAmount': -7}],
+         after=clear(2, TAG)),
+    dict(fn='MERESCON', what='death is refused once', on=2,
+         before=['IEex_WriteWord(%s + 0x5C0, 10)' % cre(2),
+                 screen(2, 'MERESCON', parameter1=1)],
+         call=later(2, 1, opcode=13, parameter1=1, parameter2=4),
+         expect={0x5C0: lambda b, a, s: a == s[
+             'm_derivedStats.m_nMaxHitPoints'] and a > b},
+         absent=[{'m_effectID': 13}],
+         gone=[{'m_effectID': 502, 'm_res': 'MERESCON'}],
+         after=clear(2, TAG)),
+    dict(fn='MECURERM', what='one cure, then ends', on=2,
+         before=[screen(2, 'MECURERM', parameter1=54)],
+         call=later(2, 1, opcode=54, parameter1=-7),
+         absent=[{'m_effectID': 54, 'm_effectAmount': -7}],
+         gone=[{'m_effectID': 502, 'm_res': 'MECURERM'}],
+         after=clear(2, TAG)),
+    dict(fn='MESOULBI', what='the soul goes into the gem', on=2,
+         before=[give(1, opcode=122, timing=1, parameter1=1,
+                      resource='00GEM28', parent_resource=''),
+                 screen(2, 'MESOULBI', special=-1).replace(
+                     '["source_id"] = ' + who(2), '["source_id"] = ' + who(1))],
+         call=later(2, 1, opcode=13, parameter1=1, parameter2=4),
+         expect={0x740: '|0x30000000'},
+         effects=[{'m_effectID': 13}],
+         after=clear(2, TAG) + [
+             'IEex_WriteDword(%s + 0x740, bit.band(IEex_ReadDword(%s + 0x740),'
+             ' 0xCFFFFFFF))' % (cre(2), cre(2))]),
+    dict(fn='MEARCAEV', what='an evocation gets a saving throw', on=2,
+         # An effect has its school from its spell; a function of our own,
+         # run before opcode 502's, writes it here: evocation and another.
+         before=[screen(2, 'MEARCAEV'),
+                 'rawset(IEex_ScreenEffectsGlobalFunctions, "IWD2RSCH",'
+                 ' function(e, s) if IEex_ReadLString(e + 0x90, 8) =='
+                 ' "IWD2RTST" then IEex_WriteDword(e + 0x48,'
+                 ' ({6, 3})[IEex_ReadDword(e + 0x18)] or 0) end'
+                 ' return false end)'],
+         call=both(*[later(2, 1, opcode=500, resource='EXDAMAGE',
+                           parameter1=n) for n in (1, 2)]),
+         effects=[{'m_effectID': 500, 'm_effectAmount': 1,
+                   'm_savingThrow': 0x800},
+                  {'m_effectID': 500, 'm_effectAmount': 2,
+                   'm_savingThrow': 0}],
+         after=clear(2, TAG) + [
+             'rawset(IEex_ScreenEffectsGlobalFunctions, "IWD2RSCH", nil)']),
+    dict(fn='MESUMMOD', what='more creatures are summoned', on=2,
+         before=[screen(2, 'MESUMMOD', special=2)],
+         call=later(2, 2, opcode=67, parameter1=1),
+         effects=[{'m_effectID': 67, 'm_effectAmount': 3}],
+         after=clear(2, TAG)),
+    dict(fn='MESANCTU', what='nothing from outside the sanctuary', on=2,
+         before=[give(2, opcode=288, parameter2=189, duration=9,
+                      parent_resource='IWD2RSCR'), screen(2, 'MESANCTU')],
+         call=both(later(2, 1, opcode=54, parameter1=-7),
+                   later(2, 1, opcode=54, parameter1=-6, power=10)),
+         effects=[{'m_effectID': 54, 'm_effectAmount': -6}],
+         absent=[{'m_effectID': 54, 'm_effectAmount': -7}],
+         after=clear(2, TAG)),
+    dict(fn='MEKAERVA', what='three times the damage of its own kind', on=2,
+         before=[screen(2, 'MEKAERVA')],
+         call=later(2, 1, opcode=12, parameter1=5, parameter2=0x100000,
+                    internal_flags=0x4000000),
+         effects=[{'m_effectID': 12, 'm_effectAmount': 15, 'm_dwFlags': 0}],
+         after=clear(2, TAG)),
+    # --- time gone back ---
+    dict(fn='METIMETR', what='the hit points of a second ago', on=2,
+         before=['IEex_WriteWord(%s + 0x5C0, 20)' % cre(2),
+                 give(2, opcode=500, resource='METIMELG')],
+         call=both('IEex_WriteWord(%s + 0x5C0, 9)' % cre(2),
+                   give(2, opcode=500, resource='METIMETR', parameter1=1)),
+         expect={0x5C0: 0}, wait=20,
+         after=['IEex_WriteWord(%s + 0x5C0, 26)' % cre(2)]
+         + clear(2, 'USTIMELS')),
     # --- the choices of IWD2EE's installer (IEex_INI.lua), as in the install ---
     # IWD2EE counts nine tenths of an aasimar's experience (USRCAB11).
     dict(fn='EX_LVADJ', what='an aasimar reaches level 3 like a human', on=0,
