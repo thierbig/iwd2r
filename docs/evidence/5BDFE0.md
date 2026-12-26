@@ -2,7 +2,7 @@
 address: 0x5BDFE0
 name: CInfGame_B3AUTO_005bdfe0
 kind: trace
-trace_source: emu c5bdfe0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:00f96a9f4c4a sets=9 equal=9
+trace_source: emu c5bdfe0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:e61dea94796f sets=9 equal=9
 ghidra_version: 12.1.4
 ---
 

@@ -2,7 +2,7 @@
 address: 0x4BDCD0
 name: CGameEffectResistanceToMagic::ApplyEffect
 kind: trace
-trace_source: emu c4bdcd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:00f96a9f4c4a sets=30 equal=30
+trace_source: emu c4bdcd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:e61dea94796f sets=30 equal=30
 ghidra_version: 12.1.4
 ---
 
@@ -112,3 +112,4 @@ undefined4 CGameEffectResistanceToMagic::ApplyEffect(int param_1)
 - `flags-2-duration-1-amount-100`: EQUAL
 
 Case module: tools/emu/cases/c4bdcd0.py
+
