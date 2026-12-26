@@ -3016,8 +3016,10 @@ BOOLEAN CGameSprite::CompressTime(DWORD deltaTime)
         }
     }
 
-    if (m_active == 0 || m_activeAI == 0 || m_activeImprisonment == 0) {
-        if (((m_timeOfDayVisible >> pGame->GetWorldTimer()->GetCurrentHour()) & 0x1) != 0) {
+    const BOOL bActive = m_active != 0 && m_activeAI != 0 && m_activeImprisonment != 0;
+    const BOOL bVisible = ((m_timeOfDayVisible >> pGame->GetWorldTimer()->GetCurrentHour()) & 0x1) != 0;
+    if (bActive != bVisible) {
+        if (bVisible) {
             m_active = TRUE;
             switch (m_listType) {
             case CGAMEOBJECT_LIST_FRONT:
