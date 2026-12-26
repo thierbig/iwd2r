@@ -17,14 +17,14 @@ With the option ON, CMake defines the preprocessor symbol `IWD2R_IWD2EE` for eve
 ## What it does today (P1: IWD2EE saves load)
 
 - **Opcodes 500, 501 and 502.** IWD2EE adds three effect opcodes, which IEex hooks into `CGameEffect::DecodeEffect`'s default case (exe `0x48C882`, `mod/iwd2ee/ieex_override/IEex_Opcode_Patch.lua`): 500 InvokeLua, 501 ModifyData, 502 ScreenEffects. Without the option, a save, creature or item that carries one stops at the engine's "Unknown effect id" assertion, as the original exe does. With it, they decode into `CGameEffectInvokeLua`, `CGameEffectModifyData` and `CGameEffectScreenEffects` (`src/CGameEffect.h`), which are inert: `ApplyEffect` does nothing and returns what IEex's `ApplyEffect` returns. For 500 and 502 that is TRUE (`mov eax, 1` on both IEex's normal path and its `IEex_Debug_DisableOpcodes` path). For 501 it is FALSE: `IEex_Opcode_Patch.lua` gives ModifyData only `OnAddSpecific` and `OnRemove`, so `IEex_WriteOpcode` (`IEex_Common_State.lua`) leaves its `ApplyEffect` slot (vtable `+0x8`) at the exe's `0x799E20` (`xor eax, eax; ret 4`). `CGameEffect::ResolveEffect` returns that result, and `CGameEffectList::HandleList` (`0x4C0FA0`, `src/CGameEffectList.cpp`) stops resolving the list's later effects for that pass once one returns FALSE (it still removes finished ones and reports the FALSE to its caller), so an active 501 cuts the pass short in iwd2r exactly as it does under IEex. They are built the way IEex builds them (the `CGameEffect` constructor, `Copy` through `CopyFromBase`), so a save's effect record comes back from the save it was loaded from. The first one decoded in a run prints `iwd2r: IWD2EE content detected, rules not active` on stderr.
-- The rules' runtime starts (P2, next section). Of opcode 500's functions only the ones in `kReadyFunctions` (`ieex/engine_host.cpp`) run; every other rule is still inactive, so the game plays by the original rules on IWD2EE's data.
+- The rules' runtime starts (P2, below) and the rules run where they were checked (P3, below): of opcode 500's functions the ones in `kReadyFunctions` (`ieex/engine_host.cpp`), and all of opcodes 501 and 502. A function that is not in that list does nothing, and is counted (`opcode-inert`).
 
 ### What a load and a save keep
 
 Every field of an effect record that the engine keeps for any effect comes back unchanged. Two things do not, for every opcode, in the original exe as in iwd2r:
 
 - The last 0x3C bytes of the 0x108-byte record (`CGameEffectBase::m_pad`). `CopyFromBase` (`0x48C670`) copies a saved record only up to `m_secondaryType`. IEex keeps a random effect ID in the first of those dwords; it does not survive a load in either engine.
-- The `SetLocalVariable` (187) records. The engine writes a creature's local variables as fresh 187 records on every save; IEex stamps `m_effectAmount4/5` (the source's constant ID, the game tick) on every effect it sees added, which iwd2r does not do with the rules not active.
+- The `SetLocalVariable` (187) records. The engine writes a creature's local variables as fresh 187 records on every save; IEex stamps `m_effectAmount4/5` (the source's constant ID, the game tick) on every effect it sees added, which iwd2r also does once the rules run.
 
 ## The rules runtime (P2)
 
@@ -46,13 +46,65 @@ A seam is one `IWD2EE_SEAM(...)` (`src/Iwd2eeSeam.h`) in the engine function, in
 
 An address in Lua stands for a live object only while the engine is in the call that gave it out. A view of an object is therefore good for one entry into Lua: an address kept from an earlier one reads zero and is counted (`view-stale`), never followed. The same object keeps the same address, because IEex uses addresses as keys.
 
-Environment variables for testing: `IWD2R_IWD2EE_LOG` (a file: every address, call or name the Lua used that has no counterpart, with counts), `IWD2R_IWD2EE_ECHO` (the Lua's own output), `IWD2R_IWD2EE_EVAL` (expressions evaluated at a script's checkpoints), `IWD2R_IWD2EE_OPCODES` (`none`, `ready`, `all`).
+Environment variables for testing: `IWD2R_IWD2EE_LOG` (a file: every address, call or name the Lua used that has no counterpart, with counts), `IWD2R_IWD2EE_ECHO` (the Lua's own output), `IWD2R_IWD2EE_EVAL` (expressions evaluated at a script's checkpoints), `IWD2R_IWD2EE_DUMP` (a folder: every creature's state, read from the engine's classes, at each checkpoint), `IWD2R_IWD2EE_OPCODES` (`none`: no rule runs; `ready`, the default: the checked functions; `all`: also the unchecked ones).
 
 ```
 python3 -I tools/iwd2ee_boot.py --game /path/to/an/IWD2EE/install
 ```
 
 loads a save headless and asks the Lua for the name of every party member; the answers must match the save's own party table, and the list of gaps must be empty. As a test it runs when `IWD2R_TEST_IWD2EE` names an install.
+
+## The rules (P3)
+
+iwd2r always runs the final release's Lua, whatever version is installed. When the install's own Lua is older, the game says so on stderr at start-up: the rules are then those of the final release, the data (items, spells, texts) that of the older one.
+
+### Seams
+
+IEex writes a jump into the exe at an address; iwd2r calls the same handler (`ieex/engine_rules.cpp`) at the matching point of its own function. Lines are of the patch files in `mod/iwd2ee/ieex_override`; those files' own memory writes stay switched off (`mod/iwd2ee/EDITS.tsv`).
+
+| Exe address | Lua site | In iwd2r | What it is for |
+|---|---|---|---|
+| `0x59A4FE` | `IEex_Creature_Patch.lua:19` | `CGameObjectArray::Add`, end | an object got its number |
+| `0x59A530`, `0x59A9D0` | `:57`, `:92` | `CGameObjectArray::Delete`, `Clean` | IEex forgets the object |
+| `0x72DAC7` | `:160` | `CGameSprite::ProcessAI`, after `ProcessEffectList` | the derived values after all effects |
+| `0x72E754` | `:175` | `CGameSprite::ProcessAI`, after `HandleEffects` | the rules of every tick |
+| `0x5ADBAE`, `0x594831`, `0x6F2967`, `0x724610` | `:191`, `:204`, `:194`, `:228` | `CInfGame::SelectToolbar`, `CInfButtonArray::OnRButtonPressed`, the sprite's constructor, `ResetQuickSlots` | the action bar's own buttons |
+| `0x757E5F` | `:292` | `CGameSprite::Hide` | hiding in plain sight |
+| `0x443B30`, `0x4440F0`, `0x445330`, `0x5D6650` | `:298`, `:317`, `:338`, `:359` | `CDerivedStats`: made, reloaded, copied, destroyed | IEex keeps its own values beside each |
+| `0x6F296D` | `:378` | the sprite's constructor, end | a new creature's fields |
+| `0x72DF5A` | `:397` | `CGameSprite::ProcessAI`, the new saving throw rolls | no new rolls while time stands still |
+| `0x5B9D20`, `0x5B8334` | `:412`, `:438` | `CInfGame::CheckIfSpriteCanUseItem`, `SwapItemPersonal` | who may use or wear what |
+| `0x73EA38` | `IEex_Opcode_Patch.lua:18` | `CGameSprite::Damage` | an item's effects on a hit |
+| `0x51E8B0`, `0x51E926` | `:44`, `:54` | the persistent effects of the derived stats, start and end | their own marks |
+| `0x4B524C` | `:74` | the damage effect's bonus | no upper limit |
+| `0x4A30A9` | `:89` | `CGameEffect::ResolveEffect` | the effect's start time |
+| `0x733137` | `:329` | `CGameSprite::AddEffect`, both ways | opcode 502 and the rules every new effect goes through |
+| `0x55F787`, `0x55FE99` | `:406`, `:475` | the summon effects | the summoning limit |
+
+Not needed: `0x59A0F0` (only keeps an argument for `0x59A4FE`), `0x724637`, `0x724686`, `0x70C8E6` (inside or behind `ResetQuickSlots`), `0x444C31` (our function has the check), `0x72E1F9` and `0x733179` (the handler is empty).
+
+One more block has no address: `CGameEffect::CheckSave`. IWD2EE keeps flags of its own in `m_savingThrow`, so most of its effects reach the saving throw without a save type. There the exe compares a dword of which it wrote one byte. Our default build takes the other three as zero, which turns the effect away on a roll of 20; with an IWD2EE install they are taken as set, and the roll no longer matters.
+
+### The installer's four choices
+
+IWD2EE's installer writes one small Lua file per choice into the install. iwd2r reads the values from there (`InstallOptions`, `src/Iwd2eeSeam.h`; they are printed at start-up as `iwd2ee-options:`).
+
+| File | Exe address | In iwd2r |
+|---|---|---|
+| `EX_XPCAP.lua` | `0x543893`, `0x544C70`, `0x5DCD47` | the level and experience caps: `CRuleTables::GetNextLevel`, `GetXPCap`, the record screen's "Next Level" line |
+| `EX_LVADJ.LUA` | `0x764531` | no level adjustment: `CGameSprite::GetEffectiveCharacterLevel` |
+| `EX_FAVCL.LUA` | `0x7645AF` | the best class is the favoured one: `GetRacialFavoredClass` |
+| `EX_SKLPT.LUA` | `0x5E2152` | how many skill points may be kept for the next level: `CScreenCharacter`, the done button |
+
+### Switching a function on
+
+`tools/iwd2ee_rules.py` loads a save, puts one effect after another on the party, and compares the creatures before and after in the engine's own dump. The cases, one or more for each function in the list, are in `tools/iwd2ee_rule_cases.py`; its docstring describes them. A function goes into `kReadyFunctions` when its case is right with `--opcodes all`, and must stay right with `--opcodes ready`.
+
+```
+python3 -I tools/iwd2ee_rules.py [--opcodes all] [FUNCTION...]
+```
+
+Still off, and why: the functions that need IEex's projectile hooks (`IEex_Projectile_Patch.lua`: `0x51EAF0`, `0x528E5E`, the eight calls of `CPtrList::AddTail`), its action hook (`IEex_Action_State.lua`), or a scene the tool cannot set up yet (a cast in progress, a real summon, a bard).
 
 ## Testing with real IWD2EE saves
 
