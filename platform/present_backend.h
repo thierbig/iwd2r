@@ -65,7 +65,7 @@ struct Backend {
     // Set by the front.
     bool letterbox = false; // the whole-frame region is letterboxed, not stretched
     int windowScale = 1; // WindowScale(): the classic texture is nearest above 1
-    Filter filter = Filter::Nearest; // CurrentFilter()
+    Filter chosen = Filter::Nearest; // CurrentFilter()
     float sharpness = 0.5f; // CurrentSharpness(): the fsr and nis filters
     bool offscreen = false; // EndFrame does not show the frame (Readback only)
     int offscreenWidth = 0; // the target size without a window

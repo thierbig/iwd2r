@@ -268,7 +268,7 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
     int f = 1;
     if (sx > 1.0001 && (layers || (classic && !even)))
         f = layers ? sprites::WorldLayer().Factor() : 2;
-    present::Filter filter = b.filter == present::Filter::Smooth ? present::Filter::Smooth : b.filter == present::Filter::Nearest && even ? present::Filter::Nearest
+    present::Filter filter = b.chosen == present::Filter::Smooth ? present::Filter::Smooth : b.chosen == present::Filter::Nearest && even ? present::Filter::Nearest
                                                                                                                                           : present::Filter::Sharp;
     const LONG pw = view.part.right - view.part.left;
     const LONG ph = view.part.bottom - view.part.top;

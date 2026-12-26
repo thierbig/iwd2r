@@ -285,7 +285,7 @@ namespace {
         b.letterbox = s.fullscreen;
         b.windowScale = s.scale;
         b.sharpness = s.sharpness;
-        b.filter = s.filter;
+        b.chosen = s.filter;
         b.offscreen = offscreen;
         b.lost = false;
         bool drawn = false;
