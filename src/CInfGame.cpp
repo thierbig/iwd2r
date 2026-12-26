@@ -14133,13 +14133,13 @@ BOOL CInfGame::ApplyPartyRoster(LONG* pDesiredPartyIds, SHORT nDesiredOverflowCo
                 }
             }
 
-            // The direction message is notify-gated; the area population
+            // The visibility message is notify-gated; the area population
             // count is not — it drops at 0x5AE87E even when the gate fails.
             if (g_pChitin->cNetwork.m_nServiceProvider == CNetwork::SERV_PROV_NULL
                 || g_pChitin->cNetwork.m_idLocalPlayer == pSprite->m_remotePlayerID) {
                 if (!bOverflow) {
                     g_pBaldurChitin->GetMessageHandler()->AddMessage(
-                        new CMessageChangeDirection(0, nCurrentId, nCurrentId), FALSE);
+                        new CMessageVisibilityMapMove(FALSE, nCurrentId, nCurrentId), FALSE);
                 }
             }
             if (!bOverflow && pSprite->m_pArea != NULL
@@ -14218,14 +14218,14 @@ BOOL CInfGame::ApplyPartyRoster(LONG* pDesiredPartyIds, SHORT nDesiredOverflowCo
                 return FALSE;
             }
 
-            // The joining direction message is notify-gated (face = 1 this
+            // The joining visibility message is notify-gated (TRUE this
             // time); the area population count bumps whatever the gate
             // says (0x5AEC97-0x5AECBD), with a saturated 0xFF count
             // resetting to one instead of rolling over.
             if (g_pChitin->cNetwork.m_nServiceProvider == CNetwork::SERV_PROV_NULL
                 || g_pChitin->cNetwork.m_idLocalPlayer == pSprite->m_remotePlayerID) {
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(
-                    new CMessageChangeDirection(1, pSprite->m_id, pSprite->m_id), FALSE);
+                    new CMessageVisibilityMapMove(TRUE, pSprite->m_id, pSprite->m_id), FALSE);
             }
             if (pSprite->m_pArea != NULL) {
                 if (pSprite->m_pArea->m_nCharacters == 0xFF) {
