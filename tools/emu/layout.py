@@ -47,7 +47,8 @@ HEADER_BUILTIN = {
     'LONG64': 8, 'ULONGLONG': 8, 'LONGLONG': 8, 'double': 8,
     'CPoint': 8, 'CSize': 8, 'CRect': 16, 'CString': 4, 'POSITION': 4,
     'STRREF': 4, 'ULONG32': 4, 'UINT32': 4, 'INT32': 4, 'UINT64': 8,
-    'LONG32': 4,
+    'LONG32': 4, 'INT': 4, 'RESID': 4, 'DWORD_PTR': 4, 'UINT_PTR': 4, 'INT_PTR': 4,
+    'LONG_PTR': 4, 'HWND': 4, 'RECT': 16, 'SCRIPTNAME': 32,
 }
 
 # Names as llvm-pdbutil prints basic types inline: `0x0074 (int)`.
