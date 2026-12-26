@@ -58,6 +58,16 @@ The fonts are embedded unmodified under their original names (the OFL allows bun
 |---|---|---|
 | `third_party/pl_mpeg/pl_mpeg.h` | pl_mpeg, [phoboslab/pl_mpeg](https://github.com/phoboslab/pl_mpeg) at commit c871f2be022ece7ef4f64230b4fb8e1fb9eb6023 (SHA-256 3a8cb30c83c2a1147719c30fe0c8b93da2987aa43140077c575b39aaa75fc2c9), unmodified | MIT; Copyright (c) 2019 Dominic Szablewski; the notice is at the top of the file |
 
+## The launcher's window
+
+The launcher (`launcher/`, built only with `-DIWD2R_LAUNCHER=ON`) draws its window with Dear ImGui. The game itself doesn't use it.
+
+| Our files | From | Licence |
+|---|---|---|
+| `third_party/imgui/` | Dear ImGui, [ocornut/imgui](https://github.com/ocornut/imgui) release v1.93.1 (commit 1ddd7ee13d12cf2663ca175141e38398fab39711): the core files and the `sdl3` and `sdlrenderer3` backends, unmodified; the demo window and the other backends are left out | MIT; Copyright (c) 2014-2026 Omar Cornut; the text is in `third_party/imgui/LICENSE.txt` |
+
+It uses the same typefaces as the scalable text above.
+
 ## Recovered engine code from the WSO fork
 
 Engine functions recovered by the parallel effort at [WillScarlettOhara/iwd2-re](https://github.com/WillScarlettOhara/iwd2-re) (the WSO fork) are imported behind the evidence gate, per function or as whole files where we lack the file; [docs/wso/README.md](wso/README.md) describes the project and the import rules. Each import commit marks the functions it brings with the trailer:
