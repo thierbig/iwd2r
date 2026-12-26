@@ -1024,8 +1024,8 @@ class World:
 
     def pointer(self, v):
         """What a dword points at, by name; None for a plain number."""
-        if all(0x20 < b < 0x7F for b in struct.pack('<I', v & 0xFFFFFFFF)) or v == 0x20455243:   # 'CRE '
-            return None                        # four letters, not an address
+        if all(0x20 < b < 0x7F for b in struct.pack('<I', v & 0xFFFFFFFF)) or v in (0x20455243, 0x746C75):   # 'CRE ', 'ult'
+            return None                        # letters, not an address
         import lib_model
         import machine
         k = (v - OBJ_LO) // OBJ_STEP
@@ -1545,6 +1545,7 @@ PURE = {'CInfGame::GetSpellcasterIndex': True, 'CItem::GetMaxStackable': True, '
 # arguments our source passes as `const unsigned int&` of which the original
 # reads one byte (0x726125, 0x724E7A); its callers set only that byte
 BYTE_REFS = {('CGameSprite::RemoveSong', 1), ('CGameSprite::RemoveInnateSpell', 1),
+             ('CGameSprite::RemoveDomainSpell', 2),
              ('CGameSpriteGroupedSpellList::sub_7260B0', 3), ('CGameSprite::RemoveKnownSpell', 3),
              ('CGameSpriteGroupedSpellList::Remove', 3)}
 
