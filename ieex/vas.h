@@ -133,9 +133,11 @@ public:
     // object embedded in one the host does not have: CChitin::cDimm).
     Addr map_object_at(Addr at, void* host, const ClassInfo* cls, const std::string& name);
     // An engine object made by an adapter inside a block the Lua allocated
-    // (its exe-sized bytes cannot hold ours): the block's address becomes a
-    // view of `host`, never stale; free() or release_adopted() runs
-    // `dispose`. False when `at` is not the start of a heap block.
+    // (its exe-sized bytes cannot hold ours): the exe-sized part of the block
+    // from `at` on becomes a view of `host`, never stale; the block's free()
+    // or release_adopted(at) runs `dispose`. An empty `dispose`: the engine
+    // owns the object, and the view goes stale as any other. False when `at`
+    // is in no heap block, or the object does not fit.
     bool adopt(Addr at, void* host, const ClassInfo* cls, std::function<void()> dispose);
     bool adopt_typed(Addr at, void* host, const TypeDesc* elem, std::function<void()> dispose);
     // Ends an adoption (the Lua ran the object's destructor): the address
@@ -157,6 +159,15 @@ public:
     Addr to_view(const void* host, const TypeDesc* t, std::uint32_t count = 1);
     // The host pointer a view address stands for (pointer writes).
     void* to_host(Addr a);
+    // The live object at `a` when it is a T: the viewed object itself, one of
+    // its members, or an array element. nullptr for anything else, another
+    // class's object included.
+    template <class T>
+    T* object_at(Addr a)
+    {
+        const TypeDesc* t = type_desc<T>();
+        return static_cast<T*>(object_of(a, t->key, t->is_cstring));
+    }
 
     // An exe global (`IEex_ReadDword(0x8CF6DC)` is g_pBaldurChitin): reads
     // and writes of its four bytes go through get/set instead of the image.
@@ -183,6 +194,8 @@ public:
     std::function<std::string()> site; // set by the runtime
 
 private:
+    void* object_of(Addr a, const void* key, bool cstring);
+    bool adopt_region(Addr at, std::uint32_t size, std::unique_ptr<Region> r);
     bool object_byte(Region& r, std::uint32_t off, std::uint8_t* rd, const std::uint8_t* wr);
     bool member_byte(const ClassInfo* c, std::uint8_t* host, std::uint32_t off, std::uint8_t* rd,
         const std::uint8_t* wr, const std::string& path);
@@ -209,6 +222,7 @@ private:
     bool refuse_exe_writes_ = false;
     std::vector<PatchByte> patches_;
     std::map<Addr, std::unique_ptr<Region>> regions_; // by base
+    std::map<Addr, std::unique_ptr<Region>> adopted_; // inside heap blocks, by base
     std::unordered_map<const void*, Addr> host_views_; // host object -> view
     Addr next_ = kSyntheticBase;
     Addr next_view_ = kViewBase;

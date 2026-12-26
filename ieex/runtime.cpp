@@ -277,20 +277,22 @@ namespace {
 
     int l_print(lua_State* L)
     {
-        std::string line;
+        // tostring may raise (__tostring): all of it before the string exists.
         const int n = lua_gettop(L);
+        luaL_checkstack(L, n + 4, "print");
         lua_getglobal(L, "tostring");
         for (int i = 1; i <= n; ++i) {
-            lua_pushvalue(L, -1);
+            lua_pushvalue(L, n + 1);
             lua_pushvalue(L, i);
             lua_call(L, 1, 1);
+        }
+        std::string line;
+        for (int i = 1; i <= n; ++i) {
             if (i > 1)
                 line += '\t';
-            const char* s = lua_tostring(L, -1);
+            const char* s = lua_type(L, n + 1 + i) == LUA_TSTRING ? lua_tostring(L, n + 1 + i) : nullptr;
             line += s ? s : "";
-            lua_pop(L, 1);
         }
-        lua_pop(L, 1);
         Runtime& r = rt(L);
         r.log().info(line);
         if (r.options().echo)
@@ -615,8 +617,9 @@ namespace {
     std::recursive_mutex& named_lock(lua_State* L)
     {
         static std::map<std::string, std::recursive_mutex> locks;
+        const char* const name = luaL_checkstring(L, 1); // may raise: before any C++ object
         const std::string key = lua_type(L, 1) == LUA_TNUMBER ? rt(L).label_name(to_u32(L, 1))
-                                                              : std::string("lock:") + luaL_checkstring(L, 1);
+                                                              : std::string("lock:") + name;
         std::lock_guard<std::recursive_mutex> lock(holder_mutex());
         return locks[key];
     }
@@ -652,8 +655,9 @@ namespace {
     }
     int h_assign_micro(lua_State* L)
     {
-        const std::string key = luaL_checkstring(L, 1);
-        const std::string other = luaL_checkstring(L, 2);
+        const char* const a = luaL_checkstring(L, 1); // both may raise: before any C++ object
+        const char* const b = luaL_checkstring(L, 2);
+        const std::string key = a, other = b;
         std::lock_guard<std::recursive_mutex> lock(holder_mutex());
         micro_holders()[key] = micro_holders()[other];
         return 0;
@@ -667,8 +671,9 @@ namespace {
     }
     int h_diff_micro(lua_State* L)
     {
-        const std::string key = luaL_checkstring(L, 1);
-        const std::string other = luaL_checkstring(L, 2);
+        const char* const a = luaL_checkstring(L, 1); // both may raise: before any C++ object
+        const char* const b = luaL_checkstring(L, 2);
+        const std::string key = a, other = b;
         std::lock_guard<std::recursive_mutex> lock(holder_mutex());
         auto& m = micro_holders();
         lua_pushnumber(L, static_cast<lua_Number>(static_cast<std::int64_t>(m[key]) - static_cast<std::int64_t>(m[other])));
@@ -681,7 +686,8 @@ namespace {
     }
     int h_lock_handle(lua_State* L)
     {
-        push_s32(L, rt(L).native_label(std::string("lock:") + luaL_checkstring(L, 1)));
+        const char* const name = luaL_checkstring(L, 1); // may raise: before any C++ object
+        push_s32(L, rt(L).native_label(std::string("lock:") + name));
         return 1;
     }
     int h_game_dir(lua_State* L)
@@ -913,17 +919,22 @@ namespace {
     int l_dofile(lua_State* L)
     {
         Runtime& r = rt(L);
-        const std::string name = luaL_checkstring(L, 1);
+        const char* const name = luaL_checkstring(L, 1);
         const int top = lua_gettop(L);
-        return r.run_file(L, name) ? lua_gettop(L) - top : 0;
+        const bool ok = r.run_file(L, name);
+        if (!ok && !r.options().keep_going)
+            return lua_error(L); // run_file left the message on the stack
+        return ok ? lua_gettop(L) - top : 0;
     }
 
     int l_hook_error(lua_State* L)
     {
         Runtime& r = rt(L);
-        const std::string fn = luaL_optstring(L, 1, "?");
+        const char* const name = luaL_optstring(L, 1, "?"); // both may raise: before any C++ object
+        const char* const text = luaL_optstring(L, 3, "");
+        const std::string fn = name;
         const std::string addr = lua_isnumber(L, 2) ? hex(to_u32(L, 2)) : "(no address)";
-        r.log().note("hook-error", fn + " " + addr, first_line(luaL_optstring(L, 3, "")), r.site(true));
+        r.log().note("hook-error", fn + " " + addr, first_line(text), r.site(true));
         return 0;
     }
 
@@ -963,35 +974,35 @@ bool Runtime::run_file(lua_State* L, const std::string& name)
     const std::string path = resolve(name);
     if (path.empty()) {
         log_.note("file-missing", name, "dofile target not in " + opt_.override_dir, site());
-        if (opt_.keep_going)
-            return false;
-        luaL_error(L, "cannot open %s", name.c_str());
+        if (!opt_.keep_going)
+            lua_pushfstring(L, "cannot open %s", name.c_str());
+        return false;
     }
     if (luaL_loadfile(L, path.c_str()) != LUA_OK) {
         const std::string err = lua_tostring(L, -1);
-        lua_pop(L, 1);
         log_.note("lua-syntax", name, err, site());
         if (opt_.keep_going)
-            return false;
-        luaL_error(L, "%s", err.c_str());
+            lua_pop(L, 1);
+        return false;
     }
     bool ok = true;
-    if (opt_.keep_going) {
+    {
         lua_getglobal(L, "debug");
         lua_getfield(L, -1, "traceback");
         lua_remove(L, -2);
         lua_insert(L, -2);
         const int handler = lua_gettop(L) - 1;
         if (lua_pcall(L, 0, LUA_MULTRET, handler) != LUA_OK) {
-            const std::string err = lua_tostring(L, -1);
+            const std::string err = lua_tostring(L, -1) ? lua_tostring(L, -1) : "?";
             log_.note("lua-error", name + ": " + first_line(err), err, site());
-            lua_settop(L, handler - 1);
+            if (opt_.keep_going)
+                lua_settop(L, handler - 1);
+            else
+                lua_remove(L, handler);
             ok = false;
         } else {
             lua_remove(L, handler);
         }
-    } else {
-        lua_call(L, 0, LUA_MULTRET);
     }
     // After the common state is in, wrap the hook writers.
     if (ok && opt_.keep_going && lower(name).find("ieex_common_state.lua") != std::string::npos)

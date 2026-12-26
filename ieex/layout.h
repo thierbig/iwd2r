@@ -198,6 +198,9 @@ const ClassInfo* find_class(const void* key);
 const ClassInfo* find_class_named(const std::string& name);
 const ClassInfo* find_class_type(const std::type_info& t);
 std::size_t class_count();
+// Whether the class `derived` is, or has as a base at its start, the class
+// `base` (keys as in ClassInfo; an unknown class is only itself).
+bool class_is_a(const void* derived, const void* base);
 const ClassInfo* class_at(std::size_t i);
 
 // The member of `c` whose exe-layout bytes cover `w32_off`, or nullptr

@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <string>
 
+#include "C2DArray.h"
 #include "CDimm.h"
 #include "CResRef.h"
 #include "ieex/layout.h"
@@ -203,6 +204,62 @@ TEST_CASE("exe offsets land on this build's members: the key-table walk")
     kt.m_pNewEntries = kt.m_pEntries;
 
     kt.DestroyTable(&dimm);
+}
+
+// Vas::object_at is what an engine call's adapter (engine_host.cpp) makes of
+// an address the Lua passes: only that class's objects, never a cast.
+TEST_CASE("an address of another class is no object of the asked one")
+{
+    Options o;
+    Runtime r(o);
+    CDimm dimm;
+    const Addr view = r.vas().view_of(&dimm);
+    CHECK(r.vas().object_at<CDimm>(view) == &dimm);
+    // a member, at its exe offset
+    CHECK(r.vas().object_at<CDimmKeyTable>(view + 0x24C) == &dimm.m_cKeyTable);
+    CHECK(r.vas().object_at<CDimm>(view + 0x24C) == nullptr);
+    CHECK(r.vas().object_at<CDimmKeyTable>(view) == nullptr);
+    CHECK(r.vas().object_at<CDimmKeyTable>(view + 0x24D) == nullptr);
+    CHECK(r.vas().object_at<CDimm>(view + 0x2A8) == nullptr);
+    CHECK(r.vas().object_at<CString>(view) == nullptr);
+
+    // Derived to base, not the other way, and no pointer to a wrong object
+    // gets into the engine.
+    C2DArray array;
+    const Addr other = r.vas().view_of(&array);
+    CHECK(class_is_a(find_class_named("CGameSprite")->key, find_class_named("CGameObject")->key));
+    CHECK_FALSE(class_is_a(find_class_named("CGameObject")->key, find_class_named("CGameSprite")->key));
+    CDimmKeyTable& kt = dimm.m_cKeyTable;
+    REQUIRE(kt.BuildNewTable(8) == TRUE);
+    CDimmKeyTableEntry* const entries = kt.m_pNewEntries;
+    r.vas().write32(view + 0x24C + 0x18, other);
+    CHECK(kt.m_pNewEntries == entries);
+    CHECK(r.log().count("pointer-unresolved") == 1);
+    kt.m_pEntries = kt.m_pNewEntries;
+    kt.DestroyTable(&dimm);
+}
+
+// An object the Lua constructs inside a larger block (IEex_MemoryManager
+// lays several into one).
+TEST_CASE("an adopted object covers its own part of the block")
+{
+    Options o;
+    Runtime r(o);
+    const Addr block = r.vas().alloc(0x20, RegionKind::Heap, "block");
+    r.vas().write32(block, 0x11223344);
+    r.vas().write32(block + 0xC, 0x55667788);
+    int disposed = 0;
+    auto* text = new CString("abc");
+    REQUIRE(r.vas().adopt_typed(block + 8, text, type_desc<CString>(), [&disposed, text] { ++disposed; delete text; }));
+    CHECK(r.vas().object_at<CString>(block + 8) == text);
+    CHECK(r.vas().read_cstring(r.vas().read32(block + 8)) == "abc");
+    CHECK(r.vas().read32(block) == 0x11223344);
+    CHECK(r.vas().read32(block + 0xC) == 0x55667788);
+    // the block's end is the object's
+    CHECK(r.vas().free(block));
+    CHECK(disposed == 1);
+    CHECK(r.vas().object_at<CString>(block + 8) == nullptr);
+    CHECK_FALSE(r.vas().adopt_typed(block + 0x1E, &disposed, type_desc<CString>(), nullptr));
 }
 
 // On a 32-bit build, the generated tables and this build's layout must

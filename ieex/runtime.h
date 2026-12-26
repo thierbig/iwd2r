@@ -78,7 +78,8 @@ public:
     const Options& options() const { return opt_; }
 
     // dofile with the override-folder resolution; false (and a logged
-    // lua-error) when the chunk fails and keep_going swallowed it.
+    // lua-error) when the chunk fails. Never raises a Lua error: without
+    // keep_going the message stays on the Lua stack for the caller.
     bool run_file(lua_State* L, const std::string& name);
     // Runs a Lua string protected.
     bool run_string(lua_State* L, const std::string& code, const std::string& chunkname);
