@@ -1,8 +1,8 @@
 ---
 address: 0x5EFFD0
 name: FUN_005effd0
-exemption: "writes the selected character's text sheet; checked by tests/test_ui_misc.cpp [uimisc][character]"
-kind: read-only
+kind: trace
+trace_source: emu c5effd0 orig:0 ours:0 at:0000000 sets=0 equal=0
 ghidra_version: 12.1.4
 ---
 
@@ -3022,3 +3022,16 @@ sheet up to the original's assert" (a child process runs it; its SIGABRT
 handler flushes the file: the sheet's sections up to the resistances are
 there, the inventory is not, and the child ended in the assert) and "...
 without its folder" (the failure path).
+
+9 sets, found by the search in that module; they reach 1257 of the 1525
+basic blocks of the original.
+No set reaches the assertions at 0x5F06BB, 0x5F1471, 0x5F14DA, 0x5F163C,
+0x5F5A01, 0x5F5A75, 0x5F5AD2, 0x5F5B02, 0x5F5B32, 0x5F5B72, 0x5F5B90, 0x5F5C6B,
+0x5F5CCF, 0x5F5D1A, 0x5F5D4A, 0x5F5D7A, 0x5F5DB9, 0x5F5DD7. No set reaches
+0x5F0063 (CGameObjectArray::GetShare), 0x5F00A3, 0x5F017E, 0x5F018D, 0x5F0341
+(CGameObjectArray::ReleaseShare), 0x5F036E, 0x5F0384, 0x5F048C, 0x5F0493,
+0x5F049A, 0x5F067E, 0x5F06A1, 0x5F06A8, 0x5F06B6 and 222 further blocks.
+
+Left out: the text buffer between the calls (the lines themselves are
+compared), the repeated getter 0x726270, and the arrays made and freed. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
