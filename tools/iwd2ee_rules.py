@@ -29,7 +29,6 @@ import json
 import os
 import re
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -198,6 +197,9 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('functions', nargs='*')
     p.add_argument('--exe', default=saves.DEFAULT_EXE)
+    p.add_argument('--windows', action='store_true',
+                   help='the Windows build, headless, through play.py (name '
+                   'its --game too)')
     p.add_argument('--game', default=os.environ.get('IWD2R_TEST_IWD2EE_FINAL')
                    or os.path.expanduser('~/.local/share/iwd2r/iwd2ee-game-final'))
     p.add_argument('--saves', default=os.environ.get('IWD2R_TEST_IWD2EE_SAVES')
@@ -239,9 +241,7 @@ def main(argv=None):
             'checkpoint a%d\nwait %d\n' % (i, c.get('settle', 4), i,
                                          c.get('wait', 12), i, c.get('rest', 70))
     scenario += 'quit\n'
-    top = os.path.join(saves.ROOT, 'runs')
-    os.makedirs(top, exist_ok=True)
-    root = tempfile.mkdtemp(prefix='iwd2ee-rules-', dir=top)
+    root = boot.make_root('iwd2ee-rules-', args.windows)
     out, lines, code = boot.start(args.save, args, root, scenario, evals,
                                   {'IWD2R_IWD2EE_DUMP': '@OUT@',
                                    'IWD2R_INI_OVERRIDE': ';'.join(

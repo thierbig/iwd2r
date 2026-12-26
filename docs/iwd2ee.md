@@ -12,6 +12,22 @@ ctest --preset linux-gcc-iwd2ee
 
 The `linux-gcc-iwd2ee` presets are `linux-gcc` with `-DIWD2R_IWD2EE=ON` and their own build folder, `build/linux-gcc-iwd2ee`, so both builds can stand side by side. Any other preset takes the option on the command line, for example `cmake --preset windows-msvc-x86 -DIWD2R_IWD2EE=ON` (then that preset's folder holds an IWD2EE build until it is configured again with `OFF`).
 
+### Windows
+
+`windows-msvc-x64-iwd2ee` is the same for MSVC, with the folder `build/windows-msvc-x64-iwd2ee`. LuaJIT is built there by `third_party/luajit/msvc.cmake`: the steps of its own `msvcbuild.bat` as CMake targets, static, with the CRT the rest of iwd2r uses. x86 has the same steps but was not built.
+
+To build it and play, from WSL:
+
+```
+IWD2R_DESKTOP_OK=1 python3 tools/play.py --iwd2ee --fullscreen --sound
+```
+
+The first run copies the IWD2EE install to `%USERPROFILE%\iwd2r-iwd2ee\game` (about 1.9 GB; without its cache). The install is `$IWD2R_IWD2EE_INSTALL`, else `C:\Games\Icewind Dale II`, and is only read. A run with a window plays in the copy itself: saves and options stay there, and the original game does not see them. A finished copy is never written again by the tool, so a save made later in the original has to be copied by hand, its folder from one `mpsave` to the other. Every other option of `play.py` works as for the vanilla build ([running.md](running.md)).
+
+With `--headless` the game gets a private view of the copy, so tests leave the saves alone. `tools/iwd2ee_boot.py --windows` and `tools/iwd2ee_rules.py --windows` run their checks that way on the Windows build. `--env IWD2R_NAME=VALUE` hands the game one of the variables below.
+
+The offset tables of the rules runtime are worked out by each compiler for its own layout. The test "the layout tables hold in this compiler's layout" checks what that rests on for every member of every class.
+
 With the option ON, CMake defines the preprocessor symbol `IWD2R_IWD2EE` for every target (the engine, the tests, the oracle runner), so they all see the same declarations. IWD2EE code sits between `#ifdef IWD2R_IWD2EE` and `#endif`, with no `#else`: a default build compiles exactly what it compiled before.
 
 ## What it does today (P1: IWD2EE saves load)

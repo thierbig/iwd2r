@@ -83,6 +83,14 @@
       }
     },
     {
+      "name": "windows-msvc-x64-iwd2ee",
+      "inherits": "windows-msvc-x64",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "IWD2R_IWD2EE": "ON"
+      }
+    },
+    {
       "name": "windows-msvc-x86",
       "generator": "Visual Studio 17 2022",
       "binaryDir": "${sourceDir}/build/${presetName}",
@@ -159,6 +167,16 @@
       "configuration": "RelWithDebInfo"
     },
     {
+      "name": "windows-msvc-x64-iwd2ee",
+      "configurePreset": "windows-msvc-x64-iwd2ee",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "configuration": "RelWithDebInfo"
+    },
+    {
       "name": "windows-msvc-x86",
       "configurePreset": "windows-msvc-x86",
       "condition": {
@@ -221,6 +239,19 @@
     {
       "name": "windows-msvc-x64",
       "configurePreset": "windows-msvc-x64",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "output": {
+        "outputOnFailure": true
+      },
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "windows-msvc-x64-iwd2ee",
+      "configurePreset": "windows-msvc-x64-iwd2ee",
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",

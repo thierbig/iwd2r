@@ -14,8 +14,13 @@ target_include_directories(iwd2r_ieex PRIVATE "${PROJECT_SOURCE_DIR}/src" "${PRO
 target_link_libraries(iwd2r_ieex PUBLIC iwd2r_luajit PRIVATE iwd2r_compat iwd2r_platform)
 iwd2r_strict_warnings(iwd2r_ieex)
 # The engine headers are not held to the strict warning level (as for the tests).
-set_source_files_properties(layout_tables.cpp PROPERTIES COMPILE_OPTIONS
-    "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>")
+# /bigobj: each class and pointee has a section of its own there.
+if(MSVC)
+    set(ieex_layout_options /W0 /bigobj)
+else()
+    set(ieex_layout_options -w)
+endif()
+set_source_files_properties(layout_tables.cpp PROPERTIES COMPILE_OPTIONS "${ieex_layout_options}")
 
 # The live engine objects the boot reads (engine_seam.cpp), with the engine.
 add_library(iwd2r_ieex_engine OBJECT engine_seam.cpp)
@@ -36,6 +41,11 @@ target_include_directories(iwd2r_ieex_tests SYSTEM PRIVATE "${PROJECT_SOURCE_DIR
 target_link_libraries(iwd2r_ieex_tests PRIVATE iwd2r_ieex iwd2r_compat iwd2r_platform ${ZLIB_LIBRARIES}
     Catch2::Catch2WithMain)
 iwd2r_strict_warnings(iwd2r_ieex_tests)
+if(MSVC)
+    # The tests take the address of members of packed classes (C4366), and
+    # ask for this build's type sizes in plain conditions (C4127).
+    target_compile_options(iwd2r_ieex_tests PRIVATE /wd4366 /wd4127)
+endif()
 catch_discover_tests(iwd2r_ieex_tests TEST_PREFIX "ieex: " PROPERTIES TIMEOUT 300)
 
 # mod/iwd2ee's Lua is as released, or listed in EDITS.tsv.

@@ -317,9 +317,12 @@ namespace {
             lua_setfield(L, -2, n);
         }
         if (r.options().engine) {
-            // An IEex routine a patch file would assemble (engine_host.cpp).
-            push_s32(L, r.native_label("IEex_ApplyResref"));
-            lua_setfield(L, -2, "IEex_ApplyResref");
+            // What a patch file would assemble (engine_host.cpp): a routine of
+            // IEex's, and the engine's own function behind a hook.
+            for (const char* n : { "IEex_ApplyResref", "CInfGame::CheckItemUsable" }) {
+                push_s32(L, r.native_label(n));
+                lua_setfield(L, -2, n);
+            }
         }
         return 1;
     }
@@ -609,14 +612,15 @@ namespace {
 
     std::recursive_mutex& holder_mutex()
     {
-        static std::recursive_mutex m;
+        // never destroyed, as in bridge.cpp
+        static auto& m = *new std::recursive_mutex;
         return m;
     }
 
     // IEexHelper's named locks (GetOrCreateGlobalLock), by name or handle.
     std::recursive_mutex& named_lock(lua_State* L)
     {
-        static std::map<std::string, std::recursive_mutex> locks;
+        static auto& locks = *new std::map<std::string, std::recursive_mutex>;
         const char* const name = luaL_checkstring(L, 1); // may raise: before any C++ object
         const std::string key = lua_type(L, 1) == LUA_TNUMBER ? rt(L).label_name(to_u32(L, 1))
                                                               : std::string("lock:") + name;
@@ -637,7 +641,7 @@ namespace {
 
     std::map<std::string, std::uint64_t>& micro_holders()
     {
-        static std::map<std::string, std::uint64_t> m;
+        static auto& m = *new std::map<std::string, std::uint64_t>;
         return m;
     }
 

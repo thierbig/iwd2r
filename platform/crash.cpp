@@ -27,6 +27,22 @@ namespace {
     {
         std::fprintf(stderr, "%sexception 0x%08lX at %p\n", g_prefix, static_cast<unsigned long>(info->ExceptionRecord->ExceptionCode),
             info->ExceptionRecord->ExceptionAddress);
+        // The call stack as offsets into iwd2r.exe, which its iwd2r.map names;
+        // "-" is a frame in another module.
+        const char* base = reinterpret_cast<const char*>(GetModuleHandleW(nullptr));
+        void* frames[48];
+        const int n = CaptureStackBackTrace(0, 48, frames, nullptr);
+        std::fprintf(stderr, "%sstack, iwd2r.exe+", g_prefix);
+        for (int i = 0; i < n; i++) {
+            HMODULE module = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                static_cast<const wchar_t*>(frames[i]), &module);
+            if (reinterpret_cast<const char*>(module) == base)
+                std::fprintf(stderr, " %llx", static_cast<unsigned long long>(static_cast<const char*>(frames[i]) - base));
+            else
+                std::fprintf(stderr, " -");
+        }
+        std::fprintf(stderr, "\n");
         std::fflush(stderr);
         return EXCEPTION_CONTINUE_SEARCH;
     }

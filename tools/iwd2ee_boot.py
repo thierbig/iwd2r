@@ -3,7 +3,7 @@
 
 Usage: iwd2ee_boot.py [--exe PATH] [--game DIR] [--saves DIR] [--save NAME ...]
                       [--all] [--eval EXPR ...] [--opcodes none|ready|all]
-                      [--timeout SECONDS] [--keep]
+                      [--timeout SECONDS] [--keep] [--windows]
 
 Needs an engine built with IWD2R_IWD2EE=ON (preset linux-gcc-iwd2ee) and an
 IWD2EE install (default ~/.local/share/iwd2r/iwd2ee-game, or the folder in
@@ -25,6 +25,13 @@ Then the leader hurts the second party member through opcode 500's
 EXDAMAGE, and the engine's state dump must show the hit points gone (the
 damage less the victim's crushing resistance).
 
+Last, the inventory, the record, the spells, the map and the journal are
+opened: IEex's Lua answers there too, above all who may use which item.
+
+--windows runs the Windows build (preset windows-msvc-x64-iwd2ee, built by
+`play.py --iwd2ee`) through `play.py --headless`, on that tool's copy of the
+install; the checks are the same.
+
 --eval adds an expression, printed and not checked (`@async EXPR` for the
 game thread's state). Without --save the first save is used, with --all
 every one. Exit 0: all pass; 77: no install there (a skipped test).
@@ -45,6 +52,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import dataview  # noqa: E402
 import iwd2ee_saves as saves  # noqa: E402
+import play  # noqa: E402
 import savediff  # noqa: E402
 
 SCENARIO = """\
@@ -60,6 +68,21 @@ checkpoint loaded_settled
 shot loaded_settled
 wait 30
 checkpoint after_damage
+key I
+wait 60
+shot inventory
+key R
+wait 60
+shot record
+key S
+wait 60
+key M
+wait 60
+key J
+wait 60
+key G
+wait 60
+checkpoint screens
 quit
 """
 # The gap list's kinds (ieex/log.h) that are no fault: opcode 500's count,
@@ -103,6 +126,39 @@ def move_to_own_cpu(pid):
                 os.sched_setaffinity(int(tid), cpu)
     except (OSError, AttributeError):
         pass  # no such thing here, or the run has just ended
+
+
+def make_root(prefix, windows):
+    """A new folder for a tool's runs; a Windows game reads and writes on the
+    Windows drive."""
+    top = os.path.join(os.path.dirname(play.IWD2EE_COPY) if windows
+                       else saves.ROOT, 'runs')
+    os.makedirs(top, exist_ok=True)
+    return tempfile.mkdtemp(prefix=prefix, dir=top)
+
+
+def start_windows(name, args, view, script, env, out, log_path):
+    """The run through play.py --headless; returns the game's exit code. The
+    game ends by itself (the script's quit, else --frames): there is no safe
+    way to stop one of several iwd2r.exe from here."""
+    cmd = [sys.executable, '-I', os.path.join(HERE, 'play.py'), '--iwd2ee',
+           '--headless', '--no-build', '--data', view, '--script', script,
+           '--frames', str(args.timeout * 100),
+           '--new-attempt', 'iwd2ee_boot.py: ' + name]
+    for override in env['IWD2R_INI_OVERRIDE'].split(';'):
+        cmd += ['--set', override]
+    for var in ('IWD2R_STATE_DUMP', 'IWD2R_SEED', 'IWD2R_DUMP_EVERY',
+                'IWD2R_IWD2EE_EVAL', 'IWD2R_IWD2EE_ECHO', 'IWD2R_IWD2EE_LOG',
+                'IWD2R_IWD2EE_OPCODES', 'IWD2R_IWD2EE_DUMP'):
+        if var in env:
+            value = env[var]
+            if value.startswith(out):
+                value = play.wslpath('-w', out) + value[len(out):].replace(
+                    '/', '\\')
+            cmd += ['--env', '%s=%s' % (var, value)]
+    with open(log_path, 'w') as log:
+        return subprocess.run(cmd, cwd=saves.ROOT, stdout=log,
+                              stderr=subprocess.STDOUT).returncode
 
 
 def start(name, args, root, scenario, evals, extra=None):
@@ -151,6 +207,10 @@ def start(name, args, root, scenario, evals, extra=None):
         env.update({k: v.replace('@OUT@', out)
                     for k, v in (extra or {}).items()})
         log_path = os.path.join(out, 'log.txt')
+        if args.windows:
+            code = start_windows(name, args, view, script, env, out, log_path)
+            with open(log_path, errors='replace') as f:
+                return out, f.read().splitlines(), code
         with open(log_path, 'w') as log:
             proc = subprocess.Popen([os.path.abspath(args.exe)],
                                     cwd=saves.ROOT, env=env, stdout=log,
@@ -253,8 +313,9 @@ def run(name, args, root):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('--exe', default=saves.DEFAULT_EXE)
-    p.add_argument('--game', default=os.environ.get('IWD2R_TEST_IWD2EE')
-                   or saves.DEFAULT_GAME)
+    p.add_argument('--game')
+    p.add_argument('--windows', action='store_true',
+                   help='the Windows build, headless, through play.py')
     p.add_argument('--saves', default=os.environ.get('IWD2R_TEST_IWD2EE_SAVES'),
                    help="the saves' folder (default: the install's mpsave; "
                         'also IWD2R_TEST_IWD2EE_SAVES)')
@@ -270,6 +331,9 @@ def main(argv=None):
     if args.from_test and not os.environ.get('IWD2R_TEST_IWD2EE'):
         print('[iwd2r-skip] IWD2R_TEST_IWD2EE names no IWD2EE install')
         return 77
+    args.game = args.game or (
+        play.iwd2ee_copy(os.environ) if args.windows
+        else os.environ.get('IWD2R_TEST_IWD2EE') or saves.DEFAULT_GAME)
     root = args.saves = args.saves or os.path.join(args.game, 'mpsave')
     if not os.path.isdir(root):
         print('[iwd2r-skip] no IWD2EE install at %s' % args.game)
@@ -279,9 +343,7 @@ def main(argv=None):
                           and saves.is_save(os.path.join(root, n))]
     if not args.save and not args.all:
         names = names[:1]
-    top = os.path.join(saves.ROOT, 'runs')
-    os.makedirs(top, exist_ok=True)
-    run_root = tempfile.mkdtemp(prefix='iwd2ee-boot-', dir=top)
+    run_root = make_root('iwd2ee-boot-', args.windows)
     failed = 0
     for name in names:
         print(name)

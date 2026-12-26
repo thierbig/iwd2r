@@ -159,7 +159,8 @@ const ClassInfo k_classes[] = {
 
     const Index& index()
     {
-        static const Index i;
+        // never destroyed: the game thread may still use it at the end
+        static const Index& i = *new Index;
         return i;
     }
 
@@ -167,7 +168,7 @@ const ClassInfo k_classes[] = {
 
 std::uint32_t exe_vtable(const std::type_info& t)
 {
-    static const std::unordered_map<std::type_index, std::uint32_t> tables = {
+    static const auto& tables = *new std::unordered_map<std::type_index, std::uint32_t> {
         { typeid(CGameObject84D624), 0x84D624 },
         { typeid(CGameObject84F0DC), 0x84F0DC },
         { typeid(CGameObject84F14C), 0x84F14C },
@@ -200,7 +201,7 @@ const ClassInfo* find_class_type(const std::type_info& t)
 
 bool class_is_a(const void* derived, const void* base)
 {
-    static const std::set<KeyPair> bases = all_bases(AllClasses {});
+    static const auto& bases = *new std::set<KeyPair>(all_bases(AllClasses {}));
     return derived == base || bases.count({ derived, base }) != 0;
 }
 
