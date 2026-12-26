@@ -1429,6 +1429,10 @@ class World:
             off = addr - base
             now = self.m.uc.mem_read(addr, 1)[0]
             tag = self.log[addr]
+            if self.case.get('vptr_norm') and tag and tag[0] and tag[0].startswith('vtable'):
+                tag = ('vtable', tag[1])       # norm like machine.run_case's zap:
+                                               # "a vptr was stored at this offset",
+                                               # not which build's vftable it names
             exe_off = maps[1].get(off, 0x100000 + off) if self.side == 'ours' and maps else off
             parts = self.case['name'].split('::')
             if label.startswith('new#') or label == 'result' or label == 'this' and parts[-1] == parts[-2:][0]:
@@ -2035,6 +2039,10 @@ def search(argv):
     ap.add_argument('--allow', default='')
     ap.add_argument('--note', default='')
     ap.add_argument('--skip', default='')
+    ap.add_argument('--vptr-norm', action='store_true',
+                    help='set vptr_norm on the case: vftable stores compare as '
+                         '"a vptr was stored at this offset", not by value (dtor/'
+                         'ctor rows where the two builds disagree on vftable identity)')
     ap.add_argument('--wide', default='', help='argN of a BYTE that the original reads as a dword')
     ap.add_argument('--ret')
     ap.add_argument('--json', type=Path)
@@ -2066,6 +2074,8 @@ def search(argv):
             table['wide'] = tuple(args.wide.split(','))
         if args.skip:
             table['skip'] = tuple(table.get('skip') or ()) + tuple(args.skip.split(','))
+        if args.vptr_norm:
+            table['vptr_norm'] = True
         if args.emit and sig.ours_dec and table.get('ours') == sig.name:
             table['ours'] = sig.ours_dec   # ambiguous ours name: pin the decorated one
         if sig.ours is None:
@@ -2112,7 +2122,8 @@ def search(argv):
                 def b(side, _i, pe, _m=m, _sh=shared):
                     return _m if side == 'orig' else assemble(table, side, inp, pe, addrs, ctx, _sh)[0]
                 with contextlib.redirect_stdout(buf):
-                    verdict = machine.run_case('s', b, inp, pe_o, pe_u, returns='void')
+                    verdict = machine.run_case('s', b, inp, pe_o, pe_u, returns='void',
+                                               norm_vptr=bool(table.get('vptr_norm')))
                 nameless |= w.nameless
                 if m.terminated:
                     verdict += '(assert)'
@@ -2196,7 +2207,10 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'wide') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'wide')
+                   if table.get(k))
+    if table.get('vptr_norm'):             # --vptr-norm: see machine.run_case norm_vptr
+        more += ', vptr_norm=True'
     if table.get('ours') not in (None, table['name']):
         more += f', ours={table["ours"]!r}'
     out += [f'CASE = world.case(0x{va:X}, {table["size"]}, {table["object"]!r}, {table["name"]!r}{more})', '', 'SETS = {']
