@@ -62,8 +62,10 @@ namespace {
         const std::string n = c->name;
         if (n == "CGameObject" || n == "CGameAIBase")
             return 0xA800; // CGameSprite is 0x9D16
-        // CScreenCharacter is 0x1856, CGameAnimationTypeCharacter 0x144E
-        if (n == "CWarp" || n == "CBaldurEngine" || n == "CGameAnimationType")
+        // CScreenCharacter is 0x1856
+        if (n == "CGameAnimationType")
+            return 0x4000; // CGameAnimationTypeCharacterOld is 0x34BC
+        if (n == "CWarp" || n == "CBaldurEngine")
             return 0x2000;
         return c->w32_size + 0x800;
     }

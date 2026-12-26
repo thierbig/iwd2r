@@ -204,8 +204,9 @@ def refs(u):
 
 def game_objects(udt):
     """Every class derived from CGameObject: what the object array holds, and
-    so what the Lua may get for an object id (each projectile has its own)."""
-    out = {'CGameObject'}
+    so what the Lua may get for an object id (each projectile has its own).
+    And every creature animation (MEENLARG writes to each one's cells)."""
+    out = {'CGameObject', 'CGameAnimationType'}
     while True:
         more = {n for n, u in udt.items() if n not in out
                 and any(isinstance(b.type, M.Udt) and b.type.name in out for b in u.bases)}
