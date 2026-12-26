@@ -1277,6 +1277,7 @@ CUIControlButtonMapAreaMap::CUIControlButtonMapAreaMap(CUIPanel* panel, UI_CONTR
     m_bNeedMouseMove = TRUE;
 
     field_7DA = 0;
+    field_7BC = FALSE;
 
     for (int index = 0; index < 6; index++) {
         m_charPositions[index].ptPos.x = -1;
