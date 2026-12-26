@@ -10,6 +10,7 @@ No set reaches the assertions at 0x4E407E, 0x4E41BC. No set reaches 0x4E40BE
 Every set stops at one of the original's own assertions, after the base
 constructor. A label whose text is split differs on purpose: ours splits into a
 new array under a lock and swaps it in, the original into the member.
+The set differs without the fix: the timer flag of the base constructor.
 """
 import world
 
