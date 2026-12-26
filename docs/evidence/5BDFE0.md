@@ -388,9 +388,9 @@ LAB_005be753:
 
 ## Notes
 
-Emulator case (2026-12-26): made from the EQUAL sets of the search. Left out: argument 5, whose level tie reads a stack slot the original never sets (0x5BE35E, see the NOTE in the source). Argument 5 is therefore NOT covered by the case.
+Emulator case (2026-12-26): made from the EQUAL sets of the search.
 
-The party member a Decode object picks: 1 the lowest level (a tie: the lower class mask level 0xD1), 2 the highest (a tie: the higher class mask level), 3 the most damaged (max HP - HP), 4 the least damaged, 5 the highest-level male (NOTE: its tie compares a stack slot it never sets, local_4 at 0x5BE35E; ours starts it at 0), 6 the worst AC, 7 the best AC. Dead members (derived STATE_DEAD) are skipped; a busy share is retried. INVALID_INDEX when none qualifies. Decode's case (CAIObjectType.cpp, ai-dispatch's file) still answers NOONE; wiring it is a request.
+The party member a Decode object picks: 1 the lowest level (a tie: the lower class mask level 0xD1), 2 the highest (a tie: the higher class mask level), 3 the most damaged (max HP - HP), 4 the least damaged, 5 the highest-level male (same tie rule as 2: the class level of the best so far is kept in [esp+0x14] at 0x5BE3BD; an earlier note here took the write at 0x5BE36D, one push deeper, for that slot and called it unset), 6 the worst AC, 7 the best AC. Dead members (derived STATE_DEAD) are skipped; a busy share is retried. INVALID_INDEX when none qualifies. Decode's case (CAIObjectType.cpp, ai-dispatch's file) still answers NOONE; wiring it is a request.
 
 ## Emulation
 
