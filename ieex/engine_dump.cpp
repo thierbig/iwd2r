@@ -132,6 +132,7 @@ namespace {
             if (pItem != nullptr) {
                 out << ",\n\"item[" << i << "]\":" << Quoted(reinterpret_cast<const char*>(pItem->cResRef.GetResRef()), RESREF_SIZE);
                 out << ",\n\"item[" << i << "].m_flags\":" << pItem->m_flags;
+                out << ",\n\"item[" << i << "].m_useCount1\":" << pItem->m_useCount1;
             }
         }
         Effects(out, "timed", pSprite->m_timedEffectList);

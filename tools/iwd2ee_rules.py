@@ -245,6 +245,7 @@ def main(argv=None):
                     d = json.load(f)
                 to += sorted((x for x in d['creatures'] if x['portrait'] >= 0),
                              key=lambda x: x['portrait'])
+                to += [x for x in d['creatures'] if x['portrait'] < 0]
                 for x in to:
                     x.update(('global:' + k, v) for k, v in d['globals'].items())
                 to.append(d['time'])
