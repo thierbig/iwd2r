@@ -15107,7 +15107,7 @@ CGameEffect* CGameEffectSanctuary::Copy()
 // 0x4BD5E0
 BOOL CGameEffectSanctuary::ApplyEffect(CGameSprite* pSprite)
 {
-    pSprite->GetDerivedStats()->m_visualEffects |= IWD_VFX_SANCTUARY;
+    pSprite->GetDerivedStats()->m_visualEffects.set(IWD_VFX_SANCTUARY, true);
     pSprite->GetDerivedStats()->m_spellStates.set(SPLSTATE_SANCTUARY);
 
     // NOTE: Uninline.
