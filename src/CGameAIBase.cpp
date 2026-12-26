@@ -236,7 +236,9 @@ void CGameAIBase::CheckTimers(LONG cycles)
 // 0x44D640
 void CGameAIBase::ClearActions(BOOL a1)
 {
-    if (a1) {
+    // exe: `cmp dword ptr [esp+4],1 / jne 0x44D6D8` — only exactly TRUE spares
+    // the spell family; any other value (e.g. 2) clears everything.
+    if (a1 == TRUE) {
         POSITION pos = m_queuedActions.GetHeadPosition();
         while (pos != NULL) {
             POSITION curr = pos;
@@ -4648,7 +4650,12 @@ SHORT CGameAIBase::RevealAreaOnMap()
 
     g_pBaldurChitin->GetObjectGame()->FeedBack(CInfGame::FEEDBACK_WORLDMAP_UPDATE, 0, TRUE);
 
-    g_pBaldurChitin->GetBaldurMessage()->SendMapWorldRevealArea(m_curAction.GetString1());
+    // The exe evaluates the member-call argument before the receiver
+    // (GetString1 0x4660D5 before GetBaldurMessage 0x4660E5); a named
+    // local gives ours the same call order, which C++ leaves
+    // unspecified.
+    CString sAreaSend = m_curAction.GetString1();
+    g_pBaldurChitin->GetBaldurMessage()->SendMapWorldRevealArea(sAreaSend);
 
     return ACTION_DONE;
 }
