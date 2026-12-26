@@ -3810,7 +3810,7 @@ SHORT CGameAIBase::ApplySpell(CGameObject* pTarget)
             delete pEffect;
             break;
         case 6:
-            GetArea()->ApplyEffectToSprites(pEffect, FALSE, TRUE, GetAIType().m_nSpecific, NULL);
+            GetArea()->ApplyEffectToSprites(pEffect, FALSE, TRUE, m_typeAI.m_nSpecific, NULL);
             delete pEffect;
             break;
         case 7:

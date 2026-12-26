@@ -138,6 +138,9 @@ def exe_flat(cls):
         one = layout._exe_sizeof(typ, [], texts.get, lambda _m: None, '') if typ and not dims else None
         if one and s and s // one >= (8 if one == 1 else 2) and not VECTOR.match(typ):
             dims = [str(s // one)]             # an array whose length is a named constant
+        unit = layout._exe_sizeof(typ, [], texts.get, lambda _m: None, '') if len(dims) == 1 and s else None
+        if unit and int(dims[0]) * unit > s:
+            dims = [str(s // unit)]            # ours is longer than the original's
         if not s:                              # the last member
             s = 8 if typ == 'CResRef' else 4 if typ == 'CString' else one or 0
         if one == 4 and s in (1, 2) and typ in ('int', 'INT', 'BOOL', 'LONG', 'DWORD'):
