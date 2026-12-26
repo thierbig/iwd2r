@@ -2286,6 +2286,8 @@ CString CAIScriptFile::ReadAfterChar(const CString& sLine, char c)
     int index = sLine.Find(c);
     if (index >= 0) {
         sString = sLine.Right(sLine.GetLength() - index - 1);
+    } else {
+        sString = sLine;
     }
 
     return sString;
