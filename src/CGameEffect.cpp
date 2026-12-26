@@ -766,8 +766,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case ICEWIND_CGAMEEFFECT_CASTINGGLOW:
         return new IcewindCGameEffectCastingGlow(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_PANIC:
-        // NOTE: The exe builds the remover here (0x490E46 calls 0x494920).
-        return new CGameEffectRemovePanic(effect, source, sourceID, target);
+        return new CGameEffectPanic(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_MAGICALSTONEDAMAGE:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
         // __LINE__: 1340
@@ -5130,6 +5129,7 @@ CGameEffectDeath::CGameEffectDeath(ITEM_EFFECT* effect, const CPoint& source, LO
 
 // 0x494150
 CGameEffectDeath::CGameEffectDeath(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target, int a5)
+    : CGameEffect(effect, source, sourceID, target, FALSE)
 {
     field_18C = a5;
 }
@@ -6593,7 +6593,7 @@ BOOL CGameEffectMorale::ApplyEffect(CGameSprite* pSprite)
 
 // -----------------------------------------------------------------------------
 
-// NOTE: Inlined.
+// 0x494920
 CGameEffectPanic::CGameEffectPanic(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
     : CGameEffect(effect, source, sourceID, target, FALSE)
 {
@@ -15353,7 +15353,7 @@ BOOL CGameEffectDispelSanctuary::ApplyEffect(CGameSprite* pSprite)
 
 // -----------------------------------------------------------------------------
 
-// 0x494920
+// NOTE: Inlined.
 CGameEffectRemovePanic::CGameEffectRemovePanic(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target)
     : CGameEffect(effect, source, sourceID, target, FALSE)
 {
@@ -15562,7 +15562,7 @@ CGameEffect* CGameEffectResistanceToMagic::Copy()
     return copy;
 }
 
-// 0x04BDCD0
+// 0x4BDCD0
 BOOL CGameEffectResistanceToMagic::ApplyEffect(CGameSprite* pSprite)
 {
     if (m_effectAmount > 0) {
@@ -16581,7 +16581,7 @@ CGameEffectFeatCleave::CGameEffectFeatCleave(ITEM_EFFECT* effect, const CPoint& 
 CGameEffect* CGameEffectFeatCleave::Copy()
 {
     ITEM_EFFECT* effect = GetItemEffect();
-    CGameEffectFindFamiliar* copy = new CGameEffectFindFamiliar(effect, m_source, m_sourceID, m_target);
+    CGameEffectFeatCleave* copy = new CGameEffectFeatCleave(effect, m_source, m_sourceID, m_target);
     delete effect;
     copy->CopyFromBase(this);
     return copy;
@@ -16712,8 +16712,8 @@ BOOL CGameEffectFindFamiliar::ApplyEffect(CGameSprite* pSprite)
     // GetEllipseRect (0x4699e0); semantically it is &cfile.cResRef.
     pFamiliar->SetResRef(CResRef(cfile.cResRef.GetResRefStr()));
     cfile.ReleaseData();
-    // 0x4ba16b: the original then SetResRefs a default (empty) CString.
-    pFamiliar->SetResRef(CResRef(""));
+    // 0x4BA170: and once more, by the name the pool gave.
+    pFamiliar->SetResRef(CResRef(sFamiliar));
 
     pGame->AddCharacterToFamiliars(pFamiliar->GetId());
     pFamiliar->MakeGlobal();
@@ -16749,10 +16749,11 @@ BOOL CGameEffectFindFamiliar::ApplyEffect(CGameSprite* pSprite)
     // blue-green colour range), a CProjectileBAM.
     static_cast<CProjectile84DFA4*>(pProjectile)->SetColorRange(0, 0x33);
     // 0x4BA3C6: slot 0x88 on that class is PlayAt(area, (x, y + 1)).
-    static_cast<CProjectile84DFA4*>(pProjectile)->PlayAt(pFamiliar->m_pArea, CPoint(ptPlaced.x, ptPlaced.y + 1));
+    static_cast<CProjectile84DFA4*>(pProjectile)->PlayAt(pFamiliar->m_pArea, CPoint(pFamiliar->GetPos().x, pFamiliar->GetPos().y + 1));
+    // 0x4BA3FC: the message carries the point (0, 0).
     CMessageFireProjectile* pFire = new CMessageFireProjectile(pProjectile->m_projectileType,
         pFamiliar->GetId(),
-        ptPlaced,
+        CPoint(0, 0),
         0x1e,
         pFamiliar->GetId(),
         pFamiliar->GetId(),

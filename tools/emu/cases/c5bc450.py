@@ -5,7 +5,7 @@ basic blocks of the original.
 """
 import world
 
-CASE = world.case(0x5BC450, 2533, 'CInfGame', 'CInfGame::UseMagicOnObject')
+CASE = world.case(0x5BC450, 2533, 'CInfGame', 'CInfGame::UseMagicOnObject', clean=True)
 
 SETS = {
     'draw-0': {'seed': 907, 'set': {'GetDeny#0.ret': 4}},
@@ -16,6 +16,8 @@ SETS = {
     'draw-5': {'seed': 0},
     'draw-6': {'seed': 11, 'set': {'GetDeny#0.ret': 4, 'arg0': 3, 'this.m_group.m_memberList.count': 1}},
     'draw-7': {'seed': 1},
+    # field_1E is unsigned: DIFF while ours read it as a signed char
+    'class-byte-254': {'seed': 354, 'set': {'GetDeny#0.out2.m_currentUseButton.m_abilityId.field_1E': 254}},
 }
 
 

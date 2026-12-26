@@ -1638,7 +1638,10 @@ CVidPalette* CGameAnimationTypeCharacterOld::GetAnimationPalette(BYTE range)
         // __LINE__: 22615
         UTIL_ASSERT(m_currentVidCell != NULL);
 
-        return &m_charPalette;
+        if (m_falseColor) {
+            return &m_charPalette;
+        }
+        break;
     case 0x10:
         if (m_currentVidCellWeapon != NULL && m_currentVidCellWeapon->GetResRef().IsValid()) {
             return &m_weaponPalette;

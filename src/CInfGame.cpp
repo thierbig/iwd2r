@@ -7554,7 +7554,7 @@ void CInfGame::UseMagicOnGround(CPoint pt)
                     string,
                     pt,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }
@@ -7568,7 +7568,7 @@ void CInfGame::UseMagicOnGround(CPoint pt)
                     string,
                     pt,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }
@@ -7585,7 +7585,7 @@ void CInfGame::UseMagicOnGround(CPoint pt)
                     string,
                     pt,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }
@@ -7652,7 +7652,7 @@ void CInfGame::UseMagicOnObject(LONG target)
                     targetType,
                     string,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }
@@ -7666,7 +7666,7 @@ void CInfGame::UseMagicOnObject(LONG target)
                     targetType,
                     string,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }
@@ -7701,7 +7701,7 @@ void CInfGame::UseMagicOnObject(LONG target)
                     targetType,
                     string,
                     0,
-                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (pSprite->m_currentUseButton.m_abilityId.field_1E << 8));
+                    pSprite->m_currentUseButton.m_abilityId.m_nClass | (static_cast<WORD>(pSprite->m_currentUseButton.m_abilityId.field_1E) << 8));
                 action.m_specificID3 = pSprite->m_currentUseButton.m_abilityId.field_1D;
                 addAction = TRUE;
             }

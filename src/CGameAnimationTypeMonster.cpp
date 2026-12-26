@@ -1039,6 +1039,115 @@ void CGameAnimationTypeMonster::GetAnimationResRef(CString& resRef, BYTE range)
     }
 }
 
+// 0x6AB890
+char* CGameAnimationTypeMonster::GetSndWalk(SHORT tableIndex)
+{
+    // A sound of the creature's own, or the footstep of the ground.
+    const char* szBase = NULL;
+    BYTE nVariants = 0;
+
+    switch (m_animationID & 0xF00) {
+    case 0x200:
+    case 0xB00:
+        return NULL;
+    case 0x300:
+        if ((m_animationID & 0xFF) == 0x02) {
+            nVariants = 4;
+            szBase = "WAL_30 ";
+        }
+        break;
+    case 0x400:
+        nVariants = 1;
+        szBase = "WAL_31 ";
+        break;
+    case 0x900:
+        nVariants = 5;
+        szBase = "WAL_15 ";
+        break;
+    case 0xA00:
+        nVariants = 5;
+        szBase = "WAL_14 ";
+        break;
+    case 0xF00:
+        switch (m_animationID & 0xFF) {
+        case 0x02:
+        case 0x06:
+        case 0x10:
+            return "";
+        }
+        return NULL;
+    default:
+        break;
+    }
+
+    if (szBase != NULL) {
+        char* szTemp = new char[8];
+
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
+        // __LINE__: 5546
+        UTIL_ASSERT(szTemp != NULL);
+
+        memcpy(szTemp, szBase, 8);
+
+        szTemp[6] = nVariants != 0 ? rand() % nVariants + 'a' : 'a';
+        if (szTemp[6] == nVariants + 'a' - 1) {
+            szTemp[6] = '\0';
+        }
+
+        return szTemp;
+    }
+
+    switch (tableIndex) {
+    case 1:
+        szBase = "FS_Dirt ";
+        break;
+    case 2:
+        szBase = "FS_WdSn ";
+        break;
+    case 3:
+    case 9:
+        szBase = "FS_WOOD ";
+        break;
+    case 4:
+        szBase = "FS_Tomb ";
+        break;
+    case 7:
+        szBase = "FS_Ston ";
+        break;
+    case 11:
+        szBase = "FS_Snow ";
+        break;
+    case 15:
+        szBase = "FS_Gras ";
+        break;
+    default:
+        return NULL;
+    }
+
+    char* szTemp = new char[9];
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
+    // __LINE__: 5612
+    UTIL_ASSERT(szTemp != NULL);
+
+    memcpy(szTemp, szBase, 9);
+
+    szTemp[7] = rand() % 6 + '1';
+    szTemp[8] = '\0';
+
+    if (strcmp(szTemp, m_walkRef) == 0) {
+        if (szTemp[7] == '6') {
+            szTemp[7] = '1';
+        } else {
+            szTemp[7]++;
+        }
+    }
+
+    memcpy(m_walkRef, szTemp, 9);
+
+    return szTemp;
+}
+
 // 0x6ABB10
 void CGameAnimationTypeMonster::ClearColorEffects(BYTE colorRange)
 {

@@ -47,7 +47,8 @@ HEADER_BUILTIN = {
     'LONG64': 8, 'ULONGLONG': 8, 'LONGLONG': 8, 'double': 8,
     'CPoint': 8, 'CSize': 8, 'CRect': 16, 'CString': 4, 'POSITION': 4,
     'STRREF': 4, 'ULONG32': 4, 'UINT32': 4, 'INT32': 4, 'UINT64': 8,
-    'LONG32': 4,
+    'LONG32': 4, 'INT': 4, 'RESID': 4, 'DWORD_PTR': 4, 'UINT_PTR': 4, 'INT_PTR': 4,
+    'LONG_PTR': 4, 'HWND': 4, 'RECT': 16, 'SCRIPTNAME': 32,
 }
 
 # Names as llvm-pdbutil prints basic types inline: `0x0074 (int)`.
@@ -699,8 +700,12 @@ def header_index(header_dir):
     its first (declaration-order) occurrence.
     """
     idx = {}
-    for p in sorted(Path(header_dir).glob('*.h')):
-        for name, rec in parse_header_classes(p.read_text(errors='replace')).items():
+    texts = [p.read_text(errors='replace') for p in sorted(Path(header_dir).glob('*.h'))]
+    sizes = {m[1]: str(int(m[2], 0)) for t in texts                  # array sizes given by a macro
+             for m in re.finditer(r'^#define\s+(\w+)\s+\(?(0x[0-9A-Fa-f]+|\d+)\)?\s*(?://.*)?$', t, re.M)}
+    for t in texts:
+        t = re.sub(r'\[([A-Za-z_]\w*)\]', lambda m: f'[{sizes.get(m[1], m[1])}]', t)
+        for name, rec in parse_header_classes(t).items():
             idx.setdefault(name, rec)
     return idx
 

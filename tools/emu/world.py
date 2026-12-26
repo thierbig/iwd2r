@@ -747,7 +747,7 @@ class World:
                 if lib_model.ARENA_LO <= a[0] < lib_model.ARENA_LO + lib_model.ARENA_SZ:
                     return 0, None             # a string's buffer
                 name = world.name(a[0])
-                if world.side == 'ours' and name.startswith('0x'):
+                if world.side == 'ours' and name.startswith('0x') and a[0] >= 0x10000:
                     return 0, None             # what our lock kept outside itself
                 world.freed.add(name[1:])
                 quiet = not a[0] or name in world.sh.nodes or re.search(r'\.n\d+$', name) \
@@ -1155,6 +1155,10 @@ class World:
             return None                        # three letters and the end of a name
         if v == 0xFFFFFF:
             return None                        # white, inside our image's data
+        if v >> 24 == 0x20 and all(0x20 < b < 0x7F for b in struct.pack('<I', v)[:3]):
+            return None                        # the last letters of a name and its blank
+        if 0x1000000 <= v < 0x10000000 and all(b < 0x10 for b in struct.pack('<I', v)):
+            return None                        # four small numbers, inside our image's data
         if v in (0x20455243, 0x746C75, 0x1000000, 0x1010000, 0x3FF00000):  # 'CRE ', 'ult', two flags, 1.0's upper half
             return None
         import lib_model
@@ -1924,6 +1928,12 @@ def constructed(path):
                 break
         if last:
             out.setdefault(last, sig.cls)
+    for va, sig in sorted(labelled().items()):     # an inlined constructor: what the class's Copy makes
+        if sig.cls and sig.name == sig.cls + '::Copy' and sig.cls not in out.values():
+            made = [int(m[1], 16) for ins in md.disasm(read(va, extent(va)), va) if ins.mnemonic == 'mov'
+                    and (m := re.fullmatch(r'dword ptr \[e..\], (0x84[0-9a-f]{4}|0x85[0-9a-f]{4})', ins.op_str))]
+            if made and made[-1] >= 0x847000 and made[-1] % 4 == 0:
+                out.setdefault(made[-1], sig.cls)
     return out
 
 

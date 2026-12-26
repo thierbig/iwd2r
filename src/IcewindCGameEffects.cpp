@@ -5412,7 +5412,7 @@ BOOL IcewindCGameEffectTensersTransformation::ApplyEffect(CGameSprite* pSprite)
         pSprite->SetColorRange(62);
 
         if (m_secondaryType) {
-            m_effectAmount2 = IcewindMisc::Roll(m_casterLevel, 6);
+            m_effectAmount2 = IcewindMisc::Roll(static_cast<BYTE>(m_casterLevel), 6);
             m_effectAmount3 = IcewindMisc::Roll(2, 4);
             m_effectAmount4 = IcewindMisc::Roll(2, 4);
         }

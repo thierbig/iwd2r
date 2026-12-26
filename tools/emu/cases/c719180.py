@@ -122,6 +122,8 @@ SETS = {
         'GetAbilityCount#6.ret': 2,
         'GetAbilityCount#7.ret': 2,
     }},
+    # DIFF while ours widened field_1E with its sign
+    'class-word-negative': {'seed': 33, 'set': {'GetCasterLevel#0.ret': 5, 'GetCasterLevel#1.ret': 5, 'GetCasterLevel#2.ret': 5, 'GetCasterLevel#3.ret': 5, 'GetAbilityCount#0.ret': 2, 'GetAbilityCount#1.ret': 2, 'GetAbilityCount#2.ret': 2, 'GetAbilityCount#3.ret': 2, 'GetAbilityCount#4.ret': 2, 'GetAbilityCount#5.ret': 2, 'GetAbilityCount#6.ret': 2, 'GetAbilityCount#7.ret': 2, 'GetAbility#0.ret.actionType': 5, 'GetAbility#1.ret.actionType': 5, 'GetAbility#2.ret.actionType': 5, 'GetAbility#3.ret.actionType': 5, 'GetAbility#4.ret.actionType': 5, 'GetAbility#5.ret.actionType': 5, 'GetAbility#6.ret.actionType': 5, 'GetAbility#7.ret.actionType': 5, 'GetAbility#8.ret.actionType': 5, 'GetAbility#9.ret.actionType': 5, 'GetAbility#10.ret.actionType': 5, 'GetAbility#11.ret.actionType': 5, 'GetAbility#0.ret.minCasterLevel': 1, 'GetAbility#1.ret.minCasterLevel': 1, 'GetAbility#2.ret.minCasterLevel': 1, 'GetAbility#3.ret.minCasterLevel': 1, 'GetAbility#4.ret.minCasterLevel': 1, 'GetAbility#5.ret.minCasterLevel': 1, 'GetAbility#6.ret.minCasterLevel': 1, 'GetAbility#7.ret.minCasterLevel': 1, 'GetAbility#8.ret.minCasterLevel': 1, 'GetAbility#9.ret.minCasterLevel': 1, 'GetAbility#10.ret.minCasterLevel': 1, 'GetAbility#11.ret.minCasterLevel': 1, 'this.m_currentUseButton.m_abilityId.field_1E': 65535}},
 }
 
 

@@ -95,6 +95,96 @@ void CGameSpawning::RemoveFromArea()
     delete this;
 }
 
+// 0x4C99E0
+BOOLEAN CGameSpawning::DoAIUpdate(BOOLEAN active, LONG counter)
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CVisibilityMap* pVisibility = &(m_pArea->m_visibility);
+    BYTE nTotalCharacterLevels = 0;
+    BOOLEAN bNear = FALSE;
+    CPoint ptCharacter;
+
+    if (!active || (counter & m_AISpeed) != (m_AISpeed & m_id)) {
+        return FALSE;
+    }
+
+    // NOTE: Inlined.
+    if (!InControl()) {
+        return FALSE;
+    }
+
+    if (field_136) {
+        if ((m_spawningObject.m_wFlags & 0x1) != 0 || m_pArea->m_nRandomMonster != 0) {
+            return FALSE;
+        }
+
+        field_136 = 0;
+    }
+
+    if (((m_spawningObject.m_timeOfDayVisible >> pGame->m_worldTime.GetCurrentHour()) & 0x1) == 0) {
+        return FALSE;
+    }
+
+    if (pVisibility->IsTileVisible(pVisibility->PointToTile(m_pos))) {
+        return FALSE;
+    }
+
+    // DEVIATION: a rate of 0 divides by zero in the original (0x4C9B28).
+    if (m_spawningObject.m_activated == 0 || m_spawningObject.m_spawningRate == 0) {
+        return FALSE;
+    }
+
+    INT nPeriod = m_spawningObject.m_spawningRate * CTimerWorld::TIMESCALE_MSEC_PER_SEC;
+    if (pGame->m_worldTime.m_gameTime % nPeriod != static_cast<DWORD>(m_id % nPeriod)) {
+        return FALSE;
+    }
+
+    DWORD nTime = pGame->m_worldTime.m_gameTime % CTimerWorld::TIMESCALE_MSEC_PER_DAY;
+    if (nTime < CTimerWorld::TIME_NIGHT && nTime >= CTimerWorld::TIME_DAWN) {
+        if (rand() % 100 >= m_spawningObject.m_probDay) {
+            return FALSE;
+        }
+    } else {
+        if (rand() % 100 >= m_spawningObject.m_probNight) {
+            return FALSE;
+        }
+    }
+
+    for (SHORT nPortrait = 0; nPortrait < pGame->m_nCharacters; nPortrait++) {
+        LONG iSprite = pGame->GetCharacterId(nPortrait);
+
+        CGameSprite* pSprite;
+        BYTE rc = pGame->GetObjectArray()->GetShare(iSprite,
+            CGameObjectArray::THREAD_ASYNCH,
+            reinterpret_cast<CGameObject**>(&pSprite),
+            INFINITE);
+        if (rc == CGameObjectArray::SUCCESS) {
+            ptCharacter = pSprite->GetPos();
+            nTotalCharacterLevels += pSprite->m_derivedStats.GetLevel();
+
+            LONG dx = ptCharacter.x - m_pos.x;
+            LONG dy = ptCharacter.y - m_pos.y;
+            if (16 * dy * dy / 9 + dx * dx < 640000) {
+                bNear = TRUE;
+            }
+
+            pGame->GetObjectArray()->ReleaseShare(iSprite,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+        }
+    }
+
+    if (bNear) {
+        if (m_spawningObject.m_spawningRate < 0x1111) {
+            m_spawningObject.m_spawningRate = 15 * m_spawningObject.m_spawningRate / 10 + 1;
+        }
+
+        Spawn(ptCharacter, nTotalCharacterLevels);
+    }
+
+    return FALSE;
+}
+
 // 0x4C9CE0
 void CGameSpawning::Spawn(const CPoint& ptFacingTowards, BYTE nTotalCharacterLevels)
 {
