@@ -1613,7 +1613,7 @@ EXE_PARAMS = {('CGameSprite::SetResRef', 0): 'CString'}
 
 # arguments our source passes as `const unsigned int&` of which the original
 # reads one byte (0x726125, 0x724E7A); its callers set only that byte
-BYTE_REFS = {('CGameSprite::RemoveSong', 1), ('CGameSprite::RemoveInnateSpell', 1),
+BYTE_REFS = {('CGameSpriteGroupedSpellList::sub_726060', 3), ('CGameSprite::RemoveSong', 1), ('CGameSprite::RemoveInnateSpell', 1),
              ('CGameSprite::RemoveDomainSpell', 2),
              ('CGameSpriteGroupedSpellList::sub_7260B0', 3), ('CGameSprite::RemoveKnownSpell', 3),
              ('CGameSpriteGroupedSpellList::Remove', 3)}
