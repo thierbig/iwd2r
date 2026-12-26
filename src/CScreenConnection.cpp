@@ -1857,7 +1857,7 @@ void CScreenConnection::OnDoneButtonClick()
 
         WritePrivateProfileStringA("Multiplayer",
             "Player Name",
-            sPassword,
+            sPlayerName,
             g_pBaldurChitin->GetIniFileName());
 
         pNetwork->EnumeratePlayers(FALSE);
