@@ -1524,7 +1524,7 @@ void CScreenStore::UpdateMainPanel()
         // __LINE__: 2221
         UTIL_ASSERT(m_pMainPanel != NULL);
 
-        m_pCurrentScrollBar = static_cast<CUIControlScrollBar*>(m_pMainPanel->GetControl(7));
+        m_pCurrentScrollBar = static_cast<CUIControlScrollBar*>(m_pButtonBar->GetControl(7));
 
         CUIControlButton* pButton = static_cast<CUIControlButton*>(m_pButtonBar->GetControl(0));
 
