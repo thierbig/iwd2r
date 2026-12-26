@@ -9,17 +9,17 @@ The open work on iwd2r as a list anyone can pick from, people and coding agents 
 - bartschneider: `CGameSprite*`, `CGameEffect*`, `IcewindCGameEffect*`, `CPersistantEffect*`, `CScreen*`, `CUIControl*`, `CInfButtonArray*`/`CButtonArray_*`, `CRuleTables`, `CDerivedStats`, `CInfGame`, `CAIObjectType`, `CItem`, `CStore`, `CTimerWorld`, the multiplayer screen (0x640000-0x652E50), the animation types ([#337](https://github.com/thierbig/iwd2r/issues/337)) and world objects and sound ([#338](https://github.com/thierbig/iwd2r/issues/338)).
 - The maintainer's automated lane is working through the rest; check the latest landings on `main` before picking a class.
 
-Status as of 2026-12-25: 87.5% of functions recovered, 48.2% verified against the original ([Recovery status](../README.md#recovery-status)).
+Status as of 2026-12-25: 87.5% of functions recovered, 52.8% verified against the original ([Recovery status](../README.md#recovery-status)).
 
 ## Engine: verification (project 3, the bulk of the work)
 
-- **T1. Upgrade readings to running cases.** 4,679 recovered functions rest on a reading of the disassembly only (`kind: read-only` in `docs/evidence/`). Pick a class outside the reserved lanes, write an emulator or oracle case per function, flip the evidence, and fix what the case shows. List them with `grep -l "^kind: read-only" docs/evidence/*.md`. About 1 function in 8 turns out wrong, so this is where most bugs are found.
+- **T1. Upgrade readings to running cases.** 3,083 recovered functions rest on a reading of the disassembly only (`kind: read-only` in `docs/evidence/`). Pick a class outside the reserved lanes, write an emulator or oracle case per function, flip the evidence, and fix what the case shows. List them with `grep -l "^kind: read-only" docs/evidence/*.md`. About 1 function in 8 turns out wrong, so this is where most bugs are found.
 - **T2. Message layer: closed 2026-12-25.** All four areas ([#340](https://github.com/thierbig/iwd2r/issues/340)-[#343](https://github.com/thierbig/iwd2r/issues/343)) are verified.
 - **T3. New scenarios.** 43 recorded scenarios replay identically today, all early-game. Record new ones in the original and replay them in ours: later chapters, more spells and creatures, dialogs with branches, traps, resting, chapter transitions. See [verification.md](verification.md).
 
 ## Engine: recovery and bugs
 
-- **T4. The last unrecovered functions.** 1,118 functions are not recovered yet, mostly compiler-generated code and multiplayer. There is no published list yet: open an issue asking for an area and the maintainer generates one from the recovery-status pass.
+- **T4. The last unrecovered functions.** 1,115 functions are not recovered yet, mostly compiler-generated code and multiplayer. There is no published list yet: open an issue asking for an area and the maintainer generates one from the recovery-status pass.
 - **T5. Base-engine gaps — closed 2026-12-25.** The original never allocates the night light map either: `m_pbmLumNight` (+0x318) is only ever set to NULL (0x469EC7, 0x470C8F). `CVidBitmap`'s blits are ported (0x7B37A0, 0x7B3B70, 0x7CCE80, 0x7CD870).
 - **T6. Known divergences.** [followups.md](followups.md) lists engine differences found but not fixed yet: the missing item picture in the inventory's description popups and the split requester's +/- text (causes known), post-death RNG drift in `chr_druid_cast`, and others. Each needs a reproduction and a fix with its case.
 - **T8. Hang after a kill.** A player reported a freeze right after killing a goblin in the opening area. It has not been reproduced on Linux yet; a scripted repro is the first step.
