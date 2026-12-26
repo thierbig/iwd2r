@@ -45,11 +45,6 @@ struct View {
 // world does not shimmer.
 double Snapped(double left, double zoom, double s);
 
-// Whether finer pixels of the map and the creatures show at zoom: a world pixel
-// that is hardly larger than an output pixel has no room for them, and the
-// widest views have the most of them to draw.
-bool Finer(double zoom);
-
 // Writes the small copy of view into the frame (pitch in pixels), and shows
 // view with the next frame that is brought to the screen.
 void Put(const View& view, uint32_t* frame, int pitch);

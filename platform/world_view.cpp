@@ -200,8 +200,6 @@ double Snapped(double left, double zoom, double s)
     return std::round(left * step) / step;
 }
 
-bool Finer(double zoom) { return zoom * OutputScale() >= 1.3; }
-
 void Put(const View& view, uint32_t* frame, int pitch)
 {
     const int w = view.frame.right - view.frame.left;
@@ -272,13 +270,15 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
     const double sx = view.zoom * world->sx;
     const double sy = view.zoom * world->sy;
     const bool even = Whole(sx) && Whole(sy);
-    const bool layers = Finer(view.zoom) && (sprites::Enabled() || map_layer::Enabled()) && sprites::WorldLayer().Factor() > 1;
+    const bool layers = (sprites::Enabled() || map_layer::Enabled()) && sprites::WorldLayer().Factor() > 1;
     // The classic presenter has no sharp filter: twice as large and then
     // smoothed looks the same.
     const bool classic = !b.Filters();
     int f = 1;
-    if (sx > 1.0001 && (layers || (classic && !even)))
-        f = layers ? sprites::WorldLayer().Factor() : 2;
+    if (layers)
+        f = sprites::WorldLayer().Factor();
+    else if (sx > 1.0001 && classic && !even)
+        f = 2;
     present::Filter filter = b.chosen == present::Filter::Smooth ? present::Filter::Smooth : b.chosen == present::Filter::Nearest && even ? present::Filter::Nearest
                                                                                                                                           : present::Filter::Sharp;
     const LONG pw = view.part.right - view.part.left;
