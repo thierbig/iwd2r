@@ -1500,6 +1500,13 @@ def _i_intersect(w, a):
     return int(ok), None
 
 
+def _i_union(w, a):
+    full = [r for r in (_rect(w, a[1]), _rect(w, a[2])) if r[0] < r[2] and r[1] < r[3]]
+    r = [f(c) for f, c in zip((min, min, max, max), zip(*full))] if full else [0] * 4
+    _put_rect(w, a[0], r)
+    return int(bool(full)), None
+
+
 def _i_offset(w, a):
     r = _rect(w, a[0])
     dx, dy = _s32(a[1]), _s32(a[2])
@@ -1549,6 +1556,7 @@ def _i_strlen(w, a):
 IMPORTS = {
     'SetRect': ('S', 5, _i_setrect), 'CopyRect': ('S', 2, _i_copyrect),
     'SetRectEmpty': ('S', 1, lambda w, a: (_put_rect(w, a[0], [0] * 4), (1, None))[1]),
+    'UnionRect': ('S', 3, _i_union),
     'IntersectRect': ('S', 3, _i_intersect), 'OffsetRect': ('S', 3, _i_offset),
     'PtInRect': ('S', 3, _i_ptin), 'IsRectEmpty': ('S', 1, _i_isempty),
     'EqualRect': ('S', 2, lambda w, a: (int(_rect(w, a[0]) == _rect(w, a[1])), None)),
