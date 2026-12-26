@@ -8344,9 +8344,6 @@ BOOL CUIControlButtonStoreRequesterItem::Render(BOOL bForce)
         y += (m_size.cy - nHeight) / 2;
     }
 
-    CSize iconSize;
-    vcIcon.GetCurrentFrameSize(iconSize, FALSE);
-
     CRect rFrame(x, y, x + nWidth, y + nHeight);
 
     CRect rClip;
