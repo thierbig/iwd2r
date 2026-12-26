@@ -33,7 +33,9 @@ m_pad_478) are left out, since the table must compile on every target.
 Left out, and counted in the summary line: bitfields (offsetof cannot name
 them), non-public members, members hidden by a more-derived one of the same
 name or ambiguous between two bases (offsetof cannot qualify), and classes
-whose header is not self-contained. The game classes are the classes and
+whose header is not self-contained. Where a class of REALIGNED is laid out
+a few bytes off the original in our Win32 build (its alignment padding),
+the offset is the exe's, from the header's own `/* 0246 */` comment. The game classes are the classes and
 structs src/*.h define, as for tools/offset_table.py.
 """
 import collections
@@ -66,6 +68,34 @@ def game_classes():
     return out
 
 
+# Classes whose Win32 build pads where the exe does not: the members after
+# the padding sit 2 to 0x2C bytes too far. IEex uses the exe's offsets.
+# Not here: CScreenJournal, CScreenSinglePlayer, CScreenWorldMap and
+# CUIControlButtonWorldMapWorldMap, where the comments and the layout differ
+# by more than padding.
+REALIGNED = re.compile(r'^(CBaldurChitin|CGameArea|CScreen(Chapter|Keymaps|Load|Movies|Save|Spellbook|Start)'
+                       r'|CUIControl(ButtonScrollBar|ButtonSpellbookSpell|Edit|Encumbrance|Label|Slider))$')
+
+
+def header_offsets():
+    """{class: {member: exe offset}} of the REALIGNED classes."""
+    out = {}
+    for h in sorted(glob.glob(os.path.join(ROOT, 'src', '*.h'))):
+        cls = None
+        with open(h, errors='replace') as f:
+            for line in f:
+                m = re.match(r'^(?:class|struct)\s+(\w+)[^;]*$', line)
+                if m:
+                    cls = m.group(1)
+                m = re.match(r'\s+/\* ([0-9A-F]{4,5}) \*/\s+(?!virtual)[^()]*?\b(\w+)(?:\[[^\]]*\])*;', line)
+                if m and cls and REALIGNED.match(cls):
+                    out.setdefault(cls, {})[m.group(2)] = int(m.group(1), 16)
+    return out
+
+
+HEADER_OFFSETS = {}
+
+
 def w32_size(t):
     if isinstance(t, M.Pointer):
         return 4
@@ -86,7 +116,7 @@ def flatten(u, seen=()):
             for path, leaf, off, t, mem in flatten(b.type, seen + (u.name,)):
                 out.append((b.type.name.replace(' ', '') + '::' + path, leaf, b.win_offset + off, t, mem))
     for m in u.members:
-        out.append((m.name, m.name, m.win_offset, m.type, m))
+        out.append((m.name, m.name, HEADER_OFFSETS.get(u.name, {}).get(m.name, m.win_offset), m.type, m))
     return out
 
 
@@ -200,6 +230,7 @@ def main():
     pdb = args[0]
     out_dir = args[1] if len(args) == 2 else os.path.join(ROOT, 'ieex', 'generated')
     game = game_classes()
+    HEADER_OFFSETS.update(header_offsets())
     with open(pdb, 'rb') as f:
         msf = MsfFile(f.read())
     model = M.Model(TypeStream(msf.stream(2)))
@@ -259,6 +290,10 @@ def main():
                 continue
             rows.append((off, path, leaf, sz))
         rows.sort()
+        if name in HEADER_OFFSETS:
+            for a, b in zip(rows, rows[1:]):
+                if a[0] + a[3] > b[0] and a[0] != b[0]:
+                    print(f'gen_layout: {name}: {a[1]} (0x{a[0]:X}, 0x{a[3]:X} bytes) runs into {b[1]} at 0x{b[0]:X}')
         classes.append((name, u.win_size, rows, pointer_free(u)))
     os.makedirs(out_dir, exist_ok=True)
     headers = sorted({game[c] for c, _, _, _ in classes})

@@ -31,6 +31,7 @@
 #include "CInfGame.h"
 #include "CResItem.h"
 #include "CResUI.h"
+#include "IcewindMisc.h"
 #include "ieex/runtime.h"
 #include "platform/script.h"
 
@@ -106,9 +107,13 @@ namespace {
 
     CResRef ReadResRef(Runtime& r, Addr a)
     {
-        RESREF res;
+        // The Lua's block may end at a shorter name's terminator.
+        RESREF res = {};
         for (int i = 0; i < RESREF_SIZE; i++) {
             res[i] = static_cast<BYTE>(r.vas().read8(a + i));
+            if (res[i] == 0) {
+                break;
+            }
         }
         return CResRef(res);
     }
@@ -272,6 +277,21 @@ namespace {
             }
             return r.vas().view_of(CGameEffect::DecodeEffect(&effect, ReadPoint(r, Arg(a, 1)),
                 static_cast<LONG>(static_cast<int>(Arg(a, 2))), ReadPoint(r, Arg(a, 3))));
+        });
+
+        // IEex's own routine (IEex_Core_Patch.lua:16): every effect of a
+        // spell at caster level 1 goes on the creature's timed list.
+        rt.native_label("IEex_ApplyResref", [](Runtime& r, const Args& a, Addr) -> Addr {
+            CGameSprite* pSprite = Sprite(r, Arg(a, 0), "IEex_ApplyResref");
+            if (pSprite == nullptr) {
+                return 0;
+            }
+            BYTE res[RESREF_SIZE + 1] = {};
+            ReadResRef(r, Arg(a, 1)).GetResRef(res);
+            for (CGameEffect* pEffect : IcewindMisc::GetSpellResrefEffects(pSprite, res, 1)) {
+                pSprite->AddEffect(pEffect, 1, FALSE, TRUE);
+            }
+            return 0;
         });
 
         rt.bind_vcall([](Runtime& r, std::uint32_t slot, const Args& a, Addr ecx) -> Addr {

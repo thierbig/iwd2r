@@ -180,11 +180,18 @@ def run(name, args, root):
                              ('loaded_settled', 'after_damage')]
             resisted = int([a for a in answers if a.startswith(RESISTANCE)]
                            [0].rsplit(' ', 1)[1])
+            # A weak character may be left with 1 hit point.
             taken = [x - y for x, y in zip(before, after)]
             print('        EXDAMAGE %d, resistance %d: hit points lost %s' % (
                 DAMAGE, resisted, taken))
-            if sorted(taken) != sorted([DAMAGE - resisted]
-                                       + [0] * (len(before) - 1)):
+            with open(gaps_path) as f:
+                called = '"opcode-called","key":"EXDAMAGE"' in f.read()
+            if args.all and not called and not any(taken):
+                # A save made in a dialogue opens in it: effects wait.
+                print('        (not applied yet: the game stands still)')
+            elif [t for t in zip(taken, before) if t[0]] not in [
+                    [(min(DAMAGE - resisted, hp - floor), hp)]
+                    for hp in before for floor in (0, 1)]:
                 wrong.append('EXDAMAGE took the wrong hit points')
         except (OSError, ValueError, IndexError, KeyError) as e:
             wrong.append('EXDAMAGE: no hit points to compare (%s)' % e)

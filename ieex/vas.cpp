@@ -52,7 +52,7 @@ namespace {
 
     // Address space a view keeps past its class's exe size, so that an
     // overrun reads unmapped space (logged) and not the next view.
-    constexpr std::uint32_t kGap = 0x100;
+    constexpr std::uint32_t kGap = 0x1000;
 
     // Exe size to keep for a view of a polymorphic class whose dynamic
     // class is known only at the first use.
@@ -61,7 +61,8 @@ namespace {
         const std::string n = c->name;
         if (n == "CGameObject" || n == "CGameAIBase")
             return 0xA800; // CGameSprite is 0x9D16
-        if (n == "CWarp" || n == "CBaldurEngine")
+        // CScreenCharacter is 0x1856, CGameAnimationTypeCharacter 0x144E
+        if (n == "CWarp" || n == "CBaldurEngine" || n == "CGameAnimationType")
             return 0x2000;
         return c->w32_size + 0x800;
     }
@@ -643,7 +644,12 @@ void Vas::resolve(Region& r)
     }
     if (r.dynamic && !r.cls) {
         const ClassInfo* c = find_class_type(r.dynamic(r.host));
-        r.cls = c && c->w32_size <= r.size ? c : r.static_cls;
+        if (c && c->w32_size > r.size) {
+            log_.note("view-too-small", c->name, std::string("seen through ") + r.static_cls->name,
+                site ? site() : "");
+            c = nullptr;
+        }
+        r.cls = c ? c : r.static_cls;
         r.name = r.cls->name;
     }
 }

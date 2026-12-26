@@ -314,6 +314,11 @@ namespace {
             push_s32(L, r.native_label(n));
             lua_setfield(L, -2, n);
         }
+        if (r.options().engine) {
+            // An IEex routine a patch file would assemble (engine_host.cpp).
+            push_s32(L, r.native_label("IEex_ApplyResref"));
+            lua_setfield(L, -2, "IEex_ApplyResref");
+        }
         return 1;
     }
 
