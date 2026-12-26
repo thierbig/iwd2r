@@ -1,7 +1,13 @@
 """0x541DA0 CRuleTables::GetClassString, in a made-up world (tools/emu/world.py).
 
-31 sets, found by the search in that module; they reach 89 of the 101
-basic blocks of the original.
+39 sets: 31 found by the search in that module plus 8 steering sets.  The
+search drew every specialist power of two except the six below 0x40, so
+the whole MONK (and 0x38) and PALADIN (and 0x7) specialist chains stayed
+unreached -- all 12 missed blocks were those six string-return arms, two
+basic blocks each (541f91/541fa1 541fa8/541fb8 541fbf/541fcf MONK,
+541fff/54200f 542016/542026 54202d/54203d PALADIN).  The 8 sets cover
+each bit once, and the two mixed-bit sets fall through the whole chain
+to the plain-class default after a non-zero mask.
 """
 import world
 
@@ -39,6 +45,20 @@ SETS = {
     'draw-28': {'seed': 8, 'set': {'arg0': 3, 'arg1': 32768}},
     'draw-29': {'seed': 3, 'set': {'arg0': 0, 'arg1': 4194304}},
     'draw-30': {'seed': 11, 'set': {'arg0': 0, 'arg1': 4194304}},
+    # MONK (class 6) specialist chain `and 0x38` at 0x541f64: je 0x541fbf
+    # (OLD_ORDER 0x8), je 0x541fa8 (BROKEN_ONES 0x10), je 0x541f91
+    # (DARK_MOON 0x20), else plain MONK at 0x541f7a.
+    'monk-old-order': {'seed': 41, 'set': {'arg0': 6, 'arg1': 0x8}},
+    'monk-broken-ones': {'seed': 42, 'set': {'arg0': 6, 'arg1': 0x10}},
+    'monk-dark-moon': {'seed': 43, 'set': {'arg0': 6, 'arg1': 0x20}},
+    'monk-all-bits': {'seed': 44, 'set': {'arg0': 6, 'arg1': 0x38}},
+    # PALADIN (class 7) specialist chain `and 0x7` at 0x541fd6: je
+    # 0x54202d (ILMATER 0x1), je 0x542016 (HELM 0x2), je 0x541fff
+    # (MYSTRA 0x4), else plain PALADIN at 0x541fe8.
+    'paladin-ilmater': {'seed': 45, 'set': {'arg0': 7, 'arg1': 0x1}},
+    'paladin-helm': {'seed': 46, 'set': {'arg0': 7, 'arg1': 0x2}},
+    'paladin-mystra': {'seed': 47, 'set': {'arg0': 7, 'arg1': 0x4}},
+    'paladin-ilmater-mystra': {'seed': 48, 'set': {'arg0': 7, 'arg1': 0x5}},
 }
 
 
