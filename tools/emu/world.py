@@ -2048,7 +2048,7 @@ def search(argv):
                               begin=va, end=va + table['size'])
                 m.start()
                 return cover
-            write_case(table, args, keep, plain, blocks, seen, cover_of)
+            write_case(dict(table, map=map_path), args, keep, plain, blocks, seen, cover_of)
     if args.json:
         args.json.write_text(repr(report))
 
@@ -2081,6 +2081,9 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
     more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'self', 'clean', 'plain') if table.get(k))
+    if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
+        at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
+        more = f", ours=('map', {next(k for k, v in _publics(table['map']).items() if v + 0x400000 == at)!r})" + more
     out += [f'CASE = world.case(0x{va:X}, {table["size"]}, {table["object"]!r}, {table["name"]!r}{more})', '', 'SETS = {']
     for i, inp in enumerate(sets):
         body = f"{{'seed': {inp['seed']}"
