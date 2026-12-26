@@ -354,7 +354,9 @@ int CScreenWorld::GetSelectedCharacter()
     if (iSprite == CGameObjectArray::INVALID_INDEX) {
         BOOLEAN bFoundControlledCharacter = FALSE;
 
-        for (nCharacter = 0; nCharacter < CINFGAME_MAXCHARACTERS; nCharacter++) {
+        // NOTE: The loop counts once more after the character is found, so the
+        // answer is the portrait after it (0x686986), as in the original.
+        for (nCharacter = 0; !bFoundControlledCharacter && nCharacter < CINFGAME_MAXCHARACTERS; nCharacter++) {
             // NOTE: Uninline.
             LONG nCharacterId = pGame->GetCharacterId(nCharacter);
 
@@ -379,10 +381,6 @@ int CScreenWorld::GetSelectedCharacter()
                         CGameObjectArray::THREAD_ASYNCH,
                         INFINITE);
                 }
-            }
-
-            if (bFoundControlledCharacter) {
-                break;
             }
         }
 
