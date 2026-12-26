@@ -3,6 +3,7 @@
 # https://github.com/LuaJIT/LuaJIT.git, branch v2.1, commit
 # b82d612fe6d4d9901e63cb9fb9d7ddd201b03180 (docs/THIRD_PARTY.md).
 #
+# MSVC: msvc.cmake. Elsewhere:
 # Built with LuaJIT's own Makefile (src/Makefile), in a copy of this tree
 # under the build directory so the source tree stays clean. Exposes the
 # imported target iwd2r_luajit (static libluajit.a + the 5.1 C API headers).
@@ -19,14 +20,13 @@
 #   C flags and linker flags, which is right for native and for -m32 builds
 #   on an x86-64 host. A real cross build sets IWD2R_LUAJIT_HOST_CC and
 #   IWD2R_LUAJIT_HOST_FLAGS.
-include(ExternalProject)
 
 if(MSVC)
-    # LuaJIT builds with src/msvcbuild.bat there; not wired up yet.
-    message(FATAL_ERROR "IWD2R_IWD2EE: the vendored LuaJIT is built with its Makefile; "
-        "MSVC (src/msvcbuild.bat) is not wired up yet")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/msvc.cmake")
+    return()
 endif()
 
+include(ExternalProject)
 find_program(IWD2R_MAKE NAMES gmake make REQUIRED)
 
 set(IWD2R_LUAJIT_HOST_CC "${CMAKE_C_COMPILER}" CACHE STRING

@@ -7,6 +7,7 @@
 #include <cstring>
 #include <filesystem>
 #include <new>
+#include <set>
 #include <string>
 
 #include "C2DArray.h"
@@ -307,6 +308,49 @@ TEST_CASE("a std::vector reads as VC6's: allocator, first, last, end")
     CHECK(r.vas().read32(first + 0x1C) == 6);
     r.vas().write32(first + 0x14, 44);
     CHECK(list.m_List[1].field_4 == 44);
+}
+
+// The compiler works out the host side of the tables, so another compiler's
+// layout moves with them. What it must not break, on any build: every type
+// has its own key, no member leaves its class, members that are apart in the
+// exe are apart here, and a plain value has the exe's size (`long`, and a
+// bitset's word, are 8 bytes on LP64 hosts only).
+TEST_CASE("the layout tables hold in this compiler's layout")
+{
+    std::set<const void*> keys;
+    std::size_t members = 0;
+    for (std::size_t i = 0; i < class_count(); ++i) {
+        const ClassInfo* c = class_at(i);
+        INFO(c->name);
+        CHECK(keys.insert(c->key).second);
+        CHECK(find_class(c->key) != nullptr);
+        for (std::uint32_t m = 0; m < c->member_count; ++m, ++members) {
+            const MemberInfo& a = c->members[m];
+            INFO(a.name);
+            CHECK(a.host_off + a.type->host_size <= c->host_size);
+            const TypeDesc* t = a.type;
+            std::uint32_t exe_size = a.w32_size;
+            for (; t->kind == Kind::Array && t->count != 0; t = t->elem) {
+                CHECK(t->host_size == t->count * t->elem->host_size);
+                CHECK(exe_size % t->count == 0);
+                exe_size /= t->count;
+            }
+            if (t->kind == Kind::Scalar)
+                CHECK((t->host_size == exe_size || (sizeof(long) == 8 && t->host_size == 8 && exe_size == 4)));
+            else if (t->kind == Kind::Pointer)
+                CHECK((t->host_size == sizeof(void*) && exe_size == 4));
+            else if (t->kind == Kind::Class)
+                if (const ClassInfo* k = find_class(t->key))
+                    CHECK((k->host_size == t->host_size && k->w32_size == exe_size));
+            for (std::uint32_t n = m + 1; n < c->member_count; ++n) {
+                const MemberInfo& b = c->members[n];
+                INFO(b.name);
+                if (a.w32_off + a.w32_size <= b.w32_off)
+                    CHECK((a.host_off + a.type->host_size <= b.host_off || b.host_off + b.type->host_size <= a.host_off));
+            }
+        }
+    }
+    CHECK(members > 5000);
 }
 
 // On a 32-bit build, the generated tables and this build's layout must
