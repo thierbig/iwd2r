@@ -104,7 +104,7 @@ namespace {
     void Focus(ImDrawList* draw, const ImVec2& a, const ImVec2& b)
     {
         if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)
-            draw->AddRect(ImVec2(a.x - U(3), a.y - U(3)), ImVec2(b.x + U(3), b.y + U(3)), ImGui::GetColorU32(kGold), 0, U(2));
+            draw->AddRect(a, b, ImGui::GetColorU32(kGold), 0, U(2));
     }
 
     void Wrapped(const std::string& text, const ImVec4& color)
@@ -137,9 +137,10 @@ void SetUnit(float unit)
     style.ItemInnerSpacing = ImVec2(9, 6);
     style.ScrollbarSize = 14;
     style.GrabMinSize = 14;
-    style.FrameBorderSize = 1;
-    style.PopupBorderSize = 1;
     style.ScaleAllSizes(unit);
+    // Whole pixels, and never none.
+    style.FrameBorderSize = std::max(1.0f, std::floor(unit));
+    style.PopupBorderSize = style.FrameBorderSize;
     style.FontSizeBase = kBodySize;
     style.FontScaleDpi = unit;
 
