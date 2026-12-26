@@ -1,8 +1,9 @@
 ---
 address: 0x5BDFE0
 name: CInfGame_B3AUTO_005bdfe0
+kind: trace
+trace_source: emu c5bdfe0 orig:0 ours:0 at:0000000 sets=0 equal=0
 exemption: "needs the party in the object array; reached only by CAIObjectType::Decode (0x40C445, whose cases are still a TODO in CAIObjectType.cpp)"
-kind: read-only
 ghidra_version: 12.1.4
 ---
 
@@ -387,5 +388,7 @@ LAB_005be753:
 - 0x723CC0 CGameSprite::GetAC
 
 ## Notes
+
+Emulator case (2026-12-26): made from the EQUAL sets of the search. Left out: argument 5, whose level tie reads a stack slot the original never sets (0x5BE35E, see the NOTE in the source). Argument 5 is therefore NOT covered by the case.
 
 The party member a Decode object picks: 1 the lowest level (a tie: the lower class mask level 0xD1), 2 the highest (a tie: the higher class mask level), 3 the most damaged (max HP - HP), 4 the least damaged, 5 the highest-level male (NOTE: its tie compares a stack slot it never sets, local_4 at 0x5BE35E; ours starts it at 0), 6 the worst AC, 7 the best AC. Dead members (derived STATE_DEAD) are skipped; a busy share is retried. INVALID_INDEX when none qualifies. Decode's case (CAIObjectType.cpp, ai-dispatch's file) still answers NOONE; wiring it is a request.
