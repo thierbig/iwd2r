@@ -409,29 +409,32 @@ namespace {
     // thread, read by the drawing one.
     std::atomic<LONG> s_viewBottom { 0 };
 
+    // The layout in use when its panels leave room beside them, else NULL.
+    std::atomic<const ScreenLayout*> s_besideLayout { NULL };
+
     bool SpansScreen(const ScreenLayout& l, const RECT& view)
     {
-        return l.worldUiShiftX > 0 && view.left == 0 && view.top == 0 && view.right == l.screenWidth;
+        return view.left == 0 && view.top == 0 && view.right == l.screenWidth;
     }
 
 }
 
 RECT BesidePanels(const RECT& view, bool visibleArea)
 {
-    const ScreenLayout& l = Current();
-    if (!SpansScreen(l, view)) {
+    const ScreenLayout* l = s_besideLayout;
+    if (l == NULL || !SpansScreen(*l, view)) {
         return view;
     }
     if (visibleArea || s_viewBottom == 0) {
         s_viewBottom = view.bottom;
     }
-    return MakeRect(0, 0, l.screenWidth, l.screenHeight);
+    return MakeRect(0, 0, l->screenWidth, l->screenHeight);
 }
 
 RECT AbovePanels(const RECT& view)
 {
-    const ScreenLayout& l = Current();
-    if (!SpansScreen(l, view) || view.bottom != l.screenHeight) {
+    const ScreenLayout* l = s_besideLayout;
+    if (l == NULL || !SpansScreen(*l, view) || view.bottom != l->screenHeight) {
         return view;
     }
     return MakeRect(0, 0, view.right, s_viewBottom);
@@ -443,19 +446,19 @@ bool IsOnWorldPanels(const RECT& view, POINT pt)
     if (pt.y < bottom || bottom == view.bottom) {
         return false;
     }
-    const RECT cover = WorldPanelsCover(Current(), bottom);
+    const RECT cover = WorldPanelsCover(*s_besideLayout, bottom);
     return pt.x >= cover.left && pt.x < cover.right;
 }
 
 WorldPanels CurrentWorldPanels()
 {
-    const ScreenLayout& l = Current();
+    const ScreenLayout* l = s_besideLayout;
     WorldPanels w = {};
-    if (l.worldUiShiftX > 0) {
-        const std::vector<RECT> panels = WorldPanelRects(l, s_viewBottom);
+    if (l != NULL) {
+        const std::vector<RECT> panels = WorldPanelRects(*l, s_viewBottom);
         if (!panels.empty()) {
             w.panels = panels[0];
-            w.cover = WorldPanelsCover(l, s_viewBottom);
+            w.cover = WorldPanelsCover(*l, s_viewBottom);
         }
     }
     return w;
@@ -793,6 +796,7 @@ const std::string& IniResolutionText()
 void SetCurrentScreenLayout(const ScreenLayout& layout)
 {
     Current() = layout;
+    s_besideLayout = layout.worldUiShiftX > 0 ? &Current() : NULL;
 }
 
 const ScreenLayout& CurrentScreenLayout()
