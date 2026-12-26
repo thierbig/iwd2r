@@ -2,7 +2,7 @@
 address: 0x4DABD0
 name: CUIControlEditMultiLine::OnLButtonDown
 kind: trace
-trace_source: emu c4dabd0 orig:0 ours:0 at:0000000 sets=0 equal=0
+trace_source: emu c4dabd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:29e976d8247373670891d0c905afe93c3d0b10da320aae92feac30d559b75357 at:8792aed3d235 sets=11 equal=11
 ghidra_version: 12.1.4
 ---
 
@@ -230,3 +230,19 @@ Ported (was a TODO stub), from the disassembly (0x4DABD0-0x4DB05E). Outside the 
 basic blocks of the original.
 No set reaches 0x4DADE8, 0x4DAF33, 0x4DAFEB. The callees are stand-ins that record their
 receiver and arguments; what the function writes is compared byte by byte.
+
+## Emulation
+
+- `draw-0`: EQUAL
+- `draw-1`: EQUAL
+- `draw-2`: EQUAL
+- `draw-3`: EQUAL
+- `draw-4`: EQUAL
+- `draw-5`: EQUAL
+- `draw-6`: EQUAL
+- `draw-7`: EQUAL
+- `draw-8`: EQUAL
+- `draw-9`: EQUAL
+- `draw-10`: EQUAL
+
+Case module: tools/emu/cases/c4dabd0.py
