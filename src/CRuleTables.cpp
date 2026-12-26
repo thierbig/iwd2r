@@ -3375,12 +3375,22 @@ BYTE CRuleTables::MapCharacterSpecializationToSchool(WORD nSpecialistMage) const
 // 0x545A90
 DWORD CRuleTables::GetFeatName(DWORD id) const
 {
-    for (SHORT nIndex = 0; nIndex < m_tFeats.GetHeight(); nIndex++) {
-        if (GetFeatId(nIndex) == id) {
-            const CString& sValue = m_tFeats.GetAt(CPoint(1, nIndex));
-            DWORD str;
-            sscanf(sValue, "%d", &str);
-            return str != 0 ? str : -1;
+    // NOTE: As in GetSkillDescription both parses go into the id argument
+    // (0x545ADB and 0x545B3C).
+    const DWORD nSought = id;
+    const SHORT nHeight = m_tFeats.GetHeight();
+    SHORT nIndex;
+    for (nIndex = 0; nIndex < nHeight; nIndex++) {
+        sscanf(m_tFeats.GetAt(CPoint(0, nIndex)), "%d", &id);
+        if (id == nSought) {
+            break;
+        }
+    }
+
+    if (nIndex != nHeight || id == nSought) {
+        sscanf(m_tFeats.GetAt(CPoint(1, nIndex)), "%d", &id);
+        if (id != 0) {
+            return id;
         }
     }
 
@@ -3400,12 +3410,22 @@ DWORD CRuleTables::GetFeatId(DWORD index) const
 // 0x545BC0
 DWORD CRuleTables::GetFeatDescription(DWORD id) const
 {
-    for (SHORT nIndex = 0; nIndex < m_tFeats.GetHeight(); nIndex++) {
-        if (GetFeatId(nIndex) == id) {
-            const CString& sValue = m_tFeats.GetAt(CPoint(2, nIndex));
-            DWORD str;
-            sscanf(sValue, "%d", &str);
-            return str != 0 ? str : -1;
+    // NOTE: As in GetSkillDescription both parses go into the id argument
+    // (0x545C0B and 0x545C6C).
+    const DWORD nSought = id;
+    const SHORT nHeight = m_tFeats.GetHeight();
+    SHORT nIndex;
+    for (nIndex = 0; nIndex < nHeight; nIndex++) {
+        sscanf(m_tFeats.GetAt(CPoint(0, nIndex)), "%d", &id);
+        if (id == nSought) {
+            break;
+        }
+    }
+
+    if (nIndex != nHeight || id == nSought) {
+        sscanf(m_tFeats.GetAt(CPoint(2, nIndex)), "%d", &id);
+        if (id != 0) {
+            return id;
         }
     }
 
@@ -3415,12 +3435,22 @@ DWORD CRuleTables::GetFeatDescription(DWORD id) const
 // 0x545CA0
 DWORD CRuleTables::GetSkillName(DWORD id) const
 {
-    for (SHORT nIndex = 0; nIndex < m_tSkills.GetHeight(); nIndex++) {
-        if (GetSkillId(nIndex) == id) {
-            const CString& sValue = m_tSkills.GetAt(CPoint(1, nIndex));
-            DWORD str;
-            sscanf(sValue, "%d", &str);
-            return str != 0 ? str : -1;
+    // NOTE: As in GetSkillDescription both parses go into the id argument
+    // (0x545CEB and 0x545D4C).
+    const DWORD nSought = id;
+    const SHORT nHeight = m_tSkills.GetHeight();
+    SHORT nIndex;
+    for (nIndex = 0; nIndex < nHeight; nIndex++) {
+        sscanf(m_tSkills.GetAt(CPoint(0, nIndex)), "%d", &id);
+        if (id == nSought) {
+            break;
+        }
+    }
+
+    if (nIndex != nHeight || id == nSought) {
+        sscanf(m_tSkills.GetAt(CPoint(1, nIndex)), "%d", &id);
+        if (id != 0) {
+            return id;
         }
     }
 
