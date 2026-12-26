@@ -6,7 +6,8 @@ Every block is reached.
 """
 import world
 
-CASE = world.case(0x4E20F0, 512, 'CUIControlTextDisplay', 'CUIControlTextDisplay::DisplayString')
+CASE = world.case(0x4E20F0, 512, 'CUIControlTextDisplay', 'CUIControlTextDisplay::DisplayString',
+                  ('map', '?DisplayString@CUIControlTextDisplay@@QAEPAU__POSITION@@ABVCString@@0IIHEE@Z'))
 
 SETS = {
     'draw-0': {'seed': 283, 'set': {'this.m_nScrollBarID': 0}},
