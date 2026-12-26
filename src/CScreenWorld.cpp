@@ -605,6 +605,7 @@ void CScreenWorld::EngineGameInit()
     m_pActiveDialogDisplay = static_cast<CUIControlTextDisplay*>(g_pBaldurChitin->m_pEngineWorld->GetManager()->GetPanel(GetPanel_22_0())->GetControl(1));
     m_nAutoHideInterface = 0;
     m_nAutoUnhideInterface = 0;
+    field_1204 = 0;
 
     if (!field_11F0) {
         field_11F0 = TRUE;
