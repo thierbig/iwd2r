@@ -137,6 +137,28 @@ TEST_CASE("fs resolve picks the smallest case-insensitive match when no exact on
     CHECK(EndsWithPath(platform::fs::Resolve("d/b.txt"), "d/B.TXT"));
 }
 
+// A character saved as "Lea" with an accent (0xE9 in Windows-1252) is listed
+// upper-cased (0xC9) and opened by that name, which NTFS accepts.
+TEST_CASE("fs resolve ignores the case of accented letters", "[fs]")
+{
+    TempTree tree;
+    std::error_code ec;
+    stdfs::create_directories(tree.root / "characters");
+    std::ofstream(tree.root / "characters" / "L\xE9"
+                                             "a.chr")
+        << "x";
+    if (!tree.caseSensitive || !stdfs::exists(tree.root / "characters" / "L\xE9"
+                                                                         "a.chr",
+            ec))
+        SKIP("the filesystem folds case itself or refuses the name");
+    platform::fs::SetDataRoot(tree.str());
+    platform::fs::InvalidateCache();
+    CHECK(EndsWithPath(platform::fs::Resolve("characters\\L\xC9"
+                                             "A.CHR"),
+        "characters/L\xE9"
+        "a.chr"));
+}
+
 TEST_CASE("fs resolve re-roots drive letter paths", "[fs]")
 {
     TempTree tree;

@@ -105,8 +105,9 @@ CVariable& CVariable::operator=(const CVariable& other)
 int CVariableHashBase::Hash(CString sName)
 {
     int length = sName.GetLength();
-    int v1 = 0;
-    int v3 = 1;
+    // The sum and the product wrap at 32 bits (0x54FB14, 0x54FB19).
+    DWORD v1 = 0;
+    DWORD v3 = 1;
 
     // Each character's low bits (& 0x2F) times its prime (0x54FB07).
     for (int index = 0; index < length && index < 32; index++) {
@@ -130,7 +131,7 @@ CVariableHash::CVariableHash(LONG nSize)
 // 0x54FC10
 CVariableHash::~CVariableHash()
 {
-    delete m_hashEntries;
+    delete[] m_hashEntries;
 }
 
 // 0x54FC30
@@ -382,7 +383,7 @@ void CVariableHash::Resize(LONG nSize)
         }
     }
 
-    delete oldHashEntries;
+    delete[] oldHashEntries;
 }
 
 // 0x550270
@@ -448,7 +449,7 @@ CNamedCreatureVariableHash::~CNamedCreatureVariableHash()
     // NOTE: Uninline.
     ClearAll();
 
-    delete m_hashEntries;
+    delete[] m_hashEntries;
     m_hashEntries = NULL;
 }
 
@@ -513,7 +514,7 @@ void CNamedCreatureVariableHash::Resize(LONG nSize)
         }
     }
 
-    delete oldHashEntries;
+    delete[] oldHashEntries;
 }
 
 // 0x550D10
@@ -573,6 +574,11 @@ CVariable* CNamedCreatureVariableHash::FindKey(CString sVarName)
     CString sTemp;
 
     for (int index = 0; index < sVarName.GetLength(); index++) {
+        // 0x550FB1-FB4: the exe stops scanning once 32 chars are appended
+        // (the counter counts appends only, so spaces do not reset it).
+        if (sTemp.GetLength() >= 32) {
+            break;
+        }
         if (sVarName[index] != ' ') {
             sTemp += static_cast<char>(toupper(sVarName[index]));
         }
@@ -583,7 +589,9 @@ CVariable* CNamedCreatureVariableHash::FindKey(CString sVarName)
 
         CNamedCreatureVariableHashEntry* pEntry = m_hashEntries[hash];
         while (pEntry != NULL) {
-            if (pEntry->m_variable.GetName() == sTemp) {
+            // 0x55102C: exe CompareStrings 0x7E8182, case-insensitive (its
+            // fast path 0x7EF450-0x7EF496 folds A-Z on both operands).
+            if (_stricmp(sTemp, pEntry->m_variable.GetName()) == 0) {
                 return &(pEntry->m_variable);
             }
             pEntry = pEntry->m_pNext;
@@ -599,6 +607,11 @@ CVariable* CNamedCreatureVariableHash::FindKey(CString sVarName, LONG nValue)
     CString sTemp;
 
     for (int index = 0; index < sVarName.GetLength(); index++) {
+        // 0x5510D1-D4: the exe stops scanning once 32 chars are appended
+        // (the counter counts appends only, so spaces do not reset it).
+        if (sTemp.GetLength() >= 32) {
+            break;
+        }
         if (sVarName[index] != ' ') {
             sTemp += static_cast<char>(toupper(sVarName[index]));
         }
@@ -609,7 +622,11 @@ CVariable* CNamedCreatureVariableHash::FindKey(CString sVarName, LONG nValue)
 
         CNamedCreatureVariableHashEntry* pEntry = m_hashEntries[hash];
         while (pEntry != NULL) {
-            if (pEntry->m_variable.GetName() == sTemp
+            // 0x551150: exe CompareStrings 0x7E8182, case-insensitive (its
+            // fast path 0x7EF450-0x7EF496 folds A-Z on both operands);
+            // sTemp is arg0 (0x55114B/0x551150), the entry name arg1.
+            if (_stricmp(sTemp, pEntry->m_variable.GetName()) == 0
+                // 0x55116D: m_intValue checked only after the name hit.
                 && pEntry->m_variable.m_intValue == nValue) {
                 return &(pEntry->m_variable);
             }
@@ -625,7 +642,13 @@ BOOL CNamedCreatureVariableHash::RemoveKey(CString sVarName, BOOL a2, LONG nValu
 {
     CString sTemp;
 
+    // 0x551209-0x55120C: cmp edi,0x20 / jge 0x551238 exits the WHOLE loop
+    // to the empty-check; edi counts appends only (inc 0x55122F), so
+    // spaces never reset it -- cap at 32 APPENDED chars, not input length.
     for (int index = 0; index < sVarName.GetLength(); index++) {
+        if (sTemp.GetLength() >= 32) {
+            break;
+        }
         if (sVarName[index] != ' ') {
             sTemp += static_cast<char>(toupper(sVarName[index]));
         }
@@ -637,7 +660,14 @@ BOOL CNamedCreatureVariableHash::RemoveKey(CString sVarName, BOOL a2, LONG nValu
         CNamedCreatureVariableHashEntry* pEntry = m_hashEntries[hash];
         CNamedCreatureVariableHashEntry* pPrev = pEntry;
         while (pEntry != NULL) {
-            if (pEntry->m_variable.GetName() == sTemp
+            // 0x551296: exe CompareStrings 0x7E8182, case-insensitive (its
+            // fast path 0x7EF450-0x7EF496 folds A-Z on both operands);
+            // sTemp is arg0 (0x551291/0x551295), the entry name arg1.
+            if (_stricmp(sTemp, pEntry->m_variable.GetName()) == 0
+                // 0x5512A2-0x5512B2: on a name hit the exe checks a2; when
+                // a2==0 the match stands WITHOUT reading m_intValue, else
+                // cmp ebp,[esi+0x28] gates it (ebp = nValue loaded once at
+                // 0x55127E).
                 && (!a2 || pEntry->m_variable.m_intValue == nValue)) {
                 if (pPrev == pEntry) {
                     delete pEntry;

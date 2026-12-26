@@ -97,7 +97,7 @@ CASE = {
               'lock_ours': ('map', '?Lock@CCriticalSection@@UAEHI@Z'),
               'unlock_ours': ('map', '?Unlock@CCriticalSection@@UAEHXZ'),
               'opnew_ours': ['??_U@YAPAXI@Z', '??2@YAPAXI@Z'],
-              'opdel_ours': ['??3@YAXPAXI@Z'],
+              'opdel_ours': ['??_V@YAXPAX@Z'],
               'memcpy_ours': ('import', 'memcpy')},
     'returns': 'u32',
 }

@@ -1,0 +1,16 @@
+"""0x7C7C90 ReadBands, a file static that ours inlines, so it is measured where it is
+used.
+
+The run creates a decoder on a synthetic stream (tools/emu/music_model.py),
+reads and closes it.  Compared: the samples, the three header values, every
+byte of the decoder and its buffers, the sizes allocated and freed, and what is
+asked of the read callback.  The set fails if the original does not enter this
+function.  malloc, free and the callback are models; nothing of adecode.cpp is.
+"""
+
+import music_model as mm
+
+CASE = mm.decoder_case('ReadBands', 0x7C7C90)
+build = mm.build_decoder(CASE)
+
+SETS = dict(mm.CHAIN)

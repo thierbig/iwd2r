@@ -9,6 +9,7 @@
 #include "CResRef.h"
 #include "CSound.h"
 #include "FileFormat.h"
+#include "compat/exe_container.h"
 
 class CGameSprite;
 
@@ -475,6 +476,7 @@ public:
     CGameEffectDamage(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
     BOOL ApplyEffect(CGameSprite* pSprite) override;
+    BOOL UsesDice() override { return TRUE; } // 0x49FC40
     void OnAddSpecific(CGameSprite* pSprite) override;
     BOOL CheckSave(CGameSprite* pSprite, BYTE* pFortitudeRoll, BYTE* pReflexRoll, BYTE* pWillRoll, BYTE* pResistMagicRoll) override;
     void DisplayString(CGameSprite* pSprite) override;
@@ -526,6 +528,7 @@ public:
     CGameEffectHeal(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
     BOOL ApplyEffect(CGameSprite* pSprite) override;
+    BOOL UsesDice() override { return TRUE; } // 0x49FC40
 };
 
 class CGameEffectHitPoints : public CGameEffect {
@@ -533,6 +536,7 @@ public:
     CGameEffectHitPoints(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
     BOOL ApplyEffect(CGameSprite* pSprite) override;
+    BOOL UsesDice() override { return TRUE; } // 0x49FC40
 };
 
 class CGameEffectINT : public CGameEffect {
@@ -768,6 +772,7 @@ public:
 class CGameEffectAnimationChange : public CGameEffect {
 public:
     CGameEffectAnimationChange(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
+    ~CGameEffectAnimationChange() override;
     CGameEffect* Copy() override;
     BOOL ApplyEffect(CGameSprite* pSprite) override;
     /* 018C */ int field_18C;
@@ -1916,6 +1921,7 @@ public:
     CGameEffectStoneSkins(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
     BOOL ApplyEffect(CGameSprite* pSprite) override;
+    BOOL UsesDice() override { return TRUE; } // 0x49FC40
 };
 
 class CGameEffectProtectionCircle : public CGameEffect {
@@ -2169,7 +2175,7 @@ public:
     /* 0034 */ std::string field_34;
     /* 0044 */ std::string field_44;
     /* 0054 */ int field_54;
-    /* 0058 */ std::set<void*> field_58;
+    /* 0058 */ ExeSet<void*> field_58;
 };
 
 class CPersistantEffect84C4C4 : public CPersistantEffect84C4A4 {
@@ -2216,7 +2222,7 @@ public:
     /* 0034 */ std::string field_34;
     /* 0044 */ std::string field_44;
     /* 0054 */ int field_54;
-    /* 0058 */ std::set<void*> field_58;
+    /* 0058 */ ExeSet<void*> field_58;
 };
 
 class CPersistantEffect84C484 : public CPersistantEffect84C4B4 {

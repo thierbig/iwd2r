@@ -38,6 +38,7 @@ public:
     /* 00C4 */ void TimerSynchronousUpdate() override;
     /* 00E0 */ void OnPortraitLClick(DWORD nPortrait) override;
     /* 0104 */ void CancelEngine() override;
+    /* 0118 */ BOOL StopMusic() override;
 
     void SwitchMainPanel(DWORD dwMainPanelId);
     void ResetMainPanel();

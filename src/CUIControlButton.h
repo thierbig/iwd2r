@@ -61,7 +61,7 @@ public:
     /* 063E */ int field_63E;
     /* 0642 */ int field_642;
     /* 0646 */ BOOL m_bEnabled; // #guess
-    /* 064A */ WORD m_nTextLines; // 2 bytes in the exe: field_64C sits at
+    /* 064A */ SHORT m_nTextLines; // 2 bytes in the exe: field_64C sits at
                                   // 0x64C right behind it (base ctor 0x4D47D0
                                   // inits only the low byte, `movb $0,0x64a`)
     /* 064C */ int field_64C;

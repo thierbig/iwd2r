@@ -1,5 +1,6 @@
 #include "CNetwork.h"
 #include <string.h>
+#include <zlib.h>
 
 #include "CChitin.h"
 #include "CUtil.h"
@@ -176,7 +177,7 @@ void CNetworkWindow::AddToIncomingQueue(PLAYER_ID idFrom, PLAYER_ID idTo, BYTE* 
         DWORD dwRemainingSize = dwDataSize;
         while (1) {
             DWORD dwChunkSize = (pData[dwOffset + CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0] << 8)
-                + pData[CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0 + 1]
+                + pData[dwOffset + CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0 + 1]
                 + CNetwork::dword_85E68C;
             if (dwChunkSize > dwRemainingSize) {
                 break;
@@ -203,7 +204,7 @@ void CNetworkWindow::AddToIncomingQueue(PLAYER_ID idFrom, PLAYER_ID idTo, BYTE* 
             dwRemainingSize -= dwChunkSize;
 
             if (dwRemainingSize == 0) {
-                delete pData;
+                delete[] pData;
                 return;
             }
         }
@@ -237,7 +238,9 @@ BOOLEAN CNetworkWindow::CheckIncomingQueue()
     if (memcmp(pData + CNetwork::dword_85E698, (LPCSTR)CNetwork::JM, CNetwork::dword_85E69C) == 0) {
         int cnt = 0;
         for (int offset = CNetwork::dword_85E69C + CNetwork::dword_85E698; offset < CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0; offset++) {
-            cnt = pData[offset] + (cnt << 8);
+            // The exe sign-extends each count byte here (movsx at 0x7A218F),
+            // unlike the removers, which zero-extend it.
+            cnt = static_cast<signed char>(pData[offset]) + (cnt << 8);
         }
 
         while (pos != NULL && cnt > 0) {
@@ -284,6 +287,11 @@ BOOLEAN CNetworkWindow::CheckIncomingQueue()
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChNetwork.cpp
     // __LINE__: 541
     UTIL_ASSERT_MSG(FALSE, (LPCSTR)v5);
+
+    // 0x7A2100: the exe's assert path (line 0x21d) joins the shared exit at
+    // 0x7a2354, whose `xor al,al` (0x7a235b) is the BOOLEAN return -- the
+    // misorder report path returns FALSE.
+    return FALSE;
 }
 
 // 0x7A2370
@@ -294,7 +302,7 @@ BOOLEAN CNetworkWindow::CheckIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nSpec
     if (!m_lQueueIncomingMessages.IsEmpty()) {
         POSITION pos = m_lQueueIncomingMessages.GetHeadPosition();
         while (pos != NULL) {
-            BYTE* pData = m_lQueueIncomingMessages.GetNext(pos)->pData;
+            BYTE* pData = m_lQueueIncomingMessages.GetAt(pos)->pData;
 
             if (memcmp(pData + CNetwork::dword_85E698, (LPCSTR)CNetwork::MG, CNetwork::dword_85E69C) == 0) {
                 pData += CNetwork::dword_85E694;
@@ -309,13 +317,15 @@ BOOLEAN CNetworkWindow::CheckIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nSpec
             if (memcmp(pData + CNetwork::dword_85E698, (LPCSTR)CNetwork::JM, CNetwork::dword_85E69C) == 0) {
                 int cnt = 0;
                 for (int offset = CNetwork::dword_85E69C + CNetwork::dword_85E698; offset < CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0; offset++) {
-                    cnt = pData[offset] + (cnt << 8);
+                    cnt = static_cast<signed char>(pData[offset]) + (cnt << 8);
                 }
 
                 pData += CNetwork::dword_85E68C;
                 if (pData[CNetwork::SPEC_MSG_FLAG] == CNetwork::SPEC_MSG_FLAG_ENABLED
                     && pData[CNetwork::SPEC_MSG_TYPE] == nSpecMsgType
                     && pData[CNetwork::SPEC_MSG_SUBTYPE] == nSpecMsgSubType) {
+                    // 0x7A24BD counts the fragments from the entry that starts
+                    // the message, not from the one after it.
                     while (pos != NULL && cnt > 0) {
                         m_lQueueIncomingMessages.GetNext(pos);
                         cnt--;
@@ -324,6 +334,16 @@ BOOLEAN CNetworkWindow::CheckIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nSpec
                     LeaveCriticalSection(&(g_pChitin->cNetwork.field_F52));
                     return cnt == 0;
                 }
+
+                // 0x7A2485: skip the rest of this message's fragments.
+                while (cnt - 1 > 0 && pos != NULL) {
+                    m_lQueueIncomingMessages.GetNext(pos);
+                    cnt--;
+                }
+            }
+
+            if (pos != NULL) {
+                m_lQueueIncomingMessages.GetNext(pos);
             }
         }
     }
@@ -419,7 +439,7 @@ void CNetworkWindow::FrameSend(BYTE nFrameKind, WORD nFrameNumber)
             m_pnTimeOut[0] = 0;
         }
     } else {
-        delete pData;
+        delete[] pData;
     }
 
     m_bAckTimerSet = FALSE;
@@ -477,9 +497,22 @@ void CNetworkWindow::ShutDown()
 
     SHORT nServerLocation = g_pChitin->cNetwork.FindPlayerLocationByID(nServerID, TRUE);
 
+    // What this window has not delivered goes on to the host (0x7A29F9,
+    // 0x7A2ABA, 0x7A2C09).
+    // NOTE: The exe indexes the windows with -1 when there is no host, and
+    // never gets to the end of the list when the host's own window is shut
+    // with a message on it, as it appends to the list it walks. Ours frees
+    // the messages in both cases.
+    CNetworkWindow* pServerWindow = NULL;
+    if (nServerLocation != -1
+        && &(g_pChitin->cNetwork.m_pSlidingWindow[nServerLocation]) != this) {
+        pServerWindow = &(g_pChitin->cNetwork.m_pSlidingWindow[nServerLocation]);
+    }
+
     EnterCriticalSection(&(g_pChitin->cNetwork.field_F52));
 
-    // NOTE: Lots of jumps and conditions, probably wrong.
+    // NOTE: The exe returns inside the critical section when a bundle is cut
+    // short or memory runs out; ours goes on.
     while (m_nAckExpected != m_nNextFrameToSend) {
         BYTE* pData = m_pOutgoingBuffers[0].pData;
         DWORD dwDataSize = m_pOutgoingBuffers[0].dwSize;
@@ -492,7 +525,7 @@ void CNetworkWindow::ShutDown()
             DWORD dwRemainingSize = dwDataSize;
             while (1) {
                 DWORD dwChunkSize = (pData[dwOffset + CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0] << 8)
-                    + pData[CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0 + 1]
+                    + pData[dwOffset + CNetwork::dword_85E69C + CNetwork::dword_85E698 + CNetwork::dword_85E6A0 + 1]
                     + CNetwork::dword_85E68C;
                 if (dwChunkSize > dwRemainingSize) {
                     break;
@@ -508,15 +541,16 @@ void CNetworkWindow::ShutDown()
 
                 memcpy(pChunkData, pData + dwOffset, dwChunkSize);
 
-                if (g_pChitin->MessageCallback(pChunkData + CNetwork::dword_85E68C, dwChunkSize - CNetwork::dword_85E68C) == TRUE) {
+                if (g_pChitin->MessageCallback(pChunkData + CNetwork::dword_85E68C, dwChunkSize - CNetwork::dword_85E68C) == TRUE
+                    && pServerWindow != NULL) {
                     CNETWORKWINDOW_QUEUEENTRY* pEntry = new CNETWORKWINDOW_QUEUEENTRY();
                     pEntry->idFrom = nPlayerID;
                     pEntry->idTo = nServerID;
                     pEntry->pData = pChunkData;
                     pEntry->dwSize = dwChunkSize;
-                    m_lQueueIncomingMessages.AddTail(pEntry);
+                    pServerWindow->m_lQueueOutgoingMessages.AddTail(pEntry);
                 } else {
-                    delete pChunkData;
+                    delete[] pChunkData;
                 }
 
                 dwOffset += dwChunkSize;
@@ -526,7 +560,7 @@ void CNetworkWindow::ShutDown()
                     break;
                 }
             }
-            delete m_pOutgoingBuffers[0].pData;
+            delete[] m_pOutgoingBuffers[0].pData;
         } else {
             BYTE* pNewData = NULL;
             DWORD dwNewDataSize;
@@ -537,20 +571,21 @@ void CNetworkWindow::ShutDown()
                 pNewData = pData + CNetwork::dword_85E68C;
                 dwNewDataSize = dwDataSize - CNetwork::dword_85E68C;
             } else {
-                delete m_pOutgoingBuffers[0].pData;
+                delete[] m_pOutgoingBuffers[0].pData;
                 m_pOutgoingBuffers[0].pData = NULL;
             }
 
             if (pNewData != NULL) {
-                if (g_pChitin->MessageCallback(pNewData, dwNewDataSize) == TRUE) {
+                if (g_pChitin->MessageCallback(pNewData, dwNewDataSize) == TRUE
+                    && pServerWindow != NULL) {
                     CNETWORKWINDOW_QUEUEENTRY* newNode = new CNETWORKWINDOW_QUEUEENTRY();
                     newNode->idFrom = nPlayerID;
                     newNode->idTo = nServerID;
                     newNode->pData = pData;
                     newNode->dwSize = dwDataSize;
-                    m_lQueueOutgoingMessages.AddTail(newNode);
+                    pServerWindow->m_lQueueOutgoingMessages.AddTail(newNode);
                 } else {
-                    delete m_pOutgoingBuffers[0].pData;
+                    delete[] m_pOutgoingBuffers[0].pData;
                 }
             }
         }
@@ -577,16 +612,21 @@ void CNetworkWindow::ShutDown()
 
         if (v1 != -1) {
             BYTE* pData = node->pData + v1;
-            if (pData != NULL && g_pChitin->MessageCallback(pData, node->dwSize - v1) == 1) {
+            if (pData != NULL
+                && g_pChitin->MessageCallback(pData, node->dwSize - v1) == 1
+                && pServerWindow != NULL) {
                 CNETWORKWINDOW_QUEUEENTRY* newNode = new CNETWORKWINDOW_QUEUEENTRY();
                 newNode->idFrom = nPlayerID;
                 newNode->idTo = nServerID;
                 newNode->pData = node->pData;
                 newNode->dwSize = node->dwSize;
-                m_lQueueOutgoingMessages.AddTail(newNode);
+                pServerWindow->m_lQueueOutgoingMessages.AddTail(newNode);
+            } else {
+                // NOTE: The exe leaks a message the callback has consumed.
+                delete[] node->pData;
             }
         } else {
-            delete node->pData;
+            delete[] node->pData;
             node->pData = NULL;
         }
 
@@ -632,13 +672,13 @@ void CNetworkWindow::RemoveFromAllQueues()
     CNETWORKWINDOW_QUEUEENTRY* node;
 
     if (m_pOutgoingBuffers[0].pData != NULL) {
-        delete m_pOutgoingBuffers[0].pData;
+        delete[] m_pOutgoingBuffers[0].pData;
         m_pOutgoingBuffers[0].pData = NULL;
         m_pOutgoingBuffers[0].dwSize = 0;
     }
 
     if (m_pIncomingBuffers[0].pData != NULL) {
-        delete m_pIncomingBuffers[0].pData;
+        delete[] m_pIncomingBuffers[0].pData;
         m_pIncomingBuffers[0].pData = NULL;
         m_pIncomingBuffers[0].dwSize = 0;
     }
@@ -687,7 +727,7 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueue(PLAYER_ID& idDPFrom, PLAYER_ID& id
             memcpy(pData, node->pData + CNetwork::dword_85E694, dwDataSize);
 
             node = m_lQueueIncomingMessages.RemoveHead();
-            delete node->pData;
+            delete[] node->pData;
             delete node;
         }
 
@@ -710,6 +750,8 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueue(PLAYER_ID& idDPFrom, PLAYER_ID& id
         dwDataSize = 0;
 
         while (pos != NULL && remaining > 0) {
+            // 0x7A2F58 reloads the entry of the current position each pass.
+            node = m_lQueueIncomingMessages.GetNext(pos);
             dwDataSize += node->dwSize;
 
             if (remaining == cnt) {
@@ -755,7 +797,6 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueue(PLAYER_ID& idDPFrom, PLAYER_ID& id
             }
 
             remaining--;
-            m_lQueueIncomingMessages.GetNext(pos);
         }
 
         if (remaining == 0) {
@@ -781,7 +822,7 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueue(PLAYER_ID& idDPFrom, PLAYER_ID& id
                         node->dwSize - dwHeaderLength);
                     dwOffset += node->dwSize - dwHeaderLength;
 
-                    delete node->pData;
+                    delete[] node->pData;
                     delete node;
 
                     remaining--;
@@ -862,10 +903,21 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nS
                 BYTE* pMessage = new BYTE[dwDataSize];
                 if (pMessage != NULL) {
                     bCompressed = node->pData[5];
-                    memcpy(pMessage, pData + CNetwork::dword_85E694, dwDataSize);
+
+                    // 0x7A3588 skips the header a second time (pData already
+                    // points past it), so the copy starts dword_85E694 bytes
+                    // into the message.
+                    // DEVIATION: the exe then reads that many bytes past the
+                    // end of the entry; ours stops at the end and zeroes them.
+                    DWORD dwAvailable = 0;
+                    if (dwDataSize > CNetwork::dword_85E694) {
+                        dwAvailable = dwDataSize - CNetwork::dword_85E694;
+                        memcpy(pMessage, pData + CNetwork::dword_85E694, dwAvailable);
+                    }
+                    memset(pMessage + dwAvailable, 0, dwDataSize - dwAvailable);
 
                     m_lQueueIncomingMessages.RemoveAt(pos);
-                    delete node->pData;
+                    delete[] node->pData;
                     delete node;
                 }
 
@@ -893,8 +945,8 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nS
                 dwDataSize = 0;
 
                 while (otherPos != NULL && remaining > 0) {
-                    node = m_lQueueIncomingMessages.GetAt(otherPos);
-                    dwDataSize += node->dwSize + CNetwork::SPEC_MSG_HEADER_LENGTH;
+                    node = m_lQueueIncomingMessages.GetNext(otherPos);
+                    dwDataSize += node->dwSize;
 
                     if (remaining == cnt) {
                         dwDataSize -= CNetwork::dword_85E68C;
@@ -967,7 +1019,7 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nS
                             dwOffset += node->dwSize - dwHeaderLength;
 
                             m_lQueueIncomingMessages.RemoveAt(posToRemove);
-                            delete node->pData;
+                            delete[] node->pData;
                             delete node;
 
                             remaining--;
@@ -981,14 +1033,17 @@ BYTE* CNetworkWindow::RemoveFromIncomingQueueSpecific(BYTE nSpecMsgType, BYTE nS
                 LeaveCriticalSection(&(g_pChitin->cNetwork.field_F52));
                 return NULL;
             } else {
-                while (cnt - 1 > 0) {
+                // 0x7A34F4: running off the end of the queue ends the search.
+                while (cnt - 1 > 0 && pos != NULL) {
                     m_lQueueIncomingMessages.GetNext(pos);
                     cnt--;
                 }
             }
         }
 
-        m_lQueueIncomingMessages.GetNext(pos);
+        if (pos != NULL) {
+            m_lQueueIncomingMessages.GetNext(pos);
+        }
     }
 
     LeaveCriticalSection(&(g_pChitin->cNetwork.field_F52));
@@ -1090,7 +1145,7 @@ void CNetworkWindow::ReceiveCall(BYTE* pData, DWORD dwSize)
             m_pnTimeOut[0] = 0;
 
             if (m_pOutgoingBuffers[0].pData != NULL) {
-                delete m_pOutgoingBuffers[0].pData;
+                delete[] m_pOutgoingBuffers[0].pData;
                 m_pOutgoingBuffers[0].pData = NULL;
             }
 
@@ -1107,7 +1162,7 @@ void CNetworkWindow::ReceiveCall(BYTE* pData, DWORD dwSize)
     SetPlayerTimeout();
 
     if (!v2) {
-        delete pData;
+        delete[] pData;
     }
 }
 
@@ -1408,7 +1463,7 @@ BOOLEAN CNetwork::SelectModemAddress(INT nAddressNumber)
     m_nModemAddress = nAddressNumber;
     m_bModemAddressSelected = TRUE;
 
-    return TRUE;
+    return m_bModemEnumerated;
 }
 
 // 0x7A57A0
@@ -1433,6 +1488,11 @@ void CNetwork::SetApplicationOptions(BOOLEAN bKeepAlive, BOOLEAN bMigrateHost)
 {
     m_bSessionOptionsDefined = TRUE;
     m_dwSessionFlags = 0;
+
+    if (bKeepAlive == TRUE) {
+        // DirectPlay's DPSESSION_KEEPALIVE.
+        m_dwSessionFlags = 0x40;
+    }
 }
 
 // 0x7A5800
@@ -1467,7 +1527,7 @@ BOOLEAN CNetwork::SetSerialBaudRate(UINT nBaudRate)
 // 0x7A5890
 BOOLEAN CNetwork::SetSerialPort(UINT nPort)
 {
-    if (nPort != 0 || nPort > 4) {
+    if (nPort < 1 || nPort > 4) {
         return FALSE;
     }
 
@@ -1877,8 +1937,13 @@ BOOLEAN CNetwork::AddPlayerToList(PLAYER_ID dpID, const CString& sPlayerName, BO
 // 0x7A6D10
 BOOLEAN CNetwork::KickPlayer(PLAYER_ID dpID, BOOLEAN bAIResponsible)
 {
-    BOOLEAN v1;
-    BOOLEAN v2;
+    // exe clears the flag before loop1 (0x7a6d31 xor bl,bl)
+    BOOLEAN v1 = FALSE;
+    // exe zeroes v2 before returning when RemovePlayerFromList fails
+    // (0x7a6d7f jne 0x7a6dbe) and when the slot search exhausts
+    // (0x7a6dbe xor bl,bl -- the exe keeps v1/v2 in the single bl
+    // register, so the not-found paths fall through with bl already 0)
+    BOOLEAN v2 = FALSE;
     CString sKickedPlayerName;
     INT nPlayer;
 
@@ -1915,7 +1980,9 @@ BOOLEAN CNetwork::KickPlayer(PLAYER_ID dpID, BOOLEAN bAIResponsible)
 
     if (v2 == TRUE) {
         CString sText;
-        sText.Format(" %s: %s", (LPCSTR)sKickedPlayerName, (LPCSTR)m_sDroppedGame);
+        // exe reads m_sLeftGame.m_pchData (0x7a6ddb mov ecx,[esi+0x6f4];
+        // m_sLeftGame sits at this+0x6F4), not m_sDroppedGame
+        sText.Format(" %s: %s", (LPCSTR)sKickedPlayerName, (LPCSTR)m_sLeftGame);
         sText.SetAt(0, sText.GetLength() - 1);
 
         BYTE* pData = CreateCopyMessage((LPCSTR)sText,
@@ -2032,6 +2099,13 @@ BOOLEAN CNetwork::MakePlayersVisible()
 // 0x7A7220
 PLAYER_ID CNetwork::GetPlayerID(INT nPlayerNumber)
 {
+    // DEVIATION: the exe indexes the tables with the -1 that
+    // FindPlayerLocationByID answers for an unknown player. Ours answers what
+    // it does for a player nobody sees.
+    if (nPlayerNumber < 0 || nPlayerNumber >= CNETWORK_MAX_PLAYERS) {
+        return 0;
+    }
+
     if (m_pbPlayerVisible[nPlayerNumber] == TRUE) {
         return m_pPlayerID[nPlayerNumber];
     } else {
@@ -2042,6 +2116,12 @@ PLAYER_ID CNetwork::GetPlayerID(INT nPlayerNumber)
 // 0x7A7240
 void CNetwork::GetPlayerName(INT nPlayerNumber, CString& sPlayerName)
 {
+    // DEVIATION: see GetPlayerID.
+    if (nPlayerNumber < 0 || nPlayerNumber >= CNETWORK_MAX_PLAYERS) {
+        sPlayerName = "";
+        return;
+    }
+
     if (m_pbPlayerVisible[nPlayerNumber] == TRUE) {
         sPlayerName = m_psPlayerName[nPlayerNumber];
     } else {
@@ -2064,6 +2144,10 @@ void CNetwork::GetRawPlayerName(INT nPlayerNumber, CString& sPlayerName)
 // 0x7A72B0
 PLAYER_ID CNetwork::FindPlayerIDByName(const CString& sPlayerName, BOOLEAN bInvisible)
 {
+    if (sPlayerName.Compare("") == 0) {
+        return 0;
+    }
+
     for (INT nPlayerNumber = 0; nPlayerNumber < CNETWORK_MAX_PLAYERS; nPlayerNumber++) {
         if (m_psPlayerName[nPlayerNumber].Compare(sPlayerName) == 0) {
             if (bInvisible || m_pbPlayerVisible[nPlayerNumber]) {
@@ -2085,12 +2169,9 @@ INT CNetwork::FindPlayerLocationByID(PLAYER_ID playerID, BOOLEAN bInvisible)
     }
 
     for (INT nPlayerNumber = 0; nPlayerNumber < CNETWORK_MAX_PLAYERS; nPlayerNumber++) {
-        if (m_pPlayerID[nPlayerNumber] == playerID) {
-            if (bInvisible || m_pbPlayerVisible[nPlayerNumber]) {
-                return nPlayerNumber;
-            } else {
-                return -1;
-            }
+        if (m_pPlayerID[nPlayerNumber] == playerID
+            && (bInvisible == TRUE || m_pbPlayerVisible[nPlayerNumber] == TRUE)) {
+            return nPlayerNumber;
         }
     }
 
@@ -2105,12 +2186,9 @@ INT CNetwork::FindPlayerLocationByName(const CString& sPlayerName, BOOLEAN bInvi
     }
 
     for (INT nPlayerNumber = 0; nPlayerNumber < CNETWORK_MAX_PLAYERS; nPlayerNumber++) {
-        if (m_psPlayerName[nPlayerNumber].Compare(sPlayerName) == 0) {
-            if (bInvisible || m_pbPlayerVisible[nPlayerNumber]) {
-                return nPlayerNumber;
-            } else {
-                return -1;
-            }
+        if (m_psPlayerName[nPlayerNumber].Compare(sPlayerName) == 0
+            && (bInvisible == TRUE || m_pbPlayerVisible[nPlayerNumber] == TRUE)) {
+            return nPlayerNumber;
         }
     }
 
@@ -2191,7 +2269,7 @@ BYTE* CNetwork::FetchFrame(PLAYER_ID& dpIDFrom, DWORD& dwSize)
     LeaveCriticalSection(&(g_pChitin->cNetwork.field_F6A));
 
     dwSize = 0;
-    delete pData;
+    delete[] pData;
 
     return NULL;
 }
@@ -2409,7 +2487,7 @@ BYTE* CNetwork::FetchMessage(INT& nMsgFrom, INT& nMsgTo, DWORD& dwSize)
     PLAYER_ID idDPTo;
     BYTE* pData;
     BYTE* pUncompressedData;
-    BOOLEAN bCompressed;
+    BOOLEAN bCompressed = FALSE;
 
     if (m_SystemWindow.m_bInitialized == TRUE
         && m_SystemWindow.CheckIncomingQueue() == TRUE) {
@@ -2426,13 +2504,13 @@ BYTE* CNetwork::FetchMessage(INT& nMsgFrom, INT& nMsgTo, DWORD& dwSize)
         }
 
         pUncompressedData = UncompressMessage(pData, dwSize);
-        delete pData;
+        delete[] pData;
         return pUncompressedData;
     }
 
     for (INT nPlayer = 0; nPlayer < CNETWORK_MAX_PLAYERS; nPlayer++) {
         if (m_pPlayerID[nPlayer] != 0
-            && m_pSlidingWindow[nPlayer].m_bInitialized
+            && m_pSlidingWindow[nPlayer].m_bInitialized == TRUE
             && m_pSlidingWindow[nPlayer].CheckIncomingQueue() == TRUE) {
             pData = m_pSlidingWindow[nPlayer].RemoveFromIncomingQueue(idDPFrom,
                 idDPTo,
@@ -2447,7 +2525,7 @@ BYTE* CNetwork::FetchMessage(INT& nMsgFrom, INT& nMsgTo, DWORD& dwSize)
             }
 
             pUncompressedData = UncompressMessage(pData, dwSize);
-            delete pData;
+            delete[] pData;
             return pUncompressedData;
         }
     }
@@ -2474,20 +2552,19 @@ BYTE* CNetwork::FetchSpecificMessage(const CString& sPlayerName, BYTE nSpecMsgTy
 
     PLAYER_ID idDPFrom;
     PLAYER_ID idDPTo;
-    DWORD dwDataSize;
-    BOOLEAN bCompressed;
+    BOOLEAN bCompressed = FALSE;
     BYTE* pData = m_pSlidingWindow[nPlayer].RemoveFromIncomingQueueSpecific(nSpecMsgType,
         nSpecMsgSubType,
         idDPFrom,
         idDPTo,
-        dwDataSize,
+        dwSize,
         bCompressed);
     if (!bCompressed) {
         return pData;
     }
 
-    BYTE* pUncompressedData = UncompressMessage(pData, dwDataSize);
-    delete pData;
+    BYTE* pUncompressedData = UncompressMessage(pData, dwSize);
+    delete[] pData;
     return pUncompressedData;
 }
 
@@ -2609,7 +2686,7 @@ BOOLEAN CNetwork::SendSpecificMessage(const CString& sPlayerName, DWORD dwFlags,
     BYTE* pMessage = STATIC_MESSAGE_BUFFER;
     BYTE* pMessageDynamicBuffer = NULL;
     DWORD dwSize = nDataSize + SPEC_MSG_HEADER_LENGTH;
-    if ((dwFlags & SEND_RAW) == 0 && nDataSize >= MINIMAL_PACKET_SIZE) {
+    if ((dwFlags & SEND_RAW) == 0 && dwSize >= MINIMAL_PACKET_SIZE) {
         dwSize += 16;
         if (dwSize > STATIC_MESSAGE_SIZE) {
             pMessageDynamicBuffer = new BYTE[dwSize];
@@ -2632,7 +2709,7 @@ BOOLEAN CNetwork::SendSpecificMessage(const CString& sPlayerName, DWORD dwFlags,
 
         // __FILE__: C:\Projects\Icewind2\src\chitin\ChNetwork.cpp
         // __LINE__: 9166
-        UTIL_ASSERT(err == 0);
+        UTIL_ASSERT(err == Z_OK);
 
         pMessage[SPEC_MSG_HEADER_LENGTH] = static_cast<BYTE>(nDataSize >> 24);
         pMessage[SPEC_MSG_HEADER_LENGTH + 1] = static_cast<BYTE>(nDataSize >> 16);
@@ -2673,7 +2750,7 @@ BOOLEAN CNetwork::SendSpecificMessage(const CString& sPlayerName, DWORD dwFlags,
     }
 
     if (pMessageDynamicBuffer != NULL) {
-        delete pMessageDynamicBuffer;
+        delete[] pMessageDynamicBuffer;
     }
 
     return bSuccess;
@@ -2693,6 +2770,11 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
             + pData[SPEC_MSG_HEADER_LENGTH + 3];
 
         pUncompressedData = new BYTE[dwUncompressedSize + SPEC_MSG_HEADER_LENGTH];
+
+        // __FILE__: C:\Projects\Icewind2\src\chitin\ChNetwork.cpp
+        // __LINE__: 9305
+        UTIL_ASSERT(pUncompressedData != NULL);
+
         pUncompressedData[SPEC_MSG_FLAG] = pData[SPEC_MSG_FLAG];
         pUncompressedData[SPEC_MSG_TYPE] = pData[SPEC_MSG_TYPE];
         pUncompressedData[SPEC_MSG_SUBTYPE] = pData[SPEC_MSG_SUBTYPE];
@@ -2713,11 +2795,16 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
                 UTIL_ASSERT_MSG(FALSE, (LPCSTR)sError);
             }
 
-            delete pUncompressedData;
+            delete[] pUncompressedData;
 
             dwUncompressedSize = 2 * ((pData[SPEC_MSG_HEADER_LENGTH] << 24) + (pData[SPEC_MSG_HEADER_LENGTH + 1] << 16) + (pData[SPEC_MSG_HEADER_LENGTH + 2] << 8) + pData[SPEC_MSG_HEADER_LENGTH + 3]);
 
             pUncompressedData = new BYTE[dwUncompressedSize + SPEC_MSG_HEADER_LENGTH];
+
+            // __FILE__: C:\Projects\Icewind2\src\chitin\ChNetwork.cpp
+            // __LINE__: 9344
+            UTIL_ASSERT(pUncompressedData != NULL);
+
             pUncompressedData[SPEC_MSG_FLAG] = pData[SPEC_MSG_FLAG];
             pUncompressedData[SPEC_MSG_TYPE] = pData[SPEC_MSG_TYPE];
             pUncompressedData[SPEC_MSG_SUBTYPE] = pData[SPEC_MSG_SUBTYPE];
@@ -2742,7 +2829,7 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
 
             // FIXME: Not used.
             CString sError;
-            sError.Format("Network Layer: size of %d succeeded, half size failed\n", err);
+            sError.Format("Network Layer: size of %d succeeded, half size failed\n", dwUncompressedSize);
         }
 
         dwSize = dwUncompressedSize + SPEC_MSG_HEADER_LENGTH;
@@ -2753,7 +2840,7 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
             + (pData[2] << 8)
             + pData[3];
 
-        pUncompressedData = new BYTE[dwUncompressedSize + SPEC_MSG_HEADER_LENGTH];
+        pUncompressedData = new BYTE[dwUncompressedSize];
 
         // __FILE__: C:\Projects\Icewind2\src\chitin\ChNetwork.cpp
         // __LINE__: 9384
@@ -2778,7 +2865,7 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
                 UTIL_ASSERT_MSG(FALSE, (LPCSTR)sError);
             }
 
-            delete pUncompressedData;
+            delete[] pUncompressedData;
 
             dwUncompressedSize = 2 * ((pData[0] << 24) + (pData[1] << 16) + (pData[2] << 8) + pData[3]);
 
@@ -2808,7 +2895,7 @@ BYTE* CNetwork::UncompressMessage(BYTE* pData, DWORD& dwSize)
 
             // FIXME: Not used.
             CString sError;
-            sError.Format("Network Layer: size of %d succeeded, half size failed\n", err);
+            sError.Format("Network Layer: size of %d succeeded, half size failed\n", dwUncompressedSize);
         }
 
         dwSize = dwUncompressedSize;

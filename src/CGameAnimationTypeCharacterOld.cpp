@@ -269,7 +269,10 @@ CGameAnimationTypeCharacterOld::~CGameAnimationTypeCharacterOld()
 // 0x6D44E0
 BOOL CGameAnimationTypeCharacterOld::NewSupport(USHORT animationID)
 {
-    switch (animationID) {
+    // Exe 0x6D44E4 and ecx,0xFFFF; 0x6D44EC and eax,0xF00 then cmp 0x200:
+    // bits 8-11 pick the group and the factory passes the full 0x5xxx/0x6xxx
+    // animation id, so the high nibble must not reach the switch.
+    switch (animationID & 0xF00) {
     case 0x000:
         switch (animationID & 0xF) {
         case 0:
@@ -450,7 +453,7 @@ void CGameAnimationTypeCharacterOld::CalculateFxRect(CRect& rFx, CPoint& ptRefer
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
     // __LINE__: 21467
-    UTIL_ASSERT(m_currentVidCell != NULL && m_currentVidCellBase != NULL);
+    UTIL_ASSERT(m_currentVidCell != NULL);
 
     CPoint charCenter;
     m_currentVidCell->GetCurrentCenterPoint(charCenter, FALSE);
@@ -501,8 +504,7 @@ void CGameAnimationTypeCharacterOld::CalculateFxRect(CRect& rFx, CPoint& ptRefer
     }
 
     if (m_renderHelmet) {
-        if (m_currentVidCellHelmet != NULL
-            && m_currentVidCellHelmet->GetResRef().IsValid()) {
+        if (m_currentVidCellHelmet != NULL) {
             CPoint helmetCenter;
             m_currentVidCellHelmet->GetCurrentCenterPoint(helmetCenter, FALSE);
 
@@ -708,7 +710,7 @@ void CGameAnimationTypeCharacterOld::ChangeDirection(SHORT nDirection)
     }
 
     m_currentVidCellShadow->SequenceSet(8 * m_currentBamSequence + m_currentBamDirection / 2);
-    m_currentVidCell->FrameSet(nFrame);
+    m_currentVidCellShadow->FrameSet(nFrame);
 
     if (m_currentVidCellWeapon != NULL) {
         if (!MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
@@ -718,9 +720,9 @@ void CGameAnimationTypeCharacterOld::ChangeDirection(SHORT nDirection)
         }
 
         if (MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
-            if ((m_currentVidCellWeaponBase == &m_g1VidCellBase
+            if ((m_currentVidCellBase == &m_g1VidCellBase
                     && m_currentBamSequence == 0)
-                || m_currentVidCellWeaponBase == &m_w2VidCellBase) {
+                || m_currentVidCellBase == &m_w2VidCellBase) {
                 nSequence = 8 * m_currentBamSequence + ((16 - m_currentBamDirection) % 16) / 2;
             } else {
                 nSequence = 8 * m_currentBamSequence + ((17 - m_currentBamDirection) % 16) / 2;
@@ -741,9 +743,9 @@ void CGameAnimationTypeCharacterOld::ChangeDirection(SHORT nDirection)
         }
 
         if (MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
-            if ((m_currentVidCellShieldBase == &m_g1VidCellBase
+            if ((m_currentVidCellBase == &m_g1VidCellBase
                     && m_currentBamSequence == 0)
-                || m_currentVidCellShieldBase == &m_w2VidCellBase) {
+                || m_currentVidCellBase == &m_w2VidCellBase) {
                 nSequence = 8 * m_currentBamSequence + ((16 - m_currentBamDirection) % 16) / 2;
             } else {
                 nSequence = 8 * m_currentBamSequence + ((17 - m_currentBamDirection) % 16) / 2;
@@ -764,9 +766,9 @@ void CGameAnimationTypeCharacterOld::ChangeDirection(SHORT nDirection)
         }
 
         if (MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
-            if ((m_currentVidCellHelmetBase == &m_g1VidCellBase
+            if ((m_currentVidCellBase == &m_g1VidCellBase
                     && m_currentBamSequence == 0)
-                || m_currentVidCellHelmetBase == &m_w2VidCellBase) {
+                || m_currentVidCellBase == &m_w2VidCellBase) {
                 nSequence = 8 * m_currentBamSequence + ((16 - m_currentBamDirection) % 16) / 2;
             } else {
                 nSequence = 8 * m_currentBamSequence + ((17 - m_currentBamDirection) % 16) / 2;
@@ -1591,16 +1593,10 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
                 *g_pBaldurChitin->GetObjectGame()->GetMasterBitmap());
         }
 
-        for (BYTE colorRange = 0; colorRange < 7; colorRange++) {
-            m_shieldPalette.SetRange(colorRange,
-                colorRangeValues[colorRange],
-                *g_pBaldurChitin->GetObjectGame()->GetMasterBitmap());
-        }
-
         if (!MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
-            m_currentVidCellShield = m_currentVidCellShieldExtend;
+            m_currentVidCellWeapon = m_currentVidCellWeaponExtend;
         } else {
-            m_currentVidCellShield = m_currentVidCellShieldBase;
+            m_currentVidCellWeapon = m_currentVidCellWeaponBase;
         }
 
         SHORT nSequence;
@@ -1616,11 +1612,7 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
             nSequence = 8 * m_currentBamSequence + m_currentBamDirection / 2;
         }
 
-        if (m_currentBamDirection > m_extendDirectionTest) {
-            m_currentVidCellWeapon->SequenceSet(9 * m_currentBamSequence - m_currentBamDirection + 16);
-        } else {
-            m_currentVidCellWeapon->SequenceSet(9 * m_currentBamSequence + m_currentBamDirection);
-        }
+        m_currentVidCellWeapon->SequenceSet(nSequence);
         m_currentVidCellWeapon->FrameSet(m_currentVidCell->GetCurrentFrameId());
     } else {
         m_g1VidCellWeaponBase.CancelRequest();
@@ -1646,7 +1638,10 @@ CVidPalette* CGameAnimationTypeCharacterOld::GetAnimationPalette(BYTE range)
         // __LINE__: 22615
         UTIL_ASSERT(m_currentVidCell != NULL);
 
-        return &m_charPalette;
+        if (m_falseColor) {
+            return &m_charPalette;
+        }
+        break;
     case 0x10:
         if (m_currentVidCellWeapon != NULL && m_currentVidCellWeapon->GetResRef().IsValid()) {
             return &m_weaponPalette;
@@ -1753,8 +1748,11 @@ char* CGameAnimationTypeCharacterOld::GetSndArmor()
         cnt = 8;
         break;
     default:
+        // Exe 0x6DD64B/0x6DD653 returns &DAT_008c5cf8 (the empty-string
+        // static), not NULL. The 9-byte szTemp above leaks on this path in
+        // the original too.
         // FIXME: Leaking `szTemp`.
-        return NULL;
+        return "";
     }
 
     ch = rand() % cnt + '1';
@@ -2417,7 +2415,7 @@ void CGameAnimationTypeCharacterOld::SetColorEffectAll(BYTE effectType, COLORREF
         }
     }
 
-    if (m_currentVidCellHelmet != NULL) {
+    if (m_bEquipHelmet && m_currentVidCellHelmet != NULL) {
         for (BYTE colorRange = 0; colorRange < CVidPalette::NUM_RANGES; colorRange++) {
             SetColorEffect(effectType, colorRange | 0x30, tintColor, periodLength);
         }
@@ -2484,7 +2482,7 @@ void CGameAnimationTypeCharacterOld::SetColorRangeAll(BYTE rangeValue)
         }
     }
 
-    if (m_currentVidCellHelmet != NULL) {
+    if (m_bEquipHelmet && m_currentVidCellHelmet != NULL) {
         for (BYTE colorRange = 0; colorRange < CVidPalette::NUM_RANGES; colorRange++) {
             SetColorRange(colorRange | 0x30, rangeValue);
         }
@@ -2795,6 +2793,10 @@ void CGameAnimationTypeCharacterOld::Render(CInfinity* pInfinity, CVidMode* pVid
 SHORT CGameAnimationTypeCharacterOld::SetSequence(SHORT nSequence)
 {
     BOOL bRandomFrame = FALSE;
+    // The exe preloads the ChangeDirection argument as
+    // (BYTE)m_currentBamDirection & 0xFE for every arm except case 10, which
+    // spills the raw low word (0x6DFBBA-0x6DFBE1 vs 0x6E02B5).
+    BOOL bRawDirection = nSequence == 10;
 
     m_renderWeapons = TRUE;
     m_renderHelmet = TRUE;
@@ -2922,10 +2924,6 @@ SHORT CGameAnimationTypeCharacterOld::SetSequence(SHORT nSequence)
         if (m_currentVidCellWeapon != NULL) {
             m_currentVidCellWeaponBase = &m_g1VidCellWeaponBase;
             m_currentVidCellWeaponExtend = &m_g1VidCellWeaponExtend;
-        }
-        if (m_currentVidCellShield != NULL) {
-            m_currentVidCellShieldBase = &m_g1VidCellShieldBase;
-            m_currentVidCellShieldExtend = &m_g1VidCellShieldExtend;
         }
         if (m_currentVidCellHelmet != NULL) {
             m_currentVidCellHelmetBase = &m_g1VidCellHelmetBase;
@@ -3056,7 +3054,8 @@ SHORT CGameAnimationTypeCharacterOld::SetSequence(SHORT nSequence)
         UTIL_ASSERT(FALSE);
     }
 
-    ChangeDirection(m_currentBamDirection);
+    ChangeDirection(bRawDirection ? m_currentBamDirection
+                                  : static_cast<SHORT>(static_cast<BYTE>(m_currentBamDirection) & 0xFE));
 
     SHORT nFrame = 0;
     if (bRandomFrame) {
@@ -3071,6 +3070,9 @@ SHORT CGameAnimationTypeCharacterOld::SetSequence(SHORT nSequence)
     if (m_renderWeapons) {
         if (m_currentVidCellWeapon != NULL && m_currentVidCellWeapon->GetResRef().IsValid()) {
             m_currentVidCellWeapon->FrameSet(nFrame);
+        }
+        if (m_currentVidCellShield != NULL) {
+            m_currentVidCellShield->FrameSet(nFrame);
         }
     }
 

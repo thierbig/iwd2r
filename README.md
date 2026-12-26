@@ -6,11 +6,23 @@ iwd2r (Icewind Dale 2 Resurrected) is a source recovery of the Icewind Dale II e
 
 | Code recovered | Functions recovered | Verified against the original | Scenarios matched |
 |---|---|---|---|
-| **95.8%** of the code bytes | **87.4%** (7,778 of 8,903) | **16.9%** (1,504 functions) | 40 |
+| **95.9%** of the code bytes | **87.5%** (7,790 of 8,903) | **85.5%** (7,612 functions) | 43 |
 
-As of 2026-12-18. What each number counts is under [Recovery status](#recovery-status). "Verified" means a case ran the original's code against ours; the other recovered functions rest on a reading of the disassembly so far.
+As of 2026-12-25. What each number counts is under [Recovery status](#recovery-status). "Verified" means a case ran the original's code against ours; the other recovered functions rest on a reading of the disassembly so far.
 
-**Want to help?** Work is handed out as areas of the engine, each a GitHub issue listing functions by address; you send pull requests that carry their own proof against the original. One outside contributor, [bartschneider](https://github.com/bartschneider), has landed more than 300 that way. A reading of a single function, an oracle or emulator case for a function no scenario reaches, and a new game scenario are the easiest places to start: see [docs/contributing.md](docs/contributing.md), or open an issue to ask for an area.
+## Play it now
+
+You need your own **Icewind Dale II** (GOG v2.01), unmodded for now. From Linux or WSL, this builds iwd2r and starts it full screen at your desktop resolution, with the interface scaled to your screen, the GPU presenter's sharp filter and crisp TrueType text:
+
+```
+IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/Icewind Dale II" --resolution desktop --scale auto --set "Program Options/World Scale=auto" --set "Program Options/Presenter=gpu" --set "Program Options/Scale Filter=sharp" --set "Program Options/Text Renderer=scalable"
+```
+
+The game is not finished yet: a new party gets into the world, walks, talks, fights, saves and loads. Use a copy of the game folder, since the engine writes saves and INI files into it. Without Vulkan it falls back to the classic presenter by itself. More under [Playing](#playing) and [Recommended settings](#build).
+
+> **Looking for contributors: the community HD pack.** An HD art pack for iwd2r (upscaled UI, portraits, area tiles and creature animations) has just started as a separate project, [iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack). It is a fan work, kept out of this repository, and it needs help: people with AI upscaling experience, Infinity Engine BAM and palette know-how, or an eye for pixel art. See its README.
+
+**Want to help?** Work is handed out as areas of the engine, each a GitHub issue listing functions by address; you send pull requests that carry their own proof against the original. One outside contributor, [bartschneider](https://github.com/bartschneider), has landed more than 300 that way. A reading of a single function, an oracle or emulator case for a function no scenario reaches, and a new game scenario are the easiest places to start: see [docs/contributing.md](docs/contributing.md). **[docs/TODO.md](docs/TODO.md) lists everything that is left, for people and coding agents alike: pick an item and claim it.**
 
 ## Playing
 
@@ -24,32 +36,32 @@ The game is not playable from start to finish yet. A new party is created, enter
 
 ## Status
 
-Projects keep the numbers they were started with, which other documents refer to.
+The work is split into numbered projects; other documents refer to them by number. In the order they happen:
 
-| # | Project | State |
+| Project | State | Where it stands |
 |---|---|---|
-| 1 | Portability foundation | Done |
-| 2 | Verification harness | Done |
-| 4 | Render API and classic renderer | Done: the classic presenter is the default, and an SDL3 GPU presenter (Vulkan) is opt-in, with nearest, sharp, smooth, FSR and NIS filters |
-| 3 | Finish the simulation | In progress. Milestones 1 to 3 are matched against the original (a new party enters the world; moves and interacts; wins its first fight). Milestone 4 (save, load and rest): its exit scenario, a game saved and then loaded in one session, matches the original (`save_load`). Milestone 5 is the remaining screens and rendering |
-| 7 | Cross-recovery with the other forks | Imports from WillScarlettOhara's tree are caught up and Deoroot's are under way; verification of what was imported continues. See [Other recoveries](#other-recoveries) |
-| 5 | IWD2EE as an optional build (an IEex-compatible runtime and IWD2EE's Lua) | In progress, first phase. The default build stays vanilla. See [IWD2EE](#iwd2ee) |
-| 6 | GPU renderer (the remaster renderer) | Not started; follows IWD2EE. See the [Roadmap](#roadmap) |
+| **1. Portability foundation**: the code builds on modern compilers and platforms | Done | |
+| **2. Verification harness**: the tools that compare our code with the original exe | Done | See [Verification](#verification) |
+| **4. Renderer**: drawing the game | Done | Draws exactly like the original by default. An optional GPU mode (Vulkan) adds scaling filters: nearest, sharp, smooth, FSR and NIS |
+| **3. Game engine**: the rules, the world, the screens | In progress, the bulk of the work | **Recovered: 96% of the original's code** (87% of its functions; what is left is mostly compiler-generated code and multiplayer). **Proven against the original: 85.5% of functions**, plus 43 recorded play scenarios that match it at every checkpoint, among them a new party entering the world, moving and talking, fights, shops, level-ups and saving and loading. Left: the remaining screens and drawing, and proving the rest of the recovered code. Details in [Recovery status](#recovery-status) |
+| **7. Imports from the other recoveries** | Ongoing | WillScarlettOhara's tree: caught up. Deoroot's: under way. See [Other recoveries](#other-recoveries) |
+| **5. IWD2EE as an optional build** | In progress, early | The option that loads IWD2EE saves is in review; the Lua runtime comes next. The default build stays vanilla. See [IWD2EE](#iwd2ee) |
+| **6. HD renderer** | Groundwork done, main work after IWD2EE | Already there, from project 4: desktop resolutions with the UI and the world scaled separately (the UI can be 2× while the world stays 1×), crisp TrueType text as an option, and the GPU mode with its filters. The HD pack's 1080p movies and 16:9 chapter screens (both by smeagolheart) play when the pack is installed. Still to come: camera zoom, HD art for the areas, interface and creatures, and lighting ([docs/hd-plan.md](docs/hd-plan.md)) |
 
 ### Recovery status
 
 <!-- re-status:begin -->
-Generated by `tools/re_status.py compute` on 2026-12-18 UTC; `--check` in the gate keeps it current.
+Generated by `tools/re_status.py compute` on 2026-12-26 UTC; `--check` in the gate keeps it current.
 
 | Measure | Value | What it counts |
 |---|---|---|
-| `.text` code recovered | **95.8%** (3,625,205 / 3,785,205 bytes) | Byte-weighted, over the 8,903 functions Ghidra lists minus 19,632 SEH funclets, 1,636 SEH unwind stubs, 7 thunks and 1,201 functions of the statically linked libraries the port takes from its own toolchain (zlib, the MSVC CRT and MFC). |
-| Functions recovered | **87.4%** (7,778 / 8,903) | By count, same denominator; a function counts once its body is more than a stub: a body whose only code is a constant return or nothing stays a stub when it carries a TODO, NotImplemented or assert(false) (as does any body with NotImplemented or assert(false) in its code), any statement counts, and an empty body counts when the exe's function is at most 16 bytes or is a constructor/destructor calling only base/member constructors, destructors and the compiler's member construction/destruction helpers (`operator new`/`operator delete`, `construct_array`, `array_destruct`, the `eh vector` iterators); a destructor may also call what the exe destructor of its base classes calls (the inlined base destructor). |
-| Verified against the original | **16.9%** (1,504 / 8,903; 1,323,691 bytes) | Recovered functions whose evidence is an oracle case (416), a replay checkpoint (278), a Frida trace of our build against the original (221) or a differential-emulator run of both (589); the rest depend on a reading of the decompile. |
-| Scenarios matched | 40 | `action_bar`, `bash`, `biography`, `blood_rage`, `chargen_cancel`, `chargen_replay`, `chr_druid_cast`, `chr_raise_druid`, `cleave`, `companion_scripts`, `console_cheats`, `container_loot`, `containers`, `door_effect`, `druid_flame_blade`, `equip_shots`, `first_fight`, `flee`, `idle_walk`, `inventory`, `level_up`, `mold_touch`, `options`, `party_selection`, `pickpocket`, `projectile_arrival`, `ranged_fight`, `record_tour`, `replay_click`, `save_load`, `save_load_screens`, `shroud_flame`, `spell_effects`, `spell_showcase`, `start_screen`, `summon`, `walk_and_talk`, `world_entry`, `world_map`, `world_map_travel`: scenarios with recorded original state dumps (`scenarios/*.expect.json`), replayed identically at every checkpoint. |
+| `.text` code recovered | **95.9%** (3,629,766 / 3,785,205 bytes) | Byte-weighted, over the 8,903 functions Ghidra lists minus 19,632 SEH funclets, 1,636 SEH unwind stubs, 7 thunks and 1,201 functions of the statically linked libraries the port takes from its own toolchain (zlib, the MSVC CRT and MFC). |
+| Functions recovered | **87.5%** (7,790 / 8,903) | By count, same denominator; a function counts once its body is more than a stub: a body whose only code is a constant return or nothing stays a stub when it carries a TODO, NotImplemented or assert(false) (as does any body with NotImplemented or assert(false) in its code), any statement counts, and an empty body counts when the exe's function is at most 16 bytes or is a constructor/destructor calling only base/member constructors, destructors and the compiler's member construction/destruction helpers (`operator new`/`operator delete`, `construct_array`, `array_destruct`, the `eh vector` iterators); a destructor may also call what the exe destructor of its base classes calls (the inlined base destructor). |
+| Verified against the original | **85.5%** (7,612 / 8,903; 3,480,519 bytes) | Recovered functions whose evidence is an oracle case (554), a replay checkpoint (314), a Frida trace of our build against the original (213) or a differential-emulator run of both (6,531); the rest depend on a reading of the decompile. |
+| Scenarios matched | 43 | `action_bar`, `bash`, `biography`, `blood_rage`, `chargen_cancel`, `chargen_replay`, `chr_druid_cast`, `chr_raise_druid`, `cleave`, `companion_scripts`, `console_cheats`, `container_loot`, `containers`, `creature_render`, `door_effect`, `druid_flame_blade`, `equip_shots`, `first_fight`, `flee`, `idle_walk`, `inventory`, `level_up`, `mold_touch`, `options`, `party_selection`, `pickpocket`, `projectile_arrival`, `ranged_fight`, `record_tour`, `replay_click`, `save_load`, `save_load_screens`, `shroud_flame`, `spell_effects`, `spell_showcase`, `start_screen`, `store`, `store_tail`, `summon`, `walk_and_talk`, `world_entry`, `world_map`, `world_map_travel`: scenarios with recorded original state dumps (`scenarios/*.expect.json`), replayed identically at every checkpoint. |
 <!-- re-status:end -->
 
-1,125 functions (160,000 bytes of code) are left to recover. Of the 7,778 recovered, 6,274 still rest on a reading of the disassembly; turning those into cases that run is most of the remaining work, and it is what contributors' areas are made of.
+1,113 functions (155,439 bytes of code) have no counterpart in our source, but only 2 of them are behaviour we lack; the rest is compiler and library code, multiplayer, or written in another place ([the list](docs/unrecovered.md)). Of the 7,790 recovered, 178 still rest on a reading of the disassembly; turning those into cases that run is the next step, and it is what contributors' areas are made of.
 
 ### IWD2EE
 
@@ -117,6 +129,8 @@ Without game data the tests that need it are skipped; set `IWD2_DATA` to run the
 
 ## Run
 
+The game folder must be an unmodded install (patch 2.01). A folder with IWD2EE or other WeiDU mods installed stops with an assertion on the mods' new effects (for example `Unknown effect id: 500`) until IWD2EE support lands; keep a separate clean copy to play iwd2r with.
+
 Point the engine at your game folder with `IWD2_DATA` (Linux and macOS, then Windows Command Prompt, then PowerShell):
 
 ```
@@ -125,7 +139,31 @@ set IWD2_DATA=C:\Games\Icewind Dale II
 $env:IWD2_DATA = "C:\Games\Icewind Dale II"
 ```
 
-A link named `IWD2` next to the executable or at the repository root works too. Screen size and scaling are keys of `icewind2.ini`'s `[Program Options]`: `Resolution` (a width, or `desktop`), `Height`, `Scale`, `World Scale`, `Presenter` (`classic` or `gpu`), `Scale Filter`, `Text Renderer` (`classic` bitmap fonts or `scalable` TrueType). Ctrl+Shift+R switches the presenter and Ctrl+Shift+T the text renderer while the game runs.
+A link named `IWD2` next to the executable or at the repository root works too.
+
+**Recommended settings.** For a picture that fits any screen, with sharp text, put these keys in the `[Program Options]` section of `icewind2.ini` in your game folder:
+
+```ini
+Full Screen=1
+Resolution=desktop
+Scale=auto
+World Scale=auto
+Presenter=gpu
+Scale Filter=sharp
+Text Renderer=scalable
+```
+
+The game then runs at your screen's native size. `auto` picks how far the interface is enlarged (1x at 1080p, 2x at 1440p, 3x at 4K) while the game world is drawn at 1x, so you see more of each area at once (set `World Scale` to the same number as `Scale` for a closer view), and the text is drawn with TrueType fonts at full resolution instead of enlarged bitmaps. The GPU presenter needs Vulkan; without it the game falls back to the classic presenter by itself. The defaults are the original's own look: 800x600 and bitmap fonts.
+
+Screen size and scaling are keys of `icewind2.ini`'s `[Program Options]`: `Resolution` (a width, or `desktop`), `Height`, `Scale`, `World Scale`, `Presenter` (`classic` or `gpu`), `Scale Filter`, `Text Renderer` (`classic` bitmap fonts or `scalable` TrueType), `Smooth Creatures` (`1` smooths the creatures' edges, at `World Scale=2` or more), `Creature Pack` (a folder: with `Smooth Creatures`, the creatures come from the HD pack's 4x images), `HD Pack` (a folder: the HD pack's 1080p movies, 16:9 chapter screens, double-size portraits at a `Scale` of 2 or more and 4x area maps at a `World Scale` of 2 or more). Ctrl+Shift+R switches the presenter, Ctrl+Shift+T the text renderer, Ctrl+Shift+C the smooth creatures and Ctrl+Shift+M the HD maps while the game runs.
+
+To build and play from a checkout with the recommended settings in one command (from Linux or WSL; on WSL it builds the Windows executable and opens it on the desktop):
+
+```
+IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/Icewind Dale II" --resolution desktop --scale auto --set "Program Options/World Scale=auto" --set "Program Options/Presenter=gpu" --set "Program Options/Scale Filter=sharp" --set "Program Options/Text Renderer=scalable"
+```
+
+`play.py` allows two launches per attempt; add `--new-attempt "<any reason>"` to start a new one, and `--no-build` to skip the rebuild.
 
 For development, `tools/play.py` builds, runs and cleans up after itself: it backs up and restores every INI, writes a run folder with the log and screenshots, and can drive the game from a script.
 
@@ -146,7 +184,7 @@ A function counts as done only when it compiles, matches the original, and has a
 - **Differential emulation.** One function of the original and of our x86 build run in the Unicorn CPU emulator from the same inputs; every memory write, outgoing call and return value is compared. It runs on Linux in seconds.
 - **Structural parity.** Every changed function is checked against the binary: its callees, the strings it uses, its vtable slots, the class layout and member offsets.
 
-Today: 2,311 evidence files, 641 emulator cases, 40 scenarios matched at every checkpoint, 1,342 engine tests and 1,393 tool tests.
+Today: 3,932 evidence files, 2,284 emulator cases, 43 scenarios matched at every checkpoint, 1,368 engine tests and 1,403 tool tests.
 
 The gate, `tools/gates.sh --base first`, builds both Linux presets and runs their tests, checks evidence and structural parity for every changed function, and re-runs every emulator-backed evidence row; every integration runs it. GitHub Actions is disabled for now. Each tool, with its commands, is described in [docs/verification.md](docs/verification.md); the design is in [the harness spec](docs/superpowers/specs/2026-10-12-iwd2r-verification-harness-design.md) and [ADR 0003](docs/adr/0003-oracle-runtime.md).
 
@@ -163,13 +201,15 @@ The gate, `tools/gates.sh --base first`, builds both Linux presets and runs thei
 What a player can notice; the full list, with the developer-facing ones, is in [docs/deviations.md](docs/deviations.md).
 
 - Multiplayer is removed permanently ([ADR 0002](docs/adr/0002-single-player-only.md)): the engine runs the original's single-player path, and the start screen is the original's connection screen without its multiplayer entry.
-- Movies are skipped.
+- The original's movies are skipped; with `HD Pack` set, the HD pack's versions play instead.
 - The OpenGL 3D video mode, IME text composition and GDI (TrueType) text are inert.
-- Fullscreen is a borderless window scaled to the desktop with the aspect preserved.
+- Fullscreen is a borderless window scaled to the desktop with the aspect preserved. Alt-tab works as in any borderless game: the window is not kept always-on-top and stays in place (the game pauses) instead of minimizing as the original's exclusive fullscreen did.
 - Positioned 3D sounds play centred, without distance attenuation.
 - Resolutions beyond the original four, `Resolution=desktop` and the `Height` and `Scale` keys are an extension in the style of IWD2EE.
 - Two copies can run against the same install, where the original refused to start a second.
 - On Windows a console window appears alongside the game window for now.
+- Where the original has a memory bug (a read or write past the end of an array, a missing NULL check, a leak, a double free), iwd2r keeps the safe behaviour instead of copying it. In normal play this is invisible; where the original would crash or corrupt memory, iwd2r does not. Each case is recorded in that function's evidence file as a `parity_waiver`.
+- Optional and off by default: the GPU presenter with its scaling filters, TrueType text, wider UI and world scales, and mouse-wheel camera zoom once it lands. With the defaults iwd2r draws exactly like the original.
 
 ## Credits
 

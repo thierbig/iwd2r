@@ -20,7 +20,7 @@ CGameAnimationTypeMonsterLayeredSpell::CGameAnimationTypeMonsterLayeredSpell(USH
     m_nSndFreq = -1;
     SetNeckOffsets(0, 10, -10, 10, -10, 0, -10, -10, 0, -10, 10, -10, 10, 0, 10, 10);
 
-    switch (animationID) {
+    switch (animationID & 0xF00) {
     case 0x000:
         m_moveScale = 6;
         m_moveScaleCurrent = 6;
@@ -291,9 +291,9 @@ void CGameAnimationTypeMonsterLayeredSpell::ChangeDirection(SHORT nDirection)
         }
 
         if (MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
-            m_currentVidCellWeapon->SequenceSet(8 * m_currentBamDirection + ((17 - m_currentBamDirection) % 16) / 2);
+            m_currentVidCellWeapon->SequenceSet(8 * m_currentBamSequence + ((17 - m_currentBamDirection) % 16) / 2);
         } else {
-            m_currentVidCellWeapon->SequenceSet(8 * m_currentBamDirection + m_currentBamDirection / 2);
+            m_currentVidCellWeapon->SequenceSet(8 * m_currentBamSequence + m_currentBamDirection / 2);
         }
     }
 }
@@ -459,9 +459,6 @@ void CGameAnimationTypeMonsterLayeredSpell::ClearColorEffects(BYTE colorRange)
     switch (colorRange & 0xF0) {
     case 0x00:
         if (m_falseColor) {
-            m_g1VidCellBase.SetTintColor(RGB(CVidPalette::NO_TINT, CVidPalette::NO_TINT, CVidPalette::NO_TINT));
-            m_g2VidCellBase.SetTintColor(RGB(CVidPalette::NO_TINT, CVidPalette::NO_TINT, CVidPalette::NO_TINT));
-
             m_g1VidCellBase.DeleteRangeAffects(colorRange & 0xF);
             m_g2VidCellBase.DeleteRangeAffects(colorRange & 0xF);
 
@@ -741,6 +738,38 @@ void CGameAnimationTypeMonsterLayeredSpell::SetColorEffectAll(BYTE effectType, C
             if (!MIRROR_BAM) {
                 m_g1VidCellExtend.SetTintColor(tintColor);
                 m_g2VidCellExtend.SetTintColor(tintColor);
+            }
+        }
+    }
+
+    if (m_currentVidCellWeapon != NULL) {
+        if (m_falseColor) {
+            for (BYTE colorRange = 0; colorRange < CVidPalette::NUM_RANGES; colorRange++) {
+                SetColorEffect(effectType, colorRange | 0x10, tintColor, periodLength);
+            }
+        } else {
+            if (effectType != 0) {
+                m_g1VidCellWeaponBase.AddResPaletteAffect(effectType, tintColor, periodLength);
+                m_g2VidCellWeaponBase.AddResPaletteAffect(effectType, tintColor, periodLength);
+
+                m_g1VidCellWeaponBase.SuppressTint(0);
+                m_g2VidCellWeaponBase.SuppressTint(0);
+
+                if (!MIRROR_BAM) {
+                    m_g1VidCellWeaponExtend.AddResPaletteAffect(effectType, tintColor, periodLength);
+                    m_g2VidCellWeaponExtend.AddResPaletteAffect(effectType, tintColor, periodLength);
+
+                    m_g1VidCellWeaponExtend.SuppressTint(0);
+                    m_g2VidCellWeaponExtend.SuppressTint(0);
+                }
+            } else {
+                m_g1VidCellWeaponBase.SetTintColor(tintColor);
+                m_g2VidCellWeaponBase.SetTintColor(tintColor);
+
+                if (!MIRROR_BAM) {
+                    m_g1VidCellWeaponExtend.SetTintColor(tintColor);
+                    m_g2VidCellWeaponExtend.SetTintColor(tintColor);
+                }
             }
         }
     }
@@ -1122,7 +1151,7 @@ SHORT CGameAnimationTypeMonsterLayeredSpell::SetSequence(SHORT nSequence)
             m_currentVidCellWeaponExtend = &m_g2VidCellWeaponExtend;
         }
 
-        if (rand() % 2 == 0) {
+        if (m_bDualAttack && rand() % 2 == 0) {
             m_currentBamSequence = 2;
         } else {
             m_currentBamSequence = 0;

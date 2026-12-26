@@ -104,6 +104,7 @@ CASE = {
         'mset': ('import', 'memset'),
         'mcpy': ('import', 'memcpy'),
         'sncpy': ('import', 'strncpy'),
+        'wcmp': ('import', '_stricmp'),
         'mall': ('import', 'malloc'),
         'mfree': ('import', 'free'),
         'mtoup': ('import', 'toupper'),
@@ -294,6 +295,17 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'memset', 'kind': 'iat', 'addr': a('mset'),
                     'conv': 'cdecl', 'nargs': 3, 'pop': 0,
                     'arg_masks': [None, None, None], 'action': 'fill',
+                    'inline_ok': True})
+        # ours' REAL FindKey/RemoveKey walk compares names case-
+        # insensitively through the ucrt _stricmp import (fixes
+        # e592724a5/a15aa9588/eb76b0498); the exe's walk is stubbed
+        # (inline_ok FindKey/RemoveKey above), so this is single-side
+        # -- inline_ok keeps both call streams clean.  The 'stricmp'
+        # action computes the real comparison with canonical -1/0/1
+        # retvals (c550f70 'compare' precedent).
+        m.add_stub({'name': '_stricmp', 'kind': 'iat', 'addr': a('wcmp'),
+                    'conv': 'cdecl', 'nargs': 2, 'pop': 0,
+                    'action': 'stricmp', 'arg_cstr': [True, True],
                     'inline_ok': True})
     return m
 

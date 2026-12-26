@@ -20,6 +20,7 @@ public:
 
     void AddObject(LONG id);
     void RemoveObject(LONG id);
+    void CopyObjectIds(CList<LONG>& lstCopy);
 
     /* 006E */ CList<LONG> m_lstObjectIds;
 };

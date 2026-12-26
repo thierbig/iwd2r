@@ -41,6 +41,11 @@ re-implemented on our own presenter.
 | SDL3 GPU presenter | done, opt-in (`Presenter=gpu`): Vulkan backend on Linux and Windows, scale filters `nearest`, `sharp`, `smooth`, `fsr`, `nis`; runtime hotkey toggle; falls back to classic when no device exists |
 | Region composition | done: each UI panel's 1× rectangle is composited at the UI scale, the world at its own scale, so the UI can be 2× at desktop resolution while the world stays 1× |
 | Scalable text | done, opt-in: TrueType text rendering (`Text Renderer=scalable`) |
+| Smooth creatures | done, opt-in (`Smooth Creatures=1`, `World Scale` 2 and up): the pack's EPX creature baseline computed while the game draws, so that baseline needs no pack |
+| Creature pack | done, opt-in (`Creature Pack=<folder>` with `Smooth Creatures=1`): creatures drawn from the pack's 4x images with the game's own colours, tints, shadows and walls; a redrawn creature may be larger than the original. Normal maps are still phase 4 |
+| HD area maps | the game side is done, opt-in (`HD Pack=<folder>`, `World Scale` 2 and up): 4x map tiles (`areas/<TILESET>.HDT`) under the game's own light, fog and creatures. No map is upscaled yet; the first is AR1000, [hd-pack#36](https://github.com/thierbig/iwd2r-hd-pack/issues/36) |
+| HD movies and chapter screens | done, opt-in (`HD Pack=<folder>`): the pack's 1080p movies (phase 7) and 16:9 chapter screens (phase 3's first full-screen backgrounds), both made by smeagolheart |
+| HD portraits | done, opt-in (`HD Pack=<folder>`, a UI scale above 1): the pack's 420x660 `<NAME>_L.BMP` in place of the 210x330 originals; the 42x42 `<NAME>_S` stay the game's |
 | Desktop runs | `IWD2R_DESKTOP_OK=1 python3 tools/play.py --sound --resolution desktop --scale 2 ...` |
 | Ideas borrowed from IWD2EE's unfinished OpenGL/HD work (not ported) | notes and traces under [renderer/wso/](renderer/wso/index.md): camera zoom, HD tiles, HD sprites, UI scale, supersampled fonts, viewport-relative sound, pathfinding, uncapped FPS, markers, load times. Its author never finished it; these are ideas, not a specification |
 
@@ -48,6 +53,21 @@ Vulkan is reached through SDL3 GPU, never written directly: SDL3 GPU owns the de
 swapchain and the shader loading, and its other backends (D3D12, Metal) become available by
 adding their shader blobs. We write shaders once in GLSL, compile them with
 `glslangValidator` and commit the SPIR-V. No raw Vulkan code lives in this repository.
+
+## Visual target: Pillars of Eternity II
+
+The bar is Pillars of Eternity II: Deadfire's look, not a sharper copy of the original. An upscale alone gives what the existing HD mods for other Infinity Engine games give; Deadfire's look comes from the layers on top of sharp art:
+
+| Layer | In Deadfire | How iwd2r gets it | Where it lives |
+|---|---|---|---|
+| Sharp art | high-resolution painted scenes | AI upscaling of the original art | the HD pack |
+| Depth and normal maps | scenes built from 3D, so light knows the shapes | AI depth and normal estimation on the upscaled art, touched up by hand | the HD pack |
+| Dynamic lighting and shadows | torches, spells and time of day light the scene | GPU shaders over those maps, with light sources from spells, items and the time of day | the engine (phase 5) |
+| Living scenery | water, foliage, fog and weather in motion | shaders and animated overlays | the engine and the pack |
+| Effects | particles, glow, distortion | GPU particles and post effects | the engine |
+| Characters | 3D models lit live | 2D sprites with normal maps, so the same lights reach them | the pack and the engine |
+
+Characters stay 2D: true 3D models would mean remodelling every creature by hand, a different project. The target is Deadfire's lighting and atmosphere on upscaled 2D art. That is why the pack produces depth and normal maps alongside the larger pixels, and why phase 5 is the heart of this plan rather than an extra. Every layer stays a switch, and vanilla stays the default.
 
 ## 3. The phases, in order
 
@@ -75,8 +95,11 @@ scale between the original 1× and about 0.5× (zoomed out) or 2× (zoomed in), 
 its own scale, and scrolling becomes sub-pixel. The simulation is untouched: pathing, fog
 reveal, picking and triggers still happen in world coordinates at the original resolution.
 
-- Deliverable: mouse-wheel zoom with sane limits, a zoom-to-cursor option, scrolling that
-  does not snap to 1× pixels, and picking that stays exact at every zoom.
+- Required: camera zoom on the mouse wheel. Over the game world the wheel zooms in and out
+  (zoom-to-cursor, so the point under the pointer stays put), within `Zoom Min`/`Zoom Max`;
+  over a UI panel or list the wheel keeps doing what it does in the original.
+- Deliverable: the wheel zoom above, scrolling that does not snap to 1× pixels, and picking
+  that stays exact at every zoom.
 - Verification: at zoom 1 the frame equals phase 1's; at other zooms the picked object for
   a click equals what the engine picks at 1× for the same world point (a replay with
   `IWD2R_SHOT_PRESENTED` shots plus the state dump).
@@ -94,6 +117,12 @@ per asset. Text already has its scalable path.
   resource name and scale; nothing bundled with the engine), per-asset fallback, and a
   layout that uses the extra pixels rather than blowing the 1× panel up.
 - Verification: with no pack installed, the frame equals phase 2's at every scale.
+- Full-screen backgrounds (decided 2026-12-20, starting with the chapter screens
+  `IWD2TXT0`-`IWD2TXT6`, wide art offered to the pack by smeagolheart): without a pack the
+  800×600 screen stays centred with the stone border tiled over the margins, as today. With
+  a pack that provides a wide version, it is drawn across the whole screen behind the panel,
+  whose text and buttons stay where they are; on other aspect ratios the image is scaled to
+  cover the screen and its edges cropped, so only the pack's extensions are ever trimmed.
 - Switch: `UI Scale=1|2|auto` (exists), `HD Packs=on|off`.
 - Not in scope: new UI layouts (a Pillars-style HUD is an idea from IWD2EE's notes for a
   later option, not part of HD UI).
@@ -113,6 +142,30 @@ asset.
 - Verification: no pack installed → identical frames; with a pack, the sprite's position,
   size and hit box equal the 1× ones.
 - Switch: `HD Packs=on|off` (shared with phase 3).
+
+#### Sprites: the weak point, piloted first
+
+Creature sprites are the part most likely to fall short of the visual target. Deadfire's
+characters are 3D models; ours stay the original 2D animations, which are small,
+palette-indexed frames, far smaller than the area tiles. Upscaling them asks the model to
+invent most of the detail, and the risks are known:
+
+- Frame-to-frame shimmer: upscaling or estimating normals per frame makes detail and
+  lighting flicker through a walk cycle. Animations are processed as sequences (a video
+  restoration mode such as SeedVR's), and normal maps are made per animation, not per frame.
+- Colour ranges: armour and clothing are recoloured through palettes at run time, so HD
+  sprites stay palette-indexed; an RGB upscale would break the colour ranges.
+- Zoom: zooming in magnifies sprites more than scenery, so phase 2's `Zoom Max` is set from
+  the pilot's results, not chosen up front.
+- Lighting: sprites may get a simpler model than the scenery (ambient plus a rim light, and
+  soft contact shadows instead of the original blobs) if full normal-mapped lighting on
+  them looks unstable.
+
+Before the pack's full sprite pass, a pilot upscales one or two creatures (a walk and an
+attack cycle in all directions), shows them lit in a real area at every zoom level next to
+upscaled tiles, and is judged under the pack's fidelity policy. Its result decides the
+sprite target: matched to the scenery, or a deliberately lower detail level that holds up.
+The pilot is tracked in the HD pack repository.
 
 ### Phase 5: lighting and time of day
 
@@ -149,15 +202,21 @@ IWD2EE. Producing it needs palette-aware handling of BAM files (frames, shadows,
 transparency) on top of the upscaler, so the pipeline is a tool of its own in the pack's
 repository.
 
-### Phase 7: HD movies, made on the player's machine
+### Phase 7: HD movies, in the HD pack
 
-The game's movies are vanilla game files, so an HD version of them is derived from data that
-is not ours to distribute. They are therefore never remade by us and never shipped. Instead
-the install wizard offers an optional step that runs a local AI video upscaler on the
-player's own movie files and writes the result where the engine looks for them; the
-original files stay untouched and the option can be undone. It needs the engine to play a
-higher-resolution or modern-format movie (its playback path is checked first) and a
-local upscaler with a licence that permits running it from the wizard.
+State: the engine side is done, 2026-12-25 (`HD Pack=<folder>`, platform/movie.cpp). The movies are
+smeagolheart's 1080p versions, converted to MPEG-1 so that one small decoder plays them on every
+platform. The original low-resolution movies stay skipped without a pack.
+
+HD movies ship in the community HD pack ([iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack)),
+alongside its upscaled art, and on the same terms: a fan work kept out of this repository and
+installed separately, never part of iwd2r itself. The pack's pipeline upscales the original
+movies with a local restoration model (SeedVR or a successor, the same family it uses for
+art) and reviews them like any other pack resource; the results are too large for git, so
+they are published as pack release downloads. The engine side needs the movie player to
+accept a higher-resolution or modern-format file in place of the original (its playback path
+is checked first); when the pack's movie is present the engine plays it, otherwise the
+original, and the player's own files are never modified.
 
 Generative video services (Seedance and the like) are not used for the original movies:
 they invent footage rather than sharpen it, a cinematic becomes many short clips that drift
@@ -182,7 +241,7 @@ even then without recognisable game characters or art.
 - No 3D, no new game systems, no changes to the rules. Those are project 5 (native IEex
   layer and Lua API) and the later options project, after this one.
 - No bundled assets in this repository: packs are separate downloads, like WeiDU mods are, including the project's own HD pack, which has its own repository.
-- No remade or bundled game movies: HD movies are produced on the player's machine from their own files (phase 7).
+- No game movies in this repository: HD movies are part of the HD pack, a separate download (phase 7).
 - No raw Vulkan, D3D12 or Metal code; SDL3 GPU is the only graphics API we program.
 - No OpenGL, and no reconstruction of IWD2EE's unfinished OpenGL renderer; its notes are read
   for ideas and credited where an idea is taken.

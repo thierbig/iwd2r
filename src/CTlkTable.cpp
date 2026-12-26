@@ -175,7 +175,8 @@ BOOLEAN CTlkTable::Fetch(DWORD dwStrId, STR_RES& strRes)
 
         if (STRREF_ON) {
             CString sFormatted;
-            sFormatted.Format("%ld : %s", dwStrId & dword_85DD64, sText);
+            // 0x794286: the index within the file, not the file's byte.
+            sFormatted.Format("%ld : %s", dwStrId & dword_85DD6C, sText);
             sText = sFormatted;
         }
 

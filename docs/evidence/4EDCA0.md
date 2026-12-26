@@ -1,8 +1,8 @@
 ---
 address: 0x4EDCA0
 name: CtrlAltDelete_AddSpellClass
-exemption: "no oracle case: the only caller is the ADDSPELL console handler 0x4ECC70 (ported this task), reached from the debug console's CtrlAltDelete:ADDSPELL line, which needs a live party, the game's m_spellsByClass master lists and object-array deny round trips — no capture reaches it. The Catch2 suite pins the wiring one level up (tests/test_cluaconsole.cpp [clua] drives Execute on the dispatcher)."
-kind: read-only
+kind: trace
+trace_source: emu c4edca0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:1d0a3c83113a9f1c297477044443123f06cf5331be82710f394b8335f2eee4f4 at:26a6c1ecddfc sets=3 equal=3
 parity_waiver: "asm lints 2026-12-11 port1: body unchanged since it landed; this change only split its // 0xADDR marker onto its own line (cb9510cfa), which made the checker treat it as touched. The flagged callees are the standing CString member spellings (CString_Destruct/operator=), the UTIL_ASSERT expansion (CUtil::UtilAssert) and inlined ctors; the lints (narrow Format literals, sub_ names) predate this change and are left for a dedicated cleanup."
 ghidra_version: 12.1.4
 ---
@@ -62,3 +62,11 @@ counts on party sprites) needs a live world with the game's
 m_spellsByClass lists filled and the object array populated, which the
 Catch2 suite does not build. The dispatcher arm that reaches it is
 covered by tests/test_cluaconsole.cpp [clua].
+
+## Emulation
+
+- `ok`: EQUAL
+- `retry`: EQUAL
+- `bard`: EQUAL
+
+Case module: tools/emu/cases/c4edca0.py

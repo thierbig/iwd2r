@@ -1,1 +1,3 @@
-unicorn==2.1.1
+# unicorn 2.1.0/2.1.1 SIGBUS on macOS 27.x in tcg_prologue_init_x86_64 /
+# uc_mem_map (KERN_PROTECTION_FAILURE at 0x7000000000); 2.1.4 fixes it.
+unicorn==2.1.4

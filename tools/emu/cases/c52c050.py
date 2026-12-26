@@ -64,29 +64,35 @@ Evidence docs/evidence/52C050.md.  Arms driven:
     CGameSprite::GetDirection 0x706DD0 (stubbed; its octant table is
     fixture-independent -- rets scripted per set) -> m_nDirection.
 
-The VEF member stores on the loaded CVisualEffect sit at diverging
-offsets (exe V+0x82/V+0x9A vs ours +140/+164) with V allocated in the
-BLK 'other' region on BOTH sides at the same address, so those pairs
-are write-SEQUENCE-only differences: state never snapshots 'other'.
-Sets 01/02 (no VEF) land EQUAL(state,layout).
+The VEF member stores are reconciled, not skipped: the trailing deny's
+out-param receives a dedicated heap fixture planted after S whose base
+is set per side at m_nSpeed-aligned addresses (exe V+0x82 literal vs
+ours' offset read LIVE from the PDB -- ours' CVisualEffect rides the
+known +2 base-size family, exe CGameObject 0x6E vs ours 0x70), so both
+sides' m_nSpeed := m_speed / m_flags |= 1 stores (exe 0x57966E/0x579678)
+land on the same absolute heap cells and the state compare sees one
+byte pattern.  The deny's object ID arg stays the BLK blob V (field_182
+:= V); only the out-object is the aligned fixture.  Sets 01/02 (no VEF)
+land EQUAL(state,layout).
 
-set03 (VEF arm) is a KEPT DIFF -- oracle exit 1 -- with the call lists
-EQUAL (23/23) and every divergence accounted:
+set03 lands EQUAL(state) with the call lists EQUAL (23/23); the
+residual write-SEQUENCE artifacts (EQUAL(state) tolerates them -- plain
+EQUAL never holds on this set):
   - the IAT InterlockedIncrement refcount bump on the planted vfxref
     header lands as an 'other'-region write only on the exe side
     (ours' compat CString bumps inline); lane artifact of the
     orig-side-only IAT binding above;
-  - the two-stage ctor vptr stores compare RAW (exe 0x847B40 ->
-    0x84D328 vs ours 0xC5C0A8 -> 0xC5D41C) -- image/vtable identity,
-    the c55acc0-family waiver; likewise the msg+0x14 CString m_resRef2
-    buffer pointer (exe ds:0x8C18EC vs ours' heap CString block);
+  - the msg+0 ctor vtable stores and the msg+0x14 CString m_resRef2
+    buffer pointer are image/vtable identity (exe ds:0x8C18EC vs ours'
+    static) -- zapped symmetrically by the case-level vptr_norm
+    (c55acc0-family waiver);
   - ours coalesces the msg+0xC CResRef zero-fill into one 8-byte store
     where the exe issues two 4-byte stores (write-granularity only);
   - this-tail store ORDER differs (scheduler), final state same;
-  - a downstream temp block drifts +10 in the heap (each side bumps
-    its real 0x2A/0x2C message size, so alloc cursors diverge) --
-    the documented 0x2A/0x2C family, verdict stays EQUAL(state,layout)
-    for state but the heap-address diff forces DIFF;
+  - the msg block address is IDENTICAL on both sides (heap+0x7008 --
+    same bump cursor, same 8-alignment) even though each side bumps its
+    real 0x2A/0x2C size (the documented family); only the zero-fill
+    record's granularity differs.
   - FIXED msg+0x20/+0x24: at 0x52C458 the frame is 0x78 deep, so
     [esp+0x88]/[esp+0x8c] are Fire's 4th/5th stack args -- the caller's
     raw targetPos -- stored to msg+0x20/+0x24 at 0x52C4DD/0x52C4E0.  Ours
@@ -118,6 +124,7 @@ CASE = {
     'this_class': 'CProjectileBAM',
     'this_size': 0x2C8,          # covers ours' layout; exe sizeof is 0x2A2
     'field_mapped': True,
+    'vptr_norm': True,
     'members': ('m_pos', 'm_id', 'm_posExactX', 'm_posExactY', 'm_speed',
                 'm_sourceId', 'm_targetId', 'm_targetPos', 'm_pArea',
                 'm_fireSoundRef', 'm_loopFireSound', 'm_bHasHeight',
@@ -208,6 +215,15 @@ def build(side, inp, pe, addrs, ctx):
     m.set_arg('nHeight', 0, struct.pack('<I', 0))
     m.set_arg('nType', 0, struct.pack('<I', 0))
     S = m.preseed_heap(0x6000, b'\x00' * 0x5FFF, 0)
+    # Loaded-CVisualEffect fixture for the trailing deny's out-param
+    # (set03 only): a dedicated heap object, NOT the BLK blob V (V stays
+    # Load's return / the field_182 object ID).  The member stores land at
+    # each side's own field offsets -- ours' CVisualEffect rides the known
+    # +2 base-size family (exe CGameObject 0x6E vs ours 0x70) -- so the
+    # fixture base is planted per side at m_nSpeed-aligned addresses and
+    # both sides' stores land on the SAME absolute heap cells; the state
+    # compare then sees one byte pattern instead of a fake +2 drift.
+    vef = m.preseed_heap(0x100, b'\x00' * 0xFF, 0)
 
     # Per-side chitin seams (exe literals; ours from the live PDB).
     if side == 'ours':
@@ -218,9 +234,14 @@ def build(side, inp, pe, addrs, ctx):
         game_pad = 0x372C - layout.our_offsets(
             pdb, 'CInfGame')['m_cObjectArray'][0]
         anim_off = layout.our_offsets(pdb, 'CGameSprite')['m_animation'][0]
+        # Live ours offset (inherited from CVisualEffectBase); exe V+0x82
+        # is the 0x57966E `mov [esi+0x82],edx` store (579xxx evidence).
+        vefbase = vef + (0x82 - layout.our_offsets(
+            pdb, 'CVisualEffect')['m_nSpeed'][0])
     else:
         game_in_chitin, game_pad = 0x1C54, 0
         anim_off = 0x50F0
+        vefbase = vef
 
     uc = m.uc
     uc.mem_write(cpt, struct.pack('<ii', 100, 200))
@@ -271,7 +292,16 @@ def build(side, inp, pe, addrs, ctx):
           'arg_masks': [None, None, 0xFF, 0, None],
           'default': {'writes': [(2, [S])], 'ret': 0}}
     if inp['deny_rets']:
+        # c578ab0 pattern: rets_writes consumed in lockstep with rets --
+        # one sprite write per deny (the do-while ends on the exhausting
+        # SUCCESS call), then the loaded-CVisualEffect fixture for the
+        # trailing effect deny on vfx sets.  The default's blanket S
+        # write must step aside or it would double-write every call.
         gd['rets'] = list(inp['deny_rets'])
+        gd['rets_writes'] = [[(2, [S])] for _ in inp['deny_rets'] + [0]]
+        if inp['vfx']:
+            gd['rets_writes'][-1] = [(2, [vefbase])]
+        gd['default'] = {'ret': 0}
     m.add_stub(gd)
     m.add_stub({'name': 'CGameObjectArray::ReleaseShare', 'kind': 'code',
                 'addr': addrs['rs_' + side], 'conv': 'thiscall',

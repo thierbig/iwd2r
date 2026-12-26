@@ -62,7 +62,7 @@ static inline BYTE* CreateBuffer(DWORD len)
 static inline void DestroyBuffer(BYTE* pBuffer)
 {
     if (pBuffer != STATICBUFFER) {
-        delete pBuffer;
+        delete[] pBuffer;
     }
 }
 
@@ -934,7 +934,7 @@ BOOLEAN CBaldurMessage::DemandResourceFromServer(const CString& sResName, UINT n
             MSG_SUBTYPE_RESOURCE_DEMAND_REPLY,
             dwSize);
         sub_42A3F0(pByteMessage, dwSize, bSaveToTemp);
-        delete pByteMessage;
+        delete[] pByteMessage;
     }
 
     return TRUE;
@@ -1335,7 +1335,7 @@ BOOL CBaldurMessage::SendFullSettingsToClients(const CString& sPlayerName)
             dwSize);
     }
 
-    delete pMessage;
+    delete[] pMessage;
 
     return TRUE;
 }
@@ -1407,7 +1407,11 @@ BOOL CBaldurMessage::SendPermissionToServer(const CString& sPlayerName, INT nPer
 
     DestroyBuffer(pMessage);
 
-    return TRUE;
+    // 0x42B490: every path exits at 0x42b5ab and the exe returns FALSE on
+    // all of them (xor eax,eax at 0x42b5c1 before ret 0xc) -- the send
+    // path included.  Our send path returned TRUE; the only caller ignores
+    // the result, so match the exe.
+    return FALSE;
 }
 
 // 0x42B5E0
@@ -1454,7 +1458,11 @@ BOOL CBaldurMessage::OnSettingsPermissionSet(INT nMsgFrom, BYTE* pMessage, DWORD
         nPlayerToFind = -1;
     }
 
-    if (nPlayerToFind == g_pChitin->cNetwork.m_idLocalPlayer) {
+    // 0x42b6ab: the exe compares the payload playerID against
+    // m_idLocalPlayer, not the FindPlayerLocationByID result --
+    // a self-target message fires the local SetSinglePermission even
+    // when the player's id and location index differ.
+    if (playerID == g_pChitin->cNetwork.m_idLocalPlayer) {
         g_pBaldurChitin->GetObjectGame()->m_singlePlayerPermissions.SetSinglePermission(nPermission, bValue);
     }
 
@@ -1620,10 +1628,10 @@ BOOL CBaldurMessage::OnSettingsCharacterControlSet(INT nMsgFrom, BYTE* pMessage,
     if (g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
         if (!g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->GetPermission(nMsgFrom, CGamePermission::LEADER)) {
             return FALSE;
-        } else {
-            if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
-                return FALSE;
-            }
+        }
+    } else {
+        if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
+            return FALSE;
         }
     }
 
@@ -1639,8 +1647,8 @@ BOOL CBaldurMessage::OnSettingsCharacterControlSet(INT nMsgFrom, BYTE* pMessage,
     playerID = *reinterpret_cast<PLAYER_ID*>(pMessage + nMsgPtr);
     nMsgPtr += sizeof(PLAYER_ID);
 
-    bFlush = *reinterpret_cast<INT*>(pMessage + nMsgPtr);
-    nMsgPtr += sizeof(INT);
+    bFlush = *reinterpret_cast<BOOLEAN*>(pMessage + nMsgPtr);
+    nMsgPtr += sizeof(BOOLEAN);
 
     bCharacterUpdate = *reinterpret_cast<BOOLEAN*>(pMessage + nMsgPtr);
     nMsgPtr += sizeof(BOOLEAN);
@@ -1801,7 +1809,7 @@ BOOL CBaldurMessage::OnSettingsGoreRequirement(INT nMsgFrom, BYTE* pMessage, DWO
     DWORD nMsgPtr;
     DWORD nClientGore;
     DWORD nClientGoreOption;
-    BOOLEAN bModifiedGore;
+    BOOLEAN bModifiedGore = FALSE; // exe 0x42c025 xor bl,bl inits the flag
 
     if (!g_pChitin->cNetwork.GetSessionOpen()
         || !g_pChitin->cNetwork.GetSessionHosting()) {
@@ -1888,13 +1896,17 @@ BOOL CBaldurMessage::OnSettingsImportingOptionSet(INT nMsgFrom, BYTE* pMessage, 
         return FALSE;
     }
 
+    // exe 0x42C274: not-hosting branches to the FindPlayerLocationByID check
+    // (0x42C2B2-0x42C2DA); hosting falls through to GetPermission only and a
+    // granted permission jumps straight to the size guard (0x42C29C -> 0x42C2F0).
+    // The two checks are exclusive alternatives, not nested.
     if (g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
         if (!g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->GetPermission(nMsgFrom, CGamePermission::LEADER)) {
             return FALSE;
-        } else {
-            if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
-                return FALSE;
-            }
+        }
+    } else {
+        if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
+            return FALSE;
         }
     }
 
@@ -1966,13 +1978,18 @@ BOOL CBaldurMessage::OnSettingsRestrictStoreOptionSet(INT nMsgFrom, BYTE* pMessa
         return FALSE;
     }
 
+    // exe 0x42C524: not-hosting branches to the FindPlayerLocationByID check
+    // (0x42C562-0x42C58A); hosting falls through to GetPermission only and a
+    // granted permission jumps straight to the size guard
+    // (0x42C54C -> 0x42C5A0).  The two checks are exclusive alternatives,
+    // not nested.
     if (g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
         if (!g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->GetPermission(nMsgFrom, CGamePermission::LEADER)) {
             return FALSE;
-        } else {
-            if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
-                return FALSE;
-            }
+        }
+    } else {
+        if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
+            return FALSE;
         }
     }
 
@@ -2044,13 +2061,18 @@ BOOL CBaldurMessage::OnSettingsJoinRequestOptionSet(INT nMsgFrom, BYTE* pMessage
         return FALSE;
     }
 
+    // exe 0x42C7D4: not-hosting branches to the FindPlayerLocationByID check
+    // (0x42C812-0x42C83A); hosting falls through to GetPermission only and a
+    // granted permission jumps straight to the size guard
+    // (0x42C7FC -> 0x42C850).  The two checks are exclusive alternatives,
+    // not nested.
     if (g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
         if (!g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->GetPermission(nMsgFrom, CGamePermission::LEADER)) {
             return FALSE;
-        } else {
-            if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
-                return FALSE;
-            }
+        }
+    } else {
+        if (nMsgFrom != g_pChitin->cNetwork.FindPlayerLocationByID(g_pChitin->cNetwork.GetHostPlayerID(), FALSE)) {
+            return FALSE;
         }
     }
 
@@ -2966,7 +2988,7 @@ BOOLEAN CBaldurMessage::sub_42E1B0(CString& sSendTo, SHORT nCharacterSlot, BOOLE
     if (bSendCharInfo == TRUE) {
         memcpy(pMessage + cnt, pStats, nStats);
         cnt += nStats;
-        delete pStats;
+        delete[] pStats;
 
         *reinterpret_cast<WORD*>(pMessage + cnt) = nAnimationId;
         cnt += sizeof(WORD);
@@ -2993,7 +3015,7 @@ BOOLEAN CBaldurMessage::sub_42E1B0(CString& sSendTo, SHORT nCharacterSlot, BOOLE
         }
         cnt += partyCreature.m_creatureSize;
 
-        delete pCreature;
+        delete[] pCreature;
 
         *reinterpret_cast<DWORD*>(pMessage + cnt) = nCustomBio;
         cnt += sizeof(DWORD);
@@ -3390,7 +3412,7 @@ BOOLEAN CBaldurMessage::DemandCharacterSlot(SHORT nCharacterSlot, BOOLEAN bDeman
             CBaldurMessage::MSG_SUBTYPE_PLAYERCHAR_DEMAND_REPLY,
             dwSize);
         OnDemandCharacterSlotReply(nPlayerSlot, pMessage, dwSize);
-        delete pMessage;
+        delete[] pMessage;
     }
 
     return TRUE;
@@ -3594,7 +3616,7 @@ BOOLEAN CBaldurMessage::DemandCharacterSlotReply(CString& sSendTo, SHORT nCharac
         }
         cnt += partyCreature.m_creatureSize;
 
-        delete pCreature;
+        delete[] pCreature;
 
         *reinterpret_cast<DWORD*>(pMessage + cnt) = nCustomBio;
         cnt += sizeof(DWORD);
@@ -3757,7 +3779,9 @@ BOOL CBaldurMessage::ObjectAdd(LONG localObjectID, BYTE nObjectType, BYTE* pObje
         + sizeof(DWORD)
         + dwObjectDataSize;
     pByteMessage = CreateBuffer(dwSize);
-    if (pByteMessage != NULL) {
+    // The exe bails on a NULL buffer (0x42FF04 `test ebx,ebx`,
+    // 0x42FF06 `je` to the FALSE tail) and proceeds on success.
+    if (pByteMessage == NULL) {
         return FALSE;
     }
 
@@ -4144,7 +4168,7 @@ BOOL CBaldurMessage::ObjectControl()
         pData,
         dwSize);
 
-    delete pData;
+    delete[] pData;
 
     // NOTE: The original's only epilogue zeroes EAX, so it answers FALSE even
     // after the broadcast (the callers ignore the value).
@@ -5400,7 +5424,10 @@ BOOLEAN CBaldurMessage::SendSignal(BYTE signalType, BYTE signalToSend)
 
     DestroyBuffer(pData);
 
-    return FALSE;
+    // exe 0x433519: `mov al, 1` -- SendSignal reports success unconditionally
+    // after the send (only the guard/NULL bails report failure, 0x433409 and
+    // 0x43344e `xor al, al`, which ours matches).
+    return TRUE;
 }
 
 // 0x433530
@@ -5495,7 +5522,7 @@ BOOLEAN CBaldurMessage::NonBlockingWaitForSignal(BYTE signalType, BYTE signalToW
             m_pnSignalType[m_nSignalQueueEnd] = nType;
             m_pnSignalData[m_nSignalQueueEnd] = nData;
             m_nSignalQueueEnd = (m_nSignalQueueEnd + 1) % m_nSignalQueueSize;
-            delete pData;
+            delete[] pData;
         }
     }
 
@@ -5650,7 +5677,7 @@ BOOLEAN CBaldurMessage::WaitForSignal(BYTE signalType, BYTE signalToWaitFor)
                 m_pnSignalData[m_nSignalQueueEnd] = pMessage[CNetwork::SPEC_MSG_HEADER_LENGTH + sizeof(BYTE)];
                 m_nSignalQueueEnd = (m_nSignalQueueEnd + 1) % m_nSignalQueueSize;
 
-                delete pMessage;
+                delete[] pMessage;
             } else {
                 g_pChitin->m_bDisplayStale = TRUE;
                 SleepEx(60, FALSE);
@@ -5752,7 +5779,8 @@ BOOLEAN CBaldurMessage::OnProgressBarStatus(INT nMsgFrom, BYTE* pMessage, DWORD 
     bTimeoutVisible = *reinterpret_cast<BOOLEAN*>(pMessage + nMsgPtr);
     nMsgPtr += sizeof(BOOLEAN);
 
-    nSecondsToTimeout = *reinterpret_cast<DWORD*>(pMessage + nMsgPtr);
+    // One byte (0x433D5A, widened at 0x433DDA) of the DWORD the sender writes.
+    nSecondsToTimeout = *reinterpret_cast<BYTE*>(pMessage + nMsgPtr);
     nMsgPtr += sizeof(DWORD);
 
     g_pChitin->cProgressBar.SetRemoteActionProgress(nSender, nActionProgress);
@@ -5870,7 +5898,7 @@ BOOLEAN CBaldurMessage::SendDialogRequestToServer(BOOLEAN bTestPermission)
 
     m_bDialogReplyReturned = FALSE;
 
-    delete pData;
+    delete[] pData;
 
     m_bDialogRequestPending = FALSE;
     return bValue;
@@ -7130,7 +7158,7 @@ BOOLEAN CBaldurMessage::OnReformPartyAnnounce(INT nMsgFrom, BYTE* pData, DWORD d
     }
 
     pWorld->m_bPausedBeforePickParty = pWorld->m_bPaused;
-    pWorld->TimerSynchronousUpdate();
+    pWorld->CheckEnableLeftPanel();
 
     return TRUE;
 }
@@ -8331,6 +8359,9 @@ BOOLEAN CBaldurMessage::SendJournalEntryChangeToServer(CString szText, BYTE nCha
     memcpy(pByteMessage + cnt, szText, nTextLength);
     cnt += nTextLength;
 
+    *reinterpret_cast<BYTE*>(pByteMessage + cnt) = nCharacter;
+    cnt += sizeof(BYTE);
+
     *reinterpret_cast<INT*>(pByteMessage + cnt) = nChapter;
     cnt += sizeof(INT);
 
@@ -8986,9 +9017,11 @@ BOOLEAN CBaldurMessage::OnDeleteAreaResult(INT nMsgFrom, BYTE* pByteMessage, DWO
 {
     (void)dwSize;
 
-    // The vote arrives at the host, which is running the poll.
+    // The vote arrives at the host, which is running the poll. The exe tests
+    // the host flag for zero (0x43b3b5 test al,al / 0x43b3b7 je 0x43b49e:
+    // bail iff m_bIsHost == 0, any nonzero value proceeds), not for ==1.
     if (!g_pChitin->cNetwork.m_bConnectionEstablished
-        || g_pChitin->cNetwork.m_bIsHost != TRUE) {
+        || g_pChitin->cNetwork.m_bIsHost == 0) {
         return FALSE;
     }
 
@@ -9543,7 +9576,10 @@ BOOLEAN CBaldurMessage::OnVersionServer(INT nMsgFrom, BYTE* pByteMessage, DWORD 
         CString sServerFrameRate;
 
         m_bVersionControlShutdown = TRUE;
-        m_nVersionControlShutdownReason = 2;
+        // The exe writes reason 3 here (0x43C1D7, `mov byte [esi+0xEE], 3`), distinct
+        // from the expansion arm's 2 (0x43C11F) -- the shutdown screens map 3 to
+        // strref 1614 (frame rate mismatch).
+        m_nVersionControlShutdownReason = 3;
 
         sServerFrameRate.Format("%d", nServerFrameRate);
         sClientFrameRate.Format("%d", CChitin::TIMER_UPDATES_PER_SECOND);
@@ -9611,7 +9647,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnResourceDemanded(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_MPSETTINGS,
@@ -9620,7 +9656,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnSettingsFullDemanded(nMsgFrom);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_PLAYERCHAR,
@@ -9629,7 +9665,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnUpdateDemandCharacterSlot(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_PLAYERCHAR,
@@ -9638,7 +9674,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnDemandCharacterSlot(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_SWAPITEM,
@@ -9647,7 +9683,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnSwapItemRequest(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_DIALOG,
@@ -9656,7 +9692,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnDialogRequestToServer(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_LEAVEAREALUA,
@@ -9665,7 +9701,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnLeaveAreaLuaRequestToServer(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_LEAVEAREANAME,
@@ -9674,7 +9710,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnLeaveAreaNameRequestToServer(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_MPSETTINGS,
@@ -9683,7 +9719,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnDemandSettingsNightmareMode(nMsgFrom);
-        delete pData;
+        delete[] pData;
     }
 
     pData = PollSpecificMessageType(MSG_TYPE_PLAYERCHAR,
@@ -9692,7 +9728,7 @@ void CBaldurMessage::HandleBlockingMessages()
         dwSize);
     if (pData != NULL) {
         OnDemandCharacterUpdate(nMsgFrom, pData, dwSize);
-        delete pData;
+        delete[] pData;
     }
 
     m_bInHandleBlockingMessages = FALSE;
@@ -9750,6 +9786,11 @@ BOOLEAN CBaldurMessage::GetGameSpyQueryInfo(CString& sResponse)
     // NOTE: Uninline.
     INT nChapter = g_pBaldurChitin->GetObjectGame()->GetCurrentChapter();
 
+    // 0x43C94D: a negative chapter counts as 0.
+    if (nChapter < 0) {
+        nChapter = 0;
+    }
+
     sResRef = "chapters";
     CList<DWORD, DWORD>* pList = g_pBaldurChitin->GetObjectGame()->GetRuleTables().GetChapterText(CResRef(sResRef), nChapter);
 
@@ -9784,7 +9825,7 @@ BOOLEAN CBaldurMessage::GetGameSpyQueryInfo(CString& sResponse)
     sMaxCharacters.Format("%d", CMultiplayerSettings::MAX_CHARACTERS);
 
     INT nNumPlayers = 0;
-    for (INT nPlayer = 0; nPlayer < CMultiplayerSettings::MAX_PLAYERS; nPlayer) {
+    for (INT nPlayer = 0; nPlayer < CMultiplayerSettings::MAX_PLAYERS; ++nPlayer) {
         if (g_pChitin->cNetwork.GetPlayerID(nPlayer) != 0) {
             nNumPlayers++;
         }
@@ -9877,7 +9918,7 @@ BOOLEAN CBaldurMessage::GetGameSpyQueryRules(CString& sResponse)
     sImportXP.Format("%d", (nImportingBitField & CMultiplayerSettings::IMPORT_EXPERIENCE) != 0);
     sImportItems.Format("%d", (nImportingBitField & CMultiplayerSettings::IMPORT_ITEMS) != 0);
 
-    for (BYTE nPermission = 0; nPermission < CGamePermission::TOTAL_PERMISSIONS; nPermission) {
+    for (BYTE nPermission = 0; nPermission < CGamePermission::TOTAL_PERMISSIONS; ++nPermission) {
         BOOLEAN bPermission = g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->GetPermission(-1, nPermission);
         switch (nPermission) {
         case 0:
@@ -9978,9 +10019,13 @@ BOOLEAN CBaldurMessage::GetGameSpyQueryPlayers(CString& sResponse)
             string.Format("\\player_%d\\%s\\team_%d\\%s\\race_%d\\%s\\class_%d\\%s\\level_%d\\%s",
                 nCharacters,
                 sName,
+                nCharacters,
                 sPlayerName,
+                nCharacters,
                 sRace,
+                nCharacters,
                 sClass,
+                nCharacters,
                 sLevel);
 
             sResponse += string;
@@ -10108,7 +10153,7 @@ BOOLEAN CBaldurMessage::DemandSettingsNightmareMode(BOOLEAN wait)
         g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nNightmareMode = pMessage[CNetwork::SPEC_MSG_HEADER_LENGTH];
     }
 
-    delete pMessage;
+    delete[] pMessage;
 
     return TRUE;
 }
@@ -10359,6 +10404,10 @@ SHORT CMessage::GetCommType()
     // __FILE__: .\Include\CMessage.h
     // __LINE__: 965
     UTIL_ASSERT(FALSE);
+    // The exe keeps the assert-fallback sentinel after the UtilAssert call
+    // (0x405156 mov ax, word ptr [0x848212], data 0xFFFF) for the callers
+    // that read the return when the assert path is stubbed out.
+    return static_cast<SHORT>(-1);
 }
 
 // 0x405160
@@ -10367,6 +10416,8 @@ BYTE CMessage::GetMsgType()
     // __FILE__: .\Include\CMessage.h
     // __LINE__: 966
     UTIL_ASSERT(FALSE);
+    // exe 0x405176 mov al, byte ptr [0x848214], data 0xFF.
+    return static_cast<BYTE>(-1);
 }
 
 // 0x405180
@@ -10375,6 +10426,8 @@ BYTE CMessage::GetMsgSubType()
     // __FILE__: .\Include\CMessage.h
     // __LINE__: 967
     UTIL_ASSERT(FALSE);
+    // exe 0x405196 mov al, byte ptr [0x848214], data 0xFF.
+    return static_cast<BYTE>(-1);
 }
 
 // 0x4051A0
@@ -10528,6 +10581,7 @@ BOOL CMessageHandler::ImportantMessage(BYTE* pData, DWORD dwSize)
     if (pData[CNetwork::SPEC_MSG_FLAG] == CNetwork::SPEC_MSG_FLAG_ENABLED
         && pData[CNetwork::SPEC_MSG_TYPE] == 67) {
         switch (pData[CNetwork::SPEC_MSG_SUBTYPE]) {
+        case 0: // exe 0x4F73F0: test al,al at 0x4F741A / je accept at 0x4F741C
         case 1:
         case 5:
         case 8:
@@ -11165,7 +11219,7 @@ void CMessageAnimationChange::Run()
         if (pSprite->GetObjectType() == CGameObject::TYPE_SPRITE) {
             pSprite->UnequipAll(TRUE);
             if (pSprite->GetArea() != NULL) {
-                if (pSprite->GetVertListType() != CGameObject::LIST_FLIGHT) {
+                if (pSprite->m_animation.GetListType() != CGameObject::LIST_FLIGHT) {
                     pSprite->GetArea()->m_search.RemoveObject(CPoint(pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX,
                                                                   pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY),
                         pSprite->GetAIType().m_nEnemyAlly,
@@ -11174,11 +11228,20 @@ void CMessageAnimationChange::Run()
                         pSprite->field_7430);
                 }
             }
-            pSprite->GetAnimation()->SetAnimationType(m_animationId,
+            // The sprite's animation type object is replaced wholesale: the
+            // old one is deleted and the factory's fresh allocation is kept
+            // (exe 0x4F9729 je guard, 0x4F972D/0x4F972F push 1 + vtable slot 0
+            // deleting dtor, 0x4F9734 call SetAnimationType 0x6A1800,
+            // 0x4F9739 mov [esi],eax store through &m_animation).
+            if (pSprite->m_animation.m_animation != NULL) {
+                delete pSprite->m_animation.m_animation;
+            }
+            pSprite->m_animation.m_animation = CGameAnimationType::SetAnimationType(
+                m_animationId,
                 pSprite->GetBaseStats()->m_colors,
                 pSprite->GetDirection());
             if (pSprite->GetArea() != NULL) {
-                if (pSprite->GetVertListType() != CGameObject::LIST_FLIGHT) {
+                if (pSprite->m_animation.GetListType() != CGameObject::LIST_FLIGHT) {
                     pSprite->GetArea()->m_search.AddObject(CPoint(pSprite->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX,
                                                                pSprite->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY),
                         pSprite->GetAIType().m_nEnemyAlly,
@@ -11893,7 +11956,7 @@ BYTE CMessageClearGroupSlot::GetMsgType()
 // 0x4F52C0
 BYTE CMessageClearGroupSlot::GetMsgSubType()
 {
-    return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_CLEAR_DIALOG_ACTIONS;
+    return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_CLEAR_GROUP_SLOT;
 }
 
 // 0x4F9FD0
@@ -12080,8 +12143,13 @@ void CMessageClearTriggers::Run()
 CMessageColorChange::CMessageColorChange(BYTE* colors, LONG caller, LONG target)
     : CMessage(caller, target)
 {
-    for (int index = 0; index < 7; index++) {
-        m_colors[index] = colors[index];
+    // Vanilla skips the copy for a NULL colors pointer (`test esi,esi`
+    // 0x4F530F, `je` 0x4F531D); found by emu case c4f5300 set2 (ours
+    // faulted on the unmapped read).
+    if (colors != NULL) {
+        for (int index = 0; index < 7; index++) {
+            m_colors[index] = colors[index];
+        }
     }
 }
 
@@ -12339,6 +12407,10 @@ void CMessageColorReset::Run()
                 pSprite->GetAnimation()->SetColorRange(index, colors[index]);
             }
 
+            // DEVIATION: the exe runs an eighth slot (0x4FA8F8 `cmp esi,8`) with
+            // the byte after m_colors. CVidPalette::SetRange would store it
+            // past the end of m_rangeColors[7]; the palette entries it fills
+            // are recomputed afterwards.
             // NOTE: Uninline.
             pSprite->GetAnimation()->ClearColorEffectsAll();
         }
@@ -12746,7 +12818,7 @@ CMessageContainerItems::~CMessageContainerItems()
     }
 
     if (m_pItems != NULL) {
-        delete m_pItems;
+        delete[] m_pItems;
     }
 }
 
@@ -12927,7 +12999,10 @@ void CMessageContainerItems::Run()
 
     if (rc == CGameObjectArray::SUCCESS) {
         SHORT maxcnt = max(m_nItems, pContainer->m_lstItems.GetCount());
-        for (SHORT cnt = 0; cnt < m_nItems; cnt++) {
+        // The original loops to maxcnt (exe guard `cmp si,[esp+0x14]` /
+        // jl at 0x4FBB0F): container slots [m_nItems, maxcnt) are
+        // cleared and their old items disposed too.
+        for (SHORT cnt = 0; cnt < maxcnt; cnt++) {
             CItem* oldItem = pContainer->GetItem(cnt);
             if (cnt < m_nItems) {
                 pContainer->SetItem(cnt, m_pItems[cnt]);
@@ -12935,7 +13010,11 @@ void CMessageContainerItems::Run()
                 pContainer->SetItem(cnt, NULL);
             }
 
-            if (oldItem != NULL && oldItem != m_pItems[cnt]) {
+            // The original compares against m_pItems[cnt] even for
+            // cnt >= m_nItems, past the array allocation (exe cmp at
+            // 0x4FBAF6); compare against NULL there instead.
+            CItem* curItem = (cnt < m_nItems) ? m_pItems[cnt] : NULL;
+            if (oldItem != NULL && oldItem != curItem) {
                 g_pBaldurChitin->GetObjectGame()->AddDisposableItem(oldItem);
             }
         }
@@ -12952,8 +13031,12 @@ void CMessageContainerItems::Run()
 CMessageColorUpdate::CMessageColorUpdate(CGameSprite* pSprite, LONG caller, LONG target)
     : CMessage(caller, target)
 {
-    m_appliedColorRanges = pSprite->GetDerivedStats()->m_appliedColorRanges;
-    m_appliedColorEffects = pSprite->GetDerivedStats()->m_appliedColorEffects;
+    // 0x4FA9C5/0x4FA9C9/0x4FA9D6: exe loads pSprite and tests it
+    // before either copy; NULL skips both operator= calls.
+    if (pSprite != NULL) {
+        m_appliedColorRanges = pSprite->GetDerivedStats()->m_appliedColorRanges;
+        m_appliedColorEffects = pSprite->GetDerivedStats()->m_appliedColorEffects;
+    }
 }
 
 // 0x4F69B0
@@ -13056,11 +13139,11 @@ void CMessageColorUpdate::MarshalMessage(BYTE** pData, DWORD* dwSize)
         cnt += effectSize;
 
         if (ranges != NULL) {
-            delete ranges;
+            delete[] ranges;
         }
 
         if (effects != NULL) {
-            delete effects;
+            delete[] effects;
         }
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
@@ -13485,6 +13568,86 @@ BYTE CMessageDisplayText::GetMsgSubType()
     // The original reads the subtype table byte at 0x84CEE7 (0x84CED7 + 16),
     // which holds 16.
     return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_DISPLAY_TEXT;
+}
+
+// 0x4FC170
+void CMessageDisplayText::MarshalMessage(BYTE** pData, DWORD* dwSize)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 8454
+    UTIL_ASSERT(pData != NULL && dwSize != NULL);
+
+    CGameObject* pObject;
+
+    BYTE rc;
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    // A target that is gone is no reason not to show the text (0x4FC230).
+    PLAYER_ID remotePlayerID = 0;
+    LONG remoteObjectID = CGameObjectArray::INVALID_INDEX;
+    if (rc == CGameObjectArray::SUCCESS) {
+        remotePlayerID = pObject->m_remotePlayerID;
+        remoteObjectID = pObject->m_remoteObjectID;
+
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+    }
+
+    *dwSize = sizeof(PLAYER_ID)
+        + sizeof(LONG)
+        + sizeof(SHORT);
+    *dwSize += m_name.GetLength() + sizeof(SHORT);
+    *dwSize += m_text.GetLength()
+        + sizeof(COLORREF)
+        + sizeof(COLORREF)
+        + sizeof(LONG)
+        + sizeof(BOOLEAN);
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 8484
+    UTIL_ASSERT(*dwSize <= STATICBUFFERSIZE);
+
+    DWORD cnt = 0;
+
+    *reinterpret_cast<PLAYER_ID*>(*pData + cnt) = remotePlayerID;
+    cnt += sizeof(PLAYER_ID);
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = remoteObjectID;
+    cnt += sizeof(LONG);
+
+    *reinterpret_cast<SHORT*>(*pData + cnt) = static_cast<SHORT>(m_name.GetLength());
+    cnt += sizeof(SHORT);
+
+    memcpy(*pData + cnt, static_cast<LPCTSTR>(m_name), m_name.GetLength());
+    cnt += m_name.GetLength();
+
+    *reinterpret_cast<SHORT*>(*pData + cnt) = static_cast<SHORT>(m_text.GetLength());
+    cnt += sizeof(SHORT);
+
+    memcpy(*pData + cnt, static_cast<LPCTSTR>(m_text), m_text.GetLength());
+    cnt += m_text.GetLength();
+
+    *reinterpret_cast<COLORREF*>(*pData + cnt) = m_nameColor;
+    cnt += sizeof(COLORREF);
+
+    *reinterpret_cast<COLORREF*>(*pData + cnt) = m_textColor;
+    cnt += sizeof(COLORREF);
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = m_marker;
+    cnt += sizeof(LONG);
+
+    *reinterpret_cast<BOOLEAN*>(*pData + cnt) = m_moveToTop;
+    cnt += sizeof(BOOLEAN);
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 8535
+    UTIL_ASSERT(cnt == *dwSize);
 }
 
 // 0x4FC390
@@ -14022,6 +14185,8 @@ BOOL CMessageDoorStatus::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
         return FALSE;
     }
+
+    m_targetId = localObjectID;
 
     m_bOpen = *reinterpret_cast<BOOLEAN*>(pData + cnt);
     cnt += sizeof(BOOLEAN);
@@ -14580,9 +14745,9 @@ BOOL CMessageDropPath::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 9733
-    UTIL_ASSERT(pData != NULL);
-
     DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
+    DWORD dwTargetSize = cnt + sizeof(PLAYER_ID) + sizeof(LONG);
+    UTIL_ASSERT(pData != NULL && dwSize == dwTargetSize);
 
     PLAYER_ID remotePlayerID = *reinterpret_cast<PLAYER_ID*>(pData + cnt);
     cnt += sizeof(PLAYER_ID);
@@ -15989,10 +16154,13 @@ BOOL CMessagePlaySoundRef::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     m_cResSound = CString(reinterpret_cast<char*>(pData + cnt), stringLen);
     cnt += stringLen;
 
-    m_nChannel = *reinterpret_cast<BYTE*>(pData + cnt) == TRUE;
+    // exe 0x503804-0x503808 / 0x50380B-0x503817 store the wire bytes RAW
+    // (`mov al,[ebx+ebp]` -> `mov byte ptr [esi+0x14],al`; same for +0x15) --
+    // no `== TRUE` fold (emu c5036e0 set2/set3/set5: 0x51/0x55 etc. kept verbatim).
+    m_nChannel = *reinterpret_cast<BYTE*>(pData + cnt);
     cnt += sizeof(BYTE);
 
-    m_bPositioned = *reinterpret_cast<BOOLEAN*>(pData + cnt) == TRUE;
+    m_bPositioned = *reinterpret_cast<BOOLEAN*>(pData + cnt);
     cnt += sizeof(BOOLEAN);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
@@ -16563,12 +16731,16 @@ BOOL CMessageReputationChange::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     LONG remoteObjectID = *reinterpret_cast<LONG*>(pData + cnt);
     cnt += sizeof(LONG);
 
+    // 0x504B60: Find failure skips ONLY the m_targetId store
+    // (jne 0x504BC4); m_deltaRep is written unconditionally
+    // (mov word ptr [ebx+0xc], cx at 0x504BD3) and the function
+    // returns TRUE unconditionally (mov eax, 1 / ret 8 at 0x504BF3 --
+    // there is no FALSE path).  Run() never reads m_targetId, so the
+    // rep change applies even when the sender sprite is gone.
     LONG localObjectID;
-    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
-        return FALSE;
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
+        m_targetId = localObjectID;
     }
-
-    m_targetId = localObjectID;
 
     m_deltaRep = *reinterpret_cast<SHORT*>(pData + cnt);
     cnt += sizeof(SHORT);
@@ -16662,16 +16834,22 @@ BOOL CMessageScreenShake::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 
     DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
 
-    m_duration = *reinterpret_cast<WORD*>(*pData + cnt);
+    // 0x5050C0: all four reads are plain pData-relative
+    // (mov cx, word ptr [eax + edi] at 0x5050E9 with edi = pData;
+    // stores at 0x5050F0 / 0x5050F8 / 0x5050FF / 0x50510D).  The
+    // rebuild previously deref'd pData first (*pData + cnt), reading
+    // a WORD at address (first payload byte + 3) -- a wild near-null
+    // read on any screen-shake message.
+    m_duration = *reinterpret_cast<WORD*>(pData + cnt);
     cnt += sizeof(WORD);
 
-    m_magnitudeX = *reinterpret_cast<CHAR*>(*pData + cnt);
+    m_magnitudeX = *reinterpret_cast<CHAR*>(pData + cnt);
     cnt += sizeof(CHAR);
 
-    m_magnitudeY = *reinterpret_cast<CHAR*>(*pData + cnt);
+    m_magnitudeY = *reinterpret_cast<CHAR*>(pData + cnt);
     cnt += sizeof(CHAR);
 
-    m_bOverride = *reinterpret_cast<BOOLEAN*>(*pData + cnt);
+    m_bOverride = *reinterpret_cast<BOOLEAN*>(pData + cnt);
     cnt += sizeof(BOOLEAN);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
@@ -16686,7 +16864,7 @@ void CMessageScreenShake::Run()
 {
     if (g_pBaldurChitin->GetObjectGame()->GetOptions()->m_bAllScreenShake) {
         if (m_bOverride
-            || g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->m_bScreenShake) {
+            || !g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->m_bScreenShake) {
             g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->SetScreenShake(TRUE,
                 m_duration,
                 CPoint(m_magnitudeX, m_magnitudeY));
@@ -17352,7 +17530,9 @@ BOOL CMessageSetDirection::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 {
     // __FILE__: C17408Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 16631
-    UTIL_ASSERT(pData != NULL);
+    UTIL_ASSERT(pData != NULL &&
+                dwSize == CNetwork::SPEC_MSG_HEADER_LENGTH +
+                              sizeof(PLAYER_ID) + 3 * sizeof(LONG));
 
     DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
 
@@ -17416,10 +17596,10 @@ CMessageSetDrawPoly::CMessageSetDrawPoly(SHORT time, LONG caller, LONG target)
     m_time = time;
 }
 
-// 0x453510
+// 0x4536E0
 SHORT CMessageSetDrawPoly::GetCommType()
 {
-    return BROADCAST;
+    return BROADCAST_FORCED_OTHERS;
 }
 
 // 0x40A0E0
@@ -18643,7 +18823,7 @@ CMessageSetPath::CMessageSetPath(LONG position, LONG* pPath, SHORT nPath, SHORT 
 CMessageSetPath::~CMessageSetPath()
 {
     if (m_pPath != NULL) {
-        delete m_pPath;
+        delete[] m_pPath;
     }
 }
 
@@ -18663,6 +18843,90 @@ BYTE CMessageSetPath::GetMsgType()
 BYTE CMessageSetPath::GetMsgSubType()
 {
     return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_SET_PATH;
+}
+
+// 0x508120
+void CMessageSetPath::MarshalMessage(BYTE** pData, DWORD* dwSize)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 19169
+    UTIL_ASSERT(pData != NULL && dwSize != NULL);
+
+    CGameObject* pObject;
+
+    BYTE rc;
+    do {
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        *dwSize = 0;
+        return;
+    }
+
+    PLAYER_ID remotePlayerID = pObject->m_remotePlayerID;
+    LONG remoteObjectID = pObject->m_remoteObjectID;
+    BYTE nAreaLength = static_cast<BYTE>(m_sAreaString.GetLength());
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    *dwSize = sizeof(PLAYER_ID)
+        + sizeof(LONG)
+        + sizeof(BYTE)
+        + nAreaLength
+        + sizeof(LONG)
+        + sizeof(SHORT)
+        + sizeof(SHORT)
+        + sizeof(LONG)
+        + sizeof(LONG);
+    *dwSize += sizeof(LONG) * m_nPath;
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 19198
+    UTIL_ASSERT(*dwSize <= STATICBUFFERSIZE);
+
+    DWORD cnt = 0;
+
+    *reinterpret_cast<PLAYER_ID*>(*pData + cnt) = remotePlayerID;
+    cnt += sizeof(PLAYER_ID);
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = remoteObjectID;
+    cnt += sizeof(LONG);
+
+    *reinterpret_cast<BYTE*>(*pData + cnt) = nAreaLength;
+    cnt += sizeof(BYTE);
+
+    memcpy(*pData + cnt, static_cast<LPCTSTR>(m_sAreaString), nAreaLength);
+    cnt += nAreaLength;
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = m_position;
+    cnt += sizeof(LONG);
+
+    *reinterpret_cast<SHORT*>(*pData + cnt) = m_nPath;
+    cnt += sizeof(SHORT);
+
+    *reinterpret_cast<SHORT*>(*pData + cnt) = m_currPath;
+    cnt += sizeof(SHORT);
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = m_currDest.x;
+    cnt += sizeof(LONG);
+
+    *reinterpret_cast<LONG*>(*pData + cnt) = m_currDest.y;
+    cnt += sizeof(LONG);
+
+    if (m_nPath > 0) {
+        memcpy(*pData + cnt, m_pPath, sizeof(LONG) * m_nPath);
+        cnt += sizeof(LONG) * m_nPath;
+    }
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
+    // __LINE__: 19244
+    UTIL_ASSERT(cnt == *dwSize);
 }
 
 // 0x508320
@@ -18858,15 +19122,16 @@ BOOL CMessageSetSequence::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     LONG remoteObjectID = *reinterpret_cast<LONG*>(pData + cnt);
     cnt += sizeof(LONG);
 
+    // NOTE: Stored before the lookup, as the original (0x50883C).
+    m_sequence = *reinterpret_cast<BYTE*>(pData + cnt);
+    cnt += sizeof(BYTE);
+
     LONG localObjectID;
     if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
         return FALSE;
     }
 
     m_targetId = localObjectID;
-
-    m_sequence = *reinterpret_cast<BYTE*>(pData + cnt);
-    cnt += sizeof(BYTE);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 19600
@@ -20199,7 +20464,7 @@ CMessageSpriteUpdate::CMessageSpriteUpdate(CGameSprite* pSprite, LONG caller, LO
             m_currPath = pSprite->m_currPath;
             if (pSprite->m_pPath == NULL) {
                 m_nPath = 0;
-                m_currPath;
+                m_currPath = 0;
             }
             if (m_nPath > 0) {
                 m_pPath = new LONG[m_nPath];
@@ -20218,11 +20483,11 @@ CMessageSpriteUpdate::CMessageSpriteUpdate(CGameSprite* pSprite, LONG caller, LO
 CMessageSpriteUpdate::~CMessageSpriteUpdate()
 {
     if (m_pPath != NULL) {
-        delete m_pPath;
+        delete[] m_pPath;
     }
 
     if (field_76 != NULL) {
-        delete field_76;
+        delete[] static_cast<LONG*>(field_76);
     }
 }
 
@@ -22135,9 +22400,15 @@ void CMessageTriggerStatus::Run()
     } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
     if (rc == CGameObjectArray::SUCCESS) {
-        pTrigger->m_dwFlags = m_dwFlags;
-        pTrigger->m_trapActivated = m_trapActivated;
-        pTrigger->m_trapDetected = m_trapDetected;
+        // DEVIATION: The door and the container send this message for their
+        // own trap as well (0x486A44, 0x47CD76), and the original writes the
+        // trigger's fields over whatever they keep there (a door's search
+        // square pointer). Their own status message carries the same values.
+        if (pTrigger->m_objectType == CGameObject::TYPE_TRIGGER) {
+            pTrigger->m_dwFlags = m_dwFlags;
+            pTrigger->m_trapActivated = m_trapActivated;
+            pTrigger->m_trapDetected = m_trapDetected;
+        }
 
         g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_targetId,
             CGameObjectArray::THREAD_ASYNCH,
@@ -22247,9 +22518,8 @@ BOOL CMessageUnlock::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     m_dwFlags = *reinterpret_cast<DWORD*>(pData + cnt);
     cnt += sizeof(DWORD);
 
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
-    // __LINE__: 22651
-    UTIL_ASSERT(cnt == dwSize);
+    // NOTE: The exe (0x5109C4 hit path, 0x5109CD miss path) never re-reads
+    // dwSize after the pData guard at 0x51096D -- no trailing size assert.
 
     return TRUE;
 }
@@ -23946,7 +24216,11 @@ void CMessage90::Run()
 
     if (rc == CGameObjectArray::SUCCESS) {
         if (pObject->GetObjectType() == CGameObject::TYPE_SPRITE) {
-            static_cast<CGameSprite*>(pObject)->sub_75F3D0(field_C);
+            // Only the low byte of field_C reaches sub_75F3D0 (exe
+            // 0x513486 xor ecx,ecx / 0x513488 mov cl,[esi+0xC] before the
+            // 0x513490 call 0x75F3D0 -- the callee reads the param as a
+            // byte, 0x75F3EF mov al,[esp+0x20]).
+            static_cast<CGameSprite*>(pObject)->sub_75F3D0(field_C & 0xFF);
         }
 
         g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_targetId,
@@ -24323,6 +24597,10 @@ void CMessageMoveGlobal::MarshalMessage(BYTE** pData, DWORD* dwSize)
         *reinterpret_cast<BYTE*>(*pData + cnt) = nAreaLength;
         cnt += sizeof(BYTE);
 
+        // DEVIATION: The original copies nAreaLength bytes from the CString
+        // object itself (`lea esi, [ebx+0xC]` at 0x508E7A), so it sends the
+        // name's address and part of m_ptStart. Ours sends the name, which
+        // is what UnmarshalMessage reads.
         memcpy(*pData + cnt, m_sArea, nAreaLength);
         cnt += nAreaLength;
 
@@ -24487,7 +24765,8 @@ BOOL CMessageSpawnPtActivate::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 21564
-    UTIL_ASSERT(pData != NULL);
+    UTIL_ASSERT(pData != NULL && dwSize == CNetwork::SPEC_MSG_HEADER_LENGTH
+        + sizeof(PLAYER_ID) + sizeof(LONG) + sizeof(BOOLEAN));
 
     DWORD cnt = CNetwork::SPEC_MSG_HEADER_LENGTH;
 
@@ -24498,12 +24777,11 @@ BOOL CMessageSpawnPtActivate::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     cnt += sizeof(LONG);
 
     LONG localObjectID;
-    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
-        m_targetId = localObjectID;
-    } else {
-        m_targetId = CGameObjectArray::INVALID_INDEX;
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
+        return FALSE;
     }
 
+    m_targetId = localObjectID;
     m_bActivate = *reinterpret_cast<BOOLEAN*>(pData + cnt);
     cnt += sizeof(BOOLEAN);
 
@@ -24633,11 +24911,13 @@ BOOL CMessageSpawnPtSpawn::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     cnt += sizeof(LONG);
 
     LONG localObjectID;
-    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
-        m_targetId = localObjectID;
-    } else {
-        m_targetId = CGameObjectArray::INVALID_INDEX;
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
+        // Vanilla bails on a Find miss without storing anything (0x50B0ED
+        // cmp eax,1, 0x50B0F0 jne 0x50B117, xor eax,eax at 0x50B119): no
+        // INVALID_INDEX fallback, points untouched, return FALSE.
+        return FALSE;
     }
+    m_targetId = localObjectID;
 
     m_ptFacingTowards.x = *reinterpret_cast<LONG*>(pData + cnt);
     cnt += sizeof(LONG);
@@ -24683,10 +24963,10 @@ CMessageStaticStart::CMessageStaticStart(BOOLEAN bStart, LONG caller, LONG targe
     m_bStart = bStart;
 }
 
-// 0x43E170
+// 0x453510
 SHORT CMessageStaticStart::GetCommType()
 {
-    return BROADCAST_FORCED;
+    return BROADCAST;
 }
 
 // 0x40A0E0
@@ -24720,17 +25000,20 @@ void CMessageStaticStart::MarshalMessage(BYTE** pData, DWORD* dwSize)
             INFINITE);
     } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
-    if (rc == CGameObjectArray::SUCCESS) {
-        remotePlayerID = pObject->m_remotePlayerID;
-        remoteObjectID = pObject->m_remoteObjectID;
-
-        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
-            CGameObjectArray::THREAD_ASYNCH,
-            INFINITE);
-    } else {
-        remotePlayerID = 0;
-        remoteObjectID = CGameObjectArray::INVALID_INDEX;
+    // exe 0x50F68D-0x50F69E: rc != SUCCESS -> *dwSize = 0 and return
+    // (no ReleaseShare, no wire writes; same shape as SpawnPtSpawn/
+    // StartFollow/StartScroll MarshalMessage)
+    if (rc != CGameObjectArray::SUCCESS) {
+        *dwSize = 0;
+        return;
     }
+
+    remotePlayerID = pObject->m_remotePlayerID;
+    remoteObjectID = pObject->m_remoteObjectID;
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
 
     *dwSize = sizeof(PLAYER_ID)
         + sizeof(LONG)
@@ -24770,11 +25053,14 @@ BOOL CMessageStaticStart::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     cnt += sizeof(LONG);
 
     LONG localObjectID;
-    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) == TRUE) {
-        m_targetId = localObjectID;
-    } else {
-        m_targetId = CGameObjectArray::INVALID_INDEX;
+    if (g_pBaldurChitin->GetObjectGame()->GetRemoteObjectArray()->Find(remotePlayerID, remoteObjectID, localObjectID) != TRUE) {
+        // exe: cmp eax,1 / jne -> xor eax,eax / ret 8 at 0x50F779-0x50F79D:
+        // no m_targetId store and no m_bStart read on this path, and the
+        // call returns FALSE (not INVALID_INDEX).
+        return FALSE;
     }
+
+    m_targetId = localObjectID;
 
     m_bStart = *reinterpret_cast<BOOLEAN*>(pData + cnt);
     cnt += sizeof(BOOLEAN);
@@ -25057,13 +25343,17 @@ BOOL CMessageStoreRemoveItem::UnmarshalMessage(BYTE* pData, DWORD dwSize)
     m_itemId = pData + cnt;
     cnt += RESREF_SIZE;
 
-    field_1C = *reinterpret_cast<int*>(pData + cnt);
+    // exe reads one zero-extended byte per field, not a dword: xor ecx,ecx /
+    // mov cl,[esi+ebx] / mov [edi+1Ch],ecx at 0x5103C7/0x5103C9/0x5103D3, and the
+    // same shape for field_20 (0x5103CF/0x5103D6/0x5103D9) and field_24
+    // (0x5103D1/0x5103DC/0x5103E0). cnt still advances 4 per field.
+    field_1C = *reinterpret_cast<BYTE*>(pData + cnt);
     cnt += sizeof(int);
 
-    field_20 = *reinterpret_cast<int*>(pData + cnt);
+    field_20 = *reinterpret_cast<BYTE*>(pData + cnt);
     cnt += sizeof(int);
 
-    field_24 = *reinterpret_cast<int*>(pData + cnt);
+    field_24 = *reinterpret_cast<BYTE*>(pData + cnt);
     cnt += sizeof(int);
 
     // NOTE: Missing trailing guard.
@@ -25320,6 +25610,7 @@ void CMessageFamiliarRemoveResRef::MarshalMessage(BYTE** pData, DWORD* dwSize)
     DWORD cnt = 0;
 
     memcpy(*pData + cnt, m_resRef.GetResRef(), RESREF_SIZE);
+    cnt += RESREF_SIZE;
 
     *reinterpret_cast<BYTE*>(*pData + cnt) = m_nAlignment;
     cnt += sizeof(BYTE);
@@ -25371,7 +25662,11 @@ void CMessageFamiliarRemoveResRef::Run()
 CMessageFireProjectile::CMessageFireProjectile(WORD projectileType, LONG projectileTargetId, const CPoint& projectileTarget, LONG height, LONG caller, LONG target, unsigned char a7)
     : CMessage(caller, target)
 {
-    m_projectileType = projectileType;
+    // Matches the exe: the stored word is projectileType + 1 (inc ecx
+    // at 0x500481, word store at 0x500489; callers push the raw type,
+    // e.g. 0x1015 at 0x586E4D, and the SpellHitEffectSecondaryProjectile
+    // ctor 0x500960 has the same inc).
+    m_projectileType = projectileType + 1;
     m_projectileTargetId = projectileTargetId;
     m_projectileTarget = projectileTarget;
     m_height = height;
@@ -26637,6 +26932,12 @@ BYTE CMessage97::GetMsgType()
     return CBaldurMessage::MSG_TYPE_CMESSAGE;
 }
 
+// 0x4F6C80
+BYTE CMessage97::GetMsgSubType()
+{
+    return 97;
+}
+
 // 0x513F00
 void CMessage97::MarshalMessage(BYTE** pData, DWORD* dwSize)
 {
@@ -26855,7 +27156,10 @@ void CMessageChapterDone::Run()
 // -----------------------------------------------------------------------------
 
 // 0x4F6C10
-CMessageSetProtagonist::CMessageSetProtagonist(LONG nId, LONG caller, LONG target)
+// exe 0x4F6C10: first declared arg -> m_sourceId (+8, store at 0x4F6C1A),
+// second -> m_targetId (+4, 0x4F6C21), third -> m_nId (+0xC, 0x4F6C2A);
+// the parameter order below is the exe's, not (nId, caller, target).
+CMessageSetProtagonist::CMessageSetProtagonist(LONG caller, LONG target, LONG nId)
     : CMessage(caller, target)
 {
     m_nId = nId;
@@ -26969,8 +27273,9 @@ void CMessageSetProtagonist::Run()
     CGameObject* pObject;
 
     BYTE rc;
+    // exe 0x513c29/0x513c9b: the deny pair, not the share pair
     do {
-        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(m_targetId,
             CGameObjectArray::THREAD_ASYNCH,
             reinterpret_cast<CGameObject**>(&pObject),
             INFINITE);
@@ -26981,7 +27286,7 @@ void CMessageSetProtagonist::Run()
             g_pBaldurChitin->GetObjectGame()->SetProtagonist(m_nId);
         }
 
-        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_targetId,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
     }
@@ -26990,7 +27295,10 @@ void CMessageSetProtagonist::Run()
 // -----------------------------------------------------------------------------
 
 // 0x4F6C30
-CMessageStartCombatMusic::CMessageStartCombatMusic(int slot, LONG caller, LONG target)
+// exe 0x4F6C30: same store map as CMessageSetProtagonist (caller -> +8 at
+// 0x4F6C3A, target -> +4 at 0x4F6C41, slot -> +0xC at 0x4F6C4A), so the
+// declared order is (caller, target, slot).
+CMessageStartCombatMusic::CMessageStartCombatMusic(LONG caller, LONG target, int slot)
     : CMessage(caller, target)
 {
     m_slot = slot;
@@ -27041,7 +27349,7 @@ void CMessageStartCombatMusic::MarshalMessage(BYTE** pData, DWORD* dwSize)
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
 
-        *dwSize = sizeof(PLAYER_ID) + sizeof(LONG);
+        *dwSize = sizeof(PLAYER_ID) + sizeof(LONG) + sizeof(int);
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
         // __LINE__: 29641
@@ -27882,7 +28190,7 @@ void CMessageWeaponImmumityUpdate::MarshalMessage(BYTE** pData, DWORD* dwSize)
         cnt += immunitySize;
 
         if (immunities != NULL) {
-            delete immunities;
+            delete[] immunities;
         }
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
@@ -27933,7 +28241,7 @@ void CMessageWeaponImmumityUpdate::Run()
 
     BYTE rc;
     do {
-        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(m_targetId,
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetDeny(m_targetId,
             CGameObjectArray::THREAD_ASYNCH,
             &pObject,
             INFINITE);
@@ -27945,7 +28253,7 @@ void CMessageWeaponImmumityUpdate::Run()
             pSprite->GetDerivedStats()->m_cImmunitiesWeapon = m_weaponImmunities;
         }
 
-        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(m_targetId,
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(m_targetId,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
     }
@@ -27984,6 +28292,12 @@ SHORT CMessageSpellLevelImmumityUpdate::GetCommType()
 BYTE CMessageSpellLevelImmumityUpdate::GetMsgType()
 {
     return CBaldurMessage::MSG_TYPE_CMESSAGE;
+}
+
+// 0x516D40
+BYTE CMessageSpellLevelImmumityUpdate::GetMsgSubType()
+{
+    return CBaldurMessage::MSG_SUBTYPE_CMESSAGE_SPELL_LEVEL_IMMUNITIES_UPDATE;
 }
 
 // 0x516D50
@@ -28645,7 +28959,9 @@ void CMessageToggleInterface::MarshalMessage(BYTE** pData, DWORD* dwSize)
     // __LINE__: 31130
     UTIL_ASSERT(pData != NULL && dwSize != NULL);
 
-    *dwSize = sizeof(BOOLEAN);
+    // 0x515810 increments the incoming count (uVar1 = *param_2;
+    // *param_2 = uVar1 + 1), it does not overwrite it.
+    *dwSize += sizeof(BOOLEAN);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 31135
@@ -28746,9 +29062,10 @@ void CMessage107::MarshalMessage(BYTE** pData, DWORD* dwSize)
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
 
+        // 0x515950 stores *dwSize = 9 (assert literal at 0x515A46): the
+        // wire is two dwords + one byte, not the CMessage120 13-byte sum.
         *dwSize = sizeof(PLAYER_ID)
             + sizeof(LONG)
-            + sizeof(PLAYER_ID)
             + sizeof(unsigned char);
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
@@ -28862,7 +29179,10 @@ void CMessageSetAreaExplored::MarshalMessage(BYTE** pData, DWORD* dwSize)
     // __LINE__: 31807
     UTIL_ASSERT(pData != NULL && dwSize != NULL);
 
-    *dwSize = sizeof(BOOLEAN);
+    // 0x516420 increments *dwSize (the trailing assert literal at
+    // 0x516470 compares 1 against incoming + 1): this Marshal APPENDS
+    // one byte, it does not overwrite the caller's running count.
+    *dwSize += sizeof(BOOLEAN);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 31812
@@ -28950,7 +29270,10 @@ void CMessageEndGame::MarshalMessage(BYTE** pData, DWORD* dwSize)
     // __LINE__: 31915
     UTIL_ASSERT(pData != NULL && dwSize != NULL);
 
-    *dwSize = sizeof(int) + sizeof(int);
+    // 0x516550 increments *dwSize (uVar1 = *param_2; *param_2 = uVar1 + 8;
+    // the trailing cmp compares 8 against incoming + 8): this Marshal
+    // APPENDS 8 bytes, it does not overwrite the caller's running count.
+    *dwSize += sizeof(int) + sizeof(int);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 31921
@@ -29119,7 +29442,7 @@ BOOL CMessageChangeStat::UnmarshalMessage(BYTE* pData, DWORD dwSize)
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
     // __LINE__: 32099
-    UTIL_ASSERT(pData != NULL);
+    UTIL_ASSERT(cnt == dwSize);
 
     return TRUE;
 }
@@ -30099,8 +30422,9 @@ void CMessagePickedDialogResponse::Run()
 
 // -----------------------------------------------------------------------------
 
-// 0x50A4D0
-// 0x45B890.  The exe writes m_sScope (0xC) then m_sName (0x10) via the
+// 0x45B890
+//
+// NOTE: The exe writes m_sScope (0xC) then m_sName (0x10) via the
 // CString copy ctor 0x7FCD07 and finally the four scalars; a0 is the NAME,
 // a1 the SCOPE.  Only 0x4F1A55/0x4F1B38 call it out-of-line; every other
 // exe site inlines this body.
@@ -30115,6 +30439,7 @@ CMessageSetVariable::CMessageSetVariable(const CString& sName, const CString& sS
     m_dwFlags = dwFlags;
 }
 
+// 0x50A4D0
 void CMessageSetVariable::MarshalMessage(BYTE** pData, DWORD* dwSize)
 {
     UTIL_ASSERT(pData != NULL && dwSize != NULL);
@@ -30842,7 +31167,7 @@ void CMessageProjectileImmumityUpdate::MarshalMessage(BYTE** pData, DWORD* dwSiz
         cnt += immunitySize;
 
         if (immunities != NULL) {
-            delete immunities;
+            delete[] immunities;
         }
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CMessage.cpp
@@ -31034,10 +31359,11 @@ void CMessageRemoveItem::Run()
 
             if ((m_slot - CGameSpriteEquipment::SLOT_WEAPON) / 2 == pSprite->m_nWeaponSet) {
                 pSprite->sub_726F20();
-            }
 
-            if (pGame->GetCharacterPortraitNum(pSprite->GetId()) == g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter()) {
-                pGame->GetButtonArray()->UpdateButtons();
+                // 0x5045A6 skips the button bar too for any other slot.
+                if (pGame->GetCharacterPortraitNum(pSprite->GetId()) == g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter()) {
+                    pGame->GetButtonArray()->UpdateButtons();
+                }
             }
         }
 

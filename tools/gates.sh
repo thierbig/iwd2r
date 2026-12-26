@@ -4,7 +4,7 @@
 # minutes. Linux presets always; the Windows builds with --windows.
 #
 #   tools/gates.sh [--base REV] [--windows] [--skip-clang] [--no-wait]
-#                  [--full] [--summary-fixture] [--worktree]
+#                  [--full] [--summary-fixture] [--worktree] [--landing]
 #                  [--require-game-data] [--require-complete-parity]
 #
 # --base is the evidence check's base (default: iwd2r/main, what CI's push
@@ -48,6 +48,18 @@
 # whether ccache was used (both Linux presets, when `command -v ccache`
 # succeeds). --summary-fixture runs two trivial steps and the summary (tests).
 # Exit status: 3 for --no-wait with the lock held, 4 when flock itself fails.
+# Landing priority: flock serves its waiters in no particular order, so a gate
+# that lands a branch on `first` could wait behind every worker's gate that
+# queued after it. --landing (or IWD2R_GATE_LANDING=1, what tools/wave.py's
+# close sets) marks such a gate: while it waits it holds a shared flock on
+# .gates.landing.lock beside the gate lock, and every other gate stands behind
+# that file -- it does not try for the gate lock while a landing gate waits,
+# and one that was already waiting and wins the gate lock anyway gives it
+# back (it checks the landing file for up to a second first). A running gate
+# is never interrupted: the landing gate takes the lock when the current
+# holder finishes. Landing gates among themselves stay unordered (the
+# driver's landing lock already lets only one land at a time). With --no-wait
+# a gate that would stand behind a waiting landing gate exits 3 as well.
 # Docs-only fast path: when --base is given and the branch changed no engine
 # input against it (may_skip below is an allow-list of the paths that none of
 # the engine build, ctest, the replay/scenario tests or the gate itself read;
@@ -63,6 +75,11 @@
 set -u
 cd "$(dirname "$0")/.."
 BASE=iwd2r/main; BASE_GIVEN=0; FULL=0; WINDOWS=0; CLANG=1; NOWAIT=0; DRYLOCK=; FIXTURE=0
+# A landing gate goes before the other waiting gates (header above). The
+# mark is not passed on: the steps run gates of their own (the tool tests),
+# and those are not landings.
+LANDING="${IWD2R_GATE_LANDING:-0}"
+unset IWD2R_GATE_LANDING
 # The pre-push preflight switches (header above): the env vars are the
 # defaults, the flags enable on top of them.
 WORKTREE="${IWD2R_GATE_WORKTREE:-0}"
@@ -75,6 +92,7 @@ while [ $# -gt 0 ]; do
         --windows) WINDOWS=1; shift ;;
         --skip-clang) CLANG=0; shift ;;
         --no-wait) NOWAIT=1; shift ;;
+        --landing) LANDING=1; shift ;;
         --dry-lock) DRYLOCK="$2"; shift 2 ;;
         --summary-fixture) FIXTURE=1; shift ;;
         --worktree) WORKTREE=1; shift ;;
@@ -89,11 +107,11 @@ WORKTREE_ARG=""
 # Whether a changed path MAY skip the engine steps: an allow-list, so anything
 # unknown (a root-level file, a new directory, CMakeUserPresets.json) runs the
 # full gate. tools/ is allowed except what the gate or the C++ tests read:
-# the gate itself (gates.sh, parity/), tools/dataview_rules.json (the C++
+# the gate itself (gates.sh, i686_compile.sh, parity/), tools/dataview_rules.json (the C++
 # tests), tools/check_evidence.py and tools/oracle.py.
 may_skip() {
     case "$1" in
-        tools/gates.sh|tools/parity/*|tools/dataview_rules.json|tools/check_evidence.py|tools/oracle.py) return 1 ;;
+        tools/gates.sh|tools/i686_compile.sh|tools/parity/*|tools/dataview_rules.json|tools/check_evidence.py|tools/oracle.py) return 1 ;;
         docs/*|.superpowers/*|.github/*|tools/*) return 0 ;;
         README.md|LICENSE.md|tests/test_tools.py) return 0 ;;
     esac
@@ -184,22 +202,74 @@ fi
 GATE_LOCK="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.gates.lock"
 command -v flock >/dev/null 2>&1 || { echo "gates: flock (util-linux) is missing; refusing to run without the gate lock" >&2; exit 4; }
 exec 9>>"$GATE_LOCK" || { echo "gates: cannot open $GATE_LOCK" >&2; exit 4; }
-# flock -n exits 77 (-E) only when the lock is held elsewhere; any other
-# failure is a real error and never lets the gate run unlocked.
-flock -n -E 77 9; lock_rc=$?
-if [ "$lock_rc" = 77 ]; then
-    holder=$(head -n 1 "$GATE_LOCK" 2>/dev/null)
-    if [ "$NOWAIT" = 1 ]; then
-        echo "gates: another gate holds $GATE_LOCK ($holder); not waiting (--no-wait)" >&2
-        exit 3
+# Where waiting landing gates announce themselves (header above); git-ignored
+# like the gate lock, for the same reason.
+LANDING_QUEUE="$(dirname "$GATE_LOCK")/.gates.landing.lock"
+exec 8>>"$LANDING_QUEUE" || { echo "gates: cannot open $LANDING_QUEUE" >&2; exit 4; }
+lock_failed() { echo "gates: flock failed on $1 (status $2)" >&2; exit 4; }
+WAIT_SAID=0
+# Takes the gate lock, waiting for it unless --no-wait. flock -n exits 77
+# (-E) only when the lock is held elsewhere; any other failure is a real
+# error and never lets the gate run unlocked. The waiting flock runs without
+# fd 8: an orphan of a killed gate must not keep a landing announced.
+take_gate_lock() {
+    local holder lock_rc
+    flock -n -E 77 9; lock_rc=$?
+    if [ "$lock_rc" = 77 ]; then
+        holder=$(head -n 1 "$GATE_LOCK" 2>/dev/null)
+        if [ "$NOWAIT" = 1 ]; then
+            echo "gates: another gate holds $GATE_LOCK ($holder); not waiting (--no-wait)" >&2
+            exit 3
+        fi
+        [ "$WAIT_SAID" = 1 ] || echo "gates: waiting for the gate lock $GATE_LOCK ($holder)" >&2
+        WAIT_SAID=1
+        flock 9 8>&-; lock_rc=$?
     fi
-    echo "gates: waiting for the gate lock $GATE_LOCK ($holder)" >&2
-    flock 9; lock_rc=$?
+    [ "$lock_rc" = 0 ] || lock_failed "$GATE_LOCK" "$lock_rc"
+}
+if [ "$LANDING" = 1 ]; then
+    # Announced (a shared lock: several landing gates may wait at once) from
+    # here until the gate lock is ours.
+    flock -s 8 9>&-; queue_rc=$?
+    [ "$queue_rc" = 0 ] || lock_failed "$LANDING_QUEUE" "$queue_rc"
+    take_gate_lock
+else
+    while :; do
+        # Stand behind the waiting landing gates: the exclusive lock comes
+        # only when none is announced. Other gates hold it for an instant
+        # each (below), hence the second of patience before saying so.
+        flock -w 1 -E 77 -x 8; queue_rc=$?
+        if [ "$queue_rc" = 77 ]; then
+            if [ "$NOWAIT" = 1 ]; then
+                echo "gates: a landing gate is waiting for $GATE_LOCK; not waiting (--no-wait)" >&2
+                exit 3
+            fi
+            echo "gates: waiting behind a landing gate ($LANDING_QUEUE)" >&2
+            flock -x 8 9>&-; queue_rc=$?
+        fi
+        [ "$queue_rc" = 0 ] || lock_failed "$LANDING_QUEUE" "$queue_rc"
+        # No landing gate can announce itself while fd 8 is held exclusively,
+        # so a free gate lock is ours to take.
+        flock -n -E 77 9; gate_rc=$?
+        flock -u 8
+        [ "$gate_rc" = 0 ] && break
+        [ "$gate_rc" = 77 ] || lock_failed "$GATE_LOCK" "$gate_rc"
+        take_gate_lock
+        # A landing gate may have announced itself during that wait, and
+        # flock may have served this gate first all the same: give the lock
+        # back and stand behind it.
+        flock -w 1 -E 77 -x 8; queue_rc=$?
+        if [ "$queue_rc" = 0 ]; then flock -u 8; break; fi
+        [ "$queue_rc" = 77 ] || lock_failed "$LANDING_QUEUE" "$queue_rc"
+        echo "gates: a landing gate is waiting; giving the gate lock back to it" >&2
+        flock -u 9
+    done
 fi
-[ "$lock_rc" = 0 ] || { echo "gates: flock failed on $GATE_LOCK (status $lock_rc)" >&2; exit 4; }
+exec 8>&-   # no longer announced (landing); nothing below needs the file
 # Record the holder for the messages above (the lock is on the inode, so
 # rewriting the file through its path keeps it).
-echo "held by pid $$ in $PWD since $(date -u +%FT%TZ)" > "$GATE_LOCK"
+if [ "$LANDING" = 1 ]; then gate_kind="landing gate, "; else gate_kind=""; fi
+echo "held by ${gate_kind}pid $$ in $PWD since $(date -u +%FT%TZ)" > "$GATE_LOCK"
 GATE_START=$SECONDS   # the total excludes the wait for the lock
 if [ -n "$DRYLOCK" ]; then sleep "$DRYLOCK" 9>&-; exit 0; fi
 export IWD2R_AUDIO=null SDL_AUDIO_DRIVER=dummy
@@ -306,6 +376,9 @@ linux_preset() {
 }
 gated_step "linux-gcc build and tests" linux_preset linux-gcc
 [ "$CLANG" = 1 ] && gated_step "linux-clang build and tests" linux_preset linux-clang
+# 32-bit Linux, compile only (tools/i686_compile.sh): the 32-bit layout pins
+# under GCC -m32 and libstdc++. Skips, passing, without a 32-bit toolchain.
+gated_step "linux-gcc-i686 compile" bash tools/i686_compile.sh
 step "tool tests" python3 -I tests/test_tools.py
 step "subsystem map" python3 -I tools/gen_map.py --check
 step "recovery status" python3 -I tools/re_status.py --check
@@ -335,7 +408,7 @@ emu_sweep_step() {
         return 0
     fi
     python3 -I tools/oracle.py emu 0x405E00 --build >/dev/null || return 1
-    python3 -I tools/emu/sweep.py
+    python3 -I tools/emu/sweep.py --jobs "${IWD2R_SWEEP_JOBS:-8}"
 }
 parity_step() {
     local exe

@@ -168,7 +168,7 @@ CASE = {
         'rsq_ours': ('map',
                      '?RemoveSignalsFromQueue@CBaldurMessage@@QAEEEE@Z'),
         'del': 0x7FC984,
-        'del_ours': ('map', '??3@YAXPAXI@Z'),
+        'del_ours': ('map', '??_V@YAXPAX@Z'),
         'cto_ours': ('map', '??0CString@@QAE@XZ'),
         'ctd': 0x7FCC1A,
         'ctd_ours': ('map', '??1CString@@QAE@XZ'),

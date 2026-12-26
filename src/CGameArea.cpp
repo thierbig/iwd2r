@@ -29,6 +29,7 @@
 #include "CUtil.h"
 #include "CVidPoly.h"
 #include "compat/marshal_ptr.h"
+#include "msvc_atol.h"
 #include "platform/replay.h"
 
 #include <vector>
@@ -388,9 +389,9 @@ BOOL CGameArea::CheckLOS(const CPoint& start, const CPoint& goal, const BYTE* te
         } else {
             deltaExact.x = -(1 << CGameSprite::EXACT_SCALE);
         }
-        deltaExact.y = ((goalSearch.y - startSearch.y) << CGameSprite::EXACT_SCALE) / abs(goalSearch.x - startSearch.x);
+        deltaExact.y = ((goalSearch.y - startSearch.y) * (1 << CGameSprite::EXACT_SCALE)) / abs(goalSearch.x - startSearch.x);
     } else {
-        deltaExact.x = ((goalSearch.x - startSearch.x) << CGameSprite::EXACT_SCALE) / abs(goalSearch.y - startSearch.y);
+        deltaExact.x = ((goalSearch.x - startSearch.x) * (1 << CGameSprite::EXACT_SCALE)) / abs(goalSearch.y - startSearch.y);
         if (goalSearch.y > startSearch.y) {
             deltaExact.y = 1 << CGameSprite::EXACT_SCALE;
         } else {
@@ -483,9 +484,9 @@ BOOL CGameArea::CheckWalkable(const CPoint& start, const CPoint& goal, const BYT
         } else {
             deltaExact.x = -(1 << CGameSprite::EXACT_SCALE);
         }
-        deltaExact.y = ((goalSearch.y - startSearch.y) << CGameSprite::EXACT_SCALE) / abs(goalSearch.x - startSearch.x);
+        deltaExact.y = ((goalSearch.y - startSearch.y) * (1 << CGameSprite::EXACT_SCALE)) / abs(goalSearch.x - startSearch.x);
     } else {
-        deltaExact.x = ((goalSearch.x - startSearch.x) << CGameSprite::EXACT_SCALE) / abs(goalSearch.y - startSearch.y);
+        deltaExact.x = ((goalSearch.x - startSearch.x) * (1 << CGameSprite::EXACT_SCALE)) / abs(goalSearch.y - startSearch.y);
         if (goalSearch.y > startSearch.y) {
             deltaExact.y = 1 << CGameSprite::EXACT_SCALE;
         } else {
@@ -546,8 +547,15 @@ LONG CGameArea::GetGroundPile(const CPoint& ptPos)
         if (rc == CGameObjectArray::SUCCESS) {
             if (pObject->GetObjectType() == CGameObject::TYPE_CONTAINER
                 && static_cast<CGameContainer*>(pObject)->m_containerType == 4) {
-                if (ptGridPos.x == pObject->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX
-                    && ptGridPos.y == pObject->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY) {
+                // 0x46AFD5-0x46B00E: the exe calls GetPos() twice
+                // unconditionally (0x46AFD7, 0x46AFEF) and compares both
+                // grid cells afterwards -- both loop bodies, not folded
+                // into the && as short-circuit operands.
+                int nPileGridX = pObject->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX;
+                int nPileGridY = pObject->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY;
+
+                if (ptGridPos.x == nPileGridX
+                    && ptGridPos.y == nPileGridY) {
                     iGroundPile = iObject;
 
                     m_pGame->GetObjectArray()->ReleaseShare(iObject,
@@ -577,8 +585,13 @@ LONG CGameArea::GetGroundPile(const CPoint& ptPos)
             if (rc == CGameObjectArray::SUCCESS) {
                 if (pObject->GetObjectType() == CGameObject::TYPE_CONTAINER
                     && static_cast<CGameContainer*>(pObject)->m_containerType == 4) {
-                    if (ptGridPos.x == pObject->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX
-                        && ptGridPos.y == pObject->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY) {
+                    // 0x46B0C2-0x46B0E5: same unconditional GetPos() pair
+                    // in the second loop (0x46B0C4, 0x46B0DC).
+                    int nPileGridX = pObject->GetPos().x / CPathSearch::GRID_SQUARE_SIZEX;
+                    int nPileGridY = pObject->GetPos().y / CPathSearch::GRID_SQUARE_SIZEY;
+
+                    if (ptGridPos.x == nPileGridX
+                        && ptGridPos.y == nPileGridY) {
                         iGroundPile = iObject;
 
                         m_pGame->GetObjectArray()->ReleaseShare(iObject,
@@ -724,7 +737,9 @@ LONG CGameArea::GetNearest(LONG startObject, const CAIObjectType& type, SHORT ra
         }
 
         INT xTarget = pTarget->GetPos().x;
-        LONG dy = (yStart - 4 * pTarget->GetPos().y / 3) * (yStart - 4 * pTarget->GetPos().y / 3);
+        // The squares wrap at 32 bits, as the exe's: an object far off the map.
+        DWORD nYDiff = yStart - 4 * pTarget->GetPos().y / 3;
+        LONG dy = static_cast<LONG>(nYDiff * nYDiff);
         if (dy >= nBest) {
             return FALSE;
         }
@@ -755,7 +770,8 @@ LONG CGameArea::GetNearest(LONG startObject, const CAIObjectType& type, SHORT ra
             return TRUE;
         }
 
-        LONG nDistance = (xStart - xTarget) * (xStart - xTarget) + dy;
+        DWORD nXDiff = xStart - xTarget;
+        LONG nDistance = static_cast<LONG>(nXDiff * nXDiff + dy);
         if (nNearest == 0) {
             if (nDistance < nBest) {
                 nBest = nDistance;
@@ -937,7 +953,9 @@ LONG CGameArea::sub_46BAD0(LONG startObject, const CAIObjectType& type, SHORT ra
         }
 
         INT xTarget = pTarget->GetPos().x;
-        LONG dy = (yStart - 4 * pTarget->GetPos().y / 3) * (yStart - 4 * pTarget->GetPos().y / 3);
+        // The squares wrap at 32 bits, as the exe's: an object far off the map.
+        DWORD nYDiff = yStart - 4 * pTarget->GetPos().y / 3;
+        LONG dy = static_cast<LONG>(nYDiff * nYDiff);
         if (dy >= nDistances[nNearest]) {
             return FALSE;
         }
@@ -967,7 +985,8 @@ LONG CGameArea::sub_46BAD0(LONG startObject, const CAIObjectType& type, SHORT ra
             return TRUE;
         }
 
-        LONG nDistance = (xStart - xTarget) * (xStart - xTarget) + dy;
+        DWORD nXDiff = xStart - xTarget;
+        LONG nDistance = static_cast<LONG>(nXDiff * nXDiff + dy);
         for (SHORT nIndex = 0; nIndex < nCount; nIndex++) {
             if (nDistance < nDistances[nIndex]) {
                 memmove(&nDistances[nIndex + 1], &nDistances[nIndex], (nNearest - nIndex) * sizeof(LONG));
@@ -1327,12 +1346,15 @@ void CGameArea::GetAllInRange(POSITION posVertList, const CPoint& center, const 
         }
 
         const CPoint& ptObject = pObject->GetPos();
-        LONG dy = (pt.y - 4 * ptObject.y / 3) * (pt.y - 4 * ptObject.y / 3);
+        // The squares wrap at 32 bits, as the exe's: an object far off the map.
+        DWORD nYDiff = pt.y - 4 * ptObject.y / 3;
+        LONG dy = static_cast<LONG>(nYDiff * nYDiff);
         if (dy >= range * range + 1) {
             return FALSE;
         }
 
-        if ((pt.x - ptObject.x) * (pt.x - ptObject.x) + dy < range * range + 1
+        DWORD nXDiff = pt.x - ptObject.x;
+        if (static_cast<LONG>(nXDiff * nXDiff + dy) < range * range + 1
             && pObject->GetAIType().OfType(type, checkForNonSprites, !checkForNonSprites)
             && (!lineOfSight
                 || CheckLOS(center, pObject->GetPos(), terrainTable, FALSE))
@@ -2253,8 +2275,8 @@ void CGameArea::AIUpdate()
                             || (m_nScrollState == 6 && x <= 0)
                             || (m_nScrollState == 4 && x >= m_cInfinity.nAreaX - m_cInfinity.rViewPort.Width() - 1)) {
                             g_pBaldurChitin->GetObjectCursor()->SetCursor(6, FALSE);
-                            g_pBaldurChitin->GetObjectCursor()->m_nDirection = 0;
-                            m_nScrollState = 4;
+                            g_pBaldurChitin->GetObjectCursor()->m_nDirection = 4;
+                            m_nScrollState = 9;
                         }
                     }
                 } else {
@@ -2697,7 +2719,9 @@ void CGameArea::AIUpdate()
 
                     if (m_nBattleSongCounter > 0) {
                         if (m_nCurrentSong != 3) {
+                            LONG nBattleSongCounter = m_nBattleSongCounter;
                             PlaySong(3, 0x2 | 0x1);
+                            m_nBattleSongCounter = nBattleSongCounter;
                         }
                     } else {
                         if ((m_header.m_flags & 0x4) == 0) {
@@ -2716,12 +2740,14 @@ void CGameArea::AIUpdate()
                         }
                     }
 
-                    if (g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsDay()) {
+                    if (g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsDay()
+                        && m_nCurrentSong == 1) {
                         PlaySong(-1, 0x4 | 0x2);
                         m_nCurrentSong = 0;
                         m_startedMusic = FALSE;
                         m_startedMusicCounter = 600;
-                    } else if (g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsNight()) {
+                    } else if (g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->IsNight()
+                        && m_nCurrentSong == 0) {
                         PlaySong(-1, 0x4 | 0x2);
                         m_nCurrentSong = 1;
                         m_startedMusic = FALSE;
@@ -2750,7 +2776,11 @@ void CGameArea::CompressTime(DWORD deltaTime)
                 CGameObjectArray::THREAD_ASYNCH,
                 &pObject,
                 INFINITE);
-        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+        // NOTE: Uninline. Exe retries SHARED only (0x46f792/0x46f798 flight
+        // and 0x46f827/0x46f82d sort, cmp al,[0x851870] je; DENIED falls
+        // through the SUCCESS cmp 0x46f79a/0x46f82f to the advance jne
+        // 0x46f7a0). Same shape in m_lVertSort and m_lVertSortBack.
+        } while (rc == CGameObjectArray::SHARED);
 
         if (rc == CGameObjectArray::SUCCESS) {
             // NOTE: Uninline.
@@ -2773,7 +2803,11 @@ void CGameArea::CompressTime(DWORD deltaTime)
                 CGameObjectArray::THREAD_ASYNCH,
                 &pObject,
                 INFINITE);
-        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+        // NOTE: Uninline. Exe retries SHARED only (0x46f792/0x46f798 flight
+        // and 0x46f827/0x46f82d sort, cmp al,[0x851870] je; DENIED falls
+        // through the SUCCESS cmp 0x46f79a/0x46f82f to the advance jne
+        // 0x46f7a0). Same shape in m_lVertSort and m_lVertSortBack.
+        } while (rc == CGameObjectArray::SHARED);
 
         if (rc == CGameObjectArray::SUCCESS) {
             // NOTE: Uninline.
@@ -2796,7 +2830,11 @@ void CGameArea::CompressTime(DWORD deltaTime)
                 CGameObjectArray::THREAD_ASYNCH,
                 &pObject,
                 INFINITE);
-        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+        // NOTE: Uninline. Exe retries SHARED only (0x46f792/0x46f798 flight
+        // and 0x46f827/0x46f82d sort, cmp al,[0x851870] je; DENIED falls
+        // through the SUCCESS cmp 0x46f79a/0x46f82f to the advance jne
+        // 0x46f7a0). Same shape in m_lVertSort and m_lVertSortBack.
+        } while (rc == CGameObjectArray::SHARED);
 
         if (rc == CGameObjectArray::SUCCESS) {
             // NOTE: Uninline.
@@ -2903,6 +2941,13 @@ void CGameArea::DebugDump(const CString& message, BOOLEAN bEchoToScreen)
         POSITION pos = m_entryPoints.GetHeadPosition();
         while (pos != NULL) {
             CAreaFileCharacterEntryPoint* pEntryPoint = m_entryPoints.GetNext(pos);
+            if (pEntryPoint == NULL) {
+                // exe 0x46FD98 cmp eax,ebx / 0x46FD9C je 0x46FDFA: an
+                // entry whose list-node data pointer is NULL is skipped
+                // (the cursor already advanced at 0x46FD9A) instead of
+                // echoed.
+                continue;
+            }
             sTemp.Format("    Entry Point: x=%d, y=%d, Scriptname=%.*s",
                 pEntryPoint->m_startX,
                 pEntryPoint->m_startY,
@@ -3363,7 +3408,7 @@ void CGameArea::ClearMarshal()
     }
 
     if (m_visibility.m_pDynamicHeight != NULL) {
-        delete m_visibility.m_pDynamicHeight;
+        delete[] m_visibility.m_pDynamicHeight;
         m_visibility.m_pDynamicHeight = NULL;
     }
 
@@ -3413,7 +3458,7 @@ int CGameArea::GetHeightOffset(const CPoint& pt, BYTE listType)
             nOffset = -7;
         }
 
-        if (nOffset == CGameObject::LIST_FRONT) {
+        if (listType == CGameObject::LIST_FRONT) {
             int index = (m_search.m_GridSquareDimensions.cx * (pt.y / 12) + pt.x / 16) / 2;
             if ((m_visibility.m_pDynamicHeight[index] & 0xF0) != 0) {
                 nOffset -= 7;
@@ -5097,7 +5142,7 @@ void CGameArea::SetListenPosition()
     }
 
     cnt = 0;
-    range = m_cInfinity.rViewPort.Width() / CVisibilityMap::SQUARE_SIZEX;
+    range = m_cInfinity.rViewPort.Height() / CVisibilityMap::SQUARE_SIZEY;
     ptCheck.x = m_cInfinity.nNewX + m_cInfinity.rViewPort.Width() / 2;
     ptCheck.y = m_cInfinity.nNewY + CVisibilityMap::SQUARE_SIZEY / 2;
     while (cnt < range) {
@@ -5108,6 +5153,9 @@ void CGameArea::SetListenPosition()
         ptCheck.y += CVisibilityMap::SQUARE_SIZEY;
         cnt++;
     }
+
+    // exe 0x4750bb: both scans miss -> still reports (-1, -1, 0)
+    g_pBaldurChitin->cSoundMixer.SetListenPosition(-1, -1, 0);
 }
 
 // 0x4750E0
@@ -5514,7 +5562,7 @@ void CGameArea::OnActionButtonClickGround(const CPoint& pt)
 
         if (m_search.GetLOSCost(CPoint(pt.x / CPathSearch::GRID_SQUARE_SIZEX, pt.y / CPathSearch::GRID_SQUARE_SIZEY), m_terrainTable, nTableIndex, FALSE) != CPathSearch::COST_IMPASSABLE) {
             BYTE nIconIndex = pGame->GetIconIndex();
-            if (nIconIndex != 20 && nIconIndex != -1) {
+            if (nIconIndex != 20 && nIconIndex != 255) {
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameArea.cpp
                 // __LINE__: 6200
                 UTIL_ASSERT(FALSE);
@@ -5622,8 +5670,11 @@ void CGameArea::OnFormationButtonDown(const CPoint& pt)
                     m_pGame->GetGroup()->GroupDrawMove(m_moveDest,
                         m_pGame->GetGameSave()->m_curFormation,
                         CPoint(-1, -1));
-                    m_groupMove = TRUE;
                 }
+                // exe 0x476781 jne 0x4767AD: cursor != 4 skips GroupDrawMove
+                // but still falls into the shared m_groupMove=1 store at
+                // 0x4767AE (only count == 0 exits at 0x4767D4 without it).
+                m_groupMove = TRUE;
             }
         } else {
             m_moveDest.x = -9;
@@ -5640,6 +5691,7 @@ void CGameArea::OnFormationButtonUp(const CPoint& pt)
     if (gameState == 0) {
         if (abs(m_moveDest.x - worldMousePoint.x) <= 8
             && abs(m_moveDest.y - worldMousePoint.y) <= 8
+            && worldMousePoint.x != -1
             && m_iPicked != CGameObjectArray::INVALID_INDEX) {
             CGameObject* pObject;
 
@@ -5998,7 +6050,9 @@ void CGameArea::OnLightningStrike()
                 CGameObjectArray::THREAD_ASYNCH,
                 &pObject,
                 INFINITE);
-        } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+            // 0x477502: retry only while SHARED (no DENIED arm -- exe GetDeny
+            // 0x599C70 never returns DENIED)
+        } while (rc == CGameObjectArray::SHARED);
 
         if (rc == CGameObjectArray::SUCCESS) {
             if (pObject->GetObjectType() == CGameObject::TYPE_SPRITE) {
@@ -6026,6 +6080,10 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
 
     g_pBaldurChitin->GetObjectGame()->BeginListManipulation(this);
     EnterCriticalSection(&field_1FC);
+
+    // DEVIATION: a tile pool swap asked for during the last frame, see
+    // CInfGame::WorldEngineActivated.
+    m_pGame->SwapPendingVRamPool();
 
     if (CCacheStatus::dword_8D0BA8) {
         CCacheStatus::dword_8D0BA8 = FALSE;
@@ -6196,7 +6254,8 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
                 int height = abs(m_selectSquare.Height());
 
                 CSize axes;
-                axes.cx = static_cast<LONG>(sqrt(width * width + (4 * height / 3) * (4 * height / 3)));
+                // The length is rounded to nearest (fadd 0.5 at 0x477D0B).
+                axes.cx = static_cast<LONG>(sqrt(static_cast<double>(width * width + (4 * height / 3) * (4 * height / 3))) + 0.5);
                 axes.cy = 3 * axes.cx / 4;
                 m_cInfinity.DrawEllipse(m_moveDest, axes, RGB(0, 255, 0));
             }
@@ -6317,7 +6376,7 @@ void CGameArea::SetApproachingDusk()
 // 0x478490
 void CGameArea::SetDawn(BYTE nIntensity, BOOLEAN bPlayDayNightMovie)
 {
-    m_sndAmbientDayVolume = static_cast<WORD>(nIntensity * m_headerSound.m_dayAmbientVolume / 256);
+    m_sndAmbientDayVolume = static_cast<WORD>(nIntensity * (m_headerSound.m_dayAmbientVolume & 0xFFFF) / 256);
     if (m_sndAmbientDay.IsSoundPlaying()) {
         m_sndAmbientDay.SetVolume(m_sndAmbientVolume * m_sndAmbientDayVolume / 100);
     } else {
@@ -6339,7 +6398,11 @@ void CGameArea::SetDawn(BYTE nIntensity, BOOLEAN bPlayDayNightMovie)
         }
     }
 
-    m_sndAmbientNightVolume = static_cast<WORD>(nIntensity * m_headerSound.m_nightAmbientVolume / 256);
+    // 0x478788-0x47879C: as in SetDusk the night volume is what the day leaves,
+    // (WORD)nightVol - (WORD)((n * nightVol) >> 8): the night ambient fades out
+    // as the dawn intensity rises.
+    m_sndAmbientNightVolume = static_cast<WORD>(static_cast<WORD>(m_headerSound.m_nightAmbientVolume)
+        - static_cast<WORD>((nIntensity * m_headerSound.m_nightAmbientVolume) >> 8));
     if (m_sndAmbientNight.IsSoundPlaying()) {
         m_sndAmbientNight.SetVolume(m_sndAmbientVolume * m_sndAmbientNightVolume / 100);
     } else {
@@ -6375,7 +6438,8 @@ void CGameArea::SetDawn(BYTE nIntensity, BOOLEAN bPlayDayNightMovie)
 // 0x478AC0
 void CGameArea::SetDusk(BYTE nIntensity, BOOLEAN bPlayDayNightMovie)
 {
-    m_sndAmbientDayVolume = static_cast<WORD>(nIntensity * m_headerSound.m_dayAmbientVolume / 256);
+    // 0x478ACE zero-extends only the low word of m_dayAmbientVolume (xor eax,eax; mov ax,[esi+0x94]).
+    m_sndAmbientDayVolume = static_cast<WORD>(nIntensity * (m_headerSound.m_dayAmbientVolume & 0xFFFF) / 256);
     if (m_sndAmbientDay.IsSoundPlaying()) {
         m_sndAmbientDay.SetVolume(m_sndAmbientVolume * m_sndAmbientDayVolume / 100);
     } else {
@@ -6397,7 +6461,10 @@ void CGameArea::SetDusk(BYTE nIntensity, BOOLEAN bPlayDayNightMovie)
         }
     }
 
-    m_sndAmbientNightVolume = static_cast<WORD>(nIntensity * m_headerSound.m_nightAmbientVolume / 256);
+    // 0x478DB8-0x478DCC: night volume is subtractive -- (WORD)nightVol - (WORD)((n * nightVol) >> 8),
+    // so the night ambient fades IN as the dusk intensity drops toward 0.
+    m_sndAmbientNightVolume = static_cast<WORD>(static_cast<WORD>(m_headerSound.m_nightAmbientVolume)
+        - static_cast<WORD>((nIntensity * m_headerSound.m_nightAmbientVolume) >> 8));
     if (m_sndAmbientNight.IsSoundPlaying()) {
         m_sndAmbientNight.SetVolume(m_sndAmbientVolume * m_sndAmbientNightVolume / 100);
     } else {
@@ -6449,6 +6516,14 @@ void CGameArea::SetTimeOfDay(ULONG nTimeOfDay, BOOLEAN bPlayDayNightMovie)
     m_sndAmbientVolume = g_pBaldurChitin->m_pEngineWorld->m_weather.GetWind();
     m_sndAmbientDay.SetVolume(m_sndAmbientDayVolume * m_sndAmbientVolume / 100);
     m_sndAmbientNight.SetVolume(m_sndAmbientNightVolume * m_sndAmbientVolume / 100);
+
+    // 0x479191: test byte ptr [esi+0x624], 0x40 -- extended-night areas
+    // (m_cInfinity.m_areaType bit 0x40) are forced to the night state
+    // regardless of time of day (0x47919c calls SetNight, 0x4781b0).
+    if ((m_cInfinity.m_areaType & 0x40) != 0) {
+        SetNight();
+        return;
+    }
 
     if (CTimerWorld::IsDay(nTimeOfDay)) {
         SetDay();
@@ -6796,43 +6871,48 @@ void CGameArea::SortLists()
     LeaveCriticalSection(&(g_pBaldurChitin->m_pEngineWorld->field_106));
 
     if (pObjects != NULL) {
-        delete pObjects;
+        delete[] pObjects;
     }
 }
 
 // 0x479CC0
 BOOL CGameArea::SetSong(SHORT slot, BYTE song)
 {
+    // exe 0x479cd5 movsx eax, byte ptr [esp+8]: the song byte is carried
+    // SIGNED into the ten dword stores (0x479cda-0x479d6a mov dword ptr
+    // [ecx+0x5c+4*k], eax), so a 0x80..0xFF byte lands as a negative
+    // dword.  Ours' BYTE param zero-extends.
+    INT nSong = static_cast<INT>(static_cast<signed char>(song));
     switch (slot) {
     case 0:
-        m_headerSound.m_dayMusic = song;
+        m_headerSound.m_dayMusic = nSong;
         return TRUE;
     case 1:
-        m_headerSound.m_nightMusic = song;
+        m_headerSound.m_nightMusic = nSong;
         return TRUE;
     case 2:
-        m_headerSound.m_battleWinningMusic = song;
+        m_headerSound.m_battleWinningMusic = nSong;
         return TRUE;
     case 3:
-        m_headerSound.m_battleStandOffMusic = song;
+        m_headerSound.m_battleStandOffMusic = nSong;
         return TRUE;
     case 4:
-        m_headerSound.m_battleLosingMusic = song;
+        m_headerSound.m_battleLosingMusic = nSong;
         return TRUE;
     case 5:
-        m_headerSound.m_alt1Music0 = song;
+        m_headerSound.m_alt1Music0 = nSong;
         return TRUE;
     case 6:
-        m_headerSound.m_alt1Music1 = song;
+        m_headerSound.m_alt1Music1 = nSong;
         return TRUE;
     case 7:
-        m_headerSound.m_alt1Music2 = song;
+        m_headerSound.m_alt1Music2 = nSong;
         return TRUE;
     case 8:
-        m_headerSound.m_alt1Music3 = song;
+        m_headerSound.m_alt1Music3 = nSong;
         return TRUE;
     case 9:
-        m_headerSound.m_alt1Music4 = song;
+        m_headerSound.m_alt1Music4 = nSong;
         return TRUE;
     default:
         return FALSE;
@@ -6912,6 +6992,15 @@ void CGameArea::PlaySong(SHORT slot, DWORD flags)
         }
     }
 
+    // exe 0x479eb1 cmp word ptr [esi+0xae8], 3 / 0x479ebb mov dword ptr
+    // [esp+0x1c], 2: a current song of 3, read BEFORE the 0x479ec7 store
+    // below, turns the caller's flags argument into 2 for everything
+    // downstream (the restart check and the generic StartSong both see
+    // the overwritten local).
+    if (m_nCurrentSong == 3) {
+        flags = 2;
+    }
+
     m_nCurrentSong = slot;
 
     if (slot == 3) {
@@ -6920,6 +7009,13 @@ void CGameArea::PlaySong(SHORT slot, DWORD flags)
 
     if (g_pBaldurChitin->GetObjectGame()->GetVisibleArea() == this) {
         INT nSong = GetSong(slot);
+        // exe 0x479f08 mov bl, al / 0x479f10 movsx ebp, bl: the exe
+        // carries the song on as a sign-extended BYTE -- the 0x479f13
+        // mixer compare, the 0x479f92/0x479fa8 StartSong pushes and the
+        // 0x479f51 cmp bl,0xff restart check all use ebp/bl, so a 0xFF
+        // song byte means -1 downstream, not GetSong's raw INT 255.
+        nSong = static_cast<INT>(static_cast<signed char>(
+            static_cast<BYTE>(nSong)));
         if (nSong != g_pChitin->cSoundMixer.m_nCurrentSong) {
             INT nSection;
             INT nPosition;
@@ -6934,9 +7030,10 @@ void CGameArea::PlaySong(SHORT slot, DWORD flags)
             }
 
             if (g_pBaldurChitin->cNetwork.GetSessionHosting() == TRUE) {
-                CMessageStartCombatMusic* pStartCombatMusic = new CMessageStartCombatMusic(slot,
-                    m_nAIIndex,
-                    m_nAIIndex);
+                CMessageStartCombatMusic* pStartCombatMusic =
+                    new CMessageStartCombatMusic(m_nAIIndex,
+                        m_nAIIndex,
+                        slot);
 
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(pStartCombatMusic, FALSE);
             }
@@ -7005,7 +7102,7 @@ void CGameArea::sub_47A060()
                     pValue->GetName(),
                     0);
                 if (pVariable != NULL) {
-                    pVariable->m_intValue = atoi(pValue->GetValue());
+                    pVariable->m_intValue = iwd2r_atol(pValue->GetValue());
                 }
             }
         }

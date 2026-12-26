@@ -145,7 +145,7 @@ CASE = {
         'new_orig': 0x7FC95B,
         'new_ours': ('map', '??_U@YAPAXI@Z'),
         'del_orig': 0x7FC984,
-        'del_ours': ('map', '??3@YAXPAXI@Z'),
+        'del_ours': ('map', '??_V@YAXPAX@Z'),
         # exe-side inline_ok compiler shapes
         'eqstr_orig': 0x7FCC88,    # CString::operator=(LPCSTR) -- the "" name
         # ours-side inline_ok compiler shapes

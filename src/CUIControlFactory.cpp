@@ -3347,6 +3347,11 @@ BOOL CUIControlButtonHotArea::OnLButtonDown(CPoint pt)
 }
 
 // 0x778900
+void CUIControlButtonHotArea::OnLButtonUp(CPoint pt)
+{
+}
+
+// 0x778900
 void CUIControlButtonHotArea::OnHotAreaClick(CPoint pt)
 {
 }
@@ -3591,10 +3596,12 @@ void CUIControlButtonJournalAnnotate::OnLButtonUp(CPoint pt)
 }
 
 // 0x779AD0
-void CUIControlButtonJournalAnnotate::OnLButtonDoubleClick(CPoint pt)
+BOOL CUIControlButtonJournalAnnotate::OnLButtonDblClk(CPoint pt)
 {
     if (m_bEnabled) {
-        CUIControlButton::OnLButtonDoubleClick(pt);
+        return CUIControlButton::OnLButtonDblClk(pt);
+    } else {
+        return FALSE;
     }
 }
 
@@ -4154,6 +4161,12 @@ CUIControlButton85C3BC::~CUIControlButton85C3BC()
 {
 }
 
+// 0x61A070
+BOOL CUIControlButton85C3BC::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
+}
+
 // 0x77B6F0
 BOOL CUIControlButton85C3BC::OnLButtonDown(CPoint pt)
 {
@@ -4183,6 +4196,8 @@ void CUIControlButton85C3BC::OnLButtonUp(CPoint pt)
 // 0x77B770
 void CUIControlButton85C3BC::TimerAsynchronousUpdate(BOOLEAN bInside)
 {
+    CUIControlBase::TimerAsynchronousUpdate(bInside);
+
     if (m_nAUCounter != 0) {
         if (m_nAUCounter == 20) {
             CUIControlTextDisplay* pText = static_cast<CUIControlTextDisplay*>(m_pPanel->GetControl(3));
@@ -4205,6 +4220,12 @@ CUIControlButton85C434::CUIControlButton85C434(CUIPanel* panel, UI_CONTROL_BUTTO
 // 0x77A4D0
 CUIControlButton85C434::~CUIControlButton85C434()
 {
+}
+
+// 0x61A070
+BOOL CUIControlButton85C434::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
 }
 
 // 0x77E0F0
@@ -4236,6 +4257,8 @@ void CUIControlButton85C434::OnLButtonUp(CPoint pt)
 // 0x77B800
 void CUIControlButton85C434::TimerAsynchronousUpdate(BOOLEAN bInside)
 {
+    CUIControlBase::TimerAsynchronousUpdate(bInside);
+
     if (m_nAUCounter != 0) {
         if (m_nAUCounter == 20) {
             CUIControlTextDisplay* pText = static_cast<CUIControlTextDisplay*>(m_pPanel->GetControl(3));
@@ -4451,6 +4474,12 @@ CUIControlButton85D3E4::~CUIControlButton85D3E4()
 {
 }
 
+// 0x61A070
+BOOL CUIControlButton85D3E4::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
+}
+
 // 0x77B6F0
 BOOL CUIControlButton85D3E4::OnLButtonDown(CPoint pt)
 {
@@ -4480,6 +4509,8 @@ void CUIControlButton85D3E4::OnLButtonUp(CPoint pt)
 // 0x77B770
 void CUIControlButton85D3E4::TimerAsynchronousUpdate(BOOLEAN bInside)
 {
+    CUIControlBase::TimerAsynchronousUpdate(bInside);
+
     if (m_nAUCounter != 0) {
         if (m_nAUCounter == 20) {
             CUIControlTextDisplay* pText = static_cast<CUIControlTextDisplay*>(m_pPanel->GetControl(3));
@@ -4502,6 +4533,12 @@ CUIControlButton85D45C::CUIControlButton85D45C(CUIPanel* panel, UI_CONTROL_BUTTO
 // 0x77AAE0
 CUIControlButton85D45C::~CUIControlButton85D45C()
 {
+}
+
+// 0x61A070
+BOOL CUIControlButton85D45C::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
 }
 
 // 0x77E0F0
@@ -4533,6 +4570,8 @@ void CUIControlButton85D45C::OnLButtonUp(CPoint pt)
 // 0x77B800
 void CUIControlButton85D45C::TimerAsynchronousUpdate(BOOLEAN bInside)
 {
+    CUIControlBase::TimerAsynchronousUpdate(bInside);
+
     if (m_nAUCounter != 0) {
         if (m_nAUCounter == 20) {
             CUIControlTextDisplay* pText = static_cast<CUIControlTextDisplay*>(m_pPanel->GetControl(3));
@@ -5108,7 +5147,6 @@ CUIControlButtonGeneralMultiPlayer::CUIControlButtonGeneralMultiPlayer(CUIPanel*
 {
     m_nToolTipHotKeyIndex1 = 7;
     m_nToolTipStrRef = 16312;
-    field_66E = g_pBaldurChitin->m_pEngineOptions;
 }
 
 // 0x77D960
@@ -5245,8 +5283,8 @@ void CUIControlButtonMultiPlayerPortrait::SetPortrait(const CResRef& resRef)
 {
     if (m_portraitResRef != resRef) {
         m_portraitResRef = resRef;
-        InvalidateRect();
     }
+    InvalidateRect();
 }
 
 // 0x64F970
@@ -5277,7 +5315,7 @@ BOOL CUIControlButtonMultiPlayerPortrait::Render(BOOL bForce)
 
         // FIXME: Calls `GetBitCount` two times.
         if (vbPortrait.GetBitCount(FALSE) != 24 && vbPortrait.GetBitCount(FALSE) != 8) {
-            vbPortrait.SetResRef(CInfGame::SILHOUETTE_PORTRAIT_SM, TRUE, FALSE);
+            vbPortrait.SetResRef(CInfGame::SILHOUETTE_PORTRAIT_SM, TRUE, TRUE);
             vbPortrait.m_bDoubleSize = m_pPanel->m_pManager->m_bDoubleSize;
         }
 
@@ -5327,6 +5365,6 @@ CUIControlEditMultiPlayerChat::~CUIControlEditMultiPlayerChat()
 void CUIControlEditMultiPlayerChat::OnEditReturn(CString sText)
 {
     g_pBaldurChitin->GetBaldurMessage()->SendChatMessage(sText);
-    field_868 = sText;
+    field_868 = "";
     SetText(CString(""));
 }

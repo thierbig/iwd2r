@@ -378,8 +378,8 @@ void CGameObject84D624::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
     while (pos != NULL) {
         CParticle* pParticle = m_particleList.GetNext(pos);
         COLORREF rgbColor = pParticle->m_rgbColor;
-        pParticle->m_rgbColor = (g_pChitin->pActiveEngine != NULL ? g_pChitin->pActiveEngine->pVidMode : NULL)->ApplyFadeAmount(rgbColor);
-        pParticle->m_rgbColor = (g_pChitin->pActiveEngine != NULL ? g_pChitin->pActiveEngine->pVidMode : NULL)->ApplyBrightnessContrast(pParticle->m_rgbColor);
+        rgbColor = (g_pChitin->pActiveEngine != NULL ? g_pChitin->pActiveEngine->pVidMode : NULL)->ApplyFadeAmount(rgbColor);
+        pParticle->m_rgbColor = (g_pChitin->pActiveEngine != NULL ? g_pChitin->pActiveEngine->pVidMode : NULL)->ApplyBrightnessContrast(rgbColor);
         static_cast<CVidInf*>(pInfinity->pVidMode)->FXRender(pParticle, m_rBounding, CParticle::DOTS, 5);
         pParticle->m_rgbColor = rgbColor;
     }

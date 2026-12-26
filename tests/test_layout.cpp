@@ -839,6 +839,32 @@ TEST_CASE("world_panels_lie_in_the_band", "[layout]")
     }
 }
 
+TEST_CASE("world border stone fills the sides of the bottom panels", "[layout]")
+{
+    for (const auto& [w, h] : { std::pair(800, 600), std::pair(1024, 768), std::pair(1600, 1200), std::pair(2048, 1536) }) {
+        const ScreenLayout l = ComputeScreenLayout(w, h);
+        CHECK(l.worldBorderPanels[0].width == 0);
+        CHECK(l.worldBorderPanels[1].width == 0);
+    }
+    for (const auto& [w, h, ui] : { std::tuple(1920, 1080, 1), std::tuple(1366, 768, 1), std::tuple(1024, 600, 1), std::tuple(3840, 2160, 2), std::tuple(800, 720, 1) }) {
+        INFO(w << "x" << h << " ui " << ui);
+        const ScreenLayout l = ComputeScreenLayout(w, h, ui, 1);
+        const int uiPanelWidth = std::string(l.guiExt) == "10" ? 1024 : 800;
+        const auto& left = l.worldBorderPanels[0];
+        const auto& right = l.worldBorderPanels[1];
+        // Left stone, panel, right stone: the whole width the UI shows.
+        CHECK(left.x == 0);
+        CHECK(left.width == l.worldUiShiftX);
+        CHECK(right.x == left.width + uiPanelWidth);
+        CHECK(right.x + right.width == l.uiWidth);
+        // Down to the bottom, and up past the deepest panel.
+        for (const auto* p : { &left, &right }) {
+            CHECK(p->y + p->height == l.screenHeight);
+            CHECK(p->y <= l.stru_8E7958.bottom + iwd2r::ReservedDepth(284, l.worldUiScale, l.worldScale) - 284);
+        }
+    }
+}
+
 TEST_CASE("auto_world_scale", "[layout]")
 {
     CHECK(iwd2r::ResolveWorldScale(NULL, 2) == 2);

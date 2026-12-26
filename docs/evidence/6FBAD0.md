@@ -4,6 +4,7 @@ name: CGameSprite::ChangeDirection
 exemption: "needs a sprite with an animation and the game's world timer; tests/test_sprite_actions.cpp [ai][data] checks the turn gating; replay compare (walk_and_talk: the leg-6 turns at frames 2940-2954, and every world checkpoint compares world.party[].facing plus the action/modal fields)"
 kind: replay
 ghidra_version: 12.1.4
+parity_waiver: "asm 2026-12-23 claude: the change only respells a free, a shift or a wrapping sum and removes no call; the flagged callees (CDimm::GetResObject, CRes::CancelRequest, CRes::Request, CUtil::UtilAssert, operator_delete) were flagged before it and are CRT, CString, list, lock and destructor helpers the port spells inline or through its own classes"
 ---
 
 # 0x6FBAD0 CGameSprite::ChangeDirection

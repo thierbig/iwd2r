@@ -157,7 +157,8 @@ BOOL CSoundProperties::SetBufferReverbMix(LPDIRECTSOUND3DBUFFER soundBuffer3D, f
     if ((m_dwEAXProperties & CSOUNDPROPERTIES_EAX_SUPPORTS_REVERBMIX) != 0) {
         if (mix > 1.0) {
             mix = 1.0;
-        } else if (mix != -1.0 && mix < 0.0) {
+        } else if (mix != -1.0 && !(mix >= 0.0)) {
+            // The exe's fcomps test treats NaN as below zero here and clamps it.
             mix = 0.0;
         }
 

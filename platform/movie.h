@@ -1,0 +1,56 @@
+// The HD pack's movies (Program Options/HD Pack=<folder>, an iwd2r option):
+// <folder>/movies/<NAME>.mpg plays where the original plays <NAME>.mve.
+//
+// The engine looks its movie library up by name (LoadLibraryA("binkw32"),
+// CBaldurProjector's constructor). With a pack, win32_stubs.cpp answers with
+// the entry points here, so the engine's own movie code runs unchanged. The
+// files are MPEG-1 with MP2 sound, decoded by pl_mpeg on a thread of their own.
+//
+// The engine takes frames at its timer's pace and at the size of its screen.
+// The presenter shows the same movie from the pack's picture, at the window's
+// resolution and on the movie's own clock (Current, TakeDue).
+#pragma once
+
+#include "compat/win_types.h"
+#include "platform/text_overlay.h"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace platform::movie {
+
+struct Picture {
+    int width = 0;
+    int height = 0;
+    std::vector<uint32_t> pixels; // XRGB8888
+};
+
+// The pack's folder; empty (the default) for no pack. False, and no pack,
+// when it has no movies/*.mpg. Also lets go of a movie on hold.
+bool SetFolder(const std::string& folder);
+bool Available();
+// The entry point a Bink import name stands for ("_BinkOpen@8"), or null.
+void (*Entry(const char* name))();
+
+// The picture to show in place of the frame; null while no movie is open or
+// before its first picture.
+std::shared_ptr<const Picture> Current();
+// Main thread: whether that picture changed since the last call.
+bool TakeDue();
+
+// The window lost the focus: the engine is about to close its movie and opens
+// it again when the focus is back. That movie then goes on where it was.
+void Hold();
+
+// The engine's subtitle band, just drawn on the back buffer. The movie is
+// copied over it (a 16:9 picture covers the whole screen), so CopyToBuffer
+// keeps the band's text and the presenter draws it over the picture.
+void SetBand(int x, int y, int width, int height);
+// The subtitle clock: with a pack movie its picture's number, else counted.
+int SubtitleFrame(int counted);
+// The band's text over an output of outW x outH; null when there is none.
+const text::Overlay* Subtitles(int outW, int outH, bool letterbox);
+
+}

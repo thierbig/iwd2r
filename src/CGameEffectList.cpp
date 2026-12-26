@@ -109,7 +109,7 @@ void CGameEffectList::RemoveAllEffectsIgnoreMoreThenPermanent(POSITION posLeave,
         POSITION posOld = pos;
         CGameEffect* pEffect = GetNext(pos);
         if (posOld != posLeave
-            && (!useLevelDiff || prob > 5 * (pEffect->m_casterLevel - dispelLevel + 10))
+            && (!useLevelDiff || prob > 5 * (static_cast<BYTE>(pEffect->m_casterLevel) - dispelLevel + 10))
             && (!checkDispellable || (pEffect->m_flags & 0x1) != 0)) {
             RemoveAt(posOld);
             delete pEffect;
@@ -154,6 +154,7 @@ ULONG CGameEffectList::Marshal(BYTE** ptrPtr, BYTE version, BOOL moreThenPermane
                         effect.effectID = static_cast<WORD>(node->m_effectID);
                         effect.spellLevel = static_cast<BYTE>(node->m_spellLevel);
                         effect.targetType = static_cast<BYTE>(node->m_targetType);
+                        effect.effectAmount = node->m_effectAmount;
                         effect.dwFlags = node->m_dwFlags;
                         effect.durationType = static_cast<WORD>(node->m_durationType);
                         effect.duration = node->m_duration;
@@ -166,7 +167,7 @@ ULONG CGameEffectList::Marshal(BYTE** ptrPtr, BYTE version, BOOL moreThenPermane
                             effect.diceSize = node->m_diceSize;
                         } else {
                             effect.numDice = node->m_maxLevel;
-                            effect.diceSize = node->m_diceSize;
+                            effect.diceSize = node->m_minLevel;
                         }
 
                         effect.savingThrow = node->m_savingThrow;

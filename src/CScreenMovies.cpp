@@ -218,6 +218,10 @@ void CScreenMovies::OnKeyDown(SHORT nKeysFlags)
 {
     if (nKeysFlags > 0) {
         for (SHORT nKeyFlag = 0; nKeyFlag < nKeysFlags; nKeyFlag++) {
+            if (m_cUIManager.OnKeyDown(m_pVirtualKeysFlags[nKeyFlag])) {
+                continue;
+            }
+
             switch (m_pVirtualKeysFlags[nKeyFlag]) {
             case VK_TAB:
                 m_cUIManager.ForceToolTip();
@@ -253,7 +257,7 @@ void CScreenMovies::TimerSynchronousUpdate()
     pVidMode->Flip(TRUE);
 }
 
-// 0x06475B0
+// 0x6475B0
 void CScreenMovies::OnMovieItemSelect(INT nMovieIndex)
 {
     CUIPanel* pPanel;
@@ -424,6 +428,9 @@ void CScreenMovies::StartMovies(INT nEngineState)
             m_pMovies->GetPrev(prev);
             m_pMovies->RemoveAt(pos);
             if (prev != NULL) {
+                // The one after the removed entry (0x647A23): from prev itself
+                // it would be listed twice and the rest be one off.
+                m_pMovies->GetNext(prev);
                 pos = prev;
             } else {
                 pos = m_pMovies->GetHeadPosition();

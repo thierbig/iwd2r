@@ -1,5 +1,6 @@
 #include "CVidImage.h"
 
+#include "AtomicAdd.h"
 #include "CChitin.h"
 #include "CResTile.h"
 #include "CUtil.h"
@@ -86,7 +87,10 @@ CVidImage::CVidImage()
     m_paletteAffects.suppressTints = 0;
 
     // The first image builds the blend table.
-    if (m_nBlendTableRefs++ == 0) {
+    // DEVIATION: the exe counts the images with a plain inc and dec. Both
+    // threads make and destroy images, and a lost count could free the blend
+    // table while images still use it.
+    if (AtomicAdd(m_nBlendTableRefs, 1) == 1) {
         BuildBlendTable();
     }
 }
@@ -95,7 +99,7 @@ CVidImage::CVidImage()
 CVidImage::~CVidImage()
 {
     // The last image frees the blend table.
-    if (--m_nBlendTableRefs == 0 && m_pBlendTable != NULL) {
+    if (AtomicAdd(m_nBlendTableRefs, -1) == 0 && m_pBlendTable != NULL) {
         delete[] m_pBlendTable;
         m_pBlendTable = NULL;
     }
@@ -1608,6 +1612,9 @@ void CVidTile::RenderTexture(INT nTextureId, const CRect& rDest, INT x, INT y, D
     CVideo3d::glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
+    CVideo3d::glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
+
     if ((dwFlags & 0x3) != 0) {
         CVideo3d::glEnable(GL_BLEND);
         g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
@@ -1636,10 +1643,8 @@ void CVidTile::RenderTexture(INT nTextureId, const CRect& rDest, INT x, INT y, D
     CVideo3d::glEnd();
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
-    CVideo3d::glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
-
     if ((dwFlags & 0x3) != 0) {
         CVideo3d::glDisable(GL_BLEND);
+        g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
     }
 }

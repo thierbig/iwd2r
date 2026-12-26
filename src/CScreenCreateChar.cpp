@@ -640,10 +640,10 @@ void CScreenCreateChar::OnMouseMove(CPoint pt)
     m_cUIManager.OnMouseMove(pt);
 }
 
-// 0x49FC40
+// 0x78E6E0
 BOOL CScreenCreateChar::CheckMouseRButton()
 {
-    return TRUE;
+    return FALSE;
 }
 
 // 0x6077E0
@@ -738,6 +738,11 @@ void CScreenCreateChar::TimerAsynchronousUpdate()
 // 0x607A40
 void CScreenCreateChar::TimerSynchronousUpdate()
 {
+    // DEVIATION: the exe looks at the popup stack with no lock, while a button
+    // on the AI thread may be closing the last popup (under this lock).
+    CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
+    renderLock.Lock(INFINITE);
+
     CUIPanel* pPanel = GetTopPopup();
     if (pPanel != NULL) {
         if (pPanel->m_nID == 13) {
@@ -745,6 +750,8 @@ void CScreenCreateChar::TimerSynchronousUpdate()
             pControl->InvalidateRect();
         }
     }
+
+    renderLock.Unlock();
 
     m_cUIManager.Render();
     pVidMode->Flip(TRUE);
@@ -1634,12 +1641,12 @@ void CScreenCreateChar::ResetArcaneSpellsPanel(CUIPanel* pPanel, CGameSprite* pS
 
     m_nSpellLevel = 1;
 
-    if ((typeAI.m_nClassMask & CAIOBJECTTYPE_C_BARD) != 0) {
+    if ((typeAI.m_nClassMask & CLASSMASK_BARD) != 0) {
         INT nBardClass = pSprite->GetDerivedStats()->GetClassLevel(CAIObjectType::C_BARD);
         m_nExtraSpells = atol(ruleTables.m_tKnownSpellsBard.GetAt(CPoint(m_nSpellLevel - 1, nBardClass - 1)));
-    } else if ((typeAI.m_nClassMask & CAIOBJECTTYPE_C_SORCERER) != 0) {
-        INT nBardClass = pSprite->GetDerivedStats()->GetClassLevel(CAIObjectType::C_BARD);
-        m_nExtraSpells = atol(ruleTables.m_tKnownSpellsSorcerer.GetAt(CPoint(m_nSpellLevel - 1, nBardClass - 1)));
+    } else if ((typeAI.m_nClassMask & CLASSMASK_SORCERER) != 0) {
+        INT nSorcererClass = pSprite->GetDerivedStats()->GetClassLevel(CAIObjectType::C_SORCERER);
+        m_nExtraSpells = atol(ruleTables.m_tKnownSpellsSorcerer.GetAt(CPoint(m_nSpellLevel - 1, nSorcererClass - 1)));
     } else {
         INT nBonus = 0;
         ruleTables.GetMaxKnownSpells(typeAI.m_nClass,
@@ -1710,7 +1717,7 @@ void CScreenCreateChar::ResetMemorizeArcaneSpellsPanel(CUIPanel* pPanel, CGameSp
         for (nLevel = 0; nLevel < CSPELLLIST_MAX_LEVELS; nLevel++) {
             if (typeAI.m_nClass == CAIOBJECTTYPE_C_BARD
                 || typeAI.m_nClass == CAIOBJECTTYPE_C_SORCERER) {
-                nMaxKnownSpellsBase = ruleTables.GetMaxKnownSpells(typeAI.m_nClass,
+                nMaxKnownSpellsBase = ruleTables.GetMaxKnownSpells(g_pBaldurChitin->GetObjectGame()->GetSpellcasterClass(nClassIndex),
                     typeAI,
                     DStats,
                     pSprite->GetSpecialization(),
@@ -2005,7 +2012,7 @@ BOOL CScreenCreateChar::ResetAbility(CGameSprite* pSprite, const CString& sMin, 
     const CString& sRace = ruleTables.GetRaceString(pSprite->m_startTypeAI.m_nRace, pSprite->m_startTypeAI.m_nSubRace);
     BYTE nMinRaceReq = static_cast<BYTE>(atol(ruleTables.m_tAbilityRaceReq.GetAt(sMin, sRace)));
     BYTE nMaxRaceReq = static_cast<BYTE>(atol(ruleTables.m_tAbilityRaceReq.GetAt(sMax, sRace)));
-    BYTE nRaceAdj = static_cast<BYTE>(atol(ruleTables.m_tAbilityRaceAdj.GetAt(sMod, sRace)));
+    INT nRaceAdj = atol(ruleTables.m_tAbilityRaceAdj.GetAt(sMod, sRace));
 
     const CString& sClass = ruleTables.GetClassString(nBestClass, pSprite->m_baseStats.m_specialization);
     BYTE nMinClassReq = static_cast<BYTE>(atol(ruleTables.m_tAbilityClassReq.GetAt(sMin, sClass)));
@@ -2023,6 +2030,8 @@ BOOL CScreenCreateChar::ResetAbility(CGameSprite* pSprite, const CString& sMin, 
             }
             nRolls--;
         }
+
+        nAbility = static_cast<BYTE>(nValue);
     } else {
         nAbility = static_cast<BYTE>(g_pBaldurChitin->GetObjectGame()->GetOptions()->m_nDefaultCharGenPoints);
     }
@@ -2310,10 +2319,13 @@ void CScreenCreateChar::ResetSkillsPanel(CUIPanel* pPanel, CGameSprite* pSprite)
         m_nTopSkill++;
     }
 
-    // Scroll to first available skill.
+    // NOTE: Meant to scroll to the first available skill, but the original
+    // asks for the same row past the table every time (0x60C8D2 loads the
+    // index once, outside the loop), which reads as skill 0. The list opens
+    // at the top when alchemy is available and at the bottom otherwise.
     m_nTopSkill = 0;
     while (m_nTopSkill < CGAMESPRITE_SKILL_NUMSKILLS) {
-        if (pSprite->GetSkillCost(ruleTables.GetSkillId(m_nTopSkill), pSprite->m_startTypeAI.m_nClass) != 0) {
+        if (pSprite->GetSkillCost(ruleTables.GetSkillId(CGAMESPRITE_SKILL_NUMSKILLS), pSprite->m_startTypeAI.m_nClass) != 0) {
             break;
         }
         m_nTopSkill++;
@@ -2355,7 +2367,7 @@ void CScreenCreateChar::ResetFeatsPanel(CUIPanel* pPanel, CGameSprite* pSprite)
     CString sNumber;
 
     for (int index = 0; index < CGAMESPRITE_FEAT_NUMFEATS; index++) {
-        pSprite->SetFeatValue(ruleTables.GetSkillId(index), 0);
+        pSprite->SetFeatValue(ruleTables.GetFeatId(index), 0);
     }
 
     pSprite->field_562C = 1;
@@ -2882,6 +2894,8 @@ void CScreenCreateChar::UpdateCustomPortraitsPanel(CUIPanel* pPanel, CGameSprite
     // NOTE: Uninline.
     pPortrait->SetPortrait(CResRef(sPortrait));
 
+    UpdateLabel(pPanel, 0x10000008, "%s", (LPCSTR)sPortrait);
+
     pPortrait = static_cast<CUIControlButtonCharGenPortrait*>(pPanel->GetControl(0));
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCreateChar.cpp
@@ -3303,8 +3317,13 @@ void CScreenCreateChar::UpdateArcaneSpellsPanel(CUIPanel* pPanel, CGameSprite* p
 
             CSpell cSpell;
             cSpell.SetResRef(resRef, TRUE, TRUE);
-            BOOL bUsable = cSpell.pRes != NULL && cSpell.CheckUsableBy(pSprite) == TRUE;
-            cSpell.Release();
+
+            BOOL bUsable = FALSE;
+            if (cSpell.pRes != NULL) {
+                cSpell.Demand();
+                bUsable = cSpell.pRes != NULL && cSpell.CheckUsableBy(pSprite) == TRUE;
+                cSpell.Release();
+            }
 
             if (bUsable) {
                 break;
@@ -3628,7 +3647,7 @@ void CScreenCreateChar::UpdateHatedRacePanel(CUIPanel* pPanel, CGameSprite* pSpr
 
     for (INT nIndex = 0; nIndex < 11; nIndex++) {
         // NOTE: Uninline.
-        BYTE nRace = GetHatedRace(nIndex);
+        BYTE nRace = GetHatedRace(m_nTopHatedRace + nIndex);
 
         CUIControlButton3State* pButton = static_cast<CUIControlButton3State*>(pPanel->GetControl(22 + nIndex));
 
@@ -3651,7 +3670,7 @@ void CScreenCreateChar::UpdateHatedRacePanel(CUIPanel* pPanel, CGameSprite* pSpr
     // NOTE: Uninline.
     pScrollBar->UpdateScrollBar();
 
-    CUIControlButton* pDone = static_cast<CUIControlButton*>(pPanel->GetControl(0));
+    CUIControlButton* pDone = static_cast<CUIControlButton*>(pPanel->GetControl(11));
     pDone->SetEnabled(IsDoneButtonClickable(pSprite));
 }
 
@@ -3691,6 +3710,7 @@ CString CScreenCreateChar::GetCurrentPortrait(CGameSprite* pSprite)
         // __LINE__: 5534
         UTIL_ASSERT(FALSE);
     }
+    return CString();
 }
 
 // NOTE: Inlined.
@@ -3861,24 +3881,28 @@ void CScreenCreateChar::CancelCreateChar()
 // 0x610850
 void CScreenCreateChar::RecallMemoryAbilities(BYTE& nSTR, BYTE& nDEX, BYTE& nCON, BYTE& nINT, BYTE& nWIS, BYTE& nCHR, INT& nExtra)
 {
-    if (m_nMemorySTR != -1) {
+    if (m_nMemorySTR != 0xFF) {
         nSTR = m_nMemorySTR;
     }
 
-    if (m_nMemoryDEX != -1) {
+    if (m_nMemoryDEX != 0xFF) {
         nDEX = m_nMemoryDEX;
     }
 
-    if (m_nMemoryCON != -1) {
+    if (m_nMemoryCON != 0xFF) {
         nCON = m_nMemoryCON;
     }
 
-    if (m_nMemoryINT != -1) {
+    if (m_nMemoryINT != 0xFF) {
         nINT = m_nMemoryINT;
     }
 
-    if (m_nMemoryWIS != -1) {
+    if (m_nMemoryWIS != 0xFF) {
         nWIS = m_nMemoryWIS;
+    }
+
+    if (m_nMemoryCHR != 0xFF) {
+        nCHR = m_nMemoryCHR;
     }
 
     if (m_nMemoryExtra >= 0) {
@@ -4836,7 +4860,7 @@ void CScreenCreateChar::DeleteCharacter()
     // __LINE__: 7288
     UTIL_ASSERT(pGame != NULL);
 
-    CGameSprite* pSprite;
+    CGameSprite* pSprite = NULL;
     BYTE rc;
     do {
         rc = pGame->GetObjectArray()->GetShare(GetSpriteId(),
@@ -4849,19 +4873,21 @@ void CScreenCreateChar::DeleteCharacter()
         pGame->GetObjectArray()->ReleaseShare(GetSpriteId(),
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
+    }
 
-        rc = pGame->GetObjectArray()->Delete(GetSpriteId(),
-            CGameObjectArray::THREAD_ASYNCH,
-            NULL,
-            INFINITE);
-        if (rc == CGameObjectArray::SUCCESS) {
-            if (pSprite != NULL) {
-                delete pSprite;
-            }
-            SetSpriteId(CGameObjectArray::INVALID_INDEX);
-        } else {
-            SetSpriteId(CGameObjectArray::INVALID_INDEX);
+    // The original deletes the object and forgets the id even when the share
+    // failed (0x613A94 jumps to the Delete at 0x613AB3).
+    rc = pGame->GetObjectArray()->Delete(GetSpriteId(),
+        CGameObjectArray::THREAD_ASYNCH,
+        NULL,
+        INFINITE);
+    if (rc == CGameObjectArray::SUCCESS) {
+        if (pSprite != NULL) {
+            delete pSprite;
         }
+        SetSpriteId(CGameObjectArray::INVALID_INDEX);
+    } else {
+        SetSpriteId(CGameObjectArray::INVALID_INDEX);
     }
 }
 
@@ -6637,6 +6663,7 @@ int CScreenCreateChar::GetRaceFeatColumn(BYTE nRace, BYTE nSubRace)
         // __LINE__: 17961
         UTIL_ASSERT(FALSE);
     }
+    return 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -7037,7 +7064,7 @@ CUIControlButtonCharGenPopupDone::~CUIControlButtonCharGenPopupDone()
 {
 }
 
-// 615B50
+// 0x615B50
 void CUIControlButtonCharGenPopupDone::OnLButtonClick(CPoint)
 {
     CScreenCreateChar* pCreateChar = g_pBaldurChitin->m_pEngineCreateChar;
@@ -7317,12 +7344,12 @@ void CUIControlButtonCharGenAbilitiesRecall::OnLButtonClick(CPoint pt)
     } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
 
     if (rc == CGameObjectArray::SUCCESS) {
-        if (pCreateChar->m_nMemorySTR != -1
-            || pCreateChar->m_nMemoryDEX != -1
-            || pCreateChar->m_nMemoryCON != -1
-            || pCreateChar->m_nMemoryINT != -1
-            || pCreateChar->m_nMemoryWIS != -1
-            || pCreateChar->m_nMemoryCHR != -1
+        if (pCreateChar->m_nMemorySTR != 0xFF
+            || pCreateChar->m_nMemoryDEX != 0xFF
+            || pCreateChar->m_nMemoryCON != 0xFF
+            || pCreateChar->m_nMemoryINT != 0xFF
+            || pCreateChar->m_nMemoryWIS != 0xFF
+            || pCreateChar->m_nMemoryCHR != 0xFF
             || pCreateChar->m_nMemoryExtra >= 0) {
             CCreatureFileHeader* pBStats = &(pSprite->m_baseStats);
 
@@ -7365,6 +7392,12 @@ CUIControlButtonCharGenAbilitiesReroll::~CUIControlButtonCharGenAbilitiesReroll(
 {
 }
 
+// 0x61A070
+BOOL CUIControlButtonCharGenAbilitiesReroll::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
+}
+
 // 0x619E40
 void CUIControlButtonCharGenAbilitiesReroll::OnLButtonClick(CPoint pt)
 {
@@ -7405,6 +7438,12 @@ CUIControlButtonCharGenAbilitiesAllocate::CUIControlButtonCharGenAbilitiesAlloca
 // 0x619FD0
 CUIControlButtonCharGenAbilitiesAllocate::~CUIControlButtonCharGenAbilitiesAllocate()
 {
+}
+
+// 0x61A070
+BOOL CUIControlButtonCharGenAbilitiesAllocate::OnLButtonDblClk(CPoint pt)
+{
+    return OnLButtonDown(pt);
 }
 
 // 0x61A090
@@ -7979,6 +8018,7 @@ BYTE CUIControlButtonCharGenAlignmentSelection::GetAlignment()
         // __LINE__: 12022
         UTIL_ASSERT(FALSE);
     }
+    return 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -8129,7 +8169,7 @@ BOOL CUIControlButtonCharGenKnownArcaneSpellSelection::Render(BOOL bForce)
             rClip,
             m_iconResRef,
             m_pPanel->m_pManager->m_bDoubleSize,
-            m_bEnabled ? 0x1 : 0,
+            m_bEnabled ? 0 : 0x1,
             0,
             FALSE,
             0,
@@ -8235,6 +8275,7 @@ BYTE CUIControlButtonCharGenGenderSelection::GetGender()
         // __LINE__: 12415
         UTIL_ASSERT(FALSE);
     }
+    return 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -8389,6 +8430,7 @@ BYTE CUIControlButtonCharGenClassSelection::GetClass()
         // __LINE__: 12662
         UTIL_ASSERT(FALSE);
     }
+    return 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -8537,6 +8579,7 @@ BYTE CUIControlButtonCharGenRaceSelection::GetRace()
         // __LINE__: 12897
         UTIL_ASSERT(FALSE);
     }
+    return 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -8721,9 +8764,9 @@ DWORD CUIControlButtonClericWizardSpecializationSelection::GetSpecialization(BYT
         case 5:
             return SPECMASK_WIZARD_ENCHANTER;
         case 6:
-            return SPECMASK_WIZARD_ILLUSIONIST;
-        case 7:
             return SPECMASK_WIZARD_EVOKER;
+        case 7:
+            return SPECMASK_WIZARD_ILLUSIONIST;
         case 8:
             return SPECMASK_WIZARD_NECROMANCER;
         case 9:
@@ -9304,6 +9347,10 @@ BOOL CUIControlButtonCharGenHairSkinColor::Render(BOOL bForce)
         return FALSE;
     }
 
+    if (m_nRenderCount == 0 && !bForce) {
+        return FALSE;
+    }
+
     if (m_pPalette == NULL) {
         m_pPalette = new CVidPalette(CVidPalette::TYPE_RANGE);
 
@@ -9872,7 +9919,11 @@ void CUIControlScrollBarCharGenHatedRace::OnPageUp(DWORD nLines)
     // __LINE__: 15296
     UTIL_ASSERT(pCreateChar != NULL);
 
-    INT nStep = min(nLines, 11);
+    INT nStep = abs(static_cast<INT>(nLines));
+    if (nStep == 0) {
+        nStep = 11;
+    }
+
     INT nTopHatedRace = max(pCreateChar->m_nTopHatedRace - nStep, 0);
 
     if (nTopHatedRace != pCreateChar->m_nTopHatedRace) {
@@ -9895,7 +9946,11 @@ void CUIControlScrollBarCharGenHatedRace::OnPageDown(DWORD nLines)
     // __LINE__: 15334
     UTIL_ASSERT(pCreateChar != NULL);
 
-    INT nStep = min(nLines, 11);
+    INT nStep = abs(static_cast<INT>(nLines));
+    if (nStep == 0) {
+        nStep = 11;
+    }
+
     INT nTopHatedRace = min(pCreateChar->m_nTopHatedRace + nStep, 5);
 
     if (nTopHatedRace != pCreateChar->m_nTopHatedRace) {
@@ -10059,7 +10114,7 @@ void CUIControlButtonCharGenHatedRaceSelection::OnLButtonClick(CPoint pt)
             UTIL_ASSERT(FALSE);
         }
 
-        pCreateChar->UpdateHelp(m_pPanel->m_nID, 12, strHelp);
+        pCreateChar->UpdateHelp(m_pPanel->m_nID, 8, strHelp);
         pCreateChar->UpdatePopupPanel(m_pPanel->m_nID, pSprite);
 
         g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(nGameSprite,
@@ -10247,13 +10302,15 @@ BOOL CUIControlButtonCharGenMemorizedArcaneSpellSelection::Render(BOOL bForce)
         CRect rClip;
         rClip.IntersectRect(rControlFrame, m_rDirty);
 
+        // NOTE: The exe forgets the size argument here, so its flag for a
+        // disabled button lands in its place (0x620A83) and the flags are 0.
         CIcon::RenderIcon(0,
             pos,
             m_size,
             rClip,
             m_iconResRef,
             m_pPanel->m_pManager->m_bDoubleSize,
-            m_bEnabled ? 0x1 : 0,
+            0,
             0,
             FALSE,
             0,
@@ -10261,7 +10318,7 @@ BOOL CUIControlButtonCharGenMemorizedArcaneSpellSelection::Render(BOOL bForce)
             0);
     }
 
-    return TRUE;
+    return FALSE;
 }
 
 // -----------------------------------------------------------------------------
@@ -10309,8 +10366,6 @@ void CUIControlButtonCharGenMemorizedDivineSpellSelection::SetSpell(CResRef cRes
             }
 
             cSpell.Release();
-        } else {
-            SetToolTipStrRef(-1, -1, -1);
         }
     }
 }
@@ -10418,13 +10473,15 @@ BOOL CUIControlButtonCharGenMemorizedDivineSpellSelection::Render(BOOL bForce)
         CRect rClip;
         rClip.IntersectRect(rControlFrame, m_rDirty);
 
+        // NOTE: The exe forgets the size argument here, so its flag for a
+        // disabled button lands in its place (0x6213E3) and the flags are 0.
         CIcon::RenderIcon(0,
             pos,
             m_size,
             rClip,
             m_iconResRef,
             m_pPanel->m_pManager->m_bDoubleSize,
-            m_bEnabled ? 0x1 : 0,
+            0,
             0,
             FALSE,
             0,
@@ -10640,6 +10697,7 @@ DWORD CUIControlButtonMonkPaladinSpecializationSelection::GetHelp(CGameSprite* p
         // __LINE__: 16523
         UTIL_ASSERT(FALSE);
     }
+    return 0xFFFFFFFF;
 }
 
 // 0x621CE0
@@ -10828,6 +10886,34 @@ CUIControlButtonCharGenBiography::~CUIControlButtonCharGenBiography()
 {
 }
 
+// 0x5ECCF0
+BOOL CUIControlButtonCharGenBiography::OnLButtonDown(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDown(pt);
+    } else {
+        return FALSE;
+    }
+}
+
+// 0x5EC9B0
+void CUIControlButtonCharGenBiography::OnLButtonUp(CPoint pt)
+{
+    if (m_bEnabled) {
+        CUIControlButton::OnLButtonUp(pt);
+    }
+}
+
+// 0x779AD0
+BOOL CUIControlButtonCharGenBiography::OnLButtonDblClk(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDblClk(pt);
+    } else {
+        return FALSE;
+    }
+}
+
 // 0x6224D0
 void CUIControlButtonCharGenBiography::OnLButtonClick(CPoint pt)
 {
@@ -10880,6 +10966,34 @@ CUIControlButtonCharGenBiographyClear::~CUIControlButtonCharGenBiographyClear()
 {
 }
 
+// 0x5ECCF0
+BOOL CUIControlButtonCharGenBiographyClear::OnLButtonDown(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDown(pt);
+    } else {
+        return FALSE;
+    }
+}
+
+// 0x5EC9B0
+void CUIControlButtonCharGenBiographyClear::OnLButtonUp(CPoint pt)
+{
+    if (m_bEnabled) {
+        CUIControlButton::OnLButtonUp(pt);
+    }
+}
+
+// 0x779AD0
+BOOL CUIControlButtonCharGenBiographyClear::OnLButtonDblClk(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDblClk(pt);
+    } else {
+        return FALSE;
+    }
+}
+
 // 0x6226F0
 void CUIControlButtonCharGenBiographyClear::OnLButtonClick(CPoint pt)
 {
@@ -10907,6 +11021,34 @@ CUIControlButtonCharGenBiographyRevert::CUIControlButtonCharGenBiographyRevert(C
 // 0x622800
 CUIControlButtonCharGenBiographyRevert::~CUIControlButtonCharGenBiographyRevert()
 {
+}
+
+// 0x5ECCF0
+BOOL CUIControlButtonCharGenBiographyRevert::OnLButtonDown(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDown(pt);
+    } else {
+        return FALSE;
+    }
+}
+
+// 0x5EC9B0
+void CUIControlButtonCharGenBiographyRevert::OnLButtonUp(CPoint pt)
+{
+    if (m_bEnabled) {
+        CUIControlButton::OnLButtonUp(pt);
+    }
+}
+
+// 0x779AD0
+BOOL CUIControlButtonCharGenBiographyRevert::OnLButtonDblClk(CPoint pt)
+{
+    if (m_bEnabled) {
+        return CUIControlButton::OnLButtonDblClk(pt);
+    } else {
+        return FALSE;
+    }
 }
 
 // 0x6228A0
@@ -11123,7 +11265,7 @@ void CUIControlScrollBarCharGenFeats::OnScroll()
     UTIL_ASSERT(pCreateChar != NULL);
 
     INT nTopFeat = max(FEAT_COUNT * field_144, 0) / field_142;
-    pCreateChar->m_nTopFeat = max(min(nTopFeat - FEAT_SLOTS, FEAT_COUNT - FEAT_SLOTS), 0);
+    pCreateChar->m_nTopFeat = max(min(nTopFeat, FEAT_COUNT - FEAT_SLOTS), 0);
 
     InvalidateItems();
 
@@ -11277,6 +11419,7 @@ void CUIControlButtonCharGenFeatsPlusMinus::AdjustValue()
     case 27:
     case 29:
     case 31:
+    case 33:
     case 35:
         bInc = FALSE;
         break;

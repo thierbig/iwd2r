@@ -11,6 +11,7 @@
 #include "Icewind586B70.h"
 #include "ScreenLayout.h"
 #include "data_view.h"
+#include "engine_world.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -27,79 +28,7 @@
 
 namespace {
 
-// The private view the engine runs on (what IWD2_DATA points at inside it).
-std::string g_view;
-
-// The engine in this process, as iwd2r_main builds it, without its threads.
-// Built once and leaked: the engine's globals live until the process ends.
-bool StartEngine(std::string& error)
-{
-    static bool started = false;
-    static std::string startError;
-    static bool tried = false;
-    if (tried) {
-        error = startError;
-        return started;
-    }
-    tried = true;
-
-#ifdef _WIN32
-    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
-    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
-#else
-    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
-    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
-#endif
-    // The engine writes into its data folder (temp/, cache/, the INI files):
-    // it starts on a private view, which lives until the process ends.
-    static std::unique_ptr<DataView> view;
-    const char* install = std::getenv("IWD2_DATA");
-    if (install != nullptr && *install != '\0') {
-        const std::string original = install;
-        view = std::make_unique<DataView>(original);
-        g_view = view->Path();
-#ifdef _WIN32
-        _putenv_s("IWD2_DATA", view->Path().c_str());
-#else
-        setenv("IWD2_DATA", view->Path().c_str(), 1);
-#endif
-        const bool found = platform::ResolveDataDir();
-#ifdef _WIN32
-        _putenv_s("IWD2_DATA", original.c_str());
-#else
-        setenv("IWD2_DATA", original.c_str(), 1);
-#endif
-        if (!found) {
-            startError = "data folder not found";
-            error = startError;
-            return false;
-        }
-    } else if (!platform::ResolveDataDir()) {
-        startError = "data folder not found";
-        error = startError;
-        return false;
-    }
-    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
-    if (!screen.ok) {
-        startError = screen.error;
-        error = startError;
-        return false;
-    }
-    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
-        startError = "SDL video could not start";
-        error = startError;
-        return false;
-    }
-    CBaldurChitin* chitin = new CBaldurChitin();
-    if (chitin->field_1932 != 0) {
-        startError = "CBaldurChitin refused to start";
-        error = startError;
-        return false;
-    }
-    chitin->Init(NULL);
-    started = true;
-    return true;
-}
+using engine_world::StartEngine;
 
 std::vector<char> ReadAll(const std::filesystem::path& path)
 {
@@ -347,6 +276,67 @@ TEST_CASE("CompressDirectory packs a directory that UncompressDirectory restores
     CHECK_FALSE(std::filesystem::exists(target.path() / "ICEWIND2.SAV"));
 }
 
+// UncompressDirectory (0x785190) on archives the exe reads or writes out of
+// bounds for: an empty first member, a packed form larger than the buffer the
+// first member left, lengths that run past the end of the file.
+TEST_CASE("UncompressDirectory stays inside its buffers on odd archives", "[dimm][data]")
+{
+    const char* env = std::getenv("IWD2_DATA");
+    if (env == nullptr || *env == '\0') {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+
+    const auto pack = [](const char* name, const std::vector<char>& bytes) {
+        TempDir dir("dimm-one");
+        WriteAll(dir.path() / name, bytes);
+        REQUIRE(g_pChitin->cDimm.CompressDirectory(dir.Dir(), dir.Dir()));
+        return ReadAll(dir.path() / "ICEWIND2.SAV");
+    };
+    const auto unpack = [](const TempDir& dir, const std::vector<char>& sav) {
+        WriteAll(dir.path() / "ICEWIND2.SAV", sav);
+        return g_pChitin->cDimm.UncompressDirectory(dir.Dir(), dir.Dir());
+    };
+
+    const std::vector<char> small = { 'A', 'R', 'E', 'A' };
+    std::mt19937 rng(11);
+    std::vector<char> noise(65535);
+    for (char& c : noise) {
+        c = static_cast<char>(rng());
+    }
+    const std::vector<char> smallSav = pack("AR1001.ARE", small);
+    const std::vector<char> noiseSav = pack("AR1002.ARE", noise);
+    REQUIRE(noiseSav.size() > 8 + noise.size());
+
+    {
+        TempDir target("dimm-empty");
+        CHECK(unpack(target, pack("EMPTY.ARE", {})) == TRUE);
+        CHECK(std::filesystem::exists(target.path() / "EMPTY.ARE"));
+        CHECK(ReadAll(target.path() / "EMPTY.ARE").empty());
+    }
+    std::vector<char> both = smallSav;
+    both.insert(both.end(), noiseSav.begin() + 8, noiseSav.end());
+    {
+        TempDir target("dimm-noise");
+        CHECK(unpack(target, both) == TRUE);
+        CHECK(ReadAll(target.path() / "AR1001.ARE") == small);
+        CHECK(ReadAll(target.path() / "AR1002.ARE") == noise);
+    }
+    {
+        // Cut inside the second member's data: the first stays, the load fails.
+        TempDir target("dimm-cut");
+        CHECK(unpack(target, std::vector<char>(both.begin(), both.end() - 100)) == FALSE);
+        CHECK(ReadAll(target.path() / "AR1001.ARE") == small);
+    }
+    {
+        std::vector<char> name = smallSav;
+        std::memset(name.data() + 8, 0x7F, 4);
+        TempDir target("dimm-name");
+        CHECK(unpack(target, name) == FALSE);
+    }
+}
+
 TEST_CASE("CompressDirectory skips the save, game, bitmap and map files in any case", "[dimm][data]")
 {
     const char* env = std::getenv("IWD2_DATA");
@@ -459,7 +449,7 @@ TEST_CASE("CWorldMap::Marshal writes back the world map it read", "[worldmap][da
 
     // SaveGame passes CInfGame::m_sTempDir; the engine's file writer wants
     // its backslashed form. The data folder is the test's private view.
-    const std::filesystem::path written_path = std::filesystem::path(g_view) / "temp" / "WORLDMAP.WMP";
+    const std::filesystem::path written_path = engine_world::ViewPath() / "temp" / "WORLDMAP.WMP";
     std::error_code ec;
     std::filesystem::remove(written_path, ec);
 

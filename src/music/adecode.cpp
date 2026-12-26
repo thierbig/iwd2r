@@ -66,10 +66,10 @@ static void untransform_all(AudioDecoder* ad);
 static inline void requireBits(AudioDecoder* ad, int n);
 static inline void dropBits(AudioDecoder* ad, int n);
 
-// 0x539E58
+// 0x8BDCF8
 static int AudioDecoder_cnt = 0;
 
-// 0x539E60
+// 0x8BDD00
 static ReadBandFunc ReadBand_tbl[32] = {
     ReadBand_Fmt0,
     ReadBand_Fail,
@@ -105,19 +105,19 @@ static ReadBandFunc ReadBand_tbl[32] = {
     ReadBand_Fail,
 };
 
-// 0x6730D0
+// 0xA0DFC8
 static unsigned char pack11_2[128];
 
-// 0x673150
+// 0xA0E050
 static unsigned char pack3_3[32];
 
-// 0x673170
+// 0xA0E070
 static unsigned short pack5_3[128];
 
-// 0x673270
+// 0xA0E048
 static unsigned char* AudioDecoder_scale0;
 
-// 0x673274
+// 0xA0E04C
 static unsigned char* AudioDecoder_scale_tbl;
 
 // 0x7C8770
@@ -851,6 +851,22 @@ static void untransform_subband0(unsigned char* prv, unsigned char* buf, int ste
     if (count == 2) {
         int i = step;
         while (i != 0) {
+            int* b0 = (int*)buf;
+            int* b1 = (int*)buf + step;
+
+            int v1 = *b0;
+            int v2 = *b1;
+            int lo = *(short*)prv;
+            int hi = *(short*)(prv + 2);
+
+            *b0 = lo + 2 * hi + v1;
+            *b1 = 2 * v1 - hi - v2;
+
+            *(short*)prv = v1 & 0xFFFF;
+            *(short*)(prv + 2) = v2 & 0xFFFF;
+
+            prv += 4;
+            buf += 4;
             i--;
         }
     } else if (count == 4) {
@@ -903,7 +919,17 @@ static void untransform_subband0(unsigned char* prv, unsigned char* buf, int ste
             int v20;
             int v22;
             if (v30 & 0x01) {
+                // exe 0x7C80A1..0x7C80D4, the first two rows of an odd half
+                // count; both seed the pairs below.
+                int hi = *(short*)(prv + 2);
 
+                v20 = *v19;
+                *v19 = *(short*)prv + 2 * hi + v20;
+                v19 += step;
+
+                v22 = *v19;
+                *v19 = 2 * v20 - hi - v22;
+                v19 += step;
             } else {
                 v20 = (int)*(short*)prv;
                 v22 = *(int*)prv >> 16;
@@ -959,24 +985,24 @@ static void untransform_subband(unsigned char* prv, unsigned char* buf, int step
 
     if (count == 4) {
         unsigned char* v4 = buf + 4 * step;
-        unsigned char* v5 = buf + 3 * step;
-        unsigned char* v6 = buf + 2 * step;
+        unsigned char* v5 = buf + 12 * step;
+        unsigned char* v6 = buf + 8 * step;
         int v7;
         int v8;
         int v9;
         int v10;
         int v11;
         while (step--) {
-            v7 = *(unsigned int*)(v26 + 4);
+            v7 = v26[1];
             v8 = *(unsigned int*)v25;
-            *(unsigned int*)v25 = *(unsigned int*)v26 + 2 * v7;
+            *(unsigned int*)v25 = *(unsigned int*)v26 + 2 * v7 + v8;
 
             v9 = *(unsigned int*)v4;
             *(unsigned int*)v4 = 2 * v8 - v7 - v9;
 
             v10 = *(unsigned int*)v6;
             v5 += 4;
-            *v6 += 2 * v9 + v8;
+            *(unsigned int*)v6 += 2 * v9 + v8;
 
             v11 = *(unsigned int*)(v5 - 4);
             v6 += 4;
@@ -985,7 +1011,7 @@ static void untransform_subband(unsigned char* prv, unsigned char* buf, int step
             v4 += 4;
 
             *(unsigned int*)v26 = v10;
-            *(unsigned int*)(v26 + 4) = v11;
+            v26[1] = v11;
 
             v26 += 2;
             v25 += 1;
@@ -1125,6 +1151,11 @@ size_t AudioDecoder_Read(AudioDecoder* ad, void* buf, size_t size)
 
             samp_ptr = ad->samp_ptr;
             samp_cnt = ad->samp_cnt;
+
+            // iwd2r: a damaged header can announce empty blocks.
+            if (samp_cnt <= 0) {
+                break;
+            }
         }
 
         int v13 = *(int*)samp_ptr;
@@ -1142,6 +1173,11 @@ size_t AudioDecoder_Read(AudioDecoder* ad, void* buf, size_t size)
 // 0x7C82E0
 void AudioDecoder_Close(AudioDecoder* ad)
 {
+    // iwd2r: a file that is not an ACM has no decoder, and is closed like the rest.
+    if (ad == NULL) {
+        return;
+    }
+
     if (ad->bits.bytes.buf != NULL) {
         free(ad->bits.bytes.buf);
     }
@@ -1195,7 +1231,7 @@ AudioDecoder* Create_AudioDecoder(AudioDecoderReadFunc* reader, void* data, int*
     }
 
     requireBits(ad, 8);
-    v20 = ad->bits.data;
+    v20 = ad->bits.data & 0xFF;
     dropBits(ad, 8);
 
     if (v20 != 1) {

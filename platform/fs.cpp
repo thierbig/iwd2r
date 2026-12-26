@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "platform/fs.h"
 
+#include "compat/mfc_string.h"
 #include "compat/path_hook.h"
 #include "platform/gpu_probe.h"
 #include "platform/handles.h"
@@ -28,9 +29,11 @@ namespace {
     std::string g_installPrefix; // normalized: forward slashes, trailing slash, or empty
     std::unordered_map<std::string, std::vector<std::string>> g_dirCache;
 
+    // By code page, as NTFS matches names whatever their case: the engine
+    // upper-cases the names it lists (CString::MakeUpper) and opens those.
     char Lower(char c)
     {
-        return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+        return compat::CodePageLower(c);
     }
 
     bool EqualsNoCase(const std::string& a, const std::string& b)
@@ -430,8 +433,8 @@ HANDLE FindFirstFileA(LPCSTR pattern, WIN32_FIND_DATAA* data)
             for (size_t i = 0;; ++i) {
                 unsigned char ca = static_cast<unsigned char>(a.cFileName[i]);
                 unsigned char cb = static_cast<unsigned char>(b.cFileName[i]);
-                const unsigned char ua = ca >= 'a' && ca <= 'z' ? static_cast<unsigned char>(ca - 'a' + 'A') : ca;
-                const unsigned char ub = cb >= 'a' && cb <= 'z' ? static_cast<unsigned char>(cb - 'a' + 'A') : cb;
+                const unsigned char ua = static_cast<unsigned char>(compat::CodePageUpper(static_cast<char>(ca)));
+                const unsigned char ub = static_cast<unsigned char>(compat::CodePageUpper(static_cast<char>(cb)));
                 if (ua != ub)
                     return ua < ub;
                 if (ca == '\0')

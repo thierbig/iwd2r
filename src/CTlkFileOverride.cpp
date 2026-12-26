@@ -11,6 +11,9 @@
 // unchecked check-then-fclose pair in CFile::Close frees the same FILE twice.
 // One lock for the file lifecycle keeps the port safe on the platforms where
 // that interleaving actually happens.
+//
+// The entry functions take it too: Open frees and rebuilds the entry table, and
+// the other thread's Fetch could be walking it (alt-tab on the start screen).
 static CCriticalSection s_tlkFileLock;
 
 // 0x85DD72
@@ -173,9 +176,17 @@ void CTlkFileOverrideText::GetString(DWORD nOffset, CString& sString)
         memcpy(buffer, entry.m_text, 512);
 
         sTemp += buffer;
+
+        // 0x7B6711: a self-referencing chain (m_nNextOffset == the offset just
+        // read) stops after one append instead of looping forever
+        if (nPrevOffset == nOffset) {
+            break;
+        }
     }
 
-    sTemp.TrimRight();
+    // 0x7B673C calls CUtil::TrimRight (0x781520: space, tab and newline only,
+    // double-byte characters kept whole), not CString's.
+    CUtil::TrimRight(sTemp);
     sString = sTemp;
 }
 
@@ -208,7 +219,7 @@ CTlkFileOverrideHeader::~CTlkFileOverrideHeader()
             }
         }
 
-        delete m_ppEntries;
+        delete[] m_ppEntries;
         m_ppEntries = NULL;
     }
 }
@@ -227,15 +238,19 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
             // __FILE__: C:\Projects\Icewind2\src\chitin\ChTlkTblOverride.cpp
             // __LINE__: 933
             UTIL_ASSERT(FALSE);
+            return FALSE;
         }
 
         if (memcmp(&(m_header.nFileType), "TLK ", 4) != 0) {
             // __FILE__: C:\Projects\Icewind2\src\chitin\ChTlkTblOverride.cpp
             // __LINE__: 942
             UTIL_ASSERT(FALSE);
+            return FALSE;
         }
 
-        INT nNewEntryCount = 150 * m_header.nEntryCount / 100;
+        // NOTE: Signed division (0x7B5EEE-0x7B5F0D): a negative count in a
+        // damaged file falls back to the 150 slots.
+        INT nNewEntryCount = static_cast<INT>(150 * m_header.nEntryCount) / 100;
         if (nNewEntryCount <= 150) {
             nNewEntryCount = 150;
         }
@@ -247,7 +262,7 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
                 }
             }
 
-            delete m_ppEntries;
+            delete[] m_ppEntries;
             m_ppEntries = NULL;
         }
 
@@ -264,6 +279,7 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
                 // __FILE__: C:\Projects\Icewind2\src\chitin\ChTlkTblOverride.cpp
                 // __LINE__: 970
                 UTIL_ASSERT_MSG(FALSE, "Corrupt Override file");
+                return FALSE;
             }
 
             Seek(sizeof(CTlkFileOverrideHeaderEntry) * index + sizeof(CTlkFileOverrideHeaderFileHeader), SeekPosition::begin);
@@ -274,6 +290,8 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
                 // __FILE__: C:\Projects\Icewind2\src\chitin\ChTlkTblOverride.cpp
                 // __LINE__: 996
                 UTIL_ASSERT_MSG(FALSE, "Corrupt Override file");
+                delete pKey; // NOTE: The original leaks it.
+                return FALSE;
             }
 
             AddKey(pKey);
@@ -286,7 +304,7 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
                 }
             }
 
-            delete m_ppEntries;
+            delete[] m_ppEntries;
             m_ppEntries = NULL;
         }
 
@@ -298,7 +316,8 @@ BOOLEAN CTlkFileOverrideHeader::Unmarshal()
         }
     }
 
-    return FALSE;
+    // 0x7B5E91: both the empty and the loaded file return TRUE.
+    return TRUE;
 }
 
 // 0x7B6070
@@ -336,7 +355,7 @@ BOOL CTlkFileOverrideHeader::AddKey(CTlkFileOverrideHeaderEntry* pKey)
 
     ppNewKeys[m_nEntryCount] = pKey;
 
-    delete m_ppEntries;
+    delete[] m_ppEntries;
     m_ppEntries = ppNewKeys;
 
     // FIXME: Returns `FALSE` which is correct for this bugged implementation
@@ -386,7 +405,9 @@ void CTlkFileOverrideHeader::Marshal()
     int writtenBytes = 0;
 
     for (int index = 0; index < m_nEntryCount; index++) {
-        if (m_ppEntries[index] != NULL) {
+        // 0x7B61D9-0x7B61DF: tombstoned entries (dwFlags bit 0x8000) are
+        // skipped, exactly like NULL slots -- written entries stay packed.
+        if (m_ppEntries[index] != NULL && (m_ppEntries[index]->dwFlags & 0x8000) == 0) {
             Seek(sizeof(CTlkFileOverrideHeaderEntry) * writtenEntries + sizeof(CTlkFileOverrideHeaderFileHeader), SeekPosition::begin);
             Write(m_ppEntries[index], sizeof(CTlkFileOverrideHeaderEntry));
             writtenEntries++;
@@ -406,6 +427,9 @@ void CTlkFileOverrideHeader::Marshal()
 // 0x7B5690
 BOOLEAN CTlkFileOverride::Fetch(DWORD strId, STR_RES& strRes)
 {
+    CSingleLock lock(&s_tlkFileLock, FALSE);
+    lock.Lock(INFINITE);
+
     if (!m_header.m_bOpen || !m_text.m_bOpen) {
         return FALSE;
     }
@@ -416,13 +440,17 @@ BOOLEAN CTlkFileOverride::Fetch(DWORD strId, STR_RES& strRes)
     }
 
     if ((pKey->dwFlags & ENTRY_HAVE_SOUND) != 0) {
-        strRes.cSound.SetResRef(CResRef(pKey->sndResRef), TRUE, TRUE);
+        // 0x7B57A6: the exe stores the resource and its name and requests
+        // nothing, as CTlkTable::Fetch does.
+        strRes.cSound.SetResRef(CResRef(pKey->sndResRef), FALSE, TRUE);
         strRes.cSound.m_nPitchVariance = pKey->pitchVariance;
         strRes.cSound.m_nVolumeVariance = pKey->volumeVariance;
     } else {
-        strRes.cSound.SetResRef(CResRef(""), TRUE, TRUE);
-        strRes.cSound.m_nPitchVariance = pKey->pitchVariance;
-        strRes.cSound.m_nVolumeVariance = pKey->volumeVariance;
+        // 0x7B588C: without a sound both variances are zero, whatever the
+        // entry holds.
+        strRes.cSound.SetResRef(CResRef(""), FALSE, TRUE);
+        strRes.cSound.m_nPitchVariance = 0;
+        strRes.cSound.m_nVolumeVariance = 0;
     }
 
     if ((pKey->dwFlags & ENTRY_HAVE_TEXT) != 0) {
@@ -435,6 +463,9 @@ BOOLEAN CTlkFileOverride::Fetch(DWORD strId, STR_RES& strRes)
 // 0x7B58D0
 void CTlkFileOverride::AddUserEntry(DWORD strId, STR_RES& strRes)
 {
+    CSingleLock lock(&s_tlkFileLock, FALSE);
+    lock.Lock(INFINITE);
+
     if (m_header.m_bOpen && m_text.m_bOpen) {
         if (m_header.FindKey(strId) != NULL) {
             // NOTE: Uninline.
@@ -443,15 +474,21 @@ void CTlkFileOverride::AddUserEntry(DWORD strId, STR_RES& strRes)
 
         CTlkFileOverrideHeaderEntry* pKey = new CTlkFileOverrideHeaderEntry;
         pKey->strId = strId;
-        pKey->dwFlags = 0;
 
+        // The original accumulates the flags in a register and stores
+        // pKey->dwFlags once (0x7B58D0: xor ebx,ebx ... mov [esi+4],ebx at
+        // 0x7B59A3, before the GetResRef copy at 0x7B59AC) instead of writing
+        // the member per branch.
+        DWORD dwFlags = 0;
         if (strRes.szText != "") {
-            pKey->dwFlags |= ENTRY_HAVE_TEXT;
+            dwFlags |= ENTRY_HAVE_TEXT;
         }
 
         if (strRes.cSound.GetResRef() != "") {
-            pKey->dwFlags |= ENTRY_HAVE_SOUND;
+            dwFlags |= ENTRY_HAVE_SOUND;
         }
+
+        pKey->dwFlags = dwFlags;
 
         strRes.cSound.GetResRef().GetResRef(pKey->sndResRef);
 
@@ -469,6 +506,9 @@ void CTlkFileOverride::AddUserEntry(DWORD strId, STR_RES& strRes)
 // 0x7B5A00
 void CTlkFileOverride::Remove(DWORD strId)
 {
+    CSingleLock lock(&s_tlkFileLock, FALSE);
+    lock.Lock(INFINITE);
+
     if (m_header.m_bOpen && m_text.m_bOpen) {
         CTlkFileOverrideHeaderEntry* pExistingKey = m_header.FindKey(strId);
         if (pExistingKey != NULL) {
@@ -500,6 +540,9 @@ void CTlkFileOverride::Open(const CString& sHeaderFileName, const CString& sText
 // 0x7B5B00
 void CTlkFileOverride::Save()
 {
+    CSingleLock lock(&s_tlkFileLock, FALSE);
+    lock.Lock(INFINITE);
+
     if (m_header.m_bOpen) {
         m_header.Marshal();
     }
@@ -508,6 +551,9 @@ void CTlkFileOverride::Save()
 // 0x7B5B10
 DWORD CTlkFileOverride::Add(const CString& sText)
 {
+    CSingleLock lock(&s_tlkFileLock, FALSE);
+    lock.Lock(INFINITE);
+
     DWORD strId = 2999999;
     do {
         strId++;

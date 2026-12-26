@@ -15,9 +15,21 @@ int CUtil::Compress(BYTE* pDest, DWORD* nDestSize, const BYTE* pSrc, DWORD nSrcS
     CSingleLock compressionLock(&ZLIB_CRITICAL_SECTION, FALSE);
     compressionLock.Lock(INFINITE);
 
-    uLongf nDestLen = *nDestSize;
-    int err = compress2(pDest, &nDestLen, pSrc, nSrcSize, nLevel);
-    *nDestSize = static_cast<DWORD>(nDestLen);
+    // The exe passes nDestSize straight through to the zlib worker
+    // (arg re-push dance 0x780b0c-24, call FUN_7c8830 0x780b25): zlib
+    // reads and writes *nDestSize itself; no local copy.
+    // The exe hands its DWORD* straight to zlib (uLongf is 4 bytes on
+    // Win32); on LP64 uLongf is 8 bytes, so marshal through a temporary
+    // instead of writing past the caller's DWORD; where uLongf is 4 bytes
+    // (Win32, Win64) the pointer goes straight through, as in the exe.
+    int err;
+    if constexpr (sizeof(uLongf) == sizeof(DWORD)) {
+        err = compress2(pDest, reinterpret_cast<uLongf*>(nDestSize), pSrc, nSrcSize, nLevel);
+    } else {
+        uLongf nDestLen = *nDestSize;
+        err = compress2(pDest, &nDestLen, pSrc, nSrcSize, nLevel);
+        *nDestSize = static_cast<DWORD>(nDestLen);
+    }
 
     compressionLock.Unlock();
 
@@ -30,9 +42,24 @@ int CUtil::Uncompress(BYTE* dest, DWORD* destLen, const BYTE* source, DWORD sour
     CSingleLock decompressionLock(&ZLIB_CRITICAL_SECTION, FALSE);
     decompressionLock.Lock(INFINITE);
 
-    uLongf nDestLen = *destLen;
-    int err = uncompress(dest, &nDestLen, source, sourceLen);
-    *destLen = static_cast<DWORD>(nDestLen);
+    // The exe retries a failed call up to three times with the same
+    // arguments, the lock held throughout (attempt counter edi inc'd
+    // after the call 0x780bba, `test esi,esi; je` success exit 0x780bbb-d,
+    // `cmp edi,3; jb` back to the arg re-reads 0x780bbf-c2).
+    int err;
+    int attempts = 0;
+    do {
+        // Same LP64 marshalling as Compress; write back each attempt so a
+        // retry sees what zlib left in *destLen, as the exe's does.
+        if constexpr (sizeof(uLongf) == sizeof(DWORD)) {
+            err = uncompress(dest, reinterpret_cast<uLongf*>(destLen), source, sourceLen);
+        } else {
+            uLongf nDestLen = *destLen;
+            err = uncompress(dest, &nDestLen, source, sourceLen);
+            *destLen = static_cast<DWORD>(nDestLen);
+        }
+        ++attempts;
+    } while (err != 0 && attempts < 3);
 
     decompressionLock.Unlock();
 
@@ -51,12 +78,15 @@ void CUtil::UtilAssert(int nLineNumber, const char* szFileName, const char* pExp
         fileName = slash;
     }
     fileName = fileName != NULL ? fileName + 1 : szFileName;
-    if (pText == NULL) {
-        pText = "no msg.";
-    }
+    // NOTE: Parity 0x780C62: the original passes the RAW pText to ShutDown
+    // (mov ebx,[esp+0x424] 0x780C15; push ebx 0x780C62) -- the "no msg."
+    // substitution feeds sprintf only (mov eax,ebx / mov eax,"no msg."
+    // 0x780C24..0x780C28; push eax 0x780C3B).  Substitute into a local and
+    // keep the caller's pointer, possibly NULL, for ShutDown.
+    const char* pMsgText = pText != NULL ? pText : "no msg.";
 
     char buffer[1024];
-    sprintf(buffer, "ASSERTION FAILED!\nFile: %s\nLine: %d\n\nExp: %s\n\nMsg: %s\nRun Debugger?", fileName, nLineNumber, pExp, pText);
+    sprintf(buffer, "ASSERTION FAILED!\nFile: %s\nLine: %d\n\nExp: %s\n\nMsg: %s\nRun Debugger?", fileName, nLineNumber, pExp, pMsgText);
 
     g_pChitin->SuspendThreads();
     g_pChitin->ShutDown(nLineNumber, fileName, pText);
@@ -185,6 +215,14 @@ BYTE CUtil::SplitString(CVidFont* pTextFont, const CString& sSource, WORD nLineL
 // 0x781100
 int CUtil::Find(const CString& sString, char ch, int start)
 {
+    // Exe 0x78110B-0x781120: with the DBCS flag set, IsDBCSLeadByte(ch)
+    // short-circuits the whole search to -1 before the loop -- a
+    // lead-byte search char never matches (the gate is on ch, not on
+    // the string bytes).
+    if (g_pChitin->field_1A0 && IsDBCSLeadByte(ch)) {
+        return -1;
+    }
+
     int nIndex = start;
     while (nIndex < sString.GetLength()) {
         if (g_pChitin->field_1A0 && IsDBCSLeadByte(sString[nIndex])) {
@@ -267,6 +305,13 @@ void CUtil::MakeReverse(CString& sString)
 // 0x7815D0
 BOOL CUtil::IsDBCSTrailByte(const CString& sString, int end)
 {
+    // Exe 0x7815E2-0x7815EC: end past the string length returns FALSE
+    // before the loop -- no IsDBCSLeadByte call, no out-of-bounds
+    // char reads.
+    if (end >= sString.GetLength()) {
+        return FALSE;
+    }
+
     // NOTE: Looks odd.
     int v1 = -2;
 

@@ -16,6 +16,8 @@
 #include "CVideo3d.h"
 #include "CVisibility.h"
 #include "render/api.h"
+#include "render/hd_map.h"
+#include "render/smooth_creatures.h"
 
 // 0x851928
 const DWORD CInfTileSet::USE_COLORKEY = 1;
@@ -156,6 +158,26 @@ const CResRef CInfinity::THUNDERRESREFS[3] = {
     CResRef("Amb_E13f"),
 };
 
+// iwd2r: DEVIATION. All areas share one pool of video memory tiles, and it
+// points back into their tile sets. The exe has no lock for it: when the AI
+// thread deletes the area the party left while the main thread draws the first
+// frame of the new one, ClearAll (0x5CBF30) can write to a tile just freed.
+// Innermost lock: nothing else is locked and nobody is waited for under it.
+struct VRamPoolGuard {
+    struct Lock {
+        CRITICAL_SECTION cs;
+        Lock() { InitializeCriticalSection(&cs); }
+    };
+    static Lock m_lock;
+
+    VRamPoolGuard() { EnterCriticalSection(&(m_lock.cs)); }
+    ~VRamPoolGuard() { LeaveCriticalSection(&(m_lock.cs)); }
+    VRamPoolGuard(const VRamPoolGuard&) = delete;
+    VRamPoolGuard& operator=(const VRamPoolGuard&) = delete;
+};
+
+VRamPoolGuard::Lock VRamPoolGuard::m_lock;
+
 // NOTE: Inlined.
 CInfTileSet::CInfTileSet()
 {
@@ -173,8 +195,14 @@ CInfTileSet::~CInfTileSet()
         for (int index = 0; index < m_nTiles; index++) {
             CResInfTile* pTile = m_pResTiles[index];
             if (pTile != NULL) {
-                // NOTE: Uninline.
-                m_pVRamPool->EmptyTile(pTile->m_nVRamTile);
+                {
+                    // ClearAll may give the tile's place to another one
+                    // between the read of its index and the call.
+                    VRamPoolGuard guard;
+
+                    // NOTE: Uninline.
+                    m_pVRamPool->EmptyTile(pTile->m_nVRamTile);
+                }
 
                 g_pChitin->cDimm.Dump(m_pResTiles[index], 1, 0);
 
@@ -198,6 +226,8 @@ CInfTileSet::~CInfTileSet()
 // 0x5CB090
 int CInfTileSet::AttachToVRam(int nTile)
 {
+    VRamPoolGuard guard;
+
     if (m_pVRamPool == NULL) {
         return -1;
     }
@@ -227,6 +257,8 @@ int CInfTileSet::AttachToVRam(int nTile)
 // 0x5CB190
 int CInfTileSet::DetachFromVRam(int nTile)
 {
+    VRamPoolGuard guard;
+
     if (m_pVRamPool == NULL) {
         return -1;
     }
@@ -377,6 +409,9 @@ BOOL CInfTileSet::Render(CVidMode* pVidMode, INT nSurface, INT nTile, INT nStenc
             dwFlags);
     }
 
+    // DEVIATION: HD Pack (an iwd2r option, off by default): the pack's maps
+    // are laid over the presented image; the tile itself is drawn as before.
+    render::hd_map::Note(*this, nSurface, nTile, x, y, rDest);
     return RenderToSecondary(pSurface, nSurface, rDest, x, y, dwFlags, nColorKey);
 }
 
@@ -517,14 +552,16 @@ BOOL CInfTileSet::SetResID(RESID nNewID, CResRef cResRef, RESID nNewDualID, CRes
         for (int index = 0; index < m_nTiles; index++) {
             if (m_pResTiles[index] != NULL) {
                 if (m_pVRamPool != NULL) {
+                    // As in the destructor.
+                    VRamPoolGuard guard;
+
                     // NOTE: Uninline.
                     m_pVRamPool->EmptyTile(m_pResTiles[index]->m_nVRamTile);
                 }
             }
 
-            g_pChitin->cDimm.Dump(m_pResTiles[index], 1, 0);
-
             if (m_pResTiles[index] != NULL) {
+                g_pChitin->cDimm.Dump(m_pResTiles[index], 1, 0);
                 delete m_pResTiles[index];
                 m_pResTiles[index] = NULL;
             }
@@ -588,7 +625,10 @@ BOOL CInfTileSet::SetResID(RESID nNewID, CResRef cResRef, RESID nNewDualID, CRes
 // NOTE: Inlined.
 BOOLEAN CInfTileSet::GetTileRenderCode(INT nTile, TILE_CODE& tileCode)
 {
-    if (nTile < 0 || nTile > m_nTiles) {
+    // exe rejects nTile == m_nTiles: strict upper bound, inlined copy
+    // sites 0x5CB52E/0x5CB534 (Render: `cmp 0xb8(%esi),%edi` /
+    // `jge` fail tail) and 0x5D29E5 (Render3d)
+    if (nTile < 0 || nTile >= m_nTiles) {
         return FALSE;
     }
 
@@ -715,9 +755,18 @@ BOOL CInfTileSet::ReadyTexture(INT nTextureId, INT nTile, INT nStencilTile, cons
     }
 
     if (nStencilTile != -1) {
-        bResult = m_cVidTile.ReadyTexture(nTextureId, m_pResTiles[nStencilTile], dwFlags, dwAlpha);
+        // Both tail calls pass the transformed dwTextureFlags, not the
+        // caller's dwFlags: the alpha/flag select is 0x5D2BA5-0x5D2BBB
+        // (ebx = TRANSLUCENT && nStencilTile == -1 ? 2 : 0, else 0;
+        // ebp = WATER_ALPHA or 255), and every tail pushes ebx as the
+        // dwFlags arg of CVidTile::ReadyTexture -- 0x5D2BE5-0x5D2BFC
+        // and 0x5D2C8D-0x5D2CD2 (4-arg 0x7C61D0, with the stencil
+        // CResTile*), 0x5D2C42-0x5D2CE7 (2-arg 0x7C5F60).  Passing the
+        // raw dwFlags would leave the CVidTile TRANSLUCENT bit set on
+        // stencil blits the exe renders opaque.
+        bResult = m_cVidTile.ReadyTexture(nTextureId, m_pResTiles[nStencilTile], dwTextureFlags, dwAlpha);
     } else {
-        bResult = m_cVidTile.ReadyTexture(nTextureId, dwFlags, dwAlpha);
+        bResult = m_cVidTile.ReadyTexture(nTextureId, dwTextureFlags, dwAlpha);
     }
 
     return bResult;
@@ -849,6 +898,8 @@ BOOL CVRamPool::AttachSurfaces(CVidMode* pVidMode)
         return FALSE;
     }
 
+    VRamPoolGuard guard;
+
     m_pSurfaces = pVidInf->m_pVRamSurfaces;
     m_nVTiles = pVidInf->m_nVRamSurfaces;
     m_pTileDefs = reinterpret_cast<TileDefinition*>(malloc(sizeof(TileDefinition) * m_nVTiles));
@@ -865,6 +916,8 @@ BOOL CVRamPool::AttachSurfaces(CVidMode* pVidMode)
 // 0x5CBF30
 void CVRamPool::ClearAll()
 {
+    VRamPoolGuard guard;
+
     for (int index = 0; index < m_nVTiles; index++) {
         if (m_pTileDefs[index].pTileSet != NULL) {
             m_pTileDefs[index].pTileSet->m_pResTiles[m_pTileDefs[index].nTile]->m_nVRamTile = -1;
@@ -879,6 +932,8 @@ void CVRamPool::ClearAll()
 // 0x5CBF90
 BOOL CVRamPool::DetachSurfaces()
 {
+    VRamPoolGuard guard;
+
     // NOTE: Uninline.
     ClearAll();
 
@@ -896,6 +951,8 @@ BOOL CVRamPool::DetachSurfaces()
 // 0x5CC010
 void CVRamPool::InvalidateAll()
 {
+    VRamPoolGuard guard;
+
     for (int index = 0; index < m_nVTiles; index++) {
         if (m_pTileDefs[index].pTileSet != NULL) {
             m_pTileDefs[index].pTileSet->m_pResTiles[m_pTileDefs[index].nTile]->m_nVRamFlags &= ~0x2;
@@ -906,6 +963,19 @@ void CVRamPool::InvalidateAll()
 // NOTE: Inlined.
 int CVRamPool::AssociateTile(CInfTileSet* pTileSet, int nTile)
 {
+    // The exe's inlined loop (inside 0x5CB090 CInfTileSet::AttachToVRam)
+    // marks the FIRST free slot and stops: a found flag in the reused arg
+    // home is tested at the loop top (0x5CB0FD mov ebp,[esp+0x18] /
+    // 0x5CB101 test ebp,ebp / 0x5CB103 jne 0x5CB146) and set inside the
+    // mark block (0x5CB12F mov dword ptr [esp+0x18], 1), so after the
+    // first {nTile 0x5CB110, pTileSet 0x5CB116, nRefCount=1 0x5CB11D,
+    // eax=edi 0x5CB137, tile->m_nVRamTile=edi 0x5CB139} store group the
+    // next loop-top test exits. Ghidra's decompile shows the same shape
+    // (bVar3 = true; if (bVar3) break;). An earlier reading here claimed
+    // the loop had no break and let every free slot win; that stray-marked
+    // slots DetachFromVRam never empties (it only clears the tracked
+    // slot), so teardown crashed on their stale pTileSet pointers after
+    // DestroyGame freed the areas (test 574 SIGSEGV in ClearAll).
     if (pTileSet != NULL) {
         for (int index = 0; index < m_nVTiles; index++) {
             if (m_pTileDefs[index].nTile == -1) {
@@ -924,6 +994,8 @@ int CVRamPool::AssociateTile(CInfTileSet* pTileSet, int nTile)
 // NOTE: Inlined.
 BOOL CVRamPool::EmptyTile(int nVTile)
 {
+    VRamPoolGuard guard;
+
     if (nVTile < 0 || nVTile >= m_nVTiles) {
         return FALSE;
     }
@@ -1188,9 +1260,19 @@ void CInfinity::CacheTiles()
 
         ULONG nTime = g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime;
         ULONG nDelta = (CTimerWorld::TIME_DAY - CTimerWorld::TIME_DAWN) / 2;
-        if (nTime >= nDelta + CTimerWorld::TIME_DAWN
-            && nTime < nDelta + CTimerWorld::TIME_DUSK
-            && (m_areaType & 0x40) != 0) {
+        // exe 0x5ccd81/0x5ccd83: nTime is reduced mod TIMESCALE_MSEC_PER_DAY
+        // (xor edx,edx / div dword [TIMESCALE]) before the window compares;
+        // 0x5ccd8c adds nDelta to TIME_DAWN, 0x5ccd8e/0x5ccd99 bound
+        // [DAWN+nDelta, DUSK+nDelta): inside it the exe unconditionally sets
+        // flag 1 (0x5ccdab, bypassing the area-type test); outside it flag 2
+        // only when m_areaType & 0x40 (0x5ccd9d test), else flag 1
+        // (0x5ccda7).  Dual tiles are picked when (dwFlags & 6) != 0, so the
+        // flags' polarity decides dual-vs-primary.
+        ULONG nTod = nTime % CTimerWorld::TIMESCALE_MSEC_PER_DAY;
+        if (nTod >= nDelta + CTimerWorld::TIME_DAWN
+            && nTod < nDelta + CTimerWorld::TIME_DUSK) {
+            dwFlags |= 0x1;
+        } else if ((m_areaType & 0x40) != 0) {
             dwFlags |= 0x2;
         } else {
             dwFlags |= 0x1;
@@ -1584,9 +1666,13 @@ BOOL CInfinity::DetachVRamRect()
                 if ((pTileData->bFlags & 0x1) == 0) {
                     WORD* pTileList = pResWED->GetTileList(0);
                     if (pTileList != NULL) {
+                        // exe 0x5CDAE3 reads nSecondary as a signed short
+                        // (cmp ax,0xffff skips -1) and 0x5CDAE9 sign-extends
+                        // it for the call (movsx ecx,ax); WORD != -1 would
+                        // promote 0xffff to 65535 and never match.
                         if ((CTiledObject::STATE_SECONDARY_TILE & pTileData->wFlags) != 0
-                            && pTileData->nSecondary != -1) {
-                            pTileSets[0]->DetachFromVRam(pTileData->nSecondary);
+                            && (short)pTileData->nSecondary != -1) {
+                            pTileSets[0]->DetachFromVRam((short)pTileData->nSecondary);
                         } else {
                             for (WORD index = 0; index < pTileData->nNumTiles; index++) {
                                 pTileSets[0]->DetachFromVRam(pTileList[index + pTileData->nStartingTile]);
@@ -1751,12 +1837,19 @@ CPoint CInfinity::GetWorldCoordinates(const CPoint& ptScreen)
 {
     CPoint ptWorld;
 
-    if (rViewPort.PtInRect(ptScreen)) {
-        ptWorld.x = ptScreen.x + nNewX - rViewPort.left;
-        ptWorld.y = ptScreen.y + nNewY - rViewPort.top;
-    } else {
+    // 0x5CDFCC/CE cmp x,rViewPort.left + jl, 0x5CDFD0/D3 cmp
+    // x,rViewPort.right + jg, 0x5CDFDD cmp y,rViewPort.top + jl,
+    // 0x5CDFDF/E2 cmp y,rViewPort.bottom + jg: the body rejects only
+    // STRICTLY-outside points, so right/bottom are INCLUSIVE.  user32
+    // PtInRect is right/bottom-exclusive and drops the (right, bottom)
+    // seam points the exe maps.  Miss still reports (-1,-1)
+    // (0x5CE006/09 or ecx,edx,-1).
+    if (ptScreen.x < rViewPort.left || ptScreen.x > rViewPort.right || ptScreen.y < rViewPort.top || ptScreen.y > rViewPort.bottom) {
         ptWorld.x = -1;
         ptWorld.y = -1;
+    } else {
+        ptWorld.x = ptScreen.x + nNewX - rViewPort.left;
+        ptWorld.y = ptScreen.y + nNewY - rViewPort.top;
     }
 
     return ptWorld;
@@ -1800,6 +1893,17 @@ BOOL CInfinity::FXBltFrom(INT nDestSurface, CRect& rFXRect, INT x, INT y, INT nR
     // __LINE__: 3163
     UTIL_ASSERT(nDestSurface == CVIDINF_SURFACE_BACK);
 
+    // DEVIATION: Smooth Creatures (an iwd2r option, off by default) reads
+    // the destination before and after the blit. The frame is the same.
+    render::smooth_creatures::Capture capture(pVidMode->pSurfaces,
+        rFXRect.Size(),
+        rViewPort.left + x - nCurrentX,
+        rViewPort.top + y - nCurrentY,
+        nRefPointX,
+        nRefPointY,
+        rViewPort,
+        dwFlags);
+
     return static_cast<CVidInf*>(pVidMode)->FXBltToBack(rFXRect,
         rViewPort.left + x - nCurrentX,
         rViewPort.top + y - nCurrentY,
@@ -1812,6 +1916,9 @@ BOOL CInfinity::FXBltFrom(INT nDestSurface, CRect& rFXRect, INT x, INT y, INT nR
 // 0x5CE130
 BOOL CInfinity::FXPrep(CRect& rFXRect, DWORD dwFlags, INT nDestSurface, const CPoint& ptPos, const CPoint& ptReference)
 {
+    // DEVIATION: Smooth Creatures (an iwd2r option) notes a new creature.
+    render::smooth_creatures::StartCreature();
+
     if ((dwFlags & 0x80) != 0 && nDestSurface == -1) {
         return FALSE;
     }
@@ -2063,7 +2170,10 @@ COLORREF CInfinity::GetGlobalLighting()
 }
 
 // 0x5CEA70
-void CInfinity::GetPointsOctant0(POINT* pPoints, int nStartX, int nStartY, int nDx, int nDy, int nXDirection)
+// The exe returns the final point index in eax (load at 0x5CEB7C before
+// `ret 0x18`); the only caller 0x5CDED0 overwrites eax at 0x5CDF5D, so the
+// value is dead there — the signature is still `int`.
+INT CInfinity::GetPointsOctant0(POINT* pPoints, int nStartX, int nStartY, int nDx, int nDy, int nXDirection)
 {
     int v1 = 2 * nDy;
     int v2 = 2 * nDy - 2 * nDx;
@@ -2117,10 +2227,14 @@ void CInfinity::GetPointsOctant0(POINT* pPoints, int nStartX, int nStartY, int n
 
     pPoints[nIndex].x = nStartX;
     pPoints[nIndex].y = nStartY;
+
+    return nIndex;
 }
 
 // 0x5CEB90
-void CInfinity::GetPointsOctant1(POINT* pPoints, int nStartX, int nStartY, int nDx, int nDy, int nXDirection)
+// Same contract as GetPointsOctant0: the exe returns the point index in eax
+// (load at 0x5CEC96).
+INT CInfinity::GetPointsOctant1(POINT* pPoints, int nStartX, int nStartY, int nDx, int nDy, int nXDirection)
 {
     int v1 = 2 * nDx;
     int v2 = 2 * nDx - 2 * nDy;
@@ -2174,6 +2288,8 @@ void CInfinity::GetPointsOctant1(POINT* pPoints, int nStartX, int nStartY, int n
 
     pPoints[nIndex].x = nStartX;
     pPoints[nIndex].y = nStartY;
+
+    return nIndex;
 }
 
 // 0x5CECB0
@@ -2318,6 +2434,10 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
         return RENDER_ERROR;
     }
 
+    // DEVIATION: Smooth Creatures, as in FXBltFrom: a new frame starts.
+    render::smooth_creatures::BeginFrame();
+    render::hd_map::BeginFrame();
+
     if (m_bRenderMessage) {
         return RenderMessageScreen(pNewVidMode, nSurface);
     }
@@ -2337,6 +2457,11 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
     BOOL bWorldTimerActive = pGame->GetWorldTimer()->m_active;
     BOOL bTimeStop = pGame->m_nTimeStop;
 
+    // NOTE: The position before the shake (0x5CF110, 0x5CF12A); the end of
+    // the function puts it back.
+    INT nUnshakenX = nNewX;
+    INT nUnshakenY = nNewY;
+
     if (m_bScreenShake) {
         if (bWorldTimerActive && !bTimeStop) {
             SetViewPosition(nNewX + (m_screenShakeDelta.x >> CGameSprite::EXACT_SCALE),
@@ -2354,6 +2479,9 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
 
             if (m_screenShakeDelta.y > 0 && (currTime & 7) < 4) {
                 m_screenShakeDelta.y = min(m_screenShakeDecrease.y, m_screenShakeDelta.y) - m_screenShakeDelta.y;
+                if (rand() % 2 == 0) {
+                    m_screenShakeDelta.y = -m_screenShakeDelta.y;
+                }
             } else {
                 m_screenShakeDelta.y = -m_screenShakeDelta.y;
             }
@@ -2367,6 +2495,14 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
             wedResRef += NIGHT_RESREF_SUFFIX;
             pNewResWED = static_cast<CResWED*>(g_pChitin->cDimm.GetResObject(wedResRef, 1001, TRUE));
         } else {
+            // The day WED is the current one without the night suffix, or the
+            // same one again (0x5CF27C).
+            CString sResRef;
+            pResWED->GetResRef().CopyToString(sResRef);
+            if (CString(sResRef[sResRef.GetLength() - 1]) == NIGHT_RESREF_SUFFIX) {
+                sResRef = sResRef.Left(sResRef.GetLength() - 1);
+            }
+            pNewResWED = static_cast<CResWED*>(g_pChitin->cDimm.GetResObject(CResRef(sResRef), 1001, TRUE));
         }
 
         if (pNewResWED != NULL) {
@@ -2469,7 +2605,7 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
         }
 
         if (((rViewPort.Height() - nOffsetY) & 63) != 0) {
-            nVisibleTilesX++;
+            nVisibleTilesY++;
         }
 
         if (nScrollState == 0 || nScrollState == 9) {
@@ -2502,8 +2638,8 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
             nCurrentTileY = (nCurrentY - 63) / 64;
         }
 
-        RequestRect(nCurrentTileX,
-            nCurrentTileY,
+        RequestRect(nCurrentTileX - 3,
+            nCurrentTileY - 3,
             nCurrentTileX + nVisibleTilesX + 2,
             nCurrentTileY + nVisibleTilesY + 2);
     }
@@ -2646,12 +2782,15 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
         }
     }
 
+    // DEVIATION: HD Pack, as in CInfTileSet::Render: the ground is complete.
+    render::hd_map::EndTiles(pVidMode);
+
     if (m_bScreenShake) {
         if (bWorldTimerActive
             && !bTimeStop
-            && nNewX != -1) {
-            SetViewPosition(nNewX, nNewY, TRUE);
-            if (m_screenShakeDelta.x == 0 || m_screenShakeDelta.y == 0) {
+            && nUnshakenX != -1) {
+            SetViewPosition(nUnshakenX, nUnshakenY, TRUE);
+            if (m_screenShakeDelta.x == 0 && m_screenShakeDelta.y == 0) {
                 m_bScreenShake = FALSE;
             }
         }
@@ -2767,8 +2906,13 @@ BOOL CInfinity::RequestRect(int x1, int y1, int x2, int y2)
                 RequestTile(x, y1 + delta, flags, CDimm::PRIORITY_MEDIUM);
             }
 
-            if (r.PtInRect(CPoint(x, y1 - delta))) {
-                RequestTile(x, y1 - delta, flags, CDimm::PRIORITY_MEDIUM);
+            // Exe walks the opposite border too: the second test is
+            // (x, y2 - delta), not (x, y1 - delta). [esp+0x10] loads y2
+            // (0x5cff7a) and is decremented per delta round (0x5cffe8-
+            // 0x5cffea); the PtInRect test is 0x5cffb1-0x5cffbc and the
+            // RequestTile call 0x5cffd1.
+            if (r.PtInRect(CPoint(x, y2 - delta))) {
+                RequestTile(x, y2 - delta, flags, CDimm::PRIORITY_MEDIUM);
             }
         }
     }
@@ -2779,8 +2923,11 @@ BOOL CInfinity::RequestRect(int x1, int y1, int x2, int y2)
                 RequestTile(x1 + delta, y, flags, CDimm::PRIORITY_MEDIUM);
             }
 
-            if (r.PtInRect(CPoint(x1 - delta, y))) {
-                RequestTile(x1 - delta, y, flags, CDimm::PRIORITY_MEDIUM);
+            // Same for the vertical borders: (x2 - delta, y) -- [esp+0x10]
+            // loads x2 (0x5d000e), decremented per delta round (0x5d0065-
+            // 0x5d0067); test 0x5d0037-0x5d0042, call 0x5d0057.
+            if (r.PtInRect(CPoint(x2 - delta, y))) {
+                RequestTile(x2 - delta, y, flags, CDimm::PRIORITY_MEDIUM);
             }
         }
     }
@@ -2962,27 +3109,29 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                             }
                         }
                     }
-                } else {
-                    for (WORD index = 0; index < pTileData->nNumTiles; index++) {
-                        int nTile = pTileList[index + pTileData->nStartingTile];
-                        if (nTile < pTileSets[0]->m_nTiles) {
-                            CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
-                            if (pRes != NULL) {
-                                if ((a3 & 1) != 0) {
-                                    pRes->CancelRequest();
-                                }
+                }
+            } else {
+                // 0x5D082A/0x5D0834 -> 0x5D0895: the tile's own list is walked
+                // when the secondary tile is not shown.
+                for (WORD index = 0; index < pTileData->nNumTiles; index++) {
+                    int nTile = pTileList[index + pTileData->nStartingTile];
+                    if (nTile < pTileSets[0]->m_nTiles) {
+                        CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                        if (pRes != NULL) {
+                            if ((a3 & 1) != 0) {
+                                pRes->CancelRequest();
+                            }
 
-                                if ((a3 & 0x2) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->CancelRequest();
-                                    }
+                            if ((a3 & 0x2) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->CancelRequest();
                                 }
+                            }
 
-                                // FIXME: Will never be true.
-                                if ((a3 & 0x4) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->CancelRequest();
-                                    }
+                            // FIXME: Will never be true.
+                            if ((a3 & 0x4) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->CancelRequest();
                                 }
                             }
                         }
@@ -3021,8 +3170,10 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                         if (pTileList != NULL) {
                             for (WORD index = 0; index < pTileData->nNumTiles; index++) {
                                 int nTile = pTileList[index + pTileData->nStartingTile];
-                                if (nTile < pTileSets[0]->m_nTiles) {
-                                    CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                                // 0x5D09C8/0x5D09CF/0x5D09D7: the layer walk
+                                // uses tile set nLayer.
+                                if (nTile < pTileSets[nLayer]->m_nTiles) {
+                                    CResInfTile* pRes = pTileSets[nLayer]->m_pResTiles[nTile];
                                     if (pRes != NULL) {
                                         if ((v1 & 1) != 0) {
                                             pRes->CancelRequest();
@@ -3048,27 +3199,29 @@ void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
                 }
             }
         }
-    }
 
-    if (pTileData->nSecondary != -1) {
-        if (pResWED->GetTileList(0) != NULL) {
-            if (pTileData->nSecondary >= 0 && pTileData->nSecondary < pTileSets[0]->m_nTiles) {
-                CResInfTile* pRes = pTileSets[0]->m_pResTiles[pTileData->nSecondary];
-                if (pRes != NULL) {
-                    if ((a3 & 1) != 0) {
-                        pRes->CancelRequest();
-                    }
-
-                    if ((a3 & 0x2) != 0) {
-                        if (pRes->m_pDualTileRes != NULL) {
-                            pRes->m_pDualTileRes->CancelRequest();
+        // 0x5D0912 -> 0x5D0AC5: a tile without layers ends above; the
+        // secondary tile is cancelled here only after the layer walk.
+        if (pTileData->nSecondary != -1) {
+            if (pResWED->GetTileList(0) != NULL) {
+                if (pTileData->nSecondary >= 0 && pTileData->nSecondary < pTileSets[0]->m_nTiles) {
+                    CResInfTile* pRes = pTileSets[0]->m_pResTiles[pTileData->nSecondary];
+                    if (pRes != NULL) {
+                        if ((a3 & 1) != 0) {
+                            pRes->CancelRequest();
                         }
-                    }
 
-                    // FIXME: Will never be true.
-                    if ((a3 & 0x4) != 0) {
-                        if (pRes->m_pDualTileRes != NULL) {
-                            pRes->m_pDualTileRes->CancelRequest();
+                        if ((a3 & 0x2) != 0) {
+                            if (pRes->m_pDualTileRes != NULL) {
+                                pRes->m_pDualTileRes->CancelRequest();
+                            }
+                        }
+
+                        // FIXME: Will never be true.
+                        if ((a3 & 0x4) != 0) {
+                            if (pRes->m_pDualTileRes != NULL) {
+                                pRes->m_pDualTileRes->CancelRequest();
+                            }
                         }
                     }
                 }
@@ -3116,30 +3269,34 @@ void CInfinity::RequestTile(int x, int y, unsigned char a3, int priority)
                             }
                         }
                     }
-                } else {
-                    for (WORD index = 0; index < pTileData->nNumTiles; index++) {
-                        int nTile = pTileList[index + pTileData->nStartingTile];
-                        if (nTile < pTileSets[0]->m_nTiles) {
-                            CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
-                            if (pRes != NULL) {
-                                if ((a3 & 1) != 0) {
-                                    pRes->SetPriority(priority);
-                                    pRes->Request();
-                                }
+                }
+            } else {
+                // NOTE (0x5D0B44/0x5D0B52): the loop runs when the
+                // secondary branch is NOT taken; an out-of-bounds
+                // nSecondary falls through to the bFlags & 0x1E region
+                // below without looping (0x5D0B5F/0x5D0B67/0x5D0B74).
+                for (WORD index = 0; index < pTileData->nNumTiles; index++) {
+                    int nTile = pTileList[index + pTileData->nStartingTile];
+                    if (nTile < pTileSets[0]->m_nTiles) {
+                        CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                        if (pRes != NULL) {
+                            if ((a3 & 1) != 0) {
+                                pRes->SetPriority(priority);
+                                pRes->Request();
+                            }
 
-                                if ((a3 & 0x2) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->SetPriority(priority);
-                                        pRes->m_pDualTileRes->Request();
-                                    }
+                            if ((a3 & 0x2) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->SetPriority(priority);
+                                    pRes->m_pDualTileRes->Request();
                                 }
+                            }
 
-                                // FIXME: Will never be true.
-                                if ((a3 & 0x4) != 0) {
-                                    if (pRes->m_pDualTileRes != NULL) {
-                                        pRes->m_pDualTileRes->SetPriority(priority);
-                                        pRes->m_pDualTileRes->Request();
-                                    }
+                            // FIXME: Will never be true.
+                            if ((a3 & 0x4) != 0) {
+                                if (pRes->m_pDualTileRes != NULL) {
+                                    pRes->m_pDualTileRes->SetPriority(priority);
+                                    pRes->m_pDualTileRes->Request();
                                 }
                             }
                         }
@@ -3178,8 +3335,10 @@ void CInfinity::RequestTile(int x, int y, unsigned char a3, int priority)
                         if (pTileList != NULL) {
                             for (WORD index = 0; index < pTileData->nNumTiles; index++) {
                                 int nTile = pTileList[index + pTileData->nStartingTile];
-                                if (nTile < pTileSets[0]->m_nTiles) {
-                                    CResInfTile* pRes = pTileSets[0]->m_pResTiles[nTile];
+                                // 0x5d0d3f/0x5D0D46/0x5D0D4E: the layer walk
+                                // bounds-checks and indexes TILE SET nLayer.
+                                if (nTile < pTileSets[nLayer]->m_nTiles) {
+                                    CResInfTile* pRes = pTileSets[nLayer]->m_pResTiles[nTile];
                                     if (pRes != NULL) {
                                         if ((v1 & 1) != 0) {
                                             pRes->SetPriority(priority);
@@ -3208,30 +3367,33 @@ void CInfinity::RequestTile(int x, int y, unsigned char a3, int priority)
                 }
             }
         }
-    }
 
-    if (pTileData->nSecondary != -1) {
-        if (pResWED->GetTileList(0) != NULL) {
-            if (pTileData->nSecondary >= 0 && pTileData->nSecondary < pTileSets[0]->m_nTiles) {
-                CResInfTile* pRes = pTileSets[0]->m_pResTiles[pTileData->nSecondary];
-                if (pRes != NULL) {
-                    if ((a3 & 1) != 0) {
-                        pRes->SetPriority(priority);
-                        pRes->Request();
-                    }
-
-                    if ((a3 & 0x2) != 0) {
-                        if (pRes->m_pDualTileRes != NULL) {
-                            pRes->m_pDualTileRes->SetPriority(priority);
-                            pRes->m_pDualTileRes->Request();
+        // 0x5D0CC8/0x5D0CDB -> 0x5d0dfb, and 0x5D0BDD skips it entirely
+        // when (bFlags & 0x1E) == 0: this final secondary re-drive lives
+        // inside the bFlags & 0x1E block, after the layer walk.
+        if (pTileData->nSecondary != -1) {
+            if (pResWED->GetTileList(0) != NULL) {
+                if (pTileData->nSecondary >= 0 && pTileData->nSecondary < pTileSets[0]->m_nTiles) {
+                    CResInfTile* pRes = pTileSets[0]->m_pResTiles[pTileData->nSecondary];
+                    if (pRes != NULL) {
+                        if ((a3 & 1) != 0) {
+                            pRes->SetPriority(priority);
+                            pRes->Request();
                         }
-                    }
 
-                    // FIXME: Will never be true.
-                    if ((a3 & 0x4) != 0) {
-                        if (pRes->m_pDualTileRes != NULL) {
-                            pRes->m_pDualTileRes->SetPriority(priority);
-                            pRes->m_pDualTileRes->Request();
+                        if ((a3 & 0x2) != 0) {
+                            if (pRes->m_pDualTileRes != NULL) {
+                                pRes->m_pDualTileRes->SetPriority(priority);
+                                pRes->m_pDualTileRes->Request();
+                            }
+                        }
+
+                        // FIXME: Will never be true.
+                        if ((a3 & 0x4) != 0) {
+                            if (pRes->m_pDualTileRes != NULL) {
+                                pRes->m_pDualTileRes->SetPriority(priority);
+                                pRes->m_pDualTileRes->Request();
+                            }
                         }
                     }
                 }
@@ -3316,8 +3478,8 @@ void CInfinity::SetScreenShake(BOOL bScreenShake, WORD duration, const CPoint& s
 {
     EnterCriticalSection(&(m_pArea->field_1FC));
     m_bScreenShake = bScreenShake;
-    m_screenShakeDelta.x = screenShakeDelta.x * CGameSprite::EXACT_SCALE;
-    m_screenShakeDelta.y = screenShakeDelta.y * CGameSprite::EXACT_SCALE;
+    m_screenShakeDelta.x = screenShakeDelta.x * (1 << CGameSprite::EXACT_SCALE);
+    m_screenShakeDelta.y = screenShakeDelta.y * (1 << CGameSprite::EXACT_SCALE);
     if (screenShakeDelta.x != 0) {
         m_screenShakeDecrease.x = abs(m_screenShakeDelta.x) / duration;
     } else {
@@ -3345,7 +3507,9 @@ BOOL CInfinity::SetViewPosition(INT x, INT y, BOOLEAN bSetExactScale)
     if (x > nAreaX - rViewPort.Width()) {
         x = nAreaX - rViewPort.Width();
         if (x < 0) {
-            x /= 2;
+            // exe 0x5D1264: sar ecx,1 -- arithmetic shift (floor), not
+            // truncating division; odd negative bounds round down.
+            x >>= 1;
         }
         m_ptCurrentPosExact.x = 10000 * x;
     }
@@ -3666,34 +3830,42 @@ void CInfinity::AdjustViewPosition(BYTE nScrollState)
         m_ptScrollDest.x = -1;
         m_ptScrollDest.y = -1;
 
+        // Scroll rates per the exe jump table (0x5d1f10): v2 = (30000 *
+        // nScrollSpeed) / 4 (edi, sar edi,2 at 0x5D1CB3) drives the
+        // y-only arms (1: 0x5d1d1b, 5: 0x5d1df4) AND the x lanes of the
+        // diagonals (2: 0x5d1d5e, 4: 0x5d1dbb, 6: 0x5d1e0e, 8:
+        // 0x5d1e82); v3 = (10000 * nScrollSpeed) / 2 (ebx, sar ebx,1 at
+        // 0x5D1CB6) drives the y lanes of the diagonals (2/4/6/8, the
+        // y half at 0x5d1e99); v1 drives the x-only arms (3: 0x5d1d7a,
+        // 7: 0x5d1e44).
         switch (nScrollState) {
         case 1:
-            m_ptCurrentPosExact.y -= v3 * nDeltaT / 50;
+            m_ptCurrentPosExact.y -= v2 * nDeltaT / 50;
             break;
         case 2:
-            m_ptCurrentPosExact.x += v3 * nDeltaT / 50;
-            m_ptCurrentPosExact.y -= v2 * nDeltaT / 50;
+            m_ptCurrentPosExact.x += v2 * nDeltaT / 50;
+            m_ptCurrentPosExact.y -= v3 * nDeltaT / 50;
             break;
         case 3:
             m_ptCurrentPosExact.x += v1 * nDeltaT / 50;
             break;
         case 4:
-            m_ptCurrentPosExact.x += v3 * nDeltaT / 50;
-            m_ptCurrentPosExact.y += v2 * nDeltaT / 50;
-            break;
-        case 5:
+            m_ptCurrentPosExact.x += v2 * nDeltaT / 50;
             m_ptCurrentPosExact.y += v3 * nDeltaT / 50;
             break;
-        case 6:
-            m_ptCurrentPosExact.x -= v3 * nDeltaT / 50;
+        case 5:
             m_ptCurrentPosExact.y += v2 * nDeltaT / 50;
+            break;
+        case 6:
+            m_ptCurrentPosExact.x -= v2 * nDeltaT / 50;
+            m_ptCurrentPosExact.y += v3 * nDeltaT / 50;
             break;
         case 7:
             m_ptCurrentPosExact.x -= v1 * nDeltaT / 50;
             break;
         case 8:
-            m_ptCurrentPosExact.x -= v3 * nDeltaT / 50;
-            m_ptCurrentPosExact.y -= v2 * nDeltaT / 50;
+            m_ptCurrentPosExact.x -= v2 * nDeltaT / 50;
+            m_ptCurrentPosExact.y -= v3 * nDeltaT / 50;
             break;
         default:
             // __FILE__: C:\Projects\Icewind2\src\Baldur\Infinity.cpp
@@ -3806,7 +3978,7 @@ void CInfinity::AIUpdate()
                 || g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
                 if (g_pBaldurChitin->GetObjectGame()->GetOptions()->m_bWeatherEnabled
                     && sndThunder.GetVolume() > 85
-                    && rand() % 100 < m_lightningStrikeProb) {
+                    && rand() % 100 <= m_lightningStrikeProb) { // 0x5D22CE
                     m_pArea->OnLightningStrike();
                 }
             }
@@ -3850,6 +4022,10 @@ void CInfinity::SetMessageScreen(CResRef resRef, DWORD strText, DWORD nDuration)
 {
     m_vbMessageScreen.SetResRef(resRef, TRUE, TRUE);
     m_vbMessageScreen.m_bDoubleSize = g_pBaldurChitin->field_4A2C;
+    // 0x5d24c7 mov ecx,[esi+0x26a]; 0x5d24cf je; 0x5d24d1 call 0x77e610
+    // (CRes::Request) sits at the block JOIN, past the resref guard — it
+    // re-requests the final pRes on every arm, including the guard-skip.
+    m_vbMessageScreen.Request();
 
     field_286++;
     m_strMessageText = strText;
@@ -3979,7 +4155,15 @@ CPoint CInfinity::GetScreenCoordinates(const CPoint& ptWorld)
     ptScreen.x = ptWorld.x - nNewX + rViewPort.left;
     ptScreen.y = ptWorld.y - nNewY + rViewPort.top;
 
-    if (!rViewPort.PtInRect(ptScreen)) {
+    // 0x5CEF63/65 cmp eax,rViewPort.left + jl, 0x5CEF67/6A cmp
+    // eax,rViewPort.right + jg, 0x5CEF6C/6E cmp ecx,top + jl,
+    // 0x5CEF70/73 cmp ecx,bottom + jg: the compiler's inline copy of
+    // this function inside PostRender 0x5CEDE0 rejects only
+    // STRICTLY-outside points, so right/bottom are INCLUSIVE.  user32
+    // PtInRect is right/bottom-exclusive and drops the (right, bottom)
+    // seam points the exe renders.  Miss still reports (-1,-1)
+    // (0x5CEF75/78 cmp eax,-1 + je consumes it at the PostRender gate).
+    if (ptScreen.x < rViewPort.left || ptScreen.x > rViewPort.right || ptScreen.y < rViewPort.top || ptScreen.y > rViewPort.bottom) {
         ptScreen.x = -1;
         ptScreen.y = -1;
     }

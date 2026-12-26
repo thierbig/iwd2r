@@ -479,6 +479,9 @@ class CUIControlButtonCharacterBiographyRevert : public CUIControlButton {
 public:
     CUIControlButtonCharacterBiographyRevert(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButtonCharacterBiographyRevert() override;
+    BOOL OnLButtonDown(CPoint pt) override;
+    void OnLButtonUp(CPoint pt) override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     void OnLButtonClick(CPoint pt) override;
 };
 
@@ -486,6 +489,9 @@ class CUIControlButtonCharacterBiographyClear : public CUIControlButton {
 public:
     CUIControlButtonCharacterBiographyClear(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButtonCharacterBiographyClear() override;
+    BOOL OnLButtonDown(CPoint pt) override;
+    void OnLButtonUp(CPoint pt) override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     void OnLButtonClick(CPoint pt) override;
 };
 

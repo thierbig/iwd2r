@@ -25,6 +25,12 @@ CResCellHeader::~CResCellHeader()
 void* CResCellHeader::Demand()
 {
     void* pData = CRes::Demand();
+
+    // DEVIATION: the exe parses and clears without a lock. The other thread's
+    // Release could clear the pointers between our parse and our use of them.
+    CSingleLock lock(&field_20, FALSE);
+    lock.Lock(INFINITE);
+
     if (!m_bParsed || GetDemands() <= 1) {
         Parse(pData);
 
@@ -52,7 +58,7 @@ FRAMEENTRY* CResCellHeader::GetFrame(WORD nSequence, WORD nFrame, BOOL bDoubleSi
     }
 
     WORD nIndex = m_pFrameList[nFrame + m_pSequences[nSequence].nStartingFrame];
-    if (nIndex == -1) {
+    if (nIndex == 0xFFFF) {
         return NULL;
     }
 
@@ -72,6 +78,11 @@ FRAMEENTRY* CResCellHeader::GetFrame(WORD nSequence, WORD nFrame, BOOL bDoubleSi
 int CResCellHeader::Release()
 {
     int rc = CRes::Release();
+
+    // DEVIATION: see Demand. A Demand that comes in after this test parses again.
+    CSingleLock lock(&field_20, FALSE);
+    lock.Lock(INFINITE);
+
     if (GetDemands() <= 0) {
         m_bParsed = FALSE;
         m_pBamHeader = NULL;
@@ -90,17 +101,17 @@ void CResCellHeader::ResRefChange()
     UTIL_ASSERT(!m_bParsing);
 
     if (m_pFrames != NULL) {
-        delete m_pFrames;
+        delete[] m_pFrames;
         m_pFrames = NULL;
     }
 
     if (m_pSequences != NULL) {
-        delete m_pSequences;
+        delete[] m_pSequences;
         m_pSequences = NULL;
     }
 
     if (m_pFrameList != NULL) {
-        delete m_pFrameList;
+        delete[] m_pFrameList;
         m_pFrameList = NULL;
     }
 
@@ -150,7 +161,7 @@ BOOL CResCellHeader::Parse(void* pData)
                 break;
             }
 
-            delete m_pFrames;
+            delete[] m_pFrames;
         }
 
         m_pFrames = new FRAMEENTRY[pBamHeader->nFrames];
@@ -170,7 +181,7 @@ BOOL CResCellHeader::Parse(void* pData)
                 break;
             }
 
-            delete m_pSequences;
+            delete[] m_pSequences;
         }
 
         m_pSequences = new SEQUENCEENTRY[pBamHeader->nSequences];
@@ -195,7 +206,7 @@ BOOL CResCellHeader::Parse(void* pData)
                 break;
             }
 
-            delete m_pFrameList;
+            delete[] m_pFrameList;
         }
 
         m_pFrameList = new WORD[nFrameListSize];

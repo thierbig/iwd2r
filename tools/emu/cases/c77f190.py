@@ -110,6 +110,17 @@ def build(side, inp, pe, addrs, ctx):
                     'addr': addrs['gd_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'rets': [demands & 0xFFFFFFFF],
                     'inline_ok': True})
+        # ours holds the resource's own lock while it clears, a DEVIATION
+        # (src/CResBitmap.cpp): two virtual calls the exe does not make
+        page = blk_alloc(0x40)
+        lock = ctx['off']['ours']['field_20']
+        m.uc.mem_write(res + lock, struct.pack('<I', page))
+        for name, slot, code, pop in (('CCriticalSection::Lock', 4, 0x10, 4),
+                                      ('CCriticalSection::Unlock', 8, 0x20, 0)):
+            m.uc.mem_write(page + slot, struct.pack('<I', page + code))
+            m.add_stub({'name': name, 'kind': 'code', 'addr': page + code,
+                        'conv': 'thiscall', 'nargs': pop // 4, 'pop': pop,
+                        'rets': [1], 'inline_ok': True})
     return m
 
 

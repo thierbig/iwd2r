@@ -55,12 +55,19 @@ INT CSpell::GetAbilityCount()
 
     // NOTE: Probably inlined `Demand` and `Release`.
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54A425: the pRes==NULL arm is `mov esi, [esp+4];
+            // mov eax, esi` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nAbilityCount` that shares that
+            // slot).  Reproduce the deterministic equivalent.
+            return static_cast<INT>(reinterpret_cast<INT_PTR>(this));
+        }
+
+        pRes->Demand();
         if (pRes != NULL) {
-            pRes->Demand();
-            if (pRes != NULL) {
-                nAbilityCount = pRes->m_pHeader->abilityCount;
-                pRes->Release();
-            }
+            nAbilityCount = pRes->m_pHeader->abilityCount;
+            pRes->Release();
         }
     }
 
@@ -73,18 +80,31 @@ INT CSpell::GetAbilityCount()
 BOOL CSpell::GetIcon(BYTE* resRef)
 {
     // NOTE: Probably inlined `Demand` and `Release`.
-    if (GetResRef() != "") {
-        if (pRes != NULL) {
-            pRes->Demand();
-            if (pRes != NULL) {
-                CResRef iconResRef(pRes->m_pHeader->itemIcon);
-                iconResRef.GetResRef(resRef);
-                pRes->Release();
-            }
-        }
+    if (GetResRef() == "") {
+        // exe 0x54A447: the empty-resref arm is `xor eax, eax`.
+        return FALSE;
     }
 
-    return FALSE;
+    if (pRes == NULL) {
+        // exe 0x54A455 `je 0x54A490`: the pRes==NULL arm jumps straight to
+        // the shared epilogue `mov eax, 1` -- it returns TRUE.
+        return TRUE;
+    }
+
+    pRes->Demand();
+
+    if (pRes == NULL) {
+        // exe 0x54A463: the post-Demand arm falls through with EAX still
+        // holding pRes == NULL, i.e. FALSE.
+        return FALSE;
+    }
+
+    CResRef iconResRef(pRes->m_pHeader->itemIcon);
+    iconResRef.GetResRef(resRef);
+    pRes->Release();
+
+    // exe 0x54A490: `mov eax, 1`.
+    return TRUE;
 }
 
 // 0x54A4A0
@@ -279,6 +299,15 @@ SHORT CSpell::GetLevel() const
     SHORT nLevel = 0;
 
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54A9C8: the pRes==NULL arm is `mov esi, [esp+4];
+            // mov ax, si` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nLevel` that shares that slot).
+            // Reproduce the deterministic equivalent.
+            return static_cast<SHORT>(static_cast<INT>(reinterpret_cast<INT_PTR>(this)));
+        }
+
         if (pRes != NULL) {
             pRes->Demand();
             if (pRes != NULL) {
@@ -301,6 +330,15 @@ DWORD CSpell::GetNotUsableBy() const
     DWORD nNotUsableBy = 0;
 
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54AA35: the pRes==NULL arm is `mov esi, [esp+4];
+            // mov eax, esi` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nNotUsableBy` that shares that
+            // slot).  Reproduce the deterministic equivalent.
+            return static_cast<DWORD>(reinterpret_cast<INT_PTR>(this));
+        }
+
         if (pRes != NULL) {
             pRes->Demand();
             if (pRes != NULL) {
@@ -312,9 +350,15 @@ DWORD CSpell::GetNotUsableBy() const
                 UTIL_ASSERT(FALSE);
             }
         }
+
+        return nNotUsableBy;
     }
 
-    return nNotUsableBy;
+    // exe 0x54A9F3 jne 0x54AA35: the empty-resref arm joins the pRes==NULL
+    // arm at 0x54AA35 (`mov esi, [esp+4]; mov eax, esi`) -- it reads the
+    // `push ecx` local slot the body never stores, i.e. the caller's entry
+    // ECX == `this`.  Reproduce the deterministic equivalent.
+    return static_cast<DWORD>(reinterpret_cast<INT_PTR>(this));
 }
 
 // 0x54ACD0
@@ -323,6 +367,15 @@ STRREF CSpell::GetGenericName() const
     STRREF nGenericName = 0;
 
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54AD26: the pRes==NULL arm is `mov esi, [esp+4];
+            // mov eax, esi` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nGenericName` that shares that
+            // slot).  Reproduce the deterministic equivalent.
+            return static_cast<STRREF>(reinterpret_cast<INT_PTR>(this));
+        }
+
         if (pRes != NULL) {
             pRes->Demand();
             if (pRes != NULL) {
@@ -332,11 +385,19 @@ STRREF CSpell::GetGenericName() const
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\CSpell.cpp
                 // __LINE__: 755
                 UTIL_ASSERT(FALSE);
+                // exe 0x54AD10: this arm returns `or eax, 0xffffffff` (-1).
+                nGenericName = -1;
             }
         }
+
+        return nGenericName;
     }
 
-    return nGenericName;
+    // exe 0x54ACE3 jne 0x54AD26: the empty-resref arm joins the pRes==NULL
+    // arm at 0x54AD26 (`mov esi, [esp+4]; mov eax, esi`) -- it reads the
+    // `push ecx` local slot the body never stores, i.e. the caller's entry
+    // ECX == `this`.  Reproduce the deterministic equivalent.
+    return static_cast<STRREF>(reinterpret_cast<INT_PTR>(this));
 }
 
 // 0x54AA40
@@ -361,8 +422,9 @@ BOOL CSpell::CheckUsableBy(CGameSprite* pSprite) const
         return TRUE;
     }
 
+    // 0x54AB0C: the arcane bit.
     if ((dwClassMask & CLASSMASK_SORCERER) != 0
-        && (dwNotUsableBy & 0x80000000) == 0) {
+        && (dwNotUsableBy & 0x20000000) == 0) {
         return TRUE;
     }
 
@@ -408,7 +470,8 @@ BOOL CSpell::CheckUsableBy(CGameSprite* pSprite) const
                 : FALSE;
         }
 
-        return (dwNotUsableBy & 0x4000) != 0;
+        // 0x54ACB7: usable when the generalist bit is clear, like the rest.
+        return (dwNotUsableBy & 0x4000) == 0;
     }
 
     if ((dwNotUsableBy & 0x0) == 0) {
@@ -424,6 +487,15 @@ STRREF CSpell::GetDescription() const
     STRREF nGenericDescription = 0;
 
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54AD86: the pRes==NULL arm is `mov esi, [esp+4];
+            // mov eax, esi` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nGenericDescription` that shares
+            // that slot).  Reproduce the deterministic equivalent.
+            return static_cast<STRREF>(reinterpret_cast<INT_PTR>(this));
+        }
+
         if (pRes != NULL) {
             pRes->Demand();
             if (pRes != NULL) {
@@ -433,11 +505,19 @@ STRREF CSpell::GetDescription() const
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\CSpell.cpp
                 // __LINE__: 799
                 UTIL_ASSERT(FALSE);
+                // exe 0x54AD70: this arm returns `or eax, 0xffffffff` (-1).
+                nGenericDescription = -1;
             }
         }
+
+        return nGenericDescription;
     }
 
-    return nGenericDescription;
+    // exe 0x54AD43 jne 0x54AD86: the empty-resref arm joins the pRes==NULL
+    // arm at 0x54AD86 (`mov esi, [esp+4]; mov eax, esi`) -- it reads the
+    // `push ecx` local slot the body never stores, i.e. the caller's entry
+    // ECX == `this`.  Reproduce the deterministic equivalent.
+    return static_cast<STRREF>(reinterpret_cast<INT_PTR>(this));
 }
 
 // 0x54AD90
@@ -446,6 +526,15 @@ SHORT CSpell::GetCasterType() const
     SHORT nCasterType = 0;
 
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54ADE8: the pRes==NULL arm is `mov esi, [esp+4];
+            // mov ax, si` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nCasterType` that shares that
+            // slot).  Reproduce the deterministic equivalent.
+            return static_cast<SHORT>(static_cast<INT>(reinterpret_cast<INT_PTR>(this)));
+        }
+
         if (pRes != NULL) {
             pRes->Demand();
             if (pRes != NULL) {
@@ -471,6 +560,14 @@ CGameEffect* CSpell::GetCastingEffect(int nEffect) const
         if (pRes != NULL) {
             pRes->Demand();
 
+            if (pRes == NULL) {
+                // __FILE__: C:\Projects\Icewind2\src\Baldur\CSpell.cpp
+                // __LINE__: 890
+                UTIL_ASSERT(FALSE);
+                // exe 0x54AE4E: this arm returns NULL (`xor eax, eax`).
+                return NULL;
+            }
+
             if (nEffect < pRes->GetCastingEffectNo()) {
                 CPoint source(-1, -1);
                 CPoint target(-1, -1);
@@ -490,9 +587,18 @@ CGameEffect* CSpell::GetCastingEffect(int nEffect) const
 // 0x54AEC0
 SHORT CSpell::GetCastingEffectNo() const
 {
-    SHORT nCastingEffects;
+    SHORT nCastingEffects = 0;
 
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54AF25: the pRes==NULL arm is `mov edi, [esp+8];
+            // mov ax, di` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nCastingEffects` that shares
+            // that slot).  Reproduce the deterministic equivalent.
+            return static_cast<SHORT>(static_cast<INT>(reinterpret_cast<INT_PTR>(this)));
+        }
+
         if (pRes != NULL) {
             pRes->Demand();
             if (pRes != NULL) {
@@ -502,6 +608,8 @@ SHORT CSpell::GetCastingEffectNo() const
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\CSpell.cpp
                 // __LINE__: 940
                 UTIL_ASSERT(FALSE);
+                // exe 0x54AF09: this arm returns `xor ax, ax` (0).
+                nCastingEffects = 0;
             }
         }
     }
@@ -515,6 +623,15 @@ WORD CSpell::GetAnimationType() const
     WORD nAnimationType = 0;
 
     if (GetResRef() != "") {
+        if (pRes == NULL) {
+            // exe 0x54AF8E: the pRes==NULL arm is `mov esi, [esp+4];
+            // mov ax, si` -- it reads the `push ecx` local slot the body
+            // never stores, i.e. the caller's entry ECX == `this` (VC6
+            // returned the uninitialized `nAnimationType` that shares
+            // that slot).  Reproduce the deterministic equivalent.
+            return static_cast<WORD>(static_cast<INT>(reinterpret_cast<INT_PTR>(this)));
+        }
+
         if (pRes != NULL) {
             pRes->Demand();
             if (pRes != NULL) {

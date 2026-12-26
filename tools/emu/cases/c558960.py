@@ -1,0 +1,111 @@
+"""0x558960 CWorldMap::SetResRef, in a made-up world (tools/emu/world.py).
+
+6 sets, found by the search in that module; they reach 76 of the 114
+basic blocks of the original.
+"""
+import world
+
+CASE = world.case(0x558960, 1497, 'CWorldMap', 'CWorldMap::SetResRef')
+
+SETS = {
+    'draw-0': {'seed': 2, 'set': {
+        'Demand#0.ret': '&wm:DWORD',
+        'Demand#1.ret': '&wm:DWORD',
+        'wm.0xc': 16,
+        'wm.0x34': 384,
+        'wm.0x38': 512,
+        'wm.0xec': 384,
+        'wm.0xf0': 512,
+        'GetDataSize#0.ret': 12288,
+        'GetResObject#0.ret.m_nResSizeActual': 12288,
+        'wm.0x8': 2,
+        'wm.0x30': 1,
+        'wm.0x3c': 1,
+        'wm.0xe8': 1,
+        'wm.0xf4': 0,
+    }},
+    'draw-1': {'seed': 1, 'set': {
+        'Demand#0.ret': '&wm:DWORD',
+        'Demand#1.ret': '&wm:DWORD',
+        'wm.0xc': 16,
+        'wm.0x34': 384,
+        'wm.0x38': 512,
+        'wm.0xec': 384,
+        'wm.0xf0': 512,
+        'GetDataSize#0.ret': 12288,
+        'GetResObject#0.ret.m_nResSizeActual': 12288,
+        'wm.0x8': 2,
+        'wm.0x30': 0,
+        'wm.0x3c': 1,
+        'wm.0xe8': 1,
+        'wm.0xf4': 0,
+    }},
+    'draw-2': {'seed': 4, 'set': {
+        'Demand#0.ret': '&wm:DWORD',
+        'Demand#1.ret': '&wm:DWORD',
+        'wm.0xc': 16,
+        'wm.0x34': 384,
+        'wm.0x38': 512,
+        'wm.0xec': 384,
+        'wm.0xf0': 512,
+        'GetDataSize#0.ret': 12288,
+        'GetResObject#0.ret.m_nResSizeActual': 12288,
+        'wm.0x8': 2,
+        'wm.0x30': 0,
+        'wm.0x3c': 3,
+        'wm.0xe8': 0,
+        'wm.0xf4': 0,
+    }},
+    'draw-3': {'seed': 7, 'set': {
+        'Demand#0.ret': '&wm:DWORD',
+        'Demand#1.ret': '&wm:DWORD',
+        'wm.0xc': 16,
+        'wm.0x34': 384,
+        'wm.0x38': 512,
+        'wm.0xec': 384,
+        'wm.0xf0': 512,
+        'GetDataSize#0.ret': 12288,
+        'GetResObject#0.ret.m_nResSizeActual': 12288,
+        'wm.0x8': 1,
+        'wm.0x30': 2,
+        'wm.0x3c': 0,
+        'wm.0xe8': 0,
+        'wm.0xf4': 0,
+    }},
+    'draw-4': {'seed': 6, 'set': {
+        'Demand#0.ret': '&wm:DWORD',
+        'Demand#1.ret': '&wm:DWORD',
+        'wm.0xc': 16,
+        'wm.0x34': 384,
+        'wm.0x38': 512,
+        'wm.0xec': 384,
+        'wm.0xf0': 512,
+        'GetDataSize#0.ret': 12288,
+        'GetResObject#0.ret.m_nResSizeActual': 12288,
+        'wm.0x8': 2,
+        'wm.0x30': 1,
+        'wm.0x3c': 1,
+        'wm.0xe8': 1,
+        'wm.0xf4': 2,
+    }},
+    'draw-5': {'seed': 13, 'set': {
+        'Demand#0.ret': '&wm:DWORD',
+        'Demand#1.ret': '&wm:DWORD',
+        'wm.0xc': 16,
+        'wm.0x34': 384,
+        'wm.0x38': 512,
+        'wm.0xec': 384,
+        'wm.0xf0': 512,
+        'GetDataSize#0.ret': 12288,
+        'GetResObject#0.ret.m_nResSizeActual': 12288,
+        'wm.0x8': 2,
+        'wm.0x30': 2,
+        'wm.0x3c': 3,
+        'wm.0xe8': 1,
+        'wm.0xf4': 2,
+    }},
+}
+
+
+def build(side, inp, pe, addrs, ctx):
+    return world.build(CASE, side, inp, pe, addrs, ctx)

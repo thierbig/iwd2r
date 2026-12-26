@@ -201,8 +201,9 @@ const char kSignedTable[] = "2DA V1.0\r\n"
 // (0x7FD0F0) is the CRT's _mbsupr (0x7EB13E), which upper-cases bytes past
 // 0x7F through the multibyte tables _setmbcp built from the system's ANSI
 // code page (on code page 1252, 0xE9 becomes 0xC9; on a double-byte code page
-// lead bytes go through LCMapString); ours upper-cases ASCII only. The game's
-// tables are ASCII, so this is not compared: see docs/evidence/403340.md.
+// lead bytes go through LCMapString); ours maps Windows-1252, or on Windows
+// the system's single-byte code page. The result depends on the machine, so
+// this is not compared: see docs/evidence/403340.md.
 const char kLabelsTable[] = "2DA V1.0\n"
                             "-12abc\n"
                             "\tlower\tUPPER\tMixed\tlower\tcafe\n"

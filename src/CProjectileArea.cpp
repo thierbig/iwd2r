@@ -199,8 +199,8 @@ void CProjectileArea::Fire(CGameArea* pArea, LONG source, LONG target, CPoint ta
     if (nDistance == 0) {
         OnArrival();
     } else {
-        m_deltaX = (dx << CParticle::RESOLUTION_INC) * m_speed / nDistance;
-        m_deltaY = (dy << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+        m_deltaX = dx * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+        m_deltaY = dy * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
         m_nDirection = GetDirection(m_targetPos);
     }
 

@@ -268,6 +268,14 @@ def main(argv=None):
                                 "'void'|'u8'|'u16'|'u32'|'ptr' (fix 1)")
             ctx = {'sent': machine.SENT, 'off': None, 'field_map': None,
                    'vptr_keep': None, 'pdb': str(pdb_path)}
+            if case.get('field_map'):
+                # raw {exe this-offset: ours this-offset} reconciliation for
+                # class-less fixtures (this_class None) whose compared object
+                # has no member-pair layout to join -- the same lane
+                # class_layout() fills for field_mapped cases (c586fc0: the
+                # exe's 10-byte packed table entries vs ours' 12-byte
+                # std::vector<Entry> at the same this+0x10 storage).
+                ctx['field_map'] = dict(case['field_map'])
             if case['this_class']:
                 off_o, off_u, fmap, eo_full, eu_full = class_layout(
                     case['this_class'], case['field_mapped'],

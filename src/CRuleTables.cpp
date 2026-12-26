@@ -1532,6 +1532,7 @@ const CString CRuleTables::GetAlignmentString(BYTE nAlignment) const
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CRuleTables.cpp
     // __LINE__: 1354
     UTIL_ASSERT(FALSE);
+    return CString();
 }
 
 // 0x541DA0
@@ -2495,10 +2496,8 @@ void CRuleTables::GetClassStringLower(BYTE nClass, DWORD nSpecialist, DWORD dwFl
         break;
     }
 
-    if (strMageSchool != -1) {
-        g_pBaldurChitin->GetTlkTable().Fetch(strMageSchool, strRes);
-        g_pBaldurChitin->GetTlkTable().SetToken(TOKEN_MAGESCHOOL, strRes.szText);
-    }
+    g_pBaldurChitin->GetTlkTable().Fetch(strMageSchool, strRes);
+    g_pBaldurChitin->GetTlkTable().SetToken(TOKEN_MAGESCHOOL, strRes.szText);
 
     STRREF strFighterType;
     if ((dwFlags & 0x200) != 0) {
@@ -3096,7 +3095,7 @@ void CRuleTables::GetClassStringGameSpy(BYTE nClass, DWORD nSpecialist, CString&
     switch (nClass) {
     case CAIOBJECTTYPE_C_BARBARIAN:
         // "Barbarian"
-        strClass = 10;
+        strClass = 40;
         break;
     case CAIOBJECTTYPE_C_BARD:
         // "Bard"
@@ -3189,10 +3188,12 @@ BOOL CRuleTables::GetCustomSound(CString& sName, BYTE nSoundId) const
     LONG value;
 
     value = m_tCustomSound.GetAtLong(CPoint(0, nSoundId));
-    if (value < 10) {
-        sName.Format("0%d", value);
+
+    INT nNumber = nSoundId + 1;
+    if (nNumber < 10) {
+        sName.Format("0%d", nNumber);
     } else {
-        sName.Format("%d", value);
+        sName.Format("%d", nNumber);
     }
 
     return value;
@@ -3372,12 +3373,22 @@ BYTE CRuleTables::MapCharacterSpecializationToSchool(WORD nSpecialistMage) const
 // 0x545A90
 DWORD CRuleTables::GetFeatName(DWORD id) const
 {
-    for (SHORT nIndex = 0; nIndex < m_tFeats.GetHeight(); nIndex++) {
-        if (GetFeatId(nIndex) == id) {
-            const CString& sValue = m_tFeats.GetAt(CPoint(1, nIndex));
-            DWORD str;
-            sscanf(sValue, "%d", &str);
-            return str != 0 ? str : -1;
+    // NOTE: As in GetSkillDescription both parses go into the id argument
+    // (0x545ADB and 0x545B3C).
+    const DWORD nSought = id;
+    const SHORT nHeight = m_tFeats.GetHeight();
+    SHORT nIndex;
+    for (nIndex = 0; nIndex < nHeight; nIndex++) {
+        sscanf(m_tFeats.GetAt(CPoint(0, nIndex)), "%d", &id);
+        if (id == nSought) {
+            break;
+        }
+    }
+
+    if (nIndex != nHeight || id == nSought) {
+        sscanf(m_tFeats.GetAt(CPoint(1, nIndex)), "%d", &id);
+        if (id != 0) {
+            return id;
         }
     }
 
@@ -3388,20 +3399,31 @@ DWORD CRuleTables::GetFeatName(DWORD id) const
 DWORD CRuleTables::GetFeatId(DWORD index) const
 {
     const CString& sValue = m_tFeats.GetAt(CPoint(0, index));
-    DWORD id;
-    sscanf(sValue, "%d", &id);
-    return id;
+    // NOTE: As in the original the number is read into the argument, which a
+    // cell without a number leaves alone (0x545BA6).
+    sscanf(sValue, "%d", &index);
+    return index;
 }
 
 // 0x545BC0
 DWORD CRuleTables::GetFeatDescription(DWORD id) const
 {
-    for (SHORT nIndex = 0; nIndex < m_tFeats.GetHeight(); nIndex++) {
-        if (GetFeatId(nIndex) == id) {
-            const CString& sValue = m_tFeats.GetAt(CPoint(2, nIndex));
-            DWORD str;
-            sscanf(sValue, "%d", &str);
-            return str != 0 ? str : -1;
+    // NOTE: As in GetSkillDescription both parses go into the id argument
+    // (0x545C0B and 0x545C6C).
+    const DWORD nSought = id;
+    const SHORT nHeight = m_tFeats.GetHeight();
+    SHORT nIndex;
+    for (nIndex = 0; nIndex < nHeight; nIndex++) {
+        sscanf(m_tFeats.GetAt(CPoint(0, nIndex)), "%d", &id);
+        if (id == nSought) {
+            break;
+        }
+    }
+
+    if (nIndex != nHeight || id == nSought) {
+        sscanf(m_tFeats.GetAt(CPoint(2, nIndex)), "%d", &id);
+        if (id != 0) {
+            return id;
         }
     }
 
@@ -3411,12 +3433,22 @@ DWORD CRuleTables::GetFeatDescription(DWORD id) const
 // 0x545CA0
 DWORD CRuleTables::GetSkillName(DWORD id) const
 {
-    for (SHORT nIndex = 0; nIndex < m_tSkills.GetHeight(); nIndex++) {
-        if (GetSkillId(nIndex) == id) {
-            const CString& sValue = m_tSkills.GetAt(CPoint(1, nIndex));
-            DWORD str;
-            sscanf(sValue, "%d", &str);
-            return str != 0 ? str : -1;
+    // NOTE: As in GetSkillDescription both parses go into the id argument
+    // (0x545CEB and 0x545D4C).
+    const DWORD nSought = id;
+    const SHORT nHeight = m_tSkills.GetHeight();
+    SHORT nIndex;
+    for (nIndex = 0; nIndex < nHeight; nIndex++) {
+        sscanf(m_tSkills.GetAt(CPoint(0, nIndex)), "%d", &id);
+        if (id == nSought) {
+            break;
+        }
+    }
+
+    if (nIndex != nHeight || id == nSought) {
+        sscanf(m_tSkills.GetAt(CPoint(1, nIndex)), "%d", &id);
+        if (id != 0) {
+            return id;
         }
     }
 
@@ -3490,7 +3522,10 @@ CResRef CRuleTables::sub_545EB0(BYTE nLevel, BYTE nIndex) const
 // 0x545FD0
 INT CRuleTables::GetLoadingHint(INT nHintNumber) const
 {
-    return atol(m_tLoadingHints.GetAt(CPoint(0, nHintNumber)));
+    // NOTE: As in the original the number is read into the argument, which a
+    // cell without a number leaves alone.
+    sscanf(m_tLoadingHints.GetAt(CPoint(0, nHintNumber)), "%d", &nHintNumber);
+    return nHintNumber;
 }
 
 // 0x546020
@@ -3551,6 +3586,7 @@ const C2DArray* CRuleTables::GetClassAbilityTable(BYTE nClass, DWORD nSpecialist
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CRuleTables.cpp
     // __LINE__: 6354
     UTIL_ASSERT_MSG(FALSE, "GetClassAbilityTable Being  called incorrectly");
+    return NULL;
 }
 
 // 0x5461E0
@@ -4014,9 +4050,9 @@ BYTE CRuleTables::GetSpecializationIndex(BYTE nClass, DWORD nSpecialization) con
         switch (nSpecialization & SPECMASK_PALADIN) {
         case SPECMASK_PALADIN_ILMATER:
             return 1;
-        case SPECMASK_PALADIN_HELM:
-            return 2;
         case SPECMASK_PALADIN_MYSTRA:
+            return 2;
+        case SPECMASK_PALADIN_HELM:
             return 3;
         }
         break;
@@ -4030,9 +4066,9 @@ BYTE CRuleTables::GetSpecializationIndex(BYTE nClass, DWORD nSpecialization) con
             return 3;
         case SPECMASK_WIZARD_ENCHANTER:
             return 4;
-        case SPECMASK_WIZARD_ILLUSIONIST:
-            return 5;
         case SPECMASK_WIZARD_EVOKER:
+            return 5;
+        case SPECMASK_WIZARD_ILLUSIONIST:
             return 6;
         case SPECMASK_WIZARD_NECROMANCER:
             return 7;
@@ -4088,9 +4124,9 @@ DWORD CRuleTables::GetSpecializationMask(BYTE nClass, BYTE nIndex) const
         case 1:
             return SPECMASK_PALADIN_ILMATER;
         case 2:
-            return SPECMASK_PALADIN_HELM;
-        case 3:
             return SPECMASK_PALADIN_MYSTRA;
+        case 3:
+            return SPECMASK_PALADIN_HELM;
         }
         break;
     case CAIOBJECTTYPE_C_WIZARD:
@@ -4104,9 +4140,9 @@ DWORD CRuleTables::GetSpecializationMask(BYTE nClass, BYTE nIndex) const
         case 4:
             return SPECMASK_WIZARD_ENCHANTER;
         case 5:
-            return SPECMASK_WIZARD_ILLUSIONIST;
-        case 6:
             return SPECMASK_WIZARD_EVOKER;
+        case 6:
+            return SPECMASK_WIZARD_ILLUSIONIST;
         case 7:
             return SPECMASK_WIZARD_NECROMANCER;
         case 8:

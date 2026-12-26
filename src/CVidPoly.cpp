@@ -296,7 +296,7 @@ namespace {
 CVIDPOLY_EDGE g_aPolyEdges[CVPOLY_MAX_VERTICIES];
 
 // A cached edge table: the edges of one vertex list, keyed by the list's
-// address and vertex count.
+// address and vertex count, and in ours by the vertices themselves.
 class CVidPolyEdgeCacheEntry {
 public:
     CVidPolyEdgeCacheEntry()
@@ -305,6 +305,17 @@ public:
         m_pEdgeTable = NULL;
         m_pEdges = NULL;
         m_pVertices = NULL;
+        m_pVerticesCopy = NULL;
+    }
+
+    // DEVIATION: The original answers for a freed list whose address and count
+    // came back with another area's polygon (0x7C1DE0 compares nothing else),
+    // so a highlight or a wall takes the old polygon's shape. The first 15
+    // entries are never evicted, so this lasts for the whole session.
+    BOOL IsStale() const
+    {
+        return m_pVerticesCopy != NULL
+            && memcmp(m_pVerticesCopy, m_pVertices, sizeof(CVIDPOLY_VERTEX) * m_nVertices) != 0;
     }
 
     // 0x7C1D40
@@ -313,12 +324,16 @@ public:
         if (m_pEdges != NULL) {
             delete[] m_pEdges;
         }
+        if (m_pVerticesCopy != NULL) {
+            delete[] m_pVerticesCopy;
+        }
     }
 
     /* 0004 */ INT m_nVertices;
     /* 0008 */ CVIDPOLY_EDGE* m_pEdges;
     /* 000C */ CVIDPOLY_EDGE* m_pEdgeTable;
     /* 0010 */ CVIDPOLY_VERTEX* m_pVertices;
+    CVIDPOLY_VERTEX* m_pVerticesCopy; // not in the original
 };
 
 // FillPoly's cache of the last 16 edge tables it built.
@@ -365,6 +380,12 @@ BOOL CVidPolyEdgeCache::Find(CVidPoly* pPoly)
         if (pEntry != NULL
             && pPoly->m_pVertices == pEntry->m_pVertices
             && pPoly->m_nVertices == pEntry->m_nVertices) {
+            if (pEntry->IsStale()) {
+                RemoveAt(posEntry);
+                delete pEntry;
+                break;
+            }
+
             INT nVertices = pEntry->m_nVertices;
             CVIDPOLY_VERTEX* pVertices = pEntry->m_pVertices;
             if (pEntry->m_pEdges != NULL && pEntry->m_pEdgeTable != NULL && pVertices != NULL) {
@@ -409,6 +430,8 @@ void CVidPolyEdgeCache::Add(CVidPoly* pPoly)
                 pEntry->m_pEdgeTable = pPoly->m_pEdgeTable;
                 pEntry->m_nVertices = pPoly->m_nVertices;
                 pEntry->m_pVertices = pPoly->m_pVertices;
+                pEntry->m_pVerticesCopy = new CVIDPOLY_VERTEX[pPoly->m_nVertices];
+                memcpy(pEntry->m_pVerticesCopy, pPoly->m_pVertices, sizeof(CVIDPOLY_VERTEX) * pPoly->m_nVertices);
             }
         }
         AddTail(pEntry);
@@ -580,9 +603,12 @@ BOOL CVidPoly::FillConvexPoly3d(const CRect& rClip, DWORD dwColor, DWORD dwFlags
         return FALSE;
     }
 
+    // 0x7C162C-0x7C1698: the four channels are staged byte0..byte3 and
+    // each fild/fdiv 255.0 lands in its own stdcall slot in order, so
+    // the call is glColor4f(r, g, b, a) over the COLORREF channels.
     CVideo3d::glColor4f(static_cast<float>(GetRValue(dwColor)) / 255.0f,
-        static_cast<float>(GetRValue(dwColor)) / 255.0f,
-        static_cast<float>(GetRValue(dwColor)) / 255.0f,
+        static_cast<float>(GetGValue(dwColor)) / 255.0f,
+        static_cast<float>(GetBValue(dwColor)) / 255.0f,
         static_cast<float>(dwColor >> 24) / 255.0f);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 

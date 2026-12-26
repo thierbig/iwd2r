@@ -1,0 +1,330 @@
+#define NOMINMAX
+#include "platform/portraits.h"
+
+#include "platform/backdrop.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <mutex>
+
+namespace platform::portraits {
+
+namespace {
+
+    using Picture = std::vector<uint32_t>;
+
+    const uint32_t kRgb = 0xFFFFFFu;
+    const uint32_t kNotHeld = 0xFFFFFFFFu; // never a frame pixel's RGB
+
+    struct Portrait {
+        std::string name;
+        RECT image = {};
+        int frameW = 0;
+        int frameH = 0;
+        std::array<uint8_t, 256> light {};
+        std::vector<uint32_t> held; // the RGB the engine left in each pixel of image
+        bool (*still)() = nullptr;
+        // The picture at the output's size, for the part of the output the
+        // image covers, and the placement it was made for.
+        std::vector<uint32_t> fine;
+        RECT fineRect = {};
+        float place[4] = {};
+    };
+
+    struct State {
+        std::mutex mutex; // a load draws on the AI thread
+        std::map<std::string, std::filesystem::path> files;
+        std::map<std::string, std::shared_ptr<const Picture>> pictures; // read so far, a few
+        std::vector<Portrait> portraits;
+        text::Overlay overlay;
+        RECT drawn = {}; // what the overlay holds
+    };
+
+    State& S()
+    {
+        static State state;
+        return state;
+    }
+
+    std::string Upper(std::string s)
+    {
+        for (char& c : s)
+            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        return s;
+    }
+
+    bool Empty(const RECT& r) { return r.left >= r.right || r.top >= r.bottom; }
+
+    RECT Meet(const RECT& a, const RECT& b)
+    {
+        return { std::max(a.left, b.left), std::max(a.top, b.top), std::min(a.right, b.right), std::min(a.bottom, b.bottom) };
+    }
+
+    RECT Join(const RECT& a, const RECT& b)
+    {
+        if (Empty(a))
+            return b;
+        if (Empty(b))
+            return a;
+        return { std::min(a.left, b.left), std::min(a.top, b.top), std::max(a.right, b.right), std::max(a.bottom, b.bottom) };
+    }
+
+    // The pack's picture; a bad file is said once and not opened again.
+    std::shared_ptr<const Picture> Load(State& s, const std::string& name)
+    {
+        const auto known = s.pictures.find(name);
+        if (known != s.pictures.end())
+            return known->second;
+        const auto file = s.files.find(name);
+        if (file == s.files.end())
+            return nullptr;
+        auto picture = std::make_shared<Picture>();
+        if (!ReadBmp(file->second.string(), picture.get())) {
+            std::fprintf(stderr, "iwd2r: HD Pack: %s is not a 24-bit BMP of %dx%d\n", file->second.string().c_str(), kWidth, kHeight);
+            s.files.erase(file);
+            return nullptr;
+        }
+        if (s.pictures.size() >= 8)
+            s.pictures.clear();
+        s.pictures[name] = picture;
+        return picture;
+    }
+
+    void ForgetIn(State& s, const RECT& rect)
+    {
+        for (Portrait& p : s.portraits) {
+            const RECT r = Meet(rect, p.image);
+            const LONG w = p.image.right - p.image.left;
+            for (LONG y = r.top; y < r.bottom && r.left < r.right; y++) {
+                const auto row = p.held.begin() + static_cast<ptrdiff_t>(y - p.image.top) * w - p.image.left;
+                std::fill(row + r.left, row + r.right, kNotHeld);
+            }
+        }
+    }
+
+    // The part of the output the image covers, from the picture.
+    void MakeFine(Portrait& p, const Picture& art, const text::Placement& at, const RECT& out)
+    {
+        const float place[4] = { at.x, at.y, at.sx, at.sy };
+        if (!p.fine.empty() && std::equal(place, place + 4, p.place) && p.fineRect.left == out.left && p.fineRect.top == out.top && p.fineRect.right == out.right && p.fineRect.bottom == out.bottom)
+            return;
+        std::copy(place, place + 4, p.place);
+        p.fineRect = out;
+        p.fine.clear();
+        p.fine.reserve(static_cast<size_t>(out.right - out.left) * static_cast<size_t>(out.bottom - out.top));
+        const double perX = static_cast<double>(kWidth) / (p.image.right - p.image.left);
+        const double perY = static_cast<double>(kHeight) / (p.image.bottom - p.image.top);
+        for (LONG y = out.top; y < out.bottom; y++) {
+            const double fy = std::clamp(((y + 0.5 - at.y) / at.sy + at.frame.top - p.image.top) * perY - 0.5, 0.0, kHeight - 1.0);
+            for (LONG x = out.left; x < out.right; x++) {
+                const double fx = std::clamp(((x + 0.5 - at.x) / at.sx + at.frame.left - p.image.left) * perX - 0.5, 0.0, kWidth - 1.0);
+                const uint32_t c = backdrop::Sample(art, kWidth, kHeight, fx, fy);
+                p.fine.push_back(0xFF000000u | static_cast<uint32_t>(p.light[c >> 16 & 0xFF]) << 16 | static_cast<uint32_t>(p.light[c >> 8 & 0xFF]) << 8 | p.light[c & 0xFF]);
+            }
+        }
+    }
+
+    // The output pixels a portrait may be on.
+    RECT OutputRect(const Portrait& p, const text::Placement& at, int w, int h)
+    {
+        const RECT r = {
+            static_cast<LONG>(std::floor(at.x + (p.image.left - at.frame.left) * at.sx)),
+            static_cast<LONG>(std::floor(at.y + (p.image.top - at.frame.top) * at.sy)),
+            static_cast<LONG>(std::ceil(at.x + (p.image.right - at.frame.left) * at.sx)),
+            static_cast<LONG>(std::ceil(at.y + (p.image.bottom - at.frame.top) * at.sy)),
+        };
+        return Meet(Meet(r, at.clip), { 0, 0, w, h });
+    }
+
+}
+
+bool ReadBmp(const std::string& path, std::vector<uint32_t>* pixels)
+{
+    constexpr uint32_t kHeader = 54;
+    constexpr uint32_t kStride = kWidth * 3; // a multiple of 4 already
+    constexpr uint32_t kBits = kStride * kHeight;
+    pixels->clear();
+    std::ifstream file(std::filesystem::path(path), std::ios::binary);
+    std::array<unsigned char, kHeader> head {};
+    if (!file.read(reinterpret_cast<char*>(head.data()), kHeader))
+        return false;
+    const auto word = [&](size_t at) { return static_cast<uint32_t>(head[at] | head[at + 1] << 8); };
+    const auto dword = [&](size_t at) { return word(at) | word(at + 2) << 16; };
+    const uint32_t bits = dword(10);
+    if (head[0] != 'B' || head[1] != 'M' || dword(14) < 40 || dword(18) != kWidth || dword(22) != kHeight || word(26) != 1 || word(28) != 24 || dword(30) != 0 || bits < kHeader)
+        return false;
+    file.seekg(0, std::ios::end);
+    const std::streamoff size = file.tellg();
+    if (size < 0 || static_cast<uint64_t>(size) < static_cast<uint64_t>(bits) + kBits)
+        return false;
+    std::vector<unsigned char> data(kBits);
+    file.seekg(static_cast<std::streamoff>(bits));
+    if (!file.read(reinterpret_cast<char*>(data.data()), kBits))
+        return false;
+    pixels->reserve(static_cast<size_t>(kWidth) * kHeight);
+    for (int y = kHeight - 1; y >= 0; y--) {
+        const unsigned char* at = data.data() + static_cast<size_t>(y) * kStride;
+        for (int x = 0; x < kWidth; x++, at += 3)
+            pixels->push_back(static_cast<uint32_t>(at[2]) << 16 | static_cast<uint32_t>(at[1]) << 8 | at[0]);
+    }
+    return true;
+}
+
+bool SetFolder(const std::string& folder)
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    s.files.clear();
+    s.pictures.clear();
+    s.portraits.clear();
+    if (folder.empty())
+        return true;
+    std::error_code failed;
+    for (std::filesystem::directory_iterator at(std::filesystem::path(folder) / "portraits", failed), end; !failed && at != end; at.increment(failed)) {
+        const std::string file = Upper(at->path().filename().string());
+        if (file.size() > 6 && file.compare(file.size() - 6, 6, "_L.BMP") == 0)
+            s.files[file.substr(0, file.size() - 4)] = at->path();
+    }
+    return !s.files.empty();
+}
+
+bool Available()
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    return !s.files.empty();
+}
+
+bool Has(const std::string& name)
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    return s.files.count(Upper(name)) != 0;
+}
+
+void Forget(const RECT& rect)
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    ForgetIn(s, rect);
+}
+
+void Put(const std::string& name, const RECT& image, const RECT& drawn, const uint32_t* frame, int frameW, int frameH, int pitchPixels,
+    const std::array<uint8_t, 256>& light, bool (*still)())
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    const RECT r = Meet(Meet(drawn, image), { 0, 0, frameW, frameH });
+    if (Empty(r))
+        return;
+    ForgetIn(s, r);
+    const std::string wanted = Upper(name);
+    const LONG w = image.right - image.left;
+    auto p = std::find_if(s.portraits.begin(), s.portraits.end(), [&](const Portrait& o) {
+        return o.name == wanted && o.image.left == image.left && o.image.top == image.top && o.image.right == image.right && o.image.bottom == image.bottom
+            && o.frameW == frameW && o.frameH == frameH && o.light == light && o.still == still;
+    });
+    if (p == s.portraits.end()) {
+        Portrait added;
+        added.name = wanted;
+        added.image = image;
+        added.frameW = frameW;
+        added.frameH = frameH;
+        added.light = light;
+        added.held.assign(static_cast<size_t>(w) * static_cast<size_t>(image.bottom - image.top), kNotHeld);
+        added.still = still;
+        p = s.portraits.insert(s.portraits.end(), std::move(added));
+    }
+    for (LONG y = r.top; y < r.bottom; y++) {
+        const uint32_t* const from = frame + static_cast<ptrdiff_t>(y) * pitchPixels;
+        const auto row = p->held.begin() + static_cast<ptrdiff_t>(y - image.top) * w - image.left;
+        for (LONG x = r.left; x < r.right; x++)
+            row[x] = from[x] & kRgb;
+    }
+}
+
+const text::Overlay* Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,
+    int outW, int outH, const text::Overlay* text, const RECT& textDrawn)
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    // Those of a screen that was left, or that nothing shows of any more.
+    s.portraits.erase(std::remove_if(s.portraits.begin(), s.portraits.end(), [&](const Portrait& p) {
+        return p.frameW != frameW || p.frameH != frameH || (p.still != nullptr && !p.still())
+            || std::all_of(p.held.begin(), p.held.end(), [](uint32_t held) { return held == kNotHeld; });
+    }),
+        s.portraits.end());
+    if (s.portraits.empty() || frame == nullptr || outW <= 0 || outH <= 0)
+        return nullptr;
+
+    text::Overlay& o = s.overlay;
+    const size_t w = static_cast<size_t>(outW);
+    RECT drawn = {};
+    for (Portrait& p : s.portraits) {
+        const int found = text::PlacementFor(placements, p.image);
+        if (found < 0)
+            continue;
+        const text::Placement& at = placements[static_cast<size_t>(found)];
+        const RECT out = OutputRect(p, at, outW, outH);
+        if (at.sx <= 1.001f || at.sy <= 1.001f || Empty(out))
+            continue;
+        const std::shared_ptr<const Picture> art = Load(s, p.name);
+        if (art == nullptr)
+            continue;
+        MakeFine(p, *art, at, out);
+        if (Empty(drawn)) {
+            // The first one of this frame: what the last frame held goes.
+            if (o.width != outW || o.height != outH) {
+                o.width = outW;
+                o.height = outH;
+                o.pixels.assign(w * static_cast<size_t>(outH), 0u);
+                s.drawn = { 0, 0, outW, outH };
+            } else {
+                for (LONG y = s.drawn.top; y < s.drawn.bottom; y++)
+                    std::fill_n(o.pixels.begin() + static_cast<ptrdiff_t>(y) * outW + s.drawn.left, s.drawn.right - s.drawn.left, 0u);
+            }
+        }
+        drawn = Join(drawn, out);
+        const RECT seen = Meet(p.image, Meet(at.frame, { 0, 0, frameW, frameH }));
+        const LONG imageW = p.image.right - p.image.left;
+        const uint32_t* fine = p.fine.data();
+        for (LONG y = out.top; y < out.bottom; y++) {
+            const LONG fy = at.frame.top + static_cast<LONG>(std::floor((static_cast<float>(y) + 0.5f - at.y) / at.sy));
+            for (LONG x = out.left; x < out.right; x++, fine++) {
+                const LONG fx = at.frame.left + static_cast<LONG>(std::floor((static_cast<float>(x) + 0.5f - at.x) / at.sx));
+                if (fy < seen.top || fy >= seen.bottom || fx < seen.left || fx >= seen.right)
+                    continue;
+                const uint32_t held = p.held[static_cast<size_t>(fy - p.image.top) * static_cast<size_t>(imageW) + static_cast<size_t>(fx - p.image.left)];
+                if (held == (frame[static_cast<ptrdiff_t>(fy) * pitchPixels + fx] & kRgb))
+                    o.pixels[static_cast<size_t>(y) * w + static_cast<size_t>(x)] = *fine;
+            }
+        }
+    }
+    if (Empty(drawn))
+        return nullptr;
+
+    if (text != nullptr && !text->empty && text->width == outW && text->height == outH) {
+        for (LONG y = textDrawn.top; y < textDrawn.bottom; y++) {
+            for (LONG x = textDrawn.left; x < textDrawn.right; x++) {
+                const size_t at = static_cast<size_t>(y) * w + static_cast<size_t>(x);
+                if (text->pixels[at] != 0)
+                    o.pixels[at] = text::Over(text->pixels[at], o.pixels[at]);
+            }
+        }
+        drawn = Join(drawn, textDrawn);
+    }
+    o.dirty = Join(s.drawn, drawn);
+    s.drawn = drawn;
+    // Far from the other overlays' versions, as in sprite_layer.cpp.
+    o.version = o.version == 0 ? 1ull << 43 : o.version + 1;
+    o.empty = false;
+    return &o;
+}
+
+}

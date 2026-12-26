@@ -20,6 +20,12 @@
 #define DDERR_GENERIC ((HRESULT)0x80004005)
 #define DDERR_SURFACEBUSY ((HRESULT)0x887601AE)
 #define DDERR_SURFACELOST ((HRESULT)0x887601C2)
+// The original's Lock retry loops compare 0x887601C2 -- the DDERR_SURFACELOST
+// value (0x7B6B43 in CVidBlitter 0x7B6B20, 0x7B70F1 in 0x7B7070) -- not
+// WASSTILLDRAWING. Both 0x887601C2 and 0x8876021C appear as distinct raw
+// pass-through cases in the failure switches (0x7B7161 / 0x7B716C) and
+// RestoreBackground compares both (0x7AE1E2 / 0x7AE1EA), so the two must
+// stay distinct.
 #define DDERR_WASSTILLDRAWING ((HRESULT)0x8876021C)
 #define DDERR_HWNDSUBCLASSED ((HRESULT)0x88760244)
 #define DDERR_EXCLUSIVEMODEALREADYSET ((HRESULT)0x88760245)
@@ -56,8 +62,15 @@
 #define DDSCL_NORMAL 0x00000008
 #define DDSCL_EXCLUSIVE 0x00000010
 
+// EnumDisplayModes.
+#define DDEDM_REFRESHRATES 0x00000001
+
 // Lock, Flip, SetColorKey.
 #define DDLOCK_WAIT 0x00000001
+// The original's Lock calls use these (dest 0x21 = WAIT|WRITEONLY at
+// 0x7B6B32, src 0x11 = WAIT|READONLY at 0x7B6BE0).
+#define DDLOCK_READONLY 0x00000010
+#define DDLOCK_WRITEONLY 0x00000020
 #define DDFLIP_WAIT 0x00000001
 #define DDCKEY_SRCBLT 0x00000008
 

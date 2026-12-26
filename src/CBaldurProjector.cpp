@@ -6,6 +6,7 @@
 #include "CScreenWorld.h"
 #include "CUtil.h"
 #include "CVidInf.h"
+#include "platform/movie.h"
 
 // 0x8CFF2C
 BOOLEAN CBaldurProjector::byte_8CFF2C;
@@ -26,17 +27,22 @@ void CBaldurProjector::sub_43E300(HBINK bnk)
 
     int nType = m_pfnBinkDDSurfaceType(pSurface);
 
-    int nDestX = (CVideo::SCREENWIDTH - bnk->width) / 2;
-    int nDestY = (CVideo::SCREENHEIGHT - bnk->height) / 2;
+    // Signed, rounding down (0x43E371 sub / 0x43E373 sar): a movie larger than
+    // the screen gives a negative corner and is not drawn. The BINK sizes are
+    // unsigned, so without the casts the corner would be a huge positive one.
+    int nWidth = static_cast<int>(bnk->width);
+    int nDestX = (CVideo::SCREENWIDTH - nWidth) >> 1;
+    int nDestY = (CVideo::SCREENHEIGHT - static_cast<int>(bnk->height)) >> 1;
+
+    // 0x43E3AB: the subtitle band sits four font heights above the bottom of
+    // the screen.
+    int nBandY = CVideo::SCREENHEIGHT - field_14A.GetFontHeight(1) * 4;
 
     if (nDestX >= 0 && nDestY >= 0) {
-        // 0x43E3AB: the subtitle band sits four font heights above the
-        // bottom of the screen.
-        int nBandY = CVideo::SCREENHEIGHT - field_14A.GetFontHeight(1) * 4;
         // 0x43E3B5: in widescreen mode (field_4A28) the movie is drawn at
         // twice its native width - the subtitle band follows the widened
         // movie, not the native-width CopyToBuffer position below.
-        int nDestXWide = (CVideo::SCREENWIDTH - bnk->width * ((g_pBaldurChitin->field_4A28 != 0) ? 2 : 1)) / 2;
+        int nDestXWide = (CVideo::SCREENWIDTH - nWidth * ((g_pBaldurChitin->field_4A28 != 0) ? 2 : 1)) / 2;
 
         if (field_65A > 0) {
             field_65A--;
@@ -46,7 +52,9 @@ void CBaldurProjector::sub_43E300(HBINK bnk)
         // 0x43E3F7: advance the movie-subtitle overlay one frame (the exe's
         // single NULL test at 0x43E3FE also guards the composite below).
         if (pProjectorSubtitles != NULL) {
-            pProjectorSubtitles->field_4++;
+            // iwd2r: an HD pack movie is timed by its pictures, not by the
+            // number of updates (platform/movie.h).
+            pProjectorSubtitles->field_4 = platform::movie::SubtitleFrame(pProjectorSubtitles->field_4 + 1);
 
             if (pProjectorSubtitles->m_pLines != NULL) {
                 CProjectorSubtitlesLine* pLine = &pProjectorSubtitles->m_pLines[pProjectorSubtitles->field_C];
@@ -91,19 +99,27 @@ void CBaldurProjector::sub_43E300(HBINK bnk)
             CVidMode* pVidMode = g_pChitin->pActiveEngine->pVidMode;
 
             pSurface->BltFast(nDestXWide, nBandY, pVidMode->pSurfaces[8], &pProjectorSubtitles->rcRect, DDBLTFAST_WAIT);
+            platform::movie::SetBand(nDestXWide, nBandY, pProjectorSubtitles->rcRect.right, pProjectorSubtitles->rcRect.bottom);
         }
 
         m_pfnBinkDoFrame(bnk);
 
-        do {
-            if (pSurface->Lock(NULL, &surfaceDesc, DDLOCK_WAIT, NULL) == DDERR_SURFACELOST) {
-                if (pSurface->Restore() == DD_OK) {
-                    continue;
-                } else {
-                    break;
-                }
+        // 0x43E5A3: a lost back surface is restored and re-locked in a loop
+        // (0x43E5C3 re-Lock, 0x43E5CB je 0x43E5AA) until the lock stops
+        // returning DDERR_SURFACELOST; a failed restore (0x43E5B1 test eax,
+        // 0x43E5B3 jne 0x43E61A) skips the composite straight to the
+        // NextFrame gate below.
+        HRESULT hr = pSurface->Lock(NULL, &surfaceDesc, DDLOCK_WAIT, NULL);
+
+        while (hr == DDERR_SURFACELOST) {
+            if (pSurface->Restore() != DD_OK) {
+                break;
             }
 
+            hr = pSurface->Lock(NULL, &surfaceDesc, DDLOCK_WAIT, NULL);
+        }
+
+        if (hr != DDERR_SURFACELOST) {
             m_pfnBinkCopyToBuffer(bnk,
                 surfaceDesc.lpSurface,
                 surfaceDesc.lPitch,
@@ -115,7 +131,7 @@ void CBaldurProjector::sub_43E300(HBINK bnk)
             pSurface->Unlock(surfaceDesc.lpSurface);
 
             g_pChitin->pActiveEngine->pVidMode->Flip(FALSE);
-        } while (0);
+        }
 
         if (bnk->frame_num != bnk->frames) {
             m_pfnBinkNextFrame(bnk);
@@ -305,6 +321,8 @@ void CBaldurProjector::EngineActivated()
         }
 
         if (m_hBink != NULL) {
+            // iwd2r: an HD pack movie goes on where it was (platform/movie.h).
+            platform::movie::Hold();
             m_pfnBinkClose(m_hBink);
             m_hBink = NULL;
         }
@@ -355,6 +373,18 @@ void CBaldurProjector::EngineActivated()
             pProjectorSubtitles = new CProjectorSubtitles(
                 CProjectorSubtitles::LoadLines(m_currentMovieResRef, &nSubtitlesColor, nWidth), nWidth);
             pProjectorSubtitles->m_rgbColor = nSubtitlesColor;
+
+            // iwd2r: an HD pack movie that goes on where it was starts with
+            // the line due there, not with a run through all before it.
+            int nFrame = platform::movie::SubtitleFrame(0);
+            CProjectorSubtitlesLine* pLines = pProjectorSubtitles->m_pLines;
+            if (nFrame > 0 && pLines != NULL) {
+                int nLine = 0;
+                while (pLines[nLine].field_0 > 0 && pLines[nLine + 1].field_0 > 0 && pLines[nLine + 1].field_0 <= nFrame) {
+                    nLine++;
+                }
+                pProjectorSubtitles->field_C = nLine;
+            }
         }
     }
 
@@ -385,6 +415,12 @@ void CBaldurProjector::EngineDeactivated()
 
         if (m_hBink != NULL) {
             while (m_pfnBinkWait(m_hBink)) {
+            }
+
+            // iwd2r: the window lost the focus; an HD pack movie goes on where
+            // it was when the focus is back (platform/movie.h).
+            if (CChitin::byte_8FB950) {
+                platform::movie::Hold();
             }
 
             m_pfnBinkClose(m_hBink);
@@ -559,16 +595,16 @@ void CBaldurProjector::TimerAsynchronousUpdate()
 
         if (g_pChitin->cNetwork.GetSessionOpen() == TRUE
             && !g_pChitin->cNetwork.GetSessionHosting()) {
-            // NOTE: A client tells the host its movie is over
-            // (CBaldurMessage::SendSignal 0x53, 0x31); multiplayer is not
-            // ported (ADR 0002).
+            // A client tells the host its movie is over (0x43F51F).
+            g_pBaldurChitin->GetBaldurMessage()->SendSignal(CBaldurMessage::SIGNAL_SERVER,
+                CBaldurMessage::SIGNAL_END_MAJOR_EVENT);
         }
 
         if (g_pChitin->cNetwork.GetSessionHosting() == 1
             && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL) {
-            // NOTE: The host lets players join again
-            // (CMultiplayerSettings::SetListenToJoinOption); multiplayer is
-            // not ported (ADR 0002).
+            // The host lets players join again (0x43F562).
+            g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->SetListenToJoinOption(
+                g_pBaldurChitin->m_pEngineWorld->m_bEndMajorEventListenToJoin, TRUE);
         }
 
         SelectEngine(pLastEngine);
@@ -587,6 +623,13 @@ void CBaldurProjector::TimerAsynchronousUpdate()
                 if (m_hBink != NULL) {
                     m_pfnBinkClose(m_hBink);
                     m_hBink = NULL;
+                }
+
+                // The subtitles go with their movie (0x43F637).
+                if (pProjectorSubtitles != NULL) {
+                    pProjectorSubtitles->Unload();
+                    ::operator delete(pProjectorSubtitles);
+                    pProjectorSubtitles = NULL;
                 }
 
                 if (field_145) {
@@ -645,12 +688,19 @@ CProjectorSubtitles::CProjectorSubtitles(CProjectorSubtitlesLine* pLines, int nW
     rcRect.right = surfaceDesc.dwWidth;
     rcRect.bottom = surfaceDesc.dwHeight;
 
+    // Capped off the exe's branch shape (byte-verified): when m_nBpp != 0x10
+    // the exe jumps straight to the VIDEOMEMORY caps (iwd2.exe 0x43F7BE
+    // "jne 0x43F7E8" landing on the 0x4040 store), so the soft-blitter flags
+    // only matter in 16-bit modes - SYSTEMMEMORY (0x840) is chosen at
+    // 0x43F7DE iff m_nBpp == 0x10 and any soft flag is set.  Non-16-bit
+    // software modes therefore still ask for VIDEOMEMORY and rely on the
+    // CreateSurface retry below to fall back to SYSTEMMEMORY.
     surfaceDesc.ddsCaps.dwCaps = (g_pChitin->cVideo.m_nBpp == 0x10
-                                     && !g_pChitin->cVideo.cVidBlitter.m_bSoftSrcKeyBlt
-                                     && !g_pChitin->cVideo.cVidBlitter.m_bSoftSrcKeyBltFast
-                                     && !g_pChitin->cVideo.cVidBlitter.m_bSoftMirrorBlt)
-        ? (DDSCAPS_OFFSCREENPLAIN | DDSCAPS_VIDEOMEMORY)
-        : (DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY);
+                                     && (g_pChitin->cVideo.cVidBlitter.m_bSoftSrcKeyBlt
+                                         || g_pChitin->cVideo.cVidBlitter.m_bSoftSrcKeyBltFast
+                                         || g_pChitin->cVideo.cVidBlitter.m_bSoftMirrorBlt))
+        ? (DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY)
+        : (DDSCAPS_OFFSCREENPLAIN | DDSCAPS_VIDEOMEMORY);
 
     if (g_pChitin->cVideo.m_pDirectDraw2->CreateSurface(&surfaceDesc, &pVidMode->pSurfaces[8], NULL) != DD_OK) {
         // The retry only rewrites dwCaps; the rest of the descriptor (including
@@ -850,4 +900,10 @@ CProjectorSubtitlesLine* CProjectorSubtitles::LoadLines(CResRef cMovie, int* pnC
     pLines[i].m_sText = "";
 
     return pLines;
+}
+
+// 0x49FC40
+BOOL CBaldurProjector::StopMusic()
+{
+    return TRUE;
 }

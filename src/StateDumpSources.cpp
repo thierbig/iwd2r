@@ -15,6 +15,7 @@
 #include "CGameSprite.h"
 #include "CGameTimer.h"
 #include "CInfGame.h"
+#include "CtrlAltDelete.h"
 #include "CItem.h"
 #include "CMessage.h"
 #include "CScreenCreateChar.h"
@@ -23,9 +24,12 @@
 #include "CScreenWorld.h"
 #include "CTimerWorld.h"
 #include "platform/replay.h"
+#include "platform/script.h"
 #include "platform/state_dump.h"
 
+#include <algorithm>
 #include <cstring>
+#include <vector>
 
 namespace {
 
@@ -459,6 +463,76 @@ void ReadProbe(platform::replay_probe::Frame* out)
 }
 
 const bool g_probeRegistered = (platform::replay::SetProbeSource(&ReadProbe), true);
+
+// Keeps CBaldurChitin::MainAIThread (0x422970) out of AsynchronousUpdate: it only
+// enters while m_bAIStale is set.
+class AIThreadPause {
+public:
+    explicit AIThreadPause(CChitin* chitin)
+        : m_stale(chitin->m_bAIStale)
+        , m_wasStale(m_stale)
+    {
+        m_stale = FALSE;
+        // The thread may be between its test of the flag and its entry.
+        SleepEx(2, FALSE);
+        volatile BOOL& inUpdate = chitin->m_bInAsynchronousUpdate;
+        while (inUpdate) {
+            SleepEx(1, FALSE);
+        }
+    }
+    ~AIThreadPause() { m_stale = m_wasStale; }
+
+private:
+    volatile BOOL& m_stale;
+    const BOOL m_wasStale;
+};
+
+// The scenario's `spawn` verb (platform/script.h): the port of the cheat
+// console's creature spawn CtrlAltDelete_CreateCreature 0x4EC390, which the
+// replay recorder calls in the original, then the spawned sprite is shown
+// (sub_75F3D0(0), clearing the CRE's start-hidden byte field_294) as the
+// tests/test_creature_render.cpp fixture does for 12WOLF and 60GUARDI.
+bool SpawnCreature(const std::string& resRef, std::string& why)
+{
+    CBaldurChitin* chitin = g_pBaldurChitin;
+    if (chitin == nullptr || chitin->m_pObjectGame == nullptr
+        || chitin->m_pObjectGame->GetVisibleArea() == nullptr) {
+        why = "no game area on view";
+        return false;
+    }
+    // The script runs on the window's thread. The spawn queues messages and adds
+    // objects, which only the AI thread does in the game: hold it off meanwhile.
+    AIThreadPause pause(chitin);
+    CGameObjectArray& objects = chitin->m_pObjectGame->m_cObjectArray;
+    std::vector<CGameObject*> before;
+    for (SHORT i = 0; objects.m_pArray != nullptr && i <= objects.m_nMaxArrayIndex; ++i) {
+        const CGameObjectArrayEntry& entry = objects.m_pArray[i];
+        if (entry.m_objectId != -1 && entry.m_objectPtr != nullptr)
+            before.push_back(entry.m_objectPtr);
+    }
+    CtrlAltDelete_CreateCreature(CString(resRef.c_str()));
+    CGameSprite* pSpawned = nullptr;
+    for (SHORT i = 0; objects.m_pArray != nullptr && i <= objects.m_nMaxArrayIndex; ++i) {
+        const CGameObjectArrayEntry& entry = objects.m_pArray[i];
+        if (entry.m_objectId == -1 || entry.m_objectPtr == nullptr)
+            continue;
+        // The AI thread may have added other objects (floating text) meanwhile.
+        if (entry.m_objectPtr->GetObjectType() != CGameObject::TYPE_SPRITE)
+            continue;
+        if (std::find(before.begin(), before.end(), entry.m_objectPtr) == before.end()) {
+            pSpawned = static_cast<CGameSprite*>(entry.m_objectPtr);
+            break;
+        }
+    }
+    if (pSpawned == nullptr) {
+        why = "no sprite was created";
+        return false;
+    }
+    pSpawned->sub_75F3D0(0);
+    return true;
+}
+
+const bool g_spawnerRegistered = (platform::script::SetSpawner(&SpawnCreature), true);
 
 class EngineDumpSource : public platform::state_dump::DumpSource {
 public:

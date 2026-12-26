@@ -308,7 +308,6 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
             m_vidFont.SetColor(RGB(255, 255, 255), RGB(0, 0, 0), FALSE);
 
             m_initialsFont.SetResRef(CResRef("INITIALS"), g_pBaldurChitin->field_4A28, FALSE);
-            m_initialsFont.RegisterFont();
 
             m_parchmentFont.SetResRef(CResRef("INFOFONT"), g_pBaldurChitin->field_4A28, FALSE);
             m_parchmentFont.RegisterFont();
@@ -383,7 +382,8 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                 m_nCurrentHint = 0;
             }
 
-            sOutputString.Format("%d", m_nCurrentHint);
+            // The next loading screen shows the next hint (inc edx, 0x440fc3).
+            sOutputString.Format("%d", m_nCurrentHint + 1);
             WritePrivateProfileStringA("Game Options",
                 "Current Loading Hint",
                 sOutputString,
@@ -410,7 +410,6 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
             m_vidFont.GetRes()->Release();
             m_vidFont.Unload();
             m_initialsFont.GetRes()->Release();
-            m_initialsFont.Unload();
             m_parchmentFont.GetRes()->Release();
             m_parchmentFont.Unload();
             m_mosMinibarSkull.GetRes()->Release();
@@ -621,7 +620,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
             if (nTotalBytes != 0) {
                 v1 = PROGRESSBAR_FOREGROUND_START_X
                     + PROGRESSBAR_FOREGROUND_X_OFFSET
-                    + static_cast<LONG>(static_cast<float>(nBytesCopied) / static_cast<float>(nTotalBytes) * static_cast<float>(PROGRESSBAR_BACKGROUND_SIZE_X - PROGRESSBAR_FOREGROUND_X_OFFSET));
+                    + static_cast<LONG>(static_cast<double>(static_cast<float>(nBytesCopied)) / static_cast<float>(nTotalBytes) * static_cast<float>(PROGRESSBAR_BACKGROUND_SIZE_X - PROGRESSBAR_FOREGROUND_X_OFFSET));
             } else {
                 v1 = PROGRESSBAR_FOREGROUND_START_X + PROGRESSBAR_FOREGROUND_X_OFFSET;
             }
@@ -663,7 +662,6 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                                 TRUE);
 
                             sTemp.Format("%d", nSecondsToTimeout);
-                            sTemp = strRes.szText;
                             pVidInf->BKTextOut(&m_vidFont,
                                 sTemp,
                                 PROGRESSBAR_TIMEOUT_CENTER_X - m_vidFont.GetStringLength(sTemp, TRUE) / 2,
@@ -678,7 +676,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
 
                     for (SHORT nColumn = 0; nColumn < 2; nColumn++) {
                         for (SHORT nRow = 0; nRow < 3; nRow++) {
-                            SHORT nPlayerIndex = nColumn * 2 + nRow;
+                            SHORT nPlayerIndex = nColumn * 3 + nRow;
                             CString sPlayerName;
                             BOOLEAN bWaitingArea;
                             LONG nWaitReason;
@@ -730,7 +728,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                                 mosaicRect.right = mosSize.cx;
                                 mosaicRect.bottom = mosSize.cy;
 
-                                if (static_cast<float>(nCopied) / static_cast<float>(nToCopy) >= 0.99
+                                if (static_cast<double>(static_cast<float>(nCopied)) / static_cast<float>(nToCopy) >= 0.99
                                     || (bWaitingArea == TRUE && rand() % 16 > 8)) {
                                     m_mosMinibarSkullHighlighted.Render(CVIDINF_SURFACE_BACK,
                                         x + nStartX + MINIBAR_SKULL_START_X,
@@ -751,7 +749,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
 
                                 INT nLength = MINIBAR_FOREGROUND_START_X + nStartX + MINIBAR_FOREGROUND_FORCE_DISPLAY_SIZE_X;
                                 if (nToCopy != 0) {
-                                    nLength += static_cast<INT>(static_cast<float>(nCopied) / static_cast<float>(nToCopy) * static_cast<float>(dword_8A7C14 - MINIBAR_FOREGROUND_FORCE_DISPLAY_SIZE_X));
+                                    nLength += static_cast<INT>(static_cast<double>(static_cast<float>(nCopied)) / static_cast<float>(nToCopy) * static_cast<float>(dword_8A7C14 - MINIBAR_FOREGROUND_FORCE_DISPLAY_SIZE_X));
                                 }
 
                                 m_mosMinibarForeground.GetSize(mosSize, TRUE);
@@ -843,7 +841,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                         mosaicRect.right = mosSize.cx;
                         mosaicRect.bottom = mosSize.cy;
 
-                        if (static_cast<float>(nBytesCopied) / static_cast<float>(nTotalBytes) >= 0.99f) {
+                        if (static_cast<double>(static_cast<float>(nBytesCopied)) / static_cast<float>(nTotalBytes) >= 0.99) {
                             m_mosProgressBarSkullHighlighted.Render(CVIDINF_SURFACE_BACK,
                                 x + PROGRESSBAR_SKULL_START_X,
                                 y + PROGRESSBAR_SKULL_START_Y,
@@ -900,6 +898,16 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                     clipRect.bottom = y + nScreenHeight;
 
                     if (pVidInf->BKLock(clipRect)) {
+                        // DEVIATION: what is drawn below is placed from the
+                        // locked area's corner, and the original clips it to
+                        // that area's place on the screen. The two differ on
+                        // screens larger than 800x600, and at 1920x1080 only
+                        // the end of each line of the hint was left.
+                        clipRect.left = 0;
+                        clipRect.top = 0;
+                        clipRect.right = nScreenWidth;
+                        clipRect.bottom = nScreenHeight;
+
                         if (bWaiting == TRUE) {
                             CString sTemp;
 
@@ -965,7 +973,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                             INT nFontHeight;
                             switch (nLines) {
                             case 2:
-                                nFontHeight = m_vidFont.GetFontHeight(TRUE);
+                                nFontHeight = m_vidFont.GetFontHeight(TRUE) / 2; // sar ebx,1 (0x442786)
                                 pVidInf->BKTextOut(&m_vidFont,
                                     sStrings[0],
                                     UPDATE_TEXT_X - m_vidFont.GetStringLength(sStrings[0], TRUE) / 2,
@@ -1024,7 +1032,7 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                                 pVidInf->BKTextOut(&m_vidFont,
                                     sStrings[2],
                                     UPDATE_TEXT_X - m_vidFont.GetStringLength(sStrings[2], TRUE) / 2,
-                                    UPDATE_TEXT_Y + nFontHeight,
+                                    UPDATE_TEXT_Y + nFontHeight / 2,
                                     clipRect,
                                     0,
                                     TRUE);
@@ -1043,6 +1051,11 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                         }
 
                         pVidInf->BKUnlock();
+                    } else {
+                        // Without the mark below (0x4422a7..0x4422e5).
+                        pVidInf->Flip(FALSE);
+                        renderLock.Unlock();
+                        return;
                     }
                 }
 
@@ -1051,8 +1064,11 @@ void CCacheStatus::Update(BOOLEAN bEnabled, LONG nProgressBarCaption, INT nBytes
                 m_nScreensDrawn = 0;
             }
         }
+
+        // Only a progress step marks it (0x442821); showing and hiding the
+        // screen leave by 0x44148d.
+        dword_8D0BA8 = TRUE;
     }
 
     renderLock.Unlock();
-    dword_8D0BA8 = TRUE;
 }

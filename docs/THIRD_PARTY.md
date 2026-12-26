@@ -50,6 +50,14 @@ Changes from the originals:
 
 The fonts are embedded unmodified under their original names (the OFL allows bundling them with software; the licence files travel with them in the source tree). SHA-256: CrimsonPro-Bold.ttf d8fc7d47b2b8681e7513e365764808b986999e1a78928cc58d04f237d8b8f798, Marcellus-Regular.ttf 1cf0cd10b17d35e852729962cc1ffaffed94514895972458345e2df34abb2f81, MarcellusSC-Regular.ttf 03044ab65228b0554c9a5c1e63df29d4e58a71857e212801aaf768dfd106bdf0, UncialAntiqua-Regular.ttf 33a5128b59d1c95d4f3788164f4ab3a1196f0a982263cb2cd278c47418366766.
 
+## Movies
+
+`Program Options/HD Pack` (platform/movie.cpp) decodes the HD pack's movies with pl_mpeg.
+
+| Our files | From | Licence |
+|---|---|---|
+| `third_party/pl_mpeg/pl_mpeg.h` | pl_mpeg, [phoboslab/pl_mpeg](https://github.com/phoboslab/pl_mpeg) at commit c871f2be022ece7ef4f64230b4fb8e1fb9eb6023 (SHA-256 3a8cb30c83c2a1147719c30fe0c8b93da2987aa43140077c575b39aaa75fc2c9), unmodified | MIT; Copyright (c) 2019 Dominic Szablewski; the notice is at the top of the file |
+
 ## Recovered engine code from the WSO fork
 
 Engine functions recovered by the parallel effort at [WillScarlettOhara/iwd2-re](https://github.com/WillScarlettOhara/iwd2-re) (the WSO fork) are imported behind the evidence gate, per function or as whole files where we lack the file; [docs/wso/README.md](wso/README.md) describes the project and the import rules. Each import commit marks the functions it brings with the trailer:

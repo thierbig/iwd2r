@@ -127,7 +127,7 @@ void CDimmKeyTable::DestroyTable(CDimm* dimm)
             }
         }
 
-        delete m_pEntries;
+        delete[] m_pEntries;
         m_pEntries = NULL;
         m_nEntries = 0;
     }
@@ -189,7 +189,7 @@ BOOL CDimmKeyTable::ExtendTable()
         }
     }
 
-    delete m_pEntries;
+    delete[] m_pEntries;
 
     m_pEntries = m_pNewEntries;
     m_nEntries = m_nNewEntries;
@@ -340,7 +340,7 @@ void CDimmKeyTable::RescanDirectoryNumberAndName(int nDirNumber, const CString& 
                 if (nType != 0) {
                     char temp[RESREF_SIZE] = { 0 };
                     memcpy(temp, findFileData.cFileName, min(pos, RESREF_SIZE));
-                    AddKey(CResRef(temp), nType, (~nDirNumber) << 20);
+                    AddKey(CResRef(temp), nType, static_cast<DWORD>(~nDirNumber) << 20);
                 }
             }
         } while (FindNextFileA(hFindFile, &findFileData));
@@ -351,6 +351,14 @@ void CDimmKeyTable::RescanDirectoryNumberAndName(int nDirNumber, const CString& 
 // 0x78B940
 BOOL CDimmKeyTable::RescanEverything()
 {
+    // DEVIATION: the exe leaves the lock to its callers, and the multiplayer
+    // screen (0x6629E0) does not take it. The lock is recursive: the callers
+    // that hold it already are not affected.
+    struct TableLock {
+        TableLock() { EnterCriticalSection(&(g_pChitin->field_314)); }
+        ~TableLock() { LeaveCriticalSection(&(g_pChitin->field_314)); }
+    } lock;
+
     CFile keyFile;
     CString v1;
     CResRef resRef;
@@ -387,6 +395,17 @@ BOOL CDimmKeyTable::RescanEverything()
 
     keyFile.Seek(keyFileHeader.nOffsetToKeyTable, CFile::SeekPosition::begin);
 
+    // The exe loops the RAW header dword @+0xC = nKeys (0x78BA3C
+    // `mov eax,[esp+0x4c]`: esp is entry-0x64 there because the exe's
+    // CFile::Seek is ret 8 and the preceding `push esi` 0x78BA30 is a register
+    // save, not an argument; entry-0x64+0x4c = header+0xC given the header
+    // buffer at entry-0x24 from `lea eax,[esp+0x3c]` 0x78B9CA; the loop tail
+    // rereads the same cell at 0x78BA84). Real CHITIN.KEY: nKeys=25819 @+0xC,
+    // nOffsetToKeyTable=24 @+0x14 (the Seek target, 0x78BA2C) = just past the
+    // 24-byte header. An earlier fix (eb3e11e07) read this bound as
+    // nOffsetToFileTable @+0x10 because its frame model carried the stub's
+    // extra 4-byte pop; 0x78BA42 `cmp eax,ebx` / 0x78BA44 `jbe` and the tail
+    // compare all index +0xC.
     for (DWORD index = 0; index < keyFileHeader.nKeys; index++) {
         KEYFILE_KEYENTRY keyEntry;
         keyFile.Read(&keyEntry, sizeof(keyEntry));

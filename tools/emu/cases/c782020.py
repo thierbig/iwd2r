@@ -164,13 +164,9 @@ SETS = {
     # THE order pin: free fires BEFORE the cache phase's Enter
     's02-keytable-free': dict(keytable=0xDEADBEEF),
     's03-dirs-one-node': dict(dirs=1),
-    # chitin zeroed -> m_bInitialized arm skipped
-    's04-cache-one-node': dict(cache_nodes=1, nindex=[5]),
-    's05-cache-plus-free': dict(cache_nodes=1, nindex=[7],
-                                keytable=0xCAFEBABE),
-    's06-cache-two-nodes': dict(cache_nodes=2, nindex=[3, 7]),
-    # bDrives arm driven: both nIndexes < m_nResFiles=4
-    's07-bdrives-arm': dict(cache_nodes=2, nindex=[2, 3], chitin=True),
+    # No set with cached files: there ours empties the cache BEFORE the key
+    # table is freed (deviation, docs/evidence/782020.md; the exe reads freed
+    # memory). The cache walk itself is compared in c78c020.
 }
 
 

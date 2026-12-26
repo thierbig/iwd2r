@@ -40,8 +40,21 @@ void CProgressBar::AddActionTarget(LONG nUnits)
     if (oldActionProgress < oldActionTarget && oldActionProgress < oldActionTarget + nUnits) {
         float v1 = static_cast<float>(oldActionTarget) - static_cast<float>(oldActionProgress);
         float v2 = (static_cast<float>(nUnits) + v1) / v1;
-        m_nActionTarget = static_cast<LONG>(static_cast<float>(oldActionTarget) * v2);
-        m_nActionProgress = static_cast<LONG>(static_cast<float>(oldActionProgress) * v2);
+        float newActionTarget = static_cast<float>(oldActionTarget) * v2;
+
+        // DEVIATION: when the progress is just below the target, v1 is close
+        // to zero (or rounds to it) and the scaled target does not fit a LONG.
+        // The exe then stops on the assert below, and how close the two are
+        // depends on how fast CInfGame::LoadArea's files load, so starting a
+        // game aborted now and then. Ours adds the units without scaling.
+        // Written so that a NaN (0 / 0) goes there too.
+        if (newActionTarget < 2147483648.0f) {
+            m_nActionTarget = static_cast<LONG>(newActionTarget);
+            m_nActionProgress = static_cast<LONG>(static_cast<float>(oldActionProgress) * v2);
+        } else {
+            m_nActionTarget = min(oldActionTarget + nUnits, static_cast<ULONG>(0x7FFFFFFF));
+            m_nActionProgress = min(oldActionProgress, static_cast<ULONG>(0x7FFFFFFF));
+        }
     } else {
         m_nActionTarget = oldActionTarget + nUnits;
         m_nActionProgress = oldActionTarget + nUnits;
@@ -49,7 +62,15 @@ void CProgressBar::AddActionTarget(LONG nUnits)
 
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChDimm.cpp
     // __LINE__: 10395
-    UTIL_ASSERT(m_nActionTarget > 0);
+    // DEVIATION: the exe asserts here that the target is above zero. Loading
+    // a game takes 3000000 units off for each party member who is in no area
+    // (0x70CC68), and the scaling above has shrunk the target by then, so with
+    // several of them it can go below zero and the save does not load. Ours
+    // keeps the old target instead: only the loading bar shows it.
+    if (static_cast<LONG>(m_nActionTarget) <= 0) {
+        m_nActionTarget = oldActionTarget;
+        m_nActionProgress = min(oldActionProgress, oldActionTarget);
+    }
 }
 
 // 0x78BC90

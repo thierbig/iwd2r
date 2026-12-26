@@ -458,6 +458,7 @@ char* CGameAnimationTypeMonsterMulti::GetSndReady()
     UTIL_ASSERT(szTemp != NULL);
 
     strcpy(szTemp, "WAL_77");
+    szTemp[7] = '\0';
 
     szTemp[6] = rand() % 2 + 'a';
     if (szTemp[6] == 'b') {
@@ -547,11 +548,13 @@ SHORT CGameAnimationTypeMonsterMulti::GetCastHeight()
             // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
             // __LINE__: 10641
             UTIL_ASSERT(FALSE);
+            return 35;
         }
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
         // __LINE__: 10646
         UTIL_ASSERT(FALSE);
+        return 35;
     }
 }
 
@@ -631,6 +634,13 @@ void CGameAnimationTypeMonsterMulti::GetCastingOffset(CPoint& ptOffset)
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
         // __LINE__: 10749
         UTIL_ASSERT(FALSE);
+    }
+
+    // Exe 0x6B6574: mirror the x offset whenever the original direction is
+    // past the extend-direction test (including the unwritten group
+    // 0x000/0x100 arms).
+    if (m_currentBamDirection > m_extendDirectionTest) {
+        ptOffset.x = -ptOffset.x;
     }
 }
 

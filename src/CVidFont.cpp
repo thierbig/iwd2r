@@ -111,7 +111,7 @@ LONG CVidFont::GetStringLengthEx(INT nSurface, const CString& sString, BOOLEAN b
     }
 
     if (!m_bFontSet) {
-        SetTextFontEx(nSurface, hDC);
+        SetTextFontEx(nSurface, &hDC);
     }
 
     SIZE size;
@@ -217,7 +217,7 @@ void CVidFont::SetResRef(const CResRef& cNewResRef, BOOL bDoubleSize, BOOL bSetA
 }
 
 // 0x793390
-BOOL CVidFont::SetTextFontEx(INT nSurface, HDC hDC)
+BOOL CVidFont::SetTextFontEx(INT nSurface, HDC* phDC)
 {
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChVidFont.cpp
     // __LINE__: 489
@@ -229,7 +229,9 @@ BOOL CVidFont::SetTextFontEx(INT nSurface, HDC hDC)
         GetFrameSize(0, 0, size, FALSE);
         nHeight = size.cy;
     } else {
-        nHeight = -1;
+        // 0x7933e4: movsx esi, ax -- the exe uses field_4E6 itself here,
+        // not a -1 placeholder
+        nHeight = field_4E6;
     }
 
     nHeight = -nHeight;
@@ -239,7 +241,11 @@ BOOL CVidFont::SetTextFontEx(INT nSurface, HDC hDC)
         m_hFont = NULL;
     }
 
+    // 0x793416-0x793433: the exe pushes all 14 CreateFontA args -- including
+    // nOrientation = 0 -- so nWeight lands in the weight slot (0x190 =
+    // FW_NORMAL) and the pitch/family flags are one merged arg.
     m_hFont = CreateFontA(nHeight,
+        0,
         0,
         0,
         FW_NORMAL,
@@ -250,8 +256,7 @@ BOOL CVidFont::SetTextFontEx(INT nSurface, HDC hDC)
         OUT_DEFAULT_PRECIS,
         CLIP_DEFAULT_PRECIS,
         DEFAULT_QUALITY,
-        DEFAULT_PITCH,
-        FF_DONTCARE,
+        DEFAULT_PITCH | FF_DONTCARE,
         g_pChitin->GetFontName());
     m_bFontSet = TRUE;
 
@@ -264,7 +269,14 @@ BOOL CVidFont::SetTextFontEx(INT nSurface, HDC hDC)
 
     HRESULT hr;
 
-    if (hDC == NULL) {
+    // 0x79347c: the caller passes a pointer to the DC it wants to draw on;
+    // a NULL pointer means the font acquires (and releases) its own DC from
+    // pSurfaces[nSurface]. *phDC is read-only here (exe never stores through
+    // it), and the acquired path is keyed on the pointer, not on *phDC.
+    HDC hDC;
+    if (phDC != NULL) {
+        hDC = *phDC;
+    } else {
         pSurface = pVidMode->pSurfaces[nSurface];
 
         do {
@@ -329,10 +341,10 @@ void CVidFont::RealizePalette(COLORREF rgbForegroundColor, COLORREF rgbBackgroun
 // 0x793720
 BOOL CVidFont::TextOut(const CString& sString, int x, int y, const CRect& rClip, INT nSurface)
 {
-    if (auto* b = render::Active(); b && b->Clipped(rClip).DrawText(*this, sString, { x, y }, 0)) return TRUE;
+    if (auto* b = render::Active(); b && b->Clipped(rClip).OnSurface(nSurface).DrawText(*this, sString, { x, y }, 0)) return TRUE;
     int length = sString.GetLength();
     for (int index = 0; index < length; index++) {
-        SequenceSet(sString.GetAt(index) - 1);
+        SequenceSet(static_cast<BYTE>(sString.GetAt(index)) - 1);
 
         char ch = sString.GetAt(index);
         SHORT nSequence = ch < 0 ? ch + 256 : ch;
@@ -401,7 +413,7 @@ BOOL CVidFont::TextOut(const CString& sString, WORD* pSurface, LONG lPitch, int 
 
     int length = sString.GetLength();
     for (int index = 0; index < length; index++) {
-        SequenceSet(sString.GetAt(index) - 1);
+        SequenceSet(static_cast<BYTE>(sString.GetAt(index)) - 1);
 
         char ch = sString.GetAt(index);
         SHORT nSequence = ch < 0 ? ch + 256 : ch;
@@ -445,7 +457,7 @@ BOOL CVidFont::TextOut(const CString& sString, WORD* pSurface, LONG lPitch, int 
 }
 
 // 0x793A70
-BOOL CVidFont::TextOutEx(INT nSurface, const CString& sString, int x, int y, const CRect& rClip, DWORD dwFlags, BOOL bDemanded)
+BOOL CVidFont::TextOutEx(INT nSurface, const CString& sString, int x, int y, CRect rClip, DWORD dwFlags, BOOL bDemanded)
 {
     HDC hDC;
     HRESULT hr;
@@ -673,12 +685,12 @@ void CVidFont::Unload()
                         }
 
                         if (node->m_aGlyphWidths != NULL) {
-                            delete node->m_aGlyphWidths;
+                            delete[] node->m_aGlyphWidths;
                             node->m_aGlyphWidths = NULL;
                         }
 
                         if (node->m_aGlyphCoords != NULL) {
-                            delete node->m_aGlyphCoords;
+                            delete[] node->m_aGlyphCoords;
                             node->m_aGlyphCoords = NULL;
                         }
                     }
@@ -718,12 +730,12 @@ void CVidFont::UnloadAllFonts()
                 }
 
                 if (node->m_aGlyphWidths != NULL) {
-                    delete node->m_aGlyphWidths;
+                    delete[] node->m_aGlyphWidths;
                     node->m_aGlyphWidths = NULL;
                 }
 
                 if (node->m_aGlyphCoords != NULL) {
-                    delete node->m_aGlyphCoords;
+                    delete[] node->m_aGlyphCoords;
                     node->m_aGlyphCoords = NULL;
                 }
             }
@@ -802,6 +814,13 @@ INT CVidFont::LoadToTexture(BOOL bDemanded)
 
     INT nSequence = 0;
     for (INT nTextureIndex = 0; nTextureIndex < 8; nTextureIndex++) {
+        // 0x7a0ce8: the loop head re-checks the glyph cursor and exits to the
+        // cleanup path once the previous row consumed the last sequence (the
+        // backedge never resets it), so rows after exhaustion write neither
+        // the texture id nor run CreateTexture.
+        if (nSequence >= node->m_nSequences) {
+            break;
+        }
         node->m_aTextureIds[nTextureIndex] = nTextureIndex + 8 * nIndex + 789;
         memset(pData, 0, sizeof(DWORD) * node->m_texSize.cx * node->m_texSize.cy);
 
@@ -811,10 +830,10 @@ INT CVidFont::LoadToTexture(BOOL bDemanded)
             if (!SequenceSet(nSequence)) {
                 m_bDoubleSize = bOldDoubleSize;
                 byte_8FB974[nIndex] = FALSE;
-                delete pData;
-                delete node->m_aGlyphWidths;
+                delete[] pData;
+                delete[] node->m_aGlyphWidths;
                 node->m_aGlyphWidths = NULL;
-                delete node->m_aGlyphCoords;
+                delete[] node->m_aGlyphCoords;
                 node->m_aGlyphCoords = NULL;
 
                 if (!bDemanded) {
@@ -861,7 +880,7 @@ INT CVidFont::LoadToTexture(BOOL bDemanded)
         CreateTexture(pData, node->m_aTextureIds[nTextureIndex], node->m_texSize);
     }
 
-    delete pData;
+    delete[] pData;
 
     if (!bDemanded) {
         pRes->Release();
@@ -979,7 +998,9 @@ BOOL CVidFont::TextOut3d(const CString& sText, int x, int y, const CRect& rClip,
 
         COLORREF rgbColor = m_rgbForegroundColor;
         if (m_bPaletteChanged) {
-            g_pChitin->GetCurrentVideoMode()->ApplyBrightnessContrast(rgbColor);
+            // 0x7A13E5 call / 0x7A13EA mov ebx,eax: the exe keeps the return
+            // as the color glColor4f consumes.
+            rgbColor = g_pChitin->GetCurrentVideoMode()->ApplyBrightnessContrast(rgbColor);
         } else {
             rgbColor = RGB(255, 255, 255);
         }
@@ -1033,7 +1054,7 @@ void CVidFont::RenderCharacters(const CString& sString, INT x, INT y, CVidFontRe
 
     INT nTextureIndex;
     INT nTextureId = -1;
-    BYTE ch;
+    UINT ch;
 
     INT nScale = 1;
     if (m_bDoubleSize) {
@@ -1050,21 +1071,30 @@ void CVidFont::RenderCharacters(const CString& sString, INT x, INT y, CVidFontRe
     // Skip left.
     INT nIndex = 0;
     while (nIndex < sString.GetLength()) {
-        ch = sString[nIndex] - 1;
-        if (x + node->m_aGlyphWidths[ch] * nScale >= rClip.left) {
+        BYTE raw = static_cast<BYTE>(sString[nIndex]);
+        // DEVIATION: the exe indexes m_aGlyphWidths[(BYTE)ch - 1]
+        // unconditionally here (0x7a1720/0x7a173a, [ecx+edx*4-4]); a raw
+        // NUL wraps the index to 0xFFFFFFFF and the 32-bit exe reads the
+        // harmless dword 8 bytes before the table. On a 64-bit build that
+        // same index is a far out-of-bounds read, so we never perform it:
+        // a NUL has width 0 in this loop.
+        INT nWidth = raw == 0 ? 0 : node->m_aGlyphWidths[raw - 1];
+        if (x + nWidth * nScale >= rClip.left) {
             break;
         }
 
-        x += node->m_aGlyphWidths[ch] * nScale;
+        x += nWidth * nScale;
         nIndex++;
     }
 
     while (nIndex < sString.GetLength()) {
-        if (x > rClip.right) {
+        if (x >= rClip.right) {  // 0x7a1787: cmp ebp,edx / jge (>=, not >)
             break;
         }
 
-        ch = sString[nIndex] - 1;
+        // 0x7a179f-0x7a17a5: dec/cmp 0xff/ja on the zero-extended raw byte;
+        // fires only for raw NUL (raw - 1 wraps to 0xffffffff)
+        ch = static_cast<BYTE>(sString[nIndex]) - 1;
         if (ch <= 0xFF) {
             if (x < rClip.left) {
                 x1 = static_cast<float>(rClip.left);
@@ -1174,11 +1204,10 @@ BOOL CVidFont::TextOutEx3d(const CString& sString, int x, int y, const CRect& rC
         255);
 
     for (int index = 0; index < sString.GetLength(); index++) {
-        SequenceSet(sString[index] - 1);
-
-        char ch = sString[index];
-        SHORT nSequence = ch < 0 ? ch + 256 : ch;
-        SequenceSet(nSequence - 1);
+        // exe 0x7A1C88: movzx edx, [str+i] / dec edx / push / call -- ONE
+        // SequenceSet per char, (BYTE)ch - 1 zero-extended.  The old pair
+        // (sign-extended ch, then ch+256) emitted two records per char.
+        SequenceSet(static_cast<SHORT>(static_cast<BYTE>(sString[index]) - 1));
 
         if (g_pChitin->field_1A0 && IsDBCSLeadByte(sString[index])) {
             index++;
@@ -1188,10 +1217,10 @@ BOOL CVidFont::TextOutEx3d(const CString& sString, int x, int y, const CRect& rC
         }
 
         CSize size;
-        GetCurrentFrameSize(size, FALSE);
+        GetCurrentFrameSize(size, TRUE);  // exe 0x7A1CDE pushes 1
 
         CPoint ptCenter;
-        GetCurrentCenterPoint(ptCenter, FALSE);
+        GetCurrentCenterPoint(ptCenter, TRUE);  // exe 0x7A1CEC pushes 1
 
         CRect rChar(x, y - ptCenter.y, x + size.cx, y + size.cy - ptCenter.y);
 
@@ -1206,6 +1235,10 @@ BOOL CVidFont::TextOutEx3d(const CString& sString, int x, int y, const CRect& rC
             Render3d(x + ptCenter.x, y, rClip, TRUE, dwFlags);
         }
 
+        // exe 0x7A1DD5: add edi, size.cx + movsx edx, word [0x85DD3C].
+        // The extra global term is 0 at static init (word[0x85DD3C] = 0),
+        // so it is behaviorally invisible until something writes it; no
+        // reconstructed global exists for it, so we do not invent one.
         x += size.cx;
     }
 

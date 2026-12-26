@@ -46,6 +46,7 @@
 #include "ScreenLayout.h"
 #include "resource.h"
 #include "platform/fs.h"
+#include "platform/hang_watch.h"
 #include "platform/replay.h"
 
 #define FILE_NAME ".\\Icewind2.ini"
@@ -692,7 +693,7 @@ CBaldurChitin::~CBaldurChitin()
 
     WritePrivateProfileStringA(PROGRAM_OPTIONS_SECTION_KEY,
         FIRST_RUN_KEY,
-        "1",
+        "0",
         FILE_NAME);
 
     m_cTlkTable.CloseFile(0, byte_8FB954);
@@ -809,7 +810,7 @@ CBaldurChitin::~CBaldurChitin()
     }
 
     if (m_pMusicPositions != NULL) {
-        delete m_pMusicPositions;
+        delete[] m_pMusicPositions;
         m_pMusicPositions = NULL;
     }
 }
@@ -883,7 +884,7 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
 
     m_pMusicPositions = new CMusicPosition[MAX_MUSIC_POSITIONS];
     for (int k = 0; k < MAX_MUSIC_POSITIONS; k++) {
-        m_pMusicPositions[k].m_areaResRef = "";
+        m_pMusicPositions[k].m_areaResRef = "XXXXXXXX"; // 0x423896
         m_pMusicPositions[k].m_nSong = -1;
         m_pMusicPositions[k].m_nSection = 0;
         m_pMusicPositions[k].m_nPosition = 0;
@@ -956,7 +957,7 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
 
                     // __FILE__: C:\Projects\Icewind2\src\Baldur\CBaldurChitin.cpp
                     // __LINE__: 1148
-                    UTIL_ASSERT(bOpened);
+                    UTIL_ASSERT_MSG(bOpened, "Could not open male tlk file");
                 }
             } else {
                 byte_8BA28C = byte_8FB954;
@@ -965,7 +966,7 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
 
                     // __FILE__: C:\Projects\Icewind2\src\Baldur\CBaldurChitin.cpp
                     // __LINE__: 1158
-                    UTIL_ASSERT(bOpened);
+                    UTIL_ASSERT_MSG(bOpened, "No tlk file");
                 }
             }
         } else {
@@ -975,7 +976,7 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
 
                 // __FILE__: C:\Projects\Icewind2\src\Baldur\CBaldurChitin.cpp
                 // __LINE__: 1169
-                UTIL_ASSERT(bOpened);
+                UTIL_ASSERT_MSG(bOpened, "No tlk file");
             }
         }
     } else {
@@ -985,7 +986,7 @@ void CBaldurChitin::Init(HINSTANCE hInstance)
 
             // __FILE__: C:\Projects\Icewind2\src\Baldur\CBaldurChitin.cpp
             // __LINE__: 1181
-            UTIL_ASSERT(bOpened);
+            UTIL_ASSERT_MSG(bOpened, "No tlk file");
         }
     }
 
@@ -999,8 +1000,10 @@ void CBaldurChitin::MessageThreadMain(void* userInfo)
 {
     RegisterThread();
 
+    // Not set by the exe either (0x42419b reads the slot of `push ecx`, so
+    // `this`): any value but a negative one enters the inner loop.
+    INT nMillis = 0;
     while (!m_bExitMessageThread) {
-        INT nMillis;
         while (!m_bExitMessageThread) {
             if (g_pChitin->cNetwork.GetSessionOpen()
                 && g_pChitin->cNetwork.m_idLocalPlayer != 0) {
@@ -1102,6 +1105,9 @@ void CBaldurChitin::MainAIThread(void* userInfo)
     // wait lands on every 11th iteration for the whole session.
     DWORD v1 = 0;
     while (!m_bExitMainAIThread) {
+        // iwd2r: the freeze watchdog's heartbeat (platform/hang_watch.h).
+        platform::hang_watch::BeatAi();
+
         if (g_pBaldurChitin->pActiveEngine == g_pBaldurChitin->m_pEngineProjector) {
             if (v1++ == 10) {
                 v1 = 0;
@@ -1149,9 +1155,12 @@ void CBaldurChitin::MainAIThread(void* userInfo)
         }
 
         if (m_bExitMainAIThread) {
+            platform::hang_watch::StopAi();
             SuspendThread(m_hMainAIThread);
         }
     }
+
+    platform::hang_watch::StopAi();
 }
 
 // 0x422B80
@@ -1602,11 +1611,18 @@ void CBaldurChitin::LoadOptions()
 
     CVidCell::TRANSLUCENT_SHADOWS_ON = pOptions->m_bTranslucentShadows;
 
-    if (pOptions->m_nTooltips > 99 && pOptions->m_nTooltips != INT_MAX) {
+    // 0x424de3: clamps the full dword UNSIGNED (cmp eax,0x63 / jbe keeps
+    // 0..99, so a negative value falls through to the INT_MAX test and
+    // becomes 30); a signed > here would keep it instead.
+    if (static_cast<UINT>(pOptions->m_nTooltips) > 99 &&
+        pOptions->m_nTooltips != INT_MAX) {
         pOptions->m_nTooltips = 30;
     }
 
-    BYTE nGammaCorrection = GetPrivateProfileIntA(PROGRAM_OPTIONS_SECTION_KEY,
+    // 0x424e15-0x424e26: clamps the full signed int (test/jl, cmp 5 / jle)
+    // and only stores the low byte at the end -- an int local, not BYTE
+    // (a BYTE local would truncate 0x105 to 5 and keep it).
+    int nGammaCorrection = GetPrivateProfileIntA(PROGRAM_OPTIONS_SECTION_KEY,
         GAMMA_CORRECTION_KEY,
         0,
         GetIniFileName());
@@ -1616,7 +1632,9 @@ void CBaldurChitin::LoadOptions()
 
     cVideo.m_pVidModes[0]->m_nGammaCorrection = nGammaCorrection;
 
-    BYTE nBrightnessCorrection = GetPrivateProfileIntA(PROGRAM_OPTIONS_SECTION_KEY,
+    // 0x424e49-0x424e54: same full-int clamp (jl / cmp 0x28 / jle), byte
+    // store at the end.
+    int nBrightnessCorrection = GetPrivateProfileIntA(PROGRAM_OPTIONS_SECTION_KEY,
         BRIGHTNESS_CORRECTION_KEY,
         0,
         GetIniFileName());
@@ -1907,6 +1925,14 @@ void CBaldurChitin::SaveBitsPerPixel(USHORT nBpp)
             "32",
             GetIniFileName());
         break;
+    default:
+        // Exe default arm falls into the 16 write (0x425698 jmp 0x4256ec):
+        // ANY bpp other than 24/32 persists "16" (0x4256e4 shared tail).
+        WritePrivateProfileStringA(PROGRAM_OPTIONS_SECTION_KEY,
+            BITS_PER_PIXEL_KEY,
+            "16",
+            GetIniFileName());
+        break;
     }
 }
 
@@ -1967,7 +1993,7 @@ void CBaldurChitin::OnMultiplayerSessionClose()
         0,
         g_pBaldurChitin->GetIniFileName());
 
-    if (bEnabled) {
+    if (bEnabled == TRUE) {
         // NOTE: Unused.
         INT nServiceProviderType;
         g_pChitin->cNetwork.GetServiceProviderType(g_pChitin->cNetwork.GetServiceProvider(), nServiceProviderType);
@@ -2120,7 +2146,9 @@ void CBaldurChitin::OnMultiplayerPlayerLeave(PLAYER_ID playerID, const CString& 
 
     if (g_pChitin->cNetwork.GetSessionOpen()) {
         if (g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
-            nHostLocation = g_pChitin->cNetwork.m_nLocalPlayer;
+            // 0x425d4b: the place is read as a byte, so the check below cannot
+            // fail while the local player is -1.
+            nHostLocation = static_cast<BYTE>(g_pChitin->cNetwork.m_nLocalPlayer);
 
             // __FILE__: C:\Projects\Icewind2\src\Baldur\CBaldurChitin.cpp
             // __LINE__: 2725
@@ -2272,7 +2300,7 @@ void CBaldurChitin::OnMixerInitialize()
 
     // NOTE: Original code is slightly different.
     for (INT nSong = 0; nSong < 100; nSong++) {
-        delete SONGS[nSong];
+        delete[] SONGS[nSong];
     }
 }
 
@@ -2285,7 +2313,9 @@ CStringList* CBaldurChitin::GetPlayedMovies()
 
     CStringList* pStringList = new CStringList();
 
-    // NOTE: Original code is slightly different, but does the same thing.
+    // The three paths are built from the first key of [Movies], not from the
+    // key being visited (0x4266DC takes the start of the buffer), as in the
+    // original. A negative value counts as not played (0x426853).
     CString sMovieName;
     CString sResolvedFileName;
     CString sFileName;
@@ -2298,7 +2328,7 @@ CStringList* CBaldurChitin::GetPlayedMovies()
         BOOL bFound = FALSE;
 
         sFileName = "hd0:\\override\\";
-        sFileName += sMovieName;
+        sFileName += buffer;
         sFileName += ".mve";
 
         if (g_pChitin->lAliases.ResolveFileName(sFileName, sResolvedFileName) == TRUE) {
@@ -2311,7 +2341,7 @@ CStringList* CBaldurChitin::GetPlayedMovies()
 
         if (!bFound) {
             sFileName = "hd0:\\data\\";
-            sFileName += sMovieName;
+            sFileName += buffer;
             sFileName += ".mve";
 
             if (g_pChitin->lAliases.ResolveFileName(sFileName, sResolvedFileName) == TRUE) {
@@ -2324,7 +2354,7 @@ CStringList* CBaldurChitin::GetPlayedMovies()
 
             if (!bFound) {
                 sFileName = "cd2:\\data\\";
-                sFileName += sMovieName;
+                sFileName += buffer;
                 sFileName += ".mve";
 
                 if (g_pChitin->lAliases.ResolveFileName(sFileName, sResolvedFileName) == TRUE) {
@@ -2337,7 +2367,7 @@ CStringList* CBaldurChitin::GetPlayedMovies()
             }
         }
 
-        if (GetPrivateProfileIntA("Movies", sMovieName, 0, GetIniFileName()) > 0 && bFound) {
+        if ((int)GetPrivateProfileIntA("Movies", sMovieName, 0, GetIniFileName()) > 0 && bFound) {
             pStringList->AddTail(sMovieName);
         }
 
@@ -2361,10 +2391,13 @@ void CBaldurChitin::GetGameSpyCode(CString& sGameSpyCode)
     sGameSpyCode = "";
 
     for (int k = 0; k < 6; k++) {
-        sGameSpyCode += static_cast<char>(CBaldurChitin::BALDUR_GAMESPY_CODE1[k]
-            ^ CBaldurChitin::BALDUR_GAMESPY_CODE2[k]
-            ^ CBaldurChitin::BALDUR_GAMESPY_CODE3[k]
-            ^ CBaldurChitin::BALDUR_GAMESPY_CODE4[k]);
+        // exe 0x42698a..0x4269ab: xor CODE4/CODE3, and CODE2, xor CODE1 --
+        // the AND is the third fold step (0x4269a2 and cl,[esi+eax]), so the
+        // source tree is ((C4^C3)&C2)^C1, not an all-XOR chain
+        sGameSpyCode += static_cast<char>(((CBaldurChitin::BALDUR_GAMESPY_CODE4[k]
+                                               ^ CBaldurChitin::BALDUR_GAMESPY_CODE3[k])
+                & CBaldurChitin::BALDUR_GAMESPY_CODE2[k])
+            ^ CBaldurChitin::BALDUR_GAMESPY_CODE1[k]);
     }
 }
 
@@ -2391,20 +2424,22 @@ CString CBaldurChitin::GetFirstCDRomDrive()
 
     DWORD nDrives = GetLogicalDrives();
 
-    for (BYTE nDrive = 0; nDrive < 32; nDrive++) {
+    // 0x426e53: bits 0-30 only.
+    for (BYTE nDrive = 0; nDrive < 31; nDrive++) {
         if (field_49B1) {
-            sDrive = "";
             break;
         }
 
         if (((1 << nDrive) & nDrives) != 0) {
             sDrive.Format("%c:\\", nDrive + 'A');
             if (GetDriveTypeA(sDrive.GetBuffer(sDrive.GetLength())) == DRIVE_CDROM) {
-                break;
+                return sDrive;
             }
         }
     }
 
+    // 0x426e58: with no CD drive the name is empty, not the last drive tried.
+    sDrive = "";
     return sDrive;
 }
 
@@ -2440,7 +2475,7 @@ CInfGame* CBaldurChitin::GetObjectGame()
 void CBaldurChitin::AddMusicPosition(CResRef cResRef, INT nSong)
 {
     if (m_pMusicPositions != NULL
-        && cResRef != ""
+        && cResRef != "XXXXXXXX" // 0x4286c5 push 0x8a6e70 ("XXXXXXXX") -> 0x4286ce call 0x78abb0 CResRef::operator==(const char*), 0x4286d5 jne exit
         && nSong > 0
         && g_pBaldurChitin->cSoundMixer.GetSongPlaying() == nSong) {
         INT nSection = g_pBaldurChitin->cSoundMixer.GetSectionPlaying();
@@ -2510,7 +2545,7 @@ BOOL CBaldurChitin::RemoveMusicPosition(CResRef cResRef, INT nSong)
                 nIndex++;
             }
 
-            m_pMusicPositions[nIndex].m_areaResRef = "";
+            m_pMusicPositions[nIndex].m_areaResRef = "XXXXXXXX"; // 0x428977
             m_pMusicPositions[nIndex].m_nSong = -1;
             m_pMusicPositions[nIndex].m_nSection = 0;
             m_pMusicPositions[nIndex].m_nPosition = 0;

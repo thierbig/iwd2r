@@ -22,6 +22,7 @@
 
 #include <cstring>
 #include <memory>
+#include <vector>
 
 extern CChitin* g_pChitin;
 
@@ -3184,4 +3185,49 @@ TEST_CASE("msg: the mapworld travel announce refuses the wrong role", "[network]
 
     G15Session(FALSE, FALSE);
     g_pChitin->cNetwork.m_nServiceProvider = CNetwork::SERV_PROV_NULL;
+}
+
+// FindPlayerLocationByID answers -1 for an unknown player and several message
+// handlers pass that on; the exe then reads in front of the tables (0x7A7220,
+// 0x7A7240).
+TEST_CASE("network: a player number out of range is nobody", "[network]")
+{
+    ChitinScope scope;
+    CNetwork& network = g_pChitin->cNetwork;
+    network.m_pPlayerID[0] = 0x1100;
+    network.m_psPlayerName[0] = "One";
+    network.m_pbPlayerVisible[0] = TRUE;
+
+    CString sName;
+    CHECK(network.GetPlayerID(0) == 0x1100);
+    network.GetPlayerName(0, sName);
+    CHECK(sName == "One");
+
+    for (INT nPlayer : { -1, static_cast<INT>(CNETWORK_MAX_PLAYERS) }) {
+        sName = "old";
+        CHECK(network.GetPlayerID(nPlayer) == 0);
+        network.GetPlayerName(nPlayer, sName);
+        CHECK(sName == "");
+    }
+}
+
+// The receiver takes one byte of the seconds (0x433D5A), and only from the
+// host.
+TEST_CASE("msg: OnProgressBarStatus reads the seconds as one byte", "[network][msg]")
+{
+    ChitinScope scope;
+    g_pChitin->cNetwork.m_nHostPlayer = 2;
+
+    std::vector<BYTE> packet(CNetwork::SPEC_MSG_HEADER_LENGTH + 18);
+    const DWORD nSeconds = 300;
+    packet[CNetwork::SPEC_MSG_HEADER_LENGTH + 13] = TRUE;
+    std::memcpy(packet.data() + CNetwork::SPEC_MSG_HEADER_LENGTH + 14, &nSeconds, sizeof(nSeconds));
+
+    CBaldurMessage message;
+    g_pChitin->cProgressBar.m_nSecondsToTimeout = 7;
+    CHECK(message.OnProgressBarStatus(1, packet.data(), packet.size()) == TRUE);
+    CHECK(g_pChitin->cProgressBar.m_nSecondsToTimeout == 7);
+    CHECK(message.OnProgressBarStatus(2, packet.data(), packet.size()) == TRUE);
+    CHECK(g_pChitin->cProgressBar.m_nSecondsToTimeout == (300 & 0xFF));
+    CHECK(g_pChitin->cProgressBar.m_bTimeoutVisible == TRUE);
 }

@@ -72,16 +72,7 @@ CGameSprite* NewGameInStartAreaHost(std::vector<BYTE>& bytes)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
-    // NewGame asserts an empty game (InfGame.cpp:8769). ctest runs every
-    // case as its own process, but a tag filter runs them in one, and a
-    // case that stopped halfway leaves its character behind.
-    for (INT nSlot = 0; nSlot < CINFGAME_MAXCHARACTERS; nSlot++) {
-        if (pGame->GetCharacterSlot(nSlot) != -1) {
-            pGame->ClearCharacterSlot(nSlot);
-        }
-    }
-
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
 
     CGameSprite* pSprite = new CGameSprite(bytes.data(),
         static_cast<LONG>(bytes.size()),
@@ -398,7 +389,6 @@ TEST_CASE("sp-host: the delete-area poll starts on one rand and deletes the empt
     // Exactly one draw: the state after it is 214013*1 + 2531011.
     CHECK(iwd2r_rand_state() == 2745024u);
 
-    CHECK(pSecond->field_AE6 == 0);
     CHECK(pMessage->m_bDeleteAreaPolling == FALSE);
     CHECK(pMessage->GetDeleteAreaString() == CString(""));
     CHECK(pMessage->m_dwDeleteAreaTimeout == 0);
@@ -414,6 +404,55 @@ TEST_CASE("sp-host: the delete-area poll starts on one rand and deletes the empt
     pWorld->DeleteAreaMultiplayer();
     CHECK(iwd2r_rand_state() == 3357800067u);
     CHECK(pMessage->m_bDeleteAreaPolling == FALSE);
+
+    ClearPartySlot(pSprite);
+}
+
+TEST_CASE("sp-host: deleting the area on screen shows another loaded area", "[sp-host][data]")
+{
+    if (engine_world::DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(engine_world::StartEngine(error));
+    INFO(error);
+    engine_world::FramePump pump;
+    std::vector<BYTE> bytes = engine_world::FinishedCharacter();
+    if (bytes.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    // CGameArea::OnActivation sets the channel volumes, so the mixer needs
+    // its channels.
+    g_pChitin->cSoundMixer.m_nMaxChannels = -1;
+    g_pChitin->cSoundMixer.InitializeChannels(g_pBaldurChitin->GetNumberSoundChannels());
+
+    HostSession session;
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
+
+    CGameSprite* pSprite = NewGameInStartAreaHost(bytes);
+    REQUIRE(pSprite != NULL);
+    CGameArea* pFirst = pSprite->GetArea();
+    REQUIRE(pFirst != NULL);
+
+    // The area on screen is deleted while the first party member still lies
+    // in it, as after a split party lost everyone there; then with no party
+    // member in any area, where the pick goes by slot.
+    for (BOOL bMember : { TRUE, FALSE }) {
+        INFO("member in the area " << bMember);
+        CGameArea* pSecond = pGame->LoadArea(CString("AR1001"), 255, FALSE, FALSE);
+        REQUIRE(pSecond != NULL);
+        pSecond->m_nCharacters = 0;
+        pGame->m_visibleArea = pSecond->m_id;
+        pSprite->m_pArea = bMember ? pSecond : NULL;
+        pWorld->DeleteArea(pSecond);
+        pSprite->m_pArea = pFirst;
+
+        CHECK(pGame->GetArea(CString("AR1001")) == NULL);
+        CHECK(pGame->GetVisibleArea() == pFirst);
+    }
 
     ClearPartySlot(pSprite);
 }

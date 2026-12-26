@@ -15,6 +15,7 @@ public:
     ~CUIControlButtonHotArea() override;
     BOOL Render(BOOL bForce) override;
     BOOL OnLButtonDown(CPoint pt) override;
+    void OnLButtonUp(CPoint pt) override;
     virtual void OnHotAreaClick(CPoint pt);
 };
 
@@ -141,7 +142,7 @@ public:
     ~CUIControlButtonJournalAnnotate() override;
     BOOL OnLButtonDown(CPoint pt) override;
     void OnLButtonUp(CPoint pt) override;
-    void OnLButtonDoubleClick(CPoint pt) override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     void OnLButtonClick(CPoint pt) override;
 };
 
@@ -251,6 +252,7 @@ class CUIControlButton85C3BC : public CUIControlButton {
 public:
     CUIControlButton85C3BC(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButton85C3BC() override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     BOOL OnLButtonDown(CPoint pt) override;
     void OnLButtonUp(CPoint pt) override;
     void TimerAsynchronousUpdate(BOOLEAN bInside) override;
@@ -262,6 +264,7 @@ class CUIControlButton85C434 : public CUIControlButton {
 public:
     CUIControlButton85C434(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButton85C434() override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     BOOL OnLButtonDown(CPoint pt) override;
     void OnLButtonUp(CPoint pt) override;
     void TimerAsynchronousUpdate(BOOLEAN bInside) override;
@@ -310,6 +313,7 @@ class CUIControlButton85D3E4 : public CUIControlButton {
 public:
     CUIControlButton85D3E4(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButton85D3E4() override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     BOOL OnLButtonDown(CPoint pt) override;
     void OnLButtonUp(CPoint pt) override;
     void TimerAsynchronousUpdate(BOOLEAN bInside) override;
@@ -321,6 +325,7 @@ class CUIControlButton85D45C : public CUIControlButton {
 public:
     CUIControlButton85D45C(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
     ~CUIControlButton85D45C() override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     BOOL OnLButtonDown(CPoint pt) override;
     void OnLButtonUp(CPoint pt) override;
     void TimerAsynchronousUpdate(BOOLEAN bInside) override;

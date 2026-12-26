@@ -42,6 +42,22 @@ const BYTE CGameObjectArray::THREAD_SEARCH = 2;
 // 0x851878
 const LONG CGameObjectArray::INVALID_INDEX = -1;
 
+// The ReleaseShare id-mismatch assert must CONTINUE, not trap: the exe's
+// cdecl UtilAssert call site cleans up and falls through into the
+// unlock-and-return-DELETED fallback (0x599F60 call; 0x599F68-0x599F84
+// Unlock, state = -1, dtor Unlock, mov al,2).  CUtil::UtilAssert is
+// __declspec(noreturn) in CUtil.h and a direct call under that decl makes
+// MSVC drop this continuation entirely (seen as UC_ERR_EXCEPTION in the
+// 0x599E70 case), so this TU routes that one call site through a volatile
+// function pointer (CProjectile.cpp CompressTimeAssertContinue
+// precedent).
+static void ReleaseShareAssertContinue(int nLineNumber, const char* szFileName,
+    const char* pExp, const char* pText)
+{
+    void (*volatile pfn)(int, const char*, const char*, const char*) = &CUtil::UtilAssert;
+    pfn(nLineNumber, szFileName, pExp, pText);
+}
+
 // 0x59A510
 CGameObjectArrayEntry::CGameObjectArrayEntry()
 {
@@ -89,7 +105,7 @@ CGameObjectArray::~CGameObjectArray()
     }
 
     if (m_pArray != NULL) {
-        delete m_pArray;
+        delete[] m_pArray;
         m_pArray = NULL;
     }
 }
@@ -100,6 +116,11 @@ BYTE CGameObjectArray::GetShare(LONG index, BYTE threadNum, CGameObject** ptr, D
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 225
     UTIL_ASSERT(ptr != NULL && threadNum < CGAMEOBJECTARRAYENTRY_MAXTHREADS);
+
+    // exe 0x599A9F: unconditional `mov dword ptr [edi], 0` before every
+    // branch -- the out-ptr is NULLed on all failure paths, not just
+    // assigned on success.
+    *ptr = NULL;
 
     if (index == -1) {
         return BAD_INDEX;
@@ -162,6 +183,10 @@ BYTE CGameObjectArray::GetDeny(LONG index, BYTE threadNum, CGameObject** ptr, DW
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 398
     UTIL_ASSERT(threadNum == THREAD_ASYNCH);
+
+    // exe 0x599CDC: unconditional `mov dword ptr [esi], 0` before every
+    // branch, same out-ptr NULLing as GetShare (0x599A9F).
+    *ptr = NULL;
 
     if (index == -1) {
         return BAD_INDEX;
@@ -239,12 +264,27 @@ BYTE CGameObjectArray::ReleaseShare(LONG index, BYTE threadNum, DWORD dwTimeOut)
     if (m_pArray[arrayIndex].m_objectId != -1 && m_pArray[arrayIndex].m_objectId != static_cast<SHORT>(index)) {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
         // __LINE__: 559
-        UTIL_ASSERT(FALSE);
+        ReleaseShareAssertContinue(__LINE__, __FILE__, "FALSE", NULL);
+
+        // exe 0x599F68-0x599F84: after the failed assert the original
+        // unlocks and returns DELETED instead of falling through to the
+        // shareCounts decrement (which returned SUCCESS for a slot this
+        // thread never shared).
+        lock.Unlock();
+        return DELETED;
     }
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 566
-    UTIL_ASSERT(m_pArray[arrayIndex].m_shareCounts[threadNum] > 0);
+    //
+    // The exe's UtilAssert call site at 0x599FA3 also CONTINUES past the
+    // assert (0x599FAB-0x599FB8 decrement, unlock, SUCCESS), so this arm
+    // goes through the same volatile-ptr helper; a direct UTIL_ASSERT
+    // would let MSVC elide the whole decrement tail.
+    if (!(m_pArray[arrayIndex].m_shareCounts[threadNum] > 0)) {
+        ReleaseShareAssertContinue(__LINE__, __FILE__,
+            "m_pArray[arrayIndex].m_shareCounts[threadNum] > 0", NULL);
+    }
 
     m_pArray[arrayIndex].m_shareCounts[threadNum]--;
 
@@ -264,6 +304,13 @@ BYTE CGameObjectArray::ReleaseDeny(LONG index, BYTE threadNum, DWORD dwTimeOut)
         return BAD_INDEX;
     }
 
+    // DEVIATION: The original takes no lock here, so an Add on another thread
+    // can move the array or reuse the slot in the middle of this.
+    CSingleLock lock(&m_cs, FALSE);
+    if (!lock.Lock(dwTimeOut)) {
+        return TIMEOUT;
+    }
+
     SHORT arrayIndex = (index >> 16) & 0x7FFF;
 
     if (m_nMaxArrayIndex < arrayIndex || (index & 0x8000) != 0 || m_nNextObjectId <= static_cast<SHORT>(index)) {
@@ -276,7 +323,14 @@ BYTE CGameObjectArray::ReleaseDeny(LONG index, BYTE threadNum, DWORD dwTimeOut)
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 691
-    UTIL_ASSERT(m_pArray[arrayIndex].m_denyCounts[threadNum] > 0);
+    if (!(m_pArray[arrayIndex].m_denyCounts[threadNum] > 0)) {
+        // The original's UtilAssert returns and execution falls through
+        // into the decrement below (0x59A0C4 call; 0x59A0CC-0x59A0DC
+        // byte dec, 0 wraps to 0xFF), so keep that tail reachable --
+        // same trampoline as ReleaseShare (see CUtil.h).
+        ReleaseShareAssertContinue(__LINE__, __FILE__,
+            "m_pArray[arrayIndex].m_denyCounts[threadNum] > 0", NULL);
+    }
 
     m_pArray[arrayIndex].m_denyCounts[threadNum]--;
 
@@ -321,7 +375,7 @@ BYTE CGameObjectArray::Add(LONG* index, CGameObject* ptr, DWORD dwTimeOut)
                 memcpy(&(pNewArray[n]), &(m_pArray[n]), sizeof(CGameObjectArrayEntry));
             }
 
-            delete m_pArray;
+            delete[] m_pArray;
 
             m_nArraySize += m_nArrayGrowSize;
             m_pArray = pNewArray;
@@ -338,6 +392,14 @@ BYTE CGameObjectArray::Add(LONG* index, CGameObject* ptr, DWORD dwTimeOut)
     }
 
     *index = m_nNextObjectId | (arrayIndex << 16);
+
+    // DEVIATION: The original keeps the counts of the slot's last object. One
+    // that deletes itself in its AI update still has its deny then, and when
+    // another thread takes the slot before the AI update releases it,
+    // ReleaseDeny finds a different id and leaves the count: the new object
+    // stays denied for good and the drawing waits for it forever.
+    memset(m_pArray[arrayIndex].m_shareCounts, 0, sizeof(m_pArray[arrayIndex].m_shareCounts));
+    memset(m_pArray[arrayIndex].m_denyCounts, 0, sizeof(m_pArray[arrayIndex].m_denyCounts));
 
     m_pArray[arrayIndex].m_objectId = m_nNextObjectId++;
     m_pArray[arrayIndex].m_objectPtr = ptr;
@@ -573,7 +635,20 @@ void CGameObjectArray::Clean()
         UTIL_ASSERT(FALSE);
     }
 
+    int nWaits = 0;
     while (m_nMaxArrayIndex >= 0) {
+        // DEVIATION: the exe deletes the object even while the path search
+        // still reads it, or the search map of its area. The search lets go
+        // of it soon, without needing anything the caller holds. The wait has a
+        // limit, so a share that is never given back cannot hang the game.
+        if (m_pArray[m_nMaxArrayIndex].m_shareCounts[THREAD_SEARCH] != 0 && nWaits < 5000) {
+            nWaits++;
+            lock.Unlock();
+            SleepEx(1, FALSE);
+            lock.Lock(INFINITE);
+            continue;
+        }
+
         if (m_pArray[m_nMaxArrayIndex].m_objectId != -1) {
             if (m_pArray[m_nMaxArrayIndex].m_objectPtr != NULL) {
                 delete m_pArray[m_nMaxArrayIndex].m_objectPtr;

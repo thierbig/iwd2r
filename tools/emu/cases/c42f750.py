@@ -107,7 +107,7 @@ CASE = {
         'ssm_ours': ('map', '?SendSpecificMessage@CNetwork@@QAEEABVCString@@IEEPAXI@Z'),
         'dtor_ours': ('map', '??1CString@@QAE@XZ'),
         'new_ours': ('map', '??_U@YAPAXI@Z'),
-        'del_ours': ('map', '??3@YAXPAXI@Z'),
+        'del_ours': ('map', '??_V@YAXPAX@Z'),
         # ours-only inline_ok compiler shapes
         'ctordef_ours': ('map', '??0CString@@QAE@XZ'),
         'gso_ours': ('map', '?GetSessionOpen@CNetwork@@QAEEXZ'),

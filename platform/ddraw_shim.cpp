@@ -156,7 +156,11 @@ public:
     {
         if (!m_back)
             return DDERR_UNSUPPORTED;
-        std::swap(m_pixels, m_back->m_pixels);
+        platform::present::SwapPrimary(m_pixels, m_back->m_pixels);
+        if (!platform::present::OnPresentThread()) {
+            platform::present::MarkPrimaryDirty();
+            return DD_OK;
+        }
         platform::present::Present(m_pixels.data(), m_width, m_height, Pitch());
         return DD_OK;
     }

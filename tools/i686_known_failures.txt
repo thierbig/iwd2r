@@ -1,0 +1,6 @@
+# Known 32-bit layout-pin failures under GCC -m32 (tools/i686_compile.sh,
+# judged by tools/i686_pins.py): `<header>\t<the pin line, whitespace
+# collapsed>`.
+# Empty since #345: all 634 pins hold on i686 (the 5 pad guards in
+# CDerivedStats.h/CGameSpriteSpells.h and ExeSet/ExeList in CDerivedStats.h).
+# Add an entry only for a failing pin that lies outside the change's lane.

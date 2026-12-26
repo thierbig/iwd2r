@@ -11,6 +11,7 @@
 #include "CScreenWorld.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#include "render/chapter_art.h"
 
 // 0x5D2ED0
 CScreenChapter::CScreenChapter()
@@ -29,7 +30,7 @@ CScreenChapter::CScreenChapter()
     m_pVirtualKeys[1] = CKeyInfo(VK_RETURN, -1, 0);
     m_pVirtualKeys[2] = CKeyInfo(VK_SNAPSHOT, -1, 0);
     m_pVirtualKeys[3] = CKeyInfo('8', 0, 0);
-    m_pVirtualKeys[4] = CKeyInfo(VK_TAB, 0, 0);
+    m_pVirtualKeys[4] = CKeyInfo(VK_TAB, -1, 0);
 
     m_nParagraph = -1;
     m_nChapter = -1;
@@ -189,6 +190,7 @@ void CScreenChapter::EngineDeactivated()
         }
     }
 
+    render::chapter_art::Hide();
     m_preLoadFontRealms.Unload();
 
     g_pBaldurChitin->GetObjectCursor()->CursorUpdate(pVidMode);
@@ -773,6 +775,12 @@ void CScreenChapter::CancelEngine()
     StopText(TRUE);
 }
 
+// 0x49FC40
+BOOL CScreenChapter::StopMusic()
+{
+    return TRUE;
+}
+
 // 0x5D4930
 CUIControlButtonChapterDone::CUIControlButtonChapterDone(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
@@ -868,7 +876,7 @@ void CUIControlTextDisplayChapter::TimerAsynchronousUpdate(BOOLEAN bInside)
                 nElapsed = nTickCount - nEnd;
             }
 
-            field_A62 = -static_cast<SHORT>((nElapsed * m_nFontHeight) / pChapter->m_nLineDelay);
+            field_A62 = -static_cast<SHORT>(static_cast<INT>(nElapsed * m_nFontHeight) / pChapter->m_nLineDelay);
 
             if (field_A62 <= -m_nFontHeight) {
                 field_A62 = 0;
@@ -879,7 +887,7 @@ void CUIControlTextDisplayChapter::TimerAsynchronousUpdate(BOOLEAN bInside)
                 pChapter->m_nLine++;
             }
 
-            CRect rDirty(m_pPanel->m_ptOrigin + m_ptOrigin, m_size);
+            CRect rDirty(m_ptOrigin, m_size);
             m_pPanel->InvalidateRect(&rDirty);
             InvalidateRect();
         }

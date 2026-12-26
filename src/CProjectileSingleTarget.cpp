@@ -273,7 +273,10 @@ void CProjectileSingleTarget::Render(CGameArea* pArea, CVidMode* pVidMode, int a
         dwFlags |= 0x4;
     }
 
-    if (field_1D8 > 1) {
+    // The original compares +0x1D8 and +0x1DA as signed WORDs (0x57859B,
+    // 0x578671).
+    const SHORT nDirections = static_cast<SHORT>(field_1D8);
+    if (nDirections > 1) {
         SetSequenceDirection(NULL);
     }
 
@@ -304,13 +307,14 @@ void CProjectileSingleTarget::Render(CGameArea* pArea, CVidMode* pVidMode, int a
         ptPos.y += m_pArea->GetHeightOffset(m_pos, m_listType);
     }
 
-    if (field_1DA > CGameSprite::DIR_N) {
+    const SHORT nDirection = static_cast<SHORT>(field_1DA);
+    if (nDirection > CGameSprite::DIR_N) {
         rBounds.left = ptReference.x - rFx.right + ptPos.x + rFx.left;
     } else {
         rBounds.left = ptPos.x - ptReference.x;
     }
 
-    if (field_1DA > CGameSprite::DIR_W && field_1DA < CGameSprite::DIR_E) {
+    if (nDirection > CGameSprite::DIR_W && nDirection < CGameSprite::DIR_E) {
         if (field_1D4) {
             ptReference.y = rFx.bottom - rFx.top - ptReference.y;
             rBounds.top = ptPos.y - m_posZ - ptReference.y;
@@ -335,11 +339,11 @@ void CProjectileSingleTarget::Render(CGameArea* pArea, CVidMode* pVidMode, int a
 
     // Mirrored past north, and between west and east, when the projectile
     // allows it (+0x2A1, +0x2A0).
-    if (field_1DA > CGameSprite::DIR_N && field_2A1 == 1) {
+    if (nDirection > CGameSprite::DIR_N && field_2A1 == 1) {
         dwFlags |= CInfinity::MIRROR_FX;
     }
 
-    if (field_1DA > CGameSprite::DIR_W && field_1DA < CGameSprite::DIR_E && field_2A0 == 1) {
+    if (nDirection > CGameSprite::DIR_W && nDirection < CGameSprite::DIR_E && field_2A0 == 1) {
         // NOTE: The original toggles MIRROR_FX here, not MIRROR_FX_UPDOWN
         // (0x57879B: the register still holds 0x85193C).
         dwFlags ^= CInfinity::MIRROR_FX;
@@ -755,9 +759,9 @@ void CProjectileSingleTarget::UpdateBasedOnTargetPoint(LONG x, LONG y)
         m_deltaX = 1;
         m_deltaY = 1;
     } else {
-        m_deltaX = (dx << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+        m_deltaX = dx * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
         m_targetPos.x = x;
-        m_deltaY = (dy << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+        m_deltaY = dy * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
         m_targetPos.y = y;
         m_deltaX += m_driftX;
         m_deltaY += m_driftY;
@@ -829,14 +833,14 @@ void CProjectileSingleTarget::UpdateBasedOnTargetPoint(LONG x, LONG y)
 
 // -----------------------------------------------------------------------------
 
-// x87 __ftol (0x7E812C): truncation toward zero, and the integer indefinite
-// 0x80000000 for a NaN or a value out of range (as CAIGroup.cpp's).
+// x87 __ftol (0x7E812C): truncates to 64 bits (fistp qword) and returns the low
+// 32, so a NaN or a value out of range gives 0 (as CAIGroup.cpp's).
 static LONG Ftol(double value)
 {
-    if (!(value > -2147483649.0 && value < 2147483648.0)) {
-        return static_cast<LONG>(0x80000000u);
+    if (!(value >= -9223372036854775808.0 && value < 9223372036854775808.0)) {
+        return 0;
     }
-    return static_cast<LONG>(value);
+    return static_cast<LONG>(static_cast<LONGLONG>(value));
 }
 
 // NOTE: Inlined in 0x57A970: CProjectileSingleTarget's constructor

@@ -145,11 +145,11 @@ CGameTiledObject::CGameTiledObject(CGameArea* pArea, CAreaFileTiledObject* pTile
 CGameTiledObject::~CGameTiledObject()
 {
     if (m_pPrimarySearch != NULL) {
-        delete m_pPrimarySearch;
+        delete[] m_pPrimarySearch;
     }
 
     if (m_pSecondarySearch != NULL) {
-        delete m_pSecondarySearch;
+        delete[] m_pSecondarySearch;
     }
 }
 

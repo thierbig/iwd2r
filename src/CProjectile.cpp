@@ -10,6 +10,7 @@
 #include "CGameEffect.h"
 #include "CGameObject84D624.h"
 #include "CGameSprite.h"
+#include "CGameStatic.h"
 #include "CGameTrigger.h"
 #include "CInfGame.h"
 #include "CMessage.h"
@@ -1178,8 +1179,10 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
         pProjectile->m_bHasHeight = TRUE;
         break;
     case 346:
-        // The short AScorcT beam (the Scorcher's ten-tick sibling).
+        // The short AScorcT beam (the Scorcher's ten-tick sibling). It has
+        // its own sound in place of the constructor's (0x527DB6).
         pProjectile = new CProjectile8515DC();
+        pProjectile->m_fireSoundRef = "TRA_17";
         break;
     // The spell-hit cells (0x57E490, CProjectileSpellHit): one animation
     // played where the spell lands, its effects delivered the moment it
@@ -2327,7 +2330,7 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
         break;
     case 261:
         // A memberless leaf on the instant 84D8B8 base; its only real
-        // override is DeliverEffects (0x57E1D0, not in tree).
+        // override is DeliverEffects (0x57E1D0).
         pProjectile = new CProjectile85112C();
         break;
     case 264:
@@ -2748,7 +2751,9 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
         break;
     case 376:
         // Turn Undead.
-        pProjectile = new CProjectileArea850A38();
+        pArea = new CProjectileArea850A38();
+        pArea->TargetEnemy(pSprite); // 0x528880
+        pProjectile = pArea;
         break;
     case 377:
         // A pestilence cloud.
@@ -3006,6 +3011,26 @@ SHORT CProjectile::GetDirection(CPoint target)
     return CGameSprite::GetDirection(ptStart, ptTarget);
 }
 
+// The assert here must CONTINUE, not trap: the exe's cdecl UtilAssert call
+// site cleans up and falls through into the despawn chain (0x536F6C call;
+// 0x536F71 add esp,0x10; join 0x536F74, which doubles as the timescale-gate
+// ja target).  CUtil::UtilAssert is __declspec(noreturn) in CUtil.h -- the
+// right contract for its terminal call sites, 26 of which live in
+// CGameEffect.cpp where a non-noreturn decl turns the dead return path into
+// error C4716 -- and a direct call under that decl makes MSVC end this
+// assert arm with int3 (ours 0x6BEB50, seen as UC_ERR_EXCEPTION in the
+// 0x536F40 case).  noreturn is not part of the function type, so this one
+// TU routes the call through a volatile function pointer: the forced load
+// keeps the call indirect, and an indirect call through a plain pointer
+// keeps its continuation.
+static void CompressTimeAssertContinue(int nLineNumber, const char* szFileName,
+                                       const char* pExp, const char* pText)
+{
+    void (*volatile pfn)(int, const char*, const char*, const char*) =
+        &CUtil::UtilAssert;
+    pfn(nLineNumber, szFileName, pExp, pText);
+}
+
 // CompressTime (vtable slot 0x2C): the game is fast-forwarding time past
 // this projectile and nothing here survives a skip, so it removes itself
 // from the object array and deletes itself. It first asserts the skip is
@@ -3015,10 +3040,19 @@ SHORT CProjectile::GetDirection(CPoint target)
 // 0x536F40
 BOOLEAN CProjectile::CompressTime(DWORD deltaTime)
 {
-    UTIL_ASSERT(deltaTime > CTimerWorld::TIMESCALE_MSEC_PER_SEC * CTimerWorld::TIMESCALE_SEC_PER_MIN);
+    if (!(deltaTime > CTimerWorld::TIMESCALE_MSEC_PER_SEC * CTimerWorld::TIMESCALE_SEC_PER_MIN)) {
+        CompressTimeAssertContinue(__LINE__, __FILE__,
+                                   "deltaTime > CTimerWorld::TIMESCALE_MSEC_PER_SEC * CTimerWorld::TIMESCALE_SEC_PER_MIN",
+                                   NULL);
+    }
 
+    // the thread byte is widened before the accessor chain: the exe
+    // zero-extends it (xor ecx,ecx; mov cl,[0x851873] at 0x536F83) so the
+    // pushed dword is exactly 0, while a bare BYTE static read lets MSVC
+    // reuse the live ecx (the game pointer) and push garbage upper bits
+    DWORD nThreadType = CGameObjectArray::THREAD_ASYNCH;
     BYTE rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->Delete(m_id,
-        CGameObjectArray::THREAD_ASYNCH,
+        static_cast<BYTE>(nThreadType),
         NULL,
         INFINITE);
     if (rc == CGameObjectArray::SUCCESS) {
@@ -3361,6 +3395,21 @@ CProjectileExploding::CProjectileExploding(CResRef resRef)
     m_burstType = 0xFF;
 }
 
+// 0x52CE30
+CProjectileExploding::~CProjectileExploding()
+{
+    // The listing teardown is entirely compiler-generated destruction,
+    // so the body stays empty: the exe destroys 0x3D8 m_explodeCell2,
+    // 0x2FA m_explodeCell1 and 0x2B4 m_targetType (member dtors in
+    // reverse declaration order — ours does the same through the member
+    // types), then the inlined base chain runs (vtable stamps 0x84D9C4 =
+    // CProjectileBAM, 0x84D7B8 = CProjectile, 0x8486B0 = CGameObject —
+    // including the heap m_animation/m_shadow deletes), which ours gets
+    // from the ~CProjectileBAM chain. The scalar deleting half,
+    // 0x52CE10, calls this and then operator-deletes when the flags bit
+    // 0 is set.
+}
+
 // 0x52E230
 CProjectileExplodingWeapon::CProjectileExplodingWeapon()
     : CProjectileExploding(CResRef("SPFIREBL"))
@@ -3526,6 +3575,110 @@ void CProjectileSkullTrap::Explode()
 CProjectile84DA4C::CProjectile84DA4C(CResRef resRef)
     : CProjectileBAM(resRef)
 {
+}
+
+// 0x536D40
+void CProjectile84DA4C::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    m_animation->FrameAdvance();
+
+    if (m_posZ <= m_speed) {
+        OnArrival();
+        return;
+    }
+
+    if (m_targetId != CGameObjectArray::INVALID_INDEX) {
+        LONG nTargetId = m_targetId;
+
+        CGameObject* pTarget;
+        BYTE rc = pGame->GetObjectArray()->GetShare(nTargetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pTarget,
+            INFINITE);
+        if (rc != CGameObjectArray::SUCCESS) {
+            RemoveSelf();
+            return;
+        }
+
+        if (m_pArea != pTarget->GetArea()) {
+            RemoveSelf();
+            pGame->GetObjectArray()->ReleaseShare(nTargetId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+            return;
+        }
+
+        m_pos = pTarget->GetPos();
+        m_posZ -= m_speed;
+
+        pGame->GetObjectArray()->ReleaseShare(nTargetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+    } else {
+        m_posZ -= m_speed;
+    }
+
+    if (m_bSparkle) {
+        CGameObject84D624* pSparkle = new CGameObject84D624(m_nSparkleColour,
+            CGameObject84D624::TYPE_SPARKLE,
+            CGameObject84D624::EXPLOSION_PUFFS);
+        pSparkle->AddToArea(m_pArea, m_pos, m_posZ, CGameObject::LIST_FRONT);
+    }
+
+    m_sound.SetCoordinates(m_pos.x, m_pos.y, m_posZ);
+}
+
+// 0x5369A0
+// It starts over the target, as high as the view is tall. NOTE: The original
+// also works out a sprite target's FX rectangle and drops it.
+void CProjectile84DA4C::Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType)
+{
+    (void)targetPos;
+    (void)nHeight;
+    (void)nType;
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+
+    m_pArea = pArea;
+    m_sourceId = source;
+    m_targetId = target;
+
+    CGameObject* pTarget;
+    BYTE rc = pGame->GetObjectArray()->GetShare(target,
+        CGameObjectArray::THREAD_ASYNCH,
+        &pTarget,
+        INFINITE);
+    if (rc != CGameObjectArray::SUCCESS) {
+        // NOTE: The original leaks the projectile here, as the base does.
+        return;
+    }
+
+    CPoint ptTarget = pTarget->GetPos();
+
+    pGame->GetObjectArray()->ReleaseShare(m_targetId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    LONG nViewHeight = m_pArea->m_cInfinity.rViewPort.Height();
+
+    rc = pGame->GetObjectArray()->Add(&m_id, this, INFINITE);
+    if (rc != CGameObjectArray::SUCCESS) {
+        delete this;
+        return;
+    }
+
+    CGameObject::AddToArea(pArea, ptTarget, nViewHeight, CGameObject::LIST_FRONT);
+    PlaySound(m_fireSoundRef, m_loopFireSound, FALSE);
+
+    m_posExactX = ptTarget.x << CParticle::RESOLUTION_INC;
+    m_posExactY = ((ptTarget.y << CParticle::RESOLUTION_INC) * 4) / 3;
+    m_targetPos = ptTarget;
+    m_nDirection = 0;
 }
 
 // 0x52FC20
@@ -3942,6 +4095,49 @@ CProjectileFieryCloud::CProjectileFieryCloud()
     m_nRadius = 100;
 }
 
+// 0x5737F0
+// Until it bursts it is any area projectile. Then the cloud burns by its own
+// clock, not the base's trigger: every 100 ticks (not at once) it plays
+// ARE_M05a and strikes everyone within its radius and in line of sight.
+void CProjectileFieryCloud::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    if (!m_bExploded) {
+        CProjectileArea::AIUpdate();
+        return;
+    }
+
+    if (m_bAnimation1) {
+        m_animation1.FrameAdvance();
+    }
+
+    if (m_bAnimation2) {
+        m_animation2.FrameAdvance();
+    }
+
+    if (field_65E != 0 && static_cast<LONG>(field_65E) % 100 == 0) {
+        PlaySound(CResRef("ARE_M05a"), FALSE, TRUE);
+
+        CTypedPtrList<CPtrList, LONG*> targets(10);
+        m_pArea->GetAllInRange(m_posVertList, m_pos, m_targetType, m_nRadius, m_terrainTable, targets, TRUE, m_bCheckForNonSprites);
+        m_pArea->GetAllInRangeBack(m_pos, m_targetType, m_nRadius, m_terrainTable, targets, TRUE, FALSE, m_bCheckForNonSprites);
+
+        POSITION pos = targets.GetHeadPosition();
+        while (pos != NULL) {
+            CreateSecondary(static_cast<LONG>(reinterpret_cast<INT_PTR>(targets.GetNext(pos))));
+        }
+    }
+
+    field_65E++;
+    if (--m_nDuration <= 0) {
+        RemoveSelf();
+    }
+}
+
 // 0x573AF0
 CProjectileInsectPlague::CProjectileInsectPlague()
     : CProjectileArea(0x100)
@@ -4107,6 +4303,10 @@ void CProjectileArea850384::AIUpdate()
         return;
     }
 
+    // DEVIATION: The original reads m_sourceId again after RemoveSelf, which
+    // has deleted this projectile by then.
+    const LONG nSourceId = m_sourceId;
+
     if (++m_nTicks % 100 == 1) {
         CTypedPtrList<CPtrList, LONG*> inRange(10);
 
@@ -4127,7 +4327,7 @@ void CProjectileArea850384::AIUpdate()
             // through to IsDead (0x5753B1).
             if (IcewindMisc::IsDead(pSprite) == TRUE) {
                 RemoveSelf();
-                pGame->GetObjectArray()->ReleaseShare(m_sourceId,
+                pGame->GetObjectArray()->ReleaseShare(nSourceId,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
                 return;
@@ -4166,7 +4366,7 @@ void CProjectileArea850384::AIUpdate()
                 if (rc != CGameObjectArray::SUCCESS) {
                     // NOTE: One failed share drops the whole round
                     // (0x57562B) — release the source and bail, not skip.
-                    pGame->GetObjectArray()->ReleaseShare(m_sourceId,
+                    pGame->GetObjectArray()->ReleaseShare(nSourceId,
                         CGameObjectArray::THREAD_ASYNCH,
                         INFINITE);
                     return;
@@ -4188,7 +4388,7 @@ void CProjectileArea850384::AIUpdate()
                 }
             }
 
-            pGame->GetObjectArray()->ReleaseShare(m_sourceId,
+            pGame->GetObjectArray()->ReleaseShare(nSourceId,
                 CGameObjectArray::THREAD_ASYNCH,
                 INFINITE);
         }
@@ -4209,7 +4409,7 @@ void CProjectileArea850384::AIUpdate()
         RemoveSelf();
     }
 
-    pGame->GetObjectArray()->ReleaseShare(m_sourceId,
+    pGame->GetObjectArray()->ReleaseShare(nSourceId,
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
 }
@@ -4221,12 +4421,85 @@ CProjectilePortalAnimFlip::CProjectilePortalAnimFlip()
     m_targetType.Set(CAIObjectType::NOT_SPRITE);
 }
 
+// 0x575720
+// The portal's one update after it lands: each static object 1105MS1 within
+// 2000 swaps its open and closed cells (sequences 0-3 with 4-7), five gate
+// hits (spell-hit type 0x47) play at fixed points, and it is done.
+void CProjectilePortalAnimFlip::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    if (!m_bExploded && !m_bTravels) {
+        m_pos = m_targetPos;
+        OnArrival();
+        return;
+    }
+
+    CTypedPtrList<CPtrList, LONG*> targets(10);
+    m_pArea->GetAllInRange(m_posVertList, m_pos, m_targetType, m_nRadius, m_terrainTable, targets, FALSE, TRUE);
+    m_pArea->GetAllInRangeBack(m_pos, m_targetType, m_nRadius, m_terrainTable, targets, FALSE, FALSE, TRUE);
+
+    POSITION pos = targets.GetHeadPosition();
+    while (pos != NULL) {
+        LONG nId = static_cast<LONG>(reinterpret_cast<INT_PTR>(targets.GetNext(pos)));
+
+        CGameObject* pObject;
+        BYTE rc = pGame->GetObjectArray()->GetShare(nId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+        if (rc != CGameObjectArray::SUCCESS) {
+            return;
+        }
+
+        if (pObject->GetObjectType() == CGameObject::TYPE_STATIC) {
+            CVidCell& vidCell = static_cast<CGameStatic*>(pObject)->m_vidCell;
+            if (strcmp(vidCell.cResRef.GetResRefStr(), "1105MS1") == 0) {
+                WORD nSequence = static_cast<WORD>(vidCell.m_nCurrentSequence);
+                if (nSequence <= 7) {
+                    vidCell.SequenceSet(static_cast<SHORT>((nSequence + 4) % 8));
+                } else {
+                    // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectileArea.cpp
+                    // __LINE__: 2939
+                    UTIL_ASSERT(FALSE);
+                }
+            }
+        }
+
+        pGame->GetObjectArray()->ReleaseShare(nId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+    }
+
+    static const POINT aGates[5] = { { 0x240, 0x140 }, { 0x25F, 0x15F }, { 0x229, 0x155 }, { 0x21F, 0x12C }, { 0x269, 0x127 } };
+    for (INT nGate = 0; nGate < 5; nGate++) {
+        CPoint ptGate(aGates[nGate].x, aGates[nGate].y);
+
+        CProjectile* pProjectile = CProjectile::DecodeSpellHitProjectile(0x47, NULL, FALSE);
+        CMessage* pMessage = new CMessageFireProjectile(0x1047, m_id, ptGate, 0, m_id, m_id, 0);
+        g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
+        pProjectile->Fire(CGameObject::m_pArea, m_id, m_id, ptGate, 0, 0);
+    }
+
+    RemoveSelf();
+}
+
 // 0x575B90
 CProjectileTremor::CProjectileTremor()
     : CProjectileArea(0x100)
 {
     m_explosion1.m_sound = "ARE_P27";
     m_nRadius = 0x15E;
+}
+
+// 0x575C90
+void CProjectileTremor::Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType)
+{
+    SendScreenShakeMessage(source);
+    CProjectileArea::Fire(pArea, source, target, targetPos, nHeight, nType);
 }
 
 // 0x576080
@@ -4748,6 +5021,40 @@ CProjectileBigBoulder::CProjectileBigBoulder()
     m_arrivalSoundRef = CResRef("AM5101e");
 }
 
+// 0x5776E0
+// The boulder strikes along its way: every m_nTriggerInterval ticks of the
+// flight it applies to what is around it. Landing shakes the screen, bursts
+// and ends it; the area projectile's burning phase never runs.
+void CProjectileBigBoulder::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    m_animation->FrameAdvance();
+
+    LONG dy = m_targetPos.y - m_pos.y;
+    LONG dx = m_targetPos.x - m_pos.x;
+    LONG nStep = m_speed + 1;
+    if (dy * dy * 16 / 9 + dx * dx <= nStep * nStep) {
+        CMessage* pMessage = new CMessageScreenShake(30, 30, -30, FALSE, m_sourceId, m_sourceId);
+        g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, TRUE);
+        OnArrival();
+        RemoveSelf();
+        return;
+    }
+
+    UpdateBasedOnTargetPoint(m_targetPos.x, m_targetPos.y);
+    m_sound.SetCoordinates(m_pos.x, m_pos.y, m_posZ);
+
+    if (--m_nTriggerCountdown <= 0) {
+        std::list<LONG> targets = GetTargets();
+        ApplyToTargets(targets);
+        m_nTriggerCountdown = m_nTriggerInterval;
+    }
+}
+
 // 0x5778A0
 //
 // Everything the spell is lives in the first explosion: the SoPainX burst
@@ -4931,8 +5238,8 @@ void IcewindCProjectileScorcher::AIUpdate()
     } else {
         m_nSegments = static_cast<BYTE>((m_speed + nDistance - 1) / m_speed);
         if (m_nSegments != 0) {
-            m_deltaX = (dx << CGameSprite::EXACT_SCALE) / m_nSegments;
-            m_deltaY = (dy << CGameSprite::EXACT_SCALE) / m_nSegments;
+            m_deltaX = dx * (1 << CGameSprite::EXACT_SCALE) / m_nSegments;
+            m_deltaY = dy * (1 << CGameSprite::EXACT_SCALE) / m_nSegments;
         }
     }
 
@@ -5354,8 +5661,8 @@ void CProjectileReboundingBolt::Fire(CGameArea* pArea, LONG source, LONG target,
         }
     }
 
-    m_deltaX = (dx << CParticle::RESOLUTION_INC) * m_speed / nDistance;
-    m_deltaY = (dy << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+    m_deltaX = dx * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
+    m_deltaY = dy * (1 << CParticle::RESOLUTION_INC) * m_speed / nDistance;
 }
 
 // 0x57D9F0
@@ -5515,6 +5822,77 @@ void CProjectileReboundingBolt::RemoveAndDelete()
 // constructor call and the compiler's own stamp spell the whole thing.
 CProjectile85112C::CProjectile85112C()
 {
+}
+
+// 0x57E1D0
+// The effects allow the saving throw 0x8 when the target is the source's
+// enemy, and none otherwise.
+void CProjectile85112C::DeliverEffects()
+{
+    CGameObjectArray* pObjects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+
+    CGameObject* pSource;
+    BYTE rc;
+    do {
+        rc = pObjects->GetShare(m_sourceId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pSource,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        return;
+    }
+
+    LONG nSourceId = m_sourceId;
+    LONG nTargetId = m_targetId;
+
+    CGameObject* pTarget;
+    do {
+        rc = pObjects->GetShare(nTargetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pTarget,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED || rc == CGameObjectArray::DENIED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        pObjects->ReleaseShare(nSourceId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+        return;
+    }
+
+    // The gate is the SOURCE's type, not the target's: 0x57E2AE-0x57E2BD
+    // reads the first GetShare's out-pointer (the slot the retry block's
+    // lea ecx,[esp+8] at 0x57E1EB fills) through vtable slot 4 and compares
+    // it against [0x84C507] == TYPE_SPRITE (raw byte 0x31 at file offset
+    // 0x44C507). The same pointer is 0x585230's first argument at
+    // 0x57E315-0x57E325.
+    if (pSource->GetObjectType() == CGameObject::TYPE_SPRITE) {
+        // NOTE: The original also asks 0x585230 here and drops the answer.
+        DWORD nSavingThrow = 0;
+        if (IcewindMisc::sub_5852A0(static_cast<CGameSprite*>(pSource), static_cast<CGameSprite*>(pTarget)) == TRUE) { // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
+            nSavingThrow = 0x8;
+        }
+
+        POSITION pos = m_effectList.GetHeadPosition();
+        while (pos != NULL) {
+            m_effectList.GetNext(pos)->m_savingThrow = nSavingThrow;
+        }
+    }
+
+    CProjectile::DeliverEffects();
+
+    // NOTE: With a sprite source the original keeps both shares for good —
+    // the sprite path 0x57E360-0x57E36D contains no ReleaseShare; only the
+    // non-sprite path (0x57E2BF-0x57E30B) releases. Ours always gives them
+    // back.
+    pObjects->ReleaseShare(nSourceId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+    pObjects->ReleaseShare(nTargetId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
 }
 
 // 0x57E370
@@ -6005,6 +6383,77 @@ CProjectileWallOfMoonlight::CProjectileWallOfMoonlight()
     m_loopFireSound = TRUE;
 }
 
+// 0x5803E0
+// NOTE: Only the counter is spelled here; the exe's member teardown is the
+// compiler's.
+CProjectileWallOfMoonlight::~CProjectileWallOfMoonlight()
+{
+    CInfGame::dword_8E52EC--;
+    if (CInfGame::dword_8E52EC < 0) {
+        CInfGame::dword_8E52EC = 0;
+    }
+}
+
+// 0x580550
+// The standing wall's tick: once it has arrived (field_2B2) it counts its 500
+// ticks down and services the strike tracker, then runs the base tick. When
+// the ticks or the tracker's strikes run out it takes itself away.
+void CProjectileWallOfMoonlight::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    if (m_nLifetime <= 0 || m_targetMap.m_bDone == 1) {
+        RemoveSelf();
+        return;
+    }
+
+    if (field_2B2 == 1) {
+        m_nLifetime--;
+        m_targetMap.Service();
+    }
+
+    CProjectileSingleTarget::AIUpdate();
+}
+
+// 0x580600
+// One wall at a time in the whole game (the counter at 0x8E52EC): a second
+// cast does nothing. The corners lie across the line from the caster to the
+// target point, and the wall is put on the target point at once.
+void CProjectileWallOfMoonlight::Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType)
+{
+    if (CInfGame::dword_8E52EC >= 1) {
+        // NOTE: The original leaks the projectile here and below. Counted
+        // first, as the destructor takes one off.
+        CInfGame::dword_8E52EC++;
+        delete this;
+        return;
+    }
+
+    CInfGame::dword_8E52EC++;
+
+    CGameObject* pSource;
+    BYTE rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(source,
+        CGameObjectArray::THREAD_ASYNCH,
+        &pSource,
+        INFINITE);
+    if (rc != CGameObjectArray::SUCCESS) {
+        delete this;
+        return;
+    }
+
+    m_targetMap.SetCorners(pSource->GetPos(), targetPos);
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(source,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    CProjectileSingleTarget::Fire(pArea, source, target, targetPos, nHeight, nType);
+    m_pos = targetPos;
+}
+
 // 0x5820B0
 // Vtable slot 0x70 of both walls (0x8514CC and 0x851664 hold this one
 // function). The first arrival starts the wall's ARE_P22 loop: the resref
@@ -6162,6 +6611,85 @@ CProjectile851554::CProjectile851554()
     m_fireSoundRef = "TRA_55";
 }
 
+// 0x580E10
+// A Force Missile lands: everything within 70 of it (m_nRange) takes 1 point
+// of magic damage per level of the caster (saving throw bits 0x8), then the
+// missile gives its own effects to its target. A target immune to the
+// projectile takes the plain arrival and nobody is splashed.
+// NOTE: With the target or the caster gone the original returns without
+// removing the missile (0x580E5E, 0x580F72), and leaks its effects in the
+// second case; ours frees them.
+void CProjectile851554::OnArrival()
+{
+    CGameObjectArray* pObjects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+
+    CGameObject* pTarget;
+    BYTE rc = pObjects->GetShare(m_targetId,
+        CGameObjectArray::THREAD_ASYNCH,
+        &pTarget,
+        INFINITE);
+    if (rc != CGameObjectArray::SUCCESS) {
+        return;
+    }
+
+    BOOL bImmune = pTarget->GetObjectType() == CGameObject::TYPE_SPRITE
+        && static_cast<CGameSprite*>(pTarget)->m_derivedStats.m_cImmunitiesProjectile.OnList(m_projectileType);
+
+    pObjects->ReleaseShare(m_targetId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    if (bImmune) {
+        CProjectile::OnArrival();
+        return;
+    }
+
+    // The missile's own effects step aside while the tracker hands out the
+    // splash.
+    CTypedPtrList<CPtrList, CGameEffect*> effects(10);
+    LONG nDamage = 7;
+    POSITION pos = m_effectList.GetHeadPosition();
+    while (pos != NULL) {
+        CGameEffect* pEffect = m_effectList.GetNext(pos);
+        nDamage = static_cast<BYTE>(pEffect->m_casterLevel);
+        effects.AddTail(pEffect);
+    }
+    m_effectList.RemoveAll();
+
+    CGameObject* pSource;
+    rc = pObjects->GetShare(m_sourceId,
+        CGameObjectArray::THREAD_ASYNCH,
+        &pSource,
+        INFINITE);
+    if (rc != CGameObjectArray::SUCCESS) {
+        while (!effects.IsEmpty()) {
+            delete effects.RemoveHead();
+        }
+        return;
+    }
+
+    CGameEffect* pSplash = IcewindMisc::sub_585380(pSource, 0, 0, nDamage, 4, 0x8); // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
+    pSplash->m_sourceRes = "SpWi422";
+    AddEffect2(pSplash);
+
+    pObjects->ReleaseShare(m_sourceId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    m_targetMap.Service();
+
+    // NOTE: The original drops the splash effect without freeing it.
+    m_effectList.RemoveAll();
+    delete pSplash;
+
+    pos = effects.GetHeadPosition();
+    while (pos != NULL) {
+        m_effectList.AddTail(effects.GetNext(pos));
+    }
+
+    CProjectile::OnArrival();
+}
+
 // 0x581060
 CProjectile8515DC::CProjectile8515DC()
     : CProjectileSingleTarget(CResRef("AScorcT"))
@@ -6183,6 +6711,184 @@ CProjectile8515DC::CProjectile8515DC()
     field_1C2 = 1;
     m_nSegments = 0;
     m_lifeSpan = 10;
+}
+
+// 0x581170
+void CProjectile8515DC::Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType)
+{
+    CProjectileSingleTarget::Fire(pArea, source, target, targetPos, nHeight, nType);
+    DeliverEffects();
+}
+
+// 0x5811B0
+// One tick of the beam: the Scorcher's (0x57B210) without its strikes. It ends
+// with its ten ticks, follows the target, turns the caster to it and spans
+// the segments from the caster's launch point.
+void CProjectile8515DC::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    if (m_lifeSpan == 0) {
+        RemoveSelf();
+        return;
+    }
+
+    m_lifeSpan--;
+    m_animation->FrameAdvance();
+
+    if (m_targetId != CGameObjectArray::INVALID_INDEX) {
+        CGameObject* pTarget;
+        BYTE rc = pGame->GetObjectArray()->GetShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pTarget,
+            INFINITE);
+        if (rc != CGameObjectArray::SUCCESS) {
+            RemoveSelf();
+            return;
+        }
+
+        if (m_pArea != pTarget->m_pArea) {
+            LONG nTargetId = m_targetId;
+            RemoveSelf();
+            pGame->GetObjectArray()->ReleaseShare(nTargetId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+            return;
+        }
+
+        m_targetPos = pTarget->GetPos();
+        m_deltaZ = pTarget->m_posZ - m_posZ;
+        pGame->GetObjectArray()->ReleaseShare(m_targetId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+    } else {
+        m_deltaZ = 0;
+    }
+
+    CGameObject* pSource;
+    BYTE rc;
+    do {
+        rc = pGame->GetObjectArray()->GetDeny(m_sourceId,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pSource,
+            INFINITE);
+    } while (rc == CGameObjectArray::SHARED);
+
+    if (rc != CGameObjectArray::SUCCESS) {
+        return;
+    }
+
+    if (pSource->GetObjectType() == CGameObject::TYPE_SPRITE) {
+        CGameSprite* pSprite = static_cast<CGameSprite*>(pSource);
+        m_nDirection = pSprite->GetDirection(m_targetPos);
+        pSprite->SetDirection(m_nDirection);
+    } else {
+        m_nDirection = GetDirection(m_targetPos);
+    }
+    SetSequenceDirection(NULL);
+
+    pGame->GetObjectArray()->ReleaseDeny(m_sourceId,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    GetSourcePosition(m_sourceId, m_pos, TRUE);
+
+    m_posExactX = m_pos.x << CGameSprite::EXACT_SCALE;
+    m_posExactY = ((m_pos.y << CGameSprite::EXACT_SCALE) << 2) / 3;
+
+    LONG dx = m_targetPos.x - m_pos.x;
+    LONG dy = (m_targetPos.y << 2) / 3 - (m_pos.y << 2) / 3;
+    LONG nDistance = static_cast<LONG>(sqrt(static_cast<double>(dx * dx + dy * dy)) + 0.5);
+    // NOTE: The original divides by m_speed (0x5814C2) and by the BYTE
+    // segment count (0x5814DD, 0x5814F0) unchecked, as the Scorcher does.
+    if (nDistance == 0 || m_speed == 0) {
+        m_lifeSpan = 0;
+        m_nSegments = 0;
+    } else {
+        m_nSegments = static_cast<BYTE>((m_speed + nDistance - 1) / m_speed);
+        if (m_nSegments != 0) {
+            m_deltaX = dx * (1 << CGameSprite::EXACT_SCALE) / m_nSegments;
+            m_deltaY = dy * (1 << CGameSprite::EXACT_SCALE) / m_nSegments;
+        }
+    }
+
+    m_sound.SetCoordinates(m_pos.x, m_pos.y, m_posZ);
+}
+
+// 0x581520
+// The Scorcher's Render (0x57B780) again, for this class.
+void CProjectile8515DC::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurface)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectiles.cpp
+    // __LINE__: 3167
+    if (pVidMode == NULL) {
+        CUtil::UtilAssert(3167, "C:\\Projects\\Icewind2\\src\\Baldur\\IcewindCProjectiles.cpp", "pVidMode != NULL", NULL);
+    }
+
+    CInfinity* pInfinity = m_pArea->GetInfinity();
+    DWORD flags = 0x200;
+    if (CGameSprite::DIR_N < field_1DA) {
+        flags |= CInfinity::MIRROR_FX;
+    }
+    if (CGameSprite::DIR_W < field_1DA && field_1DA < CGameSprite::DIR_E) {
+        flags |= CInfinity::MIRROR_FX_UPDOWN;
+    }
+    CRect viewport(pInfinity->nCurrentX, pInfinity->nCurrentY,
+        pInfinity->nCurrentX + pInfinity->rViewPort.Width(),
+        pInfinity->nCurrentY + pInfinity->rViewPort.Height());
+    CPoint point(m_pos.x, m_pos.y - m_posZ + m_pArea->GetHeightOffset(m_pos, m_listType));
+    CPoint reference;
+    CSize size;
+    m_animation->GetCurrentCenterPoint(reference, FALSE);
+    m_animation->GetCurrentFrameSize(size, FALSE);
+    CRect bounds;
+    bounds.SetRect(0, 0, size.cx, size.cy);
+    for (BYTE index = 0; index < m_nSegments; ++index) {
+        SHORT tile = static_cast<SHORT>(static_cast<SHORT>(point.y / CVisibilityMap::SQUARE_SIZEY)
+                * m_pArea->m_visibility.m_nWidth
+            + point.x / CVisibilityMap::SQUARE_SIZEX);
+        if (!m_pArea->m_visibility.IsTileVisible(tile)) {
+            continue;
+        }
+        CRect gcBounds;
+        gcBounds.left = CGameSprite::DIR_N < field_1DA
+            ? reference.x - bounds.right + point.x + bounds.left
+            : point.x - reference.x;
+        gcBounds.top = CGameSprite::DIR_W < field_1DA && field_1DA < CGameSprite::DIR_E
+            ? bounds.top - bounds.bottom + reference.y + point.y
+            : point.y - reference.y;
+        gcBounds.right = gcBounds.left + bounds.Width();
+        gcBounds.bottom = gcBounds.top + bounds.Height();
+        CRect intersection;
+        intersection.IntersectRect(gcBounds, viewport);
+        if (intersection.IsRectEmpty()) {
+            continue;
+        }
+        flags |= CInfinity::FXPREP_COPYFROMBACK;
+        pInfinity->FXPrep(bounds, flags, nSurface, point, reference);
+        if (pInfinity->FXLock(bounds, flags)) {
+            pInfinity->FXRender(m_animation, reference.x, reference.y, flags, 0);
+            pInfinity->FXRenderClippingPolys(point.x, point.y, 0, reference, gcBounds, FALSE, flags);
+            pInfinity->FXUnlock(flags, NULL, CPoint(0, 0));
+            pInfinity->FXBltFrom(nSurface, bounds, point.x, point.y, reference.x, reference.y, flags);
+        }
+        INT step = index + 1;
+        point.x = static_cast<LONG>(static_cast<DWORD>(m_deltaX) * step + static_cast<DWORD>(m_posExactX))
+            >> CGameSprite::EXACT_SCALE;
+        LONG scaledY = static_cast<LONG>((static_cast<DWORD>(m_deltaY) * step + static_cast<DWORD>(m_posExactY)) * 3);
+        point.y = ((scaledY / 4) >> CGameSprite::EXACT_SCALE) - m_posZ
+            + m_pArea->GetHeightOffset(m_pos, m_listType);
+        if (m_deltaZ > 0) {
+            point.y -= step < m_deltaZ ? step : m_deltaZ;
+        } else if (m_deltaZ < 0) {
+            LONG delta = static_cast<LONG>(0u - static_cast<DWORD>(m_deltaZ));
+            point.y = static_cast<LONG>(static_cast<DWORD>(point.y)
+                + static_cast<DWORD>(step < delta ? step : delta));
+        }
+    }
 }
 
 static void __stdcall SpawnCorcatCreature(CGameArea* pArea, const CPoint& pt, SHORT nDirection);
@@ -6301,6 +7007,76 @@ CProjectileWallOfFire::CProjectileWallOfFire()
     field_1C2 = FALSE;
     m_fireSoundRef = "AFT_P21";
     m_loopFireSound = TRUE;
+}
+
+// 0x581DD0
+// NOTE: Only the counter is spelled here; the exe's member teardown is the
+// compiler's.
+CProjectileWallOfFire::~CProjectileWallOfFire()
+{
+    CInfGame::dword_8E52F0--;
+    if (CInfGame::dword_8E52F0 < 0) {
+        CInfGame::dword_8E52F0 = 0;
+    }
+}
+
+// 0x581F40
+// The moonlight wall's tick (0x580550), counter aside.
+void CProjectileWallOfFire::AIUpdate()
+{
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_nTimeStop != 0 && pGame->m_nTimeStopCaster != m_id) {
+        return;
+    }
+
+    if (m_nLifetime <= 0 || m_targetMap.m_bDone == 1) {
+        // NOTE: The destructor takes one off again and stops at 0. The
+        // moonlight wall's tick has no such line.
+        CInfGame::dword_8E52F0--;
+        RemoveSelf();
+        return;
+    }
+
+    if (field_2B2 == 1) {
+        m_nLifetime--;
+        m_targetMap.Service();
+    }
+
+    CProjectileSingleTarget::AIUpdate();
+}
+
+// 0x581FF0
+// The moonlight wall's Fire (0x580600) with a counter of its own (0x8E52F0).
+void CProjectileWallOfFire::Fire(CGameArea* pArea, LONG source, LONG target, CPoint targetPos, LONG nHeight, SHORT nType)
+{
+    if (CInfGame::dword_8E52F0 >= 1) {
+        // NOTE: The original leaks the projectile here and below. Counted
+        // first, as the destructor takes one off.
+        CInfGame::dword_8E52F0++;
+        delete this;
+        return;
+    }
+
+    CInfGame::dword_8E52F0++;
+
+    CGameObject* pSource;
+    BYTE rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(source,
+        CGameObjectArray::THREAD_ASYNCH,
+        &pSource,
+        INFINITE);
+    if (rc != CGameObjectArray::SUCCESS) {
+        delete this;
+        return;
+    }
+
+    m_targetMap.SetCorners(pSource->GetPos(), targetPos);
+
+    g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(source,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
+
+    CProjectileSingleTarget::Fire(pArea, source, target, targetPos, nHeight, nType);
+    m_pos = targetPos;
 }
 
 // 0x5820B0

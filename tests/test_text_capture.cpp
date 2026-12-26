@@ -90,7 +90,8 @@ TEST_CASE("text_layer_tags", "[text]")
         REQUIRE_FALSE(text::IsTag(0xFF));
         REQUIRE_FALSE(text::IsTag(0x7F));
         REQUIRE_FALSE(text::IsTag(0x80));
-        REQUIRE(text::IsTag(0x01));
+        REQUIRE_FALSE(text::IsTag(0x01));
+        REQUIRE(text::IsTag(0x02));
         REQUIRE(text::IsTag(0xFE));
         REQUIRE(text::TagOf(0x2A123456u) == 0x2A);
     }

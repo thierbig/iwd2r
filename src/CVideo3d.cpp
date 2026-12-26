@@ -1411,7 +1411,7 @@ GLuint CVidMode::GetTextureId()
     CVideo3d::glGenTextures(1, textures);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
-    return textures[1];
+    return textures[0];
 }
 
 // 0x7BC250
@@ -1450,7 +1450,6 @@ BOOL CVidMode::DrawLine3d(INT nXFrom, INT nYFrom, INT nXTo, INT nYTo, const CRec
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
     CVideo3d::glBegin(GL_LINES);
-    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
     if (nXFrom > nXTo || nYFrom > nYTo) {
         CVideo3d::glVertex3f(static_cast<float>(nXTo) + CVideo3d::SUB_PIXEL_SHIFT,
@@ -1572,7 +1571,7 @@ BOOL CVidMode::DrawEllipse3d(const CPoint& ptCenter, const CSize& axis, const CR
         &rClip,
         rgbColor);
 
-    delete pPixelList;
+    delete[] pPixelList;
 
     return TRUE;
 }
@@ -1733,7 +1732,7 @@ BOOL CVidMode::DrawRecticle3d(const CVIDMODE_RECTICLE_DESCRIPTION& recticleDesc,
         rLineClip,
         rgbColor);
 
-    delete pPixelList;
+    delete[] pPixelList;
 
     return TRUE;
 }
@@ -1910,9 +1909,12 @@ void CVidMode::RenderTint3d(COLORREF rgbTint, const CRect& rClip)
 
     BYTE nBrightnessCorrection = g_pChitin->GetCurrentVideoMode()->m_nBrightnessCorrection;
     if (nBrightnessCorrection != 0) {
-        r = ~((~nBrightnessCorrection * ~r) >> 8);
-        g = ~((~nBrightnessCorrection * ~g) >> 8);
-        b = ~((~nBrightnessCorrection * ~b) >> 8);
+        // The complements are bytes (0x7BD2C8..0x7BD2E5): without the casts
+        // C++ promotes them to negative ints and the product is wrong.
+        BYTE nInv = static_cast<BYTE>(~nBrightnessCorrection);
+        r = static_cast<BYTE>(~((nInv * static_cast<BYTE>(~r)) >> 8));
+        g = static_cast<BYTE>(~((nInv * static_cast<BYTE>(~g)) >> 8));
+        b = static_cast<BYTE>(~((nInv * static_cast<BYTE>(~b)) >> 8));
     }
 
     BYTE nGammaCorrection = g_pChitin->GetCurrentVideoMode()->m_nGammaCorrection;
@@ -1963,9 +1965,9 @@ void CVidMode::RenderFlash3d(COLORREF rgbTint, const CRect& rClip)
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
     CVideo3d::glBegin(GL_QUADS);
-    CVideo3d::glColor4f(static_cast<float>(GetRValue(rgbTint)) / 256.0f,
-        static_cast<float>(GetGValue(rgbTint)) / 256.0f,
-        static_cast<float>(GetBValue(rgbTint)) / 256.0f,
+    CVideo3d::glColor4f(static_cast<float>(GetRValue(rgbTint)) / 255.0f,
+        static_cast<float>(GetGValue(rgbTint)) / 255.0f,
+        static_cast<float>(GetBValue(rgbTint)) / 255.0f,
         1.0f);
     CVideo3d::glVertex3f(static_cast<float>(rClip.left) + CVideo3d::SUB_PIXEL_SHIFT,
         static_cast<float>(rClip.top) + CVideo3d::SUB_PIXEL_SHIFT,
@@ -1980,9 +1982,6 @@ void CVidMode::RenderFlash3d(COLORREF rgbTint, const CRect& rClip)
         static_cast<float>(rClip.top) + CVideo3d::SUB_PIXEL_SHIFT,
         0.0f);
     CVideo3d::glEnd();
-    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
-
-    CVideo3d::glDisable(GL_BLEND);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 }
 
@@ -2057,7 +2056,15 @@ void CVidMode::RenderBlackFade3d()
 {
     if (g_pChitin->cVideo.Is3dAccelerated()) {
         COLORREF rgbColor = g_pChitin->GetCurrentVideoMode()->ApplyBrightnessContrast(RGB(0, 0, 0));
-        GLfloat alpha = 1.0f - static_cast<GLfloat>(g_pChitin->GetCurrentVideoMode()->m_nFade) / static_cast<GLfloat>(CVidMode::NUM_FADE_FRAMES);
+        // exe 0x7BD9D0 rounds the casts to float32 (fstp dword [esp+0xc]
+        // 0x7BDA35, [esp+8] 0x7BDA3D) but keeps the division and the
+        // 1.0f subtraction in x87 extended precision (fdiv 0x7BDA45,
+        // fsubr [0x84EBC8] 0x7BDA49, final fstp 0x7BDA4F). Modern SSE2
+        // codegen rounds every op to float32 and drifts up to 3 ulps
+        // (fade=19: exe 0x3D4CCCCD vs float32 chain 0x3D4CCCD0), so the
+        // div/sub run in double here, which reproduces the exe bits for
+        // every fade value.
+        GLfloat alpha = static_cast<GLfloat>(1.0 - static_cast<double>(g_pChitin->GetCurrentVideoMode()->m_nFade) / static_cast<double>(CVidMode::NUM_FADE_FRAMES));
 
         CVideo3d::glDisable(GL_TEXTURE_2D);
         g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
@@ -2177,6 +2184,9 @@ BOOL CVidInf::SetDisplayMode()
         EnumDisplaySettingsA(NULL, iBestMode, &dm);
         dm.dmFields = DM_BITSPERPEL;
         if (ChangeDisplaySettingsA(&dm, CDS_RESET | CDS_FULLSCREEN) != DISP_CHANGE_SUCCESSFUL) {
+            // 0x7BDEC6: put the desktop mode back before the message.
+            ChangeDisplaySettingsA(NULL, 0);
+
             CString sMessage;
             sMessage.LoadStringA(g_pChitin->GetIDSSetGameBitDepth());
             MessageBoxA(NULL, sMessage, CChitin::m_sGameName, 0);
@@ -2227,6 +2237,7 @@ BOOL CVidInf::CreateSurfaces3d()
 
     g_pChitin->cVideo.field_13E = 2;
     CVideo3d::glBindTexture(GL_TEXTURE_2D, 2);
+    g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
     CVideo3d::glTexParameterf(GL_TEXTURE_2D,
         GL_TEXTURE_MAG_FILTER,
@@ -2272,10 +2283,10 @@ BOOL CVidInf::DestroySurfaces3d(CVidMode* pNextVidMode)
     CVideo3d::glDeleteTextures(1, &texture1);
     g_pChitin->GetCurrentVideoMode()->CheckResults3d(0);
 
-    GLuint texture2 = 5;
+    GLuint texture2 = 6;
     CVideo3d::glDeleteTextures(1, &texture2);
 
-    GLuint texture3 = 6;
+    GLuint texture3 = 7;
     CVideo3d::glDeleteTextures(1, &texture3);
 
     for (int index = 0; index < m_nVRamSurfaces; index++) {
@@ -2374,13 +2385,16 @@ BOOL CVidMode::CheckResults3d(int rc)
         for (int k = 0; k < 255; k++) {
             GLenum err = CVideo3d::glGetError();
             if (err == GL_NO_ERROR) {
-                break;
+                // 0x7BEADE leaves without the last message.
+                return bResult;
             }
 
             if (err != prevErr) {
-                CString sMessage;
-                sMessage.Format("%s: %d occurences\n", sFunction, cnt);
-                cnt = 0;
+                if (cnt != 0) {
+                    CString sMessage;
+                    sMessage.Format("%s: %d occurences\n", sFunction, cnt);
+                    cnt = 1;
+                }
 
                 switch (err) {
                 case GL_STACK_OVERFLOW:
@@ -2415,6 +2429,8 @@ BOOL CVidMode::CheckResults3d(int rc)
             } else {
                 cnt++;
             }
+
+            prevErr = err;
         }
 
         if (cnt != 0) {
@@ -2433,15 +2449,14 @@ void CVidMode::AddDisposableTexture(INT nTextureId)
     CSingleLock lock(&m_disposableTexturesCritSect, FALSE);
     lock.Lock(INFINITE);
 
+    BOOL bFound = FALSE;
     POSITION pos = m_lDisposableTextureIds.GetHeadPosition();
-    while (pos != NULL) {
+    while (pos != NULL && !bFound) {
         INT nCurrTextureId = static_cast<INT>(reinterpret_cast<INT_PTR>(m_lDisposableTextureIds.GetNext(pos)));
-        if (nCurrTextureId == nTextureId) {
-            break;
-        }
+        bFound = nCurrTextureId == nTextureId;
     }
 
-    if (pos == NULL) {
+    if (!bFound) {
         m_lDisposableTextureIds.AddTail(reinterpret_cast<INT*>(nTextureId));
     }
 

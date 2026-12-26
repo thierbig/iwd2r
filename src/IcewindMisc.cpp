@@ -66,6 +66,10 @@ CPoint IcewindMisc::sub_584610(INT nDirection)
         // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindMisc.cpp
         // __LINE__: 57
         UTIL_ASSERT(FALSE);
+        // 0x584610: after the assert call (0x584752) the exe loads the sret
+        // pointer ([esp+0x14], 0x584757) and zeroes both DWORDs through it
+        // (0x58475e/0x584764) -- this path returns CPoint(0, 0).
+        return CPoint(0, 0);
     }
 }
 
@@ -434,6 +438,7 @@ BOOLEAN IcewindMisc::sud_585070(CGameSprite* pSprite)
     case ANIM_DJINNI:
     case ANIM_DJINNI_LEGS:
     case ANIM_RAVER:
+    case ANIM_ABISHAI_WHITE:
     case ANIM_ANIMATED_PLATE:
     case ANIM_ANIMATED_PLATE_2:
     case ANIM_ANIMATED_PLATE_3:
@@ -922,7 +927,13 @@ CGameEffect* IcewindMisc::CreateEffectColorGlowDissipate(BYTE a1, BYTE a2, BYTE 
 INT IcewindMisc::GetSneakAttackRolls(CGameSprite* pSprite)
 {
     if ((pSprite->GetAIType().m_nClassMask & CLASSMASK_ROGUE) != 0) {
-        return (pSprite->GetDerivedStats()->GetClassLevel(CAIOBJECTTYPE_C_ROGUE) - 1) / 2 + 1;
+        // exe 0x585d71-0x585d77 divides SIGNED (dec; cdq; sub eax,edx;
+        // sar; inc): level 0 -> (-1)/2+1 == 1.  GetClassLevel returns
+        // DWORD, so the subtraction must happen in signed INT or the
+        // divide goes unsigned (0u-1)/2 == 0x7FFFFFFF (level 0 would
+        // return INT_MIN).
+        const INT nLevel = pSprite->GetDerivedStats()->GetClassLevel(CAIOBJECTTYPE_C_ROGUE);
+        return (nLevel - 1) / 2 + 1;
     } else {
         return 0;
     }
@@ -981,12 +992,14 @@ void IcewindMisc::sub_5860F0(CGameSprite* pSprite, CGameEffect* pEffect)
     if (pEffect->m_effectID == CGAMEEFFECT_DAMAGE) {
         int nDamageMod;
 
-        switch (pEffect->m_dwFlags) {
+        // exe masks m_dwFlags to its high word before the switch
+        // (0x586102 shr eax,0x10 / 0x586105 shl eax,0x10); the low 16 bits
+        // do not select the arm.
+        switch (pEffect->m_dwFlags & 0xFFFF0000u) {
         case 0x0:
         case 0x4000000:
         case 0x8000000:
             nDamageMod = pSprite->GetDerivedStats()->m_nDamageModCrushing;
-            break;
             break;
         case 0x10000:
             nDamageMod = pSprite->GetDerivedStats()->m_nDamageModAcid;
@@ -1020,7 +1033,12 @@ void IcewindMisc::sub_5860F0(CGameSprite* pSprite, CGameEffect* pEffect)
         }
 
         if (nDamageMod != 0) {
-            pEffect->m_effectAmount += nDamageMod * (pEffect->m_effectAmount + pEffect->m_numDice * pEffect->m_diceSize / 2) / 100;
+            // exe divides the product signed: imul ecx,eax then magic
+            // 0x51EB851F / sar edx,5 / shr eax,0x1F fixup (0x5861FF-0x586211).
+            // m_numDice * m_diceSize is unsigned in ours, so cast the product
+            // back to int or a negative stat mod wraps instead of subtracting.
+            pEffect->m_effectAmount +=
+                (int)(nDamageMod * (pEffect->m_effectAmount + pEffect->m_numDice * pEffect->m_diceSize / 2)) / 100;
         }
     }
 }

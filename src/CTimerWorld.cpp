@@ -122,9 +122,10 @@ void CTimerWorld::AdvanceCurrentTime(ULONG gameTime)
 
             if (g_pChitin->cNetwork.GetSessionOpen() == TRUE && g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
                 g_pBaldurChitin->m_cBaldurMessage.TimeSynchBroadcast(m_gameTime, true);
-                CheckForTriggerEventPast();
-                g_pBaldurChitin->m_pEngineWorld->CompressTime(gameTime);
             }
+
+            CheckForTriggerEventPast();
+            g_pBaldurChitin->m_pEngineWorld->CompressTime(deltaTime);
         } else {
             g_pBaldurChitin->m_cBaldurMessage.TimeChangeToServer(deltaTime);
         }
@@ -140,9 +141,10 @@ void CTimerWorld::AddCurrentTime(ULONG gameTime)
 
             if (g_pChitin->cNetwork.GetSessionOpen() == TRUE && g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
                 g_pBaldurChitin->m_cBaldurMessage.TimeSynchBroadcast(m_gameTime, true);
-                CheckForTriggerEventPast();
-                g_pBaldurChitin->m_pEngineWorld->CompressTime(gameTime);
             }
+
+            CheckForTriggerEventPast();
+            g_pBaldurChitin->m_pEngineWorld->CompressTime(gameTime);
         } else {
             g_pBaldurChitin->m_cBaldurMessage.TimeChangeToServer(gameTime);
         }
@@ -221,7 +223,7 @@ void CTimerWorld::CheckForTriggerEventPast()
                 if (time >= TIME_APPROACHING_DUSK) {
                     pActiveArea->SetApproachingDusk();
                 }
-            } else if (time >= TIME_NIGHT && time < TIME_DAWN) {
+            } else if (time >= TIME_NIGHT || time < TIME_DAWN) {
                 pActiveArea->SetNight();
                 m_nLastPercentage = -1;
 

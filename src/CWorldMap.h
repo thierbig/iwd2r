@@ -36,7 +36,7 @@ public:
     CWorldMapHeader m_cHeader;
     /* 0010 */ CWorldMapData* m_pData;
     /* 0014 */ CWorldMapArea** m_ppAreas;
-    CWorldMapLinks** m_ppLinks;
+    /* 0018 */ CWorldMapLinks** m_ppLinks;
 };
 
 class CWorldMapFile : public CResHelper<CResWorldMap, 1015> {

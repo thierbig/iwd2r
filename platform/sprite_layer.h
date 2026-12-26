@@ -1,0 +1,96 @@
+// Smooth creatures (Program Options/Smooth Creatures=1, an iwd2r option, off
+// by default): the creatures of the world view at more than the engine's own
+// resolution, for World Scale 2 and up.
+//
+// The engine composes a creature (its body, weapon, shield, helmet, colour
+// ranges, tints and the walls in front of it) in the FX surface and copies
+// that onto the back buffer in one blit (CInfinity::FXBltFrom). The capture
+// (src/render/smooth_creatures) hands the layer the back buffer's rectangle
+// before and after that blit. What changed is the creature. The layer scales
+// it with EPX/Scale2x, the rule the HD pack's creature baseline uses
+// (iwd2r-hd-pack pipeline/sprite_baseline.py), run on the final colours
+// instead of the palette indices, and keeps the finer pixels beside the
+// frame. The frame itself is never changed.
+//
+// When the frame is presented, a frame pixel shows its finer pixels only
+// while it still holds the colour the creature's blit left there. Whatever
+// was drawn over it later (another creature, a spell, fog, a panel, the
+// pointer) changed the colour, and that pixel is shown as the frame has it.
+#pragma once
+
+#include "compat/win_types.h"
+#include "platform/creature_pack.h"
+#include "platform/map_layer.h"
+#include "platform/text_overlay.h"
+
+#include <cstdint>
+#include <vector>
+
+namespace platform::sprites {
+
+// One EPX/Scale2x pass over w x h keys: out is 2w x 2h. Outside is key 0.
+void Epx(const std::vector<uint32_t>& in, int w, int h, std::vector<uint32_t>* out);
+
+class Layer {
+public:
+    // Finer pixels per frame pixel and axis: 2 or 4 (4 is two EPX passes);
+    // 0 at World Scale 1, where the option cannot be switched on.
+    explicit Layer(int factor = 2);
+    void SetFactor(int factor);
+    int Factor() const { return m_factor; }
+    // A new world frame: forgets every creature.
+    void BeginFrame();
+    // The HD map under the creatures (may be null): what shows behind them,
+    // and what Compose draws first.
+    void SetMap(const map_layer::Layer* map) { m_map = map; }
+    // One creature: rect in frame pixels (inside frameW x frameH), its
+    // pixels before and after the blit, row by row (XRGB8888, X ignored).
+    void Add(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
+    // The same creature from the pack: Factor() * Factor() paints per pixel of
+    // rect and which pixels may show it (creature_pack::Fine and Visible).
+    void AddPainted(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
+        const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine);
+    // Draws what still shows of the layer over the frame into an overlay of
+    // outW x outH, and text (may be null) over it. True when any creature
+    // pixel was drawn.
+    bool Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,
+        int outW, int outH, const text::Overlay* text, const RECT& textDrawn);
+    const text::Overlay& Result() const { return m_overlay; }
+
+private:
+    void Fit(int frameW, int frameH);
+    // Whether finer pixels are behind frame pixel p, which holds was: an
+    // earlier creature's, left where they are, or the map's, put there.
+    bool Behind(size_t p, uint32_t was);
+
+    const map_layer::Layer* m_map = nullptr;
+    int m_factor;
+    int m_w = 0;
+    int m_h = 0;
+    uint32_t m_stamp = 1;
+    std::vector<uint32_t> m_stamps; // the frame a pixel's entry belongs to
+    std::vector<uint32_t> m_expected; // the colour the blit left in it
+    std::vector<uint32_t> m_fine; // factor x factor colours per frame pixel
+    std::vector<uint32_t> m_touched; // the frame pixels with an entry
+    text::Overlay m_overlay;
+    RECT m_drawn = {};
+};
+
+// The world view's layer (one per process, for the main thread only).
+Layer& WorldLayer();
+
+// The option, and the Ctrl+Shift+C hotkey. Toggle returns the new state (off
+// with factor 0).
+void SetEnabled(bool enabled);
+bool Enabled();
+// Enabled, and this is the thread that set it, the main thread: a save's
+// picture is drawn on the AI thread (CInfGame::SynchronousUpdate) and must not
+// touch the layer the main thread may be showing.
+bool Drawing();
+bool Toggle();
+
+// The factor for a World Scale: 2 at 2, 4 above. 0 at 1, where a frame
+// pixel is one screen pixel and there is nothing finer to show.
+int FactorFor(int worldScale);
+
+}

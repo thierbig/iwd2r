@@ -32,7 +32,7 @@ void* CResCRE::Demand()
 BOOL CResCRE::Parse(void* pData)
 {
     if (pData == NULL) {
-        return FALSE;
+        return m_bParsed;
     }
 
     CREATURE_HEADER* header = reinterpret_cast<CREATURE_HEADER*>(pData);
@@ -46,7 +46,7 @@ BOOL CResCRE::Parse(void* pData)
         && memcmp(&(header->nFileVersion), "V2.0", 4) != 0) {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\BalDataTypes.cpp
         // __LINE__: 1981
-        UTIL_ASSERT_MSG(FALSE, CString("Creature file version isn't ") + CString("V2.2") + CString(": ") + CString(reinterpret_cast<const char*>(m_pDimmKeyTableEntry->resRef.GetResRef()), RESREF_SIZE) + CString(".CRE"));
+        UTIL_ASSERT_MSG(FALSE, CString("Creature file version isn't ") + CString("CRE V2.2") + CString(": ") + CString(reinterpret_cast<const char*>(m_pDimmKeyTableEntry->resRef.GetResRef()), RESREF_SIZE) + CString(".CRE"));
     }
 
     m_bParsed = TRUE;

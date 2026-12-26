@@ -404,13 +404,21 @@ void CScreenSinglePlayer::OnKeyDown(SHORT nKeysFlags)
                     if (GetTopPopup() != NULL) {
                         OnCancelButtonClick();
                     } else {
-                        if (field_45C != 1 && field_45C != 2) {
+                        // 1 is the party screen of a new game: there is no
+                        // world to go back to yet, and nothing happens
+                        // (0x660C2D).
+                        switch (field_45C) {
+                        case 1:
+                            break;
+                        case 2:
+                            SelectEngine(g_pBaldurChitin->m_pEngineWorld);
+                            break;
+                        default:
                             // __FILE__: C:\Projects\Icewind2\src\Baldur\infscreensingleplayer.cpp
                             // __LINE__: 2626
                             UTIL_ASSERT(FALSE);
+                            break;
                         }
-
-                        SelectEngine(g_pBaldurChitin->m_pEngineWorld);
                     }
                     break;
                 case VK_SNAPSHOT:
@@ -431,11 +439,6 @@ void CScreenSinglePlayer::TimerAsynchronousUpdate()
 
     CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
     renderLock.Lock(INFINITE);
-
-    if (pPanel != NULL) {
-        // NOTE: Uninline.
-        UpdatePopupPanel(pPanel->m_nID);
-    }
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
@@ -525,7 +528,7 @@ void CScreenSinglePlayer::TimerAsynchronousUpdate()
                                 pMessage,
                                 dwSize);
 
-                            delete pMessage;
+                            delete[] pMessage;
 
                             bFinished = TRUE;
                             bFinishedCharacter = TRUE;
@@ -955,6 +958,10 @@ void CScreenSinglePlayer::OnCancelButtonClick()
         // NOTE: Uninline.
         OnLogoutButtonClick();
         break;
+    default:
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\infscreensingleplayer.cpp
+        // __LINE__: 1587
+        UTIL_ASSERT(FALSE);
     }
 
     renderLock.Unlock();
@@ -1217,8 +1224,8 @@ void CScreenSinglePlayer::UpdateMainPanelCharacter(CUIPanel* pPanel, INT nCharac
         pButton->SetActive(bModifyCharacterActive);
         pButton->SetInactiveRender(bModifyCharacterActive);
 
-        pLabel->SetActive(bModifyCharacterActive);
-        pLabel->SetInactiveRender(bModifyCharacterActive);
+        pLabel->SetActive(!bModifyCharacterActive);
+        pLabel->SetInactiveRender(!bModifyCharacterActive);
 
         if (bModifyCharacterActive) {
             if (bSlotFree) {
@@ -1249,7 +1256,7 @@ void CScreenSinglePlayer::UpdateMainPanelCharacter(CUIPanel* pPanel, INT nCharac
             pPanel->InvalidateRect(&rButtonFrame);
 
             CRect rLabelFrame(pPanel->m_ptOrigin + pLabel->m_ptOrigin,
-                pButton->m_size);
+                pLabel->m_size);
             pPanel->InvalidateRect(&rLabelFrame);
         }
     } else {
@@ -1439,7 +1446,7 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                         dwSize);
                     if (pData != NULL) {
                         pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                         v2++;
                     }
 
@@ -1457,10 +1464,10 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                 }
 
                 if (nPlayerCount > 1) {
-                    while (v2 > 0) {
+                    while (v1 > 0) {
                         g_pChitin->m_bDisplayStale = TRUE;
                         Sleep(60);
-                        v2--;
+                        v1--;
                     }
                 }
 
@@ -1521,7 +1528,7 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                         }
 
                         pMessage->OnProgressBarStatus(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                     }
 
                     pData = pMessage->PollSpecificMessageType(CBaldurMessage::MSG_TYPE_RESOURCE,
@@ -1530,7 +1537,7 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                         dwSize);
                     if (pData != NULL) {
                         pMessage->OnResourceDemanded(nMsgFrom, pData, dwSize);
-                        delete pData;
+                        delete[] pData;
                     }
 
                     g_pChitin->m_bDisplayStale = TRUE;
@@ -1605,7 +1612,7 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                             }
 
                             pMessage->OnProgressBarStatus(nMsgFrom, pData, dwSize);
-                            delete pData;
+                            delete[] pData;
                         }
 
                         g_pChitin->m_bDisplayStale = TRUE;
@@ -1630,7 +1637,7 @@ void CScreenSinglePlayer::OnMainDoneButtonClick()
                     }
 
                     pMessage->OnProgressBarStatus(nMsgFrom, pData, dwSize);
-                    delete pData;
+                    delete[] pData;
                 }
 
                 g_pChitin->m_bDisplayStale = TRUE;
@@ -1840,7 +1847,7 @@ void CScreenSinglePlayer::ResetErrorPanel(CUIPanel* pPanel)
 
     strRes.cSound.SetChannel(0, 0);
     strRes.cSound.SetFireForget(TRUE);
-    strRes.cSound.Play(TRUE);
+    strRes.cSound.Play(FALSE);
 
     CUIControlTextDisplay* pText = static_cast<CUIControlTextDisplay*>(pPanel->GetControl(0));
 
@@ -2182,7 +2189,9 @@ void CScreenSinglePlayer::ResetViewCharacterPanel(CUIPanel* pPanel)
             UpdateText(pTextLeft,
                 "%s: %s",
                 (LPCSTR)FetchString(1049), // "Alignment"
-                (LPCSTR)sRace);
+                (LPCSTR)sAlignment);
+
+            UpdateText(pTextLeft, "");
 
             // NOTE: Uninline.
             UpdateExperience(pTextLeft, pSprite);
@@ -2364,12 +2373,16 @@ BOOL CScreenSinglePlayer::IsPortraitButtonClickable(INT nCharacterSlot)
 
     return !pSettings->m_bFirstConnected
         && bSlotFull
-        && pSettings->m_bArbitrationLockStatus;
+        && pSettings->m_bArbitrationLockAllowInput;
 }
 
 // 0x665340
 void CScreenSinglePlayer::OnPortraitButtonClick(INT nButton)
 {
+    if (!IsPortraitButtonClickable(nButton)) {
+        return;
+    }
+
     CSingleLock renderLock(&(GetManager()->field_36), FALSE);
     renderLock.Lock(INFINITE);
 
@@ -2520,8 +2533,8 @@ void CUIControlButtonSinglePlayerPortrait::SetPortrait(const CResRef& resRef)
 {
     if (m_portraitResRef != resRef) {
         m_portraitResRef = resRef;
-        InvalidateRect();
     }
+    InvalidateRect();
 }
 
 // 0x665AE0
@@ -2741,7 +2754,7 @@ void CUIControlButtonSinglePlayerModifyCharacterCreate::OnLButtonClick(CPoint pt
                     CBaldurMessage::MSG_SUBTYPE_MPSETTINGS_FULLSET,
                     dwSize);
                 g_pBaldurChitin->GetBaldurMessage()->OnSettingsFullSet(nHostPlayer, pData, dwSize);
-                delete pData;
+                delete[] pData;
             }
 
             if (g_pChitin->cNetwork.GetSessionOpen() != TRUE) {
@@ -2847,7 +2860,7 @@ void CUIControlButtonSinglePlayerModifyCharacterDelete::OnLButtonClick(CPoint pt
                     CBaldurMessage::MSG_SUBTYPE_MPSETTINGS_FULLSET,
                     dwSize);
                 g_pBaldurChitin->GetBaldurMessage()->OnSettingsFullSet(nHostPlayer, pData, dwSize);
-                delete pData;
+                delete[] pData;
             }
 
             if (g_pChitin->cNetwork.GetSessionOpen() != TRUE) {
@@ -3103,7 +3116,7 @@ CUIControlButtonSinglePlayerPartyModify::~CUIControlButtonSinglePlayerPartyModif
 {
 }
 
-// 0x667810
+// 0x6679C0
 void CUIControlButtonSinglePlayerPartyModify::OnLButtonClick(CPoint pt)
 {
     CScreenSinglePlayer* pSinglePlayer = g_pBaldurChitin->m_pEngineSinglePlayer;

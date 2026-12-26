@@ -1,9 +1,65 @@
 #include "CDimm.h"
 
+#include "AtomicAdd.h"
 #include "CChitin.h"
 #include "CRes.h"
 #include "CResFile.h"
 #include "CUtil.h"
+
+// The order of the resource locks (g_pChitin's), outermost first:
+//   field_314  the key table, and every free of a resource's data
+//   field_2FC  the lists, dwFlags and the request counts
+//   field_32C  the read under way
+//   field_35C  the files' reference counts
+// Any of them may be skipped, none may be taken while a later one is held.
+// Every caller of ServiceRequest and PartialServiceRequest holds field_314:
+// Alloc, inside, frees other resources while it holds field_2FC.
+// CRes::OnResourceServiced and OnResourceFreed run under field_2FC: an override
+// must not take any other lock.
+
+// iwd2r: keeps a resource's file open while the resource server reads it. The
+// caller of CancelRequest closes the file of the last request, and the server
+// may be reading that request's data. A demand holds its own count already.
+class CResFileInUse {
+public:
+    CResFileInUse(CResFile* pResFile)
+        : m_pResFile(pResFile)
+        , m_bInUse(FALSE)
+    {
+        if (m_pResFile != NULL) {
+            EnterCriticalSection(&(g_pChitin->field_35C));
+            if (m_pResFile->m_nRefCount > 0) {
+                m_pResFile->m_nRefCount++;
+                m_bInUse = TRUE;
+            }
+            LeaveCriticalSection(&(g_pChitin->field_35C));
+        }
+    }
+
+    ~CResFileInUse()
+    {
+        if (m_bInUse) {
+            EnterCriticalSection(&(g_pChitin->field_35C));
+            if (m_pResFile->m_nRefCount > 1) {
+                m_pResFile->m_nRefCount--;
+            } else {
+                m_pResFile->CloseFile();
+                m_pResFile->m_nRefCount = 0;
+            }
+            LeaveCriticalSection(&(g_pChitin->field_35C));
+        }
+    }
+
+    // The last request was cancelled: the file is closed or about to be.
+    BOOL IsGone() const { return m_pResFile != NULL && !m_bInUse; }
+
+private:
+    CResFileInUse(const CResFileInUse&);
+    CResFileInUse& operator=(const CResFileInUse&);
+
+    CResFile* m_pResFile;
+    BOOL m_bInUse;
+};
 
 // #binary-identical
 // 0x781E60
@@ -46,6 +102,15 @@ CDimm::CDimm()
 CDimm::~CDimm()
 {
     m_lDirectories.RemoveAll();
+
+    // DEVIATION: the exe frees the key table's m_pResFileNameEntries
+    // (0x7820D4) and then runs ~CResCache, which clears a flag in that freed
+    // table for every cached file. Emptying the cache first avoids the
+    // use-after-free; the flags die with the table either way.
+    if (!cResCache.m_lEntries.IsEmpty()) {
+        cResCache.RemoveAllEntries();
+    }
+
     // The free of m_cKeyTable.m_pResFileNameEntries (+0x250) belongs to
     // ~CDimmKeyTable and is emitted at the member-dtor slot: after
     // m_lDirectories, before cResCache.
@@ -83,7 +148,11 @@ BOOL CDimm::AddToDirectoryList(const CString& sDirName, BOOL bRescan)
                 // is called on global obtained via `CChitin`, while subsequent
                 // call to `RescanDirectoryNumberAndName` is called on `this`.
                 if (g_pChitin->cDimm.GetElementInDirectoryList(index, v3) == TRUE) {
+                    // DEVIATION: the exe rescans without the lock here;
+                    // the drawing may be looking a key up, see GetResObject.
+                    EnterCriticalSection(&(g_pChitin->field_314));
                     m_cKeyTable.RescanDirectoryNumberAndName(index, v3);
+                    LeaveCriticalSection(&(g_pChitin->field_314));
                 }
             }
         }
@@ -114,7 +183,10 @@ BOOL CDimm::AddTemporaryKey(const CString& sDirName, CResRef cResRef, USHORT nTy
     // __LINE__: 249
     UTIL_ASSERT(dirValue != DIMM_NOT_IN_DIRECTORY_LIST);
 
-    m_cKeyTable.AddKey(cResRef, nType, ~dirValue << 20);
+    // DEVIATION: see AddToDirectoryList; no lock in the exe.
+    EnterCriticalSection(&(g_pChitin->field_314));
+    m_cKeyTable.AddKey(cResRef, nType, static_cast<DWORD>(~dirValue) << 20);
+    LeaveCriticalSection(&(g_pChitin->field_314));
 
     m_bTemporaryKeyAdd = TRUE;
 
@@ -128,6 +200,9 @@ BOOL CDimm::RemoveTemporaryKey(const CString& sDirName, CResRef cResRef, USHORT 
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChDimm.cpp
     // __LINE__: 285
     UTIL_ASSERT(m_bTemporaryKeyAdd == TRUE);
+
+    // DEVIATION: see AddToDirectoryList; no lock in the exe.
+    EnterCriticalSection(&(g_pChitin->field_314));
 
     CDimmKeyTableEntry* pKey = m_cKeyTable.FindKey(cResRef, nType, 1);
 
@@ -143,6 +218,9 @@ BOOL CDimm::RemoveTemporaryKey(const CString& sDirName, CResRef cResRef, USHORT 
     pKey->field_10 = 0;
     pKey->nResType = -1;
     pKey->bUpdated = 0;
+
+    LeaveCriticalSection(&(g_pChitin->field_314));
+
     if (m_bTemporaryDirAdd == TRUE) {
         m_bTemporaryDirAdd = FALSE;
         RemoveFromDirectoryList(sDirName, 0);
@@ -156,11 +234,12 @@ BOOL CDimm::RemoveTemporaryKey(const CString& sDirName, CResRef cResRef, USHORT 
 // 0x782550
 int CDimm::CancelRequest(CRes* pRes)
 {
+    // DEVIATION: the exe counts and tests outside the lock; see Request.
+    EnterCriticalSection(&(g_pChitin->field_2FC));
+
     if (pRes->field_44 > 0) {
         pRes->field_44--;
         if (pRes->field_44 == 0 && pRes->field_40 == 0) {
-            EnterCriticalSection(&(g_pChitin->field_2FC));
-
             if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x08) == 0) {
                 if (pRes->m_pCurrentList != NULL) {
                     pRes->m_pCurrentList->RemoveAt(pRes->m_pCurrentListPos);
@@ -174,9 +253,9 @@ int CDimm::CancelRequest(CRes* pRes)
                     pRes->dwFlags |= CRes::Flags::RES_FLAG_0x08;
                 }
             }
-
-            LeaveCriticalSection(&(g_pChitin->field_2FC));
         }
+
+        LeaveCriticalSection(&(g_pChitin->field_2FC));
 
         if ((pRes->m_nID >> 20) < m_nResFiles && (pRes->m_nID & 0xFFF00000) < 0xFC000000) {
             CResFile* pResFile = m_ppResFiles[pRes->m_nID >> 20];
@@ -194,6 +273,8 @@ int CDimm::CancelRequest(CRes* pRes)
         }
     } else {
         pRes->field_44 = 0;
+
+        LeaveCriticalSection(&(g_pChitin->field_2FC));
     }
 
     return 0;
@@ -475,7 +556,9 @@ void* CDimm::Demand(CRes* pRes)
 // 0x783E00
 void* CDimm::InternalDemand(CRes* pRes)
 {
-    pRes->field_40++;
+    // DEVIATION: a plain inc in the exe. Both threads demand and release the
+    // same resource, and a lost count frees data still in use.
+    AtomicAdd(pRes->field_40, 1);
     field_8++;
     field_4 = 1;
 
@@ -500,21 +583,11 @@ void* CDimm::InternalDemand(CRes* pRes)
         LeaveCriticalSection(&(g_pChitin->field_35C));
     }
 
-    if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) != 0
-        && pRes != field_CE
-        && (pRes->dwFlags & CRes::Flags::RES_FLAG_0x10) != 0) {
-        if (pRes != NULL) {
-            if ((pRes->dwFlags & (CRes::Flags::RES_FLAG_0x20 | CRes::Flags::RES_FLAG_0x40)) == 0) {
-                pRes->dwFlags |= CRes::Flags::RES_FLAG_0x20;
-            }
-        }
-
-        if (pRes->field_40 == 1) {
-            field_29C += pRes->nSize;
-        }
-
-        return pRes->m_pData;
-    }
+    // DEVIATION: the exe first answers for a resource that is already loaded
+    // here (0x783EF9-0x783F34), before it takes the lock. The other thread
+    // frees unused data while it holds that lock, so it could free this
+    // resource between our test and our use of it. Ours leaves the loaded
+    // resource to the same steps below, under the lock.
 
     EnterCriticalSection(&(g_pChitin->field_314));
 
@@ -552,15 +625,19 @@ void* CDimm::InternalDemand(CRes* pRes)
         field_4 = 0;
         LeaveCriticalSection(&(g_pChitin->field_314));
 
+        // DEVIATION: no lock in the exe here, unlike the two other branches:
+        // the resource server changes dwFlags at the same time.
+        EnterCriticalSection(&(g_pChitin->field_2FC));
         if (pRes != NULL) {
             if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) != 0
                 && (pRes->dwFlags & (CRes::Flags::RES_FLAG_0x20 | CRes::Flags::RES_FLAG_0x40)) == 0) {
                 pRes->dwFlags |= CRes::Flags::RES_FLAG_0x20;
-                pRes->OnResourceFreed();
+                pRes->OnResourceServiced();
                 pRes->dwFlags &= ~CRes::Flags::RES_FLAG_0x20;
                 pRes->dwFlags |= CRes::Flags::RES_FLAG_0x40;
             }
         }
+        LeaveCriticalSection(&(g_pChitin->field_2FC));
 
         if (pRes->field_40 == 1) {
             field_29C += pRes->nSize;
@@ -613,7 +690,7 @@ void CDimm::DestroyKeyTable()
             m_ppResFiles[k] = NULL;
         }
 
-        delete m_ppResFiles;
+        free(m_ppResFiles);
         m_ppResFiles = NULL;
         m_nResFiles = 0;
     }
@@ -637,7 +714,7 @@ BOOL CDimm::DirectoryCopyFiles(const CString& sSource, const CString& sDest)
         sResolvedDest = sDest;
     }
 
-    if (!WriteSetUp(sResolvedDest + "foo.bar", sTemp)) {
+    if (!WriteSetUp(sDest + "foo.bar", sTemp)) {
         return FALSE;
     }
 
@@ -873,6 +950,7 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
     BYTE* pDest = NULL;
     BYTE* pSrc = NULL;
     DWORD nMaxDestSize = 0;
+    DWORD nMaxSrcSize = 0;
 
     sSaveFileName = sSaveDir;
     if (sSaveFileName.ReverseFind('\\') == sSaveFileName.GetLength() - 1) {
@@ -911,8 +989,8 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
     do {
         if ((findFileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != FILE_ATTRIBUTE_DIRECTORY) {
             sFileName = findFileData.cFileName;
-            if (sFileName != sSaveFileName
-                && sFileName != sMainSaveFileName
+            if (sFileName.CompareNoCase(sSaveFileName) != 0
+                && sFileName.CompareNoCase(sMainSaveFileName) != 0
                 && strnicmp(findFileData.cFileName, "ICEWIND2.GAM", 10) != 0
                 && strnicmp(sFileName.Right(3), "BMP", 3) != 0
                 && strnicmp(findFileData.cFileName, "WORLDMAP.WMP", 12) != 0
@@ -951,28 +1029,45 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
     BOOL bResult = TRUE;
 
     while (input.GetPosition() < input.GetLength()) {
-        DWORD nFileNameLength;
+        // DEVIATION: the exe trusts the lengths in the file. Ours stops, as it
+        // does for bad data, when one is more than what is left of the file.
+        DWORD nFileNameLength = 0;
         input.Read(&nFileNameLength, 4);
+        if (nFileNameLength > input.GetLength() - input.GetPosition()) {
+            bResult = FALSE;
+            break;
+        }
         input.Read(sFileName.GetBuffer(nFileNameLength), nFileNameLength);
         sFileName.ReleaseBuffer();
 
         if (output.Open(sResolvedTempDir + sFileName, CFile::OpenFlags::modeWrite | CFile::OpenFlags::typeBinary | CFile::OpenFlags::shareExclusive | CFile::OpenFlags::modeCreate, NULL)) {
-            DWORD nDestSize;
+            DWORD nDestSize = 0;
             input.Read(&nDestSize, 4);
 
-            DWORD nSrcSize;
+            DWORD nSrcSize = 0;
             input.Read(&nSrcSize, 4);
 
-            if (nDestSize > nMaxDestSize) {
+            if (nSrcSize > input.GetLength() - input.GetPosition()) {
+                bResult = FALSE;
+
+                output.Close();
+                break;
+            }
+
+            // DEVIATION: the exe looks at the unpacked size only (0x7857F5): it
+            // reads an empty first member to NULL, and a packed form larger
+            // than the buffer past its end.
+            if (pDest == NULL || nDestSize > nMaxDestSize || nSrcSize > nMaxSrcSize) {
                 if (pDest != NULL) {
-                    delete pDest;
+                    delete[] pDest;
                 }
 
                 if (pSrc != NULL) {
-                    delete pSrc;
+                    delete[] pSrc;
                 }
 
-                nMaxDestSize = max(nDestSize, 65536);
+                nMaxDestSize = max(max(nDestSize, nMaxDestSize), 65535);
+                nMaxSrcSize = max(nMaxDestSize, nSrcSize);
 
                 pDest = new BYTE[nMaxDestSize];
                 if (pDest == NULL) {
@@ -982,7 +1077,7 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
                     break;
                 }
 
-                pSrc = new BYTE[max(nMaxDestSize, nSrcSize)];
+                pSrc = new BYTE[nMaxSrcSize];
                 if (pSrc == NULL) {
                     bResult = FALSE;
 
@@ -1008,7 +1103,7 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
                 }
 
                 if (pDest != NULL) {
-                    delete pDest;
+                    delete[] pDest;
                 }
 
                 nMaxDestSize *= 2;
@@ -1035,10 +1130,11 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
                 }
 
                 if (pSrc != NULL) {
-                    delete pSrc;
+                    delete[] pSrc;
                 }
 
-                pSrc = new BYTE[max(nMaxDestSize, nSrcSize)];
+                nMaxSrcSize = max(nMaxDestSize, nSrcSize);
+                pSrc = new BYTE[nMaxSrcSize];
                 if (pSrc == NULL) {
                     bResult = FALSE;
 
@@ -1057,11 +1153,11 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
     }
 
     if (pDest != NULL) {
-        delete pDest;
+        delete[] pDest;
     }
 
     if (pSrc != NULL) {
-        delete pSrc;
+        delete[] pSrc;
     }
 
     input.Close();
@@ -1080,6 +1176,11 @@ BOOL CDimm::UncompressDirectory(const CString& sTempDir, const CString& sSaveDir
 // 0x785C10
 int CDimm::Dump(CRes* pRes, int a2, int a3)
 {
+    // DEVIATION: the exe takes the lists' lock only. InternalDemand hands out
+    // m_pData under the key table lock, and Update looks at a resource it is
+    // about to load under it.
+    EnterCriticalSection(&(g_pChitin->field_314));
+
     if (pRes->field_40 > 0 && pRes->m_pCurrentList == NULL) {
         pRes->field_40 = 0;
     }
@@ -1236,6 +1337,7 @@ int CDimm::Dump(CRes* pRes, int a2, int a3)
     }
 
     LeaveCriticalSection(&(g_pChitin->field_2FC));
+    LeaveCriticalSection(&(g_pChitin->field_314));
 
     return 0;
 }
@@ -1314,7 +1416,7 @@ int CDimm::FindDirectoryInDirectoryList(const CString& sDirName)
 }
 
 // 0x786180
-BOOL CDimm::FindFileInDirectoryList(const CString& sDirName, CString& sFileName)
+BOOL CDimm::FindFileInDirectoryList(const CString& sFileName, CString& sDirName)
 {
     CFileFind fileFind;
     CString v1;
@@ -1322,8 +1424,8 @@ BOOL CDimm::FindFileInDirectoryList(const CString& sDirName, CString& sFileName)
     POSITION pos = m_lDirectories.GetHeadPosition();
     while (pos != NULL) {
         v1 = m_lDirectories.GetAt(pos);
-        if (fileFind.FindFile(sDirName + v1)) {
-            sFileName = v1;
+        if (fileFind.FindFile(v1 + sFileName)) {
+            sDirName = v1;
             return TRUE;
         }
 
@@ -1482,8 +1584,9 @@ BOOL CDimm::GetResFileName(UINT nIndex, CString& sResFileName, WORD& nDrive, BOO
         }
 
         if (nDriveCandidate != 0) {
-            if (!g_pChitin->lAliases.ResolveFileName(sDrive + "\\" + sFileName, sResolvedFileName)) {
-                sResolvedFileName = sFileName;
+            CString sTemp = sDrive + "\\" + sFileName;
+            if (!g_pChitin->lAliases.ResolveFileName(sTemp, sResolvedFileName)) {
+                sResolvedFileName = sTemp;
             }
 
             if (fileFind.FindFile(sResolvedFileName)) {
@@ -1528,6 +1631,10 @@ BOOL CDimm::GetResFileName(UINT nIndex, CString& sResFileName, WORD& nDrive, BOO
             case 16:
                 sDrive = "cd3:";
                 break;
+            default:
+                // __FILE__: C:\Projects\Icewind2\src\chitin\ChDimm.cpp
+                // __LINE__: 3478
+                UTIL_ASSERT(FALSE);
             }
         }
     }
@@ -1628,36 +1735,50 @@ INT CDimm::GetResNumber(RESID nResID, CResRef resRef, USHORT nResType)
 // 0x786DF0
 CRes* CDimm::GetResObject(const CResRef& cResRef, USHORT nResType, BOOL bWarningIfMissing)
 {
+    // DEVIATION: the exe takes no lock here nor in ReleaseResObject. Both
+    // threads get and release the same resource: one thread's last release
+    // deleted it while the other had just been given it. This is the lock
+    // the key table is rescanned under.
+    EnterCriticalSection(&(g_pChitin->field_314));
+
     CDimmKeyTableEntry* pKey = m_cKeyTable.FindKey(cResRef, nResType, bWarningIfMissing);
     if (pKey == NULL) {
+        LeaveCriticalSection(&(g_pChitin->field_314));
         return NULL;
     }
 
-    if (pKey->pRes != NULL) {
+    CRes* pRes = pKey->pRes;
+    if (pRes != NULL) {
         pKey->field_10++;
-        return pKey->pRes;
+        LeaveCriticalSection(&(g_pChitin->field_314));
+        return pRes;
     }
 
-    pKey->pRes = g_pChitin->AllocResObject(nResType);
-    if (pKey->pRes == NULL) {
+    pRes = g_pChitin->AllocResObject(nResType);
+    pKey->pRes = pRes;
+    if (pRes == NULL) {
+        LeaveCriticalSection(&(g_pChitin->field_314));
         return NULL;
     }
 
-    pKey->pRes->SetID(pKey->nID);
-    pKey->pRes->m_pDimmKeyTableEntry = pKey;
+    pRes->SetID(pKey->nID);
+    pRes->m_pDimmKeyTableEntry = pKey;
     pKey->field_10++;
-    return pKey->pRes;
+    LeaveCriticalSection(&(g_pChitin->field_314));
+    return pRes;
 }
 
 // 0x786E50
 RESID CDimm::GetResID(CResRef cResRef, USHORT nResType)
 {
+    // DEVIATION: see GetResObject; no lock in the exe. A rescan gives the
+    // entry another id for a moment.
+    EnterCriticalSection(&(g_pChitin->field_314));
     CDimmKeyTableEntry* pKey = m_cKeyTable.FindKey(cResRef, nResType, TRUE);
-    if (pKey != NULL) {
-        return pKey->nID;
-    }
+    RESID nID = pKey != NULL ? pKey->nID : -1;
+    LeaveCriticalSection(&(g_pChitin->field_314));
 
-    return -1;
+    return nID;
 }
 
 // #guess
@@ -1856,6 +1977,10 @@ void CDimm::MoveRequests(int nOldPriority, int nNewPriority, int nCount)
     POSITION pos;
     int nRemaining = nCount;
 
+    // DEVIATION: the exe walks the lists without their lock, while the
+    // resource server takes serviced requests off them.
+    EnterCriticalSection(&(g_pChitin->field_2FC));
+
     switch (nOldPriority) {
     case PRIORITY_HIGH:
         pos = m_lRequestedHigh.GetHeadPosition();
@@ -1892,11 +2017,25 @@ void CDimm::MoveRequests(int nOldPriority, int nNewPriority, int nCount)
         // __LINE__: 4365
         UTIL_ASSERT(FALSE);
     }
+
+    LeaveCriticalSection(&(g_pChitin->field_2FC));
 }
 
 // 0x787830
 void CDimm::PartialServiceRequest(CRes* pRes, DWORD nBytesToRead)
 {
+    RESID nFileID = pRes->GetID();
+    CResFileInUse inUse((nFileID >> 20) < m_nResFiles && (nFileID & 0xFFF00000) < 0xFC000000
+            ? m_ppResFiles[nFileID >> 20]
+            : NULL);
+    if (inUse.IsGone()) {
+        // The rest can no longer be read and nobody waits for it. The exe
+        // keeps it as the read under way, which stops all other loading
+        // until something demands it.
+        Dump(pRes, 0, 0);
+        return;
+    }
+
     EnterCriticalSection(&(g_pChitin->field_32C));
 
     if (field_274 != NULL) {
@@ -1945,6 +2084,11 @@ void CDimm::PartialServiceRequest(CRes* pRes, DWORD nBytesToRead)
 void CDimm::ReduceFreedList(UINT a2)
 {
     if (a2 != 0) {
+        // DEVIATION: the exe takes the lists' lock only. A demand counts itself
+        // first and then takes the key table lock to look at the data: with
+        // that lock held here it is either counted, so we leave the data
+        // alone, or it finds the data gone and loads it again.
+        EnterCriticalSection(&(g_pChitin->field_314));
         EnterCriticalSection(&(g_pChitin->field_2FC));
 
         POSITION pos = m_lFreed.GetHeadPosition();
@@ -1963,6 +2107,7 @@ void CDimm::ReduceFreedList(UINT a2)
         }
 
         LeaveCriticalSection(&(g_pChitin->field_2FC));
+        LeaveCriticalSection(&(g_pChitin->field_314));
     }
 }
 
@@ -1972,6 +2117,8 @@ BOOL CDimm::ReduceServicedList()
 {
     POSITION pos;
 
+    // DEVIATION: see ReduceFreedList.
+    EnterCriticalSection(&(g_pChitin->field_314));
     EnterCriticalSection(&(g_pChitin->field_2FC));
 
     ReduceFreedList(1200000);
@@ -2009,6 +2156,7 @@ BOOL CDimm::ReduceServicedList()
     }
 
     LeaveCriticalSection(&(g_pChitin->field_2FC));
+    LeaveCriticalSection(&(g_pChitin->field_314));
 
     // NOTE: Uninline.
     return !MemoryAlmostFull();
@@ -2018,7 +2166,8 @@ BOOL CDimm::ReduceServicedList()
 // 0x787BA0
 int CDimm::Release(CRes* pRes)
 {
-    pRes->field_40 -= 1;
+    // DEVIATION: a plain dec in the exe; see InternalDemand.
+    AtomicAdd(pRes->field_40, -1);
 
     if (pRes->field_40 == 0) {
         field_29C -= pRes->nSize;
@@ -2028,7 +2177,10 @@ int CDimm::Release(CRes* pRes)
         if (pRes->field_44 == 0 && pRes->field_40 == 0) {
             EnterCriticalSection(&(g_pChitin->field_2FC));
 
-            if ((pRes->dwFlags & CRes::RES_FLAG_0x08) == 0) {
+            // DEVIATION: the exe does not look at the counts again here. The
+            // other thread may have asked for the resource meanwhile.
+            if (pRes->field_44 == 0 && pRes->field_40 == 0
+                && (pRes->dwFlags & CRes::RES_FLAG_0x08) == 0) {
                 if (pRes->m_pCurrentList != NULL) {
                     pRes->m_pCurrentList->RemoveAt(pRes->m_pCurrentListPos);
                     pRes->m_pCurrentList = NULL;
@@ -2061,13 +2213,21 @@ int CDimm::Release(CRes* pRes)
 
         return 0;
     } else {
-        pRes->dwFlags &= ~0x100;
+        // DEVIATION: no lock in the exe; see ReduceFreedList. When the other
+        // thread demanded the resource meanwhile, its release does this.
+        EnterCriticalSection(&(g_pChitin->field_314));
 
-        Dump(pRes, 1, 0);
+        if (pRes->field_40 == 0 && (pRes->dwFlags & CRes::RES_FLAG_0x100) != 0) {
+            pRes->dwFlags &= ~0x100;
 
-        if (pRes->m_pDimmKeyTableEntry != NULL) {
-            pRes->SetID(pRes->m_pDimmKeyTableEntry->nID);
+            Dump(pRes, 1, 0);
+
+            if (pRes->m_pDimmKeyTableEntry != NULL) {
+                pRes->SetID(pRes->m_pDimmKeyTableEntry->nID);
+            }
         }
+
+        LeaveCriticalSection(&(g_pChitin->field_314));
 
         return 0;
     }
@@ -2078,6 +2238,9 @@ int CDimm::Release(CRes* pRes)
 void CDimm::ReleaseResObject(CRes* pRes)
 {
     if (pRes != NULL) {
+        // DEVIATION: see GetResObject.
+        EnterCriticalSection(&(g_pChitin->field_314));
+
         CDimmKeyTableEntry* pKey = pRes->m_pDimmKeyTableEntry;
         if (pKey != NULL) {
             pKey->field_10 -= 1;
@@ -2092,6 +2255,8 @@ void CDimm::ReleaseResObject(CRes* pRes)
                 pKey->pRes = NULL;
             }
         }
+
+        LeaveCriticalSection(&(g_pChitin->field_314));
     }
 }
 
@@ -2108,7 +2273,8 @@ BOOL CDimm::RemoveFromDirectoryList(const CString& sDirName, BOOL bRescan)
     POSITION pos = m_lDirectories.GetHeadPosition();
     while (pos != NULL) {
         sCurrentDirName = m_lDirectories.GetAt(pos);
-        if (sResolvedDirName == sCurrentDirName) {
+        // Without case, like AddToDirectoryList (_mbsicmp, 0x787DAF).
+        if (sResolvedDirName.CompareNoCase(sCurrentDirName) == 0) {
             break;
         }
 
@@ -2116,29 +2282,66 @@ BOOL CDimm::RemoveFromDirectoryList(const CString& sDirName, BOOL bRescan)
     }
 
     if (pos == NULL) {
-        return NULL;
+        return FALSE;
     }
+
+    // DEVIATION: the exe takes the lock for the rescan only. Another thread
+    // that loads a file of these directories walks the list under the lock.
+    EnterCriticalSection(&(g_pChitin->field_314));
 
     m_lDirectories.RemoveAt(pos);
 
     if (m_cKeyTable.m_bInitialized) {
         if (bRescan) {
-            EnterCriticalSection(&(g_pChitin->field_314));
             m_cKeyTable.RescanEverything();
-            LeaveCriticalSection(&(g_pChitin->field_314));
         }
     }
 
-    return FALSE;
+    LeaveCriticalSection(&(g_pChitin->field_314));
+
+    // exe 0x787F00 mov eax, 1: TRUE once a directory was found and removed;
+    // the miss exit (0x787DE7 xor eax,eax) is the only FALSE return.
+    return TRUE;
 }
 
 // #binary-identical
 // 0x787F20
 int CDimm::Request(CRes* pRes)
 {
-    if (pRes->field_44 == 0 && pRes->field_40 == 0) {
-        EnterCriticalSection(&(g_pChitin->field_2FC));
+    // DEVIATION: the exe opens the file last. The resource server could then
+    // find the resource on the list with its file still closed.
+    if ((pRes->m_nID >> 20) < m_nResFiles && (pRes->m_nID & 0xFFF00000) < 0xFC000000) {
+        CResFile* pResFile = m_ppResFiles[pRes->m_nID >> 20];
 
+        CResCache* pResCache = &(g_pChitin->cDimm.cResCache);
+        EnterCriticalSection(&(g_pChitin->field_35C));
+        while (pResCache->field_110 == 1) {
+            LeaveCriticalSection(&(g_pChitin->field_35C));
+
+            while (pResCache->field_110 == 1) {
+                SleepEx(50, FALSE);
+            }
+
+            EnterCriticalSection(&(g_pChitin->field_35C));
+        }
+
+        if (pResFile->m_nRefCount <= 0) {
+            pResFile->m_nRefCount = 0;
+            pResFile->OpenFile();
+        }
+
+        pResFile->m_nRefCount += 1;
+
+        LeaveCriticalSection(&(g_pChitin->field_35C));
+    }
+
+    // DEVIATION: the exe tests and counts outside the lock. Both threads ask
+    // for the same resource; when both saw no request yet, it went onto the
+    // list twice, and the first entry could never be taken off again: the
+    // resource server stopped at it for good.
+    EnterCriticalSection(&(g_pChitin->field_2FC));
+
+    if (pRes->field_44 == 0 && pRes->field_40 == 0) {
         if ((pRes->dwFlags & CRes::RES_FLAG_0x08) == CRes::RES_FLAG_0x08) {
             if (pRes->m_pCurrentList != NULL) {
                 pRes->m_pCurrentList->RemoveAt(pRes->m_pCurrentListPos);
@@ -2190,36 +2393,11 @@ int CDimm::Request(CRes* pRes)
                 }
             }
         }
-
-        LeaveCriticalSection(&(g_pChitin->field_2FC));
     }
 
     pRes->field_44 += 1;
 
-    if ((pRes->m_nID >> 20) < m_nResFiles && (pRes->m_nID & 0xFFF00000) < 0xFC000000) {
-        CResFile* pResFile = m_ppResFiles[pRes->m_nID >> 20];
-
-        CResCache* pResCache = &(g_pChitin->cDimm.cResCache);
-        EnterCriticalSection(&(g_pChitin->field_35C));
-        while (pResCache->field_110 == 1) {
-            LeaveCriticalSection(&(g_pChitin->field_35C));
-
-            while (pResCache->field_110 == 1) {
-                SleepEx(50, FALSE);
-            }
-
-            EnterCriticalSection(&(g_pChitin->field_35C));
-        }
-
-        if (pResFile->m_nRefCount <= 0) {
-            pResFile->m_nRefCount = 0;
-            pResFile->OpenFile();
-        }
-
-        pResFile->m_nRefCount += 1;
-
-        LeaveCriticalSection(&(g_pChitin->field_35C));
-    }
+    LeaveCriticalSection(&(g_pChitin->field_2FC));
 
     return 0;
 }
@@ -2389,13 +2567,23 @@ void CDimm::ServiceRequest(CRes* pRes, DWORD nBytesToRead)
     }
 
     if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) == 0) {
+        RESID nFileID = pRes->GetID();
+        CResFileInUse inUse((nFileID >> 20) < m_nResFiles && (nFileID & 0xFFF00000) < 0xFC000000
+                ? m_ppResFiles[nFileID >> 20]
+                : NULL);
+        if (inUse.IsGone()) {
+            // Cancelled meanwhile.
+            field_274 = NULL;
+            return;
+        }
+
         EnterCriticalSection(&(g_pChitin->field_2FC));
 
         if (field_274 != NULL) {
             RESID nResID = pRes->GetID();
-            if ((nResID >> 20) >= m_nResFiles
-                && ((nResID & 0xFFF00000) < 0xFC000000
-                    || (pRes->dwFlags & (CRes::Flags::RES_FLAG_0x04 | CRes::Flags::RES_FLAG_0x10)) != 0)) {
+            if (((nResID >> 20) >= m_nResFiles
+                    && (nResID & 0xFFF00000) < 0xFC000000)
+                || (pRes->dwFlags & (CRes::Flags::RES_FLAG_0x04 | CRes::Flags::RES_FLAG_0x10)) != 0) {
                 pRes->dwFlags &= ~CRes::Flags::RES_FLAG_0x10;
                 field_274 = NULL;
             } else {
@@ -2494,7 +2682,7 @@ void CDimm::ServiceRequest(CRes* pRes, DWORD nBytesToRead)
             if (field_274 != NULL) {
                 if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) != 0) {
                     if (pRes->m_pData != NULL) {
-                        if (pRes->m_pCurrentList == &m_lRequestedLow
+                        if (pRes->m_pCurrentList == &m_lRequestedHigh
                             || pRes->m_pCurrentList == &m_lRequestedMedium
                             || pRes->m_pCurrentList == &m_lRequestedLow) {
                             if (pRes->m_pCurrentListPos != NULL && pRes->m_pCurrentList != NULL) {
@@ -2543,9 +2731,9 @@ void CDimm::ServiceRequest(CRes* pRes)
         }
 
         RESID nResID = pRes->GetID();
-        if ((nResID >> 20) >= m_nResFiles
-            && ((nResID & 0xFFF00000) < 0xFC000000
-                || (pRes->dwFlags & (CRes::Flags::RES_FLAG_0x04 | CRes::Flags::RES_FLAG_0x10)) != 0)) {
+        if (((nResID >> 20) >= m_nResFiles
+                && (nResID & 0xFFF00000) < 0xFC000000)
+            || (pRes->dwFlags & (CRes::Flags::RES_FLAG_0x04 | CRes::Flags::RES_FLAG_0x10)) != 0) {
             if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x10) != 0) {
                 // __FILE__: C:\Projects\Icewind2\src\chitin\ChDimm.cpp
                 // __LINE__: 6079
@@ -2618,6 +2806,7 @@ void CDimm::ServiceRequest(CRes* pRes)
             }
         }
         LeaveCriticalSection(&(g_pChitin->field_32C));
+        field_270 = NULL;
     } else {
         if (pRes->m_pCurrentList == &m_lRequestedHigh
             || pRes->m_pCurrentList == &m_lRequestedMedium
@@ -2627,7 +2816,7 @@ void CDimm::ServiceRequest(CRes* pRes)
             if (field_270 != NULL) {
                 if ((pRes->dwFlags & CRes::Flags::RES_FLAG_0x04) != 0) {
                     if (pRes->m_pData != NULL) {
-                        if (pRes->m_pCurrentList == &m_lRequestedLow
+                        if (pRes->m_pCurrentList == &m_lRequestedHigh
                             || pRes->m_pCurrentList == &m_lRequestedMedium
                             || pRes->m_pCurrentList == &m_lRequestedLow) {
                             if (pRes->m_pCurrentListPos != NULL && pRes->m_pCurrentList != NULL) {
@@ -2897,8 +3086,11 @@ BOOL CDimm::WriteFile(const CString& sDirName, const CString& sFileName, LPVOID 
     }
 
     if (cFile.Open(sResolvedFileName, CFile::OpenFlags::modeCreate | CFile::OpenFlags::typeBinary | CFile::OpenFlags::modeWrite, NULL)) {
-        bResult = TRUE;
         cFile.Write(lpBuf, dwSize);
+
+        // NOTE: Portability: the original catches the CFileException of a
+        // failed write (disk full) and returns FALSE (0x7891C9).
+        bResult = cFile.WriteOk();
         cFile.Close();
     }
 
@@ -2926,7 +3118,7 @@ BOOL CDimm::WriteResourceWithData(const CString& sDirName, CRes* pRes, LPVOID lp
         }
     }
 
-    RESID nID = (pRes->GetID() & 0xFFFFF) | (~FindDirectoryInDirectoryList(sDirName) << 20);
+    RESID nID = (pRes->GetID() & 0xFFFFF) | (static_cast<DWORD>(~FindDirectoryInDirectoryList(sDirName)) << 20);
     CResRef cResRef = pRes->GetResRef();
     USHORT nType = pRes->GetType();
 
@@ -2952,15 +3144,18 @@ BOOL CDimm::WriteResourceWithData(const CString& sDirName, CRes* pRes, LPVOID lp
     return TRUE;
 }
 
+// NOTE: Not in the original.
+static BOOL IsDirectory(const CString& sPath)
+{
+    DWORD dwAttributes = GetFileAttributesA(sPath);
+    return dwAttributes != INVALID_FILE_ATTRIBUTES && (dwAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
 // 0x789480
 BOOL CDimm::WriteSetUp(const CString& sFileName, CString& sResolvedFileName)
 {
     CString sResolvedFileNameTemp;
     CString sDirName;
-    CString sTemp;
-
-    char path[MAX_PATH];
-    _getcwd(path, MAX_PATH);
 
     if (!g_pChitin->lAliases.ResolveFileName(sFileName, sResolvedFileNameTemp)) {
         sResolvedFileNameTemp = sFileName;
@@ -2975,30 +3170,23 @@ BOOL CDimm::WriteSetUp(const CString& sFileName, CString& sResolvedFileName)
 
     sDirName = sResolvedFileNameTemp.Left(nSlash);
 
-    if (_chdir(sDirName) != 0) {
-        for (INT nPos = 2; nPos < sDirName.GetLength(); nPos++) {
-            if (sDirName[nPos - 1] == '\\'
-                && sDirName[nPos - 2] != '\\'
-                && sDirName[nPos] != '\\') {
-                sTemp = sDirName[nPos - 1];
-
-                if (_chdir(sTemp) != 0) {
-                    if (_mkdir(sTemp) != 0) {
-                        _chdir(path);
-                        return FALSE;
-                    }
-                }
+    // DEVIATION: The original tests and creates the directory by changing the
+    // process's current directory and back (0x789480). A quick save writes
+    // its files on two threads, and a relative path either one opened in
+    // between went to the wrong place: "Save game failed". Ours never
+    // changes it, and a directory the other thread has just created counts.
+    if (!IsDirectory(sDirName)) {
+        for (INT nPos = 1; nPos < sDirName.GetLength(); nPos++) {
+            if (sDirName[nPos] == '\\' && !IsDirectory(sDirName.Left(nPos))) {
+                CreateDirectoryA(sDirName.Left(nPos), NULL);
             }
         }
 
-        // Last path component (without trailing slash).
-        if (_mkdir(sDirName) != 0) {
-            _chdir(path);
+        CreateDirectoryA(sDirName, NULL);
+        if (!IsDirectory(sDirName)) {
             return FALSE;
         }
     }
-
-    _chdir(path);
 
     sResolvedFileName = sResolvedFileNameTemp;
     return TRUE;

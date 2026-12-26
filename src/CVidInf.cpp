@@ -823,6 +823,10 @@ BOOL CVidInf::GetFXSurface(INT& nSurface, DWORD dwFlags)
         return FALSE;
     }
 
+    // the exe stores the -1 default here, before the mirror test (0x79C614),
+    // so TRUE paths write [-1, n] rather than [n]
+    nSurface = -1;
+
     if (g_pChitin->m_bUseMirrorFX) {
         if (pSurfaces[CVIDINF_SURFACE_3] != NULL) {
             if ((dwFlags & 0x30) != 0) {
@@ -837,7 +841,6 @@ BOOL CVidInf::GetFXSurface(INT& nSurface, DWORD dwFlags)
         return TRUE;
     }
 
-    nSurface = -1;
     return FALSE;
 }
 
@@ -897,7 +900,18 @@ BOOL CVidInf::FXPrep(CRect& rFXRect, DWORD dwFlags, const CPoint& ptPos, const C
     CPoint pt = ptReference;
 
     if (g_pChitin->cVideo.Is3dAccelerated()) {
-        memset(CVideo3d::texImageData, 0, rFXRect.Height() * 2048);
+        // exe 0x79c7a3/0x79c7cd: the 3d texel-rect clear splits on
+        // cVideo.field_13A.  Set (0x79c7a5-0x79c7bd): (bottom-top)<<9
+        // dwords = Height rows of the fixed 2048-byte texel pitch.
+        // Clear (0x79c7cd-0x79c7ec): (bottom-top)*(right-left) dwords
+        // = the tight Width*Height*4 texel rect.
+        DWORD cbTexels;
+        if (g_pChitin->cVideo.field_13A) {
+            cbTexels = rFXRect.Height() * 2048;
+        } else {
+            cbTexels = rFXRect.Width() * rFXRect.Height() * 4;
+        }
+        memset(CVideo3d::texImageData, 0, cbTexels);
         return TRUE;
     }
 
@@ -1544,14 +1558,14 @@ BOOL CVidInf::FXUnlock(DWORD dwFlags, const CRect* pFxRect, const CPoint& ptRef)
             if (g_pChitin->cVideo.field_13A) {
                 cVidPoly.FillPoly(reinterpret_cast<WORD*>(CVideo3d::texImageData),
                     CVidTile::BYTES_PER_TEXEL * CVIDINF_FX_WIDTH,
-                    pFxRect,
+                    *pFxRect,
                     field_24,
                     dwPolyFlags,
                     ptRef);
             } else {
                 cVidPoly.FillPoly(reinterpret_cast<WORD*>(CVideo3d::texImageData),
                     CVidTile::BYTES_PER_TEXEL * m_rLockedRect.Width(),
-                    pFxRect,
+                    *pFxRect,
                     field_24,
                     dwPolyFlags,
                     ptRef);
@@ -1580,7 +1594,7 @@ BOOL CVidInf::FXUnlock(DWORD dwFlags, const CRect* pFxRect, const CPoint& ptRef)
 
         cVidPoly.FillPoly(reinterpret_cast<WORD*>(m_SurfaceDesc.lpSurface),
             m_SurfaceDesc.lPitch,
-            pFxRect,
+            *pFxRect,
             field_24,
             dwPolyFlags | 0x2,
             ptRef);
@@ -1909,6 +1923,14 @@ void CVidInf::LoadFogOWarSurfaces(const CString& a2)
 
                     // NOTE: Uninline.
                     UnLockSurface(6, surfaceDesc.lpSurface);
+                } else {
+                    // The exe returns from the whole function when the
+                    // arm-6 lock fails: 0x79e6ff `cmp ebx,edi` /
+                    // 0x79e701 `je 0x79e9a9` jumps straight to the exit
+                    // tail (CResRef Release + tileVidCell dtor), skipping
+                    // the surface-7 arm entirely (emu case c79e550
+                    // lock6-fail: exe stops at 8 calls, dtor last).
+                    return;
                 }
             }
 
@@ -2395,7 +2417,10 @@ void CVidInf::RestoreSurfaces()
             ddck.dwColorSpaceLowValue = m_dwGBitMask;
             ddck.dwColorSpaceHighValue = ddck.dwColorSpaceLowValue;
 
-            if (!g_pChitin->m_bFullscreen) {
+            // exe 0x7a001c-0x7a0020: test pSurfaces[BACK] for NULL before
+            // the gated Restore (missing check crashed the emu case).
+            if (!g_pChitin->m_bFullscreen &&
+                pSurfaces[CVIDINF_SURFACE_BACK] != NULL) {
                 hr = pSurfaces[CVIDINF_SURFACE_BACK]->Restore();
                 CheckResults(hr);
             }
@@ -2474,8 +2499,11 @@ void CVidInf::RestoreSurfaces()
     }
 }
 
-// #binary-identical
 // 0x7A0210
+// (fd9a8eef1 fixed the 24/32bpp shift-loop caps; ours compiles to a
+// different instruction sequence than the exe now -- icount 190 vs 184,
+// field_C2=0 stored before m_dwBBitShift -- so #binary-identical no
+// longer applies. Semantics verified equal by emu case 0x7A0210.)
 void CVidInf::ParsePixelFormat(const DDPIXELFORMAT& ddpf)
 {
     USHORT bit;
@@ -2551,8 +2579,11 @@ void CVidInf::ParsePixelFormat(const DDPIXELFORMAT& ddpf)
         break;
     case 24:
     case 32:
+        // exe loops bit<0x20 in this branch (cmp ax,0x20 at 0x7a0271,
+        // 0x7a028f, 0x7a02ad); only the 16bpp branch caps at 16
+        // (cmp ax,0x10 at 0x7a0303).
         dwRBitMask = m_dwRBitMask;
-        for (bit = 0; bit < 16; bit++) {
+        for (bit = 0; bit < 32; bit++) {
             if ((dwRBitMask & 1) != 0) {
                 break;
             }
@@ -2562,7 +2593,7 @@ void CVidInf::ParsePixelFormat(const DDPIXELFORMAT& ddpf)
         m_dwRBitShift = bit;
 
         dwGBitMask = m_dwGBitMask;
-        for (bit = 0; bit < 16; bit++) {
+        for (bit = 0; bit < 32; bit++) {
             if ((dwGBitMask & 1) != 0) {
                 break;
             }
@@ -2573,7 +2604,7 @@ void CVidInf::ParsePixelFormat(const DDPIXELFORMAT& ddpf)
         m_dwGBitShift = bit;
 
         dwBBitMask = m_dwBBitMask;
-        for (bit = 0; bit < 16; bit++) {
+        for (bit = 0; bit < 32; bit++) {
             if ((dwBBitMask & 1) != 0) {
                 break;
             }

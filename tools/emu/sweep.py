@@ -18,6 +18,7 @@ hold -- the layout-drift class of regression this repaired in task 94b
 
     python3 -I tools/emu/sweep.py             # every traced row
     python3 -I tools/emu/sweep.py 0x571B30    # a subset
+    python3 -I tools/emu/sweep.py --jobs 8    # same rows, 8 run.py processes
 
 NOT wired into tools/gates.sh -- the controller decides that.
 
@@ -34,6 +35,7 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent          # tools/emu
@@ -122,7 +124,16 @@ def parse_verdicts(stdout):
     return verdicts, summary
 
 
-def sweep(traced, addrs, echo=print):
+def run_rows(tokens):
+    """One run.py process over `tokens`; returns the CompletedProcess."""
+    return subprocess.run(
+        [os.path.join(EMU_VENV, 'bin', 'python'), '-I', str(HERE / 'run.py')]
+        + ['0x%x' % int(t[1:], 16) for t in tokens],
+        cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True)
+
+
+def sweep(traced, addrs, echo=print, jobs=1):
     """Run `addrs` (a list of case tokens, c<hex>); return (bad, summary).
 
     bad is a list of (token, setname, verdict, detail) for every verdict
@@ -143,18 +154,24 @@ def sweep(traced, addrs, echo=print):
                                 '(%s)' % (token, path.name)))
     if not runnable:
         return bad, missing, None
-    proc = subprocess.run(
-        [os.path.join(EMU_VENV, 'bin', 'python'), '-I', str(HERE / 'run.py')]
-        + ['0x%x' % int(t[1:], 16) for t in runnable],
-        cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True)
-    verdicts, summary = parse_verdicts(proc.stdout)
-    if summary is None:
-        echo('sweep: run.py produced no summary line (rc=%d)' % proc.returncode)
-        tail = proc.stderr.strip().splitlines()[-8:]
-        for line in tail:
-            echo('sweep: %s' % line)
-        return None, None, None               # setup failure, not a verdict
+    # Rows are independent and run.py writes no shared file, so they can be
+    # split over several processes; every chunk must report its own summary.
+    jobs = max(1, min(jobs, len(runnable)))
+    chunks = [runnable[i::jobs] for i in range(jobs)]
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        procs = list(pool.map(run_rows, chunks))
+    verdicts, summary = {}, {}
+    for proc in procs:
+        part, counts = parse_verdicts(proc.stdout)
+        if counts is None:
+            echo('sweep: run.py produced no summary line (rc=%d)'
+                 % proc.returncode)
+            for line in proc.stderr.strip().splitlines()[-8:]:
+                echo('sweep: %s' % line)
+            return None, None, None           # setup failure, not a verdict
+        verdicts.update(part)
+        for key, value in counts.items():
+            summary[key] = summary.get(key, 0) + value
     for token in runnable:
         addr = int(token[1:], 16)
         sets = verdicts.get(addr)
@@ -173,6 +190,8 @@ def main(argv=None):
                     'non-EQUAL set.')
     ap.add_argument('addrs', nargs='*',
                     help='restrict to these hex addresses (0x571B30)')
+    ap.add_argument('--jobs', type=int, default=1, metavar='N',
+                    help='split the rows over N run.py processes (default 1)')
     args = ap.parse_args(argv)
     traced = parse_trace_sources(EVIDENCE)
     if not traced:
@@ -199,7 +218,7 @@ def main(argv=None):
         print('sweep: no emulation venv at %s (make it with %s)'
               % (EMU_VENV, VENV_SETUP), file=sys.stderr)
         return 2
-    bad, missing, summary = sweep(traced, selected)
+    bad, missing, summary = sweep(traced, selected, jobs=args.jobs)
     if bad is None:
         return 2
     # Two-way parse guard: the verdict lines and run.py's own summary

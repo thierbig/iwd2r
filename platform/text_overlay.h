@@ -51,6 +51,9 @@ struct Overlay {
 // none does.
 int PlacementFor(const std::vector<Placement>& placements, const RECT& cell);
 
+// Premultiplied ARGB "over": src over dst.
+uint32_t Over(uint32_t src, uint32_t dst);
+
 class Composer {
 public:
     // Composes the visible glyphs of layer over frame (XRGB8888, its tags
@@ -59,6 +62,8 @@ public:
     bool Compose(Layer& layer, const uint32_t* frame, int frameW, int frameH, int pitchPixels,
         const std::vector<Placement>& placements, int outW, int outH, float fontScale);
     const Overlay& Result() const { return m_overlay; }
+    // The bounding box of what the overlay holds.
+    const RECT& Drawn() const { return m_drawn; }
     void Reset();
     const Atlases& Cache() const { return m_atlases; }
 

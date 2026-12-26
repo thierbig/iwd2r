@@ -263,6 +263,7 @@ std::vector<Cell> Cells(CVidFont& font, const char* text, POINT pos)
 
 bool Backend::DrawText(const CVidFont& constFont, const char* text, POINT pos, DWORD flags)
 {
+    const int target = std::exchange(m_surface, CVIDINF_SURFACE_BACK);
     if (g_pChitin == nullptr || text == nullptr)
         return false;
     // The original's own TrueType path and the inert 3d path draw as before.
@@ -276,9 +277,9 @@ bool Backend::DrawText(const CVidFont& constFont, const char* text, POINT pos, D
         return false;
 
     CVidMode* mode = g_pChitin->GetCurrentVideoMode();
-    if (mode == nullptr || mode->pSurfaces == nullptr || mode->pSurfaces[CVIDINF_SURFACE_BACK] == nullptr)
+    if (mode == nullptr || mode->pSurfaces == nullptr || mode->pSurfaces[target] == nullptr)
         return false;
-    IDirectDrawSurface* back = mode->pSurfaces[CVIDINF_SURFACE_BACK];
+    IDirectDrawSurface* back = mode->pSurfaces[target];
     DDSURFACEDESC desc;
     std::memset(&desc, 0, sizeof(desc));
     desc.dwSize = sizeof(desc);
@@ -296,11 +297,12 @@ bool Backend::DrawText(const CVidFont& constFont, const char* text, POINT pos, D
     // BKTextOut draws into the back surface locked at m_rLockedRect;
     // FXTextOut into the FX surface, which FXBltToBack composites later at
     // a place this call does not know: that text keeps the bitmap glyphs.
-    // CVidFont::TextOut(..., nSurface) locks nothing itself (its only
-    // caller, CGameSprite's hit points, passes CVIDINF_SURFACE_BACK).
+    // CVidFont::TextOut(..., nSurface) locks nothing itself: CGameSprite's
+    // hit points pass CVIDINF_SURFACE_BACK, and the movie subtitles a surface
+    // of their own, whose tags the blit to the back buffer carries along.
     const CVidInf* inf = static_cast<const CVidInf*>(mode);
     const BYTE* locked = static_cast<const BYTE*>(inf->m_SurfaceDesc.lpSurface);
-    if (locked != nullptr && (locked < begin || locked >= end)) {
+    if (target == CVIDINF_SURFACE_BACK && locked != nullptr && (locked < begin || locked >= end)) {
         if (!S().fxNoted) {
             S().fxNoted = true;
             std::fprintf(stderr, "text: FX-surface text (CVidInf::FXTextOut: the tooltips, CInfToolTip::RenderText) keeps the bitmap font\n");

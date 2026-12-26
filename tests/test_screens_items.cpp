@@ -25,6 +25,7 @@
 #include "CWorldMap.h"
 #include "ScreenLayout.h"
 #include "data_view.h"
+#include "engine_world.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -54,81 +55,12 @@ namespace {
 
 namespace fs = std::filesystem;
 
-fs::path g_view;
+using engine_world::DataDir;
 
-const char* DataDir()
-{
-    const char* env = std::getenv("IWD2_DATA");
-    return env != nullptr && *env != '\0' ? env : nullptr;
-}
+// The private view of the install the engine runs on.
+const fs::path& g_view = engine_world::ViewPath();
 
-// The engine as iwd2r_main builds it, on a private view of the install
-// that lives until the process ends (as tests/test_cre.cpp does). Built
-// once and leaked. CBaldurChitin's constructor starts the search thread.
-bool StartEngine(std::string& error)
-{
-    static bool started = false;
-    static std::string startError;
-    static bool tried = false;
-    if (tried) {
-        error = startError;
-        return started;
-    }
-    tried = true;
-
-#ifdef _WIN32
-    _putenv_s("SDL_VIDEO_DRIVER", "dummy");
-    _putenv_s("SDL_AUDIO_DRIVER", "dummy");
-#else
-    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
-    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
-#endif
-    static std::unique_ptr<DataView> view;
-    const std::string original = DataDir();
-    view = std::make_unique<DataView>(original);
-    g_view = view->Path();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", view->Path().c_str());
-#else
-    setenv("IWD2_DATA", view->Path().c_str(), 1);
-#endif
-    const bool found = platform::ResolveDataDir();
-#ifdef _WIN32
-    _putenv_s("IWD2_DATA", original.c_str());
-#else
-    setenv("IWD2_DATA", original.c_str(), 1);
-#endif
-    if (!found) {
-        startError = "data folder not found";
-        return false;
-    }
-    const iwd2r::ScreenSize screen = iwd2r::ReadScreenSize(".\\Icewind2.ini");
-    if (!screen.ok) {
-        startError = screen.error;
-        return false;
-    }
-    if (!platform::window::InitScreen(screen.width, screen.height, screen.scale)) {
-        startError = "SDL video could not start";
-        return false;
-    }
-    CBaldurChitin* chitin = new CBaldurChitin();
-    if (chitin->field_1932 != 0) {
-        startError = "CBaldurChitin refused to start";
-        return false;
-    }
-    chitin->Init(NULL);
-    POSITION pos = chitin->lEngines.GetHeadPosition();
-    while (pos != NULL) {
-        CWarp* pEngine = static_cast<CWarp*>(chitin->lEngines.GetNext(pos));
-        if (pEngine != NULL) {
-            pEngine->EngineInitialized();
-        }
-    }
-    chitin->m_pEngineCreateChar->SetVideoMode(0);
-    chitin->pActiveEngine = chitin->m_pEngineCreateChar;
-    started = true;
-    return true;
-}
+using engine_world::StartEngine;
 
 // Stands in for the main loop the tests do not run: the engine's waits for
 // a drawn frame return as soon as the flag is raised.
@@ -221,7 +153,7 @@ CGameSprite* MakeSprite(std::vector<BYTE>& bytes)
 std::vector<CGameSprite*> NewGameWithParty(int count)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    pGame->NewGame(FALSE, FALSE);
+    engine_world::NewGame();
     std::vector<BYTE> bytes = FinishedCharacter();
     std::vector<CGameSprite*> party;
     if (bytes.empty()) {
@@ -735,6 +667,63 @@ TEST_CASE("inventory: OnKeyDown runs the key map and its entry 5 opens the spell
     pGame->m_pKeymapFlags[5] = FALSE;
     pInventory->OnKeyDown(1);
     CHECK(g_pBaldurChitin->pActiveEngine == g_pBaldurChitin->m_pEngineSpellbook);
+}
+
+TEST_CASE("inventory: the paper doll waits until the world has drawn the character", "[inventory][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<CGameSprite*> party = NewGameWithParty(1);
+    if (party.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+    CGameSprite* pSprite = party[0];
+    const LONG nId = pSprite->GetId();
+    CScreenInventory* pInventory = InventoryWithPanels();
+    pInventory->m_nSelectedCharacter = 0;
+    CGameAnimationType* pWorldAnimation = pSprite->m_animation.m_animation;
+
+    // Another thread draws the sprite, as CGameArea::Render does: under a share.
+    // The three calls dress and undress the sprite in the inventory's animation,
+    // which the draw must never see.
+    void (CScreenInventory::*const calls[])() = {
+        &CScreenInventory::UpdateAppearance,
+        &CScreenInventory::BeginSwap,
+        &CScreenInventory::EndSwap,
+    };
+    for (size_t n = 0; n < 3; n++) {
+        INFO("call " << n);
+        std::atomic<int> stage { 0 };
+        std::thread draw([&] {
+            CGameObject* pObject = NULL;
+            if (pArray->GetShare(nId, CGameObjectArray::THREAD_1, &pObject, INFINITE) != CGameObjectArray::SUCCESS) {
+                stage = 3;
+                return;
+            }
+            stage = 1;
+            std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            stage = 2;
+            pArray->ReleaseShare(nId, CGameObjectArray::THREAD_1, INFINITE);
+        });
+        while (stage == 0) {
+            std::this_thread::yield();
+        }
+        // Out of the array first: GCC 13's -fsanitize=bounds reads a wrong n in
+        // (pInventory->*calls[n])().
+        const auto pCall = calls[n];
+        (pInventory->*pCall)();
+        const int nStageAfter = stage;
+        draw.join();
+        CHECK(nStageAfter == 2);
+        CHECK(pSprite->m_animation.m_animation == pWorldAnimation);
+    }
+    CHECK(pInventory->m_animation.m_animation != NULL);
 }
 
 TEST_CASE("inventory: SwapItemPersonal fits helmets and rings and quiver items only in their slots", "[inventory][data]")

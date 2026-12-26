@@ -260,17 +260,17 @@ SHORT CAIScriptFile::ParseTrigger(CString sData)
     triggerType = DecodeTriggerType(triggerIdLine, paramCount);
     if (paramCount != -1) {
         LONG commaCount = 0;
-        for (int index = 0; index < triggerIdLine.GetLength(); index++) {
-            if (triggerIdLine[index] == ',') {
+        for (int index = 0; index < sData.GetLength(); index++) {
+            if (sData[index] == ',') {
                 commaCount++;
             }
         }
 
         if ((commaCount > paramCount - 1 && paramCount > 0)
             || (paramCount == 0 && commaCount != 0)) {
-            ParseError(CString("Warning: Too many parameters:" + triggerIdLine));
+            ParseError(CString("Warning: Too many parameters:") + sData);
         } else if (commaCount < paramCount - 1 && paramCount > 0) {
-            ParseError(CString("Warning: Too few parameters:" + triggerIdLine));
+            ParseError(CString("Warning: Too few parameters:") + sData);
         }
     }
 
@@ -594,7 +594,7 @@ SHORT CAIScriptFile::ParseTrigger(CString sData)
         }
 
         constFile = GetConstFile(GetParameter(4, triggerIdLine));
-        specifics2 = ParseInt(element, constFile);
+        specifics3 = ParseInt(element, constFile);
         break;
     case 30:
         element = ReadToChar(restOfLine, ',');
@@ -623,6 +623,8 @@ SHORT CAIScriptFile::ParseTrigger(CString sData)
         if (element.IsEmpty()) {
             ParseError(CString("Must specify third string"));
         }
+
+        restOfLine = ReadAfterChar(restOfLine, ',');
 
         name = element.Right(element.GetLength() - 1);
         name = ReadToChar(name, '"');
@@ -751,7 +753,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
     if (element.IsEmpty()) {
         ParseError(CString("Invalid action: No Opening bracket '('"));
-        return nullAction;
+        return action;
     }
 
     action.m_actionID = DecodeActionID(element);
@@ -766,7 +768,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
     if (restOfLine.IsEmpty()) {
         ParseError(CString("Invalid action: Nothing after opening bracket '('"));
-        return nullAction;
+        return action;
     }
 
     restOfLine = restOfLine.Left(restOfLine.GetLength() - 1);
@@ -781,7 +783,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         }
 
         if ((commaCount > paramCount - 1 && paramCount > 0)
-            || (paramCount != 0 && commaCount == 0)) {
+            || (paramCount == 0 && commaCount != 0)) {
             ParseError(CString("Warning: Too many parameters:") + sData);
         } else if (commaCount < paramCount - 1 && paramCount > 0) {
             ParseError(CString("Warning: Too few parameters:") + sData);
@@ -796,7 +798,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         point = ParsePoint(element);
@@ -810,7 +812,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError("Too few Parameters");
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -820,7 +822,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(2, actionIdLine));
@@ -828,6 +830,11 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         restOfLine = ReadAfterChar(restOfLine, ',');
         element = ReadToChar(restOfLine, ',');
+
+        if (element.IsEmpty()) {
+            ParseError(CString("Too few Parameters"));
+            return action;
+        }
 
         actee2 = ParseObjectType(element);
         break;
@@ -844,17 +851,16 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
 
-        restOfLine = ReadAfterChar(restOfLine, ',');
-        element = ReadToChar(restOfLine, ',');
+        element = ReadAfterChar(restOfLine, ',');
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         point = ParsePoint(element);
@@ -863,17 +869,16 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError("Too few Parameters");
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
 
-        restOfLine = ReadAfterChar(restOfLine, ',');
-        element = ReadToChar(restOfLine, ',');
+        element = ReadAfterChar(restOfLine, ',');
 
         if (element.IsEmpty()) {
             ParseError("Too few Parameters");
-            return nullAction;
+            return action;
         }
 
         actee2 = ParseObjectType(element);
@@ -882,17 +887,16 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError("Too few Parameters");
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
 
-        restOfLine = ReadAfterChar(restOfLine, ',');
-        element = ReadToChar(restOfLine, ',');
+        element = ReadAfterChar(restOfLine, ',');
 
         if (element.IsEmpty()) {
             ParseError("Too few Parameters");
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(2, actionIdLine));
@@ -902,17 +906,16 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError("Too few Parameters");
-            return nullAction;
+            return action;
         }
 
         actor = ParseObjectType(element);
 
-        restOfLine = ReadAfterChar(restOfLine, ',');
-        element = ReadToChar(restOfLine, ',');
+        element = ReadAfterChar(restOfLine, ',');
 
         if (element.IsEmpty()) {
             ParseError("Too few Parameters");
-            return nullAction;
+            return action;
         }
 
         action = ParseAction(element);
@@ -968,18 +971,17 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(1, actionIdLine));
         specifics = ParseInt(element, constFile);
 
-        restOfLine = ReadAfterChar(restOfLine, ',');
-        element = ReadToChar(name, '"');
+        element = ReadAfterChar(restOfLine, ',');
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(2, actionIdLine));
@@ -998,7 +1000,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadAfterChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1007,7 +1009,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1017,7 +1019,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadAfterChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         point = ParsePoint(element);
@@ -1026,7 +1028,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1038,7 +1040,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         point = ParsePoint(element);
@@ -1076,7 +1078,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1086,7 +1088,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(2, actionIdLine));
@@ -1095,7 +1097,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadAfterChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(3, actionIdLine));
@@ -1165,14 +1167,13 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
 
         if (element.IsEmpty()) {
-            ParseAction(CString("Too few Parameters"));
-            return nullAction;
+            ParseError(CString("Too few Parameters"));
+            return action;
         }
 
         actee1 = ParseObjectType(element);
 
-        restOfLine = ReadAfterChar(restOfLine, ',');
-        element = ReadToChar(restOfLine, ',');
+        element = ReadAfterChar(restOfLine, ',');
 
         constFile = GetConstFile(GetParameter(3, actionIdLine));
         specifics = ParseInt(element, constFile);
@@ -1191,8 +1192,8 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
 
         if (element.IsEmpty()) {
-            ParseAction(CString("Too few Parameters"));
-            return nullAction;
+            ParseError(CString("Too few Parameters"));
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1203,11 +1204,10 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         constFile = GetConstFile(GetParameter(3, actionIdLine));
         specifics = ParseInt(element, constFile);
 
-        restOfLine = ReadAfterChar(restOfLine, ',');
-        element = ReadToChar(restOfLine, ',');
+        element = ReadAfterChar(restOfLine, ',');
 
         constFile = GetConstFile(GetParameter(4, actionIdLine));
-        specifics = ParseInt(element, constFile);
+        specifics2 = ParseInt(element, constFile);
         break;
     case 24:
         element = ReadToChar(restOfLine, ',');
@@ -1224,7 +1224,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1241,8 +1241,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         constFile = GetConstFile(GetParameter(4, actionIdLine));
         specifics2 = ParseInt(element, constFile);
 
-        restOfLine = ReadAfterChar(restOfLine, ',');
-        element = ReadToChar(restOfLine, ',');
+        element = ReadAfterChar(restOfLine, ',');
 
         constFile = GetConstFile(GetParameter(5, actionIdLine));
         specifics3 = ParseInt(element, constFile);
@@ -1251,7 +1250,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1263,7 +1262,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1275,10 +1274,12 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         point = ParsePoint(element);
+
+        element = ReadAfterChar(restOfLine, ',');
 
         constFile = GetConstFile(GetParameter(4, actionIdLine));
         specifics = ParseInt(element, constFile);
@@ -1298,7 +1299,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1311,7 +1312,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(1, actionIdLine));
@@ -1322,7 +1323,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(2, actionIdLine));
@@ -1332,7 +1333,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(3, actionIdLine));
@@ -1342,7 +1343,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1359,8 +1360,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         constFile = GetConstFile(GetParameter(3, actionIdLine));
         specifics2 = ParseInt(element, constFile);
 
-        restOfLine = ReadAfterChar(restOfLine, ',');
-        element = ReadToChar(restOfLine, ',');
+        element = ReadAfterChar(restOfLine, ',');
 
         constFile = GetConstFile(GetParameter(4, actionIdLine));
         specifics3 = ParseInt(element, constFile);
@@ -1369,7 +1369,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1392,7 +1392,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Must specify third string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1403,7 +1403,6 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Must specify fourth string"));
-            return nullAction;
         }
 
         area = element.Right(element.GetLength() - 1);
@@ -1411,7 +1410,9 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         area += ':';
         string2 = area + name;
 
+        restOfLine = ReadAfterChar(restOfLine, ',');
         element = ReadToChar(restOfLine, ',');
+
         if (element.IsEmpty()) {
             ParseError(CString("Must specify integer!"));
         }
@@ -1423,7 +1424,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1440,6 +1441,9 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         area = ReadToChar(area, '"');
         area += ':';
         string1 = area + name;
+
+        restOfLine = ReadAfterChar(restOfLine, ',');
+        element = ReadToChar(restOfLine, ',');
 
         constFile = GetConstFile(GetParameter(3, actionIdLine));
         specifics = ParseInt(element, constFile);
@@ -1454,7 +1458,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1477,7 +1481,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Must specify third string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1499,7 +1503,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
 
         constFile = GetConstFile(GetParameter(5, actionIdLine));
-        specifics2 = ParseInt(element, constFile);
+        specifics = ParseInt(element, constFile);
 
         element = ReadAfterChar(restOfLine, ',');
 
@@ -1510,7 +1514,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1520,7 +1524,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee2 = ParseObjectType(element);
@@ -1530,7 +1534,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(3, actionIdLine));
@@ -1540,7 +1544,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1550,7 +1554,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee2 = ParseObjectType(element);
@@ -1560,7 +1564,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(3, actionIdLine));
@@ -1571,7 +1575,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(4, actionIdLine));
@@ -1581,7 +1585,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1591,7 +1595,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1602,7 +1606,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1612,7 +1616,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1625,7 +1629,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         if (element.IsEmpty()) {
             // FIXME: Typo - should be "second".
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1636,7 +1640,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1646,7 +1650,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1659,7 +1663,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         if (element.IsEmpty()) {
             // FIXME: Typo - should be "second".
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1672,7 +1676,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         if (element.IsEmpty()) {
             // FIXME: Typo - should be "third".
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1683,7 +1687,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1693,7 +1697,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1706,7 +1710,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         if (element.IsEmpty()) {
             // FIXME: Typo - should be "second".
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1719,7 +1723,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         if (element.IsEmpty()) {
             // FIXME: Typo - should be "third".
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1731,7 +1735,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(5, actionIdLine));
@@ -1741,7 +1745,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1751,7 +1755,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1764,7 +1768,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         if (element.IsEmpty()) {
             // FIXME: Typo - should be "second".
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1777,7 +1781,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         if (element.IsEmpty()) {
             // FIXME: Typo - should be "third".
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1789,7 +1793,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(5, actionIdLine));
@@ -1800,7 +1804,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(6, actionIdLine));
@@ -1810,7 +1814,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1820,7 +1824,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1833,7 +1837,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         if (element.IsEmpty()) {
             // FIXME: Typo - should be "second".
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1846,7 +1850,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         if (element.IsEmpty()) {
             // FIXME: Typo - should be "third".
             ParseError(CString("Must specify first string"));
-            return nullAction;
+            return action;
         }
 
         name = element.Right(element.GetLength() - 1);
@@ -1858,7 +1862,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(5, actionIdLine));
@@ -1869,7 +1873,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(6, actionIdLine));
@@ -1880,7 +1884,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         // FIXME: Should be 7?
@@ -1891,7 +1895,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1901,7 +1905,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         point = ParsePoint(element);
@@ -1911,7 +1915,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(3, actionIdLine));
@@ -1921,7 +1925,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         element = ReadToChar(restOfLine, ',');
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         actee1 = ParseObjectType(element);
@@ -1931,7 +1935,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         point = ParsePoint(element);
@@ -1941,7 +1945,7 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
 
         if (element.IsEmpty()) {
             ParseError(CString("Too few Parameters"));
-            return nullAction;
+            return action;
         }
 
         constFile = GetConstFile(GetParameter(3, actionIdLine));
@@ -1950,8 +1954,13 @@ CAIAction CAIScriptFile::ParseAction(CString sData)
         restOfLine = ReadAfterChar(restOfLine, ',');
         element = ReadToChar(restOfLine, ',');
 
+        if (element.IsEmpty()) {
+            ParseError(CString("Too few Parameters"));
+            return action;
+        }
+
         constFile = GetConstFile(GetParameter(4, actionIdLine));
-        specifics = ParseInt(element, constFile);
+        specifics2 = ParseInt(element, constFile);
         break;
     default:
         ParseError(CString("Unknown Action:") + element);
@@ -2032,7 +2041,7 @@ CPoint CAIScriptFile::ParsePoint(CString sLine)
             restOfString = ReadAfterChar(restOfString, '.');
             if (restOfString.GetLength() != 0) {
                 element = restOfString.Left(restOfString.GetLength() - 1);
-                if (element.GetString() != 0) {
+                if (element.GetLength() != 0) {
                     y = static_cast<SHORT>(strtol(element, NULL, 10));
 
                     return CPoint(x, y);
@@ -2109,7 +2118,7 @@ CAIObjectType CAIScriptFile::ParseObjectType(CString& sLine)
     CAIObjectType object;
 
     if (sLine == "") {
-        sLine = "MYSELF";
+        sLine = "Myself";
     }
 
     if (sLine[0] == '"') {
@@ -2494,7 +2503,15 @@ SHORT CAIScriptFile::DecodeActionType(CString IDLine, LONG& paramCount)
                 return 14;
             }
         }
-    } else if (paramType == CString('S')) {
+    } else {
+        // 0x41f612 je 0x41f8ca: when the second top-level 'I' compare
+        // fails, the exe assigns paramType = 'S' (op=(TCHAR) 0x7fa827 at
+        // 0x41f8ca-0x41f8d8, no compare) and enters the S-body
+        // unconditionally -- there is no 'S' check at this level, so a
+        // GetParameterType token outside {P,O,A,I,S} must fall through
+        // here (ours' GetParameterType returns ReadToChar(param, ':') and
+        // can produce any colon-free prefix).
+        paramType = 'S';
         param = GetParameter(2, IDLine);
         if (param == "") {
             paramCount = 1;
@@ -2659,11 +2676,11 @@ CString CAIScriptFile::GetParameter(SHORT parNum, CString IDLine)
     if (parameters != "") {
         parameters = parameters.Left(parameters.GetLength() - 1);
         curParNum = 0;
-        while (curParNum < parNum) {
+        do {
             curPar = ReadToChar(parameters, ',');
             parameters = ReadAfterChar(parameters, ',');
             curParNum++;
-        }
+        } while (curParNum < parNum);
 
         curPar.TrimLeft();
         curPar.TrimRight();

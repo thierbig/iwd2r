@@ -14,6 +14,8 @@
 #include "CVidFont.h"
 #include "CWarp.h"
 #include "msvc_atol.h"
+#include "platform/frame_gate.h"
+#include "platform/hang_watch.h"
 #include "platform/test_knobs.h"
 
 #include <atomic>
@@ -23,6 +25,8 @@ static void MessageThreadMain(void* userInfo);
 static void RSThreadMain(void* userInfo);
 static void MainAIThread(void* userInfo);
 static void WaitForMainAIThread(CChitin* pChitin);
+static void WaitForAIUpdate(CChitin* pChitin);
+static void StopMusicThread(CChitin* pChitin);
 static void MusicThreadMain(void* userInfo);
 static void CALLBACK TimerFunction(UINT uTimerID, UINT uMsg, DWORD_PTR dwUser, DWORD_PTR dw1, DWORD_PTR dw2);
 
@@ -55,16 +59,29 @@ BOOL CChitin::SCREEN_SAVE_ACTIVE_LOADED;
 // 0x8FB950
 BOOLEAN CChitin::byte_8FB950;
 
+// iwd2r: DEVIATION. The window puts wheel turns on m_lMouseWheel and the AI
+// thread takes them off. The exe keeps them apart with m_bInMouseWheelQueue
+// alone, which both can find clear at once: that breaks the list, and the heap
+// with it. Innermost lock: held for the list only, never across a call to an
+// engine.
+struct MouseWheelLock {
+    CRITICAL_SECTION cs;
+    MouseWheelLock() { InitializeCriticalSection(&cs); }
+};
+static MouseWheelLock s_mouseWheelLock;
+
 // 0x78D960
 static LRESULT CALLBACK WndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
 {
     if ((g_pChitin->field_16C && Msg == g_pChitin->field_170)
         || Msg == WM_MOUSEWHEEL) {
+        EnterCriticalSection(&(s_mouseWheelLock.cs));
         if (!g_pChitin->m_bInMouseWheelQueue) {
             g_pChitin->m_bInMouseWheelQueue = TRUE;
             g_pChitin->m_lMouseWheel.AddTail(reinterpret_cast<void*>(wParam));
             g_pChitin->m_bInMouseWheelQueue = FALSE;
         }
+        LeaveCriticalSection(&(s_mouseWheelLock.cs));
         return 0;
     }
 
@@ -107,6 +124,18 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lPara
         SetCursor(LoadCursorA(NULL, IDC_ARROW));
         return 0;
     case WM_PAINT:
+        // NOTE: Parity 0x78DBD9..0x78DC05: the original pumps the update
+        // region before answering -- GetUpdateRect(hWnd, NULL, FALSE)
+        // (0x78DBDF, IAT 0x847484) and, only when it reports a non-empty
+        // region, BeginPaint/EndPaint on a stack PAINTSTRUCT (0x78DBEA..
+        // 0x78DBFC, IAT 0x847488/0x84748C); either way it returns 1
+        // (0x78DC05), including the empty-region case.
+        if (GetUpdateRect(hWnd, NULL, FALSE)) {
+            PAINTSTRUCT ps;
+            BeginPaint(hWnd, &ps);
+            EndPaint(hWnd, &ps);
+        }
+
         return 1;
     case WM_CLOSE:
         if (g_pChitin->cDimm.m_bCDSwitchActivated && !g_pChitin->cDimm.field_296) {
@@ -342,6 +371,7 @@ CChitin::~CChitin()
     DeleteCriticalSection(&field_2FC);
     DeleteCriticalSection(&field_32C);
     DeleteCriticalSection(&field_314);
+    DeleteCriticalSection(&field_344);
     DeleteCriticalSection(&field_C4);
     DeleteCriticalSection(&field_35C);
 
@@ -517,8 +547,10 @@ void CChitin::OnDisplayChange()
 
     field_F8 = 1;
     m_bReInitializing = TRUE;
+    WaitForAIUpdate(this);
 
-    if (pActiveEngine != NULL) {
+    // DEVIATION: see OnAltTab.
+    if (pActiveEngine != NULL && !cProgressBar.m_bProgressBarActivated) {
         pActiveEngine->EngineDeactivated();
     }
 
@@ -787,21 +819,33 @@ int CChitin::WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
     HANDLE hCopy;
     HANDLE hCurrentThread = GetCurrentThread();
     HANDLE hCurrentProcess = GetCurrentProcess();
-    DuplicateHandle(hCurrentProcess, hCurrentThread, hCurrentProcess, &hCopy, 0, FALSE, DUPLICATE_SAME_ACCESS);
-    field_B4 = hCopy;
+    // the exe stores DuplicateHandle's BOOL RETURN in field_B4
+    // (0x7927d0 call, 0x7927dc mov [esi+0xb4],eax); the out param hCopy is
+    // never consumed.  ours read the out param back instead (0x4a18c5).
+    field_B4 = (HANDLE)(SIZE_T)DuplicateHandle(hCurrentProcess, hCurrentThread, hCurrentProcess, &hCopy, 0, FALSE, DUPLICATE_SAME_ACCESS);
 
     InitInstance();
 
     MSG msg;
     while (1) {
+        // iwd2r: the freeze watchdog's heartbeat (platform/hang_watch.h).
+        platform::hang_watch::Beat();
         while (!PeekMessageA(&msg, NULL, 0, 0, 0)) {
+            platform::hang_watch::Beat();
             if (field_1932 == 0) {
-                if (m_bDisplayStale == TRUE) {
+                // DEVIATION: no frame starts while a save draws its picture
+                // on the AI thread (platform/frame_gate.h).
+                if (m_bDisplayStale == TRUE && platform::frame_gate::Begin()) {
+                    // DEVIATION: the exe clears the request first (0x79283F,
+                    // 0x792845). The AI thread waits until there is neither a
+                    // request nor a frame, and saw neither in between.
+                    m_bInSynchronousUpdate = TRUE;
+                    std::atomic_thread_fence(std::memory_order_seq_cst);
                     m_bDisplayStale = FALSE;
 
-                    m_bInSynchronousUpdate = TRUE;
                     SynchronousUpdate();
                     m_bInSynchronousUpdate = FALSE;
+                    platform::frame_gate::End();
 
                     m_bAIStale = TRUE;
                 }
@@ -815,6 +859,9 @@ int CChitin::WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }
+
+    // iwd2r: shutdown is not a freeze.
+    platform::hang_watch::Stop();
 
     CoUninitialize();
 
@@ -1030,11 +1077,13 @@ void CChitin::SelectEngine(CWarp* pNewEngine)
                 pActiveEngine->pVidMode->DeactivateVideoMode(pNewEngine->pVidMode);
             }
 
+            EnterCriticalSection(&(s_mouseWheelLock.cs));
             if (!m_bInMouseWheelQueue) {
                 m_bInMouseWheelQueue = TRUE;
                 m_lMouseWheel.RemoveAll();
                 m_bInMouseWheelQueue = FALSE;
             }
+            LeaveCriticalSection(&(s_mouseWheelLock.cs));
 
             m_mouseLDblClickCount = m_mouseDblClickTime;
             GetAsyncKeyState(m_mouseLButton);
@@ -1119,7 +1168,11 @@ int CChitin::TranslateType(const CString& sRes)
     if (sRes.CompareNoCase("PLT") == 0)
         return 6;
 
-    return 0xFFFF;
+    // miss path: exe 0x790FD0 neg eax / 0x790FD2 sbb eax,eax (compare!=0
+    // sets CF via neg -> sbb yields -1) / 0x790FD5 and al,0xfa ->
+    // 0xFFFFFFFA / 0x790FD7 add eax,6 wraps to 0 (the same tail yields 6
+    // on the PLT hit, where neg clears CF and sbb yields 0)
+    return 0;
 }
 
 // 0x790FE0
@@ -1190,7 +1243,11 @@ BOOL CChitin::InitGraphics()
 
             SetProcessAffinityMaskFunc* pfnSetProcessAffinityMask = reinterpret_cast<SetProcessAffinityMaskFunc*>(GetProcAddress(hKernel32, "SetProcessAffinityMask"));
             if (pfnSetProcessAffinityMask != NULL) {
-                HANDLE hProcess = OpenProcess(PROCESS_ALL_ACCESS, FALSE, GetCurrentProcessId());
+                // exe 0x79124a pushes 0x1F0FFF -- the old-SDK
+                // PROCESS_ALL_ACCESS value; modern SDK headers widen the
+                // macro to 0x1FFFFF, so pin the literal to keep the access
+                // mask identical to the exe.
+                HANDLE hProcess = OpenProcess(0x1F0FFF, FALSE, GetCurrentProcessId());
                 pfnSetProcessAffinityMask(hProcess, 1);
                 CloseHandle(hProcess);
             }
@@ -1253,8 +1310,10 @@ BOOLEAN CChitin::OnAltEnter(BOOLEAN bSave)
 
     field_F8 = 1;
     m_bReInitializing = TRUE;
+    WaitForAIUpdate(this);
 
-    if (pActiveEngine != NULL) {
+    // DEVIATION: see OnAltTab.
+    if (pActiveEngine != NULL && !cProgressBar.m_bProgressBarActivated) {
         pActiveEngine->EngineDeactivated();
     }
 
@@ -1346,8 +1405,12 @@ void CChitin::OnAltTab(HWND hWnd, BOOL a2)
         byte_8FB950 = 1;
         field_1C4A = 0;
         m_bReInitializing = TRUE;
+        WaitForAIUpdate(this);
 
-        if (pActiveEngine != NULL) {
+        // DEVIATION: the exe deactivates the screen also while something
+        // loads, and never activates it again for that (above). The world
+        // screen then uses an area the AI thread is still making or deleting.
+        if (pActiveEngine != NULL && !cProgressBar.m_bProgressBarActivated) {
             pActiveEngine->EngineDeactivated();
         }
 
@@ -1432,8 +1495,10 @@ int CChitin::AskCloseConfirmation()
     if (m_bFullscreen) {
         field_F8 = 1;
         m_bReInitializing = TRUE;
+        WaitForAIUpdate(this);
 
-        if (pActiveEngine != NULL) {
+        // DEVIATION: see OnAltTab.
+        if (pActiveEngine != NULL && !cProgressBar.m_bProgressBarActivated) {
             pActiveEngine->EngineDeactivated();
         }
 
@@ -1525,16 +1590,8 @@ void CChitin::DestroyServices()
         } while (dwSuspendCount > 1);
     }
 
-    m_bExitMusicThread = TRUE;
-    if (m_hMusicThread != NULL) {
-        do {
-            dwSuspendCount = ResumeThread(m_hMusicThread);
-            if (dwSuspendCount == -1) {
-                GetLastError();
-                break;
-            }
-        } while (dwSuspendCount > 1);
-    }
+    // DEVIATION: see StopMusicThread. The exe sets the flag here and goes on.
+    StopMusicThread(this);
 
     field_142 = 0;
     cSoundMixer.CleanUp();
@@ -1556,7 +1613,7 @@ void CChitin::DestroyServices()
 // 0x78F0E0
 void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD dw1, DWORD dw2)
 {
-    int v1 = 0;
+    LONG nTicks = 0;
     CSingleLock positionLock(&m_csPointerPosition, FALSE);
 
     if (!m_bReInitializing) {
@@ -1576,6 +1633,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
         }
 
         if (m_bEngineActive && pActiveEngine != NULL) {
+            EnterCriticalSection(&(s_mouseWheelLock.cs));
             if (!m_bInMouseWheelQueue) {
                 m_bInMouseWheelQueue = TRUE;
 
@@ -1592,7 +1650,6 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                 }
 
                 BOOL bForward;
-                LONG nTicks;
                 LONG nRemainder;
                 if (nDelta < 0) {
                     bForward = FALSE;
@@ -1609,6 +1666,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                 }
 
                 m_bInMouseWheelQueue = FALSE;
+                LeaveCriticalSection(&(s_mouseWheelLock.cs));
 
                 if (nTicks > 0) {
                     if (pActiveEngine->CheckMouseWheel()) {
@@ -1618,6 +1676,8 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                             wParam);
                     }
                 }
+            } else {
+                LeaveCriticalSection(&(s_mouseWheelLock.cs));
             }
 
             CVidMode* pVidMode = GetCurrentVideoMode();
@@ -1646,7 +1706,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                 }
 
                 if (pt.x == m_ptPointer.x && pt.y == m_ptPointer.y) {
-                    if (v1 > 0) {
+                    if (nTicks > 0) {
                         if (pActiveEngine->CheckMouseMove()) {
                             pActiveEngine->OnMouseMove(pt);
                         }
@@ -1664,7 +1724,11 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                 }
             } else {
                 if (field_F9 && (pt.x == 0 || pt.x == m_nScreenWidth - 1)) {
-                    pt.x = min(max(pt.x, 0), m_nScreenWidth - 1);
+                    // 0x78F328: the right edge of the desktop becomes the right
+                    // edge of the game screen, which is what scrolls the area.
+                    if (pt.x == m_nScreenWidth - 1) {
+                        pt.x = CVideo::SCREENWIDTH - 1;
+                    }
 
                     if (pVidMode != NULL) {
                         pVidMode->m_bPointerInside = TRUE;
@@ -1672,7 +1736,9 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                     pt.y = pt.y * (CVideo::SCREENHEIGHT - 1) / (m_nScreenHeight - 1);
                 } else if (field_F9 && (pt.y == 0 || pt.y == m_nScreenHeight - 1)) {
                     pt.x = pt.x * (CVideo::SCREENWIDTH - 1) / (m_nScreenWidth - 1);
-                    pt.y = min(max(pt.y, 0), m_nScreenHeight - 1);
+                    if (pt.y == m_nScreenHeight - 1) {
+                        pt.y = CVideo::SCREENHEIGHT - 1;
+                    }
 
                     if (pVidMode != NULL) {
                         pVidMode->m_bPointerInside = TRUE;
@@ -1687,7 +1753,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                 }
 
                 if (pt.x == m_ptPointer.x && pt.y == m_ptPointer.y) {
-                    if (v1 > 0) {
+                    if (nTicks > 0) {
                         if (pActiveEngine->CheckMouseMove()) {
                             pActiveEngine->OnMouseMove(pt);
                         }
@@ -1697,7 +1763,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                     m_ptPointer = pt;
                     positionLock.Unlock();
 
-                    m_bPointerUpdated = FALSE;
+                    // 0x78F3D3: outside the window m_bPointerUpdated stays as it is.
 
                     if (pActiveEngine->CheckMouseMove()) {
                         pActiveEngine->OnMouseMove(pt);
@@ -1863,40 +1929,42 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                         }
                     }
                 }
-            }
 
-            SHORT nKeys = pActiveEngine->GetNumVirtualKeys();
-            SHORT nKeysFlags = 0;
-            if (nKeys > 0) {
-                CKeyInfo* pKeys = pActiveEngine->GetVirtualKeys();
-                BYTE* pKeysFlags = pActiveEngine->GetVirtualKeysFlags();
+                // 0x78F5F4: Alt held on an engine without the Alt key skips the
+                // virtual keys as well as the mouse buttons.
+                SHORT nKeys = pActiveEngine->GetNumVirtualKeys();
+                SHORT nKeysFlags = 0;
+                if (nKeys > 0) {
+                    CKeyInfo* pKeys = pActiveEngine->GetVirtualKeys();
+                    BYTE* pKeysFlags = pActiveEngine->GetVirtualKeysFlags();
 
-                for (SHORT nKey = 0; nKey < nKeys; nKey++) {
-                    SHORT nState = GetAsyncKeyState(pKeys[nKey].m_keyCode);
-                    if (nState == 0) {
-                        pKeys[nKey].m_repeatCount = 0;
-                    } else if (nState == SHRT_MIN) {
-                        pKeys[nKey].m_repeatCount++;
-                    } else {
-                        BOOL bFirstPress = pKeys[nKey].m_repeatCount == 0;
-                        pKeys[nKey].m_repeatCount++;
-                        if (bFirstPress) {
-                            pKeysFlags[nKeysFlags++] = pKeys[nKey].m_keyCode;
+                    for (SHORT nKey = 0; nKey < nKeys; nKey++) {
+                        SHORT nState = GetAsyncKeyState(pKeys[nKey].m_keyCode);
+                        if (nState == 0) {
+                            pKeys[nKey].m_repeatCount = 0;
+                        } else if (nState == SHRT_MIN) {
+                            pKeys[nKey].m_repeatCount++;
                         } else {
-                            if (pKeys[nKey].m_repeatCount >= pKeys[nKey].m_repeatDelay
-                                && ((pKeys[nKey].m_repeatCount - pKeys[nKey].m_repeatDelay) % pKeys[nKey].m_repeatRate) == 0) {
+                            BOOL bFirstPress = pKeys[nKey].m_repeatCount == 0;
+                            pKeys[nKey].m_repeatCount++;
+                            if (bFirstPress) {
                                 pKeysFlags[nKeysFlags++] = pKeys[nKey].m_keyCode;
+                            } else {
+                                if (pKeys[nKey].m_repeatCount >= pKeys[nKey].m_repeatDelay
+                                    && ((pKeys[nKey].m_repeatCount - pKeys[nKey].m_repeatDelay) % pKeys[nKey].m_repeatRate) == 0) {
+                                    pKeysFlags[nKeysFlags++] = pKeys[nKey].m_keyCode;
+                                }
+                            }
+
+                            if ((nState & 0x8000) == 0) {
+                                pKeys[nKey].m_repeatCount = 0;
                             }
                         }
-
-                        if ((nState & 0x8000) == 0) {
-                            pKeys[nKey].m_repeatCount = 0;
-                        }
                     }
-                }
 
-                if (nKeysFlags != 0) {
-                    pActiveEngine->OnKeyDown(nKeysFlags);
+                    if (nKeysFlags != 0) {
+                        pActiveEngine->OnKeyDown(nKeysFlags);
+                    }
                 }
             }
 
@@ -2510,10 +2578,67 @@ static void WaitForMainAIThread(CChitin* pChitin)
     // at once without waiting (harmless: the thread has left). The handle
     // value could in principle be reused by then.
     for (int nTry = 0; nTry < 200; nTry++) {
+        // An update that loads waits for its frame to be drawn (sub_59FA00
+        // 0x59FA00). No frame comes any more: this thread is here.
+        pChitin->m_bDisplayStale = FALSE;
+        pChitin->m_bInSynchronousUpdate = FALSE;
+
         ResumeThread(pChitin->m_hMainAIThread);
         if (WaitForSingleObject(pChitin->m_hMainAIThread, 50) == WAIT_OBJECT_0) {
             return;
         }
+    }
+}
+
+// iwd2r: DEVIATION. The window procedure stops the updates with
+// m_bReInitializing and at once deactivates the active screen, on the main
+// thread. The original does not wait for the update already running, which uses
+// that screen (its mouse capture, its area) and the video and the sound that
+// are closed next. Bounded, and not while something loads: that one update
+// lasts until the load ends, and waits for this thread to draw the progress.
+static void WaitForAIUpdate(CChitin* pChitin)
+{
+    for (int nTry = 0; nTry < 250; nTry++) {
+        SleepEx(1, FALSE);
+        if (!pChitin->m_bInAsynchronousUpdate || pChitin->cProgressBar.m_bProgressBarActivated) {
+            return;
+        }
+    }
+}
+
+// iwd2r: DEVIATION. The flag that ends the music thread also turns the sound
+// mixer's lock off (CSoundMixer::Lock 0x7AC970), so the original closes the
+// music while the thread may still be mixing it. Its process ends at once; ours
+// crashed now and then. The flag is set while nobody holds the lock, and the
+// thread is waited for before DestroyServices closes the sound. Both waits are
+// bounded.
+static void StopMusicThread(CChitin* pChitin)
+{
+    BOOL bLocked = FALSE;
+    for (int nTry = 0; nTry < 200 && !bLocked; nTry++) {
+        bLocked = TryEnterCriticalSection(&(pChitin->field_394));
+        if (!bLocked) {
+            SleepEx(5, FALSE);
+        }
+    }
+
+    pChitin->m_bExitMusicThread = TRUE;
+
+    if (bLocked) {
+        LeaveCriticalSection(&(pChitin->field_394));
+    }
+
+    if (pChitin->m_hMusicThread != NULL) {
+        DWORD dwSuspendCount;
+        do {
+            dwSuspendCount = ResumeThread(pChitin->m_hMusicThread);
+            if (dwSuspendCount == -1) {
+                GetLastError();
+                break;
+            }
+        } while (dwSuspendCount > 1);
+
+        WaitForSingleObject(pChitin->m_hMusicThread, 1000);
     }
 }
 

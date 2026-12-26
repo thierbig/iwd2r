@@ -261,7 +261,7 @@ void StageIncoming(CNetworkWindow& window, BYTE nType, BYTE nSubType, const BYTE
     pEntry->idFrom = 2;
     pEntry->idTo = 1;
     pEntry->pData = pFrame;
-    pEntry->dwSize = CNetwork::dword_85E694 + messageSize;
+    pEntry->dwSize = 2 * CNetwork::dword_85E694 + messageSize;
 
     window.m_bInitialized = TRUE;
     window.m_lQueueIncomingMessages.AddTail(pEntry);

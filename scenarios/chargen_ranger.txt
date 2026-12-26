@@ -1,0 +1,200 @@
+# Character Generation of a ranger, as far as the favored enemy page (panel
+# 15 of GUICG.CHU), which opens after the feats: the page opens, its list
+# scrolls and a click on a row picks the race and shows its help text, then
+# Done becomes available and leads on. The first steps are
+# chargen_replay.txt's. Coordinates for Resolution=800.
+# timeout: 240
+wait 60
+checkpoint menu
+click 645 262
+wait 90
+click 537 562
+wait 60
+click 530 100
+wait 90
+checkpoint chargen
+# Gender: Male, then the first portrait.
+click 400 128
+wait 30
+click 400 286
+wait 20
+click 536 562
+wait 30
+click 536 562
+wait 30
+# Race: Elf (a Moon Elf).
+click 400 163
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+checkpoint race_done
+# Class: Ranger (400,373), then Next.
+click 400 198
+wait 30
+click 400 373
+wait 20
+checkpoint ranger
+click 536 562
+wait 30
+# Alignment: Chaotic Good.
+click 400 233
+wait 30
+click 400 198
+wait 20
+click 536 562
+wait 30
+# Abilities: Strength and Constitution up, Intelligence and Charisma down as
+# in chargen_replay.txt; "points left" is answered yes.
+click 400 268
+wait 30
+click 499 170
+wait 15
+click 499 170
+wait 15
+click 499 170
+wait 15
+click 499 242
+wait 15
+click 517 278
+wait 15
+click 517 350
+wait 15
+click 536 562
+wait 30
+click 338 331
+wait 30
+checkpoint abilities_done
+# Skills: every row's plus four times (a row takes no more than the points
+# left and its cap).
+click 400 303
+wait 30
+click 499 169
+wait 6
+click 499 169
+wait 6
+click 499 169
+wait 6
+click 499 169
+wait 6
+click 499 205
+wait 6
+click 499 205
+wait 6
+click 499 205
+wait 6
+click 499 205
+wait 6
+click 499 241
+wait 6
+click 499 241
+wait 6
+click 499 241
+wait 6
+click 499 241
+wait 6
+click 499 277
+wait 6
+click 499 277
+wait 6
+click 499 277
+wait 6
+click 499 277
+wait 6
+click 499 313
+wait 6
+click 499 313
+wait 6
+click 499 313
+wait 6
+click 499 313
+wait 6
+click 499 349
+wait 6
+click 499 349
+wait 6
+click 499 349
+wait 6
+click 499 349
+wait 6
+click 499 385
+wait 6
+click 499 385
+wait 6
+click 499 385
+wait 6
+click 499 385
+wait 6
+click 499 421
+wait 6
+click 499 421
+wait 6
+click 499 421
+wait 6
+click 499 421
+wait 6
+click 499 457
+wait 6
+click 499 457
+wait 6
+click 499 457
+wait 6
+click 499 457
+wait 6
+click 499 493
+wait 6
+click 499 493
+wait 6
+click 499 493
+wait 6
+click 499 493
+wait 6
+checkpoint skills
+shot skills
+click 536 562
+wait 30
+# Feats: every row's plus once.
+checkpoint feats
+click 499 169
+wait 6
+click 499 205
+wait 6
+click 499 241
+wait 6
+click 499 277
+wait 6
+click 499 313
+wait 6
+click 499 349
+wait 6
+click 499 385
+wait 6
+click 499 421
+wait 6
+click 499 457
+wait 6
+click 499 493
+wait 6
+shot feats
+click 536 562
+wait 40
+# The favored enemy page.
+checkpoint favored_enemy
+shot favored_enemy
+# Scroll down twice (the bar's lower arrow), then the first row.
+click 536 487
+wait 15
+click 536 487
+wait 15
+shot scrolled
+click 400 129
+wait 20
+checkpoint enemy_chosen
+shot enemy_chosen
+# Done.
+click 536 562
+wait 40
+checkpoint favored_enemy_done
+shot favored_enemy_done
+quit

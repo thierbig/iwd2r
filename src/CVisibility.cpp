@@ -128,11 +128,11 @@ CVisibilityMap::CVisibilityMap()
 CVisibilityMap::~CVisibilityMap()
 {
     if (field_12) {
-        delete field_12;
+        delete[] field_12;
     }
 
     if (field_16) {
-        delete field_16;
+        delete[] field_16;
     }
 }
 
@@ -163,11 +163,11 @@ BOOL CVisibilityMap::AddCharacter(const CPoint& pos, LONG charId, const BYTE* pV
 void CVisibilityMap::sub_5518A0()
 {
     if (field_12 != NULL) {
-        delete field_12;
+        delete[] field_12;
     }
 
     if (field_16 != NULL) {
-        delete field_16;
+        delete[] field_16;
     }
 
     field_12 = new BYTE[field_E];
@@ -638,7 +638,7 @@ void CVisibilityMap::Init(CGameArea* pArea)
     m_nMapSize = m_nWidth * m_nHeight;
 
     if (m_pMap != NULL) {
-        delete m_pMap;
+        delete[] m_pMap;
     }
 
     m_pMap = new BYTE[m_nMapSize];
@@ -1236,7 +1236,7 @@ void CVisibilityMap::sub_553990(const CPoint& ptView, const CPoint& ptOffset, co
 void CVisibilityMap::Uninit()
 {
     if (m_pMap != NULL) {
-        delete m_pMap;
+        delete[] m_pMap;
         m_pMap = NULL;
     }
 

@@ -97,6 +97,7 @@ void CMoveList::CheckLoad(CGameArea* pArea)
 
     POSITION pos = GetHeadPosition();
     while (pos != NULL) {
+        POSITION cur = pos;
         CMoveListEntry* pNode = GetNext(pos);
         if (pNode->m_areaResRef == areaResRef) {
             CGameSprite* pSprite;
@@ -115,6 +116,16 @@ void CMoveList::CheckLoad(CGameArea* pArea)
                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseDeny(pNode->m_nSpriteId,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
+
+                // 0x5172DC: the exe calls 0x7FB3E3 (doubly-linked node unlink +
+                // free, thiscall, arg = the current node's position) with
+                // (this, pos) after ReleaseDeny -- the matched entry is consumed
+                // by a successful move. Ours previously left it in the list.
+                RemoveAt(cur);
+                // The exe never frees the entry it unlinks (a leak); ours
+                // deletes it, as the delay path below does (parity_waiver in
+                // docs/evidence/517210.md).
+                delete pNode;
             }
         }
     }

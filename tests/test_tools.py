@@ -1071,6 +1071,165 @@ class XvfbDisplayTest(unittest.TestCase):
         self.assertEqual(realinput.abstract_x_sockets(path), {91, 100})
         self.assertEqual(realinput.abstract_x_sockets(path + '-missing'), set())
 
+    # -- start_xvfb: one display per run, across processes -------------------
+
+    # A stand-in X server: it claims display :N the way Xvfb does (the lock
+    # file, created exclusively, then the socket), or gives up when another
+    # server holds the number -- and, like Xvfb, not at once.
+    FAKE_XVFB = """#!/bin/sh
+n=${1#:}
+if ( set -C; : > "$FAKE_X_DIR/.X$n-lock" ) 2>/dev/null; then
+    : > "$FAKE_X_DIR/.X11-unix/X$n"
+    exec sleep 600
+fi
+sleep 5
+exit 1
+"""
+
+    # One run: start_xvfb against the fake server and its folder, printing
+    # the display it got. With a peer named, its pick waits until the peer
+    # has picked too: the two runs "started at the same moment".
+    STARTER = """
+import importlib.util, os, sys, time
+root, d, me, peer, lock = sys.argv[1:6]
+spec = importlib.util.spec_from_file_location(
+    'realinput', os.path.join(root, 'tools', 'realinput.py'))
+realinput = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(realinput)
+x11 = os.path.join(d, '.X11-unix')
+pick = realinput.pick_display
+
+
+def pick_here(taken=()):
+    n = pick(x11_dir=x11, lock_dir=d, taken=taken, abstract=set())
+    open(os.path.join(d, me + '.picked'), 'w').close()
+    end = time.time() + 60
+    while (peer and time.time() < end
+           and not os.path.exists(os.path.join(d, peer + '.picked'))):
+        time.sleep(0.01)
+    return n
+
+
+realinput.pick_display = pick_here
+realinput.x_display_ready = lambda display: os.path.exists(
+    os.path.join(x11, 'X' + display[1:]))
+open(os.path.join(d, me + '.ready'), 'w').close()
+while not os.path.exists(os.path.join(d, 'go')):
+    time.sleep(0.01)
+with open(os.devnull, 'w') as log:
+    n, proc = realinput.start_xvfb(800, 600, set(), log, lock_path=lock)
+print(n, flush=True)
+realinput.kill_group(proc)
+"""
+
+    def start_pair(self, shared_lock):
+        """Two processes call start_xvfb at once against the fake server;
+        returns the display number each got. Without a shared lock each
+        process locks a file of its own, which is what the thread lock
+        start_xvfb used to take amounted to across processes."""
+        d = tempfile.mkdtemp(dir=self._tmp.name)
+        os.makedirs(os.path.join(d, '.X11-unix'))
+        os.makedirs(os.path.join(d, 'bin'))
+        fake = os.path.join(d, 'bin', 'Xvfb')
+        with open(fake, 'w') as f:
+            f.write(self.FAKE_XVFB)
+        os.chmod(fake, 0o755)
+        starter = os.path.join(d, 'starter.py')
+        with open(starter, 'w') as f:
+            f.write(self.STARTER)
+        env = dict(os.environ, FAKE_X_DIR=d,
+                   PATH=os.path.join(d, 'bin') + os.pathsep
+                   + os.environ.get('PATH', ''))
+        procs = []
+
+        def reap():
+            for p in procs:
+                if p.poll() is None:
+                    p.kill()
+                p.communicate()
+        self.addCleanup(reap)
+        for me, peer in (('a', 'b'), ('b', 'a')):
+            lock = os.path.join(d, 'display.lock' if shared_lock
+                                else me + '.lock')
+            procs.append(subprocess.Popen(
+                [sys.executable, '-I', starter, ROOT, d, me,
+                 '' if shared_lock else peer, lock], env=env,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
+        deadline = time.time() + 60
+        while not all(os.path.exists(os.path.join(d, me + '.ready'))
+                      for me in 'ab'):
+            for p in procs:
+                if p.poll() is not None:
+                    self.fail('a starter exited early: %s'
+                              % p.communicate()[1])
+            self.assertLess(time.time(), deadline, 'the starters never came up')
+            time.sleep(0.01)
+        open(os.path.join(d, 'go'), 'w').close()
+        got = []
+        for p in procs:
+            out, err = p.communicate(timeout=120)
+            self.assertEqual(p.returncode, 0, err)
+            got.append(int(out))
+        return got
+
+    def test_start_xvfb_gives_two_processes_two_displays(self):
+        # The race the lock is for: with no lock in common both runs pick
+        # :90 before either server has claimed it, the losing server is
+        # still giving up when the display answers, and both runs get :90.
+        self.assertEqual(self.start_pair(shared_lock=False), [90, 90])
+        # Under the shared lock the second run picks only once the first
+        # server holds :90, and takes the next number.
+        self.assertEqual(sorted(self.start_pair(shared_lock=True)), [90, 91])
+
+    def test_start_xvfb_locks_the_user_local_home_by_default(self):
+        home = os.path.join(self._tmp.name, 'home')
+        with mock.patch.dict(os.environ, {'IWD2R_HOME': home}):
+            self.assertEqual(realinput.display_lock_path(),
+                             os.path.join(home, 'xvfb-display.lock'))
+        # An empty IWD2R_HOME counts as unset, as in tools/oracle.py.
+        with mock.patch.dict(os.environ, {'IWD2R_HOME': ''}):
+            self.assertEqual(
+                realinput.display_lock_path(),
+                os.path.expanduser('~/.local/share/iwd2r/xvfb-display.lock'))
+
+        class Server:
+            def poll(self):
+                return None
+        started = []
+
+        def popen(cmd, **kw):
+            # The lock is held while the server starts: nobody else gets it.
+            fd = os.open(os.path.join(home, 'xvfb-display.lock'), os.O_RDWR)
+            try:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(fd)
+            started.append(cmd)
+            return Server()
+
+        real_pick = realinput.pick_display
+
+        def pick_here(taken=()):
+            return real_pick(x11_dir=self.x11, lock_dir=self.locks,
+                             abstract=set(), taken=taken)
+
+        with mock.patch.dict(os.environ, {'IWD2R_HOME': home}), \
+                mock.patch.object(realinput.subprocess, 'Popen', popen), \
+                mock.patch.object(realinput, 'pick_display', pick_here), \
+                mock.patch.object(realinput, 'x_display_ready',
+                                  lambda display: True):
+            taken = set()
+            n, proc = realinput.start_xvfb(800, 600, taken, None)
+        self.assertEqual((n, taken), (90, {90}))
+        self.assertIsInstance(proc, Server)
+        self.assertEqual(started, [['Xvfb', ':90', '-screen', '0',
+                                    '800x600x24', '-nolisten', 'tcp']])
+        # Released once the display answered.
+        fd = os.open(os.path.join(home, 'xvfb-display.lock'), os.O_RDWR)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
     def test_screen_and_cpu(self):
         self.assertEqual(realinput.job_cpu(0, {3, 1}), 1)
         self.assertEqual(realinput.job_cpu(3, {3, 1}), 3)
@@ -5289,6 +5448,50 @@ class GenFieldsTest(unittest.TestCase):
         self.assertEqual(fields['item_resref'], {
             'base': 'CItem', 'offset': '0x000C', 'type': 'resref'})
 
+    def test_several_declarators_on_a_line_are_an_error(self):
+        # One offset comment places only the first declarator: reading
+        # "int m_a, m_b;" gave m_b m_a's offset and dropped m_a, and
+        # "CX *m_p, *m_q;" gave m_q m_p's offset as a pointer.
+        with open(os.path.join(self.src, 'CPair.h'), 'w') as f:
+            f.write("""class CPairs {
+public:
+    /* 0000 */ int m_a, m_b;
+};
+class CPointers {
+public:
+    /* 0000 */ CX *m_p, *m_q;
+};
+class CFromPairs : public CPairs {
+public:
+    /* 0008 */ int m_c;
+};
+class CSingle {
+public:
+    /* 0000 */ CTypedPtrList<CPtrList, CPair<int, CX*>*> m_list;
+    /* 001C */ DWORD m_grid[2][3]; // a comment, with a comma
+    /* 0034 */ void (*m_pfn)(int, int);
+    /* 0038 */ BYTE m_last;
+};
+""")
+        headers = gen_fields.Headers(self.src)
+        for name, line, decl in (('CPairs', 3, 'int m_a, m_b'),
+                                 ('CPointers', 7, 'CX *m_p, *m_q'),
+                                 ('CFromPairs', 3, 'int m_a, m_b')):
+            with self.assertRaises(gen_fields.FieldError, msg=name) as cm:
+                headers.members(name)
+            self.assertIn('CPair.h:%d: %s declares several members'
+                          % (line, decl), str(cm.exception))
+        with self.assertRaises(gen_fields.FieldError) as cm:
+            gen_fields.generate({'x-fields': {
+                'b': {'class': 'CPairs', 'member': 'm_b'}}}, headers, {})
+        self.assertIn('field b: ', str(cm.exception))
+        # Commas inside template arguments, array bounds, a parameter list
+        # or a trailing comment are not declarators.
+        members = headers.members('CSingle')
+        self.assertEqual(sorted(members), ['m_grid', 'm_last', 'm_list'])
+        self.assertEqual(members['m_grid'].count, 6)
+        self.assertEqual(members['m_last'].offset, 0x38)
+
     def test_global_and_sizeof(self):
         out = self.generate({
             'thing': {'global': 'g_pThing', 'type': 'ptr'},
@@ -5448,6 +5651,48 @@ class MiniSchemaTest(unittest.TestCase):
         self.assertEqual(minischema.validate(1, {'type': 'integer',
                                                  'multipleOf': 2}),
                          ['$: unsupported schema keywords multipleOf'])
+
+    def test_prefix_items(self):
+        # Draft 2020-12's per-position form: prefixItems validates the
+        # first elements one schema each, and items every element after.
+        schema = {'type': 'array',
+                  'prefixItems': [{'type': 'integer'}, {'type': 'string'}],
+                  'items': {'type': 'boolean'}}
+        self.assertEqual(minischema.validate([1, 'a', True, False], schema),
+                         [])
+        self.assertEqual(minischema.validate([1], schema), [])
+        self.assertEqual(minischema.validate([], schema), [])
+        self.assertEqual(minischema.validate(['a', 1, 2], schema), [
+            "$[0]: 'a' is not of type integer",
+            '$[1]: 1 is not of type string',
+            '$[2]: 2 is not of type boolean'])
+        # Without items, elements past the prefix are free; items False
+        # forbids them.
+        del schema['items']
+        self.assertEqual(minischema.validate([1, 'a', None], schema), [])
+        schema['items'] = False
+        self.assertEqual(minischema.validate([1, 'a', None], schema),
+                         ['$[2]: not allowed'])
+        # Only arrays are checked, as with items.
+        del schema['type']
+        self.assertEqual(minischema.validate('x', schema), [])
+
+    def test_array_form_items_is_an_error(self):
+        # Draft 2020-12 has no array form of items (it was the tuple form
+        # before prefixItems): it is reported, never skipped or crashed on,
+        # whatever the instance.
+        schema = {'type': 'array',
+                  'items': [{'type': 'integer'}, {'type': 'string'}]}
+        want = ['$: items must be one schema, not a list '
+                '(draft 2020-12: use prefixItems for one schema per position)']
+        self.assertEqual(minischema.validate([1, 'a'], schema), want)
+        self.assertEqual(minischema.validate('not a list', {'items': []}),
+                         want)
+        nested = {'type': 'object',
+                  'properties': {'pair': {'items': [{'type': 'integer'}]}}}
+        self.assertEqual(minischema.validate({'pair': [1]}, nested), [
+            '$.pair: items must be one schema, not a list '
+            '(draft 2020-12: use prefixItems for one schema per position)'])
 
     def test_replay_schema(self):
         with open(os.path.join(ROOT, 'oracle', 'replay', 'schema.json')) as f:
@@ -11600,6 +11845,39 @@ class WaveTest(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn('already closed', out)
         self.assertEqual(self.first_sha(), branch_sha)
+
+
+    def test_wave_close_runs_its_gate_as_a_landing(self):
+        # close lands the batch on first, so its gate goes before the other
+        # waiting gates (tools/gates.sh, landing priority). The mark travels
+        # in the environment, not as a flag: a batch worktree cut before
+        # gates.sh knew --landing would refuse the flag.
+        from unittest import mock
+        self.init_repo()
+        self.write_evidence()
+        self.commit_worktree()
+        self.verdicts()
+        real = subprocess.run
+        seen = []
+
+        def run(cmd, **kw):
+            if cmd[0] == 'bash':
+                seen.append((cmd, kw))
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout='gates: all passed\n', stderr='')
+            return real(cmd, **kw)
+
+        with mock.patch.object(self.wave.subprocess, 'run', run), \
+                mock.patch.dict(os.environ, {'IWD2R_KEPT_VAR': 'kept'}):
+            rc, out = self.wave.close_batch(self.state, self.root, 'b001')
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(seen), 1)
+        cmd, kw = seen[0]
+        self.assertNotIn('--landing', cmd)
+        self.assertEqual(kw['env']['IWD2R_GATE_LANDING'], '1')
+        # The rest of the environment reaches the gate unchanged.
+        self.assertEqual(kw['env']['IWD2R_KEPT_VAR'], 'kept')
+        self.assertEqual(kw['env'].get('PATH'), os.environ.get('PATH'))
 
     def test_wave_close_gate_false_skips_the_gate(self):
         self.init_repo()
@@ -26613,12 +26891,14 @@ class ClaimsTest(unittest.TestCase):
     # -- the pre-push preflight switches -------------------------------------
 
     def gate_env(self, **extra):
-        """os.environ with the gate's preflight env defaults cleared and
-        `extra` layered on top, so a test never inherits the host's."""
+        """os.environ with the gate's env defaults (the preflight switches
+        and the landing mark) cleared and `extra` layered on top, so a test
+        never inherits the host's."""
         env = {k: v for k, v in os.environ.items()
                if k not in ('IWD2R_GATE_WORKTREE',
                             'IWD2R_GATE_REQUIRE_GAME_DATA',
-                            'IWD2R_GATE_REQUIRE_COMPLETE_PARITY')}
+                            'IWD2R_GATE_REQUIRE_COMPLETE_PARITY',
+                            'IWD2R_GATE_LANDING')}
         env.update(extra)
         return env
 
@@ -26736,6 +27016,185 @@ class ClaimsTest(unittest.TestCase):
                 if time.time() >= end:
                     raise
                 time.sleep(0.05)
+
+    # -- landing priority ---------------------------------------------------
+
+    def start_gate(self, gates, *args, **env):
+        """A gate in the background, stderr piped, killed at cleanup if it is
+        still there."""
+        p = subprocess.Popen(['bash', gates, *args], stderr=subprocess.PIPE,
+                             text=True, env=self.gate_env(**env))
+
+        def reap():
+            if p.poll() is None:
+                p.kill()
+            p.communicate()
+        self.addCleanup(reap)
+        return p
+
+    def test_gate_landing_goes_before_waiting_gates(self):
+        if not shutil.which('flock'):
+            self.skipTest(NO_FLOCK)
+        root = self.lock_repo()
+        gates = os.path.join(root, 'tools', 'gates.sh')
+        lock = os.path.join(root, '.gates.lock')
+        fd = self.hold_lock(root)
+        try:
+            # Two gates queue first, the landing gate after them.
+            waiting = [self.start_gate(gates, '--dry-lock', '0')
+                       for _ in range(2)]
+            for w in waiting:
+                self.assertIn('waiting for the gate lock', w.stderr.readline())
+            landing = self.start_gate(gates, '--landing', '--dry-lock', '2')
+            self.assertIn('waiting for the gate lock',
+                          landing.stderr.readline())
+        finally:
+            os.close(fd)  # releases the flock
+        # Whichever waiter flock serves first, the landing gate is the next
+        # to hold the lock, and the two that queued before it still wait.
+        deadline = time.time() + 30
+        while True:
+            with open(lock) as f:
+                held = f.readline()
+            if 'pid %d ' % landing.pid in held:
+                break
+            self.assertLess(time.time(), deadline, held)
+            time.sleep(0.02)
+        self.assertIn('held by landing gate, pid', held)
+        for w in waiting:
+            self.assertIsNone(w.poll())
+        _, err = landing.communicate(timeout=30)
+        self.assertEqual(landing.returncode, 0, err)
+        for w in waiting:
+            _, err = w.communicate(timeout=30)
+            self.assertEqual(w.returncode, 0, err)
+        # The env default marks a landing gate like the flag.
+        r = subprocess.run(['bash', gates, '--dry-lock', '0'],
+                           capture_output=True, text=True, timeout=30,
+                           env=self.gate_env(IWD2R_GATE_LANDING='1'))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(lock) as f:
+            self.assertIn('held by landing gate, pid', f.readline())
+        # And a gate without either is not one.
+        r = subprocess.run(['bash', gates, '--dry-lock', '0'],
+                           capture_output=True, text=True, timeout=30,
+                           env=self.gate_env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(lock) as f:
+            self.assertRegex(f.readline(), r'^held by pid \d+ ')
+
+    def test_gate_landing_mark_stays_out_of_the_steps(self):
+        # The steps run gates of their own (these tests, for one): a landing
+        # gate's mark must not make each of those a landing gate too.
+        root = self.lock_repo()
+        gates = os.path.join(root, 'tools', 'gates.sh')
+        with open(gates) as f:
+            text = f.read()
+        # The fixture's first step is replaced by one that prints the mark.
+        old = '    step "fixture one" true\n'
+        self.assertIn(old, text)
+        with open(gates, 'w') as f:
+            f.write(text.replace(
+                old, '    step "fixture one" sh -c '
+                     '\'echo "mark=[${IWD2R_GATE_LANDING-unset}]"\'\n'))
+        for args, env in ((['--landing'], {}),
+                          ([], {'IWD2R_GATE_LANDING': '1'})):
+            r = subprocess.run(['bash', gates, '--summary-fixture', *args],
+                               capture_output=True, text=True, timeout=60,
+                               env=self.gate_env(**env))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('mark=[unset]', r.stdout)
+
+    def test_gate_stands_behind_a_waiting_landing(self):
+        if not shutil.which('flock'):
+            self.skipTest(NO_FLOCK)
+        root = self.lock_repo()
+        gates = os.path.join(root, 'tools', 'gates.sh')
+        fd = self.hold_lock(root)
+        try:
+            landing = self.start_gate(gates, '--landing', '--dry-lock', '0')
+            self.assertIn('waiting for the gate lock',
+                          landing.stderr.readline())
+            # --no-wait fails fast, exit 3, naming the landing gate.
+            a = subprocess.run(['bash', gates, '--no-wait', '--dry-lock', '0'],
+                               capture_output=True, text=True, timeout=30,
+                               env=self.gate_env())
+            self.assertEqual(a.returncode, 3, a.stderr)
+            self.assertIn('a landing gate is waiting', a.stderr)
+            # Without it the gate waits behind the landing gate and says so.
+            b = self.start_gate(gates, '--dry-lock', '0')
+            self.assertIn('waiting behind a landing gate', b.stderr.readline())
+            self.assertIsNone(b.poll())
+            self.assertIsNone(landing.poll())
+        finally:
+            os.close(fd)
+        _, err = landing.communicate(timeout=30)
+        self.assertEqual(landing.returncode, 0, err)
+        _, err = b.communicate(timeout=30)
+        self.assertEqual(b.returncode, 0, err)
+
+    def test_gate_landing_announcement_dies_with_the_gate(self):
+        if not shutil.which('flock'):
+            self.skipTest(NO_FLOCK)
+        root = self.lock_repo()
+        gates = os.path.join(root, 'tools', 'gates.sh')
+        fd = self.hold_lock(root)
+        self.addCleanup(os.close, fd)
+        landing = subprocess.Popen(['bash', gates, '--landing', '--dry-lock',
+                                    '0'], stderr=subprocess.PIPE, text=True,
+                                   start_new_session=True)
+
+        def kill_group():
+            try:
+                os.killpg(landing.pid, signal.SIGKILL)
+            except ProcessLookupError:   # nothing left in the group
+                pass
+            landing.communicate()
+        self.addCleanup(kill_group)
+        self.assertIn('waiting for the gate lock', landing.stderr.readline())
+        # While it waits it is announced: the landing file is locked.
+        queue = os.open(os.path.join(root, '.gates.landing.lock'), os.O_RDWR)
+        self.addCleanup(os.close, queue)
+        with self.assertRaises(BlockingIOError):
+            fcntl.flock(queue, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+        def waiting_flock():
+            """The pid of the gate's child flock (it prints the waiting
+            line just before starting it), or None."""
+            for entry in os.listdir('/proc'):
+                if not entry.isdigit():
+                    continue
+                try:
+                    with open('/proc/%s/stat' % entry) as f:
+                        stat = f.read()
+                except OSError:      # gone since the listing
+                    continue
+                name = stat[stat.index('(') + 1:stat.rindex(')')]
+                parent = int(stat[stat.rindex(')') + 2:].split()[1])
+                if name == 'flock' and parent == landing.pid:
+                    return int(entry)
+            return None
+        end = time.time() + 30
+        orphan = waiting_flock()
+        while orphan is None:
+            self.assertLess(time.time(), end, 'the gate never waited')
+            time.sleep(0.02)
+            orphan = waiting_flock()
+        os.kill(landing.pid, signal.SIGKILL)
+        landing.wait(timeout=30)
+        # Its orphaned flock still waits for the gate lock (this test holds
+        # it), and must not keep the dead gate announced: every other gate
+        # would stand behind it for as long as the lock is held.
+        end = time.time() + 5
+        while True:
+            try:
+                fcntl.flock(queue, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() >= end:
+                    raise
+                time.sleep(0.05)
+        os.kill(orphan, 0)   # still there: the lock was free beside it
 
     def test_queues_keep_files_disjoint(self):
         # A file in an assigned wave1 batch is skipped by the import

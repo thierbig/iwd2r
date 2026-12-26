@@ -154,3 +154,8 @@ LAB_007cfd9a:
 ## Notes
 
 Checked by the oracle case vid/cell_blt8to32 (the FX form: the whole frame at the surface pointer; the cell blend fixture, raw and RLE frames, shadow on or off, four flag sets, random nTransVal): 900 inputs, 0 failures. No change.
+
+DEVIATION (2026-12-22): the pixels outside the surface (or, when it is unknown,
+the frame's footprint) are skipped, as in 0x7D0950. The exe writes them. Seen
+on 2026-12-22: a character's shadow one row above the locked rectangle was
+written in front of the surface's memory. Test: cell_blits_stay_in_the_surface.

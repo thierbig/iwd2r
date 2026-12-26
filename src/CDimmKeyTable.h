@@ -14,7 +14,11 @@ struct CDimmKeyTableEntry {
     CResRef resRef;
     CRes* pRes;
     RESID nID;
-    short field_10;
+    // exe treats this refcount as an unsigned WORD: ReleaseResObject's
+    // `dec word [esi+0x10]` / `cmp word [esi+0x10],0` / `ja` guard
+    // (0x787cf1/0x787cf5/0x787cfa) lets a 0->0xFFFF underflow exit
+    // silently instead of running the teardown arm.
+    unsigned short field_10;
     USHORT nResType;
     int bUpdated;
 };

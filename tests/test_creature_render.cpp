@@ -21,6 +21,8 @@
 #include "CGameDoor.h"
 #include "CGameObjectArray.h"
 #include "CGameTrigger.h"
+#include "CResWED.h"
+#include "CTiledObject.h"
 #include "CVidInf.h"
 #include "CVidPoly.h"
 #include "CWeather.h"
@@ -423,6 +425,55 @@ TEST_CASE("creature render: MonsterLayeredSpell's destructor tears the whole ani
     CHECK(pAnimation->m_weaponPalette.m_nType == CVidPalette::TYPE_RANGE);
 
     delete pAnimation;
+}
+
+// The ids whose switch arms the port had wrong: 0xEA20 (00SCRD, which
+// SPPR704 summons) stopped on an assert, 0xEFD0 had no arm, 0xEFC0 and 0xEFF0
+// had a neighbour's size, and MonsterLayeredSpell compared the whole id, so
+// the 0x2300 death knights had nothing set. The elementals 0xE210-0xE230 were
+// one letter off: earth had no pictures, fire showed earth's, water fire's.
+TEST_CASE("creature render: animation ids pick the exe's pictures and sizes", "[render][animids][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+
+    static const struct {
+        USHORT id;
+        const char* resRef;
+        int moveScale;
+        int right;
+        int bottom;
+        int personalSpace;
+    } expected[] = {
+        { 0xE210, "MELE", 7, 36, 24, 3 },
+        { 0xE220, "MELF", 7, 36, 24, 3 },
+        { 0xE230, "MELW", 7, 36, 24, 3 },
+        { 0xEA20, "MCRD", 7, 24, 18, 3 },
+        { 0xEFC0, "MGEN", 7, 36, 24, 3 },
+        { 0xEFD0, "MGEN", 7, 48, 36, 5 },
+        { 0xEFF0, "MGEN", 7, 64, 48, 7 },
+        { 0x2300, "MDKN", 7, 24, 18, 5 },
+    };
+
+    for (const auto& e : expected) {
+        INFO("animation id " << e.id);
+        BYTE colors[16] = {};
+        std::unique_ptr<CGameAnimationType> pAnimation(CGameAnimationType::SetAnimationType(e.id, colors, 0));
+        REQUIRE(pAnimation != nullptr);
+        CString resRef;
+        if (auto* pIcewind = dynamic_cast<CGameAnimationTypeMonsterIcewind*>(pAnimation.get())) {
+            resRef = pIcewind->m_resRef;
+        } else if (auto* pLayered = dynamic_cast<CGameAnimationTypeMonsterLayeredSpell*>(pAnimation.get())) {
+            resRef = pLayered->m_resRef;
+        }
+        CHECK(std::string(static_cast<LPCSTR>(resRef)) == e.resRef);
+        CHECK(static_cast<int>(pAnimation->m_moveScale) == e.moveScale);
+        CHECK(pAnimation->m_rEllipse.right == e.right);
+        CHECK(pAnimation->m_rEllipse.bottom == e.bottom);
+        CHECK(static_cast<int>(pAnimation->m_personalSpace) == e.personalSpace);
+    }
 }
 
 // The white wyvern (0x1001, MWYV in four quadrant BAMs, 50WYRWH and six
@@ -1546,4 +1597,91 @@ TEST_CASE("creature render: a creature is drawn at its height offset", "[render]
     CHECK(n0 > 300);
     CHECK(atOffset * 20 > n0 * 17);
     CHECK(atOffset > withoutOffset);
+}
+
+// Dawn over AR1000 (CInfinity::Render 0x5CEFD0): the first render after the
+// night puts the day's WED back, the current one's name without the night
+// suffix. The game has no WED with that suffix, so it is the same one, and
+// the picture is the one of the day before.
+TEST_CASE("creature render: the area's tiles come back at dawn", "[render][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CGameArea* pArea = world.pArea;
+    CInfinity* pInfinity = pArea->GetInfinity();
+    REQUIRE((pInfinity->m_areaType & 0x2) != 0);
+
+    AreaScope scope(pArea);
+    REQUIRE(scope.Ok());
+    scope.CentreOn(world.pCharacter->GetPos());
+
+    pInfinity->SetDay();
+    scope.RenderArea(pArea);
+    const std::vector<DWORD> before = scope.RenderArea(pArea);
+    CResWED* pResWED = pInfinity->pResWED;
+    CInfTileSet* pTileSet = pInfinity->pTileSets[0];
+
+    pInfinity->SetNight();
+    scope.RenderArea(pArea);
+    CHECK(pInfinity->pResWED == pResWED);
+    CHECK(pInfinity->pTileSets[0] == pTileSet);
+
+    pInfinity->SetDay();
+    scope.RenderArea(pArea);
+    CHECK(pInfinity->pResWED == pResWED);
+    CHECK(pArea->m_pResWED == pResWED);
+    CHECK(pInfinity->bWEDDemanded);
+    CHECK(pInfinity->m_oldRenderDayNightCode == 1);
+    const std::vector<DWORD> after = scope.RenderArea(pArea);
+    const CRect rScreen(0, 0, scope.Screen().Width(), scope.Screen().Height());
+    const Difference difference = Compare(before, after, scope.Screen(), rScreen);
+    INFO("changed " << difference.changed << " of " << before.size());
+    CHECK(difference.changed * 50 < static_cast<int>(before.size()));
+}
+
+// A door tile without a secondary tile (0xFFFF in the WED: DOOR1 of AR2001
+// and AR3001, GATE2 of AR1200 and more) keeps its own picture when the door
+// changes state (cmp ax,0xffff 0x5CF989); ours took tile 65535 and drew
+// nothing.
+TEST_CASE("creature render: a door tile without a secondary one keeps its picture", "[render][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CGameArea* pArea = world.pArea;
+    CInfinity* pInfinity = pArea->GetInfinity();
+
+    AreaScope scope(pArea);
+    REQUIRE(scope.Ok());
+    scope.CentreOn(world.pCharacter->GetPos());
+    scope.RenderArea(pArea);
+    const std::vector<DWORD> before = scope.RenderArea(pArea);
+
+    const int x = (pInfinity->nCurrentX + scope.Screen().Width() / 4) / 64;
+    const int y = (pInfinity->nCurrentY + scope.Screen().Height() / 4) / 64;
+    WED_TILEDATA* pTileData = pInfinity->pResWED->GetTileData(0, static_cast<WORD>(x), static_cast<WORD>(y));
+    REQUIRE(pTileData != NULL);
+    const WED_TILEDATA old = *pTileData;
+    pTileData->nSecondary = static_cast<SHORT>(0xFFFF);
+    pTileData->wFlags |= CTiledObject::STATE_SECONDARY_TILE;
+    const std::vector<DWORD> after = scope.RenderArea(pArea);
+    *pTileData = old;
+
+    const CRect rTile = scope.ToScreen(CRect(64 * x, 64 * y, 64 * x + 64, 64 * y + 64));
+    const Difference difference = Compare(before, after, scope.Screen(), rTile);
+    INFO("changed " << difference.changed);
+    CHECK(difference.changed < 200);
 }

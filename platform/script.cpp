@@ -20,6 +20,7 @@
 namespace {
 
 using platform::script::Command;
+using platform::script::Spawner;
 
 [[noreturn]] void Fail(const std::string& text)
 {
@@ -115,6 +116,11 @@ bool WriteStateDump(const std::string& name, std::string& path, std::string& why
     return true;
 }
 
+Spawner g_spawner = nullptr;
+
+// The mutex of the player's Runtime, below.
+std::mutex& PlayerMutex();
+
 class EngineEffects : public platform::script::Effects {
 public:
     void Shot(const std::string& name, int line) override
@@ -124,6 +130,22 @@ public:
         if (!WriteShot(name, path, why))
             Fail("line " + std::to_string(line) + ": shot " + name + ": " + why);
         std::printf("script: line %d: shot %s (%s)\n", line, path.c_str(), why.c_str());
+        std::fflush(stdout);
+    }
+
+    void Spawn(const std::string& resRef, int line) override
+    {
+        const Spawner spawner = g_spawner;
+        std::string why;
+        // Advance holds the player's mutex. The spawner waits for the AI thread,
+        // which takes that mutex to read the cursor, so let go of it meanwhile.
+        // Only this thread advances the player.
+        PlayerMutex().unlock();
+        const bool spawned = spawner != nullptr && spawner(resRef, why);
+        PlayerMutex().lock();
+        if (!spawned)
+            Fail("line " + std::to_string(line) + ": spawn " + resRef + ": " + (why.empty() ? "no spawner" : why));
+        std::printf("script: line %d: spawn %s\n", line, resRef.c_str());
         std::fflush(stdout);
     }
 
@@ -154,9 +176,19 @@ Runtime& R()
     return runtime;
 }
 
+std::mutex& PlayerMutex()
+{
+    return R().mutex;
+}
+
 }
 
 namespace platform::script {
+
+void SetSpawner(Spawner spawner)
+{
+    g_spawner = spawner;
+}
 
 void Start(std::vector<Command> commands)
 {
