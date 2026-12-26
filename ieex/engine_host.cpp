@@ -56,7 +56,7 @@ namespace {
     // checked in the engine; the others stay inert, as in P1.
     // IWD2R_IWD2EE_OPCODES=all runs every one (to find what is missing),
     // none keeps all of them inert.
-    const char* const kReadyFunctions[] = { "B3FEAT" };
+    const char* const kReadyFunctions[] = { "B3FEAT", "EXDAMAGE" };
 
     std::string Lower(std::string s)
     {

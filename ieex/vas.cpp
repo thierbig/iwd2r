@@ -507,10 +507,10 @@ Addr Vas::to_view(const void* host, const TypeDesc* t, std::uint32_t count)
             const bool family = r->dynamic && t && t->dynamic && cls && dynamic_reserve(cls) <= r->size;
             if (family && !fresh(*r))
                 r->static_cls = cls;
-            const bool same = cls ? (family || r->static_cls == cls || r->cls == cls)
+            const bool same = cls                    ? (family || r->static_cls == cls || r->cls == cls)
                 : t && t->pointee_char && count == 1 ? r->lazy_string
-                : t && t->elem    ? r->elem == t->elem || (!r->cls && !r->lazy_string && r->flat_size)
-                                  : fresh(*r);
+                : t && t->elem                       ? r->elem == t->elem || (!r->cls && !r->lazy_string && r->flat_size)
+                                                     : fresh(*r);
             if (r->pinned || same) {
                 touch(*r);
                 if (r->lazy_string)

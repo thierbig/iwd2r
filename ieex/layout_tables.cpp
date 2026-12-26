@@ -70,10 +70,11 @@ const ClassInfo k_classes[] = {
     // C2DArray's own members are protected and its base is a template, so
     // the generator lists none; the Lua reads all of them (IEex_2DAGetAt...).
     struct C2DArrayLayout : C2DArray {
-        static ClassInfo info()
-        {
-#define IEEX_ROW(M, W32OFF, W32SIZE) \
-    { #M, W32OFF, W32SIZE, static_cast<std::uint32_t>(offsetof(C2DArrayLayout, M)), type_desc<decltype(C2DArrayLayout::M)>() }
+        static ClassInfo info() {
+#define IEEX_ROW(M, W32OFF, W32SIZE)                                                                                           \
+    {                                                                                                                          \
+        #M, W32OFF, W32SIZE, static_cast<std::uint32_t>(offsetof(C2DArrayLayout, M)), type_desc<decltype(C2DArrayLayout::M)>() \
+    }
             static const MemberInfo members[] = {
                 IEEX_ROW(bLoading, 0x0, 4),
                 IEEX_ROW(pRes, 0x4, 4),
@@ -86,35 +87,35 @@ const ClassInfo k_classes[] = {
                 IEEX_ROW(m_nSizeY, 0x22, 2),
             };
 #undef IEEX_ROW
-            return { "C2DArray", &TypeKey<C2DArray>::id, 0x24, sizeof(C2DArray), members,
-                static_cast<std::uint32_t>(sizeof(members) / sizeof(MemberInfo)), false, IEEX_TYPE_FIELDS(C2DArray) };
-        }
-    };
-
-    struct Index {
-        ClassInfo c2darray = C2DArrayLayout::info();
-        std::unordered_map<const void*, const ClassInfo*> by_key;
-        std::unordered_map<std::string, const ClassInfo*> by_name;
-        std::unordered_map<std::type_index, const ClassInfo*> by_type;
-        Index()
-        {
-            add(c2darray); // first: emplace keeps it over the empty generated row
-            for (const ClassInfo& c : k_classes)
-                add(c);
-        }
-        void add(const ClassInfo& c)
-        {
-            by_key.emplace(c.key, &c);
-            by_name.emplace(c.name, &c);
-            by_type.emplace(std::type_index(*c.type), &c);
-        }
-    };
-
-    const Index& index()
-    {
-        static const Index i;
-        return i;
+        return { "C2DArray", &TypeKey<C2DArray>::id, 0x24, sizeof(C2DArray), members,
+            static_cast<std::uint32_t>(sizeof(members) / sizeof(MemberInfo)), false, IEEX_TYPE_FIELDS(C2DArray) };
     }
+};
+
+struct Index {
+    ClassInfo c2darray = C2DArrayLayout::info();
+    std::unordered_map<const void*, const ClassInfo*> by_key;
+    std::unordered_map<std::string, const ClassInfo*> by_name;
+    std::unordered_map<std::type_index, const ClassInfo*> by_type;
+    Index()
+    {
+        add(c2darray); // first: emplace keeps it over the empty generated row
+        for (const ClassInfo& c : k_classes)
+            add(c);
+    }
+    void add(const ClassInfo& c)
+    {
+        by_key.emplace(c.key, &c);
+        by_name.emplace(c.name, &c);
+        by_type.emplace(std::type_index(*c.type), &c);
+    }
+};
+
+const Index& index()
+{
+    static const Index i;
+    return i;
+}
 
 } // namespace
 

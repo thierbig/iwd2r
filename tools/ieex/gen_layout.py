@@ -103,8 +103,10 @@ def linux_members(elf_path, names):
                 a = die.attributes
                 if 'DW_AT_declaration' in a or 'DW_AT_name' not in a:
                     continue
-                name = a['DW_AT_name'].value.decode(errors='replace')
-                if name not in names or name in lin:
+                # A template's instance (a CResHelper<CResItem, 1005> base)
+                # goes by its name without spaces, as in the PDB.
+                name = a['DW_AT_name'].value.decode(errors='replace').replace(' ', '')
+                if name.split('<')[0] not in names or name in lin:
                     continue
                 members, bases = [], []
                 for c in die.iter_children():
@@ -117,7 +119,7 @@ def linux_members(elf_path, names):
                             bt = bt.get_DIE_from_attribute('DW_AT_type')
                         bn = bt.attributes.get('DW_AT_name')
                         if bn:
-                            bases.append(bn.value.decode(errors='replace'))
+                            bases.append(bn.value.decode(errors='replace').replace(' ', ''))
                 lin[name] = (members, bases)
 
     def flat(n, seen=()):
@@ -127,7 +129,7 @@ def linux_members(elf_path, names):
         out = set(ms)
         for b in bs:
             if b not in seen:
-                out |= {b.replace(' ', '') + '::' + p for p in flat(b, seen + (n,))}
+                out |= {b + '::' + p for p in flat(b, seen + (n,))}
         return out
     return {n: flat(n) for n in lin}
 
@@ -214,7 +216,7 @@ def main():
             continue
         want.add(c)
         stack.extend(refs(udt[c]))
-    lin = linux_members(linux, set(udt)) if linux else None
+    lin = linux_members(linux, set(udt) | {n for n in game if n not in udt}) if linux else None
     skipped = collections.Counter()
     classes = []
     for name in sorted(want):

@@ -36,6 +36,12 @@ else
 	IEex_Helper_SetBridge("IEex_ThreadBridge", "Async", IEex_GetCurrentThread())
 end
 
+-- An install older than the Lua here (3.3.3 and before) lacks names the
+-- newer rules read. The release's own values stand in; the install's file,
+-- which IEex_IWD2_State.lua loads, replaces every one it has.
+dofile("shipped/IEex_TRA.LUA")
+dofile("shipped/IEex_WEIDU.LUA")
+
 dofile("override/IEex_IWD2_State.lua")
 
 if iwd2r_state == "sync" then

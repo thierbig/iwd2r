@@ -886,7 +886,9 @@ std::string Runtime::resolve(const std::string& name) const
     const std::string want = lower(base);
     const std::string* dir = &opt_.override_dir;
     if (opt_.engine) {
-        if (want == "ieex_ini.lua" || want == "ieex_weidu.lua" || want == "ieex_tra.lua")
+        if (name.rfind("shipped/", 0) == 0)
+            ; // the release's own copy of an install-specific file
+        else if (want == "ieex_ini.lua" || want == "ieex_weidu.lua" || want == "ieex_tra.lua")
             dir = &opt_.install_dir;
         else if (want.rfind("iwd2r_", 0) == 0)
             dir = &opt_.boot_dir;
@@ -1128,7 +1130,7 @@ bool Runtime::eval(int which, const std::string& expr, std::string* out)
     std::lock_guard<std::recursive_mutex> lock(state_mutex_[which]);
     Vas::Entry entry(vas_, which);
     StateScope scope(L);
-    const std::string code = "return tostring(" + expr + ")";
+    const std::string code = "return tostring((" + expr + "))";
     if (luaL_loadbuffer(L, code.data(), code.size(), "=eval") != LUA_OK || lua_pcall(L, 0, 1, 0) != LUA_OK) {
         const char* e = lua_tostring(L, -1);
         *out = e ? e : "?";

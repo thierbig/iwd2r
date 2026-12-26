@@ -19,9 +19,9 @@
 
 namespace {
 
+using platform::script::CheckpointListener;
 using platform::script::Command;
 using platform::script::Spawner;
-using platform::script::CheckpointListener;
 
 [[noreturn]] void Fail(const std::string& text)
 {

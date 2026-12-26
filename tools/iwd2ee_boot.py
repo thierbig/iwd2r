@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The IWD2EE rules runtime inside the engine, on a real save, headless.
 
-Usage: iwd2ee_boot.py [--exe PATH] [--game DIR] [--save NAME ...]
+Usage: iwd2ee_boot.py [--exe PATH] [--game DIR] [--saves DIR] [--save NAME ...]
                       [--all] [--eval EXPR ...] [--opcodes none|ready|all]
                       [--timeout SECONDS] [--keep]
 
@@ -21,6 +21,10 @@ is the leader). The async state is asked the leader's name too. The run
 fails as well when the Lua raised an error, or read or wrote an address that
 stands for nothing (anything but HARMLESS below).
 
+Then the leader hurts the second party member through opcode 500's
+EXDAMAGE, and the engine's state dump must show the hit points gone (the
+damage less the victim's crushing resistance).
+
 --eval adds an expression, printed and not checked (`@async EXPR` for the
 game thread's state). Without --save the first save is used, with --all
 every one. Exit 0: all pass; 77: no install there (a skipped test).
@@ -31,6 +35,7 @@ Standard library only.
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -52,6 +57,8 @@ checkpoint loaded
 wait 150
 checkpoint loaded_settled
 shot loaded_settled
+wait 30
+checkpoint after_damage
 quit
 """
 # The gap list's kinds (ieex/log.h) that are no fault: opcode 500's count,
@@ -62,15 +69,31 @@ quit
 HARMLESS = ('opcode-called', 'opcode-inert', 'padding-read', 'native-missing')
 
 
+# Opcode 500's EXDAMAGE: the leader deals DAMAGE points of crushing damage to
+# the second party member, as an item's or a spell's effect would.
+DAMAGE = 20
+# STATS.IDS 22: what the victim's crushing resistance takes off.
+RESISTANCE = 'IEex_GetActorStat(IEex_GetActorIDCharacter(1), 22)'
+HIT = ('@async IEex_ApplyEffectToActor(IEex_GetActorIDCharacter(1), {'
+       '["opcode"] = 500, ["target"] = 2, ["timing"] = 1, '
+       '["parameter1"] = %d, ["resource"] = "EXDAMAGE", '
+       '["source_id"] = IEex_GetActorIDCharacter(0)})' % DAMAGE)
+
+
 def party(folder):
     with open(saves.file_named(folder, 'ICEWIND2.GAM'), 'rb') as f:
         entries = savediff.gam_entries(f.read()) or []
     return [e['name'] for e in entries if e['table'] == 'party']
 
 
+def hit_points(out, checkpoint):
+    with open(os.path.join(out, 'checkpoint-%s.json' % checkpoint)) as f:
+        return [c['hp'] for c in json.load(f)['world']['party']]
+
+
 def run(name, args, root):
     """Runs one save; returns the list of what is wrong."""
-    src = os.path.join(args.game, 'mpsave', name)
+    src = os.path.join(args.saves, name)
     out = tempfile.mkdtemp(prefix='run.', dir=root)
     view = os.path.join(out, 'data')
     dataview.make_view(args.game, view)
@@ -81,12 +104,16 @@ def run(name, args, root):
                 saves.writable(path)
         # The Load screen lists saves by folder order: only this one stays.
         mpsave = saves.file_named(view, 'mpsave')
+        os.makedirs(mpsave, exist_ok=True)
         aside = os.path.join(out, 'other-saves')
         os.makedirs(aside)
         for entry in os.listdir(mpsave):
             if entry.lower() not in (saves.OWN, name.lower()):
                 os.rename(os.path.join(mpsave, entry),
                           os.path.join(aside, entry))
+        if not os.path.isdir(os.path.join(mpsave, name)):
+            shutil.copytree(src, os.path.join(mpsave, name))
+            saves.writable(os.path.join(mpsave, name))
         names = party(src)
         asks = ['IEex_GetActorName(IEex_GetActorIDCharacter(%d))' % i
                 for i in range(len(names))]
@@ -97,7 +124,7 @@ def run(name, args, root):
             f.write(SCENARIO)
         evals = os.path.join(out, 'eval.txt')
         with open(evals, 'w') as f:
-            for e in list(want) + args.eval:
+            for e in list(want) + args.eval + [RESISTANCE, HIT]:
                 f.write('loaded_settled %s\n' % e)
         gaps_path = os.path.join(out, 'gaps.jsonl')
         env = dict(os.environ)
@@ -146,6 +173,21 @@ def run(name, args, root):
     for answer in answers:
         if any(answer.startswith(e + ' ') for e in args.eval):
             print('        ' + answer)
+    if args.opcodes != 'none':
+        # Read from the engine's own state dumps, not through the Lua.
+        try:
+            before, after = [hit_points(out, c) for c in
+                             ('loaded_settled', 'after_damage')]
+            resisted = int([a for a in answers if a.startswith(RESISTANCE)]
+                           [0].rsplit(' ', 1)[1])
+            taken = [x - y for x, y in zip(before, after)]
+            print('        EXDAMAGE %d, resistance %d: hit points lost %s' % (
+                DAMAGE, resisted, taken))
+            if sorted(taken) != sorted([DAMAGE - resisted]
+                                       + [0] * (len(before) - 1)):
+                wrong.append('EXDAMAGE took the wrong hit points')
+        except (OSError, ValueError, IndexError, KeyError) as e:
+            wrong.append('EXDAMAGE: no hit points to compare (%s)' % e)
     counts = {}
     try:
         with open(gaps_path) as f:
@@ -172,6 +214,9 @@ def main(argv=None):
     p.add_argument('--exe', default=saves.DEFAULT_EXE)
     p.add_argument('--game', default=os.environ.get('IWD2R_TEST_IWD2EE')
                    or saves.DEFAULT_GAME)
+    p.add_argument('--saves', default=os.environ.get('IWD2R_TEST_IWD2EE_SAVES'),
+                   help="the saves' folder (default: the install's mpsave; "
+                        'also IWD2R_TEST_IWD2EE_SAVES)')
     p.add_argument('--save', action='append', default=[])
     p.add_argument('--all', action='store_true')
     p.add_argument('--eval', action='append', default=[])
@@ -184,7 +229,7 @@ def main(argv=None):
     if args.from_test and not os.environ.get('IWD2R_TEST_IWD2EE'):
         print('[iwd2r-skip] IWD2R_TEST_IWD2EE names no IWD2EE install')
         return 77
-    root = os.path.join(args.game, 'mpsave')
+    root = args.saves = args.saves or os.path.join(args.game, 'mpsave')
     if not os.path.isdir(root):
         print('[iwd2r-skip] no IWD2EE install at %s' % args.game)
         return 77
