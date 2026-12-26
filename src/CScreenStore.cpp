@@ -1300,7 +1300,7 @@ void CScreenStore::sub_673740(CUIPanel* pPanel)
 BOOL CScreenStore::IsCharacterAlive(SHORT nPortraitNum)
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    BOOL bAlive;
+    BOOL bAlive = TRUE;
 
     // NOTE: Uninline.
     LONG nCharacterId = pGame->GetCharacterId(nPortraitNum);
