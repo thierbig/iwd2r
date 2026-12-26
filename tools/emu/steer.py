@@ -30,6 +30,8 @@ NONE = frozenset()
 COMPARES = {'s_strcmp', 's_compare', 's_comparenocase', 'c_stricmp', 'c_strncmp', 'c_strnicmp'}
 SETS_FLAGS = set('cmp test add sub and or xor dec inc neg sar shr shl sbb adc'.split())
 _INS = {}
+SMALL = set('BYTE BOOLEAN CHAR char bool UCHAR SHORT WORD short USHORT'.split()) | \
+    {'unsigned char', 'signed char', 'unsigned short'}
 RESREF_COMPARES = {0x78AB40, 0x78ABB0}         # CResRef != and == characters
 
 
@@ -44,7 +46,8 @@ class Trace:
         self.ur = {n: getattr(ux, 'UC_X86_REG_' + n.upper()) for n in FULL}
         self.regs, self.mem, self.fpu, self.flags = {}, {}, NONE, None
         self.ret, self.prev, self.open = None, None, None
-        self.types, self.cur, self.consts, self.branches, self.text = {}, {}, {}, {}, None
+        self.types, self.cur, self.consts, self.branches, self.whole = {}, {}, {}, {}, {}
+        self.origin = {}                       # register -> the address it was read from
         self.md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
         self.md.detail = True
         answer, fill = world.answer, world.fill
@@ -163,7 +166,11 @@ class Trace:
             v = int.from_bytes(self.uc.mem_read(at, n), 'little')
         except Exception:
             v = 0
-        return self.know(hit[0], hit[1], v)
+        key, typ, sub = hit
+        if n < 4 and typ not in SMALL and typ not in ('CString', 'CResRef', 'count') and sub + n <= 4:
+            self.whole[key] = self.dword(at - sub)      # a part of a dword the world draws at once: key@byte:bytes
+            key = f'{key}@{sub}:{n}'
+        return self.know(key, typ, v)
 
     def operand(self, ins, op):
         """(value, taint, size)"""
@@ -190,6 +197,22 @@ class Trace:
                 at += self.uc.reg_read(self.ur[name]) * k
                 via |= self.regs.get(FULL[name], NONE)
         return at & 0xFFFFFFFF, via
+
+    def named_by(self, ins, op, taint):
+        """A name compared by its two dwords: the static name it is compared with."""
+        keys = [k for k in taint if self.types.get(k) == 'CResRef']
+        if not keys:
+            return
+        at = self.address(ins, op)[0] if op.type == cx.X86_OP_MEM else \
+            self.origin.get(FULL.get(ins.reg_name(op.reg))) if op.type == cx.X86_OP_REG else None
+        for off in (0, -4) if at else ():      # its first or its second half
+            try:
+                text = bytes(self.uc.mem_read(at + off, 8)).split(b'\0')[0]
+            except Exception:
+                continue
+            if text and all(48 <= c < 123 for c in text):
+                for k in keys:
+                    self.consts.setdefault(k, set()).add(text)
 
     def assign(self, ins, op, taint):
         if op.type == cx.X86_OP_REG:
@@ -281,6 +304,8 @@ class Trace:
             a, b = got[0], got[1]
             mask = (1 << 8 * a[2]) - 1
             self.flags = (mn, a[0] & mask, b[0] & mask, a[1], b[1], a[2])
+            for i, t in ((1, a[1]), (0, b[1])):
+                self.named_by(ins, ops[i], t)
             if a[2] == 4 and mn == 'cmp' and (a[0] or b[0]):
                 for t, v in ((a[1], b[0]), (b[1], a[0])):
                     name = self.named(v)
@@ -291,6 +316,8 @@ class Trace:
                     self.consts.setdefault(key, set()).add(v & mask)
             return
         if mn.startswith('mov'):
+            if ops[0].type == cx.X86_OP_REG and ops[1].type == cx.X86_OP_MEM:
+                self.origin[FULL.get(ins.reg_name(ops[0].reg))] = self.address(ins, ops[1])[0]
             self.assign(ins, ops[0], got[1][1])
             return
         if mn == 'xchg':
@@ -344,7 +371,13 @@ class Trace:
             self.flags = ('cmp', va, vb, ta, tb, 4)
 
 
-def put(sets, key, v, typ):
+def put(sets, key, v, typ, whole):
+    if '@' in key:                             # some bytes of a dword: the others stay
+        key, _, part = key.partition('@')
+        sub, n = (int(x) for x in part.split(':'))
+        old = sets[key] if isinstance(sets.get(key), int) else whole.get(key, 0)
+        mask = ((1 << 8 * n) - 1) << 8 * sub
+        v = old & 0xFFFFFFFF & ~mask | v << 8 * sub & mask
     if typ == 'chars':                         # an array of characters is drawn by the dword
         v = (v + b'\0').ljust((len(v) + 4) & ~3, b'\0')
         for i in range(0, len(v), 4):
@@ -375,7 +408,7 @@ class Steer:
             self.done.update(went & self.blocks)
             if len(row) < 24 or self.rng.random() < 0.1:
                 few = hits if len(hits) <= 6 else hits[:3] + self.rng.sample(hits[3:], 3)
-                row.append((inp, few, trace.types, trace.cur, trace.consts))
+                row.append((inp, few, trace.types, trace.cur, trace.consts, trace.whole))
                 if len(row) > 24:
                     del row[self.rng.randrange(24)]
 
@@ -383,6 +416,9 @@ class Steer:
         return [at for at, row in self.entries.items() if any(s not in seen for s in self.succ.get(at, ()))]
 
     def allowed(self, key, typ, v):
+        key, _, part = key.partition('@')
+        if part:
+            return key not in self.fixed and key not in self.dom and isinstance(v, int)
         if key in self.fixed or key.endswith('.m_id') or key.endswith('.count') and not isinstance(v, int):
             return False
         if isinstance(v, str):
@@ -436,10 +472,11 @@ class Steer:
         rng = self.rng
         least = sorted(front, key=lambda x: (self.tries.get(x, 0), rng.random()))
         at = least[min(int(rng.expovariate(0.7)), len(least) - 1)]
-        self.tries[at] = self.tries.get(at, 0) + 1
+        known = any(h[1] and h[1][3] | h[1][4] for h in self.entries[at][-1][1])
+        self.tries[at] = self.tries.get(at, 0) + (1 if known else 4)     # a test of a new object: hardly ever turns
         queue = self.queue.setdefault(at, [])
         if not queue:
-            inp, hits, types, cur, consts = rng.choice(self.entries[at])
+            inp, hits, types, cur, consts, whole = rng.choice(self.entries[at])
             want = [h for h in hits if h[1] and h[1][3] | h[1][4]]
             hit = rng.choice(want or hits)
             keys = sorted(hit[1][3] | hit[1][4]) if hit[1] else []
@@ -454,7 +491,7 @@ class Steer:
                         lots.append((key, v))
             for key, v in lots:
                 s = dict(inp['set'])
-                put(s, key, v, types.get(key))
+                put(s, key, v, types.get(key), whole)
                 queue.append({'seed': inp['seed'], 'set': s})
                 if self.tries[at] > 30:        # one value does not do it: change others of the path with it
                     if rng.random() < 0.3:
@@ -464,7 +501,7 @@ class Steer:
                     for k in rng.sample(path, min(len(path), rng.choice((1, 1, 2, 3)))):
                         v = rng.choice(self.values(k, types.get(k, 'int'), (0, None), cur, consts))
                         if self.allowed(k, types.get(k, 'int'), v):
-                            put(s, k, v & 0xFFFFFFFF if isinstance(v, int) else v, types.get(k))
+                            put(s, k, v & 0xFFFFFFFF if isinstance(v, int) else v, types.get(k), whole)
             if not lots:                       # nothing known behind it: any draw the run read
                 pool = [k for k in types if k not in self.fixed and '.m_id' not in k]
                 for _ in range(6):
@@ -473,7 +510,7 @@ class Steer:
                         v = rng.choice(self.values(key, types[key], (0, None), cur, consts))
                         if self.allowed(key, types[key], v):
                             s = dict(inp['set'])
-                            put(s, key, v & 0xFFFFFFFF if isinstance(v, int) else v, types.get(key))
+                            put(s, key, v & 0xFFFFFFFF if isinstance(v, int) else v, types.get(key), whole)
                             queue.append({'seed': inp['seed'], 'set': s})
                 queue.append({'seed': rng.randrange(1000), 'set': dict(inp['set'])})
             queue.reverse()
@@ -481,7 +518,7 @@ class Steer:
 
     def report(self, seen, limit=40):
         for at in sorted(self.frontier(seen))[:limit]:
-            inp, hits, types, cur, consts = self.entries[at][-1]
+            inp, hits, types, cur, consts, _whole = self.entries[at][-1]
             want = [h for h in hits if h[1] and h[1][3] | h[1][4]] or hits
             f = want[0][1]
             miss = [s for s in self.succ[at] if s not in seen]

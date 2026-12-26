@@ -983,7 +983,7 @@ class World:
         return hit if hit and hit[2] == v and not hit[0].startswith(('new#', 'heap#')) else None
 
     def label_at(self, addr):
-        """(key, type) of the draw that a byte of an object comes from, for `set`."""
+        """(key, type, where in its dword) of the draw a byte of an object comes from, for `set`."""
         k = (addr - OBJ_LO) // OBJ_STEP
         if not 0 <= k < OBJ_MAX or not self.sh.object(k):
             return None
@@ -992,31 +992,34 @@ class World:
         if off < 0 or label.startswith('new#'):
             return None
         if typ.startswith('node:'):
-            return (f'{label}.data', typ.split(':', 3)[1]) if off >= 8 else \
-                (label.rpartition('.n')[0] + '.count', 'count') if off < 4 else None
+            return (f'{label}.data', typ.split(':', 3)[1], 0) if off >= 8 else \
+                (label.rpartition('.n')[0] + '.count', 'count', 0) if off < 4 else None
         if typ.startswith('array:'):
             elem = typ.split(':')[1]
             unit = 4 if elem.endswith('*') or elem == 'CString' else 1 if elem in BYTES1 else 2 if elem in BYTES2 else \
                 4 if elem in SCALARS else class_size(elem)
             if elem.endswith('*') or elem == 'CString' or elem in SCALARS:
-                return f'{label}[{off // unit}]', elem
+                return f'{label}[{off // unit}]', elem, off % unit
             label, typ, off = f'{label}[{off // unit}]', elem, off % unit
+        if typ == 'CResRef':
+            return (label + '.name', typ, 0) if off < 8 else None
         if typ in headers() and typ not in POD and exe_flat(typ):
             hit = leaf_at(typ, off)
             if hit:
                 o, n, t, path = hit
                 key = f'{label}.{path}'
                 if LISTS.match(t):
-                    return (key + '.count', 'count') if off - o in (4, 8, 0xC) else None
+                    return (key + '.count', 'count', 0) if off - o in (4, 8, 0xC) else None
                 if VECTOR.match(t) or PTR_ARRAY.match(t):
-                    return key + '.count', 'count'
+                    return key + '.count', 'count', 0
                 if t in POD:
-                    return f'{key}.{(off - o) & ~3}', 'int'
-                return key if n <= 4 or t == 'CResRef' else f'{key}.{(off - o) & ~3:#x}', t
-            return f'{label}.{off & ~3:#x}', self.sh.fix.get(f'{label}.{off & ~3:#x}', '?')
+                    return f'{key}.{(off - o) & ~3}', 'int', (off - o) & 3
+                return (key, t, off - o) if n <= 4 else (key, t, 0) if t == 'CResRef' else \
+                    (f'{key}.{(off - o) & ~3:#x}', t, (off - o) & 3)
+            return f'{label}.{off & ~3:#x}', self.sh.fix.get(f'{label}.{off & ~3:#x}', '?'), off & 3
         unit = 1 if typ in BYTES1 else 2 if typ in BYTES2 else 4
         key = f'{label}.{off & ~(unit - 1):#x}'
-        return key, self.sh.fix.get(key) or typ or 'int'
+        return key, self.sh.fix.get(key) or typ or 'int', off & (unit - 1)
 
     @staticmethod
     def scalar_size(t):
@@ -1084,7 +1087,7 @@ class World:
         if typ in POD or typ == 'CResRef' or typ not in headers() or not exe_flat(typ):
             unit = 1 if typ in BYTES1 else 2 if typ in BYTES2 else 4
             if typ == 'CResRef':
-                return sh.text(label).ljust(8, b'\0')[:8], None
+                return sh.text(label + '.name' if label + '.name' in sh.set else label).ljust(8, b'\0')[:8], None
             n = 0x400
             out = bytearray()
             for off in range(0, n, unit):
