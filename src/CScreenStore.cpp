@@ -382,7 +382,7 @@ CScreenStore::~CScreenStore()
     m_cResStore = "";
     m_cResBag = "";
 
-    DestroyGroupItems(TRUE);
+    DestroyGroupItems(FALSE);
 
     // NOTE: Uninlie.
     DestroySpellItems();
