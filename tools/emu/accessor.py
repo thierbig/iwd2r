@@ -34,7 +34,8 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
            a tuple of dwords, or a list of those, one per call,
            or {argument index: any of those}}.
            Convention 'win32' is an import cell in the exe (stdcall) and a cdecl
-           function in ours.  Convention 'virtual' has (object, slot) in place of
+           function in ours; 'crt' a function linked into the exe and an import
+           cell (cdecl) in ours.  Convention 'virtual' has (object, slot) in place of
            the extra key: the object gets a vtable of stubs.  An argument kind
            may be a function (machine, at, value) -> what to show.
            A fifth item, 'quiet', leaves the call out of the stream (library
@@ -191,8 +192,8 @@ def _build(case, side, inp, pe, addrs, ctx):
     times = {}
 
     def callee(name, key, conv, kinds, quiet=None):
-        iat = conv == 'virtual' or conv == 'win32' and side == 'orig'
-        conv = {'virtual': 'thiscall', 'win32': 'stdcall' if iat else 'cdecl'}.get(conv, conv)
+        iat = conv == 'virtual' or (conv, side) in (('win32', 'orig'), ('crt', 'ours'))
+        conv = {'virtual': 'thiscall', 'win32': 'stdcall' if iat else 'cdecl', 'crt': 'cdecl'}.get(conv, conv)
         this = ['addr'] if conv == 'thiscall' else []
 
         def action(_m, raw):

@@ -271,3 +271,295 @@ ROWS.update({
                   'p2': 319, 'p3': 102399, **v} for n, s, v in (
             ('first', 1, {}), ('second', 2, {}), ('row-end', 3, {}), ('last', 4, {}), ('none', 1, {'path*': 0}))}),
 })
+
+
+# --- rules: classes, feats, skills, armour ---------------------------------
+ITEM_TYPE = {'GetItemType': (0x4E97E0, '?GetItemType@CItem@@QAEGXZ', T, [])}
+FEAT_VALUE = {'GetFeatValue': (0x762E20, '?GetFeatValue@CGameSprite@@QAEHI@Z', T, ['u32'])}
+CLASS_LEVEL = {'GetClassLevel': (0x447990, '?GetClassLevel@CDerivedStats@@QAEIH@Z', T, ['u32'])}
+FEEDBACK = {'FeedBack': (0x7349A0, '?FeedBack@CGameSprite@@QAEXGHHHHHH@Z', T, ['u16'] + ['u32'] * 6)}
+ATOL = {'atol': (0x7E7B03, ('import', 'api-ms-win-crt-convert-l1-1-0.dll!atol'), 'crt', ['cstr'])}
+STATS = {'stats': (0x920, 'm_derivedStats', 0)}
+RULES = {'rules': ('game', 0, 'm_ruleTables', 0)}
+WORN = {'worn': (0x4ADC, 'm_equipment.m_items+4', 4)}
+
+
+def _table(label, off, member, cells=4):
+    """A 2DA of the rules: its cells (texts), its size and its default."""
+    path = 'm_ruleTables.' + member
+    return {label + '*': ('game', off + 0x18, path + '.m_pArray', 4), label + ' default': ('game', off + 0x1C, path + '.m_default', 4),
+            label + ' width': ('game', off + 0x20, path + '.m_nSizeX', 2),
+            label + ' height': ('game', off + 0x22, path + '.m_nSizeY', 2),
+            **{'%s%d' % (label, i): (label + ' cells', 4 * i, None, 4) for i in range(cells)}}
+
+
+def _cells(label, width, height, *texts, default=b'0'):
+    return {label + '*': '&%s cells' % label, label + ' width': width, label + ' height': height,
+            label + ' default': default, **{'%s%d' % (label, i): t for i, t in enumerate(texts)}}
+
+
+def _number(text):
+    return int(text or 0)
+
+
+def _bits(*on):
+    """Eight dwords of spell states with these bits set, by label."""
+    return {'state%d' % i: sum(1 << (b & 31) for b in on if b >> 5 == i) for i in range(8)}
+
+
+STATES = {'state%d' % i: (0xA0C + 4 * i, 'm_derivedStats.m_spellStates+%d' % (4 * i), 4) for i in range(8)}
+
+ROWS.update({
+    0x73D440: dict(
+        name='sub_73D440', sym='QAEFPAVCItem@@@Z', ret='u16', args=[('weapon', 'val')],
+        note='The feat value for the weapon in hand: every item type has its weapon feat, a fist or type 0 '
+             'counts 1, a type without a feat 0. Tenser\'s Transformation lifts 0 to 1.',
+        objects={'item': 'CItem'}, fields=STATES, callees={**ITEM_TYPE, **FEAT_VALUE},
+        sets={**{'type-%d' % t: {'weapon': '&item', **_bits(), 'ret': {'GetItemType': t, 'GetFeatValue': 3}}
+                 for t in range(80)},
+              **{'type-%d-feat-%d-%s' % (t, f, 'tenser' if b else 'plain'): {
+                  'weapon': '&item', **_bits(*b), 'ret': {'GetItemType': t, 'GetFeatValue': f}}
+                 for t in (12, 15) for f in (0, 1, -1, 0x18000) for b in ((), (90,), (89, 91))}}),
+    0x763DA0: dict(
+        name='GetExtraSkillPoints', sym='QAEHE@Z', ret='u32', world=True, args=[('class', 'val')],
+        note='Skill points of a level: the class column of SKILLPTS plus the base intelligence modifier, at least '
+             '1; four times that at level 1; a human of the pure race gets 1 more, 2 at level 1.',
+        objects={'skill cells': None},
+        fields={**RULES, **_table('skill', 0xD9C, 'm_tSkillPoints'), 'int': (0x803, 'm_baseStats.m_INTBase', 1),
+                'level': (0x966, 'm_derivedStats.m_nLevel', 1), 'race': (0x26, 'm_typeAI.m_nRace', 1),
+                'subrace': (0x27, 'm_typeAI.m_nSubRace', 1)},
+        callees={**ATOL, 'GetAbilityScoreModifier': (
+            0x542510, '?GetAbilityScoreModifier@CRuleTables@@QBEHH@Z', T, ['u32'])},
+        sets={n: {**_cells('skill', 3, 1, b'4', b'2', b'8'), 'class': c, 'int': 200, 'level': lv, 'race': r,
+                  'subrace': sub, 'ret': {'atol': lambda seen: _number(seen[0]), 'GetAbilityScoreModifier': mod}}
+              for n, c, lv, r, sub, mod in (
+                  ('first', 1, 5, 2, 0, 1), ('third', 3, 5, 2, 0, -2), ('past-the-table', 4, 5, 2, 0, 3),
+                  ('class-0', 0, 5, 2, 0, 3), ('at-least-1', 2, 7, 2, 0, -5), ('level-1', 2, 1, 2, 0, 1),
+                  ('level-1-at-least', 2, 1, 2, 0, -9), ('human', 1, 2, 1, 0, 0), ('human-1', 1, 1, 1, 0, 0),
+                  ('human-other', 1, 1, 1, 1, 0))}),
+    0x71B9A0: dict(
+        name='GetLayOnHandsAmount', sym='QAEFXZ', ret='u16', world=True,
+        note='Hands the creature\'s type and derived stats to the rules.',
+        fields={**RULES, **STATS, 'type': (0x20, 'm_typeAI', 0)},
+        callees={'GetLayOnHandsAmount': (
+            0x544930, '?GetLayOnHandsAmount@CRuleTables@@QBEFABVCAIObjectType@@AAVCDerivedStats@@@Z', T,
+            ['addr', 'addr'])},
+        sets={'%d' % v: {'ret': v} for v in (0, 25, -1)}),
+    0x724690: dict(
+        name='sub_724690', sym='QAEHF@Z', ret='u32', args=[('weight', 'val')], objects={'item': 'CItem'},
+        note='Is the armour worn of this weight: 0 robe (67), 1 light (60, 61), 2 medium (62, 66, 68), 3 heavy '
+             '(63..65)?',
+        fields=WORN, callees=ITEM_TYPE,
+        sets={'none': {'worn': 0, 'weight': 0},
+              **{'%d-type-%d' % (w, t): {'worn': '&item', 'weight': w, 'ret': t}
+                 for w in range(5) for t in range(58, 71)},
+              'negative': {'worn': '&item', 'weight': 0xFFFF, 'ret': 67},
+              'high-word': {'worn': '&item', 'weight': 0x10000, 'ret': 67}}),
+    0x724540: dict(
+        name='CheckDivineFailure', sym='QAEHH@Z', ret='u32', args=[('roll', 'val')],
+        note='A divine spell fails when the roll is below the failure chance: the stat, +100 for mental '
+             'domination, +20 each for blink and deafness, held to 0..100. A failure is reported.',
+        fields={**STATES, 'chance': (0x9AA, 'm_derivedStats.m_nSpellFailureDivine', 2)}, callees=FEEDBACK,
+        sets={**{'chance-%d-roll-%d' % (c & 0xFFFF, r): {'chance': c, 'roll': r, **_bits()}
+                 for c in (0, 1, 50, 100, 200, -5) for r in (1, 49, 50, 99, 100)},
+              **{'state-%d' % b: {'chance': 0, 'roll': 1, **_bits(b)} for b in range(72)},
+              **{'states-%s' % '-'.join(map(str, b)): {'chance': c, 'roll': r, **_bits(*b)}
+                 for b, c, r in (((38, 59), 0, 39), ((38, 59), 0, 40), ((38, 59, 72), -30, 99), ((72,), -30, 70),
+                                 ((38,), -20, 1), ((59,), -15, 5))}}),
+    0x7646E0: dict(
+        name='GetMulticlassingPenalty', sym='QAEHXZ', ret='u32',
+        note='20% for every class two or more levels behind the best one, up to 100. The race\'s favoured class '
+             'does not count (when it is the best one, the next best takes its place), nor does a best class of '
+             'level 2 or less.',
+        fields={**STATS, 'level': (0x966, 'm_derivedStats.m_nLevel', 1),
+                'kit': (0x80C, 'm_baseStats.m_specialization', 4)},
+        callees={**CLASS_LEVEL,
+                 'GetRacialFavoredClass': (0x764590, '?GetRacialFavoredClass@CGameSprite@@QAEHAAI@Z', T, ['out']),
+                 'GetBestClass': (0x447AD0, '?GetBestClass@CDerivedStats@@QAEHXZ', T, [])},
+        sets={n: {'level': sum(lv.values()), 'kit': kit, 'out': {'GetRacialFavoredClass': need},
+                  'ret': {'GetRacialFavoredClass': fav, 'GetBestClass': best,
+                          'GetClassLevel': lambda seen, lv=lv: lv.get(seen[1], 0)}}
+              for n, fav, best, lv, need, kit in (
+                  ('no-level', 5, 5, {}, 0, 0), ('one-class', 5, 5, {5: 9}, 0, 0), ('one-other', 5, 9, {9: 9}, 0, 0),
+                  ('two-even', 1, 5, {5: 4, 9: 3}, 0, 0), ('two-behind', 1, 5, {5: 5, 9: 3}, 0, 0),
+                  ('favoured-behind', 9, 5, {5: 5, 9: 1}, 0, 0), ('favoured-best', 5, 5, {5: 9, 9: 1}, 0, 0),
+                  ('favoured-best-three', 5, 5, {5: 9, 9: 1, 3: 4}, 0, 0),
+                  ('favoured-best-tie', 5, 5, {5: 9, 9: 4, 3: 4, 11: 2}, 0, 0),
+                  ('favoured-kit-no', 11, 11, {11: 9, 9: 1}, 0x40, 0x80), ('favoured-kit', 11, 11, {11: 9, 9: 1}, 0x40, 0xC0),
+                  ('best-is-2', 1, 5, {5: 2, 9: 0}, 0, 0), ('best-is-3', 1, 5, {5: 3, 9: 1}, 0, 0),
+                  ('five', 1, 5, {5: 9, 2: 1, 3: 1, 4: 1, 6: 1, 7: 1}, 0, 0),
+                  ('seven', 1, 5, {5: 9, 2: 1, 3: 1, 4: 1, 6: 1, 7: 1, 8: 1, 9: 1}, 0, 0),
+                  ('class-11', 1, 5, {5: 9, 11: 1}, 0, 0), ('class-12', 1, 5, {5: 9, 12: 1}, 0, 0))}),
+    0x763CB0: dict(
+        name='GetExtraFeats', sym='QAEHE@Z', ret='u32', world=True, args=[('class', 'val')],
+        note='Feats of a level: FEATLVL at the character level plus FEATCLAS at class and class level; at level 1 '
+             'one more for a human of the pure race and for a strongheart halfling.',
+        objects={'feat cells': None, 'class cells': None},
+        fields={**RULES, **STATS, **_table('feat', 0xD54, 'm_tFeatLevel'),
+                **_table('class', 0xD30, 'm_tFeatClass', 6), 'level': (0x966, 'm_derivedStats.m_nLevel', 1),
+                'race': (0x26, 'm_typeAI.m_nRace', 1), 'subrace': (0x27, 'm_typeAI.m_nSubRace', 1)},
+        callees={**ATOL, **CLASS_LEVEL},
+        sets={n: {**_cells('feat', 1, 3, b'1', b'20', b'300'), **_cells('class', 2, 3, *(b'%d000' % i for i in range(1, 7))),
+                  'level': lv, 'class': c, 'race': r, 'subrace': sub,
+                  'ret': {'GetClassLevel': cl, 'atol': lambda seen: _number(seen[0])}}
+              for n, lv, c, cl, r, sub in (
+                  ('human-1', 1, 1, 1, 1, 0), ('human-other', 1, 1, 1, 1, 1), ('human-2', 2, 1, 2, 1, 0),
+                  ('strongheart', 1, 2, 1, 5, 1), ('halfling', 1, 2, 1, 5, 0), ('elf', 1, 2, 1, 2, 0),
+                  ('second-class', 3, 2, 3, 2, 0), ('past-the-table', 4, 3, 4, 2, 0), ('no-class-level', 3, 2, 0, 2, 0),
+                  ('no-level', 0, 0, 0, 1, 0))}),
+    0x7630A0: dict(
+        name='GetMaxFeatValue', sym='QAEHI@Z', ret='u32', args=[('feat', 'val')],
+        note='How often a feat can be taken: 1, or 2, 3 or 5 by the table at 0x76310C. No such feat is an assertion.',
+        sets={'feat-%d' % f: {'feat': f} for f in (*range(76), 0x80000000, 0xFFFFFFFF)}),
+    0x762830: dict(
+        name='HasClassLevel', sym='QAEHH@Z', ret='u32', args=[('class', 'val')],
+        note='Has the creature a level in this class (1..11, else an assertion)?',
+        fields={'level%d' % i: (0x627 + i, 'm_baseStats.m_classLevels+%d' % i, 1) for i in range(11)},
+        sets={'%s-%d' % (n, c): {'class': c, **{'level%d' % i: (i % 2 ^ odd) * 200 for i in range(11)}}
+              for n, odd in (('odd', 1), ('even', 0)) for c in (-1, *range(13))}),
+    0x764270: dict(
+        name='SetSkillValue', sym='QAEXIH@Z', args=[('skill', 'val'), ('value', 'val')],
+        note='Stores the low byte of a base skill; a negative value or no such skill is an assertion.',
+        fields={'skill%d' % i: (0x7B4 + i, 'm_baseStats.m_skills+%d' % i, 1) for i in range(16)},
+        sets={**{'skill-%d' % i: {'skill': i, 'value': 40 + i} for i in range(17)},
+              **{'value-%d' % v: {'skill': 3, 'value': v} for v in (-1, 0, 255, 0x1FF, 0x7FFFFFFF)},
+              'neither': {'skill': 16, 'value': -1}}),
+    0x762760: dict(
+        name='GetClassLevel', sym='QAEHH@Z', ret='u32', args=[('class', 'val')],
+        note='The base level in this class (1..11, else an assertion).',
+        fields={'level%d' % i: (0x627 + i, 'm_baseStats.m_classLevels+%d' % i, 1) for i in range(11)},
+        sets={'%d' % c: {'class': c, **{'level%d' % i: 0xF0 + i for i in range(11)}} for c in (-1, *range(13))}),
+    0x71FBA0: dict(
+        name='GetNumInventoryPersonalSlots', sym='QAEXAAH0@Z', args=[('used', 'val'), ('total', 'val')],
+        note='The 24 slots of the backpack (18..41), and how many hold an item.',
+        objects={'numbers': None, 'item': 'CItem'},
+        fields={'used': ('numbers', 0, None, 4), 'total': ('numbers', 4, None, 4),
+                **{'slot%d' % i: (0x4AD8 + 4 * i, 'm_equipment.m_items+%d' % (4 * i), 4) for i in range(51)}},
+        sets={n: {'used': '@used', 'total': '@total', **{'slot%d' % i: '&item' if i in full else 0 for i in range(51)}}
+              for n, full in (('empty', ()), ('full', range(51)), ('first', (18,)), ('last', (41,)),
+                              ('around', (17, 42)), ('some', (3, 18, 20, 33, 41, 50)))}),
+    0x71F6E0: dict(
+        name='sub_71F6E0', sym='QAEHXZ', ret='u32',
+        note='A base chance to notice: 15 for bard, monk and rogue, 5 for the casters, 10 for the rest; elf +20, '
+             'dwarf +10, halfling +5; 100 while searching (modal state 2).',
+        fields={'class': (0x28, 'm_typeAI.m_nClass', 1), 'race': (0x26, 'm_typeAI.m_nRace', 1),
+                'modal': (0x4C53, 'm_nModalState', 1)},
+        sets={**{'class-%d' % c: {'class': c, 'race': 1, 'modal': 0} for c in (*range(13), 255)},
+              **{'race-%d' % r: {'class': 9, 'race': r, 'modal': 1} for r in (*range(9), 255)},
+              **{'modal-%d' % v: {'class': 3, 'race': 2, 'modal': v} for v in range(6)}}),
+    0x71B910: dict(
+        name='GetBackstabDamageMultiplier', sym='QAEFXZ', ret='u16', world=True,
+        note='A rogue\'s sneak attack dice: BACKSTAB at the bard, monk and rogue level of the active stats, 0 for '
+             'anybody else.',
+        objects={'stab cells': None},
+        fields={**RULES, **STATS, 'temp': (0x1778, 'm_tempStats', 0), 'type': (0x20, 'm_typeAI', 0),
+                'active': (0x72A4, 'm_bAllowEffectListCall', 4), **_table('stab', 0x5E0, 'm_tBackstabMultiplier')},
+        callees={**ATOL, 'IsClassValid': (0x40D7E0, '?IsClassValid@CAIObjectType@@QBEHE@Z', T, ['u8']),
+                 'GetBardMonkRogueLevel': (
+                     0x4473F0, '?GetBardMonkRogueLevel@CDerivedStats@@QAEIXZ', T, [])},
+        sets={n: {**_cells('stab', 3, 1, b'1', b'2', b'70000', default=b'5'), 'active': a,
+                  'ret': {'IsClassValid': v, 'GetBardMonkRogueLevel': lv, 'atol': lambda seen: _number(seen[0])}}
+              for n, v, a, lv in (('not', 0, 1, 1), ('level-1', 1, 1, 1), ('level-1-temp', 1, 0, 1), ('level-0', 1, 1, 0),
+                                  ('level-2', 1, 1, 2), ('past-the-table', 1, 1, 3))}),
+    0x724360: dict(
+        name='sub_724360', sym='QAEHXZ', ret='u32', objects={'item': 'CItem'}, fields=WORN, callees=ITEM_TYPE,
+        note='The arcane failure of the armour worn, by its item type (60..68).',
+        sets={'none': {'worn': 0}, **{'type-%d' % t: {'worn': '&item', 'ret': t} for t in (0, *range(58, 71), 0xFFFF)}}),
+    0x724270: dict(
+        name='sub_724270', sym='QAEHXZ', ret='u32', objects={'item': 'CItem'},
+        note='The arcane failure of the shield in hand, by its item type; the bucklers 00BARD04 and 00HFBD04 have none.',
+        fields={'set': (0x4C68, 'm_nWeaponSet', 1), 'resref': ('item', 0xC, 'cResRef', 4),
+                'resref2': ('item', 0x10, 'cResRef+4', 4),
+                **{'slot%d' % i: (0x4B84 + 4 * i, 'm_equipment.m_items+%d' % (0xAC + 4 * i), 4) for i in range(8)}},
+        callees=ITEM_TYPE,
+        sets={n: {'set': w, **{'slot%d' % i: '&item' if i == 2 * w + 1 and full else 0 for i in range(8)}, 'ret': t,
+                  'resref': int.from_bytes(r[:4], 'little'), 'resref2': int.from_bytes(r[4:], 'little')}
+              for n, w, full, t, r in (
+                  ('none', 0, 0, 47, b'00SHLD01'), *(('type-%d' % t, 0, 1, t, b'00SHLD01') for t in range(39, 56)),
+                  *(('set-%d' % w, w, 1, 47, b'00SHLD01') for w in range(4)),
+                  ('bard', 1, 1, 41, b'00BARD04'), ('halfling', 1, 1, 41, b'00HFBD04'), ('bard-5', 1, 1, 41, b'00BARD05'),
+                  ('bard-large', 1, 1, 47, b'00BARD04'))}),
+    0x7240A0: dict(
+        name='sub_7240A0', sym='QAEHXZ', ret='u32', objects={'item': 'CItem'},
+        note='The penalty of armour worn without enough armour proficiency, one less for flag 8 (masterwork).',
+        fields={**WORN, 'flags': ('item', 0x20, 'm_flags', 4)}, callees={**ITEM_TYPE, **FEAT_VALUE},
+        sets={'none': {'worn': 0, 'flags': 0},
+              **{'type-%d-feat-%d-%x' % (t, f, fl): {'worn': '&item', 'flags': fl,
+                                                     'ret': {'GetItemType': t, 'GetFeatValue': f}}
+                 for t in range(59, 70) for f in range(-1, 4) for fl in (0xFFFFFFF7, 8)}}),
+    0x724170: dict(
+        name='sub_724170', sym='QAEHXZ', ret='u32', objects={'item': 'CItem'},
+        note='The penalty of a shield held without shield proficiency, one less for flag 8; none for the bucklers '
+             '00BARD04 and 00HFBD04.',
+        fields={'set': (0x4C68, 'm_nWeaponSet', 1), 'resref': ('item', 0xC, 'cResRef', 4),
+                'resref2': ('item', 0x10, 'cResRef+4', 4), 'flags': ('item', 0x20, 'm_flags', 4),
+                **{'slot%d' % i: (0x4B84 + 4 * i, 'm_equipment.m_items+%d' % (0xAC + 4 * i), 4) for i in range(8)}},
+        callees={**ITEM_TYPE, **FEAT_VALUE},
+        sets={n: {'set': w, 'flags': fl, **{'slot%d' % i: '&item' if i == 2 * w + 1 and full else 0 for i in range(8)},
+                  'ret': {'GetItemType': t, 'GetFeatValue': f},
+                  'resref': int.from_bytes(r[:4], 'little'), 'resref2': int.from_bytes(r[4:], 'little')}
+              for n, w, full, t, r, f, fl in (
+                  ('none', 0, 0, 47, b'00SHLD01', 0, 0),
+                  *(('type-%d-%x' % (t, fl), 0, 1, t, b'00SHLD01', 0, fl) for t in range(39, 56) for fl in (0xF7, 8)),
+                  *(('feat-%d' % f, 2, 1, 47, b'00SHLD01', f, 0) for f in (-1, 1, 2)),
+                  ('bard', 1, 1, 41, b'00BARD04', 0, 0), ('halfling', 1, 1, 41, b'00HFBD04', 0, 0),
+                  ('bard-5', 1, 1, 41, b'00BARD05', 0, 0), ('bard-large', 3, 1, 47, b'00BARD04', 0, 0))}),
+    0x71B8D0: dict(
+        name='GetTurnUndeadLevel', sym='QAEFXZ', ret='u16', fields=STATS, callees=CLASS_LEVEL,
+        note='Cleric levels plus the paladin levels above 2.',
+        sets={'cleric-%d-paladin-%d' % (c, p): {'ret': {'GetClassLevel': lambda seen, c=c, p=p: {3: c, 7: p}[seen[1]]}}
+              for c, p in ((0, 0), (5, 0), (5, 2), (5, 3), (0, 9), (0x10001, 1))}),
+    0x762E20: dict(
+        name='GetFeatValue', sym='QAEHI@Z', ret='u32', args=[('feat', 'val')],
+        note='The level of a feat: 0 when its bit is clear, else its own counter byte (26 feats have one) or 1.',
+        fields={**{'feats%d' % i: (0x75C + 4 * i, 'm_baseStats.m_feats+%d' % (4 * i), 4) for i in range(3)},
+                **{'value%d' % i: (0x774 + i, 'm_baseStats.m_featBow+%d' % (i - 0), 1) for i in range(26)}},
+        sets={**{'feat-%d' % f: {'feat': f, **{'feats%d' % i: 1 << (f & 31) if i == f >> 5 else 0 for i in range(3)},
+                                 **{'value%d' % i: 0xC0 + i for i in range(26)}} for f in range(76)},
+              **{'feat-%d-clear' % f: {'feat': f, **{'feats%d' % i: 0xFFFFFFFF ^ (1 << (f & 31) if i == f >> 5 else 0)
+                                                     for i in range(3)},
+                                       **{'value%d' % i: 0xC0 + i for i in range(26)}} for f in range(75)}}),
+    0x762740: dict(
+        name='HasClassMask', sym='QAEHI@Z', ret='u32', args=[('mask', 'val')], objects={'type': 'CAIObjectType'},
+        size={'type': 0x40}, note='Has the creature\'s type one of these classes?',
+        fields={'classes': ('type', 0x18, 'm_nClassMask', 4)}, virtuals={('this', 0x10): ('GetAIType', [])},
+        sets={'%#x-%#x' % (a, b): {'classes': a, 'mask': b, 'ret': '&type'}
+              for a, b in ((0, 0xFFFFFFFF), (0x10, 0x30), (0x10, 0x20), (0x80000000, 0x80000000))}),
+    0x7238A0: dict(
+        name='GetLevel', sym='QAEHXZ', ret='u32', fields=STATS,
+        note='The derived stat of the level sum.',
+        callees={'GetAtOffset': (0x446DD0, '?GetAtOffset@CDerivedStats@@QAEHF@Z', T, ['u16'])},
+        sets={'%d' % v: {'ret': v} for v in (1, -1)}),
+    0x7166D0: dict(
+        name='CanCast', sym='QAEEEIPAVCSpell@@@Z', ret='u8', world=True, objects={'spell': 'CSpell'},
+        note='A caster needs 11 + spell level in charisma (bard, sorcerer), wisdom (cleric, druid, paladin, ranger) '
+             'or intelligence (wizard); the other classes never can, nor can anybody a spell of level 9 or more.',
+        args=[('class', 'val'), ('kit', 'val'), ('which', 'val')],
+        fields={'int': (0x976, 'm_derivedStats.m_nINT', 2), 'wis': (0x978, 'm_derivedStats.m_nWIS', 2),
+                'cha': (0x97E, 'm_derivedStats.m_nCHR', 2), 'name': ('spell', 8, 'cResRef', 0)},
+        callees={'GetSpellLevel': (0x5CAC30, '?GetSpellLevel@CInfGame@@QAEHABVCResRef@@EI@Z', T, ['addr', 'u8', 'u32'])},
+        sets={**{'class-%d-%s' % (c, k): {'class': c, 'kit': 0x40, 'which': '&spell', 'ret': 2,
+                                          **{q: 13 if q == k else 12 for q in ('int', 'wis', 'cha')}}
+                 for c in range(13) for k in ('int', 'wis', 'cha')},
+              **{'level-%d-%d' % (lv, v): {'class': 11, 'kit': 0, 'which': '&spell', 'ret': lv, 'int': v, 'wis': 99,
+                                           'cha': 99}
+                 for lv, v in ((8, 19), (8, 18), (9, 99), (0, 11), (0, -1), (-1, 10), (-12, -1))},
+              'no-class-low': {'class': 0, 'kit': 0, 'which': '&spell', 'ret': -11, 'int': 1, 'wis': 1, 'cha': 1}}),
+    0x71B400: dict(
+        name='GetQuickItem', sym='QAEPAVCItem@@E@Z', ret='addr', args=[('button', 'val')], objects={'item': 'CItem'},
+        note='The item behind a quick item button; none for slot -1. No such button is an assertion.',
+        fields={**{'slot%d' % i: (0x3844 + 0x3C * i, 'm_quickItems+%d' % (0x3C * i + 0x1C), 2) for i in range(3)},
+                **{'item%d' % i: (0x4AD8 + 4 * i, 'm_equipment.m_items+%d' % (4 * i), 4) for i in (0, 15, 17, 50)}},
+        sets={n: {'button': b, 'slot0': 15, 'slot1': 0xFFFF, 'slot2': 50, 'item0': 0, 'item15': '&item', 'item17': 0,
+                  'item50': 0} for n, b in (('first', 0), ('no-slot', 1), ('empty', 2), ('no-button', 3), ('byte', 0x100))}),
+    0x7245D0: dict(
+        name='sub_7245D0', sym='QAEEXZ', ret='u8', fields=STATES,
+        note='Is the creature unable to act: hopelessness, held or in Otiluke\'s sphere?',
+        sets={'none': _bits(), **{'state-%d' % b: _bits(b) for b in range(64)}}),
+    0x7245F0: dict(
+        name='GetNextHatedRacesSlot', sym='QAEHXZ', ret='u32',
+        note='The first of the eight favoured enemy slots that holds no race (255); 8 when all are taken.',
+        fields={'enemy%d' % i: (0x7F7 + i, 'm_baseStats.m_favoredEnemies+%d' % i, 1) for i in range(8)},
+        sets={n: {'enemy%d' % i: 255 if i in free else i for i in range(8)}
+              for n, free in (('first', range(8)), ('third', (2, 5)), ('last', (7,)), ('none', ()))}),
+})

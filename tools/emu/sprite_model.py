@@ -129,7 +129,7 @@ def case(exe, name, ours, fields=(), callees=(), args=(), ret='void', world=Fals
         x['empty_orig'] = 0x8C1758
     calls = []
     for n, (addr, sym, conv, kinds, *rest) in table.items():
-        x['f ' + n], x['f ' + n + '_ours'] = addr, ('map', sym)
+        x['f ' + n], x['f ' + n + '_ours'] = addr, sym if isinstance(sym, tuple) else ('map', sym)
         calls.append((n, 'f ' + n, conv, list(kinds), *rest))
     for (obj, slot), (n, kinds, *rest) in dict(virtuals).items():
         calls.append((n, (obj, slot), 'virtual', list(kinds), *rest))
