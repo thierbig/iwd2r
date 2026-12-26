@@ -14,7 +14,7 @@ Status as of 2026-12-25: 87.5% of functions recovered, 48.2% verified against th
 ## Engine: verification (project 3, the bulk of the work)
 
 - **T1. Upgrade readings to running cases.** 4,679 recovered functions rest on a reading of the disassembly only (`kind: read-only` in `docs/evidence/`). Pick a class outside the reserved lanes, write an emulator or oracle case per function, flip the evidence, and fix what the case shows. List them with `grep -l "^kind: read-only" docs/evidence/*.md`. About 1 function in 8 turns out wrong, so this is where most bugs are found.
-- **T2. Message layer.** Four areas, [#340](https://github.com/thierbig/iwd2r/issues/340)-[#343](https://github.com/thierbig/iwd2r/issues/343) (getters and constructors, the two codec halves, the Run bodies). They were offered to Deoroot, who declined; they are open. Comment on the issue to take a part.
+- **T2. Message layer: closed 2026-12-25.** All four areas ([#340](https://github.com/thierbig/iwd2r/issues/340)-[#343](https://github.com/thierbig/iwd2r/issues/343)) are verified.
 - **T3. New scenarios.** 43 recorded scenarios replay identically today, all early-game. Record new ones in the original and replay them in ours: later chapters, more spells and creatures, dialogs with branches, traps, resting, chapter transitions. See [verification.md](verification.md).
 
 ## Engine: recovery and bugs
