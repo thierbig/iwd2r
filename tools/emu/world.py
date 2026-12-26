@@ -1244,6 +1244,8 @@ class World:
         if not ret or ret == 'void':
             return 0xCCCCCCCC
         w = 1 if ret in BYTES1 else 2 if ret in BYTES2 else 4
+        if self.case.get('clean') and w < 4:
+            return self.value(tag + '.ret', ret, 4) & (1 << 8 * w) - 1
         if name in ERROR_CODES and tag + '.ret' not in sh.set:
             out = 0 if draw(sh.inp.get('seed', 0), tag) % 6 else 1
         else:
@@ -1494,6 +1496,8 @@ IMPORTS = {
     'iwd2r_rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
     'FindFirstFileA': ('S', 2, lambda w, a: (0xFFFFFFFF, None)), 'FindClose': ('S', 1, _i_quiet),
     'HeapFree': ('S', 3, _i_quiet), 'free': ('C', 1, _i_quiet),
+    'malloc': ('C', 1, lambda w, a: (w.m._bump(a[0]), None)), 'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'tick#{w.next("tick")}'), None)),
+    'fclose': ('C', 1, lambda w, a: (0, [w.name(a[0])])),
     'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
     'GetPrivateProfileIntA': ('S', 4, lambda w, a: (a[2], None)),
     'abs': ('C', 1, lambda w, a: (abs(_s32(a[0])), None)),
@@ -1812,7 +1816,8 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
     for key in ('chitin_', 'base_'):
         m.uc.mem_write(addrs[key + side], struct.pack('<I', chitin))
     if table['object']:
-        m.this_addr = shared.place('this', table['object'])
+        # 'self' names another object as the receiver: the game that chitin leads to
+        m.this_addr = shared.place(table.get('self') or 'this', table['object'])
         m.this_size, m.this_init = 0, b''
     vals = []
     if ret_size is not None:
@@ -1840,7 +1845,9 @@ def _argument(self, key, p):
     n = stack_dwords(base)
     if n == 1:
         v = self.value(key, base, 4)
-        if base in BYTES1:
+        if self.case.get('clean'):             # the original's callers clear the upper bytes
+            v &= 0xFF if base in BYTES1 else 0xFFFF if base in BYTES2 else 0xFFFFFFFF
+        elif base in BYTES1:
             v = 0xCCCCCC00 | (v & 0xFF)
         elif base in BYTES2:
             v = 0xCCCC0000 | (v & 0xFFFF)
@@ -1884,6 +1891,8 @@ def search(argv):
     ap.add_argument('--note', default='')
     ap.add_argument('--skip', default='')
     ap.add_argument('--ret')
+    ap.add_argument('--self', help='the receiver is this object, e.g. chitin.m_pObjectGame')
+    ap.add_argument('--clean', action='store_true', help='BYTE and SHORT values come zero-extended')
     ap.add_argument('--json', type=Path)
     ap.add_argument('--one', help='run this one set and print its calls')
     args = ap.parse_args(argv)
@@ -1911,6 +1920,10 @@ def search(argv):
             table['real'] = tuple(table.get('real') or ()) + tuple(args.real.split(','))
         if args.ret:
             table['ret'] = args.ret
+        if args.self:
+            table['self'] = args.self
+        if args.clean:
+            table['clean'] = True
         if args.skip:
             table['skip'] = tuple(table.get('skip') or ()) + tuple(args.skip.split(','))
         if sig.ours is None:
@@ -2039,7 +2052,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
     out = [f'"""0x{va:X} {table["name"]}, in a made-up world (tools/emu/world.py).', '',
            f'{len(sets)} sets, found by the search in that module; they reach {len(got)} of the {len(blocks)}',
            'basic blocks of the original.' + (' ' + args.note if args.note else ''), '"""', 'import world', '']
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'slots', 'stub', 'ret', 'self', 'clean') if table.get(k))
     out += [f'CASE = world.case(0x{va:X}, {table["size"]}, {table["object"]!r}, {table["name"]!r}{more})', '', 'SETS = {']
     for i, inp in enumerate(sets):
         body = f"{{'seed': {inp['seed']}"
@@ -2077,12 +2090,14 @@ def read_labels(w):
                     break
         elif not typ.startswith('node:'):
             out[f'{label}.{off:#x}'] = typ
+    rets = {sig.name: sig.ret for sig in w.sigs.values()}
     for name, n in w.count.items():
         if name in ('iat', 'new'):
             continue
         short = name.split('::')[-1] if '->' not in name else name
         for k in range(n):
-            out[f'{short}#{k}.ret'] = 'BOOL' if re.match(r'(.*->)?(Is|Can|Has)[A-Z]', short) else 'any'
+            out[f'{short}#{k}.ret'] = 'BOOL' if rets.get(name) in ('BOOL', 'BOOLEAN') or \
+                re.match(r'(.*->)?(Is|Can|Has)[A-Z]', short) else 'any'
     sig = w.sigs[w.case['exe']]
     for i, p in enumerate(sig.params):
         if stack_dwords(p) == 1 and not p.endswith(('*', '&')) and p != 'CString':
