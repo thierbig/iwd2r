@@ -251,6 +251,26 @@ def leaves(cls, base=0, path='', depth=0):
 leaves_of = memo(leaves)
 
 
+@memo
+def tables_of(cls):
+    """[(offset, class)] of the members that carry a vtable of their own."""
+    import layout
+    out = []
+    for _name, off, size, typ, dims in exe_flat(cls):
+        typ = re.sub(r'\b(const|enum|struct|class)\s+', '', typ or '').strip()
+        if typ not in headers() or typ in POD or typ == 'CResRef' or not exe_flat(typ) \
+                or VECTOR.match(typ) or LISTS.match(typ) or PTR_ARRAY.match(typ):
+            continue
+        n = 1
+        for d in dims:
+            n *= int(d)
+        unit = layout._exe_sizeof(typ, [], headers().get, lambda _m: None, '') or (size or 4) // n
+        for i in range(n):
+            out += [(off + i * unit, typ)] * is_virtual(typ)
+            out += [(off + i * unit + o, t) for o, t in tables_of(typ)]
+    return out
+
+
 class Sig:
     __slots__ = ('addr', 'name', 'cls', 'ret', 'params', 'thiscall', 'ours', 'pop', 'static')
 
@@ -681,6 +701,11 @@ class World:
                 if hit:
                     addrs[key] = 0x400000 + hit
         self.lib = Lib(m, side, addrs)
+        if side == 'orig':                     # CString::Mid(first), which the library table lacks
+            m.add_stub({'name': 's_mid', 'kind': 'code', 'addr': 0x7FA93D, 'conv': 'thiscall', 'nargs': 2, 'pop': 8,
+                        'action': lambda _m, a: (self.lib.put(a[1], self.lib.get(a[0])[max(0, _s32(a[2])):]), (a[1], None))[1]})
+        read = self.lib.chars
+        self.lib.chars = lambda ptr: (self.touch(ptr), read(ptr))[1]     # an object is made when it is first read
         if side == 'ours':
             for sym in ('??2@YAPAXI@Z', '??3@YAXPAX@Z'):
                 hit = _publics(map_path).get(sym)
@@ -932,6 +957,8 @@ class World:
                     k = key if n <= 4 else f'{key}.{i:#x}'
                     w = min(4, n - i)
                     out[off + i:off + i + w] = pack('<I', self.value(k, sh.fix.get(k) or t, w) & 0xFFFFFFFF)[:w]
+        for off, t in tables_of(typ):
+            out[off:off + 4] = pack('<I', self.vtable(t))
         if is_virtual(typ):
             out[0:4] = pack('<I', self.vtable(typ))
         return bytes(out[:size]), field_maps(typ, self.pdb)

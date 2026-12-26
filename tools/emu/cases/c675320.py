@@ -5,7 +5,7 @@ basic blocks of the original.
 """
 import world
 
-CASE = world.case(0x675320, 81, 'CItem', 'CItem::operator==', clean=True)
+CASE = world.case(0x675320, 81, 'CItem', 'CItem::operator==', ours=('map', '??8CItem@@QAE_NABV0@@Z'), clean=True)
 
 SETS = {
     'draw-0': {'seed': 65},
