@@ -12657,11 +12657,14 @@ void CSpellList::Load(const std::vector<CSpellListEntry>& spells)
 // 0x5CA250
 bool CSpellList::GetSpellLevel(const UINT& nID, UINT& nLevel)
 {
+    // `nLevel` gets an index into this list, not a level: the entry before the
+    // match (0 for the first), as the original leaves it (0x5CA275).
+    nLevel = 0;
     for (UINT nIndex = 0; nIndex < m_nCount; nIndex++) {
         if (m_pList[nIndex].m_nID == nID) {
-            nLevel = m_pList[nIndex].m_nLevel;
             return true;
         }
+        nLevel = nIndex;
     }
 
     nLevel = 0;
