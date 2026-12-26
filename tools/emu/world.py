@@ -687,6 +687,10 @@ class World:
         world = self
 
         class Lib(lib_model.Lib):
+            def s_ctor(lib, _m, a):            # the cell's object may not exist yet
+                world.store(a[0], 4, lib.empty)
+                return a[0], None
+
             def put(lib, cell, text, alloc=None):
                 ptr = lib.new_chars(text, alloc)
                 world.store(cell, 4, ptr)
@@ -766,6 +770,10 @@ class World:
         if side == 'orig':                     # CString::Mid(first), which the library table lacks
             m.add_stub({'name': 's_mid', 'kind': 'code', 'addr': 0x7FA93D, 'conv': 'thiscall', 'nargs': 2, 'pop': 8,
                         'action': lambda _m, a: (self.lib.put(a[1], self.lib.get(a[0])[max(0, _s32(a[2])):]), (a[1], None))[1]})
+            m.add_stub({'name': 's_mid', 'kind': 'code', 'addr': 0x7FA960, 'conv': 'thiscall', 'nargs': 3, 'pop': 12,    # Mid(first, count)
+                        'action': lambda _m, a: (self.lib.put(a[1], self.lib.get(a[0])[max(0, _s32(a[2])):][:max(0, _s32(a[3]))]), (a[1], None))[1]})
+            m.add_stub({'name': 's_ctor_ch', 'kind': 'code', 'addr': 0x7FA7C1, 'conv': 'thiscall', 'nargs': 2, 'pop': 8,    # CString(character, count)
+                        'action': lambda _m, a: (self.lib.put(a[0], bytes([a[1] & 0xFF]) * max(0, _s32(a[2]))), (a[0], None))[1]})
         read = self.lib.chars
         self.lib.chars = lambda ptr: (self.touch(ptr), read(ptr))[1]     # an object is made when it is first read
         if side == 'ours':
@@ -902,7 +910,8 @@ class World:
     @memo
     def small(typ, off):
         """Is there a member of one or two bytes at this exe offset?"""
-        return typ in headers() and any(o == off and n < 4 for o, n, _t, _p in leaves_of(typ))
+        return typ in headers() and any(o == off and n < 4 or t == 'CKeyInfo' and 0 <= off - o < n and (off - o) % 8 == 4
+                                        for o, n, t, _p in leaves_of(typ))
 
     def store(self, addr, size, value):
         self.touch(addr)
@@ -1588,6 +1597,8 @@ class World:
                 # a list's vtable has no label in the original; a dead member keeps some base's
                 dead = 4 if LISTS.match(t) else 0x20 if t == 'CCriticalSection' else 0
                 hidden.setdefault(label, set()).update(range(o, o + dead))
+                if t == 'CKeyInfo':                    # what stands after the three bytes of a key
+                    hidden[label].update(range(o + 7, o + n, 8))
                 own |= {c[2][1:] for c in cells if dead == 0x20 and c[0] == label and o <= c[1] < o + dead
                         and str(c[2]).startswith('&new#')}      # what our lock keeps outside itself
         cells = [c for c in cells if c[1] not in hidden.get(c[0], ()) and c[0] not in own]
@@ -2543,6 +2554,8 @@ def read_labels(w):
     out = {}
     for addr, _size in w.reads:
         k = (addr - OBJ_LO) // OBJ_STEP
+        if not w.sh.object(k):
+            continue
         label, typ, base = w.sh.object(k)
         off = addr - base
         if typ in headers():
