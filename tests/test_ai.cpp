@@ -935,7 +935,7 @@ TEST_CASE("ai: a trigger hit by a cast-spell effect forces the spell on the effe
     std::memset(storage, 0, sizeof(CGameTrigger));
     new (storage) CGameAIBase();
     CGameTrigger* pTrigger = reinterpret_cast<CGameTrigger*>(storage);
-    // The CMessageAddAction is SEND-routed, so it needs a live target; the
+    // The CMessageInsertAction (vtable 0x8489B4, 0x4CDB1F) is SEND-routed, so it needs a live target; the
     // trigger borrows a live AI object's id for its own, so the caller and
     // target ids in the message are distinct live values.
     CGameAIBase* pProxy = AddAIObject();
@@ -952,7 +952,7 @@ TEST_CASE("ai: a trigger hit by a cast-spell effect forces the spell on the effe
 
     CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
     REQUIRE(handler.m_messageList.GetCount() == 1);
-    auto* message = dynamic_cast<CMessageAddAction*>(handler.m_messageList.GetHead());
+    auto* message = dynamic_cast<CMessageInsertAction*>(handler.m_messageList.GetHead());
     REQUIRE(message != nullptr);
     CHECK(message->m_action.m_actionID == CAIAction::FORCESPELL);
     CHECK(message->m_action.m_acteeID.Equal(pTrigger->m_typeAI));
