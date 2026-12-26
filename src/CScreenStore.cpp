@@ -741,12 +741,12 @@ void CScreenStore::OnPortraitLClick(DWORD nPortrait)
                     FALSE);
                 g_pBaldurChitin->GetMessageHandler()->AddMessage(pMessage, FALSE);
 
-                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nOldCharacterId,
+                // FIXME: Leaks share if new sprite if old not found.
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nNewCharacterId,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
 
-                // FIXME: Leaks share if new sprite if old not found.
-                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nNewCharacterId,
+                g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nOldCharacterId,
                     CGameObjectArray::THREAD_ASYNCH,
                     INFINITE);
             }
