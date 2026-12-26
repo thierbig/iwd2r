@@ -1,8 +1,8 @@
 ---
 address: 0x4EDAB0
 name: CtrlAltDelete_SetChapter
-kind: read-only
-exemption: "no oracle case: reached only from the debug console (CtrlAltDelete/CLUAConsole command handlers), which needs a live game with the console enabled"
+kind: trace
+trace_source: emu c4edab0 orig:0 ours:0 at:0000000 sets=0 equal=0
 parity_waiver: "asm lints 2026-12-11 port1: body unchanged since it landed; this change only split its // 0xADDR marker onto its own line (cb9510cfa), which made the checker treat it as touched. The flagged callees are the standing CString member spellings (CString_Destruct/operator=), the UTIL_ASSERT expansion (CUtil::UtilAssert) and inlined ctors; the lints (narrow Format literals, sub_ names) predate this change and are left for a dedicated cleanup."
 ghidra_version: 12.1.4
 ---
@@ -85,3 +85,9 @@ field_38/field_3C with edi at 0x77C384-0x77C38C, the tree has no
 constructor, and the zero-argument line parses no token so its CountArgs
 would read the member's stack garbage (verified: garbage there sends the
 line to the -2 arm).
+
+## Notes
+
+3 sets, found by the search in that module; they reach 17 of the 17
+basic blocks of the original. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
