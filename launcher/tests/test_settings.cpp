@@ -1,0 +1,140 @@
+#include "launcher/core/settings.h"
+#include "launcher/tests/fake_game.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+using namespace launcher;
+using namespace launcher_tests;
+
+TEST_CASE("the defaults are the best-looking set")
+{
+    IniFile ini;
+    Settings().ToIni(ini, {});
+    const std::pair<const char*, const char*> wanted[] = {
+        { "Resolution", "desktop" },
+        { "Full Screen", "1" },
+        { "Scale", "auto" },
+        { "World Scale", "2" },
+        { "Presenter", "gpu" },
+        { "Scale Filter", "sharp" },
+        { "Text Renderer", "scalable" },
+        { "Smooth Creatures", "1" },
+    };
+    for (const auto& pair : wanted)
+        CHECK(ini.Get("Program Options", pair.first) == std::string(pair.second));
+    CHECK_FALSE(ini.Get("Program Options", "HD Pack"));
+    CHECK_FALSE(ini.Get("Program Options", "Height"));
+}
+
+TEST_CASE("the game's paths always lead to the copy")
+{
+    IniFile ini;
+    ini.Parse("[Alias]\r\nHD0:=C:\\Games\\IWD2\\\r\nCD1:=D:\\\r\nCD2:=D:\\\r\nCD3:=E:\\\r\n");
+    Settings().ToIni(ini, {});
+    CHECK(ini.Text().find("C:\\Games") == std::string::npos);
+    CHECK(ini.Text().find("D:\\") == std::string::npos);
+    CHECK(ini.Text().find("E:\\") == std::string::npos);
+    CHECK(ini.Get("Alias", "HD0:") == std::string(".\\"));
+    CHECK(ini.Get("Alias", "CD2:") == std::string(".\\CD2\\"));
+}
+
+TEST_CASE("the world's size never makes the game refuse the screen")
+{
+    Settings settings;
+    settings.uiSize = 2;
+    CHECK(settings.WorldScale({ 1920, 1080 }) == "1"); // 960x540 is too small
+    CHECK(settings.WorldScale({ 2560, 1440 }) == "2");
+    CHECK(settings.WorldScale({}) == "auto");
+    settings.width = 1280;
+    settings.height = 720;
+    CHECK(settings.WorldScale({ 3840, 2160 }) == "1");
+    settings.uiSize = 1;
+    settings.worldSize = 4;
+    settings.width = 0;
+    CHECK(settings.WorldScale({ 3840, 2160 }) == "1"); // never larger than the UI
+}
+
+TEST_CASE("settings go to the ini and back")
+{
+    const TempFolder temp;
+    const stdfs::path pack = temp.Path() / "HD pack";
+    Settings settings;
+    settings.width = 1600;
+    settings.height = 900;
+    settings.fullScreen = false;
+    settings.uiSize = 2;
+    settings.hdPack = ToUtf8(pack);
+    settings.smoothCreatures = false;
+    settings.volumes = { { 10, 20, 30, 40, 50 } };
+    settings.pause[0] = true;
+    settings.pause[9] = true;
+    IniFile ini;
+    settings.ToIni(ini, {});
+    Settings read;
+    read.FromIni(ini);
+    Json a;
+    Json b;
+    settings.ToJson(a);
+    read.ToJson(b);
+    CHECK(a.Write() == b.Write());
+
+    Settings json;
+    json.FromJson(a);
+    Json c;
+    json.ToJson(c);
+    CHECK(a.Write() == c.Write());
+}
+
+TEST_CASE("sound off keeps the volumes for later")
+{
+    IniFile ini;
+    Settings settings;
+    settings.volumes = { { 10, 20, 30, 40, 50 } };
+    settings.sound = false;
+    settings.ToIni(ini, {});
+    CHECK(ini.Get("Program Options", "Volume SFX") == std::string("0"));
+    settings.FromIni(ini);
+    CHECK_FALSE(settings.sound);
+    CHECK(settings.volumes[3] == 40);
+    settings.sound = true;
+    settings.ToIni(ini, {});
+    CHECK(ini.Get("Program Options", "Volume SFX") == std::string("40"));
+}
+
+TEST_CASE("auto-pause bits without a name stay")
+{
+    IniFile ini;
+    ini.Parse("[Game Options]\nAuto Pause State=2051\n"); // 0x803
+    Settings settings;
+    settings.FromIni(ini);
+    CHECK(settings.pause[1]); // attacked, 2
+    CHECK(settings.pause[5]); // weapon unusable, 1
+    settings.pause[1] = false;
+    settings.ToIni(ini, {});
+    CHECK(ini.Get("Game Options", "Auto Pause State") == std::string("2049"));
+}
+
+TEST_CASE("strange values in settings.json do no harm")
+{
+    const auto json = Json::Parse(R"({ "resolution": "12x9", "ui_size": 99, "world_size": -3, "volumes": { "music": 5000 }, "sound": "yes", "auto_pause": ["nonsense"] })");
+    REQUIRE(json);
+    Settings settings;
+    settings.FromJson(*json);
+    CHECK(settings.width == 0);
+    CHECK(settings.uiSize == 4);
+    CHECK(settings.worldSize == 0);
+    CHECK(settings.volumes[0] == 100);
+    CHECK(settings.sound);
+}
+
+TEST_CASE("pack folders are checked")
+{
+    const TempFolder temp;
+    CHECK_FALSE(CheckHdPack(temp.Path()).empty());
+    CHECK_FALSE(CheckHdPack(temp.Path() / "none").empty());
+    stdfs::create_directories(temp.Path() / "Movies");
+    CHECK(CheckHdPack(temp.Path()).empty());
+    CHECK_FALSE(CheckCreaturePack(temp.Path()).empty());
+    Write(temp.Path() / "ACOWG1.I2C", "x");
+    CHECK(CheckCreaturePack(temp.Path()).empty());
+}

@@ -24,6 +24,10 @@ if(IWD2R_IWD2EE)
     add_compile_definitions(IWD2R_IWD2EE)
 endif()
 
+# The launcher (launcher/): the program that installs, starts and updates the
+# game for players. It needs Dear ImGui, which nothing else uses.
+option(IWD2R_LAUNCHER "Build the launcher" OFF)
+
 function(iwd2r_strict_warnings target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /WX)
@@ -135,3 +139,6 @@ endif()
 iwd2r_strict_warnings(iwd2r)
 add_subdirectory(oracle)
 add_subdirectory(tests)
+if(IWD2R_LAUNCHER)
+    add_subdirectory(launcher)
+endif()
