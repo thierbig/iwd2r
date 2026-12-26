@@ -1454,8 +1454,10 @@ class World:
             for o, n, t, _p in leaves_of(typ) if typ in headers() else ():
                 if n == 0x1C and LISTS.match(t):       # the allocator's two pointers
                     hidden.setdefault(label, set()).update(range(o + 0x10, o + 0x18))
-                # a list's vtable has no label in the original; a dead member keeps some base's
-                dead = 4 if LISTS.match(t) else 0x20 if t == 'CCriticalSection' else 0
+                # a list's vtable has no label in the original; a dead member keeps some base's;
+                # an embedded CFile keeps its build's vtable pointer, which both destructors
+                # rewrite (0x40feb0: the original's 0x85fadc against ours' named one)
+                dead = 4 if LISTS.match(t) else 0x20 if t == 'CCriticalSection' else 4 if t == 'CFile' else 0
                 hidden.setdefault(label, set()).update(range(o, o + dead))
                 own |= {c[2][1:] for c in cells if dead == 0x20 and c[0] == label and o <= c[1] < o + dead
                         and str(c[2]).startswith('&new#')}      # what our lock keeps outside itself
@@ -1616,6 +1618,9 @@ IMPORTS = {
     # wsprintfA: the exe's user32 varargs formatter (same buffer+format shape
     # as sprintf); ours models it identically so its import slot resolves.
     'wsprintfA': ('C', 16, lambda w, a: _i_sprintf(w, a)),
+    # fclose: the exe's CFile teardown closes its CRT handle; nothing the
+    # compared state can observe comes back from it
+    'fclose': ('C', 4, lambda w, a: (0, None)),
     '__stdio_common_vsprintf': ('C', 7, lambda w, a: _i_vsprintf(w, a)),
     'rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
     'iwd2r_rand': ('C', 0, lambda w, a: (w.sh.number(f'rand#{w.next("rand")}') & 0x7FFF, None)),
