@@ -6389,6 +6389,11 @@ CUIControlButtonInventoryAppearance::~CUIControlButtonInventoryAppearance()
 {
 }
 
+// 0x71E750
+void CUIControlButtonInventoryAppearance::OnMouseMove(CPoint pt)
+{
+}
+
 // 0x62E770
 BOOL CUIControlButtonInventoryAppearance::OnLButtonDown(CPoint pt)
 {

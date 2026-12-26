@@ -44,6 +44,12 @@ CScreenStart::~CScreenStart()
 {
 }
 
+// 0x49FC40
+BOOL CScreenStart::CheckSystemKeyCtrl()
+{
+    return TRUE;
+}
+
 // 0x66F230
 void CScreenStart::SetSystemKeyCtrl(BOOLEAN bValue)
 {
@@ -152,6 +158,12 @@ void CScreenStart::OnLButtonUp(CPoint pt)
 {
     g_pBaldurChitin->GetObjectCursor()->m_nState = 0;
     m_cUIManager.OnLButtonUp(pt);
+}
+
+// 0x49FC40
+BOOL CScreenStart::CheckMouseRButton()
+{
+    return TRUE;
 }
 
 // 0x66F4D0

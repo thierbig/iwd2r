@@ -385,6 +385,12 @@ void CScreenConnection::EngineDeactivated()
     }
 }
 
+// 0x5D72C0
+void CScreenConnection::EngineDestroyed()
+{
+    m_cUIManager.fUninit();
+}
+
 // 0x5FADD0
 void CScreenConnection::EngineInitialized()
 {

@@ -15,6 +15,7 @@ public:
     ~CUIControlButtonHotArea() override;
     BOOL Render(BOOL bForce) override;
     BOOL OnLButtonDown(CPoint pt) override;
+    void OnLButtonUp(CPoint pt) override;
     virtual void OnHotAreaClick(CPoint pt);
 };
 
@@ -141,7 +142,7 @@ public:
     ~CUIControlButtonJournalAnnotate() override;
     BOOL OnLButtonDown(CPoint pt) override;
     void OnLButtonUp(CPoint pt) override;
-    void OnLButtonDoubleClick(CPoint pt) override;
+    BOOL OnLButtonDblClk(CPoint pt) override;
     void OnLButtonClick(CPoint pt) override;
 };
 

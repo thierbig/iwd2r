@@ -775,6 +775,12 @@ void CScreenChapter::CancelEngine()
     StopText(TRUE);
 }
 
+// 0x49FC40
+BOOL CScreenChapter::StopMusic()
+{
+    return TRUE;
+}
+
 // 0x5D4930
 CUIControlButtonChapterDone::CUIControlButtonChapterDone(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)

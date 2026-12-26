@@ -3347,6 +3347,11 @@ BOOL CUIControlButtonHotArea::OnLButtonDown(CPoint pt)
 }
 
 // 0x778900
+void CUIControlButtonHotArea::OnLButtonUp(CPoint pt)
+{
+}
+
+// 0x778900
 void CUIControlButtonHotArea::OnHotAreaClick(CPoint pt)
 {
 }
@@ -3591,10 +3596,12 @@ void CUIControlButtonJournalAnnotate::OnLButtonUp(CPoint pt)
 }
 
 // 0x779AD0
-void CUIControlButtonJournalAnnotate::OnLButtonDoubleClick(CPoint pt)
+BOOL CUIControlButtonJournalAnnotate::OnLButtonDblClk(CPoint pt)
 {
     if (m_bEnabled) {
-        CUIControlButton::OnLButtonDoubleClick(pt);
+        return CUIControlButton::OnLButtonDblClk(pt);
+    } else {
+        return FALSE;
     }
 }
 

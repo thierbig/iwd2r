@@ -640,10 +640,10 @@ void CScreenCreateChar::OnMouseMove(CPoint pt)
     m_cUIManager.OnMouseMove(pt);
 }
 
-// 0x49FC40
+// 0x78E6E0
 BOOL CScreenCreateChar::CheckMouseRButton()
 {
-    return TRUE;
+    return FALSE;
 }
 
 // 0x6077E0
