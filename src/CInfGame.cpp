@@ -6511,7 +6511,7 @@ void CInfGame::StepAnimation(BYTE direction)
                 pSprite->UnequipAll(FALSE);
                 pSprite->GetAnimation()->SetAnimationType(animationList[m_currAnimation],
                     pSprite->GetBaseStats()->m_colors,
-                    0);
+                    pSprite->m_nDirection);
                 pSprite->EquipAll(FALSE);
 
                 pSprite->GetAnimation()->SetSequence(pSprite->m_nSequence);
@@ -6548,7 +6548,7 @@ void CInfGame::StepAnimation(BYTE direction)
                 pSprite->UnequipAll(FALSE);
                 pSprite->GetAnimation()->SetAnimationType(animationList[m_currAnimation],
                     pSprite->GetBaseStats()->m_colors,
-                    0);
+                    pSprite->m_nDirection);
                 pSprite->EquipAll(FALSE);
 
                 pSprite->GetAnimation()->SetSequence(pSprite->m_nSequence);
