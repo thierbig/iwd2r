@@ -2082,7 +2082,8 @@ def search(argv):
                     corpus.append({'seed': inp['seed'], 'set': s})
             elif keep and len(corpus) == 0 and tried < args.seeds + args.rounds:
                 base = rng.choice(keep)[0]
-                corpus.append({'seed': rng.randrange(1000), 'set': dict(base['set'])})
+                corpus.append({'seed': rng.randrange(1000), 'set': {
+                    k: v for k, v in base['set'].items() if k not in dom or rng.random() < 0.5}})
             if verdict not in ('EQUAL', 'EQUAL(state)', 'EQUAL(assert)', 'NULL') and shown < args.show:
                 shown += 1
                 print(f'  {verdict} {inp}')
