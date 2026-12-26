@@ -1051,7 +1051,8 @@ class World:
 
     def pointer(self, v):
         """What a dword points at, by name; None for a plain number."""
-        if all(0x20 < b < 0x7F for b in struct.pack('<I', v & 0xFFFFFFFF)) or v in (0x20455243, 0x746C75):   # 'CRE ', 'ult'
+        if all(0x20 < b < 0x7F for b in struct.pack('<I', v & 0xFFFFFFFF)) \
+                or v in (0x20455243, 0x746C75, 0x1000000, 0x1010000):      # 'CRE ', 'ult', two flags
             return None                        # letters, not an address
         import lib_model
         import machine
@@ -1103,9 +1104,11 @@ class World:
         if typ == 'CCriticalSection' and self.side == 'orig':
             raise RuntimeError('world: a lock used without CSingleLock')
         params, ret, name, static = self.slot(typ, slot)
-        if RUN_VIRTUAL.search(static):
-            sig = next(s for s in self.sigs.values() if s.name == static)
-            uc.reg_write(UC_X86_REG_EIP, sig.addr if self.side == 'orig' else sig.ours)
+        if RUN_VIRTUAL.search(static) or static in (self.case.get('real') or ()):
+            sig = next((s for s in self.sigs.values() if s.name == static), None)
+            at = (sig.addr, sig.ours) if sig else \
+                (GETTERS[static], our_functions(self.case['map'])[static][0][0])
+            uc.reg_write(UC_X86_REG_EIP, at[self.side != 'orig'])
             return
         esp = uc.reg_read(UC_X86_REG_ESP)
         back = struct.unpack('<I', uc.mem_read(esp, 4))[0]
@@ -1281,7 +1284,7 @@ class World:
                 continue
             rec.append(self.show(other or p, vals))
             base = re.sub(r'\bconst\b', '', p).strip()
-            if 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
+            if (name, j) in IN_ONLY or 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
                     or not vals or not vals[0]:
                 continue
             outs.append((f'{tag}.out{j}', base[:-1].strip(), vals[0], base[-1]))
@@ -1385,6 +1388,13 @@ class World:
             return named
         if len(vals) == 1:
             return hex(v)
+        if base in ('CAIObjectType', 'CAIAction'):                   # by value: its fields, not the bytes between
+            import lib_model
+            fields = lib_model.ACTION_FIELDS if base == 'CAIAction' else lib_model.AITYPE_FIELDS
+            text = ' '.join(lib_model.decode(self.m, struct.pack(f'<{len(vals)}I', *vals), fields))
+            for who in re.findall(r'(\S*)m_nLocationType=[01]\b', text):    # no rectangle: nobody sets it
+                text = re.sub(re.escape(who) + r'm_rect=\([^)]*\) ?', '', text)
+            return text
         return ','.join(self.name(x) for x in vals)
 
     # -- imports ---------------------------------------------------------------
@@ -1573,6 +1583,9 @@ IMPORTS = {
     'InitializeCriticalSection': ('S', 1, _i_quiet), 'DeleteCriticalSection': ('S', 1, _i_quiet),
     'EnterCriticalSection': ('S', 1, _i_quiet), 'LeaveCriticalSection': ('S', 1, _i_quiet),
     'lstrcpynA': ('S', 3, lambda w, a: _i_lstrcpyn(w, a)),
+    'strpbrk': ('C', 2, lambda w, a: _i_strpbrk(w, a)),
+    '_libm_sse2_cos_precise': ('C', 0, lambda w, a: _i_sse(w, 'cos')), '_libm_sse2_sin_precise': ('C', 0, lambda w, a: _i_sse(w, 'sin')),
+    '_libm_sse2_sqrt_precise': ('C', 0, lambda w, a: _i_sse(w, 'sqrt')), '_libm_sse2_atan_precise': ('C', 0, lambda w, a: _i_sse(w, 'atan')),
     'malloc': ('C', 1, lambda w, a: (w.m._bump(a[0]), None)), 'GetTickCount': ('S', 0, lambda w, a: (w.sh.number(f'tick#{w.next("tick")}'), None)),
     'fclose': ('C', 1, lambda w, a: (0, [w.name(a[0])])),
     'getenv': ('C', 1, lambda w, a: (0, None)), 'GetLastError': ('S', 0, lambda w, a: (0, None)),
@@ -1588,6 +1601,12 @@ IMPORTS = {
 # lookups without an effect: not recorded, answered by receiver and arguments
 PURE = {'CInfGame::GetSpellcasterIndex': True, 'CItem::GetMaxStackable': True, 'CItem::GetItemType': True, 'CItem::GetFlagsFile': True,
         'CUIManager::GetPanel': True, 'CUIPanel::GetControl': 'control'}
+
+# virtuals that only read a member, which `real` may name
+GETTERS = {'CGameObject::GetPos': 0x41E1E0, 'CGameObject::GetObjectType': 0x45B680}
+
+# references our source does not call const, though the callee only reads them
+IN_ONLY = {('CInfinity::FXPrep', 0), ('CInfinity::FXLock', 0)}
 
 # parameters the original declares otherwise than ours: {(name, index): its type}
 EXE_PARAMS = {('CGameSprite::SetResRef', 0): 'CString'}
@@ -1741,6 +1760,22 @@ def _i_profile(w, a):                          # section, key, default, buffer, 
 def _i_lstrcpyn(w, a):
     w.lib.write_text(a[0], w.lib.chars(a[1])[:max(0, a[2] - 1)])
     return a[0], None
+
+
+def _i_strpbrk(w, a):
+    text, stop = w.lib.chars(a[0]), w.lib.chars(a[1])
+    hit = next((i for i, c in enumerate(text) if c in stop), None)
+    return 0 if hit is None else a[0] + hit, None
+
+
+def _i_sse(w, name):                           # the argument and the result are in xmm0
+    import math
+    from unicorn.x86_const import UC_X86_REG_XMM0
+    x = w.m.uc.reg_read(UC_X86_REG_XMM0)
+    v = struct.unpack('<d', (x & (1 << 64) - 1).to_bytes(8, 'little'))[0]
+    out = struct.pack('<d', getattr(math, name)(v))
+    w.m.uc.reg_write(UC_X86_REG_XMM0, x >> 64 << 64 | int.from_bytes(out, 'little'))
+    return 0, None
 
 
 def _i_exchange(w, a):
