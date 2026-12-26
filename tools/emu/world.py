@@ -1457,7 +1457,7 @@ class World:
                 # a list's vtable has no label in the original; a dead member keeps some base's;
                 # an embedded CFile keeps its build's vtable pointer, which both destructors
                 # rewrite (0x40feb0: the original's 0x85fadc against ours' named one)
-                dead = 4 if LISTS.match(t) else 0x20 if t == 'CCriticalSection' else 4 if t == 'CFile' else 0
+                dead = 4 if LISTS.match(t) else 0x20 if t == 'CCriticalSection' else 4 if t == 'CFile' else 4 if t == 'CStringArray' else 0
                 hidden.setdefault(label, set()).update(range(o, o + dead))
                 own |= {c[2][1:] for c in cells if dead == 0x20 and c[0] == label and o <= c[1] < o + dead
                         and str(c[2]).startswith('&new#')}      # what our lock keeps outside itself
