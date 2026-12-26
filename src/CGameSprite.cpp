@@ -12472,7 +12472,7 @@ void CGameSprite::PlayDialogSound(CGameSprite* pNPC)
             pNPC->GetId());
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     } else {
-        PlaySound(SOUND_SELECT, TRUE, TRUE, FALSE);
+        pNPC->PlaySound(SOUND_SELECT, TRUE, TRUE, FALSE);
     }
 }
 
