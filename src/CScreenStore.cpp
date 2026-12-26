@@ -7868,9 +7868,9 @@ void CUIControlButtonStoreStoreSpell::OnRButtonClick(CPoint pt)
     switch (m_pPanel->m_nID) {
     case 5:
         nIndex = pStore->m_nTopSpellItem + m_nID - 8;
-        pos = pStore->m_lGroupItems.FindIndex(nIndex);
+        pos = pStore->m_lSpellItems.FindIndex(nIndex);
         if (pos != NULL) {
-            pItem = pStore->m_lGroupItems.GetAt(pos);
+            pItem = pStore->m_lSpellItems.GetAt(pos);
             pStore->m_cResInfoSpell = pItem->m_cResSpell;
             pStore->SummonPopup(14);
         }
