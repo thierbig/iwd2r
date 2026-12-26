@@ -2496,10 +2496,8 @@ void CRuleTables::GetClassStringLower(BYTE nClass, DWORD nSpecialist, DWORD dwFl
         break;
     }
 
-    if (strMageSchool != -1) {
-        g_pBaldurChitin->GetTlkTable().Fetch(strMageSchool, strRes);
-        g_pBaldurChitin->GetTlkTable().SetToken(TOKEN_MAGESCHOOL, strRes.szText);
-    }
+    g_pBaldurChitin->GetTlkTable().Fetch(strMageSchool, strRes);
+    g_pBaldurChitin->GetTlkTable().SetToken(TOKEN_MAGESCHOOL, strRes.szText);
 
     STRREF strFighterType;
     if ((dwFlags & 0x200) != 0) {
