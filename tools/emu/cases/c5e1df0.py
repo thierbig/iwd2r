@@ -1,23 +1,39 @@
 """0x5E1DF0 CScreenCharacter::DismissPopup, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 15 of the 34
+4 sets, found by the search in that module; they reach 26 of the 34
 basic blocks of the original.
 No set reaches the assertions at 0x5E1E2E, 0x5E1EAF, 0x5E1F0E. No set reaches
-0x5E1E0E, 0x5E1E9C, 0x5E1EA8, 0x5E1EC7 (CUIManager::GetPanel), 0x5E1ED3
-(CUIPanel::SetActive), 0x5E1EDE (CUIPanel::SetInactiveRender), 0x5E1EE7
-(CUIPanel::InvalidateRect), 0x5E1EF0 (CBaldurEngine::PlayGUISound), 0x5E1EFC
-(CUIManager::GetPanel), 0x5E1F07, 0x5E1F26 (CUIPanel::SetEnabled), 0x5E1F2F
-(CScreenCharacter::UpdatePopupPanel), 0x5E1F3F.
+0x5E1E0E, 0x5E1E15.
 """
 import world
 
 CASE = world.case(0x5E1DF0, 341, 'CScreenCharacter', 'CScreenCharacter::DismissPopup')
 
 SETS = {
-    'draw-0': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1}},
-    'draw-1': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_cUIManager.m_pFocusedControl': 0}},
-    'draw-2': {'seed': 1, 'set': {'this.m_lPopupStack.count': 1}},
-    'draw-3': {'seed': 2, 'set': {'this.m_lPopupStack.count': 1}},
+    'draw-0': {'seed': 0, 'set': {
+        'this.m_lPopupStack.count': 2,
+        'this.m_lPopupStack.n0.data.m_nID': 5,
+        'this.m_lPopupStack.n1.data.m_nID': 5,
+        'this.m_lPopupStack.n2.data.m_nID': 29,
+    }},
+    'draw-1': {'seed': 2, 'set': {
+        'this.m_lPopupStack.count': 1,
+        'this.m_lPopupStack.n0.data.m_nID': 4,
+        'this.m_lPopupStack.n1.data.m_nID': 9,
+        'this.m_lPopupStack.n2.data.m_nID': 24,
+    }},
+    'draw-2': {'seed': 1, 'set': {
+        'this.m_lPopupStack.count': 2,
+        'this.m_lPopupStack.n0.data.m_nID': 52,
+        'this.m_lPopupStack.n1.data.m_nID': 24,
+        'this.m_lPopupStack.n2.data.m_nID': 55,
+    }},
+    'draw-3': {'seed': 3, 'set': {
+        'this.m_lPopupStack.count': 2,
+        'this.m_lPopupStack.n0.data.m_nID': 54,
+        'this.m_lPopupStack.n1.data.m_nID': 15,
+        'this.m_lPopupStack.n2.data.m_nID': 15,
+    }},
 }
 
 
