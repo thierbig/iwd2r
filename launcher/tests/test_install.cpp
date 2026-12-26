@@ -227,7 +227,7 @@ TEST_CASE("repair fetches damaged and missing files again")
     CHECK(Read(world.Copy() / "Characters" / "ARIA.CHR") == "changed here");
     IniFile ini;
     REQUIRE(ini.Load(world.Copy() / "icewind2.ini"));
-    CHECK(ini.Get("Alias", "HD0:") == std::string(".\\"));
+    CHECK(ini.Get("Alias", "HD0:") == std::string("..\\vanilla\\"));
 
     REQUIRE(launcher.Repair(job, report).Good());
     CHECK(report.repaired.empty());

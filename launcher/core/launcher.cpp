@@ -8,6 +8,10 @@ namespace launcher {
 
 namespace {
 
+    // The copy's folder below games/. In lower case, as the engine makes the
+    // paths of [Alias].
+    const char kVanilla[] = "vanilla";
+
     // The end of a text file, starting at a line.
     std::string Tail(const stdfs::path& path, size_t most)
     {
@@ -189,6 +193,7 @@ Result Launcher::WriteIni(const Settings& settings) const
     const stdfs::path path = IniPath();
     IniFile ini;
     ini.Load(path); // a missing one starts empty; the game has its own defaults
+    PointAtCopy(ini, kVanilla);
     settings.ToIni(ini, m_desktop);
     if (!ini.Save(path))
         return { Code::WriteFailed, "Can't write " + ToUtf8(path) + "." };
@@ -383,7 +388,7 @@ Result Launcher::Play(Job& job)
     // Whatever happened to the INI, its paths must never lead to the
     // original game.
     IniFile ini;
-    if (!ini.Load(IniPath()) || ini.Get("Alias", "HD0:") != std::string(".\\")) {
+    if (!ini.Load(IniPath()) || !PointsAtCopy(ini, kVanilla)) {
         if (const Result result = WriteIni(CurrentSettings()); !result.Good())
             return result;
     }
@@ -411,8 +416,11 @@ Result Launcher::Play(Job& job)
     SaveState();
     if (end.crashed)
         return { Code::GameFailed, "The game stopped with an error (" + end.how + ")." };
+    const std::string words = LastWords(request.log);
+    // It ends quietly, with exit code 0, when an archive isn't there.
+    if (words.find("the CD request is not ported") != std::string::npos)
+        return { Code::GameFailed, "The game stopped because one of its files is missing. Repair finds it." };
     if (end.exitCode != 0) {
-        const std::string words = LastWords(request.log);
         return { Code::GameFailed, "The game ended with an error." + (words.empty() ? std::string() : " It said: " + words) };
     }
     return {};

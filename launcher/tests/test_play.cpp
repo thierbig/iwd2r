@@ -69,7 +69,7 @@ TEST_CASE("an ini that leads to the original is put right before the start")
     REQUIRE(ini.Save(path));
     REQUIRE(world.launcher.Play(world.job).Good());
     REQUIRE(ini.Load(path));
-    CHECK(ini.Get("Alias", "HD0:") == std::string(".\\"));
+    CHECK(ini.Get("Alias", "HD0:") == std::string("..\\vanilla\\"));
 }
 
 TEST_CASE("an error at the start is told in the game's own words")
@@ -81,6 +81,13 @@ TEST_CASE("an error at the start is told in the game's own words")
     CHECK(result.message.find("the screen size is too small") != std::string::npos);
     CHECK(world.launcher.Last().exitCode == 4);
     CHECK_FALSE(world.launcher.Last().crashed);
+}
+
+TEST_CASE("a quiet end because of a missing file isn't taken for a good one")
+{
+    Installed world;
+    SetEnd("missing");
+    CHECK(world.launcher.Play(world.job).code == Code::GameFailed);
 }
 
 TEST_CASE("a crash is seen, remembered and can be saved as a report")

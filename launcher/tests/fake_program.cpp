@@ -18,6 +18,8 @@ int main()
         std::fprintf(stderr, "iwd2r: the screen size is too small\n");
         return 4;
     }
+    if (std::strcmp(end, "missing") == 0)
+        std::fprintf(stderr, "iwd2r: no drive holds data\\GUIfont.bif (drives 0x1); the CD request is not ported, quitting\n");
     if (std::strcmp(end, "wait") == 0) {
         std::fflush(stdout);
         std::this_thread::sleep_for(std::chrono::milliseconds(1500));

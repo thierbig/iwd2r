@@ -30,12 +30,12 @@ TEST_CASE("the game's paths always lead to the copy")
 {
     IniFile ini;
     ini.Parse("[Alias]\r\nHD0:=C:\\Games\\IWD2\\\r\nCD1:=D:\\\r\nCD2:=D:\\\r\nCD3:=E:\\\r\n");
-    Settings().ToIni(ini, {});
+    PointAtCopy(ini, "vanilla");
     CHECK(ini.Text().find("C:\\Games") == std::string::npos);
     CHECK(ini.Text().find("D:\\") == std::string::npos);
     CHECK(ini.Text().find("E:\\") == std::string::npos);
-    CHECK(ini.Get("Alias", "HD0:") == std::string(".\\"));
-    CHECK(ini.Get("Alias", "CD2:") == std::string(".\\CD2\\"));
+    CHECK(ini.Get("Alias", "HD0:") == std::string("..\\vanilla\\"));
+    CHECK(ini.Get("Alias", "CD2:") == std::string("..\\vanilla\\CD2\\"));
 }
 
 TEST_CASE("the world's size never makes the game refuse the screen")

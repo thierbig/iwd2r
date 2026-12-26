@@ -180,15 +180,6 @@ std::string Settings::WorldScale(const ScreenSize& desktop) const
 
 void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
 {
-    // Relative to the folder the game runs in, which is the copy. A path to
-    // the original would be used as it stands on Windows, and the game would
-    // write there; an absolute one also breaks on accents and long names.
-    ini.Set("Alias", "HD0:", ".\\");
-    ini.Set("Alias", "CD1:", ".\\Data\\");
-    ini.Set("Alias", "CD2:", ".\\CD2\\");
-    for (int cd = 3; cd <= 9; ++cd)
-        ini.Remove("Alias", "CD" + std::to_string(cd) + ":");
-
     if (width == 0) {
         ini.Set(kProgram, "Resolution", "desktop");
         ini.Remove(kProgram, "Height");
@@ -220,6 +211,23 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
             SetFlag(ini, kGame, "Pause On Trap", pause[i]);
     }
     ini.Set(kGame, "Auto Pause State", std::to_string(state));
+}
+
+void PointAtCopy(IniFile& ini, const std::string& folder)
+{
+    // "..\\vanilla\\" and not ".\\": the engine, like the original, builds a
+    // wrong path from an alias that starts with one dot (CAliasList, 0x781AC0).
+    const std::string home = "..\\" + folder + "\\";
+    ini.Set("Alias", "HD0:", home);
+    ini.Set("Alias", "CD1:", home + "Data\\");
+    ini.Set("Alias", "CD2:", home + "CD2\\");
+    for (int cd = 3; cd <= 9; ++cd)
+        ini.Remove("Alias", "CD" + std::to_string(cd) + ":");
+}
+
+bool PointsAtCopy(const IniFile& ini, const std::string& folder)
+{
+    return ini.Get("Alias", "HD0:") == "..\\" + folder + "\\";
 }
 
 std::string CheckHdPack(const stdfs::path& folder)

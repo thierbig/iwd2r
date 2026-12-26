@@ -51,14 +51,20 @@ struct Settings {
     // What the INI says now: the player may have changed things in the game or
     // by hand.
     void FromIni(const IniFile& ini);
-    // Also points the game's own paths ([Alias]) at the copy, whatever they
-    // were before. desktop is the player's screen.
+    // desktop is the player's screen.
     void ToIni(IniFile& ini, const ScreenSize& desktop) const;
 
     // The value of "World Scale". The engine refuses to start when the size
     // divided by it is under 800x600, so it is never larger than that allows.
     std::string WorldScale(const ScreenSize& desktop) const;
 };
+
+// Makes the game's own paths ([Alias]) lead to the copy in folder, whatever
+// they were before, relative to the folder the game runs in. A path to the
+// original would be used as it stands on Windows, and the game would write
+// there; an absolute one also breaks on accents and long names.
+void PointAtCopy(IniFile& ini, const std::string& folder);
+bool PointsAtCopy(const IniFile& ini, const std::string& folder);
 
 // Why the folder cannot serve as the HD pack or the creature pack; empty when
 // it can.
