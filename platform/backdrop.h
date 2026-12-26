@@ -33,6 +33,10 @@ bool Shown();
 // The picture as the engine's screen of width x height shows it, XRGB8888.
 const std::vector<uint32_t>& Coarse(int width, int height);
 
+// The colour at a point of a picture (width x height, XRGB8888), between its
+// pixels; fx and fy must lie on it.
+uint32_t Sample(const std::vector<uint32_t>& art, int width, int height, double fx, double fy);
+
 // The overlay for a frame: the picture where it shows, text (may be null)
 // over it.
 const text::Overlay& Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,

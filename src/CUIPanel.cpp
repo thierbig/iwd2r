@@ -10,6 +10,7 @@
 #include "CVidPoly.h"
 #include "ScreenLayout.h"
 #include "render/chapter_art.h"
+#include "render/portrait_art.h"
 
 // 0x4D2750
 CUIPanel::CUIPanel(CUIManager* manager, UI_PANELHEADER* panelInfo)
@@ -387,6 +388,9 @@ void CUIPanel::Render()
                 FALSE);
         }
         render::chapter_art::Draw(this, rDirty);
+        // DEVIATION: the HD pack's portraits (render/portrait_art.h); nothing
+        // without a pack.
+        render::portrait_art::Covered(rDirty);
 
         POSITION pos = m_lControls.GetHeadPosition();
         while (pos != NULL) {

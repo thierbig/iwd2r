@@ -2,6 +2,7 @@
 #include "platform/present.h"
 #include "platform/backdrop.h"
 #include "platform/movie.h"
+#include "platform/portraits.h"
 
 #include "platform/gpu_probe.h"
 #include "platform/present_backend.h"
@@ -234,12 +235,13 @@ namespace {
     // still shows, at output resolution, over the regions just drawn. With
     // smooth creatures on (platform/sprite_layer.h) their finer pixels go
     // under the text, in the same overlay; so does the chapter screen's
-    // picture (platform/backdrop.h).
+    // picture (platform/backdrop.h), and the pack's portraits, on screens
+    // without a world view (platform/portraits.h).
     void DrawTextOverlay(Backend& b, const uint32_t* xrgb, int width, int height, int pitchBytes)
     {
         // The sprite layer also draws the HD map under its creatures.
         const bool sprites = sprites::Enabled() || map_layer::Enabled();
-        if (!text::Enabled() && !sprites && !backdrop::Shown())
+        if (!text::Enabled() && !sprites && !backdrop::Shown() && !portraits::Available())
             return;
         int ow = 0;
         int oh = 0;
@@ -253,8 +255,13 @@ namespace {
             b.DrawText(backdrop::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, text::Enabled() ? composer.Drawn() : kNone));
             return;
         }
+        if (const text::Overlay* const shown = portraits::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, composer.Drawn())) {
+            b.DrawText(*shown);
+            return;
+        }
         if (!sprites) {
-            b.DrawText(composer.Result());
+            if (text::Enabled())
+                b.DrawText(composer.Result());
             return;
         }
         sprites::Layer& layer = sprites::WorldLayer();

@@ -64,28 +64,33 @@ namespace {
         const double scale = std::max(area.w / s.width, area.h / s.height);
         const double fx = std::clamp((u - 0.5) * area.w / scale + s.width / 2.0 - 0.5, 0.0, s.width - 1.0);
         const double fy = std::clamp((v - 0.5) * area.h / scale + s.height / 2.0 - 0.5, 0.0, s.height - 1.0);
-        const int x = std::min(static_cast<int>(fx), std::max(s.width - 2, 0));
-        const int y = std::min(static_cast<int>(fy), std::max(s.height - 2, 0));
-        const int x1 = std::min(x + 1, s.width - 1);
-        const int y1 = std::min(y + 1, s.height - 1);
-        const unsigned ax = static_cast<unsigned>((fx - x) * 256.0);
-        const unsigned ay = static_cast<unsigned>((fy - y) * 256.0);
-        auto pixel = [&](int px, int py) { return s.art[static_cast<size_t>(py) * static_cast<size_t>(s.width) + static_cast<size_t>(px)]; };
-        const uint32_t p00 = pixel(x, y);
-        const uint32_t p10 = pixel(x1, y);
-        const uint32_t p01 = pixel(x, y1);
-        const uint32_t p11 = pixel(x1, y1);
-        uint32_t out = 0;
-        for (int shift = 0; shift <= 16; shift += 8) {
-            const unsigned top = ((p00 >> shift) & 0xFF) * (256 - ax) + ((p10 >> shift) & 0xFF) * ax;
-            const unsigned low = ((p01 >> shift) & 0xFF) * (256 - ax) + ((p11 >> shift) & 0xFF) * ax;
-            out |= ((top * (256 - ay) + low * ay + 32768) >> 16) << shift;
-        }
-        return out;
+        return Sample(s.art, s.width, s.height, fx, fy);
     }
 
     bool Inside(const RECT& r, LONG x, LONG y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
 
+}
+
+uint32_t Sample(const std::vector<uint32_t>& art, int width, int height, double fx, double fy)
+{
+    const int x = std::min(static_cast<int>(fx), std::max(width - 2, 0));
+    const int y = std::min(static_cast<int>(fy), std::max(height - 2, 0));
+    const int x1 = std::min(x + 1, width - 1);
+    const int y1 = std::min(y + 1, height - 1);
+    const unsigned ax = static_cast<unsigned>((fx - x) * 256.0);
+    const unsigned ay = static_cast<unsigned>((fy - y) * 256.0);
+    auto pixel = [&](int px, int py) { return art[static_cast<size_t>(py) * static_cast<size_t>(width) + static_cast<size_t>(px)]; };
+    const uint32_t p00 = pixel(x, y);
+    const uint32_t p10 = pixel(x1, y);
+    const uint32_t p01 = pixel(x, y1);
+    const uint32_t p11 = pixel(x1, y1);
+    uint32_t out = 0;
+    for (int shift = 0; shift <= 16; shift += 8) {
+        const unsigned top = ((p00 >> shift) & 0xFF) * (256 - ax) + ((p10 >> shift) & 0xFF) * ax;
+        const unsigned low = ((p01 >> shift) & 0xFF) * (256 - ax) + ((p11 >> shift) & 0xFF) * ax;
+        out |= ((top * (256 - ay) + low * ay + 32768) >> 16) << shift;
+    }
+    return out;
 }
 
 bool SetFolder(const std::string& folder)
