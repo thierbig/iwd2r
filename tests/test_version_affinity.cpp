@@ -92,13 +92,22 @@ TEST_CASE("SetProcessAffinityMask rejects other processes and empty masks", "[st
 }
 
 #ifdef __linux__
-TEST_CASE("SetProcessAffinityMask through GetProcAddress pins to CPU 0", "[stubs]")
+TEST_CASE("SetProcessAffinityMask through GetProcAddress pins to one CPU", "[stubs]")
 {
     cpu_set_t original;
     CPU_ZERO(&original);
     REQUIRE(sched_getaffinity(0, sizeof(original), &original) == 0);
-    if (!CPU_ISSET(0, &original))
-        SKIP("CPU 0 is not available to this process");
+    // As if the scheduler had it there: the last CPU of the ones it may use.
+    int own = -1;
+    for (int cpu = 0; cpu < 64; cpu++) {
+        if (CPU_ISSET(cpu, &original))
+            own = cpu;
+    }
+    REQUIRE(own >= 0);
+    cpu_set_t one;
+    CPU_ZERO(&one);
+    CPU_SET(own, &one);
+    REQUIRE(sched_setaffinity(0, sizeof(one), &one) == 0);
 
     // The engine's call: the pointer type it declares, NULL from OpenProcess.
     typedef BOOL(__stdcall SetProcessAffinityMaskFunc)(HANDLE, DWORD);
@@ -111,7 +120,7 @@ TEST_CASE("SetProcessAffinityMask through GetProcAddress pins to CPU 0", "[stubs
     CPU_ZERO(&now);
     REQUIRE(sched_getaffinity(0, sizeof(now), &now) == 0);
     CHECK(CPU_COUNT(&now) == 1);
-    CHECK(CPU_ISSET(0, &now));
+    CHECK(CPU_ISSET(own, &now));
 
     // Restore every thread's original mask.
     DWORD_PTR mask = 0;

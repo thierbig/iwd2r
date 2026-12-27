@@ -8,8 +8,9 @@
 namespace platform {
 
 // Restricts every thread of this process, and the threads it starts later,
-// to the CPUs whose bits are set in mask (bit n is CPU n). False when the
-// mask selects no usable CPU.
+// to the CPUs whose bits are set in mask (bit n is CPU n). On Linux a mask of
+// 1, the engine's, is the CPU the process is on. False when the mask selects
+// no usable CPU.
 bool SetNativeProcessAffinity(uint64_t mask);
 
 }

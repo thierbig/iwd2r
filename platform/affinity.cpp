@@ -39,6 +39,15 @@ bool SetNativeProcessAffinity(uint64_t mask)
         if (mask & (uint64_t(1) << cpu))
             CPU_SET(cpu, &set);
     }
+    if (mask == 1) {
+        // The engine wants one CPU, not the first one: the one the scheduler
+        // has it on. Several games at once would otherwise share CPU 0.
+        const int cpu = sched_getcpu();
+        if (cpu >= 0 && cpu < CPU_SETSIZE) {
+            CPU_ZERO(&set);
+            CPU_SET(cpu, &set);
+        }
+    }
     // Linux affinity is per thread: the calling thread first (its children
     // inherit it), then every other thread already running.
     if (sched_setaffinity(0, sizeof(set), &set) != 0)
