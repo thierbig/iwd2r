@@ -8994,11 +8994,7 @@ CStringList* CInfGame::GetScripts()
                     POSITION pos = pList->GetHeadPosition();
                     while (pos != NULL) {
                         sTemp = pList->GetAt(pos);
-                        if (sFileName == sTemp) {
-                            break;
-                        }
-
-                        if (sFileName < pList->GetAt(pos)) {
+                        if (sFileName < sTemp) {
                             pList->InsertBefore(pos, sFileName);
                             nCount++;
                             break;
