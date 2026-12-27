@@ -1,8 +1,11 @@
 """0x607380 CScreenCreateChar::OnKeyDown, in a made-up world (tools/emu/world.py).
 
-9 sets, found by the search in that module; they reach 48 of the 54
-basic blocks of the original.
-No set reaches 0x6073A6, 0x6073F6, 0x6074A9, 0x6074D8, 0x607522, 0x60753F.
+10 sets, found by the search in that module plus a hand-steered
+esc-second-key set; they reach 49 of the 54 basic blocks of the
+original. esc-second-key pushes a second ESC keydown through the
+popup-removal loop and reaches the loop head 0x6073A6. The rest are
+ternary NULL arms (0x6073F6, 0x6074A9, 0x6074D8, 0x607522) and the
+epilogue tail 0x60753F, which only a fall-through enters.
 """
 import world
 
@@ -12,6 +15,16 @@ SETS = {
     'draw-0': {'seed': 2, 'set': {
         'arg0': 1,
         'this.m_pVirtualKeysFlags[0]': 102,
+        'OnKeyDown#0.ret': 0,
+        'this.m_lPopupStack.count': 1,
+        'this.m_lPopupStack.n0.data.m_nID': 11,
+        'chitin.field_1A0': 0,
+        'chitin.cImm.field_128': 0,
+    }},
+    'esc-second-key': {'seed': 2, 'set': {
+        'arg0': 2,
+        'this.m_pVirtualKeysFlags[0]': 102,
+        'this.m_pVirtualKeysFlags[1]': 27,
         'OnKeyDown#0.ret': 0,
         'this.m_lPopupStack.count': 1,
         'this.m_lPopupStack.n0.data.m_nID': 11,
