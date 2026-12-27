@@ -909,7 +909,7 @@ BOOL CProjectileExploding::AreaEffect(BOOLEAN bForce)
             for (POSITION posEffect = m_effectList.GetHeadPosition(); posEffect != NULL;) {
                 CGameEffect* pEffect = m_effectList.GetNext(posEffect);
                 CGameEffect* pCopy = pEffect->Copy();
-                pCopy->m_slotNum = pChild->m_projectileType;
+                pCopy->m_projectileType = pChild->m_projectileType;
 
 #ifdef IWD2R_IWD2EE
                 IWD2EE_SEAM(0x52D745, "IEex_Projectile_Patch.lua:85", iwd2ee::OnAddEffectToProjectile(pChild, pCopy));
@@ -2315,7 +2315,7 @@ void CProjectileFollowUp::Fire(CGameArea* pArea, LONG source, LONG target, CPoin
     POSITION pos = m_effectList.GetHeadPosition();
     while (pos != NULL) {
         CGameEffect* pCopy = m_effectList.GetNext(pos)->Copy();
-        pCopy->m_slotNum = m_nextProjectile->m_projectileType;
+        pCopy->m_projectileType = m_nextProjectile->m_projectileType;
 #ifdef IWD2R_IWD2EE
         IWD2EE_SEAM(0x533F9E, "IEex_Projectile_Patch.lua:85", iwd2ee::OnAddEffectToProjectile(m_nextProjectile, pCopy));
 #endif
@@ -2436,7 +2436,7 @@ void CProjectileFollowUp::AIUpdate()
             POSITION pos = m_effectList.GetHeadPosition();
             while (pos != NULL) {
                 CGameEffect* pCopy = m_effectList.GetNext(pos)->Copy();
-                pCopy->m_slotNum = m_nextProjectile->m_projectileType;
+                pCopy->m_projectileType = m_nextProjectile->m_projectileType;
                 m_nextProjectile->m_effectList.AddTail(pCopy);
             }
 

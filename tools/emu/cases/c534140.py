@@ -35,7 +35,7 @@ Fixture / waivers:
     (their writes are dropped); their per-side fields (exe header
     literals / ours PDB) are probed into this+PROBE_OFF: child0 m_callBackProjectile, child1
     m_nSpellLevel / m_sourceRes / m_callBackProjectile and every copy's
-    m_slotNum when the function's own ret pops the sentinel return slot.
+    m_projectileType when the function's own ret pops the sentinel return slot.
  3. Pointer args that differ only by layout are masked: &m_targetType
     (this+0x2B2 vs ours' PDB offset) and the terrain-table literal
     (exe 0x84C514 vs ours' image) -> 0; GetNearest/0x46DAE0's range is
@@ -162,7 +162,7 @@ def _geo(side, pe):
     return {'arr': ig['m_cObjectArray'][0], 'pog': ch['m_pObjectGame'][0],
             'ts': ig['m_nTimeStop'][0], 'caster': ig['m_nTimeStopCaster'][0],
             'goarea': go['m_pArea'][0], 'range': rng,
-            'slot': ge['m_slotNum'][0],
+            'slot': ge['m_projectileType'][0],
             'child': {k: pr[k][0] for k in EXE_CHILD}}
 
 
