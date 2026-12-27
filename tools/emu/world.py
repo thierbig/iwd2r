@@ -1238,8 +1238,8 @@ class World:
             return None                        # four letters, not an address
         if 0x202020 <= v < 0x7F0000 and all(0x20 < b < 0x7F for b in struct.pack('<I', v)[:3]):
             return None                        # three letters and the end of a name
-        if v in (0xFFFFFF, 0xFF0000):
-            return None                        # white and blue, inside our image's data
+        if v in (0xFFFFFF, 0xFF0000, 0x800000):
+            return None                        # white, blue and a class bit, inside our image's data
         if v >> 24 == 0x20 and all(0x20 < b < 0x7F for b in struct.pack('<I', v)[:3]):
             return None                        # the last letters of a name and its blank
         if 0x1000000 <= v < 0x10000000 and all(b < 0x10 for b in struct.pack('<I', v)):
