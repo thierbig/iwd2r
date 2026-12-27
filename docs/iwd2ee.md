@@ -102,6 +102,10 @@ The action hook, the projectile hooks and the feats (P4):
 | Exe address | Lua site | In iwd2r | What it is for |
 |---|---|---|---|
 | `0x733FE0` | `IEex_Action_Patch.lua:5` | `CGameSprite::SetCurrAction`, start | the rules every new action goes through; they may change it |
+| `0x44DC87` | `IEex_Action_Patch.lua:44` | `CGameAIBase::ExecuteAction`, start | the action 326, a line of Lua |
+| `0x453933` | `IEex_Trigger_Patch.lua:41` | `CGameAIBase::EvaluateStatusTrigger`, start | the trigger 0x40F9, a question in Lua |
+| `0x4830B4`, `0x4832E7`, `0x48358E` | `IEex_Action_Patch.lua:117` | `ReadDialogScript` (`CGameDialogSprite::Unmarshal`) | a `)` in quotes does not end a line |
+| `0x4210E0` | `IEex_Action_Patch.lua:139` | `CAIUtil::RemoveAllWS`, start | spaces in quotes stay |
 | `0x51EAF0`, `0x528E5E` | `IEex_Projectile_Patch.lua:5`, `:39` | `CProjectile::DecodeProjectile`, start and end | another projectile type; the finished projectile's speed, size, delay |
 | `0x46146D`, `0x46210C`, `0x73A073`, `0x73A934`, `0x73A968`, `0x7424B3`, `0x74439F`, `0x746F61`, `0x747B0D`, `0x52D6CD`, `0x530AC3`, `0x56A7AC`, `0x5702E6`, `0x571808` | `IEex_Projectile_State.lua:67` | the calls of `DecodeProjectile`: `ForceSpell`, `ForceSpellPoint`, `Swing` (three), `Spell`, `SpellPoint`, `UseItem`, `UseItemPoint`, `CProjectileExploding::AreaEffect`, the constructor of `CProjectile84E030`, `IcewindCGameEffectProjectile`, `CreateSecondary` (two) | who asked: IEex tells them apart by the return address |
 | `0x51EAA4`, `0x51EAE0`, `0x52D745`, `0x530086`, `0x530EEE`, `0x533F9E`, `0x581025` | `IEex_Projectile_Patch.lua:85` | `CProjectile::AddEffect`, `AddEffect2`, and the copies in `AreaEffect`, `CProjectile84DE94::Fire`, `CProjectile84E030::Fire`, `CProjectileFollowUp::Fire`, `CProjectile851554::OnArrival` | every effect a projectile is given |
@@ -114,6 +118,12 @@ The action hook, the projectile hooks and the feats (P4):
 Not needed: `0x59A0F0` (only keeps an argument for `0x59A4FE`), `0x724637`, `0x724686`, `0x70C8E6` (inside or behind `ResetQuickSlots`), `0x444C31` (our function has the check), `0x72E1F9` and `0x733179` (the handler is empty).
 
 One more block has no address: `CGameEffect::CheckSave`. IWD2EE keeps flags of its own in `m_savingThrow`, so most of its effects reach the saving throw without a save type. There the exe compares a dword of which it wrote one byte. Our default build takes the other three as zero, which turns the effect away on a roll of 20; with an IWD2EE install they are taken as set, and the roll no longer matters.
+
+### Lines of Lua in scripts and dialogs
+
+IWD2EE's scripts and dialogs call its Lua in two ways: the action 326, `IEex_Lua("...")`, and the trigger 0x40F9, `IEex_LuaTrigger("return ...")`. The final release does so in about 1,500 places: banters between companions, the wishes of Wish, the Soul Gem, party AI, area spells of enemies, disarmed traps. No other action, trigger or object of its scripts and dialogs is new. They work as in IEex: the line runs in the Lua state of the calling thread, `IEex_Lua_ActorID` is the number of the object whose script it is, the action is done after it, and an action of a dialog's reply takes its turn among the others. A line that fails is logged once (`lua-error` or `lua-syntax`, "script line: ..."); the action then counts as done and the trigger as false.
+
+A dialog's text is read as in IEex too: a `)` in quotes does not end the line, and spaces in quotes stay. With an odd number of quotes, where IEex cannot open the dialog, iwd2r reads it as the original does. The rules of the text are in `ieex/script_text.h`, the rest in `ieex/engine_script.cpp`.
 
 ### The installer's four choices
 
@@ -186,7 +196,7 @@ The panel is as large as the panels at the bottom, or smaller where it would not
 
 ### Skipping cut scenes
 
-`Skip Cut Scenes` (default on). Esc ends a cut scene that IWD2EE can end. These are the ones IWD2EE's final release has a script for (`USSKP01` to `USSKP17`), which leaves the game as the whole scene would; during any other scene Esc does nothing, as in the original. The scene itself names its script with a line of Lua in the area's own scripts. That line is the one use of the script action 326 (`IEex_Lua`) that iwd2r follows so far. An install of version 3.3.3 has no such scripts.
+`Skip Cut Scenes` (default on). Esc ends a cut scene that IWD2EE can end. These are the ones IWD2EE's final release has a script for (`USSKP01` to `USSKP17`), which leaves the game as the whole scene would; during any other scene Esc does nothing, as in the original. The scene itself names its script with a line of Lua in the area's own scripts. iwd2r reads the name itself; every other line of that kind runs as Lua (see "Lines of Lua in scripts and dialogs"). An install of version 3.3.3 has no such scripts.
 
 ### Scrolling with the middle mouse button
 

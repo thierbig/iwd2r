@@ -155,6 +155,7 @@ if(IWD2R_IWD2EE)
     target_sources(iwd2r_engine PRIVATE "${PROJECT_SOURCE_DIR}/ieex/engine_dump.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/engine_host.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/engine_rules.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/engine_script.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_common.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_levelup.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_quickloot.cpp"

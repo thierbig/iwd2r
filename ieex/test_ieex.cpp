@@ -3,6 +3,7 @@
 // live objects of this build.
 #include <catch2/catch_test_macros.hpp>
 
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -17,6 +18,7 @@
 #include "CResRef.h"
 #include "ieex/layout.h"
 #include "ieex/runtime.h"
+#include "ieex/script_text.h"
 #include "ieex/ui_logic.h"
 #include "lua.hpp"
 
@@ -492,6 +494,43 @@ TEST_CASE("the script that ends a cut scene")
     CHECK_FALSE(iwd2ee::ui::ParseSkipScript("ex_current_cutscene_skip_target = 'TOOLONGNAME'", &script));
     CHECK_FALSE(iwd2ee::ui::ParseSkipScript("IEex_SetBanter()", &script));
     CHECK_FALSE(iwd2ee::ui::ParseSkipScript("", &script));
+}
+
+TEST_CASE("the text of a dialog's conditions and actions")
+{
+    using namespace iwd2ee::script;
+    CHECK(ClosingParen("Global(\"A\",\"B\",1) True()") == 16);
+    CHECK(ClosingParen("IEex_Lua(\"F(Me(It), 0)\") X()") == 23);
+    CHECK(ClosingParen("IEex_Lua(\"F()") == -1);
+    CHECK(ClosingParen("") == -1);
+
+    const auto alnum = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0; };
+    CHECK(Strip(" !Global( \"A b\" , 1 ) // no", alnum) == "!Global(\"A b\",1)");
+    CHECK(Strip("IEex_Lua(\"return F({['x'] = 1}) // 2\")", alnum) == "IEex_Lua(\"return F({['x'] = 1}) // 2\")");
+    CHECK(Strip("a/b=c;[1.-2]*#_", alnum) == "abc[1.-2]*#_");
+}
+
+TEST_CASE("a script's line of Lua")
+{
+    Runtime rt { Options() };
+    bool holds = true;
+    CHECK(rt.run_script(0, "seen = IEex_Lua_ActorID; IEex_Lua_ActorID = 0", 77, &holds));
+    CHECK_FALSE(holds);
+    CHECK(rt.run_script(0, "return seen == 77", 5, &holds));
+    CHECK(holds);
+    // Compiled once, asked again.
+    CHECK(rt.run_script(0, "return seen == IEex_Lua_ActorID", 77, &holds));
+    CHECK(holds);
+    CHECK(rt.run_script(0, "return seen == IEex_Lua_ActorID", 78, &holds));
+    CHECK_FALSE(holds);
+    // Lines that fail, twice each: said once, and the next one runs.
+    for (int i = 0; i < 2; i++) {
+        CHECK_FALSE(rt.run_script(0, "return F({1}})", 1, &holds));
+        CHECK_FALSE(rt.run_script(0, "return NoSuchRule()", 1, &holds));
+    }
+    CHECK(rt.run_script(0, "return true", 1, &holds));
+    CHECK(holds);
+    CHECK_FALSE(rt.run_script(1, "return true", 1, &holds)); // no such state
 }
 
 TEST_CASE("quickloot: distance on the ground and the page shown")
