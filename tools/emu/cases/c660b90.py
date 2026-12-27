@@ -4,7 +4,12 @@
 basic blocks of the original.
 pgame-null (`chitin.m_pObjectGame: 0`) fires the pGame-NULL assertion
 at 0x660BA2 (push 0x210); engine-null (`chitin.pActiveEngine: 0`,
-chitin+0x3C4) reaches the NULL arm at 0x660CA3 (xor ecx,ecx).
+chitin+0x3C4) drives the key-repeat scan into the loop body at
+0x660BD8 (byte flag read + CUIManager::OnKeyDown 0x4D4510 call).
+0x660CA3 (`xor ecx,ecx`) stays missed: it needs CUIManager::OnKeyDown
+to return 0 AND a key-flag switch arm (0x660BEC..0x660C94) to fall
+through to the pActiveEngine load while it is NULL; no set routes a
+key arm there.
 The rest are the dead `add esp,0x10` tails 0x660BB8/0x660C48 and the
 fall-through epilogue 0x660CB8.
 """
