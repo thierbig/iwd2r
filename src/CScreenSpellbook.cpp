@@ -2491,7 +2491,7 @@ void CUIControlScrollBarSpellbookKnownSpells::OnPageDown(DWORD nLines)
     // __LINE__: 4073
     UTIL_ASSERT(pSpellbook != NULL);
 
-    INT nStep = min(nLines, 7);
+    INT nStep = min(nLines & 0xFFFF, 7);  // and ecx,0xffff @0x66E230
     pSpellbook->m_nTopKnownSpell = max(min(pSpellbook->m_nTopKnownSpell + nStep, pSpellbook->m_nNumKnownSpells - 8), 0);
 
     InvalidateItems();
