@@ -184,7 +184,7 @@ namespace {
                     if (!result.Good())
                         return result;
                 }
-                return {};
+                return step == "repair" ? m_launcher.CheckProgram(m_job) : Result();
             }
             if (step == "parts") {
                 std::vector<PartName> names;

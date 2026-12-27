@@ -116,6 +116,9 @@ public:
     Result Update(const Release& release, Job& job);
     // The other version that is kept: the one before the last change.
     std::optional<InstalledVersion> OtherVersion() const;
+    // Whether the played version is as it was released: Damaged otherwise. It
+    // can be had again with LookForUpdate and Update.
+    Result CheckProgram(Job& job) const;
     // Whether saves made with the played version may not load in the other
     // one: it is older and the save format changed between them.
     bool SavesMayNotLoad() const;

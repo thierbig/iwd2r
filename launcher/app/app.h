@@ -98,6 +98,7 @@ public:
     RepairReport m_repair;
     Result m_repairResult;
     bool m_brokenIwd2ee = false; // only its installer can mend it
+    bool m_brokenProgram = false; // an update can
 
 private:
     void DrawLooking();

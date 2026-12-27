@@ -105,6 +105,16 @@ Result Launcher::CheckVersion(const InstalledVersion& version, Release& release,
     return CheckRelease(release, version.folder, job);
 }
 
+Result Launcher::CheckProgram(Job& job) const
+{
+    const std::optional<InstalledVersion> version = PlayedVersion();
+    if (!version)
+        return {};
+    job.Begin("Checking iwd2r " + version->version.Text(), 0);
+    Release release;
+    return CheckVersion(*version, release, &job);
+}
+
 int Launcher::SaveFormat(const InstalledVersion& version) const
 {
     std::string text;

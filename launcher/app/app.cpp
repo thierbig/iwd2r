@@ -399,6 +399,7 @@ void App::Repair()
     m_message.clear();
     m_notice.clear();
     m_brokenIwd2ee = false;
+    m_brokenProgram = false;
     m_page = Page::Repairing;
     m_worker.Start(
         [this](Job& job) {
@@ -421,10 +422,18 @@ void App::Repair()
                     m_repair.lost.push_back(from + name);
                 m_brokenIwd2ee = m_brokenIwd2ee || (game == Game::Iwd2ee && result.code == Code::Damaged);
             }
-            return all;
+            const Result program = m_launcher->CheckProgram(job);
+            m_brokenProgram = program.code == Code::Damaged;
+            if (m_brokenProgram)
+                m_repair.lost.push_back("iwd2r " + m_version);
+            if (all.Good() && m_brokenProgram)
+                all = { Code::Damaged, program.message + " Get the newest version on the first page" + (m_otherVersion.empty() ? "." : ", or go back to " + m_otherVersion + ".") };
+            return program.code == Code::Stopped ? program : all;
         },
         [this](const Result& result) {
             m_repairResult = result;
+            if (m_brokenProgram)
+                LookForUpdate();
             if (result.code == Code::Stopped)
                 GoHome();
             else

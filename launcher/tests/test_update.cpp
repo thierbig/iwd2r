@@ -622,7 +622,10 @@ TEST_CASE("a damaged version isn't started and can be had again")
         Write(folder / kReleaseList, Read(folder / kReleaseList) + " ");
     }
     CHECK(world.Play().code == Code::Damaged);
+    Job job;
+    CHECK(world.launcher->CheckProgram(job).code == Code::Damaged);
     REQUIRE(world.Update().Good());
+    CHECK(world.launcher->CheckProgram(job).Good());
     CHECK(world.Played() == "1.0.0");
     CHECK(world.Other() == "0.1.0");
     CHECK(world.Play().Good());
