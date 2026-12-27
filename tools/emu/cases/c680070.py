@@ -1,8 +1,8 @@
 """0x680070 CUIControlScrollBarStoreStore::OnScroll, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 8 of the 16
+6 sets, found by the search in that module; they reach 10 of the 16
 basic blocks of the original.
-No set reaches the assertions at 0x680085, 0x6800CE, 0x680104, 0x68012B.
+engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """
 import world
 
@@ -26,6 +26,22 @@ SETS = {
         'chitin.m_pEngineStore.m_lStoreItems.count': 1,
         'this.field_144': 3,
         'this.field_142': 5,
+    }},
+    'engine-null': {'seed': 0, 'set': {
+        'chitin.m_pEngineStore': 0,
+    }},
+    'pgame-null': {'seed': 0, 'set': {
+        'this.field_144': 3,
+        'this.field_142': 10,
+        'chitin.m_pEngineStore.m_nTopStoreItem': 2,
+        'chitin.m_pEngineStore.m_lStoreItems.count': 20,
+        'chitin.m_pObjectGame': 0,
+    }},
+    'clamp-assert': {'seed': 0, 'set': {
+        'this.field_144': 3,
+        'this.field_142': 10,
+        'chitin.m_pEngineStore.m_nTopStoreItem': -1,
+        'chitin.m_pEngineStore.m_lStoreItems.count': 20,
     }},
 }
 

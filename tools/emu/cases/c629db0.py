@@ -1,10 +1,9 @@
 """0x629DB0 CScreenInventory::OnAbilitiesButtonClick, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 19 of the 25
-basic blocks of the original.
-No set reaches the assertion at 0x629DFA. No set reaches 0x629E54, 0x629E5F
-(CScreenInventory::DismissPopup), 0x629E66 (CScreenInventory::SetErrorString),
-0x629E77.
+5 sets, found by the search in that module plus a hand-steered pgame-null
+set; they reach 20 of the 25 basic blocks of the original. pgame-null
+steers the game-NULL path and fires the assertion at 0x629DFA; the run
+ends in UtilAssert, so the tail and the error arm stay unreachable.
 """
 import world
 
@@ -15,6 +14,7 @@ SETS = {
     'draw-1': {'seed': 7},
     'draw-2': {'seed': 19},
     'draw-3': {'seed': 20},
+    'pgame-null': {'seed': 21, 'set': {'chitin.m_pObjectGame': 0}},
 }
 
 

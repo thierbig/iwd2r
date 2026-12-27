@@ -1,9 +1,16 @@
 """0x61FDF0 CUIControlButtonCharGenHatedRaceSelection::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-18 sets, found by the search in that module; they reach 29 of the 36
+20 sets, found by the search in that module; they reach 33 of the 36
 basic blocks of the original.
-No set reaches the assertions at 0x61FE0B, 0x61FE8E, 0x61FF4A. No set reaches
-0x61FE29 (CGameObjectArray::GetDeny).
+'createchar-null' fires the UtilAssert(0x3C83) at 0x61FE0B (m_pEngineCreateChar
+NULL), 'deny-retry' makes GetDeny return DENIED then SUCCESS so the do/while
+retry head 0x61FE29 is entered as a jump target.
+Unreached: 0x61FE20, 0x61FEA4 and 0x61FF60 are the `add esp,0x10` tails after
+the noreturn UtilAssert (0x780C00) calls at 0x61FE0B, 0x61FE8E (assert
+0x16F5, nIndex bounds) and 0x61FF4A (assert 0x3CE6, race-table bounds) —
+dead. The two bounds asserts themselves stay unreached: m_nID 22..25 with
+m_nTopHatedRace 0..12 keeps nIndex inside [0,0x10) and the pinned
+m_hatedRaces entries are valid race codes.
 """
 import world
 
@@ -387,6 +394,26 @@ SETS = {
         'chitin.m_pEngineCreateChar.m_hatedRaces[13]': 182,
         'chitin.m_pEngineCreateChar.m_hatedRaces[14]': 181,
         'chitin.m_pEngineCreateChar.m_hatedRaces[15]': 191,
+    }},
+    # m_pEngineCreateChar NULL -> UtilAssert(0x3C83) at 0x61FE0B
+    # (src/CBaldurChitin.h:167 member; exe `test edi,edi; jne 0x61fe23`).
+    'createchar-null': {'seed': 0, 'set': {
+        'GetDeny#0.ret': 0,
+        'chitin.m_pEngineCreateChar': 0,
+    }},
+    # First GetDeny call DENIED (5, src/CGameObjectArray.cpp:29), second
+    # SUCCESS (0): the do/while retry head 0x61FE29 is entered as a jump
+    # target (`je 0x61fe29`); the fall-through path only crosses it mid-TB,
+    # which the block hook never sees. nIndex = 12+24-22 = 14 keeps the
+    # rest of the body in bounds.
+    'deny-retry': {'seed': 0, 'set': {
+        'GetDeny#0.ret': 5,
+        'GetDeny#1.ret': 0,
+        'this.m_nID': 24,
+        'chitin.m_pEngineCreateChar.m_nTopHatedRace': 12,
+        'chitin.m_pEngineCreateChar.m_hatedRaces[12]': 180,
+        'chitin.m_pEngineCreateChar.m_hatedRaces[13]': 182,
+        'chitin.m_pEngineCreateChar.m_hatedRaces[14]': 181,
     }},
 }
 

@@ -1,8 +1,16 @@
 """0x680510 CUIControlScrollBarStoreIdentify::OnPageDown, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 13 of the 21
+7 sets, found by the search in that module; they reach 15 of the 21
 basic blocks of the original.
-No set reaches the assertions at 0x680528, 0x68058A, 0x6805C4, 0x6805EB.
+engine-null fires 0x680528 (assert 0x29d7, m_pEngineStore NULL);
+pgame-null fires 0x6805EB (assert 0x2949, pGame NULL) — it needs the
+scroll pins too, else top==newTop early-exits to 0x68061B.
+The 6 missed are dead: 0x68053D tail behind noreturn assert 0x780C00;
+0x68058A/0x6805A0 range assert (0xd3b) unreachable by clamp
+construction — newTop = min(max(nMax-6,0), min(arg,5)+top) is always
+in [0, nMax]; 0x6805C4/0x6805D9 redundant engine re-check, nothing
+writes m_pEngineStore between the checks; 0x680601 tail behind the
+pGame assert.
 """
 import world
 
@@ -33,6 +41,13 @@ SETS = {
         'arg0': 1,
         'chitin.m_pEngineStore.m_nTopIdentifyItem': 30,
         'chitin.m_pEngineStore.m_lIdentifyItems.count': 1,
+    }},
+    'engine-null': {'seed': 0, 'set': {'chitin.m_pEngineStore': 0}},
+    'pgame-null': {'seed': 0, 'set': {
+        'arg0': 8,
+        'chitin.m_pEngineStore.m_nTopIdentifyItem': 0,
+        'chitin.m_pEngineStore.m_lIdentifyItems.count': 20,
+        'chitin.m_pObjectGame': 0,
     }},
 }
 

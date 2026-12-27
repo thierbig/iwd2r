@@ -1,8 +1,8 @@
 """0x67FAA0 CUIControlScrollBarStoreBuyDrinksDrink::OnScroll, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 8 of the 16
+6 sets, found by the search in that module; they reach 10 of the 16
 basic blocks of the original.
-No set reaches the assertions at 0x67FAB5, 0x67FB04, 0x67FB3A, 0x67FB61.
+engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """
 import world
 
@@ -26,6 +26,22 @@ SETS = {
         'this.field_144': 0,
         'chitin.m_pEngineStore.m_pStore.m_nDrinks': 1,
         'chitin.m_pEngineStore.m_nTopDrinkItem': 1,
+    }},
+    'engine-null': {'seed': 0, 'set': {
+        'chitin.m_pEngineStore': 0,
+    }},
+    'pgame-null': {'seed': 0, 'set': {
+        'this.field_142': 5,
+        'this.field_144': 3,
+        'chitin.m_pEngineStore.m_nTopDrinkItem': 5,
+        'chitin.m_pEngineStore.m_pStore.m_nDrinks': 20,
+        'chitin.m_pObjectGame': 0,
+    }},
+    'clamp-assert': {'seed': 0, 'set': {
+        'this.field_142': 5,
+        'this.field_144': 3,
+        'chitin.m_pEngineStore.m_nTopDrinkItem': -1,
+        'chitin.m_pEngineStore.m_pStore.m_nDrinks': 20,
     }},
 }
 

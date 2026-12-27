@@ -1,8 +1,8 @@
 """0x680FC0 CUIControlScrollBarStoreSpell::OnPageDown, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 13 of the 21
+7 sets, found by the search in that module; they reach 15 of the 21
 basic blocks of the original.
-No set reaches the assertions at 0x680FD8, 0x68103A, 0x681074, 0x68109B.
+engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """
 import world
 
@@ -27,6 +27,20 @@ SETS = {
     'draw-3': {'seed': 3, 'set': {
         'arg0': 3,
         'chitin.m_pEngineStore.m_nTopSpellItem': 0,
+        'chitin.m_pEngineStore.m_lSpellItems.count': 20,
+    }},
+    'engine-null': {'seed': 0, 'set': {
+        'chitin.m_pEngineStore': 0,
+    }},
+    'pgame-null': {'seed': 0, 'set': {
+        'arg0': 8,
+        'chitin.m_pEngineStore.m_nTopSpellItem': 2,
+        'chitin.m_pEngineStore.m_lSpellItems.count': 20,
+        'chitin.m_pObjectGame': 0,
+    }},
+    'clamp-assert': {'seed': 0, 'set': {
+        'arg0': 8,
+        'chitin.m_pEngineStore.m_nTopSpellItem': -1,
         'chitin.m_pEngineStore.m_lSpellItems.count': 20,
     }},
 }

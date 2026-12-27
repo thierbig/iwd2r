@@ -1,8 +1,8 @@
 """0x61FAE0 CUIControlScrollBarCharGenHatedRace::OnScroll, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 8 of the 16
+6 sets, found by the search in that module; they reach 10 of the 16
 basic blocks of the original.
-No set reaches the assertions at 0x61FAF4, 0x61FB2B, 0x61FB61, 0x61FB88.
+engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """
 import world
 
@@ -23,6 +23,20 @@ SETS = {
         'chitin.m_pEngineCreateChar.m_nTopHatedRace': 5,
         'this.field_142': 10,
         'this.field_144': 3,
+    }},
+    'engine-null': {'seed': 0, 'set': {
+        'chitin.m_pEngineCreateChar': 0,
+    }},
+    'pgame-null': {'seed': 0, 'set': {
+        'this.field_142': 5,
+        'this.field_144': 3,
+        'chitin.m_pEngineCreateChar.m_nTopHatedRace': 5,
+        'chitin.m_pObjectGame': 0,
+    }},
+    'clamp-assert': {'seed': 0, 'set': {
+        'this.field_142': 5,
+        'this.field_144': 3,
+        'chitin.m_pEngineCreateChar.m_nTopHatedRace': -1,
     }},
 }
 
