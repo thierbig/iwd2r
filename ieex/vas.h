@@ -72,7 +72,7 @@ struct Region {
     std::uint32_t size = 0;
     RegionKind kind = RegionKind::Heap;
     std::string name;
-    std::vector<std::uint8_t> bytes; // Heap / Code / Native / Data backing
+    std::vector<std::uint8_t> bytes; // Heap / Code / Native / Data backing; Object that is gone: what it was
     void* host = nullptr; // Object: the live object
     const ClassInfo* cls = nullptr; // Object: its layout (nullptr = flat)
     std::uint32_t count = 1; // Object: elements (a heap array)

@@ -316,6 +316,19 @@ void Vas::object_gone(const void* host)
         const Addr prev = node_view(n.prev, data);
         r->links[0] = next;
         r->links[1] = prev;
+    } else if (!r->is_node && fresh(*r)) {
+        // The original leaves a freed object's memory as it was until it is
+        // used again, and some of the Lua counts on that: it takes its own
+        // effect off and goes on reading it. This is what it was.
+        resolve(*r);
+        if (r->cls && r->count == 1) {
+            std::vector<std::uint8_t> last(r->cls->w32_size);
+            for (std::uint32_t off = 0; off < last.size(); ++off)
+                if (member_at(r->cls, off))
+                    object_byte(*r, off, &last[off], nullptr);
+            r = find(host_views_.find(host)->second); // new views were made
+            r->bytes = std::move(last);
+        }
     }
     r->gone = true;
     host_views_.erase(host);
@@ -729,7 +742,10 @@ bool Vas::usable(Region& r)
         return false;
     }
     if (r.gone) {
-        if (!r.is_node)
+        if (!r.bytes.empty())
+            log_.note("view-last", r.name, "an object the engine freed while the Lua ran; reads what it was",
+                site ? site() : "");
+        else if (!r.is_node)
             log_.note("view-gone", r.name, "an object the engine freed while the Lua ran; reads zero",
                 site ? site() : "");
         return false;
@@ -963,8 +979,10 @@ namespace {
         const char* cls;
         const char* pointer;
         const char* count;
+        std::uint32_t bytes = 1; // each, when the layout does not know them
     };
     constexpr ExtentRule kExtents[] = {
+        { "CGameTrigger", "m_pPolygon", "m_nPolygon", 8 }, // CPoint, two LONGs
         { "CDimmKeyTable", "m_pEntries", "m_nEntries" },
         { "CDimmKeyTable", "m_pNewEntries", "m_nNewEntries" },
         { "CDimmKeyTable", "m_pResFileNameEntries", "m_nResFiles" },
@@ -1011,7 +1029,7 @@ std::uint32_t Vas::pointer_extent(const ClassInfo* c, const std::uint8_t* host, 
     for (const ExtentRule& e : kExtents) {
         if (std::strcmp(e.cls, c->name) != 0 || std::strcmp(e.pointer, member) != 0)
             continue;
-        const std::int64_t n = int_member(c, host, e.count);
+        const std::int64_t n = int_member(c, host, e.count) * e.bytes;
         return n > 0 && n < 0x1000000 ? static_cast<std::uint32_t>(n) : 0;
     }
     return 0;
@@ -1060,6 +1078,13 @@ bool Vas::member_byte(const ClassInfo* c, std::uint8_t* host, std::uint32_t off,
 bool Vas::object_byte(Region& r, std::uint32_t off, std::uint8_t* rd, const std::uint8_t* wr)
 {
     if (!usable(r)) {
+        if (r.gone && fresh(r) && off < r.bytes.size()) {
+            if (rd)
+                *rd = r.bytes[off];
+            if (wr)
+                r.bytes[off] = *wr;
+            return true;
+        }
         if (rd)
             *rd = r.gone && fresh(r) && off < 8 ? static_cast<std::uint8_t>(r.links[off / 4] >> (8 * (off % 4))) : 0;
         return false;
