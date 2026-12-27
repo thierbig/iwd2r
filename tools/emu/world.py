@@ -120,6 +120,9 @@ def headers():
                          ('CVidMosaic', 'CResMosaic*', 0xA0), ('CVidBitmap', 'CResBitmap*', 0xA0)):
         texts[cls]['members'] = [(at, 'BOOL', 'bLoading', []), (at + 4, res, 'pRes', []),
                                  (at + 8, 'CResRef', 'cResRef', [])] + list(texts[cls]['members'])
+    # C2DArray : CResHelper<CResText, 1012>; the exe reads its cResRef at +8
+    # (0x622016: lea ecx,[eax+0x132] with m_tSubRace at CScreenCreateChar+0x12A)
+    texts['C2DArray']['members'] = [(8, 'CResRef', 'cResRef', [])] + list(texts['C2DArray']['members'])
     # its header gives the offsets in CGameSprite
     texts['CGameSpriteLastUpdate']['members'] = [(o - 0x7432 if o >= 0x7432 else o, *m) for o, *m in
                                                  texts['CGameSpriteLastUpdate']['members']]
