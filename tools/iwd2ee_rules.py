@@ -25,9 +25,11 @@ Standard library only.
 """
 
 import argparse
+import concurrent.futures
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,8 +58,10 @@ LUA_BUGS = {'MECURERM'}
 
 # MESOULBI ends its own effect and then puts another one on the creature, which
 # goes through the same list of opcode 502's functions. In IEex the function
-# reads the deleted effect there; here it reads zero and does nothing.
-READS_DELETED = {'MESOULBI'}
+# reads the deleted effect there; here it reads zero and does nothing. The
+# functions of the projected image do the same when they end the spell, and a
+# screen effect that ran out stays in IEex's list until the next stats.
+READS_DELETED = {'MESOULBI', 'MEPROJIS', 'MEPROJIE', 'MEDEFLEC'}
 
 
 def function_at(site):
@@ -101,6 +105,8 @@ def path_of(table, cls, offset, state):
                      if k.startswith(name + '.')})
             if name in state or offset == at and name + '[0]' not in state:
                 return name
+            if name + '.x' in state:
+                return name + ('.x' if offset == at else '.y')
             n = sum(1 for k in state if k.startswith(name + '['))
             return '%s[%d]' % (name, (offset - at) // (size // n))
     raise KeyError('%s+0x%X' % (cls, offset))
@@ -126,6 +132,17 @@ def apply(case):
          'casterlvl': 10, 'source_id': '=' + who(case.get('source', 0))}
     e.update(case.get('effect', {}))
     return 'IEex_ApplyEffectToActor(%s, %s)' % (who(case.get('on', 1)), lua(e))
+
+
+class State(list):
+    """The creatures of one dump: the party by their portrait, then the
+    others; an index above those is a creature's id."""
+
+    def __getitem__(self, n):
+        if isinstance(n, int) and n >= 1000:
+            return next((x for x in self[:-1] if x['m_id'] == n), {
+                'timed': [], 'equipped': []})
+        return list.__getitem__(self, n)
 
 
 def compare(case, table, before, after):
@@ -161,7 +178,7 @@ def compare(case, table, before, after):
     if case.get('same'):
         on = case.get('on', 1)
         for k in sorted(set(before[on]) | set(after[on])):
-            if (k not in ('timed', 'equipped') and not RESTLESS.search(k)
+            if (k not in LISTS and not RESTLESS.search(k)
                     and before[on].get(k, 0) != after[on].get(k, 0)):
                 wrong.append('%s changed: %s to %s' % (
                     k, before[on].get(k, 0), after[on].get(k, 0)))
@@ -179,6 +196,38 @@ def compare(case, table, before, after):
                 wrong.append('character %d: effect %s %s (%d before, %d after)'
                              % (on, want, 'did not come' if add else 'is still'
                                 ' there', count[0], count[1]))
+    # What there is of now and was not before: new projectiles by their place
+    # in the list (it only grows), new creatures and objects by their id.
+    a, b = (d['made'] for d in (before[0], after[0]))
+    old = {x.get('m_id') for x in a['creatures'] + a['objects']}
+    new = {'shots': b['projectiles'][len(a['projectiles']):],
+           'creatures': [x for x in b['creatures'] if x['m_id'] not in old],
+           'objects': [x for x in b['objects'] if x.get('m_id') not in old]}
+
+    def fits(e, want):
+        return all(
+            any(fits(x, v) for x in e['effects'] + e.get('timed', [])
+                + e.get('equipped', [])) if k == 'effect'
+            else v(e.get(k, 0)) if callable(v) else e.get(k, 0) == v
+            for k, v in want.items())
+    for key, there in new.items():
+        for x in there:
+            x.setdefault('effects', [])
+        for want in case.get(key, []):
+            want = dict(want)
+            n, count = want.pop('n', None), None
+            count = sum(fits(x, want) for x in there)
+            if (count == 0) if n is None else (count != n):
+                wrong.append('%s: %d new ones are %s, of %s' % (
+                    key, count, want, [(x.get('return'), x.get('asked'), x.get(
+                        'm_projectileType'), x.get('class')) for x in there]))
+    # An object that was there already, by some of its values before.
+    for find, want in case.get('objects_are', []):
+        ids = [x.get('m_id') for x in a['objects'] if fits(dict(x, effects=[]), find)]
+        got = [x for x in b['objects'] if x.get('m_id') in ids]
+        if not got or not any(fits(dict(x, effects=[]), want) for x in got):
+            wrong.append('object %s: %s, wanted %s' % (
+                find, [{k: x.get(k, 0) for k in want} for x in got], want))
     for want in case.get('absent', []):
         on = after[case.get('on', 1)]
         if any(all(e.get(k, 0) == v for k, v in want.items())
@@ -191,6 +240,9 @@ def compare(case, table, before, after):
 RESTLESS = re.compile(r'field_(44A|54C|70F\w|72E\w)$|m_canBeSeen|m_rand|AUCounter'
                       r'|m_lastRegen|m_nBounceC|m_noActionC|CommandPause'
                       r'|m_modalCounter|m_tempStats')
+
+
+LISTS = ('timed', 'equipped', 'made', 'effects')
 
 
 def main(argv=None):
@@ -207,6 +259,8 @@ def main(argv=None):
     p.add_argument('--save', default=SAVE)
     p.add_argument('--opcodes', default='all')
     p.add_argument('--timeout', type=int, default=900)
+    p.add_argument('--jobs', type=int, default=2, help='engines at once')
+    p.add_argument('--run', type=int, help=argparse.SUPPRESS)
     p.add_argument('--keep', action='store_true')
     p.add_argument('--quiet-diff', action='store_true')
     p.add_argument('--list', action='store_true')
@@ -217,10 +271,41 @@ def main(argv=None):
             print('%-9s %s' % (c['fn'], c['what']))
         print('%d functions' % len({c['fn'] for c in cases}))
         return 0
-    if not os.path.isdir(os.path.join(args.saves, args.save)):
-        print('[iwd2r-skip] no save %s in %s' % (args.save, args.saves))
-        return 77
-    table = layout()
+    table, failed = layout(), 0
+    # One engine per save and `run`, each in a process of its own.
+    runs = {}
+    for c in cases:
+        runs.setdefault((c.get('save', args.save), c.get('run')), []).append(c)
+    for save in {save for save, _ in runs}:
+        if not os.path.isdir(os.path.join(args.saves, save)):
+            print('[iwd2r-skip] no save %s in %s' % (save, args.saves))
+            return 77
+    if args.run is not None:
+        (save, _), some = list(runs.items())[args.run]
+        return min(play(args, table, save, some), 125)
+
+    def one(n):
+        return subprocess.run(
+            [sys.executable, '-u', os.path.abspath(__file__), '--run', str(n)]
+            + (sys.argv[1:] if argv is None else list(argv)),
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as pool:
+        done = list(pool.map(one, range(len(runs))))
+        for n, r in enumerate(done):
+            if r.returncode != 0:
+                # A wait counts pictures and the engine's clock is the real
+                # one: on a busy machine a spell comes too late for its case.
+                print('%s\n-- once more, on its own' % '\n'.join(
+                    x for x in r.stdout.splitlines() if not x.startswith('ok')))
+                r = one(n)
+            print(r.stdout, end='', flush=True)
+            failed += r.returncode
+    print('%d cases, %d wrong' % (len(cases), failed))
+    return 1 if failed or not cases else 0
+
+
+def play(args, table, save, cases):
+    """One run of the engine: how many things were wrong."""
     scenario, evals = LOAD, ['%s @async IEex_IsGamePaused()' % c for c in
                              ('loaded', 's0', 'b0')]
     for i, c in enumerate(cases):
@@ -235,24 +320,24 @@ def main(argv=None):
             evals.append('s%d @async %s' % (i, e))
         evals.append('b%d @async %s' % (i, apply(c) if 'effect' in c
                                         or not c.get('call') else c['call']))
-        for e in c.get('after', []):
+        for e in [x for x, _ in c.get('lua', [])] + c.get('after', []):
             evals.append('a%d @async %s' % (i, e))
         scenario += 'checkpoint s%d\nwait %d\ncheckpoint b%d\nwait %d\n' \
             'checkpoint a%d\nwait %d\n' % (i, c.get('settle', 4), i,
                                          c.get('wait', 12), i, c.get('rest', 70))
     scenario += 'quit\n'
     root = boot.make_root('iwd2ee-rules-', args.windows)
-    out, lines, code = boot.start(args.save, args, root, scenario, evals,
+    out, lines, code = boot.start(save, args, root, scenario, evals,
                                   {'IWD2R_IWD2EE_DUMP': '@OUT@',
                                    'IWD2R_INI_OVERRIDE': ';'.join(
                                        saves.OVERRIDES + [NO_AUTO_PAUSE])})
-    failed = 0
+    prefix, failed = 'iwd2ee-eval: ', 0
     if code != 0:
         print('WRONG  the engine ended with %s' % code)
         failed += 1
     for i, c in enumerate(cases):
         try:
-            before, after = [], []
+            before, after = State(), State()
             for tag, to in (('b%d', before),
                             ('b%d-evaluated' if c.get('now') else 'a%d', after)):
                 with open(os.path.join(out, 'creatures-%s.json' % (tag % i))) as f:
@@ -261,11 +346,19 @@ def main(argv=None):
                              key=lambda x: x['portrait'])
                 to += [x for x in d['creatures'] if x['portrait'] < 0]
                 for x in to:
+                    x['made'] = d
                     x.update(('global:' + k, v) for k, v in d['globals'].items())
                 to.append(d['time'])
             wrong, known = compare(c, table, before, after)
+            for expr, want in c.get('lua', []):
+                said = [x[len(prefix):] for x in lines if x.startswith(
+                    '%sa%d: @async %s = ' % (prefix, i, expr))]
+                got = said[0].rpartition(' = ')[2].strip() if said else None
+                if got != want:
+                    wrong.append('%s is %s, wanted %s' % (expr, got, want))
         except (OSError, ValueError, KeyError) as e:
-            wrong, known, before, after = ['no state to compare: %r' % e], [], [], []
+            wrong, known = ['no state to compare: %r' % e], []
+            before, after = [], []
         print('%s  %-9s %s' % ('WRONG' if wrong else 'ok   ', c['fn'], c['what']))
         for w in wrong:
             print('         ' + w)
@@ -281,12 +374,11 @@ def main(argv=None):
                 continue
             changed = ['%s %s>%s' % (k, a.get(k, 0), b.get(k, 0))
                        for k in sorted(set(a) | set(b))
-                       if k not in ('timed', 'equipped') and (n, k) not in known
+                       if k not in LISTS and (n, k) not in known
                        and not RESTLESS.search(k)
                        and a.get(k, 0) != b.get(k, 0)]
             if changed:
                 print('         %d also: %s' % (n, ', '.join(changed)[:600]))
-    prefix = 'iwd2ee-eval: '
     for line in lines:
         if line.startswith(prefix) and ' ERROR ' in line:
             print('WRONG  ' + line)
@@ -297,7 +389,7 @@ def main(argv=None):
             if (e['kind'] == 'lua-error'
                     and e['key'].split(':')[0] in LUA_BUGS):
                 continue
-            if (e['kind'] == 'view-stale'
+            if (e['kind'] in ('view-stale', 'view-gone')
                     and function_at(e['site']) in READS_DELETED):
                 continue
             if e['kind'] not in boot.HARMLESS:
@@ -305,8 +397,7 @@ def main(argv=None):
                     e['kind'], e['count'], e['key'], e['detail'][:400], e['site']))
                 failed += 1
     print('run in %s' % out)
-    print('%d cases, %d wrong' % (len(cases), failed))
-    return 1 if failed or not cases else 0
+    return failed
 
 
 if __name__ == '__main__':

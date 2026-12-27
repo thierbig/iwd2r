@@ -16,9 +16,17 @@ A case is a dict:
   expect      {exe offset into CGameSprite, or the dump's name:
               n (added), '=n', '|n', '&n' or a function of (before, after,
               the whole state after)}; a key (member, offset) names another
-              party member; 'word 0x722' a word inside a wider member
+              party member, or any creature by its id; 'word 0x722' a word inside a wider member
   effects     effects that must have come: {EFF field: value}, `on` names
               another party member (6: the area's hidden creature)
+  shots       projectiles that must have been made, by their C++ values,
+              'return' (the exe's return address of who made it), 'asked' (the
+              type asked for) and 'effect' (one of its effects); 'n': how many
+  creatures   creatures that must be new; 'effect' and 'n' as above
+  objects_are ({values}, {values}): an object that was there with the first
+              values has the second ones
+  lua         (expression, text): what a rule of the Lua's own remembers
+  save, run   another save than SAVE; a name: its own run of the engine
   same        True: nothing about the creature may change
   gone        effects that must have left
   absent      effects that must not be on it at the end
@@ -1074,3 +1082,387 @@ CASES = [
          call=give(0, opcode=0), settle=1,
          expect={'m_derivedStats.m_nXP': '=540000'}),
 ]
+
+
+# --- actions and projectiles ---
+
+
+def cast(n, spell, target):
+    """The script action a click on the target with the spell gives."""
+    return """IEex_Eval('SpellRES("%s",Player%d)', %d)""" % (spell, target + 1, n)
+
+
+def again(n, spell, book, level=1):
+    """The spell is memorized once more (book: IWD2EE's class number)."""
+    return give(n, opcode=500, resource='EXMODMEM', parameter1=1,
+                parameter2=level, special=level, savingthrow=0x2000000,
+                vvcresource=spell, casterlvl=0x100 * book + 1)
+
+
+def meta(n, name, level=1, **e):
+    """The effects of IWD2EE's metamagic abilities (USMM001-9): the spell
+    is cast `level` levels higher, and another effect takes them off again,
+    as this party has no higher spells."""
+    return [give(n, **dict({'opcode': 288, 'parameter1': level, 'duration': 60,
+                            'parameter2': 251, 'resource': name, 'special': 1,
+                            'parent_resource': 'IWD2RSCR'}, **e)),
+            give(n, opcode=288, parameter1=1, parameter2=250, duration=60,
+                 resource='EXMETAMA', parent_resource='IWD2RSCR'),
+            give(n, opcode=288, parameter1=level, parameter2=240, duration=60,
+                 parent_resource='IWD2RSCR')]
+
+
+SPELL, BARRAGE = 0x7424B8, 0x530AC8
+
+
+def flag(bit):
+    return lambda v: v & bit == bit
+
+
+def do(n, action):
+    return "IEex_Eval('%s', %d)" % (action, n)
+
+
+def hook(n, name, **e):
+    """An action hook that asks for an effect on the creature."""
+    return give(n, **dict({'opcode': 288, 'parameter2': 250, 'duration': 60,
+                           'resource': name, 'parent_resource': 'IWD2RSCR'},
+                          **e))
+
+
+def near(n, x, y):
+    return do(n, 'JumpToPoint([%d.%d])' % (x, y))
+
+
+# The same party at level 17, outside a ruined town with a locked and trapped
+# container in it.
+HIGH = '000000001-Quick-Save-Backup'
+STASH = {'class': 'CGameContainer', 'm_lockDifficulty': 120}
+
+ACTIONS = [
+    dict(fn='EXEXTSPL', what='a blessing that lasts twice as long', on=1,
+         source=4, before=meta(4, 'EXEXTSPL'), call=cast(4, 'SPPR101', 1),
+         wait=70, rest=160, shots=[{'return': SPELL, 'effect': {
+             'm_effectID': 142, 'm_pad[1]': flag(0x20000)}}],
+         effects=[{'m_effectID': 142, 'm_sourceRes': 'SPPR101'}],
+         after=clear(4) + [again(4, 'SPPR101', 3)] + clear(1, 'SPPR101')),
+    dict(fn='EXEMPSPL', what='magic missiles half as strong again', on=1,
+         source=5, before=meta(5, 'EXEMPSPL'), call=cast(5, 'SPWI112', 1),
+         wait=70, rest=160, shots=[{'return': BARRAGE, 'effect': {
+             'm_pad[1]': flag(0x100000)}}],
+         expect={0x5C0: lambda b, a, _: b - a in (3, 4, 6, 7)},
+         after=clear(5) + [again(5, 'SPWI112', 11)]),
+    dict(fn='EXMAXSPL', what='magic missiles at full strength', on=1,
+         source=5, before=meta(5, 'EXMAXSPL'), call=cast(5, 'SPWI112', 1),
+         wait=70, rest=160, shots=[{'return': BARRAGE, 'effect': {
+             'm_pad[1]': flag(0x200000)}}], expect={0x5C0: -5},
+         after=clear(5) + [again(5, 'SPWI112', 11)]),
+    dict(fn='EXPERSPL', what='a blessing for the whole day', on=1,
+         source=4, before=meta(4, 'EXPERSPL'), call=cast(4, 'SPPR101', 1),
+         wait=70, rest=160, shots=[{'return': SPELL, 'effect': {
+             'm_effectID': 142, 'm_pad[1]': flag(0x10000)}}],
+         after=clear(4) + [again(4, 'SPPR101', 3)] + clear(1, 'SPPR101')),
+    dict(fn='EXSAFSPL', what='a fireball that is safe for the own party',
+         on=1, source=5, save=HIGH, before=meta(5, 'EXSAFSPL'),
+         call=cast(5, 'SPWI304', 1), wait=70, rest=160,
+         shots=[{'return': SPELL, 'effect': {'m_pad[1]': flag(0x80000)}},
+                {'return': 0x5702EB, 'effect': {'m_pad[1]': flag(0x80000)}}],
+         expect={0x5C0: 0}, after=clear(5) + [again(5, 'SPWI304', 11, 3)]),
+    dict(fn='EXWIDSPL', what='a wider blessing', on=1,
+         source=4, before=meta(4, 'EXWIDSPL'), call=cast(4, 'SPPR101', 1),
+         wait=70, rest=160, shots=[{'return': SPELL, 'm_nRadius': 375}],
+         after=clear(4) + [again(4, 'SPPR101', 3)] + clear(1, 'SPPR101')),
+    dict(fn='EXMASSPL', what='a spell on everyone', on=1,
+         source=5, before=meta(5, 'EXMASSPL'), call=cast(5, 'SPWI112', 1),
+         wait=70, rest=160, shots=[{'return': SPELL, 'asked': 68,
+                                    'm_projectileType': 93}],
+         after=clear(5) + [again(5, 'SPWI112', 11)]),
+    dict(fn='EXQUISPL', what='a spell without casting time', on=5,
+         source=5, before=meta(5, 'EXQUISPL'), call=cast(5, 'SPWI112', 1),
+         wait=12, rest=200, shots=[{'return': SPELL}],
+         effects=[{'m_effectID': 188, 'm_sourceRes': 'USMM007E'}],
+         after=clear(5) + [again(5, 'SPWI112', 11)]),
+    # --- action hooks ---
+    dict(fn='MEBARCAS', what='no spell can be cast', on=5, source=5,
+         before=[hook(5, 'MEBARCAS')], call=cast(5, 'SPWI112', 1),
+         wait=60, shots=[{'n': 0}], after=clear(5)),
+    dict(fn='MEBARCAS', what='but those of another school can', on=5,
+         source=5, before=[hook(5, 'MEBARCAS', special=1)],
+         call=cast(5, 'SPWI112', 1), wait=70, rest=160,
+         shots=[{'return': SPELL}],
+         after=clear(5) + [again(5, 'SPWI112', 11)]),
+    dict(fn='MEBUFFCA', what='casts a recorded spell', on=0, source=0,
+         # Its Lua takes the place in the party for the portrait: right for a
+         # party that was never reordered.
+         effect={'vvcresource': 'USWI151', 'parameter3': 0}, wait=70,
+         rest=160, shots=[{'return': SPELL}],
+         after=[again(0, 'USWI151', 7)]),
+    dict(fn='MESPLSEQ', what='a spell goes into the sequencer', on=5,
+         source=5, before=[hook(5, 'MESPLSEQ', parameter1=0x90003,
+                                parent_resource='IWD2RSQ')],
+         call=cast(5, 'SPWI112', 1), wait=60, shots=[{'n': 0}],
+         effects=[{'m_effectID': 0, 'm_res2': 'SPWI112',
+                   'm_res3': 'IWD2RSQ'},
+                  {'m_effectID': 288, 'm_effectAmount': 0x90002}],
+         gone=[{'m_effectID': 288, 'm_effectAmount': 0x90003}],
+         after=clear(5, 'IWD2RSQ', 'IWD2RSQD', 'IWD2RSQT')
+         + [again(5, 'SPWI112', 11)]),
+    dict(fn='MEHIDEPS', what='hides in plain sight', on=1,
+         before=[hook(1, 'MEHIDEPS')], call=do(1, 'Hide()'),
+         effects=[{'m_effectID': 20, 'm_sourceRes': 'USHIDEPS'}],
+         after=clear(1, 'USHIDEPS')),
+    dict(fn='MENOTHIN', what='does nothing at all', on=1, source=1,
+         before=[hook(1, 'MENOTHIN')], call=do(1, 'MoveToObject(Player4)'),
+         expect={'m_pos.x': 0, 'm_pos.y': 0}, after=clear(1)),
+    dict(fn='MECOPYSP', what='learns the spell being cast', on=5, source=4,
+         before=[cast(5, 'SPWI112', 1)], settle=6,
+         effect={'special': 9, 'timing': 1}, wait=40, rest=160,
+         effects=[{'on': 4, 'm_effectID': 0, 'm_res2': 'SPWI112',
+                   'm_savingThrow': 0x8000000}],
+         after=[again(5, 'SPWI112', 11)]),
+    dict(fn='MECOUNTE', what='counters with the same spell', on=5, source=5,
+         before=[cast(5, 'SPWI112', 1)], settle=6,
+         effect={}, wait=60, rest=160, shots=[{'n': 0}],
+         after=[again(5, 'SPWI112', 11)]),
+    dict(fn='MECOUNTE', what='does not have the spell', on=5, source=1,
+         before=[cast(5, 'SPWI112', 1)], settle=6,
+         effect={}, wait=60, rest=160, shots=[{'return': SPELL}],
+         after=[again(5, 'SPWI112', 11)]),
+    dict(fn='MEKNOCKF', what='a locked chest springs open', on=0, source=5,
+         save=HIGH, before=[near(5, 2300, 1830)], settle=30,
+         call="""IEex_Eval('SpellNoDecRES("SPWI207","Stash")', 5)""",
+         wait=100, objects_are=[(STASH, {'m_dwFlags': flag(0x1000000)})]),
+    dict(fn='MESTOV1', what='the storm comes from the north', on=5, source=5,
+         save=HIGH, before=[hook(5, 'MESTOV1')], settle=30, wait=8,
+         call=do(5, 'ForceSpellPointRES("USSTOV1",[2700.1800])'),
+         shots=[{'return': 0x462111}],
+         expect={'m_pos.y': lambda b, a, c: any(
+             x.get('m_targetPos.y') == a - 200 for x in c['made']['objects'])},
+         after=clear(5)),
+    dict(fn='METELMOA', what='boots that teleport', on=1,
+         before=[hook(1, 'METELMOA')], call=do(1, 'MoveToPoint([300.400])'),
+         # To the middle of a search square, or a free one beside it.
+         wait=3, expect={'m_pos.x': lambda b, a, _: abs(a - 300) < 20,
+                         'm_pos.y': lambda b, a, _: abs(a - 400) < 20},
+         after=clear(1, 'USTELMOV')),
+    dict(fn='MEHARPYW', what='walks to the harpy', on=1, source=5,
+         before=[give(1, opcode=288, parameter2=123, duration=60,
+                      parent_resource='IWD2RSCR'),
+                 hook(1, 'MEHARPYW').replace(
+                     '["source_id"] = ' + who(1), '["source_id"] = ' + who(5))],
+         call=do(1, 'MoveToPoint([300.400])'), wait=5,
+         expect={'m_curAction.m_actionID': '=22'}, after=clear(1)),
+    dict(fn='MENOINID', what='a talk is refused', on=1, source=1,
+         before=[hook(1, 'MENOINID', savingthrow=0x10000)],
+         call=do(1, 'Dialogue(Player1)'), wait=30,
+         expect={'m_curAction.m_actionID': '=0'}, after=clear(1)),
+    dict(fn='MEHIDDEN', what='a hidden creature does nothing', on=1,
+         before=['IEex_WriteDword(%s + 0x740, 0x2000)' % cre(1)],
+         call=do(1, 'MoveToPoint([300.400])'), wait=20,
+         expect={'m_pos.x': 0, 'm_pos.y': 0},
+         after=['IEex_WriteDword(%s + 0x740, 0)' % cre(1)]),
+    dict(fn='METELATO', what='a jump gives nobody an opening', on=1,
+         before=['IEex_IterateActorEffects(%s, function(e) '
+                 'if IEex_ReadLString(e + 0x30, 8) == "MEAPRBON" then '
+                 'IEex_WriteDword(e + 0x60, 0) end end)' % who(1)],
+         call=do(1, 'JumpToPoint([310.410])'), wait=6,
+         effects=[{'m_effectID': 500, 'm_res': 'MEAPRBON',
+                   'm_effectAmount2': lambda v: v > 0}]),
+    dict(fn='EXAPPLSP', what='a spell that is not memorized', on=5, source=5,
+         call=cast(5, 'SPWI101', 1), wait=60, shots=[{'n': 0}]),
+    dict(fn='EXAPPLSP', what='a choice of metamagic takes no time', on=5,
+         source=5, call=do(5, 'SpellNoDecRES("USMM001",Myself)'), wait=4,
+         effects=[{'m_effectID': 288, 'm_sourceRes': 'USMM001'}],
+         after=clear(5, 'USMM001')),
+    dict(fn='EXFORCDI', what='a forced spell has a caster level', on=5,
+         source=5, call=do(5, 'ForceSpellRES("SPWI112",Player2)'), wait=70,
+         rest=160, shots=[{'return': 0x461472, 'effect': {
+             'm_casterLevel': 2}}]),
+    dict(fn='MEBOULDR', what='the boulder rolls due south', on=5, source=5,
+         save=HIGH, call=do(5, 'SpellNoDecRES("USWI653",Player1)'), wait=4,
+         rest=160, expect={'m_curAction.m_actionID': '=192',
+                           'm_curAction.m_dest.x': lambda b, a, c:
+                           a == c['m_pos.x']}),
+    dict(fn='METSTOPA', what='nobody else acts while time stands still',
+         on=1, source=5,
+         before=['IEex_SetGlobalEffectFlags(2, 4)'],
+         settle=4, call=do(1, 'MoveToPoint([300.400])'), wait=8, rest=160,
+         expect={'m_pos.x': 0, 'm_pos.y': 0}),
+    dict(fn='MESPLOPP', what='casting leaves an opening', on=5, source=5,
+         call=cast(5, 'SPWI112', 1), wait=30, rest=190,
+         lua=[('ex_attopp_casting[%s] ~= nil' % who(5), 'true')],
+         after=[again(5, 'SPWI112', 11)]),
+]
+
+# --- projectiles, summons and clones ---
+
+# The level 17 party in a temple, nobody near.
+TEMPLE = '000000000-Auto-Save'
+EFFECT = 0x56A7B1
+
+
+def summoned(n, body):
+    """Lua run with `id` and `s`, for every creature party member n made."""
+    return ("(function() for k, id in ipairs(IEex_GetIDArea(%s, 0x31)) do "
+            "local s = IEex_GetActorShare(id) "
+            "if IEex_GetActorSummonerID(id) == %s then %s end end end)()"
+            % (who(n), who(n), body))
+
+
+def on_id(actor, source, **e):
+    """An effect on any creature: `actor` and `source` are Lua."""
+    return give(0, **e).replace(who(0), '#').replace('#', actor, 1).replace(
+        '#', source)
+
+
+def place(what, x, y):
+    return ({'class': 'CGameStatic', 'm_vidCell.cResRef': what},
+            {'m_pos.x': x, 'm_pos.y': y,
+             'm_header.m_dwFlags': lambda v: v & 1 == 1})
+
+
+def follows(kind, **find):
+    """The projectile of that type is where the creature is."""
+    return lambda b, a, c: any(
+        x.get('m_projectileType') == kind and x['m_pos.x'] == c['m_pos.x']
+        and x['m_pos.y'] == c['m_pos.y'] for x in c['made']['objects'])
+
+
+# Leaves nothing of what party member n made.
+def gone(n):
+    return summoned(n, 'IEex_WriteDword(s + 0x740, 0) ' + on_id(
+        'id', 'id', opcode=168, timing=1))
+
+
+IMAGE = [do(5, 'SpellNoDecRES("USWI358",Player6)')]
+MADE = [
+    dict(fn='MEBARRA2', what='one spike after the other', on=5, source=5,
+         call=do(5, 'SpellNoDecRES("USWI755",Player2)'), wait=200,
+         shots=[{'return': EFFECT, 'asked': 380, 'n': 17}]),
+    dict(fn='MEBARRAG', what='a storm of missiles', on=5, source=5,
+         call=do(5, 'SpellNoDecRES("USES021",Player2)'), wait=200,
+         shots=[{'return': EFFECT, 'asked': 40, 'n': 60}]),
+    dict(fn='MELIGROD', what='the storm goes on to another', on=2, source=5,
+         before=['rawset(ex_projectile_redirect, %s, {%s, 2, 7})' % (
+             who(5), who(1))],
+         effect={'special': 5},
+         lua=[('ex_projectile_redirect[%s][1] == %s and '
+               'ex_projectile_redirect[%s][2] == 5 and '
+               'ex_projectile_redirect[%s][3] == 7' % (
+                   who(5), who(2), who(5), who(5)), 'true')],
+         after=['rawset(ex_projectile_redirect, %s, nil)' % who(5)]),
+    dict(fn='MECHAIN2', what='the lightning goes on to the next', on=5,
+         source=5, save=HIGH,
+         call=do(5, 'SpellNoDecRES("SPWI603",Player2)'), wait=110,
+         shots=[{'return': EFFECT, 'asked': 109}]),
+    dict(fn='MELINESP', what='a line to the edge of its range', on=5,
+         source=5, call=do(5, 'SpellNoDecRES("USWI864",Player2)'), wait=150,
+         shots=[{'return': 0x462111, 'asked': 109}]),
+    dict(fn='MEDRAGPR', what='the aura goes where the cleric goes', on=4,
+         source=4, before=[do(4, 'SpellNoDecRES("SPPR319",Myself)')],
+         settle=110, call=do(4, 'MoveToPoint([2850.1500])'), wait=25,
+         expect={'m_pos.x': lambda b, a, c: a != b and follows(307)(b, a, c)}),
+    dict(fn='MEDRAGPA', what='and so do its animations', on=4, source=4,
+         before=[do(4, 'SpellNoDecRES("SPPR319",Myself)')],
+         settle=110, call=do(4, 'MoveToPoint([2950.1420])'), wait=25,
+         expect={'m_pos.x': lambda b, a, c: a != b and any(
+             x['class'] == 'CProjectileSpellHit'
+             and x['m_pos.x'] == a for x in c['made']['objects'])}),
+    dict(fn='MECSCORC', what='what a ray does to its target', on=1, source=5,
+         call=do(5, 'SpellNoDecRES("SPWI217",Player2)'), wait=110,
+         shots=[{'asked': 109}]),
+    dict(fn='MEPROJIM', what='the body stays, the wizard goes', on=5,
+         source=5, call=do(5, 'ForceSpellPointRES("USWI358",[2800.1500])'),
+         wait=130, creatures=[{'m_pos.x': lambda v: abs(v - 3016) < 80}],
+         expect={'m_pos.x': lambda b, a, _: abs(a - 2800) < 40},
+         after=[gone(5)] + clear(5, 'USWI358'), rest=200),
+    dict(fn='MEPROJI2', what='the body is the wizard', on=5, source=5,
+         call=IMAGE[0], wait=130, creatures=[{
+             'm_baseStats.m_characterLevel': 17,
+             'm_baseStats.m_animationType': 25105,
+             'm_baseStats.m_hitPoints': 136}],
+         after=[gone(5)] + clear(5, 'USWI358'), rest=200),
+    dict(fn='MEPROJIE', what='without the body, back to its place', on=5,
+         source=5, before=IMAGE, settle=130,
+         call=summoned(5, on_id('id', 'id', opcode=168, timing=1)), wait=20,
+         absent=[{'m_effectID': 502, 'm_res': 'MEPROJIS'}],
+         after=clear(5, 'USWI358'), rest=200),
+    dict(fn='MEPROJIS', what='the image is hit, the wizard is not', on=5,
+         source=1, before=IMAGE, settle=130,
+         call=later(5, 1, opcode=13, timing=1, parameter1=1, parameter2=4),
+         wait=20, expect={'m_baseStats.m_generalState': lambda b, a, _:
+                          a & 0x800 == 0, 'm_baseStats.m_hitPoints':
+                          lambda b, a, _: a > 0},
+         absent=[{'m_effectID': 502, 'm_res': 'MEPROJIS'}],
+         after=[gone(5)] + clear(5, 'USWI358'), rest=200),
+    dict(fn='MEPROJCS', what='the body is killed, so is the wizard', on=5,
+         source=1, before=IMAGE, settle=130,
+         call=summoned(5, on_id('id', who(1), opcode=13, timing=1,
+                                parameter1=1, parameter2=4)),
+         wait=20, expect={'m_baseStats.m_generalState': '|0x800'}),
+]
+CLONE = [do(5, 'SpellNoDecRES("USWI866",Player2)')]
+SUMMONS = [
+    dict(fn='MESIMULA', what='a copy with half the levels', on=5, source=5,
+         call=do(5, 'ForceSpellPointRES("USWI862",[2700.1500])'), wait=260,
+         creatures=[{'m_resRef': 'USSIMULA',
+                     'm_baseStats.m_characterLevel': 9,
+                     'm_baseStats.m_animationType': 25105,
+                     # Half of 136, and the constitution of nine levels.
+                     'm_baseStats.m_hitPoints': 68 + 9 * 3}],
+         after=[gone(5)]),
+    dict(fn='MESIMUL2', what='half the spells too', on=5, source=5, run='copy',
+         call=do(5, 'ForceSpellPointRES("USWI862",[2700.1500])'), wait=260,
+         rest=260, creatures=[{
+             'm_resRef': 'USSIMULA',
+             # Of 9; a wizard of level 9 has the first five.
+             'm_spells.m_spellsByClass[6].m_nHighestLevel': 5}],
+         after=[gone(5)]),
+    dict(fn='MECLONE', what='made of another', on=5, source=5,
+         call=CLONE[0], wait=640, creatures=[{'m_resRef': 'USCLONE'}],
+         after=[gone(2), gone(5)]),
+    dict(fn='MECLONE2', what='with the levels and looks of the other', on=5,
+         source=5, call=CLONE[0], wait=640,
+         creatures=[{'m_resRef': 'USCLONE',
+                     'm_baseStats.m_characterLevel': 17,
+                     'm_baseStats.m_animationType': 24833}]),
+    dict(fn='MECLONE3', what='takes the place of the dead one', on=2,
+         source=1, before=['rawset(_G, "ex_clone_delay", 1)'], call=give(
+             2, opcode=13, timing=1, parameter1=1, parameter2=4), wait=300,
+         expect={'m_baseStats.m_generalState': lambda b, a, _: a & 0x800 == 0,
+                 'm_pos.x': lambda b, a, _: a != b}),
+]
+CAGE = do(5, 'ForceSpellPointRES("USWI761",[2800.1500])')
+WALL = do(5, 'ForceSpellPointRES("USWI554",[2850.1600])')
+WALLS = [
+    dict(fn='MECOFORC', what='four walls around the point', on=5, source=5,
+         call=CAGE, wait=130, objects_are=[
+             place('USCOFORL', 2735, 1500), place('USCOFORR', 2865, 1500),
+             place('USCOFORB', 2800, 1545), place('USCOFORT', 2800, 1435)]),
+    dict(fn='MECOFOR2', what='and something in the way on each side', on=5,
+         run='cage', source=5, call=CAGE, wait=130, creatures=[
+             {'m_resRef': 'USCOFORC', 'n': 16},
+             {'m_pos.x': 2735, 'm_pos.y': 1507},
+             {'m_pos.x': 2865, 'm_pos.y': 1507},
+             {'m_pos.x': 2800, 'm_pos.y': 1552}]),
+    dict(fn='MEWOFORC', what='five in a line block the way', on=5, source=5,
+         run='wall', call=WALL, wait=150, creatures=[
+             {'m_resRef': 'USWOFORC', 'n': 5}]),
+    dict(fn='MEWOFOR2', what='each at its place', on=5, source=5, run='wall2',
+         call=WALL, wait=150, creatures=[
+             {'m_resRef': 'USWOFORC', 'm_pos.x': 2850, 'm_pos.y': 1607}]),
+    dict(fn='MEWOFOST', what='the wall stops who is in its line', on=5,
+         source=5, run='wall3', call=WALL, wait=150, creatures=[
+             {'m_resRef': 'USWOFORC'}]),
+    dict(fn='MEREANIM', what='the dead fight for the wizard', on=4, source=4,
+         save=HIGH, before=[on_id('458759', '458759', opcode=13, timing=1,
+                                  parameter1=1, parameter2=4)], settle=30,
+         call=do(4, 'ForceSpellPointRES("USWI756",[2422.1602])'), wait=200,
+         expect={(458759, 'm_typeAI.m_nEnemyAlly'): '=5',
+                 (458759, 'm_baseStats.m_generalState'): lambda b, a, _:
+                 b & 0x800 and not a & 0x800}),
+]
+CASES += ([dict(c, run='actions') for c in ACTIONS]
+          + [dict({'save': TEMPLE, 'run': 'projectiles'}, **c) for c in MADE]
+          + [dict({'save': TEMPLE, 'run': 'summons'}, **c) for c in SUMMONS]
+          + [dict({'save': TEMPLE, 'run': 'walls'}, **c) for c in WALLS])
