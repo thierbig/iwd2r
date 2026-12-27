@@ -20,6 +20,7 @@
 
 #include "launcher/app/app.h"
 #include "launcher/app/theme.h"
+#include "launcher/core/handover.h"
 #include "launcher/core/launcher.h"
 #include "launcher/core/unattended.h"
 
@@ -68,6 +69,11 @@ void Frame(App& app, SDL_Renderer* renderer, float width, float height)
 
 int RunWindow(const std::string& folder)
 {
+    const std::filesystem::path root = folder.empty() ? launcher::ChosenRoot() : launcher::FromUtf8(folder);
+    if (const std::optional<launcher::NewerLauncher> newer = launcher::FindNewerLauncher(root, launcher::OurReleases())) {
+        if (launcher::HandOver(*newer, root))
+            return 0;
+    }
     SDL_SetAppMetadata("iwd2r launcher", launcher::OwnVersion().Text().c_str(), "io.github.thierbig.iwd2r.launcher");
     if (!SDL_Init(SDL_INIT_VIDEO))
         return Fail("No window can be opened");
@@ -102,7 +108,8 @@ int RunWindow(const std::string& folder)
     const std::unique_ptr<launcher::System> system = launcher::RealSystem();
     {
         App app(*system);
-        app.Start(folder.empty() ? launcher::ChosenRoot() : launcher::FromUtf8(folder), DesktopSize(), window);
+        app.Start(root, DesktopSize(), window);
+        bool works = false;
         bool open = true;
         bool hidden = false;
         // ImGui settles a frame or two after the last event.
@@ -156,6 +163,10 @@ int RunWindow(const std::string& folder)
             Frame(app, renderer, static_cast<float>(w), static_cast<float>(h));
             SDL_RenderPresent(renderer);
             frames = std::max(0, frames - 1);
+            if (!works) {
+                works = true;
+                launcher::LauncherWorks(root);
+            }
         }
     }
     ImGui_ImplSDLRenderer3_Shutdown();
@@ -186,6 +197,13 @@ void SomeGames(App& app)
     modded.report.summary = "IWD2EE is installed in this game. It can be copied and played as it is.";
     app.m_games = { clean, modded };
     app.m_chosen = 0;
+}
+
+void NewVersion(App& app)
+{
+    app.m_updates = App::Updates::Ready;
+    app.m_release.version = *launcher::Version::Parse("1.0.4");
+    app.m_release.notes = { "Creatures no longer get stuck in the doors of Targos.", "The spell list remembers where you were.", "Saving is faster in long games." };
 }
 
 // Without a window nobody answers a message box.
@@ -251,6 +269,15 @@ int DrawPictures(const std::string& where, float scale)
         { "7-home-iwd2ee", [](App& app) { app.m_page = App::Page::Home; app.m_ready[0] = false; app.m_ready[1] = true; } },
         { "7-home-crash", [](App& app) { app.m_page = App::Page::Home; app.m_crashed = true; } },
         { "7-home-report", [](App& app) { app.m_page = App::Page::Home; app.m_report = "C:\\Users\\Player\\AppData\\Local\\iwd2r\\reports\\iwd2r-report-20261226-153000.txt"; } },
+        { "7-home-update", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; NewVersion(app); } },
+        { "7-home-update-crash", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; app.m_crashed = true; NewVersion(app); app.m_otherVersion = "1.0.2"; app.m_otherOlder = true; } },
+        { "7-home-current", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; app.m_updates = App::Updates::Current; app.m_otherVersion = "1.0.2"; app.m_otherOlder = true; } },
+        { "7-home-back", [](App& app) { app.m_page = App::Page::Home; app.m_updates = App::Updates::Current; app.m_otherVersion = "1.0.4"; } },
+        { "7-home-offline", [](App& app) { app.m_page = App::Page::Home; app.m_updates = App::Updates::Trouble; app.m_updateWords = "Couldn't look for a newer version (no connection)."; } },
+        { "12-updating", [](App& app) { app.m_page = App::Page::Updating; app.m_progress = { "Downloading version 1.0.4 from github.com/thierbig/iwd2r", "", 6100000, 14800000 }; } },
+        { "12-back", [](App& app) { app.m_page = App::Page::Switching; app.m_version = "1.0.4"; app.m_otherVersion = "1.0.3"; app.m_otherOlder = true; } },
+        { "12-back-saves", [](App& app) { app.m_page = App::Page::Switching; app.m_version = "1.0.4"; app.m_otherVersion = "1.0.3"; app.m_otherOlder = true; app.m_savesMayNotLoad = true; } },
+        { "8-settings-updates", [](App& app) { app.m_page = App::Page::Settings; app.m_updates = App::Updates::Current; } },
         { "8-settings", [](App& app) { app.m_page = App::Page::Settings; app.m_settings.pause = { { true, true, false, true, true, false, false, false, false, true } }; } },
         { "9-repairing", [](App& app) { app.m_page = App::Page::Repairing; app.m_progress = { "Checking every file", "Data/ANMchar.bif", 212000000, 1390000000 }; } },
         { "9-repaired", [](App& app) {
