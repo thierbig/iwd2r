@@ -11,6 +11,13 @@
 #include "backends/imgui_impl_sdlrenderer3.h"
 #include "imgui.h"
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include "launcher/app/app.h"
 #include "launcher/app/theme.h"
 #include "launcher/core/launcher.h"
@@ -181,7 +188,30 @@ void SomeGames(App& app)
     app.m_chosen = 0;
 }
 
-int DrawPictures(const std::string& folder, float scale)
+// Without a window nobody answers a message box.
+int FailQuietly(const std::string& what)
+{
+    std::fprintf(stderr, "iwd2r-launcher: %s\n", what.c_str());
+    return 1;
+}
+
+// A window program has no console on Windows, even when it was started from
+// one: what it prints is lost unless it goes to a file. This takes the
+// console of whoever started it.
+void UseConsole()
+{
+#ifdef _WIN32
+    const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (out != nullptr && out != INVALID_HANDLE_VALUE && GetFileType(out) != FILE_TYPE_UNKNOWN)
+        return;
+    if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+        std::freopen("CONOUT$", "w", stdout);
+        std::freopen("CONOUT$", "w", stderr);
+    }
+#endif
+}
+
+int DrawPictures(const std::string& where, float scale)
 {
     const Picture pictures[] = {
         { "1-looking", [](App& app) { app.m_page = App::Page::Looking; app.m_progress.doing = "Looking for Icewind Dale II"; } },
@@ -239,12 +269,19 @@ int DrawPictures(const std::string& folder, float scale)
     };
     const int width = static_cast<int>(1280 * scale);
     const int height = static_cast<int>(720 * scale);
+    // A relative folder counts from the folder this program was started in,
+    // which on Windows is often not the one the caller has in mind. So the
+    // whole path is used and printed.
     std::error_code ec;
-    std::filesystem::create_directories(launcher::FromUtf8(folder), ec);
+    const std::filesystem::path full = std::filesystem::absolute(launcher::FromUtf8(where), ec).lexically_normal();
+    if (!ec)
+        std::filesystem::create_directories(full, ec);
+    if (ec || !std::filesystem::is_directory(full, ec))
+        return FailQuietly("Can't make the folder " + launcher::ToUtf8(full.empty() ? launcher::FromUtf8(where) : full));
     SDL_Surface* surface = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
     SDL_Renderer* renderer = surface != nullptr ? SDL_CreateSoftwareRenderer(surface) : nullptr;
     if (renderer == nullptr)
-        return Fail("Nothing can be drawn");
+        return FailQuietly(std::string("Nothing can be drawn: ") + SDL_GetError());
     const std::unique_ptr<launcher::System> system = launcher::RealSystem();
     int result = 0;
     for (const Picture& picture : pictures) {
@@ -272,9 +309,9 @@ int DrawPictures(const std::string& folder, float scale)
             }
             SDL_RenderPresent(renderer);
         }
-        const std::string file = folder + "/" + picture.name + ".png";
-        if (!SDL_SavePNG(surface, file.c_str()))
-            result = Fail(file.c_str());
+        const std::string file = launcher::ToUtf8(full / (std::string(picture.name) + ".png"));
+        if (!SDL_SavePNG(surface, file.c_str()) || !launcher::IsFile(launcher::FromUtf8(file)))
+            result = FailQuietly(file + ": " + SDL_GetError());
         else
             std::printf("%s\n", file.c_str());
         ImGui_ImplSDLRenderer3_Shutdown();
@@ -289,6 +326,8 @@ int DrawPictures(const std::string& folder, float scale)
 
 int main(int argc, char** argv)
 {
+    if (argc > 1 && std::strcmp(argv[1], "--folder") != 0)
+        UseConsole();
     if (argc == 3 && std::strcmp(argv[1], "--unattended") == 0)
         return launcher::RunUnattended(argv[2], *launcher::RealSystem());
     if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "--pictures") == 0)
