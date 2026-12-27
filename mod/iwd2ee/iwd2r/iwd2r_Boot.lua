@@ -67,6 +67,12 @@ function iwd2r_NumFeats()
 	return IEex_NEW_FEATS_SIZE
 end
 
+-- The options menu is iwd2r's own (ieex/ui_options.cpp). This is the one switch
+-- of it that a rule here reads: IEex_Extern_CheckItemUsable.
+function iwd2r_SetNoArmorInCombat(on)
+	IEex_Helper_SetBridge(IEex_Helper_GetBridge("IEex_Options", "options"), "preventEquippingArmorDuringCombat", on ~= 0)
+end
+
 -- The end of a creature's (or a copy's) stats: ieex/engine_rules.cpp. IEex
 -- leaves the entry for the next object at the same address.
 function iwd2r_OnDestructDerivedStats(stats)

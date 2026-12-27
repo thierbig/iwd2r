@@ -11,11 +11,13 @@
 class CAIAction;
 class CDerivedStats;
 class CGameButtonList;
+class CGameContainer;
 class CGameSprite;
 class CInfinity;
 class CItem;
 class CScreenCharacter;
 class CScreenKeymaps;
+class CScreenOptions;
 class CScreenWorld;
 class CUIPanel;
 
@@ -126,6 +128,28 @@ bool AssignsPreset(CScreenKeymaps* pScreen);
 void DropsConflict(CScreenKeymaps* pScreen);
 void StagesPresets();
 void SavesKeys();
+
+// The "IEex Options" menu of the options screen: IWD2EE's own switches, in
+// [IEex Options] of icewind2.ini, changed while the game runs.
+enum class ModOption {
+    SoftFog,
+    ActionIndicators,
+    GrayContainers,
+    NoArmorInCombat,
+};
+void ReadModOptions(STRREF (*text)(const char*));
+bool ModOptionOn(ModOption option);
+// The mod's Lua keeps armor off in combat: it learns the switch, at the start
+// and when it changes.
+void TellRules();
+// The options screen's panels are made.
+void AddOptionsMenu(CScreenOptions* pOptions);
+// The menu's panel, which the options screen does not know.
+bool IsOptionsMenu(DWORD nPanel);
+// Enter and Esc: true when the menu took the key.
+bool OptionsMenuKey(CScreenOptions* pOptions, BYTE nKey);
+// The colours that a container without items is highlighted in.
+void GraysEmptyContainer(CGameContainer& container, COLORREF& rgbPicked, COLORREF& rgbAction, COLORREF& rgbDrawPoly);
 
 // The level-up: how many of the levels the experience is enough for.
 

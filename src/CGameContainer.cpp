@@ -800,9 +800,12 @@ void CGameContainer::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
     // only read): the picked container, a trapped or locked one under the
     // thieving cursors and every one while the menu key is held, and one
     // whose outline is drawn for a while (m_drawPoly).
-    const COLORREF rgbPicked = RGB(32, 64, 160);
-    const COLORREF rgbAction = RGB(0, 250, 0);
-    const COLORREF rgbDrawPoly = RGB(255, 0, 0);
+    COLORREF rgbPicked = RGB(32, 64, 160);
+    COLORREF rgbAction = RGB(0, 250, 0);
+    COLORREF rgbDrawPoly = RGB(255, 0, 0);
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x47FB41, "IEex_Render_Patch.lua:304", iwd2ee::GraysEmptyContainer(*this, rgbPicked, rgbAction, rgbDrawPoly));
+#endif
 
     BOOL bFilled = FALSE;
     BOOLEAN bHighlightAll = FALSE;
