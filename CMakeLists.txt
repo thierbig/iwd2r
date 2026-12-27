@@ -33,6 +33,18 @@ if(IWD2R_LAUNCHER)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
+# The program's icon and version information (platform/windows/), which
+# Windows shows in Explorer and the task bar. The target's name is also the
+# icon's. The engine asks for neither (platform/win32_stubs.cpp).
+function(iwd2r_windows_resources name description)
+    if(WIN32)
+        set(file "${CMAKE_CURRENT_BINARY_DIR}/${name}.rc")
+        configure_file("${PROJECT_SOURCE_DIR}/platform/windows/program.rc.in" "${file}" @ONLY)
+        set_property(SOURCE "${file}" APPEND PROPERTY OBJECT_DEPENDS "${PROJECT_SOURCE_DIR}/platform/windows/${name}.ico")
+        target_sources(${name} PRIVATE "${file}")
+    endif()
+endfunction()
+
 function(iwd2r_strict_warnings target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /WX)
@@ -142,6 +154,7 @@ if(MSVC)
     target_link_options(iwd2r PRIVATE /MAP)
 endif()
 iwd2r_strict_warnings(iwd2r)
+iwd2r_windows_resources(iwd2r "iwd2r, the game")
 add_subdirectory(oracle)
 add_subdirectory(tests)
 
