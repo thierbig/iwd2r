@@ -12618,7 +12618,7 @@ void CGameSprite::DisplayTextRef(STRREF nameRef, STRREF textRef, COLORREF nameCo
     STR_RES strResText;
     CString name;
 
-    if (nameRef >= -7 && nameRef != -1) {
+    if (nameRef >= -7 && nameRef <= -2) {
         LONG nCharacterId = g_pBaldurChitin->GetObjectGame()->GetCharacterSlot(-2 - nameRef);
 
         CGameSprite* pSprite;
