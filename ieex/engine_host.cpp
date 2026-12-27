@@ -1159,6 +1159,10 @@ void OnInitDone()
         std::string value;
         return g_runtime->eval(0, expr, &value) ? std::atoi(value.c_str()) : 0;
     });
+    ReadAbilityRules([](const std::string& expr) {
+        std::string value;
+        return g_runtime->eval(0, expr, &value) ? value : std::string();
+    });
 }
 
 // On vanilla the async state loads its files on the game thread while the

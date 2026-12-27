@@ -2033,7 +2033,7 @@ public:
     BOOL ApplyEffect(CGameSprite* pSprite) override;
 
     // Prints "IWD2EE content detected, rules not active" the first time
-    // an IWD2EE opcode is decoded in this run.
+    // an IWD2EE opcode is decoded in a run whose rules are not on.
     static void NoteDetected();
 };
 

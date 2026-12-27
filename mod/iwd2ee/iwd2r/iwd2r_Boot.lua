@@ -133,6 +133,12 @@ function iwd2r_RacePoints(race, feats)
 	return (ex_extra_feat_races[race] or 0) - ((race == 0x10000 or race == 0x50001) and 1 or 0)
 end
 
+-- The dice of the ability scores: IEex_Chargen_Reroll's math.random, of the
+-- game thread's state (seeded with the time in IEex_Common_State.lua:2).
+function iwd2r_RollDie(sides)
+	return math.random(sides)
+end
+
 function iwd2r_NewAnimation(animation)
 	return ex_replacement_animations[animation] or animation
 end

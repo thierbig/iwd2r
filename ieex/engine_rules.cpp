@@ -4,8 +4,10 @@
 // patch calls Lua, the same function is called here with the same arguments;
 // where the patch is x86 code of its own, the handler does what that code
 // does.
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <mutex>
 #include <sstream>
@@ -194,6 +196,14 @@ INT GetRacePoints(CGameSprite* pSprite, bool bFeats)
         },
         &nPoints);
     return static_cast<INT>(nPoints);
+}
+
+INT RollDie(INT nSides)
+{
+    Addr nRoll = 0;
+    Call(
+        kAsync, "iwd2r_RollDie", [&](Runtime&, std::vector<Addr>& a) { a.push_back(static_cast<Addr>(nSides)); }, &nRoll);
+    return nRoll != 0 ? static_cast<INT>(nRoll) : rand() % (std::max)(nSides, 1) + 1;
 }
 
 USHORT GetNewAnimation(USHORT nAnimation)

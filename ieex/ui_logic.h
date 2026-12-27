@@ -51,6 +51,170 @@ namespace ui {
         return (std::max)(nPoints + nEach * nLevels, nSaved + nLevels * (bHuman ? 2 : 1));
     }
 
+    // How the ability scores of a new character come about, as IWD2EE's
+    // installer wrote it (IEex_WEIDU.LUA; the rules are IEex's,
+    // IEex_Key_State.lua:628-810 and 1317-1484).
+    struct AbilityRules {
+        enum Way {
+            kOriginal = 0,
+            kAssign = 1, // roll, then choose which score gets which number
+            kAdjust = 2, // roll, then move points
+            kBuy = 3, // points, and a high score costs more of them
+        };
+        int nWay = kOriginal;
+        int nDice = 4;
+        int nSides = 6;
+        int nIgnored = 1; // the lowest dice
+        int nLeastTotal = 60; // of the six without the race; 0: any
+        int nLeastBest = 14; // of the best one; 0: any
+        int nPoints = 0;
+        std::vector<int> costs; // of the step to 1, 2, ...
+
+        int Cost(int nScore) const
+        {
+            return costs.empty() ? 1 : costs[static_cast<size_t>((std::min)((std::max)(nScore, 1), static_cast<int>(costs.size())) - 1)];
+        }
+    };
+
+    class AbilityScores {
+    public:
+        static constexpr int kCount = 6;
+        static constexpr int kMost = 40;
+        // Rules no roll can meet end here, where IEex never stops rolling.
+        static constexpr int kMostRolls = 100000;
+        struct Roll {
+            int scores[kCount] = {}; // with the race's; 0: not chosen yet
+            std::vector<int> open; // the numbers to give out, without the race's, lowest first
+            int nPoints = 0;
+
+            bool Any() const { return scores[0] > 0 || !open.empty(); }
+        };
+
+        AbilityRules rules;
+        int bonus[kCount] = {}; // the race's
+        Roll now;
+        Roll stored;
+
+        // Another race or class: nothing is rolled or stored.
+        void Forget()
+        {
+            now = Roll();
+            stored = Roll();
+            now.nPoints = rules.nPoints;
+            m_bStoredIsNow = false;
+        }
+        // random(n): 1 to n, all alike.
+        template <class Random>
+        void Reroll(Random random)
+        {
+            bool bGood = false;
+            for (int nTry = 0; !bGood && nTry < kMostRolls; nTry++) {
+                int nTotal = 0;
+                int nBest = 0;
+                for (int& nScore : now.scores) {
+                    std::vector<int> dice(static_cast<size_t>((std::max)(rules.nDice, 0)));
+                    for (int& nDie : dice) {
+                        nDie = random(rules.nSides);
+                    }
+                    std::sort(dice.begin(), dice.end());
+                    nScore = 0;
+                    for (size_t i = static_cast<size_t>((std::max)(rules.nIgnored, 0)); i < dice.size(); i++) {
+                        nScore += dice[i];
+                    }
+                    nTotal += nScore;
+                    nBest = (std::max)(nBest, nScore);
+                }
+                bGood = nTotal >= rules.nLeastTotal && nBest >= rules.nLeastBest;
+            }
+            for (int i = 0; i < kCount; i++) {
+                now.scores[i] = Limit(now.scores[i] + bonus[i]);
+            }
+            now.open.clear();
+            now.nPoints = 0;
+            m_bStoredIsNow = false;
+        }
+        void Store()
+        {
+            stored = now;
+            m_bStoredIsNow = true;
+        }
+        void Recall()
+        {
+            if (stored.Any()) {
+                now = stored;
+                m_bStoredIsNow = true;
+            }
+        }
+        void TakeBack(int nScore)
+        {
+            if (now.scores[nScore] > 0 && now.open.size() < static_cast<size_t>(kCount)) {
+                now.open.push_back(now.scores[nScore] - bonus[nScore]);
+                std::sort(now.open.begin(), now.open.end());
+                now.scores[nScore] = 0;
+                Changed();
+            }
+        }
+        void TakeAllBack()
+        {
+            for (int i = 0; i < kCount; i++) {
+                TakeBack(i);
+            }
+        }
+        // The highest number left. IEex keeps no lower limit here, and a
+        // deep gnome's 3 for Charisma becomes 255.
+        void Give(int nScore)
+        {
+            if (now.scores[nScore] == 0 && !now.open.empty()) {
+                now.scores[nScore] = Limit(now.open.back() + bonus[nScore]);
+                now.open.pop_back();
+                Changed();
+            }
+        }
+        // Points moved by the engine or bought.
+        void Set(const int (&scores)[kCount], int nPoints)
+        {
+            std::copy(scores, scores + kCount, now.scores);
+            now.nPoints = nPoints;
+            Changed();
+        }
+        int Next() const { return now.open.empty() ? 0 : now.open.back(); }
+
+        int Total() const { return TotalOf(now); }
+        int StoredTotal() const { return stored.Any() ? TotalOf(stored) : 0; }
+
+    private:
+        static int Limit(int nScore) { return (std::min)((std::max)(nScore, 1), static_cast<int>(kMost)); }
+        int TotalOf(const Roll& roll) const
+        {
+            int nTotal = roll.nPoints;
+            for (int i = 0; i < kCount; i++) {
+                nTotal += roll.scores[i] == 0 ? bonus[i] : roll.scores[i];
+            }
+            for (int nOpen : roll.open) {
+                nTotal += nOpen;
+            }
+            return nTotal;
+        }
+        // The stored roll is the one on the screen until the next one is
+        // made: what is moved in the one moves in the other.
+        void Changed()
+        {
+            if (m_bStoredIsNow) {
+                stored = now;
+            }
+        }
+        bool m_bStoredIsNow = false;
+    };
+
+    // sText with every sToken in it replaced.
+    inline std::string FillToken(std::string sText, const std::string& sToken, const std::string& sValue)
+    {
+        for (size_t n = sText.find(sToken); n != std::string::npos; n = sText.find(sToken, n + sValue.size())) {
+            sText.replace(n, sToken.size(), sValue);
+        }
+        return sText;
+    }
+
     // The keys that Keymap.ini names, besides A to Z and 0 to 9: one
     // character of a US keyboard, or IWD2EE's names for the arrows and the
     // keypad.

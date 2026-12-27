@@ -169,6 +169,7 @@ if(IWD2R_IWD2EE)
         "${PROJECT_SOURCE_DIR}/ieex/engine_host.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/engine_rules.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/engine_script.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_abilities.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_common.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_fog.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_indicators.cpp"

@@ -32,7 +32,7 @@ With the option ON, CMake defines the preprocessor symbol `IWD2R_IWD2EE` for eve
 
 ## What it does today (P1: IWD2EE saves load)
 
-- **Opcodes 500, 501 and 502.** IWD2EE adds three effect opcodes, which IEex hooks into `CGameEffect::DecodeEffect`'s default case (exe `0x48C882`, `mod/iwd2ee/ieex_override/IEex_Opcode_Patch.lua`): 500 InvokeLua, 501 ModifyData, 502 ScreenEffects. Without the option, a save, creature or item that carries one stops at the engine's "Unknown effect id" assertion, as the original exe does. With it, they decode into `CGameEffectInvokeLua`, `CGameEffectModifyData` and `CGameEffectScreenEffects` (`src/CGameEffect.h`), which are inert: `ApplyEffect` does nothing and returns what IEex's `ApplyEffect` returns. For 500 and 502 that is TRUE (`mov eax, 1` on both IEex's normal path and its `IEex_Debug_DisableOpcodes` path). For 501 it is FALSE: `IEex_Opcode_Patch.lua` gives ModifyData only `OnAddSpecific` and `OnRemove`, so `IEex_WriteOpcode` (`IEex_Common_State.lua`) leaves its `ApplyEffect` slot (vtable `+0x8`) at the exe's `0x799E20` (`xor eax, eax; ret 4`). `CGameEffect::ResolveEffect` returns that result, and `CGameEffectList::HandleList` (`0x4C0FA0`, `src/CGameEffectList.cpp`) stops resolving the list's later effects for that pass once one returns FALSE (it still removes finished ones and reports the FALSE to its caller), so an active 501 cuts the pass short in iwd2r exactly as it does under IEex. They are built the way IEex builds them (the `CGameEffect` constructor, `Copy` through `CopyFromBase`), so a save's effect record comes back from the save it was loaded from. The first one decoded in a run prints `iwd2r: IWD2EE content detected, rules not active` on stderr.
+- **Opcodes 500, 501 and 502.** IWD2EE adds three effect opcodes, which IEex hooks into `CGameEffect::DecodeEffect`'s default case (exe `0x48C882`, `mod/iwd2ee/ieex_override/IEex_Opcode_Patch.lua`): 500 InvokeLua, 501 ModifyData, 502 ScreenEffects. Without the option, a save, creature or item that carries one stops at the engine's "Unknown effect id" assertion, as the original exe does. With it, they decode into `CGameEffectInvokeLua`, `CGameEffectModifyData` and `CGameEffectScreenEffects` (`src/CGameEffect.h`), which are inert: `ApplyEffect` does nothing and returns what IEex's `ApplyEffect` returns. For 500 and 502 that is TRUE (`mov eax, 1` on both IEex's normal path and its `IEex_Debug_DisableOpcodes` path). For 501 it is FALSE: `IEex_Opcode_Patch.lua` gives ModifyData only `OnAddSpecific` and `OnRemove`, so `IEex_WriteOpcode` (`IEex_Common_State.lua`) leaves its `ApplyEffect` slot (vtable `+0x8`) at the exe's `0x799E20` (`xor eax, eax; ret 4`). `CGameEffect::ResolveEffect` returns that result, and `CGameEffectList::HandleList` (`0x4C0FA0`, `src/CGameEffectList.cpp`) stops resolving the list's later effects for that pass once one returns FALSE (it still removes finished ones and reports the FALSE to its caller), so an active 501 cuts the pass short in iwd2r exactly as it does under IEex. They are built the way IEex builds them (the `CGameEffect` constructor, `Copy` through `CopyFromBase`), so a save's effect record comes back from the save it was loaded from. When the rules do not run (`IWD2R_IWD2EE_LUA=off`, `IWD2R_IWD2EE_OPCODES=none`, no install), the first one decoded prints `iwd2r: IWD2EE content detected, rules not active` on stderr.
 - The rules' runtime starts (P2, below) and the rules run where they were checked (P3, below): of opcode 500's and 502's functions the ones in `kReadyFunctions` (`ieex/engine_host.cpp`), and opcode 501. A function that is not in that list does nothing, and is counted (`opcode-inert`).
 
 ### What a load and a save keep
@@ -134,7 +134,7 @@ IEex calls some of its Lua on every key and every frame of the input. iwd2r asks
 
 Two fixes of the engine come with them: taking an item off ends its effects properly (`0x4E8F04`; a state an item had set could stay), and a point left of or above the map is no place in the line of sight (`0x547A09`).
 
-Not there yet: IWD2EE's way to set the ability scores (roll, store, recall, reallocate). Character creation still hands out the original's points.
+The ability scores of a new character are part of the interface, below ([Ability scores](#ability-scores)).
 
 ### Lines of Lua in scripts and dialogs
 
@@ -241,6 +241,26 @@ The panel is as large as the panels at the bottom, or smaller where it would not
 A key is a letter, a digit, a sign of a US keyboard, `Up`, `Left`, `Down`, `Right`, or `Keypad 0` to `Keypad 9`, with `CTRL-` in front for Ctrl. The original's own keys can be any of these too. An empty entry is no key; one that is missing is IWD2EE's preset. With the cheat keys on, a key with Ctrl is the cheats'. With `off` the page is gone, the arrows scroll as in the original and only the quickloot key stays.
 
 Different from IWD2EE: the column of the page is too narrow for `Keypad 8`, which reads `KP 8` there (IWD2EE's reads `Keypad` for all ten), and `^KP 8` with Ctrl. One of the original's functions on an arrow or a keypad key works (IWD2EE shows the key but swallows it). The note about an older recording names the two keys (IWD2EE leaves them out).
+
+### Ability scores
+
+`Ability Rolls` (default on). Character creation sets the ability scores the way the installer was told (`ex_new_ability_score_system` in `IEex_WEIDU.LUA`; `ieex/ui_abilities.cpp`, the rules in `ieex/ui_logic.h`):
+
+1. Roll and give out. Each score is the sum of the installer's dice without the lowest ones (4d6 without the lowest); a set of six is rolled again until its total and its best score reach the installer's minimums (60 and 14). The race's bonus comes on top, between 1 and 40; the minimums and maximums of race and class do not count. Plus gives a score the highest number left, minus takes its number back, Reallocate takes all six. Next is grey while numbers are left.
+2. Roll and adjust: the same roll, then the original's plus and minus. No Reallocate.
+3. Buy: the installer's points (20), and a step to a high score costs more of them (`ex_new_ability_score_increase_cost`, counted without the race's bonus).
+
+Store keeps the roll, Recall brings it back, both with 1 and 2. As in IEex the stored roll follows what is moved until the next Reroll, and another race or class forgets both. The dice are `math.random` of the game thread's Lua state, as in IEex, which seeds it with the time at start.
+
+Two things differ from IEex. A number given out never makes a score lower than 1 (there a deep gnome's Charisma of 3 becomes 255), and Enter does not leave the panel while numbers are left. With `Ability Rolls=off` the original's points are back; the panel's label then still says "Next Ability Score", a text the installer changed.
+
+| Exe address | Lua site | In iwd2r | What it is for |
+|---|---|---|---|
+| `0x6071B8` | `IEex_Key_State.lua:1750` | `CScreenCreateChar::EngineInitialized` | the four buttons |
+| `0x608AF8`, `0x608B1D` | `:805`, `:681` | `CScreenCreateChar::ResetPopupPanel` | a race or class panel forgets the roll; the scores' panel makes one |
+| `0x6103A0` | `:1424` | `CScreenCreateChar::UpdateHelp` | which description is shown |
+| `0x615B70` | `:757` | `CScreenCreateChar::IsDoneButtonClickable` | not while numbers are left |
+| `0x6194CA` | `:720` | `CUIControlButtonCharGenAbilitiesPlusMinus::AdjustValue` | plus and minus |
 
 ### Reform Party
 

@@ -501,8 +501,11 @@ def main(argv=None):
         if s.get('tails'):
             notes.append('%d record tails not zero (dropped by 0x48C670)'
                          % s['tails'])
-        if r.get('loads') and s.get('iwd2ee') and not r.get('detected'):
-            notes.append('no "IWD2EE content detected" line')
+        # The game says so only when no rule runs.
+        if r.get('loads') and s.get('iwd2ee') \
+                and bool(r.get('detected')) != (args.opcodes == 'none'):
+            notes.append('%s "IWD2EE content detected" line'
+                         % ('a' if r.get('detected') else 'no'))
         d = s.get('differences') or {}
         other = ', '.join('%d %s' % (d[k], k) for k in
                           ('local-variable', 'expired', 'added', 'other')
