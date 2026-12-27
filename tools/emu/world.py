@@ -771,6 +771,8 @@ class World:
                 k = world.next('new')
                 if OBJ_STEP - 0x100 <= a[0] < 0x100000:   # a table larger than an object's page
                     return lib.big_block(a[0]), None
+                if world.sh.set.get(f'new#{k}.ret') == 0:
+                    return 0, None                        # a set pins this allocation to fail (NULL)
                 return world.sh.place(f'new#{k}', ''), None
 
             def m_delete(lib, _m, a):
@@ -1753,6 +1755,12 @@ class World:
                 own |= {c[2][1:] for c in cells if dead == 0x20 and c[0] == label and o <= c[1] < o + dead
                         and str(c[2]).startswith('&new#')}      # what our lock keeps outside itself
         cells = [c for c in cells if c[1] not in hidden.get(c[0], ()) and c[0] not in own]
+        left_out = self.case.get('skip') or ()   # `skip` may name a member too: 'this+0x100e'
+        # a skipped byte leaves the runs: runs merge up to 4 bytes and are keyed at
+        # their first, so a run reaching over a skipped byte would carry it under a
+        # key the filter below cannot match (and re-run placements sit on the same
+        # address, so stale bytes around the skipped one make such runs)
+        cells = [c for c in cells if f'{c[0]}+{c[1]:#x}' not in left_out]
         cells.sort(key=lambda c: (c[0], c[1]))
         out, i = [], 0
         while i < len(cells):
@@ -2320,8 +2328,10 @@ EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E7B99: 'ssc
            0x7E8AAB: 'fopen', 0x7E89C1: 'fprintf', 0x7E89FD: 'fclose',
            0x7E9572: 'fread'}   # the exe's own fread: GetImportCharacters 0x5c3401 calls it
 
-# RemoveAt of the original's CList templates
-LIST_REMOVE_AT = (0x727D50,)
+# RemoveAt of the original's CList templates (0x7fb689 is the CStringList
+# instantiation: same relink, then the out-of-line FreeNode 0x7fb545, whose
+# node recycling ours' compat list does not keep)
+LIST_REMOVE_AT = (0x727D50, 0x7FB689)
 
 # empty functions of the original that the linker folded with others of the
 # same shape (destroying a vector's plain elements ends in one of these)
