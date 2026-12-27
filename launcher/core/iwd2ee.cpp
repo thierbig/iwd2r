@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <set>
+#include <thread>
 
 namespace launcher {
 
@@ -127,9 +128,18 @@ namespace {
         unpack.archive = downloads / FromUtf8(sources.weidu.file);
         unpack.folder = folder;
         unpack.choose = [&](const std::string& entry) { return entry == sources.weiduProgram ? name : std::string(); };
+        // Windows keeps a program that has just run, or that a virus scanner
+        // reads, for a moment.
         std::error_code ec;
-        stdfs::remove(program, ec);
-        if (const Result result = Unpack(unpack, "Unpacking WeiDU", job); !result.Good())
+        Result result;
+        for (int i = 0; i < 20; ++i) {
+            stdfs::remove(program, ec);
+            result = Unpack(unpack, "Unpacking WeiDU", job);
+            if (!OnWindows() || result.code != Code::WriteFailed)
+                break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        }
+        if (!result.Good())
             return result;
         if (!IsFile(program))
             return { Code::Refused, sources.weidu.file + " has no " + sources.weiduProgram + " in it." };
