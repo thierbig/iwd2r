@@ -666,15 +666,10 @@ namespace {
 
 } // namespace
 
-void ReadUiOptions(STRREF strQuickloot)
+void SetQuickloot(bool enabled, STRREF strTooltip)
 {
-    const auto on = [](const char* key) {
-        char value[16];
-        GetPrivateProfileStringA("Program Options", key, "on", value, sizeof(value), ".\\Icewind2.ini");
-        return ui::ParseSwitch(value);
-    };
-    g_tooltip = strQuickloot;
-    g_enabled = on("Quickloot") && HasResource(kStripMosaic, kResMos) && HasResource(kToggleBam, kResBam);
+    g_tooltip = strTooltip;
+    g_enabled = enabled && HasResource(kStripMosaic, kResMos) && HasResource(kToggleBam, kResBam);
 }
 
 void OnWorldPanelsMade(CScreenWorld* pWorld)

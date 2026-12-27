@@ -8,7 +8,10 @@
 
 #include "Iwd2eeSeam.h"
 
+class CDerivedStats;
+class CGameSprite;
 class CScreenWorld;
+class CUIPanel;
 
 namespace iwd2ee {
 
@@ -16,7 +19,20 @@ namespace iwd2ee {
 // text of the button in the install's own dialog.tlk, -1 when it has none.
 void ReadUiOptions(STRREF strQuickloot);
 
+// The second of two quick clicks on the panel is a click too, not the double
+// click that its buttons ignore: the level-up's classes, a dialog's choices.
+bool DoubleClickIsClick(CUIPanel* pPanel);
+
+// Dialogs: no waiting between two choices, and the space bar goes on.
+
+// Before the engine asks whether the last choice is 0.6 seconds old.
+void SkipDialogDelay(DWORD& nLastChoice);
+// The key presses the dialog's Continue or End button, which is there.
+bool ContinuesDialog(CScreenWorld* pWorld, BYTE nKey);
+
 // Quickloot: a strip above the toolbar with what lies on the ground.
+
+void SetQuickloot(bool enabled, STRREF strTooltip);
 
 // The world screen's panels are new (a game starts or is loaded).
 void OnWorldPanelsMade(CScreenWorld* pWorld);
@@ -27,6 +43,19 @@ void OnWorldScreenTick(CScreenWorld* pWorld);
 void OnWorldScreenDraw(CScreenWorld* pWorld);
 // The pile whose item the mouse is on in the strip, or INVALID_INDEX.
 LONG QuicklootPile();
+
+// The level-up: how many of the levels the experience is enough for.
+
+void SetChooseLevels(bool enabled);
+// The class panel opens: nothing is chosen.
+void ResetLevelChoice();
+// A click on a class: one level, or one more on the class that was chosen.
+void OnLevelUpClassClick(BYTE nClass, CGameSprite* pSprite);
+// How many of nAvailable levels the choice takes.
+INT LevelsTaken(INT nAvailable);
+// `stats` holds oldStats with every available level in nClass: gives back
+// the levels that were not chosen.
+void TakeChosenLevels(BYTE nClass, const CDerivedStats& oldStats, CDerivedStats& stats);
 
 } // namespace iwd2ee
 

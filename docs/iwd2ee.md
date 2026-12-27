@@ -160,6 +160,14 @@ IWD2EE's interface features are C++ in `ieex/ui_*.cpp` against our own classes, 
 
 What is different here: IEex lays the strip over the world. iwd2r shortens the world's view by it instead, as the engine's own panels do, so nothing of the world is hidden behind it, and UI scaling, wide screens and the camera zoom treat it as one more panel. When an item of the last page is taken, the page keeps its place (IEex goes one item back). A dead character is not the looter. IWD2EE's key for the strip is not there yet.
 
+### Levels one by one, and split between classes
+
+`Choose Levels` (default on). With experience for several levels, the class panel of the level-up takes as many as the player wants, as in IWD2EE: the first click on a class is one level, each further click on it one more, up to what the experience is enough for. A click on another class starts again at one. The number beside the class is the level it will have. Quick clicks all count. Next goes on with that many levels; the others stay, so Level Up can be pressed again at once, for the same class or another. With `off` the engine takes them all in one class, as the original does.
+
+IEex lowers the creature's experience while the panel is up. Here the experience is never touched: the engine's own count of new levels is cut to the choice. Everything after it (hit points, saving throws, skill points, feats, spells) is the engine's own code, which counts level by level. A saved character is the same after three levels at once and after three times one, but for two rules of the original that look at the level-up as a whole: a point put into Intelligence counts for the skill points of every level it takes, and the Stunning Fist feat gives its use for the 4th, 8th and so on character level again when the next level-up starts from it.
+
+IWD2EE's other level-up features (spells learned by wizards, spells replaced by bards and sorcerers, `MESKLPTC`) are not part of this.
+
 ## Testing with real IWD2EE saves
 
 `tools/iwd2ee_saves.py` loads every save of an IWD2EE install in the ON build, headless, saves it again and compares the effect lists; its docstring explains the run and the table. A save passes the IWD2EE-record check only when every original 500/501/502 record comes back unchanged (or expired); an original creature that carries one and is missing from the re-save fails it. It never writes the install: each save runs on a private data view under `~/.cache/iwd2r-iwd2ee-scratch`.
