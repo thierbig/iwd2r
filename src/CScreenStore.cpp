@@ -6097,7 +6097,7 @@ void CScreenStore::UpdateRequesterPanel()
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenStore.cpp
     // __LINE__: 9427
-    UTIL_ASSERT(pButton != NULL);
+    UTIL_ASSERT(pEdit != NULL);
 
     field_14DE = min(field_14DE, cItem.m_nMaxCount);
 
