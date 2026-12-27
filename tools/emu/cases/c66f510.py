@@ -1,8 +1,8 @@
 """0x66F510 CScreenStart::UpdateMainPanel, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 66 of the 70
+6 sets, found by the search in that module; they reach 66 of the 70
 basic blocks of the original.
-No set reaches the assertions at 0x66F53D, 0x66F570. No set reaches 0x66F584.
+draw-5 hits the unhandled-state assertion at 0x66F570/0x66F584 (line 930).
 
 Without the fix (commit f65b22356) the sets draw-0, draw-3, draw-4 differ.
 """
@@ -16,6 +16,7 @@ SETS = {
     'draw-2': {'seed': 2, 'set': {'this.m_nEngineState': 0}},
     'draw-3': {'seed': 1, 'set': {'this.m_nEngineState': 1}},
     'draw-4': {'seed': 3, 'set': {'this.m_nEngineState': 1}},
+    'draw-5': {'seed': 3, 'set': {'this.m_nEngineState': 3}},
 }
 
 
