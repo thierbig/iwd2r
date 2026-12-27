@@ -1384,7 +1384,7 @@ void App::DrawRepaired()
     Gap(20);
     if (!m_repairResult.Good()) {
         Say(m_repairResult.message, kBad);
-        if (!m_repair.lost.empty() && !m_brokenIwd2ee)
+        if (m_repair.lost.size() > (m_brokenProgram ? 1u : 0u) && !m_brokenIwd2ee)
             Small("Put your original game back in order (install it again, or repair it in GOG Galaxy), then repair here once more.");
     } else if (m_repair.repaired.empty()) {
         Say("All " + std::to_string(m_repair.checked) + " files are as they should be.", kGood);
