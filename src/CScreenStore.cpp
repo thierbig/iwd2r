@@ -7024,7 +7024,10 @@ void CUIControlScrollBarStoreGroup::OnPageDown(DWORD nLines)
     UTIL_ASSERT(pStore != NULL);
 
     INT nStep = nStep = min(nLines, 5);
-    INT nNewTopGroupItem = max(min(pStore->m_nTopGroupItem + nStep, pStore->GetNumGroupItems() - 6), 0);
+    // NOTE: Str matches 680a9c-680ab5: min(top + nStep, max(n - 6, 0)),
+    // no final clamp -- a negative result reaches SetTopGroupItem, whose
+    // assert (InfScreenStore.cpp:3360) the exe inlined at 680abd-680ad6.
+    INT nNewTopGroupItem = min(pStore->m_nTopGroupItem + nStep, max(pStore->GetNumGroupItems() - 6, 0));
     if (nNewTopGroupItem != pStore->m_nTopGroupItem) {
         // NOTE: Uninline.
         pStore->SetTopGroupItem(nNewTopGroupItem);
