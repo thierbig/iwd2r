@@ -9,6 +9,7 @@
 #include "Iwd2eeSeam.h"
 
 class CDerivedStats;
+class CGameButtonList;
 class CGameSprite;
 class CItem;
 class CScreenWorld;
@@ -44,6 +45,20 @@ void OnWorldScreenTick(CScreenWorld* pWorld);
 void OnWorldScreenDraw(CScreenWorld* pWorld);
 // The pile whose item the mouse is on in the strip, or INVALID_INDEX.
 LONG QuicklootPile();
+
+// A spell's description over the world, by a right click on the action bar.
+
+void SetSpellInfo(bool enabled);
+void AddSpellInfoPanel(CScreenWorld* pWorld);
+// A button of the list pList, whose first shown entry is nFirst.
+void OnActionButtonRightClick(INT nState, INT nButtonType, const CGameButtonList* pList, INT nFirst);
+// The Esc key: true when it closed the description.
+bool CloseSpellInfo(CScreenWorld* pWorld);
+// Every tick of the game thread: closes it when the input is not the player's.
+void CheckSpellInfo(CScreenWorld* pWorld);
+// Before the panels are drawn: where it lies; and after the world was.
+void PlaceSpellInfo(CScreenWorld* pWorld);
+void DrawSpellInfo(CScreenWorld* pWorld);
 
 // The level-up: how many of the levels the experience is enough for.
 

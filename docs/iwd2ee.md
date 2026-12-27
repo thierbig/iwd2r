@@ -176,6 +176,12 @@ IWD2EE's other level-up features (spells learned by wizards, spells replaced by 
 
 `Learnable Scrolls` (default on). A scroll whose spell the shown character can still write into the spellbook is tinted green, in the inventory, the stores, the container panel and the quickloot strip, with IWD2EE's own overlay (`B3TINTG`). The rules are IWD2EE's: the character has a wizard level and can use the scroll, the spell is not known yet, the character's Intelligence is enough for the spell's level, the school is not forbidden, and fewer than 24 spells of that level are known. Whether the wizard's level already allows casting the spell does not count.
 
+### Descriptions of spells and abilities
+
+`Spell Descriptions` (default on). While the action bar lists spells or innate abilities, to use one or to choose one for a quick button, a right click on an entry shows its name, icon and description in a panel over the world. Another right click changes the entry. Done and Esc close it; Esc does nothing else then. The mouse wheel scrolls the text while the panel is open. As in IWD2EE, the game goes on behind it, and the world beside the panel and the action bar take their clicks as before.
+
+The panel is as large as the panels at the bottom, or smaller where it would not fit above them (at 1920x1080 with `Scale=2` and `World Scale=1`, for one; the classic presenter only scales by whole numbers and shows it at 1 there). It is the only panel that lies over the world: `iwd2r::SetFloatingPanel` (`src/ScreenLayout.h`) tells the presenters and the camera zoom, and the world gets no clicks, tooltips or wheel turns through it. Different from IWD2EE: it closes when a dialog or a cut scene starts.
+
 ## Testing with real IWD2EE saves
 
 `tools/iwd2ee_saves.py` loads every save of an IWD2EE install in the ON build, headless, saves it again and compares the effect lists; its docstring explains the run and the table. A save passes the IWD2EE-record check only when every original 500/501/502 record comes back unchanged (or expired); an original creature that carries one and is missing from the re-save fails it. It never writes the install: each save runs on a private data view under `~/.cache/iwd2r-iwd2ee-scratch`.

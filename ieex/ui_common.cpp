@@ -33,6 +33,7 @@ void ReadUiOptions(STRREF strQuickloot)
     g_quickDialog = on("Quick Dialog");
     SetChooseLevels(g_chooseLevels);
     SetTintScrolls(on("Learnable Scrolls"));
+    SetSpellInfo(on("Spell Descriptions"));
     SetQuickloot(on("Quickloot"), strQuickloot);
 }
 

@@ -976,6 +976,41 @@ TEST_CASE("the world goes on beside the bottom panels", "[layout]")
     iwd2r::SetCurrentScreenLayout(before);
 }
 
+TEST_CASE("a panel that floats over the world", "[layout]")
+{
+    // No game shows one: nothing changes.
+    CheckRect(iwd2r::FloatingPanel(), 0, 0, 0, 0);
+    const RECT view = { 0, 0, 1024, 602 };
+    CHECK_FALSE(iwd2r::IsOnWorldPanels(view, { 0, 0 }));
+
+    const RECT panel = { 298, 78, 727, 524 };
+    iwd2r::SetFloatingPanel(panel);
+    CheckRect(iwd2r::FloatingPanel(), 298, 78, 727, 524);
+    CHECK(iwd2r::IsOnWorldPanels(view, { 298, 78 }));
+    CHECK(iwd2r::IsOnWorldPanels(view, { 726, 523 }));
+    CHECK_FALSE(iwd2r::IsOnWorldPanels(view, { 727, 523 }));
+    CHECK_FALSE(iwd2r::IsOnWorldPanels(view, { 726, 524 }));
+    iwd2r::SetFloatingPanel({ 0, 0, 0, 0 });
+
+    // 3840x2160 with the world at 1 and the interface at 3: as large as the
+    // panels fits above them. At 2560x1440 and 2 it does too.
+    ScreenLayout l = ComputeScreenLayout(3840, 2160, 3, 1);
+    platform::compose::Region r = iwd2r::FloatingRegion(l, panel, l.stru_8E79B8.bottom, { 3840, 2160 }, true);
+    CHECK(r.ui);
+    CHECK(r.scale == 3.0f);
+    CheckRect(r.frame, 298, 78, 727, 524);
+    CheckRect(r.window, 1276, r.window.top, 1276 + 1287, r.window.top + 1338);
+    CHECK(r.window.top >= 0);
+    // 1920x1080 at 2: 892 lines do not fit above the panels.
+    l = ComputeScreenLayout(1920, 1080, 2, 1);
+    r = iwd2r::FloatingRegion(l, panel, l.stru_8E79B8.bottom, { 1920, 1080 }, true);
+    CHECK(r.scale == 1.0f);
+    r = iwd2r::FloatingRegion(l, panel, l.stru_8E79B8.bottom, { 1920, 1080 }, false);
+    CHECK(r.scale > 1.0f);
+    CHECK(r.scale < 2.0f);
+    CHECK(r.window.top == 0);
+}
+
 TEST_CASE("auto_world_scale", "[layout]")
 {
     CHECK(iwd2r::ResolveWorldScale(NULL, 2) == 2);

@@ -731,6 +731,7 @@ Frame::~Frame()
     platform::sprites::SetDirect(false);
     view.part = infinity.rViewPort;
     view.panels = iwd2r::CurrentWorldPanels().cover;
+    view.floating = iwd2r::FloatingPanel();
     view.zoom = g_picture.zoom;
     view.left = g_picture.left - infinity.nCurrentX;
     view.top = g_picture.top - infinity.nCurrentY;

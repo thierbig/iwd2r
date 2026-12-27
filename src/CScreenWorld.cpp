@@ -612,6 +612,7 @@ void CScreenWorld::EngineGameInit()
 
 #ifdef IWD2R_IWD2EE
     IWD2EE_SEAM(0x6872AD, "IEex_Gui_Patch.lua:71", iwd2ee::OnWorldPanelsMade(this));
+    IWD2EE_SEAM(0x6872AD, "IEex_Gui_State.lua:3307", iwd2ee::AddSpellInfoPanel(this));
 #endif
 }
 
@@ -1332,6 +1333,11 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
             g_pBaldurChitin->GetCurrentVideoMode()->PrintScreen();
             break;
         case VK_ESCAPE:
+#ifdef IWD2R_IWD2EE
+            if (IWD2EE_SEAM_TEST(0x68785E, "IEex_Gui_Patch.lua:818", iwd2ee::CloseSpellInfo(this))) {
+                break;
+            }
+#endif
             if (field_EA4 == -1) {
                 if (pGame->m_nState != 0) {
                     pGame->m_nState = 0;
@@ -2327,6 +2333,7 @@ void CScreenWorld::AsynchronousUpdate(BOOL bActiveEngine)
 
 #ifdef IWD2R_IWD2EE
     IWD2EE_SEAM(0x68C3D0, "IEex_Gui_State.lua:2660", iwd2ee::OnWorldScreenTick(this));
+    IWD2EE_SEAM(0x68C3D0, "IEex_Gui_State.lua:1373", iwd2ee::CheckSpellInfo(this));
 #endif
     if (pGame->m_bGameLoaded) {
         if (pGame->GetWorldTimer()->m_active
@@ -2998,6 +3005,7 @@ void CScreenWorld::TimerSynchronousUpdate()
 
 #ifdef IWD2R_IWD2EE
         IWD2EE_SEAM(0x68DEC0, "IEex_Gui_State.lua:2660", iwd2ee::OnWorldScreenDraw(this));
+        IWD2EE_SEAM(0x68DEC0, "IEex_Gui_State.lua:1373", iwd2ee::PlaceSpellInfo(this));
 #endif
         m_cUIManager.Render();
 
@@ -3014,6 +3022,9 @@ void CScreenWorld::TimerSynchronousUpdate()
             pVidMode->DisableScissoring();
         }
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x68DFB6, "IEex_Gui_State.lua:1373", iwd2ee::DrawSpellInfo(this));
+#endif
         pVidMode->Flip(TRUE);
     }
 }
