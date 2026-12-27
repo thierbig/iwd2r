@@ -55,6 +55,9 @@ public:
     // before and after are as for Add.
     void AddLine(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
         const std::vector<uint8_t>& cover, uint32_t colour);
+    // The see-through fill of a polygon (a door under the pointer): what was
+    // there keeps its finer pixels, each filled as CVidPoly fills one.
+    void AddTint(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, uint32_t colour);
     // The pixels of area got darker, as map_layer::Layer::Darken.
     void Darken(const RECT& area, const uint8_t* amounts, int pitch);
     // Draws what still shows of the layer over the frame into an overlay of

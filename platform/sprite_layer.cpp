@@ -2,7 +2,6 @@
 #include "platform/sprite_layer.h"
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cmath>
 #include <thread>
@@ -16,9 +15,6 @@ namespace {
     // see-through shadow (the ground at half brightness).
     const uint32_t kColour = 0x01000000;
     const uint32_t kShadow = 0x02000000;
-    // One colour at half strength over all of it: the mark of a door or a
-    // container the pointer is on.
-    const uint32_t kTint = 0x04000000;
 
     std::atomic<bool> g_enabled { false };
     std::atomic<std::thread::id> g_thread; // the last to call SetEnabled
@@ -39,40 +35,19 @@ namespace {
         return true;
     }
 
-    uint32_t Blend(uint32_t a, uint32_t b) { return Half(a) + Half(b); }
-
-    // Whether every changed pixel is before blended with the same colour, give
-    // or take the bits CVidPoly's blend drops; which one. On flat ground
-    // anything of one colour is, and it does not matter.
-    bool IsTint(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, size_t count, uint32_t* colour)
+    // What CVidPoly's see-through fill (DrawHLineShaded32) makes of a pixel:
+    // the darkest and the brightest are left alone.
+    uint32_t Tinted(uint32_t ground, uint32_t colour)
     {
-        std::array<int, 3> low { 255, 255, 255 };
-        std::array<int, 3> high { -255, -255, -255 };
-        std::array<int64_t, 3> sum {};
-        int64_t changed = 0;
-        uint32_t dark = 255;
-        uint32_t bright = 0;
-        for (size_t i = 0; i < count; i++) {
-            if (((before[i] ^ after[i]) & kRgb) == 0)
-                continue;
-            changed++;
-            dark = std::min(dark, before[i] >> 8 & 0xFF);
-            bright = std::max(bright, before[i] >> 8 & 0xFF);
-            for (size_t c = 0; c < low.size(); c++) {
-                const int of = 2 * static_cast<int>(after[i] >> 8 * c & 0xFF) - static_cast<int>(before[i] >> 8 * c & 0xFF);
-                low[c] = std::min(low[c], of);
-                high[c] = std::max(high[c], of);
-                sum[c] += of;
-                if (high[c] - low[c] > 16)
-                    return false;
-            }
-        }
-        if (changed == 0 || bright < dark + 16)
-            return false;
-        *colour = 0;
-        for (size_t c = 0; c < sum.size(); c++)
-            *colour |= static_cast<uint32_t>(std::clamp<int64_t>(sum[c] / changed, 0, 255)) << 8 * c;
-        return true;
+        const auto part = [](uint32_t rgb, int shift) { return rgb >> shift & 0xFF; };
+        const uint32_t share = (part(colour, 16) + part(colour, 8) + part(colour, 0)) / 3;
+        const uint32_t sum = part(ground, 16) + part(ground, 8) + part(ground, 0);
+        if (sum <= 31 || sum >> 3 > share)
+            return ground;
+        uint32_t out = 0;
+        for (int shift = 0; shift < 24; shift += 8)
+            out |= (part(colour, shift) * share + part(ground, shift) * (255 - share)) >> 8 << shift;
+        return out;
     }
 
     // colour over ground, share of 255 of it.
@@ -229,15 +204,12 @@ void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint
     const size_t cell = f * f;
     Fit(frameW, frameH);
 
-    uint32_t tint = 0;
-    const bool tinted = IsTint(before, after, count, &tint);
     std::vector<uint32_t> keys(count);
     for (size_t i = 0; i < count; i++) {
         const uint32_t was = before[i] & kRgb;
         const uint32_t is = after[i] & kRgb;
-        keys[i] = was == is ? 0u : tinted ? kTint
-            : IsShadow(was, is)           ? kShadow
-                                          : kColour | is;
+        keys[i] = was == is ? 0u : IsShadow(was, is) ? kShadow
+                                                     : kColour | is;
     }
     std::vector<uint32_t> fine;
     Epx(keys, w, h, &fine);
@@ -265,7 +237,7 @@ void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint
             // Finer pixels already there show behind this one.
             const bool behind = Behind(p, was);
             // One flat colour is what the frame already shows.
-            if (uniform && ((keys[i] != kShadow && keys[i] != kTint) || !behind)) {
+            if (uniform && (keys[i] != kShadow || !behind)) {
                 m_stamps[p] = 0;
                 continue;
             }
@@ -276,13 +248,49 @@ void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint
                     uint32_t& dst = o[sy * f + sx];
                     const uint32_t ground = behind ? dst : was;
                     dst = key == 0 ? ground : key == kShadow ? Half(ground)
-                        : key == kTint                       ? Blend(ground, tint)
                                                              : key & kRgb;
                 }
             }
             m_stamps[p] = m_stamp;
             m_expected[p] = after[i] & kRgb;
             m_touched.push_back(static_cast<uint32_t>(p));
+        }
+    }
+}
+
+void Layer::AddTint(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, uint32_t colour)
+{
+    const int w = rect.right - rect.left;
+    const int h = rect.bottom - rect.top;
+    if (w <= 0 || h <= 0 || rect.left < 0 || rect.top < 0 || rect.right > frameW || rect.bottom > frameH)
+        return;
+    const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    if (before.size() < count || after.size() < count)
+        return;
+    const size_t cell = static_cast<size_t>(m_factor) * static_cast<size_t>(m_factor);
+    Fit(frameW, frameH);
+    const auto changed = [&](int x, int y) {
+        const size_t i = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
+        return ((before[i] ^ after[i]) & kRgb) != 0;
+    };
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            const size_t i = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
+            const uint32_t was = before[i] & kRgb;
+            // One that the fill left alone because it is too dark or too bright
+            // is inside when one beside it is.
+            const bool inside = changed(x, y)
+                || (Tinted(was, colour) == was
+                    && ((x > 0 && changed(x - 1, y)) || (x + 1 < w && changed(x + 1, y)) || (y > 0 && changed(x, y - 1)) || (y + 1 < h && changed(x, y + 1))));
+            const size_t p = static_cast<size_t>(rect.top + y) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left + x);
+            if (!inside || !Behind(p, was))
+                continue;
+            for (size_t s = 0; s < cell; s++)
+                m_fine[p * cell + s] = Tinted(m_fine[p * cell + s] & kRgb, colour);
+            if (m_stamps[p] != m_stamp)
+                m_touched.push_back(static_cast<uint32_t>(p));
+            m_stamps[p] = m_stamp;
+            m_expected[p] = after[i] & kRgb;
         }
     }
 }

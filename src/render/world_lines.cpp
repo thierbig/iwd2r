@@ -4,13 +4,18 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <optional>
 #include <vector>
 
+#include "CBaldurChitin.h"
 #include "CChitin.h"
+#include "CInfGame.h"
+#include "CParticle.h"
 #include "CVidInf.h"
 #include "platform/ddraw_shim.h"
 #include "platform/smooth_line.h"
 #include "platform/sprite_layer.h"
+#include "render/smooth_creatures.h"
 
 namespace render::world_lines {
 
@@ -46,10 +51,63 @@ namespace {
         return true;
     }
 
+    // The outline of the arrow at the view's edge (LOCATER.BAM, the same shape in
+    // eight directions), from its frame's top left pixel.
+    std::vector<line::Point> Arrow(int nSequence)
+    {
+        std::vector<line::Point> points;
+        if (nSequence % 2 == 0) {
+            points = { { 0, 5 }, { 14, 5 }, { 14, 0 }, { 26, 8 }, { 14, 16 }, { 14, 11 }, { 0, 11 } }; // east
+        } else {
+            points = { { 24, 0 }, { 9.5, 2.3 }, { 13, 6 }, { 0, 19 }, { 5, 24 }, { 18, 11 }, { 21.7, 14.5 } }; // north-east
+        }
+        for (line::Point& p : points) {
+            switch (nSequence) {
+            case 2:
+                p = { p.y, 26 - p.x };
+                break;
+            case 3:
+                p.x = 24 - p.x;
+                break;
+            case 4:
+                p.x = 26 - p.x;
+                break;
+            case 5:
+                p = { 24 - p.x, 24 - p.y };
+                break;
+            case 6:
+                p = { p.y, p.x };
+                break;
+            case 7:
+                p.y = 24 - p.y;
+                break;
+            default:
+                break;
+            }
+        }
+        return points;
+    }
+
+    // Whether the surface that is locked is the back buffer, from origin on.
+    bool OnBack(POINT origin)
+    {
+        CVidInf* const pVidInf = static_cast<CVidInf*>(g_pChitin->GetCurrentVideoMode());
+        IDirectDrawSurface* const pBack = pVidInf->pSurfaces != NULL ? pVidInf->pSurfaces[CVIDINF_SURFACE_BACK] : NULL;
+        DDSURFACEDESC ddsd = {};
+        ddsd.dwSize = sizeof(ddsd);
+        if (pBack == NULL || pVidInf->m_SurfaceDesc.lpSurface == NULL || pBack->Lock(NULL, &ddsd, DDLOCK_WAIT | DDLOCK_READONLY, NULL) != DD_OK) {
+            return false;
+        }
+        const BYTE* const pOrigin = static_cast<BYTE*>(ddsd.lpSurface) + static_cast<ptrdiff_t>(origin.y) * ddsd.lPitch + static_cast<ptrdiff_t>(origin.x) * 4;
+        pBack->Unlock(NULL);
+        return pOrigin == pVidInf->m_SurfaceDesc.lpSurface;
+    }
+
     // Has draw (the engine's own drawing) put its line down and lays the
-    // smooth one over it. False when there is nothing to do it in.
+    // smooth one over it, without a colour in that of the engine's. False when
+    // there is nothing to do it in.
     template <typename DrawT>
-    bool Smooth(const line::Path& path, double thickness, const RECT& clip, COLORREF rgbColor, DrawT draw)
+    bool Smooth(const line::Path& path, double thickness, const RECT& clip, std::optional<COLORREF> rgbLine, DrawT draw)
     {
         CVidMode* const pVidMode = g_pChitin->GetCurrentVideoMode();
         IDirectDrawSurface* const pBack = pVidMode->pSurfaces != NULL ? pVidMode->pSurfaces[CVIDINF_SURFACE_BACK] : NULL;
@@ -82,7 +140,19 @@ namespace {
             return true;
         }
         const std::vector<uint8_t> cover = line::Cover(path, thickness, rect, layer.Factor());
-        const uint32_t colour = static_cast<uint32_t>(GetRValue(rgbColor)) << 16 | static_cast<uint32_t>(GetGValue(rgbColor)) << 8 | GetBValue(rgbColor);
+        uint32_t colour = 0;
+        if (rgbLine) {
+            colour = static_cast<uint32_t>(GetRValue(*rgbLine)) << 16 | static_cast<uint32_t>(GetGValue(*rgbLine)) << 8 | GetBValue(*rgbLine);
+        } else {
+            size_t i = 0;
+            while (i < after.size() && ((before[i] ^ after[i]) & 0x00FFFFFF) == 0) {
+                i++;
+            }
+            if (i == after.size()) {
+                return true;
+            }
+            colour = after[i] & 0x00FFFFFF;
+        }
         if (platform::sprites::Direct()) {
             platform::sprites::Layer::AverageLine(layer.Factor(), before, &after, cover, colour, rect.right - rect.left);
             Copy(pBack, rect, &after, true);
@@ -145,7 +215,27 @@ Backend& Scope::OnSurface(int nSurface)
 
 bool Scope::DrawCell(const CVidCell& cell, int nFrame, POINT pos, const CVidPalette* pPalette, DWORD dwFlags, int nTransVal)
 {
-    return m_pNext != nullptr && m_pNext->DrawCell(cell, nFrame, pos, pPalette, dwFlags, nTransVal);
+    if (t_own) {
+        return false;
+    }
+    if (m_pNext != nullptr && m_pNext->DrawCell(cell, nFrame, pos, pPalette, dwFlags, nTransVal)) {
+        return true;
+    }
+    if (&cell != &g_pBaldurChitin->GetObjectGame()->m_vcLocator || !platform::sprites::Drawing()) {
+        return false;
+    }
+    CVidCell& cLocator = const_cast<CVidCell&>(cell);
+    CPoint ptCentre;
+    cLocator.GetCurrentCenterPoint(ptCentre, FALSE);
+    std::vector<line::Point> points = Arrow(cell.m_nCurrentSequence);
+    for (line::Point& p : points) {
+        p.x += static_cast<double>(pos.x - ptCentre.x) + 0.5;
+        p.y += static_cast<double>(pos.y - ptCentre.y) + 0.5;
+    }
+    line::Path path;
+    line::AddLines(points, true, &path);
+    const CRect rClip(m_clip);
+    return Smooth(path, 1, rClip, std::nullopt, [&](CVidMode*) { cLocator.Render(CVIDINF_SURFACE_BACK, pos.x, pos.y, rClip, NULL, 0, dwFlags, nTransVal); });
 }
 
 bool Scope::DrawTile(const CVidTile& tile, POINT pos, DWORD dwFlags)
@@ -193,7 +283,15 @@ bool Scope::DrawPoly(const POINT* pPoints, int nPoints, COLORREF rgbColor, bool 
     if (m_pNext != nullptr && m_pNext->DrawPoly(pPoints, nPoints, rgbColor, bFill, dwFlags)) {
         return true;
     }
-    if (bFill || !platform::sprites::Drawing() || nPoints < 2) {
+    if (bFill) {
+        // The see-through one: a door or a container the pointer is on, drawn
+        // aside and laid over the map by CInfinity::FXBltFrom.
+        if ((dwFlags & 0x10) != 0 && platform::sprites::Drawing() && g_pChitin->cVideo.m_nBpp == 32) {
+            render::smooth_creatures::NoteTint(rgbColor & 0x00FFFFFF);
+        }
+        return false;
+    }
+    if (!platform::sprites::Drawing() || nPoints < 2) {
         return false;
     }
     std::vector<line::Point> points;
@@ -230,9 +328,34 @@ bool Scope::DrawBitmap(const CVidBitmap& bitmap, POINT pos, DWORD dwFlags)
     return m_pNext != nullptr && m_pNext->DrawBitmap(bitmap, pos, dwFlags);
 }
 
+// A drop of rain: a line on the back buffer, which is locked. The rest of them
+// (snow, blood, sparks) are dots, most in a surface of their own.
 bool Scope::DrawParticle(const CParticle& particle, POINT origin, DWORD dwFlags, int nBlobSize)
 {
-    return m_pNext != nullptr && m_pNext->DrawParticle(particle, origin, dwFlags, nBlobSize);
+    if (t_own) {
+        return false;
+    }
+    if (m_pNext != nullptr && m_pNext->DrawParticle(particle, origin, dwFlags, nBlobSize)) {
+        return true;
+    }
+    if (dwFlags != CParticle::CONNECT || !platform::sprites::Drawing() || !OnBack(origin)) {
+        return false;
+    }
+    // CParticle::Render: from where it was to where it is, seen from above. Its
+    // clip is the part of the world that starts at the surface's origin.
+    const CRect rView(m_clip.left - origin.x, m_clip.top - origin.y, m_clip.right - origin.x, m_clip.bottom - origin.y);
+    const double kUnit = 1 << CParticle::RESOLUTION_INC;
+    const auto place = [&](LONG x, LONG y, LONG z) {
+        return line::Point { origin.x - rView.left + x / kUnit, origin.y - rView.top + (y * 0.75 - z) / kUnit };
+    };
+    line::Path path;
+    line::AddLines({ place(particle.m_pos.x - particle.m_vel.x, particle.m_pos.y - particle.m_vel.y, particle.m_pos.z - particle.m_vel.z),
+                       place(particle.m_pos.x, particle.m_pos.y, particle.m_pos.z) },
+        false, &path);
+    const RECT clip = { origin.x, origin.y, origin.x + rView.Width(), origin.y + rView.Height() };
+    return Smooth(path, 1, clip, particle.m_rgbColor, [&](CVidMode* pVidMode) {
+        static_cast<CVidInf*>(pVidMode)->BKRender(const_cast<CParticle*>(&particle), rView, static_cast<USHORT>(dwFlags), static_cast<USHORT>(nBlobSize));
+    });
 }
 
 bool Scope::DrawPoints(const POINT* pPoints, int nPoints, COLORREF rgbColor)

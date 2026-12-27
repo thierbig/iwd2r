@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -24,6 +25,8 @@ namespace {
     // no usable frame in the pack.
     std::vector<pack::Cell> g_cells;
     bool g_open = false;
+    // Set while the picture that is put together is a see-through fill.
+    std::optional<uint32_t> g_tint;
     // Whether any cell was noted, a blank one too.
     bool g_noted = false;
 
@@ -107,7 +110,10 @@ void StartCreature()
     g_cells.clear();
     g_noted = false;
     g_open = pack::HasFolder();
+    g_tint.reset();
 }
+
+void NoteTint(uint32_t rgb) { g_tint = rgb; }
 
 void NoteCell(CVidCell& cell, int x, int y, DWORD dwFlags, int nTransVal, const DWORD* rgbPalette)
 {
@@ -201,6 +207,10 @@ Capture::~Capture()
         return;
     }
     if (painted) {
+        return;
+    }
+    if (g_tint) {
+        platform::sprites::WorldLayer().AddTint(m_width, m_height, m_rect, before32, after32, *g_tint);
         return;
     }
     platform::sprites::WorldLayer().Add(m_width, m_height, m_rect, before32, after32);

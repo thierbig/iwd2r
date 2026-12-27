@@ -206,13 +206,21 @@ TEST_CASE("world lines: the tint of a door lies over the finer ground", "[sprite
     cover[2 * 6 + 2] = 255;
     sprites::Layer layer(2);
     layer.AddLine(4, 4, kRect, kBefore, ground, cover, 0x00808080);
-    const auto tinted = [](uint32_t rgb) { return ((rgb >> 1) & 0x007F7F7F) + 0x00102050; };
+    // Its share is its brightness, 90 of 255; black and white are left alone.
+    const uint32_t blue = 0x002840A8;
+    ground[8] = 0;
+    const auto tinted = [&](uint32_t rgb) {
+        const auto part = [&](int shift) { return (((blue >> shift & 0xFF) * 90 + (rgb >> shift & 0xFF) * 165) >> 8) << shift; };
+        return rgb == 0 ? 0 : part(16) | part(8) | part(0);
+    };
     std::vector<uint32_t> after;
     for (const uint32_t rgb : ground)
         after.push_back(tinted(rgb));
-    layer.Add(4, 4, kRect, ground, after);
+    layer.AddTint(4, 4, kRect, ground, after, blue);
     const std::vector<uint32_t> frame = FrameWith(after);
     layer.Compose(frame.data(), 4, 4, 4, { Whole(4, 4, 2.0f) }, 8, 8, nullptr, RECT {});
     CHECK(At(layer.Result(), 2, 2) == (0xFF000000u | tinted(0x00808080)));
     CHECK(At(layer.Result(), 3, 3) == (0xFF000000u | tinted(G)));
+    // Nothing finer was there: the frame shows it.
+    CHECK(At(layer.Result(), 0, 0) == 0);
 }
