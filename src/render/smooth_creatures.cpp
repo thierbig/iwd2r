@@ -13,11 +13,13 @@
 #include "CVidCell.h"
 #include "CVidInf.h"
 #include "CVidPalette.h"
+#include "platform/frame_times.h"
 #include "platform/sprite_layer.h"
 
 namespace render::smooth_creatures {
 
 namespace pack = platform::creature_pack;
+namespace times = platform::frame_times;
 
 namespace {
 
@@ -120,6 +122,7 @@ void NoteCell(CVidCell& cell, int x, int y, DWORD dwFlags, int nTransVal, const 
     if (!platform::sprites::Drawing() || !g_open) {
         return;
     }
+    const times::Scope timed(times::Part::Note);
     g_noted = Note(cell, x, y, dwFlags, nTransVal, rgbPalette);
     if (!g_noted) {
         g_cells.clear();
@@ -238,9 +241,17 @@ bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* 
         }
     };
 
-    std::vector<pack::Paint> coarse = pack::Coarse(m_cells, left, top, w, h);
-    mirror(&coarse, w, h);
-    const std::vector<uint8_t> visible = pack::Visible(coarse, before, *after, w, h);
+    std::vector<pack::Paint> coarse;
+    {
+        const times::Scope timed(times::Part::Coarse);
+        coarse = pack::Coarse(m_cells, left, top, w, h);
+        mirror(&coarse, w, h);
+    }
+    std::vector<uint8_t> visible;
+    {
+        const times::Scope timed(times::Part::Visible);
+        visible = pack::Visible(coarse, before, *after, w, h);
+    }
     if (visible.empty()) {
         return false;
     }
@@ -249,8 +260,13 @@ bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* 
     }
     const bool direct = platform::sprites::Direct();
     const int factor = direct ? 1 : layer.Factor();
-    std::vector<pack::Paint> fine = pack::Fine(m_cells, factor, left, top, w, h);
-    mirror(&fine, w * factor, h * factor);
+    std::vector<pack::Paint> fine;
+    {
+        const times::Scope timed(times::Part::Fine);
+        fine = pack::Fine(m_cells, factor, left, top, w, h);
+        mirror(&fine, w * factor, h * factor);
+    }
+    const times::Scope timed(times::Part::Layer);
     if (direct) {
         platform::sprites::Layer::AveragePainted(w, h, before, after, visible, fine);
     } else {
@@ -261,6 +277,7 @@ bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* 
 
 void Capture::Write(const std::vector<uint32_t>& pixels)
 {
+    const times::Scope timed(times::Part::Layer);
     DDSURFACEDESC ddsd;
     if (m_pBack->Lock(&m_rect, &ddsd, DDLOCK_WAIT, NULL) != DD_OK) {
         return;
@@ -275,6 +292,7 @@ void Capture::Write(const std::vector<uint32_t>& pixels)
 
 bool Capture::Read(std::vector<DWORD>* pixels)
 {
+    const times::Scope timed(times::Part::Read);
     DDSURFACEDESC ddsd;
     if (m_pBack->Lock(&m_rect, &ddsd, DDLOCK_WAIT | DDLOCK_READONLY, NULL) != DD_OK) {
         return false;

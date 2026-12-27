@@ -7,6 +7,7 @@
 #include <mutex>
 #include <utility>
 
+#include "platform/frame_times.h"
 #include "platform/map_layer.h"
 #include "platform/present.h"
 #include "platform/present_backend.h"
@@ -107,6 +108,7 @@ namespace {
     // creatures where they show, for the presenter.
     void Upload(present::Backend& b, const View& view, int f, bool layers)
     {
+        const frame_times::Scope timed(frame_times::Part::Picture);
         const int w = view.part.right - view.part.left;
         const int h = view.part.bottom - view.part.top;
         int pitch = 0;
@@ -137,6 +139,7 @@ namespace {
     void ComposeOver(const Kept& kept, const std::vector<text::Placement>& placed, const uint32_t* frame, int width, int height, int pitch,
         int outW, int outH, const text::Overlay* over, const RECT& overDrawn)
     {
+        const frame_times::Scope timed(frame_times::Part::Compose);
         const RECT whole = { 0, 0, outW, outH };
         const bool resized = g_over.width != outW || g_over.height != outH;
         if (resized) {
@@ -232,6 +235,7 @@ double Snapped(double left, double zoom, double s)
 
 void Put(const View& view, uint32_t* frame, int pitch)
 {
+    const frame_times::Scope timed(frame_times::Part::Put);
     const int w = view.frame.right - view.frame.left;
     const int h = view.frame.bottom - view.frame.top;
     if (w <= 0 || h <= 0 || view.world == nullptr)

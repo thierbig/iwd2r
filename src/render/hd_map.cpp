@@ -19,6 +19,7 @@
 #include "CVisibility.h"
 #include "platform/area_pack.h"
 #include "platform/ddraw_shim.h"
+#include "platform/frame_times.h"
 #include "platform/map_layer.h"
 #include "platform/sprite_layer.h"
 #ifdef IWD2R_IWD2EE
@@ -234,6 +235,7 @@ void EndTiles(CInfinity& view, CVidMode* pVidMode, CVisibilityMap& map)
     if (g_skip || !platform::map_layer::Drawing()) {
         return;
     }
+    const platform::frame_times::Scope timed(platform::frame_times::Part::Map);
     platform::map_layer::Layer& layer = platform::map_layer::World();
     IDirectDrawSurface* const pBack = pVidMode->pSurfaces[CVIDINF_SURFACE_BACK];
     const bool direct = platform::sprites::Direct();
