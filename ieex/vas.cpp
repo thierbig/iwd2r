@@ -1116,8 +1116,11 @@ bool Vas::object_byte(Region& r, std::uint32_t off, std::uint8_t* rd, const std:
     }
     if (!r.cls) {
         if (off >= r.flat_size) {
-            log_.note(r.flat_size ? "flat-overrun" : "pointee-untyped", r.name,
-                "access past the bytes the pointee type proves are there; reads zero", site ? site() : "");
+            // (IEex_ReadByte reads a whole dword and keeps one byte of it: at
+            // the last byte of a file the other three are nobody's.)
+            if (wr || !r.flat_size || off >= r.flat_size + 3)
+                log_.note(r.flat_size ? "flat-overrun" : "pointee-untyped", r.name,
+                    "access past the bytes the pointee type proves are there; reads zero", site ? site() : "");
             if (rd)
                 *rd = 0;
             return false;
