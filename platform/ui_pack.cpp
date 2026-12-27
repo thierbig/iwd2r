@@ -49,8 +49,10 @@ namespace {
         std::list<Key> order; // the last used first
         size_t bytes = 0;
         int reads = 0;
-        std::atomic<bool> available { false };
     };
+
+    // Apart from State: asked at every draw, with a pack or without.
+    std::atomic<bool> g_available = false;
 
     State& S()
     {
@@ -161,7 +163,7 @@ bool SetFolder(const std::string& folder)
     s.order.clear();
     s.bytes = 0;
     s.reads = 0;
-    s.available = false;
+    g_available = false;
     if (folder.empty())
         return true;
     std::error_code failed;
@@ -175,11 +177,11 @@ bool SetFolder(const std::string& folder)
         else if (file.compare(file.size() - 4, 4, ".HDB") == 0)
             s.files[{ Kind::Cell, name }] = at->path();
     }
-    s.available = !s.files.empty();
-    return s.available;
+    g_available = !s.files.empty();
+    return g_available;
 }
 
-bool Available() { return S().available; }
+bool Available() { return g_available; }
 
 bool Has(Kind kind, const std::string& name)
 {

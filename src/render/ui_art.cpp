@@ -558,12 +558,17 @@ Cell::~Cell()
 
 Pointer::Pointer()
 {
+    if (!platform::ui_pack::Available())
+        return;
     t_pointer = true;
-    if (platform::ui_pack::Available())
-        platform::ui_layer::Frame().ClearPointer();
+    platform::ui_layer::Frame().ClearPointer();
 }
 
-Pointer::~Pointer() { t_pointer = false; }
+Pointer::~Pointer()
+{
+    if (platform::ui_pack::Available())
+        t_pointer = false;
+}
 
 void FxPrepared(const RECT& rFx, const POINT& pt, const RECT& rClip, DWORD dwFlags)
 {
@@ -603,6 +608,10 @@ void AreaBegins(const RECT& rPanels)
     layer.ForgetBlack({ rPanels.right, rPanels.top, INT_MAX, rPanels.bottom });
 }
 
-void AreaEnds() { t_area = false; }
+void AreaEnds()
+{
+    if (platform::ui_pack::Available())
+        t_area = false;
+}
 
 }
