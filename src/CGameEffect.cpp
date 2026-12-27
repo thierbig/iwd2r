@@ -1837,7 +1837,10 @@ static CString IcewindMisc_GetResRefName5864F0(const CResRef& res)
         g_pBaldurChitin->GetTlkTable().Fetch(cItem.GetIdentifiedName(), strRes);
         sName = strRes.szText;
     } else if (g_pBaldurChitin->cDimm.m_cKeyTable.FindKey(res, 1006, FALSE)) {
-        // NOTE: Inlined CSpell::CSpell.
+        // NOTE: The exe builds a temp CResRef copy inline (copy ctor 0x78A960,
+        // operator= 0x78AD40) and calls CSpell::CSpell out-of-line at 0x4699F0
+        // (thiscall, args &copy, 1, 1) at 0x5866AD; the inlined ~CSpell at
+        // 0x5866FA..0x586747 cancels/releases the requested res.
         CSpell cSpell(res);
         g_pBaldurChitin->GetTlkTable().Fetch(cSpell.GetGenericName(), strRes);
         sName = strRes.szText;
