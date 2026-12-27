@@ -26,13 +26,6 @@ SETS = {
     'draw-3': {'seed': 7, 'set': {'this.m_bFlash': 1}},
     'draw-4': {'seed': 10, 'set': {'this.m_bFlash': 1}},
     'draw-5': {'seed': 13, 'set': {'this.m_bFlash': 1}},
-    'flash-memorize': {'seed': 0, 'set': {
-        'this.m_bFlash': 1,
-        'this.m_bFlashMemorize': 1,
-        'this.m_pFlashCurrentSpell': 1,
-        'this.m_pFlashMemorizeSourceSpell': 1,
-        'this.m_pFlashMemorizeDestSpell': 1,
-    }},
 }
 
 
