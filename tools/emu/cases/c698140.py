@@ -37,6 +37,18 @@ import world
 
 CASE = world.case(0x698140, 379, 'CUIControlButtonWorldDeathLoad', 'CUIControlButtonWorldDeathLoad::OnLButtonClick')
 
+SETS = {
+    'draw-0': {'seed': 6},
+    'draw-1': {'seed': 0},
+    'draw-2': {'seed': 10},
+    'world-null': {'seed': 6, 'set': {'chitin.m_pEngineWorld': 0}},
+    'game-null': {'seed': 6, 'set': {'chitin.m_pObjectGame': 0}},
+    'load-null': {'seed': 6, 'set': {'chitin.m_pEngineLoad': 0}},
+    'mp-open': {'seed': 6,
+                'set': {'chitin.cNetwork.m_bConnectionEstablished': 1,
+                        'chitin.m_pObjectGame.m_multiplayerSettings.m_bArbitrationLockStatus': 0}},
+}
+
 
 def build(side, inp, pe, addrs, ctx):
     return world.build(CASE, side, inp, pe, addrs, ctx)
