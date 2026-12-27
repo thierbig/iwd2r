@@ -123,6 +123,17 @@ One more block has no address: `CGameEffect::CheckSave`. IWD2EE keeps flags of i
 
 IWD2EE has companions to recruit, some of them goblins, trolls or fiends. The original knows only the races a character is made of and stops with an assertion on the character record of any other. With IWD2EE, `B3RACE.2DA` gives the name and the favoured class of the others (`0x544DFA`, `0x7645A9`), they may take levels in every class their alignment allows (`0x5E8CE1`), and a level-up and the inventory leave a creature's animation as it is (`0x5E676C`, `0x62EFA1`). Whoever joins gets the action bar of its class and is saved with the party, whoever leaves is not (`0x72958F`, `0x7295F7`). The scripts of the slots SPECIAL_1 and TEAM are saved too (`0x71DB62`, `0x71DBB3`).
 
+### Rules the mod keeps in its input listeners
+
+IEex calls some of its Lua on every key and every frame of the input. iwd2r asks for the same results where the engine needs them:
+
+- The words for a creature's condition in its tool tip. IWD2EE's texts have tokens there (`EXHPSTATE1` to `5`), so without this the tool tip shows no condition at all; a party member with Deathwatch sees hit points (`0x706720`).
+- Tab lists the spells on the creature under the pointer for a party with Arcane Sight (`0x68BBC7`), and shows a tool tip wherever the pointer is (`0x687AFB`, `0x68BC16`).
+- Character creation: the skill points and feats of the race as the installer set them (`0x60C700`, `0x60CA10`), the animation IWD2EE uses instead of four of the original's (`0x611AF0`), and the effects of the feats chosen (`FE_<feat>_<level>`, `0x614EF0`), which a level-up already had.
+- A `UseItem` order stops when the slot no longer has the item it was given with (`0x728F80`).
+
+Not there yet: IWD2EE's way to set the ability scores (roll, store, recall, reallocate). Character creation still hands out the original's points.
+
 ### Lines of Lua in scripts and dialogs
 
 IWD2EE's scripts and dialogs call its Lua in two ways: the action 326, `IEex_Lua("...")`, and the trigger 0x40F9, `IEex_LuaTrigger("return ...")`. The final release does so in about 1,500 places: banters between companions, the wishes of Wish, the Soul Gem, party AI, area spells of enemies, disarmed traps. No other action, trigger or object of its scripts and dialogs is new. They work as in IEex: the line runs in the Lua state of the calling thread, `IEex_Lua_ActorID` is the number of the object whose script it is, the action is done after it, and an action of a dialog's reply takes its turn among the others. A line that fails is logged once (`lua-error` or `lua-syntax`, "script line: ..."); the action then counts as done and the trigger as false.

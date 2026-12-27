@@ -6790,6 +6790,9 @@ void CGameSprite::SetCharacterToolTip(CUIControlBase* pControl)
                 sHitPoints);
         }
     } else {
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x706720, "IEex_Key_State.lua:1487", iwd2ee::SetConditionTexts());
+#endif
         BOOLEAN bReturn = FALSE;
         STR_RES strRes;
         if ((m_baseStats.m_flags & 0x1000) == 0) {
@@ -15035,6 +15038,11 @@ SHORT CGameSprite::ExecuteAction()
         SetCurrAction(GetNextAction(m_aiAction));
     }
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x728F80, "IEex_Key_State.lua:1696", iwd2ee::IsUsedItemGone(this))) {
+        m_curAction.m_actionID = 0;
+    }
+#endif
     // NOTE: The original dispatches through the byte table 0x72B520 (ids 0
     // to 0x142) and the jump table 0x72B348; ids above 0x142 and those the
     // table sends to its case 0x75 go to `CGameAIBase::ExecuteAction`. The

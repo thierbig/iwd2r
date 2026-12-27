@@ -643,6 +643,9 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                 CGameArea* pArea = pGame->GetVisibleArea();
                 const CPoint& ptPointer = g_pChitin->m_ptPointer;
                 if (pArea->m_iPicked != CGameObjectArray::INVALID_INDEX
+#ifdef IWD2R_IWD2EE
+                    || IWD2EE_SEAM_TEST(0x687AFB, "IEex_Gui_Patch.lua:951", true)
+#endif
                     || ptPointer.x < pArea->GetInfinity()->GetScreenView().left
                     || ptPointer.x >= pArea->GetInfinity()->GetScreenView().right
                     || ptPointer.y < pArea->GetInfinity()->GetScreenView().top
@@ -1416,9 +1419,15 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                     }
                 }
             } else {
+#ifdef IWD2R_IWD2EE
+                IWD2EE_SEAM(0x68BBC7, "IEex_Key_State.lua:1524", iwd2ee::ListActiveSpells());
+#endif
                 CGameArea* pArea = pGame->GetVisibleArea();
                 const CPoint& ptPointer = g_pChitin->m_ptPointer;
                 if (pArea->m_iPicked != CGameObjectArray::INVALID_INDEX
+#ifdef IWD2R_IWD2EE
+                    || IWD2EE_SEAM_TEST(0x68BC16, "IEex_Gui_Patch.lua:952", true)
+#endif
                     || ptPointer.x < pArea->GetInfinity()->GetScreenView().left
                     || ptPointer.x >= pArea->GetInfinity()->GetScreenView().right
                     || ptPointer.y < pArea->GetInfinity()->GetScreenView().top

@@ -183,6 +183,53 @@ void GetOtherRace(BYTE nRace, STRREF* pName, INT* pClass)
     }
 }
 
+INT GetRacePoints(CGameSprite* pSprite, bool bFeats)
+{
+    Addr nPoints = 0;
+    Call(
+        kAsync, "iwd2r_RacePoints",
+        [&](Runtime&, std::vector<Addr>& a) {
+            a.push_back(static_cast<Addr>(pSprite->m_startTypeAI.m_nRace * 0x10000 + pSprite->m_startTypeAI.m_nSubRace));
+            a.push_back(bFeats ? 1 : 0);
+        },
+        &nPoints);
+    return static_cast<INT>(nPoints);
+}
+
+USHORT GetNewAnimation(USHORT nAnimation)
+{
+    Addr nResult = nAnimation;
+    Call(
+        kAsync, "iwd2r_NewAnimation", [&](Runtime&, std::vector<Addr>& a) { a.push_back(nAnimation); }, &nResult);
+    return nResult != 0 ? static_cast<USHORT>(nResult) : nAnimation;
+}
+
+void OnCharacterMade(CGameSprite* pSprite)
+{
+    Call(kAsync, "iwd2r_OnCharacterMade",
+        [&](Runtime& r, std::vector<Addr>& a) { a.push_back(ViewOf(r, pSprite)); });
+}
+
+bool IsUsedItemGone(CGameSprite* pSprite)
+{
+    Addr bGone = 0;
+    return pSprite->m_curAction.m_actionID == 34
+        && Call(
+            kThisThread, "iwd2r_IsUsedItemGone",
+            [&](Runtime& r, std::vector<Addr>& a) { a.push_back(ViewOf(r, pSprite)); }, &bGone)
+        && bGone != 0;
+}
+
+void SetConditionTexts()
+{
+    Call(kAsync, "IEex_DeathwatchListener", [](Runtime&, std::vector<Addr>&) {});
+}
+
+void ListActiveSpells()
+{
+    Call(kAsync, "IEex_ArcaneSightListener", [](Runtime&, std::vector<Addr>& a) { a.push_back(VK_TAB); });
+}
+
 void PrepareJoin(CGameSprite* pSprite)
 {
     for (int& nButton : pSprite->field_3D14) {

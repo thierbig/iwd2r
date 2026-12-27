@@ -198,6 +198,21 @@ void GetOtherRace(BYTE nRace, STRREF* pName, INT* pClass);
 // The action bar of a creature that joins, and its place among those that
 // are saved with the party.
 void PrepareJoin(CGameSprite* pSprite);
+// A new character: the skill points or feats its race gets besides the
+// original's, the animation in place of one IWD2EE does not use, and the
+// effects of the feats chosen.
+INT GetRacePoints(CGameSprite* pSprite, bool bFeats);
+USHORT GetNewAnimation(USHORT nAnimation);
+void OnCharacterMade(CGameSprite* pSprite);
+// The tool tip's words for a creature's condition: IWD2EE's texts take them
+// from tokens (hit points for a party with Deathwatch).
+void SetConditionTexts();
+// The spells on the creature under the pointer, for a party with Arcane
+// Sight.
+void ListActiveSpells();
+// The slot of a party member's UseItem no longer has the item it was ordered
+// with.
+bool IsUsedItemGone(CGameSprite* pSprite);
 // The class's look can be put on it.
 constexpr bool IsCharacterAnimation(WORD nAnimation) { return nAnimation >= 0x6000 && nAnimation <= 0x6313; }
 
