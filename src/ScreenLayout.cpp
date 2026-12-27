@@ -422,6 +422,8 @@ namespace {
         std::mutex mutex;
         std::vector<RECT> rects;
     };
+    // How many there are, asked first: nearly always none.
+    std::atomic<size_t> s_standing { 0 };
     // Never destroyed: the game thread may ask when the process ends.
     Standing& TheStanding()
     {
@@ -473,11 +475,15 @@ RECT FloatingPanel()
 void SetStandingRects(std::vector<RECT> rects)
 {
     const std::lock_guard<std::mutex> lock(TheStanding().mutex);
+    s_standing = rects.size();
     TheStanding().rects = std::move(rects);
 }
 
 std::vector<RECT> StandingRects()
 {
+    if (s_standing == 0) {
+        return {};
+    }
     const std::lock_guard<std::mutex> lock(TheStanding().mutex);
     return TheStanding().rects;
 }
@@ -488,7 +494,7 @@ bool IsOnWorldPanels(const RECT& view, POINT pt)
     if (on(FloatingPanel())) {
         return true;
     }
-    {
+    if (s_standing != 0) {
         const std::lock_guard<std::mutex> lock(TheStanding().mutex);
         const std::vector<RECT>& rects = TheStanding().rects;
         if (std::any_of(rects.begin(), rects.end(), on)) {
