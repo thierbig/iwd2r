@@ -554,6 +554,40 @@ TEST_CASE("creature render: the earlier Renders keep red in a yellow tint", "[re
     }
 }
 
+// A pulsing colour effect (opcode 9, 0x4A6E90) starts from an address
+// (0x7BEF00). In a 64-bit build the low half of the address may have its top
+// bit set: the townsman is drawn the same with it and without it.
+TEST_CASE("creature render: a colour pulse does not depend on the top bit of an address", "[render][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    RenderScope scope;
+    REQUIRE(scope.Ok());
+    BYTE colors[16] = {};
+    std::unique_ptr<CGameAnimationType> pAnimation(CGameAnimationType::SetAnimationType(0x4400, colors, 0));
+    auto* pTownsman = dynamic_cast<CGameAnimationTypeTownStatic*>(pAnimation.get());
+    REQUIRE(pTownsman != nullptr);
+    pTownsman->SetColorEffectAll(1, RGB(255, 0, 0), 30);
+    for (DWORD nBase : { 0x152AB258u, 0x152AB267u, 0x152AB276u }) {
+        CRect rBounds;
+        pTownsman->m_g1VidCellBase.m_cPalette.m_nAUCounterBase = static_cast<int>(nBase);
+        const Drawn low = Render(scope, pTownsman, CPoint(320, 300), FALSE, RGB(255, 255, 255), rBounds, "");
+        const std::vector<DWORD> lowPixels = scope.Back();
+        REQUIRE(low.changed > 50);
+        pTownsman->m_g1VidCellBase.m_cPalette.m_nAUCounterBase = static_cast<int>(nBase | 0x80000000u);
+        Render(scope, pTownsman, CPoint(320, 300), FALSE, RGB(255, 255, 255), rBounds, "");
+        const std::vector<DWORD> highPixels = scope.Back();
+        size_t differ = 0;
+        for (size_t i = 0; i < lowPixels.size(); i++) {
+            differ += lowPixels[i] != highPixels[i];
+        }
+        INFO("base " << nBase << ": drawn " << low.changed << ", different " << differ);
+        CHECK(differ == 0);
+    }
+}
+
 namespace {
 
 // A new game in AR1000 with its party member, the area explored and
