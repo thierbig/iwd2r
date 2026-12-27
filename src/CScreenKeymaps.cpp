@@ -1041,7 +1041,12 @@ void CScreenKeymaps::OnDefaultButtonClick()
     }
 #endif
     if (m_nSelectedKeymapIndex >= 0) {
-        BYTE nKey = g_pBaldurChitin->GetObjectGame()->sub_5A9830(CScreenKeymaps::dword_8B3FE0[m_nPage][m_nSelectedKeymapIndex]);
+        // NOTE: The original zero-extends only the low word of the table entry
+        // (0x63ADC1 xor eax,eax; 0x63ADC3 mov ax,WORD PTR [edx*4+0x8b3fe0]),
+        // so a -1 entry reaches sub_5A9830 as 0xFFFF; its callee re-reads the
+        // argument as a signed WORD (0x5A9831 mov si,[esp+0x8], bounds 0/0x174)
+        // and asserts on it (line 7779).
+        BYTE nKey = g_pBaldurChitin->GetObjectGame()->sub_5A9830((WORD)CScreenKeymaps::dword_8B3FE0[m_nPage][m_nSelectedKeymapIndex]);
         if (nKey != 0) {
             HandleKeyDown(nKey);
         } else {
