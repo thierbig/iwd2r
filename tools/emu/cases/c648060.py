@@ -1,8 +1,11 @@
 """0x648060 CUIControlButtonMoviesDone::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 7 of the 13
-basic blocks of the original.
-No set reaches the assertions at 0x648071, 0x648093, 0x6480D6.
+6 sets: the 3 seed draws plus three NULL-guard fires -- NULL
+m_pEngineMovies (assert 648071, line 1170), NULL CScreenMovies::m_pMovies
+(assert 648093, line 941, StopMovies inlined by the exe), NULL
+m_pEngineOptions (assert 6480d6, line 838, OnDoneButtonClick inlined).
+Together they reach 10 of the 13 basic blocks; the unreached 648086,
+6480a9, 6480eb are the add esp tails behind the noreturn UtilAsserts.
 """
 import world
 
@@ -12,6 +15,13 @@ SETS = {
     'draw-0': {'seed': 0},
     'draw-1': {'seed': 1},
     'draw-2': {'seed': 2},
+    # NULL m_pEngineMovies -> the UTIL_ASSERT at 648071 (line 1170).
+    'assert-null-movies': {'seed': 0, 'set': {'chitin.m_pEngineMovies': 0}},
+    # NULL m_pMovies -> the UTIL_ASSERT at 648093 (line 941, StopMovies).
+    'assert-null-mpmovies': {'seed': 0, 'set': {
+        'chitin.m_pEngineMovies.m_pMovies': 0}},
+    # NULL m_pEngineOptions -> the UTIL_ASSERT at 6480d6 (line 838).
+    'assert-null-options': {'seed': 0, 'set': {'chitin.m_pEngineOptions': 0}},
 }
 
 
