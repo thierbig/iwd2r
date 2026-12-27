@@ -85,6 +85,8 @@ namespace {
         return g_shown;
     }
 
+    bool LayersOn() { return (sprites::Enabled() || map_layer::Enabled()) && sprites::WorldLayer().Factor() > 1; }
+
     // How many pixels a world pixel gets along each axis of the picture, of
     // the layers' factor: as few as show all the output has room for at s
     // output pixels per world pixel.
@@ -204,6 +206,11 @@ namespace {
 
 }
 
+bool Coarse(double zoom)
+{
+    return LayersOn() && Detail(sprites::WorldLayer().Factor(), zoom * OutputScale()) == 1;
+}
+
 double Snapped(double left, double zoom, double s)
 {
     const double step = zoom * s;
@@ -280,14 +287,14 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
     const double sx = view.zoom * world->sx;
     const double sy = view.zoom * world->sy;
     const bool even = Whole(sx) && Whole(sy);
-    const bool layers = (sprites::Enabled() || map_layer::Enabled()) && sprites::WorldLayer().Factor() > 1;
+    const bool layers = !view.direct && LayersOn();
     // The classic presenter has no sharp filter: twice as large and then
     // smoothed looks the same.
     const bool classic = !b.Filters();
     int f = 1;
     if (layers)
         f = Detail(sprites::WorldLayer().Factor(), std::max(sx, sy));
-    else if (sx > 1.0001 && classic && !even)
+    else if (sx > 1.0001 && classic && !even && !view.direct)
         f = 2;
     present::Filter filter = b.chosen == present::Filter::Smooth ? present::Filter::Smooth : b.chosen == present::Filter::Nearest && even ? present::Filter::Nearest
                                                                                                                                           : present::Filter::Sharp;
@@ -300,6 +307,8 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
     } else {
         b.UploadWorld(view.world + static_cast<ptrdiff_t>(view.part.top) * view.pitch + view.part.left, pw, ph, view.pitch * 4);
     }
+    if (view.direct)
+        filter = present::Filter::Smooth;
     if (std::fabs(sx / f - 1) < 1e-4 && std::fabs(sy / f - 1) < 1e-4)
         filter = present::Filter::Nearest;
 

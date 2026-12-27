@@ -701,6 +701,7 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     render::text_capture::SetCovered({});
     g_picture = {};
     g_picture.world = true;
+    platform::sprites::SetDirect(platform::world_view::Coarse(Zoom(infinity)));
     m_pBack = pVidMode->pSurfaces[CVIDINF_SURFACE_BACK];
     pVidMode->pSurfaces[CVIDINF_SURFACE_BACK] = pWorld;
 }
@@ -726,6 +727,8 @@ Frame::~Frame()
         g_picture.zoom = g.zoom;
         view.frame = g.frame;
     }
+    view.direct = platform::sprites::Direct();
+    platform::sprites::SetDirect(false);
     view.part = infinity.rViewPort;
     view.panels = iwd2r::CurrentWorldPanels().cover;
     view.zoom = g_picture.zoom;

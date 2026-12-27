@@ -170,6 +170,43 @@ bool Layer::Knows(const area_pack::Tile& tile) const
     return known != m_lit.end() && !known->second.drawn.empty();
 }
 
+Layer::Lit* Layer::Entry(const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile)
+{
+    if (drawn == nullptr && !Knows(*tile))
+        return nullptr;
+    Lit& lit = m_lit[tile.get()];
+    if (lit.drawn.empty()) {
+        lit.drawn.assign(drawn, drawn + static_cast<size_t>(area_pack::kTile) * static_cast<size_t>(area_pack::kTile));
+        for (uint32_t& colour : lit.drawn)
+            colour &= kRgb;
+    }
+    if (lit.tile == nullptr)
+        lit.tile = std::move(tile);
+    lit.frame = m_frame;
+    return &lit;
+}
+
+void Layer::Lay(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, uint32_t* frame, int pitchPixels)
+{
+    const int side = area_pack::kTile;
+    const RECT rect = Cut({ x, y, x + side, y + side }, clip);
+    if (IsEmpty(rect) || m_factor == 0 || tile == nullptr || tile->factor != m_factor)
+        return;
+    Lit* const lit = Entry(drawn, std::move(tile));
+    if (lit == nullptr)
+        return;
+    const std::vector<uint32_t>& averaged = Averaged(*lit, 1);
+    const size_t count = static_cast<size_t>(rect.right - rect.left);
+    for (LONG fy = rect.top; fy < rect.bottom; fy++) {
+        const size_t at = static_cast<size_t>(fy - y) * static_cast<size_t>(side) + static_cast<size_t>(rect.left - x);
+        const uint32_t* const want = lit->drawn.data() + at;
+        const uint32_t* const from = averaged.data() + at;
+        uint32_t* const have = frame + static_cast<ptrdiff_t>(fy) * pitchPixels + rect.left;
+        for (size_t i = 0; i < count; i++)
+            have[i] = (have[i] & kRgb) == want[i] ? from[i] & kRgb : have[i];
+    }
+}
+
 void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, const uint32_t* frame, int pitchPixels)
 {
     const int side = area_pack::kTile;
@@ -177,29 +214,21 @@ void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shar
     const RECT rect = Cut(Cut({ x, y, x + side, y + side }, clip), whole);
     if (IsEmpty(rect) || m_factor == 0 || tile == nullptr || tile->factor != m_factor || m_cells.size() >= 0xFFFF)
         return;
-    Lit& lit = m_lit[tile.get()];
-    if (lit.drawn.empty()) {
-        if (drawn == nullptr)
-            return;
-        lit.drawn.assign(drawn, drawn + static_cast<size_t>(side) * static_cast<size_t>(side));
-        for (uint32_t& colour : lit.drawn)
-            colour &= kRgb;
-    }
-    if (lit.tile == nullptr)
-        lit.tile = std::move(tile);
-    lit.frame = m_frame;
+    Lit* const lit = Entry(drawn, std::move(tile));
+    if (lit == nullptr)
+        return;
     const uint16_t id = static_cast<uint16_t>(m_cells.size() + 1);
     const size_t count = static_cast<size_t>(rect.right - rect.left);
     for (LONG fy = rect.top; fy < rect.bottom; fy++) {
         const uint32_t* const have = frame + static_cast<size_t>(fy) * static_cast<size_t>(pitchPixels) + static_cast<size_t>(rect.left);
-        const uint32_t* const want = lit.drawn.data() + static_cast<size_t>(fy - y) * static_cast<size_t>(side) + static_cast<size_t>(rect.left - x);
+        const uint32_t* const want = lit->drawn.data() + static_cast<size_t>(fy - y) * static_cast<size_t>(side) + static_cast<size_t>(rect.left - x);
         const size_t row = static_cast<size_t>(fy) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left);
         std::fill_n(m_ids.data() + row, count, id);
         uint32_t* const expected = m_expected.data() + row;
         for (size_t i = 0; i < count; i++)
             expected[i] = (have[i] & kRgb) == want[i] ? want[i] : kNever;
     }
-    m_cells.push_back({ x, y, rect, &lit });
+    m_cells.push_back({ x, y, rect, lit });
 }
 
 bool Layer::Under(int fx, int fy, uint32_t colour, uint32_t* fine) const

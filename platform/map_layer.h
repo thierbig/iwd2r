@@ -46,6 +46,12 @@ public:
     // while the light and the view stay: null where Knows says so. frame is
     // the frame with the tiles down.
     void Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, const uint32_t* frame, int pitchPixels);
+    // Add for a frame that shows no more than one pixel a frame pixel
+    // (sprites::Direct): the averages of the tile's finer pixels go into the
+    // frame itself, where it holds the engine's colours. BeginFrame(0, 0, light)
+    // comes first.
+    void Lay(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, uint32_t* frame, int pitchPixels);
+    // Whether the engine's colours of a tile are kept.
     bool Knows(const area_pack::Tile& tile) const;
     bool Empty() const { return m_cells.empty(); }
 
@@ -81,6 +87,8 @@ private:
         RECT rect {};
         Lit* lit = nullptr;
     };
+    // The tile's entry with the engine's colours in it; null without them.
+    Lit* Entry(const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile);
     const std::vector<uint32_t>& LitPixels(Lit& lit) const;
     const std::vector<uint32_t>& Averaged(Lit& lit, int detail) const;
 

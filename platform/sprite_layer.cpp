@@ -19,6 +19,7 @@ namespace {
     std::atomic<bool> g_enabled { false };
     std::atomic<std::thread::id> g_thread; // the last to call SetEnabled
     std::atomic<int> g_pauses { 0 };
+    std::atomic<bool> g_direct { false };
 
     uint32_t Half(uint32_t rgb) { return (rgb >> 1) & 0x007F7F7F; }
 
@@ -310,6 +311,30 @@ void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixe
     }
 }
 
+void Layer::Average(int factor, int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after)
+{
+    static Layer one;
+    if (one.m_factor != factor)
+        one.SetFactor(factor);
+    one.BeginFrame();
+    one.Add(w, h, { 0, 0, w, h }, before, *after);
+    std::vector<uint32_t> out(after->size());
+    one.Picture(after->data(), w, h, w, { 0, 0, w, h }, 1, out.data());
+    after->swap(out);
+}
+
+void Layer::AveragePainted(int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after,
+    const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine)
+{
+    const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    if (before.size() < count || after->size() < count || visible.size() < count || fine.size() < count)
+        return;
+    for (size_t i = 0; i < count; i++) {
+        if (visible[i] == 1)
+            (*after)[i] = fine[i].Over(before[i] & kRgb);
+    }
+}
+
 bool Layer::Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,
     int outW, int outH, const text::Overlay* text, const RECT& textDrawn)
 {
@@ -374,6 +399,9 @@ bool Enabled() { return g_enabled; }
 bool Drawing() { return g_enabled && g_thread.load() == std::this_thread::get_id() && !Paused(); }
 
 bool Paused() { return g_pauses != 0; }
+
+void SetDirect(bool direct) { g_direct = direct; }
+bool Direct() { return g_direct; }
 
 Pause::Pause() { g_pauses++; }
 Pause::~Pause() { g_pauses--; }
