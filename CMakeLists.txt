@@ -171,6 +171,7 @@ if(IWD2R_IWD2EE)
         "${PROJECT_SOURCE_DIR}/ieex/engine_script.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_common.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_fog.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_indicators.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_levelup.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_options.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_quickloot.cpp"

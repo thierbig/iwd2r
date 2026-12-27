@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
 
 #include "CBaldurChitin.h"
 #include "CBaldurEngine.h"
@@ -419,6 +420,7 @@ bool OnAddSummonToLimit(CGameEffect* pEffect, CGameSprite* pSummoner, CGameSprit
 
 void OnSetCurrAction(CGameSprite* pSprite)
 {
+    NoteOrder(*pSprite);
     Call(kThisThread, "IEex_Extern_CGameSprite_SetCurrAction",
         [&](Runtime& r, std::vector<Addr>& a) { a.push_back(ViewOf(r, pSprite) + 0x476); });
 }

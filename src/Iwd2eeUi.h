@@ -163,6 +163,13 @@ void DrawFog(CGameArea& area, CVidMode* pVidMode, INT nSurface);
 // A text over a head is drawn after the fog, not now.
 bool TextWaitsForFog(const CGameObject& text);
 
+// What each character is doing, over the portraits. An order just given; every
+// tick; before the panels are drawn, and after the world is.
+void NoteOrder(const CGameSprite& sprite);
+void LookAtOrders();
+void PlaceIndicators(CScreenWorld* pWorld);
+void DrawIndicators(CVidMode* pVidMode);
+
 // The level-up: how many of the levels the experience is enough for.
 
 void SetChooseLevels(bool enabled);
