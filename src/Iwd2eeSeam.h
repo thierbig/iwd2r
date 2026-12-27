@@ -24,6 +24,7 @@
 #include "BalDataTypes.h"
 
 class CAITrigger;
+class CButtonData;
 class CCreatureFileHeader;
 class CDerivedStats;
 class CGameAIBase;
@@ -180,8 +181,42 @@ struct InstallOptions {
     INT nSavedSkillPoints = 1; // -1: any number
     bool bNoLevelAdjustment = false;
     bool bNoFavoredClass = false;
+    bool bDruidSummons = false;
+    STRREF strOtherRace = static_cast<STRREF>(-1);
 };
 inline InstallOptions g_installOptions;
+
+// A druid's spell turned into a summoning one with Shift, as a cleric's into
+// a healing one: the spells are the column SPONCAST.2DA has for it.
+constexpr INT kSummonColumn = 2;
+bool IsDruidSummon(const CButtonData& button);
+
+// The creatures of IWD2EE that can join the party. B3RACE.2DA has the name
+// and the favoured class of the races that no character is made of; nothing
+// changes for the others.
+void GetOtherRace(BYTE nRace, STRREF* pName, INT* pClass);
+// The action bar of a creature that joins, and its place among those that
+// are saved with the party.
+void PrepareJoin(CGameSprite* pSprite);
+// A new character: the skill points or feats its race gets besides the
+// original's, the animation in place of one IWD2EE does not use, and the
+// effects of the feats chosen.
+INT GetRacePoints(CGameSprite* pSprite, bool bFeats);
+USHORT GetNewAnimation(USHORT nAnimation);
+void OnCharacterMade(CGameSprite* pSprite);
+// The tool tip's words for a creature's condition: IWD2EE's texts take them
+// from tokens (hit points for a party with Deathwatch).
+void SetConditionTexts();
+// The spells on the creature under the pointer, for a party with Arcane
+// Sight.
+void ListActiveSpells();
+// The slot of a party member's UseItem no longer has the item it was ordered
+// with.
+bool IsUsedItemGone(CGameSprite* pSprite);
+// The effect of an item that is taken off, before it leaves the list.
+void EndEquippedEffect(CGameSprite* pSprite, CGameEffect* pEffect);
+// The class's look can be put on it.
+constexpr bool IsCharacterAnimation(WORD nAnimation) { return nAnimation >= 0x6000 && nAnimation <= 0x6313; }
 
 template <unsigned EXE_ADDR, unsigned SITE_SIZE>
 inline bool SeamActive()

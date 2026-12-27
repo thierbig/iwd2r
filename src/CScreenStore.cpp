@@ -5598,6 +5598,9 @@ BOOL CScreenStore::CheckSpellUsable(SHORT nPortraitNum, const CResRef& cResSpell
         if (pSprite->m_liveTypeAI.m_nRace == 2) {
             bUsable = FALSE;
         }
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x67E7E2, "IEex_Gui_Patch.lua:1223", bUsable = pSprite->m_derivedStats.m_generalState & STATE_DEAD);
+#endif
     } else if (cResSpell == CResRef("SPPR712")) { // Resurrection
         bUsable = pSprite->m_derivedStats.m_generalState & STATE_DEAD;
     } else {

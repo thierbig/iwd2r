@@ -7,6 +7,9 @@
 #include "CImmunities.h"
 #include "CInfGame.h"
 #include "CUtil.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // 0x8D828C
 const CString CItem::VALUE("VALUE");
@@ -546,6 +549,9 @@ void CItem::Unequip(CGameSprite* pSprite, LONG slotNum, BOOL recalculateEffects,
 
             // NOTE: The duration type is the WORD constant at 0x8491AC (2).
             if (pEffect->m_durationType == 2) {
+#ifdef IWD2R_IWD2EE
+                IWD2EE_SEAM(0x4E8F04, "IEex_Core_Patch.lua:604", iwd2ee::EndEquippedEffect(pSprite, pEffect));
+#endif
                 pSprite->GetEquipedEffectList()->sub_4C0830(pEffect);
             }
 

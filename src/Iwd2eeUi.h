@@ -6,6 +6,9 @@
 
 #ifdef IWD2R_IWD2EE
 
+#include <functional>
+#include <string>
+
 #include "Iwd2eeSeam.h"
 
 class CAIAction;
@@ -200,6 +203,21 @@ INT LevelsTaken(INT nAvailable);
 // `stats` holds oldStats with every available level in nClass: gives back
 // the levels that were not chosen.
 void TakeChosenLevels(BYTE nClass, const CDerivedStats& oldStats, CDerivedStats& stats);
+
+// What the level-up gives besides: spells a wizard learns, spells a bard or
+// sorcerer exchanges, more skill points by an effect. `number` answers a Lua
+// expression, 0 when it is none.
+void ReadLevelUpRules(const std::function<int(const std::string&)>& number);
+void AddLearnPanel(CScreenCharacter* pCharacter);
+// The class panel is left with Done; the skill points of the levels.
+void NoteLevelUp(BYTE nClass, INT nLevels);
+INT AddSkillPoints(CGameSprite* pSprite, INT nPoints);
+// The levels are taken and the panels are gone: opens the one for the spells.
+void LearnSpells(CScreenCharacter* pCharacter, CGameSprite* pSprite);
+// Enter and Esc: true when that panel took the key.
+bool LearnPanelKey(CScreenCharacter* pCharacter, BYTE nKey);
+// Paladins and monks may go on in their class after another one.
+void FreeOrders(CGameSprite* pSprite);
 
 // Scrolls the character can still write into the spellbook are tinted green.
 

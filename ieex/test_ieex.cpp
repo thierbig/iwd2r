@@ -722,3 +722,31 @@ TEST_CASE("level-up: how many levels the clicks on a class ask for")
     c.Click(5, 1);
     CHECK(c.Take(1) == 1);
 }
+
+TEST_CASE("level-up: exchanged spells and skill points")
+{
+    iwd2ee::ui::ExchangeRule sorcerer;
+    sorcerer.nBehind = 4;
+    for (int n = 6; n <= 50; n += 2) {
+        sorcerer.gains[n] = 1;
+    }
+    CHECK(sorcerer.Gained(6, 1) == 0); // the installer's choice is off
+    sorcerer.bOn = true;
+    CHECK(sorcerer.Gained(5, 1) == 0);
+    CHECK(sorcerer.Gained(6, 1) == 1);
+    CHECK(sorcerer.Gained(7, 1) == 0);
+    CHECK(sorcerer.Gained(10, 4) == 2); // 7 to 10
+    CHECK(sorcerer.Gained(4, 4) == 0);
+    CHECK(sorcerer.Gained(60, 1) == 0);
+    CHECK(sorcerer.LevelsBack(6, false) == 2);
+
+    iwd2ee::ui::ExchangeRule bard;
+    bard.nBehind = 6;
+    CHECK(bard.LevelsBack(7, true) == 2);
+    CHECK(bard.LevelsBack(10, true) == 4);
+
+    using iwd2ee::ui::SkillPoints;
+    CHECK(SkillPoints(9, 2, 3, 0, false) == 15);
+    CHECK(SkillPoints(9, -4, 3, 0, false) == 3); // not below one a level
+    CHECK(SkillPoints(9, -4, 3, 1, true) == 7);
+}

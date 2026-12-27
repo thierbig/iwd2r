@@ -1056,6 +1056,10 @@ namespace {
         }
         o.bNoLevelAdjustment = chosen("EX_LVADJ");
         o.bNoFavoredClass = chosen("EX_FAVCL");
+        o.strOtherRace = static_cast<STRREF>(InstalledNumber("IEex_TRA.LUA", "ex_tra_5000", -1));
+        std::string value;
+        o.bDruidSummons = g_runtime->eval(0, "ex_enable_druid_spontaneous_casting", &value) && value == "true"
+            && g_pBaldurChitin->GetObjectGame()->GetRuleTables().m_tSpontaneousCasting.GetWidth() > kSummonColumn;
         g_installOptions = o;
         std::printf("iwd2ee-options: level cap %d, experience cap %d, saved skill points %d, no level adjustment %d, no favoured class %d\n",
             static_cast<int>(o.nLevelCap), static_cast<int>(o.nXPCap), static_cast<int>(o.nSavedSkillPoints), o.bNoLevelAdjustment, o.bNoFavoredClass);
@@ -1151,6 +1155,10 @@ void OnInitDone()
     // The texts the installer added to dialog.tlk.
     const auto text = [](const char* name) { return static_cast<STRREF>(InstalledNumber("IEex_TRA.LUA", name, -1)); };
     ReadUiOptions(text);
+    ReadLevelUpRules([](const std::string& expr) {
+        std::string value;
+        return g_runtime->eval(0, expr, &value) ? std::atoi(value.c_str()) : 0;
+    });
 }
 
 // On vanilla the async state loads its files on the game thread while the

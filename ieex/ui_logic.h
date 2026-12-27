@@ -21,6 +21,36 @@ namespace ui {
         return value != "off" && value != "0" && value != "no" && value != "false";
     }
 
+    // A bard's or sorcerer's exchange of known spells at a level-up.
+    struct ExchangeRule {
+        static constexpr int kMostLevels = 50;
+        bool bOn = false;
+        int nBehind = 0; // the spells are those of this many levels ago
+        int gains[kMostLevels + 1] = {}; // how many each class level gives
+
+        int Gained(int nLevel, int nTaken) const
+        {
+            int nSum = 0;
+            for (int n = (std::max)(1, nLevel - nTaken + 1); bOn && nLevel > nBehind && n <= (std::min)(nLevel, static_cast<int>(kMostLevels)); n++) {
+                nSum += gains[n];
+            }
+            return nSum;
+        }
+        // The class level whose spell levels are open; a bard has none at 1.
+        int LevelsBack(int nLevel, bool bBard) const
+        {
+            const int nBack = nLevel - nBehind;
+            return bBard && nLevel == 7 && nBack <= 1 ? 2 : nBack;
+        }
+    };
+
+    // The skill points of nLevels levels with nEach more for each (or fewer,
+    // down to one a level, a human's two), on top of the nSaved ones.
+    inline int SkillPoints(int nPoints, int nEach, int nLevels, int nSaved, bool bHuman)
+    {
+        return (std::max)(nPoints + nEach * nLevels, nSaved + nLevels * (bHuman ? 2 : 1));
+    }
+
     // The keys that Keymap.ini names, besides A to Z and 0 to 9: one
     // character of a US keyboard, or IWD2EE's names for the arrows and the
     // keypad.
