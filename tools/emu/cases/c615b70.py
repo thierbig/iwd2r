@@ -1,12 +1,17 @@
 """0x615B70 CScreenCreateChar::IsDoneButtonClickable, in a made-up world (tools/emu/world.py).
 
-16 sets, found by the search in that module; they reach 36 of the 57
-basic blocks of the original.
-No set reaches the assertions at 0x615BB9, 0x615DED. No set reaches 0x615BCF,
-0x615C28, 0x615C2C, 0x615C9E, 0x615CB2, 0x615CF7
-(CGameSprite::GetSpecialization), 0x615CFE, 0x615D11 (CUIPanel::GetControl),
-0x615D1A, 0x615D26, 0x615D35, 0x615D42, 0x615D4B, 0x615D54 and 3 further
-blocks.
+25 sets: 16 from the search in that module, 9 steered by hand; they reach
+53 of the 57 basic blocks of the original, all EQUAL (4 fire asserts).
+Steered: empty stack (count 0) fires the assert-8840 at 0x615BB9; m_nID 16
+and 17 (m_nExtraSpells), 5 (GetControl(2)/GetText/TrimLeft/TrimRight),
+19, 12 with startTypeAI.m_nClass 3 (the CLERIC branch 0x615CF7), 8
+(m_nRace, 0x615C2C) and the unknown m_nID 9 fire the assert-8975 default
+(0x615E60); m_nID 21 with GetControl(0x7) pinned to 0 fires the
+assert-8960 at 0x615DED.
+The 4 blocks never reached, 0x615BCF, 0x615E02, 0x615E76, 0x615E79, are
+the add esp,0x10 / xor esi,esi tails immediately behind the noreturn
+UtilAssert 0x780C00 calls at 0x615BC4, 0x615DFD, 0x615E71 — dead by
+construction.
 """
 import world
 
@@ -125,7 +130,19 @@ SETS = {
         'this.m_lPopupStack.n2.data.m_nID': 4,
         'arg0.m_startTypeAI.m_nClass': 11,
     }},
+    'null-popup-8840': {'seed': 0, 'set': {'this.m_lPopupStack.count': 0}, 'fix': {}},
+    'case-16': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 16}, 'fix': {}},
+    'case-17': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 17}, 'fix': {}},
+    'case-12-cleric': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 12,
+                                          'arg0.m_startTypeAI.m_nClass': 3}, 'fix': {}},
+    'case-5': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 5}, 'fix': {}},
+    'case-19': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 19}, 'fix': {}},
+    'default-8975': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 9}, 'fix': {}},
+    'case-8': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 8}, 'fix': {}},
+    'case-21-null': {'seed': 0, 'set': {'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data.m_nID': 21,
+                                        'this.m_lPopupStack.n0.data.GetControl(0x7)': 0}, 'fix': {}},
 }
+
 
 
 def build(side, inp, pe, addrs, ctx):
