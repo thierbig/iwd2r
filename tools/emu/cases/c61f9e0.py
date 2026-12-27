@@ -1,6 +1,6 @@
 """0x61F9E0 CUIControlScrollBarCharGenHatedRace::OnPageDown, in a made-up world (tools/emu/world.py).
 
-8 sets, found by the search in that module; they reach 15 of the 24
+8 sets, found by the search in that module; they reach 17 of the 24
 basic blocks of the original.
 """
 import world

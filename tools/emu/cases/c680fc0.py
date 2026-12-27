@@ -1,6 +1,6 @@
 """0x680FC0 CUIControlScrollBarStoreSpell::OnPageDown, in a made-up world (tools/emu/world.py).
 
-7 sets, found by the search in that module; they reach 13 of the 21
+7 sets, found by the search in that module; they reach 15 of the 21
 basic blocks of the original.
 engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """

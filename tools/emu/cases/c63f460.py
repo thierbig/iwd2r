@@ -1,6 +1,6 @@
 """0x63F460 CUIControlScrollBarLoadGames::OnPageDown, in a made-up world (tools/emu/world.py).
 
-8 sets, found by the search in that module; they reach 12 of the 20
+8 sets, found by the search in that module; they reach 14 of the 20
 basic blocks of the original.
 engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """

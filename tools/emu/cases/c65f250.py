@@ -1,6 +1,6 @@
 """0x65F250 CUIControlScrollBarSaveGames::OnScroll, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 7 of the 15
+6 sets, found by the search in that module; they reach 9 of the 15
 basic blocks of the original.
 engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """

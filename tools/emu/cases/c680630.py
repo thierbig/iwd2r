@@ -1,6 +1,6 @@
 """0x680630 CUIControlScrollBarStoreIdentify::OnScroll, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 8 of the 16
+6 sets, found by the search in that module; they reach 10 of the 16
 basic blocks of the original.
 engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """
