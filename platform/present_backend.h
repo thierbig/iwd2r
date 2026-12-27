@@ -37,8 +37,11 @@ struct Backend {
     virtual void DrawRegion(const compose::Region& region, Filter filter) = 0;
     // The world under the camera zoom (platform/world_view.h): a second
     // picture, drawn over the regions so far. dest is where all of it goes, in
-    // output pixels; only what is inside clip is drawn.
-    virtual void UploadWorld(const uint32_t* xrgb, int w, int h, int pitch) = 0;
+    // output pixels; only what is inside clip is drawn. OpenWorld gives the
+    // memory of a picture of w x h (XRGB8888, pitch in pixels), to be written
+    // only, and CloseWorld takes it; null when there is none.
+    virtual uint32_t* OpenWorld(int w, int h, int* pitch) = 0;
+    virtual void CloseWorld() = 0;
     virtual void DrawWorld(const SDL_FRect& dest, const RECT& clip, Filter filter) = 0;
     // Whether the backend has the filters: without, it is nearest or linear.
     virtual bool Filters() const = 0;

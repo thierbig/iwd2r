@@ -292,19 +292,26 @@ namespace {
 
         bool Filters() const override { return true; }
 
-        void UploadWorld(const uint32_t* xrgb, int w, int h, int pitch) override
+        uint32_t* OpenWorld(int w, int h, int* pitch) override
         {
+            worldW_ = 0;
+            worldH_ = 0;
             if (!cmd_)
-                return;
+                return nullptr;
             if (!EnsureTexture(world_, worldTextureW_, worldTextureH_, std::max(w, worldTextureW_), std::max(h, worldTextureH_), SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
                 Lose("no world texture");
-                return;
+                return nullptr;
             }
-            if (!UploadPicture(world_, worldUpload_, worldUploadSize_, xrgb, w, h, pitch))
-                return;
+            uint8_t* const pixels = MapPicture(worldUpload_, worldUploadSize_, w, h);
+            if (!pixels)
+                return nullptr;
             worldW_ = w;
             worldH_ = h;
+            *pitch = w;
+            return reinterpret_cast<uint32_t*>(pixels);
         }
+
+        void CloseWorld() override { CopyPicture(world_, worldUpload_, worldW_, worldH_); }
 
         void DrawWorld(const SDL_FRect& dest, const RECT& clip, Filter filter) override
         {
@@ -674,7 +681,8 @@ namespace {
         }
 
         // One picture into the top left of texture, through buffer.
-        bool UploadPicture(SDL_GPUTexture* texture, SDL_GPUTransferBuffer*& buffer, Uint32& size, const uint32_t* xrgb, int w, int h, int pitch)
+        // The memory for a picture of w x h; null when there is none.
+        uint8_t* MapPicture(SDL_GPUTransferBuffer*& buffer, Uint32& size, int w, int h)
         {
             const Uint32 bytes = static_cast<Uint32>(w) * static_cast<Uint32>(h) * 4u;
             if (!buffer || size < bytes) {
@@ -687,18 +695,20 @@ namespace {
                 size = buffer ? bytes : 0;
                 if (!buffer) {
                     Lose("no transfer buffer");
-                    return false;
+                    return nullptr;
                 }
             }
             uint8_t* dst = static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(device_, buffer, true));
             if (!dst) {
                 Lose("cannot map the transfer buffer");
-                return false;
+                return nullptr;
             }
-            const uint8_t* src = reinterpret_cast<const uint8_t*>(xrgb);
-            const size_t row = static_cast<size_t>(w) * 4u;
-            for (int y = 0; y < h; y++)
-                std::memcpy(dst + static_cast<size_t>(y) * row, src + static_cast<size_t>(y) * static_cast<size_t>(pitch), row);
+            return dst;
+        }
+
+        // Unmaps it and has it copied to the texture's top left part.
+        void CopyPicture(SDL_GPUTexture* texture, SDL_GPUTransferBuffer* buffer, int w, int h)
+        {
             SDL_UnmapGPUTransferBuffer(device_, buffer);
 
             SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd_);
@@ -713,6 +723,18 @@ namespace {
             to.d = 1;
             SDL_UploadToGPUTexture(copy, &from, &to, true);
             SDL_EndGPUCopyPass(copy);
+        }
+
+        bool UploadPicture(SDL_GPUTexture* texture, SDL_GPUTransferBuffer*& buffer, Uint32& size, const uint32_t* xrgb, int w, int h, int pitch)
+        {
+            uint8_t* const dst = MapPicture(buffer, size, w, h);
+            if (!dst)
+                return false;
+            const uint8_t* src = reinterpret_cast<const uint8_t*>(xrgb);
+            const size_t row = static_cast<size_t>(w) * 4u;
+            for (int y = 0; y < h; y++)
+                std::memcpy(dst + static_cast<size_t>(y) * row, src + static_cast<size_t>(y) * static_cast<size_t>(pitch), row);
+            CopyPicture(texture, buffer, w, h);
             return true;
         }
 
@@ -919,7 +941,7 @@ namespace {
         int frameH_ = 0;
         SDL_GPUTransferBuffer* upload_ = nullptr;
         Uint32 uploadSize_ = 0;
-        // The world under the camera zoom (UploadWorld): the texture only
+        // The world under the camera zoom (OpenWorld): the texture only
         // grows, the picture is its top left part.
         SDL_GPUTexture* world_ = nullptr;
         int worldTextureW_ = 0;

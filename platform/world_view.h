@@ -24,6 +24,10 @@ struct Backend;
 
 namespace platform::world_view {
 
+// Whether the output has no room for finer pixels of the map and the creatures
+// at zoom: sprites::Direct is for such a view.
+bool Coarse(double zoom);
+
 struct View {
     // The world's surface (XRGB8888); it stays as it is while the view shows.
     const uint32_t* world = nullptr;
@@ -38,6 +42,8 @@ struct View {
     double zoom = 1;
     double left = 0;
     double top = 0;
+    // The finer pixels' averages are in the world already (sprites::Direct).
+    bool direct = false;
 };
 
 // The view as it falls on the output's pixels: at s output pixels per frame

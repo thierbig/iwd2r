@@ -1,6 +1,7 @@
 // The HD pack's pictures and movies (platform/png.h, backdrop.h, movie.h).
 #define NOMINMAX
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "platform/area_pack.h"
 #include "platform/backdrop.h"
@@ -14,10 +15,12 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <random>
 #include <string>
 #include <thread>
 #include <utility>
@@ -511,4 +514,183 @@ TEST_CASE("the HD map shows where the frame still holds the ground", "[hd_pack]"
     layer.Clear();
     CHECK_FALSE(sprites.Compose(frame.data(), w, h, w, placements, w * 2, h * 2, nullptr, {}));
     CHECK(at(40, 20) == 0);
+}
+
+TEST_CASE("the zoomed world's picture holds the finer pixels, or their averages", "[hd_pack][zoom]")
+{
+    namespace map = platform::map_layer;
+    using platform::text::Placement;
+    constexpr int w = 150;
+    constexpr int h = 100;
+    const int factor = GENERATE(2, 4);
+    const size_t f = static_cast<size_t>(factor);
+    std::minstd_rand random(7);
+    const auto colour = [&random] { return static_cast<uint32_t>(random()) & 0xFFFFFF; };
+    const auto half = [](uint32_t rgb) { return Half().On(rgb); };
+
+    // Two tiles beside each other, and one over a part of both, under a light
+    // that halves them; fog took some pixels before the layer saw the frame.
+    std::vector<uint32_t> frame(static_cast<size_t>(w) * h);
+    std::generate(frame.begin(), frame.end(), colour);
+    map::Layer layer;
+    layer.SetFactor(factor);
+    platform::sprites::Layer sprites(factor);
+    sprites.SetMap(&layer);
+    sprites.BeginFrame();
+    std::vector<std::shared_ptr<platform::area_pack::Tile>> tiles;
+    std::vector<std::vector<uint32_t>> drawn;
+    const std::vector<std::pair<int, int>> places = { { 5, 10 }, { 69, 10 }, { 40, 30 } };
+    for (size_t i = 0; i < places.size(); i++) {
+        tiles.push_back(std::make_shared<platform::area_pack::Tile>());
+        tiles[i]->factor = factor;
+        tiles[i]->pixels.resize(64 * 64 * f * f);
+        std::generate(tiles[i]->pixels.begin(), tiles[i]->pixels.end(), colour);
+        drawn.emplace_back(64 * 64);
+        std::generate(drawn[i].begin(), drawn[i].end(), colour);
+        for (size_t p = 0; p < drawn[i].size(); p++)
+            frame[(static_cast<size_t>(places[i].second) + p / 64) * w + static_cast<size_t>(places[i].first) + p % 64] = p % 11 == 0 ? 0x010203 : drawn[i][p];
+    }
+    layer.BeginFrame(w, h, Half());
+    for (size_t i = 0; i < places.size(); i++) {
+        CHECK_FALSE(layer.Knows(*tiles[i]));
+        layer.Add(places[i].first, places[i].second, { 0, 0, w, h }, drawn[i].data(), tiles[i], frame.data(), w);
+        CHECK(layer.Knows(*tiles[i]));
+    }
+    // A creature on it, and something over the creature and the map.
+    const RECT rect = { 30, 20, 60, 50 };
+    std::vector<uint32_t> before;
+    std::vector<uint32_t> after;
+    for (LONG y = rect.top; y < rect.bottom; y++) {
+        for (LONG x = rect.left; x < rect.right; x++) {
+            uint32_t& pixel = frame[static_cast<size_t>(y * w + x)];
+            before.push_back(pixel);
+            if ((x + y) % 7 < 3)
+                pixel = 0xC08040;
+            after.push_back(pixel);
+        }
+    }
+    sprites.Add(w, h, rect, before, after);
+    for (size_t i = 0; i < 40; i++)
+        frame[25 * w + 25 + i] = 0xFF00FF;
+
+    // At the layers' own detail: every pixel as large, and Draw over it.
+    const RECT part = { 3, 2, 140, 97 };
+    const size_t columns = static_cast<size_t>(part.right - part.left);
+    const size_t rows = static_cast<size_t>(part.bottom - part.top);
+    platform::text::Overlay whole;
+    whole.width = static_cast<int>(columns * f);
+    whole.height = static_cast<int>(rows * f);
+    for (size_t y = 0; y < rows * f; y++) {
+        for (size_t x = 0; x < columns * f; x++)
+            whole.pixels.push_back(frame[(y / f + 2) * w + x / f + 3]);
+    }
+    Placement p;
+    p.frame = part;
+    p.sx = p.sy = static_cast<float>(factor);
+    p.clip = { 0, 0, whole.width, whole.height };
+    sprites.Draw(frame.data(), w, h, w, { p }, &whole);
+    std::vector<uint32_t> picture(whole.pixels.size());
+    sprites.Picture(frame.data(), w, h, w, part, factor, picture.data(), whole.width);
+    size_t others = 0;
+    for (size_t i = 0; i < picture.size(); i++)
+        others += (picture[i] ^ whole.pixels[i]) << 8 != 0;
+    CHECK(others == 0);
+
+    // Below it: their averages, but for the rounding of the light.
+    for (int detail = 1; detail < factor; detail *= 2) {
+        const size_t d = static_cast<size_t>(detail);
+        const size_t n = f / d;
+        std::vector<uint32_t> small(columns * rows * d * d);
+        sprites.Picture(frame.data(), w, h, w, part, detail, small.data(), static_cast<int>(columns * d));
+        int most = 0;
+        for (size_t i = 0; i < small.size(); i++) {
+            for (int shift = 0; shift < 24; shift += 8) {
+                size_t sum = 0;
+                for (size_t s = 0; s < n * n; s++)
+                    sum += whole.pixels[(i / (columns * d) * n + s / n) * columns * f + i % (columns * d) * n + s % n] >> shift & 0xFF;
+                most = std::max(most, std::abs(static_cast<int>((sum + n * n / 2) / (n * n)) - static_cast<int>(small[i] >> shift & 0xFF)));
+            }
+        }
+        CHECK(most <= 1);
+    }
+
+    // The next frame knows the engine's colours; another light does not.
+    layer.BeginFrame(w, h, Half());
+    layer.Add(5, 10, { 0, 0, w, h }, nullptr, tiles[0], frame.data(), w);
+    std::vector<uint32_t> fine(f * f);
+    CHECK(layer.Under(5 + 2, 10 + 40, drawn[0][40 * 64 + 2], fine.data()));
+    CHECK(fine[0] == half(tiles[0]->pixels[(40 * 64 * f + 2) * f]));
+    map::Light other = Half();
+    other.r[7]++;
+    layer.BeginFrame(w, h, other);
+    CHECK_FALSE(layer.Knows(*tiles[0]));
+    layer.Add(5, 10, { 0, 0, w, h }, nullptr, tiles[0], frame.data(), w);
+    CHECK(layer.Empty());
+}
+
+TEST_CASE("the widest zooms put the same averages into the world itself", "[hd_pack][zoom]")
+{
+    namespace map = platform::map_layer;
+    namespace pack = platform::creature_pack;
+    using Sprites = platform::sprites::Layer;
+    constexpr int w = 90;
+    constexpr int h = 80;
+    std::minstd_rand random(11);
+    const auto colour = [&random] { return static_cast<uint32_t>(random()) & 0xFFFFFF; };
+    auto tile = std::make_shared<platform::area_pack::Tile>();
+    tile->factor = 2;
+    tile->pixels.resize(128 * 128);
+    std::generate(tile->pixels.begin(), tile->pixels.end(), colour);
+    std::vector<uint32_t> drawn(64 * 64);
+    std::generate(drawn.begin(), drawn.end(), colour);
+    std::vector<uint32_t> frame(static_cast<size_t>(w) * h, 0x010101);
+    for (size_t p = 0; p < drawn.size(); p++)
+        frame[(p / 64 + 9) * w + p % 64 + 7] = p % 13 == 0 ? 0 : drawn[p];
+    const RECT clip = { 10, 0, 60, h };
+
+    map::Layer layer;
+    layer.SetFactor(2);
+    layer.BeginFrame(w, h, Half());
+    layer.Add(7, 9, clip, drawn.data(), tile, frame.data(), w);
+    std::vector<uint32_t> averages(frame.size());
+    layer.Picture(frame.data(), w, h, w, { 0, 0, w, h }, 1, averages.data(), w);
+    layer.BeginFrame(0, 0, Half());
+    REQUIRE(layer.Knows(*tile));
+    std::vector<uint32_t> world = frame;
+    layer.Lay(7, 9, clip, nullptr, tile, world.data(), w);
+    CHECK(layer.Empty());
+    CHECK(std::equal(world.begin(), world.end(), averages.begin(), [](uint32_t a, uint32_t b) { return (a ^ b) << 8 == 0; }));
+    CHECK(world != frame);
+
+    // A creature smoothed on it, and one from the pack.
+    const int side = 12;
+    std::vector<uint32_t> before;
+    std::vector<uint32_t> after;
+    std::vector<pack::Paint> fine;
+    std::vector<uint8_t> visible;
+    for (int i = 0; i < side * side; i++) {
+        before.push_back(world[static_cast<size_t>((30 + i / side) * w + 20 + i % side)]);
+        after.push_back(i % 5 < 3 ? 0x40C080 : before.back());
+        pack::Paint paint;
+        if (i % 3 != 0) {
+            paint.keep = 128;
+            paint.r = 100 * 256;
+        }
+        fine.push_back(paint);
+        visible.push_back(i % 4 != 0);
+    }
+    Sprites smoothed(2);
+    smoothed.BeginFrame();
+    smoothed.Add(side, side, { 0, 0, side, side }, before, after);
+    std::vector<uint32_t> expected(before.size());
+    smoothed.Picture(after.data(), side, side, side, { 0, 0, side, side }, 1, expected.data(), side);
+    std::vector<uint32_t> result = after;
+    Sprites::Average(2, side, side, before, &result);
+    CHECK(result == expected);
+    CHECK(result != after);
+
+    result = after;
+    Sprites::AveragePainted(side, side, before, &result, visible, fine);
+    for (size_t i = 0; i < result.size(); i++)
+        CHECK(result[i] == (visible[i] == 1 ? fine[i].Over(before[i] & 0xFFFFFF) : after[i]));
 }

@@ -2,6 +2,7 @@
 #include "platform/present_backend.h"
 
 #include <algorithm>
+#include <string>
 
 namespace platform::present {
 
@@ -121,10 +122,12 @@ namespace {
 
         bool Filters() const override { return false; }
 
-        void UploadWorld(const uint32_t* xrgb, int w, int h, int pitch) override
+        uint32_t* OpenWorld(int w, int h, int* pitch) override
         {
+            worldWidth_ = 0;
+            worldHeight_ = 0;
             if (!frameReady_)
-                return;
+                return nullptr;
             if (worldTexture_ && (worldTextureWidth_ < w || worldTextureHeight_ < h)) {
                 SDL_DestroyTexture(worldTexture_);
                 worldTexture_ = nullptr;
@@ -134,13 +137,20 @@ namespace {
                 worldTextureHeight_ = std::max(h, worldTextureHeight_);
                 worldTexture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, worldTextureWidth_, worldTextureHeight_);
                 if (!worldTexture_)
-                    return;
+                    return nullptr;
             }
             const SDL_Rect r = { 0, 0, w, h };
-            SDL_UpdateTexture(worldTexture_, &r, xrgb, pitch);
+            void* pixels = nullptr;
+            int bytes = 0;
+            if (!SDL_LockTexture(worldTexture_, &r, &pixels, &bytes))
+                return nullptr;
             worldWidth_ = w;
             worldHeight_ = h;
+            *pitch = bytes / 4;
+            return static_cast<uint32_t*>(pixels);
         }
+
+        void CloseWorld() override { SDL_UnlockTexture(worldTexture_); }
 
         void DrawWorld(const SDL_FRect& dest, const RECT& clip, Filter filter) override
         {
@@ -151,13 +161,23 @@ namespace {
             SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
             SDL_GetRenderLogicalPresentation(renderer_, &lw, &lh, &mode);
             SDL_SetRenderLogicalPresentation(renderer_, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
-            SDL_SetTextureScaleMode(worldTexture_, filter == Filter::Smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+            SDL_SetTextureScaleMode(worldTexture_, filter == Filter::Smooth ? SDL_SCALEMODE_LINEAR : filter == Filter::Sharp ? SharpMode()
+                                                                                                                             : SDL_SCALEMODE_NEAREST);
             const SDL_Rect r = { static_cast<int>(clip.left), static_cast<int>(clip.top), static_cast<int>(clip.right - clip.left), static_cast<int>(clip.bottom - clip.top) };
             const SDL_FRect src = { 0.0f, 0.0f, static_cast<float>(worldWidth_), static_cast<float>(worldHeight_) };
             SDL_SetRenderClipRect(renderer_, &r);
             SDL_RenderTexture(renderer_, worldTexture_, &src, &dest);
             SDL_SetRenderClipRect(renderer_, nullptr);
             SDL_SetRenderLogicalPresentation(renderer_, lw, lh, mode);
+        }
+
+        // SDL's own sharp filter; the drivers without it would take the
+        // nearest pixel.
+        SDL_ScaleMode SharpMode() const
+        {
+            const char* const name = SDL_GetRendererName(renderer_);
+            const std::string driver = name != nullptr ? name : "";
+            return driver == "direct3d" || driver == "software" ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART;
         }
 
         bool OutputSize(int* w, int* h) override

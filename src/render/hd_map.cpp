@@ -19,6 +19,7 @@
 #include "platform/area_pack.h"
 #include "platform/ddraw_shim.h"
 #include "platform/map_layer.h"
+#include "platform/sprite_layer.h"
 
 namespace render::hd_map {
 
@@ -159,19 +160,32 @@ void EndTiles(CVidMode* pVidMode)
     }
     platform::map_layer::Layer& layer = platform::map_layer::World();
     IDirectDrawSurface* const pBack = pVidMode->pSurfaces[CVIDINF_SURFACE_BACK];
+    const bool direct = platform::sprites::Direct();
     DDSURFACEDESC ddsd = {};
     ddsd.dwSize = sizeof(ddsd);
-    if (g_noted.empty() || pBack == NULL || pBack->Lock(NULL, &ddsd, DDLOCK_WAIT | DDLOCK_READONLY, NULL) != DD_OK) {
+    if (g_noted.empty() || pBack == NULL || pBack->Lock(NULL, &ddsd, direct ? DDLOCK_WAIT : DDLOCK_WAIT | DDLOCK_READONLY, NULL) != DD_OK) {
         return;
     }
-    layer.BeginFrame(static_cast<int>(ddsd.dwWidth), static_cast<int>(ddsd.dwHeight), LightNow());
+    const int width = static_cast<int>(ddsd.dwWidth);
+    const int height = static_cast<int>(ddsd.dwHeight);
+    layer.BeginFrame(direct ? 0 : width, direct ? 0 : height, LightNow());
     std::array<uint32_t, kPixels> drawn {};
     for (const Noted& n : g_noted) {
-        const std::array<DWORD, 256> lit = Lit(n.original->palette);
-        for (size_t i = 0; i < kPixels; i++) {
-            drawn[i] = lit[n.original->indices[i]];
+        const bool known = layer.Knows(*n.tile);
+        if (!known) {
+            const std::array<DWORD, 256> lit = Lit(n.original->palette);
+            for (size_t i = 0; i < kPixels; i++) {
+                drawn[i] = lit[n.original->indices[i]];
+            }
         }
-        layer.Add(n.x, n.y, n.clip, drawn.data(), n.tile, static_cast<const uint32_t*>(ddsd.lpSurface), static_cast<int>(ddsd.lPitch / 4));
+        uint32_t* const frame = static_cast<uint32_t*>(ddsd.lpSurface);
+        const int pitch = static_cast<int>(ddsd.lPitch / 4);
+        if (direct) {
+            const RECT clip = { std::max<LONG>(n.clip.left, 0), std::max<LONG>(n.clip.top, 0), std::min<LONG>(n.clip.right, width), std::min<LONG>(n.clip.bottom, height) };
+            layer.Lay(n.x, n.y, clip, known ? nullptr : drawn.data(), n.tile, frame, pitch);
+        } else {
+            layer.Add(n.x, n.y, n.clip, known ? nullptr : drawn.data(), n.tile, frame, pitch);
+        }
     }
     pBack->Unlock(ddsd.lpSurface);
     g_noted.clear();

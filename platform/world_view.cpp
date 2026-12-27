@@ -17,6 +17,12 @@ namespace platform::world_view {
 namespace {
 
     const uint32_t kRgb = 0x00FFFFFF;
+    // A picture this much smaller than what the output shows of it looks as
+    // the finer one does.
+    const double kRoom = 1.3;
+    // SDL's sharp filter (the classic presenter) keeps a little more, and a
+    // large picture costs that presenter more.
+    const double kRoomClassic = 1.45;
 
     // A view and the small copy of it in the frame, row by row.
     struct Kept {
@@ -29,9 +35,9 @@ namespace {
     std::shared_ptr<Kept> g_shown;
     std::shared_ptr<Kept> g_spare;
     std::atomic<double> g_scale { 1.0 };
+    std::atomic<double> g_room { kRoom };
 
     // For the presenting thread only.
-    text::Overlay g_fine; // the world with its finer pixels
     text::Overlay g_over; // what lies over the world, the output's size
     RECT g_overDrawn = {};
 
@@ -82,39 +88,45 @@ namespace {
         return g_shown;
     }
 
+    bool LayersOn() { return (sprites::Enabled() || map_layer::Enabled()) && sprites::WorldLayer().Factor() > 1; }
+
+    // How many pixels a world pixel gets along each axis of the picture, of
+    // the layers' factor: as few as show all the output has room for at s
+    // output pixels per world pixel.
+    int Detail(int factor, double s)
+    {
+        int detail = factor;
+        while (detail > 1 && s < g_room * (detail / 2))
+            detail /= 2;
+        return detail;
+    }
+
     // The world f times as large, with the finer pixels of the map and the
-    // creatures where they show.
-    void ComposeFine(const View& view, int f, bool layers)
+    // creatures where they show, for the presenter.
+    void Upload(present::Backend& b, const View& view, int f, bool layers)
     {
         const int w = view.part.right - view.part.left;
         const int h = view.part.bottom - view.part.top;
-        g_fine.width = w * f;
-        g_fine.height = h * f;
-        g_fine.pixels.resize(static_cast<size_t>(g_fine.width) * static_cast<size_t>(g_fine.height));
-        const size_t row = static_cast<size_t>(g_fine.width);
-        for (int y = 0; y < h; y++) {
-            const uint32_t* const from = view.world + static_cast<ptrdiff_t>(view.part.top + y) * view.pitch + view.part.left;
-            uint32_t* const to = g_fine.pixels.data() + static_cast<size_t>(y) * static_cast<size_t>(f) * row;
-            if (f == 2) {
-                for (int x = 0; x < w; x++) {
-                    to[2 * x] = from[x];
-                    to[2 * x + 1] = from[x];
-                }
+        int pitch = 0;
+        uint32_t* const out = b.OpenWorld(w * f, h * f, &pitch);
+        if (out == nullptr)
+            return;
+        if (layers) {
+            sprites::WorldLayer().Picture(view.world, view.width, view.height, view.pitch, view.part, f, out, pitch);
+            b.CloseWorld();
+            return;
+        }
+        for (int y = 0; y < h * f; y++) {
+            const uint32_t* const from = view.world + static_cast<ptrdiff_t>(view.part.top + y / f) * view.pitch + view.part.left;
+            uint32_t* const to = out + static_cast<ptrdiff_t>(y) * pitch;
+            if (f == 1) {
+                std::copy_n(from, w, to);
             } else {
                 for (int x = 0; x < w; x++)
                     std::fill_n(to + static_cast<ptrdiff_t>(x) * f, f, from[x]);
             }
-            for (int i = 1; i < f; i++)
-                std::copy_n(to, row, to + static_cast<size_t>(i) * row);
         }
-        if (!layers)
-            return;
-        text::Placement p;
-        p.frame = view.part;
-        p.sx = static_cast<float>(f);
-        p.sy = static_cast<float>(f);
-        p.clip = { 0, 0, g_fine.width, g_fine.height };
-        sprites::WorldLayer().Draw(view.world, view.width, view.height, view.pitch, { p }, &g_fine);
+        b.CloseWorld();
     }
 
     // The frame's pixels that are not the small copy's, as squares; those it
@@ -194,6 +206,11 @@ namespace {
 
 }
 
+bool Coarse(double zoom)
+{
+    return LayersOn() && Detail(sprites::WorldLayer().Factor(), zoom * OutputScale()) == 1;
+}
+
 double Snapped(double left, double zoom, double s)
 {
     const double step = zoom * s;
@@ -270,26 +287,25 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
     const double sx = view.zoom * world->sx;
     const double sy = view.zoom * world->sy;
     const bool even = Whole(sx) && Whole(sy);
-    const bool layers = (sprites::Enabled() || map_layer::Enabled()) && sprites::WorldLayer().Factor() > 1;
+    const bool layers = !view.direct && LayersOn();
     // The classic presenter has no sharp filter: twice as large and then
     // smoothed looks the same.
     const bool classic = !b.Filters();
+    g_room = classic ? kRoomClassic : kRoom;
     int f = 1;
     if (layers)
-        f = sprites::WorldLayer().Factor();
-    else if (sx > 1.0001 && classic && !even)
+        f = Detail(sprites::WorldLayer().Factor(), std::max(sx, sy));
+    else if (sx > 1.0001 && classic && !even && !view.direct)
         f = 2;
     present::Filter filter = b.chosen == present::Filter::Smooth ? present::Filter::Smooth : b.chosen == present::Filter::Nearest && even ? present::Filter::Nearest
                                                                                                                                           : present::Filter::Sharp;
     const LONG pw = view.part.right - view.part.left;
     const LONG ph = view.part.bottom - view.part.top;
-    if (f > 1) {
-        ComposeFine(view, f, layers);
-        b.UploadWorld(g_fine.pixels.data(), g_fine.width, g_fine.height, g_fine.width * 4);
+    Upload(b, view, f, layers);
+    if (f > 1 || layers)
         filter = present::Filter::Smooth;
-    } else {
-        b.UploadWorld(view.world + static_cast<ptrdiff_t>(view.part.top) * view.pitch + view.part.left, pw, ph, view.pitch * 4);
-    }
+    if (view.direct)
+        filter = b.chosen == present::Filter::Smooth ? present::Filter::Smooth : present::Filter::Sharp;
     if (std::fabs(sx / f - 1) < 1e-4 && std::fabs(sy / f - 1) < 1e-4)
         filter = present::Filter::Nearest;
 
