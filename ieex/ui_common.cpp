@@ -39,6 +39,7 @@ void ReadUiOptions(STRREF (*text)(const char*))
     SetSpellInfo(on("Spell Descriptions"));
     SetInput(on("Skip Cut Scenes"), on("Middle Button Scrolling"));
     SetReformButton(on("Reform Party Button"), text("ex_tra_55904"));
+    SetAbilityRolls(on("Ability Rolls"));
     g_cheatKeys = on("Cheat Keys");
     SetKeys(on("Custom Keys"), text);
     SetQuickloot(on("Quickloot"), text("ex_tra_55927"));
