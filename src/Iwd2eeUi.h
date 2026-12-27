@@ -21,6 +21,7 @@ class CScreenCharacter;
 class CScreenKeymaps;
 class CScreenOptions;
 class CScreenWorld;
+class CUIControlButton;
 class CUIPanel;
 class CVidMode;
 
@@ -169,6 +170,20 @@ void NoteOrder(const CGameSprite& sprite);
 void LookAtOrders();
 void PlaceIndicators(CScreenWorld* pWorld);
 void DrawIndicators(CVidMode* pVidMode);
+
+// A second quick click on an action, on an item of a container or on a
+// dialog's Continue is a click of its own.
+bool TakesDoubleClick(CUIControlButton* pButton);
+// The portraits and health bars of the inventory while a window lies on it:
+// they are not drawn over it.
+bool IsUnderPopup(CUIControlButton* pButton);
+// A tooltip that goes because a character's effects were gone through comes
+// back at once.
+void InEffectList(bool in);
+bool KeepsTooltip();
+// The start screen's picture is shown as it is, without the gamma correction.
+BYTE TakeGamma(const CUIPanel& panel);
+void GiveGamma(const CUIPanel& panel, BYTE nGamma);
 
 // The level-up: how many of the levels the experience is enough for.
 

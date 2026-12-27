@@ -175,6 +175,7 @@ if(IWD2R_IWD2EE)
         "${PROJECT_SOURCE_DIR}/ieex/ui_levelup.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_options.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_quickloot.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_screens.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_scrolls.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_input.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_keys.cpp"

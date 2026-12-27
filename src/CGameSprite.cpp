@@ -19519,7 +19519,13 @@ BOOL CGameSprite::HandleEffects()
         }
 
         if (g_pBaldurChitin->GetActiveEngine()->GetSelectedCharacter() == g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(m_id)) {
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x734704, "IEex_Gui_Patch.lua:1083", iwd2ee::InEffectList(true));
+#endif
             g_pBaldurChitin->GetObjectGame()->m_cButtonArray.UpdateState();
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x734704, "IEex_Gui_Patch.lua:1083", iwd2ee::InEffectList(false));
+#endif
         }
     } while (bRetry);
 

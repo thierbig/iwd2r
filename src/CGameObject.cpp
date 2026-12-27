@@ -61,7 +61,11 @@ const BYTE CGameObject::LIST_BACK = CGAMEOBJECT_LIST_BACK;
 const BYTE CGameObject::LIST_FLIGHT = CGAMEOBJECT_LIST_FLIGHT;
 
 // 0x84C50F
-const BYTE CGameObject::VISIBLE_DELAY = 7;
+const BYTE CGameObject::VISIBLE_DELAY = 7
+#ifdef IWD2R_IWD2EE
+    - 6 // IEex_Render_Patch.lua:272: a creature in sight shows at once
+#endif
+    ;
 
 // 0x84C510
 const BYTE CGameObject::CHUNK_DURATION = 31;
