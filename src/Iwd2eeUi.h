@@ -8,18 +8,21 @@
 
 #include "Iwd2eeSeam.h"
 
+class CAIAction;
 class CDerivedStats;
 class CGameButtonList;
 class CGameSprite;
+class CInfinity;
 class CItem;
+class CScreenCharacter;
 class CScreenWorld;
 class CUIPanel;
 
 namespace iwd2ee {
 
-// Once at start-up: the features' keys in icewind2.ini. strQuickloot is the
-// text of the button in the install's own dialog.tlk, -1 when it has none.
-void ReadUiOptions(STRREF strQuickloot);
+// Once at start-up: the features' keys in icewind2.ini. The texts are
+// those of the buttons in the install's own dialog.tlk, -1 when it has none.
+void ReadUiOptions(STRREF strQuickloot, STRREF strReform);
 
 // The second of two quick clicks on the panel is a click too, not the double
 // click that its buttons ignore: the level-up's classes, a dialog's choices.
@@ -59,6 +62,35 @@ void CheckSpellInfo(CScreenWorld* pWorld);
 // Before the panels are drawn: where it lies; and after the world was.
 void PlaceSpellInfo(CScreenWorld* pWorld);
 void DrawSpellInfo(CScreenWorld* pWorld);
+
+// Esc ends a cut scene that has a script for it, and the middle mouse button
+// drags the view.
+
+void SetInput(bool skipCutScenes, bool middleScroll);
+// An action of a script: whether it named the script that ends the cut scene.
+bool NamesCutSceneSkip(CAIAction& action);
+void ForgetCutScene();
+bool SkipsCutScene(BYTE nKey);
+// Every tick of the game thread.
+void AskMiddleButton();
+// Before the view scrolls: true while the button is down.
+bool DragsView(CInfinity& view);
+
+// The Reform Party button of the character record.
+
+void SetReformButton(bool enabled, STRREF strText);
+void AddReformButton(CScreenCharacter* pCharacter);
+void UpdateReformButton(CUIPanel* pPanel, LONG id);
+
+// The cheat keys are on from the start when the console is ([Game Options]
+// Cheats).
+bool CheatKeysOn();
+
+// Keymap.ini's key for the quickloot strip, as it is written there.
+CString ReadQuicklootKey();
+void ToggleQuickloot();
+// A key of the world screen that is no cheat key.
+void OnWorldKey(CScreenWorld* pWorld, BYTE nKey);
 
 // The level-up: how many of the levels the experience is enough for.
 

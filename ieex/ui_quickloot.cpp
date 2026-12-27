@@ -98,6 +98,7 @@ namespace {
 
     bool g_enabled = false;
     STRREF g_tooltip = static_cast<STRREF>(-1);
+    CString& g_key = *new CString; // of the keyboard, for the tooltip
 
     CGameObjectArray* Objects()
     {
@@ -385,11 +386,7 @@ namespace {
     class ToggleButton : public StripButton {
     public:
         using StripButton::StripButton;
-        void OnLButtonClick(CPoint) override
-        {
-            S().on = !S().on;
-            TurnPage(-INT_MAX / 2);
-        }
+        void OnLButtonClick(CPoint) override { ToggleQuickloot(); }
     };
 
     class SlotButton : public StripButton {
@@ -525,6 +522,9 @@ namespace {
                 CPoint((narrow ? 705 : 817) * scale, 73 * scale), CSize(29 * scale, 34 * scale));
             pToggle->SetActive(static_cast<BOOLEAN>(pPanel->m_bActive));
             pToggle->SetToolTipStrRef(g_tooltip, static_cast<STRREF>(-1), static_cast<STRREF>(-1));
+            if (g_key != "") {
+                pToggle->SetToolTipHotKey(0xFFFF, 0xFFFF, g_key);
+            }
         }
     }
 
@@ -669,9 +669,18 @@ namespace {
 
 } // namespace
 
+void ToggleQuickloot()
+{
+    if (g_enabled) {
+        S().on = !S().on;
+        TurnPage(-INT_MAX / 2);
+    }
+}
+
 void SetQuickloot(bool enabled, STRREF strTooltip)
 {
     g_tooltip = strTooltip;
+    g_key = ReadQuicklootKey();
     g_enabled = enabled && HasResource(kStripMosaic, kResMos) && HasResource(kToggleBam, kResBam);
 }
 

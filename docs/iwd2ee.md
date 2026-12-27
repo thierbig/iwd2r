@@ -158,7 +158,9 @@ IWD2EE's interface features are C++ in `ieex/ui_*.cpp` against our own classes, 
 - The arrows turn the page by ten; the last page is always full. The strip is back at its start when the looter moves.
 - It stays open through a load and until the game is closed; the setting is not saved. A dialog, a container and the death screen take its place while they are up.
 
-What is different here: IEex lays the strip over the world. iwd2r shortens the world's view by it instead, as the engine's own panels do, so nothing of the world is hidden behind it, and UI scaling, wide screens and the camera zoom treat it as one more panel. When an item of the last page is taken, the page keeps its place (IEex goes one item back). A dead character is not the looter. IWD2EE's key for the strip is not there yet.
+What is different here: IEex lays the strip over the world. iwd2r shortens the world's view by it instead, as the engine's own panels do, so nothing of the world is hidden behind it, and UI scaling, wide screens and the camera zoom treat it as one more panel. When an item of the last page is taken, the page keeps its place (IEex goes one item back). A dead character is not the looter.
+
+The key left of 1 opens and closes it too, as in IWD2EE. Another one is chosen with IWD2EE's own entry in Keymap.ini, `Toggle Quickloot` in the section `[IEex]`: one letter, digit or sign of a US keyboard; nothing, or a longer name, is no key.
 
 ### Levels one by one, and split between classes
 
@@ -181,6 +183,22 @@ IWD2EE's other level-up features (spells learned by wizards, spells replaced by 
 `Spell Descriptions` (default on). While the action bar lists spells or innate abilities, to use one or to choose one for a quick button, a right click on an entry shows its name, icon and description in a panel over the world. Another right click changes the entry. Done and Esc close it; Esc does nothing else then. The mouse wheel scrolls the text while the panel is open. As in IWD2EE, the game goes on behind it, and the world beside the panel and the action bar take their clicks as before.
 
 The panel is as large as the panels at the bottom, or smaller where it would not fit above them (at 1920x1080 with `Scale=2` and `World Scale=1`, for one; the classic presenter only scales by whole numbers and shows it at 1 there). It is the only panel that lies over the world: `iwd2r::SetFloatingPanel` (`src/ScreenLayout.h`) tells the presenters and the camera zoom, and the world gets no clicks, tooltips or wheel turns through it. Different from IWD2EE: it closes when a dialog or a cut scene starts.
+
+### Skipping cut scenes
+
+`Skip Cut Scenes` (default on). Esc ends a cut scene that IWD2EE can end. These are the ones IWD2EE's final release has a script for (`USSKP01` to `USSKP17`), which leaves the game as the whole scene would; during any other scene Esc does nothing, as in the original. The scene itself names its script with a line of Lua in the area's own scripts. That line is the one use of the script action 326 (`IEex_Lua`) that iwd2r follows so far. An install of version 3.3.3 has no such scripts.
+
+### Scrolling with the middle mouse button
+
+`Middle Button Scrolling` (default on). While the middle button is held, the world follows the mouse, at every camera zoom; the edges of the screen and the arrow keys do not scroll then. Over the panels the world stands still (IWD2EE goes on there).
+
+### Reform Party
+
+`Reform Party Button` (default on). A button below Level Up on the character record makes the character shown leave the party, once the world goes on. As in IWD2EE there is no question first, the character stays where it stands, and whoever talks to it can ask it back while the party has a free place. The first character cannot leave: the button is grey then (in IWD2EE it can be pressed and does nothing).
+
+### Cheat keys
+
+`Cheat Keys` (default on). With the console enabled (`Cheats=1` in `[Game Options]`), the engine's Ctrl cheat keys work from the start of a game, without typing `CtrlAltDelete:EnableCheatKeys()` first. Without `Cheats=1` nothing changes.
 
 ## Testing with real IWD2EE saves
 

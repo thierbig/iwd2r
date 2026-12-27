@@ -21,6 +21,8 @@
 #include "render/smooth_creatures.h"
 #include "render/world_zoom.h"
 
+#include "Iwd2eeUi.h"
+
 // 0x851928
 const DWORD CInfTileSet::USE_COLORKEY = 1;
 
@@ -2519,6 +2521,11 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
         return RenderMessageScreen(pNewVidMode, nSurface);
     }
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x5CF098, "IEex_UncapFPS.lua:198", iwd2ee::DragsView(*this))) {
+        nScrollState = 0;
+    }
+#endif
     if (nScrollState != 0
         || (m_ptScrollDest.x == -1 && m_ptScrollDest.y == -1)) {
         AdjustViewPosition(nScrollState);
