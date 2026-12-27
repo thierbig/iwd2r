@@ -12632,7 +12632,7 @@ void CUIControlScrollBarCharacterSkills::OnPageDown(DWORD nLines)
     CScreenCharacter* pCharacter = g_pBaldurChitin->m_pEngineCharacter;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCharacter.cpp
-    // __LINE__: 11362
+    // __LINE__: 18263
     UTIL_ASSERT(pCharacter != NULL);
 
     INT nStep = min(nLines, SKILL_SLOTS - 1);
