@@ -771,6 +771,8 @@ class World:
                 k = world.next('new')
                 if OBJ_STEP - 0x100 <= a[0] < 0x100000:   # a table larger than an object's page
                     return lib.big_block(a[0]), None
+                if world.sh.set.get(f'new#{k}.ret') == 0:
+                    return 0, None                        # a set pins this allocation to fail (NULL)
                 return world.sh.place(f'new#{k}', ''), None
 
             def m_delete(lib, _m, a):
