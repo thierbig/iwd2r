@@ -1,9 +1,21 @@
 """0x65D360 CScreenSave::ResetSaveAsPanel, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 55 of the 64
-basic blocks of the original.
-No set reaches the assertions at 0x65D38D, 0x65D643, 0x65D6DE. No set reaches
-0x65D3D7 (CGameObjectArray::GetShare), 0x65D52C.
+7 sets: 5 found by the search in that module, 2 hand-added; together
+they reach 57 of the 64 basic blocks of the original.
+The hand sets answer GetControl with NULL: the search always planted a
+control there, and the panel walk in CUIPanel::GetControl then always
+found one.  button-null answers `arg0.GetControl(0x7)` with 0 so the
+non-NULL assert at 0x65D643 (line 0x8bd) fires, edit-null answers
+`arg0.GetControl(0x3)` with 0 for the assert at 0x65D6DE (line 0x8ca);
+in both the answer is only used after the assert, so nothing dangling.
+Still unreached: 0x65D38D + 0x65D3A2 (the line-0x87d assert, which
+needs the manager pointer at [ds:0x8CF6DC+0x1C54] to be NULL -- that
+global is unnamed and the world has no key for it), 0x65D3D7 (the
+straight-line tail of the CGameObjectArray::GetShare call at 0x65D3D0,
+which no set expressed), 0x65D52C (the arm for vtable slot 1 of the
+CInfGame::GetVariables 0x4286A0 result returning NULL), and the dead
+`add esp,0x10` tails 0x65D592 / 0x65D658 / 0x65D6F3 behind the
+noreturn UtilAssert 0x780C00.
 """
 import world
 
@@ -45,6 +57,20 @@ SETS = {
         'this.m_nCurrentGameSlot': 0,
         'GetShare#0.ret': 0,
         'arg0.GetControl(0x3):type': 'CUIControlEdit',
+        'arg0.GetControl(0x7):type': 'CUIControlButton',
+    }},
+    'button-null': {'seed': 15, 'set': {
+        'this.m_aGameSlots.count': 4,
+        'this.m_nCurrentGameSlot': 2,
+        'GetShare#0.ret': 0,
+        'arg0.GetControl(0x3):type': 'CUIControlEdit',
+        'arg0.GetControl(0x7)': 0,
+    }},
+    'edit-null': {'seed': 15, 'set': {
+        'this.m_aGameSlots.count': 4,
+        'this.m_nCurrentGameSlot': 2,
+        'GetShare#0.ret': 0,
+        'arg0.GetControl(0x3)': 0,
         'arg0.GetControl(0x7):type': 'CUIControlButton',
     }},
 }
