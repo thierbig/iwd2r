@@ -1,8 +1,11 @@
 """0x66E300 CUIControlScrollBarSpellbookKnownSpells::InvalidateItems, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 8 of the 10
+4 sets, found by the search in that module; they reach 9 of the 10
 basic blocks of the original.
-No set reaches the assertion at 0x66E328.
+draw-3 plants chitin.m_pEngineSpellbook = 0 to fire the
+pSpellbook-NULL assertion at 0x66E328 (id 0x103c push = __LINE__ 4156),
+which plain draws never reach. The last miss 0x66E33D is the dead
+add-esp,0x10 tail behind the noreturn UtilAssert 0x780C00.
 """
 import world
 
@@ -12,6 +15,7 @@ SETS = {
     'draw-0': {'seed': 0},
     'draw-1': {'seed': 1},
     'draw-2': {'seed': 2},
+    'draw-3': {'seed': 4, 'set': {'chitin.m_pEngineSpellbook': 0}},
 }
 
 
