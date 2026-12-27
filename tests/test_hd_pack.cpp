@@ -627,3 +627,70 @@ TEST_CASE("the zoomed world's picture holds the finer pixels, or their averages"
     layer.Add(5, 10, { 0, 0, w, h }, nullptr, tiles[0], frame.data(), w);
     CHECK(layer.Empty());
 }
+
+TEST_CASE("the widest zooms put the same averages into the world itself", "[hd_pack][zoom]")
+{
+    namespace map = platform::map_layer;
+    namespace pack = platform::creature_pack;
+    using Sprites = platform::sprites::Layer;
+    constexpr int w = 90;
+    constexpr int h = 80;
+    std::minstd_rand random(11);
+    const auto colour = [&random] { return static_cast<uint32_t>(random()) & 0xFFFFFF; };
+    auto tile = std::make_shared<platform::area_pack::Tile>();
+    tile->factor = 2;
+    tile->pixels.resize(128 * 128);
+    std::generate(tile->pixels.begin(), tile->pixels.end(), colour);
+    std::vector<uint32_t> drawn(64 * 64);
+    std::generate(drawn.begin(), drawn.end(), colour);
+    std::vector<uint32_t> frame(static_cast<size_t>(w) * h, 0x010101);
+    for (size_t p = 0; p < drawn.size(); p++)
+        frame[(p / 64 + 9) * w + p % 64 + 7] = p % 13 == 0 ? 0 : drawn[p];
+    const RECT clip = { 10, 0, 60, h };
+
+    map::Layer layer;
+    layer.SetFactor(2);
+    layer.BeginFrame(w, h, Half());
+    layer.Add(7, 9, clip, drawn.data(), tile, frame.data(), w);
+    std::vector<uint32_t> averages(frame.size());
+    layer.Picture(frame.data(), w, h, w, { 0, 0, w, h }, 1, averages.data());
+    layer.BeginFrame(0, 0, Half());
+    REQUIRE(layer.Knows(*tile));
+    std::vector<uint32_t> world = frame;
+    layer.Lay(7, 9, clip, nullptr, tile, world.data(), w);
+    CHECK(layer.Empty());
+    CHECK(std::equal(world.begin(), world.end(), averages.begin(), [](uint32_t a, uint32_t b) { return (a ^ b) << 8 == 0; }));
+    CHECK(world != frame);
+
+    // A creature smoothed on it, and one from the pack.
+    const int side = 12;
+    std::vector<uint32_t> before;
+    std::vector<uint32_t> after;
+    std::vector<pack::Paint> fine;
+    std::vector<uint8_t> visible;
+    for (int i = 0; i < side * side; i++) {
+        before.push_back(world[static_cast<size_t>((30 + i / side) * w + 20 + i % side)]);
+        after.push_back(i % 5 < 3 ? 0x40C080 : before.back());
+        pack::Paint paint;
+        if (i % 3 != 0) {
+            paint.keep = 128;
+            paint.r = 100 * 256;
+        }
+        fine.push_back(paint);
+        visible.push_back(i % 4 != 0);
+    }
+    Sprites smoothed(2);
+    smoothed.BeginFrame();
+    smoothed.Add(side, side, { 0, 0, side, side }, before, after);
+    std::vector<uint32_t> expected(before.size());
+    smoothed.Picture(after.data(), side, side, side, { 0, 0, side, side }, 1, expected.data());
+    std::vector<uint32_t> result = after;
+    Sprites::Average(2, side, side, before, &result);
+    CHECK(result == expected);
+    CHECK(result != after);
+
+    result = after;
+    Sprites::AveragePainted(side, side, before, &result, visible, fine);
+    for (size_t i = 0; i < result.size(); i++)
+        CHECK(result[i] == (visible[i] == 1 ? fine[i].Over(before[i] & 0xFFFFFF) : after[i]));
+}

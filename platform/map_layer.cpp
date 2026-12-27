@@ -401,6 +401,9 @@ void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixe
         return;
 
     const size_t side = static_cast<size_t>(area_pack::kTile) * d;
+    std::array<uint32_t, area_pack::kTile> shows {};
+    std::vector<uint32_t> showsWide(side);
+    std::vector<uint32_t> haveWide(side);
     for (const Cell& cell : m_cells) {
         const RECT r = Cut(cell.rect, part);
         if (IsEmpty(r))
@@ -420,12 +423,21 @@ void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixe
                     std::copy_n(from + i * side, count * d, to + i * outRow);
                 continue;
             }
-            for (size_t i = 0; i < count; i++) {
-                const bool shows = cell.Shows(r.left + static_cast<LONG>(i), y, have[i] & kRgb);
-                for (size_t sy = 0; sy < d; sy++) {
-                    for (size_t sx = 0; sx < d; sx++)
-                        to[sy * outRow + i * d + sx] = shows ? from[sy * side + i * d + sx] : have[i];
-                }
+            // Fog is a dither over the map: every other pixel. All of a pixel's
+            // bits are set where the map shows, and none where it does not.
+            const uint32_t* const want = cell.lit->drawn.data() + row * static_cast<size_t>(area_pack::kTile) + static_cast<size_t>(r.left - cell.x);
+            const uint64_t left = cell.left[row] >> (r.left - cell.x);
+            for (size_t i = 0; i < count; i++)
+                shows[i] = (have[i] & kRgb) == want[i] ? ~0u : 0u;
+            for (size_t i = 0; (cell.left[row] & span) != span && i < count; i++)
+                shows[i] &= 0u - static_cast<uint32_t>(left >> i & 1);
+            Widen(shows.data(), count, d, showsWide.data());
+            Widen(have, count, d, haveWide.data());
+            for (size_t sy = 0; sy < d; sy++) {
+                const uint32_t* const fine = from + sy * side;
+                uint32_t* const line = to + sy * outRow;
+                for (size_t i = 0; i < count * d; i++)
+                    line[i] = (fine[i] & showsWide[i]) | (haveWide[i] & ~showsWide[i]);
             }
         }
     }
