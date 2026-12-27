@@ -1,8 +1,8 @@
 # Subsystem map
 
-Generated from commit `97e66d182` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
+Generated from commit `a09705f08` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
 
-Totals: 617 files, 441092 lines, 0 `TODO: Incomplete`, 12318 address comments.
+Totals: 620 files, 442334 lines, 0 `TODO: Incomplete`, 12318 address comments.
 
 | Family | Files | Lines | `TODO: Incomplete` | Address comments | Platform headers included |
 |---|---:|---:|---:|---:|---|
@@ -17,5 +17,5 @@ Totals: 617 files, 441092 lines, 0 `TODO: Incomplete`, 12318 address comments.
 | Engine core | 10 | 8326 | 0 | 450 | area_pack.h, backdrop.h, creature_pack.h, data_dir.h, ddraw_shim.h, frame_gate.h, fs.h, hang_watch.h, map_layer.h, movie.h, portraits.h, present.h, replay.h, sprite_layer.h, test_knobs.h, text_layer.h, window.h |
 | Other | 142 | 63670 | 0 | 2085 | area_pack.h, backdrop.h, compose.h, creature_pack.h, ddraw_shim.h, hang_watch.h, map_layer.h, portraits.h, present.h, replay.h, script.h, sprite_layer.h, state_dump.h, text_fonts.h, text_layer.h, window.h, world_view.h |
 | compat | 39 | 4692 | 0 | 10 | win32_api.h |
-| platform | 98 | 20574 | 0 | 4 | affinity.h, area_pack.h, backdrop.h, clock.h, compose.h, crash.h, creature_pack.h, data_dir.h, ddraw_shim.h, dsound_shim.h, fs.h, gl_compat.h, gpu_probe.h, handles.h, hang_watch.h, imm_stub.h, input_settings.h, map_layer.h, movie.h, png.h, portraits.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, sprite_layer.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, win32_api.h, window.h, world_view.h |
-| **Total** | 617 | 441092 | 0 | 12318 | |
+| platform | 101 | 21816 | 0 | 4 | affinity.h, area_pack.h, backdrop.h, clock.h, compose.h, crash.h, creature_pack.h, data_dir.h, ddraw_shim.h, dsound_shim.h, fs.h, gl_compat.h, gpu_probe.h, handles.h, hang_watch.h, imm_stub.h, input_settings.h, map_layer.h, movie.h, png.h, portraits.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, sprite_layer.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, win32_api.h, window.h, world_view.h |
+| **Total** | 620 | 442334 | 0 | 12318 | |
