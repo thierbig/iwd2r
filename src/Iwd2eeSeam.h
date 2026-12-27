@@ -213,6 +213,8 @@ void ListActiveSpells();
 // The slot of a party member's UseItem no longer has the item it was ordered
 // with.
 bool IsUsedItemGone(CGameSprite* pSprite);
+// The effect of an item that is taken off, before it leaves the list.
+void EndEquippedEffect(CGameSprite* pSprite, CGameEffect* pEffect);
 // The class's look can be put on it.
 constexpr bool IsCharacterAnimation(WORD nAnimation) { return nAnimation >= 0x6000 && nAnimation <= 0x6313; }
 

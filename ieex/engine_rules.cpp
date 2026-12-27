@@ -220,6 +220,19 @@ bool IsUsedItemGone(CGameSprite* pSprite)
         && bGone != 0;
 }
 
+void EndEquippedEffect(CGameSprite* pSprite, CGameEffect* pEffect)
+{
+    // The one CGameEffectList::sub_4C0830 takes out next.
+    CGameEffectList& effects = *pSprite->GetEquipedEffectList();
+    for (POSITION pos = effects.GetHeadPosition(); pos != NULL;) {
+        CGameEffect* pNode = effects.GetNext(pos);
+        if (pEffect->sub_4A4FC0(pNode, FALSE)) {
+            pNode->OnRemove(pSprite);
+            return;
+        }
+    }
+}
+
 void SetConditionTexts()
 {
     Call(kAsync, "IEex_DeathwatchListener", [](Runtime&, std::vector<Addr>&) {});

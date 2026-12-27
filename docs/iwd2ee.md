@@ -128,9 +128,11 @@ IWD2EE has companions to recruit, some of them goblins, trolls or fiends. The or
 IEex calls some of its Lua on every key and every frame of the input. iwd2r asks for the same results where the engine needs them:
 
 - The words for a creature's condition in its tool tip. IWD2EE's texts have tokens there (`EXHPSTATE1` to `5`), so without this the tool tip shows no condition at all; a party member with Deathwatch sees hit points (`0x706720`).
-- Tab lists the spells on the creature under the pointer for a party with Arcane Sight (`0x68BBC7`), and shows a tool tip wherever the pointer is (`0x687AFB`, `0x68BC16`).
+- Tab lists the spells on the creature under the pointer for a party with Arcane Sight (`0x6872D0`), and shows a tool tip wherever the pointer is (`0x6873D5`, `0x687AFB`).
 - Character creation: the skill points and feats of the race as the installer set them (`0x60C700`, `0x60CA10`), the animation IWD2EE uses instead of four of the original's (`0x611AF0`), and the effects of the feats chosen (`FE_<feat>_<level>`, `0x614EF0`), which a level-up already had.
 - A `UseItem` order stops when the slot no longer has the item it was given with (`0x728F80`).
+
+Two fixes of the engine come with them: taking an item off ends its effects properly (`0x4E8F04`; a state an item had set could stay), and a point left of or above the map is no place in the line of sight (`0x547A09`).
 
 Not there yet: IWD2EE's way to set the ability scores (roll, store, recall, reallocate). Character creation still hands out the original's points.
 
