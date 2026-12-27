@@ -29,6 +29,7 @@
 #include "CSound.h"
 #include "CSoundChannel.h"
 #include "CSoundMixer.h"
+#include "CVoice.h"
 #include "platform/dsound_shim.h"
 
 #include <climits>
@@ -169,6 +170,43 @@ TEST_CASE("sound: dtor releases the sound buffer unless fire-forget",
 
     CHECK(buf->Release() == 0);
     CHECK(ds->Release() == 0);
+}
+
+// DEVIATION: the exe's ~CSound takes one entry out of the waiting list, and
+// none of a sound without a name; UpdateSoundList then plays the deleted sound
+// (a crash in a quick save, 2026-12-27).
+TEST_CASE("sound: a deleted sound is in none of the mixer's lists", "[sound]")
+{
+    ChitinScope chitin;
+    CSoundMixer& mixer = g_pChitin->cSoundMixer;
+    mixer.m_bMixerInitialized = TRUE;
+
+    CSound other;
+    CSound* sound = new CSound();
+    SECTION("waiting twice")
+    {
+        sound->cResRef = CResRef("AMB1");
+    }
+    SECTION("waiting without a name")
+    {
+    }
+    mixer.m_lWaiting.AddTail(sound);
+    mixer.m_lWaiting.AddTail(&other);
+    mixer.m_lWaiting.AddTail(sound);
+    mixer.m_lLooping.AddTail(sound); // its looping flag was cleared since
+    CVoice* pVoice = new CVoice();
+    pVoice->SetSound(sound);
+    mixer.m_lVoices.AddTail(pVoice);
+
+    delete sound;
+
+    CHECK(mixer.m_lWaiting.Find(sound) == NULL);
+    CHECK(mixer.m_lWaiting.Find(&other) != NULL);
+    CHECK(mixer.m_lLooping.IsEmpty());
+    CHECK(mixer.m_lVoices.IsEmpty());
+
+    mixer.m_lWaiting.RemoveAll();
+    mixer.m_bMixerInitialized = FALSE;
 }
 
 // A door far off the map closes in play, about 62500 and 64100 from the
