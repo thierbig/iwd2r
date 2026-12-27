@@ -1,9 +1,13 @@
 """0x61CE20 CUIControlButtonClericWizardSpecializationSelection::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-18 sets, found by the search in that module; they reach 56 of the 61
-basic blocks of the original.
-No set reaches the assertion at 0x61D031. No set reaches 0x61CE64
-(CGameObjectArray::GetDeny), 0x61D000, 0x61D015, 0x61D047.
+22 sets: 18 draws found by the search in that module plus 4 steered ones;
+they reach 60 of the 61 basic blocks of the original, all EQUAL (the
+spec-invalid set fires the UtilAssert at 0x61D031: EQUAL(assert)).
+The spec switch takes exact bit values: 0x40000 -> 61d000, 0x100000 ->
+61d015, anything else asserts. GetDeny is retried (back-edge at 0x61CE64)
+while it answers 4 or 5 (ds:0x851870/71) and proceeds on 0 (ds:0x85186c).
+Only 0x61D047 stays missed: the add esp after the noreturn UtilAssert
+call 0x780c00 - dead in both sides.
 """
 import world
 
@@ -117,6 +121,36 @@ SETS = {
         'this.m_nID': 4,
         'GetDeny#0.out2.m_startTypeAI.m_nClass': 3,
         'GetSpecialization#0.ret': 8192,
+    }},
+    # spec == 0x40000 -> token 0x94e9 (61d000); spec == 0x100000 -> 0x94eb
+    # (61d015); any other value runs the UtilAssert at 61d031 (id 0x3487).
+    'spec-40000': {'seed': 0, 'set': {
+        'GetDeny#0.ret': 0,
+        'this.m_nID': 6,
+        'GetDeny#0.out2.m_startTypeAI.m_nClass': 3,
+        'GetSpecialization#0.ret': 262144,
+    }},
+    'spec-100000': {'seed': 0, 'set': {
+        'GetDeny#0.ret': 0,
+        'this.m_nID': 6,
+        'GetDeny#0.out2.m_startTypeAI.m_nClass': 3,
+        'GetSpecialization#0.ret': 1048576,
+    }},
+    'spec-invalid': {'seed': 0, 'set': {
+        'GetDeny#0.ret': 0,
+        'this.m_nID': 6,
+        'GetDeny#0.out2.m_startTypeAI.m_nClass': 3,
+        'GetSpecialization#0.ret': 3,
+    }},
+    # GetDeny retry loop (61ce64 back-edge): exe retries while the result is
+    # 4 or 5 (ds:0x851870/0x851871) and proceeds on 0 (ds:0x85186c).
+    'deny-retry': {'seed': 0, 'set': {
+        'GetDeny#0.ret': 4,
+        'GetDeny#1.ret': 0,
+        'this.m_nID': 6,
+        'GetDeny#0.out2.m_startTypeAI.m_nClass': 3,
+        'GetDeny#1.out2.m_startTypeAI.m_nClass': 3,
+        'GetSpecialization#0.ret': 4096,
     }},
 }
 

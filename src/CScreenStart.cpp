@@ -250,6 +250,11 @@ void CScreenStart::UpdateMainPanel()
         }
 
         break;
+    default:
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenStart.cpp
+        // __LINE__: 930
+        UTIL_ASSERT(FALSE);
+        break;
     }
 }
 

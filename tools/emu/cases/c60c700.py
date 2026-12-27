@@ -1,6 +1,6 @@
 """0x60C700 CScreenCreateChar::ResetSkillsPanel, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 48 of the 53
+7 sets, found by the search in that module; they reach 50 of the 53
 basic blocks of the original.
 """
 import world
@@ -8,11 +8,13 @@ import world
 CASE = world.case(0x60C700, 784, 'CScreenCreateChar', 'CScreenCreateChar::ResetSkillsPanel')
 
 SETS = {
-    'draw-0': {'seed': 23},
-    'draw-1': {'seed': 2},
-    'draw-2': {'seed': 0},
-    'draw-3': {'seed': 8},
-    'draw-4': {'seed': 12},
+    'draw-0': {'seed': 23, 'fix': {}},
+    'draw-1': {'seed': 2, 'fix': {}},
+    'draw-2': {'seed': 0, 'fix': {}},
+    'draw-3': {'seed': 367, 'set': {'arg0.GetControl(0x19)': 0}, 'fix': {}},
+    'draw-4': {'seed': 563, 'set': {'arg0.GetControl(0x16)': 0}, 'fix': {}},
+    'draw-5': {'seed': 25, 'fix': {'chitin.m_pObjectGame': 'CInfGame*'}},
+    'draw-6': {'seed': 8, 'fix': {'chitin.m_pObjectGame': 'CInfGame*'}},
 }
 
 

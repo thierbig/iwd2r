@@ -1,8 +1,12 @@
 """0x4D47D0 CUIControlButton::CUIControlButton, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 36 of the 41
+8 sets, found by the search in that module; they reach 37 of the 41
 basic blocks of the original.
-No set reaches the assertions at 0x4D4848, 0x4D4B27. No set reaches 0x4D4B16.
+no-panel drives the line-106 assert 0x4D4848 (panel == NULL; ours has
+the same UTIL_ASSERT).  No set reaches 0x4D4B16/0x4D4B27 (the m_pText
+assert: needs the array new to return NULL and the allocator stub is
+action-based, so the m_new ret pin does not bind) or the post-assert
+tails 0x4D485B/0x4D4B3C (the assert stub terminates first).
 
 Without the fix (0x4D489A, each doubled anchor byte stays a byte) the set
 doubled-anchor differs.
@@ -41,6 +45,13 @@ SETS = {
         'GetResObject#0.ret:type': 'CResCell*',
         'GetResObject#1.ret:type': 'CResCell*',
         'GetResObject#2.ret:type': 'CResCell*',
+    }},
+    'no-panel': {'seed': 5, 'set': {'arg0': 0}},
+    'no-mptext': {'seed': 6, 'set': {
+        'GetResObject#0.ret:type': 'CResCell*',
+        'GetResObject#1.ret:type': 'CResCell*',
+        'GetResObject#2.ret:type': 'CResCell*',
+        'm_new#0.ret': 0,
     }},
 }
 
