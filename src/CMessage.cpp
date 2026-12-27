@@ -29672,6 +29672,8 @@ void CMessageEnterDialogMode::Run()
     INT x;
     INT y;
     g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->GetViewPosition(x, y);
+    // DEVIATION: Without the camera zoom, below too.
+    g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->Unzoom(x, y);
     g_pBaldurChitin->m_pEngineWorld->field_F12 = CPoint(x, y);
 
     g_pBaldurChitin->GetObjectCursor()->SetCursor(0, FALSE);
@@ -29685,6 +29687,7 @@ void CMessageEnterDialogMode::Run()
     }
 
     g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->GetViewPosition(x, y);
+    g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->Unzoom(x, y);
     g_pBaldurChitin->m_pEngineWorld->field_F12 = CPoint(x, y);
 
     CResRef resRefArea;

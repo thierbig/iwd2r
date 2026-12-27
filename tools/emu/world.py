@@ -120,6 +120,9 @@ def headers():
                          ('CVidMosaic', 'CResMosaic*', 0xA0), ('CVidBitmap', 'CResBitmap*', 0xA0)):
         texts[cls]['members'] = [(at, 'BOOL', 'bLoading', []), (at + 4, res, 'pRes', []),
                                  (at + 8, 'CResRef', 'cResRef', [])] + list(texts[cls]['members'])
+    # C2DArray : CResHelper<CResText, 1012>; the exe reads its cResRef at +8
+    # (0x622016: lea ecx,[eax+0x132] with m_tSubRace at CScreenCreateChar+0x12A)
+    texts['C2DArray']['members'] = [(8, 'CResRef', 'cResRef', [])] + list(texts['C2DArray']['members'])
     # its header gives the offsets in CGameSprite
     texts['CGameSpriteLastUpdate']['members'] = [(o - 0x7432 if o >= 0x7432 else o, *m) for o, *m in
                                                  texts['CGameSpriteLastUpdate']['members']]
@@ -1525,6 +1528,10 @@ class World:
             at = field_maps('CStore', self.pdb)[0] if self.side == 'ours' else {8: 8, 0xFC: 0xFC}
             self.fill(tag + '.type.count', 'DWORD', ecx + at[8], '&')
             self.fill(tag + '.rows.count', 'DWORD', ecx + at[0xFC], '&')
+            if sh.set.get(tag + '.loaded'):     # a store that really loaded (CStore::SetResRef): version "STORV9.0" + a temp-dir copy
+                self.store(ecx + at.get(0x124, 0x124), 4, 0x524F5453)      # "STOR"
+                self.store(ecx + at.get(0x124, 0x124) + 4, 4, 0x302E3956)  # "V9.0"
+                self.store(ecx + at.get(0x12C, 0x12C), 4, 1)
         if name == 'CStore::GetItem' and self.name(ecx) == 'stack' and self.name(raw[1]) == 'stack':
             at = field_maps('CItem', self.pdb)[0] if self.side == 'ours' else {o: o for o in range(0x24)}
             for o, t in ((0xC, 'CResRef'), (0x18, 'WORD'), (0x1A, 'WORD'), (0x1C, 'WORD'), (0x1E, 'WORD'), (0x20, 'DWORD')):

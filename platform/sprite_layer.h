@@ -56,6 +56,19 @@ public:
     bool Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,
         int outW, int outH, const text::Overlay* text, const RECT& textDrawn);
     const text::Overlay& Result() const { return m_overlay; }
+    // The map and the creatures alone, over what out holds. Returns the
+    // rectangle it drew in.
+    RECT Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements, text::Overlay* out) const;
+    // The picture of part of the frame, as map_layer::Layer::Picture, with the
+    // creatures.
+    void Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out, int outPitch) const;
+
+    // The averages of one creature's finer pixels, over before: what after
+    // becomes where they show. The arguments are Add's and AddPainted's; fine
+    // has one paint per pixel.
+    static void Average(int factor, int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after);
+    static void AveragePainted(int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after,
+        const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine);
 
 private:
     void Fit(int frameW, int frameH);
@@ -87,6 +100,22 @@ bool Enabled();
 // picture is drawn on the AI thread (CInfGame::SynchronousUpdate) and must not
 // touch the layer the main thread may be showing.
 bool Drawing();
+// While one lives on the main thread, Drawing says no, here and in
+// map_layer.h: what is drawn meanwhile is not the world's, or too small to
+// gain from finer pixels.
+class Pause {
+public:
+    Pause();
+    ~Pause();
+    Pause(const Pause&) = delete;
+    Pause& operator=(const Pause&) = delete;
+};
+bool Paused();
+// While the world is drawn for an output that has no room for finer pixels
+// (the widest views of the camera zoom), the map's and the creatures' averages
+// go into the picture itself as it is drawn, and the layers stay empty.
+void SetDirect(bool direct);
+bool Direct();
 bool Toggle();
 
 // The factor for a World Scale: 2 at 2, 4 above. 0 at 1, where a frame

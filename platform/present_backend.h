@@ -35,6 +35,16 @@ struct Backend {
     virtual bool BeginFrame() = 0;
     virtual void Upload(const uint32_t* xrgb, int w, int h, int pitch) = 0;
     virtual void DrawRegion(const compose::Region& region, Filter filter) = 0;
+    // The world under the camera zoom (platform/world_view.h): a second
+    // picture, drawn over the regions so far. dest is where all of it goes, in
+    // output pixels; only what is inside clip is drawn. OpenWorld gives the
+    // memory of a picture of w x h (XRGB8888, pitch in pixels), to be written
+    // only, and CloseWorld takes it; null when there is none.
+    virtual uint32_t* OpenWorld(int w, int h, int* pitch) = 0;
+    virtual void CloseWorld() = 0;
+    virtual void DrawWorld(const SDL_FRect& dest, const RECT& clip, Filter filter) = 0;
+    // Whether the backend has the filters: without, it is nearest or linear.
+    virtual bool Filters() const = 0;
     // The scalable text (platform/text_overlay.h): the output's size in
     // pixels for this frame (false before BeginFrame succeeded), and the
     // overlay blended over everything the regions drew, after the regions
@@ -58,6 +68,7 @@ struct Backend {
     // Set by the front.
     bool letterbox = false; // the whole-frame region is letterboxed, not stretched
     int windowScale = 1; // WindowScale(): the classic texture is nearest above 1
+    Filter chosen = Filter::Nearest; // CurrentFilter()
     float sharpness = 0.5f; // CurrentSharpness(): the fsr and nis filters
     bool offscreen = false; // EndFrame does not show the frame (Readback only)
     int offscreenWidth = 0; // the target size without a window

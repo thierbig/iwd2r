@@ -18,6 +18,8 @@ namespace {
 
     std::atomic<bool> g_enabled { false };
     std::atomic<std::thread::id> g_thread; // the last to call SetEnabled
+    std::atomic<int> g_pauses { 0 };
+    std::atomic<bool> g_direct { false };
 
     uint32_t Half(uint32_t rgb) { return (rgb >> 1) & 0x007F7F7F; }
 
@@ -229,6 +231,110 @@ void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint
     }
 }
 
+RECT Layer::Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements, text::Overlay* out) const
+{
+    const RECT whole = { 0, 0, out->width, out->height };
+    RECT drawn = {};
+    if (m_map != nullptr)
+        drawn = m_map->Draw(frame, frameW, frameH, pitchPixels, placements, out);
+    const int f = m_factor;
+    if (frame != nullptr && frameW == m_w && frameH == m_h) {
+        for (const text::Placement& p : placements) {
+            if (p.ui || p.sx <= 1.0f || p.sy <= 1.0f)
+                continue;
+            for (const uint32_t index : m_touched) {
+                const LONG fx = static_cast<LONG>(index % static_cast<uint32_t>(m_w));
+                const LONG fy = static_cast<LONG>(index / static_cast<uint32_t>(m_w));
+                if (m_stamps[index] != m_stamp || !Inside(p.frame, fx, fy)
+                    || (frame[static_cast<size_t>(fy) * static_cast<size_t>(pitchPixels) + static_cast<size_t>(fx)] & kRgb) != m_expected[index])
+                    continue;
+                const float x0 = p.x + static_cast<float>(fx - p.frame.left) * p.sx;
+                const float y0 = p.y + static_cast<float>(fy - p.frame.top) * p.sy;
+                RECT box;
+                box.left = std::max(std::max(p.clip.left, whole.left), static_cast<LONG>(std::lround(x0)));
+                box.top = std::max(std::max(p.clip.top, whole.top), static_cast<LONG>(std::lround(y0)));
+                box.right = std::min(std::min(p.clip.right, whole.right), static_cast<LONG>(std::lround(x0 + p.sx)));
+                box.bottom = std::min(std::min(p.clip.bottom, whole.bottom), static_cast<LONG>(std::lround(y0 + p.sy)));
+                if (Empty(box))
+                    continue;
+                bool covered = false;
+                for (const text::Placement& q : placements)
+                    covered = covered || (q.ui && (Inside(q.frame, fx, fy) || Inside(q.clip, box.left, box.top)));
+                if (covered)
+                    continue;
+                const uint32_t* fine = m_fine.data() + static_cast<size_t>(index) * static_cast<size_t>(f * f);
+                for (LONG y = box.top; y < box.bottom; y++) {
+                    const int sy = std::clamp(static_cast<int>((static_cast<float>(y) + 0.5f - y0) / p.sy * static_cast<float>(f)), 0, f - 1);
+                    uint32_t* row = out->pixels.data() + static_cast<size_t>(y) * static_cast<size_t>(out->width);
+                    for (LONG x = box.left; x < box.right; x++) {
+                        const int sx = std::clamp(static_cast<int>((static_cast<float>(x) + 0.5f - x0) / p.sx * static_cast<float>(f)), 0, f - 1);
+                        row[x] = 0xFF000000u | fine[sy * f + sx];
+                    }
+                }
+                Grow(&drawn, box);
+            }
+        }
+    }
+    return drawn;
+}
+
+void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out, int outPitch) const
+{
+    static const map_layer::Layer kNone;
+    (m_map != nullptr ? *m_map : kNone).Picture(frame, frameW, frameH, pitchPixels, part, detail, out, outPitch);
+    if (frameW != m_w || frameH != m_h)
+        return;
+    const size_t f = static_cast<size_t>(m_factor);
+    const size_t d = static_cast<size_t>(detail);
+    const size_t n = f / d;
+    const uint32_t count = static_cast<uint32_t>(n * n);
+    const size_t outRow = static_cast<size_t>(outPitch);
+    for (const uint32_t index : m_touched) {
+        const LONG x = static_cast<LONG>(index % static_cast<uint32_t>(m_w));
+        const LONG y = static_cast<LONG>(index / static_cast<uint32_t>(m_w));
+        if (m_stamps[index] != m_stamp || !Inside(part, x, y) || (frame[static_cast<ptrdiff_t>(y) * pitchPixels + x] & kRgb) != m_expected[index])
+            continue;
+        const uint32_t* const fine = m_fine.data() + static_cast<size_t>(index) * f * f;
+        uint32_t* const to = out + static_cast<size_t>(y - part.top) * d * outRow + static_cast<size_t>(x - part.left) * d;
+        for (size_t oy = 0; oy < d; oy++) {
+            for (size_t ox = 0; ox < d; ox++) {
+                uint32_t rb = 0;
+                uint32_t g = 0;
+                for (size_t i = 0; i < n * n; i++) {
+                    const uint32_t colour = fine[(oy * n + i / n) * f + ox * n + i % n];
+                    rb += colour & 0x00FF00FF;
+                    g += colour >> 8 & 0xFF;
+                }
+                to[oy * outRow + ox] = 0xFF000000u | ((rb >> 16) + count / 2) / count << 16 | (g + count / 2) / count << 8 | ((rb & 0xFFFF) + count / 2) / count;
+            }
+        }
+    }
+}
+
+void Layer::Average(int factor, int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after)
+{
+    static Layer one;
+    if (one.m_factor != factor)
+        one.SetFactor(factor);
+    one.BeginFrame();
+    one.Add(w, h, { 0, 0, w, h }, before, *after);
+    std::vector<uint32_t> out(after->size());
+    one.Picture(after->data(), w, h, w, { 0, 0, w, h }, 1, out.data(), w);
+    after->swap(out);
+}
+
+void Layer::AveragePainted(int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after,
+    const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine)
+{
+    const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    if (before.size() < count || after->size() < count || visible.size() < count || fine.size() < count)
+        return;
+    for (size_t i = 0; i < count; i++) {
+        if (visible[i] == 1)
+            (*after)[i] = fine[i].Over(before[i] & kRgb);
+    }
+}
+
 bool Layer::Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,
     int outW, int outH, const text::Overlay* text, const RECT& textDrawn)
 {
@@ -248,49 +354,8 @@ bool Layer::Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixe
             std::fill_n(o.pixels.begin() + static_cast<ptrdiff_t>(y) * o.width + m_drawn.left, m_drawn.right - m_drawn.left, 0u);
     }
 
-    RECT drawn = {};
-    if (m_map != nullptr)
-        drawn = m_map->Draw(frame, frameW, frameH, pitchPixels, placements, &o);
-    bool any = !Empty(drawn);
-    const int f = m_factor;
-    if (frame != nullptr && frameW == m_w && frameH == m_h) {
-        for (const text::Placement& p : placements) {
-            if (p.ui || p.sx <= 1.0f || p.sy <= 1.0f)
-                continue;
-            for (const uint32_t index : m_touched) {
-                const LONG fx = static_cast<LONG>(index % static_cast<uint32_t>(m_w));
-                const LONG fy = static_cast<LONG>(index / static_cast<uint32_t>(m_w));
-                if (m_stamps[index] != m_stamp || !Inside(p.frame, fx, fy)
-                    || (frame[static_cast<size_t>(fy) * static_cast<size_t>(pitchPixels) + static_cast<size_t>(fx)] & kRgb) != m_expected[index])
-                    continue;
-                const float x0 = p.x + static_cast<float>(fx - p.frame.left) * p.sx;
-                const float y0 = p.y + static_cast<float>(fy - p.frame.top) * p.sy;
-                RECT box;
-                box.left = std::max(std::max(p.clip.left, out.left), static_cast<LONG>(std::lround(x0)));
-                box.top = std::max(std::max(p.clip.top, out.top), static_cast<LONG>(std::lround(y0)));
-                box.right = std::min(std::min(p.clip.right, out.right), static_cast<LONG>(std::lround(x0 + p.sx)));
-                box.bottom = std::min(std::min(p.clip.bottom, out.bottom), static_cast<LONG>(std::lround(y0 + p.sy)));
-                if (Empty(box))
-                    continue;
-                bool covered = false;
-                for (const text::Placement& q : placements)
-                    covered = covered || (q.ui && (Inside(q.frame, fx, fy) || Inside(q.clip, box.left, box.top)));
-                if (covered)
-                    continue;
-                const uint32_t* fine = m_fine.data() + static_cast<size_t>(index) * static_cast<size_t>(f * f);
-                for (LONG y = box.top; y < box.bottom; y++) {
-                    const int sy = std::clamp(static_cast<int>((static_cast<float>(y) + 0.5f - y0) / p.sy * static_cast<float>(f)), 0, f - 1);
-                    uint32_t* row = o.pixels.data() + static_cast<size_t>(y) * static_cast<size_t>(o.width);
-                    for (LONG x = box.left; x < box.right; x++) {
-                        const int sx = std::clamp(static_cast<int>((static_cast<float>(x) + 0.5f - x0) / p.sx * static_cast<float>(f)), 0, f - 1);
-                        row[x] = 0xFF000000u | fine[sy * f + sx];
-                    }
-                }
-                Grow(&drawn, box);
-                any = true;
-            }
-        }
-    }
+    RECT drawn = Draw(frame, frameW, frameH, pitchPixels, placements, &o);
+    const bool any = !Empty(drawn);
 
     if (text != nullptr && !text->empty && text->width == o.width && text->height == o.height) {
         for (LONG y = textDrawn.top; y < textDrawn.bottom; y++) {
@@ -331,7 +396,15 @@ void SetEnabled(bool enabled)
 
 bool Enabled() { return g_enabled; }
 
-bool Drawing() { return g_enabled && g_thread.load() == std::this_thread::get_id(); }
+bool Drawing() { return g_enabled && g_thread.load() == std::this_thread::get_id() && !Paused(); }
+
+bool Paused() { return g_pauses != 0; }
+
+void SetDirect(bool direct) { g_direct = direct; }
+bool Direct() { return g_direct; }
+
+Pause::Pause() { g_pauses++; }
+Pause::~Pause() { g_pauses--; }
 
 bool Toggle()
 {

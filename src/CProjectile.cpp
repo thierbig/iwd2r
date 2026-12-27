@@ -3683,7 +3683,8 @@ void CProjectile84DA4C::Fire(CGameArea* pArea, LONG source, LONG target, CPoint 
         CGameObjectArray::THREAD_ASYNCH,
         INFINITE);
 
-    LONG nViewHeight = m_pArea->m_cInfinity.rViewPort.Height();
+    // DEVIATION: The view without the camera zoom.
+    LONG nViewHeight = m_pArea->m_cInfinity.GetPlainView().Height();
 
     rc = pGame->GetObjectArray()->Add(&m_id, this, INFINITE);
     if (rc != CGameObjectArray::SUCCESS) {

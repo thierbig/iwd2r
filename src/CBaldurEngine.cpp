@@ -16,6 +16,7 @@
 #include "CUIControlTextDisplay.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#include "render/world_zoom.h"
 
 // NOTE: The following constants are ordered according to addresses of its
 // dynamic initializers in range 0x426F30 - 0x4277B0.
@@ -827,6 +828,12 @@ void CBaldurEngine::OnLeftPanelButtonClick(DWORD dwButtonId)
 // 0x4289C0
 void CBaldurEngine::OnMouseWheel(BOOL bForward, LONG nTicks, DWORD nLines, WORD wFlags)
 {
+    // DEVIATION: Over the world the wheel moves the camera nearer or farther
+    // (render/world_zoom.h).
+    if (render::world_zoom::OnWheel(*this, bForward != FALSE, nTicks)) {
+        return;
+    }
+
     if (nLines == 0) {
         return;
     }

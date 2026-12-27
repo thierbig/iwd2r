@@ -183,6 +183,7 @@ struct RecordingEffects : platform::script::Effects {
     {
         calls.push_back("spawn " + resRef + " " + std::to_string(line));
     }
+    void Wheel(int notches, int line) override { calls.push_back("wheel " + std::to_string(notches) + " " + std::to_string(line)); }
     void Quit(int line) override { calls.push_back("quit " + std::to_string(line)); }
     void Checkpoint(const std::string& name, int line) override
     {
@@ -232,6 +233,22 @@ TEST_CASE("script spawn names a creature resref and takes no frame", "[script]")
     CHECK(player.Line() == 2);
     CHECK(player.Advance(effects));
     CHECK(effects.calls == std::vector<std::string> { "spawn 53ZEPH 1" });
+}
+
+TEST_CASE("script wheel turns either way", "[script]")
+{
+    const std::vector<Command> c = ParseOk("wheel 3\nwheel -100\n");
+    REQUIRE(c.size() == 2);
+    CHECK(c[0].verb == Verb::Wheel);
+    ParseError("wheel\n");
+    ParseError("wheel 0\n");
+    ParseError("wheel 101\n");
+    ParseError("wheel up\n");
+    platform::script::Player player;
+    RecordingEffects effects;
+    player.Start(c, 800, 600);
+    for (int i = 0; i < 5 && !player.Advance(effects); i++) { }
+    CHECK(effects.calls == std::vector<std::string> { "wheel 3 1", "wheel -100 2" });
 }
 
 TEST_CASE("script origin selects UI or screen coordinates", "[script]")
