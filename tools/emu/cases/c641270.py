@@ -1,11 +1,23 @@
 """0x641270 CScreenMap::TimerAsynchronousUpdate, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 62 of the 81
-basic blocks of the original.
-No set reaches 0x641294, 0x64137E, 0x641390 (CGameObjectArray::GetShare),
-0x6413DB, 0x6413EB (CUIPanel::GetControl), 0x6413F7, 0x6413FE, 0x641405,
-0x64140C, 0x641417, 0x641434, 0x641446 (CGameObjectArray::ReleaseShare),
-0x6414CB (CScreenWorld::AsynchronousUpdate), 0x64155D and 5 further blocks.
+8 sets: the 5 search draws plus popup-0 (m_lPopupStack non-empty:
+GetTopPopup() != NULL jumps straight to the AsynchronousUpdate tail,
+0x641294), pick-0/pick-1 (CUIPanel::IsOver 0x4D2CC0 true, pointer inside
+portrait 0's rect, GetShare SUCCESS with the shared sprite in the map
+control's area: the whole pick body, ReleaseShare and break; pick-1 sets
+m_bActive so 0x64140C writes field_75A).  They reach 71 of the 81 basic
+blocks of the original; all EQUAL.
+
+The 10 unreachable starts are dead code, two classes:
+- duplicated loop-guard arms: the exe re-tests the loop guard inside the
+  body (0x64137E, 0x641434, 0x64155D first/second-half and popup tails,
+  0x6415E3, 0x64166B the GetCharacterId out-of-range arms) -- the
+  identical guard already exits the loop, so the in-body test cannot fail;
+- TB-merge phantoms (0x641390, 0x641446, 0x64156F, 0x6415F5, 0x64167A):
+  only the dead arm jumps to them, the live arm falls through the merged
+  translation block, so UC_HOOK_BLOCK never fires at the merge address
+  even though the GetShare/ReleaseShare bytes there execute (pick-0/1
+  make those calls).
 
 Without the fix (0x641607 and 0x641691, every party member is given back) the
 sets draw-1, draw-2 differ.
@@ -174,6 +186,73 @@ SETS = {
         'GetShare#1.out2.m_pArea': '&ar:CGameArea*',
         'sub_642C90#0.ret': 1,
         'sub_642C90#1.ret': 1,
+    }},
+    # A popup on the stack: GetTopPopup() != NULL jumps straight to the
+    # AsynchronousUpdate tail (0x641294 block, jne 0x6414cb).
+    'popup-0': {'seed': 21, 'set': {
+        'this.m_lPopupStack.count': 1,
+        'this.m_lPopupStack.n0.data': 8,
+        'chitin.m_pObjectGame.m_nCharacters': 2,
+        'this.m_nLastPicked': 1,
+    }},
+    # pLeftPanel->IsOver(pointer) true and the pointer inside portrait 0's
+    # rect: the character loop enters, GetShare succeeds with the shared
+    # sprite in the map control's area, the pick body runs (m_bActive 0:
+    # only the 0x641405 m_bInactiveRender test), ReleaseShare, break.
+    'pick-0': {'seed': 21, 'set': {
+        'this.m_lPopupStack.count': 0,
+        'chitin.m_pObjectGame.m_nCharacters': 2,
+        'GetNumCharacters#0.ret': 1,
+        'GetShare#0.ret': 0,
+        'GetShare#1.ret': 0,
+        'this.m_nLastPicked': 1,
+        'chitin.m_ptPointer.x': 20,
+        'chitin.m_ptPointer.y': 20,
+        'this+0x30.GetPanel(0x1).m_ptOrigin.x': 0,
+        'this+0x30.GetPanel(0x1).m_ptOrigin.y': 0,
+        'this+0x30.GetPanel(0x1).m_size.cx': 100,
+        'this+0x30.GetPanel(0x1).m_size.cy': 100,
+        'this+0x30.GetPanel(0x1).GetControl(0).m_ptOrigin.x': 0,
+        'this+0x30.GetPanel(0x1).GetControl(0).m_ptOrigin.y': 0,
+        'this+0x30.GetPanel(0x1).GetControl(0).m_size.cx': 100,
+        'this+0x30.GetPanel(0x1).GetControl(0).m_size.cy': 100,
+        'this+0x30.GetPanel(0x2).GetControl(0x2).m_pArea': '&ar:CGameArea*',
+        'this+0x30.GetPanel(0x2).GetControl(0x2):type': 'CUIControlButtonMapAreaMap',
+        'this+0x30.GetPanel(0x2).GetControl(0x2).m_bActive': 0,
+        'this+0x30.GetPanel(0x2).GetControl(0x2).m_bInactiveRender': 0,
+        'GetShare#0.out2.m_pArea': '&ar:CGameArea*',
+        'GetShare#1.out2.m_pArea': 0,
+        'sub_4D2CC0#0.ret': 1,
+        'sub_642C90#0.ret': 1,
+        'sub_642C90#1.ret': 0,
+    }},
+    # Same pick path with m_bActive set on the map control: the
+    # field_75A = RENDER_COUNT write at 0x64140C fires.
+    'pick-1': {'seed': 21, 'set': {
+        'this.m_lPopupStack.count': 0,
+        'chitin.m_pObjectGame.m_nCharacters': 2,
+        'GetNumCharacters#0.ret': 1,
+        'GetShare#0.ret': 0,
+        'GetShare#1.ret': 0,
+        'this.m_nLastPicked': 1,
+        'chitin.m_ptPointer.x': 20,
+        'chitin.m_ptPointer.y': 20,
+        'this+0x30.GetPanel(0x1).m_ptOrigin.x': 0,
+        'this+0x30.GetPanel(0x1).m_ptOrigin.y': 0,
+        'this+0x30.GetPanel(0x1).m_size.cx': 100,
+        'this+0x30.GetPanel(0x1).m_size.cy': 100,
+        'this+0x30.GetPanel(0x1).GetControl(0).m_ptOrigin.x': 0,
+        'this+0x30.GetPanel(0x1).GetControl(0).m_ptOrigin.y': 0,
+        'this+0x30.GetPanel(0x1).GetControl(0).m_size.cx': 100,
+        'this+0x30.GetPanel(0x1).GetControl(0).m_size.cy': 100,
+        'this+0x30.GetPanel(0x2).GetControl(0x2).m_pArea': '&ar:CGameArea*',
+        'this+0x30.GetPanel(0x2).GetControl(0x2):type': 'CUIControlButtonMapAreaMap',
+        'this+0x30.GetPanel(0x2).GetControl(0x2).m_bActive': 1,
+        'GetShare#0.out2.m_pArea': '&ar:CGameArea*',
+        'GetShare#1.out2.m_pArea': 0,
+        'sub_4D2CC0#0.ret': 1,
+        'sub_642C90#0.ret': 1,
+        'sub_642C90#1.ret': 0,
     }},
 }
 
