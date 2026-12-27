@@ -7635,7 +7635,8 @@ void CUIControlScrollBarCharGenSkills::OnPageDown(DWORD nLines)
     CScreenCreateChar* pCreateChar = g_pBaldurChitin->m_pEngineCreateChar;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCreateChar.cpp
-    // __LINE__: 11362
+    // exe 0x61A4FE push 0x2C7E (assert id 11390); was copy-pasted from OnPageUp
+    // __LINE__: 11390
     UTIL_ASSERT(pCreateChar != NULL);
 
     INT nStep = min(nLines, SKILL_SLOTS - 1);
