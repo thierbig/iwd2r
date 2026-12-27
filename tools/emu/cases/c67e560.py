@@ -1,10 +1,21 @@
 """0x67E560 CScreenStore::CheckSpellUsable, in a made-up world (tools/emu/world.py).
 
-10 sets, found by the search in that module; they reach 56 of the 72
-basic blocks of the original.
-No set reaches the assertion at 0x67E573. No set reaches 0x67E59A, 0x67E5B6
-(CGameObjectArray::GetShare), 0x67E5EA, 0x67E63A, 0x67E645, 0x67E658, 0x67E660,
-0x67E666, 0x67E674, 0x67E67C, 0x67E682, 0x67E687, 0x67E6E0, 0x67E7FA.
+19 sets. The nine draw-* sets draw each temple-service line; getshare-*
+sets drive the GetShare retry loop (SHARED retry, failure, no game);
+raise-dead-elf, resurrection and default-arm cover SPPR504/SPPR712 and
+the SPPR101/103 arm.
+
+The three dispel-* sets plant CGameEffect nodes on the timed and equip
+effect lists and walk both lists (0x67E63A..0x67E687). They exposed a
+src bug, fixed in e84f7c365: the exe tests bit0 of the dword at
+effect+0x58 (0x67E65B/0x67E677: test byte [reg+0x58],1) — m_flags,
+because CGameEffect carries a vptr at +0x00 (exe ctor 0x452C80 starts
+the inlined CGameEffectBase zero-init at [ebp+0x4]) — while our walks
+read m_effectAmount2 (object+0x5C).
+
+No set reaches the dead assertion tail at 0x67E573 (UtilAssert 0x780C00
+is noreturn; the add esp,0x10 block behind it is unreachable). No set
+reaches the SPPR307 GetFlagsFile arm head 0x67E6E0 or 0x67E7FA.
 """
 import world
 
