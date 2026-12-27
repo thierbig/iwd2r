@@ -7,6 +7,7 @@
 # launcher doesn't look for updates. The first release brings it:
 # tools/release_pack.py says how.
 set(IWD2R_RELEASE_PAGE "github.com/thierbig/iwd2r" CACHE STRING "The page with our releases")
+set(IWD2R_RELEASE_URL "https://${IWD2R_RELEASE_PAGE}/releases" CACHE STRING "Their address; another one only for a try with a server of your own")
 set(IWD2R_RELEASE_KEY "" CACHE STRING "The public key of our releases")
 
 # Monocypher (third_party/monocypher, unmodified, BSD-2-Clause or CC0)
@@ -26,7 +27,7 @@ if (WIN32)
 endif()
 target_compile_definitions(iwd2r_launcher_core PRIVATE UNICODE _UNICODE
     "IWD2R_LAUNCHER_VERSION=\"${PROJECT_VERSION}\""
-    "IWD2R_RELEASE_PAGE=\"${IWD2R_RELEASE_PAGE}\"" "IWD2R_RELEASE_KEY=\"${IWD2R_RELEASE_KEY}\"")
+    "IWD2R_RELEASE_PAGE=\"${IWD2R_RELEASE_PAGE}\"" "IWD2R_RELEASE_URL=\"${IWD2R_RELEASE_URL}\"" "IWD2R_RELEASE_KEY=\"${IWD2R_RELEASE_KEY}\"")
 # The commit in it changes often; only this file is built again for it.
 set_property(SOURCE core/launcher.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "IWD2R_VERSION_STRING=\"${IWD2R_VERSION_STRING}\"")

@@ -305,6 +305,27 @@ TEST_CASE("only a list signed with our key is read")
     CHECK(world.Play().Good());
 }
 
+TEST_CASE("a list signed with OpenSSL, as the release tool does it, is read")
+{
+    // The key was thrown away.
+    ReleaseSource source;
+    source.system = kSystem;
+    source.key = "e3fca1cf01fa1103eb11cd9d7d393fbf77e0531ed6eb637f4557c1572fabf7e6";
+    const std::string text = "iwd2r-signature-1 "
+                             "76a28cec3825b666fbd008d341e6cee6edae37be36adcd4631a8da54c6e12e3c0a33d9613f98121089a6307ede02fada9b7d3ae2ae8d2232e0bcee5641961807\n"
+                             R"({ "what": "iwd2r release", "format": 1, "version": "9.9.9", "launcher": "0.1.0", "save_format": 3, "notes": [],
+  "systems": { "test-x64": { "archive": { "name": "a.zip", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" },
+    "files": [ { "name": "iwd2r", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" }, { "name": "iwd2r.exe", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" }, { "name": "iwd2r-launcher", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" }, { "name": "iwd2r-launcher.exe", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" } ] } } }
+)";
+    Release release;
+    REQUIRE(ReadRelease(text, source, release).Good());
+    CHECK(release.version.Text() == "9.9.9");
+    CHECK(release.saveFormat == 3);
+    CHECK(release.files.size() == 4);
+    source.key[0] = 'f';
+    CHECK(ReadRelease(text, source, release).code == Code::Refused);
+}
+
 TEST_CASE("a signed list that makes no sense is refused")
 {
     World world;

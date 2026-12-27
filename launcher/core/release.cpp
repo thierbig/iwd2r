@@ -127,12 +127,17 @@ uint64_t Release::Bytes() const
     return bytes;
 }
 
+// Not a constant, so that no compiler takes it apart: tools/release_pack.py
+// looks for the key in the finished program.
+extern char g_releaseKey[];
+char g_releaseKey[] = IWD2R_RELEASE_KEY;
+
 ReleaseSource OurReleases()
 {
     ReleaseSource source;
     source.page = IWD2R_RELEASE_PAGE;
-    source.url = std::string("https://") + IWD2R_RELEASE_PAGE + "/releases";
-    source.key = IWD2R_RELEASE_KEY;
+    source.url = IWD2R_RELEASE_URL;
+    source.key = g_releaseKey;
     source.system = SystemKind();
     return source;
 }
