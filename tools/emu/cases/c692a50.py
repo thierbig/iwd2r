@@ -29,7 +29,7 @@ SETS = {
     # UTIL_ASSERT 7843: GetPanel(17) NULL.
     'assert-7843': {'seed': 0, 'set': {'this+0x30.GetPanel(0x11)': 0}},  # 0x692CA5
     # UTIL_ASSERT 7901: pPanel(17)->GetControl(2) NULL.
-    'assert-7901': {'seed': 0, 'set': {'this+0x30.GetPanel(0x11).GetControl(0x2)': 0}},  # 0x692DB9
+    'assert-7901': {'seed': 18, 'set': {'this+0x30.GetPanel(0x11).GetControl(0x2)': 0}},  # 0x692DB9
     # NOTE: the 7811 pGame-NULL assert (0x692A7D) is NOT steerable here: the
     # chitin.m_pObjectGame: 0 plant NULLs ours before its assert fires
     # (verdict NULL), so the set stays out.
