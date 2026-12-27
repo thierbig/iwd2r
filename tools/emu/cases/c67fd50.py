@@ -1,8 +1,8 @@
 """0x67FD50 CUIControlScrollBarStoreStore::OnScrollDown, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 11 of the 19
+7 sets, found by the search in that module; they reach 11 of the 19
 basic blocks of the original.
-No set reaches the assertions at 0x67FD65, 0x67FDB9, 0x67FDEF, 0x67FE16.
+engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """
 import world
 
@@ -23,6 +23,18 @@ SETS = {
     }},
     'draw-3': {'seed': 3, 'set': {
         'chitin.m_pEngineStore.m_nTopStoreItem': 2,
+        'chitin.m_pEngineStore.m_lStoreItems.count': 20,
+    }},
+    'engine-null': {'seed': 0, 'set': {
+        'chitin.m_pEngineStore': 0,
+    }},
+    'pgame-null': {'seed': 0, 'set': {
+        'chitin.m_pEngineStore.m_nTopStoreItem': 1,
+        'chitin.m_pEngineStore.m_lStoreItems.count': 20,
+        'chitin.m_pObjectGame': 0,
+    }},
+    'clamp-assert': {'seed': 0, 'set': {
+        'chitin.m_pEngineStore.m_nTopStoreItem': -1,
         'chitin.m_pEngineStore.m_lStoreItems.count': 20,
     }},
 }

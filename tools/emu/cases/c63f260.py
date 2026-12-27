@@ -1,8 +1,8 @@
 """0x63F260 CUIControlScrollBarLoadGames::OnScrollDown, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 10 of the 18
+7 sets, found by the search in that module; they reach 10 of the 18
 basic blocks of the original.
-No set reaches the assertions at 0x63F273, 0x63F2D5, 0x63F304, 0x63F32B.
+engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """
 import world
 
@@ -24,6 +24,18 @@ SETS = {
     'draw-3': {'seed': 3, 'set': {
         'chitin.m_pEngineLoad.m_nNumGameSlots': 0,
         'chitin.m_pEngineLoad.m_nTopGameSlot': 1,
+    }},
+    'engine-null': {'seed': 0, 'set': {
+        'chitin.m_pEngineLoad': 0,
+    }},
+    'pgame-null': {'seed': 0, 'set': {
+        'chitin.m_pEngineLoad.m_nTopGameSlot': 5,
+        'chitin.m_pEngineLoad.m_nNumGameSlots': 20,
+        'chitin.m_pObjectGame': 0,
+    }},
+    'clamp-assert': {'seed': 0, 'set': {
+        'chitin.m_pEngineLoad.m_nTopGameSlot': -1,
+        'chitin.m_pEngineLoad.m_nNumGameSlots': 20,
     }},
 }
 

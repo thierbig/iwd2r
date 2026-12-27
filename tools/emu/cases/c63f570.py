@@ -1,8 +1,8 @@
 """0x63F570 CUIControlScrollBarLoadGames::OnScroll, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 7 of the 15
+6 sets, found by the search in that module; they reach 7 of the 15
 basic blocks of the original.
-No set reaches the assertions at 0x63F583, 0x63F5D8, 0x63F606, 0x63F62E.
+engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """
 import world
 
@@ -26,6 +26,22 @@ SETS = {
         'chitin.m_pEngineLoad.m_nTopGameSlot': 1,
         'this.field_144': 3,
         'chitin.m_pEngineLoad.m_nNumGameSlots': 1,
+    }},
+    'engine-null': {'seed': 0, 'set': {
+        'chitin.m_pEngineLoad': 0,
+    }},
+    'pgame-null': {'seed': 0, 'set': {
+        'this.field_142': 5,
+        'this.field_144': 1,
+        'chitin.m_pEngineLoad.m_nTopGameSlot': 1,
+        'chitin.m_pEngineLoad.m_nNumGameSlots': 20,
+        'chitin.m_pObjectGame': 0,
+    }},
+    'clamp-assert': {'seed': 0, 'set': {
+        'this.field_142': 5,
+        'this.field_144': 1,
+        'chitin.m_pEngineLoad.m_nTopGameSlot': -1,
+        'chitin.m_pEngineLoad.m_nNumGameSlots': 20,
     }},
 }
 

@@ -1,8 +1,8 @@
 """0x65EE50 CUIControlScrollBarSaveGames::OnScrollUp, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 8 of the 16
+6 sets, found by the search in that module; they reach 8 of the 16
 basic blocks of the original.
-No set reaches the assertions at 0x65EE63, 0x65EEAB, 0x65EEDA, 0x65EF02.
+engine-null / pgame-null / clamp-assert steer the engine-NULL, game-NULL and out-of-range paths.
 """
 import world
 
@@ -12,6 +12,18 @@ SETS = {
     'draw-0': {'seed': 0},
     'draw-1': {'seed': 1},
     'draw-2': {'seed': 2},
+    'engine-null': {'seed': 0, 'set': {
+        'chitin.m_pEngineSave': 0,
+    }},
+    'pgame-null': {'seed': 0, 'set': {
+        'chitin.m_pEngineSave.m_nTopGameSlot': 1,
+        'chitin.m_pEngineSave.m_nNumGameSlots': 20,
+        'chitin.m_pObjectGame': 0,
+    }},
+    'clamp-assert': {'seed': 0, 'set': {
+        'chitin.m_pEngineSave.m_nTopGameSlot': -1,
+        'chitin.m_pEngineSave.m_nNumGameSlots': 20,
+    }},
 }
 
 
