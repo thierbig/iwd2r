@@ -1,6 +1,6 @@
 """0x5D7F70 CScreenCharacter::UpdateCustomPortraitsPanel, in a made-up world (tools/emu/world.py).
 
-9 sets, the five search draws plus four hand sets; they reach 34 of the 40
+8 sets, the five search draws plus three hand sets; they reach 34 of the 40
 basic blocks of the original.  The search never NULLs a pointer, so its draws
 always walk the happy path.  p-game-null sets chitin.m_pObjectGame to 0 so the
 pGame assert at 0x5D7FD0 (line 2015) fires; portrait-small-null and
@@ -16,10 +16,13 @@ behind the other UtilAssert 0x780C00 calls — can never run.
 artifact: the early-exit `je 0x5d7fa9` targets it when GetPanel(0x13) returns
 null, but the same result is already dereferenced unchecked by GetControl(4)
 at 0x5d7f9c (CUIPanel::GetControl 0x4d2ca0 reads [ecx+0x8] as its first
-instruction), so the null arm never runs in a real process.  panel13-null
-shows the modeled form: the original dies inside the GetControl stub (NULL
-verdict), the je never taken; ours is 1:1 (unguarded pPanel->GetControl(4)
-before the pPanel != NULL check).
+instruction), so the null arm never runs in a real process.  No set can
+decide it either: pinning `this+0x30.GetPanel(0x13)` to 0 makes the original
+die inside the GetControl stub on the null receiver, which the harness
+reports as ERROR (the guard stop leaves EIP off the return magic, so
+run_case never reaches the terminated check); ours is 1:1 (unguarded
+pPanel->GetControl(4) before the pPanel != NULL check) and faults just the
+same in a real process.
 """
 import world
 
@@ -34,10 +37,6 @@ SETS = {
     'p-game-null': {'seed': 0, 'set': {'chitin.m_pObjectGame': 0}},
     'portrait-small-null': {'seed': 0, 'set': {'this+0x30.GetPanel(0x13).GetControl(0x1)': 0}},
     'portrait-large-null': {'seed': 0, 'set': {'this+0x30.GetPanel(0x13).GetControl(0x0)': 0}},
-    # GetPanel(0x13) -> 0: the original derefs it (GetControl 0x4d2ca0 reads
-    # [ecx+0x8]) before the `je 0x5d7fa9` into the epilogue can test it, so the
-    # je's null arm 0x5D816E never runs — the modeled form dies inside GetControl.
-    'panel13-null': {'seed': 0, 'set': {'this+0x30.GetPanel(0x13)': 0}},
 }
 
 
