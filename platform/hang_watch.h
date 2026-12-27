@@ -10,7 +10,8 @@ namespace platform::hang_watch {
 // 10; 0 turns the watchdog off) it writes hang-<n>.txt into IWD2R_SHOT_DIR (or
 // the working directory) and says so on stderr:
 //   Linux:   every thread's backtrace, in the .txt;
-//   Windows: a minidump of the whole process beside it, hang-<n>.dmp.
+//   Windows: a minidump of the whole process beside it, hang-<n>.dmp, written
+//            by a second copy of the program (DumpCommand).
 // The game keeps running: a stall that ends re-arms the watchdog, and it
 // reports at most kMaxReports stalls per process. Stop (after the loop ends)
 // disarms it, so shutdown is never reported.
@@ -31,6 +32,11 @@ void Beat();
 void BeatAi();
 void StopAi();
 void Stop();
+
+// What that second copy is started with: true when this is it, its work done.
+// Process entry, before anything else.
+inline constexpr char kDumpArgument[] = "--write-hang-dump";
+bool DumpCommand(int argc, char** argv, int* pExitCode);
 
 // Whether the AI thread has a reason to stay in one update (a load, a wait
 // for other players). Called on the watchdog's thread a few times a second, so
