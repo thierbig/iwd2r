@@ -1,7 +1,12 @@
 """0x623BF0 CScreenCreateChar::GetRaceFeatColumn, in a made-up world (tools/emu/world.py).
 
-18 sets, found by the search in that module; they reach 32 of the 44
-basic blocks of the original.
+28 sets: the 18 found by the search in that module, plus 10 hand-steered
+sets that run every race arm's out-of-range feat path (arg1 past 2) and
+the arg0 0/8 tails. Those paths end in the assert call 0x780c00, which
+the harness models as never returning, so the six post-assert cleanup
+blocks (623c51/623ca1/623cf1/623d41/623d82/623db7) are dead by
+construction; every reachable block is covered and both sides agree on
+where the assert boundary sits (all 28 sets EQUAL).
 """
 import world
 
@@ -26,6 +31,20 @@ SETS = {
     'draw-15': {'seed': 6, 'set': {'arg0': 5}},
     'draw-16': {'seed': 10},
     'draw-17': {'seed': 13},
+    # the six missed blocks are the assert tails (call 0x780c00 then
+    # add esp,0x10) of the race arms at 623c51/623ca1/623cf1/623d41/
+    # 623d82 and of the arg0>7 tail at 623db7: each arm returns for
+    # arg1 0..2 and asserts otherwise, so steer arg1 past 2.
+    'feat-3-r1': {'seed': 2, 'set': {'arg0': 1, 'arg1': 3}},
+    'feat-3-r2': {'seed': 2, 'set': {'arg0': 2, 'arg1': 3}},
+    'feat-3-r3': {'seed': 2, 'set': {'arg0': 3, 'arg1': 3}},
+    'feat-3-r4': {'seed': 2, 'set': {'arg0': 4, 'arg1': 3}},
+    'feat-3-r5': {'seed': 2, 'set': {'arg0': 5, 'arg1': 3}},
+    'feat-3-r6': {'seed': 2, 'set': {'arg0': 6, 'arg1': 3}},
+    'feat-3-r7': {'seed': 2, 'set': {'arg0': 7, 'arg1': 3}},
+    'race-big': {'seed': 2, 'set': {'arg0': 8, 'arg1': 3}},
+    'race-zero': {'seed': 2, 'set': {'arg0': 0, 'arg1': 3}},
+    'feat-huge': {'seed': 2, 'set': {'arg0': 4, 'arg1': 255}},
 }
 
 
