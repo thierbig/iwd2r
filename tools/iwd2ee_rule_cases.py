@@ -1503,13 +1503,14 @@ FEATS = [
              expect={'m_baseStats.m_feats[0]': 0,
                      'm_baseStats.m_speech[49]': lambda b, a, _:
                      a >> 16 & 255 == 1}),
-    # The record screen, Level Up, three levels of fighter, the skill points
+    # The record screen, Level Up, three levels of fighter (one click each,
+    # src/Iwd2eeUi.h), the skill points
     # on Concentration, down the list of feats, one from each of three pages.
     dict(fn='IEex_Extern_FeatHook', what='feats taken on the level-up screen',
          on=0, source=0, run='levelup', call='nil', settle=30,
          before=['IEex_WriteDword(%s + 0x5B4, 200000)' % cre(0),
                  give(0, opcode=0)],
-         clicks=clicks(('R', 40), (713, 392, 60), (368, 211, 20),
+         clicks=clicks(('R', 40), (713, 392, 60), *[(368, 211, 20)] * 3,
                        (713, 392, 40), *[(476, 207, 8)] * 3
                        + [(713, 392, 40), (516, 230, 10)]
                        + [(516, 390, 10)] * 7 + [(476, 358, 10)]
