@@ -1522,10 +1522,13 @@ class World:
             self.store(ecx, 4, struct.unpack_from('<I', data)[0])
             self.store(ecx + 4, 4, struct.unpack_from('<I', data, 4)[0])
         if name == 'C2DArray::Load' and self.name(ecx) == 'stack':     # rows of one cell (or `.cols.count`), as many as the set says
-            at = field_maps('C2DArray', self.pdb)[0] if self.side == 'ours' else {o: o for o in (0x18, 0x20, 0x22)}
+            at = field_maps('C2DArray', self.pdb)[0] if self.side == 'ours' else {o: o for o in (0x10, 0x14, 0x18, 0x20, 0x22)}
             self.store(ecx + at[0x18], 4, sh.place(tag + '.cells', 'array:CString:64'))
             self.store(ecx + at[0x20], 2, sh.set.get(tag + '.cols.count', 1))
             self.fill(tag + '.rows.count', 'SHORT', ecx + at[0x22], '&')
+            if sh.set.get(tag + '.names'):     # the header line (columns) and the row labels: two CString arrays
+                self.store(ecx + at[0x10], 4, sh.place(tag + '.namesx', f'array:CString:{sh.set.get(tag + ".cols.count", 1)}'))
+                self.store(ecx + at[0x14], 4, sh.place(tag + '.namesy', f'array:CString:{sh.set.get(tag + ".rows.count", 1) or 1}'))
         if name in ('CStore::SetResRef', 'CStore::CStore') and params and self.name(ecx) == 'stack':     # a store of the function's own
             at = field_maps('CStore', self.pdb)[0] if self.side == 'ours' else {8: 8, 0xFC: 0xFC}
             self.fill(tag + '.type.count', 'DWORD', ecx + at[8], '&')
