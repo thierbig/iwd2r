@@ -4,13 +4,17 @@
 // patch calls Lua, the same function is called here with the same arguments;
 // where the patch is x86 code of its own, the handler does what that code
 // does.
+#include <cctype>
+#include <cstdio>
 #include <map>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
 
 #include "CBaldurChitin.h"
 #include "CBaldurEngine.h"
@@ -22,6 +26,8 @@
 #include "CInfGame.h"
 #include "CItem.h"
 #include "CProjectile.h"
+#include "CScreenCharacter.h"
+#include "CUIControlTextDisplay.h"
 #include "ieex/engine_host.h"
 
 namespace iwd2ee {
@@ -153,6 +159,98 @@ namespace {
     bool StatsReady() { return EngineRuntime() != nullptr && RulesOn() && (Runtime::thread() != 2 || AsyncReady()); }
 
 } // namespace
+
+bool IsDruidSummon(const CButtonData& button)
+{
+    return g_installOptions.bDruidSummons && button.m_abilityId.m_nClass == CAIOBJECTTYPE_C_DRUID;
+}
+
+void GetOtherRace(BYTE nRace, STRREF* pName, INT* pClass)
+{
+    if (nRace <= CAIOBJECTTYPE_R_HALF_ORC) {
+        return;
+    }
+    C2DArray table;
+    table.Load(CResRef("B3RACE"));
+    const CString sRow = std::to_string(static_cast<int>(nRace)).c_str();
+    const CString sName = table.GetAt(CString("STRREF"), sRow);
+    const CString sClass = table.GetAt(CString("FAVORED_CLASS"), sRow);
+    if (pName != NULL) {
+        *pName = sName != table.GetDefault() ? static_cast<STRREF>(atoi(sName)) : g_installOptions.strOtherRace;
+    }
+    if (pClass != NULL) {
+        *pClass = sClass != table.GetDefault() ? atoi(sClass) : CAIOBJECTTYPE_C_BARBARIAN;
+    }
+}
+
+INT GetRacePoints(CGameSprite* pSprite, bool bFeats)
+{
+    Addr nPoints = 0;
+    Call(
+        kAsync, "iwd2r_RacePoints",
+        [&](Runtime&, std::vector<Addr>& a) {
+            a.push_back(static_cast<Addr>(pSprite->m_startTypeAI.m_nRace * 0x10000 + pSprite->m_startTypeAI.m_nSubRace));
+            a.push_back(bFeats ? 1 : 0);
+        },
+        &nPoints);
+    return static_cast<INT>(nPoints);
+}
+
+USHORT GetNewAnimation(USHORT nAnimation)
+{
+    Addr nResult = nAnimation;
+    Call(
+        kAsync, "iwd2r_NewAnimation", [&](Runtime&, std::vector<Addr>& a) { a.push_back(nAnimation); }, &nResult);
+    return nResult != 0 ? static_cast<USHORT>(nResult) : nAnimation;
+}
+
+void OnCharacterMade(CGameSprite* pSprite)
+{
+    Call(kAsync, "iwd2r_OnCharacterMade",
+        [&](Runtime& r, std::vector<Addr>& a) { a.push_back(ViewOf(r, pSprite)); });
+}
+
+bool IsUsedItemGone(CGameSprite* pSprite)
+{
+    Addr bGone = 0;
+    return pSprite->m_curAction.m_actionID == 34
+        && Call(
+            kThisThread, "iwd2r_IsUsedItemGone",
+            [&](Runtime& r, std::vector<Addr>& a) { a.push_back(ViewOf(r, pSprite)); }, &bGone)
+        && bGone != 0;
+}
+
+void EndEquippedEffect(CGameSprite* pSprite, CGameEffect* pEffect)
+{
+    // The one CGameEffectList::sub_4C0830 takes out next.
+    CGameEffectList& effects = *pSprite->GetEquipedEffectList();
+    for (POSITION pos = effects.GetHeadPosition(); pos != NULL;) {
+        CGameEffect* pNode = effects.GetNext(pos);
+        if (pEffect->sub_4A4FC0(pNode, FALSE)) {
+            pNode->OnRemove(pSprite);
+            return;
+        }
+    }
+}
+
+void SetConditionTexts()
+{
+    Call(kAsync, "IEex_DeathwatchListener", [](Runtime&, std::vector<Addr>&) {});
+}
+
+void ListActiveSpells()
+{
+    Call(kAsync, "IEex_ArcaneSightListener", [](Runtime&, std::vector<Addr>& a) { a.push_back(VK_TAB); });
+}
+
+void PrepareJoin(CGameSprite* pSprite)
+{
+    for (int& nButton : pSprite->field_3D14) {
+        nButton = 0;
+    }
+    pSprite->ResetQuickSlots();
+    pSprite->m_bGlobal = TRUE;
+}
 
 // -- effects
 
@@ -419,8 +517,65 @@ bool OnAddSummonToLimit(CGameEffect* pEffect, CGameSprite* pSummoner, CGameSprit
 
 void OnSetCurrAction(CGameSprite* pSprite)
 {
+    NoteOrder(*pSprite);
     Call(kThisThread, "IEex_Extern_CGameSprite_SetCurrAction",
         [&](Runtime& r, std::vector<Addr>& a) { a.push_back(ViewOf(r, pSprite) + 0x476); });
+}
+
+// -- the record screen
+
+void CorrectRecord(CScreenCharacter* pScreen, CGameSprite* pSprite, CUIControlTextDisplay* pText)
+{
+    Runtime* rt = EngineRuntime();
+    const int which = Runtime::thread() == 2 ? 1 : 0;
+    if (rt == nullptr || !RulesOn() || (which == 1 && !AsyncReady()) || pText->m_plstStrings->IsEmpty()) {
+        return;
+    }
+    CTypedPtrList<CPtrList, CDisplayString*>& lines = *pText->m_plstStrings;
+    // A Lua string: every byte that is no letter, digit or blank by number.
+    std::string text;
+    for (POSITION pos = lines.GetHeadPosition(); pos != NULL;) {
+        const CString& sLine = lines.GetNext(pos)->GetString();
+        for (int i = 0; i < sLine.GetLength(); i++) {
+            const unsigned char c = static_cast<unsigned char>(sLine[i]);
+            char number[8];
+            std::snprintf(number, sizeof(number), "\\%03d", c == '\n' ? ' ' : c);
+            text += std::isalnum(c) != 0 || c == ' ' ? std::string(1, static_cast<char>(c)) : number;
+        }
+        text += "\\n";
+    }
+    std::string results;
+    bool ok = false;
+    rt->enter(which, [&] {
+        const Addr screen = rt->vas().view_of(pScreen);
+        const Addr sprite = ViewOf(*rt, pSprite);
+        ok = rt->eval(which, "iwd2r_RecordLines(" + std::to_string(screen) + "," + std::to_string(sprite) + ",0,\"" + text + "\")", &results);
+    });
+    if (!ok) {
+        return;
+    }
+    CSingleLock lock(&(pText->field_A8E), FALSE);
+    lock.Lock(INFINITE);
+    std::istringstream in(results);
+    std::string result;
+    for (POSITION pos = lines.GetHeadPosition(); pos != NULL && std::getline(in, result);) {
+        const POSITION at = pos;
+        CDisplayString* pLine = lines.GetNext(pos);
+        if (result == "-" && lines.GetCount() > 1) {
+            for (POSITION other = lines.GetHeadPosition(); other != NULL;) {
+                const POSITION own = other;
+                CDisplayString* pOther = lines.GetNext(other);
+                if (pOther->m_posBoss == at) {
+                    pOther->m_posBoss = own;
+                }
+            }
+            lines.RemoveAt(at);
+            delete pLine;
+        } else if (!result.empty() && result[0] == '+') {
+            pLine->GetString() = result.c_str() + 1;
+        }
+    }
+    lock.Unlock();
 }
 
 // -- projectiles
@@ -587,6 +742,7 @@ void OnDeleteEffect(CGameEffect* pEffect)
 // -- feats
 
 UINT g_nFeats = 75;
+BYTE g_nVisibleDelay = 7;
 
 namespace {
     // Asks the Lua; *pValue keeps what the patch answers after a Lua error.

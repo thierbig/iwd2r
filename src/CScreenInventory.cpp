@@ -4713,6 +4713,9 @@ void CScreenInventory::UpdateAppearance()
                 2);
 
             // NOTE: Probably unsafe cast.
+#ifdef IWD2R_IWD2EE
+            if (!IWD2EE_SEAM_TEST(0x62EFA1, "IEex_Core_Patch.lua:985", dynamic_cast<CGameAnimationTypeCharacter*>(m_animation.m_animation) == NULL))
+#endif
             static_cast<CGameAnimationTypeCharacter*>(m_animation.m_animation)->field_1444 = g_pBaldurChitin->field_4A28;
 
             CGameAnimationType* animation = pSprite->m_animation.m_animation;

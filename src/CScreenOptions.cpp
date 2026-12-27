@@ -18,6 +18,9 @@
 #include "CUIControlTextDisplay.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeUi.h"
+#endif
 
 // 0x6530E0
 CScreenOptions::CScreenOptions()
@@ -355,6 +358,9 @@ void CScreenOptions::EngineInitialized()
     m_cUIManager.GetPanel(13)->SetActive(FALSE);
 
     m_cUIManager.ReorderPanelAfter(13, 2);
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x4D3D55, "IEex_Gui_Patch.lua:56", iwd2ee::AddOptionsMenu(this));
+#endif
 }
 
 // 0x6543A0
@@ -368,6 +374,11 @@ void CScreenOptions::OnKeyDown(SHORT nKeysFlags)
                 continue;
             }
 
+#ifdef IWD2R_IWD2EE
+            if (IWD2EE_SEAM_TEST(0x654446, "IEex_Gui_Patch.lua:577", iwd2ee::OptionsMenuKey(this, m_pVirtualKeysFlags[nKeyFlag]))) {
+                continue;
+            }
+#endif
             switch (m_pVirtualKeysFlags[nKeyFlag]) {
             case VK_TAB:
                 m_cUIManager.ForceToolTip();
@@ -880,6 +891,11 @@ void CScreenOptions::ResetErrorPanel(CUIPanel* pPanel)
 // 0x655440
 void CScreenOptions::UpdatePopupPanel(DWORD dwPanelId, BOOLEAN bInitialUpdate)
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x6554FB, "IEex_Gui_Patch.lua:601", iwd2ee::IsOptionsMenu(dwPanelId))) {
+        return;
+    }
+#endif
     CUIPanel* pPanel = m_cUIManager.GetPanel(dwPanelId);
 
     switch (dwPanelId) {

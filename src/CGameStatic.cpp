@@ -4,6 +4,9 @@
 #include "CGameArea.h"
 #include "CInfGame.h"
 #include "CUtil.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeUi.h"
+#endif
 
 // 0x4CA530
 CGameStatic::CGameStatic(CGameArea* pArea, CAreaFileStaticObject* pStaticObject)
@@ -143,6 +146,12 @@ void CGameStatic::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
                     v1 = TRUE;
                 }
             }
+
+#ifdef IWD2R_IWD2EE
+            if (IWD2EE_SEAM_TEST(0x4CA970, "IEex_Render_Patch.lua:73", iwd2ee::SoftFog())) {
+                v1 = FALSE;
+            }
+#endif
 
             if ((m_header.m_dwFlags & 0x2) != 0) {
                 dwFlags |= 0x8;

@@ -18,6 +18,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <utility>
 
 namespace iwd2r {
 
@@ -416,6 +418,19 @@ namespace {
     // The floating panel's edges, 16 bits each: read by both threads.
     std::atomic<uint64_t> s_floating { 0 };
 
+    struct Standing {
+        std::mutex mutex;
+        std::vector<RECT> rects;
+    };
+    // How many there are, asked first: nearly always none.
+    std::atomic<size_t> s_standing { 0 };
+    // Never destroyed: the game thread may ask when the process ends.
+    Standing& TheStanding()
+    {
+        static Standing* const s = new Standing;
+        return *s;
+    }
+
     bool SpansScreen(const ScreenLayout& l, const RECT& view)
     {
         return view.left == 0 && view.top == 0 && view.right == l.screenWidth;
@@ -457,11 +472,34 @@ RECT FloatingPanel()
     return MakeRect(edge(0), edge(16), edge(32), edge(48));
 }
 
+void SetStandingRects(std::vector<RECT> rects)
+{
+    const std::lock_guard<std::mutex> lock(TheStanding().mutex);
+    s_standing = rects.size();
+    TheStanding().rects = std::move(rects);
+}
+
+std::vector<RECT> StandingRects()
+{
+    if (s_standing == 0) {
+        return {};
+    }
+    const std::lock_guard<std::mutex> lock(TheStanding().mutex);
+    return TheStanding().rects;
+}
+
 bool IsOnWorldPanels(const RECT& view, POINT pt)
 {
-    const RECT floating = FloatingPanel();
-    if (pt.x >= floating.left && pt.x < floating.right && pt.y >= floating.top && pt.y < floating.bottom) {
+    const auto on = [pt](const RECT& r) { return pt.x >= r.left && pt.x < r.right && pt.y >= r.top && pt.y < r.bottom; };
+    if (on(FloatingPanel())) {
         return true;
+    }
+    if (s_standing != 0) {
+        const std::lock_guard<std::mutex> lock(TheStanding().mutex);
+        const std::vector<RECT>& rects = TheStanding().rects;
+        if (std::any_of(rects.begin(), rects.end(), on)) {
+            return true;
+        }
     }
     const LONG bottom = AbovePanels(view).bottom;
     if (pt.y < bottom || bottom == view.bottom) {
@@ -538,6 +576,23 @@ platform::compose::Region FloatingRegion(const ScreenLayout& l, const RECT& pane
     const LONG left = (window.cx - outputWidth) / 2 + (outputWidth - shownWidth) / 2;
     const LONG top = (window.cy - outputHeight) / 2 + (std::max<LONG>)(0, (room - shownHeight) / 2);
     return { panel, MakeRect(left, top, left + shownWidth, top + shownHeight), scale, true };
+}
+
+std::vector<platform::compose::Region> StandingRegions(const ScreenLayout& l, const std::vector<RECT>& rects, int viewportBottom, SIZE window)
+{
+    const std::vector<RECT> panels = WorldPanelRects(l, viewportBottom);
+    std::vector<platform::compose::Region> regions;
+    if (panels.empty()) {
+        return regions;
+    }
+    const LONG s = l.worldUiScale;
+    // Where RegionsFor puts the panels: centred, on the output's bottom edge.
+    const LONG left = (window.cx - (panels[0].right - panels[0].left) * s) / 2 - panels[0].left * s;
+    const LONG top = (window.cy + l.screenHeight * l.worldScale) / 2 - panels[0].bottom * s;
+    for (const RECT& r : rects) {
+        regions.push_back({ r, MakeRect(left + r.left * s, top + r.top * s, left + r.right * s, top + r.bottom * s), static_cast<float>(s), true });
+    }
+    return regions;
 }
 
 void SetFitMenus(bool fit)
@@ -620,6 +675,10 @@ std::vector<platform::compose::Region> CurrentRegions(SIZE window)
         return {};
     }
     std::vector<platform::compose::Region> regions = RegionsFor(l, kind, viewportBottom, window);
+    if (kind == SCREEN_WORLD && l.worldUiScale > l.worldScale) {
+        const std::vector<platform::compose::Region> standing = StandingRegions(l, StandingRects(), viewportBottom, window);
+        regions.insert(regions.end(), standing.begin(), standing.end());
+    }
     const RECT floating = FloatingPanel();
     if (kind == SCREEN_WORLD && floating.right > floating.left && l.worldUiScale != l.worldScale) {
         const bool filtered = platform::present::ActiveBackend() == platform::present::BackendKind::Gpu

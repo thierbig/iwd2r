@@ -516,6 +516,75 @@ TEST_CASE("the HD map shows where the frame still holds the ground", "[hd_pack]"
     CHECK(at(40, 20) == 0);
 }
 
+TEST_CASE("the HD map and the creatures stay finer where the fog made them darker", "[hd_pack]")
+{
+    namespace map = platform::map_layer;
+    using platform::text::Placement;
+    constexpr int w = 64;
+    constexpr int h = 64;
+    CHECK(map::Darker(0xFF804020, 0) == 0xFF804020);
+    CHECK(map::Darker(0xAAFFFFFF, 255) == 0xAA000000);
+    CHECK(map::Blacker(0xFF804020, 0) == 0xFF804020);
+    CHECK(map::Blacker(0xAAFFFFFF, 255) == 0xAA030103);
+
+    auto tile = std::make_shared<platform::area_pack::Tile>();
+    tile->factor = 2;
+    for (uint32_t i = 0; i < 128 * 128; i++)
+        tile->pixels.push_back(i * 37 & 0xFFFFFF);
+    const std::vector<uint32_t> drawn(64 * 64, 0x606060);
+    std::vector<uint32_t> frame = drawn;
+    map::Layer layer;
+    layer.SetFactor(2);
+    layer.BeginFrame(w, h, Half());
+    layer.Add(0, 0, { 0, 0, w, h }, drawn.data(), tile, frame.data(), w);
+
+    // Black over the left half, then a creature's edge, then fog over all but
+    // the first row.
+    const std::vector<uint8_t> black(32 * 64, 100);
+    layer.Darken({ 0, 0, 32, 64 }, black.data(), 32, false);
+    for (size_t i = 0; i < frame.size(); i++) {
+        if (i % 64 < 32)
+            frame[i] = map::Blacker(frame[i], 100);
+    }
+    platform::sprites::Layer sprites(2);
+    sprites.SetMap(&layer);
+    const std::vector<uint32_t> before = frame;
+    frame[10 * w + 10] = 0xF0C080;
+    frame[11 * w + 11] = 0xF0C080;
+    sprites.Add(w, h, { 0, 0, w, h }, before, frame);
+    std::vector<uint32_t> clear(static_cast<size_t>(w) * h * 4);
+    sprites.Picture(frame.data(), w, h, w, { 0, 0, w, h }, 2, clear.data(), w * 2);
+    const std::vector<uint8_t> fog(64 * 63, 102);
+    layer.Darken({ 0, 1, w, h }, fog.data(), w, true);
+    sprites.Darken({ 0, 1, w, h }, fog.data(), w);
+    for (size_t i = w; i < frame.size(); i++)
+        frame[i] = map::Darker(frame[i], 102);
+    frame[20 * w + 40] = 0x00FF00; // drawn over it later
+
+    std::vector<uint32_t> picture(static_cast<size_t>(w) * h * 4);
+    sprites.Picture(frame.data(), w, h, w, { 0, 0, w, h }, 2, picture.data(), w * 2);
+    std::vector<Placement> placements(1);
+    placements[0].frame = { 0, 0, w, h };
+    placements[0].sx = placements[0].sy = 2.0f;
+    placements[0].clip = { 0, 0, w * 2, h * 2 };
+    REQUIRE(sprites.Compose(frame.data(), w, h, w, placements, w * 2, h * 2, nullptr, {}));
+    size_t wrong = 0;
+    size_t differ = 0;
+    for (size_t i = 0; i < picture.size(); i++) {
+        const size_t x = i % (w * 2) / 2;
+        const size_t y = i / (w * 2) / 2;
+        const bool over = y == 20 && x == 40;
+        const uint32_t want = over ? 0x00FF00 : y == 0 ? clear[i]
+                                                       : map::Darker(clear[i], 102);
+        wrong += (picture[i] & 0xFFFFFF) != (want & 0xFFFFFF);
+        const uint32_t shown = sprites.Result().pixels[i];
+        differ += shown != 0 && (shown & 0xFFFFFF) != (picture[i] & 0xFFFFFF);
+        differ += shown == 0 && !over && (picture[i] & 0xFFFFFF) != (frame[y * w + x] & 0xFFFFFF);
+    }
+    CHECK(wrong == 0);
+    CHECK(differ == 0);
+}
+
 TEST_CASE("the zoomed world's picture holds the finer pixels, or their averages", "[hd_pack][zoom]")
 {
     namespace map = platform::map_layer;

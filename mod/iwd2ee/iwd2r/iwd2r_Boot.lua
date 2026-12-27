@@ -67,11 +67,99 @@ function iwd2r_NumFeats()
 	return IEex_NEW_FEATS_SIZE
 end
 
+-- The options menu is iwd2r's own (ieex/ui_options.cpp). This is the one switch
+-- of it that a rule here reads: IEex_Extern_CheckItemUsable.
+function iwd2r_SetNoArmorInCombat(on)
+	IEex_Helper_SetBridge(IEex_Helper_GetBridge("IEex_Options", "options"), "preventEquippingArmorDuringCombat", on ~= 0)
+end
+
+-- The lines of the record screen. IEex_Extern_OnUpdateRecordDescription goes
+-- through the engine's list of them; here they come as one text and go back
+-- as one, each with what became of it: "=" nothing, "-" gone, "+" and the new
+-- line. The four functions it uses on that list work on the table meanwhile.
+local record_line = IEex_Malloc(0x8)
+function iwd2r_RecordLines(screen, sprite, panel, text)
+	local list, first = -1, 0x7F000000
+	local lines, results = {}, {}
+	for line in text:gmatch("([^\n]*)\n") do
+		lines[#lines + 1] = line
+		results[#results + 1] = "="
+	end
+	local names = {"IEex_IterateCPtrListNode", "IEex_ReadString", "IEex_CString_Set", "IEex_RemoveEntryFromCPtrList"}
+	local old = {}
+	for _, name in ipairs(names) do old[name] = _G[name] end
+	local current = 0
+	IEex_IterateCPtrListNode = function(pList, func)
+		if pList ~= list then return old.IEex_IterateCPtrListNode(pList, func) end
+		for i = 1, #lines do
+			current = i
+			IEex_WriteDword(record_line + 0x4, first + i)
+			if func(record_line, i) then break end
+		end
+	end
+	IEex_ReadString = function(address)
+		return address == first + current and lines[current] or old.IEex_ReadString(address)
+	end
+	IEex_CString_Set = function(address, value)
+		if address ~= record_line + 0x4 then return old.IEex_CString_Set(address, value) end
+		if results[current] ~= "-" and value ~= lines[current] then
+			results[current] = "+" .. value:gsub("\n", " ")
+		end
+	end
+	IEex_RemoveEntryFromCPtrList = function(pList, node)
+		if pList ~= list then return old.IEex_RemoveEntryFromCPtrList(pList, node) end
+		results[node] = "-"
+	end
+	local ok, message = xpcall(function() IEex_Extern_OnUpdateRecordDescription(screen, sprite, panel, list) end, debug.traceback)
+	for _, name in ipairs(names) do _G[name] = old[name] end
+	if not ok then error(message, 0) end
+	return table.concat(results, "\n")
+end
+
 -- The end of a creature's (or a copy's) stats: ieex/engine_rules.cpp. IEex
 -- leaves the entry for the next object at the same address.
 function iwd2r_OnDestructDerivedStats(stats)
 	IEex_Extern_OnDestructDerivedStats(stats)
 	IEex_Helper_EraseBridgeKey("IEex_DerivedStatsData", stats)
+end
+
+-- Character creation: ieex/engine_rules.cpp. The parts of
+-- IEex_Chargen_ExtraFeatListener that do not belong to its ability scores.
+-- What the engine gives a human and a strongheart halfling itself is taken off.
+function iwd2r_RacePoints(race, feats)
+	if feats == 0 then
+		return (ex_extra_skill_point_races[race] or 0) - (race == 0x10000 and 2 or 0)
+	end
+	return (ex_extra_feat_races[race] or 0) - ((race == 0x10000 or race == 0x50001) and 1 or 0)
+end
+
+function iwd2r_NewAnimation(animation)
+	return ex_replacement_animations[animation] or animation
+end
+
+function iwd2r_OnCharacterMade(share)
+	local flags = IEex_ReadDword(share + 0x740)
+	if bit.band(flags, 0x40) ~= 0 or IEex_ReadByte(share + 0x626, 0x0) > 1 then return end
+	IEex_WriteDword(share + 0x740, bit.bor(flags, 0x40))
+	for feat = 0, IEex_Helper_GetBridge("IEex_Feats", "NEW_FEATS_MAXID") do
+		if IEex_IsFeatTakenInBaseStats(IEex_GetSpriteBaseStats(share), feat) then
+			for level = 1, IEex_GetSpriteFeatCount(share, feat) do
+				IEex_ApplyResref("FE_" .. feat .. "_" .. level, IEex_GetActorIDShare(share))
+			end
+		end
+	end
+end
+
+-- IEex_ItemUseFixListener for the creature whose UseItem goes on:
+-- ieex/engine_rules.cpp. MEITMUSE notes the item when the order starts.
+function iwd2r_IsUsedItemGone(share)
+	local id = IEex_GetActorIDShare(share)
+	local item = ex_item_use_resource[id]
+	if not item then return 0 end
+	local slot = IEex_ReadDword(share + 0x4AD8 + IEex_GetActionInt1(share + 0x476) * 0x4)
+	if slot > 0 and IEex_ReadLString(slot + 0xC, 0x8) == item then return 0 end
+	ex_item_use_resource[id] = nil
+	return 1
 end
 
 -- The rules the Lua runs by itself on every creature, new effect, action or

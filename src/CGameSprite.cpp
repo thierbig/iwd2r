@@ -46,6 +46,7 @@
 #include "msvc_atol.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
 #endif
 
 // 0x8D86B0
@@ -5485,6 +5486,11 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
                 || !pVisibility->IsTileVisible(pVisibility->PointToTile(newPos))) {
                 bFadeOut = TRUE;
             }
+#ifdef IWD2R_IWD2EE
+            if (IWD2EE_SEAM_TEST(0x7040AA, "IEex_Render_Patch.lua:73", iwd2ee::SoftFog())) {
+                bFadeOut = FALSE;
+            }
+#endif
 
             rViewRect.left = m_pArea->GetInfinity()->nCurrentX;
             rViewRect.top = m_pArea->GetInfinity()->nCurrentY;
@@ -6784,6 +6790,9 @@ void CGameSprite::SetCharacterToolTip(CUIControlBase* pControl)
                 sHitPoints);
         }
     } else {
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x706720, "IEex_Key_State.lua:1487", iwd2ee::SetConditionTexts());
+#endif
         BOOLEAN bReturn = FALSE;
         STR_RES strRes;
         if ((m_baseStats.m_flags & 0x1000) == 0) {
@@ -7883,6 +7892,9 @@ void CGameSprite::RenderSpriteEffect(CVidMode* pVidMode, INT nSurface)
         rClip.top = rGCBounds.top;
         rClip.right = rGCBounds.right;
         rClip.bottom = rGCBounds.bottom - m_posZ;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x709AA7, "IEex_Render_Patch.lua:95", rClip.bottom = rGCBounds.bottom);
+#endif
         m_pArea->GetInfinity()->FXRenderClippingPolys(m_pos.x,
             m_pos.y,
             0,
@@ -12358,6 +12370,9 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
         }
         m_special1Script = script;
         // FIXME: Probably missing copying resref to `m_baseStats`.
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x71DB62, "IEex_Core_Patch.lua:703", m_special1Script->m_cResRef.GetResRef(m_baseStats.m_scriptSpecial1));
+#endif
         break;
     case 2:
         if (m_teamScript != NULL) {
@@ -12367,6 +12382,9 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
 
         m_teamScript = script;
         field_4FFC = m_teamScript->m_cResRef;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x71DBB3, "IEex_Core_Patch.lua:719", m_teamScript->m_cResRef.GetResRef(m_baseStats.m_scriptTeam));
+#endif
         break;
     case 3:
         if (m_special2Script != NULL) {
@@ -15020,6 +15038,11 @@ SHORT CGameSprite::ExecuteAction()
         SetCurrAction(GetNextAction(m_aiAction));
     }
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x728F80, "IEex_Key_State.lua:1696", iwd2ee::IsUsedItemGone(this))) {
+        m_curAction.m_actionID = 0;
+    }
+#endif
     // NOTE: The original dispatches through the byte table 0x72B520 (ids 0
     // to 0x142) and the jump table 0x72B348; ids above 0x142 and those the
     // table sends to its case 0x75 go to `CGameAIBase::ExecuteAction`. The
@@ -15212,6 +15235,9 @@ SHORT CGameSprite::ExecuteAction()
         goto done;
     case 19:
         // JoinParty
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x72958F, "IEex_Core_Patch.lua:823", iwd2ee::PrepareJoin(this));
+#endif
         returnValue = JoinParty();
         goto done;
     case 20:
@@ -15223,6 +15249,9 @@ SHORT CGameSprite::ExecuteAction()
         goto release;
     case 21:
         // LeaveParty (0x7295F5-0x729605)
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x7295F7, "IEex_Core_Patch.lua:871", m_bGlobal = FALSE);
+#endif
         returnValue = LeaveParty();
         goto done;
     case 22:
@@ -19513,7 +19542,13 @@ BOOL CGameSprite::HandleEffects()
         }
 
         if (g_pBaldurChitin->GetActiveEngine()->GetSelectedCharacter() == g_pBaldurChitin->GetObjectGame()->GetCharacterPortraitNum(m_id)) {
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x734704, "IEex_Gui_Patch.lua:1083", iwd2ee::InEffectList(true));
+#endif
             g_pBaldurChitin->GetObjectGame()->m_cButtonArray.UpdateState();
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x734704, "IEex_Gui_Patch.lua:1083", iwd2ee::InEffectList(false));
+#endif
         }
     } while (bRetry);
 
@@ -35669,6 +35704,9 @@ INT CGameSprite::GetRacialFavoredClass(DWORD& nSpecialization)
         break;
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x7645A9, "IEex_Core_Patch.lua:883", iwd2ee::GetOtherRace(m_typeAI.m_nRace, NULL, &iClass));
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 30733
     UTIL_ASSERT_MSG(iClass != 0, "GetRacialFavoredClass() returned 0!");
@@ -38407,10 +38445,16 @@ void CGameSprite::sub_716770(CButtonData* pData)
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
     // __LINE__: 17078
+#ifdef IWD2R_IWD2EE
+    if (!IWD2EE_SEAM_TEST(0x7167BB, "IEex_Gui_Patch.lua:1298", iwd2ee::IsDruidSummon(*pData)))
+#endif
     UTIL_ASSERT(pData->m_abilityId.m_nClass == CAIOBJECTTYPE_C_CLERIC);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
     // __LINE__: 17079
+#ifdef IWD2R_IWD2EE
+    if (!IWD2EE_SEAM_TEST(0x7167D9, "IEex_Gui_Patch.lua:1299", iwd2ee::IsDruidSummon(*pData)))
+#endif
     UTIL_ASSERT(pData->m_abilityId.field_1E == 0);
 
     UINT nSpellLevel = pData->m_abilityId.field_1D;
@@ -38430,6 +38474,12 @@ void CGameSprite::sub_716770(CButtonData* pData)
         nColumn = dword_84EA50;
     }
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x716841, "IEex_Gui_Patch.lua:1301", iwd2ee::IsDruidSummon(*pData))) {
+        nColumn = iwd2ee::kSummonColumn;
+        nLevel = nSpellLevel;
+    }
+#endif
     BOOLEAN bFound = FALSE;
     CResRef cResRef;
     CSpell* pSpell = NULL;

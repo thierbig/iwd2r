@@ -8,6 +8,11 @@
 #include "CVidInf.h"
 #include "CVidMode.h"
 
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
+#endif
+
 // 0x84C920
 const BYTE CUIControlButton::LBUTTON = 1;
 
@@ -107,6 +112,11 @@ CUIControlButton::~CUIControlButton()
 // 0x4D4C20
 BOOL CUIControlButton::NeedRender()
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x855AC8, "IEex_Gui_Patch.lua:1058", iwd2ee::IsUnderPopup(this))) {
+        return FALSE;
+    }
+#endif
     return (m_bActive || m_bInactiveRender) && m_nRenderCount > 0;
 }
 
@@ -207,6 +217,11 @@ BOOL CUIControlButton::OnLButtonDblClk(CPoint pt)
         return FALSE;
     }
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x85C518, "IEex_Gui_Patch.lua:549", iwd2ee::TakesDoubleClick(this))) {
+        return OnLButtonDown(pt);
+    }
+#endif
     OnLButtonDoubleClick(pt);
 
     return TRUE;

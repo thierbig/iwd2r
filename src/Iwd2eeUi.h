@@ -6,18 +6,28 @@
 
 #ifdef IWD2R_IWD2EE
 
+#include <functional>
+#include <string>
+
 #include "Iwd2eeSeam.h"
 
 class CAIAction;
 class CDerivedStats;
+class CGameArea;
 class CGameButtonList;
+class CGameContainer;
+class CGameObject;
 class CGameSprite;
 class CInfinity;
 class CItem;
 class CScreenCharacter;
 class CScreenKeymaps;
+class CScreenOptions;
 class CScreenWorld;
+class CUIControlButton;
+class CUIControlTextDisplay;
 class CUIPanel;
+class CVidMode;
 
 namespace iwd2ee {
 
@@ -127,6 +137,60 @@ void DropsConflict(CScreenKeymaps* pScreen);
 void StagesPresets();
 void SavesKeys();
 
+// The "IEex Options" menu of the options screen: IWD2EE's own switches, in
+// [IEex Options] of icewind2.ini, changed while the game runs.
+enum class ModOption {
+    SoftFog,
+    ActionIndicators,
+    GrayContainers,
+    NoArmorInCombat,
+};
+void ReadModOptions(STRREF (*text)(const char*));
+bool ModOptionOn(ModOption option);
+// The mod's Lua keeps armor off in combat: it learns the switch, at the start
+// and when it changes.
+void TellRules();
+// The options screen's panels are made.
+void AddOptionsMenu(CScreenOptions* pOptions);
+// The menu's panel, which the options screen does not know.
+bool IsOptionsMenu(DWORD nPanel);
+// Enter and Esc: true when the menu took the key.
+bool OptionsMenuKey(CScreenOptions* pOptions, BYTE nKey);
+// The colours that a container without items is highlighted in.
+void GraysEmptyContainer(CGameContainer& container, COLORREF& rgbPicked, COLORREF& rgbAction, COLORREF& rgbDrawPoly);
+
+// The fog of war without the dither. The engine's own is not drawn then.
+bool SoftFog();
+void BeforeAreaDraw(CGameArea& area);
+// When the ground is down and nothing stands on it; and when all does.
+void DrawUnexplored(CGameArea& area, CVidMode* pVidMode, INT nSurface);
+void DrawFog(CGameArea& area, CVidMode* pVidMode, INT nSurface);
+// A text over a head is drawn after the fog, not now.
+bool TextWaitsForFog(const CGameObject& text);
+
+// What each character is doing, over the portraits. An order just given; every
+// tick; before the panels are drawn, and after the world is.
+void NoteOrder(const CGameSprite& sprite);
+void LookAtOrders();
+void PlaceIndicators(CScreenWorld* pWorld);
+void DrawIndicators(CVidMode* pVidMode);
+
+// A second quick click on an action, on an item of a container or on a
+// dialog's Continue is a click of its own.
+bool TakesDoubleClick(CUIControlButton* pButton);
+// The portraits and health bars of the inventory while a window lies on it:
+// they are not drawn over it.
+bool IsUnderPopup(CUIControlButton* pButton);
+// A tooltip that goes because a character's effects were gone through comes
+// back at once.
+void InEffectList(bool in);
+bool KeepsTooltip();
+// The record screen's text is written: the mod's rules correct its lines.
+void CorrectRecord(CScreenCharacter* pScreen, CGameSprite* pSprite, CUIControlTextDisplay* pText);
+// The start screen's picture is shown as it is, without the gamma correction.
+BYTE TakeGamma(const CUIPanel& panel);
+void GiveGamma(const CUIPanel& panel, BYTE nGamma);
+
 // The level-up: how many of the levels the experience is enough for.
 
 void SetChooseLevels(bool enabled);
@@ -139,6 +203,21 @@ INT LevelsTaken(INT nAvailable);
 // `stats` holds oldStats with every available level in nClass: gives back
 // the levels that were not chosen.
 void TakeChosenLevels(BYTE nClass, const CDerivedStats& oldStats, CDerivedStats& stats);
+
+// What the level-up gives besides: spells a wizard learns, spells a bard or
+// sorcerer exchanges, more skill points by an effect. `number` answers a Lua
+// expression, 0 when it is none.
+void ReadLevelUpRules(const std::function<int(const std::string&)>& number);
+void AddLearnPanel(CScreenCharacter* pCharacter);
+// The class panel is left with Done; the skill points of the levels.
+void NoteLevelUp(BYTE nClass, INT nLevels);
+INT AddSkillPoints(CGameSprite* pSprite, INT nPoints);
+// The levels are taken and the panels are gone: opens the one for the spells.
+void LearnSpells(CScreenCharacter* pCharacter, CGameSprite* pSprite);
+// Enter and Esc: true when that panel took the key.
+bool LearnPanelKey(CScreenCharacter* pCharacter, BYTE nKey);
+// Paladins and monks may go on in their class after another one.
+void FreeOrders(CGameSprite* pSprite);
 
 // Scrolls the character can still write into the spellbook are tinted green.
 

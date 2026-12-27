@@ -31,6 +31,7 @@ void ReadUiOptions(STRREF (*text)(const char*))
         GetPrivateProfileStringA("Program Options", key, "on", value, sizeof(value), ".\\Icewind2.ini");
         return ui::ParseSwitch(value);
     };
+    ReadModOptions(text);
     g_chooseLevels = on("Choose Levels");
     g_quickDialog = on("Quick Dialog");
     SetChooseLevels(g_chooseLevels);

@@ -119,6 +119,23 @@ Not needed: `0x59A0F0` (only keeps an argument for `0x59A4FE`), `0x724637`, `0x7
 
 One more block has no address: `CGameEffect::CheckSave`. IWD2EE keeps flags of its own in `m_savingThrow`, so most of its effects reach the saving throw without a save type. There the exe compares a dword of which it wrote one byte. Our default build takes the other three as zero, which turns the effect away on a roll of 20; with an IWD2EE install they are taken as set, and the roll no longer matters.
 
+### Creatures that join the party
+
+IWD2EE has companions to recruit, some of them goblins, trolls or fiends. The original knows only the races a character is made of and stops with an assertion on the character record of any other. With IWD2EE, `B3RACE.2DA` gives the name and the favoured class of the others (`0x544DFA`, `0x7645A9`), they may take levels in every class their alignment allows (`0x5E8CE1`), and a level-up and the inventory leave a creature's animation as it is (`0x5E676C`, `0x62EFA1`). Whoever joins gets the action bar of its class and is saved with the party, whoever leaves is not (`0x72958F`, `0x7295F7`). The scripts of the slots SPECIAL_1 and TEAM are saved too (`0x71DB62`, `0x71DBB3`).
+
+### Rules the mod keeps in its input listeners
+
+IEex calls some of its Lua on every key and every frame of the input. iwd2r asks for the same results where the engine needs them:
+
+- The words for a creature's condition in its tool tip. IWD2EE's texts have tokens there (`EXHPSTATE1` to `5`), so without this the tool tip shows no condition at all; a party member with Deathwatch sees hit points (`0x706720`).
+- Tab lists the spells on the creature under the pointer for a party with Arcane Sight (`0x6872D0`), and shows a tool tip wherever the pointer is (`0x6873D5`, `0x687AFB`).
+- Character creation: the skill points and feats of the race as the installer set them (`0x60C700`, `0x60CA10`), the animation IWD2EE uses instead of four of the original's (`0x611AF0`), and the effects of the feats chosen (`FE_<feat>_<level>`, `0x614EF0`), which a level-up already had.
+- A `UseItem` order stops when the slot no longer has the item it was given with (`0x728F80`).
+
+Two fixes of the engine come with them: taking an item off ends its effects properly (`0x4E8F04`; a state an item had set could stay), and a point left of or above the map is no place in the line of sight (`0x547A09`).
+
+Not there yet: IWD2EE's way to set the ability scores (roll, store, recall, reallocate). Character creation still hands out the original's points.
+
 ### Lines of Lua in scripts and dialogs
 
 IWD2EE's scripts and dialogs call its Lua in two ways: the action 326, `IEex_Lua("...")`, and the trigger 0x40F9, `IEex_LuaTrigger("return ...")`. The final release does so in about 1,500 places: banters between companions, the wishes of Wish, the Soul Gem, party AI, area spells of enemies, disarmed traps. No other action, trigger or object of its scripts and dialogs is new. They work as in IEex: the line runs in the Lua state of the calling thread, `IEex_Lua_ActorID` is the number of the object whose script it is, the action is done after it, and an action of a dialog's reply takes its turn among the others. A line that fails is logged once (`lua-error` or `lua-syntax`, "script line: ..."); the action then counts as done and the trigger as false.
@@ -136,6 +153,8 @@ IWD2EE's installer writes one small Lua file per choice into the install. iwd2r 
 | `EX_FAVCL.LUA` | `0x7645AF` | the best class is the favoured one: `GetRacialFavoredClass` |
 | `EX_SKLPT.LUA` | `0x5E2152` | how many skill points may be kept for the next level: `CScreenCharacter`, the done button |
 
+And from `IEex_WEIDU.LUA`: with `ex_enable_druid_spontaneous_casting` a druid turns a memorized spell into the summoning spell of its level with Shift, as a cleric turns one into healing (`0x5915F4`, `0x7167BB`, `0x7167D9`, `0x716841`; the spells are in `SPONCAST.2DA`). Without any choice, temples raise elves (`0x67E7E2`).
+
 ### Switching a function on
 
 `tools/iwd2ee_rules.py` loads a save, puts one effect after another on the party, and compares the creatures before and after in the engine's own dump. The cases, one or more for each function in the list, are in `tools/iwd2ee_rule_cases.py`; its docstring describes them. A function goes into `kReadyFunctions` when its case is right with `--opcodes all`, and must stay right with `--opcodes ready`.
@@ -146,11 +165,11 @@ python3 -I tools/iwd2ee_rules.py [--opcodes all] [FUNCTION...]
 
 Still off, and why:
 
-- MESNEAKA and MEGRAPP2: IWD2EE's own Lua stops with an error.
+- MESNEAKA and MEGRAPP2: broken in IWD2EE's own Lua, in the original too. MESNEAKA stops with an error (`savingthrow` is never set), MEGRAPP2 gives its effect to nobody (`sourceID` is never set).
 - MEERUPT3, MEBARRAM, MEBARRAA, MERESCOD, MEPICKPO and B3STSPAM: nothing in IWD2EE uses them.
 - IEex_DuelHide: only acts during a duel, which IWD2EE's MEGLOBEF never starts.
-- The rules every projectile of a creature goes through that have no case yet: MEATKSAV, MEBOULSH, MEMODDTP, METIMESL and those named USWI252, USWI706, USWI858, USES025, USDLVMOD.
-- MEFORCND, MEGENTOE, MEGENTOK, MEQUABIL, METELGWK: no case yet.
+
+On, but without effect until an install asks for them: METIMESL (`ex_time_slow_speed_divisor` is 0x7FFFFFFF: slowed time stands still) and MEGENTOE and MEGENTOK (`ex_enable_dynamic_gender_tokens` is false). Their cases set these values.
 
 IWD2EE's Lua sometimes goes on reading an effect or a creature that the engine has freed during the same call. In the original that memory is still as it was, so the view keeps what the object held until the call ends (`view-last` in the log).
 
@@ -178,7 +197,16 @@ The key left of 1 opens and closes it too, as in IWD2EE. Another one is chosen i
 
 IEex lowers the creature's experience while the panel is up. Here the experience is never touched: the engine's own count of new levels is cut to the choice. Everything after it (hit points, saving throws, skill points, feats, spells) is the engine's own code, which counts level by level. A saved character is the same after three levels at once and after three times one, but for two rules of the original that look at the level-up as a whole: a point put into Intelligence counts for the skill points of every level it takes, and the Stunning Fist feat gives its use for the 4th, 8th and so on character level again when the next level-up starts from it.
 
-IWD2EE's other level-up features (spells learned by wizards, spells replaced by bards and sorcerers, `MESKLPTC`) are not part of this.
+### Spells and skill points of a level-up
+
+What the installer chose, there is no key of ours (`ieex/ui_learn.cpp`, the names are those in `IEex_WEIDU.LUA`):
+
+- Wizards learn spells (`ex_wizard_spell_learning_on_level_up`): after the level-up a panel offers every spell the wizard could write into the book, of all spell levels with a slot, two for each level taken (`ex_wizard_spells_learned_per_level_up`). Alignment and school are the scroll's; 24 spells a level are the most. Done waits until all are chosen, or nothing is left to choose.
+- Bards and sorcerers exchange spells (`ex_bard_...`, `ex_sorcerer_spell_replacement_on_level_up`): at the levels of the installer's progression a known spell can be given up for another one of its level. The spell levels are those the class had 6 or 4 levels ago. A click on a spell opens the list of the others, a click on an exchanged one takes it back. Nothing has to be exchanged. Uses of the day stay, and quick buttons go over to the new spell.
+- An effect `MESKLPTC` gives more or fewer skill points for each level of a class, never fewer than one a level (a human two).
+- A paladin or monk may take the class again after another one (`ex_disable_order_multiclass_restrictions`).
+
+Several levels at once count as many times. Different from IWD2EE: a quick button of an exchanged spell gets the new spell's name too, and Enter is Done. Esc does nothing in the panel, as there.
 
 ### Dialogs without waiting
 
@@ -221,6 +249,34 @@ Different from IWD2EE: the column of the page is too narrow for `Keypad 8`, whic
 ### Cheat keys
 
 `Cheat Keys` (default on). With the console enabled (`Cheats=1` in `[Game Options]`), the engine's Ctrl cheat keys work from the start of a game, without typing `CtrlAltDelete:EnableCheatKeys()` first. Without `Cheats=1` nothing changes.
+
+### The IEex Options menu
+
+A button on the options screen of a running game opens IWD2EE's own menu. Its switches are kept where IWD2EE keeps them, in icewind2.ini's section `[IEex Options]`, and count as soon as Done is pressed. A row whose text the install does not have is not shown, and its switch is off.
+
+| Key | Default | What it does |
+|---|---|---|
+| `Action Indicators` | 1 | a small picture above each portrait of what the character is doing: the weapon, spell, item, song or skill |
+| `Highlight Empty Containers in Gray` | 1 | the outline of a container with nothing in it is gray |
+| `Transparent Fog of War` | 0 | the fog of war without the dither, see below |
+| `Prevent Equipping Armor During Combat` | 0 | armor cannot be put on during combat |
+
+As in IWD2EE, a click on a row's name shows its help. Different: Enter is Done. The indicators stand on the upper edge of the toolbar, 3 pixels higher than IWD2EE's, and above the quickloot strip while it is open; they are not drawn where the interface is drawn smaller than the world. The code is `ieex/ui_options.cpp` and `ieex/ui_indicators.cpp`.
+
+### Fog of war without flicker
+
+With `Transparent Fog of War`, what the party does not see is darker by the same share as in IWD2EE and what it never saw is black, both with a soft edge that stands still while the view scrolls. The original draws both as a pattern of dots, which flickers then. Different from IWD2EE: the edges fade instead of going in steps, texts over the world are not darkened, and creatures, containers and animations in the fog are not drawn with dots; the chunks of a killed creature still are. It works at every camera zoom, with the HD maps and with both presenters (`ieex/ui_fog.cpp`; for the HD maps `platform/map_layer.*`).
+
+### Small things
+
+These have no switch (`ieex/ui_screens.cpp`):
+
+- The second of two quick clicks counts on the action bar, on the items of a container and on a dialog's Continue.
+- A tooltip stays when the effects of the selected character change.
+- Portraits and their health bars are not drawn over a window of the inventory.
+- The start screen's picture is shown without the gamma correction.
+- A creature looks around every second tick instead of every eighth, so one that comes into sight shows sooner, and one that leaves it is gone sooner.
+- The record screen shows the numbers IWD2EE's rules give: attacks a round, damage, turning, class names, resistances. The mod's own Lua corrects the lines (`iwd2r_RecordLines` in `iwd2r_Boot.lua`, `CorrectRecord` in `ieex/engine_rules.cpp`).
 
 ## Testing with real IWD2EE saves
 

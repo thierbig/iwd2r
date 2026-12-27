@@ -1024,6 +1024,43 @@ void CSoundMixer::RemoveFromLoopingList(CSound* pSound)
     Unlock();
 }
 
+// DEVIATION: not in the exe. ~CSound takes a sound out of the waiting list once,
+// and not at all when its name was cleared, and UpdateSoundList skips a voice
+// while another thread is inside it. A list that kept the deleted sound played
+// it later: a crash in a quick save, 2026-12-27.
+void CSoundMixer::ForgetSound(CSound* pSound)
+{
+    if (m_lWaiting.IsEmpty() && m_lLooping.IsEmpty() && m_lVoices.IsEmpty()) {
+        return;
+    }
+
+    Lock();
+
+    CObList* lists[] = { &m_lWaiting, &m_lLooping };
+    for (CObList* pList : lists) {
+        POSITION pos = pList->GetHeadPosition();
+        while (pos != NULL) {
+            POSITION current = pos;
+            if (static_cast<CSound*>(pList->GetNext(pos)) == pSound) {
+                pList->RemoveAt(current);
+            }
+        }
+    }
+
+    POSITION pos = m_lVoices.GetHeadPosition();
+    while (pos != NULL) {
+        POSITION current = pos;
+        CVoice* pVoice = static_cast<CVoice*>(m_lVoices.GetNext(pos));
+        if (pVoice->m_pSound == pSound) {
+            m_lVoices.RemoveAt(current);
+            pVoice->m_pSound = NULL; // ~CSound releases or has given away the buffer
+            delete pVoice;
+        }
+    }
+
+    Unlock();
+}
+
 // NOTE: Originally named `MusicDebugFunc` which clashes with eponymous typedef.
 //
 // 0x7ACA40

@@ -50,6 +50,8 @@ public:
     // rect and which pixels may show it (creature_pack::Fine and Visible).
     void AddPainted(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
         const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine);
+    // The pixels of area got darker, as map_layer::Layer::Darken.
+    void Darken(const RECT& area, const uint8_t* amounts, int pitch);
     // Draws what still shows of the layer over the frame into an overlay of
     // outW x outH, and text (may be null) over it. True when any creature
     // pixel was drawn.

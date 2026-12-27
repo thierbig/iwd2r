@@ -2308,6 +2308,9 @@ void CScreenCreateChar::ResetSkillsPanel(CUIPanel* pPanel, CGameSprite* pSprite)
     pSprite->ProcessEffectList();
 
     INT nExtraSkillPoints = pSprite->GetExtraSkillPoints(pSprite->m_startTypeAI.m_nClass);
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x60C700, "IEex_Key_State.lua:787", nExtraSkillPoints += iwd2ee::GetRacePoints(pSprite, false));
+#endif
     field_15E0 = nExtraSkillPoints;
     m_nExtraSkillPoints = nExtraSkillPoints;
 
@@ -2381,6 +2384,9 @@ void CScreenCreateChar::ResetFeatsPanel(CUIPanel* pPanel, CGameSprite* pSprite)
     pSprite->ProcessEffectList();
 
     INT nExtraFeats = pSprite->GetExtraFeats(pSprite->m_startTypeAI.m_nClass);
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x60CA10, "IEex_Key_State.lua:804", nExtraFeats += iwd2ee::GetRacePoints(pSprite, true));
+#endif
     field_14AE = nExtraFeats;
     m_nExtraFeats = nExtraFeats;
 
@@ -3192,7 +3198,8 @@ void CScreenCreateChar::UpdateSkillsPanel(CUIPanel* pPanel, CGameSprite* pSprite
 
     UpdateLabel(pPanel, 0x1000000C, "%d", m_nExtraSkillPoints);
 
-    m_nTopSkill = min(m_nTopSkill, 6);
+    // 0x60EBFA reads it unsigned: one below 0 becomes the last page, not the first.
+    m_nTopSkill = static_cast<SHORT>(max(min(static_cast<USHORT>(m_nTopSkill), 6), 0));
 
     for (nButtonID = 14; nButtonID < 33; nButtonID += 2) {
         DWORD nIndex = (nButtonID - 14) / 2;
@@ -4536,6 +4543,9 @@ void CScreenCreateChar::UpdateCharacterStats(CGameSprite* pSprite)
     }
 
     USHORT animationID = static_cast<USHORT>(genderID | raceID | classID | 0x6000);
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x611AF0, "IEex_Key_State.lua:650", animationID = iwd2ee::GetNewAnimation(animationID));
+#endif
 
     // NOTE: Looks like inlined `CGameAnimation::SetAnimationType` but without
     // post-assignment assertion.
@@ -6856,6 +6866,9 @@ void CUIControlButtonCharGenAccept::OnLButtonClick(CPoint pt)
             TRUE,
             TRUE);
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x614EF0, "IEex_Key_State.lua:825", iwd2ee::OnCharacterMade(pSprite));
+#endif
         pGame->SetCharacterSlot(pCreateChar->m_nCharacterSlot, nGameSprite);
 
         if (pCreateChar->m_nCharacterSlot == 0) {

@@ -61,6 +61,7 @@ public:
     int GetChannelVolumeFast(int nChannelNumber);
     BOOL IsSoundWaiting(CSound* pSound);
     void RemoveFromLoopingList(CSound* pSound);
+    void ForgetSound(CSound* pSound);
 
     BOOL GetMixerInitialized() { return m_bMixerInitialized; }
 

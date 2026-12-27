@@ -531,6 +531,7 @@ void CScreenCharacter::EngineGameInit()
 
 #ifdef IWD2R_IWD2EE
     IWD2EE_SEAM(0x5D6D41, "IEex_Key_State.lua:1723", iwd2ee::AddReformButton(this));
+    IWD2EE_SEAM(0x5D6D41, "IEex_Gui_State.lua:3452", iwd2ee::AddLearnPanel(this));
 #endif
     m_nSelectedCharacter = 0;
     m_pCurrentScrollBar = NULL;
@@ -654,6 +655,11 @@ void CScreenCharacter::OnKeyDown(SHORT nKeysFlags)
     for (SHORT nKeyFlag = 0; nKeyFlag < nKeysFlags; nKeyFlag++) {
         BYTE nKey = m_pVirtualKeysFlags[nKeyFlag];
 
+#ifdef IWD2R_IWD2EE
+        if (IWD2EE_SEAM_TEST(0x5D72D0, "IEex_Key_State.lua:869", iwd2ee::LearnPanelKey(this, nKey))) {
+            continue;
+        }
+#endif
         if (nKey == VK_ESCAPE) {
             if (GetTopPopup() != NULL) {
                 OnCancelButtonClick();
@@ -2799,6 +2805,9 @@ void CScreenCharacter::UpdateMainPanel(BOOL bCharacterChanged)
             }
         }
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x5DC792, "IEex_Gui_Patch.lua:529", iwd2ee::CorrectRecord(this, pSprite, pText));
+#endif
         pText->SetTopString(pText->m_plstStrings->FindIndex(nTopString));
 
         CheckMultiPlayerViewableModifyable();
@@ -2847,6 +2856,7 @@ void CScreenCharacter::UpdateMainPanel(BOOL bCharacterChanged)
 
 #ifdef IWD2R_IWD2EE
         IWD2EE_SEAM(0x5DC900, "IEex_Gui_State.lua:2372", iwd2ee::UpdateReformButton(pPanel, nCharacterId));
+        IWD2EE_SEAM(0x5DC900, "IEex_Key_State.lua:1018", iwd2ee::FreeOrders(pSprite));
 #endif
         pGame->GetObjectArray()->ReleaseShare(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
@@ -4954,6 +4964,9 @@ BOOL CScreenCharacter::SummonNextPopup(DWORD dwPopupId, CGameSprite* pSprite)
     } else if (g_pChitin->cNetwork.m_bIsHost == TRUE) {
         g_pBaldurChitin->GetObjectGame()->GetMultiplayerSettings()->sub_518660(g_pChitin->cNetwork.m_idLocalPlayer, FALSE);
     }
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x5E1910, "IEex_Key_State.lua:887", iwd2ee::LearnSpells(this, pSprite));
+#endif
 
     return FALSE;
 }
@@ -5281,6 +5294,9 @@ void CScreenCharacter::OnDoneButtonClick()
                 m_nLevelUpSkillPoints += pSprite->GetExtraSkillPoints(m_nClass);
                 nLevels--;
             }
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x5E2210, "IEex_Key_State.lua:1172", m_nLevelUpSkillPoints = iwd2ee::AddSkillPoints(pSprite, m_nLevelUpSkillPoints));
+#endif
 
             *pSprite->GetDerivedStats() = DStats;
 
@@ -5543,6 +5559,9 @@ void CScreenCharacter::OnDoneButtonClick()
                 m_nLevelUpSkillPoints += pSprite->GetExtraSkillPoints(m_nClass);
                 nLevels--;
             }
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x5E2210, "IEex_Key_State.lua:1172", m_nLevelUpSkillPoints = iwd2ee::AddSkillPoints(pSprite, m_nLevelUpSkillPoints));
+#endif
 
             *pSprite->GetDerivedStats() = DStats;
 
@@ -6620,6 +6639,11 @@ void CScreenCharacter::LevelUp(CGameSprite* pSprite)
         }
     }
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x5E676C, "IEex_Core_Patch.lua:490", !iwd2ee::IsCharacterAnimation(pSprite->m_animation.GetAnimationId()))) {
+        return;
+    }
+#endif
     WORD classID;
     switch (pSprite->GetDerivedStats()->GetBestClass()) {
     case CAIOBJECTTYPE_C_BARBARIAN:
@@ -7718,6 +7742,9 @@ void CScreenCharacter::UpdateClassSelectionPanel(CGameSprite* pSprite)
             break;
         }
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x5E8CE1, "IEex_Core_Patch.lua:814", bCheckClass = TRUE);
+#endif
         if (bCheckClass) {
             // NOTE: Uninline.
             bEnabled = rule.IsValidAlignment(pButton->GetClass(),

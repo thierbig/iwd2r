@@ -1,9 +1,12 @@
 """0x4D9100 CUIControlEdit::AdjustVisibleIndex, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 22 of the 30
-basic blocks of the original.
-No set reaches 0x4D919A, 0x4D91B0 (CVidFont::GetStringLength), 0x4D91C8,
-0x4D921F, 0x4D9270, 0x4D928E (CVidFont::GetStringLength), 0x4D92A0, 0x4D92F3.
+5 sets, found by the search in that module; they reach all 30 basic
+blocks of the original. dbcs-walk sets IsDBCSLeadByte#0..9 so the
+field_1A0 first gate takes the 2-char Mid path (0x4D919A, 0x4D91B0/
+0x4D91C8 GetStringLength, jmp-fed dtor 0x4D921F); dbcs-walk-wide also
+makes GetStringLength return 100 so frameSize.cx drops below 1 and the
+inner overflow loop's IsDBCSLeadByte gate takes its 2-char path
+(0x4D9270, 0x4D928E, 0x4D92A0, jmp-fed dtor 0x4D92F3).
 """
 import world
 
@@ -73,6 +76,74 @@ SETS = {
         'chitin.field_1A0': 0,
         'GetSize#0.out0.cx': 30,
         'GetStringLength#16.ret': 0,
+    }},
+    'dbcs-walk': {'seed': 4, 'set': {
+        'GetStringLength#0.ret': 1,
+        'GetStringLength#1.ret': 0,
+        'GetStringLength#2.ret': 5,
+        'GetStringLength#3.ret': 10,
+        'GetStringLength#4.ret': 1,
+        'GetStringLength#5.ret': 1,
+        'GetStringLength#6.ret': 10,
+        'GetStringLength#7.ret': 10,
+        'GetStringLength#8.ret': 0,
+        'GetStringLength#9.ret': 0,
+        'GetStringLength#10.ret': 5,
+        'GetStringLength#11.ret': 1,
+        'GetStringLength#12.ret': 1,
+        'GetStringLength#13.ret': 0,
+        'this.m_sText': b'ABCDEFGHIJ',
+        'this.m_nVisibleIndex': 1,
+        'this.m_nCursorIndex': 10,
+        'chitin.field_1A0': 1,
+        'GetSize#0.out0.cx': 30,
+        'IsDBCSLeadByte#0': 1,
+        'IsDBCSLeadByte#1': 1,
+        'IsDBCSLeadByte#2': 1,
+        'IsDBCSLeadByte#3': 1,
+        'IsDBCSLeadByte#4': 1,
+        'IsDBCSLeadByte#5': 1,
+        'IsDBCSLeadByte#6': 1,
+        'IsDBCSLeadByte#7': 1,
+        'IsDBCSLeadByte#8': 1,
+        'IsDBCSLeadByte#9': 1,
+    }},
+    'dbcs-walk-wide': {'seed': 4, 'set': {
+        'GetStringLength#0.ret': 100,
+        'GetStringLength#1.ret': 100,
+        'GetStringLength#2.ret': 100,
+        'GetStringLength#3.ret': 100,
+        'GetStringLength#4.ret': 100,
+        'GetStringLength#5.ret': 100,
+        'GetStringLength#6.ret': 100,
+        'GetStringLength#7.ret': 100,
+        'GetStringLength#8.ret': 100,
+        'GetStringLength#9.ret': 100,
+        'GetStringLength#10.ret': 100,
+        'GetStringLength#11.ret': 100,
+        'GetStringLength#12.ret': 100,
+        'GetStringLength#13.ret': 100,
+        'this.m_sText': b'ABCDEFGHIJ',
+        'this.m_nVisibleIndex': 1,
+        'this.m_nCursorIndex': 10,
+        'chitin.field_1A0': 1,
+        'GetSize#0.out0.cx': 30,
+        'IsDBCSLeadByte#0': 1,
+        'IsDBCSLeadByte#1': 1,
+        'IsDBCSLeadByte#2': 1,
+        'IsDBCSLeadByte#3': 1,
+        'IsDBCSLeadByte#4': 1,
+        'IsDBCSLeadByte#5': 1,
+        'IsDBCSLeadByte#6': 1,
+        'IsDBCSLeadByte#7': 1,
+        'IsDBCSLeadByte#8': 1,
+        'IsDBCSLeadByte#9': 1,
+        'IsDBCSLeadByte#10': 1,
+        'IsDBCSLeadByte#11': 1,
+        'IsDBCSLeadByte#12': 1,
+        'IsDBCSLeadByte#13': 1,
+        'IsDBCSLeadByte#14': 1,
+        'IsDBCSLeadByte#15': 1,
     }},
 }
 
