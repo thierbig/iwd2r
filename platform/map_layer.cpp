@@ -68,6 +68,24 @@ namespace {
         return other == 0;
     }
 
+    // By both amounts of a pixel's shade.
+    uint32_t Shaded(uint32_t rgb, uint32_t shade) { return Darker(Blacker(rgb, shade & 0xFF), shade >> 8); }
+
+    // Shaded for count pixels of from.
+    void ShadeRow(const uint32_t* from, const uint32_t* shades, size_t count, uint32_t* to)
+    {
+        uint32_t early = 0;
+        for (size_t i = 0; i < count; i++)
+            early |= shades[i] & 0xFF;
+        if (early == 0) { // nearly always
+            for (size_t i = 0; i < count; i++)
+                to[i] = Darker(from[i], shades[i] >> 8);
+            return;
+        }
+        for (size_t i = 0; i < count; i++)
+            to[i] = Shaded(from[i], shades[i]);
+    }
+
     // Averages side x side blocks of n x n pixels of from.
     void Average(const std::vector<uint32_t>& from, int side, int n, std::vector<uint32_t>* out)
     {
@@ -116,13 +134,13 @@ void Layer::SetFactor(int factor)
     m_factor = factor;
     m_w = 0;
     m_h = 0;
-    m_cells.clear();
+    Clear();
     m_lit.clear();
 }
 
 void Layer::BeginFrame(int frameW, int frameH, const Light& light)
 {
-    m_cells.clear();
+    Clear();
     m_frame++;
     if (!(m_light == light)) {
         for (auto& [tile, lit] : m_lit) {
@@ -258,11 +276,41 @@ void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shar
     m_cells.push_back(cell);
 }
 
-bool Layer::Cell::Shows(LONG fx, LONG fy, uint32_t colour) const
+void Layer::Darken(const RECT& area, const uint8_t* amounts, int pitch, bool late)
 {
-    const size_t row = static_cast<size_t>(fy - y);
-    const size_t column = static_cast<size_t>(fx - x);
-    return (left[row] >> column & 1) != 0 && lit->drawn[row * static_cast<size_t>(area_pack::kTile) + column] == colour;
+    if (m_cells.empty() || area.left < 0 || area.top < 0 || area.right > m_w || area.bottom > m_h)
+        return;
+    if (m_shade.empty())
+        m_shade.assign(static_cast<size_t>(m_w) * static_cast<size_t>(m_h), uint16_t { 0 });
+    const int shift = late ? 8 : 0;
+    for (LONG y = area.top; y < area.bottom; y++) {
+        uint16_t* const to = m_shade.data() + static_cast<size_t>(y) * static_cast<size_t>(m_w);
+        const uint8_t* const from = amounts + static_cast<ptrdiff_t>(y - area.top) * pitch;
+        for (LONG x = area.left; x < area.right; x++)
+            to[x] = static_cast<uint16_t>(to[x] | from[x - area.left] << shift);
+    }
+}
+
+const uint16_t* Layer::Shade(LONG fx, LONG fy, size_t count) const
+{
+    if (m_shade.empty())
+        return nullptr;
+    const uint16_t* const at = m_shade.data() + static_cast<size_t>(fy) * static_cast<size_t>(m_w) + static_cast<size_t>(fx);
+    uint16_t any = 0;
+    for (size_t i = 0; i < count; i++)
+        any |= at[i];
+    return any != 0 ? at : nullptr;
+}
+
+bool Layer::Shows(const Cell& cell, LONG fx, LONG fy, uint32_t colour) const
+{
+    const size_t row = static_cast<size_t>(fy - cell.y);
+    const size_t column = static_cast<size_t>(fx - cell.x);
+    if ((cell.left[row] >> column & 1) == 0)
+        return false;
+    const uint32_t want = cell.lit->drawn[row * static_cast<size_t>(area_pack::kTile) + column];
+    const uint16_t* const shade = Shade(fx, fy, 1);
+    return (shade != nullptr ? Shaded(want, *shade) : want) == colour;
 }
 
 bool Layer::Under(int fx, int fy, uint32_t colour, uint32_t* fine) const
@@ -270,7 +318,7 @@ bool Layer::Under(int fx, int fy, uint32_t colour, uint32_t* fine) const
     if (m_cells.empty() || fx < 0 || fy < 0 || fx >= m_w || fy >= m_h)
         return false;
     const std::vector<uint16_t>& square = m_squares[static_cast<size_t>(fy / area_pack::kTile) * static_cast<size_t>(m_across) + static_cast<size_t>(fx / area_pack::kTile)];
-    const auto found = std::find_if(square.begin(), square.end(), [&](uint16_t id) { return Inside(m_cells[id].rect, fx, fy) && m_cells[id].Shows(fx, fy, colour & kRgb); });
+    const auto found = std::find_if(square.begin(), square.end(), [&](uint16_t id) { return Inside(m_cells[id].rect, fx, fy) && Shows(m_cells[id], fx, fy, colour & kRgb); });
     if (found == square.end())
         return false;
     const Cell& cell = m_cells[*found];
@@ -279,9 +327,12 @@ bool Layer::Under(int fx, int fy, uint32_t colour, uint32_t* fine) const
     // At the widest views nothing else needs the whole tile under the light.
     const bool lit = !cell.lit->pixels.empty();
     const uint32_t* from = (lit ? cell.lit->pixels : cell.lit->tile->pixels).data() + static_cast<size_t>(fy - cell.y) * f * side + static_cast<size_t>(fx - cell.x) * f;
+    const uint16_t* const shade = Shade(fx, fy, 1);
     for (size_t sy = 0; sy < f; sy++) {
-        for (size_t sx = 0; sx < f; sx++)
-            *fine++ = lit ? from[sy * side + sx] & kRgb : m_light.On(from[sy * side + sx]);
+        for (size_t sx = 0; sx < f; sx++) {
+            const uint32_t rgb = lit ? from[sy * side + sx] & kRgb : m_light.On(from[sy * side + sx]);
+            *fine++ = shade != nullptr ? Shaded(rgb, *shade) : rgb;
+        }
     }
     return true;
 }
@@ -314,6 +365,11 @@ void Layer::DrawCell(const Cell& cell, const uint32_t* frame, int pitchPixels, c
 
     const bool oneToOne = columns.back() - columns.front() == static_cast<int>(columns.size()) - 1 && std::adjacent_find(columns.begin(), columns.end(), [](int a, int b) { return b != a + 1; }) == columns.end();
 
+    // And its frame pixel, counted from rect's edge.
+    std::vector<int> pixel(m_shade.empty() ? 0 : columns.size());
+    for (int i = 0; i < w && !pixel.empty(); i++)
+        std::fill(pixel.begin() + (xs[static_cast<size_t>(i)] - xs.front()), pixel.begin() + (xs[static_cast<size_t>(i) + 1] - xs.front()), i);
+
     // Runs of frame pixels that show the map.
     std::vector<std::pair<LONG, LONG>> runs;
     for (int row = 0; row < h; row++) {
@@ -323,10 +379,11 @@ void Layer::DrawCell(const Cell& cell, const uint32_t* frame, int pitchPixels, c
             continue;
         const LONG fy = rect.top + row;
         const uint32_t* const have = frame + static_cast<size_t>(fy) * static_cast<size_t>(pitchPixels) + static_cast<size_t>(rect.left);
+        const uint16_t* const shade = Shade(rect.left, fy, static_cast<size_t>(w));
         runs.clear();
         for (int i = 0; i < w; i++) {
             const size_t u = static_cast<size_t>(i);
-            if (!cell.Shows(rect.left + i, fy, have[i] & kRgb))
+            if (!Shows(cell, rect.left + i, fy, have[i] & kRgb))
                 continue;
             if (panels && std::any_of(placements.begin(), placements.end(), [&](const text::Placement& q) { return q.ui && Inside(q.frame, rect.left + i, fy); }))
                 continue;
@@ -341,6 +398,11 @@ void Layer::DrawCell(const Cell& cell, const uint32_t* frame, int pitchPixels, c
             uint32_t* const to = out->pixels.data() + static_cast<size_t>(y) * static_cast<size_t>(out->width);
             for (const auto& [left, right] : runs) {
                 const int* const column = columns.data() + (left - xs.front());
+                if (shade != nullptr) {
+                    for (LONG x = left; x < right; x++)
+                        to[x] = Shaded(from[column[x - left]], shade[pixel[static_cast<size_t>(x - xs.front())]]);
+                    continue;
+                }
                 if (oneToOne) {
                     std::copy_n(from + column[0], right - left, to + left);
                     continue;
@@ -400,6 +462,9 @@ void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixe
     std::array<uint32_t, area_pack::kTile> shows {};
     std::vector<uint32_t> showsWide(side);
     std::vector<uint32_t> haveWide(side);
+    std::array<uint32_t, area_pack::kTile> darker {};
+    std::array<uint32_t, area_pack::kTile> shades {};
+    std::vector<uint32_t> shadesWide(side);
     for (const Cell& cell : m_cells) {
         const RECT r = Cut(cell.rect, part);
         if (IsEmpty(r))
@@ -413,15 +478,25 @@ void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixe
             // Nearly always the whole row is the map's.
             const uint64_t span = Span(static_cast<int>(r.left) - cell.x, static_cast<int>(r.right) - cell.x);
             const size_t row = static_cast<size_t>(y - cell.y);
-            if ((cell.left[row] & span) == span
-                && Same(have, cell.lit->drawn.data() + row * static_cast<size_t>(area_pack::kTile) + static_cast<size_t>(r.left - cell.x), count)) {
-                for (size_t i = 0; i < d; i++)
-                    std::copy_n(from + i * side, count * d, to + i * outRow);
+            const uint32_t* want = cell.lit->drawn.data() + row * static_cast<size_t>(area_pack::kTile) + static_cast<size_t>(r.left - cell.x);
+            const uint16_t* const shade = Shade(r.left, y, count);
+            if (shade != nullptr) {
+                std::copy_n(shade, count, shades.begin());
+                ShadeRow(want, shades.data(), count, darker.data());
+                Widen(shades.data(), count, d, shadesWide.data());
+                want = darker.data();
+            }
+            if ((cell.left[row] & span) == span && Same(have, want, count)) {
+                for (size_t i = 0; i < d; i++) {
+                    if (shade != nullptr)
+                        ShadeRow(from + i * side, shadesWide.data(), count * d, to + i * outRow);
+                    else
+                        std::copy_n(from + i * side, count * d, to + i * outRow);
+                }
                 continue;
             }
             // Fog is a dither over the map: every other pixel. All of a pixel's
             // bits are set where the map shows, and none where it does not.
-            const uint32_t* const want = cell.lit->drawn.data() + row * static_cast<size_t>(area_pack::kTile) + static_cast<size_t>(r.left - cell.x);
             const uint64_t left = cell.left[row] >> (r.left - cell.x);
             for (size_t i = 0; i < count; i++)
                 shows[i] = (have[i] & kRgb) == want[i] ? ~0u : 0u;
@@ -432,6 +507,11 @@ void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixe
             for (size_t sy = 0; sy < d; sy++) {
                 const uint32_t* const fine = from + sy * side;
                 uint32_t* const line = to + sy * outRow;
+                if (shade != nullptr) {
+                    for (size_t i = 0; i < count * d; i++)
+                        line[i] = (Shaded(fine[i], shadesWide[i]) & showsWide[i]) | (haveWide[i] & ~showsWide[i]);
+                    continue;
+                }
                 for (size_t i = 0; i < count * d; i++)
                     line[i] = (fine[i] & showsWide[i]) | (haveWide[i] & ~showsWide[i]);
             }

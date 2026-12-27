@@ -9,6 +9,9 @@
 #include "CVidMode.h"
 #include "CWarp.h"
 #include "render/world_zoom.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeUi.h"
+#endif
 
 // 0x8D6570
 const CSize CGameText::PADDING(0, 0);
@@ -106,6 +109,12 @@ void CGameText::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
     if (render::world_zoom::TextWaits(*this)) {
         return;
     }
+
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x4CBB20, "IEex_Render_Patch.lua:49", iwd2ee::TextWaitsForFog(*this))) {
+        return;
+    }
+#endif
 
     CInfinity* pInfinity = render::world_zoom::TextView(m_pArea->m_cInfinity);
     DWORD dwRenderFlags = CInfinity::FXPREP_CLEARFILL | 0x20001;

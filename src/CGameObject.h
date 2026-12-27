@@ -12,6 +12,13 @@ class CVidMode;
 #define CGAMEOBJECT_LIST_BACK 1
 #define CGAMEOBJECT_LIST_FLIGHT 2
 
+#define CGAMEOBJECT_VISIBLE_DELAY 7
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#undef CGAMEOBJECT_VISIBLE_DELAY
+#define CGAMEOBJECT_VISIBLE_DELAY (::iwd2ee::g_nVisibleDelay)
+#endif
+
 // The exe's CGameObject is packed to 2 and measures 0x6E: m_pos sits at
 // +0x06 (2 mod 4), m_posZ at +0x0E, m_typeAI at +0x20 (2 mod 4, the
 // receiver of the AddEffect sprite lookup at 0x4cd7e3 `lea ecx,[esi+0x20]`)
@@ -38,7 +45,11 @@ public:
     static const BYTE LIST_FRONT;
     static const BYTE LIST_BACK;
     static const BYTE LIST_FLIGHT;
-    static const BYTE VISIBLE_DELAY;
+    static const BYTE
+#ifdef IWD2R_IWD2EE
+        &
+#endif
+            VISIBLE_DELAY;
     static const BYTE CHUNK_DURATION;
     static const BYTE AI_SPEED_NORMAL;
     static const BYTE AI_SPEED_SLOWED;

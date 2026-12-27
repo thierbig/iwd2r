@@ -203,8 +203,14 @@ WorldPanels CurrentWorldPanels();
 // drawing thread sets it before it draws the world.
 void SetFloatingPanel(const RECT& panel);
 RECT FloatingPanel();
-// Its region over those of RegionsFor, for a world viewport whose bottom edge
-// is viewportBottom. wholeScale: only at a whole number of output pixels.
+// Small pictures that stand on the bottom panels, in the frame: part of them
+// in every way, at their scale. For a world no larger than the interface.
+void SetStandingRects(std::vector<RECT> rects);
+std::vector<RECT> StandingRects();
+std::vector<platform::compose::Region> StandingRegions(const ScreenLayout& layout, const std::vector<RECT>& rects, int viewportBottom, SIZE window);
+// The floating panel's region over those of RegionsFor, for a world viewport
+// whose bottom edge is viewportBottom. wholeScale: only at a whole number of
+// output pixels.
 platform::compose::Region FloatingRegion(const ScreenLayout& layout, const RECT& panel, int viewportBottom, SIZE window, bool wholeScale);
 
 // Which kind of screen the engine shows: the world screen, whose UI manager

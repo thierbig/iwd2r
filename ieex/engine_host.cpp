@@ -876,6 +876,7 @@ void DetectInstall()
     ReadEvals();
     platform::script::SetCheckpointListener(OnCheckpoint);
     g_iwd2eeActive = true;
+    g_nVisibleDelay = 1;
 }
 
 void OnBeforeGameObject()
@@ -925,6 +926,7 @@ void OnGameThreadCreate()
 {
     Runtime::set_thread(2);
     g_asyncReady = g_runtime->boot_engine_async();
+    TellRules();
     Runtime::set_thread(1);
     std::fprintf(stderr, "iwd2r: IWD2EE rules runtime %s\n", g_asyncReady ? "started" : "failed in the game thread's state");
     WriteLog();

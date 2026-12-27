@@ -9,6 +9,11 @@
 #include "CUtil.h"
 #include "CWarp.h"
 
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
+#endif
+
 // 0x8AB948
 BYTE CUIManager::RENDER_COUNT = 2;
 
@@ -231,6 +236,9 @@ void CUIManager::ClearTooltip()
     if (pCursor->field_A02 != NULL) {
         pCursor->field_A02->ResetToolTip();
         pCursor->field_A02 = NULL;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x4D40A8, "IEex_Gui_Patch.lua:1141", if (iwd2ee::KeepsTooltip()) field_76 = 1);
+#endif
     }
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();

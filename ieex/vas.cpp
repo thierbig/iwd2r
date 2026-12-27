@@ -1020,8 +1020,11 @@ std::uint32_t Vas::pointer_extent(const ClassInfo* c, const std::uint8_t* host, 
     // classes derived from it.
     const char* leaf = std::strrchr(member, ':');
     leaf = leaf ? leaf + 1 : member;
-    if (std::strcmp(leaf, "m_pData") == 0 && std::strncmp(c->name, "CRes", 4) == 0) {
-        std::string prefix(member, static_cast<std::size_t>(leaf - member));
+    // An item's or a spell's header is the first of its file's bytes.
+    const bool header = std::strcmp(member, "m_pHeader") == 0
+        && (std::strcmp(c->name, "CResItem") == 0 || std::strcmp(c->name, "CResSpell") == 0);
+    if (header || (std::strcmp(leaf, "m_pData") == 0 && std::strncmp(c->name, "CRes", 4) == 0)) {
+        std::string prefix = header ? "CRes::" : std::string(member, static_cast<std::size_t>(leaf - member));
         std::int64_t n = int_member(c, host, (prefix + "m_nResSizeActual").c_str());
         if (n <= 0)
             n = int_member(c, host, (prefix + "nSize").c_str());
