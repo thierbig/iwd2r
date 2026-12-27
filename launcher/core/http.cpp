@@ -159,6 +159,10 @@ namespace {
             const uint64_t start = end.status == 206 ? RangeStart(ToUtf8(stdfs::path(Header(request.get(), WINHTTP_QUERY_CONTENT_RANGE)))) : 0;
             if (!sink.Begin(end.status, start))
                 return end;
+            // A server that goes away in the middle looks like the end.
+            const std::string length = ToUtf8(stdfs::path(Header(request.get(), WINHTTP_QUERY_CONTENT_LENGTH)));
+            const uint64_t announced = std::strtoull(length.c_str(), nullptr, 10);
+            uint64_t received = 0;
             std::string block(64 * 1024, '\0');
             while (!job.Stopping()) {
                 // Only what is there: a read waits until its block is full.
@@ -168,9 +172,12 @@ namespace {
                     || (there > 0 && !WinHttpReadData(request.get(), block.data(), std::min(there, static_cast<DWORD>(block.size())), &got)))
                     return failed();
                 if (got == 0) {
-                    end.whole = true;
+                    end.whole = length.empty() || received == announced;
+                    if (!end.whole)
+                        end.error = ErrorText(ERROR_WINHTTP_CONNECTION_ERROR);
                     break;
                 }
+                received += got;
                 if (!sink.Write(block.data(), got))
                     break;
             }

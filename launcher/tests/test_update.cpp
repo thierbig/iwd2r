@@ -454,8 +454,14 @@ TEST_CASE("the end of the power between any two steps leaves a version that play
         Job job;
         int step = 0;
         std::string last;
+        // Every try takes the same steps: a new download, whose pieces, as
+        // many as the network makes, count as one.
+        std::error_code gone;
+        stdfs::remove_all(world.root / "downloads", gone);
         job.onChange = [&](const Progress& progress) {
             last = progress.doing + " " + progress.file;
+            if (progress.doing.find("Downloading") == 0 && progress.done > 0 && progress.done < progress.total)
+                return;
             if (++step == at)
                 throw PowerCut();
         };
