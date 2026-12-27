@@ -709,6 +709,9 @@ SHORT CUIControlTextDisplay::ParseAndInsertStringAfter(POSITION posInsertAfter, 
             pDisplayString->m_posBoss = posBoss;
 
             pLastDisplayString = pDisplayString;
+
+            // The name stands on the first line only (0x4E30FC).
+            sLabelCopy = "";
         } else {
             posInsertAfter = m_plstStrings->InsertAfter(posInsertAfter, pDisplayString);
         }

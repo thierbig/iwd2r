@@ -1,18 +1,10 @@
 """0x4E2E20 CUIControlTextDisplay::ParseAndInsertStringAfter, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 49 of the 55
-basic blocks of the original.
-Unreached: 0x4E2FBE and 0x4E30D0 are operator-new failure arms (je
-right after the 0x7FC95B/0x7FB3A6 allocs; harness allocations never
-fail) -- structurally unreachable. 0x4E2FEE/0x4E300A/0x4E3114/
-0x4E3119 all need a second loop iteration, i.e. a non-empty
-sStrings[1] out-token: 0x4E300A is the field_AB4 offset-reset arm
-(nNumLines >= field_AB4), 0x4E2FEE/0x4E3114+0x4E3119 are the
-sStringCopy = sStrings[1] assignment with a non-empty source (0x4E3114
-is the alloc-copy arm, 0x4E30FC the "" operator= arm, taken instead).
-The SplitString stub writes no token content into the stack out-array
-(arg 5, STACK* in the records), so the loop always exits after one
-iteration.
+8 sets: six found by the search in that module, two by hand. In the last two
+the text does not fit on one line (SplitString hands back a rest): only the
+first line keeps the speaker's name (0x4E30FC), and past field_AB4 lines the
+text starts at the left edge (0x4E300A).
+Unreached: 0x4E2FBE and 0x4E30D0, operator new giving back NULL.
 """
 import world
 
@@ -25,6 +17,10 @@ SETS = {
     'draw-3': {'seed': 13, 'set': {'this.field_AB4': 0, 'GetStringLength#0.ret': 5, 'SplitString#0.ret': 0}},
     'draw-4': {'seed': 18, 'set': {'this.field_AB4': 5, 'GetStringLength#0.ret': 30, 'SplitString#0.ret': 2}},
     'draw-5': {'seed': 25, 'set': {'this.field_AB4': 5, 'GetStringLength#0.ret': 30, 'SplitString#0.ret': 1}},
+    'wraps': {'seed': 7, 'set': {'this.field_AB4': 0, 'GetStringLength#0.ret': 30, 'SplitString#0.ret': 2, 'SplitString#0.rest': b'the rest',
+                                 'SplitString#1.ret': 1}},
+    'wraps-past-ab4': {'seed': 7, 'set': {'this.field_AB4': 1, 'GetStringLength#0.ret': 30, 'SplitString#0.ret': 2,
+                                          'SplitString#0.rest': b'the rest', 'SplitString#1.ret': 2, 'SplitString#1.rest': b'more', 'SplitString#2.ret': 1}},
 }
 
 
