@@ -2171,7 +2171,11 @@ BOOL CVidMode::LockSurface(UINT nIndex, LPDDSURFACEDESC pSurfaceDesc, const CRec
 
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChVideo.cpp
     // __LINE__: 5071
-    UTIL_ASSERT(g_pChitin->cVideo.GetBitsPerPixels() == 24 || !(static_cast<LONG>(reinterpret_cast<INT_PTR>(pSurfaceDesc->lpSurface)) & 0x00000001));
+    // DEVIATION: The exe tests the pointer even when the lock failed (0x79A047),
+    // for example of an empty rectangle: a box dragged by the mouse that the
+    // view has left. No one has written the pointer then; an odd one by chance
+    // stopped the game.
+    UTIL_ASSERT(hr != DD_OK || g_pChitin->cVideo.GetBitsPerPixels() == 24 || !(static_cast<LONG>(reinterpret_cast<INT_PTR>(pSurfaceDesc->lpSurface)) & 0x00000001));
 
     return hr == DD_OK;
 }

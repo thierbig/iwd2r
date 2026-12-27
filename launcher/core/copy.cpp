@@ -233,7 +233,7 @@ Result CopyOneFile(const stdfs::path& from, const stdfs::path& to, Job* job, Cop
     if (!HashFile(part, written) || written != copied.hash)
         return { Code::WriteFailed, ToUtf8(to) + " isn't the same after copying. The disk may be damaged." };
     errno = 0;
-    if (!ReplaceFile(part, to))
+    if (!PutFileInPlace(part, to))
         return WriteError(to, errno);
     return {};
 }

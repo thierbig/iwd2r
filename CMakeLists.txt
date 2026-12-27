@@ -27,6 +27,11 @@ endif()
 # The launcher (launcher/): the program that installs, starts and updates the
 # game for players. It needs Dear ImGui, which nothing else uses.
 option(IWD2R_LAUNCHER "Build the launcher" OFF)
+if(IWD2R_LAUNCHER)
+    # A build with the launcher goes to players. Their PC may not have
+    # Microsoft's runtime DLLs, so both programs carry the runtime in them.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 
 function(iwd2r_strict_warnings target)
     if(MSVC)

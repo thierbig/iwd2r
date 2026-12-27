@@ -195,7 +195,7 @@ bool ReadWholeFile(const stdfs::path& path, std::string& data, uint64_t limit)
     return std::ferror(file.get()) == 0;
 }
 
-bool ReplaceFile(const stdfs::path& from, const stdfs::path& to)
+bool PutFileInPlace(const stdfs::path& from, const stdfs::path& to)
 {
 #ifdef _WIN32
     return MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
@@ -217,7 +217,7 @@ bool WriteFileSafely(const stdfs::path& path, const std::string& data)
         if (std::fwrite(data.data(), 1, data.size(), file.get()) != data.size() || !FlushToDisk(file.get()))
             return false;
     }
-    if (!ReplaceFile(fresh, path))
+    if (!PutFileInPlace(fresh, path))
         return false;
 #ifndef _WIN32
     // The rename itself has to reach the disk too.

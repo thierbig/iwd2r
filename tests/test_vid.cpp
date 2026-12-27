@@ -1626,6 +1626,40 @@ TEST_CASE("draw_ellipse24", "[vid]")
     }
 }
 
+// 0x799FA0: a box that the view has left has no part to draw and no lock. The
+// pointer in the description is then whatever was there before, odd here.
+TEST_CASE("vid: a lock that failed says so and does not look at the pointer", "[vid]")
+{
+    ChitinScope scope;
+    IDirectDraw* pDirectDraw = NULL;
+    REQUIRE(DirectDrawCreate(NULL, &pDirectDraw, NULL) == DD_OK);
+    DDSURFACEDESC desc;
+    std::memset(&desc, 0, sizeof(desc));
+    desc.dwSize = sizeof(desc);
+    desc.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH;
+    desc.ddsCaps.dwCaps = DDSCAPS_SYSTEMMEMORY | DDSCAPS_OFFSCREENPLAIN;
+    desc.dwWidth = 16;
+    desc.dwHeight = 12;
+    IDirectDrawSurface* pSurface = NULL;
+    REQUIRE(pDirectDraw->CreateSurface(&desc, &pSurface, NULL) == DD_OK);
+
+    CVidInf mode;
+    IDirectDrawSurface* surfaces[1] = { pSurface };
+    mode.m_nSurfaces = 1;
+    mode.pSurfaces = surfaces;
+
+    DDSURFACEDESC ddsd;
+    std::memset(&ddsd, 0xFF, sizeof(ddsd));
+    CHECK_FALSE(mode.LockSurface(0, &ddsd, CRect(15, 0, 15, 12)));
+    std::memset(&ddsd, 0xFF, sizeof(ddsd));
+    CHECK_FALSE(mode.LockSurface(0, &ddsd, CRect(20, 0, 15, 12)));
+
+    mode.pSurfaces = NULL;
+    mode.m_nSurfaces = 0;
+    pSurface->Release();
+    pDirectDraw->Release();
+}
+
 // CVidMode::OutlinePoly (0x799540) locks the rectangle of surface 0 and
 // draws each edge and the closing one with DrawLine32, the points moved by
 // -(ptOffset) relative to the surface (the lock's origin is rSurface's top
