@@ -160,6 +160,11 @@ namespace {
 
 } // namespace
 
+bool IsDruidSummon(const CButtonData& button)
+{
+    return g_installOptions.bDruidSummons && button.m_abilityId.m_nClass == CAIOBJECTTYPE_C_DRUID;
+}
+
 // -- effects
 
 // The value's bytes as IEex's code adds them. (That code compares eax with 2

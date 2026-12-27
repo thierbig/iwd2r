@@ -820,6 +820,9 @@ namespace {
         }
         o.bNoLevelAdjustment = chosen("EX_LVADJ");
         o.bNoFavoredClass = chosen("EX_FAVCL");
+        std::string value;
+        o.bDruidSummons = g_runtime->eval(0, "ex_enable_druid_spontaneous_casting", &value) && value == "true"
+            && g_pBaldurChitin->GetObjectGame()->GetRuleTables().m_tSpontaneousCasting.GetWidth() > kSummonColumn;
         g_installOptions = o;
         std::printf("iwd2ee-options: level cap %d, experience cap %d, saved skill points %d, no level adjustment %d, no favoured class %d\n",
             static_cast<int>(o.nLevelCap), static_cast<int>(o.nXPCap), static_cast<int>(o.nSavedSkillPoints), o.bNoLevelAdjustment, o.bNoFavoredClass);

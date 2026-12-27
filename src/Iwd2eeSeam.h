@@ -24,6 +24,7 @@
 #include "BalDataTypes.h"
 
 class CAITrigger;
+class CButtonData;
 class CCreatureFileHeader;
 class CDerivedStats;
 class CGameAIBase;
@@ -180,8 +181,14 @@ struct InstallOptions {
     INT nSavedSkillPoints = 1; // -1: any number
     bool bNoLevelAdjustment = false;
     bool bNoFavoredClass = false;
+    bool bDruidSummons = false;
 };
 inline InstallOptions g_installOptions;
+
+// A druid's spell turned into a summoning one with Shift, as a cleric's into
+// a healing one: the spells are the column SPONCAST.2DA has for it.
+constexpr INT kSummonColumn = 2;
+bool IsDruidSummon(const CButtonData& button);
 
 template <unsigned EXE_ADDR, unsigned SITE_SIZE>
 inline bool SeamActive()

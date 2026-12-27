@@ -38419,10 +38419,16 @@ void CGameSprite::sub_716770(CButtonData* pData)
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
     // __LINE__: 17078
+#ifdef IWD2R_IWD2EE
+    if (!IWD2EE_SEAM_TEST(0x7167BB, "IEex_Gui_Patch.lua:1298", iwd2ee::IsDruidSummon(*pData)))
+#endif
     UTIL_ASSERT(pData->m_abilityId.m_nClass == CAIOBJECTTYPE_C_CLERIC);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
     // __LINE__: 17079
+#ifdef IWD2R_IWD2EE
+    if (!IWD2EE_SEAM_TEST(0x7167D9, "IEex_Gui_Patch.lua:1299", iwd2ee::IsDruidSummon(*pData)))
+#endif
     UTIL_ASSERT(pData->m_abilityId.field_1E == 0);
 
     UINT nSpellLevel = pData->m_abilityId.field_1D;
@@ -38442,6 +38448,12 @@ void CGameSprite::sub_716770(CButtonData* pData)
         nColumn = dword_84EA50;
     }
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x716841, "IEex_Gui_Patch.lua:1301", iwd2ee::IsDruidSummon(*pData))) {
+        nColumn = iwd2ee::kSummonColumn;
+        nLevel = nSpellLevel;
+    }
+#endif
     BOOLEAN bFound = FALSE;
     CResRef cResRef;
     CSpell* pSpell = NULL;
