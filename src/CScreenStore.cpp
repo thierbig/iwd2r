@@ -6980,7 +6980,10 @@ void CUIControlScrollBarStoreGroup::OnScrollDown()
     // __LINE__: 10909
     UTIL_ASSERT(pStore != NULL);
 
-    INT nNewTopGroupItem = max(min(pStore->m_nTopGroupItem + 1, pStore->GetNumGroupItems() - 6), 0);
+    // NOTE: Str matches 6808de-6808f8: min(top + 1, max(n - 6, 0)), no
+    // final clamp -- a negative result reaches SetTopGroupItem, whose
+    // assert (InfScreenStore.cpp:3360) the exe inlined at 680900-68091e.
+    INT nNewTopGroupItem = min(pStore->m_nTopGroupItem + 1, max(pStore->GetNumGroupItems() - 6, 0));
     if (nNewTopGroupItem != pStore->m_nTopGroupItem) {
         // NOTE: Uninline.
         pStore->SetTopGroupItem(nNewTopGroupItem);
