@@ -1,11 +1,24 @@
 """0x719180 CGameSprite::ReadySpell, in a made-up world (tools/emu/world.py).
 
-8 sets, found by the search in that module; they reach 63 of the 71
-basic blocks of the original.
+13 sets: the 9 found by the search in that module, plus 4 steered by hand —
+low-level (all GetCasterLevel rets 1 so the nCasterLevel <= 1 clamp at
+0x7192c3 fires), break-above (the loop-check GetAbility of iteration 1
+returns minCasterLevel 6 > level 5, breaking the loop at 0x7192f1, and
+pBestAbility's actionType 6 runs the switch into the case-6 assert at
+0x719711), str-arg (a non-empty spell resref; the epilogue does not depend
+on it) and dtor-chain (the CSpell ctor runs real, so its inlined SetResRef
+stores pRes and bLoading=TRUE: GetResObject returns a planted CRes and
+pinned operator!= rets open both compares, so the inlined ~CResHelper
+epilogue 0x71976f..0x719790 fires — pRes != NULL, cResRef != "", then
+CancelRequest 0x77e370 and ReleaseResObject 0x787ce0, both stubbed).
+0x719794 runs too but only by fall-through from 0x719790 (bLoading is
+always TRUE here, so the je at 0x719785 never enters it as a block start),
+and 0x719716 follows the case-6 UtilAssert stub, which terminates the
+machine — 69 of the 71 counted blocks.
 """
 import world
 
-CASE = world.case(0x719180, 1724, 'CGameSprite', 'CGameSprite::ReadySpell', ours=('map', '?ReadySpell@CGameSprite@@QAEXVCString@@@Z'), skip=('CGameSprite::GetCasterLevel',), clean=True)
+CASE = world.case(0x719180, 1724, 'CGameSprite', 'CGameSprite::ReadySpell', ours=('map', '?ReadySpell@CGameSprite@@QAEXVCString@@@Z'), skip=('CGameSprite::GetCasterLevel',), clean=True, real=('CSpell::CSpell',))
 
 SETS = {
     'draw-0': {'seed': 33, 'set': {
@@ -124,6 +137,88 @@ SETS = {
     }},
     # DIFF while ours widened field_1E with its sign
     'class-word-negative': {'seed': 33, 'set': {'GetCasterLevel#0.ret': 5, 'GetCasterLevel#1.ret': 5, 'GetCasterLevel#2.ret': 5, 'GetCasterLevel#3.ret': 5, 'GetAbilityCount#0.ret': 2, 'GetAbilityCount#1.ret': 2, 'GetAbilityCount#2.ret': 2, 'GetAbilityCount#3.ret': 2, 'GetAbilityCount#4.ret': 2, 'GetAbilityCount#5.ret': 2, 'GetAbilityCount#6.ret': 2, 'GetAbilityCount#7.ret': 2, 'GetAbility#0.ret.actionType': 5, 'GetAbility#1.ret.actionType': 5, 'GetAbility#2.ret.actionType': 5, 'GetAbility#3.ret.actionType': 5, 'GetAbility#4.ret.actionType': 5, 'GetAbility#5.ret.actionType': 5, 'GetAbility#6.ret.actionType': 5, 'GetAbility#7.ret.actionType': 5, 'GetAbility#8.ret.actionType': 5, 'GetAbility#9.ret.actionType': 5, 'GetAbility#10.ret.actionType': 5, 'GetAbility#11.ret.actionType': 5, 'GetAbility#0.ret.minCasterLevel': 1, 'GetAbility#1.ret.minCasterLevel': 1, 'GetAbility#2.ret.minCasterLevel': 1, 'GetAbility#3.ret.minCasterLevel': 1, 'GetAbility#4.ret.minCasterLevel': 1, 'GetAbility#5.ret.minCasterLevel': 1, 'GetAbility#6.ret.minCasterLevel': 1, 'GetAbility#7.ret.minCasterLevel': 1, 'GetAbility#8.ret.minCasterLevel': 1, 'GetAbility#9.ret.minCasterLevel': 1, 'GetAbility#10.ret.minCasterLevel': 1, 'GetAbility#11.ret.minCasterLevel': 1, 'this.m_currentUseButton.m_abilityId.field_1E': 65535}},
+    'low-level': {'seed': 33, 'set': {
+        'GetCasterLevel#0.ret': 1,
+        'GetCasterLevel#1.ret': 1,
+        'GetCasterLevel#2.ret': 1,
+        'GetCasterLevel#3.ret': 1,
+        'GetAbilityCount#0.ret': 2,
+        'GetAbilityCount#1.ret': 2,
+        'GetAbilityCount#2.ret': 2,
+        'GetAbilityCount#3.ret': 2,
+        'GetAbilityCount#4.ret': 2,
+        'GetAbilityCount#5.ret': 2,
+        'GetAbilityCount#6.ret': 2,
+        'GetAbilityCount#7.ret': 2,
+        'GetAbility#0.ret.0xc': 1,
+        'GetAbility#2.ret.0xc': 1,
+    }},
+    'break-above': {'seed': 33, 'set': {
+        'GetCasterLevel#0.ret': 5,
+        'GetCasterLevel#1.ret': 5,
+        'GetCasterLevel#2.ret': 5,
+        'GetCasterLevel#3.ret': 5,
+        'GetAbilityCount#0.ret': 6,
+        'GetAbilityCount#1.ret': 6,
+        'GetAbilityCount#2.ret': 6,
+        'GetAbilityCount#3.ret': 6,
+        'GetAbilityCount#4.ret': 6,
+        'GetAbilityCount#5.ret': 6,
+        'GetAbilityCount#6.ret': 6,
+        'GetAbilityCount#7.ret': 6,
+        'GetAbility#0.ret.minCasterLevel': 1,
+        'GetAbility#1.ret.minCasterLevel': 1,
+        'GetAbility#2.ret.minCasterLevel': 6,
+        'GetAbility#1.ret.actionType': 6,
+    }},
+    'str-arg': {'seed': 33, 'set': {
+        'GetCasterLevel#0.ret': 5,
+        'GetCasterLevel#1.ret': 5,
+        'GetCasterLevel#2.ret': 5,
+        'GetCasterLevel#3.ret': 5,
+        'GetAbilityCount#0.ret': 6,
+        'GetAbilityCount#1.ret': 6,
+        'GetAbilityCount#2.ret': 6,
+        'GetAbilityCount#3.ret': 6,
+        'GetAbilityCount#4.ret': 6,
+        'GetAbilityCount#5.ret': 6,
+        'GetAbilityCount#6.ret': 6,
+        'GetAbilityCount#7.ret': 6,
+        'arg0': b'MICE',
+    }},
+    # the real ctor's inlined SetResRef stores pRes/bLoading; the epilogue
+    # ~CResHelper then walks the pRes != NULL / cResRef != "" / bLoading chain
+    'dtor-chain': {'seed': 33, 'set': {
+        'GetCasterLevel#0.ret': 5,
+        'GetCasterLevel#1.ret': 5,
+        'GetCasterLevel#2.ret': 5,
+        'GetCasterLevel#3.ret': 5,
+        'GetAbilityCount#0.ret': 6,
+        'GetAbilityCount#1.ret': 6,
+        'GetAbilityCount#2.ret': 6,
+        'GetAbilityCount#3.ret': 6,
+        'GetAbilityCount#4.ret': 6,
+        'GetAbilityCount#5.ret': 6,
+        'GetAbilityCount#6.ret': 6,
+        'GetAbilityCount#7.ret': 6,
+        'GetAbility#0.ret.minCasterLevel': 1,
+        'GetAbility#1.ret.minCasterLevel': 1,
+        'GetAbility#2.ret.minCasterLevel': 1,
+        'GetAbility#3.ret.minCasterLevel': 1,
+        'GetAbility#4.ret.minCasterLevel': 1,
+        'GetAbility#5.ret.minCasterLevel': 1,
+        'GetAbility#6.ret.minCasterLevel': 1,
+        'GetAbility#7.ret.minCasterLevel': 1,
+        'GetAbility#8.ret.minCasterLevel': 1,
+        'GetAbility#9.ret.minCasterLevel': 1,
+        'GetAbility#10.ret.minCasterLevel': 1,
+        'GetAbility#11.ret.minCasterLevel': 1,
+        'GetAbility#11.ret.actionType': 0,
+        'operator!=#0.ret': 1,
+        'operator!=#1.ret': 1,
+        'operator!=#2.ret': 1,
+        'GetResObject#0.ret': '&res:CRes',
+    }},
 }
 
 

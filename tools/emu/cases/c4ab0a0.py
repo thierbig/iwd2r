@@ -12,6 +12,21 @@ SETS = {
     'draw-1': {'seed': 0, 'set': {'arg0.m_baseStats.m_colors[2]': 8}},
     'draw-2': {'seed': 4, 'set': {'arg0.m_baseStats.m_colors[2]': 0, 'DisplayText#0.ret': 1}},
     'draw-3': {'seed': 4, 'set': {'arg0.m_baseStats.m_colors[2]': 0, 'CGameSprite->GetObjectType#0.ret': 0}},
+    'named': {'seed': 4, 'set': {
+        'arg0.m_baseStats.m_colors[2]': 0,
+        'this.m_sourceID': 7,
+        'CGameObjectArray::GetShare#0.ret': 0,
+        'CGameSprite->GetObjectType#0.ret': 0x31,
+        'GetName#0.ret': b'Goblin',
+        'GetName#1.ret': b'Goblin',
+    }},
+    'named-unnamed': {'seed': 4, 'set': {
+        'arg0.m_baseStats.m_colors[2]': 0,
+        'this.m_sourceID': 7,
+        'CGameObjectArray::GetShare#0.ret': 0,
+        'CGameSprite->GetObjectType#0.ret': 0x31,
+        'GetName#0.ret': b'',
+    }},
 }
 
 
