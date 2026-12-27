@@ -1,9 +1,16 @@
 """0x6821A0 CUIControlButtonStoreGroupItem::OnRButtonClick, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 18 of the 25
+7 sets, found by the search in that module; they reach 21 of the 25
 basic blocks of the original.
-No set reaches the assertion at 0x6821CB. No set reaches 0x68229B
-(CItem::GetItemType), 0x6822A0, 0x6822A6, 0x6822AF.
+assert-11922 (chitin.m_pEngineStore = 0) fires assert 0x2E92 at
+0x6821CB. item-type (panel 2, m_nID 20 + m_nTopGroupItem 5 - 13 = index
+12 into 20 m_lGroupItems, m_pBag = 0) reaches the CItem::GetItemType
+call at 0x68229B and the 0x3A compare at 0x6822A0.
+Unreached: 0x6821E0/0x682235 are dead add esp,0x10 tails behind the
+noreturn UtilAssert 0x780C00; 0x6822A6 (+ 0x6822AF via its jmp) need
+GetItemType() == 0x3A, i.e. the pointed-to planted CScreenStoreItem's
+type field, which pins cannot set (and 0x6822AF is then mid-TB
+fall-through from 0x6822AD).
 """
 import world
 
@@ -49,6 +56,14 @@ SETS = {
         'chitin.m_pEngineStore.m_nTopIdentifyItem': 1,
         'chitin.m_pEngineStore.m_lIdentifyItems.count': 9,
         'chitin.m_pEngineStore.m_lGroupItems.count': 9,
+    }},
+    'assert-11922': {'seed': 1, 'set': {'chitin.m_pEngineStore': 0}},
+    'item-type': {'seed': 0, 'set': {
+        'this.m_pPanel.m_nID': 2,
+        'this.m_nID': 20,
+        'chitin.m_pEngineStore.m_nTopGroupItem': 5,
+        'chitin.m_pEngineStore.m_lGroupItems.count': 20,
+        'chitin.m_pEngineStore.m_pBag': 0,
     }},
 }
 
