@@ -20,6 +20,9 @@ namespace {
     // A picture this much smaller than what the output shows of it looks as
     // the finer one does.
     const double kRoom = 1.3;
+    // SDL's sharp filter (the classic presenter) keeps a little more, and a
+    // large picture costs that presenter more.
+    const double kRoomClassic = 1.45;
 
     // A view and the small copy of it in the frame, row by row.
     struct Kept {
@@ -32,6 +35,7 @@ namespace {
     std::shared_ptr<Kept> g_shown;
     std::shared_ptr<Kept> g_spare;
     std::atomic<double> g_scale { 1.0 };
+    std::atomic<double> g_room { kRoom };
 
     // For the presenting thread only.
     text::Overlay g_over; // what lies over the world, the output's size
@@ -92,7 +96,7 @@ namespace {
     int Detail(int factor, double s)
     {
         int detail = factor;
-        while (detail > 1 && s < kRoom * (detail / 2))
+        while (detail > 1 && s < g_room * (detail / 2))
             detail /= 2;
         return detail;
     }
@@ -287,6 +291,7 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
     // The classic presenter has no sharp filter: twice as large and then
     // smoothed looks the same.
     const bool classic = !b.Filters();
+    g_room = classic ? kRoomClassic : kRoom;
     int f = 1;
     if (layers)
         f = Detail(sprites::WorldLayer().Factor(), std::max(sx, sy));
