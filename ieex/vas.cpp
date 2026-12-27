@@ -320,6 +320,7 @@ void Vas::object_gone(const void* host)
         // The original leaves a freed object's memory as it was until it is
         // used again, and some of the Lua counts on that: it takes its own
         // effect off and goes on reading it. This is what it was.
+        Log::Mute quiet;
         resolve(*r);
         if (r->cls && r->count == 1) {
             std::vector<std::uint8_t> last(r->cls->w32_size);

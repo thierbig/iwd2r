@@ -5,9 +5,16 @@
 
 namespace iwd2r::ieex {
 
+static thread_local int t_muted = 0;
+
+Log::Mute::Mute() { ++t_muted; }
+Log::Mute::~Mute() { --t_muted; }
+
 bool Log::note(const std::string& kind, const std::string& key, const std::string& detail,
     const std::string& site)
 {
+    if (t_muted)
+        return false;
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto [it, fresh] = map_.try_emplace({ kind, key });
     LogEntry& e = it->second;
