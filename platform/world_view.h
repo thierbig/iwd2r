@@ -38,6 +38,7 @@ struct View {
     // The view's place in the frame, and what in it belongs to the panels.
     RECT frame = {};
     RECT panels = {};
+    RECT floating = {}; // a panel over the view, empty for none
     // Frame pixels per world pixel, and the world's pixel at the view's corner.
     double zoom = 1;
     double left = 0;

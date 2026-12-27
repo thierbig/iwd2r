@@ -113,6 +113,10 @@ public:
         std::vector<std::uint32_t>* results = nullptr);
     // Runs `fn` as one entry of that state (views made in it are fresh).
     void enter(int which, const std::function<void()>& fn);
+    // Runs a line of a script in that state for the object `actor`
+    // (IEex_Lua_ActorID), protected; `result` is whether it returned a true
+    // value. False when it failed, which is logged once for each line.
+    bool run_script(int which, const std::string& line, std::int32_t actor, bool* result);
     // `return <expr>` in that state, as text; false with the error text.
     bool eval(int which, const std::string& expr, std::string* out);
     // How a call through a vtable slot of `this` is made (slot offset in the

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "launcher/core/files.h"
+#include "launcher/core/http.h"
 
 #include <cstdint>
 #include <memory>
@@ -23,6 +24,7 @@ public:
     // Bytes a normal user can still write into folder (which need not exist
     // yet).
     virtual uint64_t FreeSpace(const stdfs::path& folder) = 0;
+    virtual Http& Web() = 0;
 };
 
 std::unique_ptr<System> RealSystem();

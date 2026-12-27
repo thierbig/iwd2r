@@ -102,6 +102,10 @@ The action hook, the projectile hooks and the feats (P4):
 | Exe address | Lua site | In iwd2r | What it is for |
 |---|---|---|---|
 | `0x733FE0` | `IEex_Action_Patch.lua:5` | `CGameSprite::SetCurrAction`, start | the rules every new action goes through; they may change it |
+| `0x44DC87` | `IEex_Action_Patch.lua:44` | `CGameAIBase::ExecuteAction`, start | the action 326, a line of Lua |
+| `0x453933` | `IEex_Trigger_Patch.lua:41` | `CGameAIBase::EvaluateStatusTrigger`, start | the trigger 0x40F9, a question in Lua |
+| `0x4830B4`, `0x4832E7`, `0x48358E` | `IEex_Action_Patch.lua:117` | `ReadDialogScript` (`CGameDialogSprite::Unmarshal`) | a `)` in quotes does not end a line |
+| `0x4210E0` | `IEex_Action_Patch.lua:139` | `CAIUtil::RemoveAllWS`, start | spaces in quotes stay |
 | `0x51EAF0`, `0x528E5E` | `IEex_Projectile_Patch.lua:5`, `:39` | `CProjectile::DecodeProjectile`, start and end | another projectile type; the finished projectile's speed, size, delay |
 | `0x46146D`, `0x46210C`, `0x73A073`, `0x73A934`, `0x73A968`, `0x7424B3`, `0x74439F`, `0x746F61`, `0x747B0D`, `0x52D6CD`, `0x530AC3`, `0x56A7AC`, `0x5702E6`, `0x571808` | `IEex_Projectile_State.lua:67` | the calls of `DecodeProjectile`: `ForceSpell`, `ForceSpellPoint`, `Swing` (three), `Spell`, `SpellPoint`, `UseItem`, `UseItemPoint`, `CProjectileExploding::AreaEffect`, the constructor of `CProjectile84E030`, `IcewindCGameEffectProjectile`, `CreateSecondary` (two) | who asked: IEex tells them apart by the return address |
 | `0x51EAA4`, `0x51EAE0`, `0x52D745`, `0x530086`, `0x530EEE`, `0x533F9E`, `0x581025` | `IEex_Projectile_Patch.lua:85` | `CProjectile::AddEffect`, `AddEffect2`, and the copies in `AreaEffect`, `CProjectile84DE94::Fire`, `CProjectile84E030::Fire`, `CProjectileFollowUp::Fire`, `CProjectile851554::OnArrival` | every effect a projectile is given |
@@ -114,6 +118,12 @@ The action hook, the projectile hooks and the feats (P4):
 Not needed: `0x59A0F0` (only keeps an argument for `0x59A4FE`), `0x724637`, `0x724686`, `0x70C8E6` (inside or behind `ResetQuickSlots`), `0x444C31` (our function has the check), `0x72E1F9` and `0x733179` (the handler is empty).
 
 One more block has no address: `CGameEffect::CheckSave`. IWD2EE keeps flags of its own in `m_savingThrow`, so most of its effects reach the saving throw without a save type. There the exe compares a dword of which it wrote one byte. Our default build takes the other three as zero, which turns the effect away on a roll of 20; with an IWD2EE install they are taken as set, and the roll no longer matters.
+
+### Lines of Lua in scripts and dialogs
+
+IWD2EE's scripts and dialogs call its Lua in two ways: the action 326, `IEex_Lua("...")`, and the trigger 0x40F9, `IEex_LuaTrigger("return ...")`. The final release does so in about 1,500 places: banters between companions, the wishes of Wish, the Soul Gem, party AI, area spells of enemies, disarmed traps. No other action, trigger or object of its scripts and dialogs is new. They work as in IEex: the line runs in the Lua state of the calling thread, `IEex_Lua_ActorID` is the number of the object whose script it is, the action is done after it, and an action of a dialog's reply takes its turn among the others. A line that fails is logged once (`lua-error` or `lua-syntax`, "script line: ..."); the action then counts as done and the trigger as false.
+
+A dialog's text is read as in IEex too: a `)` in quotes does not end the line, and spaces in quotes stay. With an odd number of quotes, where IEex cannot open the dialog, iwd2r reads it as the original does. The rules of the text are in `ieex/script_text.h`, the rest in `ieex/engine_script.cpp`.
 
 ### The installer's four choices
 
@@ -143,6 +153,74 @@ Still off, and why:
 - MEFORCND, MEGENTOE, MEGENTOK, MEQUABIL, METELGWK: no case yet.
 
 IWD2EE's Lua sometimes goes on reading an effect or a creature that the engine has freed during the same call. In the original that memory is still as it was, so the view keeps what the object held until the call ends (`view-last` in the log).
+
+## The interface (P5)
+
+IWD2EE's interface features are C++ in `ieex/ui_*.cpp` against our own classes, not the mod's Lua. Each has a key in icewind2.ini's `[Program Options]`, on unless it says `off`, read once at start. They only exist in the IWD2EE build with an IWD2EE install; the art and the texts come from that install.
+
+### Quickloot
+
+`Quickloot` (default on). A button at the lower right of the round dial (`USGBTNQL`) opens a strip of ten slots above the toolbar with the items lying on the ground. As in IWD2EE:
+
+- It shows every pile on the ground (not chests or barrels) that the looter sees from where he stands: within sight, with nothing in between. There is no other distance limit, and nobody has to walk there. The nearest pile comes first; a pile keeps its own order. With the mouse on an item its pile lights up in the world.
+- The looter is the first selected character, or the first of the party.
+- A click takes the whole stack into the first free slot of his backpack. Gold goes to the party's gold. With the backpack full nothing happens and the item stays where it is.
+- The arrows turn the page by ten; the last page is always full. The strip is back at its start when the looter moves.
+- It stays open through a load and until the game is closed; the setting is not saved. A dialog, a container and the death screen take its place while they are up.
+
+What is different here: IEex lays the strip over the world. iwd2r shortens the world's view by it instead, as the engine's own panels do, so nothing of the world is hidden behind it, and UI scaling, wide screens and the camera zoom treat it as one more panel. When an item of the last page is taken, the page keeps its place (IEex goes one item back). A dead character is not the looter.
+
+The key left of 1 opens and closes it too, as in IWD2EE. Another one is chosen in the options (see "Keys").
+
+### Levels one by one, and split between classes
+
+`Choose Levels` (default on). With experience for several levels, the class panel of the level-up takes as many as the player wants, as in IWD2EE: the first click on a class is one level, each further click on it one more, up to what the experience is enough for. A click on another class starts again at one. The number beside the class is the level it will have. Quick clicks all count. Next goes on with that many levels; the others stay, so Level Up can be pressed again at once, for the same class or another. With `off` the engine takes them all in one class, as the original does.
+
+IEex lowers the creature's experience while the panel is up. Here the experience is never touched: the engine's own count of new levels is cut to the choice. Everything after it (hit points, saving throws, skill points, feats, spells) is the engine's own code, which counts level by level. A saved character is the same after three levels at once and after three times one, but for two rules of the original that look at the level-up as a whole: a point put into Intelligence counts for the skill points of every level it takes, and the Stunning Fist feat gives its use for the 4th, 8th and so on character level again when the next level-up starts from it.
+
+IWD2EE's other level-up features (spells learned by wizards, spells replaced by bards and sorcerers, `MESKLPTC`) are not part of this.
+
+### Dialogs without waiting
+
+`Quick Dialog` (default on). The original ignores a choice made less than 0.6 seconds after the last one, by mouse and by number key. With this it counts at once, and the space bar presses Continue and End Dialogue like Enter does. As in IWD2EE; beyond it, the second of two quick clicks on a reply is a click as well.
+
+### Scrolls the wizard can learn
+
+`Learnable Scrolls` (default on). A scroll whose spell the shown character can still write into the spellbook is tinted green, in the inventory, the stores, the container panel and the quickloot strip, with IWD2EE's own overlay (`B3TINTG`). The rules are IWD2EE's: the character has a wizard level and can use the scroll, the spell is not known yet, the character's Intelligence is enough for the spell's level, the school is not forbidden, and fewer than 24 spells of that level are known. Whether the wizard's level already allows casting the spell does not count.
+
+### Descriptions of spells and abilities
+
+`Spell Descriptions` (default on). While the action bar lists spells or innate abilities, to use one or to choose one for a quick button, a right click on an entry shows its name, icon and description in a panel over the world. Another right click changes the entry. Done and Esc close it; Esc does nothing else then. The mouse wheel scrolls the text while the panel is open. As in IWD2EE, the game goes on behind it, and the world beside the panel and the action bar take their clicks as before.
+
+The panel is as large as the panels at the bottom, or smaller where it would not fit above them (at 1920x1080 with `Scale=2` and `World Scale=1`, for one; the classic presenter only scales by whole numbers and shows it at 1 there). It is the only panel that lies over the world: `iwd2r::SetFloatingPanel` (`src/ScreenLayout.h`) tells the presenters and the camera zoom, and the world gets no clicks, tooltips or wheel turns through it. Different from IWD2EE: it closes when a dialog or a cut scene starts.
+
+### Skipping cut scenes
+
+`Skip Cut Scenes` (default on). Esc ends a cut scene that IWD2EE can end. These are the ones IWD2EE's final release has a script for (`USSKP01` to `USSKP17`), which leaves the game as the whole scene would; during any other scene Esc does nothing, as in the original. The scene itself names its script with a line of Lua in the area's own scripts. iwd2r reads the name itself; every other line of that kind runs as Lua (see "Lines of Lua in scripts and dialogs"). An install of version 3.3.3 has no such scripts.
+
+### Scrolling with the middle mouse button
+
+`Middle Button Scrolling` (default on). While the middle button is held, the world follows the mouse, at every camera zoom; the edges of the screen and the arrow keys do not scroll then. Over the panels the world stands still (IWD2EE goes on there).
+
+### Keys
+
+`Custom Keys` (default on). Options, Keyboard has a second page with IWD2EE's twenty keys. They are kept where IWD2EE keeps them, in the section `[IEex]` of Keymap.ini, so one file serves both games.
+
+- Scrolling: two keys for each of the eight directions, the arrows and the keypad to begin with. Held keys scroll evenly, a third of the option's keyboard speed every 1/40 second, and two of them scroll diagonally; the original moves in steps.
+- `[` starts and ends a recording of spells: every spell a party member casts on another, on itself or on the ground meanwhile is noted. `;` casts all of them again, `]` forgets them. The mod's own Lua does this (`IEex_ToggleBuffRecording` and the two after it). A recording is part of the save, as effects of the casters; one made in IWD2EE is cast here and the other way round.
+- The key of the quickloot strip.
+
+A key is a letter, a digit, a sign of a US keyboard, `Up`, `Left`, `Down`, `Right`, or `Keypad 0` to `Keypad 9`, with `CTRL-` in front for Ctrl. The original's own keys can be any of these too. An empty entry is no key; one that is missing is IWD2EE's preset. With the cheat keys on, a key with Ctrl is the cheats'. With `off` the page is gone, the arrows scroll as in the original and only the quickloot key stays.
+
+Different from IWD2EE: the column of the page is too narrow for `Keypad 8`, which reads `KP 8` there (IWD2EE's reads `Keypad` for all ten), and `^KP 8` with Ctrl. One of the original's functions on an arrow or a keypad key works (IWD2EE shows the key but swallows it). The note about an older recording names the two keys (IWD2EE leaves them out).
+
+### Reform Party
+
+`Reform Party Button` (default on). A button below Level Up on the character record makes the character shown leave the party, once the world goes on. As in IWD2EE there is no question first, the character stays where it stands, and whoever talks to it can ask it back while the party has a free place. The first character cannot leave: the button is grey then (in IWD2EE it can be pressed and does nothing).
+
+### Cheat keys
+
+`Cheat Keys` (default on). With the console enabled (`Cheats=1` in `[Game Options]`), the engine's Ctrl cheat keys work from the start of a game, without typing `CtrlAltDelete:EnableCheatKeys()` first. Without `Cheats=1` nothing changes.
 
 ## Testing with real IWD2EE saves
 

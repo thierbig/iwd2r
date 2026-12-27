@@ -7,6 +7,7 @@
 #include "CVideo3d.h"
 #include "render/api.h"
 #include "render/creature_cells.h"
+#include "render/ui_art.h"
 
 // 0x8BAC88
 DWORD CVidCell::dword_8BAC88 = -1;
@@ -683,6 +684,9 @@ void CVidCell::UnsuppressTint(SHORT nRange)
 // 0x7AE5D0
 BOOL CVidCell::Render(WORD* pSurface, LONG lPitch, INT nRefPointX, INT nRefPointY, DWORD dwFlags, INT nTransVal)
 {
+    // DEVIATION: the HD pack's picture of it (render/ui_art.h); nothing
+    // without a pack.
+    const render::ui_art::Cell hd(*this, pSurface, lPitch, nRefPointX, nRefPointY, NULL, dwFlags, nTransVal);
     BOOL bSuccess;
 
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChVidImage.cpp
@@ -876,6 +880,10 @@ BOOL CVidCell::Render(INT nSurface, int x, int y, const CRect& rClip, CVidPoly* 
         return Render3d(x, y, rClip, pClipPoly, nPolys, dwFlags | 0x1, nTransVal, 0);
     }
 
+    // DEVIATION: the HD pack's picture of it (render/ui_art.h); nothing
+    // without a pack.
+    const render::ui_art::Cell hd(*this, nSurface, x, y, rClip, dwFlags, nTransVal);
+
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChVidImage.cpp
     // __LINE__: 2065
     UTIL_ASSERT(nSurface < g_pChitin->GetCurrentVideoMode()->GetNumSurfaces() && g_pChitin->GetCurrentVideoMode()->pSurfaces[nSurface] != NULL);
@@ -1046,6 +1054,9 @@ BOOL CVidCell::Render(INT nSurface, int x, int y, const CRect& rClip, CVidPoly* 
 // 0x7AF060
 BOOL CVidCell::Render(WORD* pSurface, LONG lPitch, INT nRefPtX, INT nRefPtY, const CRect& rClip, BOOLEAN bDemanded, DWORD dwFlags, const CPoint& ptSource)
 {
+    // DEVIATION: the HD pack's picture of it (render/ui_art.h); nothing
+    // without a pack.
+    const render::ui_art::Cell hd(*this, pSurface, lPitch, nRefPtX - ptSource.x, nRefPtY - ptSource.y, &rClip, dwFlags, -1);
     if (m_pFrame == NULL) {
         if (!GetFrame(bDemanded)) {
             return FALSE;

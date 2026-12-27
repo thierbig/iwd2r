@@ -19,6 +19,7 @@
 #include "CUtil.h"
 #include "CVidInf.h"
 #include "CVidPoly.h"
+#include "Iwd2eeUi.h"
 #include "marshal_ptr.h"
 
 // 0x8D3988
@@ -892,6 +893,12 @@ void CGameContainer::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
                             bHighlightAll = TRUE;
                         }
 
+#ifdef IWD2R_IWD2EE
+                        if (IWD2EE_SEAM_TEST(0x47F954, "IEex_Gui_Patch.lua:480", m_id == iwd2ee::QuicklootPile())) {
+                            pCell->m_bShadowOn = TRUE;
+                            bHighlightAll = TRUE;
+                        }
+#endif
                         pCell->SetTintColor(rgbTint);
 
                         pInfinity->FXRender(pCell,

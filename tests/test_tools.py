@@ -1,7 +1,7 @@
 """Tests for tools/gen_map.py, tools/check_evidence.py, tools/gen_fields.py,
 tools/minischema.py, tools/shaders.py, tools/xrec.py, tools/wso_fetch.py,
 tools/wave.py, the pure parts of tools/rig/replay.py, tools/play.py,
-tools/realinput.py, tools/winsandbox.py, tools/oracle.py, tools/ghidra/labels.py
+tools/realinput.py, tools/release_pack.py, tools/winsandbox.py, tools/oracle.py, tools/ghidra/labels.py
 and the project bookkeeping of tools/ghidra/make_dll_project.py.
 
 Run from the repository root: python3 -I tests/test_tools.py
@@ -29563,6 +29563,103 @@ class Iwd2eeSavesCompareTest(unittest.TestCase):
             {}, {'AR1000.ARE Goblin': [self.record(500)]})
         self.assertTrue(summary['iwd2ee_equal'])
         self.assertEqual(summary['differences']['other'], 1)
+
+
+@unittest.skipUnless(shutil.which('openssl'), 'needs the openssl program')
+class ReleasePackTest(unittest.TestCase):
+    """tools/release_pack.py with made-up programs and a key of the test's
+    own, thrown away with its folder."""
+
+    TOOL = os.path.join(ROOT, 'tools', 'release_pack.py')
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = folder.name
+        self.key = self.make_key('key.pem')
+        self.public = self.run_tool('public', '--key', self.key).stdout.strip()
+        self.assertRegex(self.public, r'^[0-9a-f]{64}$')
+        with open(os.path.join(ROOT, 'CMakeLists.txt'), encoding='utf-8') as f:
+            self.version = re.search(r'project\(iwd2r VERSION ([0-9.]+)', f.read()).group(1)
+        self.build = os.path.join(self.dir, 'build')
+        os.makedirs(os.path.join(self.build, 'iwd2ee', 'iwd2r'))
+        self.write('build/iwd2r.exe', 'MZ game iwd2r %s abc' % self.version)
+        self.write('build/iwd2r-launcher.exe', 'MZ iwd2r %s abc %s' % (self.version, self.public))
+        self.write('build/iwd2ee/iwd2r/iwd2r_Boot.lua', 'boot')
+        self.write('notes.txt', '- One thing.\n\nAnother.\n')
+        self.out = os.path.join(self.dir, 'out')
+        self.archive = os.path.join(self.out, 'iwd2r-%s-windows-x64.zip' % self.version)
+
+    def make_key(self, name):
+        path = os.path.join(self.dir, name)
+        made = subprocess.run(['openssl', 'genpkey', '-algorithm', 'ed25519', '-out', path], capture_output=True)
+        if made.returncode:
+            self.skipTest('this openssl knows no Ed25519')
+        return path
+
+    def write(self, name, text):
+        with open(os.path.join(self.dir, name), 'w', encoding='utf-8') as f:
+            f.write(text)
+
+    def read(self, path):
+        with open(path, 'rb') as f:
+            return f.read()
+
+    def run_tool(self, *args):
+        return subprocess.run([sys.executable, '-I', self.TOOL, *args], capture_output=True, text=True)
+
+    def pack(self):
+        return self.run_tool('pack', '--system', 'windows-x64', '--build', self.build, '--out', self.out)
+
+    def sign(self, key=None):
+        return self.run_tool('sign', '--key', key or self.key, '--notes', os.path.join(self.dir, 'notes.txt'), '--out', self.out)
+
+    def test_pack_sign_check(self):
+        done = self.pack()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        first = self.read(self.archive)
+        self.pack()
+        self.assertEqual(self.read(self.archive), first)
+        done = self.sign()
+        if 'rawin' in done.stderr:
+            self.skipTest('this openssl is older than 3.0')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        signed = self.read(os.path.join(self.out, 'iwd2r-release.txt'))
+        line, text = signed.split(b'\n', 1)
+        self.assertRegex(line, rb'^iwd2r-signature-1 [0-9a-f]{128}$')
+        release = json.loads(text)
+        self.assertEqual(release['version'], self.version)
+        self.assertEqual(release['notes'], ['One thing.', 'Another.'])
+        item = release['systems']['windows-x64']
+        self.assertEqual(item['archive'], {'name': os.path.basename(self.archive), 'size': len(first), 'sha256': hashlib.sha256(first).hexdigest()})
+        names = [file['name'] for file in item['files']]
+        for name in ('iwd2r.exe', 'iwd2r-launcher.exe', 'iwd2ee/iwd2r/iwd2r_Boot.lua', 'LICENSE.md', 'THIRD_PARTY.md', 'licences/monocypher-LICENCE.md'):
+            self.assertIn(name, names)
+        check = ('check', '--out', self.out, '--public')
+        self.assertEqual(self.run_tool(*check, self.public).returncode, 0)
+        self.assertNotEqual(self.run_tool(*check, self.public[:-1] + ('0' if self.public[-1] != '0' else '1')).returncode, 0)
+        with open(self.archive, 'ab') as f:
+            f.write(b' ')
+        self.assertNotEqual(self.run_tool(*check, self.public).returncode, 0)
+
+    def test_the_launcher_must_know_the_key(self):
+        self.assertEqual(self.pack().returncode, 0)
+        done = self.sign(self.make_key('other.pem'))
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("doesn't know this key", done.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'iwd2r-release.txt')))
+
+    def test_what_cannot_be_packed(self):
+        self.write('build/iwd2r.exe', 'MZ game iwd2r 0.0.0 abc')
+        self.assertIn("isn't version", self.pack().stderr)
+        self.write('build/iwd2r.exe', 'ELF')
+        self.assertIn("isn't a program for", self.pack().stderr)
+        os.remove(os.path.join(self.build, 'iwd2r.exe'))
+        self.assertIn('is missing', self.pack().stderr)
+
+    def test_a_key_in_the_repository_is_refused(self):
+        done = self.run_tool('public', '--key', os.path.join(ROOT, 'CMakeLists.txt'))
+        self.assertIn('lies in the repository', done.stderr)
 
 
 if __name__ == '__main__':

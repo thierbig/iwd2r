@@ -15,6 +15,7 @@
 #include <cctype>
 #include <climits>
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 
@@ -412,6 +413,9 @@ namespace {
     // The layout in use when its panels leave room beside them, else NULL.
     std::atomic<const ScreenLayout*> s_besideLayout { NULL };
 
+    // The floating panel's edges, 16 bits each: read by both threads.
+    std::atomic<uint64_t> s_floating { 0 };
+
     bool SpansScreen(const ScreenLayout& l, const RECT& view)
     {
         return view.left == 0 && view.top == 0 && view.right == l.screenWidth;
@@ -440,8 +444,25 @@ RECT AbovePanels(const RECT& view)
     return MakeRect(0, 0, view.right, s_viewBottom);
 }
 
+void SetFloatingPanel(const RECT& panel)
+{
+    const auto edge = [](LONG at) { return static_cast<uint64_t>(static_cast<uint16_t>(at)); };
+    s_floating = edge(panel.left) | edge(panel.top) << 16 | edge(panel.right) << 32 | edge(panel.bottom) << 48;
+}
+
+RECT FloatingPanel()
+{
+    const uint64_t edges = s_floating;
+    const auto edge = [edges](int shift) { return static_cast<int>(edges >> shift & 0xFFFF); };
+    return MakeRect(edge(0), edge(16), edge(32), edge(48));
+}
+
 bool IsOnWorldPanels(const RECT& view, POINT pt)
 {
+    const RECT floating = FloatingPanel();
+    if (pt.x >= floating.left && pt.x < floating.right && pt.y >= floating.top && pt.y < floating.bottom) {
+        return true;
+    }
     const LONG bottom = AbovePanels(view).bottom;
     if (pt.y < bottom || bottom == view.bottom) {
         return false;
@@ -497,6 +518,26 @@ std::vector<platform::compose::Region> RegionsFor(const ScreenLayout& l, ScreenK
         r.window.bottom += oy;
     }
     return regions;
+}
+
+platform::compose::Region FloatingRegion(const ScreenLayout& l, const RECT& panel, int viewportBottom, SIZE window, bool wholeScale)
+{
+    const LONG outputWidth = l.screenWidth * l.worldScale;
+    const LONG outputHeight = l.screenHeight * l.worldScale;
+    const std::vector<RECT> panels = WorldPanelRects(l, viewportBottom);
+    const LONG room = outputHeight - (panels.empty() ? 0 : (panels[0].bottom - panels[0].top) * l.worldUiScale);
+    const LONG width = panel.right - panel.left;
+    const LONG height = panel.bottom - panel.top;
+    float scale = (std::min)({ static_cast<float>(l.worldUiScale), static_cast<float>(outputWidth) / width, static_cast<float>(room) / height });
+    if (wholeScale) {
+        scale = static_cast<float>(static_cast<int>(scale));
+    }
+    scale = (std::max)(scale, static_cast<float>(l.worldScale));
+    const LONG shownWidth = static_cast<LONG>(width * scale);
+    const LONG shownHeight = static_cast<LONG>(height * scale);
+    const LONG left = (window.cx - outputWidth) / 2 + (outputWidth - shownWidth) / 2;
+    const LONG top = (window.cy - outputHeight) / 2 + (std::max<LONG>)(0, (room - shownHeight) / 2);
+    return { panel, MakeRect(left, top, left + shownWidth, top + shownHeight), scale, true };
 }
 
 void SetFitMenus(bool fit)
@@ -578,7 +619,14 @@ std::vector<platform::compose::Region> CurrentRegions(SIZE window)
     if (l.worldUiScale == l.worldScale && l.fullUiScale == l.worldScale) {
         return {};
     }
-    return RegionsFor(l, kind, viewportBottom, window);
+    std::vector<platform::compose::Region> regions = RegionsFor(l, kind, viewportBottom, window);
+    const RECT floating = FloatingPanel();
+    if (kind == SCREEN_WORLD && floating.right > floating.left && l.worldUiScale != l.worldScale) {
+        const bool filtered = platform::present::ActiveBackend() == platform::present::BackendKind::Gpu
+            && platform::present::CurrentFilter() != platform::present::Filter::Nearest;
+        regions.push_back(FloatingRegion(l, floating, viewportBottom, window, !filtered));
+    }
+    return regions;
 }
 
 int ParseResolution(const char* value)

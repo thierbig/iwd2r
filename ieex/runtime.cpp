@@ -1165,6 +1165,51 @@ void Runtime::enter(int which, const std::function<void()>& fn)
     fn();
 }
 
+bool Runtime::run_script(int which, const std::string& line, std::int32_t actor, bool* result)
+{
+    lua_State* L = which ? async_ : L_;
+    if (!L)
+        return false;
+    std::lock_guard<std::recursive_mutex> lock(state_mutex_[which]);
+    Vas::Entry entry(vas_, which);
+    StateScope scope(L);
+    // Scripts ask the same few lines many times a second: each is compiled
+    // once and kept in the registry.
+    lua_getfield(L, LUA_REGISTRYINDEX, "iwd2r_script_lines");
+    if (!lua_istable(L, -1)) {
+        lua_newtable(L);
+        lua_pushvalue(L, -1);
+        lua_setfield(L, LUA_REGISTRYINDEX, "iwd2r_script_lines");
+    }
+    const int lines = lua_gettop(L);
+    lua_getfield(L, lines, line.c_str());
+    if (lua_isnil(L, -1)) {
+        if (luaL_loadbuffer(L, line.data(), line.size(), line.c_str()) != LUA_OK) {
+            const char* e = lua_tostring(L, -1);
+            log_.note("lua-syntax", "script line: " + line, e ? e : "?", "");
+            lua_pushboolean(L, 0);
+        }
+        lua_pushvalue(L, -1);
+        lua_setfield(L, lines, line.c_str());
+    }
+    if (!lua_isfunction(L, -1))
+        return false;
+    lua_pushnumber(L, actor);
+    lua_setglobal(L, "IEex_Lua_ActorID");
+    lua_getglobal(L, "debug");
+    lua_getfield(L, -1, "traceback");
+    lua_replace(L, -2);
+    lua_insert(L, -2);
+    if (lua_pcall(L, 0, 1, -2) != LUA_OK) {
+        const char* e = lua_tostring(L, -1);
+        log_.note("lua-error", "script line: " + line, e ? e : "?", "");
+        return false;
+    }
+    if (result)
+        *result = lua_toboolean(L, -1) != 0;
+    return true;
+}
+
 bool Runtime::eval(int which, const std::string& expr, std::string* out)
 {
     lua_State* L = which ? async_ : L_;

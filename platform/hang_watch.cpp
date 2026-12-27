@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cerrno>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -83,35 +84,51 @@ namespace {
 
 #ifdef _WIN32
 
-    using MiniDumpWriteDumpFn = BOOL(WINAPI*)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE, PMINIDUMP_EXCEPTION_INFORMATION,
-        PMINIDUMP_USER_STREAM_INFORMATION, PMINIDUMP_CALLBACK_INFORMATION);
-    // Loaded by Start: LoadLibrary during the stall could wait on a loader
-    // lock the stuck thread holds.
-    MiniDumpWriteDumpFn g_writeDump = nullptr;
+    // The minidump is written by a second copy of the program (DumpCommand):
+    // MiniDumpWriteDump stops every thread of the game, and inside the game it
+    // would then wait for a heap or loader lock that one of them holds, so a
+    // stall that would have passed became a freeze.
+    constexpr DWORD kDumpMs = 60000;
+
+    std::string WriteDump(const std::string& dmp)
+    {
+        SECURITY_ATTRIBUTES inherit = { sizeof(inherit), nullptr, TRUE };
+        const HANDLE file = CreateFileA(dmp.c_str(), GENERIC_WRITE, 0, &inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE)
+            return "no minidump: cannot create " + dmp;
+        wchar_t exe[1024];
+        const DWORD length = GetModuleFileNameW(nullptr, exe, 1024);
+        STARTUPINFOW start = {};
+        start.cb = sizeof(start);
+        PROCESS_INFORMATION process = {};
+        std::wstring command = L"iwd2r " + std::wstring(kDumpArgument, kDumpArgument + std::strlen(kDumpArgument)) + L" " + std::to_wstring(GetCurrentProcessId()) + L" "
+            + std::to_wstring(reinterpret_cast<std::uintptr_t>(file));
+        const bool started = length > 0 && length < 1024 && CreateProcessW(exe, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &start, &process);
+        const DWORD error = GetLastError();
+        CloseHandle(file);
+        if (!started)
+            return "no minidump: the program that writes it did not start, error " + std::to_string(error);
+        DWORD code = 1;
+        if (WaitForSingleObject(process.hProcess, kDumpMs) == WAIT_OBJECT_0)
+            GetExitCodeProcess(process.hProcess, &code);
+        else
+            TerminateProcess(process.hProcess, 1);
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        return code == 0 ? "minidump " + dmp : "no minidump: error " + std::to_string(code);
+    }
 
     void Report(int n, const Stalled& what, long long stalledMs)
     {
         const std::string txt = ReportPath(n, ".txt");
-        const std::string dmp = ReportPath(n, ".dmp");
         std::FILE* f = std::fopen(txt.c_str(), "w");
-        std::string result = "no minidump: dbghelp.dll did not load";
-        if (g_writeDump != nullptr) {
-            const HANDLE h = CreateFileA(dmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (h == INVALID_HANDLE_VALUE) {
-                result = "no minidump: cannot create " + dmp;
-            } else {
-                const MINIDUMP_TYPE type = static_cast<MINIDUMP_TYPE>(MiniDumpWithDataSegs | MiniDumpWithIndirectlyReferencedMemory
-                    | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules);
-                const BOOL ok = g_writeDump(GetCurrentProcess(), GetCurrentProcessId(), h, type, nullptr, nullptr, nullptr);
-                const DWORD err = GetLastError();
-                CloseHandle(h);
-                result = ok ? "minidump " + dmp : "no minidump: MiniDumpWriteDump failed, error " + std::to_string(err);
-            }
-        }
         if (f != nullptr) {
             Header(f, n, what, stalledMs);
-            std::fprintf(f, "%s\n", result.c_str());
             RunHook(f);
+        }
+        const std::string result = WriteDump(ReportPath(n, ".dmp"));
+        if (f != nullptr) {
+            std::fprintf(f, "%s\n", result.c_str());
             std::fclose(f);
         }
         std::fprintf(stderr, "hang: %s for %lld ms; report %s (%s)\n", what.log, stalledMs, txt.c_str(), result.c_str());
@@ -283,6 +300,30 @@ unsigned ParseSeconds(const char* value)
     return static_cast<unsigned>(v);
 }
 
+bool DumpCommand([[maybe_unused]] int argc, [[maybe_unused]] char** argv, [[maybe_unused]] int* pExitCode)
+{
+#ifdef _WIN32
+    if (argc != 4 || std::strcmp(argv[1], kDumpArgument) != 0)
+        return false;
+    const DWORD pid = std::strtoul(argv[2], nullptr, 10);
+    const HANDLE file = reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(std::strtoull(argv[3], nullptr, 10)));
+    using WriteFn = BOOL(WINAPI*)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE, PMINIDUMP_EXCEPTION_INFORMATION, PMINIDUMP_USER_STREAM_INFORMATION, PMINIDUMP_CALLBACK_INFORMATION);
+    const HMODULE dbghelp = LoadLibraryA("dbghelp.dll");
+    const auto write = dbghelp == nullptr ? nullptr : reinterpret_cast<WriteFn>(reinterpret_cast<void*>(GetProcAddress(dbghelp, "MiniDumpWriteDump")));
+    const HANDLE game = OpenProcess(PROCESS_ALL_ACCESS, FALSE, pid);
+    const MINIDUMP_TYPE type = static_cast<MINIDUMP_TYPE>(MiniDumpWithDataSegs | MiniDumpWithIndirectlyReferencedMemory
+        | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules);
+    *pExitCode = 0;
+    if (write == nullptr || game == nullptr || !write(game, pid, file, type, nullptr, nullptr, nullptr)) {
+        const DWORD error = GetLastError();
+        *pExitCode = error == 0 ? 1 : static_cast<int>(error);
+    }
+    return true;
+#else
+    return false;
+#endif
+}
+
 void SetReportHook(ReportHook hook)
 {
     g_hook.store(hook);
@@ -309,10 +350,7 @@ void Start()
             g_dir += '/';
     }
     g_epoch = Clock::now();
-#ifdef _WIN32
-    if (const HMODULE dbghelp = LoadLibraryA("dbghelp.dll"))
-        g_writeDump = reinterpret_cast<MiniDumpWriteDumpFn>(reinterpret_cast<void*>(GetProcAddress(dbghelp, "MiniDumpWriteDump")));
-#else
+#ifndef _WIN32
     struct sigaction sa = {};
     sa.sa_handler = TraceHandler;
     sigemptyset(&sa.sa_mask);

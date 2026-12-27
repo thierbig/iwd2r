@@ -32,6 +32,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/smooth_creatures.h"
     "src/render/text_capture.cpp"
     "src/render/text_capture.h"
+    "src/render/ui_art.cpp"
+    "src/render/ui_art.h"
     "src/BalDataTypes.h"
     "src/C2DArray.cpp"
     "src/C2DArray.h"

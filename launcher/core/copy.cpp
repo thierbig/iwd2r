@@ -96,6 +96,23 @@ namespace {
         }
     }
 
+    // A file below folder, whatever the case of its name: IWD2EE's installer
+    // renames Override.
+    stdfs::path Below(const stdfs::path& folder, const std::string& name)
+    {
+        const stdfs::path exact = folder / FromUtf8(name);
+        if (IsFile(exact))
+            return exact;
+        stdfs::path path = folder;
+        for (const stdfs::path& part : FromUtf8(name)) {
+            const std::optional<stdfs::path> child = FindChild(path, ToUtf8(part));
+            if (!child)
+                return exact;
+            path = *child;
+        }
+        return path;
+    }
+
     // A list may only name files inside the copy.
     bool SafeName(const std::string& name)
     {
@@ -233,12 +250,12 @@ Result CopyOneFile(const stdfs::path& from, const stdfs::path& to, Job* job, Cop
     if (!HashFile(part, written) || written != copied.hash)
         return { Code::WriteFailed, ToUtf8(to) + " isn't the same after copying. The disk may be damaged." };
     errno = 0;
-    if (!ReplaceFile(part, to))
+    if (!PutFileInPlace(part, to))
         return WriteError(to, errno);
     return {};
 }
 
-std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves, const Job* job)
+std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves, const Job* job, bool withExe)
 {
     std::vector<std::string> folders(std::begin(kFolders), std::end(kFolders));
     if (withSaves)
@@ -259,7 +276,7 @@ std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves, cons
         const bool folder = std::any_of(folders.begin(), folders.end(), [&](const std::string& other) { return EqualsNoCase(other, name); });
         if (folder && IsFolder(path))
             AddFolder(path, name, 0, job, files);
-        else if (Named(kFiles, name) && IsFile(path))
+        else if ((Named(kFiles, name) || (withExe && EqualsNoCase(name, "iwd2.exe"))) && IsFile(path))
             AddFile(path, name, files);
     }
     return files;
@@ -268,7 +285,7 @@ std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves, cons
 Result CopyGame(const CopyRequest& request, System& system, Job& job)
 {
     job.Begin("Looking at the game's files", 0);
-    const std::vector<CopiedFile> plan = PlanCopy(request.source, request.withSaves, &job);
+    const std::vector<CopiedFile> plan = PlanCopy(request.source, request.withSaves, &job, request.withExe);
     if (job.Stopping())
         return Stopped(); // the plan isn't whole
     const std::string source = ToUtf8(request.source);
@@ -282,7 +299,7 @@ Result CopyGame(const CopyRequest& request, System& system, Job& job)
     list.source = source;
 
     uint64_t total = 0;
-    uint64_t needed = kSpareRoom;
+    uint64_t needed = kSpareRoom + request.extraRoom;
     std::error_code ec;
     std::vector<const CopiedFile*> todo;
     for (const CopiedFile& file : plan) {
@@ -381,13 +398,14 @@ Result RepairGame(const stdfs::path& target, const stdfs::path& listPath, Job& j
         } else if (file.changes && file.name.find('/') != std::string::npos) {
             continue;
         }
+        const stdfs::path from = Below(source, file.name);
         std::string original;
-        if (!HashFile(source / FromUtf8(file.name), original) || original != file.hash) {
+        if (!HashFile(from, original) || original != file.hash) {
             report.lost.push_back(file.name);
             continue;
         }
         CopiedFile copied = file;
-        const Result result = CopyOneFile(source / FromUtf8(file.name), path, nullptr, copied);
+        const Result result = CopyOneFile(from, path, nullptr, copied);
         if (!result.Good())
             return result;
         report.repaired.push_back(file.name);
@@ -397,6 +415,39 @@ Result RepairGame(const stdfs::path& target, const stdfs::path& listPath, Job& j
         FlushFolder(target, written);
     if (!report.lost.empty())
         return { Code::Damaged, "Damaged, and not in the original game any more: " + report.lost.front() + (report.lost.size() > 1 ? " and " + std::to_string(report.lost.size() - 1) + " more" : std::string()) + ". The original was at " + list.source + "." };
+    return {};
+}
+
+Result ListGame(const stdfs::path& game, const std::string& source, const stdfs::path& listPath, Job& job)
+{
+    job.Begin("Finishing", 0);
+    std::vector<CopiedFile> files;
+    for (const std::string& name : ListNames(game)) {
+        const stdfs::path path = game / FromUtf8(name);
+        if (IsFile(path))
+            AddFile(path, name, files);
+        else if (IsFolder(path) && !EqualsNoCase(name, "iwd2ee"))
+            AddFolder(path, name, 0, &job, files);
+    }
+    uint64_t total = 0;
+    for (const CopiedFile& file : files)
+        total += file.size;
+    job.Begin("Finishing", total);
+    CopyList list;
+    list.source = source;
+    std::vector<stdfs::path> paths;
+    for (CopiedFile& file : files) {
+        const stdfs::path path = game / FromUtf8(file.name);
+        if (!HashFile(path, file.hash, &job))
+            return job.Stopping() ? Stopped() : Result { Code::ReadFailed, "Can't read " + ToUtf8(path) + "." };
+        paths.push_back(path);
+        list.files[file.name] = std::move(file);
+    }
+    if (job.Stopping())
+        return Stopped();
+    FlushFolder(game, paths);
+    if (!list.Save(listPath))
+        return { Code::WriteFailed, "Can't write " + ToUtf8(listPath) + "." };
     return {};
 }
 

@@ -8,6 +8,9 @@
 
 int main(int argc, char** argv)
 {
+    int exitCode = 0;
+    if (platform::hang_watch::DumpCommand(argc, argv, &exitCode))
+        return exitCode;
     platform::crash::Install();
     platform::hang_watch::Start();
     compat::InitCodePageCase();

@@ -11,6 +11,15 @@ namespace {
     // The copy's folder below games/. In lower case, as the engine makes the
     // paths of [Alias].
     const char kVanilla[] = "vanilla";
+    const char kIwd2ee[] = "iwd2ee";
+    const char kStaging[] = "iwd2ee.new";
+    const char kReplaced[] = "iwd2ee.old";
+
+    // What IWD2EE adds to a copy of the game: its own files, the changed ones
+    // and its installer's backups.
+    constexpr uint64_t kIwd2eeRoom = 700u * 1000u * 1000u;
+
+    const char* FolderName(Game game) { return game == Game::Vanilla ? kVanilla : kIwd2ee; }
 
     // The end of a text file, starting at a line.
     std::string Tail(const stdfs::path& path, size_t most)
@@ -77,6 +86,11 @@ namespace {
 
 }
 
+const char* GameName(Game game)
+{
+    return game == Game::Vanilla ? "the original game" : "IWD2EE";
+}
+
 Launcher::Launcher(stdfs::path root, System& system)
     : m_root(std::move(root))
     , m_system(system)
@@ -105,7 +119,79 @@ Result Launcher::Open()
             m_settings = *json;
     }
     ReadState();
+    // Only its name was missing. When that fails again, Install says why.
+    if (m_stage == Stage::Finished)
+        (void)PutInPlace();
     return {};
+}
+
+stdfs::path Launcher::GameFolder(Game game) const
+{
+    return m_root / "games" / FolderName(game);
+}
+
+stdfs::path Launcher::ListFile(Game game) const
+{
+    return m_root / "games" / (std::string(FolderName(game)) + ".files");
+}
+
+stdfs::path Launcher::StagingFolder() const
+{
+    return m_root / "games" / kStaging;
+}
+
+stdfs::path Launcher::StagingList() const
+{
+    return m_root / "games" / (std::string(kStaging) + ".files");
+}
+
+CopyState Launcher::State(Game game) const
+{
+    if (game == Game::Iwd2ee && m_iwd2ee.state != CopyState::Ready)
+        return m_stage == Stage::None ? CopyState::None : CopyState::Unfinished;
+    return Of(game).state;
+}
+
+const std::string& Launcher::Source(Game game) const
+{
+    return State(game) == CopyState::Unfinished && game == Game::Iwd2ee ? m_staging.source : Of(game).source;
+}
+
+const std::vector<int>& Launcher::Parts() const
+{
+    return m_stage == Stage::None ? m_iwd2ee.parts : m_staging.parts;
+}
+
+Game Launcher::Played() const
+{
+    if (Ready(m_last.game))
+        return m_last.game;
+    return !Ready(Game::Vanilla) && Ready(Game::Iwd2ee) ? Game::Iwd2ee : Game::Vanilla;
+}
+
+Json Launcher::CopyToJson(const Copy& copy)
+{
+    Json json = Json::Object();
+    json.Set("state", copy.state == CopyState::Ready ? "ready" : copy.state == CopyState::Unfinished ? "copying"
+                                                                                                     : "none");
+    json.Set("source", copy.source);
+    json.Set("with_saves", copy.withSaves);
+    json.Set("modded", copy.modded);
+    return json;
+}
+
+Launcher::Copy Launcher::CopyFromJson(const Json& json)
+{
+    Copy copy;
+    const std::string state = json["state"].AsText();
+    copy.state = state == "ready" ? CopyState::Ready : state == "copying" ? CopyState::Unfinished
+                                                                          : CopyState::None;
+    copy.source = json["source"].AsText();
+    copy.withSaves = json["with_saves"].AsBool();
+    copy.modded = json["modded"].AsBool();
+    for (const Json& part : json["parts"].Items())
+        copy.parts.push_back(static_cast<int>(part.AsInt()));
+    return copy;
 }
 
 void Launcher::ReadState()
@@ -116,18 +202,24 @@ void Launcher::ReadState()
     const std::optional<Json> json = Json::Parse(text);
     if (!json)
         return;
-    const Json& game = (*json)["games"]["vanilla"];
-    const std::string state = game["state"].AsText();
-    m_state = state == "ready" ? CopyState::Ready : state == "copying" ? CopyState::Unfinished
-                                                                       : CopyState::None;
+    m_vanilla = CopyFromJson((*json)["games"]["vanilla"]);
     // Someone may have thrown the copy away to win back the room.
-    if (m_state == CopyState::Ready && !FindChild(GameFolder(), "CHITIN.KEY"))
-        m_state = CopyState::Unfinished;
-    m_source = game["source"].AsText();
-    m_withSaves = game["with_saves"].AsBool();
-    m_modded = game["modded"].AsBool();
+    if (m_vanilla.state == CopyState::Ready && !FindChild(GameFolder(), "CHITIN.KEY"))
+        m_vanilla.state = CopyState::Unfinished;
+    // This one is made from the start.
+    m_iwd2ee = CopyFromJson((*json)["games"]["iwd2ee"]);
+    if (!FindChild(GameFolder(Game::Iwd2ee), "CHITIN.KEY"))
+        m_iwd2ee.state = CopyState::None;
+    const Json& staging = (*json)["games"]["iwd2ee.new"];
+    m_staging = CopyFromJson(staging);
+    const std::string stage = staging["stage"].AsText();
+    m_stage = stage == "copying" ? Stage::Copying : stage == "installing" ? Stage::Installing
+        : stage == "finished"                                             ? Stage::Finished
+                                                                          : Stage::None;
     m_version = (*json)["version"].AsText();
+    m_versionBefore = (*json)["version_before"].AsText();
     const Json& run = (*json)["last_run"];
+    m_last.game = run["game"].AsText() == kIwd2ee ? Game::Iwd2ee : Game::Vanilla;
     m_last.started = run["started"].AsText();
     m_last.log = run["log"].AsText();
     m_last.exitCode = static_cast<int>(run["exit_code"].AsInt());
@@ -139,13 +231,21 @@ void Launcher::ReadState()
 
 bool Launcher::SaveState() const
 {
-    Json game = Json::Object();
-    game.Set("state", m_state == CopyState::Ready ? "ready" : m_state == CopyState::Unfinished ? "copying"
-                                                                                               : "none");
-    game.Set("source", m_source);
-    game.Set("with_saves", m_withSaves);
-    game.Set("modded", m_modded);
+    const auto withParts = [](const Copy& copy) {
+        Json parts = Json::List();
+        for (const int part : copy.parts)
+            parts.Append(part);
+        return CopyToJson(copy).Set("parts", parts);
+    };
+    Json games = Json::Object();
+    games.Set("vanilla", CopyToJson(m_vanilla));
+    if (m_iwd2ee.state == CopyState::Ready)
+        games.Set("iwd2ee", withParts(m_iwd2ee));
+    if (m_stage != Stage::None)
+        games.Set(kStaging, withParts(m_staging).Set("stage", m_stage == Stage::Copying ? "copying" : m_stage == Stage::Installing ? "installing"
+                                                                                                                                   : "finished"));
     Json run = Json::Object();
+    run.Set("game", FolderName(m_last.game));
     run.Set("started", m_last.started);
     run.Set("log", m_last.log);
     run.Set("exit_code", m_last.exitCode);
@@ -156,7 +256,8 @@ bool Launcher::SaveState() const
     Json json = Json::Object();
     json.Set("format", 1);
     json.Set("version", m_version);
-    json.Set("games", Json::Object().Set("vanilla", game));
+    json.Set("version_before", m_versionBefore);
+    json.Set("games", games);
     json.Set("last_run", run);
     return WriteFileSafely(m_root / "state.json", json.Write());
 }
@@ -173,9 +274,27 @@ std::optional<InstalledVersion> Launcher::PlayedVersion() const
     return versions.back();
 }
 
-stdfs::path Launcher::IniPath() const
+bool Launcher::CanPlayIwd2ee() const
 {
-    return FindChild(GameFolder(), "icewind2.ini").value_or(GameFolder() / "icewind2.ini");
+    const std::optional<InstalledVersion> version = PlayedVersion();
+    const Bundled use = BundledUse();
+    if (use == Bundled::Added || (use == Bundled::Refreshed && (!version || version->version == OwnVersion())))
+        return PlaysIwd2ee(m_bundled);
+    return version && PlaysIwd2ee(version->program);
+}
+
+namespace {
+
+    stdfs::path IniPath(const stdfs::path& folder)
+    {
+        return FindChild(folder, "icewind2.ini").value_or(folder / "icewind2.ini");
+    }
+
+    Result NoIwd2ee()
+    {
+        return { Code::NoIwd2ee, "This iwd2r was built without IWD2EE, so it can't play it. The original game works." };
+    }
+
 }
 
 Settings Launcher::CurrentSettings() const
@@ -183,17 +302,17 @@ Settings Launcher::CurrentSettings() const
     Settings settings;
     settings.FromJson(m_settings);
     IniFile ini;
-    if (m_state == CopyState::Ready && ini.Load(IniPath()))
+    if (Ready(Played()) && ini.Load(IniPath(GameFolder(Played()))))
         settings.FromIni(ini);
     return settings;
 }
 
-Result Launcher::WriteIni(const Settings& settings) const
+Result Launcher::WriteIni(const stdfs::path& folder, const std::string& name, const Settings& settings) const
 {
-    const stdfs::path path = IniPath();
+    const stdfs::path path = IniPath(folder);
     IniFile ini;
     ini.Load(path); // a missing one starts empty; the game has its own defaults
-    PointAtCopy(ini, kVanilla);
+    PointAtCopy(ini, name);
     settings.ToIni(ini, m_desktop);
     if (!ini.Save(path))
         return { Code::WriteFailed, "Can't write " + ToUtf8(path) + "." };
@@ -213,11 +332,18 @@ Result Launcher::SaveSettings(const Settings& settings)
         if (!path || path->size() >= 260)
             return { Code::BadFolder, "The game can't use this folder's name; move the pack to a shorter, simpler path: " + *folder };
     }
-    if (m_state == CopyState::Ready) {
-        FileLock lock;
-        if (const Result result = TakeGameLock(lock); !result.Good())
+    // All locks first, so that either every game gets them or none.
+    FileLock locks[std::size(kGames)];
+    for (size_t i = 0; i < std::size(kGames); ++i) {
+        if (!Ready(kGames[i]))
+            continue;
+        if (const Result result = TakeGameLock(locks[i], kGames[i]); !result.Good())
             return result;
-        if (const Result result = WriteIni(settings); !result.Good())
+    }
+    for (const Game game : kGames) {
+        if (!Ready(game))
+            continue;
+        if (const Result result = WriteIni(GameFolder(game), FolderName(game), settings); !result.Good())
             return result;
     }
     settings.ToJson(m_settings);
@@ -226,13 +352,13 @@ Result Launcher::SaveSettings(const Settings& settings)
     return {};
 }
 
-Result Launcher::TakeGameLock(FileLock& lock) const
+Result Launcher::TakeGameLock(FileLock& lock, Game game) const
 {
     std::error_code ec;
     stdfs::create_directories(m_root / "games", ec);
-    switch (lock.Take(m_root / "games" / "vanilla.lock")) {
+    switch (lock.Take(m_root / "games" / (std::string(FolderName(game)) + ".lock"))) {
     case FileLock::Answer::Held:
-        return { Code::GameRunning, "The game is running. Quit it first." };
+        return { Code::GameRunning, game == Game::Vanilla ? "The game is running. Quit it first." : "IWD2EE is running, or its installer is still busy. Wait for it, or quit it first." };
     case FileLock::Answer::Failed:
         return { Code::WriteFailed, "Can't write in " + ToUtf8(m_root / "games") + "." };
     case FileLock::Answer::Taken:
@@ -241,52 +367,51 @@ Result Launcher::TakeGameLock(FileLock& lock) const
     return {};
 }
 
-Result Launcher::AddProgram()
-{
-    if (m_bundled.empty())
-        return {};
-    const Version version = OwnVersion();
-    const Result result = AddVersion(m_root / "versions", version, m_bundled);
-    if (result.Good() && m_version != version.Text()) {
-        m_version = version.Text();
-        SaveState();
-    }
-    return result;
-}
-
 Result Launcher::Install(const InstallRequest& request, Job& job)
 {
     job.Begin("Checking your game", 0);
     const GameReport report = CheckGame(FromUtf8(request.source), true, &job);
-    if (report.code != Code::Ok)
+    if (report.code != Code::Ok && (report.code != Code::HasIwd2ee || request.game != Game::Iwd2ee))
         return { report.code, report.problems.empty() ? report.summary : report.summary + " " + report.problems.front() };
-    if (report.modded && !request.allowMods)
-        return { Code::Modded, report.summary };
     const stdfs::path source = FromUtf8(report.folder);
     if (IsInside(source, m_root))
         return { Code::BadFolder, "This is iwd2r's own copy. Pick the game you installed." };
     if (IsInside(m_root, source))
         return { Code::BadFolder, "iwd2r's folder can't lie inside your game: " + ToUtf8(m_root) + "." };
+    const Result result = request.game == Game::Vanilla ? InstallVanilla(report, request, job) : InstallIwd2ee(report, request, job);
+    if (!result.Good())
+        return result;
+    if (const Result added = AddProgram(); !added.Good())
+        return added;
+    if (!SaveState())
+        return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "state.json") + "." };
+    return {};
+}
 
+Result Launcher::InstallVanilla(const GameReport& report, const InstallRequest& request, Job& job)
+{
+    if (report.modded && !request.allowMods)
+        return { Code::Modded, report.summary };
+    const stdfs::path source = FromUtf8(report.folder);
     std::error_code ec;
-    const bool finished = m_state == CopyState::Ready;
-    if (finished && !stdfs::equivalent(source, FromUtf8(m_source), ec))
-        return { Code::BadFolder, "There is a finished copy already, made from " + m_source + "." };
+    const bool finished = Ready(Game::Vanilla);
+    if (finished && !stdfs::equivalent(source, FromUtf8(m_vanilla.source), ec))
+        return { Code::BadFolder, "There is a finished copy already, made from " + m_vanilla.source + "." };
     FileLock lock;
-    if (const Result result = TakeGameLock(lock); !result.Good())
+    if (const Result result = TakeGameLock(lock, Game::Vanilla); !result.Good())
         return result;
 
     CopyRequest copy;
     copy.source = source;
     copy.target = GameFolder();
-    copy.list = ListFile();
+    copy.list = ListFile(Game::Vanilla);
     copy.withSaves = request.withSaves;
     copy.finished = finished;
     if (!finished)
-        m_state = CopyState::Unfinished;
-    m_source = report.folder;
-    m_withSaves = request.withSaves;
-    m_modded = report.modded;
+        m_vanilla.state = CopyState::Unfinished;
+    m_vanilla.source = report.folder;
+    m_vanilla.withSaves = request.withSaves;
+    m_vanilla.modded = report.modded;
     if (!SaveState())
         return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "state.json") + "." };
     if (const Result result = CopyGame(copy, m_system, job); !result.Good())
@@ -298,61 +423,242 @@ Result Launcher::Install(const InstallRequest& request, Job& job)
     Settings settings = request.settings;
     if (!finished && request.keepPause) {
         IniFile ini;
-        ini.Load(IniPath());
+        ini.Load(IniPath(GameFolder()));
         Settings old;
         old.FromIni(ini);
         settings.pause = old.pause;
     }
     lock.Release();
-    m_state = CopyState::Ready;
-    if (const Result result = SaveSettings(settings); !result.Good()) {
-        if (!finished)
-            m_state = CopyState::Unfinished;
-        return result;
+    m_vanilla.state = CopyState::Ready;
+    const Result result = SaveSettings(settings);
+    if (!result.Good() && !finished)
+        m_vanilla.state = CopyState::Unfinished;
+    return result;
+}
+
+Result Launcher::InstallIwd2ee(const GameReport& report, const InstallRequest& request, Job& job)
+{
+    const bool asItIs = report.code == Code::HasIwd2ee;
+    if (!asItIs && report.modded && !request.allowMods)
+        return { Code::Modded, "IWD2EE belongs on a game without other mods. " + report.summary };
+    if (!CanPlayIwd2ee())
+        return NoIwd2ee();
+    Copy next;
+    next.state = CopyState::Ready;
+    next.source = report.folder;
+    next.withSaves = asItIs && request.withSaves;
+    next.modded = true;
+    if (!asItIs) {
+        next.parts = request.parts.empty() ? RecommendedParts() : request.parts;
+        if (const std::string wrong = PutInOrder(next.parts); !wrong.empty())
+            return { Code::BadAnswers, wrong };
     }
-    if (const Result result = AddProgram(); !result.Good())
+    if (m_stage == Stage::Finished) {
+        if (const Result result = PutInPlace(); !result.Good())
+            return result;
+    }
+    if (Ready(Game::Iwd2ee) && !request.again) {
+        if (m_iwd2ee.parts != next.parts)
+            return { Code::BadFolder, "There is a finished IWD2EE copy already, with other parts. Install it again to change them." };
+        return SaveSettings(request.settings);
+    }
+
+    FileLock lock;
+    if (const Result result = TakeGameLock(lock, Game::Iwd2ee); !result.Good())
         return result;
+    if (!asItIs) {
+        // First, so that a missing connection shows before the long copy.
+        if (const Result result = FetchIwd2ee(m_sources, m_root / "downloads", m_system, job); !result.Good())
+            return result;
+    }
+    if (m_stage == Stage::Installing) {
+        job.Begin("Clearing away the unfinished copy", 0);
+        std::error_code ec;
+        stdfs::remove_all(StagingFolder(), ec);
+        if (!ec)
+            stdfs::remove(StagingList(), ec);
+        if (ec)
+            return { Code::WriteFailed, "Can't clear away " + ToUtf8(StagingFolder()) + " (" + ec.message() + ")." };
+    }
+    m_stage = Stage::Copying;
+    m_staging = next;
+    if (!SaveState())
+        return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "state.json") + "." };
+    if (const Result result = FillStaging(request, lock, job); !result.Good())
+        return result;
+    if (const Result result = PutInPlace(); !result.Good())
+        return result;
+    // The other game gets the same settings.
+    lock.Release();
+    return SaveSettings(CurrentSettings());
+}
+
+Result Launcher::FillStaging(const InstallRequest& request, const FileLock& lock, Job& job)
+{
+    const bool asItIs = m_staging.parts.empty();
+    const stdfs::path folder = StagingFolder();
+    CopyRequest copy;
+    copy.source = FromUtf8(m_staging.source);
+    copy.target = folder;
+    copy.list = StagingList();
+    copy.withSaves = m_staging.withSaves;
+    copy.withExe = !asItIs;
+    copy.extraRoom = asItIs ? 0 : kIwd2eeRoom;
+    if (const Result result = CopyGame(copy, m_system, job); !result.Good())
+        return result;
+    std::error_code ec;
+    if (!FindChild(folder, "mpsave"))
+        stdfs::create_directories(folder / "mpsave", ec);
+
+    Settings settings = request.settings;
+    if (request.keepPause && !Ready(Game::Vanilla) && !Ready(Game::Iwd2ee)) {
+        IniFile ini;
+        ini.Load(IniPath(folder));
+        Settings old;
+        old.FromIni(ini);
+        settings.pause = old.pause;
+    }
+    if (!asItIs) {
+        // WeiDU looks for the game's archives where the INI says, which must
+        // not be the original game.
+        if (const Result result = WriteIni(folder, kStaging, settings); !result.Good())
+            return result;
+        m_stage = Stage::Installing;
+        if (!SaveState())
+            return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "state.json") + "." };
+        stdfs::create_directories(m_root / "logs", ec);
+        DropOldLogs();
+        Iwd2eeInstall install;
+        install.sources = m_sources;
+        install.downloads = m_root / "downloads";
+        install.game = folder;
+        install.parts = m_staging.parts;
+        install.log = m_root / "logs" / ("iwd2ee-" + TimeStamp() + ".log");
+        install.lock = &lock;
+        if (const Result result = launcher::InstallIwd2ee(install, job); !result.Good()) {
+            if (result.code == Code::InstallFailed && m_system.FreeSpace(folder) < 20u * 1000u * 1000u)
+                return { Code::NoSpace, "The disk is full. Make some room and start again: nothing is downloaded a second time." };
+            return result;
+        }
+        if (const Result result = ListGame(folder, m_staging.source, StagingList(), job); !result.Good())
+            return result;
+    }
+    if (Ready(Game::Iwd2ee)) {
+        job.Begin("Bringing your saves and characters", 0);
+        if (const Result result = KeepPlayersFiles(); !result.Good())
+            return result;
+    }
+    if (const Result result = WriteIni(folder, kIwd2ee, settings); !result.Good())
+        return result;
+    m_stage = Stage::Finished;
     if (!SaveState())
         return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "state.json") + "." };
     return {};
 }
 
-Result Launcher::Repair(Job& job, RepairReport& report)
+Result Launcher::KeepPlayersFiles()
+{
+    const stdfs::path from = GameFolder(Game::Iwd2ee);
+    const stdfs::path to = StagingFolder();
+    std::error_code ec;
+    for (const char* name : { "mpsave", "save", "characters", "portraits", "icewind2.ini", "keymap.ini", "party.ini" }) {
+        const std::optional<stdfs::path> mine = FindChild(from, name);
+        if (!mine)
+            continue;
+        const stdfs::path target = FindChild(to, name).value_or(to / mine->filename());
+        // The whole folder as the player has it: a deleted save stays away.
+        stdfs::remove_all(target, ec);
+        if (!ec)
+            stdfs::copy(*mine, target, stdfs::copy_options::recursive, ec);
+        if (ec)
+            return { Code::WriteFailed, "Can't copy " + ToUtf8(*mine) + " (" + ec.message() + ")." };
+    }
+    return {};
+}
+
+Result Launcher::PutInPlace()
+{
+    const stdfs::path folder = GameFolder(Game::Iwd2ee);
+    const stdfs::path old = m_root / "games" / kReplaced;
+    std::error_code ec;
+    if (IsFolder(StagingFolder())) {
+        if (IsFolder(folder)) {
+            stdfs::remove_all(old, ec);
+            if (ec || !RenameFolder(folder, old, ec))
+                return { Code::WriteFailed, "Can't move " + ToUtf8(folder) + " away (" + ec.message() + "). Close what uses it and try again." };
+        }
+        if (!RenameFolder(StagingFolder(), folder, ec)) {
+            const std::string why = ec.message();
+            if (IsFolder(old))
+                RenameFolder(old, folder, ec);
+            return { Code::WriteFailed, "Can't rename " + ToUtf8(StagingFolder()) + " (" + why + "). Close what uses it and try again." };
+        }
+    }
+    if (IsFile(StagingList()) && !PutFileInPlace(StagingList(), ListFile(Game::Iwd2ee)))
+        return { Code::WriteFailed, "Can't write " + ToUtf8(ListFile(Game::Iwd2ee)) + "." };
+    m_iwd2ee = m_staging;
+    m_iwd2ee.state = IsFolder(folder) ? CopyState::Ready : CopyState::None;
+    m_staging = Copy();
+    m_stage = Stage::None;
+    if (!SaveState())
+        return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "state.json") + "." };
+    stdfs::remove_all(old, ec);
+    return {};
+}
+
+Result Launcher::PartNames(Job& job, std::vector<PartName>& names)
+{
+    if (const Result result = FetchIwd2ee(m_sources, m_root / "downloads", m_system, job); !result.Good())
+        return result;
+    return ReadPartNames(m_sources, m_root / "downloads", job, names);
+}
+
+Result Launcher::Repair(Job& job, RepairReport& report, Game game)
 {
     report = RepairReport();
-    if (m_state != CopyState::Ready)
-        return { Code::NotInstalled, "The game isn't installed yet." };
+    if (!Ready(game))
+        return { Code::NotInstalled, game == Game::Vanilla ? "The game isn't installed yet." : "IWD2EE isn't installed yet." };
     FileLock lock;
-    if (const Result result = TakeGameLock(lock); !result.Good())
+    if (const Result result = TakeGameLock(lock, game); !result.Good())
         return result;
-    const Settings settings = CurrentSettings();
+    // Files IWD2EE's installer made can't come from the original.
+    const bool installed = !Of(game).parts.empty();
+    const char* const again = "Install IWD2EE again to put it right; your saves stay.";
+    Settings settings = CurrentSettings();
+    if (IniFile ini; ini.Load(IniPath(GameFolder(game))))
+        settings.FromIni(ini);
+    const std::string source = Of(game).source;
     CopyList list;
     Result result;
-    if (!list.Load(ListFile()) || list.files.empty()) {
+    if (!list.Load(ListFile(game)) || list.files.empty()) {
+        if (installed)
+            return { Code::Damaged, std::string("The list of IWD2EE's files is gone. ") + again };
         // Without the list only the original can tell what is right.
         CopyRequest copy;
-        copy.source = FromUtf8(m_source);
-        copy.target = GameFolder();
-        copy.list = ListFile();
+        copy.source = FromUtf8(source);
+        copy.target = GameFolder(game);
+        copy.list = ListFile(game);
         copy.finished = true;
         const GameReport original = CheckGame(copy.source, true, &job);
         if (original.code == Code::Stopped)
             return { Code::Stopped, original.summary };
-        if (original.code != Code::Ok)
-            return { Code::Damaged, "The list of copied files is gone, and so is the original game at " + m_source + "." };
+        if (original.code != (game == Game::Vanilla ? Code::Ok : Code::HasIwd2ee))
+            return { Code::Damaged, "The list of copied files is gone, and so is the original game at " + source + "." };
         result = CopyGame(copy, m_system, job);
-        if (result.Good() && list.Load(ListFile())) {
+        if (result.Good() && list.Load(ListFile(game))) {
             report.checked = list.files.size();
-            report.repaired.push_back("vanilla.files");
+            report.repaired.push_back(ToUtf8(ListFile(game).filename()));
         }
     } else {
-        result = RepairGame(GameFolder(), ListFile(), job, report);
+        result = RepairGame(GameFolder(game), ListFile(game), job, report);
+        if (installed && !report.lost.empty())
+            result.message = "Damaged: " + report.lost.front() + (report.lost.size() > 1 ? " and " + std::to_string(report.lost.size() - 1) + " more" : std::string()) + ". " + again;
     }
     if (!result.Good())
         return result;
     // A fetched INI is the original's.
     if (std::any_of(report.repaired.begin(), report.repaired.end(), [](const std::string& name) { return EqualsNoCase(name, "icewind2.ini"); }))
-        result = WriteIni(settings);
+        result = WriteIni(GameFolder(game), FolderName(game), settings);
     if (result.Good())
         result = AddProgram();
     return result;
@@ -360,38 +666,52 @@ Result Launcher::Repair(Job& job, RepairReport& report)
 
 void Launcher::DropOldLogs() const
 {
-    // The newest ten stay. Their names sort by time.
-    std::vector<std::string> logs;
-    for (const std::string& name : ListNames(m_root / "logs")) {
-        if (StartsWithNoCase(name, "game-") && EndsWithNoCase(name, ".log"))
-            logs.push_back(name);
-    }
+    // The newest ten of each kind stay. Their names sort by time.
     std::error_code ec;
-    for (size_t i = 0; i + 10 < logs.size(); ++i)
-        stdfs::remove(m_root / "logs" / FromUtf8(logs[i]), ec);
+    for (const char* kind : { "game-", "iwd2ee-" }) {
+        std::vector<std::string> logs;
+        for (const std::string& name : ListNames(m_root / "logs")) {
+            if (StartsWithNoCase(name, kind))
+                logs.push_back(name);
+        }
+        for (size_t i = 0; i + 10 < logs.size(); ++i)
+            stdfs::remove(m_root / "logs" / FromUtf8(logs[i]), ec);
+    }
 }
 
-Result Launcher::Play(Job& job)
+Result Launcher::Play(Job& job, Game game)
 {
-    if (m_state != CopyState::Ready)
-        return { Code::NotInstalled, "The game isn't installed yet." };
+    if (!Ready(game))
+        return { Code::NotInstalled, game == Game::Vanilla ? "The game isn't installed yet." : "IWD2EE isn't installed yet." };
     FileLock lock;
-    if (const Result result = TakeGameLock(lock); !result.Good())
+    if (const Result result = TakeGameLock(lock, game); !result.Good())
         return result;
     job.Begin("Starting the game", 0);
     if (const Result result = AddProgram(); !result.Good())
         return result;
     const std::optional<InstalledVersion> version = PlayedVersion();
+    if (version) {
+        Release release;
+        if (const Result result = CheckVersion(*version, release); !result.Good())
+            return { result.code, result.message + " It isn't started. Get the newest version, or go back to the other one." };
+    }
     if (!version)
         return { Code::NoProgram, "The game program (" + std::string(kProgramName) + ") is missing. It belongs beside the launcher." };
-    const std::optional<std::string> data = ToGamePath(GameFolder());
+    // Without the option it would play IWD2EE's files by the original rules.
+    if (game == Game::Iwd2ee && !PlaysIwd2ee(version->program))
+        return NoIwd2ee();
+    const std::optional<std::string> data = ToGamePath(GameFolder(game));
     if (!data)
         return { Code::BadFolder, "The game can't use this folder's name; choose a simpler one: " + ToUtf8(m_root) };
     // Whatever happened to the INI, its paths must never lead to the
     // original game.
     IniFile ini;
-    if (!ini.Load(IniPath()) || !PointsAtCopy(ini, kVanilla)) {
-        if (const Result result = WriteIni(CurrentSettings()); !result.Good())
+    const bool loaded = ini.Load(IniPath(GameFolder(game)));
+    if (!loaded || !PointsAtCopy(ini, FolderName(game))) {
+        Settings settings = CurrentSettings();
+        if (loaded)
+            settings.FromIni(ini);
+        if (const Result result = WriteIni(GameFolder(game), FolderName(game), settings); !result.Good())
             return result;
     }
 
@@ -399,6 +719,7 @@ Result Launcher::Play(Job& job)
     stdfs::create_directories(m_root / "logs", ec);
     DropOldLogs();
     LastRun run;
+    run.game = game;
     run.started = TimeStamp();
     run.log = ToUtf8(m_root / "logs" / ("game-" + run.started + ".log"));
     ProcessRequest request;
@@ -448,7 +769,14 @@ Result Launcher::SaveReport(std::string& path)
     text += "Launcher: " + OwnVersionText() + "\n";
     text += "System: " + SystemName() + "\n";
     text += "Screen: " + std::to_string(m_desktop.width) + "x" + std::to_string(m_desktop.height) + "\n";
-    text += std::string("Game copy: ") + (m_modded ? "with mods" : "clean") + "\n";
+    const Copy& copy = Of(m_last.game);
+    text += std::string("Game copy: ") + (m_last.game == Game::Iwd2ee ? "IWD2EE" : copy.modded ? "with mods"
+                                                                                               : "clean");
+    if (m_last.game == Game::Iwd2ee && copy.parts.empty())
+        text += ", copied as it was";
+    for (size_t i = 0; i < copy.parts.size(); ++i)
+        text += (i == 0 ? ", parts " : " ") + std::to_string(copy.parts[i]);
+    text += "\n";
     std::string log;
     ReadWholeFile(FromUtf8(m_last.log), log);
     // The start names the graphics card and the settings, the end the crash.
@@ -457,7 +785,7 @@ Result Launcher::SaveReport(std::string& path)
         log = log.substr(0, most) + "\n[... " + std::to_string(log.size() - 2 * most) + " characters left out ...]\n" + log.substr(log.size() - most);
     text += "\n==== What the game printed ====\n" + log;
     std::string ini;
-    ReadWholeFile(IniPath(), ini);
+    ReadWholeFile(IniPath(GameFolder(m_last.game)), ini);
     ReplaceAll(ini, "\r\n", "\n");
     // Not the whole file: it also holds multiplayer names and typed cheats.
     text += "\n==== icewind2.ini ====\n" + Section(ini, "Program Options") + "\n" + Section(ini, "Game Options");

@@ -273,7 +273,7 @@ namespace {
 
         const camera::Axis x = AxisX(infinity);
         const camera::Axis y = AxisY(infinity);
-        const double to = InCutScene() ? 1 : std::max(g.wanted, camera::WholeMap(x, y));
+        const double to = InCutScene() ? 1 : std::max(g.wanted, camera::FullView(x, y));
         if (g.ease.on ? to != g.ease.to : to != g.zoom) {
             g.ease.on = true;
             g.ease.from = g.zoom;
@@ -388,8 +388,8 @@ bool OnWheel(CBaldurEngine& engine, bool in, LONG ticks)
         return true;
     }
     const CRect clear = iwd2r::AbovePanels(screen);
-    const double whole = std::min(1.0, std::min(static_cast<double>(clear.Width()) / infinity.nAreaX, static_cast<double>(clear.Height()) / infinity.nAreaY));
-    const double least = std::max(g.least, whole);
+    const double full = camera::FullView({ static_cast<double>(clear.Width()), 0, static_cast<double>(infinity.nAreaX), true }, { static_cast<double>(clear.Height()), 0, static_cast<double>(infinity.nAreaY), false });
+    const double least = std::max(g.least, full);
     double wanted = std::clamp(g.wanted, least, g.most);
     for (LONG i = 0; i < std::min<LONG>(ticks, 100); i++) {
         wanted = camera::Notch(wanted, in, least, g.most);
@@ -731,6 +731,7 @@ Frame::~Frame()
     platform::sprites::SetDirect(false);
     view.part = infinity.rViewPort;
     view.panels = iwd2r::CurrentWorldPanels().cover;
+    view.floating = iwd2r::FloatingPanel();
     view.zoom = g_picture.zoom;
     view.left = g_picture.left - infinity.nCurrentX;
     view.top = g_picture.top - infinity.nCurrentY;

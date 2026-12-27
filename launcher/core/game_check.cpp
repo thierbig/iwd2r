@@ -433,7 +433,7 @@ GameReport CheckGame(const stdfs::path& folder, bool thorough, const Job* job)
         report.summary = "This Icewind Dale II is version " + report.version + "; iwd2r needs 2.01.";
     } else if (report.iwd2ee) {
         report.code = Code::HasIwd2ee;
-        report.summary = "IWD2EE is installed in this game. iwd2r can't play IWD2EE yet, so it needs a game without it.";
+        report.summary = "IWD2EE is installed in this game. It can be copied and played as it is.";
     } else if (report.modded) {
         report.code = Code::Ok;
         report.summary = "Icewind Dale II, complete, with mods in it. iwd2r would copy it with its mods.";

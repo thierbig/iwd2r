@@ -564,6 +564,14 @@ void CVidPalette::SetAUCounter()
     if (nBase == 0) {
         nBase = static_cast<int>(reinterpret_cast<INT_PTR>(m_pPalette));
     }
+
+    // DEVIATION: The base is an address (here, or the cells' of the quadrant
+    // animations). The exe's are below 2 GB, never negative. The low half of
+    // a 64-bit address is negative every second time, and the signed
+    // remainders that make the pulses out of the counter (idiv, 0x7BFC18)
+    // would then be negative too.
+    nBase &= 0x7FFFFFFF;
+
     m_nAUCounter = nBase + g_pChitin->nAUCounter;
 }
 

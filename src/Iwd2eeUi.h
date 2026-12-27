@@ -1,0 +1,153 @@
+#ifndef IWD2EEUI_H_
+#define IWD2EEUI_H_
+
+// IWD2EE's interface features (docs/iwd2ee.md), native C++ in ieex/ui_*.cpp.
+// The engine calls them through the seams of Iwd2eeSeam.h.
+
+#ifdef IWD2R_IWD2EE
+
+#include "Iwd2eeSeam.h"
+
+class CAIAction;
+class CDerivedStats;
+class CGameButtonList;
+class CGameSprite;
+class CInfinity;
+class CItem;
+class CScreenCharacter;
+class CScreenKeymaps;
+class CScreenWorld;
+class CUIPanel;
+
+namespace iwd2ee {
+
+// Once at start-up: the features' keys in icewind2.ini. The texts are
+// those of IEex_TRA.LUA in the install's own dialog.tlk, -1 when it has none.
+void ReadUiOptions(STRREF (*text)(const char*));
+
+// The second of two quick clicks on the panel is a click too, not the double
+// click that its buttons ignore: the level-up's classes, a dialog's choices.
+bool DoubleClickIsClick(CUIPanel* pPanel);
+
+// Dialogs: no waiting between two choices, and the space bar goes on.
+
+// Before the engine asks whether the last choice is 0.6 seconds old.
+void SkipDialogDelay(DWORD& nLastChoice);
+// The key presses the dialog's Continue or End button, which is there.
+bool ContinuesDialog(CScreenWorld* pWorld, BYTE nKey);
+
+// Quickloot: a strip above the toolbar with what lies on the ground.
+
+void SetQuickloot(bool enabled, STRREF strTooltip);
+void ToggleQuickloot();
+// The strip's key is another one: its button's tooltip.
+void ShowQuicklootKey();
+
+// The world screen's panels are new (a game starts or is loaded).
+void OnWorldPanelsMade(CScreenWorld* pWorld);
+// The player is about to hide or show the toolbar's parts.
+void OnWorldPanelsChange(CScreenWorld* pWorld);
+// Every tick of the game thread, and before the panels are drawn.
+void OnWorldScreenTick(CScreenWorld* pWorld);
+void OnWorldScreenDraw(CScreenWorld* pWorld);
+// The pile whose item the mouse is on in the strip, or INVALID_INDEX.
+LONG QuicklootPile();
+
+// A spell's description over the world, by a right click on the action bar.
+
+void SetSpellInfo(bool enabled);
+void AddSpellInfoPanel(CScreenWorld* pWorld);
+// A button of the list pList, whose first shown entry is nFirst.
+void OnActionButtonRightClick(INT nState, INT nButtonType, const CGameButtonList* pList, INT nFirst);
+// The Esc key: true when it closed the description.
+bool CloseSpellInfo(CScreenWorld* pWorld);
+// Every tick of the game thread: closes it when the input is not the player's.
+void CheckSpellInfo(CScreenWorld* pWorld);
+// Before the panels are drawn: where it lies; and after the world was.
+void PlaceSpellInfo(CScreenWorld* pWorld);
+void DrawSpellInfo(CScreenWorld* pWorld);
+
+// Esc ends a cut scene that has a script for it, and the middle mouse button
+// drags the view.
+
+void SetInput(bool skipCutScenes, bool middleScroll);
+// An action of a script: whether it named the script that ends the cut scene.
+bool NamesCutSceneSkip(CAIAction& action);
+void ForgetCutScene();
+bool SkipsCutScene(BYTE nKey);
+// Every tick of the game thread.
+void AskMiddleButton();
+// Before the view scrolls: true while the button is down.
+bool DragsView(CInfinity& view);
+
+// The Reform Party button of the character record.
+
+void SetReformButton(bool enabled, STRREF strText);
+void AddReformButton(CScreenCharacter* pCharacter);
+void UpdateReformButton(CUIPanel* pPanel, LONG id);
+
+// The cheat keys are on from the start when the console is ([Game Options]
+// Cheats).
+bool CheatKeysOn();
+
+// The keys of [IEex] in Keymap.ini: the quickloot strip's always, those that
+// scroll the view and record spells with the option.
+
+void SetKeys(bool enabled, STRREF (*text)(const char*));
+// The quickloot strip's key as the player reads it, empty for none.
+CString QuicklootKeyText();
+// A key of the world screen that is no cheat key.
+void OnWorldKey(CScreenWorld* pWorld, BYTE nKey);
+// The engine's own scroll keys, which are the player's to choose now.
+bool IsScrollKey(BYTE nKey);
+// Every tick of the game thread: which keys are held; and before the view
+// scrolls by itself.
+void AskScrollKeys(CScreenWorld* pWorld);
+void ScrollsByKeys(CInfinity& view);
+
+// The arrows and the keypad have names in Keymap.ini. Both are false for a
+// key of one character, which the engine reads and writes itself.
+bool ReadsNamedKey(const CString& sValue, BYTE* pKey, BYTE* pCtrl);
+bool WritesNamedKey(const char* szName, BYTE nKey, BYTE nCtrl);
+void NamesToolTipKey(SHORT nKey1, SHORT nKey2, CString& sKey);
+
+// The key screen with a second page for them. What returns a bool is true
+// when it did all of the engine's function.
+void StartsKeyScreen(CScreenKeymaps* pScreen);
+bool ShowsKeys(CScreenKeymaps* pScreen);
+bool TurnsKeyPage(CScreenKeymaps* pScreen, INT nButton);
+bool SelectsKey(CScreenKeymaps* pScreen, INT nRow);
+bool SetsKey(CScreenKeymaps* pScreen, INT nPage, INT nRow, BYTE nKey, BYTE nCtrl);
+// A key pressed for the selected row, 0 for none.
+bool AssignsKey(CScreenKeymaps* pScreen, BYTE nKey);
+bool AssignsPreset(CScreenKeymaps* pScreen);
+// The player gives the selected row a key that others have, takes all the
+// presets, leaves with Done.
+void DropsConflict(CScreenKeymaps* pScreen);
+void StagesPresets();
+void SavesKeys();
+
+// The level-up: how many of the levels the experience is enough for.
+
+void SetChooseLevels(bool enabled);
+// The class panel opens: nothing is chosen.
+void ResetLevelChoice();
+// A click on a class: one level, or one more on the class that was chosen.
+void OnLevelUpClassClick(BYTE nClass, CGameSprite* pSprite);
+// How many of nAvailable levels the choice takes.
+INT LevelsTaken(INT nAvailable);
+// `stats` holds oldStats with every available level in nClass: gives back
+// the levels that were not chosen.
+void TakeChosenLevels(BYTE nClass, const CDerivedStats& oldStats, CDerivedStats& stats);
+
+// Scrolls the character can still write into the spellbook are tinted green.
+
+void SetTintScrolls(bool enabled);
+// After the item is drawn at x, y, for an item the character can use.
+void TintLearnableScroll(CGameSprite* pSprite, CItem* pItem, INT x, INT y, const CRect& rClip, BOOL bDoubleSize);
+
+} // namespace iwd2ee
+
+#endif // IWD2R_IWD2EE
+
+#endif // IWD2EEUI_H_

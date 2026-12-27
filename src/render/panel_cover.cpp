@@ -8,6 +8,7 @@
 #include "ScreenLayout.h"
 #include "platform/ddraw_shim.h"
 #include "render/text_capture.h"
+#include "render/ui_art.h"
 
 namespace render::panel_cover {
 
@@ -40,6 +41,7 @@ Cover::Cover(CVidMode* pVidMode, int nSurface)
     , m_nSurface(nSurface)
 {
     const iwd2r::WorldPanels world = iwd2r::CurrentWorldPanels();
+    render::ui_art::AreaBegins(world.panels);
     if (world.panels.right <= world.panels.left) {
         return;
     }
@@ -52,6 +54,7 @@ Cover::Cover(CVidMode* pVidMode, int nSurface)
 
 Cover::~Cover()
 {
+    render::ui_art::AreaEnds();
     if (m_kept.empty()) {
         return;
     }

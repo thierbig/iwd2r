@@ -303,6 +303,11 @@ def main(argv=None):
     return 1 if failed or not cases else 0
 
 
+def on_game_thread(expr):
+    """A line that starts with @ says itself what it is for."""
+    return expr if expr.startswith('@') else '@async ' + expr
+
+
 def play(args, table, save, cases):
     """One run of the engine: how many things were wrong."""
     scenario, evals = LOAD, ['%s @async IEex_IsGamePaused()' % c for c in
@@ -316,11 +321,11 @@ def play(args, table, save, cases):
                 i, who(n), lua({'opcode': 0, 'target': 2, 'timing': 0,
                                 'parent_resource': 'IWD2RTS0'})))
         for e in c.get('before', []):
-            evals.append('s%d @async %s' % (i, e))
-        evals.append('b%d @async %s' % (i, apply(c) if 'effect' in c
-                                        or not c.get('call') else c['call']))
+            evals.append('s%d %s' % (i, on_game_thread(e)))
+        evals.append('b%d %s' % (i, on_game_thread(
+            apply(c) if 'effect' in c or not c.get('call') else c['call'])))
         for e in [x for x, _ in c.get('lua', [])] + c.get('after', []):
-            evals.append('a%d @async %s' % (i, e))
+            evals.append('a%d %s' % (i, on_game_thread(e)))
         scenario += 'checkpoint s%d\nwait %d\ncheckpoint b%d\nwait %d\n%s' \
             'checkpoint a%d\nwait %d\n' % (
                 i, c.get('settle', 4), i, c.get('wait', 12),
@@ -352,7 +357,7 @@ def play(args, table, save, cases):
             wrong, known = compare(c, table, before, after)
             for expr, want in c.get('lua', []):
                 said = [x[len(prefix):] for x in lines if x.startswith(
-                    '%sa%d: @async %s = ' % (prefix, i, expr))]
+                    '%sa%d: %s = ' % (prefix, i, on_game_thread(expr)))]
                 got = said[0].rpartition(' = ')[2].strip() if said else None
                 if got != want:
                     wrong.append('%s is %s, wanted %s' % (expr, got, want))
@@ -383,9 +388,13 @@ def play(args, table, save, cases):
         if line.startswith(prefix) and ' ERROR ' in line:
             print('WRONG  ' + line)
             failed += 1
+    failing = {x for c in cases for x in c.get('fails', [])}
     with open(os.path.join(out, 'gaps.jsonl')) as f:
         for line in f:
             e = json.loads(line)
+            if e['kind'] in ('lua-error', 'lua-syntax') and e['key'] in failing:
+                failing.discard(e['key'])
+                continue
             if (e['kind'] == 'lua-error'
                     and e['key'].split(':')[0] in LUA_BUGS):
                 continue
@@ -396,6 +405,9 @@ def play(args, table, save, cases):
                 print('WRONG  %s x%d: %s | %s | %s' % (
                     e['kind'], e['count'], e['key'], e['detail'][:400], e['site']))
                 failed += 1
+    for key in failing:
+        print('WRONG  no error was logged for %s' % key)
+        failed += 1
     print('run in %s' % out)
     return failed
 

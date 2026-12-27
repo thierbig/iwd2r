@@ -68,6 +68,12 @@ The launcher (`launcher/`, built only with `-DIWD2R_LAUNCHER=ON`) draws its wind
 
 It uses the same typefaces as the scalable text above.
 
+It verifies the signature (Ed25519) of our releases with Monocypher. The game itself doesn't use it.
+
+| Our files | From | Licence |
+|---|---|---|
+| `third_party/monocypher/` | Monocypher 4.0.2, [monocypher.org](https://monocypher.org/) (`monocypher-4.0.2.tar.gz`, SHA-512 bf275d4c53ff94af6cdc723a4e002e9f080f4d1436c86c76bb37870b34807f1d7b32331d8ff8a1aeb369e946f3769021e03e63efac25b82efc5abf54dc084714; the same files as tag 4.0.2 of [LoupVaillant/Monocypher](https://github.com/LoupVaillant/Monocypher)): `monocypher` and the optional `monocypher-ed25519`, unmodified | BSD-2-Clause or CC0-1.0; Copyright (c) 2017-2023 Loup Vaillant, (c) 2017-2019 Michael Savage, (c) 2017-2023 Fabio Scotoni; the text is in `third_party/monocypher/LICENCE.md` |
+
 ## Recovered engine code from the WSO fork
 
 Engine functions recovered by the parallel effort at [WillScarlettOhara/iwd2-re](https://github.com/WillScarlettOhara/iwd2-re) (the WSO fork) are imported behind the evidence gate, per function or as whole files where we lack the file; [docs/wso/README.md](wso/README.md) describes the project and the import rules. Each import commit marks the functions it brings with the trailer:
@@ -153,9 +159,9 @@ iwd2r is adding support for [Icewind Dale II: Enhanced Edition](https://github.c
 
 **Ownership confirmed.** The 1 Pixel Productions art and animations, the translations, and the WeiDU functions by kjeron and CamDawg: ownership confirmed by Bubb for the team, 2026-12-17, so the grant covers them. The portrait and menu art are the team's as well and fall under the same grant to use everything (confirmed to the owner, 2026-12-18). None of them is in iwd2r yet; the import so far is Lua only.
 
-**Distribution.** iwd2r never hosts or bundles IWD2EE. The planned install wizard downloads it from RedChimera's own release, shows that it comes from there and credits the team, and links to [their page](https://github.com/RedChimera/IWD2EE); players can also install it by hand from that page. The 46 Lua files above are the source iwd2r's IWD2EE build runs, kept in the repository under the grant.
+**Distribution.** iwd2r never hosts or bundles IWD2EE. The launcher ([launcher/README.md](../launcher/README.md)) downloads it from RedChimera's own release, shows that it comes from there and credits the team, and links to [their page](https://github.com/RedChimera/IWD2EE); players can also install it by hand from that page. The 46 Lua files above are the source iwd2r's IWD2EE build runs, kept in the repository under the grant.
 
-**Planned, not in the tree:** [WeiDU](https://github.com/WeiDUorg/weidu) (GPL), which the wizard will download from its own releases rather than ship.
+**Used, not in the tree:** [WeiDU](https://github.com/WeiDUorg/weidu) 251 (GPL), IWD2EE's installer. The launcher downloads it from its own releases, names it on screen and runs it as a separate program; iwd2r doesn't ship it.
 
 **Not covered, never redistributed:** altered vanilla game files, that is every IWD2EE resource (ITM, SPL, BCS, BAM, 2DA, CRE, ...) that carries the original game's data under one of the game's own resource names. The player's own copy of the game supplies them; any IWD2EE change to them is applied on the player's machine.
 

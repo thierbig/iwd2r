@@ -2,9 +2,15 @@
 // the game, settings, the crash report. No window: the window and the
 // unattended runs call this.
 //
-//   versions/1.0.3/      the game program, one folder per version
+//   versions/1.0.3/      the game program, one folder per version; two are
+//                        kept. A released one has its signed list of files
+//   versions/1.0.4.new/  the next one until every file in it is checked
 //   games/vanilla/       the copy of the player's game
 //   games/vanilla.files  what was copied, with sizes and hashes
+//   games/iwd2ee/        a second copy with IWD2EE installed
+//   games/iwd2ee.new/    that copy while it is made; it gets its name when
+//                        everything in it is right
+//   downloads/           IWD2EE and its installer, as fetched from their pages
 //   logs/, reports/      what the game printed, saved crash reports
 //   settings.json        the choices made
 //   state.json           how far the installation is, the last run
@@ -12,8 +18,10 @@
 
 #include "launcher/core/copy.h"
 #include "launcher/core/game_check.h"
+#include "launcher/core/iwd2ee.h"
 #include "launcher/core/job.h"
 #include "launcher/core/lock.h"
+#include "launcher/core/release.h"
 #include "launcher/core/result.h"
 #include "launcher/core/settings.h"
 #include "launcher/core/system.h"
@@ -21,6 +29,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace launcher {
 
@@ -28,7 +37,14 @@ enum class CopyState { None,
     Unfinished,
     Ready };
 
+// The games the launcher keeps, each in a folder of its own.
+enum class Game { Vanilla,
+    Iwd2ee };
+constexpr Game kGames[] = { Game::Vanilla, Game::Iwd2ee };
+const char* GameName(Game game); // "the original game", "IWD2EE"
+
 struct InstallRequest {
+    Game game = Game::Vanilla;
     std::string source; // the player's game, UTF-8
     bool withSaves = false;
     bool allowMods = false; // the player knows it has mods
@@ -36,9 +52,15 @@ struct InstallRequest {
     // A new copy takes the game's own auto-pause from the player's INI
     // unless the player chose some.
     bool keepPause = true;
+    // IWD2EE's parts; none for the recommended ones. A game that has IWD2EE
+    // already is copied as it is instead, and nothing is downloaded.
+    std::vector<int> parts;
+    // Makes a finished IWD2EE copy anew. Saves, characters and settings stay.
+    bool again = false;
 };
 
 struct LastRun {
+    Game game = Game::Vanilla;
     std::string started; // TimeStamp(); empty when the game never ran
     std::string log; // UTF-8 path
     int exitCode = 0;
@@ -57,12 +79,20 @@ public:
     Result Open();
 
     const stdfs::path& Root() const { return m_root; }
-    stdfs::path GameFolder() const { return m_root / "games" / "vanilla"; }
+    stdfs::path GameFolder(Game game = Game::Vanilla) const;
 
-    CopyState State() const { return m_state; }
-    const std::string& Source() const { return m_source; }
-    bool WithSaves() const { return m_withSaves; }
-    bool Modded() const { return m_modded; }
+    CopyState State(Game game = Game::Vanilla) const;
+    bool Ready(Game game) const { return State(game) == CopyState::Ready; }
+    const std::string& Source(Game game = Game::Vanilla) const;
+    bool WithSaves() const { return Of(Game::Vanilla).withSaves; }
+    bool Modded() const { return Of(Game::Vanilla).modded; }
+    // The parts asked for: of the unfinished IWD2EE copy, or of the finished
+    // one. Empty for a copy that had IWD2EE already.
+    const std::vector<int>& Parts() const;
+    // IWD2EE's new copy was begun and isn't in its place yet.
+    bool Unfinished() const { return m_stage != Stage::None; }
+    // The game played last, if it is ready; else one that is.
+    Game Played() const;
     const LastRun& Last() const { return m_last; }
 
     // The program to add to versions/ when it differs from what is there: the
@@ -72,27 +102,96 @@ public:
     // The version Play starts, or nothing.
     std::optional<InstalledVersion> PlayedVersion() const;
 
-    // The saved choices, with what the game's INI says now on top.
+    // Where new versions come from; the tests have their own.
+    void SetReleases(const ReleaseSource& source) { m_releases = source; }
+    const ReleaseSource& Releases() const { return m_releases; }
+    // False until there is a key: the first release brings it.
+    bool HasReleases() const { return !m_releases.key.empty(); }
+    // Asks for the newest release. NoUpdate when it isn't newer than what is
+    // installed. It changes nothing, so it can run beside everything else
+    // but Open and Update.
+    Result LookForUpdate(Job& job, Release& release) const;
+    // Fetches this release into a folder of its own, checks it and only then
+    // plays it from now on. Never while a game runs.
+    Result Update(const Release& release, Job& job);
+    // The other version that is kept: the one before the last change.
+    std::optional<InstalledVersion> OtherVersion() const;
+    // Whether the played version is as it was released: Damaged otherwise. It
+    // can be had again with LookForUpdate and Update.
+    Result CheckProgram(Job& job) const;
+    // Whether saves made with the played version may not load in the other
+    // one: it is older and the save format changed between them.
+    bool SavesMayNotLoad() const;
+    // Plays the other version from now on.
+    Result SwitchVersion(Job& job);
+
+    // Whether the version Play would start can play IWD2EE.
+    bool CanPlayIwd2ee() const;
+    // Where IWD2EE and WeiDU come from; the tests have their own.
+    void SetSources(const Iwd2eeSources& sources) { m_sources = sources; }
+    const Iwd2eeSources& Sources() const { return m_sources; }
+    // Fetches both and reads what IWD2EE's parts are called.
+    Result PartNames(Job& job, std::vector<PartName>& names);
+
+    // The saved choices, with what the INI of the game played last says now
+    // on top. Saving them writes them to every game.
     Settings CurrentSettings() const;
     Result SaveSettings(const Settings& settings);
 
     // Copies the game, or goes on with an unfinished copy. On a finished one
-    // it only adds what is missing.
+    // it only adds what is missing. IWD2EE is copied, fetched, installed and
+    // checked in a folder of its own first.
     Result Install(const InstallRequest& request, Job& job);
-    Result Repair(Job& job, RepairReport& report);
+    Result Repair(Job& job, RepairReport& report, Game game = Game::Vanilla);
     // Starts the game and waits until it has ended.
-    Result Play(Job& job);
+    Result Play(Job& job, Game game = Game::Vanilla);
 
     // Writes the last run's report to reports/ and says where.
     Result SaveReport(std::string& path);
     void CrashSeen();
 
 private:
-    stdfs::path ListFile() const { return m_root / "games" / "vanilla.files"; }
-    stdfs::path IniPath() const;
-    Result WriteIni(const Settings& settings) const;
-    Result TakeGameLock(FileLock& lock) const;
+    // What is known about one game's copy.
+    struct Copy {
+        CopyState state = CopyState::None;
+        std::string source;
+        bool withSaves = false;
+        bool modded = false;
+        std::vector<int> parts; // of IWD2EE
+    };
+    // How far the folder iwd2ee.new is.
+    enum class Stage { None,
+        Copying, // can go on after an interruption
+        Installing, // half changed: of no more use
+        Finished }; // only needs its name
+
+    const Copy& Of(Game game) const { return game == Game::Vanilla ? m_vanilla : m_iwd2ee; }
+    stdfs::path ListFile(Game game) const;
+    stdfs::path StagingFolder() const;
+    stdfs::path StagingList() const;
+    // folder is the game's, or iwd2ee.new; name is what it is called below games/.
+    Result WriteIni(const stdfs::path& folder, const std::string& name, const Settings& settings) const;
+    Result TakeGameLock(FileLock& lock, Game game) const;
+    // What AddProgram does with the program that came with the launcher.
+    enum class Bundled { Ignored, // a newer one or a released one is there
+        Refreshed, // the same version, perhaps built anew
+        Added }; // newer than all others
+    Bundled BundledUse() const;
     Result AddProgram();
+    // Whether a released version is as it was released. A version that came
+    // with the launcher has no list to compare with.
+    Result CheckVersion(const InstalledVersion& version, Release& release, Job* job = nullptr) const;
+    int SaveFormat(const InstalledVersion& version) const;
+    // Only the played version and the one before it stay.
+    void DropOldVersions() const;
+    Result InstallVanilla(const GameReport& report, const InstallRequest& request, Job& job);
+    Result InstallIwd2ee(const GameReport& report, const InstallRequest& request, Job& job);
+    Result FillStaging(const InstallRequest& request, const FileLock& lock, Job& job);
+    Result KeepPlayersFiles();
+    // Gives iwd2ee.new its name; also after an interruption in the middle.
+    Result PutInPlace();
+    static Json CopyToJson(const Copy& copy);
+    static Copy CopyFromJson(const Json& json);
     bool SaveState() const;
     void ReadState();
     void DropOldLogs() const;
@@ -103,11 +202,15 @@ private:
     stdfs::path m_bundled;
     ScreenSize m_desktop;
 
-    CopyState m_state = CopyState::None;
-    std::string m_source;
-    bool m_withSaves = false;
-    bool m_modded = false;
+    Iwd2eeSources m_sources = PinnedSources();
+    ReleaseSource m_releases = OurReleases();
+
+    Copy m_vanilla;
+    Copy m_iwd2ee;
+    Copy m_staging;
+    Stage m_stage = Stage::None;
     std::string m_version;
+    std::string m_versionBefore;
     LastRun m_last;
     Json m_settings = Json::Object();
 };

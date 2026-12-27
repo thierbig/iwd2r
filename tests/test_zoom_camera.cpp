@@ -98,11 +98,12 @@ TEST_CASE("zoom camera: the ease starts and ends at its zooms", "[zoom]")
     }
 }
 
-TEST_CASE("zoom camera: the whole map ends zooming out", "[zoom]")
+TEST_CASE("zoom camera: zooming out ends where the map fills the view", "[zoom]")
 {
-    CHECK(camera::WholeMap(kWide, { 720, 360, 1440, false }) == Approx(1.0 / 3));
-    CHECK(camera::WholeMap({ 1280, 640, 1600, true }, { 720, 360, 1440, false }) == 0.5);
-    CHECK(camera::WholeMap({ 1280, 640, 1000, true }, { 720, 360, 700, false }) == 1);
+    CHECK(camera::FullView(kWide, { 720, 360, 1440, false }) == 0.5);
+    CHECK(camera::FullView({ 1280, 640, 1600, true }, { 720, 360, 1440, false }) == 0.8);
+    CHECK(camera::FullView({ 1280, 640, 5120, true }, { 720, 360, 2880, false }) == 0.25);
+    CHECK(camera::FullView({ 1280, 640, 1000, true }, { 720, 360, 1440, false }) == 1);
 }
 
 TEST_CASE("zoom option: the texts and their limits", "[zoom]")

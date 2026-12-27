@@ -27,6 +27,10 @@ build = object_case(0x24, args=(), fixture=fixture)
 
 SETS = {
     'base': dict(au=1000, mem={4: b'\x39\x05\x00\x00'}),
-    'pointer': dict(au=1000, mem={4: b'\x00\x00\x00\x00'}),
+    # The palette pointer below 2 GB, as every address of the exe.
+    'pointer': dict(au=1000, mem={4: b'\x00\x00\x00\x00',
+                                  8: b'\x40\x71\x7B\x02'}),
+    # The highest address a program without LARGE_ADDRESS_AWARE can have.
+    'top': dict(au=1000, mem={4: b'\xFF\xFF\xFE\x7F'}),
     'wraps': dict(au=0xFFFFFFF0, mem={4: b'\x20\x00\x00\x00'}),
 }

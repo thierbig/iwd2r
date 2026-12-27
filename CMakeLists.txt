@@ -27,6 +27,23 @@ endif()
 # The launcher (launcher/): the program that installs, starts and updates the
 # game for players. It needs Dear ImGui, which nothing else uses.
 option(IWD2R_LAUNCHER "Build the launcher" OFF)
+if(IWD2R_LAUNCHER)
+    # A build with the launcher goes to players. Their PC may not have
+    # Microsoft's runtime DLLs, so both programs carry the runtime in them.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
+# The program's icon and version information (platform/windows/), which
+# Windows shows in Explorer and the task bar. The target's name is also the
+# icon's. The engine asks for neither (platform/win32_stubs.cpp).
+function(iwd2r_windows_resources name description)
+    if(WIN32)
+        set(file "${CMAKE_CURRENT_BINARY_DIR}/${name}.rc")
+        configure_file("${PROJECT_SOURCE_DIR}/platform/windows/program.rc.in" "${file}" @ONLY)
+        set_property(SOURCE "${file}" APPEND PROPERTY OBJECT_DEPENDS "${PROJECT_SOURCE_DIR}/platform/windows/${name}.ico")
+        target_sources(${name} PRIVATE "${file}")
+    endif()
+endfunction()
 
 function(iwd2r_strict_warnings target)
     if(MSVC)
@@ -137,6 +154,7 @@ if(MSVC)
     target_link_options(iwd2r PRIVATE /MAP)
 endif()
 iwd2r_strict_warnings(iwd2r)
+iwd2r_windows_resources(iwd2r "iwd2r, the game")
 add_subdirectory(oracle)
 add_subdirectory(tests)
 
@@ -149,7 +167,16 @@ if(IWD2R_IWD2EE)
     # program made of it links the runtime.
     target_sources(iwd2r_engine PRIVATE "${PROJECT_SOURCE_DIR}/ieex/engine_dump.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/engine_host.cpp"
-        "${PROJECT_SOURCE_DIR}/ieex/engine_rules.cpp")
+        "${PROJECT_SOURCE_DIR}/ieex/engine_rules.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/engine_script.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_common.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_levelup.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_quickloot.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_scrolls.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_input.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_keys.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_reform.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_spellinfo.cpp")
     target_link_libraries(iwd2r_engine PRIVATE iwd2r_luajit)
     target_link_libraries(iwd2r PRIVATE iwd2r_ieex)
     target_link_libraries(iwd2r_tests PRIVATE iwd2r_ieex)

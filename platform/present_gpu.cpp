@@ -123,6 +123,17 @@ namespace {
         RegionUniforms u;
     };
 
+    // An overlay the output's size, kept while its version stays.
+    struct Sheet {
+        SDL_GPUTexture* texture = nullptr;
+        int width = 0;
+        int height = 0;
+        SDL_GPUTransferBuffer* upload = nullptr;
+        Uint32 uploadSize = 0;
+        uint64_t version = 0;
+        bool pending = false; // drawn with this frame
+    };
+
     // The SDL3 GPU presenter: the frame is uploaded into a sampled texture,
     // each region is drawn as a viewport-sized triangle with its filter's
     // pipeline into a render target the output's size, and the target is
@@ -189,16 +200,13 @@ namespace {
                 SDL_ReleaseGPUTexture(device_, target_);
             if (easu_)
                 SDL_ReleaseGPUTexture(device_, easu_);
-            if (overlay_)
-                SDL_ReleaseGPUTexture(device_, overlay_);
-            if (overlayUpload_)
-                SDL_ReleaseGPUTransferBuffer(device_, overlayUpload_);
-            overlay_ = nullptr;
-            overlayUpload_ = nullptr;
-            overlayUploadSize_ = 0;
-            overlayW_ = overlayH_ = 0;
-            overlayVersion_ = 0;
-            overlayPending_ = false;
+            for (Sheet* const s : { &ui_, &text_ }) {
+                if (s->texture)
+                    SDL_ReleaseGPUTexture(device_, s->texture);
+                if (s->upload)
+                    SDL_ReleaseGPUTransferBuffer(device_, s->upload);
+                *s = {};
+            }
             if (upload_)
                 SDL_ReleaseGPUTransferBuffer(device_, upload_);
             if (world_)
@@ -231,7 +239,7 @@ namespace {
             swapchain_ = nullptr;
             uploaded_ = false;
             worldW_ = worldH_ = 0;
-            overlayPending_ = false;
+            ui_.pending = text_.pending = false;
             draws_.clear();
             const testing::GpuFault fault = testing::TakeAcquireFault();
             if (fault == testing::GpuFault::Acquire || fault == testing::GpuFault::AcquireOnce)
@@ -413,28 +421,31 @@ namespace {
 
         // The overlay: an output-sized texture, updated where it changed,
         // drawn by EndFrame after the regions with the blending pipeline.
-        void DrawText(const text::Overlay& overlay) override
+        void DrawText(const text::Overlay& overlay) override { Take(text_, overlay); }
+        void DrawUi(const text::Overlay& overlay) override { Take(ui_, overlay); }
+
+        void Take(Sheet& s, const text::Overlay& overlay)
         {
             if (!cmd_ || overlay.width != outW_ || overlay.height != outH_ || overlay.width <= 0)
                 return;
-            if (!overlay_ || overlayW_ != overlay.width || overlayH_ != overlay.height) {
-                if (!EnsureTexture(overlay_, overlayW_, overlayH_, overlay.width, overlay.height, SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
-                    Lose("no text overlay texture");
+            if (!s.texture || s.width != overlay.width || s.height != overlay.height) {
+                if (!EnsureTexture(s.texture, s.width, s.height, overlay.width, overlay.height, SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
+                    Lose("no overlay texture");
                     return;
                 }
-                overlayVersion_ = 0;
+                s.version = 0;
             }
-            if (overlayVersion_ != overlay.version) {
+            if (s.version != overlay.version) {
                 RECT r = { 0, 0, overlay.width, overlay.height };
-                if (overlayVersion_ + 1 == overlay.version)
+                if (s.version + 1 == overlay.version)
                     r = overlay.dirty;
                 const int w = static_cast<int>(r.right - r.left);
                 const int h = static_cast<int>(r.bottom - r.top);
-                if (w > 0 && h > 0 && !UploadOverlay(overlay, r))
+                if (w > 0 && h > 0 && !UploadOverlay(s, overlay, r))
                     return;
-                overlayVersion_ = overlay.version;
+                s.version = overlay.version;
             }
-            overlayPending_ = !overlay.empty;
+            s.pending = !overlay.empty;
         }
 
         void EndFrame() override
@@ -448,9 +459,11 @@ namespace {
             for (const Draw& d : draws_)
                 Issue(d);
             draws_.clear();
-            if (overlayPending_)
-                IssueOverlay();
-            overlayPending_ = false;
+            for (Sheet* const s : { &ui_, &text_ }) {
+                if (s->pending)
+                    IssueOverlay(*s);
+                s->pending = false;
+            }
             SDL_EndGPURenderPass(pass_);
             pass_ = nullptr;
             if (swapchain_) {
@@ -738,41 +751,41 @@ namespace {
             return true;
         }
 
-        bool UploadOverlay(const text::Overlay& overlay, const RECT& r)
+        bool UploadOverlay(Sheet& s, const text::Overlay& overlay, const RECT& r)
         {
             const Uint32 w = static_cast<Uint32>(r.right - r.left);
             const Uint32 h = static_cast<Uint32>(r.bottom - r.top);
             const Uint32 bytes = w * h * 4u;
-            if (!overlayUpload_ || overlayUploadSize_ < bytes) {
-                if (overlayUpload_)
-                    SDL_ReleaseGPUTransferBuffer(device_, overlayUpload_);
+            if (!s.upload || s.uploadSize < bytes) {
+                if (s.upload)
+                    SDL_ReleaseGPUTransferBuffer(device_, s.upload);
                 SDL_GPUTransferBufferCreateInfo info = {};
                 info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
                 info.size = bytes;
-                overlayUpload_ = SDL_CreateGPUTransferBuffer(device_, &info);
-                overlayUploadSize_ = overlayUpload_ ? bytes : 0;
-                if (!overlayUpload_) {
-                    Lose("no text overlay transfer buffer");
+                s.upload = SDL_CreateGPUTransferBuffer(device_, &info);
+                s.uploadSize = s.upload ? bytes : 0;
+                if (!s.upload) {
+                    Lose("no overlay transfer buffer");
                     return false;
                 }
             }
-            uint8_t* dst = static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(device_, overlayUpload_, true));
+            uint8_t* dst = static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(device_, s.upload, true));
             if (!dst) {
-                Lose("cannot map the text overlay transfer buffer");
+                Lose("cannot map the overlay transfer buffer");
                 return false;
             }
             for (Uint32 y = 0; y < h; y++) {
                 const uint32_t* src = overlay.pixels.data() + static_cast<size_t>(r.top + static_cast<LONG>(y)) * static_cast<size_t>(overlay.width) + static_cast<size_t>(r.left);
                 std::memcpy(dst + static_cast<size_t>(y) * w * 4u, src, static_cast<size_t>(w) * 4u);
             }
-            SDL_UnmapGPUTransferBuffer(device_, overlayUpload_);
+            SDL_UnmapGPUTransferBuffer(device_, s.upload);
             SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd_);
             SDL_GPUTextureTransferInfo from = {};
-            from.transfer_buffer = overlayUpload_;
+            from.transfer_buffer = s.upload;
             from.pixels_per_row = w;
             from.rows_per_layer = h;
             SDL_GPUTextureRegion to = {};
-            to.texture = overlay_;
+            to.texture = s.texture;
             to.x = static_cast<Uint32>(r.left);
             to.y = static_cast<Uint32>(r.top);
             to.w = w;
@@ -791,7 +804,7 @@ namespace {
             return true;
         }
 
-        void IssueOverlay()
+        void IssueOverlay(const Sheet& s)
         {
             const SDL_GPUViewport viewport = { 0.0f, 0.0f, static_cast<float>(outW_), static_cast<float>(outH_), 0.0f, 1.0f };
             const SDL_Rect scissor = { 0, 0, outW_, outH_ };
@@ -799,7 +812,7 @@ namespace {
             SDL_SetGPUViewport(pass_, &viewport);
             SDL_SetGPUScissor(pass_, &scissor);
             SDL_GPUTextureSamplerBinding binding = {};
-            binding.texture = overlay_;
+            binding.texture = s.texture;
             binding.sampler = samplers_[0];
             SDL_BindGPUFragmentSamplers(pass_, 0, &binding, 1);
             SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
@@ -957,14 +970,8 @@ namespace {
         int easuW_ = 0;
         int easuH_ = 0;
         std::vector<Draw> draws_;
-        // The scalable text overlay (DrawText).
-        SDL_GPUTexture* overlay_ = nullptr;
-        int overlayW_ = 0;
-        int overlayH_ = 0;
-        SDL_GPUTransferBuffer* overlayUpload_ = nullptr;
-        Uint32 overlayUploadSize_ = 0;
-        uint64_t overlayVersion_ = 0;
-        bool overlayPending_ = false;
+        Sheet ui_; // DrawUi
+        Sheet text_; // DrawText
         // The frame being recorded.
         SDL_GPUCommandBuffer* cmd_ = nullptr;
         SDL_GPUTexture* swapchain_ = nullptr;
