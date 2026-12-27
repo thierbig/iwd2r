@@ -293,6 +293,13 @@ TEST_CASE("a new object where a deleted one was has its own address and class")
     CHECK(r.vas().object_at<CMessagePartyGold>(b) == third);
     CHECK(r.vas().read32(b + 4) == static_cast<Addr>(third->m_targetId));
     CHECK(r.log().count("object-overrun") == 0);
+
+    // The last byte of an object, read as a dword, is no access past its end.
+    const std::uint32_t size = find_class_type(typeid(*third))->w32_size;
+    r.vas().read32(b + size - 1);
+    CHECK(r.log().count("object-overrun") == 0);
+    r.vas().read32(b + size);
+    CHECK(r.log().count("object-overrun") > 0);
     third->~CMessage();
 }
 

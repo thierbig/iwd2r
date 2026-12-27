@@ -1135,7 +1135,10 @@ bool Vas::object_byte(Region& r, std::uint32_t off, std::uint8_t* rd, const std:
     const std::uint32_t idx = off / r.cls->w32_size;
     if (idx >= r.count) {
         // the room a view keeps for a derived class
-        log_.note("object-overrun", r.cls->name, "access past the object's end; reads zero", site ? site() : "");
+        // (IEex_ReadByte of an object's last byte: the other three of its
+        // dword are nobody's.)
+        if (wr || off >= std::uint64_t(r.count) * r.cls->w32_size + 3)
+            log_.note("object-overrun", r.cls->name, "access past the object's end; reads zero", site ? site() : "");
         if (rd)
             *rd = 0;
         return false;
