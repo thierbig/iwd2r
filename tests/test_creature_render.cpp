@@ -33,6 +33,7 @@
 #include "render_surfaces.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -1869,6 +1870,17 @@ TEST_CASE("creature render: the circles are smooth beside a frame that did not c
         const render::world_zoom::Frame frame(pArea, scope.VidMode());
         const CRect rScreen = scope.ToScreen(CRect(pos.x, pos.y, pos.x + 1, pos.y + 1));
         scope.VidMode()->DrawEllipse(rScreen.TopLeft(), CSize(nEllipse, nEllipse * 3 / 4), pInfinity->rViewPort, RGB(0, 255, 0));
+        CVIDMODE_RECTICLE_DESCRIPTION desc = {};
+        desc.ptCenter = CPoint(rScreen.left + 90, rScreen.top);
+        desc.xAxis = 24;
+        desc.yAxis = 18;
+        desc.piePieceXOffset = 8;
+        desc.piePieceYOffset = 6;
+        desc.piePiecePtXOffset = 22;
+        desc.piePiecePtYOffset = 16;
+        desc.xGap = 4;
+        desc.yGap = 2;
+        scope.VidMode()->DrawRecticle(desc, pInfinity->rViewPort, RGB(255, 0, 0));
         POINT aLine[] = { { rScreen.left - 30, rScreen.top - 40 }, { rScreen.left + 25, rScreen.top - 60 } };
         CRect rClip(pInfinity->rViewPort);
         scope.VidMode()->PolyLine(CVIDINF_SURFACE_BACK, rClip, aLine, 2, RGB(255, 255, 0), 3);
@@ -1893,6 +1905,29 @@ TEST_CASE("creature render: the circles are smooth beside a frame that did not c
     for (const uint32_t p : layer.Result().pixels) {
         const uint32_t g = p >> 8 & 0xFF;
         halves += p != 0 && g > 0x50 && g < 0xE0;
+    }
+    // The box around what is about as red or green, in the frame's pixels.
+    const auto box = [](const auto& picture, int nWidth, uint32_t rgb, double scale) {
+        std::array<double, 4> r { 1e9, 1e9, -1e9, -1e9 };
+        for (size_t i = 0; i < picture.size(); i++) {
+            bool near = true;
+            for (int shift = 0; shift < 24; shift += 8)
+                near = near && std::abs(static_cast<int>(picture[i] >> shift & 0xFF) - static_cast<int>(rgb >> shift & 0xFF)) < 0x50;
+            if (near) {
+                const double x = static_cast<double>(i % static_cast<size_t>(nWidth)) / scale;
+                const double y = static_cast<double>(i / static_cast<size_t>(nWidth)) / scale;
+                r = { std::min(r[0], x), std::min(r[1], y), std::max(r[2], x + 1 / scale), std::max(r[3], y + 1 / scale) };
+            }
+        }
+        return r;
+    };
+    for (const uint32_t rgb : { 0x0000FF00u, 0x00FF0000u }) {
+        const std::array<double, 4> engine = box(on, width, rgb, 1);
+        const std::array<double, 4> smooth = box(layer.Result().pixels, width * 2, rgb, 2);
+        for (size_t i = 0; i < 4; i++) {
+            INFO(rgb << " side " << i << ": " << engine[i] << " " << smooth[i]);
+            CHECK(std::abs(engine[i] - smooth[i]) <= 0.5);
+        }
     }
     sprites::SetEnabled(false);
     layer.BeginFrame();

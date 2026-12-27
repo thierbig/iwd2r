@@ -28,6 +28,10 @@ namespace {
 
     line::Point Middle(LONG x, LONG y) { return { static_cast<double>(x) + 0.5, static_cast<double>(y) + 0.5 }; }
 
+    // CVidMode::DrawEllipse and DrawRecticle lock a box that starts a pixel
+    // before the shape and draw it from the box's corner: a pixel up and left.
+    line::Point MiddleUpLeft(POINT centre) { return Middle(centre.x - 1, centre.y - 1); }
+
     bool IsEmpty(const RECT& r) { return r.right <= r.left || r.bottom <= r.top; }
 
     // Copies part of the surface to pixels, or back.
@@ -270,7 +274,7 @@ bool Scope::DrawEllipse(POINT centre, SIZE axes, COLORREF rgbColor)
         return false;
     }
     line::Path path;
-    line::AddLines(line::Arc(Middle(centre.x, centre.y), axes.cx, axes.cy, 0, 2 * std::acos(-1.0)), false, &path);
+    line::AddLines(line::Arc(MiddleUpLeft(centre), axes.cx, axes.cy, 0, 2 * std::acos(-1.0)), false, &path);
     const CRect rClip(m_clip);
     return Smooth(path, 1, rClip, rgbColor, [&](CVidMode* pVidMode) { pVidMode->DrawEllipse(CPoint(centre), CSize(axes), rClip, rgbColor); });
 }
@@ -409,7 +413,7 @@ bool Scope::DrawRecticle(const CVIDMODE_RECTICLE_DESCRIPTION& desc, COLORREF rgb
     const double across = std::clamp((nAxisX * nAxisX / diagonal - 1 - desc.xGap) / nAxisX, 0.0, 1.0);
     const double down = std::clamp((nAxisY * nAxisY / diagonal - desc.yGap) / nAxisY, 0.0, 1.0);
     const double kQuarter = std::acos(0.0);
-    const line::Point centre = Middle(desc.ptCenter.x, desc.ptCenter.y);
+    const line::Point centre = MiddleUpLeft(desc.ptCenter);
     line::Path path;
     for (int nSide = 0; nSide < 4; nSide++) {
         const bool bBeside = nSide % 2 == 0; // right, below, left, above
