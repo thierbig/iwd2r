@@ -11,6 +11,7 @@
 #include <windows.h>
 #include <winhttp.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <string>
@@ -160,8 +161,11 @@ namespace {
                 return end;
             std::string block(64 * 1024, '\0');
             while (!job.Stopping()) {
+                // Only what is there: a read waits until its block is full.
+                DWORD there = 0;
                 DWORD got = 0;
-                if (!WinHttpReadData(request.get(), block.data(), static_cast<DWORD>(block.size()), &got))
+                if (!WinHttpQueryDataAvailable(request.get(), &there)
+                    || (there > 0 && !WinHttpReadData(request.get(), block.data(), std::min(there, static_cast<DWORD>(block.size())), &got)))
                     return failed();
                 if (got == 0) {
                     end.whole = true;
