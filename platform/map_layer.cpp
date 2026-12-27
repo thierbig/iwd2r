@@ -15,7 +15,6 @@ namespace platform::map_layer {
 namespace {
 
     const uint32_t kRgb = 0x00FFFFFF;
-    const uint32_t kNever = 0xFF000000; // no colour of a frame pixel (XRGB8888 & kRgb)
 
     std::atomic<bool> g_enabled { false };
     std::atomic<std::thread::id> g_thread; // the last to call SetEnabled
@@ -55,6 +54,18 @@ namespace {
         for (int i = 0; i <= count; i++)
             edges[static_cast<size_t>(i)] = std::clamp(static_cast<LONG>(std::lround(start + static_cast<float>(first + i) * step)), low, high);
         return edges;
+    }
+
+    // The bits from first up to, not including, end; at least one.
+    uint64_t Span(int first, int end) { return ~uint64_t { 0 } >> (64 - (end - first)) << first; }
+
+    // Whether have (XRGB8888, X ignored) holds the colours of want.
+    bool Same(const uint32_t* have, const uint32_t* want, size_t count)
+    {
+        uint32_t other = 0;
+        for (size_t i = 0; i < count; i++)
+            other |= (have[i] & kRgb) ^ want[i];
+        return other == 0;
     }
 
     // Averages side x side blocks of n x n pixels of from.
@@ -124,15 +135,12 @@ void Layer::BeginFrame(int frameW, int frameH, const Light& light)
     // Tiles the view left some frames ago.
     for (auto it = m_lit.begin(); it != m_lit.end();)
         it = m_frame - it->second.frame > 30 ? m_lit.erase(it) : std::next(it);
-    const size_t n = static_cast<size_t>(std::max(frameW, 0)) * static_cast<size_t>(std::max(frameH, 0));
-    if (m_w != frameW || m_h != frameH) {
-        m_w = std::max(frameW, 0);
-        m_h = std::max(frameH, 0);
-        m_ids.assign(n, uint16_t { 0 });
-        m_expected.assign(n, 0u);
-    } else {
-        std::fill(m_ids.begin(), m_ids.end(), uint16_t { 0 });
-    }
+    m_w = std::max(frameW, 0);
+    m_h = std::max(frameH, 0);
+    m_across = (m_w + area_pack::kTile - 1) / area_pack::kTile;
+    m_squares.resize(static_cast<size_t>(m_across) * static_cast<size_t>((m_h + area_pack::kTile - 1) / area_pack::kTile));
+    for (std::vector<uint16_t>& square : m_squares)
+        square.clear();
 }
 
 const std::vector<uint32_t>& Layer::LitPixels(Lit& lit) const
@@ -217,28 +225,55 @@ void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shar
     Lit* const lit = Entry(drawn, std::move(tile));
     if (lit == nullptr)
         return;
-    const uint16_t id = static_cast<uint16_t>(m_cells.size() + 1);
+    Cell cell { x, y, rect, lit, {} };
     const size_t count = static_cast<size_t>(rect.right - rect.left);
+    const int first = static_cast<int>(rect.left) - x;
+    const uint64_t all = Span(first, static_cast<int>(rect.right) - x);
     for (LONG fy = rect.top; fy < rect.bottom; fy++) {
-        const uint32_t* const have = frame + static_cast<size_t>(fy) * static_cast<size_t>(pitchPixels) + static_cast<size_t>(rect.left);
-        const uint32_t* const want = lit->drawn.data() + static_cast<size_t>(fy - y) * static_cast<size_t>(side) + static_cast<size_t>(rect.left - x);
-        const size_t row = static_cast<size_t>(fy) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left);
-        std::fill_n(m_ids.data() + row, count, id);
-        uint32_t* const expected = m_expected.data() + row;
-        for (size_t i = 0; i < count; i++)
-            expected[i] = (have[i] & kRgb) == want[i] ? want[i] : kNever;
+        const uint32_t* const have = frame + static_cast<ptrdiff_t>(fy) * pitchPixels + rect.left;
+        const uint32_t* const want = lit->drawn.data() + static_cast<size_t>(fy - y) * static_cast<size_t>(side) + static_cast<size_t>(first);
+        uint64_t left = all;
+        if (!Same(have, want, count)) {
+            for (size_t i = 0; i < count; i++) {
+                if ((have[i] & kRgb) != want[i])
+                    left &= ~(uint64_t { 1 } << (static_cast<size_t>(first) + i));
+            }
+        }
+        cell.left[static_cast<size_t>(fy - y)] = left;
     }
-    m_cells.push_back({ x, y, rect, lit });
+    const uint16_t id = static_cast<uint16_t>(m_cells.size());
+    for (LONG row = rect.top / side; row <= (rect.bottom - 1) / side; row++) {
+        for (LONG column = rect.left / side; column <= (rect.right - 1) / side; column++) {
+            std::vector<uint16_t>& square = m_squares[static_cast<size_t>(row) * static_cast<size_t>(m_across) + static_cast<size_t>(column)];
+            // A tile put over another one takes its place.
+            for (const uint16_t before : square) {
+                Cell& under = m_cells[before];
+                const RECT both = Cut(under.rect, rect);
+                for (LONG fy = both.top; fy < both.bottom && both.left < both.right; fy++)
+                    under.left[static_cast<size_t>(fy - under.y)] &= ~Span(static_cast<int>(both.left) - under.x, static_cast<int>(both.right) - under.x);
+            }
+            square.push_back(id);
+        }
+    }
+    m_cells.push_back(cell);
+}
+
+bool Layer::Cell::Shows(LONG fx, LONG fy, uint32_t colour) const
+{
+    const size_t row = static_cast<size_t>(fy - y);
+    const size_t column = static_cast<size_t>(fx - x);
+    return (left[row] >> column & 1) != 0 && lit->drawn[row * static_cast<size_t>(area_pack::kTile) + column] == colour;
 }
 
 bool Layer::Under(int fx, int fy, uint32_t colour, uint32_t* fine) const
 {
     if (m_cells.empty() || fx < 0 || fy < 0 || fx >= m_w || fy >= m_h)
         return false;
-    const size_t p = static_cast<size_t>(fy) * static_cast<size_t>(m_w) + static_cast<size_t>(fx);
-    if (m_ids[p] == 0 || m_expected[p] != (colour & kRgb))
+    const std::vector<uint16_t>& square = m_squares[static_cast<size_t>(fy / area_pack::kTile) * static_cast<size_t>(m_across) + static_cast<size_t>(fx / area_pack::kTile)];
+    const auto found = std::find_if(square.begin(), square.end(), [&](uint16_t id) { return Inside(m_cells[id].rect, fx, fy) && m_cells[id].Shows(fx, fy, colour & kRgb); });
+    if (found == square.end())
         return false;
-    const Cell& cell = m_cells[static_cast<size_t>(m_ids[p]) - 1];
+    const Cell& cell = m_cells[*found];
     const size_t f = static_cast<size_t>(m_factor);
     const size_t side = static_cast<size_t>(area_pack::kTile) * f;
     // At the widest views nothing else needs the whole tile under the light.
@@ -251,7 +286,7 @@ bool Layer::Under(int fx, int fy, uint32_t colour, uint32_t* fine) const
     return true;
 }
 
-void Layer::DrawCell(const Cell& cell, uint16_t id, const uint32_t* frame, int pitchPixels, const std::vector<text::Placement>& placements, const text::Placement& p, text::Overlay* out, RECT* drawn) const
+void Layer::DrawCell(const Cell& cell, const uint32_t* frame, int pitchPixels, const std::vector<text::Placement>& placements, const text::Placement& p, text::Overlay* out, RECT* drawn) const
 {
     const RECT rect = Cut(cell.rect, p.frame);
     if (IsEmpty(rect))
@@ -288,11 +323,10 @@ void Layer::DrawCell(const Cell& cell, uint16_t id, const uint32_t* frame, int p
             continue;
         const LONG fy = rect.top + row;
         const uint32_t* const have = frame + static_cast<size_t>(fy) * static_cast<size_t>(pitchPixels) + static_cast<size_t>(rect.left);
-        const size_t at = static_cast<size_t>(fy) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left);
         runs.clear();
         for (int i = 0; i < w; i++) {
             const size_t u = static_cast<size_t>(i);
-            if (m_ids[at + u] != id || (have[i] & kRgb) != m_expected[at + u])
+            if (!cell.Shows(rect.left + i, fy, have[i] & kRgb))
                 continue;
             if (panels && std::any_of(placements.begin(), placements.end(), [&](const text::Placement& q) { return q.ui && Inside(q.frame, rect.left + i, fy); }))
                 continue;
@@ -328,8 +362,8 @@ RECT Layer::Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels,
     for (const text::Placement& p : placements) {
         if (p.ui || p.sx <= 1.0f || p.sy <= 1.0f)
             continue;
-        for (size_t i = 0; i < m_cells.size(); i++)
-            DrawCell(m_cells[i], static_cast<uint16_t>(i + 1), frame, pitchPixels, placements, p, out, &drawn);
+        for (const Cell& cell : m_cells)
+            DrawCell(cell, frame, pitchPixels, placements, p, out, &drawn);
     }
     // A panel shown larger than in the frame covers more of the world.
     for (const text::Placement& q : placements) {
@@ -375,25 +409,19 @@ void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixe
         const size_t count = static_cast<size_t>(r.right - r.left);
         for (LONG y = r.top; y < r.bottom; y++) {
             const uint32_t* const have = pixels(r.left, y);
-            const uint32_t* const expected = m_expected.data() + static_cast<size_t>(y) * static_cast<size_t>(m_w) + static_cast<size_t>(r.left);
             const uint32_t* const from = lit.data() + static_cast<size_t>(y - cell.y) * d * side + static_cast<size_t>(r.left - cell.x) * d;
             uint32_t* const to = at(r.left, y);
             // Nearly always the whole row is the map's.
-            uint32_t other = 0;
-            for (size_t i = 0; i < count; i++)
-                other |= (have[i] & kRgb) ^ expected[i];
-            if (other == 0) {
+            const uint64_t span = Span(static_cast<int>(r.left) - cell.x, static_cast<int>(r.right) - cell.x);
+            const size_t row = static_cast<size_t>(y - cell.y);
+            if ((cell.left[row] & span) == span
+                && Same(have, cell.lit->drawn.data() + row * static_cast<size_t>(area_pack::kTile) + static_cast<size_t>(r.left - cell.x), count)) {
                 for (size_t i = 0; i < d; i++)
                     std::copy_n(from + i * side, count * d, to + i * outRow);
                 continue;
             }
-            if (d == 1) {
-                for (size_t i = 0; i < count; i++)
-                    to[i] = (have[i] & kRgb) == expected[i] ? from[i] : have[i];
-                continue;
-            }
             for (size_t i = 0; i < count; i++) {
-                const bool shows = (have[i] & kRgb) == expected[i];
+                const bool shows = cell.Shows(r.left + static_cast<LONG>(i), y, have[i] & kRgb);
                 for (size_t sy = 0; sy < d; sy++) {
                     for (size_t sx = 0; sx < d; sx++)
                         to[sy * outRow + i * d + sx] = shows ? from[sy * side + i * d + sx] : have[i];

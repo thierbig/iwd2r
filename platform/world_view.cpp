@@ -308,7 +308,7 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
         b.UploadWorld(view.world + static_cast<ptrdiff_t>(view.part.top) * view.pitch + view.part.left, pw, ph, view.pitch * 4);
     }
     if (view.direct)
-        filter = present::Filter::Smooth;
+        filter = b.chosen == present::Filter::Smooth ? present::Filter::Smooth : present::Filter::Sharp;
     if (std::fabs(sx / f - 1) < 1e-4 && std::fabs(sy / f - 1) < 1e-4)
         filter = present::Filter::Nearest;
 

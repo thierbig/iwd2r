@@ -86,13 +86,20 @@ private:
         int y = 0;
         RECT rect {};
         Lit* lit = nullptr;
+        // A bit for each pixel of the tile, a word a row: whether the tile
+        // left its colour there.
+        std::array<uint64_t, area_pack::kTile> left {};
+
+        // Whether frame pixel (fx, fy), inside rect, shows the tile while it
+        // holds colour.
+        bool Shows(LONG fx, LONG fy, uint32_t colour) const;
     };
     // The tile's entry with the engine's colours in it; null without them.
     Lit* Entry(const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile);
     const std::vector<uint32_t>& LitPixels(Lit& lit) const;
     const std::vector<uint32_t>& Averaged(Lit& lit, int detail) const;
 
-    void DrawCell(const Cell& cell, uint16_t id, const uint32_t* frame, int pitchPixels, const std::vector<text::Placement>& placements, const text::Placement& p, text::Overlay* out, RECT* drawn) const;
+    void DrawCell(const Cell& cell, const uint32_t* frame, int pitchPixels, const std::vector<text::Placement>& placements, const text::Placement& p, text::Overlay* out, RECT* drawn) const;
 
     int m_factor = 0;
     int m_w = 0;
@@ -101,8 +108,9 @@ private:
     Light m_light;
     std::unordered_map<const area_pack::Tile*, Lit> m_lit; // its elements stay where they are
     std::vector<Cell> m_cells;
-    std::vector<uint16_t> m_ids; // per frame pixel: its cell + 1, 0 for none
-    std::vector<uint32_t> m_expected; // the colour the tile left in it, kNever where it left none
+    // For each kTile x kTile square of the frame the cells that reach into it.
+    std::vector<std::vector<uint16_t>> m_squares;
+    int m_across = 0; // squares in a row
 };
 
 // The world view's layer (one per process, for the main thread only).

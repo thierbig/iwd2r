@@ -2,6 +2,7 @@
 #include "platform/present_backend.h"
 
 #include <algorithm>
+#include <string>
 
 namespace platform::present {
 
@@ -151,13 +152,23 @@ namespace {
             SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
             SDL_GetRenderLogicalPresentation(renderer_, &lw, &lh, &mode);
             SDL_SetRenderLogicalPresentation(renderer_, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
-            SDL_SetTextureScaleMode(worldTexture_, filter == Filter::Smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+            SDL_SetTextureScaleMode(worldTexture_, filter == Filter::Smooth ? SDL_SCALEMODE_LINEAR : filter == Filter::Sharp ? SharpMode()
+                                                                                                                             : SDL_SCALEMODE_NEAREST);
             const SDL_Rect r = { static_cast<int>(clip.left), static_cast<int>(clip.top), static_cast<int>(clip.right - clip.left), static_cast<int>(clip.bottom - clip.top) };
             const SDL_FRect src = { 0.0f, 0.0f, static_cast<float>(worldWidth_), static_cast<float>(worldHeight_) };
             SDL_SetRenderClipRect(renderer_, &r);
             SDL_RenderTexture(renderer_, worldTexture_, &src, &dest);
             SDL_SetRenderClipRect(renderer_, nullptr);
             SDL_SetRenderLogicalPresentation(renderer_, lw, lh, mode);
+        }
+
+        // SDL's own sharp filter; the drivers without it would take the
+        // nearest pixel.
+        SDL_ScaleMode SharpMode() const
+        {
+            const char* const name = SDL_GetRendererName(renderer_);
+            const std::string driver = name != nullptr ? name : "";
+            return driver == "direct3d" || driver == "software" ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART;
         }
 
         bool OutputSize(int* w, int* h) override
