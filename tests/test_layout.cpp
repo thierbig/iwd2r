@@ -337,6 +337,16 @@ TEST_CASE("the stone is one frame along the screen's edges", "[layout]")
     CHECK(of(p, 150, 59) == from(3, 800, 710, 83)); // the band goes on over the slate
     CHECK(of(p, 240, 59) == from(3, 800, 0, 83));
 
+    // The same from pictures twice as large: every pixel four times.
+    const auto doubled = [](const Picture& small) {
+        Picture big { small.width * 2, small.height * 2, {} };
+        for (int i = 0; i < big.width * big.height; i++)
+            big.pixels.push_back(small.pixels[static_cast<size_t>(i / big.width / 2 * small.width + i % big.width / 2)]);
+        return big;
+    };
+    const Art large { doubled(art.left), doubled(art.right), doubled(art.top), doubled(art.bottom), doubled(art.slate) };
+    CHECK(Compose(large, 2560, 1440, { 480, 120, 2080, 1320 }, 2).pixels == doubled(p).pixels);
+
     // 1920x1080: whole bands, slate, and a rim all round the UI.
     p = Compose(art, 1920, 1080, { 560, 240, 1360, 840 });
     CHECK(of(p, 0, 0) == from(1, 112, 0, 0));

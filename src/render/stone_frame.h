@@ -27,8 +27,9 @@ struct Art {
     Picture slate;
 };
 
-// The frame for a screen of width x height whose UI is at ui.
-Picture Compose(const Art& art, int width, int height, const RECT& ui);
+// The frame for a screen of width x height whose UI is at ui. times is how many
+// times larger than the original's the pictures of art are, and all the sizes.
+Picture Compose(const Art& art, int width, int height, const RECT& ui, int times = 1);
 
 // Reads the five mosaics, once. Only where the calling thread may demand
 // resources.
