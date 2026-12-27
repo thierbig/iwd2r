@@ -18,7 +18,7 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #ifdef IWD2R_IWD2EE
-#include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
 #endif
 
 // 0x851700
@@ -4436,6 +4436,9 @@ BOOL CInfButtonArray::OnRButtonPressed(int buttonID)
 
     INT nNewState = -1;
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x5947DA, "IEex_Gui_Patch.lua:796", ::iwd2ee::OnActionButtonRightClick(m_nState, m_buttonTypes[buttonID], dword_8E6820, field_197A));
+#endif
     switch (m_nState) {
     case 110:
         if (m_buttonTypes[buttonID] >= 16 && m_buttonTypes[buttonID] <= 20) {

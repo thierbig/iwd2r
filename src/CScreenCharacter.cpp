@@ -529,6 +529,9 @@ void CScreenCharacter::EngineGameInit()
         m_cUIManager.AddPanel(&(g_pBaldurChitin->m_aBorderPanels[side]));
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x5D6D41, "IEex_Key_State.lua:1723", iwd2ee::AddReformButton(this));
+#endif
     m_nSelectedCharacter = 0;
     m_pCurrentScrollBar = NULL;
     m_pScripts = NULL;
@@ -2842,6 +2845,9 @@ void CScreenCharacter::UpdateMainPanel(BOOL bCharacterChanged)
         pButton->SetEnabled(CanLevelUp(pSprite)
             && (DStats.m_generalState & STATE_DEAD) == 0);
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x5DC900, "IEex_Gui_State.lua:2372", iwd2ee::UpdateReformButton(pPanel, nCharacterId));
+#endif
         pGame->GetObjectArray()->ReleaseShare(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);

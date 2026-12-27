@@ -468,6 +468,32 @@ TEST_CASE("a feature's key: on unless it says off")
     }
 }
 
+TEST_CASE("a key's name in Keymap.ini")
+{
+    using iwd2ee::ui::ParseKey;
+    CHECK(ParseKey("`") == 0xC0);
+    CHECK(ParseKey(";") == 0xBA);
+    CHECK(ParseKey("'") == 0xDE);
+    CHECK(ParseKey("q") == 'Q');
+    CHECK(ParseKey("7") == '7');
+    CHECK(ParseKey("") == 0);
+    CHECK(ParseKey("None") == 0);
+    CHECK(ParseKey("\xe9") == 0);
+}
+
+TEST_CASE("the script that ends a cut scene")
+{
+    std::string script = "before";
+    CHECK(iwd2ee::ui::ParseSkipScript("ex_current_cutscene_skip_target = 'USSKP01'", &script));
+    CHECK(script == "USSKP01");
+    CHECK(iwd2ee::ui::ParseSkipScript("ex_current_cutscene_skip_target = ''", &script));
+    CHECK(script.empty());
+    CHECK_FALSE(iwd2ee::ui::ParseSkipScript("ex_current_cutscene_skip_target = '", &script));
+    CHECK_FALSE(iwd2ee::ui::ParseSkipScript("ex_current_cutscene_skip_target = 'TOOLONGNAME'", &script));
+    CHECK_FALSE(iwd2ee::ui::ParseSkipScript("IEex_SetBanter()", &script));
+    CHECK_FALSE(iwd2ee::ui::ParseSkipScript("", &script));
+}
+
 TEST_CASE("quickloot: distance on the ground and the page shown")
 {
     using namespace iwd2ee::ui;

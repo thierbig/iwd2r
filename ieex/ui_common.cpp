@@ -3,6 +3,7 @@
 #include "Iwd2eeUi.h"
 
 #include "CBaldurChitin.h"
+#include "CInfGame.h"
 #include "CScreenCharacter.h"
 #include "CScreenWorld.h"
 #include "CUIControlButton.h"
@@ -19,10 +20,11 @@ namespace {
     // Read once at start.
     bool g_chooseLevels = false;
     bool g_quickDialog = false;
+    bool g_cheatKeys = false;
 
 } // namespace
 
-void ReadUiOptions(STRREF strQuickloot)
+void ReadUiOptions(STRREF strQuickloot, STRREF strReform)
 {
     const auto on = [](const char* key) {
         char value[16];
@@ -33,7 +35,16 @@ void ReadUiOptions(STRREF strQuickloot)
     g_quickDialog = on("Quick Dialog");
     SetChooseLevels(g_chooseLevels);
     SetTintScrolls(on("Learnable Scrolls"));
+    SetSpellInfo(on("Spell Descriptions"));
+    SetInput(on("Skip Cut Scenes"), on("Middle Button Scrolling"));
+    SetReformButton(on("Reform Party Button"), strReform);
+    g_cheatKeys = on("Cheat Keys");
     SetQuickloot(on("Quickloot"), strQuickloot);
+}
+
+bool CheatKeysOn()
+{
+    return g_cheatKeys && g_pBaldurChitin->GetObjectGame()->m_cOptions.m_bCheatsEnabled;
 }
 
 bool DoubleClickIsClick(CUIPanel* pPanel)

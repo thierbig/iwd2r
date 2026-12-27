@@ -899,7 +899,8 @@ void OnInitDone()
     g_runtime->call_global(0, "IEex_Extern_Stage2Startup", {});
     ReadInstallOptions();
     // The texts the installer added to dialog.tlk.
-    ReadUiOptions(static_cast<STRREF>(InstalledNumber("IEex_TRA.LUA", "ex_tra_55927", -1)));
+    const auto text = [](const char* name) { return static_cast<STRREF>(InstalledNumber("IEex_TRA.LUA", name, -1)); };
+    ReadUiOptions(text("ex_tra_55927"), text("ex_tra_55904"));
 }
 
 // On vanilla the async state loads its files on the game thread while the
