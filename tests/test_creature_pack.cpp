@@ -150,18 +150,18 @@ TEST_CASE("creature pack: damaged files on disk are left to the game's frames", 
 
 TEST_CASE("creature pack: memory stays within its limit", "[creature_pack]")
 {
-    // Each image is 16 MB of nothing: five of them are over the 64 MB kept.
+    // Each image is 16 MB of nothing: nine of them are over the 128 MB kept.
     const std::vector<uint8_t> bytes = OneFrame(1024, 1024, 4096, 4096, 0, 0, std::vector<uint8_t>(size_t { 4096 } * 4096));
     const creature_pack_files::Folder folder;
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < 10; i++)
         folder.Write("BIG" + std::to_string(i) + ".I2C", bytes);
     REQUIRE(pack::SetFolder(folder.Name()));
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 10; i++) {
         pack::BeginFrame();
         const auto file = pack::Open("BIG" + std::to_string(i));
         REQUIRE(file != nullptr);
         REQUIRE(pack::Decoded(*file, *file->Find(0)) != nullptr);
-        REQUIRE(pack::Held() <= (size_t { 65 } << 20));
+        REQUIRE(pack::Held() <= (size_t { 129 } << 20));
     }
 }
 
@@ -173,14 +173,14 @@ TEST_CASE("creature pack: colour, half-bright shadow and averaged edges", "[crea
     REQUIRE(coarse[5].Over(G) == C);
     REQUIRE(coarse[6].Over(G) == 0x00102030);
 
-    const std::vector<pack::Paint> full = pack::Fine(cells, 4, 4, 1, 1, 2, 1);
+    const std::vector<pack::Paint> full = pack::Fine(cells, 4, 1, 1, 2, 1);
     REQUIRE(full.size() == 32);
     REQUIRE(full[0].Nothing());
     REQUIRE(full[1].Over(G) == C);
     REQUIRE(full[4].Over(G) == 0x00102030);
 
     // At 2x the corner is one part ground and three parts creature.
-    const std::vector<pack::Paint> half = pack::Fine(cells, 4, 2, 1, 1, 2, 1);
+    const std::vector<pack::Paint> half = pack::Fine(cells, 2, 1, 1, 2, 1);
     REQUIRE(half.size() == 8);
     REQUIRE(half[0].Over(G) == 0x00BCA078);
     REQUIRE(half[1].Over(G) == C);
@@ -224,7 +224,7 @@ TEST_CASE("creature pack: the layer shows it only while the frame is unchanged",
     const std::vector<uint32_t> after = { C, 0x00102030 };
     sprites::Layer layer(4);
     layer.BeginFrame();
-    layer.AddPainted(4, 3, rect, before, after, { 1, 1 }, pack::Fine(cells, 4, 4, 1, 1, 2, 1));
+    layer.AddPainted(4, 3, rect, before, after, { 1, 1 }, pack::Fine(cells, 4, 1, 1, 2, 1));
 
     std::vector<uint32_t> frame(12, G);
     frame[5] = C;
@@ -248,7 +248,7 @@ TEST_CASE("creature pack: Ctrl+Shift+C forgets the creatures, and does nothing a
     const int factor = layer.Factor();
     layer.SetFactor(4);
     sprites::SetEnabled(true);
-    layer.AddPainted(4, 3, { 1, 1, 3, 2 }, { G, G }, { C, 0x00102030 }, { 1, 1 }, pack::Fine({ Creature() }, 4, 4, 1, 1, 2, 1));
+    layer.AddPainted(4, 3, { 1, 1, 3, 2 }, { G, G }, { C, 0x00102030 }, { 1, 1 }, pack::Fine({ Creature() }, 4, 1, 1, 2, 1));
     std::vector<uint32_t> frame(12, G);
     frame[5] = C;
     frame[6] = 0x00102030;

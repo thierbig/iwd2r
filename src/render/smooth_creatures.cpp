@@ -78,6 +78,8 @@ namespace {
         if (c.pixels == nullptr || pData == NULL) {
             return false;
         }
+        c.scale = file->Scale();
+        c.mixed = file->Mixed();
         c.packTransparent = file->Transparent();
         const BAMHEADER* const pHeader = pRes->m_bCacheHeader ? pRes->m_pBamHeaderCopy : pRes->m_pBamHeader;
         c.transparent = pHeader->nTransparentColor;
@@ -151,7 +153,7 @@ Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nR
     int bottom = top + size.cy;
     if (!m_cells.empty()) {
         // A redrawn creature can be larger than the original.
-        const RECT reach = pack::Reach(m_cells, 4);
+        const RECT reach = pack::Reach(m_cells);
         left = std::min<int>(left, m_left + (m_mirrorX ? size.cx - reach.right : reach.left));
         right = std::max<int>(right, m_left + (m_mirrorX ? size.cx - reach.left : reach.right));
         top = std::min<int>(top, m_top + (m_mirrorY ? size.cy - reach.bottom : reach.top));
@@ -237,7 +239,7 @@ bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* 
     }
     const bool direct = platform::sprites::Direct();
     const int factor = direct ? 1 : layer.Factor();
-    std::vector<pack::Paint> fine = pack::Fine(m_cells, 4, factor, left, top, w, h);
+    std::vector<pack::Paint> fine = pack::Fine(m_cells, factor, left, top, w, h);
     mirror(&fine, w * factor, h * factor);
     if (direct) {
         platform::sprites::Layer::AveragePainted(w, h, before, after, visible, fine);
