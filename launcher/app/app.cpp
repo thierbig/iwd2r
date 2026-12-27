@@ -690,13 +690,13 @@ void App::DrawHome()
         Say(m_notice, kGood);
 
     const bool crowded = m_crashed || !m_report.empty() || !m_message.empty();
-    Gap(crowded ? 10 : 56);
+    Gap(crowded ? 10.0f : 56.0f);
     const ImVec2 play(U(360), U(92));
     ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - play.x) / 2);
     FocusIfNew();
     if (Button("Play", play, Kind::Green, 44.0f))
         PlayGame();
-    Gap(crowded ? 8 : 40);
+    Gap(crowded ? 8.0f : 40.0f);
 
     BeginPanel("updates");
     Say("Updates come with the first release.");

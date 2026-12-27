@@ -10,6 +10,8 @@ build/linux-gcc/iwd2r-launcher
 
 It expects the game program (`iwd2r`, `iwd2r.exe`) beside itself.
 
+On Windows: `cmake --preset windows-msvc-x64 -DIWD2R_LAUNCHER=ON`, then the same targets with `--build --preset windows-msvc-x64`. With the option on, both programs carry Microsoft's runtime in them, so a player needs `iwd2r-launcher.exe` and `iwd2r.exe` and nothing else.
+
 | Command | What it does |
 |---|---|
 | `iwd2r-launcher` | opens the window |

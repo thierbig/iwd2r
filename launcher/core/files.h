@@ -58,7 +58,7 @@ bool ReadWholeFile(const stdfs::path& path, std::string& data, uint64_t limit = 
 bool WriteFileSafely(const stdfs::path& path, const std::string& data);
 
 // Moves a file over another one of the same folder.
-bool ReplaceFile(const stdfs::path& from, const stdfs::path& to);
+bool PutFileInPlace(const stdfs::path& from, const stdfs::path& to);
 
 // Asks the system to write everything under folder to the disk.
 void FlushFolder(const stdfs::path& folder, const std::vector<stdfs::path>& files);
