@@ -49,6 +49,7 @@ void TakeChosenLevels(BYTE nClass, const CDerivedStats& oldStats, CDerivedStats&
 {
     const INT nAvailable = stats.m_nLevel - oldStats.m_nLevel;
     const INT nTaken = LevelsTaken(nAvailable);
+    NoteLevelUp(nClass, nTaken);
     if (nTaken < nAvailable) {
         stats.SetClassLevel(nClass, static_cast<INT>(stats.GetClassLevel(nClass)) - (nAvailable - nTaken));
     }

@@ -8,6 +8,9 @@
 #include "CInfGame.h"
 #include "CPathSearch.h"
 #include "CUtil.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // 0x84EBD8
 const BYTE CSearchBitmap::COST_BASE_MELEE = 100;
@@ -110,6 +113,9 @@ BYTE CSearchBitmap::GetLOSCost(const CPoint& point, const BYTE* terrainTable, SH
     // result unchanged. IWD2EE's IEex fix is stricter (any x < 0 or y < 0,
     // IEex_Projectile_Patch.lua hook at 0x547A09); that belongs to the
     // IWD2EE build, not vanilla.
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x547A09, "IEex_Projectile_Patch.lua:162", nIndex = point.x < 0 || point.y < 0 ? -1 : nIndex);
+#endif
     if (nIndex >= 0 && nIndex < m_GridSquareDimensions.cx * m_GridSquareDimensions.cy) {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CSearchBitmap.cpp
         // __LINE__: 225

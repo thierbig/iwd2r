@@ -6,6 +6,9 @@
 
 #ifdef IWD2R_IWD2EE
 
+#include <functional>
+#include <string>
+
 #include "Iwd2eeSeam.h"
 
 class CAIAction;
@@ -18,6 +21,7 @@ class CGameSprite;
 class CInfinity;
 class CItem;
 class CScreenCharacter;
+class CScreenCreateChar;
 class CScreenKeymaps;
 class CScreenOptions;
 class CScreenWorld;
@@ -92,6 +96,24 @@ bool DragsView(CInfinity& view);
 void SetReformButton(bool enabled, STRREF strText);
 void AddReformButton(CScreenCharacter* pCharacter);
 void UpdateReformButton(CUIPanel* pPanel, LONG id);
+
+// The ability scores of a new character: rolled, stored, called back and
+// given out anew, or bought, as IWD2EE's installer was told.
+
+void SetAbilityRolls(bool enabled);
+void ReadAbilityRules(const std::function<std::string(const std::string&)>& text);
+void AddAbilityButtons(CScreenCreateChar* pCreateChar);
+// A panel of character creation comes up: another race or class ends a roll.
+void OnCreationPanel(DWORD nPanel);
+// The panel of the scores is ready with the original's points.
+void StartAbilities(CScreenCreateChar* pCreateChar, CGameSprite* pSprite);
+void NoteAbilityHelp(DWORD nPanel, STRREF strText);
+// Numbers are left to give out: the panel cannot be left with Done.
+bool HasOpenAbilities();
+// The plus or minus button; true when it is done.
+bool AdjustsAbility(CScreenCreateChar* pCreateChar, DWORD nControl);
+// 1 to nSides, from the Lua's own random numbers.
+INT RollDie(INT nSides);
 
 // The cheat keys are on from the start when the console is ([Game Options]
 // Cheats).
@@ -200,6 +222,21 @@ INT LevelsTaken(INT nAvailable);
 // `stats` holds oldStats with every available level in nClass: gives back
 // the levels that were not chosen.
 void TakeChosenLevels(BYTE nClass, const CDerivedStats& oldStats, CDerivedStats& stats);
+
+// What the level-up gives besides: spells a wizard learns, spells a bard or
+// sorcerer exchanges, more skill points by an effect. `number` answers a Lua
+// expression, 0 when it is none.
+void ReadLevelUpRules(const std::function<int(const std::string&)>& number);
+void AddLearnPanel(CScreenCharacter* pCharacter);
+// The class panel is left with Done; the skill points of the levels.
+void NoteLevelUp(BYTE nClass, INT nLevels);
+INT AddSkillPoints(CGameSprite* pSprite, INT nPoints);
+// The levels are taken and the panels are gone: opens the one for the spells.
+void LearnSpells(CScreenCharacter* pCharacter, CGameSprite* pSprite);
+// Enter and Esc: true when that panel took the key.
+bool LearnPanelKey(CScreenCharacter* pCharacter, BYTE nKey);
+// Paladins and monks may go on in their class after another one.
+void FreeOrders(CGameSprite* pSprite);
 
 // Scrolls the character can still write into the spellbook are tinted green.
 

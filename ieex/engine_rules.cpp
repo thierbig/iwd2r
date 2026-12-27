@@ -4,8 +4,10 @@
 // patch calls Lua, the same function is called here with the same arguments;
 // where the patch is x86 code of its own, the handler does what that code
 // does.
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <mutex>
 #include <sstream>
@@ -159,6 +161,106 @@ namespace {
     bool StatsReady() { return EngineRuntime() != nullptr && RulesOn() && (Runtime::thread() != 2 || AsyncReady()); }
 
 } // namespace
+
+bool IsDruidSummon(const CButtonData& button)
+{
+    return g_installOptions.bDruidSummons && button.m_abilityId.m_nClass == CAIOBJECTTYPE_C_DRUID;
+}
+
+void GetOtherRace(BYTE nRace, STRREF* pName, INT* pClass)
+{
+    if (nRace <= CAIOBJECTTYPE_R_HALF_ORC) {
+        return;
+    }
+    C2DArray table;
+    table.Load(CResRef("B3RACE"));
+    const CString sRow = std::to_string(static_cast<int>(nRace)).c_str();
+    const CString sName = table.GetAt(CString("STRREF"), sRow);
+    const CString sClass = table.GetAt(CString("FAVORED_CLASS"), sRow);
+    if (pName != NULL) {
+        *pName = sName != table.GetDefault() ? static_cast<STRREF>(atoi(sName)) : g_installOptions.strOtherRace;
+    }
+    if (pClass != NULL) {
+        *pClass = sClass != table.GetDefault() ? atoi(sClass) : CAIOBJECTTYPE_C_BARBARIAN;
+    }
+}
+
+INT GetRacePoints(CGameSprite* pSprite, bool bFeats)
+{
+    Addr nPoints = 0;
+    Call(
+        kAsync, "iwd2r_RacePoints",
+        [&](Runtime&, std::vector<Addr>& a) {
+            a.push_back(static_cast<Addr>(pSprite->m_startTypeAI.m_nRace * 0x10000 + pSprite->m_startTypeAI.m_nSubRace));
+            a.push_back(bFeats ? 1 : 0);
+        },
+        &nPoints);
+    return static_cast<INT>(nPoints);
+}
+
+INT RollDie(INT nSides)
+{
+    Addr nRoll = 0;
+    Call(
+        kAsync, "iwd2r_RollDie", [&](Runtime&, std::vector<Addr>& a) { a.push_back(static_cast<Addr>(nSides)); }, &nRoll);
+    return nRoll != 0 ? static_cast<INT>(nRoll) : rand() % (std::max)(nSides, 1) + 1;
+}
+
+USHORT GetNewAnimation(USHORT nAnimation)
+{
+    Addr nResult = nAnimation;
+    Call(
+        kAsync, "iwd2r_NewAnimation", [&](Runtime&, std::vector<Addr>& a) { a.push_back(nAnimation); }, &nResult);
+    return nResult != 0 ? static_cast<USHORT>(nResult) : nAnimation;
+}
+
+void OnCharacterMade(CGameSprite* pSprite)
+{
+    Call(kAsync, "iwd2r_OnCharacterMade",
+        [&](Runtime& r, std::vector<Addr>& a) { a.push_back(ViewOf(r, pSprite)); });
+}
+
+bool IsUsedItemGone(CGameSprite* pSprite)
+{
+    Addr bGone = 0;
+    return pSprite->m_curAction.m_actionID == 34
+        && Call(
+            kThisThread, "iwd2r_IsUsedItemGone",
+            [&](Runtime& r, std::vector<Addr>& a) { a.push_back(ViewOf(r, pSprite)); }, &bGone)
+        && bGone != 0;
+}
+
+void EndEquippedEffect(CGameSprite* pSprite, CGameEffect* pEffect)
+{
+    // The one CGameEffectList::sub_4C0830 takes out next.
+    CGameEffectList& effects = *pSprite->GetEquipedEffectList();
+    for (POSITION pos = effects.GetHeadPosition(); pos != NULL;) {
+        CGameEffect* pNode = effects.GetNext(pos);
+        if (pEffect->sub_4A4FC0(pNode, FALSE)) {
+            pNode->OnRemove(pSprite);
+            return;
+        }
+    }
+}
+
+void SetConditionTexts()
+{
+    Call(kAsync, "IEex_DeathwatchListener", [](Runtime&, std::vector<Addr>&) {});
+}
+
+void ListActiveSpells()
+{
+    Call(kAsync, "IEex_ArcaneSightListener", [](Runtime&, std::vector<Addr>& a) { a.push_back(VK_TAB); });
+}
+
+void PrepareJoin(CGameSprite* pSprite)
+{
+    for (int& nButton : pSprite->field_3D14) {
+        nButton = 0;
+    }
+    pSprite->ResetQuickSlots();
+    pSprite->m_bGlobal = TRUE;
+}
 
 // -- effects
 

@@ -3132,6 +3132,13 @@ BOOL CInfButtonArray::OnLButtonPressed(int buttonID)
                                 0,
                                 0);
                             bReady = FALSE;
+#ifdef IWD2R_IWD2EE
+                        } else if (IWD2EE_SEAM_TEST(0x5915F4, "IEex_Gui_Patch.lua:1268",
+                                       g_pBaldurChitin->pActiveEngine->GetShiftKey() == TRUE && bFlag == TRUE
+                                           && !pButtonData->m_bDisabled && iwd2ee::IsDruidSummon(*pButtonData))) {
+                            pSprite->sub_716770(pButtonData);
+                            bReady = FALSE;
+#endif
                         } else if (g_pBaldurChitin->pActiveEngine->GetShiftKey() == TRUE
                             && bFlag == TRUE
                             && pButtonData->m_abilityId.m_nClass == CAIOBJECTTYPE_C_CLERIC

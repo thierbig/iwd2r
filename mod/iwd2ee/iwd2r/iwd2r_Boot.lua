@@ -123,6 +123,51 @@ function iwd2r_OnDestructDerivedStats(stats)
 	IEex_Helper_EraseBridgeKey("IEex_DerivedStatsData", stats)
 end
 
+-- Character creation: ieex/engine_rules.cpp. The parts of
+-- IEex_Chargen_ExtraFeatListener that do not belong to its ability scores.
+-- What the engine gives a human and a strongheart halfling itself is taken off.
+function iwd2r_RacePoints(race, feats)
+	if feats == 0 then
+		return (ex_extra_skill_point_races[race] or 0) - (race == 0x10000 and 2 or 0)
+	end
+	return (ex_extra_feat_races[race] or 0) - ((race == 0x10000 or race == 0x50001) and 1 or 0)
+end
+
+-- The dice of the ability scores: IEex_Chargen_Reroll's math.random, of the
+-- game thread's state (seeded with the time in IEex_Common_State.lua:2).
+function iwd2r_RollDie(sides)
+	return math.random(sides)
+end
+
+function iwd2r_NewAnimation(animation)
+	return ex_replacement_animations[animation] or animation
+end
+
+function iwd2r_OnCharacterMade(share)
+	local flags = IEex_ReadDword(share + 0x740)
+	if bit.band(flags, 0x40) ~= 0 or IEex_ReadByte(share + 0x626, 0x0) > 1 then return end
+	IEex_WriteDword(share + 0x740, bit.bor(flags, 0x40))
+	for feat = 0, IEex_Helper_GetBridge("IEex_Feats", "NEW_FEATS_MAXID") do
+		if IEex_IsFeatTakenInBaseStats(IEex_GetSpriteBaseStats(share), feat) then
+			for level = 1, IEex_GetSpriteFeatCount(share, feat) do
+				IEex_ApplyResref("FE_" .. feat .. "_" .. level, IEex_GetActorIDShare(share))
+			end
+		end
+	end
+end
+
+-- IEex_ItemUseFixListener for the creature whose UseItem goes on:
+-- ieex/engine_rules.cpp. MEITMUSE notes the item when the order starts.
+function iwd2r_IsUsedItemGone(share)
+	local id = IEex_GetActorIDShare(share)
+	local item = ex_item_use_resource[id]
+	if not item then return 0 end
+	local slot = IEex_ReadDword(share + 0x4AD8 + IEex_GetActionInt1(share + 0x476) * 0x4)
+	if slot > 0 and IEex_ReadLString(slot + 0xC, 0x8) == item then return 0 end
+	ex_item_use_resource[id] = nil
+	return 1
+end
+
 -- The rules the Lua runs by itself on every creature, new effect, action or
 -- projectile: those iwd2r has not switched on yet (kReadyFunctions in
 -- ieex/engine_host.cpp) are taken out.

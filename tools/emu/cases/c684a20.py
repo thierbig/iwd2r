@@ -2,8 +2,14 @@
 
 7 sets, found by the search in that module; they reach 38 of the 44
 basic blocks of the original.
-No set reaches the assertion at 0x684A7E. No set reaches 0x684A6A, 0x684BE7,
-0x684C8D, 0x684C9D.
+All 6 missed blocks are structurally unreachable in the harness:
+0x684A6A and 0x684BE7 are operator-new failure arms (je right after
+call 0x7FC95B, allocs of 0x130 and 0x14 bytes -- harness allocations
+never fail); 0x684A7E/0x684A93 are the pBag!=NULL assert (line 13588)
+and its add-esp tail, which fire only when that new returned NULL;
+0x684C8D/0x684C9D are the tails after assert 13623 (bag type
+[bag+0x8]!=4) whose call site 0x684C88 IS reached and already fires
+in 6 of the sets (EQUAL(assert)).
 """
 import world
 

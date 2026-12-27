@@ -19476,6 +19476,9 @@ BOOL CGameEffectIWD2EEInert::ApplyEffect(CGameSprite* pSprite)
 
 void CGameEffectIWD2EEInert::NoteDetected()
 {
+    if (iwd2ee::g_iwd2eeActive && iwd2ee::RulesOn()) {
+        return;
+    }
     static bool noted = false;
     if (!noted) {
         noted = true;

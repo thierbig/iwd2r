@@ -722,3 +722,120 @@ TEST_CASE("level-up: how many levels the clicks on a class ask for")
     c.Click(5, 1);
     CHECK(c.Take(1) == 1);
 }
+
+TEST_CASE("level-up: exchanged spells and skill points")
+{
+    iwd2ee::ui::ExchangeRule sorcerer;
+    sorcerer.nBehind = 4;
+    for (int n = 6; n <= 50; n += 2) {
+        sorcerer.gains[n] = 1;
+    }
+    CHECK(sorcerer.Gained(6, 1) == 0); // the installer's choice is off
+    sorcerer.bOn = true;
+    CHECK(sorcerer.Gained(5, 1) == 0);
+    CHECK(sorcerer.Gained(6, 1) == 1);
+    CHECK(sorcerer.Gained(7, 1) == 0);
+    CHECK(sorcerer.Gained(10, 4) == 2); // 7 to 10
+    CHECK(sorcerer.Gained(4, 4) == 0);
+    CHECK(sorcerer.Gained(60, 1) == 0);
+    CHECK(sorcerer.LevelsBack(6, false) == 2);
+
+    iwd2ee::ui::ExchangeRule bard;
+    bard.nBehind = 6;
+    CHECK(bard.LevelsBack(7, true) == 2);
+    CHECK(bard.LevelsBack(10, true) == 4);
+
+    using iwd2ee::ui::SkillPoints;
+    CHECK(SkillPoints(9, 2, 3, 0, false) == 15);
+    CHECK(SkillPoints(9, -4, 3, 0, false) == 3); // not below one a level
+    CHECK(SkillPoints(9, -4, 3, 1, true) == 7);
+}
+
+TEST_CASE("ability scores: a set of dice that is too low is rolled again")
+{
+    using iwd2ee::ui::AbilityScores;
+    const int sets[4][6][4] = {
+        { { 1, 1, 1, 1 }, { 1, 1, 1, 1 }, { 1, 1, 1, 1 }, { 1, 1, 1, 1 }, { 1, 1, 1, 1 }, { 1, 1, 1, 1 } },
+        // 78, but none of 14
+        { { 5, 1, 4, 4 }, { 5, 1, 4, 4 }, { 5, 1, 4, 4 }, { 5, 1, 4, 4 }, { 5, 1, 4, 4 }, { 5, 1, 4, 4 } },
+        // 18 and 59
+        { { 6, 6, 6, 6 }, { 3, 3, 3, 3 }, { 3, 3, 3, 3 }, { 3, 3, 3, 3 }, { 3, 3, 3, 3 }, { 1, 1, 2, 2 } },
+        // 3, 18, 14, 9, 12, 4: 60
+        { { 1, 1, 1, 1 }, { 6, 6, 1, 6 }, { 5, 4, 5, 2 }, { 3, 3, 3, 3 }, { 4, 1, 4, 4 }, { 1, 1, 1, 2 } },
+    };
+    int nDie = 0;
+    int nSides = 0;
+    const auto random = [&](int n) {
+        nSides = n;
+        const int i = nDie++;
+        return sets[i / 24][i % 24 / 4][i % 4];
+    };
+    AbilityScores s;
+    const int deepGnome[] = { -2, 2, 0, 0, 2, -4 };
+    std::copy(deepGnome, deepGnome + 6, s.bonus);
+    s.Reroll(random);
+    CHECK(nDie == 96);
+    CHECK(nSides == 6);
+    const int expected[] = { 1, 20, 14, 9, 14, 1 };
+    CHECK(std::equal(expected, expected + 6, s.now.scores));
+    CHECK(s.now.open.empty());
+    CHECK(!s.stored.Any());
+}
+
+TEST_CASE("ability scores: the moves keep the total")
+{
+    using iwd2ee::ui::AbilityRules;
+    using iwd2ee::ui::AbilityScores;
+    AbilityScores s;
+    s.rules.nWay = AbilityRules::kAssign;
+    s.Forget();
+    const int deepGnome[] = { -2, 2, 0, 0, 2, -4 };
+    std::copy(deepGnome, deepGnome + 6, s.bonus);
+    int nDie = 0;
+    const auto random = [&](int) { return nDie++ % 6 + 1; }; // 9, 13, 15, 9, 13, 15
+    s.Reroll(random);
+    const int nTotal = s.Total();
+    CHECK(s.StoredTotal() == 0);
+    s.Store();
+    s.TakeAllBack();
+    CHECK(s.now.open.size() == 6);
+    CHECK(s.Total() == nTotal);
+    CHECK(s.StoredTotal() == nTotal);
+    CHECK(std::is_sorted(s.now.open.begin(), s.now.open.end()));
+    const int nBest = s.Next();
+    s.Give(1);
+    s.Give(1); // has one already
+    CHECK(s.now.scores[1] == nBest + 2);
+    CHECK(s.now.open.size() == 5);
+    s.TakeBack(1);
+    s.TakeBack(1);
+    CHECK(s.Next() == nBest);
+    // The stored roll is the one on the screen until the next Reroll.
+    CHECK(s.stored.open == s.now.open);
+    s.Reroll(random);
+    const int nSecond = s.Total();
+    s.TakeAllBack();
+    CHECK(s.stored.open.size() == 6);
+    s.Recall();
+    CHECK(s.Total() == nTotal);
+    CHECK(nSecond == s.Total()); // the dice of both sets are alike
+    // Never below 1: IEex writes 255 here.
+    s.now.open = { 3 };
+    s.now.scores[5] = 0;
+    s.Give(5);
+    CHECK(s.now.scores[5] == 1);
+    s.Forget();
+    CHECK(!s.now.Any());
+    CHECK(!s.stored.Any());
+    // Rules that no roll meets end.
+    s.rules.nLeastBest = 19;
+    s.Reroll([](int n) { return n; });
+    CHECK(s.now.scores[2] == 18);
+
+    AbilityRules buy;
+    buy.costs = { 1, 1, 2, 3 };
+    CHECK(buy.Cost(2) == 1);
+    CHECK(buy.Cost(4) == 3);
+    CHECK(buy.Cost(9) == 3);
+    CHECK(buy.Cost(-1) == 1);
+}

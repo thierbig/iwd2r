@@ -18,6 +18,9 @@ SETS = {
         'GetSpellsAtLevel#9.ret.m_List.items.0x0': 0,
     }},
     'draw-4': {'seed': 241, 'set': {'Remove#3.ret': 27, 'GetSpellsAtLevel#4.ret.m_List.count': 0}},
+    # Fire the button loop's UTIL_ASSERT(pButton != NULL) (exe 0x60B981,
+    # guard cmp edi,ebx / jne 0x60b999 after pPanel->GetControl).
+    'button-null': {'seed': 241, 'set': {'GetControl#6.ret': 0}},
 }
 
 

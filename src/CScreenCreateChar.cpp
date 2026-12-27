@@ -29,6 +29,7 @@
 
 #define FEAT_COUNT 75
 #ifdef IWD2R_IWD2EE
+#include "Iwd2eeUi.h"
 #undef FEAT_COUNT
 #define FEAT_COUNT CGAMESPRITE_FEAT_NUMFEATS
 // IEex_Core_State.lua:773 (0x60CD6C, 0x60E689, 0x623447)
@@ -493,6 +494,9 @@ void CScreenCreateChar::EngineInitialized()
         m_cUIManager.AddPanel(&(g_pBaldurChitin->m_aBorderPanels[side]));
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x6071B8, "IEex_Key_State.lua:1750", iwd2ee::AddAbilityButtons(this));
+#endif
     m_pCurrentScrollBar = NULL;
 
     m_cUIManager.GetPanel(1)->SetActive(FALSE);
@@ -1088,6 +1092,9 @@ void CScreenCreateChar::ResetPopupPanel(DWORD dwPanelId, CGameSprite* pSprite)
     CUIPanel* pPanel = m_cUIManager.GetPanel(dwPanelId);
     int index;
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x608AF8, "IEex_Key_State.lua:805", iwd2ee::OnCreationPanel(dwPanelId));
+#endif
     switch (dwPanelId) {
     case 1:
         ResetGenderPanel(pPanel, pSprite);
@@ -1101,6 +1108,9 @@ void CScreenCreateChar::ResetPopupPanel(DWORD dwPanelId, CGameSprite* pSprite)
     case 4:
         AllocateAbilities(pSprite);
         UpdateHelp(pPanel->m_nID, 29, 17247);
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x608B1D, "IEex_Key_State.lua:681", iwd2ee::StartAbilities(this, pSprite));
+#endif
         break;
     case 5:
         ResetNamePanel(pPanel, pSprite);
@@ -2308,6 +2318,9 @@ void CScreenCreateChar::ResetSkillsPanel(CUIPanel* pPanel, CGameSprite* pSprite)
     pSprite->ProcessEffectList();
 
     INT nExtraSkillPoints = pSprite->GetExtraSkillPoints(pSprite->m_startTypeAI.m_nClass);
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x60C700, "IEex_Key_State.lua:787", nExtraSkillPoints += iwd2ee::GetRacePoints(pSprite, false));
+#endif
     field_15E0 = nExtraSkillPoints;
     m_nExtraSkillPoints = nExtraSkillPoints;
 
@@ -2381,6 +2394,9 @@ void CScreenCreateChar::ResetFeatsPanel(CUIPanel* pPanel, CGameSprite* pSprite)
     pSprite->ProcessEffectList();
 
     INT nExtraFeats = pSprite->GetExtraFeats(pSprite->m_startTypeAI.m_nClass);
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x60CA10, "IEex_Key_State.lua:804", nExtraFeats += iwd2ee::GetRacePoints(pSprite, true));
+#endif
     field_14AE = nExtraFeats;
     m_nExtraFeats = nExtraFeats;
 
@@ -3685,6 +3701,9 @@ void CScreenCreateChar::UpdateHatedRacePanel(CUIPanel* pPanel, CGameSprite* pSpr
 // 0x6103A0
 void CScreenCreateChar::UpdateHelp(DWORD dwPanelId, DWORD dwTextId, DWORD dwStrId)
 {
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x6103A0, "IEex_Key_State.lua:1424", iwd2ee::NoteAbilityHelp(dwPanelId, dwStrId));
+#endif
     STR_RES strRes;
 
     CUIPanel* pPanel = m_cUIManager.GetPanel(dwPanelId);
@@ -4537,6 +4556,9 @@ void CScreenCreateChar::UpdateCharacterStats(CGameSprite* pSprite)
     }
 
     USHORT animationID = static_cast<USHORT>(genderID | raceID | classID | 0x6000);
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x611AF0, "IEex_Key_State.lua:650", animationID = iwd2ee::GetNewAnimation(animationID));
+#endif
 
     // NOTE: Looks like inlined `CGameAnimation::SetAnimationType` but without
     // post-assignment assertion.
@@ -5300,6 +5322,11 @@ BOOL CScreenCreateChar::IsDoneButtonClickable(CGameSprite* pSprite)
 
     BOOL bClickable;
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x615B70, "IEex_Key_State.lua:757", pPanel->m_nID == 4 && iwd2ee::HasOpenAbilities())) {
+        return FALSE;
+    }
+#endif
     switch (pPanel->m_nID) {
     case 1:
         bClickable = typeAI.m_nGender != 0;
@@ -6857,6 +6884,9 @@ void CUIControlButtonCharGenAccept::OnLButtonClick(CPoint pt)
             TRUE,
             TRUE);
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x614EF0, "IEex_Key_State.lua:825", iwd2ee::OnCharacterMade(pSprite));
+#endif
         pGame->SetCharacterSlot(pCreateChar->m_nCharacterSlot, nGameSprite);
 
         if (pCreateChar->m_nCharacterSlot == 0) {
@@ -7172,6 +7202,11 @@ BOOL CUIControlButtonCharGenAbilitiesPlusMinus::OnLButtonDown(CPoint pt)
 void CUIControlButtonCharGenAbilitiesPlusMinus::AdjustValue()
 {
     CScreenCreateChar* pCreateChar = g_pBaldurChitin->m_pEngineCreateChar;
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x6194CA, "IEex_Key_State.lua:720", iwd2ee::AdjustsAbility(pCreateChar, m_nID))) {
+        return;
+    }
+#endif
 
     INT nGameSprite = pCreateChar->GetSpriteId();
 

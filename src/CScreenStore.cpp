@@ -5548,7 +5548,10 @@ BOOL CScreenStore::CheckSpellUsable(SHORT nPortraitNum, const CResRef& cResSpell
             POSITION pos = pSprite->m_timedEffectList.GetHeadPosition();
             while (pos != NULL) {
                 CGameEffect* pEffect = pSprite->m_timedEffectList.GetNext(pos);
-                if ((pEffect->m_effectAmount2 & 0x1) != 0) {
+                // Exe 0x67E65B: test byte [effect+0x58],1 — object+0x58 is
+                // m_flags (base+0x54; CGameEffect carries a vptr at +0x00,
+                // exe ctor 0x452C80 lea esi,[ebp+0x4]).
+                if ((pEffect->m_flags & 0x1) != 0) {
                     bUsable = TRUE;
                     break;
                 }
@@ -5558,7 +5561,7 @@ BOOL CScreenStore::CheckSpellUsable(SHORT nPortraitNum, const CResRef& cResSpell
                 pos = pSprite->m_equipedEffectList.GetHeadPosition();
                 while (pos != NULL) {
                     CGameEffect* pEffect = pSprite->m_equipedEffectList.GetNext(pos);
-                    if ((pEffect->m_effectAmount2 & 0x1) != 0) {
+                    if ((pEffect->m_flags & 0x1) != 0) {
                         bUsable = TRUE;
                         break;
                     }
@@ -5598,6 +5601,9 @@ BOOL CScreenStore::CheckSpellUsable(SHORT nPortraitNum, const CResRef& cResSpell
         if (pSprite->m_liveTypeAI.m_nRace == 2) {
             bUsable = FALSE;
         }
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x67E7E2, "IEex_Gui_Patch.lua:1223", bUsable = pSprite->m_derivedStats.m_generalState & STATE_DEAD);
+#endif
     } else if (cResSpell == CResRef("SPPR712")) { // Resurrection
         bUsable = pSprite->m_derivedStats.m_generalState & STATE_DEAD;
     } else {
