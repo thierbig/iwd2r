@@ -1,19 +1,21 @@
 """0x68E6E0 CScreenWorld::ReadyMovie, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 35 of the 40
-basic blocks of the original.
-No set reaches 0x68E867, 0x68E893, 0x68E8B7, 0x68E8D9, 0x68E8F0.
+8 sets, found by the search in that module; they reach 40 of the 40
+basic blocks of the original. dawn/dusk/death pin the inlined network gate (chitin.cNetwork.m_bConnectionEstablished/.m_bIsHost = exe [chitin+0x1032]/[+0x1033]) to 0 so the single-player tail runs; arg1=1 drives 68e893/68e8b7, DEATH1 drives 68e8d9/68e8f0
 """
 import world
 
 CASE = world.case(0x68E6E0, 623, 'CScreenWorld', 'CScreenWorld::ReadyMovie')
 
 SETS = {
-    'draw-0': {'seed': 1},
-    'draw-1': {'seed': 0},
-    'draw-2': {'seed': 5},
-    'draw-3': {'seed': 6},
-    'draw-4': {'seed': 8},
+    'draw-0': {'seed': 11, 'set': {'arg0': b'DEATH1'}, 'fix': {}},
+    'draw-1': {'seed': 0, 'fix': {}},
+    'draw-2': {'seed': 5, 'fix': {}},
+    'draw-3': {'seed': 1, 'fix': {}},
+    'draw-4': {'seed': 9, 'set': {'chitin.cNetwork.m_bIsHost': 0, 'arg1': 1, 'arg0': b'BGSUNRIS'}, 'fix': {}},
+    'draw-5': {'seed': 10, 'set': {'chitin.cNetwork.m_bIsHost': 0, 'arg0': b'BGSUNSET'}, 'fix': {}},
+    'draw-6': {'seed': 5, 'fix': {'chitin.m_pObjectGame': 'CInfGame*'}},
+    'draw-7': {'seed': 6, 'fix': {'chitin.m_pObjectGame': 'CInfGame*'}},
 }
 
 
