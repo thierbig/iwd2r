@@ -1,20 +1,37 @@
 """0x627F20 CScreenInventory::ResetAbilitiesPanel, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 40 of the 44
-basic blocks of the original.
-No set reaches the assertion at 0x6280AC. No set reaches 0x627FB7
-(CGameObjectArray::GetDeny), 0x62807C.
+7 sets; they reach 42 of the 44 basic blocks of the original (was 40).
+The gains:
+- draw-6 pins GetDeny#0.ret=5 / #1.ret=0 so the SHARED/DENIED retry loop
+  head 0x627FB7 fires (second GetDeny call on both sides) - EQUAL.
+- draw-0/3/4/5 use weapon button ids (101..108) so the GetAbility type-4
+  arm 0x62807C runs (abilityNum=-1) - EQUAL.
+
+Not reachable:
+- 0x6280AC: the exe's switch byte table at 0x62818C routes only val
+  5/6/7 to the quick-item handler 0x628088, whose assert guard
+  `cmp bl,3` tests bl=val-5 and so always passes.
+- 0x6280C2: `add esp,0x10` right after `call 0x780C00` (UtilAssert) -
+  dead tail, the assert stub ends the set.
 """
 import world
 
 CASE = world.case(0x627F20, 607, 'CScreenInventory', 'CScreenInventory::ResetAbilitiesPanel')
 
 SETS = {
-    'draw-0': {'seed': 7},
-    'draw-1': {'seed': 6},
-    'draw-2': {'seed': 1, 'set': {'this.m_pAbilities': 0}},
-    'draw-3': {'seed': 23},
-    'draw-4': {'seed': 16},
+    'draw-0': {'seed': 6, 'set': {'this.m_nRequesterButtonId': 103}, 'fix': {}},
+    'draw-1': {'seed': 1, 'set': {'this.m_pAbilities': 0, 'this.m_nRequesterButtonId': 6}, 'fix': {}},
+    'draw-2': {'seed': 5, 'set': {'this.m_nRequesterButtonId': 9}, 'fix': {}},
+    'draw-3': {'seed': 572, 'set': {'this.m_nRequesterButtonId': 104}, 'fix': {}},
+    'draw-4': {'seed': 23, 'set': {
+        'this.m_nRequesterButtonId': 104,
+    }, 'fix': {'chitin.m_pObjectGame': 'CInfGame*', 'GetDeny#0.out2.m_shapeshifts.field_18': 'void*'}},
+    'draw-6': {'seed': 7, 'set': {
+        'this.m_nRequesterButtonId': 8, 'GetDeny#0.ret': 5, 'GetDeny#1.ret': 0,
+    }, 'fix': {'chitin.m_pObjectGame': 'CInfGame*'}},
+    'draw-5': {'seed': 4, 'set': {
+        'this.m_nRequesterButtonId': 103,
+    }, 'fix': {'chitin.m_pObjectGame': 'CInfGame*', 'GetDeny#0.out2.m_shapeshifts.field_18': 'void*', 'GetDeny#0.out2.m_nWeaponSet': 'void*'}},
 }
 
 
