@@ -1,7 +1,12 @@
 """0x4BE000 CGameEffectAddInnateAbility::ApplyEffect, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 21 of the 24
-basic blocks of the original.
+7 sets: draw-0..5 found by the search in that module, draw-6 pins
+FindKey#0.ret 0 to drive the early-return arm (exe 0x4be026: m_done
+at this+0x110 = 1, return TRUE, no AddSpecialAbility) -- every searched
+set answered FindKey 1, so the arm was never run.  They reach 22 of
+the 24 basic blocks; the two misses (0x4be0dd, 0x4be10c) are the
+`add esp` continuations behind the noreturn UtilAssert 0x780c00
+vector-bounds checks (exe lines 2437/2438).
 """
 import world
 
@@ -43,6 +48,10 @@ SETS = {
         'FindKey#0.ret': 1,
         'Find#0.ret': 1,
         'Find#1.ret': 0,
+        'this.m_res': b'SPIN122\x00',
+    }},
+    'draw-6': {'seed': 7, 'set': {
+        'FindKey#0.ret': 0,
         'this.m_res': b'SPIN122\x00',
     }},
 }

@@ -1,9 +1,12 @@
 """0x637EA0 CUIControlButtonJournalAnnotate::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 27 of the 33
-basic blocks of the original.
-No set reaches the assertions at 0x637EDB, 0x637F09. No set reaches 0x637F76
-(CGameJournal::RevertEntry), 0x637F7E.
+8 sets, found by the search in that module plus hand-steered
+engine-null-assert (m_pEngineJournal NULL fires the 0x828 assertion at
+0x637EDB, which ends the run in UtilAssert) and revert-entry (control ID
+3 with a clear journal flag reaches the CGameJournal::RevertEntry call
+at 0x4C70E0); they reach 30 of the 33 basic blocks of the original. The
+rest are the dead assert tails 0x637EF0/0x637F1E and the dead-NULL
+assertion 0x637F09 (a lea result tested for zero).
 """
 import world
 
@@ -16,6 +19,11 @@ SETS = {
     'draw-3': {'seed': 38},
     'draw-4': {'seed': 20},
     'draw-5': {'seed': 33},
+    'engine-null-assert': {'seed': 16, 'set': {'chitin.m_pEngineJournal': 0}},
+    'revert-entry': {'seed': 33, 'set': {
+        'this.m_nID': 3,
+        'chitin.m_pEngineJournal.field_EA0': 0,
+    }},
 }
 
 
