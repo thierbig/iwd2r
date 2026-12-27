@@ -58,8 +58,9 @@ LUA_BUGS = {'MECURERM'}
 
 # MESOULBI ends its own effect and then puts another one on the creature, which
 # goes through the same list of opcode 502's functions. In IEex the function
-# reads the deleted effect there; here it reads zero and does nothing.
-READS_DELETED = {'MESOULBI'}
+# reads the deleted effect there; here it reads zero and does nothing. The same
+# for MEPROJIS once the projected image's own effect is over.
+READS_DELETED = {'MESOULBI', 'MEPROJIS'}
 
 
 def function_at(site):
