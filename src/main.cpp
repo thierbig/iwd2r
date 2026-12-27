@@ -25,6 +25,7 @@
 #include "platform/text_layer.h"
 #include "platform/window.h"
 #include "render/text_capture.h"
+#include "render/world_zoom.h"
 
 // 0x421820 was IsSupportedOS, removed with the OS version check.
 
@@ -167,6 +168,22 @@ int iwd2r_main(int argc, char** argv)
     } else if (creaturePack[0] != '\0') {
         std::cerr << "iwd2r: Creature Pack: " << creaturePack << (smoothCreatures ? "" : " (not used until Smooth Creatures=1)") << std::endl;
     }
+
+    // Program Options/Zoom (on, the default, or off): the mouse wheel over the
+    // world moves the camera (render/world_zoom.h), between Zoom Min (0.5 to
+    // 1) and Zoom Max (1 to 2). At 800x600 or World Scale 1 there is nothing
+    // to gain below 1.
+    char zoomText[32];
+    char zoomMin[32];
+    char zoomMax[32];
+    GetPrivateProfileStringA("Program Options", "Zoom", "on", zoomText, sizeof(zoomText), ".\\Icewind2.ini");
+    GetPrivateProfileStringA("Program Options", "Zoom Min", "0.5", zoomMin, sizeof(zoomMin), ".\\Icewind2.ini");
+    GetPrivateProfileStringA("Program Options", "Zoom Max", "1.5", zoomMax, sizeof(zoomMax), ".\\Icewind2.ini");
+    const render::world_zoom::Option zoom = render::world_zoom::ParseOption(zoomText, zoomMin, zoomMax);
+    if (!zoom.error.empty()) {
+        std::cerr << "iwd2r: " << zoom.error << std::endl;
+    }
+    render::world_zoom::SetRange(zoom.on, screen.scale >= 2 && screen.width > 800 ? zoom.least : 1, zoom.most);
 
     // Program Options/HD Pack=<folder>: the pack's movies, chapter screens,
     // portraits and maps (platform/movie.h, backdrop.h, portraits.h, area_pack.h).

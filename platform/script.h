@@ -33,6 +33,9 @@
 //                 our port of them. The real-input drivers have no way to
 //                 deliver it, so a scenario that spawns is replay-only.
 //                 Instant, like shot.
+//   wheel N       turn the mouse wheel N notches (1 to 100) forward, or
+//                 backward for -N, where the cursor is. Instant, like shot;
+//                 nothing in the replay recorder
 //   checkpoint NAME
 //                 a named point for state dumps: checkpoint-NAME.json is
 //                 written there, by the replay recorder in the original

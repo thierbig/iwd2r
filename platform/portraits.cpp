@@ -263,7 +263,7 @@ void Put(const std::string& name, const RECT& image, const RECT& drawn, const ui
 }
 
 const text::Overlay* Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,
-    int outW, int outH, const text::Overlay* text, const RECT& textDrawn)
+    int outW, int outH, const text::Overlay* text, const RECT& textDrawn, RECT* shown)
 {
     State& s = S();
     const std::lock_guard<std::mutex> lock(s.mutex);
@@ -334,6 +334,8 @@ const text::Overlay* Compose(const uint32_t* frame, int frameW, int frameH, int 
     }
     o.dirty = Join(s.drawn, drawn);
     s.drawn = drawn;
+    if (shown != nullptr)
+        *shown = drawn;
     // Far from the other overlays' versions, as in sprite_layer.cpp.
     o.version = o.version == 0 ? 1ull << 43 : o.version + 1;
     o.empty = false;

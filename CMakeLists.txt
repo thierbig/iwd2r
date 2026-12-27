@@ -147,7 +147,9 @@ if(IWD2R_IWD2EE)
     add_subdirectory(ieex)
     # The seam handlers (src/Iwd2eeSeam.h) are part of the engine, so each
     # program made of it links the runtime.
-    target_sources(iwd2r_engine PRIVATE "${PROJECT_SOURCE_DIR}/ieex/engine_host.cpp")
+    target_sources(iwd2r_engine PRIVATE "${PROJECT_SOURCE_DIR}/ieex/engine_dump.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/engine_host.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/engine_rules.cpp")
     target_link_libraries(iwd2r_engine PRIVATE iwd2r_luajit)
     target_link_libraries(iwd2r PRIVATE iwd2r_ieex)
     target_link_libraries(iwd2r_tests PRIVATE iwd2r_ieex)

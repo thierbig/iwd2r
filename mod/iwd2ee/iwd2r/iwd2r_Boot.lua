@@ -44,6 +44,34 @@ dofile("shipped/IEex_WEIDU.LUA")
 
 dofile("override/IEex_IWD2_State.lua")
 
+-- What IEex_Opcode_Patch.lua:399 registers beside its hooks: the list of
+-- opcode 502 effects a creature's stats carry.
+if iwd2r_state == "sync" then
+	IEex_RegisterLuaStat({
+		["init"] = "IEex_ScreenEffectsStats_Init",
+		["reload"] = "IEex_ScreenEffectsStats_Reload",
+		["copy"] = "IEex_ScreenEffectsStats_Copy",
+	})
+end
+
+-- The end of a creature's (or a copy's) stats: ieex/engine_rules.cpp. IEex
+-- leaves the entry for the next object at the same address.
+function iwd2r_OnDestructDerivedStats(stats)
+	IEex_Extern_OnDestructDerivedStats(stats)
+	IEex_Helper_EraseBridgeKey("IEex_DerivedStatsData", stats)
+end
+
+-- The rules the Lua runs by itself on every creature or every new effect:
+-- those iwd2r has not switched on yet (kReadyFunctions in
+-- ieex/engine_host.cpp) are taken out.
+if iwd2r_ready then
+	for _, rules in ipairs({ex_on_tick_functions, IEex_ScreenEffectsGlobalFunctions}) do
+		for name in pairs(rules) do
+			if not iwd2r_ready[name] then rules[name] = nil end
+		end
+	end
+end
+
 if iwd2r_state == "sync" then
 	print("IEex startup completed successfully!")
 else

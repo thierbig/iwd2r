@@ -27,6 +27,7 @@
 #include "CVidInf.h"
 #include "ScreenLayout.h"
 #include "render/panel_cover.h"
+#include "render/world_zoom.h"
 
 // 0x85A1EC
 const LONG CScreenWorld::BORED_TIME = 3000;
@@ -632,10 +633,10 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                 CGameArea* pArea = pGame->GetVisibleArea();
                 const CPoint& ptPointer = g_pChitin->m_ptPointer;
                 if (pArea->m_iPicked != CGameObjectArray::INVALID_INDEX
-                    || ptPointer.x < pArea->GetInfinity()->rViewPort.left
-                    || ptPointer.x >= pArea->GetInfinity()->rViewPort.right
-                    || ptPointer.y < pArea->GetInfinity()->rViewPort.top
-                    || ptPointer.y >= pArea->GetInfinity()->rViewPort.bottom
+                    || ptPointer.x < pArea->GetInfinity()->GetScreenView().left
+                    || ptPointer.x >= pArea->GetInfinity()->GetScreenView().right
+                    || ptPointer.y < pArea->GetInfinity()->GetScreenView().top
+                    || ptPointer.y >= pArea->GetInfinity()->GetScreenView().bottom
                     || pArea->GetInfinity()->IsOnPanels(ptPointer)) {
                     m_cUIManager.ForceToolTip();
                 }
@@ -1291,10 +1292,10 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                     CGameArea* pArea = pGame->GetVisibleArea();
                     const CPoint& ptPointer = g_pChitin->m_ptPointer;
                     if (pArea->m_iPicked != CGameObjectArray::INVALID_INDEX // 0x68BC08
-                        || ptPointer.x < pArea->GetInfinity()->rViewPort.left
-                        || ptPointer.x >= pArea->GetInfinity()->rViewPort.right
-                        || ptPointer.y < pArea->GetInfinity()->rViewPort.top
-                        || ptPointer.y >= pArea->GetInfinity()->rViewPort.bottom
+                        || ptPointer.x < pArea->GetInfinity()->GetScreenView().left
+                        || ptPointer.x >= pArea->GetInfinity()->GetScreenView().right
+                        || ptPointer.y < pArea->GetInfinity()->GetScreenView().top
+                        || ptPointer.y >= pArea->GetInfinity()->GetScreenView().bottom
                         || pArea->GetInfinity()->IsOnPanels(ptPointer)) {
                         m_cUIManager.ForceToolTip(); // 0x68BC34
                         pArea->m_nToolTip = pArea->m_pGame->m_cOptions.m_nTooltips;
@@ -1386,10 +1387,10 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                 CGameArea* pArea = pGame->GetVisibleArea();
                 const CPoint& ptPointer = g_pChitin->m_ptPointer;
                 if (pArea->m_iPicked != CGameObjectArray::INVALID_INDEX
-                    || ptPointer.x < pArea->GetInfinity()->rViewPort.left
-                    || ptPointer.x >= pArea->GetInfinity()->rViewPort.right
-                    || ptPointer.y < pArea->GetInfinity()->rViewPort.top
-                    || ptPointer.y >= pArea->GetInfinity()->rViewPort.bottom
+                    || ptPointer.x < pArea->GetInfinity()->GetScreenView().left
+                    || ptPointer.x >= pArea->GetInfinity()->GetScreenView().right
+                    || ptPointer.y < pArea->GetInfinity()->GetScreenView().top
+                    || ptPointer.y >= pArea->GetInfinity()->GetScreenView().bottom
                     || pArea->GetInfinity()->IsOnPanels(ptPointer)) {
                     m_cUIManager.ForceToolTip();
                     pArea->m_nToolTip = pArea->m_pGame->m_cOptions.m_nTooltips;
@@ -1849,7 +1850,7 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                     if (m_waitingOnResize) {
                         rViewSize = m_newViewSize;
                     } else if (pGame->GetVisibleArea() != NULL) {
-                        rViewSize = pGame->GetVisibleArea()->GetInfinity()->GetClearView();
+                        rViewSize = pGame->GetVisibleArea()->GetInfinity()->GetScreenClearView();
                     } else {
                         rViewSize = CInfinity::stru_8E79B8;
                     }
@@ -2529,7 +2530,7 @@ void CScreenWorld::AsynchronousUpdate(BOOL bActiveEngine)
                     if (m_waitingOnResize > 0) {
                         EnterCriticalSection(&(pArea->field_1FC));
 
-                        if (!EqualRect(pArea->GetInfinity()->GetClearView(), m_newViewSize)
+                        if (!EqualRect(pArea->GetInfinity()->GetScreenClearView(), m_newViewSize)
                             || m_bForceViewSize) {
                             INT x;
                             INT y;
@@ -2982,6 +2983,9 @@ void CScreenWorld::TimerSynchronousUpdate()
             // DEVIATION: The area goes on beside the panels; they stay as
             // they are where it is drawn behind them.
             render::panel_cover::Cover cover(pVidMode, 0);
+            // DEVIATION: The camera zoom moves on and the zoomed area is drawn
+            // on a surface of its own.
+            render::world_zoom::Frame zoom(pArea, pVidMode);
             pVidMode->EnableScissoring();
             pArea->Render(pVidMode, 0);
             pVidMode->DisableScissoring();
@@ -3251,6 +3255,8 @@ BOOL CScreenWorld::StartDialog(CGameSprite* pCharacter, CGameSprite* pTarget, BO
     INT x;
     INT y;
     g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->GetViewPosition(x, y);
+    // DEVIATION: Without the camera zoom.
+    g_pBaldurChitin->GetObjectGame()->GetVisibleArea()->GetInfinity()->Unzoom(x, y);
     CPoint ptViewPosition(x, y);
 
     SetDialogTokens(pCharacter);
@@ -3716,6 +3722,8 @@ void CScreenWorld::EndDialog(BOOLEAN bForceExecution, BOOLEAN fullEnd)
 
         field_F12.y += rViewPort.top;
         field_F12.x += rViewPort.left;
+        // DEVIATION: The position under the camera zoom of now.
+        field_F12 = render::world_zoom::SeenAt(*pGame->GetVisibleArea()->GetInfinity(), field_F12);
 
         LONG dy = y - field_F12.y;
         LONG dx = x - field_F12.x;
@@ -3756,6 +3764,8 @@ void CScreenWorld::SaveScreen()
     CRect rViewPort;
 
     CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
+    // DEVIATION: A save's picture is the one without the camera zoom.
+    render::world_zoom::Plain plain(pArea->GetInfinity());
     pArea->GetInfinity()->GetViewPosition(x, y);
     rViewPort = pArea->GetInfinity()->GetClearView();
 
@@ -4287,7 +4297,7 @@ CRect CScreenWorld::GetNewViewSize()
 
     CGameArea* pVisibleArea = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
     if (pVisibleArea != NULL) {
-        return pVisibleArea->GetInfinity()->GetClearView();
+        return pVisibleArea->GetInfinity()->GetScreenClearView();
     }
 
     return CInfinity::stru_8E79B8;

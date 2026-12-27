@@ -9,6 +9,7 @@
 #include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/text_overlay.h"
+#include "platform/world_view.h"
 
 #include <algorithm>
 #include <atomic>
@@ -241,7 +242,9 @@ namespace {
     {
         // The sprite layer also draws the HD map under its creatures.
         const bool sprites = sprites::Enabled() || map_layer::Enabled();
-        if (!text::Enabled() && !sprites && !backdrop::Shown() && !portraits::Available())
+        // The world under the camera zoom is drawn on its own, layers and all.
+        const std::shared_ptr<const world_view::View> world = world_view::Shown();
+        if (!text::Enabled() && !sprites && !backdrop::Shown() && !portraits::Available() && !world)
             return;
         int ow = 0;
         int oh = 0;
@@ -255,17 +258,22 @@ namespace {
             b.DrawText(backdrop::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, text::Enabled() ? composer.Drawn() : kNone));
             return;
         }
-        if (const text::Overlay* const shown = portraits::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, composer.Drawn())) {
-            b.DrawText(*shown);
+        // From the top: the text, the portraits, the creatures and the map.
+        const text::Overlay* over = text::Enabled() ? &composer.Result() : nullptr;
+        RECT overDrawn = composer.Drawn();
+        if (const text::Overlay* const shown = portraits::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, over, overDrawn, &overDrawn))
+            over = shown;
+        if (world) {
+            world_view::Draw(b, *world, xrgb, width, height, pitchBytes / 4, over, overDrawn);
             return;
         }
         if (!sprites) {
-            if (text::Enabled())
-                b.DrawText(composer.Result());
+            if (over != nullptr)
+                b.DrawText(*over);
             return;
         }
         sprites::Layer& layer = sprites::WorldLayer();
-        layer.Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, composer.Drawn());
+        layer.Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, over, overDrawn);
         b.DrawText(layer.Result());
     }
 
@@ -277,6 +285,7 @@ namespace {
         b.letterbox = s.fullscreen;
         b.windowScale = s.scale;
         b.sharpness = s.sharpness;
+        b.chosen = s.filter;
         b.offscreen = offscreen;
         b.lost = false;
         bool drawn = false;
@@ -305,6 +314,10 @@ namespace {
             } else {
                 for (const compose::Region& r : *regions)
                     b.DrawRegion(r, s.filter);
+            }
+            for (const text::Placement& p : b.placed) {
+                if (!p.ui)
+                    world_view::SetOutputScale(p.sx);
             }
             DrawTextOverlay(b, xrgb, width, height, pitchBytes);
             b.EndFrame();

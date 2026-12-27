@@ -187,9 +187,17 @@ Capture::~Capture()
         return;
     }
     const std::vector<uint32_t> before32(m_before.begin(), m_before.end());
-    const std::vector<uint32_t> after32(after.begin(), after.end());
-    const bool painted = Paint(before32, after32);
+    std::vector<uint32_t> after32(after.begin(), after.end());
+    const bool direct = platform::sprites::Direct();
+    const bool painted = Paint(before32, &after32);
     pack::Count(painted);
+    if (direct) {
+        if (!painted) {
+            platform::sprites::Layer::Average(platform::sprites::WorldLayer().Factor(), m_rect.right - m_rect.left, m_rect.bottom - m_rect.top, before32, &after32);
+        }
+        Write(after32);
+        return;
+    }
     if (painted) {
         return;
     }
@@ -197,7 +205,7 @@ Capture::~Capture()
 }
 
 // The creature from the pack; false to have it smoothed instead.
-bool Capture::Paint(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after)
+bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* after)
 {
     if (!m_noted) {
         return false;
@@ -220,17 +228,37 @@ bool Capture::Paint(const std::vector<uint32_t>& before, const std::vector<uint3
 
     std::vector<pack::Paint> coarse = pack::Coarse(m_cells, left, top, w, h);
     mirror(&coarse, w, h);
-    const std::vector<uint8_t> visible = pack::Visible(coarse, before, after, w, h);
+    const std::vector<uint8_t> visible = pack::Visible(coarse, before, *after, w, h);
     if (visible.empty()) {
         return false;
     }
     if (std::find(visible.begin(), visible.end(), uint8_t { 1 }) == visible.end()) {
         return true;
     }
-    std::vector<pack::Paint> fine = pack::Fine(m_cells, 4, layer.Factor(), left, top, w, h);
-    mirror(&fine, w * layer.Factor(), h * layer.Factor());
-    layer.AddPainted(m_width, m_height, m_rect, before, after, visible, fine);
+    const bool direct = platform::sprites::Direct();
+    const int factor = direct ? 1 : layer.Factor();
+    std::vector<pack::Paint> fine = pack::Fine(m_cells, 4, factor, left, top, w, h);
+    mirror(&fine, w * factor, h * factor);
+    if (direct) {
+        platform::sprites::Layer::AveragePainted(w, h, before, after, visible, fine);
+    } else {
+        layer.AddPainted(m_width, m_height, m_rect, before, *after, visible, fine);
+    }
     return true;
+}
+
+void Capture::Write(const std::vector<uint32_t>& pixels)
+{
+    DDSURFACEDESC ddsd;
+    if (m_pBack->Lock(&m_rect, &ddsd, DDLOCK_WAIT, NULL) != DD_OK) {
+        return;
+    }
+    const size_t w = static_cast<size_t>(m_rect.right - m_rect.left);
+    const size_t h = static_cast<size_t>(m_rect.bottom - m_rect.top);
+    for (size_t y = 0; y < h; y++) {
+        std::memcpy(static_cast<BYTE*>(ddsd.lpSurface) + static_cast<ptrdiff_t>(y) * ddsd.lPitch, pixels.data() + y * w, w * sizeof(DWORD));
+    }
+    m_pBack->Unlock(NULL);
 }
 
 bool Capture::Read(std::vector<DWORD>* pixels)

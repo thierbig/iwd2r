@@ -210,6 +210,22 @@ public:
     CRect GetClearView() const;
     // iwd2r: Whether a screen point in the view is on one of those panels.
     bool IsOnPanels(const CPoint& ptScreen) const;
+    // iwd2r: The camera zoom (render/world_zoom.h). rViewPort and the view
+    // position are what is seen; without a zoom these are the same. The view on
+    // the screen, for the pointer:
+    CRect GetScreenView() const;
+    // the part of it above the panels;
+    CRect GetScreenClearView() const;
+    // the world the view would show without the zoom, for the game's rules;
+    // from nCurrentX and nCurrentY instead of the new position when bDrawn:
+    CRect GetPlainView(bool bDrawn = false) const;
+    // rView, the view as the original works it out, exchanged for that one
+    // while there is a zoom;
+    void Unzoom(CRect& rView, bool bDrawn = false) const;
+    void Unzoom(INT& x, INT& y) const; // its position
+    // and, while there is a zoom, the right and bottom of a selection dragged to
+    // a screen point, or to the point of the view nearest to it.
+    void DragCorner(CRect& rSelect, const CPoint& ptScreen) const;
     BOOL SetViewPosition(INT x, INT y, BOOLEAN bSetExactScale);
     void CallLightning(INT xWorldPos, INT yWorldPos);
     void Scroll(CPoint ptDest, SHORT speed);

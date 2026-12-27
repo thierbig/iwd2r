@@ -60,6 +60,10 @@ struct Options {
     bool engine = false;
     std::string boot_dir;
     std::string install_dir;
+    // The names iwd2r_Boot.lua may leave among the rules the Lua runs by
+    // itself, as the global iwd2r_ready; all of them when all_ready.
+    std::vector<std::string> ready;
+    bool all_ready = true;
 };
 
 class Runtime {
@@ -78,7 +82,8 @@ public:
     const Options& options() const { return opt_; }
 
     // dofile with the override-folder resolution; false (and a logged
-    // lua-error) when the chunk fails and keep_going swallowed it.
+    // lua-error) when the chunk fails. Never raises a Lua error: without
+    // keep_going the message stays on the Lua stack for the caller.
     bool run_file(lua_State* L, const std::string& name);
     // Runs a Lua string protected.
     bool run_string(lua_State* L, const std::string& code, const std::string& chunkname);
@@ -93,6 +98,7 @@ public:
     // The engine thread the calling thread is, as IEex_GetCurrentThread
     // tells the Lua: 1 the main (sync) thread, 2 the game (async) thread.
     static void set_thread(int id);
+    static int thread();
     // Calls the global Lua function `name` with numbers in the state `which`
     // (0 sync, 1 async), protected; an error is logged (lua-error) and
     // returned as false. `results` receives as many numbers as it has room
@@ -102,6 +108,11 @@ public:
     // call_global in the async state with arguments made inside the entry,
     // as views must be to stay fresh for it.
     bool call_effect(const std::string& name, const std::function<void(std::vector<std::uint32_t>&)>& args);
+    // The same in either state, with results as call_global gives them.
+    bool call_with(int which, const std::string& name, const std::function<void(std::vector<std::uint32_t>&)>& args,
+        std::vector<std::uint32_t>* results = nullptr);
+    // Runs `fn` as one entry of that state (views made in it are fresh).
+    void enter(int which, const std::function<void()>& fn);
     // `return <expr>` in that state, as text; false with the error text.
     bool eval(int which, const std::string& expr, std::string* out);
     // How a call through a vtable slot of `this` is made (slot offset in the

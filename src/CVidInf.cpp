@@ -7,8 +7,11 @@
 #include "CVidPoly.h"
 #include "CVideo3d.h"
 #include "render/api.h"
+#include "render/world_zoom.h"
 
-#define SEVEN_EIGHT_ZERO 780
+// DEVIATION: The original's 780 surfaces hold the tiles of any view without
+// the camera zoom (render/world_zoom.h); its widest one may need more.
+#define SEVEN_EIGHT_ZERO render::world_zoom::TileSurfaces(780)
 
 // 0x85DE50
 const INT CVidInf::FX_HEIGHT = CVIDINF_FX_HEIGHT;

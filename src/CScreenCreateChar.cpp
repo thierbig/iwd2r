@@ -10390,7 +10390,8 @@ void CUIControlButtonCharGenMemorizedDivineSpellSelection::OnLButtonClick(CPoint
     if (rc == CGameObjectArray::SUCCESS) {
         BOOLEAN bPickingDomainSpells = pCreateChar->m_bPickingDomainSpells;
         UINT nButtonIndex = m_nID - 2;
-        STRREF strDescription;
+        // A spell with an empty resref leaves -1 here (0x620EA9).
+        STRREF strDescription = -1;
         CResRef resRef;
         CAIObjectType& typeAI = pSprite->m_startTypeAI;
 

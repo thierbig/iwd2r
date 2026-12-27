@@ -372,8 +372,9 @@ void ReadProbe(platform::replay_probe::Frame* out)
         std::memcpy(resref, area->m_resRef.GetResRef(), RESREF_SIZE);
         a.resref = resref;
         a.characters = area->m_nCharacters;
-        a.viewX = area->m_cInfinity.nCurrentX;
-        a.viewY = area->m_cInfinity.nCurrentY;
+        const CRect view = area->m_cInfinity.GetPlainView(true);
+        a.viewX = view.left;
+        a.viewY = view.top;
         const CVisibilityMap& visibility = area->m_visibility;
         a.width = visibility.m_nWidth;
         a.height = visibility.m_nHeight;

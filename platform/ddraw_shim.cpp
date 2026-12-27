@@ -2,6 +2,7 @@
 #include "platform/ddraw_shim.h"
 
 #include "platform/present.h"
+#include "platform/world_view.h"
 
 #include <algorithm>
 #include <cstring>
@@ -157,6 +158,7 @@ public:
         if (!m_back)
             return DDERR_UNSUPPORTED;
         platform::present::SwapPrimary(m_pixels, m_back->m_pixels);
+        platform::world_view::NewFrame();
         if (!platform::present::OnPresentThread()) {
             platform::present::MarkPrimaryDirty();
             return DD_OK;
@@ -266,8 +268,10 @@ private:
 
     void MarkDirtyIfPrimary()
     {
-        if (IsPrimary())
+        if (IsPrimary()) {
+            platform::world_view::NewFrame();
             platform::present::MarkPrimaryDirty();
+        }
     }
 
     void Fill(const RECT& r, uint32_t color)

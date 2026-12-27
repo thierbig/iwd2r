@@ -103,7 +103,10 @@ reveal, picking and triggers still happen in world coordinates at the original r
 - Verification: at zoom 1 the frame equals phase 1's; at other zooms the picked object for
   a click equals what the engine picks at 1× for the same world point (a replay with
   `IWD2R_SHOT_PRESENTED` shots plus the state dump).
-- Switch: `Zoom=on|off`, default off; `Zoom Min`, `Zoom Max`.
+- Switch: `Zoom=on|off`, default on; `Zoom Min` (0.5), `Zoom Max` (1.5). Built on the
+  engine's own drawing instead of the atlas (src/render/world_zoom.h): a zoomed area is drawn
+  into a surface of its own size and the presenter scales that once. Below 1 needs
+  `World Scale` 2; scrolling at zoom 1 is unchanged. Not done: the HD map's tiles on the GPU.
 - Idea source: IWD2EE's CameraZoom patch, for what felt right to its players.
 
 ### Phase 3: HD UI from packs

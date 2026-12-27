@@ -31,6 +31,7 @@
 #include "compat/marshal_ptr.h"
 #include "msvc_atol.h"
 #include "platform/replay.h"
+#include "render/hd_map.h"
 
 #include <vector>
 
@@ -2231,10 +2232,10 @@ void CGameArea::AIUpdate()
     m_cInfinity.GetViewPosition(x, y);
 
     BOOL bMouseInPlayArea = g_pBaldurChitin->GetActiveEngine() == g_pBaldurChitin->m_pEngineWorld
-        && m_ptMousePos.x >= m_cInfinity.rViewPort.left
-        && m_ptMousePos.x < m_cInfinity.rViewPort.right
-        && m_ptMousePos.y >= m_cInfinity.rViewPort.top
-        && m_ptMousePos.y < m_cInfinity.rViewPort.bottom
+        && m_ptMousePos.x >= m_cInfinity.GetScreenView().left
+        && m_ptMousePos.x < m_cInfinity.GetScreenView().right
+        && m_ptMousePos.y >= m_cInfinity.GetScreenView().top
+        && m_ptMousePos.y < m_cInfinity.GetScreenView().bottom
         && !m_cInfinity.IsOnPanels(m_ptMousePos);
 
     CPoint ptWorldMouse = m_cInfinity.GetWorldCoordinates(m_ptMousePos);
@@ -2294,8 +2295,8 @@ void CGameArea::AIUpdate()
                             ptCursor.y = 2 * m_moveDest.y - ptWorldMouse.y;
                         } else {
                             CPoint ptScreen;
-                            ptScreen.x = min(max(m_cInfinity.rViewPort.left, m_ptMousePos.x), m_cInfinity.rViewPort.right - 1);
-                            ptScreen.y = min(max(m_cInfinity.GetClearView().top, m_ptMousePos.y), m_cInfinity.GetClearView().bottom - 1);
+                            ptScreen.x = min(max(m_cInfinity.GetScreenView().left, m_ptMousePos.x), m_cInfinity.GetScreenView().right - 1);
+                            ptScreen.y = min(max(m_cInfinity.GetScreenClearView().top, m_ptMousePos.y), m_cInfinity.GetScreenClearView().bottom - 1);
 
                             CPoint ptWorld = m_cInfinity.GetWorldCoordinates(ptScreen);
                             ptCursor.x = 2 * m_moveDest.x - ptWorld.x;
@@ -5258,10 +5259,10 @@ void CGameArea::OnActionButtonDown(const CPoint& pt)
 {
     CPoint ptWorld = m_cInfinity.GetWorldCoordinates(pt);
 
-    if (pt.x >= m_cInfinity.rViewPort.left
-        && pt.x < m_cInfinity.rViewPort.right
-        && pt.y >= m_cInfinity.rViewPort.top
-        && pt.y < m_cInfinity.rViewPort.bottom
+    if (pt.x >= m_cInfinity.GetScreenView().left
+        && pt.x < m_cInfinity.GetScreenView().right
+        && pt.y >= m_cInfinity.GetScreenView().top
+        && pt.y < m_cInfinity.GetScreenView().bottom
         && !m_cInfinity.IsOnPanels(pt)) {
         CPoint mouseSearchSquare;
         SHORT searchSquareCode;
@@ -5643,7 +5644,7 @@ void CGameArea::OnActionButtonClickTravel(const CPoint& pt)
 // 0x4765C0
 void CGameArea::OnActionButtonDblClk(const CPoint& pt)
 {
-    if (m_cInfinity.rViewPort.PtInRect(pt)
+    if (m_cInfinity.GetScreenView().PtInRect(pt)
         && !m_cInfinity.IsOnPanels(pt)
         && g_pBaldurChitin->GetObjectGame()->GetState() == 0) {
         CRect rView(m_cInfinity.GetClearView());
@@ -5659,10 +5660,10 @@ void CGameArea::OnFormationButtonDown(const CPoint& pt)
 {
     SHORT gameState = g_pBaldurChitin->GetObjectGame()->GetState();
     CPoint worldMousePoint = m_cInfinity.GetWorldCoordinates(pt);
-    if (pt.x >= m_cInfinity.rViewPort.left
-        && pt.x < m_cInfinity.rViewPort.right
-        && pt.y >= m_cInfinity.rViewPort.top
-        && pt.y < m_cInfinity.rViewPort.bottom
+    if (pt.x >= m_cInfinity.GetScreenView().left
+        && pt.x < m_cInfinity.GetScreenView().right
+        && pt.y >= m_cInfinity.GetScreenView().top
+        && pt.y < m_cInfinity.GetScreenView().bottom
         && !m_cInfinity.IsOnPanels(pt)
         && gameState == 0) {
         if (m_selectSquare.left == -1
@@ -5753,17 +5754,17 @@ void CGameArea::OnMouseMove(const CPoint& pt)
     if (m_groupMove && ptWorld.x > -2) {
         if (abs(ptWorld.x - m_moveDest.x) > 8 || abs(ptWorld.y - m_moveDest.y) > 8) {
             CPoint ptCursor;
-            if (pt.x >= m_cInfinity.rViewPort.left
-                && pt.x < m_cInfinity.rViewPort.right
-                && pt.y >= m_cInfinity.rViewPort.top
-                && pt.y < m_cInfinity.rViewPort.bottom
+            if (pt.x >= m_cInfinity.GetScreenView().left
+                && pt.x < m_cInfinity.GetScreenView().right
+                && pt.y >= m_cInfinity.GetScreenView().top
+                && pt.y < m_cInfinity.GetScreenView().bottom
                 && !m_cInfinity.IsOnPanels(pt)) {
                 ptCursor.x = 2 * m_moveDest.x - ptWorld.x;
                 ptCursor.y = 2 * m_moveDest.y - ptWorld.y;
             } else {
                 CPoint ptScreen;
-                ptScreen.x = min(max(pt.x, m_cInfinity.rViewPort.left), m_cInfinity.rViewPort.right - 1);
-                ptScreen.y = min(max(pt.y, m_cInfinity.GetClearView().top), m_cInfinity.GetClearView().bottom - 1);
+                ptScreen.x = min(max(pt.x, m_cInfinity.GetScreenView().left), m_cInfinity.GetScreenView().right - 1);
+                ptScreen.y = min(max(pt.y, m_cInfinity.GetScreenClearView().top), m_cInfinity.GetScreenClearView().bottom - 1);
 
                 ptWorld = m_cInfinity.GetWorldCoordinates(ptScreen);
 
@@ -5793,10 +5794,13 @@ void CGameArea::OnMouseMove(const CPoint& pt)
         if (m_pGame->GetState() == 3 && m_selectSquare.left != -1) {
             m_selectSquare.right = min(max(pt.x - m_cInfinity.rViewPort.left, 0), m_cInfinity.rViewPort.Width() - 1) + x;
             m_selectSquare.bottom = min(max(pt.y - m_cInfinity.rViewPort.top, 0), m_cInfinity.rViewPort.Height() - 1) + y;
+            // DEVIATION: The corner under the camera zoom, below too.
+            m_cInfinity.DragCorner(m_selectSquare, pt);
         }
     } else if (m_selectSquare.left != -1 && ptWorld.x > -2) {
         m_selectSquare.right = min(max(pt.x - m_cInfinity.rViewPort.left, 0), m_cInfinity.rViewPort.Width() - 1) + x;
         m_selectSquare.bottom = min(max(pt.y - m_cInfinity.rViewPort.top, 0), m_cInfinity.rViewPort.Height() - 1) + y;
+        m_cInfinity.DragCorner(m_selectSquare, pt);
 
         if (abs(m_selectSquare.Width()) > 8 || abs(m_selectSquare.Height()) > 8) {
             if (m_pGame->GetState() == 0) {
@@ -6110,6 +6114,10 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
         CTiledObject* pTiledObject = m_lTiledObjects.GetNext(pos);
         pTiledObject->CheckTileState(m_cInfinity);
     }
+
+    // DEVIATION: HD Pack, as in CInfinity::Render: of the two passes the second
+    // draws over the first, so only that one looks for the pack's tiles.
+    render::hd_map::SkipPass();
 
     if (m_nKeyScrollState != 0) {
         m_cInfinity.Render(pVidMode, nSurface, m_nKeyScrollState, &m_visibility);

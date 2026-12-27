@@ -118,6 +118,7 @@ namespace {
         Filter filter;
         SDL_GPUViewport viewport;
         SDL_Rect scissor;
+        bool world; // from the world's texture (DrawWorld)
         SDL_Rect covered; // the pixels whose centres the viewport covers, inside the scissor
         RegionUniforms u;
     };
@@ -200,6 +201,14 @@ namespace {
             overlayPending_ = false;
             if (upload_)
                 SDL_ReleaseGPUTransferBuffer(device_, upload_);
+            if (world_)
+                SDL_ReleaseGPUTexture(device_, world_);
+            if (worldUpload_)
+                SDL_ReleaseGPUTransferBuffer(device_, worldUpload_);
+            world_ = nullptr;
+            worldUpload_ = nullptr;
+            worldUploadSize_ = 0;
+            worldTextureW_ = worldTextureH_ = 0;
             frame_ = nullptr;
             target_ = nullptr;
             easu_ = nullptr;
@@ -221,6 +230,7 @@ namespace {
             pass_ = nullptr;
             swapchain_ = nullptr;
             uploaded_ = false;
+            worldW_ = worldH_ = 0;
             overlayPending_ = false;
             draws_.clear();
             const testing::GpuFault fault = testing::TakeAcquireFault();
@@ -273,46 +283,58 @@ namespace {
                 Lose("no frame texture");
                 return;
             }
-            const Uint32 bytes = static_cast<Uint32>(w) * static_cast<Uint32>(h) * 4u;
-            if (!upload_ || uploadSize_ < bytes) {
-                if (upload_)
-                    SDL_ReleaseGPUTransferBuffer(device_, upload_);
-                SDL_GPUTransferBufferCreateInfo info = {};
-                info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-                info.size = bytes;
-                upload_ = SDL_CreateGPUTransferBuffer(device_, &info);
-                uploadSize_ = upload_ ? bytes : 0;
-                if (!upload_) {
-                    Lose("no transfer buffer");
-                    return;
-                }
-            }
-            uint8_t* dst = static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(device_, upload_, true));
-            if (!dst) {
-                Lose("cannot map the transfer buffer");
+            if (!UploadPicture(frame_, upload_, uploadSize_, xrgb, w, h, pitch))
                 return;
-            }
-            const uint8_t* src = reinterpret_cast<const uint8_t*>(xrgb);
-            const size_t row = static_cast<size_t>(w) * 4u;
-            for (int y = 0; y < h; y++)
-                std::memcpy(dst + static_cast<size_t>(y) * row, src + static_cast<size_t>(y) * static_cast<size_t>(pitch), row);
-            SDL_UnmapGPUTransferBuffer(device_, upload_);
-
-            SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd_);
-            SDL_GPUTextureTransferInfo from = {};
-            from.transfer_buffer = upload_;
-            from.pixels_per_row = static_cast<Uint32>(w);
-            from.rows_per_layer = static_cast<Uint32>(h);
-            SDL_GPUTextureRegion to = {};
-            to.texture = frame_;
-            to.w = static_cast<Uint32>(w);
-            to.h = static_cast<Uint32>(h);
-            to.d = 1;
-            SDL_UploadToGPUTexture(copy, &from, &to, true);
-            SDL_EndGPUCopyPass(copy);
             uploaded_ = true;
             lastFrameW_ = w;
             lastFrameH_ = h;
+        }
+
+        bool Filters() const override { return true; }
+
+        uint32_t* OpenWorld(int w, int h, int* pitch) override
+        {
+            worldW_ = 0;
+            worldH_ = 0;
+            if (!cmd_)
+                return nullptr;
+            if (!EnsureTexture(world_, worldTextureW_, worldTextureH_, std::max(w, worldTextureW_), std::max(h, worldTextureH_), SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
+                Lose("no world texture");
+                return nullptr;
+            }
+            uint8_t* const pixels = MapPicture(worldUpload_, worldUploadSize_, w, h);
+            if (!pixels)
+                return nullptr;
+            worldW_ = w;
+            worldH_ = h;
+            *pitch = w;
+            return reinterpret_cast<uint32_t*>(pixels);
+        }
+
+        void CloseWorld() override { CopyPicture(world_, worldUpload_, worldW_, worldH_); }
+
+        void DrawWorld(const SDL_FRect& dest, const RECT& clip, Filter filter) override
+        {
+            const int x0 = std::max({ static_cast<int>(std::floor(dest.x)), static_cast<int>(clip.left), 0 });
+            const int y0 = std::max({ static_cast<int>(std::floor(dest.y)), static_cast<int>(clip.top), 0 });
+            const int x1 = std::min({ static_cast<int>(std::ceil(dest.x + dest.w)), static_cast<int>(clip.right), outW_ });
+            const int y1 = std::min({ static_cast<int>(std::ceil(dest.y + dest.h)), static_cast<int>(clip.bottom), outH_ });
+            if (!cmd_ || worldW_ <= 0 || x1 <= x0 || y1 <= y0)
+                return;
+            Draw d = {};
+            d.filter = filter;
+            d.world = true;
+            // The shaders place the picture by dest; the triangle only has to
+            // cover the clip.
+            d.viewport = { static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(x1 - x0), static_cast<float>(y1 - y0), 0.0f, 1.0f };
+            d.scissor = { x0, y0, x1 - x0, y1 - y0 };
+            d.covered = d.scissor;
+            d.u = {
+                { 0.0f, 0.0f, static_cast<float>(worldW_), static_cast<float>(worldH_) },
+                { dest.x, dest.y, dest.w / static_cast<float>(worldW_), dest.h / static_cast<float>(worldH_) },
+                { sharpness, 0.0f, 0.0f, 0.0f },
+            };
+            draws_.push_back(d);
         }
 
         void DrawRegion(const compose::Region& region, Filter filter) override
@@ -625,7 +647,8 @@ namespace {
             // The test hook copies EASU's output with the nearest shader.
             const bool easuOnly = info.easu && testing::SkipRcasFlag();
             const int index = easuOnly ? kNearest : info.pipeline;
-            SDL_GPUTexture* texture = info.easu ? easu_ : frame_;
+            SDL_GPUTexture* texture = info.easu ? easu_ : d.world ? world_
+                                                                  : frame_;
             SDL_GPUSampler* sampler = samplers_[info.linear ? 1 : 0];
             SDL_BindGPUGraphicsPipeline(pass_, pipelines_[index]);
             SDL_SetGPUViewport(pass_, &d.viewport);
@@ -655,6 +678,64 @@ namespace {
                     SDL_PushGPUFragmentUniformData(cmd_, 1, NisCoefficients(), static_cast<Uint32>(NisCoefficientsSize()));
             }
             SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
+        }
+
+        // One picture into the top left of texture, through buffer.
+        // The memory for a picture of w x h; null when there is none.
+        uint8_t* MapPicture(SDL_GPUTransferBuffer*& buffer, Uint32& size, int w, int h)
+        {
+            const Uint32 bytes = static_cast<Uint32>(w) * static_cast<Uint32>(h) * 4u;
+            if (!buffer || size < bytes) {
+                if (buffer)
+                    SDL_ReleaseGPUTransferBuffer(device_, buffer);
+                SDL_GPUTransferBufferCreateInfo info = {};
+                info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+                info.size = bytes;
+                buffer = SDL_CreateGPUTransferBuffer(device_, &info);
+                size = buffer ? bytes : 0;
+                if (!buffer) {
+                    Lose("no transfer buffer");
+                    return nullptr;
+                }
+            }
+            uint8_t* dst = static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(device_, buffer, true));
+            if (!dst) {
+                Lose("cannot map the transfer buffer");
+                return nullptr;
+            }
+            return dst;
+        }
+
+        // Unmaps it and has it copied to the texture's top left part.
+        void CopyPicture(SDL_GPUTexture* texture, SDL_GPUTransferBuffer* buffer, int w, int h)
+        {
+            SDL_UnmapGPUTransferBuffer(device_, buffer);
+
+            SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd_);
+            SDL_GPUTextureTransferInfo from = {};
+            from.transfer_buffer = buffer;
+            from.pixels_per_row = static_cast<Uint32>(w);
+            from.rows_per_layer = static_cast<Uint32>(h);
+            SDL_GPUTextureRegion to = {};
+            to.texture = texture;
+            to.w = static_cast<Uint32>(w);
+            to.h = static_cast<Uint32>(h);
+            to.d = 1;
+            SDL_UploadToGPUTexture(copy, &from, &to, true);
+            SDL_EndGPUCopyPass(copy);
+        }
+
+        bool UploadPicture(SDL_GPUTexture* texture, SDL_GPUTransferBuffer*& buffer, Uint32& size, const uint32_t* xrgb, int w, int h, int pitch)
+        {
+            uint8_t* const dst = MapPicture(buffer, size, w, h);
+            if (!dst)
+                return false;
+            const uint8_t* src = reinterpret_cast<const uint8_t*>(xrgb);
+            const size_t row = static_cast<size_t>(w) * 4u;
+            for (int y = 0; y < h; y++)
+                std::memcpy(dst + static_cast<size_t>(y) * row, src + static_cast<size_t>(y) * static_cast<size_t>(pitch), row);
+            CopyPicture(texture, buffer, w, h);
+            return true;
         }
 
         bool UploadOverlay(const text::Overlay& overlay, const RECT& r)
@@ -860,6 +941,15 @@ namespace {
         int frameH_ = 0;
         SDL_GPUTransferBuffer* upload_ = nullptr;
         Uint32 uploadSize_ = 0;
+        // The world under the camera zoom (OpenWorld): the texture only
+        // grows, the picture is its top left part.
+        SDL_GPUTexture* world_ = nullptr;
+        int worldTextureW_ = 0;
+        int worldTextureH_ = 0;
+        int worldW_ = 0; // this frame's picture, 0 for none
+        int worldH_ = 0;
+        SDL_GPUTransferBuffer* worldUpload_ = nullptr;
+        Uint32 worldUploadSize_ = 0;
         SDL_GPUTexture* target_ = nullptr;
         int targetW_ = 0;
         int targetH_ = 0;

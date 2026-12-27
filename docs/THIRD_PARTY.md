@@ -84,7 +84,7 @@ The additions are MIT, under the standard MIT text quoted at the top of this fil
 
 ## Recovered engine code and layout fixes from the Deoroot fork
 
-[Deoroot/iwd2-re](https://github.com/Deoroot/iwd2-re) is a fork of the same base. Its work is read through a read-only remote and taken only after the exe confirms the body or the layout ([contributing.md](contributing.md)). Each import commit carries the trailer:
+[Deoroot/iwd2-re](https://github.com/Deoroot/iwd2-re) is a fork of the same base. Its work is read through a read-only remote and taken only after the exe confirms the body or the layout ([maintaining.md](maintaining.md)). Each import commit carries the trailer:
 
 ```
 Imported-From: Deoroot/iwd2-re@<40-char sha>
@@ -165,13 +165,13 @@ Ownership of the "Custom DLL Fixes & Changes v1.5.0 by MindChild" material, whic
 
 ## IEex runtime (IWD2R_IWD2EE, off by default)
 
-The IEex runtime (`ieex/`, [docs/iwd2ee.md](iwd2ee.md), [docs/ieex/inventory.md](ieex/inventory.md)) embeds LuaJIT to run IWD2EE's rules, written by Bubb and OlvynChuru, on the interface of Bubb's IEex. It is built only with `-DIWD2R_IWD2EE=ON` (the `linux-gcc-iwd2ee` preset), together with the vendored LuaJIT below; a default build compiles neither, and its game does not link it.
+The IEex runtime (`ieex/`, [docs/iwd2ee.md](iwd2ee.md), [docs/ieex/inventory.md](ieex/inventory.md)) embeds LuaJIT to run IWD2EE's rules, written by Bubb and OlvynChuru, on the interface of Bubb's IEex. It is built only with `-DIWD2R_IWD2EE=ON` (the `linux-gcc-iwd2ee` and `windows-msvc-x64-iwd2ee` presets), together with the vendored LuaJIT below; a default build compiles neither, and its game does not link it.
 
 | Our files | From | Licence |
 |---|---|---|
-| `third_party/luajit/` (`src/`, `dynasm/`, `COPYRIGHT`, `README`, `.relver`) | LuaJIT 2.1 by Mike Pall, [LuaJIT/LuaJIT](https://github.com/LuaJIT/LuaJIT.git) branch `v2.1`, commit `b82d612fe6d4d9901e63cb9fb9d7ddd201b03180` (2026-11-28; reports itself as LuaJIT 2.1.1795877850), exported with `git archive`, unmodified; `doc/`, `etc/`, the top-level Makefile and the console build scripts (`src/*build.bat` other than `msvcbuild.bat`) left out, `CMakeLists.txt` and `.clang-format` ours | MIT, `third_party/luajit/COPYRIGHT`; Copyright (C) 2005-2026 Mike Pall. The same file carries the notices of the Lua 5.1/5.2 code it includes (Copyright (C) 1994-2012 Lua.org, PUC-Rio, MIT) and of the bundled dlmalloc (public domain) |
+| `third_party/luajit/` (`src/`, `dynasm/`, `COPYRIGHT`, `README`, `.relver`) | LuaJIT 2.1 by Mike Pall, [LuaJIT/LuaJIT](https://github.com/LuaJIT/LuaJIT.git) branch `v2.1`, commit `b82d612fe6d4d9901e63cb9fb9d7ddd201b03180` (2026-11-28; reports itself as LuaJIT 2.1.1795877850), exported with `git archive`, unmodified; `doc/`, `etc/`, the top-level Makefile and the console build scripts (`src/*build.bat` other than `msvcbuild.bat`) left out, `CMakeLists.txt`, `msvc.cmake` and `.clang-format` ours | MIT, `third_party/luajit/COPYRIGHT`; Copyright (C) 2005-2026 Mike Pall. The same file carries the notices of the Lua 5.1/5.2 code it includes (Copyright (C) 1994-2012 Lua.org, PUC-Rio, MIT) and of the bundled dlmalloc (public domain) |
 | `ieex/bridge.cpp` | A reimplementation of the bridge semantics (`IEex_Helper_*Bridge*`) of Bubb13's IEexHelper, [RedChimera/IEexHelper](https://github.com/RedChimera/IEexHelper); no code copied, the behaviour and the Lua-facing names follow it. `ieex/runtime.cpp` lists IEexHelper's exported function names. | Reuse granted by the author (Bubb13), with credit |
 
-LuaJIT is used rather than PUC Lua because IWD2EE ships LuaJIT 2.0.5 (`lua51.dll`): its scripts are Lua 5.1 with LuaJIT's `bit` library, and LuaJIT 2.1's `math.random` gives 2.0.5's sequence for the same seed (`ieex/test_ieex.cpp` pins three seeds). `third_party/luajit/CMakeLists.txt` builds it with LuaJIT's own Makefile and `-ffp-contract=off`, which keeps that true on FMA targets such as arm64.
+LuaJIT is used rather than PUC Lua because IWD2EE ships LuaJIT 2.0.5 (`lua51.dll`): its scripts are Lua 5.1 with LuaJIT's `bit` library, and LuaJIT 2.1's `math.random` gives 2.0.5's sequence for the same seed (`ieex/test_ieex.cpp` pins three seeds). `third_party/luajit/CMakeLists.txt` builds it with LuaJIT's own Makefile and `-ffp-contract=off`, which keeps that true on FMA targets such as arm64; with MSVC, `msvc.cmake` takes the steps of its `msvcbuild.bat`.
 
 The game reads the Lua of `mod/iwd2ee/` (above), plus the three files IWD2EE's installer writes into the player's own `override` folder. The separate test program reads it from a folder the user names (`iwd2r_ieex_boot --override`, `IWD2R_IWD2EE_OVERRIDE` for the test).

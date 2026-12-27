@@ -6,6 +6,9 @@
 #include "CGameSpriteSpells.h"
 #include "CInfGame.h"
 #include "CUtil.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // Defined below with the other CDerivedStats helpers, after the functions
 // that call them.
@@ -16,6 +19,9 @@ static void CopyValue8List(CPtrList& listDst, const CPtrList& listSrc); // 0x4E7
 // 0x443B30
 CDerivedStats::CDerivedStats()
 {
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x443B30, "IEex_Creature_Patch.lua:298", ::iwd2ee::OnConstructDerivedStats(this));
+#endif
     // NOTE: The members are constructed by their own constructors.
 
     // NOTE: The two ten-entry arrays at +0x328 and +0x378 are zeroed by
@@ -76,11 +82,17 @@ CDerivedStats::CDerivedStats()
 // 0x5D6650
 CDerivedStats::~CDerivedStats()
 {
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x5D6650, "IEex_Creature_Patch.lua:359", ::iwd2ee::OnDestructDerivedStats(this));
+#endif
 }
 
 // 0x4440F0
 void CDerivedStats::Reload(CGameSprite* pSprite, CCreatureFileHeader* pCreature, CGameSpriteSpells* pSpells, CGameSpriteGroupedSpellList* pDomainSpells)
 {
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x4440F0, "IEex_Creature_Patch.lua:317", ::iwd2ee::OnReloadDerivedStats(this, pSprite));
+#endif
     int index;
 
     m_nBackstabDamageMultiplier = 0;
@@ -483,6 +495,9 @@ static void CopyValue8List(CPtrList& listDst, const CPtrList& listSrc)
 // 0x445330
 CDerivedStats& CDerivedStats::operator=(const CDerivedStats& other)
 {
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x445330, "IEex_Creature_Patch.lua:338", ::iwd2ee::OnCopyDerivedStats(this, &other));
+#endif
     m_generalState = other.m_generalState;
     m_nMaxHitPoints = other.m_nMaxHitPoints;
     field_6 = other.field_6;

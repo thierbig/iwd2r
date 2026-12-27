@@ -2017,9 +2017,9 @@ public:
 
 #ifdef IWD2R_IWD2EE
 // IWD2EE's opcodes 500 (InvokeLua), 501 (ModifyData) and 502
-// (ScreenEffects), inert: IEex runs Lua for them, which iwd2r does not have
-// yet, so ApplyEffect does nothing and returns what IEex's ApplyEffect
-// returns: TRUE for 500 and 502 (both paths end in `mov eax, 1`, also with
+// (ScreenEffects). Their work is done in ieex/engine_rules.cpp once an
+// IWD2EE install runs its Lua; without it ApplyEffect does nothing. It
+// returns what IEex's ApplyEffect returns: TRUE for 500 and 502 (both paths end in `mov eax, 1`, also with
 // IEex_Debug_DisableOpcodes set), FALSE for 501, which IEex gives no
 // ApplyEffect of its own (CGameEffectModifyData). They are built as
 // IEex builds them (the CGameEffect ctor 0x48C310, Copy = GetItemEffect +
@@ -2054,6 +2054,8 @@ class CGameEffectModifyData : public CGameEffectIWD2EEInert {
 public:
     CGameEffectModifyData(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
+    void OnAddSpecific(CGameSprite* pSprite) override;
+    void OnRemove(CGameSprite* pSprite) override;
     BOOL ApplyEffect(CGameSprite* pSprite) override;
 };
 
@@ -2061,6 +2063,7 @@ class CGameEffectScreenEffects : public CGameEffectIWD2EEInert {
 public:
     CGameEffectScreenEffects(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target);
     CGameEffect* Copy() override;
+    BOOL ApplyEffect(CGameSprite* pSprite) override;
 };
 #endif
 
