@@ -171,6 +171,17 @@ upscaled tiles, and is judged under the pack's fidelity policy. Its result decid
 sprite target: matched to the scenery, or a deliberately lower detail level that holds up.
 The pilot is tracked in the HD pack repository.
 
+State, 2026-12-27: the game side carries real HD creatures (`platform/creature_pack`, the "I2C2"
+file). Each finer pixel names two palette entries, how much of the second, and how much of the
+ground it covers; both are looked up in the creature's live palette, so colour ranges, tints,
+stone, invisibility and the rest apply as to the original frame. Two kinds of art fit:
+
+- True-colour monsters with a palette of their own: stored as mixes of their own colours (mean
+  error under 1 of 255). The 18 creatures of PST:EE Forever are converted this way.
+- People: shade and material are painted apart (two PNGs a frame) and become fractional steps of
+  a colour range. Without any new art, the original frames enlarged by rule (steering kernels
+  over the ranges, `pipeline/enlarge.py`) already look smoother than EPX.
+
 ### Phase 5: lighting and time of day
 
 The original tints the scene by time of day through its light maps and the global tint
