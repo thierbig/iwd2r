@@ -1,7 +1,10 @@
 """0x541940 CRuleTables::GetRaceString, in a made-up world (tools/emu/world.py).
 
-24 sets, found by the search in that module; they reach 56 of the 63
-basic blocks of the original.
+26 sets: the 24 search draws plus two steering sets for the (race, subrace)
+string cases the draws never combined. They reach 60 of the 63 basic blocks.
+The 3 left out are not reachable honestly: 541a60/541b7c/541be2 are dead
+add esp,0x10 tails behind noreturn asserts (0x780C00, subrace-invalid lines
+0x43e/0x470/0x476) — reaching them would mean the exe's own guard fired.
 """
 import world
 
@@ -32,6 +35,14 @@ SETS = {
     'draw-21': {'seed': 0, 'set': {'arg0': 5, 'arg1': 7}},
     'draw-22': {'seed': 2},
     'draw-23': {'seed': 4},
+    # Jump table at 0x541bfc (arg0 = race 1-7); race 2's handler at 5419d3
+    # picks the string by arg1 (subrace 0-2), and subrace 2 (je 0x5419e5)
+    # returns the literal at 0x8DEE84. No draw pinned arg0=2 together with
+    # arg1=2.
+    'race2-sub2': {'seed': 0, 'set': {'arg0': 2, 'arg1': 2}},
+    # Race 4's handler at 541a7a: subrace 1 (je 0x541a89) returns the
+    # literal at 0x8DF108. Draws had arg0=4 only with arg1 undrawn (0).
+    'race4-sub1': {'seed': 0, 'set': {'arg0': 4, 'arg1': 1}},
 }
 
 

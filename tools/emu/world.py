@@ -1906,6 +1906,22 @@ def _i_find(w, a, tag, counter, dflt):
     return w.sh.set.get(f'{tag}#{k}', dflt)
 
 
+def _i_fread(w, a):
+    # The real fread fills the caller's buffer (arg 0) with the file bytes a
+    # set provides as 'fread#<k>.data' (a str or bytes) and returns the FULL
+    # ITEMS read, as fread does; a set without data reads an empty file (0).
+    # Same writes on both sides, like the find stubs above.
+    k = w.next('fread')
+    data = w.sh.set.get(f'fread#{k}.data')
+    if data:
+        b = data if isinstance(data, bytes) else data.encode()
+        want = min(len(b), max(0, _s32(a[1])) * max(0, _s32(a[2])))
+        if want:
+            w.m.uc.mem_write(a[0], b[:want])
+        return want // max(1, _s32(a[1])), None
+    return 0, None
+
+
 IMPORTS = {
     'SetRect': ('S', 5, _i_setrect), 'CopyRect': ('S', 2, _i_copyrect),
     'SetRectEmpty': ('S', 1, lambda w, a: (_put_rect(w, a[0], [0] * 4), (1, None))[1]),
@@ -1929,6 +1945,7 @@ IMPORTS = {
     '_stricmp': ('C', 2, lambda w, a: w.lib.c_stricmp(w.m, a)),
     'fputs': ('C', 2, lambda w, a: (0, ['"' + w.lib.chars(a[0]).decode('latin-1') + '"', w.name(a[1])])),
     'fopen': ('C', 2, lambda w, a: (0x0F11E000, ['"' + w.lib.chars(x).decode('latin-1') + '"' for x in a[:2]])),
+    'fread': ('C', 4, _i_fread),
     'fprintf': ('C', 12, lambda w, a: _i_fprintf(w, a[0], a[1], iter(a[2:]).__next__)),
     '__stdio_common_vfprintf': ('C', 6, lambda w, a: _i_fprintf(
         w, a[2], a[3], iter(w.lib.u32(a[5] + 4 * i) for i in range(16)).__next__)),
@@ -2295,7 +2312,8 @@ EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E7B99: 'ssc
            0x7E9772: 'malloc', 0x7EA296: 'realloc',   # music/sound.cpp defaultMalloc/defaultRealloc thunks
            0x7FA5A2: '_tell', 0x7F0A45: '_lseek', 0x7F0659: '_write', 0x7F0DE8: '_read',
            0x7F5436: '_open', 0x7F01BB: '_close',   # soundOpenData/soundWriteData/... CRT thunks
-           0x7E8AAB: 'fopen', 0x7E89C1: 'fprintf', 0x7E89FD: 'fclose'}
+           0x7E8AAB: 'fopen', 0x7E89C1: 'fprintf', 0x7E89FD: 'fclose',
+           0x7E9572: 'fread'}   # the exe's own fread: GetImportCharacters 0x5c3401 calls it
 
 # RemoveAt of the original's CList templates
 LIST_REMOVE_AT = (0x727D50,)

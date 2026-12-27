@@ -8994,11 +8994,7 @@ CStringList* CInfGame::GetScripts()
                     POSITION pos = pList->GetHeadPosition();
                     while (pos != NULL) {
                         sTemp = pList->GetAt(pos);
-                        if (sFileName == sTemp) {
-                            break;
-                        }
-
-                        if (sFileName < pList->GetAt(pos)) {
+                        if (sFileName < sTemp) {
                             pList->InsertBefore(pos, sFileName);
                             nCount++;
                             break;
@@ -9464,6 +9460,13 @@ BOOLEAN CInfGame::RestParty(INT nHP, BOOLEAN bRenting)
         return RestPartyPrivate(nHP, bRenting);
     }
 
+    // 0x5c1245: the connection flag is a BOOLEAN, and the original
+    // rejects values outside {FALSE, TRUE} before reading the host flag
+    // (cmp al,0x1; jne 0x5c1338, which returns FALSE).
+    if (g_pChitin->cNetwork.m_bConnectionEstablished != TRUE) {
+        return FALSE;
+    }
+
     if (g_pChitin->cNetwork.m_bIsHost == FALSE) {
         if (g_pBaldurChitin->m_cBaldurMessage.m_bInOnRestAnnounce == FALSE) {
             // NOTE: A client asks the server to start the rest here
@@ -9900,11 +9903,7 @@ CStringList* CInfGame::GetImportCharacters()
                             POSITION pos = pList->GetHeadPosition();
                             while (pos != NULL) {
                                 sTemp = pList->GetAt(pos);
-                                if (sFileName == sTemp) {
-                                    break;
-                                }
-
-                                if (sFileName < pList->GetAt(pos)) {
+                                if (sFileName < sTemp) {
                                     pList->InsertBefore(pos, sFileName);
                                     nCount++;
                                     break;
