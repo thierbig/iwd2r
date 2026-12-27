@@ -298,28 +298,28 @@ def build(side, inp, pe, addrs, ctx):
          'nargs': 0, 'pop': 4 if side == 'orig' else 0,
          'default': {'ret': 0}, 'inline_ok': True},
         # --- exe-only inline_ok teardown/temps ---
-        {'name': 'CString::~CString', 'kind': 'code', 'addr': 0x7FCC1A,
+        {'name': 'CString::~CString', 'kind': 'code', 'addr': 0x7FCC1A, 'side': 'orig',
          'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'inline_ok': True,
          'default': {'ret': 0}},
-        {'name': 'CString::~CString(temp)', 'kind': 'code', 'addr': 0x78AA30,
+        {'name': 'CString::~CString(temp)', 'kind': 'code', 'addr': 0x78AA30, 'side': 'orig',
          'conv': 'thiscall',
          # real callee exits `ret 4` on its normal path (0x78AAAE), popping
          # the &S1 leftover pushed at 0x4EC646; the other +4 of the 8-byte
          # under-pop the trystate anchors proved (real -0xb0 vs emu -0xb8).
          'nargs': 1, 'pop': 4, 'arg_masks': [0, None], 'inline_ok': True,
          'default': {'ret': 0}},
-        {'name': 'CString::CString(LPCTSTR)', 'kind': 'code', 'addr': 0x7FCC88,
+        {'name': 'CString::CString(LPCTSTR)', 'kind': 'code', 'addr': 0x7FCC88, 'side': 'orig',
          'conv': 'thiscall', 'nargs': 1, 'pop': 4, 'inline_ok': True,
          'default': {'ret': 0}},
         {'name': 'CString::CString(const CString&)', 'kind': 'code',
-         'addr': 0x78AC30, 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
+         'addr': 0x78AC30, 'side': 'orig', 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
          'inline_ok': True, 'default': {'ret': 0}},
         # exe trims the temp CString built by the stubbed 0x7FCC88 ctor before
         # comparing it to "" (0x4EC6B8). The ctor stub leaves m_pchData
         # untouched, so the real trim would read a garbage buffer header
         # (faulted at 0x7FCBC9 copy-on-write). Stub it: ours trims a real
         # default-ctor'd (empty shared) string, which writes nothing either.
-        {'name': 'CUtil::TrimCString', 'kind': 'code', 'addr': 0x7FAF47,
+        {'name': 'CUtil::TrimCString', 'kind': 'code', 'addr': 0x7FAF47, 'side': 'orig',
          'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'inline_ok': True,
          'default': {'ret': 0}},
         # exe stack-object teardown (0x4EC839): with GetResObject stubbed
@@ -327,7 +327,7 @@ def build(side, inp, pe, addrs, ctx):
         # je-skips to a no-op, but the exe's walks on to deref unplanted
         # global 0x8CF6D8+0x542 and vcalls it (FETCH at eip 4).  CCreatureFile
         # internals are waived (see docstring).
-        {'name': 'Holder::Teardown', 'kind': 'code', 'addr': 0x4821C0,
+        {'name': 'Holder::Teardown', 'kind': 'code', 'addr': 0x4821C0, 'side': 'orig',
          'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'inline_ok': True,
          'default': {'ret': 0}},
         # Two more teardown-adjacent helpers in the same CCreatureFile
@@ -335,26 +335,26 @@ def build(side, inp, pe, addrs, ctx):
         # that deref the same unplanted global 0x8CF6D8 and vcall
         # [ecx+0x542] (0x782550 / 0x787F20). Ours runs its real
         # equivalents to completion (m_pRes null path), so exe-only.
-        {'name': 'Holder::HelperA', 'kind': 'code', 'addr': 0x77E370,
+        {'name': 'Holder::HelperA', 'kind': 'code', 'addr': 0x77E370, 'side': 'orig',
          'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'inline_ok': True,
          'default': {'ret': 0}},
-        {'name': 'Holder::HelperB', 'kind': 'code', 'addr': 0x77E610,
+        {'name': 'Holder::HelperB', 'kind': 'code', 'addr': 0x77E610, 'side': 'orig',
          'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'inline_ok': True,
          'default': {'ret': 0}},
         # CCreatureFile ctor (0x4EC506): zeroes the holder fields and
         # builds a CString member (real 0x78A960, would burn a scripted
         # HeapAlloc). Waived lane, see docstring.
-        {'name': 'CCreatureFile::ctor', 'kind': 'code', 'addr': 0x712370,
+        {'name': 'CCreatureFile::ctor', 'kind': 'code', 'addr': 0x712370, 'side': 'orig',
          'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'inline_ok': True,
          'default': {'ret': 0}},
         {'name': 'CString::operator=(const CString&)', 'kind': 'code',
-         'addr': 0x7FC98F, 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
+         'addr': 0x7FC98F, 'side': 'orig', 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
          'inline_ok': True, 'default': {'ret': 0}},
         {'name': 'operator+(LPCTSTR, const CString&)', 'kind': 'code',
-         'addr': 0x7FCED7, 'conv': 'stdcall', 'nargs': 3, 'pop': 12,
+         'addr': 0x7FCED7, 'side': 'orig', 'conv': 'stdcall', 'nargs': 3, 'pop': 12,
          'inline_ok': True, 'default': {'ret': 0}},
         {'name': 'operator+(const CString&, LPCTSTR)', 'kind': 'code',
-         'addr': 0x7FCE63, 'conv': 'stdcall', 'nargs': 3, 'pop': 12,
+         'addr': 0x7FCE63, 'side': 'orig', 'conv': 'stdcall', 'nargs': 3, 'pop': 12,
          'inline_ok': True, 'default': {'ret': 0}},
         {'name': 'CString::operator!=(const CString&, const CString&)',
          'kind': 'code', 'addr': addrs['cmp_orig'], 'conv': 'cdecl',

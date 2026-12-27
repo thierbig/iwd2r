@@ -298,7 +298,7 @@ def build(side, inp, pe, addrs, ctx):
         # stack-residue arg took the early-out arm at 0x7e96fc instead).
         # stdcall HeapFree(hHeap, flags, ptr) -> 1 = success, frees the
         # plant exactly as ours' free stub no-ops it.
-        m.add_stub({'name': 'HeapFree', 'kind': 'iat', 'addr': 0x8471E4,
+        m.add_stub({'name': 'HeapFree', 'kind': 'iat', 'addr': 0x8471E4, 'side': 'orig',
                     'conv': 'stdcall', 'nargs': 3, 'pop': 12,
                     'inline_ok': True, 'default': {'ret': 1}})
     return m

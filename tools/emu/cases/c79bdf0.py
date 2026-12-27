@@ -191,7 +191,7 @@ def build(side, inp, pe, addrs, ctx):
     # hook ('func'); 'r3d' drives DeactivateVideoMode's return.
     m.add_stub({
         'name': 'CVidInf::DestroySurfaces3d', 'kind': 'code',
-        'addr': 0x7BE210, 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
+        'addr': 0x7BE210, 'side': 'orig', 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
         'arg_masks': [None], 'default': {'ret': inp.get('r3d', 1)},
     })
     m.add_stub({

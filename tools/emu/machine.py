@@ -269,6 +269,10 @@ class Machine:
         return addr
 
     def add_stub(self, spec):
+        # 'side': the only side it is for. An address of the original in our
+        # image is whatever this build put there.
+        if spec.get('side', self.side) != self.side:
+            return
         if spec.get('kind') == 'iat':                      # call goes through [slot]
             magic = STUB_PAGE + 0x10 * (1 + len(self.stubs))
             self.uc.mem_write(spec['addr'], struct.pack('<I', magic))
