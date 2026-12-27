@@ -1,7 +1,15 @@
 """0x589110 CInfButtonArray::SetState, in a made-up world (tools/emu/world.py).
 
-28 sets, found by the search in that module; they reach 133 of the 168
-basic blocks of the original.
+29 sets, found by the search in that module; they reach 138 of the 168
+basic blocks of the original. Still dark: the dead `temp == ""` arms of
+the exe-INLINED CVidCell::SetResRef (0x589189/0x5891a0, 0x5892ab/0x5892c2
+-- the temp is the constant "GUIBTBUT"/"GUIBTACT"), the per-item loop of
+the inlined dword_8E6820 flush (0x5893a1/0x5893a6/0x5893ac -- the planted
+CGameButtonList is empty), the std::deque push arms (0x589419..0x5895c7 --
+the original's deque footer at +0x1986 cannot be planted validly for both
+sides: ours models it as CList<INT,INT>, and the original CRASHES on a
+zero-init footer, writing at map 0 - 4 in 0x5895b0..0x5895c5), two dead
+`add esp,0x10` after the noreturn UtilAsserts (0x589af2, 0x589d9c).
 """
 import world
 
@@ -327,6 +335,26 @@ SETS = {
         'sub_724900#0.ret': 1,
         'sub_595C80#0.ret': 1,
         'this.field_1976': 9,
+    }},
+    'flush-list': {'seed': 0, 'set': {
+        # The exe INLINES sub_587BD0 (the dword_8E6820 flush) at
+        # 0x589392..0x5893d2 before the bPush check; every other set enters
+        # with the global NULL, so the non-null arm (0x58939c loop head,
+        # RemoveAll 0x5893bc, deleting-dtor 0x5893cb, null store 0x5893d2)
+        # never runs. Plant a live CGameButtonList (same plant the
+        # c587bd0 case uses) and pick case 110, which assigns no new list,
+        # so the flush is the only dword_8E6820 activity in the run.
+        'chitin.pActiveEngine': '&en:CBaldurEngine*',
+        'chitin.pActiveEngine.pVidMode': '&vm:CVidMode*',
+        'chitin.field_4A2C[0]': 0,
+        'chitin.field_4A2C[1]': 0,
+        'chitin.field_4A2C[2]': 0,
+        'chitin.field_4A2C[3]': 0,
+        'chitin.field_4A2C': 0,
+        'arg0': 110,
+        'arg1': 0,
+        'this.m_nState': 0,
+        'static CInfButtonArray::dword_8E6820': '&bl:CGameButtonList',
     }},
 }
 
