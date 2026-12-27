@@ -32,8 +32,10 @@
 // which is never held while engine or Lua code runs.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -207,13 +209,21 @@ public:
     std::function<std::string()> site; // set by the runtime
 
 private:
+    // Where in an object a byte is, put into words only for the log.
+    struct Path {
+        const Path* outer;
+        const char* name;
+        const char* after = "";
+        std::string text() const { return (outer ? outer->text() + "." : std::string()) + name + after; }
+    };
+
     void* object_of(Addr a, const void* key, bool cstring);
     bool adopt_region(Addr at, std::uint32_t size, std::unique_ptr<Region> r);
     bool object_byte(Region& r, std::uint32_t off, std::uint8_t* rd, const std::uint8_t* wr);
     bool member_byte(const ClassInfo* c, std::uint8_t* host, std::uint32_t off, std::uint8_t* rd,
-        const std::uint8_t* wr, const std::string& path);
+        const std::uint8_t* wr, const Path& path);
     bool typed_byte(const TypeDesc* t, std::uint32_t w32_size, std::uint8_t* host, std::uint32_t off,
-        std::uint8_t* rd, const std::uint8_t* wr, const std::string& path);
+        std::uint8_t* rd, const std::uint8_t* wr, const Path& path);
 
     std::uint32_t pointer_extent(const ClassInfo* c, const std::uint8_t* host, const char* member);
     // The 32-bit value at `off` when one member holds exactly that dword.
@@ -236,6 +246,11 @@ private:
     std::vector<PatchByte> patches_;
     std::map<Addr, std::unique_ptr<Region>> regions_; // by base
     std::map<Addr, std::unique_ptr<Region>> adopted_; // inside heap blocks, by base
+    // The regions find() gave last: the Lua reads a creature, a list's node
+    // and its effect in turns. Emptied when a region goes.
+    mutable const Region* recent_[4] = {};
+    mutable unsigned next_recent_ = 0;
+    void forget_recent() { std::fill(std::begin(recent_), std::end(recent_), nullptr); }
     std::unordered_map<const void*, Addr> host_views_; // host object -> view
     Addr next_ = kSyntheticBase;
     Addr next_view_ = kViewBase;

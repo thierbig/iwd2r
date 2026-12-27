@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 
 #include "compat/mfc_list.h"
 #include "ieex/log.h"
@@ -191,6 +192,7 @@ bool Vas::free(Addr a)
     Region& r = *it->second;
     host_blocks_.erase(reinterpret_cast<std::uintptr_t>(r.bytes.data()));
     free_heap_.emplace(((r.size + 0xF) & ~0xFu) + 0x10, a);
+    forget_recent();
     regions_.erase(it);
     return true;
 }
@@ -298,6 +300,7 @@ void Vas::drop(Addr base)
     auto hi = host_index_.find(reinterpret_cast<std::uintptr_t>(host));
     if (hi != host_index_.end() && hi->second == base)
         host_index_.erase(hi);
+    forget_recent();
     in.erase(it);
 }
 
@@ -440,6 +443,7 @@ Addr Vas::map_object_at(Addr at, void* host, const ClassInfo* cls, const std::st
     r->pinned = true;
     host_views_[host] = at;
     host_index_[reinterpret_cast<std::uintptr_t>(host)] = at;
+    forget_recent();
     regions_[at] = std::move(r);
     return at;
 }
@@ -465,15 +469,25 @@ Addr Vas::map_flat(void* host, std::uint32_t size, const std::string& name)
 const Region* Vas::find(Addr a) const
 {
     Guard lock(mutex_);
+    for (const Region* r : recent_)
+        if (r && a - r->base < r->size)
+            return r;
+    const Region* r = nullptr;
     auto in = adopted_.upper_bound(a);
-    if (in != adopted_.begin() && a - (--in)->first < in->second->size)
-        return in->second.get();
-    auto it = regions_.upper_bound(a);
-    if (it == regions_.begin())
-        return nullptr;
-    --it;
-    const Region* r = it->second.get();
-    return a - r->base < r->size ? r : nullptr;
+    if (in != adopted_.begin() && a - (--in)->first < in->second->size) {
+        r = in->second.get();
+    } else {
+        auto it = regions_.upper_bound(a);
+        if (it == regions_.begin())
+            return nullptr;
+        --it;
+        r = it->second.get();
+        if (a - r->base >= r->size)
+            return nullptr;
+    }
+    if (r->kind != RegionKind::Heap) // (adopted objects lie inside those)
+        recent_[next_recent_++ % std::size(recent_)] = r;
+    return r;
 }
 
 Region* Vas::find(Addr a)
@@ -830,7 +844,7 @@ void* Vas::object_of(Addr a, const void* key, bool cstring)
 }
 
 bool Vas::typed_byte(const TypeDesc* t, std::uint32_t w32_size, std::uint8_t* host, std::uint32_t o,
-    std::uint8_t* rd, const std::uint8_t* wr, const std::string& path)
+    std::uint8_t* rd, const std::uint8_t* wr, const Path& path)
 {
     switch (t->kind) {
     case Kind::Scalar:
@@ -857,7 +871,7 @@ bool Vas::typed_byte(const TypeDesc* t, std::uint32_t w32_size, std::uint8_t* ho
         return list_byte(t, host, o, rd, wr);
     case Kind::Vector: {
         if (wr) {
-            log_.note("list-write", path, "the Lua changes lists only through engine calls", site ? site() : "");
+            log_.note("list-write", path.text(), "the Lua changes lists only through engine calls", site ? site() : "");
             return false;
         }
         // VC6's: an allocator byte, then first, last and the storage's end.
@@ -869,7 +883,7 @@ bool Vas::typed_byte(const TypeDesc* t, std::uint32_t w32_size, std::uint8_t* ho
             void* p = const_cast<void*>(first);
             const ClassInfo* c = find_class(t->elem->key);
             const std::uint32_t size = c ? c->w32_size : t->elem->host_size;
-            v = c ? map_object(p, c, c->name, count) : map_flat(p, size * count, path);
+            v = c ? map_object(p, c, c->name, count) : map_flat(p, size * count, path.text());
             if (o >= 8)
                 v += size * count;
         }
@@ -879,7 +893,7 @@ bool Vas::typed_byte(const TypeDesc* t, std::uint32_t w32_size, std::uint8_t* ho
     }
     case Kind::Pointer: {
         if (wr && t->is_cstring) {
-            log_.note("string-write", path, "a CString is changed only through engine calls", site ? site() : "");
+            log_.note("string-write", path.text(), "a CString is changed only through engine calls", site ? site() : "");
             return false;
         }
         if (o >= 4) {
@@ -915,7 +929,7 @@ bool Vas::typed_byte(const TypeDesc* t, std::uint32_t w32_size, std::uint8_t* ho
                 void* hp = !v ? nullptr : find_class(t->key) ? object_of(v, t->key, false)
                                                              : to_host(v);
                 if (v && !hp) {
-                    log_.note("pointer-unresolved", path, "a pointer write whose value is not the address of such an object",
+                    log_.note("pointer-unresolved", path.text(), "a pointer write whose value is not the address of such an object",
                         site ? site() : "");
                     return false;
                 }
@@ -935,7 +949,7 @@ bool Vas::typed_byte(const TypeDesc* t, std::uint32_t w32_size, std::uint8_t* ho
                 host[o] = *wr;
             return true;
         }
-        log_.note("class-untranslated", path, "an embedded type without a layout table whose size differs",
+        log_.note("class-untranslated", path.text(), "an embedded type without a layout table whose size differs",
             site ? site() : "");
         if (rd)
             *rd = 0;
@@ -963,7 +977,7 @@ bool Vas::typed_byte(const TypeDesc* t, std::uint32_t w32_size, std::uint8_t* ho
                 host[o] = *wr;
             return true;
         }
-        log_.note("member-opaque", path, "", site ? site() : "");
+        log_.note("member-opaque", path.text(), "", site ? site() : "");
         if (rd)
             *rd = 0;
         return false;
@@ -1020,8 +1034,11 @@ std::uint32_t Vas::pointer_extent(const ClassInfo* c, const std::uint8_t* host, 
     // classes derived from it.
     const char* leaf = std::strrchr(member, ':');
     leaf = leaf ? leaf + 1 : member;
-    if (std::strcmp(leaf, "m_pData") == 0 && std::strncmp(c->name, "CRes", 4) == 0) {
-        std::string prefix(member, static_cast<std::size_t>(leaf - member));
+    // An item's or a spell's header is the first of its file's bytes.
+    const bool header = std::strcmp(member, "m_pHeader") == 0
+        && (std::strcmp(c->name, "CResItem") == 0 || std::strcmp(c->name, "CResSpell") == 0);
+    if (header || (std::strcmp(leaf, "m_pData") == 0 && std::strncmp(c->name, "CRes", 4) == 0)) {
+        std::string prefix = header ? "CRes::" : std::string(member, static_cast<std::size_t>(leaf - member));
         std::int64_t n = int_member(c, host, (prefix + "m_nResSizeActual").c_str());
         if (n <= 0)
             n = int_member(c, host, (prefix + "nSize").c_str());
@@ -1037,7 +1054,7 @@ std::uint32_t Vas::pointer_extent(const ClassInfo* c, const std::uint8_t* host, 
 }
 
 bool Vas::member_byte(const ClassInfo* c, std::uint8_t* host, std::uint32_t off, std::uint8_t* rd,
-    const std::uint8_t* wr, const std::string& path)
+    const std::uint8_t* wr, const Path& path)
 {
     const MemberInfo* m = member_at(c, off);
     if (!m && c->flat && off < c->host_size) {
@@ -1057,7 +1074,7 @@ bool Vas::member_byte(const ClassInfo* c, std::uint8_t* host, std::uint32_t off,
     }
     if (!m) {
         char key[160];
-        std::snprintf(key, sizeof key, "%s(%s)+0x%X", path.c_str(), c->name, off);
+        std::snprintf(key, sizeof key, "%s(%s)+0x%X", path.text().c_str(), c->name, off);
         // IEex_ReadByte takes its byte out of a whole dword: the bytes
         // beside a narrow member come along and are dropped.
         bool beside = false;
@@ -1071,7 +1088,7 @@ bool Vas::member_byte(const ClassInfo* c, std::uint8_t* host, std::uint32_t off,
     }
     extent_hint_ = m->type->kind == Kind::Pointer ? pointer_extent(c, host, m->name) : 0;
     const bool ok
-        = typed_byte(m->type, m->w32_size, host + m->host_off, off - m->w32_off, rd, wr, path + "." + m->name);
+        = typed_byte(m->type, m->w32_size, host + m->host_off, off - m->w32_off, rd, wr, Path { &path, m->name });
     extent_hint_ = 0;
     return ok;
 }
@@ -1113,7 +1130,7 @@ bool Vas::object_byte(Region& r, std::uint32_t off, std::uint8_t* rd, const std:
                 *rd = 0;
             return false;
         }
-        return typed_byte(r.elem, 4, host + std::size_t(off / 4) * r.elem->host_size, off % 4, rd, wr, r.name);
+        return typed_byte(r.elem, 4, host + std::size_t(off / 4) * r.elem->host_size, off % 4, rd, wr, Path { nullptr, r.name.c_str() });
     }
     if (!r.cls) {
         if (off >= r.flat_size) {
@@ -1135,13 +1152,16 @@ bool Vas::object_byte(Region& r, std::uint32_t off, std::uint8_t* rd, const std:
     const std::uint32_t idx = off / r.cls->w32_size;
     if (idx >= r.count) {
         // the room a view keeps for a derived class
-        log_.note("object-overrun", r.cls->name, "access past the object's end; reads zero", site ? site() : "");
+        // (IEex_ReadByte of an object's last byte: the other three of its
+        // dword are nobody's.)
+        if (wr || off >= std::uint64_t(r.count) * r.cls->w32_size + 3)
+            log_.note("object-overrun", r.cls->name, "access past the object's end; reads zero", site ? site() : "");
         if (rd)
             *rd = 0;
         return false;
     }
     return member_byte(r.cls, host + std::size_t(idx) * r.cls->host_size, off - idx * r.cls->w32_size, rd, wr,
-        idx ? std::string(r.cls->name) + "[]" : std::string(r.cls->name));
+        Path { nullptr, r.cls->name, idx ? "[]" : "" });
 }
 
 std::uint8_t Vas::read8(Addr a)

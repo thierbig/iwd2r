@@ -1082,6 +1082,33 @@ TEST_CASE("a panel that floats over the world", "[layout]")
     CHECK(r.window.top == 0);
 }
 
+TEST_CASE("pictures that stand on the world's bottom panels", "[layout]")
+{
+    const RECT view = { 0, 0, 1024, 602 };
+    CHECK(iwd2r::StandingRects().empty());
+    iwd2r::SetStandingRects({ { 520, 403, 550, 433 }, { 504, 417, 520, 433 } });
+    CHECK(iwd2r::IsOnWorldPanels(view, { 520, 403 }));
+    CHECK(iwd2r::IsOnWorldPanels(view, { 504, 432 }));
+    CHECK_FALSE(iwd2r::IsOnWorldPanels(view, { 504, 416 }));
+    CHECK_FALSE(iwd2r::IsOnWorldPanels(view, { 550, 403 }));
+    iwd2r::SetStandingRects({});
+    CHECK_FALSE(iwd2r::IsOnWorldPanels(view, { 520, 403 }));
+
+    // The interface at 3 over a world at 1: they touch the panels, at 3.
+    const ScreenLayout l = ComputeScreenLayout(3840, 2160, 3, 1);
+    const std::vector<platform::compose::Region> all = iwd2r::RegionsFor(l, iwd2r::SCREEN_WORLD, l.stru_8E79B8.bottom, { 3900, 2200 });
+    REQUIRE(all.size() == 2);
+    const RECT panels = all[1].frame;
+    const RECT rect = { panels.left + 520, panels.top - 30, panels.left + 550, panels.top };
+    const std::vector<platform::compose::Region> regions = iwd2r::StandingRegions(l, { rect }, l.stru_8E79B8.bottom, { 3900, 2200 });
+    REQUIRE(regions.size() == 1);
+    CHECK(regions[0].ui);
+    CHECK(regions[0].window.bottom == all[1].window.top);
+    CHECK(regions[0].window.bottom - regions[0].window.top == 90);
+    CHECK(regions[0].window.left == all[1].window.left + 3 * 520);
+    CHECK(regions[0].window.right - regions[0].window.left == 90);
+}
+
 TEST_CASE("auto_world_scale", "[layout]")
 {
     CHECK(iwd2r::ResolveWorldScale(NULL, 2) == 2);

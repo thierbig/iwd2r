@@ -31,6 +31,20 @@ struct Light {
     uint32_t On(uint32_t rgb) const { return static_cast<uint32_t>(r[rgb >> 16 & 0xFF]) << 16 | static_cast<uint32_t>(g[rgb >> 8 & 0xFF]) << 8 | b[rgb & 0xFF]; }
 };
 
+// rgb (XRGB8888, X kept) darker by amount: 0 leaves it, 255 makes it black.
+inline uint32_t Darker(uint32_t rgb, uint32_t amount)
+{
+    const uint32_t keep = 256 - amount;
+    return (rgb & 0xFF000000u) | ((rgb & 0x00FF00FFu) * keep >> 8 & 0x00FF00FFu) | ((rgb & 0x0000FF00u) * keep >> 8 & 0x0000FF00u);
+}
+// The same towards the black of the original's maps, RGB(3, 1, 3), which their
+// darkest places and CInfTileSet::RenderBlack have: no edge shows between them.
+inline uint32_t Blacker(uint32_t rgb, uint32_t amount)
+{
+    const uint32_t own = amount + 1;
+    return Darker(rgb, amount) + ((0x00030003u * own >> 8 & 0x00FF00FFu) | (0x00000100u * own >> 8 & 0x0000FF00u));
+}
+
 class Layer {
 public:
     // Finer pixels per frame pixel and axis (sprites::FactorFor); 0 for none.
@@ -40,7 +54,11 @@ public:
     // A new world frame of width x height: forgets the map.
     void BeginFrame(int frameW, int frameH, const Light& light);
     // Forgets the map until the next BeginFrame.
-    void Clear() { m_cells.clear(); }
+    void Clear()
+    {
+        m_cells.clear();
+        m_shade.clear();
+    }
     // The tile whose corner is at (x, y) of the frame, seen inside clip.
     // drawn is its 64x64 colours as the engine draws them (XRGB8888), kept
     // while the light and the view stay: null where Knows says so. frame is
@@ -51,6 +69,10 @@ public:
     // frame itself, where it holds the engine's colours. BeginFrame(0, 0, light)
     // comes first.
     void Lay(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, uint32_t* frame, int pitchPixels);
+    // The pixels of area (inside the frame) got darker where they are: amounts
+    // has the amount for each, pitch values a row. Blacker before anything
+    // stands on the map, Darker (late) once all does.
+    void Darken(const RECT& area, const uint8_t* amounts, int pitch, bool late);
     // Whether the engine's colours of a tile are kept.
     bool Knows(const area_pack::Tile& tile) const;
     bool Empty() const { return m_cells.empty(); }
@@ -89,11 +111,12 @@ private:
         // A bit for each pixel of the tile, a word a row: whether the tile
         // left its colour there.
         std::array<uint64_t, area_pack::kTile> left {};
-
-        // Whether frame pixel (fx, fy), inside rect, shows the tile while it
-        // holds colour.
-        bool Shows(LONG fx, LONG fy, uint32_t colour) const;
     };
+    // Whether frame pixel (fx, fy), inside the cell's rect, shows the tile
+    // while it holds colour.
+    bool Shows(const Cell& cell, LONG fx, LONG fy, uint32_t colour) const;
+    // What Darken left for count pixels from (fx, fy) on; null for nothing.
+    const uint16_t* Shade(LONG fx, LONG fy, size_t count) const;
     // The tile's entry with the engine's colours in it; null without them.
     Lit* Entry(const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile);
     const std::vector<uint32_t>& LitPixels(Lit& lit) const;
@@ -111,6 +134,9 @@ private:
     // For each kTile x kTile square of the frame the cells that reach into it.
     std::vector<std::vector<uint16_t>> m_squares;
     int m_across = 0; // squares in a row
+    // For each frame pixel the amounts of Darken, the late one in the high
+    // byte; empty while nothing got darker.
+    std::vector<uint16_t> m_shade;
 };
 
 // The world view's layer (one per process, for the main thread only).

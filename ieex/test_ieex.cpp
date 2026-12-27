@@ -293,7 +293,39 @@ TEST_CASE("a new object where a deleted one was has its own address and class")
     CHECK(r.vas().object_at<CMessagePartyGold>(b) == third);
     CHECK(r.vas().read32(b + 4) == static_cast<Addr>(third->m_targetId));
     CHECK(r.log().count("object-overrun") == 0);
+
+    // The last byte of an object, read as a dword, is no access past its end.
+    const std::uint32_t size = find_class_type(typeid(*third))->w32_size;
+    r.vas().read32(b + size - 1);
+    CHECK(r.log().count("object-overrun") == 0);
+    r.vas().read32(b + size);
+    CHECK(r.log().count("object-overrun") > 0);
     third->~CMessage();
+}
+
+// Vas::find keeps the regions it gave last.
+TEST_CASE("an address read before answers for what is there now")
+{
+    Options o;
+    Runtime r(o);
+    CMessagePartyGold message(FALSE, FALSE, 100, 1, 2);
+    const ClassInfo* cls = find_class_type(typeid(message));
+    const std::uint32_t target = 4; // CMessage::m_targetId
+
+    // An object put into a block that was read before, taken out again.
+    const Addr block = r.vas().alloc(cls->w32_size + 0x20, RegionKind::Heap, "test");
+    r.vas().write32(block + target, 0x1234);
+    CHECK(r.vas().read32(block + target) == 0x1234);
+    REQUIRE(r.vas().adopt(block, &message, cls, [] {}));
+    CHECK(r.vas().read32(block + target) == static_cast<Addr>(message.m_targetId));
+    CHECK(r.vas().find(block)->kind == RegionKind::Object);
+    CHECK(r.vas().find(block + cls->w32_size)->kind == RegionKind::Heap);
+    REQUIRE(r.vas().release_adopted(block));
+    CHECK(r.vas().find(block)->kind == RegionKind::Heap);
+
+    // A freed block is nobody's.
+    REQUIRE(r.vas().free(block));
+    CHECK(r.vas().find(block) == nullptr);
 }
 
 TEST_CASE("a std::vector reads as VC6's: allocator, first, last, end")
@@ -575,6 +607,75 @@ TEST_CASE("a script's line of Lua")
     CHECK(rt.run_script(0, "return true", 1, &holds));
     CHECK(holds);
     CHECK_FALSE(rt.run_script(1, "return true", 1, &holds)); // no such state
+}
+
+TEST_CASE("action indicators: the orders and their spells")
+{
+    using namespace iwd2ee::ui;
+    CHECK(SpellFile(1101) == "SPPR101");
+    CHECK(SpellFile(2005) == "SPWI005");
+    CHECK(SpellFile(4999) == "SPCL999");
+    CHECK(SpellFile(0).empty());
+    CHECK(SpellFile(5001).empty());
+    CHECK(OrderPicture(kOrderTalk) == 19);
+    CHECK(OrderPicture(kOrderMove) == -1);
+    CHECK(IsCast(192));
+    CHECK(IsAttack(134));
+    CHECK(IsItemUse(97));
+}
+
+TEST_CASE("action indicators: an order outlasts a pause, a move waits")
+{
+    iwd2ee::ui::OrderMemory<int> memory;
+    // Nothing yet, and the first two ticks of a move show nothing.
+    CHECK_FALSE(memory.Shows(0));
+    CHECK(memory.Last() == nullptr);
+    memory.Keep(0, false);
+    for (int i = 0; i < 2; i++) {
+        CHECK_FALSE(memory.Shows(23));
+        CHECK(memory.Last() == nullptr);
+        memory.Keep(0, false);
+    }
+    CHECK(memory.Shows(23));
+    memory.Keep(23, true);
+    // An attack at once; two ticks without an order still show it.
+    CHECK(memory.Shows(3));
+    memory.Keep(3, true);
+    for (int i = 0; i < 2; i++) {
+        CHECK_FALSE(memory.Shows(0));
+        REQUIRE(memory.Last() != nullptr);
+        CHECK(*memory.Last() == 3);
+        memory.Keep(3, false);
+    }
+    CHECK_FALSE(memory.Shows(0));
+    CHECK(memory.Last() == nullptr);
+    memory.Keep(0, false);
+    // A move between two blows is not seen: the attack stays.
+    CHECK(memory.Shows(3));
+    memory.Keep(3, true);
+    for (int i = 0; i < 2; i++) {
+        CHECK_FALSE(memory.Shows(23));
+        REQUIRE(memory.Last() != nullptr);
+        memory.Keep(*memory.Last(), false);
+    }
+    CHECK(memory.Shows(3));
+}
+
+TEST_CASE("action indicators: a picture made smaller")
+{
+    using namespace iwd2ee::ui;
+    // Half opaque white over nothing: half as opaque, still white.
+    const Picture from { 2, 2, { 0xFFFFFFFF, 0, 0xFFFFFFFF, 0 } };
+    const Picture to = Fit(from, 1, 1);
+    REQUIRE(to.pixels.size() == 1);
+    CHECK(to.pixels[0] == 0x80FFFFFF);
+    CHECK(Over(0x000000, to.pixels[0]) == 0x808080);
+    CHECK(Over(0x123456, 0) == 0x123456);
+    // The shape stays: 42x37 in 24x24.
+    const Picture wide = Fit({ 42, 37, std::vector<std::uint32_t>(42 * 37, 0xFF204060) }, 24, 24);
+    CHECK(wide.width == 24);
+    CHECK(wide.height == 21);
+    CHECK(wide.pixels[24 * 21 - 1] == 0xFF204060);
 }
 
 TEST_CASE("quickloot: distance on the ground and the page shown")

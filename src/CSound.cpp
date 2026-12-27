@@ -76,6 +76,7 @@ CSound::~CSound()
             // exe 0x7A8E63-0x7A8E6B: the buffer now belongs to the mixer's
             // voice, so this arm jumps past the buffer release (0x7A8F01).
             m_pSoundMixer->TransferBuffer(this);
+            m_pSoundMixer->ForgetSound(this);
             return;
         }
 
@@ -84,6 +85,7 @@ CSound::~CSound()
         }
 
         ExclusiveStop();
+        m_pSoundMixer->ForgetSound(this);
     } else {
         // exe 0x7A8E74-0x7A8EF1: the uninitialized-mixer arm only walks
         // the looping list when m_nLooping is set and never calls

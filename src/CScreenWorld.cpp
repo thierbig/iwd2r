@@ -2345,6 +2345,7 @@ void CScreenWorld::AsynchronousUpdate(BOOL bActiveEngine)
 
 #ifdef IWD2R_IWD2EE
     IWD2EE_SEAM(0x68C3D0, "IEex_Gui_State.lua:2660", iwd2ee::OnWorldScreenTick(this));
+    IWD2EE_SEAM(0x68C3D0, "IEex_Gui_State.lua:2674", iwd2ee::LookAtOrders());
     IWD2EE_SEAM(0x68C3D0, "IEex_Gui_State.lua:1373", iwd2ee::CheckSpellInfo(this));
     IWD2EE_SEAM(0x68C3D0, "IEex_UncapFPS.lua:123", iwd2ee::AskMiddleButton());
     IWD2EE_SEAM(0x68C3D0, "IEex_UncapFPS.lua:26", iwd2ee::AskScrollKeys(this));
@@ -3019,6 +3020,7 @@ void CScreenWorld::TimerSynchronousUpdate()
 
 #ifdef IWD2R_IWD2EE
         IWD2EE_SEAM(0x68DEC0, "IEex_Gui_State.lua:2660", iwd2ee::OnWorldScreenDraw(this));
+        IWD2EE_SEAM(0x68DEC0, "IEex_Gui_State.lua:1396", iwd2ee::PlaceIndicators(this));
         IWD2EE_SEAM(0x68DEC0, "IEex_Gui_State.lua:1373", iwd2ee::PlaceSpellInfo(this));
 #endif
         m_cUIManager.Render();
@@ -3037,6 +3039,7 @@ void CScreenWorld::TimerSynchronousUpdate()
         }
 
 #ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x68DFB6, "IEex_Gui_State.lua:2092", iwd2ee::DrawIndicators(pVidMode));
         IWD2EE_SEAM(0x68DFB6, "IEex_Gui_State.lua:1373", iwd2ee::DrawSpellInfo(this));
 #endif
         pVidMode->Flip(TRUE);

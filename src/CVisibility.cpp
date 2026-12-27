@@ -9,6 +9,9 @@
 #include "CUtil.h"
 #include "CVidInf.h"
 #include "CVidMode.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeUi.h"
+#endif
 
 // 0x84EDCF
 const BYTE CVisibilityMap::EXPLORED_RANGE_0 = 4;
@@ -386,6 +389,11 @@ void CVisibilityMap::BltDitherPattern(LPDIRECTDRAWSURFACE pSurface, const TILE_C
 // 0x551FF0
 void CVisibilityMap::BltFogOWar(LPDIRECTDRAWSURFACE pSurface, const TILE_CODE& tileCode)
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x551FF0, "IEex_Render_Patch.lua:42", iwd2ee::SoftFog())) {
+        return;
+    }
+#endif
     CVidInf* pVidInf = static_cast<CVidInf*>(g_pChitin->GetCurrentVideoMode());
     BYTE aTileCodes[4];
     BYTE aOffsets[4][2];

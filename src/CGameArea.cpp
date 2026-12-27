@@ -34,6 +34,9 @@
 #include "render/hd_map.h"
 
 #include <vector>
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeUi.h"
+#endif
 
 // 0x8D212C
 INT CGameArea::dword_8D212C;
@@ -6115,6 +6118,9 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
         pTiledObject->CheckTileState(m_cInfinity);
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x477740, "IEex_Render_Patch.lua:20", iwd2ee::BeforeAreaDraw(*this));
+#endif
     // DEVIATION: HD Pack, as in CInfinity::Render: of the two passes the second
     // draws over the first, so only that one looks for the pack's tiles.
     render::hd_map::SkipPass();
@@ -6129,6 +6135,9 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
     CInfTileSet::m_nTextures = 0;
 
     if (m_cInfinity.Render(pVidMode, nSurface, m_nScrollState, &m_visibility) != CInfinity::RENDER_MESSAGESCREEN) {
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x477740, "IEex_Render_Patch.lua:42", iwd2ee::DrawUnexplored(*this, pVidMode, nSurface));
+#endif
         pos = m_lVertSort.GetHeadPosition();
         while (pos != NULL) {
             iObject = static_cast<LONG>(reinterpret_cast<INT_PTR>(m_lVertSort.GetNext(pos)));
@@ -6244,6 +6253,9 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
             }
         }
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x477B61, "IEex_Render_Patch.lua:49", iwd2ee::DrawFog(*this, pVidMode, nSurface));
+#endif
         m_cInfinity.PostRender(pVidMode, nSurface, &m_search);
 
         if (g_pChitin->cVideo.Is3dAccelerated()) {

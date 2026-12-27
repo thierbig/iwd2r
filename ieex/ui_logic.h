@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace iwd2ee {
 namespace ui {
@@ -246,6 +248,169 @@ namespace ui {
             return cls == 0 || available <= 0 ? available : (std::min)((std::max)(1, levels), available);
         }
     };
+
+    // The orders the action indicators tell apart (ACTION.IDS).
+    enum Order {
+        kOrderPickPocket = 25,
+        kOrderProtect = 27,
+        kOrderRemoveTraps = 28,
+        kOrderMove = 23,
+        kOrderSmallWait = 83,
+        kOrderFace = 84,
+        kOrderLeaveArea = 91,
+        kOrderLeaveAreaName = 93,
+        kOrderUseContainer = 112,
+        kOrderTalk = 139,
+        kOrderOpenDoor = 142,
+        kOrderPickLock = 145,
+        kOrderBashDoor = 148,
+    };
+    inline bool IsMove(int order) { return order == kOrderMove || order == kOrderFace; }
+    inline bool IsCast(int order)
+    {
+        return order == 31 || order == 95 || order == 113 || order == 114 || order == 191 || order == 192;
+    }
+    inline bool IsItemUse(int order) { return order == 34 || order == 97; }
+    inline bool IsAttack(int order) { return order == 3 || order == 94 || order == 98 || order == 105 || order == 134; }
+    // The picture in B3INDCUR of an order that always has the same; -1: none.
+    inline int OrderPicture(int order)
+    {
+        switch (order) {
+        case kOrderPickPocket:
+            return 41;
+        case kOrderRemoveTraps:
+            return 39;
+        case kOrderLeaveArea:
+            return 35;
+        case kOrderUseContainer:
+            return 3;
+        case kOrderTalk:
+            return 19;
+        case kOrderPickLock:
+            return 25;
+        case kOrderBashDoor:
+            return 13;
+        default:
+            return -1;
+        }
+    }
+
+    // The spell file of a number of SPELL.IDS; empty for none.
+    inline std::string SpellFile(int id)
+    {
+        static const char* const kKinds[] = { "SPPR", "SPWI", "SPIN", "SPCL" };
+        if (id < 1000 || id >= 5000) {
+            return {};
+        }
+        const std::string number = std::to_string(1000 + id % 1000);
+        return kKinds[id / 1000 - 1] + number.substr(1);
+    }
+
+    // An order lasts a moment longer on the screen than in the character, and
+    // a move shows after a moment only: many orders begin with one, or are
+    // given up for a tick and taken up again. T: what is shown of an order.
+    template <class T>
+    class OrderMemory {
+    public:
+        // Whether the order of this tick shows; if not, what Last says does.
+        bool Shows(int order)
+        {
+            m_waits = false;
+            if (IsMove(order)) {
+                m_waits = m_moved < kTicks;
+                m_moved += m_waits ? 1 : 0;
+            } else if (order != 0) {
+                m_moved = 0;
+            }
+            return order != 0 && !m_waits;
+        }
+        const T* Last() const
+        {
+            const auto it = std::find_if(m_last, m_last + kTicks, [](const Entry& e) { return e.valid; });
+            return it != m_last + kTicks ? &it->shown : nullptr;
+        }
+        // At the tick's end: what is on the screen now. fresh: Shows was true.
+        void Keep(const T& shown, bool fresh)
+        {
+            const bool valid = fresh || (m_waits && Last() != nullptr);
+            m_last[1] = m_last[0];
+            m_last[0] = { valid, valid ? shown : T() };
+        }
+
+    private:
+        static constexpr int kTicks = 2;
+        struct Entry {
+            bool valid = false;
+            T shown {};
+        };
+        Entry m_last[kTicks];
+        int m_moved = 0;
+        bool m_waits = false;
+    };
+
+    // A picture whose pixels are 0x00RRGGBB with alpha (0 to 255) in the top
+    // byte.
+    struct Picture {
+        int width = 0;
+        int height = 0;
+        std::vector<std::uint32_t> pixels;
+    };
+
+    // It as large as fits into width x height, each pixel the average of what
+    // it covers.
+    inline Picture Fit(const Picture& from, int width, int height)
+    {
+        Picture to;
+        if (from.width <= 0 || from.height <= 0 || width <= 0 || height <= 0) {
+            return to;
+        }
+        const bool wide = from.width * height >= from.height * width;
+        to.width = wide ? width : (std::max)(1, from.width * height / from.height);
+        to.height = wide ? (std::max)(1, from.height * width / from.width) : height;
+        to.pixels.resize(static_cast<std::size_t>(to.width) * static_cast<std::size_t>(to.height));
+        const double sx = static_cast<double>(from.width) / to.width;
+        const double sy = static_cast<double>(from.height) / to.height;
+        for (int y = 0; y < to.height; y++) {
+            for (int x = 0; x < to.width; x++) {
+                double sum[4] = {}; // red, green and blue by alpha; alpha
+                double area = 0;
+                for (int v = static_cast<int>(y * sy); v < from.height && v < (y + 1) * sy; v++) {
+                    for (int u = static_cast<int>(x * sx); u < from.width && u < (x + 1) * sx; u++) {
+                        const double part = ((std::min)(v + 1.0, (y + 1) * sy) - (std::max)(static_cast<double>(v), y * sy))
+                            * ((std::min)(u + 1.0, (x + 1) * sx) - (std::max)(static_cast<double>(u), x * sx));
+                        const std::uint32_t p = from.pixels[static_cast<std::size_t>(v) * static_cast<std::size_t>(from.width) + static_cast<std::size_t>(u)];
+                        const double alpha = part * (p >> 24);
+                        sum[0] += alpha * (p >> 16 & 0xFF);
+                        sum[1] += alpha * (p >> 8 & 0xFF);
+                        sum[2] += alpha * (p & 0xFF);
+                        sum[3] += alpha;
+                        area += part;
+                    }
+                }
+                std::uint32_t pixel = 0;
+                if (sum[3] > 0) {
+                    pixel = static_cast<std::uint32_t>(std::lround(sum[3] / area)) << 24;
+                    for (int i = 0; i < 3; i++) {
+                        pixel |= static_cast<std::uint32_t>(std::lround(sum[i] / sum[3])) << (16 - 8 * i);
+                    }
+                }
+                to.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(to.width) + static_cast<std::size_t>(x)] = pixel;
+            }
+        }
+        return to;
+    }
+
+    // over laid on under.
+    inline std::uint32_t Over(std::uint32_t under, std::uint32_t over)
+    {
+        const std::uint32_t alpha = over >> 24;
+        std::uint32_t out = 0;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            const std::uint32_t mixed = (over >> shift & 0xFF) * alpha + (under >> shift & 0xFF) * (255 - alpha);
+            out |= (mixed + 127) / 255 << shift;
+        }
+        return out;
+    }
 
 } // namespace ui
 } // namespace iwd2ee

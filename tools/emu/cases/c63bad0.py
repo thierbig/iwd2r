@@ -1,6 +1,6 @@
 """0x63BAD0 CScreenLoad::UpdateMainPanel, in a made-up world (tools/emu/world.py).
 
-Three search draws reach 41 of the 61 basic blocks of the original. Nine
+Three search draws reach 41 of the 61 basic blocks of the original. Eight
 hand-steered sets pin the pure lookups (CUIManager::GetPanel at 0x4D4000 and
 CUIPanel::GetControl are PURE: answered by receiver and id) plus the two
 chitin engine pointers to fire every compiled UTIL_ASSERT - panel null

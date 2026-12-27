@@ -13,6 +13,11 @@
 #include "render/chapter_art.h"
 #include "render/portrait_art.h"
 
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
+#endif
+
 // 0x4D2750
 CUIPanel::CUIPanel(CUIManager* manager, UI_PANELHEADER* panelInfo)
 {
@@ -383,6 +388,10 @@ void CUIPanel::Render()
             lock.Unlock();
         }
 
+#ifdef IWD2R_IWD2EE
+        BYTE nGamma = 0;
+        IWD2EE_SEAM(0x4D3435, "IEex_Gui_Patch.lua:960", nGamma = iwd2ee::TakeGamma(*this));
+#endif
         // iwd2r: the stone border panels (-5..-2) tile their mosaic over
         // margins wider than it at sizes the original did not have.
         if (!iwd2r::RenderBorderMosaic(m_mosBackground, static_cast<int>(m_nID), CVIDINF_SURFACE_BACK, rDirty, 0x1, FALSE)) {
@@ -394,6 +403,9 @@ void CUIPanel::Render()
                 0x1,
                 FALSE);
         }
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x4D3435, "IEex_Gui_Patch.lua:960", iwd2ee::GiveGamma(*this, nGamma));
+#endif
         render::chapter_art::Draw(this, rDirty);
         // DEVIATION: the HD pack's portraits (render/portrait_art.h); nothing
         // without a pack.

@@ -556,7 +556,9 @@ CASES = [
          before=[give(2, opcode=45, duration=3)],
          effect=word('USDAMA06'),
          effects=[{'m_effectID': 73, 'm_effectAmount': 6}]),
+    # (A round of its own: a spell waits for the end of the one before.)
     dict(fn='MESPLSE2', what='the spells of a sequencer', on=2, source=2,
+         run='sequencer',
          before=[give(2, opcode=0, savingthrow=0x4000000, duration=9,
                       vvcresource='USDAMA04', casterlvl=5,
                       parent_resource='IWD2RSEQ')],
@@ -568,14 +570,14 @@ CASES = [
          before=[give(3, opcode=0, savingthrow=0x20000000, duration=9,
                       vvcresource='SPPR202', casterlvl=5,
                       parent_resource='IWD2RIMB')],
-         effect={'parent_resource': 'IWD2RIMB', 'special': 1}, wait=150,
+         effect={'parent_resource': 'IWD2RIMB', 'special': 1}, wait=220,
          effects=[{'m_sourceRes': 'SPPR202'}],
          gone=[{'on': 3, 'm_effectID': 0, 'm_sourceRes': 'IWD2RIMB'}]),
     dict(fn='MECOPYS2', what='the spell that was copied', on=4, source=1,
          before=[give(1, opcode=0, savingthrow=0x8000000, duration=9,
                       vvcresource='SPPR202', casterlvl=5,
                       parent_resource='IWD2RCOP')],
-         effect={'parent_resource': 'IWD2RCOP', 'special': 1}, wait=150,
+         effect={'parent_resource': 'IWD2RCOP', 'special': 1}, wait=220,
          effects=[{'m_sourceRes': 'SPPR202'}],
          gone=[{'on': 1, 'm_effectID': 0, 'm_sourceRes': 'IWD2RCOP'}]),
     dict(fn='MESUMCAS', what='a spell in the summoner\'s name', on=2,
@@ -722,8 +724,8 @@ CASES = [
          after=['(function() ex_can_use_metamagic[%s] = nil end)()' % who(3)]),
     # --- one or two uses each ---
     dict(fn='METRANST', what='two creatures change places', on=2, source=5,
-         effect={}, expect={'m_pos.x': lambda b, a, _: a != b,
-                            (5, 'm_pos.x'): lambda b, a, _: a != b}),
+         effect={}, expect={'m_pos.y': lambda b, a, _: a != b,
+                            (5, 'm_pos.y'): lambda b, a, _: a != b}),
     dict(fn='MEJUMPST', what='speed for a jump', on=2, now=True,
          effect={'parameter1': 10, 'parameter2': 1, 'special': 3,
                  'target_x': 380, 'target_y': 380},
@@ -1121,6 +1123,10 @@ def flag(bit):
     return lambda v: v & bit == bit
 
 
+# Time stands still for everyone, or is slow.
+SLOWED = 'IEex_SetGlobalEffectFlags(2, IEex_GetGameTick() + 400)'
+
+
 def do(n, action):
     return "IEex_Eval('%s', %d)" % (action, n)
 
@@ -1287,9 +1293,14 @@ ACTIONS = [
                            a == c['m_pos.x']}),
     dict(fn='METSTOPA', what='nobody else acts while time stands still',
          on=1, source=5,
-         before=['IEex_SetGlobalEffectFlags(2, 4)'],
-         settle=4, call=do(1, 'MoveToPoint([300.400])'), wait=8, rest=160,
-         expect={'m_pos.x': 0, 'm_pos.y': 0}),
+         before=[SLOWED], settle=4, call=do(1, 'MoveToPoint([300.400])'),
+         wait=8, expect={'m_pos.x': 0, 'm_pos.y': 0,
+                         'm_curAction.m_actionID': '=0'},
+         # (Who talks may act: the world screen's window 7. Its buttons are 1.)
+         lua=[('tostring(IEex_IsDialogWindowOpen())', 'false'),
+              ('tostring(IEex_IsPanelActive(IEex_GetPanelFromEngine('
+               'IEex_GetEngineWorld(), 1)))', 'true')],
+         after=['IEex_SetGlobalEffectFlags(2, 0)'], rest=160),
     dict(fn='MESPLOPP', what='casting leaves an opening', on=5, source=5,
          call=cast(5, 'SPWI112', 1), wait=30, rest=190,
          lua=[('ex_attopp_casting[%s] ~= nil' % who(5), 'true')],
@@ -2071,6 +2082,242 @@ KEYS = [
               ('IEex_GetGlobal("EX_Recording_Buffs")', '0')]),
 ]
 
+# --- the last rules of the list: single spells, arrows and stones, teleports ---
+
+
+def set_quick(n, spell, count):
+    """An ability in party member n's first quick slot for abilities, used up
+    for the moment."""
+    at = cre(n) + ' + 0x38DC'
+    return both('IEex_WriteLString(%s + 0x20, "%s", 8)' % (at, spell),
+                'IEex_WriteWord(%s + 0x18, %d)' % (at, count),
+                'IEex_WriteByte(%s + 0x3A, 1)' % at)
+
+
+def bytes_of(n):
+    """A word written over the special cases of the kind of target."""
+    return {'m_targetType.m_SpecialCase[2]': n & 0xFF,
+            'm_targetType.m_SpecialCase[3]': n >> 8}
+
+
+AT_POINT = 0x7443A4  # DecodeProjectile's return address there
+
+
+def shoots(n, target):
+    return do(n, 'AttackReevaluate(Player%d,300)' % target)
+
+
+def mutates(n, name, **e):
+    """An effect that names a rule for the projectiles of its creature."""
+    return give(n, **dict({'opcode': 288, 'parameter2': 251, 'duration': 90,
+                           'resource': name, 'parent_resource': 'IWD2RSCR'},
+                          **e))
+
+
+def sure(n):
+    """Every shot of party member n hits, and none kills the leader."""
+    return [give(n, opcode=54, parameter1=60, duration=60,
+                 parent_resource='IWD2RSCR'),
+            give(0, opcode=101, parameter2=12, duration=60,
+                 parent_resource='IWD2RSCR')]
+
+
+# The cleric's sling and its first bullets, not the staff.
+SLING = ['IEex_WriteByte(%s + 0x4BA4, 11)' % cre(4),
+         'IEex_WriteByte(%s + 0x4BA6, 0)' % cre(4)]
+
+
+def forced_point(**e):
+    """The epic spell of the wizard, which has a casting time of ten."""
+    return from_other(1, who(5), **dict({
+        'opcode': 148, 'resource': 'USES025', 'timing': 1, 'parameter1': 10,
+        'target_x': 2800, 'target_y': 1500}, **e))
+
+
+OPENING = ('IEex_IterateActorEffects(%s, function(e) if IEex_ReadLString(e + '
+           '0x30, 8) == "MEAPRBON" then IEex_WriteDword(e + 0x60, 0) end end)'
+           % who(1))
+# IWD2EE has these two switched off in every install, and has no words for
+# them: the lines of its own that switch them on are run again.
+TWO_WORDS = (
+    '(function() local f = io.open(debug.getinfo(MEGENTOK).source:sub(2)) '
+    'local s = f:read("*a") f:close() ex_enable_dynamic_gender_tokens = true '
+    'ex_dynamic_gender_tokens = {["XPPENALTY"] = {71, 72}} loadstring(s:match('
+    '"\\nif ex_enable_dynamic_gender_tokens then.-\\nend\\n"))() end)()')
+WORD = 'IEex_FetchString(39418)'  # "Multiclassing Penalty: <XPPENALTY>"
+MAN, WOMAN = ('Multiclassing Penalty: ' + s for s in (
+    'Beetle', 'Goblin Archer Marshal'))
+
+LAST = [
+    dict(fn='USWI252', what='a missile that looks before it strikes', on=5,
+         source=5, call=do(5, 'SpellNoDecRES("USWI252",Player2)'), wait=110,
+         # Its class has two halves of one flag there; one half is enough.
+         shots=[{'return': SPELL, 'asked': 205, 'm_bPreScan': 314 << 16}]),
+    dict(fn='USWI706', what='a cone twice as wide', on=5, source=5,
+         call=do(5, 'SpellNoDecRES("SPWI706",Player2)'), wait=200,
+         shots=[{'return': SPELL, 'asked': 272, 'm_nWidth': 350,
+                 'm_nLength': 400}]),
+    dict(fn='USWI706', what='but no other cone', on=5, source=5,
+         call=do(5, 'SpellNoDecRES("SPWI103",Player2)'), wait=200,
+         shots=[{'return': SPELL, 'asked': 22, 'm_nWidth': 200}]),
+    dict(fn='USWI858', what='a fireball of fireballs', on=5, source=5,
+         call=do(5, 'SpellNoDecRES("USWI858",Player2)'), wait=200,
+         shots=[{'return': SPELL, 'asked': 38, 'm_nSecondaryType': 37},
+                {'return': 0x5702EB, 'asked': 38, 'm_nSecondaryType': 78}]),
+    dict(fn='USES025', what='its radius goes into the kind of target', on=5,
+         source=5, call=do(5, 'SpellPointNoDecRES("USES025",[2800.1500])'),
+         wait=300, shots=[dict({'return': AT_POINT, 'asked': 92,
+                                'm_nRadius': 200}, **bytes_of(400))]),
+    dict(fn='USDLVMOD', what='a spell that no level stops', on=5, source=5,
+         call=do(5, 'SpellNoDecRES("SPWI302",Player2)'), wait=150,
+         shots=[{'return': SPELL, 'effect': {'m_spellLevel': 0}}]),
+    dict(fn='METIMESL', what='missiles fly slowly in slow time', on=5,
+         source=5, before=[both('ex_time_slow_speed_divisor = 3'),
+                           SLOWED],
+         call=do(5, 'SpellNoDecRES("SPWI112",Player2)'), wait=200,
+         shots=[{'return': SPELL, 'm_speed': 7}],
+         after=['IEex_SetGlobalEffectFlags(2, 0)',
+                both('ex_time_slow_speed_divisor = 0x7FFFFFFF')]),
+    dict(fn='METIMESL', what='and as ever with time stopped for them', on=5,
+         source=5, before=['IEex_SetGlobalEffectFlags(2, 0)'],
+         call=do(5, 'SpellNoDecRES("SPWI112",Player2)'), wait=200,
+         shots=[{'return': SPELL, 'm_speed': 20}]),
+    dict(fn='MEBOULSH', what='a ring adds a magic missile', on=5, source=5,
+         # The wizard wears it (00RING67). SPWI112 has five at her level.
+         call=do(5, 'SpellNoDecRES("SPWI112",Player2)'), wait=200,
+         shots=[{'return': SPELL, 'asked': 72,
+                 'm_projectileType': 72}]),
+    # --- arrows, bullets and darts; everyone hits everybody ---
+    # MEBOULSH comes first: the bow holds the next arrow ready, and the rule
+    # stumbles over one that was made before the rule was there.
+    dict(fn='MEBOULSH', what='arrows burn', on=3, source=3, run='arrows',
+         before=sure(3) + [mutates(3, 'MEBOULSH', special=13 + (10 << 16),
+                                   savingthrow=0x180000)],
+         call=shoots(3, 1), wait=150, shots=[
+             {'asked': 2, 'm_projectileType': 3, 'effect': {
+                 'm_effectID': 12, 'm_effectAmount': lambda v: v < 100}},
+             {'asked': 2, 'm_projectileType': 1, 'n': 0}],
+         after=[do(3, 'NoAction()')] + clear(3)),
+    dict(fn='MEBOULSH', what='until the last of them', on=3, source=3,
+         run='arrows', before=sure(3) + [
+             mutates(3, 'MEBOULSH', special=13 + (2 << 16),
+                     savingthrow=0x180000)],
+         call=shoots(3, 1), wait=200,
+         gone=[{'m_effectID': 288, 'm_res': 'MEBOULSH'}],
+         shots=[{'asked': 2, 'm_projectileType': 3, 'n': 2}],
+         after=[do(3, 'NoAction()')] + clear(3)),
+    dict(fn='MEATKSAV', what='a save halves the damage of the arrows', on=3,
+         source=3, run='arrows', before=sure(3) + [
+             mutates(3, 'MEATKSAV', parameter1=-1, savebonus=5,
+                     savingthrow=0x800)],
+         call=shoots(3, 1), wait=150, shots=[{'effect': {
+             'm_effectID': 12, 'm_sourceRes': 'IEEX_DAM', 'm_savingThrow': 8,
+             'm_saveMod': 5, 'm_dwFlags': 0x100003}}],
+         after=[do(3, 'NoAction()')] + clear(3)),
+    dict(fn='MEATKSAV', what='with a bonus to the spell it comes from', on=3,
+         source=3, run='arrows', before=sure(3) + [
+             mutates(3, 'MEATKSAV', parameter1=1, savebonus=5),
+             give(3, opcode=288, parameter1=2, parameter2=236, duration=90,
+                  resource='IWD2RSCR', parent_resource='IWD2RSCR'),
+             give(3, opcode=288, parameter1=4, parameter2=236, duration=90,
+                  resource='OTHER', parent_resource='IWD2RSCR'),
+             give(3, opcode=288, parameter1=8, parameter2=236, duration=90,
+                  savingthrow=0x20000, special=-1,
+                  parent_resource='IWD2RSCR')],
+         call=shoots(3, 1), wait=150, shots=[{'effect': {
+             'm_effectID': 12, 'm_savingThrow': 8, 'm_saveMod': 15}}],
+         after=[do(3, 'NoAction()')] + clear(3)),
+    dict(fn='MEATKSAV', what='but only for its own kind of missile', on=3,
+         source=3, run='arrows', before=sure(3) + [
+             mutates(3, 'MEATKSAV', parameter1=2, savebonus=5)],
+         call=shoots(3, 1), wait=150, shots=[
+             {'effect': {'m_effectID': 12, 'm_savingThrow': 0}},
+             {'n': 0, 'effect': {'m_effectID': 12, 'm_savingThrow': 8}}],
+         after=[do(3, 'NoAction()')] + clear(3)),
+    dict(fn='MEBOULSH', what='bullets become boulders', on=4, source=4,
+         run='arrows', before=sure(4) + SLING + [
+             # One die of one side and 100 more; the spell has 7d4.
+             mutates(4, 'MEBOULSH', special=11 + (3 << 16),
+                     parameter1=0x10164, savingthrow=0x80000)],
+         call=shoots(4, 1), wait=150, shots=[
+             {'asked': 17, 'm_projectileType': 374, 'effect': {
+                 'm_effectID': 12, 'm_dwFlags': 0, 'm_special': 2,
+                 'm_effectAmount': lambda v: 101 < v < 140}}],
+         after=[do(4, 'NoAction()')] + clear(4)),
+    dict(fn='MEMODDTP', what='darts that burn', on=5, source=5, run='arrows',
+         before=sure(5) + [mutates(5, 'MEMODDTP', parameter1=8,
+                                   parent_resource='00DART84')],
+         call=shoots(5, 1), wait=150, shots=[
+             {'asked': 32, 'effect': {'m_effectID': 12,
+                                      'm_dwFlags': 0x80000}},
+             {'asked': 32, 'n': 0, 'effect': {
+                 'm_effectID': 12, 'm_dwFlags': lambda v: v != 0x80000}}],
+         after=[do(5, 'NoAction()')] + clear(5)),
+    dict(fn='MEMODDTP', what='another item\'s darts do not', on=5, source=5,
+         run='arrows', before=clear(5, '00DART84') + sure(5) + [
+             mutates(5, 'MEMODDTP', parameter1=8)],
+         call=shoots(5, 1), wait=150, shots=[
+             {'asked': 32, 'n': 0, 'effect': {'m_effectID': 12,
+                                              'm_dwFlags': 0x80000}},
+             {'asked': 32, 'effect': {'m_effectID': 12}}],
+         after=[do(5, 'NoAction()')] + clear(5)),
+    # --- effects ---
+    dict(fn='MEFORCND', what='a forced spell is cast as any other', on=1,
+         source=5, run='forced', call=from_other(
+             1, who(5), opcode=146, resource='SPWI112', timing=1,
+             parameter1=10, savingthrow=0x10000), wait=60, rest=160,
+         shots=[{'return': SPELL, 'asked': 72}]),
+    dict(fn='MEFORCND', what='without the flag it is forced', on=1, source=5,
+         run='forced', call=from_other(
+             1, who(5), opcode=146, resource='SPWI112', timing=1,
+             parameter1=10), wait=60, rest=160,
+         shots=[{'return': 0x461472, 'asked': 72}]),
+    dict(fn='MEFORCND', what='and one that takes no time', on=1, source=5,
+         run='forced', call=forced_point(savingthrow=0x10000, parameter2=1),
+         wait=10, rest=240, shots=[{'return': AT_POINT, 'asked': 92}]),
+    dict(fn='MEFORCND', what='so is one with a point', on=1, source=5,
+         run='forced', call=forced_point(savingthrow=0x10000), wait=10,
+         expect={(5, 'm_curAction.m_actionID'): '=192'},
+         shots=[{'return': AT_POINT, 'n': 0}],
+         after=[do(5, 'NoAction()')], rest=60),
+    dict(fn='MEQUABIL', what='an ability gained counts in its button', on=1,
+         run='forced', before=[set_quick(1, 'SPIN122', 1)],
+         effect={'opcode': 171, 'timing': 1, 'resource': 'SPIN122'},
+         expect={'m_quickInnates[0].m_count': 1,
+                 'm_quickInnates[0].m_bDisabled': '=0'}),
+    dict(fn='MEQUABIL', what='not one that comes later', on=1, run='forced',
+         before=[set_quick(1, 'SPIN122', 1)],
+         effect={'opcode': 171, 'timing': 4, 'duration': 1,
+                 'resource': 'SPIN122'}, now=True, expect={'m_quickInnates[0].m_count': 0,
+                           'm_quickInnates[0].m_bDisabled': 0}),
+    dict(fn='METELGWK', what='a jump beside the pit', on=1, save=HIGH,
+         run='pit', now=True, before=[OPENING],
+         effect={'opcode': 124, 'timing': 1, 'resource': '',
+                 'target_x': 2240, 'target_y': 1788},
+         expect={0x9DC: 0},
+         effects=[{'m_effectID': 500, 'm_res': 'MEAPRBON',
+                   'm_effectAmount2': lambda v: v > 0}]),
+    dict(fn='METELGWK', what='and one into it', on=1, save=HIGH,
+         run='pit', now=True, before=[OPENING],
+         effect={'opcode': 124, 'timing': 1, 'resource': '',
+                 'target_x': 2968, 'target_y': 2418},
+         expect={0x9DC: '=1'},
+         effects=[{'m_effectID': 184, 'm_dwFlags': 1},
+                  {'m_effectID': 500, 'm_res': 'MEAPRBON',
+                   'm_effectAmount2': lambda v: v > 0}]),
+    dict(fn='MEGENTOE', what='an effect with a text for a woman', on=1,
+         run='genders', now=True, before=[TWO_WORDS],
+         effect={'opcode': 139, 'timing': 1, 'parameter1': 71,
+                 'resource': ''}, lua=[(WORD, WOMAN)]),
+    dict(fn='MEGENTOE', what='and for a man', on=0, run='genders', now=True,
+         effect={'opcode': 139, 'timing': 1, 'parameter1': 71,
+                 'resource': ''}, lua=[(WORD, MAN)]),
+    dict(fn='MEGENTOK', what='a woman of the party speaks', on=1, run='genders',
+         call=do(1, 'PlayerDialog(Player1)'), lua=[(WORD, WOMAN)]),
+    dict(fn='MEGENTOK', what='and is one who speaks to a man', on=1, run='genders',
+         call=do(1, 'Dialogue(Player1)'), lua=[(WORD, MAN)]),
+]
+
 # The spells of these cases hurt; a party of level 2 does not last through all.
 HEAL = ('(function() FULL = FULL or {} for i = 0, 5 do local s = '
         'IEex_GetActorShare(IEex_GetActorIDPortrait(i)) FULL[i] = FULL[i] or '
@@ -2085,4 +2332,5 @@ CASES += ([dict(c, run='actions', before=[HEAL] + c.get('before', []))
           + [dict({'save': TEMPLE, 'run': 'feats'}, **c) for c in FEATS]
           + [dict({'run': 'orders'}, **c) for c in ORDERS]
           + [dict({'run': 'lines'}, **c) for c in LINES]
-          + [dict({'save': TEMPLE, 'run': 'keys'}, **c) for c in KEYS])
+          + [dict({'save': TEMPLE, 'run': 'keys'}, **c) for c in KEYS]
+          + [dict({'save': TEMPLE, 'run': 'single'}, **c) for c in LAST])

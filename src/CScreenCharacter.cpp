@@ -2799,6 +2799,9 @@ void CScreenCharacter::UpdateMainPanel(BOOL bCharacterChanged)
             }
         }
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x5DC792, "IEex_Gui_Patch.lua:529", iwd2ee::CorrectRecord(this, pSprite, pText));
+#endif
         pText->SetTopString(pText->m_plstStrings->FindIndex(nTopString));
 
         CheckMultiPlayerViewableModifyable();

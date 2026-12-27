@@ -146,11 +146,11 @@ python3 -I tools/iwd2ee_rules.py [--opcodes all] [FUNCTION...]
 
 Still off, and why:
 
-- MESNEAKA and MEGRAPP2: IWD2EE's own Lua stops with an error.
+- MESNEAKA and MEGRAPP2: broken in IWD2EE's own Lua, in the original too. MESNEAKA stops with an error (`savingthrow` is never set), MEGRAPP2 gives its effect to nobody (`sourceID` is never set).
 - MEERUPT3, MEBARRAM, MEBARRAA, MERESCOD, MEPICKPO and B3STSPAM: nothing in IWD2EE uses them.
 - IEex_DuelHide: only acts during a duel, which IWD2EE's MEGLOBEF never starts.
-- The rules every projectile of a creature goes through that have no case yet: MEATKSAV, MEBOULSH, MEMODDTP, METIMESL and those named USWI252, USWI706, USWI858, USES025, USDLVMOD.
-- MEFORCND, MEGENTOE, MEGENTOK, MEQUABIL, METELGWK: no case yet.
+
+On, but without effect until an install asks for them: METIMESL (`ex_time_slow_speed_divisor` is 0x7FFFFFFF: slowed time stands still) and MEGENTOE and MEGENTOK (`ex_enable_dynamic_gender_tokens` is false). Their cases set these values.
 
 IWD2EE's Lua sometimes goes on reading an effect or a creature that the engine has freed during the same call. In the original that memory is still as it was, so the view keeps what the object held until the call ends (`view-last` in the log).
 
@@ -221,6 +221,34 @@ Different from IWD2EE: the column of the page is too narrow for `Keypad 8`, whic
 ### Cheat keys
 
 `Cheat Keys` (default on). With the console enabled (`Cheats=1` in `[Game Options]`), the engine's Ctrl cheat keys work from the start of a game, without typing `CtrlAltDelete:EnableCheatKeys()` first. Without `Cheats=1` nothing changes.
+
+### The IEex Options menu
+
+A button on the options screen of a running game opens IWD2EE's own menu. Its switches are kept where IWD2EE keeps them, in icewind2.ini's section `[IEex Options]`, and count as soon as Done is pressed. A row whose text the install does not have is not shown, and its switch is off.
+
+| Key | Default | What it does |
+|---|---|---|
+| `Action Indicators` | 1 | a small picture above each portrait of what the character is doing: the weapon, spell, item, song or skill |
+| `Highlight Empty Containers in Gray` | 1 | the outline of a container with nothing in it is gray |
+| `Transparent Fog of War` | 0 | the fog of war without the dither, see below |
+| `Prevent Equipping Armor During Combat` | 0 | armor cannot be put on during combat |
+
+As in IWD2EE, a click on a row's name shows its help. Different: Enter is Done. The indicators stand on the upper edge of the toolbar, 3 pixels higher than IWD2EE's, and above the quickloot strip while it is open; they are not drawn where the interface is drawn smaller than the world. The code is `ieex/ui_options.cpp` and `ieex/ui_indicators.cpp`.
+
+### Fog of war without flicker
+
+With `Transparent Fog of War`, what the party does not see is darker by the same share as in IWD2EE and what it never saw is black, both with a soft edge that stands still while the view scrolls. The original draws both as a pattern of dots, which flickers then. Different from IWD2EE: the edges fade instead of going in steps, texts over the world are not darkened, and creatures, containers and animations in the fog are not drawn with dots; the chunks of a killed creature still are. It works at every camera zoom, with the HD maps and with both presenters (`ieex/ui_fog.cpp`; for the HD maps `platform/map_layer.*`).
+
+### Small things
+
+These have no switch (`ieex/ui_screens.cpp`):
+
+- The second of two quick clicks counts on the action bar, on the items of a container and on a dialog's Continue.
+- A tooltip stays when the effects of the selected character change.
+- Portraits and their health bars are not drawn over a window of the inventory.
+- The start screen's picture is shown without the gamma correction.
+- A creature looks around every second tick instead of every eighth, so one that comes into sight shows sooner, and one that leaves it is gone sooner.
+- The record screen shows the numbers IWD2EE's rules give: attacks a round, damage, turning, class names, resistances. The mod's own Lua corrects the lines (`iwd2r_RecordLines` in `iwd2r_Boot.lua`, `CorrectRecord` in `ieex/engine_rules.cpp`).
 
 ## Testing with real IWD2EE saves
 
