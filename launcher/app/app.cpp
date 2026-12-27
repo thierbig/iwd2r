@@ -700,8 +700,8 @@ void App::DrawPlay()
     if (!m_adding || m_want[1]) {
         const char* const line = !m_canIwd2ee ? "The large overhaul of the game: new spells, feats, items and rules. This iwd2r was built without it."
             : has                             ? "It is in your install already, and is copied as it is. Nothing is downloaded."
-            : m_again                         ? "It is made anew from your game, which takes about 20 minutes. Your saves, characters and settings stay. A game you began with other parts may miss things."
-                                              : "The large overhaul of the game: new spells, feats, items and rules. Its installer takes about 20 minutes.";
+            : m_again                         ? "It is made anew from your game, which takes 5 to 20 minutes. Your saves, characters and settings stay. A game you began with other parts may miss things."
+                                              : "The large overhaul of the game: new spells, feats, items and rules. Its installer takes 5 to 20 minutes.";
         if (Choice("iwd2ee", "IWD2EE", line, m_canIwd2ee ? "" : "Not in this build", kGold, m_want[1] && m_canIwd2ee, m_canIwd2ee) && !m_adding)
             m_want[1] = !m_want[1];
     }
