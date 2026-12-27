@@ -247,7 +247,7 @@ These have no switch (`ieex/ui_screens.cpp`):
 - A tooltip stays when the effects of the selected character change.
 - Portraits and their health bars are not drawn over a window of the inventory.
 - The start screen's picture is shown without the gamma correction.
-- A creature that comes into sight shows at once.
+- A creature looks around every second tick instead of every eighth, so one that comes into sight shows sooner, and one that leaves it is gone sooner.
 - The record screen shows the numbers IWD2EE's rules give: attacks a round, damage, turning, class names, resistances. The mod's own Lua corrects the lines (`iwd2r_RecordLines` in `iwd2r_Boot.lua`, `CorrectRecord` in `ieex/engine_rules.cpp`).
 
 ## Testing with real IWD2EE saves
