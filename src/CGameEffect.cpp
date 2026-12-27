@@ -18415,7 +18415,7 @@ CGameEffect* CGameEffectDispelSecondaryTypeOne::Copy()
 BOOL CGameEffectDispelSecondaryTypeOne::ApplyEffect(CGameSprite* pSprite)
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24696
+    // __LINE__: 24721
     UTIL_ASSERT_MSG(FALSE, "CGameEffectDispelSecondaryTypeOne game effect not supported in Icewind II (-rjf)");
     return TRUE;
 }
