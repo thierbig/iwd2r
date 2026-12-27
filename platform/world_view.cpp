@@ -34,7 +34,6 @@ namespace {
     std::atomic<double> g_scale { 1.0 };
 
     // For the presenting thread only.
-    text::Overlay g_fine; // the world with its finer pixels
     text::Overlay g_over; // what lies over the world, the output's size
     RECT g_overDrawn = {};
 
@@ -99,34 +98,31 @@ namespace {
     }
 
     // The world f times as large, with the finer pixels of the map and the
-    // creatures where they show.
-    void ComposeFine(const View& view, int f, bool layers)
+    // creatures where they show, for the presenter.
+    void Upload(present::Backend& b, const View& view, int f, bool layers)
     {
         const int w = view.part.right - view.part.left;
         const int h = view.part.bottom - view.part.top;
-        g_fine.width = w * f;
-        g_fine.height = h * f;
-        g_fine.pixels.resize(static_cast<size_t>(g_fine.width) * static_cast<size_t>(g_fine.height));
+        int pitch = 0;
+        uint32_t* const out = b.OpenWorld(w * f, h * f, &pitch);
+        if (out == nullptr)
+            return;
         if (layers) {
-            sprites::WorldLayer().Picture(view.world, view.width, view.height, view.pitch, view.part, f, g_fine.pixels.data());
+            sprites::WorldLayer().Picture(view.world, view.width, view.height, view.pitch, view.part, f, out, pitch);
+            b.CloseWorld();
             return;
         }
-        const size_t row = static_cast<size_t>(g_fine.width);
-        for (int y = 0; y < h; y++) {
-            const uint32_t* const from = view.world + static_cast<ptrdiff_t>(view.part.top + y) * view.pitch + view.part.left;
-            uint32_t* const to = g_fine.pixels.data() + static_cast<size_t>(y) * static_cast<size_t>(f) * row;
-            if (f == 2) {
-                for (int x = 0; x < w; x++) {
-                    to[2 * x] = from[x];
-                    to[2 * x + 1] = from[x];
-                }
+        for (int y = 0; y < h * f; y++) {
+            const uint32_t* const from = view.world + static_cast<ptrdiff_t>(view.part.top + y / f) * view.pitch + view.part.left;
+            uint32_t* const to = out + static_cast<ptrdiff_t>(y) * pitch;
+            if (f == 1) {
+                std::copy_n(from, w, to);
             } else {
                 for (int x = 0; x < w; x++)
                     std::fill_n(to + static_cast<ptrdiff_t>(x) * f, f, from[x]);
             }
-            for (int i = 1; i < f; i++)
-                std::copy_n(to, row, to + static_cast<size_t>(i) * row);
         }
+        b.CloseWorld();
     }
 
     // The frame's pixels that are not the small copy's, as squares; those it
@@ -300,13 +296,9 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
                                                                                                                                           : present::Filter::Sharp;
     const LONG pw = view.part.right - view.part.left;
     const LONG ph = view.part.bottom - view.part.top;
-    if (f > 1 || layers) {
-        ComposeFine(view, f, layers);
-        b.UploadWorld(g_fine.pixels.data(), g_fine.width, g_fine.height, g_fine.width * 4);
+    Upload(b, view, f, layers);
+    if (f > 1 || layers)
         filter = present::Filter::Smooth;
-    } else {
-        b.UploadWorld(view.world + static_cast<ptrdiff_t>(view.part.top) * view.pitch + view.part.left, pw, ph, view.pitch * 4);
-    }
     if (view.direct)
         filter = b.chosen == present::Filter::Smooth ? present::Filter::Smooth : present::Filter::Sharp;
     if (std::fabs(sx / f - 1) < 1e-4 && std::fabs(sy / f - 1) < 1e-4)

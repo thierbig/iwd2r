@@ -374,16 +374,12 @@ RECT Layer::Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels,
     return drawn;
 }
 
-void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out) const
+void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out, int outPitch) const
 {
     const size_t d = static_cast<size_t>(detail);
-    const size_t outRow = static_cast<size_t>(part.right - part.left) * d;
+    const size_t outRow = static_cast<size_t>(outPitch);
     const auto at = [&](LONG x, LONG y) { return out + static_cast<size_t>(y - part.top) * d * outRow + static_cast<size_t>(x - part.left) * d; };
     const auto pixels = [&](LONG x, LONG y) { return frame + static_cast<ptrdiff_t>(y) * pitchPixels + x; };
-    const auto repeat = [&](uint32_t* row, size_t count) {
-        for (size_t i = 1; i < d; i++)
-            std::copy_n(row, count, row + i * outRow);
-    };
 
     // What no tile covers.
     std::vector<RECT> rest = { part };
@@ -393,8 +389,8 @@ void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixe
     for (const RECT& r : rest) {
         const size_t count = static_cast<size_t>(r.right - r.left);
         for (LONG y = r.top; y < r.bottom; y++) {
-            Widen(pixels(r.left, y), count, d, at(r.left, y));
-            repeat(at(r.left, y), count * d);
+            for (size_t i = 0; i < d; i++)
+                Widen(pixels(r.left, y), count, d, at(r.left, y) + i * outRow);
         }
     }
     if (!map)

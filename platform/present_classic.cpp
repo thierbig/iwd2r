@@ -122,10 +122,12 @@ namespace {
 
         bool Filters() const override { return false; }
 
-        void UploadWorld(const uint32_t* xrgb, int w, int h, int pitch) override
+        uint32_t* OpenWorld(int w, int h, int* pitch) override
         {
+            worldWidth_ = 0;
+            worldHeight_ = 0;
             if (!frameReady_)
-                return;
+                return nullptr;
             if (worldTexture_ && (worldTextureWidth_ < w || worldTextureHeight_ < h)) {
                 SDL_DestroyTexture(worldTexture_);
                 worldTexture_ = nullptr;
@@ -135,13 +137,20 @@ namespace {
                 worldTextureHeight_ = std::max(h, worldTextureHeight_);
                 worldTexture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, worldTextureWidth_, worldTextureHeight_);
                 if (!worldTexture_)
-                    return;
+                    return nullptr;
             }
             const SDL_Rect r = { 0, 0, w, h };
-            SDL_UpdateTexture(worldTexture_, &r, xrgb, pitch);
+            void* pixels = nullptr;
+            int bytes = 0;
+            if (!SDL_LockTexture(worldTexture_, &r, &pixels, &bytes))
+                return nullptr;
             worldWidth_ = w;
             worldHeight_ = h;
+            *pitch = bytes / 4;
+            return static_cast<uint32_t*>(pixels);
         }
+
+        void CloseWorld() override { SDL_UnlockTexture(worldTexture_); }
 
         void DrawWorld(const SDL_FRect& dest, const RECT& clip, Filter filter) override
         {

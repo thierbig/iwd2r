@@ -590,7 +590,7 @@ TEST_CASE("the zoomed world's picture holds the finer pixels, or their averages"
     p.clip = { 0, 0, whole.width, whole.height };
     sprites.Draw(frame.data(), w, h, w, { p }, &whole);
     std::vector<uint32_t> picture(whole.pixels.size());
-    sprites.Picture(frame.data(), w, h, w, part, factor, picture.data());
+    sprites.Picture(frame.data(), w, h, w, part, factor, picture.data(), whole.width);
     size_t others = 0;
     for (size_t i = 0; i < picture.size(); i++)
         others += (picture[i] ^ whole.pixels[i]) << 8 != 0;
@@ -601,7 +601,7 @@ TEST_CASE("the zoomed world's picture holds the finer pixels, or their averages"
         const size_t d = static_cast<size_t>(detail);
         const size_t n = f / d;
         std::vector<uint32_t> small(columns * rows * d * d);
-        sprites.Picture(frame.data(), w, h, w, part, detail, small.data());
+        sprites.Picture(frame.data(), w, h, w, part, detail, small.data(), static_cast<int>(columns * d));
         int most = 0;
         for (size_t i = 0; i < small.size(); i++) {
             for (int shift = 0; shift < 24; shift += 8) {
@@ -653,7 +653,7 @@ TEST_CASE("the widest zooms put the same averages into the world itself", "[hd_p
     layer.BeginFrame(w, h, Half());
     layer.Add(7, 9, clip, drawn.data(), tile, frame.data(), w);
     std::vector<uint32_t> averages(frame.size());
-    layer.Picture(frame.data(), w, h, w, { 0, 0, w, h }, 1, averages.data());
+    layer.Picture(frame.data(), w, h, w, { 0, 0, w, h }, 1, averages.data(), w);
     layer.BeginFrame(0, 0, Half());
     REQUIRE(layer.Knows(*tile));
     std::vector<uint32_t> world = frame;
@@ -683,7 +683,7 @@ TEST_CASE("the widest zooms put the same averages into the world itself", "[hd_p
     smoothed.BeginFrame();
     smoothed.Add(side, side, { 0, 0, side, side }, before, after);
     std::vector<uint32_t> expected(before.size());
-    smoothed.Picture(after.data(), side, side, side, { 0, 0, side, side }, 1, expected.data());
+    smoothed.Picture(after.data(), side, side, side, { 0, 0, side, side }, 1, expected.data(), side);
     std::vector<uint32_t> result = after;
     Sprites::Average(2, side, side, before, &result);
     CHECK(result == expected);

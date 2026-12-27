@@ -66,8 +66,8 @@ public:
     // The picture of part of the frame, detail x detail pixels a frame pixel
     // (detail divides the factor; the finer pixels are averaged down to it):
     // the map where it shows, else the frame. out has detail times part's
-    // size, row by row.
-    void Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out) const;
+    // size, outPitch pixels a row; it is written only.
+    void Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out, int outPitch) const;
 
 private:
     // A tile of the view, kept while the view stays; what the light made of

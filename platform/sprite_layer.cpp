@@ -278,17 +278,17 @@ RECT Layer::Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels,
     return drawn;
 }
 
-void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out) const
+void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out, int outPitch) const
 {
     static const map_layer::Layer kNone;
-    (m_map != nullptr ? *m_map : kNone).Picture(frame, frameW, frameH, pitchPixels, part, detail, out);
+    (m_map != nullptr ? *m_map : kNone).Picture(frame, frameW, frameH, pitchPixels, part, detail, out, outPitch);
     if (frameW != m_w || frameH != m_h)
         return;
     const size_t f = static_cast<size_t>(m_factor);
     const size_t d = static_cast<size_t>(detail);
     const size_t n = f / d;
     const uint32_t count = static_cast<uint32_t>(n * n);
-    const size_t outRow = static_cast<size_t>(part.right - part.left) * d;
+    const size_t outRow = static_cast<size_t>(outPitch);
     for (const uint32_t index : m_touched) {
         const LONG x = static_cast<LONG>(index % static_cast<uint32_t>(m_w));
         const LONG y = static_cast<LONG>(index / static_cast<uint32_t>(m_w));
@@ -319,7 +319,7 @@ void Layer::Average(int factor, int w, int h, const std::vector<uint32_t>& befor
     one.BeginFrame();
     one.Add(w, h, { 0, 0, w, h }, before, *after);
     std::vector<uint32_t> out(after->size());
-    one.Picture(after->data(), w, h, w, { 0, 0, w, h }, 1, out.data());
+    one.Picture(after->data(), w, h, w, { 0, 0, w, h }, 1, out.data(), w);
     after->swap(out);
 }
 
