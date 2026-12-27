@@ -2428,11 +2428,18 @@ BOOL CInfinity::PostRender(CVidMode* pNewVidMode, int a2, CSearchBitmap* pVisibi
             nCurrentX + rViewPort.Width(),
             nCurrentY + rViewPort.Height());
 
-        // DEVIATION: The storm repeats itself over a zoomed view.
-        for (const CRect& rPart : render::world_zoom::WeatherViews(*this, rClip)) {
+        if (render::world_zoom::Zoomed(*this)) {
+            // DEVIATION: The storm repeats itself over a zoomed view.
+            for (const CRect& rPart : render::world_zoom::WeatherViews(*this, rClip)) {
+                pRainStorm->Render(pVidMode,
+                    a2,
+                    rPart,
+                    rgbRainColor);
+            }
+        } else {
             pRainStorm->Render(pVidMode,
                 a2,
-                rPart,
+                rClip,
                 rgbRainColor);
         }
     }
@@ -2445,11 +2452,18 @@ BOOL CInfinity::PostRender(CVidMode* pNewVidMode, int a2, CSearchBitmap* pVisibi
             nCurrentX + rViewPort.Width(),
             nCurrentY + rViewPort.Height());
 
-        // DEVIATION: The storm repeats itself over a zoomed view.
-        for (const CRect& rPart : render::world_zoom::WeatherViews(*this, rClip)) {
+        if (render::world_zoom::Zoomed(*this)) {
+            // DEVIATION: The storm repeats itself over a zoomed view.
+            for (const CRect& rPart : render::world_zoom::WeatherViews(*this, rClip)) {
+                pSnowStorm->Render(pVidMode,
+                    a2,
+                    rPart,
+                    rgbSnowColor);
+            }
+        } else {
             pSnowStorm->Render(pVidMode,
                 a2,
-                rPart,
+                rClip,
                 rgbSnowColor);
         }
     }
