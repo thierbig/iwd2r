@@ -222,6 +222,34 @@ Different from IWD2EE: the column of the page is too narrow for `Keypad 8`, whic
 
 `Cheat Keys` (default on). With the console enabled (`Cheats=1` in `[Game Options]`), the engine's Ctrl cheat keys work from the start of a game, without typing `CtrlAltDelete:EnableCheatKeys()` first. Without `Cheats=1` nothing changes.
 
+### The IEex Options menu
+
+A button on the options screen of a running game opens IWD2EE's own menu. Its switches are kept where IWD2EE keeps them, in icewind2.ini's section `[IEex Options]`, and count as soon as Done is pressed. A row whose text the install does not have is not shown, and its switch is off.
+
+| Key | Default | What it does |
+|---|---|---|
+| `Action Indicators` | 1 | a small picture above each portrait of what the character is doing: the weapon, spell, item, song or skill |
+| `Highlight Empty Containers in Gray` | 1 | the outline of a container with nothing in it is gray |
+| `Transparent Fog of War` | 0 | the fog of war without the dither, see below |
+| `Prevent Equipping Armor During Combat` | 0 | armor cannot be put on during combat |
+
+As in IWD2EE, a click on a row's name shows its help. Different: Enter is Done. The indicators stand on the upper edge of the toolbar, 3 pixels higher than IWD2EE's, and above the quickloot strip while it is open; they are not drawn where the interface is drawn smaller than the world. The code is `ieex/ui_options.cpp` and `ieex/ui_indicators.cpp`.
+
+### Fog of war without flicker
+
+With `Transparent Fog of War`, what the party does not see is darker by the same share as in IWD2EE and what it never saw is black, both with a soft edge that stands still while the view scrolls. The original draws both as a pattern of dots, which flickers then. Different from IWD2EE: the edges fade instead of going in steps, texts over the world are not darkened, and creatures, containers and animations in the fog are not drawn with dots; the chunks of a killed creature still are. It works at every camera zoom, with the HD maps and with both presenters (`ieex/ui_fog.cpp`; for the HD maps `platform/map_layer.*`).
+
+### Small things
+
+These have no switch (`ieex/ui_screens.cpp`):
+
+- The second of two quick clicks counts on the action bar, on the items of a container and on a dialog's Continue.
+- A tooltip stays when the effects of the selected character change.
+- Portraits and their health bars are not drawn over a window of the inventory.
+- The start screen's picture is shown without the gamma correction.
+- A creature that comes into sight shows at once.
+- The record screen shows the numbers IWD2EE's rules give: attacks a round, damage, turning, class names, resistances. The mod's own Lua corrects the lines (`iwd2r_RecordLines` in `iwd2r_Boot.lua`, `CorrectRecord` in `ieex/engine_rules.cpp`).
+
 ## Testing with real IWD2EE saves
 
 `tools/iwd2ee_saves.py` loads every save of an IWD2EE install in the ON build, headless, saves it again and compares the effect lists; its docstring explains the run and the table. A save passes the IWD2EE-record check only when every original 500/501/502 record comes back unchanged (or expired); an original creature that carries one and is missing from the re-save fails it. It never writes the install: each save runs on a private data view under `~/.cache/iwd2r-iwd2ee-scratch`.
