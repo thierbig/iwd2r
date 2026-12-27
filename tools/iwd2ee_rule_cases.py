@@ -2040,6 +2040,37 @@ LINES = [
                'false')]),
 ]
 
+# --- the keys that record spells ---
+
+NOTES = ('(function() local n = {} IEex_IterateActorEffects(%s, function(e) if '
+         'IEex_ReadLString(e + 0x94, 8) == "EXBUFFRC" and '
+         'IEex_ReadDword(e + 0x114) == 0 then n[#n + 1] = '
+         'IEex_ReadLString(e + 0x30, 8) .. " " .. IEex_ReadDword(e + 0x60) '
+         '.. " " .. IEex_ReadDword(e + 0x64) end end) return '
+         'table.concat(n, ",") end)()')
+LEARN = 'IEex_AlterSpellInfo(%s, 7, 2, "SPWI223", 3, 3)'
+KEYS = [
+    # The save is IWD2EE's and has a recording of its player's.
+    dict(fn='IEex_EraseRecording', what='forgets what IWD2EE recorded', on=5,
+         source=5, call='IEex_EraseRecording()', wait=40,
+         before=['(function() HAD = %s end)()' % NOTES % who(5)],
+         lua=[('HAD:sub(1, 12)', 'SPWI102 3 0,'), (NOTES % who(5), '')]),
+    dict(fn='IEex_ToggleBuffRecording', what='records a spell and its target',
+         on=5, source=5, wait=250,
+         before=[LEARN % who(5), 'IEex_ToggleBuffRecording()'],
+         call=does(who(5), 'SpellRES("SPWI223",Player1)'),
+         lua=[('IEex_GetGlobal("EX_Recording_Buffs")', '1'),
+              (NOTES % who(5), 'SPWI223 0 0')],
+         after=['IEex_ToggleBuffRecording()']),
+    dict(fn='IEex_CastRecordedBuffs', what='casts what was recorded', on=5,
+         source=5, wait=250, before=[
+             LEARN % who(5), '(function() HAD = %s end)()'
+             % (SPELLS % (who(5), 7, 7, 'SPWI223'))],
+         call='IEex_CastRecordedBuffs()',
+         lua=[('HAD - %s' % (SPELLS % (who(5), 7, 7, 'SPWI223')), '1'),
+              ('IEex_GetGlobal("EX_Recording_Buffs")', '0')]),
+]
+
 # The spells of these cases hurt; a party of level 2 does not last through all.
 HEAL = ('(function() FULL = FULL or {} for i = 0, 5 do local s = '
         'IEex_GetActorShare(IEex_GetActorIDPortrait(i)) FULL[i] = FULL[i] or '
@@ -2053,4 +2084,5 @@ CASES += ([dict(c, run='actions', before=[HEAL] + c.get('before', []))
           + [dict({'save': TEMPLE, 'run': 'walls'}, **c) for c in WALLS]
           + [dict({'save': TEMPLE, 'run': 'feats'}, **c) for c in FEATS]
           + [dict({'run': 'orders'}, **c) for c in ORDERS]
-          + [dict({'run': 'lines'}, **c) for c in LINES])
+          + [dict({'run': 'lines'}, **c) for c in LINES]
+          + [dict({'save': TEMPLE, 'run': 'keys'}, **c) for c in KEYS])

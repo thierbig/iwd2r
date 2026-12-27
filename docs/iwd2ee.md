@@ -170,7 +170,7 @@ IWD2EE's interface features are C++ in `ieex/ui_*.cpp` against our own classes, 
 
 What is different here: IEex lays the strip over the world. iwd2r shortens the world's view by it instead, as the engine's own panels do, so nothing of the world is hidden behind it, and UI scaling, wide screens and the camera zoom treat it as one more panel. When an item of the last page is taken, the page keeps its place (IEex goes one item back). A dead character is not the looter.
 
-The key left of 1 opens and closes it too, as in IWD2EE. Another one is chosen with IWD2EE's own entry in Keymap.ini, `Toggle Quickloot` in the section `[IEex]`: one letter, digit or sign of a US keyboard; nothing, or a longer name, is no key.
+The key left of 1 opens and closes it too, as in IWD2EE. Another one is chosen in the options (see "Keys").
 
 ### Levels one by one, and split between classes
 
@@ -201,6 +201,18 @@ The panel is as large as the panels at the bottom, or smaller where it would not
 ### Scrolling with the middle mouse button
 
 `Middle Button Scrolling` (default on). While the middle button is held, the world follows the mouse, at every camera zoom; the edges of the screen and the arrow keys do not scroll then. Over the panels the world stands still (IWD2EE goes on there).
+
+### Keys
+
+`Custom Keys` (default on). Options, Keyboard has a second page with IWD2EE's twenty keys. They are kept where IWD2EE keeps them, in the section `[IEex]` of Keymap.ini, so one file serves both games.
+
+- Scrolling: two keys for each of the eight directions, the arrows and the keypad to begin with. Held keys scroll evenly, a third of the option's keyboard speed every 1/40 second, and two of them scroll diagonally; the original moves in steps.
+- `[` starts and ends a recording of spells: every spell a party member casts on another, on itself or on the ground meanwhile is noted. `;` casts all of them again, `]` forgets them. The mod's own Lua does this (`IEex_ToggleBuffRecording` and the two after it). A recording is part of the save, as effects of the casters; one made in IWD2EE is cast here and the other way round.
+- The key of the quickloot strip.
+
+A key is a letter, a digit, a sign of a US keyboard, `Up`, `Left`, `Down`, `Right`, or `Keypad 0` to `Keypad 9`, with `CTRL-` in front for Ctrl. The original's own keys can be any of these too. An empty entry is no key; one that is missing is IWD2EE's preset. With the cheat keys on, a key with Ctrl is the cheats'. With `off` the page is gone, the arrows scroll as in the original and only the quickloot key stays.
+
+Different from IWD2EE: the column of the page is too narrow for `Keypad 8`, which reads `KP 8` there (IWD2EE's reads `Keypad` for all ten), and `^KP 8` with Ctrl. One of the original's functions on an arrow or a keypad key works (IWD2EE shows the key but swallows it). The note about an older recording names the two keys (IWD2EE leaves them out).
 
 ### Reform Party
 

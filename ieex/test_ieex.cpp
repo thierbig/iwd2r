@@ -473,14 +473,58 @@ TEST_CASE("a feature's key: on unless it says off")
 TEST_CASE("a key's name in Keymap.ini")
 {
     using iwd2ee::ui::ParseKey;
-    CHECK(ParseKey("`") == 0xC0);
-    CHECK(ParseKey(";") == 0xBA);
-    CHECK(ParseKey("'") == 0xDE);
-    CHECK(ParseKey("q") == 'Q');
-    CHECK(ParseKey("7") == '7');
-    CHECK(ParseKey("") == 0);
-    CHECK(ParseKey("None") == 0);
-    CHECK(ParseKey("\xe9") == 0);
+    using iwd2ee::ui::WriteKey;
+    const auto code = [](const char* value) { return ParseKey(value).code; };
+    CHECK(code("`") == 0xC0);
+    CHECK(code(";") == 0xBA);
+    CHECK(code("'") == 0xDE);
+    CHECK(code("q") == 'Q');
+    CHECK(code("7") == '7');
+    CHECK(code("Up") == 0x26);
+    CHECK(code("Keypad 0") == 0x60);
+    CHECK(code("Keypad 9") == 0x69);
+    for (const char* none : { "", "None", "up", "Keypad", "Keypad 10", "\xe9", "CTRL-", "CTRL-None" }) {
+        CHECK(ParseKey(none) == iwd2ee::ui::Key());
+    }
+    for (const char* ctrl : { "CTRL-", "ctrl-", "Ctrl-" }) {
+        CHECK(ParseKey(ctrl + std::string("Left")).ctrl);
+        CHECK(WriteKey(ParseKey(ctrl + std::string("Left"))) == "CTRL-Left");
+    }
+    for (const char* name : { "", "A", "0", "\\", "]", "-", "Down", "Keypad 5", "CTRL-Q", "CTRL--", "CTRL-Keypad 7" }) {
+        CHECK(WriteKey(ParseKey(name)) == name);
+    }
+}
+
+TEST_CASE("what a key of [IEex] does")
+{
+    using namespace iwd2ee::ui;
+    Key keys[kCustomKeys];
+    keys[kKeyUp] = ParseKey("Up");
+    keys[kKeyQuickloot] = ParseKey("CTRL-Up");
+    CHECK(FindCustomKey(keys, ParseKey("Up")) == kKeyUp);
+    CHECK(FindCustomKey(keys, ParseKey("CTRL-Up")) == kKeyQuickloot);
+    CHECK(FindCustomKey(keys, ParseKey("Down")) == -1);
+    CHECK(FindCustomKey(keys, Key()) == -1);
+    keys[kKeyCastBuffs] = ParseKey("Up");
+    CHECK(FindCustomKey(keys, ParseKey("Up")) == kKeyCastBuffs);
+}
+
+TEST_CASE("the way that held keys scroll")
+{
+    using namespace iwd2ee::ui;
+    const auto way = [](std::initializer_list<int> keys) {
+        ScrollWay w;
+        for (int key : keys) {
+            w.Hold(key);
+        }
+        return std::make_pair(w.x, w.y);
+    };
+    CHECK(way({}) == std::make_pair(0, 0));
+    CHECK(way({ kKeyUp }) == std::make_pair(0, -1));
+    CHECK(way({ kKeyUp, kKeyRight2 }) == std::make_pair(1, -1));
+    CHECK(way({ kKeyLeft, kKeyDown, kKeyRight }) == std::make_pair(1, 1));
+    CHECK(way({ kKeyUp, kKeyBottomLeft2 }) == std::make_pair(-1, 1));
+    CHECK(way({ kKeyCastBuffs }) == std::make_pair(0, 0));
 }
 
 TEST_CASE("the script that ends a cut scene")

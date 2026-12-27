@@ -2525,6 +2525,7 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
     if (IWD2EE_SEAM_TEST(0x5CF098, "IEex_UncapFPS.lua:198", iwd2ee::DragsView(*this))) {
         nScrollState = 0;
     }
+    IWD2EE_SEAM(0x5CF098, "IEex_UncapFPS.lua:26", iwd2ee::ScrollsByKeys(*this));
 #endif
     if (nScrollState != 0
         || (m_ptScrollDest.x == -1 && m_ptScrollDest.y == -1)) {

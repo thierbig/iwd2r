@@ -913,7 +913,7 @@ void OnInitDone()
     ReadInstallOptions();
     // The texts the installer added to dialog.tlk.
     const auto text = [](const char* name) { return static_cast<STRREF>(InstalledNumber("IEex_TRA.LUA", name, -1)); };
-    ReadUiOptions(text("ex_tra_55927"), text("ex_tra_55904"));
+    ReadUiOptions(text);
 }
 
 // On vanilla the async state loads its files on the game thread while the

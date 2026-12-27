@@ -98,7 +98,6 @@ namespace {
 
     bool g_enabled = false;
     STRREF g_tooltip = static_cast<STRREF>(-1);
-    CString& g_key = *new CString; // of the keyboard, for the tooltip
 
     CGameObjectArray* Objects()
     {
@@ -522,9 +521,7 @@ namespace {
                 CPoint((narrow ? 705 : 817) * scale, 73 * scale), CSize(29 * scale, 34 * scale));
             pToggle->SetActive(static_cast<BOOLEAN>(pPanel->m_bActive));
             pToggle->SetToolTipStrRef(g_tooltip, static_cast<STRREF>(-1), static_cast<STRREF>(-1));
-            if (g_key != "") {
-                pToggle->SetToolTipHotKey(0xFFFF, 0xFFFF, g_key);
-            }
+            pToggle->SetToolTipHotKey(0xFFFF, 0xFFFF, QuicklootKeyText());
         }
     }
 
@@ -680,8 +677,18 @@ void ToggleQuickloot()
 void SetQuickloot(bool enabled, STRREF strTooltip)
 {
     g_tooltip = strTooltip;
-    g_key = ReadQuicklootKey();
     g_enabled = enabled && HasResource(kStripMosaic, kResMos) && HasResource(kToggleBam, kResBam);
+}
+
+void ShowQuicklootKey()
+{
+    for (DWORD nPanel : kCommPanels) {
+        CUIPanel* pPanel = g_pBaldurChitin->m_pEngineWorld->GetManager()->GetPanel(nPanel);
+        CUIControlBase* pToggle = pPanel != NULL ? pPanel->GetControl(kToggleControl) : NULL;
+        if (pToggle != NULL) {
+            pToggle->SetToolTipHotKey(0xFFFF, 0xFFFF, QuicklootKeyText());
+        }
+    }
 }
 
 void OnWorldPanelsMade(CScreenWorld* pWorld)
