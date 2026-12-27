@@ -359,6 +359,9 @@ bool Draw(int nSurface, const RECT& rClip)
     const RECT shown = iwd2r::FullUiView();
     const int width = shown.right - shown.left;
     const int height = shown.bottom - shown.top;
+    // Where the UI has a scale of its own and the menus are not fitted, it is
+    // shown alone; and at 1:1 there is nothing finer to see.
+    const bool larger = width < l.screenWidth || height < l.screenHeight || (l.fullUiScale == l.worldScale && l.worldScale > 1);
     Picture& picture = s.full;
     if (picture.width != width || picture.height != height) {
         const int x = l.fullUiRect.left - shown.left;
@@ -366,7 +369,7 @@ bool Draw(int nSurface, const RECT& rClip)
         const Sizes k(1);
         picture = Compose(s.art, width, height, { x, y, x + k.uiWidth, y + k.uiHeight }, 1);
         s.fine = {};
-        if (!s.fineArt.left.pixels.empty()) {
+        if (larger && !s.fineArt.left.pixels.empty()) {
             const int n = platform::ui_layer::kFine;
             s.fine = Compose(s.fineArt, width * n, height * n, { x * n, y * n, (x + k.uiWidth) * n, (y + k.uiHeight) * n }, n);
         }
