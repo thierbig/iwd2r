@@ -182,6 +182,7 @@ bool Composer::Compose(Layer& layer, const uint32_t* frame, int frameW, int fram
             continue;
         serials.push_back(g.serial);
         signature = MixValue(signature, g.serial);
+        signature = MixValue(signature, g.colour);
         signature = MixValue(signature, placement);
         signature = Mix(signature, v.mask.data(), v.mask.size());
         visible.push_back(std::move(v));

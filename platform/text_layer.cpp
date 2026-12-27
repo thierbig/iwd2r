@@ -127,6 +127,19 @@ void Layer::Clear()
     m_glyphs.clear();
 }
 
+void Layer::Shade(const RECT& rect)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    for (auto& entry : m_glyphs) {
+        Glyph& g = entry.second;
+        if ((g.flags & kShaded) == 0 && Contains(rect, g.box)) {
+            g.flags |= kShaded;
+            g.colour = g.colour >> 1 & 0x7F7F7Fu;
+            g.outline = g.outline >> 1 & 0x7F7F7Fu;
+        }
+    }
+}
+
 size_t Layer::Size() const
 {
     std::lock_guard<std::mutex> lock(m_mutex);

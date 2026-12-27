@@ -70,6 +70,11 @@ public:
 void FxPrepared(const RECT& rFx, const POINT& pt, const RECT& rClip, DWORD dwFlags);
 void FxDrawn(const RECT& rSrc, const POINT& pt, DWORD dwFlags);
 
+// A panel that is off, all of it just drawn in rClip, gets half as dark, the
+// finer art, portraits and text with it. False without a pack: then the engine
+// blackens every other pixel, which shows as a net over finer art.
+bool Shade(const RECT& rClip);
+
 // The area is drawn from here to there, everywhere but over the panels.
 void AreaBegins(const RECT& rPanels);
 void AreaEnds();

@@ -21,6 +21,7 @@ namespace {
 
     const uint32_t kRgb = 0xFFFFFFu;
     const uint32_t kNotHeld = 0xFFFFFFFFu; // never a frame pixel's RGB
+    const uint32_t kShaded = 0x01000000u; // with the RGB: shown half as bright
 
     struct Portrait {
         std::string name;
@@ -228,6 +229,24 @@ void Forget(const RECT& rect)
     ForgetIn(s, rect);
 }
 
+void Shade(const RECT& rect, const uint32_t* frame, int pitchPixels)
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    for (Portrait& p : s.portraits) {
+        const RECT r = Meet(Meet(rect, p.image), { 0, 0, p.frameW, p.frameH });
+        const LONG w = p.image.right - p.image.left;
+        for (LONG y = r.top; y < r.bottom; y++) {
+            for (LONG x = r.left; x < r.right; x++) {
+                uint32_t& held = p.held[static_cast<size_t>(y - p.image.top) * static_cast<size_t>(w) + static_cast<size_t>(x - p.image.left)];
+                const uint32_t now = frame[static_cast<ptrdiff_t>(y) * pitchPixels + x] & kRgb;
+                if (held != (kShaded | now)) // else drawn as dark already
+                    held = held == now ? kShaded | (now >> 1 & 0x7F7F7Fu) : kNotHeld;
+            }
+        }
+    }
+}
+
 void Put(const std::string& name, const RECT& image, const RECT& drawn, const uint32_t* frame, int frameW, int frameH, int pitchPixels,
     const Light& light, bool (*still)())
 {
@@ -314,8 +333,11 @@ const text::Overlay* Compose(const uint32_t* frame, int frameW, int frameH, int 
                 if (fy < seen.top || fy >= seen.bottom || fx < seen.left || fx >= seen.right)
                     continue;
                 const uint32_t held = p.held[static_cast<size_t>(fy - p.image.top) * static_cast<size_t>(imageW) + static_cast<size_t>(fx - p.image.left)];
-                if (held == (frame[static_cast<ptrdiff_t>(fy) * pitchPixels + fx] & kRgb))
+                const uint32_t now = frame[static_cast<ptrdiff_t>(fy) * pitchPixels + fx] & kRgb;
+                if (held == now)
                     o.pixels[static_cast<size_t>(y) * w + static_cast<size_t>(x)] = *fine;
+                else if (held == (kShaded | now))
+                    o.pixels[static_cast<size_t>(y) * w + static_cast<size_t>(x)] = 0xFF000000u | (*fine >> 1 & 0x7F7F7Fu);
             }
         }
     }

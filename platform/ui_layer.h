@@ -49,6 +49,9 @@ struct Draw {
     bool pointer = false; // on the plane over everything else
 };
 
+// A colour half as bright. The byte above it (text's tags) stays.
+inline uint32_t Half(uint32_t c) { return (c & 0xFF000000u) | (c >> 1 & 0x7F7F7Fu); }
+
 // A picture w x h frame pixels large with its shadow at share of 255 of its
 // strength. The game keeps a cell's shadow in one colour, shadow, and says where
 // it is: at has 1 for a frame pixel of the shadow, 2 for one of the thing itself
@@ -65,6 +68,9 @@ public:
     // Forgets in rect what the engine left black: the unexplored part of an
     // area that is drawn there now is as black.
     void ForgetBlack(const RECT& rect);
+    // The engine is about to darken rect of the frame by half: what shows here
+    // gets as dark, and stays.
+    void Shade(const RECT& rect, const uint32_t* frame, int pitch);
     // The pointer's plane alone.
     void ClearPointer();
 

@@ -36,6 +36,9 @@ namespace {
         // lies relative to the y TextOut is given (the row under its ink).
         float capHeight = 0.0f;
         int baselineOffset = 0;
+        // The same of '1', for the digits: REALMS's are lower than its letters.
+        float digitHeight = 0.0f;
+        int digitOffset = 0;
         // Each byte's frame (sequence byte - 1, frame 0, as TextOut draws
         // it) as an ink mask at the resource's size.
         struct Frame {
@@ -168,7 +171,7 @@ namespace {
                 if (counted)
                     counts[pixels[i]]++;
             }
-            if (byte == 'H') {
+            if (byte == 'H' || byte == '1') {
                 int top = -1;
                 int bottom = -1;
                 for (int y = 0; y < f.h; y++) {
@@ -181,8 +184,8 @@ namespace {
                     }
                 }
                 if (top >= 0) {
-                    info.capHeight = static_cast<float>(bottom - top + 1);
-                    info.baselineOffset = bottom + 1 - frame->nCenterY;
+                    (byte == 'H' ? info.capHeight : info.digitHeight) = static_cast<float>(bottom - top + 1);
+                    (byte == 'H' ? info.baselineOffset : info.digitOffset) = bottom + 1 - frame->nCenterY;
                 }
             }
         }
@@ -412,12 +415,13 @@ bool Backend::DrawText(const CVidFont& constFont, const char* text, POINT pos, D
         platform::text::Glyph g;
         g.cell = cell.rect;
         g.clip = fx ? m_clip : Intersect(m_clip, surface);
-        g.baseline = pos.y + info.baselineOffset * scale;
-        g.capHeight = info.capHeight * static_cast<float>(scale) * info.sizeFactor;
+        const bool digit = cell.byte >= '0' && cell.byte <= '9' && info.digitHeight > 0.0f;
+        g.baseline = pos.y + (digit ? info.digitOffset : info.baselineOffset) * scale;
+        g.capHeight = (digit ? info.digitHeight : info.capHeight) * static_cast<float>(scale) * info.sizeFactor;
         g.colour = body;
         g.outline = outline;
         g.codepoint = platform::text::DecodeCp1252(cell.byte);
-        g.face = static_cast<uint8_t>(info.face);
+        g.face = static_cast<uint8_t>(digit ? platform::text::DigitFace(info.face) : info.face);
         g.flags = outlined ? platform::text::kOutline : 0;
         if (fx)
             t_fx.push_back({ g, &frame, scale });

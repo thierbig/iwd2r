@@ -218,6 +218,33 @@ void Layer::ForgetBlack(const RECT& rect)
     }
 }
 
+void Layer::Shade(const RECT& rect, const uint32_t* frame, int pitch)
+{
+    const std::lock_guard<std::mutex> lock(m_mutex);
+    const RECT r = Meet(rect, { 0, 0, m_w, m_h });
+    const size_t line = static_cast<size_t>(kBlock) * kFine;
+    for (LONG y = r.top; y < r.bottom; y++) {
+        const int row = y % kBlock;
+        for (LONG x = r.left; x < r.right; x++) {
+            const size_t at = static_cast<size_t>(y / kBlock * m_across + x / kBlock);
+            if (!m_panels[at])
+                continue;
+            const int column = x % kBlock;
+            uint32_t& left = m_panels[at]->left[static_cast<size_t>(row * kBlock + column)];
+            const uint32_t now = frame[static_cast<ptrdiff_t>(y) * pitch + x] & kRgb;
+            if (left != now) {
+                left = kNone;
+                continue;
+            }
+            left = Half(now);
+            uint32_t* const fine = m_panels[at]->fine.data() + (static_cast<size_t>(row) * line + static_cast<size_t>(column)) * kFine;
+            for (size_t f = 0; f < kFine; f++)
+                std::transform(fine + f * line, fine + f * line + kFine, fine + f * line, Half);
+            Touch(at, row, 1u << column);
+        }
+    }
+}
+
 void Layer::CopyPixel(const Plane& from, size_t fromBlock, size_t fromPixel, Plane& to, LONG x, LONG y)
 {
     const size_t at = static_cast<size_t>(y / kBlock * m_across + x / kBlock);

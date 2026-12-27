@@ -20,6 +20,10 @@ struct Face {
 // glyphs (drop caps, symbol fonts, anything not in the table).
 bool FaceFor(const char* resref, int* face, float* sizeFactor);
 
+// The face that draws a face's digits. The uncial's own are small and hang
+// below the line; the bitmap font's are the body face's in all but name.
+int DigitFace(int face);
+
 // A face by number (0 .. FaceCount() - 1); null for any other number or a
 // face whose file is not embedded.
 const Face* FaceAt(int face);

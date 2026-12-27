@@ -47,6 +47,7 @@ enum GlyphFlags : uint8_t {
     // over heads): it leaves the text it covers, and is forgotten once a
     // frame does not show it.
     kEachFrame = 2,
+    kShaded = 4, // half as bright already (Layer::Shade)
 };
 
 struct Glyph {
@@ -77,6 +78,9 @@ public:
     // already, the same in the same place, stays as it is.
     uint8_t Add(const Glyph& g, std::vector<Glyph>* kept = nullptr);
     void Clear();
+    // The engine darkens rect by half: the glyphs in it are as dark, however
+    // often it does.
+    void Shade(const RECT& rect);
     size_t Size() const;
     // Every glyph, in the order they were added.
     std::vector<Glyph> Glyphs() const;

@@ -11,6 +11,10 @@
 
 namespace platform::text {
 
+// The bitmap fonts' digits stand on the line and are as tall as one another.
+// Faces with old-style ones, some hanging below it, get theirs stretched to
+// just that: from the baseline to the cap height.
+
 // One rasterized glyph. The bitmap's top left is at (pen x + x0, baseline
 // + y0) in output pixels; coverage and outline are w x h, 0-255. outline is
 // the coverage grown by one pixel (the dark border drawn under the glyph).

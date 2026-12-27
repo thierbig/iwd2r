@@ -55,6 +55,9 @@ bool ReadBmp(const std::string& path, Size size, std::vector<uint32_t>* pixels);
 
 // Something was drawn over rect of the frame: no portrait is there any more.
 void Forget(const RECT& rect);
+// The engine is about to darken rect of frame by half: the portraits there are
+// as dark.
+void Shade(const RECT& rect, const uint32_t* frame, int pitchPixels);
 // The engine drew the portrait name over image (all of it, frame pixels), of
 // which drawn is new; frame is the frame after that. light is what
 // the engine did to the picture's colours. The portrait is gone once still()

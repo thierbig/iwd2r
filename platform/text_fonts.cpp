@@ -164,6 +164,11 @@ bool FaceFor(const char* resref, int* face, float* sizeFactor)
     return false;
 }
 
+int DigitFace(int face)
+{
+    return face == kUncial ? kBody : face;
+}
+
 const Face* FaceAt(int face)
 {
     if (face >= kFileFaces) {

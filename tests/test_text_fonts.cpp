@@ -175,6 +175,26 @@ TEST_CASE("text_atlas_glyphs", "[text]")
     }
 }
 
+TEST_CASE("text_digits_stand_on_the_line", "[text]")
+{
+    // As the bitmap fonts' do, whatever the face's own look like.
+    const char* const fonts[] = { "NORMAL", "STONEBIG", "STONESML", "REALMS" };
+    for (const char* font : fonts) {
+        int face = -1;
+        float factor = 0.0f;
+        REQUIRE(text::FaceFor(font, &face, &factor));
+        text::Atlas atlas(text::DigitFace(face), 32.0f);
+        REQUIRE(atlas.Ok());
+        for (uint16_t c = '0'; c <= '9'; c++) {
+            INFO(font << " " << static_cast<char>(c));
+            const text::GlyphBitmap& digit = atlas.Glyph(c, 1.0f);
+            REQUIRE_FALSE(digit.missing);
+            CHECK(std::abs(InkRows(digit) - 32) <= 3);
+            CHECK(std::abs(digit.y0 + digit.h - 1) <= 3);
+        }
+    }
+}
+
 TEST_CASE("text_atlases_rebuild_on_size_change", "[text]")
 {
     text::Atlases atlases;

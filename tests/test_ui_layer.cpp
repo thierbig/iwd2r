@@ -259,6 +259,37 @@ TEST_CASE("over the zoomed world the pointer keeps its soft edges", "[ui_layer][
     CHECK(Of(over(), 40, 10) == 0x12345678u);
 }
 
+TEST_CASE("a panel that is off is half as dark, its finer pixels with it", "[ui_layer]")
+{
+    ui_layer::Layer layer;
+    Screen s;
+    Put(layer, s, { 30, 4, 40, 12 }, 0x204161u, 0x223345u);
+    s(33, 5) = 0xFFFFFFu; // the engine's own, over the piece
+    s(35, 5) |= 0x5A000000u; // text
+    REQUIRE(s.Compose(layer) != nullptr);
+
+    // As render::ui_art::Shade does it: the layer first, then the frame.
+    const auto shade = [&](const RECT& r) {
+        layer.Shade(r, s.frame.data(), kW);
+        for (LONG y = r.top; y < r.bottom; y++)
+            for (LONG x = r.left; x < r.right; x++)
+                s(x, y) = ui_layer::Half(s(x, y));
+    };
+    shade({ 32, 0, 66, 40 });
+    CHECK(s(35, 5) == 0x5A111922u); // the tag stays
+    const text::Overlay* o = s.Compose(layer);
+    REQUIRE(o != nullptr);
+    CHECK(Of(*o, 62, 10) == 0xFF204161u);
+    CHECK(Of(*o, 64, 10) == 0xFF102030u);
+    CHECK(Of(*o, 70, 10) == 0xFF102030u);
+    CHECK(Of(*o, 79, 23) == 0xFF102030u);
+    CHECK(Of(*o, 66, 10) == 0u);
+
+    // The panel is on again.
+    Put(layer, s, { 30, 4, 40, 12 }, 0x204161u, 0x223345u);
+    CHECK(Of(*s.Compose(layer), 66, 10) == 0xFF204161u);
+}
+
 TEST_CASE("changes one at a time give the picture made at once", "[ui_layer]")
 {
     for (const float scale : { 1.8f, 2.0f, 2.4f, 3.0f }) {

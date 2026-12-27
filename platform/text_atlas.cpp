@@ -44,6 +44,7 @@ struct Atlas::Impl {
     stbtt_fontinfo info = {};
     bool ok = false;
     float scale = 0.0f; // pixels per font unit
+    int cap = 0; // the height of 'H', font units
 };
 
 namespace {
@@ -104,6 +105,7 @@ Atlas::Atlas(int face, float capPx)
     if (!stbtt_GetCodepointBox(&m_impl->info, 'H', &x0, &y0, &x1, &y1) || y1 <= 0)
         return;
     m_impl->scale = capPx / static_cast<float>(y1);
+    m_impl->cap = y1;
     m_impl->ok = true;
 }
 
@@ -142,7 +144,21 @@ const GlyphBitmap& Atlas::Glyph(uint16_t codepoint, float xScale)
     const int index = stbtt_FindGlyphIndex(&m_impl->info, codepoint);
     g.missing = index == 0;
     const float sx = m_impl->scale * static_cast<float>(key) / 64.0f;
-    const float sy = m_impl->scale;
+    float sy = m_impl->scale;
+    float shift = 0.0f;
+    if (codepoint >= '0' && codepoint <= '9') {
+        int left = 0;
+        int bottom = 0;
+        int right = 0;
+        int top = 0;
+        const int cap = m_impl->cap;
+        const int off = cap / 16; // round ones reach over the lines a little
+        if (stbtt_GetGlyphBox(&m_impl->info, index, &left, &bottom, &right, &top) && top > bottom
+            && (bottom < -off || top > cap + off || top < cap - off)) {
+            sy = m_capPx / static_cast<float>(top - bottom);
+            shift = static_cast<float>(bottom) * sy;
+        }
+    }
     int advance = 0;
     int bearing = 0;
     stbtt_GetGlyphHMetrics(&m_impl->info, index, &advance, &bearing);
@@ -153,7 +169,7 @@ const GlyphBitmap& Atlas::Glyph(uint16_t codepoint, float xScale)
     int iy0 = 0;
     int ix1 = 0;
     int iy1 = 0;
-    stbtt_GetGlyphBitmapBox(&m_impl->info, index, sx, sy, &ix0, &iy0, &ix1, &iy1);
+    stbtt_GetGlyphBitmapBoxSubpixel(&m_impl->info, index, sx, sy, 0.0f, shift, &ix0, &iy0, &ix1, &iy1);
     g.w = ix1 - ix0;
     g.h = iy1 - iy0;
     g.x0 = ix0;
@@ -164,7 +180,7 @@ const GlyphBitmap& Atlas::Glyph(uint16_t codepoint, float xScale)
         return g;
     }
     g.coverage.assign(static_cast<size_t>(g.w) * static_cast<size_t>(g.h), 0);
-    stbtt_MakeGlyphBitmap(&m_impl->info, g.coverage.data(), g.w, g.h, g.w, sx, sy, index);
+    stbtt_MakeGlyphBitmapSubpixel(&m_impl->info, g.coverage.data(), g.w, g.h, g.w, sx, sy, 0.0f, shift, index);
     Grow(g);
     return g;
 }
