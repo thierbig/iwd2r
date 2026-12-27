@@ -1083,7 +1083,7 @@ void CScreenSave::RefreshGameSlots()
 }
 
 // 0x65C850
-BOOL CScreenSave::DrawScreenShot(INT nSlot, const CRect& rArea, const CRect& rClip)
+BOOL CScreenSave::DrawScreenShot(INT nSlot, const CRect& rArea, const CRect rClip)
 {
     CVidBitmap vbScreenShot(CResRef(""), g_pBaldurChitin->field_4A28);
 
@@ -1862,7 +1862,7 @@ BOOL CUIControlButtonSaveScreenShot::Render(BOOL bForce)
         return FALSE;
     }
 
-    if (m_nRenderCount != 0) {
+    if (m_nRenderCount > 0) {
         CSingleLock lock(&(m_pPanel->m_pManager->field_56), FALSE);
         lock.Lock(INFINITE);
         m_nRenderCount--;
@@ -1933,7 +1933,7 @@ BOOL CUIControlButtonSavePortrait::Render(BOOL bForce)
         return FALSE;
     }
 
-    if (m_nRenderCount != 0) {
+    if (m_nRenderCount > 0) {
         CSingleLock lock(&(m_pPanel->m_pManager->field_56), FALSE);
         lock.Lock(INFINITE);
         m_nRenderCount--;
