@@ -8,6 +8,7 @@
 #include "platform/sprite_layer.h"
 
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <thread>
@@ -274,4 +275,170 @@ TEST_CASE("creature pack: Ctrl+Shift+C forgets the creatures, and does nothing a
     REQUIRE_FALSE(sprites::Toggle());
     REQUIRE_FALSE(sprites::Enabled());
     layer.SetFactor(factor);
+}
+
+namespace {
+
+// One mixed pixel: first and second index, the second's share and the
+// coverage, both of 15.
+struct Mixed {
+    uint8_t first;
+    uint8_t second;
+    uint8_t share;
+    uint8_t cover;
+};
+
+std::vector<uint8_t> Planes(const std::vector<Mixed>& pixels)
+{
+    std::vector<uint8_t> out(pixels.size() * 3);
+    for (size_t i = 0; i < pixels.size(); i++) {
+        out[i] = pixels[i].first;
+        out[pixels.size() + i] = pixels[i].second;
+        out[2 * pixels.size() + i] = static_cast<uint8_t>(pixels[i].share | pixels[i].cover << 4);
+    }
+    return out;
+}
+
+// A creature of one game pixel at (0, 0), drawn 2x2 from the given pixels.
+pack::Cell MixedCell(const std::vector<Mixed>& pixels, const std::vector<uint32_t>& palette)
+{
+    pack::Cell c;
+    c.frame.width1 = 1;
+    c.frame.height1 = 1;
+    c.frame.width = 2;
+    c.frame.height = 2;
+    c.original = { 4 };
+    c.pixels = std::make_shared<const std::vector<uint8_t>>(Planes(pixels));
+    c.scale = 2;
+    c.mixed = true;
+    c.palette = palette;
+    c.key = K;
+    return c;
+}
+
+int Red(uint32_t rgb) { return static_cast<int>(rgb >> 16 & 0xFF); }
+
+}
+
+TEST_CASE("creature pack: mixed files, whole and damaged, in memory and on disk", "[creature_pack]")
+{
+    const std::vector<uint8_t> image = Planes({ { 4, 5, 3, 15 }, { 6, 6, 0, 8 }, { 0, 0, 0, 0 }, { 1, 9, 7, 15 } });
+    const std::vector<uint8_t> bytes = creature_pack_files::File(0, { { 1, 1, 0, 0, 2, 2, 1, 1, image }, { 0, 0, 0, 0, 0, 0, 0, 0, {} } }, '2', 2);
+    pack::File file;
+    REQUIRE(file.Parse(bytes));
+    REQUIRE(file.Mixed());
+    REQUIRE(file.Scale() == 2);
+    REQUIRE(file.Pixels(*file.Find(0)) == image);
+    REQUIRE(file.Pixels(*file.Find(1)).empty());
+
+    const creature_pack_files::Folder folder;
+    folder.Write("MIXED.I2C", bytes);
+    folder.Write("OLD.I2C", OneFrame(1, 1, 4, 4, 0, 0, std::vector<uint8_t>(16, 7)));
+    // Only the new kind comes at 2x, and none at 3x.
+    folder.Write("OLD2.I2C", creature_pack_files::File(0, { { 1, 1, 0, 0, 2, 2, 0, 0, std::vector<uint8_t>(4, 7) } }, '1', 2));
+    folder.Write("NEW3.I2C", creature_pack_files::File(0, { { 1, 1, 0, 0, 2, 2, 0, 0, image } }, '2', 3));
+    // One plane where three are due.
+    folder.Write("THIN.I2C", creature_pack_files::File(0, { { 1, 1, 0, 0, 2, 2, 0, 0, std::vector<uint8_t>(4, 7) } }, '2', 2));
+    REQUIRE(pack::SetFolder(folder.Name()));
+    pack::BeginFrame();
+    const auto mixed = pack::Open("MIXED");
+    REQUIRE(mixed != nullptr);
+    REQUIRE(*pack::Decoded(*mixed, *mixed->Find(0)) == image);
+    const auto old = pack::Open("OLD");
+    REQUIRE(old != nullptr);
+    REQUIRE_FALSE(old->Mixed());
+    REQUIRE(pack::Decoded(*old, *old->Find(0))->size() == 16);
+    REQUIRE(pack::Open("OLD2") == nullptr);
+    REQUIRE(pack::Open("NEW3") == nullptr);
+    pack::BeginFrame();
+    const auto thin = pack::Open("THIN");
+    REQUIRE(thin != nullptr);
+    REQUIRE(pack::Decoded(*thin, *thin->Find(0)) == nullptr);
+    for (size_t n = 0; n < bytes.size(); n++) {
+        pack::File cut;
+        REQUIRE_FALSE(cut.Parse(std::vector<uint8_t>(bytes.begin(), bytes.begin() + static_cast<ptrdiff_t>(n))));
+    }
+}
+
+TEST_CASE("creature pack: a mixed pixel takes the live palette and covers part of the ground", "[creature_pack]")
+{
+    std::vector<uint32_t> palette(256, 0);
+    palette[4] = 0x00F00000;
+    palette[5] = 0x00780000;
+    palette[16] = 0x000000F0;
+    const std::vector<Mixed> pixels = { { 4, 5, 5, 15 }, { 4, 16, 9, 15 }, { 4, 4, 0, 6 }, { 0, 0, 0, 0 } };
+    std::vector<pack::Paint> fine = pack::Fine({ MixedCell(pixels, palette) }, 2, 0, 0, 1, 1);
+    REQUIRE(fine[0].Over(G) == 0x00C80000); // a third of the way from step to step
+    REQUIRE(fine[1].Over(G) == 0x00600090); // the border of two ranges
+    REQUIRE(fine[2].Over(G) == 0x00732639); // 40% over the ground
+    REQUIRE(fine[3].Nothing());
+
+    // The player picks another colour, or the creature turns to stone: the
+    // same file gives the same shading of it.
+    palette[4] = 0x00808080;
+    palette[5] = 0x00202020;
+    fine = pack::Fine({ MixedCell(pixels, palette) }, 2, 0, 0, 1, 1);
+    REQUIRE(fine[0].Over(G) == 0x00606060);
+
+    // Where the palette has the surface's transparent colour nothing is drawn.
+    palette[4] = K;
+    fine = pack::Fine({ MixedCell(pixels, palette) }, 2, 0, 0, 1, 1);
+    REQUIRE(fine[2].Nothing());
+}
+
+TEST_CASE("creature pack: mixing before the palette effects or after gives the same colour", "[creature_pack]")
+{
+    // Tint, light and stone change each palette entry; a pixel between two
+    // steps must end where the effect would have put its own colour.
+    for (const int tint : { 256, 180, 60 }) {
+        for (int share = 0; share <= 15; share++) {
+            std::vector<uint32_t> palette(256, 0);
+            const int a = 200;
+            const int b = 90;
+            palette[10] = static_cast<uint32_t>(a * tint / 256) << 16;
+            palette[11] = static_cast<uint32_t>(b * tint / 256) << 16;
+            const uint8_t s = static_cast<uint8_t>(share);
+            const std::vector<pack::Paint> fine = pack::Fine({ MixedCell({ { 10, 11, s, 15 }, { 10, 11, s, 15 }, { 10, 11, s, 15 }, { 10, 11, s, 15 } }, palette) }, 2, 0, 0, 1, 1);
+            const int exact = (a * (15 - share) + b * share) * tint / (15 * 256);
+            REQUIRE(std::abs(Red(fine[0].Over(0)) - exact) <= 1);
+        }
+    }
+}
+
+TEST_CASE("creature pack: mixed shadows, see-through creatures, and a weapon from an old file", "[creature_pack]")
+{
+    std::vector<uint32_t> palette(256, C);
+    palette[1] = 0;
+    pack::Cell body = MixedCell({ { 1, 1, 0, 15 }, { 1, 1, 0, 5 }, { 1, 4, 15, 15 }, { 4, 4, 0, 15 } }, palette);
+    body.blend = pack::Blend::ClearShadow;
+    std::vector<pack::Paint> fine = pack::Fine({ body }, 2, 0, 0, 1, 1);
+    REQUIRE(fine[0].Over(G) == 0x00102030);
+    REQUIRE(Red(fine[1].Over(G)) == 0x20 - 0x20 / 6 - 1); // a third of the shadow
+    REQUIRE(fine[2].Over(G) == C);
+
+    // Invisible to others, seen by the party.
+    body.blend = pack::Blend::Translucent;
+    body.trans = 128;
+    fine = pack::Fine({ body }, 2, 0, 0, 1, 1);
+    REQUIRE(fine[3].Over(0) == 0x00786040);
+
+    // A 4x image of the old kind over it, at each scale the screen may have.
+    pack::Cell weapon;
+    weapon.frame.width1 = weapon.frame.height1 = 1;
+    weapon.frame.width = weapon.frame.height = 4;
+    weapon.original = { 3 };
+    weapon.pixels = std::make_shared<const std::vector<uint8_t>>(std::vector<uint8_t> { 3, 3, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+    weapon.palette.assign(256, 0x00FFFFFF);
+    weapon.key = K;
+    body.blend = pack::Blend::Plain;
+    REQUIRE(pack::Fine({ body, weapon }, 2, 0, 0, 1, 1)[0].Over(0) == 0x00FFFFFF);
+    REQUIRE(pack::Fine({ body, weapon }, 2, 0, 0, 1, 1)[3].Over(0) == C);
+    const std::vector<pack::Paint> four = pack::Fine({ body, weapon }, 4, 0, 0, 1, 1);
+    REQUIRE(four.size() == 16);
+    REQUIRE(four[0].Over(0) == 0x00FFFFFF);
+    REQUIRE(four[15].Over(0) == C);
+    REQUIRE(pack::Fine({ body, weapon }, 1, 0, 0, 1, 1).size() == 1);
+    const RECT reach = pack::Reach({ body, weapon });
+    REQUIRE(reach.right == 1);
+    REQUIRE(reach.bottom == 1);
 }

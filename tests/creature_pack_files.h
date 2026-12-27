@@ -28,7 +28,7 @@ struct Frame {
     int height;
     int centerX;
     int centerY;
-    std::vector<uint8_t> image; // width * height; empty: none
+    std::vector<uint8_t> image; // width * height, three planes for "I2C2"; empty: none
 };
 
 inline void Put(std::vector<uint8_t>* out, uint32_t value, int bytes)
@@ -37,12 +37,13 @@ inline void Put(std::vector<uint8_t>* out, uint32_t value, int bytes)
         out->push_back(static_cast<uint8_t>(value >> 8 * i & 0xFF));
 }
 
-// The bytes of an .I2C file, as pipeline/pack_creatures.py writes them.
-inline std::vector<uint8_t> File(uint8_t transparent, const std::vector<Frame>& frames)
+// The bytes of an .I2C file, as pipeline/pack_creatures.py ("I2C1") and
+// pipeline/i2c2.py ("I2C2") write them.
+inline std::vector<uint8_t> File(uint8_t transparent, const std::vector<Frame>& frames, char kind = '1', uint32_t scale = 4)
 {
-    std::vector<uint8_t> out = { 'I', '2', 'C', '1' };
+    std::vector<uint8_t> out = { 'I', '2', 'C', static_cast<uint8_t>(kind) };
     Put(&out, static_cast<uint32_t>(frames.size()), 2);
-    Put(&out, 4, 2);
+    Put(&out, scale, 2);
     Put(&out, transparent, 4);
     std::vector<uint8_t> data;
     for (const Frame& f : frames) {
