@@ -17,6 +17,9 @@
 #include "CVidPalette.h"
 #include "ScreenLayout.h"
 #include "render/world_zoom.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // NOTE: Inlined.
 CGameDialogSprite::CGameDialogSprite()
@@ -113,6 +116,9 @@ static CString ReadDialogScript(BYTE* pDialog, const CGameDialogFileScript* pScr
 
     while (sData.GetLength() > 0) {
         INT index = sData.Find(')');
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x4830B4, "IEex_Action_Patch.lua:117", iwd2ee::FindClosingParen(sData, &index));
+#endif
         if (index < 0) {
             CString sError(szError);
             sError += sScript + sData;

@@ -168,11 +168,13 @@ if(IWD2R_IWD2EE)
     target_sources(iwd2r_engine PRIVATE "${PROJECT_SOURCE_DIR}/ieex/engine_dump.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/engine_host.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/engine_rules.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/engine_script.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_common.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_levelup.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_quickloot.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_scrolls.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_input.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_keys.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_reform.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_spellinfo.cpp")
     target_link_libraries(iwd2r_engine PRIVATE iwd2r_luajit)

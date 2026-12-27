@@ -1,8 +1,18 @@
 #include "CAIUtil.h"
 
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
+
 // 0x4210E0
 CString CAIUtil::RemoveAllWS(CString str)
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x4210E0, "IEex_Action_Patch.lua:139", iwd2ee::StripScriptLine(&str))) {
+        return str;
+    }
+#endif
+
     CString sTemp;
     char prev = ' ';
 

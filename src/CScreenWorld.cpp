@@ -1335,10 +1335,12 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
         CGameSprite* pSprite;
         BYTE nButtonId;
 
+        BYTE nFixedKey = nKey;
 #ifdef IWD2R_IWD2EE
         IWD2EE_SEAM(0x687809, "IEex_Gui_State.lua:4083", iwd2ee::OnWorldKey(this, nKey));
+        IWD2EE_SEAM(0x687829, "IEex_Key_Patch.lua:379", if (iwd2ee::IsScrollKey(nKey)) nFixedKey = 0);
 #endif
-        switch (nKey) {
+        switch (nFixedKey) {
         case VK_SNAPSHOT:
             g_pBaldurChitin->GetCurrentVideoMode()->PrintScreen();
             break;
@@ -2345,6 +2347,7 @@ void CScreenWorld::AsynchronousUpdate(BOOL bActiveEngine)
     IWD2EE_SEAM(0x68C3D0, "IEex_Gui_State.lua:2660", iwd2ee::OnWorldScreenTick(this));
     IWD2EE_SEAM(0x68C3D0, "IEex_Gui_State.lua:1373", iwd2ee::CheckSpellInfo(this));
     IWD2EE_SEAM(0x68C3D0, "IEex_UncapFPS.lua:123", iwd2ee::AskMiddleButton());
+    IWD2EE_SEAM(0x68C3D0, "IEex_UncapFPS.lua:26", iwd2ee::AskScrollKeys(this));
 #endif
     if (pGame->m_bGameLoaded) {
         if (pGame->GetWorldTimer()->m_active

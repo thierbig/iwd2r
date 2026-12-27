@@ -23,6 +23,7 @@
 
 #include "BalDataTypes.h"
 
+class CAITrigger;
 class CCreatureFileHeader;
 class CDerivedStats;
 class CGameAIBase;
@@ -94,6 +95,17 @@ bool OnAddSummonToLimit(CGameEffect* pEffect, CGameSprite* pSummoner, CGameSprit
 // The creature's m_curAction has its new action: IEex's action hooks see it
 // and may change it.
 void OnSetCurrAction(CGameSprite* pSprite);
+
+// IWD2EE's lines of Lua in scripts and dialogs (ieex/engine_script.cpp).
+// true: the object's action was one, and is done.
+bool RunsLuaAction(CGameAIBase* pAIBase);
+// true: the trigger was one; *pResult is the line's answer.
+bool AsksLuaTrigger(CGameAIBase* pAIBase, const CAITrigger& trigger, BOOL* pResult);
+// In the text of a dialog a ')' or a blank inside quotes belongs to the
+// parameter: where the first statement ends, and the line as the parser takes
+// it (always true).
+void FindClosingParen(const CString& sText, INT* pIndex);
+bool StripScriptLine(CString* pLine);
 
 // IEex's hooks in CProjectile::DecodeProjectile learn who asked for the
 // projectile from the exe's stack: the return address and what the caller

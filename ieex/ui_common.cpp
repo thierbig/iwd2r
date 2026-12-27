@@ -24,7 +24,7 @@ namespace {
 
 } // namespace
 
-void ReadUiOptions(STRREF strQuickloot, STRREF strReform)
+void ReadUiOptions(STRREF (*text)(const char*))
 {
     const auto on = [](const char* key) {
         char value[16];
@@ -37,9 +37,10 @@ void ReadUiOptions(STRREF strQuickloot, STRREF strReform)
     SetTintScrolls(on("Learnable Scrolls"));
     SetSpellInfo(on("Spell Descriptions"));
     SetInput(on("Skip Cut Scenes"), on("Middle Button Scrolling"));
-    SetReformButton(on("Reform Party Button"), strReform);
+    SetReformButton(on("Reform Party Button"), text("ex_tra_55904"));
     g_cheatKeys = on("Cheat Keys");
-    SetQuickloot(on("Quickloot"), strQuickloot);
+    SetKeys(on("Custom Keys"), text);
+    SetQuickloot(on("Quickloot"), text("ex_tra_55927"));
 }
 
 bool CheatKeysOn()

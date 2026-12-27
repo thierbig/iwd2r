@@ -1,5 +1,5 @@
-// Keys and the middle mouse button of IWD2EE's interface: Esc ends a cut
-// scene, a drag moves the view, a key shows the quickloot strip.
+// Esc and the middle mouse button of IWD2EE's interface: Esc ends a cut
+// scene, a drag moves the view.
 //
 // What they do is IEex's (IEex_Key_State.lua:1667-1672, IEex_UncapFPS.lua:
 // 100-250, IEex_Gui_State.lua:3883-3934 and 4080-4095, by Bubb and the IWD2EE
@@ -30,7 +30,6 @@ namespace {
     // Read once at start.
     bool g_skipCutScenes = false;
     bool g_middleScroll = false;
-    BYTE g_quicklootKey = 0;
 
     // The script that ends the cut scene that runs, empty while none does or
     // it has none. The game thread's own.
@@ -53,14 +52,6 @@ void SetInput(bool skipCutScenes, bool middleScroll)
 {
     g_skipCutScenes = skipCutScenes;
     g_middleScroll = middleScroll;
-}
-
-CString ReadQuicklootKey()
-{
-    char value[32];
-    GetPrivateProfileStringA("IEex", "Toggle Quickloot", "`", value, sizeof(value), ".\\Keymap.ini");
-    g_quicklootKey = static_cast<BYTE>(ui::ParseKey(value));
-    return g_quicklootKey != 0 ? CString(value) : CString("");
 }
 
 void ForgetCutScene() { g_skipScript[0] = '\0'; }
@@ -133,13 +124,6 @@ bool DragsView(CInfinity& view)
         static_cast<INT>(std::floor(static_cast<double>(view.m_ptCurrentPosExact.y) / kExact)), FALSE);
     lock.Unlock();
     return true;
-}
-
-void OnWorldKey(CScreenWorld* pWorld, BYTE nKey)
-{
-    if (nKey == g_quicklootKey && nKey != 0 && !pWorld->m_bCtrlKeyDown && !pWorld->GetManager()->m_bHidden) {
-        ToggleQuickloot();
-    }
 }
 
 } // namespace iwd2ee

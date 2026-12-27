@@ -1774,6 +1774,303 @@ ORDERS = [
                's["castableCount"] end end end)()' % who(3), '10')]),
 ]
 
+# --- the Lua in scripts and dialogs ---
+
+
+def holds(actor, condition):
+    """Whether a condition, in a dialog's words, holds for an object."""
+    return '@holds %s ;; %s' % (actor, condition)
+
+
+def does(actor, actions):
+    """An object does what a dialog's reply makes it do."""
+    return '@does %s ;; %s' % (actor, actions)
+
+
+def asks(actor, line):
+    return holds(actor, 'IEex_LuaTrigger("return %s")' % line)
+
+
+def asks_not(actor, line):
+    return holds(actor, '!IEex_LuaTrigger("return %s")' % line)
+
+
+def told(token):
+    return 'tostring(TOLD["%s"])' % token
+
+
+KNOWN = 'IEex_WriteDword(%s + 0x72C, IEex_ReadDword(%s + 0x700))'
+TOKENS = ('(function() TOLD = {} local old = IEex_SetToken IEex_SetToken = '
+          'function(k, v) TOLD[k] = v return old(k, v) end end)()')
+ITEM = 'IEex_ReadDword(%s + 0x4B14)'  # the first quick item
+WAND = '(function() local w = %s IEex_WriteLString(w + 0xC, "00WAND02", 8) ' \
+    'IEex_WriteWord(w + 0x18, 3) end)()'
+SPELLS = ('(function() local n = 0 for l, v in ipairs(IEex_FetchSpellInfo(%s, '
+          '{%d})[%d]) do for i, s in ipairs(v[3]) do if s["resref"] == "%s" '
+          'then n = n + s["castableCount"] end end end return n end)()')
+ID = 'IEex_GetActorIDShare(%s)'
+AREA = "IEex_MatchAOE(3,200,{%s['spell'] = '%s'})"
+LINES = [
+    # What the parts of a reply do, in their order.
+    dict(fn='IEex_Lua', what='comes in its turn, the speaker is the actor',
+         on=0, source=0, before=['(function() SAID = "" end)()'], wait=40,
+         call=does(who(0), 'IEex_Lua("SAID = SAID .. IEex_ReadByte('
+                   'IEex_GetActorShare(IEex_Lua_ActorID) + 0x33, 0)") '
+                   'ChangeSpecifics(Myself,5) IEex_Lua("SAID = SAID .. '
+                   "','"' .. IEex_ReadByte(IEex_GetActorShare(IEex_Lua_ActorID)'
+                   ' + 0x33, 0)") ChangeSpecifics(Myself,0)'),
+         lua=[('SAID', '0,5')]),
+    dict(fn='IEex_Lua', what='a line that fails does not stop the others',
+         on=0, source=0, before=['(function() SAID = 0 end)()'], wait=40,
+         call=does(who(0), 'IEex_Lua("NoSuchFunction()") IEex_Lua("SAID = = 1")'
+                   ' IEex_Lua("NoSuchFunction()") IEex_Lua("SAID = SAID + 1")'),
+         lua=[('SAID', '1')],
+         fails=['script line: NoSuchFunction()', 'script line: SAID = = 1']),
+    dict(fn='IEex_LuaTrigger', what='a question that fails is answered no',
+         on=0, source=0, call='nil', lua=[
+             (holds(who(0), 'IEex_LuaTrigger("return NoSuchQuestion()")'),
+              'false'),
+             (holds(who(0), '!IEex_LuaTrigger("return NoSuchQuestion()")'),
+              'true'),
+             (asks(who(0), "IEex_MatchAOE(2,100,{['stat'] = {{14,20,2}}, "
+                   "['opcode'] = 12, ['spell'] = 'SPPR503'}})"), 'false')],
+         fails=['script line: return NoSuchQuestion()',
+                "script line: return IEex_MatchAOE(2,100,{['stat'] = "
+                "{{14,20,2}}, ['opcode'] = 12, ['spell'] = 'SPPR503'}})"]),
+    # The questions.
+    dict(fn='IEex_IsPartyAIOn', what='follows the button', on=0, source=0,
+         call='nil', lua=[
+             ('IEex_WriteDword(IEex_GetGameData() + 0x4A8E, 1)', 'nil'),
+             (asks(who(0), 'IEex_IsPartyAIOn()'), 'true'),
+             ('IEex_WriteDword(IEex_GetGameData() + 0x4A8E, 0)', 'nil'),
+             (asks_not(who(0), 'IEex_IsPartyAIOn()'), 'true')],
+         after=['IEex_WriteDword(IEex_GetGameData() + 0x4A8E, 1)']),
+    dict(fn='IEex_HasMeleeWeaponEquipped', what='a sword or a dart', on=0,
+         source=0, save=TEMPLE, call='nil', lua=[
+             (asks(who(0), 'IEex_HasMeleeWeaponEquipped(Myself)'), 'true'),
+             (asks(who(5), 'IEex_HasMeleeWeaponEquipped(Myself)'), 'false')]),
+    dict(fn='IEex_AllPartyMembersCanBanter', what='all here and awake', on=0,
+         source=0, call='nil', lua=[
+             (asks(who(0), 'IEex_AllPartyMembersCanBanter()'), 'true'),
+             ('IEex_WriteDword(%s + 0x5BC, 1)' % cre(2), 'nil'),
+             (asks_not(who(0), 'IEex_AllPartyMembersCanBanter()'), 'true')],
+         after=['IEex_WriteDword(%s + 0x5BC, 0)' % cre(2)]),
+    dict(fn='IEex_IfValidForPartyDialogue', what='a companion by name', on=0,
+         source=0, before=['IEex_WriteLString(%s + 0x554, "USSERS", 32)'
+                           % cre(3)],
+         call='nil', lua=[
+             (asks(who(0), 'IEex_IfValidForPartyDialogue(USSERS)'), 'true'),
+             (asks(who(3), 'IEex_IfValidForPartyDialogue()'), 'true'),
+             (asks(who(0), "IEex_IfValidForPartyDialogue('USPAIR')"),
+              'false')]),
+    dict(fn='IEex_CheckIsPartyMember', what='the marked one is ours', on=0,
+         source=0, call='nil', lua=[
+             ('IEex_WriteDword(%s + 0x34C, %s)' % (cre(0), who(2)), 'nil'),
+             (asks(who(0), 'IEex_CheckIsPartyMember(LastMarkedObject)'),
+              'true'),
+             ('IEex_WriteDword(%s + 0x34C, -1)' % cre(0), 'nil'),
+             (asks_not(who(0), 'IEex_CheckIsPartyMember(LastMarkedObject)'),
+              'true')]),
+    dict(fn='IEex_CheckHeightBelow', what='how high he flies', on=0, source=0,
+         call='nil', lua=[
+             (asks(who(0), 'IEex_CheckHeightBelow(1)'), 'true'),
+             (asks(who(0), 'IEex_CheckHeightBelow(-20)'), 'false')]),
+    dict(fn='IEex_StealthTimerExpired', what='he may hide again', on=0,
+         source=0, call='nil', lua=[
+             ('IEex_WriteByte(%s + 0x727A, 5)' % cre(0), 'nil'),
+             (asks(who(0), 'IEex_StealthTimerExpired()'), 'false'),
+             ('IEex_WriteByte(%s + 0x727A, 0)' % cre(0), 'nil'),
+             (asks_not(who(0), 'IEex_StealthTimerExpired()'), 'false')]),
+    dict(fn='IEex_MatchAOE', what='three enemies in the circle', on=5,
+         source=5, save=TEMPLE, call='nil',
+         lua=[(SIDES % (cre(5), 255), 'nil')] + [(asks(who(5), AREA % (keys, spell)), 'true') for keys, spell in (
+             ('', 'SPPR714'),
+             ("['pconly'] = true, ", 'USIW868'),
+             ("['pconly'] = true, ['opcode'] = 109, ", 'SPWI508'),
+             ("['pconly'] = false, ['stat'] = {{14,120,2}}, ['opcode'] = 12, ",
+              'SPWI304'))] + [
+                  (asks(who(5), AREA % ("['stat'] = {{14,0,2}}, ", 'SPWI304')),
+                   'false'),
+                  (asks(who(5), "IEex_MatchAOE(3,1,{['spell'] = 'SPWI304'})"),
+                   'false')],
+         after=[SIDES % (cre(5), 2)]),
+    dict(fn='IEex_WasJustDisarmed', what='a chest, once', on=4, source=4,
+         save=TEMPLE, settle=20,
+         before=['IEex_WriteDword(%s + 0x88E, 0)' % PILE,
+                 'IEex_WriteWord(%s + 0x894, 5)' % PILE,
+                 'IEex_WriteByte(%s + 0x896, 1)' % PILE,
+                 do(4, 'JumpToPoint([2813.2120])')],
+         call=do(4, 'RemoveTraps("TreasurePile3")'), wait=200,
+         lua=[(asks(ID % PILE, 'IEex_IsDisarmed()'), 'true'),
+              (asks(ID % PILE, 'IEex_WasJustDisarmed()'), 'true'),
+              (asks_not(ID % PILE, 'IEex_WasJustDisarmed()'), 'true')]),
+    dict(fn='IEex_WasJustDisarmed', what='a trap on the floor, once', on=4,
+         source=4, save=TEMPLE, call='nil', lua=[
+             ('IEex_WriteByte(%s + 0x612, 1)' % TRIGGER, 'nil'),
+             (asks(ID % TRIGGER, 'IEex_IsDisarmed()'), 'false'),
+             ('IEex_WriteByte(%s + 0x612, 0)' % TRIGGER, 'nil'),
+             (asks_not(ID % TRIGGER, 'IEex_IsDisarmed()'), 'false'),
+             ('(function() local t = %s IEex_WriteDword(t + 0x5D6, bit.bor('
+              'IEex_ReadDword(t + 0x5D6), 0x2000000)) end)()' % TRIGGER, 'nil'),
+             (asks(ID % TRIGGER, 'IEex_WasJustDisarmed()'), 'true'),
+             (asks_not(ID % TRIGGER, 'IEex_WasJustDisarmed()'), 'true')]),
+    dict(fn='IEex_WasJustUnlocked', what='a chest, once', on=4, source=4,
+         save=TEMPLE, call='nil', lua=[
+             ('IEex_WriteDword(%s + 0x88E, 0x1000000)' % PILE, 'nil'),
+             (asks(ID % PILE, 'IEex_WasJustUnlocked()'), 'true'),
+             (asks_not(ID % PILE, 'IEex_WasJustUnlocked()'), 'true')]),
+    dict(fn='IEex_IsCustomTrapDurationExpired', what='a laid trap is over',
+         on=0, source=0, save=TEMPLE, call='nil', lua=[
+             (asks(ID % TRIGGER, 'IEex_IsCustomTrapDurationExpired()'),
+              'false'),
+             ('IEex_WriteDword(%s + 0x5B6, 0x40000)' % TRIGGER, 'nil'),
+             ('IEex_WriteDword(%s + 0x5CE, 1)' % TRIGGER, 'nil'),
+             (asks_not(ID % TRIGGER, 'IEex_IsCustomTrapDurationExpired()'),
+              'false')]),
+    dict(fn='IEex_HasDroppableItems', what='something to take', on=0, source=0,
+         call='nil', lua=[
+             ('IEex_WriteDword(%s + 0x298, %s)' % (cre(0), who(1)), 'nil'),
+             (asks(who(0), 'IEex_HasDroppableItems(LastTalkedToBy)'), 'true'),
+             ('IEex_WriteDword(%s + 0x298, -1)' % cre(0), 'nil'),
+             (asks_not(who(0), 'IEex_HasDroppableItems(LastTalkedToBy)'),
+              'true')]),
+    dict(fn='IEex_KnowsSpell', what="the summoner's book", on=0, source=0,
+         save=TEMPLE, before=[KNOWN % (cre(0), cre(5))], call='nil', lua=[
+             (asks(who(0), 'IEex_KnowsSpell(LastSummonerOf(Myself), 6963)'),
+              'false'),
+             (asks(who(0), 'IEex_KnowsSpell(LastSummonerOf(Myself), 2112)'),
+              'true')]),
+    # The orders.
+    dict(fn='IEex_InitializePartyMember', what='each member once, by the '
+         "game's script", on=2, source=2, before=[
+             'IEex_WriteDword(%s + 0x740, bit.band(IEex_ReadDword(%s + 0x740), '
+             '-3))' % (cre(2), cre(2))] + clear(2, 'USRACEAB', 'USAPRBON'),
+         call='nil', settle=0, wait=60, lua=[
+             ('bit.band(IEex_ReadDword(%s + 0x740), 2)' % cre(2), '2'),
+             ] + [(asks(who(0), 'IEex_IsPartyMemberInitialized(%d)' % i),
+                   'true') for i in range(6)]),
+    dict(fn='IEex_ReplaceItemInSlot', what='another weapon in the hand', on=1,
+         source=1, save=TEMPLE, call=does(who(1), 'IEex_Lua("'
+         "IEex_ReplaceItemInSlot(Myself,15,'00FLAL99',4,-1,-1,0x1,0x8)\")"),
+         before=['IEex_WriteDword(%s + 0x20, 8)' % (ITEM % cre(1))],
+         lua=[('IEex_ReadLString(%s + 0xC, 8) .. IEex_ReadWord(%s + 0x18, 0) ..'
+               ' IEex_ReadDword(%s + 0x20)' % ((ITEM % cre(1),) * 3),
+               '00FLAL9941')]),
+    dict(fn='IEex_RemoveMemorizedSpellRES', what='a spell less', on=4,
+         source=4, save=TEMPLE, before=['(function() HAD = %s end)()' % (
+             SPELLS % (who(4), 2, 2, 'SPPR101'))],
+         call=does(who(4), 'IEex_Lua("IEex_RemoveMemorizedSpellRES('
+                   "'SPPR101',Myself,2)\")"),
+         lua=[('HAD - %s' % (SPELLS % (who(4), 2, 2, 'SPPR101')), '1')]),
+    dict(fn='IEex_SetBanter', what='two companions have something to say',
+         on=0, source=0, before=[
+             'IEex_WriteLString(%s + 0x56DC, "USPAIRJ", 8)' % cre(1),
+             'IEex_WriteLString(%s + 0x56DC, "USVUNAJ", 8)' % cre(2),
+             '(function() ex_timed_banter_list = {{["dlgs"] = {"USPAIRJ", '
+             '"USVUNAJ"}, ["id"] = 12, ["globals"] = {{"CHAPTER", "<", 90}}}} '
+             'end)()'],
+         call=does(who(0), 'IEex_Lua("IEex_SetBanter()")'),
+         lua=[('IEex_GetGlobal("BANTERUSPAIRJ")', '12')]),
+    dict(fn='IEex_RemoveTrapOutline', what='the outline goes', on=0, source=0,
+         save=TEMPLE, before=['IEex_WriteWord(%s + 0x626, 700)' % TRIGGER,
+                              'IEex_WriteDword(%s + 0x5D6, 0)' % TRIGGER],
+         call=does(ID % TRIGGER, 'IEex_Lua("IEex_RemoveTrapOutline()")'),
+         lua=[('bit.band(IEex_ReadDword(%s + 0x5D6), 0x100) .. IEex_ReadWord('
+               '%s + 0x626, 0)' % (TRIGGER, TRIGGER), '2560')]),
+    dict(fn='IEex_CastStoredTrapSpell', what='a laid trap goes off', on=0,
+         source=0, save=TEMPLE, before=[
+             'IEex_WriteDword(%s + 0x5B6, 0)' % TRIGGER,
+             'IEex_WriteLString(%s + 0x5C6, "SPWI112", 8)' % TRIGGER,
+             'IEex_WriteDword(%s + 0x5D6, 0)' % TRIGGER,
+             'IEex_WriteDword(%s + 0x220, %s)' % (TRIGGER, who(0))],
+         call=does(ID % TRIGGER, 'IEex_Lua("IEex_CastStoredTrapSpell()")'),
+         wait=60, shots=[{}],
+         lua=[('bit.band(IEex_ReadDword(%s + 0x5D6), 0x100)' % TRIGGER,
+               '256')]),
+    dict(fn='IEex_CheckInventoryItems', what="the names of the summoner's "
+         'things', on=1, source=1, save=TEMPLE,
+         before=[TOKENS, KNOWN % (cre(0), cre(1))],
+         call=does(who(0), 'IEex_Lua("IEex_CheckInventoryItems(LastSummonerOf('
+                   'Myself))")'), lua=[
+             ('tostring(#%s > 3)' % told('EXINVSLOT15'), 'true')]),
+    dict(fn='IEex_SetKillCountToken', what='how many he killed', on=1,
+         source=1, before=[TOKENS, 'IEex_WriteDword(%s + 0x4BD6, 47)' % cre(1)],
+         call=does(who(1), 'IEex_Lua("IEex_SetKillCountToken(Myself)")'),
+         lua=[(told('EXKILLCOUNT'), '47')]),
+    dict(fn='IEex_RechargeItemInSlot', what='the wand of the summoner is full',
+         on=1, source=1, save=TEMPLE,
+         before=[KNOWN % (cre(0), cre(1)), WAND % (ITEM % cre(1))], lua=[
+             ('IEex_ReadWord(%s + 0x18, 0)' % (ITEM % cre(1)), '50'),
+             (asks(who(0), 'IEex_HasChargeItemInSlot(LastSummonerOf(Myself), '
+                   '15)'), 'false'),
+             (WAND % (ITEM % cre(1)), 'nil'),
+             (asks_not(who(0), 'IEex_HasChargeItemInSlot(LastSummonerOf('
+                       'Myself), 15)'), 'false')],
+         call=does(who(0), 'IEex_Lua("IEex_RechargeItemInSlot(LastSummonerOf('
+                   'Myself), 15, 100)")')),
+    dict(fn='IEex_ReleaseSoulFromInventory', what='the soul in the gem is '
+         'free', on=1, source=1, before=[
+             KNOWN % (cre(0), cre(1)),
+             'IEex_WriteDword(%s + 0x740, bit.bor(IEex_ReadDword(%s + 0x740), '
+             '0x30000000))' % (cre(3), cre(3)),
+             give(1, opcode=0, timing=1, parent_resource='USSOULID',
+                  parameter3='=IEex_ReadDword(%s + 0x700)' % cre(3))],
+         call=does(who(0), 'IEex_Lua("IEex_ReleaseSoulFromInventory('
+                   'LastSummonerOf(Myself))")'),
+         lua=[('bit.band(IEex_ReadDword(%s + 0x740), 0x30000000)' % cre(3),
+               '0')]),
+    dict(fn='IEex_HaveSummonerCast', what='a wish comes true: a spell', on=5,
+         source=5, save=TEMPLE, run='wish',
+         before=[KNOWN % (cre(0), cre(5))], wait=60,
+         call=does(who(0), 'IEex_Lua("IEex_HaveSummonerCast(2112)")'),
+         shots=[{}]),
+    dict(fn='IEex_HaveSummonerCast', what='a wish comes true: strength', on=5,
+         source=5, before=[KNOWN % (cre(0), cre(5))], wait=40,
+         call=does(who(0), 'IEex_Lua("IEex_HaveSummonerCast(USWSHSTR,true)")'),
+         expect={'m_baseStats.m_STRBase': 1}),
+    dict(fn='IEex_TransferInventoryAR5202', what='gives everything away', on=1,
+         source=1, run='robbed', wait=300, before=[
+             do(0, 'CreateCreature("USMOROT1","USMOROT1",[2400.960],0)'),
+             'IEex_WriteDword(%s + 0x298, %s)' % (cre(0), who(1))],
+         call=does(who(0), 'IEex_Lua("IEex_TransferInventoryAR5202('
+                   'LastTalkedToBy)") SetGlobal("IWD2R_GIVEN","GLOBAL",1)'),
+         lua=[('IEex_GetGlobal("IWD2R_GIVEN")', '1'),
+              ('IEex_WriteDword(%s + 0x298, %s)' % (cre(0), who(1)), 'nil'),
+              (asks(who(0), 'IEex_HasDroppableItems(LastTalkedToBy)'),
+               'false')]),
+]
+
+# --- the keys that record spells ---
+
+NOTES = ('(function() local n = {} IEex_IterateActorEffects(%s, function(e) if '
+         'IEex_ReadLString(e + 0x94, 8) == "EXBUFFRC" and '
+         'IEex_ReadDword(e + 0x114) == 0 then n[#n + 1] = '
+         'IEex_ReadLString(e + 0x30, 8) .. " " .. IEex_ReadDword(e + 0x60) '
+         '.. " " .. IEex_ReadDword(e + 0x64) end end) return '
+         'table.concat(n, ",") end)()')
+LEARN = 'IEex_AlterSpellInfo(%s, 7, 2, "SPWI223", 3, 3)'
+KEYS = [
+    # The save is IWD2EE's and has a recording of its player's.
+    dict(fn='IEex_EraseRecording', what='forgets what IWD2EE recorded', on=5,
+         source=5, call='IEex_EraseRecording()', wait=40,
+         before=['(function() HAD = %s end)()' % NOTES % who(5)],
+         lua=[('HAD:sub(1, 12)', 'SPWI102 3 0,'), (NOTES % who(5), '')]),
+    dict(fn='IEex_ToggleBuffRecording', what='records a spell and its target',
+         on=5, source=5, wait=250,
+         before=[LEARN % who(5), 'IEex_ToggleBuffRecording()'],
+         call=does(who(5), 'SpellRES("SPWI223",Player1)'),
+         lua=[('IEex_GetGlobal("EX_Recording_Buffs")', '1'),
+              (NOTES % who(5), 'SPWI223 0 0')],
+         after=['IEex_ToggleBuffRecording()']),
+    dict(fn='IEex_CastRecordedBuffs', what='casts what was recorded', on=5,
+         source=5, wait=250, before=[
+             LEARN % who(5), '(function() HAD = %s end)()'
+             % (SPELLS % (who(5), 7, 7, 'SPWI223'))],
+         call='IEex_CastRecordedBuffs()',
+         lua=[('HAD - %s' % (SPELLS % (who(5), 7, 7, 'SPWI223')), '1'),
+              ('IEex_GetGlobal("EX_Recording_Buffs")', '0')]),
+]
+
 # The spells of these cases hurt; a party of level 2 does not last through all.
 HEAL = ('(function() FULL = FULL or {} for i = 0, 5 do local s = '
         'IEex_GetActorShare(IEex_GetActorIDPortrait(i)) FULL[i] = FULL[i] or '
@@ -1786,4 +2083,6 @@ CASES += ([dict(c, run='actions', before=[HEAL] + c.get('before', []))
           + [dict({'save': TEMPLE, 'run': 'summons'}, **c) for c in SUMMONS]
           + [dict({'save': TEMPLE, 'run': 'walls'}, **c) for c in WALLS]
           + [dict({'save': TEMPLE, 'run': 'feats'}, **c) for c in FEATS]
-          + [dict({'run': 'orders'}, **c) for c in ORDERS])
+          + [dict({'run': 'orders'}, **c) for c in ORDERS]
+          + [dict({'run': 'lines'}, **c) for c in LINES]
+          + [dict({'save': TEMPLE, 'run': 'keys'}, **c) for c in KEYS])

@@ -5,6 +5,9 @@
 #include "CUIControlBase.h"
 #include "CUtil.h"
 #include "CVidInf.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeUi.h"
+#endif
 
 // 0x596C10
 CInfCursor::CInfCursor()
@@ -300,6 +303,9 @@ void CInfCursor::SetToolTip(const STRREF& nStrRef, CUIControlBase* pControl, SHO
             }
         }
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x597740, "IEex_Gui_Patch.lua:1247", iwd2ee::NamesToolTipKey(nHotKeyIndex1, nHotKeyIndex2, sKey));
+#endif
         if (sKey != "") {
             sKey = " (" + sKey + ")";
         }

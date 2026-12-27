@@ -15,14 +15,15 @@ class CGameSprite;
 class CInfinity;
 class CItem;
 class CScreenCharacter;
+class CScreenKeymaps;
 class CScreenWorld;
 class CUIPanel;
 
 namespace iwd2ee {
 
 // Once at start-up: the features' keys in icewind2.ini. The texts are
-// those of the buttons in the install's own dialog.tlk, -1 when it has none.
-void ReadUiOptions(STRREF strQuickloot, STRREF strReform);
+// those of IEex_TRA.LUA in the install's own dialog.tlk, -1 when it has none.
+void ReadUiOptions(STRREF (*text)(const char*));
 
 // The second of two quick clicks on the panel is a click too, not the double
 // click that its buttons ignore: the level-up's classes, a dialog's choices.
@@ -38,6 +39,9 @@ bool ContinuesDialog(CScreenWorld* pWorld, BYTE nKey);
 // Quickloot: a strip above the toolbar with what lies on the ground.
 
 void SetQuickloot(bool enabled, STRREF strTooltip);
+void ToggleQuickloot();
+// The strip's key is another one: its button's tooltip.
+void ShowQuicklootKey();
 
 // The world screen's panels are new (a game starts or is loaded).
 void OnWorldPanelsMade(CScreenWorld* pWorld);
@@ -86,11 +90,42 @@ void UpdateReformButton(CUIPanel* pPanel, LONG id);
 // Cheats).
 bool CheatKeysOn();
 
-// Keymap.ini's key for the quickloot strip, as it is written there.
-CString ReadQuicklootKey();
-void ToggleQuickloot();
+// The keys of [IEex] in Keymap.ini: the quickloot strip's always, those that
+// scroll the view and record spells with the option.
+
+void SetKeys(bool enabled, STRREF (*text)(const char*));
+// The quickloot strip's key as the player reads it, empty for none.
+CString QuicklootKeyText();
 // A key of the world screen that is no cheat key.
 void OnWorldKey(CScreenWorld* pWorld, BYTE nKey);
+// The engine's own scroll keys, which are the player's to choose now.
+bool IsScrollKey(BYTE nKey);
+// Every tick of the game thread: which keys are held; and before the view
+// scrolls by itself.
+void AskScrollKeys(CScreenWorld* pWorld);
+void ScrollsByKeys(CInfinity& view);
+
+// The arrows and the keypad have names in Keymap.ini. Both are false for a
+// key of one character, which the engine reads and writes itself.
+bool ReadsNamedKey(const CString& sValue, BYTE* pKey, BYTE* pCtrl);
+bool WritesNamedKey(const char* szName, BYTE nKey, BYTE nCtrl);
+void NamesToolTipKey(SHORT nKey1, SHORT nKey2, CString& sKey);
+
+// The key screen with a second page for them. What returns a bool is true
+// when it did all of the engine's function.
+void StartsKeyScreen(CScreenKeymaps* pScreen);
+bool ShowsKeys(CScreenKeymaps* pScreen);
+bool TurnsKeyPage(CScreenKeymaps* pScreen, INT nButton);
+bool SelectsKey(CScreenKeymaps* pScreen, INT nRow);
+bool SetsKey(CScreenKeymaps* pScreen, INT nPage, INT nRow, BYTE nKey, BYTE nCtrl);
+// A key pressed for the selected row, 0 for none.
+bool AssignsKey(CScreenKeymaps* pScreen, BYTE nKey);
+bool AssignsPreset(CScreenKeymaps* pScreen);
+// The player gives the selected row a key that others have, takes all the
+// presets, leaves with Done.
+void DropsConflict(CScreenKeymaps* pScreen);
+void StagesPresets();
+void SavesKeys();
 
 // The level-up: how many of the levels the experience is enough for.
 
