@@ -12618,7 +12618,7 @@ void CGameSprite::DisplayTextRef(STRREF nameRef, STRREF textRef, COLORREF nameCo
     STR_RES strResText;
     CString name;
 
-    if (nameRef >= -7 && nameRef != -1) {
+    if (nameRef >= -7 && nameRef <= -2) {
         LONG nCharacterId = g_pBaldurChitin->GetObjectGame()->GetCharacterSlot(-2 - nameRef);
 
         CGameSprite* pSprite;
@@ -38974,11 +38974,13 @@ SHORT CGameSprite::DropItem(SHORT nSlot)
             pGroundPile->PlaceItemInBlankSlot(pItem, TRUE, SHORT_MAX);
             pItem->Demand();
 
-            // The original's second arm covers only the first three ammo
-            // slots and reads ability zero without a NULL check.
+            // The original's second arm covers only the first three ammo slots.
+            // DEVIATION: It reads ability zero without a NULL check, and an
+            // item without abilities (a shield, 00SHLD01) has none.
             if (nSlot == m_equipment.m_selectedWeapon
                 || (m_equipment.m_selectedWeapon >= CGameSpriteEquipment::SLOT_AMMO
                     && m_equipment.m_selectedWeapon < CGameSpriteEquipment::SLOT_AMMO + 3
+                    && pItem->GetAbility(0) != NULL
                     && static_cast<BYTE>(pItem->GetAbility(0)->type) == 4)) {
                 SelectWeaponAbility(CGameSpriteEquipment::SLOT_FIST, 0, 0, 1);
             }

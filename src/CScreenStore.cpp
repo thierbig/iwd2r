@@ -14,6 +14,7 @@
 #include "CUIControlTextDisplay.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#include "Iwd2eeUi.h"
 
 // 0x859330
 const INT CScreenStore::STORE_SLOTS = 6;
@@ -6097,7 +6098,7 @@ void CScreenStore::UpdateRequesterPanel()
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenStore.cpp
     // __LINE__: 9427
-    UTIL_ASSERT(pButton != NULL);
+    UTIL_ASSERT(pEdit != NULL);
 
     field_14DE = min(field_14DE, cItem.m_nMaxCount);
 
@@ -7453,6 +7454,9 @@ BOOL CUIControlButtonStoreStoreItem::Render(BOOL bForce)
                     CVidCell vcTint(CResRef("STORTINT"), m_pPanel->m_pManager->m_bDoubleSize);
                     vcTint.Render(0, x, y, rClip, NULL, 0, 2, 0xC0);
                 }
+#ifdef IWD2R_IWD2EE
+                IWD2EE_SEAM(0x681C3B, "IEex_Gui_Patch.lua:1175", if (nUsable == 1) iwd2ee::TintLearnableScroll(pSprite, &m_item, x, y, rClip, m_pPanel->m_pManager->m_bDoubleSize));
+#endif
 
                 pGame->GetObjectArray()->ReleaseShare(nCharacterId,
                     CGameObjectArray::THREAD_1,
@@ -7765,6 +7769,9 @@ BOOL CUIControlButtonStoreGroupItem::Render(BOOL bForce)
                     CVidCell vcTint(CResRef("STORTINT"), m_pPanel->m_pManager->m_bDoubleSize);
                     vcTint.Render(0, x, y, rClip, NULL, 0, 2, 0xC0);
                 }
+#ifdef IWD2R_IWD2EE
+                IWD2EE_SEAM(0x68278B, "IEex_Gui_Patch.lua:1187", if (nUsable == 1) iwd2ee::TintLearnableScroll(pSprite, &m_item, x, y, rClip, m_pPanel->m_pManager->m_bDoubleSize));
+#endif
 
                 pGame->GetObjectArray()->ReleaseShare(nCharacterId,
                     CGameObjectArray::THREAD_1,

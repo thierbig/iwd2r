@@ -154,7 +154,7 @@ namespace {
         for (const text::Placement& p : placed) {
             if (p.ui)
                 continue;
-            for (const RECT& part : Without({ Cut(Cut(view.frame, p.frame), { 0, 0, width, height }) }, view.panels)) {
+            for (const RECT& part : Without(Without({ Cut(Cut(view.frame, p.frame), { 0, 0, width, height }) }, view.panels), view.floating)) {
                 for (LONG y = part.top; y < part.bottom; y++) {
                     const uint32_t* const is = frame + static_cast<ptrdiff_t>(y) * pitch;
                     const uint32_t* const was = kept.copy.data() + static_cast<ptrdiff_t>(y - view.frame.top) * side - view.frame.left;
@@ -313,7 +313,7 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
         const RECT part = Cut(view.frame, p.frame);
         if (p.ui || IsEmpty(part))
             continue;
-        std::vector<RECT> clips = Without({ Cut(OnOutput(p, part), p.clip) }, OnOutput(p, view.panels));
+        std::vector<RECT> clips = Without(Without({ Cut(OnOutput(p, part), p.clip) }, OnOutput(p, view.panels)), OnOutput(p, view.floating));
         for (const text::Placement& q : placed) {
             if (q.ui)
                 clips = Without(clips, q.clip);

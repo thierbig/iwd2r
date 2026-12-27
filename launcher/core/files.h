@@ -58,7 +58,11 @@ bool ReadWholeFile(const stdfs::path& path, std::string& data, uint64_t limit = 
 bool WriteFileSafely(const stdfs::path& path, const std::string& data);
 
 // Moves a file over another one of the same folder.
-bool ReplaceFile(const stdfs::path& from, const stdfs::path& to);
+bool PutFileInPlace(const stdfs::path& from, const stdfs::path& to);
+
+// Gives a folder another name. A virus scanner may hold a file in it for a
+// moment, which is enough for Windows to refuse, so it tries for some seconds.
+bool RenameFolder(const stdfs::path& from, const stdfs::path& to, std::error_code& ec);
 
 // Asks the system to write everything under folder to the disk.
 void FlushFolder(const stdfs::path& folder, const std::vector<stdfs::path>& files);

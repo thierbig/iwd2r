@@ -836,7 +836,7 @@ def run_linux_vm(args, argv, scenarios, data, overrides, base_dir, nested,
     abort = threading.Event()
     rows = {}
     # Parallel jobs each get a core of their own (the engine pins itself to
-    # CPU 0); a single job keeps the engine's own choice.
+    # one); a single job keeps the engine's own choice.
     slots = list(range(args.jobs))
     slots_lock = threading.Lock()
     cpus = os.sched_getaffinity(0)

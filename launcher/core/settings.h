@@ -45,6 +45,9 @@ struct Settings {
     // An enemy sighted (the start of a fight) and a trap found.
     std::array<bool, 10> pause { { true, false, false, false, false, false, false, false, false, true } };
 
+    // The launcher asks for a newer version when it starts.
+    bool lookForUpdates = true;
+
     // Reads what is there; everything else keeps its value.
     void FromJson(const Json& json);
     void ToJson(Json& json) const;

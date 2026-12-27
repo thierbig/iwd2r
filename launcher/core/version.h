@@ -29,13 +29,20 @@ struct InstalledVersion {
 
 // "iwd2r.exe" on Windows, "iwd2r" elsewhere.
 extern const char* const kProgramName;
+// "iwd2r-launcher", with ".exe" on Windows.
+extern const char* const kLauncherName;
 
 // The whole versions below folder, oldest first. A folder without the
 // program, or with another name than a number, does not count.
 std::vector<InstalledVersion> ListVersions(const stdfs::path& versions);
 
-// Puts a copy of program into versions/<version>/, proven by its hash; does
-// nothing when the same program is there already.
+// Puts a copy of program into versions/<version>/, proven by its hash, and
+// with it the iwd2ee folder beside it, if there is one; does nothing when the
+// same program is there already.
 Result AddVersion(const stdfs::path& versions, const Version& version, const stdfs::path& program);
+
+// Whether the program can play IWD2EE: it was built with that option, and
+// its own Lua files lie beside it (docs/iwd2ee.md).
+bool PlaysIwd2ee(const stdfs::path& program);
 
 }

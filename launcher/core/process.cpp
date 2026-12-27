@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 
 #ifdef _WIN32
@@ -9,10 +10,15 @@
 #define NOMINMAX
 #include <windows.h>
 #else
+#include <chrono>
 #include <csignal>
 #include <fcntl.h>
 #include <sys/wait.h>
+#include <thread>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 
 extern char** environ;
 #endif
@@ -51,6 +57,23 @@ namespace {
         for (const std::wstring& entry : entries)
             text += entry + L'\0';
         return text + L'\0';
+    }
+
+    // One argument the way a Windows program takes its command line apart.
+    std::wstring Quoted(const std::wstring& text)
+    {
+        if (!text.empty() && text.find_first_of(L" \t\"") == std::wstring::npos)
+            return text;
+        std::wstring quoted = L"\"";
+        size_t slashes = 0;
+        for (const wchar_t c : text) {
+            if (c == L'"')
+                quoted.append(slashes + 1, L'\\');
+            slashes = c == L'\\' ? slashes + 1 : 0;
+            quoted += c;
+        }
+        quoted.append(slashes, L'\\');
+        return quoted + L'"';
     }
 
     // An inheritable copy of a handle, closed at the end.
@@ -108,13 +131,34 @@ ProcessEnd RunProcess(const ProcessRequest& request)
         } else {
             UpdateProcThreadAttribute(start.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles.data(), handles.size() * sizeof(HANDLE), nullptr, nullptr);
             std::wstring command = L"\"" + request.program.native() + L"\"";
+            for (const std::string& argument : request.arguments)
+                command += L" " + Quoted(FromUtf8(argument).native());
             std::wstring variables = EnvironmentBlock(request);
+            // A helper runs in a group of its own that ends with its handle.
+            const HANDLE group = request.job != nullptr ? CreateJobObjectW(nullptr, nullptr) : nullptr;
+            if (group != nullptr) {
+                JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {};
+                limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                SetInformationJobObject(group, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+            }
             PROCESS_INFORMATION process = {};
             // The game is a console program; no console window for it.
-            const DWORD flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT;
+            const DWORD flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT | (group != nullptr ? CREATE_SUSPENDED : 0);
             if (CreateProcessW(request.program.c_str(), command.data(), nullptr, nullptr, TRUE, flags, variables.data(), request.folder.c_str(), &start.StartupInfo, &process)) {
                 end.started = true;
-                WaitForSingleObject(process.hProcess, INFINITE);
+                if (group != nullptr) {
+                    AssignProcessToJobObject(group, process.hProcess);
+                    ResumeThread(process.hThread);
+                }
+                while (WaitForSingleObject(process.hProcess, request.job != nullptr ? 200 : INFINITE) == WAIT_TIMEOUT) {
+                    if (request.watch)
+                        request.watch();
+                    if (request.job->Stopping() && !end.stopped) {
+                        end.stopped = true;
+                        TerminateJobObject(group, 1);
+                        TerminateProcess(process.hProcess, 1);
+                    }
+                }
                 DWORD code = 0;
                 GetExitCodeProcess(process.hProcess, &code);
                 CloseHandle(process.hThread);
@@ -131,6 +175,8 @@ ProcessEnd RunProcess(const ProcessRequest& request)
             } else {
                 end.error = LastErrorText();
             }
+            if (group != nullptr)
+                CloseHandle(group);
             DeleteProcThreadAttributeList(start.lpAttributeList);
         }
     }
@@ -139,6 +185,23 @@ ProcessEnd RunProcess(const ProcessRequest& request)
     if (nothing != INVALID_HANDLE_VALUE)
         CloseHandle(nothing);
     return end;
+}
+
+std::string BecomeProgram(const stdfs::path& program, const std::vector<std::string>& arguments)
+{
+    std::wstring command = Quoted(program.native());
+    for (const std::string& argument : arguments)
+        command += L" " + Quoted(FromUtf8(argument).native());
+    STARTUPINFOW start = {};
+    start.cb = sizeof(start);
+    PROCESS_INFORMATION process = {};
+    if (!CreateProcessW(program.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &start, &process))
+        return "error " + std::to_string(GetLastError());
+    // The player started us just now; its window should come to the front.
+    AllowSetForegroundWindow(process.dwProcessId);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return {};
 }
 
 #else
@@ -164,7 +227,12 @@ ProcessEnd RunProcess(const ProcessRequest& request)
     environment.push_back(nullptr);
     std::string program = request.program.native();
     const std::string folder = request.folder.native();
-    char* const arguments[] = { program.data(), nullptr };
+    std::vector<std::string> words = request.arguments;
+    std::vector<char*> arguments { program.data() };
+    for (std::string& word : words)
+        arguments.push_back(word.data());
+    arguments.push_back(nullptr);
+    const bool helper = request.job != nullptr;
 
     const int log = ::open(request.log.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     const int nothing = ::open("/dev/null", O_RDWR | O_CLOEXEC);
@@ -178,6 +246,14 @@ ProcessEnd RunProcess(const ProcessRequest& request)
         ::fcntl(report[1], F_SETFD, FD_CLOEXEC);
         const pid_t child = ::fork();
         if (child == 0) {
+            // A helper leads a group of its own, so that its children end
+            // with it.
+            if (helper) {
+                ::setpgid(0, 0);
+#ifdef __linux__
+                ::prctl(PR_SET_PDEATHSIG, SIGKILL);
+#endif
+            }
             const int output = log >= 0 ? log : nothing;
             ::dup2(nothing, 0);
             ::dup2(output, 1);
@@ -185,7 +261,7 @@ ProcessEnd RunProcess(const ProcessRequest& request)
             if (lock >= 0)
                 ::fcntl(lock, F_SETFD, 0);
             if (::chdir(folder.c_str()) == 0)
-                ::execve(program.c_str(), arguments, environment.data());
+                ::execve(program.c_str(), arguments.data(), environment.data());
             const int error = errno;
             const ssize_t sent = ::write(report[1], &error, sizeof(error));
             ::_exit(sent == static_cast<ssize_t>(sizeof(error)) ? 127 : 126);
@@ -200,7 +276,20 @@ ProcessEnd RunProcess(const ProcessRequest& request)
                 got = ::read(report[0], &error, sizeof(error));
             while (got < 0 && errno == EINTR);
             int status = 0;
-            while (::waitpid(child, &status, 0) < 0 && errno == EINTR) { }
+            if (!helper) {
+                while (::waitpid(child, &status, 0) < 0 && errno == EINTR) { }
+            } else {
+                while (::waitpid(child, &status, WNOHANG) == 0) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                    if (request.watch)
+                        request.watch();
+                    if (request.job->Stopping() && !end.stopped) {
+                        end.stopped = true;
+                        ::kill(-child, SIGKILL);
+                        ::kill(child, SIGKILL);
+                    }
+                }
+            }
             if (got == static_cast<ssize_t>(sizeof(error))) {
                 end.error = std::strerror(error);
             } else {
@@ -223,6 +312,19 @@ ProcessEnd RunProcess(const ProcessRequest& request)
     if (nothing >= 0)
         ::close(nothing);
     return end;
+}
+
+std::string BecomeProgram(const stdfs::path& program, const std::vector<std::string>& arguments)
+{
+    std::vector<std::string> texts { program.native() };
+    texts.insert(texts.end(), arguments.begin(), arguments.end());
+    std::vector<char*> list;
+    for (std::string& text : texts)
+        list.push_back(text.data());
+    list.push_back(nullptr);
+    std::fflush(nullptr);
+    ::execv(program.c_str(), list.data());
+    return std::strerror(errno);
 }
 
 #endif

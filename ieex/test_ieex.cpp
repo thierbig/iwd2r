@@ -3,6 +3,7 @@
 // live objects of this build.
 #include <catch2/catch_test_macros.hpp>
 
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -17,6 +18,8 @@
 #include "CResRef.h"
 #include "ieex/layout.h"
 #include "ieex/runtime.h"
+#include "ieex/script_text.h"
+#include "ieex/ui_logic.h"
 #include "lua.hpp"
 
 using namespace iwd2r::ieex;
@@ -454,4 +457,167 @@ TEST_CASE("math.random repeats LuaJIT 2.0.5's sequences")
     CHECK(eval(r, "(function() math.randomseed(7) local s = 0 for i = 1, 100000 do "
                   "s = s + math.random(1, 100) end return s end)()")
         == 5051432);
+}
+
+TEST_CASE("a feature's key: on unless it says off")
+{
+    using iwd2ee::ui::ParseSwitch;
+    for (const char* on : { "on", "ON", "1", "yes", "", "true" }) {
+        CHECK(ParseSwitch(on));
+    }
+    for (const char* off : { "off", "Off", "0", "no", "FALSE" }) {
+        CHECK_FALSE(ParseSwitch(off));
+    }
+}
+
+TEST_CASE("a key's name in Keymap.ini")
+{
+    using iwd2ee::ui::ParseKey;
+    using iwd2ee::ui::WriteKey;
+    const auto code = [](const char* value) { return ParseKey(value).code; };
+    CHECK(code("`") == 0xC0);
+    CHECK(code(";") == 0xBA);
+    CHECK(code("'") == 0xDE);
+    CHECK(code("q") == 'Q');
+    CHECK(code("7") == '7');
+    CHECK(code("Up") == 0x26);
+    CHECK(code("Keypad 0") == 0x60);
+    CHECK(code("Keypad 9") == 0x69);
+    for (const char* none : { "", "None", "up", "Keypad", "Keypad 10", "\xe9", "CTRL-", "CTRL-None" }) {
+        CHECK(ParseKey(none) == iwd2ee::ui::Key());
+    }
+    for (const char* ctrl : { "CTRL-", "ctrl-", "Ctrl-" }) {
+        CHECK(ParseKey(ctrl + std::string("Left")).ctrl);
+        CHECK(WriteKey(ParseKey(ctrl + std::string("Left"))) == "CTRL-Left");
+    }
+    for (const char* name : { "", "A", "0", "\\", "]", "-", "Down", "Keypad 5", "CTRL-Q", "CTRL--", "CTRL-Keypad 7" }) {
+        CHECK(WriteKey(ParseKey(name)) == name);
+    }
+}
+
+TEST_CASE("what a key of [IEex] does")
+{
+    using namespace iwd2ee::ui;
+    Key keys[kCustomKeys];
+    keys[kKeyUp] = ParseKey("Up");
+    keys[kKeyQuickloot] = ParseKey("CTRL-Up");
+    CHECK(FindCustomKey(keys, ParseKey("Up")) == kKeyUp);
+    CHECK(FindCustomKey(keys, ParseKey("CTRL-Up")) == kKeyQuickloot);
+    CHECK(FindCustomKey(keys, ParseKey("Down")) == -1);
+    CHECK(FindCustomKey(keys, Key()) == -1);
+    keys[kKeyCastBuffs] = ParseKey("Up");
+    CHECK(FindCustomKey(keys, ParseKey("Up")) == kKeyCastBuffs);
+}
+
+TEST_CASE("the way that held keys scroll")
+{
+    using namespace iwd2ee::ui;
+    const auto way = [](std::initializer_list<int> keys) {
+        ScrollWay w;
+        for (int key : keys) {
+            w.Hold(key);
+        }
+        return std::make_pair(w.x, w.y);
+    };
+    CHECK(way({}) == std::make_pair(0, 0));
+    CHECK(way({ kKeyUp }) == std::make_pair(0, -1));
+    CHECK(way({ kKeyUp, kKeyRight2 }) == std::make_pair(1, -1));
+    CHECK(way({ kKeyLeft, kKeyDown, kKeyRight }) == std::make_pair(1, 1));
+    CHECK(way({ kKeyUp, kKeyBottomLeft2 }) == std::make_pair(-1, 1));
+    CHECK(way({ kKeyCastBuffs }) == std::make_pair(0, 0));
+}
+
+TEST_CASE("the script that ends a cut scene")
+{
+    std::string script = "before";
+    CHECK(iwd2ee::ui::ParseSkipScript("ex_current_cutscene_skip_target = 'USSKP01'", &script));
+    CHECK(script == "USSKP01");
+    CHECK(iwd2ee::ui::ParseSkipScript("ex_current_cutscene_skip_target = ''", &script));
+    CHECK(script.empty());
+    CHECK_FALSE(iwd2ee::ui::ParseSkipScript("ex_current_cutscene_skip_target = '", &script));
+    CHECK_FALSE(iwd2ee::ui::ParseSkipScript("ex_current_cutscene_skip_target = 'TOOLONGNAME'", &script));
+    CHECK_FALSE(iwd2ee::ui::ParseSkipScript("IEex_SetBanter()", &script));
+    CHECK_FALSE(iwd2ee::ui::ParseSkipScript("", &script));
+}
+
+TEST_CASE("the text of a dialog's conditions and actions")
+{
+    using namespace iwd2ee::script;
+    CHECK(ClosingParen("Global(\"A\",\"B\",1) True()") == 16);
+    CHECK(ClosingParen("IEex_Lua(\"F(Me(It), 0)\") X()") == 23);
+    CHECK(ClosingParen("IEex_Lua(\"F()") == -1);
+    CHECK(ClosingParen("") == -1);
+
+    const auto alnum = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0; };
+    CHECK(Strip(" !Global( \"A b\" , 1 ) // no", alnum) == "!Global(\"A b\",1)");
+    CHECK(Strip("IEex_Lua(\"return F({['x'] = 1}) // 2\")", alnum) == "IEex_Lua(\"return F({['x'] = 1}) // 2\")");
+    CHECK(Strip("a/b=c;[1.-2]*#_", alnum) == "abc[1.-2]*#_");
+}
+
+TEST_CASE("a script's line of Lua")
+{
+    Runtime rt { Options() };
+    bool holds = true;
+    CHECK(rt.run_script(0, "seen = IEex_Lua_ActorID; IEex_Lua_ActorID = 0", 77, &holds));
+    CHECK_FALSE(holds);
+    CHECK(rt.run_script(0, "return seen == 77", 5, &holds));
+    CHECK(holds);
+    // Compiled once, asked again.
+    CHECK(rt.run_script(0, "return seen == IEex_Lua_ActorID", 77, &holds));
+    CHECK(holds);
+    CHECK(rt.run_script(0, "return seen == IEex_Lua_ActorID", 78, &holds));
+    CHECK_FALSE(holds);
+    // Lines that fail, twice each: said once, and the next one runs.
+    for (int i = 0; i < 2; i++) {
+        CHECK_FALSE(rt.run_script(0, "return F({1}})", 1, &holds));
+        CHECK_FALSE(rt.run_script(0, "return NoSuchRule()", 1, &holds));
+    }
+    CHECK(rt.run_script(0, "return true", 1, &holds));
+    CHECK(holds);
+    CHECK_FALSE(rt.run_script(1, "return true", 1, &holds)); // no such state
+}
+
+TEST_CASE("quickloot: distance on the ground and the page shown")
+{
+    using namespace iwd2ee::ui;
+    CHECK(GroundDistance(0, 0) == 0);
+    CHECK(GroundDistance(-100, 0) == 100);
+    CHECK(GroundDistance(0, 75) == 100);
+    CHECK(GroundDistance(30, -30) == 50);
+    CHECK(GroundDistance(1, 1) == 1); // 1.67
+
+    // Ten slots: 25 items have pages at 0, 10 and 15.
+    CHECK(ClampFirst(10, 25, 10) == 10);
+    CHECK(ClampFirst(20, 25, 10) == 15);
+    CHECK(ClampFirst(-10, 25, 10) == 0);
+    // The last page loses an item.
+    CHECK(ClampFirst(15, 24, 10) == 14);
+    // Everything fits.
+    CHECK(ClampFirst(10, 10, 10) == 0);
+    CHECK(ClampFirst(5, 0, 10) == 0);
+}
+
+TEST_CASE("level-up: how many levels the clicks on a class ask for")
+{
+    iwd2ee::ui::LevelChoice c;
+    CHECK(c.Take(3) == 3); // no class yet: all, as the engine
+    CHECK(c.Take(0) == 0);
+    c.Click(5, 3);
+    CHECK(c.Take(3) == 1);
+    c.Click(5, 3);
+    CHECK(c.Take(3) == 2);
+    c.Click(5, 3);
+    c.Click(5, 3); // more than the experience is enough for
+    CHECK(c.Take(3) == 3);
+    c.Click(9, 3); // another class starts at one
+    CHECK(c.Take(3) == 1);
+    c.Click(5, 3);
+    CHECK(c.Take(3) == 1);
+    c.Click(5, 3);
+    CHECK(c.Take(1) == 1); // never more than there are
+    c.Reset();
+    CHECK(c.Take(3) == 3);
+    c.Click(5, 1);
+    c.Click(5, 1);
+    CHECK(c.Take(1) == 1);
 }

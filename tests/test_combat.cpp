@@ -565,6 +565,45 @@ TEST_CASE("combat: DropItem reads only the low byte of a launcher's ability type
     ClearMessages();
 }
 
+// A shield has no ability at all, and the original reads its type while one
+// of the first three ammo slots is selected (0x754E87).
+TEST_CASE("combat: DropItem drops a shield while ammunition is selected", "[combat][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    Fight fight;
+    std::string why;
+    if (!SetUpFight(fight, why)) {
+        if (why.find("CHR") != std::string::npos) {
+            SKIP("[iwd2r-skip] " + why);
+        }
+        FAIL(why);
+    }
+    CGameSpriteEquipment* pEquipment = fight.pCharacter->GetEquipment();
+    SHORT nSlot = 18;
+    while (nSlot < 42 && pEquipment->m_items[nSlot] != NULL) {
+        nSlot++;
+    }
+    REQUIRE(nSlot < 42);
+    CItem* pShield = new CItem(CResRef("00SHLD01"), 0, 0, 0, 0, 0);
+    pEquipment->m_items[nSlot] = pShield;
+    pShield->Demand();
+    REQUIRE(pShield->GetAbility(0) == NULL);
+    pShield->Release();
+
+    pEquipment->m_selectedWeapon = CGameSpriteEquipment::SLOT_AMMO;
+    pEquipment->m_selectedWeaponAbility = 0;
+    CHECK(fight.pCharacter->DropItem(nSlot) == CGameAIBase::ACTION_DONE);
+    CHECK(pEquipment->m_selectedWeapon == CGameSpriteEquipment::SLOT_AMMO);
+    CHECK(pEquipment->m_items[nSlot] == NULL);
+    ClearMessages();
+}
+
 // EquipMostDamagingMelee (0x75DFD0): the goblin's melee weapon set, not the
 // fist; with the magic weapon slot in use nothing changes (ACTION_ERROR).
 TEST_CASE("combat: EquipMostDamagingMelee takes the goblin's melee weapon back from its fists", "[combat][data]")

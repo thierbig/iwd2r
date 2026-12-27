@@ -21,8 +21,8 @@ namespace render::text_capture {
 
 namespace {
 
-// The loading screen draws on its own thread, and never behind panels.
-thread_local RECT s_covered = {};
+    // The loading screen draws on its own thread, and never behind panels.
+    thread_local RECT s_covered = {};
 
     // What the capture knows of one bitmap font, read once from its BAM.
     struct FontInfo {
@@ -195,7 +195,8 @@ thread_local RECT s_covered = {};
 
     // The colours the bitmap path draws the string in: the font's palette
     // realized the way CVidFont::TextOut (0x793820) realizes it, into the
-    // same scratch palette. The body is the most common ink index's colour;
+    // same scratch palette. The body is the most common ink index's colour,
+    // in a recoloured font the foreground's;
     // light text gets the darkest common ink colour as its outline.
     void Colours(CVidFont& font, const FontInfo& info, DWORD flags, uint32_t* body, uint32_t* outline, bool* outlined)
     {
@@ -205,10 +206,21 @@ thread_local RECT s_covered = {};
             font.m_cPalette.Realize(CVidImage::rgbTempPal, g_pChitin->cVideo.m_nBpp, flags, &font.m_paletteAffects, 255);
         else
             font.m_cPalette.Realize(CVidImage::rgbTempPal, g_pChitin->cVideo.m_nBpp, 0, NULL, 255);
-        *body = CVidImage::rgbTempPal[info.inkIndices.front().first] & 0xFFFFFFu;
         int total = 0;
         for (const auto& entry : info.inkIndices)
             total += entry.second;
+        // A recoloured font's palette runs from the background's colour to
+        // the foreground's (CVidFont::RealizePalette, 0x793570): the body is
+        // its last common index. TOOLFONT's most common one is an edge, less
+        // than half as bright.
+        int index = info.inkIndices.front().first;
+        if (font.m_bPaletteChanged) {
+            for (const auto& entry : info.inkIndices) {
+                if (entry.second * 20 >= total && entry.first > index)
+                    index = entry.first;
+            }
+        }
+        *body = CVidImage::rgbTempPal[index] & 0xFFFFFFu;
         uint32_t darkest = 0;
         float darkestLum = 2.0f;
         for (const auto& entry : info.inkIndices) {

@@ -8,6 +8,7 @@
 #include "CUtil.h"
 #include "CVidInf.h"
 #include "CVidPoly.h"
+#include "Iwd2eeUi.h"
 #include "ScreenLayout.h"
 #include "render/chapter_art.h"
 #include "render/portrait_art.h"
@@ -251,6 +252,12 @@ BOOL CUIPanel::OnLButtonDown(const CPoint& pt)
 // 0x4D2E60
 BOOL CUIPanel::OnLButtonDblClk(const CPoint& pt)
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x4D2E60, "IEex_Gui_Patch.lua:561", iwd2ee::DoubleClickIsClick(this))) {
+        return OnLButtonDown(pt);
+    }
+#endif
+
     if (!m_bActive) {
         return FALSE;
     }

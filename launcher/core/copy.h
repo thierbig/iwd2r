@@ -43,7 +43,9 @@ bool HashFile(const stdfs::path& path, std::string& hash, Job* job = nullptr);
 Result CopyOneFile(const stdfs::path& from, const stdfs::path& to, Job* job, CopiedFile& copied);
 
 // The files a copy of source needs, sizes and times filled in, hashes empty.
-std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves, const Job* job = nullptr); // cut short when job stops
+// withExe adds iwd2.exe, which IWD2EE's installer patches. Cut short when job
+// is asked to stop.
+std::vector<CopiedFile> PlanCopy(const stdfs::path& source, bool withSaves, const Job* job = nullptr, bool withExe = false);
 
 // Whether the engine writes the file with this name.
 bool GameWritesFile(const std::string& name);
@@ -55,6 +57,8 @@ struct CopyRequest {
     bool withSaves = false;
     // The target is a finished copy: files the game writes stay as they are.
     bool finished = false;
+    bool withExe = false;
+    uint64_t extraRoom = 0; // for what comes on top of the copy
 };
 
 // Makes or completes the copy. Room to spare is asked for first.
@@ -69,6 +73,11 @@ struct RepairReport {
 // Compares every file of the copy with the list and fetches damaged and
 // missing ones from the original again.
 Result RepairGame(const stdfs::path& target, const stdfs::path& list, Job& job, RepairReport& report);
+
+// Lists every file of a finished game folder with its hash, for Repair, which
+// takes from source what is still the same there. IWD2EE's own folder, with
+// its installer's backups, is no part of it.
+Result ListGame(const stdfs::path& game, const std::string& source, const stdfs::path& list, Job& job);
 
 // Kept free for saves, the cache and a last bit of air.
 constexpr uint64_t kSpareRoom = 300u * 1000u * 1000u;

@@ -1,0 +1,295 @@
+// The HD pack's interface art: the files (platform/ui_pack.h) and the finer
+// frame beside the engine's (platform/ui_layer.h).
+#define NOMINMAX
+#include <catch2/catch_test_macros.hpp>
+
+#include <zlib.h>
+
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "platform/ui_layer.h"
+#include "platform/ui_pack.h"
+
+using namespace platform;
+
+namespace {
+
+const int kW = 70; // over two blocks
+const int kH = 40;
+
+struct Screen {
+    std::vector<uint32_t> frame = std::vector<uint32_t>(kW * kH, 0x101010u);
+    std::vector<text::Placement> at;
+    int outW = kW * 2;
+    int outH = kH * 2;
+
+    explicit Screen(float scale = 2.0f)
+        : outW(static_cast<int>(kW * scale))
+        , outH(static_cast<int>(kH * scale))
+    {
+        text::Placement p;
+        p.frame = { 0, 0, kW, kH };
+        p.sx = p.sy = scale;
+        p.clip = { 0, 0, outW, outH };
+        at.push_back(p);
+    }
+    uint32_t& operator()(int x, int y) { return frame[static_cast<size_t>(y * kW + x)]; }
+    const text::Overlay* Compose(ui_layer::Layer& layer) const { return layer.Compose(frame.data(), kW, kH, kW, at, outW, outH); }
+    void Fill(const RECT& r, uint32_t colour)
+    {
+        for (LONG y = r.top; y < r.bottom; y++)
+            std::fill_n(frame.begin() + y * kW + r.left, r.right - r.left, colour);
+    }
+};
+
+// A piece in one colour, and what the engine drew of it.
+void Put(ui_layer::Layer& layer, Screen& s, const RECT& r, uint32_t fine, uint32_t coarse)
+{
+    s.Fill(r, coarse);
+    ui_layer::Draw d;
+    d.width = r.right - r.left;
+    d.height = r.bottom - r.top;
+    const std::vector<uint32_t> pixels(static_cast<size_t>(d.width * d.height * 16), 0xFF000000u | fine);
+    d.pixels = pixels.data();
+    d.x = r.left;
+    d.y = r.top;
+    d.clip = { 0, 0, kW, kH };
+    layer.Put(d, s.frame.data(), kW, kH, kW);
+}
+
+uint32_t Of(const text::Overlay& o, int x, int y) { return o.pixels[static_cast<size_t>(y) * static_cast<size_t>(o.width) + static_cast<size_t>(x)]; }
+
+void U16(std::vector<unsigned char>& to, uint32_t v)
+{
+    to.push_back(static_cast<unsigned char>(v & 0xFF));
+    to.push_back(static_cast<unsigned char>(v >> 8 & 0xFF));
+}
+void U32(std::vector<unsigned char>& to, uint32_t v)
+{
+    U16(to, v & 0xFFFF);
+    U16(to, v >> 16);
+}
+
+}
+
+TEST_CASE("the interface's finer pixels show where the engine's piece still does", "[ui_layer]")
+{
+    ui_layer::Layer layer;
+    Screen s;
+    CHECK(s.Compose(layer) == nullptr);
+    Put(layer, s, { 30, 4, 40, 12 }, 0x204060u, 0x223344u);
+
+    const text::Overlay* o = s.Compose(layer);
+    REQUIRE(o != nullptr);
+    CHECK(Of(*o, 60, 8) == 0xFF204060u);
+    CHECK(Of(*o, 79, 23) == 0xFF204060u);
+    CHECK(Of(*o, 59, 8) == 0u);
+    CHECK(Of(*o, 80, 23) == 0u);
+    const uint64_t version = o->version;
+    REQUIRE(s.Compose(layer) != nullptr);
+    CHECK(layer.Compose(s.frame.data(), kW, kH, kW, s.at, s.outW, s.outH)->version == version); // nothing changed
+
+    // Something else over a part of it; text only marks the unused byte.
+    s(33, 5) = 0xFFFFFFu;
+    s(35, 5) |= 0x5A000000u;
+    o = s.Compose(layer);
+    CHECK(Of(*o, 66, 10) == 0u);
+    CHECK(Of(*o, 70, 10) == 0xFF204060u);
+    CHECK(o->version == version + 1);
+    CHECK((o->dirty.left <= 66 && o->dirty.right >= 68 && o->dirty.right < 80));
+
+    // Taken away again, as the pointer is.
+    s(33, 5) = 0x223344u;
+    CHECK(Of(*s.Compose(layer), 66, 10) == 0xFF204060u);
+
+    layer.Forget({ 30, 4, 34, 12 });
+    o = s.Compose(layer);
+    CHECK(Of(*o, 66, 10) == 0u);
+    CHECK(Of(*o, 68, 10) == 0xFF204060u);
+    layer.Clear();
+    o = s.Compose(layer);
+    REQUIRE(o != nullptr); // once more, to take it away
+    CHECK(o->empty);
+    CHECK(Of(*o, 68, 10) == 0u);
+    CHECK(s.Compose(layer) == nullptr);
+}
+
+TEST_CASE("a piece with holes is laid over what is behind it", "[ui_layer]")
+{
+    ui_layer::Layer layer;
+    Screen s;
+    Put(layer, s, { 0, 0, 8, 8 }, 0x000080u, 0x000070u);
+
+    // One column of finer pixels is there, one half, two are holes.
+    const RECT r = { 4, 0, 12, 1 };
+    std::vector<uint32_t> pixels;
+    for (int i = 0; i < 8 * 4 * 4; i++) {
+        const uint32_t column[4] = { 0xFFFF0000u, 0x80FF0000u, 0u, 0u };
+        pixels.push_back(column[i % 4]);
+    }
+    layer.Before(r, s.frame.data(), kW, kH, kW);
+    s.Fill(r, 0x770000u);
+    ui_layer::Draw d;
+    d.pixels = pixels.data();
+    d.width = 8;
+    d.height = 1;
+    d.opaque = false;
+    d.x = 4;
+    d.clip = { 0, 0, 10, kH };
+    layer.Put(d, s.frame.data(), kW, kH, kW);
+
+    const text::Overlay* const o = s.Compose(layer);
+    REQUIRE(o != nullptr);
+    CHECK(Of(*o, 8, 0) == 0xFFC00020u); // red, and half red over the finer blue
+    CHECK(Of(*o, 9, 0) == 0xFF000080u); // the finer blue
+    CHECK(Of(*o, 16, 0) == 0xFFC40404u); // over the frame's own grey
+    CHECK(Of(*o, 17, 0) == 0xFF101010u);
+    CHECK(Of(*o, 20, 0) == 0u); // outside the clip
+}
+
+TEST_CASE("a light changes the finer pixels as the engine's", "[ui_layer]")
+{
+    ui_layer::Layer layer;
+    Screen s;
+    s.Fill({ 0, 0, 1, 1 }, 0x010203u);
+    ui_layer::Light light;
+    light.plain = false;
+    light.grey = true;
+    for (size_t i = 0; i < 256; i++) {
+        light.r[i] = static_cast<uint8_t>(i / 2);
+        light.g[i] = static_cast<uint8_t>(i);
+        light.b[i] = 7;
+    }
+    const std::vector<uint32_t> pixels(16, 0xFF204060u);
+    ui_layer::Draw d;
+    d.pixels = pixels.data();
+    d.width = d.height = 1;
+    d.clip = { 0, 0, kW, kH };
+    d.light = &light;
+    layer.Put(d, s.frame.data(), kW, kH, kW);
+    CHECK(Of(*s.Compose(layer), 0, 0) == 0xFF183007u); // (32 + 64 + 96) / 4 = 48
+}
+
+TEST_CASE("a cell's shadow is as strong as the engine draws it", "[ui_layer]")
+{
+    // The thing, its shadow, an empty pixel and another away from the shadow.
+    const std::vector<uint8_t> at { 2, 1, 0, 0 };
+    std::vector<uint32_t> pixels(4 * 16, 0xFF000000u);
+    const auto set = [&](int x, uint32_t c) {
+        for (size_t y = 0; y < 4; y++)
+            std::fill_n(pixels.begin() + static_cast<ptrdiff_t>(y * 16 + static_cast<size_t>(x) * 4), 4, c);
+    };
+    set(2, 0u);
+    set(3, 0u);
+    pixels[4] = 0xFFC08040u; // the thing reaches over into the shadow's pixel
+    pixels[8] = 0xFF000000u; // and the shadow into the empty one
+
+    const auto half = platform::ui_layer::WithShadow(pixels.data(), 4, 1, at, 0xFF000000u, 128);
+    CHECK(half[0] == 0xFF000000u); // black, but the thing's
+    CHECK(half[4] == 0xFFC08040u);
+    CHECK(half[5] == 0x80000000u);
+    CHECK(half[8] == 0x80000000u);
+    CHECK(half[9] == 0u);
+    CHECK(half[12] == 0u);
+
+    const auto none = platform::ui_layer::WithShadow(pixels.data(), 4, 1, at, 0xFF000000u, 0);
+    CHECK(none[0] == 0xFF000000u);
+    CHECK(none[4] == 0xFFC08040u);
+    CHECK(none[5] == 0u);
+    CHECK(none[8] == 0u);
+}
+
+TEST_CASE("changes one at a time give the picture made at once", "[ui_layer]")
+{
+    for (const float scale : { 1.8f, 2.0f, 2.4f, 3.0f }) {
+        ui_layer::Layer steps;
+        ui_layer::Layer once;
+        Screen a(scale);
+        Screen b(scale);
+        uint32_t seed = 5;
+        const auto next = [&seed](uint32_t below) {
+            seed = seed * 1664525u + 1013904223u;
+            return static_cast<LONG>((seed >> 8) % below);
+        };
+        const text::Overlay* o = nullptr;
+        for (int i = 0; i < 40; i++) {
+            const LONG x = next(kW - 20);
+            const LONG y = next(kH - 10);
+            const RECT r = { x, y, x + 1 + next(19), y + 1 + next(9) };
+            const uint32_t fine = static_cast<uint32_t>(next(0x1000000));
+            if (i % 5 == 4) {
+                a.Fill(r, fine);
+                b.Fill(r, fine);
+            } else {
+                Put(steps, a, r, fine, fine ^ 0x010101u);
+                Put(once, b, r, fine, fine ^ 0x010101u);
+            }
+            o = a.Compose(steps);
+        }
+        const text::Overlay* const whole = b.Compose(once);
+        REQUIRE((o != nullptr && whole != nullptr));
+        CHECK(o->pixels == whole->pixels);
+    }
+}
+
+TEST_CASE("an interface pack gives the pieces it has", "[ui_pack]")
+{
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / ("iwd2r_ui_pack_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(folder / "ui");
+
+    // Two pieces of 1x1 with one picture, one without, one that is damaged.
+    std::vector<unsigned char> raw = { 4 };
+    for (int row = 0; row < 4; row++) {
+        for (int i = 0; i < 16; i++)
+            raw.push_back(static_cast<unsigned char>(row == 0 ? 10 + i : 1)); // each row one more than the last
+    }
+    std::vector<unsigned char> packed(compressBound(static_cast<uLong>(raw.size())));
+    uLongf size = static_cast<uLongf>(packed.size());
+    REQUIRE(compress(packed.data(), &size, raw.data(), static_cast<uLong>(raw.size())) == Z_OK);
+    std::vector<unsigned char> file = { 'H', 'D', 'U', '1' };
+    U16(file, 4);
+    U16(file, 4);
+    U32(file, 0);
+    for (const uint32_t bytes : { static_cast<uint32_t>(size), 0u, static_cast<uint32_t>(size), 5u }) {
+        U16(file, 1);
+        U16(file, 1);
+        U32(file, 77);
+        U32(file, 12 + 4 * 16 + (bytes == 5 ? 1 : 0));
+        U32(file, bytes);
+    }
+    file.insert(file.end(), packed.begin(), packed.begin() + static_cast<ptrdiff_t>(size));
+    std::ofstream(folder / "ui" / "button.hdb", std::ios::binary).write(reinterpret_cast<const char*>(file.data()), static_cast<std::streamsize>(file.size()));
+
+    CHECK_FALSE(ui_pack::SetFolder((folder / "none").string()));
+    CHECK_FALSE(ui_pack::Available());
+    REQUIRE(ui_pack::SetFolder(folder.string()));
+    CHECK(ui_pack::Has(ui_pack::Kind::Cell, "BUTTON"));
+    CHECK_FALSE(ui_pack::Has(ui_pack::Kind::Mosaic, "BUTTON"));
+    ui_pack::Piece piece;
+    CHECK(ui_pack::Find(ui_pack::Kind::Cell, "Button", 0, &piece));
+    CHECK(piece.check == 77);
+    CHECK_FALSE(ui_pack::Find(ui_pack::Kind::Cell, "BUTTON", 1, &piece));
+    CHECK_FALSE(ui_pack::Find(ui_pack::Kind::Cell, "BUTTON", 4, &piece));
+
+    const auto picture = ui_pack::Load(ui_pack::Kind::Cell, "BUTTON", 0);
+    REQUIRE(picture != nullptr);
+    CHECK_FALSE(picture->opaque);
+    CHECK(picture->pixels.size() == 16);
+    CHECK(picture->pixels[0] == 0x0D0C0B0Au);
+    CHECK(picture->pixels[4] == 0x0E0D0C0Bu);
+    CHECK(ui_pack::Load(ui_pack::Kind::Cell, "BUTTON", 2) == picture);
+    CHECK(ui_pack::Reads() == 1);
+    CHECK(ui_pack::Load(ui_pack::Kind::Cell, "BUTTON", 3) == nullptr);
+
+    // As pack_ui.py's check of the same two pixels.
+    CHECK(ui_pack::Check({ 0u, 0xFF030201u }) == 0xD835D02Cu);
+    ui_pack::SetFolder("");
+    CHECK_FALSE(ui_pack::Available());
+    std::error_code ignored;
+    std::filesystem::remove_all(folder, ignored);
+}

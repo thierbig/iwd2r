@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -44,10 +45,12 @@ public:
     std::vector<stdfs::path> NamedGames() override { return named; }
     std::vector<stdfs::path> GameShelves() override { return shelves; }
     uint64_t FreeSpace(const stdfs::path&) override { return room; }
+    launcher::Http& Web() override { return *web; }
 
     std::vector<stdfs::path> named;
     std::vector<stdfs::path> shelves;
     uint64_t room = 100ull * 1000 * 1000 * 1000;
+    std::unique_ptr<launcher::Http> web = launcher::RealHttp();
 };
 
 }

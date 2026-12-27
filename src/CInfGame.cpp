@@ -58,7 +58,7 @@
 
 #include <optional>
 #ifdef IWD2R_IWD2EE
-#include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
 #endif
 
 #define FIFTY_THREE 53
@@ -3994,6 +3994,11 @@ void CInfGame::LoadKeymap()
 // 0x5A9A30
 void CInfGame::LoadKey(const CString& sKey, SHORT index)
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x5A98F0, "IEex_Gui_Patch.lua:1248", iwd2ee::ReadsNamedKey(sKey, &m_pKeymap[index], &m_pKeymapFlags[index]))) {
+        return;
+    }
+#endif
     INT nOffset = 0;
     if (sKey.GetLength() > 0) {
         if (sKey.Find("CTRL-") == 0
@@ -4025,6 +4030,12 @@ void CInfGame::SetKey(INT nIndex, BYTE nKey, BYTE nKeyFlag)
         m_pKeymap[nIndex] = nKey;
         m_pKeymapFlags[nIndex] = nKeyFlag;
 
+#ifdef IWD2R_IWD2EE
+        if (nIndex < FIFTY_THREE
+            && IWD2EE_SEAM_TEST(0x5A9B00, "IEex_Gui_Patch.lua:1249", iwd2ee::WritesNamedKey(off_8AFC50[nIndex], nKey, nKeyFlag))) {
+            return;
+        }
+#endif
         for (int sym = 0; sym < CINFGAME_SPECIAL_SYMBOLS; sym++) {
             if (byte_8ABA3C[sym] == nKey) {
                 nKey = byte_8ABA24[sym];
@@ -10034,8 +10045,10 @@ void CInfGame::ChangeBiography(BYTE nFixedPartyId, CString szBiography)
     // Refresh the biography edit popup when it is on top (panel id 12).
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE
         && g_pBaldurChitin->GetActiveEngine() == pScreen) {
-        CUIPanel* pPanel = pScreen->GetTopPopup();
-        if (pPanel != NULL && pPanel->m_nID == 12) {
+        // The exe calls GetTopPopup twice here (0x5C3A40 for the NULL
+        // check, 0x5C3A4B again for the m_nID read), not once into a local.
+        if (pScreen->GetTopPopup() != NULL
+            && pScreen->GetTopPopup()->m_nID == 12) {
             pScreen->GetManager()->GetPanel(12)->GetControl(0);
         }
     }
@@ -12538,7 +12551,7 @@ void CSpellResRefList::Load(const C2DArray& Table, const INT& nResRefColumn)
     // FIXME: Uses unsigned compare.
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23356
-    UTIL_ASSERT(nResRefColumn < Table.GetWidth());
+    UTIL_ASSERT(static_cast<UINT>(nResRefColumn) < static_cast<UINT>(Table.GetWidth()));
 
     if (m_pList != NULL) {
         delete[] m_pList;

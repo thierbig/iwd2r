@@ -46,6 +46,7 @@ namespace {
         std::vector<stdfs::path> NamedGames() override { return m_system.NamedGames(); }
         std::vector<stdfs::path> GameShelves() override { return m_system.GameShelves(); }
         uint64_t FreeSpace(const stdfs::path&) override { return m_room; }
+        Http& Web() override { return m_system.Web(); }
 
     private:
         System& m_system;
@@ -61,6 +62,15 @@ namespace {
             screen.height = std::atoi(text.c_str() + cross + 1);
         }
         return screen;
+    }
+
+    // Another place for a download, and the hash of what lies there.
+    void Redirect(const Json& json, Download& download)
+    {
+        download.url = json["url"].AsText(download.url);
+        download.file = json["file"].AsText(download.file);
+        download.size = static_cast<uint64_t>(json["size"].AsInt(static_cast<int64_t>(download.size)));
+        download.sha256 = json["sha256"].AsText(download.sha256);
     }
 
     class Run {
@@ -101,6 +111,18 @@ namespace {
             const std::string program = m_answers["program"].AsText();
             m_launcher.SetBundledProgram(program.empty() ? BundledProgram() : FromUtf8(program));
             m_launcher.SetDesktop(ScreenFrom(m_answers["screen"].AsText()));
+            const Json& test = m_answers["test"];
+            Iwd2eeSources sources = m_launcher.Sources();
+            Redirect(test["iwd2ee"], sources.mod);
+            Redirect(test["weidu"], sources.weidu);
+            sources.modContent = test["iwd2ee"]["content"].AsText(test.Find("iwd2ee") != nullptr ? "" : sources.modContent);
+            sources.weiduProgram = test["weidu"]["program"].AsText(sources.weiduProgram);
+            m_launcher.SetSources(sources);
+            const Json& from = test["releases"];
+            ReleaseSource releases = m_launcher.Releases();
+            releases.url = from["url"].AsText(releases.url);
+            releases.key = from["key"].AsText(releases.key);
+            m_launcher.SetReleases(releases);
             return result;
         }
 
@@ -109,8 +131,10 @@ namespace {
             const std::string game = m_answers["game"].AsText("auto");
             if (game != "auto")
                 return game;
-            if (!m_launcher.Source().empty())
-                return m_launcher.Source();
+            for (const Game copy : kGames) {
+                if (!m_launcher.Source(copy).empty())
+                    return m_launcher.Source(copy);
+            }
             const std::vector<stdfs::path> games = FindGames(m_system);
             // A clean one first.
             for (const bool clean : { true, false }) {
@@ -120,6 +144,19 @@ namespace {
                         return ToUtf8(path);
                 }
             }
+            return {};
+        }
+
+        // The games "play" names: what to install, repair or start.
+        Result Games(std::vector<Game>& games) const
+        {
+            const std::string play = m_answers["play"].AsText("vanilla");
+            if (play == "vanilla" || play == "both")
+                games.push_back(Game::Vanilla);
+            if (play == "iwd2ee" || play == "both")
+                games.push_back(Game::Iwd2ee);
+            if (games.empty())
+                return { Code::BadAnswers, "\"play\" is \"vanilla\", \"iwd2ee\" or \"both\", not \"" + play + "\"." };
             return {};
         }
 
@@ -137,35 +174,38 @@ namespace {
             }
             if (const Result result = Opened(); !result.Good())
                 return result;
-            if (step == "install")
-                return Install();
+            if (step == "install" || step == "repair" || step == "play") {
+                std::vector<Game> games;
+                if (const Result result = Games(games); !result.Good())
+                    return result;
+                for (const Game game : games) {
+                    const Result result = step == "install" ? Install(game) : step == "repair" ? Repair(game)
+                                                                                               : Play(game);
+                    if (!result.Good())
+                        return result;
+                }
+                return step == "repair" ? m_launcher.CheckProgram(m_job) : Result();
+            }
+            if (step == "parts") {
+                std::vector<PartName> names;
+                const Result result = m_launcher.PartNames(m_job, names);
+                for (const PartName& part : names)
+                    Say("part: " + std::to_string(part.number) + " " + part.name + (part.group.empty() ? std::string() : " (" + part.group + ")"));
+                return result;
+            }
             if (step == "settings") {
                 Settings settings = m_launcher.CurrentSettings();
                 settings.FromJson(m_answers["settings"]);
                 return m_launcher.SaveSettings(settings);
             }
-            if (step == "repair") {
-                RepairReport report;
-                const Result result = m_launcher.Repair(m_job, report);
-                Say("checked: " + std::to_string(report.checked) + " files");
-                for (const std::string& name : report.repaired)
-                    Say("repaired: " + name);
-                for (const std::string& name : report.lost)
-                    Say("lost: " + name);
-                return result;
-            }
-            if (step == "play") {
-                const Result result = m_launcher.Play(m_job);
-                const LastRun& run = m_launcher.Last();
-                Say("exit: " + std::to_string(run.exitCode) + (run.crashed ? " crashed " + run.how : std::string()));
-                Say("log: " + run.log);
-                // A crash is an answer here, not a reason to leave the report out.
-                if (run.crashed && m_answers["save_report"].AsBool()) {
-                    std::string path;
-                    if (const Result saved = m_launcher.SaveReport(path); !saved.Good())
-                        return saved;
-                    Say("report: " + path);
-                }
+            if (step == "look" || step == "update")
+                return Update(step == "update");
+            if (step == "switch") {
+                const bool warn = m_launcher.SavesMayNotLoad();
+                const Result result = m_launcher.SwitchVersion(m_job);
+                if (warn && result.Good())
+                    Say("note: saves made with the newer version may not load in this one");
+                SayVersion();
                 return result;
             }
             if (step == "report") {
@@ -178,23 +218,81 @@ namespace {
             return { Code::BadAnswers, "Unknown step \"" + step + "\"." };
         }
 
-        Result Install()
+        void SayVersion() const
         {
-            const std::string play = m_answers["play"].AsText("vanilla");
-            if (play != "vanilla")
-                return { Code::BadAnswers, "Only \"vanilla\" can be installed yet, not \"" + play + "\"." };
+            const std::optional<InstalledVersion> played = m_launcher.PlayedVersion();
+            const std::optional<InstalledVersion> other = m_launcher.OtherVersion();
+            Say("version: " + (played ? played->version.Text() : std::string("none")) + (other ? ", also there: " + other->version.Text() : std::string()));
+        }
+
+        // Nothing newer is a good answer.
+        Result Update(bool install)
+        {
+            Release release;
+            Result result = m_launcher.LookForUpdate(m_job, release);
+            if (result.Good()) {
+                Say("update: " + release.version.Text());
+                for (const std::string& note : release.notes)
+                    Say("note: " + note);
+                if (install)
+                    result = m_launcher.Update(release, m_job);
+            } else if (result.code == Code::NoUpdate) {
+                Say("update: none. " + result.message);
+                result = {};
+            }
+            SayVersion();
+            return result;
+        }
+
+        Result Install(Game game)
+        {
             InstallRequest request;
+            request.game = game;
             request.source = Source();
             if (request.source.empty())
                 return { Code::NotAGame, "No Icewind Dale II was found on this computer. Name its folder in \"game\"." };
             request.withSaves = m_answers["bring_saves"].AsBool();
             request.allowMods = m_answers["allow_mods"].AsBool();
+            request.again = m_answers["again"].AsBool();
+            for (const Json& part : m_answers["parts"].Items())
+                request.parts.push_back(static_cast<int>(part.AsInt(-1)));
             request.settings = m_launcher.CurrentSettings();
             request.settings.FromJson(m_answers["settings"]);
             request.keepPause = m_answers["settings"].Find("auto_pause") == nullptr;
             const Result result = m_launcher.Install(request, m_job);
             if (result.Good())
-                Say("installed: " + ToUtf8(m_launcher.GameFolder()));
+                Say("installed: " + ToUtf8(m_launcher.GameFolder(game)));
+            return result;
+        }
+
+        Result Repair(Game game)
+        {
+            RepairReport report;
+            const Result result = m_launcher.Repair(m_job, report, game);
+            Say("checked: " + std::to_string(report.checked) + " files");
+            for (const std::string& name : report.repaired)
+                Say("repaired: " + name);
+            for (const std::string& name : report.lost)
+                Say("lost: " + name);
+            return result;
+        }
+
+        Result Play(Game game)
+        {
+            const std::string before = m_launcher.Last().started;
+            const Result result = m_launcher.Play(m_job, game);
+            const LastRun& run = m_launcher.Last();
+            if (run.started == before)
+                return result; // it didn't start
+            Say("exit: " + std::to_string(run.exitCode) + (run.crashed ? " crashed " + run.how : std::string()));
+            Say("log: " + run.log);
+            // A crash is an answer here, not a reason to leave the report out.
+            if (run.crashed && m_answers["save_report"].AsBool()) {
+                std::string path;
+                if (const Result saved = m_launcher.SaveReport(path); !saved.Good())
+                    return saved;
+                Say("report: " + path);
+            }
             return result;
         }
 
@@ -202,12 +300,13 @@ namespace {
         void Tell(const Progress& progress)
         {
             const int tenth = progress.total == 0 ? 0 : static_cast<int>(progress.done * 10 / progress.total);
-            if (progress.doing != m_doing || tenth != m_tenth) {
+            if (progress.doing != m_doing || tenth != m_tenth || (!progress.bytes && progress.file != m_file)) {
                 m_doing = progress.doing;
                 m_tenth = tenth;
-                Say("progress: " + progress.doing + (progress.total == 0 ? std::string() : " " + std::to_string(tenth * 10) + "% of " + SizeText(progress.total)));
+                m_file = progress.file;
+                Say("progress: " + progress.doing + (progress.total == 0 ? std::string() : " " + std::to_string(tenth * 10) + "%" + (progress.bytes ? " of " + SizeText(progress.total) : std::string())) + (progress.bytes || progress.file.empty() ? std::string() : ", " + progress.file));
             }
-            if (m_stopAfter >= 0 && progress.total > 0 && progress.done >= static_cast<uint64_t>(m_stopAfter))
+            if (m_stopAfter >= 0 && progress.bytes && progress.total > 0 && progress.done >= static_cast<uint64_t>(m_stopAfter))
                 m_job.Stop();
         }
 
@@ -218,6 +317,7 @@ namespace {
         bool m_open = false;
         int64_t m_stopAfter = -1;
         std::string m_doing;
+        std::string m_file;
         int m_tenth = -1;
     };
 

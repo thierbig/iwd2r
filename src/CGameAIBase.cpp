@@ -43,7 +43,7 @@
 #include "msvc_atol.h"
 #include "render/world_zoom.h"
 #ifdef IWD2R_IWD2EE
-#include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
 #endif
 
 // 0x8485C4
@@ -348,6 +348,13 @@ SHORT CGameAIBase::ExecuteAction()
         // BreakInstants.
         SetCurrAction(GetNextAction(m_aiAction));
     }
+
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x44DC87, "IEex_Action_Patch.lua:44", iwd2ee::NamesCutSceneSkip(m_curAction) || iwd2ee::RunsLuaAction(this))) {
+        returnValue = ACTION_DONE;
+        goto done;
+    }
+#endif
 
     switch (m_curAction.m_actionID) {
     case 0:
@@ -7156,6 +7163,12 @@ BOOL CGameAIBase::EvaluateStatusTrigger(const CAITrigger& trigger)
     CString sName;
     CString sString;
     CString sUnused;
+
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x453933, "IEex_Trigger_Patch.lua:41", iwd2ee::AsksLuaTrigger(this, trigger, &bResult))) {
+        return bResult;
+    }
+#endif
 
     switch (triggerCopy.m_triggerID) {
     case 0x4023:

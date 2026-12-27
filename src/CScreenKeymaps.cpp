@@ -8,9 +8,12 @@
 #include "CUIControlTextDisplay.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeUi.h"
+#endif
 
 // 0x8B3FE0
-INT CScreenKeymaps::dword_8B3FE0[CSCREENKEYMAPS_PAGES][CSCREENKEYMAPS_PER_PAGE] = {
+INT CScreenKeymaps::dword_8B3FE0[CSCREENKEYMAPS_PAGE_TABLES][CSCREENKEYMAPS_PER_PAGE] = {
     {
         -1,
         0,
@@ -76,7 +79,7 @@ INT CScreenKeymaps::dword_8B3FE0[CSCREENKEYMAPS_PAGES][CSCREENKEYMAPS_PER_PAGE] 
 };
 
 // 0x8B40D0
-STRREF CScreenKeymaps::dword_8B40D0[CSCREENKEYMAPS_PAGES][CSCREENKEYMAPS_PER_PAGE] = {
+STRREF CScreenKeymaps::dword_8B40D0[CSCREENKEYMAPS_PAGE_TABLES][CSCREENKEYMAPS_PER_PAGE] = {
     {
         33478,
         16307,
@@ -557,6 +560,12 @@ void CScreenKeymaps::HandleKeyDown(BYTE nKey)
         return;
     }
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x639160, "IEex_Gui_Patch.lua:1251", iwd2ee::AssignsKey(this, nKey))) {
+        return;
+    }
+#endif
+
     if (nKey == VK_DELETE || nKey == VK_BACK) {
         nKey = 0;
     } else if ((nKey >= 'A' && nKey <= 'Z') || (nKey >= '0' && nKey <= '9')) {
@@ -702,6 +711,11 @@ void CScreenKeymaps::TimerSynchronousUpdate()
 // 0x639A50
 void CScreenKeymaps::UpdateMainPanel()
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x639A50, "IEex_Gui_Patch.lua:1258", iwd2ee::ShowsKeys(this))) {
+        return;
+    }
+#endif
     CUIPanel* pPanel = m_cUIManager.GetPanel(0);
 
     CUIControlLabel* pPageLabel = static_cast<CUIControlLabel*>(pPanel->GetControl(0x10000001));
@@ -762,6 +776,9 @@ void CScreenKeymaps::StartKeymaps()
         // NOTE: Uninline.
         m_pKeymapFlags[index] = g_pBaldurChitin->GetObjectGame()->GetKeymapFlag(index);
     }
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x639DC0, "IEex_Gui_Patch.lua:1250", iwd2ee::StartsKeyScreen(this));
+#endif
 }
 
 // 0x639E70
@@ -999,6 +1016,11 @@ void CScreenKeymaps::ResetErrorPanel(CUIPanel* pPanel)
 // NOTE: Inlined.
 void CScreenKeymaps::OnPageButtonClick(INT nButton)
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x63ACA0, "IEex_Gui_Patch.lua:1259", iwd2ee::TurnsKeyPage(this, nButton))) {
+        return;
+    }
+#endif
     m_nPage += nButton != 0 ? 1 : -1;
     if (m_nPage < 0) {
         m_nPage = 0;
@@ -1013,6 +1035,11 @@ void CScreenKeymaps::OnPageButtonClick(INT nButton)
 // NOTE: Inlined.
 void CScreenKeymaps::OnDefaultButtonClick()
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x63ACA0, "IEex_Gui_Patch.lua:1259", iwd2ee::AssignsPreset(this))) {
+        return;
+    }
+#endif
     if (m_nSelectedKeymapIndex >= 0) {
         BYTE nKey = g_pBaldurChitin->GetObjectGame()->sub_5A9830(CScreenKeymaps::dword_8B3FE0[m_nPage][m_nSelectedKeymapIndex]);
         if (nKey != 0) {
@@ -1045,6 +1072,9 @@ void CScreenKeymaps::OnDoneButtonClick()
             m_pKeymap[index],
             m_pKeymapFlags[index]);
     }
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x63ACA0, "IEex_Gui_Patch.lua:1259", iwd2ee::SavesKeys());
+#endif
 }
 
 // NOTE: Inlined.
@@ -1090,6 +1120,9 @@ void CScreenKeymaps::OnErrorButtonClick(INT nButton)
                 }
             }
 
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x63A480, "IEex_Gui_Patch.lua:1253", iwd2ee::DropsConflict(this));
+#endif
             SetKeymap(m_nPage, m_nSelectedKeymapIndex, m_nConflictKey, m_nConflictKeyFlag);
 
             UpdateMainPanel();
@@ -1113,6 +1146,9 @@ void CScreenKeymaps::OnErrorButtonClick(INT nButton)
             for (index = 0; index < CINFGAME_KEYMAP_SIZE; index++) {
                 m_pKeymap[index] = g_pBaldurChitin->GetObjectGame()->sub_5A9830(index);
             }
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x63A480, "IEex_Gui_Patch.lua:1253", iwd2ee::StagesPresets());
+#endif
 
             UpdateMainPanel();
             break;
@@ -1214,6 +1250,11 @@ void CScreenKeymaps::sub_63A7A0(CPoint pt)
 // 0x63A910
 void CScreenKeymaps::SetKeymap(INT nPage, INT nIndex, BYTE nKey, BYTE nKeyFlag)
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x63A910, "IEex_Gui_Patch.lua:1255", iwd2ee::SetsKey(this, nPage, nIndex, nKey, nKeyFlag))) {
+        return;
+    }
+#endif
     CUIPanel* pPanel = m_cUIManager.GetPanel(0);
     CString sKey;
 
@@ -1236,6 +1277,11 @@ void CScreenKeymaps::SetKeymap(INT nPage, INT nIndex, BYTE nKey, BYTE nKeyFlag)
 // 0x63AA60
 void CScreenKeymaps::SelectKeymap(INT nIndex)
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x63AA60, "IEex_Gui_Patch.lua:1254", iwd2ee::SelectsKey(this, nIndex))) {
+        return;
+    }
+#endif
     if (m_nSelectedKeymapIndex >= 0) {
         SetKeymap(m_nPage,
             m_nSelectedKeymapIndex,

@@ -28,6 +28,12 @@ bool FunctionReady(const std::string& name, const char* opcode);
 extern thread_local bool t_originalUsable;
 // The same for the four feat functions.
 extern thread_local bool t_originalFeat;
+// For tests: whether the condition, in a dialog's words, holds for the object
+// ("true", "false" or, with false returned, what is wrong with it).
+bool ConditionHolds(LONG nObject, const std::string& condition, std::string* answer);
+// For tests: the object does what a dialog's reply with these actions makes
+// it do.
+bool GiveActions(LONG nObject, const std::string& actions, std::string* answer);
 // Writes every creature of the visible area and the party to a JSON file:
 // the plain values of CGameSprite and its stats under their C++ names, and
 // its two effect lists (engine_dump.cpp). It reads the engine's memory, not

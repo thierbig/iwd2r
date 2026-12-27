@@ -106,6 +106,10 @@ namespace {
         }
 
         uint64_t FreeSpace(const stdfs::path& folder) override;
+        Http& Web() override { return *m_web; }
+
+    private:
+        std::unique_ptr<Http> m_web = RealHttp();
     };
 
 #else
@@ -131,6 +135,10 @@ namespace {
         }
 
         uint64_t FreeSpace(const stdfs::path& folder) override;
+        Http& Web() override { return *m_web; }
+
+    private:
+        std::unique_ptr<Http> m_web = RealHttp();
     };
 
 #endif

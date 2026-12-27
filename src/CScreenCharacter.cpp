@@ -26,6 +26,7 @@
 #include "path_hook.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
 #endif
 
 #include <cstdio>
@@ -528,6 +529,9 @@ void CScreenCharacter::EngineGameInit()
         m_cUIManager.AddPanel(&(g_pBaldurChitin->m_aBorderPanels[side]));
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x5D6D41, "IEex_Key_State.lua:1723", iwd2ee::AddReformButton(this));
+#endif
     m_nSelectedCharacter = 0;
     m_pCurrentScrollBar = NULL;
     m_pScripts = NULL;
@@ -1322,6 +1326,9 @@ void CScreenCharacter::LevelUpStartAbilities(CGameSprite* pSprite)
     oldDStats = DStats;
 
     ruleTables.GetNextLevel(m_nClass, DStats, pSprite);
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x5D8F22, "IEex_Key_State.lua:1055", iwd2ee::TakeChosenLevels(m_nClass, oldDStats, DStats));
+#endif
 
     INT nNewFortitude = ruleTables.GetSavingThrow(pSprite->m_startTypeAI, DStats, BStats.m_CONBase, CRuleTables::FORTITUDE);
     INT nNewReflex = ruleTables.GetSavingThrow(pSprite->m_startTypeAI, DStats, BStats.m_DEXBase, CRuleTables::REFLEX);
@@ -1633,6 +1640,9 @@ void CScreenCharacter::ResetClassSelectionPanel(CUIPanel* pPanel, CGameSprite* p
 
     pSprite->SetAIType(typeAI, TRUE, TRUE);
     m_nClass = 0;
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x5DA1C6, "IEex_Key_State.lua:1074", iwd2ee::ResetLevelChoice());
+#endif
 
     UpdateHelp(pPanel->m_nID, 13, 17242);
 }
@@ -2835,6 +2845,9 @@ void CScreenCharacter::UpdateMainPanel(BOOL bCharacterChanged)
         pButton->SetEnabled(CanLevelUp(pSprite)
             && (DStats.m_generalState & STATE_DEAD) == 0);
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x5DC900, "IEex_Gui_State.lua:2372", iwd2ee::UpdateReformButton(pPanel, nCharacterId));
+#endif
         pGame->GetObjectArray()->ReleaseShare(nCharacterId,
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
@@ -7669,6 +7682,9 @@ void CScreenCharacter::UpdateClassSelectionPanel(CGameSprite* pSprite)
         INT nChange = 0;
         if (m_nClass == nClass) {
             nChange = DStats.m_nLevel - m_pTempDerivedStats->m_nLevel;
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x5E8C57, "IEex_Key_State.lua:1055", nChange = iwd2ee::LevelsTaken(nChange));
+#endif
             pButton->SetSelected(TRUE);
         } else {
             pButton->SetSelected(FALSE);
@@ -9713,6 +9729,9 @@ void CUIControlButtonCharacterClassSelection::OnLButtonClick(CPoint pt)
         CAIObjectType typeAI(pSprite->m_startTypeAI);
         typeAI.AddClass(pCharacter->m_nClass);
         pSprite->SetAIType(typeAI, TRUE, TRUE);
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x5EB80B, "IEex_Key_State.lua:1049", iwd2ee::OnLevelUpClassClick(pCharacter->m_nClass, pSprite));
+#endif
 
         pCharacter->UpdateHelp(m_pPanel->m_nID, 13, strDescription);
         pCharacter->UpdatePopupPanel(m_pPanel->m_nID, pSprite);

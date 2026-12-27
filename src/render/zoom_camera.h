@@ -54,10 +54,11 @@ inline double About(const Axis& a, double plain, double from, double to, double 
     return plain + (point - a.middle) * (1 / from - 1 / to);
 }
 
-// The zoom at which the whole map is in the view, never above 1.
-inline double WholeMap(const Axis& x, const Axis& y)
+// The least zoom at which the map still fills the view both ways, never above
+// 1: a map smaller than the view at 1 is not zoomed out at all.
+inline double FullView(const Axis& x, const Axis& y)
 {
-    return std::min(1.0, std::min(x.view / x.area, y.view / y.area));
+    return std::min(1.0, std::max(x.view / x.area, y.view / y.area));
 }
 
 constexpr double kNotch = 1.12;

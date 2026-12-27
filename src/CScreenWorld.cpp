@@ -25,6 +25,7 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #include "CVidInf.h"
+#include "Iwd2eeUi.h"
 #include "ScreenLayout.h"
 #include "render/panel_cover.h"
 #include "render/world_zoom.h"
@@ -523,6 +524,10 @@ void CScreenWorld::EngineGameInit()
     m_pActiveDialogDisplay = NULL;
     m_pActiveChatDisplay = NULL;
     m_bCheatKeysEnabled = 0;
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x686EAC, "IEex_Core_Patch.lua:957", m_bCheatKeysEnabled = iwd2ee::CheatKeysOn());
+    IWD2EE_SEAM(0x686EAC, "IEex_Key_State.lua:1667", iwd2ee::ForgetCutScene());
+#endif
     field_F37 = 0;
     field_15A = 1;
     m_newViewSize.left = 0;
@@ -608,6 +613,11 @@ void CScreenWorld::EngineGameInit()
         }
     }
     m_deathSoundList.RemoveAll();
+
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x6872AD, "IEex_Gui_Patch.lua:71", iwd2ee::OnWorldPanelsMade(this));
+    IWD2EE_SEAM(0x6872AD, "IEex_Gui_State.lua:3307", iwd2ee::AddSpellInfoPanel(this));
+#endif
 }
 
 // 0x6872D0
@@ -648,9 +658,18 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                 continue;
             }
 
+#ifdef IWD2R_IWD2EE
+            if (IWD2EE_SEAM_TEST(0x687434, "IEex_Key_State.lua:1668", iwd2ee::SkipsCutScene(nKey))) {
+                continue;
+            }
+            IWD2EE_SEAM(0x687434, "IEex_Gui_Patch.lua:567", if (iwd2ee::ContinuesDialog(this, nKey)) nKey = VK_RETURN);
+#endif
             if (nKey == VK_RETURN) {
                 CUIControlButton* pButton = static_cast<CUIControlButton*>(m_cUIManager.GetPanel(9)->GetControl(0));
                 if (pButton->m_bActive) {
+#ifdef IWD2R_IWD2EE
+                    IWD2EE_SEAM(0x687462, "IEex_Gui_Patch.lua:556", iwd2ee::SkipDialogDelay(field_11BA));
+#endif
                     if (GetTickCount() > field_11BA + 600) {
                         pButton->OnLButtonClick(CPoint(0, 0));
                         field_11BA = GetTickCount();
@@ -699,6 +718,9 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
 
                 for (SHORT nReply = 0; nReply < nReplies; nReply++) {
                     if (pEntry->GetAt(nReply)->m_displayListId == nNumber) {
+#ifdef IWD2R_IWD2EE
+                        IWD2EE_SEAM(0x6875FE, "IEex_Gui_Patch.lua:555", iwd2ee::SkipDialogDelay(field_11BA));
+#endif
                         if (GetTickCount() > field_11BA + 600) {
                             g_pBaldurChitin->m_pEngineWorld->m_internalLoadedDialog.m_responseMarker = nReply;
                             field_11BA = GetTickCount();
@@ -1313,11 +1335,21 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
         CGameSprite* pSprite;
         BYTE nButtonId;
 
-        switch (nKey) {
+        BYTE nFixedKey = nKey;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x687809, "IEex_Gui_State.lua:4083", iwd2ee::OnWorldKey(this, nKey));
+        IWD2EE_SEAM(0x687829, "IEex_Key_Patch.lua:379", if (iwd2ee::IsScrollKey(nKey)) nFixedKey = 0);
+#endif
+        switch (nFixedKey) {
         case VK_SNAPSHOT:
             g_pBaldurChitin->GetCurrentVideoMode()->PrintScreen();
             break;
         case VK_ESCAPE:
+#ifdef IWD2R_IWD2EE
+            if (IWD2EE_SEAM_TEST(0x68785E, "IEex_Gui_Patch.lua:818", iwd2ee::CloseSpellInfo(this))) {
+                break;
+            }
+#endif
             if (field_EA4 == -1) {
                 if (pGame->m_nState != 0) {
                     pGame->m_nState = 0;
@@ -1846,6 +1878,9 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                 if (g_pBaldurChitin->field_4A24
                     && !m_cUIManager.m_bHidden
                     && !m_cUIManager.GetPanel(8)->m_bActive) {
+#ifdef IWD2R_IWD2EE
+                    IWD2EE_SEAM(0x68898E, "IEex_Gui_State.lua:1020", iwd2ee::OnWorldPanelsChange(this));
+#endif
                     CRect rViewSize;
                     if (m_waitingOnResize) {
                         rViewSize = m_newViewSize;
@@ -2308,6 +2343,12 @@ void CScreenWorld::AsynchronousUpdate(BOOL bActiveEngine)
         pGame->DestroyGame(TRUE, FALSE);
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x68C3D0, "IEex_Gui_State.lua:2660", iwd2ee::OnWorldScreenTick(this));
+    IWD2EE_SEAM(0x68C3D0, "IEex_Gui_State.lua:1373", iwd2ee::CheckSpellInfo(this));
+    IWD2EE_SEAM(0x68C3D0, "IEex_UncapFPS.lua:123", iwd2ee::AskMiddleButton());
+    IWD2EE_SEAM(0x68C3D0, "IEex_UncapFPS.lua:26", iwd2ee::AskScrollKeys(this));
+#endif
     if (pGame->m_bGameLoaded) {
         if (pGame->GetWorldTimer()->m_active
             && field_EA4 != 0
@@ -2976,6 +3017,10 @@ void CScreenWorld::TimerSynchronousUpdate()
             }
         }
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x68DEC0, "IEex_Gui_State.lua:2660", iwd2ee::OnWorldScreenDraw(this));
+        IWD2EE_SEAM(0x68DEC0, "IEex_Gui_State.lua:1373", iwd2ee::PlaceSpellInfo(this));
+#endif
         m_cUIManager.Render();
 
         CGameArea* pArea = pGame->GetVisibleArea();
@@ -2991,6 +3036,9 @@ void CScreenWorld::TimerSynchronousUpdate()
             pVidMode->DisableScissoring();
         }
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x68DFB6, "IEex_Gui_State.lua:1373", iwd2ee::DrawSpellInfo(this));
+#endif
         pVidMode->Flip(TRUE);
     }
 }
@@ -6388,6 +6436,9 @@ BOOL CUIControlButtonWorldContainerSlot::Render(BOOL bForce)
                             CVidCell cTint(cStateOverlay, bDoubleSize);
                             cTint.Render(0, pos.x, pos.y, rClip, NULL, 0, 2, 0xC0);
                         }
+#ifdef IWD2R_IWD2EE
+                        IWD2EE_SEAM(0x696623, "IEex_Gui_Patch.lua:1199", if (nUsable == 1) iwd2ee::TintLearnableScroll(pLooter, pItem, pos.x, pos.y, rClip, bDoubleSize));
+#endif
 
                         pGame->GetObjectArray()->ReleaseShare(nLooterId,
                             CGameObjectArray::THREAD_ASYNCH,
@@ -6430,6 +6481,9 @@ void CUIControlButtonDialog::OnLButtonClick(CPoint pt)
     // __LINE__: 10842
     UTIL_ASSERT(pWorld != NULL);
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x6968D7, "IEex_Gui_Patch.lua:557", iwd2ee::SkipDialogDelay(pWorld->field_11BA));
+#endif
     if (GetTickCount() > pWorld->field_11BA + 600) {
         pWorld->field_1150 = 1;
         if (!pWorld->field_10B4) {

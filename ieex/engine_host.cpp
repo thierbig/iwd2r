@@ -20,6 +20,7 @@
 #include <SDL3/SDL_filesystem.h>
 
 #include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
 
 #include "C2DArray.h"
 #include "CAIAction.h"
@@ -713,7 +714,11 @@ namespace {
     // IWD2R_IWD2EE_EVAL names a text file of lines `CHECKPOINT EXPRESSION`:
     // when a scenario (IWD2R_SCRIPT) reaches that checkpoint, the
     // expression is evaluated in the sync state (after `@async ` in the
-    // async one) and printed. tools/iwd2ee_boot.py uses it.
+    // async one) and printed. tools/iwd2ee_boot.py uses it. A line
+    // `CHECKPOINT @holds OBJECT ;; CONDITION` asks the engine whether the
+    // condition, written as in a dialog, holds for the object whose number
+    // the expression OBJECT is; `@does OBJECT ;; ACTIONS` gives the object
+    // these actions as a dialog's reply does.
     std::vector<std::pair<std::string, std::string>> g_evals;
 
     void ReadEvals()
@@ -762,7 +767,16 @@ namespace {
                 state = 1;
             }
             std::string value;
-            const bool ok = g_runtime->eval(state, expr, &value);
+            bool ok = false;
+            const bool asks = expr.rfind("@holds ", 0) == 0;
+            const auto split = expr.find(" ;; ");
+            if ((asks || expr.rfind("@does ", 0) == 0) && split != std::string::npos) {
+                const auto start = expr.find(' ') + 1;
+                ok = g_runtime->eval(1, expr.substr(start, split - start), &value)
+                    && (asks ? ConditionHolds : GiveActions)(std::atoi(value.c_str()), expr.substr(split + 4), &value);
+            } else {
+                ok = g_runtime->eval(state, expr, &value);
+            }
             evaluated = true;
             std::printf("iwd2ee-eval: %s: %s %s %s\n", name.c_str(), e.second.c_str(), ok ? "=" : "ERROR", value.c_str());
         }
@@ -897,6 +911,9 @@ void OnInitDone()
 {
     g_runtime->call_global(0, "IEex_Extern_Stage2Startup", {});
     ReadInstallOptions();
+    // The texts the installer added to dialog.tlk.
+    const auto text = [](const char* name) { return static_cast<STRREF>(InstalledNumber("IEex_TRA.LUA", name, -1)); };
+    ReadUiOptions(text);
 }
 
 // On vanilla the async state loads its files on the game thread while the

@@ -25,6 +25,7 @@ public:
     enum class Page { Looking, // for the player's game
         Game, // question 1
         Play, // question 2
+        Parts, // of IWD2EE, from question 2
         Pack, // question 3
         Copying,
         Paused, // the copy was stopped or failed
@@ -32,6 +33,8 @@ public:
         Settings,
         Repairing,
         Repaired,
+        Updating,
+        Switching, // to the other version: asks first
         Running, // the game
         Closed }; // nothing works, only Quit
 
@@ -49,6 +52,14 @@ public:
     // Something moves on the page, so it needs new frames without input.
     bool Moving() const { return m_worker.Running(); }
 
+    // What is known about newer versions.
+    enum class Updates { None, // there is no release yet
+        Off, // the player doesn't want the look
+        Looking,
+        Current,
+        Ready,
+        Trouble };
+
     struct Found {
         std::string folder;
         GameReport report;
@@ -56,6 +67,14 @@ public:
 
     // What the pages show.
     Page m_page = Page::Looking;
+    bool m_ready[2] = { false, false }; // by Game: installed
+    bool m_unfinished = false; // IWD2EE's copy
+    bool m_canIwd2ee = false; // this iwd2r plays IWD2EE
+    bool m_want[2] = { true, false }; // by Game: to install
+    bool m_adding = false; // from Home: only what is wanted, no other question
+    bool m_again = false; // IWD2EE anew, over a finished one
+    std::vector<int> m_parts = RecommendedParts();
+    std::vector<PartName> m_names; // of the parts, once they are fetched
     std::vector<Found> m_games;
     int m_chosen = -1;
     bool m_withSaves = false;
@@ -70,28 +89,47 @@ public:
     std::string m_report; // the saved crash report
     bool m_crashed = false;
     std::string m_version;
+    Updates m_updates = Updates::None;
+    std::string m_updateWords; // the trouble with it, small print
+    Release m_release; // the one that is ready
+    std::string m_otherVersion; // the one to go back or forward to; empty for none
+    bool m_otherOlder = false;
+    bool m_savesMayNotLoad = false; // in that one
     RepairReport m_repair;
     Result m_repairResult;
+    bool m_brokenIwd2ee = false; // only its installer can mend it
+    bool m_brokenProgram = false; // an update can
 
 private:
     void DrawLooking();
     void DrawGame();
     void DrawPlay();
+    void DrawParts();
     void DrawPack();
+    void DrawCredit(bool sizes);
     void DrawCopying();
     void DrawPaused();
     void DrawHome();
     void DrawSettings();
     void DrawRepairing();
     void DrawRepaired();
+    void DrawUpdates();
+    void DrawUpdating();
+    void DrawSwitching();
     void DrawRunning();
     void DrawClosed();
 
     void Look();
     void AddGame(const std::string& folder);
     void Install();
-    void PlayGame();
+    void PlayGame(Game game);
+    void AddGameCopy(Game game, bool again);
+    void ChooseParts();
+    void NoteState();
     void Repair();
+    void LookForUpdate();
+    void Update();
+    void SwitchVersion();
     void ChangeRoot(const std::string& folder);
     void OpenRoot(const stdfs::path& root);
     void AfterOpen();
@@ -105,6 +143,9 @@ private:
 
     System& m_system;
     std::unique_ptr<Launcher> m_launcher;
+    // Looks for a newer version while everything else goes on. After the
+    // launcher, which it uses.
+    Worker m_looker;
     ScreenSize m_desktop;
     SDL_Window* m_window = nullptr;
     Worker m_worker;
@@ -117,6 +158,8 @@ private:
     std::string m_packTrouble;
     std::string m_newRoot;
     bool m_changingRoot = false;
+    std::string m_partsTrouble;
+    Game m_running = Game::Vanilla;
 
     // Folders picked in the system's dialog, which may answer from another
     // thread, and after this object is gone.

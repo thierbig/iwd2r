@@ -196,6 +196,17 @@ struct WorldPanels {
 };
 WorldPanels CurrentWorldPanels();
 
+// A panel that floats over the world screen's view, in the frame (an empty
+// rectangle: none, as in the original). It counts as one of the panels for
+// what asks IsOnWorldPanels, nothing of the world shows over it, and it is as
+// large as they are, or smaller where it would not fit above them. The game's
+// drawing thread sets it before it draws the world.
+void SetFloatingPanel(const RECT& panel);
+RECT FloatingPanel();
+// Its region over those of RegionsFor, for a world viewport whose bottom edge
+// is viewportBottom. wholeScale: only at a whole number of output pixels.
+platform::compose::Region FloatingRegion(const ScreenLayout& layout, const RECT& panel, int viewportBottom, SIZE window, bool wholeScale);
+
 // Which kind of screen the engine shows: the world screen, whose UI manager
 // is initialised with field_4A2C ("world UI drawn double size"; GUIW08 or
 // GUIW10, the panels along the bottom edge and the area behind them), or a
