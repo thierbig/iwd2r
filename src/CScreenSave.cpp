@@ -1083,7 +1083,7 @@ void CScreenSave::RefreshGameSlots()
 }
 
 // 0x65C850
-BOOL CScreenSave::DrawScreenShot(INT nSlot, const CRect& rArea, const CRect& rClip)
+BOOL CScreenSave::DrawScreenShot(INT nSlot, const CRect& rArea, const CRect rClip)
 {
     CVidBitmap vbScreenShot(CResRef(""), g_pBaldurChitin->field_4A28);
 
