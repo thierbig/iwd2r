@@ -1,8 +1,12 @@
 """0x6422D0 CScreenMap::OnErrorButtonClick, in a made-up world (tools/emu/world.py).
 
-9 sets, found by the search in that module; they reach 25 of the 31
+10 sets, found by the search in that module; they reach 26 of the 31
 basic blocks of the original.
-No set reaches the assertion at 0x642325.
+pgame-null pins chitin.m_pObjectGame = 0 (with arg0=0 and
+m_nNumErrorButtons=2 to pass the 0x6422ef/0x6422f5 range gate) and
+fires the pGame-NULL assertion at 0x642325 (push 0x70f).
+The rest are dead `add esp,0x10` tails after the noreturn UtilAssert
+0x780C00 bodies (0x642313, 0x64233A, 0x642387, 0x6423B6, 0x64241B).
 """
 import world
 
@@ -18,6 +22,7 @@ SETS = {
     'draw-6': {'seed': 32, 'set': {'arg0': 3}},
     'draw-7': {'seed': 31},
     'draw-8': {'seed': 9, 'set': {'this.m_nNumErrorButtons': 2, 'this.m_nErrorState': 1, 'arg0': 0}},
+    'pgame-null': {'seed': 20, 'set': {'chitin.m_pObjectGame': 0, 'arg0': 0, 'this.m_nNumErrorButtons': 2}},
 }
 
 

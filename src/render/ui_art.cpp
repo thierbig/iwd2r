@@ -23,7 +23,10 @@
 #include "CVidMosaic.h"
 #include "CVidPalette.h"
 #include "platform/ddraw_shim.h"
+#include "platform/portraits.h"
+#include "platform/text_layer.h"
 #include "platform/ui_layer.h"
+#include "render/text_capture.h"
 
 namespace render::ui_art {
 
@@ -572,6 +575,8 @@ Pointer::~Pointer()
 
 void FxPrepared(const RECT& rFx, const POINT& pt, const RECT& rClip, DWORD dwFlags)
 {
+    if (text_capture::Installed())
+        text_capture::FxPrepared();
     if (!Usable())
         return;
     platform::ui_layer::Fx().Clear();
@@ -586,6 +591,8 @@ void FxPrepared(const RECT& rFx, const POINT& pt, const RECT& rClip, DWORD dwFla
 
 void FxDrawn(const RECT& rSrc, const POINT& pt, DWORD dwFlags)
 {
+    if (text_capture::Installed())
+        text_capture::FxDrawn(rSrc, pt);
     if (!Usable() || rSrc.right <= rSrc.left || rSrc.bottom <= rSrc.top)
         return;
     if ((dwFlags & MIRRORED) != 0) {
@@ -595,6 +602,53 @@ void FxDrawn(const RECT& rSrc, const POINT& pt, DWORD dwFlags)
     const Pixels fx(CVIDINF_SURFACE_2);
     if (fx && rSrc.left >= 0 && rSrc.top >= 0 && rSrc.right <= fx.Width() && rSrc.bottom <= fx.Height())
         platform::ui_layer::Frame().Take(platform::ui_layer::Fx(), fx.Data(), fx.Pitch(), g_pChitin->GetCurrentVideoMode()->field_24, rSrc, pt, t_pointer);
+}
+
+bool Shade(const RECT& rClip)
+{
+    if (!Usable())
+        return false;
+    IDirectDrawSurface* const pBack = g_pChitin->GetCurrentVideoMode()->pSurfaces[CVIDINF_SURFACE_BACK];
+    DDSURFACEDESC desc = {};
+    desc.dwSize = sizeof(desc);
+    if (pBack == NULL || pBack->Lock(NULL, &desc, DDLOCK_WAIT, NULL) != DD_OK)
+        return false;
+    uint32_t* const pPixels = static_cast<uint32_t*>(desc.lpSurface);
+    const int nPitch = static_cast<int>(desc.lPitch / 4);
+    CRect r;
+    r.IntersectRect(CRect(rClip), CRect(0, 0, static_cast<int>(desc.dwWidth), static_cast<int>(desc.dwHeight)));
+    // Panels that are off lie over one another on some screens, with little of
+    // their own: what the last one made dark stays as it is.
+    static std::vector<uint32_t> dark; // the RGB left here
+    static DWORD dwWidth = 0;
+    if (dwWidth != desc.dwWidth || dark.size() != static_cast<size_t>(desc.dwWidth) * desc.dwHeight) {
+        dwWidth = desc.dwWidth;
+        dark.assign(static_cast<size_t>(desc.dwWidth) * desc.dwHeight, 0xFFFFFFFFu);
+    }
+    for (LONG y = r.top; y < r.bottom; y++) {
+        uint32_t* const pRow = pPixels + static_cast<ptrdiff_t>(y) * nPitch;
+        uint32_t* const pDark = dark.data() + static_cast<size_t>(y) * desc.dwWidth;
+        const auto fresh = [&](LONG x) { return (pRow[x] & 0xFFFFFF) != pDark[x] || pDark[x] == 0; };
+        for (LONG x = r.left; x < r.right; x++) {
+            if (!fresh(x)) {
+                continue;
+            }
+            const LONG nFrom = x;
+            while (x < r.right && fresh(x)) {
+                x++;
+            }
+            const RECT rRun = { nFrom, y, x, y + 1 };
+            platform::ui_layer::Frame().Shade(rRun, pPixels, nPitch);
+            platform::portraits::Shade(rRun, pPixels, nPitch);
+            for (LONG i = nFrom; i < x; i++) {
+                pRow[i] = platform::ui_layer::Half(pRow[i]);
+                pDark[i] = pRow[i] & 0xFFFFFF;
+            }
+        }
+    }
+    platform::text::BackLayer().Shade(r);
+    pBack->Unlock(desc.lpSurface);
+    return true;
 }
 
 void AreaBegins(const RECT& rPanels)

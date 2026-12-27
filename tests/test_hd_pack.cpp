@@ -238,6 +238,20 @@ TEST_CASE("a pack's portrait shows where the frame still holds the game's", "[hd
     put("HMF_L", { 10, 185, 220, 251 });
     CHECK(shown(*compose()) == 315L * 346);
 
+    // The panel is off: half as dark below, as the frame.
+    portraits::Shade({ 0, 185, w, h }, frame.data(), w);
+    for (int y = 185; y < image.bottom; y++)
+        for (int x = image.left; x < image.right; x++)
+            at(x, y) = 0x080808u;
+    o = compose();
+    REQUIRE(o != nullptr);
+    CHECK(shown(*o) == 315L * 346);
+    portraits::Shade({ 0, 185, w, h }, frame.data(), w); // dark already
+    o = compose();
+    REQUIRE(o != nullptr);
+    CHECK(o->pixels[30 * 450 + 15] == 0xFF204160u);
+    CHECK(o->pixels[300 * 450 + 15] == 0xFF102030u);
+
     CHECK(compose(200) == nullptr); // another resolution
     CHECK(compose() == nullptr);
     put("HMF_L", image);

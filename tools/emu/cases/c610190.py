@@ -6,8 +6,13 @@ basic blocks of the original.  The three *-null sets null the loop button
 the assertions at 0x61022A, 0x6102E9, 0x610311 (EQUAL(assert)).
 The 6 misses are unreachable: 0x610209, 0x61023F, 0x6102FE, 0x610326 and
 0x61034F are the `add esp` tails behind the noreturn UtilAssert calls, and
-0x610339 asserts m_pObjectGame == NULL while the loop above dereferences
-m_pObjectGame every iteration, so no set can both reach it and stay non-null.
+0x610339 (m_pObjectGame == NULL) is dead by the same token: the loop hands
+m_pObjectGame to the IsHatedRace stub as its `this` every iteration, so an
+input with m_pObjectGame == 0 faults inside the callee before the tail is
+ever reached (the stub layer marks that NULL receiver as no-contract and
+the run ends at 0x546830).  Reaching 0x610339 would need m_pObjectGame to
+turn NULL between the last iteration and the tail, which nothing in this
+function can do.
 """
 import world
 

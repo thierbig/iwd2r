@@ -213,17 +213,17 @@ def build(side, inp, pe, addrs, ctx):
                        None, None],
          'default': {'ret': item}},
         # --- exe-only inline_ok teardown/temps ---
-        {'name': 'CString::~CString', 'kind': 'code', 'addr': 0x7FCC1A,
+        {'name': 'CString::~CString', 'kind': 'code', 'addr': 0x7FCC1A, 'side': 'orig',
          'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'inline_ok': True,
          'default': {'ret': 0}},
         {'name': 'CString::operator=(const CString&)', 'kind': 'code',
-         'addr': 0x7FC98F, 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
+         'addr': 0x7FC98F, 'side': 'orig', 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
          'inline_ok': True, 'default': {'ret': 0}},
         {'name': 'operator+(LPCTSTR, const CString&)', 'kind': 'code',
-         'addr': 0x7FCED7, 'conv': 'stdcall', 'nargs': 3, 'pop': 12,
+         'addr': 0x7FCED7, 'side': 'orig', 'conv': 'stdcall', 'nargs': 3, 'pop': 12,
          'inline_ok': True, 'default': {'ret': 0}},
         {'name': 'operator+(const CString&, LPCTSTR)', 'kind': 'code',
-         'addr': 0x7FCE63, 'conv': 'stdcall', 'nargs': 3, 'pop': 12,
+         'addr': 0x7FCE63, 'side': 'orig', 'conv': 'stdcall', 'nargs': 3, 'pop': 12,
          'inline_ok': True, 'default': {'ret': 0}},
     ):
         m.add_stub(stub)

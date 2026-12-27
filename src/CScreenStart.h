@@ -13,6 +13,14 @@ class CUIPanel;
 
 // NOTE: Looks like this screen is not used in IWD2. The main menu screen is
 // `CScreenConnection`.
+
+// The exe's CScreenStart is packed to 2 like its base: OnKeyDown walks the
+// key-flag array at +0x13A (lea ebx,[esi+0x13a] at 0x66F339) straight behind
+// m_bCtrlKeyDown at +0x136, reads m_nEngineState at +0x140 (mov eax,[esi+
+// 0x140] at 0x66F3D7) and the popup stack at +0x148 (mov eax,[esi+0x150] at
+// 0x66F374). Unpacked, field_106 landed at +0x108 and every member after it
+// sat 2 bytes high.
+#pragma pack(push, 2)
 class CScreenStart : public CBaldurEngine {
 public:
     static const CString TOKEN_SERVERVERSION;
@@ -67,6 +75,15 @@ public:
     /* 017C */ int field_17C;
     /* 0180 */ CVidFont field_180;
 };
+#pragma pack(pop)
+
+// Layout pins (32-bit builds only), the same pattern as CBaldurEngine.h.
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStart, m_pVirtualKeysFlags) == 0x13A,
+    "m_pVirtualKeysFlags sits at CScreenStart+0x13A in the exe (0x66F339)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStart, m_nEngineState) == 0x140,
+    "m_nEngineState sits at CScreenStart+0x140 in the exe (0x66F3D7)");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenStart, m_lPopupStack) == 0x148,
+    "m_lPopupStack sits at CScreenStart+0x148 in the exe (0x66F374)");
 
 class CUIControlButtonStartMenu : public CUIControlButton {
 public:

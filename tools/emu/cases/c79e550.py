@@ -354,7 +354,7 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({
             'name': 'CResRef::CResRef(const CString&) [inlined]',
             'kind': 'code',
-            'addr': 0x78A970,
+            'addr': 0x78A970, 'side': 'orig',
             'conv': 'thiscall',
             'nargs': 1,
             'pop': 4,
@@ -380,7 +380,7 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({
             'name': 'CResRef::operator== [inlined]',
             'kind': 'code',
-            'addr': 0x78ABB0,
+            'addr': 0x78ABB0, 'side': 'orig',
             'conv': 'thiscall',
             'nargs': 1,
             'pop': 4,
@@ -391,7 +391,7 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({
             'name': 'UtilAssert(int,const char*,const char*,const char*)',
             'kind': 'code',
-            'addr': 0x780C00,
+            'addr': 0x780C00, 'side': 'orig',
             'conv': 'cdecl',
             'nargs': 4,
             'pop': 16,
@@ -402,7 +402,7 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({
             'name': 'CResCell::Release() [inlined dtor tail]',
             'kind': 'code',
-            'addr': 0x77F820,
+            'addr': 0x77F820, 'side': 'orig',
             'conv': 'thiscall',
             'nargs': 0,
             'pop': 0,

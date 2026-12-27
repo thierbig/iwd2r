@@ -2138,16 +2138,16 @@ void CScreenStore::UpdateRentRoomPanel()
         BOOL bEnabled;
         switch (nIndex) {
         case 0:
-            bEnabled = (nInnFlags & 0x1) != 0;
+            bEnabled = nInnFlags & 0x1;
             break;
         case 1:
-            bEnabled = (nInnFlags & 0x2) != 0;
+            bEnabled = nInnFlags & 0x2;
             break;
         case 2:
-            bEnabled = (nInnFlags & 0x4) != 0;
+            bEnabled = nInnFlags & 0x4;
             break;
         case 3:
-            bEnabled = (nInnFlags & 0x8) != 0;
+            bEnabled = nInnFlags & 0x8;
             break;
         }
 
@@ -6980,7 +6980,10 @@ void CUIControlScrollBarStoreGroup::OnScrollDown()
     // __LINE__: 10909
     UTIL_ASSERT(pStore != NULL);
 
-    INT nNewTopGroupItem = max(min(pStore->m_nTopGroupItem + 1, pStore->GetNumGroupItems() - 6), 0);
+    // NOTE: Str matches 6808de-6808f8: min(top + 1, max(n - 6, 0)), no
+    // final clamp -- a negative result reaches SetTopGroupItem, whose
+    // assert (InfScreenStore.cpp:3360) the exe inlined at 680900-68091e.
+    INT nNewTopGroupItem = min(pStore->m_nTopGroupItem + 1, max(pStore->GetNumGroupItems() - 6, 0));
     if (nNewTopGroupItem != pStore->m_nTopGroupItem) {
         // NOTE: Uninline.
         pStore->SetTopGroupItem(nNewTopGroupItem);
@@ -7024,7 +7027,10 @@ void CUIControlScrollBarStoreGroup::OnPageDown(DWORD nLines)
     UTIL_ASSERT(pStore != NULL);
 
     INT nStep = nStep = min(nLines, 5);
-    INT nNewTopGroupItem = max(min(pStore->m_nTopGroupItem + nStep, pStore->GetNumGroupItems() - 6), 0);
+    // NOTE: Str matches 680a9c-680ab5: min(top + nStep, max(n - 6, 0)),
+    // no final clamp -- a negative result reaches SetTopGroupItem, whose
+    // assert (InfScreenStore.cpp:3360) the exe inlined at 680abd-680ad6.
+    INT nNewTopGroupItem = min(pStore->m_nTopGroupItem + nStep, max(pStore->GetNumGroupItems() - 6, 0));
     if (nNewTopGroupItem != pStore->m_nTopGroupItem) {
         // NOTE: Uninline.
         pStore->SetTopGroupItem(nNewTopGroupItem);
@@ -7045,8 +7051,11 @@ void CUIControlScrollBarStoreGroup::OnScroll()
     // __LINE__: 11025
     UTIL_ASSERT(pStore != NULL);
 
-    // NOTE: Uninline.
-    pStore->SetTopGroupItem(max(field_144 * (pStore->GetNumGroupItems() - 6), 0) / field_142);
+    // NOTE: Str matches 680b6d-680b92: field_144 * max(n - 6, 0) / field_142
+    // -- the max bounds n - 6 BEFORE the multiply, there is no outer clamp,
+    // and a negative quotient reaches SetTopGroupItem, whose assert
+    // (InfScreenStore.cpp:3360) the exe inlined at 680b96-680b9e.
+    pStore->SetTopGroupItem(field_144 * max(pStore->GetNumGroupItems() - 6, 0) / field_142);
 
     InvalidateItems();
 

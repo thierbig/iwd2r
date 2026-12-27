@@ -16,7 +16,10 @@ Flags:
   3. an int literal in the image range inside an ours-only branch:
      `if side == 'ours':` / `if side != 'orig':` bodies (and their
      `side == 'orig'` else-arms), and the matching arm of `x if side == ...
-     else y`.
+     else y`;
+  4. a stub ({'name': ..., 'addr': literal}) set on both sides: our image has
+     something else there, by chance the very function of the case (12-27).
+     Give it 'side': 'orig', or put it in an orig-only branch.
 A line ending in `# lint: ok <reason>` is exempt (a value that only looks like
 an address).  Exit 1 with one line per finding.
 """
@@ -57,6 +60,22 @@ def _ints(nodes):
                 yield sub
 
 
+def _both_sides(node, orig=False):
+    """The literal addresses of the stubs under node that both sides set."""
+    if isinstance(node, (ast.If, ast.IfExp)) and _ours_test(node.test) is not None:
+        sel = _ours_test(node.test)
+        for arm, is_orig in ((node.body, not sel), (node.orelse, sel)):
+            for n in arm if isinstance(arm, list) else [arm]:
+                yield from _both_sides(n, is_orig)
+        return
+    if isinstance(node, ast.Dict) and not orig:
+        d = {k.value: v for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant)}
+        if 'name' in d and 'side' not in d and _is_int(d.get('addr')):
+            yield d['addr']
+    for n in ast.iter_child_nodes(node):
+        yield from _both_sides(n, orig)
+
+
 def lint_source(src, path='<case>'):
     lines = src.splitlines()
     tree = ast.parse(src, path)
@@ -69,6 +88,9 @@ def lint_source(src, path='<case>'):
         found.setdefault((node.lineno, node.col_offset),
                          f'{path}:{node.lineno}: 0x{node.value:X} {why}')
 
+    for n in _both_sides(tree):
+        if IMAGE_LO <= n.value < EXE_END:
+            flag(n, "is a stub of the original set on both sides; add 'side': 'orig'")
     for node in ast.walk(tree):
         if (_is_int(node) and EXE_END <= node.value < OURS_END
                 and node.value not in SENTINELS):

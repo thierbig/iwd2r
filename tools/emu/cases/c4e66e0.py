@@ -401,12 +401,12 @@ def build(side, inp, pe, addrs, ctx):
 
     # -- absorbed: SetResRef with the pRes plant (Fixture) -------------
     m.add_stub({'name': 'SetResRef cell [0x4428a0]', 'kind': 'code',
-                'addr': 0x4428A0,
+                'addr': 0x4428A0, 'side': 'orig',
                 'conv': 'thiscall', 'nargs': 3, 'pop': 12,
                 'arg_masks': [None] * 4, 'inline_ok': True,
                 'action': _helper_action(B), 'default': {'ret': 0}})
     m.add_stub({'name': 'SetResRef bah [0x442990]', 'kind': 'code',
-                'addr': 0x442990, 'conv': 'thiscall', 'nargs': 3,
+                'addr': 0x442990, 'side': 'orig', 'conv': 'thiscall', 'nargs': 3,
                 'pop': 12, 'arg_masks': [None] * 4, 'inline_ok': True,
                 'action': _helper_action(B), 'default': {'ret': 0}})
     if not is_orig:

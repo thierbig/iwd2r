@@ -43,6 +43,11 @@ bool IsTag(uint8_t value);
 
 enum GlyphFlags : uint8_t {
     kOutline = 1, // a one-pixel dark outline (light text, as the bitmap fonts' border)
+    // Drawn anew for each frame and gone after it (the tooltip, the speech
+    // over heads): it leaves the text it covers, and is forgotten once a
+    // frame does not show it.
+    kEachFrame = 2,
+    kShaded = 4, // half as bright already (Layer::Shade)
 };
 
 struct Glyph {
@@ -69,14 +74,18 @@ public:
     // null, receives the live glyphs that overlap g and stay: the caller
     // tags only the pixels of g's box that none of them still owns (as a
     // bitmap glyph's transparent pixels leave the text under them), plus
-    // g's own ink.
+    // g's own ink. A kEachFrame glyph drops none, and one that is there
+    // already, the same in the same place, stays as it is.
     uint8_t Add(const Glyph& g, std::vector<Glyph>* kept = nullptr);
     void Clear();
+    // The engine darkens rect by half: the glyphs in it are as dark, however
+    // often it does.
+    void Shade(const RECT& rect);
     size_t Size() const;
     // Every glyph, in the order they were added.
     std::vector<Glyph> Glyphs() const;
     // After a present: counts it and marks the glyphs that showed, then
-    // forgets glyphs that have not shown for a long time while the layer is
+    // forgets the kEachFrame glyphs that did not, and glyphs that have not shown for a long time while the layer is
     // large (a cell drawn over for good, a screen left).
     void Presented(const std::vector<uint32_t>& visibleSerials);
     uint32_t PresentCount() const;

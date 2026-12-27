@@ -24,28 +24,41 @@ CUIControlSlider::CUIControlSlider(CUIPanel* panel, UI_CONTROL_SLIDER* controlIn
     m_nActiveKnobFrame = controlInfo->nActiveKnobFrame;
     m_nDisabledKnobFrame = 2;
 
+    // The CHU SHORT fields enter the int members through 16-bit loads with the
+    // high half zeroed: 0x4D5C56/0x4D5C5A-0x4D5C5C (mov ax,[edi+0x24] onto the
+    // zeroed eax from 0x4D5C11; xor ecx,ecx; mov cx,[edi+0x26]) in the
+    // double-size arm and 0x4D5C80/0x4D5C82-0x4D5C88 (xor eax,eax; mov
+    // ax,[edi+0x24]; xor ecx,ecx; mov cx,[edi+0x26]) in the plain arm.  A
+    // negative CHU value therefore lands zero-extended (0x0000FFFD), not
+    // sign-extended.  m_nKnobJumpWidth is the exception: 0x4D5C70-0x4D5C77 and
+    // 0x4D5C86-0x4D5C8B use 16-bit mov ax/shl ax (or a plain word copy) and
+    // store a WORD, so its SHORT member matches either way.
     if (m_pPanel->m_pManager->m_bDoubleSize) {
-        m_nKnobOffsetX = 2 * controlInfo->nKnobOffsetX;
-        m_nKnobOffsetY = 2 * controlInfo->nKnobOffsetY;
+        m_nKnobOffsetX = 2 * (unsigned short)controlInfo->nKnobOffsetX;
+        m_nKnobOffsetY = 2 * (unsigned short)controlInfo->nKnobOffsetY;
         m_nKnobJumpWidth = 2 * controlInfo->nKnobJumpWidth;
     } else {
-        m_nKnobOffsetX = controlInfo->nKnobOffsetX;
-        m_nKnobOffsetY = controlInfo->nKnobOffsetY;
+        m_nKnobOffsetX = (unsigned short)controlInfo->nKnobOffsetX;
+        m_nKnobOffsetY = (unsigned short)controlInfo->nKnobOffsetY;
         m_nKnobJumpWidth = controlInfo->nKnobJumpWidth;
     }
 
     m_nKnobJumpCount = controlInfo->nKnobJumpCount;
 
+    // Same zero-extended 16-bit loads for the track RECT: 0x4D5CBA-0x4D5CD8
+    // (xor ebx,ebx; mov bx,[edi+0x2e]; xor edx,edx; mov dx,[edi+0x32]; xor
+    // eax,eax; mov ax,[edi+0x30]; xor ecx,ecx; mov cx,[edi+0x2c]; then one shl
+    // per register) doubles, 0x4D5CF5-0x4D5D23 copies as dwords.
     if (m_pPanel->m_pManager->m_bDoubleSize) {
-        m_rTrack.left = 2 * controlInfo->nTrackMinX;
-        m_rTrack.top = 2 * controlInfo->nTrackMinY;
-        m_rTrack.right = 2 * controlInfo->nTrackMaxX;
-        m_rTrack.bottom = 2 * controlInfo->nTrackMaxY;
+        m_rTrack.left = 2 * (unsigned short)controlInfo->nTrackMinX;
+        m_rTrack.top = 2 * (unsigned short)controlInfo->nTrackMinY;
+        m_rTrack.right = 2 * (unsigned short)controlInfo->nTrackMaxX;
+        m_rTrack.bottom = 2 * (unsigned short)controlInfo->nTrackMaxY;
     } else {
-        m_rTrack.left = controlInfo->nTrackMinX;
-        m_rTrack.top = controlInfo->nTrackMinY;
-        m_rTrack.right = controlInfo->nTrackMaxX;
-        m_rTrack.bottom = controlInfo->nTrackMaxY;
+        m_rTrack.left = (unsigned short)controlInfo->nTrackMinX;
+        m_rTrack.top = (unsigned short)controlInfo->nTrackMinY;
+        m_rTrack.right = (unsigned short)controlInfo->nTrackMaxX;
+        m_rTrack.bottom = (unsigned short)controlInfo->nTrackMaxY;
     }
 
     m_nRenderCount = 0;

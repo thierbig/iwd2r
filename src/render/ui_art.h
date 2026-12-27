@@ -65,9 +65,15 @@ public:
 
 // Tooltips, the spells of the book and the fog of the map are put together on
 // a surface of their own first (CVidInf::FXPrep, FXBltToBack). It is empty now,
-// or holds the back buffer from pt on; and its part rSrc was drawn at pt.
+// or holds the back buffer from pt on; and its part rSrc was drawn at pt. The
+// scalable text (render/text_capture.h) follows from here too.
 void FxPrepared(const RECT& rFx, const POINT& pt, const RECT& rClip, DWORD dwFlags);
 void FxDrawn(const RECT& rSrc, const POINT& pt, DWORD dwFlags);
+
+// A panel that is off, all of it just drawn in rClip, gets half as dark, the
+// finer art, portraits and text with it. False without a pack: then the engine
+// blackens every other pixel, which shows as a net over finer art.
+bool Shade(const RECT& rClip);
 
 // The area is drawn from here to there, everywhere but over the panels.
 void AreaBegins(const RECT& rPanels);

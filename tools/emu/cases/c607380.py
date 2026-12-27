@@ -94,6 +94,9 @@ SETS = {
         'chitin.field_1A0': 0,
         'chitin.cImm.field_128': 0,
     }},
+    'zero-keys': {'seed': 0, 'set': {
+        'arg0': 0,
+    }},
     'draw-8': {'seed': 20, 'set': {
         'arg0': 1,
         'this.m_pVirtualKeysFlags[0]': 9,

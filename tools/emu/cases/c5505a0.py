@@ -61,7 +61,7 @@ def build(side, inp, pe, addrs, ctx):
                                inp['sval']))
     # exe: its own CRT _strncpy; ours: the UCRT imports.  Same copy
     # primitive both sides, calls kept out of the comparison.
-    m.add_stub({'name': 'strncpy', 'kind': 'code', 'addr': 0x7E83A0,
+    m.add_stub({'name': 'strncpy', 'kind': 'code', 'addr': 0x7E83A0, 'side': 'orig',
                 'conv': 'cdecl', 'nargs': 3, 'pop': 0, 'action': 'copy',
                 'inline_ok': True})
     if side != 'orig':                            # ours only: CRT imports

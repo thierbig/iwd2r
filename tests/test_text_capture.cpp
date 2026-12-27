@@ -77,7 +77,7 @@ bool Within(const RECT& inner, const RECT& outer)
 const LONG kBig = 1 << 30;
 
 // The bitmap fonts the face table maps (platform/text_fonts.cpp).
-const char* const kMapped[] = { "NORMAL", "STONESML", "STONESM2", "STONEBIG", "TOOLFONT", "REALMS" };
+const char* const kMapped[] = { "NORMAL", "STONESML", "STONESM2", "STONEBIG", "TOOLFONT", "INFOFONT", "REALMS" };
 
 }
 
@@ -118,6 +118,24 @@ TEST_CASE("text_layer_tags", "[text]")
         layer.Add(At(R(8, 0, 18, 12)), &kept);
         REQUIRE(kept.size() == 1);
         REQUIRE(layer.Size() == 2);
+    }
+    SECTION("a glyph drawn for each frame leaves the text it covers")
+    {
+        const uint8_t message = layer.Add(At(R(2, 2, 8, 10)));
+        text::Glyph tip = At(R(0, 0, 10, 12));
+        tip.flags = text::kEachFrame;
+        const uint8_t tag = layer.Add(tip);
+        REQUIRE(tag != message);
+        REQUIRE(layer.Size() == 2);
+        // The next frame draws it again: the same glyph.
+        const uint32_t serial = layer.Glyphs()[1].serial;
+        layer.Presented({ serial });
+        REQUIRE(layer.Add(tip) == tag);
+        REQUIRE(layer.Glyphs()[1].serial == serial);
+        // A frame without it.
+        layer.Presented({});
+        REQUIRE(layer.Size() == 1);
+        REQUIRE(layer.Glyphs()[0].tag == message);
     }
     SECTION("an empty box is not kept")
     {

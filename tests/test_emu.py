@@ -1283,6 +1283,12 @@ class LintAddressesTests(unittest.TestCase):
     def lint(self, src):
         return lint_addresses.lint_source(src, 'c.py')
 
+    def test_stub_of_the_original_on_both_sides(self):
+        stub = "for s in ({'name': 'f', 'addr': 0x7FCC1A%s},):\n    m.add_stub(s)\n"
+        self.assertEqual(len(self.lint(stub % '')), 1)
+        self.assertEqual(self.lint(stub % ", 'side': 'orig'"), [])
+        self.assertEqual(self.lint("if side == 'orig':\n    m.add_stub({'name': 'f', 'addr': 0x7FCC1A})\n"), [])
+
     def test_ours_image_literal_flagged(self):
         self.assertEqual(len(self.lint("G = 0xEC715C\n")), 1)
 

@@ -1,10 +1,13 @@
 """0x663860 CScreenSinglePlayer::OnErrorButtonClick, in a made-up world (tools/emu/world.py).
 
-9 sets, found by the search in that module; they reach 38 of the 44
+10 sets, found by the search in that module; they reach 39 of the 44
 basic blocks of the original.
-No set reaches the assertion at 0x663889. No set reaches 0x6639E2
-(CScreenSinglePlayer::DismissPopup), 0x6639E9, 0x6639F3, 0x663A1C
-(CNetwork::CloseSession).
+arg0-3 (`arg0: 3`, the exe range check at 0x66387E/0x663884 is
+arg0 < 0 || arg0 >= 3) fires the assertion at 0x663889 (push 0xb1a).
+The rest: dead `add esp,0x10` tail 0x66389F and the unreachable
+region 0x6639D1-0x663A1C -- 0x6639D1 has no jump source anywhere in
+0x663860-0x663A58 (the ladder arm is dead), so the DismissPopup loop
+0x6639E2/0x6639E9, 0x6639F3 and 0x663A1C are unreachable too.
 """
 import world
 
@@ -20,6 +23,7 @@ SETS = {
     'draw-6': {'seed': 443, 'set': {'this.m_nErrorState': 3, 'arg0': 1}},
     'draw-7': {'seed': 23, 'set': {'arg0': 0}},
     'draw-8': {'seed': 27, 'set': {'arg0': 0}},
+    'arg0-3': {'seed': 4, 'set': {'arg0': 3}},
 }
 
 

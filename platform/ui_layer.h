@@ -49,6 +49,9 @@ struct Draw {
     bool pointer = false; // on the plane over everything else
 };
 
+// A colour half as bright. The byte above it (text's tags) stays.
+inline uint32_t Half(uint32_t c) { return (c & 0xFF000000u) | (c >> 1 & 0x7F7F7Fu); }
+
 // A picture w x h frame pixels large with its shadow at share of 255 of its
 // strength. The game keeps a cell's shadow in one colour, shadow, and says where
 // it is: at has 1 for a frame pixel of the shadow, 2 for one of the thing itself
@@ -65,6 +68,9 @@ public:
     // Forgets in rect what the engine left black: the unexplored part of an
     // area that is drawn there now is as black.
     void ForgetBlack(const RECT& rect);
+    // The engine is about to darken rect of the frame by half: what shows here
+    // gets as dark, and stays.
+    void Shade(const RECT& rect, const uint32_t* frame, int pitch);
     // The pointer's plane alone.
     void ClearPointer();
 
@@ -85,16 +91,34 @@ public:
     // since the last one is made again.
     const text::Overlay* Compose(const uint32_t* frame, int frameW, int frameH, int pitch, const std::vector<text::Placement>& placements, int outW, int outH);
 
+    // The world under the camera zoom (platform/world_view.h) was drawn over
+    // that overlay. Draws into over, an overlay of the output's size, what of
+    // the layer lies on the part of the frame that shows that world, soft edges
+    // and all: under them the world is seen, not its small copy in the frame.
+    // copy is that small copy, RGB only, of view, row by row; at is the
+    // placement of the part, and nothing is drawn in hidden (output pixels).
+    // drawn grows by what was.
+    void DrawOver(const uint32_t* frame, int frameW, int frameH, int pitch, const std::vector<uint32_t>& copy, const RECT& view, const RECT& part,
+        const text::Placement& at, const std::vector<RECT>& hidden, text::Overlay& over, RECT* drawn) const;
+
     size_t HeldBytes() const;
 
 private:
     static constexpr int kBlock = 32;
     static constexpr uint32_t kNone = 0xFFFFFFFFu; // no frame pixel's RGB
 
+    // The pieces themselves where they let something through: the colours
+    // multiplied, and the frame's colour under them, kNone where they do not.
+    struct Sheer {
+        std::array<uint32_t, kBlock * kBlock> under;
+        std::array<uint32_t, kBlock * kBlock * kFine * kFine> fine; // row by row
+        Sheer() { under.fill(kNone); }
+    };
     // kBlock x kBlock frame pixels.
     struct Block {
         std::array<uint32_t, kBlock * kBlock> left; // the RGB the engine left, or kNone
         std::array<uint32_t, kBlock * kBlock * kFine * kFine> fine; // row by row
+        std::unique_ptr<Sheer> sheer; // of the pointer's plane only
         Block() { left.fill(kNone); }
     };
     // What the overlay shows of a block: a bit a pixel, a word a row.

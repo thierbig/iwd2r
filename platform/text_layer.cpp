@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 
 namespace platform::text {
@@ -32,6 +33,13 @@ namespace {
     bool Contains(const RECT& outer, const RECT& inner)
     {
         return inner.left >= outer.left && inner.right <= outer.right && inner.top >= outer.top && inner.bottom <= outer.bottom;
+    }
+
+    bool Alike(const Glyph& a, const Glyph& b)
+    {
+        return EqualRect(&a.cell, &b.cell) && EqualRect(&a.box, &b.box) && EqualRect(&a.clip, &b.clip) && a.baseline == b.baseline
+            && std::memcmp(&a.capHeight, &b.capHeight, sizeof(float)) == 0 && a.colour == b.colour && a.outline == b.outline
+            && a.codepoint == b.codepoint && a.face == b.face && a.flags == b.flags;
     }
 
     struct Settings {
@@ -72,6 +80,8 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
     if (Empty(g.box))
         return 0;
     std::lock_guard<std::mutex> lock(m_mutex);
+    const bool eachFrame = (g.flags & kEachFrame) != 0;
+    uint8_t there = 0;
     bool used[256] = {};
     for (auto it = m_glyphs.begin(); it != m_glyphs.end();) {
         const Glyph& e = it->second;
@@ -79,7 +89,12 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
             ++it;
             continue;
         }
-        if (Contains(g.box, e.box)) {
+        if (eachFrame && there == 0 && Alike(e, g)) {
+            there = e.tag;
+            ++it;
+            continue;
+        }
+        if (!eachFrame && Contains(g.box, e.box)) {
             it = m_glyphs.erase(it);
             continue;
         }
@@ -88,6 +103,8 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
             kept->push_back(e);
         ++it;
     }
+    if (there != 0)
+        return there;
     int tag = 1;
     while (tag < 255 && (!IsTag(static_cast<uint8_t>(tag)) || used[tag]))
         tag++;
@@ -108,6 +125,19 @@ void Layer::Clear()
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     m_glyphs.clear();
+}
+
+void Layer::Shade(const RECT& rect)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    for (auto& entry : m_glyphs) {
+        Glyph& g = entry.second;
+        if ((g.flags & kShaded) == 0 && Contains(rect, g.box)) {
+            g.flags |= kShaded;
+            g.colour = g.colour >> 1 & 0x7F7F7Fu;
+            g.outline = g.outline >> 1 & 0x7F7F7Fu;
+        }
+    }
 }
 
 size_t Layer::Size() const
@@ -137,6 +167,12 @@ void Layer::Presented(const std::vector<uint32_t>& visibleSerials)
         auto it = m_glyphs.find(serial);
         if (it != m_glyphs.end())
             it->second.seen = m_presents;
+    }
+    for (auto it = m_glyphs.begin(); it != m_glyphs.end();) {
+        if ((it->second.flags & kEachFrame) != 0 && it->second.seen != m_presents)
+            it = m_glyphs.erase(it);
+        else
+            ++it;
     }
     if (m_glyphs.size() <= kSoftLimit)
         return;

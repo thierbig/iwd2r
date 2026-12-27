@@ -8,14 +8,17 @@ popup2-null's n1.data=0; the clean exit 0x63A279 (UpdatePopupPanel switch
 takes case 1) via id1-clean-exit.  Missed by construction: 0x63a14c/0x63a1b0/
 0x63a1f0/0x63a24d/0x63a276 are the add esp,0x10 tails behind the noreturn
 UtilAssert 0x780C00 calls.
-Missed emu-model blocked: 0x63A19B (assert 1375) and 0x63A238 (assert 1450)
-test a CUIManager::GetPanel result; GetPanel is PURE, so the only lever is a
-tag pin ('this+0x30.GetPanel(0xN)': 0) - but the SAME tag is used by an
-earlier unchecked call whose result feeds an inlined CUIPanel method
-(hide block: GetPanel(0) -> InvalidateRect at 0x63a17e; EnablePopupPanel:
-GetPanel(id) -> SetActive at 0x63a1fe-63a204, no test), and those inline-ok
-stubs read the receiver field, dying on NULL (EMU_DEBUG_TRACE: last PC
-0x4d3980) before the assert head runs, so the pinned set ERRORs.
+Unreachable in the original BY CONSTRUCTION: 0x63A19B (assert 1375) and
+0x63A238 (assert 1450) each guard a CUIManager::GetPanel result that the
+same path already dereferences unchecked - to 0x63A19B the main panel found
+at 0x63a175 goes straight into InvalidateRect at 0x63a17e (CUIPanel::
+InvalidateRect 0x4d3810 reads [ecx+0xf4]); to 0x63A238 the popup found at
+0x63a1f9 goes into SetActive at 0x63a204 (0x4d3980 writes [ecx+0xf4]) - so
+a null result faults there and the assert head never runs. The two calls
+share one PURE tag, so no set can make the first non-null and the second
+null; pinning it to 0 indeed just ERRORs ours' inline-ok stub (last PC
+0x4d3980). Ours faults identically in a real process (pMainPanel->
+InvalidateRect(NULL) / pPanel->SetActive are equally unguarded).
 """
 import world
 

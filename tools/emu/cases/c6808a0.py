@@ -1,8 +1,13 @@
 """0x6808A0 CUIControlScrollBarStoreGroup::OnScrollDown, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 10 of the 16
-basic blocks of the original.
-No set reaches the assertions at 0x6808B8, 0x680908, 0x680942.
+6 sets: the 4 search draws plus 'assert-null-store' (NULL pEngineStore,
+fires the top UTIL_ASSERT at 6808b8) and 'neg-top' (m_nTopGroupItem = -3,
+which the exe lets through to the inlined SetTopGroupItem assert at
+680908 -- ours used to clamp it to 0 first, fixed in src).  Together
+they reach 12 of the 16 basic blocks.  Still unreached: 6808cd, 68091e
+and 680957 are the add esp,0x10 tails behind the noreturn UtilAssert;
+680942 is the second pStore != NULL check of the inlined UpdateScrollBar
+tail -- it re-reads the same chitin member nothing can NULL mid-call.
 """
 import world
 
@@ -25,6 +30,15 @@ SETS = {
         'chitin.m_pEngineStore.m_nTopGroupItem': 1,
         'chitin.m_pEngineStore.m_lGroupItems.count': 1,
     }},
+    # NULL pEngineStore -> the UTIL_ASSERT at the top (6808b8/6808cd).
+    'assert-null-store': {'seed': 0, 'set': {'chitin.m_pEngineStore': 0}},
+    # m_nTopGroupItem < 0: the exe computes
+    #   min(m_nTopGroupItem + 1, max(nNumGroupItems - 6, 0))
+    # (6808de-6808f8) and lets a negative result through to the inlined
+    # SetTopGroupItem assert at 680908, while ours clamped it to 0 first.
+    'neg-top': {'seed': 0, 'set': {
+        'chitin.m_pEngineStore.m_nTopGroupItem': -3,
+        'chitin.m_pEngineStore.m_lGroupItems.count': 7}},
 }
 
 

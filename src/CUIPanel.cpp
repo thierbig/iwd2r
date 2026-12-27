@@ -12,6 +12,7 @@
 #include "ScreenLayout.h"
 #include "render/chapter_art.h"
 #include "render/portrait_art.h"
+#include "render/ui_art.h"
 
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
@@ -441,6 +442,10 @@ void CUIPanel::Render()
 void CUIPanel::RenderDither(const CRect& rClip)
 {
     if (m_pManager->field_2E) {
+        // DEVIATION: an even shade over the HD pack's art (render/ui_art.h).
+        if (render::ui_art::Shade(rClip)) {
+            return;
+        }
         if (g_pBaldurChitin->cVideo.Is3dAccelerated()) {
             VERTEX_DESC verts[4];
             verts[0].fX = static_cast<float>(rClip.left);

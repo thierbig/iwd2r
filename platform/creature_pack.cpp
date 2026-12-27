@@ -22,10 +22,10 @@ namespace {
 
     const size_t kHeader = 12;
     const size_t kRecord = 28;
-    const size_t kCacheBytes = size_t { 128 } << 20;
-    const size_t kDecodedBytes = size_t { 64 } << 20;
-    // The largest file of the pack is under 6 MB.
-    const std::streamoff kMaxFile = std::streamoff { 64 } << 20;
+    // Files kept open, and bytes of images kept.
+    const size_t kOpenFiles = 256;
+    const size_t kDecodedBytes = size_t { 128 } << 20;
+    const std::streamoff kMaxFile = std::streamoff { 256 } << 20;
     // zlib cannot make more than this many bytes of one.
     const size_t kMaxRatio = 1032;
     // How long one frame may go on opening files (a frame has 33 ms).
@@ -41,12 +41,12 @@ namespace {
 
     struct Entry {
         std::shared_ptr<const File> file;
-        size_t bytes = 0;
+        size_t bytes = 0; // 1 for a file, 0 for none
         std::list<std::string>::iterator used;
     };
     std::map<std::string, Entry> g_files;
     std::list<std::string> g_used; // most recent first
-    size_t g_bytes = 0;
+    size_t g_open = 0;
     std::chrono::steady_clock::duration g_reading {}; // in this frame
 
     using ImageKey = std::pair<uint64_t, uint32_t>; // File::Id, Frame::offset
@@ -74,17 +74,13 @@ namespace {
         }
     }
 
-    // The whole file, or nothing when it cannot be read or is no pack file's size.
-    std::vector<uint8_t> ReadFile(std::ifstream& in)
+    // size bytes from offset on, or nothing.
+    std::vector<uint8_t> ReadAt(std::ifstream& in, uint64_t offset, size_t size)
     {
-        std::vector<uint8_t> bytes;
-        in.seekg(0, std::ios::end);
-        const std::streamoff size = in.tellg();
-        if (!in || size <= 0 || size > kMaxFile)
-            return bytes;
-        bytes.resize(static_cast<size_t>(size));
-        in.seekg(0);
-        if (!in.read(reinterpret_cast<char*>(bytes.data()), size))
+        std::vector<uint8_t> bytes(size);
+        in.clear();
+        in.seekg(static_cast<std::streamoff>(offset));
+        if (!in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size)))
             bytes.clear();
         return bytes;
     }
@@ -154,7 +150,29 @@ namespace {
         }
     }
 
-    // A cell's index map of w x h with its corner at (x0, y0).
+    // cover of 15 of a pixel gets a mix of two inks, share of 15 the second's.
+    void PutMix(Paint* p, const Ink& first, const Ink& second, uint32_t share, uint32_t cover, uint32_t under)
+    {
+        if (cover == 15 && share == 0) {
+            Put(p, first, under);
+            return;
+        }
+        Paint a = *p;
+        Paint b = *p;
+        Put(&a, first, under);
+        Put(&b, second, under);
+        const uint32_t ofA = cover * (15 - share);
+        const uint32_t ofB = cover * share;
+        const uint32_t rest = 225 - ofA - ofB;
+        // keep is rounded down so that "nothing" means nothing was put.
+        p->keep = static_cast<uint16_t>((p->keep * rest + a.keep * ofA + b.keep * ofB) / 225);
+        p->r = static_cast<uint16_t>((p->r * rest + a.r * ofA + b.r * ofB) / 225);
+        p->g = static_cast<uint16_t>((p->g * rest + a.g * ofA + b.g * ofB) / 225);
+        p->b = static_cast<uint16_t>((p->b * rest + a.b * ofA + b.b * ofB) / 225);
+    }
+
+    // A cell's image with its corner at (x0, y0), w x h once each of its
+    // pixels is drawn as up x up.
     struct Map {
         Inks inks;
         const uint8_t* pixels = nullptr;
@@ -162,6 +180,8 @@ namespace {
         int y0 = 0;
         int w = 0;
         int h = 0;
+        int up = 1;
+        bool mixed = false;
     };
 
     // Paints row y of the maps onto out, a row of outW, in order.
@@ -170,10 +190,20 @@ namespace {
         for (const Map& m : maps) {
             if (y < m.y0 || y >= m.y0 + m.h)
                 continue;
-            const uint8_t* const row = m.pixels + static_cast<size_t>(y - m.y0) * static_cast<size_t>(m.w);
+            const uint8_t* const row = m.pixels + static_cast<size_t>((y - m.y0) / m.up) * static_cast<size_t>(m.w / m.up);
             const int end = std::min(m.w, outW - m.x0);
+            if (m.mixed) {
+                const size_t plane = static_cast<size_t>(m.w / m.up) * static_cast<size_t>(m.h / m.up);
+                for (int x = std::max(0, -m.x0); x < end; x++) {
+                    const uint8_t* const p = row + x / m.up;
+                    const uint32_t mix = p[2 * plane];
+                    if (mix >= 16)
+                        PutMix(out + m.x0 + x, m.inks.ink[p[0]], m.inks.ink[p[plane]], mix & 15, mix >> 4, m.inks.under);
+                }
+                continue;
+            }
             for (int x = std::max(0, -m.x0); x < end; x++)
-                Put(out + m.x0 + x, m.inks.ink[row[x]], m.inks.under);
+                Put(out + m.x0 + x, m.inks.ink[row[x / m.up]], m.inks.under);
         }
     }
 
@@ -210,24 +240,29 @@ namespace {
 
 }
 
+struct File::Disk {
+    std::ifstream in;
+};
+
 uint32_t Paint::Over(uint32_t ground) const
 {
     const auto one = [this](uint32_t g, uint16_t add) { return std::min<uint32_t>(255u, (g * keep + add) >> 8); };
     return one(ground >> 16 & 0xFF, r) << 16 | one(ground >> 8 & 0xFF, g) << 8 | one(ground & 0xFF, b);
 }
 
-bool File::Parse(std::vector<uint8_t> bytes)
+bool File::ReadTable(const std::vector<uint8_t>& bytes, uint64_t size)
 {
     static uint64_t s_parsed = 0;
     m_id = ++s_parsed;
     m_bytes.clear();
     m_frames.clear();
-    if (bytes.size() < kHeader || !std::equal(bytes.begin(), bytes.begin() + 4, "I2C1"))
+    m_mixed = bytes.size() >= kHeader && std::equal(bytes.begin(), bytes.begin() + 4, "I2C2");
+    if (bytes.size() < kHeader || (!m_mixed && !std::equal(bytes.begin(), bytes.begin() + 4, "I2C1")))
         return false;
     const size_t count = static_cast<size_t>(U16(bytes.data() + 4));
     m_scale = U16(bytes.data() + 6);
     m_transparent = bytes[8];
-    if (m_scale != 4 || bytes.size() < kHeader + count * kRecord)
+    if ((m_scale != 4 && !(m_mixed && m_scale == 2)) || bytes.size() < kHeader + count * kRecord)
         return false;
     std::vector<Frame> frames(count);
     for (size_t i = 0; i < count; i++) {
@@ -235,22 +270,56 @@ bool File::Parse(std::vector<uint8_t> bytes)
         Frame& f = frames[i];
         f = { U16(p), U16(p + 2), S16(p + 4), S16(p + 6), U16(p + 8), U16(p + 10), S16(p + 12), S16(p + 14), U32(p + 16), U32(p + 20) };
         if (f.size != 0
-            && (f.width == 0 || f.height == 0 || f.width > kMaxSide || f.height > kMaxSide || f.offset > bytes.size() || f.size > bytes.size() - f.offset
-                || static_cast<size_t>(f.width) * static_cast<size_t>(f.height) > f.size * kMaxRatio))
+            && (f.width == 0 || f.height == 0 || f.width > kMaxSide || f.height > kMaxSide || f.offset > size || f.size > size - f.offset
+                || ImageBytes(f) > f.size * kMaxRatio))
             return false;
     }
-    m_bytes = std::move(bytes);
     m_frames = std::move(frames);
     return true;
+}
+
+bool File::Parse(std::vector<uint8_t> bytes)
+{
+    m_disk.reset();
+    if (!ReadTable(bytes, bytes.size()))
+        return false;
+    m_bytes = std::move(bytes);
+    return true;
+}
+
+bool File::Load(const std::string& path)
+{
+    m_bytes.clear();
+    m_frames.clear();
+    m_disk = std::make_shared<Disk>();
+    std::ifstream& in = m_disk->in;
+    in.open(path, std::ios::binary);
+    in.seekg(0, std::ios::end);
+    const std::streamoff size = in.tellg();
+    if (!in || size < static_cast<std::streamoff>(kHeader) || size > kMaxFile)
+        return false;
+    const std::vector<uint8_t> header = ReadAt(in, 0, kHeader);
+    if (header.empty())
+        return false;
+    const size_t table = kHeader + static_cast<size_t>(U16(header.data() + 4)) * kRecord;
+    return ReadTable(ReadAt(in, 0, std::min(table, static_cast<size_t>(size))), static_cast<uint64_t>(size));
 }
 
 std::vector<uint8_t> File::Pixels(const Frame& frame) const
 {
     if (frame.size == 0)
         return {};
-    std::vector<uint8_t> out(static_cast<size_t>(frame.width) * static_cast<size_t>(frame.height));
+    std::vector<uint8_t> read;
+    if (m_bytes.empty()) {
+        if (m_disk == nullptr)
+            return {};
+        read = ReadAt(m_disk->in, frame.offset, frame.size);
+        if (read.empty())
+            return {};
+    }
+    std::vector<uint8_t> out(ImageBytes(frame));
     uLongf got = static_cast<uLongf>(out.size());
-    if (uncompress(out.data(), &got, m_bytes.data() + frame.offset, frame.size) != Z_OK || got != out.size())
+    if (uncompress(out.data(), &got, m_bytes.empty() ? read.data() : m_bytes.data() + frame.offset, frame.size) != Z_OK || got != out.size())
         return {};
     return out;
 }
@@ -260,7 +329,7 @@ bool SetFolder(const std::string& folder)
     g_folder.clear();
     g_files.clear();
     g_used.clear();
-    g_bytes = 0;
+    g_open = 0;
     g_images.clear();
     g_imagesUsed.clear();
     g_imageBytes = 0;
@@ -282,7 +351,7 @@ bool SetFolder(const std::string& folder)
 
 void BeginFrame() { g_reading = {}; }
 
-size_t Held() { return g_bytes + g_imageBytes; }
+size_t Held() { return g_imageBytes; }
 
 bool HasFolder() { return !g_folder.empty(); }
 
@@ -320,24 +389,23 @@ std::shared_ptr<const File> Open(const std::string& name)
         return nullptr;
     const auto start = std::chrono::steady_clock::now();
     Entry entry;
-    std::ifstream in(g_folder / (upper + ".I2C"), std::ios::binary);
-    if (in) {
-        std::vector<uint8_t> bytes = ReadFile(in);
-        entry.bytes = bytes.size();
+    const std::filesystem::path path = g_folder / (upper + ".I2C");
+    std::error_code failed;
+    if (std::filesystem::exists(path, failed)) {
         auto file = std::make_shared<File>();
-        if (file->Parse(std::move(bytes)))
+        if (file->Load(path.string())) {
             entry.file = std::move(file);
-        else
+            entry.bytes = 1;
+        } else {
             std::cerr << "creatures: " << upper << ".I2C is damaged; the game's own frames are used" << std::endl;
+        }
     }
-    if (entry.file == nullptr)
-        entry.bytes = 0;
     g_used.push_front(upper);
     entry.used = g_used.begin();
-    g_bytes += entry.bytes;
+    g_open += entry.bytes;
     std::shared_ptr<const File> file = entry.file;
     g_files.emplace(upper, std::move(entry));
-    Trim(&g_files, &g_used, &g_bytes, kCacheBytes);
+    Trim(&g_files, &g_used, &g_open, kOpenFiles);
     g_reading += std::chrono::steady_clock::now() - start;
     return file;
 }
@@ -347,7 +415,7 @@ Image Decoded(const File& file, const Frame& frame)
     if (frame.size == 0)
         return nullptr;
     const ImageKey key { file.Id(), frame.offset };
-    const size_t want = static_cast<size_t>(frame.width) * static_cast<size_t>(frame.height);
+    const size_t want = file.ImageBytes(frame);
     const auto known = g_images.find(key);
     if (known != g_images.end()) {
         g_imagesUsed.splice(g_imagesUsed.begin(), g_imagesUsed, known->second.used);
@@ -368,10 +436,13 @@ Image Decoded(const File& file, const Frame& frame)
     return image;
 }
 
-std::vector<Paint> Fine(const std::vector<Cell>& cells, int scale, int factor, int left, int top, int width, int height)
+std::vector<Paint> Fine(const std::vector<Cell>& cells, int factor, int left, int top, int width, int height)
 {
-    // The pack's scale is 4; without a factor that divides it the result has it too.
-    const int n = factor > 0 && factor < scale && scale == 4 && scale % factor == 0 ? scale / factor : 1;
+    // Everything is drawn at the finest scale there is, then averaged n x n.
+    int scale = factor;
+    for (const Cell& c : cells)
+        scale = std::max(scale, c.scale);
+    const int n = scale / factor;
     const int w = width * scale;
     const int outW = w / n;
     const int outH = height * scale / n;
@@ -379,10 +450,11 @@ std::vector<Paint> Fine(const std::vector<Cell>& cells, int scale, int factor, i
 
     std::vector<Map> maps;
     for (const Cell& c : cells) {
-        if (c.pixels == nullptr || c.pixels->size() < static_cast<size_t>(c.frame.width) * static_cast<size_t>(c.frame.height))
+        if (c.pixels == nullptr || c.pixels->size() < static_cast<size_t>(c.frame.width) * static_cast<size_t>(c.frame.height) * (c.mixed ? 3u : 1u))
             continue;
-        maps.push_back({ InksOf(c, c.packTransparent), c.pixels->data(), (c.x - left) * scale - c.frame.centerX,
-            (c.y - top) * scale - c.frame.centerY, c.frame.width, c.frame.height });
+        const int up = scale / c.scale;
+        maps.push_back({ InksOf(c, c.packTransparent), c.pixels->data(), (c.x - left) * scale - c.frame.centerX * up,
+            (c.y - top) * scale - c.frame.centerY * up, c.frame.width * up, c.frame.height * up, up, c.mixed });
     }
     if (n == 1) {
         for (int y = 0; y < outH; y++)
@@ -434,12 +506,13 @@ std::vector<Paint> Coarse(const std::vector<Cell>& cells, int left, int top, int
     return out;
 }
 
-RECT Reach(const std::vector<Cell>& cells, int scale)
+RECT Reach(const std::vector<Cell>& cells)
 {
     RECT r = {};
     bool any = false;
-    const auto down = [scale](int v) { return v >= 0 ? v / scale : -((-v + scale - 1) / scale); };
     for (const Cell& c : cells) {
+        const int scale = c.scale;
+        const auto down = [scale](int v) { return v >= 0 ? v / scale : -((-v + scale - 1) / scale); };
         const int l = c.x * scale - c.frame.centerX;
         const int t = c.y * scale - c.frame.centerY;
         const RECT one = { down(l), down(t), down(l + c.frame.width + scale - 1), down(t + c.frame.height + scale - 1) };

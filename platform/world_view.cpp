@@ -11,6 +11,8 @@
 #include "platform/present.h"
 #include "platform/present_backend.h"
 #include "platform/sprite_layer.h"
+#include "platform/ui_layer.h"
+#include "platform/ui_pack.h"
 
 namespace platform::world_view {
 
@@ -130,7 +132,8 @@ namespace {
     }
 
     // The frame's pixels that are not the small copy's, as squares; those it
-    // has at half brightness (the box under a text) as a shade.
+    // has at half brightness (the box under a text) as a shade; and over them
+    // the finer pixels of what the HD pack has (the pointer, the tooltip).
     void ComposeOver(const Kept& kept, const std::vector<text::Placement>& placed, const uint32_t* frame, int width, int height, int pitch,
         int outW, int outH, const text::Overlay* over, const RECT& overDrawn)
     {
@@ -151,6 +154,11 @@ namespace {
         RECT drawn = {};
         const View& view = kept.view;
         const LONG side = view.frame.right - view.frame.left;
+        std::vector<RECT> hidden;
+        for (const text::Placement& q : placed) {
+            if (q.ui)
+                hidden.push_back(q.clip);
+        }
         for (const text::Placement& p : placed) {
             if (p.ui)
                 continue;
@@ -175,7 +183,7 @@ namespace {
                         if (now == was[x])
                             continue;
                         const RECT box = Cut(Cut(OnOutput(p, { x, y, x + 1, y + 1 }), p.clip), whole);
-                        if (IsEmpty(box) || std::any_of(placed.begin(), placed.end(), [&box](const text::Placement& q) { return q.ui && !IsEmpty(Cut(q.clip, box)); }))
+                        if (IsEmpty(box) || std::any_of(hidden.begin(), hidden.end(), [&box](const RECT& r) { return !IsEmpty(Cut(r, box)); }))
                             continue;
                         const uint32_t colour = now == (was[x] >> 1 & 0x007F7F7F) ? 0x80000000u : 0xFF000000u | now;
                         for (LONG oy = box.top; oy < box.bottom; oy++)
@@ -183,6 +191,8 @@ namespace {
                         Grow(&drawn, box);
                     }
                 }
+                if (ui_pack::Available())
+                    ui_layer::Frame().DrawOver(frame, width, height, pitch, kept.copy, view.frame, part, p, hidden, g_over, &drawn);
             }
         }
 
