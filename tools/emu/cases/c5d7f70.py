@@ -11,11 +11,18 @@ and 0x5D80A2 (line 2032) fire — each answer is only used after its assert
 Still unreached: the FindIndex-pos asserts at 0x5D804B (line 2024) and
 0x5D80F4 (line 2037) already fire in search draws, but their `add esp,0x10`
 continuations 0x5D8050/0x5D80F9 — like the tails 0x5D7FE5/0x5D800E/0x5D80B7
-behind the other UtilAssert 0x780C00 calls — can never run.  0x5D816E, the
-epilogue chunk after the CString dtor call 0x7FCC1A@0x5D8167, is never
-recorded either although every draw completes the function (s_dtor in every
-stream): the tracer starts that epilogue at 0x5D816C, so 0x5D816E is only its
-middle.
+behind the other UtilAssert 0x780C00 calls — can never run.
+0x5D816E is unreachable in the original BY CONSTRUCTION, not a tracer
+artifact: the early-exit `je 0x5d7fa9` targets it when GetPanel(0x13) returns
+null, but the same result is already dereferenced unchecked by GetControl(4)
+at 0x5d7f9c (CUIPanel::GetControl 0x4d2ca0 reads [ecx+0x8] as its first
+instruction), so the null arm never runs in a real process.  No set can
+decide it either: pinning `this+0x30.GetPanel(0x13)` to 0 makes the original
+die inside the GetControl stub on the null receiver, which the harness
+reports as ERROR (the guard stop leaves EIP off the return magic, so
+run_case never reaches the terminated check); ours is 1:1 (unguarded
+pPanel->GetControl(4) before the pPanel != NULL check) and faults just the
+same in a real process.
 """
 import world
 
