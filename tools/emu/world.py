@@ -1269,6 +1269,8 @@ class World:
             vt = vtable_class(self.pe, v, self.case['map'] if self.side == 'ours' else None)
             if vt:
                 return f'vtable {vt}'
+            if self.side == 'ours' and v in VT_SEEN.get((self.case['map'], None), ()):
+                return 'image'                 # a list template's: its first address may look like text
             try:
                 text = self.lib.chars(v)[:200]
             except Exception:
