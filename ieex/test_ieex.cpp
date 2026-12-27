@@ -17,6 +17,7 @@
 #include "CResRef.h"
 #include "ieex/layout.h"
 #include "ieex/runtime.h"
+#include "ieex/ui_logic.h"
 #include "lua.hpp"
 
 using namespace iwd2r::ieex;
@@ -454,4 +455,60 @@ TEST_CASE("math.random repeats LuaJIT 2.0.5's sequences")
     CHECK(eval(r, "(function() math.randomseed(7) local s = 0 for i = 1, 100000 do "
                   "s = s + math.random(1, 100) end return s end)()")
         == 5051432);
+}
+
+TEST_CASE("a feature's key: on unless it says off")
+{
+    using iwd2ee::ui::ParseSwitch;
+    for (const char* on : { "on", "ON", "1", "yes", "", "true" }) {
+        CHECK(ParseSwitch(on));
+    }
+    for (const char* off : { "off", "Off", "0", "no", "FALSE" }) {
+        CHECK_FALSE(ParseSwitch(off));
+    }
+}
+
+TEST_CASE("quickloot: distance on the ground and the page shown")
+{
+    using namespace iwd2ee::ui;
+    CHECK(GroundDistance(0, 0) == 0);
+    CHECK(GroundDistance(-100, 0) == 100);
+    CHECK(GroundDistance(0, 75) == 100);
+    CHECK(GroundDistance(30, -30) == 50);
+    CHECK(GroundDistance(1, 1) == 1); // 1.67
+
+    // Ten slots: 25 items have pages at 0, 10 and 15.
+    CHECK(ClampFirst(10, 25, 10) == 10);
+    CHECK(ClampFirst(20, 25, 10) == 15);
+    CHECK(ClampFirst(-10, 25, 10) == 0);
+    // The last page loses an item.
+    CHECK(ClampFirst(15, 24, 10) == 14);
+    // Everything fits.
+    CHECK(ClampFirst(10, 10, 10) == 0);
+    CHECK(ClampFirst(5, 0, 10) == 0);
+}
+
+TEST_CASE("level-up: how many levels the clicks on a class ask for")
+{
+    iwd2ee::ui::LevelChoice c;
+    CHECK(c.Take(3) == 3); // no class yet: all, as the engine
+    CHECK(c.Take(0) == 0);
+    c.Click(5, 3);
+    CHECK(c.Take(3) == 1);
+    c.Click(5, 3);
+    CHECK(c.Take(3) == 2);
+    c.Click(5, 3);
+    c.Click(5, 3); // more than the experience is enough for
+    CHECK(c.Take(3) == 3);
+    c.Click(9, 3); // another class starts at one
+    CHECK(c.Take(3) == 1);
+    c.Click(5, 3);
+    CHECK(c.Take(3) == 1);
+    c.Click(5, 3);
+    CHECK(c.Take(1) == 1); // never more than there are
+    c.Reset();
+    CHECK(c.Take(3) == 3);
+    c.Click(5, 1);
+    c.Click(5, 1);
+    CHECK(c.Take(1) == 1);
 }

@@ -149,7 +149,8 @@ if(IWD2R_IWD2EE)
     # program made of it links the runtime.
     target_sources(iwd2r_engine PRIVATE "${PROJECT_SOURCE_DIR}/ieex/engine_dump.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/engine_host.cpp"
-        "${PROJECT_SOURCE_DIR}/ieex/engine_rules.cpp")
+        "${PROJECT_SOURCE_DIR}/ieex/engine_rules.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_quickloot.cpp")
     target_link_libraries(iwd2r_engine PRIVATE iwd2r_luajit)
     target_link_libraries(iwd2r PRIVATE iwd2r_ieex)
     target_link_libraries(iwd2r_tests PRIVATE iwd2r_ieex)

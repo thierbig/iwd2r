@@ -20,6 +20,7 @@
 #include <SDL3/SDL_filesystem.h>
 
 #include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
 
 #include "C2DArray.h"
 #include "CAIAction.h"
@@ -897,6 +898,8 @@ void OnInitDone()
 {
     g_runtime->call_global(0, "IEex_Extern_Stage2Startup", {});
     ReadInstallOptions();
+    // The texts the installer added to dialog.tlk.
+    ReadUiOptions(static_cast<STRREF>(InstalledNumber("IEex_TRA.LUA", "ex_tra_55927", -1)));
 }
 
 // On vanilla the async state loads its files on the game thread while the

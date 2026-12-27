@@ -144,6 +144,22 @@ Still off, and why:
 
 IWD2EE's Lua sometimes goes on reading an effect or a creature that the engine has freed during the same call. In the original that memory is still as it was, so the view keeps what the object held until the call ends (`view-last` in the log).
 
+## The interface (P5)
+
+IWD2EE's interface features are C++ in `ieex/ui_*.cpp` against our own classes, not the mod's Lua. Each has a key in icewind2.ini's `[Program Options]`, on unless it says `off`, read once at start. They only exist in the IWD2EE build with an IWD2EE install; the art and the texts come from that install.
+
+### Quickloot
+
+`Quickloot` (default on). A button at the lower right of the round dial (`USGBTNQL`) opens a strip of ten slots above the toolbar with the items lying on the ground. As in IWD2EE:
+
+- It shows every pile on the ground (not chests or barrels) that the looter sees from where he stands: within sight, with nothing in between. There is no other distance limit, and nobody has to walk there. The nearest pile comes first; a pile keeps its own order. With the mouse on an item its pile lights up in the world.
+- The looter is the first selected character, or the first of the party.
+- A click takes the whole stack into the first free slot of his backpack. Gold goes to the party's gold. With the backpack full nothing happens and the item stays where it is.
+- The arrows turn the page by ten; the last page is always full. The strip is back at its start when the looter moves.
+- It stays open through a load and until the game is closed; the setting is not saved. A dialog, a container and the death screen take its place while they are up.
+
+What is different here: IEex lays the strip over the world. iwd2r shortens the world's view by it instead, as the engine's own panels do, so nothing of the world is hidden behind it, and UI scaling, wide screens and the camera zoom treat it as one more panel. When an item of the last page is taken, the page keeps its place (IEex goes one item back). A dead character is not the looter. IWD2EE's key for the strip is not there yet.
+
 ## Testing with real IWD2EE saves
 
 `tools/iwd2ee_saves.py` loads every save of an IWD2EE install in the ON build, headless, saves it again and compares the effect lists; its docstring explains the run and the table. A save passes the IWD2EE-record check only when every original 500/501/502 record comes back unchanged (or expired); an original creature that carries one and is missing from the re-save fails it. It never writes the install: each save runs on a private data view under `~/.cache/iwd2r-iwd2ee-scratch`.

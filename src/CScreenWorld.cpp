@@ -25,6 +25,7 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #include "CVidInf.h"
+#include "Iwd2eeUi.h"
 #include "ScreenLayout.h"
 #include "render/panel_cover.h"
 #include "render/world_zoom.h"
@@ -608,6 +609,10 @@ void CScreenWorld::EngineGameInit()
         }
     }
     m_deathSoundList.RemoveAll();
+
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x6872AD, "IEex_Gui_Patch.lua:71", iwd2ee::OnWorldPanelsMade(this));
+#endif
 }
 
 // 0x6872D0
@@ -1846,6 +1851,9 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                 if (g_pBaldurChitin->field_4A24
                     && !m_cUIManager.m_bHidden
                     && !m_cUIManager.GetPanel(8)->m_bActive) {
+#ifdef IWD2R_IWD2EE
+                    IWD2EE_SEAM(0x68898E, "IEex_Gui_State.lua:1020", iwd2ee::OnWorldPanelsChange(this));
+#endif
                     CRect rViewSize;
                     if (m_waitingOnResize) {
                         rViewSize = m_newViewSize;
@@ -2308,6 +2316,9 @@ void CScreenWorld::AsynchronousUpdate(BOOL bActiveEngine)
         pGame->DestroyGame(TRUE, FALSE);
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x68C3D0, "IEex_Gui_State.lua:2660", iwd2ee::OnWorldScreenTick(this));
+#endif
     if (pGame->m_bGameLoaded) {
         if (pGame->GetWorldTimer()->m_active
             && field_EA4 != 0
@@ -2976,6 +2987,9 @@ void CScreenWorld::TimerSynchronousUpdate()
             }
         }
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x68DEC0, "IEex_Gui_State.lua:2660", iwd2ee::OnWorldScreenDraw(this));
+#endif
         m_cUIManager.Render();
 
         CGameArea* pArea = pGame->GetVisibleArea();
