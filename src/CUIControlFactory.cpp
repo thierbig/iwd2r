@@ -31,6 +31,7 @@
 #include "CUIManager.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#include "Iwd2eeUi.h"
 
 // 0x76D370
 CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* controlInfo)
@@ -4450,6 +4451,9 @@ void CUIControlTextDisplayDialog::OnItemSelected(LONG lMarker)
 {
     if (g_pBaldurChitin->m_pEngineWorld->m_bInControlOfDialog) {
         if (lMarker != -1) {
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x77BCC4, "IEex_Gui_Patch.lua:558", iwd2ee::SkipDialogDelay(g_pBaldurChitin->m_pEngineWorld->field_11BA));
+#endif
             if (GetTickCount() > g_pBaldurChitin->m_pEngineWorld->field_11BA + 600) {
                 g_pBaldurChitin->m_pEngineWorld->m_internalLoadedDialog.m_responseMarker = lMarker;
                 g_pBaldurChitin->m_pEngineWorld->field_11BA = GetTickCount();

@@ -653,9 +653,15 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                 continue;
             }
 
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x687434, "IEex_Gui_Patch.lua:567", if (iwd2ee::ContinuesDialog(this, nKey)) nKey = VK_RETURN);
+#endif
             if (nKey == VK_RETURN) {
                 CUIControlButton* pButton = static_cast<CUIControlButton*>(m_cUIManager.GetPanel(9)->GetControl(0));
                 if (pButton->m_bActive) {
+#ifdef IWD2R_IWD2EE
+                    IWD2EE_SEAM(0x687462, "IEex_Gui_Patch.lua:556", iwd2ee::SkipDialogDelay(field_11BA));
+#endif
                     if (GetTickCount() > field_11BA + 600) {
                         pButton->OnLButtonClick(CPoint(0, 0));
                         field_11BA = GetTickCount();
@@ -704,6 +710,9 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
 
                 for (SHORT nReply = 0; nReply < nReplies; nReply++) {
                     if (pEntry->GetAt(nReply)->m_displayListId == nNumber) {
+#ifdef IWD2R_IWD2EE
+                        IWD2EE_SEAM(0x6875FE, "IEex_Gui_Patch.lua:555", iwd2ee::SkipDialogDelay(field_11BA));
+#endif
                         if (GetTickCount() > field_11BA + 600) {
                             g_pBaldurChitin->m_pEngineWorld->m_internalLoadedDialog.m_responseMarker = nReply;
                             field_11BA = GetTickCount();
@@ -6444,6 +6453,9 @@ void CUIControlButtonDialog::OnLButtonClick(CPoint pt)
     // __LINE__: 10842
     UTIL_ASSERT(pWorld != NULL);
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x6968D7, "IEex_Gui_Patch.lua:557", iwd2ee::SkipDialogDelay(pWorld->field_11BA));
+#endif
     if (GetTickCount() > pWorld->field_11BA + 600) {
         pWorld->field_1150 = 1;
         if (!pWorld->field_10B4) {
