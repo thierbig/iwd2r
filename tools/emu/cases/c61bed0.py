@@ -33,6 +33,8 @@ SETS = {
     'draw-11': {'seed': 1, 'set': {'this.m_nID': 10, 'GetDeny#0.ret': 5}},
     'draw-12': {'seed': 7, 'set': {'this.m_nID': 9}},
     'draw-13': {'seed': 8, 'set': {'this.m_nID': 3}},
+    'assert-12662': {'seed': 1,
+                     'set': {'this.m_nID': 13, 'GetDeny#0.ret': 5}},
 }
 
 
