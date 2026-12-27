@@ -61,11 +61,12 @@ const BYTE CGameObject::LIST_BACK = CGAMEOBJECT_LIST_BACK;
 const BYTE CGameObject::LIST_FLIGHT = CGAMEOBJECT_LIST_FLIGHT;
 
 // 0x84C50F
-const BYTE CGameObject::VISIBLE_DELAY = 7
+const BYTE
 #ifdef IWD2R_IWD2EE
-    - 6 // IEex_Render_Patch.lua:272: creatures look around every 2nd tick, not every 8th
+    &
 #endif
-    ;
+        CGameObject::VISIBLE_DELAY
+    = CGAMEOBJECT_VISIBLE_DELAY;
 
 // 0x84C510
 const BYTE CGameObject::CHUNK_DURATION = 31;

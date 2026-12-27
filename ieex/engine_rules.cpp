@@ -650,6 +650,7 @@ void OnDeleteEffect(CGameEffect* pEffect)
 // -- feats
 
 UINT g_nFeats = 75;
+BYTE g_nVisibleDelay = 7;
 
 namespace {
     // Asks the Lua; *pValue keeps what the patch answers after a Lua error.

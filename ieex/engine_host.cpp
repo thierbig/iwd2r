@@ -876,6 +876,7 @@ void DetectInstall()
     ReadEvals();
     platform::script::SetCheckpointListener(OnCheckpoint);
     g_iwd2eeActive = true;
+    g_nVisibleDelay = 1;
 }
 
 void OnBeforeGameObject()

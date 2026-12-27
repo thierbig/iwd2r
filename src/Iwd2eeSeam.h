@@ -147,6 +147,10 @@ void OnDeleteEffect(CGameEffect* pEffect);
 // The number of feats: the engine's 75, or with IWD2EE's own behind them.
 // IEex writes it into every loop and check over the feats.
 extern UINT g_nFeats;
+
+// CGameObject::VISIBLE_DELAY (0x84C50F): 7, with an install 1. Creatures look
+// around every 2nd tick then, not every 8th (IEex_Render_Patch.lua:272).
+extern BYTE g_nVisibleDelay;
 constexpr UINT MAX_FEATS = 128; // the bits of four dwords
 // IEex's functions in place of the engine's; false: the engine's own runs.
 bool SetFeatCount(CGameSprite* pSprite, UINT nFeat, INT nCount);
