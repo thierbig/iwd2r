@@ -103,6 +103,31 @@ SETS = {
         'GetCurrentCenterPoint#0.out0.4': 5,
         'GetCurrentFrameSize#0.out0.4': 16,
     }, 'fix': {'chitin.m_pObjectGame': 'CInfGame*'}},
+    # Pile loop round 2 (jne 0x47f913 back-edge) with all three shadowOn gates
+    # true (picked 0x47f91d, memberList.count 0x47f929 -> byte [game+0x3896],
+    # m_nState 0 0x47f92f): shadowOn=TRUE store 0x47f937 -> jmp 0x47f93b ->
+    # menu-key block 0x47f941 (pActiveEngine == m_pEngineWorld 0x47f947,
+    # GetMenuKey == 1 0x47f95b -> store al).
+    'draw-12': {'seed': 0, 'set': {
+        'this.m_id': 2,
+        'this.m_pArea.m_iPicked': 2,
+        'this.m_containerType': 4,
+        'this.m_nPileVidCell': 2,
+        'chitin.m_pObjectGame.m_nState': 0,
+        'chitin.m_pObjectGame.m_group.m_memberList.count': 1,
+        'chitin.cVideo.m_bIs3dAccelerated': 0,
+        'CScreenWorld->GetMenuKey#0.ret': 1,
+        'IsTileVisible#0.ret': 1,
+        'FXLock#0.ret': 1,
+        'chitin.pActiveEngine': '&chitin.m_pEngineWorld',
+        'this.m_pArea.m_cInfinity.nCurrentX': 0,
+        'this.m_pArea.m_cInfinity.nCurrentY': 0,
+        'this.m_pArea.m_cInfinity.rViewPort.8': 640,
+        'this.m_pArea.m_cInfinity.rViewPort.12': 480,
+        'GetCurrentCenterPoint#0.out0.0': 9,
+        'GetCurrentCenterPoint#0.out0.4': 5,
+        'GetCurrentFrameSize#0.out0.4': 16,
+    }, 'fix': {}},
 }
 
 
