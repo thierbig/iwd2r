@@ -16,9 +16,11 @@ namespace {
     // Writes what comes in to the .part file.
     class PartFile : public HttpSink {
     public:
-        PartFile(stdfs::path path, uint64_t size, Job& job)
+        // At most this many bytes are taken; the job counts up to expected.
+        PartFile(stdfs::path path, uint64_t most, uint64_t expected, Job& job)
             : m_path(std::move(path))
-            , m_size(size)
+            , m_most(most)
+            , m_expected(expected)
             , m_job(job)
         {
             std::error_code ec;
@@ -62,7 +64,7 @@ namespace {
                 return false;
             }
             m_have = from;
-            m_job.Reach(m_have);
+            m_job.Reach(std::min(m_have, m_expected));
             m_file = OpenFile(m_path, from == 0 ? "wb" : "ab");
             if (!m_file)
                 m_error = errno != 0 ? errno : EIO;
@@ -71,7 +73,7 @@ namespace {
 
         bool Write(const char* data, size_t size) override
         {
-            if (size > m_size - m_have) {
+            if (size > m_most - m_have) {
                 m_different = true;
                 return false;
             }
@@ -81,7 +83,7 @@ namespace {
                 return false;
             }
             m_have += size;
-            m_job.Reach(m_have);
+            m_job.Reach(std::min(m_have, m_expected));
             return true;
         }
 
@@ -96,7 +98,8 @@ namespace {
 
     private:
         stdfs::path m_path;
-        uint64_t m_size;
+        uint64_t m_most;
+        uint64_t m_expected;
         Job& m_job;
         FilePtr m_file;
         uint64_t m_have = 0;
@@ -124,6 +127,8 @@ Result Fetch(const Download& download, const stdfs::path& folder, System& system
         job.Begin("Checking the download of " + download.name, download.size);
         if (stdfs::file_size(target, ec) == download.size && HashFile(target, hash, &job) && hash == download.sha256)
             return {};
+        if (!job.Stopping() && download.sameContent && download.sameContent(target, job))
+            return {};
         if (job.Stopping())
             return stopped;
         stdfs::remove(target, ec); // damaged since
@@ -133,13 +138,16 @@ Result Fetch(const Download& download, const stdfs::path& folder, System& system
     stdfs::path part = target;
     part += ".part";
     job.Begin("Downloading " + download.name + " from " + download.page, download.size);
-    PartFile file(part, download.size, job);
-    if (file.Have() > download.size)
+    // Packed in another way, or not at all, it may be larger.
+    const uint64_t most = download.sameContent ? download.size * 4 + (1u << 20) : download.size;
+    PartFile file(part, most, download.size, job);
+    if (file.Have() > most)
         file.StartOver();
-    job.Reach(file.Have());
+    job.Reach(std::min(file.Have(), download.size));
     const uint64_t room = system.FreeSpace(folder);
-    if (room < download.size - file.Have())
-        return { Code::NoSpace, "Not enough room on this disk for the download of " + download.name + ": " + SizeText(download.size - file.Have()) + " are needed, " + SizeText(room) + " are free." };
+    const uint64_t missing = download.size - std::min(file.Have(), download.size);
+    if (room < missing)
+        return { Code::NoSpace, "Not enough room on this disk for the download of " + download.name + ": " + SizeText(missing) + " are needed, " + SizeText(room) + " are free." };
 
     const Result refused { Code::Refused, "The file from " + download.page + " isn't the one this launcher knows, so it wasn't used. A newer launcher may know it." };
     const std::string later = " Try again later: the download goes on where it stopped.";
@@ -149,7 +157,8 @@ Result Fetch(const Download& download, const stdfs::path& folder, System& system
     int idle = 0; // tries in a row that brought nothing
     while (true) {
         std::string trouble;
-        if (file.Have() < download.size) {
+        bool ended = false; // the server sent all it has
+        if (file.Have() != download.size) {
             const HttpEnd end = system.Web().Get(download.url, file.Have(), file, job);
             file.Close();
             if (file.WriteError() == ENOSPC)
@@ -158,6 +167,7 @@ Result Fetch(const Download& download, const stdfs::path& folder, System& system
                 return { Code::WriteFailed, "Can't write " + ToUtf8(part) + " (" + std::strerror(file.WriteError()) + ")." };
             if (job.Stopping())
                 return stopped;
+            ended = end.whole && file.Refusal() == 0 && !file.Different();
             trouble = file.Refusal() != 0 ? "the server answered " + std::to_string(file.Refusal()) : end.error;
         }
         if (file.Have() == download.size && !file.Different()) {
@@ -170,7 +180,17 @@ Result Fetch(const Download& download, const stdfs::path& folder, System& system
             if (job.Stopping())
                 return stopped;
         }
-        if (file.Have() == download.size || file.Different()) {
+        const bool other = ended && file.Have() != download.size;
+        if (download.sameContent && !file.Different() && (other || file.Have() == download.size)) {
+            if (download.sameContent(part, job)) {
+                if (!PutFileInPlace(part, target))
+                    return { Code::WriteFailed, "Can't write " + ToUtf8(target) + "." };
+                return {};
+            }
+            if (job.Stopping())
+                return stopped;
+        }
+        if (file.Have() == download.size || file.Different() || (download.sameContent && other)) {
             job.Begin("Downloading " + download.name + " from " + download.page, download.size);
             file.StartOver();
             if (fresh)

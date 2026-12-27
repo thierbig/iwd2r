@@ -76,7 +76,7 @@ struct World {
         sources.mod.url = server.Url("/mod.zip");
         sources.mod.size = mod.size();
         sources.mod.sha256 = Sha256Of(mod);
-        sources.modFolder = "IWD2EE-1/";
+        sources.modContent.clear();
         sources.weidu.url = server.Url("/weidu.zip");
         sources.weidu.size = weidu.size();
         sources.weidu.sha256 = Sha256Of(weidu);
@@ -383,6 +383,90 @@ TEST_CASE("changed downloads are never run")
     CHECK(world.Install(world.Request()).code == Code::Refused);
     CHECK_FALSE(stdfs::exists(world.root / "downloads" / "weidu"));
     CHECK_FALSE(stdfs::exists(world.Staging()));
+}
+
+namespace {
+
+std::string ContentOf(const std::string& zip)
+{
+    TempFolder temp;
+    Write(temp.Path() / "a.zip", zip);
+    Job job;
+    std::string hash;
+    REQUIRE(ModContent(temp.Path() / "a.zip", job, hash).Good());
+    return hash;
+}
+
+// The files of the test's mod in another order, stored instead of
+// packed, under another top folder.
+std::vector<ZipFile> OtherPacking()
+{
+    return { { "Other/iwd2ee/ddrawfix/Shaders/one.glsl", "shader\r\n", false }, { "Other/iwd2ee/tra/English/a.tra", "@1 = ~x~\r\n", false }, { "Other/iwd2ee/iwd2ee.tp2", PartList(), false } };
+}
+
+}
+
+TEST_CASE("the mod's files packed in another way are accepted")
+{
+    World world;
+    world.sources.modContent = ContentOf(world.mod);
+    std::vector<ZipFile> files = OtherPacking();
+    SECTION("larger") { }
+    SECTION("smaller")
+    {
+        for (ZipFile& file : files)
+            file.pack = true;
+    }
+    const std::string other = MakeZip(files);
+    REQUIRE(other != world.mod);
+    REQUIRE(ContentOf(other) == world.sources.modContent);
+    world.server.Serve("/mod.zip", { other });
+    REQUIRE(world.Install(world.Request()).Good());
+    CHECK(Read(world.root / "downloads" / FromUtf8(world.sources.mod.file)) == other);
+    // It serves again without the network.
+    world.server.Serve("/mod.zip", { "", 404 });
+    std::vector<PartName> names;
+    Job job;
+    CHECK(world.Open()->PartNames(job, names).Good());
+}
+
+TEST_CASE("a repacked archive with any other file is refused before anything is run")
+{
+    World world;
+    world.sources.modContent = ContentOf(world.mod);
+    std::vector<ZipFile> files = OtherPacking();
+    SECTION("changed")
+    {
+        files[0].data[0] = 'S';
+    }
+    SECTION("only its line ends changed")
+    {
+        files[1].data = "@1 = ~x~\n";
+    }
+    SECTION("one more")
+    {
+        files.push_back({ "Other/iwd2ee/new.exe", "x" });
+    }
+    SECTION("one missing")
+    {
+        files.erase(files.begin());
+    }
+    SECTION("renamed")
+    {
+        files[0].name = "Other/iwd2ee/ddrawfix/Shaders/two.glsl";
+    }
+    SECTION("one twice")
+    {
+        files.push_back({ "Second/iwd2ee/iwd2ee.tp2", PartList() });
+    }
+    world.server.Serve("/mod.zip", { MakeZip(files) });
+    CHECK(world.Install(world.Request()).code == Code::Refused);
+    CHECK_FALSE(stdfs::exists(world.root / "downloads" / FromUtf8(world.sources.mod.file)));
+    CHECK_FALSE(stdfs::exists(world.root / "downloads" / "weidu"));
+    CHECK_FALSE(stdfs::exists(world.Staging()));
+    Job job;
+    std::vector<PartName> names;
+    CHECK(world.Open()->PartNames(job, names).code == Code::Refused);
 }
 
 TEST_CASE("a mod archive that leads outside is refused")

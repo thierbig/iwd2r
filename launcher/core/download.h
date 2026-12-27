@@ -9,6 +9,7 @@
 #include "launcher/core/system.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace launcher {
@@ -20,6 +21,10 @@ struct Download {
     std::string file; // its name in the downloads folder
     uint64_t size = 0;
     std::string sha256;
+    // For an archive the server packs anew each time: says whether a file
+    // with another size or hash holds the expected content all the same. It
+    // only reads the file. None for "only the exact file".
+    std::function<bool(const stdfs::path& file, Job& job)> sameContent = {};
 };
 
 // Nothing is downloaded when folder has the file already, also when the

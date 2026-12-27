@@ -115,7 +115,7 @@ namespace {
             Iwd2eeSources sources = m_launcher.Sources();
             Redirect(test["iwd2ee"], sources.mod);
             Redirect(test["weidu"], sources.weidu);
-            sources.modFolder = test["iwd2ee"]["folder"].AsText(sources.modFolder);
+            sources.modContent = test["iwd2ee"]["content"].AsText(test.Find("iwd2ee") != nullptr ? "" : sources.modContent);
             sources.weiduProgram = test["weidu"]["program"].AsText(sources.weiduProgram);
             m_launcher.SetSources(sources);
             return result;
