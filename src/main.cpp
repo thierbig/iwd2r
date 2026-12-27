@@ -23,6 +23,7 @@
 #include "platform/present.h"
 #include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
+#include "platform/ui_pack.h"
 #include "platform/window.h"
 #include "render/text_capture.h"
 #include "render/world_zoom.h"
@@ -186,7 +187,8 @@ int iwd2r_main(int argc, char** argv)
     render::world_zoom::SetRange(zoom.on, screen.scale >= 2 && screen.width > 800 ? zoom.least : 1, zoom.most);
 
     // Program Options/HD Pack=<folder>: the pack's movies, chapter screens,
-    // portraits and maps (platform/movie.h, backdrop.h, portraits.h, area_pack.h).
+    // portraits, maps and interface (platform/movie.h, backdrop.h, portraits.h,
+    // area_pack.h, ui_pack.h).
     char hdPack[MAX_PATH] = "";
     GetPrivateProfileStringA("Program Options", "HD Pack", "", hdPack, sizeof(hdPack), ".\\Icewind2.ini");
     if (hdPack[0] != '\0') {
@@ -194,10 +196,11 @@ int iwd2r_main(int argc, char** argv)
         const bool chapters = platform::backdrop::SetFolder(hdPack);
         const bool portraits = platform::portraits::SetFolder(hdPack);
         const bool maps = platform::area_pack::SetFolder(hdPack);
+        const bool ui = platform::ui_pack::SetFolder(hdPack);
         platform::map_layer::World().SetFactor(factor);
         platform::sprites::WorldLayer().SetMap(&platform::map_layer::World());
         platform::map_layer::SetEnabled(maps && factor != 0);
-        std::cerr << "iwd2r: HD Pack: " << hdPack << (maps ? factor != 0 ? ", maps" : ", maps (not shown at World Scale=1)" : ", no maps") << (movies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << (portraits ? ", portraits" : ", no portraits") << std::endl;
+        std::cerr << "iwd2r: HD Pack: " << hdPack << (maps ? factor != 0 ? ", maps" : ", maps (not shown at World Scale=1)" : ", no maps") << (movies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << (portraits ? ", portraits" : ", no portraits") << (ui ? ", interface" : ", no interface") << std::endl;
     }
 
     // Ruling R27: the window's client area is the engine's screen, so

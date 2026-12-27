@@ -276,6 +276,8 @@ Ours adds one line at the top of the body, the render API dispatch guard (src/re
 
 Render task 5, fix round 1: the 32-bpp translucent call to sub_7D0950 passes the bytes it may write, CVidCell::SurfaceExtent(ddsd), the surface this body locked (its first row to the end of its last). Ours only: the original's helper writes past the frame on raw frames, and ours keeps those writes inside the locked surface (ruling P4-10; docs/evidence/7D0950.md).
 
+Ours differs (2026-12-27, HD pack): src/render/ui_art.h lives through the body as `Cell`, which notes what the frame held and gives the pack's picture of the BAM frame to the finer frame at the end. Without an HD pack that has interface art it returns at its first test; the engine's own surfaces are only read, never written. Checked with a pack whose pictures are the game's own, four times as large: the presented screens are the same as without a pack.
+
 ## Emulation
 
 - `base`: EQUAL

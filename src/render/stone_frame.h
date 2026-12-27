@@ -3,6 +3,8 @@
 // show its corners and edges again and again. Here they are cut into one frame
 // along the edges of the whole screen, a rim round the UI, and the dark slate
 // of the journal's page (GUIJRNL) between the two.
+// Where the UI is as high as the screen, only the rim is left of the frame,
+// and the slate beside it goes to black towards the screen's edge.
 #ifndef IWD2R_RENDER_STONE_FRAME_H_
 #define IWD2R_RENDER_STONE_FRAME_H_
 
@@ -27,8 +29,9 @@ struct Art {
     Picture slate;
 };
 
-// The frame for a screen of width x height whose UI is at ui.
-Picture Compose(const Art& art, int width, int height, const RECT& ui);
+// The frame for a screen of width x height whose UI is at ui. times is how many
+// times larger than the original's the pictures of art are, and all the sizes.
+Picture Compose(const Art& art, int width, int height, const RECT& ui, int times = 1);
 
 // Reads the five mosaics, once. Only where the calling thread may demand
 // resources.

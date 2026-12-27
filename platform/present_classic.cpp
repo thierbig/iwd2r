@@ -8,6 +8,14 @@ namespace platform::present {
 
 namespace {
 
+    // An overlay the output's size, kept while its version stays.
+    struct Sheet {
+        SDL_Texture* texture = nullptr;
+        int width = 0;
+        int height = 0;
+        uint64_t version = 0;
+    };
+
     // The SDL_Renderer path the presenter always had: one streaming
     // texture, nearest-neighbour when scaled, the whole frame through the
     // renderer's logical presentation (stretched windowed, letterboxed
@@ -26,13 +34,11 @@ namespace {
 
         void Shutdown() override
         {
-            if (overlayTexture_) {
-                SDL_DestroyTexture(overlayTexture_);
-                overlayTexture_ = nullptr;
+            for (Sheet* const s : { &ui_, &text_ }) {
+                if (s->texture)
+                    SDL_DestroyTexture(s->texture);
+                *s = {};
             }
-            overlayWidth_ = 0;
-            overlayHeight_ = 0;
-            overlayVersion_ = 0;
             if (worldTexture_) {
                 SDL_DestroyTexture(worldTexture_);
                 worldTexture_ = nullptr;
@@ -188,33 +194,36 @@ namespace {
         // The overlay as one texture the output's size, premultiplied,
         // drawn 1:1 over the whole output with the logical presentation
         // off (and put back after: the mouse maps through it).
-        void DrawText(const text::Overlay& overlay) override
+        void DrawText(const text::Overlay& overlay) override { Blend(text_, overlay); }
+        void DrawUi(const text::Overlay& overlay) override { Blend(ui_, overlay); }
+
+        void Blend(Sheet& s, const text::Overlay& overlay)
         {
             if (!frameReady_ || overlay.width <= 0 || overlay.height <= 0)
                 return;
-            if (!overlayTexture_ || overlayWidth_ != overlay.width || overlayHeight_ != overlay.height) {
-                if (overlayTexture_)
-                    SDL_DestroyTexture(overlayTexture_);
-                overlayTexture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, overlay.width, overlay.height);
-                if (!overlayTexture_)
+            if (!s.texture || s.width != overlay.width || s.height != overlay.height) {
+                if (s.texture)
+                    SDL_DestroyTexture(s.texture);
+                s.texture = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, overlay.width, overlay.height);
+                if (!s.texture)
                     return;
-                SDL_SetTextureBlendMode(overlayTexture_, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
-                SDL_SetTextureScaleMode(overlayTexture_, SDL_SCALEMODE_NEAREST);
-                overlayWidth_ = overlay.width;
-                overlayHeight_ = overlay.height;
-                overlayVersion_ = 0;
+                SDL_SetTextureBlendMode(s.texture, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
+                SDL_SetTextureScaleMode(s.texture, SDL_SCALEMODE_NEAREST);
+                s.width = overlay.width;
+                s.height = overlay.height;
+                s.version = 0;
             }
-            if (overlayVersion_ != overlay.version) {
+            if (s.version != overlay.version) {
                 SDL_Rect r = { 0, 0, overlay.width, overlay.height };
-                if (overlayVersion_ + 1 == overlay.version) {
+                if (s.version + 1 == overlay.version) {
                     r = { static_cast<int>(overlay.dirty.left), static_cast<int>(overlay.dirty.top),
                         static_cast<int>(overlay.dirty.right - overlay.dirty.left), static_cast<int>(overlay.dirty.bottom - overlay.dirty.top) };
                 }
                 if (r.w > 0 && r.h > 0) {
                     const uint32_t* first = overlay.pixels.data() + static_cast<size_t>(r.y) * static_cast<size_t>(overlay.width) + static_cast<size_t>(r.x);
-                    SDL_UpdateTexture(overlayTexture_, &r, first, overlay.width * 4);
+                    SDL_UpdateTexture(s.texture, &r, first, overlay.width * 4);
                 }
-                overlayVersion_ = overlay.version;
+                s.version = overlay.version;
             }
             if (overlay.empty)
                 return;
@@ -223,7 +232,7 @@ namespace {
             SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
             SDL_GetRenderLogicalPresentation(renderer_, &lw, &lh, &mode);
             SDL_SetRenderLogicalPresentation(renderer_, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
-            SDL_RenderTexture(renderer_, overlayTexture_, nullptr, nullptr);
+            SDL_RenderTexture(renderer_, s.texture, nullptr, nullptr);
             SDL_SetRenderLogicalPresentation(renderer_, lw, lh, mode);
         }
 
@@ -355,10 +364,8 @@ namespace {
         int worldTextureHeight_ = 0;
         int worldWidth_ = 0; // this frame's picture, 0 for none
         int worldHeight_ = 0;
-        SDL_Texture* overlayTexture_ = nullptr;
-        int overlayWidth_ = 0;
-        int overlayHeight_ = 0;
-        uint64_t overlayVersion_ = 0;
+        Sheet ui_; // DrawUi
+        Sheet text_; // DrawText
     };
 
 }

@@ -4,6 +4,7 @@
 #include "CVidInf.h"
 #include "CVideo3d.h"
 #include "render/api.h"
+#include "render/ui_art.h"
 
 // 0x7B0AA0
 CVidMosaic::CVidMosaic()
@@ -165,6 +166,9 @@ BOOL CVidMosaic::Render(INT nSurface, int x, int y, const CRect& rMosaic, const 
         }
     }
 
+    // DEVIATION: the HD pack's picture of it (render/ui_art.h); nothing
+    // without a pack.
+    render::ui_art::Drawn(*this, nSurface, x, y, rMosaic, rClip, dwFlags | 0x400000);
     if (!bDemanded) {
         pRes->Release();
     }
