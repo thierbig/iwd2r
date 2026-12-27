@@ -27,7 +27,7 @@ namespace {
     // report): a bold book serif for the running text, and Marcellus (flared,
     // carved capitals) for the headings.
     enum FaceId {
-        kBody = 0, // Crimson Pro Bold: dialog, descriptions, captions (NORMAL, TOOLFONT)
+        kBody = 0, // Crimson Pro Bold: dialog, descriptions, captions, speech over heads (NORMAL, TOOLFONT, INFOFONT)
         kDisplay = 1, // Marcellus: titles (STONEBIG)
         kSmallCaps = 2, // Marcellus SC: small-capital headings (STONESML, STONESM2)
         kUncial = 3, // Uncial Antiqua: the uncial lettering (REALMS)
@@ -44,6 +44,7 @@ namespace {
     const Mapping kMappings[] = {
         { "NORMAL", kBody, 1.0f },
         { "TOOLFONT", kBody, 1.0f },
+        { "INFOFONT", kBody, 1.0f },
         { "STONEBIG", kDisplay, 1.0f },
         { "STONESML", kSmallCaps, 1.0f },
         { "STONESM2", kSmallCaps, 1.0f },

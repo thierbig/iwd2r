@@ -12,10 +12,12 @@
 // and every layout keep using the bitmap metrics, so nothing but the
 // presented image changes.
 //
+// Text drawn into the FX surface (CVidInf::FXTextOut: the tooltips and the
+// speech over people's heads) leaves that surface as it is; its glyphs are
+// kept until FXBltToBack says where the surface goes, and are tagged there.
+//
 // It declines (the bitmap glyphs are drawn) for: fonts the face table does
-// not map (platform/text_fonts.h), the FX surface (CVidInf::FXTextOut: the
-// tooltips, CInfToolTip::RenderText, composited onto the back buffer later
-// by FXBltToBack; a one-time stderr line says so), the original's own
+// not map (platform/text_fonts.h), a mirrored FX surface, the original's own
 // TrueType path (Font Name or Double Byte Character Support set) and the
 // inert 3d path.
 #ifndef IWD2R_RENDER_TEXT_CAPTURE_H_
@@ -45,6 +47,11 @@ std::vector<Cell> Cells(CVidFont& font, const char* text, POINT pos);
 // While the area is drawn behind the world screen's panels (render/panel_cover):
 // no glyph is added inside covered, whose own glyphs stay. Empty for none.
 void SetCovered(const RECT& covered);
+
+// The FX surface starts empty (CVidInf::FXPrep); its part rSrc was copied to pt
+// of the back buffer (CVidInf::FXBltToBack), and the text in it with it.
+void FxPrepared();
+void FxDrawn(const RECT& rSrc, const POINT& pt);
 
 class Backend : public render::Backend {
 public:

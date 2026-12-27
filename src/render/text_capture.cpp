@@ -24,6 +24,9 @@ namespace {
     // The loading screen draws on its own thread, and never behind panels.
     thread_local RECT s_covered = {};
 
+    // FXBltToBack's flags for a mirrored copy.
+    const DWORD FX_MIRRORED = 0x30;
+
     // What the capture knows of one bitmap font, read once from its BAM.
     struct FontInfo {
         bool mapped = false;
@@ -48,8 +51,6 @@ namespace {
 
     struct State {
         Backend backend;
-        bool installed = false;
-        bool fxNoted = false;
         unsigned long captured = 0;
         std::unordered_map<std::string, FontInfo> fonts;
         std::set<std::string> debugSeen;
@@ -60,6 +61,19 @@ namespace {
         static State state;
         return state;
     }
+
+    // Asked by the engine's drawing functions: nothing but a flag.
+    bool g_installed = false;
+
+    // A glyph and the bitmap frame whose ink it stands for.
+    struct Drawn {
+        platform::text::Glyph glyph;
+        const FontInfo::Frame* frame = nullptr;
+        int scale = 1;
+    };
+    // Those on the surface for small pictures, in its coordinates, until it is
+    // copied onto the back buffer (FxDrawn).
+    thread_local std::vector<Drawn> t_fx;
 
     bool Debug()
     {
@@ -252,6 +266,61 @@ namespace {
         return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
     }
 
+    // Adds the glyph, its cell and clip on the surface at pixels, and tags what
+    // it covers there.
+    void Place(const Drawn& drawn, uint32_t* pixels, size_t pitch)
+    {
+        platform::text::Glyph g = drawn.glyph;
+        g.box = Intersect(g.cell, g.clip);
+        const RECT hidden = Intersect(g.box, s_covered);
+        if (hidden.right > hidden.left && hidden.bottom > hidden.top) {
+            // Up to the side it comes from.
+            if (g.box.top < s_covered.top)
+                g.box.bottom = s_covered.top;
+            else if (g.box.left < s_covered.left)
+                g.box.right = s_covered.left;
+            else
+                g.box.left = s_covered.right < g.box.right ? s_covered.right : g.box.right;
+            g.clip = Intersect(g.clip, g.box);
+        }
+        if (g.box.right <= g.box.left || g.box.bottom <= g.box.top)
+            return;
+        std::vector<platform::text::Glyph> kept;
+        const uint8_t tag = platform::text::BackLayer().Add(g, &kept);
+        if (tag == 0)
+            return;
+        S().captured++;
+        // Tag the box: the glyph's own ink always (it covers what was
+        // there), the rest of its cell unless another live glyph still
+        // owns that pixel (a bitmap glyph's transparent pixels leave it).
+        const FontInfo::Frame& frame = *drawn.frame;
+        for (LONG y = g.box.top; y < g.box.bottom; y++) {
+            uint32_t* row = pixels + static_cast<size_t>(y) * pitch;
+            const int fy = static_cast<int>(y - g.cell.top) / drawn.scale;
+            for (LONG x = g.box.left; x < g.box.right; x++) {
+                const int fx = static_cast<int>(x - g.cell.left) / drawn.scale;
+                const bool ink = fy < frame.h && fx < frame.w
+                    && frame.ink[static_cast<size_t>(fy) * static_cast<size_t>(frame.w) + static_cast<size_t>(fx)] != 0;
+                uint32_t& p = row[x];
+                if (!ink) {
+                    const uint8_t owner = platform::text::TagOf(p);
+                    bool other = false;
+                    if (platform::text::IsTag(owner)) {
+                        for (const platform::text::Glyph& k : kept) {
+                            if (k.tag == owner && Inside(k.box, x, y)) {
+                                other = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (other)
+                        continue;
+                }
+                p = (p & 0x00FFFFFFu) | (static_cast<uint32_t>(tag) << 24);
+            }
+        }
+    }
+
 }
 
 std::vector<Cell> Cells(CVidFont& font, const char* text, POINT pos)
@@ -310,20 +379,16 @@ bool Backend::DrawText(const CVidFont& constFont, const char* text, POINT pos, D
     const BYTE* begin = static_cast<const BYTE*>(desc.lpSurface);
     const BYTE* end = begin + static_cast<size_t>(desc.lPitch) * desc.dwHeight;
     // BKTextOut draws into the back surface locked at m_rLockedRect;
-    // FXTextOut into the FX surface, which FXBltToBack composites later at
-    // a place this call does not know: that text keeps the bitmap glyphs.
+    // FXTextOut into the FX surface, which FXBltToBack copies later to a
+    // place this call does not know: those glyphs wait for FxDrawn.
     // CVidFont::TextOut(..., nSurface) locks nothing itself: CGameSprite's
     // hit points pass CVIDINF_SURFACE_BACK, and the movie subtitles a surface
     // of their own, whose tags the blit to the back buffer carries along.
     const CVidInf* inf = static_cast<const CVidInf*>(mode);
     const BYTE* locked = static_cast<const BYTE*>(inf->m_SurfaceDesc.lpSurface);
-    if (target == CVIDINF_SURFACE_BACK && locked != nullptr && (locked < begin || locked >= end)) {
-        if (!S().fxNoted) {
-            S().fxNoted = true;
-            std::fprintf(stderr, "text: FX-surface text (CVidInf::FXTextOut: the tooltips, CInfToolTip::RenderText) keeps the bitmap font\n");
-        }
+    const bool fx = target == CVIDINF_SURFACE_BACK && locked != nullptr && (locked < begin || locked >= end);
+    if (fx && (flags & FX_MIRRORED) != 0)
         return false;
-    }
 
     // Lay the string out as the body would (its side effects included).
     const std::vector<Cell> cells = Cells(font, text, pos);
@@ -340,28 +405,13 @@ bool Backend::DrawText(const CVidFont& constFont, const char* text, POINT pos, D
     const RECT surface { 0, 0, static_cast<LONG>(desc.dwWidth), static_cast<LONG>(desc.dwHeight) };
     uint32_t* pixels = static_cast<uint32_t*>(desc.lpSurface);
     const size_t pitch = static_cast<size_t>(desc.lPitch) / 4;
-    std::vector<platform::text::Glyph> kept;
     for (const Cell& cell : cells) {
         const FontInfo::Frame& frame = info.frames[cell.byte];
         if (!frame.any)
             continue;
         platform::text::Glyph g;
         g.cell = cell.rect;
-        g.clip = Intersect(m_clip, surface);
-        g.box = Intersect(cell.rect, g.clip);
-        const RECT hidden = Intersect(g.box, s_covered);
-        if (hidden.right > hidden.left && hidden.bottom > hidden.top) {
-            // Up to the side it comes from.
-            if (g.box.top < s_covered.top)
-                g.box.bottom = s_covered.top;
-            else if (g.box.left < s_covered.left)
-                g.box.right = s_covered.left;
-            else
-                g.box.left = s_covered.right < g.box.right ? s_covered.right : g.box.right;
-            g.clip = Intersect(g.clip, g.box);
-        }
-        if (g.box.right <= g.box.left || g.box.bottom <= g.box.top)
-            continue;
+        g.clip = fx ? m_clip : Intersect(m_clip, surface);
         g.baseline = pos.y + info.baselineOffset * scale;
         g.capHeight = info.capHeight * static_cast<float>(scale) * info.sizeFactor;
         g.colour = body;
@@ -369,38 +419,10 @@ bool Backend::DrawText(const CVidFont& constFont, const char* text, POINT pos, D
         g.codepoint = platform::text::DecodeCp1252(cell.byte);
         g.face = static_cast<uint8_t>(info.face);
         g.flags = outlined ? platform::text::kOutline : 0;
-        const uint8_t tag = platform::text::BackLayer().Add(g, &kept);
-        if (tag == 0)
-            continue;
-        S().captured++;
-        // Tag the box: the glyph's own ink always (it covers what was
-        // there), the rest of its cell unless another live glyph still
-        // owns that pixel (a bitmap glyph's transparent pixels leave it).
-        for (LONG y = g.box.top; y < g.box.bottom; y++) {
-            uint32_t* row = pixels + static_cast<size_t>(y) * pitch;
-            const int fy = static_cast<int>(y - cell.rect.top) / scale;
-            for (LONG x = g.box.left; x < g.box.right; x++) {
-                const int fx = static_cast<int>(x - cell.rect.left) / scale;
-                const bool ink = fy < frame.h && fx < frame.w
-                    && frame.ink[static_cast<size_t>(fy) * static_cast<size_t>(frame.w) + static_cast<size_t>(fx)] != 0;
-                uint32_t& p = row[x];
-                if (!ink) {
-                    const uint8_t owner = platform::text::TagOf(p);
-                    bool other = false;
-                    if (platform::text::IsTag(owner)) {
-                        for (const platform::text::Glyph& k : kept) {
-                            if (k.tag == owner && Inside(k.box, x, y)) {
-                                other = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (other)
-                        continue;
-                }
-                p = (p & 0x00FFFFFFu) | (static_cast<uint32_t>(tag) << 24);
-            }
-        }
+        if (fx)
+            t_fx.push_back({ g, &frame, scale });
+        else
+            Place({ g, &frame, scale }, pixels, pitch);
     }
 
     if (Debug()) {
@@ -421,9 +443,9 @@ void Install()
 {
     State& s = S();
     platform::text::BackLayer().Clear();
-    if (!s.installed) {
+    if (!g_installed) {
         render::Set(&s.backend);
-        s.installed = true;
+        g_installed = true;
     }
     platform::text::SetEnabled(true);
 }
@@ -431,10 +453,10 @@ void Install()
 void Uninstall()
 {
     State& s = S();
-    if (s.installed) {
+    if (g_installed) {
         if (render::Active() == &s.backend)
             render::Set(nullptr);
-        s.installed = false;
+        g_installed = false;
     }
     platform::text::SetEnabled(false);
     platform::text::BackLayer().Clear();
@@ -442,7 +464,7 @@ void Uninstall()
 
 bool Installed()
 {
-    return S().installed;
+    return g_installed;
 }
 
 unsigned long CapturedGlyphs()
@@ -459,6 +481,37 @@ bool Toggle()
     if (g_pChitin != nullptr)
         g_pChitin->RedrawScreen();
     return Installed();
+}
+
+void FxPrepared()
+{
+    t_fx.clear();
+}
+
+void FxDrawn(const RECT& rSrc, const POINT& pt)
+{
+    if (t_fx.empty())
+        return;
+    std::vector<Drawn> waiting;
+    waiting.swap(t_fx);
+    const LONG dx = pt.x - rSrc.left;
+    const LONG dy = pt.y - rSrc.top;
+    IDirectDrawSurface* const back = g_pChitin->GetCurrentVideoMode()->pSurfaces[CVIDINF_SURFACE_BACK];
+    DDSURFACEDESC desc = {};
+    desc.dwSize = sizeof(desc);
+    if (back == nullptr || back->Lock(NULL, &desc, DDLOCK_WAIT, NULL) != DD_OK)
+        return;
+    const RECT shown = Intersect({ rSrc.left + dx, rSrc.top + dy, rSrc.right + dx, rSrc.bottom + dy },
+        { 0, 0, static_cast<LONG>(desc.dwWidth), static_cast<LONG>(desc.dwHeight) });
+    for (Drawn& d : waiting) {
+        OffsetRect(&d.glyph.cell, dx, dy);
+        OffsetRect(&d.glyph.clip, dx, dy);
+        d.glyph.clip = Intersect(d.glyph.clip, shown);
+        d.glyph.baseline += dy;
+        d.glyph.flags |= platform::text::kEachFrame;
+        Place(d, static_cast<uint32_t*>(desc.lpSurface), static_cast<size_t>(desc.lPitch) / 4);
+    }
+    back->Unlock(desc.lpSurface);
 }
 
 void SetCovered(const RECT& covered)

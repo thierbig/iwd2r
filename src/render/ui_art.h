@@ -65,7 +65,8 @@ public:
 
 // Tooltips, the spells of the book and the fog of the map are put together on
 // a surface of their own first (CVidInf::FXPrep, FXBltToBack). It is empty now,
-// or holds the back buffer from pt on; and its part rSrc was drawn at pt.
+// or holds the back buffer from pt on; and its part rSrc was drawn at pt. The
+// scalable text (render/text_capture.h) follows from here too.
 void FxPrepared(const RECT& rFx, const POINT& pt, const RECT& rClip, DWORD dwFlags);
 void FxDrawn(const RECT& rSrc, const POINT& pt, DWORD dwFlags);
 

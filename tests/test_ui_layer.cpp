@@ -204,6 +204,61 @@ TEST_CASE("a cell's shadow is as strong as the engine draws it", "[ui_layer]")
     CHECK(none[8] == 0u);
 }
 
+TEST_CASE("over the zoomed world the pointer keeps its soft edges", "[ui_layer][zoom]")
+{
+    // The frame shows the small copy of the world, in one colour; the zoomed
+    // world is drawn under what DrawOver makes.
+    const uint32_t world = 0x302010u;
+    ui_layer::Layer layer;
+    Screen s;
+    s.Fill({ 0, 0, kW, kH }, world);
+    const RECT view = { 0, 0, kW, 32 }; // a panel below
+    const std::vector<uint32_t> copy(static_cast<size_t>(kW) * 32, world);
+    const auto over = [&] {
+        text::Overlay o;
+        o.width = s.outW;
+        o.height = s.outH;
+        o.pixels.assign(static_cast<size_t>(o.width) * static_cast<size_t>(o.height), 0x12345678u);
+        RECT drawn = {};
+        layer.DrawOver(s.frame.data(), kW, kH, kW, copy, view, view, s.at[0], { { 0, 0, 10, 10 } }, o, &drawn);
+        return o;
+    };
+    const auto piece = [&](int x, int y, uint32_t fine, uint32_t drawnAs) {
+        const std::vector<uint32_t> pixels(16, fine);
+        const RECT r = { x, y, x + 1, y + 1 };
+        layer.Before(r, s.frame.data(), kW, kH, kW);
+        s(x, y) = drawnAs;
+        ui_layer::Draw d;
+        d.pixels = pixels.data();
+        d.width = d.height = 1;
+        d.opaque = false;
+        d.x = x;
+        d.y = y;
+        d.clip = { 0, 0, kW, kH };
+        d.pointer = true;
+        layer.Put(d, s.frame.data(), kW, kH, kW);
+    };
+
+    piece(20, 5, 0x80FF0000u, world); // an edge the engine drew nothing of
+    piece(22, 5, 0x80FF0000u, 0xFF0000u); // one it drew
+    piece(24, 5, 0xFF00FF00u, 0x00FF00u); // all there
+    piece(24, 5, 0x800000FFu, 0x0000FFu); // and a number on the item
+    piece(26, 33, 0xFF00FF00u, 0x00FF00u); // on the panel
+    piece(2, 2, 0xFF00FF00u, 0x00FF00u); // hidden
+    const text::Overlay o = over();
+    CHECK(Of(o, 40, 10) == 0x80800000u); // nothing of the copy's colour
+    CHECK(Of(o, 45, 11) == 0x80800000u);
+    CHECK(Of(o, 48, 10) == 0xFF007F80u);
+    CHECK(Of(o, 42, 10) == 0x12345678u); // the squares and texts drawn before stay
+    CHECK(Of(o, 52, 66) == 0x12345678u);
+    CHECK(Of(o, 4, 4) == 0x12345678u);
+
+    // The pointer is gone: the world alone.
+    s.Fill({ 0, 0, kW, 32 }, world);
+    layer.ClearPointer();
+    CHECK(Of(over(), 40, 10) == 0x12345678u);
+}
+
 TEST_CASE("changes one at a time give the picture made at once", "[ui_layer]")
 {
     for (const float scale : { 1.8f, 2.0f, 2.4f, 3.0f }) {

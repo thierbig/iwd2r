@@ -225,7 +225,10 @@ void Layer::CopyPixel(const Plane& from, size_t fromBlock, size_t fromPixel, Pla
         to[at] = std::make_unique<Block>();
     const int row = y % kBlock;
     const int column = x % kBlock;
-    to[at]->left[static_cast<size_t>(row * kBlock + column)] = from[fromBlock]->left[fromPixel];
+    const size_t pixel = static_cast<size_t>(row * kBlock + column);
+    to[at]->left[pixel] = from[fromBlock]->left[fromPixel];
+    if (to[at]->sheer)
+        to[at]->sheer->under[pixel] = kNone;
     const size_t line = static_cast<size_t>(kBlock) * kFine;
     const size_t source = (fromPixel / kBlock * line + fromPixel % kBlock) * kFine;
     const size_t corner = (static_cast<size_t>(row) * line + static_cast<size_t>(column)) * kFine;
@@ -309,6 +312,8 @@ void Layer::PutOpaque(Plane& plane, const Draw& draw, const RECT& part, const ui
             uint32_t* const left = block.left.data() + row * kBlock + column;
             for (int i = 0; i < count; i++)
                 left[i] = now[i] & kRgb;
+            if (block.sheer)
+                std::fill_n(block.sheer->under.data() + row * kBlock + column, count, kNone);
             for (int f = 0; f < kFine; f++) {
                 const uint32_t* from = draw.pixels + static_cast<size_t>((y - draw.y) * kFine + f) * each + (x - draw.x) * kFine;
                 uint32_t* const to = block.fine.data() + (row * kFine + f) * kBlock * kFine + column * kFine;
@@ -358,20 +363,37 @@ void Layer::PutOver(Plane& plane, const Draw& draw, const RECT& part, const uint
             Block& block = *plane[at];
             // What is behind it: finer pixels that still showed, or the frame's.
             const uint32_t* behind = nullptr;
-            if (block.left[pixel] == was)
+            const bool again = block.left[pixel] == was;
+            if (again)
                 behind = block.fine.data() + corner;
             else if (&plane != &m_panels && m_panels[at] && m_panels[at]->left[pixel] == was)
                 behind = m_panels[at]->fine.data() + corner;
             std::array<uint32_t, static_cast<size_t>(kFine) * kFine> made;
+            // The pointer lies on the world: there its edges are kept as they are.
+            const bool more = again && block.sheer && block.sheer->under[pixel] != kNone;
+            const bool sheer = &plane == &m_pointer && (behind == nullptr || more);
+            std::array<uint32_t, static_cast<size_t>(kFine) * kFine> alone {};
             for (size_t f = 0; f < kFine; f++) {
                 for (size_t i = 0; i < kFine; i++) {
                     const uint32_t c = plain ? from[f * each + i] : On(*draw.light, from[f * each + i]);
                     const uint32_t under = behind != nullptr ? behind[f * kBlock * kFine + i] : was;
                     const uint32_t a = (c >> 24) * static_cast<uint32_t>(draw.alpha) / 255;
                     made[f * kFine + i] = 0xFF000000u | Mix(c, under, a);
+                    if (sheer)
+                        alone[f * kFine + i] = text::Over(a << 24 | Mix(c, 0, a), more ? block.sheer->fine[corner + f * kBlock * kFine + i] : 0);
                 }
             }
             block.left[pixel] = now;
+            if (sheer) {
+                if (!block.sheer)
+                    block.sheer = std::make_unique<Sheer>();
+                if (!more)
+                    block.sheer->under[pixel] = was;
+                for (size_t f = 0; f < kFine; f++)
+                    std::copy_n(alone.begin() + static_cast<ptrdiff_t>(f * kFine), kFine, block.sheer->fine.begin() + static_cast<ptrdiff_t>(corner + f * kBlock * kFine));
+            } else if (block.sheer) {
+                block.sheer->under[pixel] = kNone;
+            }
             for (size_t f = 0; f < kFine; f++)
                 std::copy_n(made.begin() + static_cast<ptrdiff_t>(f * kFine), kFine, block.fine.begin() + static_cast<ptrdiff_t>(corner + f * kBlock * kFine));
             Touch(at, row, 1u << column);
@@ -579,6 +601,112 @@ const text::Overlay* Layer::Compose(const uint32_t* frame, int frameW, int frame
     }
     m_overlay.empty = !any;
     return any || !Empty(m_changed) ? &m_overlay : nullptr;
+}
+
+void Layer::DrawOver(const uint32_t* frame, int frameW, int frameH, int pitch, const std::vector<uint32_t>& copy, const RECT& view, const RECT& part,
+    const text::Placement& at, const std::vector<RECT>& hidden, text::Overlay& over, RECT* drawn) const
+{
+    const std::lock_guard<std::mutex> lock(m_mutex);
+    const RECT all = Meet(part, { 0, 0, m_w, m_h });
+    // At one output pixel a frame pixel there is nothing finer to show.
+    if (m_w != frameW || m_h != frameH || Empty(all) || at.sx <= 1.001f || at.sy <= 1.001f)
+        return;
+    const double originX = at.x - at.frame.left * static_cast<double>(at.sx);
+    const double originY = at.y - at.frame.top * static_cast<double>(at.sy);
+    const LONG side = view.right - view.left;
+    const auto copied = [&](LONG x, LONG y) { return copy[static_cast<size_t>((y - view.top) * side + x - view.left)]; };
+    // What of a frame pixel's colour lies over the world: nothing where it is
+    // the copy, a shade where that is half as bright.
+    const auto lying = [](uint32_t colour, uint32_t was) { return colour == was ? 0u : colour == (was >> 1 & 0x7F7F7F) ? 0x80000000u
+                                                                                                                       : 0xFF000000u | colour; };
+    // The output pixels whose centre is on r.
+    const auto shown = [&](const RECT& r) {
+        const auto first = [](double origin, LONG pixel, float scale) { return static_cast<LONG>(std::ceil(origin + pixel * static_cast<double>(scale) - 0.5)); };
+        const RECT box { first(originX, r.left, at.sx), first(originY, r.top, at.sy), first(originX, r.right, at.sx), first(originY, r.bottom, at.sy) };
+        return Meet(Meet(box, at.clip), { 0, 0, over.width, over.height });
+    };
+    std::vector<uint32_t> local;
+    for (int by = all.top / kBlock; by <= (all.bottom - 1) / kBlock; by++) {
+        for (int bx = all.left / kBlock; bx <= (all.right - 1) / kBlock; bx++) {
+            const size_t b = static_cast<size_t>(by * m_across + bx);
+            if (!m_pointer[b] && !m_panels[b])
+                continue;
+            // Null for a pixel whose colour is not the layer's any more. What
+            // a panel left is the world again where that has its colour.
+            const auto shows = [&](LONG x, LONG y) -> const Block* {
+                const size_t block = static_cast<size_t>(y / kBlock * m_across + x / kBlock);
+                const size_t pixel = static_cast<size_t>(y % kBlock * kBlock + x % kBlock);
+                const uint32_t now = frame[static_cast<ptrdiff_t>(y) * pitch + x] & kRgb;
+                if (m_pointer[block] && m_pointer[block]->left[pixel] == now)
+                    return m_pointer[block].get();
+                return m_panels[block] && m_panels[block]->left[pixel] == now && now != copied(x, y) ? m_panels[block].get() : nullptr;
+            };
+            const RECT in = Meet(all, { bx * kBlock, by * kBlock, (bx + 1) * kBlock, (by + 1) * kBlock });
+            const RECT square = shown(in);
+            if (std::any_of(hidden.begin(), hidden.end(), [&](const RECT& r) { return square.left >= r.left && square.right <= r.right && square.top >= r.top && square.bottom <= r.bottom; }))
+                continue; // the interface's own panels
+            RECT found = {};
+            for (LONG y = in.top; y < in.bottom; y++) {
+                for (LONG x = in.left; x < in.right; x++) {
+                    if (shows(x, y) != nullptr)
+                        found = Join(found, { x, y, x + 1, y + 1 });
+                }
+            }
+            if (Empty(found))
+                continue;
+
+            // The finer pixels of found and one frame pixel round it.
+            const RECT l = Meet({ found.left - 1, found.top - 1, found.right + 1, found.bottom + 1 }, all);
+            const int w = (l.right - l.left) * kFine;
+            const int h = (l.bottom - l.top) * kFine;
+            local.resize(static_cast<size_t>(w) * static_cast<size_t>(h));
+            for (LONG y = l.top; y < l.bottom; y++) {
+                for (LONG x = l.left; x < l.right; x++) {
+                    const Block* const block = shows(x, y);
+                    const size_t pixel = static_cast<size_t>(y % kBlock * kBlock + x % kBlock);
+                    const size_t corner = static_cast<size_t>((y % kBlock * kFine * kBlock + x % kBlock) * kFine);
+                    const uint32_t under = block != nullptr && block->sheer ? block->sheer->under[pixel] : kNone;
+                    const uint32_t behind = under != kNone ? lying(under, copied(x, y)) : 0u;
+                    const uint32_t flat = block == nullptr ? lying(frame[static_cast<ptrdiff_t>(y) * pitch + x] & kRgb, copied(x, y)) : 0u;
+                    for (int f = 0; f < kFine * kFine; f++) {
+                        const size_t from = corner + static_cast<size_t>(f / kFine * kBlock * kFine + f % kFine);
+                        uint32_t c = flat;
+                        if (under != kNone)
+                            c = text::Over(block->sheer->fine[from], behind);
+                        else if (block != nullptr)
+                            c = 0xFF000000u | block->fine[from];
+                        local[static_cast<size_t>(((y - l.top) * kFine + f / kFine) * w + (x - l.left) * kFine + f % kFine)] = c;
+                    }
+                }
+            }
+
+            const RECT out = shown(found);
+            if (Empty(out))
+                continue;
+            const std::vector<Cover> columns = Covers(out.left, out.right, originX, at.sx, l.left, w);
+            const std::vector<Cover> lines = Covers(out.top, out.bottom, originY, at.sy, l.top, h);
+            for (LONG y = out.top; y < out.bottom; y++) {
+                const Cover& line = lines[static_cast<size_t>(y - out.top)];
+                for (LONG x = out.left; x < out.right; x++) {
+                    const Cover& column = columns[static_cast<size_t>(x - out.left)];
+                    if (column.owner < all.left || column.owner >= all.right || line.owner < all.top || line.owner >= all.bottom || shows(column.owner, line.owner) == nullptr
+                        || std::any_of(hidden.begin(), hidden.end(), [&](const RECT& r) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }))
+                        continue;
+                    std::array<uint32_t, 4> sum = { 0x8000, 0x8000, 0x8000, 0x8000 };
+                    for (int i = 0; i < line.count; i++) {
+                        const uint32_t* const from = local.data() + static_cast<size_t>(line.first + i) * static_cast<size_t>(w) + column.first;
+                        for (int k = 0; k < column.count; k++) {
+                            const uint32_t share = line.share[static_cast<size_t>(i)] * column.share[static_cast<size_t>(k)];
+                            for (size_t c = 0; c < 4; c++)
+                                sum[c] += (from[k] >> (8 * c) & 0xFF) * share;
+                        }
+                    }
+                    over.pixels[static_cast<size_t>(y) * static_cast<size_t>(over.width) + static_cast<size_t>(x)] = sum[0] >> 16 | (sum[1] >> 16) << 8 | (sum[2] >> 16) << 16 | (sum[3] >> 16) << 24;
+                }
+            }
+            *drawn = Join(*drawn, out);
+        }
+    }
 }
 
 size_t Layer::HeldBytes() const

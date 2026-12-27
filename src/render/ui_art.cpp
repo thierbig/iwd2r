@@ -24,6 +24,7 @@
 #include "CVidPalette.h"
 #include "platform/ddraw_shim.h"
 #include "platform/ui_layer.h"
+#include "render/text_capture.h"
 
 namespace render::ui_art {
 
@@ -572,6 +573,8 @@ Pointer::~Pointer()
 
 void FxPrepared(const RECT& rFx, const POINT& pt, const RECT& rClip, DWORD dwFlags)
 {
+    if (text_capture::Installed())
+        text_capture::FxPrepared();
     if (!Usable())
         return;
     platform::ui_layer::Fx().Clear();
@@ -586,6 +589,8 @@ void FxPrepared(const RECT& rFx, const POINT& pt, const RECT& rClip, DWORD dwFla
 
 void FxDrawn(const RECT& rSrc, const POINT& pt, DWORD dwFlags)
 {
+    if (text_capture::Installed())
+        text_capture::FxDrawn(rSrc, pt);
     if (!Usable() || rSrc.right <= rSrc.left || rSrc.bottom <= rSrc.top)
         return;
     if ((dwFlags & MIRRORED) != 0) {

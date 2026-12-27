@@ -85,16 +85,34 @@ public:
     // since the last one is made again.
     const text::Overlay* Compose(const uint32_t* frame, int frameW, int frameH, int pitch, const std::vector<text::Placement>& placements, int outW, int outH);
 
+    // The world under the camera zoom (platform/world_view.h) was drawn over
+    // that overlay. Draws into over, an overlay of the output's size, what of
+    // the layer lies on the part of the frame that shows that world, soft edges
+    // and all: under them the world is seen, not its small copy in the frame.
+    // copy is that small copy, RGB only, of view, row by row; at is the
+    // placement of the part, and nothing is drawn in hidden (output pixels).
+    // drawn grows by what was.
+    void DrawOver(const uint32_t* frame, int frameW, int frameH, int pitch, const std::vector<uint32_t>& copy, const RECT& view, const RECT& part,
+        const text::Placement& at, const std::vector<RECT>& hidden, text::Overlay& over, RECT* drawn) const;
+
     size_t HeldBytes() const;
 
 private:
     static constexpr int kBlock = 32;
     static constexpr uint32_t kNone = 0xFFFFFFFFu; // no frame pixel's RGB
 
+    // The pieces themselves where they let something through: the colours
+    // multiplied, and the frame's colour under them, kNone where they do not.
+    struct Sheer {
+        std::array<uint32_t, kBlock * kBlock> under;
+        std::array<uint32_t, kBlock * kBlock * kFine * kFine> fine; // row by row
+        Sheer() { under.fill(kNone); }
+    };
     // kBlock x kBlock frame pixels.
     struct Block {
         std::array<uint32_t, kBlock * kBlock> left; // the RGB the engine left, or kNone
         std::array<uint32_t, kBlock * kBlock * kFine * kFine> fine; // row by row
+        std::unique_ptr<Sheer> sheer; // of the pointer's plane only
         Block() { left.fill(kNone); }
     };
     // What the overlay shows of a block: a bit a pixel, a word a row.
