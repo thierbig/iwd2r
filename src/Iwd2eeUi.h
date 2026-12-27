@@ -22,6 +22,7 @@ class CScreenKeymaps;
 class CScreenOptions;
 class CScreenWorld;
 class CUIControlButton;
+class CUIControlTextDisplay;
 class CUIPanel;
 class CVidMode;
 
@@ -181,6 +182,8 @@ bool IsUnderPopup(CUIControlButton* pButton);
 // back at once.
 void InEffectList(bool in);
 bool KeepsTooltip();
+// The record screen's text is written: the mod's rules correct its lines.
+void CorrectRecord(CScreenCharacter* pScreen, CGameSprite* pSprite, CUIControlTextDisplay* pText);
 // The start screen's picture is shown as it is, without the gamma correction.
 BYTE TakeGamma(const CUIPanel& panel);
 void GiveGamma(const CUIPanel& panel, BYTE nGamma);

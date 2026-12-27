@@ -73,6 +73,49 @@ function iwd2r_SetNoArmorInCombat(on)
 	IEex_Helper_SetBridge(IEex_Helper_GetBridge("IEex_Options", "options"), "preventEquippingArmorDuringCombat", on ~= 0)
 end
 
+-- The lines of the record screen. IEex_Extern_OnUpdateRecordDescription goes
+-- through the engine's list of them; here they come as one text and go back
+-- as one, each with what became of it: "=" nothing, "-" gone, "+" and the new
+-- line. The four functions it uses on that list work on the table meanwhile.
+local record_line = IEex_Malloc(0x8)
+function iwd2r_RecordLines(screen, sprite, panel, text)
+	local list, first = -1, 0x7F000000
+	local lines, results = {}, {}
+	for line in text:gmatch("([^\n]*)\n") do
+		lines[#lines + 1] = line
+		results[#results + 1] = "="
+	end
+	local names = {"IEex_IterateCPtrListNode", "IEex_ReadString", "IEex_CString_Set", "IEex_RemoveEntryFromCPtrList"}
+	local old = {}
+	for _, name in ipairs(names) do old[name] = _G[name] end
+	local current = 0
+	IEex_IterateCPtrListNode = function(pList, func)
+		if pList ~= list then return old.IEex_IterateCPtrListNode(pList, func) end
+		for i = 1, #lines do
+			current = i
+			IEex_WriteDword(record_line + 0x4, first + i)
+			if func(record_line, i) then break end
+		end
+	end
+	IEex_ReadString = function(address)
+		return address == first + current and lines[current] or old.IEex_ReadString(address)
+	end
+	IEex_CString_Set = function(address, value)
+		if address ~= record_line + 0x4 then return old.IEex_CString_Set(address, value) end
+		if results[current] ~= "-" and value ~= lines[current] then
+			results[current] = "+" .. value:gsub("\n", " ")
+		end
+	end
+	IEex_RemoveEntryFromCPtrList = function(pList, node)
+		if pList ~= list then return old.IEex_RemoveEntryFromCPtrList(pList, node) end
+		results[node] = "-"
+	end
+	local ok, message = xpcall(function() IEex_Extern_OnUpdateRecordDescription(screen, sprite, panel, list) end, debug.traceback)
+	for _, name in ipairs(names) do _G[name] = old[name] end
+	if not ok then error(message, 0) end
+	return table.concat(results, "\n")
+end
+
 -- The end of a creature's (or a copy's) stats: ieex/engine_rules.cpp. IEex
 -- leaves the entry for the next object at the same address.
 function iwd2r_OnDestructDerivedStats(stats)

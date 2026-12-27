@@ -4,8 +4,11 @@
 // patch calls Lua, the same function is called here with the same arguments;
 // where the patch is x86 code of its own, the handler does what that code
 // does.
+#include <cctype>
+#include <cstdio>
 #include <map>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -23,6 +26,8 @@
 #include "CInfGame.h"
 #include "CItem.h"
 #include "CProjectile.h"
+#include "CScreenCharacter.h"
+#include "CUIControlTextDisplay.h"
 #include "ieex/engine_host.h"
 
 namespace iwd2ee {
@@ -423,6 +428,62 @@ void OnSetCurrAction(CGameSprite* pSprite)
     NoteOrder(*pSprite);
     Call(kThisThread, "IEex_Extern_CGameSprite_SetCurrAction",
         [&](Runtime& r, std::vector<Addr>& a) { a.push_back(ViewOf(r, pSprite) + 0x476); });
+}
+
+// -- the record screen
+
+void CorrectRecord(CScreenCharacter* pScreen, CGameSprite* pSprite, CUIControlTextDisplay* pText)
+{
+    Runtime* rt = EngineRuntime();
+    const int which = Runtime::thread() == 2 ? 1 : 0;
+    if (rt == nullptr || !RulesOn() || (which == 1 && !AsyncReady()) || pText->m_plstStrings->IsEmpty()) {
+        return;
+    }
+    CTypedPtrList<CPtrList, CDisplayString*>& lines = *pText->m_plstStrings;
+    // A Lua string: every byte that is no letter, digit or blank by number.
+    std::string text;
+    for (POSITION pos = lines.GetHeadPosition(); pos != NULL;) {
+        const CString& sLine = lines.GetNext(pos)->GetString();
+        for (int i = 0; i < sLine.GetLength(); i++) {
+            const unsigned char c = static_cast<unsigned char>(sLine[i]);
+            char number[8];
+            std::snprintf(number, sizeof(number), "\\%03d", c == '\n' ? ' ' : c);
+            text += std::isalnum(c) != 0 || c == ' ' ? std::string(1, static_cast<char>(c)) : number;
+        }
+        text += "\\n";
+    }
+    std::string results;
+    bool ok = false;
+    rt->enter(which, [&] {
+        const Addr screen = rt->vas().view_of(pScreen);
+        const Addr sprite = ViewOf(*rt, pSprite);
+        ok = rt->eval(which, "iwd2r_RecordLines(" + std::to_string(screen) + "," + std::to_string(sprite) + ",0,\"" + text + "\")", &results);
+    });
+    if (!ok) {
+        return;
+    }
+    CSingleLock lock(&(pText->field_A8E), FALSE);
+    lock.Lock(INFINITE);
+    std::istringstream in(results);
+    std::string result;
+    for (POSITION pos = lines.GetHeadPosition(); pos != NULL && std::getline(in, result);) {
+        const POSITION at = pos;
+        CDisplayString* pLine = lines.GetNext(pos);
+        if (result == "-" && lines.GetCount() > 1) {
+            for (POSITION other = lines.GetHeadPosition(); other != NULL;) {
+                const POSITION own = other;
+                CDisplayString* pOther = lines.GetNext(other);
+                if (pOther->m_posBoss == at) {
+                    pOther->m_posBoss = own;
+                }
+            }
+            lines.RemoveAt(at);
+            delete pLine;
+        } else if (!result.empty() && result[0] == '+') {
+            pLine->GetString() = result.c_str() + 1;
+        }
+    }
+    lock.Unlock();
 }
 
 // -- projectiles
