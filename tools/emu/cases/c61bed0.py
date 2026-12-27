@@ -1,8 +1,18 @@
 """0x61BED0 CUIControlButtonCharGenClassSelection::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-14 sets, found by the search in that module; they reach 47 of the 53
+15 sets, found by the search in that module; they reach 48 of the 53
 basic blocks of the original.
-No set reaches the assertions at 0x61BFA2, 0x61C078, 0x61C0EB.
+assert-12662 pins m_nID 13 (outside the 2..12 every switch handles)
+with GetDeny#0.ret 5 (SUCCESS, so the GetClass() path at 0x61BF60 is
+entered): the inlined GetClass switch default at 0x61BFA2 fires
+assert 12662 (0x3176) on both sides -> EQUAL(assert).
+Unreached: 0x61C078 (assert 12562, strDescription switch default) and
+0x61C0EB (assert 12596, UpdateHelp switch default) sit behind the
+GetClass default in program order, and UtilAssert 0x780C00 is
+noreturn in the harness -- once m_nID leaves 2..12 the run ends
+there, so both are structurally unreachable. 0x61BFB7, 0x61C08D,
+0x61C100 are the add-esp/xor fall-through tails after those assert
+calls (only reachable if UtilAssert returned -- never).
 """
 import world
 
