@@ -1,10 +1,15 @@
 """0x640A70 CScreenMap::OnKeyDown, in a made-up world (tools/emu/world.py).
 
-18 sets, found by the search in that module; they reach 52 of the 63
-basic blocks of the original.
-No set reaches the assertions at 0x640BB8, 0x640BF2. No set reaches 0x640AA1
-(CUIManager::OnKeyDown), 0x640AF4, 0x640AFE, 0x640C6E
-(CBaldurEngine::OnLeftPanelButtonClick), 0x640C80, 0x640CAF, 0x640CE2.
+21 sets: 18 found by the search, plus three steered ones; they reach 57
+of the 63 basic blocks of the original.
+key-repeat reaches 0x640AA1 (the per-key loop re-entry; arg0 is the key
+count), no-key reaches 0x640CE2 (the arg0<=0 early out), and keymap-slot5
+lands the found-slot dispatch (jmp [edx*4+0x640D30] at 0x640C3A) on entry
+5, the push-4 sound handler at 0x640C6E/0x640C80.
+No set reaches the assertions at 0x640BB8+0x640BCE and 0x640BF2+0x640C08
+(they only guard si<0, and si starts at 0 and only increments -- the
+exhausted walk ends in the jmp at 0x640C21), or 0x640AF4/0x640AFE (the
+[chitin+0x3C4]==0 path dereferences NULL, a verdict the world discards).
 
 Without the fix (commit f65b22356) the sets draw-0, draw-1, draw-2, draw-3,
 draw-4, draw-5 and others differ.
@@ -823,6 +828,70 @@ SETS = {
         'chitin.m_pObjectGame.m_pKeymap[27]': 1,
         'chitin.m_pObjectGame.m_pKeymap[28]': 1,
         'chitin.m_pObjectGame.m_pKeymap[29]': 67,
+    }},
+    # arg0 (key count) 2 -> the per-key walk loops once (jne 0x640AA1 at
+    # 0x640CD9), reaching the loop re-entry head.
+    'key-repeat': {'seed': 36, 'set': {
+        'arg0': 2,
+        'this.m_pVirtualKeysFlags[0]': 67,
+        'OnKeyDown#0.ret': 0,
+        'this.m_lPopupStack.count': 0,
+        'this.m_bCtrlKeyDown': 0,
+        'chitin.m_pObjectGame.m_pKeymap[0]': 69,
+        'chitin.m_pObjectGame.m_pKeymap[1]': 67,
+        'chitin.m_pObjectGame.m_pKeymapFlags[0]': 1,
+        'chitin.m_pObjectGame.m_pKeymapFlags[1]': 0,
+    }},
+    # arg0 0 -> the entry test (jle 0x640CE2 at 0x640A8B) takes the early
+    # out: pop ebp; pop ecx; ret 4.
+    'no-key': {'seed': 36, 'set': {
+        'arg0': 0,
+        'this.m_pVirtualKeysFlags[0]': 67,
+        'OnKeyDown#0.ret': 0,
+        'this.m_lPopupStack.count': 0,
+        'this.m_bCtrlKeyDown': 0,
+    }},
+    # First m_pKeymap[i]==67 match at i=5 -> the found-slot dispatch (jmp
+    # [edx*4+0x640D30] at 0x640C3A) takes entry 5 (map[5]=5 at 0x640D58):
+    # the push-4 sound handler at 0x640C6E / 0x640C80. The flag compare at
+    # 0x640C11 wants m_pKeymapFlags[5]==[this+0x1374] (0 here).
+    'keymap-slot5': {'seed': 36, 'set': {
+        'arg0': 1,
+        'this.m_pVirtualKeysFlags[0]': 67,
+        'OnKeyDown#0.ret': 0,
+        'this.m_lPopupStack.count': 0,
+        'this.m_bCtrlKeyDown': 0,
+        'chitin.m_pObjectGame.m_pKeymap[0]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[1]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[2]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[3]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[4]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[5]': 67,
+        'chitin.m_pObjectGame.m_pKeymap[6]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[7]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[8]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[9]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[10]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[11]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[12]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[13]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[14]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[15]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[16]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[17]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[18]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[19]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[20]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[21]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[22]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[23]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[24]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[25]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[26]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[27]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[28]': 68,
+        'chitin.m_pObjectGame.m_pKeymap[29]': 68,
+        'chitin.m_pObjectGame.m_pKeymapFlags[5]': 0,
     }},
 }
 
