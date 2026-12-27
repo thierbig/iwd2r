@@ -1648,6 +1648,20 @@ ORDERS = [
          pauses=True, # the game's own auto-pause for a trap
          objects_are=[({'class': 'CGameTrigger', 'm_trapDetected': 0},
                        {'m_trapDetected': 1})]),
+    # Five attacks a round are the most the engine knows. A monk of level 15
+    # has three more, each with 3 less to hit than the one before.
+    dict(fn='IEex_ExtraAttacks', what='the eight blows of a monk', on=1,
+         source=2, save=TEMPLE, run='blows',
+         before=['(function() MOST, BEST, WORST = 0, -99, 99 local old = '
+                 'IEex_ExtraAttacks IEex_ExtraAttacks = function(c) local r = '
+                 'old(c) local m = ex_record_attacks_made[%s] if c == %s and m '
+                 'then MOST = math.max(MOST, m[1]) if m[1] > 0 then '
+                 'BEST = math.max(BEST, IEex_ReadSignedWord(c + 0x938, 0)) WORST = '
+                 'math.min(WORST, IEex_ReadSignedWord(c + 0x938, 0)) end end '
+                 'return r end end)()' % (who(2), cre(2))],
+         call=do(2, 'AttackReevaluate(Player6,300)'), wait=260,
+         lua=[('MOST', '8'),
+              ('BEST - WORST', '9')]),
     dict(fn='MEPANIC', what='a frightened one runs from the enemy', on=3,
          source=3, save=TEMPLE, run='quarrel',
          before=[SIDES % (cre(5), 255)],
