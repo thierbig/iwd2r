@@ -303,6 +303,31 @@ TEST_CASE("a new object where a deleted one was has its own address and class")
     third->~CMessage();
 }
 
+// Vas::find keeps the regions it gave last.
+TEST_CASE("an address read before answers for what is there now")
+{
+    Options o;
+    Runtime r(o);
+    CMessagePartyGold message(FALSE, FALSE, 100, 1, 2);
+    const ClassInfo* cls = find_class_type(typeid(message));
+    const std::uint32_t target = 4; // CMessage::m_targetId
+
+    // An object put into a block that was read before, taken out again.
+    const Addr block = r.vas().alloc(cls->w32_size + 0x20, RegionKind::Heap, "test");
+    r.vas().write32(block + target, 0x1234);
+    CHECK(r.vas().read32(block + target) == 0x1234);
+    REQUIRE(r.vas().adopt(block, &message, cls, [] {}));
+    CHECK(r.vas().read32(block + target) == static_cast<Addr>(message.m_targetId));
+    CHECK(r.vas().find(block)->kind == RegionKind::Object);
+    CHECK(r.vas().find(block + cls->w32_size)->kind == RegionKind::Heap);
+    REQUIRE(r.vas().release_adopted(block));
+    CHECK(r.vas().find(block)->kind == RegionKind::Heap);
+
+    // A freed block is nobody's.
+    REQUIRE(r.vas().free(block));
+    CHECK(r.vas().find(block) == nullptr);
+}
+
 TEST_CASE("a std::vector reads as VC6's: allocator, first, last, end")
 {
     Options o;
