@@ -58,10 +58,8 @@ LUA_BUGS = {'MECURERM'}
 
 # MESOULBI ends its own effect and then puts another one on the creature, which
 # goes through the same list of opcode 502's functions. In IEex the function
-# reads the deleted effect there; here it reads zero and does nothing. The
-# functions of the projected image do the same when they end the spell, and a
-# screen effect that ran out stays in IEex's list until the next stats.
-READS_DELETED = {'MESOULBI', 'MEPROJIS', 'MEPROJIE', 'MEDEFLEC'}
+# reads the deleted effect there; here it reads zero and does nothing.
+READS_DELETED = {'MESOULBI'}
 
 
 def function_at(site):
@@ -365,7 +363,7 @@ def play(args, table, save, cases):
             print('         ' + w)
         failed += bool(wrong)
         if (before and after and before[-1] == after[-1]
-                and not c.get('now')):
+                and not c.get('now') and not c.get('pauses')):
             print('WRONG    no game time passed')
             failed += 1
         if args.quiet_diff:
