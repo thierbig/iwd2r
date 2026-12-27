@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-26",
+  "at": "2026-12-27",
   "ghidra": {
     "functions": 8903,
     "bytes": 3785205,
@@ -11,8 +11,8 @@
     }
   },
   "recovered": {
-    "functions": 7790,
-    "bytes": 3629766
+    "functions": 7791,
+    "bytes": 3630835
   },
   "verified": {
     "functions": 7613,
