@@ -1,9 +1,12 @@
 """0x62D0B0 CUIControlButtonInventorySlot::UpdateHighlight, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 22 of the 30
+6 sets: the 5 search draws plus no-item-frame-not0; they reach 26 of the 30
 basic blocks of the original.
-No set reaches the assertions at 0x62D0C7, 0x62D0F9. No set reaches 0x62D119,
-0x62D127 (CVidCell::FrameSet), 0x62D131, 0x62D138.
+no-item-frame-not0 plants m_pEngineInventory.m_pTempItem 0 with
+m_cVidCell.m_nCurrentFrame 1, taking the reset-to-frame-0 tail
+(0x62D119-0x62D138: FrameSet + InvalidateRect vcall). Still missed:
+0x62D0C7/0x62D0F9 (assert blocks entered past `jne`) with their dead tails
+0x62D0DC/0x62D10E.
 """
 import world
 
@@ -15,6 +18,10 @@ SETS = {
     'draw-2': {'seed': 3},
     'draw-3': {'seed': 4},
     'draw-4': {'seed': 5},
+    'no-item-frame-not0': {'seed': 0, 'set': {
+        'chitin.m_pEngineInventory.m_pTempItem': 0,
+        'this.m_cVidCell.m_nCurrentFrame': 1,
+    }},
 }
 
 
