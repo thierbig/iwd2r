@@ -802,6 +802,10 @@ void CScreenStore::OnPortraitLClick(DWORD nPortrait)
         if (g_pChitin->cNetwork.GetSessionOpen() == TRUE
             && !g_pChitin->cNetwork.GetSessionHosting()
             && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL) {
+            // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenStore.cpp
+            // __LINE__: 1078
+            UTIL_ASSERT(g_pBaldurChitin->GetObjectGame() != NULL);
+
             pMessage = new CMessage101(TRUE,
                 m_nSelectedCharacter,
                 m_nSelectedCharacter,
