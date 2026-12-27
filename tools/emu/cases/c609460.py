@@ -1,8 +1,14 @@
 """0x609460 CScreenCreateChar::ResetCustomPortraitsPanel, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 23 of the 31
-basic blocks of the original.
-No set reaches the assertions at 0x609476, 0x609518, 0x60957D.
+8 sets: the 5 search draws plus pgame-null, ctrl1-null and ctrl0-null; they
+reach 24 of the 31 basic blocks of the original.
+pgame-null plants chitin.m_pObjectGame 0 (0x609476 assert, EQUAL(assert));
+ctrl1-null / ctrl0-null place arg0 as a CUIPanel and make GetControl(0x1) /
+GetControl(0x0) return 0 — both sides fire the 0x609518 / 0x60957D asserts
+(EQUAL(assert)), but those blocks are fall-through-only (entered past
+`jne`), so UC_HOOK_BLOCK never counts them.
+Still missed: those two + 0x60948B/0x6094AE/0x6094D7/0x60952D/0x609592 —
+dead tails after the noreturn UtilAssert calls.
 """
 import world
 
@@ -14,6 +20,15 @@ SETS = {
     'draw-2': {'seed': 0, 'set': {'this.m_pPortraits': 0, 'GetPortraits#0.ret': 0}},
     'draw-3': {'seed': 0, 'set': {'this.m_pPortraits': 0}},
     'draw-4': {'seed': 0, 'set': {'this.m_pPortraits': 0, 'UpdatePortraitList#1.ret': 1}},
+    'pgame-null': {'seed': 0, 'set': {'chitin.m_pObjectGame': 0}},
+    'ctrl1-null': {'seed': 0, 'set': {
+        'arg0': '&panel:CUIPanel*',
+        'panel.GetControl(0x1)': 0,
+    }},
+    'ctrl0-null': {'seed': 0, 'set': {
+        'arg0': '&panel:CUIPanel*',
+        'panel.GetControl(0x0)': 0,
+    }},
 }
 
 

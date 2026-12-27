@@ -165,11 +165,11 @@ python3 -I tools/iwd2ee_rules.py [--opcodes all] [FUNCTION...]
 
 Still off, and why:
 
-- MESNEAKA and MEGRAPP2: IWD2EE's own Lua stops with an error.
+- MESNEAKA and MEGRAPP2: broken in IWD2EE's own Lua, in the original too. MESNEAKA stops with an error (`savingthrow` is never set), MEGRAPP2 gives its effect to nobody (`sourceID` is never set).
 - MEERUPT3, MEBARRAM, MEBARRAA, MERESCOD, MEPICKPO and B3STSPAM: nothing in IWD2EE uses them.
 - IEex_DuelHide: only acts during a duel, which IWD2EE's MEGLOBEF never starts.
-- The rules every projectile of a creature goes through that have no case yet: MEATKSAV, MEBOULSH, MEMODDTP, METIMESL and those named USWI252, USWI706, USWI858, USES025, USDLVMOD.
-- MEFORCND, MEGENTOE, MEGENTOK, MEQUABIL, METELGWK: no case yet.
+
+On, but without effect until an install asks for them: METIMESL (`ex_time_slow_speed_divisor` is 0x7FFFFFFF: slowed time stands still) and MEGENTOE and MEGENTOK (`ex_enable_dynamic_gender_tokens` is false). Their cases set these values.
 
 IWD2EE's Lua sometimes goes on reading an effect or a creature that the engine has freed during the same call. In the original that memory is still as it was, so the view keeps what the object held until the call ends (`view-last` in the log).
 

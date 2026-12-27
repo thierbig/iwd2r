@@ -3198,7 +3198,8 @@ void CScreenCreateChar::UpdateSkillsPanel(CUIPanel* pPanel, CGameSprite* pSprite
 
     UpdateLabel(pPanel, 0x1000000C, "%d", m_nExtraSkillPoints);
 
-    m_nTopSkill = min(m_nTopSkill, 6);
+    // 0x60EBFA reads it unsigned: one below 0 becomes the last page, not the first.
+    m_nTopSkill = static_cast<SHORT>(max(min(static_cast<USHORT>(m_nTopSkill), 6), 0));
 
     for (nButtonID = 14; nButtonID < 33; nButtonID += 2) {
         DWORD nIndex = (nButtonID - 14) / 2;

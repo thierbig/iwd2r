@@ -7,6 +7,7 @@
 #include "CVidPoly.h"
 #include "CVideo3d.h"
 #include "render/api.h"
+#include "render/ui_art.h"
 #include "render/world_zoom.h"
 
 // DEVIATION: The original's 780 surfaces hold the tiles of any view without
@@ -941,6 +942,8 @@ BOOL CVidInf::FXPrep(CRect& rFXRect, DWORD dwFlags, const CPoint& ptPos, const C
     pt.x = ptPos.x - pt.x;
     pt.y = ptPos.y - pt.y;
 
+    // DEVIATION: the HD pack's art follows (render/ui_art.h).
+    render::ui_art::FxPrepared(rFXRect, pt, rClip, dwFlags);
     if ((dwFlags & CVIDCELL_FXPREP_COPYFROMBACK) != 0) {
         FXBltBackTo(pt, rFXRect, rClip, dwFlags);
     } else if ((dwFlags & CVIDCELL_FXPREP_CLEARFILL) != 0) {
@@ -1215,6 +1218,8 @@ BOOL CVidInf::FXBltToBack(CRect& rFXRect, INT x, INT y, INT nRefPointX, INT nRef
         }
     }
 
+    // DEVIATION: the HD pack's art follows (render/ui_art.h).
+    render::ui_art::FxDrawn(rSrc, pt, dwFlags);
     return TRUE;
 }
 
@@ -2345,6 +2350,8 @@ BOOL CVidInf::RenderPointer(UINT nSurface)
 // 0x79FBA0
 void CVidInf::RenderPointerImage(CVidCell* pPointerVidCell, INT nSurface, INT nNumber, INT x, INT y, CRect rClip)
 {
+    // DEVIATION: the HD pack's pointer lies over its panels (render/ui_art.h).
+    const render::ui_art::Pointer hd;
     CVidCell numberVidCell;
 
     BOOL bResult = pPointerVidCell->Render(nSurface,

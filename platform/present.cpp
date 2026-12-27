@@ -9,6 +9,8 @@
 #include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/text_overlay.h"
+#include "platform/ui_layer.h"
+#include "platform/ui_pack.h"
 #include "platform/world_view.h"
 
 #include <algorithm>
@@ -232,7 +234,8 @@ namespace {
         FallBackToClassic("could not be rebuilt (" + failed + ")");
     }
 
-    // The scalable text (platform/text_overlay.h): the glyphs the frame
+    // The HD pack's interface art (platform/ui_layer.h), and over it the
+    // scalable text (platform/text_overlay.h): the glyphs the frame
     // still shows, at output resolution, over the regions just drawn. With
     // smooth creatures on (platform/sprite_layer.h) their finer pixels go
     // under the text, in the same overlay; so does the chapter screen's
@@ -244,12 +247,16 @@ namespace {
         const bool sprites = sprites::Enabled() || map_layer::Enabled();
         // The world under the camera zoom is drawn on its own, layers and all.
         const std::shared_ptr<const world_view::View> world = world_view::Shown();
-        if (!text::Enabled() && !sprites && !backdrop::Shown() && !portraits::Available() && !world)
+        if (!text::Enabled() && !sprites && !backdrop::Shown() && !portraits::Available() && !world && !ui_pack::Available())
             return;
         int ow = 0;
         int oh = 0;
         if (!b.OutputSize(&ow, &oh))
             return;
+        if (ui_pack::Available()) {
+            if (const text::Overlay* const ui = ui_layer::Frame().Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh))
+                b.DrawUi(*ui);
+        }
         text::Composer& composer = text::PresentComposer();
         if (text::Enabled())
             composer.Compose(text::BackLayer(), xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::FontScale());
