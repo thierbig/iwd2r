@@ -9881,7 +9881,7 @@ void CUIControlScrollBarCharGenHatedRace::UpdateScrollBar()
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCreateChar.cpp
     // __LINE__: 15194
-    UTIL_ASSERT(pCreateChar != NULL);
+    UTIL_ASSERT(pGame != NULL);
 
     AdjustScrollBar(pCreateChar->m_nTopHatedRace, CSCREENCREATECHAR_NUM_HATEDRACES, 11);
 }
