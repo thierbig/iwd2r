@@ -2506,7 +2506,7 @@ void CUIControlScrollBarSpellbookKnownSpells::OnScroll()
     // __LINE__: 4098
     UTIL_ASSERT(pSpellbook != NULL);
 
-    pSpellbook->m_nTopKnownSpell = max(field_144 * (pSpellbook->m_nNumKnownSpells - 8), 0) / field_142;
+    pSpellbook->m_nTopKnownSpell = max(field_144 * (pSpellbook->m_nNumKnownSpells - 8), 0) / field_142 & 0xFFFF;
 
     if (pSpellbook->m_nNumKnownSpells < 8) {
         field_144 = 0;
