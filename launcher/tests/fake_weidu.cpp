@@ -110,7 +110,12 @@ int main(int argc, char** argv)
             return 0;
         }
         Append("override/part" + part + ".2da", "part " + part);
-        Append("WeiDU.log", "~IWD2EE/IWD2EE.TP2~ #0 #" + part + " // Part " + part + "\n");
+#ifdef _WIN32
+        const std::string mod = "~IWD2EE\\IWD2EE.TP2~";
+#else
+        const std::string mod = "~IWD2EE/IWD2EE.TP2~";
+#endif
+        Append("WeiDU.log", mod + " #0 #" + part + " // Part " + part + "\n");
         std::printf("SUCCESSFULLY INSTALLED      Part %s\n", part.c_str());
         ++done;
     }

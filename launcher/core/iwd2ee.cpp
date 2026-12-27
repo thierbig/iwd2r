@@ -383,8 +383,9 @@ std::vector<int> PartsInWeiduLog(const std::string& log)
         const size_t end = std::min(log.find('\n', pos), log.size());
         const std::string line = Trim(log.substr(pos, end - pos));
         pos = end + 1;
-        // ~IWD2EE/IWD2EE.TP2~ #0 #1000 // IWD2EE Core
-        if (!StartsWithNoCase(line, "~iwd2ee/iwd2ee.tp2~"))
+        // ~IWD2EE/IWD2EE.TP2~ #0 #1000 // IWD2EE Core, on Windows with a
+        // backslash
+        if (!StartsWithNoCase(line, "~iwd2ee/iwd2ee.tp2~") && !StartsWithNoCase(line, "~iwd2ee\\iwd2ee.tp2~"))
             continue;
         const size_t language = line.find('#');
         const size_t number = language == std::string::npos ? language : line.find('#', language + 1);

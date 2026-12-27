@@ -176,6 +176,7 @@ TEST_CASE("the pinned downloads are complete")
 TEST_CASE("the parts in a WeiDU.log")
 {
     CHECK(PartsInWeiduLog("// Log\r\n~IWD2EE/IWD2EE.TP2~ #0 #1000 // Core\r\n~OTHER/OTHER.TP2~ #0 #5 // x\n// ~IWD2EE/IWD2EE.TP2~ #0 #7 // gone\n~iwd2ee/iwd2ee.tp2~ #0 #3") == std::vector<int> { 1000, 3 });
+    CHECK(PartsInWeiduLog("~IWD2EE\\IWD2EE.TP2~ #0 #1000 // IWD2EE Core\r\n~IWD2EE\\IWD2EE.TP2~ #0 #96 // x\r\n") == std::vector<int> { 1000, 96 });
     CHECK(PartsInWeiduLog("").empty());
 }
 
