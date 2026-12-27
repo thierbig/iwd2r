@@ -2,7 +2,9 @@
 // the game, settings, the crash report. No window: the window and the
 // unattended runs call this.
 //
-//   versions/1.0.3/      the game program, one folder per version
+//   versions/1.0.3/      the game program, one folder per version; two are
+//                        kept. A released one has its signed list of files
+//   versions/1.0.4.new/  the next one until every file in it is checked
 //   games/vanilla/       the copy of the player's game
 //   games/vanilla.files  what was copied, with sizes and hashes
 //   games/iwd2ee/        a second copy with IWD2EE installed
@@ -19,6 +21,7 @@
 #include "launcher/core/iwd2ee.h"
 #include "launcher/core/job.h"
 #include "launcher/core/lock.h"
+#include "launcher/core/release.h"
 #include "launcher/core/result.h"
 #include "launcher/core/settings.h"
 #include "launcher/core/system.h"
@@ -99,6 +102,26 @@ public:
     // The version Play starts, or nothing.
     std::optional<InstalledVersion> PlayedVersion() const;
 
+    // Where new versions come from; the tests have their own.
+    void SetReleases(const ReleaseSource& source) { m_releases = source; }
+    const ReleaseSource& Releases() const { return m_releases; }
+    // False until there is a key: the first release brings it.
+    bool HasReleases() const { return !m_releases.key.empty(); }
+    // Asks for the newest release. NoUpdate when it isn't newer than what is
+    // installed. It changes nothing, so it can run beside everything else
+    // but Open and Update.
+    Result LookForUpdate(Job& job, Release& release) const;
+    // Fetches this release into a folder of its own, checks it and only then
+    // plays it from now on. Never while a game runs.
+    Result Update(const Release& release, Job& job);
+    // The other version that is kept: the one before the last change.
+    std::optional<InstalledVersion> OtherVersion() const;
+    // Whether saves made with the played version may not load in the other
+    // one: it is older and the save format changed between them.
+    bool SavesMayNotLoad() const;
+    // Plays the other version from now on.
+    Result SwitchVersion(Job& job);
+
     // Whether the version Play would start can play IWD2EE.
     bool CanPlayIwd2ee() const;
     // Where IWD2EE and WeiDU come from; the tests have their own.
@@ -146,7 +169,18 @@ private:
     // folder is the game's, or iwd2ee.new; name is what it is called below games/.
     Result WriteIni(const stdfs::path& folder, const std::string& name, const Settings& settings) const;
     Result TakeGameLock(FileLock& lock, Game game) const;
+    // What AddProgram does with the program that came with the launcher.
+    enum class Bundled { Ignored, // a newer one or a released one is there
+        Refreshed, // the same version, perhaps built anew
+        Added }; // newer than all others
+    Bundled BundledUse() const;
     Result AddProgram();
+    // Whether a released version is as it was released. A version that came
+    // with the launcher has no list to compare with.
+    Result CheckVersion(const InstalledVersion& version, Release& release, Job* job = nullptr) const;
+    int SaveFormat(const InstalledVersion& version) const;
+    // Only the played version and the one before it stay.
+    void DropOldVersions() const;
     Result InstallVanilla(const GameReport& report, const InstallRequest& request, Job& job);
     Result InstallIwd2ee(const GameReport& report, const InstallRequest& request, Job& job);
     Result FillStaging(const InstallRequest& request, const FileLock& lock, Job& job);
@@ -166,12 +200,14 @@ private:
     ScreenSize m_desktop;
 
     Iwd2eeSources m_sources = PinnedSources();
+    ReleaseSource m_releases = OurReleases();
 
     Copy m_vanilla;
     Copy m_iwd2ee;
     Copy m_staging;
     Stage m_stage = Stage::None;
     std::string m_version;
+    std::string m_versionBefore;
     LastRun m_last;
     Json m_settings = Json::Object();
 };

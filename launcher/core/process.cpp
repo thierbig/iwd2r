@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 
 #ifdef _WIN32
@@ -186,6 +187,23 @@ ProcessEnd RunProcess(const ProcessRequest& request)
     return end;
 }
 
+std::string BecomeProgram(const stdfs::path& program, const std::vector<std::string>& arguments)
+{
+    std::wstring command = Quoted(program.native());
+    for (const std::string& argument : arguments)
+        command += L" " + Quoted(FromUtf8(argument).native());
+    STARTUPINFOW start = {};
+    start.cb = sizeof(start);
+    PROCESS_INFORMATION process = {};
+    if (!CreateProcessW(program.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &start, &process))
+        return "error " + std::to_string(GetLastError());
+    // The player started us just now; its window should come to the front.
+    AllowSetForegroundWindow(process.dwProcessId);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return {};
+}
+
 #else
 
 ProcessEnd RunProcess(const ProcessRequest& request)
@@ -294,6 +312,19 @@ ProcessEnd RunProcess(const ProcessRequest& request)
     if (nothing >= 0)
         ::close(nothing);
     return end;
+}
+
+std::string BecomeProgram(const stdfs::path& program, const std::vector<std::string>& arguments)
+{
+    std::vector<std::string> texts { program.native() };
+    texts.insert(texts.end(), arguments.begin(), arguments.end());
+    std::vector<char*> list;
+    for (std::string& text : texts)
+        list.push_back(text.data());
+    list.push_back(nullptr);
+    std::fflush(nullptr);
+    ::execv(program.c_str(), list.data());
+    return std::strerror(errno);
 }
 
 #endif

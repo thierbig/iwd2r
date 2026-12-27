@@ -3,8 +3,6 @@
 #include "launcher/core/process.h"
 
 #include <algorithm>
-#include <chrono>
-#include <thread>
 
 namespace launcher {
 
@@ -22,19 +20,6 @@ namespace {
     constexpr uint64_t kIwd2eeRoom = 700u * 1000u * 1000u;
 
     const char* FolderName(Game game) { return game == Game::Vanilla ? kVanilla : kIwd2ee; }
-
-    // A virus scanner may hold a file in it for a moment, which is enough for
-    // Windows to refuse.
-    bool RenameFolder(const stdfs::path& from, const stdfs::path& to, std::error_code& ec)
-    {
-        for (int i = 0; i < 20; ++i) {
-            stdfs::rename(from, to, ec);
-            if (!ec)
-                return true;
-            std::this_thread::sleep_for(std::chrono::milliseconds(250));
-        }
-        return false;
-    }
 
     // The end of a text file, starting at a line.
     std::string Tail(const stdfs::path& path, size_t most)
@@ -232,6 +217,7 @@ void Launcher::ReadState()
         : stage == "finished"                                             ? Stage::Finished
                                                                           : Stage::None;
     m_version = (*json)["version"].AsText();
+    m_versionBefore = (*json)["version_before"].AsText();
     const Json& run = (*json)["last_run"];
     m_last.game = run["game"].AsText() == kIwd2ee ? Game::Iwd2ee : Game::Vanilla;
     m_last.started = run["started"].AsText();
@@ -270,6 +256,7 @@ bool Launcher::SaveState() const
     Json json = Json::Object();
     json.Set("format", 1);
     json.Set("version", m_version);
+    json.Set("version_before", m_versionBefore);
     json.Set("games", games);
     json.Set("last_run", run);
     return WriteFileSafely(m_root / "state.json", json.Write());
@@ -289,10 +276,10 @@ std::optional<InstalledVersion> Launcher::PlayedVersion() const
 
 bool Launcher::CanPlayIwd2ee() const
 {
-    // The bundled one is what AddProgram puts in versions/.
-    if (!m_bundled.empty())
-        return PlaysIwd2ee(m_bundled);
     const std::optional<InstalledVersion> version = PlayedVersion();
+    const Bundled use = BundledUse();
+    if (use == Bundled::Added || (use == Bundled::Refreshed && (!version || version->version == OwnVersion())))
+        return PlaysIwd2ee(m_bundled);
     return version && PlaysIwd2ee(version->program);
 }
 
@@ -378,19 +365,6 @@ Result Launcher::TakeGameLock(FileLock& lock, Game game) const
         break;
     }
     return {};
-}
-
-Result Launcher::AddProgram()
-{
-    if (m_bundled.empty())
-        return {};
-    const Version version = OwnVersion();
-    const Result result = AddVersion(m_root / "versions", version, m_bundled);
-    if (result.Good() && m_version != version.Text()) {
-        m_version = version.Text();
-        SaveState();
-    }
-    return result;
 }
 
 Result Launcher::Install(const InstallRequest& request, Job& job)
@@ -716,6 +690,11 @@ Result Launcher::Play(Job& job, Game game)
     if (const Result result = AddProgram(); !result.Good())
         return result;
     const std::optional<InstalledVersion> version = PlayedVersion();
+    if (version) {
+        Release release;
+        if (const Result result = CheckVersion(*version, release); !result.Good())
+            return { result.code, result.message + " It isn't started. Get the newest version, or go back to the other one." };
+    }
     if (!version)
         return { Code::NoProgram, "The game program (" + std::string(kProgramName) + ") is missing. It belongs beside the launcher." };
     // Without the option it would play IWD2EE's files by the original rules.

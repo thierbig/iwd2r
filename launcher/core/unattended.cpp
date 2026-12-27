@@ -118,6 +118,11 @@ namespace {
             sources.modContent = test["iwd2ee"]["content"].AsText(test.Find("iwd2ee") != nullptr ? "" : sources.modContent);
             sources.weiduProgram = test["weidu"]["program"].AsText(sources.weiduProgram);
             m_launcher.SetSources(sources);
+            const Json& from = test["releases"];
+            ReleaseSource releases = m_launcher.Releases();
+            releases.url = from["url"].AsText(releases.url);
+            releases.key = from["key"].AsText(releases.key);
+            m_launcher.SetReleases(releases);
             return result;
         }
 
@@ -193,6 +198,16 @@ namespace {
                 settings.FromJson(m_answers["settings"]);
                 return m_launcher.SaveSettings(settings);
             }
+            if (step == "look" || step == "update")
+                return Update(step == "update");
+            if (step == "switch") {
+                const bool warn = m_launcher.SavesMayNotLoad();
+                const Result result = m_launcher.SwitchVersion(m_job);
+                if (warn && result.Good())
+                    Say("note: saves made with the newer version may not load in this one");
+                SayVersion();
+                return result;
+            }
             if (step == "report") {
                 std::string path;
                 const Result result = m_launcher.SaveReport(path);
@@ -201,6 +216,32 @@ namespace {
                 return result;
             }
             return { Code::BadAnswers, "Unknown step \"" + step + "\"." };
+        }
+
+        void SayVersion() const
+        {
+            const std::optional<InstalledVersion> played = m_launcher.PlayedVersion();
+            const std::optional<InstalledVersion> other = m_launcher.OtherVersion();
+            Say("version: " + (played ? played->version.Text() : std::string("none")) + (other ? ", also there: " + other->version.Text() : std::string()));
+        }
+
+        // Nothing newer is a good answer.
+        Result Update(bool install)
+        {
+            Release release;
+            Result result = m_launcher.LookForUpdate(m_job, release);
+            if (result.Good()) {
+                Say("update: " + release.version.Text());
+                for (const std::string& note : release.notes)
+                    Say("note: " + note);
+                if (install)
+                    result = m_launcher.Update(release, m_job);
+            } else if (result.code == Code::NoUpdate) {
+                Say("update: none. " + result.message);
+                result = {};
+            }
+            SayVersion();
+            return result;
         }
 
         Result Install(Game game)

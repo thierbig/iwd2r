@@ -49,6 +49,10 @@ const char* CodeName(Code code)
         return "no-iwd2ee";
     case Code::InstallFailed:
         return "install-failed";
+    case Code::OldLauncher:
+        return "old-launcher";
+    case Code::NoUpdate:
+        return "no-update";
     case Code::BadAnswers:
         return "bad-answers";
     }

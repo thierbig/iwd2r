@@ -68,6 +68,12 @@ The launcher (`launcher/`, built only with `-DIWD2R_LAUNCHER=ON`) draws its wind
 
 It uses the same typefaces as the scalable text above.
 
+It verifies the signature (Ed25519) of our releases with Monocypher. The game itself doesn't use it.
+
+| Our files | From | Licence |
+|---|---|---|
+| `third_party/monocypher/` | Monocypher 4.0.2, [monocypher.org](https://monocypher.org/) (`monocypher-4.0.2.tar.gz`, SHA-512 bf275d4c53ff94af6cdc723a4e002e9f080f4d1436c86c76bb37870b34807f1d7b32331d8ff8a1aeb369e946f3769021e03e63efac25b82efc5abf54dc084714; the same files as tag 4.0.2 of [LoupVaillant/Monocypher](https://github.com/LoupVaillant/Monocypher)): `monocypher` and the optional `monocypher-ed25519`, unmodified | BSD-2-Clause or CC0-1.0; Copyright (c) 2017-2023 Loup Vaillant, (c) 2017-2019 Michael Savage, (c) 2017-2023 Fabio Scotoni; the text is in `third_party/monocypher/LICENCE.md` |
+
 ## Recovered engine code from the WSO fork
 
 Engine functions recovered by the parallel effort at [WillScarlettOhara/iwd2-re](https://github.com/WillScarlettOhara/iwd2-re) (the WSO fork) are imported behind the evidence gate, per function or as whole files where we lack the file; [docs/wso/README.md](wso/README.md) describes the project and the import rules. Each import commit marks the functions it brings with the trailer:

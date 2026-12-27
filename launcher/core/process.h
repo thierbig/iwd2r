@@ -34,6 +34,11 @@ struct ProcessEnd {
     std::string how; // "signal 11", "error 0xC0000005"
 };
 
+// Starts a program that goes on in our place: on Windows beside us, so we have
+// to end; elsewhere this process becomes it. Returns only what went wrong
+// there, or nothing on Windows once it runs.
+std::string BecomeProgram(const stdfs::path& program, const std::vector<std::string>& arguments);
+
 // Returns when the program has ended.
 ProcessEnd RunProcess(const ProcessRequest& request);
 

@@ -5,6 +5,7 @@
 #include <cstring>
 #include <ctime>
 #include <system_error>
+#include <thread>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -228,6 +229,17 @@ bool WriteFileSafely(const stdfs::path& path, const std::string& data)
     }
 #endif
     return true;
+}
+
+bool RenameFolder(const stdfs::path& from, const stdfs::path& to, std::error_code& ec)
+{
+    for (int i = 0; i < 20; ++i) {
+        stdfs::rename(from, to, ec);
+        if (!ec)
+            return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    }
+    return false;
 }
 
 void FlushFolder(const stdfs::path& folder, const std::vector<stdfs::path>& files)

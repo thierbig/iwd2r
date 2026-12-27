@@ -102,6 +102,7 @@ void Settings::FromJson(const Json& json)
     creaturePack = json["creature_pack"].AsText(creaturePack);
     smoothCreatures = json["smooth_creatures"].AsBool(smoothCreatures);
     sound = json["sound"].AsBool(sound);
+    lookForUpdates = json["look_for_updates"].AsBool(lookForUpdates);
     for (size_t i = 0; i < volumes.size(); ++i)
         volumes[i] = InRange(json["volumes"][kVolumeIds[i]].AsInt(volumes[i]), 0, 100);
     if (const Json* list = json.Find("auto_pause")) {
@@ -123,6 +124,7 @@ void Settings::ToJson(Json& json) const
     json.Set("creature_pack", creaturePack);
     json.Set("smooth_creatures", smoothCreatures);
     json.Set("sound", sound);
+    json.Set("look_for_updates", lookForUpdates);
     Json loud = Json::Object();
     for (size_t i = 0; i < volumes.size(); ++i)
         loud.Set(kVolumeIds[i], volumes[i]);
