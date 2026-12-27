@@ -19,6 +19,7 @@ SETS = {
     'draw-3': {'seed': 5},
     'draw-4': {'seed': 3},
     'draw-5': {'seed': 7},
+    'draw-6': {'seed': 1, 'set': {'chitin.pActiveEngine': 0}},
 }
 
 
