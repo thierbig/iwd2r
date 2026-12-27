@@ -32,13 +32,15 @@ class CTypedPtrList;
 
 namespace iwd2r::ieex {
 
-// One address per type, valid for incomplete types too (pointees).
+// One address per type, valid for incomplete types too (pointees). Not
+// const: MSVC's linker may fold equal read-only data into one (/OPT:ICF), and
+// every class would then have the same key.
 template <class T>
 struct TypeKey {
-    static const char id;
+    static char id;
 };
 template <class T>
-const char TypeKey<T>::id = 0;
+char TypeKey<T>::id = 0;
 
 enum class Kind : std::uint8_t {
     Scalar, // integers, enums, floats: little-endian bytes, maybe resized

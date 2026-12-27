@@ -8,6 +8,7 @@
 #include "CUtil.h"
 #include "CVidMode.h"
 #include "CWarp.h"
+#include "render/world_zoom.h"
 
 // 0x8D6570
 const CSize CGameText::PADDING(0, 0);
@@ -100,7 +101,13 @@ void CGameText::SetText(const CPoint& pt, BYTE nDuration, BYTE nBeginFade, const
 // 0x4CBB20
 void CGameText::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 {
-    CInfinity* pInfinity = &m_pArea->m_cInfinity;
+    // DEVIATION: Under the camera zoom (render/world_zoom.h) the text waits
+    // until the world is drawn, and is then drawn at its own size.
+    if (render::world_zoom::TextWaits(*this)) {
+        return;
+    }
+
+    CInfinity* pInfinity = render::world_zoom::TextView(m_pArea->m_cInfinity);
     DWORD dwRenderFlags = CInfinity::FXPREP_CLEARFILL | 0x20001;
     BOOL bFadeOut = FALSE;
 
@@ -203,6 +210,9 @@ void CGameText::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
     }
+
+    // DEVIATION: The bottom of the box is where the zoom shows it.
+    render::world_zoom::PlaceText(*pInfinity, CPoint(m_pos.x, m_pos.y - m_posZ + ptReference.y));
 
     // The 50% dark box behind the text: the text bounds padded 4 wide / 2
     // tall around the reference point (0x4CBED1-0x4CBF22).

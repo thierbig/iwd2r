@@ -41,6 +41,7 @@
 #include "Icewind586B70.h"
 #include "IcewindCGameEffects.h"
 #include "msvc_atol.h"
+#include "render/world_zoom.h"
 
 // 0x8485C4
 const SHORT CGameAIBase::ACTION_DONE = -1;
@@ -3097,8 +3098,10 @@ SHORT CGameAIBase::MoveView(CPoint dest, int speed)
         dest.y = 0;
     }
 
-    int maxX = pVisibleArea->GetInfinity()->rViewPort.left
-        - pVisibleArea->GetInfinity()->rViewPort.right
+    // DEVIATION: GetClearView for the width too, which is rViewPort's without
+    // the camera zoom.
+    int maxX = pVisibleArea->GetInfinity()->GetClearView().left
+        - pVisibleArea->GetInfinity()->GetClearView().right
         + pVisibleArea->GetInfinity()->nAreaX;
     if (dest.x > maxX) {
         dest.x = maxX;
@@ -3130,6 +3133,11 @@ SHORT CGameAIBase::MoveView(CPoint dest, int speed)
         // at its destination returns ACTION_NORMAL while field_594 stays
         // set; only BOTH arrived fall through to 0x45F45F (field_594 = 0).
         if (x != dest.x || y != dest.y) {
+            // DEVIATION: A scroll that the camera zoom turned aside starts
+            // again.
+            if (render::world_zoom::Astray(*pVisibleArea->GetInfinity())) {
+                field_594 = FALSE;
+            }
             return ACTION_NORMAL;
         }
 

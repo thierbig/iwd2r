@@ -1,7 +1,9 @@
 """0x66C0F0 CScreenSpellbook::OnErrorButtonClick, in a made-up world (tools/emu/world.py).
 
-10 sets, found by the search in that module; they reach 40 of the 51
-basic blocks of the original.
+14 sets: the 10 search draws plus hand-steered ones for the error-state
+switch arms (state 2 button >= 3, state 1 heal button, null game pointer).
+They reach 45 of the 51 basic blocks of the original; the 6 misses are the
+dead `add esp,0x10` tails after noreturn UtilAssert 0x780c00.
 """
 import world
 
@@ -18,6 +20,12 @@ SETS = {
     'draw-7': {'seed': 14, 'set': {'arg0': 0}},
     'draw-8': {'seed': 12, 'set': {'RestParty#0.ret': 2}},
     'draw-9': {'seed': 12, 'set': {'RestParty#0.ret': 1}},
+    'state2-btn3': {'seed': 12,
+                    'set': {'this.m_nErrorState': 2, 'this.m_nNumErrorButtons': 4, 'arg0': 3}},
+    'null-game': {'seed': 12, 'set': {'chitin.m_pObjectGame': 0}},
+    'heal-btn1': {'seed': 12,
+                  'set': {'this.m_nErrorState': 1, 'this.m_nNumErrorButtons': 2, 'arg0': 1,
+                          'RestParty#0.ret': 1}},
 }
 
 

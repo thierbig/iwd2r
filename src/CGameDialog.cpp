@@ -16,6 +16,7 @@
 #include "CUtil.h"
 #include "CVidPalette.h"
 #include "ScreenLayout.h"
+#include "render/world_zoom.h"
 
 // NOTE: Inlined.
 CGameDialogSprite::CGameDialogSprite()
@@ -938,8 +939,10 @@ void CGameDialogEntry::Handle(CGameSprite* pSprite, COLORREF playerColor, int a3
     CRect rViewPort;
     rViewPort.CopyRect(pSprite->GetArea()->GetInfinity()->rViewPort);
 
-    ptSpeaker.y -= (CInfinity::stru_8E7958.bottom - CInfinity::stru_8E7958.top) >> 1;
-    ptSpeaker.x -= (CInfinity::stru_8E7958.right - CInfinity::stru_8E7958.left) >> 1;
+    // DEVIATION: stru_8E7958 as the camera zoom shows it.
+    const CRect rDialogView = render::world_zoom::Shown(*pSprite->GetArea()->GetInfinity(), CInfinity::stru_8E7958);
+    ptSpeaker.y -= (rDialogView.bottom - rDialogView.top) >> 1;
+    ptSpeaker.x -= (rDialogView.right - rDialogView.left) >> 1;
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
     BOOLEAN bMessageScreen = FALSE;

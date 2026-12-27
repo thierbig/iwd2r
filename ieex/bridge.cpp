@@ -24,11 +24,15 @@ namespace {
     };
 
     struct Data;
+    // The statics of this file are never destroyed: the game thread may still
+    // run Lua when the process ends, and a table that goes then looks itself
+    // up in live().
+    //
     // Every table alive: a light userdata the Lua kept is checked against
     // it, so a table replaced since is an error in Lua, not freed memory.
     std::unordered_set<const Data*>& live()
     {
-        static std::unordered_set<const Data*> s;
+        static auto& s = *new std::unordered_set<const Data*>;
         return s;
     }
 
@@ -39,7 +43,7 @@ namespace {
     // around its Lua function, which may call the engine.
     std::recursive_mutex& maps_mutex()
     {
-        static std::recursive_mutex m;
+        static auto& m = *new std::recursive_mutex;
         return m;
     }
 
@@ -54,13 +58,13 @@ namespace {
 
     std::unordered_map<std::string, std::shared_ptr<Data>>& bridges()
     {
-        static std::unordered_map<std::string, std::shared_ptr<Data>> b;
+        static auto& b = *new std::unordered_map<std::string, std::shared_ptr<Data>>;
         return b;
     }
 
     std::recursive_mutex& operation_mutex(const std::string& name)
     {
-        static std::map<std::string, std::recursive_mutex> m;
+        static auto& m = *new std::map<std::string, std::recursive_mutex>;
         std::lock_guard<std::recursive_mutex> lock(maps_mutex());
         return m[name];
     }

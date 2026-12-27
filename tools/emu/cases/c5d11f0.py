@@ -59,7 +59,6 @@ CASE = {
         'ccs_lock_ours': ('map', '?Lock@CCriticalSection@@UAEHI@Z'),
         'ccs_unlock_ours': ('map', '?Unlock@CCriticalSection@@UAEHXZ'),
         'ccs_vtbl_ours': ('map', '??_7CCriticalSection@@6B@'),
-        'secchk_ours': ('map', '@__security_check_cookie@4'),
     },
 }
 
@@ -116,8 +115,6 @@ def build(side, inp, pe, addrs, ctx):
              'thiscall', 1, 4)
         stub('CCriticalSection::Unlock', addrs['ccs_unlock_ours'],
              'thiscall', 0, 0)
-        stub('@__security_check_cookie@4', addrs['secchk_ours'],
-             'cdecl', 0, 0)
     return m
 
 

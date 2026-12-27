@@ -35,7 +35,8 @@ private:
     RECT m_rect {};
     int m_width = 0;
     int m_height = 0;
-    bool Paint(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
+    bool Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* after);
+    void Write(const std::vector<uint32_t>& pixels);
 
     std::vector<DWORD> m_before;
     // The creature's cells from the pack, when every one was found there;
