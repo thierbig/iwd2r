@@ -2,21 +2,29 @@
 
 namespace launcher {
 
-void Job::Begin(const std::string& doing, uint64_t total)
+void Job::Begin(const std::string& doing, uint64_t total, bool bytes)
 {
     {
         const std::lock_guard<std::mutex> guard(m_mutex);
         m_progress = Progress();
         m_progress.doing = doing;
         m_progress.total = total;
+        m_progress.bytes = bytes;
     }
     Tell();
 }
 
 void Job::At(const std::string& file)
 {
-    const std::lock_guard<std::mutex> guard(m_mutex);
-    m_progress.file = file;
+    bool tell = false;
+    {
+        const std::lock_guard<std::mutex> guard(m_mutex);
+        // Bytes keep coming and tell by themselves; a part takes minutes.
+        tell = !m_progress.bytes && m_progress.file != file;
+        m_progress.file = file;
+    }
+    if (tell)
+        Tell();
 }
 
 void Job::Add(uint64_t bytes)
@@ -24,6 +32,15 @@ void Job::Add(uint64_t bytes)
     {
         const std::lock_guard<std::mutex> guard(m_mutex);
         m_progress.done += bytes;
+    }
+    Tell();
+}
+
+void Job::Reach(uint64_t done)
+{
+    {
+        const std::lock_guard<std::mutex> guard(m_mutex);
+        m_progress.done = done;
     }
     Tell();
 }

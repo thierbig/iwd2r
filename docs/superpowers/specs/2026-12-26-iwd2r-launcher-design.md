@@ -68,7 +68,7 @@ iwd2r/
 |---|---|
 | A published iwd2r build for Windows and Linux | None yet. A release job builds, packs and signs them. |
 | The HD pack as downloads | On our machines (2.9 GB: creatures 2.1; maps, movies and portraits 0.8) and still growing. GitHub takes files up to 2 GB, so it ships in parts. |
-| IWD2EE playable in iwd2r | In progress. Until then the launcher shows it as "coming". |
+| IWD2EE playable in iwd2r | In progress. The launcher installs it (step 5) and starts it with a game program built with IWD2EE; with another one it says so. |
 
 ## Order of work
 

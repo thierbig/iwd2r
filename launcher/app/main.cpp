@@ -175,7 +175,8 @@ void SomeGames(App& app)
     modded.folder = "D:\\Games\\Icewind Dale II with IWD2EE";
     modded.report.code = launcher::Code::HasIwd2ee;
     modded.report.modded = true;
-    modded.report.summary = "IWD2EE is installed in this game. iwd2r can't play IWD2EE yet, so it needs a game without it.";
+    modded.report.iwd2ee = true;
+    modded.report.summary = "IWD2EE is installed in this game. It can be copied and played as it is.";
     app.m_games = { clean, modded };
     app.m_chosen = 0;
 }
@@ -194,7 +195,17 @@ int DrawPictures(const std::string& folder, float scale)
              app.m_games[0].report.summary = "Icewind Dale II, complete, with mods in it. iwd2r would copy it with its mods.";
              app.m_games[0].report.mods = { "WeiDU installed TWEAKS (2 parts)." };
          } },
-        { "3-play", [](App& app) { app.m_page = App::Page::Play; } },
+        { "3-play", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); } },
+        { "3-play-both", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); app.m_want[1] = true; } },
+        { "3-play-has", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); app.m_chosen = 1; app.m_want[0] = false; app.m_want[1] = true; } },
+        { "3-play-not", [](App& app) { app.m_page = App::Page::Play; app.m_canIwd2ee = false; } },
+        { "3-parts-fetching", [](App& app) { app.m_page = App::Page::Parts; app.m_progress = { "Downloading IWD2EE from github.com/RedChimera/IWD2EE", "", 41000000, 102845293 }; } },
+        { "3-parts", [](App& app) {
+             app.m_page = App::Page::Parts;
+             // The real names come with the download.
+             for (const launcher::Iwd2eePart& part : launcher::kIwd2eeParts)
+                 app.m_names.push_back({ part.number, "What part " + std::to_string(part.number) + " is called", part.group == 0 ? "" : "A question with several answers" });
+         } },
         { "4-pack", [](App& app) { app.m_page = App::Page::Pack; } },
         { "4-pack-have", [](App& app) { app.m_page = App::Page::Pack; app.m_havePack = true; app.m_settings.hdPack = "D:\\Downloads\\HD pack"; } },
         { "5-copying", [](App& app) {
@@ -202,8 +213,12 @@ int DrawPictures(const std::string& folder, float scale)
              SomeGames(app);
              app.m_progress = { "Copying the game", "CD2/Data/AR3001.bif", 612000000, 1390000000 };
          } },
+        { "5-fetching", [](App& app) { app.m_page = App::Page::Copying; app.m_progress = { "Downloading IWD2EE from github.com/RedChimera/IWD2EE", "", 41000000, 102845293 }; } },
+        { "5-installing", [](App& app) { app.m_page = App::Page::Copying; app.m_progress = { "Installing IWD2EE. This takes a while", "Part 9 of 43: Item Revisions (4 min)", 8, 43, false }; } },
         { "6-stopped", [](App& app) { app.m_page = App::Page::Paused; app.m_message = "The disk is full. Make some room and start again: the copy goes on where it stopped."; } },
         { "7-home", [](App& app) { app.m_page = App::Page::Home; } },
+        { "7-home-both", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; } },
+        { "7-home-iwd2ee", [](App& app) { app.m_page = App::Page::Home; app.m_ready[0] = false; app.m_ready[1] = true; } },
         { "7-home-crash", [](App& app) { app.m_page = App::Page::Home; app.m_crashed = true; } },
         { "7-home-report", [](App& app) { app.m_page = App::Page::Home; app.m_report = "C:\\Users\\Player\\AppData\\Local\\iwd2r\\reports\\iwd2r-report-20261226-153000.txt"; } },
         { "8-settings", [](App& app) { app.m_page = App::Page::Settings; app.m_settings.pause = { { true, true, false, true, true, false, false, false, false, true } }; } },
@@ -212,6 +227,12 @@ int DrawPictures(const std::string& folder, float scale)
              app.m_page = App::Page::Repaired;
              app.m_repair.checked = 2843;
              app.m_repair.repaired = { "Data/ANMchar.bif", "Music/B1.mus" };
+         } },
+        { "9-broken", [](App& app) {
+             app.m_page = App::Page::Repaired;
+             app.m_brokenIwd2ee = true;
+             app.m_repair.lost = { "IWD2EE: override/SPWI112.SPL" };
+             app.m_repairResult = { launcher::Code::Damaged, "Damaged: override/SPWI112.SPL. Install IWD2EE again to put it right; your saves stay." };
          } },
         { "10-running", [](App& app) { app.m_page = App::Page::Running; } },
         { "11-closed", [](App& app) { app.m_page = App::Page::Closed; app.m_message = "The launcher is already open."; } },
@@ -237,6 +258,8 @@ int DrawPictures(const std::string& folder, float scale)
         {
             App app(*system);
             app.m_pictures = true;
+            app.m_canIwd2ee = true;
+            app.m_ready[0] = true;
             app.m_root = "C:\\Users\\Player\\AppData\\Local\\iwd2r";
             app.m_version = "0.1.0";
             picture.fill(app);

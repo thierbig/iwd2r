@@ -34,8 +34,13 @@ extern const char* const kProgramName;
 // program, or with another name than a number, does not count.
 std::vector<InstalledVersion> ListVersions(const stdfs::path& versions);
 
-// Puts a copy of program into versions/<version>/, proven by its hash; does
-// nothing when the same program is there already.
+// Puts a copy of program into versions/<version>/, proven by its hash, and
+// with it the iwd2ee folder beside it, if there is one; does nothing when the
+// same program is there already.
 Result AddVersion(const stdfs::path& versions, const Version& version, const stdfs::path& program);
+
+// Whether the program can play IWD2EE: it was built with that option, and
+// its own Lua files lie beside it (docs/iwd2ee.md).
+bool PlaysIwd2ee(const stdfs::path& program);
 
 }

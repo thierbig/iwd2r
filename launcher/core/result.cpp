@@ -41,6 +41,14 @@ const char* CodeName(Code code)
         return "no-program";
     case Code::GameFailed:
         return "game-failed";
+    case Code::NoNetwork:
+        return "no-network";
+    case Code::Refused:
+        return "refused";
+    case Code::NoIwd2ee:
+        return "no-iwd2ee";
+    case Code::InstallFailed:
+        return "install-failed";
     case Code::BadAnswers:
         return "bad-answers";
     }

@@ -25,6 +25,10 @@ enum class Code {
     NotInstalled,
     NoProgram, // no iwd2r program to start
     GameFailed, // the game ended with an error or a crash
+    NoNetwork, // a download broke off; it can go on later
+    Refused, // a download that isn't the expected file; never used
+    NoIwd2ee, // this iwd2r was built without IWD2EE
+    InstallFailed, // IWD2EE's installer didn't do all it was asked
     BadAnswers, // the answers file cannot be used
 };
 

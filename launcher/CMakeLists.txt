@@ -2,11 +2,15 @@
 # installs, starts and repairs the game. Built with -DIWD2R_LAUNCHER=ON. It
 # shares no code with the engine and starts it as a separate program.
 add_library(iwd2r_launcher_core STATIC
-    core/copy.cpp core/files.cpp core/game_check.cpp core/ini.cpp core/job.cpp core/json.cpp core/launcher.cpp core/lock.cpp core/process.cpp
-    core/result.cpp core/settings.cpp core/sha256.cpp core/system.cpp core/unattended.cpp core/version.cpp)
+    core/copy.cpp core/download.cpp core/files.cpp core/game_check.cpp core/http.cpp core/ini.cpp core/iwd2ee.cpp core/job.cpp core/json.cpp core/launcher.cpp core/lock.cpp core/process.cpp
+    core/result.cpp core/settings.cpp core/sha256.cpp core/system.cpp core/unattended.cpp core/unzip.cpp core/version.cpp)
 target_include_directories(iwd2r_launcher_core PUBLIC "${PROJECT_SOURCE_DIR}")
 find_package(Threads REQUIRED)
-target_link_libraries(iwd2r_launcher_core PUBLIC Threads::Threads)
+target_link_libraries(iwd2r_launcher_core PUBLIC Threads::Threads PRIVATE ${ZLIB_LIBRARIES} ${CMAKE_DL_LIBS})
+target_include_directories(iwd2r_launcher_core SYSTEM PRIVATE ${ZLIB_INCLUDE_DIRS})
+if (WIN32)
+    target_link_libraries(iwd2r_launcher_core PUBLIC winhttp)
+endif()
 target_compile_definitions(iwd2r_launcher_core PRIVATE UNICODE _UNICODE
     "IWD2R_LAUNCHER_VERSION=\"${PROJECT_VERSION}\"")
 # The commit in it changes often; only this file is built again for it.

@@ -13,7 +13,11 @@ using namespace theme;
 
 namespace {
 
-    const char kIwd2ee[] = "https://github.com/RedChimera/IWD2EE";
+    size_t At(Game game) { return static_cast<size_t>(game); }
+
+    // What a copy takes, for the page that says where it goes.
+    constexpr uint64_t kVanillaSize = 1400000000;
+    constexpr uint64_t kIwd2eeSize = 2100000000;
 
     void OpenLink(const std::string& address)
     {
@@ -82,9 +86,16 @@ namespace {
         ImGui::SetNextItemWidth(-1);
     }
 
-    bool Usable(const GameReport& report)
+    // A game to pick; one with IWD2EE only where IWD2EE can be played.
+    bool Usable(const GameReport& report, bool canIwd2ee)
     {
-        return report.code == Code::Ok;
+        return report.code == Code::Ok || (report.code == Code::HasIwd2ee && canIwd2ee);
+    }
+
+    // Other mods than IWD2EE: the player has to say yes.
+    bool NeedsYes(const GameReport& report)
+    {
+        return report.code == Code::Ok && report.modded;
     }
 
 }
@@ -118,20 +129,32 @@ void App::AfterOpen()
     m_launcher->SetDesktop(m_desktop);
     m_settings = m_launcher->CurrentSettings();
     m_withSaves = m_launcher->WithSaves();
+    NoteState();
     const LastRun& last = m_launcher->Last();
     m_crashed = last.crashed && !last.seen;
-    switch (m_launcher->State()) {
-    case CopyState::Ready:
+    // On Home an unfinished IWD2EE is no reason to keep the player from the
+    // original game.
+    if (m_ready[0] || (m_ready[1] && m_launcher->State() == CopyState::None)) {
         GoHome();
-        break;
-    case CopyState::Unfinished:
-        m_message = "The copy of your game isn't finished yet.";
+    } else if (m_launcher->State() == CopyState::Unfinished || m_unfinished) {
+        m_want[0] = m_launcher->State() == CopyState::Unfinished;
+        m_want[1] = !m_want[0];
+        m_message = m_want[0] ? "The copy of your game isn't finished yet." : "IWD2EE isn't installed yet: it was stopped halfway.";
         m_page = Page::Paused;
-        break;
-    case CopyState::None:
+    } else {
         Look();
-        break;
     }
+}
+
+void App::NoteState()
+{
+    for (const Game game : kGames)
+        m_ready[At(game)] = m_launcher->Ready(game);
+    // Also a new one beside a finished one.
+    m_unfinished = m_launcher->Unfinished();
+    m_canIwd2ee = m_launcher->CanPlayIwd2ee();
+    if (m_unfinished && !m_launcher->Parts().empty())
+        m_parts = m_launcher->Parts();
 }
 
 void App::Look()
@@ -154,14 +177,14 @@ void App::Look()
                 games->push_back(std::move(found));
             }
             // The best first: clean, then with mods, then unusable ones.
-            const auto rank = [](const Found& found) { return !Usable(found.report) ? 2 : found.report.modded ? 1
-                                                                                                              : 0; };
+            const auto rank = [can = m_canIwd2ee](const Found& found) { return !Usable(found.report, can) ? 2 : found.report.modded ? 1
+                                                                                                                                    : 0; };
             std::stable_sort(games->begin(), games->end(), [&](const Found& a, const Found& b) { return rank(a) < rank(b); });
             return Result();
         },
         [this, games](const Result&) {
             m_games = *games;
-            m_chosen = !m_games.empty() && Usable(m_games[0].report) ? 0 : -1;
+            m_chosen = !m_games.empty() && Usable(m_games[0].report, m_canIwd2ee) ? 0 : -1;
             m_page = Page::Game;
         });
 }
@@ -184,7 +207,7 @@ void App::AddGame(const std::string& folder)
                 it = m_games.insert(m_games.begin(), *found);
             else
                 *it = *found;
-            m_chosen = Usable(it->report) ? static_cast<int>(it - m_games.begin()) : -1;
+            m_chosen = Usable(it->report, m_canIwd2ee) ? static_cast<int>(it - m_games.begin()) : -1;
             m_other.clear();
         });
 }
@@ -197,42 +220,109 @@ void App::Install()
         request.source = report->folder;
         request.allowMods = m_allowMods;
     } else {
-        // Going on with the copy of an earlier start; the mods were agreed to
-        // then.
-        request.source = m_launcher->Source();
-        request.allowMods = m_launcher->Modded();
+        // Going on with the copy of an earlier start, or adding a game to
+        // it; the mods were agreed to then.
+        request.source = m_launcher->Source(m_want[0] || !m_unfinished ? Game::Vanilla : Game::Iwd2ee);
+        for (const Game game : kGames) {
+            if (request.source.empty())
+                request.source = m_launcher->Source(game);
+        }
+        request.allowMods = true;
     }
     request.withSaves = m_withSaves;
     request.settings = m_settings;
+    request.parts = m_parts;
+    std::vector<Game> games;
+    for (const Game game : kGames) {
+        if (m_want[At(game)])
+            games.push_back(game);
+    }
     m_message.clear();
+    m_notice.clear();
     m_page = Page::Copying;
-    m_worker.Start([this, request](Job& job) { return m_launcher->Install(request, job); },
+    m_worker.Start(
+        [this, request, games, again = m_again](Job& job) mutable {
+            for (const Game game : games) {
+                request.game = game;
+                request.again = game == Game::Iwd2ee && again;
+                if (m_launcher->Ready(game) && !request.again)
+                    continue; // done before the other one was stopped
+                if (const Result result = m_launcher->Install(request, job); !result.Good())
+                    return result;
+                // The first copy brings the player's own auto-pause.
+                request.settings = m_launcher->CurrentSettings();
+            }
+            return Result();
+        },
         [this](const Result& result) {
+            NoteState();
             if (!result.Good()) {
                 m_message = result.message;
                 m_page = Page::Paused;
                 return;
             }
+            m_again = false;
+            m_adding = false;
             m_notice = "Everything is in place. Have fun.";
             GoHome();
         });
 }
 
+// Another game beside the finished one, or IWD2EE once more.
+void App::AddGameCopy(Game game, bool again)
+{
+    m_message.clear();
+    m_notice.clear();
+    m_adding = true;
+    m_again = again;
+    m_want[0] = game == Game::Vanilla;
+    m_want[1] = game == Game::Iwd2ee;
+    m_chosen = -1;
+    if (again)
+        m_parts = m_launcher->Parts().empty() ? RecommendedParts() : m_launcher->Parts();
+    // The same install serves both, unless it has IWD2EE in it.
+    const bool copied = m_ready[1] && m_launcher->Parts().empty();
+    if (game == Game::Iwd2ee ? m_ready[0] || (m_ready[1] && !copied) : !copied)
+        m_page = Page::Play;
+    else
+        Look();
+}
+
+void App::ChooseParts()
+{
+    m_partsTrouble.clear();
+    m_page = Page::Parts;
+    if (!m_names.empty() || m_worker.Running())
+        return;
+    auto names = std::make_shared<std::vector<PartName>>();
+    m_worker.Start([this, names](Job& job) { return m_launcher->PartNames(job, *names); },
+        [this, names](const Result& result) {
+            m_names = *names;
+            m_partsTrouble = result.message;
+            if (result.code == Code::Stopped)
+                m_page = Page::Play;
+        });
+}
+
 void App::GoHome()
 {
+    NoteState();
+    m_adding = false;
+    m_again = false;
     m_settings = m_launcher->CurrentSettings();
     const std::optional<InstalledVersion> version = m_launcher->PlayedVersion();
     m_version = version ? version->version.Text() : std::string();
     m_page = Page::Home;
 }
 
-void App::PlayGame()
+void App::PlayGame(Game game)
 {
+    m_running = game;
     m_message.clear();
     m_notice.clear();
     m_report.clear();
     m_page = Page::Running;
-    m_worker.Start([this](Job& job) { return m_launcher->Play(job); },
+    m_worker.Start([this, game](Job& job) { return m_launcher->Play(job, game); },
         [this](const Result& result) {
             GoHome();
             m_crashed = m_launcher->Last().crashed && !m_launcher->Last().seen;
@@ -248,8 +338,31 @@ void App::Repair()
 {
     m_message.clear();
     m_notice.clear();
+    m_brokenIwd2ee = false;
     m_page = Page::Repairing;
-    m_worker.Start([this](Job& job) { return m_launcher->Repair(job, m_repair); },
+    m_worker.Start(
+        [this](Job& job) {
+            m_repair = RepairReport();
+            Result all;
+            for (const Game game : kGames) {
+                if (!m_launcher->Ready(game))
+                    continue;
+                RepairReport report;
+                const Result result = m_launcher->Repair(job, report, game);
+                if (result.code == Code::Stopped)
+                    return result;
+                if (all.Good())
+                    all = result;
+                m_repair.checked += report.checked;
+                const std::string from = game == Game::Iwd2ee ? "IWD2EE: " : "";
+                for (const std::string& name : report.repaired)
+                    m_repair.repaired.push_back(from + name);
+                for (const std::string& name : report.lost)
+                    m_repair.lost.push_back(from + name);
+                m_brokenIwd2ee = m_brokenIwd2ee || (game == Game::Iwd2ee && result.code == Code::Damaged);
+            }
+            return all;
+        },
         [this](const Result& result) {
             m_repairResult = result;
             if (result.code == Code::Stopped)
@@ -373,6 +486,9 @@ void App::Draw(float width, float height)
     case Page::Play:
         DrawPlay();
         break;
+    case Page::Parts:
+        DrawParts();
+        break;
     case Page::Pack:
         DrawPack();
         break;
@@ -466,7 +582,7 @@ void App::DrawLooking()
 
 void App::DrawGame()
 {
-    BeginPage("Your game", "Question 1 of 3", U(kFooter));
+    BeginPage("Your game", m_adding ? nullptr : "Question 1 of 3", U(kFooter));
     Say(m_games.empty() ? "No Icewind Dale II was found on this computer. Where is it?" : "Which Icewind Dale II should be used?");
     Small("iwd2r needs the game you own, version 2.01 (GOG sells it). It is only read: you play on a copy of it, and your install stays as it is.");
     Gap(4);
@@ -474,14 +590,19 @@ void App::DrawGame()
     ImGui::BeginDisabled(busy);
     for (int i = 0; i < static_cast<int>(m_games.size()); ++i) {
         const Found& game = m_games[static_cast<size_t>(i)];
-        const bool usable = Usable(game.report);
+        const bool usable = Usable(game.report, m_canIwd2ee);
         std::string line = game.report.summary;
         if (!usable && !game.report.problems.empty())
             line += " " + game.report.problems.front();
         else if (game.report.modded && !game.report.iwd2ee && !game.report.mods.empty())
             line += " " + game.report.mods.front();
         ImGui::PushID(i);
-        if (Choice("game", game.folder, line, usable ? game.report.modded ? "With mods" : "Ready" : "Can't be used", usable ? game.report.modded ? kGold : kGood : kBad, i == m_chosen, usable)) {
+        if (Choice("game", game.folder, line, !usable ? "Can't be used" : game.report.iwd2ee ? "With IWD2EE"
+                    : game.report.modded                                                     ? "With mods"
+                                                                                             : "Ready",
+                !usable ? kBad : game.report.modded ? kGold
+                                                    : kGood,
+                i == m_chosen, usable)) {
             m_chosen = i;
             m_allowMods = false;
         }
@@ -492,7 +613,7 @@ void App::DrawGame()
     const float add = ButtonWidth("Check");
     const float browse = ButtonWidth("Browse...");
     ImGui::SetNextItemWidth(-add - browse - U(20));
-    const bool ready = m_chosen >= 0 && (m_allowMods || !m_games[static_cast<size_t>(m_chosen)].report.modded);
+    const bool ready = m_chosen >= 0 && (m_allowMods || !NeedsYes(m_games[static_cast<size_t>(m_chosen)].report));
     if (!ready)
         FocusIfNew();
     const bool entered = TextField("##other", m_other, "The folder with CHITIN.KEY in it");
@@ -508,41 +629,236 @@ void App::DrawGame()
 
     const GameReport* report = m_chosen >= 0 ? &m_games[static_cast<size_t>(m_chosen)].report : nullptr;
     if (report != nullptr) {
-        if (report->modded)
+        if (NeedsYes(*report))
             ImGui::Checkbox("Use it with its mods. iwd2r can't promise that they all work.", &m_allowMods);
         ImGui::Checkbox("Bring my saved games along", &m_withSaves);
     }
     if (!m_message.empty())
         Say(m_message, kBad);
     ImGui::EndDisabled();
-    StartFooter(U(170));
-    ImGui::BeginDisabled(busy || report == nullptr || (report->modded && !m_allowMods));
+    StartFooter(U(m_adding ? 350 : 170));
+    if (m_adding) {
+        if (Button("Back", WideButton()))
+            GoHome();
+        ImGui::SameLine();
+    }
+    ImGui::BeginDisabled(busy || report == nullptr || (NeedsYes(*report) && !m_allowMods));
     if (ready)
         FocusIfNew();
     if (Button("Next", WideButton(), Kind::Green)) {
         m_message.clear();
-        m_page = Page::Play;
+        const bool has = report->code == Code::HasIwd2ee;
+        const bool wrong = has && m_adding && m_want[0];
+        if (wrong) {
+            m_message = "This install has IWD2EE in it. The original game needs one without it.";
+        } else if (has) {
+            // It has IWD2EE already: that is what it can be used for.
+            m_want[0] = false;
+            m_want[1] = true;
+        } else if (!m_adding && !m_want[0] && !m_want[1]) {
+            m_want[0] = true;
+        }
+        if (!wrong)
+            m_page = Page::Play;
     }
     ImGui::EndDisabled();
 }
 
+// Where IWD2EE comes from and who made it: wherever it is offered or fetched.
+void App::DrawCredit(bool sizes)
+{
+    const Iwd2eeSources sources = m_pictures ? PinnedSources() : m_launcher->Sources();
+    BeginPanel("credit");
+    Small("IWD2EE is the work of Chris Dix (semiticgoddess), OlvynChuru, Bubb and the IWD2EE team. The launcher gets it from their own page, and its installer, WeiDU, from WeiDU's:", kText);
+    for (const Download* download : { &sources.mod, &sources.weidu }) {
+        ImGui::PushID(download);
+        if (Link(download->page.c_str()))
+            OpenLink("https://" + download->page);
+        ImGui::PopID();
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Text, kDim);
+        ImGui::TextUnformatted((download->name + (sizes ? ", " + SizeText(download->size) : std::string())).c_str());
+        ImGui::PopStyleColor();
+    }
+    EndPanel();
+}
+
 void App::DrawPlay()
 {
-    BeginPage("What to play", "Question 2 of 3", U(kFooter));
+    const GameReport* report = m_chosen >= 0 ? &m_games[static_cast<size_t>(m_chosen)].report : nullptr;
+    const bool has = report != nullptr && report->code == Code::HasIwd2ee;
+    BeginPage(m_again ? "IWD2EE again" : m_adding ? "Another game"
+                                                  : "What to play",
+        m_adding ? nullptr : "Question 2 of 3", U(kFooter));
     Gap(4);
-    Choice("vanilla", "Icewind Dale II", "The game as it was made, on iwd2r's new engine: any screen size, sharp text, the original's rules.", "", kGood, true, true);
-    Choice("iwd2ee", "IWD2EE", "The large overhaul of the game by Bubb13 and the IWD2EE team. iwd2r can't run it yet. When it can, the launcher will fetch it from its own page and install it beside the original.", "Coming", kGold, false, false);
-    ImGui::Dummy(ImVec2(U(40), 0));
-    ImGui::SameLine();
-    if (Link("IWD2EE's page"))
-        OpenLink(kIwd2ee);
+    if (!m_adding)
+        Small("One of them or both. Each gets a copy of the game and saves of its own.");
+    if (!m_adding || m_want[0]) {
+        if (Choice("vanilla", "Icewind Dale II", has ? "Your install has IWD2EE in it, so the original game can't come from there." : "The game as it was made, on iwd2r's new engine: any screen size, sharp text, the original's rules.", "", kGood, m_want[0], !has) && !m_adding)
+            m_want[0] = !m_want[0];
+    }
+    if (!m_adding || m_want[1]) {
+        const char* const line = !m_canIwd2ee ? "The large overhaul of the game: new spells, feats, items and rules. This iwd2r was built without it."
+            : has                             ? "It is in your install already, and is copied as it is. Nothing is downloaded."
+            : m_again                         ? "It is made anew from your game, which takes about 20 minutes. Your saves, characters and settings stay. A game you began with other parts may miss things."
+                                              : "The large overhaul of the game: new spells, feats, items and rules. Its installer takes about 20 minutes.";
+        if (Choice("iwd2ee", "IWD2EE", line, m_canIwd2ee ? "" : "Not in this build", kGold, m_want[1] && m_canIwd2ee, m_canIwd2ee) && !m_adding)
+            m_want[1] = !m_want[1];
+    }
+    if (m_want[1] && m_canIwd2ee && !has) {
+        Gap(2);
+        ImGui::AlignTextToFramePadding();
+        const bool usual = m_parts == RecommendedParts();
+        ImGui::TextUnformatted(usual ? ("The recommended " + std::to_string(m_parts.size()) + " parts of it.").c_str() : ("Your own choice of " + std::to_string(m_parts.size()) + " parts.").c_str());
+        ImGui::SameLine();
+        if (Button("Choose the parts"))
+            ChooseParts();
+        if (m_withSaves && !m_adding)
+            Small("Your saved games go with the original game: they were made without IWD2EE.");
+        Gap(2);
+        DrawCredit(true);
+    }
     StartFooter(U(350));
-    if (Button("Back", WideButton()))
-        m_page = Page::Game;
+    if (Button("Back", WideButton())) {
+        if (m_adding)
+            GoHome();
+        else
+            m_page = Page::Game;
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!m_want[0] && !(m_want[1] && m_canIwd2ee));
+    FocusIfNew();
+    if (Button(m_adding ? "Install" : "Next", WideButton(), Kind::Green)) {
+        if (m_adding)
+            Install();
+        else
+            m_page = Page::Pack;
+    }
+    ImGui::EndDisabled();
+}
+
+void App::DrawParts()
+{
+    BeginPage("IWD2EE's parts", nullptr, U(kFooter));
+    const bool busy = m_worker.Running() || (m_pictures && m_names.empty());
+    if (busy || m_names.empty()) {
+        Gap(40);
+        if (busy) {
+            const Progress now = NowDoing();
+            Say(now.doing.empty() ? "One moment..." : now.doing + "...");
+            Bar(now.total == 0 ? -1.0f : static_cast<float>(static_cast<double>(now.done) / static_cast<double>(now.total)), U(26));
+            Small(now.total == 0 ? " " : SizeText(now.done) + " of " + SizeText(now.total));
+        } else {
+            Say(m_partsTrouble, kBad);
+        }
+        Gap(20);
+        DrawCredit(true);
+        StartFooter(U(350));
+        if (Button("Back", WideButton())) {
+            if (busy)
+                m_worker.Stop();
+            else
+                m_page = Page::Play;
+        }
+        ImGui::SameLine();
+        ImGui::BeginDisabled(busy);
+        FocusIfNew();
+        if (Button("Try again", WideButton()))
+            ChooseParts();
+        ImGui::EndDisabled();
+        return;
+    }
+    Small("The recommended set is marked; change what you like. The core is always there.");
+    Gap(2);
+    const auto has = [this](int number) { return std::find(m_parts.begin(), m_parts.end(), number) != m_parts.end(); };
+    const auto name = [this](int number) {
+        const auto it = std::find_if(m_names.begin(), m_names.end(), [&](const PartName& part) { return part.number == number; });
+        return it == m_names.end() ? PartName { number, std::to_string(number), {} } : *it;
+    };
+    // PutInOrder sorts them; what a change makes impossible goes first.
+    const auto set = [&](int number, bool on) {
+        if (on)
+            m_parts.push_back(number);
+        else
+            m_parts.erase(std::remove(m_parts.begin(), m_parts.end(), number), m_parts.end());
+    };
+    int changed = -1;
+    bool to = false;
+    int group = 0;
+    for (const Iwd2eePart& part : kIwd2eeParts) {
+        ImGui::PushID(part.number);
+        if (part.group == 0) {
+            bool on = has(part.number);
+            ImGui::BeginDisabled(part.number == kIwd2eeCore || (part.needs != 0 && !has(part.needs)));
+            if (ImGui::Checkbox("##on", &on)) {
+                changed = part.number;
+                to = on;
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            Small(name(part.number).name, kText);
+            if (ImGui::IsItemClicked() && part.number != kIwd2eeCore && (part.needs == 0 || has(part.needs))) {
+                changed = part.number;
+                to = !on;
+            }
+        } else if (part.group != group) {
+            // The first of a group draws all of it: one of them, or none.
+            group = part.group;
+            Gap(2);
+            const std::string heading = name(part.number).group;
+            Small(heading.empty() ? "One of these:" : heading + ":", kGold);
+            bool none = true;
+            for (const Iwd2eePart& one : kIwd2eeParts) {
+                if (one.group != group)
+                    continue;
+                ImGui::PushID(one.number);
+                ImGui::Indent(U(24));
+                ImGui::BeginDisabled(one.needs != 0 && !has(one.needs));
+                none = none && !has(one.number);
+                if (ImGui::RadioButton("##one", has(one.number))) {
+                    changed = one.number;
+                    to = true;
+                }
+                ImGui::EndDisabled();
+                ImGui::SameLine();
+                Small(name(one.number).name, kText);
+                if (ImGui::IsItemClicked() && (one.needs == 0 || has(one.needs))) {
+                    changed = one.number;
+                    to = true;
+                }
+                ImGui::Unindent(U(24));
+                ImGui::PopID();
+            }
+            ImGui::Indent(U(24));
+            if (ImGui::RadioButton("##none", none))
+                changed = -2 - group;
+            ImGui::SameLine();
+            Small("None of these");
+            ImGui::Unindent(U(24));
+            Gap(2);
+        }
+        ImGui::PopID();
+    }
+    if (changed != -1) {
+        const int gone = changed <= -2 ? -2 - changed : 0;
+        for (const Iwd2eePart& part : kIwd2eeParts) {
+            const bool sameGroup = part.group != 0 && changed >= 0 && part.number != changed && std::any_of(kIwd2eeParts.begin(), kIwd2eeParts.end(), [&](const Iwd2eePart& other) { return other.number == changed && other.group == part.group; });
+            if (sameGroup || (gone != 0 && part.group == gone) || (changed >= 0 && !to && part.needs == changed && changed != 0))
+                set(part.number, false);
+        }
+        if (changed >= 0)
+            set(changed, to);
+        PutInOrder(m_parts);
+    }
+    StartFooter(U(350));
+    ImGui::BeginDisabled(m_parts == RecommendedParts());
+    if (Button("Recommended", WideButton()))
+        m_parts = RecommendedParts();
+    ImGui::EndDisabled();
     ImGui::SameLine();
     FocusIfNew();
-    if (Button("Next", WideButton(), Kind::Green))
-        m_page = Page::Pack;
+    if (Button("Done", WideButton(), Kind::Green))
+        m_page = Page::Play;
 }
 
 void App::DrawPack()
@@ -567,7 +883,8 @@ void App::DrawPack()
     }
     Gap(14);
     BeginPanel("where");
-    Small("The copy of your game goes here. It takes about 1.4 GB.");
+    const bool two = m_want[0] && m_want[1];
+    Small((two ? "The copies of your game go here. They take about " : "The copy of your game goes here. It takes about ") + SizeText((m_want[0] ? kVanillaSize : 0) + (m_want[1] ? kIwd2eeSize : 0)) + ".");
     if (m_changingRoot) {
         FolderField("root", m_newRoot);
         if (Button("Use this folder"))
@@ -604,25 +921,32 @@ void App::DrawCopying()
     const Progress now = NowDoing();
     Gap(40);
     Say(now.doing + "...");
-    Bar(now.total == 0 ? -1.0f : static_cast<float>(static_cast<double>(now.done) / static_cast<double>(now.total)), U(26));
+    Bar(now.total == 0 || (!now.bytes && now.done == 0) ? -1.0f : static_cast<float>(static_cast<double>(now.done) / static_cast<double>(now.total)), U(26));
     if (now.total > 0)
-        Small(SizeText(now.done) + " of " + SizeText(now.total) + (now.file.empty() ? std::string() : "      " + now.file));
+        Small(!now.bytes ? now.file : SizeText(now.done) + " of " + SizeText(now.total) + (now.file.empty() ? std::string() : "      " + now.file));
     else
         Small(" ");
     Gap(20);
-    const std::string from = m_chosen >= 0 ? m_games[static_cast<size_t>(m_chosen)].folder : m_pictures ? ""
-                                                                                                        : m_launcher->Source();
-    BeginPanel("paths");
-    if (!from.empty()) {
-        Small("From your game, which is only read:");
-        Say(from);
-        Gap(4);
+    const bool mod = now.doing.find("IWD2EE") != std::string::npos || now.doing.find("WeiDU") != std::string::npos;
+    if (mod) {
+        DrawCredit(false);
+        Gap(6);
+        Small(now.bytes ? "Only the exact release this launcher knows is used." : "IWD2EE's installer works on a copy of the game, part by part. Some parts take minutes. Stopped now, it starts again from a clean copy, without a new download.");
+    } else {
+        const std::string from = m_chosen >= 0 ? m_games[static_cast<size_t>(m_chosen)].folder : m_pictures ? ""
+                                                                                                            : m_launcher->Source(m_want[0] ? Game::Vanilla : Game::Iwd2ee);
+        BeginPanel("paths");
+        if (!from.empty()) {
+            Small("From your game, which is only read:");
+            Say(from);
+            Gap(4);
+        }
+        Small("To iwd2r's folder:");
+        Say(m_root);
+        EndPanel();
+        Gap(6);
+        Small("Each file is checked after it is copied. You can stop at any time: it goes on later where it was.");
     }
-    Small("To iwd2r's folder:");
-    Say(m_root);
-    EndPanel();
-    Gap(6);
-    Small("Each file is checked after it is copied. You can stop at any time: it goes on later where it was.");
     StartFooter(U(170));
     ImGui::BeginDisabled(m_worker.Stopping());
     FocusIfNew();
@@ -637,12 +961,18 @@ void App::DrawPaused()
     Gap(30);
     Say(m_message);
     Gap(4);
-    Small("What is copied already is kept.");
+    Small(m_want[1] && !m_want[0] ? "Nothing is downloaded a second time." : "What is copied already is kept.");
     StartFooter(U(530));
     if (Button("Quit", WideButton()))
         m_quit = true;
     ImGui::SameLine();
-    if (Button("Another game", WideButton())) {
+    if (m_ready[0] || m_ready[1]) {
+        // One game is there, so nothing has to be finished first.
+        if (Button("Not now", WideButton())) {
+            m_message.clear();
+            GoHome();
+        }
+    } else if (Button("Another game", WideButton())) {
         m_message.clear();
         Look();
     }
@@ -654,7 +984,7 @@ void App::DrawPaused()
 
 void App::DrawHome()
 {
-    BeginPage("Icewind Dale II", m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
+    BeginPage(m_ready[1] && !m_ready[0] ? "IWD2EE" : "Icewind Dale II", m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
     if (m_crashed) {
         BeginPanel("crash");
         Say("The game stopped with an error.", kBad);
@@ -691,23 +1021,56 @@ void App::DrawHome()
 
     const bool crowded = m_crashed || !m_report.empty() || !m_message.empty();
     Gap(crowded ? 10.0f : 56.0f);
-    const ImVec2 play(U(360), U(92));
-    ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - play.x) / 2);
-    FocusIfNew();
-    if (Button("Play", play, Kind::Green, 44.0f))
-        PlayGame();
+    const bool both = m_ready[0] && m_ready[1];
+    const ImVec2 play(U(both ? 330 : 360), U(92));
+    const float space = U(24);
+    ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - (both ? play.x * 2 + space : play.x)) / 2);
+    const Game last = m_pictures ? Game::Vanilla : m_launcher->Played();
+    for (const Game game : kGames) {
+        if (!m_ready[At(game)])
+            continue;
+        if (both && game == Game::Iwd2ee)
+            ImGui::SameLine(0, space);
+        if (!both || game == last)
+            FocusIfNew();
+        if (Button(!both ? "Play" : game == Game::Vanilla ? "Icewind Dale II"
+                                                          : "IWD2EE",
+                play, Kind::Green, both ? 34.0f : 44.0f))
+            PlayGame(game);
+    }
     Gap(crowded ? 8.0f : 40.0f);
 
-    BeginPanel("updates");
-    Say("Updates come with the first release.");
+    BeginPanel("iwd2ee");
+    const auto words = [](const char* text) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(text);
+        ImGui::SameLine();
+    };
+    const bool has = m_ready[1];
+    if (!m_canIwd2ee) {
+        Say(has ? "This iwd2r was built without IWD2EE, so it can't start your copy of it." : "IWD2EE can be added with an iwd2r that was built with it.");
+    } else if (m_unfinished) {
+        words(has ? "The new IWD2EE isn't finished; the old one works until then." : "IWD2EE isn't finished yet.");
+        if (Button("Go on"))
+            AddGameCopy(Game::Iwd2ee, has);
+    } else if (!has) {
+        words("IWD2EE, the large overhaul, can be installed beside it.");
+        if (Button("Add IWD2EE"))
+            AddGameCopy(Game::Iwd2ee, false);
+    } else {
+        if (both)
+            words("Each game has its own saves.");
+        if (Button("Change IWD2EE's parts"))
+            AddGameCopy(Game::Iwd2ee, true);
+        if (!both) {
+            ImGui::SameLine();
+            if (Button("Add the original game"))
+                AddGameCopy(Game::Vanilla, false);
+        }
+    }
     EndPanel();
-    BeginPanel("coming");
-    ImGui::TextUnformatted("Coming:");
-    ImGui::SameLine();
-    if (Link("IWD2EE"))
-        OpenLink(kIwd2ee);
-    ImGui::SameLine();
-    ImGui::TextUnformatted("beside the original game, and the HD pack as a download.");
+    BeginPanel("updates");
+    Say("Updates and the HD pack as a download come with the first release.");
     EndPanel();
     StartFooter(U(530));
     if (Button("Settings", WideButton())) {
@@ -860,7 +1223,7 @@ void App::DrawRepaired()
     Gap(20);
     if (!m_repairResult.Good()) {
         Say(m_repairResult.message, kBad);
-        if (!m_repair.lost.empty())
+        if (!m_repair.lost.empty() && !m_brokenIwd2ee)
             Small("Put your original game back in order (install it again, or repair it in GOG Galaxy), then repair here once more.");
     } else if (m_repair.repaired.empty()) {
         Say("All " + std::to_string(m_repair.checked) + " files are as they should be.", kGood);
@@ -871,7 +1234,12 @@ void App::DrawRepaired()
         Small(name, kText);
     for (const std::string& name : m_repair.lost)
         Small(name + ": still damaged", kBad);
-    StartFooter(U(170));
+    StartFooter(U(m_brokenIwd2ee ? 420 : 170));
+    if (m_brokenIwd2ee) {
+        if (Button("Install IWD2EE again", ImVec2(U(240), U(44))))
+            AddGameCopy(Game::Iwd2ee, true);
+        ImGui::SameLine();
+    }
     FocusIfNew();
     if (Button("Done", WideButton(), Kind::Green))
         GoHome();
@@ -879,9 +1247,9 @@ void App::DrawRepaired()
 
 void App::DrawRunning()
 {
-    BeginPage("Icewind Dale II", nullptr, 0);
+    BeginPage(m_running == Game::Iwd2ee ? "IWD2EE" : "Icewind Dale II", nullptr, 0);
     Gap(100);
-    Say("The game is running.");
+    Say(m_running == Game::Iwd2ee ? "IWD2EE is running." : "The game is running.");
     Small("The launcher comes back when you quit the game.");
     ImGui::EndChild();
 }

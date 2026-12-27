@@ -25,6 +25,7 @@ public:
     enum class Page { Looking, // for the player's game
         Game, // question 1
         Play, // question 2
+        Parts, // of IWD2EE, from question 2
         Pack, // question 3
         Copying,
         Paused, // the copy was stopped or failed
@@ -56,6 +57,14 @@ public:
 
     // What the pages show.
     Page m_page = Page::Looking;
+    bool m_ready[2] = { false, false }; // by Game: installed
+    bool m_unfinished = false; // IWD2EE's copy
+    bool m_canIwd2ee = false; // this iwd2r plays IWD2EE
+    bool m_want[2] = { true, false }; // by Game: to install
+    bool m_adding = false; // from Home: only what is wanted, no other question
+    bool m_again = false; // IWD2EE anew, over a finished one
+    std::vector<int> m_parts = RecommendedParts();
+    std::vector<PartName> m_names; // of the parts, once they are fetched
     std::vector<Found> m_games;
     int m_chosen = -1;
     bool m_withSaves = false;
@@ -72,12 +81,15 @@ public:
     std::string m_version;
     RepairReport m_repair;
     Result m_repairResult;
+    bool m_brokenIwd2ee = false; // only its installer can mend it
 
 private:
     void DrawLooking();
     void DrawGame();
     void DrawPlay();
+    void DrawParts();
     void DrawPack();
+    void DrawCredit(bool sizes);
     void DrawCopying();
     void DrawPaused();
     void DrawHome();
@@ -90,7 +102,10 @@ private:
     void Look();
     void AddGame(const std::string& folder);
     void Install();
-    void PlayGame();
+    void PlayGame(Game game);
+    void AddGameCopy(Game game, bool again);
+    void ChooseParts();
+    void NoteState();
     void Repair();
     void ChangeRoot(const std::string& folder);
     void OpenRoot(const stdfs::path& root);
@@ -117,6 +132,8 @@ private:
     std::string m_packTrouble;
     std::string m_newRoot;
     bool m_changingRoot = false;
+    std::string m_partsTrouble;
+    Game m_running = Game::Vanilla;
 
     // Folders picked in the system's dialog, which may answer from another
     // thread, and after this object is gone.
