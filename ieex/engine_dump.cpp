@@ -1,13 +1,16 @@
-// The creatures' state for tools/iwd2ee_rules.py: read from the engine's
+// The creatures', objects' and projectiles' state for tools/iwd2ee_rules.py: read from the engine's
 // objects by this build's own member tables (ieex/layout.h), without the Lua
 // or its address space.
 #include <bitset>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <set>
+#include <sstream>
 #include <string>
+#include <typeinfo>
 #include <vector>
 
 #include "ieex/engine_host.h"
@@ -23,6 +26,7 @@
 #include "CGameSprite.h"
 #include "CInfGame.h"
 #include "CItem.h"
+#include "CProjectile.h"
 
 namespace iwd2ee {
 
@@ -59,9 +63,9 @@ namespace {
         return t->is_signed ? std::to_string(static_cast<std::int64_t>(v)) : std::to_string(v);
     }
 
-    void Members(std::ofstream& out, const std::string& path, const ClassInfo* c, const std::uint8_t* p);
+    void Members(std::ostream& out, const std::string& path, const ClassInfo* c, const std::uint8_t* p);
 
-    void Value(std::ofstream& out, const std::string& path, const TypeDesc* t, const std::uint8_t* p)
+    void Value(std::ostream& out, const std::string& path, const TypeDesc* t, const std::uint8_t* p)
     {
         if (t->kind == Kind::Scalar) {
             // A zero is left out: most of the 9,000 fields are zero.
@@ -83,13 +87,16 @@ namespace {
                         out << ",\n\"" << path << "[" << i << "]\":1";
                     }
                 }
+            } else if (t->key == &iwd2r::ieex::TypeKey<CPoint>::id) {
+                const auto* pPoint = reinterpret_cast<const CPoint*>(p);
+                out << ",\n\"" << path << ".x\":" << pPoint->x << ",\n\"" << path << ".y\":" << pPoint->y;
             } else if (c != nullptr) {
                 Members(out, path + ".", c, p);
             }
         }
     }
 
-    void Members(std::ofstream& out, const std::string& path, const ClassInfo* c, const std::uint8_t* p)
+    void Members(std::ostream& out, const std::string& path, const ClassInfo* c, const std::uint8_t* p)
     {
         for (std::uint32_t i = 0; i < c->member_count; i++) {
             const MemberInfo& m = c->members[i];
@@ -99,7 +106,7 @@ namespace {
         }
     }
 
-    void Effects(std::ofstream& out, const char* name, CGameEffectList& list)
+    void Effects(std::ostream& out, const char* name, CGameEffectList& list)
     {
         const ClassInfo* c = iwd2r::ieex::find_class(&iwd2r::ieex::TypeKey<CGameEffect>::id);
         out << ",\n\"" << name << "\":[";
@@ -115,14 +122,13 @@ namespace {
         out << "]";
     }
 
-    void Creature(std::ofstream& out, CGameSprite* pSprite, SHORT nPortrait)
+    void Creature(std::ostream& out, CGameSprite* pSprite, SHORT nPortrait)
     {
         const ClassInfo* c = iwd2r::ieex::find_class(&iwd2r::ieex::TypeKey<CGameSprite>::id);
         out << "{\"portrait\":" << nPortrait;
         if (c != nullptr) {
             Members(out, "", c, reinterpret_cast<const std::uint8_t*>(pSprite));
         }
-        out << ",\n\"m_pos.x\":" << pSprite->m_pos.x << ",\n\"m_pos.y\":" << pSprite->m_pos.y;
         const ClassInfo* a = iwd2r::ieex::find_class(&iwd2r::ieex::TypeKey<CGameAnimationType>::id);
         if (a != nullptr && pSprite->m_animation.m_animation != nullptr) {
             Members(out, "animation.", a, reinterpret_cast<const std::uint8_t*>(pSprite->m_animation.m_animation));
@@ -140,7 +146,57 @@ namespace {
         out << "}";
     }
 
+    // A container, a door, a trap or a projectile, as its own class.
+    void Object(std::ostream& out, const CGameObject* pObject)
+    {
+        const ClassInfo* c = iwd2r::ieex::find_class_type(typeid(*pObject));
+        out << "{\"class\":\"" << (c != nullptr ? c->name : "?") << "\"";
+        if (c != nullptr) {
+            Members(out, "", c, static_cast<const std::uint8_t*>(dynamic_cast<const void*>(pObject)));
+        }
+    }
+
+    // The projectiles made so far, oldest first: each with the exe's return
+    // address of its maker, the type asked for, and the effects it got.
+    // Projectiles are made on the game thread only.
+    struct Shot {
+        const CProjectile* pProjectile;
+        std::string sText;
+        std::string sEffects;
+    };
+    std::vector<Shot> g_shots;
+
+    bool Dumping()
+    {
+        static const bool bOn = std::getenv("IWD2R_IWD2EE_DUMP") != nullptr;
+        return bOn;
+    }
+
 } // namespace
+
+void NoteProjectile(const CProjectile* pProjectile, DWORD nReturn, WORD nAsked)
+{
+    if (Dumping()) {
+        std::ostringstream out;
+        Object(out, pProjectile);
+        out << ",\n\"return\":" << nReturn << ",\n\"asked\":" << nAsked;
+        g_shots.push_back({ pProjectile, out.str(), "" });
+    }
+}
+
+void NoteProjectileEffect(const CProjectile* pProjectile, const CGameEffect* pEffect)
+{
+    const ClassInfo* c = iwd2r::ieex::find_class(&iwd2r::ieex::TypeKey<CGameEffect>::id);
+    for (std::size_t n = g_shots.size(); Dumping() && c != nullptr && n-- > 0;) {
+        if (g_shots[n].pProjectile == pProjectile) {
+            std::ostringstream out;
+            out << (g_shots[n].sEffects.empty() ? "{" : ",\n{") << "\"class\":\"effect\"";
+            Members(out, "", c, reinterpret_cast<const std::uint8_t*>(pEffect));
+            g_shots[n].sEffects += out.str() + "}";
+            break;
+        }
+    }
+}
 
 void DumpCreatures(const std::string& path)
 {
@@ -162,6 +218,7 @@ void DumpCreatures(const std::string& path)
         }
     }
     std::set<LONG> seen;
+    std::ostringstream objects;
     bool first = true;
     for (LONG id : ids) {
         CGameObject* pObject = nullptr;
@@ -174,8 +231,16 @@ void DumpCreatures(const std::string& path)
             out << (first ? "\n" : ",\n");
             Creature(out, pSprite, pGame->GetCharacterPortraitNum(id));
             first = false;
+        } else {
+            objects << (objects.tellp() == 0 ? "\n" : ",\n");
+            Object(objects, pObject);
+            objects << "}";
         }
         pGame->GetObjectArray()->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+    }
+    out << "\n],\n\"objects\":[" << objects.str() << "\n],\n\"projectiles\":[";
+    for (std::size_t n = 0; n < g_shots.size(); n++) {
+        out << (n == 0 ? "\n" : ",\n") << g_shots[n].sText << ",\n\"effects\":[" << g_shots[n].sEffects << "]}";
     }
     out << "\n],\n\"globals\":{";
     CVariable* pVariables = nullptr;

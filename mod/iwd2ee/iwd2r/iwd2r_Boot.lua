@@ -61,14 +61,24 @@ function iwd2r_OnDestructDerivedStats(stats)
 	IEex_Helper_EraseBridgeKey("IEex_DerivedStatsData", stats)
 end
 
--- The rules the Lua runs by itself on every creature or every new effect:
--- those iwd2r has not switched on yet (kReadyFunctions in
+-- The rules the Lua runs by itself on every creature, new effect, action or
+-- projectile: those iwd2r has not switched on yet (kReadyFunctions in
 -- ieex/engine_host.cpp) are taken out.
 if iwd2r_ready then
-	for _, rules in ipairs({ex_on_tick_functions, IEex_ScreenEffectsGlobalFunctions}) do
+	for _, rules in ipairs({ex_on_tick_functions, IEex_ScreenEffectsGlobalFunctions,
+		IEex_MutatorOpcodeFunctions, IEex_MutatorGlobalFunctions}) do
 		for name in pairs(rules) do
 			if not iwd2r_ready[name] then rules[name] = nil end
 		end
+	end
+	for _, hooks in ipairs({"IEex_OpcodeActionHooks", "IEex_GlobalActionHooks"}) do
+		IEex_Helper_SynchronizedBridgeOperation(hooks, function()
+			local names = IEex_Helper_ReadDataFromBridgeNL(hooks)
+			IEex_Helper_ClearBridgeNL(hooks)
+			for _, name in ipairs(names) do
+				if iwd2r_ready[name] then IEex_AppendBridgeNL(hooks, name) end
+			end
+		end)
 	end
 end
 

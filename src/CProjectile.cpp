@@ -34,6 +34,9 @@
 #include <list>
 #include <math.h>
 #include <new>
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // 0x529490
 CProjectile::CProjectile()
@@ -99,6 +102,9 @@ void CProjectile::RemoveSelf()
 void CProjectile::AddEffect(CGameEffect* pEffect)
 {
     pEffect->m_projectileType = m_projectileType;
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x51EAA4, "IEex_Projectile_Patch.lua:85", iwd2ee::OnAddEffectToProjectile(this, pEffect));
+#endif
     m_effectList.AddTail(pEffect);
 }
 
@@ -112,6 +118,9 @@ void CProjectile::AddEffect2(CGameEffect* pEffect)
         || (g_pChitin->cNetwork.m_bConnectionEstablished == TRUE
             && g_pChitin->cNetwork.m_bIsHost == TRUE)) {
         pEffect->m_projectileType = m_projectileType;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x51EAE0, "IEex_Projectile_Patch.lua:85", iwd2ee::OnAddEffectToProjectile(this, pEffect));
+#endif
         m_effectList.AddTail(pEffect);
     }
 }
@@ -147,6 +156,10 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
     CString sTemp2;
     IcewindCVisualEffect visualEffect;
 
+#ifdef IWD2R_IWD2EE
+    iwd2ee::ProjectileDecode iwd2eeDecode;
+    IWD2EE_SEAM(0x51EAF0, "IEex_Projectile_Patch.lua:5", iwd2eeDecode.Begin(&nProjectileType, pSprite));
+#endif
     if (nProjectileType > 0x1000) {
         pProjectile = DecodeSpellHitProjectile(nProjectileType - 0x1001, NULL, FALSE);
         if (pProjectile == NULL) {
@@ -156,6 +169,9 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
             pProjectile = new CProjectile84D8B8();
         }
         pProjectile->m_projectileType = nProjectileType - 1;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x528E5E, "IEex_Projectile_Patch.lua:39", iwd2eeDecode.End(pProjectile, nProjectileType));
+#endif
         return pProjectile;
     }
 
@@ -2832,6 +2848,9 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
 
     pProjectile->m_projectileType = nProjectileType - 1;
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x528E5E, "IEex_Projectile_Patch.lua:39", iwd2eeDecode.End(pProjectile, nProjectileType));
+#endif
     return pProjectile;
 }
 
@@ -3731,6 +3750,9 @@ void CProjectile84DE94::Fire(CGameArea* pArea, LONG source, LONG target, CPoint 
     while (pos != NULL) {
         CGameEffect* pEffect = m_effectList.GetNext(pos)->Copy();
         pEffect->m_projectileType = pChild->m_projectileType;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x530086, "IEex_Projectile_Patch.lua:85", iwd2ee::OnAddEffectToProjectile(pChild, pEffect));
+#endif
         pChild->m_effectList.AddTail(pEffect);
     }
 
@@ -6684,6 +6706,9 @@ void CProjectile851554::OnArrival()
 
     pos = effects.GetHeadPosition();
     while (pos != NULL) {
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x581025, "IEex_Projectile_Patch.lua:85", iwd2ee::OnAddEffectToProjectile(this, static_cast<CGameEffect*>(effects.GetAt(pos))));
+#endif
         m_effectList.AddTail(effects.GetNext(pos));
     }
 

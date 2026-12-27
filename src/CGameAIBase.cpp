@@ -41,6 +41,9 @@
 #include "Icewind586B70.h"
 #include "IcewindCGameEffects.h"
 #include "msvc_atol.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // 0x8485C4
 const SHORT CGameAIBase::ACTION_DONE = -1;
@@ -5635,6 +5638,9 @@ SHORT CGameAIBase::ForceSpell(CGameAIBase* target)
         return ACTION_ERROR;
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x46146D, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x461472));
+#endif
     CProjectile* pProjectile = CProjectile::DecodeProjectile(pAbility->missileType, this, 0);
 
     if (GetObjectType() == CGameObject::TYPE_SPRITE) {
@@ -5921,6 +5927,9 @@ SHORT CGameAIBase::ForceSpellPoint()
         }
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x46210C, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x462111));
+#endif
     CProjectile* pProjectile = CProjectile::DecodeProjectile(pAbility->missileType, this, 0);
 
     if (GetObjectType() == CGameObject::TYPE_SPRITE) {

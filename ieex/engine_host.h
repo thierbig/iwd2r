@@ -9,6 +9,11 @@
 
 #include "ieex/runtime.h"
 
+#include "mfc.h"
+
+class CGameEffect;
+class CProjectile;
+
 namespace iwd2ee {
 
 // The running runtime, or nullptr before it is up. The game thread's state
@@ -26,6 +31,10 @@ extern thread_local bool t_originalUsable;
 // its two effect lists (engine_dump.cpp). It reads the engine's memory, not
 // the Lua's views. tools/iwd2ee_rules.py compares two of them.
 void DumpCreatures(const std::string& path);
+// For that file: a projectile was made for the caller with the exe's return
+// address nReturn, which asked for type nAsked; an effect joins its list.
+void NoteProjectile(const CProjectile* pProjectile, DWORD nReturn, WORD nAsked);
+void NoteProjectileEffect(const CProjectile* pProjectile, const CGameEffect* pEffect);
 
 } // namespace iwd2ee
 

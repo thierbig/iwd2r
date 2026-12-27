@@ -19243,6 +19243,9 @@ void CGameSprite::SetCurrAction(const CAIAction& action)
         m_curAction.Decode(this);
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x733FE0, "IEex_Action_Patch.lua:5", iwd2ee::OnSetCurrAction(this));
+#endif
     // The path search counter (the WORD at 0x85BBA4 is 8).
     field_5616 = static_cast<SHORT>(CUtil::UtilRandInt(8, -m_derivedStats.m_nLuck));
     m_noActionCount = 0;
@@ -21378,6 +21381,9 @@ SHORT CGameSprite::Swing(CGameSprite* target)
                 m_curProjectile = NULL;
             }
 
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x73A073, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x73A078));
+#endif
             CProjectile* pProjectile = CProjectile::DecodeProjectile(curAttack->missileType, this, 0);
 
             CWeaponIdentification weaponId;
@@ -21525,6 +21531,9 @@ SHORT CGameSprite::Swing(CGameSprite* target)
 
             BOOL bShoot;
             if (m_curProjectile == NULL) {
+#ifdef IWD2R_IWD2EE
+                IWD2EE_SEAM(0x73A968, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x73A96D));
+#endif
                 CProjectile* pProjectile = CProjectile::DecodeProjectile(curAttack->missileType, this, 0);
                 CWeaponIdentification weaponId;
                 curWeapon->LoadWeaponIdentification(weaponId);
@@ -21608,6 +21617,9 @@ SHORT CGameSprite::Swing(CGameSprite* target)
 
                 // The fired projectile belongs to the area now; the next
                 // shot gets a new one.
+#ifdef IWD2R_IWD2EE
+                IWD2EE_SEAM(0x73A934, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x73A939));
+#endif
                 CProjectile* pNext = CProjectile::DecodeProjectile(curAttack->missileType, this, 0);
                 CWeaponIdentification nextWeaponId;
                 curWeapon->LoadWeaponIdentification(nextWeaponId);
@@ -24638,6 +24650,9 @@ SHORT CGameSprite::Spell(CGameAIBase* target)
         // (0x7424D0). A leftover projectile (Swing keeps the next shot's
         // there, 0x73ABEB; Spell deletes it only while m_actionCount is 0)
         // leaks, as in the original.
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x7424B3, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x7424B8));
+#endif
         m_curProjectile = CProjectile::DecodeProjectile(pAbility->missileType, this, 0);
         m_curProjectile->m_sourceRes = m_curSpell->GetResRef();
         DWORD nLevel = static_cast<BYTE>(nSpellLevel);
@@ -25253,6 +25268,9 @@ SHORT CGameSprite::SpellPoint()
 
         // NOTE: The original overwrites m_curProjectile without deleting it
         // (0x7443A4); see Spell's note for the leak.
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x74439F, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x7443A4));
+#endif
         m_curProjectile = CProjectile::DecodeProjectile(pAbility->missileType, this, 0);
         m_curProjectile->m_sourceRes = m_curSpell->GetResRef();
         // NOTE: 0x7443CA loads the byte at [esp+0x58], the local that
@@ -29841,6 +29859,9 @@ SHORT CGameSprite::UseItem(CGameAIBase* pTarget)
         }
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x746F61, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x746F66));
+#endif
     m_curProjectile = CProjectile::DecodeProjectile(pAbility->missileType, this, 0);
     m_curProjectile->m_sourceRes = m_curItem->cResRef;
     m_curProjectile->m_nSpellLevel = 0;
@@ -30127,6 +30148,9 @@ SHORT CGameSprite::UseItemPoint()
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x747B0D, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x747B12));
+#endif
     m_curProjectile = CProjectile::DecodeProjectile(ability->missileType, this, 0);
     m_curProjectile->m_sourceRes = m_curItem->cResRef;
     m_curProjectile->m_nSpellLevel = 0;

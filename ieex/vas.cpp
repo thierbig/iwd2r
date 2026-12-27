@@ -300,7 +300,29 @@ void Vas::drop(Addr base)
     in.erase(it);
 }
 
-// The view range is full: forget every view neither state may use now.
+void Vas::object_gone(const void* host)
+{
+    Guard lock(mutex_);
+    auto it = host_views_.find(host);
+    Region* r = it == host_views_.end() ? nullptr : find(it->second);
+    if (!r || r->host != host)
+        return;
+    if (r->is_node && (r->stamp[0] == epoch_[0] || r->stamp[1] == epoch_[1])) {
+        NodeShape n;
+        std::memcpy(&n, host, sizeof n);
+        const TypeDesc* data = r->node;
+        const Addr next = node_view(n.next, data);
+        const Addr prev = node_view(n.prev, data);
+        r->links[0] = next;
+        r->links[1] = prev;
+    }
+    r->gone = true;
+    host_views_.erase(host);
+    auto hi = host_index_.find(reinterpret_cast<std::uintptr_t>(host));
+    if (hi != host_index_.end() && hi->second == r->base)
+        host_index_.erase(hi);
+}
+
 void Vas::keep(Addr base)
 {
     Guard lock(mutex_);
@@ -309,6 +331,7 @@ void Vas::keep(Addr base)
         it->second->keep = true;
 }
 
+// The view range is full: forget every view neither state may use now.
 void Vas::collect_stale()
 {
     std::vector<Addr> gone;
@@ -704,6 +727,12 @@ bool Vas::usable(Region& r)
             site ? site() : "");
         return false;
     }
+    if (r.gone) {
+        if (!r.is_node)
+            log_.note("view-gone", r.name, "an object the engine freed while the Lua ran; reads zero",
+                site ? site() : "");
+        return false;
+    }
     resolve(r);
     return true;
 }
@@ -1031,7 +1060,7 @@ bool Vas::object_byte(Region& r, std::uint32_t off, std::uint8_t* rd, const std:
 {
     if (!usable(r)) {
         if (rd)
-            *rd = 0;
+            *rd = r.gone && fresh(r) && off < 8 ? static_cast<std::uint8_t>(r.links[off / 4] >> (8 * (off % 4))) : 0;
         return false;
     }
     auto* host = static_cast<std::uint8_t*>(r.host);

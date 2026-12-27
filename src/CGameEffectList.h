@@ -3,6 +3,10 @@
 
 #include "mfc.h"
 
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
+
 class CGameEffect;
 class CGameSprite;
 
@@ -21,6 +25,17 @@ public:
     BOOL CheckEffects();
     BOOL IsTypeOnList(WORD effectID);
     BOOL ModifyAllOfType(WORD effectID, LONG newEffectAmount, BOOL increment);
+
+#ifdef IWD2R_IWD2EE
+    // IWD2EE's Lua walks the list and has effects removed as it does.
+    void RemoveAt(POSITION pos)
+    {
+        if (::iwd2ee::g_iwd2eeActive) {
+            ::iwd2ee::OnRemoveEffect(pos);
+        }
+        CTypedPtrList<CPtrList, CGameEffect*>::RemoveAt(pos);
+    }
+#endif
 
     /* 001C */ POSITION m_posNext;
     /* 0020 */ POSITION m_posCurrent;
