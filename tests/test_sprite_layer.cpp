@@ -3,6 +3,7 @@
 #define NOMINMAX
 #include <catch2/catch_test_macros.hpp>
 
+#include "platform/smooth_line.h"
 #include "platform/sprite_layer.h"
 
 #include <cstdint>
@@ -136,4 +137,82 @@ TEST_CASE("smooth creatures: the text stays on top and the option has a factor p
     CHECK(sprites::FactorFor(1) == 0);
     CHECK(sprites::FactorFor(2) == 2);
     CHECK(sprites::FactorFor(3) == 4);
+}
+
+TEST_CASE("world lines: a straight line covers what the engine's does, a slope is smooth", "[sprites]")
+{
+    namespace line = platform::smooth_line;
+    line::Path path;
+    line::AddLines({ { 1.5, 1.5 }, { 3.5, 1.5 } }, false, &path);
+    const RECT rect = { 0, 0, 5, 3 };
+    const std::vector<uint8_t> level = line::Cover(path, 1, rect, 2);
+    REQUIRE(level.size() == 5 * 3 * 4);
+    for (int x = 3; x < 7; x++) {
+        CHECK(level[1 * 10 + static_cast<size_t>(x)] == 0);
+        CHECK(level[2 * 10 + static_cast<size_t>(x)] == 255);
+        CHECK(level[3 * 10 + static_cast<size_t>(x)] == 255);
+        CHECK(level[4 * 10 + static_cast<size_t>(x)] == 0);
+    }
+    CHECK(level[2 * 10 + 0] == 0);
+
+    // A circle is as thick all the way round: its area is its length.
+    path.clear();
+    line::AddLines(line::Arc({ 20.5, 20.5 }, 16, 16, 0, 6.283185307), false, &path);
+    const RECT whole = line::Bounds(path, 1);
+    CHECK(whole.left <= 4);
+    CHECK(whole.right >= 37);
+    double area = 0;
+    for (const uint8_t share : line::Cover(path, 1, whole, 2))
+        area += share / 255.0 / 4;
+    CHECK(area > 6.283 * 16 * 0.97);
+    CHECK(area < 6.283 * 16 * 1.03);
+}
+
+TEST_CASE("world lines: the smooth line stands on the ground, also where only the engine's was", "[sprites]")
+{
+    const uint32_t L = 0x0000FF00;
+    const std::vector<uint32_t> after = { L, G, G, L, G, G, G, L, G };
+    std::vector<uint8_t> cover(36);
+    cover[0] = 255; // half of pixel (0, 0)
+    cover[1] = 255;
+    cover[2] = 128; // pixel (1, 0), which the engine's line missed
+    sprites::Layer layer(2);
+    layer.AddLine(4, 4, kRect, kBefore, after, cover, L);
+    std::vector<uint32_t> frame = FrameWith(after);
+    REQUIRE(layer.Compose(frame.data(), 4, 4, 4, { Whole(4, 4, 2.0f) }, 8, 8, nullptr, RECT {}));
+    CHECK(At(layer.Result(), 0, 0) == (0xFF000000u | L));
+    CHECK(At(layer.Result(), 0, 1) == (0xFF000000u | G));
+    CHECK((At(layer.Result(), 2, 0) >> 8 & 0xFF) == (0x40 + 0xFF + 1) / 2);
+    CHECK(At(layer.Result(), 0, 2) == (0xFF000000u | G)); // only the engine's
+    CHECK(At(layer.Result(), 4, 0) == 0); // nobody's
+
+    // A creature that comes over it later is not drawn through.
+    frame[0] = C;
+    layer.Compose(frame.data(), 4, 4, 4, { Whole(4, 4, 2.0f) }, 8, 8, nullptr, RECT {});
+    CHECK(At(layer.Result(), 0, 0) == 0);
+
+    std::vector<uint32_t> averaged = after;
+    sprites::Layer::AverageLine(2, kBefore, &averaged, cover, L, 3);
+    CHECK(averaged[3] == G);
+    CHECK((averaged[0] >> 8 & 0xFF) == (0x40 + 0xFF + 1) / 2);
+}
+
+TEST_CASE("world lines: the tint of a door lies over the finer ground", "[sprites]")
+{
+    // An earlier drawing left finer pixels in the middle.
+    std::vector<uint32_t> ground = kBefore;
+    ground[4] = 0x00808080;
+    std::vector<uint8_t> cover(36);
+    cover[2 * 6 + 2] = 255;
+    sprites::Layer layer(2);
+    layer.AddLine(4, 4, kRect, kBefore, ground, cover, 0x00808080);
+    const auto tinted = [](uint32_t rgb) { return ((rgb >> 1) & 0x007F7F7F) + 0x00102050; };
+    std::vector<uint32_t> after;
+    for (const uint32_t rgb : ground)
+        after.push_back(tinted(rgb));
+    layer.Add(4, 4, kRect, ground, after);
+    const std::vector<uint32_t> frame = FrameWith(after);
+    layer.Compose(frame.data(), 4, 4, 4, { Whole(4, 4, 2.0f) }, 8, 8, nullptr, RECT {});
+    CHECK(At(layer.Result(), 2, 2) == (0xFF000000u | tinted(0x00808080)));
+    CHECK(At(layer.Result(), 3, 3) == (0xFF000000u | tinted(G)));
 }

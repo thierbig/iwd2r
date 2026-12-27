@@ -16,10 +16,14 @@
 #include "CVidInf.h"
 #include "CVidMode.h"
 #include "CVidPalette.h"
+#include "CVisibility.h"
 #include "platform/area_pack.h"
 #include "platform/ddraw_shim.h"
 #include "platform/map_layer.h"
 #include "platform/sprite_layer.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeUi.h"
+#endif
 
 namespace render::hd_map {
 
@@ -35,6 +39,8 @@ namespace {
         std::array<BYTE, kPixels> indices {};
         std::array<RGBQUAD, 256> palette {};
         bool good = false;
+        // Its own pixels as a tile of the layer's, once they are asked for.
+        mutable std::shared_ptr<const platform::area_pack::Tile> plain;
     };
 
     struct Noted {
@@ -43,6 +49,8 @@ namespace {
         RECT clip {};
         std::shared_ptr<const platform::area_pack::Tile> tile;
         std::shared_ptr<const Original> original;
+        bool foggy = false;
+        platform::map_layer::Fog fog;
     };
 
     std::vector<Noted> g_noted;
@@ -50,6 +58,7 @@ namespace {
     bool g_skipNext = false;
     COLORREF g_tint = 0;
     COLORREF g_add = 0;
+    size_t g_plain = 0; // tiles made by PlainOf that are kept
     std::map<std::pair<std::string, int>, std::shared_ptr<const Original>> g_originals;
 
     std::shared_ptr<const Original> OriginalOf(const std::string& name, INT nTile, CResTile* pRes)
@@ -61,6 +70,7 @@ namespace {
         }
         if (g_originals.size() > 4096) {
             g_originals.clear();
+            g_plain = 0;
         }
         auto original = std::make_shared<Original>();
         if (pRes->Demand() != NULL) {
@@ -76,6 +86,67 @@ namespace {
             g_originals.emplace(key, original);
         }
         return original;
+    }
+
+    // The game's tile in place of the pack's: each pixel factor times as wide.
+    std::shared_ptr<const platform::area_pack::Tile> PlainOf(const Original& original, int factor)
+    {
+        if (original.plain != nullptr && original.plain->factor == factor) {
+            return original.plain;
+        }
+        // Some 64 MB of them at 2x.
+        if (++g_plain > static_cast<size_t>(4096 / (factor * factor))) {
+            for (const auto& [key, known] : g_originals) {
+                known->plain = nullptr;
+            }
+            g_plain = 1;
+        }
+        auto tile = std::make_shared<platform::area_pack::Tile>();
+        tile->factor = factor;
+        const size_t f = static_cast<size_t>(factor);
+        const size_t side = static_cast<size_t>(platform::area_pack::kTile) * f;
+        tile->pixels.resize(side * side);
+        for (size_t i = 0; i < tile->pixels.size(); i++) {
+            const RGBQUAD& c = original.palette[original.indices[i / side / f * static_cast<size_t>(platform::area_pack::kTile) + i % side / f]];
+            tile->pixels[i] = static_cast<uint32_t>(c.rgbRed) << 16 | static_cast<uint32_t>(c.rgbGreen) << 8 | c.rgbBlue;
+        }
+        original.plain = tile;
+        return tile;
+    }
+
+    // What the engine did to a tile of that code (CVisibilityMap::BltFogOWar):
+    // the corners never seen in the low half of each square's, those out of
+    // sight in the high one. False for a tile without fog.
+    bool Dots(const TILE_CODE& tileCode, platform::map_layer::Fog* fog)
+    {
+#ifdef IWD2R_IWD2EE
+        if (iwd2ee::SoftFog()) {
+            return false; // it draws its own (ieex/ui_fog.cpp)
+        }
+#endif
+        const std::array<BYTE, 4> codes = { tileCode.tileNW, tileCode.tileNE, tileCode.tileSW, tileCode.tileSE };
+        bool any = false;
+        for (size_t i = 0; i < codes.size(); i++) {
+            fog->black[i] = (codes[i] & 15) == 15;
+            fog->dots[i] = codes[i] != 0 && !fog->black[i];
+            any = any || codes[i] != 0;
+        }
+        return any;
+    }
+
+    // The dark corners in and around each square of the tile whose first corner
+    // is (left, top) of the map, held at its edges.
+    void Corners(CVisibilityMap& map, int left, int top, platform::map_layer::Fog* fog)
+    {
+        for (size_t q = 0; q < fog->dots.size(); q++) {
+            for (int i = 0; fog->dots[q] && i < 16; i++) {
+                const LONG x = std::clamp<LONG>(left + static_cast<int>(q % 2) + i % 4 - 1, 0, map.m_nWidth - 1);
+                const LONG y = std::clamp<LONG>(top + static_cast<int>(q / 2) + i / 4 - 1, 0, map.m_nHeight - 1);
+                const LONG corner = y * map.m_nWidth + x;
+                fog->unexplored[q] |= static_cast<uint16_t>((map.IsTileExplored(corner) ? 0 : 1) << i);
+                fog->unseen[q] |= static_cast<uint16_t>((map.IsTileVisible(corner) ? 0 : 1) << i);
+            }
+        }
     }
 
     // The colours the engine gives a palette under the frame's light.
@@ -131,7 +202,7 @@ void BeginFrame()
     }
 }
 
-void Note(CInfTileSet& tiles, INT nSurface, INT nTile, INT x, INT y, const RECT& rDest)
+void Note(CInfTileSet& tiles, INT nSurface, INT nTile, INT x, INT y, const RECT& rDest, const TILE_CODE& tileCode)
 {
     if (g_skip || !platform::map_layer::Drawing() || nSurface != CVIDINF_SURFACE_BACK || g_pChitin->cVideo.m_nBpp != 32) {
         return;
@@ -141,19 +212,24 @@ void Note(CInfTileSet& tiles, INT nSurface, INT nTile, INT x, INT y, const RECT&
     name.resize(std::min(name.find('\0'), name.size()));
     std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
     std::shared_ptr<const platform::area_pack::Tile> tile = platform::area_pack::Find(name, nTile, platform::map_layer::World().Factor());
-    if (tile == nullptr) {
+    platform::map_layer::Fog fog;
+    const bool foggy = Dots(tileCode, &fog);
+    if (tile == nullptr && !foggy) {
         return;
     }
     std::shared_ptr<const Original> original = OriginalOf(name, nTile, pRes);
     if (!original->good) {
         return;
     }
+    if (tile == nullptr) {
+        tile = PlainOf(*original, platform::map_layer::World().Factor());
+    }
     g_tint = tiles.m_rgbTintColor;
     g_add = tiles.m_rgbAddColor;
-    g_noted.push_back({ x, y, rDest, std::move(tile), std::move(original) });
+    g_noted.push_back({ x, y, rDest, std::move(tile), std::move(original), foggy, fog });
 }
 
-void EndTiles(CVidMode* pVidMode)
+void EndTiles(CInfinity& view, CVidMode* pVidMode, CVisibilityMap& map)
 {
     if (g_skip || !platform::map_layer::Drawing()) {
         return;
@@ -170,6 +246,14 @@ void EndTiles(CVidMode* pVidMode)
     const int height = static_cast<int>(ddsd.dwHeight);
     layer.BeginFrame(direct ? 0 : width, direct ? 0 : height, LightNow());
     std::array<uint32_t, kPixels> drawn {};
+    CSingleLock lock(&map.m_critSect, FALSE);
+    lock.Lock(INFINITE);
+    for (Noted& n : g_noted) {
+        if (n.foggy) {
+            Corners(map, (n.x - view.rViewPort.left + view.nCurrentX) / platform::map_layer::kFogSquare, (n.y - view.rViewPort.top + view.nCurrentY) / platform::map_layer::kFogSquare, &n.fog);
+        }
+    }
+    lock.Unlock();
     for (const Noted& n : g_noted) {
         const bool known = layer.Knows(*n.tile);
         if (!known) {
@@ -182,9 +266,9 @@ void EndTiles(CVidMode* pVidMode)
         const int pitch = static_cast<int>(ddsd.lPitch / 4);
         if (direct) {
             const RECT clip = { std::max<LONG>(n.clip.left, 0), std::max<LONG>(n.clip.top, 0), std::min<LONG>(n.clip.right, width), std::min<LONG>(n.clip.bottom, height) };
-            layer.Lay(n.x, n.y, clip, known ? nullptr : drawn.data(), n.tile, frame, pitch);
+            layer.Lay(n.x, n.y, clip, known ? nullptr : drawn.data(), n.tile, frame, pitch, n.foggy ? &n.fog : nullptr);
         } else {
-            layer.Add(n.x, n.y, n.clip, known ? nullptr : drawn.data(), n.tile, frame, pitch);
+            layer.Add(n.x, n.y, n.clip, known ? nullptr : drawn.data(), n.tile, frame, pitch, n.foggy ? &n.fog : nullptr);
         }
     }
     pBack->Unlock(ddsd.lpSurface);

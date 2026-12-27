@@ -23,6 +23,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/portrait_art.h"
     "src/render/panel_cover.cpp"
     "src/render/panel_cover.h"
+    "src/render/world_lines.cpp"
+    "src/render/world_lines.h"
     "src/render/world_zoom.cpp"
     "src/render/world_zoom.h"
     "src/render/zoom_camera.h"

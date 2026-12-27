@@ -599,6 +599,95 @@ TEST_CASE("the HD map and the creatures stay finer where the fog made them darke
     CHECK(differ == 0);
 }
 
+TEST_CASE("the dots of the engine's fog show as a smooth shade over the HD map", "[hd_pack]")
+{
+    namespace map = platform::map_layer;
+    using platform::text::Placement;
+    // All corners dark, and none.
+    const std::vector<uint8_t>& night = map::FogSquare(2, 0, 0xFFFF);
+    CHECK(std::all_of(night.begin(), night.end(), [](uint8_t v) { return v == 128; }));
+    const std::vector<uint8_t>& day = map::FogSquare(2, 0, 0);
+    CHECK(std::all_of(day.begin(), day.end(), [](uint8_t v) { return v == 0; }));
+    // Black in the north: it thins out downwards, and two squares beside each
+    // other fit.
+    const std::vector<uint8_t>& edge = map::FogSquare(2, 0x00FF, 0);
+    CHECK(edge[0] == 255);
+    CHECK(edge[63 * 64] == 0);
+    for (size_t y = 1; y < 64; y++) {
+        CHECK(edge[y * 64] <= edge[(y - 1) * 64]);
+        CHECK(edge[(y - 1) * 64] - edge[y * 64] < 24);
+        CHECK(std::abs(edge[y * 64] - edge[y * 64 + 63]) <= 1);
+    }
+
+    constexpr int w = 64;
+    constexpr int h = 64;
+    auto tile = std::make_shared<platform::area_pack::Tile>();
+    tile->factor = 2;
+    for (uint32_t i = 0; i < 128 * 128; i++)
+        tile->pixels.push_back(i * 37 & 0xFFFFFF);
+    const std::vector<uint32_t> drawn(64 * 64, 0x606060);
+    // The north west square was never seen, the north east one is out of sight,
+    // the others are clear, with something of the engine's at (5, 40).
+    std::vector<uint32_t> frame = drawn;
+    map::Fog fog;
+    fog.black[0] = true;
+    fog.dots[1] = true;
+    fog.unseen[1] = 0xFFFF;
+    for (size_t i = 0; i < frame.size(); i++) {
+        if (i / 64 < 32 && (i % 64 < 32 || (i / 64 + i) % 2 == 0))
+            frame[i] = 0;
+    }
+    frame[40 * w + 5] = 0x123456;
+    map::Light light = Half();
+    map::Layer layer;
+    layer.SetFactor(2);
+    layer.BeginFrame(w, h, light);
+    layer.Add(0, 0, { 0, 0, w, h }, drawn.data(), tile, frame.data(), w, &fog);
+    const std::vector<uint32_t> tiles = frame;
+    frame[10 * w + 50] = 0x00FF00; // drawn over it later
+
+    std::vector<uint32_t> picture(static_cast<size_t>(w) * h * 4);
+    layer.Picture(frame.data(), w, h, w, { 0, 0, w, h }, 2, picture.data(), w * 2);
+    platform::text::Overlay overlay;
+    overlay.width = w * 2;
+    overlay.height = h * 2;
+    overlay.pixels.assign(picture.size(), 0u);
+    std::vector<Placement> placements(1);
+    placements[0].frame = { 0, 0, w, h };
+    placements[0].sx = placements[0].sy = 2.0f;
+    placements[0].clip = { 0, 0, w * 2, h * 2 };
+    layer.Draw(frame.data(), w, h, w, placements, &overlay);
+    size_t wrong = 0;
+    for (size_t i = 0; i < picture.size(); i++) {
+        const size_t x = i % (w * 2) / 2;
+        const size_t y = i / (w * 2) / 2;
+        const uint32_t clear = light.On(tile->pixels[i]);
+        const bool own = (y < 32 && x < 32) || frame[y * w + x] == 0x00FF00 || frame[y * w + x] == 0x123456;
+        const uint32_t want = own ? frame[y * w + x] : y < 32 ? map::Darker(clear, 128)
+                                                              : clear;
+        wrong += (picture[i] & 0xFFFFFF) != want;
+        wrong += own ? overlay.pixels[i] != 0 : (overlay.pixels[i] & 0xFFFFFF) != want;
+    }
+    CHECK(wrong == 0);
+    // What stands there has the shaded ground behind it, on a dot too.
+    std::array<uint32_t, 4> fine {};
+    REQUIRE(tiles[3 * w + 41] == 0);
+    CHECK(layer.Under(41, 3, 0, fine.data()));
+    CHECK(fine[0] == map::Darker(light.On(tile->pixels[6 * 128 + 82]), 128));
+    CHECK_FALSE(layer.Under(3, 3, 0, fine.data()));
+
+    // The widest views: the same in the frame itself.
+    std::vector<uint32_t> direct = tiles;
+    map::Layer flat;
+    flat.SetFactor(2);
+    flat.BeginFrame(0, 0, light);
+    flat.Lay(0, 0, { 0, 0, w, h }, drawn.data(), tile, direct.data(), w, &fog);
+    CHECK(direct[0] == 0);
+    CHECK(direct[40 * w + 5] == 0x123456);
+    CHECK(direct[3 * w + 41] != 0);
+    CHECK(std::abs(static_cast<int>(direct[3 * w + 41] >> 8 & 0xFF) - static_cast<int>((picture[6 * 128 + 82] >> 8 & 0xFF) + (picture[6 * 128 + 83] >> 8 & 0xFF) + (picture[7 * 128 + 82] >> 8 & 0xFF) + (picture[7 * 128 + 83] >> 8 & 0xFF)) / 4) <= 2);
+}
+
 TEST_CASE("the zoomed world's picture holds the finer pixels, or their averages", "[hd_pack][zoom]")
 {
     namespace map = platform::map_layer;

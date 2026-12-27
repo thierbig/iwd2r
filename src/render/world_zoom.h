@@ -17,6 +17,7 @@
 
 #include "compat/win_types.h"
 #include "mfc.h"
+#include "render/world_lines.h"
 
 #include <string>
 #include <vector>
@@ -117,6 +118,7 @@ private:
     CGameArea* m_pArea;
     CVidMode* m_pVidMode;
     IDirectDrawSurface* m_pBack = nullptr;
+    render::world_lines::Scope m_lines;
 };
 
 }

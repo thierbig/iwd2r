@@ -45,6 +45,24 @@ inline uint32_t Blacker(uint32_t rgb, uint32_t amount)
     return Darker(rgb, amount) + ((0x00030003u * own >> 8 & 0x00FF00FFu) | (0x00000100u * own >> 8 & 0x0000FF00u));
 }
 
+// The engine's fog of war is a dither of black dots in its tiles, a square of
+// 32x32 pixels at a time. This is the shade it stands for: black where the
+// party never was, half the light where it does not see, both with a soft edge.
+constexpr int kFogSquare = area_pack::kTile / 2;
+// The four squares of a tile as they are read.
+struct Fog {
+    // A bit for each corner that is dark, of the square's own four and the
+    // twelve around them, as they are read: 1 << 5, 6, 9 and 10 are its own.
+    std::array<uint16_t, 4> unexplored {};
+    std::array<uint16_t, 4> unseen {};
+    // Whether the engine put dots in the square, or made it black.
+    std::array<bool, 4> dots {};
+    std::array<bool, 4> black {};
+};
+// The amounts for Darker of a square's finer pixels, factor of them a frame
+// pixel. Kept until some later BeginFrame.
+const std::vector<uint8_t>& FogSquare(int factor, uint16_t unexplored, uint16_t unseen);
+
 class Layer {
 public:
     // Finer pixels per frame pixel and axis (sprites::FactorFor); 0 for none.
@@ -62,13 +80,15 @@ public:
     // The tile whose corner is at (x, y) of the frame, seen inside clip.
     // drawn is its 64x64 colours as the engine draws them (XRGB8888), kept
     // while the light and the view stay: null where Knows says so. frame is
-    // the frame with the tiles down.
-    void Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, const uint32_t* frame, int pitchPixels);
+    // the frame with the tiles down. In fog (may be null) what the frame does
+    // not hold of the tile is a dot of the engine's fog: the tile shows there
+    // too, all of it under the fog's shade.
+    void Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, const uint32_t* frame, int pitchPixels, const Fog* fog = nullptr);
     // Add for a frame that shows no more than one pixel a frame pixel
     // (sprites::Direct): the averages of the tile's finer pixels go into the
     // frame itself, where it holds the engine's colours. BeginFrame(0, 0, light)
     // comes first.
-    void Lay(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, uint32_t* frame, int pitchPixels);
+    void Lay(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, uint32_t* frame, int pitchPixels, const Fog* fog = nullptr);
     // The pixels of area (inside the frame) got darker where they are: amounts
     // has the amount for each, pitch values a row. Blacker before anything
     // stands on the map, Darker (late) once all does.
@@ -111,7 +131,15 @@ private:
         // A bit for each pixel of the tile, a word a row: whether the tile
         // left its colour there.
         std::array<uint64_t, area_pack::kTile> left {};
+        // The shade of each square of a tile in fog (FogSquare), null for none,
+        // and which of m_held has what the frame held; -1 outside of fog.
+        std::array<const uint8_t*, 4> fog {};
+        int held = -1;
     };
+    // The colours a cell's pixels have while they show it, 64x64.
+    const uint32_t* Held(const Cell& cell) const { return cell.held < 0 ? cell.lit->drawn.data() : m_held[static_cast<size_t>(cell.held)].data(); }
+    // The amounts of a row of the finer pixels of a tile in fog.
+    void FogRow(const Cell& cell, size_t row, uint8_t* to) const;
     // Whether frame pixel (fx, fy), inside the cell's rect, shows the tile
     // while it holds colour.
     bool Shows(const Cell& cell, LONG fx, LONG fy, uint32_t colour) const;
@@ -131,6 +159,8 @@ private:
     Light m_light;
     std::unordered_map<const area_pack::Tile*, Lit> m_lit; // its elements stay where they are
     std::vector<Cell> m_cells;
+    std::vector<std::vector<uint32_t>> m_held;
+    size_t m_helds = 0; // of them used in this frame
     // For each kTile x kTile square of the frame the cells that reach into it.
     std::vector<std::vector<uint16_t>> m_squares;
     int m_across = 0; // squares in a row

@@ -149,7 +149,8 @@ RECT Reach(const std::vector<Cell>& cells);
 // the engine's blit: 1 where it was drawn as coarse says, 0 where a wall in
 // front removed it. Pixels the original frames do not cover take their nearest
 // neighbour's answer. A pixel with some other colour in it (blood, a spell) is
-// 2: it is left as the frame has it. Empty when too many pixels are; all 0
+// 2: it is left as the frame has it. One of a dither (a wall that a member of
+// the party shows through) is 3: half of the creature is there. Empty when too many pixels are; all 0
 // when the frames have nothing to show (the MGENS* creatures are blank) and
 // the ground did not change.
 std::vector<uint8_t> Visible(const std::vector<Paint>& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height);

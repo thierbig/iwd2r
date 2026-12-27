@@ -2,6 +2,7 @@
 #include "platform/sprite_layer.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <thread>
@@ -15,6 +16,9 @@ namespace {
     // see-through shadow (the ground at half brightness).
     const uint32_t kColour = 0x01000000;
     const uint32_t kShadow = 0x02000000;
+    // One colour at half strength over all of it: the mark of a door or a
+    // container the pointer is on.
+    const uint32_t kTint = 0x04000000;
 
     std::atomic<bool> g_enabled { false };
     std::atomic<std::thread::id> g_thread; // the last to call SetEnabled
@@ -33,6 +37,51 @@ namespace {
                 return false;
         }
         return true;
+    }
+
+    uint32_t Blend(uint32_t a, uint32_t b) { return Half(a) + Half(b); }
+
+    // Whether every changed pixel is before blended with the same colour, give
+    // or take the bits CVidPoly's blend drops; which one. On flat ground
+    // anything of one colour is, and it does not matter.
+    bool IsTint(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, size_t count, uint32_t* colour)
+    {
+        std::array<int, 3> low { 255, 255, 255 };
+        std::array<int, 3> high { -255, -255, -255 };
+        std::array<int64_t, 3> sum {};
+        int64_t changed = 0;
+        uint32_t dark = 255;
+        uint32_t bright = 0;
+        for (size_t i = 0; i < count; i++) {
+            if (((before[i] ^ after[i]) & kRgb) == 0)
+                continue;
+            changed++;
+            dark = std::min(dark, before[i] >> 8 & 0xFF);
+            bright = std::max(bright, before[i] >> 8 & 0xFF);
+            for (size_t c = 0; c < low.size(); c++) {
+                const int of = 2 * static_cast<int>(after[i] >> 8 * c & 0xFF) - static_cast<int>(before[i] >> 8 * c & 0xFF);
+                low[c] = std::min(low[c], of);
+                high[c] = std::max(high[c], of);
+                sum[c] += of;
+                if (high[c] - low[c] > 16)
+                    return false;
+            }
+        }
+        if (changed == 0 || bright < dark + 16)
+            return false;
+        *colour = 0;
+        for (size_t c = 0; c < sum.size(); c++)
+            *colour |= static_cast<uint32_t>(std::clamp<int64_t>(sum[c] / changed, 0, 255)) << 8 * c;
+        return true;
+    }
+
+    // colour over ground, share of 255 of it.
+    uint32_t Mix(uint32_t ground, uint32_t colour, uint32_t share)
+    {
+        const uint32_t s = share + (share >> 7);
+        const uint32_t rb = ((ground & 0x00FF00FF) * (256 - s) + (colour & 0x00FF00FF) * s) >> 8;
+        const uint32_t g = ((ground & 0x0000FF00) * (256 - s) + (colour & 0x0000FF00) * s) >> 8;
+        return (rb & 0x00FF00FF) | (g & 0x0000FF00);
     }
 
     bool Empty(const RECT& r) { return r.right <= r.left || r.bottom <= r.top; }
@@ -140,7 +189,7 @@ void Layer::AddPainted(int frameW, int frameH, const RECT& rect, const std::vect
 
     const size_t fineRow = static_cast<size_t>(w) * f;
     for (size_t i = 0; i < count; i++) {
-        if (visible[i] != 1)
+        if (visible[i] != 1 && visible[i] != 3)
             continue;
         const size_t x = i % static_cast<size_t>(w);
         const size_t y = i / static_cast<size_t>(w);
@@ -155,8 +204,11 @@ void Layer::AddPainted(int frameW, int frameH, const RECT& rect, const std::vect
         // Finer pixels already there show behind this one.
         const bool behind = Behind(p, was);
         uint32_t* o = m_fine.data() + p * f * f;
-        for (size_t s = 0; s < f * f; s++)
-            o[s] = paint[s / f * fineRow + s % f].Over(behind ? o[s] : was);
+        for (size_t s = 0; s < f * f; s++) {
+            const uint32_t ground = behind ? o[s] : was;
+            const uint32_t whole = paint[s / f * fineRow + s % f].Over(ground);
+            o[s] = visible[i] == 3 ? Mix(ground, whole, 128) : whole;
+        }
         if (m_stamps[p] != m_stamp)
             m_touched.push_back(static_cast<uint32_t>(p));
         m_stamps[p] = m_stamp;
@@ -177,12 +229,15 @@ void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint
     const size_t cell = f * f;
     Fit(frameW, frameH);
 
+    uint32_t tint = 0;
+    const bool tinted = IsTint(before, after, count, &tint);
     std::vector<uint32_t> keys(count);
     for (size_t i = 0; i < count; i++) {
         const uint32_t was = before[i] & kRgb;
         const uint32_t is = after[i] & kRgb;
-        keys[i] = was == is ? 0u : IsShadow(was, is) ? kShadow
-                                                     : kColour | is;
+        keys[i] = was == is ? 0u : tinted ? kTint
+            : IsShadow(was, is)           ? kShadow
+                                          : kColour | is;
     }
     std::vector<uint32_t> fine;
     Epx(keys, w, h, &fine);
@@ -210,7 +265,7 @@ void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint
             // Finer pixels already there show behind this one.
             const bool behind = Behind(p, was);
             // One flat colour is what the frame already shows.
-            if (uniform && (keys[i] != kShadow || !behind)) {
+            if (uniform && ((keys[i] != kShadow && keys[i] != kTint) || !behind)) {
                 m_stamps[p] = 0;
                 continue;
             }
@@ -221,6 +276,7 @@ void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint
                     uint32_t& dst = o[sy * f + sx];
                     const uint32_t ground = behind ? dst : was;
                     dst = key == 0 ? ground : key == kShadow ? Half(ground)
+                        : key == kTint                       ? Blend(ground, tint)
                                                              : key & kRgb;
                 }
             }
@@ -228,6 +284,40 @@ void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint
             m_expected[p] = after[i] & kRgb;
             m_touched.push_back(static_cast<uint32_t>(p));
         }
+    }
+}
+
+void Layer::AddLine(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
+    const std::vector<uint8_t>& cover, uint32_t colour)
+{
+    const int w = rect.right - rect.left;
+    const int h = rect.bottom - rect.top;
+    if (w <= 0 || h <= 0 || rect.left < 0 || rect.top < 0 || rect.right > frameW || rect.bottom > frameH)
+        return;
+    const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    const size_t f = static_cast<size_t>(m_factor);
+    if (before.size() < count || after.size() < count || cover.size() < count * f * f)
+        return;
+    Fit(frameW, frameH);
+    const size_t fineRow = static_cast<size_t>(w) * f;
+    for (size_t i = 0; i < count; i++) {
+        const uint8_t* const share = cover.data() + i / static_cast<size_t>(w) * f * fineRow + i % static_cast<size_t>(w) * f;
+        const uint32_t was = before[i] & kRgb;
+        // A pixel only the engine's line is in shows what is behind it.
+        bool nothing = was == (after[i] & kRgb);
+        for (size_t s = 0; s < f * f && nothing; s++)
+            nothing = share[s / f * fineRow + s % f] == 0;
+        if (nothing)
+            continue;
+        const size_t p = (static_cast<size_t>(rect.top) + i / static_cast<size_t>(w)) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left) + i % static_cast<size_t>(w);
+        const bool behind = Behind(p, was);
+        uint32_t* const o = m_fine.data() + p * f * f;
+        for (size_t s = 0; s < f * f; s++)
+            o[s] = Mix(behind ? o[s] : was, colour, share[s / f * fineRow + s % f]);
+        if (m_stamps[p] != m_stamp)
+            m_touched.push_back(static_cast<uint32_t>(p));
+        m_stamps[p] = m_stamp;
+        m_expected[p] = after[i] & kRgb;
     }
 }
 
@@ -349,8 +439,28 @@ void Layer::AveragePainted(int w, int h, const std::vector<uint32_t>& before, st
     if (before.size() < count || after->size() < count || visible.size() < count || fine.size() < count)
         return;
     for (size_t i = 0; i < count; i++) {
-        if (visible[i] == 1)
-            (*after)[i] = fine[i].Over(before[i] & kRgb);
+        if (visible[i] == 1 || visible[i] == 3) {
+            const uint32_t ground = before[i] & kRgb;
+            const uint32_t whole = fine[i].Over(ground);
+            (*after)[i] = visible[i] == 3 ? Mix(ground, whole, 128) : whole;
+        }
+    }
+}
+
+void Layer::AverageLine(int factor, const std::vector<uint32_t>& before, std::vector<uint32_t>* after,
+    const std::vector<uint8_t>& cover, uint32_t colour, int w)
+{
+    const size_t f = static_cast<size_t>(factor);
+    const size_t across = static_cast<size_t>(w);
+    const size_t count = before.size();
+    if (f == 0 || across == 0 || after->size() < count || cover.size() < count * f * f)
+        return;
+    for (size_t i = 0; i < count; i++) {
+        const uint8_t* const share = cover.data() + (i / across * f * across + i % across) * f;
+        size_t sum = 0;
+        for (size_t s = 0; s < f * f; s++)
+            sum += share[s / f * across * f + s % f];
+        (*after)[i] = Mix(before[i] & kRgb, colour, static_cast<uint32_t>((sum + f * f / 2) / (f * f)));
     }
 }
 

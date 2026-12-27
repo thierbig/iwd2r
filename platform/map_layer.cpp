@@ -86,6 +86,15 @@ namespace {
             to[i] = Shaded(from[i], shades[i]);
     }
 
+    // FogSquare's.
+    std::unordered_map<uint64_t, std::vector<uint8_t>> g_fogSquares;
+
+    double Smooth(double low, double high, double at)
+    {
+        const double t = std::clamp((at - low) / (high - low), 0.0, 1.0);
+        return t * t * (3 - 2 * t);
+    }
+
     // Averages side x side blocks of n x n pixels of from.
     void Average(const std::vector<uint32_t>& from, int side, int n, std::vector<uint32_t>* out)
     {
@@ -129,6 +138,45 @@ namespace {
 
 }
 
+const std::vector<uint8_t>& FogSquare(int factor, uint16_t unexplored, uint16_t unseen)
+{
+    std::vector<uint8_t>& square = g_fogSquares[static_cast<uint64_t>(factor) << 32 | static_cast<uint32_t>(unexplored) << 16 | unseen];
+    if (!square.empty())
+        return square;
+    const size_t side = static_cast<size_t>(kFogSquare * factor);
+    square.resize(side * side);
+    // The corners' weights along one axis: a cubic B-spline, which has no
+    // crease where two squares meet and draws a row of steps as a line.
+    std::vector<std::array<double, 4>> weights(side);
+    for (size_t i = 0; i < side; i++) {
+        const double t = (static_cast<double>(i) + 0.5) / static_cast<double>(side);
+        const double u = 1 - t;
+        weights[i] = { u * u * u / 6, (4 - 6 * t * t + 3 * t * t * t) / 6, (4 - 6 * u * u + 3 * u * u * u) / 6, t * t * t / 6 };
+    }
+    const auto columns = [](uint16_t corners, const std::array<double, 4>& down) {
+        std::array<double, 4> sums {};
+        for (size_t i = 0; i < 16; i++)
+            sums[i % 4] += (corners >> i & 1) != 0 ? down[i / 4] : 0;
+        return sums;
+    };
+    const auto along = [](const std::array<double, 4>& sums, const std::array<double, 4>& across) {
+        return sums[0] * across[0] + sums[1] * across[1] + sums[2] * across[2] + sums[3] * across[3];
+    };
+    for (size_t y = 0; y < side; y++) {
+        const std::array<double, 4> never = columns(unexplored, weights[y]);
+        const std::array<double, 4> now = columns(unseen, weights[y]);
+        for (size_t x = 0; x < side; x++) {
+            // Whole at the least a corner can have that ends a square of dark
+            // ones, as the engine draws no ground in those; about as deep into
+            // the light as the dots of FOGOWAR.BAM.
+            const double black = Smooth(0.48, 0.69, along(never, weights[x]));
+            const double grey = Smooth(0.41, 0.8, along(now, weights[x])) / 2;
+            square[y * side + x] = static_cast<uint8_t>(std::lround((1 - (1 - black) * (1 - grey)) * 255));
+        }
+    }
+    return square;
+}
+
 void Layer::SetFactor(int factor)
 {
     m_factor = factor;
@@ -142,6 +190,9 @@ void Layer::BeginFrame(int frameW, int frameH, const Light& light)
 {
     Clear();
     m_frame++;
+    m_helds = 0;
+    if (g_fogSquares.size() > 2048)
+        g_fogSquares.clear();
     if (!(m_light == light)) {
         for (auto& [tile, lit] : m_lit) {
             lit.drawn.clear();
@@ -212,7 +263,7 @@ Layer::Lit* Layer::Entry(const uint32_t* drawn, std::shared_ptr<const area_pack:
     return &lit;
 }
 
-void Layer::Lay(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, uint32_t* frame, int pitchPixels)
+void Layer::Lay(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, uint32_t* frame, int pitchPixels, const Fog* fog)
 {
     const int side = area_pack::kTile;
     const RECT rect = Cut({ x, y, x + side, y + side }, clip);
@@ -228,12 +279,26 @@ void Layer::Lay(int x, int y, const RECT& clip, const uint32_t* drawn, std::shar
         const uint32_t* const want = lit->drawn.data() + at;
         const uint32_t* const from = averaged.data() + at;
         uint32_t* const have = frame + static_cast<ptrdiff_t>(fy) * pitchPixels + rect.left;
+        if (fog != nullptr) {
+            const LONG row = fy - y;
+            for (size_t i = 0; i < count; i++) {
+                const LONG column = rect.left - x + static_cast<LONG>(i);
+                const size_t q = static_cast<size_t>(row / kFogSquare * 2 + column / kFogSquare);
+                if (!fog->dots[q]) {
+                    have[i] = !fog->black[q] && (have[i] & kRgb) == want[i] ? from[i] & kRgb : have[i];
+                    continue;
+                }
+                const std::vector<uint8_t>& shade = FogSquare(1, fog->unexplored[q], fog->unseen[q]);
+                have[i] = Darker(from[i] & kRgb, shade[static_cast<size_t>(row % kFogSquare * kFogSquare + column % kFogSquare)]);
+            }
+            continue;
+        }
         for (size_t i = 0; i < count; i++)
             have[i] = (have[i] & kRgb) == want[i] ? from[i] & kRgb : have[i];
     }
 }
 
-void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, const uint32_t* frame, int pitchPixels)
+void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, const uint32_t* frame, int pitchPixels, const Fog* fog)
 {
     const int side = area_pack::kTile;
     const RECT whole = { 0, 0, m_w, m_h };
@@ -243,7 +308,20 @@ void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shar
     Lit* const lit = Entry(drawn, std::move(tile));
     if (lit == nullptr)
         return;
-    Cell cell { x, y, rect, lit, {} };
+    Cell cell;
+    cell.x = x;
+    cell.y = y;
+    cell.rect = rect;
+    cell.lit = lit;
+    if (fog != nullptr) {
+        cell.held = static_cast<int>(m_helds++);
+        if (m_held.size() < m_helds)
+            m_held.emplace_back(static_cast<size_t>(side) * static_cast<size_t>(side));
+        for (size_t q = 0; q < cell.fog.size(); q++) {
+            if (fog->dots[q])
+                cell.fog[q] = FogSquare(m_factor, fog->unexplored[q], fog->unseen[q]).data();
+        }
+    }
     const size_t count = static_cast<size_t>(rect.right - rect.left);
     const int first = static_cast<int>(rect.left) - x;
     const uint64_t all = Span(first, static_cast<int>(rect.right) - x);
@@ -251,7 +329,19 @@ void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shar
         const uint32_t* const have = frame + static_cast<ptrdiff_t>(fy) * pitchPixels + rect.left;
         const uint32_t* const want = lit->drawn.data() + static_cast<size_t>(fy - y) * static_cast<size_t>(side) + static_cast<size_t>(first);
         uint64_t left = all;
-        if (!Same(have, want, count)) {
+        if (fog != nullptr) {
+            uint32_t* const held = m_held[static_cast<size_t>(cell.held)].data() + static_cast<size_t>(fy - y) * static_cast<size_t>(side) + static_cast<size_t>(first);
+            for (size_t i = 0; i < count; i++)
+                held[i] = have[i] & kRgb;
+            for (int column = 0; column < 2; column++) {
+                if (fog->black[static_cast<size_t>((fy - y) / kFogSquare * 2 + column)])
+                    left &= ~Span(column * kFogSquare, (column + 1) * kFogSquare);
+            }
+            for (size_t i = 0; i < count; i++) {
+                if (held[i] != want[i] && cell.fog[static_cast<size_t>((fy - y) / kFogSquare * 2) + (static_cast<size_t>(first) + i) / static_cast<size_t>(kFogSquare)] == nullptr)
+                    left &= ~(uint64_t { 1 } << (static_cast<size_t>(first) + i));
+            }
+        } else if (!Same(have, want, count)) {
             for (size_t i = 0; i < count; i++) {
                 if ((have[i] & kRgb) != want[i])
                     left &= ~(uint64_t { 1 } << (static_cast<size_t>(first) + i));
@@ -308,9 +398,21 @@ bool Layer::Shows(const Cell& cell, LONG fx, LONG fy, uint32_t colour) const
     const size_t column = static_cast<size_t>(fx - cell.x);
     if ((cell.left[row] >> column & 1) == 0)
         return false;
-    const uint32_t want = cell.lit->drawn[row * static_cast<size_t>(area_pack::kTile) + column];
+    const uint32_t want = Held(cell)[row * static_cast<size_t>(area_pack::kTile) + column];
     const uint16_t* const shade = Shade(fx, fy, 1);
     return (shade != nullptr ? Shaded(want, *shade) : want) == colour;
+}
+
+void Layer::FogRow(const Cell& cell, size_t row, uint8_t* to) const
+{
+    const size_t square = static_cast<size_t>(kFogSquare) * static_cast<size_t>(m_factor);
+    for (size_t column = 0; column < 2; column++) {
+        const uint8_t* const from = cell.fog[row / square * 2 + column];
+        if (from != nullptr)
+            std::copy_n(from + row % square * square, square, to + column * square);
+        else
+            std::fill_n(to + column * square, square, uint8_t { 0 });
+    }
 }
 
 bool Layer::Under(int fx, int fy, uint32_t colour, uint32_t* fine) const
@@ -328,9 +430,14 @@ bool Layer::Under(int fx, int fy, uint32_t colour, uint32_t* fine) const
     const bool lit = !cell.lit->pixels.empty();
     const uint32_t* from = (lit ? cell.lit->pixels : cell.lit->tile->pixels).data() + static_cast<size_t>(fy - cell.y) * f * side + static_cast<size_t>(fx - cell.x) * f;
     const uint16_t* const shade = Shade(fx, fy, 1);
+    const int row = fy - cell.y;
+    const int column = fx - cell.x;
+    const uint8_t* const fog = cell.fog[static_cast<size_t>(row / kFogSquare * 2 + column / kFogSquare)];
     for (size_t sy = 0; sy < f; sy++) {
         for (size_t sx = 0; sx < f; sx++) {
-            const uint32_t rgb = lit ? from[sy * side + sx] & kRgb : m_light.On(from[sy * side + sx]);
+            uint32_t rgb = lit ? from[sy * side + sx] & kRgb : m_light.On(from[sy * side + sx]);
+            if (fog != nullptr)
+                rgb = Darker(rgb, fog[(static_cast<size_t>(row % kFogSquare) * f + sy) * (side / 2) + static_cast<size_t>(column % kFogSquare) * f + sx]);
             *fine++ = shade != nullptr ? Shaded(rgb, *shade) : rgb;
         }
     }
@@ -370,6 +477,8 @@ void Layer::DrawCell(const Cell& cell, const uint32_t* frame, int pitchPixels, c
     for (int i = 0; i < w && !pixel.empty(); i++)
         std::fill(pixel.begin() + (xs[static_cast<size_t>(i)] - xs.front()), pixel.begin() + (xs[static_cast<size_t>(i) + 1] - xs.front()), i);
 
+    std::vector<uint8_t> fog(cell.held < 0 ? 0 : side);
+
     // Runs of frame pixels that show the map.
     std::vector<std::pair<LONG, LONG>> runs;
     for (int row = 0; row < h; row++) {
@@ -396,8 +505,18 @@ void Layer::DrawCell(const Cell& cell, const uint32_t* frame, int pitchPixels, c
             const int sy = std::clamp(static_cast<int>((static_cast<float>(y) + 0.5f - y0) / p.sy * static_cast<float>(f)), 0, static_cast<int>(side) - 1);
             const uint32_t* const from = lit.data() + static_cast<size_t>(sy) * side;
             uint32_t* const to = out->pixels.data() + static_cast<size_t>(y) * static_cast<size_t>(out->width);
+            if (!fog.empty() && !runs.empty())
+                FogRow(cell, static_cast<size_t>(sy), fog.data());
             for (const auto& [left, right] : runs) {
                 const int* const column = columns.data() + (left - xs.front());
+                if (!fog.empty()) {
+                    for (LONG x = left; x < right; x++) {
+                        const size_t at = static_cast<size_t>(column[x - left]);
+                        const uint32_t rgb = Darker(from[at], fog[at]);
+                        to[x] = shade != nullptr ? Shaded(rgb, shade[pixel[static_cast<size_t>(x - xs.front())]]) : rgb;
+                    }
+                    continue;
+                }
                 if (shade != nullptr) {
                     for (LONG x = left; x < right; x++)
                         to[x] = Shaded(from[column[x - left]], shade[pixel[static_cast<size_t>(x - xs.front())]]);
@@ -465,6 +584,8 @@ void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixe
     std::array<uint32_t, area_pack::kTile> darker {};
     std::array<uint32_t, area_pack::kTile> shades {};
     std::vector<uint32_t> shadesWide(side);
+    std::vector<uint8_t> fog(static_cast<size_t>(area_pack::kTile) * static_cast<size_t>(m_factor));
+    std::vector<uint32_t> foggy(side * d);
     for (const Cell& cell : m_cells) {
         const RECT r = Cut(cell.rect, part);
         if (IsEmpty(r))
@@ -473,12 +594,23 @@ void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixe
         const size_t count = static_cast<size_t>(r.right - r.left);
         for (LONG y = r.top; y < r.bottom; y++) {
             const uint32_t* const have = pixels(r.left, y);
-            const uint32_t* const from = lit.data() + static_cast<size_t>(y - cell.y) * d * side + static_cast<size_t>(r.left - cell.x) * d;
+            const uint32_t* from = lit.data() + static_cast<size_t>(y - cell.y) * d * side + static_cast<size_t>(r.left - cell.x) * d;
+            if (cell.held >= 0) {
+                // One finer pixel's shade stands for those averaged with it.
+                const size_t n = static_cast<size_t>(m_factor) / d;
+                for (size_t sy = 0; sy < d; sy++) {
+                    FogRow(cell, (static_cast<size_t>(y - cell.y) * d + sy) * n + n / 2, fog.data());
+                    const size_t first = static_cast<size_t>(r.left - cell.x) * d;
+                    for (size_t i = 0; i < count * d; i++)
+                        foggy[sy * side + i] = Darker(from[sy * side + i], fog[(first + i) * n + n / 2]);
+                }
+                from = foggy.data();
+            }
             uint32_t* const to = at(r.left, y);
             // Nearly always the whole row is the map's.
             const uint64_t span = Span(static_cast<int>(r.left) - cell.x, static_cast<int>(r.right) - cell.x);
             const size_t row = static_cast<size_t>(y - cell.y);
-            const uint32_t* want = cell.lit->drawn.data() + row * static_cast<size_t>(area_pack::kTile) + static_cast<size_t>(r.left - cell.x);
+            const uint32_t* want = Held(cell) + row * static_cast<size_t>(area_pack::kTile) + static_cast<size_t>(r.left - cell.x);
             const uint16_t* const shade = Shade(r.left, y, count);
             if (shade != nullptr) {
                 std::copy_n(shade, count, shades.begin());

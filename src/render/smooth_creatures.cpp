@@ -234,7 +234,7 @@ bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* 
     if (visible.empty()) {
         return false;
     }
-    if (std::find(visible.begin(), visible.end(), uint8_t { 1 }) == visible.end()) {
+    if (std::none_of(visible.begin(), visible.end(), [](uint8_t v) { return v == 1 || v == 3; })) {
         return true;
     }
     const bool direct = platform::sprites::Direct();

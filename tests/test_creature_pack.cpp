@@ -210,6 +210,12 @@ TEST_CASE("creature pack: walls hide it, other colours are left alone", "[creatu
     // One pixel of four has something else in it, then two.
     REQUIRE(pack::Visible(coarse, before, { G, C, 0x00FF0000, C, C }, 5, 1) == std::vector<uint8_t> { 1, 1, 2, 1, 1 });
     REQUIRE(pack::Visible(coarse, before, { G, C, 0x00FF0000, 0x00FF0000, C }, 5, 1).empty());
+    // Every other pixel: a wall that the party shows through.
+    const std::vector<pack::Paint> square(16, pack::Paint { 0, 0xF000, 0xC000, 0x8000 });
+    const std::vector<uint8_t> seen = pack::Visible(square, std::vector<uint32_t>(16, G), { C, G, C, G, G, C, G, C, C, G, C, G, G, C, G, C }, 4, 4);
+    REQUIRE(seen.size() == 16);
+    CHECK(seen[5] == 3);
+    CHECK(seen[6] == 3);
     // A blank creature (MGENSC): nothing to show and nothing wrong, unless
     // something else was drawn with it.
     const std::vector<pack::Paint> blank(5);

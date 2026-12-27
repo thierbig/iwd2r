@@ -4,10 +4,11 @@
 #ifndef IWD2R_RENDER_HD_MAP_H_
 #define IWD2R_RENDER_HD_MAP_H_
 
+#include "CInfinity.h"
 #include "compat/win_types.h"
 
-class CInfTileSet;
 class CVidMode;
+class CVisibilityMap;
 
 namespace render::hd_map {
 
@@ -17,10 +18,12 @@ void SkipPass();
 // CInfinity::Render starts a frame.
 void BeginFrame();
 // CInfTileSet::Render put a tile with its corner at (x, y) of nSurface, seen
-// inside rDest.
-void Note(CInfTileSet& tiles, INT nSurface, INT nTile, INT x, INT y, const RECT& rDest);
-// All tiles are down and nothing stands on them yet.
-void EndTiles(CVidMode* pVidMode);
+// inside rDest, with the fog of tileCode in it. The fog's dither is shown as a
+// smooth shade, also over a tile that the pack does not have.
+void Note(CInfTileSet& tiles, INT nSurface, INT nTile, INT x, INT y, const RECT& rDest, const TILE_CODE& tileCode);
+// All tiles are down and nothing stands on them yet; map is what their fog
+// was made from.
+void EndTiles(CInfinity& view, CVidMode* pVidMode, CVisibilityMap& map);
 
 }
 

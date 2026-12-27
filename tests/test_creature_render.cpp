@@ -28,6 +28,7 @@
 #include "CVidPoly.h"
 #include "CWeather.h"
 #include "engine_world.h"
+#include "platform/sprite_layer.h"
 #include "render/world_zoom.h"
 #include "render_surfaces.h"
 
@@ -1840,4 +1841,63 @@ TEST_CASE("creature render: the pointer finds the same creature at every zoom", 
     g_pChitin->cVideo.m_pDirectDraw2->Release();
     g_pChitin->cVideo.m_pDirectDraw2 = pVideoBefore;
     pDirectDraw->Release();
+}
+
+// The smooth lines (render/world_lines.h) go into the finer layer; the frame
+// keeps the engine's own circles.
+TEST_CASE("creature render: the circles are smooth beside a frame that did not change", "[render][zoom][data]")
+{
+    namespace sprites = platform::sprites;
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CGameArea* pArea = world.pArea;
+    CInfinity* pInfinity = pArea->GetInfinity();
+    AreaScope scope(pArea);
+    REQUIRE(scope.Ok());
+    const CPoint pos = world.pCharacter->GetPos();
+    scope.CentreOn(pos);
+    const int nEllipse = 24;
+    const auto draw = [&] {
+        scope.RenderArea(pArea);
+        const render::world_zoom::Frame frame(pArea, scope.VidMode());
+        const CRect rScreen = scope.ToScreen(CRect(pos.x, pos.y, pos.x + 1, pos.y + 1));
+        scope.VidMode()->DrawEllipse(rScreen.TopLeft(), CSize(nEllipse, nEllipse * 3 / 4), pInfinity->rViewPort, RGB(0, 255, 0));
+        POINT aLine[] = { { rScreen.left - 30, rScreen.top - 40 }, { rScreen.left + 25, rScreen.top - 60 } };
+        CRect rClip(pInfinity->rViewPort);
+        scope.VidMode()->PolyLine(CVIDINF_SURFACE_BACK, rClip, aLine, 2, RGB(255, 255, 0), 3);
+        return scope.Back();
+    };
+    const std::vector<DWORD> off = draw();
+    sprites::Layer& layer = sprites::WorldLayer();
+    const int factorBefore = layer.Factor();
+    layer.SetFactor(2);
+    sprites::SetEnabled(true);
+    layer.BeginFrame();
+    const std::vector<DWORD> on = draw();
+    const int width = scope.Screen().right;
+    const int height = scope.Screen().bottom;
+    platform::text::Placement placement;
+    placement.frame = { 0, 0, width, height };
+    placement.sx = placement.sy = 2.0f;
+    placement.clip = { 0, 0, width * 2, height * 2 };
+    std::vector<uint32_t> pixels(on.begin(), on.end());
+    const bool shown = layer.Compose(pixels.data(), width, height, width, { placement }, width * 2, height * 2, nullptr, RECT {});
+    size_t halves = 0;
+    for (const uint32_t p : layer.Result().pixels) {
+        const uint32_t g = p >> 8 & 0xFF;
+        halves += p != 0 && g > 0x50 && g < 0xE0;
+    }
+    sprites::SetEnabled(false);
+    layer.BeginFrame();
+    layer.SetFactor(factorBefore);
+    CHECK(on == off);
+    CHECK(shown);
+    CHECK(halves > 50);
 }

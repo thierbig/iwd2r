@@ -415,7 +415,7 @@ BOOL CInfTileSet::Render(CVidMode* pVidMode, INT nSurface, INT nTile, INT nStenc
 
     // DEVIATION: HD Pack (an iwd2r option, off by default): the pack's maps
     // are laid over the presented image; the tile itself is drawn as before.
-    render::hd_map::Note(*this, nSurface, nTile, x, y, rDest);
+    render::hd_map::Note(*this, nSurface, nTile, x, y, rDest, tileCode);
     return RenderToSecondary(pSurface, nSurface, rDest, x, y, dwFlags, nColorKey);
 }
 
@@ -2868,7 +2868,7 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
     }
 
     // DEVIATION: HD Pack, as in CInfTileSet::Render: the ground is complete.
-    render::hd_map::EndTiles(pVidMode);
+    render::hd_map::EndTiles(*this, pVidMode, *pVisibilityMap);
 
     if (m_bScreenShake) {
         if (bWorldTimerActive

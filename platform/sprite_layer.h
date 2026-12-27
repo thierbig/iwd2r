@@ -50,6 +50,11 @@ public:
     // rect and which pixels may show it (creature_pack::Fine and Visible).
     void AddPainted(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
         const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine);
+    // A line the engine drew in one colour, as the smooth line it stands for:
+    // cover is that line's share of each finer pixel (smooth_line::Cover).
+    // before and after are as for Add.
+    void AddLine(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
+        const std::vector<uint8_t>& cover, uint32_t colour);
     // The pixels of area got darker, as map_layer::Layer::Darken.
     void Darken(const RECT& area, const uint8_t* amounts, int pitch);
     // Draws what still shows of the layer over the frame into an overlay of
@@ -71,6 +76,9 @@ public:
     static void Average(int factor, int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after);
     static void AveragePainted(int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after,
         const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine);
+    // The same for a line; cover is AddLine's, w pixels a row.
+    static void AverageLine(int factor, const std::vector<uint32_t>& before, std::vector<uint32_t>* after,
+        const std::vector<uint8_t>& cover, uint32_t colour, int w);
 
 private:
     void Fit(int frameW, int frameH);

@@ -556,6 +556,19 @@ std::vector<uint8_t> Visible(const std::vector<Paint>& coarse, const std::vector
         return std::vector<uint8_t>(count, 0);
     if (other * 4 > drawn)
         return {};
+    // The engine draws those behind a wall as every other pixel.
+    const std::vector<uint8_t> seen = out;
+    for (const size_t i : queue) {
+        const size_t w = static_cast<size_t>(width);
+        const size_t x = i % w;
+        if (x == 0 || x + 1 == w || i < w || i + w >= count)
+            continue;
+        const uint8_t opposite = seen[i] == 0 ? 1 : 0;
+        const auto is = [&seen](size_t at, uint8_t what) { return seen[at] == what ? 1 : 0; };
+        if (is(i - 1, opposite) + is(i + 1, opposite) + is(i - w, opposite) + is(i + w, opposite) >= 3
+            && is(i - w - 1, seen[i]) + is(i - w + 1, seen[i]) + is(i + w - 1, seen[i]) + is(i + w + 1, seen[i]) >= 2)
+            out[i] = 3;
+    }
     for (size_t at = 0; at < queue.size(); at++) {
         const size_t i = queue[at];
         const size_t x = i % static_cast<size_t>(width);
