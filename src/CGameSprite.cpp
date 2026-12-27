@@ -14228,6 +14228,9 @@ void CGameSprite::sub_71E240(CCreatureFileHeader& oldBaseStats, CDerivedStats& o
         AddSpecialAbility(SPIN246, FALSE);
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x71E4D2, "IEex_Core_Patch.lua:533", iwd2ee::OnFeatsTaken(this, &oldBaseStats, &oldDStats));
+#endif
     if (sub_763150(CGAMESPRITE_FEAT_STUNNING_FIST) == TRUE) {
         INT nLevel = m_derivedStats.GetClassMaskLevel(0xFFF);
 
@@ -34313,6 +34316,11 @@ BOOL CGameSprite::HasClassLevel(INT iClassType)
 // 0x762890
 void CGameSprite::SetFeatValue(UINT nFeatNumber, INT iFeatValue)
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x762890, "IEex_Core_State.lua:839", iwd2ee::SetFeatCount(this, nFeatNumber, iFeatValue))) {
+        return;
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 28756
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -34512,6 +34520,12 @@ void CGameSprite::SetFeatValue(UINT nFeatNumber, INT iFeatValue)
 // 0x762E20
 INT CGameSprite::GetFeatValue(UINT nFeatNumber)
 {
+#ifdef IWD2R_IWD2EE
+    INT nIwd2eeCount;
+    if (IWD2EE_SEAM_TEST(0x762E20, "IEex_Core_State.lua:878", iwd2ee::GetFeatCount(this, nFeatNumber, &nIwd2eeCount))) {
+        return nIwd2eeCount;
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 28968
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -34580,6 +34594,12 @@ INT CGameSprite::GetFeatValue(UINT nFeatNumber)
 // 0x7630A0
 INT CGameSprite::GetMaxFeatValue(UINT nFeatNumber)
 {
+#ifdef IWD2R_IWD2EE
+    INT nIwd2eeMax;
+    if (IWD2EE_SEAM_TEST(0x7630A0, "IEex_Core_State.lua:909", iwd2ee::GetFeatMaxPips(nFeatNumber, &nIwd2eeMax))) {
+        return nIwd2eeMax;
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 29126
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -34645,6 +34665,13 @@ INT CGameSprite::GetMaxFeatValue(UINT nFeatNumber)
 // 0x763150
 BOOL CGameSprite::sub_763150(UINT nFeatNumber)
 {
+#ifdef IWD2R_IWD2EE
+    // The exe reads IWD2EE's feats from 96 on behind m_feats' three dwords.
+    if (nFeatNumber >= 8 * sizeof(m_baseStats.m_feats)
+        && IWD2EE_SEAM_TEST(0x763156, "IEex_Core_State.lua:1030", nFeatNumber < iwd2ee::g_nFeats)) {
+        return GetFeatValue(nFeatNumber) != 0 && sub_763200(nFeatNumber, 0);
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 29278
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -34672,6 +34699,12 @@ BOOL CGameSprite::sub_763150(UINT nFeatNumber)
 // 0x763200
 BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
 {
+#ifdef IWD2R_IWD2EE
+    BOOL bIwd2eeMeets;
+    if (IWD2EE_SEAM_TEST(0x763200, "IEex_Core_State.lua:938", iwd2ee::MeetsFeatRequirements(this, nFeatNumber, a2, &bIwd2eeMeets))) {
+        return bIwd2eeMeets;
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 29333
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -34927,6 +34960,12 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
 // 0x763A40
 BOOL CGameSprite::sub_763A40(UINT nFeatNumber, INT a2)
 {
+#ifdef IWD2R_IWD2EE
+    BOOL bIwd2eeIncrementable;
+    if (IWD2EE_SEAM_TEST(0x763A40, "IEex_Core_State.lua:970", iwd2ee::FeatIncrementable(this, nFeatNumber, a2, &bIwd2eeIncrementable))) {
+        return bIwd2eeIncrementable;
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 29873
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -35911,6 +35950,23 @@ void CGameSprite::DisplayFeats(CUIControlTextDisplay* pText)
             // __LINE__: 29233
             UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
 
+#ifdef IWD2R_IWD2EE
+            // The jump lies behind the test of the feat's bit, which a feat
+            // with a rank has.
+            if (IWD2EE_SEAM_TEST(0x765D24, "IEex_Core_State.lua:1002", iwd2ee::FeatStringHasCount(nFeatNumber))) {
+                CBaldurEngine::UpdateText(pText,
+                    "%s: %d",
+                    (LPCSTR)CBaldurEngine::FetchString(ruleTables.GetFeatName(nFeatNumber)),
+                    nFeatRank);
+                continue;
+            }
+            if (IWD2EE_SEAM_TEST(0x765D24, "IEex_Core_State.lua:1002", iwd2ee::RulesOn())) {
+                CBaldurEngine::UpdateText(pText,
+                    "%s",
+                    (LPCSTR)CBaldurEngine::FetchString(ruleTables.GetFeatName(nFeatNumber)));
+                continue;
+            }
+#endif
             if ((m_baseStats.m_feats[nFeatNumber >> 5] & (1 << (nFeatNumber & 0x1F))) != 0) {
                 switch (nFeatNumber) {
                 case CGAMESPRITE_FEAT_ARMOR_PROF:

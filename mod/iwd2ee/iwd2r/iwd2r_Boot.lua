@@ -54,6 +54,19 @@ if iwd2r_state == "sync" then
 	})
 end
 
+-- What IEex_WriteDelayedPatches (IEex_Core_State.lua:756) does beside its
+-- machine code: the feats that B3FEAT gives are in the stats too.
+if iwd2r_state == "sync" then
+	IEex_RegisterLuaStat({
+		["init"] = "IEex_FeatStat_Init",
+		["reload"] = "IEex_FeatStat_Reload",
+		["copy"] = "IEex_FeatStat_Copy",
+	})
+end
+function iwd2r_NumFeats()
+	return IEex_NEW_FEATS_SIZE
+end
+
 -- The end of a creature's (or a copy's) stats: ieex/engine_rules.cpp. IEex
 -- leaves the entry for the next object at the same address.
 function iwd2r_OnDestructDerivedStats(stats)

@@ -32,6 +32,11 @@
 #include <cstring>
 
 #define FEAT_COUNT CGAMESPRITE_FEAT_NUMFEATS
+#ifdef IWD2R_IWD2EE
+// IEex_Core_State.lua:798 (0x5E4311, 0x5F89D5, 0x5DA2DE, 0x5E8AD7, 0x5F7156)
+INT CScreenCharacter::s_iwd2eeStoredFeats[::iwd2ee::MAX_FEATS];
+#define m_storedFeats s_iwd2eeStoredFeats
+#endif
 #define FEAT_SLOTS 9
 
 #define SKILL_COUNT CGAMESPRITE_SKILL_NUMSKILLS

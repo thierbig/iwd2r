@@ -584,6 +584,103 @@ void OnDeleteEffect(CGameEffect* pEffect)
     }
 }
 
+// -- feats
+
+UINT g_nFeats = 75;
+
+namespace {
+    // Asks the Lua; *pValue keeps what the patch answers after a Lua error.
+    // False: the engine's own function runs, for this one call when the Lua
+    // asked for it, or because no rules are on.
+    template <class T>
+    bool AskFeat(const char* name, std::initializer_list<Addr> args, CGameSprite* pSprite, bool bSprite, T* pValue)
+    {
+        if (t_originalFeat) {
+            t_originalFeat = false;
+            return false;
+        }
+        if (EngineRuntime() == nullptr || !RulesOn() || !AsyncReady() || (bSprite && pSprite == nullptr)) {
+            return false;
+        }
+        Addr value = static_cast<Addr>(*pValue);
+        Call(
+            kThisThread, name,
+            [&](Runtime& r, std::vector<Addr>& a) {
+                if (bSprite) {
+                    a.push_back(ViewOf(r, pSprite));
+                }
+                a.insert(a.end(), args);
+            },
+            &value);
+        *pValue = static_cast<T>(value);
+        return true;
+    }
+
+    bool FeatTaken(CGameSprite* pSprite, UINT nFeat)
+    {
+        static_assert(offsetof(CCreatureFileHeader, field_1C4) == offsetof(CCreatureFileHeader, m_feats) + 12,
+            "the feats' fourth dword");
+        const DWORD* pFeats = pSprite->m_baseStats.m_feats;
+        DWORD nBits = 0;
+        if (nFeat < 96) {
+            nBits = pFeats[nFeat / 32];
+        } else if (nFeat < MAX_FEATS) {
+            std::memcpy(&nBits, pSprite->m_baseStats.field_1C4, sizeof(nBits));
+        }
+        return (nBits >> (nFeat % 32) & 1) != 0;
+    }
+}
+
+bool SetFeatCount(CGameSprite* pSprite, UINT nFeat, INT nCount)
+{
+    INT nNone = 0;
+    return AskFeat("IEex_Extern_SetSpriteFeatCountHook", { nFeat, static_cast<Addr>(nCount) }, pSprite, true, &nNone);
+}
+
+bool GetFeatCount(CGameSprite* pSprite, UINT nFeat, INT* pCount)
+{
+    *pCount = 0;
+    if (!t_originalFeat && EngineRuntime() != nullptr && RulesOn() && AsyncReady() && !FeatTaken(pSprite, nFeat)) {
+        return true; // what the Lua's first lines answer; the engine asks often
+    }
+    return AskFeat("IEex_Extern_GetSpriteFeatCountHook", { nFeat }, pSprite, true, pCount);
+}
+
+bool GetFeatMaxPips(UINT nFeat, INT* pMax)
+{
+    *pMax = 1;
+    return AskFeat("IEex_Extern_GetFeatMaxPipsHook", { nFeat }, nullptr, false, pMax);
+}
+
+bool MeetsFeatRequirements(CGameSprite* pSprite, UINT nFeat, INT bUseBase, BOOL* pMeets)
+{
+    *pMeets = FALSE;
+    return AskFeat("IEex_Extern_GetSpriteMeetsFeatRequirementsHook", { nFeat, static_cast<Addr>(bUseBase) },
+        pSprite, true, pMeets);
+}
+
+bool FeatIncrementable(CGameSprite* pSprite, UINT nFeat, INT bCheckOnePip, BOOL* pIncrementable)
+{
+    *pIncrementable = FALSE;
+    return AskFeat("IEex_Extern_GetFeatIncrementableHook", { nFeat, static_cast<Addr>(bCheckOnePip) }, pSprite,
+        true, pIncrementable);
+}
+
+bool FeatStringHasCount(UINT nFeat)
+{
+    BOOL bHasCount = FALSE;
+    return AskFeat("IEex_Extern_GetFeatStringHasCountHook", { nFeat }, nullptr, false, &bHasCount) && bHasCount;
+}
+
+void OnFeatsTaken(CGameSprite* pSprite, CCreatureFileHeader* pOldBaseStats, CDerivedStats* pOldDerivedStats)
+{
+    Call(kAsync, "IEex_Extern_FeatHook", [&](Runtime& r, std::vector<Addr>& a) {
+        a.push_back(ViewOf(r, pSprite));
+        a.push_back(r.vas().view_of(pOldBaseStats));
+        a.push_back(r.vas().view_of(pOldDerivedStats));
+    });
+}
+
 // -- items
 
 bool CheckItemUsable(CGameSprite* pSprite, CItem* pItem, STRREF* pError, BOOL* pUsable)

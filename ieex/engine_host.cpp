@@ -49,6 +49,7 @@
 namespace iwd2ee {
 
 thread_local bool t_originalUsable = false;
+thread_local bool t_originalFeat = false;
 
 namespace {
 
@@ -86,33 +87,33 @@ namespace {
         "MECOPYS2", "MECOPYSP", "MECOUNTE", "MECRIT", "MECRITIM", "MECRWEAP",
         "MECSCORC", "MECURERM", "MEDAMPRC", "MEDAMSLV", "MEDARKNE", "MEDARKSP",
         "MEDEATYP", "MEDEFLEC", "MEDRAGPA", "MEDRAGPR", "MEEAFIEN", "MEENLARG",
-        "MEERASEW", "MEERUPT", "MEETHERE", "MEEXHIT", "MEFACE", "MEFEINT",
-        "MEFISTWP", "MEFOOLSM", "MEGARGOS", "MEGARGOY", "MEGHOSTW", "MEGLOBEF",
-        "MEGRAPPL", "MEGRVGLB", "MEHALFTH", "MEHARPYW", "MEHEALIN", "MEHFMDHP",
-        "MEHGTMOD", "MEHGTST", "MEHIDDEN", "MEHIDECR", "MEHIDEPS", "MEIMBUS2",
-        "MEIMPALA", "MEIMPTWF", "MEJUMPST", "MEKAERVA", "MEKEEPHP", "MEKENSE2",
-        "MEKENSEI", "MEKILLSP", "MEKITSPL", "MEKNOCKD", "MEKNOCKF", "MELIGROD",
-        "MELINESP", "MELINKST", "MEMARKCR", "MEMENDIN", "MEMETAGL", "MEMIRRIM",
-        "MEMODDUR", "MEMODFEA", "MEMODOFF", "MEMODSKL", "MEMODSTA", "MEMONKAN",
-        "MEMOONBL", "MEMOVSPL", "MENOINID", "MENOTEL", "MENOTHIN", "MENPCXP",
-        "MEOFFANI", "MEONCAST", "MEONHIT", "MEONSONG", "MEOP130", "MEOP16",
-        "MEOP40", "MEOP408", "MEOP415", "MEOP427", "MEOPCSPL", "MEPALSPL",
-        "MEPERFEC", "MEPICKP2", "MEPOLYBA", "MEPOLYBL", "MEPOLYMO", "MEPROJCS",
-        "MEPROJI2", "MEPROJIE", "MEPROJIM", "MEPROJIS", "MEPSTACK", "MEPSTAIR",
-        "MEQUIPLE", "MEQUIVNO", "MEQUIVPA", "MERACESP", "MERAGE", "MERAGEST",
-        "MERAISED", "MERAPREL", "MEREANIM", "MERECACT", "MERECALL", "MERECTSP",
-        "MEREMOPC", "MEREMSSE", "MEREND", "MEREPERM", "MEREPLIT", "MERESCON",
-        "MERESTOR", "MERESTRE", "MERNWEAP", "MEROTATE", "MESAFESP", "MESANCTI",
-        "MESANCTU", "MESETAPR", "MESETGLB", "MESHLDF2", "MESHLDFO", "MESIMUL2",
-        "MESIMULA", "MESKLPTC", "MESMITE", "MESMITEH", "MESOULBI", "MESPELL",
-        "MESPIN", "MESPLAP2", "MESPLATK", "MESPLOPP", "MESPLPR2", "MESPLPRT",
-        "MESPLSAV", "MESPLSE2", "MESPLSEQ", "MESPLSTS", "MESTATEI", "MESTATES",
-        "MESTATPR", "MESTATRO", "MESTATSC", "MESTATSP", "MESTEALE", "MESTOV1",
-        "MESUCREA", "MESUMCAS", "MESUMMOD", "MESVVTYP", "METELATO", "METELEBL",
-        "METELEFI", "METELMOA", "METELMOV", "METIMELG", "METIMETR", "METIRELE",
-        "METOUGHN", "METRANST", "METSTOPA", "METURNUN", "METWDEF2", "METWDEFE",
-        "MEUNSTUC", "MEWEPENC", "MEWEPFLG", "MEWHIRLA", "MEWINGBU", "MEWOFOR2",
-        "MEWOFORC", "MEWOFOST", "MEXPBALA"
+        "MEERASEW", "MEERUPT", "MEETHERE", "MEEXHIT", "MEFACE", "MEFEATSC",
+        "MEFEINT", "MEFISTWP", "MEFOOLSM", "MEGARGOS", "MEGARGOY", "MEGHOSTW",
+        "MEGLOBEF", "MEGRAPPL", "MEGRVGLB", "MEHALFTH", "MEHARPYW", "MEHEALIN",
+        "MEHFMDHP", "MEHGTMOD", "MEHGTST", "MEHIDDEN", "MEHIDECR", "MEHIDEPS",
+        "MEIMBUS2", "MEIMPALA", "MEIMPTWF", "MEJUMPST", "MEKAERVA", "MEKEEPHP",
+        "MEKENSE2", "MEKENSEI", "MEKILLSP", "MEKITSPL", "MEKNOCKD", "MEKNOCKF",
+        "MELIGROD", "MELINESP", "MELINKST", "MEMARKCR", "MEMENDIN", "MEMETAGL",
+        "MEMIRRIM", "MEMODDUR", "MEMODFEA", "MEMODOFF", "MEMODSKL", "MEMODSTA",
+        "MEMONKAN", "MEMOONBL", "MEMOVSPL", "MENOINID", "MENOTEL", "MENOTHIN",
+        "MENPCXP", "MEOFFANI", "MEONCAST", "MEONHIT", "MEONSONG", "MEOP130",
+        "MEOP16", "MEOP40", "MEOP408", "MEOP415", "MEOP427", "MEOPCSPL",
+        "MEPALSPL", "MEPERFEC", "MEPICKP2", "MEPOLYBA", "MEPOLYBL", "MEPOLYMO",
+        "MEPROJCS", "MEPROJI2", "MEPROJIE", "MEPROJIM", "MEPROJIS", "MEPSTACK",
+        "MEPSTAIR", "MEQUIPLE", "MEQUIVNO", "MEQUIVPA", "MERACESP", "MERAGE",
+        "MERAGEST", "MERAISED", "MERAPREL", "MEREANIM", "MERECACT", "MERECALL",
+        "MERECTSP", "MEREMOPC", "MEREMSSE", "MEREND", "MEREPERM", "MEREPLIT",
+        "MERESCON", "MERESTOR", "MERESTRE", "MERNWEAP", "MEROTATE", "MESAFESP",
+        "MESANCTI", "MESANCTU", "MESETAPR", "MESETGLB", "MESHLDF2", "MESHLDFO",
+        "MESIMUL2", "MESIMULA", "MESKLPTC", "MESMITE", "MESMITEH", "MESOULBI",
+        "MESPELL", "MESPIN", "MESPLAP2", "MESPLATK", "MESPLOPP", "MESPLPR2",
+        "MESPLPRT", "MESPLSAV", "MESPLSE2", "MESPLSEQ", "MESPLSTS", "MESTATEI",
+        "MESTATES", "MESTATPR", "MESTATRO", "MESTATSC", "MESTATSP", "MESTEALE",
+        "MESTOV1", "MESUCREA", "MESUMCAS", "MESUMMOD", "MESVVTYP", "METELATO",
+        "METELEBL", "METELEFI", "METELMOA", "METELMOV", "METIMELG", "METIMETR",
+        "METIRELE", "METOUGHN", "METRANST", "METSTOPA", "METURNUN", "METWDEF2",
+        "METWDEFE", "MEUNSTUC", "MEWEPENC", "MEWEPFLG", "MEWHIRLA", "MEWINGBU",
+        "MEWOFOR2", "MEWOFORC", "MEWOFOST", "MEXPBALA"
     };
 
     // ready, all or none (IWD2R_IWD2EE_OPCODES); none also stops the rules'
@@ -156,6 +157,31 @@ namespace {
             r.log().note("call-argument", what, "not the address of a live object of that class", r.site());
         }
         return p;
+    }
+
+    // Where the creature file keeps the ranks of a feat that has several
+    // (the switches of 0x762890 and 0x762E20); 0 for the others.
+    Addr FeatCountOffset(Addr feat)
+    {
+        static_assert(offsetof(CCreatureFileHeader, m_featBow) == 0x1D0 && offsetof(CCreatureFileHeader, m_featBastardSword) == 0x1E9,
+            "the feats' ranks");
+        static const std::map<Addr, Addr>& offsets = *new std::map<Addr, Addr> {
+            { CGAMESPRITE_FEAT_ARMOR_PROF, 0x1DF }, { CGAMESPRITE_FEAT_ARMORED_ARCANA, 0x1DD },
+            { CGAMESPRITE_FEAT_CLEAVE, 0x1DE }, { CGAMESPRITE_FEAT_EXOTIC_BASTARD, 0x1E9 },
+            { CGAMESPRITE_FEAT_EXTRA_RAGE, 0x1E5 }, { CGAMESPRITE_FEAT_EXTRA_SHAPESHIFTING, 0x1E6 },
+            { CGAMESPRITE_FEAT_EXTRA_SMITING, 0x1E7 }, { CGAMESPRITE_FEAT_EXTRA_TURNING, 0x1E8 },
+            { CGAMESPRITE_FEAT_MARTIAL_AXE, 0x1D3 }, { CGAMESPRITE_FEAT_MARTIAL_BOW, 0x1D0 },
+            { CGAMESPRITE_FEAT_MARTIAL_FLAIL, 0x1D5 }, { CGAMESPRITE_FEAT_MARTIAL_GREATSWORD, 0x1D9 },
+            { CGAMESPRITE_FEAT_MARTIAL_HAMMER, 0x1D7 }, { CGAMESPRITE_FEAT_MARTIAL_LARGESWORD, 0x1DA },
+            { CGAMESPRITE_FEAT_MARTIAL_POLEARM, 0x1D6 }, { CGAMESPRITE_FEAT_SIMPLE_CROSSBOW, 0x1D1 },
+            { CGAMESPRITE_FEAT_SIMPLE_MACE, 0x1D4 }, { CGAMESPRITE_FEAT_SIMPLE_MISSILE, 0x1D2 },
+            { CGAMESPRITE_FEAT_SIMPLE_QUARTERSTAFF, 0x1D8 }, { CGAMESPRITE_FEAT_SIMPLE_SMALLBLADE, 0x1DB },
+            { CGAMESPRITE_FEAT_SPELL_FOCUS_ENCHANTMENT, 0x1E0 }, { CGAMESPRITE_FEAT_SPELL_FOCUS_EVOCATION, 0x1E1 },
+            { CGAMESPRITE_FEAT_SPELL_FOCUS_NECROMANCY, 0x1E2 }, { CGAMESPRITE_FEAT_SPELL_FOCUS_TRANSMUTE, 0x1E3 },
+            { CGAMESPRITE_FEAT_SPELL_PENETRATION, 0x1E4 }, { CGAMESPRITE_FEAT_TOUGHNESS, 0x1DC }
+        };
+        auto it = offsets.find(feat);
+        return it == offsets.end() ? 0 : it->second;
     }
 
     CGameSprite* Sprite(Runtime& r, Addr a, const char* what)
@@ -543,20 +569,44 @@ namespace {
             const Addr nBit = r.vas().read32(ecx + 4);
             return pBits != nullptr && nBit < pBits->size() && pBits->test(nBit) ? 1u : 0u;
         });
+        // The engine's own feat functions, for the feats IWD2EE leaves alone.
         rt.bind_call(0x762E20, "CGameSprite::GetFeatValue", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
             // IEex_GetFeatCountFromBaseStats passes base stats - 0x5A4 as
-            // `this`, which is the creature when they are its own.
-            CGameSprite* pSprite = Sprite(r, ecx, "CGameSprite::GetFeatValue");
-            return pSprite == nullptr || Arg(a, 0) >= CGAMESPRITE_FEAT_NUMFEATS
-                ? 0
-                : static_cast<Addr>(pSprite->GetFeatValue(Arg(a, 0)));
+            // `this`: the creature, or the old stats of a level-up, which
+            // are in no creature. The function reads nothing but them.
+            const Addr feat = Arg(a, 0);
+            if (feat >= 75 || (r.vas().read32(ecx + 0x75C + feat / 32 * 4) >> (feat % 32) & 1) == 0) {
+                return 0;
+            }
+            const Addr offset = FeatCountOffset(feat);
+            return offset == 0 ? 1 : r.vas().read8(ecx + 0x5A4 + offset);
         });
         rt.bind_call(0x762890, "CGameSprite::SetFeatValue", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
             CGameSprite* pSprite = Sprite(r, ecx, "CGameSprite::SetFeatValue");
-            if (pSprite != nullptr && Arg(a, 0) < CGAMESPRITE_FEAT_NUMFEATS) {
-                pSprite->SetFeatValue(Arg(a, 0), static_cast<INT>(Arg(a, 1)));
+            const Addr feat = Arg(a, 0);
+            const INT count = static_cast<INT>(Arg(a, 1));
+            if (pSprite != nullptr && feat < 75) {
+                // IEex takes the assertions of the most ranks out
+                // (IEex_Core_State.lua:857): a weapon has up to five.
+                const Addr offset = FeatCountOffset(feat);
+                t_originalFeat = true;
+                pSprite->SetFeatValue(feat, offset == 0 || count < 2 ? count : 2);
+                t_originalFeat = false;
+                if (offset != 0) {
+                    r.vas().write8(ecx + 0x5A4 + offset, static_cast<std::uint8_t>(count));
+                }
             }
             return 0;
+        });
+        rt.bind_call(0x763200, "CGameSprite::MeetsFeatRequirements", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            CGameSprite* pSprite = Sprite(r, ecx, "CGameSprite::MeetsFeatRequirements");
+            if (pSprite == nullptr || Arg(a, 0) >= 75) {
+                return 0;
+            }
+            t_originalFeat = true;
+            const BOOL bMeets = pSprite->sub_763200(Arg(a, 0), static_cast<INT>(Arg(a, 1)));
+            t_originalFeat = false;
+            return bMeets ? 1 : 0;
         });
 
         // -- effects
@@ -822,6 +872,11 @@ void OnBeforeGameObject()
     // tells the bridge which thread is the sync one.
     g_runtime->call_global(0, "IEex_Extern_Stage0Startup", {});
     g_runtime->call_global(0, "IEex_Extern_Stage1Startup", {});
+    // What IEex_WriteDelayedPatches writes into the engine's loops.
+    std::vector<Addr> feats(1);
+    if (Mode() != "none" && g_runtime->call_global(0, "iwd2r_NumFeats", {}, &feats)) {
+        g_nFeats = std::max<UINT>(75, std::min<UINT>(feats[0], MAX_FEATS));
+    }
 }
 
 void OnInitDone()

@@ -23,6 +23,7 @@
 
 #include "BalDataTypes.h"
 
+class CCreatureFileHeader;
 class CDerivedStats;
 class CGameAIBase;
 class CGameEffect;
@@ -130,6 +131,22 @@ void OnAddEffectToProjectile(CProjectile* pProjectile, CGameEffect* pEffect);
 // address (the exe's memory stays readable).
 void OnRemoveEffect(POSITION pos);
 void OnDeleteEffect(CGameEffect* pEffect);
+
+// The number of feats: the engine's 75, or with IWD2EE's own behind them.
+// IEex writes it into every loop and check over the feats.
+extern UINT g_nFeats;
+constexpr UINT MAX_FEATS = 128; // the bits of four dwords
+// IEex's functions in place of the engine's; false: the engine's own runs.
+bool SetFeatCount(CGameSprite* pSprite, UINT nFeat, INT nCount);
+bool GetFeatCount(CGameSprite* pSprite, UINT nFeat, INT* pCount);
+bool GetFeatMaxPips(UINT nFeat, INT* pMax);
+bool MeetsFeatRequirements(CGameSprite* pSprite, UINT nFeat, INT bUseBase, BOOL* pMeets);
+bool FeatIncrementable(CGameSprite* pSprite, UINT nFeat, INT bCheckOnePip, BOOL* pIncrementable);
+// Whether the record screen writes the feat's count behind its name.
+bool FeatStringHasCount(UINT nFeat);
+// A creature came back from the character screen: the feats it took give
+// their spells.
+void OnFeatsTaken(CGameSprite* pSprite, CCreatureFileHeader* pOldBaseStats, CDerivedStats* pOldDerivedStats);
 
 bool CheckItemUsable(CGameSprite* pSprite, CItem* pItem, STRREF* pError, BOOL* pUsable);
 bool CheckSwapItem(CGameSprite* pSprite, CItem* pItem, STRREF* pError, BOOL* pResult, BOOL* pDone);

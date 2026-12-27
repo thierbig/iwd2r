@@ -5,6 +5,9 @@
 
 #include "C2DArray.h"
 #include "CBaldurEngine.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 #include "CGameAnimation.h"
 #include "CKeyInfo.h"
 #include "CUIControlButton.h"
@@ -257,6 +260,10 @@ public:
     /* 14A8 */ int field_14A8;
     /* 14AC */ SHORT m_nTopFeat;
     /* 14AE */ int field_14AE;
+#ifdef IWD2R_IWD2EE
+    // IEex's longer copy of m_storedFeats, which the .cpp uses instead.
+    static INT s_iwd2eeStoredFeats[::iwd2ee::MAX_FEATS];
+#endif
     /* 14B2 */ INT m_storedFeats[75];
     /* 15DE */ SHORT m_nTopSkill;
     /* 15E0 */ int field_15E0;

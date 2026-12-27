@@ -27,6 +27,7 @@ A case is a dict:
               values has the second ones
   lua         (expression, text): what a rule of the Lua's own remembers
   save, run   another save than SAVE; a name: its own run of the engine
+  clicks      lines of a scenario played between the call and the second dump
   same        True: nothing about the creature may change
   gone        effects that must have left
   absent      effects that must not be on it at the end
@@ -1462,7 +1463,67 @@ WALLS = [
                  (458759, 'm_baseStats.m_generalState'): lambda b, a, _:
                  b & 0x800 and not a & 0x800}),
 ]
+# The feats: IWD2EE's own (75 to 113) and the ranks it adds to the engine's.
+def add_feat(n, feat, before=(), **c):
+    """AddFeat, action 316: the engine asks the Lua whether the creature may
+    have the feat, and sets it."""
+    return dict(dict(fn='MEFEATSC', on=n, source=n, before=list(before),
+                     call="IEex_Eval('AddFeat(Myself,%d)', %s)" % (feat, who(n)),
+                     wait=30), **c)
+
+
+def ranks(n, feat, count):
+    return 'IEex_SetActorFeatCount(%s, %d, %d)' % (who(n), feat, count)
+
+
+def clicks(*at):
+    return ''.join('click %d %d\nwait %d\n' % x if len(x) == 3
+                   else 'key %s\nwait %d\n' % x for x in at)
+
+
+# Where IWD2EE keeps the ranks of its feats, from 75 on (creature + 0x78F).
+OWN_RANK = 'm_baseStats.field_1EA'
+FEATS = [
+    add_feat(0, 77, what='a feat of IWD2EE and its spell',
+             expect={'m_baseStats.m_feats[2]': '|8192', OWN_RANK + '[3]': '=1'},
+             effects=[{'m_effectID': 288, 'm_sourceRes': 'FE_77_1'}]),
+    add_feat(0, 108, what='a feat behind the third dword',
+             expect={'m_baseStats.field_1C4[1]': '|16',
+                     OWN_RANK + '[34]': '=1'}),
+    add_feat(0, 94, what='but not one for barbarians',
+             expect={'m_baseStats.m_feats[2]': 0}),
+    add_feat(3, 43, what='the fourth rank of a weapon', before=[ranks(3, 43, 3)],
+             expect={0x77E: '=4'}),
+    add_feat(3, 43, what='the fifth, which is the last',
+             before=[ranks(3, 43, 5)], expect={0x77E: '=5'}),
+    # IWD2EE's own: MEFEATSC writes the rank before the engine asks, and
+    # Dodge's rule then sees one rank and asks for what the second needs.
+    add_feat(4, 16, what='but Dodge is refused, its rank set too soon',
+             expect={'m_baseStats.m_feats[0]': 0,
+                     'm_baseStats.m_speech[49]': lambda b, a, _:
+                     a >> 16 & 255 == 1}),
+    # The record screen, Level Up, three levels of fighter, the skill points
+    # on Concentration, down the list of feats, one from each of three pages.
+    dict(fn='IEex_Extern_FeatHook', what='feats taken on the level-up screen',
+         on=0, source=0, run='levelup', call='nil', settle=30,
+         before=['IEex_WriteDword(%s + 0x5B4, 200000)' % cre(0),
+                 give(0, opcode=0)],
+         clicks=clicks(('R', 40), (713, 392, 60), (368, 211, 20),
+                       (713, 392, 40), *[(476, 207, 8)] * 3
+                       + [(713, 392, 40), (516, 230, 10)]
+                       + [(516, 390, 10)] * 7 + [(476, 358, 10)]
+                       + [(516, 390, 10)] * 2 + [(476, 321, 10)] * 2
+                       + [(516, 390, 10)] * 2 + [(476, 321, 10),
+                                                 (713, 392, 60), ('R', 60)]),
+         expect={OWN_RANK + '[3]': '=1', OWN_RANK + '[18]': '=1',
+                 OWN_RANK + '[34]': '=1',
+                 'm_derivedStats.m_nLevel': 3},
+         effects=[{'m_effectID': 288, 'm_sourceRes': 'FE_77_1'},
+                  {'m_effectID': 500, 'm_sourceRes': 'FE_92_1'}]),
+]
+
 CASES += ([dict(c, run='actions') for c in ACTIONS]
           + [dict({'save': TEMPLE, 'run': 'projectiles'}, **c) for c in MADE]
           + [dict({'save': TEMPLE, 'run': 'summons'}, **c) for c in SUMMONS]
-          + [dict({'save': TEMPLE, 'run': 'walls'}, **c) for c in WALLS])
+          + [dict({'save': TEMPLE, 'run': 'walls'}, **c) for c in WALLS]
+          + [dict({'save': TEMPLE, 'run': 'feats'}, **c) for c in FEATS])

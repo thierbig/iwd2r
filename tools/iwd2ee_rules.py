@@ -322,9 +322,10 @@ def play(args, table, save, cases):
                                         or not c.get('call') else c['call']))
         for e in [x for x, _ in c.get('lua', [])] + c.get('after', []):
             evals.append('a%d @async %s' % (i, e))
-        scenario += 'checkpoint s%d\nwait %d\ncheckpoint b%d\nwait %d\n' \
-            'checkpoint a%d\nwait %d\n' % (i, c.get('settle', 4), i,
-                                         c.get('wait', 12), i, c.get('rest', 70))
+        scenario += 'checkpoint s%d\nwait %d\ncheckpoint b%d\nwait %d\n%s' \
+            'checkpoint a%d\nwait %d\n' % (
+                i, c.get('settle', 4), i, c.get('wait', 12),
+                c.get('clicks', ''), i, c.get('rest', 70))
     scenario += 'quit\n'
     root = boot.make_root('iwd2ee-rules-', args.windows)
     out, lines, code = boot.start(save, args, root, scenario, evals,
