@@ -171,7 +171,7 @@ bool SafeEntryName(const std::string& name)
     return true;
 }
 
-Result Unpack(const UnpackRequest& request, const std::string& doing, Job& job)
+Result ReadZip(const UnpackRequest& request, const std::string& doing, Job& job, const std::function<Result(const std::string&, std::string&)>& visit)
 {
     job.Begin(doing, 0);
     const std::string name = ToUtf8(request.archive.filename());
@@ -206,20 +206,30 @@ Result Unpack(const UnpackRequest& request, const std::string& doing, Job& job)
         job.At(entry.name);
         if (!ReadEntry(file.get(), fileSize, entry, data))
             return { Code::Refused, name + " can't be unpacked: " + entry.name + " in it is damaged." };
+        if (const Result result = visit(entry.name, data); !result.Good())
+            return result;
+        job.Add(entry.size);
+    }
+    return {};
+}
+
+Result Unpack(const UnpackRequest& request, const std::string& doing, Job& job)
+{
+    return ReadZip(request, doing, job, [&](const std::string& name, std::string& data) -> Result {
         if (request.change)
-            request.change(entry.name, data);
-        const stdfs::path target = request.folder / FromUtf8(entry.name);
+            request.change(name, data);
+        const stdfs::path target = request.folder / FromUtf8(name);
+        std::error_code ec;
         stdfs::create_directories(target.parent_path(), ec);
         errno = 0;
-        FilePtr out = OpenFile(target, "wb");
+        const FilePtr out = OpenFile(target, "wb");
         if (!out || std::fwrite(data.data(), 1, data.size(), out.get()) != data.size() || std::fflush(out.get()) != 0) {
             if (errno == ENOSPC)
                 return { Code::NoSpace, "The disk is full. Make some room and start again." };
             return { Code::WriteFailed, "Can't write " + ToUtf8(target) + "." };
         }
-        job.Add(entry.size);
-    }
-    return {};
+        return {};
+    });
 }
 
 }

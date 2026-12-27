@@ -2,11 +2,13 @@
 
 #include "launcher/core/json.h"
 #include "launcher/core/process.h"
+#include "launcher/core/sha256.h"
 #include "launcher/core/unzip.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
+#include <map>
 #include <set>
 #include <thread>
 
@@ -147,16 +149,21 @@ namespace {
         return {};
     }
 
+    // The name of one of the mod's files, without the archive's top folder;
+    // empty for anything else.
+    std::string ModFile(const std::string& entry)
+    {
+        const std::string name = entry.substr(std::min(entry.find('/'), entry.size() - 1) + 1);
+        return name.compare(0, 7, "iwd2ee/") == 0 ? name : std::string();
+    }
+
     Result UnpackMod(const Iwd2eeSources& sources, const stdfs::path& downloads, const stdfs::path& folder, bool textsOnly, Job& job)
     {
         UnpackRequest unpack;
         unpack.archive = downloads / FromUtf8(sources.mod.file);
         unpack.folder = folder;
         unpack.choose = [&](const std::string& entry) {
-            const std::string start = sources.modFolder + "iwd2ee/";
-            if (entry.compare(0, start.size(), start) != 0)
-                return std::string();
-            const std::string name = entry.substr(sources.modFolder.size());
+            const std::string name = ModFile(entry);
             return !textsOnly || name == kInstaller || (StartsWithNoCase(name, "iwd2ee/tra/") && EndsWithNoCase(name, ".tra")) ? name : std::string();
         };
         unpack.change = PlainLines;
@@ -241,7 +248,7 @@ Iwd2eeSources PinnedSources()
     sources.mod.file = "IWD2EE-60de546.zip";
     sources.mod.size = 102845293;
     sources.mod.sha256 = "90f06b5efcb6b8a3f1ac5df5b628abee5295984d5c92292bb913eebdf176140a";
-    sources.modFolder = "IWD2EE-60de54611b249d3bcca3f6522ef9db5e7ec27339/";
+    sources.modContent = "0c8a1dc5748531c19b8f1482b7d67a317fa3cc7dcb38f656c102ba0518d0b7f3";
     sources.weidu.name = "WeiDU";
     sources.weidu.page = "github.com/WeiDUorg/weidu";
 #if defined(_WIN32)
@@ -307,7 +314,36 @@ Result FetchIwd2ee(const Iwd2eeSources& sources, const stdfs::path& downloads, S
     // The small one first: a missing connection shows at once either way.
     if (const Result result = Fetch(sources.weidu, downloads, system, job); !result.Good())
         return result;
-    return Fetch(sources.mod, downloads, system, job);
+    Download mod = sources.mod;
+    if (!sources.modContent.empty()) {
+        mod.sameContent = [&](const stdfs::path& file, Job& work) {
+            std::string hash;
+            return ModContent(file, work, hash).Good() && hash == sources.modContent;
+        };
+    }
+    return Fetch(mod, downloads, system, job);
+}
+
+Result ModContent(const stdfs::path& archive, Job& job, std::string& hash)
+{
+    UnpackRequest request;
+    request.archive = archive;
+    request.choose = ModFile;
+    std::map<std::string, std::string> files;
+    bool twice = false;
+    const Result result = ReadZip(request, "Checking what is in IWD2EE's archive", job, [&](const std::string& name, std::string& data) -> Result {
+        twice = !files.emplace(name, name + " " + std::to_string(data.size()) + " " + Sha256Of(data) + "\n").second || twice;
+        return {};
+    });
+    if (!result.Good())
+        return result;
+    if (twice)
+        return { Code::Refused, "The archive holds a file twice." };
+    Sha256 sum;
+    for (const auto& file : files)
+        sum.Add(file.second.data(), file.second.size());
+    hash = sum.Finish();
+    return {};
 }
 
 Result ReadPartNames(const Iwd2eeSources& sources, const stdfs::path& downloads, Job& job, std::vector<PartName>& names)

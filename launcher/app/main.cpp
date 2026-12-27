@@ -11,8 +11,16 @@
 #include "backends/imgui_impl_sdlrenderer3.h"
 #include "imgui.h"
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include "launcher/app/app.h"
 #include "launcher/app/theme.h"
+#include "launcher/core/handover.h"
 #include "launcher/core/launcher.h"
 #include "launcher/core/unattended.h"
 
@@ -61,6 +69,11 @@ void Frame(App& app, SDL_Renderer* renderer, float width, float height)
 
 int RunWindow(const std::string& folder)
 {
+    const std::filesystem::path root = folder.empty() ? launcher::ChosenRoot() : launcher::FromUtf8(folder);
+    if (const std::optional<launcher::NewerLauncher> newer = launcher::FindNewerLauncher(root, launcher::OurReleases())) {
+        if (launcher::HandOver(*newer, root))
+            return 0;
+    }
     SDL_SetAppMetadata("iwd2r launcher", launcher::OwnVersion().Text().c_str(), "io.github.thierbig.iwd2r.launcher");
     if (!SDL_Init(SDL_INIT_VIDEO))
         return Fail("No window can be opened");
@@ -95,7 +108,8 @@ int RunWindow(const std::string& folder)
     const std::unique_ptr<launcher::System> system = launcher::RealSystem();
     {
         App app(*system);
-        app.Start(folder.empty() ? launcher::ChosenRoot() : launcher::FromUtf8(folder), DesktopSize(), window);
+        app.Start(root, DesktopSize(), window);
+        bool works = false;
         bool open = true;
         bool hidden = false;
         // ImGui settles a frame or two after the last event.
@@ -149,6 +163,10 @@ int RunWindow(const std::string& folder)
             Frame(app, renderer, static_cast<float>(w), static_cast<float>(h));
             SDL_RenderPresent(renderer);
             frames = std::max(0, frames - 1);
+            if (!works) {
+                works = true;
+                launcher::LauncherWorks(root);
+            }
         }
     }
     ImGui_ImplSDLRenderer3_Shutdown();
@@ -181,7 +199,37 @@ void SomeGames(App& app)
     app.m_chosen = 0;
 }
 
-int DrawPictures(const std::string& folder, float scale)
+void NewVersion(App& app)
+{
+    app.m_updates = App::Updates::Ready;
+    app.m_release.version = *launcher::Version::Parse("1.0.4");
+    app.m_release.notes = { "Creatures no longer get stuck in the doors of Targos.", "The spell list remembers where you were.", "Saving is faster in long games." };
+}
+
+// Without a window nobody answers a message box.
+int FailQuietly(const std::string& what)
+{
+    std::fprintf(stderr, "iwd2r-launcher: %s\n", what.c_str());
+    return 1;
+}
+
+// A window program has no console on Windows, even when it was started from
+// one: what it prints is lost unless it goes to a file. This takes the
+// console of whoever started it.
+void UseConsole()
+{
+#ifdef _WIN32
+    const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (out != nullptr && out != INVALID_HANDLE_VALUE && GetFileType(out) != FILE_TYPE_UNKNOWN)
+        return;
+    if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+        std::freopen("CONOUT$", "w", stdout);
+        std::freopen("CONOUT$", "w", stderr);
+    }
+#endif
+}
+
+int DrawPictures(const std::string& where, float scale)
 {
     const Picture pictures[] = {
         { "1-looking", [](App& app) { app.m_page = App::Page::Looking; app.m_progress.doing = "Looking for Icewind Dale II"; } },
@@ -221,6 +269,15 @@ int DrawPictures(const std::string& folder, float scale)
         { "7-home-iwd2ee", [](App& app) { app.m_page = App::Page::Home; app.m_ready[0] = false; app.m_ready[1] = true; } },
         { "7-home-crash", [](App& app) { app.m_page = App::Page::Home; app.m_crashed = true; } },
         { "7-home-report", [](App& app) { app.m_page = App::Page::Home; app.m_report = "C:\\Users\\Player\\AppData\\Local\\iwd2r\\reports\\iwd2r-report-20261226-153000.txt"; } },
+        { "7-home-update", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; NewVersion(app); } },
+        { "7-home-update-crash", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; app.m_crashed = true; NewVersion(app); app.m_otherVersion = "1.0.2"; app.m_otherOlder = true; } },
+        { "7-home-current", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; app.m_updates = App::Updates::Current; app.m_otherVersion = "1.0.2"; app.m_otherOlder = true; } },
+        { "7-home-back", [](App& app) { app.m_page = App::Page::Home; app.m_updates = App::Updates::Current; app.m_otherVersion = "1.0.4"; } },
+        { "7-home-offline", [](App& app) { app.m_page = App::Page::Home; app.m_updates = App::Updates::Trouble; app.m_updateWords = "Couldn't look for a newer version (no connection)."; } },
+        { "12-updating", [](App& app) { app.m_page = App::Page::Updating; app.m_progress = { "Downloading version 1.0.4 from github.com/thierbig/iwd2r", "", 6100000, 14800000 }; } },
+        { "12-back", [](App& app) { app.m_page = App::Page::Switching; app.m_version = "1.0.4"; app.m_otherVersion = "1.0.3"; app.m_otherOlder = true; } },
+        { "12-back-saves", [](App& app) { app.m_page = App::Page::Switching; app.m_version = "1.0.4"; app.m_otherVersion = "1.0.3"; app.m_otherOlder = true; app.m_savesMayNotLoad = true; } },
+        { "8-settings-updates", [](App& app) { app.m_page = App::Page::Settings; app.m_updates = App::Updates::Current; } },
         { "8-settings", [](App& app) { app.m_page = App::Page::Settings; app.m_settings.pause = { { true, true, false, true, true, false, false, false, false, true } }; } },
         { "9-repairing", [](App& app) { app.m_page = App::Page::Repairing; app.m_progress = { "Checking every file", "Data/ANMchar.bif", 212000000, 1390000000 }; } },
         { "9-repaired", [](App& app) {
@@ -239,12 +296,19 @@ int DrawPictures(const std::string& folder, float scale)
     };
     const int width = static_cast<int>(1280 * scale);
     const int height = static_cast<int>(720 * scale);
+    // A relative folder counts from the folder this program was started in,
+    // which on Windows is often not the one the caller has in mind. So the
+    // whole path is used and printed.
     std::error_code ec;
-    std::filesystem::create_directories(launcher::FromUtf8(folder), ec);
+    const std::filesystem::path full = std::filesystem::absolute(launcher::FromUtf8(where), ec).lexically_normal();
+    if (!ec)
+        std::filesystem::create_directories(full, ec);
+    if (ec || !std::filesystem::is_directory(full, ec))
+        return FailQuietly("Can't make the folder " + launcher::ToUtf8(full.empty() ? launcher::FromUtf8(where) : full));
     SDL_Surface* surface = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
     SDL_Renderer* renderer = surface != nullptr ? SDL_CreateSoftwareRenderer(surface) : nullptr;
     if (renderer == nullptr)
-        return Fail("Nothing can be drawn");
+        return FailQuietly(std::string("Nothing can be drawn: ") + SDL_GetError());
     const std::unique_ptr<launcher::System> system = launcher::RealSystem();
     int result = 0;
     for (const Picture& picture : pictures) {
@@ -272,9 +336,9 @@ int DrawPictures(const std::string& folder, float scale)
             }
             SDL_RenderPresent(renderer);
         }
-        const std::string file = folder + "/" + picture.name + ".png";
-        if (!SDL_SavePNG(surface, file.c_str()))
-            result = Fail(file.c_str());
+        const std::string file = launcher::ToUtf8(full / (std::string(picture.name) + ".png"));
+        if (!SDL_SavePNG(surface, file.c_str()) || !launcher::IsFile(launcher::FromUtf8(file)))
+            result = FailQuietly(file + ": " + SDL_GetError());
         else
             std::printf("%s\n", file.c_str());
         ImGui_ImplSDLRenderer3_Shutdown();
@@ -289,6 +353,8 @@ int DrawPictures(const std::string& folder, float scale)
 
 int main(int argc, char** argv)
 {
+    if (argc > 1 && std::strcmp(argv[1], "--folder") != 0)
+        UseConsole();
     if (argc == 3 && std::strcmp(argv[1], "--unattended") == 0)
         return launcher::RunUnattended(argv[2], *launcher::RealSystem());
     if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "--pictures") == 0)

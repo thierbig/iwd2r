@@ -17,7 +17,10 @@ namespace launcher {
 
 struct Iwd2eeSources {
     Download mod;
-    std::string modFolder; // what the names in its archive start with
+    // GitHub packs this archive itself and may do it differently one day. The
+    // files in it are pinned as well: ModContent of the known archive. Empty
+    // for "only the exact archive".
+    std::string modContent;
     Download weidu;
     std::string weiduProgram; // the program's name in its archive
 };
@@ -51,6 +54,11 @@ struct PartName {
     std::string name;
     std::string group; // the question a group answers
 };
+
+// The hash of the mod's files in an archive: SHA-256 over one line per file,
+// "name size sha256\n", sorted by name; the names without the archive's own
+// top folder. Packing doesn't change it. Only reads.
+Result ModContent(const stdfs::path& archive, Job& job, std::string& hash);
 
 // Fetches IWD2EE and WeiDU into downloads, unless they are there.
 Result FetchIwd2ee(const Iwd2eeSources& sources, const stdfs::path& downloads, System& system, Job& job);

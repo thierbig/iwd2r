@@ -22,6 +22,10 @@ struct UnpackRequest {
     std::function<void(const std::string& name, std::string& data)> change;
 };
 
+// Hands every chosen file to visit, content and all, without writing any.
+// The names are checked first, as for Unpack.
+Result ReadZip(const UnpackRequest& request, const std::string& doing, Job& job, const std::function<Result(const std::string& name, std::string& data)>& visit);
+
 // The job counts the unpacked bytes.
 Result Unpack(const UnpackRequest& request, const std::string& doing, Job& job);
 

@@ -144,6 +144,59 @@ void App::AfterOpen()
     } else {
         Look();
     }
+    LookForUpdate();
+}
+
+void App::LookForUpdate()
+{
+    m_looker.Finish();
+    m_updateWords.clear();
+    if (!m_launcher->HasReleases() || !m_settings.lookForUpdates) {
+        m_updates = m_launcher->HasReleases() ? Updates::Off : Updates::None;
+        return;
+    }
+    m_updates = Updates::Looking;
+    auto release = std::make_shared<Release>();
+    m_looker.Start([this, release](Job& job) { return m_launcher->LookForUpdate(job, *release); },
+        [this, release](const Result& result) {
+            m_updates = result.Good() ? Updates::Ready : result.code == Code::NoUpdate ? Updates::Current
+                                                                                       : Updates::Trouble;
+            m_updateWords = result.message;
+            m_release = *release;
+        });
+}
+
+void App::Update()
+{
+    m_looker.Finish();
+    m_message.clear();
+    m_notice.clear();
+    m_page = Page::Updating;
+    m_worker.Start([this](Job& job) { return m_launcher->Update(m_release, job); },
+        [this](const Result& result) {
+            if (result.Good()) {
+                m_notice = "Version " + m_release.version.Text() + " is in place. The launcher's new version takes over when you start it the next time.";
+                m_updates = Updates::Current;
+                m_updateWords.clear();
+            } else if (result.code != Code::Stopped) {
+                m_message = result.message;
+            }
+            GoHome();
+        });
+}
+
+void App::SwitchVersion()
+{
+    m_message.clear();
+    m_notice.clear();
+    m_worker.Start([this](Job& job) { return m_launcher->SwitchVersion(job); },
+        [this](const Result& result) {
+            GoHome();
+            if (result.Good())
+                m_notice = "Version " + m_version + " is played from now on.";
+            else
+                m_message = result.message;
+        });
 }
 
 void App::NoteState()
@@ -312,6 +365,10 @@ void App::GoHome()
     m_settings = m_launcher->CurrentSettings();
     const std::optional<InstalledVersion> version = m_launcher->PlayedVersion();
     m_version = version ? version->version.Text() : std::string();
+    const std::optional<InstalledVersion> other = m_launcher->OtherVersion();
+    m_otherVersion = other ? other->version.Text() : std::string();
+    m_otherOlder = version && other && other->version < version->version;
+    m_savesMayNotLoad = m_launcher->SavesMayNotLoad();
     m_page = Page::Home;
 }
 
@@ -328,6 +385,9 @@ void App::PlayGame(Game game)
             m_crashed = m_launcher->Last().crashed && !m_launcher->Last().seen;
             if (!result.Good() && !m_crashed)
                 m_message = result.message;
+            // A damaged version can be had again.
+            if (result.code == Code::Damaged)
+                LookForUpdate();
             // A window that comes back only to say "crashed" is worth it.
             m_quit = m_quitAfter && result.Good();
             m_quitAfter = false;
@@ -339,6 +399,7 @@ void App::Repair()
     m_message.clear();
     m_notice.clear();
     m_brokenIwd2ee = false;
+    m_brokenProgram = false;
     m_page = Page::Repairing;
     m_worker.Start(
         [this](Job& job) {
@@ -361,10 +422,18 @@ void App::Repair()
                     m_repair.lost.push_back(from + name);
                 m_brokenIwd2ee = m_brokenIwd2ee || (game == Game::Iwd2ee && result.code == Code::Damaged);
             }
-            return all;
+            const Result program = m_launcher->CheckProgram(job);
+            m_brokenProgram = program.code == Code::Damaged;
+            if (m_brokenProgram)
+                m_repair.lost.push_back("iwd2r " + m_version);
+            if (all.Good() && m_brokenProgram)
+                all = { Code::Damaged, program.message + " Get the newest version on the first page" + (m_otherVersion.empty() ? "." : ", or go back to " + m_otherVersion + ".") };
+            return program.code == Code::Stopped ? program : all;
         },
         [this](const Result& result) {
             m_repairResult = result;
+            if (m_brokenProgram)
+                LookForUpdate();
             if (result.code == Code::Stopped)
                 GoHome();
             else
@@ -382,6 +451,7 @@ void App::ChangeRoot(const std::string& folder)
         m_message = result.message;
         return;
     }
+    m_looker.Finish();
     m_launcher.reset();
     OpenRoot(root);
 }
@@ -389,6 +459,7 @@ void App::ChangeRoot(const std::string& folder)
 void App::Poll()
 {
     m_worker.Poll();
+    m_looker.Poll();
     std::vector<std::pair<std::string, bool>> answers;
     {
         const std::lock_guard<std::mutex> guard(m_inbox->mutex);
@@ -509,6 +580,12 @@ void App::Draw(float width, float height)
         break;
     case Page::Repaired:
         DrawRepaired();
+        break;
+    case Page::Updating:
+        DrawUpdating();
+        break;
+    case Page::Switching:
+        DrawSwitching();
         break;
     case Page::Running:
         DrawRunning();
@@ -1069,9 +1146,7 @@ void App::DrawHome()
         }
     }
     EndPanel();
-    BeginPanel("updates");
-    Say("Updates and the HD pack as a download come with the first release.");
-    EndPanel();
+    DrawUpdates();
     StartFooter(U(530));
     if (Button("Settings", WideButton())) {
         m_message.clear();
@@ -1085,6 +1160,82 @@ void App::DrawHome()
     ImGui::SameLine();
     if (Button("Quit", WideButton()))
         m_quit = true;
+}
+
+void App::DrawUpdates()
+{
+    BeginPanel("updates");
+    const char* const words[] = { "Updates and the HD pack as a download come with the first release.", "The look for updates is switched off in Settings.", "Looking for updates...", "Up to date.", "", "" };
+    ImGui::AlignTextToFramePadding();
+    if (m_updates == Updates::Trouble) {
+        Small(m_updateWords);
+    } else if (m_updates == Updates::Ready) {
+        ImGui::TextColored(kGood, "Version %s is ready.", m_release.version.Text().c_str());
+        ImGui::SameLine();
+        if (Button("Update", ImVec2(0, 0), Kind::Green))
+            Update();
+    } else {
+        ImGui::TextUnformatted(words[static_cast<size_t>(m_updates)]);
+    }
+    if (!m_otherVersion.empty()) {
+        if (m_updates != Updates::Trouble)
+            ImGui::SameLine();
+        if (Button((m_otherOlder ? "Go back to " + m_otherVersion : "Use " + m_otherVersion).c_str()))
+            m_page = Page::Switching;
+    }
+    if (m_updates == Updates::Ready) {
+        // Few lines: the page has no more room. The rest is on the page of
+        // the releases.
+        constexpr size_t kMost = 3;
+        for (size_t i = 0; i < std::min(kMost, m_release.notes.size()); ++i)
+            Small("- " + m_release.notes[i], kText);
+        if (Link("Everything that changed"))
+            OpenLink("https://" + (m_pictures ? OurReleases() : m_launcher->Releases()).page + "/releases");
+    }
+    EndPanel();
+}
+
+void App::DrawUpdating()
+{
+    BeginPage("Updating", nullptr, U(kFooter));
+    const Progress now = NowDoing();
+    Gap(40);
+    Say(now.doing + "...");
+    Bar(now.total == 0 ? -1.0f : static_cast<float>(static_cast<double>(now.done) / static_cast<double>(now.total)), U(26));
+    Small(now.total > 0 ? SizeText(now.done) + " of " + SizeText(now.total) : " ");
+    Gap(20);
+    Small("Your version stays until every file of the new one is checked. Your saves and settings aren't touched. Stopped now, the download goes on later where it was.");
+    StartFooter(U(170));
+    ImGui::BeginDisabled(m_worker.Stopping());
+    FocusIfNew();
+    if (Button(m_worker.Stopping() ? "Stopping..." : "Stop", WideButton()))
+        m_worker.Stop();
+    ImGui::EndDisabled();
+}
+
+void App::DrawSwitching()
+{
+    BeginPage((m_otherOlder ? "Back to " + m_otherVersion : "Version " + m_otherVersion).c_str(), nullptr, U(kFooter));
+    Gap(30);
+    if (m_savesMayNotLoad) {
+        BeginPanel("saves");
+        Say("Saves made with " + m_version + " may not load in " + m_otherVersion + ".", kBad);
+        Small("The way saves are written changed between the two. Older saves are fine, and none is changed or removed: all of them load again in " + m_version + ".");
+        EndPanel();
+        Gap(6);
+    }
+    Say("Play then starts " + m_otherVersion + ". Version " + m_version + " stays here too, so you can change again at any time.");
+    Gap(4);
+    Small("Your saves and settings stay as they are.");
+    StartFooter(U(350));
+    ImGui::BeginDisabled(m_worker.Running());
+    FocusIfNew();
+    if (Button("Cancel", WideButton()))
+        GoHome();
+    ImGui::SameLine();
+    if (Button(m_otherOlder ? "Go back" : "Use it", WideButton(), Kind::Green))
+        SwitchVersion();
+    ImGui::EndDisabled();
 }
 
 void App::DrawSettings()
@@ -1148,6 +1299,13 @@ void App::DrawSettings()
     FolderField("creatures", m_settings.creaturePack);
     Small("Smooth creatures, HD creatures and HD maps show when the world is near, on a screen of 1600 x 1200 or larger.");
     EndPanel();
+    if (m_updates != Updates::None) {
+        BeginPanel("look", column);
+        Heading("Updates");
+        ImGui::Checkbox("Look for a newer version at the start", &m_settings.lookForUpdates);
+        Small("The launcher then asks " + (m_pictures ? OurReleases() : m_launcher->Releases()).page + " and says nothing about you. It installs nothing by itself.");
+        EndPanel();
+    }
     ImGui::EndGroup();
 
     ImGui::SameLine(0, gap);
@@ -1190,9 +1348,12 @@ void App::DrawSettings()
     ImGui::SameLine();
     FocusIfNew();
     if (Button("Save", WideButton(), Kind::Green)) {
+        const bool look = m_settings.lookForUpdates;
         const Result result = m_launcher->SaveSettings(m_settings);
         m_message = result.message;
         if (result.Good()) {
+            if (look != (m_updates != Updates::Off))
+                LookForUpdate();
             m_notice = "Saved.";
             GoHome();
         }
@@ -1223,7 +1384,7 @@ void App::DrawRepaired()
     Gap(20);
     if (!m_repairResult.Good()) {
         Say(m_repairResult.message, kBad);
-        if (!m_repair.lost.empty() && !m_brokenIwd2ee)
+        if (m_repair.lost.size() > (m_brokenProgram ? 1u : 0u) && !m_brokenIwd2ee)
             Small("Put your original game back in order (install it again, or repair it in GOG Galaxy), then repair here once more.");
     } else if (m_repair.repaired.empty()) {
         Say("All " + std::to_string(m_repair.checked) + " files are as they should be.", kGood);

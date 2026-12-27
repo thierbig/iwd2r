@@ -33,6 +33,8 @@ public:
         Settings,
         Repairing,
         Repaired,
+        Updating,
+        Switching, // to the other version: asks first
         Running, // the game
         Closed }; // nothing works, only Quit
 
@@ -49,6 +51,14 @@ public:
     bool Hidden() const { return m_page == Page::Running; }
     // Something moves on the page, so it needs new frames without input.
     bool Moving() const { return m_worker.Running(); }
+
+    // What is known about newer versions.
+    enum class Updates { None, // there is no release yet
+        Off, // the player doesn't want the look
+        Looking,
+        Current,
+        Ready,
+        Trouble };
 
     struct Found {
         std::string folder;
@@ -79,9 +89,16 @@ public:
     std::string m_report; // the saved crash report
     bool m_crashed = false;
     std::string m_version;
+    Updates m_updates = Updates::None;
+    std::string m_updateWords; // the trouble with it, small print
+    Release m_release; // the one that is ready
+    std::string m_otherVersion; // the one to go back or forward to; empty for none
+    bool m_otherOlder = false;
+    bool m_savesMayNotLoad = false; // in that one
     RepairReport m_repair;
     Result m_repairResult;
     bool m_brokenIwd2ee = false; // only its installer can mend it
+    bool m_brokenProgram = false; // an update can
 
 private:
     void DrawLooking();
@@ -96,6 +113,9 @@ private:
     void DrawSettings();
     void DrawRepairing();
     void DrawRepaired();
+    void DrawUpdates();
+    void DrawUpdating();
+    void DrawSwitching();
     void DrawRunning();
     void DrawClosed();
 
@@ -107,6 +127,9 @@ private:
     void ChooseParts();
     void NoteState();
     void Repair();
+    void LookForUpdate();
+    void Update();
+    void SwitchVersion();
     void ChangeRoot(const std::string& folder);
     void OpenRoot(const stdfs::path& root);
     void AfterOpen();
@@ -120,6 +143,9 @@ private:
 
     System& m_system;
     std::unique_ptr<Launcher> m_launcher;
+    // Looks for a newer version while everything else goes on. After the
+    // launcher, which it uses.
+    Worker m_looker;
     ScreenSize m_desktop;
     SDL_Window* m_window = nullptr;
     Worker m_worker;

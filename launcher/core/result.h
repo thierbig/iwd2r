@@ -29,6 +29,8 @@ enum class Code {
     Refused, // a download that isn't the expected file; never used
     NoIwd2ee, // this iwd2r was built without IWD2EE
     InstallFailed, // IWD2EE's installer didn't do all it was asked
+    OldLauncher, // a release that needs a newer launcher
+    NoUpdate, // there is no newer version
     BadAnswers, // the answers file cannot be used
 };
 
