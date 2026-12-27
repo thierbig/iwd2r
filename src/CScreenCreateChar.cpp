@@ -28,6 +28,13 @@
 #define SKILL_SLOTS 10
 
 #define FEAT_COUNT 75
+#ifdef IWD2R_IWD2EE
+#undef FEAT_COUNT
+#define FEAT_COUNT CGAMESPRITE_FEAT_NUMFEATS
+// IEex_Core_State.lua:773 (0x60CD6C, 0x60E689, 0x623447)
+INT CScreenCreateChar::s_iwd2eeStoredFeats[::iwd2ee::MAX_FEATS];
+#define m_storedFeats s_iwd2eeStoredFeats
+#endif
 #define FEAT_SLOTS 10
 
 // 0x8539E0

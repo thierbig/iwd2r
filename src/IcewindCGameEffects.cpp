@@ -5103,6 +5103,9 @@ BOOL IcewindCGameEffectProjectile::ApplyEffect(CGameSprite* pSprite)
 
     // NOTE: Most types still decode to the instant fallback (see
     // DecodeProjectile 0x51EAF0).
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x56A7AC, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x56A7B1, pSource));
+#endif
     CProjectile* pProjectile = CProjectile::DecodeProjectile(static_cast<WORD>(m_dwFlags + 1), pSprite, 0);
 
     std::list<CGameEffect*> effects = IcewindMisc::GetSpellResrefEffects(pSource,

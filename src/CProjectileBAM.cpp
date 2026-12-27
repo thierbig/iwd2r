@@ -16,6 +16,9 @@
 
 #include <math.h>
 #include <new>
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // 0x52AD60
 CProjectileBAM::CProjectileBAM(CResRef resRef)
@@ -895,6 +898,9 @@ BOOL CProjectileExploding::AreaEffect(BOOLEAN bForce)
 
             bHit = TRUE;
 
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x52D6CD, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x52D6D2, nullptr, this));
+#endif
             CProjectile* pChild = DecodeProjectile(static_cast<WORD>(m_childProjectileType + 1), NULL, 0);
             pChild->m_nSpellLevel = m_nSpellLevel;
             pChild->m_sourceRes = m_sourceRes;
@@ -903,8 +909,11 @@ BOOL CProjectileExploding::AreaEffect(BOOLEAN bForce)
             for (POSITION posEffect = m_effectList.GetHeadPosition(); posEffect != NULL;) {
                 CGameEffect* pEffect = m_effectList.GetNext(posEffect);
                 CGameEffect* pCopy = pEffect->Copy();
-                pCopy->m_slotNum = pChild->m_projectileType;
+                pCopy->m_projectileType = pChild->m_projectileType;
 
+#ifdef IWD2R_IWD2EE
+                IWD2EE_SEAM(0x52D745, "IEex_Projectile_Patch.lua:85", iwd2ee::OnAddEffectToProjectile(pChild, pCopy));
+#endif
                 pChild->m_effectList.AddTail(pCopy);
             }
 
@@ -1671,6 +1680,9 @@ CProjectile84E030::CProjectile84E030(WORD nType, CResRef resRef, WORD nCount, WO
     }
 
     for (SHORT nIndex = 0; nIndex < static_cast<SHORT>(nCount); nIndex++) {
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x530AC3, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x530AC8));
+#endif
         CProjectile* pProjectile = DecodeProjectile(m_nType + 1, NULL, 0);
         if (nIndex != 0) {
             // Only the first one plays its fire sound.
@@ -1759,6 +1771,9 @@ void CProjectile84E030::Fire(CGameArea* pArea, LONG source, LONG target, CPoint 
         while (pos != NULL) {
             CGameEffect* pEffect = m_effectList.GetNext(pos)->Copy();
             pEffect->m_projectileType = pProjectile->m_projectileType;
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x530EEE, "IEex_Projectile_Patch.lua:85", iwd2ee::OnAddEffectToProjectile(pProjectile, pEffect));
+#endif
             pProjectile->m_effectList.AddTail(pEffect);
         }
 
@@ -2300,7 +2315,10 @@ void CProjectileFollowUp::Fire(CGameArea* pArea, LONG source, LONG target, CPoin
     POSITION pos = m_effectList.GetHeadPosition();
     while (pos != NULL) {
         CGameEffect* pCopy = m_effectList.GetNext(pos)->Copy();
-        pCopy->m_slotNum = m_nextProjectile->m_projectileType;
+        pCopy->m_projectileType = m_nextProjectile->m_projectileType;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x533F9E, "IEex_Projectile_Patch.lua:85", iwd2ee::OnAddEffectToProjectile(m_nextProjectile, pCopy));
+#endif
         m_nextProjectile->m_effectList.AddTail(pCopy);
     }
 
@@ -2418,7 +2436,7 @@ void CProjectileFollowUp::AIUpdate()
             POSITION pos = m_effectList.GetHeadPosition();
             while (pos != NULL) {
                 CGameEffect* pCopy = m_effectList.GetNext(pos)->Copy();
-                pCopy->m_slotNum = m_nextProjectile->m_projectileType;
+                pCopy->m_projectileType = m_nextProjectile->m_projectileType;
                 m_nextProjectile->m_effectList.AddTail(pCopy);
             }
 

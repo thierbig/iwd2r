@@ -23,11 +23,15 @@
 
 #include "BalDataTypes.h"
 
+class CCreatureFileHeader;
 class CDerivedStats;
+class CGameAIBase;
 class CGameEffect;
+class CGameObject;
 class CGameSprite;
 class CInfGame;
 class CItem;
+class CProjectile;
 
 namespace iwd2ee {
 
@@ -86,6 +90,63 @@ void OnDestructDerivedStats(CDerivedStats* pStats);
 
 bool BypassSummonLimit(CGameEffect* pEffect, CGameSprite* pSummoner);
 bool OnAddSummonToLimit(CGameEffect* pEffect, CGameSprite* pSummoner, CGameSprite* pSummoned);
+
+// The creature's m_curAction has its new action: IEex's action hooks see it
+// and may change it.
+void OnSetCurrAction(CGameSprite* pSprite);
+
+// IEex's hooks in CProjectile::DecodeProjectile learn who asked for the
+// projectile from the exe's stack: the return address and what the caller
+// keeps there. A caller says the same just before its call: nReturn is the
+// exe's return address; pOwner the object the Lua takes the caster from where
+// DecodeProjectile's own argument is not it, pParent the projectile that
+// makes this one.
+void ProjectileCaller(DWORD nReturn, CGameObject* pOwner = nullptr, CGameObject* pParent = nullptr);
+// One DecodeProjectile call; they nest (a barrage decodes its missiles).
+class ProjectileDecode {
+public:
+    ProjectileDecode() = default;
+    ~ProjectileDecode();
+    ProjectileDecode(const ProjectileDecode&) = delete;
+    ProjectileDecode& operator=(const ProjectileDecode&) = delete;
+    // At the function's entry; may change the type.
+    void Begin(WORD* pType, CGameAIBase* pBase);
+    // The projectile is made (nType: the type as Begin left it).
+    void End(CProjectile* pProjectile, WORD nType);
+
+private:
+    void Call(const char* sFunction, CProjectile* pProjectile, WORD* pType);
+
+    DWORD m_nReturn = 0;
+    WORD m_nAsked = 0;
+    CGameObject* m_pOwner = nullptr;
+    CGameObject* m_pParent = nullptr;
+    CGameAIBase* m_pBase = nullptr;
+    ProjectileDecode* m_pOuter = nullptr;
+    bool m_bBegun = false;
+};
+// An effect is about to join a projectile's list.
+void OnAddEffectToProjectile(CProjectile* pProjectile, CGameEffect* pEffect);
+// An effect leaves a list, or is deleted, while the Lua may still hold its
+// address (the exe's memory stays readable).
+void OnRemoveEffect(POSITION pos);
+void OnDeleteEffect(CGameEffect* pEffect);
+
+// The number of feats: the engine's 75, or with IWD2EE's own behind them.
+// IEex writes it into every loop and check over the feats.
+extern UINT g_nFeats;
+constexpr UINT MAX_FEATS = 128; // the bits of four dwords
+// IEex's functions in place of the engine's; false: the engine's own runs.
+bool SetFeatCount(CGameSprite* pSprite, UINT nFeat, INT nCount);
+bool GetFeatCount(CGameSprite* pSprite, UINT nFeat, INT* pCount);
+bool GetFeatMaxPips(UINT nFeat, INT* pMax);
+bool MeetsFeatRequirements(CGameSprite* pSprite, UINT nFeat, INT bUseBase, BOOL* pMeets);
+bool FeatIncrementable(CGameSprite* pSprite, UINT nFeat, INT bCheckOnePip, BOOL* pIncrementable);
+// Whether the record screen writes the feat's count behind its name.
+bool FeatStringHasCount(UINT nFeat);
+// A creature came back from the character screen: the feats it took give
+// their spells.
+void OnFeatsTaken(CGameSprite* pSprite, CCreatureFileHeader* pOldBaseStats, CDerivedStats* pOldDerivedStats);
 
 bool CheckItemUsable(CGameSprite* pSprite, CItem* pItem, STRREF* pError, BOOL* pUsable);
 bool CheckSwapItem(CGameSprite* pSprite, CItem* pItem, STRREF* pError, BOOL* pResult, BOOL* pDone);

@@ -377,11 +377,11 @@ TEST_CASE("character generation: every feat row's plus and minus buttons work", 
     for (INT nRow = 0; nRow < 10; nRow++) {
         // Scroll to where this row shows a feat the character can take.
         SHORT nTop;
-        for (nTop = 0; nTop + nRow < CGAMESPRITE_FEAT_NUMFEATS; nTop++) {
+        for (nTop = 0; nTop + nRow < static_cast<int>(CGAMESPRITE_FEAT_NUMFEATS); nTop++) {
             if (pSprite->sub_763A40(ruleTables.GetFeatId(nTop + nRow), 1))
                 break;
         }
-        if (nTop + nRow >= CGAMESPRITE_FEAT_NUMFEATS)
+        if (nTop + nRow >= static_cast<int>(CGAMESPRITE_FEAT_NUMFEATS))
             continue;
         CAPTURE(nRow, nTop);
         const DWORD nFeat = ruleTables.GetFeatId(nTop + nRow);

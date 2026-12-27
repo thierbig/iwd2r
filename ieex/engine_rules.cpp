@@ -21,6 +21,7 @@
 #include "CInfButtonArray.h"
 #include "CInfGame.h"
 #include "CItem.h"
+#include "CProjectile.h"
 #include "ieex/engine_host.h"
 
 namespace iwd2ee {
@@ -412,6 +413,272 @@ bool OnAddSummonToLimit(CGameEffect* pEffect, CGameSprite* pSummoner, CGameSprit
         },
         &uncounted);
     return uncounted != 0;
+}
+
+// -- actions
+
+void OnSetCurrAction(CGameSprite* pSprite)
+{
+    Call(kThisThread, "IEex_Extern_CGameSprite_SetCurrAction",
+        [&](Runtime& r, std::vector<Addr>& a) { a.push_back(ViewOf(r, pSprite) + 0x476); });
+}
+
+// -- projectiles
+
+namespace {
+
+    // The next DecodeProjectile call's caller, and the calls that are running,
+    // innermost first. Projectiles are made on the game thread only.
+    DWORD g_nCaller = 0;
+    CGameObject* g_pCallerOwner = nullptr;
+    CGameObject* g_pCallerParent = nullptr;
+    ProjectileDecode* g_pDecode = nullptr;
+
+    // Where the Lua looks for the caster and the parent projectile: offsets
+    // from DecodeProjectile's return address up the exe's stack, by who
+    // called it (IEex_DecodeProjectileSources in IEex_Projectile_State.lua).
+    struct CallerFrame {
+        DWORD nReturn;
+        Addr nOwner;
+        Addr nParent;
+    };
+    const CallerFrame kCallerFrames[] = {
+        { 0x56A7B1, 0x20, 0 }, // opcode 430: its local, the source's share
+        { 0x530AC8, 0x18, 0 }, // a barrage: ebp, the outer call's own argument
+        { 0x5702EB, 0xDC, 0x10 }, // an explosion: edi, the area projectile
+        { 0x52D6D2, 0, 0x14 }, // an exploding projectile: esi
+        { 0x57180D, 0x24, 0x1C }, // 0x5716B0: its local, the source's share; edi
+    };
+    const std::uint32_t kFrameSize = 0xE0;
+
+    // The object's own class (view_of follows a pointer's dynamic type).
+    Addr ViewOfObject(Runtime& r, CGameObject* pObject)
+    {
+        return pObject == nullptr ? 0 : r.vas().view_of(pObject);
+    }
+
+} // namespace
+
+void ProjectileCaller(DWORD nReturn, CGameObject* pOwner, CGameObject* pParent)
+{
+    if (Runtime::thread() == 2) {
+        g_nCaller = nReturn;
+        g_pCallerOwner = pOwner;
+        g_pCallerParent = pParent;
+    }
+}
+
+ProjectileDecode::~ProjectileDecode()
+{
+    if (m_bBegun) {
+        g_pDecode = m_pOuter;
+    }
+}
+
+void ProjectileDecode::Begin(WORD* pType, CGameAIBase* pBase)
+{
+    if (Runtime::thread() != 2) {
+        return;
+    }
+    m_nReturn = g_nCaller;
+    m_nAsked = *pType;
+    m_pOwner = g_pCallerOwner;
+    m_pParent = g_pCallerParent;
+    m_pBase = pBase;
+    m_pOuter = g_pDecode;
+    m_bBegun = true;
+    ProjectileCaller(0);
+    g_pDecode = this;
+
+    if (m_nReturn == 0x530AC8 && m_pOuter != nullptr) {
+        m_pOwner = m_pOuter->m_pBase;
+    }
+    if (m_nReturn == 0x5702EB) {
+        // The exe's stack holds, 0xDC bytes up in CScreenWorld's update, the
+        // party member it looked at last. Meant is the caster (the Lua's own
+        // comment there): the area projectile's source.
+        const LONG nSource = static_cast<CProjectile*>(m_pParent)->m_sourceId;
+        CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+        if (pArray->GetShare(nSource, CGameObjectArray::THREAD_ASYNCH, &m_pOwner, INFINITE) == CGameObjectArray::SUCCESS) {
+            pArray->ReleaseShare(nSource, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+        } else {
+            m_pOwner = nullptr;
+        }
+    }
+    Call("IEex_Extern_OnProjectileDecode", nullptr, pType);
+}
+
+void ProjectileDecode::End(CProjectile* pProjectile, WORD nType)
+{
+    if (m_bBegun && pProjectile != nullptr) {
+        Call("IEex_Extern_OnPostProjectileCreation", pProjectile, &nType);
+        NoteProjectile(pProjectile, m_nReturn, m_nAsked);
+    }
+}
+
+void ProjectileDecode::Call(const char* sFunction, CProjectile* pProjectile, WORD* pType)
+{
+    Addr frame = 0;
+    const bool ok = iwd2ee::Call(kAsync, sFunction, [&](Runtime& r, std::vector<Addr>& a) {
+        auto& v = r.vas();
+        frame = v.alloc(kFrameSize, RegionKind::Heap, "CProjectile::DecodeProjectile's stack");
+        v.write32(frame, m_nReturn);
+        v.write32(frame + 0x4, *pType);
+        v.write32(frame + 0x8, ViewOfObject(r, m_pBase));
+        for (const CallerFrame& f : kCallerFrames) {
+            if (f.nReturn == m_nReturn) {
+                if (f.nOwner != 0) {
+                    v.write32(frame + f.nOwner, ViewOfObject(r, m_pOwner));
+                }
+                if (f.nParent != 0) {
+                    v.write32(frame + f.nParent, ViewOfObject(r, m_pParent));
+                }
+            }
+        }
+        if (pProjectile != nullptr) {
+            // The Lua remembers a projectile's metamagic by its address.
+            a.push_back(ViewOfObject(r, pProjectile));
+            v.keep(a.back());
+        }
+        a.push_back(frame);
+    });
+    if (frame != 0) {
+        if (ok) {
+            *pType = static_cast<WORD>(EngineRuntime()->vas().read32(frame + 0x4));
+        }
+        EngineRuntime()->vas().free(frame);
+    }
+}
+
+void OnAddEffectToProjectile(CProjectile* pProjectile, CGameEffect* pEffect)
+{
+    if (Runtime::thread() != 2) {
+        return;
+    }
+    Addr frame = 0;
+    // The Lua may ask to keep the effect out; it never does (its one return
+    // is false), so there is no answer here.
+    Call(kAsync, "IEex_Extern_OnAddEffectToProjectile", [&](Runtime& r, std::vector<Addr>& a) {
+        frame = r.vas().alloc(0x8, RegionKind::Heap, "CPtrList::AddTail's stack");
+        r.vas().write32(frame + 0x4, r.vas().view_of(pEffect));
+        a.push_back(ViewOfObject(r, pProjectile) + 0x7E);
+        a.push_back(frame);
+    });
+    if (frame != 0) {
+        EngineRuntime()->vas().free(frame);
+    }
+    NoteProjectileEffect(pProjectile, pEffect);
+}
+
+void OnRemoveEffect(POSITION pos)
+{
+    if (EngineRuntime() != nullptr) {
+        EngineRuntime()->vas().object_gone(reinterpret_cast<const void*>(pos));
+    }
+}
+
+void OnDeleteEffect(CGameEffect* pEffect)
+{
+    if (EngineRuntime() != nullptr) {
+        EngineRuntime()->vas().object_gone(pEffect);
+    }
+}
+
+// -- feats
+
+UINT g_nFeats = 75;
+
+namespace {
+    // Asks the Lua; *pValue keeps what the patch answers after a Lua error.
+    // False: the engine's own function runs, for this one call when the Lua
+    // asked for it, or because no rules are on.
+    template <class T>
+    bool AskFeat(const char* name, std::initializer_list<Addr> args, CGameSprite* pSprite, bool bSprite, T* pValue)
+    {
+        if (t_originalFeat) {
+            t_originalFeat = false;
+            return false;
+        }
+        if (EngineRuntime() == nullptr || !RulesOn() || !AsyncReady() || (bSprite && pSprite == nullptr)) {
+            return false;
+        }
+        Addr value = static_cast<Addr>(*pValue);
+        Call(
+            kThisThread, name,
+            [&](Runtime& r, std::vector<Addr>& a) {
+                if (bSprite) {
+                    a.push_back(ViewOf(r, pSprite));
+                }
+                a.insert(a.end(), args);
+            },
+            &value);
+        *pValue = static_cast<T>(value);
+        return true;
+    }
+
+    bool FeatTaken(CGameSprite* pSprite, UINT nFeat)
+    {
+        static_assert(offsetof(CCreatureFileHeader, field_1C4) == offsetof(CCreatureFileHeader, m_feats) + 12,
+            "the feats' fourth dword");
+        const DWORD* pFeats = pSprite->m_baseStats.m_feats;
+        DWORD nBits = 0;
+        if (nFeat < 96) {
+            nBits = pFeats[nFeat / 32];
+        } else if (nFeat < MAX_FEATS) {
+            std::memcpy(&nBits, pSprite->m_baseStats.field_1C4, sizeof(nBits));
+        }
+        return (nBits >> (nFeat % 32) & 1) != 0;
+    }
+}
+
+bool SetFeatCount(CGameSprite* pSprite, UINT nFeat, INT nCount)
+{
+    INT nNone = 0;
+    return AskFeat("IEex_Extern_SetSpriteFeatCountHook", { nFeat, static_cast<Addr>(nCount) }, pSprite, true, &nNone);
+}
+
+bool GetFeatCount(CGameSprite* pSprite, UINT nFeat, INT* pCount)
+{
+    *pCount = 0;
+    if (!t_originalFeat && EngineRuntime() != nullptr && RulesOn() && AsyncReady() && !FeatTaken(pSprite, nFeat)) {
+        return true; // what the Lua's first lines answer; the engine asks often
+    }
+    return AskFeat("IEex_Extern_GetSpriteFeatCountHook", { nFeat }, pSprite, true, pCount);
+}
+
+bool GetFeatMaxPips(UINT nFeat, INT* pMax)
+{
+    *pMax = 1;
+    return AskFeat("IEex_Extern_GetFeatMaxPipsHook", { nFeat }, nullptr, false, pMax);
+}
+
+bool MeetsFeatRequirements(CGameSprite* pSprite, UINT nFeat, INT bUseBase, BOOL* pMeets)
+{
+    *pMeets = FALSE;
+    return AskFeat("IEex_Extern_GetSpriteMeetsFeatRequirementsHook", { nFeat, static_cast<Addr>(bUseBase) },
+        pSprite, true, pMeets);
+}
+
+bool FeatIncrementable(CGameSprite* pSprite, UINT nFeat, INT bCheckOnePip, BOOL* pIncrementable)
+{
+    *pIncrementable = FALSE;
+    return AskFeat("IEex_Extern_GetFeatIncrementableHook", { nFeat, static_cast<Addr>(bCheckOnePip) }, pSprite,
+        true, pIncrementable);
+}
+
+bool FeatStringHasCount(UINT nFeat)
+{
+    BOOL bHasCount = FALSE;
+    return AskFeat("IEex_Extern_GetFeatStringHasCountHook", { nFeat }, nullptr, false, &bHasCount) && bHasCount;
+}
+
+void OnFeatsTaken(CGameSprite* pSprite, CCreatureFileHeader* pOldBaseStats, CDerivedStats* pOldDerivedStats)
+{
+    Call(kAsync, "IEex_Extern_FeatHook", [&](Runtime& r, std::vector<Addr>& a) {
+        a.push_back(ViewOf(r, pSprite));
+        a.push_back(r.vas().view_of(pOldBaseStats));
+        a.push_back(r.vas().view_of(pOldDerivedStats));
+    });
 }
 
 // -- items
