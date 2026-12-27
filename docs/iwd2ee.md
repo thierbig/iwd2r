@@ -136,6 +136,8 @@ IWD2EE's installer writes one small Lua file per choice into the install. iwd2r 
 | `EX_FAVCL.LUA` | `0x7645AF` | the best class is the favoured one: `GetRacialFavoredClass` |
 | `EX_SKLPT.LUA` | `0x5E2152` | how many skill points may be kept for the next level: `CScreenCharacter`, the done button |
 
+And from `IEex_WEIDU.LUA`: with `ex_enable_druid_spontaneous_casting` a druid turns a memorized spell into the summoning spell of its level with Shift, as a cleric turns one into healing (`0x5915F4`, `0x7167BB`, `0x7167D9`, `0x716841`; the spells are in `SPONCAST.2DA`). Without any choice, temples raise elves (`0x67E7E2`).
+
 ### Switching a function on
 
 `tools/iwd2ee_rules.py` loads a save, puts one effect after another on the party, and compares the creatures before and after in the engine's own dump. The cases, one or more for each function in the list, are in `tools/iwd2ee_rule_cases.py`; its docstring describes them. A function goes into `kReadyFunctions` when its case is right with `--opcodes all`, and must stay right with `--opcodes ready`.
@@ -178,7 +180,16 @@ The key left of 1 opens and closes it too, as in IWD2EE. Another one is chosen i
 
 IEex lowers the creature's experience while the panel is up. Here the experience is never touched: the engine's own count of new levels is cut to the choice. Everything after it (hit points, saving throws, skill points, feats, spells) is the engine's own code, which counts level by level. A saved character is the same after three levels at once and after three times one, but for two rules of the original that look at the level-up as a whole: a point put into Intelligence counts for the skill points of every level it takes, and the Stunning Fist feat gives its use for the 4th, 8th and so on character level again when the next level-up starts from it.
 
-IWD2EE's other level-up features (spells learned by wizards, spells replaced by bards and sorcerers, `MESKLPTC`) are not part of this.
+### Spells and skill points of a level-up
+
+What the installer chose, there is no key of ours (`ieex/ui_learn.cpp`, the names are those in `IEex_WEIDU.LUA`):
+
+- Wizards learn spells (`ex_wizard_spell_learning_on_level_up`): after the level-up a panel offers every spell the wizard could write into the book, of all spell levels with a slot, two for each level taken (`ex_wizard_spells_learned_per_level_up`). Alignment and school are the scroll's; 24 spells a level are the most. Done waits until all are chosen, or nothing is left to choose.
+- Bards and sorcerers exchange spells (`ex_bard_...`, `ex_sorcerer_spell_replacement_on_level_up`): at the levels of the installer's progression a known spell can be given up for another one of its level. The spell levels are those the class had 6 or 4 levels ago. A click on a spell opens the list of the others, a click on an exchanged one takes it back. Nothing has to be exchanged. Uses of the day stay, and quick buttons go over to the new spell.
+- An effect `MESKLPTC` gives more or fewer skill points for each level of a class, never fewer than one a level (a human two).
+- A paladin or monk may take the class again after another one (`ex_disable_order_multiclass_restrictions`).
+
+Several levels at once count as many times. Different from IWD2EE: a quick button of an exchanged spell gets the new spell's name too, and Enter is Done. Esc does nothing in the panel, as there.
 
 ### Dialogs without waiting
 
