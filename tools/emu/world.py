@@ -1528,6 +1528,10 @@ class World:
             at = field_maps('CStore', self.pdb)[0] if self.side == 'ours' else {8: 8, 0xFC: 0xFC}
             self.fill(tag + '.type.count', 'DWORD', ecx + at[8], '&')
             self.fill(tag + '.rows.count', 'DWORD', ecx + at[0xFC], '&')
+            if sh.set.get(tag + '.loaded'):     # a store that really loaded (CStore::SetResRef): version "STORV9.0" + a temp-dir copy
+                self.store(ecx + at.get(0x124, 0x124), 4, 0x524F5453)      # "STOR"
+                self.store(ecx + at.get(0x124, 0x124) + 4, 4, 0x302E3956)  # "V9.0"
+                self.store(ecx + at.get(0x12C, 0x12C), 4, 1)
         if name == 'CStore::GetItem' and self.name(ecx) == 'stack' and self.name(raw[1]) == 'stack':
             at = field_maps('CItem', self.pdb)[0] if self.side == 'ours' else {o: o for o in range(0x24)}
             for o, t in ((0xC, 'CResRef'), (0x18, 'WORD'), (0x1A, 'WORD'), (0x1C, 'WORD'), (0x1E, 'WORD'), (0x20, 'DWORD')):
