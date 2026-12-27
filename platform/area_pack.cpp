@@ -10,12 +10,14 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <list>
 #include <map>
 #include <mutex>
 #include <thread>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 
 namespace platform::area_pack {
@@ -29,6 +31,9 @@ namespace {
     constexpr size_t kCacheBytes = 96u << 20;
 
     using Key = std::tuple<std::string, int, int>; // tile set, index, factor
+    struct KeyHash {
+        size_t operator()(const Key& key) const { return std::hash<std::string>()(std::get<0>(key)) ^ (static_cast<size_t>(std::get<1>(key)) * 8 + static_cast<size_t>(std::get<2>(key))) * 0x9E3779B1u; }
+    };
 
     struct Record {
         uint32_t offset = 0;
@@ -211,7 +216,7 @@ namespace {
 
     struct State {
         bool available = false;
-        std::map<Key, Entry> tiles;
+        std::unordered_map<Key, Entry, KeyHash> tiles;
         std::list<Key> used; // the most recent first
         size_t bytes = 0;
         std::deque<Key> missing; // this frame's

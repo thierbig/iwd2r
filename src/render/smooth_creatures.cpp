@@ -32,22 +32,25 @@ namespace {
     // Whether any cell was noted, a blank one too.
     bool g_noted = false;
 
+    // Buffers of the last Capture, for the next.
+    std::vector<uint32_t> g_before;
+    std::vector<uint32_t> g_after;
+    std::vector<uint8_t> g_visible;
+
     // The frame's palette indices, runs of the transparent index expanded.
     std::vector<uint8_t> Indices(const uint8_t* data, bool compressed, size_t count, uint8_t transparent)
     {
-        std::vector<uint8_t> out;
         if (!compressed) {
-            out.assign(data, data + count);
-            return out;
+            return std::vector<uint8_t>(data, data + count);
         }
-        out.reserve(count);
-        while (out.size() < count) {
+        std::vector<uint8_t> out(count, transparent);
+        for (size_t at = 0; at < count;) {
             const uint8_t index = *data++;
-            size_t n = 1;
             if (index == transparent) {
-                n = std::min<size_t>(static_cast<size_t>(*data++) + 1, count - out.size());
+                at += static_cast<size_t>(*data++) + 1;
+            } else {
+                out[at++] = index;
             }
-            out.insert(out.end(), n, index);
         }
         return out;
     }
@@ -186,6 +189,7 @@ Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nR
     }
 
     m_pBack = pBack;
+    m_before.swap(g_before);
     if (!Read(&m_before)) {
         m_pBack = nullptr;
     }
@@ -193,12 +197,17 @@ Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nR
 
 Capture::~Capture()
 {
-    std::vector<DWORD> after;
-    if (m_pBack == nullptr || !Read(&after)) {
+    Finish();
+    g_before.swap(m_before);
+}
+
+void Capture::Finish()
+{
+    std::vector<uint32_t>& after32 = g_after;
+    if (m_pBack == nullptr || !Read(&after32)) {
         return;
     }
-    const std::vector<uint32_t> before32(m_before.begin(), m_before.end());
-    std::vector<uint32_t> after32(after.begin(), after.end());
+    const std::vector<uint32_t>& before32 = m_before;
     const bool direct = platform::sprites::Direct();
     const bool painted = Paint(before32, &after32);
     pack::Count(painted);
@@ -231,46 +240,38 @@ bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* 
     // The rectangle in the FX surface, where a mirrored creature is unmirrored.
     const int left = m_mirrorX ? m_size.cx - (m_rect.right - m_left) : m_rect.left - m_left;
     const int top = m_mirrorY ? m_size.cy - (m_rect.bottom - m_top) : m_rect.top - m_top;
-    const auto mirror = [this](std::vector<pack::Paint>* paints, int width, int height) {
-        for (int y = 0; m_mirrorX && y < height; y++) {
-            std::reverse(paints->begin() + static_cast<ptrdiff_t>(y) * width, paints->begin() + static_cast<ptrdiff_t>(y + 1) * width);
-        }
-        for (int y = 0; m_mirrorY && y < height / 2; y++) {
-            std::swap_ranges(paints->begin() + static_cast<ptrdiff_t>(y) * width, paints->begin() + static_cast<ptrdiff_t>(y + 1) * width,
-                paints->begin() + static_cast<ptrdiff_t>(height - 1 - y) * width);
-        }
-    };
-
-    std::vector<pack::Paint> coarse;
+    pack::Painted& painted = pack::KeepPainted(m_cells, { left, top, w, h, m_mirrorX, m_mirrorY });
+    const pack::Paints* coarse = nullptr;
     {
         const times::Scope timed(times::Part::Coarse);
-        coarse = pack::Coarse(m_cells, left, top, w, h);
-        mirror(&coarse, w, h);
+        coarse = &painted.CoarseOnes();
     }
-    std::vector<uint8_t> visible;
+    bool shown = false;
     {
         const times::Scope timed(times::Part::Visible);
-        visible = pack::Visible(coarse, before, *after, w, h);
+        if (!pack::Judge(*coarse, before, *after, w, h, &g_visible, &shown)) {
+            return false;
+        }
     }
-    if (visible.empty()) {
-        return false;
-    }
-    if (std::none_of(visible.begin(), visible.end(), [](uint8_t v) { return v == 1 || v == 3; })) {
+    if (!shown) {
         return true;
     }
     const bool direct = platform::sprites::Direct();
     const int factor = direct ? 1 : layer.Factor();
-    std::vector<pack::Paint> fine;
+    const pack::Paints* fine = nullptr;
     {
         const times::Scope timed(times::Part::Fine);
-        fine = pack::Fine(m_cells, factor, left, top, w, h);
-        mirror(&fine, w * factor, h * factor);
+        fine = &painted.FineOnes(factor);
+    }
+    {
+        const times::Scope timed(times::Part::Visible);
+        pack::Spread(*coarse, *fine, factor, w, h, &g_visible);
     }
     const times::Scope timed(times::Part::Layer);
     if (direct) {
-        platform::sprites::Layer::AveragePainted(w, h, before, after, visible, fine);
+        platform::sprites::Layer::AveragePainted(w, h, before, after, g_visible, *coarse, *fine);
     } else {
-        layer.AddPainted(m_width, m_height, m_rect, before, *after, visible, fine);
+        layer.AddPainted(m_width, m_height, m_rect, before, *after, g_visible, *coarse, *fine);
     }
     return true;
 }
@@ -290,7 +291,7 @@ void Capture::Write(const std::vector<uint32_t>& pixels)
     m_pBack->Unlock(NULL);
 }
 
-bool Capture::Read(std::vector<DWORD>* pixels)
+bool Capture::Read(std::vector<uint32_t>* pixels)
 {
     const times::Scope timed(times::Part::Read);
     DDSURFACEDESC ddsd;

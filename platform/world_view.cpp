@@ -9,6 +9,7 @@
 
 #include "platform/frame_times.h"
 #include "platform/map_layer.h"
+#include "platform/pixel_rows.h"
 #include "platform/present.h"
 #include "platform/present_backend.h"
 #include "platform/sprite_layer.h"
@@ -201,12 +202,9 @@ namespace {
 
         if (over != nullptr && !over->empty && over->width == outW && over->height == outH) {
             for (LONG y = overDrawn.top; y < overDrawn.bottom; y++) {
-                const ptrdiff_t row = static_cast<ptrdiff_t>(y) * outW;
-                for (LONG x = overDrawn.left; x < overDrawn.right; x++) {
-                    const uint32_t t = over->pixels[static_cast<size_t>(row + x)];
-                    if (t != 0)
-                        g_over.pixels[static_cast<size_t>(row + x)] = text::Over(t, g_over.pixels[static_cast<size_t>(row + x)]);
-                }
+                const ptrdiff_t at = static_cast<ptrdiff_t>(y) * outW + overDrawn.left;
+                if (overDrawn.left < overDrawn.right)
+                    pixel_rows::LayOver(g_over.pixels.data() + at, over->pixels.data() + at, static_cast<size_t>(overDrawn.right - overDrawn.left));
             }
             Grow(&drawn, overDrawn);
         }

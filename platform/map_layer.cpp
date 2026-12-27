@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "platform/map_layer.h"
 
+#include "platform/pixel_rows.h"
 #include "platform/sprite_layer.h"
 
 #include <algorithm>
@@ -273,28 +274,28 @@ void Layer::Lay(int x, int y, const RECT& clip, const uint32_t* drawn, std::shar
     if (lit == nullptr)
         return;
     const std::vector<uint32_t>& averaged = Averaged(*lit, 1);
-    const size_t count = static_cast<size_t>(rect.right - rect.left);
+    std::array<const uint8_t*, 4> shades {};
+    for (size_t q = 0; fog != nullptr && q < shades.size(); q++) {
+        if (fog->dots[q])
+            shades[q] = FogSquare(1, fog->unexplored[q], fog->unseen[q]).data();
+    }
+    const LONG end = rect.right - x;
     for (LONG fy = rect.top; fy < rect.bottom; fy++) {
-        const size_t at = static_cast<size_t>(fy - y) * static_cast<size_t>(side) + static_cast<size_t>(rect.left - x);
-        const uint32_t* const want = lit->drawn.data() + at;
-        const uint32_t* const from = averaged.data() + at;
-        uint32_t* const have = frame + static_cast<ptrdiff_t>(fy) * pitchPixels + rect.left;
-        if (fog != nullptr) {
-            const LONG row = fy - y;
-            for (size_t i = 0; i < count; i++) {
-                const LONG column = rect.left - x + static_cast<LONG>(i);
-                const size_t q = static_cast<size_t>(row / kFogSquare * 2 + column / kFogSquare);
-                if (!fog->dots[q]) {
-                    have[i] = !fog->black[q] && (have[i] & kRgb) == want[i] ? from[i] & kRgb : have[i];
-                    continue;
-                }
-                const std::vector<uint8_t>& shade = FogSquare(1, fog->unexplored[q], fog->unseen[q]);
-                have[i] = Darker(from[i] & kRgb, shade[static_cast<size_t>(row % kFogSquare * kFogSquare + column % kFogSquare)]);
-            }
-            continue;
+        const LONG row = fy - y;
+        const uint32_t* const want = lit->drawn.data() + row * side;
+        const uint32_t* const from = averaged.data() + row * side;
+        uint32_t* const have = frame + static_cast<ptrdiff_t>(fy) * pitchPixels + x;
+        // By the squares of the fog, or all of it at once.
+        for (LONG column = rect.left - x; column < end;) {
+            const size_t q = static_cast<size_t>(row / kFogSquare * 2 + column / kFogSquare);
+            const LONG next = fog == nullptr ? end : std::min<LONG>((column / kFogSquare + 1) * kFogSquare, end);
+            const size_t count = static_cast<size_t>(next - column);
+            if (shades[q] != nullptr)
+                pixel_rows::Darken(have + column, from + column, shades[q] + row % kFogSquare * kFogSquare + column % kFogSquare, count);
+            else if (fog == nullptr || !fog->black[q])
+                pixel_rows::Take(have + column, want + column, from + column, count);
+            column = next;
         }
-        for (size_t i = 0; i < count; i++)
-            have[i] = (have[i] & kRgb) == want[i] ? from[i] & kRgb : have[i];
     }
 }
 

@@ -5,9 +5,9 @@
 #include <array>
 #include <cctype>
 #include <cstring>
-#include <map>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -60,11 +60,15 @@ namespace {
     COLORREF g_tint = 0;
     COLORREF g_add = 0;
     size_t g_plain = 0; // tiles made by PlainOf that are kept
-    std::map<std::pair<std::string, int>, std::shared_ptr<const Original>> g_originals;
+    using Name = std::pair<std::string, int>; // tile set, index
+    struct NameHash {
+        size_t operator()(const Name& name) const { return std::hash<std::string>()(name.first) ^ static_cast<size_t>(name.second) * 0x9E3779B1u; }
+    };
+    std::unordered_map<Name, std::shared_ptr<const Original>, NameHash> g_originals;
 
     std::shared_ptr<const Original> OriginalOf(const std::string& name, INT nTile, CResTile* pRes)
     {
-        const std::pair<std::string, int> key(name, nTile);
+        const Name key(name, nTile);
         const auto known = g_originals.find(key);
         if (known != g_originals.end()) {
             return known->second;

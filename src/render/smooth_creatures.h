@@ -29,16 +29,17 @@ public:
     Capture& operator=(const Capture&) = delete;
 
 private:
-    bool Read(std::vector<DWORD>* pixels);
+    bool Read(std::vector<uint32_t>* pixels);
 
     IDirectDrawSurface* m_pBack = nullptr;
     RECT m_rect {};
     int m_width = 0;
     int m_height = 0;
+    void Finish(); // the destructor's work
     bool Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* after);
     void Write(const std::vector<uint32_t>& pixels);
 
-    std::vector<DWORD> m_before;
+    std::vector<uint32_t> m_before;
     // The creature's cells from the pack, when every one was found there;
     // else it is smoothed from its own pixels.
     std::vector<platform::creature_pack::Cell> m_cells;

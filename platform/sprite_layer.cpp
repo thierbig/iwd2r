@@ -1,6 +1,8 @@
 #define NOMINMAX
 #include "platform/sprite_layer.h"
 
+#include "platform/pixel_rows.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -60,6 +62,22 @@ namespace {
     }
 
     bool Empty(const RECT& r) { return r.right <= r.left || r.bottom <= r.top; }
+
+    // The pixels of row y that a creature changed: those its original frames
+    // cover, which show the ground where the finer ones have nothing, and those
+    // the finer ones do. Beyond them the pixel is as it was.
+    creature_pack::Paints::Span Touched(const creature_pack::Paints& coarse, const creature_pack::Paints& fine, int factor, int y)
+    {
+        creature_pack::Paints::Span span = coarse.rows[static_cast<size_t>(y)];
+        for (int f = 0; f < factor; f++) {
+            const creature_pack::Paints::Span& one = fine.rows[static_cast<size_t>(y * factor + f)];
+            if (one.from >= one.to)
+                continue;
+            const creature_pack::Paints::Span pixels { one.from / factor, (one.to + factor - 1) / factor };
+            span = span.from >= span.to ? pixels : creature_pack::Paints::Span { std::min(span.from, pixels.from), std::max(span.to, pixels.to) };
+        }
+        return span;
+    }
 
     bool Inside(const RECT& r, LONG x, LONG y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
 
@@ -162,13 +180,35 @@ void Layer::AddPainted(int frameW, int frameH, const RECT& rect, const std::vect
         return;
     Fit(frameW, frameH);
 
-    const size_t fineRow = static_cast<size_t>(w) * f;
-    for (size_t i = 0; i < count; i++) {
+    for (int y = 0; y < h; y++)
+        AddPaintedRow(rect, y, 0, w, before.data(), after.data(), visible.data(), fine.data());
+}
+
+void Layer::AddPainted(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
+    const std::vector<uint8_t>& visible, const creature_pack::Paints& coarse, const creature_pack::Paints& fine)
+{
+    const int w = rect.right - rect.left;
+    const int h = rect.bottom - rect.top;
+    if (w <= 0 || h <= 0 || rect.left < 0 || rect.top < 0 || rect.right > frameW || rect.bottom > frameH)
+        return;
+    Fit(frameW, frameH);
+    for (int y = 0; y < h; y++) {
+        const creature_pack::Paints::Span span = Touched(coarse, fine, m_factor, y);
+        AddPaintedRow(rect, y, span.from, span.to, before.data(), after.data(), visible.data(), fine.at.data());
+    }
+}
+
+void Layer::AddPaintedRow(const RECT& rect, int row, int from, int to, const uint32_t* before, const uint32_t* after, const uint8_t* visible, const creature_pack::Paint* fine)
+{
+    const size_t f = static_cast<size_t>(m_factor);
+    const size_t w = static_cast<size_t>(rect.right - rect.left);
+    const size_t fineRow = w * f;
+    const size_t y = static_cast<size_t>(row);
+    for (size_t x = static_cast<size_t>(from); x < static_cast<size_t>(to); x++) {
+        const size_t i = y * w + x;
         if (visible[i] != 1 && visible[i] != 3)
             continue;
-        const size_t x = i % static_cast<size_t>(w);
-        const size_t y = i / static_cast<size_t>(w);
-        const creature_pack::Paint* paint = fine.data() + y * f * fineRow + x * f;
+        const creature_pack::Paint* paint = fine + y * f * fineRow + x * f;
         const uint32_t was = before[i] & kRgb;
         bool nothing = was == (after[i] & kRgb);
         for (size_t s = 0; s < f * f && nothing; s++)
@@ -446,12 +486,16 @@ void Layer::AveragePainted(int w, int h, const std::vector<uint32_t>& before, st
     const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
     if (before.size() < count || after->size() < count || visible.size() < count || fine.size() < count)
         return;
-    for (size_t i = 0; i < count; i++) {
-        if (visible[i] == 1 || visible[i] == 3) {
-            const uint32_t ground = before[i] & kRgb;
-            const uint32_t whole = fine[i].Over(ground);
-            (*after)[i] = visible[i] == 3 ? Mix(ground, whole, 128) : whole;
-        }
+    pixel_rows::PaintOver(fine.data(), before.data(), visible.data(), count, after->data());
+}
+
+void Layer::AveragePainted(int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after,
+    const std::vector<uint8_t>& visible, const creature_pack::Paints& coarse, const creature_pack::Paints& fine)
+{
+    for (int y = 0; y < h; y++) {
+        const creature_pack::Paints::Span span = Touched(coarse, fine, 1, y);
+        const size_t at = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(span.from);
+        pixel_rows::PaintOver(fine.at.data() + at, before.data() + at, visible.data() + at, static_cast<size_t>(span.to - span.from), after->data() + at);
     }
 }
 
@@ -463,12 +507,20 @@ void Layer::AverageLine(int factor, const std::vector<uint32_t>& before, std::ve
     const size_t count = before.size();
     if (f == 0 || across == 0 || after->size() < count || cover.size() < count * f * f)
         return;
-    for (size_t i = 0; i < count; i++) {
-        const uint8_t* const share = cover.data() + (i / across * f * across + i % across) * f;
-        size_t sum = 0;
-        for (size_t s = 0; s < f * f; s++)
-            sum += share[s / f * across * f + s % f];
-        (*after)[i] = Mix(before[i] & kRgb, colour, static_cast<uint32_t>((sum + f * f / 2) / (f * f)));
+    std::vector<uint32_t> sums(across);
+    for (size_t row = 0; row * across < count; row++) {
+        std::fill(sums.begin(), sums.end(), 0u);
+        for (size_t s = 0; s < f; s++) {
+            const uint8_t* const share = cover.data() + (row * f + s) * across * f;
+            for (size_t x = 0; x < across * f; x++)
+                sums[x / f] += share[x];
+        }
+        const size_t at = row * across;
+        for (size_t x = 0; x < std::min(across, count - at); x++) {
+            const uint32_t ground = before[at + x] & kRgb;
+            // Most of the rectangle is beside the line.
+            (*after)[at + x] = sums[x] == 0 ? ground : Mix(ground, colour, static_cast<uint32_t>((sums[x] + f * f / 2) / (f * f)));
+        }
     }
 }
 
@@ -497,11 +549,9 @@ bool Layer::Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixe
     if (text != nullptr && !text->empty && text->width == o.width && text->height == o.height) {
         for (LONG y = textDrawn.top; y < textDrawn.bottom; y++) {
             const size_t row = static_cast<size_t>(y) * static_cast<size_t>(o.width);
-            for (LONG x = textDrawn.left; x < textDrawn.right; x++) {
-                const uint32_t t = text->pixels[row + static_cast<size_t>(x)];
-                if (t != 0)
-                    o.pixels[row + static_cast<size_t>(x)] = text::Over(t, o.pixels[row + static_cast<size_t>(x)]);
-            }
+            const size_t at = row + static_cast<size_t>(textDrawn.left);
+            if (textDrawn.left < textDrawn.right)
+                pixel_rows::LayOver(o.pixels.data() + at, text->pixels.data() + at, static_cast<size_t>(textDrawn.right - textDrawn.left));
         }
         Grow(&drawn, textDrawn);
     }

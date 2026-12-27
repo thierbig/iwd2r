@@ -19,11 +19,11 @@
 
 #include "compat/win_types.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <mutex>
-#include <unordered_map>
 #include <vector>
 
 namespace platform::text {
@@ -91,8 +91,22 @@ public:
     uint32_t PresentCount() const;
 
 private:
+    // Calls what with the grid square of each part of box.
+    template <typename F>
+    void ForSquares(const RECT& box, F what);
+    // The live glyph with that serial.
+    Glyph* Find(uint32_t serial);
+    void Erase(Glyph& g);
+    void Tidy();
+
     mutable std::mutex m_mutex;
-    std::unordered_map<uint32_t, Glyph> m_glyphs; // by serial
+    // In the order of their serials; an erased one has the tag 0 until Tidy.
+    std::vector<Glyph> m_glyphs;
+    size_t m_erased = 0;
+    // The serials of the glyphs that reach into each square of the frame, so
+    // that a new one is compared with those near it: a long log holds
+    // thousands. Squares far apart may share a list.
+    std::array<std::vector<uint32_t>, 1024> m_squares;
     uint32_t m_serial = 0;
     uint32_t m_presents = 0;
 };

@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <string>
 
 namespace platform::text {
@@ -73,6 +74,38 @@ bool IsTag(uint8_t value)
     return value > 0x01 && value != 0xFF && value != 0x7F && value != 0x80;
 }
 
+template <typename F>
+void Layer::ForSquares(const RECT& box, F what)
+{
+    // Wider than high, as text is: 64 x 32 pixels.
+    for (LONG y = box.top >> 5; y <= (box.bottom - 1) >> 5; y++) {
+        for (LONG x = box.left >> 6; x <= (box.right - 1) >> 6; x++)
+            what(m_squares[static_cast<size_t>(y * 61 + x) % m_squares.size()]);
+    }
+}
+
+Glyph* Layer::Find(uint32_t serial)
+{
+    const auto it = std::lower_bound(m_glyphs.begin(), m_glyphs.end(), serial, [](const Glyph& g, uint32_t of) { return g.serial < of; });
+    return it != m_glyphs.end() && it->serial == serial && it->tag != 0 ? &*it : nullptr;
+}
+
+void Layer::Erase(Glyph& g)
+{
+    const uint32_t serial = g.serial;
+    ForSquares(g.box, [serial](std::vector<uint32_t>& square) { square.erase(std::remove(square.begin(), square.end(), serial), square.end()); });
+    g.tag = 0;
+    m_erased++;
+}
+
+void Layer::Tidy()
+{
+    if (m_erased * 4 <= m_glyphs.size())
+        return;
+    m_glyphs.erase(std::remove_if(m_glyphs.begin(), m_glyphs.end(), [](const Glyph& g) { return g.tag == 0; }), m_glyphs.end());
+    m_erased = 0;
+}
+
 uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
 {
     if (kept)
@@ -83,25 +116,26 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
     const bool eachFrame = (g.flags & kEachFrame) != 0;
     uint8_t there = 0;
     bool used[256] = {};
-    for (auto it = m_glyphs.begin(); it != m_glyphs.end();) {
-        const Glyph& e = it->second;
-        if (!Overlap(e.box, g.box)) {
-            ++it;
+    static thread_local std::vector<uint32_t> near;
+    near.clear();
+    ForSquares(g.box, [&](std::vector<uint32_t>& square) { near.insert(near.end(), square.begin(), square.end()); });
+    std::sort(near.begin(), near.end());
+    near.erase(std::unique(near.begin(), near.end()), near.end());
+    for (const uint32_t serial : near) {
+        Glyph& e = *Find(serial);
+        if (!Overlap(e.box, g.box))
             continue;
-        }
         if (eachFrame && there == 0 && Alike(e, g)) {
             there = e.tag;
-            ++it;
             continue;
         }
         if (!eachFrame && Contains(g.box, e.box)) {
-            it = m_glyphs.erase(it);
+            Erase(e);
             continue;
         }
         used[e.tag] = true;
         if (kept)
             kept->push_back(e);
-        ++it;
     }
     if (there != 0)
         return there;
@@ -117,7 +151,9 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
     added.tag = static_cast<uint8_t>(tag);
     added.serial = ++m_serial;
     added.seen = m_presents;
-    m_glyphs[added.serial] = added;
+    Tidy();
+    m_glyphs.push_back(added);
+    ForSquares(added.box, [&](std::vector<uint32_t>& square) { square.push_back(added.serial); });
     return added.tag;
 }
 
@@ -125,13 +161,15 @@ void Layer::Clear()
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     m_glyphs.clear();
+    m_erased = 0;
+    for (std::vector<uint32_t>& square : m_squares)
+        square.clear();
 }
 
 void Layer::Shade(const RECT& rect)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& entry : m_glyphs) {
-        Glyph& g = entry.second;
+    for (Glyph& g : m_glyphs) {
         if ((g.flags & kShaded) == 0 && Contains(rect, g.box)) {
             g.flags |= kShaded;
             g.colour = g.colour >> 1 & 0x7F7F7Fu;
@@ -143,19 +181,15 @@ void Layer::Shade(const RECT& rect)
 size_t Layer::Size() const
 {
     std::lock_guard<std::mutex> lock(m_mutex);
-    return m_glyphs.size();
+    return m_glyphs.size() - m_erased;
 }
 
 std::vector<Glyph> Layer::Glyphs() const
 {
+    std::lock_guard<std::mutex> lock(m_mutex);
     std::vector<Glyph> out;
-    {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        out.reserve(m_glyphs.size());
-        for (const auto& entry : m_glyphs)
-            out.push_back(entry.second);
-    }
-    std::sort(out.begin(), out.end(), [](const Glyph& a, const Glyph& b) { return a.serial < b.serial; });
+    out.reserve(m_glyphs.size() - m_erased);
+    std::copy_if(m_glyphs.begin(), m_glyphs.end(), std::back_inserter(out), [](const Glyph& g) { return g.tag != 0; });
     return out;
 }
 
@@ -164,26 +198,23 @@ void Layer::Presented(const std::vector<uint32_t>& visibleSerials)
     std::lock_guard<std::mutex> lock(m_mutex);
     m_presents++;
     for (uint32_t serial : visibleSerials) {
-        auto it = m_glyphs.find(serial);
-        if (it != m_glyphs.end())
-            it->second.seen = m_presents;
+        if (Glyph* const g = Find(serial))
+            g->seen = m_presents;
     }
-    for (auto it = m_glyphs.begin(); it != m_glyphs.end();) {
-        if ((it->second.flags & kEachFrame) != 0 && it->second.seen != m_presents)
-            it = m_glyphs.erase(it);
-        else
-            ++it;
+    for (Glyph& g : m_glyphs) {
+        if (g.tag != 0 && (g.flags & kEachFrame) != 0 && g.seen != m_presents)
+            Erase(g);
     }
-    if (m_glyphs.size() <= kSoftLimit)
-        return;
-    const bool hard = m_glyphs.size() > kHardLimit;
-    for (auto it = m_glyphs.begin(); it != m_glyphs.end();) {
-        const uint32_t age = m_presents - it->second.seen;
-        if (age > kForgetAfter || (hard && age > 0))
-            it = m_glyphs.erase(it);
-        else
-            ++it;
+    const size_t live = m_glyphs.size() - m_erased;
+    if (live > kSoftLimit) {
+        const bool hard = live > kHardLimit;
+        for (Glyph& g : m_glyphs) {
+            const uint32_t age = m_presents - g.seen;
+            if (g.tag != 0 && (age > kForgetAfter || (hard && age > 0)))
+                Erase(g);
+        }
     }
+    Tidy();
 }
 
 uint32_t Layer::PresentCount() const
