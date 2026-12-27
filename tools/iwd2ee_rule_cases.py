@@ -1773,7 +1773,14 @@ ORDERS = [
                's["castableCount"] end end end)()' % who(3), '10')]),
 ]
 
-CASES += ([dict(c, run='actions') for c in ACTIONS]
+# The spells of these cases hurt; a party of level 2 does not last through all.
+HEAL = ('(function() FULL = FULL or {} for i = 0, 5 do local s = '
+        'IEex_GetActorShare(IEex_GetActorIDPortrait(i)) FULL[i] = FULL[i] or '
+        'IEex_ReadSignedWord(s + 0x5C0, 0) IEex_WriteWord(s + 0x5C0, FULL[i]) '
+        'end end)()')
+
+CASES += ([dict(c, run='actions', before=[HEAL] + c.get('before', []))
+           for c in ACTIONS]
           + [dict({'save': TEMPLE, 'run': 'projectiles'}, **c) for c in MADE]
           + [dict({'save': TEMPLE, 'run': 'summons'}, **c) for c in SUMMONS]
           + [dict({'save': TEMPLE, 'run': 'walls'}, **c) for c in WALLS]
