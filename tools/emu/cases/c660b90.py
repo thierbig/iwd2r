@@ -1,9 +1,12 @@
 """0x660B90 CScreenSinglePlayer::OnKeyDown, in a made-up world (tools/emu/world.py).
 
-9 sets, found by the search in that module; they reach 28 of the 34
+11 sets, found by the search in that module; they reach 30 of the 34
 basic blocks of the original.
-No set reaches the assertion at 0x660BA2. No set reaches 0x660BD8
-(CUIManager::OnKeyDown), 0x660CA3, 0x660CB8.
+pgame-null (`chitin.m_pObjectGame: 0`) fires the pGame-NULL assertion
+at 0x660BA2 (push 0x210); engine-null (`chitin.pActiveEngine: 0`,
+chitin+0x3C4) reaches the NULL arm at 0x660CA3 (xor ecx,ecx).
+The rest are the dead `add esp,0x10` tails 0x660BB8/0x660C48 and the
+fall-through epilogue 0x660CB8.
 """
 import world
 
@@ -82,6 +85,8 @@ SETS = {
         'this.m_lPopupStack.count': 1,
         'this.field_45C': 3,
     }},
+    'pgame-null': {'seed': 44, 'set': {'chitin.m_pObjectGame': 0}},
+    'engine-null': {'seed': 45, 'set': {'chitin.pActiveEngine': 0}},
 }
 
 
