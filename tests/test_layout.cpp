@@ -357,15 +357,14 @@ TEST_CASE("the stone is one frame along the screen's edges", "[layout]")
     CHECK(of(p, 1393, 867) == from(2, 112, 33, 711));
     CHECK(of(p, 1394, 867) >> 20 == 5);
 
-    // A UI as high as the picture: bands only, one at 16:9 and three at 21:9.
+    // A UI as high as the picture: the bands' rim beside it, and slate beyond.
     p = Compose(art, 1067, 600, { 133, 0, 933, 600 });
-    CHECK(of(p, 0, 0) == from(1, 112, 0, 84));
+    CHECK(of(p, 99, 0) == from(1, 112, 78, 84));
     CHECK(of(p, 132, 599) == from(1, 112, 111, 683));
+    CHECK(of(p, 98, 300) != from(1, 112, 77, 384));
     CHECK(of(p, 933, 0) == from(2, 112, 0, 84));
-    CHECK(of(p, 1066, 599) == from(2, 112, 111, 683));
-    p = Compose(art, 1434, 600, { 317, 0, 1117, 600 });
-    CHECK(of(p, 106, 5) == from(1, 112, 0, 89));
-    CHECK(of(p, 316, 5) == from(1, 112, 110, 89)); // a little narrower: between two columns
+    CHECK(of(p, 966, 599) == from(2, 112, 33, 683));
+    CHECK(of(p, 967, 300) != from(2, 112, 34, 384));
 
     // Sizes with little or no room beside the UI, odd ones too.
     for (const auto& [w, h] : std::vector<std::pair<int, int>> { { 800, 600 }, { 1067, 600 }, { 1281, 721 }, { 1040, 800 }, { 1280, 1024 }, { 3440, 1440 }, { 7680, 4320 } }) {
@@ -375,6 +374,68 @@ TEST_CASE("the stone is one frame along the screen's edges", "[layout]")
         const Picture q = Compose(art, w, h, { x, y, x + 800, y + 600 });
         CHECK(q.pixels.size() == static_cast<size_t>(w) * h);
     }
+}
+
+TEST_CASE("the slate beside a UI as high as the screen goes to black", "[layout]")
+{
+    using namespace render::stone_frame;
+    const auto plain = [](int width, int height, uint32_t colour) { return Picture { width, height, std::vector<uint32_t>(static_cast<size_t>(width) * height, colour) }; };
+    // Slate as dark as the game's, and as rough.
+    const auto slate = [](int times) {
+        Picture p { 646 * times, 270 * times, {} };
+        for (int i = 0; i < p.width * p.height; i++) {
+            uint32_t v = static_cast<uint32_t>(i / p.width / times * 646 + i % p.width / times) * 0x9E3779B1u;
+            v = (v ^ v >> 15) * 0x2C1B3C6Du;
+            p.pixels.push_back((16 + (v >> 16) % 13) * 0x010101u);
+        }
+        return p;
+    };
+    // The mean of a part.
+    const auto mean = [](const Picture& p, const RECT& r) {
+        double sum = 0;
+        for (LONG y = r.top; y < r.bottom; y++) {
+            for (LONG x = r.left; x < r.right; x++)
+                sum += p.pixels[static_cast<size_t>(y) * static_cast<size_t>(p.width) + static_cast<size_t>(x)] & 0xFF;
+        }
+        return sum / (static_cast<double>(r.right - r.left) * (r.bottom - r.top));
+    };
+
+    const Art art { plain(112, 768, 0x808080), plain(112, 768, 0x808080), plain(800, 84, 0), plain(800, 84, 0), slate(1) };
+    const Picture p = Compose(art, 1434, 600, { 317, 0, 1117, 600 });
+    // Darker from step to step outwards, on both sides, and black at the edge.
+    double before = 100;
+    for (LONG x = 240; x >= 0; x -= 40) {
+        const double left = mean(p, { x, 0, x + 20, 600 });
+        const double right = mean(p, { 1434 - x - 20, 0, 1434 - x, 600 });
+        INFO(x);
+        CHECK(left < before);
+        CHECK(std::abs(left - right) < 1);
+        before = left;
+    }
+    CHECK(mean(p, { 0, 0, 4, 600 }) < 0.2);
+    CHECK(mean(p, { 220, 0, 260, 600 }) > 18);
+
+    // No row comes again: with the slate repeated or turned over, some would.
+    const auto apart = [&](int a, int b) {
+        int sum = 0;
+        for (int x = 160; x < 260; x++)
+            sum += std::abs(static_cast<int>(p.pixels[static_cast<size_t>(a) * 1434 + static_cast<size_t>(x)] & 0xFF) - static_cast<int>(p.pixels[static_cast<size_t>(b) * 1434 + static_cast<size_t>(x)] & 0xFF));
+        return sum;
+    };
+    for (int row = 1; row < 600; row++) {
+        INFO(row);
+        CHECK(apart(0, row) > 100);
+    }
+
+    // From pictures four times as large it is the same stone, but finer.
+    const Art large { plain(448, 3072, 0x808080), plain(448, 3072, 0x808080), plain(3200, 336, 0), plain(3200, 336, 0), slate(4) };
+    const Picture q = Compose(large, 5736, 2400, { 1268, 0, 4468, 2400 }, 4);
+    double most = 0;
+    for (LONG y = 0; y < 600; y += 7) {
+        for (LONG x = 0; x < 283; x += 3)
+            most = std::max(most, std::abs(mean(q, { x * 4, y * 4, x * 4 + 4, y * 4 + 4 }) - mean(p, { x, y, x + 1, y + 1 })));
+    }
+    CHECK(most < 2);
 }
 
 TEST_CASE("the 800x600 screens fit the window", "[layout]")

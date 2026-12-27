@@ -3,6 +3,8 @@
 // show its corners and edges again and again. Here they are cut into one frame
 // along the edges of the whole screen, a rim round the UI, and the dark slate
 // of the journal's page (GUIJRNL) between the two.
+// Where the UI is as high as the screen, only the rim is left of the frame,
+// and the slate beside it goes to black towards the screen's edge.
 #ifndef IWD2R_RENDER_STONE_FRAME_H_
 #define IWD2R_RENDER_STONE_FRAME_H_
 

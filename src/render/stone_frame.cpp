@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 
@@ -24,8 +26,9 @@ namespace {
     // side is a rim of its own, and the 600 rows of the side ones between
     // the corners. Of a picture n times the original's size, n times as long.
     struct Sizes {
-        explicit Sizes(int n)
-            : side(112 * n)
+        explicit Sizes(int times)
+            : n(times)
+            , side(112 * n)
             , top(84 * n)
             , sideRim(34 * n)
             , topRim(28 * n)
@@ -34,13 +37,14 @@ namespace {
             , column(90 * n)
         {
         }
+        int n;
         int side;
         int top;
         int sideRim;
         int topRim;
         int uiWidth;
         int uiHeight;
-        int column; // the narrowest side filled with whole bands; a narrower one shows a part
+        int column; // the narrowest side with a rim and slate; a narrower one shows a part of the band
     };
     // The part of GUIJRNL (800x433) without its edges.
     const RECT kSlate = { 70, 90, 716, 360 };
@@ -67,44 +71,110 @@ namespace {
         }
     }
 
-    // Rows of a side mosaic between its corners, the first at row y, across
-    // the columns left to right: as many bands side by side as fit best, each
-    // a little wider or narrower than the original's.
-    void Columns(const Sizes& k, Picture& to, const Picture& from, int left, int right, int y)
+    // A number that looks like chance, the same for the same place.
+    uint32_t Chance(int a, int b, int c)
     {
-        const int room = right - left;
-        const int count = std::max((room + k.side / 2) / k.side, 1);
-        for (int column = 0; column < room; column++) {
-            const int band = column * count / room;
-            const int start = (band * room + count - 1) / count;
-            const int width = ((band + 1) * room + count - 1) / count - start;
-            // In 1/256 of a pixel.
-            const int at = std::clamp(((2 * (column - start) + 1) * k.side * 128) / width - 128, 0, (k.side - 1) * 256);
-            const int x = at / 256;
-            const int next = std::min(x + 1, k.side - 1);
-            const uint32_t part = static_cast<uint32_t>(at % 256);
-            for (int row = 0; row < to.height; row++) {
-                const int source = k.top + ((row - y) % k.uiHeight + k.uiHeight) % k.uiHeight;
-                const uint32_t* const pixels = from.pixels.data() + static_cast<ptrdiff_t>(source) * from.width;
-                uint32_t mixed = 0;
-                for (int shift = 0; shift < 24; shift += 8) {
-                    const uint32_t a = pixels[x] >> shift & 0xFF;
-                    const uint32_t b = pixels[next] >> shift & 0xFF;
-                    mixed |= (a * (256 - part) + b * part) / 256 << shift;
+        uint32_t v = static_cast<uint32_t>(a) * 0x9E3779B1u ^ static_cast<uint32_t>(b) * 0x85EBCA77u ^ static_cast<uint32_t>(c) * 0xC2B2AE3Du;
+        v = (v ^ v >> 15) * 0x2C1B3C6Du;
+        v = (v ^ v >> 12) * 0x297A2D39u;
+        return v ^ v >> 15;
+    }
+
+    float Smooth(float t)
+    {
+        t = std::clamp(t, 0.0f, 1.0f);
+        return t * t * (3 - 2 * t);
+    }
+
+    // The columns from to end - 1 of a side: slate, dark at the rim and at the
+    // screen's edge. The slate is smaller than a side, and repeated or turned
+    // over it would show: here patches of it from places of chance lie half
+    // over each other. Each is laid on by how far it is from the slate's mean
+    // colour, so the stone is as rough where two mix as in the middle of one.
+    void Slate(const Sizes& k, Picture& to, const Picture& slate, int from, int end, bool leftSide)
+    {
+        const int half = 64 * k.n;
+        const int patch = 2 * half;
+        const int across = end - from;
+        const int down = to.height;
+        if (across <= 0 || slate.width <= patch || slate.height <= patch) {
+            return;
+        }
+
+        std::array<double, 3> total {};
+        for (const uint32_t c : slate.pixels) {
+            for (int i = 0; i < 3; i++) {
+                total[static_cast<size_t>(i)] += c >> (8 * i) & 0xFF;
+            }
+        }
+        std::array<float, 3> mean;
+        for (size_t i = 0; i < 3; i++) {
+            mean[i] = static_cast<float>(total[i] / static_cast<double>(slate.pixels.size()));
+        }
+
+        std::vector<float> weight(static_cast<size_t>(patch));
+        for (int i = 0; i < patch; i++) {
+            weight[static_cast<size_t>(i)] = Smooth(1 - std::abs(static_cast<float>(i) + 0.5f - static_cast<float>(half)) / static_cast<float>(half));
+        }
+
+        // Of each colour the distance from the mean, and the weights' squares.
+        std::vector<std::array<float, 4>> sum(static_cast<size_t>(across) * static_cast<size_t>(down));
+        for (int py = -1; py * half < down; py++) {
+            for (int px = -1; px * half < across; px++) {
+                const uint32_t chance = Chance(px, py, leftSide ? 1 : 2);
+                // In the original's pixels: the same places at every size.
+                const int sx = static_cast<int>(chance % static_cast<uint32_t>((slate.width - patch) / k.n)) * k.n;
+                const int sy = static_cast<int>((chance >> 12) % static_cast<uint32_t>((slate.height - patch) / k.n)) * k.n;
+                const bool turned = (chance >> 31) != 0;
+                for (int y = std::max(-py * half, 0); y < std::min(patch, down - py * half); y++) {
+                    const uint32_t* const row = slate.pixels.data() + static_cast<ptrdiff_t>(sy + y) * slate.width + sx;
+                    std::array<float, 4>* const out = sum.data() + static_cast<ptrdiff_t>(py * half + y) * across + px * half;
+                    for (int x = std::max(-px * half, 0); x < std::min(patch, across - px * half); x++) {
+                        const uint32_t c = row[turned ? patch - 1 - x : x];
+                        const float w = weight[static_cast<size_t>(y)] * weight[static_cast<size_t>(x)];
+                        for (size_t i = 0; i < 3; i++) {
+                            out[x][i] += w * (static_cast<float>(c >> (8 * i) & 0xFF) - mean[i]);
+                        }
+                        out[x][3] += w * w;
+                    }
                 }
-                to.pixels[static_cast<size_t>(row) * to.width + left + column] = mixed;
+            }
+        }
+
+        for (int x = 0; x < across; x++) {
+            const float away = (static_cast<float>(leftSide ? across - x : x + 1) - 0.5f) / static_cast<float>(across);
+            const float shadow = 0.35f + 0.65f * Smooth(away * static_cast<float>(across) / static_cast<float>(12 * k.n));
+            const float light = shadow * Smooth(1 - away);
+            for (int y = 0; y < down; y++) {
+                const std::array<float, 4>& s = sum[static_cast<size_t>(y) * static_cast<size_t>(across) + static_cast<size_t>(x)];
+                const float scale = 1 / std::sqrt(std::max(s[3], 1e-6f));
+                // The steps of so dark a fade would show: up or down by chance.
+                const uint32_t chance = Chance(x, y, 3);
+                const float dither = (static_cast<float>(chance & 0xFFFF) + static_cast<float>(chance >> 16)) / 65536.0f - 1;
+                uint32_t c = 0;
+                for (size_t i = 0; i < 3; i++) {
+                    const float v = (mean[i] + s[i] * scale) * light + 0.5f * dither;
+                    c |= static_cast<uint32_t>(std::clamp(static_cast<int>(std::lround(v)), 0, 255)) << (8 * i);
+                }
+                to.pixels[static_cast<size_t>(y) * static_cast<size_t>(to.width) + static_cast<size_t>(from + x)] = c;
             }
         }
     }
 
+    // Beside a UI as high as the screen, its left and right edge at left and
+    // right: the bands' rim along it, and slate that goes to black.
     Picture Sides(const Sizes& k, const Art& art, int width, int height, int left, int right, int y)
     {
         Picture p;
         p.width = width;
         p.height = height;
         p.pixels.assign(static_cast<size_t>(width) * height, 0u);
-        Columns(k, p, art.left, 0, left, y);
-        Columns(k, p, art.right, right, width, y);
+        Slate(k, p, art.slate, 0, left - k.sideRim, true);
+        Slate(k, p, art.slate, right + k.sideRim, width, false);
+        for (int at = y > 0 ? y - k.uiHeight : y; at < height; at += k.uiHeight) {
+            Put(p, art.left, left - k.sideRim, at, { k.side - k.sideRim, k.top, k.side, k.top + k.uiHeight });
+            Put(p, art.right, right, at, { 0, k.top, k.sideRim, k.top + k.uiHeight });
+        }
         return p;
     }
 
