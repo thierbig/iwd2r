@@ -10,8 +10,10 @@
 
 class CAIAction;
 class CDerivedStats;
+class CGameArea;
 class CGameButtonList;
 class CGameContainer;
+class CGameObject;
 class CGameSprite;
 class CInfinity;
 class CItem;
@@ -20,6 +22,7 @@ class CScreenKeymaps;
 class CScreenOptions;
 class CScreenWorld;
 class CUIPanel;
+class CVidMode;
 
 namespace iwd2ee {
 
@@ -150,6 +153,15 @@ bool IsOptionsMenu(DWORD nPanel);
 bool OptionsMenuKey(CScreenOptions* pOptions, BYTE nKey);
 // The colours that a container without items is highlighted in.
 void GraysEmptyContainer(CGameContainer& container, COLORREF& rgbPicked, COLORREF& rgbAction, COLORREF& rgbDrawPoly);
+
+// The fog of war without the dither. The engine's own is not drawn then.
+bool SoftFog();
+void BeforeAreaDraw(CGameArea& area);
+// When the ground is down and nothing stands on it; and when all does.
+void DrawUnexplored(CGameArea& area, CVidMode* pVidMode, INT nSurface);
+void DrawFog(CGameArea& area, CVidMode* pVidMode, INT nSurface);
+// A text over a head is drawn after the fog, not now.
+bool TextWaitsForFog(const CGameObject& text);
 
 // The level-up: how many of the levels the experience is enough for.
 

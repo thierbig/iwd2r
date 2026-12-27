@@ -876,6 +876,11 @@ void CGameContainer::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
                     }
                 }
 
+#ifdef IWD2R_IWD2EE
+                if (IWD2EE_SEAM_TEST(0x47FA0D, "IEex_Render_Patch.lua:78", iwd2ee::SoftFog())) {
+                    bFadeOut = FALSE;
+                }
+#endif
                 pInfinity->FXPrep(rFx, dwFlags, nSurface, ptPos, ptReference);
 
                 if (pInfinity->FXLock(rFx, dwFlags)) {

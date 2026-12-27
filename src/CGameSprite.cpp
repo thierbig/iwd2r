@@ -46,6 +46,7 @@
 #include "msvc_atol.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
 #endif
 
 // 0x8D86B0
@@ -5485,6 +5486,11 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
                 || !pVisibility->IsTileVisible(pVisibility->PointToTile(newPos))) {
                 bFadeOut = TRUE;
             }
+#ifdef IWD2R_IWD2EE
+            if (IWD2EE_SEAM_TEST(0x7040AA, "IEex_Render_Patch.lua:73", iwd2ee::SoftFog())) {
+                bFadeOut = FALSE;
+            }
+#endif
 
             rViewRect.left = m_pArea->GetInfinity()->nCurrentX;
             rViewRect.top = m_pArea->GetInfinity()->nCurrentY;

@@ -231,6 +231,25 @@ void Layer::Add(int frameW, int frameH, const RECT& rect, const std::vector<uint
     }
 }
 
+void Layer::Darken(const RECT& area, const uint8_t* amounts, int pitch)
+{
+    if (m_touched.empty() || area.left < 0 || area.top < 0 || area.right > m_w || area.bottom > m_h)
+        return;
+    const size_t cell = static_cast<size_t>(m_factor) * static_cast<size_t>(m_factor);
+    for (LONG y = area.top; y < area.bottom; y++) {
+        const uint8_t* const from = amounts + static_cast<ptrdiff_t>(y - area.top) * pitch;
+        for (LONG x = area.left; x < area.right; x++) {
+            const size_t p = static_cast<size_t>(y) * static_cast<size_t>(m_w) + static_cast<size_t>(x);
+            const uint32_t amount = from[x - area.left];
+            if (m_stamps[p] != m_stamp || amount == 0)
+                continue;
+            m_expected[p] = map_layer::Darker(m_expected[p], amount);
+            for (size_t i = p * cell; i < (p + 1) * cell; i++)
+                m_fine[i] = map_layer::Darker(m_fine[i], amount);
+        }
+    }
+}
+
 RECT Layer::Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements, text::Overlay* out) const
 {
     const RECT whole = { 0, 0, out->width, out->height };
