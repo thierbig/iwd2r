@@ -165,6 +165,33 @@ bool IsDruidSummon(const CButtonData& button)
     return g_installOptions.bDruidSummons && button.m_abilityId.m_nClass == CAIOBJECTTYPE_C_DRUID;
 }
 
+void GetOtherRace(BYTE nRace, STRREF* pName, INT* pClass)
+{
+    if (nRace <= CAIOBJECTTYPE_R_HALF_ORC) {
+        return;
+    }
+    C2DArray table;
+    table.Load(CResRef("B3RACE"));
+    const CString sRow = std::to_string(static_cast<int>(nRace)).c_str();
+    const CString sName = table.GetAt(CString("STRREF"), sRow);
+    const CString sClass = table.GetAt(CString("FAVORED_CLASS"), sRow);
+    if (pName != NULL) {
+        *pName = sName != table.GetDefault() ? static_cast<STRREF>(atoi(sName)) : g_installOptions.strOtherRace;
+    }
+    if (pClass != NULL) {
+        *pClass = sClass != table.GetDefault() ? atoi(sClass) : CAIOBJECTTYPE_C_BARBARIAN;
+    }
+}
+
+void PrepareJoin(CGameSprite* pSprite)
+{
+    for (int& nButton : pSprite->field_3D14) {
+        nButton = 0;
+    }
+    pSprite->ResetQuickSlots();
+    pSprite->m_bGlobal = TRUE;
+}
+
 // -- effects
 
 // The value's bytes as IEex's code adds them. (That code compares eax with 2

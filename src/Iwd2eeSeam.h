@@ -182,6 +182,7 @@ struct InstallOptions {
     bool bNoLevelAdjustment = false;
     bool bNoFavoredClass = false;
     bool bDruidSummons = false;
+    STRREF strOtherRace = static_cast<STRREF>(-1);
 };
 inline InstallOptions g_installOptions;
 
@@ -189,6 +190,16 @@ inline InstallOptions g_installOptions;
 // a healing one: the spells are the column SPONCAST.2DA has for it.
 constexpr INT kSummonColumn = 2;
 bool IsDruidSummon(const CButtonData& button);
+
+// The creatures of IWD2EE that can join the party. B3RACE.2DA has the name
+// and the favoured class of the races that no character is made of; nothing
+// changes for the others.
+void GetOtherRace(BYTE nRace, STRREF* pName, INT* pClass);
+// The action bar of a creature that joins, and its place among those that
+// are saved with the party.
+void PrepareJoin(CGameSprite* pSprite);
+// The class's look can be put on it.
+constexpr bool IsCharacterAnimation(WORD nAnimation) { return nAnimation >= 0x6000 && nAnimation <= 0x6313; }
 
 template <unsigned EXE_ADDR, unsigned SITE_SIZE>
 inline bool SeamActive()

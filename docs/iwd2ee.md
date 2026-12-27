@@ -119,6 +119,10 @@ Not needed: `0x59A0F0` (only keeps an argument for `0x59A4FE`), `0x724637`, `0x7
 
 One more block has no address: `CGameEffect::CheckSave`. IWD2EE keeps flags of its own in `m_savingThrow`, so most of its effects reach the saving throw without a save type. There the exe compares a dword of which it wrote one byte. Our default build takes the other three as zero, which turns the effect away on a roll of 20; with an IWD2EE install they are taken as set, and the roll no longer matters.
 
+### Creatures that join the party
+
+IWD2EE has companions to recruit, some of them goblins, trolls or fiends. The original knows only the races a character is made of and stops with an assertion on the character record of any other. With IWD2EE, `B3RACE.2DA` gives the name and the favoured class of the others (`0x544DFA`, `0x7645A9`), they may take levels in every class their alignment allows (`0x5E8CE1`), and a level-up and the inventory leave a creature's animation as it is (`0x5E676C`, `0x62EFA1`). Whoever joins gets the action bar of its class and is saved with the party, whoever leaves is not (`0x72958F`, `0x7295F7`). The scripts of the slots SPECIAL_1 and TEAM are saved too (`0x71DB62`, `0x71DBB3`).
+
 ### Lines of Lua in scripts and dialogs
 
 IWD2EE's scripts and dialogs call its Lua in two ways: the action 326, `IEex_Lua("...")`, and the trigger 0x40F9, `IEex_LuaTrigger("return ...")`. The final release does so in about 1,500 places: banters between companions, the wishes of Wish, the Soul Gem, party AI, area spells of enemies, disarmed traps. No other action, trigger or object of its scripts and dialogs is new. They work as in IEex: the line runs in the Lua state of the calling thread, `IEex_Lua_ActorID` is the number of the object whose script it is, the action is done after it, and an action of a dialog's reply takes its turn among the others. A line that fails is logged once (`lua-error` or `lua-syntax`, "script line: ..."); the action then counts as done and the trigger as false.

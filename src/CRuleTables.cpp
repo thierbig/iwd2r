@@ -3096,6 +3096,9 @@ void CRuleTables::GetRaceStringMixed(BYTE nRace, CString& sRace, BYTE nSubRace) 
         break;
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x544DFA, "IEex_Core_Patch.lua:748", iwd2ee::GetOtherRace(nRace, &strRace, NULL));
+#endif
     g_pBaldurChitin->GetTlkTable().Fetch(strRace, strRes);
     sRace = strRes.szText;
 }

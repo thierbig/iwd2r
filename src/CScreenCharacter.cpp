@@ -6639,6 +6639,11 @@ void CScreenCharacter::LevelUp(CGameSprite* pSprite)
         }
     }
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x5E676C, "IEex_Core_Patch.lua:490", !iwd2ee::IsCharacterAnimation(pSprite->m_animation.GetAnimationId()))) {
+        return;
+    }
+#endif
     WORD classID;
     switch (pSprite->GetDerivedStats()->GetBestClass()) {
     case CAIOBJECTTYPE_C_BARBARIAN:
@@ -7737,6 +7742,9 @@ void CScreenCharacter::UpdateClassSelectionPanel(CGameSprite* pSprite)
             break;
         }
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x5E8CE1, "IEex_Core_Patch.lua:814", bCheckClass = TRUE);
+#endif
         if (bCheckClass) {
             // NOTE: Uninline.
             bEnabled = rule.IsValidAlignment(pButton->GetClass(),

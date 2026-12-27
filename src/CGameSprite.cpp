@@ -7889,6 +7889,9 @@ void CGameSprite::RenderSpriteEffect(CVidMode* pVidMode, INT nSurface)
         rClip.top = rGCBounds.top;
         rClip.right = rGCBounds.right;
         rClip.bottom = rGCBounds.bottom - m_posZ;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x709AA7, "IEex_Render_Patch.lua:95", rClip.bottom = rGCBounds.bottom);
+#endif
         m_pArea->GetInfinity()->FXRenderClippingPolys(m_pos.x,
             m_pos.y,
             0,
@@ -12364,6 +12367,9 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
         }
         m_special1Script = script;
         // FIXME: Probably missing copying resref to `m_baseStats`.
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x71DB62, "IEex_Core_Patch.lua:703", m_special1Script->m_cResRef.GetResRef(m_baseStats.m_scriptSpecial1));
+#endif
         break;
     case 2:
         if (m_teamScript != NULL) {
@@ -12373,6 +12379,9 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
 
         m_teamScript = script;
         field_4FFC = m_teamScript->m_cResRef;
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x71DBB3, "IEex_Core_Patch.lua:719", m_teamScript->m_cResRef.GetResRef(m_baseStats.m_scriptTeam));
+#endif
         break;
     case 3:
         if (m_special2Script != NULL) {
@@ -15218,6 +15227,9 @@ SHORT CGameSprite::ExecuteAction()
         goto done;
     case 19:
         // JoinParty
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x72958F, "IEex_Core_Patch.lua:823", iwd2ee::PrepareJoin(this));
+#endif
         returnValue = JoinParty();
         goto done;
     case 20:
@@ -15229,6 +15241,9 @@ SHORT CGameSprite::ExecuteAction()
         goto release;
     case 21:
         // LeaveParty (0x7295F5-0x729605)
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x7295F7, "IEex_Core_Patch.lua:871", m_bGlobal = FALSE);
+#endif
         returnValue = LeaveParty();
         goto done;
     case 22:
@@ -35681,6 +35696,9 @@ INT CGameSprite::GetRacialFavoredClass(DWORD& nSpecialization)
         break;
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x7645A9, "IEex_Core_Patch.lua:883", iwd2ee::GetOtherRace(m_typeAI.m_nRace, NULL, &iClass));
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 30733
     UTIL_ASSERT_MSG(iClass != 0, "GetRacialFavoredClass() returned 0!");

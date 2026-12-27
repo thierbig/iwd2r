@@ -820,6 +820,7 @@ namespace {
         }
         o.bNoLevelAdjustment = chosen("EX_LVADJ");
         o.bNoFavoredClass = chosen("EX_FAVCL");
+        o.strOtherRace = static_cast<STRREF>(InstalledNumber("IEex_TRA.LUA", "ex_tra_5000", -1));
         std::string value;
         o.bDruidSummons = g_runtime->eval(0, "ex_enable_druid_spontaneous_casting", &value) && value == "true"
             && g_pBaldurChitin->GetObjectGame()->GetRuleTables().m_tSpontaneousCasting.GetWidth() > kSummonColumn;
