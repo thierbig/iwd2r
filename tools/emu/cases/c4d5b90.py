@@ -1,10 +1,13 @@
 """0x4D5B90 CUIControlSlider::CUIControlSlider, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 48 of the 55
-basic blocks of the original.
-No set reaches the assertion at 0x4D5BF8. No set reaches 0x4D5E2C
-(CResRef::operator=), 0x4D5E43, 0x4D5EA1 (CRes::CancelRequest), 0x4D5EF7
-(CResRef::operator=), 0x4D5F0E.
+7 sets, found by the search in that module; they reach 53 of the 55
+basic blocks of the original.  The UTIL_ASSERT at 0x4D5BF8 fires by
+pinning arg1 (panel) to NULL, and the NULL arms of the two inlined
+SetResRef sequences (0x4D5E2C, 0x4D5EF7) fire by pinning all three
+CDimm::GetResObject stubs to NULL.
+Unreached: 0x4D5C0E is the dead add-esp,0x10 tail behind noreturn
+UtilAssert 0x780C00.  0x4D5EA1 (CRes::CancelRequest) needs a previous
+res request on the member, which a fresh ctor never has.
 
 Left out: negative frame sizes doubled for the double-size screen (no such
 frame).
@@ -38,6 +41,15 @@ SETS = {
         'GetResObject#0.ret:type': 'CResCell*',
         'GetResObject#1.ret:type': 'CResCell*',
         'GetResObject#2.ret:type': 'CResCell*',
+    }},
+    # __LINE__: 1016 UTIL_ASSERT(panel != NULL && controlInfo != NULL).
+    'assert-1016': {'seed': 2, 'set': {'arg1': 0}},
+    # CDimm::GetResObject (0x786DF0) NULL arms of the two inlined SetResRef
+    # sequences (background 0x4D5E2C, knob 0x4D5EF7).
+    'req-null': {'seed': 2, 'set': {
+        'GetResObject#0.ret': 0,
+        'GetResObject#1.ret': 0,
+        'GetResObject#2.ret': 0,
     }},
 }
 
