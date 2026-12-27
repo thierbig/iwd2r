@@ -10038,8 +10038,10 @@ void CInfGame::ChangeBiography(BYTE nFixedPartyId, CString szBiography)
     // Refresh the biography edit popup when it is on top (panel id 12).
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE
         && g_pBaldurChitin->GetActiveEngine() == pScreen) {
-        CUIPanel* pPanel = pScreen->GetTopPopup();
-        if (pPanel != NULL && pPanel->m_nID == 12) {
+        // The exe calls GetTopPopup twice here (0x5C3A40 for the NULL
+        // check, 0x5C3A4B again for the m_nID read), not once into a local.
+        if (pScreen->GetTopPopup() != NULL
+            && pScreen->GetTopPopup()->m_nID == 12) {
             pScreen->GetManager()->GetPanel(12)->GetControl(0);
         }
     }
